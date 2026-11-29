@@ -22,8 +22,10 @@ ADR-0503 の「`/mood` 単独で気分0を書かない」は Go だけに入り�
 - **TS `classes/kftl/` は行ラベルの分類器だけ。** 検証ルール・リクエスト組み立て・`add_*` 呼び出し・繰り返しの展開を**戻さない**。
   ラベルは打鍵と同時に出す（利用者の要件）が、「おかしな行」のピンクは `/api/parse_kftl_text` の `invalid_lines`
   （打鍵が止まって `KFTL_INVALID_LINE_DEBOUNCE_MS`=300ms 後に1回、世代トークン + AbortController、通信失敗は前回値を保持）
-- **`line_label_styles` の watch は `line_label_datas` と `invalid_line_numbers` の両方を見る。** ピンクはサーバから
-  打鍵の後に着地するので、ラベルだけを見ていると次にラベルが変わるまでピンクが出ない
+- **`line_label_styles` の watch は `line_label_datas` と `invalid_line_numbers` と `use_dark_theme` の3つを見る。** ピンクはサーバから
+  打鍵の後に着地するので、ラベルだけを見ていると次にラベルが変わるまでピンクが出ない。テーマを見ないと、再読込直後に
+  設定が届く前の既定（ライト）で塗った帯と文字色が、ダークテーマでも次の打鍵まで残る。不正行の文字色は帯の有無とテーマで
+  `invalid_line_label_color()` が選ぶ（どこでも pink だった頃は、ダークの帯とライト全体で読めなかった）
 - **送信は `do_submit` で「送信対象タブの本文を `parse_kftl_text` → `invalid_lines` があれば止める → `tags` / `mi_board_names` で
   未知タグ・未知板名の確認 → `submit_kftl_text`（`idempotency_key` は送信ごとに新しい UUID）→ `created[]` を
   `fetch_committed_kyou` で引き直して `registered_kyou` / `updated_kyou`」。** 表示用の `invalid_line_numbers` で送信の可否を決めない

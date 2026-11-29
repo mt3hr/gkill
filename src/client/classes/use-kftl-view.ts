@@ -52,6 +52,23 @@ export interface KFTLSavedRecord {
  */
 export const KFTL_INVALID_LINE_DEBOUNCE_MS = 300
 
+/**
+ * 「おかしな行」の行ラベルの文字色。背景は変えず、文字色だけを下地に合わせて選ぶ。
+ *
+ * 下地は4通り: ライトテーマの白 / 帯の #f0f0f0、ダークテーマの暗い下地 / 帯の #C0C0C0。
+ * 以前はどこでも `pink` で、ダークテーマの帯（明るい灰色）の上とライトテーマ全体では
+ * コントラスト比が 1.2〜1.5 しかなく読めなかった。選んだ色の比（WCAG の式で計算）:
+ * ライト #B00020 は白 7.3・帯 6.4、ダークの帯 #8B0000 は 5.5、ダークの暗い下地の pink（#FFC0CB）は 10.5。
+ * 帯の色は下の `line_label_styles` の watch が決めている。そちらを変えたらこの表も見直すこと
+ * （`kftl-submit-emits.test.ts`「おかしな行の文字色」が4通りの比を検査する）。
+ */
+export function invalid_line_label_color(use_dark_theme: boolean, is_on_gray_band: boolean): string {
+    if (!use_dark_theme) {
+        return '#B00020'
+    }
+    return is_on_gray_band ? '#8B0000' : '#FFC0CB'
+}
+
 export function useKftlView(options: {
     props: KFTLProps,
     emits: KFTLViewEmits,
@@ -256,8 +273,10 @@ export function useKftlView(options: {
     })
 
     // 不正行はサーバの判定が打鍵の後から着地するので、ラベルだけでなく不正行の変化でも塗り直す
-    // （ラベルだけを見ていると、ピンクは次にラベルが変わるまで出ない）
-    watch([line_label_datas, invalid_line_numbers], async () => {
+    // （ラベルだけを見ていると、ピンクは次にラベルが変わるまで出ない）。
+    // テーマも見る: 再読込の直後は設定が届く前（既定のライト）で塗られるので、見ないと
+    // ダークテーマでも帯と不正行がライト用の色のまま、次に打鍵するまで残る
+    watch([line_label_datas, invalid_line_numbers, () => props.application_config.use_dark_theme], async () => {
         line_label_styles.value.splice(0)
         let prev_target_id = ""
         let background_is_gray = true
@@ -279,7 +298,7 @@ export function useKftlView(options: {
                 }
             }
             if (is_invalid_line(i)) {
-                color = "pink"
+                color = invalid_line_label_color(props.application_config.use_dark_theme, background_is_gray)
             }
             line_label_styles.value.push({
                 "background-color": background_color,

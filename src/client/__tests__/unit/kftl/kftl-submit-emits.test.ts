@@ -11,7 +11,7 @@
  * ビューの振る舞いだけを見る。
  */
 import { afterEach, beforeEach, describe, test, expect, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, shallowReactive } from 'vue'
 import { i18n } from '../../helpers/setup-i18n'
 
 vi.mock('@/i18n', () => ({ i18n, default: i18n }))
@@ -22,7 +22,8 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
     delete_gkill_attached_datas_cache: vi.fn().mockResolvedValue(undefined),
 }))
 
-import { useKftlView } from '@/classes/use-kftl-view'
+import { invalid_line_label_color, useKftlView } from '@/classes/use-kftl-view'
+import { LineLabelData } from '@/classes/kftl/line-label-data'
 import { reset_kftl_tabs_for_test, useKftlTabs } from '@/classes/use-kftl-tabs'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 
@@ -1001,7 +1002,79 @@ describe('おかしな行の表示', () => {
             vi.useRealTimers()
         }
     })
+
+    // 以前はどこでも pink で、ダークテーマの帯（明るい灰色）とライトテーマ全体では読めなかった。
+    // 下地は use-kftl-view.ts の line_label_styles の watch が塗る4通り（帯の無い行は v-theme の background）
+    test.each([
+        { theme: 'ライト', use_dark_theme: false, is_on_gray_band: false, background: '#ffffff' },
+        { theme: 'ライト', use_dark_theme: false, is_on_gray_band: true, background: '#f0f0f0' },
+        { theme: 'ダーク', use_dark_theme: true, is_on_gray_band: false, background: '#212121' },
+        { theme: 'ダーク', use_dark_theme: true, is_on_gray_band: true, background: '#C0C0C0' },
+    ])('おかしな行の文字色は $theme テーマ・帯=$is_on_gray_band の下地でコントラスト比 4.5 以上', ({ use_dark_theme, is_on_gray_band, background }) => {
+        const color = invalid_line_label_color(use_dark_theme, is_on_gray_band)
+        expect(contrast_ratio(color, background), `${color} on ${background}`).toBeGreaterThanOrEqual(4.5)
+    })
+
+    // 再読込の直後は設定が届く前（既定のライト）で塗られる。テーマを見ていないと、
+    // ダークテーマでも帯と不正行がライト用の色のまま次の打鍵まで残っていた
+    test('設定が後から届いてダークテーマになったら、行ラベルを塗り直す', async () => {
+        const light_config = new ApplicationConfig()
+        light_config.is_loaded = true
+        const props = shallowReactive({
+            gkill_api: make_api({ calls: [] }),
+            application_config: light_config,
+            app_content_height: 600,
+            app_content_width: 800,
+        })
+        let view: ReturnType<typeof useKftlView> | null = null
+        const app = createApp(defineComponent({
+            setup() {
+                view = useKftlView({
+                    props: props as unknown as Parameters<typeof useKftlView>[0]['props'],
+                    emits: vi.fn() as unknown as Parameters<typeof useKftlView>[0]['emits'],
+                })
+                return () => h('div')
+            },
+        }))
+        app.mount(document.createElement('div'))
+        try {
+            const labels = ['a', 'b'].map(target_request_id => {
+                const label = new LineLabelData()
+                label.target_request_id = target_request_id
+                return label
+            })
+            view!.line_label_datas.value = labels
+            view!.invalid_line_numbers.value = [0, 1]
+            await flush_microtasks()
+            expect(view!.line_label_styles.value.map(style => style.color)).toEqual(['#B00020', '#B00020'])
+
+            const dark_config = new ApplicationConfig()
+            dark_config.is_loaded = true
+            dark_config.use_dark_theme = true
+            props.application_config = dark_config
+            await flush_microtasks()
+            expect(view!.line_label_styles.value.map(style => style['background-color']), '2行目が帯').toEqual(['', '#C0C0C0'])
+            expect(view!.line_label_styles.value.map(style => style.color)).toEqual(['#FFC0CB', '#8B0000'])
+        } finally {
+            app.unmount()
+        }
+    })
 })
+
+/** WCAG 2 のコントラスト比。#RRGGBB 同士 */
+function contrast_ratio(foreground: string, background: string): number {
+    const luminance = (hex: string): number => {
+        const value = parseInt(hex.slice(1), 16)
+        const channel = (c: number): number => {
+            const s = c / 255
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+        }
+        return 0.2126 * channel(value >> 16) + 0.7152 * channel((value >> 8) & 255) + 0.0722 * channel(value & 255)
+    }
+    const a = luminance(foreground)
+    const b = luminance(background)
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
 
 describe('内容が空のメモ（ADR-0508）', () => {
     // サーバは空のメモを「内容がないメモ」の入力エラーにするので、打鍵のたびの解析へ空の本文を
