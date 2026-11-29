@@ -499,9 +499,19 @@ func InitGkillServerAPI() error {
 	// 食い違っていると時間帯フィルタが黙って0件になるので、ここで原因を1行残す（fix_timezone.go）。
 	checkSQLiteLocaltime(context.Background())
 
+	// 移行が済んでいないデータでは組み立てない（DAO を開く前に確かめる。ADR-0224）。
+	// 新規のホームなら、組み立てで設定 DB ができたあとに現行のデータの版を記録する。
+	freshHome, err := checkDataVersionBeforeStart(context.Background(), os.Stderr)
+	if err != nil {
+		return err
+	}
+
 	gkillServerAPI, err = gkill_server_api.NewGkillServerAPI()
 	if err != nil {
 		return err
+	}
+	if freshHome {
+		recordDataVersionForFreshHome(context.Background())
 	}
 	return nil
 }

@@ -3,10 +3,12 @@ package share_kyou_info
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
 	_ "modernc.org/sqlite"
 )
 
@@ -72,6 +74,20 @@ func newShareKyouInfoDBWithStatements(t *testing.T, stmts ...string) string {
 	return filename
 }
 
+// migrateShareKyouInfoDBForTest は migrate サブコマンドと同じ入口（MigrateShareKyouInfoSchemaToCurrent）で移行する。
+// DAO は開いた瞬間に移行しないので、移行後の形を検査するテストはこれを先に呼ぶ（ADR-0224）。
+func migrateShareKyouInfoDBForTest(t *testing.T, filename string) {
+	t.Helper()
+	db, err := sqlite3impl.OpenExistingConfigDBForMigration(filename)
+	if err != nil {
+		t.Fatalf("failed to open db for migration: %v", err)
+	}
+	defer db.Close()
+	if err := MigrateShareKyouInfoSchemaToCurrent(context.Background(), db); err != nil {
+		t.Fatalf("MigrateShareKyouInfoSchemaToCurrent failed: %v", err)
+	}
+}
+
 func selectSchemaVersion(t *testing.T, filename string) string {
 	t.Helper()
 	db, err := sql.Open("sqlite", "file:"+filename)
@@ -131,13 +147,7 @@ func TestMigrateShareKyouInfoFrom100(t *testing.T) {
 	})
 
 	ctx := context.Background()
-	dao, err := NewShareKyouInfoDAOSQLite3Impl(ctx, filename)
-	if err != nil {
-		t.Fatalf("NewShareKyouInfoDAOSQLite3Impl failed: %v", err)
-	}
-	if err := dao.Close(ctx); err != nil {
-		t.Fatalf("Close failed: %v", err)
-	}
+	migrateShareKyouInfoDBForTest(t, filename)
 
 	// use_*=false の行は値がnullへ、use_*キーは消える
 	disabled := selectFindQueryJSON(t, filename, "legacy-disabled")
@@ -245,9 +255,10 @@ func TestMigrateShareKyouInfoFrom100WithoutShareKyouInfoTable(t *testing.T) {
 	)
 
 	ctx := context.Background()
+	migrateShareKyouInfoDBForTest(t, filename)
 	dao, err := NewShareKyouInfoDAOSQLite3Impl(ctx, filename)
 	if err != nil {
-		t.Fatalf("SHARE_KYOU_INFO が無く版番号だけあるDBで起動できていない: %v", err)
+		t.Fatalf("SHARE_KYOU_INFO が無く版番号だけあるDBで、移行のあと開けていない: %v", err)
 	}
 	assertShareKyouInfoDAOIsUsable(t, dao)
 	if err := dao.Close(ctx); err != nil {
@@ -259,32 +270,45 @@ func TestMigrateShareKyouInfoFrom100WithoutShareKyouInfoTable(t *testing.T) {
 	}
 }
 
-// 再コンストラクトしても二重移行されないこと（冪等性）
+// 移行をもう一度走らせても二重移行されないこと（冪等性）。migrate は何度呼んでもよい作り
 func TestMigrateShareKyouInfoFrom100Idempotent(t *testing.T) {
 	filename := newSchema100ShareKyouInfoDB(t, map[string]string{
 		"legacy": `{"use_words": true, "words": ["w1"]}`,
 	})
 
+	migrateShareKyouInfoDBForTest(t, filename)
+	first := selectFindQueryJSON(t, filename, "legacy")
+
+	migrateShareKyouInfoDBForTest(t, filename)
+	second := selectFindQueryJSON(t, filename, "legacy")
+
 	ctx := context.Background()
 	dao, err := NewShareKyouInfoDAOSQLite3Impl(ctx, filename)
 	if err != nil {
-		t.Fatalf("first construct failed: %v", err)
+		t.Fatalf("移行のあと開けていない: %v", err)
 	}
 	if err := dao.Close(ctx); err != nil {
 		t.Fatalf("Close failed: %v", err)
 	}
-	first := selectFindQueryJSON(t, filename, "legacy")
-
-	dao2, err := NewShareKyouInfoDAOSQLite3Impl(ctx, filename)
-	if err != nil {
-		t.Fatalf("second construct failed: %v", err)
-	}
-	if err := dao2.Close(ctx); err != nil {
-		t.Fatalf("Close failed: %v", err)
-	}
-	second := selectFindQueryJSON(t, filename, "legacy")
 
 	if first != second {
 		t.Errorf("migration should be idempotent:\nfirst:  %s\nsecond: %s", first, second)
+	}
+}
+
+// DAO が 1.0.0 を開いた瞬間に移行せず、ErrMigrationRequired で止まって DB を書き換えないこと（ADR-0224）
+func TestOldShareKyouInfoSchemaRefusesToOpenWithoutMigrate(t *testing.T) {
+	legacy := `{"use_words": true, "words": ["w1"]}`
+	filename := newSchema100ShareKyouInfoDB(t, map[string]string{"legacy": legacy})
+
+	_, err := NewShareKyouInfoDAOSQLite3Impl(context.Background(), filename)
+	if !errors.Is(err, sqlite3impl.ErrMigrationRequired) {
+		t.Fatalf("err = %v, want ErrMigrationRequired", err)
+	}
+	if got := selectFindQueryJSON(t, filename, "legacy"); got != legacy {
+		t.Errorf("DAO を開いただけで共有の検索条件が書き換えられた。移行は migrate の仕事: %s", got)
+	}
+	if version := selectSchemaVersion(t, filename); version != "1.0.0" {
+		t.Errorf("schema version = %q, want 1.0.0（開いただけで版が進んだ）", version)
 	}
 }

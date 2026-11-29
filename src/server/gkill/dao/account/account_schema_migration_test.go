@@ -3,9 +3,11 @@ package account
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"testing"
 
+	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
 	_ "modernc.org/sqlite"
 )
 
@@ -49,6 +51,126 @@ func newSchema100AccountDB(t *testing.T, accounts map[string]*string) string {
 	return filename
 }
 
+// newSchema100AccountDBWithoutVersionRow は GKILL_META_INFO を持たない
+// 1.0.0 相当の account.db を作る。バージョン管理の仕組みが入る前のDBはこの形。
+func newSchema100AccountDBWithoutVersionRow(t *testing.T, accounts map[string]*string) string {
+	t.Helper()
+	filename := newSchema100AccountDB(t, accounts)
+
+	db, err := sql.Open("sqlite", "file:"+filename)
+	if err != nil {
+		t.Fatalf("failed to open db: %v", err)
+	}
+	defer db.Close()
+	if _, err := db.ExecContext(context.Background(), `DROP TABLE GKILL_META_INFO`); err != nil {
+		t.Fatalf("failed to drop GKILL_META_INFO: %v", err)
+	}
+	return filename
+}
+
+// migrateAccountDBForTest は migrate サブコマンドと同じ入口（MigrateAccountSchemaToCurrent）で移行する。
+// DAO は開いた瞬間に移行しないので、移行後の形を検査するテストはこれを先に呼ぶ（ADR-0224）。
+func migrateAccountDBForTest(t *testing.T, filename string) {
+	t.Helper()
+	db, err := sqlite3impl.OpenExistingConfigDBForMigration(filename)
+	if err != nil {
+		t.Fatalf("failed to open db for migration: %v", err)
+	}
+	defer db.Close()
+	if err := MigrateAccountSchemaToCurrent(context.Background(), db); err != nil {
+		t.Fatalf("MigrateAccountSchemaToCurrent failed: %v", err)
+	}
+}
+
+// accountColumns は ACCOUNT テーブルの列名の集合を返す。
+func accountColumns(t *testing.T, filename string) map[string]bool {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+filename)
+	if err != nil {
+		t.Fatalf("failed to open db: %v", err)
+	}
+	defer db.Close()
+	rows, err := db.QueryContext(context.Background(), "PRAGMA table_info(ACCOUNT)")
+	if err != nil {
+		t.Fatalf("PRAGMA table_info failed: %v", err)
+	}
+	defer rows.Close()
+	columns := map[string]bool{}
+	for rows.Next() {
+		var cid int
+		var name string
+		var columnType, notNull, defaultValue, primaryKey any
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			t.Fatalf("scan table info failed: %v", err)
+		}
+		columns[name] = true
+	}
+	return columns
+}
+
+// TestOldSchemaRefusesToOpenWithoutMigrate は、DAO が古い版を開いた瞬間に移行せず、
+// ErrMigrationRequired で止まって DB を書き換えないことを確認する。
+// 開いた瞬間に移行すると、バックアップの無いまま全員のパスワードが無効化される（ADR-0224）。
+func TestOldSchemaRefusesToOpenWithoutMigrate(t *testing.T) {
+	oldHash := testCredential
+	cases := map[string]string{
+		"版の行が 1.0.0":      newSchema100AccountDB(t, map[string]*string{"admin": &oldHash}),
+		"版の行が無い 1.0.0 の形": newSchema100AccountDBWithoutVersionRow(t, map[string]*string{"admin": &oldHash}),
+	}
+	for name, filename := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := NewAccountDAOSQLite3Impl(context.Background(), filename)
+			if !errors.Is(err, sqlite3impl.ErrMigrationRequired) {
+				t.Fatalf("err = %v, want ErrMigrationRequired", err)
+			}
+			if !accountColumns(t, filename)["PASSWORD_SHA256"] {
+				t.Error("DAO を開いただけで PASSWORD_SHA256 が書き換えられた。移行は migrate の仕事")
+			}
+		})
+	}
+}
+
+// TestAccountSchemaMigrationNeeded は、移行の要否の判定が古い2つの形で true、新規と現行で false を返すことを確認する。
+func TestAccountSchemaMigrationNeeded(t *testing.T) {
+	oldHash := testCredential
+	ctx := context.Background()
+
+	current := filepath.Join(t.TempDir(), "account.db")
+	dao, err := NewAccountDAOSQLite3Impl(ctx, current)
+	if err != nil {
+		t.Fatalf("NewAccountDAOSQLite3Impl failed: %v", err)
+	}
+	if err := dao.Close(ctx); err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+
+	cases := []struct {
+		name     string
+		filename string
+		want     bool
+	}{
+		{"版の行が 1.0.0", newSchema100AccountDB(t, map[string]*string{"admin": &oldHash}), true},
+		{"版の行が無い 1.0.0 の形", newSchema100AccountDBWithoutVersionRow(t, map[string]*string{"admin": &oldHash}), true},
+		{"現行", current, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			db, err := sqlite3impl.OpenExistingDBReadOnly(c.filename)
+			if err != nil {
+				t.Fatalf("OpenExistingDBReadOnly failed: %v", err)
+			}
+			defer db.Close()
+			got, err := AccountSchemaMigrationNeeded(ctx, db)
+			if err != nil {
+				t.Fatalf("AccountSchemaMigrationNeeded failed: %v", err)
+			}
+			if got != c.want {
+				t.Errorf("AccountSchemaMigrationNeeded = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 func TestMigrateFrom100ResetsAllPasswords(t *testing.T) {
 	oldHash := testCredential
 	filename := newSchema100AccountDB(t, map[string]*string{
@@ -56,6 +178,7 @@ func TestMigrateFrom100ResetsAllPasswords(t *testing.T) {
 		"e2e_user":  &oldHash,
 		"no_passwd": nil,
 	})
+	migrateAccountDBForTest(t, filename)
 
 	ctx := context.Background()
 	dao, err := NewAccountDAOSQLite3Impl(ctx, filename)
@@ -109,23 +232,6 @@ func TestMigrateFrom100ResetsAllPasswords(t *testing.T) {
 	}
 }
 
-// newSchema100AccountDBWithoutVersionRow は GKILL_META_INFO を持たない
-// 1.0.0 相当の account.db を作る。バージョン管理の仕組みが入る前のDBはこの形。
-func newSchema100AccountDBWithoutVersionRow(t *testing.T, accounts map[string]*string) string {
-	t.Helper()
-	filename := newSchema100AccountDB(t, accounts)
-
-	db, err := sql.Open("sqlite", "file:"+filename)
-	if err != nil {
-		t.Fatalf("failed to open db: %v", err)
-	}
-	defer db.Close()
-	if _, err := db.ExecContext(context.Background(), `DROP TABLE GKILL_META_INFO`); err != nil {
-		t.Fatalf("failed to drop GKILL_META_INFO: %v", err)
-	}
-	return filename
-}
-
 // TestMigrateFrom100WithoutVersionRow は、バージョン行が無いだけの旧DBを
 // 「新規DB」と誤認せずに移行することを確認する。
 //
@@ -136,6 +242,7 @@ func newSchema100AccountDBWithoutVersionRow(t *testing.T, accounts map[string]*s
 func TestMigrateFrom100WithoutVersionRow(t *testing.T) {
 	oldHash := testCredential
 	filename := newSchema100AccountDBWithoutVersionRow(t, map[string]*string{"admin": &oldHash})
+	migrateAccountDBForTest(t, filename)
 
 	ctx := context.Background()
 	dao, err := NewAccountDAOSQLite3Impl(ctx, filename)
@@ -204,39 +311,9 @@ func TestFreshDBWithoutVersionRowIsNotTreatedAsOld(t *testing.T) {
 func TestMigrateFrom100RenamesColumnAndBumpsVersion(t *testing.T) {
 	oldHash := testCredential
 	filename := newSchema100AccountDB(t, map[string]*string{"admin": &oldHash})
+	migrateAccountDBForTest(t, filename)
 
-	ctx := context.Background()
-	dao, err := NewAccountDAOSQLite3Impl(ctx, filename)
-	if err != nil {
-		t.Fatalf("NewAccountDAOSQLite3Impl failed: %v", err)
-	}
-	if err := dao.Close(ctx); err != nil {
-		t.Fatalf("Close failed: %v", err)
-	}
-
-	db, err := sql.Open("sqlite", "file:"+filename)
-	if err != nil {
-		t.Fatalf("failed to open db: %v", err)
-	}
-	defer db.Close()
-
-	columns := map[string]bool{}
-	rows, err := db.QueryContext(ctx, "PRAGMA table_info(ACCOUNT)")
-	if err != nil {
-		t.Fatalf("PRAGMA table_info failed: %v", err)
-	}
-	for rows.Next() {
-		var cid int
-		var name string
-		var columnType, notNull, defaultValue, primaryKey any
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			rows.Close()
-			t.Fatalf("scan table info failed: %v", err)
-		}
-		columns[name] = true
-	}
-	rows.Close()
-
+	columns := accountColumns(t, filename)
 	if columns["PASSWORD_SHA256"] {
 		t.Error("PASSWORD_SHA256 が残っている。PASSWORD_HASH にリネームされるはず")
 	}
@@ -247,6 +324,12 @@ func TestMigrateFrom100RenamesColumnAndBumpsVersion(t *testing.T) {
 		t.Error("PASSWORD_RESET_TOKEN_EXPIRATION が無い")
 	}
 
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", "file:"+filename)
+	if err != nil {
+		t.Fatalf("failed to open db: %v", err)
+	}
+	defer db.Close()
 	version := ""
 	if err := db.QueryRowContext(ctx, "SELECT VALUE FROM GKILL_META_INFO WHERE KEY = 'SCHEMA_VERSION_ACCOUNT'").Scan(&version); err != nil {
 		t.Fatalf("failed to get schema version: %v", err)
@@ -256,11 +339,14 @@ func TestMigrateFrom100RenamesColumnAndBumpsVersion(t *testing.T) {
 	}
 }
 
-func TestMigrateFrom100IsIdempotentAcrossReopen(t *testing.T) {
+// TestMigrateFrom100IsIdempotent は、移行をもう一度走らせても何も起きない（リセットトークンを発行し直さない）
+// ことを確認する。migrate は何度呼んでもよい作りで、途中で失敗した移行はもう一度走らせて直す。
+func TestMigrateFrom100IsIdempotent(t *testing.T) {
 	oldHash := testCredential
 	filename := newSchema100AccountDB(t, map[string]*string{"admin": &oldHash})
 	ctx := context.Background()
 
+	migrateAccountDBForTest(t, filename)
 	dao, err := NewAccountDAOSQLite3Impl(ctx, filename)
 	if err != nil {
 		t.Fatalf("first open failed: %v", err)
@@ -273,7 +359,7 @@ func TestMigrateFrom100IsIdempotentAcrossReopen(t *testing.T) {
 		t.Fatalf("Close failed: %v", err)
 	}
 
-	// 2回目以降の起動では移行は走らず、発行済みのトークンも変わらないこと
+	migrateAccountDBForTest(t, filename)
 	dao2, err := NewAccountDAOSQLite3Impl(ctx, filename)
 	if err != nil {
 		t.Fatalf("second open failed: %v", err)
@@ -288,13 +374,14 @@ func TestMigrateFrom100IsIdempotentAcrossReopen(t *testing.T) {
 		t.Fatalf("len(first) = %d, len(second) = %d, want 1 and 1", len(first), len(second))
 	}
 	if *first[0].PasswordResetToken != *second[0].PasswordResetToken {
-		t.Error("再起動でリセットトークンが再発行された。移行が毎回走っている")
+		t.Error("2回目の移行でリセットトークンが再発行された。移行が冪等でない")
 	}
 }
 
 func TestSetPasswordAfterMigration(t *testing.T) {
 	oldHash := testCredential
 	filename := newSchema100AccountDB(t, map[string]*string{"admin": &oldHash})
+	migrateAccountDBForTest(t, filename)
 	ctx := context.Background()
 
 	dao, err := NewAccountDAOSQLite3Impl(ctx, filename)

@@ -45,6 +45,8 @@ func NewAccountDAOSQLite3Impl(ctx context.Context, filename string) (AccountDAO,
 	}
 
 	if isOld, oldVerDAO, err := checkAndResolveDataSchemaAccountDAO(ctx, db); err != nil {
+		// 移行が要る（ErrMigrationRequired）ときも含め、開いた接続を残さない
+		sqlite3impl.CloseQuietly(db)
 		return nil, err
 	} else if isOld {
 		if oldVerDAO != nil {
@@ -533,11 +535,8 @@ WHERE KEY = ?
 				return false, nil, columnErr
 			}
 			if hasOldPasswordColumn {
-				// バージョン行が無いだけの 1.0.0 のDB。移行してから現行版として記録する
-				if migrateErr := migrateAccountSchemaFrom100(ctx, db, schemaVersionKey, currentSchemaVersion); migrateErr != nil {
-					return true, nil, migrateErr
-				}
-				return false, nil, nil
+				// バージョン行が無いだけの 1.0.0 のDB。ここでは移行しない（migrate サブコマンドの仕事。ADR-0224）
+				return true, nil, fmt.Errorf("account.db はスキーマ 1.0.0（版の行なし）: %w", sqlite3impl.ErrMigrationRequired)
 			}
 
 			insertCurrentVersionSQL := `
@@ -580,14 +579,8 @@ VALUES(?, ?)`
 	if currentSchemaVersion != dbSchemaVersion {
 		switch dbSchemaVersion {
 		case "1.0.0":
-			// 1.0.0はパスワードを無塩SHA-256のまま保持していた。
-			// つまりDBの値がそのままログイン資格情報として通用する状態だったので、
-			// 中身を作り直すのではなく全アカウントのパスワードを無効化して
-			// 設定しなおしてもらう。
-			if err := migrateAccountSchemaFrom100(ctx, db, schemaVersionKey, currentSchemaVersion); err != nil {
-				return true, nil, err
-			}
-			return false, nil, nil
+			// 1.0.0 は移行が要る。ここでは移行しない（migrate サブコマンドの仕事。ADR-0224）
+			return true, nil, fmt.Errorf("account.db はスキーマ 1.0.0: %w", sqlite3impl.ErrMigrationRequired)
 		}
 		err = fmt.Errorf("invalid db schema version %s", dbSchemaVersion)
 		return true, nil, err
@@ -595,6 +588,40 @@ VALUES(?, ?)`
 	// ここまで 過去バージョンのスキーマだった場合の対応
 
 	return false, nil, nil
+}
+
+// accountSchemaVersionKey は account.db の GKILL_META_INFO でスキーマ版を持つキー。
+const accountSchemaVersionKey = "SCHEMA_VERSION_ACCOUNT"
+
+// AccountSchemaMigrationNeeded は account.db の移行が要るかを返す。DB を書き換えないので、読み取り専用の接続で呼べる。
+//
+// 版の行が 1.0.0 か、版の行が無くても旧列 PASSWORD_SHA256 が残っていれば要る
+// （GKILL_META_INFO が無かった時代の DB があるので、行が無い＝新規とは決めつけない）。
+func AccountSchemaMigrationNeeded(ctx context.Context, db *sql.DB) (bool, error) {
+	version, found, err := sqlite3impl.ReadMetaInfoValue(ctx, db, accountSchemaVersionKey)
+	if err != nil {
+		return false, err
+	}
+	if found && version == "1.0.0" {
+		return true, nil
+	}
+	if found && version != CURRENT_SCHEMA_VERSION_ACCOUNT_DAO {
+		return false, fmt.Errorf("account.db のスキーマ版 %s はこの gkill が知らない版（新しいバイナリで作られた可能性）", version)
+	}
+	return columnExists(ctx, db, "ACCOUNT", "PASSWORD_SHA256")
+}
+
+// MigrateAccountSchemaToCurrent は account.db を現行のスキーマへ移行する。要らなければ何もしない（冪等）。
+// 呼ぶのは migrate サブコマンド（dao/migration）だけ。DAO を開いた瞬間には呼ばない（ADR-0224）。
+func MigrateAccountSchemaToCurrent(ctx context.Context, db *sql.DB) error {
+	needed, err := AccountSchemaMigrationNeeded(ctx, db)
+	if err != nil {
+		return err
+	}
+	if !needed {
+		return nil
+	}
+	return migrateAccountSchemaFrom100(ctx, db, accountSchemaVersionKey, CURRENT_SCHEMA_VERSION_ACCOUNT_DAO)
 }
 
 // migrateAccountSchemaFrom100 はスキーマ1.0.0のACCOUNTテーブルを1.1.0へ移行する。
@@ -608,6 +635,12 @@ VALUES(?, ?)`
 // 続いてしまうため、包み直しではなく全員に再設定してもらう。
 // 移行後は誰もログインできなくなるので、発行したリセットURLを標準出力に印字する。
 func migrateAccountSchemaFrom100(ctx context.Context, db *sql.DB, schemaVersionKey string, currentSchemaVersion string) error {
+	// 版管理が入る前の DB には GKILL_META_INFO そのものが無い。版の行を書く UPSERT の前に作っておく
+	// （以前は DAO の版確認が先にテーブルを作っていた。移行を DAO の外へ出したので自分で作る）
+	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS GKILL_META_INFO (KEY NOT NULL, VALUE, PRIMARY KEY(KEY));`); err != nil {
+		return fmt.Errorf("error at create gkill meta info table for account schema migration: %w", err)
+	}
+
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("error at begin tx for account schema migration: %w", err)
@@ -723,7 +756,7 @@ func printMigrationNotice(accountCount int, expiration time.Time) {
 	sb.WriteString("gkill: パスワードの保存方式をArgon2idに変更しました。\n")
 	sb.WriteString("以前の保存方式ではDBの値がそのままログインに使えてしまうため、\n")
 	fmt.Fprintf(&sb, "全アカウント (%d件) のパスワードを無効化しました。\n", accountCount)
-	sb.WriteString("このあと表示されるURLからパスワードを設定しなおしてください。\n")
+	sb.WriteString("サーバを起動すると表示されるURLから、パスワードを設定しなおしてください。\n")
 	fmt.Fprintf(&sb, "リセットトークンの有効期限: %s\n", expiration.Format(sqlite3impl.TimeLayout))
 	sb.WriteString("================================================================\n")
 	os.Stdout.WriteString(sb.String())

@@ -7,7 +7,7 @@
 | Sources | [ADR-0806](0806-fix-spellings-instead-of-freezing.md) / [ADR-0223](0223-never-recreate-a-missing-rep-db.md) / [ADR-0708](0708-local-only-listen-by-default.md) / [ADR-1004](1004-windows-installer-is-inno-setup-over-subcommands.md) |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | なし — 未実装。実装時に移行手順の登録場所と、起動時の版の照合に置く |
+| Anchors | `src/server/gkill/dao/migration/migration.go`（手順の登録・版の照合・バックアップ）/ `src/server/gkill/dao/sqlite3impl/schema_migration.go`（`ErrMigrationRequired`）/ `src/server/gkill/main/common/migrate.go`（サブコマンドと起動時の照合） |
 
 ## Context
 
@@ -38,6 +38,12 @@ mirekyou のように後から増えた種別は、既存アカウントでは r
 - データ側に**データの版**を記録する。サーバは起動時にバイナリの版と照らし合わせる。
   未移行なら**起動を拒否**し、`migrate`（またはインストーラーの更新）を案内する。データのほうが新しい（ダウングレード）場合も拒否する
 - DAO を開いた瞬間に走っている今の自動移行（account・share_kyou_info）も `migrate` の下へ移す。DAO を開いて古い版だったら、移行せずにエラーで止める
+- **データの版は整数**で、`configs/server_config.db` の `GKILL_META_INFO` のキー `DATA_VERSION` に置く（最初に開かれ、どのホームにもある DB）。
+  バイナリの版の文字列（package.json の値）とは比べない。開発版は `-dev` が付き、`version.json` が埋め込まれないテストや素の `go build` では取れない
+- **起動時の照合は「やることがあるか」で判定する。** 記録された版が新しければ拒否する。記録が無い・古いときは、残りの手順に読み取り専用で
+  「やることがあるか」を聞き、1つでもあれば拒否する。やることが無ければ記録が無くても起動する（版管理が入る前に作られ、既に移行済みのホームを止めない）。
+  記録を書くのは `migrate` と、新規のホーム（`server_config.db` がまだ無い）を作ったときだけ
+- `migrate` は、このホームのサーバが待ち受けていれば何もせずに止まる。`--dry_run` は読むだけなので止めない
 - 足りない rep 種別の補完は「書き込み rep を初めて置く」経路で行う。ADR-0223（消えた rep の DB を空で作り直さない）とは衝突しない
 - **ADR-0806 の「変換コードは製品に残さない」はこの ADR で改める。** 0806 の本体（綴りは直す・互換シムを置かない）は生きているので Supersede はしない。
   0806 が却下理由に挙げた「移行コードを消す条件を誰も決められない」には、データの版を記録したうえで「更新元としてサポートする版の窓」を決め、
@@ -75,17 +81,22 @@ mirekyou のように後から増えた種別は、既存アカウントでは r
 
 **忘れたときの壊れ方は「起動しない」でうるさい。** 黙って古い構造のまま動くよりは良い。そのぶん、起動拒否のメッセージで「何を打てばよいか」まで言う必要がある。
 
-**バックアップがディスクを使う。** rep の DB には大きいものがあるので、手順が触る DB だけを写す。何世代残すかは実装で決める。
+**バックアップがディスクを使う。** 手順が触る設定 DB とデータの版を持つ `server_config.db` だけを、`VACUUM INTO` で
+`$GKILL_HOME/backups/migrate_<元の版>_to_<新しい版>_<日時>/` へ写す。古いバックアップは自動では消さない。
+
+**rep の DB を変える手順は、端末をまたぐ同期に気をつける。** rep の DB は端末どうしで同期されることがあり、データの版は `server_config.db` に1つしか無い。
+ある端末で rep のスキーマを上げると、古いバイナリの端末に届いた rep は「知らない版」として切り離される（ADR-0216）。
+rep の手順を足すときは、全端末を同時に更新する前提を ADR に書き、読み取り専用の rep（他の端末の rep の写しなど）には書かないこと。
 
 **移行手順は「更新元としてサポートする版の窓」の中だけで保つ。** 窓より古い版からの更新は、いったん途中の版を経由してもらう。
 窓を決めないと、ADR-0806 が恐れたとおり移行コードが消せないまま積もる。
 
-実装のときに、次の2か所へこの ADR への注記を足す（どちらも今は「一度きりの変換で直す」と書いてある）。
-- `AGENTS.md`「Frozen spellings」
-- ADR-0806 の Decision
+`AGENTS.md`「Frozen spellings」と ADR-0806 の Decision には、この ADR へ向けた注記を足した（どちらも「一度きりの変換で直す」と書いていた）。
 
-**この ADR はまだテストで守られていない（未実装）。** 実装時に、未移行での起動拒否・ダウングレードでの起動拒否・
-バックアップを取ってから手順を走らせる順序・手順の冪等性をテストで固定し、Related tests へ足す。
+**段1（2026-11-30）では、データの形を変える新しい手順は足していない。** 手順 0→1 は、それまで DAO が開いた瞬間に走らせていた2つの移行を
+そのまま移したもので、既に移行済みのホームではやることが無い。だから今ある環境（Android・サンプルデータ・手で配置した exe）は、
+起動前に `migrate` を呼ばなくてもそのまま起動する。初めて全ホームで `migrate` が要るのは、アカウントに列を足す ADR-0715 の手順から。
+Android の APK ラッパが起動前に `migrate` を呼ぶ変更は、その手順と同じ変更で入れる。
 
 ## Evidence
 
@@ -100,4 +111,7 @@ mirekyou のように後から増えた種別は、既存アカウントでは r
 
 ## Related tests
 
-なし — 未実装。実装時に足す。
+- `src/server/gkill/dao/migration/migration_test.go` — 手順が版を飛ばさず並ぶこと、新規のホーム・移行済みで記録の無いホームを止めないこと、未移行とダウングレードを拒否すること、バックアップに移行前の形が残ること、2回目は何もしないこと、`--dry_run` は何も書かないこと、手順が失敗したら版を記録しないこと
+- `src/server/gkill/dao/account/account_schema_migration_test.go` — DAO が古い版を開いても移行せず `ErrMigrationRequired` で止まり DB を書き換えないこと、移行の中身と冪等性
+- `src/server/gkill/dao/share_kyou_info/share_kyou_info_schema_migration_test.go` — 同上（共有設定）
+- `src/server/gkill/main/common/migrate_test.go` — サーバの稼働中は移行しないこと、`--dry_run` は稼働中でも動くこと、起動を拒否するとき打つコマンドを stderr に出すこと

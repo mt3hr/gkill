@@ -30,7 +30,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 |---------|-----------|
 | `account/account_dao_sqlite3_impl_test.go` | ユーザアカウント CRUD |
 | `account/password_hash_test.go` | Argon2id のラウンドトリップ、誤った資格情報の否認、ソルトが毎回変わること、改竄・不正な PHC 文字列の拒否、パスワード未設定アカウントが常に不一致になること（fail-closed）、資格情報とユーザIDの形式検証 |
-| `account/account_schema_migration_test.go` | スキーマ 1.0.0 → 1.1.0 の移行。**全アカウントのパスワードが無効化されリセットトークンが再発行されること**、カラムのリネームと追加、版の更新、再起動しても移行が二度走らないこと。**版を記録する行そのものが無い旧DB（版管理の仕組みが入る前のもの）を新規DBと誤認せず移行すること**と、本当の新規DBは移行しないことも含む |
+| `account/account_schema_migration_test.go` | スキーマ 1.0.0 → 1.1.0 の移行（`migrate` の手順から呼ぶ `MigrateAccountSchemaToCurrent`）。**DAO を開いただけでは移行せず `ErrMigrationRequired` で止まり、DB を書き換えないこと**（ADR-0224）、移行の要否の判定。**全アカウントのパスワードが無効化されリセットトークンが再発行されること**、カラムのリネームと追加、版の更新、2回目の移行で何もしない（リセットトークンを発行し直さない）こと。**版を記録する行そのものが無い旧DB（版管理の仕組みが入る前のもの）を新規DBと誤認せず移行すること**と、本当の新規DBは移行しないことも含む |
 | `account_state/login_session_dao_sqlite3_impl_test.go` | ログインセッション管理 |
 | `account_state/file_upload_history_dao_sqlite3_impl_test.go` | ファイルアップロード履歴 |
 
@@ -47,7 +47,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 | ファイル | テスト内容 |
 |---------|-----------|
 | `share_kyou_info/share_kyou_info_dao_sqlite3_impl_test.go` | Kyou 共有設定 CRUD |
-| `share_kyou_info/share_kyou_info_schema_migration_test.go` | スキーマ 1.0.0 → 1.1.0 の移行。保存済み検索条件JSONを新形式へ書き換えること、再実行しても壊れないこと。共有URLは配布済みで再発行できないため、読み出し時の互換層ではなく保存データ自体を移行する |
+| `share_kyou_info/share_kyou_info_schema_migration_test.go` | スキーマ 1.0.0 → 1.1.0 の移行（`MigrateShareKyouInfoSchemaToCurrent`）。DAO を開いただけでは移行せず `ErrMigrationRequired` で止まること。保存済み検索条件JSONを新形式へ書き換えること、再実行しても壊れないこと。共有URLは配布済みで再発行できないため、読み出し時の互換層ではなく保存データ自体を移行する |
 | `gkill_notification/gkill_notificate_target_dao_sqlite3_impl_test.go` | プッシュ通知ターゲット DAO |
 
 ### スキルのファイルストア
@@ -71,6 +71,12 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 | `sqlite3impl/bulk_insert_bench_test.go` | キャッシュ再構築の INSERT を1行ずつ実行するのと multi-row にまとめるのの比較ベンチ。**multi-row にしてはいけない**根拠（modernc.org/sqlite はプレースホルダを数千個持つ文の準備とバインドが高くつく）。`go test` の既定では走らない |
 | `sqlite3impl/synchronous_bench_test.go` | `synchronous` を NORMAL から FULL へ上げたときの書き込みコストの実測（ADR-0215 の根拠。実ファイルを開いて fsync のコストを測る）。`go test` の既定では走らない |
 | `hide_files/file_hider_test.go` | ファイル非表示ロジック |
+
+### データの移行（migrate）
+
+| ファイル | テスト内容 |
+|---------|-----------|
+| `migration/migration_test.go` | `migrate` の手順と起動時の照合（ADR-0224）。手順が 0 から版を飛ばさずに並ぶこと、`server_config.db` の無いホームは新規とみなして何も作らないこと、移行済みで版の記録が無いホームは起動させ、照合だけでは記録を書かないこと、未移行（ErrMigrationPending）とダウングレード（ErrDowngrade）で拒否すること、バックアップ（`VACUUM INTO`）に移行前の形が残ってから移行され、版が記録されること、2回目は何もせずバックアップも増やさないこと、`--dry_run` は何も書かないこと、手順が失敗したら版を記録せず失敗の文にバックアップの場所を出すこと、拒否の文に打つコマンドがあること |
 
 ## テスト内容
 

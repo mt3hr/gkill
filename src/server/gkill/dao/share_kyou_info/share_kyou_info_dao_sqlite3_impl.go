@@ -32,6 +32,8 @@ func NewShareKyouInfoDAOSQLite3Impl(ctx context.Context, filename string) (Share
 	}
 
 	if isOld, oldVerDAO, err := checkAndResolveDataSchemaShareKyouInfoDAO(ctx, db); err != nil {
+		// 移行が要る（ErrMigrationRequired）ときも含め、開いた接続を残さない
+		sqlite3impl.CloseQuietly(db)
 		return nil, err
 	} else if isOld {
 		if oldVerDAO != nil {
@@ -1119,10 +1121,8 @@ VALUES(?, ?)`
 	if currentSchemaVersion != dbSchemaVersion {
 		switch dbSchemaVersion {
 		case "1.0.0":
-			if err := migrateShareKyouInfoSchemaFrom100(ctx, db, schemaVersionKey, currentSchemaVersion); err != nil {
-				return true, nil, err
-			}
-			return false, nil, nil
+			// ここでは移行しない（migrate サブコマンドの仕事。ADR-0224）
+			return true, nil, fmt.Errorf("share_kyou_info.db はスキーマ 1.0.0: %w", sqlite3impl.ErrMigrationRequired)
 		}
 		err = fmt.Errorf("invalid db schema version %s", dbSchemaVersion)
 		return true, nil, err
@@ -1130,6 +1130,40 @@ VALUES(?, ?)`
 	// ここまで 過去バージョンのスキーマだった場合の対応
 
 	return false, nil, nil
+}
+
+// shareKyouInfoSchemaVersionKey は share_kyou_info.db の GKILL_META_INFO でスキーマ版を持つキー。
+const shareKyouInfoSchemaVersionKey = "SCHEMA_VERSION_SHARE_KYOU_INFO"
+
+// ShareKyouInfoSchemaMigrationNeeded は share_kyou_info.db の移行が要るかを返す。DB を書き換えないので、読み取り専用の接続で呼べる。
+//
+// 版の行が無い DB は、DAO が開いたときに現行版として記録する（中身は見ない。既知の副作用で、
+// TestMigrateShareKyouInfoWithoutSchemaVersionRow が固定している）ので、ここでも要らないと答える。
+func ShareKyouInfoSchemaMigrationNeeded(ctx context.Context, db *sql.DB) (bool, error) {
+	version, found, err := sqlite3impl.ReadMetaInfoValue(ctx, db, shareKyouInfoSchemaVersionKey)
+	if err != nil {
+		return false, err
+	}
+	if !found || version == CURRENT_SCHEMA_VERSION_SHARE_KYOU_INFO_DAO {
+		return false, nil
+	}
+	if version == "1.0.0" {
+		return true, nil
+	}
+	return false, fmt.Errorf("share_kyou_info.db のスキーマ版 %s はこの gkill が知らない版（新しいバイナリで作られた可能性）", version)
+}
+
+// MigrateShareKyouInfoSchemaToCurrent は share_kyou_info.db を現行のスキーマへ移行する。要らなければ何もしない（冪等）。
+// 呼ぶのは migrate サブコマンド（dao/migration）だけ。DAO を開いた瞬間には呼ばない（ADR-0224）。
+func MigrateShareKyouInfoSchemaToCurrent(ctx context.Context, db *sql.DB) error {
+	needed, err := ShareKyouInfoSchemaMigrationNeeded(ctx, db)
+	if err != nil {
+		return err
+	}
+	if !needed {
+		return nil
+	}
+	return migrateShareKyouInfoSchemaFrom100(ctx, db, shareKyouInfoSchemaVersionKey, CURRENT_SCHEMA_VERSION_SHARE_KYOU_INFO_DAO)
 }
 
 // migrateShareKyouInfoSchemaFrom100 はスキーマ1.0.0のSHARE_KYOU_INFOを1.1.0へ移行する。

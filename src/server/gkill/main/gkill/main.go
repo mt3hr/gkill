@@ -51,6 +51,7 @@ func init() {
 	AppCmd.AddCommand(common.GeneratePluginCacheCmd)
 	AppCmd.AddCommand(common.ResetPasswordCmd)
 	AppCmd.AddCommand(common.AddTagCmd)
+	AppCmd.AddCommand(common.MigrateCmd)
 }
 
 var (

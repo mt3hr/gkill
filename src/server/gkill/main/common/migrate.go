@@ -1,0 +1,172 @@
+package common
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	"github.com/spf13/cobra"
+)
+
+// migrateDryRun は --dry_run。やることを並べるだけで何も書かない。
+var migrateDryRun bool
+
+// MigrateCmd はデータの形を現行の版へ移行する。
+//
+// サーバを止めた状態で実行する（稼働中なら何もせずに止まる）。移行の前に、手順が触る設定 DB を
+// $GKILL_HOME/backups/ へ写す。やることが無ければ何もせず成功する（何度呼んでもよい）。
+// サーバは移行が済んでいないデータでは起動しない（InitGkillServerAPI の checkDataVersionBeforeStart）。
+// documents/adr/0224-data-migration-runs-only-by-explicit-migrate.md
+var MigrateCmd = &cobra.Command{
+	Use:           "migrate",
+	Short:         "データの形を、この gkill の版へ移行する（先にバックアップを取る。サーバを止めて実行する）",
+	Args:          cobra.NoArgs,
+	SilenceUsage:  true,
+	SilenceErrors: true,
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		gkillHomeDir := filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir))
+		err := runMigrate(cmd.Context(), migrateRunOptions{
+			ConfigDir:     filepath.Clean(os.ExpandEnv(gkill_options.ConfigDir)),
+			BackupRootDir: filepath.Join(gkillHomeDir, "backups"),
+			Now:           time.Now(),
+			DryRun:        migrateDryRun,
+			ServerRunning: localServerIsListening,
+		}, os.Stdout)
+		if err != nil {
+			// main の gkill_log.Fatal はログファイルにしか書かない（--log none なら何も残らない）。
+			// 「サーバを止めて」「バックアップはここ」は打った人が読む必要があるので、stderr にも出す
+			fmt.Fprintf(os.Stderr, "migrate に失敗しました: %v\n", err)
+		}
+		return err
+	},
+}
+
+func init() {
+	MigrateCmd.Flags().BoolVar(&migrateDryRun, "dry_run", false, "やることを並べるだけで、何も書かない")
+}
+
+// migrateRunOptions は runMigrate の入力。ServerRunning はテストで差し替える。
+type migrateRunOptions struct {
+	ConfigDir     string
+	BackupRootDir string
+	Now           time.Time
+	DryRun        bool
+
+	// ServerRunning はこのホームのサーバが待ち受けているかを返す。address は案内に出す宛先
+	ServerRunning func(ctx context.Context, configDir string) (running bool, address string, err error)
+}
+
+// runMigrate は migrate の本体。出力は out へ書き、失敗は error で返す（main が exit 1 にする）。
+func runMigrate(ctx context.Context, opts migrateRunOptions, out io.Writer) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	status, err := migration.Inspect(ctx, opts.ConfigDir)
+	if err != nil {
+		return fmt.Errorf("error at inspect data version: %w", err)
+	}
+
+	// 書くことがあるときだけ、稼働中のサーバを確かめる。--dry_run と「やることなし」は読むだけなので止めない。
+	// 新規のホームでは server_config.db を開かない（開くとファイルを作ってしまう）。
+	if !opts.DryRun && !status.Fresh && !status.UpToDate() && !status.Downgrade() && opts.ServerRunning != nil {
+		running, address, err := opts.ServerRunning(ctx, opts.ConfigDir)
+		if err != nil {
+			return fmt.Errorf("サーバが動いているかを確かめられなかったので、移行しません: %w", err)
+		}
+		if running {
+			return fmt.Errorf("サーバが動いています（%s）。サーバを止めてから migrate を実行してください", address)
+		}
+	}
+
+	return migration.Migrate(ctx, migration.Options{
+		ConfigDir:     opts.ConfigDir,
+		BackupRootDir: opts.BackupRootDir,
+		Now:           opts.Now,
+		DryRun:        opts.DryRun,
+	}, out)
+}
+
+// localServerIsListening は server_config.db の待受アドレス（--address があればそちら）へ TCP で繋いでみる。
+// 繋がればこのホームのサーバが動いているとみなす。
+func localServerIsListening(ctx context.Context, configDir string) (bool, string, error) {
+	serverConfigDAO, err := server_config.NewServerConfigDAOSQLite3Impl(ctx, filepath.Join(configDir, migration.ServerConfigDBName))
+	if err != nil {
+		return false, "", fmt.Errorf("error at create server config dao: %w", err)
+	}
+	defer func() {
+		if err := serverConfigDAO.Close(ctx); err != nil {
+			slog.Log(ctx, gkill_log.Warn, "error at close server config dao", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+	serverConfigs, err := serverConfigDAO.GetAllServerConfigs(ctx)
+	if err != nil {
+		return false, "", fmt.Errorf("error at get all server configs: %w", err)
+	}
+	configured := ""
+	for _, sc := range serverConfigs {
+		if sc.EnableThisDevice {
+			configured = sc.Address
+			break
+		}
+	}
+	address := dialableAddress(gkill_options.ResolveServerAddress(configured))
+	if address == "" {
+		return false, "", nil
+	}
+	conn, err := net.DialTimeout("tcp", address, time.Second)
+	if err != nil {
+		return false, address, nil
+	}
+	if err := conn.Close(); err != nil {
+		slog.Log(ctx, gkill_log.Warn, "error at close probe connection", "error", fmt.Sprintf("%q", err))
+	}
+	return true, address, nil
+}
+
+// dialableAddress は待受アドレスを、このマシンから繋ぐ宛先へ直す。
+// ホスト部が空・全インターフェース（":9999" / "0.0.0.0:9999" / "[::]:9999"）ならループバックへ繋ぐ。
+func dialableAddress(listenAddress string) string {
+	host, port, err := net.SplitHostPort(listenAddress)
+	if err != nil || port == "" {
+		return ""
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, port)
+}
+
+// checkDataVersionBeforeStart は、データの移行が済んでいるかをサーバを組み立てる前に確かめる。
+//
+// 拒否するときは理由と打つコマンドを stderr へ直接出す。gkill_log.Fatal はログファイルにしか書かないので、
+// そのままでは Android・E2E・黒い窓のどれにも理由が見えない。
+// fresh（新規のホーム）なら、呼び出し側が組み立てのあとで現行のデータの版を記録する。
+func checkDataVersionBeforeStart(ctx context.Context, stderr io.Writer) (fresh bool, err error) {
+	configDir := filepath.Clean(os.ExpandEnv(gkill_options.ConfigDir))
+	fresh, err = migration.CheckBeforeStart(ctx, configDir)
+	if err != nil {
+		gkillHomeDir := filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir))
+		fmt.Fprintln(stderr, migration.RefusalMessage(err, AppName, gkillHomeDir))
+		return false, err
+	}
+	return fresh, nil
+}
+
+// recordDataVersionForFreshHome は新規のホームに現行のデータの版を書く。
+// 失敗しても起動は止めない（次の migrate で記録される。記録が無くても、やることが無ければ起動はできる）。
+func recordDataVersionForFreshHome(ctx context.Context) {
+	configDir := filepath.Clean(os.ExpandEnv(gkill_options.ConfigDir))
+	if err := migration.RecordCurrentDataVersion(ctx, configDir); err != nil && !errors.Is(err, os.ErrNotExist) {
+		slog.Log(ctx, gkill_log.Warn, "新規のホームにデータの版を記録できませんでした", "error", fmt.Sprintf("%q", err))
+	}
+}

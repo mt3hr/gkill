@@ -387,6 +387,8 @@ erDiagram
   - `account.db` の 1.1.0: `PASSWORD_SHA256` を `PASSWORD_HASH` にリネームし `PASSWORD_RESET_TOKEN_EXPIRATION` を追加した
   - `share_kyou_info.db` の 1.1.0: 検索条件から `use_*` フラグが全廃されたのに伴い、保存済みの `FIND_QUERY_JSON` を null 判定の新形式へ書き換える（`migrateShareKyouInfoSchemaFrom100`）。**共有URLは配布済みで再発行できないため、読み出し時の互換層ではなく保存データ自体を移行する**方式を採っている。移行は `LIKE '%"use_%'` で候補行を絞ってトランザクション内で実施し、パース不能な行は警告ログを出して飛ばす（起動は止めない）
   - **1.1.0 のDBを 1.0.0 のバイナリで開くと `invalid db schema version` で起動を拒否する**（ダウングレード不可）
+  - **DAO は開いた瞬間に移行しない。** 古い版を開くと `sqlite3impl.ErrMigrationRequired` で止まる。移行は `migrate` サブコマンド（`dao/migration`）だけが、バックアップを取ってから行う（[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)）
+  - `server_config.db` の `GKILL_META_INFO` にはキー `DATA_VERSION`（データの版。整数）もある。書くのは `migrate` と新規のホームの作成だけで、サーバは起動時にこれと残りの手順を照らし合わせ、移行が済んでいなければ起動を拒否する
   - なお Mi / MiReKyou の SQLite3 実装だけこの機構が欠けていたが、2026-08 に他11種と同型の `checkAndResolveDataSchema*`（`SCHEMA_VERSION_MI` / `SCHEMA_VERSION_MIREKYOU` = `1.0.0`）を追加済み
 
 ## 3. Git コミットログ（キャッシュテーブル）
