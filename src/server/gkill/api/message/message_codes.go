@@ -99,4 +99,6 @@ const (
 	// ExportKyouHTMLPartialWarningMessage は出力できたが一部（予算に収まらないメディア・読めなかったファイル・
 	// プラグインの本文）を含められなかったときの警告です。Level は warning。
 	ExportKyouHTMLPartialWarningMessage = "MSG000096"
+	// UpdateAccountPasswordlessLocalLoginSuccessMessage は「同じ PC ならパスワード不要」の印を付け外しできたときのものです（ADR-0715）。
+	UpdateAccountPasswordlessLocalLoginSuccessMessage = "MSG000097"
 )

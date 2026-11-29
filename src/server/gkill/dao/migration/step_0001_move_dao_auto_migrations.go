@@ -25,14 +25,14 @@ var stepMoveDAOAutoMigrations = Step{
 	Description: "アカウント（パスワードの保存方式）と共有設定（検索条件の JSON）を現行の形にする",
 	ConfigDBs:   []string{"account.db", "share_kyou_info.db"},
 	Needed: func(ctx context.Context, configDir string) (bool, error) {
-		accountNeeded, err := checkConfigDB(ctx, filepath.Join(configDir, "account.db"), account.AccountSchemaMigrationNeeded)
+		accountNeeded, err := checkConfigDB(ctx, filepath.Join(configDir, "account.db"), account.Account100To110Needed)
 		if err != nil || accountNeeded {
 			return accountNeeded, err
 		}
 		return checkConfigDB(ctx, filepath.Join(configDir, "share_kyou_info.db"), share_kyou_info.ShareKyouInfoSchemaMigrationNeeded)
 	},
 	Run: func(ctx context.Context, configDir string) error {
-		if err := runOnConfigDB(ctx, filepath.Join(configDir, "account.db"), account.MigrateAccountSchemaToCurrent); err != nil {
+		if err := runOnConfigDB(ctx, filepath.Join(configDir, "account.db"), account.MigrateAccount100To110); err != nil {
 			return err
 		}
 		return runOnConfigDB(ctx, filepath.Join(configDir, "share_kyou_info.db"), share_kyou_info.MigrateShareKyouInfoSchemaToCurrent)

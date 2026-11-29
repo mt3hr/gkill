@@ -28,7 +28,7 @@ import (
 //
 // バイナリの版の文字列（package.json の値）とは比べない。開発版は "-dev" が付き、
 // version.json が埋め込まれないテストや素の go build では取れないので、比べる基準にならない。
-const CurrentDataVersion = 1
+const CurrentDataVersion = 2
 
 // dataVersionKey は configs/server_config.db の GKILL_META_INFO でデータの版を持つキー。
 // server_config.db は起動時に最初に開かれ、どのホームにもあるのでここに置く。
@@ -62,6 +62,7 @@ type Step struct {
 // steps は登録済みの手順。From の昇順に並べ、版を飛ばさないこと（TestStepsAreContiguous が固定する）。
 var steps = []Step{
 	stepMoveDAOAutoMigrations,
+	stepAccountPasswordlessLocalLogin,
 }
 
 // Status は移行の要否を調べた結果。
@@ -111,14 +112,10 @@ func inspect(ctx context.Context, configDir string, registered []Step) (*Status,
 		return status, nil
 	}
 
-	from := 0
-	if recorded != nil {
-		from = *recorded
-	}
+	// 記録された版に関わらず、全手順に「やることがあるか」を聞く。記録された版で手順を飛ばすと、
+	// 古い形の DB だけが（同期や手での書き戻しで）届いたホームで「最新です」と答えたまま、
+	// DAO が起動を拒否し続ける（抜け出す手段が無くなる）。Needed は読み取り専用で軽い。
 	for _, step := range registered {
-		if step.From < from {
-			continue
-		}
 		needed, err := step.Needed(ctx, configDir)
 		if err != nil {
 			return nil, fmt.Errorf("error at check migration step %d→%d (%s): %w", step.From, step.To, step.Description, err)

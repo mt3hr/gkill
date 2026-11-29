@@ -39,12 +39,12 @@ gkill_server_api/
 ├── export_plugin_html.go            # 出力: プラグイン固有の記録の本文を焼き込む（上限・警告 MSG000096）
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 焼き込みの JSON の型とガワへの差し込み
-├── handle_*.go                      # 各エンドポイントのハンドラ（実装100ファイル + テスト24ファイル）
-└── *_test.go                        # テスト全58ファイル（handle_*_test.go 24本を含む。一覧は ABOUT_TEST.md）
+├── handle_*.go                      # 各エンドポイントのハンドラ（実装102ファイル + テスト25ファイル）
+└── *_test.go                        # テスト全61ファイル（handle_*_test.go 25本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 189ファイル**（基盤29 + ハンドラ実装100 + テスト58 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら187ファイル。`handle_*.go` という名前のファイルは124あるが、うち24はテスト。
+**合計: 195ファイル**（基盤30 + ハンドラ実装102 + テスト61 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら193ファイル。`handle_*.go` という名前のファイルは127あるが、うち25はテスト。
 
 ## GkillServerAPI 構造体
 
@@ -126,7 +126,7 @@ IP アドレス単位で 15 分間に 10 回までのログイン試行を許可
 
 ## ハンドラパターン
 
-`HandleXxx` は101本（ルート表の99 + PathPrefix 配信の `HandleFileServe` / `HandleZipCacheFileServe`）。JSON を返すハンドラは共通のパターンに従う。`handle_add_kmemo.go` を例に:
+`HandleXxx` は103本（ルート表の101 + PathPrefix 配信の `HandleFileServe` / `HandleZipCacheFileServe`）。JSON を返すハンドラは共通のパターンに従う。`handle_add_kmemo.go` を例に:
 
 ```
 1. Content-Type: application/json 設定
@@ -178,7 +178,7 @@ IP アドレス単位で 15 分間に 10 回までのログイン試行を許可
 
 ### doc コメントの方針
 
-`HandleXxx` は **101/101 で doc コメント 100% を維持**する（`verify_docs` が網羅率を機械検査する）。
+`HandleXxx` は **103/103 で doc コメント 100% を維持**する（`verify_docs` が網羅率を機械検査する）。
 書式は「1行説明 / 空行 / パス・HTTPメソッド・認証区分 / req_res 型」。
 ハンドラを追加したら doc コメントも必ず書くこと（書かないと `npm test` が落ちる）。
 

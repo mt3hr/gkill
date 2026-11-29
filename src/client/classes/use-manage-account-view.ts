@@ -3,6 +3,7 @@ import type { ManageAccountViewProps } from '@/pages/views/manage-account-view-p
 import type { ManageAccountViewEmits } from '@/pages/views/manage-account-view-emits'
 import type { Account } from '@/classes/datas/config/account'
 import { UpdateAccountStatusRequest } from '@/classes/api/req_res/update-account-status-request'
+import { UpdateAccountPasswordlessLocalLoginRequest } from '@/classes/api/req_res/update-account-passwordless-local-login-request'
 import { GetServerConfigsRequest } from '@/classes/api/req_res/get-server-configs-request'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
@@ -47,6 +48,24 @@ export function useManageAccountView(options: {
         req.enable = is_enable
         req.target_user_id = account.user_id
         const res = await props.gkill_api.update_account_status(req)
+        if (res.errors && res.errors.length !== 0) {
+            emits('received_errors', res.errors)
+            return
+        }
+        if (res.messages && res.messages.length !== 0) {
+            emits('received_messages', res.messages)
+        }
+
+        emits('requested_reload_server_config')
+    }
+
+    // update_allow_passwordless_local_login は「同じ PC ならパスワード不要」の印を付け外しする（管理者だけ。ADR-0715）。
+    // 印のある一般の利用者がちょうど1人なら、同じ PC から開いただけでその人で入る（自動ログイン）
+    async function update_allow_passwordless_local_login(account: Account, allow: boolean): Promise<void> {
+        const req = new UpdateAccountPasswordlessLocalLoginRequest()
+        req.allow = allow
+        req.target_user_id = account.user_id
+        const res = await props.gkill_api.update_account_passwordless_local_login(req)
         if (res.errors && res.errors.length !== 0) {
             emits('received_errors', res.errors)
             return
@@ -135,6 +154,7 @@ export function useManageAccountView(options: {
         is_own_account,
         show_create_account_dialog,
         update_is_enable_account,
+        update_allow_passwordless_local_login,
         show_allocate_rep_dialog,
         show_manage_plugin_list_dialog,
         show_confirm_reset_password_dialog,

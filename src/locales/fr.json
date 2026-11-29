@@ -1087,5 +1087,9 @@
     "KYOU_CALENDAR_VIEW_DAY_TITLE": "Jour",
     "KYOU_CALENDAR_TODAY_TITLE": "Aujourd'hui",
     "KYOU_CALENDAR_MORE_EVENTS_TITLE": "{0} de plus",
-    "KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE": "Commit Git"
+    "KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE": "Commit Git",
+    "ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE": "Sans mot de passe sur ce PC",
+    "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Impossible de modifier le réglage « Sans mot de passe sur ce PC »",
+    "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "Impossible de modifier le réglage « Sans mot de passe sur ce PC ». Autorisation refusée.",
+    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Le réglage « Sans mot de passe sur ce PC » a été modifié"
 }

@@ -156,6 +156,8 @@ func (g *GkillServerAPI) HandleSetNewPassword(w http.ResponseWriter, r *http.Req
 		PasswordHash:                 &passwordHash,
 		PasswordResetToken:           nil,
 		PasswordResetTokenExpiration: nil,
+		// 写し忘れると、パスワードの設定で印が黙って消える（account.Account の欄のコメント）
+		AllowPasswordlessLocalLogin: targetAccount.AllowPasswordlessLocalLogin,
 	}
 	ok, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.UpdateAccount(r.Context(), updateTargetAccount)
 	if !ok || err != nil {

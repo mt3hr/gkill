@@ -1,0 +1,138 @@
+/**
+ * 「明示的にログアウトした」印と、同じ PC の自動ログイン（ADR-0715）。
+ *
+ * 印が無いと、ログアウトした直後にログイン画面がまた自動でログインし、ログアウトが効かない
+ * （管理者など別の利用者へ切り替えられない）。印は clear_browser_datas でも消えてはいけない ——
+ * ログアウト後にブックマークから開くと check_auth が clear_browser_datas を呼ぶので、消えると自動ログインしてしまう。
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+
+vi.mock('@/classes/delete-gkill-cache', () => ({
+  default: vi.fn().mockResolvedValue(undefined),
+  delete_gkill_config_cache: vi.fn().mockResolvedValue(undefined),
+  delete_gkill_kyou_cache: vi.fn().mockResolvedValue(undefined),
+  delete_gkill_all_tag_names_cache: vi.fn().mockResolvedValue(undefined),
+  delete_gkill_attached_datas_cache: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('vuetify', () => ({
+  useTheme: () => ({ current: { value: { dark: false } }, global: { name: { value: 'gkill_theme' } } }),
+}))
+vi.mock('@/router', () => ({
+  default: { replace: vi.fn(), push: vi.fn() },
+}))
+vi.mock('@/classes/use-dialog-history-stack', () => ({
+  reset_dialog_history: vi.fn().mockResolvedValue(undefined),
+}))
+
+import {
+  EXPLICIT_LOGOUT_MARK_KEY,
+  clear_explicit_logout_mark,
+  has_explicit_logout_mark,
+  mark_explicit_logout,
+} from '@/classes/explicit-logout-mark'
+import { GkillAPI } from '@/classes/api/gkill-api'
+import { useLoginView } from '@/classes/use-login-view'
+
+const flush = () => new Promise<void>((r) => setTimeout(r, 0))
+
+describe('明示的にログアウトした印', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => localStorage.clear())
+
+  test('書く・読む・消す', () => {
+    expect(has_explicit_logout_mark()).toBe(false)
+    mark_explicit_logout()
+    expect(has_explicit_logout_mark()).toBe(true)
+    expect(localStorage.getItem(EXPLICIT_LOGOUT_MARK_KEY)).toBe('1')
+    clear_explicit_logout_mark()
+    expect(has_explicit_logout_mark()).toBe(false)
+  })
+
+  test('clear_browser_datas はほかの localStorage を消しても、印だけは残す', async () => {
+    mark_explicit_logout()
+    localStorage.setItem('some_other_key', 'x')
+    await GkillAPI.get_instance().clear_browser_datas()
+    expect(localStorage.getItem('some_other_key')).toBeNull()
+    expect(has_explicit_logout_mark()).toBe(true)
+  })
+
+  test('印が無ければ clear_browser_datas は印を作らない', async () => {
+    await GkillAPI.get_instance().clear_browser_datas()
+    expect(has_explicit_logout_mark()).toBe(false)
+  })
+})
+
+// ログアウトを呼ぶ製品コードはすべて、後片付けのあとに印を書くこと（ソース走査）。
+// ログアウトの経路を足して書き忘れると、その画面からのログアウトだけ自動ログインで打ち消される。
+describe('ログアウトの経路はすべて印を書く', () => {
+  const clientRoot = resolve(__dirname, '../../..')
+  const files: Array<string> = []
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      if (name === '__tests__' || name === 'node_modules') continue
+      const full = join(dir, name)
+      if (statSync(full).isDirectory()) walk(full)
+      else if (/\.(ts|vue)$/.test(name) && !name.endsWith('.d.ts')) files.push(full)
+    }
+  }
+  walk(join(clientRoot, 'classes'))
+  walk(join(clientRoot, 'pages'))
+  const callers = files.filter((file) => /\.logout\(/.test(readFileSync(file, 'utf-8')))
+
+  test('ログアウトを呼ぶ経路が見つかる（走査の起点がずれていない）', () => {
+    expect(callers.length).toBeGreaterThanOrEqual(3)
+  })
+  test.each(callers.map((file) => [file.slice(clientRoot.length + 1)]))('%s', (file) => {
+    const text = readFileSync(join(clientRoot, file), 'utf-8')
+    expect(text).toContain('mark_explicit_logout()')
+  })
+})
+
+describe('同じ PC の自動ログイン', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => localStorage.clear())
+
+  function makeApi(sessionID: string) {
+    return {
+      get_session_id: vi.fn(() => ''),
+      get_default_page_from_cookie: vi.fn(() => 'rykv'),
+      local_auto_login: vi.fn().mockResolvedValue({ messages: [], errors: [], session_id: sessionID, user_id: sessionID ? 'testuser' : '' }),
+    }
+  }
+
+  function mount(api: ReturnType<typeof makeApi>) {
+    const emits = vi.fn()
+    useLoginView({
+      props: { gkill_api: api, app_content_height: 600, app_content_width: 800 } as unknown as Parameters<typeof useLoginView>[0]['props'],
+      emits: emits as unknown as Parameters<typeof useLoginView>[0]['emits'],
+    })
+    return emits
+  }
+
+  test('印が無ければ問い合わせ、セッションが返れば成功として渡す', async () => {
+    const api = makeApi('session-from-server')
+    const emits = mount(api)
+    await flush()
+    expect(api.local_auto_login).toHaveBeenCalledTimes(1)
+    expect(emits).toHaveBeenCalledWith('successed_login', 'session-from-server')
+  })
+
+  test('対象がいない（セッションが空）なら何もしない', async () => {
+    const api = makeApi('')
+    const emits = mount(api)
+    await flush()
+    expect(api.local_auto_login).toHaveBeenCalledTimes(1)
+    expect(emits).not.toHaveBeenCalledWith('successed_login', expect.anything())
+  })
+
+  test('明示的にログアウトしたブラウザでは問い合わせない', async () => {
+    mark_explicit_logout()
+    const api = makeApi('session-from-server')
+    const emits = mount(api)
+    await flush()
+    expect(api.local_auto_login).not.toHaveBeenCalled()
+    expect(emits).not.toHaveBeenCalledWith('successed_login', expect.anything())
+  })
+})

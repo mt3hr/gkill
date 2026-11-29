@@ -632,7 +632,10 @@ func (t *HttpTransport) handleOAuthAuthorize(w http.ResponseWriter, r *http.Requ
 			t.sendJSON(w, 500, jsonobj.Obj("error", "Internal Server Error"), nil)
 			return
 		}
-		result := t.OAuth.HandleAuthorizePost(r.Context(), formData)
+		// 外から受けた資格情報を gkill へ中継するので、中継元を ctx に載せる。gkill への要求に X-Forwarded-For が付き、
+		// 「同じ PC からならパスワード不要」（ADR-0715）の対象にならない
+		remoteAddr, _ := remoteAddrOf(r).(string)
+		result := t.OAuth.HandleAuthorizePost(WithForwardedFor(r.Context(), remoteAddr), formData)
 		t.sendOAuthResult(w, r, result, "oauth_authorize_post")
 		return
 	}

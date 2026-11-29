@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 1579 | 240 | Go `testing` |
-| フロントエンド ユニット | 2339 | 205 | Vitest |
+| Go バックエンド | 1594 | 243 | Go `testing` |
+| フロントエンド ユニット | 2347 | 206 | Vitest |
 | フロントエンド E2E | 265 | 52（+auth.setup.ts） | Playwright |
-| MCP サーバ | 1188 | 44 | Go `testing` |
+| MCP サーバ | 1188 | 45 | Go `testing` |
 | ツール | 115 | 4 | Vitest |
-| Android | 31 | 2 | JUnit 4 |
+| Android | 34 | 2 | JUnit 4 |
 | Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **5,763** | **567** | |
+| **合計** | **5,789** | **572** | |
 
 数え直すコマンド:
 
@@ -218,7 +218,7 @@ src/server/gkill/
 │   ├── req_res/                       ← ワイヤ契約（JSONタグ名 / omitempty）と応答型の Errors / Messages の型（ソース走査）
 │   ├── find_kyou_rep_name_filter_test.go ← rep名での結果側の絞り込み
 │   ├── select_match_reps_cache_test.go   ← 検索対象repの選定（キャッシュを剥がさないこと）
-│   └── gkill_server_api/              ← ハンドラ層（58ファイル）
+│   └── gkill_server_api/              ← ハンドラ層（61ファイル）
 │       ├── gkill_server_api_test.go              ← 統合テスト（全エンドポイント）
 │       ├── gkill_server_api_rate_limit_test.go   ← ログインレート制限
 │       ├── response_status_guard_test.go         ← 全ハンドラが writeErrorStatus を呼ぶこと（ソース走査）
@@ -308,7 +308,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラス詰め替え）
-│   ├── classes/                       ← ユーティリティ（61ファイル）
+│   ├── classes/                       ← ユーティリティ（62ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts

@@ -518,4 +518,10 @@ var errorCodeHTTPStatus = map[string]int{
 	InvalidExportKyouHTMLResponseDataError:                           http.StatusInternalServerError, // ERR000453
 	ExportKyouHTMLTemplateNotFoundError:                              http.StatusInternalServerError, // ERR000455
 	ExportKyouHTMLRenderError:                                        http.StatusInternalServerError, // ERR000456
+	InvalidUpdateAccountPasswordlessLocalLoginRequestDataError:       http.StatusBadRequest,          // ERR000457
+	InvalidUpdateAccountPasswordlessLocalLoginResponseDataError:      http.StatusInternalServerError, // ERR000458
+	UpdateAccountPasswordlessLocalLoginError:                         http.StatusInternalServerError, // ERR000459
+	InvalidLocalAutoLoginRequestDataError:                            http.StatusBadRequest,          // ERR000460
+	InvalidLocalAutoLoginResponseDataError:                           http.StatusInternalServerError, // ERR000461
+	LocalAutoLoginError:                                              http.StatusInternalServerError, // ERR000462
 }

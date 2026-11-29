@@ -24,6 +24,13 @@ type Account struct {
 
 	// PasswordResetTokenExpiration はリセットトークンの期限。トークンがnilのときはnil。
 	PasswordResetTokenExpiration *time.Time `json:"password_reset_token_expiration"`
+
+	// AllowPasswordlessLocalLogin は「同じ PC からならパスワードなしでログインできる」印。
+	// 付け外しは管理者だけ（/api/update_account_passwordless_local_login）。スキーマ 1.2.0 で足した。
+	// **Account{...} を項目ごとに組み直す箇所では必ず写すこと** —— 写し忘れると、パスワードの再発行や
+	// 有効・無効の切り替えのたびに印が黙って消える（account_flag_preserved_test.go が固定する）。
+	// documents/adr/0715-passwordless-login-from-the-same-pc.md
+	AllowPasswordlessLocalLogin bool `json:"allow_passwordless_local_login"`
 }
 
 // VerifyPassword はクライアントから受け取った資格情報がこのアカウントのものかを返す。

@@ -95,7 +95,7 @@ func TestErrorKinds_Distribution(t *testing.T) {
 		got[KindOf(code)]++
 	}
 	want := map[string]int{
-		ErrorKindInput:      111,
+		ErrorKindInput:      113,
 		ErrorKindAuth:       4,
 		ErrorKindPermission: 6,
 		ErrorKindNotFound:   21,
@@ -103,7 +103,7 @@ func TestErrorKinds_Distribution(t *testing.T) {
 		ErrorKindTooLarge:   1,
 		ErrorKindRateLimit:  1,
 		ErrorKindConfig:     3,
-		ErrorKindServer:     248,
+		ErrorKindServer:     252,
 	}
 	for kind, wantCount := range want {
 		if got[kind] != wantCount {

@@ -424,3 +424,130 @@ func TestSetPasswordAfterMigration(t *testing.T) {
 		t.Error("設定しなおしたパスワードでログインできない")
 	}
 }
+
+// newSchema110AccountDB は 1.0.0 から 1.1.0 へだけ移行した account.db（1.2.0 の列が無い）を作る。
+func newSchema110AccountDB(t *testing.T) string {
+	t.Helper()
+	oldHash := testCredential
+	filename := newSchema100AccountDB(t, map[string]*string{"admin": &oldHash, "testuser": &oldHash})
+	db, err := sqlite3impl.OpenExistingConfigDBForMigration(filename)
+	if err != nil {
+		t.Fatalf("failed to open db for migration: %v", err)
+	}
+	defer db.Close()
+	if err := MigrateAccount100To110(context.Background(), db); err != nil {
+		t.Fatalf("MigrateAccount100To110 failed: %v", err)
+	}
+	return filename
+}
+
+func accountSchemaVersionOf(t *testing.T, filename string) string {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+filename)
+	if err != nil {
+		t.Fatalf("failed to open db: %v", err)
+	}
+	defer db.Close()
+	version := ""
+	if err := db.QueryRowContext(context.Background(), "SELECT VALUE FROM GKILL_META_INFO WHERE KEY = 'SCHEMA_VERSION_ACCOUNT'").Scan(&version); err != nil {
+		t.Fatalf("failed to get schema version: %v", err)
+	}
+	return version
+}
+
+// 手順 0→1 は 1.1.0 を書く。CURRENT を書くと、1.2.0 の列が無いまま 1.2.0 と記録され、以後の移行が二度と走らない。
+func TestMigrateAccount100To110WritesOnly110(t *testing.T) {
+	filename := newSchema110AccountDB(t)
+	if got := accountSchemaVersionOf(t, filename); got != "1.1.0" {
+		t.Errorf("schema version = %q, want 1.1.0", got)
+	}
+	if accountColumns(t, filename)["ALLOW_PASSWORDLESS_LOCAL_LOGIN"] {
+		t.Error("1.0.0→1.1.0 の手順が 1.2.0 の列まで足した")
+	}
+}
+
+// 1.1.0 の DB は DAO が開いた瞬間に移行せず止まる。手順 0→1 は「やることなし」と答え、エラーにしない
+// （エラーにすると、版の記録が無い 1.1.0 のホームがすべて起動できなくなる）。
+func TestSchema110IsRefusedByDAOAndSkippedByStep0001(t *testing.T) {
+	filename := newSchema110AccountDB(t)
+	ctx := context.Background()
+	if _, err := NewAccountDAOSQLite3Impl(ctx, filename); !errors.Is(err, sqlite3impl.ErrMigrationRequired) {
+		t.Fatalf("err = %v, want ErrMigrationRequired", err)
+	}
+	db, err := sqlite3impl.OpenExistingDBReadOnly(filename)
+	if err != nil {
+		t.Fatalf("OpenExistingDBReadOnly failed: %v", err)
+	}
+	defer db.Close()
+	if needed, err := Account100To110Needed(ctx, db); err != nil || needed {
+		t.Errorf("Account100To110Needed = %v, %v; want false, nil", needed, err)
+	}
+	if needed, err := Account110To120Needed(ctx, db); err != nil || !needed {
+		t.Errorf("Account110To120Needed = %v, %v; want true, nil", needed, err)
+	}
+}
+
+// 1.1.0→1.2.0 は印の列を「印なし」で足し、ほかの欄（リセットトークンなど）を保つ。2回目は何もしない。
+func TestMigrateAccount110To120AddsColumnWithoutFlags(t *testing.T) {
+	filename := newSchema110AccountDB(t)
+	ctx := context.Background()
+	for range 2 {
+		db, err := sqlite3impl.OpenExistingConfigDBForMigration(filename)
+		if err != nil {
+			t.Fatalf("failed to open db for migration: %v", err)
+		}
+		if err := MigrateAccount110To120(ctx, db); err != nil {
+			db.Close()
+			t.Fatalf("MigrateAccount110To120 failed: %v", err)
+		}
+		db.Close()
+	}
+	if got := accountSchemaVersionOf(t, filename); got != CURRENT_SCHEMA_VERSION_ACCOUNT_DAO {
+		t.Errorf("schema version = %q, want %q", got, CURRENT_SCHEMA_VERSION_ACCOUNT_DAO)
+	}
+	dao, err := NewAccountDAOSQLite3Impl(ctx, filename)
+	if err != nil {
+		t.Fatalf("NewAccountDAOSQLite3Impl failed: %v", err)
+	}
+	defer dao.Close(ctx)
+	accounts, err := dao.GetAllAccounts(ctx)
+	if err != nil {
+		t.Fatalf("GetAllAccounts failed: %v", err)
+	}
+	if len(accounts) != 2 {
+		t.Fatalf("accounts = %d件, want 2件", len(accounts))
+	}
+	for _, target := range accounts {
+		if target.AllowPasswordlessLocalLogin {
+			t.Errorf("%s: 移行で印が付いた（既定は印なし）", target.UserID)
+		}
+		if target.PasswordResetToken == nil {
+			t.Errorf("%s: 1.1.0 で発行したリセットトークンが消えた", target.UserID)
+		}
+	}
+}
+
+// 印は DAO の追加・更新・取得で往復する。
+func TestAllowPasswordlessLocalLoginRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	dao, err := NewAccountDAOSQLite3Impl(ctx, filepath.Join(t.TempDir(), "account.db"))
+	if err != nil {
+		t.Fatalf("NewAccountDAOSQLite3Impl failed: %v", err)
+	}
+	defer dao.Close(ctx)
+	if _, err := dao.AddAccount(ctx, &Account{UserID: "testuser", IsEnable: true, AllowPasswordlessLocalLogin: true}); err != nil {
+		t.Fatalf("AddAccount failed: %v", err)
+	}
+	got, err := dao.GetAccount(ctx, "testuser")
+	if err != nil || got == nil || !got.AllowPasswordlessLocalLogin {
+		t.Fatalf("GetAccount = %+v, %v; want 印あり", got, err)
+	}
+	got.AllowPasswordlessLocalLogin = false
+	if _, err := dao.UpdateAccount(ctx, got); err != nil {
+		t.Fatalf("UpdateAccount failed: %v", err)
+	}
+	all, err := dao.GetAllAccounts(ctx)
+	if err != nil || len(all) != 1 || all[0].AllowPasswordlessLocalLogin {
+		t.Fatalf("GetAllAccounts = %+v, %v; want 印なしの1件", all, err)
+	}
+}

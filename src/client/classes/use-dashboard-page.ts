@@ -17,6 +17,7 @@ import type { Kyou } from '@/classes/datas/kyou'
 import type { Tag } from '@/classes/datas/tag'
 import { useConfigStructSync } from '@/classes/use-config-struct-sync'
 import { useGkillMessageFeed } from '@/classes/use-gkill-message-feed'
+import { mark_explicit_logout } from '@/classes/explicit-logout-mark'
 
 /**
  * ダッシュボードのページ側。
@@ -139,6 +140,8 @@ export function useDashboardPage() {
         }
         await sleep(1500)
         await gkill_api.value.clear_browser_datas()
+        // 自動ログインでログアウトが効かなくならないよう、ログアウトした印を書く（ADR-0715）
+        mark_explicit_logout()
         await reset_dialog_history()
         router.replace("/")
     }

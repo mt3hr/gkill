@@ -161,6 +161,52 @@ class MainActivityUnitTest {
     }
 
     /**
+     * 起動前の migrate も、待受アドレスと TLS の上書きを渡さず、ホームとログの指定だけを持つ（ADR-0224）。
+     */
+    @Test
+    fun migrateArgs_runMigrateWithoutOverridingServerConfig() {
+        val args = MainActivity.buildGkillMigrateArgs("/lib/libgkill_server.so", "/home/gkill")
+        assertEquals(listOf("/lib/libgkill_server.so", "--gkill_home_dir", "/home/gkill", "--log", "debug", "migrate"), args)
+        assertFalse("--address を渡さないこと", args.contains("--address"))
+        assertFalse("--disable_tls を渡さないこと", args.contains("--disable_tls"))
+    }
+
+    /**
+     * startGkillServer は、旧データの複製の後・サーバの起動の前に migrate を走らせ、失敗したら起動しない（ADR-0224）。
+     * 順序を入れ替えると、migrate が置き場にファイルを作って旧データの複製が止まる。失敗しても起動すると、
+     * 移行の済んでいないデータでサーバが起動を拒否し、画面がスピナーのまま止まる。
+     */
+    @Test
+    fun startGkillServer_migratesAfterCopyAndBeforeServer() {
+        val start = blockAfter(mainActivityCode(), "private fun startGkillServer()")
+        val copy = start.indexOf("migrateAppPrivateHome(")
+        val migrate = start.indexOf("runGkillMigrate(")
+        val server = start.indexOf("buildGkillServerArgs(")
+        assertTrue("旧データの複製がある: $start", copy >= 0)
+        assertTrue("migrate を呼ぶこと: $start", migrate >= 0)
+        assertTrue("サーバを起動すること: $start", server >= 0)
+        assertTrue("migrate は複製の後: $start", copy < migrate)
+        assertTrue("migrate はサーバの前: $start", migrate < server)
+        assertTrue(
+            "migrate が失敗したら起動しないこと: $start",
+            start.contains("if (!runGkillMigrate(gkillBinary, gkillHomeDir, homeDir)) {") &&
+                start.substring(migrate, server).contains("return@Thread")
+        )
+        val run = blockAfter(mainActivityCode(), "private fun runGkillMigrate(")
+        assertTrue("引数は buildGkillMigrateArgs で組むこと: $run", run.contains("buildGkillMigrateArgs(gkillBinary.absolutePath, gkillHomeDir.absolutePath)"))
+        assertTrue("移行中の印を必ず戻すこと: $run", run.contains("finally { migrateRunning.set(false) }"))
+    }
+
+    /**
+     * 移行の途中で Activity が作り直されても、killExistingGkillServer が migrate を kill -9 しないこと。
+     */
+    @Test
+    fun killExistingGkillServer_waitsForMigrate() {
+        val kill = blockAfter(mainActivityCode(), "private fun killExistingGkillServer()")
+        assertTrue("移行が終わるまで待つこと: $kill", kill.startsWith("while (migrateRunning.get()) {"))
+    }
+
+    /**
      * サーバが ServerConfig から組み立てた起動行の URL を、http でも https でもそのまま拾う。
      */
     @Test

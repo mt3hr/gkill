@@ -48,7 +48,7 @@ flowchart LR
   API -- "§10 子プロセス" --> FF["ffmpeg / ffprobe / vips"]
 ```
 
-## 2. Web クライアント → Go（HTTP /api、全99ルート）
+## 2. Web クライアント → Go（HTTP /api、全101ルート）
 
 ### 2.1 対応表
 
@@ -59,7 +59,8 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 <!-- BOUNDARY-TABLE:web-routes:BEGIN -->
 | パス | M | 認証 | TS（GkillAPI） | 他経路 | Go ハンドラ | 実装ファイル | 委譲先 | Go 型（req / res） | TS 型 |
 |---|---|---|---|---|---|---|---|---|---|
-| `/api/login` | POST | authNone | `login()` | MCP Wear | `HandleLogin` | handle_login.go | 直接: `ConfigDAOs.AccountDAO` / `ConfigDAOs.LoginSessionDAO` | LoginRequest / LoginResponse | = |
+| `/api/login` | POST | authNone | `login()` | MCP Wear | `HandleLogin` | handle_login.go | 直接: `ConfigDAOs.AccountDAO` / `issueLoginSession`（セッションの発行。自動ログインと共有） | LoginRequest / LoginResponse | = |
+| `/api/local_auto_login` | POST | authNone | `local_auto_login()` | — | `HandleLocalAutoLogin` | handle_local_auto_login.go | 直接: `ConfigDAOs.AccountDAO` / `issueLoginSession`（同じ PC からだけ。印のある一般の利用者がちょうど1人のとき。ADR-0715） | LocalAutoLoginRequest / LocalAutoLoginResponse | = |
 | `/api/logout` | POST | authNone | `logout()` | — | `HandleLogout` | handle_logout.go | 直接: `getAccountFromSessionID` / `ConfigDAOs.LoginSessionDAO` / `GkillDAOManager.CloseUserRepositories` | LogoutRequest / LogoutResponse | = |
 | `/api/reset_password` | POST | authNone | `reset_password()` | — | `HandleResetPassword` | handle_reset_password.go | 直接: `ConfigDAOs.AccountDAO`（リセット用トークンの発行） | ResetPasswordRequest / ResetPasswordResponse | = |
 | `/api/set_new_password` | POST | authNone | `set_new_password()` | — | `HandleSetNewPassword` | handle_set_new_password.go | 直接: `ConfigDAOs.AccountDAO` / `ConfigDAOs.LoginSessionDAO`（全セッション失効） | SetNewPasswordRequest / SetNewPasswordResponse | = |
@@ -77,6 +78,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/get_server_configs` | POST | authSession | `get_server_configs()` | — | `HandleGetServerConfigs` | handle_get_server_configs.go | 直接: `ConfigDAOs.ServerConfigDAO` / `ConfigDAOs.AccountDAO` / `ConfigDAOs.RepositoryDAO` | GetServerConfigsRequest / GetServerConfigsResponse | = |
 | `/api/update_application_config` | POST | authSession | `update_application_config()` | — | `HandleUpdateApplicationConfig` | handle_update_application_config.go | 直接: `ConfigDAOs.ApplicationConfigDAO` | UpdateApplicationConfigRequest / UpdateApplicationConfigResponse | = |
 | `/api/update_account_status` | POST | authSession | `update_account_status()` | — | `HandleUpdateAccountStatus` | handle_update_account_status.go | 直接: `ConfigDAOs.AccountDAO` | UpdateAccountStatusRequest / UpdateAccountStatusResponse | = |
+| `/api/update_account_passwordless_local_login` | POST | authSession | `update_account_passwordless_local_login()` | — | `HandleUpdateAccountPasswordlessLocalLogin` | handle_update_account_passwordless_local_login.go | 直接: `ConfigDAOs.AccountDAO`（印だけを書き換える。管理者だけ） | UpdateAccountPasswordlessLocalLoginRequest / UpdateAccountPasswordlessLocalLoginResponse | = |
 | `/api/update_user_reps` | POST | authSession | `update_user_reps()` | — | `HandleUpdateUserReps` | handle_update_user_reps.go | 直接: `ConfigDAOs.RepositoryDAO` | UpdateUserRepsRequest / UpdateUserRepsResponse | = |
 | `/api/update_server_configs` | POST | authSession | `update_server_config()` ※ `update_server_configs_address` | — | `HandleUpdateServerConfigs` | handle_update_server_configs.go | 直接: `ConfigDAOs.ServerConfigDAO` / `g.ShutdownHTTPServer`（保存後にサーバを作り直す） | UpdateServerConfigsRequest / UpdateServerConfigsResponse | = |
 | `/api/add_user` | POST | authSession | `add_account()` ※ | — | `HandleAddAccount` | handle_add_account.go ※ | 直接: `ConfigDAOs.AccountDAO` / `g.initializeNewUserReps` | AddAccountRequest / AddAccountResponse | = |

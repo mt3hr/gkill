@@ -7,7 +7,7 @@
 | Sources | [ADR-0708](0708-local-only-listen-by-default.md) / [ADR-0606](0606-idf-file-reaches-ai-through-payload.md) / [ADR-1004](1004-windows-installer-is-inno-setup-over-subcommands.md) / [ADR-0224](0224-data-migration-runs-only-by-explicit-migrate.md) |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | なし — 未実装。実装時にログインのハンドラと「同じ PC」の判定関数に置く |
+| Anchors | `src/server/gkill/api/gkill_server_api/same_pc_request.go`（`isSamePCRequest`）/ `src/server/gkill/api/gkill_server_api/handle_local_auto_login.go` / `src/server/gkill/mcp/forwarded_for.go` / `src/client/classes/explicit-logout-mark.ts` |
 
 ## Context
 
@@ -20,7 +20,7 @@ Windows 用インストーラー（ADR-1004）の「クイックインストー�
 |---|---|
 | MCP の HTTP OAuth | ログイン画面は既定で全インターフェースに開くが、パスワードの照合は MCP プロセス自身が 127.0.0.1 から gkill の `/api/login` へ送る（`src/server/gkill/mcp/server_base.go`・`src/server/gkill/mcp/oauth_server.go`）。素朴に作ると、LAN やトンネル越しの OAuth ログイン画面から任意の利用者 ID が通る |
 | 同じ PC の上のリバースプロキシ・トンネル | 外からの要求を 127.0.0.1 から中継する |
-| Vite の開発用プロキシ | 転送ヘッダを付けずにループバックから中継する（`vite.config.ts`）。E2E は全部この経路を通る |
+| Vite の開発用プロキシ | 転送ヘッダを付けずにループバックから中継し、Host も書き換えない（`vite.config.ts`。`changeOrigin` を付けていない） |
 | Android | 同じ端末の別のアプリも 127.0.0.1 に届く。「ループバック＝本人」が成り立たない |
 | ブラウザで開いた別のサイト | 外部のページが `localhost` へ要求を送れる。Host の検査が無いので、DNS リバインディングで同一オリジンになると応答も読める |
 
@@ -86,8 +86,15 @@ Windows 用インストーラー（ADR-1004）の「クイックインストー�
 **Android の同梱サーバには印を付けない。** 同じ端末の別アプリがループバックに届くので、この ADR の前提が成り立たない。
 仕組みとしては効いてしまうので、印を付ける入口（インストーラー・設定画面）の側で Android を対象にしない。
 
-**開発環境の見え方が変わる。** Vite の開発用プロキシは転送ヘッダを付けないので、そのままだと開発中の画面は「同じ PC」に見える。
-E2E のログイン系のテストは印を付けない利用者で回るので、印が無い限り挙動は変わらない。印を付けた E2E を足すときは、この経路を意識する。
+**開発中の画面と E2E は「同じ PC」に見える。** Vite の開発用プロキシは転送ヘッダを付けず Host も書き換えないので、開発中の画面からの要求は同じ PC の条件を満たす。
+E2E はブラウザが gkill_server へ直接つながる（`playwright.config.ts` の baseURL。Vite の URL は疎通確認にしか使わない）ので、これも満たす。
+E2E の利用者には印が付かないので、ログインの挙動は変わらない。印を付けた E2E を足すときは、自動ログインが走ることを意識する。
+
+**自動ログインの問い合わせはログインと別のレート制限の枠を使う。** ログイン画面を開くたびに1回走るので、ログインと同じ枠（15分に10回）に入れると、
+ログイン画面を数回開くだけで手でのログインまで止まる（E2E は1周でこの枠に当たる）。
+
+**ログイン画面は、パスワード欄が空なら空文字のまま送る。** 以前は空欄を SHA-256("") にして送っており、サーバからは「パスワードなし」と区別できなかった。
+空欄の送信を画面で止める検査も外した（印が無ければサーバが「ユーザIDかパスワードが違う」と答える）。
 
 **クイックインストールの利用者は、パスワード未設定ではなく「誰も知らないパスワード」を持つ。**
 今のログインは、リセット待ち（リセットトークンが付いた状態）の利用者を拒否する。パスワードなしの入口にリセット待ちの例外を足すより、
@@ -114,5 +121,10 @@ E2E のログイン系のテストは印を付けない利用者で回るので�
 
 ## Related tests
 
-なし — 未実装。実装時に足す。既存の関連テストは次のとおり。
+- `src/server/gkill/api/gkill_server_api/same_pc_login_test.go` — 「同じ PC」の条件を1つずつ欠いた要求が通らないこと、印のある利用者だけが同じ PC から空のパスワードで入れること（MCP の中継と同じ形の要求では入れないこと）、リセット待ちは入れないこと、自動ログインが0人・1人・2人・同じ PC でないときに正しく振る舞うこと
+- `src/server/gkill/api/gkill_server_api/handle_update_account_passwordless_local_login_test.go` — 印の付け外しは管理者だけで、有効・無効の切り替えで印が消えないこと
+- `src/server/gkill/api/gkill_server_api/account_flag_preserved_test.go` — `account.Account{...}` を組み直す箇所がすべて印を写すこと（ソース走査）
+- `src/server/gkill/mcp/forwarded_for_test.go` — MCP の OAuth がログインを中継するときに `X-Forwarded-For` を付けること
+- `src/client/__tests__/unit/classes/explicit-logout-mark.test.ts` — ログアウトの印が `clear_browser_datas` でも残ること、ログアウトの全経路が印を書くこと、印があれば自動ログインしないこと
+- `src/server/gkill/dao/migration/migration_test.go` / `src/server/gkill/dao/account/account_schema_migration_test.go` — 印の列を足す移行（account.db 1.1.0→1.2.0）
 - `src/server/gkill/main/common/password_admin_test.go` — CLI のセッションが `IsLocalAppUser` を立てないこと

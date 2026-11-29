@@ -32,6 +32,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URI
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
@@ -106,6 +107,29 @@ class MainActivity : AppCompatActivity() {
                 "--gkill_home_dir", gkillHomePath,
                 "--log", "debug"
             )
+
+        /**
+         * サーバを起動する前にデータの形を移行する gkill_server migrate の引数を組み立てる（ADR-0224）。
+         *
+         * 移行が済んでいないデータではサーバが起動を拒否するので、APK が起動のたびにこれを呼ぶ。
+         * やることが無ければ何もせずに成功するので、毎回呼んでよい。
+         * --address と --disable_tls は渡さない（サーバの起動引数と同じ理由）。
+         */
+        fun buildGkillMigrateArgs(binaryPath: String, gkillHomePath: String): List<String> =
+            listOf(
+                binaryPath,
+                "--gkill_home_dir", gkillHomePath,
+                "--log", "debug",
+                "migrate"
+            )
+
+        /**
+         * migrate を走らせている間は true。Activity が作り直されると、新しい Activity の起動経路が
+         * killExistingGkillServer で gkill_server の名前を持つプロセスを kill -9 するが、ps の行では
+         * migrate とサーバを見分けられない。移行の途中で殺さないよう、終わるまで待たせる。
+         * プロセス単位の値なので companion に置く。
+         */
+        val migrateRunning = AtomicBoolean(false)
 
         /**
          * 標準出力の1行がサーバURLの行なら、その URL を返す。
@@ -452,6 +476,24 @@ class MainActivity : AppCompatActivity() {
                 }
                 gkillHomeDir.mkdirs()
 
+                // 起動の前にデータの形を移行する（ADR-0224）。移行が済んでいないデータではサーバが起動を拒否し、
+                // 画面はスピナーのまま止まる。旧データの複製より後に置くこと（先に置くと migrate が置き場に
+                // ファイルを作り、複製が「中身あり」と見なして旧データを二度と運ばなくなる）。
+                if (!runGkillMigrate(gkillBinary, gkillHomeDir, homeDir)) {
+                    runOnUiThread {
+                        Toast.makeText(
+                            this,
+                            "データの移行に失敗したため、起動を止めました",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    return@Thread
+                }
+                // 移行の間に Activity が作り直されていたら、新しい Activity が起動を引き継ぐ
+                if (isFinishing || isDestroyed) {
+                    return@Thread
+                }
+
                 // 起動引数は companion の buildGkillServerArgs に切り出してある（テストから検証するため）。
                 // 待受アドレスと TLS は ServerConfig に従わせるので、上書きのフラグは渡さない。
                 val pb = ProcessBuilder(
@@ -744,7 +786,42 @@ class MainActivity : AppCompatActivity() {
         return isLoopbackHost(url.host)
     }
 
+    /**
+     * gkill_server migrate を走らせて終わるまで待つ。終了コードが 0 なら true。
+     * 出力は全行を logcat へ中継しない（指摘 F-008）。失敗したときだけ直近の行を出す。
+     */
+    private fun runGkillMigrate(gkillBinary: File, gkillHomeDir: File, homeDir: String): Boolean {
+        migrateRunning.set(true)
+        try {
+            val pb = ProcessBuilder(buildGkillMigrateArgs(gkillBinary.absolutePath, gkillHomeDir.absolutePath))
+            pb.environment()["HOME"] = homeDir
+            pb.redirectErrorStream(true)
+            val process = pb.start()
+            val recentLines = ArrayDeque<String>()
+            process.inputStream.bufferedReader().forEachLine { line ->
+                recentLines.addLast(line)
+                if (recentLines.size > 20) recentLines.removeFirst()
+            }
+            val exitCode = process.waitFor()
+            if (exitCode != 0) {
+                Log.e("gkill", "gkill_server migrate の終了コード: $exitCode")
+                Log.e("gkill_migrate_stdout", recentLines.joinToString("\n"))
+                return false
+            }
+            return true
+        } catch (e: Exception) {
+            Log.e("gkill", "gkill_server migrate を起動できなかった", e)
+            return false
+        } finally {
+            migrateRunning.set(false)
+        }
+    }
+
     private fun killExistingGkillServer() {
+        // migrate の途中なら終わるまで待つ（ps の行では migrate とサーバを見分けられず、移行を kill -9 してしまう）
+        while (migrateRunning.get()) {
+            Thread.sleep(200)
+        }
         try {
             gkillServerProcess?.destroy()
             gkillServerProcess = null

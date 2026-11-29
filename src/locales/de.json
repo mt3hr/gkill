@@ -1087,5 +1087,9 @@
     "KYOU_CALENDAR_VIEW_DAY_TITLE": "Tag",
     "KYOU_CALENDAR_TODAY_TITLE": "Heute",
     "KYOU_CALENDAR_MORE_EVENTS_TITLE": "{0} weitere",
-    "KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE": "Git-Commit"
+    "KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE": "Git-Commit",
+    "ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE": "Kein Passwort auf diesem PC",
+    "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ konnte nicht geändert werden",
+    "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ konnte nicht geändert werden. Keine Berechtigung.",
+    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ wurde geändert"
 }

@@ -115,6 +115,26 @@ function detachServerStartupWatchers() {
 
 // サンプルデータ入りの2台目。--address がDB内の ADDRESS(:8888) より優先されるので
 // ポート衝突しない (gkill_options.ResolveServerAddress)
+//
+// 起動の前に migrate を同期で流す（ADR-0224）。コミット済みのサンプルが古い版のまま残っていると
+// サーバは起動を拒否し、下の待ち合わせは「30秒で起動せず」としか言えない。ここなら理由が出る。
+// やることが無ければ何もせずに成功する。--address を付けるのは、稼働確認が DB 内の :8888 を見ないようにするため。
+console.log(`[E2E] Migrating sample-data home ${sampleTestHome}`)
+try {
+  execFileSync('gkill_server', [
+    '--gkill_home_dir', sampleTestHome,
+    '--address', `127.0.0.1:${samplePort}`,
+    '--log', 'none',
+    'migrate',
+  ], { stdio: 'inherit' })
+} catch (e) {
+  console.error(`[E2E] migrate of the sample-data home failed: ${e.message}`)
+  // stopServers は下で定義する（sampleServer をまだ作っていない）ので、ここでは本体のサーバだけ止める
+  detachServerStartupWatchers()
+  server.kill()
+  process.exit(1)
+}
+
 console.log(`[E2E] Starting sample-data gkill_server on ${sampleBaseUrl} with --gkill_home_dir ${sampleTestHome}`)
 const sampleServer = spawn('gkill_server', [
   '--gkill_home_dir', sampleTestHome,

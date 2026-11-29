@@ -8,6 +8,8 @@ import { GkillError } from '@/classes/api/gkill-error'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { useTheme } from 'vuetify'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
+import { LocalAutoLoginRequest } from '@/classes/api/req_res/local-auto-login-request'
+import { clear_explicit_logout_mark, has_explicit_logout_mark } from '@/classes/explicit-logout-mark'
 
 export function useLoginView(options: {
     props: LoginViewProps,
@@ -45,6 +47,29 @@ export function useLoginView(options: {
         if (session_id && session_id !== "" && default_page && default_page !== "") {
             await reset_dialog_history()
             router.replace("/" + default_page)
+            return
+        }
+        await try_local_auto_login()
+    }
+
+    // try_local_auto_login は、同じ PC から開いたログイン画面で自動ログインを問い合わせる（ADR-0715）。
+    // サーバが「印のある一般の利用者がちょうど1人」と答えたときだけ入る。明示的にログアウトしたブラウザでは問い合わせない
+    // （しないとログアウトした直後にまた入ってしまい、別の利用者へ切り替えられない）。失敗しても画面は出したままにする。
+    async function try_local_auto_login(): Promise<void> {
+        if (has_explicit_logout_mark()) {
+            return
+        }
+        try {
+            const res = await props.gkill_api.local_auto_login(new LocalAutoLoginRequest())
+            if (res.errors && res.errors.length !== 0) {
+                console.warn('[login] local auto login was refused:', res.errors)
+                return
+            }
+            if (res.session_id && res.session_id !== "") {
+                emits('successed_login', res.session_id)
+            }
+        } catch (e) {
+            console.warn('[login] local auto login request failed:', e)
         }
     }
 
@@ -60,15 +85,8 @@ export function useLoginView(options: {
                 emits('received_errors', errors)
                 return false
             }
-            if (password.value === "") {
-                const error = new GkillError()
-                error.error_code = GkillErrorCodes.password_is_blank
-                error.error_message = i18n.global.t("REQUEST_INPUT_PASSWORD_MESSAGE")
-                const errors = new Array<GkillError>()
-                errors.push(error)
-                emits('received_errors', errors)
-                return false
-            }
+            // パスワード欄は空でも送る。「同じ PC ならパスワード不要」の印のある利用者は、同じ PC からなら空で入れる（ADR-0715）。
+            // 印が無い・同じ PC でないときは、サーバが「ユーザIDかパスワードが違う」と答える
 
             // クッキーとかキャッシュの削除
             await props.gkill_api.clear_browser_datas()
@@ -76,7 +94,8 @@ export function useLoginView(options: {
             // request作成
             const req = new LoginRequest()
             req.user_id = user_id
-            req.password_sha256 = await compute_password_sha256()
+            // 空欄は空文字のまま送る（SHA-256("") を送ると、サーバはパスワードなしの要求だと分からない）
+            req.password_sha256 = password.value === "" ? "" : await compute_password_sha256()
 
             // ログインとエラーチェック
             const res = await props.gkill_api.login(req)
@@ -88,6 +107,8 @@ export function useLoginView(options: {
                 emits('received_messages', res.messages)
             }
 
+            // 手でログインできたので「明示的にログアウトした」印を消す（次からまた自動ログインを試す）
+            clear_explicit_logout_mark()
             emits('successed_login', res.session_id)
             return true
         } catch (e) {

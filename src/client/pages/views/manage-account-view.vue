@@ -25,6 +25,11 @@
                             {{ account.user_id }}
                         </td>
                         <td>
+                            <v-checkbox v-model="account.allow_passwordless_local_login" hide-details
+                                :label="i18n.global.t('ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE')"
+                                @click="update_allow_passwordless_local_login(account, !account.allow_passwordless_local_login)" />
+                        </td>
+                        <td>
                             <v-btn dark color="primary" @click="show_allocate_rep_dialog(account)">{{
                                 i18n.global.t("ALLOCATE_REP_TITLE") }}</v-btn>
                         </td>
@@ -106,6 +111,7 @@ const {
     is_own_account,
     show_create_account_dialog,
     update_is_enable_account,
+    update_allow_passwordless_local_login,
     show_allocate_rep_dialog,
     show_manage_plugin_list_dialog,
     show_confirm_reset_password_dialog,

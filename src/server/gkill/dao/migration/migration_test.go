@@ -359,3 +359,46 @@ func TestRefusalMessageNamesTheCommand(t *testing.T) {
 		t.Errorf("DAO の ErrMigrationRequired でも打つコマンドを案内するはず: %s", message)
 	}
 }
+
+// 記録された版が新しくても、全手順に「やることがあるか」を聞く。古い account.db だけが届いたホームで
+// 「最新です」と答えたまま起動を拒否し続けないように。
+func TestInspectAsksEveryStepEvenWhenRecordedVersionIsCurrent(t *testing.T) {
+	configDir := newHomeWithServerConfig(t)
+	putSchema100AccountDB(t, configDir)
+	if err := writeDataVersion(context.Background(), filepath.Join(configDir, ServerConfigDBName), CurrentDataVersion); err != nil {
+		t.Fatalf("writeDataVersion failed: %v", err)
+	}
+	status, err := Inspect(context.Background(), configDir)
+	if err != nil {
+		t.Fatalf("Inspect failed: %v", err)
+	}
+	if len(status.Pending) != len(steps) {
+		t.Errorf("Pending = %d 手順, want %d（記録された版で手順を飛ばした）", len(status.Pending), len(steps))
+	}
+	if status.UpToDate() {
+		t.Error("古い account.db があるのに最新と判定した")
+	}
+}
+
+// 1.1.0 の account.db（版の記録の無いホーム）では、手順 0→1 は要らず 1→2 だけが要る。0→1 の判定がエラーにならない。
+func TestInspectOnSchema110HomeNeedsOnlyStep0002(t *testing.T) {
+	configDir := newHomeWithServerConfig(t)
+	putSchema100AccountDB(t, configDir)
+	ctx := context.Background()
+	if err := runOnConfigDB(ctx, filepath.Join(configDir, "account.db"), account.MigrateAccount100To110); err != nil {
+		t.Fatalf("MigrateAccount100To110 failed: %v", err)
+	}
+	status, err := Inspect(ctx, configDir)
+	if err != nil {
+		t.Fatalf("Inspect failed: %v", err)
+	}
+	if len(status.Pending) != 1 || status.Pending[0].From != 1 {
+		t.Fatalf("Pending = %+v, want 手順 1→2 だけ", status.Pending)
+	}
+	if err := Migrate(ctx, Options{ConfigDir: configDir, BackupRootDir: filepath.Join(t.TempDir(), "backups"), Now: testNow}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("Migrate failed: %v", err)
+	}
+	if accountNeedsMigration(t, configDir) {
+		t.Error("移行のあとも account.db が古い")
+	}
+}

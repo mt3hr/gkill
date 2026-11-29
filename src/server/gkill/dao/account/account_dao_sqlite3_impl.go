@@ -19,7 +19,16 @@ import (
 
 // 1.1.0でPASSWORD_SHA256をPASSWORD_HASH (Argon2idのPHC文字列) に置き換え、
 // PASSWORD_RESET_TOKEN_EXPIRATIONを追加した。
-const CURRENT_SCHEMA_VERSION_ACCOUNT_DAO = "1.1.0"
+// 1.2.0でALLOW_PASSWORDLESS_LOCAL_LOGIN（同じ PC からならパスワード不要の印。ADR-0715）を追加した。
+// 版を上げたら、移行の手順を dao/migration に足すこと（DAO を開いた瞬間には移行しない。ADR-0224）。
+const CURRENT_SCHEMA_VERSION_ACCOUNT_DAO = "1.2.0"
+
+// accountSchemaVersion110 / accountSchemaVersion100 は移行の手順が書く・見る過去の版。
+// 手順は「次の版」を書く。CURRENT を書くと、途中の手順を飛ばした形を現行版と記録してしまう。
+const (
+	accountSchemaVersion100 = "1.0.0"
+	accountSchemaVersion110 = "1.1.0"
+)
 
 // formatPasswordResetTokenExpiration はリセットトークンの期限をDBに入れる形に変換する。
 // 未設定のときはNULLを入れる。
@@ -75,7 +84,8 @@ CREATE TABLE IF NOT EXISTS "ACCOUNT" (
   IS_ADMIN NOT NULL,
   IS_ENABLE NOT NULL,
   PASSWORD_RESET_TOKEN,
-  PASSWORD_RESET_TOKEN_EXPIRATION
+  PASSWORD_RESET_TOKEN_EXPIRATION,
+  ALLOW_PASSWORDLESS_LOCAL_LOGIN NOT NULL DEFAULT 0
 );`
 	gkill_log.LogSQL(ctx, sql)
 	stmt, err := db.PrepareContext(ctx, sql)
@@ -143,7 +153,8 @@ SELECT
   IS_ADMIN,
   IS_ENABLE,
   PASSWORD_RESET_TOKEN,
-  PASSWORD_RESET_TOKEN_EXPIRATION
+  PASSWORD_RESET_TOKEN_EXPIRATION,
+  ALLOW_PASSWORDLESS_LOCAL_LOGIN
 FROM ACCOUNT
 `
 	gkill_log.LogSQL(ctx, sql)
@@ -187,6 +198,7 @@ FROM ACCOUNT
 				&account.IsEnable,
 				&account.PasswordResetToken,
 				&resetTokenExpirationStr,
+				&account.AllowPasswordlessLocalLogin,
 			)
 			if err != nil {
 				err = fmt.Errorf("error at scan account: %w", err)
@@ -219,7 +231,8 @@ SELECT
   IS_ADMIN,
   IS_ENABLE,
   PASSWORD_RESET_TOKEN,
-  PASSWORD_RESET_TOKEN_EXPIRATION
+  PASSWORD_RESET_TOKEN_EXPIRATION,
+  ALLOW_PASSWORDLESS_LOCAL_LOGIN
 FROM ACCOUNT
 WHERE USER_ID = ?
 `
@@ -268,6 +281,7 @@ WHERE USER_ID = ?
 				&account.IsEnable,
 				&account.PasswordResetToken,
 				&resetTokenExpirationStr,
+				&account.AllowPasswordlessLocalLogin,
 			)
 			if err != nil {
 				err = fmt.Errorf("error at scan account: %w", err)
@@ -305,9 +319,11 @@ INSERT INTO ACCOUNT (
   IS_ADMIN,
   IS_ENABLE,
   PASSWORD_RESET_TOKEN,
-  PASSWORD_RESET_TOKEN_EXPIRATION
+  PASSWORD_RESET_TOKEN_EXPIRATION,
+  ALLOW_PASSWORDLESS_LOCAL_LOGIN
 )
 VALUES (
+  ?,
   ?,
   ?,
   ?,
@@ -336,6 +352,7 @@ VALUES (
 		account.IsEnable,
 		account.PasswordResetToken,
 		formatPasswordResetTokenExpiration(account.PasswordResetTokenExpiration),
+		account.AllowPasswordlessLocalLogin,
 	}
 	// パスワードハッシュ・リセットトークンはログに出さない
 	queryArgsForLog := []any{
@@ -345,6 +362,7 @@ VALUES (
 		account.IsEnable,
 		"***",
 		formatPasswordResetTokenExpiration(account.PasswordResetTokenExpiration),
+		account.AllowPasswordlessLocalLogin,
 	}
 	gkill_log.LogSQLQuery(ctx, sql, queryArgsForLog)
 	_, err = stmt.ExecContext(ctx, queryArgs...)
@@ -365,7 +383,8 @@ UPDATE ACCOUNT SET
   IS_ADMIN = ?,
   IS_ENABLE = ?,
   PASSWORD_RESET_TOKEN = ?,
-  PASSWORD_RESET_TOKEN_EXPIRATION = ?
+  PASSWORD_RESET_TOKEN_EXPIRATION = ?,
+  ALLOW_PASSWORDLESS_LOCAL_LOGIN = ?
 WHERE USER_ID = ?
 `
 	gkill_log.LogSQL(ctx, sql)
@@ -388,6 +407,7 @@ WHERE USER_ID = ?
 		account.IsEnable,
 		account.PasswordResetToken,
 		formatPasswordResetTokenExpiration(account.PasswordResetTokenExpiration),
+		account.AllowPasswordlessLocalLogin,
 		account.UserID,
 	}
 	// パスワードハッシュ・リセットトークンはログに出さない
@@ -398,6 +418,7 @@ WHERE USER_ID = ?
 		account.IsEnable,
 		"***",
 		formatPasswordResetTokenExpiration(account.PasswordResetTokenExpiration),
+		account.AllowPasswordlessLocalLogin,
 		account.UserID,
 	}
 	gkill_log.LogSQLQuery(ctx, sql, queryArgsForLog)
@@ -538,6 +559,14 @@ WHERE KEY = ?
 				// バージョン行が無いだけの 1.0.0 のDB。ここでは移行しない（migrate サブコマンドの仕事。ADR-0224）
 				return true, nil, fmt.Errorf("account.db はスキーマ 1.0.0（版の行なし）: %w", sqlite3impl.ErrMigrationRequired)
 			}
+			lacksNewColumn, columnErr := accountTableLacksPasswordlessColumn(ctx, db)
+			if columnErr != nil {
+				return false, nil, columnErr
+			}
+			if lacksNewColumn {
+				// 表はあるが 1.2.0 の列が無い（版の行が無いだけの 1.1.0 相当）。ここでは移行しない
+				return true, nil, fmt.Errorf("account.db はスキーマ 1.1.0 相当（版の行なし）: %w", sqlite3impl.ErrMigrationRequired)
+			}
 
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
@@ -578,9 +607,9 @@ VALUES(?, ?)`
 	// ここから 過去バージョンのスキーマだった場合の対応
 	if currentSchemaVersion != dbSchemaVersion {
 		switch dbSchemaVersion {
-		case "1.0.0":
-			// 1.0.0 は移行が要る。ここでは移行しない（migrate サブコマンドの仕事。ADR-0224）
-			return true, nil, fmt.Errorf("account.db はスキーマ 1.0.0: %w", sqlite3impl.ErrMigrationRequired)
+		case accountSchemaVersion100, accountSchemaVersion110:
+			// 古い版は移行が要る。ここでは移行しない（migrate サブコマンドの仕事。ADR-0224）
+			return true, nil, fmt.Errorf("account.db はスキーマ %s: %w", dbSchemaVersion, sqlite3impl.ErrMigrationRequired)
 		}
 		err = fmt.Errorf("invalid db schema version %s", dbSchemaVersion)
 		return true, nil, err
@@ -593,35 +622,143 @@ VALUES(?, ?)`
 // accountSchemaVersionKey は account.db の GKILL_META_INFO でスキーマ版を持つキー。
 const accountSchemaVersionKey = "SCHEMA_VERSION_ACCOUNT"
 
-// AccountSchemaMigrationNeeded は account.db の移行が要るかを返す。DB を書き換えないので、読み取り専用の接続で呼べる。
-//
-// 版の行が 1.0.0 か、版の行が無くても旧列 PASSWORD_SHA256 が残っていれば要る
-// （GKILL_META_INFO が無かった時代の DB があるので、行が無い＝新規とは決めつけない）。
-func AccountSchemaMigrationNeeded(ctx context.Context, db *sql.DB) (bool, error) {
-	version, found, err := sqlite3impl.ReadMetaInfoValue(ctx, db, accountSchemaVersionKey)
+// readAccountSchemaVersion は account.db の版の行を読む。知らない版（このバイナリより新しい）はエラーにする。
+// DB を書き換えないので、読み取り専用の接続で呼べる。
+func readAccountSchemaVersion(ctx context.Context, db *sql.DB) (version string, found bool, err error) {
+	version, found, err = sqlite3impl.ReadMetaInfoValue(ctx, db, accountSchemaVersionKey)
+	if err != nil || !found {
+		return version, found, err
+	}
+	switch version {
+	case accountSchemaVersion100, accountSchemaVersion110, CURRENT_SCHEMA_VERSION_ACCOUNT_DAO:
+		return version, true, nil
+	}
+	return version, true, fmt.Errorf("account.db のスキーマ版 %s はこの gkill が知らない版（新しいバイナリで作られた可能性）", version)
+}
+
+// accountTableLacksPasswordlessColumn は ACCOUNT 表があるのに 1.2.0 の列が無いかを返す。表が無ければ false（新規の DB）。
+func accountTableLacksPasswordlessColumn(ctx context.Context, db *sql.DB) (bool, error) {
+	exists, err := sqlite3impl.TableExists(ctx, db, "ACCOUNT")
+	if err != nil || !exists {
+		return false, err
+	}
+	hasColumn, err := columnExists(ctx, db, "ACCOUNT", "ALLOW_PASSWORDLESS_LOCAL_LOGIN")
 	if err != nil {
 		return false, err
 	}
-	if found && version == "1.0.0" {
-		return true, nil
+	return !hasColumn, nil
+}
+
+// Account100To110Needed は account.db に 1.0.0→1.1.0 の移行が要るかを返す（移行の手順 0→1 用）。
+//
+// 版の行が 1.0.0 か、版の行が無くても旧列 PASSWORD_SHA256 が残っていれば要る
+// （GKILL_META_INFO が無かった時代の DB があるので、行が無い＝新規とは決めつけない）。
+// 1.1.0 以降の既知の版は「やることなし」。エラーにしないこと —— 手順 0→1 は版の記録が無いホームで毎回聞かれるので、
+// エラーにすると 1.1.0 以降のホームがすべて起動できなくなる。
+func Account100To110Needed(ctx context.Context, db *sql.DB) (bool, error) {
+	version, found, err := readAccountSchemaVersion(ctx, db)
+	if err != nil {
+		return false, err
 	}
-	if found && version != CURRENT_SCHEMA_VERSION_ACCOUNT_DAO {
-		return false, fmt.Errorf("account.db のスキーマ版 %s はこの gkill が知らない版（新しいバイナリで作られた可能性）", version)
+	if found {
+		return version == accountSchemaVersion100, nil
 	}
 	return columnExists(ctx, db, "ACCOUNT", "PASSWORD_SHA256")
 }
 
-// MigrateAccountSchemaToCurrent は account.db を現行のスキーマへ移行する。要らなければ何もしない（冪等）。
+// MigrateAccount100To110 は account.db を 1.0.0 から 1.1.0 へ移行する。要らなければ何もしない（冪等）。
+// 書く版は 1.1.0 で固定する（CURRENT を書くと、1.2.0 の列が無いまま 1.2.0 と記録してしまう）。
 // 呼ぶのは migrate サブコマンド（dao/migration）だけ。DAO を開いた瞬間には呼ばない（ADR-0224）。
-func MigrateAccountSchemaToCurrent(ctx context.Context, db *sql.DB) error {
-	needed, err := AccountSchemaMigrationNeeded(ctx, db)
+func MigrateAccount100To110(ctx context.Context, db *sql.DB) error {
+	needed, err := Account100To110Needed(ctx, db)
+	if err != nil || !needed {
+		return err
+	}
+	return migrateAccountSchemaFrom100(ctx, db, accountSchemaVersionKey, accountSchemaVersion110)
+}
+
+// Account110To120Needed は account.db に 1.1.0→1.2.0 の移行（パスワードなしの印の列を足す）が要るかを返す（手順 1→2 用）。
+// 1.0.0 の DB も要る（手順 0→1 のあとでこの手順が走る）。表の無い新規の DB は要らない（DAO が今の形で作る）。
+func Account110To120Needed(ctx context.Context, db *sql.DB) (bool, error) {
+	version, found, err := readAccountSchemaVersion(ctx, db)
+	if err != nil {
+		return false, err
+	}
+	if found && version == CURRENT_SCHEMA_VERSION_ACCOUNT_DAO {
+		return false, nil
+	}
+	return accountTableLacksPasswordlessColumn(ctx, db)
+}
+
+// MigrateAccount110To120 は account.db を 1.1.0 から 1.2.0 へ移行する。要らなければ何もしない（冪等）。
+// 列 ALLOW_PASSWORDLESS_LOCAL_LOGIN を既定値 0（印なし）で足す。既存のアカウントは誰も印を持たない。
+func MigrateAccount110To120(ctx context.Context, db *sql.DB) error {
+	needed, err := Account110To120Needed(ctx, db)
+	if err != nil || !needed {
+		return err
+	}
+	if pending, err := Account100To110Needed(ctx, db); err != nil {
+		return err
+	} else if pending {
+		return fmt.Errorf("account.db は 1.0.0 のまま。先に 1.0.0→1.1.0 の手順を走らせること")
+	}
+	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS GKILL_META_INFO (KEY NOT NULL, VALUE, PRIMARY KEY(KEY));`); err != nil {
+		return fmt.Errorf("error at create gkill meta info table for account schema migration: %w", err)
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("error at begin tx for account schema migration 1.1.0 to 1.2.0: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			if err := tx.Rollback(); err != nil {
+				slog.Log(context.Background(), gkill_log.Error, "error at rollback account schema migration 1.1.0 to 1.2.0", "error", fmt.Sprintf("%q", err))
+			}
+		}
+	}()
+
+	hasColumn, err := columnExistsInTx(ctx, tx, "ACCOUNT", "ALLOW_PASSWORDLESS_LOCAL_LOGIN")
 	if err != nil {
 		return err
 	}
-	if !needed {
-		return nil
+	if !hasColumn {
+		addColumnSQL := `ALTER TABLE ACCOUNT ADD COLUMN ALLOW_PASSWORDLESS_LOCAL_LOGIN NOT NULL DEFAULT 0`
+		gkill_log.LogSQL(ctx, addColumnSQL)
+		if _, err := tx.ExecContext(ctx, addColumnSQL); err != nil {
+			return fmt.Errorf("error at add ALLOW_PASSWORDLESS_LOCAL_LOGIN column: %w", err)
+		}
 	}
-	return migrateAccountSchemaFrom100(ctx, db, accountSchemaVersionKey, CURRENT_SCHEMA_VERSION_ACCOUNT_DAO)
+	updateVersionSQL := `
+INSERT INTO GKILL_META_INFO(KEY, VALUE)
+VALUES(?, ?)
+ON CONFLICT(KEY) DO UPDATE SET VALUE = excluded.VALUE`
+	gkill_log.LogSQLQuery(ctx, updateVersionSQL, []any{accountSchemaVersionKey, CURRENT_SCHEMA_VERSION_ACCOUNT_DAO})
+	if _, err := tx.ExecContext(ctx, updateVersionSQL, accountSchemaVersionKey, CURRENT_SCHEMA_VERSION_ACCOUNT_DAO); err != nil {
+		return fmt.Errorf("error at update account schema version to 1.2.0: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("error at commit account schema migration 1.1.0 to 1.2.0: %w", err)
+	}
+	committed = true
+	return nil
+}
+
+// AccountSchemaMigrationNeeded は account.db に何らかの移行が要るかを返す（テストと点検用）。
+func AccountSchemaMigrationNeeded(ctx context.Context, db *sql.DB) (bool, error) {
+	if needed, err := Account100To110Needed(ctx, db); err != nil || needed {
+		return needed, err
+	}
+	return Account110To120Needed(ctx, db)
+}
+
+// MigrateAccountSchemaToCurrent は account.db を現行の版まで順に移行する（テスト用。migrate は手順ごとに呼ぶ）。
+func MigrateAccountSchemaToCurrent(ctx context.Context, db *sql.DB) error {
+	if err := MigrateAccount100To110(ctx, db); err != nil {
+		return err
+	}
+	return MigrateAccount110To120(ctx, db)
 }
 
 // migrateAccountSchemaFrom100 はスキーマ1.0.0のACCOUNTテーブルを1.1.0へ移行する。

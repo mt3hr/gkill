@@ -516,4 +516,16 @@ const (
 	ExportKyouHTMLTemplateNotFoundError = "ERR000455"
 	// ExportKyouHTMLRenderError は焼き込みの組み立て（JSON 化・ZIP 化）に失敗したときのものです。500 です。
 	ExportKyouHTMLRenderError = "ERR000456"
+	// InvalidUpdateAccountPasswordlessLocalLoginRequestDataError は「同じ PC ならパスワード不要」の印の付け外し要求が読めないときのものです。400 です。
+	InvalidUpdateAccountPasswordlessLocalLoginRequestDataError = "ERR000457"
+	// InvalidUpdateAccountPasswordlessLocalLoginResponseDataError は印の付け外しの応答を JSON にできなかったときのものです。500 です。
+	InvalidUpdateAccountPasswordlessLocalLoginResponseDataError = "ERR000458"
+	// UpdateAccountPasswordlessLocalLoginError は印を account.db へ書けなかったときのものです。500 です（ADR-0715）。
+	UpdateAccountPasswordlessLocalLoginError = "ERR000459"
+	// InvalidLocalAutoLoginRequestDataError は同じ PC の自動ログインの問い合わせが読めないときのものです。400 です。
+	InvalidLocalAutoLoginRequestDataError = "ERR000460"
+	// InvalidLocalAutoLoginResponseDataError は自動ログインの応答を JSON にできなかったときのものです。500 です。
+	InvalidLocalAutoLoginResponseDataError = "ERR000461"
+	// LocalAutoLoginError は自動ログインの対象を探すためのアカウント一覧を読めなかったときのものです。500 です（ADR-0715）。
+	LocalAutoLoginError = "ERR000462"
 )

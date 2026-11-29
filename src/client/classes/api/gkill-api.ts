@@ -84,6 +84,9 @@ import type { GetURLogRequest } from "./req_res/get-ur-log-request"
 import { GetURLogResponse } from "./req_res/get-ur-log-response"
 import type { LoginRequest } from "./req_res/login-request"
 import type { LoginResponse } from "./req_res/login-response"
+import type { LocalAutoLoginRequest } from "./req_res/local-auto-login-request"
+import type { LocalAutoLoginResponse } from "./req_res/local-auto-login-response"
+import { EXPLICIT_LOGOUT_MARK_KEY } from "@/classes/explicit-logout-mark"
 import type { LogoutRequest } from "./req_res/logout-request"
 import type { LogoutResponse } from "./req_res/logout-response"
 import type { ResetPasswordRequest } from "./req_res/reset-password-request"
@@ -92,6 +95,8 @@ import type { SetNewPasswordRequest } from "./req_res/set-new-password-request"
 import type { SetNewPasswordResponse } from "./req_res/set-new-password-response"
 import type { UpdateAccountStatusRequest } from "./req_res/update-account-status-request"
 import type { UpdateAccountStatusResponse } from "./req_res/update-account-status-response"
+import type { UpdateAccountPasswordlessLocalLoginRequest } from "./req_res/update-account-passwordless-local-login-request"
+import type { UpdateAccountPasswordlessLocalLoginResponse } from "./req_res/update-account-passwordless-local-login-response"
 import type { UpdateApplicationConfigRequest } from "./req_res/update-application-config-request"
 import type { UpdateApplicationConfigResponse } from "./req_res/update-application-config-response"
 import type { UpdateKmemoRequest } from "./req_res/update-kmemo-request"
@@ -262,6 +267,7 @@ export class GkillAPI {
         }
 
         login_address: string
+        local_auto_login_address: string
         logout_address: string
         reset_password_address: string
         set_new_password_address: string
@@ -321,6 +327,7 @@ export class GkillAPI {
         upload_files_address: string
         upload_gpslog_files_address: string
         update_account_status_address: string
+        update_account_passwordless_local_login_address: string
         update_user_reps_address: string
         update_server_configs_address: string
         add_account_address: string
@@ -361,6 +368,7 @@ export class GkillAPI {
         delete_skill_address: string
 
         login_method: string
+        local_auto_login_method: string
         logout_method: string
         reset_password_method: string
         set_new_password_method: string
@@ -420,6 +428,7 @@ export class GkillAPI {
         upload_files_method: string
         upload_gpslog_files_method: string
         update_account_status_method: string
+        update_account_passwordless_local_login_method: string
         update_user_reps_method: string
         update_server_configs_method: string
         add_account_method: string
@@ -461,6 +470,7 @@ export class GkillAPI {
         protected constructor() {
                 this.saved_application_config = null
                 this.login_address = "/api/login"
+                this.local_auto_login_address = "/api/local_auto_login"
                 this.logout_address = "/api/logout"
                 this.reset_password_address = "/api/reset_password"
                 this.set_new_password_address = "/api/set_new_password"
@@ -520,6 +530,7 @@ export class GkillAPI {
                 this.upload_gpslog_files_address = "/api/upload_gpslog_files"
                 this.update_application_config_address = "/api/update_application_config"
                 this.update_account_status_address = "/api/update_account_status"
+                this.update_account_passwordless_local_login_address = "/api/update_account_passwordless_local_login"
                 this.update_user_reps_address = "/api/update_user_reps"
                 this.update_server_configs_address = "/api/update_server_configs"
                 this.add_account_address = "/api/add_user"
@@ -558,6 +569,7 @@ export class GkillAPI {
                 this.upload_skill_address = "/api/upload_skill"
                 this.delete_skill_address = "/api/delete_skill"
                 this.login_method = "POST"
+                this.local_auto_login_method = "POST"
                 this.logout_method = "POST"
                 this.reset_password_method = "POST"
                 this.set_new_password_method = "POST"
@@ -617,6 +629,7 @@ export class GkillAPI {
                 this.upload_gpslog_files_method = "POST"
                 this.update_application_config_method = "POST"
                 this.update_account_status_method = "POST"
+                this.update_account_passwordless_local_login_method = "POST"
                 this.update_user_reps_method = "POST"
                 this.update_server_configs_method = "POST"
                 this.add_account_method = "POST"
@@ -666,6 +679,20 @@ export class GkillAPI {
                 const json = await res.json()
                 const response: LoginResponse = json
                 this.check_auth(response)
+                return response
+        }
+
+        // local_auto_login は同じ PC の自動ログインを問い合わせる（ADR-0715）。セッションが無い前提で呼ぶので check_auth は通さない
+        async local_auto_login(req: LocalAutoLoginRequest): Promise<LocalAutoLoginResponse> {
+                const res = await this.gkill_fetch(this.local_auto_login_address, {
+                        'method': this.local_auto_login_method,
+                        headers: {
+                                'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(req),
+                })
+                const json = await res.json()
+                const response: LocalAutoLoginResponse = json
                 return response
         }
 
@@ -2026,6 +2053,21 @@ export class GkillAPI {
                 return response
         }
 
+        async update_account_passwordless_local_login(req: UpdateAccountPasswordlessLocalLoginRequest): Promise<UpdateAccountPasswordlessLocalLoginResponse> {
+                const res = await this.gkill_fetch(this.update_account_passwordless_local_login_address, {
+                        'method': this.update_account_passwordless_local_login_method,
+                        headers: {
+                                'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(req),
+                        signal: req.abort_controller?.signal,
+                })
+                const json = await res.json()
+                const response: UpdateAccountPasswordlessLocalLoginResponse = json
+                this.check_auth(response)
+                return response
+        }
+
         async update_user_reps(req: UpdateUserRepsRequest): Promise<UpdateUserRepsResponse> {
                 const res = await this.gkill_fetch(this.update_user_reps_address, {
                         'method': this.update_user_reps_method,
@@ -3215,7 +3257,12 @@ export class GkillAPI {
         }
 
         async clear_browser_datas(): Promise<void> {
+                // 「明示的にログアウトした」印だけは残す（explicit-logout-mark.ts。消すと自動ログインでログアウトが効かなくなる）
+                const explicit_logout_mark = localStorage.getItem(EXPLICIT_LOGOUT_MARK_KEY)
                 localStorage.clear()
+                if (explicit_logout_mark !== null) {
+                        localStorage.setItem(EXPLICIT_LOGOUT_MARK_KEY, explicit_logout_mark)
+                }
                 const cookies = document.cookie.split(';')
                 for (let i = 0; i < cookies.length; i++) {
                         const cookie = cookies[i]
@@ -3262,6 +3309,10 @@ export class GkillAPIForSharedKyou extends GkillAPI {
         }
 
         async login(_req: LoginRequest): Promise<LoginResponse> {
+                throw new Error("not implements")
+        }
+
+        async local_auto_login(_req: LocalAutoLoginRequest): Promise<LocalAutoLoginResponse> {
                 throw new Error("not implements")
         }
 
@@ -3691,6 +3742,10 @@ export class GkillAPIForSharedKyou extends GkillAPI {
         }
 
         async update_account_status(_req: UpdateAccountStatusRequest): Promise<UpdateAccountStatusResponse> {
+                throw new Error("not implements")
+        }
+
+        async update_account_passwordless_local_login(_req: UpdateAccountPasswordlessLocalLoginRequest): Promise<UpdateAccountPasswordlessLocalLoginResponse> {
                 throw new Error("not implements")
         }
 

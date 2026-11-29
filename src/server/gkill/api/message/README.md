@@ -19,8 +19,8 @@ gkill API のエラーコードとメッセージコードの定数定義、お�
 | `redact.go` | `RedactEnvironmentSpecific` — レスポンスへ載る自由文からホームのユーザー名・メールアドレスを伏せる（[ADR-0707](../../../../../documents/adr/0707-redact-environment-specific-strings.md)） |
 | `redact_test.go` | 伏せ方の表駆動テスト（形は残す・二重適用しない・`@example.` は残す） |
 | `gkill_message.go` | `GkillMessage` 構造体 — `MessageCode` + `Message` + `Level`（`info` 既定 / `warning`）。`GkillMessages`（nil を `[]` で出す） |
-| `error_codes.go` | エラーコード定数（415 定数: `ERR000001` 〜 `ERR000456`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
-| `message_codes.go` | メッセージコード定数（89 定数: `MSG000001` 〜 `MSG000096`、欠番 7） |
+| `error_codes.go` | エラーコード定数（421 定数: `ERR000001` 〜 `ERR000462`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
+| `message_codes.go` | メッセージコード定数（90 定数: `MSG000001` 〜 `MSG000097`、欠番 7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`errorCodeHTTPStatus`、`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることを `error_codes.go` のソース走査で固定するテスト |
 | `message_test.go` | コード形式・空文字チェックのテスト |
@@ -80,7 +80,7 @@ type GkillMessage struct {
 
 語彙の一覧は `reasonTokens` / `errorKinds` の1スライスに固定してあり、Web 側の表（`src/client/classes/api/message/error-hints.ts`）と `error-hints.test.ts` が突き合わせる。
 
-## エラーコード体系（415 コード）
+## エラーコード体系（421 コード）
 
 | コード範囲 | カテゴリ |
 |-----------|---------|
@@ -100,6 +100,8 @@ type GkillMessage struct {
 | `ERR000423` | メモ帳（KFTL）の再送キー `idempotency_key` を別の本文で使い回した（409）。同じ本文なら元の `created[]` を `replayed:true` で返す |
 | `ERR000424` 〜 `ERR000451` | スキル（`$GKILL_HOME/skills/<user_id>/<name>/`。ADR-0634）の API。リクエスト不正（400）・スキルやファイルが無い（404）・名前 / パス / SKILL.md / zip の不正（400）・既にある / revision の食い違い（409）・SKILL.md 単独の削除（400）・操作ごとのサーバ側失敗（500） |
 | `ERR000452` 〜 `ERR000456` | 画面の HTML 出力（rykv / mi、`/api/export_kyou_html`）。リクエスト不正（400）・選べない組み合わせ（400）・応答の JSON 化の失敗（500）・出力用のガワが embed に無い（500）・組み立ての失敗（500） |
+| `ERR000457` 〜 `ERR000459` | 「同じ PC ならパスワード不要」の印の付け外し（`/api/update_account_passwordless_local_login`。ADR-0715）。リクエスト不正（400）・応答の JSON 化の失敗（500）・account.db へ書けない（500） |
+| `ERR000460` 〜 `ERR000462` | 同じ PC の自動ログイン（`/api/local_auto_login`。ADR-0715）。リクエスト不正（400）・応答の JSON 化の失敗（500）・アカウント一覧を読めない（500）。対象がいない・同じ PC でないときはエラーにせず、セッション無しで成功を返す |
 
 `ERR9000xx` 帯はフロントエンドだけで採番するコードで、Go 側の `error_codes.go` には存在しない（定義元は `src/client/classes/api/message/gkill_error.ts`、現在101定数）。番号が衝突しないよう帯を分けてあるので、Go 側でこの帯を使ってはならない。
 
@@ -115,6 +117,7 @@ type GkillMessage struct {
 | `MSG000091` 〜 `MSG000094` | スキルのアップロード（置き換え）・ファイルの書き込み・削除の成功（ADR-0634） |
 | `MSG000095` | 画面を HTML へ出力できた（rykv / mi） |
 | `MSG000096` | HTML へ出力できたが一部を含められなかった（予算に収まらないメディア・読めなかったファイル・プラグインの本文）。Level は warning で、成功の知らせと並べて messages へ載る |
+| `MSG000097` | 「同じ PC ならパスワード不要」の印を付け外しした（ADR-0715） |
 
 `MSG000088`（プラグイン検索失敗）と `MSG000090`（rep 読み込み失敗）は `Level: warning` で返す。成功はしたが対処が要る知らせで、Web は閉じるまで残す（info は 2.5 秒で消える）。
 
@@ -126,14 +129,14 @@ type GkillMessage struct {
 | HTTP ステータス | 割り当てているエラーコード | 件数 |
 |----------------|--------------------------|------|
 | 200 | （`errors` が空のとき） | — |
-| 400 | `Invalid*RequestDataError` ほか入力値のバリデーション失敗 | 96 |
+| 400 | `Invalid*RequestDataError` ほか入力値のバリデーション失敗 | 112 |
 | 401 | `AccountSessionNotFoundError` / `AccountSessionExpiredError` / `AccountInvalidPasswordError` / `AccountNotFoundError` | 4 |
 | 403 | `AccountNotHasAdminError` / `AccountDisabledError` / `LocalOnlyAccessDeniedError` ほか | 6 |
-| 404 | `NotFound*` / `TargetAccountNotFoundError` | 18 |
-| 409 | `AlreadyExist*` / `AccountPasswordResetTokenIsNotNilError` / `SubmitKFTLTextIdempotencyKeyConflictError` | 17 |
+| 404 | `NotFound*` / `TargetAccountNotFoundError` | 21 |
+| 409 | `AlreadyExist*` / `AccountPasswordResetTokenIsNotNilError` / `SubmitKFTLTextIdempotencyKeyConflictError` | 20 |
 | 413 | `RequestBodyTooLargeError`（認証前ボディの上限超過。`writeGkillErrorResponse` 経由で JSON 本文つきで返る） | 1 |
 | 429 | `LoginRateLimitError` | 1 |
-| 500 | `Get*` / `Add*` / `Update*` / `Delete*` / `CommitTx*` / `Invalid*ResponseDataError` / `WriteRepMissingError` ほか | 239 |
+| 500 | `Get*` / `Add*` / `Update*` / `Delete*` / `CommitTx*` / `Invalid*ResponseDataError` / `WriteRepMissingError` ほか | 253 |
 
 **エラーコードを足したら表にも1行足すこと。** `http_status_test.go` が
 `error_codes.go` をソース走査して未分類のコードを落とす（kind は `KindOf` がステータスから導くので、

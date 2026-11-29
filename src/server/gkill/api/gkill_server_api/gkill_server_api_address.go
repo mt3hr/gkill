@@ -78,6 +78,7 @@ func (g *GkillServerAPI) apiRoutes() []apiRoute {
 		// ボディを読む経路は bodyAuth / bodyUpload で経路別の上限と読み取り期限を掛ける。
 		// bodyNone のまま残してよいのはボディを読まない経路だけ。
 		{Path: "/api/login", Method: "POST", Auth: authNone, Body: bodyAuth, Handler: g.HandleLogin},
+		{Path: "/api/local_auto_login", Method: "POST", Auth: authNone, Body: bodyAuth, Handler: g.HandleLocalAutoLogin},
 		{Path: "/api/logout", Method: "POST", Auth: authNone, Body: bodyAuth, Handler: g.HandleLogout},
 		{Path: "/api/reset_password", Method: "POST", Auth: authNone, Body: bodyAuth, Handler: g.HandleResetPassword},
 		{Path: "/api/set_new_password", Method: "POST", Auth: authNone, Body: bodyAuth, Handler: g.HandleSetNewPassword},
@@ -97,6 +98,7 @@ func (g *GkillServerAPI) apiRoutes() []apiRoute {
 		{Path: "/api/get_server_configs", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleGetServerConfigs},
 		{Path: "/api/update_application_config", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleUpdateApplicationConfig},
 		{Path: "/api/update_account_status", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleUpdateAccountStatus},
+		{Path: "/api/update_account_passwordless_local_login", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleUpdateAccountPasswordlessLocalLogin},
 		{Path: "/api/update_user_reps", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleUpdateUserReps},
 		{Path: "/api/update_server_configs", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleUpdateServerConfigs},
 		{Path: "/api/add_user", Method: "POST", Auth: authSession, Body: bodyNone, Handler: g.HandleAddAccount},

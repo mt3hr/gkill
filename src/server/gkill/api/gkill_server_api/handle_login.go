@@ -42,6 +42,8 @@ func performDummyPasswordVerification(credential string) {
 // 送信元IP単位のレート制限があり、超過した場合は資格情報を検証せずに弾きます。
 // 無効化済みのアカウントと、パスワードリセット中 (PasswordResetToken が非nil) の
 // アカウントもログインできません。パスワード未設定のアカウントは不一致として扱います。
+// 「同じ PC ならパスワード不要」の印のある利用者は、同じ PC のブラウザから（isSamePCRequest）パスワード欄を空にして
+// 送ったときだけ照合を飛ばします（ADR-0715）。
 // 成功時はSessionIDを返すほか、そのユーザにURLogブックマークレット用
 // (ApplicationName = "urlog_bookmarklet") のセッションが無ければ併せて作成します。
 // 既にあって期限切れの場合はsession_idを変えずに有効期限だけ延ばすので、
@@ -155,31 +157,57 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// パスワード不一致を弾く。
-	// パスワードが設定されていないアカウントも不一致として扱う (fail-closed)。
-	passwordMatched, err := account.VerifyPassword(request.PasswordSha256)
-	if err != nil {
-		err = fmt.Errorf("error at verify password user id = %s: %w", request.UserID, err)
-		slog.Log(r.Context(), gkill_log.Error, "error at verify password", "error", fmt.Sprintf("%q", err))
-		gkillError := &message.GkillError{
-			ErrorCode:    message.AccountInvalidPasswordError,
-			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "INVALID_USER_ID_OR_PASSWORD"}),
-			Cause:        err,
+	// 同じ PC からのパスワードなしログイン（ADR-0715）。印のある利用者が、パスワード欄を空にして、
+	// 同じ PC のブラウザの gkill の画面から送ったときだけ照合を飛ばす。どれか1つでも欠ければ、
+	// 今までどおり照合する（空のパスワードは不一致になる）。リセット待ちの拒否より後に置くのは、
+	// 「リセット待ちの利用者はログインできない」という不変条件を崩さないため
+	passwordless := request.PasswordSha256 == "" && account.AllowPasswordlessLocalLogin && isSamePCRequest(r)
+	if passwordless {
+		slog.Log(r.Context(), gkill_log.Info, "passwordless local login", "user_id", fmt.Sprintf("%q", request.UserID))
+	} else {
+		// パスワード不一致を弾く。
+		// パスワードが設定されていないアカウントも不一致として扱う (fail-closed)。
+		passwordMatched, err := account.VerifyPassword(request.PasswordSha256)
+		if err != nil {
+			err = fmt.Errorf("error at verify password user id = %s: %w", request.UserID, err)
+			slog.Log(r.Context(), gkill_log.Error, "error at verify password", "error", fmt.Sprintf("%q", err))
+			gkillError := &message.GkillError{
+				ErrorCode:    message.AccountInvalidPasswordError,
+				ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "INVALID_USER_ID_OR_PASSWORD"}),
+				Cause:        err,
+			}
+			response.Errors = append(response.Errors, gkillError)
+			return
 		}
-		response.Errors = append(response.Errors, gkillError)
-		return
+		if !passwordMatched {
+			err = fmt.Errorf("error at account invalid password = %s", request.UserID)
+			slog.Log(r.Context(), gkill_log.Warn, "login denied: invalid password", "error", fmt.Sprintf("%q", err))
+			gkillError := &message.GkillError{
+				ErrorCode:    message.AccountInvalidPasswordError,
+				ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "INVALID_USER_ID_OR_PASSWORD"}),
+			}
+			response.Errors = append(response.Errors, gkillError)
+			return
+		}
 	}
-	if !passwordMatched {
-		err = fmt.Errorf("error at account invalid password = %s", request.UserID)
-		slog.Log(r.Context(), gkill_log.Warn, "login denied: invalid password", "error", fmt.Sprintf("%q", err))
-		gkillError := &message.GkillError{
-			ErrorCode:    message.AccountInvalidPasswordError,
-			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "INVALID_USER_ID_OR_PASSWORD"}),
-		}
+
+	sessionID, gkillError := g.issueLoginSession(r, request.UserID, request.LocaleName)
+	if gkillError != nil {
 		response.Errors = append(response.Errors, gkillError)
 		return
 	}
 
+	response.SessionID = sessionID
+	response.Messages = append(response.Messages, &message.GkillMessage{
+		MessageCode: message.LoginSuccessMessage,
+		Message:     api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "SUCCESS_LOGIN_MESSAGE"}),
+	})
+}
+
+// issueLoginSession は userID のログインセッションを作り、そのセッション ID を返す。
+// URLog ブックマークレット用のセッションが無ければ併せて作り、期限切れなら session_id を変えずに期限だけ延ばす。
+// 手でのログイン（HandleLogin）と同じ PC の自動ログイン（HandleLocalAutoLogin）が共有する。
+func (g *GkillServerAPI) issueLoginSession(r *http.Request, userID string, localeName string) (string, *message.GkillError) {
 	// ログインセッション追加
 	remoteHost := extractIP(r.RemoteAddr)
 	isLocalAppUser := isLoopbackRemoteAddr(r.RemoteAddr)
@@ -190,16 +218,15 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		slog.Log(r.Context(), gkill_log.Error, "error at get device name for login", "error", fmt.Sprintf("%q", err))
 		gkillError := &message.GkillError{
 			ErrorCode:    message.GetDeviceError,
-			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "INTERNAL_SERVER_ERROR_MESSAGE"}),
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "INTERNAL_SERVER_ERROR_MESSAGE"}),
 			Cause:        err,
 		}
-		response.Errors = append(response.Errors, gkillError)
-		return
+		return "", gkillError
 	}
 
 	loginSession := &account_state.LoginSession{
 		ID:              GenerateNewID(),
-		UserID:          request.UserID,
+		UserID:          userID,
 		Device:          device,
 		ApplicationName: "gkill",
 		SessionID:       GenerateNewID(),
@@ -211,36 +238,34 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	ok, err := g.GkillDAOManager.ConfigDAOs.LoginSessionDAO.AddLoginSession(r.Context(), loginSession)
 	if !ok || err != nil {
 		if err != nil {
-			err = fmt.Errorf("error add login session user_id = %s: %w", request.UserID, err)
+			err = fmt.Errorf("error add login session user_id = %s: %w", userID, err)
 			slog.Log(r.Context(), gkill_log.Error, "error at add login session", "error", fmt.Sprintf("%q", err))
 		}
 		gkillError := &message.GkillError{
 			ErrorCode:    message.AccountLoginInternalServerError,
-			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_LOGIN_INTERNAL_SERVER_ERROR_MESSAGE"}),
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_LOGIN_INTERNAL_SERVER_ERROR_MESSAGE"}),
 			Cause:        err,
 		}
-		response.Errors = append(response.Errors, gkillError)
-		return
+		return "", gkillError
 	}
 
 	// URLogブックマークレット用のセッションがもしなければ作成する
 	loginSessions, err := g.GkillDAOManager.ConfigDAOs.LoginSessionDAO.GetAllLoginSessions(r.Context())
 	if err != nil {
 		if err != nil {
-			err = fmt.Errorf("error get login sessions = %s: %w", request.UserID, err)
+			err = fmt.Errorf("error get login sessions = %s: %w", userID, err)
 			slog.Log(r.Context(), gkill_log.Error, "error at get all login sessions", "error", fmt.Sprintf("%q", err))
 		}
 		gkillError := &message.GkillError{
 			ErrorCode:    message.GetAccountSessionsError,
-			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_LOGIN_INTERNAL_SERVER_ERROR_MESSAGE"}),
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_LOGIN_INTERNAL_SERVER_ERROR_MESSAGE"}),
 			Cause:        err,
 		}
-		response.Errors = append(response.Errors, gkillError)
-		return
+		return "", gkillError
 	}
 	var urlogBookmarkletSession *account_state.LoginSession
 	for _, loginSession := range loginSessions {
-		if loginSession.ApplicationName == "urlog_bookmarklet" && loginSession.UserID == request.UserID {
+		if loginSession.ApplicationName == "urlog_bookmarklet" && loginSession.UserID == userID {
 			urlogBookmarkletSession = loginSession
 			break
 		}
@@ -248,7 +273,7 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	if urlogBookmarkletSession == nil {
 		newSession := &account_state.LoginSession{
 			ID:              GenerateNewID(),
-			UserID:          request.UserID,
+			UserID:          userID,
 			Device:          device,
 			ApplicationName: "urlog_bookmarklet",
 			SessionID:       GenerateNewID(),
@@ -260,16 +285,15 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		ok, err := g.GkillDAOManager.ConfigDAOs.LoginSessionDAO.AddLoginSession(r.Context(), newSession)
 		if !ok || err != nil {
 			if err != nil {
-				err = fmt.Errorf("error add login session = %s: %w", request.UserID, err)
+				err = fmt.Errorf("error add login session = %s: %w", userID, err)
 				slog.Log(r.Context(), gkill_log.Error, "error at add urlog bookmarklet login session", "error", fmt.Sprintf("%q", err))
 			}
 			gkillError := &message.GkillError{
 				ErrorCode:    message.AddURLogLoginSessionError,
-				ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_LOGIN_INTERNAL_SERVER_ERROR_MESSAGE"}),
+				ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_LOGIN_INTERNAL_SERVER_ERROR_MESSAGE"}),
 				Cause:        err,
 			}
-			response.Errors = append(response.Errors, gkillError)
-			return
+			return "", gkillError
 		}
 	} else if time.Now().After(urlogBookmarkletSession.ExpirationTime) {
 		// 期限切れの場合は有効期限を更新する（session_idは維持するので既存ブックマークレットがそのまま使える）
@@ -278,22 +302,17 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		ok, err := g.GkillDAOManager.ConfigDAOs.LoginSessionDAO.UpdateLoginSession(r.Context(), urlogBookmarkletSession)
 		if !ok || err != nil {
 			if err != nil {
-				err = fmt.Errorf("error update urlog bookmarklet session = %s: %w", request.UserID, err)
+				err = fmt.Errorf("error update urlog bookmarklet session = %s: %w", userID, err)
 				slog.Log(r.Context(), gkill_log.Error, "error at update urlog bookmarklet login session", "error", fmt.Sprintf("%q", err))
 			}
 			gkillError := &message.GkillError{
 				ErrorCode:    message.AddURLogLoginSessionError,
-				ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_LOGIN_INTERNAL_SERVER_ERROR_MESSAGE"}),
+				ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_LOGIN_INTERNAL_SERVER_ERROR_MESSAGE"}),
 				Cause:        err,
 			}
-			response.Errors = append(response.Errors, gkillError)
-			return
+			return "", gkillError
 		}
 	}
 
-	response.SessionID = loginSession.SessionID
-	response.Messages = append(response.Messages, &message.GkillMessage{
-		MessageCode: message.LoginSuccessMessage,
-		Message:     api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "SUCCESS_LOGIN_MESSAGE"}),
-	})
+	return loginSession.SessionID, nil
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
@@ -71,7 +72,21 @@ func TestGkillSampleData(t *testing.T) {
 	// 本番では InitGkillOptions が設定するが、テストでは自前で立てる。
 	t.Setenv("GKILL_HOME", tmpHome)
 
-	// ここで account.db のスキーマ版検査（旧版なら移行）が走る。
+	// 配布サンプルは migrate 済みの形でコミットする（ADR-0224）。残りの手順があると、配布物の
+	// LAUNCH_GKILL_SAMPLE_DATA.bat で起動したときにサーバが起動を拒否する。手順を足したら、
+	// 作業ツリーから作った gkill_server でサンプルの写しに migrate を流し、configs を差し替えてコミットし直すこと。
+	status, err := migration.Inspect(ctx, gkill_options.ConfigDir)
+	if err != nil {
+		t.Fatalf("サンプルデータの移行の要否を調べられない: %v", err)
+	}
+	if len(status.Pending) != 0 {
+		for _, step := range status.Pending {
+			t.Errorf("サンプルデータに残りの移行手順がある: %d → %d %s", step.From, step.To, step.Description)
+		}
+		t.FailNow()
+	}
+
+	// ここで各 DAO のスキーマ版検査が走る（古い版なら移行せず ErrMigrationRequired で失敗する）。
 	manager, err := dao.NewGkillDAOManager()
 	if err != nil {
 		t.Fatalf("サンプルデータの configs で NewGkillDAOManager が失敗: %v", err)

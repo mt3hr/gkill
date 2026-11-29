@@ -129,6 +129,8 @@ func (g *GkillServerAPI) HandleUpdateAccountStatus(w http.ResponseWriter, r *htt
 		IsEnable:                     request.Enable,
 		PasswordResetToken:           targetAccount.PasswordResetToken,
 		PasswordResetTokenExpiration: targetAccount.PasswordResetTokenExpiration,
+		// 写し忘れると、有効・無効の切り替えで印が黙って消える（account.Account の欄のコメント）
+		AllowPasswordlessLocalLogin: targetAccount.AllowPasswordlessLocalLogin,
 	}
 
 	ok, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.UpdateAccount(r.Context(), targetAccountUpdated)

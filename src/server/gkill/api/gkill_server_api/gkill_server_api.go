@@ -43,6 +43,8 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 			IsEnable:                     true,
 			PasswordResetToken:           &passwordResetToken,
 			PasswordResetTokenExpiration: &passwordResetTokenExpiration,
+			// 初回起動で作る admin には印を付けない（付けるのはインストーラーの setup か管理者。ADR-0715）
+			AllowPasswordlessLocalLogin: false,
 		}
 		_, err := gkillDAOManager.ConfigDAOs.AccountDAO.AddAccount(ctx, adminAccount)
 		if err != nil {
@@ -133,7 +135,8 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 		RebootServerCh:   make(chan struct{}),
 		loginRateLimiter: newLoginRateLimiter(),
 		// set_new_passwordは未認証で叩けるので、ログインとは別枠で試行回数を絞る
-		passwordResetRateLimiter: newLoginRateLimiter(),
+		passwordResetRateLimiter:  newLoginRateLimiter(),
+		localAutoLoginRateLimiter: newLocalAutoLoginRateLimiter(),
 	}, nil
 }
 
@@ -164,6 +167,9 @@ type GkillServerAPI struct {
 	loginRateLimiter *loginRateLimiter
 
 	passwordResetRateLimiter *loginRateLimiter
+
+	// localAutoLoginRateLimiter は自動ログインの問い合わせ（/api/local_auto_login）の枠。ログインとは別にする
+	localAutoLoginRateLimiter *loginRateLimiter
 
 	// pluginContentHTMLCacheOnce はプラグイン本文HTMLキャッシュの遅延初期化用。
 	// GkillServerAPI はリテラルからも組み立てられるのでコンストラクタに頼らない。

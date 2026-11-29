@@ -279,6 +279,7 @@ erDiagram
         text IS_ENABLE
         text PASSWORD_RESET_TOKEN
         text PASSWORD_RESET_TOKEN_EXPIRATION
+        text ALLOW_PASSWORDLESS_LOCAL_LOGIN
     }
 
     LOGIN_SESSION {
@@ -383,7 +384,8 @@ erDiagram
 - **REPOSITORY**: データ保存先定義。TYPE でデータ型、FILE で SQLite3 ファイルパスを指定
 - **SHARE_KYOU_INFO**: Kyou 共有リンク設定
 - **NOTIFICATION_PUSH_TARGET**: Web Push 通知購読情報。**実際のテーブル名は `NOTIFICATION`**（`dao/gkill_notification/gkill_notificate_target_dao_sqlite3_impl.go`）で、Kyou のメタ情報である `NOTIFICATION` テーブル（`dao/reps/notification_repository_sqlite3_impl.go`）と同名だが**別DBファイル**。本図では区別のため `NOTIFICATION_PUSH_TARGET` と表記している
-- **GKILL_META_INFO**: スキーマバージョン等のメタ情報。DBファイルごとに存在し、キーは `SCHEMA_VERSION_<DAO名>`。**`1.1.0` は `account.db` と `share_kyou_info.db` の2つ**で、他はいずれも `1.0.0`。
+- **GKILL_META_INFO**: スキーマバージョン等のメタ情報。DBファイルごとに存在し、キーは `SCHEMA_VERSION_<DAO名>`。**`account.db` は `1.2.0`、`share_kyou_info.db` は `1.1.0`** で、他はいずれも `1.0.0`。
+  - `account.db` の 1.2.0: `ALLOW_PASSWORDLESS_LOCAL_LOGIN`（同じ PC からならパスワードなしでログインできる印。既定 0。付け外しは管理者だけ。[ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)）を追加した。移行は `migrate` の手順 1→2
   - `account.db` の 1.1.0: `PASSWORD_SHA256` を `PASSWORD_HASH` にリネームし `PASSWORD_RESET_TOKEN_EXPIRATION` を追加した
   - `share_kyou_info.db` の 1.1.0: 検索条件から `use_*` フラグが全廃されたのに伴い、保存済みの `FIND_QUERY_JSON` を null 判定の新形式へ書き換える（`migrateShareKyouInfoSchemaFrom100`）。**共有URLは配布済みで再発行できないため、読み出し時の互換層ではなく保存データ自体を移行する**方式を採っている。移行は `LIKE '%"use_%'` で候補行を絞ってトランザクション内で実施し、パース不能な行は警告ログを出して飛ばす（起動は止めない）
   - **1.1.0 のDBを 1.0.0 のバイナリで開くと `invalid db schema version` で起動を拒否する**（ダウングレード不可）

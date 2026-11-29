@@ -144,6 +144,8 @@ func (g *GkillServerAPI) HandleAddAccount(w http.ResponseWriter, r *http.Request
 		IsEnable:                     request.AccountInfo.IsEnable,
 		PasswordResetToken:           &passwordResetToken,
 		PasswordResetTokenExpiration: &passwordResetTokenExpiration,
+		// 作るときは印なし。付けるのは /api/update_account_passwordless_local_login（ADR-0715）
+		AllowPasswordlessLocalLogin: false,
 	}
 	_, err = g.GkillDAOManager.ConfigDAOs.AccountDAO.AddAccount(r.Context(), account)
 	if err != nil {

@@ -25,6 +25,7 @@ import { PlayingTimeIsConfig } from '@/classes/datas/config/playing-time-is-conf
 import { SavedFindQueryConfig } from '@/classes/datas/config/saved-find-query-config'
 import { sort_mi_board_names_by_config_order } from '@/classes/mi-board-names'
 import { build_error_message_relay } from '@/classes/kyou-view-relay'
+import { mark_explicit_logout } from '@/classes/explicit-logout-mark'
 
 export function useApplicationConfigView(options: {
     props: ApplicationConfigViewProps,
@@ -336,6 +337,8 @@ javascript: (function () {
         await sleep(1500)
 
         await props.gkill_api.clear_browser_datas()
+        // 自動ログインでログアウトが効かなくならないよう、ログアウトした印を書く（ADR-0715）
+        mark_explicit_logout()
 
         await reset_dialog_history()
         router.replace("/")

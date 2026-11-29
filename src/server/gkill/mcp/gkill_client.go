@@ -295,6 +295,10 @@ func (c *GkillClient) Post(ctx context.Context, pathname string, body *jsonobj.O
 		return nil, NewGkillApiError("Network error at "+pathname+".", jsonobj.Obj("url", target, "message", err.Error(), "cause", nil))
 	}
 	req.Header.Set("Content-Type", "application/json")
+	// OAuth のログインを中継しているときは、中継元を転送ヘッダで添える（forwarded_for.go。ADR-0715）
+	if forwardedFor := forwardedForFrom(ctx); forwardedFor != "" {
+		req.Header.Set("X-Forwarded-For", forwardedFor)
+	}
 	response, err := c.HTTPClient.Do(req)
 	if err != nil {
 		return nil, NewGkillApiError("Network error at "+pathname+".", jsonobj.Obj("url", target, "message", err.Error(), "cause", nil))
