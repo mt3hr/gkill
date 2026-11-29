@@ -1,0 +1,67 @@
+# ADR-0904: リリースはプラグインとインストーラーも、テスト済みゲートの中で同じ tree からビルドする
+
+| | |
+|---|---|
+| Status | Accepted |
+| Date | 2026-11-29 |
+| Sources | [ADR-0901](0901-release-requires-tested-attestation.md) / [ADR-1004](1004-windows-installer-is-inno-setup-over-subcommands.md) |
+| Supersedes | なし |
+| Superseded-by | なし |
+| Anchors | なし — 未実装。実装時に `package.json` の `release` と、インストーラーのビルドスクリプトに置く |
+
+## Context
+
+Windows 用インストーラー（ADR-1004）は、gkill_server とプラグインを1つの `gkill_setup_<版>.exe` に入れて配る。
+ところが今の `npm run release` は gkill / gkill_server の zip と APK しか作らず、**プラグインはビルドも同梱もしていない**。
+プラグインは `src/plugins/` の各モジュールで個別に `go build` するもので、自分の本番へは、リポジトリの外の配置手順で別に入れている。
+
+リリースには ADR-0901 のゲートがある。作業ツリーがクリーンで、全スイートのテスト済み記録が HEAD の tree と一致し、CI / Nightly が緑でなければ止まる。
+インストーラーとプラグインをこのゲートの外で作ると、**テストしていない tree から作った exe が配られる**穴が開く。
+
+Inno Setup のコンパイラ（`ISCC.exe`）は Windows 専用で、リリースは WSL で作っている。
+
+## Decision
+
+**`npm run release` が、プラグインとインストーラーも ADR-0901 のゲートの後ろで、同じ tree からビルドする。**
+
+- `src/plugins/` の同梱プラグイン（`gkill_plugin_*`。`examples/` は除く）を Windows 向けにビルドし、インストーラーに入れる
+- インストーラー `gkill_setup_<版>.exe` は、WSL から Windows 連携で Windows 側の `ISCC.exe` を呼んで作る
+- インストーラーとプラグインも、リリースの SHA256SUMS と出力物の検査（`verify_release_artifacts`）の対象にする
+- 別リポジトリのプラグイン（予算管理の uguisu など）は同梱しない
+
+## Rejected alternatives
+
+- **インストーラーをリリースとは別のスクリプトで作る** — ゲートを通らないので、作業ツリーが汚れていても、テストしていない tree からでも作れてしまう。
+  ADR-0901 が塞いだ「テスト未実施のコミットが配布される」穴が、インストーラーの経路だけ開いたままになる
+
+- **GitHub Actions の Windows ランナーでインストーラーを作る** — Windows 専用のコンパイラをそのまま使える利点はあった。
+  採らなかったのは、ローカルのテスト済み記録（tree hash 束縛）とは別の経路で配布物ができるため。
+  どちらの経路の exe が正なのかを決める仕組みを、もう1つ持つことになる
+
+- **wine で Linux 上の `ISCC.exe` を動かす** — WSL では Windows 本体の `ISCC.exe` を直接呼べるので、wine を挟む理由が無い。依存が1つ増えるだけ
+
+- **プラグインを別の zip で配る** — 友人が `$GKILL_HOME/plugins/<利用者>/<名前>/` へ手で置くことになり、インストーラーを作る目的（初回の導線）と逆を向く
+
+## Consequences
+
+**リリースする PC に Inno Setup が要り、WSL の Windows 連携（WSL から `.exe` を呼べること）が有効である必要がある。**
+どちらかが無ければ、リリースはインストーラーの段で止まる。黙って飛ばしてはいけない（飛ばすとインストーラーの無いリリースが出る）。
+
+**リリースの所要時間が延びる。** プラグインのビルド（モジュールごとの `go build`）とインストーラーのコンパイルが足される。
+
+**プラグインのテストはゲートに含まれている必要がある。** `npm test` はプラグインのテスト（`test_plugins`）を含むので、テスト済み記録の対象にも入っていることを実装時に確かめる。
+
+**この ADR はまだテストで守られていない（未実装）。** 実装時に、出力物の検査がインストーラーとプラグインの欠けで落ちることを `verify_release_artifacts` のテストで固定し、Related tests へ足す。
+
+## Evidence
+
+実測なし — 配布物の構成の判断（未実装）。
+
+今のリリースの構成（コード由来）:
+- `package.json` の `release` は `verify_release_gate` → `prepare_install` → `build_x_compile`（gkill / gkill_server のクロスビルドと APK）→ zip 化 → `verify_release_artifacts`
+- 同梱候補のプラグインは `src/plugins/gkill_plugin_*` の 10 モジュール（ディレクトリ数。コード由来）。`src/plugins/examples/` は見本で配らない
+- ゲートは `src/tools/verify_release_gate.mjs`、出力物の検査は `src/tools/verify_release_artifacts.mjs`
+
+## Related tests
+
+なし — 未実装。実装時に足す（既存の `src/tools/__tests__/` に、出力物の検査のテストを足す想定）。

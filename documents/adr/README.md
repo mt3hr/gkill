@@ -178,6 +178,7 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [0221](0221-git-cache-miss-does-not-fall-back-to-raw-walk.md) | Git コミットログのキャッシュ包装は、構築済みなら外れた ID で生リポジトリへ落ちない（生実装は `CommitObject` で存在を引いてから `Log` する） | Accepted |
 | [0222](0222-thumbnail-prefers-vips-cli-then-native-then-ffmpeg.md) | 静止画のサムネイルは vips があれば CLI で作り、無ければ Go → ffmpeg で作る（Go で読めて小さい画像は Go から。EXIF 回転は縮小の後ろ、縮小は BiLinear） | Accepted |
 | [0223](0223-never-recreate-a-missing-rep-db.md) | 消えた rep のDBファイルを空のDBとして作り直さない（作るのは書き込み rep を初めて置くときだけ） | Accepted |
+| [0224](0224-data-migration-runs-only-by-explicit-migrate.md) | データ構造の更新は `gkill_server migrate` の明示実行だけが行い、先にバックアップを取る（未移行なら起動を拒否する） | Accepted |
 | [0301](0301-plugin-cancel-vs-kill.md) | プラグインの打ち切りは「待つのをやめる」と「プロセスを殺す」を分け、期限はスロットを取ってから張る | Accepted |
 | [0302](0302-plugin-provides-typed-index.md) | プラグインは provides で型別/付随データを提供でき、アダプタの読み取りは索引から即答する | Accepted |
 | [0303](0303-plugin-cache-use-crc32-and-size.md) | Google Takeout は ZIP のまま読み、差分判定は (CRC32, Size)、世代は「フォルダ + 書き出し時刻」 | Accepted |
@@ -282,6 +283,7 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [0712](0712-export-delivery-is-base64-json.md) | 出力した HTML は JSON に載せて返し、ファイルそのものを body で返さない | Accepted |
 | [0713](0713-sidecar-file-names-are-content-hashes.md) | 同名フォルダの中のファイル名は内容ハッシュにし、元のファイル名を使わない | Accepted |
 | [0714](0714-plugin-config-is-admin-only.md) | プラグイン設定は管理者だけが開け、入口はアカウント管理画面の利用者の行 | Accepted |
+| [0715](0715-passwordless-login-from-the-same-pc.md) | 同じ PC からのアクセスは、印のあるアカウントに限りパスワードなしでログインできる（「同じ PC」は転送ヘッダ・Host・同一オリジンまで見る） | Accepted |
 | [0801](0801-perf-judge-by-allocs-not-ns-op.md) | 性能判断は ns/op ではなく allocs/op・B/op・EXPLAIN QUERY PLAN で行う | Accepted |
 | [0802](0802-freeze-plaing-spelling.md) | 綴りは「永続に乗るか」で決める — plaing は凍結、agregate は改名して読み込み互換を残す | Superseded |
 | [0803](0803-verify-docs-checks-filenames.md) | 資料は件数だけでなく「資料に載っているファイル名の実在」も機械検査する | Accepted |
@@ -298,6 +300,7 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [0901](0901-release-requires-tested-attestation.md) | リリースはテスト済み attestation と CI / Nightly の緑を機械で要求する（人の記憶に頼らない） | Accepted |
 | [0902](0902-npm-audit-allowlist-for-unfixed-dev-dependencies.md) | Nightly の npm audit は、修正版の無い開発用依存の advisory だけを名指しの例外リストで条件付きに通す | Accepted |
 | [0903](0903-export-shell-is-a-second-vite-build.md) | 「HTML で出力」のガワは第2の Vite ビルドにし、自己完結を機械検査する | Accepted |
+| [0904](0904-release-builds-plugins-and-installer.md) | リリースはプラグインとインストーラーも、テスト済みゲートの中で同じ tree からビルドする | Accepted |
 
 ### 1000番台 運用CLI・配布
 
@@ -306,6 +309,7 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [1001](1001-log-level-by-severity.md) | ログレベルは事象の重さで決める。既定でエラーだけは必ず残す | Accepted |
 | [1002](1002-add-tag-rules-are-find-queries.md) | add_tag のルールは検索条件 JSON そのもの。接頭辞は画面の「記録種別」で表し、曖昧な指定はサーバに触る前に落とす | Accepted |
 | [1003](1003-generate-plugin-cache-runs-plugin-standalone.md) | generate_plugin_cache はプラグインを単独モードで直接起動して同期構築する。稼働中サーバにも stdio プロトコルにも足さない | Accepted |
+| [1004](1004-windows-installer-is-inno-setup-over-subcommands.md) | Windows インストーラーは Inno Setup の画面だけを持ち、処理は gkill_server のサブコマンドに置く（利用者単位・ログオン時タスク） | Accepted |
 | [1101](1101-wear-mood-goes-through-kftl-text.md) | ウォッチの気分記録は専用メッセージパスを足さず、KFTL テキストを既存の送信経路へ流す | Accepted |
 | [1102](1102-wear-ui-strings-in-android-resources-with-ja-default.md) | Wear OS の UI 文字列は Android リソースの7言語セット（既定 ja）で持ち、時計へ渡すエラー文言はスマホ側で訳す | Accepted |
 | [1103](1103-wear-app-chips-match-tile.md) | ウォッチアプリのチップはタイルと同じ見た目にし、確認画面は ScalingLazyColumn で収める | Accepted |
