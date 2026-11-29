@@ -132,7 +132,11 @@
                             <MiKyouCountCalendar v-show="is_show_kyou_count_calendar" :application_config="application_config"
                                 :gkill_api="gkill_api" :kyous="focused_kyous_list" :mi_sort_type="focused_query.mi_sort_type"
                                 :is_active="is_show_kyou_count_calendar"
-                                @requested_focus_time="(date: Date) => onRequestedFocusTime(date)" />
+                                :app_content_height="app_content_height" :app_content_width="app_content_width"
+                                @requested_focus_time="(date: Date) => onRequestedFocusTime(date)"
+                                @requested_scroll_to_kyou="(kyou: Kyou) => onCalendarRequestedScrollToKyou(kyou)"
+                                @requested_open_rykv_dialog="(kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload) => open_rykv_dialog(kind, kyou, payload)"
+                                @received_errors="(errors: GkillError[]) => emits('received_errors', errors)" />
                         </td>
                     </tr>
                 </tbody>
@@ -214,6 +218,7 @@ const {
     onColumnRequestedSearch,
     onColumnRequestedChangeImageOnlyView,
     onRequestedFocusTime,
+    onCalendarRequestedScrollToKyou,
     onDropBoardTask,
     onDragoverBoardTask,
     close_list_view,

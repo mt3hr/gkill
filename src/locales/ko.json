@@ -1079,5 +1079,13 @@
     "SKILL_IGNORED_FILES_TITLE": "무시할 파일",
     "SKILL_NO_CHANGES_MESSAGE": "내용이 같습니다(변경되는 파일이 없습니다).",
     "DELETE_SKILL_TITLE": "스킬 삭제",
-    "DELETE_SKILL_WARNING_MESSAGE": "스킬 폴더를 통째로 삭제합니다. 되돌릴 수 없습니다."
+    "DELETE_SKILL_WARNING_MESSAGE": "스킬 폴더를 통째로 삭제합니다. 되돌릴 수 없습니다.",
+    "KYOU_CALENDAR_DISPLAY_COUNT_TITLE": "건수",
+    "KYOU_CALENDAR_DISPLAY_CALENDAR_TITLE": "캘린더",
+    "KYOU_CALENDAR_VIEW_MONTH_TITLE": "월",
+    "KYOU_CALENDAR_VIEW_WEEK_TITLE": "주",
+    "KYOU_CALENDAR_VIEW_DAY_TITLE": "일",
+    "KYOU_CALENDAR_TODAY_TITLE": "오늘",
+    "KYOU_CALENDAR_MORE_EVENTS_TITLE": "{0}개 더",
+    "KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE": "Git 커밋"
 }

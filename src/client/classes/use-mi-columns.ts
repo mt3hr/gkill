@@ -1127,6 +1127,18 @@ export function useMiColumns(options: {
         focused_time.value = time
     }
 
+    // 件数カレンダーのカレンダー表示で記録を押したとき、フォーカス列をその記録まで送る。
+    // 送り方は一覧の既存の scroll_to_kyou（id で行を探して scrollToIndex）。カレンダーが渡すのは
+    // focused_kyous_list（= フォーカス列の配列）の行なので、送る先もフォーカス列。
+    // use-rykv-columns.ts と use-mi-columns.ts で対称（gkill-client-columns スキル）
+    function onCalendarRequestedScrollToKyou(kyou: Kyou): void {
+        const focused_column_query = querys.value[focused_column_index.value]
+        if (!focused_column_query || !inited.value) {
+            return
+        }
+        void get_kyou_list_view(focused_column_query.query_id)?.scroll_to_kyou(kyou)
+    }
+
     // ── Dialog requests ──
     // 編集系のダイアログはラッパが持っている。列は開く相手を知らないので依頼だけ上げる
     function request_kftl_dialog(): void {
@@ -1269,6 +1281,7 @@ export function useMiColumns(options: {
         onColumnRequestedSearch,
         onColumnRequestedChangeImageOnlyView,
         onRequestedFocusTime,
+        onCalendarRequestedScrollToKyou,
         onDropBoardTask,
         onDragoverBoardTask,
         close_list_view,

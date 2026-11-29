@@ -49,6 +49,9 @@ import type { GetKyouRequest } from "./req_res/get-kyou-request"
 import { GetKyouResponse } from "./req_res/get-kyou-response"
 import type { GetKyousRequest } from "./req_res/get-kyous-request"
 import { GetKyousResponse } from "./req_res/get-kyous-response"
+import { GetKyousMCPRequest } from "./req_res/get-kyous-mcp-request"
+import { GetKyousMCPResponse } from "./req_res/get-kyous-mcp-response"
+import { kyou_mcp_dto_from_typed_kyou, type KyouMCPDTO } from "./req_res/kyou-mcp-dto"
 import type { GetLantanaRequest } from "./req_res/get-lantana-request"
 import { GetLantanaResponse } from "./req_res/get-lantana-response"
 import type { GetMiBoardRequest } from "./req_res/get-mi-board-request"
@@ -214,6 +217,7 @@ import type { DeleteSkillRequest } from "./req_res/delete-skill-request"
 import { DeleteSkillResponse } from "./req_res/delete-skill-response"
 import { i18n, set_locale } from "@/i18n"
 import { GkillErrorCodes } from "./message/gkill_error"
+import type { GkillError } from "./gkill-error"
 import { TagStructElementData } from "../datas/config/tag-struct-element-data"
 import { DeviceStructElementData } from "../datas/config/device-struct-element-data"
 import { RepStructElementData } from "../datas/config/rep-struct-element-data"
@@ -232,6 +236,11 @@ import { MiBoardStructElementData } from "../datas/config/mi-board-struct-elemen
 export function is_on_login_page(pathname: string): boolean {
     return pathname === '/' || pathname === ''
 }
+
+/** get_typed_kyou_dtos が1回の /api/get_kyous_mcp に載せる ID の数（サーバの limit 上限 1000 と同じ。コード由来） */
+export const GET_TYPED_KYOU_DTOS_CHUNK_SIZE = 1000
+/** get_typed_kyou_dtos が同時に投げる /api/get_kyous_mcp の本数 */
+export const GET_TYPED_KYOU_DTOS_CONCURRENCY = 3
 
 export class GkillAPI {
         // 画面以外から参照されるやつ
@@ -282,6 +291,7 @@ export class GkillAPI {
         update_rekyou_address: string
         update_mirekyou_address: string
         get_kyous_address: string
+        get_kyous_mcp_address: string
         get_kyou_address: string
         get_kmemo_address: string
         get_kc_address: string
@@ -380,6 +390,7 @@ export class GkillAPI {
         update_rekyou_method: string
         update_mirekyou_method: string
         get_kyous_method: string
+        get_kyous_mcp_method: string
         get_kyou_method: string
         get_kmemo_method: string
         get_kc_method: string
@@ -479,6 +490,7 @@ export class GkillAPI {
                 this.update_rekyou_address = "/api/update_rekyou"
                 this.update_mirekyou_address = "/api/update_mirekyou"
                 this.get_kyous_address = "/api/get_kyous"
+                this.get_kyous_mcp_address = "/api/get_kyous_mcp"
                 this.get_kyou_address = "/api/get_kyou"
                 this.get_kmemo_address = "/api/get_kmemo"
                 this.get_kc_address = "/api/get_kc"
@@ -575,6 +587,7 @@ export class GkillAPI {
                 this.update_rekyou_method = "POST"
                 this.update_mirekyou_method = "POST"
                 this.get_kyous_method = "POST"
+                this.get_kyous_mcp_method = "POST"
                 this.get_kyou_method = "POST"
                 this.get_kmemo_method = "POST"
                 this.get_kc_method = "POST"
@@ -1142,6 +1155,81 @@ export class GkillAPI {
                 // チャンクごとにyieldしながら変換する。検索が中断されたらチャンク境界で抜ける
                 await hydrate_all_chunked(response.kyous, () => new Kyou(), { signal: req.abort_controller?.signal })
                 return response
+        }
+
+        /**
+         * 型別ペイロード付きの Kyou を引く（MCP 向けの口を Web からも使う）。
+         * 応答の kyous は DTO のまま返す（Kyou へは実体化しない。読むのはカレンダー表示だけ）
+         */
+        async get_kyous_mcp(req: GetKyousMCPRequest): Promise<GetKyousMCPResponse> {
+                const res = await this.gkill_fetch(this.get_kyous_mcp_address, {
+                        'method': this.get_kyous_mcp_method,
+                        headers: {
+                                'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(req),
+                        signal: req.abort_controller?.signal,
+                })
+                const json = await res.json()
+                const response = new GetKyousMCPResponse()
+                response.messages = json.messages ?? []
+                response.errors = json.errors ?? []
+                response.kyous = json.kyous ?? []
+                response.has_more = json.has_more === true
+                response.next_cursor = json.next_cursor ?? ''
+                this.check_auth(response)
+                return response
+        }
+
+        /**
+         * 渡した Kyou の型付きデータ（TimeIs の開始・終了、Mi の予定、メモの本文など）をまとめて引く。
+         *
+         * 一覧の行は見えている分だけ `load_typed_datas()` で1件ずつ API を叩くが、カレンダーの月表示で
+         * 同じことをすると数百〜数千往復になる。ここでは ID を {@link GET_TYPED_KYOU_DTOS_CHUNK_SIZE} 件ずつに刻んで
+         * `/api/get_kyous_mcp` を最大 {@link GET_TYPED_KYOU_DTOS_CONCURRENCY} 本並べて投げる。
+         * **刻むのは `FindQuery.IDs` が 6553 件（コード由来: SQLite のプレースホルダ上限）を超えると黙って0件になるから**（gkill-go-backend スキル）。
+         * 1頁が max_size_mb を超えたら next_cursor で続きを取る。
+         * 返る DTO は射影ごと（TimeIs の開始と終了で2件など）なので、呼び出し側が ID で畳むこと。
+         *
+         * 通信しない派生（共有・HTML 出力）は上書きして、手元の型付きデータから組み立てる
+         */
+        async get_typed_kyou_dtos(kyous: Array<Kyou>, abort_controller: AbortController): Promise<{ dtos: Array<KyouMCPDTO>, errors: Array<GkillError> }> {
+                const ids = Array.from(new Set(kyous.map(kyou => kyou.id).filter(id => id !== '')))
+                const chunks = new Array<Array<string>>()
+                for (let i = 0; i < ids.length; i += GET_TYPED_KYOU_DTOS_CHUNK_SIZE) {
+                        chunks.push(ids.slice(i, i + GET_TYPED_KYOU_DTOS_CHUNK_SIZE))
+                }
+                const dtos = new Array<KyouMCPDTO>()
+                const errors = new Array<GkillError>()
+                let next_chunk_index = 0
+                const run_worker = async (): Promise<void> => {
+                        while (next_chunk_index < chunks.length && !abort_controller.signal.aborted && errors.length === 0) {
+                                const chunk = chunks[next_chunk_index++]
+                                let cursor = ''
+                                for (; ;) {
+                                        const req = new GetKyousMCPRequest()
+                                        req.abort_controller = abort_controller
+                                        req.query = { ids: chunk, include_create_mi: true, include_end_timeis: false }
+                                        req.cursor = cursor
+                                        const res = await this.get_kyous_mcp(req)
+                                        if (res.errors && res.errors.length !== 0) {
+                                                errors.push(...res.errors)
+                                                return
+                                        }
+                                        dtos.push(...res.kyous)
+                                        if (!res.has_more || res.next_cursor === '' || res.next_cursor === cursor) {
+                                                break
+                                        }
+                                        cursor = res.next_cursor
+                                }
+                        }
+                }
+                const workers = new Array<Promise<void>>()
+                for (let i = 0; i < Math.min(GET_TYPED_KYOU_DTOS_CONCURRENCY, chunks.length); i++) {
+                        workers.push(run_worker())
+                }
+                await Promise.all(workers)
+                return { dtos, errors }
         }
 
         async get_kyou(req: GetKyouRequest): Promise<GetKyouResponse> {
@@ -3324,6 +3412,30 @@ export class GkillAPIForSharedKyou extends GkillAPI {
                         }
                 }
                 return res
+        }
+
+        /**
+         * 通信しない派生は `/api/get_kyous_mcp` を呼べない（出力版は gkill_fetch が投げる）。
+         * 手元に焼き込まれた型付きデータを1件ずつ読んで DTO へ寄せる。読むのは複製で、
+         * 一覧の行（呼び出し元の Kyou）の is_typed_data_loaded を書き換えない
+         */
+        async get_typed_kyou_dtos(kyous: Array<Kyou>, abort_controller: AbortController): Promise<{ dtos: Array<KyouMCPDTO>, errors: Array<GkillError> }> {
+                const dtos = new Array<KyouMCPDTO>()
+                const errors = new Array<GkillError>()
+                for (const kyou of kyous) {
+                        if (abort_controller.signal.aborted) {
+                                break
+                        }
+                        const typed = kyou.clone()
+                        typed.is_typed_data_loaded = false
+                        const typed_errors = await typed.load_typed_datas()
+                        if (typed_errors.length !== 0) {
+                                errors.push(...typed_errors)
+                                continue
+                        }
+                        dtos.push(kyou_mcp_dto_from_typed_kyou(typed))
+                }
+                return { dtos, errors }
         }
 
         async get_kmemo(req: GetKmemoRequest): Promise<GetKmemoResponse> {

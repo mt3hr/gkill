@@ -4,6 +4,7 @@ import type { KyouCountCalendarProps } from '@/pages/views/kyou-count-calendar-p
 import type { KyouCountCalendarEmits } from '@/pages/views/kyou-count-calendar-emits'
 import moment from 'moment'
 import type { ComponentRef } from '@/classes/component-ref'
+import { useKyouCalendarDisplayMode } from '@/classes/use-kyou-calendar-display-mode'
 
 export function useKyouCountCalendar(options: {
     props: KyouCountCalendarProps,
@@ -23,6 +24,23 @@ export function useKyouCountCalendar(options: {
     const slider_model: Ref<number> = ref(props.for_mi ? 0 : 86399)
     const events: Ref<Array<Record<string, unknown>>> = ref(new Array<Record<string, unknown>>())
     const is_show_date_picker = ref(false)
+    // 「件数表示 / カレンダー表示」。mi の件数カレンダーと同じものを使う
+    const {
+        display_mode,
+        display_mode_items,
+        has_opened_calendar_view,
+        is_count_active,
+        is_calendar_view_active,
+        calendar_view_height,
+        calendar_view_width,
+    } = useKyouCalendarDisplayMode({
+        is_active: () => props.is_active,
+        is_calendar_view_enabled: () => props.enable_calendar_view,
+        app_content_height: () => props.app_content_height,
+        app_content_width: () => props.app_content_width,
+        // v-show で隠していた間に Vuetify が日付セルを作り直していることがあるので張り直す
+        on_show_count: () => nextTick(() => set_handler_on_calendar_date_texts()),
+    })
     // 非表示中にkyousが変わったら立てて、表示時にupdate_eventsで追いつくためのフラグ
     let is_events_stale = false
 
@@ -58,7 +76,7 @@ export function useKyouCountCalendar(options: {
     // 非表示中(is_active=false)は集計しない。親はv-showで隠すだけなのでwatcherは生きており、
     // 数十万件の検索のたびに見えないカレンダーへ全件集計していた
     watch([() => props.kyous, () => props.kyous.length], () => {
-        if (!props.is_active) {
+        if (!is_count_active.value) {
             is_events_stale = true
             return
         }
@@ -66,12 +84,13 @@ export function useKyouCountCalendar(options: {
     })
 
     // 表示されたとき、非表示中に溜まった変更へ追いつく
-    watch(() => props.is_active, () => {
-        if (props.is_active && is_events_stale) {
+    watch(is_count_active, () => {
+        if (is_count_active.value && is_events_stale) {
             is_events_stale = false
             update_events()
         }
     })
+
 
     watch(() => slider_model.value, () => {
         clicked_date(date.value)
@@ -172,7 +191,7 @@ export function useKyouCountCalendar(options: {
     })
 
     // ── Init calls ──
-    if (props.is_active) {
+    if (is_count_active.value) {
         update_events()
     } else {
         is_events_stale = true
@@ -193,6 +212,12 @@ export function useKyouCountCalendar(options: {
         time,
         is_show_date_picker,
         date_picker_model,
+        display_mode,
+        display_mode_items,
+        has_opened_calendar_view,
+        is_calendar_view_active,
+        calendar_view_height,
+        calendar_view_width,
 
         // Business logic
         add_months,

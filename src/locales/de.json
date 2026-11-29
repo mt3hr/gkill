@@ -1079,5 +1079,13 @@
     "SKILL_IGNORED_FILES_TITLE": "Ignorierte Dateien",
     "SKILL_NO_CHANGES_MESSAGE": "Der Inhalt ist identisch (keine Datei ändert sich).",
     "DELETE_SKILL_TITLE": "Skill löschen",
-    "DELETE_SKILL_WARNING_MESSAGE": "Der gesamte Skill-Ordner wird gelöscht. Dies kann nicht rückgängig gemacht werden."
+    "DELETE_SKILL_WARNING_MESSAGE": "Der gesamte Skill-Ordner wird gelöscht. Dies kann nicht rückgängig gemacht werden.",
+    "KYOU_CALENDAR_DISPLAY_COUNT_TITLE": "Anzahl",
+    "KYOU_CALENDAR_DISPLAY_CALENDAR_TITLE": "Kalender",
+    "KYOU_CALENDAR_VIEW_MONTH_TITLE": "Monat",
+    "KYOU_CALENDAR_VIEW_WEEK_TITLE": "Woche",
+    "KYOU_CALENDAR_VIEW_DAY_TITLE": "Tag",
+    "KYOU_CALENDAR_TODAY_TITLE": "Heute",
+    "KYOU_CALENDAR_MORE_EVENTS_TITLE": "{0} weitere",
+    "KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE": "Git-Commit"
 }

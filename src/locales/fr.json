@@ -1079,5 +1079,13 @@
     "SKILL_IGNORED_FILES_TITLE": "Fichiers ignorés",
     "SKILL_NO_CHANGES_MESSAGE": "Le contenu est identique (aucun fichier ne changera).",
     "DELETE_SKILL_TITLE": "Supprimer la compétence",
-    "DELETE_SKILL_WARNING_MESSAGE": "Tout le dossier de la compétence sera supprimé. Cette action est irréversible."
+    "DELETE_SKILL_WARNING_MESSAGE": "Tout le dossier de la compétence sera supprimé. Cette action est irréversible.",
+    "KYOU_CALENDAR_DISPLAY_COUNT_TITLE": "Nombre",
+    "KYOU_CALENDAR_DISPLAY_CALENDAR_TITLE": "Calendrier",
+    "KYOU_CALENDAR_VIEW_MONTH_TITLE": "Mois",
+    "KYOU_CALENDAR_VIEW_WEEK_TITLE": "Semaine",
+    "KYOU_CALENDAR_VIEW_DAY_TITLE": "Jour",
+    "KYOU_CALENDAR_TODAY_TITLE": "Aujourd'hui",
+    "KYOU_CALENDAR_MORE_EVENTS_TITLE": "{0} de plus",
+    "KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE": "Commit Git"
 }

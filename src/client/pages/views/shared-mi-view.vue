@@ -38,7 +38,8 @@
                                             <KyouCountCalendar
                                                 :application_config="application_config" :gkill_api="gkill_api"
                                                 :kyous="match_kyous" :for_mi="true" class="kyou_list_calendar_in_share_mi_view"
-                                                :is_active="true"
+                                                :is_active="true" :enable_calendar_view="false"
+                                                :app_content_height="app_content_height" :app_content_width="app_content_width"
                                                 @requested_focus_time="(time: Date) => { focused_time = time }" />
                                         </td>
                                     </tr>

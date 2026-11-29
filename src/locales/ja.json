@@ -1079,5 +1079,13 @@
     "SKILL_IGNORED_FILES_TITLE": "取り込まないファイル",
     "SKILL_NO_CHANGES_MESSAGE": "中身は同じです（変わるファイルはありません）。",
     "DELETE_SKILL_TITLE": "スキルの削除",
-    "DELETE_SKILL_WARNING_MESSAGE": "スキルのフォルダを丸ごと消します。元には戻せません。"
+    "DELETE_SKILL_WARNING_MESSAGE": "スキルのフォルダを丸ごと消します。元には戻せません。",
+    "KYOU_CALENDAR_DISPLAY_COUNT_TITLE": "件数",
+    "KYOU_CALENDAR_DISPLAY_CALENDAR_TITLE": "カレンダー",
+    "KYOU_CALENDAR_VIEW_MONTH_TITLE": "月",
+    "KYOU_CALENDAR_VIEW_WEEK_TITLE": "週",
+    "KYOU_CALENDAR_VIEW_DAY_TITLE": "日",
+    "KYOU_CALENDAR_TODAY_TITLE": "今日",
+    "KYOU_CALENDAR_MORE_EVENTS_TITLE": "さらに{0}件",
+    "KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE": "Gitコミット"
 }

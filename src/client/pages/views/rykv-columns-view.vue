@@ -166,8 +166,12 @@
                         <td valign="top" :class="(drawer_mode_is_mobile) ? 'scroll_snap_area' : ''">
                             <KyouCountCalendar v-show="is_show_kyou_count_calendar" :application_config="application_config"
                                 :gkill_api="gkill_api" :kyous="focused_kyous_list" :for_mi="false"
-                                :is_active="is_show_kyou_count_calendar"
-                                @requested_focus_time="(date: Date) => onRequestedFocusTime(date)" />
+                                :is_active="is_show_kyou_count_calendar" :enable_calendar_view="true"
+                                :app_content_height="app_content_height" :app_content_width="app_content_width"
+                                @requested_focus_time="(date: Date) => onRequestedFocusTime(date)"
+                                @requested_scroll_to_kyou="(kyou: Kyou) => onCalendarRequestedScrollToKyou(kyou)"
+                                @requested_open_rykv_dialog="(kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload) => open_rykv_dialog(kind, kyou, payload)"
+                                @received_errors="(errors: GkillError[]) => emits('received_errors', errors)" />
                         </td>
                     </tr>
                 </tbody>
@@ -267,6 +271,7 @@ const {
     onColumnRequestedChangeImageOnlyView,
     onColumnRequestedReloadList,
     onRequestedFocusTime,
+    onCalendarRequestedScrollToKyou,
     onGpsLogMapRequestedFocusTime,
     onGpsLogMapRequestedChangeDate,
     onAddColumnClick,

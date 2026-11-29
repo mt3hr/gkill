@@ -952,6 +952,18 @@ export function useRykvColumns(options: {
         focus_gps_log_map_on(time)
     }
 
+    // 件数カレンダーのカレンダー表示で記録を押したとき、フォーカス列をその記録まで送る。
+    // 送り方は一覧の既存の scroll_to_kyou（id で行を探して scrollToIndex）。カレンダーが渡すのは
+    // focused_kyous_list（= フォーカス列の配列）の行なので、送る先もフォーカス列。
+    // use-rykv-columns.ts と use-mi-columns.ts で対称（gkill-client-columns スキル）
+    function onCalendarRequestedScrollToKyou(kyou: Kyou): void {
+        const focused_column_query = querys.value[focused_column_index.value]
+        if (!focused_column_query || !inited.value) {
+            return
+        }
+        void get_kyou_list_view(focused_column_query.query_id)?.scroll_to_kyou(kyou)
+    }
+
     function onGpsLogMapRequestedFocusTime(time: Date): void {
         focused_time.value = time
     }
@@ -1161,6 +1173,7 @@ export function useRykvColumns(options: {
         onColumnRequestedChangeImageOnlyView,
         onColumnRequestedReloadList,
         onRequestedFocusTime,
+        onCalendarRequestedScrollToKyou,
         onGpsLogMapRequestedFocusTime,
         onGpsLogMapRequestedChangeDate,
         onAddColumnClick,

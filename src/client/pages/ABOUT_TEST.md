@@ -144,7 +144,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（75ファイル）
+### Composable ユニットテスト（77ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -170,6 +170,8 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/gps-log-map.test.ts` | GPSログ地図ビュー Composable |
 | `src/client/__tests__/unit/composables/exported-kyou-page.test.ts` | 「HTML で出力」した画面の入口。HTML 自身へ焼き込まれた JSON（`<script type="application/json">`）から読むこと、`screen` 印（rykv / mi）の読み分け（印が mi なら板ツリーも組む・印が無ければ rykv）、サイドバーの木を焼いた記録とチェック済みの項目だけで組み直すこと、差し込みが無い・`{}` だけ・壊れた JSON のいずれでも例外を投げず「記録が含まれていません」側へ落ちること、ロケールの差し込みが無い／壊れていても落ちないこと |
 | `src/client/__tests__/unit/composables/kyou-count-calendar.test.ts` | Kyou件数カレンダー Composable |
+| `src/client/__tests__/unit/composables/kyou-calendar-view.test.ts` | 件数カレンダーの「カレンダー表示」の Composable。表示範囲ぶんを1回でまとめて引き射影の重複を畳むこと、引いたものは引き直さず増えた分だけ引くこと、隠れている間は引かず表示時に追いつくこと、月表示では点の記録の本文を引かないこと、スマホ幅は日表示から始めること、予定やチップのクリックは列をその記録まで送るだけでダブルクリックで Kyou 詳細ダイアログを開くこと（まとめたチップのメニューはダブルクリックのときだけ閉じる）、取得エラーを上げてキャッシュしないこと |
+| `src/client/__tests__/unit/composables/calendar-scroll-to-kyou.test.ts` | 件数カレンダーのカレンダー表示で押した記録まで列を送る配線（`onCalendarRequestedScrollToKyou`）。rykv・mi の両方の列で、フォーカス列の一覧の既存の `scroll_to_kyou` へ押した記録を渡すこと、フォーカスしていない列は動かさないこと、初期化前は何もしないこと |
 | `src/client/__tests__/unit/composables/overlay-and-ur-log-view.test.ts` | オーバーレイ表示と URLog ビュー Composable |
 | `src/client/__tests__/unit/composables/kyou-view.test.ts` | Kyou ビュー Composable（ReKyou / MiReKyou の参照先を読み込み中はゼロ値の日時を出さず、読み込み中として扱う） |
 | `src/client/__tests__/unit/composables/rykv-view-search-routing.test.ts` | useRykvColumns の列×検索ルーティング（get_kyous を deferred 化し、検索結果が検索した列に届くこと・同一列は最後の検索条件が勝つこと・列削除中の応答が破棄されること・reload_kyou が別列を潰さないことをレース再現で固定） |
@@ -207,7 +209,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/kyou-change-propagation.test.ts` | ポートで並べた画面のあいだの変更伝播（自分が出した通知は受けない・`reload_list` は1ドレイン1回に畳む） |
 | `src/client/__tests__/unit/composables/kyou-histories-view.test.ts` | 履歴一覧（`related_time` の付け替えが読み直した値を見ること） |
 | `src/client/__tests__/unit/composables/kyou-list-view-scroll-to.test.ts` | `scroll_to` の永久リトライ打ち切り（世代カウンタと2秒上限。0件の列で50ms周期の強制レイアウトが増殖していた） |
-| `src/client/__tests__/unit/composables/mi-kyou-count-calendar.test.ts` | mi版の件数カレンダー（`is_active` ゲートと日付キー。rykv版と対称） |
+| `src/client/__tests__/unit/composables/mi-kyou-count-calendar.test.ts` | mi版の件数カレンダー（`is_active` ゲート・「件数 / カレンダー」の切替・日付キー。rykv版と対称） |
 | `src/client/__tests__/unit/composables/mi-sidebar-inited.test.ts` | mi サイドバーの節ごとの `inited` フラグ（子が「初回同期か再同期か」を判定する。消すと props 同期のたびにチェックが列をまたいで累積する） |
 | `src/client/__tests__/unit/composables/mi-view-initial-load.test.ts` | useMiColumns の初期化（画面を見せるまで）。`rykv-view-initial-load` と対で、修正が片側にしか入っていないと落ちる |
 | `src/client/__tests__/unit/composables/rykv-view-initial-load.test.ts` | useRykvColumns の初期化（列の骨組みを確定 → 可視化 → 検索の順。`inited` は初期検索の完了に依存しない） |

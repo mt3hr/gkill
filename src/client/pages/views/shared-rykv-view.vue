@@ -93,7 +93,8 @@
                         <td valign="top">
                             <KyouCountCalendar v-show="is_show_kyou_count_calendar"
                                 :application_config="application_config" :gkill_api="gkill_api" :kyous="match_kyous"
-                                :for_mi="false" :is_active="is_show_kyou_count_calendar"
+                                :for_mi="false" :is_active="is_show_kyou_count_calendar" :enable_calendar_view="false"
+                                :app_content_height="app_content_height" :app_content_width="app_content_width"
                                 @requested_focus_time="(date: Date) => onRequestedFocusTime(date)" />
                         </td>
                     </tr>

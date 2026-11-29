@@ -66,7 +66,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/get_shared_kyous` | POST | authNone | `get_shared_kyous()` | — | `HandleGetSharedKyous` | handle_get_shared_kyous.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` / `collectKyouBundle`（共有者の rep を型別に読む。「HTML で出力」と同じ収集） | GetSharedKyousRequest / GetSharedKyousResponse | = |
 | `/api/urlog_bookmarklet` | POST | authNone | — アドレスのみ（Go が配る HTML の inline script が叩く） | 配信HTML | `HandleURLogBookmarkletAddress` | handle_urlog_bookmarklet_address.go ※ | 直接: `repositories.WriteURLogRep` / `repositories.WriteThroughURLogCache` / `g.sendWebPushToTarget` | URLogBookmarkletRequest / — ※ | — |
 | `/api/urlog_bookmarklet_page` | GET | authNone | — アドレスのみ（`use-application-config-view.ts` がブックマークレットの URL に使う） | — | `HandleURLogBookmarkletPage` | handle_urlog_bookmarklet_page.go | 直接: `urlogBookmarkletPageHTML`（HTML を返すだけ） | — / — ※ | — |
-| `/api/get_kyous_mcp` | POST | authNone | — 非Web | MCP | `HandleGetKyousMCP` | handle_get_kyous_mcp.go | 直接: `g.FindFilter.FindKyous`（usecase の GetKyous は通らない） | GetKyousMCPRequest / GetKyousMCPResponse | — |
+| `/api/get_kyous_mcp` | POST | authNone | `get_kyous_mcp()` | MCP | `HandleGetKyousMCP` | handle_get_kyous_mcp.go | 直接: `g.FindFilter.FindKyous`（usecase の GetKyous は通らない）。Web は rykv の件数カレンダーの「カレンダー表示」が型別ペイロードをまとめて引くのに使う | GetKyousMCPRequest / GetKyousMCPResponse | = |
 | `/api/get_rep_infos_mcp` | POST | authNone | — 非Web | MCP | `HandleGetRepInfosMCP` | handle_get_rep_infos_mcp.go | 直接: `repositories.WriteTargetRepNames` と各 rep 群 | GetRepInfosMCPRequest / GetRepInfosMCPResponse | — |
 | `/api/upload_files` | POST | authNone | `upload_files()` | MCP | `HandleUploadFiles` | handle_upload_files.go | 直接: `repositories.WriteIDFKyouRep` / `repositories.WriteThroughIDFKyouCache` | UploadFilesRequest / UploadFilesResponse | = |
 | `/api/upload_gpslog_files` | POST | authNone | `upload_gpslog_files()` | — | `HandleUploadGPSLogFiles` | handle_upload_gps_log_files.go ※ | 直接: `repositories.GPSLogReps` / `g.generateGPXFileContent` | UploadGPSLogFilesRequest / UploadGPSLogFilesResponse | = |
@@ -515,13 +515,10 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | `add_time_is_response.go` | Go だけ | TS は add-timeis-response.ts |
 | `delete_share_kyou_list_info_request.go` | Go だけ | TS は delete-share-kyou-list-infos-request.ts（複数形） |
 | `file_data.go` | Go だけ | アップロードの要求に埋め込む構造体 |
-| `get_kyous_mcp_request.go` | Go だけ | MCP 専用 |
-| `get_kyous_mcp_response.go` | Go だけ | MCP 専用 |
 | `get_notification_history_by_text_id_response.go` | Go だけ | 中の型は `GetTextHistoryByTextIDResponse`。get_text_history_by_text_id_response.go と中身が入れ替わっている |
 | `get_notifications_history_by_text_id_request.go` | Go だけ | 中の型は `GetNotificationHistoryByNotificationIDRequest`。TS は get-notification-history-by-notification-id-request.ts |
 | `get_rep_infos_mcp_request.go` | Go だけ | MCP 専用 |
 | `get_rep_infos_mcp_response.go` | Go だけ | MCP 専用 |
-| `kyou_mcp_dto.go` | Go だけ | MCP の応答の部品 |
 | `reload_repositoriers_request.go` | Go だけ | ファイル名の綴り誤り。TS は reload-repositories-request.ts |
 | `share_kyou_list_info.go` | Go だけ | 共有リストの要求に埋め込む構造体 |
 | `skill_types.go` | Go だけ | スキルの部品の型をまとめたもの（TS は各応答のファイルに持つ） |

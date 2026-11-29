@@ -10,7 +10,7 @@ Vue Router のルートページ、データ操作用 View コンポーネント
 ```
 pages/
 ├── (ルートページ 16 .vue + 2 .ts)  # Vue Router ルートページ
-├── views/                          # View コンポーネント（214 .vue）
+├── views/                          # View コンポーネント（215 .vue）
 └── dialogs/                        # Dialog コンポーネント（121 .vue）
 ```
 
@@ -70,7 +70,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `shared-mi-page-props.ts` | — | 共有 Mi Props |
 | `shared-rykv-page-props.ts` | — | 共有 Rykv Props |
 
-## views/ — 全 View コンポーネント一覧（214 .vue）
+## views/ — 全 View コンポーネント一覧（215 .vue）
 
 ### データ追加系（23コンポーネント）
 

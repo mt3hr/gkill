@@ -86,6 +86,29 @@ describe('useMiKyouCountCalendar', () => {
         app.unmount()
     })
 
+    // 「件数表示 / カレンダー表示」の切替（rykv 版と対称。use-kyou-calendar-display-mode.ts を共有）。
+    // カレンダー表示の間は件数の格子が隠れているので集計せず、件数表示へ戻したら追いつく
+    it('カレンダー表示の間は件数を集計せず、件数表示へ戻したら追いつく', async () => {
+        const emits = (() => { }) as unknown as MiKyouCountCalendarEmits
+        const { app, api, props } = mountCalendar(emits)
+        await nextTick()
+
+        expect(api.display_mode.value, '既定は今までどおり件数表示').toBe('count')
+        api.display_mode.value = 'calendar'
+        await nextTick()
+        expect(api.has_opened_calendar_view.value, '一度開いたらカレンダー表示をマウントしたままにする').toBe(true)
+        expect(api.is_calendar_view_active.value, 'mi の列ではカレンダー表示を常に選べる').toBe(true)
+
+        props.kyous.push(makeMiKyou('a', new Date(2026, 7, 10)) as never)
+        await nextTick()
+        expect(api.events.value, 'カレンダー表示中は集計しない').toHaveLength(0)
+
+        api.display_mode.value = 'count'
+        await nextTick()
+        expect(api.events.value.length, '件数表示へ戻したら追いつく').toBeGreaterThan(0)
+        app.unmount()
+    })
+
     it('日付キーの互換: 境界日でも同じ日に集計され、start/endが日の両端になる', async () => {
         const emits = (() => { }) as unknown as MiKyouCountCalendarEmits
         const { app, api, props } = mountCalendar(emits)

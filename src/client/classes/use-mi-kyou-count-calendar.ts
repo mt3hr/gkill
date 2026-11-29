@@ -6,6 +6,7 @@ import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import type { Kyou } from '@/classes/datas/kyou'
 import moment from 'moment'
 import type { ComponentRef } from '@/classes/component-ref'
+import { useKyouCalendarDisplayMode } from '@/classes/use-kyou-calendar-display-mode'
 
 export function useMiKyouCountCalendar(options: {
     props: MiKyouCountCalendarProps,
@@ -23,6 +24,24 @@ export function useMiKyouCountCalendar(options: {
     const date = ref(new Date(Date.now()))
     const is_show_date_picker = ref(false)
     const events: Ref<Array<Record<string, unknown>>> = ref(new Array<Record<string, unknown>>())
+    // 「件数表示 / カレンダー表示」。rykv の件数カレンダーと同じものを使う。
+    // mi の件数カレンダーは mi の列でしか使わないので、カレンダー表示は常に選べる
+    const {
+        display_mode,
+        display_mode_items,
+        has_opened_calendar_view,
+        is_count_active,
+        is_calendar_view_active,
+        calendar_view_height,
+        calendar_view_width,
+    } = useKyouCalendarDisplayMode({
+        is_active: () => props.is_active,
+        is_calendar_view_enabled: () => true,
+        app_content_height: () => props.app_content_height,
+        app_content_width: () => props.app_content_width,
+        // v-show で隠していた間に Vuetify が日付セルを作り直していることがあるので張り直す
+        on_show_count: () => nextTick(() => set_handler_on_calendar_date_texts()),
+    })
     // 非表示中にkyousが変わったら立てて、表示時にupdate_eventsで追いつくためのフラグ
     let is_events_stale = false
 
@@ -38,7 +57,7 @@ export function useMiKyouCountCalendar(options: {
     // 非表示中(is_active=false)は集計しない。親はv-showで隠すだけなのでwatcherは生きており、
     // 数十万件の検索のたびに見えないカレンダーへ全件集計していた
     watch([() => props.kyous, () => props.kyous.length], () => {
-        if (!props.is_active) {
+        if (!is_count_active.value) {
             is_events_stale = true
             return
         }
@@ -46,16 +65,16 @@ export function useMiKyouCountCalendar(options: {
     })
 
     watch(() => props.mi_sort_type, () => {
-        if (!props.is_active) {
+        if (!is_count_active.value) {
             is_events_stale = true
             return
         }
         update_events()
     })
 
-    // 表示されたとき、非表示中に溜まった変更へ追いつく
-    watch(() => props.is_active, () => {
-        if (props.is_active && is_events_stale) {
+    // 表示されたとき（カレンダー表示から件数表示へ戻したときも）、非表示中に溜まった変更へ追いつく
+    watch(is_count_active, () => {
+        if (is_count_active.value && is_events_stale) {
             is_events_stale = false
             update_events()
         }
@@ -179,7 +198,7 @@ export function useMiKyouCountCalendar(options: {
     })
 
     // ── Init calls ──
-    if (props.is_active) {
+    if (is_count_active.value) {
         update_events()
     } else {
         is_events_stale = true
@@ -197,6 +216,12 @@ export function useMiKyouCountCalendar(options: {
         date,
         events,
         is_show_date_picker,
+        display_mode,
+        display_mode_items,
+        has_opened_calendar_view,
+        is_calendar_view_active,
+        calendar_view_height,
+        calendar_view_width,
 
         // Computed
         calendar_year_month,

@@ -138,6 +138,29 @@ describe('useKyouCountCalendar の日付セルハンドラ', () => {
         app.unmount()
     })
 
+    // 「件数表示 / カレンダー表示」の切替。カレンダー表示の間は件数の格子が隠れているので、
+    // 数十万件の件数集計を走らせない（is_active=false と同じ扱い）。件数表示へ戻したら追いつく
+    it('カレンダー表示の間は件数を集計せず、件数表示へ戻したら追いつく', async () => {
+        const emits = (() => { }) as unknown as KyouCountCalendarEmits
+        const root = makeCalendarDom()
+        const { app, api, props } = mountCalendar(emits, root)
+        await nextTick()
+
+        expect(api.display_mode.value, '既定は今までどおり件数表示').toBe('count')
+        api.display_mode.value = 'calendar'
+        await nextTick()
+        expect(api.has_opened_calendar_view.value, '一度開いたらカレンダー表示をマウントしたままにする').toBe(true)
+
+        props.kyous.push({ related_time: new Date(2026, 7, 10), id: 'a' } as never)
+        await nextTick()
+        expect(api.events.value, 'カレンダー表示中は集計しない').toHaveLength(0)
+
+        api.display_mode.value = 'count'
+        await nextTick()
+        expect(api.events.value.length, '件数表示へ戻したら追いつく').toBeGreaterThan(0)
+        app.unmount()
+    })
+
     // moment(related_time).format("yyyy-MM-DD") をネイティブ実装へ置き換えた際の
     // 日付キー互換の検証。月初・月末・年跨ぎ・1桁月日の境界で同じ日付に集計されること
     it('日付キーの互換: 境界日でも従来(moment)と同じ日に集計される', async () => {

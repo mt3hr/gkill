@@ -586,7 +586,7 @@ sequenceDiagram
 
 ### GkillAPI シングルトン
 
-`src/client/classes/api/gkill-api.ts`（約4,200行）は、バックエンドAPIとの通信を一元管理するシングルトンクラスです。
+`src/client/classes/api/gkill-api.ts`（約4,300行）は、バックエンドAPIとの通信を一元管理するシングルトンクラスです。
 
 #### 主な責務
 
@@ -619,7 +619,7 @@ Kyou の削除は Kyou 単体の論理削除ではなく連鎖削除です。処
 | 種別 | 数 | 配置 |
 |---|---|---|
 | ページ | 16 | `pages/*.vue` |
-| ビュー | 214 | `pages/views/*.vue` |
+| ビュー | 215 | `pages/views/*.vue` |
 | ダイアログ | 121 | `pages/dialogs/*.vue` |
 
 ### テーマ

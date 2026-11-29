@@ -1079,5 +1079,13 @@
     "SKILL_IGNORED_FILES_TITLE": "Ignored files",
     "SKILL_NO_CHANGES_MESSAGE": "The contents are the same (no files will change).",
     "DELETE_SKILL_TITLE": "Delete skill",
-    "DELETE_SKILL_WARNING_MESSAGE": "The whole skill folder will be deleted. This cannot be undone."
+    "DELETE_SKILL_WARNING_MESSAGE": "The whole skill folder will be deleted. This cannot be undone.",
+    "KYOU_CALENDAR_DISPLAY_COUNT_TITLE": "Counts",
+    "KYOU_CALENDAR_DISPLAY_CALENDAR_TITLE": "Calendar",
+    "KYOU_CALENDAR_VIEW_MONTH_TITLE": "Month",
+    "KYOU_CALENDAR_VIEW_WEEK_TITLE": "Week",
+    "KYOU_CALENDAR_VIEW_DAY_TITLE": "Day",
+    "KYOU_CALENDAR_TODAY_TITLE": "Today",
+    "KYOU_CALENDAR_MORE_EVENTS_TITLE": "{0} more",
+    "KYOU_CALENDAR_KIND_GIT_COMMIT_LOG_TITLE": "Git commit"
 }
