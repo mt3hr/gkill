@@ -34,6 +34,7 @@ description: "gkill のビルド・テスト・E2E 実行・リリースゲー�
 - リリースは WSL で作るので、`ISCC.exe` は Windows 側の `cmd.exe` から `ProgramFiles` / `LOCALAPPDATA` を聞いて探す。リリースする PC の Windows 側に Inno Setup が要る
 - Inno Setup 6 が要る（`winget install JRSoftware.InnoSetup`）。見つからなければ止める（黙って飛ばすと、インストーラーの無い成果物ができる）
 - `.iss` は画面と呼び出しだけを持つ。`src/tools/__tests__/windows_installer.test.mjs` が、呼ぶサブコマンドの登録と `[Code]` に処理が無いことを見張る
+- 文言は gkill と同じ 7言語。文言を足すときは `[CustomMessages]` の7言語すべてに足す（欠けると Inno は黙って英語の既定で出す。同じテストが言語ごとの欠けと差し込み `%1` の数を見張る）。中国語（簡体）の画面の部品は Inno に同梱が無いので `src/installer/windows/languages/ChineseSimplified.isl`（元リポジトリの非公式訳の写し）を使い、Inno を上げるときは同じ場所の新しい版で置き換える
 
 **Ports are never fixed in tests.** `run-e2e.mjs` allocates free ports from the OS (`src/client/__tests__/e2e/free-port.mjs`) and passes them as `--address 127.0.0.1:<port>` (gkill_server) and `--port <port> --strictPort` (Vite), so a production gkill_server occupying `:9999` never collides. The ports reach the tests via `GKILL_E2E_BASE_URL` / `GKILL_E2E_VITE_URL` (read by `playwright.config.ts`, `check-server.ts`, `auth.setup.ts`), and Vite's `/api` proxy target via `GKILL_API_PROXY_TARGET` (`vite.config.ts`) — which also prevents E2E writes from ever reaching a production server. Leftover-process cleanup only kills `gkill_server` processes whose command line contains `gkill_test`. Nothing else in `npm test` binds a fixed port: Go tests use `httptest` (ephemeral), and MCP/Android/Wear OS tests bind none.
 

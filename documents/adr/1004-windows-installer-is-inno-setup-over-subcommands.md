@@ -7,7 +7,7 @@
 | Sources | [ADR-0224](0224-data-migration-runs-only-by-explicit-migrate.md) / [ADR-0715](0715-passwordless-login-from-the-same-pc.md) / [ADR-0714](0714-plugin-config-is-admin-only.md) / [ADR-0904](0904-release-builds-plugins-and-installer.md) / `.claude/skills/gkill-cli-ops/SKILL.md`「Two Deployment Modes」 |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | `src/installer/windows/gkill.iss`（画面と呼び出し）/ `src/server/gkill/main/common/setup.go`（インストール後の手順と順序）/ `src/server/gkill/main/common/autostart.go` / `src/server/gkill/main/common/plugin_install.go` / `src/server/gkill/main/gkill_launcher/`（窓なしの起動用 exe）/ `src/tools/build_windows_installer.mjs`（ビルド） |
+| Anchors | `src/installer/windows/gkill.iss`（画面と呼び出し・7言語の文言）/ `src/server/gkill/main/common/setup.go`（インストール後の手順と順序）/ `src/server/gkill/main/common/autostart.go` / `src/server/gkill/main/common/plugin_install.go` / `src/server/gkill/main/gkill_launcher/`（窓なしの起動用 exe）/ `src/tools/build_windows_installer.mjs`（ビルド） |
 
 ## Context
 
@@ -68,7 +68,7 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 - **カスタムのパスワードはコマンドラインに載せない。** インストーラーの一時フォルダの入力ファイル（`key=value`）で渡し、`setup` が読んだら消す
 - **印（ADR-0715）は、その実行で作ったアカウントにだけ付ける。** 修復で、管理者が後から外した印を戻さない
 - 管理者のセッションは、既存の自己発行セッション（`issueLocalAdminSession`。`update_cache` と同じ）で取る。クイックは admin のパスワードを乱数にして捨てるので、修復で入り直す手段はこれしかない
-- インストーラーの文言は、まず日本語と英語。ほかの5言語は後追い（Inno に公式の訳が無い言語がある）
+- インストーラーの文言は gkill と同じ 7言語（ja・en・zh・ko・es・fr・de）。画面の部品の訳は Inno 同梱の公式訳を使い、同梱の無い中国語（簡体）だけは Inno の元リポジトリの非公式訳を `src/installer/windows/languages/` に写して使う（翻訳者の連絡先のメールアドレスだけ除く）。gkill が足した文言は、どの言語にも全部そろっていることをテストで見張る（欠けると Inno は黙って英語の既定で出す）
 - 試験用の隠し引数（`/GKILLHOME=` `/GKILLADDRESS=` `/GKILLTASK=` `/GKILLACCOUNTFILE=` `/GKILLMAINT=`）で、本番と衝突させずに同じ PC で試せる
 
 ## Rejected alternatives
@@ -124,4 +124,4 @@ Pascal に分岐が増えていたら、この ADR に反している。
 - `src/server/gkill/main/common/plugin_install_test.go` — 入れ替えで利用者の設定（config.json）を残すこと、選択に揃える・同梱でないものに触らない・keep は入っているものだけ、知らない名前では何も入れないこと、コンポーネントの並びから名前を拾うこと
 - `src/server/gkill/main/common/autostart_test.go` — タスクの XML の要点（ログオン時・対話トークン・最小権限・時間の上限なし・電池の条件なし）、UTF-16 の XML を書いて消すこと、無いタスクの解除が成功すること、止めてから消す順序、待ち受けたままなら失敗すること
 - `src/server/gkill/main/gkill_launcher/launcher_args_test.go` — ログの置き場をサーバと同じホームにすること
-- `src/tools/__tests__/windows_installer.test.mjs` — `gkill.iss` が呼ぶサブコマンドがすべて登録済みであること、`[Code]` に処理が無いこと、パスワードをコマンドラインに載せないこと、生成するプラグインの一覧
+- `src/tools/__tests__/windows_installer.test.mjs` — 言語が gkill と同じ 7言語で、どの言語にも全部の文言と同じ数の差し込みがあること、`gkill.iss` が呼ぶサブコマンドがすべて登録済みであること、`[Code]` に処理が無いこと、パスワードをコマンドラインに載せないこと、生成するプラグインの一覧

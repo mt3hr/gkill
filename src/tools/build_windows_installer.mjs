@@ -119,7 +119,8 @@ export function generatePluginsIss(plugins) {
   lines.push('[Components]')
   lines.push('Name: "plugins"; Description: "{cm:ComponentPlugins}"')
   for (const plugin of plugins) {
-    const label = plugin.repName ? `${plugin.repName}（${plugin.name}）` : plugin.name
+    // 7言語で同じ一覧を出すので、括弧は半角にする
+    const label = plugin.repName ? `${plugin.repName} (${plugin.name})` : plugin.name
     lines.push(`Name: "plugins\\${plugin.name}"; Description: "${label.replaceAll('"', "'")}"`)
   }
   lines.push('')

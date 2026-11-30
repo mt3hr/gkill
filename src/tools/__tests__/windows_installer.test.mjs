@@ -69,6 +69,35 @@ describe('gkill.iss', () => {
     expect(code).not.toMatch(/--password|--admin_password/)
   })
 
+  test('言語は gkill と同じ 7言語で、どの言語にもすべての文言がある（欠けると Inno は黙って英語の既定で出す）', () => {
+    const languages = [...ISS.matchAll(/^Name: "(\w+)"; MessagesFile: "([^"]+)"/gm)].map((m) => ({ name: m[1], file: m[2] }))
+    const gkillLocales = fs.readdirSync(path.join(ROOT, 'src', 'locales')).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''))
+    expect(languages.map((l) => l.name).sort()).toEqual(gkillLocales.sort())
+    expect(languages[0].name).toBe('ja')
+
+    const messages = [...ISS.matchAll(/^(\w+)\.(\w+)=(.*)$/gm)].map((m) => ({ lang: m[1], key: m[2], text: m[3].trim() }))
+    const keysOf = (lang) => messages.filter((m) => m.lang === lang).map((m) => m.key).sort()
+    const jaKeys = keysOf('ja')
+    expect(jaKeys.length).toBeGreaterThan(0)
+    for (const { name } of languages) {
+      expect(keysOf(name), name).toEqual(jaKeys)
+      for (const m of messages.filter((x) => x.lang === name)) {
+        expect(m.text, `${name}.${m.key}`).not.toBe('')
+      }
+    }
+    // 差し込み（%1 %2）の数は言語ごとに同じ
+    for (const key of jaKeys) {
+      const placeholders = (lang) => (messages.find((m) => m.lang === lang && m.key === key).text.match(/%[12]/g) ?? []).sort().join()
+      for (const { name } of languages) {
+        expect(placeholders(name), `${name}.${key}`).toBe(placeholders('ja'))
+      }
+    }
+    // 同梱されていない訳（compiler: でないもの）はリポジトリに置いてある
+    for (const { name, file } of languages.filter((l) => !l.file.startsWith('compiler:'))) {
+      expect(fs.existsSync(path.join(ROOT, 'src', 'installer', 'windows', ...file.split('\\'))), name).toBe(true)
+    }
+  })
+
   test('利用者単位のインストール（UAC なし）で、本番と同じ既定の置き場', () => {
     expect(ISS).toMatch(/^PrivilegesRequired=lowest$/m)
     expect(ISS).toMatch(/^DefaultDirName=\{localappdata\}\\Programs\\gkill$/m)
@@ -90,7 +119,7 @@ describe('build_windows_installer', () => {
       { name: 'gkill_plugin_alpha', repName: 'Alpha', executable: 'gkill_plugin_alpha' },
       { name: 'gkill_plugin_beta', repName: '', executable: 'gkill_plugin_beta' },
     ])
-    expect(iss).toContain('Name: "plugins\\gkill_plugin_alpha"; Description: "Alpha（gkill_plugin_alpha）"\r\n')
+    expect(iss).toContain('Name: "plugins\\gkill_plugin_alpha"; Description: "Alpha (gkill_plugin_alpha)"\r\n')
     expect(iss).toContain('Name: "plugins\\gkill_plugin_beta"; Description: "gkill_plugin_beta"\r\n')
     expect(iss).toContain('Source: "{#BuildDir}\\plugins\\gkill_plugin_alpha\\*"; DestDir: "{app}\\plugins\\gkill_plugin_alpha"; Flags: ignoreversion; Components: main')
     expect(iss).not.toMatch(/Types:/)
