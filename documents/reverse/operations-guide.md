@@ -99,6 +99,23 @@ $HOME/gkill/
    ```
 4. go-astilectron ウィンドウ（450x750）が起動し、内蔵サーバーにアクセス
 
+### 3.1a Windows（インストーラー）
+
+友人など、ソースからビルドしない人に配る形（[ADR-1004](../adr/1004-windows-installer-is-inno-setup-over-subcommands.md)）。
+
+1. ビルド（Windows。Inno Setup 6 が要る）:
+   ```bash
+   npm run build_windows_installer
+   ```
+   `build/installer/out/gkill_setup_<版>.exe` ができる。テスト済みゲートを通らないので、リリースへの組み込みは [ADR-0904](../adr/0904-release-builds-plugins-and-installer.md) の段で行う
+2. インストーラーが行うこと
+   - 置き場: `%LOCALAPPDATA%\Programs\gkill`（利用者単位。UAC なし）
+   - 自動起動: ログオン時タスク `gkill`（ログイン中の Windows 利用者で、窓なしの `gkill_launcher.exe` が `gkill_server.exe` を起動する）
+   - ファイルを写したあとに、`gkill_server setup` が「止める → migrate → タスクの登録 → プラグイン → 起動 → アカウント」を行う
+3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・アンインストールを選べる。更新でも `setup` が `migrate` を流す
+4. 起動に失敗したときの理由は `$GKILL_HOME/logs/gkill_server_console.log`（サーバの標準出力と標準エラー）に残る
+5. タスクの手動操作: `gkill_server autostart stop|start|register|unregister`（インストール先の exe で）
+
 ### 3.2 Windows/Linux（サーバーモード）
 
 1. ビルド:

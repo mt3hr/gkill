@@ -26,6 +26,18 @@ func TestSubcommandsUseRunE(t *testing.T) {
 		"reset_password":        ResetPasswordCmd,
 		"add_tag":               AddTagCmd,
 		"mcp":                   MCPCmd,
+		"migrate":               MigrateCmd,
+		"setup":                 SetupCmd,
+		"plugin install":        pluginInstallCmd,
+		"plugin uninstall":      pluginUninstallCmd,
+		"plugin list":           pluginListCmd,
+	}
+	// autostart は葉のサブコマンドを newAutostartSubcommand で作るので、登録されたものを全部見る（親は束ねるだけで RunE を持たない）
+	for _, sub := range AutostartCmd.Commands() {
+		cmds["autostart "+sub.Name()] = sub
+	}
+	if len(AutostartCmd.Commands()) != 4 {
+		t.Errorf("autostart のサブコマンドは register / unregister / start / stop の4本: %d", len(AutostartCmd.Commands()))
 	}
 	for name, cmd := range cmds {
 		if cmd == nil {

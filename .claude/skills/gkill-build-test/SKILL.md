@@ -1,6 +1,6 @@
 ---
 name: gkill-build-test
-description: "gkill のビルド・テスト・E2E 実行・リリースゲートの約束。ビルドパイプライン（dist・i18n・マニュアル・HTML出力ガワの embed への4コピー）、embed 無しの裸 go build が起動即死バイナリを作る罠、dev サーバの --api プロキシ指定、E2E の専用ホームと空きポート自動採番（ポートを固定しない）、テスト済み attestation（tree hash 束縛・run_test_suite.mjs だけが書く・verify_release_gate.mjs が release の先頭で CI/Nightly と併せて検査する）を扱う。package.json・src/tools/・vite.config.ts・vite.export.config.ts・playwright.config.ts・src/client/__tests__/e2e/・.github/workflows/ を編集するとき、ビルドやテストの実行・リリースを頼まれたとき必読。「ビルドは通るのに起動即死する」「E2E が本番サーバと衝突する」「release がゲートで止まる」の調査でも必読。"
+description: "gkill のビルド・テスト・E2E 実行・リリースゲートの約束。ビルドパイプライン（dist・i18n・マニュアル・HTML出力ガワの embed への4コピー）、embed 無しの裸 go build が起動即死バイナリを作る罠、dev サーバの --api プロキシ指定、E2E の専用ホームと空きポート自動採番（ポートを固定しない）、テスト済み attestation（tree hash 束縛・run_test_suite.mjs だけが書く・verify_release_gate.mjs が release の先頭で CI/Nightly と併せて検査する）、Windows インストーラーのビルド（Inno Setup・build_windows_installer）を扱う。package.json・src/tools/・src/installer/・vite.config.ts・vite.export.config.ts・playwright.config.ts・src/client/__tests__/e2e/・.github/workflows/ を編集するとき、ビルドやテストの実行・リリースを頼まれたとき必読。「ビルドは通るのに起動即死する」「E2E が本番サーバと衝突する」「release がゲートで止まる」の調査でも必読。"
 ---
 
 # ビルド・テスト・E2E の約束
@@ -26,6 +26,12 @@ description: "gkill のビルド・テスト・E2E 実行・リリースゲー�
 **E2E test environment:** `$HOME/gkill_test` as dedicated gkill home. `npm run test_client_e2e` automatically cleans, starts gkill_server (fresh admin, no password) and a Vite dev server, runs Playwright, and stops both. See `src/client/__tests__/e2e/run-e2e.mjs`.
 
 **サンプル用のホームは起動の前に `migrate` を流す。** `run-e2e.mjs` はサンプルデータの写しに `gkill_server migrate` を同期で流してから2台目を起動する（ADR-0224）。コミット済みのサンプルが古い版のまま残っていると、2台目は起動を拒否し、待ち合わせは「時間内に起動しなかった」としか言えず、理由が分からないため。本体（空のホーム）は新規なので要らない。E2E は PATH の `gkill_server` を使うので、移行の手順を足した直後は作業ツリーの版（`local/dev/build.ps1 -ForE2E` 相当）で回さないと、本番の古い exe が新しいサンプルを「新しすぎる」と拒否する。
+
+**Windows インストーラーは `npm run build_windows_installer`**（`src/tools/build_windows_installer.mjs`。ADR-1004）。
+- 中身: `prepare_install`（`--skip-prepare` で省く）→ `gkill_server.exe`（`build_windows_amd64` と同じフラグとアイコン）・`gkill_launcher.exe`（`-H windowsgui`）・`src/plugins/gkill_plugin_*` を1本ずつ → `plugins.generated.iss` を生成 → `ISCC.exe`
+- 出力は `build/installer/`（追跡しない）。**テスト済みゲートを通らないので、ここで作ったものを配らない**（リリースへの組み込みは段4、ADR-0904）
+- Inno Setup 6 が要る（`winget install JRSoftware.InnoSetup`）。見つからなければ止める（黙って飛ばすと、インストーラーの無い成果物ができる）
+- `.iss` は画面と呼び出しだけを持つ。`src/tools/__tests__/windows_installer.test.mjs` が、呼ぶサブコマンドの登録と `[Code]` に処理が無いことを見張る
 
 **Ports are never fixed in tests.** `run-e2e.mjs` allocates free ports from the OS (`src/client/__tests__/e2e/free-port.mjs`) and passes them as `--address 127.0.0.1:<port>` (gkill_server) and `--port <port> --strictPort` (Vite), so a production gkill_server occupying `:9999` never collides. The ports reach the tests via `GKILL_E2E_BASE_URL` / `GKILL_E2E_VITE_URL` (read by `playwright.config.ts`, `check-server.ts`, `auth.setup.ts`), and Vite's `/api` proxy target via `GKILL_API_PROXY_TARGET` (`vite.config.ts`) — which also prevents E2E writes from ever reaching a production server. Leftover-process cleanup only kills `gkill_server` processes whose command line contains `gkill_test`. Nothing else in `npm test` binds a fixed port: Go tests use `httptest` (ephemeral), and MCP/Android/Wear OS tests bind none.
 

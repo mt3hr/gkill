@@ -1,0 +1,676 @@
+package common
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/user"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	"github.com/spf13/cobra"
+)
+
+// setup のアカウントの作り方（--account）。
+const (
+	setupAccountQuick  = "quick"
+	setupAccountCustom = "custom"
+	setupAccountKeep   = "keep"
+)
+
+// setupAdminUserID は初回起動でサーバが作る管理者（gkill_server_api.go）。
+const setupAdminUserID = "admin"
+
+// setupFallbackUserID は Windows の利用者名が利用者 ID に使えないときの名前。
+const setupFallbackUserID = "user"
+
+// setupServerWaitTimeout はタスクから起動したサーバが応答するまで待つ上限。新規のホームは設定 DB の作成から始まるので長めにとる。
+const setupServerWaitTimeout = 2 * time.Minute
+
+var (
+	setupAccount     string
+	setupAccountFile string
+	setupPlugins     string
+	setupPluginsFrom string
+	setupComponents  string
+)
+
+// SetupCmd は Windows インストーラーがファイルを写したあとの手順を、決まった順で全部行う。
+//
+//  1. migrate（データの形の移行。ADR-0224）
+//  2. ログオン時タスクの登録
+//  3. 同梱プラグインを揃える（サーバが止まっているうちに。動いていると exe を上書きできない）
+//  4. タスクを起動し、サーバが応答するまで待つ
+//  5. アカウントを作る（起動中のサーバの既存 API を叩く HTTP クライアント。DB は直接書かない）
+//
+// どれも冪等で、修復・更新ではインストールと同じ手順をもう一度通す。順序はここ（Go）が持ち、インストーラーの Pascal には持たせない。
+// documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md
+var SetupCmd = &cobra.Command{
+	Use:           "setup",
+	Short:         "インストール後の手順（migrate・自動起動・プラグイン・アカウント）をまとめて行う（Windows インストーラーが呼ぶ）",
+	Args:          cobra.NoArgs,
+	SilenceUsage:  true,
+	SilenceErrors: true,
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		controller, err := newAutostartControllerFromFlags(cmd)
+		if err != nil {
+			return err
+		}
+		gkillHomeDir := filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir))
+		configDir := filepath.Clean(os.ExpandEnv(gkill_options.ConfigDir))
+		from := setupPluginsFrom
+		if from == "" {
+			from = defaultPluginInstallFrom()
+		}
+		plugins := parsePluginSelection(setupPlugins)
+		if cmd.Flags().Changed("components") {
+			if cmd.Flags().Changed("plugins") {
+				return errors.New("--plugins と --components は同時に指定できません")
+			}
+			plugins = pluginSelectionFromComponents(setupComponents)
+		}
+		err = runSetup(cmd.Context(), setupRunOptions{
+			Account:        setupAccount,
+			AccountFile:    setupAccountFile,
+			Plugins:        plugins,
+			PluginsFrom:    from,
+			HomeDir:        gkillHomeDir,
+			ConfigDir:      configDir,
+			Autostart:      controller,
+			Migrate:        defaultSetupMigrate(gkillHomeDir, configDir),
+			WaitServer:     waitLocalServer(configDir, setupServerWaitTimeout),
+			NewPassword:    newRandomPassword,
+			WindowsUser:    currentWindowsUserName,
+			IssueAdminSess: issueLocalAdminSession,
+		}, os.Stdout)
+		if err != nil {
+			// インストーラーは出力を画面に出す。ログファイルだけに書くと、失敗の理由が誰にも見えない
+			fmt.Fprintf(os.Stderr, "setup に失敗しました: %v\n", err)
+		}
+		return err
+	},
+}
+
+func init() {
+	SetupCmd.Flags().StringVar(&setupAccount, "account", setupAccountKeep, "アカウントの作り方: quick（Windows の利用者名で作り、パスワードなしの印を付ける） / custom（--account_file の内容で作る） / keep（触らない）")
+	SetupCmd.Flags().StringVar(&setupAccountFile, "account_file", "", "custom の入力（key=value の行。user_id / password / admin_password / passwordless_local_login）。読んだら消す")
+	SetupCmd.Flags().StringVar(&setupPlugins, "plugins", pluginSelectionKeep, "同梱プラグイン: keep（入っているものを入れ替えるだけ） / none（同梱のものを全部外す） / 名前のカンマ区切り（それに揃える）")
+	SetupCmd.Flags().StringVar(&setupComponents, "components", "", "インストーラーで選ばれたコンポーネント（WizardSelectedComponents のまま。plugins\\<名前> だけを拾い、それに揃える）")
+	SetupCmd.Flags().StringVar(&setupPluginsFrom, "plugins_from", "", "同梱プラグインの置き場（既定はこの exe の隣の plugins/）")
+	SetupCmd.Flags().StringVar(&autostartTaskName, "task_name", defaultAutostartTaskName, "ログオン時タスクの名前")
+	SetupCmd.Flags().StringVar(&autostartLauncher, "launcher", "", "タスクが起動する gkill_launcher.exe（既定はこの exe の隣）")
+}
+
+// pluginSelectionFromComponents はインストーラーの選択（"main,plugins,plugins\gkill_plugin_codex" のような並び）から
+// 同梱プラグインの名前だけを拾う。Inno はコンポーネント名を小文字で返すので、同梱プラグインの名前（manifest の name）が小文字であることを前提にする
+// （ビルドが小文字でない名前を止める）。何も選ばれていなければ「同梱のものを全部外す」（none と同じ）。
+func pluginSelectionFromComponents(components string) pluginSelection {
+	names := []string{}
+	for _, component := range strings.Split(components, ",") {
+		component = strings.TrimSpace(component)
+		name, ok := strings.CutPrefix(strings.ReplaceAll(component, "/", "\\"), "plugins\\")
+		if !ok || name == "" || slices.Contains(names, name) {
+			continue
+		}
+		names = append(names, name)
+	}
+	return pluginSelection{Names: names}
+}
+
+// setupAutostart は setup が使うログオン時タスクの操作（テストで差し替える）。
+type setupAutostart interface {
+	Register(ctx context.Context, out io.Writer) error
+	Start(ctx context.Context, out io.Writer) error
+	Stop(ctx context.Context, out io.Writer) error
+}
+
+// setupRunOptions は runSetup の入力。外へ出る操作はすべて差し替えられるようにしてある。
+type setupRunOptions struct {
+	Account     string
+	AccountFile string
+	Plugins     pluginSelection
+	PluginsFrom string
+	HomeDir     string
+	ConfigDir   string
+
+	Autostart setupAutostart
+	// Migrate はデータの形の移行（段1の migrate と同じ）
+	Migrate func(ctx context.Context, out io.Writer) error
+	// WaitServer はサーバが応答するまで待ち、宛先を返す
+	WaitServer func(ctx context.Context) (*LocalServerEndpoint, error)
+	// NewPassword は捨てる前提の乱数のパスワードを作る（quick）
+	NewPassword func() (string, error)
+	// WindowsUser は Windows の利用者名（DOMAIN\ を除く前）を返す
+	WindowsUser func() (string, error)
+	// IssueAdminSess は自己発行の管理者セッション（password_admin.go）
+	IssueAdminSess func(ctx context.Context, configDBRootDir string, device string) (string, func(), error)
+}
+
+// setupAccountInput はアカウントを作るときの入力。
+type setupAccountInput struct {
+	UserID        string
+	Password      string
+	AdminPassword string
+	// Passwordless は、この実行で作ったアカウントに「同じ PC からならパスワードなし」の印を付けるか（ADR-0715）
+	Passwordless bool
+}
+
+// runSetup は setup の本体。手順の順序はここだけが持つ。
+func runSetup(ctx context.Context, opts setupRunOptions, out io.Writer) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	// 入力を先に読む（何かを変える前に、入力の誤りで止める）。custom の入力ファイルはパスワードを含むので、読んだらすぐ消す
+	input, err := resolveSetupAccountInput(opts)
+	if err != nil {
+		return err
+	}
+
+	// プラグインを揃える先の利用者。新規なら今から作る利用者、keep なら既にいる一般の利用者（ちょうど1人のとき）
+	// keep で利用者を決められないとき（一般の利用者が0人・2人以上）は、プラグインに触らずに続ける。名前を挙げた指定なら止める
+	pluginUserID := ""
+	if input != nil {
+		pluginUserID = input.UserID
+	} else {
+		pluginUserID, err = soleGeneralUserID(ctx, opts.ConfigDir)
+		if err != nil {
+			if !opts.Plugins.Keep {
+				return err
+			}
+			pluginUserID = ""
+		}
+	}
+
+	// インストーラーはファイルを写す前に止めているが、setup を単独で流したときのためにここでも止める（止まっていれば何もしない）。
+	// 動いたままだと migrate が止まり、プラグインの exe も上書きできない
+	fmt.Fprintln(out, "== gkill を止める")
+	if err := opts.Autostart.Stop(ctx, out); err != nil {
+		return err
+	}
+
+	fmt.Fprintln(out, "== データの移行（migrate）")
+	if err := opts.Migrate(ctx, out); err != nil {
+		return fmt.Errorf("データの移行に失敗しました: %w", err)
+	}
+
+	fmt.Fprintln(out, "== ログオン時の自動起動")
+	if err := opts.Autostart.Register(ctx, out); err != nil {
+		return err
+	}
+
+	fmt.Fprintln(out, "== プラグイン")
+	if err := setupPluginsForUser(ctx, opts, pluginUserID, out); err != nil {
+		return err
+	}
+
+	fmt.Fprintln(out, "== gkill の起動")
+	if err := opts.Autostart.Start(ctx, out); err != nil {
+		return err
+	}
+	endpoint, err := opts.WaitServer(ctx)
+	if err != nil {
+		return fmt.Errorf("gkill が起動しませんでした（理由は %s を見てください）: %w",
+			filepath.Join(opts.HomeDir, "logs", "gkill_server_console.log"), err)
+	}
+
+	userID := pluginUserID
+	if input != nil {
+		fmt.Fprintln(out, "== アカウント")
+		if err := setupAccounts(ctx, opts, endpoint, *input, out); err != nil {
+			return err
+		}
+		userID = input.UserID
+	}
+
+	if userID != "" {
+		fmt.Fprintf(out, "user_id: %s\n", userID)
+	}
+	fmt.Fprintf(out, "url: %s/\n", endpoint.BaseURL)
+	return nil
+}
+
+// resolveSetupAccountInput は --account に応じてアカウントの入力を作る。keep なら nil。
+func resolveSetupAccountInput(opts setupRunOptions) (*setupAccountInput, error) {
+	switch opts.Account {
+	case setupAccountKeep, "":
+		if opts.AccountFile != "" {
+			removeSetupAccountFile(opts.AccountFile)
+		}
+		return nil, nil
+	case setupAccountQuick:
+		if opts.AccountFile != "" {
+			removeSetupAccountFile(opts.AccountFile)
+		}
+		windowsUser := ""
+		if opts.WindowsUser != nil {
+			name, err := opts.WindowsUser()
+			if err == nil {
+				windowsUser = name
+			}
+		}
+		userPassword, err := opts.NewPassword()
+		if err != nil {
+			return nil, err
+		}
+		adminPassword, err := opts.NewPassword()
+		if err != nil {
+			return nil, err
+		}
+		return &setupAccountInput{
+			UserID:        quickSetupUserID(windowsUser),
+			Password:      userPassword,
+			AdminPassword: adminPassword,
+			Passwordless:  true,
+		}, nil
+	case setupAccountCustom:
+		if opts.AccountFile == "" {
+			return nil, errors.New("--account custom には --account_file が要ります")
+		}
+		input, err := readSetupAccountFile(opts.AccountFile)
+		removeSetupAccountFile(opts.AccountFile)
+		if err != nil {
+			return nil, err
+		}
+		return input, nil
+	default:
+		return nil, fmt.Errorf("--account は quick / custom / keep のどれかです（%q）", opts.Account)
+	}
+}
+
+// quickSetupUserID は Windows の利用者名から利用者 ID を作る。小文字にし、使えない形や admin と重なるときは user にする。
+func quickSetupUserID(windowsUser string) string {
+	name := windowsUser
+	if index := strings.LastIndexAny(name, `\/`); index >= 0 {
+		name = name[index+1:]
+	}
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "" || name == setupAdminUserID || !account.IsValidUserID(name) {
+		return setupFallbackUserID
+	}
+	return name
+}
+
+// readSetupAccountFile は custom の入力（key=value の行。UTF-8。先頭の BOM は剥がす）を読む。
+func readSetupAccountFile(path string) (*setupAccountInput, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("アカウントの入力ファイルを開けません: %w", err)
+	}
+	defer func() {
+		if err := file.Close(); err != nil {
+			slog.Log(context.Background(), gkill_log.Warn, "error at close account file", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+	input := &setupAccountInput{Passwordless: true}
+	seen := map[string]bool{}
+	scanner := bufio.NewScanner(file)
+	first := true
+	for scanner.Scan() {
+		line := scanner.Text()
+		if first {
+			line = strings.TrimPrefix(line, "\ufeff")
+			first = false
+		}
+		line = strings.TrimRight(line, "\r")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			return nil, errors.New("アカウントの入力ファイルに key=value でない行があります")
+		}
+		key = strings.TrimSpace(key)
+		seen[key] = true
+		switch key {
+		case "user_id":
+			input.UserID = strings.TrimSpace(value)
+		case "password":
+			input.Password = value
+		case "admin_password":
+			input.AdminPassword = value
+		case "passwordless_local_login":
+			switch strings.ToLower(strings.TrimSpace(value)) {
+			case "1", "true", "yes":
+				input.Passwordless = true
+			case "0", "false", "no":
+				input.Passwordless = false
+			default:
+				return nil, fmt.Errorf("passwordless_local_login は true / false です（%q）", value)
+			}
+		default:
+			return nil, fmt.Errorf("アカウントの入力ファイルに知らない項目があります: %q", key)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("アカウントの入力ファイルを読めません: %w", err)
+	}
+	if !seen["user_id"] || input.UserID == "" {
+		return nil, errors.New("アカウントの入力ファイルに user_id がありません")
+	}
+	if input.UserID == setupAdminUserID || !account.IsValidUserID(input.UserID) {
+		return nil, fmt.Errorf("利用者 ID %q は使えません（英数字で始まる英数字・_・.・- の64文字まで。admin は管理者が使います）", input.UserID)
+	}
+	if input.Password == "" {
+		return nil, errors.New("アカウントの入力ファイルに password がありません")
+	}
+	return input, nil
+}
+
+func removeSetupAccountFile(path string) {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		slog.Log(context.Background(), gkill_log.Warn, "アカウントの入力ファイルを消せませんでした", "error", fmt.Sprintf("%q", err))
+	}
+}
+
+// soleGeneralUserID は有効な一般の利用者がちょうど1人ならその ID を返す（保守でのプラグインの入れ替え先）。
+func soleGeneralUserID(ctx context.Context, configDir string) (string, error) {
+	accountDAO, err := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(configDir, "account.db"))
+	if err != nil {
+		return "", fmt.Errorf("error at create account dao: %w", err)
+	}
+	defer func() {
+		if err := accountDAO.Close(ctx); err != nil {
+			slog.Log(ctx, gkill_log.Warn, "error at close account dao", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+	accounts, err := accountDAO.GetAllAccounts(ctx)
+	if err != nil {
+		return "", fmt.Errorf("error at get all accounts: %w", err)
+	}
+	found := []string{}
+	for _, a := range accounts {
+		if !a.IsAdmin && a.IsEnable {
+			found = append(found, a.UserID)
+		}
+	}
+	if len(found) != 1 {
+		return "", fmt.Errorf("プラグインを入れる利用者を決められません（一般の利用者が %d 人います）。`plugin install <利用者> <名前>` で入れてください", len(found))
+	}
+	return found[0], nil
+}
+
+// setupPluginsForUser は利用者のフォルダの同梱プラグインを --plugins に揃える。利用者が決まらない keep は何もしない。
+func setupPluginsForUser(_ context.Context, opts setupRunOptions, userID string, out io.Writer) error {
+	if userID == "" {
+		fmt.Fprintln(out, "（入っている利用者が分からないので、プラグインには触りません）")
+		return nil
+	}
+	if opts.Plugins.Keep {
+		if _, err := os.Stat(pluginUserDirIn(opts.HomeDir, userID)); errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintln(out, "（入っているプラグインはありません）")
+			return nil
+		}
+	}
+	bundled, err := listBundledPlugins(opts.PluginsFrom)
+	if err != nil {
+		if opts.Plugins.Keep && errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintln(out, "（同梱プラグインの置き場がありません）")
+			return nil
+		}
+		return err
+	}
+	installed, removed, err := syncBundledPlugins(pluginUserDirIn(opts.HomeDir, userID), bundled, opts.Plugins)
+	for _, name := range installed {
+		fmt.Fprintf(out, "installed: %s\n", name)
+	}
+	for _, name := range removed {
+		fmt.Fprintf(out, "uninstalled: %s\n", name)
+	}
+	return err
+}
+
+func pluginUserDirIn(homeDir string, userID string) string {
+	return filepath.Join(homeDir, "plugins", userID)
+}
+
+// setupAccounts は起動中のサーバの既存 API でアカウントを作る（初回登録画面と同じ API。DB は直接書かない）。
+//
+//   - admin が初期状態（パスワード無し・リセットトークンあり）なら、トークンを account.db から読んでパスワードを設定する。
+//     読むのはサーバへ入る前の鍵だけで、reset_password と同じ扱い（ADR-1004 の例外）
+//   - 管理者のセッションは自己発行（issueLocalAdminSession）。quick は admin のパスワードを乱数にして捨てるので、
+//     修復のときにログインし直す手段はこれしかない
+//   - 印（ADR-0715）は、この実行で作ったアカウントにだけ付ける。既にあるアカウントの設定は変えない（管理者が外した印を戻さない）
+func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalServerEndpoint, input setupAccountInput, out io.Writer) error {
+	adminAccount, userAccount, err := readSetupAccounts(ctx, opts.ConfigDir, input.UserID)
+	if err != nil {
+		return err
+	}
+	if adminAccount == nil {
+		return errors.New("管理者 admin が見つかりません（サーバの初回起動が済んでいません）")
+	}
+	client := &addTagAPIClient{Endpoint: endpoint}
+
+	adminCreated := false
+	if adminAccount.PasswordHash == nil && adminAccount.PasswordResetToken != nil {
+		adminPassword := input.AdminPassword
+		if adminPassword == "" {
+			adminPassword, err = opts.NewPassword()
+			if err != nil {
+				return err
+			}
+		}
+		if err := setupSetNewPassword(ctx, client, setupAdminUserID, *adminAccount.PasswordResetToken, adminPassword); err != nil {
+			return err
+		}
+		adminCreated = true
+		fmt.Fprintln(out, "管理者 admin のパスワードを設定しました")
+	}
+
+	sessionID, cleanup, err := opts.IssueAdminSess(ctx, opts.ConfigDir, endpoint.Device)
+	if err != nil {
+		return fmt.Errorf("管理者のセッションを作れませんでした: %w", err)
+	}
+	defer cleanup()
+	client.SessionID = sessionID
+
+	userCreated := false
+	if userAccount == nil {
+		response := &req_res.AddAccountResponse{}
+		if err := client.post(ctx, "/api/add_user", &req_res.AddAccountRequest{
+			SessionID:    sessionID,
+			AccountInfo:  &req_res.Account{UserID: input.UserID, IsAdmin: false, IsEnable: true},
+			DoInitialize: true,
+			LocaleName:   addTagLocaleName,
+		}, response); err != nil {
+			return err
+		}
+		if err := addTagResponseError("/api/add_user", response.Errors); err != nil {
+			return err
+		}
+		userCreated = true
+		fmt.Fprintf(out, "利用者 %s を作りました\n", input.UserID)
+	}
+
+	if userCreated || (userAccount.PasswordHash == nil && userAccount.PasswordResetToken != nil) {
+		token, err := setupFindResetToken(ctx, client, input.UserID)
+		if err != nil {
+			return err
+		}
+		if err := setupSetNewPassword(ctx, client, input.UserID, token, input.Password); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "利用者 %s のパスワードを設定しました\n", input.UserID)
+	} else {
+		fmt.Fprintf(out, "利用者 %s は既にあります（変えません）\n", input.UserID)
+	}
+
+	if input.Passwordless {
+		for _, target := range []struct {
+			userID  string
+			created bool
+		}{{input.UserID, userCreated}, {setupAdminUserID, adminCreated}} {
+			if !target.created {
+				continue
+			}
+			response := &req_res.UpdateAccountPasswordlessLocalLoginResponse{}
+			if err := client.post(ctx, "/api/update_account_passwordless_local_login", &req_res.UpdateAccountPasswordlessLocalLoginRequest{
+				SessionID:    sessionID,
+				TargetUserID: target.userID,
+				Allow:        true,
+				LocaleName:   addTagLocaleName,
+			}, response); err != nil {
+				return err
+			}
+			if err := addTagResponseError("/api/update_account_passwordless_local_login", response.Errors); err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "%s に「同じ PC からならパスワードなし」の印を付けました\n", target.userID)
+		}
+	}
+	return nil
+}
+
+// readSetupAccounts は admin と対象の利用者を account.db から読む（読むだけ。書くのは API）。
+func readSetupAccounts(ctx context.Context, configDir string, userID string) (adminAccount *account.Account, userAccount *account.Account, err error) {
+	accountDAO, err := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(configDir, "account.db"))
+	if err != nil {
+		return nil, nil, fmt.Errorf("error at create account dao: %w", err)
+	}
+	defer func() {
+		if err := accountDAO.Close(ctx); err != nil {
+			slog.Log(ctx, gkill_log.Warn, "error at close account dao", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+	adminAccount, err = accountDAO.GetAccount(ctx, setupAdminUserID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error at get account admin: %w", err)
+	}
+	userAccount, err = accountDAO.GetAccount(ctx, userID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error at get account %s: %w", userID, err)
+	}
+	return adminAccount, userAccount, nil
+}
+
+func setupSetNewPassword(ctx context.Context, client *addTagAPIClient, userID string, resetToken string, password string) error {
+	response := &req_res.SetNewPasswordResponse{}
+	if err := client.post(ctx, "/api/set_new_password", &req_res.SetNewPasswordRequest{
+		UserID:            userID,
+		ResetToken:        resetToken,
+		NewPasswordSha256: passwordSha256Hex(password),
+		LocaleName:        addTagLocaleName,
+	}, response); err != nil {
+		return err
+	}
+	return addTagResponseError("/api/set_new_password", response.Errors)
+}
+
+// setupFindResetToken は作ったばかりの利用者のリセットトークンを、管理者の API（get_server_configs）から取る（初回登録画面と同じ）。
+func setupFindResetToken(ctx context.Context, client *addTagAPIClient, userID string) (string, error) {
+	response := &req_res.GetServerConfigsResponse{}
+	if err := client.post(ctx, "/api/get_server_configs", &req_res.GetServerConfigsRequest{
+		SessionID:  client.SessionID,
+		LocaleName: addTagLocaleName,
+	}, response); err != nil {
+		return "", err
+	}
+	if err := addTagResponseError("/api/get_server_configs", response.Errors); err != nil {
+		return "", err
+	}
+	for _, serverConfig := range response.ServerConfigs {
+		if serverConfig == nil || !serverConfig.EnableThisDevice {
+			continue
+		}
+		for _, a := range serverConfig.Accounts {
+			if a != nil && a.UserID == userID && a.PasswordResetToken != nil && *a.PasswordResetToken != "" {
+				return *a.PasswordResetToken, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("利用者 %s のパスワード設定用のトークンが見つかりません", userID)
+}
+
+// passwordSha256Hex はクライアントと同じ形（平文の UTF-8 の SHA-256 を小文字の16進）にする。サーバはこれを Argon2id で保存する。
+func passwordSha256Hex(password string) string {
+	sum := sha256.Sum256([]byte(password))
+	return hex.EncodeToString(sum[:])
+}
+
+// newRandomPassword は quick 用の、設定して捨てるパスワード。未設定のまま残さないのは、リセット待ちの利用者はログインを拒否されるため（ADR-0715）。
+func newRandomPassword() (string, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("error at generate random password: %w", err)
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+func currentWindowsUserName() (string, error) {
+	current, err := user.Current()
+	if err != nil {
+		return "", err
+	}
+	return current.Username, nil
+}
+
+// defaultSetupMigrate は段1の migrate と同じ手順を流す（サーバが待ち受けていれば止まる）。
+func defaultSetupMigrate(gkillHomeDir string, configDir string) func(ctx context.Context, out io.Writer) error {
+	return func(ctx context.Context, out io.Writer) error {
+		return runMigrate(ctx, migrateRunOptions{
+			ConfigDir:     configDir,
+			BackupRootDir: filepath.Join(gkillHomeDir, "backups"),
+			Now:           time.Now(),
+			ServerRunning: localServerIsListening,
+		}, out)
+	}
+}
+
+// waitLocalServer は、タスクから起動したサーバが応答するまで待つ。
+// server_config.db ができるまでは開かない（先に開くと空の DB を作ってしまい、サーバが新規のホームと判定できなくなる）。
+func waitLocalServer(configDir string, timeout time.Duration) func(ctx context.Context) (*LocalServerEndpoint, error) {
+	return func(ctx context.Context) (*LocalServerEndpoint, error) {
+		deadline := time.Now().Add(timeout)
+		var lastErr error = errors.New("server_config.db がまだできていません")
+		for time.Now().Before(deadline) {
+			if _, err := os.Stat(filepath.Join(configDir, migration.ServerConfigDBName)); err == nil {
+				endpoint, err := ResolveLocalServerEndpoint(ctx)
+				if err == nil {
+					lastErr = probeLocalServer(ctx, endpoint)
+					if lastErr == nil {
+						return endpoint, nil
+					}
+				} else {
+					lastErr = err
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(500 * time.Millisecond):
+			}
+		}
+		return nil, fmt.Errorf("%s 待っても応答しません: %w", timeout, lastErr)
+	}
+}
+
+// probeLocalServer はトップページへ GET して、何かしら応答が返るかを見る（リダイレクトは追わない）。
+func probeLocalServer(ctx context.Context, endpoint *LocalServerEndpoint) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.BaseURL+"/", nil)
+	if err != nil {
+		return err
+	}
+	client := *endpoint.Client
+	client.Timeout = 3 * time.Second
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}

@@ -15,6 +15,12 @@ common/
 ├── mcp.go                 # mcp サブコマンド（gkill_server mcp。稼働中サーバの HTTP クライアント。実装は gkill/mcp）
 ├── mcp_test.go            # mcp.go のテスト
 ├── add_tag_test.go        # add_tag のテスト
+├── setup.go                      # setup サブコマンド（Windows インストーラーが呼ぶ。移行・自動起動・プラグイン・アカウントをこの順で）
+├── setup_test.go                 # setup のテスト（account.db を書き換える偽のサーバで順序と冪等性）
+├── autostart.go                  # autostart サブコマンド（ログオン時タスクの登録・解除・起動・停止。Windows 専用）
+├── autostart_test.go             # autostart のテスト（タスクの XML・schtasks の呼び方）
+├── plugin_install.go             # plugin サブコマンド（同梱プラグインを利用者のフォルダへ置く・外す。config.json は残す）
+├── plugin_install_test.go        # plugin のテスト
 ├── generate_plugin_cache.go      # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
 ├── generate_plugin_cache_test.go # generate_plugin_cache のテスト（偽プラグインをヘルパープロセスで起動）
 ├── password_admin.go      # reset_password サブコマンド／ローカル管理者セッションの発行
@@ -115,6 +121,7 @@ cobra のルートコマンドに登録されるサブコマンド群を定義�
 - `optimize` — データベース最適化
 - `update_cache` — キャッシュ手動更新
 - `clear_cache` — ディスク上の派生キャッシュ削除
+- `setup` / `autostart` / `plugin` — Windows インストーラーが呼ぶ（ADR-1004。`gkill_server` にだけ登録）。`setup` はファイルを写したあとの手順（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント）をこの順で行い、アカウントは起動中のサーバの既存 API で作る
 - `generate_plugin_cache` — プラグインのキャッシュを稼働中サーバ無しで同期構築（定義は `generate_plugin_cache.go`。各プラグインバイナリを `--gkill-build-cache` で単独起動し、stdout の結果行 `built` / `no_cache` で成否を判定）
 - `reset_password` — パスワードを無効化してリセットURLを再発行（定義は `password_admin.go`）
 - `mcp` — MCP サーバ（`--kind read|write|readwrite`、`--transport`、`--config`。子コマンド `schema-budget`。定義は `mcp.go`、実装は `gkill/mcp` パッケージ）

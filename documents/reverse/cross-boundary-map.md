@@ -63,7 +63,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/local_auto_login` | POST | authNone | `local_auto_login()` | — | `HandleLocalAutoLogin` | handle_local_auto_login.go | 直接: `ConfigDAOs.AccountDAO` / `issueLoginSession`（同じ PC からだけ。印のある一般の利用者がちょうど1人のとき。ADR-0715） | LocalAutoLoginRequest / LocalAutoLoginResponse | = |
 | `/api/logout` | POST | authNone | `logout()` | — | `HandleLogout` | handle_logout.go | 直接: `getAccountFromSessionID` / `ConfigDAOs.LoginSessionDAO` / `GkillDAOManager.CloseUserRepositories` | LogoutRequest / LogoutResponse | = |
 | `/api/reset_password` | POST | authNone | `reset_password()` | — | `HandleResetPassword` | handle_reset_password.go | 直接: `ConfigDAOs.AccountDAO`（リセット用トークンの発行） | ResetPasswordRequest / ResetPasswordResponse | = |
-| `/api/set_new_password` | POST | authNone | `set_new_password()` | — | `HandleSetNewPassword` | handle_set_new_password.go | 直接: `ConfigDAOs.AccountDAO` / `ConfigDAOs.LoginSessionDAO`（全セッション失効） | SetNewPasswordRequest / SetNewPasswordResponse | = |
+| `/api/set_new_password` | POST | authNone | `set_new_password()` | CLI | `HandleSetNewPassword` | handle_set_new_password.go | 直接: `ConfigDAOs.AccountDAO` / `ConfigDAOs.LoginSessionDAO`（全セッション失効） | SetNewPasswordRequest / SetNewPasswordResponse | = |
 | `/api/get_shared_kyous` | POST | authNone | `get_shared_kyous()` | — | `HandleGetSharedKyous` | handle_get_shared_kyous.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` / `collectKyouBundle`（共有者の rep を型別に読む。「HTML で出力」と同じ収集） | GetSharedKyousRequest / GetSharedKyousResponse | = |
 | `/api/urlog_bookmarklet` | POST | authNone | — アドレスのみ（Go が配る HTML の inline script が叩く） | 配信HTML | `HandleURLogBookmarkletAddress` | handle_urlog_bookmarklet_address.go ※ | 直接: `repositories.WriteURLogRep` / `repositories.WriteThroughURLogCache` / `g.sendWebPushToTarget` | URLogBookmarkletRequest / — ※ | — |
 | `/api/urlog_bookmarklet_page` | GET | authNone | — アドレスのみ（`use-application-config-view.ts` がブックマークレットの URL に使う） | — | `HandleURLogBookmarkletPage` | handle_urlog_bookmarklet_page.go | 直接: `urlogBookmarkletPageHTML`（HTML を返すだけ） | — / — ※ | — |
@@ -75,13 +75,13 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/browse_zip_contents` | POST | authNone | `browse_zip_contents()` | — | `HandleBrowseZipContents` | handle_browse_zip_contents.go | 直接: `GkillDAOManager.GetRepositories`（ZIP を zip_cache へ展開） | BrowseZipContentsRequest / BrowseZipContentsResponse | = |
 | `/api/get_idf_kyou_by_relative_path` | POST | authNone | `get_idf_kyou_by_relative_path()` | — | `HandleGetIDFKyouByRelativePath` | handle_get_idf_kyou_by_relative_path.go | 直接: `repositories.IDFKyouReps` | GetIDFKyouByRelativePathRequest / GetIDFKyouByRelativePathResponse | = |
 | `/api/get_application_config` | POST | authSession | `get_application_config()` | SW MCP Wear | `HandleGetApplicationConfig` | handle_get_application_config.go | 直接: `ConfigDAOs.ApplicationConfigDAO` | GetApplicationConfigRequest / GetApplicationConfigResponse | = |
-| `/api/get_server_configs` | POST | authSession | `get_server_configs()` | — | `HandleGetServerConfigs` | handle_get_server_configs.go | 直接: `ConfigDAOs.ServerConfigDAO` / `ConfigDAOs.AccountDAO` / `ConfigDAOs.RepositoryDAO` | GetServerConfigsRequest / GetServerConfigsResponse | = |
+| `/api/get_server_configs` | POST | authSession | `get_server_configs()` | CLI | `HandleGetServerConfigs` | handle_get_server_configs.go | 直接: `ConfigDAOs.ServerConfigDAO` / `ConfigDAOs.AccountDAO` / `ConfigDAOs.RepositoryDAO` | GetServerConfigsRequest / GetServerConfigsResponse | = |
 | `/api/update_application_config` | POST | authSession | `update_application_config()` | — | `HandleUpdateApplicationConfig` | handle_update_application_config.go | 直接: `ConfigDAOs.ApplicationConfigDAO` | UpdateApplicationConfigRequest / UpdateApplicationConfigResponse | = |
 | `/api/update_account_status` | POST | authSession | `update_account_status()` | — | `HandleUpdateAccountStatus` | handle_update_account_status.go | 直接: `ConfigDAOs.AccountDAO` | UpdateAccountStatusRequest / UpdateAccountStatusResponse | = |
-| `/api/update_account_passwordless_local_login` | POST | authSession | `update_account_passwordless_local_login()` | — | `HandleUpdateAccountPasswordlessLocalLogin` | handle_update_account_passwordless_local_login.go | 直接: `ConfigDAOs.AccountDAO`（印だけを書き換える。管理者だけ） | UpdateAccountPasswordlessLocalLoginRequest / UpdateAccountPasswordlessLocalLoginResponse | = |
+| `/api/update_account_passwordless_local_login` | POST | authSession | `update_account_passwordless_local_login()` | CLI | `HandleUpdateAccountPasswordlessLocalLogin` | handle_update_account_passwordless_local_login.go | 直接: `ConfigDAOs.AccountDAO`（印だけを書き換える。管理者だけ） | UpdateAccountPasswordlessLocalLoginRequest / UpdateAccountPasswordlessLocalLoginResponse | = |
 | `/api/update_user_reps` | POST | authSession | `update_user_reps()` | — | `HandleUpdateUserReps` | handle_update_user_reps.go | 直接: `ConfigDAOs.RepositoryDAO` | UpdateUserRepsRequest / UpdateUserRepsResponse | = |
 | `/api/update_server_configs` | POST | authSession | `update_server_config()` ※ `update_server_configs_address` | — | `HandleUpdateServerConfigs` | handle_update_server_configs.go | 直接: `ConfigDAOs.ServerConfigDAO` / `g.ShutdownHTTPServer`（保存後にサーバを作り直す） | UpdateServerConfigsRequest / UpdateServerConfigsResponse | = |
-| `/api/add_user` | POST | authSession | `add_account()` ※ | — | `HandleAddAccount` | handle_add_account.go ※ | 直接: `ConfigDAOs.AccountDAO` / `g.initializeNewUserReps` | AddAccountRequest / AddAccountResponse | = |
+| `/api/add_user` | POST | authSession | `add_account()` ※ | CLI | `HandleAddAccount` | handle_add_account.go ※ | 直接: `ConfigDAOs.AccountDAO` / `g.initializeNewUserReps` | AddAccountRequest / AddAccountResponse | = |
 | `/api/generate_tls_file` | POST | authSession | `generate_tls_file()` | — | `HandleGenerateTLSFile` | handle_generate_tls_file.go | 直接: `g.getTLSFileNames`（自己署名証明書を書き出す） | GenerateTLSFileRequest / GenerateTLSFileResponse | = |
 | `/api/get_gkill_notification_public_key` | POST | authSession | `get_gkill_notification_public_key()` | — | `HandleGetGkillNotificationPublicKey` | handle_get_gkill_notification_public_key.go | 直接: `ConfigDAOs.ServerConfigDAO`（VAPID 公開鍵） | GetGkillNotificationPublicKeyRequest / GetGkillNotificationPublicKeyResponse | = |
 | `/api/register_gkill_notification` | POST | authSession | `register_gkill_notification()` | — | `HandleRegisterGkillNotification` | handle_register_gkill_notification.go | 直接: `ConfigDAOs.GkillNotificationTargetDAO` | RegisterGkillNotificationRequest / RegisterGkillNotificationResponse | = |
@@ -401,9 +401,26 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | `/api/get_all_rep_names` | `add_tag` | add_tag.go |
 | `/api/get_kyous` | `add_tag`（ルールの検索条件で2回） | add_tag.go |
 | `/api/add_tag` | `add_tag` | add_tag.go |
+| `/api/set_new_password` | `setup`（初期状態の admin と、作った利用者のパスワード） | setup.go |
+| `/api/add_user` | `setup`（利用者が居なければ作る） | setup.go |
+| `/api/get_server_configs` | `setup`（作った利用者のリセットトークンを取る） | setup.go |
+| `/api/update_account_passwordless_local_login` | `setup`（この実行で作ったアカウントに印を付ける） | setup.go |
 <!-- BOUNDARY-TABLE:cli-api:END -->
 
 `generate_plugin_cache` は HTTP ではなく、プラグインを `--gkill-build-cache` 付きで直接起動する（§8）。
+
+**Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004）。インストーラーは処理を持たず、次の3つを呼ぶだけ。
+呼び出しの形は `src/tools/__tests__/windows_installer.test.mjs` が見張る（サブコマンドを改名すると、Inno のビルドは通るのにインストールの最中に初めて失敗するため）。
+
+| いつ | 呼ぶもの | 置き場所 |
+|---|---|---|
+| ファイルを写す前（`PrepareToInstall`） | `autostart stop` | autostart.go |
+| ファイルを写した後（`ssPostInstall`） | `setup --account quick\|custom\|keep --components ...` | setup.go |
+| アンインストール（`[UninstallRun]`） | `autostart unregister` | autostart.go |
+
+`setup` はその中で、既存の `/api/set_new_password`・`/api/add_user`・`/api/get_server_configs`・`/api/update_account_passwordless_local_login` を、
+`issueLocalAdminSession` の自己発行セッションで叩く（初回登録画面と同じ API。DB は直接書かない）。
+ログオン時タスクは `gkill_launcher.exe`（`main/gkill_launcher/`）を起動し、ランチャが同じフォルダの `gkill_server.exe` を窓なしで起動する（引数はそのまま渡す）。
 
 ## 8. Go 本体 ↔ プラグイン（stdio の NDJSON）
 

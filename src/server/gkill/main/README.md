@@ -33,6 +33,11 @@ main/
 │   └── main.go                # デスクトップアプリエントリポイント
 ├── gkill_server/
 │   └── main.go                # HTTP サーバエントリポイント
+├── gkill_launcher/            # 窓なしの起動用 exe（Windows のログオン時タスクが起動する。ADR-1004）
+│   ├── main_windows.go        # gkill_server.exe を窓なしで起動し、ジョブオブジェクトに入れて待つ
+│   ├── main_other.go          # Windows 以外では「Windows 専用」と出して終わる
+│   ├── launcher_args.go       # ホーム・ログの場所を引数と環境変数から決める純粋関数
+│   └── launcher_args_test.go  # launcher_args.go のテスト
 ```
 
 ## デプロイモード

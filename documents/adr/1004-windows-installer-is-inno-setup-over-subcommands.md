@@ -7,7 +7,7 @@
 | Sources | [ADR-0224](0224-data-migration-runs-only-by-explicit-migrate.md) / [ADR-0715](0715-passwordless-login-from-the-same-pc.md) / [ADR-0714](0714-plugin-config-is-admin-only.md) / [ADR-0904](0904-release-builds-plugins-and-installer.md) / `.claude/skills/gkill-cli-ops/SKILL.md`「Two Deployment Modes」 |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | なし — 未実装。実装時にインストーラーのスクリプトとサブコマンドの登録場所に置く |
+| Anchors | `src/installer/windows/gkill.iss`（画面と呼び出し）/ `src/server/gkill/main/common/setup.go`（インストール後の手順と順序）/ `src/server/gkill/main/common/autostart.go` / `src/server/gkill/main/common/plugin_install.go` / `src/server/gkill/main/gkill_launcher/`（窓なしの起動用 exe）/ `src/tools/build_windows_installer.mjs`（ビルド） |
 
 ## Context
 
@@ -50,6 +50,27 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
   - アンインストールでは、記録データ（`$HOME/gkill` 配下）を消すかどうかを選ばせる。既定は消さない
 - **完了後は既定のブラウザで gkill を開く**
 
+### 実装で決めたこと（2026-11-30、段3）
+
+上の決定から、実装の段で次のように具体化した。
+
+- **`setup` は、ファイルを写したあとの手順を全部まとめて行う。** 決定ではアカウントの作成だけだったが、
+  「止める → migrate → タスクの登録 → プラグインを揃える → 起動 → 応答を待つ → アカウント」の順序そのものが処理なので、
+  Pascal に持たせず Go に置いてテストで固めた（`setup_test.go`）。`plugin` と `autostart` は単独のサブコマンドとしても残す（保守とアンインストール）
+- **インストーラーの呼び出しは3つだけ**: ファイルを写す前の `autostart stop`、写した後の `setup` 1回、アンインストール時の `autostart unregister`
+- **起動はランチャ `gkill_launcher.exe` 経由**（窓を持たない。利用者の決定）。同じフォルダの `gkill_server.exe` を窓なしで起動し、
+  標準出力と標準エラーを `$GKILL_HOME/logs/gkill_server_console.log` へ書く（起動拒否の理由が残る）。起動直後に失敗で終わったら、ログの末尾をメッセージボックスで見せる。
+  サーバはジョブオブジェクト（最後のハンドルが閉じたら中を止める）に入れるので、`schtasks /End` でランチャが止まると、サーバとプラグインもまとめて止まる
+- **入っている版は、Inno のアンインストール情報（HKCU の `DisplayVersion`）から読む。** `gkill_server version` の出力を Pascal で解析するより壊れる所が少ない
+- **プラグインの選択は Inno 標準の「コンポーネントの選択」画面**（種類は「クイック」と「カスタム」）。独自の画面はアカウントの1枚だけ。
+  選ばれたコンポーネントは `setup --components` へそのまま渡し、名前を拾うのは Go 側
+- **クイックの利用者 ID は Windows の利用者名**（小文字。使えない形や `admin` と重なるときは `user`）。**クイックはプラグインを入れない**（利用者の決定）
+- **カスタムのパスワードはコマンドラインに載せない。** インストーラーの一時フォルダの入力ファイル（`key=value`）で渡し、`setup` が読んだら消す
+- **印（ADR-0715）は、その実行で作ったアカウントにだけ付ける。** 修復で、管理者が後から外した印を戻さない
+- 管理者のセッションは、既存の自己発行セッション（`issueLocalAdminSession`。`update_cache` と同じ）で取る。クイックは admin のパスワードを乱数にして捨てるので、修復で入り直す手段はこれしかない
+- インストーラーの文言は、まず日本語と英語。ほかの5言語は後追い（Inno に公式の訳が無い言語がある）
+- 試験用の隠し引数（`/GKILLHOME=` `/GKILLADDRESS=` `/GKILLTASK=` `/GKILLACCOUNTFILE=` `/GKILLMAINT=`）で、本番と衝突させずに同じ PC で試せる
+
 ## Rejected alternatives
 
 - **Go 製のセットアップ exe がブラウザでウィザードを出す** — ビルドが WSL で完結し、完了時にもうブラウザが開いている利点はあった。
@@ -85,7 +106,7 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 **インストーラーのスクリプトは画面と呼び出しだけを持つ。** 処理を足したくなったら、サブコマンド側へ足してテストで固める。
 Pascal に分岐が増えていたら、この ADR に反している。
 
-**この ADR はまだテストで守られていない（未実装）。** 実装時に、サブコマンドの冪等性と、既存 API の呼び出し順をテストで固定し、Related tests へ足す。
+**リリースへの組み込みは段4（ADR-0904）。** 段3の `npm run build_windows_installer` はテスト済みゲートを通らないので、作ったものを配らない（`build/installer/` に置くだけ）。
 
 ## Evidence
 
@@ -99,4 +120,8 @@ Pascal に分岐が増えていたら、この ADR に反している。
 
 ## Related tests
 
-なし — 未実装。実装時に足す。
+- `src/server/gkill/main/common/setup_test.go` — 新規のクイックの手順の順序（止める→移行→登録→起動→待つ→admin→利用者→印）、2回目はアカウントへの書き込みが1本も無く外した印を戻さないこと、カスタムで admin が設定済みなら管理者パスワードを無視すること、保守（keep）はアカウントに触らないこと、入力の誤りでは何も変えずに入力ファイルも消すこと、利用者 ID の整え方
+- `src/server/gkill/main/common/plugin_install_test.go` — 入れ替えで利用者の設定（config.json）を残すこと、選択に揃える・同梱でないものに触らない・keep は入っているものだけ、知らない名前では何も入れないこと、コンポーネントの並びから名前を拾うこと
+- `src/server/gkill/main/common/autostart_test.go` — タスクの XML の要点（ログオン時・対話トークン・最小権限・時間の上限なし・電池の条件なし）、UTF-16 の XML を書いて消すこと、無いタスクの解除が成功すること、止めてから消す順序、待ち受けたままなら失敗すること
+- `src/server/gkill/main/gkill_launcher/launcher_args_test.go` — ログの置き場をサーバと同じホームにすること
+- `src/tools/__tests__/windows_installer.test.mjs` — `gkill.iss` が呼ぶサブコマンドがすべて登録済みであること、`[Code]` に処理が無いこと、パスワードをコマンドラインに載せないこと、生成するプラグインの一覧

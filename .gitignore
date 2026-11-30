@@ -96,3 +96,6 @@ user_config_test.db
 # resources/manual と同じく生成物なので追跡しない。embed へは prepare_install が写す
 /dist_export
 resources/export/
+
+# Windows インストーラーのビルドの作業場と出力（src/tools/build_windows_installer.mjs が作る生成物）
+/build/installer/

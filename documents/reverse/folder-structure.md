@@ -52,6 +52,7 @@ src/
 ├── plugins/      # スタンドアロンプラグインバイナリ（examples/gkill_example, gkill_plugin_antigravity, gkill_plugin_archived_git_commit_log, gkill_plugin_chatgpt, gkill_plugin_claudeai, gkill_plugin_claudecode, gkill_plugin_codex, gkill_plugin_fitbit, gkill_plugin_gemini, gkill_plugin_google_locationhistory, gkill_plugin_vrchat）
 ├── locales/      # i18nリソース（7言語対応）
 ├── tools/        # ユーティリティスクリプト
+├── installer/    # Windows インストーラー（windows/gkill.iss。Inno Setup の画面と呼び出しだけ。ADR-1004）
 └── README.md     # 実装資料への導線
 ```
 
@@ -200,11 +201,15 @@ src/server/
         │   ├── add_tag.go          # add_tag サブコマンド（稼働中サーバの HTTP クライアント）
         │   ├── generate_plugin_cache.go # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
         │   ├── password_admin.go   # reset_password サブコマンド、ローカル管理者セッションの発行
+        │   ├── setup.go            # setup サブコマンド（Windows インストーラーが呼ぶ。移行・自動起動・プラグイン・アカウント）
+        │   ├── autostart.go        # autostart サブコマンド（ログオン時タスク。Windows 専用）
+        │   ├── plugin_install.go   # plugin サブコマンド（同梱プラグインを利用者のフォルダへ置く・外す）
         │   ├── gkill_options/      # CLIフラグ・ディレクトリ構造定義
         │   ├── gkill_log/          # ログ設定
         │   └── threads/            # ゴルーチンプール（セマフォ）
         ├── gkill_server/
         │   └── main.go             # gkill_server エントリーポイント（ヘッドレスHTTP）
+        ├── gkill_launcher/         # 窓を持たない起動用 exe（ログオン時タスクが起動し、gkill_server.exe を窓なしで起動する。Windows 専用）
         └── gkill/
             └── main.go             # gkill エントリーポイント（デスクトップアプリ）
 ```
@@ -367,6 +372,7 @@ src/tools/
 ├── run_test_suite.mjs           # npm run test_* / verify_docs の実体。成功時に attestation を記録
 ├── attestation.mjs              # attestation の共有ライブラリ（git ヘルパ・記録・評価・GitHub API）
 ├── put_version_info.mjs         # version.json の生成（npm run put_version_info_embed）
+├── build_windows_installer.mjs  # Windows インストーラーを build/installer/ に作る（npm run build_windows_installer。ADR-1004）
 ├── __tests__/                   # 上記のテスト（npm run test_tools、vitest.config.tools.ts）
 ├── test_plugins.mjs             # src/plugins/ 配下の各 Go モジュールを個別に go test（npm run test_plugins）
 ├── gradle_test.mjs              # Android / Wear OS の Gradle テスト（npm run test_android / test_wear_os）

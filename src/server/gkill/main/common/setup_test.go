@@ -1,0 +1,370 @@
+package common
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
+)
+
+// fakeSetupServer は setup が叩く API だけを持つ偽のサーバ。状態は本物の account.db に書くので、
+// 2回目の実行は1回目の結果を見て動く（冪等性をそのまま確かめられる）。
+type fakeSetupServer struct {
+	t         *testing.T
+	configDir string
+	mu        sync.Mutex
+	events    *[]string
+}
+
+func (f *fakeSetupServer) openDAO(ctx context.Context) account.AccountDAO {
+	f.t.Helper()
+	dao, err := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(f.configDir, "account.db"))
+	if err != nil {
+		f.t.Fatalf("open account dao: %v", err)
+	}
+	return dao
+}
+
+func (f *fakeSetupServer) record(event string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	*f.events = append(*f.events, event)
+}
+
+func (f *fakeSetupServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	body, _ := io.ReadAll(r.Body)
+	dao := f.openDAO(ctx)
+	defer func() { _ = dao.Close(ctx) }()
+	ok := map[string]any{"messages": []any{}, "errors": []any{}}
+	switch r.URL.Path {
+	case "/api/set_new_password":
+		req := req_res.SetNewPasswordRequest{}
+		_ = json.Unmarshal(body, &req)
+		a, _ := dao.GetAccount(ctx, req.UserID)
+		if a == nil || a.PasswordResetToken == nil || *a.PasswordResetToken != req.ResetToken || len(req.NewPasswordSha256) != 64 {
+			ok["errors"] = []map[string]string{{"error_code": "ERR_TEST", "error_message": "bad reset"}}
+			break
+		}
+		hash := "hashed:" + req.NewPasswordSha256
+		a.PasswordHash = &hash
+		a.PasswordResetToken = nil
+		a.PasswordResetTokenExpiration = nil
+		_, _ = dao.UpdateAccount(ctx, a)
+		f.record("set_new_password:" + req.UserID)
+	case "/api/add_user":
+		req := req_res.AddAccountRequest{}
+		_ = json.Unmarshal(body, &req)
+		token := "token-" + req.AccountInfo.UserID
+		expiration := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC).Add(24 * time.Hour * 365 * 100)
+		_, _ = dao.AddAccount(ctx, &account.Account{
+			UserID:                       req.AccountInfo.UserID,
+			IsAdmin:                      req.AccountInfo.IsAdmin,
+			IsEnable:                     req.AccountInfo.IsEnable,
+			PasswordResetToken:           &token,
+			PasswordResetTokenExpiration: &expiration,
+		})
+		f.record("add_user:" + req.AccountInfo.UserID)
+	case "/api/get_server_configs":
+		accounts, _ := dao.GetAllAccounts(ctx)
+		ok["server_configs"] = []*server_config.ServerConfig{{EnableThisDevice: true, Device: "test_device", Accounts: accounts}}
+		f.record("get_server_configs")
+	case "/api/update_account_passwordless_local_login":
+		req := req_res.UpdateAccountPasswordlessLocalLoginRequest{}
+		_ = json.Unmarshal(body, &req)
+		a, _ := dao.GetAccount(ctx, req.TargetUserID)
+		a.AllowPasswordlessLocalLogin = req.Allow
+		_, _ = dao.UpdateAccount(ctx, a)
+		f.record("passwordless:" + req.TargetUserID)
+	default:
+		f.t.Errorf("想定外の API: %s", r.URL.Path)
+	}
+	_ = json.NewEncoder(w).Encode(ok)
+}
+
+// fakeSetupAutostart はログオン時タスクの操作を記録するだけ。
+type fakeSetupAutostart struct{ server *fakeSetupServer }
+
+func (a *fakeSetupAutostart) Register(context.Context, io.Writer) error {
+	a.server.record("autostart:register")
+	return nil
+}
+func (a *fakeSetupAutostart) Start(context.Context, io.Writer) error {
+	a.server.record("autostart:start")
+	return nil
+}
+func (a *fakeSetupAutostart) Stop(context.Context, io.Writer) error {
+	a.server.record("autostart:stop")
+	return nil
+}
+
+type setupTestHome struct {
+	homeDir   string
+	configDir string
+	fromDir   string
+	events    []string
+	server    *fakeSetupServer
+	endpoint  *LocalServerEndpoint
+}
+
+// newSetupTestHome は、サーバの初回起動の直後と同じ状態（admin がパスワード無し・リセットトークンあり）のホームを作る。
+func newSetupTestHome(t *testing.T) *setupTestHome {
+	t.Helper()
+	ctx := context.Background()
+	homeDir := t.TempDir()
+	h := &setupTestHome{homeDir: homeDir, configDir: filepath.Join(homeDir, "configs"), fromDir: filepath.Join(homeDir, "bundled")}
+	if err := os.MkdirAll(h.configDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dao, err := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(h.configDir, "account.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := "admin-token"
+	expiration := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC).Add(24 * time.Hour * 365 * 100)
+	if _, err := dao.AddAccount(ctx, &account.Account{UserID: "admin", IsAdmin: true, IsEnable: true, PasswordResetToken: &token, PasswordResetTokenExpiration: &expiration}); err != nil {
+		t.Fatal(err)
+	}
+	_ = dao.Close(ctx)
+	writeBundledPlugin(t, h.fromDir, "gkill_plugin_alpha")
+	writeBundledPlugin(t, h.fromDir, "gkill_plugin_beta")
+
+	h.server = &fakeSetupServer{t: t, configDir: h.configDir, events: &h.events}
+	srv := httptest.NewServer(h.server)
+	t.Cleanup(srv.Close)
+	h.endpoint = &LocalServerEndpoint{BaseURL: srv.URL, Device: "test_device", Client: srv.Client()}
+	return h
+}
+
+func (h *setupTestHome) options(accountMode string, plugins string) setupRunOptions {
+	return setupRunOptions{
+		Account:     accountMode,
+		Plugins:     parsePluginSelection(plugins),
+		PluginsFrom: h.fromDir,
+		HomeDir:     h.homeDir,
+		ConfigDir:   h.configDir,
+		Autostart:   &fakeSetupAutostart{server: h.server},
+		Migrate: func(context.Context, io.Writer) error {
+			h.server.record("migrate")
+			return nil
+		},
+		WaitServer: func(context.Context) (*LocalServerEndpoint, error) {
+			h.server.record("wait")
+			return h.endpoint, nil
+		},
+		NewPassword: func() (string, error) { return "random-password", nil },
+		WindowsUser: func() (string, error) { return `TESTPC\TestUser`, nil },
+		IssueAdminSess: func(context.Context, string, string) (string, func(), error) {
+			return "test_session", func() {}, nil
+		},
+	}
+}
+
+func (h *setupTestHome) account(t *testing.T, userID string) *account.Account {
+	t.Helper()
+	ctx := context.Background()
+	dao, err := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(h.configDir, "account.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = dao.Close(ctx) }()
+	a, err := dao.GetAccount(ctx, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// TestRunSetupQuickFreshRunsStepsInOrder は新規のクイックインストールの順序を固定する。
+// 止める → 移行 → タスク登録 → （プラグイン）→ 起動 → 待つ → admin のパスワード → 利用者を作る → 利用者のパスワード → 印。
+// 移行より前に起動すると移行が止まり、起動より前に API を叩くと繋がらない。
+func TestRunSetupQuickFreshRunsStepsInOrder(t *testing.T) {
+	h := newSetupTestHome(t)
+	var out strings.Builder
+	if err := runSetup(context.Background(), h.options(setupAccountQuick, pluginSelectionNone), &out); err != nil {
+		t.Fatalf("runSetup: %v\n%s", err, out.String())
+	}
+	want := []string{
+		"autostart:stop", "migrate", "autostart:register", "autostart:start", "wait",
+		"set_new_password:admin", "add_user:testuser", "get_server_configs", "set_new_password:testuser",
+		"passwordless:testuser", "passwordless:admin",
+	}
+	if !slices.Equal(h.events, want) {
+		t.Errorf("手順の順序\n got  %v\n want %v", h.events, want)
+	}
+	if !strings.Contains(out.String(), "user_id: testuser\n") || !strings.Contains(out.String(), "url: "+h.endpoint.BaseURL+"/\n") {
+		t.Errorf("利用者 ID と URL が出ていない:\n%s", out.String())
+	}
+	if a := h.account(t, "testuser"); a == nil || a.PasswordHash == nil || !a.AllowPasswordlessLocalLogin || a.IsAdmin {
+		t.Errorf("利用者の状態がおかしい: %+v", a)
+	}
+}
+
+// TestRunSetupSecondRunWritesNothing は修復（同じ手順をもう一度）でアカウントへの書き込みが1本も無いことを固定する。
+// 管理者が後から外した印も戻さない。
+func TestRunSetupSecondRunWritesNothing(t *testing.T) {
+	h := newSetupTestHome(t)
+	if err := runSetup(context.Background(), h.options(setupAccountQuick, pluginSelectionNone), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	// 管理者が印を外した、という状態にする
+	ctx := context.Background()
+	dao, _ := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(h.configDir, "account.db"))
+	a, _ := dao.GetAccount(ctx, "testuser")
+	a.AllowPasswordlessLocalLogin = false
+	_, _ = dao.UpdateAccount(ctx, a)
+	_ = dao.Close(ctx)
+
+	h.events = nil
+	if err := runSetup(context.Background(), h.options(setupAccountQuick, pluginSelectionNone), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range h.events {
+		if strings.Contains(event, ":") && !strings.HasPrefix(event, "autostart:") {
+			t.Errorf("2回目にアカウントを書いた: %s（全体 %v）", event, h.events)
+		}
+	}
+	if h.account(t, "testuser").AllowPasswordlessLocalLogin {
+		t.Error("管理者が外した印が修復で戻った")
+	}
+}
+
+// TestRunSetupCustomIgnoresAdminPasswordWhenAdminIsSet は、admin が設定済みなら管理者パスワードの入力を無視し、
+// 印も作った利用者にだけ付けることを固定する。
+func TestRunSetupCustomIgnoresAdminPasswordWhenAdminIsSet(t *testing.T) {
+	h := newSetupTestHome(t)
+	ctx := context.Background()
+	dao, _ := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(h.configDir, "account.db"))
+	admin, _ := dao.GetAccount(ctx, "admin")
+	hash := "already-set"
+	admin.PasswordHash = &hash
+	admin.PasswordResetToken = nil
+	_, _ = dao.UpdateAccount(ctx, admin)
+	_ = dao.Close(ctx)
+
+	accountFile := filepath.Join(t.TempDir(), "account.txt")
+	if err := os.WriteFile(accountFile, []byte("\ufeffuser_id=testuser2\r\npassword=p@ss=word\r\nadmin_password=ignored\r\npasswordless_local_login=true\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opts := h.options(setupAccountCustom, "gkill_plugin_alpha")
+	opts.AccountFile = accountFile
+	if err := runSetup(ctx, opts, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"autostart:stop", "migrate", "autostart:register", "autostart:start", "wait",
+		"add_user:testuser2", "get_server_configs", "set_new_password:testuser2", "passwordless:testuser2",
+	}
+	if !slices.Equal(h.events, want) {
+		t.Errorf("got  %v\nwant %v", h.events, want)
+	}
+	if _, err := os.Stat(accountFile); !errors.Is(err, os.ErrNotExist) {
+		t.Error("パスワードを含む入力ファイルが残っている")
+	}
+	if got := h.account(t, "testuser2").PasswordHash; got == nil || *got != "hashed:"+passwordSha256Hex("p@ss=word") {
+		t.Errorf("パスワードが入力どおりでない（= を含む値を切っていないか）: %v", got)
+	}
+	if !pluginInstalled(pluginUserDirIn(h.homeDir, "testuser2"), "gkill_plugin_alpha") || pluginInstalled(pluginUserDirIn(h.homeDir, "testuser2"), "gkill_plugin_beta") {
+		t.Error("選んだプラグインだけが入っていない")
+	}
+}
+
+// TestRunSetupKeepTouchesNoAccounts は保守（--account keep）で、アカウントの API を1本も呼ばないことと、
+// プラグインの入れ替え先を一般の利用者（1人）から決めることを固定する。
+func TestRunSetupKeepTouchesNoAccounts(t *testing.T) {
+	h := newSetupTestHome(t)
+	if err := runSetup(context.Background(), h.options(setupAccountQuick, "gkill_plugin_alpha"), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	h.events = nil
+	if err := runSetup(context.Background(), h.options(setupAccountKeep, "gkill_plugin_beta"), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"autostart:stop", "migrate", "autostart:register", "autostart:start", "wait"}
+	if !slices.Equal(h.events, want) {
+		t.Errorf("got  %v\nwant %v", h.events, want)
+	}
+	userDir := pluginUserDirIn(h.homeDir, "testuser")
+	if pluginInstalled(userDir, "gkill_plugin_alpha") || !pluginInstalled(userDir, "gkill_plugin_beta") {
+		t.Error("プラグインが選び直したとおりになっていない")
+	}
+}
+
+// TestRunSetupRejectsBadInputBeforeAnyChange は、入力の誤りでは何も変えずに止まることを固定する（タスクも止めない）。
+func TestRunSetupRejectsBadInputBeforeAnyChange(t *testing.T) {
+	h := newSetupTestHome(t)
+	accountFile := filepath.Join(t.TempDir(), "account.txt")
+	if err := os.WriteFile(accountFile, []byte("user_id=admin\npassword=x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opts := h.options(setupAccountCustom, pluginSelectionNone)
+	opts.AccountFile = accountFile
+	if err := runSetup(context.Background(), opts, io.Discard); err == nil {
+		t.Fatal("admin を利用者 ID にした入力が通った")
+	}
+	if len(h.events) != 0 {
+		t.Errorf("入力の誤りなのに何かを変えた: %v", h.events)
+	}
+	if _, err := os.Stat(accountFile); !errors.Is(err, os.ErrNotExist) {
+		t.Error("失敗しても入力ファイルは消す（パスワードを残さない）")
+	}
+}
+
+func TestQuickSetupUserID(t *testing.T) {
+	cases := map[string]string{
+		`TESTPC\TestUser`: "testuser",
+		"testuser":        "testuser",
+		`TESTPC\admin`:    "user",
+		`TESTPC\利用者`:      "user",
+		`TESTPC\.hidden`:  "user",
+		"":                "user",
+		`TESTPC\a.b-c_d`:  "a.b-c_d",
+		`TESTPC\user one`: "user",
+	}
+	for in, want := range cases {
+		if got := quickSetupUserID(in); got != want {
+			t.Errorf("quickSetupUserID(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestReadSetupAccountFileRejectsBrokenInput(t *testing.T) {
+	cases := map[string]string{
+		"unknown key":     "user_id=testuser\npassword=x\nfoo=bar\n",
+		"no user_id":      "password=x\n",
+		"no password":     "user_id=testuser\n",
+		"bad user id":     "user_id=../x\npassword=x\n",
+		"bad bool":        "user_id=testuser\npassword=x\npasswordless_local_login=maybe\n",
+		"not key=value":   "user_id=testuser\npassword=x\njunk\n",
+		"admin as userid": "user_id=admin\npassword=x\n",
+	}
+	for name, content := range cases {
+		path := filepath.Join(t.TempDir(), "account.txt")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readSetupAccountFile(path); err == nil {
+			t.Errorf("%s: 通ってしまった", name)
+		}
+	}
+}
+
+func TestPasswordSha256HexMatchesClient(t *testing.T) {
+	// クライアントの compute_password_sha256 と同じ（SHA-256("") の既知の値。仕様値）
+	if got := passwordSha256Hex(""); got != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
+		t.Errorf("passwordSha256Hex(\"\") = %s", got)
+	}
+}
