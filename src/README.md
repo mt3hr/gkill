@@ -156,7 +156,7 @@ npm run go_install
 | `manual_ascii_fix.mjs` | マニュアル原稿の記号正規化 |
 | `extract_manual_src.mjs` | 生成済みマニュアルから `manual_src` フラグメントを抽出（移行用） |
 | `verify_docs.mjs` | docs CI。件数・リンク・参照パス・Mermaid・マニュアルを検証 |
-| `verify_release_artifacts.mjs` | リリース成果物の存在確認・APK 署名検証・リリースゲート記録との一致 |
+| `verify_release_artifacts.mjs` | リリース成果物の存在確認・同梱プラグインの zip の中身・APK 署名検証・リリースゲート記録との一致 |
 | `verify_release_gate.mjs` | リリースゲート（`npm run verify_release_gate`。`release` の先頭）。作業ツリーがクリーン・必須9スイートの attestation が HEAD の tree と一致・GitHub の CI / Nightly が緑でなければ止める |
 | `run_test_suite.mjs` | `npm run test_*` / `verify_docs` の実体。スイート成功時に `test_attestation.local.json` へ作業ツリーの tree hash を記録する |
 | `attestation.mjs` | attestation の共有ライブラリ（git ヘルパ・記録・評価関数・GitHub API） |

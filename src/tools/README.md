@@ -15,13 +15,13 @@ gkill プロジェクト用のユーティリティスクリプト。
 | `manual_a11y.mjs` | マニュアルのアクセシビリティ検査ヘルパー |
 | `manual_ascii_fix.mjs` | マニュアル内の文字化け・ASCII 修正ユーティリティ |
 | `extract_manual_src.mjs` | 既存 `resources/manual/` から `manual_src/` を抽出する移行ツール |
-| `verify_release_artifacts.mjs` | `npm run release` 成果物の検証（存在・SHA-256・APK 署名・リリースゲート記録との一致） |
+| `verify_release_artifacts.mjs` | `npm run release` 成果物の検証（存在・SHA-256・同梱プラグインの zip の中身・APK 署名・リリースゲート記録との一致） |
 | `verify_release_gate.mjs` | `npm run verify_release_gate` の実体。`npm run release` の先頭で、テスト済み attestation・GitHub の CI / Nightly を検査して通らなければ止める |
 | `run_test_suite.mjs` | `npm run test_*` / `npm run verify_docs` の実体。スイートを 1 本走らせ、成功時に `test_attestation.local.json` へ作業ツリーの tree hash を記録する |
 | `attestation.mjs` | 上 2 つと `put_version_info.mjs` / `verify_release_artifacts.mjs` の共有ライブラリ（git ヘルパ・記録の読み書き・評価関数・GitHub API） |
 | `put_version_info.mjs` | `npm run put_version_info_embed` の実体。`embed/version.json`（commit / build_time / version / tree_hash）を書く |
 | `__tests__/attestation.test.mjs` | 上記のうち attestation / run_test_suite（引数許可リスト）/ verify_release_gate のテスト（`npm run test_tools`、`vitest.config.tools.ts`） |
-| `build_windows_installer.mjs` | Windows インストーラー（Inno Setup）を `build/installer/` に作る（`npm run build_windows_installer`。ADR-1004） |
+| `build_windows_installer.mjs` | Windows インストーラー（Inno Setup）を `build/installer/` に作る（`npm run build_windows_installer`。ADR-1004）。`--release` で `release/` へインストーラーと同梱プラグインの zip を置く（`npm run release` が使う。ADR-0904） |
 | `__tests__/windows_installer.test.mjs` | `gkill.iss` が呼ぶサブコマンドと `[Code]` の中身、プラグインの一覧の生成のテスト |
 | `__tests__/release_scripts.test.mjs` | run_test_suite の記録条件・put_version_info・verify_release_artifacts の判定関数のテスト |
 | `npm_audit_gate.mjs` | Nightly の npm audit の判定。high 以上を落とし、`npm_audit_allowlist.json` に名指しした開発用依存の advisory だけ条件付きで通す |

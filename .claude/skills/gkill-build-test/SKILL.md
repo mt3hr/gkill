@@ -29,7 +29,9 @@ description: "gkill のビルド・テスト・E2E 実行・リリースゲー�
 
 **Windows インストーラーは `npm run build_windows_installer`**（`src/tools/build_windows_installer.mjs`。ADR-1004）。
 - 中身: `prepare_install`（`--skip-prepare` で省く）→ `gkill_server.exe`（`build_windows_amd64` と同じフラグとアイコン）・`gkill_launcher.exe`（`-H windowsgui`）・`src/plugins/gkill_plugin_*` を1本ずつ → `plugins.generated.iss` を生成 → `ISCC.exe`
-- 出力は `build/installer/`（追跡しない）。**テスト済みゲートを通らないので、ここで作ったものを配らない**（リリースへの組み込みは段4、ADR-0904）
+- 出力は `build/installer/`（追跡しない）。**単独で流したものはテスト済みゲートを通らないので配らない。** 配るのは `npm run release` の中の `--skip-prepare --release`（ADR-0904）が `release/` に置く `gkill_setup_<版>.exe` と `windows_amd64_gkill_plugins_<版>.zip` だけ
+- `verify_release_artifacts` はこの2つの欠けと、プラグインの zip に `src/plugins/gkill_plugin_*` の全モジュールの exe と manifest.json が入っているかを検査する（インストーラーの exe は 7za で一覧できないので、同じビルド物の zip で確かめる）。同梱プラグインを足しても一覧の手直しは要らない
+- リリースは WSL で作るので、`ISCC.exe` は Windows 側の `cmd.exe` から `ProgramFiles` / `LOCALAPPDATA` を聞いて探す。リリースする PC の Windows 側に Inno Setup が要る
 - Inno Setup 6 が要る（`winget install JRSoftware.InnoSetup`）。見つからなければ止める（黙って飛ばすと、インストーラーの無い成果物ができる）
 - `.iss` は画面と呼び出しだけを持つ。`src/tools/__tests__/windows_installer.test.mjs` が、呼ぶサブコマンドの登録と `[Code]` に処理が無いことを見張る
 

@@ -13,14 +13,14 @@ git を実際に呼ぶので、`git` が PATH に要る。リポジトリ本体�
 
 ## テストファイル
 
-122テスト（5ファイル）。静的計数、`test.each` は 1 と数える。
+127テスト（5ファイル）。静的計数、`test.each` は 1 と数える。
 
 | ファイル | テスト内容 |
 |---------|-----------|
 | `src/tools/__tests__/attestation.test.mjs` | `attestation.mjs` / `run_test_suite.mjs`（引数許可リスト・`SUITES` 表）/ `verify_release_gate.mjs` の単体・結合テスト（読む側） |
 | `src/tools/__tests__/verify_docs.test.mjs` | `verify_docs.mjs` の解析部。MCP のテスト件数を数える `MCP_TEST_RE`（`t.Run(` の行だけ。コメント・別名は数えない）と、`return composeTools(...)` の1行と `newNameSet(...)` の絞り込みからサーバごとのツール数を出す `countComposedToolNames`（連結・重複・知らないモジュール名・定義行を読まないこと）。境界対応表（`documents/reverse/cross-boundary-map.md`）の読み方と突き合わせ（ルート表・ハンドラ・GkillAPI の解析、表の切り出し、※ の付け忘れと付けすぎ、欠けた行に貼れる期待行を出すこと、並び、委譲先の字面、集合の双方向照合、契約の字面、reverse 資料の索引網羅）。全テストファイルの basename がいずれかの `ABOUT_TEST.md` に載っているかの照合（`checkTestFileCoverage`: 拡張子まで含めて照合する・同名は1回だけ報告・並びは名前順）と、`src/server/ABOUT_TEST.md` の分類表の和と合計行の突き合わせ（`checkServerAboutTestCategorySum`: 合計行より後ろの表の数字は足さない・ヘッダ行や合計行が無いときはその旨を報告する）。個人情報検査の対象（`personalInfoScanFiles` / `readPersonalInfoTarget`: 作業ツリーから消したが index に残っているファイルも列挙し、中身は index の版を読む。使い捨ての git リポジトリで確かめる）。ここが空振りしても verify_docs は「件数 0 が資料と合わない」でしか落ちず、資料側を 0 に直されると気付けない |
-| `src/tools/__tests__/windows_installer.test.mjs` | Windows インストーラー（7テスト。ADR-1004）。`gkill.iss` が呼ぶサブコマンドがすべて `gkill_server` に登録されていること、`[Code]` に処理（DB・HTTP・タスク登録・直接のファイル操作）が無く外部コマンドは gkill_server.exe とアンインストーラーだけであること、パスワードをコマンドラインに載せないこと、利用者単位のインストール、同梱プラグインの名前が小文字で manifest とフォルダ名が一致すること、生成するプラグインの一覧の形（既定では選ばない）、ISCC の探し方（無ければ null） |
-| `src/tools/__tests__/release_scripts.test.mjs` | 書く側。`run_test_suite.mjs` の記録条件（`decideRecording`: 失敗・シグナル中断・CI・絞り込み引数では記録しない）と `gkill_server version` からの tree 読み取り、`put_version_info.mjs` の `version.json`（tree_hash・git が無いときは環境変数の SHA か unknown で止めない）、`verify_release_artifacts.mjs` の成果物一覧（12件）・7za 一覧の読み方・必須エントリ・debug 署名判定・apksigner の探索 |
+| `src/tools/__tests__/windows_installer.test.mjs` | Windows インストーラー（11テスト。ADR-1004・ADR-0904）。`gkill.iss` が呼ぶサブコマンドがすべて `gkill_server` に登録されていること、`[Code]` に処理（DB・HTTP・タスク登録・直接のファイル操作）が無く外部コマンドは gkill_server.exe とアンインストーラーだけであること、パスワードをコマンドラインに載せないこと、利用者単位のインストール、同梱プラグインの名前が小文字で manifest とフォルダ名が一致すること、生成するプラグインの一覧の形（既定では選ばない）、ISCC の探し方（無ければ null。WSL では cmd.exe の echo から Windows 側の環境変数を読む）、WSL の判定、`--release` が置く名前とプラグインの zip の中身の形、`release` の中でインストーラーの段がゲートと `prepare_install` の後・出力物の検査の前にあること |
+| `src/tools/__tests__/release_scripts.test.mjs` | 書く側。`run_test_suite.mjs` の記録条件（`decideRecording`: 失敗・シグナル中断・CI・絞り込み引数では記録しない）と `gkill_server version` からの tree 読み取り、`put_version_info.mjs` の `version.json`（tree_hash・git が無いときは環境変数の SHA か unknown で止めない）、`verify_release_artifacts.mjs` の成果物一覧（14件。インストーラーと同梱プラグインの zip を含む）・7za 一覧の読み方・必須エントリ・同梱プラグインの zip が全モジュールの exe と manifest.json を要求し1本の欠けで落ちること・debug 署名判定・apksigner の探索 |
 | `src/tools/__tests__/npm_audit_gate.test.mjs` | `npm_audit_gate.mjs`。`npm audit --json` の読み方（via のオブジェクトだけを advisory として拾い連鎖は数えない・重複をまとめる・JSON でない／エラー／形の違い／high 以上のエントリがあるのに advisory を拾えないときは投げる）、例外リストの検証（5項目の欠け・実在しない日付・ID の重複）、判定（例外の条件を満たせば通す・リストに無い high 以上・本番依存に出た・対象範囲の変化・パッケージ名の違い・見直し期限の翌日で落とす・moderate 以下は落とさない・当たらない例外は警告だけ）、npm の呼び方（`npm_execpath`・Windows の cmd 経由）。条件が1つ緩むと本番依存の脆弱性や修正版の出た advisory が Nightly とリリースゲートを素通りする |
 
 ## テスト内容

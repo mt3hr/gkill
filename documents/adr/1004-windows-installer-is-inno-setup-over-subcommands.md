@@ -106,7 +106,7 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 **インストーラーのスクリプトは画面と呼び出しだけを持つ。** 処理を足したくなったら、サブコマンド側へ足してテストで固める。
 Pascal に分岐が増えていたら、この ADR に反している。
 
-**リリースへの組み込みは段4（ADR-0904）。** 段3の `npm run build_windows_installer` はテスト済みゲートを通らないので、作ったものを配らない（`build/installer/` に置くだけ）。
+**配るのは `npm run release` が作ったものだけ（ADR-0904）。** `npm run build_windows_installer` を単独で流したものはテスト済みゲートを通らないので配らない（`build/installer/` に置くだけ）。
 
 ## Evidence
 

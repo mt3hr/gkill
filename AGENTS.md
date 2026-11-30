@@ -81,7 +81,7 @@ All commands are npm scripts defined in `package.json`. No CGO required (pure Go
 | `npm run test_tools` | `src/tools/` のリリースゲート・attestation ランナーのテスト (Vitest) |
 | `npm run verify_release_gate` | リリースゲート。作業ツリーがクリーン・全スイートの attestation が HEAD の tree と一致・GitHub の CI / Nightly が緑でなければ止める（抜け道なし） |
 | `npm run release` | `verify_release_gate` → Cross-compile release for all platforms |
-| `npm run build_windows_installer` | Windows インストーラー（Inno Setup）を `build/installer/` に作る。ゲートを通らないので配らない（リリースへの組み込みは ADR-0904） |
+| `npm run build_windows_installer` | Windows インストーラー（Inno Setup）を `build/installer/` に作る。単独ではゲートを通らないので配らない（配るのは `release` が作るもの。ADR-0904） |
 
 **Prerequisites:** Go 1.26.11+ (`src/server/go.mod` declares `go 1.26.11`), Node.js 20.19+ (24.x recommended — `package.json` has no `engines` field, so this is not enforced), `npm i`
 

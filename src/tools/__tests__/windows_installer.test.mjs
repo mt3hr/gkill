@@ -3,12 +3,23 @@
 //   - gkill.iss が呼ぶ gkill_server.exe のサブコマンドが、すべて gkill_server に登録されていること
 //     （サブコマンドを改名・削除しても Inno のビルドは通り、インストールの最中に初めて失敗する）
 //   - gkill.iss の [Code] に処理（DB・HTTP・schtasks・ファイルの直接操作）が無いこと（処理は Go のサブコマンドに置く約束）
-//   - build_windows_installer.mjs が生成するプラグインの一覧と、ISCC の探し方
+//   - build_windows_installer.mjs が生成するプラグインの一覧と、ISCC の探し方（WSL からも）
+//   - npm run release がゲートの後ろでインストーラーを作ること（ADR-0904）
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PLUGIN_NAME_PATTERN, findISCC, generatePluginsIss, listPluginSources } from '../build_windows_installer.mjs'
+import {
+  PLUGIN_NAME_PATTERN,
+  findISCC,
+  generatePluginsIss,
+  installBasesFromEnv,
+  isWSL,
+  listPluginSources,
+  parseWindowsEnvEcho,
+  pluginZipEntries,
+  releaseArtifactNames,
+} from '../build_windows_installer.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..', '..')
@@ -93,5 +104,48 @@ describe('build_windows_installer', () => {
     expect(findISCC(env, (p) => p === userInstall)).toBe(userInstall)
     const onPath = path.join(base, 'onpath', 'ISCC.exe')
     expect(findISCC({ ...env, PATH: path.dirname(onPath) }, (p) => p === onPath || p === userInstall)).toBe(onPath)
+  })
+
+  test('WSL では Windows 側の環境変数を cmd.exe の echo から読み、未定義の変数（%名前% のまま）は捨てる', () => {
+    const stdout = ['C:\\Program Files (x86)', '%ProgramFiles%', 'C:\\Users\\testuser\\AppData\\Local', ''].join('\r\n')
+    expect(parseWindowsEnvEcho(stdout)).toEqual({
+      'ProgramFiles(x86)': 'C:\\Program Files (x86)',
+      LOCALAPPDATA: 'C:\\Users\\testuser\\AppData\\Local',
+    })
+    expect(parseWindowsEnvEcho('')).toEqual({})
+    // /mnt/c の形へ直した値から、利用者単位のインストール先を探せる（WSL の env には LOCALAPPDATA が無い）
+    const bases = installBasesFromEnv({ LOCALAPPDATA: '/mnt/c/Users/testuser/AppData/Local' })
+    const userInstall = path.join('/mnt/c/Users/testuser/AppData/Local', 'Programs', 'Inno Setup 6', 'ISCC.exe')
+    expect(findISCC({ PATH: '' }, (p) => p === userInstall, bases)).toBe(userInstall)
+    expect(findISCC({ PATH: '' }, () => false, bases)).toBeNull()
+  })
+
+  test('WSL の判定は linux かつ WSL の環境変数があるときだけ', () => {
+    expect(isWSL({ WSL_DISTRO_NAME: 'Ubuntu' }, 'linux')).toBe(true)
+    expect(isWSL({ WSL_INTEROP: '/run/WSL/1_interop' }, 'linux')).toBe(true)
+    expect(isWSL({}, 'linux')).toBe(false)
+    expect(isWSL({ WSL_DISTRO_NAME: 'Ubuntu' }, 'win32')).toBe(false)
+  })
+
+  test('--release が release/ に置く名前と、プラグインの zip の中身の形（ADR-0904）', () => {
+    expect(releaseArtifactNames('1.2.3')).toEqual({ installer: 'gkill_setup_1.2.3.exe', pluginsZip: 'windows_amd64_gkill_plugins_1.2.3.zip' })
+    expect(pluginZipEntries([{ name: 'gkill_plugin_alpha', executable: 'gkill_plugin_alpha' }])).toEqual([
+      'plugins/gkill_plugin_alpha/gkill_plugin_alpha.exe',
+      'plugins/gkill_plugin_alpha/manifest.json',
+    ])
+  })
+})
+
+describe('package.json の release', () => {
+  test('インストーラーの段はゲートと prepare_install の後、出力物の検査の前にある', () => {
+    const release = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts.release
+    const gate = release.indexOf('npm run verify_release_gate')
+    const prepare = release.indexOf('npm run prepare_install')
+    const installer = release.indexOf('node src/tools/build_windows_installer.mjs --skip-prepare --release')
+    const verify = release.indexOf('npm run verify_release_artifacts')
+    expect(gate).toBe(0)
+    expect(prepare).toBeGreaterThan(gate)
+    expect(installer).toBeGreaterThan(prepare)
+    expect(verify).toBeGreaterThan(installer)
   })
 })

@@ -18,7 +18,9 @@ import {
   isDebugSigned,
   missingSampleEntries,
   parse7zaListingPaths,
+  requiredPluginZipEntries,
 } from '../verify_release_artifacts.mjs'
+import { listPluginSources } from '../build_windows_installer.mjs'
 
 describe('run_test_suite: 記録の条件', () => {
   const allowed = SUITES.test_server.allowed
@@ -104,13 +106,35 @@ describe('put_version_info: version.json の中身', () => {
 })
 
 describe('verify_release_artifacts: 判定', () => {
-  test('成果物はゲートの記録 + Go 7種 + APK 3本 + サンプルデータの 12 件', () => {
+  test('成果物はゲートの記録 + Go 7種 + APK 3本 + サンプルデータ + インストーラーと同梱プラグインの 14 件', () => {
     const names = expectedArtifacts('1.2.3')
-    expect(names).toHaveLength(12)
+    expect(names).toHaveLength(14)
     expect(names[0]).toBe('RELEASE_ATTESTATION_1.2.3.json')
     expect(names.filter((name) => name.endsWith('.apk'))).toEqual(['gkill_1.2.3.apk', 'gkill_wear_companion_1.2.3.apk', 'gkill_wear_watch_1.2.3.apk'])
     expect(names).toContain('gkill_sample_data_1.2.3.zip')
+    // ADR-0904: インストーラーとプラグインも SHA256SUMS と欠けの検査に載る
+    expect(names).toContain('gkill_setup_1.2.3.exe')
+    expect(names).toContain('windows_amd64_gkill_plugins_1.2.3.zip')
     expect(new Set(names).size).toBe(names.length)
+  })
+
+  test('同梱プラグインの zip は src/plugins/gkill_plugin_* の全モジュールの exe と manifest.json を要求し、1本の欠けでも落ちる', () => {
+    const plugins = listPluginSources()
+    const required = requiredPluginZipEntries()
+    expect(plugins.length).toBeGreaterThan(0)
+    expect(required).toHaveLength(plugins.length * 2)
+    for (const plugin of plugins) {
+      expect(required).toContain(`plugins/${plugin.name}/${plugin.executable}.exe`)
+      expect(required).toContain(`plugins/${plugin.name}/manifest.json`)
+    }
+    // 見本（examples/）は配らない
+    expect(required.some((entry) => entry.includes('example'))).toBe(false)
+
+    const complete = new Set(['plugins', ...required])
+    expect(missingSampleEntries(complete, required)).toEqual([])
+    const dropped = required[0]
+    complete.delete(dropped)
+    expect(missingSampleEntries(complete, required)).toEqual([dropped])
   })
 
   test('7za -slt の一覧から Path 行だけを拾い、区切りを / に揃える', () => {

@@ -372,7 +372,7 @@ src/tools/
 ├── run_test_suite.mjs           # npm run test_* / verify_docs の実体。成功時に attestation を記録
 ├── attestation.mjs              # attestation の共有ライブラリ（git ヘルパ・記録・評価・GitHub API）
 ├── put_version_info.mjs         # version.json の生成（npm run put_version_info_embed）
-├── build_windows_installer.mjs  # Windows インストーラーを build/installer/ に作る（npm run build_windows_installer。ADR-1004）
+├── build_windows_installer.mjs  # Windows インストーラーを build/installer/ に作る（npm run build_windows_installer。ADR-1004。release では --release。ADR-0904）
 ├── __tests__/                   # 上記のテスト（npm run test_tools、vitest.config.tools.ts）
 ├── test_plugins.mjs             # src/plugins/ 配下の各 Go モジュールを個別に go test（npm run test_plugins）
 ├── gradle_test.mjs              # Android / Wear OS の Gradle テスト（npm run test_android / test_wear_os）

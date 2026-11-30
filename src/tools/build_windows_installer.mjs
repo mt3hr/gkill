@@ -8,13 +8,17 @@
 //   plugins.generated.iss … インストーラーの「コンポーネントの選択」に並べるプラグインの一覧
 //   out/gkill_setup_<版>.exe
 //
-// リリース（テスト済みゲートの後ろ）への組み込みは段4（ADR-0904）。今はここで作ったものを release/ に置かない。
-//
 // 使い方:
 //   npm run build_windows_installer                 … prepare_install（embed の作り直し）から全部
 //   npm run build_windows_installer -- --skip-prepare … embed が作業ツリーの版で揃っているときの作り直し
+//   node src/tools/build_windows_installer.mjs --skip-prepare --release
+//                                                   … npm run release だけが使う（ADR-0904）。テスト済みゲートと prepare_install の後に呼ばれ、
+//                                                     release/ に gkill_setup_<版>.exe と windows_amd64_gkill_plugins_<版>.zip を置く
+//
+// --release を付けない実行は、テスト済みゲートを通らないので、作ったものを配らない。
 //
 // Windows（または WSL から Windows の連携）で動かす。ISCC.exe（Inno Setup 6）が見つからなければ止める（黙って飛ばさない）。
+// WSL では Windows 側の環境変数（ProgramFiles・LOCALAPPDATA）が見えないので、cmd.exe に聞いて /mnt/c の形へ直してから探す。
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -45,16 +49,67 @@ function run(command, args, options = {}) {
 const isWindows = process.platform === 'win32'
 const exe = (name) => (isWindows ? `${name}.exe` : name)
 
-// findISCC は ISCC.exe を探す。PATH → 既定のインストール先（全利用者 / 利用者単位。winget --scope user は後者）
-export function findISCC(env = process.env, exists = fs.existsSync) {
+// installBasesFromEnv は Inno Setup 6 の既定のインストール先の親（全利用者 / 利用者単位。winget --scope user は後者）を返す
+export function installBasesFromEnv(windowsEnv) {
+  return [windowsEnv['ProgramFiles(x86)'], windowsEnv.ProgramFiles, windowsEnv.LOCALAPPDATA && path.join(windowsEnv.LOCALAPPDATA, 'Programs')].filter(Boolean)
+}
+
+// findISCC は ISCC.exe を探す。PATH → 既定のインストール先の順。
+// installBases は既定で env から作る。WSL では Windows 側の環境変数を /mnt/c の形へ直したもの（windowsEnvFromWSL）を渡す
+export function findISCC(env = process.env, exists = fs.existsSync, installBases = installBasesFromEnv(env)) {
   const candidates = []
   for (const dir of (env.PATH || env.Path || '').split(path.delimiter)) {
     if (dir) candidates.push(path.join(dir, 'ISCC.exe'))
   }
-  for (const base of [env['ProgramFiles(x86)'], env.ProgramFiles, env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs')]) {
-    if (base) candidates.push(path.join(base, 'Inno Setup 6', 'ISCC.exe'))
+  for (const base of installBases) {
+    candidates.push(path.join(base, 'Inno Setup 6', 'ISCC.exe'))
   }
   return candidates.find((candidate) => exists(candidate)) ?? null
+}
+
+// WSL_ENV_NAMES は WSL から cmd.exe に聞く Windows 側の環境変数（この順で1行ずつ echo する）
+export const WSL_ENV_NAMES = ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA']
+
+// parseWindowsEnvEcho は `cmd.exe /c "echo %A%& echo %B%..."` の出力を、名前 → Windows のパスにする。
+// 未定義の変数は cmd が `%名前%` のまま返すので捨てる
+export function parseWindowsEnvEcho(stdout, names = WSL_ENV_NAMES) {
+  const lines = String(stdout).split('\n').map((line) => line.replace(/\r$/, '').trim())
+  const result = {}
+  names.forEach((name, index) => {
+    const value = lines[index] ?? ''
+    if (value !== '' && value !== `%${name}%`) result[name] = value
+  })
+  return result
+}
+
+export function isWSL(env = process.env, platform = process.platform) {
+  return platform === 'linux' && Boolean(env.WSL_DISTRO_NAME || env.WSL_INTEROP)
+}
+
+// windowsEnvFromWSL は WSL から Windows 側の環境変数を読み、wslpath で /mnt/c の形へ直す
+function windowsEnvFromWSL() {
+  const command = WSL_ENV_NAMES.map((name) => `echo %${name}%`).join('& ')
+  // cwd が Linux 側（\\wsl.localhost\...）だと cmd.exe が警告を混ぜるので、Windows のドライブから呼ぶ
+  const res = spawnSync('cmd.exe', ['/c', command], { cwd: '/mnt/c', encoding: 'utf8' })
+  if (res.status !== 0) {
+    throw new Error('WSL から cmd.exe を呼べません（WSL の Windows 連携が無効）。インストーラーを作れないのでリリースを止めます')
+  }
+  const windowsEnv = {}
+  for (const [name, value] of Object.entries(parseWindowsEnvEcho(res.stdout))) {
+    const converted = spawnSync('wslpath', ['-u', value], { encoding: 'utf8' })
+    if (converted.status === 0) windowsEnv[name] = converted.stdout.trim()
+  }
+  return windowsEnv
+}
+
+// releaseArtifactNames は --release が release/ に置くもの（verify_release_artifacts の一覧と同じ名前）
+export function releaseArtifactNames(version) {
+  return { installer: `gkill_setup_${version}.exe`, pluginsZip: `windows_amd64_gkill_plugins_${version}.zip` }
+}
+
+// pluginZipEntries はプラグインの zip に必ず入っているべきパス（plugins/<名前>/<実行ファイル>.exe と manifest.json）
+export function pluginZipEntries(plugins) {
+  return plugins.flatMap((plugin) => [`plugins/${plugin.name}/${plugin.executable}.exe`, `plugins/${plugin.name}/manifest.json`])
 }
 
 // generatePluginsIss は同梱プラグインを「コンポーネントの選択」と「写すファイル」に並べる。
@@ -104,12 +159,14 @@ function goBuildWindows(cwd, output, ldflags) {
 
 function main() {
   const skipPrepare = process.argv.includes('--skip-prepare')
+  const release = process.argv.includes('--release')
   const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version
 
-  const iscc = findISCC()
+  const iscc = isWSL() ? findISCC(process.env, fs.existsSync, installBasesFromEnv(windowsEnvFromWSL())) : findISCC()
   if (!iscc) {
-    throw new Error('ISCC.exe（Inno Setup 6）が見つかりません。`winget install JRSoftware.InnoSetup` で入れてください')
+    throw new Error('ISCC.exe（Inno Setup 6）が見つかりません。Windows 側で `winget install JRSoftware.InnoSetup` で入れてください')
   }
+  console.log(`ISCC: ${iscc}`)
 
   if (!skipPrepare) {
     // Windows の npm は .cmd なのでシェル経由で起動する。引数を配列で渡すとシェルが連結するだけで警告になるので、1本の文字列にする
@@ -159,6 +216,18 @@ function main() {
     throw new Error(`インストーラーができていません: ${outFile}`)
   }
   console.log(`\nインストーラー: ${outFile}`)
+
+  if (release) {
+    // インストーラーに入れたのと同じビルド物を、プラグインだけの zip にもする（SHA256SUMS に載せて中身を検査するため。ADR-0904）
+    const names = releaseArtifactNames(version)
+    const releaseDir = path.join(ROOT, 'release')
+    fs.mkdirSync(releaseDir, { recursive: true })
+    fs.copyFileSync(outFile, path.join(releaseDir, names.installer))
+    const zipPath = path.join(releaseDir, names.pluginsZip)
+    fs.rmSync(zipPath, { force: true })
+    run('7za', ['a', '-tzip', '-mx9', zipPath, 'plugins'], { cwd: BUILD_DIR })
+    console.log(`release/${names.installer}\nrelease/${names.pluginsZip}`)
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

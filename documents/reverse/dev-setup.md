@@ -117,7 +117,7 @@ gkill_server version
 | `src/tools/manual_build.mjs` | マニュアル生成の実体。`build_manuals.mjs` と `verify_docs.mjs` の両方から import される |
 | `node src/tools/manual_a11y.mjs` | マニュアルのアクセシビリティ検査 |
 | `node src/tools/manual_ascii_fix.mjs` | fr/es マニュアルの ASCII 代替表記（アクセント欠落）を辞書ベースで是正（コード/pre/href は保護。要ネイティブレビューの初回パス） |
-| `npm run verify_release_artifacts` | リリース成果物（zip/apk/RELEASE_ATTESTATION）の検証。`npm run release` の最後に実行され、ゲート通過後に HEAD が動いていないことも再検査する |
+| `npm run verify_release_artifacts` | リリース成果物（zip/apk/インストーラー/RELEASE_ATTESTATION）の検証。`npm run release` の最後に実行され、ゲート通過後に HEAD が動いていないことも再検査する |
 | `src/tools/run_test_suite.mjs` | `npm run test_*` / `verify_docs` の実体。スイートを 1 本走らせ、成功したら `test_attestation.local.json` に作業ツリーの tree hash を記録する（`-- --workers=2` のような余剰引数は素通し。絞り込み引数のときは記録しない） |
 | `src/tools/attestation.mjs` | attestation の共有ライブラリ（git ヘルパ・記録の読み書き・ゲートの評価関数・GitHub API）。`run_test_suite.mjs` / `verify_release_gate.mjs` / `put_version_info.mjs` / `verify_release_artifacts.mjs` から import される |
 | `src/tools/put_version_info.mjs` | `npm run put_version_info_embed` の実体（`version.json` に `tree_hash` を含めて書く） |

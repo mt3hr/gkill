@@ -7,7 +7,7 @@
 | Sources | [ADR-0901](0901-release-requires-tested-attestation.md) / [ADR-1004](1004-windows-installer-is-inno-setup-over-subcommands.md) |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | なし — 未実装。実装時に `package.json` の `release` と、インストーラーのビルドスクリプトに置く |
+| Anchors | `package.json` の `release`（ゲート → `prepare_install` → クロスビルド → インストーラーの段 → 出力物の検査）/ `src/tools/build_windows_installer.mjs`（`--release`）/ `src/tools/verify_release_artifacts.mjs`（インストーラーとプラグインの zip の欠け） |
 
 ## Context
 
@@ -28,6 +28,16 @@ Inno Setup のコンパイラ（`ISCC.exe`）は Windows 専用で、リリー�
 - インストーラー `gkill_setup_<版>.exe` は、WSL から Windows 連携で Windows 側の `ISCC.exe` を呼んで作る
 - インストーラーとプラグインも、リリースの SHA256SUMS と出力物の検査（`verify_release_artifacts`）の対象にする
 - 別リポジトリのプラグイン（予算管理の uguisu など）は同梱しない
+
+### 実装で決めたこと（2026-11-30）
+
+- **インストーラーの段は `node src/tools/build_windows_installer.mjs --skip-prepare --release`。** `release` の中で、クロスビルドの後・zip 化と出力物の検査の前に走る。
+  embed は `release` の先頭の `prepare_install`（MINIFY 付き）で作ったものをそのまま使い、作り直さない（同じ tree・同じ embed から作るため）
+- **同梱プラグインは、インストーラーに入れたのと同じビルド物を `windows_amd64_gkill_plugins_<版>.zip`（`plugins/<名前>/` の exe と manifest.json）にもして出す。**
+  インストーラーの exe の中身は 7za で一覧できないので、zip の側で「`src/plugins/gkill_plugin_*` の全モジュールが入っているか」を検査し、SHA256SUMS にも載せる。
+  下の却下案（インストーラーの代わりにプラグインを zip で配る）とは違い、インストーラーは今までどおりプラグインを含む。zip は検査の対象と、既にあるサーバへプラグインだけを入れ直すときの配布物を兼ねる
+- **WSL では Windows 側の環境変数が見えないので、`cmd.exe` に `ProgramFiles` と `LOCALAPPDATA` を聞いて `wslpath` で直してから `ISCC.exe` を探す。**
+  Inno Setup の利用者単位のインストール（winget の既定）は `%LOCALAPPDATA%\Programs` の下で、WSL の PATH にも乗らないため。`cmd.exe` を呼べなければ（Windows 連携が無効）止める
 
 ## Rejected alternatives
 
@@ -51,17 +61,18 @@ Inno Setup のコンパイラ（`ISCC.exe`）は Windows 専用で、リリー�
 
 **プラグインのテストはゲートに含まれている必要がある。** `npm test` はプラグインのテスト（`test_plugins`）を含むので、テスト済み記録の対象にも入っていることを実装時に確かめる。
 
-**この ADR はまだテストで守られていない（未実装）。** 実装時に、出力物の検査がインストーラーとプラグインの欠けで落ちることを `verify_release_artifacts` のテストで固定し、Related tests へ足す。
+**出力物の検査は、インストーラーとプラグインの zip の欠け、zip の中のプラグイン1本の欠けで落ちる。** Related tests が固定する。
 
 ## Evidence
 
-実測なし — 配布物の構成の判断（未実装）。
+実測なし — 配布物の構成の判断。WSL からインストーラーの段（`--skip-prepare --release`）だけを流し、`ISCC.exe` が見つかってインストーラーとプラグインの zip が `release/` にでき、zip の中身が検査を通ることは確かめた。`npm run release` の完走は、次の本当のリリースで確かめる。
 
 今のリリースの構成（コード由来）:
-- `package.json` の `release` は `verify_release_gate` → `prepare_install` → `build_x_compile`（gkill / gkill_server のクロスビルドと APK）→ zip 化 → `verify_release_artifacts`
+- 決める前の `package.json` の `release` は `verify_release_gate` → `prepare_install` → `build_x_compile`（gkill / gkill_server のクロスビルドと APK）→ zip 化 → `verify_release_artifacts`
 - 同梱候補のプラグインは `src/plugins/gkill_plugin_*` の 10 モジュール（ディレクトリ数。コード由来）。`src/plugins/examples/` は見本で配らない
 - ゲートは `src/tools/verify_release_gate.mjs`、出力物の検査は `src/tools/verify_release_artifacts.mjs`
 
 ## Related tests
 
-なし — 未実装。実装時に足す（既存の `src/tools/__tests__/` に、出力物の検査のテストを足す想定）。
+- `src/tools/__tests__/release_scripts.test.mjs` — 成果物の一覧にインストーラーとプラグインの zip が載ること、zip が `src/plugins/gkill_plugin_*` の全モジュールの exe と manifest.json を要求し、1本の欠けでも落ちること
+- `src/tools/__tests__/windows_installer.test.mjs` — `release` の中でインストーラーの段がゲートと `prepare_install` の後・出力物の検査の前にあること、WSL での `ISCC.exe` の探し方、`--release` が置く名前

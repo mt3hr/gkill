@@ -11,6 +11,7 @@ import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { head, headTree, dirtyEntries, releaseAttestationName } from './attestation.mjs'
+import { listPluginSources, pluginZipEntries, releaseArtifactNames } from './build_windows_installer.mjs'
 
 // リリース成果物の一覧。先頭はリリースゲート（verify_release_gate.mjs）が release の先頭で
 // 書いた記録で、成果物として SHA256SUMS に載せ、ビルド中に HEAD が動いていないことも検査する
@@ -28,6 +29,9 @@ export function expectedArtifacts(version) {
         `gkill_wear_companion_${version}.apk`,
         `gkill_wear_watch_${version}.apk`,
         `gkill_sample_data_${version}.zip`,
+        // Windows インストーラーと、それに入れたのと同じ同梱プラグインの zip（ADR-0904）
+        releaseArtifactNames(version).installer,
+        releaseArtifactNames(version).pluginsZip,
     ]
 }
 
@@ -59,6 +63,12 @@ export function parse7zaListingPaths(listing) {
 
 export function missingSampleEntries(paths, required = REQUIRED_SAMPLE_ENTRIES) {
     return required.filter((entry) => !paths.has(entry))
+}
+
+// 同梱プラグインの zip に入っているべきパス。src/plugins/gkill_plugin_* の全モジュールの exe と manifest.json。
+// プラグインが1本でもビルドから漏れると、インストーラーの選択肢からも黙って消える（インストーラーの exe は 7za で一覧できないので、同じビルド物の zip で確かめる）
+export function requiredPluginZipEntries(plugins = listPluginSources()) {
+    return pluginZipEntries(plugins)
 }
 
 // APK が Android の debug 証明書で署名されているか（apksigner verify --print-certs の出力から）。
@@ -147,6 +157,22 @@ function main() {
         process.exit(1)
     }
     console.log(`  OK   gkill_sample_data zip の必須エントリ ${REQUIRED_SAMPLE_ENTRIES.length} 件を確認`)
+
+    const pluginsZip = path.join(releaseDir, releaseArtifactNames(version).pluginsZip)
+    let pluginsZipListing = ''
+    try {
+        pluginsZipListing = execFileSync('7za', ['l', '-slt', pluginsZip], { encoding: 'utf8' })
+    } catch (e) {
+        console.error(`\n同梱プラグインの zip の一覧取得に失敗しました (7za l): ${e.message}`)
+        process.exit(1)
+    }
+    const requiredPluginEntries = requiredPluginZipEntries()
+    const missingPluginEntries = missingSampleEntries(parse7zaListingPaths(pluginsZipListing), requiredPluginEntries)
+    if (requiredPluginEntries.length === 0 || missingPluginEntries.length !== 0) {
+        console.error(`\n同梱プラグインの zip に必須エントリが ${missingPluginEntries.length} 件ありません: ${missingPluginEntries.join(', ')}`)
+        process.exit(1)
+    }
+    console.log(`  OK   同梱プラグインの zip の必須エントリ ${requiredPluginEntries.length} 件を確認`)
 
     // APK 3件の署名検証。apksigner verify が通り、かつ署名者が Android の debug 証明書
     // (CN=Android Debug) でないことを確認する。apksigner が見つからない場合は fail-closed で止める
