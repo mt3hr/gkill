@@ -13,6 +13,7 @@ import mkfl_page from '@/pages/mkfl-page.vue'
 import register_first_account_page from '@/pages/register-first-account-page.vue'
 import dashboard_page from '@/pages/dashboard-page.vue'
 import rudbeckia_page from '@/pages/rudbeckia-page.vue'
+import simple_record_view_page from '@/pages/simple-record-view-page.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -67,6 +68,12 @@ const router = createRouter({
       path: '/rudbeckia',
       name: 'rudbeckia',
       component: rudbeckia_page,
+    },
+    {
+      // 記録ビュー（ADR-0423）。新しいアカウントの既定画面。画面切替メニューには載せない
+      path: '/simple_record_view',
+      name: 'simple_record_view',
+      component: simple_record_view_page,
     },
     {
       path: '/set_new_password',

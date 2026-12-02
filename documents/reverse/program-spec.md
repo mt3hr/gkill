@@ -564,7 +564,7 @@ sequenceDiagram
 
 バージョンは `package.json` を正とする。詳細な依存一覧は [frontend-architecture.md](frontend-architecture.md) を参照。
 
-### ルート構成（13ルート）
+### ルート構成（14ルート）
 
 全13ルートの定義一覧は [screen-transition.md](screen-transition.md) を、各画面の項目定義は [screen-specs.md](screen-specs.md) を参照。
 
@@ -619,7 +619,7 @@ Kyou の削除は Kyou 単体の論理削除ではなく連鎖削除です。処
 | 種別 | 数 | 配置 |
 |---|---|---|
 | ページ | 16 | `pages/*.vue` |
-| ビュー | 215 | `pages/views/*.vue` |
+| ビュー | 217 | `pages/views/*.vue` |
 | ダイアログ | 121 | `pages/dialogs/*.vue` |
 
 ### テーマ

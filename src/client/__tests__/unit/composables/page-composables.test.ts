@@ -78,12 +78,16 @@ import { useLoginPage } from '@/classes/use-login-page'
 import { useSetNewPasswordPage } from '@/classes/use-set-new-password-page'
 import { useRegisterFirstAccountPage } from '@/classes/use-register-first-account-page'
 import { useDashboardPage } from '@/classes/use-dashboard-page'
+import { useSimpleRecordViewPage } from '@/classes/use-simple-record-view-page'
+import { GkillAPI } from '@/classes/api/gkill-api'
+import router from '@/router'
 
 const page_composables: Array<[string, () => Record<string, unknown>]> = [
   ['useLoginPage', () => useLoginPage() as unknown as Record<string, unknown>],
   ['useSetNewPasswordPage', () => useSetNewPasswordPage() as unknown as Record<string, unknown>],
   ['useRegisterFirstAccountPage', () => useRegisterFirstAccountPage() as unknown as Record<string, unknown>],
   ['useDashboardPage', () => useDashboardPage() as unknown as Record<string, unknown>],
+  ['useSimpleRecordViewPage', () => useSimpleRecordViewPage() as unknown as Record<string, unknown>],
 ]
 
 describe('Page Composables', () => {
@@ -91,5 +95,36 @@ describe('Page Composables', () => {
     const result = factory()
     expect(result).toBeDefined()
     expect(Object.keys(result).length).toBeGreaterThan(0)
+  })
+})
+
+describe('useLoginPage のログイン成功後の遷移', () => {
+  // 既定画面の Cookie は設定を取得したときにしか書かれない。そのブラウザで初めてログインしたときに
+  // 設定を取らずに Cookie を読むと、設定に関係なく rykv へ飛ぶ（新しいアカウントとサンプルが
+  // 記録ビューから始まらない。ADR-0423）。設定を取得してから Cookie を読むことを固定する
+  test('設定を取得して既定画面の Cookie を書いてから、その画面へ遷移する', async () => {
+    vi.useFakeTimers()
+    try {
+      let cookie_default_page = ''
+      const api = {
+        set_session_id: vi.fn(),
+        get_application_config: vi.fn(async () => {
+          cookie_default_page = 'simple_record_view'
+          return { application_config: {}, messages: [], errors: [] }
+        }),
+        get_default_page_from_cookie: vi.fn(() => cookie_default_page === '' ? 'rykv' : cookie_default_page),
+      }
+      vi.mocked(GkillAPI.get_instance).mockReturnValue(api as unknown as ReturnType<typeof GkillAPI.get_instance>)
+      vi.mocked(router.replace).mockClear()
+
+      const page = useLoginPage()
+      page.onSuccessedLogin('session-1')
+      await vi.advanceTimersByTimeAsync(2000)
+
+      expect(api.get_application_config).toHaveBeenCalledTimes(1)
+      expect(router.replace).toHaveBeenCalledWith('/simple_record_view')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

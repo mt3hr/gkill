@@ -2977,6 +2977,30 @@ func TestHandleAddAccount_Success(t *testing.T) {
 	if acc.IsAdmin {
 		t.Error("testuser should not be admin")
 	}
+
+	// 新しいアカウントは記録ビューから始まる（ADR-0423）。サーバ全体の既定値は rykv のまま
+	// （既定値は今いる利用者の新しい端末にも使われるので、変えると今いる利用者まで切り替わる）
+	configs, err := gkillAPI.GkillDAOManager.ConfigDAOs.ApplicationConfigDAO.GetAllApplicationConfigs(ctx)
+	if err != nil {
+		t.Fatalf("GetAllApplicationConfigs failed: %v", err)
+	}
+	foundConfig := false
+	for _, config := range configs {
+		// DEVICE = "ALL" の組は端末をまたぐ欄（構造ツリー等）の入れ物で、DEFAULT_PAGE の行を持たず既定値で埋まる
+		if config.UserID != "testuser" || config.Device == "ALL" {
+			continue
+		}
+		foundConfig = true
+		if config.DefaultPage != user_config.NewAccountDefaultPage {
+			t.Errorf("新しいアカウントの DefaultPage = %q, want %q", config.DefaultPage, user_config.NewAccountDefaultPage)
+		}
+	}
+	if !foundConfig {
+		t.Fatal("testuser の ApplicationConfig が作られていない")
+	}
+	if page := user_config.GetDefaultApplicationConfig("testuser", "testdevice").DefaultPage; page != "rykv" {
+		t.Errorf("既定値の DefaultPage = %q, want %q（今いる利用者の新しい端末が切り替わる）", page, "rykv")
+	}
 }
 
 func TestHandleAddAccount_NonAdmin(t *testing.T) {

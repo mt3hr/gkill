@@ -18,6 +18,7 @@ vi.mock('@/pages/mkfl-page.vue', () => ({ default: { name: 'mkfl-page' } }))
 vi.mock('@/pages/register-first-account-page.vue', () => ({ default: { name: 'register-first-account-page' } }))
 vi.mock('@/pages/dashboard-page.vue', () => ({ default: { name: 'dashboard-page' } }))
 vi.mock('@/pages/rudbeckia-page.vue', () => ({ default: { name: 'rudbeckia-page' } }))
+vi.mock('@/pages/simple-record-view-page.vue', () => ({ default: { name: 'simple-record-view-page' } }))
 
 import router from '@/router/index'
 
@@ -27,8 +28,8 @@ describe('router', () => {
   const page_routes = routes.filter(r => r.components)
   const redirect_routes = routes.filter(r => !r.components)
 
-  test('defines exactly 13 page routes', () => {
-    expect(page_routes.length).toBe(13)
+  test('defines exactly 14 page routes', () => {
+    expect(page_routes.length).toBe(14)
   })
 
   test('all route names match expected set', () => {
@@ -36,7 +37,7 @@ describe('router', () => {
     const expected = [
       'dashboard', 'kftl', 'kyou', 'login', 'mi', 'mkfl', 'playing',
       'register_first_account', 'rudbeckia', 'rykv', 'saihate',
-      'set_new_password', 'shared_page',
+      'set_new_password', 'shared_page', 'simple_record_view',
     ].sort()
     expect(names).toEqual(expected)
   })

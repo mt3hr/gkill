@@ -15,7 +15,7 @@ gkill/
 ├── public/                 # 静的アセット（favicon.ico等）
 ├── release/                # リリースビルド成果物（クロスコンパイル時に生成）
 ├── resources/              # リソースファイル
-│   ├── manual/             # 生成済みHTMLマニュアル（7言語×24ページ、go:embed対象。gitignore済みで build_manuals が生成する）
+│   ├── manual/             # 生成済みHTMLマニュアル（7言語×25ページ、go:embed対象。gitignore済みで build_manuals が生成する）
 │   ├── manual_src/         # マニュアルの原本（7言語 + _layout.html）。build_manuals.mjs の入力
 │   ├── export/             # HTML 出力のガワ（template.html。build_export_template.mjs が生成し go:embed に載る。gitignore済み）
 │   └── gkill_sample_data/  # サンプルデータ
@@ -69,7 +69,7 @@ src/client/
 ├── export-router-stub.ts   # 出力用の router の代わり（本体の router は file:// で開けなくする）
 ├── serviceWorker.ts        # PWAサービスワーカー（Workbox, Push通知, Web Share Target）
 ├── router/
-│   └── index.ts            # ルーター定義（13ルート）
+│   └── index.ts            # ルーター定義（14ルート）
 ├── pages/                  # ルートページコンポーネント
 │   ├── login-page.vue
 │   ├── kftl-page.vue
@@ -87,7 +87,7 @@ src/client/
 │   ├── shared-mi-page.vue
 │   ├── shared-rykv-page.vue
 │   ├── exported-kyou-page.vue   # HTML 出力したファイルの中で開く画面
-│   ├── views/              # ビューコンポーネント（215ファイル）
+│   ├── views/              # ビューコンポーネント（217ファイル）
 │   └── dialogs/            # ダイアログコンポーネント（121ファイル、browse-zip-contents-dialog.vue 含む）
 ├── i18n.ts                 # i18n設定（ja のみ静的、他6言語は動的import）
 ├── assets/                 # 画像等の静的アセット
@@ -104,7 +104,7 @@ src/client/
 │   ├── kftl/               # KFTLパーサー（53ステートメント型）。行ラベル専用の分類器、解釈と書き込みはサーバ（ADR-0507）
 │   ├── component-ref.ts    # ComponentRef 型（any をここに封じ込める）
 │   ├── kyou-content-text.ts # Kyou の内容/IDのクリップボードコピー
-│   └── use-*.ts            # Composition関数群（345ファイル）
+│   └── use-*.ts            # Composition関数群（348ファイル）
 ├── __tests__/              # テスト
 │   ├── e2e/                # Playwright E2E（run-e2e.mjs, free-port.mjs, auth.setup.ts 等）
 │   ├── helpers/            # テストヘルパー
@@ -127,7 +127,7 @@ src/server/
     │   ├── embed/                  # 埋め込みリソース（ビルド時生成）
     │   │   ├── html/              # フロントエンドビルド成果物
     │   │   ├── i18n/locales/      # i18nリソース
-    │   │   ├── manual/            # マニュアルHTML（7言語×24ページ）
+    │   │   ├── manual/            # マニュアルHTML（7言語×25ページ）
     │   │   ├── export/            # HTML 出力用テンプレート（template.html）
     │   │   └── version.json       # バージョン情報
     │   ├── version.go              # バージョン情報取得
@@ -353,7 +353,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1093キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1097キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 

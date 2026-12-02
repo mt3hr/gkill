@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（13ルート全網羅 + CRUD/設定/回帰テスト、52 specファイル266テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、53 specファイル269テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（52 specファイル, 266テスト宣言）
+### E2E テスト（53 specファイル, 269テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -97,6 +97,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/set-new-password.spec.ts` | `/set_new_password` — パスワード再設定 |
 | `src/client/__tests__/e2e/rudbeckia.spec.ts` | `/rudbeckia` — ポート。4画面をウィンドウとして開き、ホストしたビューのアプリバーとサイドバーがウィンドウの中に収まること、集計ビューの一覧が高さ0に潰れないこと、画面をまたぐ変更の伝播 |
 | `src/client/__tests__/e2e/dashboard.spec.ts` | `/dashboard` — ダッシュボード（ナビゲーション、描画、JSエラーなし） |
+| `src/client/__tests__/e2e/simple-record-view.spec.ts` | `/simple_record_view` — 記録ビュー（ADR-0423）。開くと記録が並ぶ、サイドバーのワードとタグ（OR）で絞れる、「詳細表示」でライフログビューへ移る |
 
 #### CRUD 操作フロー系（9ファイル）
 
@@ -144,7 +145,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（77ファイル）
+### Composable ユニットテスト（78ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -190,6 +191,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/config-struct-sync.test.ts` | 板ツリー・タグツリーのセッション中追随。どちらもサーバに実体が無く、一覧APIから起動時に組み立てられる |
 | `src/client/__tests__/unit/composables/confirm-unknown-mi-board.test.ts` | 「新しい板です」確認ゲート。板はサーバ側に実体が無いので、打ち間違いが無言で新しい板を生やす |
 | `src/client/__tests__/unit/composables/dashboard-page-reload.test.ts` | useDashboardPage（設定の取得・テーマ・メッセージ・ツリー追随・ログアウトだけの薄いページ）。設定取得の失敗が永久スピナーにならないこと |
+| `src/client/__tests__/unit/composables/simple-record-view.test.ts` | 記録ビュー（ADR-0423）。条件の組み立て（タグ未選択は絞らない・期間を外す・強制的に隠すタグは効く・ワードは全部を含む）、設定を読み終えるまで検索しない、後発の検索の結果を先発が上書きしない、追加の局所挿入（ワードで絞っているときは引き直す）、削除は in-place、詳細表示は rykv を開くだけ、サイドバーは初期チェックしない |
 | `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` のデバウンス、日付変更と初回ロードの共通化）と、ダイアログを開いた直後に引き直さないこと（rykv / mi の initial-load テストにも同じ1本がある） |
 | `src/client/__tests__/unit/composables/dnote-correlation-graph-crud.test.ts` | 相関グラフの CRUD 導線がトレンドグラフと同じ形で端まで繋がっていること |
 | `src/client/__tests__/unit/composables/dnote-relay-chain.test.ts` | Dnote の中継チェーンが `requested_reload_kyou` を親まで通すこと（タグ/テキスト/通知の変更はこれしか信号を出さない） |

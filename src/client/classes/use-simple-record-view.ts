@@ -1,0 +1,405 @@
+// 編集前に読む: .claude/skills/gkill-client-columns/SKILL.md（この領域の不変条件の正本。記録ビューの節）
+// 設計と却下案: documents/adr/0423-simple-record-view-is-a-separate-implementation.md
+'use strict'
+
+import router from '@/router'
+import { computed, nextTick, onUnmounted, ref, watch, type Ref } from 'vue'
+import type { Kyou } from '@/classes/datas/kyou'
+import type { Tag } from '@/classes/datas/tag'
+// 中継束が扱うのは gkill のデータクラス。import し忘れると DOM のグローバルを指す
+import type { Text } from '@/classes/datas/text'
+import type { Notification } from '@/classes/datas/notification'
+import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { GetKyousRequest } from '@/classes/api/req_res/get-kyous-request'
+import type { GkillError } from '@/classes/api/gkill-error'
+import type { GkillMessage } from '@/classes/api/gkill-message'
+import type { ComponentRef } from '@/classes/component-ref'
+import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/pages/views/rykv-dialog-kind'
+import type { SimpleRecordViewProps } from '@/pages/views/simple-record-view-props'
+import type { SimpleRecordViewEmits } from '@/pages/views/simple-record-view-emits'
+import { build_kyou_dialog_host_handlers } from '@/classes/kyou-view-relay'
+import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
+import { remove_kyou_from_list_by_id } from '@/classes/kyou-local-insert'
+import { useRegisteredKyouLocalInsert } from '@/classes/use-registered-kyou-local-insert'
+import { useScopedEnterForKFTL } from '@/classes/use-scoped-enter-for-kftl'
+import { useScopedCtrlVForClipboard } from '@/classes/use-scoped-ctrl-v-for-clipboard'
+import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
+import { log_unless_aborted } from '@/classes/abort-error'
+import { build_simple_record_view_query, new_simple_record_view_condition, type SimpleRecordViewCondition } from '@/classes/simple-record-view-query'
+
+/**
+ * 記録ビュー（simple_record_view）の本体。
+ *
+ * **rykv の列の機構（`use-rykv-columns.ts`）を使わない別実装**（ADR-0423）。列は1本だけで、
+ * 検索条件はサイドバー（タグとワード）から毎回組み立てて保存しない。共有ページと同じく、
+ * 列の採番・列状態の localStorage・サイドバーとの props 同期を持たない。
+ *
+ * 列の機構が守っている約束のうち、ここに要るものは自前で守り直している:
+ * - **新しい検索を始めたら古い検索を捨てる。** 世代番号（`search_seq`）が合わない結果は書き戻さず、
+ *   飛行中の取得は中断する。捨てないと、後から押した条件の結果を先に押した条件の結果が上書きする
+ * - **ApplicationConfig を読み終えてから検索する。** 土台の条件（保管場所・強制的に隠すタグ）を設定から
+ *   作るので、読む前に検索すると黙ってそれらが落ちる（ADR-0407 と同じ理由）
+ * - **追加した記録は再検索せずに差し込む。** `useRegisteredKyouLocalInsert` を「列1本の配列」で使う。
+ *   判定の意味論（`kyou-local-insert.ts`）は rykv と共有。ワードで絞っているときは判定できないので引き直す
+ * - **一覧の配列は差し替えず in-place で直す**（`refresh_kyou_in_list` の既定）。KyouListView が
+ *   `match_kyous_list[0]` を見ているので、差し替えると開いている行の更新が追随しない
+ *
+ * rykv の列の機構に入った修正は、ここへは自動では届かない。列の側を直したら、ここに同じ穴が無いかを見ること。
+ */
+export function useSimpleRecordView(options: {
+    props: SimpleRecordViewProps,
+    emits: SimpleRecordViewEmits,
+}) {
+    const { props, emits } = options
+
+    // ── Template refs ──
+    const simple_record_view_root = ref<HTMLElement | null>(null)
+    const kyou_list_view = ref<ComponentRef | null>(null)
+    const add_mi_dialog = ref<ComponentRef | null>(null)
+    const add_nlog_dialog = ref<ComponentRef | null>(null)
+    const add_lantana_dialog = ref<ComponentRef | null>(null)
+    const add_timeis_dialog = ref<ComponentRef | null>(null)
+    const add_urlog_dialog = ref<ComponentRef | null>(null)
+    const kftl_dialog = ref<ComponentRef | null>(null)
+    const add_kc_dialog = ref<ComponentRef | null>(null)
+    const mkfl_dialog = ref<ComponentRef | null>(null)
+    const upload_file_dialog = ref<ComponentRef | null>(null)
+    const save_clipboard_to_file_dialog = ref<ComponentRef | null>(null)
+    const help_dialog = ref<ComponentRef | null>(null)
+
+    // ── State refs ──
+    // 列1本の同一性。誕生時に1回だけ採番し、以後変えない（検索のたびに作り直すと局所挿入の宛先が切れる）
+    const query_id = props.gkill_api.generate_uuid()
+    const initial_query = new FindKyouQuery()
+    initial_query.query_id = query_id
+    // useRegisteredKyouLocalInsert が「列の配列」を受け取る作りなので、1本でも配列で持つ
+    const querys: Ref<Array<FindKyouQuery>> = ref([initial_query])
+    const match_kyous_list: Ref<Array<Array<Kyou>>> = ref([[]])
+    const condition: Ref<SimpleRecordViewCondition> = ref(new_simple_record_view_condition())
+    const opened_dialogs: Ref<Array<OpenedRykvDialog>> = ref([])
+    const is_loading: Ref<boolean> = ref(true)
+    const is_searching: Ref<boolean> = ref(false)
+    const inited: Ref<boolean> = ref(false)
+    // null = まだ決めていない。設定を読んだ時点の幅で、PC なら開き・スマホなら閉じる
+    const drawer: Ref<boolean | null> = ref(null)
+
+    let search_seq = 0
+    let current_abort_controller: AbortController | null = null
+    let is_unmounted = false
+
+    // ── Computed ──
+    // rykv と同じしきい値（use-rykv-columns.ts）。幅の変化に追随させるため computed
+    const drawer_mode_is_mobile = computed<boolean>(() => !(props.app_content_width.valueOf() >= 760))
+    const sidebar_width = 318
+    const list_width = computed<number>(() => {
+        const side = (!drawer_mode_is_mobile.value && drawer.value) ? sidebar_width : 0
+        return Math.max(280, Math.min(props.app_content_width.valueOf() - side, 720))
+    })
+    const list_height = computed<number>(() => props.app_content_height.valueOf())
+    const app_content_height_px = computed<string>(() => `${props.app_content_height.valueOf()}px`)
+    // 「操作してよい状態」を E2E が待つための信号。画面の表示/非表示には使わない
+    const is_view_ready = computed<boolean>(() => inited.value && !is_searching.value)
+
+    // ── Business logic ──
+    async function search(): Promise<void> {
+        if (!props.application_config.is_loaded || is_unmounted) {
+            return
+        }
+        const my_seq = ++search_seq
+        const is_current = () => my_seq === search_seq && !is_unmounted
+        current_abort_controller?.abort()
+        current_abort_controller = null
+
+        const next_query = build_simple_record_view_query(props.application_config, condition.value, query_id)
+        querys.value[0] = next_query
+        match_kyous_list.value[0] = []
+        is_searching.value = true
+        await nextTick()
+        kyou_list_view.value?.set_loading(true)
+        try {
+            await props.gkill_api.delete_updated_gkill_caches()
+            if (!is_current()) {
+                return
+            }
+            const req = new GetKyousRequest()
+            req.query = next_query.clone()
+            current_abort_controller = req.abort_controller
+            const res = await props.gkill_api.get_kyous(req)
+            if (!is_current()) {
+                return
+            }
+            if (res.errors && res.errors.length !== 0) {
+                emits('received_errors', res.errors)
+                return
+            }
+            if (res.messages && res.messages.length !== 0) {
+                emits('received_messages', res.messages)
+            }
+            match_kyous_list.value[0] = res.kyous
+            await nextTick()
+            kyou_list_view.value?.scroll_to(0)
+        } catch (err: unknown) {
+            // 中断（後発の検索に差し替わった・画面を離れた）は正常なので出さない
+            log_unless_aborted(err)
+        } finally {
+            // 追い越された検索は自分では倒さない。最新の検索だけが終わりを宣言する
+            if (my_seq === search_seq) {
+                is_searching.value = false
+                kyou_list_view.value?.set_loading(false)
+            }
+        }
+    }
+
+    function onRequestedSearch(next_condition: SimpleRecordViewCondition): void {
+        condition.value = next_condition
+        void search()
+    }
+
+    const { onRegisteredKyou } = useRegisteredKyouLocalInsert({
+        querys,
+        match_kyous_list,
+        // 判定できない条件（ワード）のときは列ごと引き直す。列は1本なので query_id は見なくてよい
+        reload_list_by_query_id: () => search(),
+    })
+
+    async function reload_kyou(kyou: Kyou): Promise<void> {
+        // 一覧と開いているダイアログは同じ更新から派生しているので、同じ値を渡して1往復に合流させる
+        const requested_at = new_reload_batch()
+        const list = match_kyous_list.value[0]
+        if (list) {
+            await refresh_kyou_in_list(list, kyou, { requested_at: requested_at })
+        }
+        for (let i = 0; i < opened_dialogs.value.length; i++) {
+            if (opened_dialogs.value[i].kyou.id === kyou.id) {
+                const refreshed = await refresh_kyou(kyou, undefined, requested_at)
+                if (refreshed) {
+                    opened_dialogs.value[i] = { ...opened_dialogs.value[i], kyou: refreshed }
+                }
+            }
+        }
+    }
+
+    function onDeletedKyou(deleted_kyou: Kyou): void {
+        const list = match_kyous_list.value[0]
+        if (list) {
+            remove_kyou_from_list_by_id(list, deleted_kyou.id)
+        }
+    }
+
+    function open_rykv_dialog(kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload): void {
+        opened_dialogs.value.push({
+            id: props.gkill_api.generate_uuid(),
+            kind,
+            kyou: kyou.clone(),
+            payload: payload ?? null,
+            opened_at: Date.now(),
+        })
+        // 開いた直後には引き直さない（gkill-client-foundation スキル「Kyou の再読込」）
+    }
+
+    function close_rykv_dialog(dialog_id: string): void {
+        for (let i = 0; i < opened_dialogs.value.length; i++) {
+            if (opened_dialogs.value[i].id === dialog_id) {
+                opened_dialogs.value.splice(i, 1)
+                break
+            }
+        }
+    }
+
+    // ── Navigation ──
+    // 詳細表示（rykv）へ移る。条件は引き継がない（ADR-0423。rykv は自分の保存した列で開く）
+    async function open_detail_view(): Promise<void> {
+        await reset_dialog_history()
+        router.replace('/rykv?loaded=true')
+    }
+
+    function toggle_drawer(): void {
+        drawer.value = !drawer.value
+    }
+
+    // ── Dialog show methods ──
+    function show_kftl_dialog(): void {
+        kftl_dialog.value?.show()
+    }
+
+    function show_add_kc_dialog(): void {
+        add_kc_dialog.value?.show()
+    }
+
+    function show_mkfl_dialog(): void {
+        mkfl_dialog.value?.show()
+    }
+
+    function show_timeis_dialog(): void {
+        add_timeis_dialog.value?.show()
+    }
+
+    function show_mi_dialog(): void {
+        add_mi_dialog.value?.show()
+    }
+
+    function show_nlog_dialog(): void {
+        add_nlog_dialog.value?.show()
+    }
+
+    function show_lantana_dialog(): void {
+        add_lantana_dialog.value?.show()
+    }
+
+    function show_urlog_dialog(): void {
+        add_urlog_dialog.value?.show()
+    }
+
+    function show_upload_file_dialog(): void {
+        upload_file_dialog.value?.show()
+    }
+
+    function show_save_clipboard_to_file_dialog(): void {
+        save_clipboard_to_file_dialog.value?.show()
+    }
+
+    function show_help_dialog(): void {
+        help_dialog.value?.show()
+    }
+
+    function floating_action_button_style() {
+        return {
+            'bottom': '60px',
+            'right': '10px',
+            'height': '50px',
+            'width': '50px',
+        }
+    }
+
+    // ── Event relay objects ──
+    // 一覧・追加ダイアログ・詳細ダイアログのホストに同じ束を渡す。
+    // 板ツリー/タグツリーの追随はページが持っているので、ローカルの反映に加えて上へも emit する
+    const simpleRecordViewHandlers = build_kyou_dialog_host_handlers({
+        'closed': (dialog_id: string) => close_rykv_dialog(dialog_id),
+        'updated_kyou': (kyou: Kyou) => {
+            void reload_kyou(kyou)
+            emits('updated_kyou', kyou)
+        },
+        'deleted_kyou': (kyou: Kyou) => {
+            onDeletedKyou(kyou)
+            emits('deleted_kyou', kyou)
+        },
+        // タグ/テキスト/通知の変更はこれしか出さない（gkill-client-foundation スキル）
+        'requested_reload_kyou': (kyou: Kyou) => { void reload_kyou(kyou) },
+        'requested_open_rykv_dialog': (kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload) => open_rykv_dialog(kind, kyou, payload),
+    }, {
+        'received_errors': (errors: Array<GkillError>) => emits('received_errors', errors),
+        'received_messages': (received_messages: Array<GkillMessage>) => emits('received_messages', received_messages),
+        'requested_reload_list': () => { void search() },
+        'registered_kyou': (kyou: Kyou) => {
+            onRegisteredKyou(kyou)
+            emits('registered_kyou', kyou)
+        },
+        'registered_tag': (tag: Tag) => emits('registered_tag', tag),
+        'updated_tag': (tag: Tag) => emits('updated_tag', tag),
+        'deleted_tag': (tag: Tag) => emits('deleted_tag', tag),
+        'registered_text': (text: Text) => emits('registered_text', text),
+        'updated_text': (text: Text) => emits('updated_text', text),
+        'deleted_text': (text: Text) => emits('deleted_text', text),
+        'registered_notification': (notification: Notification) => emits('registered_notification', notification),
+        'updated_notification': (notification: Notification) => emits('updated_notification', notification),
+        'deleted_notification': (notification: Notification) => emits('deleted_notification', notification),
+    })
+
+    // KFTL/MKFL ダイアログはタグを registered_tag で上げてこないので、保存完了で両方取り直す。
+    // 取り直しはページの useConfigStructSync が持っているので上げるだけ
+    function onSavedKyouByKftl(last_added_request_time: Date): void {
+        emits('saved_kyou_by_kftl', last_added_request_time)
+    }
+
+    // ── Watchers ──
+    // 初期化の起点は ApplicationConfig の読み込み（ADR-0407 と同じ）。読み終えたら見せて、それから検索する
+    watch(() => props.application_config.is_loaded, (is_loaded) => {
+        if (!is_loaded || inited.value) {
+            return
+        }
+        is_loading.value = false
+        if (drawer.value === null) {
+            drawer.value = !drawer_mode_is_mobile.value
+        }
+        inited.value = true
+        void search()
+    }, { immediate: true })
+
+    onUnmounted(() => {
+        is_unmounted = true
+        current_abort_controller?.abort()
+        current_abort_controller = null
+    })
+
+    // ── Keyboard shortcuts ──
+    // ポートに載せないので、常に有効（載せるなら dashboard と同じく門を付けること）
+    const enable_shortcuts = computed(() => true)
+    useScopedEnterForKFTL(simple_record_view_root, show_kftl_dialog, enable_shortcuts)
+    useScopedCtrlVForClipboard(simple_record_view_root, show_save_clipboard_to_file_dialog, enable_shortcuts)
+
+    // ── Return ──
+    return {
+        // Template refs
+        simple_record_view_root,
+        kyou_list_view,
+        add_mi_dialog,
+        add_nlog_dialog,
+        add_lantana_dialog,
+        add_timeis_dialog,
+        add_urlog_dialog,
+        kftl_dialog,
+        add_kc_dialog,
+        mkfl_dialog,
+        upload_file_dialog,
+        save_clipboard_to_file_dialog,
+        help_dialog,
+
+        // State
+        querys,
+        match_kyous_list,
+        condition,
+        opened_dialogs,
+        is_loading,
+        is_searching,
+        inited,
+        drawer,
+
+        // Computed
+        drawer_mode_is_mobile,
+        sidebar_width,
+        list_width,
+        list_height,
+        is_view_ready,
+
+        // Business logic
+        search,
+        reload_kyou,
+
+        // Template event handlers
+        onRequestedSearch,
+        open_detail_view,
+        toggle_drawer,
+        onSavedKyouByKftl,
+
+        // Dialog show methods
+        show_kftl_dialog,
+        show_add_kc_dialog,
+        show_mkfl_dialog,
+        show_timeis_dialog,
+        show_mi_dialog,
+        show_nlog_dialog,
+        show_lantana_dialog,
+        show_urlog_dialog,
+        show_upload_file_dialog,
+        show_save_clipboard_to_file_dialog,
+        show_help_dialog,
+        floating_action_button_style,
+
+        // Event relay objects
+        simpleRecordViewHandlers,
+
+        // Style
+        app_content_height_px,
+    }
+}

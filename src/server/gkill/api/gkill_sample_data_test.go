@@ -12,6 +12,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
@@ -183,6 +184,20 @@ func TestGkillSampleData(t *testing.T) {
 		}
 		if admin != nil && admin.AllowPasswordlessLocalLogin {
 			t.Error("サンプルの admin にパスワードなしの印が付いている（配布物の管理者を入力なしで開ける）")
+		}
+	})
+
+	// サンプルは記録ビューから始まる（ADR-0423。紹介した相手が最初に見る画面を簡単なほうにする）
+	t.Run("default_page", func(t *testing.T) {
+		config, err := manager.ConfigDAOs.ApplicationConfigDAO.GetApplicationConfig(ctx, "gkill_sample_data", device)
+		if err != nil {
+			t.Fatalf("GetApplicationConfig(gkill_sample_data): %v", err)
+		}
+		if config == nil {
+			t.Fatal("gkill_sample_data の ApplicationConfig が無い")
+		}
+		if config.DefaultPage != user_config.NewAccountDefaultPage {
+			t.Errorf("サンプルの DefaultPage = %q, want %q", config.DefaultPage, user_config.NewAccountDefaultPage)
 		}
 	})
 

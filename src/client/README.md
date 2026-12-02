@@ -35,7 +35,7 @@ client/
 │   ├── dto/                 # DTO（2ファイル）
 │   └── lantana/             # Lantana ユーティリティ（1ファイル）
 ├── pages/                   # Vue ページ → pages/README.md
-│   ├── views/               # View コンポーネント（215 .vue）
+│   ├── views/               # View コンポーネント（217 .vue）
 │   └── dialogs/             # Dialog コンポーネント（121 .vue）
 ├── plugins/
 │   └── vuetify.ts           # Vuetify プラグイン設定
@@ -66,7 +66,7 @@ vue-i18n の初期化。`src/locales/` の7言語 JSON ファイルを読み込�
 
 Service Worker の登録。PWA オフライン対応。
 
-## ルーティング（13ルート）
+## ルーティング（14ルート）
 
 `router/index.ts` で定義:
 

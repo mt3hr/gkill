@@ -277,7 +277,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 |------|-----------|------|
 | エントリポイント | `src/client/main.ts` | アプリ初期化（Vuetify, Router, i18n, v-long-press） |
 | ルートコンポーネント | `src/client/App.vue` | テーマ管理・オーバーレイ・グローバルスタイル |
-| ルート定義 | `src/client/router/index.ts` | 13ルートの定義 |
+| ルート定義 | `src/client/router/index.ts` | 14ルートの定義 |
 | HTML 出力のエントリポイント | `src/client/export-main.ts` | 出力したファイルの中で動く第2のエントリ。ルータは持たない（`export-router-stub.ts`）。i18n も1言語だけの版（`export-i18n.ts`）へ差し替わる |
 | HTML 出力の画面 | `src/client/pages/exported-kyou-page.vue` | 焼き込んだ JSON の `screen` 印に応じて `exported-rykv-view` / `exported-mi-view` を描く。列の中身は通常と同じ `rykv-columns-view.vue` / `mi-columns-view.vue` |
 | GkillAPI シングルトン | `src/client/classes/api/gkill-api.ts` | バックエンド通信クライアント（約4,300行） |
@@ -297,7 +297,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | Service Worker | `src/client/serviceWorker.ts` | PWA・キャッシュ・Push通知・Web Share Target |
 | Vuetify 設定 | `src/client/plugins/vuetify.ts` | テーマカラー定義 |
 | i18n 設定 | `src/client/i18n.ts` | 7言語の設定・読み込み |
-| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1093キー/言語） |
+| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1097キー/言語） |
 
 ### その他
 

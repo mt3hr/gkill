@@ -123,6 +123,8 @@ func (g *GkillServerAPI) HandleAddAccount(w http.ResponseWriter, r *http.Request
 
 	// アカウント情報を追加
 	defaultApplicationConfig := user_config.GetDefaultApplicationConfig(request.AccountInfo.UserID, device)
+	// 新しいアカウントは記録ビューから始める（ADR-0423）。既定値そのものを変えない理由は NewAccountDefaultPage のコメント
+	defaultApplicationConfig.DefaultPage = user_config.NewAccountDefaultPage
 	_, err = g.GkillDAOManager.ConfigDAOs.ApplicationConfigDAO.AddApplicationConfig(r.Context(), defaultApplicationConfig)
 	if err != nil {
 		err = fmt.Errorf("error at add application config user id = %s id = %s: %w", userID, request.AccountInfo.UserID, err)

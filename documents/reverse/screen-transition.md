@@ -52,7 +52,7 @@ stateDiagram-v2
 
 ## 2. 各画面の役割と遷移条件
 
-### ルートページ一覧（13ルート）
+### ルートページ一覧（14ルート）
 
 コンポーネントを持つルートは13。これとは別に、旧パスを吸収する **リダイレクト専用ルートが2つ**ある
 （`/regist_first_account` → `/register_first_account`、`/shared_mi` → `/shared_page`。どちらもクエリを引き継ぐ）。

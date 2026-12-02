@@ -174,6 +174,12 @@ var applicationConfigDefaultValue = map[string]any{
 	"SAVED_FIND_QUERY_JSON_DATA":    &nullJSONStr,
 }
 
+// NewAccountDefaultPage は、新しく作ったアカウントが最初に開く画面（記録ビュー。ADR-0423）。
+// 上の既定値（DEFAULT_PAGE = rykv）は変えない ―― 既定値は「端末ごとの設定がまだ無い」ときにも使われるので、
+// 変えると今いる利用者が新しい端末で開いたときにも記録ビューへ切り替わる。新しいアカウントに限るため、
+// アカウントを作るハンドラ（handle_add_account.go）だけがこの値で上書きする
+const NewAccountDefaultPage = "simple_record_view"
+
 var ignoreDeviceNameConfigKey = []string{
 	"RYUU_JSON_DATA",
 	"TAG_STRUCT",

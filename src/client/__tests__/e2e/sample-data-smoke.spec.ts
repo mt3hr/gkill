@@ -51,6 +51,8 @@ test('サンプルデータは開いただけでログインされ、rykv に記
   expect(autoLoginBody.user_id, '自動ログインの対象が gkill_sample_data でない（印が外れているか、対象が1人でない）')
     .toBe('gkill_sample_data')
   await page.waitForURL((url) => url.pathname !== '/', { timeout: 60000 })
+  // サンプルは記録ビューから始まる（ADR-0423。紹介した相手が最初に見る画面）
+  await expect(page).toHaveURL(/\/simple_record_view/)
 
   // rykv でサンプルデータの記録が実際に一覧へ出ること
   await page.goto(`${sampleUrl}/rykv`, { waitUntil: 'domcontentloaded' })

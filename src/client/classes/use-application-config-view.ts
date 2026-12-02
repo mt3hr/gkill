@@ -57,6 +57,8 @@ export function useApplicationConfigView(options: {
         { app_name: i18n.global.t('PLAYING_TIMEIS_APP_NAME'), page_name: 'playing' },
         { app_name: i18n.global.t('MKFL_APP_NAME'), page_name: 'mkfl' },
         { app_name: i18n.global.t('RUDBECKIA_APP_NAME'), page_name: 'rudbeckia' },
+        // 記録ビュー（ADR-0423）。画面切替メニューには載せないので、入口はこの「既定の画面」だけ
+        { app_name: i18n.global.t('SIMPLE_RECORD_VIEW_APP_NAME'), page_name: 'simple_record_view' },
     ])
 
     const is_loading = ref(false)

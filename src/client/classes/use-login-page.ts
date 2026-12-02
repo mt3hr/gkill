@@ -9,6 +9,7 @@ import router from '@/router'
 import { delete_gkill_config_cache } from '@/classes/delete-gkill-cache'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
 import { useGkillMessageFeed } from '@/classes/use-gkill-message-feed'
+import { GetApplicationConfigRequest } from '@/classes/api/req_res/get-application-config-request'
 
 export function useLoginPage() {
     // ── State refs ──
@@ -48,7 +49,18 @@ export function useLoginPage() {
         GkillAPI.get_instance().set_session_id(session_id)
         await sleep(1500)
 
-        // ログインに成功したらデフォルト画面に遷移
+        // ログインに成功したらデフォルト画面に遷移。
+        // 既定画面の Cookie は設定（ApplicationConfig）を取得したときにしか書かれないので、
+        // そのブラウザで初めてログインしたときは設定に関係なく rykv へ飛んでいた。
+        // 新しいアカウントとサンプルは記録ビューから始める（ADR-0423）ので、ここで1回取得して Cookie を書く。
+        // 失敗しても止めない（これまでどおり Cookie の値、無ければ rykv へ進む）
+        try {
+            const req = new GetApplicationConfigRequest()
+            req.force_reget = true
+            await GkillAPI.get_instance().get_application_config(req)
+        } catch (err: unknown) {
+            console.warn('[login] failed to get application config before navigating to the default page:', err)
+        }
         await reset_dialog_history()
         const default_page = GkillAPI.get_instance().get_default_page_from_cookie()
         router.replace('/' + default_page)
