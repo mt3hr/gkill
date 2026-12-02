@@ -45,6 +45,7 @@ Vitest
 | `src/client/__tests__/unit/classes/save-as.test.ts` | ファイル保存ユーティリティ |
 | `src/client/__tests__/unit/classes/delete-gkill-cache.test.ts` | gkill キャッシュ削除処理 |
 | `src/client/__tests__/unit/classes/use-dialog-history-stack.test.ts` | ダイアログ＋ブラウザ履歴スタック管理 |
+| `src/client/__tests__/unit/classes/dialog-history-own-traversal-hidden.test.ts` | ダイアログ履歴の自前の巻き戻し（閉じる途中に unmount された子ダイアログの go(-1) など）の popstate を vue-router・Vuetify に見せない。見せると読み込み中オーバーレイの closeOnBack が遷移を中止し、vue-router の取り消しの go(-1) で親ダイアログ（打刻メモ帳）まで閉じる |
 | `src/client/__tests__/unit/classes/markdown-to-html.test.ts` | Markdown → HTML 変換（見出し・表・コード・画像、サニタイズ） |
 | `src/client/__tests__/unit/classes/mermaid-render.test.ts` | Markdown 内 Mermaid コードブロックの図描画 |
 | `src/client/__tests__/unit/classes/foldable-struct-move.test.ts` | Struct ツリーの移動ロジック（上へ/下へ/フォルダへ移動） |

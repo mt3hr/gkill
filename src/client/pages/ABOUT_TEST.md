@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（13ルート全網羅 + CRUD/設定/回帰テスト、52 specファイル265テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（13ルート全網羅 + CRUD/設定/回帰テスト、52 specファイル266テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（52 specファイル, 265テスト宣言）
+### E2E テスト（52 specファイル, 266テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -85,7 +85,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/kftl-dialog.spec.ts` | `/kftl` — KFTL テキスト入力、マルチライン、テンプレートセクション |
 | `src/client/__tests__/e2e/mi-board.spec.ts` | `/mi` — タスクボード、JS エラーチェック、レスポンシブ、FAB |
 | `src/client/__tests__/e2e/rykv.spec.ts` | `/rykv` — JS エラーチェック、モバイルビューポート、URL永続化 |
-| `src/client/__tests__/e2e/mkfl.spec.ts` | `/mkfl` — ファイル管理 |
+| `src/client/__tests__/e2e/mkfl.spec.ts` | `/mkfl` — 打刻メモ帳。打刻メモ帳ダイアログの中で実行中の打刻を終了しても、打刻メモ帳ダイアログは閉じず履歴にも1段だけ残る |
 | `src/client/__tests__/e2e/playing.spec.ts` | `/playing` — 実行中（アクティブ打刻一覧） |
 | `src/client/__tests__/e2e/settings.spec.ts` | `/saihate` — 設定画面コンテンツ、JS エラーチェック、インタラクティブ操作 |
 | `src/client/__tests__/e2e/kyou-list.spec.ts` | `/kyou` — レコード一覧 |

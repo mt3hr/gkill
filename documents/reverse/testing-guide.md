@@ -13,13 +13,13 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
 | Go バックエンド | 1621 | 247 | Go `testing` |
-| フロントエンド ユニット | 2347 | 206 | Vitest |
-| フロントエンド E2E | 265 | 52（+auth.setup.ts） | Playwright |
+| フロントエンド ユニット | 2349 | 207 | Vitest |
+| フロントエンド E2E | 266 | 52（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1188 | 45 | Go `testing` |
 | ツール | 128 | 5 | Vitest |
 | Android | 34 | 2 | JUnit 4 |
 | Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **5,829** | **577** | |
+| **合計** | **5,832** | **578** | |
 
 数え直すコマンド:
 
@@ -308,7 +308,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラス詰め替え）
-│   ├── classes/                       ← ユーティリティ（62ファイル）
+│   ├── classes/                       ← ユーティリティ（63ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts
@@ -374,7 +374,7 @@ src/client/__tests__/
 ### 3.3 フロントエンド E2E（`src/client/__tests__/e2e/`）
 
 コンポーネントを持つ13ルートすべてを Playwright で検証し、CRUD 操作フローもカバーします
-（52 specファイル + auth.setup.ts、265テスト宣言）。各テストでは以下を共通チェックします：
+（52 specファイル + auth.setup.ts、266テスト宣言）。各テストでは以下を共通チェックします：
 
 - **JS エラー検出**: ページ遷移時にコンソールエラーがないことを検証
 - **インタラクティブ操作**: ボタンクリック、フォーム入力、ダイアログ開閉

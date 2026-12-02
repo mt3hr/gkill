@@ -370,7 +370,16 @@ function ensure_pop_listener_installed() {
     "popstate",
     (e) => {
       // A) If this popstate was caused by our own history.go(+/-), swallow it.
+      //    D と同じく後続のリスナー（vue-router・Vuetify のオーバーレイ）にも見せない。
+      //    見せると vue-router が同じルートへの「戻る」として遷移を走らせ、そのとき
+      //    開いているオーバーレイ（一覧の読み込み中表示など）の closeOnBack が遷移を
+      //    中止し、中止された戻るを取り消すために vue-router が go(-1) を発行して
+      //    残っているダイアログを1枚閉じてしまう（打刻メモ帳で打刻を終了すると、
+      //    一覧の引き直しで終了ダイアログが閉じる途中に unmount され、ここを通って
+      //    打刻メモ帳ごと閉じていた）。ダイアログの履歴エントリは URL を持たない
+      //    pushState なので、ルーターが知るべきことは何も無い
       if (pending_nav > 0) {
+        try { (e as PopStateEvent).stopImmediatePropagation?.() } catch { /* ignore */ }
         pending_nav--
         if (pending_nav === 0) after_nav_settled()
         return
@@ -382,6 +391,8 @@ function ensure_pop_listener_installed() {
 
       // B) Back-only bounce (we called history.go(1) to cancel a back)
       if (back_only_bounce_pending > 0) {
+        // A と同じく自前の go(1) なので後続に見せない（取り消した戻るは D で止めてある）
+        try { (e as PopStateEvent).stopImmediatePropagation?.() } catch { /* ignore */ }
         back_only_bounce_pending = 0
         return
       }
