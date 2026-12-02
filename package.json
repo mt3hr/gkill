@@ -98,8 +98,8 @@
     "lodash-es": ">=4.18.0",
     "brace-expansion": ">=5.0.9",
     "katex": ">=0.18.2",
-    "minimatch": ">=11.0.3",
-    "glob": ">=14.0.3",
+    "minimatch": ">=11.0.8",
+    "glob": "^14.0.6",
     "@trickfilm400/rollup-plugin-off-main-thread": ">=4.0.0"
   },
   "devDependencies": {
