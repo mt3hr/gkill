@@ -52,7 +52,7 @@ src/server/gkill/
 | API 統合 | 61 | 全データ型 CRUD、セッション管理、複合クエリ、特殊エンドポイント、HTML 出力（マージ・リポスト参照先・メディア・プラグイン本文・設定木刈り取り・レンダリング・同名フォルダ）、SSRF・レート制限、デバイス名キャッシュ、プラグイン本文HTMLキャッシュ、rep名絞り込み（キャッシュON/OFF・tx確定後）、タグ絞り込み、時間帯フィルタ、MCP用取得（cursor 頁の Mi 再検証が失敗しても頁を落とさず warnings を足すこと）、壊れたrepのWeb/MCP警告、認証時rep取得失敗のHTTP 500とErrorログ、無認証経路のボディ上限・読み取り期限（wrapNoAuthCapped）、ルート表（apiRoutes）とハンドラ・doc コメント・認証区分の突き合わせ、URLog登録の取得抑止フラグ配線のソース走査、`if err != nil` の中の `GkillError` に `Cause` が付いていることのソース走査（usecase も対象。reason とログの cause の源）、失敗応答の1行に `reasons` / `causes` が載り中断だけの 5xx は Debug になること |
 | 検索フィルタ・クエリ | 17 | `api/` 直下の検索フィルタ・タグ絞り込み・対象リポジトリ選択キャッシュ・rep名での結果絞り込み・並び替え・rep種別語彙の網羅 + `api/find/` のクエリビルダー・時間帯の秒解釈・検索語の正規化 + `api/find_word/` のワード判定（SQL とプラグイン SDK と揃える規則） |
 | 埋め込み配信 | 1 | `embed.go` の `init()` が登録する `.webmanifest` のMIME型（登録を落とすと `http.FileServer` が中身を見て `text/plain` で配ってしまい、PWAのmanifestが仕様どおりのMIMEでなくなる。ビルドもvetも通るのでここでしか気付けない） |
-| サンプルデータ | 1 | 配布サンプル `resources/gkill_sample_data` の現行コード互換性（アカウント認証・rep定義14件のパス実在と種別・全件検索で主要repから記録が返る・秘密鍵が空で配布されている） |
+| サンプルデータ | 1 | 配布サンプル `resources/gkill_sample_data` の現行コード互換性（アカウント認証・自動ログインの対象が gkill_sample_data の1人だけ・rep定義14件のパス実在と種別・全件検索で主要repから記録が返る・秘密鍵が空で配布されている） |
 | KFTL パーサ | 9 | Factory、Statement、Request Map、MiReKyou、NLog、時刻 |
 | req_res | 2 | ワイヤ契約の検証5本（JSONタグ名・MCP DTO の omitempty・プラグインpayload）。旧「JSON往復テスト」は削除済み |
 | safefetch | 1 | SSRF 対策の共有フェッチ9本（接続直前の実IP検査・スキーム/サイズ上限・画像寸法・2xx判定） |

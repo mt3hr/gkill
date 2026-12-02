@@ -9,8 +9,11 @@ import http from 'node:http'
  * サンプルサーバの embed 配信フロントエンドを直接踏む
  * （= 利用者が LAUNCH_GKILL_SAMPLE_DATA.bat で体験するのと同じ経路）。
  *
- * README 記載の資格情報でログインし、rykv に記録が出ることまでを1本で確認する。
- * ログインはレート制限 (IP毎15分10回) を消費するので、この1回に留めること。
+ * 開いただけで（入力なしで）ログインされ、rykv に記録が出ることまでを1本で確認する。
+ * サンプルの gkill_sample_data にはパスワードなしの印が付いていて、同じ PC（127.0.0.1）から
+ * 開いたログイン画面は自動でログインする（ADR-0715）。印が外れると、bat で開いたブラウザが
+ * ログイン画面で止まり、ID とパスワードを口で伝えることになる。印そのものは
+ * gkill_sample_data_test.go（Go）も見ている。ここは配布物と同じ経路で本当に入れるかを見る。
  */
 
 const sampleUrl = process.env.GKILL_E2E_SAMPLE_URL ?? ''
@@ -37,20 +40,16 @@ test.beforeAll(async () => {
   test.skip(!alive, 'sample-data gkill server is not running (npm run test_client_e2e 経由で実行すること)')
 })
 
-test('サンプルデータのサーバへログインでき、rykv に記録が表示される', async ({ page }) => {
+test('サンプルデータは開いただけでログインされ、rykv に記録が表示される', async ({ page }) => {
   test.setTimeout(120000)
 
-  // ログイン (資格情報は resources/gkill_sample_data/README.txt 記載の配布値)
+  // 何も入力しない。自動ログインが通ると router.replace("/" + default_page) でログイン画面（/）を離れる
+  const autoLoginResponse = page.waitForResponse((res) => res.url().endsWith('/api/local_auto_login'), { timeout: 30000 })
   await page.goto(`${sampleUrl}/`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('#app', { timeout: 15000 })
-  const inputs = page.locator('input')
-  await expect(inputs.nth(1), 'ログイン画面の入力欄が描かれない').toBeVisible({ timeout: 30000 })
-  await inputs.nth(0).fill('gkill_sample_data')
-  await inputs.nth(1).fill('sample')
-  const loginButton = page.locator('button').filter({ hasText: /ログイン|login/i }).first()
-  await expect(loginButton, 'ログインボタンが見つからない').toBeVisible({ timeout: 15000 })
-  await loginButton.click()
-  // ログイン成功で router.replace("/" + default_page) される
+  const autoLoginBody = await (await autoLoginResponse).json() as { session_id?: string, user_id?: string }
+  expect(autoLoginBody.user_id, '自動ログインの対象が gkill_sample_data でない（印が外れているか、対象が1人でない）')
+    .toBe('gkill_sample_data')
   await page.waitForURL((url) => url.pathname !== '/', { timeout: 60000 })
 
   // rykv でサンプルデータの記録が実際に一覧へ出ること

@@ -65,7 +65,7 @@ gkillは、打刻記録を用いて「状況」から検索することができ
 ### ⭐️gkill体験  
 Windows用の利用例サンプルデータがあります。  
 まず「gkill_sample_data_&lt;バージョン&gt;.zip」で軽く試して体験してほしいです。  
-ダウンロード/展開後、LAUNCH_GKILL_SAMPLE_DATA.batを起動してください。  
+ダウンロード/展開後、LAUNCH_GKILL_SAMPLE_DATA.batを起動してください。ブラウザが開き、ログインの入力なしでサンプルの記録が表示されます。  
 [説明書](documents/gkill_user_document.pdf)に利用イメージのドキュメントがあります。   
 
 ### 💻️Windowsユーザ向け  

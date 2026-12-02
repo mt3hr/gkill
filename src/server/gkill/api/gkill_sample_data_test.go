@@ -161,6 +161,29 @@ func TestGkillSampleData(t *testing.T) {
 		if admin == nil {
 			t.Error("admin アカウントが account.db に居ない")
 		}
+
+		// サンプルは bat が開いたブラウザで入力なしにログインさせる（ADR-0715 の同じ PC からの自動ログイン）。
+		// 自動ログインは「印のある・有効な・管理者でない利用者がちょうど1人」のときだけ働くので、
+		// 印が外れる・admin にも付く・3人目に付く、のどれでも黙ってログイン画面に戻る
+		if !acc.AllowPasswordlessLocalLogin {
+			t.Error("gkill_sample_data にパスワードなしの印が無い。bat で開いたブラウザがログイン画面で止まる")
+		}
+		accounts, err := manager.ConfigDAOs.AccountDAO.GetAllAccounts(ctx)
+		if err != nil {
+			t.Fatalf("GetAllAccounts: %v", err)
+		}
+		autoLoginTargets := []string{}
+		for _, account := range accounts {
+			if account.AllowPasswordlessLocalLogin && account.IsEnable && !account.IsAdmin && account.PasswordResetToken == nil {
+				autoLoginTargets = append(autoLoginTargets, account.UserID)
+			}
+		}
+		if len(autoLoginTargets) != 1 || autoLoginTargets[0] != "gkill_sample_data" {
+			t.Errorf("自動ログインの対象 = %v, want [gkill_sample_data]", autoLoginTargets)
+		}
+		if admin != nil && admin.AllowPasswordlessLocalLogin {
+			t.Error("サンプルの admin にパスワードなしの印が付いている（配布物の管理者を入力なしで開ける）")
+		}
 	})
 
 	t.Run("repository_definitions", func(t *testing.T) {

@@ -2,11 +2,11 @@
 pushd "%~dp0"
 
 echo 【 gkillサンプルデータ 】
-echo 1.下記のアドレスにアクセス
-echo    http://localhost:8888/
+echo 1.ブラウザが開き、自動でログインします
+echo    開かないときは http://localhost:8888/ にアクセス
 echo.
 
-echo 2.以下アカウントでログイン
+echo 2.ログアウトしたあとは、以下のアカウントでログイン
 echo    ユーザID: gkill_sample_data
 echo    パスワード: sample
 echo.
