@@ -41,6 +41,26 @@ func TestBuildAutostartTaskXML(t *testing.T) {
 	if strings.Contains(noArgs, "<Arguments>") {
 		t.Error("引数が無いのに Arguments を書いた")
 	}
+	driveRoot, _ := buildAutostartTaskXML("u", `C:\gkill_launcher.exe`, nil)
+	if !strings.Contains(driveRoot, `<WorkingDirectory>C:\</WorkingDirectory>`) {
+		t.Errorf("ドライブ直下の作業ディレクトリが C:\\ にならない:\n%s", driveRoot)
+	}
+}
+
+// TestWindowsDir は、作業ディレクトリの算出が動いている OS に依らないことを固定する（CI は ubuntu で回る）。
+func TestWindowsDir(t *testing.T) {
+	cases := map[string]string{
+		`C:\Program Files\gkill\gkill_launcher.exe`: `C:\Program Files\gkill`,
+		`C:\gkill_launcher.exe`:                     `C:\`,
+		`C:/gkill/gkill_launcher.exe`:               `C:/gkill`,
+		`\\server\share\gkill\gkill_launcher.exe`:   `\\server\share\gkill`,
+		`gkill_launcher.exe`:                        `.`,
+	}
+	for in, want := range cases {
+		if got := windowsDir(in); got != want {
+			t.Errorf("windowsDir(%q) = %q, want %q", in, got, want)
+		}
+	}
 }
 
 func TestEncodeUTF16LEWithBOM(t *testing.T) {

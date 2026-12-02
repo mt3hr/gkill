@@ -291,10 +291,25 @@ func buildAutostartTaskXML(userID string, launcherPath string, launcherArgs []st
 	if len(quotedArgs) != 0 {
 		b.WriteString("<Arguments>" + escapeXMLText(strings.Join(quotedArgs, " ")) + "</Arguments>")
 	}
-	b.WriteString("<WorkingDirectory>" + escapeXMLText(filepath.Dir(launcherPath)) + "</WorkingDirectory>")
+	b.WriteString("<WorkingDirectory>" + escapeXMLText(windowsDir(launcherPath)) + "</WorkingDirectory>")
 	b.WriteString("</Exec></Actions>\n")
 	b.WriteString("</Task>\n")
 	return b.String(), nil
+}
+
+// windowsDir は Windows のパスの親ディレクトリを、動いている OS に依らず返す（`\` と `/` の両方を区切りとみなす）。
+// filepath.Dir は Linux では `\` を区切りと見ないので、タスク XML の検査が CI（ubuntu）でだけ `.` になって落ちる。
+// ドライブ直下は `C:\` のように末尾の区切りを残す（Windows の filepath.Dir と同じ）。区切りが無ければ `.`。
+func windowsDir(p string) string {
+	i := strings.LastIndexAny(p, `\/`)
+	if i < 0 {
+		return "."
+	}
+	dir := p[:i]
+	if dir == "" || strings.HasSuffix(dir, ":") {
+		return p[:i+1]
+	}
+	return dir
 }
 
 // xmlTextEscaper は要素の中身に要る & < > だけを逃がす（二重引用符はそのまま。コマンドの引用が読める XML にする）。
