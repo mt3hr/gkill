@@ -77,16 +77,16 @@
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.1.3",
     "@mdi/font": "^7.4.47",
-    "dompurify": "^3.4.18",
-    "marked": "^18.2.1",
-    "mermaid": "^12.3.0",
+    "dompurify": "^3.5.0",
+    "marked": "^18.3.0",
+    "mermaid": "^12.4.0",
     "mkdirp": "^3.0.1",
     "moment": "^2.31.0",
     "vue": "^3.5.46",
-    "vue-i18n": "^11.4.23",
-    "vue-router": "^5.5.1",
+    "vue-i18n": "^11.4.24",
+    "vue-router": "^5.5.3",
     "vue3-google-map": "^0.27.2",
-    "vuetify": "^4.3.4"
+    "vuetify": "^4.3.5"
   },
   "overrides": {
     "serialize-javascript": ">=7.1.3",
@@ -106,13 +106,13 @@
     "@playwright/test": "^1.65.1",
     "@tsconfig/node20": "^20.1.11",
     "@types/google.maps": "^3.67.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
     "cross-env": "^10.1.0",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-playwright": "^2.12.2",
     "eslint-plugin-vue": "^10.12.1",
     "jsdom": "^31.0.1",
@@ -120,11 +120,11 @@
     "rimraf": "^6.1.4",
     "shx": "^0.4.0",
     "typescript": "~6.0.0",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",
     "vite-plugin-vue-devtools": "^8.2.1",
     "vite-plugin-vuetify": "^2.1.3",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
   }
 }
