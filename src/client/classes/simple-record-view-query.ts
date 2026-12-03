@@ -2,32 +2,71 @@
 
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { ApplicationConfig } from '@/classes/datas/config/application-config'
+import type { RepStructElementData } from '@/classes/datas/config/rep-struct-element-data'
 
 /**
- * 記録ビュー（simple_record_view）のサイドバーで選べる条件。タグとワードの2つだけ。
+ * 記録ビュー（simple_record_view）のサイドバーで選べる条件。ワード・記録分類・タグの3つだけ。
  *
  * タグは「選んだタグのどれかが付いた記録」（OR だけ。利用者の判断で AND は付けない）。
  * ワードは空白区切りで「全部を含む」。先頭に `-` を付けた語は除外する（rykv と同じ書き方）。
+ * 記録分類は rykv のサイドバーの「記録分類」と同じ意味（チェックした分類の保管場所だけを引く）。
+ * `null` は「設定の初期チェックのまま」（rykv の既定の条件と同じ）。プロファイルは選ばせない（rykv の既定のまま）。
+ *
+ * `use_keywords` / `use_rep_types` / `use_tags` はサイドバーの見出しのチェック。外すとその節では絞らない。
+ * **3つとも既定は外れている**（開いたときも「クリア」したときも）。ツリーと入力欄の中身は残り、付けるとそれで絞る。
  */
 export interface SimpleRecordViewCondition {
     tags: Array<string>
     keywords: string
+    rep_types: Array<string> | null
+    use_keywords: boolean
+    use_rep_types: boolean
+    use_tags: boolean
 }
 
 export function new_simple_record_view_condition(): SimpleRecordViewCondition {
-    return { tags: [], keywords: '' }
+    return { tags: [], keywords: '', rep_types: null, use_keywords: false, use_rep_types: false, use_tags: false }
+}
+
+/**
+ * 記録分類の初期チェック（設定の「初期チェック」= rykv の既定の条件と同じ）。
+ * サイドバーの初期表示と「クリア」で使う。土台の条件づくりは設定の保管場所ツリーへチェック状態を書くので、複製に対して行う
+ */
+export function default_simple_record_view_rep_types(application_config: ApplicationConfig): Array<string> {
+    return FindKyouQuery.generate_default_query_for_rykv(application_config.clone()).rep_types_in_sidebar.concat()
+}
+
+/**
+ * タグの初期チェック（タグ構造の「初期チェック」= rykv / mi の既定の条件と同じ）。サイドバーの初期表示と「クリア」で使う
+ */
+export function default_simple_record_view_tags(application_config: ApplicationConfig): Array<string> {
+    return (FindKyouQuery.generate_default_query_for_rykv(application_config.clone()).tags ?? []).concat()
+}
+
+// 保管場所ツリーにある全部の記録分類（保管場所の名前の先頭）。見出しの「記録分類」を外したときに使う
+function all_rep_types_of(query: FindKyouQuery, application_config: ApplicationConfig): Set<string> {
+    const types = new Set<string>()
+    let walk = (_rep: RepStructElementData): void => { }
+    walk = (rep: RepStructElementData): void => {
+        types.add(query.rep_to_struct(rep).type)
+        rep.children?.forEach(child => walk(child))
+    }
+    application_config.rep_struct.children?.forEach(child => walk(child))
+    return types
 }
 
 /**
  * 記録ビューの検索条件を、サイドバーの条件から毎回組み立てる（保存しない）。
  *
  * 土台は rykv の既定の条件（保管場所の選び方と、強制的に隠すタグを設定から読むため）。そこから:
+ * - **見出しの「記録分類」を付けていれば、保管場所をチェックした分類で選び直す。** 分類を全部外すと保管場所が0個になり、0件になる（rykv と同じ）。
+ *   **外していれば分類では絞らない** ―― 全部の分類で選び直す。ただし記録ビューに出していないプロファイル（初期チェック）と
+ *   「rykv で除外」（`ignore_check_rep_rykv`）は土台のまま効かせる（`reps = null` にすると、利用者が rykv で隠した保管場所まで出る）
  * - **期間は外す（全期間）。** 紹介した相手や新しい利用者は記録が少なく、サンプルは過去の記録なので、
  *   期間で切ると最初の画面が空になる
- * - **タグは、何も選んでいなければ絞らない（`null`）。** rykv の既定は「初期チェックのタグ」を列挙して
- *   条件に凍らせるので、その後に作ったタグだけが付いた記録が黙って一覧から消える（ADR-0404）。
- *   強制的に隠すタグ（`hide_tags`）は土台が適用済みなので、そのまま効く
- * - **ワードが空なら絞らない（`null`）。** 空配列 `[]` でも「語の条件なし」だが、null のほうが意味が明確
+ * - **見出しの「タグ」を外していれば、タグで絞らない（`null`）。** 付けていても何も選んでいなければ絞らない。
+ *   強制的に隠すタグ（`hide_tags`）は土台が適用済みなので、どちらでも効く
+ * - **見出しの「キーワード」を外しているか、ワードが空なら絞らない（`null`）。**
  *
  * `query_id` は記録ビューの1列の同一性。呼び出し側が誕生時に1回だけ採番したものを渡し、ここでは作らない。
  * TypeScript 側で `undefined` を入れない（gkill-find-query スキル）。
@@ -43,10 +82,17 @@ export function build_simple_record_view_query(
     query.calendar_start_time = null
     query.calendar_end_time = null
 
-    query.tags = condition.tags.length !== 0 ? condition.tags.concat() : null
+    if (!condition.use_rep_types) {
+        query.apply_rep_summary_sets_to_detaul(application_config, all_rep_types_of(query, application_config), new Set(query.devices_in_sidebar))
+    } else if (condition.rep_types !== null) {
+        query.rep_types_in_sidebar = condition.rep_types.concat()
+        query.apply_rep_summary_sets_to_detaul(application_config, new Set(query.rep_types_in_sidebar), new Set(query.devices_in_sidebar))
+    }
+
+    query.tags = condition.use_tags && condition.tags.length !== 0 ? condition.tags.concat() : null
     query.tags_and = false
 
-    const keywords = condition.keywords.trim()
+    const keywords = condition.use_keywords ? condition.keywords.trim() : ''
     query.keywords = keywords
     query.words_and = true
     if (keywords === '') {

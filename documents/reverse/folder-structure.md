@@ -87,8 +87,8 @@ src/client/
 │   ├── shared-mi-page.vue
 │   ├── shared-rykv-page.vue
 │   ├── exported-kyou-page.vue   # HTML 出力したファイルの中で開く画面
-│   ├── views/              # ビューコンポーネント（217ファイル）
-│   └── dialogs/            # ダイアログコンポーネント（121ファイル、browse-zip-contents-dialog.vue 含む）
+│   ├── views/              # ビューコンポーネント（218ファイル）
+│   └── dialogs/            # ダイアログコンポーネント（122ファイル、browse-zip-contents-dialog.vue 含む）
 ├── i18n.ts                 # i18n設定（ja のみ静的、他6言語は動的import）
 ├── assets/                 # 画像等の静的アセット
 ├── classes/
@@ -104,7 +104,7 @@ src/client/
 │   ├── kftl/               # KFTLパーサー（53ステートメント型）。行ラベル専用の分類器、解釈と書き込みはサーバ（ADR-0507）
 │   ├── component-ref.ts    # ComponentRef 型（any をここに封じ込める）
 │   ├── kyou-content-text.ts # Kyou の内容/IDのクリップボードコピー
-│   └── use-*.ts            # Composition関数群（348ファイル）
+│   └── use-*.ts            # Composition関数群（350ファイル）
 ├── __tests__/              # テスト
 │   ├── e2e/                # Playwright E2E（run-e2e.mjs, free-port.mjs, auth.setup.ts 等）
 │   ├── helpers/            # テストヘルパー
@@ -353,7 +353,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1097キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1098キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 

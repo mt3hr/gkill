@@ -26,6 +26,7 @@ import { SavedFindQueryConfig } from '@/classes/datas/config/saved-find-query-co
 import { sort_mi_board_names_by_config_order } from '@/classes/mi-board-names'
 import { build_error_message_relay } from '@/classes/kyou-view-relay'
 import { mark_explicit_logout } from '@/classes/explicit-logout-mark'
+import { default_page_to_save, detail_default_page_of, display_mode_of_default_page, type DisplayMode } from '@/classes/display-mode'
 
 export function useApplicationConfigView(options: {
     props: ApplicationConfigViewProps,
@@ -57,8 +58,13 @@ export function useApplicationConfigView(options: {
         { app_name: i18n.global.t('PLAYING_TIMEIS_APP_NAME'), page_name: 'playing' },
         { app_name: i18n.global.t('MKFL_APP_NAME'), page_name: 'mkfl' },
         { app_name: i18n.global.t('RUDBECKIA_APP_NAME'), page_name: 'rudbeckia' },
-        // 記録ビュー（ADR-0423）。画面切替メニューには載せないので、入口はこの「既定の画面」だけ
-        { app_name: i18n.global.t('SIMPLE_RECORD_VIEW_APP_NAME'), page_name: 'simple_record_view' },
+        // 記録ビューはここに載せない。「表示」プルダウンのシンプル表示がそれ（display-mode.ts。ADR-0423）
+    ])
+
+    // 「表示」プルダウン（シンプル表示 / 詳細表示）。保存先は既定の画面で、別の設定値は持たない
+    const display_modes = computed(() => [
+        { title: i18n.global.t('DISPLAY_MODE_SIMPLE_TITLE'), value: 'simple' },
+        { title: i18n.global.t('DISPLAY_MODE_DETAIL_TITLE'), value: 'detail' },
     ])
 
     const is_loading = ref(false)
@@ -85,7 +91,13 @@ export function useApplicationConfigView(options: {
     const is_checked_use_mi_period: Ref<boolean> = ref(cloned_application_config.value.mi_default_period !== -1)
     const use_dark_theme: Ref<boolean> = ref(theme.global.name.value === 'gkill_dark_theme')
     const is_show_share_footer: Ref<boolean> = ref(cloned_application_config.value.is_show_share_footer)
-    const default_page: Ref<string> = ref(cloned_application_config.value.default_page)
+    // 詳細表示のときの既定の画面（プルダウンの値）。シンプル表示のときは使わずに保存時に記録ビューへ置き換える
+    const default_page: Ref<string> = ref(detail_default_page_of(cloned_application_config.value.default_page))
+    const display_mode: Ref<DisplayMode> = ref(display_mode_of_default_page(cloned_application_config.value.default_page))
+    // 開いた時点の表示。「適用」で表示が変わったら、再読み込みではなく新しい既定の画面へ移る
+    const display_mode_on_open: Ref<DisplayMode> = ref(display_mode.value)
+    // 表示が変わらなくても、適用のあと既定の画面へ移る（シンプルの設定画面の「詳細表示に切り替える」）
+    let navigate_after_apply = false
 
     // ロケールとダークテーマは入力の都度プレビューする（見せないと選べない）。
     // 「適用」を押さずに閉じたときは開いた時点の状態へ戻すので、そのために控えておく
@@ -233,7 +245,10 @@ javascript: (function () {
         is_checked_use_rykv_period.value = cloned_application_config.value.rykv_default_period !== -1
         is_checked_use_mi_period.value = cloned_application_config.value.mi_default_period !== -1
         is_show_share_footer.value = cloned_application_config.value.is_show_share_footer
-        default_page.value = cloned_application_config.value.default_page
+        default_page.value = detail_default_page_of(cloned_application_config.value.default_page)
+        display_mode.value = display_mode_of_default_page(cloned_application_config.value.default_page)
+        display_mode_on_open.value = display_mode.value
+        navigate_after_apply = false
 
         // ロケールとテーマは ApplicationConfig ではなく「いま効いているもの」が正。
         // 前回キャンセルで戻してあるので、実際に効いている値へ揃え直せばよい
@@ -285,7 +300,7 @@ javascript: (function () {
         application_config.mi_default_period = mi_default_period.value
         application_config.use_dark_theme = use_dark_theme.value
         application_config.is_show_share_footer = is_show_share_footer.value
-        application_config.default_page = default_page.value
+        application_config.default_page = default_page_to_save(display_mode.value, default_page.value)
         application_config.tag_struct = cloned_application_config.value.tag_struct
         application_config.rep_struct = cloned_application_config.value.rep_struct
         application_config.rep_type_struct = cloned_application_config.value.rep_type_struct
@@ -322,7 +337,20 @@ javascript: (function () {
         emits('received_messages', [page_reload_message])
         await sleep(1500)
 
+        // 表示（シンプル / 詳細）を切り替えたら、その表示の既定の画面へ移る。今の画面のまま読み直すと、
+        // 詳細表示へ切り替えたのに記録ビューに残る（逆も同じ）
+        if (navigate_after_apply || display_mode.value !== display_mode_on_open.value) {
+            location.assign(router.resolve('/' + application_config.default_page).href)
+            return
+        }
         location.reload()
+    }
+
+    // シンプルの設定画面の「詳細表示に切り替える」。表示を変えて、ほかの変更と一緒に適用し、既定の画面へ移る
+    async function switch_display_mode_and_apply(next_display_mode: DisplayMode): Promise<void> {
+        display_mode.value = next_display_mode
+        navigate_after_apply = true
+        await update_application_config()
     }
 
     async function logout(close_database: boolean): Promise<void> {
@@ -538,6 +566,8 @@ javascript: (function () {
         is_show_share_footer,
         default_page,
         pages,
+        display_mode,
+        display_modes,
 
         // Computed
         urlog_bookmarklet,
@@ -546,6 +576,7 @@ javascript: (function () {
         reload_cloned_application_config,
         cancel_pending_changes,
         update_application_config,
+        switch_display_mode_and_apply,
         logout,
         reload_repositories,
 

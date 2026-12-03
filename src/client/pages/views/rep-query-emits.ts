@@ -10,5 +10,6 @@ export interface RepQueryEmits {
     (e: 'request_update_checked_reps', checked_reps: Array<string>, is_by_user: boolean): void
     (e: 'request_update_checked_devices', checked_devices: Array<string>, is_by_user: boolean): void
     (e: 'request_update_checked_rep_types', checked_rep_types: Array<string>, is_by_user: boolean): void
+    (e: 'request_update_use_rep', use_rep: boolean): void
     (e: 'inited'): void
 }

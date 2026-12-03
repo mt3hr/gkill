@@ -11,39 +11,52 @@
     </tr>
     <tr>
       <td>&#9776; Barre latérale</td>
-      <td>Ouvre ou ferme la barre latérale pour filtrer par mots-clés et étiquettes.</td>
+      <td>Ouvre ou ferme la barre latérale pour filtrer par mots-clés, types d’enregistrement et tags.</td>
     </tr>
     <tr>
-      <td>Vue détaillée</td>
-      <td>Ouvre la Vue du journal de vie, où vous pouvez ajouter des colonnes et utiliser les synthèses, la carte et le calendrier. Les conditions de cet écran ne sont pas reprises.</td>
+      <td>&#128197; Calendrier</td>
+      <td>Ouvre ou ferme le calendrier. Il s’ouvre en affichage calendrier ; le sélecteur du haut le passe en nombre. Appuyer sur une date ou un enregistrement fait défiler la liste jusqu’à lui. Sur un smartphone, il s’ouvre à droite de la liste.</td>
     </tr>
     <tr>
       <td>&#10068; Aide</td>
-      <td>Affiche l'aide de l'écran actuel.</td>
+      <td>Affiche l’aide de l’écran actuel.</td>
     </tr>
     <tr>
       <td>⚙ Paramètres</td>
-      <td>Ouvre les paramètres de l'application.</td>
+      <td>Ouvre les paramètres de cet écran (voir « Paramètres » ci-dessous).</td>
     </tr>
   </table>
 
   <h2>Barre latérale (filtrage)</h2>
+  <p>Les mots-clés, les types d’enregistrement et les tags ne filtrent que lorsque leur en-tête est coché. Au départ, aucun n’est coché : tous les enregistrements sont listés.</p>
   <table>
     <tr>
       <th>Élément</th>
       <th>Description</th>
     </tr>
     <tr>
-      <td>Mots-clés</td>
-      <td>Saisissez puis appuyez sur Entrée ou sur le bouton loupe. Des mots séparés par des espaces doivent tous figurer dans l'enregistrement. Les enregistrements contenant un mot précédé de « - » sont exclus.</td>
+      <td>Mot-clé</td>
+      <td>Cochez l’en-tête pour afficher le champ de saisie. Filtre lorsque vous appuyez sur Entrée ou quittez le champ. Les mots séparés par des espaces doivent tous être présents. Les enregistrements contenant un mot commençant par « - » sont exclus.</td>
     </tr>
     <tr>
-      <td>Étiquettes</td>
-      <td>N'affiche que les enregistrements portant l'une des étiquettes cochées. Si rien n'est coché, tout est affiché. Appuyer sur le nom d'une étiquette ne sélectionne que celle-ci.</td>
+      <td>Types d’enregistrement</td>
+      <td>Affiche uniquement les enregistrements des types cochés (mémos, horodatages, tâches, etc.). Commence avec les coches initiales des paramètres. Appuyer sur le nom d’un type ne sélectionne que ce type.</td>
     </tr>
     <tr>
-      <td>Effacer</td>
-      <td>Efface les mots-clés et les étiquettes sélectionnées et réaffiche tous les enregistrements.</td>
+      <td>Tag</td>
+      <td>Affiche uniquement les enregistrements portant l’un des tags cochés. Commence avec les coches initiales de la structure des tags. Si aucun n’est coché, tous les enregistrements sont affichés. Appuyer sur le nom d’un tag ne sélectionne que ce tag.</td>
+    </tr>
+    <tr>
+      <td>Effacer de chaque élément</td>
+      <td>Réinitialise uniquement cet élément (son en-tête est aussi décoché).</td>
+    </tr>
+    <tr>
+      <td>Rechercher</td>
+      <td>Recharge avec les conditions actuelles. Un appui long met à jour le cache avant de charger.</td>
+    </tr>
+    <tr>
+      <td>Effacer (en bas)</td>
+      <td>Réinitialise les mots-clés, les types d’enregistrement et les tags (tous les en-têtes sont aussi décochés).</td>
     </tr>
   </table>
 
@@ -62,8 +75,41 @@
   </div>
 
   <h2>Aller vers d'autres écrans</h2>
-  <p>Cet écran n'a pas de menu de changement d'écran. Passez à la Vue du journal de vie avec « Vue détaillée », puis changez d'écran depuis celle-ci.</p>
-  <p>L'écran affiché après la connexion se change avec « Vue par défaut au démarrage » dans les paramètres. Pour revenir à cet écran, choisissez-y « Vue des enregistrements ».</p>
+  <p>Cet écran n’a pas de menu de changement d’écran. « Passer à la vue détaillée » dans les paramètres ouvre la Vue du journal de vie, d’où vous accédez à chaque écran.</p>
+  <p>Pour revenir à cet écran, réglez « Affichage » sur « Vue simple » dans les paramètres de la Vue du journal de vie (ou d’un autre écran) et appliquez.</p>
+
+  <h2>Paramètres</h2>
+  <p>Les paramètres de cet écran ne contiennent que les éléments les plus utilisés. Il n’y a pas de déconnexion.</p>
+  <table>
+    <tr>
+      <th>Élément</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Recharger</td>
+      <td>Relit les emplacements de stockage des enregistrements.</td>
+    </tr>
+    <tr>
+      <td>Passer à la vue détaillée</td>
+      <td>Ouvre la Vue du journal de vie. La prochaine connexion démarre aussi là. Les autres paramètres modifiés sont enregistrés en même temps.</td>
+    </tr>
+    <tr>
+      <td>Thème sombre</td>
+      <td>Utilise des couleurs sombres. Enregistré avec « Appliquer ».</td>
+    </tr>
+    <tr>
+      <td>Structure des tags</td>
+      <td>Modifie l’ordre et le regroupement des tags de la barre latérale.</td>
+    </tr>
+    <tr>
+      <td>Structure des types d’enregistrement</td>
+      <td>Modifie l’ordre, le regroupement et les coches initiales des types d’enregistrement de la barre latérale.</td>
+    </tr>
+    <tr>
+      <td>Structure des modèles</td>
+      <td>Modifie les modèles du Bloc-notes.</td>
+    </tr>
+  </table>
 
   <h2>Documents associés</h2>
   <ul>

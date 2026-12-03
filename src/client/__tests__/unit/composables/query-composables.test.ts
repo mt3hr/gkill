@@ -575,6 +575,91 @@ describe('useCalendarQuery: 期間の開始日・終了日の欄', () => {
   })
 })
 
+describe('useTagQuery / useRepQuery: 見出しのチェック（tags / reps の null 判定）', () => {
+  function make_rep_application_config(): Record<string, unknown> {
+    const config: Record<string, unknown> = {
+      tag_struct: { key: '', tag_name: '', check_when_inited: false, is_checked: false, indeterminate: false, is_force_hide: false, children: [] },
+      rep_struct: { key: '', rep_name: '', check_when_inited: false, is_checked: false, indeterminate: false, children: [] },
+      device_struct: { key: '', device_name: '', check_when_inited: false, is_checked: false, indeterminate: false, children: [] },
+      rep_type_struct: { key: '', rep_type_name: '', check_when_inited: false, is_checked: false, indeterminate: false, children: [] },
+    }
+    config.clone = () => ({ ...config })
+    return config
+  }
+
+  function create_tag_view(initial: FindKyouQuery, is_use_toggleable: boolean) {
+    const emits = vi.fn()
+    const props = reactive({
+      application_config: make_fake_application_config(),
+      find_kyou_query: initial,
+      inited: true,
+      is_use_toggleable: is_use_toggleable,
+    })
+    const view = useTagQuery({ props: props as never, emits: emits as never })
+    return { props, view, emits }
+  }
+
+  function create_rep_view(initial: FindKyouQuery, is_use_toggleable: boolean) {
+    const emits = vi.fn()
+    const props = reactive({
+      application_config: make_rep_application_config(),
+      find_kyou_query: initial,
+      inited: true,
+      is_use_toggleable: is_use_toggleable,
+    })
+    const view = useRepQuery({ props: props as never, emits: emits as never })
+    return { props, view, emits }
+  }
+
+  test('外せるタグの見出しは、tags が null の着信で倒れ、非null で立つ。付け外しを上げる', async () => {
+    const off = new FindKyouQuery()
+    off.tags = null
+    const { props, view, emits } = create_tag_view(off, true)
+    expect(view.get_use_tag(), 'tags=null で開いた列は見出しが外れている').toBe(false)
+
+    const on = new FindKyouQuery()
+    on.tags = ['TagA']
+    props.find_kyou_query = on
+    await flush_watchers()
+    expect(view.get_use_tag()).toBe(true)
+
+    view.use_tag.value = false
+    view.onChangedUseTag()
+    expect(emits).toHaveBeenCalledWith('request_update_use_tag', false)
+  })
+
+  test('外せないタグの見出し（検索条件エディタ）は tags が null でも立ったままで、何も上げない', async () => {
+    const off = new FindKyouQuery()
+    off.tags = null
+    const { view, emits } = create_tag_view(off, false)
+    expect(view.get_use_tag()).toBe(true)
+    view.onChangedUseTag()
+    expect(emits).not.toHaveBeenCalledWith('request_update_use_tag', expect.anything())
+  })
+
+  test('外せる記録保存場所の見出しは、reps が null の着信で倒れ、非null で立つ。付け外しを上げる', async () => {
+    const { props, view, emits } = create_rep_view(new FindKyouQuery(), true)
+    expect(view.get_use_rep(), 'コンストラクタ既定の reps は [] なので立っている').toBe(true)
+
+    const off = new FindKyouQuery()
+    off.reps = null
+    props.find_kyou_query = off
+    await flush_watchers()
+    expect(view.get_use_rep()).toBe(false)
+
+    view.use_rep.value = true
+    view.onChangedUseRep()
+    expect(emits).toHaveBeenCalledWith('request_update_use_rep', true)
+  })
+
+  test('外せない記録保存場所の見出しは reps が null でも立ったまま', async () => {
+    const off = new FindKyouQuery()
+    off.reps = null
+    const { view } = create_rep_view(off, false)
+    expect(view.get_use_rep()).toBe(true)
+  })
+})
+
 describe('useMapQuery: 地図3値の null 判定とローカル保持', () => {
   function create_view(initial: FindKyouQuery) {
     const props = reactive({

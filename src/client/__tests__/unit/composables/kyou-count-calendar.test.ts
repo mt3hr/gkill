@@ -27,13 +27,14 @@ function makeCalendarDom(): HTMLElement {
     return root
 }
 
-function mountCalendar(emits: KyouCountCalendarEmits, root: HTMLElement) {
+function mountCalendar(emits: KyouCountCalendarEmits, root: HTMLElement, overrides: { enable_calendar_view?: boolean, is_active?: boolean } = {}) {
     // 本番の props は Vue のリアクティブオブジェクトなので、
     // watch が追跡できるよう reactive にしておく
     const props = reactive({
         kyous: [] as unknown[],
         for_mi: false,
-        is_active: true,
+        is_active: overrides.is_active ?? true,
+        enable_calendar_view: overrides.enable_calendar_view ?? false,
     }) as unknown as KyouCountCalendarProps
 
     let api: ReturnType<typeof useKyouCountCalendar> | null = null
@@ -143,13 +144,11 @@ describe('useKyouCountCalendar の日付セルハンドラ', () => {
     it('カレンダー表示の間は件数を集計せず、件数表示へ戻したら追いつく', async () => {
         const emits = (() => { }) as unknown as KyouCountCalendarEmits
         const root = makeCalendarDom()
-        const { app, api, props } = mountCalendar(emits, root)
+        const { app, api, props } = mountCalendar(emits, root, { enable_calendar_view: true })
         await nextTick()
 
-        expect(api.display_mode.value, '既定は今までどおり件数表示').toBe('count')
-        api.display_mode.value = 'calendar'
-        await nextTick()
-        expect(api.has_opened_calendar_view.value, '一度開いたらカレンダー表示をマウントしたままにする').toBe(true)
+        expect(api.display_mode.value, '切替を出す画面の既定はカレンダー表示').toBe('calendar')
+        expect(api.has_opened_calendar_view.value, '見えているカレンダー表示はマウントする').toBe(true)
 
         props.kyous.push({ related_time: new Date(2026, 7, 10), id: 'a' } as never)
         await nextTick()
@@ -158,6 +157,34 @@ describe('useKyouCountCalendar の日付セルハンドラ', () => {
         api.display_mode.value = 'count'
         await nextTick()
         expect(api.events.value.length, '件数表示へ戻したら追いつく').toBeGreaterThan(0)
+        app.unmount()
+    })
+
+    // 切替を出さない画面（共有ページ）はカレンダー表示を持たないので、件数表示のまま
+    it('カレンダー表示を使わない画面の既定は件数表示', async () => {
+        const emits = (() => { }) as unknown as KyouCountCalendarEmits
+        const root = makeCalendarDom()
+        const { app, api } = mountCalendar(emits, root, { enable_calendar_view: false })
+        await nextTick()
+        expect(api.display_mode.value).toBe('count')
+        expect(api.has_opened_calendar_view.value).toBe(false)
+        app.unmount()
+    })
+
+    // 既定がカレンダー表示でも、カレンダーの欄を閉じている間はマウントしない（開かない人に取得も描画もさせない）
+    it('既定がカレンダー表示でも、欄が見えるまではカレンダー表示をマウントしない', async () => {
+        const emits = (() => { }) as unknown as KyouCountCalendarEmits
+        const root = makeCalendarDom()
+        const { app, api, props } = mountCalendar(emits, root, { enable_calendar_view: true, is_active: false })
+        await nextTick()
+        expect(api.display_mode.value).toBe('calendar')
+        expect(api.has_opened_calendar_view.value, '欄を閉じている間はマウントしない').toBe(false)
+        ;(props as unknown as { is_active: boolean }).is_active = true
+        await nextTick()
+        expect(api.has_opened_calendar_view.value, '欄を開いたらマウントする').toBe(true)
+        ;(props as unknown as { is_active: boolean }).is_active = false
+        await nextTick()
+        expect(api.has_opened_calendar_view.value, '一度開いたらマウントしたままにする').toBe(true)
         app.unmount()
     })
 

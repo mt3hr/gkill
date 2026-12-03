@@ -2,7 +2,8 @@
     <div>
         <v-row class="pa-0 ma-0">
             <v-col cols="auto" class="pa-0 ma-0">
-                <v-checkbox readonly v-model="use_tag" :label="i18n.global.t('TAG_QUERY_TITLE')" hide-details />
+                <v-checkbox :readonly="!is_use_toggleable" v-model="use_tag" @change="onChangedUseTag"
+                    :label="i18n.global.t('TAG_QUERY_TITLE')" hide-details />
             </v-col>
             <v-spacer />
             <v-col cols="auto" class="pb-0 mb-0 pr-0 pt-2">
@@ -10,7 +11,8 @@
                     i18n.global.t("CLEAR_TITLE") }}</v-btn>
             </v-col>
         </v-row>
-        <v-row class="pa-0 ma-0">
+        <!-- AND / OR の切替も、見出しを外したらツリーと一緒に隠す -->
+        <v-row v-show="use_tag" class="pa-0 ma-0 tag_query_and_or_row">
             <v-col cols="auto" class="pa-0 ma-0">
                 <v-btn v-if="is_and_search" icon="mdi-set-center"
                     @click="is_and_search = !is_and_search; emits('request_update_and_search_tags', is_and_search)" />
@@ -52,6 +54,7 @@ const {
     // Methods used in template
     clicked_items,
     update_check_state,
+    onChangedUseTag,
 
     // Exposed methods
     get_use_tag,

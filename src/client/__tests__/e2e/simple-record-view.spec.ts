@@ -1,15 +1,15 @@
 import { test, expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { checkGkillServer } from './check-server'
 import { loginAsAdmin } from './helpers'
-import { findKyouByText, makeUniqueLabel, submitKftlText, waitForColumnViewReady, waitForKyouByText } from './crud-helpers'
+import { findKyouByText, makeUniqueLabel, openApplicationConfigDialog, submitKftlText, waitForColumnViewReady, waitForKyouByText } from './crud-helpers'
 
 /**
  * 記録ビュー（/simple_record_view。ADR-0423）。
  *
  * rykv の列の機構を使わない別実装なので、rykv 側の spec では何も守られない。
- * 開くと全期間の記録が並ぶこと、サイドバーのワードとタグで絞れること、
- * 「詳細表示」で rykv へ移れることを見る。
+ * 開くと全期間の記録が並ぶこと、サイドバーのワードとタグで絞れること、アプリバーのカレンダーが
+ * カレンダー表示で開くこと、設定画面で詳細表示（rykv）とシンプル表示を行き来できることを見る。
  * 追加した記録の差し込みと古い検索の破棄は単体テスト（simple-record-view.test.ts）が見る。
  */
 
@@ -24,13 +24,37 @@ async function openSimpleRecordView(page: Page): Promise<void> {
   await waitForColumnViewReady(page)
 }
 
+/**
+ * サイドバーの節の見出し（キーワード・記録分類・タグ）のチェックを付ける。見出しは既定で3つとも外れていて、
+ * 外れている節は入力欄・ツリーが隠れ、絞り込みにも効かない。check() は付いていれば何もしない
+ */
+async function enableSection(page: Page, section: 'keywords' | 'rep_types' | 'tags'): Promise<void> {
+  const checkbox = page.locator(`.simple_record_view_use_${section} input`)
+  await checkbox.check()
+  await expect(checkbox).toBeChecked()
+  await waitForColumnViewReady(page)
+}
+
 async function searchByKeywords(page: Page, keywords: string): Promise<void> {
+  await enableSection(page, 'keywords')
   const input = page.locator('.simple_record_view_keywords input')
   await expect(input, 'ワード欄が出ない（PC の幅ではサイドバーが開いた状態で始まる）').toBeVisible({ timeout: 30000 })
   await input.fill(keywords)
   await expect(input).toHaveValue(keywords)
+  // ワード欄は rykv と同じく change で確定する（Enter で change が出る）
   await input.press('Enter')
   await waitForColumnViewReady(page)
+}
+
+/** 詳細の設定画面の「表示」を選んで適用し、適用後の読み込み（再読み込みか既定の画面への移動）が終わるまで待つ */
+async function applyDisplayMode(page: Page, dialog: Locator, label: 'シンプル表示' | '詳細表示'): Promise<void> {
+  await dialog.locator('.application_config_display_mode').click()
+  await page.locator('.v-overlay--active .v-list-item').filter({ hasText: label }).first().click()
+  const saved = page.waitForResponse((res) => res.url().includes('/api/update_application_config'), { timeout: 30000 })
+  const reloaded = page.waitForEvent('load', { timeout: 30000 })
+  await dialog.locator('button').filter({ hasText: /^\s*適用\s*$/ }).first().click()
+  await saved
+  await reloaded
 }
 
 test.describe('記録ビュー', () => {
@@ -62,9 +86,11 @@ test.describe('記録ビュー', () => {
     await submitKftlText(page, plainLabel)
 
     await openSimpleRecordView(page)
-    // 何も選んでいなければ絞らない
+    // 見出しの「タグ」が外れているうちは絞らない
     await waitForKyouByText(page, taggedLabel)
     await waitForKyouByText(page, plainLabel)
+
+    await enableSection(page, 'tags')
 
     const tagInTree = page.locator('.simple_record_view_taglist').getByText(tagName, { exact: true }).first()
     await expect(tagInTree, 'サイドバーのタグツリーに作ったタグが出ない').toBeVisible({ timeout: 30000 })
@@ -75,9 +101,42 @@ test.describe('記録ビュー', () => {
     await expect(findKyouByText(page, plainLabel), 'タグで絞っても、タグの無い記録が残っている').toHaveCount(0)
   })
 
-  test('「詳細表示」でライフログビューへ移る', async ({ page }) => {
+  test('アプリバーのカレンダーは、カレンダー表示で開く', async ({ page }) => {
     await openSimpleRecordView(page)
-    await page.locator('.simple_record_view_detail_button').click()
-    await expect(page).toHaveURL(/\/rykv/, { timeout: 30000 })
+    const calendarButton = page.locator('.simple_record_view_calendar_button')
+    await expect(calendarButton).toBeEnabled({ timeout: 30000 })
+    await calendarButton.click()
+    const calendarArea = page.locator('.simple_record_view_calendar_area')
+    await expect(calendarArea, 'カレンダーの欄が開かない').toBeVisible({ timeout: 30000 })
+    // 「件数 / カレンダー」の切替はカレンダーが選ばれた状態で始まる（kyou-count-calendar.vue）
+    const selected = calendarArea.locator('.kyou_count_calendar_mode_row .v-btn--active')
+    await expect(selected, '既定がカレンダー表示になっていない').toHaveText(/カレンダー/, { timeout: 15000 })
+    await expect(calendarArea.locator('.kyou_count_calendar_counts'), 'カレンダー表示なのに件数の格子が見えている').toBeHidden()
+  })
+
+  // 既定の画面は利用者ごとの設定で、ほかの spec と共有している。最後に rykv（詳細表示）へ戻して終える
+  test('設定画面で、シンプル表示と詳細表示を行き来できる', async ({ page }) => {
+    // 新しいアカウント（E2E の利用者も）はシンプル表示で始まり、表示を変えずに「適用」すると今の画面を読み直すだけ。
+    // 始まりの表示を揃えるため、先に詳細表示にしておく（ここでは移り先を見ない。前の試行で詳細表示のこともある）
+    const detailDialog = await openApplicationConfigDialog(page)
+    await applyDisplayMode(page, detailDialog, '詳細表示')
+
+    // 詳細の設定画面の「表示」でシンプル表示にして適用すると、記録ビューへ移る
+    const dialog = await openApplicationConfigDialog(page)
+    await applyDisplayMode(page, dialog, 'シンプル表示')
+    await expect(page, 'シンプル表示にしても記録ビューへ移らない').toHaveURL(/\/simple_record_view/, { timeout: 30000 })
+    await waitForColumnViewReady(page)
+
+    // シンプルの設定画面にはログアウトが無く、「詳細表示に切り替える」で rykv へ移る
+    const settingsButton = page.locator('button:has(.mdi-cog)').first()
+    await expect(settingsButton).toBeEnabled({ timeout: 30000 })
+    await settingsButton.click()
+    const simpleDialog = page.locator('.gkill-floating-dialog').last()
+    await expect(simpleDialog.locator('.simple_application_config_view'), 'シンプルの設定画面が開かない').toBeVisible({ timeout: 30000 })
+    await expect(simpleDialog.locator('button').filter({ hasText: 'ログアウト' }), 'シンプルの設定画面にログアウトがある').toHaveCount(0)
+    const switched = page.waitForResponse((res) => res.url().includes('/api/update_application_config'), { timeout: 30000 })
+    await simpleDialog.locator('.simple_application_config_switch_to_detail_view').click()
+    await switched
+    await expect(page, '詳細表示に切り替えても rykv へ移らない').toHaveURL(/\/rykv/, { timeout: 30000 })
   })
 })

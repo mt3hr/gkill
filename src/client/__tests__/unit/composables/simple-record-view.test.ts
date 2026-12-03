@@ -29,6 +29,14 @@ vi.mock('@/router', () => ({
 vi.mock('@/classes/use-dialog-history-stack', () => ({
     reset_dialog_history: vi.fn().mockResolvedValue(undefined),
 }))
+// 「検索」の長押し（キャッシュを更新して検索）で SW キャッシュを消す。呼ばれ方だけ見る
+vi.mock('@/classes/delete-gkill-cache', () => ({
+    default: vi.fn().mockResolvedValue(undefined),
+    delete_gkill_kyou_caches: vi.fn().mockResolvedValue(undefined),
+    delete_gkill_config_cache: vi.fn().mockResolvedValue(undefined),
+    delete_gkill_all_tag_names_cache: vi.fn().mockResolvedValue(undefined),
+    delete_gkill_attached_datas_cache: vi.fn().mockResolvedValue(undefined),
+}))
 vi.mock('@/classes/use-scoped-enter-for-kftl', () => ({ useScopedEnterForKFTL: vi.fn() }))
 vi.mock('@/classes/use-scoped-ctrl-v-for-clipboard', () => ({ useScopedCtrlVForClipboard: vi.fn() }))
 // 引き直しの手順そのものは kyou-reload.test.ts が見る。ここでは呼ばれ方だけ見る
@@ -43,7 +51,8 @@ import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 import router from '@/router'
 import { useSimpleRecordView } from '@/classes/use-simple-record-view'
 import { useSimpleRecordViewQuerySidebar } from '@/classes/use-simple-record-view-query-sidebar'
-import { build_simple_record_view_query } from '@/classes/simple-record-view-query'
+import { build_simple_record_view_query, type SimpleRecordViewCondition } from '@/classes/simple-record-view-query'
+import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import { GkillAPI } from '@/classes/api/gkill-api'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { TagStructElementData } from '@/classes/datas/config/tag-struct-element-data'
@@ -57,6 +66,19 @@ import type { SimpleRecordViewQuerySidebarProps } from '@/pages/views/simple-rec
 import type { SimpleRecordViewQuerySidebarEmits } from '@/pages/views/simple-record-view-query-sidebar-emits'
 
 const refresh_kyou_mock = vi.mocked(refresh_kyou)
+
+/**
+ * 条件組み立ての検査用: 見出しは3つとも付けた状態（ワードなし・タグなし・記録分類は設定の初期チェックのまま）に、
+ * 見たいところだけ上書きする。サイドバーの既定（見出しは3つとも外れている）は sidebar_condition() で書く
+ */
+function cond(overrides: Partial<SimpleRecordViewCondition> = {}): SimpleRecordViewCondition {
+    return { tags: [], keywords: '', rep_types: null, use_keywords: true, use_rep_types: true, use_tags: true, ...overrides }
+}
+
+/** サイドバーが上げる条件の既定（見出しは3つとも外れ、ツリーは設定の初期チェック）に、見たいところだけ上書きする */
+function sidebar_condition(overrides: Partial<SimpleRecordViewCondition> = {}): SimpleRecordViewCondition {
+    return { tags: ['TagA'], keywords: '', rep_types: ['Kmemo'], use_keywords: false, use_rep_types: false, use_tags: false, ...overrides }
+}
 
 function tag_node(tag_name: string, options?: { check_when_inited?: boolean, is_force_hide?: boolean }): TagStructElementData {
     const node = new TagStructElementData()
@@ -75,14 +97,18 @@ function make_application_config(options?: { rykv_default_period?: number }): Ap
     application_config.rykv_default_period = options?.rykv_default_period ?? -1
     const root = tag_node('__root__')
     root.is_dir = true
-    // 初期チェックのタグがあっても、記録ビューはそれで絞らない
+    // TagA は初期チェックのタグ。記録ビューのタグのツリーもここから始まる（見出しを付けるまでは絞らない）
     root.children = [tag_node('TagA', { check_when_inited: true }), tag_node('TagB'), tag_node('TagHidden', { is_force_hide: true })]
     application_config.tag_struct = root
     // 保管場所は rykv の既定と同じく設定のツリーから選ぶ（種類 × 端末）。ツリーが無いと reps が
     // コンストラクタ既定の []（=0件指定）のままになり、局所挿入の検査が「差し込まない」側を素通りする
     application_config.rep_type_struct = {
         key: '__root__', is_dir: true,
-        children: [{ key: 'Kmemo', rep_type_name: 'Kmemo', check_when_inited: true, is_dir: false, children: null }],
+        children: [
+            { key: 'Kmemo', rep_type_name: 'Kmemo', check_when_inited: true, is_dir: false, children: null },
+            // 初期チェックしない記録分類。記録分類を選び直したときだけ引く
+            { key: 'Mi', rep_type_name: 'Mi', check_when_inited: false, is_dir: false, children: null },
+        ],
     } as unknown as ApplicationConfig['rep_type_struct']
     application_config.device_struct = {
         key: '__root__', is_dir: true,
@@ -90,13 +116,17 @@ function make_application_config(options?: { rykv_default_period?: number }): Ap
     } as unknown as ApplicationConfig['device_struct']
     application_config.rep_struct = {
         key: '__root__', is_dir: true,
-        children: [{ key: TEST_REP_NAME, rep_name: TEST_REP_NAME, ignore_check_rep_rykv: false, is_checked: false, is_dir: false, children: null }],
+        children: [
+            { key: TEST_REP_NAME, rep_name: TEST_REP_NAME, ignore_check_rep_rykv: false, is_checked: false, is_dir: false, children: null },
+            { key: TEST_MI_REP_NAME, rep_name: TEST_MI_REP_NAME, ignore_check_rep_rykv: false, is_checked: false, is_dir: false, children: null },
+        ],
     } as unknown as ApplicationConfig['rep_struct']
     return application_config
 }
 
 // テスト用の合成値（種類_端末_日付の形）
 const TEST_REP_NAME = 'Kmemo_TestPC_20240101'
+const TEST_MI_REP_NAME = 'Mi_TestPC_20240101'
 
 /** Kyou の実クラスは通信を伴うので、この画面が触るフィールドだけの構造フェイクを使う */
 function make_kyou(id: string): Kyou {
@@ -190,7 +220,7 @@ afterEach(() => {
 
 describe('build_simple_record_view_query', () => {
     test('タグを選んでいなければ絞らない（null）。初期チェックのタグがあっても列挙しない', () => {
-        const query = build_simple_record_view_query(make_application_config(), { tags: [], keywords: '' }, 'query-1')
+        const query = build_simple_record_view_query(make_application_config(), cond(), 'query-1')
         expect(query.tags).toBeNull()
         expect(query.query_id).toBe('query-1')
         // 保管場所は rykv の既定と同じく設定から選ぶ（隠した保管場所は記録ビューでも出さない）
@@ -198,31 +228,73 @@ describe('build_simple_record_view_query', () => {
     })
 
     test('選んだタグはどれかを含む（OR）で絞る', () => {
-        const query = build_simple_record_view_query(make_application_config(), { tags: ['TagB'], keywords: '' }, 'query-1')
+        const query = build_simple_record_view_query(make_application_config(), cond({ tags: ['TagB'] }), 'query-1')
         expect(query.tags).toEqual(['TagB'])
         expect(query.tags_and).toBe(false)
     })
 
     test('既定の期間の設定があっても期間は外す（全期間）', () => {
-        const query = build_simple_record_view_query(make_application_config({ rykv_default_period: 7 }), { tags: [], keywords: '' }, 'query-1')
+        const query = build_simple_record_view_query(make_application_config({ rykv_default_period: 7 }), cond(), 'query-1')
         expect(query.calendar_start_time).toBeNull()
         expect(query.calendar_end_time).toBeNull()
     })
 
     test('強制的に隠すタグは効かせる', () => {
-        const query = build_simple_record_view_query(make_application_config(), { tags: [], keywords: '' }, 'query-1')
+        const query = build_simple_record_view_query(make_application_config(), cond(), 'query-1')
         expect(query.hide_tags).toEqual(['TagHidden'])
     })
 
     test('ワードは空白区切りで全部を含む。- の語は除外する。空なら絞らない', () => {
-        const query = build_simple_record_view_query(make_application_config(), { tags: [], keywords: ' 散歩　写真 -雨 ' }, 'query-1')
+        const query = build_simple_record_view_query(make_application_config(), cond({ keywords: ' 散歩　写真 -雨 ' }), 'query-1')
         expect(query.words).toEqual(['散歩', '写真'])
         expect(query.not_words).toEqual(['雨'])
         expect(query.words_and).toBe(true)
 
-        const empty = build_simple_record_view_query(make_application_config(), { tags: [], keywords: '   ' }, 'query-1')
+        const empty = build_simple_record_view_query(make_application_config(), cond({ keywords: '   ' }), 'query-1')
         expect(empty.words).toBeNull()
         expect(empty.not_words).toBeNull()
+    })
+
+    test('記録分類を選んでいれば、保管場所をその分類で選び直す（null なら設定の初期チェックのまま）', () => {
+        const by_default = build_simple_record_view_query(make_application_config(), cond(), 'query-1')
+        expect(by_default.reps).toEqual([TEST_REP_NAME])
+
+        const mi_only = build_simple_record_view_query(make_application_config(), cond({ rep_types: ['Mi'] }), 'query-1')
+        expect(mi_only.rep_types_in_sidebar).toEqual(['Mi'])
+        expect(mi_only.reps).toEqual([TEST_MI_REP_NAME])
+
+        const both = build_simple_record_view_query(make_application_config(), cond({ rep_types: ['Kmemo', 'Mi'] }), 'query-1')
+        expect(both.reps).toEqual([TEST_REP_NAME, TEST_MI_REP_NAME])
+    })
+
+    test('記録分類を全部外すと保管場所が0個になる（rykv と同じく0件）', () => {
+        const query = build_simple_record_view_query(make_application_config(), cond({ rep_types: [] }), 'query-1')
+        expect(query.reps).toEqual([])
+    })
+
+    test('見出しの「記録分類」を外すと分類では絞らない（全部の分類）。選んでいた分類は条件に入れない', () => {
+        const query = build_simple_record_view_query(make_application_config(), cond({ rep_types: ['Kmemo'], use_rep_types: false }), 'query-1')
+        expect(query.reps).toEqual([TEST_REP_NAME, TEST_MI_REP_NAME])
+    })
+
+    test('見出しの「記録分類」を外しても、「rykv で除外」した保管場所は出さない（reps を null にしない）', () => {
+        const application_config = make_application_config()
+        const mi_rep = application_config.rep_struct.children![1]
+        mi_rep.ignore_check_rep_rykv = true
+        const query = build_simple_record_view_query(application_config, cond({ use_rep_types: false }), 'query-1')
+        expect(query.reps).toEqual([TEST_REP_NAME])
+    })
+
+    test('見出しの「キーワード」を外すと、ワードを入れていても絞らない（null）', () => {
+        const query = build_simple_record_view_query(make_application_config(), cond({ keywords: '散歩', use_keywords: false }), 'query-1')
+        expect(query.words).toBeNull()
+        expect(query.not_words).toBeNull()
+    })
+
+    test('見出しの「タグ」を外すと、タグを選んでいても絞らない（null）。強制的に隠すタグは効いたまま', () => {
+        const query = build_simple_record_view_query(make_application_config(), cond({ tags: ['TagB'], use_tags: false }), 'query-1')
+        expect(query.tags).toBeNull()
+        expect(query.hide_tags).toEqual(['TagHidden'])
     })
 })
 
@@ -248,9 +320,9 @@ describe('useSimpleRecordView', () => {
         const { view } = mount_view({ api: api })
         await flush()
 
-        view.onRequestedSearch({ tags: ['TagA'], keywords: '' })
+        view.onRequestedSearch(cond({ tags: ['TagA'] }), false)
         await flush()
-        view.onRequestedSearch({ tags: ['TagB'], keywords: '' })
+        view.onRequestedSearch(cond({ tags: ['TagB'] }), false)
         await flush()
 
         second.resolve({ kyous: [make_kyou('second')], messages: [], errors: [] })
@@ -267,7 +339,7 @@ describe('useSimpleRecordView', () => {
         const { view } = mount_view()
         await flush()
         const query_id = view.querys.value[0].query_id
-        view.onRequestedSearch({ tags: ['TagB'], keywords: 'abc' })
+        view.onRequestedSearch(cond({ tags: ['TagB'], keywords: 'abc' }), false)
         await flush()
         expect(view.querys.value[0].query_id).toBe(query_id)
     })
@@ -275,7 +347,7 @@ describe('useSimpleRecordView', () => {
     test('ワードで絞っているときに記録を足すと、判定できないので引き直す', async () => {
         const { view, api, emitted } = mount_view()
         await flush()
-        view.onRequestedSearch({ tags: [], keywords: '散歩' })
+        view.onRequestedSearch(cond({ keywords: '散歩' }), false)
         await flush()
         const calls_before = api.get_kyous.mock.calls.length
 
@@ -314,11 +386,31 @@ describe('useSimpleRecordView', () => {
         expect(list.map(kyou => kyou.id)).toEqual(['b'])
     })
 
-    test('詳細表示は rykv を開くだけ（条件は引き継がない）', async () => {
+    test('「検索」の長押しは、SW キャッシュを消してキャッシュを更新する検索にする', async () => {
+        const { view, api } = mount_view()
+        await flush()
+        vi.mocked(delete_gkill_kyou_cache).mockClear()
+
+        view.onRequestedSearch(cond(), true)
+        await flush()
+        const last_query = api.get_kyous.mock.calls[api.get_kyous.mock.calls.length - 1][0].query
+        expect(last_query.update_cache).toBe(true)
+        expect(delete_gkill_kyou_cache).toHaveBeenCalledWith(null)
+
+        view.onRequestedSearch(cond(), false)
+        await flush()
+        const next_query = api.get_kyous.mock.calls[api.get_kyous.mock.calls.length - 1][0].query
+        expect(next_query.update_cache, '普通の検索ではキャッシュを更新しない').toBe(false)
+    })
+
+    test('カレンダーは閉じた状態から始まり、アプリバーのボタンで開閉する', async () => {
         const { view } = mount_view()
         await flush()
-        await view.open_detail_view()
-        expect(router.replace).toHaveBeenCalledWith('/rykv?loaded=true')
+        expect(view.is_show_kyou_count_calendar.value).toBe(false)
+        await view.toggle_kyou_count_calendar()
+        expect(view.is_show_kyou_count_calendar.value).toBe(true)
+        await view.toggle_kyou_count_calendar()
+        expect(view.is_show_kyou_count_calendar.value).toBe(false)
     })
 })
 
@@ -357,33 +449,112 @@ describe('useSimpleRecordViewQuerySidebar', () => {
         app.mount(document.createElement('div'))
         mounted_apps.push(app)
         const view = sidebar!
-        view.foldable_struct.value = {
+        view.foldable_struct_tags.value = {
             update_check: () => { },
             get_selected_items: () => selected_items(view.cloned_application_config.value.tag_struct),
+        }
+        view.foldable_struct_rep_types.value = {
+            update_check: () => { },
+            get_selected_items: () => selected_items(view.cloned_application_config.value.rep_type_struct),
         }
         return { sidebar: view, emitted: emitted }
     }
 
-    test('設定の「初期チェック」があっても、タグは初期チェックしない', () => {
+    function searches_of(emitted: Array<{ event: string, args: Array<unknown> }>) {
+        return emitted.filter(e => e.event === 'requested_search')
+    }
+
+    test('見出しの「キーワード」「記録分類」「タグ」は3つとも外れて始まる。ツリーは設定の初期チェックから始める', () => {
         const { sidebar } = mount_sidebar()
-        expect(selected_items(sidebar.cloned_application_config.value.tag_struct)).toEqual([])
-        expect(sidebar.current_condition()).toEqual({ tags: [], keywords: '' })
+        expect(sidebar.use_keywords.value).toBe(false)
+        expect(sidebar.use_rep_types.value).toBe(false)
+        expect(sidebar.use_tags.value).toBe(false)
+        expect(selected_items(sidebar.cloned_application_config.value.tag_struct)).toEqual(['TagA'])
+        expect(selected_items(sidebar.cloned_application_config.value.rep_type_struct)).toEqual(['Kmemo'])
+        expect(sidebar.current_condition()).toEqual(sidebar_condition())
+    })
+
+    test('見出しを付け外しすると、条件として上げる', () => {
+        const { sidebar, emitted } = mount_sidebar()
+        sidebar.use_keywords.value = true
+        sidebar.onChangedUseKeywords()
+        sidebar.use_rep_types.value = true
+        sidebar.onChangedUseRepTypes()
+        sidebar.use_tags.value = true
+        sidebar.onChangedUseTags()
+        const searches = searches_of(emitted)
+        expect(searches).toHaveLength(3)
+        expect(searches[2].args[0]).toEqual(sidebar_condition({ use_keywords: true, use_rep_types: true, use_tags: true }))
     })
 
     test('タグの名前を押すとそのタグだけを選び、条件として上げる', () => {
         const { sidebar, emitted } = mount_sidebar()
-        sidebar.onClickedItems(new MouseEvent('click'), ['TagB'], CheckState.checked)
-        const searches = emitted.filter(e => e.event === 'requested_search')
+        sidebar.use_tags.value = true
+        sidebar.onClickedTags(new MouseEvent('click'), ['TagB'], CheckState.checked)
+        const searches = searches_of(emitted)
         expect(searches.length).toBe(1)
-        expect(searches[0].args[0]).toEqual({ tags: ['TagB'], keywords: '' })
+        expect(searches[0].args).toEqual([sidebar_condition({ tags: ['TagB'], use_tags: true }), false])
     })
 
-    test('クリアでタグもワードも外し、絞らない条件を上げる', () => {
+    test('記録分類のチェックを付け外しすると、条件として上げる。「クリア」で初期チェックへ戻し、見出しを外す', () => {
         const { sidebar, emitted } = mount_sidebar()
-        sidebar.onClickedItems(new MouseEvent('click'), ['TagB'], CheckState.checked)
+        sidebar.use_rep_types.value = true
+        sidebar.onRequestedUpdateRepTypeCheckState(['Mi'], CheckState.checked)
+        expect(searches_of(emitted)[0].args[0]).toEqual(sidebar_condition({ rep_types: ['Kmemo', 'Mi'], use_rep_types: true }))
+
+        sidebar.onClickedRepTypes(new MouseEvent('click'), ['Mi'], CheckState.checked)
+        expect(searches_of(emitted)[1].args[0]).toEqual(sidebar_condition({ rep_types: ['Mi'], use_rep_types: true }))
+
+        sidebar.onClearRepTypes()
+        expect(selected_items(sidebar.cloned_application_config.value.rep_type_struct)).toEqual(['Kmemo'])
+        expect(searches_of(emitted)[2].args[0]).toEqual(sidebar_condition())
+    })
+
+    test('タグの「クリア」は、タグ構造の初期チェックへ戻し、見出しを外す', () => {
+        const { sidebar, emitted } = mount_sidebar()
+        sidebar.use_tags.value = true
+        sidebar.onClickedTags(new MouseEvent('click'), ['TagB'], CheckState.checked)
+        sidebar.onClearTags()
+        expect(selected_items(sidebar.cloned_application_config.value.tag_struct)).toEqual(['TagA'])
+        const searches = searches_of(emitted)
+        expect(searches[searches.length - 1].args[0]).toEqual(sidebar_condition())
+    })
+
+    test('同じ選び方のままなら検索し直さない', () => {
+        const { sidebar, emitted } = mount_sidebar()
+        sidebar.onRequestedUpdateRepTypeCheckState(['Kmemo'], CheckState.checked)
+        expect(searches_of(emitted)).toHaveLength(0)
+    })
+
+    test('「検索」の長押しはキャッシュを更新する検索として上げる', () => {
+        const { sidebar, emitted } = mount_sidebar()
+        sidebar.onRequestedSearch()
+        sidebar.onRequestedSearchWithUpdateCache()
+        expect(searches_of(emitted).map(e => e.args[1])).toEqual([false, true])
+    })
+
+    test('下端の「クリア」でワード・記録分類・タグを全部最初の状態へ戻し、見出しを3つとも外す', () => {
+        const { sidebar, emitted } = mount_sidebar()
+        sidebar.use_keywords.value = true
+        sidebar.use_rep_types.value = true
+        sidebar.use_tags.value = true
+        sidebar.onClickedTags(new MouseEvent('click'), ['TagB'], CheckState.checked)
+        sidebar.onClickedRepTypes(new MouseEvent('click'), ['Mi'], CheckState.checked)
         sidebar.keywords.value = '散歩'
         sidebar.clear_condition()
-        const searches = emitted.filter(e => e.event === 'requested_search')
-        expect(searches[searches.length - 1].args[0]).toEqual({ tags: [], keywords: '' })
+        const searches = searches_of(emitted)
+        expect(searches[searches.length - 1].args[0]).toEqual(sidebar_condition())
+        expect(selected_items(sidebar.cloned_application_config.value.tag_struct)).toEqual(['TagA'])
+    })
+
+    test('ワードの節の「クリア」はワードだけを空にし、見出しを外す', () => {
+        const { sidebar, emitted } = mount_sidebar()
+        sidebar.use_tags.value = true
+        sidebar.onClickedTags(new MouseEvent('click'), ['TagB'], CheckState.checked)
+        sidebar.use_keywords.value = true
+        sidebar.keywords.value = '散歩'
+        sidebar.onClearKeywords()
+        const searches = searches_of(emitted)
+        expect(searches[searches.length - 1].args[0]).toEqual(sidebar_condition({ tags: ['TagB'], use_tags: true }))
     })
 })

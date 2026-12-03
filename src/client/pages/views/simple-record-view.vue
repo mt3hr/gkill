@@ -1,7 +1,7 @@
 <template>
     <!-- 記録ビュー。**rykv の列の機構（rykv-columns-view）を使わない別実装**（ADR-0423）。
-         1列の一覧・タグとワードだけのサイドバー・記録を足すボタン・詳細表示（rykv）へ移るボタンだけを持つ。
-         画面切替メニューは持たない（入口は設定の「既定の画面」だけ）。ポートにも載せない。
+         1列の一覧・ワードと記録分類とタグだけのサイドバー・カレンダー・記録を足すボタンだけを持つ。
+         画面切替メニューは持たない（詳細表示との行き来は設定画面だけ）。ポートにも載せない。
          data-gkill-view-ready は E2E の準備完了待ちが見る。真偽値をそのまま bind すると
          false で属性ごと消えるので、文字列にして渡す -->
     <div class="simple_record_view_wrap" ref="simple_record_view_root"
@@ -15,14 +15,13 @@
             <!-- v-toolbar-title は自分で残りの幅へ伸びる（flex: 1）。v-spacer を並べると幅を半分ずつ分け合い、
                  スマホの幅で画面名が切れる -->
             <v-toolbar-title>{{ i18n.global.t('SIMPLE_RECORD_VIEW_APP_NAME') }}</v-toolbar-title>
-            <v-tooltip :text="i18n.global.t('SIMPLE_RECORD_VIEW_DETAIL_VIEW_TOOLTIP')">
+            <!-- rykv のアプリバーの切替のうちカレンダーだけ（詳細・集計・地図は持たない）。
+                 詳細表示（rykv）への導線はここに置かず、設定画面（シンプル）に置く -->
+            <v-tooltip :text="i18n.global.t('TOOLTIP_TOGGLE_CALENDAR')">
                 <template v-slot:activator="{ props: tooltip_props }">
-                    <!-- スマホの幅では文字を出すと画面名が切れるので、アイコンだけにする -->
-                    <v-btn v-if="drawer_mode_is_mobile" v-bind="tooltip_props" icon="mdi-view-column"
-                        class="simple_record_view_detail_button" @click="open_detail_view()" />
-                    <v-btn v-else v-bind="tooltip_props" variant="text" prepend-icon="mdi-view-column"
-                        class="simple_record_view_detail_button" @click="open_detail_view()">
-                        {{ i18n.global.t('SIMPLE_RECORD_VIEW_DETAIL_VIEW_TITLE') }}
+                    <v-btn v-bind="tooltip_props" icon class="simple_record_view_calendar_button"
+                        :disabled="!inited" @click="toggle_kyou_count_calendar()">
+                        <v-icon>mdi-calendar</v-icon>
                     </v-btn>
                 </template>
             </v-tooltip>
@@ -61,16 +60,41 @@
                     <v-progress-circular v-else indeterminate color="primary" />
                 </v-overlay>
             </div>
-            <div class="simple_record_view_list_wrap">
-                <KyouListView :query="querys[0]" :matched_kyous="match_kyous_list[0]" :is_focused_list="true"
-                    :list_height="list_height" :kyou_height="180" :width="list_width"
-                    :show_footer="true" :show_checkbox="false" :closable="false" :is_readonly_mi_check="false"
-                    :enable_context_menu="true" :enable_dialog="true" :show_content_only="false"
-                    :show_timeis_playing_end_button="true" :is_show_doc_image_toggle_button="false"
-                    :is_show_arrow_button="true" :force_show_latest_kyou_info="true" :show_rep_name="false"
-                    :application_config="application_config" :gkill_api="gkill_api"
-                    v-on="simpleRecordViewHandlers" @requested_search="search()"
-                    ref="kyou_list_view" />
+            <!-- 一覧とカレンダーを横に並べる（rykv の列の表と同じ並べ方）。スマホの幅では1枚ずつ横に送る -->
+            <div class="simple_record_view_scroll" :class="drawer_mode_is_mobile ? 'scroll_snap_container' : ''">
+                <table class="simple_record_view_table">
+                    <tbody>
+                        <tr>
+                            <td valign="top" :class="drawer_mode_is_mobile ? 'scroll_snap_area' : ''">
+                                <KyouListView :query="querys[0]" :matched_kyous="match_kyous_list[0]"
+                                    :is_focused_list="true" :list_height="list_height" :kyou_height="180"
+                                    :width="list_width" :show_footer="true" :show_checkbox="false" :closable="false"
+                                    :is_readonly_mi_check="false" :enable_context_menu="true" :enable_dialog="true"
+                                    :show_content_only="false" :show_timeis_playing_end_button="true"
+                                    :is_show_doc_image_toggle_button="false" :is_show_arrow_button="true"
+                                    :force_show_latest_kyou_info="true" :show_rep_name="false"
+                                    :application_config="application_config" :gkill_api="gkill_api"
+                                    v-on="simpleRecordViewHandlers" @requested_search="search()"
+                                    ref="kyou_list_view" />
+                            </td>
+                            <!-- rykv と同じく v-show で隠す（閉じても月の位置を覚えておく）。中身の取得と描画は
+                                 is_active が立つまで走らない -->
+                            <td valign="top" v-show="is_show_kyou_count_calendar"
+                                class="simple_record_view_calendar_area"
+                                :class="drawer_mode_is_mobile ? 'scroll_snap_area' : ''"
+                                ref="kyou_count_calendar_area">
+                                <KyouCountCalendar :application_config="application_config" :gkill_api="gkill_api"
+                                    :kyous="match_kyous_list[0]" :for_mi="false"
+                                    :is_active="is_show_kyou_count_calendar" :enable_calendar_view="true"
+                                    :app_content_height="app_content_height" :app_content_width="app_content_width"
+                                    @requested_focus_time="(date: Date) => onCalendarRequestedFocusTime(date)"
+                                    @requested_scroll_to_kyou="(kyou: Kyou) => onCalendarRequestedScrollToKyou(kyou)"
+                                    @requested_open_rykv_dialog="(kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload) => open_rykv_dialog(kind, kyou, payload)"
+                                    @received_errors="(errors: GkillError[]) => emits('received_errors', errors)" />
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
             <v-avatar :style="floating_action_button_style()" color="primary" class="position-fixed">
                 <v-menu transition="slide-x-transition">
@@ -160,6 +184,8 @@ import { Kyou } from '@/classes/datas/kyou'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import KyouListView from './kyou-list-view.vue'
+import KyouCountCalendar from './kyou-count-calendar.vue'
+import type { RykvDialogKind, RykvDialogPayload } from './rykv-dialog-kind'
 import RykvDialogHost from './rykv-dialog-host.vue'
 import KFTLDialogHost from './kftl-dialog-host.vue'
 import SimpleRecordViewQuerySidebar from './simple-record-view-query-sidebar.vue'
@@ -195,6 +221,7 @@ const {
     upload_file_dialog,
     save_clipboard_to_file_dialog,
     help_dialog,
+    kyou_count_calendar_area,
 
     // State
     querys,
@@ -203,6 +230,7 @@ const {
     is_loading,
     inited,
     drawer,
+    is_show_kyou_count_calendar,
 
     // Computed
     drawer_mode_is_mobile,
@@ -216,7 +244,10 @@ const {
 
     // Template event handlers
     onRequestedSearch,
-    open_detail_view,
+    toggle_kyou_count_calendar,
+    onCalendarRequestedFocusTime,
+    onCalendarRequestedScrollToKyou,
+    open_rykv_dialog,
     toggle_drawer,
     onSavedKyouByKftl,
 
@@ -252,8 +283,28 @@ const {
     overflow-x: hidden;
 }
 
-.simple_record_view_list_wrap {
+.simple_record_view_scroll {
     display: flex;
-    justify-content: center;
+    /* はみ出したとき（カレンダーを開いた狭い PC 幅）に左端が切れないよう safe を付ける */
+    justify-content: safe center;
+    overflow-x: auto;
+}
+
+.simple_record_view_table {
+    border-collapse: collapse;
+}
+
+.simple_record_view_calendar_area {
+    background-color: rgb(var(--v-theme-background));
+}
+
+.scroll_snap_container {
+    scroll-snap-type: x proximity;
+    justify-content: flex-start;
+    width: 100%;
+}
+
+.scroll_snap_area {
+    scroll-snap-align: start;
 }
 </style>

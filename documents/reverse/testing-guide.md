@@ -13,13 +13,13 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
 | Go バックエンド | 1622 | 247 | Go `testing` |
-| フロントエンド ユニット | 2365 | 208 | Vitest |
-| フロントエンド E2E | 269 | 53（+auth.setup.ts） | Playwright |
+| フロントエンド ユニット | 2395 | 209 | Vitest |
+| フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1188 | 45 | Go `testing` |
 | ツール | 128 | 5 | Vitest |
 | Android | 34 | 2 | JUnit 4 |
 | Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **5,852** | **580** | |
+| **合計** | **5,883** | **581** | |
 
 数え直すコマンド:
 
@@ -338,7 +338,7 @@ src/client/__tests__/
 │   ├── datas/                         ← データモデル（35ファイル）
 │   ├── dnote/                         ← D-note モジュール（10ファイル、trend-aggregator / correlation-graph-editor-view / dnote-item-table-columns（列の追加・削除、ダブルクリックの閲覧 / 編集の分岐、並べ替えの挿入位置）含む）
 │   ├── kftl/                          ← KFTL 行分類器（8ファイル。kftl-line-labels 含む）
-│   ├── composables/                   ← Vue Composable（78ファイル。add-views / edit-views /
+│   ├── composables/                   ← Vue Composable（79ファイル。add-views / edit-views /
 │   │                                     tx-bundle-views / shared-mi-view-dialog / context-menus / page-composables /
 │   │                                     query-composables / idf-kyou-view / re-kyou-view /
 │   │                                     mi-re-kyou-view / kyou-view / kyou-count-calendar /
@@ -374,7 +374,7 @@ src/client/__tests__/
 ### 3.3 フロントエンド E2E（`src/client/__tests__/e2e/`）
 
 コンポーネントを持つ13ルートすべてを Playwright で検証し、CRUD 操作フローもカバーします
-（53 specファイル + auth.setup.ts、269テスト宣言）。各テストでは以下を共通チェックします：
+（53 specファイル + auth.setup.ts、270テスト宣言）。各テストでは以下を共通チェックします：
 
 - **JS エラー検出**: ページ遷移時にコンソールエラーがないことを検証
 - **インタラクティブ操作**: ボタンクリック、フォーム入力、ダイアログ開閉

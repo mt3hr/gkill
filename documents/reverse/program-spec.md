@@ -619,8 +619,8 @@ Kyou の削除は Kyou 単体の論理削除ではなく連鎖削除です。処
 | 種別 | 数 | 配置 |
 |---|---|---|
 | ページ | 16 | `pages/*.vue` |
-| ビュー | 217 | `pages/views/*.vue` |
-| ダイアログ | 121 | `pages/dialogs/*.vue` |
+| ビュー | 218 | `pages/views/*.vue` |
+| ダイアログ | 122 | `pages/dialogs/*.vue` |
 
 ### テーマ
 

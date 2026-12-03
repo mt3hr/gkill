@@ -151,7 +151,11 @@ export function useRykvQueryEditorSideBar(options: {
             const reps = rep_query.value.get_checked_reps()?.concat()
             const devices = rep_query.value.get_checked_devices()?.concat()
             const rep_types = rep_query.value.get_checked_rep_types()?.concat()
-            if (reps) {
+            // 見出しの「記録保存場所」を外していれば、記録保存場所で絞らない（null）。
+            // プロファイル・記録分類のチェックはサイドバーの表示用なので残す
+            if (!rep_query.value.get_use_rep()) {
+                find_query.reps = null
+            } else if (reps) {
                 find_query.reps = reps
             }
             if (devices) {
@@ -163,8 +167,11 @@ export function useRykvQueryEditorSideBar(options: {
         }
 
         if (tag_query.value) {
+            // 見出しの「タグ」を外していれば、タグで絞らない（null）
             const tags = tag_query.value.get_tags()?.concat()
-            if (tags) {
+            if (!tag_query.value.get_use_tag()) {
+                find_query.tags = null
+            } else if (tags) {
                 find_query.tags = tags
             }
             find_query.tags_and = tag_query.value.get_is_and_search()
@@ -333,6 +340,25 @@ export function useRykvQueryEditorSideBar(options: {
         if (is_by_user) emits_current_query()
     }
 
+    // 見出しの「記録保存場所」を外す/付ける。付け直したときに何も選んでいなければ、0件にせず既定へ戻す（クリアと同じ）
+    function onRepQueryRequestUpdateUseRep(use_rep: boolean): void {
+        if (use_rep && (rep_query.value?.get_checked_reps() ?? []).length === 0) {
+            emits_cleard_rep_query()
+            return
+        }
+        emits_current_query()
+    }
+
+    // 見出しの「タグ」を外す/付ける。付け直したときにツリーで何も選んでいなければ（外した状態で開いた列など）、
+    // 0件にせず既定のチェックへ戻す（クリアと同じ）
+    function onTagQueryRequestUpdateUseTag(use_tag: boolean): void {
+        if (use_tag && (tag_query.value?.get_tags() ?? []).length === 0) {
+            emits_cleard_tag_query()
+            return
+        }
+        emits_current_query()
+    }
+
     function onTimeIsQueryRequestUpdateCheckedTimeisTags(_tags: Array<string>, is_by_user: boolean): void {
         if (is_by_user) emits_current_query()
     }
@@ -414,6 +440,8 @@ export function useRykvQueryEditorSideBar(options: {
         onSidebarHeaderRequestedSearchWithUpdateCache,
         onRepQueryRequestUpdateCheckedReps,
         onTagQueryRequestUpdateCheckedTags,
+        onRepQueryRequestUpdateUseRep,
+        onTagQueryRequestUpdateUseTag,
         onTimeIsQueryRequestUpdateCheckedTimeisTags,
         onKeywordQueryInited,
         onRepQueryInited,

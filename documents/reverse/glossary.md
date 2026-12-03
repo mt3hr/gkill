@@ -157,7 +157,7 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 | **ServerConfig** | サーバ設定 | サーバ全体の設定。TLS・ポート番号・データディレクトリ・コマンドパス等 |
 | **TagStruct** | タグ構造 | タグの階層構造定義。フォルダでグルーピングし、初期化時チェック・非表示優先等のオプションを持つ。各ノード（フォルダ・葉）は利用者が書く説明（`description`。MCP へ渡す運用メモ）を持てる（ADR-0632。6構造ツリー共通） |
 | **RepStruct** | 記録保管場所構造 | リポジトリの構造定義 |
-| **RepTypeStruct** | 記録タイプ構造 | リポジトリ型の分類定義 |
+| **RepTypeStruct** | 記録分類構造 | リポジトリ型の分類定義（画面の表記は「記録分類構造」。2026-12-03 に「記録タイプ構造」から統一） |
 | **KFTLTemplate** | テンプレート | KFTL 入力のテンプレート定義。テンプレート名と内容を持ち、Wear OS タイルからの入力にも使用される |
 | **DeviceStruct** | プロファイル構造 | デバイスプロファイルの定義 |
 | **MiBoardStruct** | — | タスクボードの構造定義。設定画面の「板構造」から並び順の変更と削除ができる（板名は実データ由来なので編集不可。フォルダ分けや表示名の変更もしない。板ごとの説明だけは編集できる）。ApplicationConfig の `MI_BOARD_STRUCT` として全端末で共有される |
@@ -297,7 +297,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | Service Worker | `src/client/serviceWorker.ts` | PWA・キャッシュ・Push通知・Web Share Target |
 | Vuetify 設定 | `src/client/plugins/vuetify.ts` | テーマカラー定義 |
 | i18n 設定 | `src/client/i18n.ts` | 7言語の設定・読み込み |
-| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1097キー/言語） |
+| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1098キー/言語） |
 
 ### その他
 

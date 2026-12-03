@@ -2,7 +2,6 @@
 // 設計と却下案: documents/adr/0423-simple-record-view-is-a-separate-implementation.md
 'use strict'
 
-import router from '@/router'
 import { computed, nextTick, onUnmounted, ref, watch, type Ref } from 'vue'
 import type { Kyou } from '@/classes/datas/kyou'
 import type { Tag } from '@/classes/datas/tag'
@@ -23,7 +22,7 @@ import { remove_kyou_from_list_by_id } from '@/classes/kyou-local-insert'
 import { useRegisteredKyouLocalInsert } from '@/classes/use-registered-kyou-local-insert'
 import { useScopedEnterForKFTL } from '@/classes/use-scoped-enter-for-kftl'
 import { useScopedCtrlVForClipboard } from '@/classes/use-scoped-ctrl-v-for-clipboard'
-import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
+import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import { log_unless_aborted } from '@/classes/abort-error'
 import { build_simple_record_view_query, new_simple_record_view_condition, type SimpleRecordViewCondition } from '@/classes/simple-record-view-query'
 
@@ -31,7 +30,7 @@ import { build_simple_record_view_query, new_simple_record_view_condition, type 
  * 記録ビュー（simple_record_view）の本体。
  *
  * **rykv の列の機構（`use-rykv-columns.ts`）を使わない別実装**（ADR-0423）。列は1本だけで、
- * 検索条件はサイドバー（タグとワード）から毎回組み立てて保存しない。共有ページと同じく、
+ * 検索条件はサイドバー（ワード・記録分類・タグ）から毎回組み立てて保存しない。共有ページと同じく、
  * 列の採番・列状態の localStorage・サイドバーとの props 同期を持たない。
  *
  * 列の機構が守っている約束のうち、ここに要るものは自前で守り直している:
@@ -66,6 +65,7 @@ export function useSimpleRecordView(options: {
     const upload_file_dialog = ref<ComponentRef | null>(null)
     const save_clipboard_to_file_dialog = ref<ComponentRef | null>(null)
     const help_dialog = ref<ComponentRef | null>(null)
+    const kyou_count_calendar_area = ref<HTMLElement | null>(null)
 
     // ── State refs ──
     // 列1本の同一性。誕生時に1回だけ採番し、以後変えない（検索のたびに作り直すと局所挿入の宛先が切れる）
@@ -82,6 +82,8 @@ export function useSimpleRecordView(options: {
     const inited: Ref<boolean> = ref(false)
     // null = まだ決めていない。設定を読んだ時点の幅で、PC なら開き・スマホなら閉じる
     const drawer: Ref<boolean | null> = ref(null)
+    // アプリバーのカレンダー（rykv と同じ件数カレンダー部品。既定はカレンダー表示）
+    const is_show_kyou_count_calendar: Ref<boolean> = ref(false)
 
     let search_seq = 0
     let current_abort_controller: AbortController | null = null
@@ -92,7 +94,11 @@ export function useSimpleRecordView(options: {
     const drawer_mode_is_mobile = computed<boolean>(() => !(props.app_content_width.valueOf() >= 760))
     const sidebar_width = 318
     const list_width = computed<number>(() => {
-        const side = (!drawer_mode_is_mobile.value && drawer.value) ? sidebar_width : 0
+        // スマホの幅では一覧とカレンダーを横に並べて1枚ずつ送る（rykv と同じ scroll-snap）ので、一覧は画面幅いっぱい
+        if (drawer_mode_is_mobile.value) {
+            return Math.max(280, props.app_content_width.valueOf())
+        }
+        const side = drawer.value ? sidebar_width : 0
         return Math.max(280, Math.min(props.app_content_width.valueOf() - side, 720))
     })
     const list_height = computed<number>(() => props.app_content_height.valueOf())
@@ -101,7 +107,8 @@ export function useSimpleRecordView(options: {
     const is_view_ready = computed<boolean>(() => inited.value && !is_searching.value)
 
     // ── Business logic ──
-    async function search(): Promise<void> {
+    // update_cache はサイドバーの「検索」の長押し（rykv と同じく、キャッシュを更新して検索）
+    async function search(update_cache: boolean = false): Promise<void> {
         if (!props.application_config.is_loaded || is_unmounted) {
             return
         }
@@ -117,12 +124,19 @@ export function useSimpleRecordView(options: {
         await nextTick()
         kyou_list_view.value?.set_loading(true)
         try {
-            await props.gkill_api.delete_updated_gkill_caches()
+            if (update_cache) {
+                await delete_gkill_kyou_cache(null)
+            } else {
+                await props.gkill_api.delete_updated_gkill_caches()
+            }
             if (!is_current()) {
                 return
             }
             const req = new GetKyousRequest()
             req.query = next_query.clone()
+            if (update_cache) {
+                req.query.update_cache = true
+            }
             current_abort_controller = req.abort_controller
             const res = await props.gkill_api.get_kyous(req)
             if (!is_current()) {
@@ -150,9 +164,9 @@ export function useSimpleRecordView(options: {
         }
     }
 
-    function onRequestedSearch(next_condition: SimpleRecordViewCondition): void {
+    function onRequestedSearch(next_condition: SimpleRecordViewCondition, update_cache: boolean): void {
         condition.value = next_condition
-        void search()
+        void search(update_cache)
     }
 
     const { onRegisteredKyou } = useRegisteredKyouLocalInsert({
@@ -206,11 +220,25 @@ export function useSimpleRecordView(options: {
         }
     }
 
-    // ── Navigation ──
-    // 詳細表示（rykv）へ移る。条件は引き継がない（ADR-0423。rykv は自分の保存した列で開く）
-    async function open_detail_view(): Promise<void> {
-        await reset_dialog_history()
-        router.replace('/rykv?loaded=true')
+    // ── Calendar ──
+    // 詳細表示（rykv）への導線はアプリバーに置かない。設定画面（シンプル）の「詳細表示に切り替える」だけ
+    async function toggle_kyou_count_calendar(): Promise<void> {
+        is_show_kyou_count_calendar.value = !is_show_kyou_count_calendar.value
+        // スマホの幅では一覧の右隣に出るので、開いたらそこまで送る（送らないと押しても何も変わらないように見える）
+        if (is_show_kyou_count_calendar.value && drawer_mode_is_mobile.value) {
+            await nextTick()
+            kyou_count_calendar_area.value?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })
+        }
+    }
+
+    // カレンダーで日付を押した: 一覧をその時刻へ送る（rykv の focused_time と同じ送り方）
+    function onCalendarRequestedFocusTime(time: Date): void {
+        void kyou_list_view.value?.scroll_to_time(time)
+    }
+
+    // カレンダー表示で記録を押した: 一覧をその記録まで送る
+    function onCalendarRequestedScrollToKyou(kyou: Kyou): void {
+        void kyou_list_view.value?.scroll_to_kyou(kyou)
     }
 
     function toggle_drawer(): void {
@@ -354,6 +382,7 @@ export function useSimpleRecordView(options: {
         upload_file_dialog,
         save_clipboard_to_file_dialog,
         help_dialog,
+        kyou_count_calendar_area,
 
         // State
         querys,
@@ -364,6 +393,7 @@ export function useSimpleRecordView(options: {
         is_searching,
         inited,
         drawer,
+        is_show_kyou_count_calendar,
 
         // Computed
         drawer_mode_is_mobile,
@@ -378,7 +408,10 @@ export function useSimpleRecordView(options: {
 
         // Template event handlers
         onRequestedSearch,
-        open_detail_view,
+        toggle_kyou_count_calendar,
+        onCalendarRequestedFocusTime,
+        onCalendarRequestedScrollToKyou,
+        open_rykv_dialog,
         toggle_drawer,
         onSavedKyouByKftl,
 

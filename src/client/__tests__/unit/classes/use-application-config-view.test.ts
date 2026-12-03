@@ -25,9 +25,9 @@ vi.mock('@/i18n', () => ({
     set_locale: (...args: Array<unknown>) => set_locale_mock(...args),
 }))
 
-// router は全ページを引き込むので、ログアウトで使う replace だけ差し替える
+// router は全ページを引き込むので、ログアウトで使う replace と、表示の切り替えで移る先を作る resolve だけ差し替える
 vi.mock('@/router', () => ({
-    default: { replace: vi.fn() },
+    default: { replace: vi.fn(), resolve: vi.fn((path: string) => ({ href: path })) },
 }))
 
 vi.mock('@/classes/delete-gkill-cache', () => ({
@@ -36,6 +36,7 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
 }))
 
 import { nextTick, reactive } from 'vue'
+import router from '@/router'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { useApplicationConfigView } from '@/classes/use-application-config-view'
 import type { ApplicationConfigViewProps } from '@/pages/views/application-config-view-props'
@@ -313,5 +314,71 @@ describe('「検索条件」ダイアログを開く', () => {
         expect(initial.playing_timeis_find_kyou_query).toBeNull()
         expect(initial.dashboard_dnote_find_kyou_query).toBeNull()
         expect(initial.dashboard_mi_find_kyou_query).toBeNull()
+    })
+})
+
+describe('表示（シンプル / 詳細）の切り替え', () => {
+    // 保存後の sleep(1500) のあとに移る先（router.resolve）を見る。jsdom は画面遷移を実装していないので、
+    // location.assign / reload は何もしない（呼ばれたかは移る先を作ったかどうかで見る）
+    async function apply_and_wait(apply: () => Promise<void>): Promise<void> {
+        vi.useFakeTimers()
+        const done = apply()
+        await vi.advanceTimersByTimeAsync(1600)
+        await done
+        vi.useRealTimers()
+    }
+
+    beforeEach(() => {
+        vi.mocked(router.resolve).mockClear()
+    })
+
+    test('既定の画面が記録ビューならシンプル表示。「既定の画面」プルダウンには rykv を出しておく', () => {
+        const props = createProps(config => { config.default_page = 'simple_record_view' })
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        expect(view.display_mode.value).toBe('simple')
+        expect(view.default_page.value).toBe('rykv')
+        expect(view.pages.value.map(page => page.page_name), '記録ビューは「既定の画面」に載せない').not.toContain('simple_record_view')
+    })
+
+    test('シンプル表示にして適用すると、既定の画面を記録ビューにして保存し、そこへ移る', async () => {
+        const props = createProps(config => { config.default_page = 'mi' })
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        expect(view.display_mode.value).toBe('detail')
+
+        view.display_mode.value = 'simple'
+        await apply_and_wait(() => view.update_application_config())
+
+        const sent = props.gkill_api.update_application_config.mock.calls[0][0]
+        expect(sent.application_config.default_page).toBe('simple_record_view')
+        expect(router.resolve).toHaveBeenCalledWith('/simple_record_view')
+    })
+
+    test('表示を変えずに適用したら、既定の画面はプルダウンの値のままで、移らずに読み直す', async () => {
+        const props = createProps(config => { config.default_page = 'mi' })
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        view.default_page.value = 'kftl'
+        await apply_and_wait(() => view.update_application_config())
+
+        const sent = props.gkill_api.update_application_config.mock.calls[0][0]
+        expect(sent.application_config.default_page).toBe('kftl')
+        expect(router.resolve).not.toHaveBeenCalled()
+    })
+
+    test('シンプルの設定画面の「詳細表示に切り替える」は rykv を保存してそこへ移る', async () => {
+        const props = createProps(config => { config.default_page = 'simple_record_view' })
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        await apply_and_wait(() => view.switch_display_mode_and_apply('detail'))
+
+        const sent = props.gkill_api.update_application_config.mock.calls[0][0]
+        expect(sent.application_config.default_page).toBe('rykv')
+        expect(router.resolve).toHaveBeenCalledWith('/rykv')
+    })
+
+    test('すでに詳細表示でも「詳細表示に切り替える」は既定の画面へ移る（記録ビューを直接開いていたとき）', async () => {
+        const props = createProps(config => { config.default_page = 'mi' })
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        await apply_and_wait(() => view.switch_display_mode_and_apply('detail'))
+
+        expect(router.resolve).toHaveBeenCalledWith('/mi')
     })
 })

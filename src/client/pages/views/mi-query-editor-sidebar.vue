@@ -70,6 +70,7 @@
             <TagQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
                 @request_update_and_search_tags="emits_current_query()"
                 @request_update_checked_tags="(_tags, is_by_user) => onTagQueryRequestUpdateCheckedTags(_tags, is_by_user)" @request_clear_tag_query="emits_cleard_tag_query()"
+                :is_use_toggleable="true" @request_update_use_tag="onTagQueryRequestUpdateUseTag"
                 ref="tag_query" :inited="inited_tag_query_for_query_sidebar"
                 @inited="onInitedTag" />
             <div> <v-divider /> </div>
@@ -151,6 +152,7 @@ const {
     onReceivedMessages,
     onReceivedErrors,
     onTagQueryRequestUpdateCheckedTags,
+    onTagQueryRequestUpdateUseTag,
     onInitedTag,
     onInitedCalendar,
     onInitedCheckState,

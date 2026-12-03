@@ -88,6 +88,20 @@
                     </tr>
                     <tr>
                         <td>
+                            {{ i18n.global.t("DISPLAY_MODE_TITLE") }}
+                        </td>
+                        <td>
+                            <v-row class="pa-0 ma-0">
+                                <v-col class="pa-0 ma-0">
+                                    <v-select class="select application_config_display_mode" v-model="display_mode"
+                                        :items="display_modes" item-title="title" item-value="value" />
+                                </v-col>
+                            </v-row>
+                        </td>
+                    </tr>
+                    <!-- シンプル表示の既定の画面は記録ビューで決まっているので、詳細表示のときだけ選ばせる -->
+                    <tr v-show="display_mode === 'detail'">
+                        <td>
                             {{ i18n.global.t("DEFAULT_VIEW_TITLE") }}
                         </td>
                         <td>
@@ -328,6 +342,8 @@ const {
     is_show_share_footer,
     default_page,
     pages,
+    display_mode,
+    display_modes,
 
     // Computed
     urlog_bookmarklet,

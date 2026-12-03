@@ -11,8 +11,8 @@ export const KYOU_CALENDAR_VIEW_MAX_WIDTH = 720
  * 件数カレンダー（rykv の kyou-count-calendar / mi の mi-kyou-count-calendar）の
  * 「件数表示 / カレンダー表示」の切替。2本で同じ状態と大きさの決め方を使うのでここに置く。
  *
- * - 既定は件数表示（今までの見た目）
- * - カレンダー表示は一度開くまでマウントしない（開かない人に取得も描画もさせない）
+ * - 既定は**カレンダー表示**（切替を出す画面だけ。共有ページのように切替を出さない画面は件数表示のまま）
+ * - カレンダー表示は、実際に見えるまでマウントしない（カレンダーの欄を開かない人に取得も描画もさせない）
  * - 件数を集計するのは件数表示が見えているときだけ（`is_count_active`）。カレンダー表示中は
  *   件数の格子が隠れているので、数十万件の集計を見えない格子へ走らせない
  */
@@ -23,7 +23,7 @@ export function useKyouCalendarDisplayMode(options: {
     app_content_width: () => number,
     on_show_count?: () => void,
 }) {
-    const display_mode: Ref<KyouCalendarDisplayMode> = ref('count')
+    const display_mode: Ref<KyouCalendarDisplayMode> = ref(options.is_calendar_view_enabled() ? 'calendar' : 'count')
     const has_opened_calendar_view = ref(false)
 
     const is_count_active = computed(() => options.is_active() && display_mode.value === 'count')
@@ -36,10 +36,16 @@ export function useKyouCalendarDisplayMode(options: {
         { title: i18n.global.t('KYOU_CALENDAR_DISPLAY_CALENDAR_TITLE'), value: 'calendar' },
     ])
 
-    watch(display_mode, (mode) => {
-        if (mode === 'calendar') {
+    // 既定がカレンダー表示なので、切り替えたときではなく「見えたとき」にマウントする。
+    // 欄を閉じている間（is_active=false）にマウントすると、開かない人にも取得と描画が走る
+    watch(is_calendar_view_active, (active) => {
+        if (active) {
             has_opened_calendar_view.value = true
-        } else {
+        }
+    }, { immediate: true })
+
+    watch(display_mode, (mode) => {
+        if (mode === 'count') {
             options.on_show_count?.()
         }
     })

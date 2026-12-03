@@ -11,39 +11,52 @@
     </tr>
     <tr>
       <td>&#9776; Seitenleiste</td>
-      <td>Öffnet oder schließt die Seitenleiste zum Eingrenzen nach Stichwörtern und Tags.</td>
+      <td>Öffnet oder schließt die Seitenleiste zum Eingrenzen nach Stichwörtern, Datensatztypen und Tags.</td>
     </tr>
     <tr>
-      <td>Detailansicht</td>
-      <td>Öffnet die Lebenslog-Ansicht, in der Sie Spalten hinzufügen und Auswertungen, Karte und Kalender nutzen können. Die Bedingungen dieser Ansicht werden nicht übernommen.</td>
+      <td>&#128197; Kalender</td>
+      <td>Öffnet oder schließt den Kalender. Er öffnet sich in der Kalenderanzeige; mit dem Umschalter oben wechseln Sie zur Anzahl. Ein Tippen auf ein Datum oder einen Eintrag scrollt die Liste dorthin. Auf dem Smartphone öffnet er sich rechts neben der Liste.</td>
     </tr>
     <tr>
       <td>&#10068; Hilfe</td>
-      <td>Zeigt die Hilfe zur aktuellen Ansicht.</td>
+      <td>Zeigt die Hilfe für die aktuelle Ansicht.</td>
     </tr>
     <tr>
       <td>⚙ Einstellungen</td>
-      <td>Öffnet die Anwendungseinstellungen.</td>
+      <td>Öffnet die Einstellungen dieser Ansicht (siehe „Einstellungen“ unten).</td>
     </tr>
   </table>
 
   <h2>Seitenleiste (Eingrenzen)</h2>
+  <p>Stichwörter, Datensatztypen und Tags grenzen nur ein, wenn bei ihrer Überschrift ein Haken gesetzt ist. Anfangs ist keiner gesetzt, daher werden alle Einträge aufgelistet.</p>
   <table>
     <tr>
       <th>Element</th>
       <th>Beschreibung</th>
     </tr>
     <tr>
-      <td>Stichwörter</td>
-      <td>Eingeben und Enter oder die Lupen-Schaltfläche drücken. Durch Leerzeichen getrennte Wörter müssen alle im Eintrag vorkommen. Einträge mit einem Wort, das mit „-“ beginnt, werden ausgeschlossen.</td>
+      <td>Stichwort</td>
+      <td>Setzen Sie den Haken bei der Überschrift, erscheint das Eingabefeld. Grenzt ein, wenn Sie die Eingabetaste drücken oder das Feld verlassen. Durch Leerzeichen getrennte Wörter müssen alle enthalten sein. Einträge mit einem Wort, das mit „-“ beginnt, werden ausgeschlossen.</td>
     </tr>
     <tr>
-      <td>Tags</td>
-      <td>Zeigt nur Einträge mit mindestens einem der angehakten Tags. Ist nichts angehakt, werden alle Einträge gezeigt. Ein Druck auf einen Tag-Namen wählt nur diesen Tag aus.</td>
+      <td>Datensatztypen</td>
+      <td>Zeigt nur Einträge der angehakten Typen (Notizen, Zeitstempel, Aufgaben usw.). Beginnt mit den Anfangshaken aus den Einstellungen. Ein Tippen auf einen Typnamen wählt nur diesen Typ.</td>
     </tr>
     <tr>
-      <td>Löschen</td>
-      <td>Entfernt Stichwörter und ausgewählte Tags und zeigt wieder alle Einträge.</td>
+      <td>Tag</td>
+      <td>Zeigt nur Einträge mit einem der angehakten Tags. Beginnt mit den Anfangshaken aus der Tag-Struktur. Ist nichts angehakt, werden alle Einträge gezeigt. Ein Tippen auf einen Tag-Namen wählt nur diesen Tag.</td>
+    </tr>
+    <tr>
+      <td>Leeren je Element</td>
+      <td>Setzt nur dieses Element zurück (auch der Haken bei der Überschrift wird entfernt).</td>
+    </tr>
+    <tr>
+      <td>Suchen</td>
+      <td>Lädt mit den aktuellen Bedingungen neu. Langes Drücken aktualisiert vorher den Cache.</td>
+    </tr>
+    <tr>
+      <td>Leeren (unten)</td>
+      <td>Setzt Stichwörter, Datensatztypen und Tags zurück (auch alle Haken bei den Überschriften werden entfernt).</td>
     </tr>
   </table>
 
@@ -62,8 +75,41 @@
   </div>
 
   <h2>Zu anderen Ansichten wechseln</h2>
-  <p>Diese Ansicht hat kein Menü zum Wechseln der Ansicht. Wechseln Sie mit „Detailansicht“ zur Lebenslog-Ansicht und von dort zu den anderen Ansichten.</p>
-  <p>Welche Ansicht nach der Anmeldung geöffnet wird, ändern Sie unter „Standardansicht beim Start“ in den Einstellungen. Um hierher zurückzukehren, wählen Sie dort „Eintragsansicht“.</p>
+  <p>Diese Ansicht hat kein Menü zum Wechseln der Ansicht. Mit „Zur Detailansicht wechseln“ in den Einstellungen gelangen Sie zur Lebenslog-Ansicht und von dort zu jeder Ansicht.</p>
+  <p>Um hierher zurückzukehren, stellen Sie in den Einstellungen der Lebenslog-Ansicht (oder einer anderen Ansicht) „Anzeige“ auf „Einfache Ansicht“ und wenden Sie es an.</p>
+
+  <h2>Einstellungen</h2>
+  <p>Die Einstellungen dieser Ansicht enthalten nur die meistgenutzten Punkte. Es gibt keine Abmeldung.</p>
+  <table>
+    <tr>
+      <th>Element</th>
+      <th>Beschreibung</th>
+    </tr>
+    <tr>
+      <td>Neu laden</td>
+      <td>Liest die Speicherorte der Einträge neu ein.</td>
+    </tr>
+    <tr>
+      <td>Zur Detailansicht wechseln</td>
+      <td>Wechselt zur Lebenslog-Ansicht. Auch die nächste Anmeldung beginnt dort. Andere geänderte Einstellungen werden dabei mitgespeichert.</td>
+    </tr>
+    <tr>
+      <td>Dunkles Thema</td>
+      <td>Verwendet dunkle Farben. Gespeichert mit „Anwenden“.</td>
+    </tr>
+    <tr>
+      <td>Tag-Struktur</td>
+      <td>Bearbeitet Reihenfolge und Gruppierung der Tags in der Seitenleiste.</td>
+    </tr>
+    <tr>
+      <td>Datensatztypstruktur</td>
+      <td>Bearbeitet Reihenfolge, Gruppierung und Anfangshaken der Datensatztypen in der Seitenleiste.</td>
+    </tr>
+    <tr>
+      <td>Vorlagenstruktur</td>
+      <td>Bearbeitet die Vorlagen des Notizblocks.</td>
+    </tr>
+  </table>
 
   <h2>Verwandte Dokumente</h2>
   <ul>

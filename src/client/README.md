@@ -35,8 +35,8 @@ client/
 │   ├── dto/                 # DTO（2ファイル）
 │   └── lantana/             # Lantana ユーティリティ（1ファイル）
 ├── pages/                   # Vue ページ → pages/README.md
-│   ├── views/               # View コンポーネント（217 .vue）
-│   └── dialogs/             # Dialog コンポーネント（121 .vue）
+│   ├── views/               # View コンポーネント（218 .vue）
+│   └── dialogs/             # Dialog コンポーネント（122 .vue）
 ├── plugins/
 │   └── vuetify.ts           # Vuetify プラグイン設定
 └── router/

@@ -11,11 +11,11 @@
     </tr>
     <tr>
       <td>&#9776; Sidebar</td>
-      <td>Opens or closes the sidebar for narrowing down by keywords and tags.</td>
+      <td>Opens or closes the sidebar for narrowing down by keywords, record types and tags.</td>
     </tr>
     <tr>
-      <td>Detailed view</td>
-      <td>Opens the Life Log View, where you can add columns and use summaries, the map and the calendar. The conditions of this screen are not carried over.</td>
+      <td>&#128197; Calendar</td>
+      <td>Opens or closes the calendar. It opens in the calendar display; the switch at the top changes it to counts. Pressing a date or a record scrolls the list to it. On a smartphone it opens to the right of the list.</td>
     </tr>
     <tr>
       <td>&#10068; Help</td>
@@ -23,27 +23,40 @@
     </tr>
     <tr>
       <td>⚙ Settings</td>
-      <td>Opens the application settings.</td>
+      <td>Opens the settings for this screen (see “Settings” below).</td>
     </tr>
   </table>
 
   <h2>Sidebar (Narrowing Down)</h2>
+  <p>Keywords, record types and tags narrow the list only when their heading is checked. None is checked at first, so every record is listed.</p>
   <table>
     <tr>
       <th>Item</th>
       <th>Description</th>
     </tr>
     <tr>
-      <td>Keywords</td>
-      <td>Type and press Enter or the magnifier button. Words separated by spaces must all appear in a record. Records containing a word that starts with "-" are left out.</td>
+      <td>Keyword</td>
+      <td>Check the heading to show the input field. Narrows down when you press Enter or leave the field. Words separated by spaces must all be included. Records containing a word that starts with “-” are excluded.</td>
     </tr>
     <tr>
-      <td>Tags</td>
-      <td>Shows only records that have any of the checked tags. If nothing is checked, every record is shown. Pressing a tag name selects only that tag.</td>
+      <td>Record Types</td>
+      <td>Shows only records of the checked types (memos, timestamps, tasks and so on). It starts with the initial checks from the settings. Pressing a type name selects only that type.</td>
     </tr>
     <tr>
-      <td>Clear</td>
-      <td>Clears the keywords and the selected tags and shows every record again.</td>
+      <td>Tag</td>
+      <td>Shows only records that have any of the checked tags. It starts with the initial checks from the tag structure. If none is checked, every record is shown. Pressing a tag name selects only that tag.</td>
+    </tr>
+    <tr>
+      <td>Clear in each item</td>
+      <td>Resets only that item (its heading is unchecked too).</td>
+    </tr>
+    <tr>
+      <td>Search</td>
+      <td>Reloads with the current conditions. A long press updates the cache before loading.</td>
+    </tr>
+    <tr>
+      <td>Clear (bottom)</td>
+      <td>Resets keywords, record types and tags (all headings are unchecked too).</td>
     </tr>
   </table>
 
@@ -62,8 +75,41 @@
   </div>
 
   <h2>Moving to Other Screens</h2>
-  <p>This screen has no screen-switching menu. Move to the Life Log View with "Detailed view", and switch to other screens from there.</p>
-  <p>The screen shown after login can be changed with "Default Page" in the settings. To come back to this screen, choose "Records" there.</p>
+  <p>This screen has no screen-switch menu. Use “Switch to the detailed view” in the settings to move to the Life Log View, and from there to each screen.</p>
+  <p>To come back to this screen, set “Display” to “Simple view” in the settings of the Life Log View (or another screen) and apply.</p>
+
+  <h2>Settings</h2>
+  <p>The settings of this screen contain only the items you use most. There is no logout.</p>
+  <table>
+    <tr>
+      <th>Item</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Reload</td>
+      <td>Reloads the record storage locations.</td>
+    </tr>
+    <tr>
+      <td>Switch to the detailed view</td>
+      <td>Moves to the Life Log View. The next login also starts there. Other changed settings are saved at the same time.</td>
+    </tr>
+    <tr>
+      <td>Dark Theme</td>
+      <td>Uses dark colors. Saved with “Apply”.</td>
+    </tr>
+    <tr>
+      <td>Tag Structure</td>
+      <td>Edits the order and grouping of the tags in the sidebar.</td>
+    </tr>
+    <tr>
+      <td>Record Type Structure</td>
+      <td>Edits the order, grouping and initial checks of the record types in the sidebar.</td>
+    </tr>
+    <tr>
+      <td>Template Structure</td>
+      <td>Edits the templates of the Notepad.</td>
+    </tr>
+  </table>
 
   <h2>Related Documents</h2>
   <ul>

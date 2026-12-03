@@ -11,11 +11,11 @@
     </tr>
     <tr>
       <td>&#9776; Barra lateral</td>
-      <td>Abre o cierra la barra lateral para filtrar por palabras clave y etiquetas.</td>
+      <td>Abre o cierra la barra lateral para filtrar por palabras clave, tipos de registro y etiquetas.</td>
     </tr>
     <tr>
-      <td>Vista detallada</td>
-      <td>Abre la Vista del registro de vida, donde puedes añadir columnas y usar resúmenes, el mapa y el calendario. Las condiciones de esta pantalla no se trasladan.</td>
+      <td>&#128197; Calendario</td>
+      <td>Abre o cierra el calendario. Se abre en la vista de calendario; el selector superior lo cambia a recuentos. Al pulsar una fecha o un registro, la lista se desplaza hasta él. En un teléfono se abre a la derecha de la lista.</td>
     </tr>
     <tr>
       <td>&#10068; Ayuda</td>
@@ -23,27 +23,40 @@
     </tr>
     <tr>
       <td>⚙ Configuración</td>
-      <td>Abre la configuración de la aplicación.</td>
+      <td>Abre la configuración de esta pantalla (ver «Configuración» más abajo).</td>
     </tr>
   </table>
 
   <h2>Barra lateral (filtrado)</h2>
+  <p>Las palabras clave, los tipos de registro y las etiquetas solo filtran cuando su encabezado está marcado. Al principio no hay ninguno marcado, así que se listan todos los registros.</p>
   <table>
     <tr>
       <th>Elemento</th>
       <th>Descripción</th>
     </tr>
     <tr>
-      <td>Palabras clave</td>
-      <td>Escribe y pulsa Enter o el botón de la lupa. Si separas palabras con espacios, solo se muestran los registros que las contienen todas. Se excluyen los registros que contienen una palabra que empieza por «-».</td>
+      <td>Palabra clave</td>
+      <td>Al marcar el encabezado aparece el campo de entrada. Filtra al pulsar Intro o al salir del campo. Las palabras separadas por espacios deben aparecer todas. Se excluyen los registros que contienen una palabra que empieza por «-».</td>
     </tr>
     <tr>
-      <td>Etiquetas</td>
-      <td>Muestra solo los registros que tienen alguna de las etiquetas marcadas. Si no marcas ninguna, se muestran todos. Al pulsar el nombre de una etiqueta se selecciona solo esa.</td>
+      <td>Tipos de registro</td>
+      <td>Muestra solo los registros de los tipos marcados (notas, marcas de tiempo, tareas, etc.). Empieza con las marcas iniciales de la configuración. Al pulsar el nombre de un tipo, se selecciona solo ese tipo.</td>
     </tr>
     <tr>
-      <td>Borrar</td>
-      <td>Quita las palabras clave y las etiquetas seleccionadas y vuelve a mostrar todos los registros.</td>
+      <td>Etiqueta</td>
+      <td>Muestra solo los registros que tienen alguna de las etiquetas marcadas. Empieza con las marcas iniciales de la estructura de etiquetas. Si no hay ninguna marcada, se muestran todos. Al pulsar el nombre de una etiqueta, se selecciona solo esa etiqueta.</td>
+    </tr>
+    <tr>
+      <td>Limpiar de cada elemento</td>
+      <td>Restablece solo ese elemento (también se desmarca su encabezado).</td>
+    </tr>
+    <tr>
+      <td>Buscar</td>
+      <td>Vuelve a cargar con las condiciones actuales. Una pulsación larga actualiza la caché antes de cargar.</td>
+    </tr>
+    <tr>
+      <td>Limpiar (abajo)</td>
+      <td>Restablece las palabras clave, los tipos de registro y las etiquetas (también se desmarcan todos los encabezados).</td>
     </tr>
   </table>
 
@@ -62,8 +75,41 @@
   </div>
 
   <h2>Ir a otras pantallas</h2>
-  <p>Esta pantalla no tiene menú para cambiar de pantalla. Ve a la Vista del registro de vida con «Vista detallada» y cambia de pantalla desde allí.</p>
-  <p>La pantalla que se abre tras iniciar sesión se cambia en «Vista por defecto al iniciar» de la configuración. Para volver a esta pantalla, elige «Vista de registros» allí.</p>
+  <p>Esta pantalla no tiene menú para cambiar de pantalla. Con «Cambiar a la vista detallada» en la configuración se pasa a la Vista del registro de vida, y desde allí a cada pantalla.</p>
+  <p>Para volver a esta pantalla, ponga «Visualización» en «Vista simple» en la configuración de la Vista del registro de vida (u otra pantalla) y aplique.</p>
+
+  <h2>Configuración</h2>
+  <p>La configuración de esta pantalla solo tiene las opciones más usadas. No hay cierre de sesión.</p>
+  <table>
+    <tr>
+      <th>Elemento</th>
+      <th>Descripción</th>
+    </tr>
+    <tr>
+      <td>Recargar</td>
+      <td>Vuelve a leer las ubicaciones de almacenamiento de los registros.</td>
+    </tr>
+    <tr>
+      <td>Cambiar a la vista detallada</td>
+      <td>Pasa a la Vista del registro de vida. El siguiente inicio de sesión también empieza allí. Los demás cambios de configuración se guardan a la vez.</td>
+    </tr>
+    <tr>
+      <td>Tema oscuro</td>
+      <td>Usa colores oscuros. Se guarda con «Aplicar».</td>
+    </tr>
+    <tr>
+      <td>Estructura de etiquetas</td>
+      <td>Edita el orden y la agrupación de las etiquetas de la barra lateral.</td>
+    </tr>
+    <tr>
+      <td>Estructura de tipos de registro</td>
+      <td>Edita el orden, la agrupación y las marcas iniciales de los tipos de registro de la barra lateral.</td>
+    </tr>
+    <tr>
+      <td>Estructura de plantillas</td>
+      <td>Edita las plantillas del Bloc de notas.</td>
+    </tr>
+  </table>
 
   <h2>Documentos relacionados</h2>
   <ul>

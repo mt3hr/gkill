@@ -24,7 +24,8 @@ export function useRepQuery(options: {
     const cloned_application_config: Ref<ApplicationConfig> = ref(props.application_config.clone())
 
     const tab = ref(2)
-    const use_rep = ref(true)
+    // 見出しの「記録保存場所」。外せるのは is_use_toggleable のときだけで、外した状態は条件の reps: null で表す
+    const use_rep = ref(!props.is_use_toggleable || props.find_kyou_query.reps !== null)
 
     const loading = ref(false)
     const skip_emits_this_tick = ref(false)
@@ -58,6 +59,9 @@ export function useRepQuery(options: {
         loading.value = true
         try {
             cloned_query.value = new_value.clone()
+            if (props.is_use_toggleable) {
+                use_rep.value = cloned_query.value.reps !== null
+            }
             const reps = cloned_query.value.reps
             const devices = cloned_query.value.devices_in_sidebar
             const rep_types = cloned_query.value.rep_types_in_sidebar
@@ -171,6 +175,18 @@ export function useRepQuery(options: {
         foldable_struct_rep_types.value?.update_check()
     }
 
+    function get_use_rep(): boolean {
+        return use_rep.value
+    }
+
+    // 見出しのチェックを外す/付ける。ツリーのチェックは残しておき、付け直したらそれで絞る
+    function onChangedUseRep(): void {
+        if (!props.is_use_toggleable) {
+            return
+        }
+        emits('request_update_use_rep', use_rep.value)
+    }
+
     function get_checked_reps(): Array<string> | null {
         const reps = foldable_struct_reps.value?.get_selected_items()
         if (!reps) {
@@ -208,6 +224,7 @@ export function useRepQuery(options: {
         use_rep,
 
         // Business logic / exposed
+        get_use_rep,
         get_checked_reps,
         get_checked_devices,
         get_checked_rep_types,
@@ -222,5 +239,6 @@ export function useRepQuery(options: {
         update_devices,
         clicked_rep_types,
         update_rep_types,
+        onChangedUseRep,
     }
 }

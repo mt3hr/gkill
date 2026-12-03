@@ -153,8 +153,11 @@ export function useMiQueryEditorSidebar(options: {
         }
 
         if (tag_query.value) {
+            // 見出しの「タグ」を外していれば、タグで絞らない（null）
             const tags = tag_query.value.get_tags()?.concat()
-            if (tags) {
+            if (!tag_query.value.get_use_tag()) {
+                find_query.tags = null
+            } else if (tags) {
                 find_query.tags = tags
             }
             find_query.tags_and = tag_query.value.get_is_and_search()
@@ -290,6 +293,16 @@ export function useMiQueryEditorSidebar(options: {
         if (is_by_user) emits_current_query()
     }
 
+    // 見出しの「タグ」を外す/付ける。付け直したときにツリーで何も選んでいなければ（外した状態で開いた列など）、
+    // 0件にせず既定のチェックへ戻す（クリアと同じ）
+    function onTagQueryRequestUpdateUseTag(use_tag: boolean): void {
+        if (use_tag && (tag_query.value?.get_tags() ?? []).length === 0) {
+            emits_cleard_tag_query()
+            return
+        }
+        emits_current_query()
+    }
+
     function onInitedTag(): void {
         inited_tag_query_for_query_sidebar.value = true
     }
@@ -366,6 +379,7 @@ export function useMiQueryEditorSidebar(options: {
         onReceivedMessages,
         onReceivedErrors,
         onTagQueryRequestUpdateCheckedTags,
+        onTagQueryRequestUpdateUseTag,
         onInitedTag,
         onInitedCalendar,
         onInitedCheckState,

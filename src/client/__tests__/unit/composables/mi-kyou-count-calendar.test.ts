@@ -11,7 +11,8 @@ import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import type { MiKyouCountCalendarProps } from '@/pages/views/mi-kyou-count-calendar-props'
 import type { MiKyouCountCalendarEmits } from '@/pages/views/mi-kyou-count-calendar-emits'
 
-function mountCalendar(emits: MiKyouCountCalendarEmits) {
+// 既定はカレンダー表示。件数の集計を見るテストは件数表示へ切り替えてから始める（display_mode: 'count'）
+function mountCalendar(emits: MiKyouCountCalendarEmits, options: { display_mode?: 'count' | 'calendar' } = {}) {
     const props = reactive({
         kyous: [] as unknown[],
         mi_sort_type: MiSortType.create_time,
@@ -22,6 +23,9 @@ function mountCalendar(emits: MiKyouCountCalendarEmits) {
     const Host = defineComponent({
         setup() {
             api = useMiKyouCountCalendar({ props, emits })
+            if ((options.display_mode ?? 'count') === 'count') {
+                api.display_mode.value = 'count'
+            }
             return () => h('div')
         },
     })
@@ -90,13 +94,11 @@ describe('useMiKyouCountCalendar', () => {
     // カレンダー表示の間は件数の格子が隠れているので集計せず、件数表示へ戻したら追いつく
     it('カレンダー表示の間は件数を集計せず、件数表示へ戻したら追いつく', async () => {
         const emits = (() => { }) as unknown as MiKyouCountCalendarEmits
-        const { app, api, props } = mountCalendar(emits)
+        const { app, api, props } = mountCalendar(emits, { display_mode: 'calendar' })
         await nextTick()
 
-        expect(api.display_mode.value, '既定は今までどおり件数表示').toBe('count')
-        api.display_mode.value = 'calendar'
-        await nextTick()
-        expect(api.has_opened_calendar_view.value, '一度開いたらカレンダー表示をマウントしたままにする').toBe(true)
+        expect(api.display_mode.value, '既定はカレンダー表示').toBe('calendar')
+        expect(api.has_opened_calendar_view.value, '見えているカレンダー表示はマウントする').toBe(true)
         expect(api.is_calendar_view_active.value, 'mi の列ではカレンダー表示を常に選べる').toBe(true)
 
         props.kyous.push(makeMiKyou('a', new Date(2026, 7, 10)) as never)

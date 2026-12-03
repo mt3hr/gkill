@@ -16,7 +16,8 @@ export function useTagQuery(options: {
     const foldable_struct = ref()
 
     // ── State refs ──
-    const use_tag: Ref<boolean> = ref(true)
+    // 見出しの「タグ」。外せるのは is_use_toggleable のときだけで、外した状態は条件の tags: null で表す
+    const use_tag: Ref<boolean> = ref(!props.is_use_toggleable || props.find_kyou_query.tags !== null)
     const is_and_search: Ref<boolean> = ref(false)
     const old_cloned_query: Ref<FindKyouQuery | null> = ref(null)
     const cloned_query: Ref<FindKyouQuery> = ref(props.find_kyou_query.clone())
@@ -47,10 +48,16 @@ export function useTagQuery(options: {
         old_cloned_query.value = old_value
         cloned_query.value = new_value.clone()
         is_and_search.value = props.find_kyou_query.tags_and
+        if (props.is_use_toggleable) {
+            use_tag.value = cloned_query.value.tags !== null
+        }
 
         await nextTick()
 
-        update_check(cloned_query.value.tags ?? [], CheckState.checked, true, true)
+        // 見出しを外した（tags: null）ときはツリーのチェックを残す。付け直したらそのチェックで絞る
+        if (!(props.is_use_toggleable && cloned_query.value.tags === null)) {
+            update_check(cloned_query.value.tags ?? [], CheckState.checked, true, true)
+        }
 
         const checked_items = foldable_struct.value?.get_selected_items()
         if (checked_items) {
@@ -86,6 +93,13 @@ export function useTagQuery(options: {
         return use_tag.value
     }
 
+    function onChangedUseTag(): void {
+        if (!props.is_use_toggleable) {
+            return
+        }
+        emits('request_update_use_tag', use_tag.value)
+    }
+
     function get_tags(): Array<string> | null {
         const tags = foldable_struct.value?.get_selected_items()
         if (!tags) {
@@ -111,6 +125,7 @@ export function useTagQuery(options: {
         // Methods used in template
         clicked_items,
         update_check_state,
+        onChangedUseTag,
 
         // Exposed methods
         get_use_tag,

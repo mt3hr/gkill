@@ -1,7 +1,7 @@
 <template>
     <v-sheet class="kyou_count_calendar">
-        <!-- 「件数表示 / カレンダー表示」の切替は rykv の列だけ（enable_calendar_view）。
-             共有ページは件数表示のまま -->
+        <!-- 「件数表示 / カレンダー表示」の切替は rykv の列と記録ビューだけ（enable_calendar_view）。
+             切替を出す画面の既定はカレンダー表示。共有ページは件数表示のまま -->
         <div v-if="enable_calendar_view" class="kyou_count_calendar_mode_row d-flex justify-center">
             <v-btn-toggle v-model="display_mode" mandatory density="compact" variant="outlined" divided
                 color="primary">

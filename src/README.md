@@ -79,8 +79,8 @@ src/
 │   │   ├── dnote/   #     Dynamic Note (集計・フィルタ)
 │   │   └── kftl/    #     KFTL パーサ
 │   └── pages/       #   Vue ページ・ビュー・ダイアログ
-│       ├── views/   #     View コンポーネント (217個)
-│       └── dialogs/ #     Dialog コンポーネント (121個)
+│       ├── views/   #     View コンポーネント (218個)
+│       └── dialogs/ #     Dialog コンポーネント (122個)
 ├── server/          # Go バックエンド
 │   └── gkill/
 │       ├── api/     #   HTTP API (101エンドポイント)
