@@ -400,6 +400,50 @@ func TestHandleGetKyousMCP_IDAndRepNameAlwaysPresent(t *testing.T) {
 	}
 }
 
+// TestHandleGetKyousMCP_MixedPagePayloads は型の混ざった頁で、全件に payload が付くことを固定する。
+// 型別の詳細は「その頁に出た型だけ」引く（payloadKindOfDataType で寄せた集合）。
+// 寄せ方を DTO の分岐とずらすと、その型の記録だけ payload が黙って消える。
+func TestHandleGetKyousMCP_MixedPagePayloads(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", mcpTestPasswordHash)
+
+	now := time.Now().Truncate(time.Second)
+	kmemoID := addTestKmemo(t, tsURL, sessionID, "混在頁のメモ")
+	addTimeIsReq := &req_res.AddTimeIsRequest{
+		SessionID:        sessionID,
+		LocaleName:       "en",
+		WantResponseKyou: true,
+		TimeIs: reps.TimeIs{
+			ID: GenerateNewID(), Title: "混在頁の作業", StartTime: now, DataType: "timeis",
+			CreateTime: now, CreateApp: "test", CreateUser: "admin", UpdateTime: now, UpdateApp: "test", UpdateUser: "admin",
+		},
+	}
+	timeisResp := postJSON(t, tsURL+"/api/add_timeis", addTimeIsReq)
+	timeisResp.Body.Close()
+	addReKyouReq := &req_res.AddReKyouRequest{
+		SessionID:  sessionID,
+		LocaleName: "en",
+		ReKyou: reps.ReKyou{
+			ID: GenerateNewID(), TargetID: kmemoID, DataType: "re_kyou", RelatedTime: now,
+			CreateTime: now, CreateApp: "test", CreateUser: "admin", UpdateTime: now, UpdateApp: "test", UpdateUser: "admin",
+		},
+	}
+	reKyouResp := postJSON(t, tsURL+"/api/add_rekyou", addReKyouReq)
+	reKyouResp.Body.Close()
+
+	mcpResp := getKyousMCP(t, tsURL, sessionID, map[string]any{"only_latest_data": true, "include_end_timeis": true}, nil)
+	for _, dataType := range []string{"kmemo", "timeis_start", "rekyou"} {
+		mcpPayload(t, findMCPKyouByDataType(t, mcpResp.Kyous, dataType))
+	}
+	for _, kyou := range mcpResp.Kyous {
+		if kyou.Payload == nil {
+			t.Errorf("data_type %q の payload が無い（その型の詳細を引き損ねた）", kyou.DataType)
+		}
+	}
+}
+
 // TestPayloadKindOfDataType は射影名からペイロード種別への寄せを固定する。
 // mirekyou_ を mi_ より先に判定しないと、MiReKyouがMiのペイロードを名乗る。
 func TestPayloadKindOfDataType(t *testing.T) {

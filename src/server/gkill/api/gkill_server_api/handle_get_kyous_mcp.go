@@ -409,88 +409,113 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		})
 	}
 
-	kmemos, err := repositories.KmemoReps.FindKmemo(r.Context(), findQueryForBatch)
-	if err != nil {
-		reportFindDetailError("kmemo", err)
-		return
-	}
-	kmemoMap := make(map[string]reps.Kmemo, len(kmemos))
-	for _, k := range kmemos {
-		kmemoMap[k.ID] = k
-	}
-
-	kcs, err := repositories.KCReps.FindKC(r.Context(), findQueryForBatch)
-	if err != nil {
-		reportFindDetailError("kc", err)
-		return
-	}
-	kcMap := make(map[string]reps.KC, len(kcs))
-	for _, k := range kcs {
-		kcMap[k.ID] = k
+	// 型別の詳細は、この頁に出る型だけ引く（DTO の分岐と同じ payloadKindOfDataType で寄せる）。
+	// 以前は11型を毎回全部、直列に引いていた。git の記録だけの頁でも kmemo〜ReKyou の全 rep を
+	// ID で引き直していたぶんが、音声アシスタントの応答待ちにそのまま乗っていた。
+	// 引かなかった型のマップは空のままで、DTO はその型の記録に出会わないので参照しない。
+	neededPayloadKinds := map[string]bool{}
+	for i := range candidateCount {
+		neededPayloadKinds[payloadKindOfDataType(batch[i].DataType)] = true
 	}
 
-	timeiss, err := repositories.TimeIsReps.FindTimeIs(r.Context(), findQueryForBatch)
-	if err != nil {
-		reportFindDetailError("timeis", err)
-		return
-	}
-	timeIsMap := make(map[string]reps.TimeIs, len(timeiss))
-	for _, t := range timeiss {
-		timeIsMap[t.ID] = t
-	}
-
-	nlogs, err := repositories.NlogReps.FindNlog(r.Context(), findQueryForBatch)
-	if err != nil {
-		reportFindDetailError("nlog", err)
-		return
-	}
-	nlogMap := make(map[string]reps.Nlog, len(nlogs))
-	for _, n := range nlogs {
-		nlogMap[n.ID] = n
+	kmemoMap := map[string]reps.Kmemo{}
+	if neededPayloadKinds["kmemo"] {
+		kmemos, err := repositories.KmemoReps.FindKmemo(r.Context(), findQueryForBatch)
+		if err != nil {
+			reportFindDetailError("kmemo", err)
+			return
+		}
+		for _, k := range kmemos {
+			kmemoMap[k.ID] = k
+		}
 	}
 
-	lantanas, err := repositories.LantanaReps.FindLantana(r.Context(), findQueryForBatch)
-	if err != nil {
-		reportFindDetailError("lantana", err)
-		return
-	}
-	lantanaMap := make(map[string]reps.Lantana, len(lantanas))
-	for _, l := range lantanas {
-		lantanaMap[l.ID] = l
-	}
-
-	// URLogのサムネイルはbase64画像で、実データでは数百行で数十MBある(1行で十MB級のものもある)。
-	// MCPの利用者はAIクライアントで画像本体を使えないため、DBから読む段階で外す。
-	findQueryForURLog := *findQueryForBatch
-	findQueryForURLog.ExcludeURLogThumbnailImage = true
-	urlogs, err := repositories.URLogReps.FindURLog(r.Context(), &findQueryForURLog)
-	if err != nil {
-		reportFindDetailError("urlog", err)
-		return
-	}
-	urlogMap := make(map[string]reps.URLog, len(urlogs))
-	for _, u := range urlogs {
-		urlogMap[u.ID] = u
+	kcMap := map[string]reps.KC{}
+	if neededPayloadKinds["kc"] {
+		kcs, err := repositories.KCReps.FindKC(r.Context(), findQueryForBatch)
+		if err != nil {
+			reportFindDetailError("kc", err)
+			return
+		}
+		for _, k := range kcs {
+			kcMap[k.ID] = k
+		}
 	}
 
-	idfKyous, err := repositories.IDFKyouReps.FindIDFKyou(r.Context(), findQueryForBatch)
-	if err != nil {
-		reportFindDetailError("idf_kyou", err)
-		return
-	}
-	idfKyouMap := make(map[string]reps.IDFKyou, len(idfKyous))
-	for _, idfk := range idfKyous {
-		idfKyouMap[idfk.ID] = idfk
+	timeIsMap := map[string]reps.TimeIs{}
+	if neededPayloadKinds["timeis"] {
+		timeiss, err := repositories.TimeIsReps.FindTimeIs(r.Context(), findQueryForBatch)
+		if err != nil {
+			reportFindDetailError("timeis", err)
+			return
+		}
+		for _, t := range timeiss {
+			timeIsMap[t.ID] = t
+		}
 	}
 
-	gitCommitLogs, err := repositories.GitCommitLogReps.FindGitCommitLog(r.Context(), findQueryForBatch)
-	if err != nil {
-		reportFindDetailError("git_commit_log", err)
-		return
+	nlogMap := map[string]reps.Nlog{}
+	if neededPayloadKinds["nlog"] {
+		nlogs, err := repositories.NlogReps.FindNlog(r.Context(), findQueryForBatch)
+		if err != nil {
+			reportFindDetailError("nlog", err)
+			return
+		}
+		for _, n := range nlogs {
+			nlogMap[n.ID] = n
+		}
 	}
-	gitCommitLogMap := make(map[string]reps.GitCommitLog, len(gitCommitLogs))
-	for _, gcl := range gitCommitLogs {
-		gitCommitLogMap[gcl.ID] = gcl
+
+	lantanaMap := map[string]reps.Lantana{}
+	if neededPayloadKinds["lantana"] {
+		lantanas, err := repositories.LantanaReps.FindLantana(r.Context(), findQueryForBatch)
+		if err != nil {
+			reportFindDetailError("lantana", err)
+			return
+		}
+		for _, l := range lantanas {
+			lantanaMap[l.ID] = l
+		}
+	}
+
+	urlogMap := map[string]reps.URLog{}
+	if neededPayloadKinds["urlog"] {
+		// URLogのサムネイルはbase64画像で、実データでは数百行で数十MBある(1行で十MB級のものもある)。
+		// MCPの利用者はAIクライアントで画像本体を使えないため、DBから読む段階で外す。
+		findQueryForURLog := *findQueryForBatch
+		findQueryForURLog.ExcludeURLogThumbnailImage = true
+		urlogs, err := repositories.URLogReps.FindURLog(r.Context(), &findQueryForURLog)
+		if err != nil {
+			reportFindDetailError("urlog", err)
+			return
+		}
+		for _, u := range urlogs {
+			urlogMap[u.ID] = u
+		}
+	}
+
+	idfKyouMap := map[string]reps.IDFKyou{}
+	if neededPayloadKinds["idf"] {
+		idfKyous, err := repositories.IDFKyouReps.FindIDFKyou(r.Context(), findQueryForBatch)
+		if err != nil {
+			reportFindDetailError("idf_kyou", err)
+			return
+		}
+		for _, idfk := range idfKyous {
+			idfKyouMap[idfk.ID] = idfk
+		}
+	}
+
+	gitCommitLogMap := map[string]reps.GitCommitLog{}
+	if neededPayloadKinds["git_commit_log"] {
+		gitCommitLogs, err := repositories.GitCommitLogReps.FindGitCommitLog(r.Context(), findQueryForBatch)
+		if err != nil {
+			reportFindDetailError("git_commit_log", err)
+			return
+		}
+		for _, gcl := range gitCommitLogs {
+			gitCommitLogMap[gcl.ID] = gcl
+		}
 	}
 
 	// Mi / MiReKyou のFindは、5つのIncludeXxxMiがどのSQL射影を流すかのスイッチになっており、
@@ -501,34 +526,40 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	findQueryForMi := *findQueryForBatch
 	findQueryForMi.IncludeCreateMi = true
 
-	mis, err := repositories.MiReps.FindMi(r.Context(), &findQueryForMi)
-	if err != nil {
-		reportFindDetailError("mi", err)
-		return
-	}
-	miMap := make(map[string]reps.Mi, len(mis))
-	for _, m := range mis {
-		miMap[m.ID] = m
-	}
-
-	miReKyous, err := repositories.MiReKyouReps.FindMiReKyou(r.Context(), &findQueryForMi)
-	if err != nil {
-		reportFindDetailError("mirekyou", err)
-		return
-	}
-	miReKyouMap := make(map[string]reps.MiReKyou, len(miReKyous))
-	for _, m := range miReKyous {
-		miReKyouMap[m.ID] = m
+	miMap := map[string]reps.Mi{}
+	if neededPayloadKinds["mi"] {
+		mis, err := repositories.MiReps.FindMi(r.Context(), &findQueryForMi)
+		if err != nil {
+			reportFindDetailError("mi", err)
+			return
+		}
+		for _, m := range mis {
+			miMap[m.ID] = m
+		}
 	}
 
-	reKyous, err := repositories.ReKyouReps.FindReKyou(r.Context(), findQueryForBatch)
-	if err != nil {
-		reportFindDetailError("rekyou", err)
-		return
+	miReKyouMap := map[string]reps.MiReKyou{}
+	if neededPayloadKinds["mirekyou"] {
+		miReKyous, err := repositories.MiReKyouReps.FindMiReKyou(r.Context(), &findQueryForMi)
+		if err != nil {
+			reportFindDetailError("mirekyou", err)
+			return
+		}
+		for _, m := range miReKyous {
+			miReKyouMap[m.ID] = m
+		}
 	}
-	reKyouMap := make(map[string]reps.ReKyou, len(reKyous))
-	for _, rk := range reKyous {
-		reKyouMap[rk.ID] = rk
+
+	reKyouMap := map[string]reps.ReKyou{}
+	if neededPayloadKinds["rekyou"] {
+		reKyous, err := repositories.ReKyouReps.FindReKyou(r.Context(), findQueryForBatch)
+		if err != nil {
+			reportFindDetailError("rekyou", err)
+			return
+		}
+		for _, rk := range reKyous {
+			reKyouMap[rk.ID] = rk
+		}
 	}
 
 	// プラグインをrep_name別に引けるようにする。
