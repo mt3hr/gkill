@@ -155,7 +155,9 @@ func (r Repositories) findKyous(ctx context.Context, query *find.FindQuery, para
 	// 並列処理（入れ子から呼ばれたときは逐次）
 	for _, rep := range r {
 		findInRep := func() {
+			started := time.Now()
 			matchKyousInRep, err := rep.FindKyous(ctx, query)
+			recordRepFindKyous(ctx, rep, time.Since(started), !parallel)
 			if err != nil {
 				repName, _ := rep.GetRepName(ctx)
 				err = fmt.Errorf("error at %s: %w", repName, err)

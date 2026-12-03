@@ -33,6 +33,10 @@ type FindKyouContext struct {
 	MatchTimeIsTexts  map[string]reps.Text   `json:"match_time_is_texts"`
 	MatchKyousCurrent map[string][]reps.Kyou `json:"match_kyous_current"`
 	ResultKyous       []reps.Kyou            `json:"result_kyous"`
+
+	// phaseTimer は FindKyous の段ごとの所要時間（find_kyous_stat.go）。
+	// テストが FindKyouContext を直に組むときは nil のままでよい（Mark は nil で何もしない）。
+	phaseTimer *SearchPhaseTimer
 }
 
 // isLatestData はキャッシュが無効か、IDのデータが最新かを判定する

@@ -88,6 +88,10 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		}
 	}()
 
+	// 段ごとの所要時間（api/find_kyous_stat.go）。検索の中の内訳は FindFilter が別の1行で出すので、
+	// ここは「検索の外側」（認証・後段の絞り込み・型別の取得・DTO 構築）を見る
+	phaseTimer := api.NewSearchPhaseTimer()
+
 	err := json.NewDecoder(r.Body).Decode(request)
 	if err != nil {
 		err = fmt.Errorf("error at parse get kyous mcp request from json: %w", err)
@@ -200,6 +204,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		response.Errors = append(response.Errors, gkillError)
 		return
 	}
+	phaseTimer.Mark("auth")
 
 	// プラグイン検索の失敗を警告として回収する。
 	//
@@ -225,6 +230,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		response.Errors = append(response.Errors, gkillErrors...)
 		return
 	}
+	phaseTimer.Mark("find")
 
 	// リクエストレベルの絞り込み（FindQueryではなく検索結果に対して掛かる）。
 	// 件数(total_count/count_only/group_by)・ページングより前に適用する。
@@ -290,6 +296,12 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	})
 
 	totalCount := len(allKyous)
+	phaseTimer.Mark("request_filters")
+	// 件数だけを載せる（検索条件は利用者の入力なので載せない）
+	logPhases := func(mode string, returned int) {
+		phaseTimer.Log(r.Context(), "get_kyous_mcp done",
+			"mode", mode, "cursor", hasCursor, "total", totalCount, "returned", returned)
+	}
 
 	// count_only: DTO構築・typed取得・付随データ3N・TimeIs全ロードを全て飛ばして件数だけ返す。
 	// 旧v1は「limit:1で総数だけ読む」が最安の裏技だったが、それでも1件ぶんのフルDTOと
@@ -297,6 +309,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	if request.CountOnly {
 		response.TotalCount = &totalCount
 		appendGetKyousMCPSuccess(response, request.LocaleName)
+		logPhases("count_only", 0)
 		return
 	}
 
@@ -312,6 +325,8 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		response.Buckets = buckets
 		response.TotalCount = &totalCount
 		appendGetKyousMCPSuccess(response, request.LocaleName)
+		phaseTimer.Mark("group_by")
+		logPhases("group_by", 0)
 		return
 	}
 
@@ -350,6 +365,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		revalidated, revalidateWarnings := g.revalidateMiEntriesAgainstOriginalWindow(r.Context(), userID, device, &originalQuery, batch)
 		response.Warnings = append(response.Warnings, revalidateWarnings...)
 		batch = revalidated
+		phaseTimer.Mark("revalidate")
 	}
 
 	// 候補IDを収集。
@@ -530,6 +546,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 			}
 		}
 	}
+	phaseTimer.Mark("typed_payloads")
 
 	// 付随データの取得失敗を種別ごとに数える。1件でも失敗したら response.Partial を立て、
 	// AIクライアントに「返した Kyou の付随データが不完全」と伝える(以前は _ で握り潰し、
@@ -831,6 +848,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		consumedCount = i + 1
 		resultDTOs = append(resultDTOs, dto)
 	}
+	phaseTimer.Mark("dto")
 
 	returnedCount := len(resultDTOs)
 	// 残件数もカーソルも「どこまで見たか」で決める。返せた件数で決めると、
@@ -886,6 +904,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	appendGetKyousMCPSuccess(response, request.LocaleName)
+	logPhases("page", returnedCount)
 }
 
 // appendGetKyousMCPSuccess は成功メッセージを積む（count_only / group_by の早期returnと共有）。

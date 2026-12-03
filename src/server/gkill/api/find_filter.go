@@ -49,7 +49,12 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	// ここを通らない経路(単体テスト・repの直叩き)も動く。
 	ctx = reps.WithTargetResolutionMemo(ctx)
 
-	findKyouContext := &FindKyouContext{}
+	// 段ごとの所要時間（find_kyous_stat.go）と、遅かったrep（reps/find_kyous_stat.go）。
+	// 最後に1行へまとめて出す。遅い検索の切り分けは実データでしかできないので、普段のログで見えるようにする
+	ctx, repStat := reps.WithFindKyousStat(ctx)
+	phaseTimer := NewSearchPhaseTimer()
+
+	findKyouContext := &FindKyouContext{phaseTimer: phaseTimer}
 
 	// QueryをContextに入れる
 	findKyouContext.UserID = userID
@@ -97,6 +102,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		slog.Log(ctx, gkill_log.Trace, "finish updateCache")
 
 	}
+	phaseTimer.Mark("select_reps")
 
 	// 「件数を見て分岐 → 読み込み → 書き戻し」を1つのロックで囲む必要があるので、
 	// GkillRepositories側のメソッドにまとめてある
@@ -104,6 +110,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		return nil, nil, err
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish update latest data repository address")
+	phaseTimer.Mark("latest_address")
 
 	wg := &sync.WaitGroup{}
 	// 容量は送信箇所数(現在7: タグ2+タグ検索1+テキスト2+TimeIs2)以上であればよい(全送信がブロックしないためのバッファ)
@@ -217,6 +224,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	// 並列取得で回収したGkillErrorは後続ステップのgkillErr代入で上書きされるため、
 	// 別変数に持ち回って成功時にも返す(以前は最終returnで常にnilに潰されていた)
 	parallelGkillErrs := gkillErr
+	phaseTimer.Mark("prefetch")
 
 	// TimeIs取得
 	if findQuery.HasTimeIsFilter() {
@@ -247,6 +255,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 			return nil, gkillErr, err
 		}
 		slog.Log(ctx, gkill_log.Trace, "finish filterTagsTimeIs", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
+		phaseTimer.Mark("timeis")
 	}
 
 	gkillErr, err = f.findKyous(ctx, findKyouContext)
@@ -341,6 +350,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	for _, kyous := range findKyouContext.MatchKyousCurrent {
 		findKyouContext.ResultKyous = append(findKyouContext.ResultKyous, kyous...)
 	}
+	phaseTimer.Mark("post_filters")
 
 	gkillErr, err = f.sortResultKyous(ctx, findKyouContext)
 	if err != nil {
@@ -348,6 +358,15 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		return nil, gkillErr, err
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish sortResultKyous", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
+	phaseTimer.Mark("sort")
+
+	// 検索語やタグ名は載せない（利用者の入力。件数だけ）
+	phaseTimer.Log(ctx, "find_kyous done",
+		"match_reps", len(findKyouContext.MatchReps),
+		"has_words", findQuery.HasWordFilter(),
+		"text_hits", len(findKyouContext.MatchTexts),
+		"results", len(findKyouContext.ResultKyous),
+		"slow_reps", repStat.SlowRepsSummary())
 
 	return findKyouContext.ResultKyous, parallelGkillErrs, nil
 }
@@ -986,6 +1005,7 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 	if filterByRepName {
 		filterKyousByRepName(kyousMap, allowedRepNames)
 	}
+	findCtx.phaseTimer.Mark("main_search")
 	// textでマッチしたものをID検索
 	textMatchKyousMap := map[string][]reps.Kyou{}
 	if len(targetIDs) != 0 {
@@ -1005,6 +1025,7 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 		}
 		kyousMap[id] = append(kyousMap[id], textMatchKyous...)
 	}
+	findCtx.phaseTimer.Mark("text_id_search")
 
 	// 除外語の適用（上のコメントの (A) / (B)）
 	if len(notWords) != 0 {
@@ -1042,6 +1063,7 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 		for _, text := range findCtx.NotWordMatchTexts {
 			delete(kyousMap, text.TargetID)
 		}
+		findCtx.phaseTimer.Mark("not_words")
 	}
 
 	// 削除済みのものは消す。
