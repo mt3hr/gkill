@@ -18,6 +18,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 | `plugin_manager_rep_names_test.go` | `PluginManager.GetPluginByRepName` が manifest の `rep_name` でも `get_rep_name` で申告した `rep_names` でも引けること。manifest 名で引けるときは申告名を取りに行かない（既存プラグインの引き当てで stdio へ行かない） |
 | `gkill_dao_manager_git_rep_test.go` | git_commit_log の rep 定義（`$HOME/Git/*` のような glob）の展開先に git リポジトリでないディレクトリやファイルが混ざっていても、`GetRepositories` 全体が失敗せず本物の git リポジトリだけを読み込むこと。**ここが崩れると認証ミドルウェアが ERR000018 を返し、対象利用者はログイン直後から全 API が「内部エラー」になる** |
 | `gkill_dao_manager_broken_rep_test.go` | 読み込めない書き込み先以外の rep を1本だけ切り離し、利用可能な rep で継続すること。書き込み先は切り離さず失敗し、設定の `IsEnable` は書き換えない。切り離しの個別行と集約行が Error レベルで出て、正常時には集約行が出ないことも固定する |
+| `gkill_dao_manager_close_user_repositories_test.go` | 構築中に登録したファイル監視（`registerWatchFileRep`）が、`CloseUserRepositories` と構築に失敗したときの後始末で登録したとおりに外れ、付いていない監視を外しに行かないこと。閉じた後に組み直すと同じ監視が付き直ること（キャッシュ ON/OFF の両方。MiReKyou を含む）。外し漏れると監視は閉じた rep を指したまま残り、登録は同じファイル・同じ利用者の重複を無視するので、組み直した rep はファイルの変更でキャッシュが更新されなくなる |
 | `gkill_dao_manager_missing_rep_test.go` | 読むだけのディレクトリ rep を ID 表（`.gkill/gkill_id.db`）が無いまま読み込んでも、`.gkill` を作らずにその rep だけを切り離すこと（作ると消えたディレクトリが空の ID 表つきで復活し、同期で全保存側の ID 表を上書きする。ADR-0223） |
 | `plugin_manager_manifest_test.go` | manifest の `data_type` が `provides` の型別の種類のどの接頭辞とも合わないときだけ1回警告し、代表が種類の1つに合う（複数の種類を返すプラグイン）・型別の種類を宣言していない・GPS だけのときは警告しないこと（ADR-0317） |
 | `gkill_dao_manager_load_idf_rep_only_test.go` | `LoadIDFRepOnly` が立っているとき IDF の rep だけが読み込まれ、それ以外の rep 定義はパターンの展開もディレクトリ作成もされないこと。**判定が `os.MkdirAll` より後ろへ戻ると、読み込まない rep のパターン展開ぶんの走査を丸ごと払う** |

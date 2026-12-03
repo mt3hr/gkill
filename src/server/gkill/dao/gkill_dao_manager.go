@@ -42,6 +42,12 @@ type GkillDAOManager struct {
 	gkillNotificators        map[string]map[string]*GkillNotificator
 	fileRepWatchCacheUpdater rep_cache_updater.FileRepCacheUpdater
 
+	// watchedRepFiles は GkillRepositories ごとに、構築中にファイル監視へ登録したパスを控える。
+	// 監視を外すとき（CloseUserRepositories・構築に失敗したときの後始末）はこの控えだけを見る。
+	// registerWatchFileRep / unregisterWatchFileReps 以外から触らない。
+	watchedRepFilesMutex sync.Mutex
+	watchedRepFiles      map[*reps.GkillRepositories][]string
+
 	// pluginManagers はユーザID別のPluginManager。
 	// GetRepositories 時に遅延初期化される。
 	pluginManagers map[string]*PluginManager
@@ -234,6 +240,9 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 			if buildSucceeded {
 				return
 			}
+			// 失敗するまでに登録した監視も外す。残すと閉じた rep のキャッシュ更新を指したままになり、
+			// 次に組み立て直した rep の登録は「同じファイル・同じ利用者」の重複として素通りする。
+			g.unregisterWatchFileReps(ctx, repositories, userID)
 			if closeErr := repositories.Close(ctx); closeErr != nil {
 				slog.Log(ctx, gkill_log.Warn, "error at close partially built repositories", "userID", fmt.Sprintf("%q", userID), "device", fmt.Sprintf("%q", device), "error", fmt.Sprintf("%q", closeErr))
 			}
@@ -768,7 +777,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -811,7 +820,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -854,7 +863,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -897,7 +906,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -940,7 +949,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -983,7 +992,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -1026,7 +1035,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -1073,7 +1082,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -1118,7 +1127,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -1161,7 +1170,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -1204,7 +1213,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -1247,7 +1256,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			}
 			repFilename = filepath.ToSlash(repFilename)
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -1302,7 +1311,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 			ignoreFileNamePrefixes := []string{}
 			repFilename := idDBFilename
 
-			err = g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
+			err = g.registerWatchFileRep(repositories, cacheUpdater, repFilename, ignoreFileNamePrefixes, userID)
 			if err != nil {
 				err = fmt.Errorf("error at register watch file rep. repfilename = %s userID = %s: %w", repFilename, userID, err)
 				return err
@@ -1530,14 +1539,13 @@ func (g *GkillDAOManager) SetSkipIDF(skip bool) {
 }
 
 func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (bool, error) {
-	var err error
 	ctx := context.TODO()
 
 	g.stateMutex.Lock()
 	repsInDevices, exist := g.gkillRepositories[userID]
-	var reps *reps.GkillRepositories
+	var repositories *reps.GkillRepositories
 	if exist {
-		reps, exist = repsInDevices[device]
+		repositories, exist = repsInDevices[device]
 	}
 	if exist {
 		// 以降のクローズ処理中に他のリクエストが同じRepを掴まないよう、先にマップから外す
@@ -1552,75 +1560,57 @@ func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (b
 		return false, nil
 	}
 
-	// Reps, TagReps, TextReps, GPSLogRepsの監視をやめる
-	removeWatchTargetReps := []rep_cache_updater.CacheUpdatable{}
-	for _, reps := range reps.Reps {
-		unwrapedReps, err := reps.UnWrap()
-		if err != nil {
-			return false, err
-		}
-		for _, unwrapedRep := range unwrapedReps {
-			removeWatchTargetReps = append(removeWatchTargetReps, unwrapedRep)
-		}
-	}
-	for _, tagReps := range reps.TagRepsWatchTarget {
-		unwrapedTagReps, err := tagReps.UnWrapTyped()
-		if err != nil {
-			return false, err
-		}
-		for _, unwrapedTagRep := range unwrapedTagReps {
-			removeWatchTargetReps = append(removeWatchTargetReps, unwrapedTagRep)
-		}
-	}
-	for _, textReps := range reps.TextRepsWatchTarget {
-		unwrapedTextReps, err := textReps.UnWrapTyped()
-		if err != nil {
-			return false, err
-		}
-		for _, unwrapedTextRep := range unwrapedTextReps {
-			removeWatchTargetReps = append(removeWatchTargetReps, unwrapedTextRep)
-		}
-	}
-	for _, notificationReps := range reps.NotificationReps {
-		unwrapedNotificationReps, err := notificationReps.UnWrapTyped()
-		if err != nil {
-			return false, err
-		}
-		for _, unwrapedNotificationRep := range unwrapedNotificationReps {
-			removeWatchTargetReps = append(removeWatchTargetReps, unwrapedNotificationRep)
-		}
-	}
-	for _, gpsLogReps := range reps.GPSLogReps {
-		unwrapedGPSLogReps, err := gpsLogReps.UnWrapTyped()
-		if err != nil {
-			return false, err
-		}
-		for _, unwrapedGPSLogRep := range unwrapedGPSLogReps {
-			removeWatchTargetReps = append(removeWatchTargetReps, unwrapedGPSLogRep)
-		}
-	}
+	// **マップから外した後はエラーで戻らない。** 戻ると rep は開いたまま・監視も付いたまま、
+	// 誰からも参照されずに残る（次のリクエストは新しい rep を組み立てるので気づけない）。
+	//
+	// 監視は構築中に登録したパスの控え（registerWatchFileRep）で外す。以前は Reps を UnWrap して
+	// leaf ごとに GetPath(ctx, "") を呼び直していたが、キャッシュONの MiReKyou は UnWrap が
+	// 集約を包むキャッシュrep自身を返し（ADR-0210 の例外。両辺が同じ名前で自己一貫している）、
+	// その GetPath("") は ID 検索になって必ず失敗した。キャッシュONが本番の既定なので、
+	// reload_repositories と close_database 付きのログアウトが毎回ここで止まっていた。
+	g.unregisterWatchFileReps(ctx, repositories, userID)
 
-	for _, rep := range removeWatchTargetReps {
-		filename, err := rep.GetPath(ctx, "")
-		if err != nil {
-			repName, _ := rep.GetRepName(ctx)
-			err = fmt.Errorf("error at get path. repname = %s: %w", repName, err)
-			return false, err
-		}
-		filename = filepath.ToSlash(filename)
+	// 全Repを閉じる
+	if err := repositories.Close(ctx); err != nil {
+		err = fmt.Errorf("error at close repositories: %w", err)
+		slog.Log(ctx, gkill_log.Warn, "error at close repositories", "error", fmt.Sprintf("%q", err))
+	}
+	return true, nil
+}
 
-		err = g.fileRepWatchCacheUpdater.RemoveWatchFileRep(filename, userID)
+// registerWatchFileRep はファイル監視に登録し、登録したパスをその GkillRepositories の分として控える。
+//
+// 監視を外す側は、rep を辿り直してパスを求めず、この控えだけを使うこと（unregisterWatchFileReps）。
+// 辿り直すと「登録したパス」と「外すパス」が別の経路で決まり、ずれたときに外し漏れる。
+// 外し漏れた監視は閉じた rep のキャッシュ更新を指したまま残り、登録は「同じファイル・同じ利用者」で
+// 重複を無視するので、組み直した rep はファイルの変更でキャッシュが更新されなくなる（エラーも出ない）。
+func (g *GkillDAOManager) registerWatchFileRep(repositories *reps.GkillRepositories, cacheUpdater rep_cache_updater.CacheUpdatable, filename string, ignoreFileNamePrefixes []string, userID string) error {
+	err := g.fileRepWatchCacheUpdater.RegisterWatchFileRep(cacheUpdater, filename, ignoreFileNamePrefixes, userID)
+	if err != nil {
+		return err
+	}
+	g.watchedRepFilesMutex.Lock()
+	defer g.watchedRepFilesMutex.Unlock()
+	if g.watchedRepFiles == nil {
+		g.watchedRepFiles = map[*reps.GkillRepositories][]string{}
+	}
+	g.watchedRepFiles[repositories] = append(g.watchedRepFiles[repositories], filename)
+	return nil
+}
+
+// unregisterWatchFileReps は registerWatchFileRep で控えたパスの監視を全部外し、控えを捨てる。
+// 外せなかったものは警告に残して続ける（rep を閉じる処理を止めない）。
+func (g *GkillDAOManager) unregisterWatchFileReps(ctx context.Context, repositories *reps.GkillRepositories, userID string) {
+	g.watchedRepFilesMutex.Lock()
+	filenames := g.watchedRepFiles[repositories]
+	delete(g.watchedRepFiles, repositories)
+	g.watchedRepFilesMutex.Unlock()
+
+	for _, filename := range filenames {
+		err := g.fileRepWatchCacheUpdater.RemoveWatchFileRep(filename, userID)
 		if err != nil {
 			err = fmt.Errorf("error at remove watch file rep. filename = %s userID = %s: %w", filename, userID, err)
 			slog.Log(ctx, gkill_log.Warn, "error at remove watch file rep", "user_id", fmt.Sprintf("%q", userID), "error", fmt.Sprintf("%q", err))
 		}
 	}
-
-	// 全Repを閉じる
-	err = reps.Close(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at close repositories: %w", err)
-		slog.Log(ctx, gkill_log.Warn, "error at close repositories", "error", fmt.Sprintf("%q", err))
-	}
-	return true, nil
 }
