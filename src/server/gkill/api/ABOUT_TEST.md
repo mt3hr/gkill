@@ -29,6 +29,8 @@ Go `testing` パッケージ
 | `gkill_sample_data_test.go` | 配布サンプル `resources/gkill_sample_data` が現行コードで動くこと（account.db のスキーマと Argon2id 認証、パスワードなしの印が gkill_sample_data にだけ付いていて自動ログインの対象がちょうど1人であること（ADR-0715）、REPOSITORY 14件の `$GKILL_HOME` 展開後パス実在と種別が既知集合に含まれること、`FindKyous` で主要repから記録が返ること、Web Push 鍵が空で配布されていること）。**コミット済みDBを直接開かず、必ずテンポラリへコピーしてから検証する**（DAOは開くだけでスキーマ移行・IDF走査によりDBを変異させる） |
 | `embed_mime_test.go` | `embed.go` の `init()` が登録する MIME 型の固定。登録行を落としても build / vet は通り、「manifest が text/plain で配られる」形で静かに壊れる |
 | `rep_types_coverage_test.go` | rep_types の正準語彙（`find.KyouRepTypes`）と実装の switch 群の対応。どちらかに値を足し忘れると「その rep 種別だけ検索から静かに消える」 |
+| `find_filter_data_types_test.go` | MCP の data_types による rep の刈り込み（ADR-0116）。要求した値を1つも出しえない rep だけを外すこと、保守側に倒す規則（nil は何もしない・予測できない値が混ざれば外さない・表に無い rep と manifest の data_type が空のプラグインは残す・rep 名が取れなければ外さない）、同名 rep の和、rep 種別の表が `find.KyouRepTypes` を網羅すること |
+| `api/find_kyous_stat_test.go` | 検索の段ごとの所要時間（`SearchPhaseTimer`）。同じ段名の時間は合算して最初の位置に出すこと、nil でも呼べること |
 
 #### `find_filter_test.go` の内容
 

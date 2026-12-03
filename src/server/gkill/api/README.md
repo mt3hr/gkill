@@ -16,8 +16,8 @@ api/
 ├── find_kyou_context.go         # Kyou 検索コンテキスト
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
-├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（15ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（193ファイル）
+├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（17ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（194ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全99ルートを登録
@@ -30,7 +30,7 @@ api/
 │   ├── web_push.go              # Web Push 通知
 │   ├── gkill_server_api_access_log.go # アクセスログ
 │   ├── gkill_server_api_rate_limit.go # レートリミット
-│   └── handle_*.go              # 各エンドポイントのハンドラ（127ファイル。うちテスト25）
+│   └── handle_*.go              # 各エンドポイントのハンドラ（128ファイル。うちテスト26）
 ├── find/                        # 検索クエリ型定義
 ├── find_word/                   # ワード検索の Go 側判定（本体とプラグイン SDK が共用。標準ライブラリのみ）
 ├── gkill_plugin/                # プラグイン通信プロトコル型
@@ -42,38 +42,41 @@ api/
 └── embed/                       # ビルド生成物（.gitignore 対象）
 ```
 
-## api/ ルートレベルファイル（21ファイル）
+## api/ ルートレベルファイル（25ファイル）
 
 | ファイル | 役割 |
 |---------|------|
 | `embed.go` | `//go:embed embed` ディレクティブ。ビルド時にフロントエンドの dist/ をバイナリに埋め込む |
 | `find_filter.go` | Kyou の検索フィルタロジック。FindQuery に基づいたデータ絞り込み |
 | `find_filter_helpers.go` | 検索フィルタのヘルパー関数群 |
+| `find_filter_data_types.go` | MCP の data_types を1件も出しえない rep を検索の前に外す（`pruneMatchRepsByDataTypes`。ADR-0116） |
+| `find_kyous_stat.go` | 検索の段ごとの所要時間を1行で出す `SearchPhaseTimer`（合計が1秒以上で Info、未満は Debug） |
 | `find_kyou_context.go` | Kyou 検索時のコンテキスト構造体 |
 | `gkill_version_data.go` | バージョンデータ構造体定義 |
 | `version.go` | ビルド時に埋め込まれるバージョン情報 |
-| `*_test.go`（15ファイル） | 検索フィルタ（タグ・位置・Mi・TimeIs・ソート等）・rep名絞り込み・rep選択キャッシュ・rep種別網羅・サンプルデータのテスト |
+| `*_test.go`（17ファイル） | 検索フィルタ（タグ・位置・Mi・TimeIs・ソート等）・rep名絞り込み・rep選択キャッシュ・rep種別網羅・data_types による rep の刈り込み・段ごとの所要時間・サンプルデータのテスト |
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（193ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（194ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 
 `GkillServerAPI` 構造体に全ハンドラメソッドを集約。gorilla/mux で全101エンドポイントを登録する。
-handle_*.go は127ファイル（実装102 + テスト25）で、1ハンドラ1ファイルとして分割されている。
+handle_*.go は128ファイル（実装102 + テスト26）で、1ハンドラ1ファイルとして分割されている。
 ビジネスロジックは `usecase/` 層に委譲し、ハンドラは HTTP リクエスト/レスポンスの変換に専念する。
 
-### `find/`（10ファイル）— 検索クエリ型定義
+### `find/`（11ファイル）— 検索クエリ型定義
 
 詳細は [find/README.md](find/README.md) を参照。
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 検索条件（40フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
+| `find_query.go` | `FindQuery` 構造体 — 検索条件（41フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化ヘルパー |
 | `rep_types.go` | `KyouRepTypes` — `RepTypes` が受理する正準値の一覧 |
+| `data_types.go` | `EntityDataTypeProjections` — エンティティ名 → 射影名の唯一の表 |
 | `mi_check_state.go` | Mi（タスク）のチェック状態 enum |
 | `mi_sort_type.go` | Mi のソート順 enum |
 | `week_of_days.go` | 曜日フィルタ enum |
