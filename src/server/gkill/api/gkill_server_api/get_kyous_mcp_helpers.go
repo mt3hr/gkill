@@ -752,23 +752,11 @@ var miProjectionDataTypes = slices.Concat(
 	mcpEntityDataTypeProjections["mirekyou"],
 )
 
-// mcpEntityDataTypeProjections は「エンティティ名 → その記録が検索結果に出るときの射影名」の唯一の表。
-//
-// data_type には語彙が2つある。検索結果と add_* / update_* の応答が返すのは射影名
-// （mi_create / timeis_start …）、delete / restore / history が受理するのはエンティティ名（mi / timeis …。
-// MCP 側の対応表は constants.go の PROJECTION_TO_ENTITY_DATA_TYPE で、射影名→エンティティ名の向き）。
-// data_types は検索結果の射影名に対する完全一致なので、エンティティ名をそのまま渡すと
-// 「既知の値なのに必ず0件」になっていた —— knownMCPDataTypes が素の mi / timeis / mirekyou を
-// 既知として通す一方、Kyou の DataType にその値は SQL が射影名を焼き込むため決して入らない
-// （実利用報告: ["timeis","mi","idf"] が idf 単体と同じ件数で警告ゼロ）。
-// エンティティ名は全射影へ展開して受理する（expandMCPDataTypes。ADR-0623）。
-//
-// 射影の一覧は knownMCPDataTypes と miProjectionDataTypes もここから引く（表を2つ持たない）。
-var mcpEntityDataTypeProjections = map[string][]string{
-	"timeis":   {"timeis_start", "timeis_end"},
-	"mi":       {"mi_create", "mi_check", "mi_limit", "mi_start", "mi_end"},
-	"mirekyou": {"mirekyou_create", "mirekyou_check", "mirekyou_limit", "mirekyou_start", "mirekyou_end"},
-}
+// mcpEntityDataTypeProjections は「エンティティ名 → その記録が検索結果に出るときの射影名」の表
+// find.EntityDataTypeProjections の別名（同じ map。表を2つ持たない。ADR-0611 / ADR-0623）。
+// 経緯と語彙の説明は向こうのコメント。data_types による rep の刈り込みも同じ表から引くので、
+// 下の層（api/find）へ移した。
+var mcpEntityDataTypeProjections = find.EntityDataTypeProjections
 
 // expandMCPDataTypes は data_types の各値のうちエンティティ名（timeis / mi / mirekyou）を
 // その全射影へ展開する。nil は nil（未使用）、空は空（0件指定）のまま。重複は落とし、順序は保つ。

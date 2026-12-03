@@ -93,6 +93,9 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		return nil, gkillErr, err
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish selectMatchRepsFromQuery")
+	// MCP の data_types を出しえない rep を外す（RepSelectionDataTypes が nil なら何もしない）。
+	// rep の選択（rep_types・rep名）が済んだ後に掛けるので、選択の意味は変わらない
+	prunedReps := pruneMatchRepsByDataTypes(ctx, findKyouContext)
 	if findKyouContext.ParsedFindQuery.UpdateCache {
 		gkillErr, err = f.updateCache(ctx, findKyouContext)
 		if err != nil {
@@ -363,6 +366,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	// 検索語やタグ名は載せない（利用者の入力。件数だけ）
 	phaseTimer.Log(ctx, "find_kyous done",
 		"match_reps", len(findKyouContext.MatchReps),
+		"pruned_reps", prunedReps,
 		"has_words", findQuery.HasWordFilter(),
 		"text_hits", len(findKyouContext.MatchTexts),
 		"results", len(findKyouContext.ResultKyous),

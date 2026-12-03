@@ -84,6 +84,18 @@ type FindQuery struct {
 	// 空の id を渡すことで従う。
 	// JSONには出しません（クライアントから指定させる項目ではないため）。
 	WordsSkipIDMatch bool `json:"-"`
+
+	// RepSelectionDataTypes は検索するrepを「この data_type を出しうるもの」に絞ることを指示します。
+	//
+	// MCP の gkill_get_kyous の data_types（エンティティ名を射影へ展開済み）を載せます。
+	// data_types は検索結果に後から掛ける絞り込みなので、以前は git の記録だけ欲しくても
+	// kmemo・IDF・ReKyou・プラグイン（stdio）まで全部検索していました。
+	// 落とすのは「出しえない rep」だけで、後段の絞り込み（applyMCPDataTypesFilter）は残すので、結果は変わりません。
+	// 判定は api/find_filter_data_types.go。nil は「絞らない」。
+	//
+	// rep_types（Web の Mi 画面が頼る和集合の指定）とは別物で、そちらの意味は変えません。
+	// JSONには出しません（クライアントから指定させる項目ではないため）。
+	RepSelectionDataTypes []string `json:"-"`
 }
 
 // WithNormalizedWords は Words / NotWords / TimeIsWords / TimeIsNotWords の各語から前後の空白を落とし、

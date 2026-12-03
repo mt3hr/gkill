@@ -119,6 +119,16 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		request.Query = &find.FindQuery{}
 	}
 	request.Query.OnlyLatestData = true
+	// data_types を1件も出しえない rep を、検索の前に外させる（api/find_filter_data_types.go。ADR-0116）。
+	// 返る記録を決めるのは後段の applyMCPDataTypesFilter のままなので、結果は変わらない。
+	// 下の originalQuery（cursor 頁の再検証）にも同じ指定が写る。
+	//
+	// query.ids があるときは外さない。collectMCPUnmatchedIDWarnings は data_types で絞る**前**の結果と
+	// ID を突き合わせるので、外した rep にある ID を「一致なし」と誤って警告してしまう。
+	// ID 指定の検索は元々 ID の数ぶんしか触らないので、外す得も小さい。
+	if request.Query.IDs == nil {
+		request.Query.RepSelectionDataTypes = expandMCPDataTypes(request.DataTypes)
+	}
 
 	// カーソル押し下げ**前**の検索条件を控える。cursor 頁で Mi / MiReKyou の代表射影を
 	// 「1頁目と同じ窓」で選び直すために使う（revalidateMiEntriesAgainstOriginalWindow）。
