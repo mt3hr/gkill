@@ -85,7 +85,9 @@ func (r *ReKyouRepositories) FindKyous(ctx context.Context, query *find.FindQuer
 	wordMatchTargetIDs := map[string]bool{}
 	useWordFilter := !allowAllTargets && isWordFilterEnabled(query)
 	if useWordFilter {
-		wordMatchTargetIDs, err = resolveReKyouWordMatchTargetIDs(ctx, repsWithoutRekyou.collectTargetDataRepositories(), repsWithoutRekyou.collectMiReKyouRepositories(), query)
+		// この集約は ReKyou 自身のIDで絞らない（下のループ）ので、候補は未削除の全件
+		// 委譲は候補のReKyouの参照先IDに絞って引く（target_resolution_memo.go）
+		wordMatchTargetIDs, err = resolveReKyouWordMatchTargetIDs(ctx, repsWithoutRekyou.collectTargetDataRepositories(), repsWithoutRekyou.collectMiReKyouRepositories(), query, reKyouCandidateTargetIDs(notDeletedAllReKyous, nil))
 		if err != nil {
 			return nil, err
 		}

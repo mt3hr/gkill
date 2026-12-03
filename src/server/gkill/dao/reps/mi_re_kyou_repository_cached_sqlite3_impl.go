@@ -152,27 +152,43 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, que
 		return nil, err
 	}
 
-	m.m.RLock()
-	defer m.m.RUnlock()
+	// 候補行と ID→TARGET_ID の対応だけを自分のロックの中で読む。
+	// ワード委譲（リポジトリ横断）はロックの外で、候補行の参照先に絞って行う。
+	kyousList, targetIDMap, err := func() ([]Kyou, map[string]string, error) {
+		m.m.RLock()
+		defer m.m.RUnlock()
 
-	sql, queryArgs, err := buildMiReKyouKyouSQL(query, repName, m.tableName(), false, nil)
-	if err != nil {
-		return nil, err
-	}
-	kyousList, err := m.queryKyous(ctx, sql, queryArgs, repName)
-	if err != nil {
-		return nil, err
-	}
-
-	// ターゲット解決をしないなら ID→TARGET_ID の対応も要らない。
-	// getTargetIDMapWithoutLock は WHERE の無い全表スキャンなので、
-	// 使わない場合に引くと丸ごと無駄になる。
-	targetIDMap := map[string]string{}
-	if !targetFilter.allowAll {
-		targetIDMap, err = m.getTargetIDMapWithoutLock(ctx)
+		sql, queryArgs, err := buildMiReKyouKyouSQL(query, repName, m.tableName(), false, nil)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		kyousList, err := m.queryKyous(ctx, sql, queryArgs, repName)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		// ターゲット解決をしないなら ID→TARGET_ID の対応も要らない。
+		// getTargetIDMapWithoutLock は WHERE の無い全表スキャンなので、
+		// 使わない場合に引くと丸ごと無駄になる。
+		targetIDMap := map[string]string{}
+		if !targetFilter.allowAll {
+			targetIDMap, err = m.getTargetIDMapWithoutLock(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
+		return kyousList, targetIDMap, nil
+	}()
+	if err != nil {
+		return nil, err
+	}
+
+	candidateTargetIDs := make(map[string]struct{}, len(kyousList))
+	for _, kyou := range kyousList {
+		candidateTargetIDs[targetIDMap[kyou.ID]] = struct{}{}
+	}
+	if err := targetFilter.resolveWordMatches(ctx, candidateTargetIDs); err != nil {
+		return nil, err
 	}
 
 	// アドレス表の読み取りロックは行ごとではなく1回だけ取る
@@ -473,15 +489,26 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) FindMiReKyou(ctx context.Context, 
 		return nil, err
 	}
 
-	m.m.RLock()
-	defer m.m.RUnlock()
+	// 候補行だけを自分のロックの中で読む。ワード委譲はロックの外で、候補行の参照先に絞って行う。
+	mirekyous, err := func() ([]MiReKyou, error) {
+		m.m.RLock()
+		defer m.m.RUnlock()
 
-	sql, queryArgs, err := buildMiReKyouSQL(query, repName, m.tableName(), true, nil)
+		sql, queryArgs, err := buildMiReKyouSQL(query, repName, m.tableName(), true, nil)
+		if err != nil {
+			return nil, err
+		}
+		return m.queryMiReKyous(ctx, sql, queryArgs, repName)
+	}()
 	if err != nil {
 		return nil, err
 	}
-	mirekyous, err := m.queryMiReKyous(ctx, sql, queryArgs, repName)
-	if err != nil {
+
+	candidateTargetIDs := make(map[string]struct{}, len(mirekyous))
+	for _, mirekyou := range mirekyous {
+		candidateTargetIDs[mirekyou.TargetID] = struct{}{}
+	}
+	if err := targetFilter.resolveWordMatches(ctx, candidateTargetIDs); err != nil {
 		return nil, err
 	}
 

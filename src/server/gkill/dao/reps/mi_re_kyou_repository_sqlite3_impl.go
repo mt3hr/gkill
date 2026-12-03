@@ -166,33 +166,49 @@ func (m *miReKyouRepositorySQLite3Impl) FindKyous(ctx context.Context, query *fi
 		return nil, err
 	}
 
-	m.m.RLock()
-	defer m.m.RUnlock()
+	// 候補行と ID→TARGET_ID の対応だけを自分のロックの中で読む。
+	// ワード委譲（リポジトリ横断）はロックの外で、候補行の参照先に絞って行う。
+	kyousList, targetIDMap, err := func() ([]Kyou, map[string]string, error) {
+		m.m.RLock()
+		defer m.m.RUnlock()
 
-	repName, err := m.getRepNameWithoutLock(ctx)
-	if err != nil {
-		err = fmt.Errorf("error at get rep name at MIREKYOU: %w", err)
-		return nil, err
-	}
-
-	// FindKyousは常に5射影すべてを対象にする(Miと同じ)
-	sql, queryArgs, err := buildMiReKyouKyouSQL(query, repName, miReKyouTableName, false, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	kyousList, err := m.queryKyous(ctx, db, sql, queryArgs, repName)
-	if err != nil {
-		return nil, err
-	}
-
-	// ターゲット解決をしないなら ID→TARGET_ID の対応も要らない(全表スキャンなので丸ごと無駄)
-	targetIDMap := map[string]string{}
-	if !targetFilter.allowAll {
-		targetIDMap, err = m.getTargetIDMap(ctx, db)
+		repName, err := m.getRepNameWithoutLock(ctx)
 		if err != nil {
-			return nil, err
+			err = fmt.Errorf("error at get rep name at MIREKYOU: %w", err)
+			return nil, nil, err
 		}
+
+		// FindKyousは常に5射影すべてを対象にする(Miと同じ)
+		sql, queryArgs, err := buildMiReKyouKyouSQL(query, repName, miReKyouTableName, false, nil)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		kyousList, err := m.queryKyous(ctx, db, sql, queryArgs, repName)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		// ターゲット解決をしないなら ID→TARGET_ID の対応も要らない(全表スキャンなので丸ごと無駄)
+		targetIDMap := map[string]string{}
+		if !targetFilter.allowAll {
+			targetIDMap, err = m.getTargetIDMap(ctx, db)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
+		return kyousList, targetIDMap, nil
+	}()
+	if err != nil {
+		return nil, err
+	}
+
+	candidateTargetIDs := make(map[string]struct{}, len(kyousList))
+	for _, kyou := range kyousList {
+		candidateTargetIDs[targetIDMap[kyou.ID]] = struct{}{}
+	}
+	if err := targetFilter.resolveWordMatches(ctx, candidateTargetIDs); err != nil {
+		return nil, err
 	}
 
 	// アドレス表の読み取りロックは行ごとではなく1回だけ取る
@@ -454,21 +470,32 @@ func (m *miReKyouRepositorySQLite3Impl) FindMiReKyou(ctx context.Context, query 
 		return nil, err
 	}
 
-	m.m.RLock()
-	defer m.m.RUnlock()
+	// 候補行だけを自分のロックの中で読む。ワード委譲はロックの外で、候補行の参照先に絞って行う。
+	mirekyous, err := func() ([]MiReKyou, error) {
+		m.m.RLock()
+		defer m.m.RUnlock()
 
-	repName, err := m.getRepNameWithoutLock(ctx)
+		repName, err := m.getRepNameWithoutLock(ctx)
+		if err != nil {
+			err = fmt.Errorf("error at get rep name at MIREKYOU: %w", err)
+			return nil, err
+		}
+
+		sql, queryArgs, err := buildMiReKyouSQL(query, repName, miReKyouTableName, true, nil)
+		if err != nil {
+			return nil, err
+		}
+		return m.queryMiReKyous(ctx, db, sql, queryArgs, repName)
+	}()
 	if err != nil {
-		err = fmt.Errorf("error at get rep name at MIREKYOU: %w", err)
 		return nil, err
 	}
 
-	sql, queryArgs, err := buildMiReKyouSQL(query, repName, miReKyouTableName, true, nil)
-	if err != nil {
-		return nil, err
+	candidateTargetIDs := make(map[string]struct{}, len(mirekyous))
+	for _, mirekyou := range mirekyous {
+		candidateTargetIDs[mirekyou.TargetID] = struct{}{}
 	}
-	mirekyous, err := m.queryMiReKyous(ctx, db, sql, queryArgs, repName)
-	if err != nil {
+	if err := targetFilter.resolveWordMatches(ctx, candidateTargetIDs); err != nil {
 		return nil, err
 	}
 

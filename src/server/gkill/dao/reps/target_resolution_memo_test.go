@@ -1,15 +1,16 @@
 package reps
 
-// ReKyou/MiReKyou のターゲット解決メモの回帰テスト。
+// ReKyou/MiReKyou のワード委譲（ターゲット解決）の回帰テスト。
 //
-// 委譲が入れ子になっているので、同じ query で末端repを何度も舐めても
-// 結果は変わらない。だから通常のテストでは退行に気づけない。
-// 末端repの FindKyous 呼び出し回数を数え、
-// 「回数が減ったこと」と「結果集合が変わらないこと」を一緒に固定する。
+// 委譲を広げても狭めても、照合に使う参照先の当否が同じなら結果は変わらない。
+// だから通常のテストでは退行に気づけない。
+// 末端repの FindKyous 呼び出し回数と渡された IDs を控え、
+// 「引く量が減ったこと」と「結果集合が変わらないこと」を一緒に固定する。
 // 別々のテストにすると片方だけ通ってしまう。
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -18,22 +19,28 @@ import (
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 )
 
-// countingRepository は FindKyous の呼び出し回数を数える末端repのスタブ。
+// countingRepository は FindKyous の呼び出し回数と、渡された IDs を控える末端repのスタブ。
+// 実データrepと同じく query.IDs を積で効かせる（nil は絞らない）。語は見ない（全件が語に当たる扱い）。
 type countingRepository struct {
 	repName string
 	kyouIDs []string
 
-	m     sync.Mutex
-	calls int
+	m        sync.Mutex
+	calls    int
+	queryIDs [][]string
 }
 
-func (c *countingRepository) FindKyous(_ context.Context, _ *find.FindQuery) (map[string][]Kyou, error) {
+func (c *countingRepository) FindKyous(_ context.Context, query *find.FindQuery) (map[string][]Kyou, error) {
 	c.m.Lock()
 	c.calls++
+	c.queryIDs = append(c.queryIDs, query.IDs)
 	c.m.Unlock()
 
 	matchKyous := map[string][]Kyou{}
 	for _, id := range c.kyouIDs {
+		if query.IDs != nil && !slices.Contains(query.IDs, id) {
+			continue
+		}
 		matchKyous[id] = []Kyou{{ID: id, RepName: c.repName}}
 	}
 	return matchKyous, nil
@@ -43,6 +50,12 @@ func (c *countingRepository) callCount() int {
 	c.m.Lock()
 	defer c.m.Unlock()
 	return c.calls
+}
+
+func (c *countingRepository) receivedIDs() [][]string {
+	c.m.Lock()
+	defer c.m.Unlock()
+	return slices.Clone(c.queryIDs)
 }
 
 func (c *countingRepository) GetKyou(_ context.Context, _ string, _ *time.Time) (*Kyou, error) {
@@ -87,100 +100,176 @@ func assertIDSet(t *testing.T, got map[string]bool, want ...string) {
 	}
 }
 
-// 同じ scope・同じ query なら末端repは1回しか舐められないこと。
-// 結果は毎回同じであること。
-func TestTargetResolutionMemoSweepsEachRepOnce(t *testing.T) {
+// 実データrepへの委譲は参照先IDに絞って引くこと（ADR-0107 の続き）。
+// 以前は利用者の条件のまま実データrep全部を舐め、参照先以外の行まで語で照合していた。
+func TestMiReKyouWordResolutionNarrowsToTargetIDs(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
-	kmemo := newCountingRep("Kmemo", "kmemo-1")
+	kmemo := newCountingRep("Kmemo", "kmemo-1", "kmemo-2")
 	urlog := newCountingRep("URLog", "urlog-1")
 	dataReps := Repositories{kmemo, urlog}
 	query := wordQuery()
 
-	for range 3 {
-		ids, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, query)
-		if err != nil {
-			t.Fatalf("resolveMiReKyouWordMatchTargetIDs failed: %v", err)
-		}
-		assertIDSet(t, ids, "kmemo-1", "urlog-1")
+	ids, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, query, map[string]struct{}{"kmemo-1": {}, "urlog-1": {}})
+	if err != nil {
+		t.Fatalf("resolveMiReKyouWordMatchTargetIDs failed: %v", err)
 	}
+	assertIDSet(t, ids, "kmemo-1", "urlog-1")
 
 	for _, rep := range []*countingRepository{kmemo, urlog} {
-		if got := rep.callCount(); got != 1 {
-			t.Errorf("%s の FindKyous が %d 回呼ばれた。同じqueryなら1回に収まるべき", rep.repName, got)
+		got := rep.receivedIDs()
+		if len(got) != 1 || !slices.Equal(got[0], []string{"kmemo-1", "urlog-1"}) {
+			t.Errorf("%s に渡った IDs = %v, want 1回・参照先IDだけ [kmemo-1 urlog-1]", rep.repName, got)
 		}
+	}
+	if query.IDs != nil {
+		t.Errorf("利用者の query を書き換えた: IDs = %v", query.IDs)
 	}
 }
 
-// ReKyouの委譲先は「実データrep + MiReKyou」なので、
-// 実データrepぶんはMiReKyou側の解決と共有され、結果は両者の和になること。
-func TestReKyouTargetResolutionSharesDataSweepWithMiReKyou(t *testing.T) {
+// 参照先が1件も無ければ委譲しないこと（リポストが0件でも実データrepを全部舐めていた）。
+func TestWordResolutionSkipsWhenNoTargets(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
 	kmemo := newCountingRep("Kmemo", "kmemo-1")
+	miReKyou := newCountingRep("MiReKyou", "mirekyou-1")
+
+	reKyouIDs, err := resolveReKyouWordMatchTargetIDs(ctx, Repositories{kmemo}, Repositories{miReKyou}, wordQuery(), map[string]struct{}{})
+	if err != nil {
+		t.Fatalf("resolveReKyouWordMatchTargetIDs failed: %v", err)
+	}
+	assertIDSet(t, reKyouIDs)
+	miReKyouIDs, err := resolveMiReKyouWordMatchTargetIDs(ctx, Repositories{kmemo}, wordQuery(), map[string]struct{}{})
+	if err != nil {
+		t.Fatalf("resolveMiReKyouWordMatchTargetIDs failed: %v", err)
+	}
+	assertIDSet(t, miReKyouIDs)
+
+	if kmemo.callCount() != 0 || miReKyou.callCount() != 0 {
+		t.Errorf("参照先0件なのに委譲した: Kmemo %d 回 / MiReKyou %d 回", kmemo.callCount(), miReKyou.callCount())
+	}
+}
+
+// 利用者が IDs を指定していれば参照先との積で絞ること。
+// 委譲先でも IDs は積で効いていた（参照先も IDs に入っていないと当たらなかった）ので、当否は変わらない。
+func TestWordResolutionIntersectsUserIDs(t *testing.T) {
+	ctx := WithTargetResolutionMemo(context.Background())
+	kmemo := newCountingRep("Kmemo", "kmemo-1", "kmemo-2")
+	dataReps := Repositories{kmemo}
+	targets := map[string]struct{}{"kmemo-1": {}, "kmemo-2": {}}
+
+	query := &find.FindQuery{Words: []string{"word"}, IDs: []string{"kmemo-2", "other", "kmemo-2"}}
+	ids, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, query, targets)
+	if err != nil {
+		t.Fatalf("resolveMiReKyouWordMatchTargetIDs failed: %v", err)
+	}
+	assertIDSet(t, ids, "kmemo-2")
+	if got := kmemo.receivedIDs(); len(got) != 1 || !slices.Equal(got[0], []string{"kmemo-2"}) {
+		t.Errorf("渡った IDs = %v, want [[kmemo-2]]（積・重複なし）", got)
+	}
+	if !slices.Equal(query.IDs, []string{"kmemo-2", "other", "kmemo-2"}) {
+		t.Errorf("利用者の query を書き換えた: IDs = %v", query.IDs)
+	}
+
+	// 積が空なら引かない（非nilの空 IDs を渡すと「0件指定」で同じ結果だが、rep を回る分だけ無駄）
+	disjoint := &find.FindQuery{Words: []string{"word"}, IDs: []string{"other"}}
+	ids, err = resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, disjoint, targets)
+	if err != nil {
+		t.Fatalf("resolveMiReKyouWordMatchTargetIDs failed: %v", err)
+	}
+	assertIDSet(t, ids)
+	if got := kmemo.callCount(); got != 1 {
+		t.Errorf("積が空なのに委譲した（FindKyous 計 %d 回）", got)
+	}
+}
+
+// ReKyouの委譲先は「実データrep + MiReKyou」で、結果は両者の和になること。
+// 実データrepぶんは参照先IDに絞り、MiReKyouぶんは利用者の条件のまま引く。
+// MiReKyouぶんを絞ると、MiReKyouがさらに実データrepへ委譲するときにその IDs が積で掛かり、
+// MiReKyouの参照先（実データのID）が全部落ちる。
+func TestReKyouTargetResolutionNarrowsDataButNotMiReKyou(t *testing.T) {
+	ctx := WithTargetResolutionMemo(context.Background())
+	kmemo := newCountingRep("Kmemo", "kmemo-1", "kmemo-unrelated")
 	miReKyou := newCountingRep("MiReKyou", "mirekyou-1")
 	dataReps := Repositories{kmemo}
 	miReKyouReps := Repositories{miReKyou}
 	query := wordQuery()
+	targets := map[string]struct{}{"kmemo-1": {}, "mirekyou-1": {}}
 
-	// ReKyou の解決
-	reKyouIDs, err := resolveReKyouWordMatchTargetIDs(ctx, dataReps, miReKyouReps, query)
-	if err != nil {
-		t.Fatalf("resolveReKyouWordMatchTargetIDs failed: %v", err)
-	}
-	assertIDSet(t, reKyouIDs, "kmemo-1", "mirekyou-1")
-
-	// 入れ子になっているMiReKyou自身の解決（実データrepのみ）
-	miReKyouTargetIDs, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, query)
-	if err != nil {
-		t.Fatalf("resolveMiReKyouWordMatchTargetIDs failed: %v", err)
-	}
-	assertIDSet(t, miReKyouTargetIDs, "kmemo-1")
-
-	// 同じ検索の中でトップレベルのMiReKyouからも呼ばれる
-	if _, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, query); err != nil {
-		t.Fatalf("resolveMiReKyouWordMatchTargetIDs failed: %v", err)
+	for range 2 {
+		reKyouIDs, err := resolveReKyouWordMatchTargetIDs(ctx, dataReps, miReKyouReps, query, targets)
+		if err != nil {
+			t.Fatalf("resolveReKyouWordMatchTargetIDs failed: %v", err)
+		}
+		assertIDSet(t, reKyouIDs, "kmemo-1", "mirekyou-1")
 	}
 
-	if got := kmemo.callCount(); got != 1 {
-		t.Errorf("実データrepの FindKyous が %d 回呼ばれた。ReKyouとMiReKyouで共有して1回に収まるべき", got)
+	for _, got := range kmemo.receivedIDs() {
+		if !slices.Equal(got, []string{"kmemo-1", "mirekyou-1"}) {
+			t.Errorf("実データrepに渡った IDs = %v, want 参照先IDだけ", got)
+		}
 	}
-	if got := miReKyou.callCount(); got != 1 {
-		t.Errorf("MiReKyou repの FindKyous が %d 回呼ばれた。1回に収まるべき", got)
+	miReKyouIDs := miReKyou.receivedIDs()
+	if len(miReKyouIDs) != 1 || miReKyouIDs[0] != nil {
+		t.Errorf("MiReKyou repに渡った IDs = %v, want 1回（同じ検索の中はメモ）・絞らない（nil）", miReKyouIDs)
 	}
 }
 
 // ReKyou側で和をとってもメモに載っているmapを汚さないこと。
-// 汚すとMiReKyouの解決にMiReKyou自身のIDが混ざる。
+// 汚すと同じ検索の別のReKyou repの解決に実データ側のIDが混ざったまま残る。
 func TestReKyouTargetResolutionDoesNotMutateMemoizedSet(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
 	dataReps := Repositories{newCountingRep("Kmemo", "kmemo-1")}
 	miReKyouReps := Repositories{newCountingRep("MiReKyou", "mirekyou-1")}
 	query := wordQuery()
 
-	if _, err := resolveReKyouWordMatchTargetIDs(ctx, dataReps, miReKyouReps, query); err != nil {
+	if _, err := resolveReKyouWordMatchTargetIDs(ctx, dataReps, miReKyouReps, query, map[string]struct{}{"kmemo-1": {}}); err != nil {
 		t.Fatalf("resolveReKyouWordMatchTargetIDs failed: %v", err)
 	}
-	dataIDs, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, query)
+	memoized, err := resolveWordMatchTargetIDs(ctx, targetResolutionScopeMiReKyou, miReKyouReps, query)
 	if err != nil {
-		t.Fatalf("resolveMiReKyouWordMatchTargetIDs failed: %v", err)
+		t.Fatalf("resolveWordMatchTargetIDs failed: %v", err)
 	}
-	assertIDSet(t, dataIDs, "kmemo-1")
+	assertIDSet(t, memoized, "mirekyou-1")
+}
+
+// 同じ scope・同じ query なら末端repは1回しか舐められないこと（MiReKyouぶんのメモ）。
+// 結果は毎回同じであること。
+func TestTargetResolutionMemoSweepsEachRepOnce(t *testing.T) {
+	ctx := WithTargetResolutionMemo(context.Background())
+	miReKyouA := newCountingRep("MiReKyouA", "mirekyou-1")
+	miReKyouB := newCountingRep("MiReKyouB", "mirekyou-2")
+	miReKyouReps := Repositories{miReKyouA, miReKyouB}
+	query := wordQuery()
+
+	for range 3 {
+		ids, err := resolveWordMatchTargetIDs(ctx, targetResolutionScopeMiReKyou, miReKyouReps, query)
+		if err != nil {
+			t.Fatalf("resolveWordMatchTargetIDs failed: %v", err)
+		}
+		assertIDSet(t, ids, "mirekyou-1", "mirekyou-2")
+	}
+
+	for _, rep := range []*countingRepository{miReKyouA, miReKyouB} {
+		if got := rep.callCount(); got != 1 {
+			t.Errorf("%s の FindKyous が %d 回呼ばれた。同じqueryなら1回に収まるべき", rep.repName, got)
+		}
+	}
 }
 
 // queryが違えば別の解決になること。
 // メモがqueryを見ずに使い回すと、絞り込みの違う検索の結果を返してしまう。
 func TestTargetResolutionMemoIsPerQuery(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
-	kmemo := newCountingRep("Kmemo", "kmemo-1")
-	dataReps := Repositories{kmemo}
+	miReKyou := newCountingRep("MiReKyou", "mirekyou-1")
+	miReKyouReps := Repositories{miReKyou}
 
-	if _, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, wordQuery()); err != nil {
+	if _, err := resolveWordMatchTargetIDs(ctx, targetResolutionScopeMiReKyou, miReKyouReps, wordQuery()); err != nil {
 		t.Fatalf("1回目: %v", err)
 	}
-	if _, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, wordQuery()); err != nil {
+	if _, err := resolveWordMatchTargetIDs(ctx, targetResolutionScopeMiReKyou, miReKyouReps, wordQuery()); err != nil {
 		t.Fatalf("2回目: %v", err)
 	}
 
-	if got := kmemo.callCount(); got != 2 {
+	if got := miReKyou.callCount(); got != 2 {
 		t.Errorf("FindKyous が %d 回。別のqueryなら別々に解決すべき", got)
 	}
 }
@@ -189,28 +278,28 @@ func TestTargetResolutionMemoIsPerQuery(t *testing.T) {
 // repを直接叩く経路や単体テストはメモを載せない。
 func TestTargetResolutionWithoutMemoStillResolves(t *testing.T) {
 	ctx := context.Background()
-	kmemo := newCountingRep("Kmemo", "kmemo-1")
-	dataReps := Repositories{kmemo}
+	miReKyou := newCountingRep("MiReKyou", "mirekyou-1")
+	miReKyouReps := Repositories{miReKyou}
 	query := wordQuery()
 
 	for range 2 {
-		ids, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, query)
+		ids, err := resolveWordMatchTargetIDs(ctx, targetResolutionScopeMiReKyou, miReKyouReps, query)
 		if err != nil {
-			t.Fatalf("resolveMiReKyouWordMatchTargetIDs failed: %v", err)
+			t.Fatalf("resolveWordMatchTargetIDs failed: %v", err)
 		}
-		assertIDSet(t, ids, "kmemo-1")
+		assertIDSet(t, ids, "mirekyou-1")
 	}
-	if got := kmemo.callCount(); got != 2 {
+	if got := miReKyou.callCount(); got != 2 {
 		t.Errorf("FindKyous が %d 回。メモが無ければ毎回解決するべき", got)
 	}
 }
 
 // 並行に呼ばれても1回しか解決しないこと。
-// find_filter はrepを並列に検索するので、ReKyouとMiReKyouは同時に走りうる。
+// find_filter はrepを並列に検索するので、複数のReKyou repは同時に走りうる。
 func TestTargetResolutionMemoIsSafeForConcurrentCalls(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
-	kmemo := newCountingRep("Kmemo", "kmemo-1")
-	dataReps := Repositories{kmemo}
+	miReKyou := newCountingRep("MiReKyou", "mirekyou-1")
+	miReKyouReps := Repositories{miReKyou}
 	query := wordQuery()
 
 	wg := &sync.WaitGroup{}
@@ -218,21 +307,40 @@ func TestTargetResolutionMemoIsSafeForConcurrentCalls(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			ids, err := resolveMiReKyouWordMatchTargetIDs(ctx, dataReps, query)
-			if err != nil || !ids["kmemo-1"] {
-				t.Errorf("resolveMiReKyouWordMatchTargetIDs = %v, %v", sortedKeys(ids), err)
+			ids, err := resolveWordMatchTargetIDs(ctx, targetResolutionScopeMiReKyou, miReKyouReps, query)
+			if err != nil || !ids["mirekyou-1"] {
+				t.Errorf("resolveWordMatchTargetIDs = %v, %v", sortedKeys(ids), err)
 			}
 		}()
 	}
 	wg.Wait()
 
-	if got := kmemo.callCount(); got != 1 {
+	if got := miReKyou.callCount(); got != 1 {
 		t.Errorf("並行呼び出しで FindKyous が %d 回。1回に収まるべき", got)
 	}
 }
 
+// 候補のReKyouの参照先だけを集めること。IDs 指定はReKyou自身のIDに掛かる。
+func TestReKyouCandidateTargetIDs(t *testing.T) {
+	rekyous := []ReKyou{
+		{ID: "rekyou-1", TargetID: "target-1"},
+		{ID: "rekyou-2", TargetID: "target-2"},
+		{ID: "rekyou-3", TargetID: "target-1"},
+	}
+	if got := reKyouCandidateTargetIDs(rekyous, nil); len(got) != 2 {
+		t.Errorf("IDs 指定なし: %v, want target-1 / target-2", got)
+	}
+	got := reKyouCandidateTargetIDs(rekyous, []string{"rekyou-2"})
+	if _, ok := got["target-2"]; !ok || len(got) != 1 {
+		t.Errorf("IDs=[rekyou-2]: %v, want target-2 だけ", got)
+	}
+	if got := reKyouCandidateTargetIDs(rekyous, []string{}); len(got) != 0 {
+		t.Errorf("IDs=[]（0件指定）: %v, want 空", got)
+	}
+}
+
 // ReKyouの委譲先が「実データrep + MiReKyou」であること。
-// メモはこの関係を前提に実データrepぶんをMiReKyouと共有しているので、
+// 委譲はこの関係を前提に実データrepぶんとMiReKyouぶんを分けて引いているので、
 // 片方にだけrep種別が足されると、その種別がReKyouのワード検索から漏れる。
 func TestCollectNonReKyouRepositoriesIsDataPlusMiReKyou(t *testing.T) {
 	repositories := &GkillRepositories{}

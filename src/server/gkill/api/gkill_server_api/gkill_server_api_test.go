@@ -8980,19 +8980,74 @@ func findKyouIDs(t *testing.T, tsURL, sessionID string, query *find.FindQuery) m
 // ReKyouはMiReKyouをターゲットにできる。
 // ReKyouはタイトルを持たずワード検索をターゲットへ委譲するので、
 // 委譲先のリポジトリ群にMiReKyouが含まれていないとこのReKyouがワード検索から漏れる。
+//
+// 委譲は参照先IDに絞って引く（dao/reps/target_resolution_memo.go）。ReKyou → MiReKyou の段まで
+// 参照先IDで絞ると、MiReKyou が実データrepへ委譲するときにその IDs が積で掛かって Kmemo が落ちる。
+// 入れ子の両段と除外語を、キャッシュOFF（素の実装）とON（キャッシュ実装）の両方で固定する。
 func TestHandleGetKyous_WordFilter_ReKyouTargetingMiReKyou(t *testing.T) {
-	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
-	defer cleanup()
+	for _, cacheInMemory := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cacheInMemory=%v", cacheInMemory), func(t *testing.T) {
+			if cacheInMemory {
+				useCacheInMemory(t)
+			}
+			tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+			defer cleanup()
 
-	passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
+			passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+			sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
 
-	now := time.Now().Truncate(time.Second)
+			now := time.Now().Truncate(time.Second)
 
-	// Kmemo → MiReKyou（タスク化）→ ReKyou（リポスト）と重ねる
-	kmemoID := addTestKmemoAtTime(t, tsURL, sessionID, "rekyou_over_mirekyou_word テスト", now)
-	mireKyouID := addTestMiReKyou(t, tsURL, sessionID, kmemoID, "inbox")
+			// Kmemo → MiReKyou（タスク化）→ ReKyou（リポスト）と重ねる
+			kmemoID := addTestKmemoAtTime(t, tsURL, sessionID, "rekyou_over_mirekyou_word テスト", now)
+			mireKyouID := addTestMiReKyou(t, tsURL, sessionID, kmemoID, "inbox")
+			rekyouID := addTestReKyouTo(t, tsURL, sessionID, mireKyouID, now)
+			// 語に当たらない Kmemo を指す ReKyou（委譲を絞っても当たらないまま）
+			otherKmemoID := addTestKmemoAtTime(t, tsURL, sessionID, "unrelated_memo_body", now)
+			otherReKyouID := addTestReKyouTo(t, tsURL, sessionID, otherKmemoID, now)
 
+			startDate := now.Add(-time.Hour)
+			endDate := now.Add(time.Hour)
+			foundIDs := findKyouIDs(t, tsURL, sessionID, &find.FindQuery{
+				Words:             []string{"rekyou_over_mirekyou_word"},
+				CalendarStartTime: &startDate,
+				CalendarEndTime:   &endDate,
+			})
+
+			// 検索そのものが機能していることをまず確かめる（空振りでpassしないように）
+			if !foundIDs[kmemoID] {
+				t.Fatalf("元のKmemo (ID=%s) すらワード検索に出ない。テストの前提が壊れている", kmemoID)
+			}
+			if !foundIDs[mireKyouID] {
+				t.Errorf("MiReKyou (ID=%s) 自体がワード検索に出ない", mireKyouID)
+			}
+			if !foundIDs[rekyouID] {
+				t.Errorf("MiReKyouをターゲットにしたReKyou (ID=%s) がワード検索に出ない", rekyouID)
+			}
+			if foundIDs[otherReKyouID] {
+				t.Errorf("語に当たらないKmemoを指すReKyou (ID=%s) が出た", otherReKyouID)
+			}
+
+			// 除外語も参照先で判定する（参照先の本文に当たるものは、入れ子の両段とも消える）
+			notWordIDs := findKyouIDs(t, tsURL, sessionID, &find.FindQuery{
+				NotWords:          []string{"rekyou_over_mirekyou_word"},
+				CalendarStartTime: &startDate,
+				CalendarEndTime:   &endDate,
+			})
+			if notWordIDs[kmemoID] || notWordIDs[mireKyouID] || notWordIDs[rekyouID] {
+				t.Errorf("除外語に当たる参照先の記録が残った: kmemo=%v mirekyou=%v rekyou=%v",
+					notWordIDs[kmemoID], notWordIDs[mireKyouID], notWordIDs[rekyouID])
+			}
+			if !notWordIDs[otherReKyouID] {
+				t.Errorf("除外語に当たらないKmemoを指すReKyou (ID=%s) が消えた", otherReKyouID)
+			}
+		})
+	}
+}
+
+// addTestReKyouTo は targetID を指す ReKyou を足して ID を返す。
+func addTestReKyouTo(t *testing.T, tsURL, sessionID, targetID string, at time.Time) string {
+	t.Helper()
 	rekyouID := GenerateNewID()
 	addReKyouReq := &req_res.AddReKyouRequest{
 		SessionID:        sessionID,
@@ -9000,38 +9055,27 @@ func TestHandleGetKyous_WordFilter_ReKyouTargetingMiReKyou(t *testing.T) {
 		WantResponseKyou: true,
 		ReKyou: reps.ReKyou{
 			ID:          rekyouID,
-			TargetID:    mireKyouID,
-			RelatedTime: now,
+			TargetID:    targetID,
+			RelatedTime: at,
 			DataType:    "rekyou",
-			CreateTime:  now,
+			CreateTime:  at,
 			CreateApp:   "test",
 			CreateUser:  "admin",
-			UpdateTime:  now,
+			UpdateTime:  at,
 			UpdateApp:   "test",
 			UpdateUser:  "admin",
 		},
 	}
-	respAdd := postJSON(t, tsURL+"/api/add_rekyou", addReKyouReq)
-	respAdd.Body.Close()
-
-	startDate := now.Add(-time.Hour)
-	endDate := now.Add(time.Hour)
-	foundIDs := findKyouIDs(t, tsURL, sessionID, &find.FindQuery{
-		Words:             []string{"rekyou_over_mirekyou_word"},
-		CalendarStartTime: &startDate,
-		CalendarEndTime:   &endDate,
-	})
-
-	// 検索そのものが機能していることをまず確かめる（空振りでpassしないように）
-	if !foundIDs[kmemoID] {
-		t.Fatalf("元のKmemo (ID=%s) すらワード検索に出ない。テストの前提が壊れている", kmemoID)
+	resp := postJSON(t, tsURL+"/api/add_rekyou", addReKyouReq)
+	defer resp.Body.Close()
+	var addResp req_res.AddReKyouResponse
+	if err := json.NewDecoder(resp.Body).Decode(&addResp); err != nil {
+		t.Fatalf("decode add rekyou response: %v", err)
 	}
-	if !foundIDs[mireKyouID] {
-		t.Errorf("MiReKyou (ID=%s) 自体がワード検索に出ない", mireKyouID)
+	if len(addResp.Errors) > 0 {
+		t.Fatalf("add rekyou errors: %+v", addResp.Errors)
 	}
-	if !foundIDs[rekyouID] {
-		t.Errorf("MiReKyouをターゲットにしたReKyou (ID=%s) がワード検索に出ない", rekyouID)
-	}
+	return rekyouID
 }
 
 // ターゲットが論理削除されたReKyouは検索結果に出さない。

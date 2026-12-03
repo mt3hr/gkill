@@ -427,8 +427,10 @@ type miReKyouTargetFilter struct {
 	// isMatch は行ごとに呼ばれるので、素で GetLatestDataRepositoryAddress を叩くと
 	// 遅延初期化のプロセス共有mutexと読み取りロックを行数ぶん取り直すことになります。
 	addressReader *LatestDataRepositoryAddressReader
-	// wordMatchTargetIDs はワード検索にヒットしたターゲットIDです。
-	// メモと共有しているので書き換えてはいけません。
+	// query は利用者の検索条件です。ワード委譲は候補行の参照先が分かってから
+	// resolveWordMatches が引きます（参照先IDに絞るため）。
+	query *find.FindQuery
+	// wordMatchTargetIDs はワード検索にヒットしたターゲットIDです。resolveWordMatches で入ります。
 	wordMatchTargetIDs map[string]bool
 }
 
@@ -475,8 +477,10 @@ func (f *miReKyouTargetFilter) isMatch(targetID string) bool {
 	return true
 }
 
-// newMiReKyouTargetFilter はターゲットKyouの存在確認とワード検索を行います。
+// newMiReKyouTargetFilter はターゲットKyouの存在確認の準備をします。
 // MiReKyouはタイトルを持たないため、ワード検索はターゲットKyouへ委譲します。
+// 委譲は候補行の参照先が分かってから resolveWordMatches で行います（ワード条件があるとき、
+// isMatch の前に必ず呼ぶこと。呼ばないとワード条件付きの検索がすべて外れます）。
 func newMiReKyouTargetFilter(ctx context.Context, repsWithoutMiReKyou *GkillRepositories, query *find.FindQuery) (*miReKyouTargetFilter, error) {
 	if repsWithoutMiReKyou == nil {
 		// リポジトリ群を辿れない場合はターゲット解決を行わない
@@ -488,21 +492,30 @@ func newMiReKyouTargetFilter(ctx context.Context, repsWithoutMiReKyou *GkillRepo
 		return nil, err
 	}
 
-	filter := &miReKyouTargetFilter{
+	return &miReKyouTargetFilter{
 		reps:               repsWithoutMiReKyou,
+		query:              query,
+		useWordFilter:      isWordFilterEnabled(query),
 		wordMatchTargetIDs: map[string]bool{},
-	}
+	}, nil
+}
 
-	// ワードフィルタ: ワード条件が有効な場合、Targetに対してワード検索を実行しマッチしたIDを収集する
-	filter.useWordFilter = isWordFilterEnabled(query)
-	if filter.useWordFilter {
-		// repsWithoutMiReKyou.Reps は cloneRepositoriesWithoutMiReKyou が
-		// collectTargetDataRepositories() の結果を入れたものなので、同じ集合
-		wordMatchTargetIDs, err := resolveMiReKyouWordMatchTargetIDs(ctx, repsWithoutMiReKyou.collectTargetDataRepositories(), query)
-		if err != nil {
-			return nil, err
-		}
-		filter.wordMatchTargetIDs = wordMatchTargetIDs
+// resolveWordMatches は候補行の参照先IDについてワード委譲検索を行い、当たった参照先IDを控えます。
+//
+// 委譲は参照先IDに絞って引きます（target_resolution_memo.go の narrowWordQueryToTargetIDs）。
+// 以前は候補行を読む前に利用者の条件のまま実データrep全部を舐めていました。
+// リポジトリ横断の検索なので、MiReKyou 自身のロックと最新版アドレスの読み取りロック
+// （beginTargetAddressRead）の外で呼ぶこと。
+func (f *miReKyouTargetFilter) resolveWordMatches(ctx context.Context, targetIDs map[string]struct{}) error {
+	if f.allowAll || !f.useWordFilter {
+		return nil
 	}
-	return filter, nil
+	// repsWithoutMiReKyou.Reps は cloneRepositoriesWithoutMiReKyou が
+	// collectTargetDataRepositories() の結果を入れたものなので、同じ集合
+	wordMatchTargetIDs, err := resolveMiReKyouWordMatchTargetIDs(ctx, f.reps.collectTargetDataRepositories(), f.query, targetIDs)
+	if err != nil {
+		return err
+	}
+	f.wordMatchTargetIDs = wordMatchTargetIDs
+	return nil
 }

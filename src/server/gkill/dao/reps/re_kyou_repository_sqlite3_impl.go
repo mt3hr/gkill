@@ -182,7 +182,8 @@ func (r *reKyouRepositorySQLite3Impl) FindKyous(ctx context.Context, query *find
 	wordMatchTargetIDs := map[string]bool{}
 	useWordFilter := !allowAllTargets && isWordFilterEnabled(query)
 	if useWordFilter {
-		wordMatchTargetIDs, err = resolveReKyouWordMatchTargetIDs(ctx, repsWithoutRekyou.collectTargetDataRepositories(), repsWithoutRekyou.collectMiReKyouRepositories(), query)
+		// 委譲は候補のReKyouの参照先IDに絞って引く（target_resolution_memo.go）
+		wordMatchTargetIDs, err = resolveReKyouWordMatchTargetIDs(ctx, repsWithoutRekyou.collectTargetDataRepositories(), repsWithoutRekyou.collectMiReKyouRepositories(), query, reKyouCandidateTargetIDs(notDeletedAllReKyous, query.IDs))
 		if err != nil {
 			return nil, err
 		}
