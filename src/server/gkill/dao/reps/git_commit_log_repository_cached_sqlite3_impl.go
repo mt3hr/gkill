@@ -199,6 +199,14 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 		return nil, fmt.Errorf("error at create git commit log cache index: %w", err)
 	}
 
+	// 非永続版（上の NewGitRepCachedSQLite3Impl）と同じく、期間の範囲絞り込みと ORDER BY 用の単独索引。
+	// 本番が使うのはこちら（gkill_dao_manager.go）なのに、非永続版にだけ足されて抜けていた。
+	// 派生キャッシュなので、既存の DB には起動時に IF NOT EXISTS で作られる（migrate の対象外）。
+	if err := sqlite3impl.EnsureUnixColumnIndex(ctx, db, dbName, "RELATED_TIME_UNIX"); err != nil {
+		db.Close()
+		return nil, err
+	}
+
 	if err := ensureGitCommitLogCacheUnique(ctx, db, dbName); err != nil {
 		db.Close()
 		return nil, err
