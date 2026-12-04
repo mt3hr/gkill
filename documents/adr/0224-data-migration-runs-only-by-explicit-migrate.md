@@ -58,7 +58,9 @@ mirekyou のように後から増えた種別は、既存アカウントでは r
 
 - **起動時に自動で移行する（先にバックアップを取る）** — Android の APK や手で exe を差し替えた場合も同じ道を通れる利点はあった。
   採らなかったのは利用者が選ばなかったため。移行は不可逆なものを含むので、**いつ走らせるかを人が選べる**ほうを取った。
-  起動拒否で案内するので、忘れても黙って古い構造のまま動くことはない
+  起動拒否で案内するので、忘れても黙って古い構造のまま動くことはない。
+  却下したのは**サーバ（`gkill_server`）自身**が起動時に移行することで、サーバを包むラッパ（Android の APK・デスクトップアプリ版・インストーラー）が
+  起動の前に `migrate` を呼ぶのは「明示実行」の側に数える（下の Consequences）。ラッパの利用者には、起動拒否の文を読んでコマンドを打つ場所が無い
 
 - **DAO を開いた瞬間に暗黙で移行する（今のまま）** — バックアップを取らず、どの DAO がいつ移行したかも残らない。
   account の 1.0.0→1.1.0 は全員のパスワードを無効化する不可逆な移行で、配った先で黙って走らせてよい種類ではない。
@@ -81,6 +83,7 @@ mirekyou のように後から増えた種別は、既存アカウントでは r
 **起動前に `migrate` を走らせる手順が、更新の道すべてに要る。** インストーラーの更新（ADR-1004）は自動で呼ぶ。
 それ以外の道は、それぞれが呼ぶ必要がある。
 - Android の APK ラッパ: 同梱サーバの起動前に `migrate` を呼ぶ（呼ばないと更新後に起動しない）
+- デスクトップアプリ版（`gkill.exe`）: サーバを組み立てる前に自分で `migrate` を流す（下の 2026-12-04 の段落）
 - 手で exe を差し替える配置手順: 起動前に `migrate` を打つ
 - E2E・dev 環境の起動手順: 新しいデータで始めるか、起動前に `migrate` を打つ
 
@@ -108,6 +111,14 @@ Android の APK ラッパが起動前に `migrate` を呼ぶ変更は、その�
 配布サンプル（移行済みの configs をコミットし、`LAUNCH_GKILL_SAMPLE_DATA.bat` も起動前に流す。`gkill_sample_data_test.go` が残りの手順0件を固定）、
 E2E（`run-e2e.mjs` がサンプル用ホームに流す）。リポジトリの外の起動経路（dev 環境・本番の配置・Termux）も同時に直した。
 
+**2026-12-04、デスクトップアプリ版（`gkill.exe`）の起動経路に `migrate` を足した。** 段2で漏れていた。gkill.exe は `-H windowsgui` でビルドする
+コンソールの無いアプリで、未移行のデータで起動を拒否すると、stderr の案内もログファイルの1行も利用者には見えず、「ダブルクリックしても何も起きない」になる。
+Windows 向けの zip（`windows_amd64_gkill_<版>.zip`）には gkill.exe しか入っておらず、案内どおり `gkill_server migrate` を打つことすらできない。
+そこで Android の APK ラッパと同じく、gkill.exe 自身がサーバを組み立てる前に `migrate` サブコマンドと同じ処理を流す（`main/common/migrate.go` の `MigrateBeforeAppStart`。
+バックアップ・稼働中のサーバの確認・やることが無ければ何もしない、は `migrate` と同じ）。移行に失敗したとき、ほかの理由で起動の途中に止まるときは、
+理由をメッセージボックスで見せる（`main/gkill/main.go` の `exitWithStartupError`。窓なしの起動用 exe `gkill_launcher` と同じ手段）。
+サーバ版（`gkill_server`）は今までどおり起動時に移行しない。
+
 ## Evidence
 
 実測なし — 配布を始めるための設計判断（未実装）。
@@ -124,4 +135,5 @@ E2E（`run-e2e.mjs` がサンプル用ホームに流す）。リポジトリの
 - `src/server/gkill/dao/migration/migration_test.go` — 手順が版を飛ばさず並ぶこと、新規のホーム・移行済みで記録の無いホームを止めないこと、未移行とダウングレードを拒否すること、バックアップに移行前の形が残ること、2回目は何もしないこと、`--dry_run` は何も書かないこと、手順が失敗したら版を記録しないこと
 - `src/server/gkill/dao/account/account_schema_migration_test.go` — DAO が古い版を開いても移行せず `ErrMigrationRequired` で止まり DB を書き換えないこと、移行の中身と冪等性
 - `src/server/gkill/dao/share_kyou_info/share_kyou_info_schema_migration_test.go` — 同上（共有設定）
-- `src/server/gkill/main/common/migrate_test.go` — サーバの稼働中は移行しないこと、`--dry_run` は稼働中でも動くこと、起動を拒否するとき打つコマンドを stderr に出すこと
+- `src/server/gkill/main/common/migrate_test.go` — サーバの稼働中は移行しないこと、`--dry_run` は稼働中でも動くこと、起動を拒否するとき打つコマンドを stderr に出すこと、デスクトップ版の起動前の移行が `migrate` と同じ入力で未移行のホームを起動できる形にすること
+- `src/server/gkill/main/gkill/main_test.go` — デスクトップ版が `InitGkillServerAPI` より先に `migrate` を流すこと、起動の失敗を `gkill_log.Fatal` で黙って終わらせず窓で見せること（ソース走査）

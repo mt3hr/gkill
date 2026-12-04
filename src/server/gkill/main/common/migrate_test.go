@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -134,6 +135,76 @@ func TestDialableAddress(t *testing.T) {
 		if got := dialableAddress(listen); got != want {
 			t.Errorf("dialableAddress(%q) = %q, want %q", listen, got, want)
 		}
+	}
+}
+
+// migrate サブコマンドとデスクトップ版の起動前の移行（MigrateBeforeAppStart）は、同じホームの configs と
+// backups を使い、書き込む前にこのホームのサーバの稼働を確かめる。
+func TestMigrateRunOptionsForHome(t *testing.T) {
+	savedConfigDir, savedHomeDir := gkill_options.ConfigDir, gkill_options.GkillHomeDir
+	t.Cleanup(func() {
+		gkill_options.ConfigDir, gkill_options.GkillHomeDir = savedConfigDir, savedHomeDir
+	})
+	homeDir := t.TempDir()
+	gkill_options.GkillHomeDir = homeDir
+	gkill_options.ConfigDir = filepath.Join(homeDir, "configs")
+
+	opts := migrateRunOptionsForHome(false)
+	if opts.ConfigDir != filepath.Join(homeDir, "configs") {
+		t.Errorf("ConfigDir = %q", opts.ConfigDir)
+	}
+	if opts.BackupRootDir != filepath.Join(homeDir, "backups") {
+		t.Errorf("BackupRootDir = %q, want <home>/backups", opts.BackupRootDir)
+	}
+	if opts.DryRun {
+		t.Error("DryRun = true, want false")
+	}
+	if opts.ServerRunning == nil {
+		t.Error("ServerRunning が nil（稼働中のサーバのデータを書き換える）")
+	}
+	if !migrateRunOptionsForHome(true).DryRun {
+		t.Error("migrateRunOptionsForHome(true).DryRun = false")
+	}
+}
+
+// デスクトップ版の起動前の移行は、未移行のホームを移行して、そのまま起動できる形にする。
+func TestMigrateForHomeMakesPendingHomeStartable(t *testing.T) {
+	configDir := newHomeNeedingMigration(t)
+	savedConfigDir, savedHomeDir := gkill_options.ConfigDir, gkill_options.GkillHomeDir
+	t.Cleanup(func() {
+		gkill_options.ConfigDir, gkill_options.GkillHomeDir = savedConfigDir, savedHomeDir
+	})
+	gkill_options.ConfigDir = configDir
+	gkill_options.GkillHomeDir = t.TempDir()
+
+	opts := migrateRunOptionsForHome(false)
+	// 実際のポートへ繋ぎに行かない（開発機で動いているサーバを「このホームのサーバ」と取り違える）
+	opts.ServerRunning = serverRunningStub(false)
+	out := &bytes.Buffer{}
+	if err := runMigrate(context.Background(), opts, out); err != nil {
+		t.Fatalf("runMigrate failed: %v\n%s", err, out.String())
+	}
+	if _, err := migration.CheckBeforeStart(context.Background(), configDir); err != nil {
+		t.Errorf("移行したのに起動を拒否された: %v", err)
+	}
+}
+
+// 起動を拒否した理由を窓で見せるときも、データの版での拒否なら打つコマンドまで言う。
+func TestStartupFailureMessage(t *testing.T) {
+	savedHomeDir := gkill_options.GkillHomeDir
+	t.Cleanup(func() { gkill_options.GkillHomeDir = savedHomeDir })
+	gkill_options.GkillHomeDir = t.TempDir()
+
+	pending := StartupFailureMessage(fmt.Errorf("手順 1 → 2: %w", migration.ErrMigrationPending))
+	if !strings.Contains(pending, "--gkill_home_dir") || !strings.Contains(pending, " migrate") {
+		t.Errorf("未移行の拒否で打つコマンドが無い: %s", pending)
+	}
+	other := StartupFailureMessage(errors.New("error at open account db"))
+	if !strings.Contains(other, "error at open account db") {
+		t.Errorf("元のエラーが文に無い: %s", other)
+	}
+	if strings.Contains(other, " migrate") {
+		t.Errorf("データの版と関係ない失敗で migrate を案内した: %s", other)
 	}
 }
 

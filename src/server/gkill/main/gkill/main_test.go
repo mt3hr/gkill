@@ -1,9 +1,38 @@
 package main
 
 import (
+	"os"
 	"slices"
+	"strings"
 	"testing"
 )
+
+// デスクトップ版はサーバを組み立てる前に migrate を流す（Android の APK ラッパと同じ。ADR-0224）。
+// 順序が逆だと、未移行のデータで InitGkillServerAPI が起動を拒否し、exe を差し替えただけの更新で必ず止まる。
+// 起動の途中で止まるときは、すべて exitWithStartupError を通して理由を窓で見せる。
+// gkill.exe はコンソールを持たないので、gkill_log.Fatal を直接呼ぶと「何も起きない」に見える。
+func TestRunMigratesBeforeInitAndShowsStartupErrors(t *testing.T) {
+	data, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatalf("main.go を読めない: %v", err)
+	}
+	src := string(data)
+	migrateAt := strings.Index(src, "common.MigrateBeforeAppStart(")
+	initAt := strings.Index(src, "common.InitGkillServerAPI()")
+	if migrateAt < 0 {
+		t.Fatal("Run が起動前に common.MigrateBeforeAppStart を呼んでいない")
+	}
+	if initAt < 0 {
+		t.Fatal("common.InitGkillServerAPI() の呼び出しが見つからない")
+	}
+	if migrateAt > initAt {
+		t.Error("migrate が InitGkillServerAPI より後にある（未移行のデータで先に起動を拒否される）")
+	}
+	// gkill_log.Fatal を直接呼んでよいのは main()（サブコマンドの失敗）と exitWithStartupError の中だけ
+	if got := strings.Count(src, "gkill_log.Fatal("); got != 2 {
+		t.Errorf("gkill_log.Fatal の直接呼び出しが %d 箇所（want 2）。起動の失敗は exitWithStartupError を通すこと", got)
+	}
+}
 
 func TestAppCmdNotNil(t *testing.T) {
 	if AppCmd == nil {

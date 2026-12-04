@@ -26,6 +26,16 @@ func main() {
 	}
 }
 
+// exitWithStartupError は、起動の途中で止まるときに理由を利用者へ見せてから終わる。
+//
+// gkill.exe は -H windowsgui でビルドする、コンソールを持たない窓だけのアプリで、stderr はどこにも出ず、
+// gkill_log.Fatal はログファイルにしか書かない。それだけだと「ダブルクリックしても何も起きない」になるので、
+// Windows ではメッセージボックスで見せる（窓なしの起動用 exe gkill_launcher と同じ手段）。
+func exitWithStartupError(text string, logMessage string, err error) {
+	showStartupError(text)
+	gkill_log.Fatal(logMessage, err)
+}
+
 func init() {
 	common.AppName = "gkill"
 	cobra.MousetrapHelpText = "" // Windowsでマウスから起動しても怒られないようにする
@@ -70,9 +80,15 @@ var (
 		Run: func(cmd *cobra.Command, _ []string) {
 			var err error
 
+			// 移行はサーバを組み立てる前（DAO を開く前）に流す。Android の APK ラッパと同じ扱い（ADR-0224）。
+			// 逆にすると InitGkillServerAPI が未移行のデータで起動を拒否し、exe を差し替えただけの更新で必ず止まる。
+			if err := common.MigrateBeforeAppStart(cmd.Context(), os.Stdout); err != nil {
+				exitWithStartupError("gkill を起動できません。データの移行（migrate）に失敗しました:\n"+err.Error(), "error at migrate before start", err)
+			}
+
 			err = common.InitGkillServerAPI()
 			if err != nil {
-				gkill_log.Fatal("error at init gkill server api", err)
+				exitWithStartupError(common.StartupFailureMessage(err), "error at init gkill server api", err)
 			}
 
 			serverCtx, serverCancel := context.WithCancel(cmd.Context())
@@ -103,18 +119,18 @@ var (
 					}
 				}
 				if time.Now().After(readyDeadline) {
-					gkill_log.Fatal("gkill server did not become ready within 60s (LaunchGkillServerAPI may have failed)", nil)
+					exitWithStartupError("gkill を起動できません: サーバの準備が60秒以内に終わりませんでした。", "gkill server did not become ready within 60s (LaunchGkillServerAPI may have failed)", nil)
 				}
 				time.Sleep(100 * time.Millisecond)
 			}
 
 			device, err := common.GetGkillServerAPI().GetDevice()
 			if err != nil {
-				gkill_log.Fatal("error at get device name", err)
+				exitWithStartupError("gkill を起動できません（端末名を取得できません）: "+err.Error(), "error at get device name", err)
 			}
 			serverConfig, err := common.GetGkillServerAPI().GkillDAOManager.ConfigDAOs.ServerConfigDAO.GetServerConfig(context.Background(), device)
 			if err != nil {
-				gkill_log.Fatal("error at get server config", err)
+				exitWithStartupError("gkill を起動できません（サーバの設定を読めません）: "+err.Error(), "error at get server config", err)
 			}
 
 			address := ""
@@ -136,7 +152,7 @@ var (
 				err := os.MkdirAll(dir, fs.ModePerm)
 				if err != nil {
 					err = fmt.Errorf("error at create directory %s: %w", dir, err)
-					gkill_log.Fatal("error at create directory for electron", err)
+					exitWithStartupError("gkill を起動できません（画面の部品の置き場を作れません）: "+err.Error(), "error at create directory for electron", err)
 				}
 			}
 
@@ -151,8 +167,7 @@ var (
 				SkipSetup:          false,
 			})
 			if err != nil {
-				fmt.Printf("Electronが動かない環境であるかもしれません。その場合gkillは動きませんので変わりにgkill_serverを起動し、ブラウザからのアクセスを試みてください。")
-				gkill_log.Fatal("error at new astilectron", err)
+				exitWithStartupError("Electronが動かない環境であるかもしれません。その場合gkillは動きませんので変わりにgkill_serverを起動し、ブラウザからのアクセスを試みてください。\n"+err.Error(), "error at new astilectron", err)
 			}
 			defer func() { a.Close() }()
 
@@ -170,7 +185,7 @@ var (
 			})
 			if err != nil {
 				err = fmt.Errorf("error at new window: %w", err)
-				gkill_log.Fatal("error at new window", err)
+				exitWithStartupError("gkill を起動できません（窓を作れません）: "+err.Error(), "error at new window", err)
 			}
 
 			openInDefaultBrowserMessagePrefix := "open_in_default_browser:"
