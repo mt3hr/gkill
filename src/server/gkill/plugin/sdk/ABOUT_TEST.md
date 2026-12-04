@@ -6,9 +6,9 @@
 
 `sdk.Run()` の stdin/stdout ループ、`--gkill-build-cache` の単独モード、`sdk.EnsureConfig()` の `config.json` 自動生成、
 `sdk.OpenSources()` の ZIP 走査、`sdk.CacheDBPath()` のキャッシュDB配置、`sdk.Query.MatchText()` のワード判定、
-`chatview` の本文 HTML（AI チャット系6本が共有する描画）、`configview` の設定画面 HTML（同梱10本が共有する描画）を検証する。
+`chatview` の本文 HTML（AI チャット系6本が共有する描画）、`configview` の設定画面 HTML（同梱11本が共有する描画）を検証する。
 SDK は gkill 本体と別プロセスで動くプラグイン側のライブラリなので、ここでの回帰は
-全プラグイン（antigravity / archived_git_commit_log / chatgpt / claudeai / claudecode / codex / fitbit / gemini / locationhistory / vrchat / example）に同時に波及する。
+全プラグイン（antigravity / archived_git_commit_log / chatgpt / claudeai / claudecode / codex / fitbit / gemini / healthconnect / locationhistory / vrchat / example）に同時に波及する。
 
 ## テストファイル
 
@@ -25,7 +25,7 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | `find_query_test.go` | 5 | gkill の検索条件の全体（`find_query`）と `words_skip_id_match` が `Query.FindQuery` と写しの欄（`IDs` / `Reps` / `IncludeEndTimeIs` / `WordsSkipIDMatch`）に入ること（本体側の型 `gkill_plugin.PluginQuery` から JSON を作るので、欄の名前が両側でずれたら落ちる）、古い gkill（`find_query` なし）ではゼロ値になること、`MatchID` / `IDMatcher` / `MatchRep` の nil（指定なし）と `[]`（0件）、`Matcher` が WordsSkipIDMatch で ID の前方一致を見ないこと、GetKyou の既定実装が IDs で1件を頼むこと（[ADR-0318](../../../../../documents/adr/0318-pass-find-query-to-plugins.md)） |
 | `chatview/chatview_test.go` | 12 | AI チャット系6本が共有する本文 HTML `chatview.Render`（下の「chatview/」節） |
 | `chatview/text_test.go` | 3 | `chatview.RenderText` — コードフェンスとインラインコードだけを描き、それ以外は `html.EscapeString` と一致 |
-| `configview/configview_test.go` | 13 | 同梱プラグイン10本が共有する設定画面 HTML `configview.Render`（下の「configview/」節） |
+| `configview/configview_test.go` | 13 | 同梱プラグイン11本が共有する設定画面 HTML `configview.Render`（下の「configview/」節） |
 | `configview/form_test.go` | 5 | 編集フォームと保存スクリプト（欄の id・postMessage のキー・var 名を同じ Key から生成する） |
 | `configview/text_test.go` | 6 | `configview.Prose`（`code` と **強調** だけ描く）/ `Count` / `FormatUnix` / `FormatTime` / `SampleJSON` / `SourceDirsNote` |
 
@@ -153,8 +153,8 @@ antigravity / chatgpt / claudeai / claudecode / codex / gemini の `GetContentHT
 
 ## configview/ — 同梱プラグインの設定画面 HTML
 
-10本の `GetConfigHTML` は、自分の文言と統計を `configview.Page` へ写し、描画はここが1か所で行う（[ADR-0316](../../../../../documents/adr/0316-plugin-config-screens-render-through-sdk-configview.md)）。
-ここでの回帰は10本の設定画面に同時に出る。use-plugin-config-dialog.ts との契約（`gkill_theme` の受信・`gkill_plugin_config` の送信・`gkill_plugin_config_result` の受信）も固定している。
+11本の `GetConfigHTML` は、自分の文言と統計を `configview.Page` へ写し、描画はここが1か所で行う（[ADR-0316](../../../../../documents/adr/0316-plugin-config-screens-render-through-sdk-configview.md)）。
+ここでの回帰は11本の設定画面に同時に出る。use-plugin-config-dialog.ts との契約（`gkill_theme` の受信・`gkill_plugin_config` の送信・`gkill_plugin_config_result` の受信）も固定している。
 
 | テスト | 検証内容 |
 |-------|---------|

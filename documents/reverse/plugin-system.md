@@ -76,7 +76,7 @@ $GKILL_HOME/plugins/admin/gkill_plugin_claudeai/
 
 ### manifest.json / config.json の自動生成
 
-同梱プラグイン10本（antigravity / archived_git_commit_log / chatgpt / claudeai / claudecode / codex / fitbit / gemini / google_locationhistory / vrchat）は manifest.json を `//go:embed` でバイナリに埋め込んでおり、
+同梱プラグイン11本（antigravity / archived_git_commit_log / chatgpt / claudeai / claudecode / codex / fitbit / gemini / google_locationhistory / healthconnect / vrchat）は manifest.json を `//go:embed` でバイナリに埋め込んでおり、
 次のフラグで標準出力に書き出せる。サンプルの `gkill_example` は埋め込みもフラグも持たない。
 
 | フラグ | 出力 |
@@ -115,7 +115,7 @@ cmd := exec.CommandContext(context.Background(),
 稼働中サーバに頼らず、上と同じ引数に `--gkill-build-cache` を足してプラグインを直接起動し、終わるまで待つ。
 `sdk.Run` はこのフラグを見ると stdio ループに入らず `Handler.BuildCache(ctx, cfg)` を同期で1回呼び、
 stdout に結果行（`built`、`BuildCache` が nil なら `no_cache`）を1行だけ書いて exit 0、エラーなら stderr（と `logs/gkill_plugin_<name>_error.log`）に出して exit 1 で終わる。
-同梱10本は既存の同期構築関数（`build` / `refresh`）を `BuildCache` から呼ぶだけで、常駐ビルダは起こさない
+同梱11本は既存の同期構築関数（`build` / `refresh`）を `BuildCache` から呼ぶだけで、常駐ビルダは起こさない
 （`plugin/sdk/build_cache_test.go` の `TestBundledPluginsWireBuildCache` が配線をソース走査で固定する）。
 
 gkill 側は子プロセスの stdin を繋がず（フラグを知らない旧バイナリが stdio ループへ入っても EOF で終わる）、
@@ -234,7 +234,7 @@ iframe は `sandbox="allow-scripts allow-forms"`（`allow-same-origin` なし）
 親は受け取ったフォームを `post_plugin_config` に送り、成功したら設定 HTML を取り直して
 読み込み件数などの表示を更新する。生成された `config.json` を手で編集する経路も従来どおり使える。
 
-**同梱プラグイン10本の設定画面 HTML は SDK の `plugin/sdk/configview` が1か所で描く**（[ADR-0316](../adr/0316-plugin-config-screens-render-through-sdk-configview.md)）。
+**同梱プラグイン11本の設定画面 HTML は SDK の `plugin/sdk/configview` が1か所で描く**（[ADR-0316](../adr/0316-plugin-config-screens-render-through-sdk-configview.md)）。
 各プラグインの `html.go` は自分の文言と統計を `configview.Page` へ写すだけで、次の体裁は SDK 側にある。
 
 | 欄 | 描くもの |
@@ -308,9 +308,9 @@ stdout の読み取りは**プロセスごとに常駐する1本の goroutine**�
 
 ---
 
-## 6. SQLite3 キャッシュ（同梱プラグイン10本）
+## 6. SQLite3 キャッシュ（同梱プラグイン11本）
 
-同梱プラグイン10本（AI チャット系6本・Google Takeout 系2本・アーカイブ Git・VRChat）はデータファイルをパースして SQLite3 にキャッシュする。
+同梱プラグイン11本（AI チャット系6本・Google Takeout 系2本・ヘルスコネクト・アーカイブ Git・VRChat）はデータファイルをパースして SQLite3 にキャッシュする。
 
 ### キャッシュ位置
 
@@ -425,6 +425,22 @@ Claude Code と似ているが**2段構成**になっている点が違う。
 元のログと同期で運んだコピーが両方あっても1回の起動として数える。記録は起動キーごとに、その起動のファイルのうち
 **一番大きいもの**から作る（ログは追記しかされないので大きいほうが新しい）。
 
+#### ヘルスコネクト（`gkill_plugin_healthconnect/cache.go`）
+
+| テーブル | 役割 |
+|---|---|
+| `snapshot` | 書き出し1つ（主キーは DB エントリの `CRC32:Size`）。新しさの順位・状態（未処理 / 取り込み済み / エラー）・剪定済みの印・注記 |
+| `snapshot_source` | 書き出しが見つかった場所（同じ ZIP が何か所にあっても書き出しは1つ） |
+| `day_value` | (書き出し, 系列, 日) ごとの値。ヘルスコネクトの単位のまま持つ |
+| `item` | (書き出し, 種類, 日) ごとの測定とセッション |
+| `day_offset` | (書き出し, 日) ごとの最頻のオフセット（日別の記録を置く正午を決める） |
+| `dirty_key` | 畳み直しが要る (系列か種類, 日) |
+| `record` | 畳んだ結果。検索はここだけを読み、ZIP を開かない |
+
+**(系列, 日) ごとに一番新しい書き出しの値だけを `record` に出し、負けた行は消す**（毎週全量が増えるので、消さないと行数が書き出しの数の2乗で増える）。
+書き出しが1つでも消えたら剪定済みの書き出しを全部読み直す。DB は ZIP の中で開けないので、
+読むときだけキャッシュフォルダの `extract/<pid>/` へ展開してすぐ消す（[ADR-0322](../adr/0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md)）。
+
 ### キャッシュ無効化
 
 プラグインによって以下の方式がある。
@@ -459,7 +475,7 @@ Claude Code のメソッドは第2引数に展開済みソース（`expandedSour
 
 ### source_dirs 設定
 
-同梱プラグイン10本すべてが `config.json` の `source_dirs` キーで取り込み元を指定する（ZIP を読む6本: ChatGPT / Claude.ai / Fitbit / 位置情報 / Gemini / ArchivedGit はエクスポート ZIP を置いたフォルダか ZIP そのもの。展開済み JSON は読まない。Claude Code の既定は `["~/.claude/projects"]`）。
+同梱プラグイン11本すべてが `config.json` の `source_dirs` キーで取り込み元を指定する（ZIP を読む7本: ChatGPT / Claude.ai / Fitbit / 位置情報 / Gemini / ヘルスコネクト / ArchivedGit はエクスポート ZIP を置いたフォルダか ZIP そのもの。展開済み JSON は読まない。Claude Code の既定は `["~/.claude/projects"]`）。
 
 - `*` `**` `?` `[]` のグロブ、`~`、環境変数を展開する
 - **検索のたびに読み直される**（起動時に一度読むだけではないので、gkill の再起動なしに反映される）
@@ -743,12 +759,13 @@ GitCommitLogContextMenu と同じ項目を持つ。**「プラグイン設定」
 | gkill_plugin_fitbit | Fitbit | `kc` | `src/plugins/gkill_plugin_fitbit/` |
 | gkill_plugin_gemini | Gemini | `gemini_conversation` | `src/plugins/gkill_plugin_gemini/` |
 | gkill_plugin_google_locationhistory | GoogleLocation | `google_location_visit` | `src/plugins/gkill_plugin_google_locationhistory/` |
+| gkill_plugin_healthconnect | HealthConnect | `kc`（代表。各 Kyou は `kc` / `timeis_start`。`provides: ["kc","timeis","tag"]`） | `src/plugins/gkill_plugin_healthconnect/` |
 | gkill_plugin_vrchat | VRChat | `timeis_start`（代表。各 Kyou は `timeis_start` / `urlog` / `kmemo`。`provides: ["timeis","urlog","kmemo","tag"]`） | `src/plugins/gkill_plugin_vrchat/` |
 | gkill_plugin_archived_git_commit_log | ArchivedGit（manifest）。記録はリポジトリ名を名乗る（`rep_names`） | `git_commit_log`（`provides: ["git_commit_log"]`） | `src/plugins/gkill_plugin_archived_git_commit_log/` |
 | gkill_example | （サンプル） | `example_kyou` | `src/plugins/examples/gkill_example/` |
 
 `gkill_example` は固定の Kyou を返すだけのサンプル実装で、`DefaultConfig` を持たない
-（＝ `config.json` を生成しない）。それ以外の10個は `source_dirs` 設定と SQLite3 キャッシュを持つ。
+（＝ `config.json` を生成しない）。それ以外の11個は `source_dirs` 設定と SQLite3 キャッシュを持つ。
 
 ### ビルド手順
 
@@ -776,6 +793,9 @@ GOOS=windows GOARCH=amd64 go build -o gkill_plugin_gemini.exe .
 
 cd src/plugins/gkill_plugin_google_locationhistory
 GOOS=windows GOARCH=amd64 go build -o gkill_plugin_google_locationhistory.exe .
+
+cd src/plugins/gkill_plugin_healthconnect
+GOOS=windows GOARCH=amd64 go build -o gkill_plugin_healthconnect.exe .
 
 cd src/plugins/gkill_plugin_archived_git_commit_log
 GOOS=windows GOARCH=amd64 go build -o gkill_plugin_archived_git_commit_log.exe .
@@ -1073,7 +1093,9 @@ GPS ログは Kyou ではない（ID も更新時刻も持たない）ので、K
 ### 取り込み元の ZIP — `sdk.OpenSources`
 
 Google Takeout を取り込む3つのプラグイン（fitbit / 位置情報 / Gemini）、zip の Git リポジトリ（archived_git_commit_log）、ChatGPT / Claude.ai の会話履歴（ADR-0310 / ADR-0321）は、**ZIP を展開せずそのまま読む**。
-走査は `plugin/sdk/source.go` に置いてあり、6本で共通。
+走査は `plugin/sdk/source.go` に置いてあり、ヘルスコネクトを含む7本で共通。
+**ヘルスコネクトだけは例外で、見つけた DB を一時ファイルへ展開して読む**（中身が SQLite で、ZIP の中では開けないため。
+書き出しの識別子は DB エントリの `CRC32:Size` で、同じ ZIP が2か所にあっても1回だけ読む。[ADR-0322](../adr/0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md)）。
 
 - **展開しない。** 中央ディレクトリを読んでエントリを列挙し、読むときにその場で伸長する。
   本体の `handle_browse_zip_contents.go` は `caches/zip_cache/` へ展開するが、実データは
@@ -1104,6 +1126,11 @@ fitbit 側は `export` 表に順位を持ち、日が重なったときは rank 
 日計は時計の値だけを採る。部分集計 `sample_daily` は (ファイル, 日, データソース) 単位で持ち、
 畳み直し（`chooseDataSources`）で時計の行が1つでもあればそれだけ、無ければ設定
 `secondary_data_sources` を書いた順に1つだけ採る（ADR-0312）。
+
+**ヘルスコネクトは1系統に絞らず、時間区間ごとに畳む。** 歩数・距離・消費カロリーはスマホ本体の歩数計・Fitbit・Google Fit などが
+同じ時間帯に重ねて書いているので、ヘルスコネクト自身の集計と同じく、全記録の境界で時間を区切って区間ごとに優先順位の
+最も高い記録を1つだけ採り、重なった長さで按分して足す。優先順位の表に無いアプリの値は数えない（ADR-0322）。
+書き出しをまたいでは合算せず、(系列, 日) ごとに一番新しい書き出しの値を採る。
 
 ### 制限
 

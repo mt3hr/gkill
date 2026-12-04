@@ -4,7 +4,7 @@
   <p>Mit einem installierten Plugin erscheinen auch Einträge, die in anderen Diensten als gkill liegen, in derselben Liste wie Ihre gkill-Einträge. So können Sie an einer Stelle nachvollziehen, was Sie an einem bestimmten Tag gemacht haben.</p>
 
   <h2>Verfügbare Plugins</h2>
-  <p>Standardmäßig sind die folgenden zehn enthalten.</p>
+  <p>Standardmäßig sind die folgenden elf enthalten.</p>
   <table>
     <tr>
       <th>Plugin</th>
@@ -41,6 +41,10 @@
     <tr>
       <td>GoogleLocation</td>
       <td>Standortverlauf aus Google Takeout (wird auf der Karte angezeigt; es werden keine Einträge erstellt)</td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td>Aus Android Health Connect exportierte Daten. Schritte, Strecke, verbrauchte Kalorien, Herzfrequenz, Schlafdauer usw. werden zu einem Wert pro Tag, Gewicht, Körperfettanteil und Blutdruck zu einem Wert pro Messung, Schlaf und Training zu Zeitprotokollen. Die Namen der Einträge enden auf „(ヘルスコネクト)“, sodass sie sich nicht mit den Fitbit-Einträgen vermischen</td>
     </tr>
     <tr>
       <td>ArchivedGit</td>
@@ -92,7 +96,7 @@
     </tr>
     <tr>
       <td>Wenn Sie es leer lassen</td>
-      <td>ChatGPT und Claude.ai sehen im Plugin-Ordner nach; ClaudeCode, Codex, Antigravity und VRChat jeweils am Standardspeicherort, an dem das jeweilige Werkzeug seine Protokolle ablegt; Fitbit, GoogleLocation und Gemini im Standardordner unter Ihrem Basisordner (ArchivedGit liest nichts ein, wenn das Feld leer bleibt)</td>
+      <td>ChatGPT und Claude.ai sehen im Plugin-Ordner nach; ClaudeCode, Codex, Antigravity und VRChat jeweils am Standardspeicherort, an dem das jeweilige Werkzeug seine Protokolle ablegt; Fitbit, GoogleLocation, Gemini und HealthConnect im Standardordner unter Ihrem Basisordner (ArchivedGit liest nichts ein, wenn das Feld leer bleibt)</td>
     </tr>
   </table>
   <h3>Beim Importieren von ChatGPT- oder Claude.ai-Daten</h3>
@@ -120,6 +124,12 @@
   </div>
   <div class="tip">
     <strong>So werden Schritte gezählt:</strong> Liegen an einem Tag Schrittzahlen sowohl von der Uhr als auch vom Telefon vor, werden nur die Werte der Uhr verwendet. Telefonwerte zählen nur an Tagen ohne Uhr-Einträge. Welche Quellen als Ersatz für Tage ohne Uhr gelten, lässt sich im Einstellungsbildschirm des Plugins unter „Datenquellen, die nur an Tagen ohne Uhr-Einträge verwendet werden" ändern (leer lassen, um alles zu addieren).
+  </div>
+  <h3>Beim Importieren von Health-Connect-Daten</h3>
+  <p>Legen Sie die ZIP-Datei, die Sie in den Einstellungen von Android Health Connect mit „Daten exportieren“ erstellt haben, <strong>unentpackt in einen Ordner</strong>. Tragen Sie in <code>source_dirs</code> den Ordner ein, der die ZIP-Datei enthält. Sie dürfen die ZIP-Datei umbenennen.</p>
+  <p>Jeder Export enthält alle Ihre Daten. Neuere Exporte können Sie nebeneinander in getrennten Ordnern ablegen: Für jeden Tag wird nur der Wert aus dem neuesten Export verwendet, alte ZIP-Dateien führen also nicht zu doppelt gezählten Werten.</p>
+  <div class="tip">
+    <strong>So werden Schritte gezählt (Health Connect):</strong> Mehrere Apps – der Schrittzähler des Telefons, Fitbit, Google Fit usw. – können Schritte für denselben Zeitraum schreiben. Wie bei Health Connect selbst wird für jeden Zeitabschnitt nur der Wert der App verwendet, die in der „Datenpriorität“ am höchsten steht; Apps, die nicht in dieser Liste stehen, werden nicht gezählt. Wenn Sie die Priorität ändern, exportieren Sie erneut. Der Gesamtkalorienverbrauch kann an manchen Tagen niedriger sein als in der Health-Connect-App angezeigt, weil nur die Einträge im Export addiert werden.
   </div>
   <div class="tip">
     <strong>Tipp:</strong> Einträge in <code>config.json</code>, die mit <code>_</code> (Unterstrich) beginnen, dienen nur der Erläuterung des Formats. Sie können sie löschen.

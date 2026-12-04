@@ -4,7 +4,7 @@
   <p>Avec une extension installée, les enregistrements laissés dans des services autres que gkill apparaissent dans la même liste que vos enregistrements gkill. Cela vous permet de revenir en un seul endroit sur « ce que je faisais ce jour-là ».</p>
 
   <h2>Extensions disponibles</h2>
-  <p>Dix extensions sont fournies en standard.</p>
+  <p>Onze extensions sont fournies en standard.</p>
   <table>
     <tr>
       <th>Extension</th>
@@ -41,6 +41,10 @@
     <tr>
       <td>GoogleLocation</td>
       <td>Historique des positions de Google Takeout (affiché sur la carte ; aucun enregistrement n'est créé)</td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td>Données exportées depuis Health Connect d'Android. Les pas, la distance, les calories brûlées, la fréquence cardiaque, la durée de sommeil, etc. deviennent une valeur par jour ; le poids, la masse grasse et la tension artérielle, une valeur par mesure ; le sommeil et l'exercice, des entrées de temps. Les noms des enregistrements se terminent par « (ヘルスコネクト) » : ils ne se mélangent donc pas avec ceux de Fitbit</td>
     </tr>
     <tr>
       <td>ArchivedGit</td>
@@ -92,7 +96,7 @@
     </tr>
     <tr>
       <td>Si vous le laissez vide</td>
-      <td>ChatGPT et Claude.ai regardent le dossier de l'extension ; ClaudeCode, Codex, Antigravity et VRChat regardent chacun l'emplacement par défaut où leur outil enregistre ses journaux ; Fitbit, GoogleLocation et Gemini regardent le dossier par défaut sous votre dossier personnel (ArchivedGit ne lit rien s'il est laissé vide)</td>
+      <td>ChatGPT et Claude.ai regardent le dossier de l'extension ; ClaudeCode, Codex, Antigravity et VRChat regardent chacun l'emplacement par défaut où leur outil enregistre ses journaux ; Fitbit, GoogleLocation, Gemini et HealthConnect regardent le dossier par défaut sous votre dossier personnel (ArchivedGit ne lit rien s'il est laissé vide)</td>
     </tr>
   </table>
   <h3>Lors de l&rsquo;importation de données ChatGPT ou Claude.ai</h3>
@@ -120,6 +124,12 @@
   </div>
   <div class="tip">
     <strong>Comment les pas sont comptés :</strong> Lorsqu'une journée contient des pas provenant à la fois de la montre et du téléphone, seules les valeurs de la montre sont utilisées. Celles du téléphone ne servent que les jours sans enregistrement de la montre. Les sources considérées comme secours pour les jours sans montre se modifient dans l'écran de configuration de l'extension, sous « Sources de données utilisées uniquement les jours sans enregistrement de la montre » (laissez vide pour tout additionner).
+  </div>
+  <h3>Lors de l&rsquo;importation de données Health Connect</h3>
+  <p>Placez dans un dossier le fichier ZIP créé avec « Exporter les données » dans les paramètres de Health Connect d'Android, <strong>tel quel, sans le décompresser</strong>. Dans <code>source_dirs</code>, indiquez le dossier qui contient le fichier ZIP. Vous pouvez renommer le fichier ZIP.</p>
+  <p>Chaque exportation contient toutes vos données. Vous pouvez placer les nouvelles exportations côte à côte dans des dossiers distincts : pour chaque jour, seule la valeur de l'exportation la plus récente est utilisée, si bien que conserver les anciens ZIP ne compte rien deux fois.</p>
+  <div class="tip">
+    <strong>Comment les pas sont comptés (Health Connect) :</strong> Plusieurs applications (le podomètre du téléphone, Fitbit, Google Fit, etc.) peuvent enregistrer des pas pour la même période. Comme Health Connect lui-même, pour chaque période seule la valeur de l'application la mieux placée dans la « priorité des données » est utilisée, et les applications absentes de cette liste ne sont pas comptées. Si vous modifiez la priorité, exportez à nouveau. Certains jours, le total des calories brûlées peut être inférieur à ce qu'affiche l'application Health Connect, car seuls les enregistrements de l'exportation sont additionnés.
   </div>
   <div class="tip">
     <strong>Astuce :</strong> Les entrées de <code>config.json</code> commençant par <code>_</code> (tiret bas) ne sont là que pour expliquer le format. Vous pouvez les supprimer.

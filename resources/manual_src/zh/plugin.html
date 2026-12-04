@@ -4,7 +4,7 @@
   <p>装上插件后，保存在gkill以外服务中的记录也能和gkill的记录并排显示在同一个列表里。这个功能是为了让您能在一个地方回顾「那一天做了什么」。</p>
 
   <h2>可用的插件</h2>
-  <p>标准提供以下10个插件。</p>
+  <p>标准提供以下11个插件。</p>
   <table>
     <tr>
       <th>插件</th>
@@ -41,6 +41,10 @@
     <tr>
       <td>GoogleLocation</td>
       <td>Google Takeout的位置信息历史（可显示在地图上。不创建记录）</td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td>从Android的Health Connect导出的数据。步数、距离、消耗卡路里、心率、睡眠时间等按每天汇总为数值，体重、体脂率和血压按每次测量记为数值，睡眠和运动记为打卡。记录名称以“(ヘルスコネクト)”结尾，不会与Fitbit的记录混在一起</td>
     </tr>
     <tr>
       <td>ArchivedGit</td>
@@ -92,7 +96,7 @@
     </tr>
     <tr>
       <td>留空时</td>
-      <td>ChatGPT和Claude.ai会查看插件所在的文件夹，ClaudeCode、Codex、Antigravity和VRChat会分别查看各自工具保存日志的标准位置，Fitbit、GoogleLocation和Gemini会查看主文件夹下的默认文件夹（ArchivedGit留空时不会读取）</td>
+      <td>ChatGPT和Claude.ai会查看插件所在的文件夹，ClaudeCode、Codex、Antigravity和VRChat会分别查看各自工具保存日志的标准位置，Fitbit、GoogleLocation、Gemini和HealthConnect会查看主文件夹下的默认文件夹（ArchivedGit留空时不会读取）</td>
     </tr>
   </table>
   <h3>导入ChatGPT、Claude.ai的数据时</h3>
@@ -120,6 +124,12 @@
   </div>
   <div class="tip">
     <strong>步数的计算方式：</strong>同一天既有手表又有手机的步数时，只使用手表的数值。只有在没有手表记录的日子才使用手机的数值。哪些来源作为「没有手表记录的日子的补充」，可以在插件设置界面的「仅在没有手表记录的日子使用的数据来源」中修改（留空则全部相加）。
+  </div>
+  <h3>导入Health Connect的数据时</h3>
+  <p>请把在Android的Health Connect设置中用“导出数据”生成的ZIP文件<strong>不要解压，直接放到文件夹里</strong>。<code>source_dirs</code> 里写放置该ZIP文件的文件夹。ZIP文件的名称可以更改。</p>
+  <p>每次导出的ZIP都包含全部数据。新导出的ZIP可以并列放在另一个文件夹里。每一天只使用最新一次导出中的值，所以保留旧的ZIP也不会重复计算。</p>
+  <div class="tip">
+    <strong>步数的计算方式（Health Connect）：</strong>手机的计步器、Fitbit、Google Fit等多个应用可能会写入同一时间的步数。与Health Connect本身一样，每个时间段只使用“数据优先顺序”中排在最前面的应用的值，不在优先顺序中的应用的值不计算。更改优先顺序后，请重新导出。总消耗卡路里只累加导出中的记录，因此有些日子会比Health Connect应用中显示的小。
   </div>
   <div class="tip">
     <strong>提示：</strong><code>config.json</code> 中以 <code>_</code>（下划线）开头的项目，只是为了说明写法而放在那里的。删掉也没关系。

@@ -4,7 +4,7 @@
   <p>With a plugin installed, records left in services other than gkill appear in the same list as your gkill records. It is meant to let you look back on "what was I doing that day" in one place.</p>
 
   <h2>Available plugins</h2>
-  <p>Ten plugins are provided as standard.</p>
+  <p>Eleven plugins are provided as standard.</p>
   <table>
     <tr>
       <th>Plugin</th>
@@ -41,6 +41,10 @@
     <tr>
       <td>GoogleLocation</td>
       <td>Location history from Google Takeout (shown on the map; no records are created)</td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td>Data exported from Android Health Connect. Steps, distance, calories burned, heart rate, sleep time and so on become one number per day; weight, body fat and blood pressure become a number for each measurement; sleep and exercise become timestamps. The record names end with &quot;(ヘルスコネクト)&quot;, so they do not mix with the Fitbit records</td>
     </tr>
     <tr>
       <td>ArchivedGit</td>
@@ -92,7 +96,7 @@
     </tr>
     <tr>
       <td>When you leave it empty</td>
-      <td>ChatGPT and Claude.ai look in the plugin folder; ClaudeCode, Codex, Antigravity, and VRChat each look where their own tool stores its logs by default; Fitbit, GoogleLocation, and Gemini look in their default folders under your home folder (ArchivedGit does not read anything when left empty)</td>
+      <td>ChatGPT and Claude.ai look in the plugin folder; ClaudeCode, Codex, Antigravity, and VRChat each look where their own tool stores its logs by default; Fitbit, GoogleLocation, Gemini, and HealthConnect look in their default folders under your home folder (ArchivedGit does not read anything when left empty)</td>
     </tr>
   </table>
   <h3>When you import data from ChatGPT or Claude.ai</h3>
@@ -120,6 +124,12 @@
   </div>
   <div class="tip">
     <strong>How steps are counted:</strong> When a day has step counts from both a watch and a phone, only the watch values are used. Phone values are used only on days that have no watch records. Which sources count as the fallback for days without a watch can be changed in the plugin settings screen under "Data sources used only on days without watch records" (leave it empty to add everything up).
+  </div>
+  <h3>When you import data from Health Connect</h3>
+  <p>Put the ZIP file made with &quot;Export data&quot; in the Android Health Connect settings into a folder <strong>as it is, without unzipping it</strong>. In <code>source_dirs</code>, write the folder that holds the ZIP file. You may rename the ZIP file.</p>
+  <p>Every export contains all of your data. You can put newer exports side by side in separate folders: for each day only the value from the newest export is used, so keeping old ZIP files does not count anything twice.</p>
+  <div class="tip">
+    <strong>How steps are counted (Health Connect):</strong> Several apps — the phone's step counter, Fitbit, Google Fit and so on — may write steps for the same time. Like Health Connect itself, for each stretch of time only the value from the app highest in the &quot;data priority&quot; list is used, and apps that are not in that list are not counted. If you change the priority, export again. Total calories burned may be lower than what the Health Connect app shows on some days, because only the records in the export are added up.
   </div>
   <div class="tip">
     <strong>Tip:</strong> Entries in <code>config.json</code> that start with <code>_</code> (an underscore) are only there to explain the format. You may delete them.

@@ -159,7 +159,7 @@ src/server/
     ├── plugin/                     # プラグイン作者向けSDK
     │   └── sdk/                    # sdk.Run / sdk.Handler / sdk.EnsureConfig
     │       ├── chatview/           # AI チャット系プラグインの本文 HTML（chatview.Message → HTML。head・チップ・折りたたみを1か所に。ADR-0315）
-    │       └── configview/         # 同梱プラグイン10本の設定画面 HTML（configview.Page → HTML。head・保存スクリプト・進捗・フォームを1か所に。ADR-0316）
+    │       └── configview/         # 同梱プラグイン11本の設定画面 HTML（configview.Page → HTML。head・保存スクリプト・進捗・フォームを1か所に。ADR-0316）
     ├── dao/                        # データアクセス層
     │   ├── gkill_dao_manager.go    # DAOマネージャ（ConfigDAOs + GkillRepositories管理）
     │   ├── plugin_manager.go       # プラグインディレクトリを走査してPluginRepositoryを登録
@@ -323,16 +323,17 @@ src/plugins/
 ├── gkill_plugin_fitbit/                # Google Takeout の Fitbit / Google Health を KC 化
 ├── gkill_plugin_gemini/                # Google Takeout の「マイ アクティビティ」から Gemini の会話履歴を取り込む（ADR-0321）
 ├── gkill_plugin_google_locationhistory/ # Google Takeout のロケーション履歴を GPSLog 化（Kyouは出さない）
+├── gkill_plugin_healthconnect/         # Android ヘルスコネクトの書き出し（ZIP の中の SQLite）を日別の KC・測定の KC・睡眠と運動の TimeIs 化（ADR-0322）
 ├── gkill_plugin_vrchat/                # VRChat の出力ログを TimeIs・URLog・Kmemo 化（1本で複数の型別の種類を返す。ADR-0317）
 ├── ABOUT_TEST.md
 └── README.md
 ```
 
-各プラグインは独立した `go.mod` を持つ別モジュール。同梱プラグイン10本（antigravity / archived_git_commit_log / chatgpt / claudeai /
-claudecode / codex / fitbit / gemini / google_locationhistory / vrchat）は
+各プラグインは独立した `go.mod` を持つ別モジュール。同梱プラグイン11本（antigravity / archived_git_commit_log / chatgpt / claudeai /
+claudecode / codex / fitbit / gemini / google_locationhistory / healthconnect / vrchat）は
 `manifest.json` をバイナリに `//go:embed` しており、`--gkill-print-manifest` / `--gkill-print-config` で
 内容を標準出力に書き出せる（`gkill_example` は埋め込みもフラグも `DefaultConfig` も持たない）。
-この10本は `config.json` の `source_dirs` で取り込み元（フォルダ・glob・zip の実パス）を指定し、
+この11本は `config.json` の `source_dirs` で取り込み元（フォルダ・glob・zip の実パス）を指定し、
 SQLite3 キャッシュを `$GKILL_HOME/caches/plugin_cache/{userID}/{pluginName}/cache.db` に置く
 （解決は SDK の `sdk.CacheDBPath`。先行の6本が同じ実装を持っていたので集約した）。
 

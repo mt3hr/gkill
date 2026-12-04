@@ -88,6 +88,22 @@ plugins/
 │   ├── go.mod / go.sum
 │   ├── manifest.json
 │   └── README.md
+├── gkill_plugin_healthconnect/  # Android ヘルスコネクトの書き出し（ZIP の中の SQLite）
+│   ├── main.go                 # sdk.Handler の配線、行 → Kyou と型別データ（KC / TimeIs）
+│   ├── source.go               # ZIP の中の health_connect_export.db を探し、中身（CRC32:Size）ごとに書き出しをまとめる
+│   ├── extract.go              # DB を一時ファイルへ展開して読み、すぐ消す
+│   ├── hcdb.go                 # 書き出しの DB を読む（表と列の有無・アプリ名・優先順位・記録）
+│   ├── priority.go             # 累積値を優先順位で時間区間ごとに畳む
+│   ├── vitals.go / sessions.go / measurements.go
+│   ├── ingest.go               # 書き出し1つ → 日別の値・測定・セッション
+│   ├── cache.go                # 書き出しの同期・畳み直し・剪定
+│   ├── builder.go              # 常駐バックグラウンドビルダ
+│   ├── series.go / hcconst.go  # 記録の名前・単位・桁、ヘルスコネクトの定数
+│   ├── query.go / html.go / config.go / types.go / uuid.go
+│   ├── *_test.go               # テストの中で DB を組み archive/zip で包む
+│   ├── go.mod / go.sum
+│   ├── manifest.json
+│   └── README.md
 ├── gkill_plugin_claudecode/     # Claude Code チャットログプラグイン
 │   ├── main.go
 │   ├── loader.go
@@ -185,6 +201,7 @@ plugins/
 | [`gkill_plugin_fitbit`](gkill_plugin_fitbit/README.md) | `kc` | Google Takeout の Fitbit / Google Health を日別集計し、数値記録として返す（推移グラフで集計できる） |
 | [`gkill_plugin_gemini`](gkill_plugin_gemini/README.md) | `gemini_conversation` | Gemini の会話履歴（Google Takeout の「マイ アクティビティ」→「Gemini アプリ」）をタイムライン表示。1往復が自分のプロンプトと返答の2件になる |
 | [`gkill_plugin_google_locationhistory`](gkill_plugin_google_locationhistory/README.md) | `google_location_visit` | Google Takeout のロケーション履歴を位置情報ログとして読み込む（記録は作らない） |
+| [`gkill_plugin_healthconnect`](gkill_plugin_healthconnect/README.md) | `kc`（代表。各記録は `kc` / `timeis_start`） | Android ヘルスコネクトの書き出しから、歩数・睡眠・心拍などの日別の数値・体重や血圧の測定ごとの数値・睡眠と運動の時間帯を返す。複数のアプリの重なりはヘルスコネクトの優先順位で畳む |
 | [`gkill_plugin_archived_git_commit_log`](gkill_plugin_archived_git_commit_log/README.md) | `git_commit_log` | zip に固めて保管した Git リポジトリのコミットログを、稼働中の Git リポジトリと同じ形（rep 名はリポジトリ名・ID はコミットハッシュ）で返す。zip は展開しない |
 | [`gkill_plugin_vrchat`](gkill_plugin_vrchat/README.md) | `timeis_start`（代表。各記録は `timeis_start` / `urlog` / `kmemo`） | VRChat の出力ログから、ワールドの滞在（TimeIs と URLog）・同じ部屋にいた人（TimeIs）・自分のアバターの切り替え（Kmemo）・動画の URL（URLog）を返す。1本で複数の型別の種類を返す最初のプラグイン（gkill 1.1.12 以降） |
 
@@ -287,6 +304,25 @@ HTML 形式で書き出していると読まないが、設定画面の「走査
 詳しくは [gkill_plugin_gemini/README.md](gkill_plugin_gemini/README.md) と
 [ADR-0321](../../documents/adr/0321-gemini-activity-from-my-activity.md)。
 
+### gkill_plugin_healthconnect
+
+Android のヘルスコネクトの設定の「データの書き出し」で作る ZIP を読む。**ZIP は展開せずに置く**（中の SQLite だけを読むときに一時ファイルへ展開してすぐ消す）。
+
+```
+~/Kyou/HealthConnect_<端末>_<日付>/
+  ヘルスコネクト.zip      ← 名前は端末の言語で変わる。中に health_connect_export.db があれば読む
+```
+
+1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
+2. 自動生成される `config.json` の `source_dirs` は既定で `~/Kyou/HealthConnect_*`。設定画面からも書ける
+3. 書き出しは毎回データ全体を含む。週ごとの書き出しを別のフォルダへ並べて置いてよい（日ごとに一番新しい書き出しの値だけを使うので二重にならない）
+
+歩数・距離・消費カロリーは複数のアプリが同じ時間帯に重ねて書いているので、ヘルスコネクト自身の集計と同じく
+優先順位で時間区間ごとに1つだけ採る（**優先順位に載っていないアプリの値は数えない**）。
+記録の名前は全部「(ヘルスコネクト)」で終わり、fitbit の記録と推移グラフで混ざらない。
+詳しくは [gkill_plugin_healthconnect/README.md](gkill_plugin_healthconnect/README.md) と
+[ADR-0322](../../documents/adr/0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md)。
+
 ### gkill_plugin_archived_git_commit_log
 
 作業を終えたリポジトリを zip に固めて保管しているとき、その中の `.git` を読んでコミットログをタイムラインに出す。
@@ -348,9 +384,9 @@ HTML 形式で書き出していると読まないが、設定画面の「走査
   いる場合は**実行アカウントのホーム**になるため、絶対パスのほうが確実
 - 空にすると各プラグインの既定（claudeai / chatgpt はプラグインフォルダ自身、
   claudecode は `~/.claude/projects`、codex は `~/.codex/sessions` と
-  `~/.codex/session_index.jsonl`、antigravity は `~/.gemini/antigravity`、fitbit / 位置情報 / Gemini は `~/Kyou/GoogleTakeout_*`、vrchat は `~/AppData/LocalLow/VRChat/VRChat`）を使う
+  `~/.codex/session_index.jsonl`、antigravity は `~/.gemini/antigravity`、fitbit / 位置情報 / Gemini は `~/Kyou/GoogleTakeout_*`、ヘルスコネクトは `~/Kyou/HealthConnect_*`、vrchat は `~/AppData/LocalLow/VRChat/VRChat`）を使う
 - 編集は**次の検索から反映される**（gkill_server の再起動は不要）
-- **antigravity / claudecode / codex / vrchat 以外の6本（chatgpt / claudeai / fitbit / 位置情報 / gemini / archived_git_commit_log）は ZIP しか読まない。** フォルダを指定するとその下の `*.zip` を
+- **antigravity / claudecode / codex / vrchat 以外の7本（chatgpt / claudeai / fitbit / 位置情報 / gemini / ヘルスコネクト / archived_git_commit_log）は ZIP しか読まない。** フォルダを指定するとその下の `*.zip` を
   再帰的に探し、ZIP の中を走査する。ZIP を直接指定してもよい
 
 ---
@@ -684,6 +720,10 @@ go build -o gkill_plugin_gemini .
 # gkill_plugin_google_locationhistory
 cd src/plugins/gkill_plugin_google_locationhistory
 go build -o gkill_plugin_google_locationhistory .
+
+# gkill_plugin_healthconnect
+cd src/plugins/gkill_plugin_healthconnect
+go build -o gkill_plugin_healthconnect .
 
 # gkill_plugin_archived_git_commit_log
 cd src/plugins/gkill_plugin_archived_git_commit_log

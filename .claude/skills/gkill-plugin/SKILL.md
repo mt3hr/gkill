@@ -168,6 +168,36 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
               #   gkill_plugin_google_locationhistory/ — Google Takeout location history as
               #                              GPSLog (no Kyou, `emits_kyou: false` so it stays out
               #                              of the rep list). Format detected by content, not path
+              #   gkill_plugin_healthconnect/ — Android Health Connect export (the settings' "export"
+              #                              zip holding ONE SQLite `health_connect_export.db`; zip name
+              #                              is localized, so entries are picked by that basename). Daily
+              #                              KC per series, KC per weight / body-fat / BP measurement,
+              #                              TimeIs per sleep / exercise session; every title ends with
+              #                              「(ヘルスコネクト)」 so Dnote never merges it with fitbit's.
+              #                              **SQLite cannot be opened inside a zip**: the DB is streamed
+              #                              to `<cache dir>/extract/<pid>/` (16-byte header checked, CRC
+              #                              checked by archive/zip, opened `immutable=1` read-only) and
+              #                              deleted right after; own pid dir wiped at build start, other
+              #                              pids' only after 6 h (resident builder + generate_plugin_cache).
+              #                              **Several apps write the same steps/distance/calories**
+              #                              (phone pedometer + Fitbit + Google Fit — summing gave 2-3x):
+              #                              folded like Health Connect itself (AOSP
+              #                              PriorityRecordsAggregator) — cut time at every record bound,
+              #                              take ONE record per slice by category priority → newer
+              #                              last_modified → later start/end → uuid, prorate by overlap,
+              #                              split at the winner's local midnight. **Apps missing from
+              #                              the category priority list are NOT counted** (strictRank);
+              #                              all apps count only when the category row is absent/empty.
+              #                              Sessions / measurements only dedupe (looseRank: unlisted =
+              #                              lowest, never dropped). Snapshot id = DB entry `CRC32:Size`
+              #                              (same export in 2 places = read once); per (series, day) only
+              #                              the newest snapshot wins and losing rows are pruned (else
+              #                              rows grow with the square of exports); losing any snapshot
+              #                              re-reads every pruned one. `allowRemoval` keeps ingested
+              #                              snapshots when the source is wholly missing (unplugged drive).
+              #                              IDs are UUIDv5 without value/offset/snapshot in the seed;
+              #                              daily KC sits at local noon of the day's most frequent
+              #                              offset. No GetContentHTML (ADR-0322)
               #   gkill_plugin_vrchat/     — VRChat output logs (`output_log_*.txt`). The FIRST plugin that
               #                              returns several typed kinds from one binary (ADR-0317, gkill
               #                              1.1.12+): world stays as TimeIs + one URLog per stay (launch page
@@ -192,9 +222,10 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
               # the same folder does not (folder alone would double every summed metric). fitbit
               # keeps an `export` table and folds only the lowest-rank export per (metric, day);
               # locationhistory needs no ranking because its read-time `SELECT DISTINCT (time, lat,
-              # lng)` already collapses points across exports.
-              # The ten shippable plugins (antigravity / archived_git_commit_log / chatgpt /
-              # claudeai / claudecode / codex / fitbit / gemini / locationhistory / vrchat —
+              # lng)` already collapses points across exports. healthconnect also scans through
+              # `sdk.OpenSources` but is the one exception that extracts (its zip holds SQLite).
+              # The eleven shippable plugins (antigravity / archived_git_commit_log / chatgpt /
+              # claudeai / claudecode / codex / fitbit / gemini / healthconnect / locationhistory / vrchat —
               # gkill_example is excluded) take `source_dirs` in config.json (folders/globs), auto-create
               # that config.json next to manifest.json on first start (existing files are never
               # overwritten, via sdk.EnsureConfig + Handler.DefaultConfig), and can print their
@@ -211,7 +242,7 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
 - `gkill/api/gkill_plugin/` — Plugin protocol types: `PluginManifest`, `PluginRequest`, `PluginResponse`, `PluginKyou`, `PluginTypedData`, `PluginGPSLog` (stdio newline-delimited JSON)
 - `gkill/plugin/sdk/` — Plugin author SDK. `sdk.Run(sdk.Handler{...})` starts the stdio JSON message loop. Logging goes through `sdk.LogWarn` / `LogError`（stderr + file）and `sdk.LogInfo` / `LogDebug`（file only）— never `os.Stdout`. `Handler` has 10 fields: `FindKyous` (required), `GetKyou`, `GetContentHTML`, `GetConfigHTML`, `PostConfig`, `GetGPSLogs`, `RepName`, `RepNames`, `DefaultConfig`, `BuildCache` (called once, synchronously, outside the stdio loop when the binary is started with `--gkill-build-cache`; nil = "no cache", reported as `no_cache`). Plugins are standalone binaries in `src/plugins/`
 - `gkill/plugin/sdk/chatview/` — Kyou body HTML for conversation-shaped plugins (the six AI-chat plugins use it): `chatview.Message` → `chatview.Render` / `RenderNotFound`; head, chips, folds, size cap and code fences live here once (ADR-0315)
-- `gkill/plugin/sdk/configview/` — Config-screen HTML for all ten bundled plugins: `configview.Page` → `configview.Render`; head (OS colour scheme + `gkill_theme`), save script (`gkill_plugin_config` / `gkill_plugin_config_result`), progress bar, stats table, notices, pattern / expansion lists, form fields and the config.json notes live here once (ADR-0316)
+- `gkill/plugin/sdk/configview/` — Config-screen HTML for all eleven bundled plugins: `configview.Page` → `configview.Render`; head (OS colour scheme + `gkill_theme`), save script (`gkill_plugin_config` / `gkill_plugin_config_result`), progress bar, stats table, notices, pattern / expansion lists, form fields and the config.json notes live here once (ADR-0316)
 
 **1本のプラグインが複数の rep 名を名乗れる（`rep_names`）。** `get_rep_name` の応答に `rep_names[]` を載せると（SDK は `Handler.RepNames`）、gkill はその名前を `get_all_rep_names`・rep 名の絞り込み（`find_filter.go` Step4）・本文取得の引き当て（`PluginManager.GetPluginByRepName`）・MCP の `get_rep_infos.plugins[]` / `get_plugin_list.rep_names` に使う。**null（欄なし）と `[]` は別**: null は「未対応」で manifest の `rep_name` 1つ、`[]` は「いまは0個」。名前を列挙する側は `GetRepName` を直接見ず **`reps.RepNamesOf`** を通すこと（`GetRepName` は代表名で、MatchReps のキーとログ用）。本体側は `pluginRepositoryImpl.GetRepNames` が **TTL 60秒**でキャッシュし、失敗しても前回値か manifest 名にフォールバックしてエラーにしない（Step4 は fan-out の外で逐次に走るので、失敗を返すと全検索が落ち、毎回取りに行くと全検索が期限ぶん止まる）。申告済みの名前は `warnPluginRepNameMismatchOnce` の対象外。zip の Git リポジトリを束ねる `gkill_plugin_archived_git_commit_log` が最初の利用者（[ADR-0308](../../../documents/adr/0308-plugin-multiple-rep-names.md)）。
 
@@ -225,7 +256,7 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
 
 `plugin_repository_impl.go` manages plugin subprocess lifecycle (start, slot-guarded stdio, one persistent reader goroutine per process, response-ID matching, auto-restart on crash). **呼び出し元のキャンセル（HTTPクライアントの切断）ではプロセスを回収しない**（フロントは全リクエストに `AbortController` を張っているため）。回収するのは gkill 自身のデッドライン超過時だけ。直列化は mutex ではなく容量1のチャネル（`callSlot`）で行い、**期限はスロットを取ってから張る**。順番待ちの上限は別枠（`maxPluginQueueWait` 既定10秒）で、待ちきれなければ `ErrPluginBusy` を返すだけでプロセスには手を出さない。プラグイン rep は `Repositories` の fan-out でスレッドプールのスロットを取らない（`goForRep`）ので、プラグインのロック待ちで検索全体が止まることはない
 
-**プラグインの重い構築は常駐ビルダ + WAL + バッチcommit**（指摘 M-6）。claudecode も codex/fitbit と同じく `builder.go`（`EnsureStarted`/`Kick`/`loop`、mu(DB初期化)/buildMu(構築)分離で読み取り無待機、WAL 自前DSN、`cache_meta` に進捗）へ移行済み。`GetMessages`/`GetMessage`/`GetStats` は refresh を呼ばず現キャッシュ即答+Kick。同期・単一tx構築（デッドラインkill→進捗ゼロループ）を新規に書かないこと。 却下案（同期構築／ロック共有／デッドライン延長）と実測は [ADR-0305](../../../documents/adr/0305-plugin-background-builder-wal.md)。**同期構築を書いてよい唯一の場所は `Handler.BuildCache`**（`--gkill-build-cache` の単独モードで、stdio ループの外。ハンドラ期限が無い）。同梱10本は常駐ビルダが呼ぶのと同じ構築関数（`buildOnce` / `build` / `refresh`）をそこから呼ぶだけで、`EnsureStarted` / `Kick` は起こさない。配線の欠落は `plugin/sdk/build_cache_test.go` のソース走査が落とす（欠けると `generate_plugin_cache all` でそのプラグインだけ `no_cache` になり、エラーも出ない）。
+**プラグインの重い構築は常駐ビルダ + WAL + バッチcommit**（指摘 M-6）。claudecode も codex/fitbit と同じく `builder.go`（`EnsureStarted`/`Kick`/`loop`、mu(DB初期化)/buildMu(構築)分離で読み取り無待機、WAL 自前DSN、`cache_meta` に進捗）へ移行済み。`GetMessages`/`GetMessage`/`GetStats` は refresh を呼ばず現キャッシュ即答+Kick。同期・単一tx構築（デッドラインkill→進捗ゼロループ）を新規に書かないこと。 却下案（同期構築／ロック共有／デッドライン延長）と実測は [ADR-0305](../../../documents/adr/0305-plugin-background-builder-wal.md)。**同期構築を書いてよい唯一の場所は `Handler.BuildCache`**（`--gkill-build-cache` の単独モードで、stdio ループの外。ハンドラ期限が無い）。同梱11本は常駐ビルダが呼ぶのと同じ構築関数（`buildOnce` / `build` / `refresh`）をそこから呼ぶだけで、`EnsureStarted` / `Kick` は起こさない。配線の欠落は `plugin/sdk/build_cache_test.go` のソース走査が落とす（欠けると `generate_plugin_cache all` でそのプラグインだけ `no_cache` になり、エラーも出ない）。
 
 **プラグインのログは `sdk.LogXxx` を通す。** `sdk.Run` が起動時（flag 解析の直後）に `$GKILL_HOME/logs/gkill_plugin_<name>.log`（統合）と `gkill_plugin_<name>_{error,warn,info,access,debug,trace,trace_sql}.log` を開く（`<name>` は `--gkill-plugin-dir` の末尾＝manifest の `name`。既に `gkill_plugin_` で始まる名前は二重にしない。静的フィールドは `app=gkill_plugin` / `plugin` / `user_id` / `pid`。`plugin/sdk/plugin_log.go`）。レベルと回転は本体の `--log` / `--log_rotate_*` を **環境変数 `GKILL_LOG_LEVEL` / `GKILL_LOG_ROTATE_MAX_BYTES` / `GKILL_LOG_ROTATE_KEEP`** で継ぐ（`gkill_log.Init()` が書き出し、子は環境継承で受ける。`GKILL_HOME` と同じ経路なので起動側の `cmd.Env` は nil のまま。フラグにしないのは、SDK を使わない第三者バイナリが未知フラグで exit 2 になるため）。`LogWarn` / `LogError` は **stderr の `WARN: ` / `ERROR: ` 行をこれまでどおり出した上で**ファイルにも書き、`LogInfo` / `LogDebug` はファイルにだけ書く（stderr のリングは 4KB しか無いので節目で肝心のエラーを押し出さない）。SDK 自身は `plugin start` / `plugin stop` / `build cache` を Info、**1コマンド1行**（command / id / duration_ms / count / error）を Access で残す——「プロセスが殺され続ける」の調査で、どのコマンドが何ミリ秒かかったかはここにしか出ない。壊れた環境変数は既定（error / 32MiB / 5）へ倒して stderr に1行、ログ dir が作れない・home が分からない手起動は stderr だけで続行し、**ログの都合でプラグインを止めない**（panic も exit もしない）。同じプラグインを2プロセス（別利用者、常駐 + `generate_plugin_cache`）が同じファイルへ書きうるので、32MiB の回転は Windows では他方が閉じるまで失敗してファイルが育つ（承知の上。`pid` で出所は分かる）。`LogDebug` の定義は1行関数のままにする（`log_level_source_scan_test` の握り潰し検査が複数行の定義を誤検知する）。設計と却下案は [ADR-0313](../../../documents/adr/0313-plugin-logs-through-gkill-log.md)。
 
@@ -247,7 +278,7 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
 
 **AI チャット系プラグイン6本（antigravity / chatgpt / claudeai / claudecode / codex / gemini）の本文 HTML は SDK の `plugin/sdk/chatview` が描く。** プラグイン側の `render.go` は自分のログの形を `chatview.Message` へ写すだけで、head（CSS 変数・テーマ追従・`gkill_iframe_size` のサイズ通知）・吹き出し・チップ・折りたたみ・「見つかりません」ページ・4MiB の打ち切りをプラグインごとに複製しない。返事は最終回答（Codex は `phase=final_answer`、Claude Code は印が無いので最後のテキスト）と質問を `Body`、残りを `Process` に入れて「🛠 作業の経過」1つに時系列で畳む（ADR-0314 の組み方を6本に広げた。一覧の行で会話が途中報告に埋もれないため）。応答側のラベルは製品名（ChatGPT / Claude / Claude Code / Codex / Antigravity / Gemini）、人間側は「あなた」。Markdown はコードフェンスとインラインコードだけ（`chatview.RenderText`）。チップは空白1つで区切る（MCP の HTML→テキスト変換は `<span>` を改行にしないので、詰めると project 名と branch 名が1語に連結される。直す前は codex だけが詰めていた）。postMessage のキーは `gkill_iframe_size` / `gkill_theme` の2つだけで、`chatview_test.go` が出力中のキー集合を固定している —— 足すならクライアント（`plugin-html-view.vue`）と cross-boundary-map §9 も同時に。dblclick の転送はクライアントが本文の末尾に足すので書かない。解析を変えてモデル名などを拾い始めたら `cacheSchemaVersion` を上げる（差分更新は変わっていないファイルを二度と読まない。claudecode は 5、chatgpt は 3、antigravity と gemini は 1）。SDK の変更は6本のバイナリを作り直して配り直すまで効かない（[ADR-0315](../../../documents/adr/0315-chat-plugins-render-through-sdk-chatview.md)）。
 
-**同梱プラグイン10本の設定画面 HTML（`GetConfigHTML`）は SDK の `plugin/sdk/configview` が描く。** プラグイン側の `html.go` は自分の文言と統計を `configview.Page` へ写すだけで、head・保存スクリプト・進捗・統計表・警告・指定一覧・展開結果・編集フォーム・config.json の案内をプラグインごとに複製しない（直す前は Claude.ai 版が未定義の CSS 変数 `--field-bg` / `--btn-bg` を参照して入力欄が透明になり、ChatGPT 版は textarea / button の規則を持たなかった）。文言の欄は全部 `configview.Prose` を通し、描くのは `` `code` `` と `**強調**` だけ（HTML を直接受け取る欄は無い。データが同じ欄に流れたときにエスケープされないため）。編集フォームは `configview.Field{Key, Kind, Label, Value}` で宣言し、要素 id `gkill_<Key>`・postMessage のキー・保存スクリプトの var 名を同じ Key から生成する（チェックボックスは `'1'` / `''` で送る。PostConfig が `value == "1"` で読む）。明暗は OS の配色に追従し、親（use-plugin-config-dialog.ts が iframe の load で送る）の `gkill_theme` が届けばそちらが勝つ。postMessage のキーは `gkill_theme` / `gkill_plugin_config` / `gkill_plugin_config_result` の3つだけで、`configview_test.go` が出力中のキー集合と「参照している CSS 変数が明暗の両方で定義されていること」を固定している。GetConfigHTML は IsAlive（5秒）と同じスロットに並ぶので、Page に渡す統計はキャッシュから即答した値だけ（ここでファイルを走査しない）。SDK の変更は10本のバイナリを作り直して配り直すまで効かない（[ADR-0316](../../../documents/adr/0316-plugin-config-screens-render-through-sdk-configview.md)）。
+**同梱プラグイン11本の設定画面 HTML（`GetConfigHTML`）は SDK の `plugin/sdk/configview` が描く。** プラグイン側の `html.go` は自分の文言と統計を `configview.Page` へ写すだけで、head・保存スクリプト・進捗・統計表・警告・指定一覧・展開結果・編集フォーム・config.json の案内をプラグインごとに複製しない（直す前は Claude.ai 版が未定義の CSS 変数 `--field-bg` / `--btn-bg` を参照して入力欄が透明になり、ChatGPT 版は textarea / button の規則を持たなかった）。文言の欄は全部 `configview.Prose` を通し、描くのは `` `code` `` と `**強調**` だけ（HTML を直接受け取る欄は無い。データが同じ欄に流れたときにエスケープされないため）。編集フォームは `configview.Field{Key, Kind, Label, Value}` で宣言し、要素 id `gkill_<Key>`・postMessage のキー・保存スクリプトの var 名を同じ Key から生成する（チェックボックスは `'1'` / `''` で送る。PostConfig が `value == "1"` で読む）。明暗は OS の配色に追従し、親（use-plugin-config-dialog.ts が iframe の load で送る）の `gkill_theme` が届けばそちらが勝つ。postMessage のキーは `gkill_theme` / `gkill_plugin_config` / `gkill_plugin_config_result` の3つだけで、`configview_test.go` が出力中のキー集合と「参照している CSS 変数が明暗の両方で定義されていること」を固定している。GetConfigHTML は IsAlive（5秒）と同じスロットに並ぶので、Page に渡す統計はキャッシュから即答した値だけ（ここでファイルを走査しない）。SDK の変更は11本のバイナリを作り直して配り直すまで効かない（[ADR-0316](../../../documents/adr/0316-plugin-config-screens-render-through-sdk-configview.md)）。
 
 **プラグイン設定の読み書きは管理者だけ。入口はアカウント管理画面の利用者の行。** `get_plugin_config_html` と `post_plugin_config` は `target_user_id` が空（自分自身）でも管理者でなければ `AccountNotHasAdminError`（403）で弾く —— 設定の中身は `source_dirs`＝**gkill のプロセスが読めるフォルダの指定**なので、一般利用者に開放すると自分のデータの外へ手が届く。画面（`manage-account-view.vue` の行の「プラグイン設定」→ `manage-plugin-list-dialog.vue` → `plugin-config-dialog.vue`）を管理者だけに見せるだけでは、API を直接叩けば通る。判定は3ハンドラ共通の `resolvePluginTargetUser`（`plugin_target_user.go`）1か所で、**対象アカウントの実在を `AccountDAO.GetAccount` で必ず確かめる** —— 飛ばすと `GetPluginManager` が存在しない利用者名でマネージャを作って居座る。**`get_plugin_list` は一緒に塞いではいけない**（`target_user_id` が空なら誰でも通す）―— `use-plugin-rep-names.ts` が全利用者向けに呼んでプラグイン記録の編集・削除メニューを抑止しており、塞ぐとエラーも出ないまま一般利用者のコンテキストメニューが壊れる。MCP は `post_plugin_config` を公開していない。2026-11-24 まではプラグイン Kyou のコンテキストメニューが唯一の入口で、**そのプラグインの記録が1件も検索に出ていないと開けなかった**（取り込み元の指定を間違えて0件になったときこそ直したいのに、そのときだけ入口が消える）。守るテストは `handle_plugin_config_target_user_test.go` / `manage-plugin-list-dialog.test.ts` / `plugin-config-dialog.test.ts`（[ADR-0714](../../../documents/adr/0714-plugin-config-is-admin-only.md)）。
 
@@ -278,6 +309,7 @@ description: "gkill プラグイン（src/plugins/ の独立バイナリ・plugi
 - [ADR-0310 ChatGPT / Claude.ai はエクスポート ZIP のまま読み、展開済み JSON は読まない](../../../documents/adr/0310-chat-export-plugins-read-zip.md)
 - [ADR-0321 Gemini の会話は Takeout のマイ アクティビティから JSON だけを読み、エントリはロケール非依存に選ぶ](../../../documents/adr/0321-gemini-activity-from-my-activity.md)
 - [ADR-0312 fitbit は同じ日に並ぶデータソースを合算せず、時計を優先して1系統だけ採る](../../../documents/adr/0312-fitbit-one-data-source-per-day.md)
+- [ADR-0322 ヘルスコネクトの書き出しは ZIP の中の SQLite を一時ファイルへ展開して読み、アプリの重なりは優先順位で時間区間ごとに畳む](../../../documents/adr/0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md)
 - [ADR-0313 プラグインのログは gkill_log の別名ファイルへ出し、stderr には WARN / ERROR の接頭辞行だけを残す](../../../documents/adr/0313-plugin-logs-through-gkill-log.md)
 - [ADR-0113 ワード検索の型別の対象列と ID の前方一致（プラグインは SDK の判定を使う）](../../../documents/adr/0113-word-filter-columns-and-id-prefix.md)
 - [ADR-0114 ID の前方一致は7文字以上の語だけ（プラグインは配り直すまで旧規則）](../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)

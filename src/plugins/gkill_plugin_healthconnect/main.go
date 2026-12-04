@@ -1,0 +1,224 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
+)
+
+//go:embed manifest.json
+var manifestJSON []byte
+
+func main() {
+	// sdk.Run の flag.Parse は知らないフラグを受け取るとエラー終了するため先に処理する
+	if slices.Contains(os.Args[1:], "--gkill-print-manifest") {
+		if _, err := os.Stdout.Write(manifestJSON); err != nil {
+			sdk.LogError("error at write manifest.json to stdout: %v", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if slices.Contains(os.Args[1:], "--gkill-print-config") {
+		if err := printDefaultConfig(); err != nil {
+			sdk.LogError("error at write default config.json to stdout: %v", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	pluginDir := extractPluginDir(os.Args)
+
+	sdk.Run(newHandler(pluginDir))
+}
+
+// newHandler はハンドラ束を組む。main と、単独モード（BuildCache）や PostConfig を直接呼ぶテストが共有する。
+//
+// GetContentHTML は持たない。data_type が kc / timeis の記録は、クライアントも MCP も本文を使わない
+// （型別のビューで数値と時間帯を出す）ので、作っても表示されない。
+func newHandler(pluginDir string) sdk.Handler {
+	return sdk.Handler{
+		RepName:       repName,
+		DefaultConfig: defaultConfig(),
+
+		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
+		// 利用者が明示に走らせるものなので、読めなかった書き出しも読み直す。
+		// 読めなかった書き出しがあればエラーを返して exit 1 にする（キャッシュ自体は使える）。
+		BuildCache: func(_ context.Context, cfg sdk.Config) error {
+			return globalCache.build(pluginDir, configOf(pluginDir, cfg), true)
+		},
+
+		FindKyous: func(_ context.Context, q sdk.Query, cfg sdk.Config) ([]sdk.Kyou, error) {
+			startBuilder(pluginDir, cfg)
+			// ワード判定は SDK に任せる（gkill 本体は再判定しないので、ここが唯一の判定）。
+			matcher := q.Matcher()
+			rows, err := globalCache.QueryKyous(pluginDir, kyouQuery{
+				start:            q.CalendarStartTime,
+				end:              q.CalendarEndTime,
+				ids:              q.IDs,
+				limit:            q.Limit,
+				hasWordFilter:    matcher.HasWords(),
+				includeEndTimeIs: q.IncludeEndTimeIs,
+			})
+			if err != nil {
+				// 構築中や読めないときは空を返す。検索全体を落とさない
+				sdk.LogError("gkill_plugin_healthconnect: find_kyous: %v", err)
+				return []sdk.Kyou{}, nil
+			}
+			return kyousOfRows(rows, q), nil
+		},
+
+		// GetKyou は必ず実装する。SDK の既定実装は FindKyous を全件やり直して線形探索する。
+		GetKyou: func(_ context.Context, id string, cfg sdk.Config) (*sdk.Kyou, error) {
+			startBuilder(pluginDir, cfg)
+			row, err := globalCache.QueryKyou(pluginDir, id)
+			if err != nil || row == nil {
+				return nil, err
+			}
+			kyou := kyouOf(*row)
+			return &kyou, nil
+		},
+
+		GetConfigHTML: func(_ context.Context, cfg sdk.Config) (string, error) {
+			config := configOf(pluginDir, cfg)
+			startBuilder(pluginDir, cfg)
+			// ここで ZIP を開き直さない。ハンドラは数十ミリ秒で返す必要がある。
+			// 走査結果はビルダがキャッシュに書き残したものを読む。
+			return renderConfigHTML(pluginDir, config, globalCache.Stats(pluginDir)), nil
+		},
+
+		PostConfig: func(_ context.Context, form map[string]string, cfg sdk.Config) (sdk.Config, error) {
+			if cfg == nil {
+				cfg = sdk.Config{}
+			}
+			if value, ok := form[configKeySourceDirs]; ok {
+				cfg[configKeySourceDirs] = splitSourceDirsForm(value)
+			}
+			// 設定を保存したら、読めなかった書き出しももう一度読む（置き直した ZIP を拾えるように）
+			retryErrorsRequested.Store(true)
+			globalBuilder.Kick()
+			return cfg, nil
+		},
+	}
+}
+
+// startBuilder はバックグラウンドのビルダを起動する。ハンドラは待たない。
+func startBuilder(pluginDir string, cfg sdk.Config) {
+	globalBuilder.EnsureStarted(pluginDir, func() pluginConfig { return configOf(pluginDir, cfg) })
+}
+
+// kyousOfRows は行を語と期間で絞って Kyou にする。
+//
+// TimeIs は IncludeEndTimeIs のとき終了の Kyou も返す。開始と終了はそれぞれの時刻で期間を判定する
+// （SQL は「開始か終了のどちらかが期間に入る」行を返している）。LIMIT は絞った後に掛ける。
+func kyousOfRows(rows []recordRow, q sdk.Query) []sdk.Kyou {
+	matcher := q.Matcher()
+	kyous := make([]sdk.Kyou, 0, len(rows))
+	for _, row := range rows {
+		if !matcher.MatchText(row.SearchText, row.KyouID) {
+			continue
+		}
+		if inCalendar(row.RelatedUnix, q) {
+			kyous = append(kyous, kyouOf(row))
+		}
+		if q.IncludeEndTimeIs && row.Kind == recordKindTimeIs && row.EndUnix != 0 && inCalendar(row.EndUnix, q) {
+			kyous = append(kyous, endKyouOf(row))
+		}
+		if !q.IncludeEndTimeIs && q.Limit > 0 && len(kyous) >= q.Limit {
+			break
+		}
+	}
+	if q.IncludeEndTimeIs {
+		slices.SortStableFunc(kyous, func(a, b sdk.Kyou) int {
+			if c := b.RelatedTime.Compare(a.RelatedTime); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.ID, b.ID)
+		})
+		if q.Limit > 0 && len(kyous) > q.Limit {
+			kyous = kyous[:q.Limit]
+		}
+	}
+	return kyous
+}
+
+// inCalendar は時刻が検索の期間に入るか。
+func inCalendar(unix int64, q sdk.Query) bool {
+	if q.CalendarStartTime != nil && unix < q.CalendarStartTime.Unix() {
+		return false
+	}
+	if q.CalendarEndTime != nil && unix > q.CalendarEndTime.Unix() {
+		return false
+	}
+	return true
+}
+
+// kyouOf は行を Kyou にする。
+//
+// 時刻は秒に切り捨ててある（クライアントは型別データを秒精度で突き合わせるので、端数があると読み込まれない）。
+func kyouOf(row recordRow) sdk.Kyou {
+	relatedTime := time.Unix(row.RelatedUnix, 0).UTC()
+	updateTime := time.Unix(row.UpdateUnix, 0).UTC()
+	if row.UpdateUnix == 0 {
+		updateTime = relatedTime
+	}
+	device := strings.Join(strings.Split(row.Devices, "\n"), "/")
+	kyou := sdk.Kyou{
+		ID:           row.KyouID,
+		RepName:      repName,
+		DataType:     dataTypeKC,
+		RelatedTime:  relatedTime,
+		CreateTime:   updateTime,
+		UpdateTime:   updateTime,
+		CreateApp:    appName,
+		UpdateApp:    appName,
+		CreateDevice: device,
+		UpdateDevice: device,
+		// 名前をタグにしておくと、rykv のタグツリーから指標だけを選べる。
+		Tags: []string{tagHealthConnect, row.Title},
+	}
+	if row.Kind == recordKindTimeIs {
+		kyou.DataType = dataTypeTimeIs
+		// 終了時刻は必ず埋める。終了なしにすると、画面の「終了」ボタンで native の版が書かれてしまう（ADR-0317）。
+		start := time.Unix(row.StartUnix, 0).UTC()
+		end := time.Unix(row.EndUnix, 0).UTC()
+		kyou.Typed = &sdk.TypedData{TimeIs: &sdk.TimeIs{Title: row.Title, StartTime: start, EndTime: &end}}
+		return kyou
+	}
+	kyou.Typed = &sdk.TypedData{KC: &sdk.KC{Title: row.Title, NumValue: json.Number(row.NumValue)}}
+	return kyou
+}
+
+// endKyouOf は TimeIs の終了の Kyou。ID・版・型別データ・タグは開始と同じで、data_type と関連時刻だけが違う。
+func endKyouOf(row recordRow) sdk.Kyou {
+	kyou := kyouOf(row)
+	kyou.DataType = dataTypeTimeIsEnd
+	kyou.RelatedTime = time.Unix(row.EndUnix, 0).UTC()
+	return kyou
+}
+
+// extractPluginDir は起動引数から --gkill-plugin-dir を取り出す。
+func extractPluginDir(args []string) string {
+	for i, arg := range args {
+		if arg == "--gkill-plugin-dir" && i+1 < len(args) {
+			return args[i+1]
+		}
+	}
+	return ""
+}
+
+// printDefaultConfig は既定の config.json を標準出力に書く。
+func printDefaultConfig() error {
+	encoded, err := json.MarshalIndent(defaultConfig(), "", "    ")
+	if err != nil {
+		return err
+	}
+	_, err = os.Stdout.Write(append(encoded, '\n'))
+	return err
+}

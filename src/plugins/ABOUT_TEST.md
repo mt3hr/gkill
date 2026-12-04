@@ -27,6 +27,8 @@
 | `src/plugins/gkill_plugin_fitbit/{loader,cache,data_source,metrics,timeparse}_test.go` | Takeout の CSV の日別集計。部分集計は (ファイル, 日, データソース) 単位で、同じ日に時計（Pixel Watch 2）とスマホ（Phone Health Connect）の行が並んでも足さないこと（時計があれば時計だけ、無い日は `secondary_data_sources` の順で1つ、時計を替えた日は時計どうしを足す、補助に同じ名前を重ねて書いても先頭の順位が効く。`TestCache_TrackerWinsOverPhoneWithinADay` / `TestChooseDataSources`）、設定を変えると取り込み直さずに全日を畳み直し、同じ規則なら `dirty_day` を積まないこと（`TestCache_SecondaryDataSourcesChangeRefolds` / `TestCache_RefoldOnlyWhenFoldRuleChanges`）、旧スキーマ版のキャッシュを作り直すこと、心拍が UTC の2ファイルにまたがる1日を畳めること、差分判定が CRC32 で mtime に頼らないこと、分割 ZIP は合算し別の書き出しは新しいほうだけを採ること（ADR-0303 / ADR-0312）、指標の登録表と時刻の解釈 |
 | `src/plugins/gkill_plugin_fitbit/{config,main,html}_test.go` | `configOf` が `secondary_data_sources` の「キー無し＝既定」と「空配列＝全部合算」を区別すること、`foldRule` が大小・空白の違いで変わらず並びの違いで変わること、`PostConfig` が空欄を空配列（全部合算の明示）で保存すること、単独モードの `BuildCache` が同期で1周して戻った時点で日次の値が引けること、設定画面が現在値を出し保存スクリプトが同じキーで postMessage に載せること |
 | `src/plugins/gkill_plugin_google_locationhistory/{cache,parsers,manifest,main}_test.go` | Takeout の位置情報の履歴（タイムライン JSON と GPS CSV）の点の重複除去・精度フィルタ・訪問点の除外・並びとページング・期間の両端・増分の走査・読めない形式の報告・上限、manifest の宣言、単独モードの `BuildCache` が同期で1周すること、走査の失敗が `ERROR:` 行に残ること |
+| `src/plugins/gkill_plugin_healthconnect/{priority,vitals,sessions,measurements,schema}_test.go` | ヘルスコネクトの書き出しの DB をテストの中で組んで読む（modernc で SQLite を作り `archive/zip` で包む。DB も ZIP も commit しない。値は合成値）。累積値は区間ごとに優先順位の最も高い記録を1つだけ採って按分すること（`TestFoldByPriorityTakesOneAppPerInterval`）、**優先順位の表に無いアプリの値は数えず**、カテゴリの行が無いときだけ全アプリを使うこと、採った記録の開始時のオフセット（+9 と −5）で見た現地の0時で日を切ること、長さ0の記録・活動の強さ、cal → kcal・m → km の換算（`TestIngestPrioritySeriesUnits`）。心拍の日平均・最小・最大と安静時心拍・心拍変動・皮膚温、睡眠の段階別の時間を目覚めた日に振ること・段階の無い睡眠・半分以上重なった下位のセッションを捨てること・運動の種類 53 が「ウォーキング」、g → kg と血圧の上下2件・違うアプリどうしの測定だけをまとめること、表や列が欠けた DB でも止まらず注記に残すこと |
+| `src/plugins/gkill_plugin_healthconnect/{snapshot,extract,id,find_kyous,main}_test.go` | 書き出しが溜まっていく扱い。(系列, 日) ごとに一番新しい書き出しが勝ち、負けた行を剪定し、新しい書き出しを消すと古い書き出しを読み直して戻ること（`TestSnapshotsNewestWinsPruneAndRestore`）、同じ ZIP が2か所にあっても1回だけ読むこと、読めなかった書き出しは設定の保存か `generate_plugin_cache` のときだけ読み直すこと、**取り込み元が丸ごと見つからない回は取り込んだ書き出しを消さないこと**（`TestMissingSourceKeepsIngestedSnapshots`）。一時ファイルへの展開が何も残さないこと・SQLite でない中身と CRC 不一致を途中のファイルを消して拒むこと・古い展開の残骸の掃除、Kyou ID の固定値（`TestKyouIDsAreStable`）と終了の Kyou が開始と同じ ID・版を持つこと、日別の記録が最頻のオフセットの正午に置かれること、語・IDs・期間・`IncludeEndTimeIs` での絞り込み、単独モードの `BuildCache`、manifest と定数の一致、全部の記録の名前が「(ヘルスコネクト)」で終わり重複しないこと |
 | `src/plugins/gkill_plugin_{antigravity,chatgpt,claudeai,claudecode,codex,fitbit,archived_git_commit_log,gemini,vrchat}/find_kyous_test.go` | FindKyous のワード判定。SDK の `Query.MatchText`（gkill 本体と同じ規則）で肯定語・除外語・AND/OR・ID 前方一致（7文字以上の語で。しきい値の境界そのものは下の `match_words_test.go` が守る）が効くこと、chatgpt / claudeai は会話タイトル、codex はスレッド名、archived_git_commit_log はリポジトリ名と author 名にも当たること、vrchat は同じ部屋にいた人の記録もワールド名で当たること、fitbit は数値でも当たり空文字の語で全件が消えないこと、LIMIT が絞った後に掛かること。gkill 本体はプラグインが返した Kyou のワードを再判定しないので、ここが唯一の判定 |
 | `src/plugins/gkill_plugin_{chatgpt,claudeai,claudecode,gemini}/find_kyous_sql_test.go` | FindKyous が期間と ID を SQL に渡し、語が無ければ本文を読まないこと（`messageQuery`。ADR-0117）。以前の経路（全件を本文込みで読んで `kyousOfMessages` で絞る）を基準に、期間（秒未満の境界・関連時刻 0・1970年より前の終了）・ID（nil / `[]` / 一部 / `maxSQLIDs` 超）・語（肯定語・除外語・AND・会話タイトル・gemini は添付名）の組み合わせで結果が一致すること。読む量が本当に減っていること（語が無ければ本文を読まない、除外語だけなら読む、期間と ID が SQL で効く、`[]` なら読まない） |
 | `src/plugins/gkill_plugin_{chatgpt,claudeai,claudecode,gemini}/find_kyous_ids_test.go`・`gkill_plugin_{antigravity,codex,fitbit,archived_git_commit_log}/query_ids_test.go` | gkill の検索条件の全体（`find_query`）の IDs で読む量を減らすこと。IDs が nil なら今までどおり全件、指定ならその記録だけ、`[]` なら0件。archived_git_commit_log は Reps（リポジトリ名）でも同じ。gkill 本体も ID で絞り直すので結果は変わらず、読む量だけが減る（ADR-0318） |
@@ -55,6 +57,7 @@ cd src/plugins/gkill_plugin_claudeai   && go test ./...
 cd src/plugins/gkill_plugin_gemini     && go test ./...
 cd src/plugins/gkill_plugin_fitbit     && go test ./...
 cd src/plugins/gkill_plugin_google_locationhistory && go test ./...
+cd src/plugins/gkill_plugin_healthconnect && go test ./...
 cd src/plugins/gkill_plugin_archived_git_commit_log && go test ./...
 cd src/plugins/gkill_plugin_vrchat    && go test ./...
 ```
@@ -98,7 +101,7 @@ SDK 自体のテストは `src/server/gkill/plugin/sdk/` にあり、`src/server
   チップの空白区切り・重複除去、Body → 作業の経過の順と要約行、各ブロックの markup、4MiB の打ち切り、見つからないページ、
   `FormatDuration` / `SummaryLine`、コードフェンスとインラインコードだけを描く `RenderText`（それ以外は `html.EscapeString` と一致）。
   ここでの回帰は6本の表示に同時に出る（ADR-0315）。
-- `configview/configview_test.go`（12テスト）・`configview/form_test.go`（5テスト）・`configview/text_test.go`（7テスト）— 同梱10本の設定画面 HTML を描く `configview`（ADR-0316）。head の契約と CSS 変数の定義、postMessage のキー集合、全欄のエスケープ、進捗バー、フォームと保存スクリプト、Prose 記法。
+- `configview/configview_test.go`（12テスト）・`configview/form_test.go`（5テスト）・`configview/text_test.go`（7テスト）— 同梱11本の設定画面 HTML を描く `configview`（ADR-0316）。head の契約と CSS 変数の定義、postMessage のキー集合、全欄のエスケープ、進捗バー、フォームと保存スクリプト、Prose 記法。
 
 ## 新しいプラグインのテスト方針
 

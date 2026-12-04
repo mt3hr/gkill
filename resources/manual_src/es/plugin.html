@@ -4,7 +4,7 @@
   <p>Si instala un complemento, los registros que quedaron en servicios distintos de gkill aparecerán en la misma lista que sus registros de gkill. Sirve para poder repasar en un solo sitio «qué estuve haciendo aquel día».</p>
 
   <h2>Complementos disponibles</h2>
-  <p>De serie se incluyen estos diez.</p>
+  <p>De serie se incluyen estos once.</p>
   <table>
     <tr>
       <th>Complemento</th>
@@ -41,6 +41,10 @@
     <tr>
       <td>GoogleLocation</td>
       <td>Historial de ubicaciones de Google Takeout (se muestra en el mapa; no crea registros)</td>
+    </tr>
+    <tr>
+      <td>HealthConnect</td>
+      <td>Datos exportados desde Health Connect de Android. Los pasos, la distancia, las calorías quemadas, la frecuencia cardíaca, el tiempo de sueño, etc., se convierten en un número por día; el peso, la grasa corporal y la presión arterial, en un número por cada medición; el sueño y el ejercicio, en registros de tiempo. Los nombres de los registros terminan en «(ヘルスコネクト)», así que no se mezclan con los de Fitbit</td>
     </tr>
     <tr>
       <td>ArchivedGit</td>
@@ -92,7 +96,7 @@
     </tr>
     <tr>
       <td>Si lo deja vacío</td>
-      <td>ChatGPT y Claude.ai miran la carpeta del complemento; ClaudeCode, Codex, Antigravity y VRChat miran donde cada herramienta guarda sus registros por omisión; Fitbit, GoogleLocation y Gemini miran la carpeta estándar bajo su carpeta personal (ArchivedGit no lee nada si se deja vacío)</td>
+      <td>ChatGPT y Claude.ai miran la carpeta del complemento; ClaudeCode, Codex, Antigravity y VRChat miran donde cada herramienta guarda sus registros por omisión; Fitbit, GoogleLocation, Gemini y HealthConnect miran la carpeta estándar bajo su carpeta personal (ArchivedGit no lee nada si se deja vacío)</td>
     </tr>
   </table>
   <h3>Al importar datos de ChatGPT o Claude.ai</h3>
@@ -120,6 +124,12 @@
   </div>
   <div class="tip">
     <strong>Cómo se cuentan los pasos:</strong> Cuando un día tiene pasos tanto del reloj como del teléfono, solo se usan los valores del reloj. Los del teléfono se usan únicamente en los días sin registros del reloj. Qué fuentes cuentan como respaldo para los días sin reloj se puede cambiar en la pantalla de configuración del complemento, en «Fuentes de datos usadas solo en días sin registros del reloj» (déjelo vacío para sumar todo).
+  </div>
+  <h3>Al importar datos de Health Connect</h3>
+  <p>Coloque en una carpeta el archivo ZIP creado con «Exportar datos» en los ajustes de Health Connect de Android, <strong>tal cual, sin descomprimirlo</strong>. En <code>source_dirs</code>, escriba la carpeta que contiene el archivo ZIP. Puede cambiar el nombre del archivo ZIP.</p>
+  <p>Cada exportación contiene todos sus datos. Puede colocar las exportaciones nuevas en carpetas separadas: para cada día solo se usa el valor de la exportación más reciente, así que conservar los ZIP antiguos no cuenta nada dos veces.</p>
+  <div class="tip">
+    <strong>Cómo se cuentan los pasos (Health Connect):</strong> Varias aplicaciones —el podómetro del teléfono, Fitbit, Google Fit, etc.— pueden escribir pasos para el mismo intervalo. Igual que el propio Health Connect, para cada intervalo solo se usa el valor de la aplicación con mayor «prioridad de datos», y las aplicaciones que no están en esa lista no se cuentan. Si cambia la prioridad, vuelva a exportar. Algunos días, las calorías totales quemadas pueden ser menores que las que muestra la aplicación de Health Connect, porque solo se suman los registros de la exportación.
   </div>
   <div class="tip">
     <strong>Consejo:</strong> Las claves de <code>config.json</code> que empiezan por <code>_</code> (guion bajo) solo están ahí para explicar el formato. Puede borrarlas.
