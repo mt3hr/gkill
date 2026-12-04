@@ -161,7 +161,7 @@ func countMessages(t *testing.T, c *pluginCache) int {
 // messageIDs はキャッシュにあるメッセージ ID の集合を返す。
 func messageIDs(t *testing.T, c *pluginCache, pluginDir string) map[string]bool {
 	t.Helper()
-	msgs, err := c.GetMessages(pluginDir)
+	msgs, err := c.GetMessages(pluginDir, messageQuery{})
 	if err != nil {
 		t.Fatalf("GetMessages: %v", err)
 	}
@@ -218,7 +218,7 @@ func TestChatGPTReadsDoNotTakeBuildMu(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		_, _ = c.GetMessages(pluginDir)
+		_, _ = c.GetMessages(pluginDir, messageQuery{})
 		close(done)
 	}()
 	select {
@@ -511,7 +511,7 @@ func TestChatGPTModelSlugIsCached(t *testing.T) {
 			t.Errorf("%s の model = %q, want %q", id, msg.Model, want)
 		}
 	}
-	msgs, err := c.GetMessages(pluginDir)
+	msgs, err := c.GetMessages(pluginDir, messageQuery{})
 	if err != nil {
 		t.Fatalf("GetMessages: %v", err)
 	}

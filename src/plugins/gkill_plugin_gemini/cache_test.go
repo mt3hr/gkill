@@ -199,7 +199,7 @@ func countMessages(t *testing.T, c *pluginCache) int {
 // textsBySender はキャッシュの本文を役割ごとに集める。
 func textsBySender(t *testing.T, c *pluginCache, pluginDir string, sender string) []string {
 	t.Helper()
-	msgs, err := c.GetMessages(pluginDir)
+	msgs, err := c.GetMessages(pluginDir, messageQuery{})
 	if err != nil {
 		t.Fatalf("GetMessages: %v", err)
 	}
@@ -523,7 +523,7 @@ func TestGeminiReadsDoNotTakeBuildMu(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = c.GetMessages(pluginDir)
+		_, _ = c.GetMessages(pluginDir, messageQuery{})
 		_ = c.GetStats(pluginDir)
 	}()
 	select {
@@ -590,7 +590,7 @@ func TestGeminiGetMsgByIDHitAndMiss(t *testing.T) {
 	if err := c.build(pluginDir, []string{dataDir}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	msgs, err := c.GetMessages(pluginDir)
+	msgs, err := c.GetMessages(pluginDir, messageQuery{})
 	if err != nil || len(msgs) != 2 {
 		t.Fatalf("GetMessages = %d件, err=%v", len(msgs), err)
 	}
@@ -634,7 +634,7 @@ func TestGeminiReplyIsOrderedAfterPrompt(t *testing.T) {
 	if err := c.build(pluginDir, []string{dataDir}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	msgs, err := c.GetMessages(pluginDir)
+	msgs, err := c.GetMessages(pluginDir, messageQuery{})
 	if err != nil {
 		t.Fatalf("GetMessages: %v", err)
 	}

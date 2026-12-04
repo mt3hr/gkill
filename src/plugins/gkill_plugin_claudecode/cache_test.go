@@ -159,7 +159,7 @@ func TestReadDoesNotBlockOnBuildLock(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := c.GetMessages(pluginDir)
+		_, err := c.GetMessages(pluginDir, messageQuery{})
 		done <- err
 	}()
 	select {
@@ -206,7 +206,7 @@ func TestConcurrentReadDuringBuild(t *testing.T) {
 					return
 				default:
 				}
-				if _, err := c.GetMessages(pluginDir); err != nil {
+				if _, err := c.GetMessages(pluginDir, messageQuery{}); err != nil {
 					errs <- err
 					return
 				}

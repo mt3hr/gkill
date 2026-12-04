@@ -95,6 +95,8 @@ func sourceProviderOf(pluginDir string) func() expandedSource {
 //
 // ワード判定は SDK に任せる（gkill 本体は再判定しないので、ここが唯一の判定）。
 // 対象は search_text（発言本文＋セッション名＋project/branch＋ツール名/要約）。LIMIT は絞った後に掛ける。
+// 期間と ID は GetMessages の SQL でも先に絞ってあるが（messageQuery）、ここで同じ判定をし直す。
+// SQL は読む量を減らすだけで、判定の正本はここ（find_kyous_sql_test.go が以前の経路と結果を比べる）。
 func kyousOfMessages(messages []messageSummary, q sdk.Query) []sdk.Kyou {
 	matcher := q.Matcher()
 	// ID の指定（gkill の FindQuery.IDs。ADR-0318）。本文の検索より先に落とす。
@@ -204,7 +206,7 @@ func main() {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
-			messages, err := globalCache.GetMessages(pluginDir)
+			messages, err := globalCache.GetMessages(pluginDir, messageQueryOf(q))
 			if err != nil {
 				return []sdk.Kyou{}, nil
 			}

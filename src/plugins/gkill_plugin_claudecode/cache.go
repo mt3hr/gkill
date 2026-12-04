@@ -191,11 +191,15 @@ func (c *pluginCache) getMeta(key string) string {
 	return value
 }
 
-// GetMessages はFindKyous用に全発言の要約を返す。
+// GetMessages はFindKyous用に発言の要約を返す。期間と ID は SQL で絞り、語が無ければsearch_text を読まない
+// （messageQuery。ゼロ値なら全件を本文込みで返す）。最終の判定は kyousOfMessages が行う。
 //
 // 読み取りは buildMu を取らない。構築中でも「そこまで取り込めたぶん」を返す。
 // これが仕様どおりの挙動で、初回呼び出しが空になるのもそのため。
-func (c *pluginCache) GetMessages(pluginDir string) ([]messageSummary, error) {
+func (c *pluginCache) GetMessages(pluginDir string, mq messageQuery) ([]messageSummary, error) {
+	if mq.matchesNothing() {
+		return nil, nil
+	}
 	if err := c.openDB(pluginDir); err != nil {
 		return nil, err
 	}
@@ -204,10 +208,16 @@ func (c *pluginCache) GetMessages(pluginDir string) ([]messageSummary, error) {
 		return nil, fmt.Errorf("cache db is not opened")
 	}
 
+	// 語が無ければ search_text（1件で大きいことがある）は読まない
+	searchColumn := `search_text`
+	if mq.skipText {
+		searchColumn = `''`
+	}
+	where, args := mq.where("related_time_unix", "message_id")
 	rows, err := db.Query(`
-		SELECT message_id, role, session_id, session_title, project, branch, search_text,
+		SELECT message_id, role, session_id, session_title, project, branch, `+searchColumn+`,
 		       related_time_unix, update_time_unix
-		FROM message_cache ORDER BY related_time_unix DESC`)
+		FROM message_cache`+where+` ORDER BY related_time_unix DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("error at query messages: %w", err)
 	}

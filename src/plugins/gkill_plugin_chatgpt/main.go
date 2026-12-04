@@ -149,7 +149,7 @@ func main() {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
-			msgs, err := globalCache.GetMessages(pluginDir)
+			msgs, err := globalCache.GetMessages(pluginDir, messageQueryOf(q))
 			if err != nil {
 				sdk.LogError("%s: find kyous: %v", repName, err)
 				return []sdk.Kyou{}, nil
@@ -200,6 +200,8 @@ func main() {
 //
 // ワード判定は SDK に任せる（gkill 本体は再判定しないので、ここが唯一の判定）。
 // 対象はメッセージ本文と会話タイトル。LIMIT は絞った後に掛ける。
+// 期間と ID は GetMessages の SQL でも先に絞ってあるが（messageQuery）、ここで同じ判定をし直す。
+// SQL は読む量を減らすだけで、判定の正本はここ（find_kyous_sql_test.go が以前の経路と結果を比べる）。
 func kyousOfMessages(msgs []cachedMessage, q sdk.Query) []sdk.Kyou {
 	matcher := q.Matcher()
 	// ID の指定（gkill の FindQuery.IDs。ADR-0318）。本文の検索より先に落とす。

@@ -217,11 +217,15 @@ func (c *pluginCache) loadSourceProblems() []sourceProblemRow {
 	return rows
 }
 
-// GetMessages はFindKyous用に全メッセージを返す。
+// GetMessages はFindKyous用にメッセージを返す。期間と ID は SQL で絞り、語が無ければ本文とタイトルを読まない
+// （messageQuery。ゼロ値なら全件を本文込みで返す）。最終の判定は kyousOfMessages が行う。
 //
 // 読み取りは buildMu を取らない。構築中でも「そこまで取り込めたぶん」を返す。
 // これが仕様どおりの挙動で、初回呼び出しが空になるのもそのため。
-func (c *pluginCache) GetMessages(pluginDir string) ([]cachedMessage, error) {
+func (c *pluginCache) GetMessages(pluginDir string, mq messageQuery) ([]cachedMessage, error) {
+	if mq.matchesNothing() {
+		return nil, nil
+	}
 	if err := c.openDB(pluginDir); err != nil {
 		return nil, err
 	}
@@ -229,13 +233,21 @@ func (c *pluginCache) GetMessages(pluginDir string) ([]cachedMessage, error) {
 	if db == nil {
 		return nil, fmt.Errorf("cache db is not opened")
 	}
+	where, args := mq.where("m.related_time_unix", "m.msg_id")
 	// 会話タイトルはワード検索の対象にするので LEFT JOIN で一緒に取る（msg_cache には焼かない。
-	// 焼くと既存キャッシュの作り直しが要る）。
-	rows, err := db.Query(`SELECT m.msg_id, m.conv_id, m.sender, m.text, m.related_time_unix, m.create_time_unix, m.model,
+	// 焼くと既存キャッシュの作り直しが要る）。語が無ければ本文もタイトルも要らないので結合しない
+	// （conv_id は conv_cache の主キーなので、結合してもしなくても行の数は変わらない）。
+	query := `SELECT m.msg_id, m.conv_id, m.sender, m.text, m.related_time_unix, m.create_time_unix, m.model,
 		       COALESCE(c.title, '')
 		FROM msg_cache m
-		LEFT JOIN conv_cache c ON m.conv_id = c.conv_id
-		ORDER BY m.related_time_unix DESC`)
+		LEFT JOIN conv_cache c ON m.conv_id = c.conv_id` + where + `
+		ORDER BY m.related_time_unix DESC`
+	if mq.skipText {
+		query = `SELECT m.msg_id, m.conv_id, m.sender, '', m.related_time_unix, m.create_time_unix, m.model, ''
+		FROM msg_cache m` + where + `
+		ORDER BY m.related_time_unix DESC`
+	}
+	rows, err := db.Query(query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("error at query messages: %w", err)
 	}
