@@ -611,9 +611,10 @@ func (p *pluginRepositoryImpl) FindKyous(ctx context.Context, query *find.FindQu
 	}
 
 	kyous := make([]Kyou, 0, len(pluginKyous))
+	matchesQuery := newPluginKyouMatcher(query)
 	for _, pk := range pluginKyous {
 		k := convertPluginKyouToKyouWith(pk, p.manifest.RepName, p.isDeclaredRepName)
-		if pluginKyouMatchesQuery(k, query) {
+		if matchesQuery(k) {
 			kyous = append(kyous, k)
 		}
 	}
@@ -1033,34 +1034,48 @@ func findQueryToPluginQuery(q *find.FindQuery) *gkill_plugin.PluginQuery {
 const pluginDataTypeTimeIsEnd = "timeis_end"
 
 // pluginKyouMatchesQuery はgkill側での追加フィルタリング（プラグイン側フィルタの補完）。
+// 1件だけ判定するとき用。一覧を絞るときは newPluginKyouMatcher で判定を1回だけ準備する。
 func pluginKyouMatchesQuery(kyou Kyou, q *find.FindQuery) bool {
+	return newPluginKyouMatcher(q)(kyou)
+}
+
+// newPluginKyouMatcher は pluginKyouMatchesQuery の判定を、検索条件1つにつき1回だけ準備して返す。
+// IDs の集合を Kyou 1件ごとに作り直さない（付随テキストの引き直しは IDs を4000件ずつ送るので、
+// 以前は返った Kyou の件数 × 4000 件ぶんのマップを作っていた）。
+func newPluginKyouMatcher(q *find.FindQuery) func(Kyou) bool {
 	if q == nil {
-		return true
-	}
-	if q.CalendarStartTime != nil && kyou.RelatedTime.Before(*q.CalendarStartTime) {
-		return false
-	}
-	if q.CalendarEndTime != nil && kyou.RelatedTime.After(*q.CalendarEndTime) {
-		return false
-	}
-	// TimeIs の終了の Kyou は、native と同じく IncludeEndTimeIs のときだけ返す
-	// （time_is_repository_sqlite3_impl.go の sqlWhereFilterEndTimeIs）。
-	// プラグイン本体の経路と型別アダプタの経路（索引は終了の行も持つ）の両方がここを通る。
-	if !q.IncludeEndTimeIs && kyou.DataType == pluginDataTypeTimeIsEnd {
-		return false
+		return func(Kyou) bool { return true }
 	}
 	// IDフィルタ:
 	// IDs は FindQuery ごとプラグインへ渡す（ADR-0318）が、尊重しないプラグインもある
 	// （古い SDK で作ったもの・全件を返す作りのもの）。gkill側でも必ず絞り、
 	// textMatchFindByIDQueryでプラグイン全件が混入するのを防ぐ。
+	// nil は「指定なし」、非 nil の空は「0件」。make は空でも非 nil を返すので、[] は全件落ちる。
+	var idSet map[string]struct{}
 	if q.IDs != nil {
-		idSet := make(map[string]struct{}, len(q.IDs))
+		idSet = make(map[string]struct{}, len(q.IDs))
 		for _, id := range q.IDs {
 			idSet[id] = struct{}{}
 		}
-		if _, inSet := idSet[kyou.ID]; !inSet {
+	}
+	return func(kyou Kyou) bool {
+		if q.CalendarStartTime != nil && kyou.RelatedTime.Before(*q.CalendarStartTime) {
 			return false
 		}
+		if q.CalendarEndTime != nil && kyou.RelatedTime.After(*q.CalendarEndTime) {
+			return false
+		}
+		// TimeIs の終了の Kyou は、native と同じく IncludeEndTimeIs のときだけ返す
+		// （time_is_repository_sqlite3_impl.go の sqlWhereFilterEndTimeIs）。
+		// プラグイン本体の経路と型別アダプタの経路（索引は終了の行も持つ）の両方がここを通る。
+		if !q.IncludeEndTimeIs && kyou.DataType == pluginDataTypeTimeIsEnd {
+			return false
+		}
+		if idSet != nil {
+			if _, inSet := idSet[kyou.ID]; !inSet {
+				return false
+			}
+		}
+		return true
 	}
-	return true
 }

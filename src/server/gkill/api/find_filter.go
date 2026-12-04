@@ -946,6 +946,28 @@ func filterKyousByRepName(kyousMap map[string][]reps.Kyou, allowedRepNames map[s
 	}
 }
 
+// textIDSearchCalendar は、付随テキストに当たった記録を ID で引き直すとき（と、その本体側の除外語の再検査）に
+// 掛けてよい期間を返す。掛けられないときは nil, nil（今までどおり期間なしで引く）。
+//
+// 引き直しは期間なしだと全 rep を全期間で引き、AI 会話プラグインなどはチャンクごとに全件を読み直す。
+// 期間を掛けても結果は変わらない:
+//   - SQL の期間判定は秒切り捨て同士で、後段の Go の判定（newKyouTimeFilter）の上位集合。
+//     期間外の版はどのみち sortAndTrimKyousMap が1件ずつ落とす。
+//   - 最新版を選ぶ副問い合わせには期間が掛からないので、期間外に新しい版がある記録で古い版に入れ替わらない。
+//   - 本検索（mainQuery）は最初から同じ期間で引いている。
+//
+// 写さないもの:
+//   - PeriodOfTime（時間帯・曜日）。SQL は SQLite の 'localtime'、Go は time.Local で判定し、
+//     Android でだけ両者がずれる（main/common/fix_timezone.go）。上位集合にならないので写さない。
+//   - ForMi と playing_time の検索。Mi の代表の選び方と期間の判定が本検索と別の経路（filterMiForMi・
+//     filterPlayingTimeIsKyous）で、引き直しで全射影を持ち帰る今の形に頼っているので、今までどおり期間なしで引く。
+func textIDSearchCalendar(query *find.FindQuery) (*time.Time, *time.Time) {
+	if query == nil || query.ForMi || query.PlayingTime != nil {
+		return nil, nil
+	}
+	return query.CalendarStartTime, query.CalendarEndTime
+}
+
 func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
 	var err error
 
@@ -955,9 +977,13 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 		targetIDs = append(targetIDs, text.TargetID)
 	}
 
+	// 付随テキストに当たった記録の引き直しにも、利用者の期間を写す（textIDSearchCalendar のコメント）。
+	textIDCalendarStart, textIDCalendarEnd := textIDSearchCalendar(findCtx.ParsedFindQuery)
 	matchTextFindByIDQuery := &find.FindQuery{
-		IDs:            targetIDs,
-		OnlyLatestData: true,
+		IDs:               targetIDs,
+		OnlyLatestData:    true,
+		CalendarStartTime: textIDCalendarStart,
+		CalendarEndTime:   textIDCalendarEnd,
 	}
 
 	matchReps := reps.Repositories{}
@@ -1047,11 +1073,13 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 			// ID 再検索に NotWords を直接足す案は不採用: ReKyou の委譲が IDs 付きで走り、
 			// 付随テキストが当たった ReKyou が全部落ちる。肯定検索なら ReKyou は保守的に残る
 			excludeQuery = &find.FindQuery{
-				IDs:              targetIDs,
-				Words:            notWords,
-				WordsAnd:         false,
-				WordsSkipIDMatch: true,
-				OnlyLatestData:   true,
+				IDs:               targetIDs,
+				Words:             notWords,
+				WordsAnd:          false,
+				WordsSkipIDMatch:  true,
+				OnlyLatestData:    true,
+				CalendarStartTime: textIDCalendarStart,
+				CalendarEndTime:   textIDCalendarEnd,
 			}
 		}
 		if excludeQuery != nil {

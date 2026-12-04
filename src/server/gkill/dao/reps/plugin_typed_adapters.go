@@ -117,6 +117,7 @@ func (b *pluginAdapterBase) findKinds(query *find.FindQuery) map[gkill_plugin.Pl
 func (b *pluginAdapterBase) findKyous(ctx context.Context, query *find.FindQuery) (map[string][]Kyou, error) {
 	snapshot := b.index.Ensure(ctx)
 	kinds := b.findKinds(query)
+	matchesQuery := newPluginKyouMatcher(query)
 
 	kyous := []Kyou{}
 	for _, record := range snapshot.records {
@@ -134,7 +135,7 @@ func (b *pluginAdapterBase) findKyous(ctx context.Context, query *find.FindQuery
 			continue
 		}
 		for _, kyou := range record.Kyous {
-			if pluginKyouMatchesQuery(kyou, query) {
+			if matchesQuery(kyou) {
 				kyous = append(kyous, kyou)
 			}
 		}
