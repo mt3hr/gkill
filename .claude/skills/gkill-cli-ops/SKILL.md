@@ -36,6 +36,7 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 - **`setup` は「止める → `migrate` → タスクの登録 → 同梱プラグインを揃える → 起動 → 応答を待つ → アカウント」をこの順で行う**（`main/common/setup.go`。順序は `setup_test.go` が固定）。
   - 移行より先に起動すると移行が止まり、起動より先にプラグインを写さないと Windows では exe を上書きできない
   - どれも冪等で、修復・更新はインストールと同じ手順をもう一度通す
+  - 応答を待つ間（`waitLocalServer`）は server_config.db を**読み取り専用で**開く（`resolveLocalServerEndpointReadOnly` → `server_config.OpenServerConfigDAOReadOnly`）。書き込みのコンストラクタ（`ResolveLocalServerEndpoint`）を通すと、作られた直後の DB をサーバと同時に初期化することになり、新規のホームでサーバが UNIQUE 違反で落ちたまま2分待ち続けた（ADR-0225。`setup_test.go` が「待機中に1バイトも書かない」を固定する）
 - **アカウントは起動中のサーバの既存 API で作り、DB は直接書かない**（`/api/set_new_password` → `/api/add_user` → `/api/get_server_configs` でトークン → `/api/set_new_password` → 印）。
   - 例外は、初期状態の admin のリセットトークンを account.db から**読む**ところだけ（`reset_password` と同じ扱い）
   - 管理者のセッションは `issueLocalAdminSession`。クイックは admin のパスワードを乱数にして捨てるので、修復で入り直す手段はこれしかない

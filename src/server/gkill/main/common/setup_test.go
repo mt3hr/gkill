@@ -1,6 +1,7 @@
 package common
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 )
 
@@ -366,5 +368,81 @@ func TestPasswordSha256HexMatchesClient(t *testing.T) {
 	// クライアントの compute_password_sha256 と同じ（SHA-256("") の既知の値。仕様値）
 	if got := passwordSha256Hex(""); got != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
 		t.Errorf("passwordSha256Hex(\"\") = %s", got)
+	}
+}
+
+// TestWaitLocalServerWritesNothingToServerConfigDB は、起動待ちが server_config.db を読み取り専用で開き、
+// サーバが作り始めたばかりの DB に何も書かないことを固定する。書くとサーバの版の確認と競合し、
+// 新規のホームでサーバのほうが UNIQUE 違反で落ちたまま、setup が2分待ち続けた（ADR-0225）。
+func TestWaitLocalServerWritesNothingToServerConfigDB(t *testing.T) {
+	configDir := t.TempDir()
+	filename := filepath.Join(configDir, migration.ServerConfigDBName)
+	if err := os.WriteFile(filename, nil, 0o600); err != nil {
+		t.Fatalf("failed to create empty db file: %v", err)
+	}
+
+	if _, err := waitLocalServer(configDir, 1200*time.Millisecond)(context.Background()); err == nil {
+		t.Fatal("表の無い server_config.db で、サーバが応答したと答えた")
+	}
+	info, err := os.Stat(filename)
+	if err != nil {
+		t.Fatalf("failed to stat db file: %v", err)
+	}
+	if info.Size() != 0 {
+		t.Fatalf("起動待ちが server_config.db に %d バイト書いた", info.Size())
+	}
+}
+
+// TestWaitLocalServerReturnsEndpointFromServerConfigDB は、サーバが設定を書き終えて待ち受けを始めたら、
+// 起動待ちがその宛先を返し、server_config.db の中身は変えないことを固定する。
+func TestWaitLocalServerReturnsEndpointFromServerConfigDB(t *testing.T) {
+	ctx := context.Background()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	port := server.URL[strings.LastIndex(server.URL, ":")+1:]
+
+	// AddServerConfig は始めたトランザクションを閉じずに戻り、接続がファイルを掴んだまま残るので、後始末は best-effort にする
+	configDir, err := os.MkdirTemp("", "setup_wait_test_*")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	t.Cleanup(func() { os.RemoveAll(configDir) })
+	filename := filepath.Join(configDir, migration.ServerConfigDBName)
+	writer, err := server_config.NewServerConfigDAOSQLite3Impl(ctx, filename)
+	if err != nil {
+		t.Fatalf("failed to create server config dao: %v", err)
+	}
+	if _, err := writer.AddServerConfig(ctx, &server_config.ServerConfig{
+		EnableThisDevice:     true,
+		Device:               "test_device",
+		IsLocalOnlyAccess:    true,
+		Address:              "127.0.0.1:" + port,
+		UploadSizeLimitMonth: -1,
+	}); err != nil {
+		t.Fatalf("AddServerConfig failed: %v", err)
+	}
+	if err := writer.Close(ctx); err != nil {
+		t.Fatalf("failed to close server config dao: %v", err)
+	}
+	before, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatalf("failed to read db file: %v", err)
+	}
+
+	endpoint, err := waitLocalServer(configDir, 10*time.Second)(ctx)
+	if err != nil {
+		t.Fatalf("waitLocalServer failed: %v", err)
+	}
+	if endpoint.BaseURL != "http://localhost:"+port || endpoint.Device != "test_device" {
+		t.Errorf("endpoint = %s / %s", endpoint.BaseURL, endpoint.Device)
+	}
+	after, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatalf("failed to read db file: %v", err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("起動待ちのあと、server_config.db の中身が変わった")
 	}
 }

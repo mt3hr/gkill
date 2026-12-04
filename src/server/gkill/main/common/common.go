@@ -430,7 +430,12 @@ func ResolveLocalServerEndpoint(ctx context.Context) (*LocalServerEndpoint, erro
 			slog.Log(ctx, gkill_log.Warn, "error at close server config dao", "error", fmt.Sprintf("%q", err))
 		}
 	}()
+	return localServerEndpointFromServerConfigs(ctx, serverConfigDAO)
+}
 
+// localServerEndpointFromServerConfigs は設定 DB のサーバ設定から、有効な端末の宛先を組み立てる
+// （ResolveLocalServerEndpoint と setup の起動待ちの読み取り専用の経路で共有する）。
+func localServerEndpointFromServerConfigs(ctx context.Context, serverConfigDAO server_config.ServerConfigDAO) (*LocalServerEndpoint, error) {
 	serverConfigs, err := serverConfigDAO.GetAllServerConfigs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error at get all server configs: %w", err)

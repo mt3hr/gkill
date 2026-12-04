@@ -1436,9 +1436,12 @@ WHERE KEY = ?
 	if err != nil {
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sql.ErrNoRows) {
+			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
-VALUES(?, ?)`
+VALUES(?, ?)
+ON CONFLICT(KEY) DO NOTHING`
 			gkill_log.LogSQL(ctx, insertCurrentVersionSQL)
 			insertCurrentVersionStmt, err := db.PrepareContext(ctx, insertCurrentVersionSQL)
 			if err != nil {

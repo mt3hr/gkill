@@ -182,6 +182,7 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [0222](0222-thumbnail-prefers-vips-cli-then-native-then-ffmpeg.md) | 静止画のサムネイルは vips があれば CLI で作り、無ければ Go → ffmpeg で作る（Go で読めて小さい画像は Go から。EXIF 回転は縮小の後ろ、縮小は BiLinear） | Accepted |
 | [0223](0223-never-recreate-a-missing-rep-db.md) | 消えた rep のDBファイルを空のDBとして作り直さない（作るのは書き込み rep を初めて置くときだけ） | Accepted |
 | [0224](0224-data-migration-runs-only-by-explicit-migrate.md) | データ構造の更新は `gkill_server migrate` の明示実行だけが行い、先にバックアップを取る（未移行なら起動を拒否する） | Accepted |
+| [0225](0225-schema-version-row-tolerates-concurrent-open.md) | 新規の DB の版の行は `ON CONFLICT(KEY) DO NOTHING` で書き、同時に開いた別の接続と競合しても落ちない。setup の起動待ちは server_config.db を読み取り専用で開く | Accepted |
 | [0301](0301-plugin-cancel-vs-kill.md) | プラグインの打ち切りは「待つのをやめる」と「プロセスを殺す」を分け、期限はスロットを取ってから張る | Accepted |
 | [0302](0302-plugin-provides-typed-index.md) | プラグインは provides で型別/付随データを提供でき、アダプタの読み取りは索引から即答する | Accepted |
 | [0303](0303-plugin-cache-use-crc32-and-size.md) | Google Takeout は ZIP のまま読み、差分判定は (CRC32, Size)、世代は「フォルダ + 書き出し時刻」 | Accepted |

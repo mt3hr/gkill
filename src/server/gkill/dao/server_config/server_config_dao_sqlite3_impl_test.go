@@ -1,11 +1,16 @@
 package server_config
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
 )
 
 func newTempServerConfigDAO(t *testing.T) ServerConfigDAO {
@@ -174,4 +179,154 @@ func TestGetServerConfigUnknownDeviceReturnsListenDefaults(t *testing.T) {
 	if got.IsLocalOnlyAccess != DefaultIsLocalOnlyAccess {
 		t.Errorf("IsLocalOnlyAccess = %v, want %v", got.IsLocalOnlyAccess, DefaultIsLocalOnlyAccess)
 	}
+}
+
+// TestNewServerConfigDAOToleratesSchemaVersionRowWrittenConcurrently は、版の行を「読んだら無かった」直後に
+// 別の接続が同じ行を書いても、コンストラクタが UNIQUE 違反で失敗しないことを固定する。
+// 新規のホームで、起動中のサーバと起動を待つ setup が同じ server_config.db を同時に開くとこの順になり、
+// サーバのほうが落ちて起動しなかった（ADR-0225）。割り込みは、INSERT の直前に同じ行を書くトリガーで決定的に起こす。
+func TestNewServerConfigDAOToleratesSchemaVersionRowWrittenConcurrently(t *testing.T) {
+	ctx := context.Background()
+	filename := filepath.Join(t.TempDir(), "server_config.db")
+
+	db, err := sql.Open("sqlite", "file:"+filename+sqlite3impl.ConfigDBDSNParams)
+	if err != nil {
+		t.Fatalf("failed to open db: %v", err)
+	}
+	for _, statement := range []string{
+		`CREATE TABLE GKILL_META_INFO (KEY NOT NULL, VALUE, PRIMARY KEY(KEY));`,
+		`CREATE TABLE CONCURRENT_WRITER_FIRED (N);`,
+		// 再帰トリガーは既定で無効なので、トリガーの中の INSERT はこのトリガーをもう一度起こさない
+		`CREATE TRIGGER SIMULATE_CONCURRENT_WRITER BEFORE INSERT ON GKILL_META_INFO
+BEGIN
+  INSERT INTO GKILL_META_INFO(KEY, VALUE) VALUES(NEW.KEY, NEW.VALUE);
+  INSERT INTO CONCURRENT_WRITER_FIRED(N) VALUES(1);
+END;`,
+	} {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("failed to prepare db: %v", err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("failed to close db: %v", err)
+	}
+
+	dao, err := NewServerConfigDAOSQLite3Impl(ctx, filename)
+	if err != nil {
+		t.Fatalf("別の接続が版の行を先に書いたら開けなかった: %v", err)
+	}
+	if err := dao.Close(ctx); err != nil {
+		t.Fatalf("failed to close dao: %v", err)
+	}
+
+	db, err = sql.Open("sqlite", "file:"+filename+sqlite3impl.ConfigDBDSNParams)
+	if err != nil {
+		t.Fatalf("failed to reopen db: %v", err)
+	}
+	defer db.Close()
+	// 割り込みが本当に起きたか（トリガーが1回だけ発火したか）を見る。起きていなければこのテストは何も確かめていない
+	fired := 0
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM CONCURRENT_WRITER_FIRED`).Scan(&fired); err != nil {
+		t.Fatalf("failed to count trigger: %v", err)
+	}
+	if fired != 1 {
+		t.Fatalf("割り込みのトリガーが %d 回発火した（1回のはず）", fired)
+	}
+	rows, version := 0, ""
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*), MAX(VALUE) FROM GKILL_META_INFO WHERE KEY = 'SCHEMA_VERSION_SERVER_CONFIG'`).Scan(&rows, &version); err != nil {
+		t.Fatalf("failed to read schema version: %v", err)
+	}
+	if rows != 1 || version != CURRENT_SCHEMA_VERSION_SERVER_CONFIG_DAO {
+		t.Fatalf("版の行 = %d 行 / %q（1行 / %q のはず）", rows, version, CURRENT_SCHEMA_VERSION_SERVER_CONFIG_DAO)
+	}
+}
+
+// TestOpenServerConfigDAOReadOnlyWritesNothing は、setup の起動待ちが使う読み取り専用の口が
+// server_config.db を作らず、何も書かないことを固定する（ADR-0225）。
+func TestOpenServerConfigDAOReadOnlyWritesNothing(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("ファイルが無ければ作らない", func(t *testing.T) {
+		filename := filepath.Join(t.TempDir(), "server_config.db")
+		if _, err := OpenServerConfigDAOReadOnly(filename); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("err = %v（os.ErrNotExist のはず）", err)
+		}
+		if _, err := os.Stat(filename); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("server_config.db を作ってしまった: %v", err)
+		}
+	})
+
+	t.Run("サーバが作り始めたばかりの空のファイルには書かない", func(t *testing.T) {
+		filename := filepath.Join(t.TempDir(), "server_config.db")
+		if err := os.WriteFile(filename, nil, 0o600); err != nil {
+			t.Fatalf("failed to create empty db file: %v", err)
+		}
+		dao, err := OpenServerConfigDAOReadOnly(filename)
+		if err != nil {
+			t.Fatalf("OpenServerConfigDAOReadOnly failed: %v", err)
+		}
+		if _, err := dao.GetAllServerConfigs(ctx); err == nil {
+			t.Error("表の無い DB の読み取りが成功した（表を作ったのでは）")
+		}
+		if err := dao.Close(ctx); err != nil {
+			t.Fatalf("failed to close dao: %v", err)
+		}
+		info, err := os.Stat(filename)
+		if err != nil {
+			t.Fatalf("failed to stat db file: %v", err)
+		}
+		if info.Size() != 0 {
+			t.Fatalf("空のファイルに %d バイト書いた", info.Size())
+		}
+	})
+
+	t.Run("サーバが書いた設定を読め、書き込みは拒む", func(t *testing.T) {
+		// AddServerConfig は始めたトランザクションを閉じずに戻るので、接続がファイルを掴んだまま残る。
+		// t.TempDir() は後始末の失敗でテストを落とすので、newTempServerConfigDAO と同じく後始末は best-effort にする
+		dir, err := os.MkdirTemp("", "server_config_test_*")
+		if err != nil {
+			t.Fatalf("failed to create temp dir: %v", err)
+		}
+		t.Cleanup(func() { os.RemoveAll(dir) })
+		filename := filepath.Join(dir, "server_config.db")
+		writer, err := NewServerConfigDAOSQLite3Impl(ctx, filename)
+		if err != nil {
+			t.Fatalf("failed to create writer dao: %v", err)
+		}
+		if _, err := writer.AddServerConfig(ctx, makeTestServerConfig("test-device")); err != nil {
+			t.Fatalf("AddServerConfig failed: %v", err)
+		}
+		if err := writer.Close(ctx); err != nil {
+			t.Fatalf("failed to close writer dao: %v", err)
+		}
+		before, err := os.ReadFile(filename)
+		if err != nil {
+			t.Fatalf("failed to read db file: %v", err)
+		}
+
+		reader, err := OpenServerConfigDAOReadOnly(filename)
+		if err != nil {
+			t.Fatalf("OpenServerConfigDAOReadOnly failed: %v", err)
+		}
+		configs, err := reader.GetAllServerConfigs(ctx)
+		if err != nil {
+			t.Fatalf("GetAllServerConfigs failed: %v", err)
+		}
+		if len(configs) != 1 || configs[0].Device != "test-device" || !configs[0].EnableThisDevice {
+			t.Fatalf("読めた設定が違う: %d 件", len(configs))
+		}
+		if _, err := reader.AddServerConfig(ctx, makeTestServerConfig("other-device")); err == nil {
+			t.Error("読み取り専用の口で書き込みが成功した")
+		}
+		if err := reader.Close(ctx); err != nil {
+			t.Fatalf("failed to close reader dao: %v", err)
+		}
+		after, err := os.ReadFile(filename)
+		if err != nil {
+			t.Fatalf("failed to read db file: %v", err)
+		}
+		if !bytes.Equal(before, after) {
+			t.Fatal("読み取り専用の口で開いたあと、DB の中身が変わった")
+		}
+	})
 }

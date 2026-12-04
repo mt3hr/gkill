@@ -21,6 +21,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/migration"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/spf13/cobra"
@@ -632,22 +633,26 @@ func defaultSetupMigrate(gkillHomeDir string, configDir string) func(ctx context
 }
 
 // waitLocalServer は、タスクから起動したサーバが応答するまで待つ。
-// server_config.db ができるまでは開かない（先に開くと空の DB を作ってしまい、サーバが新規のホームと判定できなくなる）。
+//
+// server_config.db は読み取り専用で開き、何も書かない（resolveLocalServerEndpointReadOnly）。
+//   - ファイルができる前に開くと空の DB を作ってしまい、サーバが新規のホームと判定できなくなる
+//   - ファイルができた直後はサーバが版の行と表を作っている最中で、ここから書くとその初期化と競合する。
+//     新規のホームで、サーバのほうが UNIQUE 違反で落ちたまま待ち続けたことがある（ADR-0225）
 func waitLocalServer(configDir string, timeout time.Duration) func(ctx context.Context) (*LocalServerEndpoint, error) {
 	return func(ctx context.Context) (*LocalServerEndpoint, error) {
 		deadline := time.Now().Add(timeout)
-		var lastErr error = errors.New("server_config.db がまだできていません")
+		var lastErr error = errServerConfigDBNotYet
 		for time.Now().Before(deadline) {
-			if _, err := os.Stat(filepath.Join(configDir, migration.ServerConfigDBName)); err == nil {
-				endpoint, err := ResolveLocalServerEndpoint(ctx)
-				if err == nil {
-					lastErr = probeLocalServer(ctx, endpoint)
-					if lastErr == nil {
-						return endpoint, nil
-					}
-				} else {
-					lastErr = err
+			endpoint, err := resolveLocalServerEndpointReadOnly(ctx, configDir)
+			if err == nil {
+				lastErr = probeLocalServer(ctx, endpoint)
+				if lastErr == nil {
+					return endpoint, nil
 				}
+			} else if errors.Is(err, os.ErrNotExist) {
+				lastErr = errServerConfigDBNotYet
+			} else {
+				lastErr = err
 			}
 			select {
 			case <-ctx.Done():
@@ -657,6 +662,25 @@ func waitLocalServer(configDir string, timeout time.Duration) func(ctx context.C
 		}
 		return nil, fmt.Errorf("%s 待っても応答しません: %w", timeout, lastErr)
 	}
+}
+
+// errServerConfigDBNotYet は、サーバがまだ server_config.db を作っていないことを表す（起動待ちの途中経過）。
+var errServerConfigDBNotYet = errors.New("server_config.db がまだできていません")
+
+// resolveLocalServerEndpointReadOnly は ResolveLocalServerEndpoint と同じ宛先を、server_config.db を読み取り専用で開いて組み立てる。
+// 版の行も表も作らない。ファイルが無ければ os.ErrNotExist を包んだエラー、表や設定の行がまだ無ければその読み取りのエラーを返す
+// （どちらも起動の途中なので、呼び出し側が待ち直す）。
+func resolveLocalServerEndpointReadOnly(ctx context.Context, configDir string) (*LocalServerEndpoint, error) {
+	serverConfigDAO, err := server_config.OpenServerConfigDAOReadOnly(filepath.Join(configDir, migration.ServerConfigDBName))
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err := serverConfigDAO.Close(ctx); err != nil {
+			slog.Log(ctx, gkill_log.Warn, "error at close server config dao", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+	return localServerEndpointFromServerConfigs(ctx, serverConfigDAO)
 }
 
 // probeLocalServer はトップページへ GET して、何かしら応答が返るかを見る（リダイレクトは追わない）。

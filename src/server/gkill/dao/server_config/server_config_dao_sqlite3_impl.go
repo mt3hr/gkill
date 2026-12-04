@@ -113,6 +113,25 @@ CREATE TABLE IF NOT EXISTS "SERVER_CONFIG" (
 	}, nil
 }
 
+// OpenServerConfigDAOReadOnly は既にある server_config.db を読み取り専用で開く。
+//
+// NewServerConfigDAOSQLite3Impl と違い、版の確認も表の作成もしない（何も書かない）。
+// 起動中のサーバが同じ DB を初期化している最中に外から読む経路（setup の起動待ち）のためのもので、
+// ここで書くと、新規のホームでサーバの版の確認と競合する（ADR-0225）。
+// ファイルが無ければ os.ErrNotExist を包んだエラーを返す（作らない）。表がまだ無ければ読み取りが SQL のエラーで失敗する。
+// 書き込みのメソッドは読み取り専用の接続なので失敗する。
+func OpenServerConfigDAOReadOnly(filename string) (ServerConfigDAO, error) {
+	db, err := sqlite3impl.OpenExistingDBReadOnly(filename)
+	if err != nil {
+		return nil, err
+	}
+	return &serverConfigDAOSQLite3Impl{
+		filename: filename,
+		db:       db,
+		m:        &sync.RWMutex{},
+	}, nil
+}
+
 func GetDefaultServerConfig(device string) *ServerConfig {
 	return &ServerConfig{
 		Device:                      device,
@@ -1615,9 +1634,12 @@ WHERE KEY = ?
 	if err != nil {
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sql.ErrNoRows) {
+			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
-VALUES(?, ?)`
+VALUES(?, ?)
+ON CONFLICT(KEY) DO NOTHING`
 			gkill_log.LogSQL(ctx, insertCurrentVersionSQL)
 			insertCurrentVersionStmt, err := db.PrepareContext(ctx, insertCurrentVersionSQL)
 			if err != nil {
