@@ -792,12 +792,14 @@ INSERT INTO SERVER_CONFIG (
 		err = fmt.Errorf("error at begin: %w", err)
 		return false, err
 	}
+	// 全項目を1つのトランザクションで書く（途中で失敗したら1行も残さない）。
+	// 以前は始めたトランザクションを使わず確定もしないまま戻っていて、接続が DB ファイルを掴んだまま残っていた
 	isCommitted := false
 	defer func() {
 		if !isCommitted {
 			err := tx.Rollback()
 			if err != nil {
-				slog.Log(context.Background(), gkill_log.Error, "error at rollback at update cache", "error", fmt.Sprintf("%q", err))
+				slog.Log(context.Background(), gkill_log.Error, "error at rollback add server config", "error", fmt.Sprintf("%q", err))
 			}
 		}
 	}()
@@ -823,7 +825,7 @@ INSERT INTO SERVER_CONFIG (
 		"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
 	}
 
-	stmt, err := s.db.PrepareContext(ctx, sql)
+	stmt, err := tx.PrepareContext(ctx, sql)
 	if err != nil {
 		err = fmt.Errorf("error at add server config sql: %w", err)
 		err = fmt.Errorf("error at query :%w", err)
@@ -856,6 +858,11 @@ INSERT INTO SERVER_CONFIG (
 			err = fmt.Errorf("error at query :%w", err)
 			return false, err
 		}
+	}
+	err = tx.Commit()
+	if err != nil {
+		err = fmt.Errorf("error at commit add server config: %w", err)
+		return false, err
 	}
 	isCommitted = true
 	return true, nil

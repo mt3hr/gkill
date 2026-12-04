@@ -15,18 +15,12 @@ import (
 
 func newTempServerConfigDAO(t *testing.T) ServerConfigDAO {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "server_config_test_*")
-	if err != nil {
-		t.Fatalf("failed to create temp dir: %v", err)
-	}
-	dao, err := NewServerConfigDAOSQLite3Impl(context.Background(), filepath.Join(dir, "server_config.db"))
+	// t.TempDir() は後始末でファイルを消せないとテストを落とすので、接続の閉じ忘れ（ファイルを掴んだまま）もここで見つかる
+	dao, err := NewServerConfigDAOSQLite3Impl(context.Background(), filepath.Join(t.TempDir(), "server_config.db"))
 	if err != nil {
 		t.Fatalf("failed to create server config dao: %v", err)
 	}
-	t.Cleanup(func() {
-		dao.Close(context.Background())
-		os.RemoveAll(dir) // best-effort cleanup, may fail on Windows due to WAL lock
-	})
+	t.Cleanup(func() { dao.Close(context.Background()) })
 	return dao
 }
 
@@ -281,14 +275,7 @@ func TestOpenServerConfigDAOReadOnlyWritesNothing(t *testing.T) {
 	})
 
 	t.Run("サーバが書いた設定を読め、書き込みは拒む", func(t *testing.T) {
-		// AddServerConfig は始めたトランザクションを閉じずに戻るので、接続がファイルを掴んだまま残る。
-		// t.TempDir() は後始末の失敗でテストを落とすので、newTempServerConfigDAO と同じく後始末は best-effort にする
-		dir, err := os.MkdirTemp("", "server_config_test_*")
-		if err != nil {
-			t.Fatalf("failed to create temp dir: %v", err)
-		}
-		t.Cleanup(func() { os.RemoveAll(dir) })
-		filename := filepath.Join(dir, "server_config.db")
+		filename := filepath.Join(t.TempDir(), "server_config.db")
 		writer, err := NewServerConfigDAOSQLite3Impl(ctx, filename)
 		if err != nil {
 			t.Fatalf("failed to create writer dao: %v", err)
@@ -327,6 +314,63 @@ func TestOpenServerConfigDAOReadOnlyWritesNothing(t *testing.T) {
 		}
 		if !bytes.Equal(before, after) {
 			t.Fatal("読み取り専用の口で開いたあと、DB の中身が変わった")
+		}
+	})
+}
+
+// TestAddServerConfigReleasesConnectionAndIsAtomic は、AddServerConfig が始めたトランザクションを確定して接続を返すこと、
+// 途中で失敗したら1行も残さないことを固定する。以前はトランザクションを始めたまま使わず、確定も取り消しもせずに戻っていた。
+// その接続は DAO を閉じても残ってファイルを掴み続け（Windows では消せない）、途中で失敗すると書きかけの行が残った。
+// 新規のホームの初回起動（既定のサーバ設定を書く）で毎回通る経路。
+func TestAddServerConfigReleasesConnectionAndIsAtomic(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("書き終えたら接続を返す", func(t *testing.T) {
+		dao, err := NewServerConfigDAOSQLite3Impl(ctx, filepath.Join(t.TempDir(), "server_config.db"))
+		if err != nil {
+			t.Fatalf("failed to create dao: %v", err)
+		}
+		defer dao.Close(ctx)
+		if _, err := dao.AddServerConfig(ctx, makeTestServerConfig("test-device")); err != nil {
+			t.Fatalf("AddServerConfig failed: %v", err)
+		}
+		if inUse := dao.(*serverConfigDAOSQLite3Impl).db.Stats().InUse; inUse != 0 {
+			t.Fatalf("AddServerConfig のあと、使用中の接続が %d 本残っている（トランザクションを確定していない）", inUse)
+		}
+		got, err := dao.GetServerConfig(ctx, "test-device")
+		if err != nil || got == nil || got.Address != ":9999" {
+			t.Fatalf("書いた設定を読めない: %v", err)
+		}
+	})
+
+	t.Run("途中で失敗したら1行も残さない", func(t *testing.T) {
+		dao, err := NewServerConfigDAOSQLite3Impl(ctx, filepath.Join(t.TempDir(), "server_config.db"))
+		if err != nil {
+			t.Fatalf("failed to create dao: %v", err)
+		}
+		defer dao.Close(ctx)
+		db := dao.(*serverConfigDAOSQLite3Impl).db
+		// 6行目の INSERT を失敗させる（項目を書く順は map の反復順で決まらないので、何行目かで止める）
+		if _, err := db.ExecContext(ctx, `
+CREATE TRIGGER FAIL_ON_SIXTH_ROW BEFORE INSERT ON SERVER_CONFIG
+WHEN (SELECT COUNT(*) FROM SERVER_CONFIG WHERE DEVICE = NEW.DEVICE) >= 5
+BEGIN
+  SELECT RAISE(ABORT, 'simulated failure');
+END;`); err != nil {
+			t.Fatalf("failed to create trigger: %v", err)
+		}
+		if _, err := dao.AddServerConfig(ctx, makeTestServerConfig("test-device")); err == nil {
+			t.Fatal("6行目で失敗するはずの AddServerConfig が成功した")
+		}
+		rows := 0
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM SERVER_CONFIG WHERE DEVICE = 'test-device'`).Scan(&rows); err != nil {
+			t.Fatalf("failed to count rows: %v", err)
+		}
+		if rows != 0 {
+			t.Fatalf("失敗した AddServerConfig の書きかけが %d 行残った", rows)
+		}
+		if inUse := db.Stats().InUse; inUse != 0 {
+			t.Fatalf("失敗した AddServerConfig のあと、使用中の接続が %d 本残っている", inUse)
 		}
 	})
 }

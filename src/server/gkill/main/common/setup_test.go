@@ -403,12 +403,7 @@ func TestWaitLocalServerReturnsEndpointFromServerConfigDB(t *testing.T) {
 	defer server.Close()
 	port := server.URL[strings.LastIndex(server.URL, ":")+1:]
 
-	// AddServerConfig は始めたトランザクションを閉じずに戻り、接続がファイルを掴んだまま残るので、後始末は best-effort にする
-	configDir, err := os.MkdirTemp("", "setup_wait_test_*")
-	if err != nil {
-		t.Fatalf("failed to create temp dir: %v", err)
-	}
-	t.Cleanup(func() { os.RemoveAll(configDir) })
+	configDir := t.TempDir()
 	filename := filepath.Join(configDir, migration.ServerConfigDBName)
 	writer, err := server_config.NewServerConfigDAOSQLite3Impl(ctx, filename)
 	if err != nil {
