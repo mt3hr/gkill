@@ -37,6 +37,18 @@ type FindKyouContext struct {
 	// phaseTimer は FindKyous の段ごとの所要時間（find_kyous_stat.go）。
 	// テストが FindKyouContext を直に組むときは nil のままでよい（Mark は nil で何もしない）。
 	phaseTimer *SearchPhaseTimer
+
+	// gpsLogsForMapFilter は、地図条件の判定に使う GPS の点を本検索と並行に読んだ結果が1つだけ届く
+	// （startGPSLogLoadForMapFilter）。nil なら filterLocationKyous がその場で読む
+	// （地図条件が無い検索・テストが FindKyouContext を直に組む経路）。
+	gpsLogsForMapFilter <-chan gpsLogLoadResult
+}
+
+// gpsLogLoadResult は地図条件の GPS の読み込み結果（並び替える前）。
+type gpsLogLoadResult struct {
+	logs    []reps.GPSLog
+	err     error
+	elapsed time.Duration
 }
 
 // isLatestData はキャッシュが無効か、IDのデータが最新かを判定する

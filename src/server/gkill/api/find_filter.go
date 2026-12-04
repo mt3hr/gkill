@@ -86,6 +86,9 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish getRepositories")
 
+	// 地図条件の GPS の点は検索結果に依らないので、ここから本検索と並行に読む（filterLocationKyous が受け取る）
+	startGPSLogLoadForMapFilter(ctx, findKyouContext)
+
 	// フィルタ
 	gkillErr, err = f.selectMatchRepsFromQuery(ctx, findKyouContext)
 	if err != nil {
@@ -1795,16 +1798,81 @@ func (f *FindFilter) findTimeIs(ctx context.Context, findCtx *FindKyouContext) (
 	return nil, nil
 }
 
+// mapFilterGPSWindow は地図条件の判定で GPS の点を読む窓を決める。isAllDays なら全日を読む。
+//   - 開始だけ: 開始日の 0:00:00 から 23:59:59 まで
+//   - 開始と終了: 開始から、終了日の 23:59:59 まで
+//   - それ以外（終了だけを含む）: 全日
+func mapFilterGPSWindow(query *find.FindQuery) (startTime *time.Time, endTime *time.Time, isAllDays bool) {
+	start := query.CalendarStartTime
+	end := query.CalendarEndTime
+	switch {
+	case start != nil && end == nil:
+		s := time.Time(*start)
+		e := time.Time(*start).Add(time.Hour*23 + time.Minute*59 + time.Second*59)
+		return &s, &e, false
+	case start != nil && end != nil:
+		s := time.Time(*start)
+		e := time.Time(*end).Add(time.Hour*23 + time.Minute*59 + time.Second*59)
+		return &s, &e, false
+	default:
+		return nil, nil, true
+	}
+}
+
+// loadGPSLogsForMapFilter は地図条件の判定に使う GPS の点を、全 GPS rep から読む（並び替える前）。
+func loadGPSLogsForMapFilter(ctx context.Context, gpsLogReps []reps.GPSLogRepository, query *find.FindQuery) ([]reps.GPSLog, error) {
+	startTime, endTime, isAllDays := mapFilterGPSWindow(query)
+	return collectFromRepos(gpsLogReps, func(rep reps.GPSLogRepository) ([]reps.GPSLog, error) {
+		if isAllDays {
+			return rep.GetAllGPSLogs(ctx)
+		}
+		return rep.GetGPSLogs(ctx, startTime, endTime)
+	})
+}
+
+// startGPSLogLoadForMapFilter は、地図条件（半径が正）があれば GPS の点の読み込みを goroutine で始める。
+//
+// 以前は本検索・後段の絞り込みが終わってから直列に読んでいた。GPS の点は検索結果に依らず、
+// 読む窓も同じ ParsedFindQuery から同じ規則（mapFilterGPSWindow）で決まるので、先に読み始めても点の集合は同じ。
+// 期間の無い地図条件は GPX を全部読むので、本検索の裏に隠せるかどうかで時間が大きく変わる。
+//
+// 結果はバッファ1のチャネルに1つだけ置く。検索が途中のエラーで戻って誰も受け取らなくても goroutine は詰まらない。
+func startGPSLogLoadForMapFilter(ctx context.Context, findCtx *FindKyouContext) {
+	query := findCtx.ParsedFindQuery
+	if query == nil || !query.HasMapFilter() || *query.MapRadius <= 0 || findCtx.Repositories == nil {
+		return
+	}
+	gpsLogReps := []reps.GPSLogRepository(findCtx.Repositories.GPSLogReps)
+	resultCh := make(chan gpsLogLoadResult, 1)
+	go func() {
+		started := time.Now()
+		logs, err := loadGPSLogsForMapFilter(ctx, gpsLogReps, query)
+		resultCh <- gpsLogLoadResult{logs: logs, err: err, elapsed: time.Since(started)}
+	}()
+	findCtx.gpsLogsForMapFilter = resultCh
+}
+
+// receiveGPSLogsForMapFilter は地図条件の GPS の点を返す。startGPSLogLoadForMapFilter が読み始めていれば
+// その結果を待って受け取り、読み始めていなければ（FindKyouContext を直に組むテストなど）ここで読む。
+// 待った時間は段 gps_wait、裏で読むのにかかった時間は gps_load として計測の行に載せる。
+func receiveGPSLogsForMapFilter(ctx context.Context, findCtx *FindKyouContext) ([]reps.GPSLog, error) {
+	if findCtx.gpsLogsForMapFilter == nil {
+		return loadGPSLogsForMapFilter(ctx, []reps.GPSLogRepository(findCtx.Repositories.GPSLogReps), findCtx.ParsedFindQuery)
+	}
+	findCtx.phaseTimer.Mark("post_filters")
+	result := <-findCtx.gpsLogsForMapFilter
+	findCtx.gpsLogsForMapFilter = nil
+	findCtx.phaseTimer.Mark("gps_wait")
+	findCtx.phaseTimer.Record("gps_load", result.elapsed)
+	return result.logs, result.err
+}
+
 func (f *FindFilter) filterLocationKyous(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
 	if !findCtx.ParsedFindQuery.HasMapFilter() {
 		return nil, nil
 	}
 
 	matchKyous := map[string][]reps.Kyou{}
-
-	// 開始日を取得
-	startTime := findCtx.ParsedFindQuery.CalendarStartTime
-	endTime := findCtx.ParsedFindQuery.CalendarEndTime
 
 	// radius, latitude, longitudeを取得
 	// 半径が未指定(0以下)の場合は絞り込まずに素通しする。
@@ -1816,28 +1884,8 @@ func (f *FindFilter) filterLocationKyous(ctx context.Context, findCtx *FindKyouC
 	latitude := *findCtx.ParsedFindQuery.MapLatitude
 	longitude := *findCtx.ParsedFindQuery.MapLongitude
 
-	// 日付のnil解決 もしくは全部の日付
-	isAllDays := false
-	if startTime != nil && endTime == nil {
-		s := time.Time(*startTime)
-		e := time.Time(*startTime).Add(time.Hour*23 + time.Minute*59 + time.Second*59)
-		startTime = &s
-		endTime = &e
-	} else if startTime != nil && endTime != nil {
-		s := time.Time(*startTime)
-		e := time.Time(*endTime).Add(time.Hour*23 + time.Minute*59 + time.Second*59)
-		startTime = &s
-		endTime = &e
-	} else {
-		isAllDays = true
-	}
-	// GPSLogを取得する
-	matchGPSLogs, err := collectFromRepos([]reps.GPSLogRepository(findCtx.Repositories.GPSLogReps), func(rep reps.GPSLogRepository) ([]reps.GPSLog, error) {
-		if isAllDays {
-			return rep.GetAllGPSLogs(ctx)
-		}
-		return rep.GetGPSLogs(ctx, startTime, endTime)
-	})
+	// GPSLogを取得する（本検索と並行に読み始めていれば、その結果を受け取る）
+	matchGPSLogs, err := receiveGPSLogsForMapFilter(ctx, findCtx)
 	if err != nil {
 		return nil, fmt.Errorf("error at filter gpslogs: %w", err)
 	}

@@ -55,6 +55,21 @@ func (t *SearchPhaseTimer) Mark(name string) {
 	t.phases = append(t.phases, searchPhase{name: name, elapsed: elapsed})
 }
 
+// Record は段の区切り（Mark）とは別に、裏で並行に走った処理の時間を1つの項目として記録します。
+// Mark の起点は動かしません。同じ名前は足し合わせます。
+func (t *SearchPhaseTimer) Record(name string, elapsed time.Duration) {
+	if t == nil {
+		return
+	}
+	for i := range t.phases {
+		if t.phases[i].name == name {
+			t.phases[i].elapsed += elapsed
+			return
+		}
+	}
+	t.phases = append(t.phases, searchPhase{name: name, elapsed: elapsed})
+}
+
 // Elapsed は測り始めてからの時間です。
 func (t *SearchPhaseTimer) Elapsed() time.Duration {
 	if t == nil {
