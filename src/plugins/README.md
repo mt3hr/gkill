@@ -404,7 +404,7 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
   "data_type": "xxx_data_type",
   "rep_name": "表示名",
   "executable": "gkill_plugin_xxx",
-  "min_gkill_version": "1.1.11"
+  "min_gkill_version": "1.1.12"
 }
 ```
 

@@ -50,12 +50,12 @@ $GKILL_HOME/plugins/admin/gkill_plugin_claudeai/
 {
   "protocol_version": "1",
   "name": "gkill_plugin_claudeai",
-  "version": "1.2.0",
+  "version": "1.1.12",
   "description": "Claude.ai のチャット履歴をgkillタイムラインに表示する。エクスポートした ZIP を解凍せずにデータソースのフォルダへ置いて使用。",
   "data_type": "claude_conversation",
   "rep_name": "Claude.ai",
   "executable": "gkill_plugin_claudeai",
-  "min_gkill_version": "1.1.11"
+  "min_gkill_version": "1.1.12"
 }
 ```
 

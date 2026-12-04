@@ -1,7 +1,7 @@
 {
   "protocol_version": "1",
   "name": "gkill_plugin_healthconnect",
-  "version": "1.0.0",
+  "version": "1.1.12",
   "description": "Android ヘルスコネクトの書き出し（ZIP の中の health_connect_export.db）を読み、歩数・距離・消費カロリー・心拍数・睡眠などを日別の数値記録に、睡眠と運動を時間帯の記録に、体重・体脂肪率・血圧を測定ごとの数値記録にして gkill のタイムラインに表示する。複数のアプリが同じ時間帯に書いた値は、ヘルスコネクトの優先順位で1つだけ採る。ZIP を展開せずそのまま置き、設定画面でそのフォルダを指定して使用。",
   "data_type": "kc",
   "rep_name": "HealthConnect",
