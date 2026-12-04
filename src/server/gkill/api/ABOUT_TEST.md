@@ -17,6 +17,8 @@ Go `testing` パッケージ
 | `find_filter_test.go` | 検索フィルタのテスト（最新版への差し替え、リネーム済みタグの除外、並行取得のエラー回収、曜日フィルタの nil ガード） |
 | `find_filter_helpers_test.go` | 複数リポジトリからの収集ヘルパ。1つが失敗しても他のエラーを取りこぼさず `errors.Join` で束ねること |
 | `find_filter_location_test.go` | 地図検索（同一座標での NaN 回避、区間の端点、`map_radius <= 0` の素通し、3値そろわないときの不成立） |
+| `find_filter_location_parallel_test.go` | 地図条件の GPS を本検索と並行に読むこと（ADR-0117）。GPS の rep と本検索の rep が互いの合図を待ち合うスタブで決定的に見る（直列なら期限で落ちる）。読み込みを始めるのは半径が正のときだけ、読む窓の規則（開始だけ・開始と終了・それ以外は全日） |
+| `find_filter_text_id_calendar_test.go` | 付随テキストの ID 引き直しに利用者の期間を写すこと（ADR-0117）。`PeriodOfTime` は写さず ForMi・playing_time では何も写さないこと、除外語 (B) にも写すこと、写しても結果が変わらないこと（期間を無視するスタブと秒切り捨てで期間を掛けるスタブを比べる。秒未満の境界・射影の複数版・削除済み） |
 | `find_filter_mi_test.go` | Mi 抽出（チェック状態が空文字・未知値のときの既定、`_create` へのフォールバック、同着のタイブレーク） |
 | `find_filter_sort_trim_test.go` | 並べ替えと重複排除。同一IDでも版・データ型・関連日時が違えば別entryとして扱うこと |
 | `find_filter_tags_test.go` | タグ絞り込みの意味論（AND/OR、存在しないタグ名、大小無視、「タグなし」の扱い、空指定） |

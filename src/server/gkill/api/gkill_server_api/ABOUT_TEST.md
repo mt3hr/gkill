@@ -49,6 +49,8 @@ Go `testing` パッケージ
 | `handle_get_kyous_mcp_v2_test.go` | get_kyous_mcp v2 の回帰（複合カーソルのラウンドトリップと受理・拒否、count_only / group_by、データ型・数値・作成/更新アプリのリクエストレベルフィルタ、未知値の警告、残件数の意味論）。プラグインIDは任意文字列なので「ID側に `::` が含まれる」ケースを必ず含める。付随 TimeIs から削除済みを落とすこと（`livePlayingTimeIsCandidates`）と、「その瞬間に走っていたか」の判定が `playing_time` の SQL と同じ意味であること（`timeIsCoversMoment`）、tag / text / notification が実体IDを運ぶこと |
 | `handle_get_kyous_mcp_data_types_prune_test.go` | data_types による rep の刈り込みで返る記録が変わらないこと（刈り込みの有無で、キャッシュ ON/OFF・語・除外語ごとに順序込みで一致）と、`query.ids` があるときは刈り込まず実在する ID を「一致なし」と警告しないこと（ADR-0116） |
 | `handle_get_rep_infos_mcp_test.go` | `/api/get_rep_infos_mcp` の回帰。rep_types の正準語彙が API から取れること、付随データ rep の列挙、索引の鮮度 `indexed_at` が載ること、セッション必須であること |
+| `get_kyous_text_id_calendar_test.go` | 付随テキストに当たった記録の ID 引き直しが利用者の期間を守ること（ADR-0117。キャッシュON/OFF）。期間内の kmemo と Mi は出て期間外は出ない、期間なしなら全部出る、本文の除外語で消える |
+| `get_kyous_map_filter_test.go` | 地図条件（`map_latitude` / `map_longitude` / `map_radius`）の結果を実際の GPX フォルダの rep で固定する（キャッシュON/OFF）。期間あり・開始だけ・期間なし（GPX を全部読む）で同じ記録が残り、半径0は素通し。GPS を本検索と並行に読む変更（ADR-0117）で結果が変わらないことの基準 |
 | `get_kyous_period_of_time_test.go` | 時間帯フィルタの狭い窓（09:00〜10:00）。秒オブデイ表現（MCP契約）と epoch 表現（Web契約）が同じ結果になること、SQL 経路と Go 経路（`--cache_in_memory` の ON/OFF）で結果が一致すること |
 | `response_status_test.go` | エラーコード別 HTTP ステータス（`message.HTTPStatusOf`）が実応答に出ることの end-to-end 確認。401/403/400/409、成功時は 200 のまま、panic は 500+gzip、認証本文の過大は 413・読み取り失敗は 500 で、いずれも JSON 本文が返ること |
 | `broken_rep_warning_test.go` | 読み込めない書き込み先以外の rep があるとき、Web検索は既存の警告メッセージ、MCP検索は `warnings` を返し、利用可能な rep の結果は維持すること。MCPの通常・`count_only`・`group_by` の全経路で警告が消えず、`partial` は警告と独立して false のままであること |
