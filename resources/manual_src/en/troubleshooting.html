@@ -106,6 +106,15 @@
     <li>When you update from one of versions 1.1.7 to 1.1.9 and <code>/sdcard/gkill</code> already has contents (for example, old data left by version 1.1.6 or earlier), the app starts with that data instead of the records it kept inside the app. The records inside the app are not deleted: quit the app, rename <code>/sdcard/gkill</code> (to set it aside) and start the app again; the records inside the app are then copied to <code>/sdcard/gkill</code> and used.</li>
   </ul>
 
+  <h2>When gkill does not start after an update</h2>
+  <p>After updating to a new version, gkill does not start until your records have been migrated. Your records have not been lost.</p>
+  <ul>
+    <li>If it says the migration has not been done, stop the server, run the command shown (<code>gkill_server --gkill_home_dir "…" migrate</code>), and start it again. Before migrating, it copies your settings data to <code>gkill/backups</code>.</li>
+    <li><code>gkill.exe</code> migrates automatically when it starts. If the migration fails, the reason is shown in a small window. If it says the server is running, stop the <code>gkill_server</code> that uses the same data and start again.</li>
+    <li>If it says the data version is newer than this gkill, you are opening data migrated by a newer version with an older one. Use the newer version of gkill.</li>
+    <li>To go back to the state before the migration, stop gkill, copy the files in <code>gkill/backups</code> back to <code>gkill/configs</code>, and start the older version of gkill.</li>
+  </ul>
+
   <h2>Related documents</h2>
   <ul>
     <li><a href="getting-started.html">Getting Started (initial setup guide)</a></li>

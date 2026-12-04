@@ -100,6 +100,19 @@
 
   <p>Après la connexion, l'écran par défaut (la Vue du journal de vie dans la configuration initiale) s'affiche. Configurez les paramètres de base, comme la langue ou le thème sombre, dans l'écran des paramètres.</p>
 
+  <h2>Mettre à jour vers une nouvelle version</h2>
+  <p>Une nouvelle version de gkill commence par convertir vos enregistrements dans la forme qu'elle utilise (migration), puis démarre. Avant la migration, elle copie les données de réglages dans <code>gkill/backups</code> de votre dossier personnel. Une fois migrées, les données ne peuvent plus être ouvertes par une version antérieure de gkill.</p>
+  <table>
+    <tr><th>Votre usage</th><th>Comment mettre à jour</th></tr>
+    <tr><td>Programme d'installation Windows</td><td>Lancez le nouveau <code>gkill_setup_…exe</code> et choisissez « Mettre à jour vers la version … ». La migration se fait automatiquement</td></tr>
+    <tr><td><code>gkill.exe</code> sous Windows</td><td>Remplacez-le par le nouveau <code>gkill.exe</code> et lancez-le. Il migre automatiquement au démarrage</td></tr>
+    <tr><td>Android</td><td>Installez le nouvel APK et lancez l'application. Elle migre automatiquement au démarrage</td></tr>
+    <tr><td><code>gkill_server</code></td><td>Arrêtez le serveur, exécutez <code>gkill_server migrate</code> avec la nouvelle version, puis démarrez-le</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Astuce :</strong> <code>gkill_server migrate --dry_run</code> affiche seulement ce que ferait la migration, sans rien modifier. Si gkill ne démarre pas après une mise à jour, voir « Quand gkill ne démarre pas après une mise à jour » dans <a href="troubleshooting.html">Quand une erreur s'affiche</a>.
+  </div>
+
   <h2>Liste des écrans</h2>
   <table>
     <tr>

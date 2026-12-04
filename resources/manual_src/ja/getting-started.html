@@ -100,6 +100,19 @@
 
   <p>ログイン後、デフォルト画面（初期設定ではライフログビュー）が表示されます。設定画面で言語やダークテーマなどの基本設定を行ってください。</p>
 
+  <h2>新しい版へ更新するとき</h2>
+  <p>新しい版の gkill は、記録データの形をその版に合わせてから（移行してから）動きます。移行の前に、設定のデータをホームフォルダの <code>gkill/backups</code> へ写します。移行が済んだデータは、古い版の gkill では開けなくなります。</p>
+  <table>
+    <tr><th>使い方</th><th>更新のしかた</th></tr>
+    <tr><td>Windows のインストーラー</td><td>新しい <code>gkill_setup_…exe</code> を実行して「版 … へ更新する」を選びます。移行も自動で行われます</td></tr>
+    <tr><td>Windows の <code>gkill.exe</code></td><td>新しい <code>gkill.exe</code> に置き換えて起動します。起動するときに自動で移行します</td></tr>
+    <tr><td>Android</td><td>新しい APK をインストールして起動します。起動するときに自動で移行します</td></tr>
+    <tr><td><code>gkill_server</code></td><td>サーバを止めてから、新しい版で <code>gkill_server migrate</code> を実行し、そのあと起動します</td></tr>
+  </table>
+  <div class="tip">
+    <strong>ヒント:</strong> <code>gkill_server migrate --dry_run</code> を実行すると、何も書き換えずに移行の内容だけを表示します。更新したあとに起動しないときは、<a href="troubleshooting.html">エラーが出たとき</a>の「更新したあとに起動しないとき」を見てください。
+  </div>
+
   <h2>画面一覧</h2>
   <table>
     <tr>

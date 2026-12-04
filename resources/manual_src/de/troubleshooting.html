@@ -106,6 +106,15 @@
     <li>Aktualisieren Sie von einer der Versionen 1.1.7 bis 1.1.9 und enthält <code>/sdcard/gkill</code> bereits Daten (etwa alte Daten aus Version 1.1.6 oder älter), startet die App mit diesen Daten statt mit den Einträgen, die sie in der App abgelegt hatte. Diese Einträge sind nicht gelöscht: Beenden Sie die App, benennen Sie <code>/sdcard/gkill</code> um (um es beiseitezulegen) und starten Sie die App erneut; die Einträge aus der App werden dann nach <code>/sdcard/gkill</code> kopiert und verwendet.</li>
   </ul>
 
+  <h2>Wenn gkill nach einer Aktualisierung nicht startet</h2>
+  <p>Nach der Aktualisierung auf eine neue Version startet gkill erst, wenn Ihre Aufzeichnungen migriert sind. Ihre Aufzeichnungen sind nicht verloren.</p>
+  <ul>
+    <li>Wird gemeldet, dass die Migration noch nicht erfolgt ist, halten Sie den Server an, führen Sie den angezeigten Befehl (<code>gkill_server --gkill_home_dir "…" migrate</code>) aus und starten Sie erneut. Vor der Migration werden die Einstellungsdaten nach <code>gkill/backups</code> kopiert.</li>
+    <li><code>gkill.exe</code> migriert beim Start automatisch. Schlägt die Migration fehl, wird der Grund in einem kleinen Fenster angezeigt. Wird gemeldet, dass der Server läuft, halten Sie den <code>gkill_server</code> an, der dieselben Daten verwendet, und starten Sie erneut.</li>
+    <li>Wird gemeldet, dass die Datenversion neuer als dieses gkill ist, öffnen Sie mit einer älteren Version Daten, die eine neuere Version migriert hat. Verwenden Sie die neuere Version von gkill.</li>
+    <li>Um zum Zustand vor der Migration zurückzukehren, halten Sie gkill an, kopieren Sie die Dateien aus <code>gkill/backups</code> zurück nach <code>gkill/configs</code> und starten Sie die ältere Version von gkill.</li>
+  </ul>
+
   <h2>Verwandte Dokumente</h2>
   <ul>
     <li><a href="getting-started.html">Erste Schritte (Anleitung zur Ersteinrichtung)</a></li>

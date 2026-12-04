@@ -100,6 +100,19 @@
 
   <p>登录后，将显示默认页面（默认为生活日志视图）。请在设置页面中配置语言和暗色主题等基本设置。</p>
 
+  <h2>更新到新版本时</h2>
+  <p>新版本的 gkill 会先把记录数据转换为该版本使用的形式（迁移），然后再运行。迁移之前，会把设置数据复制到主文件夹中的 <code>gkill/backups</code>。迁移完成后，旧版本的 gkill 将无法再打开这些数据。</p>
+  <table>
+    <tr><th>使用方式</th><th>更新方法</th></tr>
+    <tr><td>Windows 安装程序</td><td>运行新的 <code>gkill_setup_…exe</code> 并选择"更新到版本 …"。迁移也会自动进行</td></tr>
+    <tr><td>Windows 的 <code>gkill.exe</code></td><td>替换为新的 <code>gkill.exe</code> 后启动。启动时会自动迁移</td></tr>
+    <tr><td>Android</td><td>安装新的 APK 后启动。启动时会自动迁移</td></tr>
+    <tr><td><code>gkill_server</code></td><td>先停止服务器，用新版本运行 <code>gkill_server migrate</code>，然后再启动</td></tr>
+  </table>
+  <div class="tip">
+    <strong>提示：</strong> 运行 <code>gkill_server migrate --dry_run</code> 只会显示迁移的内容，不会改写任何数据。更新后无法启动时，请参阅<a href="troubleshooting.html">出现错误时</a>中的"更新后无法启动时"。
+  </div>
+
   <h2>页面一览</h2>
   <table>
     <tr>

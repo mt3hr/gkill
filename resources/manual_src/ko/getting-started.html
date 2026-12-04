@@ -100,6 +100,19 @@
 
   <p>로그인 후, 기본 화면(초기 설정에서는 라이프로그 뷰)이 표시됩니다. 설정 화면에서 언어 및 다크 테마 등 기본 설정을 구성하세요.</p>
 
+  <h2>새 버전으로 업데이트할 때</h2>
+  <p>새 버전의 gkill 은 기록 데이터의 형태를 그 버전에 맞춘 뒤(마이그레이션한 뒤) 동작합니다. 마이그레이션 전에 설정 데이터를 홈 폴더의 <code>gkill/backups</code> 에 복사합니다. 마이그레이션이 끝난 데이터는 이전 버전의 gkill 로는 열 수 없게 됩니다.</p>
+  <table>
+    <tr><th>사용 방식</th><th>업데이트 방법</th></tr>
+    <tr><td>Windows 설치 프로그램</td><td>새 <code>gkill_setup_…exe</code> 를 실행하고 "버전 …(으)로 업데이트"를 선택합니다. 마이그레이션도 자동으로 진행됩니다</td></tr>
+    <tr><td>Windows 의 <code>gkill.exe</code></td><td>새 <code>gkill.exe</code> 로 바꾼 뒤 실행합니다. 실행할 때 자동으로 마이그레이션합니다</td></tr>
+    <tr><td>Android</td><td>새 APK 를 설치하고 실행합니다. 실행할 때 자동으로 마이그레이션합니다</td></tr>
+    <tr><td><code>gkill_server</code></td><td>서버를 멈춘 뒤 새 버전으로 <code>gkill_server migrate</code> 를 실행하고, 그다음 서버를 시작합니다</td></tr>
+  </table>
+  <div class="tip">
+    <strong>팁:</strong> <code>gkill_server migrate --dry_run</code> 을 실행하면 아무것도 바꾸지 않고 마이그레이션 내용만 표시합니다. 업데이트 후 시작되지 않을 때는 <a href="troubleshooting.html">오류가 표시될 때</a>의 "업데이트 후 시작되지 않을 때"를 확인해 주세요.
+  </div>
+
   <h2>화면 목록</h2>
   <table>
     <tr>

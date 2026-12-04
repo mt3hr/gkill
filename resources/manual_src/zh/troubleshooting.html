@@ -106,6 +106,15 @@
     <li>从 1.1.7～1.1.9 中的某个版本更新时，如果 <code>/sdcard/gkill</code> 中已有内容（例如残留着 1.1.6 及以前版本的旧数据），应用会使用那里的数据启动，而不使用保存在应用内部的记录。应用内部的记录并没有被删除：退出应用，将 <code>/sdcard/gkill</code> 改名（移开）后重新启动，应用内部的记录就会被复制到 <code>/sdcard/gkill</code> 并被使用。</li>
   </ul>
 
+  <h2>更新后无法启动时</h2>
+  <p>更新到新版本后，如果记录数据尚未完成迁移，gkill 不会启动。记录并没有丢失。</p>
+  <ul>
+    <li>显示"迁移尚未完成"时，请在停止服务器的状态下运行显示的命令（<code>gkill_server --gkill_home_dir "…" migrate</code>），然后重新启动。迁移之前，会把设置数据复制到 <code>gkill/backups</code>。</li>
+    <li><code>gkill.exe</code> 在启动时会自动迁移。迁移失败时，原因会显示在一个小窗口中。显示"服务器正在运行"时，请先停止使用同一数据的 <code>gkill_server</code>，然后重新启动。</li>
+    <li>显示"数据版本比此 gkill 新"时，说明正在用旧版本打开由新版本迁移过的数据。请使用新版本的 gkill。</li>
+    <li>想恢复到迁移之前的状态时，请停止 gkill，把 <code>gkill/backups</code> 中的副本写回 <code>gkill/configs</code>，然后用旧版本的 gkill 启动。</li>
+  </ul>
+
   <h2>相关文档</h2>
   <ul>
     <li><a href="getting-started.html">入门（初次设置指南）</a></li>

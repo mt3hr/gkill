@@ -100,6 +100,19 @@
 
   <p>Nach der Anmeldung wird der Standardbildschirm angezeigt (standardmäßig die Lebensprotokoll-Ansicht). Konfigurieren Sie im Einstellungsbildschirm grundlegende Einstellungen wie Sprache und dunkles Design.</p>
 
+  <h2>Auf eine neue Version aktualisieren</h2>
+  <p>Eine neue Version von gkill bringt Ihre Aufzeichnungen zuerst in die Form, die diese Version verwendet (Migration), und startet dann. Vor der Migration werden die Einstellungsdaten nach <code>gkill/backups</code> in Ihrem Benutzerordner kopiert. Migrierte Daten lassen sich mit einer älteren Version von gkill nicht mehr öffnen.</p>
+  <table>
+    <tr><th>Ihre Nutzung</th><th>So aktualisieren Sie</th></tr>
+    <tr><td>Windows-Installationsprogramm</td><td>Führen Sie das neue <code>gkill_setup_…exe</code> aus und wählen Sie „Auf Version … aktualisieren“. Die Migration erfolgt automatisch</td></tr>
+    <tr><td><code>gkill.exe</code> unter Windows</td><td>Ersetzen Sie sie durch die neue <code>gkill.exe</code> und starten Sie sie. Beim Start wird automatisch migriert</td></tr>
+    <tr><td>Android</td><td>Installieren Sie die neue APK und starten Sie die App. Beim Start wird automatisch migriert</td></tr>
+    <tr><td><code>gkill_server</code></td><td>Halten Sie den Server an, führen Sie mit der neuen Version <code>gkill_server migrate</code> aus und starten Sie ihn danach</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Tipp:</strong> <code>gkill_server migrate --dry_run</code> zeigt nur an, was die Migration tun würde, ohne etwas zu ändern. Wenn gkill nach einer Aktualisierung nicht startet, lesen Sie „Wenn gkill nach einer Aktualisierung nicht startet“ unter <a href="troubleshooting.html">Wenn ein Fehler erscheint</a>.
+  </div>
+
   <h2>Bildschirmliste</h2>
   <table>
     <tr>

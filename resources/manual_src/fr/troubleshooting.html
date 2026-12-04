@@ -106,6 +106,15 @@
     <li>Si vous mettez à jour depuis l'une des versions 1.1.7 à 1.1.9 alors que <code>/sdcard/gkill</code> contient déjà des données (par exemple d'anciennes données de la version 1.1.6 ou antérieure), l'application démarre avec ces données au lieu des enregistrements qu'elle conservait en interne. Ces enregistrements ne sont pas supprimés : quittez l'application, renommez <code>/sdcard/gkill</code> (pour le mettre de côté) puis relancez-la ; les enregistrements internes sont alors copiés vers <code>/sdcard/gkill</code> et utilisés.</li>
   </ul>
 
+  <h2>Quand gkill ne démarre pas après une mise à jour</h2>
+  <p>Après une mise à jour vers une nouvelle version, gkill ne démarre pas tant que vos enregistrements n'ont pas été migrés. Vos enregistrements ne sont pas perdus.</p>
+  <ul>
+    <li>S'il indique que la migration n'a pas été faite, arrêtez le serveur, exécutez la commande affichée (<code>gkill_server --gkill_home_dir "…" migrate</code>), puis redémarrez. Avant la migration, les données de réglages sont copiées dans <code>gkill/backups</code>.</li>
+    <li><code>gkill.exe</code> migre automatiquement au démarrage. Si la migration échoue, la raison s'affiche dans une petite fenêtre. S'il indique que le serveur est en marche, arrêtez le <code>gkill_server</code> qui utilise les mêmes données, puis redémarrez.</li>
+    <li>S'il indique que la version des données est plus récente que ce gkill, vous ouvrez avec une version antérieure des données migrées par une version plus récente. Utilisez la version la plus récente de gkill.</li>
+    <li>Pour revenir à l'état d'avant la migration, arrêtez gkill, recopiez les fichiers de <code>gkill/backups</code> dans <code>gkill/configs</code>, puis démarrez la version antérieure de gkill.</li>
+  </ul>
+
   <h2>Documents associés</h2>
   <ul>
     <li><a href="getting-started.html">Premiers pas (guide de configuration initiale)</a></li>

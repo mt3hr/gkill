@@ -100,6 +100,19 @@
 
   <p>After login, the default screen (Life Log View by default) will be displayed. Configure basic settings such as language and dark theme in the settings screen.</p>
 
+  <h2>Updating to a new version</h2>
+  <p>A new version of gkill first converts your records to the form it uses (migration) and then runs. Before migrating, it copies your settings data to <code>gkill/backups</code> in your home folder. Once migrated, the data can no longer be opened by an older version of gkill.</p>
+  <table>
+    <tr><th>How you use gkill</th><th>How to update</th></tr>
+    <tr><td>Windows installer</td><td>Run the new <code>gkill_setup_…exe</code> and choose "Update to version …". The migration is done automatically</td></tr>
+    <tr><td>Windows <code>gkill.exe</code></td><td>Replace it with the new <code>gkill.exe</code> and start it. It migrates automatically when it starts</td></tr>
+    <tr><td>Android</td><td>Install the new APK and start the app. It migrates automatically when it starts</td></tr>
+    <tr><td><code>gkill_server</code></td><td>Stop the server, run <code>gkill_server migrate</code> with the new version, then start it</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Tip:</strong> <code>gkill_server migrate --dry_run</code> only shows what the migration would do, without changing anything. If gkill does not start after an update, see "When gkill does not start after an update" in <a href="troubleshooting.html">When an error appears</a>.
+  </div>
+
   <h2>Screen List</h2>
   <table>
     <tr>
