@@ -6,7 +6,9 @@
   "include": [
     "vite.config.*",
     "vitest.config.*",
-    "playwright.config.*"
+    "playwright.config.*",
+    // playwright.config.ts が E2E の既定の接続先を読む（composite では import 先も include に要る）
+    "src/client/__tests__/e2e/e2e-urls.ts"
   ],
   "compilerOptions": {
     "composite": true,

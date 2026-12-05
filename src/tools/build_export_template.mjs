@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 編集前に読む: documents/adr/0903-export-shell-is-a-second-vite-build.md
 //
-// vite.export.config.ts が出した dist_export/ を1枚の自己完結した HTML へ畳み、
+// vite.export.config.ts が出した build/export_shell/ を1枚の自己完結した HTML へ畳み、
 // resources/export/template.html へ書く。これがサーバ（export_html_render.go）が
 // データを差し込むガワになる。
 //
@@ -23,7 +23,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const DIST = path.join(ROOT, 'dist_export')
+const DIST = path.join(ROOT, 'build', 'export_shell')
 const OUT_DIR = path.join(ROOT, 'resources', 'export')
 const OUT_FILE = path.join(OUT_DIR, 'template.html')
 
@@ -47,12 +47,12 @@ function fail(message) {
   process.exit(1)
 }
 
-/** dist_export からの相対パスでアセットを読む。/assets/x.js も assets/x.js も受ける */
+/** build/export_shell からの相対パスでアセットを読む。/assets/x.js も assets/x.js も受ける */
 function read_asset(url_path) {
   const rel = url_path.replace(/^\/+/, '').split('?')[0].split('#')[0]
   const abs = path.join(DIST, rel)
   if (!abs.startsWith(DIST)) {
-    fail(`アセットの参照が dist_export の外を指している: ${url_path}`)
+    fail(`アセットの参照が build/export_shell の外を指している: ${url_path}`)
   }
   if (!fs.existsSync(abs)) {
     fail(`アセットが見つからない: ${url_path}`)
@@ -93,7 +93,7 @@ function inline_css_urls(css) {
 function main() {
   const entry = path.join(DIST, 'export.html')
   if (!fs.existsSync(entry)) {
-    fail(`dist_export/export.html が無い。先に npm run build_export_shell を通すこと`)
+    fail(`build/export_shell/export.html が無い。先に npm run build_export_shell を通すこと`)
   }
   let html = fs.readFileSync(entry, 'utf8')
 

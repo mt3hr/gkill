@@ -104,9 +104,9 @@ test.describe('HTML export', () => {
     // ブラウザの『ファイルにアクセスできませんでした』になる」形を取りこぼす
     // （vue-router を持ち込むとこれが起きる。vite.export.config.ts の alias が唯一の防御）。
     // 利用者の手元に落ちるのと同じファイルを、同じ開き方で開く
-    // **リポジトリの中へ書かないこと。** Playwright の出力先（test-results/）へ置くと、
+    // **リポジトリの中へ書かないこと。** Playwright の出力先（build/playwright/results/）へ置くと、
     // Vite の依存スキャナが *.html をエントリとして拾い、次回以降の E2E で
-    // 「Cannot resolve entry module test-results/…」とビルドが落ちる。
+    // 「Cannot resolve entry module build/playwright/results/…」とビルドが落ちる。
     // OS の一時領域へ出して、終わったら消す
     const saved_dir = mkdtempSync(join(tmpdir(), 'gkill-export-e2e-'))
     const saved = join(saved_dir, 'gkill_export.html')

@@ -5,7 +5,7 @@
   // 設定は tsconfig.app.json / tsconfig.node.json 側へ置くこと。
   //
   // 注意: `vue-tsc --noEmit` はこのファイルを見るため、1ファイルも検査せずに成功する。
-  //       型検査は必ず `npm run type-check`（= `vue-tsc --build`）で行うこと。
+  //       型検査は必ず `npm run type_check`（= `vue-tsc --build`）で行うこと。
   "files": [],
   "references": [
     {

@@ -60,11 +60,10 @@ gkill_server version
 | コマンド | 説明 |
 |---|---|
 | `npm run dev` | Vite開発サーバー起動（フロントエンドのみ、HMR対応）。`-- --api=<url>` で接続先gkill_serverを指定 |
-| `npm run build` | フロントエンドビルド（vue-tsc型チェック + vite build を並列実行） |
-| `npm run build-only` | 型チェックを行わず `vite build` のみ実行 |
+| `npm run build` | フロントエンドビルド（`type_check` と `build_web` を並列実行） |
+| `npm run build_web` | 型チェックを行わず `vite build` のみ実行（出力先は `build/web/`） |
 | `npm run lint` | ESLintによるコード検査・自動修正（.vue/.ts/.js対象） |
-| `npm run preview` | ビルド済みフロントエンドのプレビュー |
-| `npm run type-check` | TypeScript型チェックのみ実行 |
+| `npm run type_check` | TypeScript型チェックのみ実行（`vue-tsc --build`） |
 
 ### ビルド・インストール
 
@@ -81,25 +80,26 @@ gkill_server version
 |---|---|
 | `npm run clean_app_embed` | embed用ディレクトリをクリーン |
 | `npm run put_version_info_embed` | `version.json`（コミットハッシュ+ビルド日時+バージョン+作業ツリーの tree hash）を生成（`src/tools/put_version_info.mjs`） |
-| `npm run copy_dist_to_app_embed` | `dist/`をembedディレクトリにコピー |
+| `npm run copy_web_to_app_embed` | `build/web/`をembedディレクトリにコピー |
 | `npm run copy_i18n_to_app_embed` | `src/locales/`をembedディレクトリにコピー |
 | `npm run build_manuals` | `resources/manual_src/` の原稿から `resources/manual/`（7言語HTMLマニュアル）を生成 |
 | `npm run copy_manual_to_app_embed` | `resources/manual/`（7言語HTMLマニュアル）をembedディレクトリにコピー |
 | `npm run build_export_shell` / `npm run build_export_template` | `vite.export.config.ts` で HTML 出力用ガワをビルドし単一テンプレート（`resources/export/template.html`）へ畳む |
 | `npm run copy_export_template_to_app_embed` | `resources/export/template.html` を embed ディレクトリ（`embed/export/`）にコピー |
-| `npm run clean_dist` | `dist/`をクリーン |
-| `npm run prepare_install` | 上記を順次実行（clean_dist → clean_app_embed → version生成 → build → copy html / i18n → build_manuals → copy manual → export template ビルド・copy の4系統コピー） |
+| `npm run clean_web` | `build/web/`をクリーン |
+| `npm run clean_export_shell` | `build/export_shell/`（HTML 出力用ガワのビルド結果）をクリーン |
+| `npm run prepare_install` | 上記を順次実行（clean_web → clean_app_embed → version生成 → build → copy html / i18n → build_manuals → copy manual → export template ビルド・copy の4系統コピー） |
 
 ### リリース
 
 | コマンド | 説明 |
 |---|---|
-| `npm run release` | リリースゲート → 全プラットフォーム向けクロスコンパイル → zip 化 → サンプルデータ生成 → 成果物検証 |
+| `npm run release` | リリースゲート → フロントエンドビルド → 全プラットフォーム向けクロスコンパイル → Windows インストーラー → zip 化（`src/tools/package_release.mjs`）→ サンプルデータ生成 → 成果物検証 |
 | `npm run verify_release_gate` | リリースゲート（`src/tools/verify_release_gate.mjs`）。作業ツリーがクリーン・必須9スイートの attestation が HEAD の tree と一致・E2E の `gkill_server` も同じ tree・GitHub の CI が HEAD で success・直近 Nightly が success（48時間以内・祖先・依存未変更）を fail-closed で検査し、通れば `release/RELEASE_ATTESTATION_<version>.json` を書く。`release` の先頭で実行される（抜け道フラグ無し。詳細は `operations-guide.md` 3.3） |
 | `npm run build_x_compile` | 全ターゲットのクロスコンパイル |
-| `npm run build_go_parallel` | Go ビルドの並列実行 |
-| `npm run copy_android_release` | Android APK をリリースディレクトリへコピー |
-| `npm run prepare_gkill_sample_data` | サンプルデータ入り配布物の生成 |
+| `npm run build_go_all` | Go ビルドの並列実行（Windows・Linux・Android の各 `gkill_server` / `gkill`） |
+| `npm run copy_android_release` | Android 向け `gkill_server` を APK の `jniLibs` へ写す（`src/tools/build_mobile.mjs`。`build_android_apk` も先に行う） |
+| `npm run prepare_gkill_sample_data` | サンプルデータ入り配布物の生成（`src/tools/package_release.mjs`） |
 | `npm run clean_release_zip_src` | zip 化後の中間ディレクトリを削除 |
 | `npm run verify_release_artifacts` | リリース成果物の検証 |
 
@@ -160,9 +160,9 @@ GitHub の Code scanning アラートをローカルで再現するためのコ�
 | `npm run build_linux_amd64` | Linux x86_64（CGO_ENABLED=0） |
 | `npm run build_linux_arm64` | Linux ARM64（CGO_ENABLED=0、クロスコンパイラ不要） |
 | `npm run build_linux_arm` | Linux ARM（CGO_ENABLED=0、クロスコンパイラ不要） |
-| `npm run build_android_arm` | Android ARM（NDK環境変数必須） |
-| `npm run build_android_arm64` | Android ARM64（NDK環境変数必須） |
-| `npm run build_android_apk` | Android APKビルド（Gradle） |
+| `npm run build_android_arm` | Android ARM（NDK環境変数必須。`src/tools/build_mobile.mjs`） |
+| `npm run build_android_arm64` | Android ARM64（NDK環境変数必須。`src/tools/build_mobile.mjs`） |
+| `npm run build_android_apk` | Android APKビルド（Gradle。`src/tools/build_mobile.mjs`） |
 | `npm run build_wear_os` | Wear OSビルド（companion + watch） |
 | `npm run release` | 全プラットフォームのリリースビルド一括実行 |
 
@@ -188,7 +188,7 @@ GitHub の Code scanning アラートをローカルで再現するためのコ�
 | `gkill_server mcp --kind readwrite` | Read/Write統合MCPサーバー起動 |
 | `gkill_server mcp --kind readwrite --transport http` | 同上（HTTPモード。`MCP_TRANSPORT=http MCP_PORT=8810`） |
 
-> `npm run mcp:gkill-*` は `gkill_server mcp --kind …` の別名（`gkill_server` が PATH に要る）。`-http` 付きは
+> `npm run mcp_*`（`mcp_read` / `mcp_write` / `mcp_readwrite`）は `gkill_server mcp --kind …` の別名（`gkill_server` が PATH に要る）。`_http` 付きは
 > `--transport http` で起動し、ポートは種別の既定（Read 8808 / Write 8809 / ReadWrite 8810）か `MCP_PORT`。
 > 接続先や OAuth 発行者は下記の環境変数か `$GKILL_HOME/configs/gkill_mcp.json`（初回起動時に生成）で指定する。
 
@@ -211,11 +211,11 @@ export MCP_OAUTH_ISSUER=http://localhost:8808  # リモート時は公開URL
 
 ```mermaid
 graph TD
-    Z["1. clean_dist<br/>dist/削除"] --> A["2. clean_app_embed<br/>embed用ディレクトリ削除"]
+    Z["1. clean_web<br/>build/web/削除"] --> A["2. clean_app_embed<br/>embed用ディレクトリ削除"]
     A --> B["3. put_version_info_embed<br/>version.json生成"]
-    B --> C["4. type-check<br/>vue-tscによる型チェック"]
-    B --> D["4. build-only<br/>vite buildによるビルド"]
-    C --> E["5. copy_dist_to_app_embed<br/>dist/をembed/html/にコピー"]
+    B --> C["4. type_check<br/>vue-tscによる型チェック"]
+    B --> D["4. build_web<br/>vite buildでbuild/web/へ出力"]
+    C --> E["5. copy_web_to_app_embed<br/>build/web/をembed/html/にコピー"]
     D --> E
     E --> F["6. copy_i18n_to_app_embed<br/>locales/をembed/i18n/にコピー"]
     F --> M["7. build_manuals<br/>manual_src/からmanual/を生成"]
@@ -239,7 +239,8 @@ graph TD
 ```
 
 **注記:**
-- ステップ4の`type-check`と`build-only`は`npm-run-all2`により並列実行されます
+- ステップ4の`type_check`と`build_web`は`npm-run-all2`により並列実行されます
+- 生成物は `build/` の下へ集まります（`build/web/`・`build/export_shell/`。ほかに Playwright の `build/playwright/` とインストーラーの `build/installer/`）。どれも gitignore 済みで、丸ごと消してよい
 - `go install`でフロントエンドの成果物が`//go:embed`によりバイナリに埋め込まれます
 
 ### version.json の構造
@@ -381,7 +382,9 @@ npm run setup_gkill_develop_env
 
 1. aptパッケージのインストール: `p7zip-full`, `default-jdk`
 2. Goツールのインストール: `rsrc`（Windowsリソース埋め込み用）
-3. 環境変数チェック: `ANDROID_HOME`/`ANDROID_SDK_ROOT`の設定確認
+3. 環境変数チェック: `ANDROID_HOME`/`ANDROID_SDK_ROOT`・`NDK`の設定確認（無ければ警告だけ）
+
+実体は `src/tools/setup_gkill_develop_env.mjs` です。
 
 ## 10. トラブルシューティング
 
@@ -389,7 +392,7 @@ npm run setup_gkill_develop_env
 
 | 症状 | 原因 | 解決方法 |
 |---|---|---|
-| `vue-tsc`でメモリ不足 | Node.jsのヒープメモリ制限 | `npm run type-check`は`--max-old-space-size=8192`付きで実行されます |
+| `vue-tsc`でメモリ不足 | Node.jsのヒープメモリ制限 | `npm run type_check`は`--max-old-space-size=8192`付きで実行されます |
 | `go.mod`のエラー | モジュール定義の不整合 | `npm run go_mod`で再生成 |
 | Wear OSビルドで`gradlew not found` | ラッパーが壊れている/消えている（通常はコミット済み） | `npm run setup_wear_os_gradle`で`src/android/`から入れ直す |
 

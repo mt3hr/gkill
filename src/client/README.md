@@ -153,7 +153,7 @@ npm run build
 npm run lint
 ```
 
-ビルド結果は `dist/` に出力され、`npm run install_server` で `src/server/gkill/api/embed/html/` にコピーされる。
+ビルド結果は `build/web/` に出力され、`npm run install_server` で `src/server/gkill/api/embed/html/` にコピーされる。
 
 ## 関連ドキュメント
 

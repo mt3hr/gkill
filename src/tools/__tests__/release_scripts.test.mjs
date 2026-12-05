@@ -20,7 +20,11 @@ import {
   parse7zaListingPaths,
   requiredPluginZipEntries,
 } from '../verify_release_artifacts.mjs'
-import { listPluginSources } from '../build_windows_installer.mjs'
+import { listPluginSources, releaseArtifactNames } from '../build_windows_installer.mjs'
+import { APK_TARGETS, androidVersionCode } from '../build_mobile.mjs'
+import { apkCopyPlan, binaryZipPlan, sampleDataZipName } from '../package_release.mjs'
+import { gradlewInvocation } from '../gradle_wrapper.mjs'
+import { releaseAttestationName } from '../attestation.mjs'
 
 describe('run_test_suite: 記録の条件', () => {
   const allowed = SUITES.test_server.allowed
@@ -168,6 +172,22 @@ describe('verify_release_artifacts: 判定', () => {
     expect(certificateFingerprintLine('no certs')).toBeNull()
   })
 
+  test('package_release が作る zip・APK・サンプルデータの名前は、ゲートの記録とインストーラーの2つを除いた成果物一覧とちょうど一致する', () => {
+    const version = '1.2.3'
+    const produced = [
+      ...binaryZipPlan(version).map((entry) => entry.zip),
+      ...apkCopyPlan(version).map((entry) => entry.to),
+      sampleDataZipName(version),
+    ]
+    const others = [releaseAttestationName(version), releaseArtifactNames(version).installer, releaseArtifactNames(version).pluginsZip]
+    expect([...produced, ...others].sort()).toEqual([...expectedArtifacts(version)].sort())
+  })
+
+  test('package_release が写す APK の元は、build_mobile が release/ の下に置く場所と同じ', () => {
+    const placed = Object.values(APK_TARGETS).map((target) => target.release.replaceAll('\\', '/')).sort()
+    expect(apkCopyPlan('1.2.3').map((entry) => entry.from).sort()).toEqual(placed)
+  })
+
   test('apksigner は SDK の build-tools の最新版から探し、無ければ null', () => {
     const sdk = fs.mkdtempSync(path.join(os.tmpdir(), 'gkill-sdk-test-'))
     try {
@@ -182,5 +202,24 @@ describe('verify_release_artifacts: 判定', () => {
     } finally {
       fs.rmSync(sdk, { recursive: true, force: true })
     }
+  })
+})
+
+describe('build_mobile / gradle_wrapper: APK のビルド', () => {
+  test('versionCode は major*10000+minor*100+patch で、-dev などの接尾辞は捨てる', () => {
+    expect(androidVersionCode('1.1.12')).toBe(10112)
+    expect(androidVersionCode('1.1.12-dev')).toBe(10112)
+    expect(androidVersionCode('2.0')).toBe(20000)
+    expect(() => androidVersionCode('dev')).toThrow()
+  })
+
+  test('Gradle ラッパーは絶対パスで呼ぶ（Windows は cmd 経由の gradlew.bat。裸の名前だとカレントを探さない環境で落ちる）', () => {
+    const projectDir = path.join(os.tmpdir(), 'gkill-gradle-test')
+    const windows = gradlewInvocation(projectDir, ['assembleRelease'], 'win32', { ComSpec: 'C:\Windows\system32\cmd.exe' })
+    expect(windows.command).toBe('C:\Windows\system32\cmd.exe')
+    expect(windows.args).toEqual(['/d', '/s', '/c', path.join(projectDir, 'gradlew.bat'), 'assembleRelease'])
+    const linux = gradlewInvocation(projectDir, ['test'], 'linux', {})
+    expect(linux.command).toBe(path.join(projectDir, 'gradlew'))
+    expect(linux.args).toEqual(['test'])
   })
 })

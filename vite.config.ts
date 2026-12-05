@@ -86,6 +86,8 @@ export default defineConfig(({ command }) => {
   return {
     build: {
       minify: minify,
+      // 生成物は build/ の下へ集める（prepare_install が embed/html へ写す。追跡しない）
+      outDir: 'build/web',
     },
     plugins: [
       mdiWoff2Only(),
@@ -153,14 +155,15 @@ export default defineConfig(({ command }) => {
       }),
     ],
     server: {
-      // **E2E の成果物を監視対象から外すこと。** Playwright は実行中に test-results/ と
-      // playwright-report/ へトレース・スクリーンショット・HTML レポートを書く。
+      // **E2E の成果物を監視対象から外すこと。** Playwright は実行中に build/playwright/ へ
+      // トレース・スクリーンショット・HTML レポートを書く。
       // dev サーバの監視はこれらを拾って開いているページを再読み込みさせるので、
       // 別のワーカーが遷移中だと page.goto が net::ERR_ABORTED で落ちる。
       // しかも失敗が成果物を増やす → 再読み込みが増える → さらに失敗、と連鎖する。
       // .gitignore には入っているが、dev サーバの監視は .gitignore を見ない。
+      // build/ は生成物の置き場（Playwright の出力・ビルド結果・インストーラーの作業場）なので丸ごと外す
       watch: {
-        ignored: ['**/test-results/**', '**/playwright-report/**', '**/release/**'],
+        ignored: ['**/build/**', '**/release/**'],
       },
       // gkill_serverが配信する非SPAパスをまとめてproxyする。
       // SPAルート (/rykv, /kftl, /mi など) はvue-routerが処理するのでproxyしない

@@ -52,7 +52,7 @@ var MCPCmd = &cobra.Command{
 	RunE: runMCP,
 }
 
-// MCPSchemaBudgetCmd は `gkill_server mcp schema-budget [--update]`（旧 npm run mcp:schema-budget）。
+// MCPSchemaBudgetCmd は `gkill_server mcp schema-budget [--update]`（npm run mcp_schema_budget も同じ）。
 // tools/list のバイト量を計測し、予算ファイル（mcp/tool_schema_budget.json）と突き合わせる。
 var MCPSchemaBudgetCmd = &cobra.Command{
 	Use:           "schema-budget",

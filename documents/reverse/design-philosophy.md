@@ -161,7 +161,7 @@ VALUES (TRUE, ?, ..., datetime('now'), ...)
 ```
 Vue 3 SPA (フロントエンド)
     ↓ npm run build
-  dist/ ディレクトリ
+  build/web/ ディレクトリ
     ↓ コピー
   src/server/gkill/api/embed/html/
     ↓ //go:embed

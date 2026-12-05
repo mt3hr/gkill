@@ -1,12 +1,11 @@
 import http from 'node:http'
+import { e2e_gkill_url, e2e_vite_url } from './e2e-urls'
 
-// GKILL_E2E_BASE_URL でテスト対象サーバを上書きできる (既定: http://localhost:9999)
-const baseUrl = new URL(process.env.GKILL_E2E_BASE_URL ?? 'http://localhost:9999')
-const gkillPort = Number(baseUrl.port || 9999)
-
-// GKILL_E2E_VITE_URL でVite dev serverを上書きできる (既定: http://localhost:5173)
-const viteUrl = new URL(process.env.GKILL_E2E_VITE_URL ?? 'http://localhost:5173')
-const vitePort = Number(viteUrl.port || 5173)
+// テスト対象サーバ（GKILL_E2E_BASE_URL）と Vite dev server（GKILL_E2E_VITE_URL）。既定値は e2e-urls.ts
+const baseUrl = e2e_gkill_url
+const gkillPort = Number(baseUrl.port || 80)
+const viteUrl = e2e_vite_url
+const vitePort = Number(viteUrl.port || 80)
 
 /**
  * Check if the gkill server is reachable.

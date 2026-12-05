@@ -23,13 +23,17 @@ gkill プロジェクト用のユーティリティスクリプト。
 | `__tests__/attestation.test.mjs` | 上記のうち attestation / run_test_suite（引数許可リスト）/ verify_release_gate のテスト（`npm run test_tools`、`vitest.config.tools.ts`） |
 | `build_windows_installer.mjs` | Windows インストーラー（Inno Setup）を `build/installer/` に作る（`npm run build_windows_installer`。ADR-1004）。`--release` で `release/` へインストーラーと同梱プラグインの zip を置く（`npm run release` が使う。ADR-0904） |
 | `__tests__/windows_installer.test.mjs` | `gkill.iss` が呼ぶサブコマンドと `[Code]` の中身、プラグインの一覧の生成のテスト |
-| `__tests__/release_scripts.test.mjs` | run_test_suite の記録条件・put_version_info・verify_release_artifacts の判定関数のテスト |
+| `__tests__/release_scripts.test.mjs` | run_test_suite の記録条件・put_version_info・verify_release_artifacts の判定関数、package_release の配布名・build_mobile の versionCode・gradle_wrapper の呼び方のテスト |
 | `npm_audit_gate.mjs` | Nightly の npm audit の判定。high 以上を落とし、`npm_audit_allowlist.json` に名指しした開発用依存の advisory だけ条件付きで通す |
 | `npm_audit_allowlist.json` | 上の例外リスト（修正版の無い開発用依存の advisory だけ。GHSA ID・パッケージ名・対象範囲・理由・見直し期限） |
 | `__tests__/npm_audit_gate.test.mjs` | npm_audit_gate の出力の読み方・例外リストの検証・判定条件のテスト |
 | `__tests__/verify_docs.test.mjs` | `verify_docs.mjs` のルール判定・件数照合・用語検査のテスト |
 | `test_plugins.mjs` | `npm run test_plugins` / `npm run vet_plugins` の実体。`src/plugins/` 配下の各 Go モジュールに `go test` / `go vet` を回す |
-| `gradle_test.mjs` | `npm run test_android` / `npm run test_wear_os` の実体。Windows では `cmd /c <絶対パス>gradlew.bat`、それ以外は `./gradlew`（絶対パス）を使う |
+| `gradle_test.mjs` | `npm run test_android` / `npm run test_wear_os` の実体。gradlew は `gradle_wrapper.mjs` 経由で呼ぶ |
+| `gradle_wrapper.mjs` | gradlew を絶対パスで呼ぶ共有部品。Windows では `cmd /d /s /c <絶対パス>gradlew.bat`、それ以外は `<絶対パス>gradlew`。裸の `gradlew.bat` は `NoDefaultCurrentDirectoryInExePath` が設定された環境で見つからない |
+| `build_mobile.mjs` | Android 向け `gkill_server`（`server arm` / `server arm64`。環境変数 `NDK` と embed 済みのフロントエンドが要る）、APK への同梱（`copy_server`）、APK のビルド（`apk android` / `apk wear_companion` / `apk wear_watch`。`versionCode` は package.json の版から計算し、未署名の出力なら止める）。`npm run build_android_*` / `build_wear_os_*` / `copy_android_release` の実体 |
+| `package_release.mjs` | `release/` の zip 化（`binaries`）とサンプルデータの zip（`sample_data`）。7za を使う。作る名前は `verify_release_artifacts.mjs` の一覧と同じ（テストが突き合わせる）。`npm run release` / `prepare_gkill_sample_data` の実体 |
+| `setup_gkill_develop_env.mjs` | `npm run setup_gkill_develop_env` の実体。Ubuntu / WSL に p7zip-full・default-jdk・rsrc を入れ、Android SDK / NDK の環境変数が無ければ警告する |
 | `codeql.mjs` | `npm run codeql` の実体。CI と同じ設定で CodeQL をローカル実行し、ベースラインに無い指摘が出たら失敗する。CodeQL CLI が無ければスキップして正常終了する |
 
 ## リリースゲート（run_test_suite.mjs / attestation.mjs / verify_release_gate.mjs）
@@ -227,7 +231,7 @@ javascript-typescript / java-kotlin の記録が黙って消え、次に全言�
 
 ### ローカルは「汚れた作業ツリー」を見る
 
-CI はクリーンチェックアウトなので `dist/` も `build/` も存在しないが、ローカルの作業ツリーには全部ある。
+CI はクリーンチェックアウトなので `build/` が存在しないが、ローカルの作業ツリーには全部ある。
 CodeQL の JS/TS 解析はビルドを伴わず**そこにあるファイルを読む**ので、
 外さないと生成物由来の指摘が本物を埋めてしまう。
 
@@ -240,13 +244,15 @@ CodeQL の JS/TS 解析はビルドを伴わず**そこにあるファイルを�
 | `dist/assets/*.js`, `embed/html/assets/*.js` | 22 | Vite の minified バンドル（mermaid 等） |
 | **本物** | **5** | `src/client/classes/api/gkill-api.ts` / 旧 Node 実装の MCP ライブラリ（2026-09-20 に Go へ移行済み） |
 
+（Playwright のレポートと Vite のバンドルは、いまは `build/playwright/report/`・`build/web/assets/` に出る。どちらも `**/build/**` で外れる）
+
 2919件中2914件がノイズで、しかも `js/use-before-declaration` のような minified コードなら必ず出る規則が
 上位を占めるため、本物が埋もれて見えなくなる。
 
 除外は `.github/codeql/codeql-config.yml` の `paths-ignore` に入れてある。
 **ローカル専用の設定を作らずに共有 config へ入れるのが正しい** —— これらは CI にも存在しないので
 CI 側の意味は変わらず（実質 no-op）、設定を2箇所に分けずに済む。
-`git ls-files` で確認したとおり `dist/` `build/` 配下に追跡ファイルは1つも無い。
+`git ls-files` で確認したとおり `build/` 配下に追跡ファイルは1つも無い。
 
 なお `paths-ignore` が効くのは js-ts のようにビルドせず解析する言語だけで、
 autobuild の go / manual build の java-kotlin では無視される（config のコメントにも書いてある）。

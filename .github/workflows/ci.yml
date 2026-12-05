@@ -88,7 +88,7 @@ jobs:
         run: go test -race ./gkill/dao/...
 
   frontend:
-    name: Frontend (type-check / lint / unit)
+    name: Frontend (type_check / lint / unit)
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -106,14 +106,14 @@ jobs:
         run: npm ci
 
       - name: Type check
-        run: npm run type-check
+        run: npm run type_check
 
       # vue-tsc の型検査だけでは Vite / PWA 側の設定破損（プラグイン構成や
       # PWA マニフェスト生成など、型に現れない壊れ方）を見逃す。実ビルドを
-      # 1回通して検出する。build は run-p で type-check と二重実行になるので
-      # build-only を直接呼ぶ。
+      # 1回通して検出する。build は run-p で type_check と二重実行になるので
+      # build_web を直接呼ぶ。
       - name: Build (Vite)
-        run: npm run build-only
+        run: npm run build_web
 
       # npm run lint は --fix なのでCIでは使わない。差分を書き換えずに検査する。
       # --max-warnings 0: E2Eの固定sleep / 条件分岐（＝静かに成功するテスト）や

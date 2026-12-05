@@ -3,7 +3,7 @@ package mcp
 // tools/list のバイト量の予算（レビュー P0）。
 //
 // 予算ファイル tool_schema_budget.json は「現状の実測」で、増やすときは
-// `gkill_server mcp schema-budget --update`（npm run mcp:schema-budget -- --update）で明示的に更新する。
+// `gkill_server mcp schema-budget --update`（npm run mcp_schema_budget -- --update）で明示的に更新する。
 // 減ったときも追随させる。判定と文言の正本は tool_schema_budget.go（サブコマンドと共用）。
 
 import (

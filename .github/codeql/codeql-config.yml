@@ -26,11 +26,9 @@ paths-ignore:
   # 実測: 除外前 2919件 → 除外後 5件（2919件のうち 2812件が Gradle の
   # configuration-cache レポート、81件が Playwright レポート、22件が Vite の
   # minified バンドル。いずれも手で書いたコードではない）。
-  - dist/**
+  # build/ はルート直下の生成物の置き場（Vite の出力・Playwright の出力・インストーラーの作業場）も兼ねる
   - "**/build/**"
-  - playwright-report/**
-  - test-results/**
 
-  # embed 配下は dist/ と resources/manual/ のコピー（//go:embed 用）。
+  # embed 配下は build/web/ と resources/manual/ のコピー（//go:embed 用）。
   # 追跡しているのは PLACEHOLDER.md だけ。
   - "**/embed/**"

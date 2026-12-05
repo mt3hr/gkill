@@ -5,13 +5,14 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 // login.spec.ts など「実際にログインする」テストとも共有する（テストファイル同士は import できない）
 import { E2E_USER, E2E_PASSWORD } from './e2e-credentials'
+import { e2e_gkill_url } from './e2e-urls'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const STORAGE_STATE = path.join(__dirname, '.auth/user.json')
 
-// GKILL_E2E_BASE_URL でテスト対象サーバを上書きできる (既定: http://localhost:9999)
-const gkillUrl = new URL(process.env.GKILL_E2E_BASE_URL ?? 'http://localhost:9999')
-const gkillPort = Number(gkillUrl.port || 9999)
+// テスト対象サーバ（GKILL_E2E_BASE_URL）。既定値は e2e-urls.ts
+const gkillUrl = e2e_gkill_url
+const gkillPort = Number(gkillUrl.port || 80)
 
 /**
  * Get the password reset token from gkill_server's redirect response.

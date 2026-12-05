@@ -46,7 +46,7 @@ api/
 
 | ファイル | 役割 |
 |---------|------|
-| `embed.go` | `//go:embed embed` ディレクティブ。ビルド時にフロントエンドの dist/ をバイナリに埋め込む |
+| `embed.go` | `//go:embed embed` ディレクティブ。ビルド時にフロントエンドのビルド結果（`build/web/` を `embed/html/` へ写したもの）をバイナリに埋め込む |
 | `find_filter.go` | Kyou の検索フィルタロジック。FindQuery に基づいたデータ絞り込み |
 | `find_filter_helpers.go` | 検索フィルタのヘルパー関数群 |
 | `find_filter_data_types.go` | MCP の data_types を1件も出しえない rep を検索の前に外す（`pruneMatchRepsByDataTypes`。ADR-0116） |

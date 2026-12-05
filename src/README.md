@@ -131,10 +131,10 @@ npm run go_install
 ```
 
 ビルドフロー:
-1. `dist/` と埋め込みディレクトリをクリーン
+1. `build/web/` と埋め込みディレクトリをクリーン
 2. `version.json` 生成（コミットハッシュ + ビルド時刻 + バージョン + 作業ツリーの tree hash。`tools/put_version_info.mjs`）
 3. `vue-tsc` 型チェック + `vite build`
-4. `dist/` → `server/gkill/api/embed/html/` にコピー
+4. `build/web/` → `server/gkill/api/embed/html/` にコピー
 5. `locales/` → `server/gkill/api/embed/i18n/locales/` にコピー
 6. `build_manuals`（`resources/manual_src/` → `resources/manual/`）
 7. `resources/manual/` → `server/gkill/api/embed/manual/` にコピー

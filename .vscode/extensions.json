@@ -1,6 +1,14 @@
 {
   "recommendations": [
     "Vue.volar",
-    "dbaeumer.vscode-eslint"
+    "dbaeumer.vscode-eslint",
+    "golang.go",
+    "vitest.explorer",
+    "ms-playwright.playwright",
+    "bierner.markdown-mermaid",
+    "redhat.vscode-yaml"
+  ],
+  "unwantedRecommendations": [
+    "octref.vetur"
   ]
 }

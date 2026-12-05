@@ -13,7 +13,7 @@ import { mdiWoff2Only } from './vite.config'
  * 「出力した HTML は通信をしない」という約束を破る（VitePWA は command で分岐していないので、
  * プラグイン配列を共有している限り必ず入る）。
  *
- * ここで作るのは `dist_export/export.html` と `dist_export/assets/*`。
+ * ここで作るのは `build/export_shell/export.html` と `build/export_shell/assets/*`。
  * これを1枚の HTML へ畳むのは src/tools/build_export_template.mjs の担当で、
  * 外部参照が1つでも残っていればビルドを落とす。
  */
@@ -23,7 +23,7 @@ export default defineConfig(() => {
   return {
     build: {
       minify: minify,
-      outDir: 'dist_export',
+      outDir: 'build/export_shell',
       emptyOutDir: true,
       // **ビルド時アセット（webp 等）を全部 data URI へ畳む。**
       // 既定は 4096 バイトで、それを超えるものは別ファイルとして吐かれ、

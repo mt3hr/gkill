@@ -71,7 +71,7 @@ server/
 ### 単一バイナリ配信
 
 `api/embed.go` の `//go:embed` ディレクティブで Vue SPA をバイナリに埋め込み。
-ビルドパイプライン: `npm run build` → `dist/` を `embed/html/` にコピー → `go install`
+ビルドパイプライン: `npm run build` → `build/web/` を `embed/html/` にコピー → `go install`
 
 ## 主要依存ライブラリ
 

@@ -16,10 +16,10 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | フロントエンド ユニット | 2395 | 209 | Vitest |
 | フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1188 | 45 | Go `testing` |
-| ツール | 128 | 5 | Vitest |
+| ツール | 132 | 5 | Vitest |
 | Android | 34 | 2 | JUnit 4 |
 | Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **5,931** | **594** | |
+| **合計** | **5,935** | **594** | |
 
 数え直すコマンド:
 
@@ -64,7 +64,6 @@ npm test
 | `npm run test_client` | フロントエンド（ユニット + E2E） | 20分前後（E2Eを含むため） |
 | `npm run test_client_unit` | フロントエンド ユニットのみ | 数十秒 |
 | `npm run test_client_e2e` | フロントエンド E2E のみ（gkill_server 自動起動・停止） | 20分前後 |
-| `npm run test_e2e_server` | E2E 用 gkill_server 単体起動 (`$HOME/gkill_test`) | — |
 | `npm run test_mcp` | MCP サーバ（`src/server` で `go test ./gkill/mcp/...`） | 数秒 |
 | `npm run test_tools` | `src/tools/` のリリースゲート・attestation ランナーとリリース工程の書く側（記録条件・`version.json`・成果物検証。`vitest.config.tools.ts`。使い捨て git リポジトリを作るので git が要る） | 30秒前後 |
 | `npm run test_plugins` | 同梱プラグイン（独立 Go モジュール12個。サンプルの gkill_example を含む） | 数秒 |
@@ -116,14 +115,14 @@ npm run install_server
 # E2E テスト実行（gkill_server を自動起動・停止）
 npm run test_client_e2e
 
-# 特定ファイル（事前に gkill_server を手動起動する必要あり）
-npx playwright test src/client/__tests__/e2e/login.spec.ts
+# 特定ファイル（余剰引数は playwright へ素通し。サーバの起動・停止は自動のまま）
+npm run test_client_e2e -- src/client/__tests__/e2e/login.spec.ts
 
 # ヘッドフルモード（ブラウザ表示）
-npx playwright test --headed
+npm run test_client_e2e -- login.spec.ts --headed
 
 # デバッグモード
-npx playwright test --debug
+npm run test_client_e2e -- login.spec.ts --debug
 ```
 
 **E2E テスト環境の仕組み:**
@@ -146,17 +145,24 @@ npx playwright test --debug
 > - `npm run test_client_e2e` を単独実行する前に **`npm run install_server` が必要**です。これを省くと、以前ビルドした古いフロントエンドを試験してしまいます。
 > - `npm test` は先に `install_server` を実行するため、常に最新ビルドを試験します。
 
-> **Note:** `npx playwright test` を直接実行する場合は、事前にテスト用 gkill_server を手動で起動し、接続先を環境変数で渡す必要があります：
+> **Note:** spec の絞り込みや `--headed` / `--debug` は `npm run test_client_e2e -- <spec> --headed` のように渡せば、
+> サーバの起動・停止は自動のまま使えます（余剰引数は playwright へ素通し。絞り込みは attestation に記録されないだけ）。
+> `npx playwright test` を直接実行するのは、自分で立てたサーバに繋ぎたいときだけです。その場合は事前にテスト用 gkill_server と Vite を手動で起動します：
 > ```bash
-> # ターミナル 1: テスト用サーバ起動（:19999 で起動する）
+> # ターミナル 1: テスト用サーバ起動（:9997）
 > rm -rf ~/gkill_test && mkdir -p ~/gkill_test
-> npm run test_e2e_server
+> gkill_server --gkill_home_dir ~/gkill_test --address 127.0.0.1:9997 --disable_tls --log none
 >
-> # ターミナル 2: テスト実行
-> GKILL_E2E_BASE_URL=http://localhost:19999 npx playwright test
+> # ターミナル 2: Vite（:9996。/api の proxy 先をテスト用サーバへ）
+> npm run dev -- --api=9997 --port 9996 --strictPort
+>
+> # ターミナル 3: テスト実行
+> npx playwright test
 > ```
-> `playwright.config.ts` の `baseURL` は `process.env.GKILL_E2E_BASE_URL ?? 'http://localhost:9999'`、
-> Vite ゲートの接続先は `process.env.GKILL_E2E_VITE_URL ?? 'http://localhost:5173'` です。
+> 接続先の既定値は `src/client/__tests__/e2e/e2e-urls.ts` にあり、gkill は `http://localhost:9997`、Vite ゲートは `http://localhost:9996` です
+> （`GKILL_E2E_BASE_URL` / `GKILL_E2E_VITE_URL` で上書き）。gkill の既定ポート :9999 や Vite の既定 :5173 で動いているサーバへ
+> 向かわないよう、gkill が使っていないポートを既定にしてあります。
+> 実行結果は `build/playwright/results/`、HTML レポートは `build/playwright/report/` に出ます。
 
 ## CI
 
@@ -603,10 +609,12 @@ cd src/server/gkill/main/gkill_server && go install
 # 自動実行（推奨）— サーバ起動・クリーン・停止を自動で行う
 npm run test_client_e2e
 
-# 手動実行 — 事前に gkill_server と Vite dev server を起動してから実行
-npm run test_e2e_server  # ターミナル 1
-npm run dev              # ターミナル 2
-npx playwright test      # ターミナル 3
+# spec を絞る・画面を出す・デバッガで止める（サーバの起動・停止は自動のまま）
+npm run test_client_e2e -- kyou-export-html.spec.ts --headed
+npm run test_client_e2e -- kyou-export-html.spec.ts --debug
+
+# 手動実行 — 自分で立てたサーバに繋ぐときだけ（手順は「Playwright E2E テスト」節の Note。既定の接続先は :9997 / :9996）
+npx playwright test
 ```
 
 E2E テストは `$HOME/gkill_test` をテスト専用のホームディレクトリとして使用します。毎回クリーンな状態（admin アカウント/パスワードなし）で実行されます。
@@ -692,14 +700,14 @@ npx vitest run --reporter=verbose --no-cache
 # ブラウザの再インストール
 npx playwright install --force
 
-# gkill_server が起動しているか確認
-curl http://localhost:9999
+# 手動で立てたテスト用 gkill_server が起動しているか確認（npx playwright test を直接使うとき）
+curl http://localhost:9997
 
-# Vite dev server が起動しているか確認
-curl http://localhost:5173
+# 手動で立てた Vite dev server が起動しているか確認
+curl http://localhost:9996
 
 # API プロキシが機能しているか確認
-curl -X POST -H "Content-Type: application/json" -d '{}' http://localhost:5173/api/login
+curl -X POST -H "Content-Type: application/json" -d '{}' http://localhost:9996/api/login
 
 # テスト用ホームディレクトリを手動クリーン
 rm -rf ~/gkill_test && mkdir -p ~/gkill_test
@@ -708,7 +716,7 @@ rm -rf ~/gkill_test && mkdir -p ~/gkill_test
 npx playwright test --debug --trace on
 ```
 
-> **Note:** E2E テストの大部分は gkill_server への API 通信を必要とします。`npm run test_client_e2e` で自動起動するか、手動で `npm run test_e2e_server` を実行してください。多くのテストはサーバ未起動時にスキップしますが、HTML出力のE2Eは失敗させます。APIエラーや出力用テンプレート欠落もスキップしません。現在のソースと出力用テンプレートを含むビルドを使ってください。
+> **Note:** E2E テストの大部分は gkill_server への API 通信を必要とします。`npm run test_client_e2e` で自動起動するか、上の手順で手動起動してください。多くのテストはサーバ未起動時にスキップしますが、HTML出力のE2Eは失敗させます。APIエラーや出力用テンプレート欠落もスキップしません。現在のソースと出力用テンプレートを含むビルドを使ってください。
 
 ### Android / Wear OS テストが失敗する
 

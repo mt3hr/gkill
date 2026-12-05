@@ -1180,8 +1180,7 @@ function checkPaths() {
 const DOC_FILENAME_EXTENSIONS = ['go', 'ts', 'vue', 'mjs', 'kt']
 // 走査から外すディレクトリ（生成物・依存・IDE）
 const DOC_FILENAME_SKIP_DIRS = new Set([
-  'node_modules', '.git', 'dist', 'release', 'build', '.gradle', '.idea',
-  'test-results', 'playwright-report',
+  'node_modules', '.git', 'release', 'build', '.gradle', '.idea',
 ])
 // 実在を求めない書き方。
 //   - `_repository.go` のような**接尾辞パターン**（先頭が `_`）

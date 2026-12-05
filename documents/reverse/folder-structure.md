@@ -10,8 +10,11 @@
 gkill/
 ├── src/                    # ソースコード（詳細は後述）
 ├── documents/              # ドキュメント類（詳細は後述）
-├── dist/                   # フロントエンドビルド成果物（vite build出力先）
-├── dist_export/            # HTML 出力のガワのビルド成果物（第2の vite build 出力先。gitignore済み）
+├── build/                  # 生成物の置き場（gitignore済み。丸ごと消してよい）
+│   ├── web/                # フロントエンドビルド成果物（vite build 出力先。prepare_install が embed/html へ写す）
+│   ├── export_shell/       # HTML 出力のガワのビルド成果物（第2の vite build 出力先）
+│   ├── playwright/         # Playwright の実行結果（results/）と HTML レポート（report/）
+│   └── installer/          # Windows インストーラーの作業場と出力（build_windows_installer）
 ├── public/                 # 静的アセット（favicon.ico等）
 ├── release/                # リリースビルド成果物（クロスコンパイル時に生成）
 ├── resources/              # リソースファイル
@@ -21,8 +24,6 @@ gkill/
 │   └── gkill_sample_data/  # サンプルデータ
 ├── .github/                # GitHub Actions ワークフロー
 ├── node_modules/           # npm依存パッケージ（git管理外）
-├── playwright-report/      # Playwright実行結果（git管理外）
-├── test-results/           # テスト成果物（git管理外）
 ├── index.html              # Vite のエントリHTML
 ├── package.json            # npm設定・ビルドスクリプト定義
 ├── tsconfig*.json          # TypeScript設定
@@ -363,7 +364,7 @@ src/tools/
 ├── dev.mjs                      # npm run dev のラッパー（--api / --api-target を GKILL_API_PROXY_TARGET に変換）
 ├── verify_docs.mjs              # docs CI。件数・リンク・参照パス・Mermaid・マニュアルを検証（npm run verify_docs）
 ├── build_manuals.mjs            # resources/manual_src/ → resources/manual/ を生成（npm run build_manuals）
-├── build_export_template.mjs    # dist_export → resources/export/template.html。外部参照ゼロを機械検査する
+├── build_export_template.mjs    # build/export_shell → resources/export/template.html。外部参照ゼロを機械検査する
 ├── manual_build.mjs             # マニュアル生成の実体（verify_docs からも import される）
 ├── manual_a11y.mjs              # マニュアルのアクセシビリティ検査
 ├── manual_ascii_fix.mjs         # マニュアルのASCII正規化
@@ -377,14 +378,20 @@ src/tools/
 ├── __tests__/                   # 上記のテスト（npm run test_tools、vitest.config.tools.ts）
 ├── test_plugins.mjs             # src/plugins/ 配下の各 Go モジュールを個別に go test（npm run test_plugins）
 ├── gradle_test.mjs              # Android / Wear OS の Gradle テスト（npm run test_android / test_wear_os）
+├── gradle_wrapper.mjs           # gradlew を絶対パスで呼ぶ共有部品（gradle_test.mjs / build_mobile.mjs が使う）
+├── build_mobile.mjs             # Android 向け gkill_server と APK（Android・Wear OS）のビルド（npm run build_android_* / build_wear_os_*）
+├── package_release.mjs          # release/ の zip 化とサンプルデータの zip（npm run release / prepare_gkill_sample_data）
+├── setup_gkill_develop_env.mjs  # Ubuntu / WSL にリリース用の外部コマンドを入れる（npm run setup_gkill_develop_env）
 ├── codeql.mjs                   # CodeQL のローカル実行。CLI が無ければスキップ（npm run codeql）
 ├── license_getter.mjs           # 依存ライセンス一覧の生成（npm run license_getter）
 └── README.md
 ```
 
 このうち `dev.mjs` / `build_manuals.mjs` / `verify_release_artifacts.mjs` / `verify_release_gate.mjs` / `run_test_suite.mjs` /
-`put_version_info.mjs` / `codeql.mjs` / `license_getter.mjs` は `package.json` の npm スクリプトから直接呼ばれる。
+`put_version_info.mjs` / `codeql.mjs` / `license_getter.mjs` / `build_mobile.mjs` / `package_release.mjs` /
+`setup_gkill_develop_env.mjs` は `package.json` の npm スクリプトから直接呼ばれる（`package.json` に `node -e` の1行スクリプトは置かない）。
 `verify_docs.mjs` / `test_plugins.mjs` / `gradle_test.mjs` は `run_test_suite.mjs` 経由で呼ばれる（成功時に attestation を記録するため）。
+`gradle_wrapper.mjs` は `gradle_test.mjs` と `build_mobile.mjs` が import する部品。
 
 ## documents/ — ドキュメント
 
