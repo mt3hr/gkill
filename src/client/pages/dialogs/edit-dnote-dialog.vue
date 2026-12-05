@@ -27,8 +27,7 @@
             @requested_apply_dnote="(dnote_data: Array<Record<string, unknown>>) => { emits('requested_apply_dnote', dnote_data) }"
             @received_errors="(errors: Array<GkillError>) => emits('received_errors', errors)"
             @requested_close_dialog="hide()"
-            @requested_reload_application_config="(application_config: ApplicationConfig) => emits('requested_reload_application_config', application_config)"
-            ref="dnote_view" />
+            @requested_reload_application_config="(application_config: ApplicationConfig) => emits('requested_reload_application_config', application_config)" />
         </v-card>
         <HelpDialog screen_name="dnote" ref="help_dialog" />
       </div>
@@ -48,12 +47,11 @@ import type { ApplicationConfig } from '@/classes/datas/config/application-confi
 import { useEditDnoteDialog } from '@/classes/use-edit-dnote-dialog'
 import { i18n } from '@/i18n'
 
-const dnote_view = ref<InstanceType<typeof Dnote> | null>(null);
 const help_dialog = ref<InstanceType<typeof HelpDialog> | null>(null)
 const props = defineProps<EditDnoteDialogProps>()
 const emits = defineEmits<EditDnoteDialogEmits>()
 
-const { is_show_dialog, ui, show, hide } = useEditDnoteDialog({ props, emits, dnote_view })
+const { is_show_dialog, ui, show, hide } = useEditDnoteDialog({ props, emits })
 
 defineExpose({ show, hide })
 </script>

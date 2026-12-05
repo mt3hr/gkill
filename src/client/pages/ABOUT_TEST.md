@@ -145,7 +145,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（79ファイル）
+### Composable ユニットテスト（80ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -195,6 +195,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` のデバウンス、日付変更と初回ロードの共通化）と、ダイアログを開いた直後に引き直さないこと（rykv / mi の initial-load テストにも同じ1本がある） |
 | `src/client/__tests__/unit/composables/dnote-correlation-graph-crud.test.ts` | 相関グラフの CRUD 導線がトレンドグラフと同じ形で端まで繋がっていること |
 | `src/client/__tests__/unit/composables/dnote-relay-chain.test.ts` | Dnote の中継チェーンが `requested_reload_kyou` を親まで通すこと（タグ/テキスト/通知の変更はこれしか信号を出さない） |
+| `src/client/__tests__/unit/composables/dnote-editable-and-trend-hover.test.ts` | 推移グラフは点が0個のとき v-sparkline を描かないこと（Vuetify は点が無くてもホバーで currentIndex=0 を立て `points[0].value` で落ちる。集計前・読み込み中・編集画面で起きていた）、編集画面（editable）の Dnote は読み込み中の幕を出さず reload でも集計を呼ばないこと（editable でなければ集計する対照つき） |
 | `src/client/__tests__/unit/composables/edit-kyou-tags-view.test.ts` | 追加/編集画面に埋め込むタグ欄。値を集めるだけで登録は親の `save()` が行う |
 | `src/client/__tests__/unit/composables/edit-mi-board-struct-view.test.ts` | Mi の板構造の編集（削除の walk が「子で true が返ったら親が splice」の形になっていること） |
 | `src/client/__tests__/unit/composables/edit-saved-find-query-dialog.test.ts` | 設定の「検索条件」ダイアログ（実行中の「カスタマイズする」チェックの3状態の意味論、適用で触ったセクションだけを渡すこと） |

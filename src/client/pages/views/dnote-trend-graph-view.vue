@@ -8,8 +8,12 @@
     </h2>
 
     <v-progress-linear v-if="is_loading" indeterminate color="primary" />
-    <!-- width/heightはviewBox値。CSSで幅100%表示され、アスペクト比8:1が保たれる -->
-    <v-sparkline v-else :type="sparkline_type" :model-value="sparkline_values" :labels="sparkline_labels"
+    <!-- width/heightはviewBox値。CSSで幅100%表示され、アスペクト比8:1が保たれる。
+         点が0個のときは描かない: Vuetify の VTrendline / VBarline はマウスを乗せると最寄りの点が無くても
+         currentIndex=0 を立て、描画で points[0].value を読んで TypeError で落ちる（集計前・読み込み中・編集画面）。
+         key に点の数を入れるのは、点が減ったときに内部の currentIndex（ホバー中の位置）を捨てるため -->
+    <v-sparkline v-else-if="sparkline_values.length > 0" :key="sparkline_values.length" :type="sparkline_type"
+      :model-value="sparkline_values" :labels="sparkline_labels"
       :min="sparkline_min" :max="sparkline_max" width="800" height="100" line-width="2" padding="16" smooth
       smooth-mode="monotone" auto-draw="once" color="primary" label-size="10" show-labels interactive
       :tooltip="sparkline_tooltip" />

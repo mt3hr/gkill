@@ -1,5 +1,5 @@
 <template>
-    <v-card class="dnote_view" :class="{ fill_height_mode: fill_height }" variant="flat">
+    <v-card class="dnote_view" :class="{ fill_height_mode: fill_height, editable_mode: editable }" variant="flat">
         <v-overlay v-model="is_loading" :content-class="'dnote_progress_overlay'" class="align-center justify-center"
             contained persistent>
             <v-progress-circular indeterminate color="primary" class="align-center justify-center" />
@@ -243,6 +243,17 @@ defineExpose({ reload, abort, set_loading })
 .fill_height_mode :deep(.v-window) {
     flex: 1;
     min-height: 0;
+}
+
+/* 編集時（ApplicationConfig の集計ビュー編集ダイアログ）は v-window を縦スクロールの箱にする。
+   ダイアログ本文の共通規則（gkill-global.css の .gkill-floating-dialog__body .v-card）で
+   .dnote_view が flex の縦並びになり、v-window は残りの高さへ縮められる。v-window は Vuetify 既定で
+   overflow: hidden なので、要素が多いとはみ出た分が切り捨てられ、どこもスクロールできなかった。
+   タブ・定義名は上、適用／キャンセル行と＋ボタンは下に残したまま、中身だけをスクロールさせる */
+.editable_mode :deep(.v-window) {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
 }
 
 /* v-window / v-window-item の overflow-x は常時上書き（既存動作維持） */

@@ -70,7 +70,8 @@ export function useDnoteView(options: {
     const dnote_definitions: Ref<Array<DnoteDefinition>> = ref([])
     const current_definition_index = ref(0)
     const abort_controller = ref(new AbortController())
-    const is_loading = ref(true)
+    // 編集画面（editable）は集計しないので、読み込み中の幕を最初から出さない
+    const is_loading = ref(!props.editable)
     const is_fetching_from_api = ref(false)
 
     const target_kyous_count = ref(0)
@@ -365,6 +366,11 @@ export function useDnoteView(options: {
 
     // ── Business logic ──
     async function reload(kyous: Array<Kyou>, query: FindKyouQuery): Promise<void> {
+        // 編集画面（ApplicationConfig）には集計対象が無い。呼び出し元が増えても集計を走らせない
+        if (props.editable) {
+            is_loading.value = false
+            return
+        }
         is_fetching_from_api.value = false
         loaded_kyous.value = null
         is_loading.value = true

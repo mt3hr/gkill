@@ -1,0 +1,136 @@
+/**
+ * Dnote の2つの約束を守る。
+ *
+ * 1. 推移グラフは点が0個のとき v-sparkline を描かない。
+ *    Vuetify の VTrendline / VBarline はマウスを乗せると、最寄りの点が無くても currentIndex=0 を立て、
+ *    描画で points[0].value を読んで TypeError（reading 'value'）で落ちる。点が空になるのは
+ *    集計前・rykv の KyouListView 読み込み中・ApplicationConfig の編集画面で、そこへマウスを乗せると
+ *    「画面の処理で予期しないエラー」が出ていた。
+ * 2. 編集画面（editable: ApplicationConfig の Dnote）は集計しない。
+ *    集計する Kyou が無いのに、開くたびに reload で集計の流れを丸ごと走らせていた。
+ */
+import { describe, expect, it, vi } from 'vitest'
+import { shallowMount } from '@vue/test-utils'
+
+// 子のダイアログ・メニューは Vuetify を引き込む（vitest は node_modules の .css を解決できない）
+vi.mock('@/pages/views/dnote-trend-graph-context-menu.vue', () => ({
+    default: { name: 'dnote-trend-graph-context-menu', template: '<div />' },
+}))
+vi.mock('@/pages/dialogs/edit-dnote-trend-graph-dialog.vue', () => ({
+    default: { name: 'edit-dnote-trend-graph-dialog', template: '<div />' },
+}))
+vi.mock('@/pages/dialogs/confirm-delete-dnote-trend-graph-dialog.vue', () => ({
+    default: { name: 'confirm-delete-dnote-trend-graph-dialog', template: '<div />' },
+}))
+
+import DnoteTrendGraphView from '@/pages/views/dnote-trend-graph-view.vue'
+import DnoteTrendGraphQuery from '@/pages/views/dnote-trend-graph-query'
+import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { useDnoteView } from '@/classes/use-dnote-view'
+import { useEditDnoteDialog } from '@/classes/use-edit-dnote-dialog'
+import type { DnoteViewProps } from '@/pages/views/dnote-view-props'
+import type { DnoteEmits } from '@/pages/views/dnote-emits'
+import type { EditDnoteDialogProps } from '@/pages/dialogs/edit-dnote-dialog-props'
+import type { EditDnoteDialogEmits } from '@/pages/dialogs/edit-dnote-dialog-emits'
+import type { ComponentRef } from '@/classes/component-ref'
+
+function mount_trend_graph_view() {
+    const query = new DnoteTrendGraphQuery()
+    query.id = 'trend-1'
+    query.title = 'trend'
+    return shallowMount(DnoteTrendGraphView, {
+        props: { gkill_api: {}, application_config: {}, editable: false, modelValue: query } as never,
+    })
+}
+
+describe('推移グラフは点が0個のとき v-sparkline を描かない', () => {
+    it('集計前（点が空）は v-sparkline が無い', () => {
+        const wrapper = mount_trend_graph_view()
+        expect(wrapper.find('v-sparkline').exists(), '点が空なのに v-sparkline を描いている').toBe(false)
+    })
+
+    it('集計して点ができたら v-sparkline を描き、リセットで点が空に戻ると消える', async () => {
+        const wrapper = mount_trend_graph_view()
+        const exposed = wrapper.vm as unknown as {
+            load_trend_graph: (ac: AbortController, kyous: Array<never>, query: FindKyouQuery, kyou_is_loaded: boolean) => Promise<void>
+            reset: () => Promise<void>
+        }
+        // 検索範囲が無く Kyou も無いときは今日のバケット1つになる（dnote-trend-aggregator.ts）
+        await exposed.load_trend_graph(new AbortController(), [], new FindKyouQuery(), true)
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('v-sparkline').exists(), '点があるのに v-sparkline を描いていない').toBe(true)
+
+        await exposed.reset()
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('v-sparkline').exists(), 'リセットで点が空になったのに v-sparkline が残っている').toBe(false)
+    })
+})
+
+function make_dnote_view_props(editable: boolean): DnoteViewProps {
+    return {
+        gkill_api: {},
+        application_config: { dnote_json_data: [] },
+        query: new FindKyouQuery(),
+        checked_kyous: [],
+        app_content_height: 0,
+        app_content_width: 0,
+        editable: editable,
+    } as unknown as DnoteViewProps
+}
+
+function make_table_ref() {
+    return {
+        reset: vi.fn(async () => { }),
+        load_aggregated_value: vi.fn(async () => { }),
+        load_aggregate_grouping_list: vi.fn(async () => { }),
+        load_trend_graph: vi.fn(async () => { }),
+        load_correlation: vi.fn(async () => { }),
+    }
+}
+
+function setup_dnote_view(editable: boolean) {
+    const view = useDnoteView({ props: make_dnote_view_props(editable), emits: vi.fn() as unknown as DnoteEmits })
+    const table = make_table_ref()
+    view.set_item_table_ref(0, table as unknown as ComponentRef)
+    view.set_list_table_ref(0, table as unknown as ComponentRef)
+    view.set_trend_table_ref(0, table as unknown as ComponentRef)
+    view.set_correlation_table_ref(0, table as unknown as ComponentRef)
+    return { view, table }
+}
+
+describe('Dnote の編集画面（editable）は集計しない', () => {
+    it('editable なら読み込み中の幕を出さず、reload しても集計を呼ばない', async () => {
+        const { view, table } = setup_dnote_view(true)
+        expect(view.is_loading.value).toBe(false)
+
+        await view.reload([], new FindKyouQuery())
+
+        expect(view.is_loading.value).toBe(false)
+        expect(table.load_aggregated_value).not.toHaveBeenCalled()
+        expect(table.load_aggregate_grouping_list).not.toHaveBeenCalled()
+        expect(table.load_trend_graph).not.toHaveBeenCalled()
+        expect(table.load_correlation).not.toHaveBeenCalled()
+    })
+
+    it('editable でなければ従来どおり集計する（上のテストが空振りでないことの対照）', async () => {
+        const { view, table } = setup_dnote_view(false)
+        expect(view.is_loading.value).toBe(true)
+
+        await view.reload([], new FindKyouQuery())
+
+        expect(view.is_loading.value).toBe(false)
+        expect(table.load_aggregated_value).toHaveBeenCalledTimes(1)
+        expect(table.load_aggregate_grouping_list).toHaveBeenCalledTimes(1)
+        expect(table.load_trend_graph).toHaveBeenCalledTimes(1)
+        expect(table.load_correlation).toHaveBeenCalledTimes(1)
+    })
+
+    it('編集ダイアログの show() はダイアログを開くだけで、DnoteView を引数に取らない（集計を呼ぶ経路が無い）', async () => {
+        const dialog = useEditDnoteDialog({
+            props: {} as EditDnoteDialogProps,
+            emits: vi.fn() as unknown as EditDnoteDialogEmits,
+        })
+        await dialog.show()
+        expect(dialog.is_show_dialog.value).toBe(true)
+    })
+})
