@@ -15,10 +15,10 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | フロントエンド ユニット (`client/`) | 2395 | 209 | Vitest |
 | フロントエンド E2E (`client/`) | 270 | 53 | Playwright |
 | MCP サーバ (`server/gkill/mcp/`) | 1188 | 45 | Go `testing` |
-| ツール (`tools/`) | 132 | 5 | Vitest |
+| ツール (`tools/`) | 139 | 5 | Vitest |
 | Android (`android/`) | 34 | 2 | JUnit 4 |
 | Wear OS (`wear_os/`) | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **5,935** | **594** | |
+| **合計** | **5,942** | **594** | |
 
 `src/plugins/` の Go テスト 409件は独立モジュールのため上表（`src/server` 基準の集計）には含まれない。実行は `npm run test_plugins` が担当し、`npm test` からも呼ばれる（[plugins/ABOUT_TEST.md](plugins/ABOUT_TEST.md) 参照）。
 
@@ -55,7 +55,7 @@ npm run verify_docs -- --list
 
 | コマンド | 対象 |
 |---------|------|
-| `npm test` | 全テスト。先に `install_server`（ビルド）と `verify_docs`（docs CI）を実行してから server + client + MCP + tools + plugins + Android + Wear OS。各 `test_*` は `src/tools/run_test_suite.mjs` 経由で、成功したスイートを `test_attestation.local.json` に記録する（`npm run release` のゲートが読む） |
+| `npm test` | 全テスト。先に `build_test_server`（テスト用の exe を `build/test_bin/` に作る。`go install` しない）と `verify_docs`（docs CI）を実行してから server + client + MCP + tools + plugins + Android + Wear OS。各 `test_*` は `src/tools/run_test_suite.mjs` 経由で、成功したスイートを `test_attestation.local.json` に記録する（`npm run release` のゲートが読む） |
 | `npm run test_plugins` | `src/plugins/` の各プラグイン（独立 Go モジュール） |
 | `npm run vet_plugins` | 同梱プラグインへ `go vet`（CI の `plugins` ジョブが `test_plugins` の前に回す。`npm test` には入っていない） |
 | `npm run test_server` | Go バックエンド (`src/server` で `go test ./...`) |
@@ -94,4 +94,4 @@ npm run verify_docs -- --list
 | `wear_os/` | [wear_os/ABOUT_TEST.md](wear_os/ABOUT_TEST.md) | Wear OS テスト（246テスト） |
 | `server/gkill/plugin/sdk/` | [server/gkill/plugin/sdk/ABOUT_TEST.md](server/gkill/plugin/sdk/ABOUT_TEST.md) | プラグイン SDK（stdio ループ + 単独モード --gkill-build-cache + EnsureConfig + ZIP走査 + キャッシュDBパス + ワード判定 + rep_names + gkill_log へのログ + chatview の本文 HTML + configview の設定画面 HTML + 検索条件の全体（find_query）の受け取り、111テスト） |
 | `plugins/` | [plugins/ABOUT_TEST.md](plugins/ABOUT_TEST.md) | 同梱プラグイン（独立モジュール。`npm run test_plugins` で実行） |
-| `tools/` | [tools/ABOUT_TEST.md](tools/ABOUT_TEST.md) | リリースゲート・attestation ランナーとリリース工程の書く側・Nightly の npm audit の判定（132テスト、5ファイル） |
+| `tools/` | [tools/ABOUT_TEST.md](tools/ABOUT_TEST.md) | リリースゲート・attestation ランナーとリリース工程の書く側・Nightly の npm audit の判定（139テスト、5ファイル） |

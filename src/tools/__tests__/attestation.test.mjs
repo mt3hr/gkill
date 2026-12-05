@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import {
+  ROOT,
   ATTESTATION_FILE,
   REQUIRED_SUITES,
   NIGHTLY_MAX_AGE_HOURS,
@@ -27,7 +28,8 @@ import {
   githubApi,
   workflowRunsUrl,
 } from '../attestation.mjs'
-import { SUITES, firstDisallowedArg } from '../run_test_suite.mjs'
+import { SUITES, firstDisallowedArg, serverTreeHash, suiteEnv } from '../run_test_suite.mjs'
+import { TEST_BIN_DIR, testServerBinPath, requireTestServerBin } from '../test_server_bin.mjs'
 import { runGate } from '../verify_release_gate.mjs'
 
 // ---------------------------------------------------------------------------
@@ -273,6 +275,68 @@ describe('SUITES', () => {
     expect(mcp.cwd.split(/[\\/]/).slice(-2)).toEqual(['src', 'server'])
     expect(mcp.allowed, 'Go のフラグ許可リストを test_server と共有する').toEqual(SUITES.test_server.allowed)
     expect(JSON.stringify(mcp), '旧 Node 実装の設定を指している').not.toMatch(/vitest\.config\.mcp/)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// テスト用の gkill_server（build/test_bin/）と、スイートへ渡す環境変数
+// 開発機では PATH の gkill_server が本番サービスの実体（go install の置き場）であることがある。
+// テストがそれを起動したり上書きしたりする形へ戻ると、エラーも出ずに本番を巻き込む。
+// ---------------------------------------------------------------------------
+describe('テスト用の gkill_server（build/test_bin/）', () => {
+  test('置き場はリポジトリ直下の build/test_bin で、Windows だけ .exe を付ける', () => {
+    expect(TEST_BIN_DIR).toBe('build/test_bin')
+    expect(testServerBinPath('C:\\r', 'win32')).toBe('C:\\r\\build\\test_bin\\gkill_server.exe')
+    expect(testServerBinPath('/r', 'linux')).toBe('/r/build/test_bin/gkill_server')
+  })
+
+  test('exe が無ければ作り方（build_test_server）を添えて投げ、あればそのパスを返す', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gkill-test-bin-'))
+    try {
+      expect(() => requireTestServerBin(root)).toThrow(/npm run build_test_server/)
+      const bin = testServerBinPath(root)
+      fs.mkdirSync(path.dirname(bin), { recursive: true })
+      fs.writeFileSync(bin, '')
+      expect(requireTestServerBin(root)).toBe(bin)
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test('E2E の tree hash は指定した exe だけを見る（無ければ PATH へ落ちずに null）', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gkill-test-bin-'))
+    try {
+      expect(serverTreeHash(testServerBinPath(root))).toBeNull()
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  test('npm test は build_test_server から始まり、テストの経路に go install が無い', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+    expect(pkg.scripts.test.split('&&')[0].trim()).toBe('npm run build_test_server')
+    expect(pkg.scripts.test).not.toMatch(/install_server|go_install|go install/)
+    expect(pkg.scripts.build_test_server).not.toMatch(/install_server|go_install|go install/)
+    expect(pkg.scripts.build_test_server).toMatch(/test_server_bin\.mjs build/)
+  })
+
+  test('run-e2e.mjs は PATH の gkill_server を名前で起動しない', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src', 'client', '__tests__', 'e2e', 'run-e2e.mjs'), 'utf8')
+    expect(src).not.toMatch(/(spawn|execFileSync|execSync)\(\s*['"`]gkill_server/)
+    expect(src).toMatch(/requireTestServerBin\(\)/)
+  })
+})
+
+describe('suiteEnv', () => {
+  test('GKILL_HOME だけを消す（綴りの大小を問わない）。ほかは残す', () => {
+    const env = suiteEnv({ GKILL_HOME: '/h', Gkill_Home: '/h2', PATH: '/bin', HOME: '/home/testuser' })
+    expect(env).toEqual({ PATH: '/bin', HOME: '/home/testuser' })
+  })
+
+  test('渡した環境変数そのものは書き換えない', () => {
+    const src = { GKILL_HOME: '/h', PATH: '/bin' }
+    suiteEnv(src)
+    expect(src).toEqual({ GKILL_HOME: '/h', PATH: '/bin' })
   })
 })
 

@@ -77,8 +77,12 @@ func writeTestZipFromTestData(t *testing.T, dir string, zipName string, modified
 
 // newTestCache は独立したキャッシュを作る。
 // globalCache は共有なのでテストでは使わない。
+//
+// GKILL_HOME を空にしておく（gkill_plugin_healthconnect と同じ）。設定されたままだと、
+// キャッシュが本物の $GKILL_HOME の下に作られる（sdk.CacheDBPath が pluginDir より先に見る）。
 func newTestCache(t *testing.T, pluginDir string) *cache {
 	t.Helper()
+	t.Setenv("GKILL_HOME", "")
 	c := &cache{}
 	if err := c.openDB(pluginDir); err != nil {
 		t.Fatalf("openDB: %v", err)

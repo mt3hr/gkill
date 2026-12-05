@@ -19,6 +19,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
 // regressionTestPasswordHash は空文字列のSHA-256。既存のハンドラテストと同じ値。
@@ -188,15 +189,13 @@ func writeUnstartablePluginManifest(t *testing.T, gkillHomeDir string, userID st
 // プラグイン1つの障害で他のrepの検索結果まで消えてしまう。
 // 一方で黙って落とすと「静かな欠落」になるので、MSG000088 の警告は必ず付く。
 func TestHandleGetKyous_PluginFindFailureIsWarningNotError(t *testing.T) {
-	// PluginManager はユーザ初回の GetRepositories で走査して結果をキャッシュするので、
-	// manifest.json は最初のリクエストより前に置く必要がある。
-	// GKILL_HOME を張らないと実運用のホーム（$HOME/gkill）のプラグインを走査してしまう。
-	pluginHomeDir := t.TempDir()
-	t.Setenv("GKILL_HOME", pluginHomeDir)
-	writeUnstartablePluginManifest(t, pluginHomeDir, "admin", "unstartable_test_plugin")
-
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
+
+	// PluginManager はユーザ初回の GetRepositories で走査して結果をキャッシュするので、
+	// manifest.json は最初のリクエストより前に置く必要がある。
+	// 置き場は setupTestGkillServerAPI が GKILL_HOME ごと向けた一時ホーム（実運用の $HOME/gkill は走査しない）
+	writeUnstartablePluginManifest(t, gkill_options.GkillHomeDir, "admin", "unstartable_test_plugin")
 
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", regressionTestPasswordHash)
 

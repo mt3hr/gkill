@@ -8,6 +8,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
 // TestCollectExportPluginHTML_SkipsWhenDisabledOrNoPlugins は、
@@ -62,14 +63,12 @@ func TestCollectExportPluginHTML_SkipsWhenDisabledOrNoPlugins(t *testing.T) {
 // provides に kc・timeis などを宣言したプラグインの記録は native の型別ビューで描かれ、本文を引かない。
 // そこへ問い合わせると直列のスロットを無駄に使い、SDK の既定の本文（ID だけ）を焼き込むことになる。
 func TestCollectExportPluginHTML_AsksOnlyPluginKindKyous(t *testing.T) {
-	// PluginManager は利用者の初回の GetRepositories で走査するので、manifest は先に置く
-	pluginHomeDir := t.TempDir()
-	t.Setenv("GKILL_HOME", pluginHomeDir)
-	const pluginName = "unstartable_export_plugin"
-	writeUnstartablePluginManifest(t, pluginHomeDir, "admin", pluginName)
-
 	_, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
+	// PluginManager は利用者の初回の GetRepositories で走査するので、manifest はその前に置く。
+	// 置き場は setupTestGkillServerAPI が GKILL_HOME ごと向けた一時ホーム（先に別の場所へ向けても上書きされる）
+	const pluginName = "unstartable_export_plugin"
+	writeUnstartablePluginManifest(t, gkill_options.GkillHomeDir, "admin", pluginName)
 	ctx := context.Background()
 	device, err := gkillAPI.GetDevice()
 	if err != nil {

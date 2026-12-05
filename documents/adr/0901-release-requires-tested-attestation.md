@@ -41,6 +41,9 @@
 ①作業ツリーがクリーン ②必須スイート全部が HEAD の tree hash に対して attestation 済み ③E2E は PATH 上の
 `gkill_server` も同じ tree から作られている ④GitHub の CI が HEAD で success・直近 Nightly が success かつ
 48 時間以内・HEAD の祖先・以後に依存の宣言が変わっていない — を fail-closed で要求する。抜け道フラグは作らない。
+（2026-12 追記: E2E が起動する exe を PATH の `gkill_server` から、`npm run build_test_server` が `go build -o` で作る
+`build/test_bin/` のテスト用へ替えた。開発機では PATH の `gkill_server` が本番サービスの実体で、`npm test` の先頭の
+`install_server`（`go install`）がそれを上書きしていたため。③が見るのもこの exe になった。決定の中身は変わらない）
 
 attestation は commit SHA ではなく**作業ツリーの tree hash**に束縛し、`npm run test_*` の実体である
 `src/tools/run_test_suite.mjs` がスイート成功時にだけ `test_attestation.local.json` へ書く。

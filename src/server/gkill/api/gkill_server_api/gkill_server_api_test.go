@@ -89,6 +89,9 @@ func setupTestGkillServerAPI(t *testing.T) (*GkillServerAPI, func()) {
 	gkill_options.TLSCertFileDefault = tmpDir + "/tls/cert.cer"
 	gkill_options.TLSKeyFileDefault = tmpDir + "/tls/key.pem"
 	gkill_options.IsCacheInMemory = cacheInMemoryForTest
+	// プラグインの探索（newPluginManager）は gkill_options.GkillHomeDir より先に環境変数 GKILL_HOME を見る。
+	// 開発機で設定されたままだと本物のホームの plugins/ を読み書きするので、ここでも一時ディレクトリへ向ける。
+	t.Setenv("GKILL_HOME", tmpDir)
 
 	// Create required subdirectories
 	for _, dir := range []string{"configs", "datas", "caches", "logs", "lib/base_directory"} {
@@ -1633,6 +1636,9 @@ func TestHandleAddURLog_AndGetURLog(t *testing.T) {
 		SessionID:        sessionID,
 		LocaleName:       "en",
 		WantResponseKyou: true,
+		// テストから外へ取りに行かない（ページの題名・説明とファビコンの取得を止める）
+		SkipFetchMetadata: true,
+		SkipFetchFavicon:  true,
 		URLog: reps.URLog{
 			ID:          urlogID,
 			URL:         "https://example.com",
@@ -3773,6 +3779,9 @@ func TestHandleUpdateURLog(t *testing.T) {
 		SessionID:        sessionID,
 		LocaleName:       "en",
 		WantResponseKyou: true,
+		// テストから外へ取りに行かない（ページの題名・説明とファビコンの取得を止める）
+		SkipFetchMetadata: true,
+		SkipFetchFavicon:  true,
 		URLog: reps.URLog{
 			ID:          urlogID,
 			URL:         "https://example.com/before",

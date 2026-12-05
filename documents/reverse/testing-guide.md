@@ -16,10 +16,10 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | フロントエンド ユニット | 2395 | 209 | Vitest |
 | フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1188 | 45 | Go `testing` |
-| ツール | 132 | 5 | Vitest |
+| ツール | 139 | 5 | Vitest |
 | Android | 34 | 2 | JUnit 4 |
 | Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **5,935** | **594** | |
+| **合計** | **5,942** | **594** | |
 
 数え直すコマンド:
 
@@ -49,10 +49,10 @@ npm test
 ```
 
 このコマンドは以下を順次実行します：
-`install_server`（ビルド） → **`verify_docs`（docs CI）** → server → client → MCP → tools → plugins → Android → Wear OS
+`build_test_server`（ビルド。テスト用の exe を `build/test_bin/` に作る） → **`verify_docs`（docs CI）** → server → client → MCP → tools → plugins → Android → Wear OS
 
 `verify_docs` を重いテスト群より前に置いているのは、実行が速く失敗が早いため。
-また `install_server` の後に置くのは、`checkManuals()` の生成鮮度チェックを
+また `build_test_server` の後に置くのは、`checkManuals()` の生成鮮度チェックを
 マニュアル再生成後の状態で走らせるため。
 
 ### コンポーネント別実行
@@ -109,8 +109,9 @@ npx vitest watch
 ### Playwright E2E テスト
 
 ```bash
-# 事前に必須: 最新フロントエンドを埋め込んだ gkill_server をインストール
-npm run install_server
+# 事前に必須: 最新フロントエンドを埋め込んだテスト用の gkill_server を build/test_bin/ に作る
+# （go install しない。本番サービスの exe は上書きしない）
+npm run build_test_server
 
 # E2E テスト実行（gkill_server を自動起動・停止）
 npm run test_client_e2e
@@ -131,7 +132,7 @@ npm run test_client_e2e -- login.spec.ts --debug
 
 1. 残存 `gkill_server` プロセスのうち **コマンドラインに `gkill_test` を含むものだけ**を停止し、`$HOME/gkill_test` ディレクトリを削除・再作成（クリーン状態）
 2. **空きポートを 2 つ採番**（gkill_server 用 / Vite 用、`free-port.mjs`）
-3. **インストール済みの `gkill_server` バイナリ**を `--gkill_home_dir "$HOME/gkill_test" --address 127.0.0.1:<空きポート> --disable_tls --log none` で起動し、応答するまで待機（最大 30 秒、500ms間隔）
+3. **テスト用の `gkill_server`（`build/test_bin/gkill_server(.exe)`）** を `--gkill_home_dir "$HOME/gkill_test" --address 127.0.0.1:<空きポート> --disable_tls --log none` で起動し、応答するまで待機（最大 30 秒、500ms間隔）
 4. **Vite dev server** を空きポートで起動（`GKILL_API_PROXY_TARGET` でテスト用 gkill_server に `/api` をproxy）
 5. `GKILL_E2E_BASE_URL` / `GKILL_E2E_VITE_URL` を渡して `npx playwright test` を実行
 6. テスト完了後に Vite と gkill_server を停止
@@ -140,10 +141,11 @@ npm run test_client_e2e -- login.spec.ts --debug
 
 > **ポートは固定ではありません。** 開発機で本番 `gkill_server` が :9999 を占有していても衝突しないよう、E2E が使うポートは毎回 OS から空きポートを採番します。プロセス停止も `gkill_test` を含むものに限定しているため、常駐している本番サーバを巻き込みません。
 
-> **Vite の役割。** テスト対象（`baseURL`）は **`go install` 済み `gkill_server` バイナリに埋め込まれたフロントエンド**です。Vite dev server は `check-server.ts` の `checkGkillApiViaVite()` ゲート用に起動され、これが無いと CRUD 系 22 spec が skip されます。Vite の `/api` proxy 先は `GKILL_API_PROXY_TARGET` でテスト用サーバに固定されるため、本番の :9999 に書き込む事故は起きません。
+> **Vite の役割。** テスト対象（`baseURL`）は **`build/test_bin/` の `gkill_server` に埋め込まれたフロントエンド**です。Vite dev server は `check-server.ts` の `checkGkillApiViaVite()` ゲート用に起動され、これが無いと CRUD 系 22 spec が skip されます。Vite の `/api` proxy 先は `GKILL_API_PROXY_TARGET` でテスト用サーバに固定されるため、本番の :9999 に書き込む事故は起きません。
 >
-> - `npm run test_client_e2e` を単独実行する前に **`npm run install_server` が必要**です。これを省くと、以前ビルドした古いフロントエンドを試験してしまいます。
-> - `npm test` は先に `install_server` を実行するため、常に最新ビルドを試験します。
+> - `npm run test_client_e2e` を単独実行する前に **`npm run build_test_server` が必要**です。これを省くと、以前ビルドした古い exe（古いフロントエンド）を試験してしまいます。exe が無ければ E2E は作り方を出して止まります。
+> - `npm test` は先に `build_test_server` を実行するため、常に最新ビルドを試験します。
+> - E2E は PATH の `gkill_server` を探しません。開発機では PATH の `gkill_server` が本番サービスの実体（`go install` の置き場）であることがあるためです。
 
 > **Note:** spec の絞り込みや `--headed` / `--debug` は `npm run test_client_e2e -- <spec> --headed` のように渡せば、
 > サーバの起動・停止は自動のまま使えます（余剰引数は playwright へ素通し。絞り込みは attestation に記録されないだけ）。
@@ -151,7 +153,7 @@ npm run test_client_e2e -- login.spec.ts --debug
 > ```bash
 > # ターミナル 1: テスト用サーバ起動（:9997）
 > rm -rf ~/gkill_test && mkdir -p ~/gkill_test
-> gkill_server --gkill_home_dir ~/gkill_test --address 127.0.0.1:9997 --disable_tls --log none
+> build/test_bin/gkill_server --gkill_home_dir ~/gkill_test --address 127.0.0.1:9997 --disable_tls --log none
 >
 > # ターミナル 2: Vite（:9996。/api の proxy 先をテスト用サーバへ）
 > npm run dev -- --api=9997 --port 9996 --strictPort
@@ -174,7 +176,7 @@ npm run test_client_e2e -- login.spec.ts --debug
 | `codeql.yml` | CodeQL 解析（go / java-kotlin / javascript-typescript） |
 
 `ci.yml` は E2E・Android・Wear OS を含まない。ローカルの `npm test` は
-`install_server` から始まって30分近くかかるため、push ごとに回す層は
+`build_test_server` から始まって30分近くかかるため、push ごとに回す層は
 速いものだけに絞っている。E2E は手元で `npm run test_client_e2e` を使う。
 
 **Go ジョブが `npm ci` と `copy_i18n_to_app_embed` を先に実行する理由**:

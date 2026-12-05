@@ -5,12 +5,26 @@
  * ポートは毎回空きポートを採番する。開発機では本番のgkill_serverが常駐して
  * :9999 を掴んでいることがあり、固定ポートだと起動できない・本番に向けて
  * テストが走ってしまうため。
+ *
+ * 起動する gkill_server は build/test_bin/ の exe だけ（npm run build_test_server が作る）。
+ * PATH の gkill_server は探さない。開発機では PATH の gkill_server が本番サービスの実体
+ * （go install の置き場）であることがあり、それを E2E が起動していた。
  */
 import { execFileSync, execSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import http from 'node:http'
 import { getFreePorts } from './free-port.mjs'
+import { requireTestServerBin } from '../../../tools/test_server_bin.mjs'
+
+// 無ければここで止める（作り方つき）。spawn の ENOENT を待つより原因が分かる
+let gkillServerBin
+try {
+  gkillServerBin = requireTestServerBin()
+} catch (e) {
+  console.error(`[E2E] ${e.message}`)
+  process.exit(1)
+}
 
 const home = process.env.HOME || process.env.USERPROFILE || ''
 const testHome = path.join(home, 'gkill_test')
@@ -65,8 +79,8 @@ const gkillBaseUrl = `http://127.0.0.1:${gkillPort}`
 const viteBaseUrl = `http://127.0.0.1:${vitePort}`
 const sampleBaseUrl = `http://127.0.0.1:${samplePort}`
 
-console.log(`[E2E] Starting gkill_server on ${gkillBaseUrl} with --gkill_home_dir ${testHome}`)
-const server = spawn('gkill_server', [
+console.log(`[E2E] Starting ${gkillServerBin} on ${gkillBaseUrl} with --gkill_home_dir ${testHome}`)
+const server = spawn(gkillServerBin, [
   '--gkill_home_dir', testHome,
   '--address', `127.0.0.1:${gkillPort}`,
   '--disable_tls',
@@ -81,7 +95,7 @@ server.stderr.on('data', (d) => process.stderr.write(`[gkill_server] ${d}`))
 
 // gkill_server の起動失敗を即座に捕まえる監視。
 // waitForServer は接続できないあいだ待ち続けるだけなので、次の2つを別に見張る:
-//   - spawn 自体の失敗 ('error'。典型は gkill_server が PATH に無い ENOENT)
+//   - spawn 自体の失敗 ('error'。exe を起動できない)
 //   - waitForServer 成功前のプロセス終了 ('exit'。起動直後のクラッシュ)
 // どちらも「30秒待って失敗」より早く、原因の分かるメッセージで落とせる。
 // waitForServer が成功したらこの監視は外す (テスト後の stopServers の kill を
@@ -92,13 +106,13 @@ const serverStartupFailed = new Promise((_resolve, reject) => {
   onServerError = (err) => {
     reject(new Error(
       `gkill_server を起動できませんでした: ${err.message}\n` +
-      'gkill_server が PATH に無い可能性があります (npm run install_server が必要)',
+      '作り直すなら npm run build_test_server',
     ))
   }
   onServerEarlyExit = (code, signal) => {
     reject(new Error(
       `gkill_server が起動途中で終了しました (code=${code}, signal=${signal})\n` +
-      'gkill_server が PATH に無い可能性があります (npm run install_server が必要)',
+      'embed が空のまま作った exe は起動直後に終了する。npm run build_test_server で作り直すこと',
     ))
   }
   server.on('error', onServerError)
@@ -121,7 +135,7 @@ function detachServerStartupWatchers() {
 // やることが無ければ何もせずに成功する。--address を付けるのは、稼働確認が DB 内の :8888 を見ないようにするため。
 console.log(`[E2E] Migrating sample-data home ${sampleTestHome}`)
 try {
-  execFileSync('gkill_server', [
+  execFileSync(gkillServerBin, [
     '--gkill_home_dir', sampleTestHome,
     '--address', `127.0.0.1:${samplePort}`,
     '--log', 'none',
@@ -136,7 +150,7 @@ try {
 }
 
 console.log(`[E2E] Starting sample-data gkill_server on ${sampleBaseUrl} with --gkill_home_dir ${sampleTestHome}`)
-const sampleServer = spawn('gkill_server', [
+const sampleServer = spawn(gkillServerBin, [
   '--gkill_home_dir', sampleTestHome,
   '--address', `127.0.0.1:${samplePort}`,
   '--disable_tls',

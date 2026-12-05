@@ -54,7 +54,9 @@ func TestGkillSampleData(t *testing.T) {
 	origLog := gkill_options.LogDir
 	origConfig := gkill_options.ConfigDir
 	origData := gkill_options.DataDirectoryDefault
+	origSkills := gkill_options.SkillsDir
 	gkill_options.GkillHomeDir = tmpHome
+	gkill_options.SkillsDir = filepath.Join(tmpHome, "skills")
 	gkill_options.LibDir = filepath.Join(tmpHome, "lib", "base_directory")
 	gkill_options.CacheDir = filepath.Join(tmpHome, "caches")
 	gkill_options.LogDir = filepath.Join(tmpHome, "logs")
@@ -67,6 +69,7 @@ func TestGkillSampleData(t *testing.T) {
 		gkill_options.LogDir = origLog
 		gkill_options.ConfigDir = origConfig
 		gkill_options.DataDirectoryDefault = origData
+		gkill_options.SkillsDir = origSkills
 	})
 
 	// rep 定義の $GKILL_HOME はこの環境変数で展開される（gkill_dao_manager.go の os.ExpandEnv）。

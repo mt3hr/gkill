@@ -181,7 +181,7 @@ npm run go_install
 
 | コマンド | 対象 |
 |---------|------|
-| `npm test` | 全テスト（先に `install_server` と `verify_docs` を実行する） |
+| `npm test` | 全テスト（先に `build_test_server` と `verify_docs` を実行する） |
 | `npm run verify_docs` | ドキュメント検証（件数・リンク・参照パス・Mermaid・マニュアル） |
 | `npm run test_server` | Go バックエンド |
 | `npm run test_client_unit` | フロントエンド ユニット（Vitest） |

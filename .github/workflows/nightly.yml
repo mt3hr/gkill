@@ -2,7 +2,7 @@ name: Nightly
 
 # 夜間に回す重いチェック。
 # CI (ci.yml) は push / PR 用の「速い層」で、E2E / Android / Wear OS / 脆弱性検査を
-# 外している (ローカルの `npm test` は install_server から始まり30分近くかかるため)。
+# 外している (ローカルの `npm test` は build_test_server から始まり30分近くかかるため)。
 # それらをまとめてここで毎日回す。
 #
 # 各ジョブは独立。E2E と Android/Wear は既知フレーク (mi-operations 2本 /
@@ -57,23 +57,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # E2E は Vite dev server でフロントを配信するが、gkill_server は
-      # embed/i18n/locales が無いと起動時に panic する。prepare_install で
-      # 埋め込み資産一式 (locales / version.json / フロントビルド) を用意してから
-      # サーバをビルドする。
-      - name: Prepare install (frontend build + embed assets)
-        run: npm run prepare_install
-
-      # run-e2e.mjs は PATH から gkill_server を探して起動する。
-      # RUNNER_TEMP にビルドして次のステップで PATH へ通す。
-      - name: Build gkill_server
-        working-directory: src/server
-        run: |
-          mkdir -p "$RUNNER_TEMP/bin"
-          go build -o "$RUNNER_TEMP/bin/gkill_server" ./gkill/main/gkill_server
-
-      - name: Add gkill_server to PATH
-        run: echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # run-e2e.mjs は build/test_bin/ の gkill_server だけを起動する（PATH は探さない）。
+      # gkill_server は embed/i18n/locales が無いと起動時に panic するので、
+      # build_test_server が prepare_install で埋め込み資産一式
+      # (locales / version.json / フロントビルド) を用意してから go build -o で作る。
+      # 開発機の npm test と同じ手順。
+      - name: Build test gkill_server (frontend build + embed assets + go build)
+        run: npm run build_test_server
 
       # E2E は Chromium だけ使う。--with-deps でランナーに不足しているライブラリも入れる
       - name: Install Playwright browser

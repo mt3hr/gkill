@@ -21,6 +21,9 @@ import (
 // 後片付けをt.Cleanupに登録して一時ディレクトリを返す。
 // 本物の$HOMEを見に行くと利用者のプラグインが起動してしまうので、
 // GkillHomeDirまで含めて必ず差し替える。
+// NewGkillDAOManager を呼ぶテストはすべてこれを通すこと（GkillHomeDir の下の plugins/ を MkdirAll し、
+// SkillsDir のスキルを開くので、差し替えないと本番のホームに触る）。
+// プラグインの探索は GkillHomeDir より先に環境変数 GKILL_HOME を見るので、それも一時ディレクトリへ向ける。
 func setupGitRepGlobTestOptions(t *testing.T) string {
 	t.Helper()
 
@@ -38,9 +41,12 @@ func setupGitRepGlobTestOptions(t *testing.T) string {
 	origLog := gkill_options.LogDir
 	origConfig := gkill_options.ConfigDir
 	origData := gkill_options.DataDirectoryDefault
+	origSkills := gkill_options.SkillsDir
 	origCacheInMemory := gkill_options.IsCacheInMemory
 
+	t.Setenv("GKILL_HOME", tmpDir)
 	gkill_options.GkillHomeDir = tmpDir
+	gkill_options.SkillsDir = filepath.Join(tmpDir, "skills")
 	gkill_options.LibDir = filepath.Join(tmpDir, "lib", "base_directory")
 	gkill_options.CacheDir = filepath.Join(tmpDir, "caches")
 	gkill_options.LogDir = filepath.Join(tmpDir, "logs")
@@ -57,6 +63,7 @@ func setupGitRepGlobTestOptions(t *testing.T) string {
 		gkill_options.LogDir = origLog
 		gkill_options.ConfigDir = origConfig
 		gkill_options.DataDirectoryDefault = origData
+		gkill_options.SkillsDir = origSkills
 		gkill_options.IsCacheInMemory = origCacheInMemory
 	})
 

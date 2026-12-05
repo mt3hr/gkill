@@ -141,7 +141,7 @@ npm run release
 >    `test_mcp` / `test_tools` / `test_plugins` / `test_android` / `test_wear_os`）が **今の HEAD の tree** に
 >    対して `test_attestation.local.json` に記録済み。記録は `npm run test_*` の実体
 >    `src/tools/run_test_suite.mjs` が成功時にだけ書く（`npm test` 一発でも、段階ごとに回しても同じ）
-> 3. E2E は PATH 上の `gkill_server` も同じ tree から作られている（`gkill_server version` の `tree:`）
+> 3. E2E が起動したテスト用の `gkill_server`（`build/test_bin/`。`npm run build_test_server` が作る）も同じ tree から作られている（`gkill_server version` の `tree:`）
 > 4. GitHub Actions の CI がこの HEAD で success、直近の Nightly が success かつ 48 時間以内・HEAD の祖先・
 >    以後に依存の宣言（`package.json` / `package-lock.json` / `go.mod` / `go.sum` / npm audit の例外リスト）が変わっていない
 >

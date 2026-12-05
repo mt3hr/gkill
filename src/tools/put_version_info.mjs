@@ -2,14 +2,14 @@
 // 編集前に読む: .claude/skills/gkill-build-test/SKILL.md「リリースゲート（テスト済み attestation）」
 //
 // src/server/gkill/api/embed/version.json を書く（npm run put_version_info_embed の実体。
-// prepare_install の一部として install_server / install_app / release / CI から呼ばれる）。
+// prepare_install の一部として install_server / install_app / build_test_server / release / CI から呼ばれる）。
 //
 //   commit_hash … HEAD の SHA（git が無ければ GITHUB_SHA / COMMIT_SHA / 'unknown'）
 //   build_time  … ローカル時刻（タイムゾーン付き）
 //   version     … package.json の version
 //   tree_hash   … ビルドした作業ツリーの tree hash（attestation.mjs の workingTree()）。
 //                 E2E の attestation はこれを `gkill_server version` から読み取り、
-//                 「PATH 上のバイナリが今のツリーから作られている」ことの証拠にする。
+//                 「E2E が起動したテスト用のバイナリ（build/test_bin/）が今のツリーから作られている」ことの証拠にする。
 //
 // ビルドを止めない: git が無い・壊れている環境でも 'unknown' を書いて正常終了する。
 // 検証は release ゲート側が行う（unknown のバイナリで E2E を通しても記録が不一致になる）。

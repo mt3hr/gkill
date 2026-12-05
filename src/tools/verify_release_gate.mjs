@@ -8,7 +8,7 @@
 // 検査（すべて fail-closed。ネットワーク不通・API エラーも NG）:
 //   1. 作業ツリーがクリーン（untracked も不可）。dirty なら何がビルドに入るか分からない
 //   2. 必須スイート全部が HEAD^{tree} に対して記録済み（run_test_suite.mjs が書く）
-//   3. E2E は PATH 上の gkill_server も同じツリーから作られている
+//   3. E2E が起動したテスト用の gkill_server（build/test_bin/）も同じツリーから作られている
 //   4. GitHub Actions: CI ワークフローがこの HEAD で success。直近の Nightly が success で、
 //      HEAD の祖先・48 時間以内・以後に依存の宣言が変わっていない
 //      （Nightly の run 単位 success は govulncheck / npm audit の保証。E2E / Android は
@@ -83,7 +83,7 @@ export async function runGate({
   if (missing.length > 0) {
     error(`       → このツリーで ${missing.map((s) => `npm run ${s}`).join(' / ')} を通して記録すること`)
     if (missing.includes('test_client_e2e')) {
-      error('       → E2E は PATH の gkill_server が今のツリーのビルドであることも要る（npm run put_version_info_embed → ビルド → E2E）')
+      error('       → E2E はテスト用の gkill_server（build/test_bin/）が今のツリーのビルドであることも要る（npm run build_test_server → npm run test_client_e2e）')
     }
   }
 

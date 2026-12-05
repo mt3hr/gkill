@@ -18,6 +18,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
 // 出力 HTML のメディアは「鍵が画面の引き方と一字一句同じ」でないと引けない。
@@ -136,10 +137,18 @@ func TestExportPluginHTMLKey_MatchesClient(t *testing.T) {
 }
 
 // newExportMediaTestIDFRep は collectExportMedia のテスト用に実ファイルを載せた IDFDirRep を組む。
+//
+// サムネイルのキャッシュは gkill_options.CacheDir の下に書かれ、rep を作るときに読まれるので、先に一時ディレクトリへ向ける。
+// 向けないと既定の $HOME/gkill/caches（本番のホーム）の thumb_cache へテストの画像が書かれる。
+// 戻すのは rep を閉じたあと（t.Cleanup は登録の逆順に走る）。
 func newExportMediaTestIDFRep(t *testing.T, files map[string][]byte) (string, reps.IDFKyouRepository) {
 	t.Helper()
 	ctx := context.Background()
-	dir := filepath.Join(t.TempDir(), "RepMedia")
+	base := t.TempDir()
+	origCacheDir := gkill_options.CacheDir
+	gkill_options.CacheDir = filepath.Join(base, "caches")
+	t.Cleanup(func() { gkill_options.CacheDir = origCacheDir })
+	dir := filepath.Join(base, "RepMedia")
 	if err := os.MkdirAll(filepath.Join(dir, ".gkill"), os.ModePerm); err != nil {
 		t.Fatalf("mkdir failed: %v", err)
 	}

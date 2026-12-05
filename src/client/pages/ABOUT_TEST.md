@@ -61,7 +61,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | リポストは元の記録と同じ本文で表示されるので、本文だけで掴むと元記録のほうを消してしまう | `searchByKeyword` で本文を絞ってから `waitForKyouRowByRepName(page, 'ReKyou')` でリポジトリ名で特定する |
 | `.v-card` の `.first()` は外側のコンテナに当たる | 最も内側を取る `.last()` を使う |
 | 一覧は仮想スクロールで数件しか描画しない。並列に走る他テストの記録に押し出されて、作ったはずの記録が見つからなくなる | `searchByKeyword` で本文を絞ってから件数や有無を見る。キーワード入力欄は「キーワード」チェックボックスがONのときだけ `v-show` される |
-| E2E は **PATH 上の `gkill_server`** を起動する。サーバ側（Go）を直しても、ビルドし直さないと古いバイナリで走る | ビルド先を PATH の先頭に置いて実行する。`npm run install_server` は本番サービスの実体（`go/bin/gkill_server.exe`）を上書きするので、検証だけなら別ディレクトリへ `go build -o` する。HTML出力のE2Eは、サーバ未起動・APIエラー・出力用テンプレート欠落をスキップせず失敗させる |
+| E2E は **`build/test_bin/` の `gkill_server`** を起動する（PATH は見ない）。サーバ側（Go）を直しても、ビルドし直さないと古いバイナリで走る | `npm run build_test_server` で作り直してから回す（`go build -o` で `build/test_bin/` に作る。`npm run install_server` は本番サービスの実体を上書きするので、テストのために使わない）。HTML出力のE2Eは、サーバ未起動・APIエラー・出力用テンプレート欠落をスキップせず失敗させる |
 | リポストは元の記録を**入れ子で**描画する（`re-kyou-view.vue` が `<KyouView :show_rep_name="true">` で元Kyouを中に出す）。`.kyou_rep_name` の総数は 元1 + リポスト1 + リポスト内の元1 = 3 になる | 総数で数えずリポジトリ名で絞って数える |
 | 一覧の行はリポジトリ名などの見出しを種類別のデータの読み込み前から出すが、右クリックでメニューを開く子ビュー（`re-kyou-view.vue` など）は読み込み後に描画される。読み込み中の右クリックはエラーも出さずに捨てられ、メニューが開かない | `clickContextMenuItemOn` がメニューの項目が出るまで右クリックをやり直す。読み込み中の表示（`.kyou_loading`）は遅れて出るので、消えるのを待っても目印にならない |
 | タグ名を変更すると、rykv のタグ絞り込みに**未チェック**で入り、その記録が一覧から消える（チェック状態は `application_config.tag_struct` に保存される。新規追加したタグは自動でチェックされるので非対称） | 絞り込みの影響を受けない Kyou詳細ペインで確認する |
@@ -90,7 +90,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/settings.spec.ts` | `/saihate` — 設定画面コンテンツ、JS エラーチェック、インタラクティブ操作 |
 | `src/client/__tests__/e2e/kyou-list.spec.ts` | `/kyou` — レコード一覧 |
 | `src/client/__tests__/e2e/share-page.spec.ts` | `/shared_page` — 不正な共有IDでエラーが表示され、読み込み中のまま止まらないこと（返る内容の網羅はGo側 handle_get_shared_kyous_test.go） |
-| `src/client/__tests__/e2e/kyou-export-html.spec.ts` | 「HTML で出力」。出来上がった HTML そのものを見る（**読み込み時に gkill を取りに行く形が残っていないこと**・通信を全部止めても `file://` で画面が出て読み込み中のまま固まらないこと・読み込めない画像が無いこと）。組み立ての中身と不正オプションの拒否は Go 側 handle_export_kyou_html_test.go / export_html_render_test.go が見る。PATH 上の gkill_server が出力の API を持たないビルドでは飛ばす |
+| `src/client/__tests__/e2e/kyou-export-html.spec.ts` | 「HTML で出力」。出来上がった HTML そのものを見る（**読み込み時に gkill を取りに行く形が残っていないこと**・通信を全部止めても `file://` で画面が出て読み込み中のまま固まらないこと・読み込めない画像が無いこと）。組み立ての中身と不正オプションの拒否は Go 側 handle_export_kyou_html_test.go / export_html_render_test.go が見る。テスト用の gkill_server が出力の API を持たないビルドでは飛ばす |
 | `src/client/__tests__/e2e/mi-export-html.spec.ts` | タスク画面（mi）の「HTML で出力」。**焼き込みの印で mi として開けること**（`"screen":"mi"` が乗る・`file://` で開いて `.mi_view_wrap` と板の見出しが出る・読み込み中のまま止まらない・通信を一本もしない）。印が落ちると rykv として開き、例外もエラーも出ない。画面に依らない約束は kyou-export-html.spec.ts が見る |
 | `src/client/__tests__/e2e/shared-mi.spec.ts` | `/shared_mi` — 旧URL。ルータの redirect で `/shared_page` へ引き継がれること（コンポーネントは無い。setup から `router.replace` すると初回ナビゲーションが完了しなくなる） |
 | `src/client/__tests__/e2e/register-first-account.spec.ts` | `/register_first_account` — 初回アカウント登録 |

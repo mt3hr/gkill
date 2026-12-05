@@ -15,6 +15,7 @@ gkill/
 │   ├── export_shell/       # HTML 出力のガワのビルド成果物（第2の vite build 出力先）
 │   ├── export/             # HTML 出力のガワ（template.html。build_export_template.mjs が export_shell を1枚に畳む。go:embed に載る）
 │   ├── manual/             # 生成済みHTMLマニュアル（7言語×25ページ、go:embed対象。build_manuals が manual_src から生成する）
+│   ├── test_bin/           # テスト用の gkill_server（build_test_server が go build -o で作る。E2E はこれだけを起動する）
 │   ├── playwright/         # Playwright の実行結果（results/）と HTML レポート（report/）
 │   └── installer/          # Windows インストーラーの作業場と出力（build_windows_installer）
 ├── public/                 # 静的アセット（favicon.ico等）
@@ -371,7 +372,8 @@ src/tools/
 ├── extract_manual_src.mjs       # 既存マニュアルから manual_src を抽出
 ├── verify_release_artifacts.mjs # リリース成果物の検証（npm run verify_release_artifacts）
 ├── verify_release_gate.mjs      # リリースゲート。attestation・CI・Nightly を検査（npm run verify_release_gate。release の先頭）
-├── run_test_suite.mjs           # npm run test_* / verify_docs の実体。成功時に attestation を記録
+├── run_test_suite.mjs           # npm run test_* / verify_docs の実体。成功時に attestation を記録（GKILL_HOME を消して渡す）
+├── test_server_bin.mjs          # テスト用の gkill_server を build/test_bin/ に作る（npm run build_test_server。go install しない）
 ├── attestation.mjs              # attestation の共有ライブラリ（git ヘルパ・記録・評価・GitHub API）
 ├── put_version_info.mjs         # version.json の生成（npm run put_version_info_embed）
 ├── build_windows_installer.mjs  # Windows インストーラーを build/installer/ に作る（npm run build_windows_installer。ADR-1004。release では --release。ADR-0904）
@@ -389,9 +391,9 @@ src/tools/
 
 このうち `dev.mjs` / `build_manuals.mjs` / `verify_release_artifacts.mjs` / `verify_release_gate.mjs` / `run_test_suite.mjs` /
 `put_version_info.mjs` / `codeql.mjs` / `license_getter.mjs` / `build_mobile.mjs` / `package_release.mjs` /
-`setup_gkill_develop_env.mjs` は `package.json` の npm スクリプトから直接呼ばれる（`package.json` に `node -e` の1行スクリプトは置かない）。
+`setup_gkill_develop_env.mjs` / `test_server_bin.mjs` は `package.json` の npm スクリプトから直接呼ばれる（`package.json` に `node -e` の1行スクリプトは置かない）。
 `verify_docs.mjs` / `test_plugins.mjs` / `gradle_test.mjs` は `run_test_suite.mjs` 経由で呼ばれる（成功時に attestation を記録するため）。
-`gradle_wrapper.mjs` は `gradle_test.mjs` と `build_mobile.mjs` が import する部品。
+`gradle_wrapper.mjs` は `gradle_test.mjs` と `build_mobile.mjs` が import する部品。`test_server_bin.mjs` は `run-e2e.mjs` と `run_test_suite.mjs` も import する（exe の置き場を1か所で決める）。
 
 ## documents/ — ドキュメント
 

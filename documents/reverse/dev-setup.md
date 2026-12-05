@@ -70,6 +70,7 @@ gkill_server version
 | コマンド | 説明 |
 |---|---|
 | `npm run install_server` | フルビルド → `go install`（ヘッドレスHTTPサーバー） |
+| `npm run build_test_server` | フルビルド → `go build -o build/test_bin/gkill_server(.exe)`（テスト用。E2E とその記録はこれだけを使う。`go install` しないので、PATH にある本番の exe を上書きしない。`npm test` の先頭） |
 | `npm run install_app` | フルビルド → `go install`（デスクトップアプリ、`-H windowsgui`付き） |
 | `npm run go_install` | Goのみインストール（フロントエンド再ビルドなし） |
 | `npm run go_mod` | `go.mod`と`go.sum`を再生成 |
@@ -95,7 +96,7 @@ gkill_server version
 | コマンド | 説明 |
 |---|---|
 | `npm run release` | リリースゲート → フロントエンドビルド → 全プラットフォーム向けクロスコンパイル → Windows インストーラー → zip 化（`src/tools/package_release.mjs`）→ サンプルデータ生成 → 成果物検証 |
-| `npm run verify_release_gate` | リリースゲート（`src/tools/verify_release_gate.mjs`）。作業ツリーがクリーン・必須9スイートの attestation が HEAD の tree と一致・E2E の `gkill_server` も同じ tree・GitHub の CI が HEAD で success・直近 Nightly が success（48時間以内・祖先・依存未変更）を fail-closed で検査し、通れば `release/RELEASE_ATTESTATION_<version>.json` を書く。`release` の先頭で実行される（抜け道フラグ無し。詳細は `operations-guide.md` 3.3） |
+| `npm run verify_release_gate` | リリースゲート（`src/tools/verify_release_gate.mjs`）。作業ツリーがクリーン・必須9スイートの attestation が HEAD の tree と一致・E2E のテスト用 `gkill_server`（`build/test_bin/`）も同じ tree・GitHub の CI が HEAD で success・直近 Nightly が success（48時間以内・祖先・依存未変更）を fail-closed で検査し、通れば `release/RELEASE_ATTESTATION_<version>.json` を書く。`release` の先頭で実行される（抜け道フラグ無し。詳細は `operations-guide.md` 3.3） |
 | `npm run build_x_compile` | 全ターゲットのクロスコンパイル |
 | `npm run build_go_all` | Go ビルドの並列実行（Windows・Linux・Android の各 `gkill_server` / `gkill`） |
 | `npm run copy_android_release` | Android 向け `gkill_server` を APK の `jniLibs` へ写す（`src/tools/build_mobile.mjs`。`build_android_apk` も先に行う） |
@@ -110,7 +111,7 @@ gkill_server version
 | コマンド / スクリプト | 説明 |
 |---|---|
 | `npm run vet_plugins` | `src/plugins/` の各 Go モジュールへ `go vet`（CI の `plugins` ジョブが `test_plugins` の前に回す。`npm test` には入っていない） |
-| `npm run verify_docs` | ドキュメント検証（`src/tools/verify_docs.mjs`）。件数（handler/req_res/view/dialog/endpoint/i18nキー）をコードから突合、reverse資料の相互リンク・参照パス・Mermaid、マニュアルの生成鮮度・アクセシビリティ（`<main>`/`<caption>`/`th scope`）・言語構成一致・リンクを検査。**`npm test` に組み込まれている**（`install_server` の直後） |
+| `npm run verify_docs` | ドキュメント検証（`src/tools/verify_docs.mjs`）。件数（handler/req_res/view/dialog/endpoint/i18nキー）をコードから突合、reverse資料の相互リンク・参照パス・Mermaid、マニュアルの生成鮮度・アクセシビリティ（`<main>`/`<caption>`/`th scope`）・言語構成一致・リンクを検査。**`npm test` に組み込まれている**（`build_test_server` の直後） |
 | `node src/tools/verify_docs.mjs --list` | 実測メトリクスを表示して終了（件数を更新するときの参照元） |
 | `node src/tools/verify_docs.mjs --parity` | 構造パリティ・レポート（日本語=正本に対する各言語マニュアルの見出し/表構造のズレを表示） |
 | `npm run build_manuals` | `resources/manual_src/{lang}/{page}.html`（原稿フラグメント）＋ `_layout.html`（共有レイアウト）から 168 マニュアル（7言語 × 24ページ）を生成。`<main>`/表 `<caption>`/`th scope` を自動付与 |
@@ -207,7 +208,7 @@ export MCP_OAUTH_ISSUER=http://localhost:8808  # リモート時は公開URL
 
 ## 4. ビルドパイプライン詳細
 
-`npm run install_server`（内部で `prepare_install`）は以下のステップを順次実行します。埋め込みコピーは html / i18n / manual / export の4系統です。
+`npm run install_server` / `npm run build_test_server`（内部で `prepare_install`）は以下のステップを順次実行します。埋め込みコピーは html / i18n / manual / export の4系統です。
 
 ```mermaid
 graph TD
@@ -255,7 +256,7 @@ graph TD
 ```
 
 `tree_hash` はビルドした作業ツリーの tree hash（`src/tools/attestation.mjs` の `workingTree()`。クリーンなら `HEAD^{tree}`）。
-`gkill_server version` が `tree:` 行として出力し、E2E の attestation が「PATH 上のバイナリが今のツリーから作られている」ことの
+`gkill_server version` が `tree:` 行として出力し、E2E の attestation が「E2E が起動したテスト用のバイナリ（`build/test_bin/`）が今のツリーから作られている」ことの
 証拠に使う。git が無い環境では `commit_hash` と同じく `unknown` になり、ビルドは止めない。
 
 ## 5. クロスコンパイル設定

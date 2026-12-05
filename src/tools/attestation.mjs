@@ -30,7 +30,7 @@ export const ROOT = path.resolve(__dirname, '..', '..') // src/tools/ → リポ
 export const ATTESTATION_FILE = 'test_attestation.local.json'
 export const ATTESTATION_SCHEMA = 1
 
-// release が要求するスイート。`npm test` の並び（install_server を除く）と同じ集合。
+// release が要求するスイート。`npm test` の並び（先頭の build_test_server を除く）と同じ集合。
 export const REQUIRED_SUITES = [
   'verify_docs',
   'test_server',
@@ -242,13 +242,13 @@ export function evaluateSuites(attestation, tree, requiredSuites = REQUIRED_SUIT
     }
     if (suite === 'test_client_e2e') {
       if (!entry.server_tree) {
-        return { suite, ok: false, reason: 'gkill_server の tree hash が未記録（version.json 無しのビルド）', entry }
+        return { suite, ok: false, reason: 'テスト用の gkill_server（build/test_bin/）の tree hash が未記録（exe が無い、または version.json 無しのビルド）', entry }
       }
       if (entry.server_tree !== tree) {
         return {
           suite,
           ok: false,
-          reason: `PATH の gkill_server が別のツリー（${String(entry.server_tree).slice(0, 7)}）から作られている`,
+          reason: `テスト用の gkill_server（build/test_bin/）が別のツリー（${String(entry.server_tree).slice(0, 7)}）から作られている`,
           entry,
         }
       }

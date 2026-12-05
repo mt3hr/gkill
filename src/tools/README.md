@@ -17,7 +17,8 @@ gkill プロジェクト用のユーティリティスクリプト。
 | `extract_manual_src.mjs` | 手書きだったころのマニュアル（当時の置き場は resources/manual。いまは無い）から `manual_src/` を抽出した一度きりの移行ツール |
 | `verify_release_artifacts.mjs` | `npm run release` 成果物の検証（存在・SHA-256・同梱プラグインの zip の中身・APK 署名・リリースゲート記録との一致） |
 | `verify_release_gate.mjs` | `npm run verify_release_gate` の実体。`npm run release` の先頭で、テスト済み attestation・GitHub の CI / Nightly を検査して通らなければ止める |
-| `run_test_suite.mjs` | `npm run test_*` / `npm run verify_docs` の実体。スイートを 1 本走らせ、成功時に `test_attestation.local.json` へ作業ツリーの tree hash を記録する |
+| `run_test_suite.mjs` | `npm run test_*` / `npm run verify_docs` の実体。スイートを 1 本走らせ、成功時に `test_attestation.local.json` へ作業ツリーの tree hash を記録する。スイートへは環境変数 `GKILL_HOME` を消して渡す（テストが本物のホームを読み書きしないように） |
+| `test_server_bin.mjs` | テスト用の `gkill_server` の置き場（`build/test_bin/`）。`build` で `go build -o` する（`npm run build_test_server` が `prepare_install` のあとに呼ぶ。`go install` しない）。E2E と E2E の記録はここの exe だけを使う |
 | `attestation.mjs` | 上 2 つと `put_version_info.mjs` / `verify_release_artifacts.mjs` の共有ライブラリ（git ヘルパ・記録の読み書き・評価関数・GitHub API） |
 | `put_version_info.mjs` | `npm run put_version_info_embed` の実体。`embed/version.json`（commit / build_time / version / tree_hash）を書く |
 | `__tests__/attestation.test.mjs` | 上記のうち attestation / run_test_suite（引数許可リスト）/ verify_release_gate のテスト（`npm run test_tools`、`vitest.config.tools.ts`） |
@@ -74,9 +75,10 @@ CRLF でサイズが変わったファイルは偽 dirty のまま。`git diff -
 （`--list` は検査せず exit 0、`vet` はテストでない、Gradle は引数が `test` タスクを置き換える）ので、
 引数が 1 つでもあれば記録しない。記録しない場合も exit は 0（スイート自体は通っている）。
 
-### E2E は PATH 上の gkill_server の tree も記録する
+### E2E はテスト用の gkill_server（build/test_bin/）の tree も記録する
 
-E2E は PATH の `gkill_server` を起動するので、古いバイナリで通しても現在のツリーを検証したことにならない。
+E2E は `build/test_bin/` の `gkill_server`（`npm run build_test_server` が `test_server_bin.mjs` で作る）を起動するので、
+古いバイナリで通しても現在のツリーを検証したことにならない。PATH の `gkill_server` は見ない（開発機では本番サービスの実体であることがある）。
 `put_version_info.mjs` が `version.json` に `tree_hash` を焼き込み、`gkill_server version` が `tree:` 行で出す。
 ランナーはそれを `server_tree` として記録し、ゲートは attested tree との一致を要求する。
 `version` サブコマンドも `PersistentPreRun` でログを初期化するので、run-e2e.mjs と同じ

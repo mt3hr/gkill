@@ -67,16 +67,17 @@ All commands are npm scripts defined in `package.json`. No CGO required (pure Go
 | `npm run build` | Build frontend (`vue-tsc --build` + `vite build` in parallel) |
 | `npm run lint` | ESLint with auto-fix (flat config, `eslint.config.js`) |
 | `npm run install_server` | Full build: frontend → embed → `go install` (headless HTTP server) |
+| `npm run build_test_server` | Full build → `go build -o build/test_bin/`（テスト用。`go install` しない。E2E はこれだけを起動する） |
 | `npm run install_app` | Full build: frontend → embed → `go install` (desktop app with go-astilectron window) |
 | `npm run go_install` | Go install only (skip frontend rebuild) |
 | `npm run go_mod` | Regenerate `go.mod` and `go.sum` from scratch |
-| `npm test` | Run all tests (build + docs verification + server + client + MCP + tools + plugins + Android + Wear OS)。各 `test_*` は `src/tools/run_test_suite.mjs` 経由で、成功時に `test_attestation.local.json` へ記録する |
+| `npm test` | Run all tests (`build_test_server` + docs verification + server + client + MCP + tools + plugins + Android + Wear OS)。各 `test_*` は `src/tools/run_test_suite.mjs` 経由で、成功時に `test_attestation.local.json` へ記録する |
 | `npm run test_plugins` | Go tests for each standalone plugin module under `src/plugins/` |
 | `npm run vet_plugins` | `go vet` for the same plugin modules (CI runs it before `test_plugins`; `npm test` does not) |
 | `npm run verify_docs` | Docs CI: checks doc counts against code, cross-links, referenced paths, Mermaid blocks, manual freshness. `--list` prints the measured metrics |
 | `npm run test_server` | Go tests (`go test ./...` in `src/server`) |
 | `npm run test_client_unit` | Vitest unit tests |
-| `npm run test_client_e2e` | Playwright E2E tests (gkill_server + Vite を空きポートで自動起動・停止、`$HOME/gkill_test`使用) |
+| `npm run test_client_e2e` | Playwright E2E tests (`build/test_bin` の gkill_server + Vite を空きポートで自動起動・停止、`$HOME/gkill_test`使用) |
 | `npm run test_mcp` | MCP server tests (Go, `go test ./gkill/mcp/...` in `src/server`。`test_server` にも含まれる) |
 | `npm run test_tools` | `src/tools/` のリリースゲート・attestation ランナーのテスト (Vitest) |
 | `npm run verify_release_gate` | リリースゲート。作業ツリーがクリーン・全スイートの attestation が HEAD の tree と一致・GitHub の CI / Nightly が緑でなければ止める（抜け道なし） |

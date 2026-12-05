@@ -19,8 +19,13 @@
 //     （--list、vet、Gradle タスク名）ので、引数が 1 つでもあれば記録しない
 // 記録しない場合も exit は 0 のまま（スイート自体は通っている）。不足はゲートが列挙する。
 //
-// E2E だけは PATH 上の gkill_server の tree hash も記録する。E2E は PATH のバイナリを
-// 起動するので、古いバイナリで通しても現在のツリーを検証したことにならないため。
+// E2E だけはテスト用の gkill_server（build/test_bin/。test_server_bin.mjs）の tree hash も記録する。
+// E2E はその exe を起動するので、古い exe で通しても現在のツリーを検証したことにならないため。
+// PATH の gkill_server は見ない（開発機では本番サービスの実体であることがある）。
+//
+// スイートには環境変数 GKILL_HOME を消して渡す（suiteEnv）。gkill の本体とプラグインは GKILL_HOME を
+// --gkill_home_dir や既定の $HOME/gkill より先に見る箇所があり、開発機で設定されたままだと、
+// テストが本物のホームの下（プラグイン・キャッシュ・スキル）を読み書きしてしまう。
 //
 // 依存なし（Node 標準のみ）。
 
@@ -34,6 +39,7 @@ import {
   workingTree,
   recordSuite,
 } from './attestation.mjs'
+import { testServerBinPath } from './test_server_bin.mjs'
 
 const node = process.execPath
 const vitest = [node, path.join(ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run']
@@ -150,17 +156,29 @@ export function parseServerTreeHash(stdout) {
   return m ? m[1] : null
 }
 
-// PATH 上の gkill_server が埋め込んでいる tree hash。run-e2e.mjs と同じホームと --log none で
-// 呼び、本番の ~/gkill/logs を触らない（version サブコマンドも PersistentPreRun でログを初期化する）。
-export function serverTreeHash() {
+// テスト用の gkill_server（build/test_bin/）が埋め込んでいる tree hash。exe が無ければ null。
+// run-e2e.mjs と同じホームと --log none で呼び、本番の ~/gkill/logs を触らない
+// （version サブコマンドも PersistentPreRun でログを初期化する）。
+export function serverTreeHash(bin = testServerBinPath()) {
   const home = process.env.HOME || process.env.USERPROFILE || ''
-  const res = spawnSync('gkill_server', [
+  const res = spawnSync(bin, [
     '--gkill_home_dir', path.join(home, 'gkill_test'),
     '--log', 'none',
     'version',
   ], { encoding: 'utf8' })
   if (res.error || res.status !== 0) return null
   return parseServerTreeHash(res.stdout)
+}
+
+// suiteEnv はスイートへ渡す環境変数。GKILL_HOME だけを消す（Windows の環境変数名は大小を区別しないので、
+// どの綴りで入っていても消す）。ほかは触らない。
+export function suiteEnv(env = process.env) {
+  const out = {}
+  for (const [k, v] of Object.entries(env)) {
+    if (k.toUpperCase() === 'GKILL_HOME') continue
+    out[k] = v
+  }
+  return out
 }
 
 // 記録するかの判定。スイートの結果と環境と引数から決まり、ここ以外で記録の可否を決めない。
@@ -190,7 +208,7 @@ function main() {
   }
 
   const [cmd, ...cmdArgs] = spec.command
-  const res = spawnSync(cmd, [...cmdArgs, ...args], { cwd: spec.cwd, stdio: 'inherit' })
+  const res = spawnSync(cmd, [...cmdArgs, ...args], { cwd: spec.cwd, stdio: 'inherit', env: suiteEnv() })
   if (res.error) {
     console.error(`${suite}: ${cmd} を実行できない: ${res.error.message}`)
     process.exit(1)

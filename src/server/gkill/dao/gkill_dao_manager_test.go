@@ -1,10 +1,7 @@
 package dao
 
 import (
-	"os"
 	"testing"
-
-	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
 func TestConfigDAOsStructFields(t *testing.T) {
@@ -37,20 +34,9 @@ func TestConfigDAOsStructFields(t *testing.T) {
 }
 
 func TestNewGkillDAOManager(t *testing.T) {
-	// Use os.MkdirTemp instead of t.TempDir() because the DAO manager
-	// opens SQLite databases that hold file handles, and t.TempDir()
-	// auto-cleanup fails on Windows when files are still locked.
-	tmpDir, err := os.MkdirTemp("", "gkill_dao_test_*")
-	if err != nil {
-		t.Fatalf("MkdirTemp: %v", err)
-	}
-	// Best-effort cleanup; may fail on Windows due to locked SQLite files.
-	defer os.RemoveAll(tmpDir)
-
-	// Override gkill_options to use temp directory
-	origConfigDir := gkill_options.ConfigDir
-	gkill_options.ConfigDir = tmpDir
-	defer func() { gkill_options.ConfigDir = origConfigDir }()
+	// ConfigDir だけを差し替えると、NewGkillDAOManager が本番のホームの plugins/ を作り、
+	// スキルの置き場も本番を向く。ホーム一式を一時ディレクトリへ向ける共通の準備を使う。
+	setupGitRepGlobTestOptions(t)
 
 	manager, err := NewGkillDAOManager()
 	if err != nil {
@@ -68,15 +54,8 @@ func TestNewGkillDAOManager(t *testing.T) {
 // 重なる Pause/Resume で、内側の Resume 後も外側が生きている間は skip を継続し、
 // 全 Resume 後に初めて再開されること、二重 Resume で負数にならないことを確かめる。
 func TestSetSkipIDF_RefCount(t *testing.T) {
-	tmpDir, err := os.MkdirTemp("", "gkill_dao_skipidf_test_*")
-	if err != nil {
-		t.Fatalf("MkdirTemp: %v", err)
-	}
-	defer os.RemoveAll(tmpDir)
-
-	origConfigDir := gkill_options.ConfigDir
-	gkill_options.ConfigDir = tmpDir
-	defer func() { gkill_options.ConfigDir = origConfigDir }()
+	// ホーム一式を一時ディレクトリへ向ける（TestNewGkillDAOManager と同じ理由）
+	setupGitRepGlobTestOptions(t)
 
 	manager, err := NewGkillDAOManager()
 	if err != nil {

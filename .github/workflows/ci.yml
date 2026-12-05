@@ -2,7 +2,7 @@ name: CI
 
 # ビルドとテストを回すワークフロー。
 # これまでCIはCodeQLだけで、push/PRでコンパイルもテストも実行していなかった。
-# ローカルの `npm test` は install_server から始まって30分近くかかるため、
+# ローカルの `npm test` は build_test_server から始まって30分近くかかるため、
 # ここでは E2E / Android / Wear OS を外した「速い層」だけを回す。
 on:
   push:

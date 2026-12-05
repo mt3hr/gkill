@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -122,8 +123,15 @@ func mustTransport(t *testing.T, server *Server, port int, oauth *OAuthServer, o
 }
 
 // startTransport は実ポートで待ち受け、ポート番号を返す。
+//
+// 待ち受けは 127.0.0.1 に寄せる（BindAddr も MCP_BIND_ADDR も無いときだけ。どちらかを指定したテストはその値を確かめる）。
+// 既定の 0.0.0.0 のままだと、Windows ではテスト実行ファイルが毎回別の一時パスに作られるため、
+// 実行のたびにファイアウォールの許可を求める確認が出る。ループバックだけの待ち受けなら確認は出ない。
 func startTransport(t *testing.T, transport *HttpTransport) int {
 	t.Helper()
+	if transport.BindAddr == "" && os.Getenv("MCP_BIND_ADDR") == "" {
+		transport.BindAddr = "127.0.0.1"
+	}
 	expectNoError(t, transport.Start())
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
