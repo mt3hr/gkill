@@ -9,12 +9,12 @@ gkill プロジェクト用のユーティリティスクリプト。
 | `dev.mjs` | `npm run dev` の実体。`--api=<url>` で接続先gkill_serverを指定してViteを起動する |
 | `license_getter.mjs` | `npm run license_getter` の実体。依存ライブラリのライセンス一覧を `LICENSES_DEPENDENCE` に出力する |
 | `verify_docs.mjs` | `npm run verify_docs` の実体。資料の件数・リンク・Mermaid・マニュアル鮮度・境界対応表（`documents/reverse/cross-boundary-map.md` の表とコードの突き合わせ）・ADR の番号帯・reverse 資料の索引網羅・個人情報パターン・ユーザー向け資料の用語（開発コード名の大文字形・小文字形と内部識別子。`<code>` / `<pre>` の中は除く）・テストファイルの索引網羅（`src/plugins/` の独立モジュールを除く全テストファイルについて、それを指す記述がいずれかの `ABOUT_TEST.md` にあること。名前は前後の区切り付きで照合し、同名のテストが複数あるときはパス付きの記述か、そのファイルだけを配下に持つ `ABOUT_TEST.md` の記述だけを数える）・`src/server/ABOUT_TEST.md` の分類表の和と合計行の一致 等の機械検査 |
-| `build_manuals.mjs` | `resources/manual_src/` から `resources/manual/` を生成する |
-| `build_export_template.mjs` | HTML 出力用の単一ファイルガワ（`vite.export.config.ts` 経由）をビルドし `embed/export/` へ配置する |
+| `build_manuals.mjs` | `resources/manual_src/` から `build/manual/` を生成する |
+| `build_export_template.mjs` | `vite.export.config.ts` が出した `build/export_shell/` を、外部参照のない1枚の `build/export/template.html` へ畳む（`embed/export/` へは `copy_export_template_to_app_embed` が写す） |
 | `manual_build.mjs` | マニュアル生成の共通ロジック（`build_manuals.mjs` / `verify_docs.mjs` から利用） |
 | `manual_a11y.mjs` | マニュアルのアクセシビリティ検査ヘルパー |
 | `manual_ascii_fix.mjs` | マニュアル内の文字化け・ASCII 修正ユーティリティ |
-| `extract_manual_src.mjs` | 既存 `resources/manual/` から `manual_src/` を抽出する移行ツール |
+| `extract_manual_src.mjs` | 手書きだったころのマニュアル（当時の置き場は resources/manual。いまは無い）から `manual_src/` を抽出した一度きりの移行ツール |
 | `verify_release_artifacts.mjs` | `npm run release` 成果物の検証（存在・SHA-256・同梱プラグインの zip の中身・APK 署名・リリースゲート記録との一致） |
 | `verify_release_gate.mjs` | `npm run verify_release_gate` の実体。`npm run release` の先頭で、テスト済み attestation・GitHub の CI / Nightly を検査して通らなければ止める |
 | `run_test_suite.mjs` | `npm run test_*` / `npm run verify_docs` の実体。スイートを 1 本走らせ、成功時に `test_attestation.local.json` へ作業ツリーの tree hash を記録する |

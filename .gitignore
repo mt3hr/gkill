@@ -1,7 +1,7 @@
 .DS_Store
 /node_modules
-# 生成物の置き場（Vite の出力 build/web・build/export_shell、Playwright の出力 build/playwright、
-# Windows インストーラーの作業場 build/installer）。配布物は release/
+# 生成物の置き場（Vite の出力 build/web・build/export_shell、HTML 出力のテンプレート build/export、
+# マニュアル build/manual、Playwright の出力 build/playwright、Windows インストーラーの作業場 build/installer）。配布物は release/
 /build/
 /release/*
 /**/embed/**/*
@@ -78,9 +78,6 @@ src/wear_os/phone_companion/src/main/res/raw/wearable_app.apk
 
 src/client/__tests__/e2e/.auth/
 
-# 生成されたManual
-resources/manual/*
-
 # Windowsのアイコン埋め込み用リソース。
 # rsrc が build_windows_amd64 / build_windows_amd64_app の中で生成し、
 # ビルド後に消す一時ファイル。中断すると残る
@@ -92,6 +89,3 @@ resources/manual/*
 # 手元検証で作られる SQLite の残骸
 user_config_test.db
 
-# 「HTML で出力」のガワを畳んだテンプレート（第2 Vite ビルドの出力 build/export_shell から作る）。
-# resources/manual と同じく生成物なので追跡しない。embed へは prepare_install が写す
-resources/export/

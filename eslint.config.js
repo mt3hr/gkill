@@ -9,7 +9,7 @@ export default [
   },
   {
     name: 'app/files-to-ignore',
-    ignores: ['build/**', 'release/**', '**/coverage/**', 'src/server/**', 'resources/export/**'],
+    ignores: ['build/**', 'release/**', '**/coverage/**', 'src/server/**'],
   },
   ...pluginVue.configs['flat/essential'],
   ...vueTsEslintConfig(),

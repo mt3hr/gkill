@@ -34,8 +34,9 @@ CSS の中の `url(/assets/*.woff2)` は残る（フォント用の自前処理�
 
 ## Decision
 
-出力のガワを**第2の Vite ビルド**（`vite.export.config.ts` → `dist_export/`）にし、
-畳むのは自前のスクリプト（`src/tools/build_export_template.mjs` → `resources/export/template.html`）が行う。
+出力のガワを**第2の Vite ビルド**（`vite.export.config.ts` → `build/export_shell/`）にし、
+畳むのは自前のスクリプト（`src/tools/build_export_template.mjs` → `build/export/template.html`）が行う。
+（2026-12 追記: 生成物をルート直下の `build/` へ集めたので、出力先を当初の dist_export と resources/export から上のとおりに移した。決定の中身は変わらない）
 
 - `vite.export.config.ts` は `VitePWA` と `vueDevTools` を入れない。
   `mdiWoff2Only()` は `vite.config.ts` から **export して共有する**（写すと
@@ -78,13 +79,13 @@ CSS の中の `url(/assets/*.woff2)` は残る（フォント用の自前処理�
 - **`export-main.ts` に本体の `main.ts` から写してはいけないものがある**：`router`（ルートが無く、
   `@vue/devtools-api` が付いてくる）、`registerSW` / `virtual:pwa-register`（通信する）、
   `GkillAPI.apply_locale()`（Cookie を読んでロケールを動的 import する）。
-- `dist_export/` と `resources/export/` は生成物なので `.gitignore` に入れ、**ESLint の
-  無視リストにも入れる**（minify 済みのバンドルを対象にすると数千件の指摘が出る）。
+- `build/export_shell/` と `build/export/` は生成物なので `.gitignore` に入れ、**ESLint の
+  無視リストにも入れる**（どちらも `build/` ごと入っている）（minify 済みのバンドルを対象にすると数千件の指摘が出る）。
 - **`npm run prepare_install` を通さない裸の `go build` では `embed/export/` が空になる。**
   `embed/html` と同じ性質で、出力 API だけが落ちる形にすること（起動時に panic させると、
   出力を使わない人のサーバまで立たなくなる）。
 - ガワを確かめるには **HTTP で配る必要がある**（`file://` は Chrome 拡張も内蔵ブラウザも開けない）。
-  `resources/export` を静的に配って `template.html` を開く（`.claude/launch.json` は追跡されないので、
+  `build/export` を静的に配って `template.html` を開く（`.claude/launch.json` は追跡されないので、
   各自の環境で `export-template-view` のような設定を置くか、その場で静的サーバを立てる）。
 
 ## Evidence

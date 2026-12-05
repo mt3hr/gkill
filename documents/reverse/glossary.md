@@ -212,7 +212,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | **ブックマークレット** | ブラウザから URLog を直接追加するための JavaScript。ログイン時に専用セッションが自動作成される |
 | **共有ページ** | 認証不要で Kyou やタスクを閲覧できる公開リンク。`ShareKyouListInfo` で検索条件を含む共有リンクを生成する |
 | **同名フォルダ（sidecar）** | HTML 出力の2つめの形式。`foo.html` の隣に `foo/` を作り、メディアをそこへ置く。単一 HTML より軽いが、渡すときは2つを一緒に渡す。中のファイル名は内容ハッシュで、元のファイル名は使わない（[ADR-0713](../adr/0713-sidecar-file-names-are-content-hashes.md)） |
-| **ガワ（出力テンプレート）** | HTML 出力の受け皿になる、第2の Vite ビルドで作る自己完結 HTML。`resources/export/template.html` に置き、Go の embed に載る。焼き込みはこの中の JSON を差し替えて行う（[ADR-0903](../adr/0903-export-shell-is-a-second-vite-build.md)） |
+| **ガワ（出力テンプレート）** | HTML 出力の受け皿になる、第2の Vite ビルドで作る自己完結 HTML。`build/export/template.html` に置き（生成物で追跡しない）、Go の embed に載る。焼き込みはこの中の JSON を差し替えて行う（[ADR-0903](../adr/0903-export-shell-is-a-second-vite-build.md)） |
 | **オレオレTLS** | 自己署名 TLS 証明書の生成機能。サーバ設定画面から生成できる |
 | **ホットリロード** | データの自動再読み込み機能 |
 | **FindQuery** | 検索クエリ。キーワード・日時範囲・タグ・データ型・デバイス等の複合条件で Kyou を検索する |

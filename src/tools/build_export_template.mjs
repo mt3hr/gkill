@@ -2,7 +2,7 @@
 // 編集前に読む: documents/adr/0903-export-shell-is-a-second-vite-build.md
 //
 // vite.export.config.ts が出した build/export_shell/ を1枚の自己完結した HTML へ畳み、
-// resources/export/template.html へ書く。これがサーバ（export_html_render.go）が
+// build/export/template.html へ書く。これがサーバ（export_html_render.go）が
 // データを差し込むガワになる。
 //
 // 畳むもの:
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DIST = path.join(ROOT, 'build', 'export_shell')
-const OUT_DIR = path.join(ROOT, 'resources', 'export')
+const OUT_DIR = path.join(ROOT, 'build', 'export')
 const OUT_FILE = path.join(OUT_DIR, 'template.html')
 
 /** 拡張子 → data: URI の MIME。ここに無い拡張子が出てきたら落とす（黙って壊れた参照を残さない） */

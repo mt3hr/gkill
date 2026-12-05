@@ -13,14 +13,14 @@ gkill/
 ├── build/                  # 生成物の置き場（gitignore済み。丸ごと消してよい）
 │   ├── web/                # フロントエンドビルド成果物（vite build 出力先。prepare_install が embed/html へ写す）
 │   ├── export_shell/       # HTML 出力のガワのビルド成果物（第2の vite build 出力先）
+│   ├── export/             # HTML 出力のガワ（template.html。build_export_template.mjs が export_shell を1枚に畳む。go:embed に載る）
+│   ├── manual/             # 生成済みHTMLマニュアル（7言語×25ページ、go:embed対象。build_manuals が manual_src から生成する）
 │   ├── playwright/         # Playwright の実行結果（results/）と HTML レポート（report/）
 │   └── installer/          # Windows インストーラーの作業場と出力（build_windows_installer）
 ├── public/                 # 静的アセット（favicon.ico等）
 ├── release/                # リリースビルド成果物（クロスコンパイル時に生成）
 ├── resources/              # リソースファイル
-│   ├── manual/             # 生成済みHTMLマニュアル（7言語×25ページ、go:embed対象。gitignore済みで build_manuals が生成する）
-│   ├── manual_src/         # マニュアルの原本（7言語 + _layout.html）。build_manuals.mjs の入力
-│   ├── export/             # HTML 出力のガワ（template.html。build_export_template.mjs が生成し go:embed に載る。gitignore済み）
+│   ├── manual_src/         # マニュアルの原本（7言語 + _layout.html）。build_manuals.mjs の入力（生成先は build/manual/）
 │   └── gkill_sample_data/  # サンプルデータ
 ├── .github/                # GitHub Actions ワークフロー
 ├── node_modules/           # npm依存パッケージ（git管理外）
@@ -363,8 +363,8 @@ src/locales/
 src/tools/
 ├── dev.mjs                      # npm run dev のラッパー（--api / --api-target を GKILL_API_PROXY_TARGET に変換）
 ├── verify_docs.mjs              # docs CI。件数・リンク・参照パス・Mermaid・マニュアルを検証（npm run verify_docs）
-├── build_manuals.mjs            # resources/manual_src/ → resources/manual/ を生成（npm run build_manuals）
-├── build_export_template.mjs    # build/export_shell → resources/export/template.html。外部参照ゼロを機械検査する
+├── build_manuals.mjs            # resources/manual_src/ → build/manual/ を生成（npm run build_manuals）
+├── build_export_template.mjs    # build/export_shell → build/export/template.html。外部参照ゼロを機械検査する
 ├── manual_build.mjs             # マニュアル生成の実体（verify_docs からも import される）
 ├── manual_a11y.mjs              # マニュアルのアクセシビリティ検査
 ├── manual_ascii_fix.mjs         # マニュアルのASCII正規化

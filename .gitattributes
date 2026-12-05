@@ -4,8 +4,7 @@ src/android/gradlew text eol=lf
 src/wear_os/gradlew text eol=lf
 *.bat text eol=crlf
 
-# マニュアル（生成物）・原稿フラグメント・docs ツールは LF 固定。
-# 生成鮮度チェック（verify_docs）が Windows/Linux で一致するようにするため。
-resources/manual/** text eol=lf
+# マニュアルの原稿フラグメント・docs ツールは LF 固定。
+# 生成鮮度チェック（verify_docs）が Windows/Linux で一致するようにするため（生成物の build/manual は追跡しない）。
 resources/manual_src/** text eol=lf
 src/tools/*.mjs text eol=lf

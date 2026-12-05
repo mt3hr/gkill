@@ -9,7 +9,8 @@ import { applyA11y } from './manual_a11y.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.resolve(__dirname, '..', '..')
 export const SRC_DIR = path.join(ROOT, 'resources', 'manual_src')
-export const OUT_DIR = path.join(ROOT, 'resources', 'manual')
+// 生成物は build/ の下へ出す（追跡しない。prepare_install が embed/manual へ写す）
+export const OUT_DIR = path.join(ROOT, 'build', 'manual')
 
 function fillTemplate(layout, { lang, title, content }) {
   return layout
@@ -44,7 +45,7 @@ export function renderAll() {
       const { title, content } = parseFragment(frag, `${lang}/${page}`)
       const html = fillTemplate(layout, { lang, title, content: applyA11y(content) })
       results.push({
-        relPath: `resources/manual/${lang}/${page}`,
+        relPath: `build/manual/${lang}/${page}`,
         outPath: path.join(OUT_DIR, lang, page),
         content: html,
       })

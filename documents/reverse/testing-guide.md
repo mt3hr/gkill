@@ -183,7 +183,7 @@ npm run test_client_e2e -- login.spec.ts --debug
 フロントエンド一式をビルドしなくてもここだけ用意すれば Go のテストが回る。
 
 **`docs` ジョブが `build_manuals` を先に実行する理由**:
-`resources/manual/` は生成物で追跡していない。`verify_docs` はマニュアルの
+`build/manual/` は生成物で追跡していない。`verify_docs` はマニュアルの
 生成鮮度と言語間のページ集合一致を見るため、先に `manual_src` から生成する必要がある。
 
 なお `src/server/gkill/api/embed/PLACEHOLDER.md` は、embed 配下が空だと

@@ -10,9 +10,6 @@ paths-ignore:
   # 製品バイナリには含まれず、入力も自リポジトリ内のファイルに限られる。
   - src/tools/**
 
-  # マニュアルの生成物（.gitignoreで無視しているが明示しておく）
-  - resources/manual/**
-
   # テストコード。製品バイナリには含まれず、入力も自リポジトリ内に限られる。
   # os.tmpdir() をテストだけが使っているために、テイントを追われた lib 側が
   # js/insecure-temporary-file として報告されるのを避ける。
@@ -26,9 +23,9 @@ paths-ignore:
   # 実測: 除外前 2919件 → 除外後 5件（2919件のうち 2812件が Gradle の
   # configuration-cache レポート、81件が Playwright レポート、22件が Vite の
   # minified バンドル。いずれも手で書いたコードではない）。
-  # build/ はルート直下の生成物の置き場（Vite の出力・Playwright の出力・インストーラーの作業場）も兼ねる
+  # build/ はルート直下の生成物の置き場（Vite の出力・マニュアル・HTML 出力のテンプレート・Playwright の出力・インストーラーの作業場）も兼ねる
   - "**/build/**"
 
-  # embed 配下は build/web/ と resources/manual/ のコピー（//go:embed 用）。
+  # embed 配下は build/web/・build/manual/・build/export/ のコピー（//go:embed 用）。
   # 追跡しているのは PLACEHOLDER.md だけ。
   - "**/embed/**"

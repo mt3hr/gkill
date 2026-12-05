@@ -475,7 +475,7 @@ multipart POST がもう一度届く。届く内容が同一なので、再配�
 | `assetsInlineLimit` | 上限なし | 画像・フォントを data URI へ畳む。別ファイルのまま残ると `file://` ではドライブ直下を指して読めず、**`<img>` の失敗は例外にならないので気づけない** |
 | PWA プラグイン | 入れない | Service Worker の登録が入ると、出力したファイルが通信しようとする |
 
-成果物は `build/export_shell/` に出て、`build_export_template.mjs` が1枚の `resources/export/template.html` へ畳む。
+成果物は `build/export_shell/` に出て、`build_export_template.mjs` が1枚の `build/export/template.html` へ畳む。
 その際に**外部参照がゼロであることを機械検査する**（`<script src>` / `<link href>` / JS の中の `/assets/` の文字列）。
 検査を外すと「開いた本人の手元では動くが、渡した相手の手元でだけ白紙になる」ファイルが出る。
 決定と却下案は [ADR-0903](../adr/0903-export-shell-is-a-second-vite-build.md)。

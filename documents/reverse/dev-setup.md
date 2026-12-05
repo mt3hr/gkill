@@ -82,10 +82,10 @@ gkill_server version
 | `npm run put_version_info_embed` | `version.json`（コミットハッシュ+ビルド日時+バージョン+作業ツリーの tree hash）を生成（`src/tools/put_version_info.mjs`） |
 | `npm run copy_web_to_app_embed` | `build/web/`をembedディレクトリにコピー |
 | `npm run copy_i18n_to_app_embed` | `src/locales/`をembedディレクトリにコピー |
-| `npm run build_manuals` | `resources/manual_src/` の原稿から `resources/manual/`（7言語HTMLマニュアル）を生成 |
-| `npm run copy_manual_to_app_embed` | `resources/manual/`（7言語HTMLマニュアル）をembedディレクトリにコピー |
-| `npm run build_export_shell` / `npm run build_export_template` | `vite.export.config.ts` で HTML 出力用ガワをビルドし単一テンプレート（`resources/export/template.html`）へ畳む |
-| `npm run copy_export_template_to_app_embed` | `resources/export/template.html` を embed ディレクトリ（`embed/export/`）にコピー |
+| `npm run build_manuals` | `resources/manual_src/` の原稿から `build/manual/`（7言語HTMLマニュアル）を生成 |
+| `npm run copy_manual_to_app_embed` | `build/manual/`（7言語HTMLマニュアル）をembedディレクトリにコピー |
+| `npm run build_export_shell` / `npm run build_export_template` | `vite.export.config.ts` で HTML 出力用ガワをビルドし単一テンプレート（`build/export/template.html`）へ畳む |
+| `npm run copy_export_template_to_app_embed` | `build/export/template.html` を embed ディレクトリ（`embed/export/`）にコピー |
 | `npm run clean_web` | `build/web/`をクリーン |
 | `npm run clean_export_shell` | `build/export_shell/`（HTML 出力用ガワのビルド結果）をクリーン |
 | `npm run prepare_install` | 上記を順次実行（clean_web → clean_app_embed → version生成 → build → copy html / i18n → build_manuals → copy manual → export template ビルド・copy の4系統コピー） |
@@ -123,7 +123,7 @@ gkill_server version
 | `src/tools/put_version_info.mjs` | `npm run put_version_info_embed` の実体（`version.json` に `tree_hash` を含めて書く） |
 | `src/tools/license_getter.mjs` | 依存パッケージのライセンス情報収集（`npm run license_getter` で `LICENSES_DEPENDENCE` を生成。Go 13モジュール（`src/server` + `src/plugins` の各プラグイン。自動発見）+ npm 本番依存 + Android / Wear OS の Gradle 依存。Gradle 環境が無ければ `--skip-gradle`） |
 
-**マニュアル編集の流儀:** マニュアルは手書きHTMLではなく `resources/manual_src/` の原稿（HTMLフラグメント）を編集し、`npm run build_manuals` で `resources/manual/` を再生成する。`resources/manual/` を直接編集しても `verify_docs` の生成鮮度チェックで検出される。共通の head/style/テーマスクリプトは `_layout.html` に集約されている。
+**マニュアル編集の流儀:** マニュアルは手書きHTMLではなく `resources/manual_src/` の原稿（HTMLフラグメント）を編集し、`npm run build_manuals` で `build/manual/` を再生成する。`build/manual/` を直接編集しても `verify_docs` の生成鮮度チェックで検出される。共通の head/style/テーマスクリプトは `_layout.html` に集約されている。
 
 > **注意:** `src/tools/extract_manual_src.mjs` は「元の手書きマニュアル」から原稿を切り出す**一度きりの移行専用**ツール。生成済み（`<main>` を含む）マニュアルに対しては安全ガードで実行を拒否する。
 
@@ -240,7 +240,7 @@ graph TD
 
 **注記:**
 - ステップ4の`type_check`と`build_web`は`npm-run-all2`により並列実行されます
-- 生成物は `build/` の下へ集まります（`build/web/`・`build/export_shell/`。ほかに Playwright の `build/playwright/` とインストーラーの `build/installer/`）。どれも gitignore 済みで、丸ごと消してよい
+- 生成物は `build/` の下へ集まります（`build/web/`・`build/export_shell/`・`build/export/`・`build/manual/`。ほかに Playwright の `build/playwright/` とインストーラーの `build/installer/`）。どれも gitignore 済みで、丸ごと消してよい
 - `go install`でフロントエンドの成果物が`//go:embed`によりバイナリに埋め込まれます
 
 ### version.json の構造

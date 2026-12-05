@@ -136,9 +136,9 @@ npm run go_install
 3. `vue-tsc` 型チェック + `vite build`
 4. `build/web/` → `server/gkill/api/embed/html/` にコピー
 5. `locales/` → `server/gkill/api/embed/i18n/locales/` にコピー
-6. `build_manuals`（`resources/manual_src/` → `resources/manual/`）
-7. `resources/manual/` → `server/gkill/api/embed/manual/` にコピー
-8. `build_export_template`（`vite.export.config.ts` で単一ファイル HTML ガワを生成 → `server/gkill/api/embed/export/` にコピー）
+6. `build_manuals`（`resources/manual_src/` → `build/manual/`）
+7. `build/manual/` → `server/gkill/api/embed/manual/` にコピー
+8. `build_export_template`（`vite.export.config.ts` で単一ファイル HTML ガワを `build/export/template.html` に生成 → `server/gkill/api/embed/export/` にコピー）
 9. `go install`
 
 **前提条件:**
@@ -151,7 +151,7 @@ npm run go_install
 |---------|------|
 | `dev.mjs` | `npm run dev` のラッパー。`--api` を `GKILL_API_PROXY_TARGET` に変換して Vite に渡す |
 | `manual_build.mjs` | マニュアル生成の共有ロジック（`manual_src` のフラグメント + `_layout.html`） |
-| `build_manuals.mjs` | `resources/manual_src/` → `resources/manual/` の書き出し |
+| `build_manuals.mjs` | `resources/manual_src/` → `build/manual/` の書き出し |
 | `build_export_template.mjs` | HTML 出力用の単一ファイルガワをビルドし `embed/export/` へ配置する |
 | `manual_a11y.mjs` | マニュアル HTML のアクセシビリティ補正（`<caption>` 付与・`th` の `scope` 等） |
 | `manual_ascii_fix.mjs` | マニュアル原稿の記号正規化 |

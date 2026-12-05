@@ -1260,7 +1260,7 @@ function checkMermaid() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 6. マニュアル（resources/manual）の検証
+// 6. マニュアル（build/manual。resources/manual_src から生成）の検証
 //    - 生成鮮度: manual_src から生成した内容が on-disk と一致するか
 //    - a11y 不変条件: <main> 有り / 全 <table> に <caption> / 素の <th> 無し
 //    - 言語構成一致: 全言語のページ集合が同一
@@ -1283,7 +1283,7 @@ function checkManuals() {
     }
   }
 
-  if (!fs.existsSync(OUT_DIR)) { err('resources/manual が存在しない'); return }
+  if (!fs.existsSync(OUT_DIR)) { err('build/manual が存在しない（npm run build_manuals）'); return }
   const langs = fs.readdirSync(OUT_DIR).filter((d) =>
     fs.statSync(path.join(OUT_DIR, d)).isDirectory())
 
@@ -1302,7 +1302,7 @@ function checkManuals() {
   for (const lang of langs) {
     const langDir = path.join(OUT_DIR, lang)
     for (const page of fs.readdirSync(langDir).filter((f) => f.endsWith('.html'))) {
-      const rel = `resources/manual/${lang}/${page}`
+      const rel = `build/manual/${lang}/${page}`
       const text = fs.readFileSync(path.join(langDir, page), 'utf8')
       if (!text.includes('<main>')) err(`a11y: <main> 無し: ${rel}`)
       const tables = (text.match(/<table>/g) || []).length
