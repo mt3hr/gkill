@@ -181,7 +181,7 @@ func kyouOf(row recordRow) sdk.Kyou {
 		CreateDevice: device,
 		UpdateDevice: device,
 		// 名前をタグにしておくと、rykv のタグツリーから指標だけを選べる。
-		Tags: []string{tagHealthConnect, row.Title},
+		Tags: []string{tagHealthConnect, tagOfTitle(row.Title)},
 	}
 	if row.Kind == recordKindTimeIs {
 		kyou.DataType = dataTypeTimeIs
@@ -193,6 +193,14 @@ func kyouOf(row recordRow) sdk.Kyou {
 	}
 	kyou.Typed = &sdk.TypedData{KC: &sdk.KC{Title: row.Title, NumValue: json.Number(row.NumValue)}}
 	return kyou
+}
+
+// tagOfTitle は記録の名前から末尾の「(ヘルスコネクト)」を外したタグ名（「歩数(ヘルスコネクト)」→「歩数」）。
+//
+// 名前（KC / TimeIs の Title）は推移グラフのまとまりの鍵なので Fitbit と混ざらないよう接尾辞を残すが、タグは
+// 「HealthConnect」タグが一緒に付くので出所は分かる。Fitbit など他のプラグインと同じタグ名になってもかまわない。
+func tagOfTitle(title string) string {
+	return strings.TrimSuffix(title, titleSuffix)
 }
 
 // endKyouOf は TimeIs の終了の Kyou。ID・版・型別データ・タグは開始と同じで、data_type と関連時刻だけが違う。

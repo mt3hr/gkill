@@ -43,8 +43,35 @@ func TestEndKyouSharesIDAndVersionWithStart(t *testing.T) {
 	if start.Typed.TimeIs.EndTime == nil || !start.Typed.TimeIs.EndTime.Equal(time.Unix(row.EndUnix, 0)) {
 		t.Error("終了時刻が埋まっていない（画面の「終了」ボタンで native の版が書かれてしまう）")
 	}
-	if len(end.Tags) != 2 || end.Tags[0] != tagHealthConnect || end.Tags[1] != sleepTimeIsTitle {
+	if len(end.Tags) != 2 || end.Tags[0] != tagHealthConnect || end.Tags[1] != "睡眠" {
 		t.Errorf("タグ = %v", end.Tags)
+	}
+}
+
+// タグは「HealthConnect」と、記録の名前から「(ヘルスコネクト)」を外したもの。名前（Title）には接尾辞を残す
+// （推移グラフで Fitbit と混ざらないため）。タグは他のプラグインと同じ名前になってよい。
+func TestTagsDropTitleSuffix(t *testing.T) {
+	for _, tc := range []struct {
+		row     recordRow
+		wantTag string
+	}{
+		{recordRow{KyouID: "id-1", Kind: recordKindKC, Title: seriesByKey[seriesSteps].Title, NumValue: "10000"}, "歩数"},
+		{recordRow{KyouID: "id-2", Kind: recordKindKC, Title: measureWeight.Title, NumValue: "60"}, "体重[kg]"},
+		{recordRow{KyouID: "id-3", Kind: recordKindTimeIs, Title: exerciseTimeIsTitle(53), StartUnix: 1704114000, EndUnix: 1704117600}, "ウォーキング"},
+	} {
+		kyou := kyouOf(tc.row)
+		if len(kyou.Tags) != 2 || kyou.Tags[0] != tagHealthConnect || kyou.Tags[1] != tc.wantTag {
+			t.Errorf("%s: タグ = %v, want [%s %s]", tc.row.Title, kyou.Tags, tagHealthConnect, tc.wantTag)
+		}
+		var title string
+		if kyou.Typed.KC != nil {
+			title = kyou.Typed.KC.Title
+		} else {
+			title = kyou.Typed.TimeIs.Title
+		}
+		if title != tc.row.Title {
+			t.Errorf("名前が変わった: %q, want %q", title, tc.row.Title)
+		}
 	}
 }
 
