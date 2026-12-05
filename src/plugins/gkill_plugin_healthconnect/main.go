@@ -195,11 +195,17 @@ func kyouOf(row recordRow) sdk.Kyou {
 	return kyou
 }
 
-// tagOfTitle は記録の名前から末尾の「(ヘルスコネクト)」を外したタグ名（「歩数(ヘルスコネクト)」→「歩数」）。
+// tagOfTitle は記録の名前からタグ名を決める。日別・測定の記録は series.go の Tag（Fitbit プラグインと同じ書き方で、
+// 同じ指標があればその名前そのもの。「歩数(ヘルスコネクト)」→「歩数(日計)」、「睡眠時間[分](ヘルスコネクト)」→
+// 「睡眠時間(日計)」）、時間帯の記録は末尾の「(ヘルスコネクト)」を外したもの（「睡眠」「ウォーキング」）。
 //
 // 名前（KC / TimeIs の Title）は推移グラフのまとまりの鍵なので Fitbit と混ざらないよう接尾辞を残すが、タグは
-// 「HealthConnect」タグが一緒に付くので出所は分かる。Fitbit など他のプラグインと同じタグ名になってもかまわない。
+// わざと Fitbit と重ねて、rykv のタグツリーで両方の記録をまとめて選べるようにする。出所は一緒に付く
+// 「HealthConnect」/「fitbit」タグで分かる。
 func tagOfTitle(title string) string {
+	if tag, ok := tagByTitle[title]; ok {
+		return tag
+	}
 	return strings.TrimSuffix(title, titleSuffix)
 }
 

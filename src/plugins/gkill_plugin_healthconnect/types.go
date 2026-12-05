@@ -17,7 +17,7 @@ const (
 	// appName は Kyou の CreateApp / UpdateApp に入れる名前。
 	appName = "gkill_plugin_healthconnect"
 
-	// tagHealthConnect は全記録に付けるタグ。もう1つは記録の名前（Title）から titleSuffix を外したもの（tagOfTitle）。
+	// tagHealthConnect は全記録に付けるタグ。もう1つは指標のタグ（Fitbit と同じ書き方の series.go の Tag、時間帯は Title から titleSuffix を外したもの。tagOfTitle）。
 	tagHealthConnect = "HealthConnect"
 
 	// titleSuffix は全記録の名前の末尾。Fitbit プラグインの同じ指標と推移グラフで混ざらないようにする。

@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -48,16 +51,22 @@ func TestEndKyouSharesIDAndVersionWithStart(t *testing.T) {
 	}
 }
 
-// タグは「HealthConnect」と、記録の名前から「(ヘルスコネクト)」を外したもの。名前（Title）には接尾辞を残す
-// （推移グラフで Fitbit と混ざらないため）。タグは他のプラグインと同じ名前になってよい。
-func TestTagsDropTitleSuffix(t *testing.T) {
+// タグは「HealthConnect」と指標のタグ。指標のタグは Fitbit プラグインと同じ書き方（単位なし・日計は「(日計)」・
+// 日平均は「(日平均)」・測定値はかっこなし）で、Fitbit に同じ指標があればその名前そのもの。時間帯は名前から
+// 「(ヘルスコネクト)」を外したもの。名前（Title）には接尾辞を残す（推移グラフで Fitbit と混ざらないため）。
+func TestTagsFollowFitbit(t *testing.T) {
 	for _, tc := range []struct {
 		row     recordRow
 		wantTag string
 	}{
-		{recordRow{KyouID: "id-1", Kind: recordKindKC, Title: seriesByKey[seriesSteps].Title, NumValue: "10000"}, "歩数"},
-		{recordRow{KyouID: "id-2", Kind: recordKindKC, Title: measureWeight.Title, NumValue: "60"}, "体重[kg]"},
-		{recordRow{KyouID: "id-3", Kind: recordKindTimeIs, Title: exerciseTimeIsTitle(53), StartUnix: 1704114000, EndUnix: 1704117600}, "ウォーキング"},
+		{recordRow{KyouID: "id-1", Kind: recordKindKC, Title: seriesByKey[seriesSteps].Title, NumValue: "10000"}, "歩数(日計)"},
+		{recordRow{KyouID: "id-2", Kind: recordKindKC, Title: measureWeight.Title, NumValue: "60"}, "体重"},
+		{recordRow{KyouID: "id-3", Kind: recordKindKC, Title: seriesByKey[seriesHRV].Title, NumValue: "40"}, "心拍変動(HRV)"},
+		{recordRow{KyouID: "id-4", Kind: recordKindKC, Title: seriesByKey[seriesSleepMinutes].Title, NumValue: "420"}, "睡眠時間(日計)"},
+		{recordRow{KyouID: "id-5", Kind: recordKindKC, Title: seriesByKey[seriesSkinTemperature].Title, NumValue: "0.5"}, "皮膚温の変化(日平均)"},
+		{recordRow{KyouID: "id-6", Kind: recordKindKC, Title: measureBodyFat.Title, NumValue: "20"}, "体脂肪率"},
+		{recordRow{KyouID: "id-7", Kind: recordKindKC, Title: measureSystolic.Title, NumValue: "120"}, "最高血圧"},
+		{recordRow{KyouID: "id-8", Kind: recordKindTimeIs, Title: exerciseTimeIsTitle(53), StartUnix: 1704114000, EndUnix: 1704117600}, "ウォーキング"},
 	} {
 		kyou := kyouOf(tc.row)
 		if len(kyou.Tags) != 2 || kyou.Tags[0] != tagHealthConnect || kyou.Tags[1] != tc.wantTag {
@@ -72,6 +81,55 @@ func TestTagsDropTitleSuffix(t *testing.T) {
 		if title != tc.row.Title {
 			t.Errorf("名前が変わった: %q, want %q", title, tc.row.Title)
 		}
+	}
+
+	// 日別・測定の全指標がタグを持ち、単位の [ ] も接尾辞も付けず、重ならない
+	seen := map[string]string{}
+	check := func(title, tag string) {
+		if tag == "" || strings.ContainsAny(tag, "[]") || strings.HasSuffix(tag, titleSuffix) {
+			t.Errorf("%s: タグ %q が Fitbit の書き方になっていない", title, tag)
+		}
+		if other, dup := seen[tag]; dup {
+			t.Errorf("タグ %q が %s と %s で重なる", tag, other, title)
+		}
+		seen[tag] = title
+	}
+	for _, def := range seriesRegistry {
+		check(def.Title, def.Tag)
+	}
+	for _, def := range measureRegistry {
+		check(def.Title, def.Tag)
+	}
+}
+
+// SameAsFitbit のタグ名は、Fitbit プラグインの指標の名前（metrics.go の Title）に実在する。立っていないタグは実在しない。
+// Fitbit 側だけ名前が変わると、エラーも出ずにタグが重ならなくなるので、ソースを読んで見張る。
+func TestFitbitTagsExistInFitbitPlugin(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "gkill_plugin_fitbit", "metrics.go"))
+	if err != nil {
+		t.Fatalf("Fitbit プラグインの metrics.go が読めない: %v", err)
+	}
+	shared := 0
+	check := func(tag string, sameAsFitbit bool) {
+		inFitbit := strings.Contains(string(source), `Title: "`+tag+`"`)
+		if sameAsFitbit && !inFitbit {
+			t.Errorf("タグ %q が Fitbit プラグインの指標の名前に無い", tag)
+		}
+		if !sameAsFitbit && inFitbit {
+			t.Errorf("タグ %q は Fitbit プラグインと同じ名前なのに SameAsFitbit が立っていない", tag)
+		}
+		if sameAsFitbit {
+			shared++
+		}
+	}
+	for _, def := range seriesRegistry {
+		check(def.Tag, def.SameAsFitbit)
+	}
+	for _, def := range measureRegistry {
+		check(def.Tag, def.SameAsFitbit)
+	}
+	if shared == 0 {
+		t.Fatal("Fitbit と同じ名前のタグが1つも無い")
 	}
 }
 
