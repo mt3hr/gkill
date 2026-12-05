@@ -23,6 +23,6 @@ if errorlevel 1 (
 )
 
 start "" "http://localhost:8888/"
-gkill_server --gkill_home_dir .
+gkill_server --gkill_home_dir . > nul
 
 popd
