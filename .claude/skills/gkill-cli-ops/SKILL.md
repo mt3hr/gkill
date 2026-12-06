@@ -42,6 +42,7 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
   - 管理者のセッションは `issueLocalAdminSession`。クイックは admin のパスワードを乱数にして捨てるので、修復で入り直す手段はこれしかない
   - **印（ADR-0715）は、その実行で作ったアカウントにだけ付ける**（修復で、管理者が外した印を戻さない）
   - カスタムのパスワードは `--account_file`（`key=value`）で受け、読んだら消す。コマンドラインに載せない
+  - カスタムでもパスワードなしの印（`passwordless_local_login=true`）を付けるなら `password` は空でよく、クイックと同じく乱数を設定して捨てる。印を付けないのに空なら止める（未設定のまま作ると、リセット待ちとしてログインから弾かれる。ADR-0715）
 - **`plugin install|uninstall|list <user> ...` は exe と manifest.json だけを写し、`config.json`（利用者のプラグイン設定はここにしか無い）を残す。**
   - フォルダごと置き換えると、読み込み元の指定が黙って消える
   - `setup --components` は Inno の選択の並び（`main,plugins\<名前>`）から名前を拾う。Inno がコンポーネント名を小文字で返すので、同梱プラグインの名前は小文字に限る（ビルドが止める）

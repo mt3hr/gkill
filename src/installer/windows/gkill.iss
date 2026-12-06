@@ -90,13 +90,13 @@ ko.AccountTitle=계정
 es.AccountTitle=Cuenta
 fr.AccountTitle=Compte
 de.AccountTitle=Konto
-ja.AccountDescription=gkill で使う利用者と、管理者のパスワードを決めてください。
-en.AccountDescription=Choose your user and the administrator password for gkill.
-zh.AccountDescription=请设置在 gkill 中使用的用户和管理员密码。
-ko.AccountDescription=gkill에서 사용할 사용자와 관리자 비밀번호를 정하세요.
-es.AccountDescription=Elija su usuario y la contraseña del administrador de gkill.
-fr.AccountDescription=Choisissez votre utilisateur et le mot de passe de l'administrateur de gkill.
-de.AccountDescription=Legen Sie Ihren Benutzer und das Administratorpasswort für gkill fest.
+ja.AccountDescription=gkill で使う利用者と、管理者のパスワードを決めてください。この PC からパスワードなしで入るなら、パスワードは空欄でかまいません。
+en.AccountDescription=Choose your user and the administrator password for gkill. If you sign in from this PC without a password, you can leave the passwords blank.
+zh.AccountDescription=请设置在 gkill 中使用的用户和管理员密码。如果从这台电脑无需密码即可登录，密码可以留空。
+ko.AccountDescription=gkill에서 사용할 사용자와 관리자 비밀번호를 정하세요. 이 PC에서 비밀번호 없이 로그인한다면 비밀번호는 비워 두어도 됩니다.
+es.AccountDescription=Elija su usuario y la contraseña del administrador de gkill. Si inicia sesión desde este PC sin contraseña, puede dejar las contraseñas en blanco.
+fr.AccountDescription=Choisissez votre utilisateur et le mot de passe de l'administrateur de gkill. Si vous vous connectez depuis ce PC sans mot de passe, vous pouvez laisser les mots de passe vides.
+de.AccountDescription=Legen Sie Ihren Benutzer und das Administratorpasswort für gkill fest. Wenn Sie sich von diesem PC ohne Passwort anmelden, können Sie die Passwörter leer lassen.
 ja.AccountUserID=利用者 ID（英数字と _ . -）:
 en.AccountUserID=User ID (letters, digits, _ . -):
 zh.AccountUserID=用户 ID（字母、数字和 _ . -）：
@@ -146,13 +146,13 @@ ko.AccountErrorUserID=사용자 ID를 입력하세요.
 es.AccountErrorUserID=Introduzca un ID de usuario.
 fr.AccountErrorUserID=Saisissez un identifiant.
 de.AccountErrorUserID=Geben Sie eine Benutzer-ID ein.
-ja.AccountErrorPassword=パスワードを入れてください。
-en.AccountErrorPassword=Enter a password.
-zh.AccountErrorPassword=请输入密码。
-ko.AccountErrorPassword=비밀번호를 입력하세요.
-es.AccountErrorPassword=Introduzca una contraseña.
-fr.AccountErrorPassword=Saisissez un mot de passe.
-de.AccountErrorPassword=Geben Sie ein Passwort ein.
+ja.AccountErrorPassword=パスワードを入れるか、「この PC からはパスワードなしで入る」にチェックを入れてください。
+en.AccountErrorPassword=Enter a password, or check "Sign in from this PC without a password".
+zh.AccountErrorPassword=请输入密码，或勾选“从这台电脑登录时无需密码”。
+ko.AccountErrorPassword=비밀번호를 입력하거나 「이 PC에서는 비밀번호 없이 로그인」을 선택하세요.
+es.AccountErrorPassword=Introduzca una contraseña o marque «Iniciar sesión desde este PC sin contraseña».
+fr.AccountErrorPassword=Saisissez un mot de passe ou cochez « Se connecter depuis ce PC sans mot de passe ».
+de.AccountErrorPassword=Geben Sie ein Passwort ein oder aktivieren Sie „Von diesem PC ohne Passwort anmelden“.
 ja.AccountErrorPasswordMismatch=パスワードが一致しません。
 en.AccountErrorPasswordMismatch=The passwords do not match.
 zh.AccountErrorPasswordMismatch=两次输入的密码不一致。
@@ -398,7 +398,8 @@ begin
       SuppressibleMsgBox(CustomMessage('AccountErrorUserID'), mbError, MB_OK, IDOK);
       Result := False;
     end
-    else if AccountPage.Values[1] = '' then
+    // パスワードなしの印を付けるなら空欄でよい（setup がクイックと同じく乱数のパスワードを設定して捨てる。ADR-1004）
+    else if (AccountPage.Values[1] = '') and (not PasswordlessCheck.Checked) then
     begin
       SuppressibleMsgBox(CustomMessage('AccountErrorPassword'), mbError, MB_OK, IDOK);
       Result := False;

@@ -288,6 +288,17 @@ func resolveSetupAccountInput(opts setupRunOptions) (*setupAccountInput, error) 
 		if err != nil {
 			return nil, err
 		}
+		// パスワードなしの印を付けるなら、パスワードは決めなくてよい。クイックと同じく「誰も知らないパスワード」を設定して捨てる
+		// （パスワード未設定ではなく乱数にするのは、リセット待ちの利用者をログインから弾く不変条件を崩さないため。ADR-0715）
+		if input.Password == "" {
+			if !input.Passwordless {
+				return nil, errors.New("パスワードが空です。パスワードを決めるか、この PC からはパスワードなしで入る印を付けてください")
+			}
+			input.Password, err = opts.NewPassword()
+			if err != nil {
+				return nil, err
+			}
+		}
 		return input, nil
 	default:
 		return nil, fmt.Errorf("--account は quick / custom / keep のどれかです（%q）", opts.Account)
@@ -367,9 +378,7 @@ func readSetupAccountFile(path string) (*setupAccountInput, error) {
 	if input.UserID == setupAdminUserID || !account.IsValidUserID(input.UserID) {
 		return nil, fmt.Errorf("利用者 ID %q は使えません（英数字で始まる英数字・_・.・- の64文字まで。admin は管理者が使います）", input.UserID)
 	}
-	if input.Password == "" {
-		return nil, errors.New("アカウントの入力ファイルに password がありません")
-	}
+	// password が空・無いときの扱いは、乱数のパスワードを作れる resolveSetupAccountInput が決める
 	return input, nil
 }
 

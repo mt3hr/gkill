@@ -325,6 +325,58 @@ func TestRunSetupRejectsBadInputBeforeAnyChange(t *testing.T) {
 	}
 }
 
+// TestRunSetupCustomBlankPasswordWithPasswordless は、カスタムでパスワードを空にしても、
+// 「この PC からはパスワードなしで入る」の印を付けるなら進めることを固定する。
+// パスワードはクイックと同じく乱数を設定して捨てる（未設定のままにすると、リセット待ちとしてログインから弾かれる。ADR-0715）。
+func TestRunSetupCustomBlankPasswordWithPasswordless(t *testing.T) {
+	cases := map[string]string{
+		"empty password":   "user_id=testuser2\npassword=\nadmin_password=\npasswordless_local_login=true\n",
+		"password omitted": "user_id=testuser2\npasswordless_local_login=true\n",
+	}
+	for name, content := range cases {
+		t.Run(name, func(t *testing.T) {
+			h := newSetupTestHome(t)
+			accountFile := filepath.Join(t.TempDir(), "account.txt")
+			if err := os.WriteFile(accountFile, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			opts := h.options(setupAccountCustom, pluginSelectionNone)
+			opts.AccountFile = accountFile
+			if err := runSetup(context.Background(), opts, io.Discard); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Contains(h.events, "passwordless:testuser2") {
+				t.Errorf("パスワードなしの印が付いていない: %v", h.events)
+			}
+			if got := h.account(t, "testuser2").PasswordHash; got == nil || *got != "hashed:"+passwordSha256Hex("random-password") {
+				t.Errorf("乱数のパスワードが設定されていない: %v", got)
+			}
+		})
+	}
+}
+
+// TestRunSetupCustomBlankPasswordWithoutPasswordlessIsRejected は、印を付けないのにパスワードが空なら、
+// 何も変えずに止まることを固定する（誰も入れないアカウントを作らない）。
+func TestRunSetupCustomBlankPasswordWithoutPasswordlessIsRejected(t *testing.T) {
+	h := newSetupTestHome(t)
+	accountFile := filepath.Join(t.TempDir(), "account.txt")
+	if err := os.WriteFile(accountFile, []byte("user_id=testuser2\npassword=\npasswordless_local_login=false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opts := h.options(setupAccountCustom, pluginSelectionNone)
+	opts.AccountFile = accountFile
+	err := runSetup(context.Background(), opts, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "パスワードが空です") {
+		t.Fatalf("error = %v, want it to say the password is empty", err)
+	}
+	if len(h.events) != 0 {
+		t.Errorf("入力の誤りなのに何かを変えた: %v", h.events)
+	}
+	if _, err := os.Stat(accountFile); !errors.Is(err, os.ErrNotExist) {
+		t.Error("失敗しても入力ファイルは消す（パスワードを残さない）")
+	}
+}
+
 func TestQuickSetupUserID(t *testing.T) {
 	cases := map[string]string{
 		`TESTPC\TestUser`: "testuser",
@@ -347,7 +399,6 @@ func TestReadSetupAccountFileRejectsBrokenInput(t *testing.T) {
 	cases := map[string]string{
 		"unknown key":     "user_id=testuser\npassword=x\nfoo=bar\n",
 		"no user_id":      "password=x\n",
-		"no password":     "user_id=testuser\n",
 		"bad user id":     "user_id=../x\npassword=x\n",
 		"bad bool":        "user_id=testuser\npassword=x\npasswordless_local_login=maybe\n",
 		"not key=value":   "user_id=testuser\npassword=x\njunk\n",
