@@ -47,6 +47,15 @@
                         :readonly="REGISTER_STATUS.reseted_admin_password <= register_state" />
                 </v-col>
             </v-row>
+            <!-- 入力欄の並び（input の 0〜4 番目）を E2E が使うので、印の欄はパスワード欄の後ろに置く -->
+            <v-row v-if="can_allow_passwordless_local_login" class="pa-0 ma-0">
+                <v-col cols="12" class="py-0">
+                    <v-checkbox id="allow_passwordless_local_login" v-model="allow_passwordless_local_login"
+                        :label="i18n.global.t('ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE')"
+                        :hint="i18n.global.t('REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT')" persistent-hint
+                        :disabled="REGISTER_STATUS.none !== register_state" />
+                </v-col>
+            </v-row>
 
             <v-row class="pa-0 ma-0">
                 <v-spacer />
@@ -80,6 +89,8 @@ const {
     admin_password_retype,
     register_state,
     is_submiting,
+    can_allow_passwordless_local_login,
+    allow_passwordless_local_login,
 
     // Computed
     app_content_height_px,

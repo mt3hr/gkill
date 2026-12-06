@@ -13,13 +13,13 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
 | Go バックエンド | 1679 | 261 | Go `testing` |
-| フロントエンド ユニット | 2403 | 210 | Vitest |
+| フロントエンド ユニット | 2414 | 211 | Vitest |
 | フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1192 | 45 | Go `testing` |
 | ツール | 139 | 5 | Vitest |
 | Android | 34 | 2 | JUnit 4 |
 | Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **5,963** | **596** | |
+| **合計** | **5,974** | **597** | |
 
 数え直すコマンド:
 
@@ -316,7 +316,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラス詰め替え）
-│   ├── classes/                       ← ユーティリティ（63ファイル）
+│   ├── classes/                       ← ユーティリティ（64ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts

@@ -1098,5 +1098,6 @@
     "ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE": "No password on this PC",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Failed to change the \"No password on this PC\" setting",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "Failed to change the \"No password on this PC\" setting. No permission.",
-    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Changed the \"No password on this PC\" setting"
+    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Changed the \"No password on this PC\" setting",
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "If checked, you can sign in from a browser on this PC without a password. You can leave the password and the administrator password blank (a password that cannot be guessed is set instead)."
 }

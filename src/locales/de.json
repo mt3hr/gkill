@@ -1098,5 +1098,6 @@
     "ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE": "Kein Passwort auf diesem PC",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ konnte nicht geändert werden",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ konnte nicht geändert werden. Keine Berechtigung.",
-    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ wurde geändert"
+    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ wurde geändert",
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "Wenn aktiviert, können Sie sich in einem Browser auf diesem PC ohne Passwort anmelden. Passwort und Administratorpasswort dürfen leer bleiben (dann wird ein nicht zu erratendes Passwort gesetzt)."
 }

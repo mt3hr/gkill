@@ -1098,5 +1098,6 @@
     "ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE": "같은 PC에서는 비밀번호 불필요",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "\"같은 PC에서는 비밀번호 불필요\" 설정을 변경하지 못했습니다",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "\"같은 PC에서는 비밀번호 불필요\" 설정을 변경하지 못했습니다. 권한이 없습니다.",
-    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "\"같은 PC에서는 비밀번호 불필요\" 설정을 변경했습니다"
+    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "\"같은 PC에서는 비밀번호 불필요\" 설정을 변경했습니다",
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "선택하면 이 PC의 브라우저에서는 비밀번호 없이 로그인할 수 있습니다. 비밀번호와 관리자 비밀번호는 비워 두어도 됩니다(비워 두면 추측할 수 없는 비밀번호를 설정합니다)."
 }

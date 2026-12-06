@@ -1098,5 +1098,6 @@
     "ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE": "同じPCならパスワード不要",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "「同じPCならパスワード不要」の設定を変更できませんでした",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "「同じPCならパスワード不要」の設定を変更できませんでした。権限がありません。",
-    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "「同じPCならパスワード不要」の設定を変更しました"
+    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "「同じPCならパスワード不要」の設定を変更しました",
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "印を付けると、この PC のブラウザからはパスワードなしで入れます。パスワードと管理アカウントパスワードは空欄でかまいません（空欄なら推測できないパスワードを設定します）。"
 }

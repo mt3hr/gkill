@@ -13,6 +13,8 @@ import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import { useTheme } from 'vuetify'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
+import { UpdateAccountPasswordlessLocalLoginRequest } from '@/classes/api/req_res/update-account-passwordless-local-login-request'
+import { check_register_password, generate_discarded_password, is_loopback_hostname, sha256_hex } from '@/classes/register-first-account-password'
 import type { RegisterFirstAccountViewProps } from '@/pages/views/register-first-account-view-props'
 import type { RegisterFirstAccountViewEmits } from '@/pages/views/register-first-account-view-emits'
 
@@ -43,40 +45,65 @@ export function useRegisterFirstAccountView(options: {
     const register_state = ref(RegisterStatus.none)
     const is_submiting = ref(false)
 
+    // 「同じPCならパスワード不要」の印（ADR-0715）。印は同じ PC のブラウザからしか効かないので、
+    // 別の端末から開いたときは欄を出さない。既定は付けない（パスワードを入れて登録する人の挙動を変えない）
+    const can_allow_passwordless_local_login = is_loopback_hostname(window.location.hostname)
+    const allow_passwordless_local_login: Ref<boolean> = ref(false)
+
+    // 空欄で進めたときに設定して捨てるパスワード。登録は途中の段から再開することがあるので、
+    // 一度作ったら同じものを使い続ける（管理者のパスワードは後の段のログインにも使う）
+    let discarded_password = ""
+    let discarded_admin_password = ""
+
     // ── Computed ──
     const app_content_height_px = computed(() => props.app_content_height + 'px')
     const app_content_width_px = computed(() => props.app_content_width + 'px')
 
-     
-    const password_sha256 = computed(async () => {
-        const encoder = new TextEncoder();
-        const msg_uint8 = encoder.encode(password.value);
-         
-        const hash_buffer = await crypto.subtle.digest('SHA-256', msg_uint8);
-
-        const hash_array = Array.from(new Uint8Array(hash_buffer));
-        const hash_hex = hash_array
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('');
-        return hash_hex;
-    })
-
-     
-    const admin_password_sha256 = computed(async () => {
-        const encoder = new TextEncoder();
-        const msg_uint8 = encoder.encode(admin_password.value);
-         
-        const hash_buffer = await crypto.subtle.digest('SHA-256', msg_uint8);
-
-        const hash_array = Array.from(new Uint8Array(hash_buffer));
-        const hash_hex = hash_array
-            .map((b) => b.toString(16).padStart(2, '0'))
-            .join('');
-        return hash_hex;
-    })
-
     // ── Business logic ──
     const sleep = (time: number) => new Promise<void>((r) => setTimeout(r, time))
+
+    function is_passwordless(): boolean {
+        return can_allow_passwordless_local_login && allow_passwordless_local_login.value
+    }
+
+    // 実際に設定するパスワードのハッシュ。空欄で進めたなら乱数のパスワードを使う
+    async function password_sha256(): Promise<string> {
+        if (password.value === "" && is_passwordless()) {
+            if (discarded_password === "") {
+                discarded_password = generate_discarded_password()
+            }
+            return sha256_hex(discarded_password)
+        }
+        return sha256_hex(password.value)
+    }
+
+    async function admin_password_sha256(): Promise<string> {
+        if (admin_password.value === "" && is_passwordless()) {
+            if (discarded_admin_password === "") {
+                discarded_admin_password = generate_discarded_password()
+            }
+            return sha256_hex(discarded_admin_password)
+        }
+        return sha256_hex(admin_password.value)
+    }
+
+    // パスワード欄の組を検査し、だめならエラーを出して false を返す
+    function validate_password_pair(input: string, retype: string): boolean {
+        const check = check_register_password(input, retype, is_passwordless())
+        if (check === 'ok' || check === 'leave_blank') {
+            return true
+        }
+        const error = new GkillError()
+        if (check === 'blank') {
+            error.error_code = GkillErrorCodes.password_is_blank
+            error.error_message = i18n.global.t("REQUEST_INPUT_PASSWORD_MESSAGE")
+        } else {
+            error.error_code = GkillErrorCodes.password_retype_is_blank
+            error.error_message = i18n.global.t("INVALID_RETYPED_PASSWORD_MESSAGE")
+        }
+        emits('received_errors', [error])
+        return false
+    }
 
     async function try_register_account(): Promise<boolean> {
         is_submiting.value = true
@@ -91,43 +118,8 @@ export function useRegisterFirstAccountView(options: {
             is_submiting.value = false
             return false
         }
-        if (password.value === "" || password_retype.value === "") {
-            const error = new GkillError()
-            error.error_code = GkillErrorCodes.password_is_blank
-            error.error_message = i18n.global.t("REQUEST_INPUT_PASSWORD_MESSAGE")
-            const errors = new Array<GkillError>()
-            errors.push(error)
-            emits('received_errors', errors)
-            is_submiting.value = false
-            return false
-        }
-        if (password.value !== password_retype.value) {
-            const error = new GkillError()
-            error.error_code = GkillErrorCodes.password_retype_is_blank
-            error.error_message = i18n.global.t("INVALID_RETYPED_PASSWORD_MESSAGE")
-            const errors = new Array<GkillError>()
-            errors.push(error)
-            emits('received_errors', errors)
-            is_submiting.value = false
-            return false
-        }
-        if (admin_password.value === "" || admin_password_retype.value === "") {
-            const error = new GkillError()
-            error.error_code = GkillErrorCodes.password_is_blank
-            error.error_message = i18n.global.t("REQUEST_INPUT_PASSWORD_MESSAGE")
-            const errors = new Array<GkillError>()
-            errors.push(error)
-            emits('received_errors', errors)
-            is_submiting.value = false
-            return false
-        }
-        if (admin_password.value !== admin_password_retype.value) {
-            const error = new GkillError()
-            error.error_code = GkillErrorCodes.password_retype_is_blank
-            error.error_message = i18n.global.t("INVALID_RETYPED_PASSWORD_MESSAGE")
-            const errors = new Array<GkillError>()
-            errors.push(error)
-            emits('received_errors', errors)
+        if (!validate_password_pair(password.value, password_retype.value)
+            || !validate_password_pair(admin_password.value, admin_password_retype.value)) {
             is_submiting.value = false
             return false
         }
@@ -147,7 +139,7 @@ export function useRegisterFirstAccountView(options: {
                 const set_new_password_admin_req = new SetNewPasswordRequest()
                 set_new_password_admin_req.user_id = "admin"
                 set_new_password_admin_req.reset_token = admin_account_password_reset_token.value
-                set_new_password_admin_req.new_password_sha256 = await admin_password_sha256.value
+                set_new_password_admin_req.new_password_sha256 = await admin_password_sha256()
 
                 const set_new_password_admin_res = await props.gkill_api.set_new_password(set_new_password_admin_req)
                 if (set_new_password_admin_res.errors && set_new_password_admin_res.errors.length !== 0) {
@@ -163,7 +155,7 @@ export function useRegisterFirstAccountView(options: {
                 // 4.アカウント追加を行う
                 const login_admin_account_req = new LoginRequest()
                 login_admin_account_req.user_id = "admin"
-                login_admin_account_req.password_sha256 = await admin_password_sha256.value
+                login_admin_account_req.password_sha256 = await admin_password_sha256()
 
                 const login_admin_account_res = await props.gkill_api.login(login_admin_account_req)
                 if (login_admin_account_res.errors && login_admin_account_res.errors.length !== 0) {
@@ -194,7 +186,7 @@ export function useRegisterFirstAccountView(options: {
                 // 6.アカウントのパスワードをリセットする
                 const login_admin_account_req = new LoginRequest()
                 login_admin_account_req.user_id = "admin"
-                login_admin_account_req.password_sha256 = await admin_password_sha256.value
+                login_admin_account_req.password_sha256 = await admin_password_sha256()
 
                 const login_admin_account_res = await props.gkill_api.login(login_admin_account_req)
                 if (login_admin_account_res.errors && login_admin_account_res.errors.length !== 0) {
@@ -216,10 +208,26 @@ export function useRegisterFirstAccountView(options: {
                 const server_config = get_server_configs_res.server_configs.find((server_config) => server_config.enable_this_device)
                 const account = server_config?.accounts.find((account) => account.user_id === user_id.value)
 
+                // 「同じPCならパスワード不要」の印を付ける。パスワードの設定（リセットトークンを使い切る）より前に置く。
+                // 後に置くと、印を付け損ねてこの段からやり直したとき、使い切ったトークンでパスワードの設定が失敗する。
+                // 印は付け直しても結果が同じなので、前に置けばやり直しても困らない
+                if (is_passwordless()) {
+                    const passwordless_req = new UpdateAccountPasswordlessLocalLoginRequest()
+                    passwordless_req.session_id = login_admin_account_res.session_id
+                    passwordless_req.target_user_id = user_id.value
+                    passwordless_req.allow = true
+                    const passwordless_res = await props.gkill_api.update_account_passwordless_local_login(passwordless_req)
+                    if (passwordless_res.errors && passwordless_res.errors.length !== 0) {
+                        emits('received_errors', passwordless_res.errors)
+                        is_submiting.value = false
+                        return false
+                    }
+                }
+
                 const set_new_password_req = new SetNewPasswordRequest()
                 set_new_password_req.user_id = user_id.value
                 set_new_password_req.reset_token = account?.password_reset_token ?? ""
-                set_new_password_req.new_password_sha256 = await password_sha256.value
+                set_new_password_req.new_password_sha256 = await password_sha256()
 
                 const set_new_password_res = await props.gkill_api.set_new_password(set_new_password_req)
                 if (set_new_password_res.errors && set_new_password_res.errors.length !== 0) {
@@ -257,6 +265,8 @@ export function useRegisterFirstAccountView(options: {
         admin_password_retype,
         register_state,
         is_submiting,
+        can_allow_passwordless_local_login,
+        allow_passwordless_local_login,
 
         // Computed
         app_content_height_px,

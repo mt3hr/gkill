@@ -1098,5 +1098,6 @@
     "ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE": "Sin contraseña en este PC",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "No se pudo cambiar el ajuste «Sin contraseña en este PC»",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "No se pudo cambiar el ajuste «Sin contraseña en este PC». No tiene permiso.",
-    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Se cambió el ajuste «Sin contraseña en este PC»"
+    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Se cambió el ajuste «Sin contraseña en este PC»",
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "Si lo marca, podrá iniciar sesión desde un navegador de este PC sin contraseña. Puede dejar en blanco la contraseña y la del administrador (se establecerá una contraseña imposible de adivinar)."
 }

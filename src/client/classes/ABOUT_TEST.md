@@ -89,6 +89,7 @@ Vitest
 | `src/client/__tests__/unit/classes/settings-views-source-scan.test.ts` | 設定画面の `.vue` テンプレートの配線をソース走査で固定する。板のコンテキストメニューの「編集」が `requested_edit_mi_board` を emit し編集ビューの受け口とダブルクリックが編集ダイアログへ繋がっていること、時間帯の曜日ボタンが選択＝塗り潰し・未選択＝枠線で `aria-pressed` を持つこと、記録保管場所の追加・編集画面の「初期化時チェック」のラベルが `CHECK_WHEN_INITED_TITLE` であること（i18n キーが実在する取り違えは型検査も lint も通る） |
 | `src/client/__tests__/unit/classes/check-auth-login-page.test.ts` | ログイン画面ではセッション無効の飛ばしを止めること。ログイン失敗も `check_auth` と同じエラーコード帯を通るので、飛ばすと出したばかりのエラー表示がページごと作り直されて消える。ガードが `location.replace` より手前にあることもソース走査で見る |
 | `src/client/__tests__/unit/classes/explicit-logout-mark.test.ts` | 「明示的にログアウトした」印と同じ PC の自動ログイン（ADR-0715）。`clear_browser_datas` でも印だけは残ること、ログアウトを呼ぶ製品コードがすべて印を書くこと（ソース走査）、印が無ければログイン画面が自動ログインを問い合わせてセッションが返れば成功として渡し、印があれば問い合わせないこと |
+| `src/client/__tests__/unit/classes/register-first-account-password.test.ts` | 初回登録画面の「同じPCならパスワード不要」（ADR-0715）。印を付けたらパスワード欄を両方空欄で進められ、片方だけ空欄や印なしの空欄は止めること・印の欄はこの PC を指すアドレスで開いたときだけ効くこと・印はパスワードの設定（リセットトークンを使い切る）より前に付けること |
 | `src/client/__tests__/unit/classes/abort-error.test.ts` | 中断（`AbortController.abort()`）の判定。20箇所の手書きを集約した先なので、壊れると全箇所へ同時に波及する。Chrome / Firefox で文言が違うため**メッセージで見るしかない** |
 | `src/client/__tests__/unit/classes/web-push-key.test.ts` | VAPID公開鍵（URL-safe base64）→ バイト列。6ページ分の重複を集約した先。パディング補完と `-_`→`+/` 置換 |
 | `src/client/__tests__/unit/classes/kyou-change-bus.test.ts` | 画面間の変更伝播バス。自分が出した通知は受けないこと、seq 付きの追記ログで同一 tick の複数件を落とさないこと |

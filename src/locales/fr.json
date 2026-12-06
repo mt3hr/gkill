@@ -1098,5 +1098,6 @@
     "ALLOW_PASSWORDLESS_LOCAL_LOGIN_TITLE": "Sans mot de passe sur ce PC",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Impossible de modifier le réglage « Sans mot de passe sur ce PC »",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "Impossible de modifier le réglage « Sans mot de passe sur ce PC ». Autorisation refusée.",
-    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Le réglage « Sans mot de passe sur ce PC » a été modifié"
+    "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Le réglage « Sans mot de passe sur ce PC » a été modifié",
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "Si cette case est cochée, vous pouvez vous connecter depuis un navigateur de ce PC sans mot de passe. Vous pouvez laisser vides le mot de passe et celui de l'administrateur (un mot de passe impossible à deviner est alors défini)."
 }
