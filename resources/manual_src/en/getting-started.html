@@ -71,10 +71,11 @@
   <ol>
     <li>Run <code>gkill_setup_…exe</code> (no administrator rights are needed).</li>
     <li>Choose "Quick install" to create an account named after your Windows user and sign in from this PC without a password. Choose "Custom" to pick the account name, password and plugins yourself.</li>
+    <li>If AI apps (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity) are installed on this PC, the "AI connection (MCP)" page lets AI search and read your gkill records. See <a href="mcp.html">AI Integration</a> for details.</li>
     <li>When it finishes, gkill opens in your browser. From then on it starts automatically when you sign in to Windows, and you can open it from "gkill" in the Start menu.</li>
   </ol>
   <div class="tip">
-    <strong>Tip:</strong> Run the installer again to repair, update, add or remove plugins, or uninstall. When uninstalling, you are asked whether to delete your records (the <code>gkill</code> folder in your home folder). The default is to keep them.
+    <strong>Tip:</strong> Run the installer again to repair, update, add or remove plugins, change the AI connection settings, or uninstall. When uninstalling, you are asked whether to delete your records (the <code>gkill</code> folder in your home folder). The default is to keep them.
   </div>
   <h3>How to Launch</h3>
   <table>
@@ -83,6 +84,16 @@
     <tr><td>Browser / PWA</td><td>Start <code>gkill_server</code> and access <code>http://localhost:9999</code> in your browser</td></tr>
     <tr><td>Android</td><td>Install the APK and launch the app. On first launch, the "All files access" permission is required (data is stored in <code>/sdcard/gkill</code>)</td></tr>
   </table>
+  <h3>Installing as an app (PC)</h3>
+  <p>In Microsoft Edge or Google Chrome on a PC, you can install gkill as an app. It opens in its own window instead of a tab, and you can start it from the Start menu or the taskbar.</p>
+  <ol>
+    <li>Open gkill in the browser.</li>
+    <li>Click the "Install app" icon at the right of the address bar (if you cannot find it, use the browser menu: "Apps" → "Install this site as an app").</li>
+    <li>Click "Install". gkill opens in its own window. With an account that can sign in from this PC without a password, you are signed in right away.</li>
+  </ol>
+  <div class="tip">
+    <strong>Tip:</strong> gkill installed as an app also needs gkill_server to be running (if you used the installer, it starts automatically when you sign in to Windows). The sample data opens at <code>http://127.0.0.1:8888</code>, so it can be installed as a separate app from your installed gkill (<code>http://localhost:9999</code>), and switching between them does not make you sign in again.
+  </div>
 
   <h3>First Account Registration</h3>
   <ol>

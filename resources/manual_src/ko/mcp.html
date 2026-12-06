@@ -67,6 +67,43 @@ description: 주간 정리를 만드는 절차
     <strong>팁:</strong> 내장 전송의 크기 상한(기본 8MB)은 환경 변수 <code>GKILL_MCP_MAX_FILE_BYTES</code>로, URL 유효 기간(기본 1시간)은 <code>GKILL_MCP_FILE_LINK_TTL_MS</code>로 조정할 수 있습니다. 내장 전송의 크기 상한은 AI가 스킬의 파일을 읽을 때에도 적용되어, <code>SKILL.md</code> 이외의 파일 중 상한을 넘는 것은 목록에는 나오지만 내용은 전달되지 않습니다(필요하면 "다운로드"로 zip을 받아 두세요). AI가 파일을 지정하지 않고 스킬을 읽을 때(일반적인 읽기 방식)는 <code>SKILL.md</code>가 크기와 관계없이 전체가 전달됩니다(<code>SKILL.md</code>를 파일로 지정해 읽을 때는 다른 파일과 같은 상한이 적용됩니다).
   </div>
 
+  <h2>간단한 설정 (설치 프로그램)</h2>
+  <p>Windows 설치 프로그램으로 gkill을 설치하면, 이 PC에 설치된 AI 앱(Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity)에 gkill을 등록할 수 있습니다. 설정 파일을 직접 편집할 필요가 없습니다.</p>
+  <ol>
+    <li>설치 프로그램의 「AI 연결(MCP)」 페이지에서 연결할 AI 앱을 선택합니다(이 PC에 설치된 앱만 표시됩니다).</li>
+    <li>AI에 허용할 작업을 고릅니다. 「읽기만」(권장)은 기록을 찾아 읽기만 하고, 「읽기·쓰기」는 기록 추가·편집·삭제도 할 수 있습니다.</li>
+    <li>설치가 끝나면 AI 앱을 다시 엽니다.</li>
+  </ol>
+  <p>이미 설치된 gkill을 연결하거나 연결할 앱·허용할 작업을 바꾸려면, 설치 프로그램을 다시 실행해 「AI 연결 설정 변경」을 선택합니다. 선택을 해제한 앱에서는 등록이 해제됩니다. 제거할 때도 해제됩니다.</p>
+  <div class="tip">
+    <strong>팁:</strong> Claude Desktop은 실행 중에 설정 파일을 다시 덮어쓰므로, 종료한 뒤 등록하세요. ChatGPT와 Codex는 같은 설정 파일을 읽기 때문에 하나의 선택지로 묶여 있습니다. 등록한 뒤 AI 앱 쪽에서 gkill 항목을 수정했다면, gkill은 그 항목을 지우지 않습니다(필요 없으면 직접 지우세요).
+  </div>
+  <div class="tip">
+    <strong>팁:</strong> 이 등록은 이 PC에서 비밀번호 없이 로그인할 수 있는 계정(빠른 설치로 만든 계정 등)에서 사용할 수 있습니다. 비밀번호로 로그인하는 계정이라면 아래 「설정 방법」처럼 <code>GKILL_USER</code>와 <code>GKILL_PASSWORD_SHA256</code>을 추가하세요.
+  </div>
+
+  <h2>샘플 데이터를 AI에 연결하기</h2>
+  <p>샘플 데이터 폴더에는 AI 앱에 연결하는 배치 파일과 연결을 해제하는 배치 파일이 있습니다. 자신의 기록을 쓰지 않고 AI 연결을 시험해 볼 수 있습니다.</p>
+  <ol>
+    <li><code>LAUNCH_GKILL_SAMPLE_DATA.bat</code>로 샘플 데이터의 gkill을 실행합니다(AI에서 사용하는 동안 실행해 둡니다).</li>
+    <li>Claude Desktop을 사용한다면 먼저 종료한 뒤 <code>CONNECT_AI_SAMPLE_DATA.bat</code>를 실행합니다. 이 PC에 설치된 AI 앱에 읽기 전용 연결(항목 이름 <code>gkill_sample_data</code>)이 등록됩니다.</li>
+    <li>AI 앱을 다시 열고, 예를 들어 「샘플 데이터에서 여행 기록을 찾아 줘」라고 요청합니다.</li>
+    <li>해제하려면 <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>를 실행합니다.</li>
+  </ol>
+
+  <h2>설정 파일의 위치</h2>
+  <p>직접 설정할 때는 다음 파일에 씁니다. 쓴 뒤에는 AI 앱을 다시 여세요.</p>
+  <table>
+    <tr><th>AI 앱</th><th>설정 파일</th><th>쓰는 법</th></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>(Microsoft Store 버전은 <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>에 있을 수도 있습니다)</td><td>JSON의 <code>mcpServers</code>(아래 예)</td></tr>
+    <tr><td>Claude Code</td><td><code>claude mcp add</code> 명령으로 등록합니다</td><td>아래 「설정 방법 (Claude Code)」</td></tr>
+    <tr><td>ChatGPT(데스크톱), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>TOML의 <code>[mcp_servers.gkill]</code>에 <code>command</code>와 <code>args</code>를 씁니다. Windows 경로는 <code>'…'</code>(작은따옴표)로 감쌉니다</td></tr>
+    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td>JSON의 <code>mcpServers</code>(Claude Desktop과 같은 형식)</td></tr>
+  </table>
+  <div class="tip">
+    <strong>팁:</strong> 설치 프로그램으로 설치한 gkill_server는 <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code>에 있으며 PATH에 등록되지 않습니다. 설정 파일의 <code>command</code>에는 전체 경로를 쓰세요(JSON에서는 <code>\</code>를 <code>\\</code>처럼 두 번 씁니다).
+  </div>
+
   <h2>설정 방법 (Claude Desktop)</h2>
   <p>Claude Desktop 설정 파일(<code>claude_desktop_config.json</code>)에 다음을 추가합니다.</p>
 
@@ -75,7 +112,7 @@ description: 주간 정리를 만드는 절차
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\〈사용자이름〉\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"]
     }
   }
@@ -86,7 +123,7 @@ description: 주간 정리를 만드는 절차
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\〈사용자이름〉\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"],
       "env": {
         "GKILL_BASE_URL": "http://localhost:9999",
@@ -103,17 +140,17 @@ description: 주간 정리를 만드는 절차
 
   <h2>설정 방법 (Claude Code)</h2>
   <p>터미널에서 다음 명령을 실행합니다.</p>
-  <pre><code># 읽기 전용으로 추가(환경 변수는 -- 앞에, 실행 명령은 -- 뒤에 씁니다)
-claude mcp add gkill \
+  <pre><code># 읽기 전용으로 추가 (--env는 이름 뒤에, 실행 명령은 -- 뒤에 씁니다)
+claude mcp add gkill --scope user \
   --env GKILL_BASE_URL=http://localhost:9999 \
-  --env GKILL_USER=사용자-ID \
+  --env GKILL_USER=사용자ID \
   --env GKILL_PASSWORD_SHA256=해시값 \
-  -- gkill_server mcp --kind read</code></pre>
+  -- "C:\Users\〈사용자이름〉\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
   <div class="tip">
-    <strong>팁:</strong> <code>gkill_server</code> 가 PATH 에 있다고 가정합니다(없으면 전체 경로를 적습니다). 유형을 바꾸려면 <code>--kind</code> 를 <code>write</code> 또는 <code>readwrite</code> 로 바꿉니다.
+    <strong>팁:</strong> 설치 프로그램으로 설치한 gkill_server는 PATH에 없으므로 전체 경로를 씁니다. <code>--scope user</code>를 붙이면 어느 폴더에서 연 Claude Code에서도 사용할 수 있습니다. 종류를 바꾸려면 <code>--kind</code>를 <code>write</code>나 <code>readwrite</code>로 바꿉니다.
   </div>
   <div class="tip">
-    <strong>팁:</strong> 이 PC에서 비밀번호 없이 로그인할 수 있는 계정이라면 <code>--env</code>가 필요 없습니다(<code>claude mcp add gkill -- gkill_server mcp --kind read</code>).
+    <strong>팁:</strong> 이 PC에서 비밀번호 없이 로그인할 수 있는 계정이라면 <code>--env</code>는 필요 없습니다(<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>). 설치 프로그램의 「AI 연결」에서 Claude Code를 선택했다면 이 등록은 이미 되어 있습니다.
   </div>
 
   <h2>원격에서 사용하기 (HTTP 연결)</h2>

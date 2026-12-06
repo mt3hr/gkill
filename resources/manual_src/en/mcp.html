@@ -67,6 +67,43 @@ description: Steps for building the weekly summary
     <strong>Tip:</strong> The size limit for embedded transfer (default 8MB) can be adjusted with the <code>GKILL_MCP_MAX_FILE_BYTES</code> environment variable, and the URL expiration (default 1 hour) with <code>GKILL_MCP_FILE_LINK_TTL_MS</code>. The size limit for embedded transfer also applies when the AI reads a skill's files: a file other than <code>SKILL.md</code> that is over the limit is listed, but its contents are not passed on (use "Download" to get the zip if you need it). When the AI reads a skill without naming a file (the usual way), <code>SKILL.md</code> is passed in full, whatever its size (if the AI names <code>SKILL.md</code> as the file to read, the same limit as for other files applies).
   </div>
 
+  <h2>Easy setup (installer)</h2>
+  <p>When you install gkill with the Windows installer, you can register gkill with the AI apps installed on this PC (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity). You do not need to edit any settings file by hand.</p>
+  <ol>
+    <li>On the installer's "AI connection (MCP)" page, check the AI apps to connect (only apps installed on this PC are listed).</li>
+    <li>Choose what the AI may do. "Read only" (recommended) only searches and reads records; "Read and write" can also add, edit and delete records.</li>
+    <li>When the installation finishes, restart the AI apps.</li>
+  </ol>
+  <p>To connect an already installed gkill, or to change the apps or what the AI may do, run the installer again and choose "Change the AI connection settings". Apps you uncheck are disconnected. Uninstalling also disconnects them.</p>
+  <div class="tip">
+    <strong>Tip:</strong> Quit Claude Desktop before registering: while it is running, it writes its settings file back. ChatGPT and Codex read the same settings file, so they share one option. If you edit the gkill entry in an AI app after registering, gkill does not remove that entry (delete it yourself if you no longer need it).
+  </div>
+  <div class="tip">
+    <strong>Tip:</strong> This registration works with accounts that can sign in from this PC without a password (such as the account made by the quick install). For an account that signs in with a password, add <code>GKILL_USER</code> and <code>GKILL_PASSWORD_SHA256</code> as in "Setup" below.
+  </div>
+
+  <h2>Connecting the sample data to AI</h2>
+  <p>The sample data folder has batch files to connect it to AI apps and to disconnect it. You can try the AI connection without using your own records.</p>
+  <ol>
+    <li>Start the sample data's gkill with <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (keep it running while you use it from AI).</li>
+    <li>If you use Claude Desktop, quit it first, then run <code>CONNECT_AI_SAMPLE_DATA.bat</code>. A read-only connection (entry name <code>gkill_sample_data</code>) is registered with the AI apps installed on this PC.</li>
+    <li>Restart the AI apps and ask, for example, "Find the travel records in the sample data".</li>
+    <li>To disconnect, run <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>.</li>
+  </ol>
+
+  <h2>Where the settings files are</h2>
+  <p>To set it up by hand, write to the following files. Restart the AI app afterwards.</p>
+  <table>
+    <tr><th>AI app</th><th>Settings file</th><th>How to write</th></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (the Microsoft Store version may use <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>)</td><td><code>mcpServers</code> in JSON (example below)</td></tr>
+    <tr><td>Claude Code</td><td>Register with the <code>claude mcp add</code> command</td><td>"Setup (Claude Code)" below</td></tr>
+    <tr><td>ChatGPT (desktop), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>Write <code>command</code> and <code>args</code> under <code>[mcp_servers.gkill]</code> in TOML. Put Windows paths in <code>'…'</code> (single quotes)</td></tr>
+    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td><code>mcpServers</code> in JSON (same as Claude Desktop)</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Tip:</strong> gkill_server installed by the installer is at <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> and is not on the PATH. Write the full path in <code>command</code> (in JSON, double each <code>\</code> as <code>\\</code>).
+  </div>
+
   <h2>Setup (Claude Desktop)</h2>
   <p>Add the following to the Claude Desktop configuration file (<code>claude_desktop_config.json</code>).</p>
 
@@ -75,7 +112,7 @@ description: Steps for building the weekly summary
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\&lt;user&gt;\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"]
     }
   }
@@ -86,7 +123,7 @@ description: Steps for building the weekly summary
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\&lt;user&gt;\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"],
       "env": {
         "GKILL_BASE_URL": "http://localhost:9999",
@@ -102,18 +139,18 @@ description: Steps for building the weekly summary
   </div>
 
   <h2>Setup (Claude Code)</h2>
-  <p>Run the following command in your terminal.</p>
-  <pre><code># Add as read-only (environment variables go before --, the command to run goes after --)
-claude mcp add gkill \
+  <p>Run the following command in a terminal.</p>
+  <pre><code># Add as read-only (--env goes after the name; the command goes after --)
+claude mcp add gkill --scope user \
   --env GKILL_BASE_URL=http://localhost:9999 \
   --env GKILL_USER=your-user-id \
-  --env GKILL_PASSWORD_SHA256=your-hash \
-  -- gkill_server mcp --kind read</code></pre>
+  --env GKILL_PASSWORD_SHA256=hash \
+  -- "C:\Users\&lt;user&gt;\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
   <div class="tip">
-    <strong>Tip:</strong> <code>gkill_server</code> is assumed to be on your PATH (write the full path otherwise). To change the type, set <code>--kind</code> to <code>write</code> or <code>readwrite</code>.
+    <strong>Tip:</strong> gkill_server installed by the installer is not on the PATH, so write the full path. With <code>--scope user</code>, Claude Code can use it in any folder. To change the type, set <code>--kind</code> to <code>write</code> or <code>readwrite</code>.
   </div>
   <div class="tip">
-    <strong>Tip:</strong> For an account that can sign in from this PC without a password, you do not need <code>--env</code> (<code>claude mcp add gkill -- gkill_server mcp --kind read</code>).
+    <strong>Tip:</strong> For an account that can sign in from this PC without a password, <code>--env</code> is not needed (<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>). If you chose Claude Code on the installer's "AI connection" page, this registration is already done.
   </div>
 
   <h2>Using it Remotely (HTTP Connection)</h2>

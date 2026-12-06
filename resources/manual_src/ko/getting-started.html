@@ -71,10 +71,11 @@
   <ol>
     <li><code>gkill_setup_…exe</code> 를 실행합니다(관리자 권한은 필요 없습니다).</li>
     <li>"빠른 설치"를 선택하면 Windows 사용자 이름으로 계정이 만들어지고, 이 PC에서는 비밀번호 없이 들어갈 수 있습니다. 계정 이름·비밀번호·플러그인을 직접 정하려면 "사용자 지정"을 선택합니다.</li>
+    <li>이 PC에 AI 앱(Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity)이 설치되어 있으면, 「AI 연결(MCP)」 페이지에서 AI가 gkill의 기록을 찾아 읽을 수 있게 할 수 있습니다. 자세한 내용은 <a href="mcp.html">AI 연동</a>을 참고하세요.</li>
     <li>끝나면 gkill이 브라우저에서 열립니다. 이후에는 Windows에 로그인하면 자동으로 시작되며, 시작 메뉴의 "gkill"에서 열 수 있습니다.</li>
   </ol>
   <div class="tip">
-    <strong>팁:</strong> 설치 프로그램을 다시 실행하면 복구·업데이트·플러그인 추가와 삭제·제거를 선택할 수 있습니다. 제거할 때 기록 데이터(홈 폴더의 <code>gkill</code>)를 삭제할지 묻습니다. 기본값은 "남기기"입니다.
+    <strong>팁:</strong> 설치 프로그램을 다시 실행하면 복구·업데이트·플러그인 추가와 삭제·AI 연결 설정 변경·제거를 선택할 수 있습니다. 제거할 때 기록 데이터(홈 폴더의 <code>gkill</code>)를 삭제할지 묻습니다. 기본값은 "남기기"입니다.
   </div>
   <h3>실행 방법</h3>
   <table>
@@ -83,6 +84,16 @@
     <tr><td>브라우저 / PWA</td><td><code>gkill_server</code>를 시작하고 브라우저에서 <code>http://localhost:9999</code>에 접속</td></tr>
     <tr><td>Android</td><td>APK를 설치하고 앱 실행. 첫 실행 시 "모든 파일에 대한 접근" 권한이 필요합니다(데이터는 <code>/sdcard/gkill</code>에 저장됩니다)</td></tr>
   </table>
+  <h3>앱으로 설치하기 (PC)</h3>
+  <p>PC의 Microsoft Edge나 Google Chrome에서는 gkill을 앱으로 설치할 수 있습니다. 탭이 아닌 전용 창으로 열리며, 시작 메뉴나 작업 표시줄에서 실행할 수 있습니다.</p>
+  <ol>
+    <li>브라우저에서 gkill을 엽니다.</li>
+    <li>주소 표시줄 오른쪽의 「앱 설치」 아이콘을 누릅니다(보이지 않으면 브라우저 메뉴의 「앱」→「이 사이트를 앱으로 설치」).</li>
+    <li>「설치」를 누르면 gkill이 전용 창으로 열립니다. 이 PC에서 비밀번호 없이 로그인할 수 있는 계정이라면 바로 로그인됩니다.</li>
+  </ol>
+  <div class="tip">
+    <strong>팁:</strong> 앱으로 설치한 gkill도 gkill_server가 실행 중이어야 열립니다(설치 프로그램으로 설치했다면 Windows에 로그인할 때 자동으로 시작됩니다). 샘플 데이터는 <code>http://127.0.0.1:8888</code>에서 열리므로, 설치한 gkill(<code>http://localhost:9999</code>)과 별도의 앱으로 설치할 수 있고, 서로 오가도 다시 로그인할 필요가 없습니다.
+  </div>
 
   <h3>첫 계정 등록</h3>
   <ol>

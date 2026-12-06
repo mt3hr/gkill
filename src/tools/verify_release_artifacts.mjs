@@ -40,6 +40,8 @@ export function expectedArtifacts(version) {
 // 欠いたまま正常サイズの zip ができてしまう（利用者が起動して初めて気付く）。
 export const REQUIRED_SAMPLE_ENTRIES = [
     'gkill_sample_data/LAUNCH_GKILL_SAMPLE_DATA.bat',
+    'gkill_sample_data/CONNECT_AI_SAMPLE_DATA.bat',
+    'gkill_sample_data/DISCONNECT_AI_SAMPLE_DATA.bat',
     'gkill_sample_data/README.txt',
     'gkill_sample_data/gkill_server.exe',
     'gkill_sample_data/configs/account.db',

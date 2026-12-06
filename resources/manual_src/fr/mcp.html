@@ -67,6 +67,43 @@ description: Étapes pour faire le résumé hebdomadaire
     <strong>Astuce :</strong> La limite de taille du transfert intégré (8 Mo par défaut) se règle avec la variable d'environnement <code>GKILL_MCP_MAX_FILE_BYTES</code>, et la durée de validité de l'URL (1 heure par défaut) avec <code>GKILL_MCP_FILE_LINK_TTL_MS</code>. La limite de taille du transfert intégré s'applique aussi quand l'IA lit les fichiers d'une compétence : un fichier autre que <code>SKILL.md</code> qui dépasse la limite apparaît dans la liste, mais son contenu n'est pas transmis (utilisez « Télécharger » pour récupérer le zip si besoin). Quand l'IA lit une compétence sans désigner de fichier (la façon habituelle), <code>SKILL.md</code> est transmis en entier, quelle que soit sa taille (si l'IA désigne <code>SKILL.md</code> comme fichier à lire, la même limite que pour les autres fichiers s'applique).
   </div>
 
+  <h2>Configuration simple (programme d'installation)</h2>
+  <p>Quand vous installez gkill avec le programme d'installation Windows, vous pouvez enregistrer gkill dans les applications d'IA installées sur ce PC (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity). Aucun fichier de réglages n'est à modifier à la main.</p>
+  <ol>
+    <li>Sur la page « Connexion à l'IA (MCP) » du programme d'installation, cochez les applications d'IA à connecter (seules celles installées sur ce PC sont listées).</li>
+    <li>Choisissez ce que l'IA peut faire. « Lecture seule » (recommandé) ne fait que rechercher et lire les enregistrements ; « Lecture et écriture » peut aussi ajouter, modifier et supprimer des enregistrements.</li>
+    <li>Une fois l'installation terminée, relancez les applications d'IA.</li>
+  </ol>
+  <p>Pour connecter un gkill déjà installé, ou pour changer les applications ou ce que l'IA peut faire, relancez le programme d'installation et choisissez « Modifier la connexion à l'IA ». Les applications décochées sont déconnectées. La désinstallation les déconnecte aussi.</p>
+  <div class="tip">
+    <strong>Astuce :</strong> Quittez Claude Desktop avant l'enregistrement : tant qu'il tourne, il réécrit son fichier de réglages. ChatGPT et Codex lisent le même fichier de réglages et partagent donc une seule option. Si vous modifiez l'entrée gkill dans une application d'IA après l'enregistrement, gkill ne la supprime pas (supprimez-la vous-même si vous n'en avez plus besoin).
+  </div>
+  <div class="tip">
+    <strong>Astuce :</strong> Cet enregistrement fonctionne avec les comptes qui se connectent depuis ce PC sans mot de passe (comme le compte créé par l'installation rapide). Pour un compte qui se connecte avec un mot de passe, ajoutez <code>GKILL_USER</code> et <code>GKILL_PASSWORD_SHA256</code> comme dans « Configuration » ci-dessous.
+  </div>
+
+  <h2>Connecter les données d'exemple à l'IA</h2>
+  <p>Le dossier des données d'exemple contient des fichiers batch pour le connecter aux applications d'IA et pour le déconnecter. Vous pouvez essayer la connexion à l'IA sans utiliser vos propres enregistrements.</p>
+  <ol>
+    <li>Démarrez le gkill des données d'exemple avec <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (laissez-le tourner pendant que vous l'utilisez depuis l'IA).</li>
+    <li>Si vous utilisez Claude Desktop, quittez-le d'abord, puis exécutez <code>CONNECT_AI_SAMPLE_DATA.bat</code>. Une connexion en lecture seule (nom de l'entrée <code>gkill_sample_data</code>) est enregistrée dans les applications d'IA installées sur ce PC.</li>
+    <li>Relancez les applications d'IA et demandez, par exemple, « Trouve les enregistrements de voyage dans les données d'exemple ».</li>
+    <li>Pour déconnecter, exécutez <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>.</li>
+  </ol>
+
+  <h2>Emplacement des fichiers de réglages</h2>
+  <p>Pour configurer à la main, écrivez dans les fichiers suivants. Relancez ensuite l'application d'IA.</p>
+  <table>
+    <tr><th>Application d'IA</th><th>Fichier de réglages</th><th>Comment écrire</th></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (la version du Microsoft Store peut utiliser <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>)</td><td><code>mcpServers</code> en JSON (exemple ci-dessous)</td></tr>
+    <tr><td>Claude Code</td><td>Enregistrez avec la commande <code>claude mcp add</code></td><td>« Configuration (Claude Code) » ci-dessous</td></tr>
+    <tr><td>ChatGPT (bureau), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>Écrivez <code>command</code> et <code>args</code> sous <code>[mcp_servers.gkill]</code> en TOML. Mettez les chemins Windows entre <code>'…'</code> (apostrophes)</td></tr>
+    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td><code>mcpServers</code> en JSON (comme Claude Desktop)</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Astuce :</strong> Le gkill_server installé par le programme d'installation se trouve dans <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> et n'est pas dans le PATH. Écrivez le chemin complet dans <code>command</code> (en JSON, doublez chaque <code>\</code> en <code>\\</code>).
+  </div>
+
   <h2>Configuration (Claude Desktop)</h2>
   <p>Ajoutez ce qui suit au fichier de configuration de Claude Desktop (<code>claude_desktop_config.json</code>).</p>
 
@@ -75,7 +112,7 @@ description: Étapes pour faire le résumé hebdomadaire
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\&lt;utilisateur&gt;\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"]
     }
   }
@@ -86,7 +123,7 @@ description: Étapes pour faire le résumé hebdomadaire
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\&lt;utilisateur&gt;\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"],
       "env": {
         "GKILL_BASE_URL": "http://localhost:9999",
@@ -103,17 +140,17 @@ description: Étapes pour faire le résumé hebdomadaire
 
   <h2>Configuration (Claude Code)</h2>
   <p>Exécutez la commande suivante dans un terminal.</p>
-  <pre><code># Ajout en lecture seule (les variables d'environnement vont avant --, la commande à lancer après --)
-claude mcp add gkill \
+  <pre><code># Ajouter en lecture seule (--env après le nom ; la commande après --)
+claude mcp add gkill --scope user \
   --env GKILL_BASE_URL=http://localhost:9999 \
-  --env GKILL_USER=votre-id-utilisateur \
-  --env GKILL_PASSWORD_SHA256=votre-hash \
-  -- gkill_server mcp --kind read</code></pre>
+  --env GKILL_USER=votre-identifiant \
+  --env GKILL_PASSWORD_SHA256=hachage \
+  -- "C:\Users\&lt;utilisateur&gt;\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
   <div class="tip">
-    <strong>Conseil :</strong> <code>gkill_server</code> est supposé être dans le PATH (sinon, indiquez le chemin complet). Pour changer de type, remplacez <code>--kind</code> par <code>write</code> ou <code>readwrite</code>.
+    <strong>Astuce :</strong> Le gkill_server installé par le programme d'installation n'est pas dans le PATH ; écrivez donc le chemin complet. Avec <code>--scope user</code>, Claude Code peut l'utiliser dans n'importe quel dossier. Pour changer le type, mettez <code>--kind</code> à <code>write</code> ou <code>readwrite</code>.
   </div>
   <div class="tip">
-    <strong>Astuce :</strong> Pour un compte qui peut se connecter depuis ce PC sans mot de passe, <code>--env</code> est inutile (<code>claude mcp add gkill -- gkill_server mcp --kind read</code>).
+    <strong>Astuce :</strong> Pour un compte qui se connecte depuis ce PC sans mot de passe, <code>--env</code> n'est pas nécessaire (<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>). Si vous avez choisi Claude Code sur la page « Connexion à l'IA » du programme d'installation, cet enregistrement est déjà fait.
   </div>
 
   <h2>Utilisation à distance (connexion HTTP)</h2>

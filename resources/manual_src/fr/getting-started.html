@@ -71,10 +71,11 @@
   <ol>
     <li>Lancez <code>gkill_setup_…exe</code> (aucun droit administrateur n'est nécessaire).</li>
     <li>Choisissez « Installation rapide » pour créer un compte au nom de votre utilisateur Windows et vous connecter depuis ce PC sans mot de passe. Choisissez « Personnalisée » pour choisir vous-même le nom du compte, le mot de passe et les plugins.</li>
+    <li>Si des applications d'IA sont installées sur ce PC (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity), la page « Connexion à l'IA (MCP) » permet à l'IA de rechercher et de lire vos enregistrements gkill. Voir <a href="mcp.html">Intégration IA</a> pour les détails.</li>
     <li>À la fin, gkill s'ouvre dans votre navigateur. Ensuite, il démarre automatiquement à l'ouverture de session Windows, et vous pouvez l'ouvrir depuis « gkill » dans le menu Démarrer.</li>
   </ol>
   <div class="tip">
-    <strong>Astuce :</strong> Relancez le programme d'installation pour réparer, mettre à jour, ajouter ou retirer des plugins, ou désinstaller. Lors de la désinstallation, il vous est demandé s'il faut supprimer vos enregistrements (le dossier <code>gkill</code> de votre dossier personnel). Par défaut, ils sont conservés.
+    <strong>Astuce :</strong> Relancez le programme d'installation pour réparer, mettre à jour, ajouter ou retirer des plugins, modifier la connexion à l'IA, ou désinstaller. Lors de la désinstallation, il vous est demandé s'il faut supprimer vos enregistrements (le dossier <code>gkill</code> de votre dossier personnel). Par défaut, ils sont conservés.
   </div>
   <h3>Comment démarrer</h3>
   <table>
@@ -83,6 +84,16 @@
     <tr><td>Navigateur / PWA</td><td>Démarrer <code>gkill_server</code> et accéder à <code>http://localhost:9999</code> dans le navigateur</td></tr>
     <tr><td>Android</td><td>Installer l'APK et lancer l'application. Au premier lancement, l'autorisation « Accès à tous les fichiers » est requise (les données sont stockées dans <code>/sdcard/gkill</code>)</td></tr>
   </table>
+  <h3>Installer comme application (PC)</h3>
+  <p>Dans Microsoft Edge ou Google Chrome sur un PC, vous pouvez installer gkill comme application. Il s'ouvre dans sa propre fenêtre au lieu d'un onglet, et vous pouvez le lancer depuis le menu Démarrer ou la barre des tâches.</p>
+  <ol>
+    <li>Ouvrez gkill dans le navigateur.</li>
+    <li>Cliquez sur l'icône « Installer l'application » à droite de la barre d'adresse (si vous ne la trouvez pas, utilisez le menu du navigateur : « Applications » → « Installer ce site en tant qu'application »).</li>
+    <li>Cliquez sur « Installer ». gkill s'ouvre dans sa propre fenêtre. Avec un compte qui se connecte depuis ce PC sans mot de passe, vous êtes connecté directement.</li>
+  </ol>
+  <div class="tip">
+    <strong>Astuce :</strong> gkill installé comme application a aussi besoin que gkill_server tourne (si vous avez utilisé le programme d'installation, il démarre automatiquement quand vous ouvrez votre session Windows). Les données d'exemple s'ouvrent à <code>http://127.0.0.1:8888</code> ; elles peuvent donc être installées comme une application distincte de votre gkill installé (<code>http://localhost:9999</code>), et passer de l'une à l'autre ne vous oblige pas à vous reconnecter.
+  </div>
 
   <h3>Premier enregistrement de compte</h3>
   <ol>

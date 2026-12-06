@@ -67,6 +67,43 @@ description: Schritte für die Wochenzusammenfassung
     <strong>Tipp:</strong> Die Größenbeschränkung für die eingebettete Übertragung (Standard 8 MB) kann mit der Umgebungsvariable <code>GKILL_MCP_MAX_FILE_BYTES</code> angepasst werden, die URL-Gültigkeitsdauer (Standard 1 Stunde) mit <code>GKILL_MCP_FILE_LINK_TTL_MS</code>. Die Größenbeschränkung für die eingebettete Übertragung gilt auch, wenn die KI die Dateien eines Skills liest: Eine Datei außer <code>SKILL.md</code>, die über der Grenze liegt, wird aufgelistet, ihr Inhalt aber nicht übergeben (holen Sie sich bei Bedarf das Zip mit „Herunterladen“). Liest die KI einen Skill, ohne eine Datei anzugeben (der übliche Weg), wird <code>SKILL.md</code> unabhängig von der Größe vollständig übergeben (gibt die KI <code>SKILL.md</code> als zu lesende Datei an, gilt dieselbe Grenze wie für andere Dateien).
   </div>
 
+  <h2>Einfache Einrichtung (Installationsprogramm)</h2>
+  <p>Wenn Sie gkill mit dem Windows-Installationsprogramm installieren, können Sie gkill bei den auf diesem PC installierten KI-Apps (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity) registrieren. Sie müssen keine Einstellungsdatei von Hand bearbeiten.</p>
+  <ol>
+    <li>Wählen Sie auf der Seite „KI-Verbindung (MCP)“ des Installationsprogramms die KI-Apps aus, die verbunden werden sollen (nur auf diesem PC installierte Apps werden angezeigt).</li>
+    <li>Wählen Sie, was die KI darf. „Nur lesen“ (empfohlen) sucht und liest nur Einträge; „Lesen und schreiben“ kann Einträge auch hinzufügen, bearbeiten und löschen.</li>
+    <li>Starten Sie die KI-Apps nach Abschluss der Installation neu.</li>
+  </ol>
+  <p>Um ein bereits installiertes gkill zu verbinden oder die Apps bzw. die Berechtigung zu ändern, führen Sie das Installationsprogramm erneut aus und wählen „KI-Verbindung ändern“. Abgewählte Apps werden getrennt. Auch bei der Deinstallation werden sie getrennt.</p>
+  <div class="tip">
+    <strong>Tipp:</strong> Beenden Sie Claude Desktop vor der Registrierung: Solange es läuft, schreibt es seine Einstellungsdatei zurück. ChatGPT und Codex lesen dieselbe Einstellungsdatei und teilen sich daher eine Option. Wenn Sie den gkill-Eintrag nach der Registrierung in einer KI-App ändern, entfernt gkill diesen Eintrag nicht (löschen Sie ihn selbst, wenn Sie ihn nicht mehr brauchen).
+  </div>
+  <div class="tip">
+    <strong>Tipp:</strong> Diese Registrierung funktioniert mit Konten, die sich von diesem PC ohne Passwort anmelden (etwa das Konto der Schnellinstallation). Bei einem Konto mit Passwortanmeldung ergänzen Sie <code>GKILL_USER</code> und <code>GKILL_PASSWORD_SHA256</code> wie unter „Einrichtung“ weiter unten.
+  </div>
+
+  <h2>Beispieldaten mit der KI verbinden</h2>
+  <p>Der Ordner mit den Beispieldaten enthält Batchdateien, um ihn mit KI-Apps zu verbinden und wieder zu trennen. So können Sie die KI-Verbindung ausprobieren, ohne Ihre eigenen Einträge zu verwenden.</p>
+  <ol>
+    <li>Starten Sie das gkill der Beispieldaten mit <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (lassen Sie es laufen, solange Sie es von der KI aus nutzen).</li>
+    <li>Wenn Sie Claude Desktop verwenden, beenden Sie es zuerst und führen dann <code>CONNECT_AI_SAMPLE_DATA.bat</code> aus. Eine Nur-Lesen-Verbindung (Eintragsname <code>gkill_sample_data</code>) wird bei den auf diesem PC installierten KI-Apps registriert.</li>
+    <li>Starten Sie die KI-Apps neu und bitten Sie zum Beispiel: „Suche die Reiseeinträge in den Beispieldaten“.</li>
+    <li>Zum Trennen führen Sie <code>DISCONNECT_AI_SAMPLE_DATA.bat</code> aus.</li>
+  </ol>
+
+  <h2>Wo die Einstellungsdateien liegen</h2>
+  <p>Für die Einrichtung von Hand schreiben Sie in die folgenden Dateien. Starten Sie die KI-App danach neu.</p>
+  <table>
+    <tr><th>KI-App</th><th>Einstellungsdatei</th><th>Schreibweise</th></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (die Microsoft-Store-Version kann <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code> verwenden)</td><td><code>mcpServers</code> in JSON (Beispiel unten)</td></tr>
+    <tr><td>Claude Code</td><td>Registrierung mit dem Befehl <code>claude mcp add</code></td><td>„Einrichtung (Claude Code)“ unten</td></tr>
+    <tr><td>ChatGPT (Desktop), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td><code>command</code> und <code>args</code> unter <code>[mcp_servers.gkill]</code> in TOML. Windows-Pfade in <code>'…'</code> (einfache Anführungszeichen) setzen</td></tr>
+    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td><code>mcpServers</code> in JSON (wie Claude Desktop)</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Tipp:</strong> Das vom Installationsprogramm installierte gkill_server liegt unter <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> und ist nicht im PATH. Schreiben Sie den vollständigen Pfad in <code>command</code> (in JSON jedes <code>\</code> als <code>\\</code> verdoppeln).
+  </div>
+
   <h2>Einrichtung (Claude Desktop)</h2>
   <p>Fügen Sie Folgendes zur Claude-Desktop-Konfigurationsdatei (<code>claude_desktop_config.json</code>) hinzu.</p>
 
@@ -75,7 +112,7 @@ description: Schritte für die Wochenzusammenfassung
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\&lt;Benutzer&gt;\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"]
     }
   }
@@ -86,7 +123,7 @@ description: Schritte für die Wochenzusammenfassung
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\&lt;Benutzer&gt;\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"],
       "env": {
         "GKILL_BASE_URL": "http://localhost:9999",
@@ -102,18 +139,18 @@ description: Schritte für die Wochenzusammenfassung
   </div>
 
   <h2>Einrichtung (Claude Code)</h2>
-  <p>Führen Sie im Terminal den folgenden Befehl aus.</p>
-  <pre><code># Nur-Lesen hinzufügen (Umgebungsvariablen vor --, den auszuführenden Befehl nach -- schreiben)
-claude mcp add gkill \
+  <p>Führen Sie den folgenden Befehl in einem Terminal aus.</p>
+  <pre><code># Nur lesend hinzufügen (--env nach dem Namen; der Befehl nach --)
+claude mcp add gkill --scope user \
   --env GKILL_BASE_URL=http://localhost:9999 \
   --env GKILL_USER=ihre-benutzer-id \
-  --env GKILL_PASSWORD_SHA256=ihr-hash \
-  -- gkill_server mcp --kind read</code></pre>
+  --env GKILL_PASSWORD_SHA256=hash \
+  -- "C:\Users\&lt;Benutzer&gt;\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
   <div class="tip">
-    <strong>Tipp:</strong> <code>gkill_server</code> muss im PATH liegen (sonst den vollst&auml;ndigen Pfad angeben). Um den Typ zu wechseln, setzen Sie <code>--kind</code> auf <code>write</code> oder <code>readwrite</code>.
+    <strong>Tipp:</strong> Das vom Installationsprogramm installierte gkill_server ist nicht im PATH; schreiben Sie daher den vollständigen Pfad. Mit <code>--scope user</code> kann Claude Code es in jedem Ordner nutzen. Um den Typ zu ändern, setzen Sie <code>--kind</code> auf <code>write</code> oder <code>readwrite</code>.
   </div>
   <div class="tip">
-    <strong>Tipp:</strong> Für ein Konto, das sich von diesem PC ohne Passwort anmelden kann, ist <code>--env</code> nicht nötig (<code>claude mcp add gkill -- gkill_server mcp --kind read</code>).
+    <strong>Tipp:</strong> Für ein Konto, das sich von diesem PC ohne Passwort anmeldet, ist <code>--env</code> nicht nötig (<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>). Wenn Sie im Installationsprogramm auf der Seite „KI-Verbindung“ Claude Code gewählt haben, ist diese Registrierung bereits erledigt.
   </div>
 
   <h2>Aus der Ferne nutzen (HTTP-Verbindung)</h2>

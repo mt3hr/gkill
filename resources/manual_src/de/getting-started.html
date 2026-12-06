@@ -71,10 +71,11 @@
   <ol>
     <li>Führen Sie <code>gkill_setup_…exe</code> aus (Administratorrechte sind nicht nötig).</li>
     <li>Wählen Sie „Schnellinstallation“, um ein Konto mit Ihrem Windows-Benutzernamen anzulegen und sich von diesem PC ohne Passwort anzumelden. Wählen Sie „Benutzerdefiniert“, um Kontoname, Passwort und Plugins selbst festzulegen.</li>
+    <li>Wenn auf diesem PC KI-Apps installiert sind (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity), können Sie auf der Seite „KI-Verbindung (MCP)“ der KI erlauben, Ihre gkill-Einträge zu durchsuchen und zu lesen. Details unter <a href="mcp.html">KI-Integration</a>.</li>
     <li>Danach öffnet sich gkill im Browser. Ab dann startet es automatisch, wenn Sie sich bei Windows anmelden, und Sie können es über „gkill“ im Startmenü öffnen.</li>
   </ol>
   <div class="tip">
-    <strong>Tipp:</strong> Führen Sie das Installationsprogramm erneut aus, um zu reparieren, zu aktualisieren, Plugins hinzuzufügen oder zu entfernen oder zu deinstallieren. Beim Deinstallieren werden Sie gefragt, ob Ihre Aufzeichnungen (der Ordner <code>gkill</code> in Ihrem Benutzerordner) gelöscht werden sollen. Standardmäßig bleiben sie erhalten.
+    <strong>Tipp:</strong> Führen Sie das Installationsprogramm erneut aus, um zu reparieren, zu aktualisieren, Plugins hinzuzufügen oder zu entfernen, die KI-Verbindung zu ändern oder zu deinstallieren. Beim Deinstallieren werden Sie gefragt, ob Ihre Aufzeichnungen (der Ordner <code>gkill</code> in Ihrem Benutzerordner) gelöscht werden sollen. Standardmäßig bleiben sie erhalten.
   </div>
   <h3>So starten Sie</h3>
   <table>
@@ -83,6 +84,16 @@
     <tr><td>Browser / PWA</td><td><code>gkill_server</code> starten und <code>http://localhost:9999</code> im Browser aufrufen</td></tr>
     <tr><td>Android</td><td>APK installieren und App starten. Beim ersten Start ist die Berechtigung „Zugriff auf alle Dateien" erforderlich (Daten werden in <code>/sdcard/gkill</code> gespeichert)</td></tr>
   </table>
+  <h3>Als App installieren (PC)</h3>
+  <p>In Microsoft Edge oder Google Chrome auf einem PC können Sie gkill als App installieren. Es öffnet sich in einem eigenen Fenster statt in einem Tab und lässt sich über das Startmenü oder die Taskleiste starten.</p>
+  <ol>
+    <li>Öffnen Sie gkill im Browser.</li>
+    <li>Klicken Sie rechts in der Adressleiste auf das Symbol „App installieren“ (falls Sie es nicht finden, im Browsermenü „Apps“ → „Diese Website als App installieren“).</li>
+    <li>Klicken Sie auf „Installieren“. gkill öffnet sich in einem eigenen Fenster. Mit einem Konto, das sich von diesem PC ohne Passwort anmeldet, sind Sie sofort angemeldet.</li>
+  </ol>
+  <div class="tip">
+    <strong>Tipp:</strong> Auch als App installiertes gkill braucht ein laufendes gkill_server (mit dem Installationsprogramm installiert, startet es automatisch bei der Windows-Anmeldung). Die Beispieldaten öffnen sich unter <code>http://127.0.0.1:8888</code>; sie lassen sich daher als eigene App neben Ihrem installierten gkill (<code>http://localhost:9999</code>) installieren, und beim Wechseln müssen Sie sich nicht erneut anmelden.
+  </div>
 
   <h3>Erste Kontoregistrierung</h3>
   <ol>

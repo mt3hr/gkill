@@ -67,6 +67,43 @@ description: 制作每周总结的步骤
     <strong>提示：</strong> 嵌入传输的大小上限（默认8MB）可通过环境变量 <code>GKILL_MCP_MAX_FILE_BYTES</code> 调整，URL的有效期（默认1小时）可通过 <code>GKILL_MCP_FILE_LINK_TTL_MS</code> 调整。嵌入传输的大小上限在 AI 读取技能文件时同样生效：<code>SKILL.md</code> 以外超过上限的文件会出现在列表中，但内容不会传给 AI（如有需要，请用“下载”取得 zip）。AI 不指定文件读取技能时（通常的读法），<code>SKILL.md</code> 无论大小都会完整传给 AI（若将 <code>SKILL.md</code> 作为文件指定读取，则适用与其他文件相同的上限）。
   </div>
 
+  <h2>简单设置（安装程序）</h2>
+  <p>使用 Windows 安装程序安装 gkill 时，可以把 gkill 注册到这台电脑上已安装的 AI 应用（Claude Desktop、Claude Code、ChatGPT、Codex、Antigravity）。无需手动编辑设置文件。</p>
+  <ol>
+    <li>在安装程序的“AI 连接（MCP）”页面中，勾选要连接的 AI 应用（只列出这台电脑上已安装的应用）。</li>
+    <li>选择允许 AI 执行的操作。“仅读取”（推荐）只搜索和读取记录；“读写”还可以添加、编辑和删除记录。</li>
+    <li>安装完成后，重新打开 AI 应用。</li>
+  </ol>
+  <p>要连接已安装的 gkill，或更改连接的应用和允许的操作，请再次运行安装程序并选择“更改 AI 连接设置”。取消勾选的应用会解除注册。卸载时也会解除。</p>
+  <div class="tip">
+    <strong>提示:</strong> Claude Desktop 在运行时会写回设置文件，请先退出再注册。ChatGPT 和 Codex 读取同一个设置文件，因此合为一个选项。注册后如果在 AI 应用中修改了 gkill 的条目，gkill 不会删除该条目（不需要时请自行删除）。
+  </div>
+  <div class="tip">
+    <strong>提示:</strong> 此注册适用于从这台电脑无需密码即可登录的账户（例如快速安装创建的账户）。对于使用密码登录的账户，请按照下面的“设置方法”添加 <code>GKILL_USER</code> 和 <code>GKILL_PASSWORD_SHA256</code>。
+  </div>
+
+  <h2>将示例数据连接到 AI</h2>
+  <p>示例数据文件夹中有用于连接 AI 应用和解除连接的批处理文件。不使用自己的记录也能试用 AI 连接。</p>
+  <ol>
+    <li>用 <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> 启动示例数据的 gkill（在 AI 使用期间保持运行）。</li>
+    <li>如果使用 Claude Desktop，请先退出它，然后运行 <code>CONNECT_AI_SAMPLE_DATA.bat</code>。只读的连接（条目名 <code>gkill_sample_data</code>）会注册到这台电脑上已安装的 AI 应用。</li>
+    <li>重新打开 AI 应用，例如询问“在示例数据中查找旅行的记录”。</li>
+    <li>要解除连接，请运行 <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>。</li>
+  </ol>
+
+  <h2>设置文件的位置</h2>
+  <p>手动设置时，请写入以下文件。写入后请重新打开 AI 应用。</p>
+  <table>
+    <tr><th>AI 应用</th><th>设置文件</th><th>写法</th></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（Microsoft Store 版也可能位于 <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>）</td><td>JSON 的 <code>mcpServers</code>（见下面的示例）</td></tr>
+    <tr><td>Claude Code</td><td>使用 <code>claude mcp add</code> 命令注册</td><td>见下面的“设置方法（Claude Code）”</td></tr>
+    <tr><td>ChatGPT（桌面版）、Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>在 TOML 的 <code>[mcp_servers.gkill]</code> 中写入 <code>command</code> 和 <code>args</code>。Windows 路径用 <code>'…'</code>（单引号）括起来</td></tr>
+    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td>JSON 的 <code>mcpServers</code>（与 Claude Desktop 相同）</td></tr>
+  </table>
+  <div class="tip">
+    <strong>提示:</strong> 用安装程序安装的 gkill_server 位于 <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code>，不在 PATH 中。请在设置文件的 <code>command</code> 中写完整路径（在 JSON 中，把 <code>\</code> 写成两个 <code>\\</code>）。
+  </div>
+
   <h2>设置方法（Claude Desktop）</h2>
   <p>在 Claude Desktop 配置文件（<code>claude_desktop_config.json</code>）中添加以下内容。</p>
 
@@ -75,7 +112,7 @@ description: 制作每周总结的步骤
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\〈用户名〉\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"]
     }
   }
@@ -86,7 +123,7 @@ description: 制作每周总结的步骤
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\〈用户名〉\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"],
       "env": {
         "GKILL_BASE_URL": "http://localhost:9999",
@@ -103,17 +140,17 @@ description: 制作每周总结的步骤
 
   <h2>设置方法（Claude Code）</h2>
   <p>在终端中执行以下命令。</p>
-  <pre><code># 以只读方式添加（环境变量写在 -- 之前，执行命令写在 -- 之后）
-claude mcp add gkill \
+  <pre><code># 以只读方式添加（--env 写在名称之后，执行命令写在 -- 之后）
+claude mcp add gkill --scope user \
   --env GKILL_BASE_URL=http://localhost:9999 \
-  --env GKILL_USER=您的用户ID \
+  --env GKILL_USER=用户ID \
   --env GKILL_PASSWORD_SHA256=哈希值 \
-  -- gkill_server mcp --kind read</code></pre>
+  -- "C:\Users\〈用户名〉\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
   <div class="tip">
-    <strong>提示:</strong> 假定 <code>gkill_server</code> 已在 PATH 中（否则请写完整路径）。要更改类型时，把 <code>--kind</code> 改为 <code>write</code> 或 <code>readwrite</code>。
+    <strong>提示:</strong> 用安装程序安装的 gkill_server 不在 PATH 中，因此请写完整路径。加上 <code>--scope user</code> 后，在任何文件夹中打开的 Claude Code 都能使用。要更改类型，请把 <code>--kind</code> 改为 <code>write</code> 或 <code>readwrite</code>。
   </div>
   <div class="tip">
-    <strong>提示:</strong> 如果账户从这台电脑无需密码即可登录，则不需要 <code>--env</code>（<code>claude mcp add gkill -- gkill_server mcp --kind read</code>）。
+    <strong>提示:</strong> 对于从这台电脑无需密码即可登录的账户，不需要 <code>--env</code>（<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>）。如果在安装程序的“AI 连接”中选择了 Claude Code，这项注册已经完成。
   </div>
 
   <h2>远程使用（HTTP 连接）</h2>

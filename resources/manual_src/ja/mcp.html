@@ -67,6 +67,43 @@ description: 週次のまとめを作るときの手順
     <strong>ヒント:</strong> 埋め込み転送のサイズ上限（既定8MB）は環境変数 <code>GKILL_MCP_MAX_FILE_BYTES</code>、URLの有効期限（既定1時間）は <code>GKILL_MCP_FILE_LINK_TTL_MS</code> で調整できます。埋め込み転送のサイズ上限は AI がスキルのファイルを読むときにも効き、<code>SKILL.md</code> 以外のファイルで上限を超えるものは、一覧には出ますが中身は渡されません（必要なら「ダウンロード」の zip で手元に取り出してください）。<code>SKILL.md</code> は、AI がファイルを指定せずにスキルを読んだとき（通常の読み方）は大きさに関係なく全文が渡されます（<code>SKILL.md</code> をファイルとして指定して読んだときは、ほかのファイルと同じ上限が効きます）。
   </div>
 
+  <h2>かんたんな設定（インストーラー）</h2>
+  <p>Windows のインストーラーで gkill を入れると、この PC に入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT・Codex・Antigravity）へ gkill を登録できます。設定ファイルを手で書く必要はありません。</p>
+  <ol>
+    <li>インストーラーの「AI 連携（MCP）」のページで、つなぐ AI アプリにチェックを入れます（この PC に入っているアプリだけが並びます）。</li>
+    <li>AI に許す操作を選びます。「読み取りだけ」（おすすめ）は記録を探して読むだけ、「読み書き」は記録の追加・編集・削除もできます。</li>
+    <li>インストールが終わったら、AI アプリを開き直します。</li>
+  </ol>
+  <p>インストール済みの gkill につなぐときや、つなぐアプリ・許す操作を変えるときは、インストーラーをもう一度実行して「AI 連携の設定を変える」を選びます。チェックを外したアプリからは登録が外れます。アンインストールしたときも外れます。</p>
+  <div class="tip">
+    <strong>ヒント:</strong> Claude Desktop は起動中だと設定ファイルを書き戻してしまうため、終了してから登録してください。ChatGPT と Codex は同じ設定ファイルを読むので、1つの選択肢にまとめてあります。登録した後に AI アプリの側で gkill の項目を書き換えた場合、gkill はその項目を外しません（不要なら自分で消してください）。
+  </div>
+  <div class="tip">
+    <strong>ヒント:</strong> この登録は、この PC からパスワードなしで入れるアカウント（クイックインストールのアカウントなど）で使えます。パスワードで入るアカウントでは、下の「設定方法」のように <code>GKILL_USER</code> と <code>GKILL_PASSWORD_SHA256</code> を足してください。
+  </div>
+
+  <h2>サンプルデータを AI につなぐ</h2>
+  <p>サンプルデータのフォルダには、AI アプリへつなぐバッチと外すバッチがあります。自分の記録を使わずに AI 連携を試せます。</p>
+  <ol>
+    <li><code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> でサンプルデータの gkill を起動します（AI から使う間は起動したままにします）。</li>
+    <li>Claude Desktop を使うなら終了してから、<code>CONNECT_AI_SAMPLE_DATA.bat</code> を実行します。この PC に入っている AI アプリに、読み取りだけの連携（項目名 <code>gkill_sample_data</code>）が登録されます。</li>
+    <li>AI アプリを開き直し、「サンプルデータから旅行の記録を探して」のように頼みます。</li>
+    <li>外すときは <code>DISCONNECT_AI_SAMPLE_DATA.bat</code> を実行します。</li>
+  </ol>
+
+  <h2>設定ファイルの場所</h2>
+  <p>手で設定するときは、次のファイルに書きます。書いた後は AI アプリを開き直してください。</p>
+  <table>
+    <tr><th>AI アプリ</th><th>設定ファイル</th><th>書き方</th></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（Microsoft Store 版は <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code> にあることもあります）</td><td>JSON の <code>mcpServers</code>（下の例）</td></tr>
+    <tr><td>Claude Code</td><td><code>claude mcp add</code> コマンドで登録します</td><td>下の「設定方法（Claude Code）」</td></tr>
+    <tr><td>ChatGPT（デスクトップ）・Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>TOML の <code>[mcp_servers.gkill]</code> に <code>command</code> と <code>args</code> を書きます。Windows のパスは <code>'…'</code>（単一引用符）で囲みます</td></tr>
+    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td>JSON の <code>mcpServers</code>（Claude Desktop と同じ形）</td></tr>
+  </table>
+  <div class="tip">
+    <strong>ヒント:</strong> インストーラーで入れた gkill_server は <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> にあり、PATH は通りません。設定ファイルの <code>command</code> にはフルパスを書きます（JSON では <code>\</code> を <code>\\</code> と2つ重ねます）。
+  </div>
+
   <h2>設定方法（Claude Desktop）</h2>
   <p>Claude Desktop の設定ファイル（<code>claude_desktop_config.json</code>）に以下を追記します。</p>
 
@@ -75,7 +112,7 @@ description: 週次のまとめを作るときの手順
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\〈ユーザー名〉\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"]
     }
   }
@@ -86,7 +123,7 @@ description: 週次のまとめを作るときの手順
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "gkill_server",
+      "command": "C:\\Users\\〈ユーザー名〉\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"],
       "env": {
         "GKILL_BASE_URL": "http://localhost:9999",
@@ -103,17 +140,17 @@ description: 週次のまとめを作るときの手順
 
   <h2>設定方法（Claude Code）</h2>
   <p>ターミナルで以下のコマンドを実行します。</p>
-  <pre><code># 読み取り専用で追加（環境変数は -- の前、実行コマンドは -- の後ろに書きます）
-claude mcp add gkill \
+  <pre><code># 読み取り専用で追加（--env は名前の後ろ、実行コマンドは -- の後ろに書きます）
+claude mcp add gkill --scope user \
   --env GKILL_BASE_URL=http://localhost:9999 \
   --env GKILL_USER=ユーザーID \
   --env GKILL_PASSWORD_SHA256=ハッシュ値 \
-  -- gkill_server mcp --kind read</code></pre>
+  -- "C:\Users\〈ユーザー名〉\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
   <div class="tip">
-    <strong>ヒント:</strong> <code>gkill_server</code> は PATH に通っている前提です（通っていなければフルパスを書きます）。種類を変えたいときは <code>--kind</code> を <code>write</code> か <code>readwrite</code> に変えます。
+    <strong>ヒント:</strong> インストーラーで入れた gkill_server は PATH に通らないので、フルパスを書きます。<code>--scope user</code> を付けると、どのフォルダで開いた Claude Code からも使えます。種類を変えたいときは <code>--kind</code> を <code>write</code> か <code>readwrite</code> に変えます。
   </div>
   <div class="tip">
-    <strong>ヒント:</strong> この PC からパスワードなしで入れるアカウントなら、<code>--env</code> は要りません（<code>claude mcp add gkill -- gkill_server mcp --kind read</code>）。
+    <strong>ヒント:</strong> この PC からパスワードなしで入れるアカウントなら、<code>--env</code> は要りません（<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>）。インストーラーの「AI 連携」で Claude Code を選んだときは、これと同じ登録が済んでいます。
   </div>
 
   <h2>リモートから使う（HTTP接続）</h2>
