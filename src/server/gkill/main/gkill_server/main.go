@@ -51,6 +51,7 @@ func init() {
 	ServerCmd.AddCommand(common.SetupCmd)
 	ServerCmd.AddCommand(common.PluginCmd)
 	ServerCmd.AddCommand(common.AutostartCmd)
+	ServerCmd.AddCommand(common.AIClientsCmd)
 }
 
 var (

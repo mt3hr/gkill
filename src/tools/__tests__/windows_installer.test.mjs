@@ -25,6 +25,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..', '..')
 const ISS = fs.readFileSync(path.join(ROOT, 'src', 'installer', 'windows', 'gkill.iss'), 'utf8')
 const SERVER_MAIN = fs.readFileSync(path.join(ROOT, 'src', 'server', 'gkill', 'main', 'gkill_server', 'main.go'), 'utf8')
+const COMMON_DIR = path.join(ROOT, 'src', 'server', 'gkill', 'main', 'common')
 
 function codeSection(iss) {
   const index = iss.indexOf('\n[Code]')
@@ -34,17 +35,19 @@ function codeSection(iss) {
 
 describe('gkill.iss', () => {
   test('呼ぶサブコマンドがすべて gkill_server に登録されている', () => {
-    // 'setup' + ... / "autostart unregister..." / 'autostart stop' の形で書いてある先頭の語を拾う
+    // 'setup' + ... / "autostart unregister..." / 'autostart stop' / 'ai_clients detect' の形で書いてある先頭の語を拾う
     const invoked = new Set()
-    for (const match of ISS.matchAll(/['"](setup|autostart|plugin|migrate)\b/g)) {
+    for (const match of ISS.matchAll(/['"](setup|autostart|plugin|migrate|ai_clients)\b/g)) {
       invoked.add(match[1])
     }
-    expect([...invoked].sort()).toEqual(['autostart', 'setup'])
+    // ai_clients は AI 連携のページの検出（detect）とアンインストール時の解除（remove --managed）だけ（ADR-1005）
+    expect([...invoked].sort()).toEqual(['ai_clients', 'autostart', 'setup'])
     const registered = {
       setup: 'common.SetupCmd',
       autostart: 'common.AutostartCmd',
       plugin: 'common.PluginCmd',
       migrate: 'common.MigrateCmd',
+      ai_clients: 'common.AIClientsCmd',
     }
     for (const name of invoked) {
       expect(SERVER_MAIN).toContain(`ServerCmd.AddCommand(${registered[name]})`)
@@ -56,11 +59,31 @@ describe('gkill.iss', () => {
     for (const forbidden of ['.db', 'http.', 'winhttp', 'schtasks', 'sqlite', 'createoleobject', 'copyfile', 'renamefile', 'createdir']) {
       expect(code).not.toContain(forbidden)
     }
-    // 外部コマンドとして起動してよいのは gkill_server.exe と、アンインストーラー（保守の画面から）だけ
-    const execs = [...codeSection(ISS).matchAll(/\b(Exec|ExecAndCaptureOutput|ShellExec)\(([^,]*),/g)].map((m) => m[2].trim())
-    for (const target of execs) {
+    // 外部コマンドとして起動してよいのは gkill_server.exe と、アンインストーラー（保守の画面から）だけ。
+    // {tmp} に取り出した gkill_server.exe（これから入れる版）は、AI 連携のページの detect にだけ使う（何も書かない）
+    const execs = [...codeSection(ISS).matchAll(/\b(Exec|ExecAndCaptureOutput|ShellExec)\(([^,]*),\s*([^,]*),/g)].map((m) => ({ target: m[2].trim(), params: m[3].trim() }))
+    expect(execs.length).toBeGreaterThan(0)
+    for (const { target, params } of execs) {
+      if (target === "ExpandConstant('{tmp}\\gkill_server.exe')") {
+        expect(params.startsWith("'ai_clients detect'")).toBe(true)
+        continue
+      }
       expect(target === "ExpandConstant('{app}\\gkill_server.exe')" || target === "''").toBe(true)
     }
+  })
+
+  test('AI 連携の選択は setup の --ai_clients / --ai_kind で渡し、そのフラグが setup にある', () => {
+    const code = codeSection(ISS)
+    // 空の選択（全部外す）でも値として渡す。AddQuotes は空文字を引用符で囲まないので、次の --ai_kind が値として食われる
+    expect(code).toContain(`' --ai_clients "' + List + '"'`)
+    expect(code).not.toMatch(/--ai_clients ' \+ AddQuotes/)
+    const setupGo = fs.readFileSync(path.join(COMMON_DIR, 'setup.go'), 'utf8')
+    for (const flag of ['ai_clients', 'ai_kind']) {
+      expect(setupGo).toContain(`SetupCmd.Flags().StringVar(&setup${flag === 'ai_clients' ? 'AIClients' : 'AIKind'}, "${flag}"`)
+    }
+    const aiClientsGo = fs.readFileSync(path.join(COMMON_DIR, 'ai_clients.go'), 'utf8')
+    expect(ISS).toContain('ai_clients remove --managed')
+    expect(aiClientsGo).toContain('BoolVar(&aiClientsManaged, "managed"')
   })
 
   test('パスワードをコマンドラインに載せない（入力ファイル経由）', () => {

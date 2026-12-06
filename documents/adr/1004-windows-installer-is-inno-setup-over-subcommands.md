@@ -103,6 +103,8 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 
 **ffmpeg は当面入れない。** 動画の変換と一部のサムネイルが効かないまま配る。
 
+**AI アプリへの MCP 登録で、呼び出しが2つ増えた（[ADR-1005](1005-installer-registers-gkill-to-ai-clients.md)）。** AI 連携のページを出す直前の `ai_clients detect` と、アンインストール時の `ai_clients remove --managed`。判定は Go 側に置き、この ADR の形を守っている。
+
 **インストーラーのスクリプトは画面と呼び出しだけを持つ。** 処理を足したくなったら、サブコマンド側へ足してテストで固める。
 Pascal に分岐が増えていたら、この ADR に反している。
 

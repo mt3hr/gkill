@@ -191,18 +191,23 @@ func (h *setupTestHome) account(t *testing.T, userID string) *account.Account {
 }
 
 // TestRunSetupQuickFreshRunsStepsInOrder は新規のクイックインストールの順序を固定する。
-// 止める → 移行 → タスク登録 → （プラグイン）→ 起動 → 待つ → admin のパスワード → 利用者を作る → 利用者のパスワード → 印。
-// 移行より前に起動すると移行が止まり、起動より前に API を叩くと繋がらない。
+// 止める → 移行 → タスク登録 → （プラグイン）→ 起動 → 待つ → admin のパスワード → 利用者を作る → 利用者のパスワード → 印 → AI 連携。
+// 移行より前に起動すると移行が止まり、起動より前に API を叩くと繋がらない。AI 連携は、MCP が入る利用者（印つき）ができてから。
 func TestRunSetupQuickFreshRunsStepsInOrder(t *testing.T) {
 	h := newSetupTestHome(t)
+	opts := h.options(setupAccountQuick, pluginSelectionNone)
+	opts.AIClients = func(context.Context, *LocalServerEndpoint, io.Writer) error {
+		h.server.record("ai_clients")
+		return nil
+	}
 	var out strings.Builder
-	if err := runSetup(context.Background(), h.options(setupAccountQuick, pluginSelectionNone), &out); err != nil {
+	if err := runSetup(context.Background(), opts, &out); err != nil {
 		t.Fatalf("runSetup: %v\n%s", err, out.String())
 	}
 	want := []string{
 		"autostart:stop", "migrate", "autostart:register", "autostart:start", "wait",
 		"set_new_password:admin", "add_user:testuser", "get_server_configs", "set_new_password:testuser",
-		"passwordless:testuser", "passwordless:admin",
+		"passwordless:testuser", "passwordless:admin", "ai_clients",
 	}
 	if !slices.Equal(h.events, want) {
 		t.Errorf("手順の順序\n got  %v\n want %v", h.events, want)
@@ -490,5 +495,39 @@ func TestWaitLocalServerReturnsEndpointFromServerConfigDB(t *testing.T) {
 	}
 	if !bytes.Equal(before, after) {
 		t.Fatal("起動待ちのあと、server_config.db の中身が変わった")
+	}
+}
+
+// TestRunSetupAIClientsFailureFinishesOtherSteps は、AI 連携の失敗（Claude Desktop が起動中など）で
+// ほかの手順を止めないことを固定する。失敗は最後に返し、インストーラーが画面に出す。
+func TestRunSetupAIClientsFailureFinishesOtherSteps(t *testing.T) {
+	h := newSetupTestHome(t)
+	opts := h.options(setupAccountQuick, pluginSelectionNone)
+	opts.AIClients = func(context.Context, *LocalServerEndpoint, io.Writer) error {
+		return errors.New("Claude Desktop が起動しています")
+	}
+	var out strings.Builder
+	err := runSetup(context.Background(), opts, &out)
+	if err == nil || !strings.Contains(err.Error(), "Claude Desktop が起動しています") {
+		t.Fatalf("err = %v", err)
+	}
+	if !strings.Contains(out.String(), "url: "+h.endpoint.BaseURL+"/\n") {
+		t.Errorf("URL が出ていない:\n%s", out.String())
+	}
+	if a := h.account(t, "testuser"); a == nil || !a.AllowPasswordlessLocalLogin {
+		t.Errorf("アカウントが作られていない: %+v", a)
+	}
+}
+
+// TestSetupAIClientsStepRejectsBadInputBeforeAnyChange は、知らないアプリ名・種別を setup の最初で止めることを固定する。
+func TestSetupAIClientsStepRejectsBadInputBeforeAnyChange(t *testing.T) {
+	if _, err := setupAIClientsStep("claude_desktop,unknown_app", "read"); err == nil {
+		t.Error("知らないアプリ名を受け付けた")
+	}
+	if _, err := setupAIClientsStep("claude_desktop", "admin"); err == nil {
+		t.Error("知らない種別を受け付けた")
+	}
+	if _, err := setupAIClientsStep("", "read"); err != nil {
+		t.Errorf("空（全部外す）を受け付けない: %v", err)
 	}
 }

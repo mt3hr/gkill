@@ -49,6 +49,8 @@ var (
 	setupPlugins     string
 	setupPluginsFrom string
 	setupComponents  string
+	setupAIClients   string
+	setupAIKind      string
 )
 
 // SetupCmd は Windows インストーラーがファイルを写したあとの手順を、決まった順で全部行う。
@@ -58,6 +60,7 @@ var (
 //  3. 同梱プラグインを揃える（サーバが止まっているうちに。動いていると exe を上書きできない）
 //  4. タスクを起動し、サーバが応答するまで待つ
 //  5. アカウントを作る（起動中のサーバの既存 API を叩く HTTP クライアント。DB は直接書かない）
+//  6. AI アプリへの登録（--ai_clients を渡されたときだけ。ai_clients.go。ADR-1005）
 //
 // どれも冪等で、修復・更新ではインストールと同じ手順をもう一度通す。順序はここ（Go）が持ち、インストーラーの Pascal には持たせない。
 // documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md
@@ -85,6 +88,13 @@ var SetupCmd = &cobra.Command{
 			}
 			plugins = pluginSelectionFromComponents(setupComponents)
 		}
+		var aiClients func(ctx context.Context, endpoint *LocalServerEndpoint, out io.Writer) error
+		if cmd.Flags().Changed("ai_clients") {
+			aiClients, err = setupAIClientsStep(setupAIClients, setupAIKind)
+			if err != nil {
+				return err
+			}
+		}
 		err = runSetup(cmd.Context(), setupRunOptions{
 			Account:        setupAccount,
 			AccountFile:    setupAccountFile,
@@ -98,6 +108,7 @@ var SetupCmd = &cobra.Command{
 			NewPassword:    newRandomPassword,
 			WindowsUser:    currentWindowsUserName,
 			IssueAdminSess: issueLocalAdminSession,
+			AIClients:      aiClients,
 		}, os.Stdout)
 		if err != nil {
 			// インストーラーは出力を画面に出す。ログファイルだけに書くと、失敗の理由が誰にも見えない
@@ -113,6 +124,8 @@ func init() {
 	SetupCmd.Flags().StringVar(&setupPlugins, "plugins", pluginSelectionKeep, "同梱プラグイン: keep（入っているものを入れ替えるだけ） / none（同梱のものを全部外す） / 名前のカンマ区切り（それに揃える）")
 	SetupCmd.Flags().StringVar(&setupComponents, "components", "", "インストーラーで選ばれたコンポーネント（WizardSelectedComponents のまま。plugins\\<名前> だけを拾い、それに揃える）")
 	SetupCmd.Flags().StringVar(&setupPluginsFrom, "plugins_from", "", "同梱プラグインの置き場（既定はこの exe の隣の plugins/）")
+	SetupCmd.Flags().StringVar(&setupAIClients, "ai_clients", "", "MCP サーバを登録する AI アプリ（ai_clients の --clients と同じ名前のカンマ区切り）。渡すと、選ばなかったアプリからは gkill が書いたままの項を外す。渡さなければ触らない")
+	SetupCmd.Flags().StringVar(&setupAIKind, "ai_kind", "read", "AI に許す操作: read（読み取りだけ） / readwrite（読み書き）")
 	SetupCmd.Flags().StringVar(&autostartTaskName, "task_name", defaultAutostartTaskName, "ログオン時タスクの名前")
 	SetupCmd.Flags().StringVar(&autostartLauncher, "launcher", "", "タスクが起動する gkill_launcher.exe（既定はこの exe の隣）")
 }
@@ -160,6 +173,8 @@ type setupRunOptions struct {
 	WindowsUser func() (string, error)
 	// IssueAdminSess は自己発行の管理者セッション（password_admin.go）
 	IssueAdminSess func(ctx context.Context, configDBRootDir string, device string) (string, func(), error)
+	// AIClients は AI アプリへの登録（nil なら触らない）。失敗しても gkill 自体は使えるので、ほかの手順を終えてから失敗を返す
+	AIClients func(ctx context.Context, endpoint *LocalServerEndpoint, out io.Writer) error
 }
 
 // setupAccountInput はアカウントを作るときの入力。
@@ -239,11 +254,37 @@ func runSetup(ctx context.Context, opts setupRunOptions, out io.Writer) error {
 		userID = input.UserID
 	}
 
+	var aiErr error
+	if opts.AIClients != nil {
+		fmt.Fprintln(out, "== AI 連携（MCP）")
+		if err := opts.AIClients(ctx, endpoint, out); err != nil {
+			aiErr = fmt.Errorf("AI 連携の設定に一部失敗しました（gkill はこのまま使えます。直したら、インストーラーの「AI 連携の設定を変える」でやり直せます）: %w", err)
+		}
+	}
+
 	if userID != "" {
 		fmt.Fprintf(out, "user_id: %s\n", userID)
 	}
 	fmt.Fprintf(out, "url: %s/\n", endpoint.BaseURL)
-	return nil
+	return aiErr
+}
+
+// setupAIClientsStep は setup の AI 連携の段を作る。入力の誤り（知らないアプリ名・種別）は、何かを変える前に止める。
+func setupAIClientsStep(list string, kind string) (func(ctx context.Context, endpoint *LocalServerEndpoint, out io.Writer) error, error) {
+	selected, err := newAIClientsManagerFromOptions(io.Discard).parseClients(list)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := buildAIClientEntry(defaultAIClientEntryName, kind, "probe", "probe", nil); err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, endpoint *LocalServerEndpoint, out io.Writer) error {
+		entry, err := aiClientEntryForThisGkill(defaultAIClientEntryName, kind, endpoint)
+		if err != nil {
+			return err
+		}
+		return newAIClientsManagerFromOptions(out).Sync(ctx, selected, entry)
+	}, nil
 }
 
 // resolveSetupAccountInput は --account に応じてアカウントの入力を作る。keep なら nil。

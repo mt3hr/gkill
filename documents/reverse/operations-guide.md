@@ -108,10 +108,12 @@ $HOME/gkill/
 2. インストーラーが行うこと
    - 置き場: `%LOCALAPPDATA%\Programs\gkill`（利用者単位。UAC なし）
    - 自動起動: ログオン時タスク `gkill`（ログイン中の Windows 利用者で、窓なしの `gkill_launcher.exe` が `gkill_server.exe` を起動する）
-   - ファイルを写したあとに、`gkill_server setup` が「止める → migrate → タスクの登録 → プラグイン → 起動 → アカウント」を行う
-3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・アンインストールを選べる。更新でも `setup` が `migrate` を流す
+   - ファイルを写したあとに、`gkill_server setup` が「止める → migrate → タスクの登録 → プラグイン → 起動 → アカウント → AI 連携」を行う
+   - AI 連携: 入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）を選ぶと、その設定に gkill の MCP サーバを登録する（[ADR-1005](../adr/1005-installer-registers-gkill-to-ai-clients.md)）
+3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・AI 連携の設定の変更・アンインストールを選べる。更新でも `setup` が `migrate` を流す
 4. 起動に失敗したときの理由は `$GKILL_HOME/logs/gkill_server_console.log`（サーバの標準出力と標準エラー）に残る
 5. タスクの手動操作: `gkill_server autostart stop|start|register|unregister`（インストール先の exe で）
+6. AI 連携の手動操作: `gkill_server ai_clients detect` / `add --clients <列>|detected --kind read|readwrite` / `remove --clients <列>|--managed`（`--name` で項の名前を変えられる。既定は `gkill`）
 
 ### 3.2 Windows/Linux（サーバーモード）
 

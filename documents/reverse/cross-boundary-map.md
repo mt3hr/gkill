@@ -409,18 +409,28 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 
 `generate_plugin_cache` は HTTP ではなく、プラグインを `--gkill-build-cache` 付きで直接起動する（§8）。
 
-**Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004）。インストーラーは処理を持たず、次の3つを呼ぶだけ。
+**Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004・ADR-1005）。インストーラーは処理を持たず、次を呼ぶだけ。
 呼び出しの形は `src/tools/__tests__/windows_installer.test.mjs` が見張る（サブコマンドを改名すると、Inno のビルドは通るのにインストールの最中に初めて失敗するため）。
 
 | いつ | 呼ぶもの | 置き場所 |
 |---|---|---|
+| AI 連携のページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `ai_clients detect` | ai_clients.go |
 | ファイルを写す前（`PrepareToInstall`） | `autostart stop` | autostart.go |
-| ファイルを写した後（`ssPostInstall`） | `setup --account quick\|custom\|keep --components ...` | setup.go |
-| アンインストール（`[UninstallRun]`） | `autostart unregister` | autostart.go |
+| ファイルを写した後（`ssPostInstall`） | `setup --account quick\|custom\|keep --components ... [--ai_clients <列> --ai_kind read\|readwrite]` | setup.go |
+| アンインストール（`[UninstallRun]`） | `ai_clients remove --managed`・`autostart unregister` | ai_clients.go・autostart.go |
 
 `setup` はその中で、既存の `/api/set_new_password`・`/api/add_user`・`/api/get_server_configs`・`/api/update_account_passwordless_local_login` を、
 `issueLocalAdminSession` の自己発行セッションで叩く（初回登録画面と同じ API。DB は直接書かない）。
 ログオン時タスクは `gkill_launcher.exe`（`main/gkill_launcher/`）を起動し、ランチャが同じフォルダの `gkill_server.exe` を窓なしで起動する（引数はそのまま渡す）。
+
+**`ai_clients` → AI アプリの設定ファイル**（ADR-1005）。プロセスをまたぐつながりで、呼び出しグラフには出ない。AI アプリは書かれた項から `gkill_server.exe --gkill_home_dir <ホーム> mcp --kind <種別>` を stdio で起動する。
+
+| AI アプリ | 書く先 | 書き方 |
+|---|---|---|
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json`（Store 版は `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\` も） | JSON の `mcpServers.<名前>` を直接。起動中は書かない |
+| Claude Code | `~/.claude.json`（利用者のスコープ） | `claude mcp add/remove --scope user` |
+| ChatGPT・Codex | `~/.codex/config.toml`（`CODEX_HOME` があればそちら） | 目印で囲んだ `[mcp_servers.<名前>]` の塊を直接 |
+| Antigravity | `~/.gemini/config/mcp_config.json` | JSON の `mcpServers.<名前>` を直接 |
 
 ## 8. Go 本体 ↔ プラグイン（stdio の NDJSON）
 

@@ -51,6 +51,8 @@ Windows のインストーラーのクイックインストール（ADR-1004）�
 
 ## Consequences
 
+**インストーラーとサンプルデータのバッチは、資格情報を書かずに AI アプリへ登録する（[ADR-1005](1005-installer-registers-gkill-to-ai-clients.md)）。** この自己発行セッションが前提で、項に書くのは exe のフルパス・ホーム・種別だけ。
+
 **MCP（stdio）が account_state.db の書き手になる。** これまで MCP は gkill の HTTP クライアントで、DB を直接読み書きしなかった。
 書くのはセッションの行だけで、`update_cache` / `add_tag` と同じ DAO を使う。gkill が動いている間に別のプロセスが同じ SQLite に書くのは、それらと同じ前提である。
 

@@ -9,7 +9,10 @@
 ;
 ; 試験用の隠し引数（この PC の本番と衝突させずに試すため。利用者向けの画面には出さない）:
 ;   /GKILLHOME=<ホーム>  /GKILLADDRESS=<127.0.0.1:ポート>  /GKILLTASK=<タスク名>  /GKILLACCOUNTFILE=<無人でカスタムを試す入力>
-;   /GKILLMAINT=plugins（2回目以降の無人実行で「プラグインを足す・外す」を選ぶ）
+;   /GKILLMAINT=plugins|ai（2回目以降の無人実行で「プラグインを足す・外す」「AI 連携の設定を変える」を選ぶ）
+;   /GKILLAI=<AI アプリのカンマ区切り>（無人実行で AI 連携を選ぶ。画面を出さないときだけ効く）
+;
+; AI 連携（MCP）のページは、`gkill_server ai_clients detect` の結果（入っている AI アプリ）を並べるだけ。登録と解除は setup が行う（ADR-1005）。
 ; ほかに Inno 標準の /DIR= /TYPE=quick|custom /COMPONENTS= /VERYSILENT /SUPPRESSMSGBOXES /LOG=
 
 #ifndef AppVersion
@@ -202,6 +205,62 @@ ko.MaintPlugins=플러그인 추가·제거
 es.MaintPlugins=Añadir o quitar complementos
 fr.MaintPlugins=Ajouter ou retirer des plugins
 de.MaintPlugins=Plugins hinzufügen oder entfernen
+ja.MaintAI=AI 連携の設定を変える
+en.MaintAI=Change the AI connection settings
+zh.MaintAI=更改 AI 连接设置
+ko.MaintAI=AI 연결 설정 변경
+es.MaintAI=Cambiar la conexión con IA
+fr.MaintAI=Modifier la connexion à l'IA
+de.MaintAI=KI-Verbindung ändern
+ja.AITitle=AI 連携（MCP）
+en.AITitle=AI connection (MCP)
+zh.AITitle=AI 连接（MCP）
+ko.AITitle=AI 연결(MCP)
+es.AITitle=Conexión con IA (MCP)
+fr.AITitle=Connexion à l'IA (MCP)
+de.AITitle=KI-Verbindung (MCP)
+ja.AIDescription=AI アプリから gkill の記録を探して読めるようにします。あとからこのインストーラーで変えられます。
+en.AIDescription=Let AI apps search and read your gkill records. You can change this later with this installer.
+zh.AIDescription=让 AI 应用可以搜索和读取 gkill 的记录。之后可以用此安装程序更改。
+ko.AIDescription=AI 앱에서 gkill의 기록을 찾아 읽을 수 있게 합니다. 나중에 이 설치 프로그램으로 바꿀 수 있습니다.
+es.AIDescription=Permite que las aplicaciones de IA busquen y lean sus registros de gkill. Puede cambiarlo más tarde con este instalador.
+fr.AIDescription=Permet aux applications d'IA de rechercher et de lire vos enregistrements gkill. Vous pourrez le modifier plus tard avec ce programme d'installation.
+de.AIDescription=KI-Apps können Ihre gkill-Einträge durchsuchen und lesen. Sie können das später mit diesem Installationsprogramm ändern.
+ja.AISubCaption=つなぐ AI アプリを選んでください（この PC に入っているものだけ並んでいます）。何も選ばなければ、つながずに進みます。Claude Desktop を選ぶときは、Claude Desktop を終了してから進んでください。つないだ後は、AI アプリを開き直してください。
+en.AISubCaption=Choose the AI apps to connect (only apps installed on this PC are listed). If you choose none, nothing is connected. If you choose Claude Desktop, quit Claude Desktop before you continue. After connecting, restart the AI apps.
+zh.AISubCaption=请选择要连接的 AI 应用（只列出这台电脑上已安装的应用）。如果都不选，则不连接。选择 Claude Desktop 时，请先退出 Claude Desktop 再继续。连接后请重新打开 AI 应用。
+ko.AISubCaption=연결할 AI 앱을 선택하세요(이 PC에 설치된 앱만 표시됩니다). 아무것도 선택하지 않으면 연결하지 않습니다. Claude Desktop을 선택할 때는 Claude Desktop을 종료한 뒤 진행하세요. 연결한 뒤에는 AI 앱을 다시 여세요.
+es.AISubCaption=Elija las aplicaciones de IA que desea conectar (solo aparecen las instaladas en este PC). Si no elige ninguna, no se conecta nada. Si elige Claude Desktop, ciérrelo antes de continuar. Después de conectar, vuelva a abrir las aplicaciones de IA.
+fr.AISubCaption=Choisissez les applications d'IA à connecter (seules celles installées sur ce PC sont listées). Si vous n'en choisissez aucune, rien n'est connecté. Si vous choisissez Claude Desktop, quittez-le avant de continuer. Après la connexion, relancez les applications d'IA.
+de.AISubCaption=Wählen Sie die KI-Apps aus, die verbunden werden sollen (nur auf diesem PC installierte Apps werden angezeigt). Wenn Sie keine auswählen, wird nichts verbunden. Wenn Sie Claude Desktop auswählen, beenden Sie Claude Desktop, bevor Sie fortfahren. Starten Sie die KI-Apps nach dem Verbinden neu.
+ja.AIClientCodex=ChatGPT・Codex（同じ設定ファイルを読むので、まとめてつなぎます）
+en.AIClientCodex=ChatGPT / Codex (both read the same settings file, so they are connected together)
+zh.AIClientCodex=ChatGPT / Codex（两者读取同一个设置文件，因此一起连接）
+ko.AIClientCodex=ChatGPT / Codex(같은 설정 파일을 읽으므로 함께 연결합니다)
+es.AIClientCodex=ChatGPT / Codex (leen el mismo archivo de configuración, así que se conectan juntos)
+fr.AIClientCodex=ChatGPT / Codex (ils lisent le même fichier de réglages et sont donc connectés ensemble)
+de.AIClientCodex=ChatGPT / Codex (beide lesen dieselbe Einstellungsdatei und werden daher gemeinsam verbunden)
+ja.AIKindGroup=AI に許す操作
+en.AIKindGroup=What the AI may do
+zh.AIKindGroup=允许 AI 执行的操作
+ko.AIKindGroup=AI에 허용할 작업
+es.AIKindGroup=Qué puede hacer la IA
+fr.AIKindGroup=Ce que l'IA peut faire
+de.AIKindGroup=Was die KI darf
+ja.AIKindRead=読み取りだけ（おすすめ。記録を探して読む）
+en.AIKindRead=Read only (recommended: search and read records)
+zh.AIKindRead=仅读取（推荐：搜索并读取记录）
+ko.AIKindRead=읽기만(권장: 기록을 찾아 읽기)
+es.AIKindRead=Solo lectura (recomendado: buscar y leer registros)
+fr.AIKindRead=Lecture seule (recommandé : rechercher et lire les enregistrements)
+de.AIKindRead=Nur lesen (empfohlen: Einträge suchen und lesen)
+ja.AIKindReadWrite=読み書き（記録の追加・編集・削除もできる）
+en.AIKindReadWrite=Read and write (can also add, edit and delete records)
+zh.AIKindReadWrite=读写（还可以添加、编辑和删除记录）
+ko.AIKindReadWrite=읽기·쓰기(기록 추가·편집·삭제도 가능)
+es.AIKindReadWrite=Lectura y escritura (también puede añadir, editar y eliminar registros)
+fr.AIKindReadWrite=Lecture et écriture (peut aussi ajouter, modifier et supprimer des enregistrements)
+de.AIKindReadWrite=Lesen und schreiben (kann Einträge auch hinzufügen, bearbeiten und löschen)
 ja.MaintUninstall=アンインストールする
 en.MaintUninstall=Uninstall
 zh.MaintUninstall=卸载
@@ -270,6 +329,8 @@ Root: HKCU; Subkey: "Software\gkill\installer"; ValueType: string; ValueName: "G
 Filename: "{code:GetGkillURL}"; Description: "{cm:OpenGkill}"; Flags: postinstall shellexec nowait skipifsilent
 
 [UninstallRun]
+; gkill が書いたままの AI 連携の項だけを外す（書き換えられた項は残す。ADR-1005）
+Filename: "{app}\gkill_server.exe"; Parameters: "ai_clients remove --managed{code:GetServerArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAIClients"
 Filename: "{app}\gkill_server.exe"; Parameters: "autostart unregister{code:GetServerArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAutostart"
 
 [UninstallDelete]
@@ -279,6 +340,10 @@ Type: files; Name: "{app}\gkill.url"
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppIdGuid}_is1';
   InstallerKey = 'Software\gkill\installer';
+  // 保守ページの選択肢の並び
+  MaintIndexPlugins = 1;
+  MaintIndexAI = 2;
+  MaintIndexUninstall = 3;
 
 var
   AccountPage: TInputQueryWizardPage;
@@ -288,6 +353,12 @@ var
   IsMaintenance: Boolean;
   LaunchedUninstaller: Boolean;
   UninstallHomeDir: String;
+  AIPage: TInputOptionWizardPage;
+  // AIPage の項目の並びと同じ順の、AI アプリの識別子（ai_clients の --clients に渡す名前）
+  AIClientIDs: TArrayOfString;
+  AIReadWriteIndex: Integer;
+  AIDetected: Boolean;
+  AIPageShown: Boolean;
 
 function TestParam(const Name: String): String;
 begin
@@ -339,11 +410,14 @@ begin
     else
       MaintenancePage.Add(FmtMessage(CustomMessage('MaintUpdate'), ['{#AppVersion}']));
     MaintenancePage.Add(CustomMessage('MaintPlugins'));
+    MaintenancePage.Add(CustomMessage('MaintAI'));
     MaintenancePage.Add(CustomMessage('MaintUninstall'));
     MaintenancePage.SelectedValueIndex := 0;
-    // 無人の試験で「プラグインを足す・外す」を選ぶため（/GKILLMAINT=plugins）
+    // 無人の試験で「プラグインを足す・外す」「AI 連携の設定を変える」を選ぶため（/GKILLMAINT=plugins|ai）
     if TestParam('GKILLMAINT') = 'plugins' then
-      MaintenancePage.SelectedValueIndex := 1;
+      MaintenancePage.SelectedValueIndex := MaintIndexPlugins
+    else if TestParam('GKILLMAINT') = 'ai' then
+      MaintenancePage.SelectedValueIndex := MaintIndexAI;
   end;
 
   AccountPage := CreateInputQueryPage(wpSelectComponents, CustomMessage('AccountTitle'), CustomMessage('AccountDescription'), '');
@@ -359,15 +433,110 @@ begin
   PasswordlessCheck.Width := AccountPage.SurfaceWidth;
   PasswordlessCheck.Caption := CustomMessage('AccountPasswordless');
   PasswordlessCheck.Checked := True;
+
+  // 中身（入っている AI アプリ）は、ページを出す直前に detect で埋める
+  AIPage := CreateInputOptionPage(AccountPage.ID, CustomMessage('AITitle'), CustomMessage('AIDescription'),
+    CustomMessage('AISubCaption'), False, False);
+end;
+
+// detect の1行（client=… installed=1 … kind=…）から、名前の値を取り出す
+function DetectField(Line, Name: String): String;
+var
+  P: Integer;
+begin
+  Result := '';
+  Line := ' ' + Line + ' ';
+  P := Pos(' ' + Name + '=', Line);
+  if P = 0 then
+    exit;
+  Result := Copy(Line, P + Length(Name) + 2, Length(Line));
+  Result := Copy(Result, 1, Pos(' ', Result) - 1);
+end;
+
+function AIClientLabel(ID: String): String;
+begin
+  if ID = 'claude_desktop' then
+    Result := 'Claude Desktop'
+  else if ID = 'claude_code' then
+    Result := 'Claude Code'
+  else if ID = 'codex' then
+    Result := CustomMessage('AIClientCodex')
+  else if ID = 'antigravity' then
+    Result := 'Antigravity'
+  else
+    Result := ID;
+end;
+
+// 入っている AI アプリを、これから入れる版の gkill_server（{tmp} に出す）の detect で調べ、AIPage に並べる。
+// 判定（入っているか・gkill が書いたままか）は detect が持ち、ここは並べるだけ。1回だけ行う
+procedure DetectAIClients();
+var
+  Output: TExecOutput;
+  ResultCode: Integer;
+  I: Integer;
+  Index: Integer;
+  Line: String;
+  Kind: String;
+begin
+  if AIDetected then
+    exit;
+  AIDetected := True;
+  SetArrayLength(AIClientIDs, 0);
+  try
+    ExtractTemporaryFile('gkill_server.exe');
+  except
+    Log('gkill_server.exe を取り出せません: ' + GetExceptionMessage);
+    exit;
+  end;
+  if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'ai_clients detect' + GetServerArgs(''),
+      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, Output)) or (ResultCode <> 0) then
+  begin
+    Log('ai_clients detect に失敗しました');
+    exit;
+  end;
+  Kind := '';
+  for I := 0 to GetArrayLength(Output.StdOut) - 1 do
+  begin
+    Line := Output.StdOut[I];
+    Log(Line);
+    if DetectField(Line, 'installed') <> '1' then
+      continue;
+    Index := AIPage.Add(AIClientLabel(DetectField(Line, 'client')));
+    SetArrayLength(AIClientIDs, Index + 1);
+    AIClientIDs[Index] := DetectField(Line, 'client');
+    // いまつないでいるもの（gkill が書いたまま）にはチェックを入れておく
+    if DetectField(Line, 'registered') = 'managed' then
+    begin
+      AIPage.Values[Index] := True;
+      if DetectField(Line, 'kind') <> '' then
+        Kind := DetectField(Line, 'kind');
+    end;
+  end;
+  if GetArrayLength(AIClientIDs) = 0 then
+    exit;
+  AIPage.CheckListBox.AddGroup(CustomMessage('AIKindGroup'), '', 0, nil);
+  AIPage.CheckListBox.AddRadioButton(CustomMessage('AIKindRead'), '', 1, Kind <> 'readwrite', True, nil);
+  AIReadWriteIndex := AIPage.CheckListBox.AddRadioButton(CustomMessage('AIKindReadWrite'), '', 1, Kind = 'readwrite', True, nil);
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
-  if IsMaintenance then
+  if PageID = AIPage.ID then
+  begin
+    // 保守では「AI 連携の設定を変える」を選んだときだけ。入っている AI アプリが無ければ出さない
+    if IsMaintenance and (MaintenancePage.SelectedValueIndex <> MaintIndexAI) then
+      Result := True
+    else
+    begin
+      DetectAIClients();
+      Result := GetArrayLength(AIClientIDs) = 0;
+    end;
+  end
+  else if IsMaintenance then
   begin
     if PageID = wpSelectComponents then
-      Result := MaintenancePage.SelectedValueIndex <> 1
+      Result := MaintenancePage.SelectedValueIndex <> MaintIndexPlugins
     else if PageID = AccountPage.ID then
       Result := True;
   end
@@ -383,7 +552,7 @@ var
   ResultCode: Integer;
 begin
   Result := True;
-  if IsMaintenance and (CurPageID = MaintenancePage.ID) and (MaintenancePage.SelectedValueIndex = 2) then
+  if IsMaintenance and (CurPageID = MaintenancePage.ID) and (MaintenancePage.SelectedValueIndex = MaintIndexUninstall) then
   begin
     if RegQueryStringValue(HKCU, UninstallKey, 'UninstallString', UninstallString) then
       ShellExec('', RemoveQuotes(UninstallString), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
@@ -437,6 +606,40 @@ begin
   end;
 end;
 
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = AIPage.ID then
+    AIPageShown := True;
+end;
+
+// AI 連携のページで選ばれたことを setup の引数にする。ページを出さなかったら何も渡さない（setup は AI 連携に触らない）
+function AIClientsParams(): String;
+var
+  I: Integer;
+  List: String;
+begin
+  Result := '';
+  if AIPageShown then
+  begin
+    List := '';
+    for I := 0 to GetArrayLength(AIClientIDs) - 1 do
+      if AIPage.Values[I] then
+      begin
+        if List <> '' then
+          List := List + ',';
+        List := List + AIClientIDs[I];
+      end;
+    // 空でも引用符で渡す（空のまま並べると、次の --ai_kind が値として食われる）。空は「全部外す」
+    Result := ' --ai_clients "' + List + '"';
+    if AIPage.CheckListBox.Checked[AIReadWriteIndex] then
+      Result := Result + ' --ai_kind readwrite'
+    else
+      Result := Result + ' --ai_kind read';
+  end
+  else if TestParam('GKILLAI') <> '' then
+    Result := ' --ai_clients "' + TestParam('GKILLAI') + '" --ai_kind read';
+end;
+
 // 画面で選ばれたことを、gkill_server setup の引数にする
 function SetupParams(): String;
 var
@@ -449,10 +652,11 @@ begin
   if IsMaintenance then
   begin
     Result := Result + ' --account keep';
-    if MaintenancePage.SelectedValueIndex = 1 then
+    if MaintenancePage.SelectedValueIndex = MaintIndexPlugins then
       Result := Result + ' --components ' + AddQuotes(WizardSelectedComponents(False))
     else
       Result := Result + ' --plugins keep';
+    Result := Result + AIClientsParams();
     exit;
   end;
 
@@ -475,7 +679,7 @@ begin
     Result := Result + ' --account custom --account_file ' + AddQuotes(AccountFile)
   else
     Result := Result + ' --account quick';
-  Result := Result + ' --components ' + AddQuotes(WizardSelectedComponents(False));
+  Result := Result + ' --components ' + AddQuotes(WizardSelectedComponents(False)) + AIClientsParams();
 end;
 
 procedure RunGkillSetup();

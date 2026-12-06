@@ -1,0 +1,563 @@
+package common
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	toml "github.com/pelletier/go-toml/v2"
+)
+
+// aiClientsTestHarness は一時ディレクトリを利用者のホーム・%APPDATA%・%LOCALAPPDATA% に見立てる。本物の AI アプリの設定には触れない。
+type aiClientsTestHarness struct {
+	t        *testing.T
+	manager  *aiClientsManager
+	out      *bytes.Buffer
+	home     string
+	appData  string
+	localApp string
+	// paths は LookPath が見つけるコマンド
+	paths map[string]string
+	// running は Claude Desktop が起動中か
+	running bool
+	// packages は登録済みの Store アプリ
+	packages []string
+	// runs は Run に渡されたコマンド
+	runs [][]string
+	// onRun は Run の中身（Claude Code の CLI の振る舞いを真似る）
+	onRun func(name string, args []string) error
+}
+
+func newAIClientsTestHarness(t *testing.T) *aiClientsTestHarness {
+	t.Helper()
+	root := t.TempDir()
+	h := &aiClientsTestHarness{
+		t:        t,
+		out:      &bytes.Buffer{},
+		home:     filepath.Join(root, "home"),
+		appData:  filepath.Join(root, "home", "AppData", "Roaming"),
+		localApp: filepath.Join(root, "home", "AppData", "Local"),
+		paths:    map[string]string{},
+	}
+	for _, dir := range []string{h.home, h.appData, h.localApp} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.manager = &aiClientsManager{
+		Env: aiClientsEnv{
+			UserHome:     h.home,
+			AppData:      h.appData,
+			LocalAppData: h.localApp,
+			LookPath: func(file string) (string, error) {
+				if path, ok := h.paths[file]; ok {
+					return path, nil
+				}
+				return "", errors.New("not found")
+			},
+			Run: func(_ context.Context, name string, args ...string) ([]byte, error) {
+				h.runs = append(h.runs, append([]string{name}, args...))
+				if h.onRun != nil {
+					if err := h.onRun(name, args); err != nil {
+						return []byte(err.Error()), err
+					}
+				}
+				return nil, nil
+			},
+			ClaudeDesktopRunning: func() (bool, error) { return h.running, nil },
+			InstalledPackages:    func() []string { return h.packages },
+		},
+		RecordPath: filepath.Join(root, "gkill_home", "configs", aiClientsRecordFileName),
+		Out:        h.out,
+	}
+	return h
+}
+
+func (h *aiClientsTestHarness) mkdir(parts ...string) string {
+	h.t.Helper()
+	dir := filepath.Join(parts...)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+	return dir
+}
+
+func (h *aiClientsTestHarness) write(path string, content string) {
+	h.t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *aiClientsTestHarness) read(path string) string {
+	h.t.Helper()
+	content, err := os.ReadFile(path)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return string(content)
+}
+
+func (h *aiClientsTestHarness) record() *aiClientsRecord {
+	h.t.Helper()
+	record, err := readAIClientsRecord(h.manager.RecordPath)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return record
+}
+
+func testAIClientEntry(name string, kind string) aiClientEntry {
+	return aiClientEntry{
+		Name:    name,
+		Command: `C:\Program Files\gkill test\gkill_server.exe`,
+		Args:    []string{"--gkill_home_dir", `C:\gkill test\home`, "mcp", "--kind", kind},
+	}
+}
+
+// Claude Desktop: 既存のキーの並び・ほかの項・値を変えずに足し、2回目は何もしない。gkill が書いたままなら消せる。
+func TestAIClientsJSONKeepsOtherKeysAndIsIdempotent(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	configPath := filepath.Join(h.mkdir(h.appData, "Claude"), "claude_desktop_config.json")
+	original := `{
+  "zeta": 1,
+  "mcpServers": {
+    "other": {"command": "other.exe", "args": ["a"]}
+  },
+  "alpha": {"nested": [1, 2, 3]}
+}
+`
+	h.write(configPath, original)
+	entry := testAIClientEntry("gkill", "read")
+
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, entry); err != nil {
+		t.Fatal(err)
+	}
+	written := h.read(configPath)
+	// キーの並びは zeta → mcpServers → alpha のまま、mcpServers の中は other → gkill
+	order := []string{`"zeta"`, `"mcpServers"`, `"other"`, `"gkill"`, `"alpha"`}
+	last := -1
+	for _, key := range order {
+		index := strings.Index(written, key)
+		if index <= last {
+			t.Fatalf("キーの並びが変わった（%s）:\n%s", key, written)
+		}
+		last = index
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(written), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if got := decoded["alpha"].(map[string]any)["nested"].([]any); len(got) != 3 {
+		t.Errorf("ほかの値が変わった: %v", got)
+	}
+	gkillEntry := decoded["mcpServers"].(map[string]any)["gkill"].(map[string]any)
+	if gkillEntry["command"] != entry.Command {
+		t.Errorf("command = %v", gkillEntry["command"])
+	}
+	if _, ok := gkillEntry["env"]; ok {
+		t.Errorf("既定の接続先なのに env を書いた: %v", gkillEntry)
+	}
+	if backup := h.read(configPath + aiClientBackupSuffix); backup != original {
+		t.Errorf("バックアップが元の内容でない:\n%s", backup)
+	}
+	if len(h.record().Entries) != 1 {
+		t.Fatalf("記録 = %+v", h.record().Entries)
+	}
+
+	// 2回目は書かない
+	if err := os.Remove(configPath + aiClientBackupSuffix); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, entry); err != nil {
+		t.Fatal(err)
+	}
+	if h.read(configPath) != written {
+		t.Error("2回目に内容が変わった")
+	}
+	if _, err := os.Stat(configPath + aiClientBackupSuffix); !errors.Is(err, os.ErrNotExist) {
+		t.Error("2回目に書き直した（バックアップができている）")
+	}
+
+	statuses, err := h.manager.Detect("gkill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if statuses[0].Registered != aiClientRegisteredManaged {
+		t.Errorf("detect = %+v", statuses[0])
+	}
+
+	if err := h.manager.Remove(context.Background(), []string{aiClientClaudeDesktop}, "gkill"); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(h.read(configPath)), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	servers := decoded["mcpServers"].(map[string]any)
+	if _, ok := servers["gkill"]; ok {
+		t.Error("消えていない")
+	}
+	if _, ok := servers["other"]; !ok {
+		t.Error("ほかの項まで消えた")
+	}
+	if len(h.record().Entries) != 0 {
+		t.Errorf("記録が残った: %+v", h.record().Entries)
+	}
+}
+
+// 利用者が書き換えた項は消さない。gkill 以外が書いた同じ名前の項は書き換えない。
+func TestAIClientsJSONLeavesUserEdits(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	h.packages = []string{"Claude_1.0.0.0_x64__testpkg"}
+	configPath := filepath.Join(h.mkdir(h.appData, "Claude"), "claude_desktop_config.json")
+	entry := testAIClientEntry("gkill", "read")
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, entry); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeJSONEntry(configPath, "gkill", map[string]any{"command": "edited.exe", "args": []any{}}); err != nil {
+		t.Fatal(err)
+	}
+	statuses, _ := h.manager.Detect("gkill")
+	if statuses[0].Registered != aiClientRegisteredModified {
+		t.Errorf("detect = %+v", statuses[0])
+	}
+	if err := h.manager.Remove(context.Background(), h.manager.managedClients("gkill"), "gkill"); err != nil {
+		t.Fatal(err)
+	}
+	if entry, _ := readJSONEntry(configPath, "gkill"); entry == nil || entry["command"] != "edited.exe" {
+		t.Errorf("書き換えた項が消えた: %v", entry)
+	}
+	if !strings.Contains(h.out.String(), "書き換えられているので残します") {
+		t.Errorf("残した旨が出ていない: %s", h.out.String())
+	}
+
+	// 記録が外れたので、もう gkill の項ではない。足そうとしても書き換えない
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, entry); err == nil {
+		t.Error("gkill 以外の項を書き換えた")
+	}
+	if entry, _ := readJSONEntry(configPath, "gkill"); entry["command"] != "edited.exe" {
+		t.Errorf("gkill 以外の項を書き換えた: %v", entry)
+	}
+}
+
+// 起動中の Claude Desktop には書かない（起動中のアプリが設定を書き戻すため）。
+func TestAIClientsClaudeDesktopRefusesWhileRunning(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	configPath := filepath.Join(h.mkdir(h.appData, "Claude"), "claude_desktop_config.json")
+	h.write(configPath, "{}\n")
+	h.running = true
+	err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, testAIClientEntry("gkill", "read"))
+	if err == nil || !strings.Contains(err.Error(), "起動しています") {
+		t.Fatalf("err = %v", err)
+	}
+	if h.read(configPath) != "{}\n" {
+		t.Error("起動中なのに書いた")
+	}
+	statuses, _ := h.manager.Detect("gkill")
+	if !statuses[0].Running {
+		t.Errorf("detect が起動中を出さない: %+v", statuses[0])
+	}
+}
+
+// MSIX 版の場所と %APPDATA% の両方があれば両方に書く。
+func TestAIClientsClaudeDesktopWritesEveryExistingConfigDir(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	h.mkdir(h.appData, "Claude")
+	msixDir := h.mkdir(h.localApp, "Packages", "Claude_testpkg", "LocalCache", "Roaming", "Claude")
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, testAIClientEntry("gkill", "read")); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{filepath.Join(h.appData, "Claude", "claude_desktop_config.json"), filepath.Join(msixDir, "claude_desktop_config.json")} {
+		if entry, err := readJSONEntry(path, "gkill"); err != nil || entry == nil {
+			t.Errorf("%s に書いていない: %v", path, err)
+		}
+	}
+	if got := len(h.record().Entries); got != 2 {
+		t.Errorf("記録の数 = %d", got)
+	}
+}
+
+// BOM 付きのファイルは BOM を残す。壊れた JSON は書き換えない。
+func TestAIClientsJSONKeepsBOMAndRefusesBrokenFile(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	configPath := filepath.Join(h.mkdir(h.appData, "Claude"), "claude_desktop_config.json")
+	h.write(configPath, "\uFEFF{\"a\": true}")
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, testAIClientEntry("gkill", "read")); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(h.read(configPath), "\uFEFF{") {
+		t.Error("BOM が消えた")
+	}
+
+	h.write(configPath, `{"a": `)
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, testAIClientEntry("gkill2", "read")); err == nil {
+		t.Error("壊れた JSON に書いた")
+	}
+	if h.read(configPath) != `{"a": ` {
+		t.Error("壊れた JSON を書き換えた")
+	}
+}
+
+// ChatGPT・Codex: 目印で囲んだ塊を末尾に足し、全体が TOML として読める。消すと元に戻る。種別を変えると塊を置き換える。
+func TestAIClientsTOMLBlockAddReplaceRemove(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	codexDir := h.mkdir(h.home, ".codex")
+	configPath := filepath.Join(codexDir, "config.toml")
+	original := "model = 'gpt-test'\n\n[mcp_servers.other]\ncommand = 'other.exe'\n"
+	h.write(configPath, original)
+
+	if err := h.manager.Add(context.Background(), []string{aiClientCodex}, testAIClientEntry("gkill", "read")); err != nil {
+		t.Fatal(err)
+	}
+	written := h.read(configPath)
+	if !strings.HasPrefix(written, original) {
+		t.Errorf("元の内容が変わった:\n%s", written)
+	}
+	document := map[string]any{}
+	if err := toml.Unmarshal([]byte(written), &document); err != nil {
+		t.Fatalf("TOML として読めない: %v\n%s", err, written)
+	}
+	servers := document["mcp_servers"].(map[string]any)
+	gkill := servers["gkill"].(map[string]any)
+	if gkill["command"] != `C:\Program Files\gkill test\gkill_server.exe` {
+		t.Errorf("パスの \\ が崩れた: %v", gkill["command"])
+	}
+	if _, ok := servers["other"]; !ok {
+		t.Error("ほかの項が消えた")
+	}
+
+	// 種別を変えると置き換える（塊は1つのまま）
+	withEnv := testAIClientEntry("gkill", "readwrite")
+	withEnv.Env = map[string]string{"GKILL_BASE_URL": "http://127.0.0.1:8888"}
+	if err := h.manager.Add(context.Background(), []string{aiClientCodex}, withEnv); err != nil {
+		t.Fatal(err)
+	}
+	replaced := h.read(configPath)
+	if strings.Count(replaced, tomlBlockBegin("gkill")) != 1 {
+		t.Errorf("塊が1つでない:\n%s", replaced)
+	}
+	entry, inBlock, err := readTOMLEntry(configPath, "gkill")
+	if err != nil || !inBlock || entry["env"].(map[string]any)["GKILL_BASE_URL"] != "http://127.0.0.1:8888" {
+		t.Errorf("置き換わっていない: %v %v %v", entry, inBlock, err)
+	}
+	// インストーラーの保守は、detect の kind= で今の選択を出す
+	statuses, err := h.manager.Detect("gkill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line := statuses[2].line(); line != "client=codex installed=1 running=0 registered=managed kind=readwrite" {
+		t.Errorf("detect = %q", line)
+	}
+
+	if err := h.manager.Remove(context.Background(), []string{aiClientCodex}, "gkill"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.read(configPath); got != original {
+		t.Errorf("消した後が元と違う:\n%q\n%q", got, original)
+	}
+}
+
+// 利用者が塊の外に書いた同じ名前の項は書き換えない。インライン表のように足すと壊れるファイルにも書かない。
+func TestAIClientsTOMLRefusesUnmanagedAndBreakingWrites(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	configPath := filepath.Join(h.mkdir(h.home, ".codex"), "config.toml")
+	userWritten := "[mcp_servers.gkill]\ncommand = 'gkill_server'\nargs = ['mcp', '--kind', 'read']\n"
+	h.write(configPath, userWritten)
+	if err := h.manager.Add(context.Background(), []string{aiClientCodex}, testAIClientEntry("gkill", "read")); err == nil {
+		t.Error("利用者の項を書き換えた")
+	}
+	if h.read(configPath) != userWritten {
+		t.Error("利用者の項を書き換えた")
+	}
+	statuses, _ := h.manager.Detect("gkill")
+	if statuses[2].Registered != aiClientRegisteredOther {
+		t.Errorf("detect = %+v", statuses[2])
+	}
+
+	inline := "mcp_servers = { other = { command = 'other.exe' } }\n"
+	h.write(configPath, inline)
+	err := h.manager.Add(context.Background(), []string{aiClientCodex}, testAIClientEntry("gkill", "read"))
+	if err == nil || !strings.Contains(err.Error(), "TOML として読めなくなる") {
+		t.Errorf("err = %v", err)
+	}
+	if h.read(configPath) != inline {
+		t.Error("壊れる書き込みをした")
+	}
+}
+
+// TOML の文字列: ' を含むパスは基本文字列にし、読み戻して同じ値になる。
+func TestTOMLStringRoundTrip(t *testing.T) {
+	for _, value := range []string{`C:\Users\testuser\gkill`, `C:\it's\gkill`, "tab\there", `"quoted"`} {
+		document := map[string]any{}
+		if err := toml.Unmarshal([]byte("v = "+tomlString(value)+"\n"), &document); err != nil {
+			t.Errorf("%q: %v", value, err)
+			continue
+		}
+		if document["v"] != value {
+			t.Errorf("%q → %q", value, document["v"])
+		}
+	}
+}
+
+// Claude Code は CLI（claude mcp add/remove）で書く。名前は -e より前、コマンドは -- の後ろ。
+// CLI が足す "type": "stdio" や空の env があっても、gkill が書いたままと見なす。
+func TestAIClientsClaudeCodeUsesCLI(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	h.paths["claude"] = `C:\testbin\claude.exe`
+	claudeJSON := filepath.Join(h.home, ".claude.json")
+	h.write(claudeJSON, `{"numStartups": 3, "mcpServers": {}}`)
+	h.onRun = func(_ string, args []string) error {
+		switch {
+		case len(args) >= 3 && args[0] == "mcp" && args[1] == "add":
+			separator := slices.Index(args, "--")
+			env := map[string]any{}
+			for index := 3; index < separator; index++ {
+				if args[index] == "-e" {
+					key, value, _ := strings.Cut(args[index+1], "=")
+					env[key] = value
+				}
+			}
+			rest := []any{}
+			for _, arg := range args[separator+2:] {
+				rest = append(rest, arg)
+			}
+			return writeJSONEntry(claudeJSON, args[2], map[string]any{"type": "stdio", "command": args[separator+1], "args": rest, "env": env})
+		case len(args) >= 3 && args[0] == "mcp" && args[1] == "remove":
+			return writeJSONEntry(claudeJSON, args[2], nil)
+		}
+		return errors.New("unexpected")
+	}
+
+	entry := testAIClientEntry("gkill_sample_data", "read")
+	entry.Env = map[string]string{"GKILL_BASE_URL": "http://127.0.0.1:8888"}
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeCode}, entry); err != nil {
+		t.Fatal(err)
+	}
+	want := append([]string{`C:\testbin\claude.exe`, "mcp", "add", "gkill_sample_data", "--scope", "user", "-e", "GKILL_BASE_URL=http://127.0.0.1:8888", "--", entry.Command}, entry.Args...)
+	if len(h.runs) != 1 || !slices.Equal(h.runs[0], want) {
+		t.Fatalf("CLI の呼び方\n got  %q\n want %q", h.runs, want)
+	}
+	statuses, _ := h.manager.Detect("gkill_sample_data")
+	if statuses[1].Registered != aiClientRegisteredManaged {
+		t.Errorf("detect = %+v", statuses[1])
+	}
+
+	// 2回目は CLI を呼ばない
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeCode}, entry); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.runs) != 1 {
+		t.Errorf("2回目に CLI を呼んだ: %q", h.runs)
+	}
+
+	if err := h.manager.Remove(context.Background(), h.manager.managedClients("gkill_sample_data"), "gkill_sample_data"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.runs[len(h.runs)-1]; !slices.Equal(got, []string{`C:\testbin\claude.exe`, "mcp", "remove", "gkill_sample_data", "--scope", "user"}) {
+		t.Errorf("remove の呼び方 = %q", got)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(h.read(claudeJSON)), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded["numStartups"] != float64(3) {
+		t.Errorf("ほかの値が変わった: %v", decoded)
+	}
+}
+
+// 入っていないアプリは detected に含めず、名指しで足そうとすると止める。
+func TestAIClientsDetectedListsOnlyInstalled(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	h.mkdir(h.home, ".codex")
+	clients, err := h.manager.parseClients(aiClientsDetected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(clients, []string{aiClientCodex}) {
+		t.Errorf("detected = %v", clients)
+	}
+	if err := h.manager.Add(context.Background(), []string{aiClientAntigravity}, testAIClientEntry("gkill", "read")); err == nil {
+		t.Error("入っていないアプリに書いた")
+	}
+	if _, err := h.manager.parseClients("unknown_app"); err == nil {
+		t.Error("知らない名前を受け付けた")
+	}
+}
+
+// setup の同期: 選んだものには足し、外したものからは gkill が書いたままの項を消す。
+func TestAIClientsSyncRemovesUnselectedManaged(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	h.mkdir(h.home, ".codex")
+	h.packages = []string{"Claude_1.0.0.0_x64__testpkg"}
+	entry := testAIClientEntry("gkill", "read")
+	if err := h.manager.Sync(context.Background(), []string{aiClientClaudeDesktop, aiClientCodex}, entry); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.manager.Sync(context.Background(), []string{aiClientCodex}, entry); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.manager.managedClients("gkill"); !slices.Equal(got, []string{aiClientCodex}) {
+		t.Errorf("managed = %v", got)
+	}
+	if entry, _ := readJSONEntry(filepath.Join(h.appData, "Claude", "claude_desktop_config.json"), "gkill"); entry != nil {
+		t.Error("外したアプリに項が残った")
+	}
+}
+
+func TestBuildAIClientEntryEnv(t *testing.T) {
+	cases := []struct {
+		name    string
+		baseURL string
+		wantEnv map[string]string
+	}{
+		{"既定の接続先は書かない", "http://localhost:9999", nil},
+		{"別のポートは書く", "http://localhost:8888", map[string]string{"GKILL_BASE_URL": "http://127.0.0.1:8888"}},
+		{"TLS は検証を外す", "https://localhost:9999", map[string]string{"GKILL_BASE_URL": "https://127.0.0.1:9999", "GKILL_INSECURE": "true"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			entry, err := buildAIClientEntry("gkill", "read", `C:\gkill\gkill_server.exe`, `C:\gkill home`, &LocalServerEndpoint{BaseURL: c.baseURL})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(entry.Env) != len(c.wantEnv) {
+				t.Fatalf("env = %v", entry.Env)
+			}
+			for key, value := range c.wantEnv {
+				if entry.Env[key] != value {
+					t.Errorf("env[%s] = %q", key, entry.Env[key])
+				}
+			}
+			if !slices.Equal(entry.Args, []string{"--gkill_home_dir", `C:\gkill home`, "mcp", "--kind", "read"}) {
+				t.Errorf("args = %q", entry.Args)
+			}
+		})
+	}
+	if _, err := buildAIClientEntry("gkill", "admin", "x", "y", nil); err == nil {
+		t.Error("知らない種別を受け付けた")
+	}
+}
+
+func TestIsClaudeDesktopImage(t *testing.T) {
+	cases := map[string]bool{
+		`C:\Program Files\WindowsApps\Claude_1.0.0.0_x64__test\app\claude.exe`:  true,
+		`C:\Users\testuser\AppData\Local\AnthropicClaude\app-1.0.0\claude.exe`:  true,
+		`C:\Users\testuser\.local\bin\claude.exe`:                               false,
+		`C:\Users\testuser\AppData\Roaming\Claude\claude-code\2.0.0\claude.exe`: false,
+		``: false,
+	}
+	for path, want := range cases {
+		if got := isClaudeDesktopImage(path); got != want {
+			t.Errorf("%q = %v", path, got)
+		}
+	}
+}

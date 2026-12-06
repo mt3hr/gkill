@@ -206,6 +206,7 @@ src/server/
         │   ├── setup.go            # setup サブコマンド（Windows インストーラーが呼ぶ。移行・自動起動・プラグイン・アカウント）
         │   ├── autostart.go        # autostart サブコマンド（ログオン時タスク。Windows 専用）
         │   ├── plugin_install.go   # plugin サブコマンド（同梱プラグインを利用者のフォルダへ置く・外す）
+        │   ├── ai_clients.go       # ai_clients サブコマンド（AI アプリに MCP を登録する・外す。_files.go が JSON/TOML の編集）
         │   ├── gkill_options/      # CLIフラグ・ディレクトリ構造定義
         │   ├── gkill_log/          # ログ設定
         │   └── threads/            # ゴルーチンプール（セマフォ）

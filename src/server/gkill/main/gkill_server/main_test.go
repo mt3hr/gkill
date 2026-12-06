@@ -23,7 +23,7 @@ func TestServerCmdRegistersSubcommands(t *testing.T) {
 		"generate_thumb_cache", "generate_video_cache", "optimize",
 		"update_cache", "clear_cache", "generate_plugin_cache",
 		"reset_password", "add_tag", "migrate", "mcp",
-		"setup", "plugin", "autostart",
+		"setup", "plugin", "autostart", "ai_clients",
 	}
 	got := []string{}
 	for _, c := range ServerCmd.Commands() {
