@@ -70,6 +70,18 @@ description: 週次のまとめを作るときの手順
   <h2>設定方法（Claude Desktop）</h2>
   <p>Claude Desktop の設定ファイル（<code>claude_desktop_config.json</code>）に以下を追記します。</p>
 
+  <h3>この PC からパスワードなしで入れるアカウントの場合</h3>
+  <p>インストーラーの「クイックインストール」で作ったアカウントのように、この PC からパスワードなしで入れるアカウントなら、<code>env</code> は要りません。AI のアプリと gkill が同じ PC で動いているときだけ使えます。</p>
+  <pre><code>{
+  "mcpServers": {
+    "gkill": {
+      "command": "gkill_server",
+      "args": ["mcp", "--kind", "read"]
+    }
+  }
+}</code></pre>
+  <p>パスワードなしで入れるアカウントが2つ以上あるときは、<code>env</code> に <code>"GKILL_USER"</code> だけを書きます。</p>
+
   <h3>読み取り専用で連携する場合</h3>
   <pre><code>{
   "mcpServers": {
@@ -99,6 +111,9 @@ claude mcp add gkill \
   -- gkill_server mcp --kind read</code></pre>
   <div class="tip">
     <strong>ヒント:</strong> <code>gkill_server</code> は PATH に通っている前提です（通っていなければフルパスを書きます）。種類を変えたいときは <code>--kind</code> を <code>write</code> か <code>readwrite</code> に変えます。
+  </div>
+  <div class="tip">
+    <strong>ヒント:</strong> この PC からパスワードなしで入れるアカウントなら、<code>--env</code> は要りません（<code>claude mcp add gkill -- gkill_server mcp --kind read</code>）。
   </div>
 
   <h2>リモートから使う（HTTP接続）</h2>

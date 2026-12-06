@@ -185,19 +185,7 @@ func issueLocalSession(ctx context.Context, configDBRootDir string, device strin
 		return "", nil, nil, fmt.Errorf("error at create login session dao: %w", err)
 	}
 
-	loginSession := &account_state.LoginSession{
-		ID:              sqlite3impl.GenerateNewID(),
-		UserID:          targetAccount.UserID,
-		Device:          device,
-		ApplicationName: "gkill",
-		SessionID:       sqlite3impl.GenerateNewID(),
-		ClientIPAddress: "127.0.0.1",
-		LoginTime:       time.Now(),
-		ExpirationTime:  time.Now().Add(localAdminSessionTTL),
-		// IsLocalAppUser は open_file/open_directory（サーバ上でコマンド起動）のゲート。
-		// CLI が発行する短命セッション（update_cache / add_tag）はどれも不要なので false にする（最小権限）。
-		IsLocalAppUser: false,
-	}
+	loginSession := newLocalLoginSession(targetAccount.UserID, device, localAdminSessionTTL)
 	if _, err := loginSessionDAO.AddLoginSession(ctx, loginSession); err != nil {
 		if err := loginSessionDAO.Close(ctx); err != nil {
 			slog.Log(ctx, gkill_log.Warn, "error at close login session dao", "error", fmt.Sprintf("%q", err))
@@ -224,6 +212,24 @@ func issueLocalSession(ctx context.Context, configDBRootDir string, device strin
 		}
 	}
 	return loginSession.SessionID, refresh, cleanup, nil
+}
+
+// newLocalLoginSession は、サーバと同じマシンの CLI・MCP が自分で発行するセッションの行を作る。
+// 発行の手順が2つ（issueLocalSession と MCP の mcpLocalSession）あるので、行の中身はここの1か所で決める。
+func newLocalLoginSession(userID string, device string, ttl time.Duration) *account_state.LoginSession {
+	return &account_state.LoginSession{
+		ID:              sqlite3impl.GenerateNewID(),
+		UserID:          userID,
+		Device:          device,
+		ApplicationName: "gkill",
+		SessionID:       sqlite3impl.GenerateNewID(),
+		ClientIPAddress: "127.0.0.1",
+		LoginTime:       time.Now(),
+		ExpirationTime:  time.Now().Add(ttl),
+		// IsLocalAppUser は open_file/open_directory（サーバ上でコマンド起動）のゲート。
+		// CLI・MCP が発行するセッションはどれも不要なので false にする（最小権限）。
+		IsLocalAppUser: false,
+	}
 }
 
 // PasswordResetPath はパスワード設定画面のパスを組み立てる。ホスト部分は含まない。

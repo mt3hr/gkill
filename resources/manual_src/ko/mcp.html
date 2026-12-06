@@ -70,6 +70,18 @@ description: 주간 정리를 만드는 절차
   <h2>설정 방법 (Claude Desktop)</h2>
   <p>Claude Desktop 설정 파일(<code>claude_desktop_config.json</code>)에 다음을 추가합니다.</p>
 
+  <h3>이 PC에서 비밀번호 없이 로그인할 수 있는 계정</h3>
+  <p>설치 프로그램의 「빠른 설치」로 만든 계정처럼 이 PC에서 비밀번호 없이 로그인할 수 있는 계정이라면 <code>env</code>가 필요 없습니다. AI 앱과 gkill이 같은 PC에서 동작할 때만 사용할 수 있습니다.</p>
+  <pre><code>{
+  "mcpServers": {
+    "gkill": {
+      "command": "gkill_server",
+      "args": ["mcp", "--kind", "read"]
+    }
+  }
+}</code></pre>
+  <p>비밀번호 없이 로그인할 수 있는 계정이 두 개 이상이면 <code>env</code>에 <code>"GKILL_USER"</code>만 적습니다.</p>
+
   <h3>읽기 전용 연동</h3>
   <pre><code>{
   "mcpServers": {
@@ -99,6 +111,9 @@ claude mcp add gkill \
   -- gkill_server mcp --kind read</code></pre>
   <div class="tip">
     <strong>팁:</strong> <code>gkill_server</code> 가 PATH 에 있다고 가정합니다(없으면 전체 경로를 적습니다). 유형을 바꾸려면 <code>--kind</code> 를 <code>write</code> 또는 <code>readwrite</code> 로 바꿉니다.
+  </div>
+  <div class="tip">
+    <strong>팁:</strong> 이 PC에서 비밀번호 없이 로그인할 수 있는 계정이라면 <code>--env</code>가 필요 없습니다(<code>claude mcp add gkill -- gkill_server mcp --kind read</code>).
   </div>
 
   <h2>원격에서 사용하기 (HTTP 연결)</h2>

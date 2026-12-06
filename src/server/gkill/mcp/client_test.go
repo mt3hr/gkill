@@ -162,6 +162,83 @@ func TestLogin(t *testing.T) {
 		_, err := client.Login(context.Background())
 		expectErrorContains(t, err, "Missing login credentials")
 	})
+
+	// ADR-0638: パスワードが無く発行口が差し込まれていれば、/api/login を叩かずに発行口のセッションを使う
+	t.Run("uses LocalSessionIssuer without calling /api/login when no password is set", func(t *testing.T) {
+		clearGkillEnv(t)
+		client := NewGkillClientFromEnv()
+		fetch := installFetchMock(client)
+		fetch.mockFetchOk(`{}`)
+		calls := 0
+		client.LocalSessionIssuer = func(context.Context) (string, error) {
+			calls++
+			return "local-session", nil
+		}
+
+		sessionID, err := client.Login(context.Background())
+		expectNoError(t, err)
+		expectEqual(t, sessionID, "local-session")
+		expectEqual(t, client.SessionID(), "local-session")
+		expectTrue(t, calls == 1, "issuer called %d times", calls)
+		expectTrue(t, len(fetch.calls) == 0, "fetch was called")
+	})
+
+	t.Run("prefers the password over LocalSessionIssuer", func(t *testing.T) {
+		clearGkillEnv(t)
+		t.Setenv("GKILL_USER", "admin")
+		t.Setenv("GKILL_PASSWORD_SHA256", "hash123")
+		client := NewGkillClientFromEnv()
+		fetch := installFetchMock(client)
+		fetch.mockFetchOk(`{"session_id":"test-session","errors":[]}`)
+		client.LocalSessionIssuer = func(context.Context) (string, error) {
+			t.Fatal("issuer must not be called when a password is set")
+			return "", nil
+		}
+
+		sessionID, err := client.Login(context.Background())
+		expectNoError(t, err)
+		expectEqual(t, sessionID, "test-session")
+	})
+
+	t.Run("wraps the issuer error as a login failure", func(t *testing.T) {
+		clearGkillEnv(t)
+		client := NewGkillClientFromEnv()
+		client.LocalSessionIssuer = func(context.Context) (string, error) {
+			return "", errors.New("the gkill account \"testuser\" needs a password")
+		}
+
+		_, err := client.Login(context.Background())
+		expectErrorContains(t, err, "Login failed: the gkill account \"testuser\" needs a password")
+	})
+
+	// セッションが切れたら CallApi が1回だけ Login し直す。発行口もそこで呼び直されること
+	t.Run("CallApi re-issues a local session after an auth error", func(t *testing.T) {
+		clearGkillEnv(t)
+		client := NewGkillClientFromEnv()
+		fetch := installFetchMock(client)
+		issued := []string{"local-session-1", "local-session-2"}
+		calls := 0
+		client.LocalSessionIssuer = func(context.Context) (string, error) {
+			sessionID := issued[calls]
+			calls++
+			return sessionID, nil
+		}
+		fetch.impl = func(callCount int, _ fetchCall) (*http.Response, error) {
+			if callCount == 1 {
+				// 1回目の API 呼び出しはセッション切れ
+				return httpJSON(200, `{"errors":[{"error_code":"ERR000013","error_message":"expired"}]}`), nil
+			}
+			return httpJSON(200, `{"value":1,"errors":[]}`), nil
+		}
+
+		_, err := client.CallApi(context.Background(), "/api/get_application_config", nil, true, "")
+		expectNoError(t, err)
+		expectTrue(t, calls == 2, "issuer called %d times", calls)
+		// /api/login は叩かず、API 呼び出しの2回だけ
+		expectTrue(t, len(fetch.calls) == 2, "fetch called %d times", len(fetch.calls))
+		mustContain(t, fetch.calls[0].Body, "local-session-1")
+		mustContain(t, fetch.calls[1].Body, "local-session-2")
+	})
 }
 
 // ---------------------------------------------------------------------------

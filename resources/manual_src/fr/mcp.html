@@ -70,6 +70,18 @@ description: Étapes pour faire le résumé hebdomadaire
   <h2>Configuration (Claude Desktop)</h2>
   <p>Ajoutez ce qui suit au fichier de configuration de Claude Desktop (<code>claude_desktop_config.json</code>).</p>
 
+  <h3>Comptes qui se connectent depuis ce PC sans mot de passe</h3>
+  <p>Si le compte peut se connecter depuis ce PC sans mot de passe, comme celui que crée l'« Installation rapide » de l'installateur, <code>env</code> est inutile. Cela ne fonctionne que si l'application d'IA et gkill tournent sur le même PC.</p>
+  <pre><code>{
+  "mcpServers": {
+    "gkill": {
+      "command": "gkill_server",
+      "args": ["mcp", "--kind", "read"]
+    }
+  }
+}</code></pre>
+  <p>Si deux comptes ou plus peuvent se connecter sans mot de passe, n'indiquez que <code>"GKILL_USER"</code> dans <code>env</code>.</p>
+
   <h3>Intégration en lecture seule</h3>
   <pre><code>{
   "mcpServers": {
@@ -99,6 +111,9 @@ claude mcp add gkill \
   -- gkill_server mcp --kind read</code></pre>
   <div class="tip">
     <strong>Conseil :</strong> <code>gkill_server</code> est supposé être dans le PATH (sinon, indiquez le chemin complet). Pour changer de type, remplacez <code>--kind</code> par <code>write</code> ou <code>readwrite</code>.
+  </div>
+  <div class="tip">
+    <strong>Astuce :</strong> Pour un compte qui peut se connecter depuis ce PC sans mot de passe, <code>--env</code> est inutile (<code>claude mcp add gkill -- gkill_server mcp --kind read</code>).
   </div>
 
   <h2>Utilisation à distance (connexion HTTP)</h2>

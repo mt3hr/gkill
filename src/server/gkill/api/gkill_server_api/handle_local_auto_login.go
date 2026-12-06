@@ -110,6 +110,13 @@ func (g *GkillServerAPI) HandleLocalAutoLogin(w http.ResponseWriter, r *http.Req
 	response.UserID = target.UserID
 }
 
+// LocalAutoLoginTarget は localAutoLoginTarget の公開口。stdio の MCP が接続先の利用者を省略されたとき、
+// 自動ログインと同じ規則で利用者を選ぶために使う（main/common/mcp_local_session.go。ADR-0638）。
+// 規則を2か所に書くと片方だけ変わってずれるので、選び方はここの1実装だけにする。
+func LocalAutoLoginTarget(accounts []*accountdao.Account) *accountdao.Account {
+	return localAutoLoginTarget(accounts)
+}
+
 // localAutoLoginTarget は自動ログインの対象を返す。印のある・有効な・リセット待ちでない・管理者でない利用者が
 // ちょうど1人のときだけその人を返し、0人・2人以上なら nil を返す。
 func localAutoLoginTarget(accounts []*accountdao.Account) *accountdao.Account {

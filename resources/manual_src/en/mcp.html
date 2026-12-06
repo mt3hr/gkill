@@ -70,6 +70,18 @@ description: Steps for building the weekly summary
   <h2>Setup (Claude Desktop)</h2>
   <p>Add the following to the Claude Desktop configuration file (<code>claude_desktop_config.json</code>).</p>
 
+  <h3>Accounts that can sign in from this PC without a password</h3>
+  <p>If the account can sign in from this PC without a password, like the account the installer's "Quick install" creates, you do not need <code>env</code>. This works only when the AI app and gkill run on the same PC.</p>
+  <pre><code>{
+  "mcpServers": {
+    "gkill": {
+      "command": "gkill_server",
+      "args": ["mcp", "--kind", "read"]
+    }
+  }
+}</code></pre>
+  <p>If two or more accounts can sign in without a password, write only <code>"GKILL_USER"</code> in <code>env</code>.</p>
+
   <h3>Read-only integration</h3>
   <pre><code>{
   "mcpServers": {
@@ -99,6 +111,9 @@ claude mcp add gkill \
   -- gkill_server mcp --kind read</code></pre>
   <div class="tip">
     <strong>Tip:</strong> <code>gkill_server</code> is assumed to be on your PATH (write the full path otherwise). To change the type, set <code>--kind</code> to <code>write</code> or <code>readwrite</code>.
+  </div>
+  <div class="tip">
+    <strong>Tip:</strong> For an account that can sign in from this PC without a password, you do not need <code>--env</code> (<code>claude mcp add gkill -- gkill_server mcp --kind read</code>).
   </div>
 
   <h2>Using it Remotely (HTTP Connection)</h2>

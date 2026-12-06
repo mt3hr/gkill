@@ -70,6 +70,18 @@ description: Schritte für die Wochenzusammenfassung
   <h2>Einrichtung (Claude Desktop)</h2>
   <p>Fügen Sie Folgendes zur Claude-Desktop-Konfigurationsdatei (<code>claude_desktop_config.json</code>) hinzu.</p>
 
+  <h3>Konten, die sich von diesem PC ohne Passwort anmelden</h3>
+  <p>Wenn sich das Konto von diesem PC ohne Passwort anmelden kann, wie das Konto aus der „Schnellinstallation“ des Installationsprogramms, ist <code>env</code> nicht nötig. Das funktioniert nur, wenn die KI-App und gkill auf demselben PC laufen.</p>
+  <pre><code>{
+  "mcpServers": {
+    "gkill": {
+      "command": "gkill_server",
+      "args": ["mcp", "--kind", "read"]
+    }
+  }
+}</code></pre>
+  <p>Wenn sich zwei oder mehr Konten ohne Passwort anmelden können, tragen Sie in <code>env</code> nur <code>"GKILL_USER"</code> ein.</p>
+
   <h3>Nur-Lesen-Integration</h3>
   <pre><code>{
   "mcpServers": {
@@ -99,6 +111,9 @@ claude mcp add gkill \
   -- gkill_server mcp --kind read</code></pre>
   <div class="tip">
     <strong>Tipp:</strong> <code>gkill_server</code> muss im PATH liegen (sonst den vollst&auml;ndigen Pfad angeben). Um den Typ zu wechseln, setzen Sie <code>--kind</code> auf <code>write</code> oder <code>readwrite</code>.
+  </div>
+  <div class="tip">
+    <strong>Tipp:</strong> Für ein Konto, das sich von diesem PC ohne Passwort anmelden kann, ist <code>--env</code> nicht nötig (<code>claude mcp add gkill -- gkill_server mcp --kind read</code>).
   </div>
 
   <h2>Aus der Ferne nutzen (HTTP-Verbindung)</h2>

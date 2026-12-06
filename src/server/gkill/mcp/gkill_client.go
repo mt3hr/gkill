@@ -130,6 +130,11 @@ type GkillClient struct {
 
 	mu        sync.Mutex
 	sessionID string
+
+	// LocalSessionIssuer は、パスワードが無いときに Login の代わりに使うセッションの発行口（ADR-0638）。
+	// stdio で、接続先が同じ PC の gkill で、パスワードなしで入れる利用者のときだけ main/common が差し込む。
+	// HTTP モードでは差し込まない（外から来た利用者に、手元の利用者のセッションを渡すことになる）。
+	LocalSessionIssuer func(ctx context.Context) (string, error)
 }
 
 var _ GkillAPI = (*GkillClient)(nil)
@@ -344,6 +349,14 @@ func (c *GkillClient) Login(ctx context.Context) (string, error) {
 		return sid, nil
 	}
 	passwordSha256 := c.ResolvePasswordSha256()
+	if passwordSha256 == "" && c.LocalSessionIssuer != nil {
+		sessionID, err := c.LocalSessionIssuer(ctx)
+		if err != nil {
+			return "", NewGkillApiError("Login failed: "+err.Error(), nil)
+		}
+		c.SetSessionID(sessionID)
+		return sessionID, nil
+	}
 	if c.userID == "" || passwordSha256 == "" {
 		return "", NewGkillApiError("Missing login credentials. Set GKILL_USER and GKILL_PASSWORD_SHA256 (or GKILL_PASSWORD).", nil)
 	}

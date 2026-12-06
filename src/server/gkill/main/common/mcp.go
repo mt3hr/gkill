@@ -12,6 +12,7 @@ package common
 // フラグ > 環境変数 > ファイル > 既定値（mcp/config.go）。経緯: documents/adr/0631-mcp-lives-in-gkill-server.md
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -160,13 +161,28 @@ func runMCP(cmd *cobra.Command, _ []string) error {
 	}
 
 	mcp.ApplySettings(settings)
+
+	// パスワードを与えられていない stdio は、手元の configs にセッションを自分で書いて入る（ADR-0638）。
+	// 利用者も省略されていれば、自動ログインと同じ規則で選んだ利用者を、書き込みに刻む名前にも使う。
+	localSession := newMCPLocalSession(cmd.Context(), settings, os.ExpandEnv(gkill_options.ConfigDir))
+	if localSession != nil && settings.Client.UserID == "" {
+		settings.Client.UserID = localSession.UserID()
+	}
 	client := mcp.NewGkillClient(settings.Client)
+	if localSession != nil {
+		client.LocalSessionIssuer = localSession.Issue
+		logger.Info("local_session_enabled", "user_resolved", localSession.UserID() != "")
+	}
 
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	defer func() {
 		_ = gkill_log.Close()
 	}()
+	if localSession != nil {
+		// gkill_log を閉じる前に消す（失敗をログに残せるように）。ctx は止まっているので使わない。
+		defer localSession.Close(context.Background())
+	}
 
 	return mcp.Start(ctx, spec, mcp.StartOptions{
 		Transport:      settings.Transport,

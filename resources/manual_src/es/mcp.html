@@ -70,6 +70,18 @@ description: Pasos para hacer el resumen semanal
   <h2>Configuración (Claude Desktop)</h2>
   <p>Agregue lo siguiente al archivo de configuración de Claude Desktop (<code>claude_desktop_config.json</code>).</p>
 
+  <h3>Cuentas que pueden iniciar sesión desde este PC sin contraseña</h3>
+  <p>Si la cuenta puede iniciar sesión desde este PC sin contraseña, como la que crea la «Instalación rápida» del instalador, no necesita <code>env</code>. Solo funciona cuando la aplicación de IA y gkill se ejecutan en el mismo PC.</p>
+  <pre><code>{
+  "mcpServers": {
+    "gkill": {
+      "command": "gkill_server",
+      "args": ["mcp", "--kind", "read"]
+    }
+  }
+}</code></pre>
+  <p>Si dos o más cuentas pueden iniciar sesión sin contraseña, escriba solo <code>"GKILL_USER"</code> en <code>env</code>.</p>
+
   <h3>Integración de solo lectura</h3>
   <pre><code>{
   "mcpServers": {
@@ -99,6 +111,9 @@ claude mcp add gkill \
   -- gkill_server mcp --kind read</code></pre>
   <div class="tip">
     <strong>Consejo:</strong> Se asume que <code>gkill_server</code> está en el PATH (si no, escriba la ruta completa). Para cambiar el tipo, cambie <code>--kind</code> a <code>write</code> o <code>readwrite</code>.
+  </div>
+  <div class="tip">
+    <strong>Consejo:</strong> Para una cuenta que puede iniciar sesión desde este PC sin contraseña, no necesita <code>--env</code> (<code>claude mcp add gkill -- gkill_server mcp --kind read</code>).
   </div>
 
   <h2>Uso remoto (conexión HTTP)</h2>

@@ -70,6 +70,18 @@ description: 制作每周总结的步骤
   <h2>设置方法（Claude Desktop）</h2>
   <p>在 Claude Desktop 配置文件（<code>claude_desktop_config.json</code>）中添加以下内容。</p>
 
+  <h3>从这台电脑无需密码即可登录的账户</h3>
+  <p>如果账户像安装程序的“快速安装”创建的账户那样，从这台电脑无需密码即可登录，就不需要 <code>env</code>。仅当 AI 应用与 gkill 在同一台电脑上运行时可用。</p>
+  <pre><code>{
+  "mcpServers": {
+    "gkill": {
+      "command": "gkill_server",
+      "args": ["mcp", "--kind", "read"]
+    }
+  }
+}</code></pre>
+  <p>如果有两个以上无需密码即可登录的账户，请只在 <code>env</code> 中写 <code>"GKILL_USER"</code>。</p>
+
   <h3>以只读方式集成时</h3>
   <pre><code>{
   "mcpServers": {
@@ -99,6 +111,9 @@ claude mcp add gkill \
   -- gkill_server mcp --kind read</code></pre>
   <div class="tip">
     <strong>提示:</strong> 假定 <code>gkill_server</code> 已在 PATH 中（否则请写完整路径）。要更改类型时，把 <code>--kind</code> 改为 <code>write</code> 或 <code>readwrite</code>。
+  </div>
+  <div class="tip">
+    <strong>提示:</strong> 如果账户从这台电脑无需密码即可登录，则不需要 <code>--env</code>（<code>claude mcp add gkill -- gkill_server mcp --kind read</code>）。
   </div>
 
   <h2>远程使用（HTTP 连接）</h2>
