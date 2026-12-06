@@ -39,6 +39,8 @@ import { useIDFKyouContextMenu } from '@/classes/use-idf-kyou-context-menu'
 import { useReKyouContextMenu } from '@/classes/use-re-kyou-context-menu'
 import { useMiReKyouContextMenu } from '@/classes/use-mi-re-kyou-context-menu'
 import { useGitCommitLogContextMenu } from '@/classes/use-git-commit-log-context-menu'
+import { useAttachedTextContextMenu } from '@/classes/use-attached-text-context-menu'
+import { useAttachedNotificationContextMenu } from '@/classes/use-attached-notification-context-menu'
 
 // Mock clipboard
 Object.assign(navigator, {
@@ -287,5 +289,62 @@ describe.each(referenceMenus)('$name (参照先を持つ種別)', ({ factory }) 
     const emits = vi.fn()
     const menu = factory({ props, emits } as never) as { copy_content: () => Promise<void> }
     await expect(menu.copy_content()).resolves.toBeUndefined()
+  })
+})
+
+// ========== 付随データ（テキスト・通知） ==========
+// Kyou 本体の「内容コピー」と同じ規則: 本文があればコピーしてメッセージを1つ出し、空なら何もしない。
+
+const attachedMenus = [
+  {
+    name: 'useAttachedTextContextMenu',
+    make: (content: string, emits: ReturnType<typeof vi.fn>) => useAttachedTextContextMenu({
+      props: { ...createMockProps(), text: { id: 'text-id-1', text: content } } as never,
+      emits: emits as never,
+    }),
+    id: 'text-id-1',
+    message_code: 'MSG9000027',
+  },
+  {
+    name: 'useAttachedNotificationContextMenu',
+    make: (content: string, emits: ReturnType<typeof vi.fn>) => useAttachedNotificationContextMenu({
+      props: { ...createMockProps(), notification: { id: 'notification-id-1', content: content } } as never,
+      emits: emits as never,
+    }),
+    id: 'notification-id-1',
+    message_code: 'MSG9000028',
+  },
+] as const
+
+describe.each(attachedMenus)('$name (付随データ)', ({ make, id, message_code }) => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  test('copy_content() は本文をクリップボードへ書き、メッセージを1つ出す', async () => {
+    const emits = vi.fn()
+    const menu = make('本文の1行目\n本文の2行目', emits)
+    await menu.copy_content()
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('本文の1行目\n本文の2行目')
+    const calls = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_messages')
+    expect(calls.length).toBe(1)
+    const messages = calls[0][1] as Array<{ message_code: string, message: string }>
+    expect(messages[0].message_code).toBe(message_code)
+    expect(messages[0].message).toBe('COPIED_CONTENT_MESSAGE')
+  })
+
+  test('copy_content() は本文が空ならクリップボードを書き換えず、メッセージも出さない', async () => {
+    const emits = vi.fn()
+    const menu = make('', emits)
+    await menu.copy_content()
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
+    expect(emits).not.toHaveBeenCalled()
+  })
+
+  test('copy_id() は付随データの id をコピーする', async () => {
+    const emits = vi.fn()
+    const menu = make('本文', emits)
+    await menu.copy_id()
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(id)
   })
 })

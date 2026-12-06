@@ -29,6 +29,21 @@ export function useAttachedNotificationContextMenu(options: {
         emits('requested_open_rykv_dialog', 'notification_histories', props.kyou, props.notification)
     }
 
+    // 本文が空ならクリップボードを書き換えずメッセージも出さない（Kyou の内容コピー copy_kyou_content と同じ規則）
+    async function copy_content(): Promise<void> {
+        const content = props.notification.content
+        if (!content || content.length === 0) {
+            return
+        }
+        await navigator.clipboard.writeText(content)
+        const message = new GkillMessage()
+        message.message_code = GkillMessageCodes.copied_notification_content
+        message.message = i18n.global.t("COPIED_CONTENT_MESSAGE")
+        const messages = new Array<GkillMessage>()
+        messages.push(message)
+        emits('received_messages', messages)
+    }
+
     async function copy_id(): Promise<void> {
         navigator.clipboard.writeText(props.notification.id)
         const message = new GkillMessage()
@@ -50,6 +65,7 @@ export function useAttachedNotificationContextMenu(options: {
         hide,
         show_edit_notification_dialog,
         show_notification_histories_dialog,
+        copy_content,
         copy_id,
         show_confirm_delete_notification_dialog,
     }

@@ -7,6 +7,9 @@
             <v-list-item @click="show_notification_histories_dialog()">
                 <v-list-item-title>{{ i18n.global.t("NOTIFICATION_CONTEXTMENU_HISTORIES") }}</v-list-item-title>
             </v-list-item>
+            <v-list-item @click="copy_content()">
+                <v-list-item-title>{{ i18n.global.t("NOTIFICATION_CONTEXTMENU_COPY_CONTENT") }}</v-list-item-title>
+            </v-list-item>
             <v-list-item @click="copy_id()">
                 <v-list-item-title>{{ i18n.global.t("NOTIFICATION_CONTEXTMENU_COPY_ID") }}</v-list-item-title>
             </v-list-item>
@@ -32,6 +35,7 @@ const {
     hide,
     show_edit_notification_dialog,
     show_notification_histories_dialog,
+    copy_content,
     copy_id,
     show_confirm_delete_notification_dialog,
 } = useAttachedNotificationContextMenu({ props, emits })

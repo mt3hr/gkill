@@ -29,6 +29,21 @@ export function useAttachedTextContextMenu(options: {
         emits('requested_open_rykv_dialog', 'text_histories', props.kyou, props.text)
     }
 
+    // 本文が空ならクリップボードを書き換えずメッセージも出さない（Kyou の内容コピー copy_kyou_content と同じ規則）
+    async function copy_content(): Promise<void> {
+        const content = props.text.text
+        if (!content || content.length === 0) {
+            return
+        }
+        await navigator.clipboard.writeText(content)
+        const message = new GkillMessage()
+        message.message_code = GkillMessageCodes.copied_text_content
+        message.message = i18n.global.t("COPIED_CONTENT_MESSAGE")
+        const messages = new Array<GkillMessage>()
+        messages.push(message)
+        emits('received_messages', messages)
+    }
+
     async function copy_id(): Promise<void> {
         navigator.clipboard.writeText(props.text.id)
         const message = new GkillMessage()
@@ -50,6 +65,7 @@ export function useAttachedTextContextMenu(options: {
         hide,
         show_edit_text_dialog,
         show_text_histories_dialog,
+        copy_content,
         copy_id,
         show_confirm_delete_text_dialog,
     }

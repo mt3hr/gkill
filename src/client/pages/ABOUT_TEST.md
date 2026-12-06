@@ -154,7 +154,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/tx-bundle-views.test.ts` | tx で束ねる保存経路のうち直接テストが無かった5画面（リポスト作成・リポストタスク追加/編集・リポスト編集・ファイル記録の編集）。書き込み（tx_id 付き）→ commit_tx → registered_kyou / updated_kyou の順、失敗時は discard_tx して何も emit しないこと、変更なしは何も書かないこと |
 | `src/client/__tests__/unit/composables/shared-mi-view-dialog.test.ts` | 共有ページのダイアログホスト。開いた直後に引き直さないこと（rykv / mi / dashboard と同じ約束）、closed で該当ダイアログだけ閉じること |
 | `src/client/__tests__/unit/composables/shared-rykv-view.test.ts` | 共有された rykv 画面の Composable（通常の rykv とは別実装）。取得は1回だけで検索条件を足さないこと、取得中はスピナーを立て失敗しても倒すこと（握りつぶさず console へ出す）、地図の時間窓を幅0にしないこと、件数カレンダーは一覧と地図の両方を動かし地図の軌跡クリックは窓を動かさないこと |
-| `src/client/__tests__/unit/composables/context-menus.test.ts` | 10エンティティ型のコンテキストメニュー Composable（ZIPブラウズ項目含む） |
+| `src/client/__tests__/unit/composables/context-menus.test.ts` | 10エンティティ型のコンテキストメニュー Composable（ZIPブラウズ項目含む）と、付随データ（テキスト・通知）のメニューの内容コピー・IDコピー |
 | `src/client/__tests__/unit/composables/page-composables.test.ts` | ページレベル Composable |
 | `src/client/__tests__/unit/composables/query-composables.test.ts` | クエリ操作 Composable パターン。「時間帯」の時刻欄は × が `""` を入れることで未指定（`null`）へ戻る（`null` を入れると `=== ""` 判定をすり抜ける。ADR-0419） |
 | `src/client/__tests__/unit/composables/save-clipboard-to-file-dialog.test.ts` | クリップボード保存ダイアログ Composable（初期状態、MIME判定、ファイルサイズ表示、load_clipboard エラーパス、save_or_confirm、useScopedCtrlVForClipboard キー処理） |

@@ -25,5 +25,8 @@ export enum GkillMessageCodes {
     copied_kyou_content = "MSG9000024",
     skipped_duplicated_shared_data = "MSG9000025",
     // エラー表示の「詳細をコピー」が成功したとき
-    copied_error_detail = "MSG9000026"
+    copied_error_detail = "MSG9000026",
+    // 付随データ（テキスト・通知）の右クリックメニューの「内容コピー」
+    copied_text_content = "MSG9000027",
+    copied_notification_content = "MSG9000028"
 }
