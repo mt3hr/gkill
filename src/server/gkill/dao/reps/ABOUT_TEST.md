@@ -94,6 +94,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `ur_log_fill_skip_test.go` | `FillURLogFieldSkipping` の抑止フラグ。両方 skip なら外向き取得が1回も走らず ID・RelatedTime だけ補完されること、favicon だけ skip してもメタデータ補完は動くこと（引数順の非対称呼び出しで入れ替わりを検出）、互換ラッパ `FillURLogField` は従来どおり両方取得すること |
 | `attached_cached_unwrap_test.go` | 付随データ（タグ・テキスト）のキャッシュrepの `UnWrapTyped` が leaf まで降りること。1段しか剥がさないと集約自身が leaf として返り、`GetRepName()` が実在しない "TagReps" / "TextReps" を返して `get_rep_infos_mcp` の書き込み先案内が実際の書き込み先と食い違う（実利用レビューの回帰） |
 | `sql_column_order_scan_test.go` | ソース走査ガード。`reps/` と `reps/cache/` の SQL を go/ast で畳み、SELECT の射影と `rows.Scan`、INSERT の列と引数（構築関数でプリペアして別の関数で実行する文も欄名で辿る）の順が作成・更新の欄や ID などの位置で食い違えば落とす。照合件数の下限と、入れ替えた合成ソースを見つけることも固定する |
+| `table_name_quote_test.go` | 引用が要る利用者 ID（`-`・空白・`.`・日本語・`"`）を含む表名で全キャッシュ rep（14型）と最新版アドレス表を作り、`UpdateCache`・`GetLatestDataRepositoryAddress`・型ごとの検索・1件取得・履歴・板名一覧がエラー無しで書いた記録を返すこと。あわせてソース走査で、`tableName` / `tableNameAlias` へは文字列リテラルか `sqlite3impl.QuoteIdent(...)` しか入れず、`fmt.Sprintf` / `Fprintf` へ `dbName` を生のまま渡さないことを固定する（`GenerateFindSQLCommon` は受け取った名前をそのまま相関サブクエリへ埋める） |
 | `rows_err_check_test.go` | ソース走査ガード。`rows.Next()` ループの後に `rows.Err()` を確認しない関数が復活したら落とす（見ないと反復途中のエラーで「部分的な結果」を成功として返す） |
 | `secure_join_test.go` | `SecureJoin` が rootDir の真下だけを許可すること。rootDir 自身を返すと、呼び出し元（アップロード保存先・サムネ/動画配信元・ZIP展開先）がディレクトリをファイルとして扱うことになる |
 | `testhelper_test.go` | テストヘルパーユーティリティ |

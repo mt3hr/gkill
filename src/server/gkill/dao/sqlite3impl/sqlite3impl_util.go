@@ -212,6 +212,14 @@ func OpenSQLiteDBConnectionForTx(ctx context.Context, filename string) (*sql.DB,
 // `sql += ...` のループだと連結のたびに全体をコピーしてO(n^2)になります。
 // 実測で千件=数ms / 数千件=百ms級 / 10万件=数十秒かかっていました。
 //
+// tableName / tableNameAlias は「最新のレコード判定」の相関サブクエリへそのまま埋める。
+// 呼び出し側で QuoteIdent を通した識別子（実 rep の "KMEMO" のような固定の英大文字名は素のままでよい）を渡すこと。
+// キャッシュ rep の表名は利用者 ID を含み（"<利用者ID>_KMEMO"）、利用者 ID には `-`・空白・`.`・日本語が入りうる
+// （Windows インストーラーは Windows のユーザー名をそのまま利用者 ID にする）。引用せずに渡すと SQL の構文エラーになり、
+// 認証ミドルウェアの GetRepositories ごと失敗してその利用者の全 API が 500 になる。
+// ここで引用しないのは、既に QuoteIdent 済みの名前を渡している呼び出し側があり、二重に引用すると別の名前になるため。
+// 守るテストは dao/reps の table_name_quote_test.go（ソース走査と、特殊文字を含む利用者 ID での実行）。
+//
 // rep名の条件をここへ足さない理由（暫定的な否決。相関サブクエリに足すと最新版判定が壊れる）:
 // documents/adr/0102-no-rep-name-in-sql.md
 // 時刻列を unixepoch の式インデックスで引く理由（生成SQLと索引の式がずれると黙って全走査に戻る）:

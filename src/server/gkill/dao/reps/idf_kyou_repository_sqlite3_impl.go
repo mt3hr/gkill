@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS "IDF" (
 	}
 
 	dbName := "IDF"
-	latestIndexSQL := fmt.Sprintf(`CREATE INDEX IF NOT EXISTS INDEX_FOR_LATEST_DATA_REPOSITORY_ADDRESS ON %s(ID, UPDATE_TIME);`, dbName)
+	latestIndexSQL := fmt.Sprintf(`CREATE INDEX IF NOT EXISTS INDEX_FOR_LATEST_DATA_REPOSITORY_ADDRESS ON %s(ID, UPDATE_TIME);`, sqlite3impl.QuoteIdent(dbName))
 	gkill_log.LogSQL(ctx, latestIndexSQL)
 	latestIndexStmt, err := db.PrepareContext(ctx, latestIndexSQL)
 	if err != nil {

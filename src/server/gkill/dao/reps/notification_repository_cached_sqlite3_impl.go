@@ -201,8 +201,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	var onlyLatestData bool
 	relatedTimeColumnName := "UPDATE_TIME_UNIX"
@@ -361,8 +361,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	onlyLatestData := false
 	relatedTimeColumnName := "UPDATE_TIME_UNIX"
@@ -497,8 +497,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	var onlyLatestData bool
 	relatedTimeColumnName := "UPDATE_TIME_UNIX"
@@ -627,8 +627,8 @@ WHERE
 		endTime.Unix(),
 	}
 
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 1
 	// 通知スケジューラは各通知の最新版だけを見る前提(IsDeleted/IsNotificatedの判定は最新版で行う)。
 	// 以前は全版が返っており、削除済み・時刻変更前の旧版で通知が飛ぶ余地があった
@@ -929,8 +929,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	onlyLatestData := false
 	relatedTimeColumnName := "UPDATE_TIME_UNIX"

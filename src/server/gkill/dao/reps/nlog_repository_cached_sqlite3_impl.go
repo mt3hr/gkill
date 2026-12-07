@@ -195,8 +195,8 @@ WHERE
 
 	queryArgs := []any{}
 
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	var onlyLatestData bool
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
@@ -320,8 +320,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
@@ -448,8 +448,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	onlyLatestData := false
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
@@ -771,8 +771,8 @@ WHERE
 	queryArgs := []any{
 		dataType,
 	}
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	// 以前は var 宣言のみで未代入(常にfalse)になっており、
 	// OnlyLatestData=true でも全版(編集履歴)が重複して返っていた
@@ -899,8 +899,8 @@ WHERE
 	queryArgs := []any{
 		dataType,
 	}
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
 	onlyLatestData := query.OnlyLatestData
@@ -1033,8 +1033,8 @@ WHERE
 	queryArgs := []any{
 		dataType,
 	}
-	tableName := n.dbName
-	tableNameAlias := n.dbName
+	tableName := sqlite3impl.QuoteIdent(n.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 0
 	onlyLatestData := false
 	relatedTimeColumnName := "RELATED_TIME_UNIX"

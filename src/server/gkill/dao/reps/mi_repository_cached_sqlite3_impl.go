@@ -166,7 +166,7 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(dbName) + ` (
 SELECT
   DISTINCT BOARD_NAME
 FROM ` + sqlite3impl.QuoteIdent(dbName) + `
-` + fmt.Sprintf(" WHERE IS_DELETED = 0 AND UPDATE_TIME_UNIX = ( SELECT MAX(UPDATE_TIME_UNIX) FROM %s AS INNER_TABLE WHERE ID = %s.ID )", dbName, dbName) + " GROUP BY BOARD_NAME"
+` + fmt.Sprintf(" WHERE IS_DELETED = 0 AND UPDATE_TIME_UNIX = ( SELECT MAX(UPDATE_TIME_UNIX) FROM %s AS INNER_TABLE WHERE ID = %s.ID )", sqlite3impl.QuoteIdent(dbName), sqlite3impl.QuoteIdent(dbName)) + " GROUP BY BOARD_NAME"
 	gkill_log.LogSQL(ctx, getBoardNamesSQL)
 	getBoardNamesStmt, err := cacheDB.PrepareContext(ctx, getBoardNamesSQL)
 	if err != nil {
@@ -288,8 +288,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 		FROM ` + sqlite3impl.QuoteIdent(m.dbName) + `
 		`
 
-	tableName := m.dbName
-	tableNameAlias := m.dbName
+	tableName := sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCreate := []any{}
 	whereCounter := 0
 	var onlyLatestData bool
@@ -313,8 +313,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 		queryArgsForCreate = append(queryArgsForCreate, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCheck := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "RELATED_TIME_UNIX"
@@ -336,8 +336,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 		queryArgsForCheck = append(queryArgsForCheck, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForLimit := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "LIMIT_TIME_UNIX"
@@ -359,8 +359,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 		queryArgsForLimit = append(queryArgsForLimit, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForStart := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "ESTIMATE_START_TIME_UNIX"
@@ -382,8 +382,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 		queryArgsForStart = append(queryArgsForStart, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForEnd := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "ESTIMATE_END_TIME_UNIX"
@@ -608,8 +608,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 		FROM ` + sqlite3impl.QuoteIdent(m.dbName) + `
 		`
 
-	tableName := m.dbName
-	tableNameAlias := m.dbName
+	tableName := sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCreate := []any{}
 	whereCounter := 0
 	var onlyLatestData bool
@@ -633,8 +633,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 		queryArgsForCreate = append(queryArgsForCreate, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCheck := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "RELATED_TIME_UNIX"
@@ -656,8 +656,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 		queryArgsForCheck = append(queryArgsForCheck, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForLimit := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "LIMIT_TIME_UNIX"
@@ -679,8 +679,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 		queryArgsForLimit = append(queryArgsForLimit, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForStart := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "ESTIMATE_START_TIME_UNIX"
@@ -702,8 +702,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 		queryArgsForStart = append(queryArgsForStart, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForEnd := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "ESTIMATE_END_TIME_UNIX"
@@ -930,8 +930,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 		FROM ` + sqlite3impl.QuoteIdent(m.dbName) + `
 		`
 
-	tableName := m.dbName
-	tableNameAlias := m.dbName
+	tableName := sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCreate := []any{}
 	whereCounter := 0
 	var onlyLatestData bool
@@ -955,8 +955,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 		queryArgsForCreate = append(queryArgsForCreate, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCheck := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "RELATED_TIME_UNIX"
@@ -978,8 +978,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 		queryArgsForCheck = append(queryArgsForCheck, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForLimit := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "LIMIT_TIME_UNIX"
@@ -1001,8 +1001,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 		queryArgsForLimit = append(queryArgsForLimit, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForStart := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "ESTIMATE_START_TIME_UNIX"
@@ -1024,8 +1024,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id
 		queryArgsForStart = append(queryArgsForStart, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForEnd := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "ESTIMATE_END_TIME_UNIX"
@@ -1482,8 +1482,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 		FROM ` + sqlite3impl.QuoteIdent(m.dbName) + `
 		`
 
-	tableName := m.dbName
-	tableNameAlias := m.dbName
+	tableName := sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCreate := []any{}
 	whereCounter := 0
 	var onlyLatestData bool
@@ -1507,8 +1507,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 		queryArgsForCreate = append(queryArgsForCreate, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCheck := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "UPDATE_TIME_UNIX"
@@ -1530,8 +1530,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 		queryArgsForCheck = append(queryArgsForCheck, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForLimit := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "LIMIT_TIME_UNIX"
@@ -1553,8 +1553,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 		queryArgsForLimit = append(queryArgsForLimit, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForStart := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "ESTIMATE_START_TIME_UNIX"
@@ -1576,8 +1576,8 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 		queryArgsForStart = append(queryArgsForStart, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForEnd := []any{}
 	whereCounter = 0
 	relatedTimeColumnName = "ESTIMATE_END_TIME_UNIX"
@@ -1845,8 +1845,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 		FROM ` + sqlite3impl.QuoteIdent(m.dbName) + `
 		`
 
-	tableName := m.dbName
-	tableNameAlias := m.dbName
+	tableName := sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCreate := []any{}
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
@@ -1868,8 +1868,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 		queryArgsForCreate = append(queryArgsForCreate, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCheck := []any{}
 	whereCounter = 0
 	onlyLatestData = query.OnlyLatestData
@@ -1890,8 +1890,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 		queryArgsForCheck = append(queryArgsForCheck, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForLimit := []any{}
 	whereCounter = 0
 	onlyLatestData = query.OnlyLatestData
@@ -1912,8 +1912,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 		queryArgsForLimit = append(queryArgsForLimit, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForStart := []any{}
 	whereCounter = 0
 	onlyLatestData = query.OnlyLatestData
@@ -1934,8 +1934,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 		queryArgsForStart = append(queryArgsForStart, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForEnd := []any{}
 	whereCounter = 0
 	onlyLatestData = query.OnlyLatestData
@@ -2209,8 +2209,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 		FROM ` + sqlite3impl.QuoteIdent(m.dbName) + `
 		`
 
-	tableName := m.dbName
-	tableNameAlias := m.dbName
+	tableName := sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCreate := []any{}
 	whereCounter := 0
 	onlyLatestData := false
@@ -2231,8 +2231,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 		queryArgsForCreate = append(queryArgsForCreate, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCheck := []any{}
 	whereCounter = 0
 	onlyLatestData = false
@@ -2253,8 +2253,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 		queryArgsForCheck = append(queryArgsForCheck, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForLimit := []any{}
 	whereCounter = 0
 	onlyLatestData = false
@@ -2275,8 +2275,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 		queryArgsForLimit = append(queryArgsForLimit, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForStart := []any{}
 	whereCounter = 0
 	onlyLatestData = false
@@ -2297,8 +2297,8 @@ func (m *miRepositoryCachedSQLite3Impl) GetMiHistories(ctx context.Context, id s
 		queryArgsForStart = append(queryArgsForStart, *query.MiBoardName)
 	}
 
-	tableName = m.dbName
-	tableNameAlias = m.dbName
+	tableName = sqlite3impl.QuoteIdent(m.dbName)
+	tableNameAlias = sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForEnd := []any{}
 	whereCounter = 0
 	onlyLatestData = false

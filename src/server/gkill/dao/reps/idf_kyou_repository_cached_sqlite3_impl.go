@@ -193,8 +193,8 @@ WHERE
 	dataType := "idf"
 	queryArgs := []any{}
 
-	tableName := i.dbName
-	tableNameAlias := i.dbName
+	tableName := sqlite3impl.QuoteIdent(i.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(i.dbName)
 	whereCounter := 0
 	var onlyLatestData bool
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
@@ -373,8 +373,8 @@ WHERE
 		UpdateTime:     updateTime,
 	}
 
-	tableName := i.dbName
-	tableNameAlias := i.dbName
+	tableName := sqlite3impl.QuoteIdent(i.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(i.dbName)
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
@@ -538,8 +538,8 @@ WHERE
 		IDs: ids,
 	}
 
-	tableName := i.dbName
-	tableNameAlias := i.dbName
+	tableName := sqlite3impl.QuoteIdent(i.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(i.dbName)
 	whereCounter := 0
 	onlyLatestData := false
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
@@ -900,8 +900,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := i.dbName
-	tableNameAlias := i.dbName
+	tableName := sqlite3impl.QuoteIdent(i.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(i.dbName)
 	whereCounter := 0
 	var onlyLatestData bool
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
@@ -1061,8 +1061,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := i.dbName
-	tableNameAlias := i.dbName
+	tableName := sqlite3impl.QuoteIdent(i.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(i.dbName)
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
 	onlyLatestData := query.OnlyLatestData
@@ -1339,8 +1339,8 @@ WHERE
 		dataType,
 	}
 
-	tableName := i.dbName
-	tableNameAlias := i.dbName
+	tableName := sqlite3impl.QuoteIdent(i.dbName)
+	tableNameAlias := sqlite3impl.QuoteIdent(i.dbName)
 	whereCounter := 0
 	onlyLatestData := false
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
