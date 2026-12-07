@@ -29,7 +29,8 @@ export function createTimeline(now = () => performance.now()) {
 }
 
 // 台本の場面を順に流し、timeline に記録する。場面は { id, act(ctx), holdMs? } の形。
-// holdMs は場面の最短の長さ（後の段で音声の長さを入れる）。操作が早く終わったらそこまで待つ
+// holdMs は場面の最短の長さ（撮影の指揮役が読み上げの長さから入れる。capture_vm の withNarrationHolds）。
+// 操作が早く終わったらそこまで待つ
 export async function runScenes(scenes, ctx, timeline, { now = () => performance.now(), sleep = defaultSleep } = {}) {
     for (const scene of scenes) {
         const startedAt = now()

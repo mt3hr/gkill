@@ -6,23 +6,26 @@ VM の中の ffmpeg で録画する。
 `npm test` には入れない（VM と VirtualBox が要るため）。純粋関数のテストだけが `test_tools` に入る
 （`src/tools/__tests__/intro_video.test.mjs`）。動画・音声・VM の作業ファイルは `build/video/` に出す（追跡しない）。
 
-いまは段2（字幕・カーソルの重ね・合成・コンタクトシート）まで。読み上げと3本の台本は後の段で足す。
+いまは段3（読み上げと、読み上げの長さに合わせた撮影・字幕）まで。3本の台本は後の段で足す。
 
 ## ファイル
 
 | ファイル | 中身 |
 |---|---|
 | `create_vm.mjs` | `npm run intro_video_vm -- <サブコマンド>`。VM を作る（`create`）・入力係と設定を入れる（`setup`）・スナップショットを取る（`snapshot`）・画面を保存する（`screenshot`） |
-| `capture_vm.mjs` | `npm run intro_video_capture -- --script <名前>`。スナップショットを戻して起動し、台本の1テイクを録画して `build/video/takes/<名前>/` に `take.mkv`・`timeline.json`・`cursor.json` を置く |
+| `capture_vm.mjs` | `npm run intro_video_capture -- --script <名前> --lang ja\|en`。スナップショットを戻して起動し、台本の1テイクを読み上げの長さに合わせて録画して `build/video/takes/<名前>/<lang>/` に `take.mkv`・`timeline.json`・`cursor.json` を置く |
 | `vm_commands.mjs` | VM の既定値（`VM_DEFAULTS`）・入力係の版（`AGENT_VERSION`）・VBoxManage と VM の中の ffmpeg の引数・入力係を入れ替える PowerShell の組み立て（純粋関数） |
 | `vbox.mjs` | VBoxManage を呼ぶ薄い層・条件が真になるまで待つ `waitFor`・VM の停止と電源断 |
 | `file_desk.mjs` | ファイルの窓口。VM が NAT のゲートウェイ越しに HTTP で、入力係と ffmpeg を取りに来て、録画を置いていく |
 | `agent_client.mjs` | 入力係への TCP の口（応答が無ければ時間切れで止める）と、台本から使う入力の道具（`input.click(locator)` など） |
 | `motion.mjs` | マウスの軌跡・要素の箱から画面座標への換算（純粋関数） |
-| `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と説明文から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る |
-| `subtitles.mjs` | 説明文を字幕に分け、場面の時刻に割り振って SRT と焼き込み用の ASS に書く（純粋関数） |
+| `tts.mjs` | `npm run intro_video_tts -- --lang ja\|en\|all`。説明文を字幕の区切りごとに読み上げ、`build/video/tts/<lang>/` に場面ごとの WAV と `manifest.json` を置く |
+| `narration.mjs` | 声の選定（`VOICES`）・読みの辞書の置き換え・作り直しの鍵・場面を待つ長さ・音声と字幕の置き場所（純粋関数） |
+| `wav.mjs` | 16 ビット PCM の WAV の読み書き・間を挟んだ連結・無音の上への配置（純粋関数） |
+| `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と読み上げの結果から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る |
+| `subtitles.mjs` | 説明文を字幕の区切りに分け、SRT と焼き込み用の ASS に書く（純粋関数） |
 | `cursor.mjs` | マウスの記録から各コマのカーソルの位置とクリックの印を求め、ffmpeg の sendcmd の命令にする（純粋関数） |
-| `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`） |
+| `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`）と読みの辞書（`reading.ja.json` / `reading.en.json`） |
 | `timeline.mjs` | 場面の開始・終了時刻の記録・場面を順に流す `runScenes`・録画の最初のコマにそろえる `alignToRecording` |
 | `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り） |
 | `vm/agent.ps1` | VM の中の入力係。サインインのたびに起動し、ホストから 1行1件の JSON を受けてマウス・キーボード・UI Automation・録画（ffmpeg）を扱う |
@@ -51,7 +54,7 @@ VBoxManage ── スナップショット・起動・電源断
 - **録画にはカーソルを描かない。** gdigrab は Windows 11 のカーソルを細い線のかけらに崩して描き、カーソルを別に
   受け取れる ddagrab は 3D の無い VM で起動しなかった。入力係が録画中のマウスの位置・押下・文字入力の始まりを
   `cursor.json` に記録し、合成の段でカーソルを重ねる（大きさやクリックの印も選べる）
-- 待つのは条件（要素が現れる・入力係が応答する）。場面の長さだけは `holdMs`（後の段で音声の長さ）まで延ばす。
+- 待つのは条件（要素が現れる・入力係が応答する）。場面の長さだけは `holdMs`（読み上げの長さ + 前後の間）まで延ばす。
   入力係への問い合わせには時間切れがある（VM の中の Windows が固まると応答は二度と来ないので、待ち続けない）
 - 場面の時刻はホストで測る。VM の壁時計は撮影の日付（`--date`）に合わせて BIOS の時計をずらしてあるので、時刻としては使わない。
   ただし録画のコマの時刻と入力係のマウスの記録は、どちらも VM の中の同じ壁時計なので、ホストが最初のコマの時刻を
@@ -70,6 +73,42 @@ VBoxManage ── スナップショット・起動・電源断
   Windows 11 の新しい版ではこれが流れず、利用者も管理者グループに入らなかった。後処理は specialize の段（SYSTEM）へ移し、
   管理者への追加は `boot.ps1` が起動のたびに確かめる
 
+## 読み上げ
+
+```powershell
+node src/tools/intro_video/tts.mjs --lang all
+```
+
+| 言語 | エンジン | 声 | ライセンス |
+|---|---|---|---|
+| ja | VOICEVOX エンジン（CPU 版・HTTP） | 春日部つむぎ（ノーマル） | VOICEVOX エンジンの利用規約と「春日部つむぎ」の利用規約。商用・非商用とも可。動画内か概要欄に `VOICEVOX:春日部つむぎ` と書く。誹謗中傷・特定の思想や団体に関係するもの・二次配布などは禁止 |
+| en | Piper（piper-tts の CLI） | `en_GB-alba-medium` | 学習データは CC BY 4.0（Hi-Fi TTS の基のモデルから alba へ追加学習）。概要欄にクレジットを書く |
+
+英語の声は学習データのライセンスで選んだ。Piper の定番の `en_US-lessac` は研究向けのデータ、`en_US-ryan`・`en_US-hfc_female` は
+CC BY-NC-SA なので使わない。声を足すときは、声のモデルの MODEL_CARD にあるデータセットのライセンスを先に見る。
+
+- 置き場所は環境変数で渡す（どれもリポジトリの外）:
+  - `INTRO_VIDEO_VOICEVOX_URL`: VOICEVOX エンジンの URL（既定 `http://127.0.0.1:50021`）
+  - `INTRO_VIDEO_VOICEVOX_RUN`: エンジンの `run.exe`。エンジンが応答しなければ `tts.mjs` が起動し、終わったら止める
+  - `INTRO_VIDEO_PIPER_PYTHON`: piper-tts を入れた Python（`〈置き場所〉\.venv\Scripts\python.exe`）
+  - `INTRO_VIDEO_PIPER_VOICES`: 声のモデル（`<名前>.onnx` と `<名前>.onnx.json`）を置いたフォルダ
+- 説明文は字幕と同じ区切り（`subtitles.mjs` の `splitNarration`）ごとに読み上げ、間（`CUE_GAP_MS`）を挟んでつなぐ。
+  字幕の区切りの時刻は区切りごとの音声の長さで決まるので、声と字幕がずれない
+- 読みの辞書（`narration/reading.<lang>.json`）は読み上げの文面だけを置き換え、字幕には効かせない。英数字だけの語は
+  大文字小文字を問わず、英数字に挟まれていないところだけに当てる
+- 英語の字幕は、冠詞・前置詞・接続詞で終わらないように分ける（`subtitles.mjs` の `DANGLING_WORDS`）
+- 区切りごとの音声は `build/video/cache/tts/` にキャッシュする（鍵は声の合成に効く値と読み上げの文面）。`--fresh` で作り直す
+- `manifest.json` には場面ごとに、説明文・読みの辞書・声から作った鍵を残す。撮影と合成は今の説明文から鍵を作り直して比べ、
+  合わなければ止める（古い読み上げの長さで撮ったり、別の説明文の字幕を焼いたりしない）
+
+## 撮影と読み上げの長さ
+
+- 撮影（`capture_vm.mjs`）は言語ごとに撮る（`--lang`）。場面ごとに「前の間（`NARRATION_LEAD_MS`）+ 読み上げ + 後の間
+  （`NARRATION_TAIL_MS`）」と台本の `holdMs` の長いほうまで待つ。操作のほうが長ければ、読み上げの後は操作が終わるまで無音になる
+- 撮影は `timeline.json` の場面ごとに、撮ったときの読み上げの鍵（`narrationDigest`）を残す
+- 合成は、場面の始まりから前の間の後に、その場面の読み上げを置く。撮ったときと今の読み上げの鍵が違う、または場面が読み上げより短ければ
+  （説明文・読みの辞書・声を直して撮り直していない）止める
+
 ## 合成
 
 ```powershell
@@ -79,19 +118,20 @@ node src/tools/intro_video/compose.mjs --take smoke --lang ja
 - 録画はコマの間隔が一定でない（gdigrab が指定のコマ数に届かない）ので、`fps` フィルターで一定のコマ数（`OUTPUT_FPS`）に直してから重ねる
 - カーソルは `cursor.json` の記録から、コマごとの位置を直線で補って求め、`sendcmd` で `overlay@cursor` の x / y を書き換えて動かす。
   クリックすると押した位置に印（`overlay@ring`）を少しの間だけ出す。カーソルと印の画像は HTML を Playwright で透過 PNG に描く
-- 字幕は説明文（`narration/<lang>.json`）を文の終わり → 読点 → 空白の順で分け、場面の長さを文字数の割合で割り振る
-  （段3で読み上げの長さに置き換える）。焼き込みは画面の大きさを動画にそろえた ASS を libass で描く
+- 字幕は説明文（`narration/<lang>.json`）を文の終わり → 読点 → 空白の順で分けたもので、区切りごとの読み上げの始まりから
+  次の区切りの始まりまで出す。焼き込みは画面の大きさを動画にそろえた ASS を libass で描く
   （SRT をそのまま焼くと libass の既定の画面の高さで大きさが決まる）。SRT は YouTube へ別に上げる用
+- 読み上げは場面ごとの音声を場面の時刻に置いた1本の WAV（`work/narration.wav`）にし、いちばん大きいところを `NARRATION_PEAK_DB` に
+  そろえてから（VOICEVOX は Piper より 8 dB 前後小さかった）、48 kHz のステレオにして入れる
 - ffmpeg のフィルターの引数にはファイルを作業フォルダからの相対で渡す（Windows のパスの `:` と `\` をフィルターの中で
   エスケープしなくて済むように、ffmpeg は作業フォルダで動かす）
-- 音声は段3まで無音を入れておく（出力の形を先にそろえる）
 - コンタクトシートは字幕を焼き込んだ版から数秒おきにコマを取り出して並べる。公開の前に、映ってはいけないものが無いかを見る
 
 ## VM の用意
 
 利用者にお願いする作業（Claude が行えないもの・大きなダウンロード）:
 
-1. VirtualBox 7.2 以降を入れる
+1. VirtualBox 7.2 以降を入れる。読み上げの VOICEVOX エンジンと Piper（と英語の声のモデル）を入れ、話者と声を選ぶ
 2. Windows 11 Enterprise の評価版 ISO（日本語・64 bit）を Microsoft Evaluation Center から入手する
 3. （3本目の段で）動画用の Claude アカウントで、VM の Claude Desktop にサインインする
 4. 撮影の間だけ、ホストの Windows のハイパーバイザーを止める（下の「Hyper-V の上では撮れない」）
@@ -134,11 +174,12 @@ npm run intro_video_vm -- snapshot clean
 試し撮り（Edge の試しのページで、ボタンを押して文字を打つ）:
 
 ```powershell
-npm run intro_video_capture -- --script smoke
+npm run intro_video_tts -- --lang all
+npm run intro_video_capture -- --script smoke --lang ja
 ```
 
 PowerShell から npm を呼ぶと、`--` の後ろの引数が npm に食われて届かないことがある。そのときは
-`node src/tools/intro_video/capture_vm.mjs --script smoke` を直接流す。VM は窓を出さずに起動する（`--gui` で窓を出す。
+`node src/tools/intro_video/capture_vm.mjs --script smoke --lang ja` を直接流す。VM は窓を出さずに起動する（`--gui` で窓を出す。
 窓を出すと窓の大きさが VM の画面の大きさとして送られ、画面が仕様値の大きさにならない）。
 
 - 撮影用の利用者は `gkill-demo`。パスワードは `create` が作って `build/video/vm/guest_password.local.txt` に置く
@@ -163,7 +204,17 @@ PowerShell から npm を呼ぶと、`--` の後ろの引数が npm に食われ
   ボタンの上にあり、クリックの印も押した位置に出る
 - ホストの ffmpeg の libass で、日本語の字幕（Yu Gothic UI）が描ける
 
+## 段3で確かめたこと
+
+- 試し撮りの説明文を ja（VOICEVOX）・en（Piper）で読み上げ、読み上げの長さに合わせて VM で撮り直し、音声付きの mp4 ができる。
+  字幕の区切りは区切りごとの音声の始まりで切り替わる
+- 2回目の読み上げは、変えていない区切りをキャッシュから使う
+- 読み上げを作り直した後、古いテイクの合成は「撮ったときと読み上げが違います」で止まる
+- `tts.mjs` が起動した VOICEVOX エンジンは、読み上げの後に止まる
+
 ## 確かめていないこと
+
+- en の読みの辞書の `G-kill` が「ジーキル」に近く聞こえるか（利用者に聞いてもらって決める）
 
 - gdigrab の実際のコマの数は VM の設定値の 1920x1080 で1秒あたり 20 コマ台だった（指定は 30）。動きの速い場面で目立つかは段4以降の
   本番の台本で見る。カーソルは合成で重ねるので、カーソルの動きは指定のコマ数でなめらかに描ける

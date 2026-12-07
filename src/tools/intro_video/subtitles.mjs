@@ -1,5 +1,5 @@
-// 字幕（純粋関数）。timeline.json の場面と説明文（narration/<lang>.json）から字幕の区切り（cue）を作り、
-// YouTube へ別に上げる SRT と、焼き込み用の ASS に書き出す。
+// 字幕（純粋関数）。説明文（narration/<lang>.json）を字幕の区切りに分け、YouTube へ別に上げる SRT と、
+// 焼き込み用の ASS に書き出す。区切りの時刻は、区切りごとに作った読み上げの音声で決まる（narration.mjs の placeNarration）。
 // 焼き込みは ffmpeg の ass フィルター（libass）で行う。SRT をそのまま焼くと libass の既定の画面（高さ 288）で
 // 大きさが決まって扱いにくいので、焼き込みは VM の画面と同じ大きさを基準にした ASS で書く。
 
@@ -87,43 +87,31 @@ function packPieces(pieces, maxChars, joiner = null) {
     return out
 }
 
-// 語を空白でつなぎ、できるだけ同じ長さの字幕に分ける（上限まで詰めると、最後の字幕に2〜3語だけ残る）
+// 英語の字幕の終わりに置かない語（冠詞・前置詞・接続詞など。次の語と切り離すと読みにくい）
+const DANGLING_WORDS = new Set(['a', 'an', 'the', 'to', 'of', 'in', 'on', 'at', 'for', 'with', 'by', 'from', 'into', 'and', 'or', 'but', 'that', 'whether', 'if', 'is', 'are'])
+
+function endsDangling(line) {
+    return DANGLING_WORDS.has(line.split(' ').at(-1).toLowerCase())
+}
+
+// 語を空白でつなぎ、できるだけ同じ長さの字幕に分ける（上限まで詰めると、最後の字幕に2〜3語だけ残る）。
+// 同じ数に分けられる中で、冠詞や前置詞で終わる字幕ができない分け方を選ぶ（無ければいちばん長さのそろう分け方）
 function packBalanced(words, maxChars) {
     const fewest = packPieces(words, maxChars, ' ')
     const length = [...words.join(' ')].length
-    for (let limit = Math.ceil(length / fewest.length); limit < maxChars; limit++) {
+    let balanced = null
+    for (let limit = Math.ceil(length / fewest.length); limit <= maxChars; limit++) {
         const packed = packPieces(words, limit, ' ')
-        if (packed.length === fewest.length) return packed
+        if (packed.length !== fewest.length) continue
+        balanced ??= packed
+        if (!packed.slice(0, -1).some(endsDangling)) return packed
     }
-    return fewest
+    return balanced ?? fewest
 }
 
 // 英語（前が英数字か . , ; ! ? で終わり、後ろが英数字で始まる）は空白でつなぎ、日本語は詰める
 function separatorBetween(prev, next) {
     return /[A-Za-z0-9.,;!?]$/.test(prev) && /^[A-Za-z0-9"'(]/.test(next) ? ' ' : ''
-}
-
-// 場面ごとの字幕を作る。場面の長さを、字幕ごとの文字数の割合で分ける（読み上げが入るまでの仮の割り振り）。
-// 説明文が無い場面は字幕を出さない。narration に場面 ID が無いのは書き忘れなので投げる（無音の場面は "" を書く）
-export function buildCues(scenes, narration, { maxChars }) {
-    const cues = []
-    for (const scene of scenes) {
-        if (!Object.hasOwn(narration, scene.id)) throw new Error(`場面 ${scene.id} の説明文がありません（無音の場面は "" と書いてください）`)
-        const parts = splitNarration(narration[scene.id], maxChars)
-        if (parts.length === 0) continue
-        const total = parts.reduce((sum, part) => sum + [...part].length, 0)
-        const span = scene.endMs - scene.startMs
-        if (!(span > 0)) throw new Error(`場面 ${scene.id} の長さが 0 以下です（${scene.startMs}〜${scene.endMs} ms）`)
-        let used = 0
-        let startMs = scene.startMs
-        for (const [i, part] of parts.entries()) {
-            used += [...part].length
-            const endMs = i === parts.length - 1 ? scene.endMs : scene.startMs + Math.round(span * used / total)
-            cues.push({ sceneId: scene.id, startMs, endMs, text: part })
-            startMs = endMs
-        }
-    }
-    return cues
 }
 
 export function formatSrtTime(ms) {

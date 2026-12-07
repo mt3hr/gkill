@@ -12,8 +12,15 @@ import { alignToRecording, createTimeline, runScenes } from '../intro_video/time
 import { parseArgs } from '../intro_video/create_vm.mjs'
 import { parseCaptureArgs } from '../intro_video/capture_vm.mjs'
 import { OFFSCREEN, cursorCommands, cursorPositionAt, movesOf } from '../intro_video/cursor.mjs'
-import { buildCues, escapeAss, formatAssTime, formatSrtTime, splitNarration, toAss, toSrt } from '../intro_video/subtitles.mjs'
+import { escapeAss, formatAssTime, formatSrtTime, splitNarration, toAss, toSrt } from '../intro_video/subtitles.mjs'
 import { composeFfmpegArgs, contactSheetTimes, parseComposeArgs } from '../intro_video/compose.mjs'
+import { encodeWav, joinWithGaps, normalizePeak, parseWav, placeClips, wavDurationMs } from '../intro_video/wav.mjs'
+import {
+    CUE_GAP_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, VOICES,
+    applyReading, checkManifest, cueCacheKey, placeNarration, planNarration, sceneDigest, sceneHoldMs,
+} from '../intro_video/narration.mjs'
+import { parseTtsArgs } from '../intro_video/tts.mjs'
+import { stampNarrationDigests, withNarrationHolds } from '../intro_video/capture_vm.mjs'
 
 describe('vm_commands', () => {
     test('VBoxManage は環境変数 → 既定の場所の順に探し、無ければ null', () => {
@@ -291,22 +298,12 @@ describe('subtitles', () => {
         // 空白で分けるときは、最後の字幕に語が少しだけ残らないよう長さをならす
         expect(splitNarration('aa bb cc dd ee', 11)).toEqual(['aa bb cc', 'dd ee'])
         expect(splitNarration('あいうえおかきくけこ', 4)).toEqual(['あいうえ', 'おかきく', 'けこ'])
+        // 英語は冠詞や前置詞で終わる字幕を作らない（長さが少しそろわなくなっても、次の語と切り離さない）
+        expect(splitNarration('This is a test subtitle that also checks whether a long narration is split into two subtitles on screen.', 84))
+            .toEqual(['This is a test subtitle that also checks whether a long', 'narration is split into two subtitles on screen.'])
         // 句点だけが次の字幕に送られるときは前の字幕に残す
         expect(splitNarration('あいうえおかき」。', 7)).toEqual(['あいうえおかき」。'])
         expect(() => splitNarration('あ', 0)).toThrow('上限')
-    })
-
-    test('場面の長さを字幕の文字数の割合で分け、説明文の無い場面は字幕を出さない', () => {
-        const scenes = [{ id: 'a', startMs: 100, endMs: 1100 }, { id: 'b', startMs: 1100, endMs: 2000 }, { id: 'c', startMs: 2000, endMs: 3000 }]
-        const cues = buildCues(scenes, { a: 'あいう。', b: '', c: 'かき、くけこさしす。' }, { maxChars: 7 })
-        expect(cues).toEqual([
-            { sceneId: 'a', startMs: 100, endMs: 1100, text: 'あいう。' },
-            { sceneId: 'c', startMs: 2000, endMs: 2300, text: 'かき、' },
-            { sceneId: 'c', startMs: 2300, endMs: 3000, text: 'くけこさしす。' },
-        ])
-        // 場面 ID の書き忘れは投げる（無音の場面は "" と書く）
-        expect(() => buildCues(scenes, { a: 'あ', b: '' }, { maxChars: 6 })).toThrow('場面 c の説明文')
-        expect(() => buildCues([{ id: 'a', startMs: 5, endMs: 5 }], { a: 'あ' }, { maxChars: 6 })).toThrow('長さが 0 以下')
     })
 
     test('SRT と ASS の時刻の書き方', () => {
@@ -324,6 +321,128 @@ describe('subtitles', () => {
         expect(ass).toContain('Style: Default,Yu Gothic UI,')
         expect(ass).toContain('Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,a｛＼b｝c')
         expect(escapeAss('x\ny')).toBe('x y')
+    })
+})
+
+// 1 ms = 1 サンプルになる形式（1000 Hz・モノラル）の WAV を作る。値はサンプルの並び
+function pcm(values, sampleRate = 1000) {
+    const data = Buffer.alloc(values.length * 2)
+    values.forEach((v, i) => data.writeInt16LE(v, i * 2))
+    return { sampleRate, channels: 1, data }
+}
+function samples(wav) {
+    return Array.from({ length: wav.data.length / 2 }, (_, i) => wav.data.readInt16LE(i * 2))
+}
+
+describe('wav', () => {
+    test('書いた WAV を読み戻せ、fmt と data 以外のチャンクは読み飛ばす', () => {
+        const wav = pcm([1, -2, 3])
+        const bytes = encodeWav(wav)
+        expect(bytes.length).toBe(44 + 6)
+        expect(samples(parseWav(bytes))).toEqual([1, -2, 3])
+        // fmt の後に LIST チャンク（奇数の大きさ + 詰め物）が挟まっていても data を見つける
+        const list = Buffer.concat([Buffer.from('LIST'), Buffer.from([3, 0, 0, 0]), Buffer.from('abc'), Buffer.from([0])])
+        const withList = Buffer.concat([bytes.subarray(0, 36), list, bytes.subarray(36)])
+        withList.writeUInt32LE(withList.length - 8, 4)
+        expect(samples(parseWav(withList))).toEqual([1, -2, 3])
+        expect(wavDurationMs(pcm([0, 0, 0, 0], 2000))).toBe(2)
+    })
+
+    test('16 ビット PCM 以外と WAV でないものは投げる', () => {
+        expect(() => parseWav(Buffer.from('not a wav file'))).toThrow('WAV ではありません')
+        const float = encodeWav(pcm([0]))
+        float.writeUInt16LE(3, 20)
+        expect(() => parseWav(float)).toThrow('16 ビット PCM')
+    })
+
+    test('間を挟んでつなぎ、各音声の開始位置を返す。形式が違えば投げる', () => {
+        const { wav, offsetsMs } = joinWithGaps([pcm([1, 1]), pcm([2]), pcm([3, 3, 3])], 2)
+        expect(samples(wav)).toEqual([1, 1, 0, 0, 2, 0, 0, 3, 3, 3])
+        expect(offsetsMs).toEqual([0, 4, 7])
+        expect(() => joinWithGaps([pcm([1]), pcm([1], 2000)], 0)).toThrow('形式の違う')
+        expect(() => joinWithGaps([], 0)).toThrow('つなぐ音声')
+    })
+
+    test('いちばん大きいサンプルを指定の dBFS にそろえ、無音はそのまま', () => {
+        // -6.02 dBFS ≒ 32767 の半分
+        expect(samples(normalizePeak(pcm([1000, -2000, 500]), 20 * Math.log10(16384 / 32767)))).toEqual([8192, -16384, 4096])
+        expect(samples(normalizePeak(pcm([0, 0]), -1))).toEqual([0, 0])
+    })
+
+    test('無音の上に置き、重なりとはみ出しは投げる', () => {
+        expect(samples(placeClips([{ atMs: 3, wav: pcm([5, 6]) }, { atMs: 0, wav: pcm([7]) }], 6))).toEqual([7, 0, 0, 5, 6, 0])
+        expect(() => placeClips([{ atMs: 0, wav: pcm([1, 1]) }, { atMs: 1, wav: pcm([2]) }], 6)).toThrow('重なります')
+        expect(() => placeClips([{ atMs: 5, wav: pcm([1, 1]) }], 6)).toThrow('はみ出します')
+    })
+})
+
+describe('narration', () => {
+    test('読みの辞書は長い語から当て、英数字の語は大文字小文字を問わず語の境目だけに当てる', () => {
+        const reading = { gkill: 'ジーキル', gkill_server: 'ジーキル・サーバー', 'KFTL': 'ケーエフティーエル' }
+        expect(applyReading('gkill と GKill を使う', reading)).toBe('ジーキル と ジーキル を使う')
+        expect(applyReading('gkill_server を起動', reading)).toBe('ジーキル・サーバー を起動')
+        // 英数字に挟まれたところには当てない。置き換えた後の文面にもう一度は当てない
+        expect(applyReading('gkillx xgkill', reading)).toBe('gkillx xgkill')
+        expect(applyReading('ジーキルとgkill', { gkill: 'gkill gkill' })).toBe('ジーキルとgkill gkill')
+        expect(applyReading('a.b', { '.': '点' })).toBe('a点b')
+        expect(applyReading('gkill', {})).toBe('gkill')
+    })
+
+    test('字幕と同じ区切りで、字幕の文面と読み上げの文面の対にする', () => {
+        expect(planNarration('gkill を開きます。', { lang: 'ja', reading: { gkill: 'ジーキル' } }))
+            .toEqual([{ text: 'gkill を開きます。', spoken: 'ジーキル を開きます。' }])
+        expect(planNarration('', { lang: 'en', reading: {} })).toEqual([])
+        expect(() => planNarration('a', { lang: 'fr', reading: {} })).toThrow('知らない言語')
+    })
+
+    test('鍵は声と文面で決まり、声の表記（name・credit）では変わらない', () => {
+        const plan = planNarration('あいう。', { lang: 'ja', reading: {} })
+        const relabeled = { ...VOICES.ja, name: '別の表記', credit: '別のクレジット' }
+        expect(cueCacheKey(relabeled, 'あ')).toBe(cueCacheKey(VOICES.ja, 'あ'))
+        expect(sceneDigest(relabeled, plan)).toBe(sceneDigest(VOICES.ja, plan))
+        expect(cueCacheKey({ ...VOICES.ja, speaker: 3 }, 'あ')).not.toBe(cueCacheKey(VOICES.ja, 'あ'))
+        expect(sceneDigest(VOICES.ja, planNarration('あいう。', { lang: 'ja', reading: { あ: 'ア' } }))).not.toBe(sceneDigest(VOICES.ja, plan))
+    })
+
+    test('読み上げの結果が台本の場面と今の説明文に合わなければ、場面を挙げて投げる', () => {
+        const narration = { a: 'あいう。', b: '' }
+        const reading = {}
+        const scenes = Object.fromEntries(Object.entries(narration).map(([id, text]) => [id, { digest: sceneDigest(VOICES.ja, planNarration(text, { lang: 'ja', reading })) }]))
+        const manifest = { lang: 'ja', scenes }
+        expect(() => checkManifest(manifest, { sceneIds: ['a', 'b'], narration, reading, lang: 'ja' })).not.toThrow()
+        expect(() => checkManifest(null, { sceneIds: ['a'], narration, reading, lang: 'ja' })).toThrow('intro_video_tts -- --lang ja')
+        expect(() => checkManifest({ ...manifest, lang: 'en' }, { sceneIds: ['a'], narration, reading, lang: 'ja' })).toThrow('ありません')
+        expect(() => checkManifest(manifest, { sceneIds: ['a', 'b'], narration: { ...narration, a: 'かきく。' }, reading, lang: 'ja' })).toThrow('合いません（a）')
+        expect(() => checkManifest(manifest, { sceneIds: ['a', 'c'], narration, reading, lang: 'ja' })).toThrow('場面 c の説明文')
+    })
+
+    test('場面を待つ長さは「前の間 + 音声 + 後の間」と台本の holdMs の長いほう', () => {
+        expect(sceneHoldMs(2000)).toBe(NARRATION_LEAD_MS + 2000 + NARRATION_TAIL_MS)
+        expect(sceneHoldMs(0, 1500)).toBe(1500)
+        expect(sceneHoldMs(100, 60000)).toBe(60000)
+        expect(withNarrationHolds([{ id: 'a', holdMs: 500 }, { id: 'b' }], { a: { durationMs: 1000 } }))
+            .toEqual([{ id: 'a', holdMs: NARRATION_LEAD_MS + 1000 + NARRATION_TAIL_MS }, { id: 'b', holdMs: 0 }])
+    })
+
+    test('音声は場面の始まりから前の間の後に置き、字幕は区切りの音声の始まりから次の区切りまで出す', () => {
+        const manifestScenes = {
+            a: { digest: 'da', file: 'a.wav', durationMs: 2300, cues: [{ text: 'あ、', startMs: 0, endMs: 1000 }, { text: 'い。', startMs: 1000 + CUE_GAP_MS, endMs: 2300 }] },
+            b: { digest: 'db', file: null, durationMs: 0, cues: [] },
+        }
+        const scenes = stampNarrationDigests([{ id: 'a', startMs: 1000, endMs: 5000 }, { id: 'b', startMs: 5000, endMs: 6000 }], manifestScenes)
+        expect(scenes.map((scene) => scene.narrationDigest)).toEqual(['da', 'db'])
+        const { clips, cues } = placeNarration(scenes, manifestScenes)
+        const at = 1000 + NARRATION_LEAD_MS
+        expect(clips).toEqual([{ sceneId: 'a', atMs: at, file: 'a.wav' }])
+        expect(cues).toEqual([
+            { sceneId: 'a', startMs: at, endMs: at + 1000 + CUE_GAP_MS, text: 'あ、' },
+            { sceneId: 'a', startMs: at + 1000 + CUE_GAP_MS, endMs: at + 2300 + NARRATION_TAIL_MS / 2, text: 'い。' },
+        ])
+        // 撮った後に読み上げを作り直した（鍵が違う）なら、長さが足りていても投げる
+        expect(() => placeNarration([{ ...scenes[0], narrationDigest: 'old' }], manifestScenes)).toThrow('撮ったときと読み上げが違います（a）')
+        // 場面が読み上げより短いなら投げる
+        expect(() => placeNarration([{ id: 'a', narrationDigest: 'da', startMs: 0, endMs: 2000 }], manifestScenes)).toThrow('撮り直してください')
+        expect(() => placeNarration([{ id: 'z', startMs: 0, endMs: 2000 }], manifestScenes)).toThrow('場面 z')
     })
 })
 
@@ -375,10 +494,14 @@ describe('compose', () => {
     test('ffmpeg の引数: 一定のコマ数に直してから印とカーソルを重ね、焼き込みあり・なしの2本を同じ長さで出す', () => {
         const args = composeFfmpegArgs({
             takeFile: 'D:\\takes\\take.mkv', cursorPng: 'cursor.png', ringPng: 'ring.png', commandsFile: 'cursor.cmd', assFile: 'subtitles.ass',
-            initial: { x: 10, y: 20 }, fps: 30, durationMs: 4500, plainOut: 'D:\\out\\a.mp4', subbedOut: 'D:\\out\\a.subbed.mp4',
+            audioFile: 'narration.wav', initial: { x: 10, y: 20 }, fps: 30, durationMs: 4500, plainOut: 'D:\\out\\a.mp4', subbedOut: 'D:\\out\\a.subbed.mp4',
         })
         const filter = args[args.indexOf('-filter_complex') + 1]
-        expect(filter.startsWith('[0:v]fps=30,sendcmd=f=cursor.cmd')).toBe(true)
+        expect(filter).toContain('[0:v]fps=30,sendcmd=f=cursor.cmd')
+        // 読み上げは 4 番目の入力。48 kHz のステレオにそろえて両方の出力へ分ける
+        expect(args[args.indexOf('narration.wav') - 1]).toBe('-i')
+        expect(filter).toContain('[3:a]aresample=48000,aformat=channel_layouts=stereo,asplit[aplain][asubbed]')
+        expect(args.filter((a) => a === '[aplain]' || a === '[asubbed]')).toEqual(['[aplain]', '[asubbed]'])
         expect(filter.indexOf('overlay@ring')).toBeLessThan(filter.indexOf('overlay@cursor'))
         expect(filter).toContain('overlay@cursor=x=10:y=20:')
         expect(filter).toContain('ass=subtitles.ass')
@@ -406,7 +529,9 @@ describe('引数', () => {
     })
 
     test('capture_vm: --script は必須で英小文字・数字・_ だけ（パスを渡せない）', () => {
-        expect(parseCaptureArgs(['--script', 'smoke', '--snapshot=none', '--keep-running'])).toMatchObject({ script: 'smoke', snapshot: 'none', keepRunning: true })
+        expect(parseCaptureArgs(['--script', 'smoke', '--snapshot=none', '--keep-running'])).toMatchObject({ script: 'smoke', lang: 'ja', snapshot: 'none', keepRunning: true })
+        expect(parseCaptureArgs(['--script', 'smoke', '--lang', 'en']).lang).toBe('en')
+        expect(() => parseCaptureArgs(['--script', 'smoke', '--lang', 'all'])).toThrow('--lang')
         // 既定は VM の窓を出さない（窓の大きさが画面の大きさの指示を上書きするため）。--gui のときだけ出す
         expect(parseCaptureArgs(['--script', 'smoke']).gui).toBe(false)
         expect(parseCaptureArgs(['--script', 'smoke', '--gui']).gui).toBe(true)
@@ -422,5 +547,13 @@ describe('引数', () => {
         expect(() => parseComposeArgs([])).toThrow('--take')
         expect(() => parseComposeArgs(['--take', '..\\x'])).toThrow('--take')
         expect(() => parseComposeArgs(['--take', 'smoke', '--lang', 'fr'])).toThrow('--lang')
+    })
+
+    test('tts: --lang は ja / en / all（既定は両方）、--fresh でキャッシュを使わない', () => {
+        expect(parseTtsArgs([])).toEqual({ langs: ['ja', 'en'], fresh: false })
+        expect(parseTtsArgs(['--lang=en', '--fresh'])).toEqual({ langs: ['en'], fresh: true })
+        expect(parseTtsArgs(['--lang', 'all']).langs).toEqual(['ja', 'en'])
+        expect(() => parseTtsArgs(['--lang', 'fr'])).toThrow('--lang')
+        expect(() => parseTtsArgs(['--voice', 'x'])).toThrow('知らない引数')
     })
 })

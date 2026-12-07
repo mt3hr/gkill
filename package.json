@@ -74,6 +74,7 @@
     "codeql": "node src/tools/codeql.mjs",
     "intro_video_vm": "node src/tools/intro_video/create_vm.mjs",
     "intro_video_capture": "node src/tools/intro_video/capture_vm.mjs",
+    "intro_video_tts": "node src/tools/intro_video/tts.mjs",
     "intro_video_compose": "node src/tools/intro_video/compose.mjs"
   },
   "dependencies": {

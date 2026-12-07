@@ -1,9 +1,11 @@
-// 撮影の指揮役（`npm run intro_video_capture -- --script <名前>`）。
+// 撮影の指揮役（`npm run intro_video_capture -- --script <名前> --lang ja|en`）。
 // 台本（scripts/<名前>.mjs）の1テイクを、VM の中で本物のマウスとキーボードで操作しながら、VM の中の ffmpeg で録画する。
+//   0. 読み上げの結果（intro_video_tts が作る build/video/tts/<lang>/manifest.json）が今の説明文と合うかを確かめ、
+//      場面ごとに「読み上げの長さ」と台本の holdMs の長いほうまで待つようにする
 //   1. スナップショットを戻し（--snapshot none で戻さない）、撮影の日付（--date）を VM の時計に入れて起動する
 //   2. 入力係の応答を待つ。入力係が古ければ入れ替え、VM の中に ffmpeg を置き、テイクの前処理（映さない準備）を済ませる
 //   3. 録画を始め、場面を順に流して開始・終了の時刻を記録する（時刻はホストだけで測る）
-//   4. 録画を止めて VM から受け取り、build/video/takes/<名前>/ に take.mkv・timeline.json・cursor.json を置く
+//   4. 録画を止めて VM から受け取り、build/video/takes/<名前>/<lang>/ に take.mkv・timeline.json・cursor.json を置く
 //      （録画にはカーソルを描かない。cursor.json のマウスの記録から合成の段で重ねる。理由は guestRecordArgs）
 // VM とのファイルのやり取りはファイルの窓口（file_desk.mjs）で行う（guestcontrol は Hyper-V の上で使えなかった）。
 import fs from 'node:fs'
@@ -16,6 +18,8 @@ import { createVBox, powerOffVm, runWhenUnlocked, waitFor } from './vbox.mjs'
 import { connectAgent, createInput, waitForAgent } from './agent_client.mjs'
 import { alignToRecording, createTimeline, runScenes } from './timeline.mjs'
 import { startFileDesk } from './file_desk.mjs'
+import { checkManifest, sceneHoldMs } from './narration.mjs'
+import { TTS_LANGS, readManifest, readNarrationFiles } from './tts.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..', '..')
@@ -26,12 +30,13 @@ const RAW_TAKE_FILE = 'take_raw.mkv'
 const CURSOR_FILE = 'cursor.json'
 
 export function parseCaptureArgs(argv) {
-    const options = { script: null, snapshot: undefined, date: null, keepRunning: false, gui: false }
+    const options = { script: null, lang: 'ja', snapshot: undefined, date: null, keepRunning: false, gui: false }
     for (let i = 0; i < argv.length; i++) {
         const [key, inlineValue] = argv[i].split(/=(.*)/s, 2)
         const value = () => inlineValue ?? argv[++i]
         switch (key) {
             case '--script': options.script = value(); break
+            case '--lang': options.lang = value(); break
             case '--snapshot': options.snapshot = value(); break
             case '--date': options.date = value(); break
             case '--keep-running': options.keepRunning = true; break
@@ -42,7 +47,18 @@ export function parseCaptureArgs(argv) {
         }
     }
     if (!options.script || !/^[a-z0-9_]+$/.test(options.script)) throw new Error('--script <名前>（scripts/ の下のファイル名。英小文字・数字・_）を指定してください')
+    if (!TTS_LANGS.includes(options.lang)) throw new Error(`--lang は ${TTS_LANGS.join(' / ')} のどれかです: ${options.lang}`)
     return options
+}
+
+// 台本の場面に、読み上げの長さから決めた待ち時間（holdMs）を入れる
+export function withNarrationHolds(scenes, manifestScenes) {
+    return scenes.map((scene) => ({ ...scene, holdMs: sceneHoldMs(manifestScenes[scene.id]?.durationMs ?? 0, scene.holdMs) }))
+}
+
+// timeline.json の場面に、撮ったときの読み上げの鍵を残す（合成で、撮った後に読み上げを作り直していないかを見る）
+export function stampNarrationDigests(timelineScenes, manifestScenes) {
+    return timelineScenes.map((scene) => ({ ...scene, narrationDigest: manifestScenes[scene.id].digest }))
 }
 
 // VM へ渡す ffmpeg（ホストにあるもの）。環境変数 INTRO_VIDEO_FFMPEG_DIR → PATH の ffmpeg の順に探す。
@@ -107,7 +123,11 @@ async function main() {
     const cfg = VM_DEFAULTS
     const { take } = await import(pathToFileURL(path.join(here, 'scripts', `${options.script}.mjs`)).href)
     const snapshotName = options.snapshot === undefined ? take.snapshot : options.snapshot
-    const outDir = path.join(repoRoot, 'build', 'video', 'takes', take.id)
+    // 読み上げが古いまま撮ると、場面の長さが音声と合わず撮り直しになるので、VM を起こす前に止める
+    const manifest = readManifest(options.lang)
+    checkManifest(manifest, { sceneIds: take.scenes.map((scene) => scene.id), ...readNarrationFiles(options.lang), lang: options.lang })
+    const scenes = withNarrationHolds(take.scenes, manifest.scenes)
+    const outDir = path.join(repoRoot, 'build', 'video', 'takes', take.id, options.lang)
     fs.rmSync(outDir, { recursive: true, force: true })
     fs.mkdirSync(outDir, { recursive: true })
     const { files: ffmpegFiles, ffmpeg, ffprobe } = findFfmpegFiles()
@@ -178,7 +198,7 @@ async function main() {
         timeline.start()
         let stopped
         try {
-            await runScenes(take.scenes, ctx, timeline)
+            await runScenes(scenes, ctx, timeline)
         } finally {
             stopped = await agent.request('record_stop', {
                 output: guestTake,
@@ -199,7 +219,7 @@ async function main() {
             track: stopped.track ?? [],
         })
         console.log(`録り始めに気づくまでの遅れ: ${aligned.offsetMs} ms（タイムラインとマウスの記録をこの分そろえました）`)
-        fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ take: take.id, scenes: aligned.scenes }, null, 2))
+        fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ take: take.id, lang: options.lang, scenes: stampNarrationDigests(aligned.scenes, manifest.scenes) }, null, 2))
         // 録画にはカーソルを描かないので、合成の段で重ねるためのマウスの記録を残す（t は録画の最初のコマからの ms）
         fs.writeFileSync(path.join(outDir, CURSOR_FILE), JSON.stringify({ take: take.id, track: aligned.track }, null, 2))
         // そろえられなかったときに調べられるよう、届いたままの録画はそろえ終わってから消す

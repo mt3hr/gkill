@@ -1,26 +1,32 @@
 // 合成（`npm run intro_video_compose -- --take <名前> --lang ja|en`）。
-// 撮影の出力（build/video/takes/<名前>/ の take.mkv・timeline.json・cursor.json）と説明文（narration/<lang>.json）から、
-// build/video/out/<名前>/<lang>/ に次を作る:
+// 撮影の出力（build/video/takes/<名前>/<lang>/ の take.mkv・timeline.json・cursor.json）と読み上げの結果
+// （build/video/tts/<lang>/。intro_video_tts が作る）から、build/video/out/<名前>/<lang>/ に次を作る:
 //   <名前>.<lang>.mp4         字幕を焼き込まない版（YouTube には SRT を別に上げる）
 //   <名前>.<lang>.subbed.mp4  字幕を焼き込んだ版
 //   <名前>.<lang>.srt         字幕（YouTube へ別に上げる用）
 //   contact_sheet.png         数秒おきのサムネイル一覧（公開の前に、映ってはいけないものが無いかを目で見る）
 // 録画はコマの間隔が一定でない（gdigrab が指定のコマ数に届かない）ので、ここで一定のコマ数（OUTPUT_FPS）に直す。
 // カーソルは録画に描かれていないので、マウスの記録から重ねる（cursor.mjs）。
-// 音声はまだ無い（段3で読み上げを入れる）。形をそろえるため、無音の音声を入れておく。
+// 読み上げは場面ごとの音声を場面の開始時刻に置いた1本の WAV にしてから入れる（narration.mjs の placeNarration）。
+// 字幕の区切りの時刻も同じ読み上げの結果から決まる（区切りごとに音声を作っているので、声と字幕がずれない）。
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { CURSOR_FILTER, RING_FILTER, cursorCommands } from './cursor.mjs'
-import { SUBTITLE_FONTS, SUBTITLE_LIMITS, buildCues, toAss, toSrt } from './subtitles.mjs'
+import { SUBTITLE_FONTS, toAss, toSrt } from './subtitles.mjs'
+import { checkManifest, placeNarration } from './narration.mjs'
+import { TTS_LANGS, readManifest, readNarrationFiles, ttsDir } from './tts.mjs'
+import { encodeWav, normalizePeak, parseWav, placeClips } from './wav.mjs'
 import { VM_DEFAULTS } from './vm_commands.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..', '..')
 export const OUTPUT_FPS = 30
-export const LANGS = ['ja', 'en']
+export const LANGS = TTS_LANGS
+// 読み上げの音量（いちばん大きいところの dBFS。仕様値）。言語ごとのエンジンの音量の違いをここでそろえる
+export const NARRATION_PEAK_DB = -1.5
 
 // カーソルとクリックの印の画像（HTML を Playwright で透過 PNG に描く）。hotspot は矢印の先の画素
 const CURSOR_SCALE = 1.5
@@ -46,9 +52,11 @@ export function parseComposeArgs(argv) {
 
 // ffmpeg の引数。ファイルは作業フォルダ（cwd）からの相対で渡す（フィルターの引数の中では、Windows のパスの
 // ドライブの「:」や「\」をエスケープしなければならず、間違えると黙って別のファイル名になる）
-export function composeFfmpegArgs({ takeFile, cursorPng, ringPng, commandsFile, assFile, initial, fps, durationMs, plainOut, subbedOut }) {
+export function composeFfmpegArgs({ takeFile, cursorPng, ringPng, commandsFile, assFile, audioFile, initial, fps, durationMs, plainOut, subbedOut }) {
     const seconds = (durationMs / 1000).toFixed(3)
     const filter = [
+        // 読み上げ（モノラル）を 48 kHz のステレオにそろえ、2本の出力へ分ける
+        '[3:a]aresample=48000,aformat=channel_layouts=stereo,asplit[aplain][asubbed]',
         // 一定のコマ数に直してから重ねる（カーソルが毎コマ動けるように）
         `[0:v]fps=${fps},sendcmd=f=${commandsFile}[base]`,
         `[base][2:v]${RING_FILTER}=x=-10000:y=-10000:format=yuv444:eval=frame[ringed]`,
@@ -64,10 +72,10 @@ export function composeFfmpegArgs({ takeFile, cursorPng, ringPng, commandsFile, 
         '-i', takeFile,
         '-framerate', String(fps), '-loop', '1', '-i', cursorPng,
         '-framerate', String(fps), '-loop', '1', '-i', ringPng,
-        '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
+        '-i', audioFile,
         '-filter_complex', filter,
-        '-map', '[plain]', '-map', '3:a', ...encode, plainOut,
-        '-map', '[subbed]', '-map', '3:a', ...encode, subbedOut,
+        '-map', '[plain]', '-map', '[aplain]', ...encode, plainOut,
+        '-map', '[subbed]', '-map', '[asubbed]', ...encode, subbedOut,
     ]
 }
 
@@ -133,12 +141,13 @@ function probeDurationMs(file) {
 
 async function main() {
     const options = parseComposeArgs(process.argv.slice(2))
-    const takeDir = path.join(repoRoot, 'build', 'video', 'takes', options.take)
+    const takeDir = path.join(repoRoot, 'build', 'video', 'takes', options.take, options.lang)
     const takeFile = path.join(takeDir, 'take.mkv')
-    if (!fs.existsSync(takeFile)) throw new Error(`撮影の出力がありません: ${takeDir}（先に intro_video_capture で撮ってください）`)
+    if (!fs.existsSync(takeFile)) throw new Error(`撮影の出力がありません: ${takeDir}（先に intro_video_capture -- --lang ${options.lang} で撮ってください）`)
     const { scenes } = JSON.parse(fs.readFileSync(path.join(takeDir, 'timeline.json'), 'utf8'))
     const { track } = JSON.parse(fs.readFileSync(path.join(takeDir, 'cursor.json'), 'utf8'))
-    const narration = JSON.parse(fs.readFileSync(path.join(here, 'narration', `${options.lang}.json`), 'utf8'))
+    const manifest = readManifest(options.lang)
+    checkManifest(manifest, { sceneIds: scenes.map((scene) => scene.id), ...readNarrationFiles(options.lang), lang: options.lang })
 
     const outDir = path.join(repoRoot, 'build', 'video', 'out', options.take, options.lang)
     const workDir = path.join(outDir, 'work')
@@ -147,7 +156,12 @@ async function main() {
     const base = `${options.take}.${options.lang}`
     const durationMs = probeDurationMs(takeFile)
 
-    const cues = buildCues(scenes, narration, { maxChars: SUBTITLE_LIMITS[options.lang] })
+    const { clips, cues } = placeNarration(scenes, manifest.scenes)
+    const audio = clips.length > 0
+        ? normalizePeak(placeClips(clips.map((clip) => ({ atMs: clip.atMs, wav: parseWav(fs.readFileSync(path.join(ttsDir(options.lang), clip.file))) })), durationMs), NARRATION_PEAK_DB)
+        // 読み上げの無いテイクは無音にする（形式は VOICEVOX の既定にそろえておく）
+        : { sampleRate: 24000, channels: 1, data: Buffer.alloc(Math.round(durationMs * 24) * 2) }
+    fs.writeFileSync(path.join(workDir, 'narration.wav'), encodeWav(audio))
     fs.writeFileSync(path.join(outDir, `${base}.srt`), toSrt(cues))
     fs.writeFileSync(path.join(workDir, 'subtitles.ass'), toAss(cues, { width: VM_DEFAULTS.width, height: VM_DEFAULTS.height, font: SUBTITLE_FONTS[options.lang] }))
     const { initial, commands } = cursorCommands(track, { fps: OUTPUT_FPS, durationMs, hotspot: CURSOR_HOTSPOT, ringSize: RING_SIZE })
@@ -161,7 +175,7 @@ async function main() {
         const plainOut = path.join(outDir, `${base}.mp4`)
         const subbedOut = path.join(outDir, `${base}.subbed.mp4`)
         execFileSync('ffmpeg', composeFfmpegArgs({
-            takeFile, cursorPng: 'cursor.png', ringPng: 'ring.png', commandsFile: 'cursor.cmd', assFile: 'subtitles.ass',
+            takeFile, cursorPng: 'cursor.png', ringPng: 'ring.png', commandsFile: 'cursor.cmd', assFile: 'subtitles.ass', audioFile: 'narration.wav',
             initial, fps: OUTPUT_FPS, durationMs, plainOut, subbedOut,
         }), { cwd: workDir, stdio: ['ignore', 'inherit', 'inherit'] })
 
