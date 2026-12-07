@@ -1,0 +1,228 @@
+// 撮影の指揮役（`npm run intro_video_capture -- --script <名前>`）。
+// 台本（scripts/<名前>.mjs）の1テイクを、VM の中で本物のマウスとキーボードで操作しながら、VM の中の ffmpeg で録画する。
+//   1. スナップショットを戻し（--snapshot none で戻さない）、撮影の日付（--date）を VM の時計に入れて起動する
+//   2. 入力係の応答を待つ。入力係が古ければ入れ替え、VM の中に ffmpeg を置き、テイクの前処理（映さない準備）を済ませる
+//   3. 録画を始め、場面を順に流して開始・終了の時刻を記録する（時刻はホストだけで測る）
+//   4. 録画を止めて VM から受け取り、build/video/takes/<名前>/ に take.mkv・timeline.json・cursor.json を置く
+//      （録画にはカーソルを描かない。cursor.json のマウスの記録から合成の段で重ねる。理由は guestRecordArgs）
+// VM とのファイルのやり取りはファイルの窓口（file_desk.mjs）で行う（guestcontrol は Hyper-V の上で使えなかった）。
+import fs from 'node:fs'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { chromium } from '@playwright/test'
+import { AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestRecordArgs } from './vm_commands.mjs'
+import { createVBox, powerOffVm, runWhenUnlocked, waitFor } from './vbox.mjs'
+import { connectAgent, createInput, waitForAgent } from './agent_client.mjs'
+import { alignToRecording, createTimeline, runScenes } from './timeline.mjs'
+import { startFileDesk } from './file_desk.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const repoRoot = path.resolve(here, '..', '..', '..')
+const GUEST_SCRIPTS = ['agent.ps1', 'boot.ps1', 'setup_user.ps1']
+const TAKE_FILE = 'take.mkv'
+// VM から届いたままの録画（コマの時刻が VM の中の時計の値）。0 起点に詰め直して TAKE_FILE にしたら消す
+const RAW_TAKE_FILE = 'take_raw.mkv'
+const CURSOR_FILE = 'cursor.json'
+
+export function parseCaptureArgs(argv) {
+    const options = { script: null, snapshot: undefined, date: null, keepRunning: false, gui: false }
+    for (let i = 0; i < argv.length; i++) {
+        const [key, inlineValue] = argv[i].split(/=(.*)/s, 2)
+        const value = () => inlineValue ?? argv[++i]
+        switch (key) {
+            case '--script': options.script = value(); break
+            case '--snapshot': options.snapshot = value(); break
+            case '--date': options.date = value(); break
+            case '--keep-running': options.keepRunning = true; break
+            // VM の窓を出す（既定は出さない。窓を出すと窓の大きさが VM の画面の大きさとして送られ、
+            // 仕様値の大きさの指示が効かなくなる。窓は様子を見たいときだけ）
+            case '--gui': options.gui = true; break
+            default: throw new Error(`知らない引数です: ${argv[i]}`)
+        }
+    }
+    if (!options.script || !/^[a-z0-9_]+$/.test(options.script)) throw new Error('--script <名前>（scripts/ の下のファイル名。英小文字・数字・_）を指定してください')
+    return options
+}
+
+// VM へ渡す ffmpeg（ホストにあるもの）。環境変数 INTRO_VIDEO_FFMPEG_DIR → PATH の ffmpeg の順に探す。
+// DLL を分けた版でも動くように、同じフォルダの DLL も一緒に渡す
+function findFfmpegFiles() {
+    let dir = process.env.INTRO_VIDEO_FFMPEG_DIR
+    if (!dir) {
+        let found = ''
+        try {
+            found = execFileSync('where.exe', ['ffmpeg'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/)[0].trim()
+        } catch {
+            // 見つからなければ下で止める
+        }
+        if (!found) throw new Error('ffmpeg が見つかりません。PATH に通すか、環境変数 INTRO_VIDEO_FFMPEG_DIR にフォルダを指定してください')
+        dir = path.dirname(found)
+    }
+    const names = fs.readdirSync(dir).filter((name) => /^ffmpeg\.exe$|\.dll$/i.test(name))
+    if (!names.some((name) => /^ffmpeg\.exe$/i.test(name))) throw new Error(`ffmpeg.exe がありません: ${dir}`)
+    return {
+        files: names.map((name) => ({ name, file: path.join(dir, name), size: fs.statSync(path.join(dir, name)).size })),
+        // ホストでも同じ版で録画を読み直す（コマの時刻を読む・0 起点に詰め直す）
+        ffmpeg: path.join(dir, 'ffmpeg.exe'),
+        ffprobe: fs.existsSync(path.join(dir, 'ffprobe.exe')) ? path.join(dir, 'ffprobe.exe') : 'ffprobe',
+    }
+}
+
+// 入力係が古ければ、ファイルの窓口から入れ替えて応答を待ち直す（スナップショットの入力係は作ったときの版のまま）
+async function ensureCurrentAgent(cfg, desk, agent, info) {
+    if ((info.version ?? 1) >= AGENT_VERSION) return { agent, info }
+    console.log(`入力係が古い（版 ${info.version ?? 1}）ので、版 ${AGENT_VERSION} に入れ替えます`)
+    const files = GUEST_SCRIPTS.map((name) => {
+        desk.offer(name, path.join(here, 'vm', name))
+        return { name, url: desk.guestUrl(cfg.natGateway, 'get', name) }
+    })
+    await agent.request('start_process', {
+        file: 'powershell.exe',
+        args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', encodePowerShell(agentUpdateScript(cfg, files))],
+    })
+    agent.close()
+    return waitFor(async () => {
+        const next = await connectAgent({ port: cfg.agentHostPort, timeoutMs: 5000 })
+        try {
+            const res = await next.request('ping', {}, { timeoutMs: 10000 })
+            if ((res.version ?? 1) >= AGENT_VERSION) return { agent: next, info: res }
+        } catch {
+            // 入れ替えの途中（古い入力係が止まる前後）は応答しないことがある
+        }
+        next.close()
+        return null
+    }, { timeoutMs: 120000, intervalMs: 2000, what: `入力係（版 ${AGENT_VERSION}）の応答` })
+}
+
+async function connectBrowser(cfg) {
+    const browser = await waitFor(() => chromium.connectOverCDP(`http://127.0.0.1:${cfg.cdpHostPort}`),
+        { timeoutMs: 60000, intervalMs: 1000, what: 'VM の Edge（リモートデバッグ）への接続' })
+    const page = await waitFor(() => browser.contexts()[0]?.pages()[0], { timeoutMs: 30000, intervalMs: 500, what: 'Edge のタブ' })
+    return { browser, page }
+}
+
+async function main() {
+    const options = parseCaptureArgs(process.argv.slice(2))
+    const cfg = VM_DEFAULTS
+    const { take } = await import(pathToFileURL(path.join(here, 'scripts', `${options.script}.mjs`)).href)
+    const snapshotName = options.snapshot === undefined ? take.snapshot : options.snapshot
+    const outDir = path.join(repoRoot, 'build', 'video', 'takes', take.id)
+    fs.rmSync(outDir, { recursive: true, force: true })
+    fs.mkdirSync(outDir, { recursive: true })
+    const { files: ffmpegFiles, ffmpeg, ffprobe } = findFfmpegFiles()
+
+    const vbox = createVBox()
+    if (snapshotName !== 'none') {
+        await powerOffVm(vbox, cfg.name)
+        await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'restore', snapshotName])
+    }
+    if (vbox.state(cfg.name) !== 'running') {
+        const offset = biosTimeOffsetMs(options.date ?? take.date ?? null, Date.now())
+        if (offset !== null) await runWhenUnlocked(vbox, ['modifyvm', cfg.name, `--bios-system-time-offset=${offset}`])
+        await runWhenUnlocked(vbox, ['startvm', cfg.name, `--type=${options.gui ? 'gui' : 'headless'}`])
+    }
+
+    const desk = await startFileDesk({ port: cfg.fileDeskPort })
+    let agent = null
+    let browser = null
+    try {
+        const first = await waitForAgent({ port: cfg.agentHostPort })
+        const current = await ensureCurrentAgent(cfg, desk, first.agent, first.info)
+        agent = current.agent
+        if (current.info.screen.width !== cfg.width || current.info.screen.height !== cfg.height) {
+            // 画面の大きさの指示を受けるのは VM の中の VBoxTray で、サインインから数分遅れて起動する。
+            // それまでの指示は効かないので、大きさが変わるまで指示を送り直しながら待つ
+            let lastHintAt = 0
+            await waitFor(async () => {
+                if (Date.now() - lastHintAt >= 15000) {
+                    vbox.run(['controlvm', cfg.name, 'setvideomodehint', String(cfg.width), String(cfg.height), '32'], { quiet: lastHintAt !== 0 })
+                    lastHintAt = Date.now()
+                }
+                const res = await agent.request('ping')
+                return res.screen.width === cfg.width && res.screen.height === cfg.height
+            }, { timeoutMs: 480000, intervalMs: 2000, what: `画面が ${cfg.width}x${cfg.height} になること` })
+        }
+
+        // VM の中に ffmpeg を置く（同じ大きさのファイルがあれば入力係が落とさない）
+        for (const f of ffmpegFiles) desk.offer(f.name, f.file)
+        const fetched = await agent.request('fetch', {
+            subdir: 'ffmpeg',
+            files: ffmpegFiles.map((f) => ({ name: f.name, size: f.size, url: desk.guestUrl(cfg.natGateway, 'get', f.name) })),
+        }, { timeoutMs: 600000 })
+        if (fetched.fetched > 0) console.log(`VM に ffmpeg を置きました（${fetched.fetched} ファイル）`)
+
+        const ctx = {
+            agent,
+            page: null,
+            input: createInput(agent, { getPage: () => ctx.page }),
+            async connectBrowser() {
+                ({ browser, page: ctx.page } = await connectBrowser(cfg))
+                return { browser, page: ctx.page }
+            },
+        }
+        if (take.prepare) await take.prepare(ctx)
+
+        const guestTake = `${cfg.guestDir}\\${TAKE_FILE}`
+        const guestProgress = `${cfg.guestDir}\\take_progress.txt`
+        const rawFile = path.join(outDir, RAW_TAKE_FILE)
+        desk.accept(RAW_TAKE_FILE, rawFile)
+        const timeline = createTimeline()
+        const started = await agent.request('record_start', {
+            exe: `${cfg.guestDir}\\ffmpeg\\ffmpeg.exe`,
+            args: guestRecordArgs(cfg, { output: guestTake, progress: guestProgress }),
+            output: guestTake,
+            progress: guestProgress,
+        })
+        // 入力係が録り始めに気づいてから時計を動かす（最初のコマとの差は後で alignToRecording がそろえる）
+        timeline.start()
+        let stopped
+        try {
+            await runScenes(take.scenes, ctx, timeline)
+        } finally {
+            stopped = await agent.request('record_stop', {
+                output: guestTake,
+                progress: guestProgress,
+                upload: desk.guestUrl(cfg.natGateway, 'put', RAW_TAKE_FILE),
+            }, { timeoutMs: 600000 })
+            console.log(`録画: ${stopped.frames} コマ（取りこぼし ${stopped.dropped}）、${stopped.bytes} バイト、ffmpeg の終了コード ${stopped.exitCode}`)
+        }
+        // 届いた録画のコマの時刻は VM の中の壁時計の値（-copyts）。最初のコマの時刻を読み、0 起点に詰め直す。
+        // start_time は秒の小数（6 桁）で、1970 年からの秒だと Number の桁に収まる
+        const firstFrameUs = Math.round(Number(execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'format=start_time',
+            '-of', 'default=nw=1:nk=1', rawFile], { encoding: 'utf8' }).trim()) * 1e6)
+        execFileSync(ffmpeg, ['-v', 'error', '-y', '-i', rawFile, '-c', 'copy', path.join(outDir, TAKE_FILE)])
+        const aligned = alignToRecording({
+            firstFrameUs,
+            startedUs: started.startedUs,
+            scenes: timeline.toJSON().scenes,
+            track: stopped.track ?? [],
+        })
+        console.log(`録り始めに気づくまでの遅れ: ${aligned.offsetMs} ms（タイムラインとマウスの記録をこの分そろえました）`)
+        fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ take: take.id, scenes: aligned.scenes }, null, 2))
+        // 録画にはカーソルを描かないので、合成の段で重ねるためのマウスの記録を残す（t は録画の最初のコマからの ms）
+        fs.writeFileSync(path.join(outDir, CURSOR_FILE), JSON.stringify({ take: take.id, track: aligned.track }, null, 2))
+        // そろえられなかったときに調べられるよう、届いたままの録画はそろえ終わってから消す
+        fs.rmSync(rawFile)
+    } finally {
+        agent?.close()
+        if (browser) await browser.close().catch(() => {})
+        await desk.close()
+    }
+    if (!fs.existsSync(path.join(outDir, TAKE_FILE))) throw new Error(`録画のファイルが届きませんでした: ${outDir}`)
+    console.log(`撮影しました: ${outDir}（${TAKE_FILE}・timeline.json・${CURSOR_FILE}）`)
+    if (!options.keepRunning) await powerOffVm(vbox, cfg.name)
+}
+
+function isDirectRun() {
+    if (!process.argv[1]) return false
+    const a = path.resolve(process.argv[1])
+    const b = fileURLToPath(import.meta.url)
+    return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
+if (isDirectRun()) {
+    main().catch((e) => {
+        console.error(e.message)
+        process.exit(1)
+    })
+}

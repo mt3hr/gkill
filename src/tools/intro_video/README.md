@@ -1,0 +1,145 @@
+# intro_video — 導入動画の撮影パイプライン
+
+gkill の導入動画（セットアップ編・できること編・AI 連携編。日本語と英語）を、台本から自動で撮り直すための道具。
+撮影はすべて VirtualBox の VM の中で行い、VM の Edge と Windows を**本物のマウスとキーボード**で操作して、
+VM の中の ffmpeg で録画する。
+`npm test` には入れない（VM と VirtualBox が要るため）。純粋関数のテストだけが `test_tools` に入る
+（`src/tools/__tests__/intro_video.test.mjs`）。動画・音声・VM の作業ファイルは `build/video/` に出す（追跡しない）。
+
+いまは段1（VM の土台と試し撮り）まで。字幕と合成・読み上げ・3本の台本は後の段で足す。
+
+## ファイル
+
+| ファイル | 中身 |
+|---|---|
+| `create_vm.mjs` | `npm run intro_video_vm -- <サブコマンド>`。VM を作る（`create`）・入力係と設定を入れる（`setup`）・スナップショットを取る（`snapshot`）・画面を保存する（`screenshot`） |
+| `capture_vm.mjs` | `npm run intro_video_capture -- --script <名前>`。スナップショットを戻して起動し、台本の1テイクを録画して `build/video/takes/<名前>/` に `take.mkv`・`timeline.json`・`cursor.json` を置く |
+| `vm_commands.mjs` | VM の既定値（`VM_DEFAULTS`）・入力係の版（`AGENT_VERSION`）・VBoxManage と VM の中の ffmpeg の引数・入力係を入れ替える PowerShell の組み立て（純粋関数） |
+| `vbox.mjs` | VBoxManage を呼ぶ薄い層・条件が真になるまで待つ `waitFor`・VM の停止と電源断 |
+| `file_desk.mjs` | ファイルの窓口。VM が NAT のゲートウェイ越しに HTTP で、入力係と ffmpeg を取りに来て、録画を置いていく |
+| `agent_client.mjs` | 入力係への TCP の口（応答が無ければ時間切れで止める）と、台本から使う入力の道具（`input.click(locator)` など） |
+| `motion.mjs` | マウスの軌跡・要素の箱から画面座標への換算（純粋関数） |
+| `timeline.mjs` | 場面の開始・終了時刻の記録・場面を順に流す `runScenes`・録画の最初のコマにそろえる `alignToRecording` |
+| `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り） |
+| `vm/agent.ps1` | VM の中の入力係。サインインのたびに起動し、ホストから 1行1件の JSON を受けてマウス・キーボード・UI Automation・録画（ffmpeg）を扱う |
+| `vm/boot.ps1` | VM の起動のたびに SYSTEM で流れる管理者の設定（ファイアウォール・CDP の中継・自動サインイン・入力係のタスク・通知や更新の停止・Edge のポリシー） |
+| `vm/setup_user.ps1` | 撮影用の利用者の設定（マウスポインターの大きさ・拡大率 100%・通知とおすすめ・アニメーション） |
+
+`vm/*.ps1` は Windows PowerShell 5.1 で読ませるので、BOM 付きの UTF-8 で保存する（BOM が無いと日本語のコメントを
+ANSI として読み、まれに構文が壊れる）。
+
+## 仕組み
+
+```
+ホスト                                       VM（Windows 11 評価版・日本語）
+capture_vm.mjs ──CDP（127.0.0.1:47012）──→ portproxy :9223 → Edge のリモートデバッグ 127.0.0.1:9222
+   │                                          要素の位置と状態を取る（クリックは CDP で送らない）
+   ├──TCP（127.0.0.1:47011）──────────────→ agent.ps1（SendInput・UI Automation・Edge の描画領域の矩形・
+   │                                          録画の ffmpeg の開始と停止・録画中のマウスの記録）
+   └─ file_desk.mjs（127.0.0.1:47013）←HTTP── 10.0.2.2:47013（入力係と ffmpeg を取りに来る・録画を置く）
+VBoxManage ── スナップショット・起動・電源断
+```
+
+- 要素をクリックするときは、Playwright で要素の箱（CSS px）を取り、入力係から Edge の描画領域の画面上の矩形を取って
+  画面座標に換算し、本物のマウス入力（SendInput）で動かして押す。ホバーなどの反応が利用者の操作と同じに録れる
+- 録画は VM の中の ffmpeg（gdigrab）で、可逆の `take.mkv` に録る。圧縮は合成の段でやり直す。VirtualBox の録画は、
+  ホストが描くカーソルを映さず、Hyper-V の上では画面の更新も届かなかったので使わない
+- **録画にはカーソルを描かない。** gdigrab は Windows 11 のカーソルを細い線のかけらに崩して描き、カーソルを別に
+  受け取れる ddagrab は 3D の無い VM で起動しなかった。入力係が録画中のマウスの位置・押下・文字入力の始まりを
+  `cursor.json` に記録し、合成の段でカーソルを重ねる（大きさやクリックの印も選べる）
+- 待つのは条件（要素が現れる・入力係が応答する）。場面の長さだけは `holdMs`（後の段で音声の長さ）まで延ばす。
+  入力係への問い合わせには時間切れがある（VM の中の Windows が固まると応答は二度と来ないので、待ち続けない）
+- 場面の時刻はホストで測る。VM の壁時計は撮影の日付（`--date`）に合わせて BIOS の時計をずらしてあるので、時刻としては使わない。
+  ただし録画のコマの時刻と入力係のマウスの記録は、どちらも VM の中の同じ壁時計なので、ホストが最初のコマの時刻を
+  読んで差を取り、`timeline.json` と `cursor.json` を「録画の最初のコマ = 0 ms」にそろえる（`alignToRecording`）。
+  入力係が録り始めに気づくのはエンコーダーの遅れの分（試し撮りで 0.5 秒前後）だけ遅いので、その分をずらす
+- 入力係は版（`AGENT_VERSION`）を持つ。スナップショットの入力係が古ければ、撮影の前にファイルの窓口から入れ替える
+  （古い入力係の `start_process` で入れ替えの PowerShell を流す）。`agent.ps1` の命令を変えたら版を上げる
+- ffmpeg はホストの PATH にあるもの（または環境変数 `INTRO_VIDEO_FFMPEG_DIR` のフォルダ）を、DLL ごと VM に渡す。
+  VM の中で初めて起動したときは、録り始めるまで数十秒かかることがある（置いたばかりの DLL の検査とみられる）
+- 入力係と CDP の口は、ホスト側は `127.0.0.1` だけで受け（NAT のポート転送）、VM の中は NAT のゲートウェイ
+  `10.0.2.2` からの接続だけを通す
+- 管理者の設定は `boot.ps1`（SYSTEM の起動時タスク）に置く。`guestcontrol` で流す手続きは UAC で権限を落とされるため。
+  起動時タスクは無人インストールの後処理（`--post-install-command`）が登録する
+- 無人インストールの応答ファイルは、VirtualBox 付属のひな形を `customizeUnattendedTemplate`（`vm_commands.mjs`）で書き換えて
+  `--script-template` で渡す。ひな形どおりだと後処理（Guest Additions と起動時タスク）を初回サインインで流すが、
+  Windows 11 の新しい版ではこれが流れず、利用者も管理者グループに入らなかった。後処理は specialize の段（SYSTEM）へ移し、
+  管理者への追加は `boot.ps1` が起動のたびに確かめる
+
+## VM の用意
+
+利用者にお願いする作業（Claude が行えないもの・大きなダウンロード）:
+
+1. VirtualBox 7.2 以降を入れる
+2. Windows 11 Enterprise の評価版 ISO（日本語・64 bit）を Microsoft Evaluation Center から入手する
+3. （3本目の段で）動画用の Claude アカウントで、VM の Claude Desktop にサインインする
+4. 撮影の間だけ、ホストの Windows のハイパーバイザーを止める（下の「Hyper-V の上では撮れない」）
+
+### Hyper-V の上では撮れない
+
+WSL2・メモリ整合性・VBS（仮想化ベースのセキュリティ）のどれかが有効な PC では Windows のハイパーバイザーが動き、
+VirtualBox はその上で動く（`VBox.log` に `Attempting fall back to NEM: VT-x is not available` と出る）。この形では
+VM が起動の途中・サインインの後・ファイルを渡している途中などで固まり（VM の時計が止まり CPU が1つ張り付く）、
+VM の中でコマンドを流す `guestcontrol` も「starting」のまま始まらなかった。撮影の間だけ次の3つを止めて再起動する
+（どれもセキュリティや WSL2 に関わる設定なので、利用者が自分で切り替え、撮り終えたら戻す）:
+
+- 管理者の PowerShell で `bcdedit /set hypervisorlaunchtype off`（戻すときは `auto`）
+- Windows セキュリティ > デバイス セキュリティ > コア分離 > メモリ整合性 をオフ
+- VBS: `HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard` の `EnableVirtualizationBasedSecurity` を 0（戻すときは 1）。
+  bcdedit とメモリ整合性を切っても、これが 1 のままだとハイパーバイザーが立ち上がった
+
+止まったかは `VBox.log` に `HM: Using VT-x` と出るか、PowerShell の `(Get-CimInstance Win32_ComputerSystem).HypervisorPresent`
+が `False` かで確かめる。あわせて、ホストの空きメモリが VM に渡す量（`VM_DEFAULTS.memoryMb`）より十分あることも確かめる
+（足りないとホストがページングを続け、VM の時計が遅れてディスクのタイムアウトが起きた）。
+
+そのあとの流れ:
+
+```powershell
+npm run intro_video_vm -- create --iso <ISO のパス>
+```
+
+無人インストールが終わってデスクトップが出たら:
+
+```powershell
+npm run intro_video_vm -- setup
+```
+
+入力係の応答と画面の大きさ（`VM_DEFAULTS` の仕様値）を確かめたら、何も入れていない状態を `clean` として取る:
+
+```powershell
+npm run intro_video_vm -- snapshot clean
+```
+
+試し撮り（Edge の試しのページで、ボタンを押して文字を打つ）:
+
+```powershell
+npm run intro_video_capture -- --script smoke
+```
+
+PowerShell から npm を呼ぶと、`--` の後ろの引数が npm に食われて届かないことがある。そのときは
+`node src/tools/intro_video/capture_vm.mjs --script smoke` を直接流す。VM は窓を出さずに起動する（`--gui` で窓を出す。
+窓を出すと窓の大きさが VM の画面の大きさとして送られ、画面が仕様値の大きさにならない）。
+
+- 撮影用の利用者は `gkill-demo`。パスワードは `create` が作って `build/video/vm/guest_password.local.txt` に置く
+  （使い捨ての VM の中だけで使う。自動サインインのため VM の中のレジストリにも入る）
+- VM の名前・メモリ・ポートは `vm_commands.mjs` の `VM_DEFAULTS`
+- スナップショット: `clean`（何も入れていない）・`sample_ready`（サンプルデータを展開済み）・`claude_ready`（Claude Desktop にサインイン済み）。
+  英語の撮影は、言語パックを足して表示言語を切り替えたスナップショットを別に取る（後の段）
+
+## 段1で確かめたこと
+
+- 後処理を specialize の段へ移した応答ファイルで、Guest Additions と起動時タスクが入る
+- コンピューター名を利用者名と同じにすると、管理者グループへの追加と入力係のタスクの登録が名前の解決で失敗した
+  （`VM_DEFAULTS.hostname` を別にし、`boot.ps1` は利用者を SID・「コンピューター名\利用者名」で渡す）
+- 画面の大きさの指示を受ける VBoxTray はサインインから数分遅れて起動するので、`capture_vm.mjs` は大きさが変わるまで指示を送り直す
+- 試し撮りで、録画（可逆・yuv444p）の文字はにじまない。マウスがボタンに入った記録の時刻と、録画でボタンの色が変わった
+  コマの時刻の差は1コマ以内
+- 電源ボタン（ACPI）では VM が止まらなかった。撮影はスナップショットへ戻すので電源断で止める
+
+## 確かめていないこと
+
+- gdigrab の実際のコマの数は VM の設定値の 1920x1080 で1秒あたり 20 コマ台だった（指定は 30）。動きの速い場面で目立つかは段4以降の
+  本番の台本で見る。カーソルは合成で重ねるので、カーソルの動きは指定のコマ数でなめらかに描ける
+- `setup`（`create_vm.mjs`）は今も `guestcontrol` で入力係を置く。Hyper-V の上では使えなかったが、ハイパーバイザーを
+  止めた状態ではまだ流していない。使えなければファイルの窓口へ置き換える
+- Edge のポリシーを置くと設定メニューに「組織が管理」と出る。映る場面ができたら見直す

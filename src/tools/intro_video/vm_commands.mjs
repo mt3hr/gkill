@@ -1,0 +1,250 @@
+// 導入動画の撮影に使う VirtualBox の VM の設定と、VBoxManage に渡す引数を組み立てる。
+// ここは純粋関数だけを置く（VBoxManage を実際に呼ぶのは vbox.mjs）。
+// src/tools/__tests__/intro_video.test.mjs が引数の形を固定する。
+import path from 'node:path'
+
+// VM の既定値。値は撮影の要件（1080p・30fps）と VirtualBox の NAT の仕様値から決めた
+export const VM_DEFAULTS = Object.freeze({
+    name: 'gkill_intro_video',
+    // OS 種別は ID を書かず、`VBoxManage list ostypes` の説明文から引く（findOsTypeId）
+    osTypeDescription: 'Windows 11 (64-bit)',
+    // メモリは Windows 11 の最小要件（4 GB、仕様値）に留める。ホストのメモリに余裕が無いまま 8 GB を渡したら、ホストが
+    // ページングを続けて VM の時計が分単位で遅れ、ディスクのタイムアウトや再起動の固まりが起きた
+    memoryMb: 4096,
+    // CPU は 4。Hyper-V の上（WSL2 のある PC）で 2 にしたら、起動の最初（EFI の PciHostBridgeDxe の直後）で止まることが続いた
+    cpus: 4,
+    vramMb: 128,
+    diskMb: 65536,
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    guestUser: 'gkill-demo',
+    // コンピューター名は利用者名と別にする。同じだと名前の解決がコンピューターの方へ行き、
+    // 応答ファイルのグループ指定も Add-LocalGroupMember も利用者を見つけられなかった
+    hostname: 'gkill-video-vm.localdomain',
+    // 日本語版の ISO を土台にする。英語の撮影は言語パックを足したスナップショットで行う
+    locale: 'ja_JP',
+    country: 'JP',
+    // 入力係（agent.ps1）。ホスト側は 127.0.0.1 だけで受ける
+    agentHostPort: 47011,
+    agentGuestPort: 47011,
+    // Edge のリモートデバッグ。Edge は VM の中のループバックでしか受けないので、
+    // VM の中で portproxy が cdpGuestPort → 127.0.0.1:edgeDebugPort へ中継する
+    cdpHostPort: 47012,
+    cdpGuestPort: 9223,
+    edgeDebugPort: 9222,
+    // ファイルの窓口（file_desk.mjs）。ホストの 127.0.0.1 で受け、VM からは NAT のゲートウェイ越しに使う
+    // （NAT のゲートウェイへの接続はホストのループバックへ届く。ポート転送は要らない）
+    fileDeskPort: 47013,
+    // VM の中の置き場（boot.ps1・agent.ps1・Edge のプロファイル）
+    guestDir: 'C:\\gkill_intro_video',
+    // NAT のゲートウェイ。VM の中のファイアウォールはここからの接続だけを通す（VirtualBox の NAT の仕様値）
+    natGateway: '10.0.2.2',
+})
+
+// VBoxManage の場所。VirtualBox のインストーラーが設定する環境変数 → 既定の場所 → 見つからなければ null
+export function findVBoxManage(env = process.env, exists = () => false, platform = process.platform) {
+    const exe = platform === 'win32' ? 'VBoxManage.exe' : 'VBoxManage'
+    const candidates = []
+    for (const key of ['VBOX_MSI_INSTALL_PATH', 'VBOX_INSTALL_PATH']) {
+        if (env[key]) candidates.push(path.join(env[key], exe))
+    }
+    if (platform === 'win32') {
+        candidates.push(path.join(env.ProgramFiles || 'C:\\Program Files', 'Oracle', 'VirtualBox', exe))
+    } else {
+        candidates.push('/usr/bin/VBoxManage', '/usr/local/bin/VBoxManage')
+    }
+    return candidates.find((candidate) => exists(candidate)) ?? null
+}
+
+// `VBoxManage list ostypes` の出力から、説明文が一致する ID を返す。形は版で違う:
+//   7.0 まで: 「ID:」と「Description:」の2行の組が空行で区切られて並ぶ
+//   7.1 から: 「ID / Description: <ID> -- <説明文>」の1行
+export function findOsTypeId(listing, description) {
+    let id = null
+    for (const line of String(listing).split(/\r?\n/)) {
+        const combined = /^ID \/ Description:\s*(\S+)\s+--\s+(.*)$/.exec(line.trim())
+        if (combined) {
+            if (combined[2].trim() === description) return combined[1]
+            continue
+        }
+        const match = /^(ID|Description):\s*(.*)$/.exec(line.trim())
+        if (!match) continue
+        if (match[1] === 'ID') id = match[2].trim()
+        else if (match[2].trim() === description && id !== null) return id
+    }
+    return null
+}
+
+// VM を作って設定する VBoxManage の引数の列（unattended install の前まで）。
+// diskPath は VM のフォルダ（createvm の後でないと決まらない）に置くので、呼ぶ側が渡す
+export function createVmCommands(cfg, { diskPath }) {
+    const vm = cfg.name
+    return [
+        ['modifyvm', vm,
+            `--memory=${cfg.memoryMb}`, `--cpus=${cfg.cpus}`, '--ioapic=on',
+            '--firmware=efi', '--tpm-type=2.0',
+            '--graphicscontroller=vboxsvga', `--vram=${cfg.vramMb}`,
+            '--mouse=usbtablet', '--usb-xhci=on',
+            '--nic1=nat',
+            `--natpf1=agent,tcp,127.0.0.1,${cfg.agentHostPort},,${cfg.agentGuestPort}`,
+            `--natpf1=cdp,tcp,127.0.0.1,${cfg.cdpHostPort},,${cfg.cdpGuestPort}`,
+            // ホストのクリップボードとファイルを VM へ流さない（ホストの個人情報が映らないように）
+            '--clipboard-mode=disabled', '--drag-and-drop=disabled',
+            '--audio-enabled=off',
+            // 録画は VM の中の ffmpeg で行う（guestRecordArgs）。VirtualBox の録画は使わない
+            '--recording=off',
+        ],
+        // Windows のセットアップはセキュアブート対応を求めるので、Microsoft の鍵を入れておく
+        ['modifynvram', vm, 'inituefivarstore'],
+        ['modifynvram', vm, 'enrollmssignatures'],
+        ['modifynvram', vm, 'enrollorclpk'],
+        // VM の時計をホストに合わせない（撮影の日付を固定するため）
+        ['setextradata', vm, 'VBoxInternal/Devices/VMMDev/0/Config/GetHostTimeDisabled', '1'],
+        ['setextradata', vm, 'GUI/LastGuestSizeHint', `${cfg.width},${cfg.height}`],
+        // VM の窓の大きさに合わせて画面の大きさを変えない（撮影は width x height の仕様値に固定する）
+        ['setextradata', vm, 'GUI/AutoresizeGuest', 'false'],
+        // ホストの I/O キャッシュを使う。切ったままだと、Hyper-V の上で動く VirtualBox（WSL2 が入った PC）では
+        // ディスクの入出力が詰まって AHCI のポートがリセットされ、Windows のセットアップが黙って止まった。
+        // --hostiocache は「=」の形だと「Too few parameters」で弾かれるので、値を別の引数で渡す
+        ['storagectl', vm, '--name=SATA', '--add=sata', '--controller=IntelAhci', '--portcount=2', '--hostiocache', 'on'],
+        ['createmedium', 'disk', `--filename=${diskPath}`, `--size=${cfg.diskMb}`, '--format=VDI'],
+        ['storageattach', vm, '--storagectl=SATA', '--port=0', '--device=0', '--type=hdd', `--medium=${diskPath}`],
+    ]
+}
+
+// unattended install が SYSTEM で最後に流すコマンド。置き場を作って利用者に書けるようにし、
+// 起動のたびに boot.ps1（管理者の設定。後から guestcontrol で置く）を SYSTEM で流すタスクを登録する。
+// guestcontrol の手続きは UAC で権限を落とされるので、管理者の設定はこのタスクに任せる
+export function postInstallCommand(cfg) {
+    const dir = cfg.guestDir
+    return [
+        `mkdir ${dir}`,
+        // S-1-5-32-545 = BUILTIN\Users（表示名は言語で変わるので SID で書く）
+        `icacls ${dir} /grant *S-1-5-32-545:(OI)(CI)M`,
+        `schtasks /create /f /tn gkill_intro_video_boot /sc onstart /ru SYSTEM /rl HIGHEST /tr "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ${dir}\\boot.ps1"`,
+    ].join(' & ')
+}
+
+// VirtualBox 付属の応答ファイルのひな形（UnattendedTemplates/win_nt6_unattended.xml）を撮影用に書き換える。
+// ひな形は後処理（VBOXPOST.CMD: Guest Additions の導入と --post-install-command）を初回サインインの
+// FirstLogonCommands で流すが、Windows 11 の新しい版ではこれが流れず、利用者も管理者グループに入らないことがあった。
+// 後処理は specialize の段（SYSTEM・サインインの前）の RunSynchronous へ移す。管理者への追加は boot.ps1 が毎回確かめる。
+// 補助の ISO のドライブ文字は DVD の台数で変わるので、VBOXPOST.CMD のある文字を探して流す。
+// 目印が見つからない（VirtualBox の版でひな形が変わった）ときは黙って進めずに投げる
+export function customizeUnattendedTemplate(xml) {
+    const eol = xml.includes('\r\n') ? '\r\n' : '\n'
+    const firstLogonPost = /[ \t]*<SynchronousCommand wcm:action="add">(?:(?!<\/SynchronousCommand>)[\s\S])*?VBOXPOST\.CMD(?:(?!<\/SynchronousCommand>)[\s\S])*?<\/SynchronousCommand>\r?\n/g
+    const matches = xml.match(firstLogonPost) ?? []
+    if (matches.length !== 1) throw new Error(`ひな形の FirstLogonCommands に VBOXPOST.CMD の行が1つではありません（${matches.length} 個）`)
+    let out = xml.replace(firstLogonPost, '')
+
+    const specialize = out.indexOf('<settings pass="specialize">')
+    const deployment = specialize < 0 ? -1 : out.indexOf('<component name="Microsoft-Windows-Deployment"', specialize)
+    const specializeEnd = specialize < 0 ? -1 : out.indexOf('</settings>', specialize)
+    const componentEnd = deployment < 0 ? -1 : out.indexOf('</component>', deployment)
+    if (deployment < 0 || componentEnd < 0 || componentEnd > specializeEnd) {
+        throw new Error('ひな形の specialize の段に Microsoft-Windows-Deployment の component が見つかりません')
+    }
+    const indent = '            '
+    const block = [
+        `${indent}<RunSynchronous>`,
+        `${indent}    <RunSynchronousCommand wcm:action="add">`,
+        `${indent}        <Order>1</Order>`,
+        `${indent}        <Description>VirtualBox post guest install steps (SYSTEM, gkill intro video)</Description>`,
+        `${indent}        <Path>cmd.exe /c for %d in (D E F G H I J) do @if exist %d:\\VBOXPOST.CMD %d:\\VBOXPOST.CMD --vista-or-newer</Path>`,
+        `${indent}    </RunSynchronousCommand>`,
+        `${indent}</RunSynchronous>`,
+        '',
+    ].join(eol)
+    const lineStart = out.lastIndexOf('\n', componentEnd) + 1
+    return out.slice(0, lineStart) + block + out.slice(lineStart)
+}
+
+export function unattendedArgs(cfg, { iso, passwordFile, imageIndex = null, scriptTemplate = null }) {
+    const args = ['unattended', 'install', cfg.name,
+        `--iso=${iso}`,
+        `--user=${cfg.guestUser}`,
+        `--password-file=${passwordFile}`,
+        `--full-user-name=${cfg.guestUser}`,
+        `--hostname=${cfg.hostname}`,
+        `--locale=${cfg.locale}`,
+        `--country=${cfg.country}`,
+        '--install-additions',
+        `--post-install-command=${postInstallCommand(cfg)}`,
+        '--start-vm=gui',
+    ]
+    if (imageIndex !== null) args.push(`--image-index=${imageIndex}`)
+    if (scriptTemplate !== null) args.push(`--script-template=${scriptTemplate}`)
+    return args
+}
+
+// 入力係（vm/agent.ps1）の版。ping の version がこれより古ければ、撮影の前にファイルの窓口から入れ替える。
+// agent.ps1 の命令を足したり変えたりしたら、agent.ps1 の ping の version と一緒に上げる
+export const AGENT_VERSION = 7
+
+// VM の中で録る ffmpeg の引数。VirtualBox の録画は、ホストが描くマウスカーソルを映さず、Hyper-V の上では
+// 画面の更新も届かなかった（最初の1コマのまま）。gdigrab で VM の中の画面を取る。
+// カーソルは描かない（gdigrab は Windows 11 のカーソルを細い線のかけらに崩して描き、カーソルを別に受け取れる ddagrab は
+// 3D の無い VM で起動しなかった）。入力係が録画中のマウスの位置と押下を記録し（record_stop の track）、合成の段で重ねる。
+// 文字をにじませないよう可逆（-qp 0）で色を間引かずに（yuv444p）録り、圧縮は後の合成でやり直す。
+// 途中で止まっても読める mkv に書く。録り始めは入力係が -progress のファイルの frame= で確かめる。
+// コマの時刻は gdigrab が付けた VM の中の壁時計の値のまま残す（-copyts）。入力係のマウスの記録も同じ時計で測るので、
+// ホストが最初のコマの時刻を読んで両方を 0 起点にそろえる（timeline.mjs の alignToRecording）
+export function guestRecordArgs(cfg, { output, progress }) {
+    return ['-hide_banner', '-loglevel', 'error',
+        '-f', 'gdigrab', '-framerate', String(cfg.fps), '-draw_mouse', '0', '-i', 'desktop',
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '0', '-pix_fmt', 'yuv444p',
+        '-copyts', '-stats_period', '0.05', '-progress', progress, '-y', output]
+}
+
+// 入力係を入れ替える PowerShell。古い入力係の start_process で流す。スナップショットに入っている入力係は
+// 撮り直しのたびに作ったときの版へ戻り、guestcontrol（VM の中でコマンドを流す VirtualBox の仕組み）は
+// Hyper-V の上で使えなかったため、ファイルの窓口から取り直す。
+// files の URL から置き場へ落とし、走っている入力係を止めて、サインイン時のタスクから起動し直す
+export function agentUpdateScript(cfg, files) {
+    for (const { name, url } of files) {
+        if (/['\r\n]/.test(name + url)) throw new Error(`入力係の入れ替えに渡せない文字があります: ${name}`)
+    }
+    return [
+        "$ErrorActionPreference = 'Stop'",
+        `$dir = '${cfg.guestDir}'`,
+        '$wc = New-Object System.Net.WebClient',
+        '$wc.Proxy = $null',
+        ...files.map(({ name, url }) => `$wc.DownloadFile('${url}', (Join-Path $dir '${name}'))`),
+        "Get-CimInstance Win32_Process -Filter \"Name = 'powershell.exe'\" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*agent.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }",
+        "Start-ScheduledTask -TaskName 'gkill_intro_video_agent'",
+    ].join('\n')
+}
+
+// powershell.exe -EncodedCommand に渡す形（UTF-16LE の base64。引用符の入れ子を避ける）
+export function encodePowerShell(script) {
+    return Buffer.from(script, 'utf16le').toString('base64')
+}
+
+// guestcontrol の共通の前置き（利用者とパスワードのファイル）
+export function guestAuthArgs(cfg, passwordFile) {
+    return [`--username=${cfg.guestUser}`, `--passwordfile=${passwordFile}`]
+}
+
+// VM の BIOS の時計を target に合わせるためのずれ（ms）。VM が止まっている間に modifyvm で渡す。
+// target が null なら合わせない（null を返す）
+export function biosTimeOffsetMs(target, nowMs) {
+    if (target === null || target === undefined) return null
+    const targetMs = Date.parse(target)
+    if (Number.isNaN(targetMs)) throw new Error(`日付として読めません: ${target}`)
+    return targetMs - nowMs
+}
+
+// showvminfo --machinereadable の出力（key="value" の行）を読む
+export function parseMachineReadable(text) {
+    const out = {}
+    for (const line of String(text).split(/\r?\n/)) {
+        const match = /^"?([^"=]+)"?=(.*)$/.exec(line)
+        if (!match) continue
+        let value = match[2]
+        if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1)
+        out[match[1]] = value
+    }
+    return out
+}

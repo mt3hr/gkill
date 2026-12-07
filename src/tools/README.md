@@ -36,6 +36,8 @@ gkill プロジェクト用のユーティリティスクリプト。
 | `package_release.mjs` | `release/` の zip 化（`binaries`）とサンプルデータの zip（`sample_data`）。7za を使う。作る名前は `verify_release_artifacts.mjs` の一覧と同じ（テストが突き合わせる）。`npm run release` / `prepare_gkill_sample_data` の実体 |
 | `setup_gkill_develop_env.mjs` | `npm run setup_gkill_develop_env` の実体。Ubuntu / WSL に p7zip-full・default-jdk・rsrc を入れ、Android SDK / NDK の環境変数が無ければ警告する |
 | `codeql.mjs` | `npm run codeql` の実体。CI と同じ設定で CodeQL をローカル実行し、ベースラインに無い指摘が出たら失敗する。CodeQL CLI が無ければスキップして正常終了する |
+| `intro_video/` | 導入動画の撮影パイプライン（`npm run intro_video_vm` / `intro_video_capture`）。VirtualBox の VM の中で Edge と Windows を本物のマウスとキーボードで操作して録画する。`npm test` には入れない。詳細は [intro_video/README.md](intro_video/README.md) |
+| `__tests__/intro_video.test.mjs` | 上の純粋関数（VM の設定と VBoxManage の引数・マウスの軌跡と座標の換算・場面の時刻）のテスト |
 
 ## リリースゲート（run_test_suite.mjs / attestation.mjs / verify_release_gate.mjs）
 

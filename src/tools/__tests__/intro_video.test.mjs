@@ -1,0 +1,295 @@
+// 導入動画の撮影パイプライン（src/tools/intro_video/）の純粋関数のテスト。
+// VM・VBoxManage・入力係は使わない（それらは段ごとに実機で確かめる）。
+import { describe, expect, test } from 'vitest'
+import {
+    AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, createVmCommands, customizeUnattendedTemplate,
+    encodePowerShell, findOsTypeId, findVBoxManage, guestAuthArgs, guestRecordArgs, parseMachineReadable, postInstallCommand,
+    unattendedArgs,
+} from '../intro_video/vm_commands.mjs'
+import { parseDeskPath } from '../intro_video/file_desk.mjs'
+import { easeInOut, elementCenterOnScreen, mousePath, rectCenter } from '../intro_video/motion.mjs'
+import { alignToRecording, createTimeline, runScenes } from '../intro_video/timeline.mjs'
+import { parseArgs } from '../intro_video/create_vm.mjs'
+import { parseCaptureArgs } from '../intro_video/capture_vm.mjs'
+
+describe('vm_commands', () => {
+    test('VBoxManage は環境変数 → 既定の場所の順に探し、無ければ null', () => {
+        const exists = (p) => p === 'D:\\vbox\\VBoxManage.exe' || p === 'C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe'
+        expect(findVBoxManage({ VBOX_MSI_INSTALL_PATH: 'D:\\vbox\\' }, exists, 'win32')).toBe('D:\\vbox\\VBoxManage.exe')
+        expect(findVBoxManage({ ProgramFiles: 'C:\\Program Files' }, exists, 'win32')).toBe('C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe')
+        expect(findVBoxManage({}, () => false, 'win32')).toBeNull()
+    })
+
+    test('OS 種別の ID は list ostypes の説明文から引く（前後の別の OS に引きずられない）', () => {
+        const listing = [
+            'ID:          WinA_64', 'Description: Windows A (64-bit)', 'Family ID:   Windows', '',
+            'ID:          WinB_64', 'Description: Windows 11 (64-bit)', 'Family ID:   Windows', '',
+            'ID:          WinC_64', 'Description: Windows C (64-bit)', '',
+        ].join('\r\n')
+        expect(findOsTypeId(listing, VM_DEFAULTS.osTypeDescription)).toBe('WinB_64')
+        expect(findOsTypeId(listing, 'Windows Z (64-bit)')).toBeNull()
+        // 7.1 からの1行の形（説明文が前方一致するだけの別の OS は選ばない）
+        const combined = [
+            'ID / Description: WinA_64 -- Windows A (64-bit)', 'Family:           Windows (Microsoft Windows)', '',
+            'ID / Description: WinB_64 -- Windows 11 (64-bit)', 'Family:           Windows (Microsoft Windows)', '',
+            'ID / Description: WinB_arm64 -- Windows 11 on ARM (64-bit)', '',
+        ].join('\r\n')
+        expect(findOsTypeId(combined, VM_DEFAULTS.osTypeDescription)).toBe('WinB_64')
+        expect(findOsTypeId(combined, 'Windows Z (64-bit)')).toBeNull()
+    })
+
+    test('VM の設定: 入力係と CDP はホストの 127.0.0.1 だけで受け、クリップボードとファイルは流さない', () => {
+        const commands = createVmCommands(VM_DEFAULTS, { diskPath: 'D:\\vms\\gkill_intro_video.vdi' })
+        const modify = commands.find((args) => args[0] === 'modifyvm')
+        expect(modify).toContain('--natpf1=agent,tcp,127.0.0.1,47011,,47011')
+        expect(modify).toContain('--natpf1=cdp,tcp,127.0.0.1,47012,,9223')
+        expect(modify).toContain('--clipboard-mode=disabled')
+        expect(modify).toContain('--drag-and-drop=disabled')
+        // 録画は VM の中の ffmpeg で行う（VirtualBox の録画は使わない）
+        expect(modify).toContain('--recording=off')
+        expect(modify.some((arg) => arg.startsWith('--recording-'))).toBe(false)
+        expect(commands).toContainEqual(['setextradata', 'gkill_intro_video', 'VBoxInternal/Devices/VMMDev/0/Config/GetHostTimeDisabled', '1'])
+        // ディスクは作ってからつなぐ
+        const created = commands.findIndex((args) => args[0] === 'createmedium')
+        const attached = commands.findIndex((args) => args[0] === 'storageattach')
+        expect(created).toBeGreaterThanOrEqual(0)
+        expect(attached).toBeGreaterThan(created)
+        expect(commands[attached]).toContain('--medium=D:\\vms\\gkill_intro_video.vdi')
+        // ホストの I/O キャッシュを使う（値は「=」で付けず別の引数で渡す）
+        const controller = commands.find((args) => args[0] === 'storagectl')
+        expect(controller.slice(-2)).toEqual(['--hostiocache', 'on'])
+    })
+
+    test('VM の中の録画: カーソルは描かずに取り、可逆で mkv に書き、録り始めを -progress で確かめられる', () => {
+        const args = guestRecordArgs(VM_DEFAULTS, { output: 'C:\\v\\take.mkv', progress: 'C:\\v\\progress.txt' })
+        // カーソルは入力係の記録から合成の段で重ねる（gdigrab が描くカーソルは崩れる）
+        expect(args.slice(args.indexOf('-f'), args.indexOf('-i') + 2)).toEqual(['-f', 'gdigrab', '-framerate', '30', '-draw_mouse', '0', '-i', 'desktop'])
+        expect(args).toContain('-qp')
+        expect(args[args.indexOf('-qp') + 1]).toBe('0')
+        expect(args[args.indexOf('-progress') + 1]).toBe('C:\\v\\progress.txt')
+        expect(args.at(-1)).toBe('C:\\v\\take.mkv')
+        // 止めるときに標準入力へ q を送るので、標準入力を閉じる指定は付けない
+        expect(args).not.toContain('-nostdin')
+    })
+
+    test('入力係の入れ替え: 窓口から落として古い入力係だけを止め、タスクから起動し直す', () => {
+        const script = agentUpdateScript(VM_DEFAULTS, [{ name: 'agent.ps1', url: 'http://10.0.2.2:47013/abc/get/agent.ps1' }])
+        const lines = script.split('\n')
+        const download = lines.findIndex((line) => line.includes("DownloadFile('http://10.0.2.2:47013/abc/get/agent.ps1'"))
+        const stop = lines.findIndex((line) => line.includes('Stop-Process'))
+        const restart = lines.findIndex((line) => line.includes("Start-ScheduledTask -TaskName 'gkill_intro_video_agent'"))
+        expect(download).toBeGreaterThanOrEqual(0)
+        expect(stop).toBeGreaterThan(download)
+        expect(restart).toBeGreaterThan(stop)
+        // 入れ替えを流している自分（同じく powershell.exe）は止めない
+        expect(lines[stop]).toContain('$_.ProcessId -ne $PID')
+        expect(() => agentUpdateScript(VM_DEFAULTS, [{ name: "a'.ps1", url: 'http://x/' }])).toThrow()
+        expect(Buffer.from(encodePowerShell('Write-Output 1'), 'base64').toString('utf16le')).toBe('Write-Output 1')
+        expect(AGENT_VERSION).toBeGreaterThanOrEqual(2)
+    })
+
+    test('ファイルの窓口: 合言葉と登録名の形だけを通し、パスを組み立てさせない', () => {
+        expect(parseDeskPath('/tok/get/agent.ps1', 'tok')).toEqual({ kind: 'get', name: 'agent.ps1' })
+        expect(parseDeskPath('/tok/put/take.mkv', 'tok')).toEqual({ kind: 'put', name: 'take.mkv' })
+        expect(parseDeskPath('/other/get/agent.ps1', 'tok')).toBeNull()
+        expect(parseDeskPath('/tok/del/agent.ps1', 'tok')).toBeNull()
+        expect(parseDeskPath('/tok/get/..%5Cboot.ps1', 'tok')).toBeNull()
+        expect(parseDeskPath('/tok/get/%2E%2E', 'tok')).toBeNull()
+        expect(parseDeskPath('/tok/get/a/b', 'tok')).toBeNull()
+        expect(parseDeskPath('/tok/get/%E0%A4%A', 'tok')).toBeNull()
+    })
+
+    test('無人インストール: パスワードはファイルで渡し、後処理で boot.ps1 を SYSTEM で流すタスクを登録する', () => {
+        const args = unattendedArgs(VM_DEFAULTS, { iso: 'D:\\iso\\win.iso', passwordFile: 'D:\\pw.txt' })
+        expect(args.slice(0, 3)).toEqual(['unattended', 'install', 'gkill_intro_video'])
+        expect(args).toContain('--password-file=D:\\pw.txt')
+        expect(args.some((arg) => arg.startsWith('--password='))).toBe(false)
+        expect(args).toContain('--install-additions')
+        expect(args).toContain('--locale=ja_JP')
+        expect(args.some((arg) => arg.startsWith('--image-index'))).toBe(false)
+        expect(unattendedArgs(VM_DEFAULTS, { iso: 'x', passwordFile: 'y', imageIndex: 3 })).toContain('--image-index=3')
+        const post = postInstallCommand(VM_DEFAULTS)
+        expect(post).toContain('icacls C:\\gkill_intro_video /grant *S-1-5-32-545:(OI)(CI)M')
+        expect(post).toContain('/ru SYSTEM')
+        expect(post).toContain('-File C:\\gkill_intro_video\\boot.ps1')
+        expect(guestAuthArgs(VM_DEFAULTS, 'D:\\pw.txt')).toEqual(['--username=gkill-demo', '--passwordfile=D:\\pw.txt'])
+    })
+
+    test('応答ファイルのひな形: 後処理を初回サインインから specialize の段（SYSTEM）へ移す。目印が無ければ投げる', () => {
+        // VirtualBox 付属のひな形（win_nt6_unattended.xml）の骨組みだけを写した合成のひな形
+        const template = [
+            '<unattend xmlns:wcm="x">',
+            '    <settings pass="specialize">',
+            '        <component name="Microsoft-Windows-Shell-Setup"></component>',
+            '        <component name="Microsoft-Windows-Deployment"',
+            '            versionScope="nonSxS">',
+            '            <RunAsynchronous></RunAsynchronous>',
+            '        </component>',
+            '    </settings>',
+            '    <settings pass="oobeSystem">',
+            '            <FirstLogonCommands>',
+            '                <SynchronousCommand wcm:action="add">',
+            '                    <CommandLine>reg.exe add "HKLM\\X"</CommandLine>',
+            '                </SynchronousCommand>',
+            '                <SynchronousCommand wcm:action="add">',
+            '                    <CommandLine>cmd.exe /c @@VBOX_INSERT_AUXILIARY_INSTALL_DIR@@VBOXPOST.CMD --vista-or-newer</CommandLine>',
+            '                </SynchronousCommand>',
+            '            </FirstLogonCommands>',
+            '    </settings>',
+            '</unattend>',
+            '',
+        ].join('\r\n')
+        const out = customizeUnattendedTemplate(template)
+        const firstLogon = out.slice(out.indexOf('<FirstLogonCommands>'), out.indexOf('</FirstLogonCommands>'))
+        expect(firstLogon).not.toContain('VBOXPOST')
+        expect(firstLogon).toContain('reg.exe add')
+        const specialize = out.slice(out.indexOf('pass="specialize"'), out.indexOf('pass="oobeSystem"'))
+        expect(specialize).toContain('<RunSynchronous>')
+        expect(specialize).toContain('do @if exist %d:\\VBOXPOST.CMD %d:\\VBOXPOST.CMD --vista-or-newer</Path>')
+        // RunSynchronous は Deployment の component の中（閉じタグの前）に入る
+        expect(specialize.indexOf('<RunSynchronous>')).toBeGreaterThan(specialize.indexOf('Microsoft-Windows-Deployment'))
+        expect(specialize.indexOf('</RunSynchronous>')).toBeLessThan(specialize.lastIndexOf('</component>'))
+        // 足した行もひな形と同じ CRLF で区切る（LF だけの行を混ぜない）
+        expect(out.split('\r\n').every((line) => !line.includes('\n'))).toBe(true)
+        expect(() => customizeUnattendedTemplate(template.replace('VBOXPOST', 'OTHER'))).toThrow('VBOXPOST.CMD')
+        expect(() => customizeUnattendedTemplate(template.replace('Microsoft-Windows-Deployment', 'Other'))).toThrow('Deployment')
+        expect(unattendedArgs(VM_DEFAULTS, { iso: 'x', passwordFile: 'y', scriptTemplate: 'D:\\t.xml' })).toContain('--script-template=D:\\t.xml')
+    })
+
+    test('撮影の日付は BIOS の時計のずれ（ms）にする。null なら合わせない・読めない日付は投げる', () => {
+        const now = Date.parse('2024-01-01T00:00:00Z')
+        expect(biosTimeOffsetMs('2024-01-02T00:00:00Z', now)).toBe(86400000)
+        expect(biosTimeOffsetMs(null, now)).toBeNull()
+        expect(() => biosTimeOffsetMs('きのう', now)).toThrow('日付として読めません')
+    })
+
+    test('showvminfo --machinereadable の行を読む（引用符付きのキーと値）', () => {
+        const parsed = parseMachineReadable('name="gkill_intro_video"\r\nVMState="poweroff"\r\nmemory=8192\r\n"CfgFile"="D:\\vms\\a.vbox"')
+        expect(parsed).toEqual({ name: 'gkill_intro_video', VMState: 'poweroff', memory: '8192', CfgFile: 'D:\\vms\\a.vbox' })
+    })
+})
+
+describe('motion', () => {
+    test('ease は始めと終わりが 0 と 1 で、途中は単調に増える', () => {
+        expect(easeInOut(0)).toBe(0)
+        expect(easeInOut(1)).toBe(1)
+        let previous = 0
+        for (let i = 1; i <= 20; i++) {
+            const value = easeInOut(i / 20)
+            expect(value).toBeGreaterThanOrEqual(previous)
+            previous = value
+        }
+    })
+
+    test('マウスの軌跡は目的地で終わり、時間は距離に比例して上限・下限で切る', () => {
+        const long = mousePath({ x: 0, y: 0 }, { x: 1800, y: 900 })
+        expect(long.points.at(-1)).toEqual([1800, 900])
+        expect(long.durationMs).toBe(1200)
+        const short = mousePath({ x: 100, y: 100 }, { x: 110, y: 100 })
+        expect(short.durationMs).toBe(250)
+        expect(short.points).toHaveLength(25)
+        expect(mousePath({ x: 5, y: 5 }, { x: 5, y: 5 }).points).toEqual([[5, 5]])
+    })
+
+    test('要素の中心を画面座標にする（描画領域の位置と devicePixelRatio）。大きさ 0・領域の外は投げる', () => {
+        const viewport = { left: 0, top: 120, right: 1920, bottom: 1040 }
+        expect(elementCenterOnScreen({ x: 100, y: 50, width: 200, height: 40 }, viewport)).toEqual({ x: 200, y: 190 })
+        expect(elementCenterOnScreen({ x: 100, y: 50, width: 200, height: 40 }, viewport, 1.5)).toEqual({ x: 300, y: 225 })
+        expect(() => elementCenterOnScreen(null, viewport)).toThrow('大きさが 0')
+        expect(() => elementCenterOnScreen({ x: 0, y: 0, width: 0, height: 10 }, viewport)).toThrow('大きさが 0')
+        expect(() => elementCenterOnScreen({ x: 0, y: 2000, width: 10, height: 10 }, viewport)).toThrow('描画領域の外')
+        expect(rectCenter({ left: 10, top: 20, right: 31, bottom: 40 })).toEqual({ x: 21, y: 30 })
+    })
+})
+
+describe('timeline', () => {
+    test('録画にそろえる: 場面は録り始めに気づくまでの遅れの分ずらし、マウスの記録は最初のコマからの ms にする', () => {
+        // 時刻の値はテスト用の合成値
+        const aligned = alignToRecording({
+            firstFrameUs: 100000000,
+            startedUs: 100500000,
+            scenes: [{ id: 'a', startMs: 0, endMs: 1000 }],
+            track: [{ kind: 'move', x: 1, y: 2, us: 101200000 }, { kind: 'click', button: 'left', count: 1, us: 101900400 }],
+        })
+        expect(aligned.offsetMs).toBe(500)
+        expect(aligned.scenes).toEqual([{ id: 'a', startMs: 500, endMs: 1500 }])
+        expect(aligned.track).toEqual([{ t: 1200, kind: 'move', x: 1, y: 2 }, { t: 1900, kind: 'click', button: 'left', count: 1 }])
+        // 録画の最初のコマより前のカーソルの位置は、最後の位置だけを 0 に寄せる
+        const early = alignToRecording({
+            firstFrameUs: 100000000,
+            startedUs: 100400000,
+            scenes: [],
+            track: [{ kind: 'move', x: 1, y: 1, us: 60000000 }, { kind: 'move', x: 5, y: 6, us: 90000000 }, { kind: 'move', x: 7, y: 8, us: 100100000 }],
+        })
+        expect(early.track).toEqual([{ t: 0, kind: 'move', x: 5, y: 6 }, { t: 100, kind: 'move', x: 7, y: 8 }])
+        // 時計が食い違う（差が負・大きすぎる）ときは黙ってずらさない
+        expect(() => alignToRecording({ firstFrameUs: 100500000, startedUs: 100000000, scenes: [], track: [] })).toThrow()
+        expect(() => alignToRecording({ firstFrameUs: 0, startedUs: 100000000, scenes: [], track: [] })).toThrow()
+    })
+
+    function fakeClock() {
+        let t = 1000
+        return { now: () => t, advance: (ms) => { t += ms } }
+    }
+
+    test('場面の時刻は start() からの経過で記録する', () => {
+        const clock = fakeClock()
+        const timeline = createTimeline(clock.now)
+        timeline.start()
+        clock.advance(500)
+        timeline.begin('a')
+        clock.advance(1500)
+        timeline.end()
+        timeline.begin('b')
+        clock.advance(250)
+        timeline.end()
+        expect(timeline.toJSON()).toEqual({ scenes: [{ id: 'a', startMs: 500, endMs: 2000 }, { id: 'b', startMs: 2000, endMs: 2250 }] })
+    })
+
+    test('始める前・終わる前の次の場面・重複した ID・終わっていない書き出しは投げる', () => {
+        const timeline = createTimeline(fakeClock().now)
+        expect(() => timeline.begin('a')).toThrow('start()')
+        timeline.start()
+        timeline.begin('a')
+        expect(() => timeline.begin('b')).toThrow('終わっていません')
+        expect(() => timeline.toJSON()).toThrow('終わっていません')
+        timeline.end()
+        expect(() => timeline.begin('a')).toThrow('重複')
+        expect(() => timeline.end()).toThrow('始まっている場面がありません')
+    })
+
+    test('runScenes は操作が早く終わった場面を holdMs まで延ばし、遅い場面はそのまま', async () => {
+        const clock = fakeClock()
+        const timeline = createTimeline(clock.now)
+        const slept = []
+        const sleep = async (ms) => { slept.push(ms); clock.advance(ms) }
+        timeline.start()
+        await runScenes([
+            { id: 'fast', holdMs: 1000, act: async () => clock.advance(300) },
+            { id: 'slow', holdMs: 1000, act: async () => clock.advance(1800) },
+        ], {}, timeline, { now: clock.now, sleep })
+        expect(slept).toEqual([700])
+        expect(timeline.toJSON().scenes).toEqual([{ id: 'fast', startMs: 0, endMs: 1000 }, { id: 'slow', startMs: 1000, endMs: 2800 }])
+    })
+})
+
+describe('引数', () => {
+    test('create_vm: サブコマンド・--iso・--image-index（= 区切りと空白区切り）', () => {
+        expect(parseArgs(['create', '--iso', 'D:\\iso\\win.iso'])).toMatchObject({ command: 'create', iso: 'D:\\iso\\win.iso', imageIndex: null })
+        expect(parseArgs(['create', '--iso=D:\\a.iso', '--image-index=2'])).toMatchObject({ iso: 'D:\\a.iso', imageIndex: 2 })
+        expect(parseArgs(['snapshot', 'clean']).positional).toEqual(['clean'])
+        expect(() => parseArgs(['create', '--isoo', 'x'])).toThrow('知らない引数')
+        expect(() => parseArgs(['create', '--image-index', 'x'])).toThrow('整数')
+    })
+
+    test('capture_vm: --script は必須で英小文字・数字・_ だけ（パスを渡せない）', () => {
+        expect(parseCaptureArgs(['--script', 'smoke', '--snapshot=none', '--keep-running'])).toMatchObject({ script: 'smoke', snapshot: 'none', keepRunning: true })
+        // 既定は VM の窓を出さない（窓の大きさが画面の大きさの指示を上書きするため）。--gui のときだけ出す
+        expect(parseCaptureArgs(['--script', 'smoke']).gui).toBe(false)
+        expect(parseCaptureArgs(['--script', 'smoke', '--gui']).gui).toBe(true)
+        expect(parseCaptureArgs(['--script=smoke', '--date', '2024-01-01T10:00:00+09:00']).date).toBe('2024-01-01T10:00:00+09:00')
+        expect(() => parseCaptureArgs([])).toThrow('--script')
+        expect(() => parseCaptureArgs(['--script', '../x'])).toThrow('--script')
+        expect(() => parseCaptureArgs(['--script', 'smoke', '--fps', '60'])).toThrow('知らない引数')
+    })
+})
