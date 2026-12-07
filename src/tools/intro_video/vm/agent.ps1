@@ -38,6 +38,20 @@ public static class GkillInput {
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+    [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr hdc, int x, int y);
+
+    // 画面の1点の色（r, g, b）。UI Automation から見えない窓が出たかを、窓の色で確かめるのに使う
+    public static int[] Pixel(int x, int y) {
+        IntPtr dc = GetDC(IntPtr.Zero);
+        try {
+            uint c = GetPixel(dc, x, y);
+            return new int[] { (int)(c & 0xFF), (int)((c >> 8) & 0xFF), (int)((c >> 16) & 0xFF) };
+        } finally {
+            ReleaseDC(IntPtr.Zero, dc);
+        }
+    }
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr lParam);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr lParam);
@@ -191,24 +205,87 @@ function ConvertTo-ArgumentString($list) {
     return (@($list) | ForEach-Object { $s = [string]$_; if ($s -match '[\s"]') { '"' + ($s -replace '"', '\"') + '"' } else { $s } }) -join ' '
 }
 
-function Find-Uia($req) {
+# 最上位の窓を名前で探す。window は名前の完全一致、windowMatch は正規表現（Edge の窓の名前はページの題名で変わる）
+function Find-UiaWindow($req) {
     $ae = [System.Windows.Automation.AutomationElement]
-    $scope = $ae::RootElement
     if ($req.window) {
         $windowCondition = New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, [string]$req.window)
-        $scope = $ae::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $windowCondition)
-        if ($null -eq $scope) { throw "window not found: $($req.window)" }
+        $found = $ae::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $windowCondition)
+        if ($null -eq $found) { throw "window not found: $($req.window)" }
+        return $found
     }
-    $condition = New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, [string]$req.name)
+    if ($req.windowMatch) {
+        foreach ($element in $ae::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+            if ($element.Current.Name -match [string]$req.windowMatch) { return $element }
+        }
+        throw "window not found: /$($req.windowMatch)/"
+    }
+    return $null
+}
+
+# 台本を書くときの下調べ用。最上位の窓（window / windowMatch を渡せばその窓の中）の要素を、名前・種類・位置で並べる。
+# 名前の無い要素は数が多いので省く。数は max（既定 300）で切る
+function Get-UiaList($req) {
+    $ae = [System.Windows.Automation.AutomationElement]
+    $scope = Find-UiaWindow $req
+    $treeScope = [System.Windows.Automation.TreeScope]::Descendants
+    if ($null -eq $scope) {
+        $scope = $ae::RootElement
+        $treeScope = [System.Windows.Automation.TreeScope]::Children
+    }
+    $max = if ($req.max) { [int]$req.max } else { 300 }
+    $items = New-Object System.Collections.ArrayList
+    foreach ($element in $scope.FindAll($treeScope, [System.Windows.Automation.Condition]::TrueCondition)) {
+        $c = $element.Current
+        if ([string]::IsNullOrEmpty($c.Name)) { continue }
+        $r = $c.BoundingRectangle
+        $box = if ($r.IsEmpty) { $null } else { @([int]$r.Left, [int]$r.Top, [int]$r.Right, [int]$r.Bottom) }
+        # メソッドの引数の中に -replace 'a', 'b' を書くと、カンマが引数の区切りとして読まれる。先に変数へ取り出す
+        $type = $c.ControlType.ProgrammaticName -replace '^ControlType\.', ''
+        $item = @{ name = $c.Name; type = $type; box = $box }
+        [void]$items.Add($item)
+        if ($items.Count -ge $max) { break }
+    }
+    return @{ items = @($items) }
+}
+
+# 要素を探して画面の箱を返す。name は名前の完全一致、nameMatch は正規表現。controlType で種類も絞れる
+function Find-Uia($req) {
+    $ae = [System.Windows.Automation.AutomationElement]
+    $scope = Find-UiaWindow $req
+    if ($null -eq $scope) { $scope = $ae::RootElement }
+    $condition = [System.Windows.Automation.Condition]::TrueCondition
+    if ($req.name) { $condition = New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, [string]$req.name) }
     if ($req.controlType) {
         $typeCondition = New-Object System.Windows.Automation.PropertyCondition($ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::($req.controlType))
         $condition = New-Object System.Windows.Automation.AndCondition($condition, $typeCondition)
     }
-    $element = $scope.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-    if ($null -eq $element) { throw "element not found: $($req.name)" }
+    $label = if ($req.name) { [string]$req.name } else { "/$($req.nameMatch)/" }
+    $element = $null
+    if ($req.nameMatch) {
+        foreach ($candidate in $scope.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+            if ($candidate.Current.Name -match [string]$req.nameMatch) { $element = $candidate; break }
+        }
+    } else {
+        $element = $scope.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    if ($null -eq $element) { throw "element not found: $label" }
     $r = $element.Current.BoundingRectangle
-    if ($r.IsEmpty) { throw "element has no bounds: $($req.name)" }
+    if ($r.IsEmpty) { throw "element has no bounds: $label" }
     return @{ left = [int]$r.Left; top = [int]$r.Top; right = [int]$r.Right; bottom = [int]$r.Bottom }
+}
+
+# 既定のブラウザで URL を開く操作（インストーラーの「gkill を開く」・バッチの start など）も、
+# 撮影用のプロファイル（リモートデバッグ付きで起動中の Edge）で開かせる。
+# Edge は既定のプロファイルではリモートデバッグを受け付けず（ポリシーの UserDataDir で既定を差し替えても同じ）、
+# 既定のプロファイルで開くと台本から見えない別の Edge になる。利用者の関連付けのコマンドにだけ手を入れる。
+# このキーは起動から数分のうちに消される（Edge の更新の処理とみられる）ので、台本が URL を開かせる直前にも書き直す（edge_url_handler）
+function Set-EdgeUrlHandler {
+    $edgeExe = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+    $profileDir = Join-Path $dir 'edge_profile'
+    $handler = 'HKCU:\SOFTWARE\Classes\MSEdgeHTM\shell\open\command'
+    New-Item -Force -Path $handler | Out-Null
+    Set-Item -Path $handler -Value ('"' + $edgeExe + '" --user-data-dir="' + $profileDir + '" --single-argument %1')
 }
 
 function Invoke-Op($req) {
@@ -216,7 +293,7 @@ function Invoke-Op($req) {
         'ping' {
             $size = [GkillInput]::ScreenSize()
             # version はホストの AGENT_VERSION（vm_commands.mjs）と揃える。古ければホストが入れ替える
-            return @{ version = 7; pid = $PID; user = $env:USERNAME; screen = @{ width = $size[0]; height = $size[1] } }
+            return @{ version = 11; pid = $PID; user = $env:USERNAME; screen = @{ width = $size[0]; height = $size[1] } }
         }
         'cursor' { $p = [GkillInput]::Cursor(); return @{ x = $p[0]; y = $p[1] } }
         'path' {
@@ -261,15 +338,36 @@ function Invoke-Op($req) {
         }
         'start_edge' {
             $edgeExe = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+            $profileDir = Join-Path $dir 'edge_profile'
+            Set-EdgeUrlHandler
             $edgeArgs = @(
                 "--remote-debugging-port=$($config.edgeDebugPort)",
-                "--user-data-dir=`"$(Join-Path $dir 'edge_profile')`"",
+                "--user-data-dir=`"$profileDir`"",
                 '--no-first-run', '--no-default-browser-check', '--start-maximized'
             )
             if ($req.url) { $edgeArgs += [string]$req.url }
-            $process = Start-Process -FilePath $edgeExe -ArgumentList $edgeArgs -PassThru
-            return @{ pid = $process.Id }
+            # 入力係は管理者の権限で動いている。そのまま起動すると Edge も昇格したまま動き（--do-not-de-elevate が付く）、
+            # ダウンロードの「ファイルを開く」「フォルダーを開く」が何もしなくなる。
+            # エクスプローラーに VBScript を開かせて、ふつうの権限で起動する
+            $commandLine = '"' + $edgeExe + '" ' + ($edgeArgs -join ' ')
+            $launcher = Join-Path $dir 'start_edge.vbs'
+            $quote = [char]34
+            [System.IO.File]::WriteAllText($launcher, 'CreateObject("WScript.Shell").Run ' + $quote + ($commandLine -replace '"', '""') + $quote + ', 1, False', [System.Text.Encoding]::Unicode)
+            Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $launcher + '"')
+            $deadline = [DateTime]::UtcNow.AddSeconds(60)
+            $ready = $false
+            while (-not $ready -and [DateTime]::UtcNow -lt $deadline) {
+                try {
+                    Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 -Uri "http://127.0.0.1:$($config.edgeDebugPort)/json/version" | Out-Null
+                    $ready = $true
+                } catch {
+                    [System.Threading.Thread]::Sleep(500)
+                }
+            }
+            if (-not $ready) { throw 'Edge のリモートデバッグが 60 秒たっても応答しません' }
+            return @{}
         }
+        'edge_url_handler' { Set-EdgeUrlHandler; return @{} }
         'start_process' {
             $startArgs = @{ FilePath = [string]$req.file; PassThru = $true }
             if ($req.args) { $startArgs.ArgumentList = @($req.args) }
@@ -342,6 +440,8 @@ function Invoke-Op($req) {
             return @{ exitCode = $recorder.ExitCode; bytes = (Get-Item $output).Length; frames = $frames; dropped = $dropped; track = $track }
         }
         'uia_find' { return Find-Uia $req }
+        'uia_list' { return Get-UiaList $req }
+        'pixel' { $c = [GkillInput]::Pixel([int]$req.x, [int]$req.y); return @{ r = $c[0]; g = $c[1]; b = $c[2] } }
         'foreground' { return @{ title = [GkillInput]::ForegroundTitle() } }
         default { throw "unknown op: $($req.op)" }
     }

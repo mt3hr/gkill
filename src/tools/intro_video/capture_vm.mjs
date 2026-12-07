@@ -115,6 +115,11 @@ async function connectBrowser(cfg) {
     const browser = await waitFor(() => chromium.connectOverCDP(`http://127.0.0.1:${cfg.cdpHostPort}`),
         { timeoutMs: 60000, intervalMs: 1000, what: 'VM の Edge（リモートデバッグ）への接続' })
     const page = await waitFor(() => browser.contexts()[0]?.pages()[0], { timeoutMs: 30000, intervalMs: 500, what: 'Edge のタブ' })
+    // Playwright はつないだときにダウンロードを横取りする（名前を GUID にして自分の一時フォルダーへ落とし、
+    // Edge の画面には「ダウンロード エラー」と出る）。台本はふつうのダウンロードを映すので、Edge の既定の動きへ戻す
+    const session = await browser.newBrowserCDPSession()
+    await session.send('Browser.setDownloadBehavior', { behavior: 'default' })
+    await session.detach()
     return { browser, page }
 }
 
@@ -172,12 +177,16 @@ async function main() {
         }, { timeoutMs: 600000 })
         if (fetched.fetched > 0) console.log(`VM に ffmpeg を置きました（${fetched.fetched} ファイル）`)
 
+        // 台本へ渡す道具。page は入力（input）が要素の位置を画面の座標へ直すときに使うタブで、台本が開いているタブ・窓に合わせて差し替える
         const ctx = {
             agent,
+            lang: options.lang,
+            browser: null,
             page: null,
             input: createInput(agent, { getPage: () => ctx.page }),
             async connectBrowser() {
                 ({ browser, page: ctx.page } = await connectBrowser(cfg))
+                ctx.browser = browser
                 return { browser, page: ctx.page }
             },
         }

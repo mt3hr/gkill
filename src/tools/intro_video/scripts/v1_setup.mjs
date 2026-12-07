@@ -1,0 +1,262 @@
+// 1本目（セットアップ編）の本編。clean の VM で、GitHub のリリースからインストーラーを落として入れ、
+// 初めて開き、アプリ（PWA）として入れ、サンプルデータを開くまでを、本物のマウスとキーボードで操作する。
+// つかみ（sample_ready で撮る集計の画面）は別のテイクにする。
+//
+// 要素の掴み方:
+//   - Web のページ（GitHub・gkill）は Playwright の要素（CDP）
+//   - Edge の枠・エクスプローラー・インストーラーは UI Automation の名前（言語ごとの文言は LABELS）
+//   - SmartScreen・添付ファイルの警告・ファイアウォールの確認は UI Automation から見えない（権限の高い窓）ので、
+//     画面の座標で押す（VM の画面の大きさは仕様値で固定。窓は画面の中央に出る）
+import { waitFor } from '../vbox.mjs'
+
+// どの版を入れるかは、リリースのページの最新版（latest）に任せる。名前は版を含むので正規表現で掴む（リンクの文字は前後に空白を含むので ^ $ を付けない）
+const RELEASE_URL = 'https://github.com/mt3hr/gkill/releases/latest'
+const SETUP_ASSET = /gkill_setup_[0-9.]+\.exe/
+const SAMPLE_ASSET = /gkill_sample_data_[0-9.]+\.zip/
+
+// 言語ごとの UI の文言（Windows・Edge・Inno Setup の表示）。en は英語版の VM を用意してから確かめて埋める
+const LABELS = {
+    ja: {
+        explorerTaskbar: '^エクスプローラー',
+        explorerWindow: ' - エクスプローラー$',
+        downloadsTile: 'ダウンロード',
+        setupLanguageWindow: 'セットアップに使用する言語の選択',
+        setupLanguageOk: 'OK',
+        setupWindow: '^gkill [0-9.]+ セットアップ$',
+        setupNext: '次へ(N)',
+        setupInstall: 'インストール(I)',
+        setupFinishPage: 'セットアップウィザードの完了',
+        setupFinish: '完了(F)',
+        edgeDownloadsOpenFile: 'ファイルを開く',
+        pwaInstallIcon: 'gkill のインストール$',
+        pwaInstallConfirm: '^インストール$',
+        pwaAllow: '^許可$',
+        extractAll: 'すべて展開...',
+        extractWindow: '圧縮 (ZIP 形式) フォルダーの展開',
+        extractButton: '展開(E)',
+        // UI Automation から見えない窓は、前面の窓の名前で出たのを確かめる
+        attachmentWarningTitle: 'セキュリティの警告$',
+        firewallTitle: '^Windows セキュリティ$',
+        // 記録ビューの下の帯。記録を読み終えると件数が出る（読み込み中は「取得中」）
+        recordCount: /^[0-9]+件のアイテム$/,
+    },
+}
+
+// 画面の座標で押す窓（VM の画面の大きさ（仕様値 1920x1080、vm_commands.mjs の VM_DEFAULTS）で測った位置。
+// 窓は画面の中央に出るので、言語が同じなら位置は変わらない）
+const FIXED_POINTS = {
+    ja: {
+        // SmartScreen の窓の青い背景の1点と、その色（仕様値。窓が出たかを色で確かめる）
+        smartScreenProbe: { x: 960, y: 600, rgb: [0, 103, 192] },
+        smartScreenMoreInfo: { x: 745, y: 456 },
+        smartScreenRun: { x: 1046, y: 706 },
+        attachmentRun: { x: 1025, y: 546 },
+        firewallCancel: { x: 1062, y: 682 },
+    },
+}
+
+function labels(ctx) {
+    const found = LABELS[ctx.lang]
+    if (!found) throw new Error(`1本目の台本は ${ctx.lang} の文言をまだ持っていません（英語版の VM で確かめてから LABELS に足す）`)
+    return found
+}
+
+function points(ctx) {
+    const found = FIXED_POINTS[ctx.lang]
+    if (!found) throw new Error(`1本目の台本は ${ctx.lang} の座標をまだ持っていません`)
+    return found
+}
+
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+// UI Automation から見えない窓が出るまで、窓の中の1点の色で待つ
+async function waitForColor(ctx, probe, { timeoutMs = 30000, what } = {}) {
+    return waitFor(async () => {
+        const c = await ctx.agent.request('pixel', { x: probe.x, y: probe.y })
+        return [c.r, c.g, c.b].every((v, i) => Math.abs(v - probe.rgb[i]) <= 8)
+    }, { timeoutMs, intervalMs: 300, what: what ?? `(${probe.x}, ${probe.y}) の色が ${probe.rgb.join(',')} になる` })
+}
+
+// 前面の窓の名前が合うまで待つ（UI Automation から見えない窓でも名前は取れる）
+async function waitForForeground(ctx, pattern, { timeoutMs = 30000, what } = {}) {
+    const re = new RegExp(pattern)
+    return waitFor(async () => re.test((await ctx.agent.request('foreground')).title ?? ''),
+        { timeoutMs, intervalMs: 300, what: what ?? `前面の窓 ${pattern}` })
+}
+
+// UI Automation の要素が現れるまで待つ（見つからない間は uia_find が投げる）
+async function waitForUia(ctx, target, { timeoutMs = 30000, what } = {}) {
+    return waitFor(async () => {
+        try {
+            return await ctx.agent.request('uia_find', target)
+        } catch {
+            return null
+        }
+    }, { timeoutMs, intervalMs: 500, what: what ?? JSON.stringify(target) })
+}
+
+// URL が合うタブ（PWA の窓も含む）が現れるまで待ち、入力の基準のタブにする
+async function usePage(ctx, pattern, { timeoutMs = 60000 } = {}) {
+    const page = await waitFor(() => ctx.browser.contexts().flatMap((c) => c.pages()).find((p) => pattern.test(p.url())),
+        { timeoutMs, intervalMs: 500, what: `${pattern} を開いたタブ` })
+    ctx.page = page
+    return page
+}
+
+// ページの上にマウスを置き、要素が画面に入るまでホイールで送る
+async function wheelUntilVisible(ctx, locator, { maxTicks = 40 } = {}) {
+    const viewport = await ctx.agent.request('edge_viewport')
+    await ctx.input.hover({ x: Math.round((viewport.left + viewport.right) / 2), y: Math.round((viewport.top + viewport.bottom) * 0.6) })
+    for (let i = 0; i < maxTicks; i++) {
+        if (await locator.count() > 0) {
+            const box = await locator.boundingBox()
+            const height = await ctx.page.evaluate(() => window.innerHeight)
+            if (box && box.y > 0 && box.y + box.height < height * 0.8) return
+        }
+        await ctx.input.wheel(-120 * 3)
+        await sleep(250)
+    }
+    throw new Error('要素が画面に入りませんでした')
+}
+
+// Edge のダウンロードの吹き出しに、ファイルを開くリンクが出る（落とし終わる）まで待つ
+async function waitForDownload(ctx, { timeoutMs = 180000 } = {}) {
+    const l = labels(ctx)
+    await waitForUia(ctx, { windowMatch: 'Edge$', name: l.edgeDownloadsOpenFile, controlType: 'Hyperlink' }, { timeoutMs, what: 'ダウンロードの完了' })
+}
+
+export const take = {
+    id: 'v1_setup',
+    snapshot: 'clean',
+    async prepare(ctx) {
+        labels(ctx)
+        points(ctx)
+        await ctx.agent.request('start_edge', { url: RELEASE_URL })
+        await ctx.connectBrowser()
+        const page = await usePage(ctx, /github\.com\/mt3hr\/gkill\/releases\/tag\//)
+        await page.waitForLoadState('load')
+    },
+    scenes: [
+        {
+            // GitHub のリリースのページで、数多く並ぶ Assets からインストーラーを選んで落とす
+            id: 'v1_download',
+            async act(ctx) {
+                const link = ctx.page.locator('a', { hasText: SETUP_ASSET })
+                await wheelUntilVisible(ctx, link.first())
+                await ctx.input.click(link.first())
+                await waitForDownload(ctx)
+            },
+        },
+        {
+            // エクスプローラーのダウンロードから開く。署名が無いので SmartScreen が出る →「詳細情報」→「実行」
+            // （Edge のダウンロードの「ファイルを開く」は、この VM では何も起きなかったので使わない）
+            id: 'v1_open_installer',
+            async act(ctx) {
+                const l = labels(ctx)
+                const p = points(ctx)
+                await ctx.input.click({ uia: { nameMatch: l.explorerTaskbar, controlType: 'Button' } })
+                await waitForUia(ctx, { windowMatch: l.explorerWindow, name: l.downloadsTile, controlType: 'ListItem' })
+                await ctx.input.click({ uia: { windowMatch: l.explorerWindow, name: l.downloadsTile, controlType: 'ListItem' } }, { count: 2 })
+                const setupItem = { windowMatch: l.explorerWindow, nameMatch: '^gkill_setup_[0-9.]+$', controlType: 'ListItem' }
+                await waitForUia(ctx, setupItem)
+                await ctx.input.click({ uia: setupItem }, { count: 2 })
+                // SmartScreen の窓は UI Automation から見えないので、窓の色で出たのを確かめる（出るまでの時間は毎回違う）
+                await waitForColor(ctx, p.smartScreenProbe, { timeoutMs: 60000, what: 'SmartScreen の窓' })
+                await sleep(800)
+                await ctx.input.click(p.smartScreenMoreInfo)
+                await sleep(1500)
+                await ctx.input.click(p.smartScreenRun)
+            },
+        },
+        {
+            // クイックインストール（既定）で入れる。終わると「gkill を開く」に印が付いたまま「完了」を押す
+            id: 'v1_install',
+            async act(ctx) {
+                const l = labels(ctx)
+                await waitForUia(ctx, { window: l.setupLanguageWindow, name: l.setupLanguageOk }, { timeoutMs: 60000 })
+                await ctx.input.click({ uia: { window: l.setupLanguageWindow, name: l.setupLanguageOk } })
+                await waitForUia(ctx, { windowMatch: l.setupWindow, name: l.setupNext })
+                await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupNext } }) // インストール先
+                await sleep(800)
+                await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupNext } }) // 種類（クイックインストール）
+                await waitForUia(ctx, { windowMatch: l.setupWindow, name: l.setupInstall })
+                await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupInstall } })
+                await waitForUia(ctx, { windowMatch: l.setupWindow, nameMatch: l.setupFinishPage }, { timeoutMs: 180000, what: 'インストールの完了' })
+                // 「完了」で既定のブラウザが gkill を開く。撮影中の Edge で開かせる関連付けは消されることがあるので書き直す
+                await ctx.agent.request('edge_url_handler')
+                await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupFinish } })
+            },
+        },
+        {
+            // ブラウザで開き、パスワードを聞かれずに記録ビューへ入る
+            id: 'v1_first_open',
+            async act(ctx) {
+                const page = await usePage(ctx, /^http:\/\/localhost:9999\//)
+                await page.waitForURL(/simple_record_view/, { timeout: 60000 })
+                await sleep(2000)
+            },
+        },
+        {
+            // アドレスバーの「アプリをインストール」→「インストール」→ PWA の窓が開く →「許可」
+            id: 'v1_pwa',
+            async act(ctx) {
+                const l = labels(ctx)
+                await ctx.input.click({ uia: { windowMatch: 'Edge$', nameMatch: l.pwaInstallIcon, controlType: 'Button' } })
+                await waitForUia(ctx, { nameMatch: l.pwaInstallConfirm, controlType: 'Button' })
+                await ctx.input.click({ uia: { nameMatch: l.pwaInstallConfirm, controlType: 'Button' } })
+                await waitForUia(ctx, { nameMatch: l.pwaAllow, controlType: 'Button' }, { timeoutMs: 30000 })
+                await ctx.input.click({ uia: { nameMatch: l.pwaAllow, controlType: 'Button' } })
+                await sleep(1500)
+            },
+        },
+        {
+            // リリースのページへ戻ってサンプルデータの zip を落とし、展開して LAUNCH のバッチを開く
+            id: 'v1_sample_data',
+            async act(ctx) {
+                const l = labels(ctx)
+                const p = points(ctx)
+                const release = await usePage(ctx, /github\.com\/mt3hr\/gkill\/releases\/tag\//)
+                await release.bringToFront()
+                await sleep(1000)
+                const link = release.locator('a', { hasText: SAMPLE_ASSET })
+                await wheelUntilVisible(ctx, link.first())
+                await ctx.input.click(link.first())
+                await waitForDownload(ctx)
+                await ctx.input.click({ uia: { nameMatch: l.explorerTaskbar, controlType: 'Button' } })
+                const zipItem = { windowMatch: l.explorerWindow, nameMatch: '^gkill_sample_data_[0-9.]+$', controlType: 'ListItem' }
+                await waitForUia(ctx, zipItem)
+                await ctx.input.click({ uia: zipItem }, { button: 'right' })
+                await waitForUia(ctx, { windowMatch: l.explorerWindow, name: l.extractAll, controlType: 'MenuItem' })
+                await ctx.input.click({ uia: { windowMatch: l.explorerWindow, name: l.extractAll, controlType: 'MenuItem' } })
+                await waitForUia(ctx, { window: l.extractWindow, name: l.extractButton })
+                await ctx.input.click({ uia: { window: l.extractWindow, name: l.extractButton } })
+                // 展開が終わると、展開先のフォルダーが開く（zip の中に gkill_sample_data フォルダーがある）
+                const extracted = { windowMatch: `^gkill_sample_data_[0-9.]+${l.explorerWindow}`, name: 'gkill_sample_data', controlType: 'ListItem' }
+                await waitForUia(ctx, extracted, { timeoutMs: 120000, what: 'サンプルデータの展開' })
+                await ctx.input.click({ uia: extracted }, { count: 2 })
+                const launch = { windowMatch: `^gkill_sample_data${l.explorerWindow}`, name: 'LAUNCH_GKILL_SAMPLE_DATA', controlType: 'ListItem' }
+                await waitForUia(ctx, launch)
+                await ctx.agent.request('edge_url_handler') // バッチも既定のブラウザで開く
+                await ctx.input.click({ uia: launch }, { count: 2 })
+                // zip から出したバッチなので「開いているファイル - セキュリティの警告」が出る
+                await waitForForeground(ctx, l.attachmentWarningTitle, { what: 'セキュリティの警告' })
+                await sleep(800)
+                await ctx.input.click(p.attachmentRun)
+                // 待受が全インターフェースなので、初回はファイアウォールの確認が出る（出るまでの時間は毎回違う）。
+                // この PC の中で使うだけなのでキャンセル
+                await waitForForeground(ctx, l.firewallTitle, { timeoutMs: 60000, what: 'ファイアウォールの確認' })
+                await sleep(1500)
+                await ctx.input.click(p.firewallCancel)
+                await usePage(ctx, /:8888\//, { timeoutMs: 180000 })
+                await ctx.page.waitForURL(/simple_record_view/, { timeout: 60000 })
+                await ctx.page.getByText(l.recordCount).first().waitFor({ timeout: 120000 })
+            },
+        },
+        {
+            id: 'v1_outro',
+            async act() {},
+        },
+    ],
+}

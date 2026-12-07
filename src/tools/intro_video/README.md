@@ -27,7 +27,7 @@ VM の中の ffmpeg で録画する。
 | `cursor.mjs` | マウスの記録から各コマのカーソルの位置とクリックの印を求め、ffmpeg の sendcmd の命令にする（純粋関数） |
 | `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`）と読みの辞書（`reading.ja.json` / `reading.en.json`） |
 | `timeline.mjs` | 場面の開始・終了時刻の記録・場面を順に流す `runScenes`・録画の最初のコマにそろえる `alignToRecording` |
-| `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り） |
+| `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り、`v1_setup.mjs` は1本目のセットアップ編） |
 | `vm/agent.ps1` | VM の中の入力係。サインインのたびに起動し、ホストから 1行1件の JSON を受けてマウス・キーボード・UI Automation・録画（ffmpeg）を扱う |
 | `vm/boot.ps1` | VM の起動のたびに SYSTEM で流れる管理者の設定（ファイアウォール・CDP の中継・自動サインイン・入力係のタスク・通知や更新の停止・Edge のポリシー） |
 | `vm/setup_user.ps1` | 撮影用の利用者の設定（マウスポインターの大きさ・拡大率 100%・通知とおすすめ・アニメーション） |
@@ -72,6 +72,30 @@ VBoxManage ── スナップショット・起動・電源断
   `--script-template` で渡す。ひな形どおりだと後処理（Guest Additions と起動時タスク）を初回サインインで流すが、
   Windows 11 の新しい版ではこれが流れず、利用者も管理者グループに入らなかった。後処理は specialize の段（SYSTEM）へ移し、
   管理者への追加は `boot.ps1` が起動のたびに確かめる
+
+## Edge の外の画面を操作する
+
+1本目（セットアップ編）は、エクスプローラー・インストーラー・SmartScreen など Edge の外の画面を操作する。
+
+- 入力係の `uia_find` / `uia_list` で UI Automation の要素を探す。窓は `window`（名前の完全一致）か `windowMatch`（正規表現）、
+  要素は `name` か `nameMatch` と `controlType` で指定する。Edge の窓の名前にはゼロ幅の空白が入るので、`'Edge$'` のように末尾で合わせる。
+  Inno Setup の部品は種類が `Pane` で見える
+- UI Automation から見えない窓（SmartScreen・「開いているファイル - セキュリティの警告」・Windows ファイアウォールの確認）は、
+  言語ごとに決めた画面座標を押す（台本の `FIXED_POINTS`。VM の画面の大きさが決まっているので座標も決まる）。
+  これらの窓は出るまでの時間が毎回違う（数秒〜十数秒）ので、決まった時間は待たない。出たかどうかは、前面の窓の名前
+  （入力係の `foreground`）か、窓の中の1点の色（`pixel`。SmartScreen は前面の窓の名前が空になる）で確かめる。
+  ファイアウォールの確認が開いている間は、VM の中の PowerShell がファイルの窓口へ送れない
+- 入力係は管理者の権限で動くので、そこから Edge を起こすと Edge も管理者になる（`--do-not-de-elevate`）。
+  `start_edge` は小さな VBScript を書いて explorer.exe に開かせ、利用者の権限で起こす
+- Edge は既定のプロファイルではリモートデバッグを受け付けない（ポリシーの `UserDataDir` で既定を差し替えても同じ）。
+  撮影用のプロファイルで起こし、利用者の関連付け（`HKCU` の `MSEdgeHTM` の open コマンド）に同じ `--user-data-dir` を足して、
+  インストーラーの「gkill を開く」やバッチの `start` も撮影中の Edge で開かせる。このキーは起動後しばらくして消されるので、
+  台本は URL を開かせる操作の直前に `edge_url_handler` で書き直す
+- Playwright の `connectOverCDP` はダウンロードを横取りする（Edge には GUID の名前で「ダウンロード エラー」と出る）。
+  つないだ直後に `Browser.setDownloadBehavior` を `default` に戻す
+- CDP のページの一覧には `edge://downloads-hub` なども入るので、操作するタブは URL で選ぶ（台本の `usePage`）
+- この VM の Edge では、ダウンロードの吹き出しの「ファイルを開く」・フォルダーのボタンが反応しない。落としたファイルは
+  エクスプローラーの「ダウンロード」から開く
 
 ## 読み上げ
 
@@ -213,8 +237,6 @@ PowerShell から npm を呼ぶと、`--` の後ろの引数が npm に食われ
 - `tts.mjs` が起動した VOICEVOX エンジンは、読み上げの後に止まる
 
 ## 確かめていないこと
-
-- en の読みの辞書の `G-kill` が「ジーキル」に近く聞こえるか（利用者に聞いてもらって決める）
 
 - gdigrab の実際のコマの数は VM の設定値の 1920x1080 で1秒あたり 20 コマ台だった（指定は 30）。動きの速い場面で目立つかは段4以降の
   本番の台本で見る。カーソルは合成で重ねるので、カーソルの動きは指定のコマ数でなめらかに描ける
