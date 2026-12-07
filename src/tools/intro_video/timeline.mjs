@@ -5,6 +5,10 @@ export function createTimeline(now = () => performance.now()) {
     let origin = null
     const scenes = []
     let open = null
+    const fast = []
+    let openFast = null
+    const elapsed = () => Math.round(now() - origin)
+    const savedOf = (span, endMs) => (endMs - span.startMs) * (1 - 1 / span.factor)
     return {
         start() {
             if (origin !== null) throw new Error('timeline はもう始まっています')
@@ -14,29 +18,48 @@ export function createTimeline(now = () => performance.now()) {
             if (origin === null) throw new Error('timeline.start() の前に場面を始められません')
             if (open !== null) throw new Error(`場面 ${open.id} が終わっていません`)
             if (scenes.some((scene) => scene.id === id)) throw new Error(`場面 ID が重複しています: ${id}`)
-            open = { id, startMs: Math.round(now() - origin) }
+            open = { id, startMs: elapsed() }
         },
         end() {
             if (open === null) throw new Error('始まっている場面がありません')
-            scenes.push({ ...open, endMs: Math.round(now() - origin) })
+            if (openFast !== null) throw new Error(`場面 ${open.id} の早送りが終わっていません`)
+            scenes.push({ ...open, endMs: elapsed() })
             open = null
+        },
+        // 早送りの区間（合成で factor 倍の速さにする）。場面の中でだけ始められ、入れ子にはできない
+        beginFast(factor) {
+            if (open === null) throw new Error('早送りは場面の中でだけ始められます')
+            if (openFast !== null) throw new Error('早送りの中で早送りは始められません')
+            if (!(Number.isFinite(factor) && factor > 1)) throw new Error(`早送りの倍率は 1 より大きい数です: ${factor}`)
+            openFast = { startMs: elapsed(), factor }
+        },
+        endFast() {
+            if (openFast === null) throw new Error('始まっている早送りがありません')
+            fast.push({ ...openFast, endMs: elapsed() })
+            openFast = null
+        },
+        // 早送りで詰まる長さの合計（ms。始まっている早送りは今までの分）。runScenes が holdMs を合成後の長さで数えるのに使う
+        savedMs() {
+            const done = fast.reduce((sum, span) => sum + savedOf(span, span.endMs), 0)
+            return done + (openFast === null ? 0 : savedOf(openFast, elapsed()))
         },
         toJSON() {
             if (open !== null) throw new Error(`場面 ${open.id} が終わっていません`)
-            return { scenes: scenes.map((scene) => ({ ...scene })) }
+            return { scenes: scenes.map((scene) => ({ ...scene })), fast: fast.map((span) => ({ ...span })) }
         },
     }
 }
 
 // 台本の場面を順に流し、timeline に記録する。場面は { id, act(ctx), holdMs? } の形。
 // holdMs は場面の最短の長さ（撮影の指揮役が読み上げの長さから入れる。capture_vm の withNarrationHolds）。
-// 操作が早く終わったらそこまで待つ
+// 操作が早く終わったらそこまで待つ。長さは合成した後の長さで数える（早送りで詰まる分は足りないものとして待つ）
 export async function runScenes(scenes, ctx, timeline, { now = () => performance.now(), sleep = defaultSleep } = {}) {
     for (const scene of scenes) {
         const startedAt = now()
+        const savedBefore = timeline.savedMs()
         timeline.begin(scene.id)
         await scene.act(ctx)
-        const remaining = (scene.holdMs ?? 0) - (now() - startedAt)
+        const remaining = (scene.holdMs ?? 0) - (now() - startedAt - (timeline.savedMs() - savedBefore))
         if (remaining > 0) await sleep(remaining)
         timeline.end()
     }
@@ -48,7 +71,7 @@ export async function runScenes(scenes, ctx, timeline, { now = () => performance
 //   track:        入力係のマウスの記録（各件の us が同じ時計の時刻）
 // 気づくのはエンコーダーの遅れの分だけ最初のコマより後になる（試し撮りで 0.5 秒ほど）。差がその範囲を外れるなら、
 // 時計が食い違っている（ffmpeg のコマの時刻の取り方が変わった）ので、黙ってずらさずに投げる
-export function alignToRecording({ firstFrameUs, startedUs, scenes, track, maxOffsetMs = 10000 }) {
+export function alignToRecording({ firstFrameUs, startedUs, scenes, track, fast = [], maxOffsetMs = 10000 }) {
     const offsetMs = Math.round((startedUs - firstFrameUs) / 1000)
     if (!Number.isFinite(offsetMs) || offsetMs < 0 || offsetMs > maxOffsetMs) {
         throw new Error(`録画の最初のコマと録り始めの時刻の差が ${offsetMs} ms で、そろえられません（録画のコマの時刻と入力係の時計が同じ時計ではない）`)
@@ -60,7 +83,47 @@ export function alignToRecording({ firstFrameUs, startedUs, scenes, track, maxOf
     return {
         offsetMs,
         scenes: scenes.map((scene) => ({ ...scene, startMs: scene.startMs + offsetMs, endMs: scene.endMs + offsetMs })),
+        fast: fast.map((span) => ({ ...span, startMs: span.startMs + offsetMs, endMs: span.endMs + offsetMs })),
         track: [...(before ? [{ ...before, t: 0 }] : []), ...timed.filter((entry) => entry.t >= 0)],
+    }
+}
+
+// 台本の待つだけの処理（インストールの進み・ダウンロード・読み込み）を早送りの区間で囲む。台本からは ctx.fastForward で呼ぶ
+export async function fastForward(timeline, factor, fn) {
+    timeline.beginFast(factor)
+    try {
+        return await fn()
+    } finally {
+        timeline.endFast()
+    }
+}
+
+// 早送りの区間を詰めた後の時刻（ms）。区間 [startMs, endMs] の中は factor 分の 1 の速さで進む。
+// 合成の ffmpeg の setpts（compose.mjs の fastSetptsExpr）と同じ式で、場面・字幕・カーソルの時刻を映像に合わせる
+export function compressTime(fast, ms) {
+    let saved = 0
+    for (const span of fast) saved += Math.min(Math.max(ms - span.startMs, 0), span.endMs - span.startMs) * (1 - 1 / span.factor)
+    return Math.round(ms - saved)
+}
+
+// 早送りの区間が並び順で重ならず、倍率が 1 より大きいことを確かめる（timeline.json を手で直したときの取り違えを止める）
+export function checkFast(fast) {
+    for (const [i, span] of fast.entries()) {
+        if (!(Number.isFinite(span.factor) && span.factor > 1)) throw new Error(`早送りの倍率が不正です: ${JSON.stringify(span)}`)
+        if (!(span.endMs >= span.startMs)) throw new Error(`早送りの区間が逆です: ${JSON.stringify(span)}`)
+        if (i > 0 && span.startMs < fast[i - 1].endMs) throw new Error(`早送りの区間が重なっています: ${JSON.stringify(fast[i - 1])} と ${JSON.stringify(span)}`)
+    }
+}
+
+// 撮った場面・マウスの記録・長さを、早送りを詰めた後の時刻にする。区間も詰めた後の時刻で返す（早送りの印を出す区間）
+export function applyFastForward({ scenes, track, durationMs, fast = [] }) {
+    checkFast(fast)
+    const map = (ms) => compressTime(fast, ms)
+    return {
+        scenes: scenes.map((scene) => ({ ...scene, startMs: map(scene.startMs), endMs: map(scene.endMs) })),
+        track: track.map((entry) => ({ ...entry, t: map(entry.t) })),
+        durationMs: map(durationMs),
+        spans: fast.map((span) => ({ startMs: map(span.startMs), endMs: map(span.endMs), factor: span.factor })),
     }
 }
 

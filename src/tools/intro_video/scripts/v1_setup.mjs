@@ -13,6 +13,8 @@ import { waitFor } from '../vbox.mjs'
 const RELEASE_URL = 'https://github.com/mt3hr/gkill/releases/latest'
 const SETUP_ASSET = /gkill_setup_[0-9.]+\.exe/
 const SAMPLE_ASSET = /gkill_sample_data_[0-9.]+\.zip/
+// 待つだけの区間の早送りの倍率（仕様値）。インストールの進みは長いので強めに詰める
+const FAST = { install: 8, wait: 4 }
 
 // 言語ごとの UI の文言（Windows・Edge・Inno Setup の表示）。en は英語版の VM を用意してから確かめて埋める
 const LABELS = {
@@ -183,7 +185,8 @@ export const take = {
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupNext } }) // 種類（クイックインストール）
                 await waitForUia(ctx, { windowMatch: l.setupWindow, name: l.setupInstall })
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupInstall } })
-                await waitForUia(ctx, { windowMatch: l.setupWindow, nameMatch: l.setupFinishPage }, { timeoutMs: 180000, what: 'インストールの完了' })
+                // インストールの進みを待つ間は早送りにする
+                await ctx.fastForward(FAST.install, () => waitForUia(ctx, { windowMatch: l.setupWindow, nameMatch: l.setupFinishPage }, { timeoutMs: 180000, what: 'インストールの完了' }))
                 // 「完了」で既定のブラウザが gkill を開く。撮影中の Edge で開かせる関連付けは消されることがあるので書き直す
                 await ctx.agent.request('edge_url_handler')
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupFinish } })
@@ -223,7 +226,7 @@ export const take = {
                 const link = release.locator('a', { hasText: SAMPLE_ASSET })
                 await wheelUntilVisible(ctx, link.first())
                 await ctx.input.click(link.first())
-                await waitForDownload(ctx)
+                await ctx.fastForward(FAST.wait, () => waitForDownload(ctx))
                 await ctx.input.click({ uia: { nameMatch: l.explorerTaskbar, controlType: 'Button' } })
                 const zipItem = { windowMatch: l.explorerWindow, nameMatch: '^gkill_sample_data_[0-9.]+$', controlType: 'ListItem' }
                 await waitForUia(ctx, zipItem)
@@ -234,7 +237,7 @@ export const take = {
                 await ctx.input.click({ uia: { window: l.extractWindow, name: l.extractButton } })
                 // 展開が終わると、展開先のフォルダーが開く（zip の中に gkill_sample_data フォルダーがある）
                 const extracted = { windowMatch: `^gkill_sample_data_[0-9.]+${l.explorerWindow}`, name: 'gkill_sample_data', controlType: 'ListItem' }
-                await waitForUia(ctx, extracted, { timeoutMs: 120000, what: 'サンプルデータの展開' })
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, extracted, { timeoutMs: 120000, what: 'サンプルデータの展開' }))
                 await ctx.input.click({ uia: extracted }, { count: 2 })
                 const launch = { windowMatch: `^gkill_sample_data${l.explorerWindow}`, name: 'LAUNCH_GKILL_SAMPLE_DATA', controlType: 'ListItem' }
                 await waitForUia(ctx, launch)
@@ -246,12 +249,16 @@ export const take = {
                 await ctx.input.click(p.attachmentRun)
                 // 待受が全インターフェースなので、初回はファイアウォールの確認が出る（出るまでの時間は毎回違う）。
                 // この PC の中で使うだけなのでキャンセル
-                await waitForForeground(ctx, l.firewallTitle, { timeoutMs: 60000, what: 'ファイアウォールの確認' })
+                await ctx.fastForward(FAST.wait, () => waitForForeground(ctx, l.firewallTitle, { timeoutMs: 60000, what: 'ファイアウォールの確認' }))
                 await sleep(1500)
                 await ctx.input.click(p.firewallCancel)
-                await usePage(ctx, /:8888\//, { timeoutMs: 180000 })
-                await ctx.page.waitForURL(/simple_record_view/, { timeout: 60000 })
-                await ctx.page.getByText(l.recordCount).first().waitFor({ timeout: 120000 })
+                // サーバの起動と記録の読み込みを待つ間も早送り。読み終わった一覧は普通の速さで見せる
+                await ctx.fastForward(FAST.wait, async () => {
+                    await usePage(ctx, /:8888\//, { timeoutMs: 180000 })
+                    await ctx.page.waitForURL(/simple_record_view/, { timeout: 60000 })
+                    await ctx.page.getByText(l.recordCount).first().waitFor({ timeout: 120000 })
+                })
+                await sleep(2000)
             },
         },
         {

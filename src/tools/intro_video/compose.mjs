@@ -15,7 +15,8 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { CURSOR_FILTER, RING_FILTER, cursorCommands } from './cursor.mjs'
-import { SUBTITLE_FONTS, toAss, toSrt } from './subtitles.mjs'
+import { SUBTITLE_FONTS, toAss, toBadgeAss, toSrt } from './subtitles.mjs'
+import { applyFastForward } from './timeline.mjs'
 import { checkManifest, placeNarration } from './narration.mjs'
 import { TTS_LANGS, readManifest, readNarrationFiles, ttsDir } from './tts.mjs'
 import { encodeWav, normalizePeak, parseWav, placeClips } from './wav.mjs'
@@ -27,6 +28,8 @@ export const OUTPUT_FPS = 30
 export const LANGS = TTS_LANGS
 // 読み上げの音量（いちばん大きいところの dBFS。仕様値）。言語ごとのエンジンの音量の違いをここでそろえる
 export const NARRATION_PEAK_DB = -1.5
+// 早送りの区間に出す印の文言（「早送り ×8」）
+export const FAST_LABELS = { ja: '早送り', en: 'Fast-forward' }
 
 // カーソルとクリックの印の画像（HTML を Playwright で透過 PNG に描く）。hotspot は矢印の先の画素
 const CURSOR_SCALE = 1.5
@@ -50,18 +53,32 @@ export function parseComposeArgs(argv) {
     return options
 }
 
+// 早送りの setpts の式。録画の最初のコマを 0 とした時刻 t（秒）から、区間ごとに詰まる分を引く。
+// timeline.mjs の compressTime と同じ式（場面・字幕・カーソルの時刻はあちらで詰める）。
+// 式の中の , はフィルターの区切りと読まれないよう、呼ぶ側で '…' に入れる
+export function fastSetptsExpr(fast) {
+    const t = '(PTS-STARTPTS)*TB'
+    const terms = fast.map((span) => {
+        const a = (span.startMs / 1000).toFixed(3)
+        const len = ((span.endMs - span.startMs) / 1000).toFixed(3)
+        return `-clip(${t}-${a},0,${len})*${(1 - 1 / span.factor).toFixed(6)}`
+    })
+    return `(${t}${terms.join('')})/TB`
+}
+
 // ffmpeg の引数。ファイルは作業フォルダ（cwd）からの相対で渡す（フィルターの引数の中では、Windows のパスの
 // ドライブの「:」や「\」をエスケープしなければならず、間違えると黙って別のファイル名になる）
-export function composeFfmpegArgs({ takeFile, cursorPng, ringPng, commandsFile, assFile, audioFile, initial, fps, durationMs, plainOut, subbedOut }) {
+// 早送り（fast）があれば、コマ数を直す前に setpts で詰め、印の ASS（badgeAssFile）を両方の版に重ねる
+export function composeFfmpegArgs({ takeFile, cursorPng, ringPng, commandsFile, assFile, audioFile, initial, fps, durationMs, plainOut, subbedOut, fast = [], badgeAssFile = null }) {
     const seconds = (durationMs / 1000).toFixed(3)
     const filter = [
         // 読み上げ（モノラル）を 48 kHz のステレオにそろえ、2本の出力へ分ける
         '[3:a]aresample=48000,aformat=channel_layouts=stereo,asplit[aplain][asubbed]',
         // 一定のコマ数に直してから重ねる（カーソルが毎コマ動けるように）
-        `[0:v]fps=${fps},sendcmd=f=${commandsFile}[base]`,
+        `[0:v]${fast.length > 0 ? `setpts='${fastSetptsExpr(fast)}',` : ''}fps=${fps},sendcmd=f=${commandsFile}[base]`,
         `[base][2:v]${RING_FILTER}=x=-10000:y=-10000:format=yuv444:eval=frame[ringed]`,
         `[ringed][1:v]${CURSOR_FILTER}=x=${initial.x}:y=${initial.y}:format=yuv444:eval=frame[cursored]`,
-        '[cursored]split[forplain][forsubbed]',
+        `[cursored]${badgeAssFile ? `ass=${badgeAssFile},` : ''}split[forplain][forsubbed]`,
         '[forplain]format=yuv420p[plain]',
         `[forsubbed]ass=${assFile},format=yuv420p[subbed]`,
     ].join(';')
@@ -144,17 +161,18 @@ async function main() {
     const takeDir = path.join(repoRoot, 'build', 'video', 'takes', options.take, options.lang)
     const takeFile = path.join(takeDir, 'take.mkv')
     if (!fs.existsSync(takeFile)) throw new Error(`撮影の出力がありません: ${takeDir}（先に intro_video_capture -- --lang ${options.lang} で撮ってください）`)
-    const { scenes } = JSON.parse(fs.readFileSync(path.join(takeDir, 'timeline.json'), 'utf8'))
-    const { track } = JSON.parse(fs.readFileSync(path.join(takeDir, 'cursor.json'), 'utf8'))
+    const { scenes: takenScenes, fast = [] } = JSON.parse(fs.readFileSync(path.join(takeDir, 'timeline.json'), 'utf8'))
+    const { track: takenTrack } = JSON.parse(fs.readFileSync(path.join(takeDir, 'cursor.json'), 'utf8'))
     const manifest = readManifest(options.lang)
-    checkManifest(manifest, { sceneIds: scenes.map((scene) => scene.id), ...readNarrationFiles(options.lang), lang: options.lang })
+    checkManifest(manifest, { sceneIds: takenScenes.map((scene) => scene.id), ...readNarrationFiles(options.lang), lang: options.lang })
 
     const outDir = path.join(repoRoot, 'build', 'video', 'out', options.take, options.lang)
     const workDir = path.join(outDir, 'work')
     fs.rmSync(outDir, { recursive: true, force: true })
     fs.mkdirSync(workDir, { recursive: true })
     const base = `${options.take}.${options.lang}`
-    const durationMs = probeDurationMs(takeFile)
+    // 早送りの区間を詰めた後の時刻で、読み上げ・字幕・カーソルを置く
+    const { scenes, track, durationMs, spans } = applyFastForward({ scenes: takenScenes, track: takenTrack, durationMs: probeDurationMs(takeFile), fast })
 
     const { clips, cues } = placeNarration(scenes, manifest.scenes)
     const audio = clips.length > 0
@@ -164,6 +182,8 @@ async function main() {
     fs.writeFileSync(path.join(workDir, 'narration.wav'), encodeWav(audio))
     fs.writeFileSync(path.join(outDir, `${base}.srt`), toSrt(cues))
     fs.writeFileSync(path.join(workDir, 'subtitles.ass'), toAss(cues, { width: VM_DEFAULTS.width, height: VM_DEFAULTS.height, font: SUBTITLE_FONTS[options.lang] }))
+    const badgeAssFile = spans.length > 0 ? 'badges.ass' : null
+    if (badgeAssFile) fs.writeFileSync(path.join(workDir, badgeAssFile), toBadgeAss(spans, { width: VM_DEFAULTS.width, height: VM_DEFAULTS.height, font: SUBTITLE_FONTS[options.lang], label: FAST_LABELS[options.lang] }))
     const { initial, commands } = cursorCommands(track, { fps: OUTPUT_FPS, durationMs, hotspot: CURSOR_HOTSPOT, ringSize: RING_SIZE })
     fs.writeFileSync(path.join(workDir, 'cursor.cmd'), commands)
 
@@ -176,7 +196,7 @@ async function main() {
         const subbedOut = path.join(outDir, `${base}.subbed.mp4`)
         execFileSync('ffmpeg', composeFfmpegArgs({
             takeFile, cursorPng: 'cursor.png', ringPng: 'ring.png', commandsFile: 'cursor.cmd', assFile: 'subtitles.ass', audioFile: 'narration.wav',
-            initial, fps: OUTPUT_FPS, durationMs, plainOut, subbedOut,
+            initial, fps: OUTPUT_FPS, durationMs, plainOut, subbedOut, fast, badgeAssFile,
         }), { cwd: workDir, stdio: ['ignore', 'inherit', 'inherit'] })
 
         // 公開の前の目視用に、字幕を焼き込んだ版から数秒おきにコマを取り出して並べる

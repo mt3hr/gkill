@@ -16,7 +16,7 @@ import { chromium } from '@playwright/test'
 import { AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestRecordArgs } from './vm_commands.mjs'
 import { createVBox, powerOffVm, runWhenUnlocked, waitFor } from './vbox.mjs'
 import { connectAgent, createInput, waitForAgent } from './agent_client.mjs'
-import { alignToRecording, createTimeline, runScenes } from './timeline.mjs'
+import { alignToRecording, createTimeline, fastForward, runScenes } from './timeline.mjs'
 import { startFileDesk } from './file_desk.mjs'
 import { checkManifest, sceneHoldMs } from './narration.mjs'
 import { TTS_LANGS, readManifest, readNarrationFiles } from './tts.mjs'
@@ -197,6 +197,8 @@ async function main() {
         const rawFile = path.join(outDir, RAW_TAKE_FILE)
         desk.accept(RAW_TAKE_FILE, rawFile)
         const timeline = createTimeline()
+        // 台本の待つだけの処理を早送りの区間で囲む（ctx.fastForward(倍率, () => 待つ処理)）。合成でその区間を倍率の速さにする
+        ctx.fastForward = (factor, fn) => fastForward(timeline, factor, fn)
         const started = await agent.request('record_start', {
             exe: `${cfg.guestDir}\\ffmpeg\\ffmpeg.exe`,
             args: guestRecordArgs(cfg, { output: guestTake, progress: guestProgress }),
@@ -225,10 +227,11 @@ async function main() {
             firstFrameUs,
             startedUs: started.startedUs,
             scenes: timeline.toJSON().scenes,
+            fast: timeline.toJSON().fast,
             track: stopped.track ?? [],
         })
         console.log(`録り始めに気づくまでの遅れ: ${aligned.offsetMs} ms（タイムラインとマウスの記録をこの分そろえました）`)
-        fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ take: take.id, lang: options.lang, scenes: stampNarrationDigests(aligned.scenes, manifest.scenes) }, null, 2))
+        fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ take: take.id, lang: options.lang, scenes: stampNarrationDigests(aligned.scenes, manifest.scenes), fast: aligned.fast }, null, 2))
         // 録画にはカーソルを描かないので、合成の段で重ねるためのマウスの記録を残す（t は録画の最初のコマからの ms）
         fs.writeFileSync(path.join(outDir, CURSOR_FILE), JSON.stringify({ take: take.id, track: aligned.track }, null, 2))
         // そろえられなかったときに調べられるよう、届いたままの録画はそろえ終わってから消す

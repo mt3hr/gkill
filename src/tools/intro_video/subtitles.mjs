@@ -162,6 +162,30 @@ export function toAss(cues, { width, height, font, fontSize = 52, marginV = 96 }
     return [...header, ...events, ''].join('\r\n')
 }
 
+// 早送りの印（「早送り ×8」）の ASS。字幕とは別のファイルにし、字幕を焼き込まない版にも重ねる（印は映像の一部）。
+// 右上に小さく出す。spans は早送りを詰めた後の時刻（timeline.mjs の applyFastForward）
+export function toBadgeAss(spans, { width, height, font, label, fontSize = 40, margin = 40 }) {
+    const header = [
+        '[Script Info]',
+        'ScriptType: v4.00+',
+        `PlayResX: ${width}`,
+        `PlayResY: ${height}`,
+        'WrapStyle: 0',
+        'ScaledBorderAndShadow: yes',
+        '',
+        '[V4+ Styles]',
+        'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+        // Alignment 9 が右上。帯の色は字幕と同じ半透明の黒
+        `Style: Badge,${font},${fontSize},&H00FFFFFF,&H00FFFFFF,&H50000000,&H00000000,-1,0,0,0,100,100,0,0,3,10,0,9,${margin},${margin},${margin},1`,
+        '',
+        '[Events]',
+        'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    ]
+    const events = spans.filter((span) => span.endMs > span.startMs)
+        .map((span) => `Dialogue: 0,${formatAssTime(span.startMs)},${formatAssTime(span.endMs)},Badge,,0,0,0,,${escapeAss(`${label} ×${span.factor}`)}`)
+    return [...header, ...events, ''].join('\r\n')
+}
+
 // ASS の本文で特別な意味を持つ字（{ } は上書きの指定、\ は改行などの指定）を、見た目の近い全角に置き換える
 export function escapeAss(text) {
     return String(text).replace(/\\/g, '＼').replace(/\{/g, '｛').replace(/\}/g, '｝').replace(/\r?\n/g, ' ')

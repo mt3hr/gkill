@@ -8,12 +8,12 @@ import {
 } from '../intro_video/vm_commands.mjs'
 import { parseDeskPath } from '../intro_video/file_desk.mjs'
 import { easeInOut, elementCenterOnScreen, mousePath, rectCenter } from '../intro_video/motion.mjs'
-import { alignToRecording, createTimeline, runScenes } from '../intro_video/timeline.mjs'
+import { alignToRecording, applyFastForward, checkFast, compressTime, createTimeline, fastForward, runScenes } from '../intro_video/timeline.mjs'
 import { parseArgs } from '../intro_video/create_vm.mjs'
 import { parseCaptureArgs } from '../intro_video/capture_vm.mjs'
 import { OFFSCREEN, cursorCommands, cursorPositionAt, movesOf } from '../intro_video/cursor.mjs'
-import { escapeAss, formatAssTime, formatSrtTime, splitNarration, toAss, toSrt } from '../intro_video/subtitles.mjs'
-import { composeFfmpegArgs, contactSheetTimes, parseComposeArgs } from '../intro_video/compose.mjs'
+import { escapeAss, formatAssTime, formatSrtTime, splitNarration, toAss, toBadgeAss, toSrt } from '../intro_video/subtitles.mjs'
+import { composeFfmpegArgs, contactSheetTimes, fastSetptsExpr, parseComposeArgs } from '../intro_video/compose.mjs'
 import { encodeWav, joinWithGaps, normalizePeak, parseWav, placeClips, wavDurationMs } from '../intro_video/wav.mjs'
 import {
     CUE_GAP_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, VOICES,
@@ -253,7 +253,7 @@ describe('timeline', () => {
         timeline.begin('b')
         clock.advance(250)
         timeline.end()
-        expect(timeline.toJSON()).toEqual({ scenes: [{ id: 'a', startMs: 500, endMs: 2000 }, { id: 'b', startMs: 2000, endMs: 2250 }] })
+        expect(timeline.toJSON()).toEqual({ scenes: [{ id: 'a', startMs: 500, endMs: 2000 }, { id: 'b', startMs: 2000, endMs: 2250 }], fast: [] })
     })
 
     test('始める前・終わる前の次の場面・重複した ID・終わっていない書き出しは投げる', () => {
@@ -497,6 +497,107 @@ describe('cursor', () => {
     })
 })
 
+describe('早送り', () => {
+    // 時刻の値はテスト用の合成値
+    function fakeClock() {
+        let t = 1000
+        return { now: () => t, advance: (ms) => { t += ms } }
+    }
+
+    test('早送りの区間を記録し、詰まる長さを数える（始まっている区間は今までの分）', async () => {
+        const clock = fakeClock()
+        const timeline = createTimeline(clock.now)
+        timeline.start()
+        timeline.begin('a')
+        clock.advance(100)
+        await fastForward(timeline, 4, async () => {
+            clock.advance(400)
+            expect(timeline.savedMs()).toBe(300)
+        })
+        clock.advance(100)
+        timeline.end()
+        expect(timeline.savedMs()).toBe(300)
+        expect(timeline.toJSON().fast).toEqual([{ startMs: 100, endMs: 500, factor: 4 }])
+    })
+
+    test('場面の外・入れ子・倍率 1 以下・早送りを閉じずに場面を終えるのは投げる', async () => {
+        const timeline = createTimeline(fakeClock().now)
+        timeline.start()
+        expect(() => timeline.beginFast(4)).toThrow('場面の中')
+        timeline.begin('a')
+        expect(() => timeline.beginFast(1)).toThrow('倍率')
+        expect(() => timeline.endFast()).toThrow('早送りがありません')
+        timeline.beginFast(4)
+        expect(() => timeline.beginFast(4)).toThrow('早送りの中')
+        expect(() => timeline.end()).toThrow('早送りが終わっていません')
+        // 待つ処理が投げても区間は閉じる
+        timeline.endFast()
+        await expect(fastForward(timeline, 2, async () => { throw new Error('待てなかった') })).rejects.toThrow('待てなかった')
+        timeline.end()
+    })
+
+    test('runScenes の holdMs は合成した後の長さで数える（早送りで詰まる分も待つ）', async () => {
+        const clock = fakeClock()
+        const timeline = createTimeline(clock.now)
+        const slept = []
+        const sleep = async (ms) => { slept.push(ms); clock.advance(ms) }
+        timeline.start()
+        await runScenes([
+            // 300 ms の操作と、4 倍で詰める 800 ms の待ち → 合成後は 500 ms なので、残り 500 ms 待つ
+            { id: 'a', holdMs: 1000, act: async () => { clock.advance(300); await fastForward(timeline, 4, async () => clock.advance(800)) } },
+        ], {}, timeline, { now: clock.now, sleep })
+        expect(slept).toEqual([500])
+        expect(compressTime(timeline.toJSON().fast, timeline.toJSON().scenes[0].endMs)).toBe(1000)
+    })
+
+    test('時刻を詰める: 区間の前はそのまま、中は倍率分の 1、後は詰まった分だけ前へ', () => {
+        const fast = [{ startMs: 1000, endMs: 5000, factor: 4 }, { startMs: 6000, endMs: 8000, factor: 2 }]
+        expect(compressTime(fast, 500)).toBe(500)
+        expect(compressTime(fast, 3000)).toBe(1500)
+        expect(compressTime(fast, 5000)).toBe(2000)
+        expect(compressTime(fast, 5500)).toBe(2500)
+        expect(compressTime(fast, 7000)).toBe(3500)
+        expect(compressTime(fast, 9000)).toBe(5000)
+        expect(compressTime([], 1234)).toBe(1234)
+        const applied = applyFastForward({
+            scenes: [{ id: 'a', startMs: 0, endMs: 5500, narrationDigest: 'x' }],
+            track: [{ t: 3000, kind: 'move', x: 1, y: 2 }],
+            durationMs: 9000,
+            fast,
+        })
+        expect(applied.scenes).toEqual([{ id: 'a', startMs: 0, endMs: 2500, narrationDigest: 'x' }])
+        expect(applied.track).toEqual([{ t: 1500, kind: 'move', x: 1, y: 2 }])
+        expect(applied.durationMs).toBe(5000)
+        expect(applied.spans).toEqual([{ startMs: 1000, endMs: 2000, factor: 4 }, { startMs: 3000, endMs: 4000, factor: 2 }])
+    })
+
+    test('重なる区間・逆の区間・倍率 1 以下は投げる', () => {
+        expect(() => checkFast([{ startMs: 0, endMs: 2000, factor: 2 }, { startMs: 1000, endMs: 3000, factor: 2 }])).toThrow('重なって')
+        expect(() => checkFast([{ startMs: 2000, endMs: 1000, factor: 2 }])).toThrow('逆')
+        expect(() => checkFast([{ startMs: 0, endMs: 1000, factor: 1 }])).toThrow('倍率')
+    })
+
+    test('録画にそろえるとき、早送りの区間も同じだけずらす', () => {
+        const aligned = alignToRecording({
+            firstFrameUs: 100000000, startedUs: 100500000, scenes: [], track: [], fast: [{ startMs: 1000, endMs: 2000, factor: 4 }],
+        })
+        expect(aligned.fast).toEqual([{ startMs: 1500, endMs: 2500, factor: 4 }])
+    })
+
+    test('setpts の式は compressTime と同じ詰め方を、録画の最初のコマを 0 とした秒で書く', () => {
+        const fast = [{ startMs: 1000, endMs: 5000, factor: 4 }, { startMs: 6000, endMs: 8000, factor: 2 }]
+        expect(fastSetptsExpr(fast)).toBe('((PTS-STARTPTS)*TB-clip((PTS-STARTPTS)*TB-1.000,0,4.000)*0.750000-clip((PTS-STARTPTS)*TB-6.000,0,2.000)*0.500000)/TB')
+    })
+
+    test('早送りの印は詰めた後の区間に右上へ出し、長さ 0 の区間は出さない', () => {
+        const ass = toBadgeAss([{ startMs: 1000, endMs: 2000, factor: 8 }, { startMs: 3000, endMs: 3000, factor: 4 }], { width: 1920, height: 1080, font: 'Meiryo', label: '早送り' })
+        expect(ass).toContain('Style: Badge,Meiryo,40,')
+        expect(ass).toContain(',9,40,40,40,1')
+        const events = ass.split('\r\n').filter((line) => line.startsWith('Dialogue:'))
+        expect(events).toEqual(['Dialogue: 0,0:00:01.00,0:00:02.00,Badge,,0,0,0,,早送り ×8'])
+    })
+})
+
 describe('compose', () => {
     test('ffmpeg の引数: 一定のコマ数に直してから印とカーソルを重ね、焼き込みあり・なしの2本を同じ長さで出す', () => {
         const args = composeFfmpegArgs({
@@ -517,6 +618,21 @@ describe('compose', () => {
         expect(args.filter((a) => a === '-t').length).toBe(2)
         expect(args[args.indexOf('-t') + 1]).toBe('4.500')
         expect(args.at(-1)).toBe('D:\\out\\a.subbed.mp4')
+        // 早送りが無ければ setpts も印も入れない
+        expect(filter).not.toContain('setpts')
+        expect(filter).toContain('[cursored]split[forplain][forsubbed]')
+    })
+
+    test('ffmpeg の引数: 早送りはコマ数を直す前に setpts で詰め、印は焼き込みあり・なしの両方に重ねる', () => {
+        const fast = [{ startMs: 1000, endMs: 5000, factor: 4 }]
+        const args = composeFfmpegArgs({
+            takeFile: 'take.mkv', cursorPng: 'cursor.png', ringPng: 'ring.png', commandsFile: 'cursor.cmd', assFile: 'subtitles.ass',
+            audioFile: 'narration.wav', initial: { x: 0, y: 0 }, fps: 30, durationMs: 2000, plainOut: 'a.mp4', subbedOut: 'a.subbed.mp4',
+            fast, badgeAssFile: 'badges.ass',
+        })
+        const filter = args[args.indexOf('-filter_complex') + 1]
+        expect(filter).toContain(`[0:v]setpts='${fastSetptsExpr(fast)}',fps=30,sendcmd=f=cursor.cmd[base]`)
+        expect(filter).toContain('[cursored]ass=badges.ass,split[forplain][forsubbed]')
     })
 
     test('コンタクトシートは数秒おき、短い動画でも最低の枚数を並べる', () => {
