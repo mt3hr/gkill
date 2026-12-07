@@ -11,6 +11,9 @@ import { easeInOut, elementCenterOnScreen, mousePath, rectCenter } from '../intr
 import { alignToRecording, createTimeline, runScenes } from '../intro_video/timeline.mjs'
 import { parseArgs } from '../intro_video/create_vm.mjs'
 import { parseCaptureArgs } from '../intro_video/capture_vm.mjs'
+import { OFFSCREEN, cursorCommands, cursorPositionAt, movesOf } from '../intro_video/cursor.mjs'
+import { buildCues, escapeAss, formatAssTime, formatSrtTime, splitNarration, toAss, toSrt } from '../intro_video/subtitles.mjs'
+import { composeFfmpegArgs, contactSheetTimes, parseComposeArgs } from '../intro_video/compose.mjs'
 
 describe('vm_commands', () => {
     test('VBoxManage は環境変数 → 既定の場所の順に探し、無ければ null', () => {
@@ -273,6 +276,126 @@ describe('timeline', () => {
     })
 })
 
+describe('subtitles', () => {
+    test('説明文は文の終わりで分け、上限に収まる文どうしはまとめる', () => {
+        expect(splitNarration('あいう。えお。', 10)).toEqual(['あいう。えお。'])
+        expect(splitNarration('あいうえお。かきくけこ。', 8)).toEqual(['あいうえお。', 'かきくけこ。'])
+        expect(splitNarration('  ', 8)).toEqual([])
+        expect(splitNarration('Press it. Then type.', 40)).toEqual(['Press it. Then type.'])
+    })
+
+    test('長い文は読点 → 空白 → 文字数の順で分け、分けた文のかけらは前の文とまとめない', () => {
+        // 1文目（短い）に2文目の頭（読点まで）が付かない
+        expect(splitNarration('あい。うえおかき、くけこさしす。', 8)).toEqual(['あい。', 'うえおかき、', 'くけこさしす。'])
+        expect(splitNarration('one two three four five', 9)).toEqual(['one two', 'three', 'four five'])
+        // 空白で分けるときは、最後の字幕に語が少しだけ残らないよう長さをならす
+        expect(splitNarration('aa bb cc dd ee', 11)).toEqual(['aa bb cc', 'dd ee'])
+        expect(splitNarration('あいうえおかきくけこ', 4)).toEqual(['あいうえ', 'おかきく', 'けこ'])
+        // 句点だけが次の字幕に送られるときは前の字幕に残す
+        expect(splitNarration('あいうえおかき」。', 7)).toEqual(['あいうえおかき」。'])
+        expect(() => splitNarration('あ', 0)).toThrow('上限')
+    })
+
+    test('場面の長さを字幕の文字数の割合で分け、説明文の無い場面は字幕を出さない', () => {
+        const scenes = [{ id: 'a', startMs: 100, endMs: 1100 }, { id: 'b', startMs: 1100, endMs: 2000 }, { id: 'c', startMs: 2000, endMs: 3000 }]
+        const cues = buildCues(scenes, { a: 'あいう。', b: '', c: 'かき、くけこさしす。' }, { maxChars: 7 })
+        expect(cues).toEqual([
+            { sceneId: 'a', startMs: 100, endMs: 1100, text: 'あいう。' },
+            { sceneId: 'c', startMs: 2000, endMs: 2300, text: 'かき、' },
+            { sceneId: 'c', startMs: 2300, endMs: 3000, text: 'くけこさしす。' },
+        ])
+        // 場面 ID の書き忘れは投げる（無音の場面は "" と書く）
+        expect(() => buildCues(scenes, { a: 'あ', b: '' }, { maxChars: 6 })).toThrow('場面 c の説明文')
+        expect(() => buildCues([{ id: 'a', startMs: 5, endMs: 5 }], { a: 'あ' }, { maxChars: 6 })).toThrow('長さが 0 以下')
+    })
+
+    test('SRT と ASS の時刻の書き方', () => {
+        expect(formatSrtTime(3723004)).toBe('01:02:03,004')
+        expect(formatAssTime(3723004)).toBe('1:02:03.00')
+        expect(formatAssTime(1239)).toBe('0:00:01.24')
+        expect(() => formatSrtTime(-1)).toThrow('時刻')
+        expect(toSrt([{ startMs: 0, endMs: 1500, text: 'あ' }, { startMs: 1500, endMs: 3000, text: 'い' }]))
+            .toBe('1\r\n00:00:00,000 --> 00:00:01,500\r\nあ\r\n\r\n2\r\n00:00:01,500 --> 00:00:03,000\r\nい\r\n')
+    })
+
+    test('ASS は画面の大きさを動画にそろえ、本文の { } \\ を指定として読ませない', () => {
+        const ass = toAss([{ startMs: 0, endMs: 1000, text: 'a{\\b}c' }], { width: 1920, height: 1080, font: 'Yu Gothic UI' })
+        expect(ass).toContain('PlayResX: 1920\r\nPlayResY: 1080')
+        expect(ass).toContain('Style: Default,Yu Gothic UI,')
+        expect(ass).toContain('Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,a｛＼b｝c')
+        expect(escapeAss('x\ny')).toBe('x y')
+    })
+})
+
+describe('cursor', () => {
+    const track = [
+        { t: 0, kind: 'move', x: 100, y: 100 },
+        { t: 100, kind: 'move', x: 200, y: 300 },
+        { t: 150, kind: 'click', button: 'left', count: 1 },
+        { t: 160, kind: 'click', button: 'left', count: 1 },
+        { t: 400, kind: 'type' },
+    ]
+
+    test('記録の間は直線で補い、前後は端の位置。移動の記録が無ければ null', () => {
+        const moves = movesOf(track)
+        expect(cursorPositionAt(moves, -50)).toEqual({ x: 100, y: 100 })
+        expect(cursorPositionAt(moves, 50)).toEqual({ x: 150, y: 200 })
+        expect(cursorPositionAt(moves, 999)).toEqual({ x: 200, y: 300 })
+        expect(cursorPositionAt([], 0)).toBeNull()
+        // 同じ時刻の記録は後のものを使う
+        expect(movesOf([{ t: 0, kind: 'move', x: 1, y: 1 }, { t: 0, kind: 'move', x: 2, y: 2 }])).toEqual([{ t: 0, x: 2, y: 2 }])
+    })
+
+    test('コマごとに位置が変わったときだけ命令を出し、指す先（hotspot）の分ずらす', () => {
+        const { initial, commands } = cursorCommands(track, { fps: 10, durationMs: 300, hotspot: { x: 3, y: 3 }, ringSize: 64 })
+        expect(initial).toEqual({ x: 97, y: 97 })
+        const lines = commands.trim().split('\n')
+        expect(lines[0]).toBe('0.100 overlay@cursor x 197, overlay@cursor y 297;')
+        // 0.2 秒のコマは位置が変わらないので出さない
+        expect(lines.filter((line) => line.includes('overlay@cursor'))).toHaveLength(1)
+    })
+
+    test('クリックの印は押した位置を中心に出し、続けて押したら消さずに移す', () => {
+        const { commands } = cursorCommands(track, { fps: 10, durationMs: 1000, hotspot: { x: 0, y: 0 }, ringSize: 64, ringMs: 350 })
+        const ring = commands.trim().split('\n').filter((line) => line.includes('overlay@ring'))
+        expect(ring).toEqual([
+            '0.150 overlay@ring x 168, overlay@ring y 268;',
+            '0.160 overlay@ring x 168, overlay@ring y 268;',
+            `0.510 overlay@ring x ${OFFSCREEN};`,
+        ])
+    })
+
+    test('移動の記録が無ければカーソルを画面の外に置く。長さと fps が不正なら投げる', () => {
+        expect(cursorCommands([], { fps: 30, durationMs: 1000, hotspot: { x: 0, y: 0 }, ringSize: 64 })).toEqual({ initial: { x: OFFSCREEN, y: OFFSCREEN }, commands: '' })
+        expect(() => cursorCommands([], { fps: 0, durationMs: 1000, hotspot: { x: 0, y: 0 }, ringSize: 64 })).toThrow('fps')
+    })
+})
+
+describe('compose', () => {
+    test('ffmpeg の引数: 一定のコマ数に直してから印とカーソルを重ね、焼き込みあり・なしの2本を同じ長さで出す', () => {
+        const args = composeFfmpegArgs({
+            takeFile: 'D:\\takes\\take.mkv', cursorPng: 'cursor.png', ringPng: 'ring.png', commandsFile: 'cursor.cmd', assFile: 'subtitles.ass',
+            initial: { x: 10, y: 20 }, fps: 30, durationMs: 4500, plainOut: 'D:\\out\\a.mp4', subbedOut: 'D:\\out\\a.subbed.mp4',
+        })
+        const filter = args[args.indexOf('-filter_complex') + 1]
+        expect(filter.startsWith('[0:v]fps=30,sendcmd=f=cursor.cmd')).toBe(true)
+        expect(filter.indexOf('overlay@ring')).toBeLessThan(filter.indexOf('overlay@cursor'))
+        expect(filter).toContain('overlay@cursor=x=10:y=20:')
+        expect(filter).toContain('ass=subtitles.ass')
+        // フィルターの中には Windows のパスを書かない（: と \\ のエスケープを避けて相対で渡す）
+        expect(filter).not.toMatch(/[A-Z]:\\/)
+        expect(args.filter((a) => a === '-t').length).toBe(2)
+        expect(args[args.indexOf('-t') + 1]).toBe('4.500')
+        expect(args.at(-1)).toBe('D:\\out\\a.subbed.mp4')
+    })
+
+    test('コンタクトシートは数秒おき、短い動画でも最低の枚数を並べる', () => {
+        expect(contactSheetTimes(60000)).toEqual([2500, 7500, 12500, 17500, 22500, 27500, 32500, 37500, 42500, 47500, 52500, 57500])
+        expect(contactSheetTimes(4000)).toHaveLength(8)
+        expect(() => contactSheetTimes(0)).toThrow('長さ')
+    })
+})
+
 describe('引数', () => {
     test('create_vm: サブコマンド・--iso・--image-index（= 区切りと空白区切り）', () => {
         expect(parseArgs(['create', '--iso', 'D:\\iso\\win.iso'])).toMatchObject({ command: 'create', iso: 'D:\\iso\\win.iso', imageIndex: null })
@@ -291,5 +414,13 @@ describe('引数', () => {
         expect(() => parseCaptureArgs([])).toThrow('--script')
         expect(() => parseCaptureArgs(['--script', '../x'])).toThrow('--script')
         expect(() => parseCaptureArgs(['--script', 'smoke', '--fps', '60'])).toThrow('知らない引数')
+    })
+
+    test('compose: --take は必須で英小文字・数字・_ だけ、--lang は ja / en（既定 ja）', () => {
+        expect(parseComposeArgs(['--take', 'smoke'])).toEqual({ take: 'smoke', lang: 'ja' })
+        expect(parseComposeArgs(['--take=smoke', '--lang=en']).lang).toBe('en')
+        expect(() => parseComposeArgs([])).toThrow('--take')
+        expect(() => parseComposeArgs(['--take', '..\\x'])).toThrow('--take')
+        expect(() => parseComposeArgs(['--take', 'smoke', '--lang', 'fr'])).toThrow('--lang')
     })
 })

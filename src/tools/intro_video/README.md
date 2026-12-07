@@ -6,7 +6,7 @@ VM の中の ffmpeg で録画する。
 `npm test` には入れない（VM と VirtualBox が要るため）。純粋関数のテストだけが `test_tools` に入る
 （`src/tools/__tests__/intro_video.test.mjs`）。動画・音声・VM の作業ファイルは `build/video/` に出す（追跡しない）。
 
-いまは段1（VM の土台と試し撮り）まで。字幕と合成・読み上げ・3本の台本は後の段で足す。
+いまは段2（字幕・カーソルの重ね・合成・コンタクトシート）まで。読み上げと3本の台本は後の段で足す。
 
 ## ファイル
 
@@ -19,6 +19,10 @@ VM の中の ffmpeg で録画する。
 | `file_desk.mjs` | ファイルの窓口。VM が NAT のゲートウェイ越しに HTTP で、入力係と ffmpeg を取りに来て、録画を置いていく |
 | `agent_client.mjs` | 入力係への TCP の口（応答が無ければ時間切れで止める）と、台本から使う入力の道具（`input.click(locator)` など） |
 | `motion.mjs` | マウスの軌跡・要素の箱から画面座標への換算（純粋関数） |
+| `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と説明文から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る |
+| `subtitles.mjs` | 説明文を字幕に分け、場面の時刻に割り振って SRT と焼き込み用の ASS に書く（純粋関数） |
+| `cursor.mjs` | マウスの記録から各コマのカーソルの位置とクリックの印を求め、ffmpeg の sendcmd の命令にする（純粋関数） |
+| `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`） |
 | `timeline.mjs` | 場面の開始・終了時刻の記録・場面を順に流す `runScenes`・録画の最初のコマにそろえる `alignToRecording` |
 | `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り） |
 | `vm/agent.ps1` | VM の中の入力係。サインインのたびに起動し、ホストから 1行1件の JSON を受けてマウス・キーボード・UI Automation・録画（ffmpeg）を扱う |
@@ -65,6 +69,23 @@ VBoxManage ── スナップショット・起動・電源断
   `--script-template` で渡す。ひな形どおりだと後処理（Guest Additions と起動時タスク）を初回サインインで流すが、
   Windows 11 の新しい版ではこれが流れず、利用者も管理者グループに入らなかった。後処理は specialize の段（SYSTEM）へ移し、
   管理者への追加は `boot.ps1` が起動のたびに確かめる
+
+## 合成
+
+```powershell
+node src/tools/intro_video/compose.mjs --take smoke --lang ja
+```
+
+- 録画はコマの間隔が一定でない（gdigrab が指定のコマ数に届かない）ので、`fps` フィルターで一定のコマ数（`OUTPUT_FPS`）に直してから重ねる
+- カーソルは `cursor.json` の記録から、コマごとの位置を直線で補って求め、`sendcmd` で `overlay@cursor` の x / y を書き換えて動かす。
+  クリックすると押した位置に印（`overlay@ring`）を少しの間だけ出す。カーソルと印の画像は HTML を Playwright で透過 PNG に描く
+- 字幕は説明文（`narration/<lang>.json`）を文の終わり → 読点 → 空白の順で分け、場面の長さを文字数の割合で割り振る
+  （段3で読み上げの長さに置き換える）。焼き込みは画面の大きさを動画にそろえた ASS を libass で描く
+  （SRT をそのまま焼くと libass の既定の画面の高さで大きさが決まる）。SRT は YouTube へ別に上げる用
+- ffmpeg のフィルターの引数にはファイルを作業フォルダからの相対で渡す（Windows のパスの `:` と `\` をフィルターの中で
+  エスケープしなくて済むように、ffmpeg は作業フォルダで動かす）
+- 音声は段3まで無音を入れておく（出力の形を先にそろえる）
+- コンタクトシートは字幕を焼き込んだ版から数秒おきにコマを取り出して並べる。公開の前に、映ってはいけないものが無いかを見る
 
 ## VM の用意
 
@@ -135,6 +156,12 @@ PowerShell から npm を呼ぶと、`--` の後ろの引数が npm に食われ
 - 試し撮りで、録画（可逆・yuv444p）の文字はにじまない。マウスがボタンに入った記録の時刻と、録画でボタンの色が変わった
   コマの時刻の差は1コマ以内
 - 電源ボタン（ACPI）では VM が止まらなかった。撮影はスナップショットへ戻すので電源断で止める
+
+## 段2で確かめたこと
+
+- 試し撮りのテイクから、ja / en の字幕あり・なしの mp4・SRT・コンタクトシートができる。カーソルはボタンを押したコマで
+  ボタンの上にあり、クリックの印も押した位置に出る
+- ホストの ffmpeg の libass で、日本語の字幕（Yu Gothic UI）が描ける
 
 ## 確かめていないこと
 

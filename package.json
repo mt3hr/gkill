@@ -73,7 +73,8 @@
     "test_wear_os": "node src/tools/run_test_suite.mjs test_wear_os",
     "codeql": "node src/tools/codeql.mjs",
     "intro_video_vm": "node src/tools/intro_video/create_vm.mjs",
-    "intro_video_capture": "node src/tools/intro_video/capture_vm.mjs"
+    "intro_video_capture": "node src/tools/intro_video/capture_vm.mjs",
+    "intro_video_compose": "node src/tools/intro_video/compose.mjs"
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.1.3",
