@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 	_ "modernc.org/sqlite"
 )
 
@@ -20,7 +21,7 @@ import (
 // —— そのときタイトルは最初の発言の冒頭で代用する(loader.go)。
 func readConversationSummaries(filePath string) (map[string]conversationMeta, error) {
 	// immutable=1 は使わない(WAL の残りを読めなくなる)。mode=ro で開く。
-	db, err := sql.Open("sqlite", "file:"+filepath2uri(filePath)+"?mode=ro&_pragma=busy_timeout(3000)")
+	db, err := sql.Open("sqlite", sdk.SQLiteFileURI(filepath2uri(filePath))+"?mode=ro&_pragma=busy_timeout(3000)")
 	if err != nil {
 		return nil, fmt.Errorf("error at open conversation summaries %s: %w", filePath, err)
 	}

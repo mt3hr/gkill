@@ -58,7 +58,7 @@ func (c *cache) openDB(pluginDir string) error {
 		return nil
 	}
 	dbPath := sdk.CacheDBPath(pluginDir)
-	db, err := sql.Open("sqlite", "file:"+dbPath+
+	db, err := sql.Open("sqlite", sdk.SQLiteFileURI(dbPath)+
 		"?_txlock=immediate"+
 		"&_pragma=busy_timeout(6000)"+
 		"&_pragma=journal_mode(WAL)"+

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/find_word"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl/sqliteuri"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 
 	"database/sql"
@@ -104,6 +105,18 @@ const ConfigDBDSNParams = "?_pragma=busy_timeout(6000)" +
 	"&_pragma=synchronous(FULL)" +
 	"&_pragma=journal_mode(DELETE)"
 
+// SQLiteFileURI はファイルのパス（またはメモリ DB の名前）を SQLite の file: URI にする。
+// sql.Open("sqlite", ...) の DSN を "file:" + パスの連結で組まず、必ずこれを通すこと（後ろに "?..." の引数を足してよい）。
+//
+// パスに `#` があると SQLite はそこから先を捨て、**エラーを出さずに切り詰めた別のパスの DB を開く（無ければ作る）**。
+// `%` + 16進2桁は文字に復号され、`?` はそこから先が引数になる。パスにはホームと利用者 ID が入り、
+// Windows のユーザー名には `#` と `%` が使える。規則の本文は sqliteuri.FileURI（プラグイン SDK と共有する）。
+// 守るテストは sqlite_file_uri_test.go（特殊文字を含むパスで、ちょうどそのパスにファイルができて読み書きできること。
+// "file:" の連結を落とすソース走査も同じファイル）。
+func SQLiteFileURI(path string) string {
+	return sqliteuri.FileURI(path)
+}
+
 // Preparer は *sql.DB / *sql.Tx / *sql.Conn が共通に持つ PrepareContext だけを切り出したもの。
 //
 // 各 rep の追記 INSERT（insertXxxRow）はこれを受け取る。rep 自身の接続（AddXxxInfo）にも、
@@ -168,7 +181,7 @@ func OpenRepositoryDBConnection(ctx context.Context, filename string, allowCreat
 }
 
 func openSQLiteDBConnection(filename string, mode string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite", "file:"+filename+sqliteDataDSNParams+mode)
+	db, err := sql.Open("sqlite", SQLiteFileURI(filename)+sqliteDataDSNParams+mode)
 	if err != nil {
 		err = fmt.Errorf("error at open database %s: %w", filename, err)
 		return nil, err
@@ -194,7 +207,7 @@ func OpenSQLiteDBConnectionForTx(ctx context.Context, filename string) (*sql.DB,
 	if err := RequireDBFile(filename); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", "file:"+filename+sqliteDataDSNParams+openExistingMode+"&_txlock=immediate")
+	db, err := sql.Open("sqlite", SQLiteFileURI(filename)+sqliteDataDSNParams+openExistingMode+"&_txlock=immediate")
 	if err != nil {
 		err = fmt.Errorf("error at open database for tx %s: %w", filename, err)
 		return nil, err

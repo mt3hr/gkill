@@ -593,7 +593,7 @@ func NewGkillRepositories(userID string) (*GkillRepositories, error) {
 	var TempMemoryDBMutex *sync.RWMutex
 	var TempMemoryDB *sql.DB
 	if gkill_options.IsCacheInMemory {
-		CacheMemoryDB, err = sql.Open("sqlite", "file:gkill_memory_db_"+userID+"?mode=memory&cache=shared&_txlock=immediate&_pragma=busy_timeout(6000)&_pragma=journal_mode(MEMORY)&_pragma=synchronous(OFF)")
+		CacheMemoryDB, err = sql.Open("sqlite", sqlite3impl.SQLiteFileURI("gkill_memory_db_"+userID)+"?mode=memory&cache=shared&_txlock=immediate&_pragma=busy_timeout(6000)&_pragma=journal_mode(MEMORY)&_pragma=synchronous(OFF)")
 		if err != nil {
 			// **return を落とさないこと。** 失敗時 CacheMemoryDB は nil で、
 			// 直後の SetMaxOpenConns が nil ポインタ参照で落ちる。
@@ -611,7 +611,7 @@ func NewGkillRepositories(userID string) (*GkillRepositories, error) {
 		CacheMemoryDB.SetConnMaxLifetime(0) // 無限
 		CacheMemoryDB.SetConnMaxIdleTime(0) // 無限
 
-		TempMemoryDB, err = sql.Open("sqlite", "file:gkill_temp_db_"+userID+"?mode=memory&cache=shared&_txlock=immediate&_pragma=busy_timeout(6000)&_pragma=journal_mode(MEMORY)&_pragma=synchronous(OFF)")
+		TempMemoryDB, err = sql.Open("sqlite", sqlite3impl.SQLiteFileURI("gkill_temp_db_"+userID)+"?mode=memory&cache=shared&_txlock=immediate&_pragma=busy_timeout(6000)&_pragma=journal_mode(MEMORY)&_pragma=synchronous(OFF)")
 		if err != nil {
 			// 上の CacheMemoryDB と同じ。nil のまま SetMaxOpenConns を呼ぶと落ちる。
 			err = fmt.Errorf("error at open temp memory database: %w", err)
@@ -632,14 +632,14 @@ func NewGkillRepositories(userID string) (*GkillRepositories, error) {
 	} else {
 		tempCacheSubDir := os.ExpandEnv(filepath.Join(gkill_options.CacheDir, "temp_cache"))
 		os.MkdirAll(tempCacheSubDir, os.ModePerm)
-		TempMemoryDB, err = sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(tempCacheSubDir, userID+"_temp_.db"))+"?_pragma=busy_timeout(6000)&_pragma=synchronous(FULL)&_pragma=journal_mode(WAL)")
+		TempMemoryDB, err = sql.Open("sqlite", sqlite3impl.SQLiteFileURI(filepath.ToSlash(filepath.Join(tempCacheSubDir, userID+"_temp_.db")))+"?_pragma=busy_timeout(6000)&_pragma=synchronous(FULL)&_pragma=journal_mode(WAL)")
 		if err != nil {
 			err = fmt.Errorf("error at open database: %w", err)
 			return nil, err
 		}
 		latestDataRepAddrCacheSubDir := os.ExpandEnv(filepath.Join(gkill_options.CacheDir, "latest_data_repository_address_cache"))
 		os.MkdirAll(latestDataRepAddrCacheSubDir, os.ModePerm)
-		CacheMemoryDB, err = sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(latestDataRepAddrCacheSubDir, userID+"_cache_.db"))+"?_pragma=busy_timeout(6000)&_pragma=synchronous(FULL)&_pragma=journal_mode(WAL)")
+		CacheMemoryDB, err = sql.Open("sqlite", sqlite3impl.SQLiteFileURI(filepath.ToSlash(filepath.Join(latestDataRepAddrCacheSubDir, userID+"_cache_.db")))+"?_pragma=busy_timeout(6000)&_pragma=synchronous(FULL)&_pragma=journal_mode(WAL)")
 		if err != nil {
 			err = fmt.Errorf("error at open database: %w", err)
 			return nil, err

@@ -56,7 +56,7 @@ func (c *cache) openDB(pluginDir string) error {
 	// sqlite3impl.GetSQLiteDBConnection は使わない。
 	// あれは journal_mode を DELETE に固定するので、バックグラウンドで書いている間
 	// 読み手が busy_timeout まで待たされる。派生キャッシュは自前でWALを開く。
-	db, err := sql.Open("sqlite", "file:"+dbPath+
+	db, err := sql.Open("sqlite", sdk.SQLiteFileURI(dbPath)+
 		"?_txlock=immediate"+
 		"&_pragma=busy_timeout(6000)"+
 		"&_pragma=journal_mode(WAL)"+

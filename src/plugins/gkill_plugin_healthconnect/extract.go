@@ -110,7 +110,7 @@ func extractSnapshot(entry sdk.SourceEntry, dir string) (string, error) {
 //
 // immutable=1 なので -journal / -wal / -shm は作られず、ロックも取らない（展開した写しは誰も書かない）。
 func openExtracted(path string) (*sql.DB, error) {
-	dsn := "file:" + strings.ReplaceAll(path, `\`, "/") +
+	dsn := sdk.SQLiteFileURI(strings.ReplaceAll(path, `\`, "/")) +
 		"?mode=ro&immutable=1&_pragma=query_only(1)&_pragma=temp_store(MEMORY)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {

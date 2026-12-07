@@ -47,7 +47,7 @@ type accountDAOSQLite3Impl struct {
 
 func NewAccountDAOSQLite3Impl(ctx context.Context, filename string) (AccountDAO, error) {
 	var err error
-	db, err := sql.Open("sqlite", "file:"+filename+sqlite3impl.ConfigDBDSNParams)
+	db, err := sql.Open("sqlite", sqlite3impl.SQLiteFileURI(filename)+sqlite3impl.ConfigDBDSNParams)
 	if err != nil {
 		err = fmt.Errorf("error at open database %s: %w", filename, err)
 		return nil, err

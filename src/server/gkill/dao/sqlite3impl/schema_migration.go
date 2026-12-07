@@ -29,7 +29,7 @@ func OpenExistingDBReadOnly(filename string) (*sql.DB, error) {
 	if err := RequireDBFile(filename); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", "file:"+filename+configDBReadOnlyDSNParams)
+	db, err := sql.Open("sqlite", SQLiteFileURI(filename)+configDBReadOnlyDSNParams)
 	if err != nil {
 		return nil, fmt.Errorf("error at open database read only %s: %w", filename, err)
 	}
@@ -42,7 +42,7 @@ func OpenExistingConfigDBForMigration(filename string) (*sql.DB, error) {
 	if err := RequireDBFile(filename); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", "file:"+filename+ConfigDBDSNParams+openExistingMode)
+	db, err := sql.Open("sqlite", SQLiteFileURI(filename)+ConfigDBDSNParams+openExistingMode)
 	if err != nil {
 		return nil, fmt.Errorf("error at open database %s: %w", filename, err)
 	}

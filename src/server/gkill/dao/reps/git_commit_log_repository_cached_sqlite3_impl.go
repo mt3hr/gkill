@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 func NewGitRepCachedSQLite3ImplPersistent(ctx context.Context, gitRep GitCommitLogRepository, cacheDBPath string, dbName string, backgroundUpdate bool) (GitCommitLogRepository, error) {
 	m := &sync.RWMutex{}
 
-	db, err := sqllib.Open("sqlite", cacheDBPath+"?_txlock=immediate&_pragma=busy_timeout(6000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)")
+	db, err := sqllib.Open("sqlite", sqlite3impl.SQLiteFileURI(cacheDBPath)+"?_txlock=immediate&_pragma=busy_timeout(6000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)")
 	if err != nil {
 		return nil, fmt.Errorf("error at open persistent git commit log cache db: %w", err)
 	}

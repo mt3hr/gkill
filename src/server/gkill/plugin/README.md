@@ -6,7 +6,7 @@ gkill プラグインシステムのサーバー側実装。プラグインプ�
 
 ```
 plugin/
-└── sdk/                # プラグイン作者向け Go SDK（19ファイルが直下、サブパッケージ含め31ファイル。うちテスト14）
+└── sdk/                # プラグイン作者向け Go SDK（20ファイルが直下、サブパッケージ含め32ファイル。うちテスト14）
     ├── types.go        # 公開型定義（Query, Kyou, Config）。Query は gkill の検索条件の全体（FindQuery）と写し（IDs / Reps / IncludeEndTimeIs）も持つ。MatchID / IDMatcher / MatchRep
     ├── match_words.go  # Query.MatchText / Matcher — ワード判定（gkill 本体と同じ規則。本体は再判定しないので FindKyous で必ず通す）
     ├── handler.go      # Handler struct（プラグイン作者が実装するインターフェース）
@@ -14,6 +14,7 @@ plugin/
     ├── config.go       # LoadConfig / SaveConfig / EnsureConfig（config.json 読み書き）
     ├── source.go       # ParseSourceDirs / ExpandSourceDirs（source_dirs のグロブ・`~`・環境変数展開の共通実装）
     ├── cache_path.go   # CacheDBPath（$GKILL_HOME/caches/plugin_cache/<user>/<plugin>/cache.db の解決）
+    ├── sqlite_uri.go   # SQLiteFileURI（DB のパスを SQLite の file: URI にする。`#`・`%`・`?` を逃がす。本体と同じ sqliteuri の規則）
     ├── log.go          # LogWarn / LogError（stderr の接頭辞行 + gkill_log）と LogInfo / LogDebug（gkill_log だけ）
     ├── plugin_log.go   # Run() が開く $GKILL_HOME/logs/gkill_plugin_<name>*.log（レベル・回転は本体から環境変数で継ぐ。ADR-0313）
     ├── sdk_test.go     # Run() ループのテスト（TestRunLoop_* 21本 + 型別データの往復）
