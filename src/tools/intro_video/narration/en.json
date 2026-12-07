@@ -6,6 +6,6 @@
     "v1_install": "Choose the quick install and it goes straight in. No administrator rights are needed. If you have AI apps installed, you can connect them here too.",
     "v1_first_open": "When it finishes, gkill opens in your browser. From this PC, you get in without a password.",
     "v1_pwa": "Install it as an app, and it stays out of your tabs and opens from the Start menu.",
-    "v1_sample_data": "To just try it out, use the sample data. Extract the zip and open the LAUNCH batch file. You can cancel the firewall prompt.",
+    "v1_sample_data": "To just try it out, use the sample data. Extract the zip and open the LAUNCH batch file.",
     "v1_outro": "The next video shows what gkill can do. The third one connects it to AI."
 }

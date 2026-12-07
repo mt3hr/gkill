@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -279,6 +280,21 @@ func TestGkillSampleData(t *testing.T) {
 			if countByBaseType(baseType) == 0 {
 				t.Errorf("data_type=%q 系の Kyou が0件。サンプルデータのこの rep が現行コードで読めていない。集計: %v",
 					baseType, countsByDataType)
+			}
+		}
+	})
+
+	t.Run("listens_on_loopback_only", func(t *testing.T) {
+		// サンプルデータは LAUNCH のバッチから、インストールした gkill と同じ PC で試すためのもの。
+		// 待受のホストを空（":8888"）にすると全インターフェースで待ち、初回起動で Windows ファイアウォールの確認が出る。
+		// 開く URL（LAUNCH_GKILL_SAMPLE_DATA.bat の http://127.0.0.1:8888/）と同じ 127.0.0.1 に固定しておく
+		for _, serverConfig := range serverConfigs {
+			if !serverConfig.EnableThisDevice {
+				continue
+			}
+			host, _, err := net.SplitHostPort(serverConfig.Address)
+			if err != nil || host != "127.0.0.1" {
+				t.Errorf("サンプルの server_config.db の ADDRESS が 127.0.0.1 で待っていない: %q（全インターフェースで待つと、初回起動でファイアウォールの確認が出る）", serverConfig.Address)
 			}
 		}
 	})

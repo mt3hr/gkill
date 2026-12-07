@@ -127,12 +127,12 @@ function detachServerStartupWatchers() {
   if (onServerEarlyExit) { server.off('exit', onServerEarlyExit); onServerEarlyExit = null }
 }
 
-// サンプルデータ入りの2台目。--address がDB内の ADDRESS(:8888) より優先されるので
+// サンプルデータ入りの2台目。--address がDB内の ADDRESS(127.0.0.1:8888) より優先されるので
 // ポート衝突しない (gkill_options.ResolveServerAddress)
 //
 // 起動の前に migrate を同期で流す（ADR-0224）。コミット済みのサンプルが古い版のまま残っていると
 // サーバは起動を拒否し、下の待ち合わせは「30秒で起動せず」としか言えない。ここなら理由が出る。
-// やることが無ければ何もせずに成功する。--address を付けるのは、稼働確認が DB 内の :8888 を見ないようにするため。
+// やることが無ければ何もせずに成功する。--address を付けるのは、稼働確認が DB 内の 127.0.0.1:8888 を見ないようにするため。
 console.log(`[E2E] Migrating sample-data home ${sampleTestHome}`)
 try {
   execFileSync(gkillServerBin, [

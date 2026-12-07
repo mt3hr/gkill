@@ -5,7 +5,7 @@
 // 要素の掴み方:
 //   - Web のページ（GitHub・gkill）は Playwright の要素（CDP）
 //   - Edge の枠・エクスプローラー・インストーラーは UI Automation の名前（言語ごとの文言は LABELS）
-//   - SmartScreen・添付ファイルの警告・ファイアウォールの確認は UI Automation から見えない（権限の高い窓）ので、
+//   - SmartScreen・添付ファイルの警告は UI Automation から見えない（権限の高い窓）ので、
 //     画面の座標で押す（VM の画面の大きさは仕様値で固定。窓は画面の中央に出る）
 import { waitFor } from '../vbox.mjs'
 
@@ -38,7 +38,6 @@ const LABELS = {
         extractButton: '展開(E)',
         // UI Automation から見えない窓は、前面の窓の名前で出たのを確かめる
         attachmentWarningTitle: 'セキュリティの警告$',
-        firewallTitle: '^Windows セキュリティ$',
         // 記録ビューの下の帯。記録を読み終えると件数が出る（読み込み中は「取得中」）
         recordCount: /^[0-9]+件のアイテム$/,
     },
@@ -53,7 +52,6 @@ const FIXED_POINTS = {
         smartScreenMoreInfo: { x: 745, y: 456 },
         smartScreenRun: { x: 1046, y: 706 },
         attachmentRun: { x: 1025, y: 546 },
-        firewallCancel: { x: 1062, y: 682 },
     },
 }
 
@@ -247,11 +245,7 @@ export const take = {
                 await waitForForeground(ctx, l.attachmentWarningTitle, { what: 'セキュリティの警告' })
                 await sleep(800)
                 await ctx.input.click(p.attachmentRun)
-                // 待受が全インターフェースなので、初回はファイアウォールの確認が出る（出るまでの時間は毎回違う）。
-                // この PC の中で使うだけなのでキャンセル
-                await ctx.fastForward(FAST.wait, () => waitForForeground(ctx, l.firewallTitle, { timeoutMs: 60000, what: 'ファイアウォールの確認' }))
-                await sleep(1500)
-                await ctx.input.click(p.firewallCancel)
+                // サンプルデータの待受は 127.0.0.1 だけなので、ファイアウォールの確認は出ない
                 // サーバの起動と記録の読み込みを待つ間も早送り。読み終わった一覧は普通の速さで見せる
                 await ctx.fastForward(FAST.wait, async () => {
                     await usePage(ctx, /:8888\//, { timeoutMs: 180000 })
