@@ -17,7 +17,7 @@ import { composeFfmpegArgs, contactSheetTimes, parseComposeArgs } from '../intro
 import { encodeWav, joinWithGaps, normalizePeak, parseWav, placeClips, wavDurationMs } from '../intro_video/wav.mjs'
 import {
     CUE_GAP_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, VOICES,
-    applyReading, checkManifest, cueCacheKey, placeNarration, planNarration, sceneDigest, sceneHoldMs,
+    applyReading, checkManifest, cueCacheKey, placeNarration, planNarration, sceneDigest, sceneHoldMs, tightenSpacing,
 } from '../intro_video/narration.mjs'
 import { parseTtsArgs } from '../intro_video/tts.mjs'
 import { stampNarrationDigests, withNarrationHolds } from '../intro_video/capture_vm.mjs'
@@ -390,9 +390,16 @@ describe('narration', () => {
 
     test('字幕と同じ区切りで、字幕の文面と読み上げの文面の対にする', () => {
         expect(planNarration('gkill を開きます。', { lang: 'ja', reading: { gkill: 'ジーキル' } }))
-            .toEqual([{ text: 'gkill を開きます。', spoken: 'ジーキル を開きます。' }])
+            .toEqual([{ text: 'gkill を開きます。', spoken: 'ジーキルを開きます。' }])
         expect(planNarration('', { lang: 'en', reading: {} })).toEqual([])
         expect(() => planNarration('a', { lang: 'fr', reading: {} })).toThrow('知らない言語')
+    })
+
+    test('日本語の読み上げは、英数字と日本語の境目の空白だけを抜く（英数字どうしと英語は残す）', () => {
+        expect(tightenSpacing('gkill は GitHub の AI アプリ', 'ja')).toBe('gkillはGitHubのAIアプリ')
+        expect(tightenSpacing('Microsoft Edge で　開く', 'ja')).toBe('Microsoft Edgeで開く')
+        expect(tightenSpacing('Open the app in Edge.', 'en')).toBe('Open the app in Edge.')
+        expect(planNarration('gkill を開きます。', { lang: 'en', reading: {} })[0].spoken).toBe('gkill を開きます。')
     })
 
     test('鍵は声と文面で決まり、声の表記（name・credit）では変わらない', () => {

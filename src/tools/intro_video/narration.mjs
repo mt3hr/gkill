@@ -29,10 +29,17 @@ export function applyReading(text, reading) {
     return text.replace(new RegExp(pattern, 'gi'), (match) => lookup.get(match.toLowerCase()) ?? match)
 }
 
+// 日本語の読み上げでは、英数字と日本語の境目の空白（「gkill を」の空白）を抜く。字幕は読みやすさのために空白を残すが、
+// VOICEVOX は空白を息継ぎとして読み、語と語の間が空いて聞こえる。英数字どうしの空白（「Microsoft Edge」）は語の区切りなので残す
+export function tightenSpacing(text, lang) {
+    if (lang !== 'ja') return text
+    return text.replace(/(?<=[^\x00-\x7F])[ \u3000]+|[ \u3000]+(?=[^\x00-\x7F])/g, '')
+}
+
 // 場面の説明文を、字幕の区切りごとに「字幕の文面」と「読み上げの文面」の対にする。説明文が空なら []（無音の場面）
 export function planNarration(text, { lang, reading }) {
     if (!Object.hasOwn(SUBTITLE_LIMITS, lang)) throw new Error(`知らない言語です: ${lang}`)
-    return splitNarration(text, SUBTITLE_LIMITS[lang]).map((part) => ({ text: part, spoken: applyReading(part, reading) }))
+    return splitNarration(text, SUBTITLE_LIMITS[lang]).map((part) => ({ text: part, spoken: tightenSpacing(applyReading(part, reading), lang) }))
 }
 
 function synthesisKey(voice) {
