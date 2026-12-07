@@ -46,7 +46,7 @@ func performDummyPasswordVerification(credential string) {
 // 送ったときだけ照合を飛ばします（ADR-0715）。
 // 成功時はSessionIDを返すほか、そのユーザにURLogブックマークレット用
 // (ApplicationName = "urlog_bookmarklet") のセッションが無ければ併せて作成します。
-// 既にあって期限切れの場合はsession_idを変えずに有効期限だけ延ばすので、
+// 既にあればログインのたびにsession_idを変えずに有効期限だけ延ばすので、
 // 発行済みのブックマークレットを貼り替えずに済みます。
 func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 
@@ -205,7 +205,9 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 // issueLoginSession は userID のログインセッションを作り、そのセッション ID を返す。
-// URLog ブックマークレット用のセッションが無ければ併せて作り、期限切れなら session_id を変えずに期限だけ延ばす。
+// URLog ブックマークレット用のセッションが無ければ併せて作り、あれば session_id を変えずに期限だけ延ばす。
+// 延ばすのは「期限切れのときだけ」ではなく毎回。ログインした画面のセッション（30日）より先に
+// ブックマークレット用だけが切れ、次にログインするまでブックマークレットが 401 になるのを防ぐ。
 // 手でのログイン（HandleLogin）と同じ PC の自動ログイン（HandleLocalAutoLogin）が共有する。
 func (g *GkillServerAPI) issueLoginSession(r *http.Request, userID string, localeName string) (string, *message.GkillError) {
 	// ログインセッション追加
@@ -295,8 +297,10 @@ func (g *GkillServerAPI) issueLoginSession(r *http.Request, userID string, local
 			}
 			return "", gkillError
 		}
-	} else if time.Now().After(urlogBookmarkletSession.ExpirationTime) {
-		// 期限切れの場合は有効期限を更新する（session_idは維持するので既存ブックマークレットがそのまま使える）
+	} else {
+		// ログインのたびに有効期限を更新する（session_idは維持するので既存ブックマークレットがそのまま使える）。
+		// 期限切れのときだけ延ばしていたころは、別の端末で期限の数日前にログインすると延びないまま切れ、
+		// 次のログインまでブックマークレットが 401 を返していた
 		urlogBookmarkletSession.ExpirationTime = time.Now().Add(time.Hour * 24 * 30)
 		urlogBookmarkletSession.LoginTime = time.Now()
 		ok, err := g.GkillDAOManager.ConfigDAOs.LoginSessionDAO.UpdateLoginSession(r.Context(), urlogBookmarkletSession)

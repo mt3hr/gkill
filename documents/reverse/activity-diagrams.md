@@ -311,7 +311,8 @@ flowchart TD
     SaveSession --> CheckBookmarklet{URLogブックマークレット<br>セッション存在?}
 
     CheckBookmarklet -->|No| CreateBookmarklet[ブックマークレット用<br>セッション作成]
-    CheckBookmarklet -->|Yes| ReturnSession
+    CheckBookmarklet -->|Yes| ExtendBookmarklet[有効期限を30日先へ延長<br>session_idは維持]
+    ExtendBookmarklet --> ReturnSession
     CreateBookmarklet --> ReturnSession([session_id返却])
 ```
 

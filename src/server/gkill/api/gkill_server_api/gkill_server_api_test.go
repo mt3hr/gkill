@@ -9161,3 +9161,62 @@ func TestHandleGetKyous_ReKyouWithDeletedTarget(t *testing.T) {
 		t.Errorf("ターゲットが削除済みのReKyou (ID=%s) が検索結果に出ている", rekyouID)
 	}
 }
+
+// findURLogBookmarkletSession は利用者の URLog ブックマークレット用セッションを返す。無ければテストを落とす。
+func findURLogBookmarkletSession(t *testing.T, gkillAPI *GkillServerAPI, userID string) *account_state.LoginSession {
+	t.Helper()
+	sessions, err := gkillAPI.GkillDAOManager.ConfigDAOs.LoginSessionDAO.GetAllLoginSessions(context.Background())
+	if err != nil {
+		t.Fatalf("GetAllLoginSessions failed: %v", err)
+	}
+	for _, s := range sessions {
+		if s.ApplicationName == "urlog_bookmarklet" && s.UserID == userID {
+			return s
+		}
+	}
+	t.Fatalf("URLog ブックマークレット用セッションが作られていない")
+	return nil
+}
+
+// ログインのたびに、ブックマークレット用セッションの期限を session_id を変えずに延ばす。
+// 期限切れのときだけ延ばしていたころは、期限の数日前に（別の端末で）ログインしても延びず、
+// ログインした画面のセッションはまだ有効なのにブックマークレットだけが 401 を返していた。
+func TestHandleLogin_ExtendsURLogBookmarkletSessionOnEveryLogin(t *testing.T) {
+	cases := []struct {
+		name      string
+		remaining time.Duration
+	}{
+		{"まだ切れていない（期限の直前）", time.Hour},
+		{"切れている", -time.Hour},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ts, gkillAPI, cleanup := setupTestRouter(t)
+			defer cleanup()
+			addPasswordlessAccount(t, gkillAPI, "testuser", false)
+
+			if resp := passwordlessLogin(t, ts.URL, "testuser", nil); len(resp.Errors) != 0 {
+				t.Fatalf("1回目のログインに失敗: %+v", resp)
+			}
+			first := findURLogBookmarkletSession(t, gkillAPI, "testuser")
+			first.ExpirationTime = time.Now().Add(c.remaining)
+			if _, err := gkillAPI.GkillDAOManager.ConfigDAOs.LoginSessionDAO.UpdateLoginSession(context.Background(), first); err != nil {
+				t.Fatalf("UpdateLoginSession failed: %v", err)
+			}
+
+			if resp := passwordlessLogin(t, ts.URL, "testuser", nil); len(resp.Errors) != 0 {
+				t.Fatalf("2回目のログインに失敗: %+v", resp)
+			}
+			second := findURLogBookmarkletSession(t, gkillAPI, "testuser")
+			if second.SessionID != first.SessionID {
+				t.Fatalf("session_id が変わった（発行済みのブックマークレットが使えなくなる）: %s → %s", first.SessionID, second.SessionID)
+			}
+			if minExpiry := time.Now().Add(29 * 24 * time.Hour); second.ExpirationTime.Before(minExpiry) {
+				t.Fatalf("ログインしたのに期限が延びていない: %v", second.ExpirationTime)
+			}
+			if _, gkillError, err := gkillAPI.getAccountFromSessionIDWithApplicationName(context.Background(), second.SessionID, "urlog_bookmarklet", "en"); err != nil {
+				t.Fatalf("延ばしたセッションで認証が通らない: %v %+v", err, gkillError)
+			}
+		})
+	}
+}
