@@ -261,6 +261,20 @@ ko.AIKindReadWrite=읽기·쓰기(기록 추가·편집·삭제도 가능)
 es.AIKindReadWrite=Lectura y escritura (también puede añadir, editar y eliminar registros)
 fr.AIKindReadWrite=Lecture et écriture (peut aussi ajouter, modifier et supprimer des enregistrements)
 de.AIKindReadWrite=Lesen und schreiben (kann Einträge auch hinzufügen, bearbeiten und löschen)
+ja.AIMemoTitle=AI 連携:
+en.AIMemoTitle=AI connection:
+zh.AIMemoTitle=AI 连接：
+ko.AIMemoTitle=AI 연결:
+es.AIMemoTitle=Conexión con IA:
+fr.AIMemoTitle=Connexion à l'IA :
+de.AIMemoTitle=KI-Verbindung:
+ja.AIMemoNone=どの AI アプリともつながない
+en.AIMemoNone=Do not connect any AI app
+zh.AIMemoNone=不连接任何 AI 应用
+ko.AIMemoNone=어떤 AI 앱과도 연결하지 않음
+es.AIMemoNone=No conectar ninguna aplicación de IA
+fr.AIMemoNone=Ne connecter aucune application d'IA
+de.AIMemoNone=Keine KI-App verbinden
 ja.MaintUninstall=アンインストールする
 en.MaintUninstall=Uninstall
 zh.MaintUninstall=卸载
@@ -638,6 +652,42 @@ begin
   end
   else if TestParam('GKILLAI') <> '' then
     Result := ' --ai_clients "' + TestParam('GKILLAI') + '" --ai_kind read';
+end;
+
+// 「インストール準備完了」の一覧に、AI 連携のページで選んだもの（つなぐアプリと許す操作）を足す。
+// ページを出さなかったら（AI アプリが無い・保守で別のことを選んだ）何も足さない
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+var
+  I: Integer;
+  AIInfo: String;
+begin
+  Result := '';
+  if MemoUserInfoInfo <> '' then
+    Result := Result + MemoUserInfoInfo + NewLine + NewLine;
+  if MemoDirInfo <> '' then
+    Result := Result + MemoDirInfo + NewLine + NewLine;
+  if MemoTypeInfo <> '' then
+    Result := Result + MemoTypeInfo + NewLine + NewLine;
+  if MemoComponentsInfo <> '' then
+    Result := Result + MemoComponentsInfo + NewLine + NewLine;
+  if MemoGroupInfo <> '' then
+    Result := Result + MemoGroupInfo + NewLine + NewLine;
+  if MemoTasksInfo <> '' then
+    Result := Result + MemoTasksInfo + NewLine + NewLine;
+  if not AIPageShown then
+    exit;
+  AIInfo := '';
+  for I := 0 to GetArrayLength(AIClientIDs) - 1 do
+    if AIPage.Values[I] then
+      AIInfo := AIInfo + Space + AIClientLabel(AIClientIDs[I]) + NewLine;
+  if AIInfo = '' then
+    AIInfo := Space + CustomMessage('AIMemoNone') + NewLine
+  else if AIPage.CheckListBox.Checked[AIReadWriteIndex] then
+    AIInfo := AIInfo + Space + CustomMessage('AIKindGroup') + ': ' + CustomMessage('AIKindReadWrite') + NewLine
+  else
+    AIInfo := AIInfo + Space + CustomMessage('AIKindGroup') + ': ' + CustomMessage('AIKindRead') + NewLine;
+  Result := Result + CustomMessage('AIMemoTitle') + NewLine + AIInfo;
 end;
 
 // 画面で選ばれたことを、gkill_server setup の引数にする

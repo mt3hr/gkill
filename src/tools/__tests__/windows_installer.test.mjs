@@ -86,6 +86,21 @@ describe('gkill.iss', () => {
     expect(aiClientsGo).toContain('BoolVar(&aiClientsManaged, "managed"')
   })
 
+  test('「インストール準備完了」の一覧に、AI 連携で選んだアプリと許す操作が出る', () => {
+    const code = codeSection(ISS)
+    // UpdateReadyMemo を定義すると、Inno の既定の一覧は出なくなる。既定の段（場所・種類・コンポーネントなど）も自分で並べ直す
+    const memo = code.slice(code.indexOf('function UpdateReadyMemo('))
+    expect(memo.length).toBeLessThan(code.length)
+    for (const info of ['MemoDirInfo', 'MemoTypeInfo', 'MemoComponentsInfo', 'MemoGroupInfo', 'MemoTasksInfo']) {
+      expect(memo).toContain(`if ${info} <> '' then`)
+    }
+    for (const message of ['AIMemoTitle', 'AIMemoNone', 'AIKindRead', 'AIKindReadWrite']) {
+      expect(memo).toContain(`CustomMessage('${message}')`)
+    }
+    // ページを出さなかったら（setup に --ai_clients を渡さないとき）AI 連携の段を出さない
+    expect(memo).toContain('if not AIPageShown then')
+  })
+
   test('パスワードをコマンドラインに載せない（入力ファイル経由）', () => {
     const code = codeSection(ISS)
     expect(code).toContain('--account_file')
