@@ -30,8 +30,8 @@ export const ROOT = path.resolve(__dirname, '..', '..') // src/tools/ → リポ
 export const ATTESTATION_FILE = 'test_attestation.local.json'
 export const ATTESTATION_SCHEMA = 1
 
-// release が要求するスイート。`npm test` の並び（先頭の build_test_server を除く）と同じ集合。
-export const REQUIRED_SUITES = [
+// `npm test` が流すスイート（先頭の build_test_server を除いた並び）。
+export const NPM_TEST_SUITES = [
   'verify_docs',
   'test_server',
   'test_client_unit',
@@ -42,6 +42,14 @@ export const REQUIRED_SUITES = [
   'test_android',
   'test_wear_os',
 ]
+
+// `npm test` に入れないが release が要求するスイート。VM（VirtualBox。ホストのハイパーバイザーを止めて動かす）で
+// インストーラーを入れ、各 AI アプリの画面で質問して答えを確かめる（利用者が VM の窓で操作する）ので、
+// リリースの前に1回だけ流す（src/tools/ai_clients_vm/）
+export const RELEASE_ONLY_SUITES = ['test_ai_clients_vm']
+
+// release が要求するスイート
+export const REQUIRED_SUITES = [...NPM_TEST_SUITES, ...RELEASE_ONLY_SUITES]
 
 // Nightly（govulncheck / npm audit）の結果が「この HEAD にも当てはまる」と言える条件:
 // Nightly が見た SHA から HEAD までの間に依存の宣言が変わっていないこと。

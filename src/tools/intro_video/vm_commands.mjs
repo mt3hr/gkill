@@ -263,9 +263,71 @@ export function sampleDataInstallScript(cfg, { name, url }) {
     ].join('\n')
 }
 
+// リリース前の AI 連携の検証（src/tools/ai_clients_vm/）が使うスナップショット ai_apps に入れる AI アプリ。
+// どれも公式の入手元（各社の配布ページ・Microsoft Store・winget の公式パッケージ）から取る。
+//   winget: winget のパッケージ ID（source が msstore なら Store のアプリ）
+//   script: 各社が配っている PowerShell のインストーラー（Claude Code・Codex CLI。利用者のホームの .local\bin へ入る）
+//   download: 配布元の exe を落とし、署名の発行先（signer）を確かめてから起動する（画面が出るものは VM の窓で利用者が進める）
+export const AI_APPS = [
+    { id: 'claude_desktop', label: 'Claude Desktop', download: { url: 'https://claude.ai/api/desktop/win32/x64/exe/latest/redirect', file: 'ClaudeSetup.exe', signer: 'Anthropic' } },
+    { id: 'chatgpt', label: 'ChatGPT（Codex）', winget: { id: '9PLM9XGG6VKS', source: 'msstore' } },
+    // Antigravity は最新版を指す URL が無く、配布ページ（antigravity.google の Download）のリンクは版ごとに変わる。
+    // 落とせなくなったら配布ページの Windows x64 のリンクに差し替える（winget の Google.Antigravity は Google の公式ではない）
+    { id: 'antigravity', label: 'Antigravity', download: { url: 'https://storage.googleapis.com/antigravity-public/antigravity-hub/2.39.0-6460267027103744/windows-x64/Antigravity-x64.exe', file: 'Antigravity-x64.exe', signer: 'Google LLC' } },
+    { id: 'antigravity_ide', label: 'Antigravity IDE', download: { url: 'https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.10.0-5643617398816768/windows-x64/Antigravity%20IDE.exe', file: 'Antigravity IDE.exe', signer: 'Google LLC' } },
+    { id: 'claude_code', label: 'Claude Code', script: 'https://claude.ai/install.ps1' },
+    { id: 'codex_cli', label: 'Codex CLI', script: 'https://chatgpt.com/codex/install.ps1' },
+]
+
+// AI アプリを入れる PowerShell（スナップショット ai_apps を作るときに、VM のデスクトップから ふつうの権限で流す）。
+// 1つ失敗しても残りは入れ、終わりにアプリごとの結果の行（ai_app <id> ok|ng <理由>）と目印の行（ai_apps_done）を出す
+export function aiAppsInstallScript(apps = AI_APPS) {
+    const lines = [
+        "$ProgressPreference = 'SilentlyContinue'",
+        "$winget = Join-Path $env:LOCALAPPDATA 'Microsoft\\WindowsApps\\winget.exe'",
+        "$downloads = Join-Path $env:USERPROFILE 'Downloads'",
+    ]
+    for (const app of apps) {
+        lines.push(`try {`)
+        if (app.winget) {
+            lines.push(`    & $winget install --id '${app.winget.id}' --source ${app.winget.source} --exact --silent --accept-source-agreements --accept-package-agreements`)
+            // 0 は入った、-1978335189（0x8A15002B）はもう入っていて更新も無い（winget の仕様値）
+            lines.push(`    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) { throw "winget の終了コード $LASTEXITCODE" }`)
+        } else if (app.script) {
+            lines.push(`    Invoke-RestMethod -UseBasicParsing -Uri '${app.script}' | Invoke-Expression`)
+        } else if (app.download) {
+            lines.push(`    $file = Join-Path $downloads '${app.download.file}'`)
+            lines.push(`    Invoke-WebRequest -UseBasicParsing -Uri '${app.download.url}' -OutFile $file`)
+            lines.push(`    $sig = Get-AuthenticodeSignature $file`)
+            lines.push(`    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '${app.download.signer}') { throw "署名が想定と違う: $($sig.Status) $($sig.SignerCertificate.Subject)" }`)
+            lines.push(`    Start-Process -FilePath $file -Wait`)
+        }
+        lines.push(`    "ai_app ${app.id} ok"`)
+        lines.push(`} catch { "ai_app ${app.id} ng $($_.Exception.Message)" }`)
+    }
+    lines.push("'ai_apps_done'")
+    return lines.join('\n')
+}
+
+// aiAppsInstallScript の結果の行を読む。戻り値は { done, results: [{ id, ok, reason }] }
+export function parseAiAppsResult(text) {
+    const results = []
+    for (const m of String(text ?? '').matchAll(/^ai_app (\S+) (ok|ng)(?: (.*))?$/gm)) {
+        results.push({ id: m[1], ok: m[2] === 'ok', reason: (m[3] ?? '').trim() })
+    }
+    return { done: /^ai_apps_done\s*$/m.test(String(text ?? '')), results }
+}
+
 // snapshot list --machinereadable の出力から、スナップショットの名前を取り出す
 export function snapshotNames(text) {
     return Object.entries(parseMachineReadable(text)).filter(([key]) => /^SnapshotName(-[0-9-]+)?$/.test(key)).map(([, value]) => value)
+}
+
+// 台本のスナップショットの、言語ごとの名前。ja は台本に書いた名前のまま、ほかの言語は「名前_言語」
+// （sample_ready → sample_ready_en。言語パックを足して表示言語を切り替えたものを別に取る。README の「英語の撮影」）
+export function snapshotForLang(name, lang) {
+    if (name === 'none' || lang === 'ja') return name
+    return `${name}_${lang}`
 }
 
 // powershell.exe -EncodedCommand に渡す形（UTF-16LE の base64。引用符の入れ子を避ける）

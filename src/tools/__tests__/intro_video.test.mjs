@@ -7,7 +7,8 @@ import { describe, expect, test } from 'vitest'
 import {
     AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, createVmCommands, customizeUnattendedTemplate,
     encodePowerShell, findOsTypeId, findVBoxManage, guestAuthArgs, guestRecordArgs, parseMachineReadable, pickSampleDataAsset, postInstallCommand,
-    sampleDataGuestHome, sampleDataInstallScript, snapshotNames, unattendedArgs,
+    sampleDataGuestHome, sampleDataInstallScript, snapshotForLang, snapshotNames, unattendedArgs,
+    AI_APPS, aiAppsInstallScript, parseAiAppsResult,
 } from '../intro_video/vm_commands.mjs'
 import { parseDeskPath } from '../intro_video/file_desk.mjs'
 import { easeInOut, elementCenterOnScreen, mousePath, rectCenter } from '../intro_video/motion.mjs'
@@ -263,6 +264,34 @@ describe('sample_ready', () => {
         ].join('\n')
         expect(snapshotNames(text)).toEqual(['clean', 'sample_ready'])
         expect(snapshotNames('')).toEqual([])
+    })
+
+    test('英語の撮影は、台本のスナップショットに _en を付けた名前を使う（ja は台本の名前のまま、none は戻さない）', () => {
+        expect(snapshotForLang('sample_ready', 'ja')).toBe('sample_ready')
+        expect(snapshotForLang('sample_ready', 'en')).toBe('sample_ready_en')
+        expect(snapshotForLang('none', 'en')).toBe('none')
+    })
+
+    test('AI アプリ（スナップショット ai_apps）は公式の入手元から入れ、落とす exe は署名の発行先を確かめる', () => {
+        expect(AI_APPS.map((a) => a.id)).toEqual(['claude_desktop', 'chatgpt', 'antigravity', 'antigravity_ide', 'claude_code', 'codex_cli'])
+        for (const app of AI_APPS) {
+            expect([app.winget, app.script, app.download].filter(Boolean)).toHaveLength(1)
+            if (app.download) expect(app.download.url).toMatch(/^https:\/\/(claude\.ai|storage\.googleapis\.com|edgedl\.me\.gvt1\.com)\//)
+            if (app.script) expect(app.script).toMatch(/^https:\/\/(claude\.ai|chatgpt\.com)\//)
+        }
+        const script = aiAppsInstallScript()
+        expect(script).toContain("winget install --id '9PLM9XGG6VKS' --source msstore")
+        expect(script.match(/Get-AuthenticodeSignature/g)).toHaveLength(AI_APPS.filter((a) => a.download).length)
+        expect(script).toContain("Invoke-RestMethod -UseBasicParsing -Uri 'https://claude.ai/install.ps1' | Invoke-Expression")
+        expect(script.trim().split('\n').at(-1)).toBe("'ai_apps_done'")
+    })
+
+    test('AI アプリの結果の行を読む（1つ失敗しても残りの行は読む）', () => {
+        expect(parseAiAppsResult('ai_app chatgpt ok\r\nai_app antigravity ng 署名が想定と違う: NotSigned \r\nai_apps_done\r\n')).toEqual({
+            done: true,
+            results: [{ id: 'chatgpt', ok: true, reason: '' }, { id: 'antigravity', ok: false, reason: '署名が想定と違う: NotSigned' }],
+        })
+        expect(parseAiAppsResult('').done).toBe(false)
     })
 })
 

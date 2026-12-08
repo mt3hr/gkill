@@ -10,6 +10,8 @@ import {
   ROOT,
   ATTESTATION_FILE,
   REQUIRED_SUITES,
+  NPM_TEST_SUITES,
+  RELEASE_ONLY_SUITES,
   NIGHTLY_MAX_AGE_HOURS,
   head,
   headTree,
@@ -318,6 +320,21 @@ describe('テスト用の gkill_server（build/test_bin/）', () => {
     expect(pkg.scripts.test).not.toMatch(/install_server|go_install|go install/)
     expect(pkg.scripts.build_test_server).not.toMatch(/install_server|go_install|go install/)
     expect(pkg.scripts.build_test_server).toMatch(/test_server_bin\.mjs build/)
+  })
+
+  test('npm test は NPM_TEST_SUITES を並びどおりに流し、リリースだけのスイート（VM の AI 連携）は流さない', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+    // test_client のように npm run だけを並べたスクリプトは中身へ開く
+    const runs = (script) => script.split('&&').map((part) => part.trim())
+    const expand = (name) => {
+      const parts = runs(pkg.scripts[name] ?? '')
+      return parts.every((part) => part.startsWith('npm run ')) ? parts.map((part) => part.slice('npm run '.length)).flatMap(expand) : [name]
+    }
+    const flat = runs(pkg.scripts.test).slice(1).map((part) => part.replace(/^npm run /, '')).flatMap(expand)
+    expect(flat).toEqual(NPM_TEST_SUITES)
+    expect(RELEASE_ONLY_SUITES).toEqual(['test_ai_clients_vm'])
+    expect(REQUIRED_SUITES).toEqual([...NPM_TEST_SUITES, ...RELEASE_ONLY_SUITES])
+    expect(pkg.scripts.test_ai_clients_vm).toBe('node src/tools/run_test_suite.mjs test_ai_clients_vm')
   })
 
   test('run-e2e.mjs は PATH の gkill_server を名前で起動しない', () => {

@@ -119,6 +119,13 @@ export const SUITES = {
     cwd: ROOT,
     allowed: [],
   },
+  // リリース前に VM で AI 連携を確かめる（npm test には入らない。RELEASE_ONLY_SUITES）。
+  // 入れたインストーラーの gkill_server がいまのツリーのものかは、スイート自身が確かめて違えば失敗する
+  test_ai_clients_vm: {
+    command: [node, path.join(ROOT, 'src', 'tools', 'ai_clients_vm', 'verify_ai_clients_vm.mjs')],
+    cwd: ROOT,
+    allowed: [],
+  },
 }
 
 // 余剰引数が許可リストに収まっているか。`--workers=2` も `--workers 2` も同じ扱い。

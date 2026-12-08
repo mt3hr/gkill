@@ -3,13 +3,17 @@
 //   setup                                    インストールが済んだ VM に入力係と設定を入れ、再起動して入力係の応答を確かめる
 //   snapshot <name>                          VM を止めてスナップショットを取る（clean・sample_ready・claude_ready・claude_max）
 //   sample_ready [--replace]                 clean から起動し、GitHub の最新リリースのサンプルデータを入れて sample_ready を取る
+//   ai_apps [--replace]                      clean から起動し、AI アプリを入れ、利用者のサインインを待って ai_apps を取る
+//                                            （リリース前の AI 連携の検証 npm run test_ai_clients_vm が使う）
 //   screenshot                               いまの VM の画面を build/video/vm/screen.png に保存する（様子を見る用）
 // 手順の全体は README.md の「VM の用意」。VM の利用者のパスワードは使い捨てで、build/video/vm/ に置く（追跡しない）。
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { VM_DEFAULTS, createVmCommands, customizeUnattendedTemplate, encodePowerShell, findOsTypeId, guestAuthArgs, pickSampleDataAsset, sampleDataInstallScript, snapshotNames, unattendedArgs } from './vm_commands.mjs'
+import readline from 'node:readline/promises'
+import { AI_APPS, VM_DEFAULTS, aiAppsInstallScript, createVmCommands, customizeUnattendedTemplate, encodePowerShell, findOsTypeId, guestAuthArgs, parseAiAppsResult, pickSampleDataAsset, sampleDataInstallScript, snapshotNames, unattendedArgs } from './vm_commands.mjs'
+import { launcherCmd } from '../ai_clients_vm/checks.mjs'
 import { createVBox, powerOffVm, runWhenUnlocked, shutdownVm, waitFor } from './vbox.mjs'
 import { waitForAgent } from './agent_client.mjs'
 import { createHypervisorNotice } from './host_hypervisor.mjs'
@@ -141,7 +145,7 @@ async function setup(vbox, cfg) {
 }
 
 async function snapshot(vbox, cfg, name) {
-    if (!name) throw new Error('スナップショットの名前を指定してください（clean・sample_ready・claude_ready・claude_max）')
+    if (!name) throw new Error('スナップショットの名前を指定してください（clean・sample_ready・claude_ready・claude_max・ai_apps）')
     await shutdownVm(vbox, cfg.name)
     await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'take', name])
     console.log(`スナップショット ${name} を取りました`)
@@ -182,6 +186,65 @@ async function sampleReady(vbox, cfg, options) {
     console.log('スナップショット sample_ready を取りました')
 }
 
+// clean に AI アプリを入れたスナップショット ai_apps を作る（リリース前の AI 連携の検証が使う。src/tools/ai_clients_vm/）。
+// 入れるのは VM のデスクトップから（ふつうの権限で。入力係は管理者で動いているのでエクスプローラーを挟む）。
+// サインインは自動にしない: 窓を出して起動し、利用者が各アプリにサインインし終えたら Enter で続ける
+async function aiApps(vbox, cfg, options) {
+    ensurePassword()
+    const existing = snapshotNames(vbox.run(['snapshot', cfg.name, 'list', '--machinereadable'], { quiet: true }))
+    if (!existing.includes('clean')) throw new Error('スナップショット clean がありません（先に README の「VM の用意」を済ませてください）')
+    if (existing.includes('ai_apps') && !options.replace) {
+        throw new Error('スナップショット ai_apps はもうあります。作り直すときは --replace を付けてください（今の ai_apps は消えます）')
+    }
+    await powerOffVm(vbox, cfg.name)
+    await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'restore', 'clean'])
+    await runWhenUnlocked(vbox, ['modifyvm', cfg.name, '--bios-system-time-offset=0'])
+    await runWhenUnlocked(vbox, ['startvm', cfg.name, '--type=gui'])
+    const { agent } = await waitForAgent({ port: cfg.agentHostPort, timeoutMs: 600000 })
+    try {
+        await waitFor(() => guestRun(vbox, cfg, ['-EncodedCommand', encodePowerShell('if (Get-Process explorer -ErrorAction SilentlyContinue) { "ready" }')], { quiet: true }).includes('ready'),
+            { timeoutMs: 600000, intervalMs: 5000, what: 'デスクトップの表示' })
+        const work = `${cfg.guestDir}\\ai_apps`
+        const script = `${work}\\install_ai_apps.ps1`
+        const log = `${work}\\install_ai_apps.log`
+        const done = `${work}\\install_ai_apps.done`
+        const put = (file, text) => guestRun(vbox, cfg, ['-EncodedCommand', encodePowerShell(
+            `New-Item -ItemType Directory -Force -Path '${work}' | Out-Null; [System.IO.File]::WriteAllBytes('${file}', [Convert]::FromBase64String('${Buffer.from(text, 'utf8').toString('base64')}'))`)], { quiet: true })
+        // UTF-8 の BOM を付ける（Windows PowerShell 5.1 は BOM の無いスクリプトを ANSI で読み、日本語の文字列が化ける）
+        put(script, '\uFEFF' + aiAppsInstallScript())
+        const cmd = `${work}\\install_ai_apps.cmd`
+        put(cmd, launcherCmd({ exe: 'powershell.exe', args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `& '${script}' *> '${log}'`], doneFile: done }))
+        console.log(`AI アプリを入れています（${AI_APPS.map((a) => a.label).join('・')}）。インストーラーの画面が出たら VM の窓で進めてください…`)
+        await agent.request('start_process', { file: 'C:\\Windows\\explorer.exe', args: [cmd], cwd: 'C:\\' })
+        await waitFor(() => guestRun(vbox, cfg, ['-EncodedCommand', encodePowerShell(`if (Test-Path '${done}') { 'finished' }`)], { quiet: true }).includes('finished'),
+            { timeoutMs: 3600000, intervalMs: 10000, what: 'AI アプリのインストール' })
+        const out = guestRun(vbox, cfg, ['-EncodedCommand', encodePowerShell(`Get-Content -Raw -Encoding UTF8 '${log}'`)], { quiet: true })
+        const { done: finished, results } = parseAiAppsResult(out)
+        for (const app of AI_APPS) {
+            const r = results.find((x) => x.id === app.id)
+            console.log(`  ${r?.ok ? 'OK' : 'NG'}  ${app.label}${r && !r.ok ? '  ' + r.reason : ''}${r ? '' : '  （結果の行が無い）'}`)
+        }
+        if (!finished || results.length !== AI_APPS.length || results.some((r) => !r.ok)) {
+            throw new Error(`入らなかった AI アプリがあります。VM の ${log} を見てください（スナップショットは取りません）`)
+        }
+        console.log('\nVM の窓で、次のアプリにサインインしてください（アカウントは撮影・検証の外で用意したもの）:')
+        console.log('  Claude Desktop / ChatGPT / Antigravity / Antigravity IDE / ターミナルで claude / ターミナルで codex')
+        console.log('ほかのアプリの設定は変えないでください。gkill はまだ入れません（検証のたびにいまのインストーラーで入れる）。')
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+        try {
+            await rl.question('サインインし終えたら Enter（VM を止めてスナップショット ai_apps を取ります）: ')
+        } finally {
+            rl.close()
+        }
+    } finally {
+        agent.close()
+    }
+    await shutdownVm(vbox, cfg.name)
+    if (existing.includes('ai_apps')) await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'delete', 'ai_apps'])
+    await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'take', 'ai_apps'])
+    console.log('スナップショット ai_apps を取りました')
+}
+
 export function parseArgs(argv) {
     const [command, ...rest] = argv
     const options = { command, positional: [], iso: null, imageIndex: null, replace: false }
@@ -210,6 +273,7 @@ async function main() {
         case 'setup': await setup(vbox, cfg); break
         case 'snapshot': await snapshot(vbox, cfg, options.positional[0]); break
         case 'sample_ready': await sampleReady(vbox, cfg, options); break
+        case 'ai_apps': await aiApps(vbox, cfg, options); break
         case 'screenshot': {
             fs.mkdirSync(vmWorkDir, { recursive: true })
             const file = path.join(vmWorkDir, 'screen.png')
@@ -218,11 +282,11 @@ async function main() {
             break
         }
         default:
-            throw new Error('使い方: npm run intro_video_vm -- create --iso <path> | setup | snapshot <name> | sample_ready [--replace] | screenshot')
+            throw new Error('使い方: npm run intro_video_vm -- create --iso <path> | setup | snapshot <name> | sample_ready [--replace] | ai_apps [--replace] | screenshot')
     }
 }
 
-const VM_SUBCOMMANDS = new Set(['create', 'setup', 'snapshot', 'sample_ready'])
+const VM_SUBCOMMANDS = new Set(['create', 'setup', 'snapshot', 'sample_ready', 'ai_apps'])
 const hypervisor = createHypervisorNotice()
 
 function isDirectRun() {

@@ -8,6 +8,7 @@
 // 検査（すべて fail-closed。ネットワーク不通・API エラーも NG）:
 //   1. 作業ツリーがクリーン（untracked も不可）。dirty なら何がビルドに入るか分からない
 //   2. 必須スイート全部が HEAD^{tree} に対して記録済み（run_test_suite.mjs が書く）
+//      （npm test の9本と、リリースの前に1回だけ流す VM の AI 連携の検証 test_ai_clients_vm）
 //   3. E2E が起動したテスト用の gkill_server（build/test_bin/）も同じツリーから作られている
 //   4. GitHub Actions: CI ワークフローがこの HEAD で success。直近の Nightly が success で、
 //      HEAD の祖先・48 時間以内・以後に依存の宣言が変わっていない
@@ -84,6 +85,10 @@ export async function runGate({
     error(`       → このツリーで ${missing.map((s) => `npm run ${s}`).join(' / ')} を通して記録すること`)
     if (missing.includes('test_client_e2e')) {
       error('       → E2E はテスト用の gkill_server（build/test_bin/）が今のツリーのビルドであることも要る（npm run build_test_server → npm run test_client_e2e）')
+    }
+    if (missing.includes('test_ai_clients_vm')) {
+      error('       → AI 連携は VM で確かめる（npm test には入らない）: npm run build_windows_installer → npm run test_ai_clients_vm。' +
+        'VM の窓で各 AI アプリに質問する。VM の用意は npm run intro_video_vm -- ai_apps')
     }
   }
 

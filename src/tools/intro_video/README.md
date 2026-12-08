@@ -285,8 +285,23 @@ PowerShell から npm を呼ぶと、`--` の後ろの引数が npm に食われ
   （使い捨ての VM の中だけで使う。自動サインインのため VM の中のレジストリにも入る）
 - VM の名前・メモリ・ポートは `vm_commands.mjs` の `VM_DEFAULTS`
 - スナップショット: `clean`（何も入れていない）・`sample_ready`（サンプルデータを展開済み）・`claude_ready`（Claude Desktop にサインイン済み）・
-  `claude_max`（その窓を最大化し、左の一覧を閉じたもの）。
-  英語の撮影は、言語パックを足して表示言語を切り替えたスナップショットを別に取る（後の段）
+  `claude_max`（その窓を最大化し、左の一覧を閉じたもの）・`ai_apps`（clean に AI アプリを入れてサインインしたもの。下の「リリース前の AI 連携の検証」）。
+  英語の撮影は、言語パックを足して表示言語を切り替えたスナップショットを、台本の名前に `_en` を付けて別に取る
+  （`sample_ready_en` など。`capture_vm.mjs` は `--lang en` のとき `snapshotForLang` でその名前を戻す）
+
+## リリース前の AI 連携の検証（`ai_apps`）
+
+リリースの前に `npm run test_ai_clients_vm`（`src/tools/ai_clients_vm/`）が、この VM の `ai_apps` でインストーラーの AI 連携を確かめる
+（中身は gkill-build-test スキルの「リリース前の AI 連携の検証」）。`ai_apps` は次で作る:
+
+```powershell
+npm run intro_video_vm -- ai_apps
+```
+
+clean から窓を出して起動し、AI アプリ（Claude Desktop・ChatGPT・Antigravity・Antigravity IDE・Claude Code・Codex CLI）を公式の入手元から入れる
+（`vm_commands.mjs` の `AI_APPS`。落とす exe は署名の発行先を確かめる）。インストーラーの画面が出たら VM の窓で進め、入れ終わったら
+各アプリにサインインして Enter を押すと、VM を止めて `ai_apps` を取る。作り直すときは `--replace`。gkill はここでは入れない
+（検証のたびに、いまのツリーのインストーラーで入れる）。Antigravity は最新版を指す URL が無いので、落とせなくなったら配布ページのリンクに差し替える。
 
 ## 段1で確かめたこと
 

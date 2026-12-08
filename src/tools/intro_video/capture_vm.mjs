@@ -13,7 +13,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
-import { AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestRecordArgs } from './vm_commands.mjs'
+import { AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestRecordArgs, snapshotForLang } from './vm_commands.mjs'
 import { createVBox, powerOffVm, runWhenUnlocked, waitFor } from './vbox.mjs'
 import { connectAgent, createInput, waitForAgent } from './agent_client.mjs'
 import { alignToRecording, createTimeline, fastForward, runScenes } from './timeline.mjs'
@@ -151,7 +151,7 @@ async function main() {
     const options = parseCaptureArgs(process.argv.slice(2))
     const cfg = VM_DEFAULTS
     const { take } = await import(pathToFileURL(path.join(here, 'scripts', `${options.script}.mjs`)).href)
-    const snapshotName = options.snapshot === undefined ? take.snapshot : options.snapshot
+    const snapshotName = options.snapshot === undefined ? snapshotForLang(take.snapshot, options.lang) : options.snapshot
     // 読み上げが古いまま撮ると、場面の長さが音声と合わず撮り直しになるので、VM を起こす前に止める
     const manifest = readManifest(options.lang)
     checkManifest(manifest, { sceneIds: take.scenes.map((scene) => scene.id), ...readNarrationFiles(options.lang), lang: options.lang })

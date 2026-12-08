@@ -80,6 +80,7 @@ All commands are npm scripts defined in `package.json`. No CGO required (pure Go
 | `npm run test_client_e2e` | Playwright E2E tests (`build/test_bin` の gkill_server + Vite を空きポートで自動起動・停止、`$HOME/gkill_test`使用) |
 | `npm run test_mcp` | MCP server tests (Go, `go test ./gkill/mcp/...` in `src/server`。`test_server` にも含まれる) |
 | `npm run test_tools` | `src/tools/` のリリースゲート・attestation ランナーのテスト (Vitest) |
+| `npm run test_ai_clients_vm` | リリース前に VM で AI 連携を確かめる（インストーラー → 各 AI アプリの画面で質問 → 保守 → アンインストール。利用者が VM の窓で操作する）。`npm test` には入らないがリリースゲートが要る。VM の用意は `npm run intro_video_vm -- ai_apps` |
 | `npm run verify_release_gate` | リリースゲート。作業ツリーがクリーン・全スイートの attestation が HEAD の tree と一致・GitHub の CI / Nightly が緑でなければ止める（抜け道なし） |
 | `npm run release` | `verify_release_gate` → Cross-compile release for all platforms |
 | `npm run build_windows_installer` | Windows インストーラー（Inno Setup）を `build/installer/` に作る。単独ではゲートを通らないので配らない（配るのは `release` が作るもの。ADR-0904） |
