@@ -1,26 +1,59 @@
 @echo off
+rem This file is UTF-8 (without BOM). The messages are in the :message_ sections at the end, and are shown by another cmd
+rem started after switching the console to UTF-8, so that Japanese is shown correctly on every Windows.
+rem (cmd misreads UTF-8 lines when it started with code page 932, as on Japanese Windows. Keep the lines above them ASCII.)
+if defined GKILL_SAMPLE_DATA_MESSAGE goto :message_%GKILL_SAMPLE_DATA_MESSAGE%
+chcp 65001 > nul
 pushd "%~dp0"
 
-echo y gkillƒTƒ“ƒvƒ‹ƒf[ƒ^‚ğ AI ƒAƒvƒŠ‚É‚Â‚È‚® z
-echo ‚±‚Ì PC ‚É“ü‚Á‚Ä‚¢‚é AI ƒAƒvƒŠiClaude DesktopEClaude CodeEChatGPT/CodexEAntigravityj‚ÉA
-echo ƒTƒ“ƒvƒ‹ƒf[ƒ^‚ğ“Ç‚Ş˜AŒgigkill_sample_dataE“Ç‚İæ‚è‚¾‚¯j‚ğ“o˜^‚µ‚Ü‚·B
-echo Claude Desktop ‚ğg‚¤‚Æ‚«‚ÍAClaude Desktop ‚ğI—¹‚µ‚Ä‚©‚çÀs‚µ‚Ä‚­‚¾‚³‚¢B
-echo.
+call :show intro
 
 rem Register the MCP server of this folder to the installed AI apps (ADR-1005). Credentials are not written.
 gkill_server --gkill_home_dir . ai_clients add --clients detected --kind read --name gkill_sample_data
 if errorlevel 1 (
-  echo.
-  echo “o˜^‚Å‚«‚È‚©‚Á‚½ƒAƒvƒŠ‚ª‚ ‚è‚Ü‚·Bã‚ÌƒƒbƒZ[ƒW‚ğŠm‚©‚ß‚Ä‚­‚¾‚³‚¢B
+  call :show failed
   pause
   popd
   exit /b 1
 )
 
-echo.
-echo 1.AI ƒAƒvƒŠ‚ğŠJ‚«’¼‚µ‚Ä‚­‚¾‚³‚¢
-echo 2.AI ‚©‚çg‚¤ŠÔ‚Í LAUNCH_GKILL_SAMPLE_DATA.bat ‚Å gkill ‚ğ‹N“®‚µ‚½‚Ü‚Ü‚É‚µ‚Ä‚­‚¾‚³‚¢
-echo 3.ŠO‚·‚Æ‚«‚Í DISCONNECT_AI_SAMPLE_DATA.bat ‚ğÀs‚µ‚Ü‚·
-echo.
+call :show done
 pause
 popd
+exit /b
+
+rem Show the :message_<name> section below with another cmd that starts in UTF-8.
+:show
+setlocal
+set "GKILL_SAMPLE_DATA_MESSAGE=%~1"
+cmd /d /c call "%~f0"
+endlocal
+exit /b
+
+:message_intro
+echo ã€ gkillã‚µãƒ³ãƒ—ãƒ«ãƒ‡ãƒ¼ã‚¿ã‚’ AI ã‚¢ãƒ—ãƒªã«ã¤ãªã ã€‘ Connect the gkill sample data to AI apps
+echo ã“ã® PC ã«å…¥ã£ã¦ã„ã‚‹ AI ã‚¢ãƒ—ãƒªï¼ˆClaude Desktopãƒ»Claude Codeãƒ»ChatGPT/Codexãƒ»Antigravityï¼‰ã«ã€
+echo ã‚µãƒ³ãƒ—ãƒ«ãƒ‡ãƒ¼ã‚¿ã‚’èª­ã‚€é€£æºï¼ˆgkill_sample_dataãƒ»èª­ã¿å–ã‚Šã ã‘ï¼‰ã‚’ç™»éŒ²ã—ã¾ã™ã€‚
+echo Registers a read-only connection to the sample data (gkill_sample_data) in the AI apps on this PC
+echo (Claude Desktop, Claude Code, ChatGPT/Codex, Antigravity).
+echo Claude Desktop ã‚’ä½¿ã†ã¨ãã¯ã€Claude Desktop ã‚’çµ‚äº†ã—ã¦ã‹ã‚‰å®Ÿè¡Œã—ã¦ãã ã•ã„ã€‚
+echo If you use Claude Desktop, quit it before running this.
+echo.
+exit /b
+
+:message_failed
+echo.
+echo ç™»éŒ²ã§ããªã‹ã£ãŸã‚¢ãƒ—ãƒªãŒã‚ã‚Šã¾ã™ã€‚ä¸Šã®ãƒ¡ãƒƒã‚»ãƒ¼ã‚¸ã‚’ç¢ºã‹ã‚ã¦ãã ã•ã„ã€‚
+echo Some apps could not be registered. Check the messages above.
+exit /b
+
+:message_done
+echo.
+echo 1.AI ã‚¢ãƒ—ãƒªã‚’é–‹ãç›´ã—ã¦ãã ã•ã„
+echo   Restart the AI apps.
+echo 2.AI ã‹ã‚‰ä½¿ã†é–“ã¯ LAUNCH_GKILL_SAMPLE_DATA.bat ã§ gkill ã‚’èµ·å‹•ã—ãŸã¾ã¾ã«ã—ã¦ãã ã•ã„
+echo   Keep gkill running with LAUNCH_GKILL_SAMPLE_DATA.bat while you use it from AI.
+echo 3.å¤–ã™ã¨ãã¯ DISCONNECT_AI_SAMPLE_DATA.bat ã‚’å®Ÿè¡Œã—ã¾ã™
+echo   To disconnect, run DISCONNECT_AI_SAMPLE_DATA.bat
+echo.
+exit /b

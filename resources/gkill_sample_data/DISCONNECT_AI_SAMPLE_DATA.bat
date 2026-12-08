@@ -1,24 +1,55 @@
 @echo off
+rem This file is UTF-8 (without BOM). The messages are in the :message_ sections at the end, and are shown by another cmd
+rem started after switching the console to UTF-8, so that Japanese is shown correctly on every Windows.
+rem (cmd misreads UTF-8 lines when it started with code page 932, as on Japanese Windows. Keep the lines above them ASCII.)
+if defined GKILL_SAMPLE_DATA_MESSAGE goto :message_%GKILL_SAMPLE_DATA_MESSAGE%
+chcp 65001 > nul
 pushd "%~dp0"
 
-echo y gkillƒTƒ“ƒvƒ‹ƒf[ƒ^‚Æ AI ƒAƒvƒŠ‚Ì˜AŒg‚ğŠO‚· z
-echo CONNECT_AI_SAMPLE_DATA.bat ‚Å“o˜^‚µ‚½˜AŒgigkill_sample_dataj‚ğŠO‚µ‚Ü‚·B
-echo “o˜^‚µ‚½Œã‚É‘‚«Š·‚¦‚ç‚ê‚½€–Ú‚Íc‚µ‚Ü‚·B
-echo Claude Desktop ‚É‚Â‚È‚¢‚Å‚¢‚½‚Æ‚«‚ÍAClaude Desktop ‚ğI—¹‚µ‚Ä‚©‚çÀs‚µ‚Ä‚­‚¾‚³‚¢B
-echo.
+call :show intro
 
 rem Remove only the entries this folder wrote and nobody changed since (ADR-1005).
 gkill_server --gkill_home_dir . ai_clients remove --managed --name gkill_sample_data
 if errorlevel 1 (
-  echo.
-  echo ŠO‚¹‚È‚©‚Á‚½ƒAƒvƒŠ‚ª‚ ‚è‚Ü‚·Bã‚ÌƒƒbƒZ[ƒW‚ğŠm‚©‚ß‚Ä‚­‚¾‚³‚¢B
+  call :show failed
   pause
   popd
   exit /b 1
 )
 
-echo.
-echo ŠO‚µ‚Ü‚µ‚½BAI ƒAƒvƒŠ‚ğŠJ‚«’¼‚µ‚Ä‚­‚¾‚³‚¢B
-echo.
+call :show done
 pause
 popd
+exit /b
+
+rem Show the :message_<name> section below with another cmd that starts in UTF-8.
+:show
+setlocal
+set "GKILL_SAMPLE_DATA_MESSAGE=%~1"
+cmd /d /c call "%~f0"
+endlocal
+exit /b
+
+:message_intro
+echo ã€ gkillã‚µãƒ³ãƒ—ãƒ«ãƒ‡ãƒ¼ã‚¿ã¨ AI ã‚¢ãƒ—ãƒªã®é€£æºã‚’å¤–ã™ ã€‘ Disconnect the gkill sample data from AI apps
+echo CONNECT_AI_SAMPLE_DATA.bat ã§ç™»éŒ²ã—ãŸé€£æºï¼ˆgkill_sample_dataï¼‰ã‚’å¤–ã—ã¾ã™ã€‚
+echo ç™»éŒ²ã—ãŸå¾Œã«æ›¸ãæ›ãˆã‚‰ã‚ŒãŸé …ç›®ã¯æ®‹ã—ã¾ã™ã€‚
+echo Removes the connection (gkill_sample_data) registered by CONNECT_AI_SAMPLE_DATA.bat.
+echo Entries changed after they were registered are kept.
+echo Claude Desktop ã«ã¤ãªã„ã§ã„ãŸã¨ãã¯ã€Claude Desktop ã‚’çµ‚äº†ã—ã¦ã‹ã‚‰å®Ÿè¡Œã—ã¦ãã ã•ã„ã€‚
+echo If it was connected to Claude Desktop, quit Claude Desktop before running this.
+echo.
+exit /b
+
+:message_failed
+echo.
+echo å¤–ã›ãªã‹ã£ãŸã‚¢ãƒ—ãƒªãŒã‚ã‚Šã¾ã™ã€‚ä¸Šã®ãƒ¡ãƒƒã‚»ãƒ¼ã‚¸ã‚’ç¢ºã‹ã‚ã¦ãã ã•ã„ã€‚
+echo Some apps could not be disconnected. Check the messages above.
+exit /b
+
+:message_done
+echo.
+echo å¤–ã—ã¾ã—ãŸã€‚AI ã‚¢ãƒ—ãƒªã‚’é–‹ãç›´ã—ã¦ãã ã•ã„ã€‚
+echo Disconnected. Restart the AI apps.
+echo.
+exit /b

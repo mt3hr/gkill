@@ -1,20 +1,12 @@
 @echo off
+rem This file is UTF-8 (without BOM). The messages are in the :message_ sections at the end, and are shown by another cmd
+rem started after switching the console to UTF-8, so that Japanese is shown correctly on every Windows.
+rem (cmd misreads UTF-8 lines when it started with code page 932, as on Japanese Windows. Keep the lines above them ASCII.)
+if defined GKILL_SAMPLE_DATA_MESSAGE goto :message_%GKILL_SAMPLE_DATA_MESSAGE%
+chcp 65001 > nul
 pushd "%~dp0"
 
-echo y gkillƒTƒ“ƒvƒ‹ƒf[ƒ^ z
-echo 1.ƒuƒ‰ƒEƒU‚ªŠJ‚«A©“®‚ÅƒƒOƒCƒ“‚µ‚Ü‚·
-echo    ŠJ‚©‚È‚¢‚Æ‚«‚Í http://127.0.0.1:8888/ ‚ÉƒAƒNƒZƒX
-echo.
-
-echo 2.ƒƒOƒAƒEƒg‚µ‚½‚ ‚Æ‚ÍAˆÈ‰º‚ÌƒAƒJƒEƒ“ƒg‚ÅƒƒOƒCƒ“
-echo    ƒ†[ƒUID: gkill_sample_data
-echo    ƒpƒXƒ[ƒh: sample
-echo.
-
-echo 3.‚±‚Ì•‘‹‚ğƒNƒŠƒbƒN‚µ‚Ä CTRL+C ‚ÅI—¹
-echo.
-echo AI ƒAƒvƒŠiClaude Desktop ‚È‚Çj‚©‚çg‚¤‚Æ‚«‚Í CONNECT_AI_SAMPLE_DATA.bat ‚ğÀs
-echo.
+call :show intro
 
 rem Migrate the data to this version of gkill before starting (ADR-0224). Does nothing if already up to date.
 gkill_server --gkill_home_dir . migrate
@@ -29,3 +21,32 @@ start "" "http://127.0.0.1:8888/"
 gkill_server --gkill_home_dir . > nul
 
 popd
+exit /b
+
+rem Show the :message_<name> section below with another cmd that starts in UTF-8.
+:show
+setlocal
+set "GKILL_SAMPLE_DATA_MESSAGE=%~1"
+cmd /d /c call "%~f0"
+endlocal
+exit /b
+
+:message_intro
+echo ã€ gkillã‚µãƒ³ãƒ—ãƒ«ãƒ‡ãƒ¼ã‚¿ ã€‘ gkill sample data
+echo 1.ãƒ–ãƒ©ã‚¦ã‚¶ãŒé–‹ãã€è‡ªå‹•ã§ãƒ­ã‚°ã‚¤ãƒ³ã—ã¾ã™
+echo   A browser opens and signs you in automatically.
+echo   é–‹ã‹ãªã„ã¨ãã¯ http://127.0.0.1:8888/ ã«ã‚¢ã‚¯ã‚»ã‚¹
+echo   If it does not open, go to http://127.0.0.1:8888/
+echo.
+echo 2.ãƒ­ã‚°ã‚¢ã‚¦ãƒˆã—ãŸã‚ã¨ã¯ã€ä»¥ä¸‹ã®ã‚¢ã‚«ã‚¦ãƒ³ãƒˆã§ãƒ­ã‚°ã‚¤ãƒ³
+echo   After you sign out, sign in with this account:
+echo   ãƒ¦ãƒ¼ã‚¶ID / User ID: gkill_sample_data
+echo   ãƒ‘ã‚¹ãƒ¯ãƒ¼ãƒ‰ / Password: sample
+echo.
+echo 3.ã“ã®é»’çª“ã‚’ã‚¯ãƒªãƒƒã‚¯ã—ã¦ CTRL+C ã§çµ‚äº†
+echo   To stop, click this window and press CTRL+C.
+echo.
+echo AI ã‚¢ãƒ—ãƒªï¼ˆClaude Desktop ãªã©ï¼‰ã‹ã‚‰ä½¿ã†ã¨ãã¯ CONNECT_AI_SAMPLE_DATA.bat ã‚’å®Ÿè¡Œ
+echo To use it from AI apps (Claude Desktop and others), run CONNECT_AI_SAMPLE_DATA.bat
+echo.
+exit /b

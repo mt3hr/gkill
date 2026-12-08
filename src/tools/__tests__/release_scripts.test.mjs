@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { SUITES, decideRecording, parseServerTreeHash } from '../run_test_suite.mjs'
 import { buildVersionInfo, formatBuildTime } from '../put_version_info.mjs'
 import {
@@ -161,6 +162,34 @@ describe('verify_release_artifacts: 判定', () => {
     complete.delete('gkill_sample_data/gkill_server.exe')
     expect(missingSampleEntries(complete)).toEqual(['gkill_sample_data/gkill_server.exe'])
     expect(REQUIRED_SAMPLE_ENTRIES).toContain('gkill_sample_data/LAUNCH_GKILL_SAMPLE_DATA.bat')
+  })
+
+  test('サンプルデータのバッチは BOM なしの UTF-8 で、日本語は UTF-8 で始めた別の cmd が表示する :message_ の節にだけ置く', () => {
+    // CP932 で書くと、日本語以外の Windows（コンソールが CP437 など）で日本語が化ける。BOM を付けると1行目の @echo off が壊れる。
+    // 日本語版 Windows で始めた cmd は、途中で chcp 65001 にしても以降の UTF-8 の行を読み違える（行の途中から実行する）ので、
+    // ダブルクリックで動く cmd が通る行は ASCII だけにし、日本語は末尾の :message_<名前> の節を :show で別の cmd に表示させる
+    const resources = fileURLToPath(new URL('../../../resources', import.meta.url))
+    const bats = REQUIRED_SAMPLE_ENTRIES.filter((entry) => entry.endsWith('.bat'))
+    expect(bats).toHaveLength(3)
+    for (const entry of bats) {
+      const bytes = fs.readFileSync(path.join(resources, entry))
+      expect(bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])), entry).toBe(false)
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      const lines = text.split('\r\n')
+      expect(lines[0], entry).toBe('@echo off')
+      const dispatch = lines.indexOf('if defined GKILL_SAMPLE_DATA_MESSAGE goto :message_%GKILL_SAMPLE_DATA_MESSAGE%')
+      const chcp = lines.findIndex((line) => /^chcp 65001\b/.test(line))
+      const firstMessage = lines.findIndex((line) => line.startsWith(':message_'))
+      expect(dispatch, entry).toBeGreaterThan(0)
+      expect(chcp, entry).toBeGreaterThan(dispatch)
+      expect(firstMessage, entry).toBeGreaterThan(chcp)
+      lines.forEach((line, i) => {
+        if (/[^\x00-\x7f]/.test(line)) expect(i, `${entry}: ${line}`).toBeGreaterThan(firstMessage)
+      })
+      const shown = [...text.matchAll(/call :show (\w+)/g)].map((m) => m[1])
+      expect(shown.length, entry).toBeGreaterThan(0)
+      for (const name of shown) expect(lines, `${entry}: :message_${name}`).toContain(`:message_${name}`)
+    }
   })
 
   test('debug 証明書で署名された APK を見分け、指紋の行を拾う', () => {
