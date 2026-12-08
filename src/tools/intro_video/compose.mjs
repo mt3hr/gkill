@@ -9,6 +9,7 @@
 // カーソルは録画に描かれていないので、マウスの記録から重ねる（cursor.mjs）。
 // 読み上げは場面ごとの音声を場面の開始時刻に置いた1本の WAV にしてから入れる（narration.mjs の placeNarration）。
 // 字幕の区切りの時刻も同じ読み上げの結果から決まる（区切りごとに音声を作っているので、声と字幕がずれない）。
+// `--join <動画>` は、合成済みのテイクを VIDEOS の順につないで build/video/out/<動画>/<lang>/ に同じ一式を作る。
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -37,20 +38,48 @@ const CURSOR_SVG_SIZE = { width: 24, height: 34 }
 export const CURSOR_HOTSPOT = { x: Math.round(2 * CURSOR_SCALE), y: Math.round(2 * CURSOR_SCALE) }
 export const RING_SIZE = 64
 
+// 動画ごとのテイクの並び。VM の状態が違う場面は別のテイクに撮り、--join <動画> で合成済みのテイクを順につなぐ
+export const VIDEOS = {
+    // つかみ（sample_ready）→ 本編（clean）
+    v1: ['v1_hook', 'v1_setup'],
+}
+
 export function parseComposeArgs(argv) {
-    const options = { take: null, lang: 'ja' }
+    const options = { take: null, join: null, lang: 'ja' }
     for (let i = 0; i < argv.length; i++) {
         const [key, inlineValue] = argv[i].split(/=(.*)/s, 2)
         const value = () => inlineValue ?? argv[++i]
         switch (key) {
             case '--take': options.take = value(); break
+            case '--join': options.join = value(); break
             case '--lang': options.lang = value(); break
             default: throw new Error(`知らない引数です: ${argv[i]}`)
         }
     }
-    if (!options.take || !/^[a-z0-9_]+$/.test(options.take)) throw new Error('--take <名前>（build/video/takes/ の下のフォルダ名。英小文字・数字・_）を指定してください')
+    if (options.join !== null) {
+        if (options.take !== null) throw new Error('--take と --join は一緒に指定できません')
+        if (!Object.hasOwn(VIDEOS, options.join)) throw new Error(`--join は ${Object.keys(VIDEOS).join(' / ')} のどれかです: ${options.join}`)
+    } else if (!options.take || !/^[a-z0-9_]+$/.test(options.take)) {
+        throw new Error('--take <名前>（build/video/takes/ の下のフォルダ名。英小文字・数字・_）か --join <動画> を指定してください')
+    }
     if (!LANGS.includes(options.lang)) throw new Error(`--lang は ${LANGS.join(' / ')} のどれかです: ${options.lang}`)
     return options
+}
+
+// つないだ動画の字幕。テイクごとの字幕を、前のテイクの長さの分だけ後ろへずらして並べる
+export function joinCues(parts) {
+    const cues = []
+    let offsetMs = 0
+    for (const part of parts) {
+        for (const cue of part.cues) cues.push({ ...cue, startMs: cue.startMs + offsetMs, endMs: cue.endMs + offsetMs })
+        offsetMs += part.durationMs
+    }
+    return { cues, durationMs: offsetMs }
+}
+
+// ffmpeg の concat（-f concat）に渡すファイルの並び。' は '\'' に直す（concat の書式の決まり）
+export function concatList(files) {
+    return files.map((file) => `file '${String(file).replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n') + '\n'
 }
 
 // 早送りの setpts の式。録画の最初のコマを 0 とした時刻 t（秒）から、区間ごとに詰まる分を引く。
@@ -158,6 +187,7 @@ function probeDurationMs(file) {
 
 async function main() {
     const options = parseComposeArgs(process.argv.slice(2))
+    if (options.join !== null) return joinTakes(options)
     const takeDir = path.join(repoRoot, 'build', 'video', 'takes', options.take, options.lang)
     const takeFile = path.join(takeDir, 'take.mkv')
     if (!fs.existsSync(takeFile)) throw new Error(`撮影の出力がありません: ${takeDir}（先に intro_video_capture -- --lang ${options.lang} で撮ってください）`)
@@ -199,18 +229,65 @@ async function main() {
             initial, fps: OUTPUT_FPS, durationMs, plainOut, subbedOut, fast, badgeAssFile,
         }), { cwd: workDir, stdio: ['ignore', 'inherit', 'inherit'] })
 
-        // 公開の前の目視用に、字幕を焼き込んだ版から数秒おきにコマを取り出して並べる
-        const frames = contactSheetTimes(durationMs).map((tMs, i) => {
-            const file = path.join(workDir, `sheet_${String(i).padStart(4, '0')}.jpg`)
-            execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', (tMs / 1000).toFixed(3), '-i', subbedOut,
-                '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '3', file])
-            return { tMs, file }
-        })
-        await renderContactSheet(browser, frames, path.join(outDir, 'contact_sheet.png'), `${base}（${formatClock(durationMs)}）`)
+        await writeContactSheet(browser, { subbedOut, durationMs, workDir, file: path.join(outDir, 'contact_sheet.png'), title: base })
     } finally {
         await browser.close()
     }
+    // --join で字幕をつなぐために、時刻の入った字幕を残す
+    fs.writeFileSync(path.join(workDir, 'cues.json'), JSON.stringify({ durationMs, cues }, null, 2))
     console.log(`合成しました: ${outDir}（字幕 ${cues.length} 件、${formatClock(durationMs)}）`)
+}
+
+// 公開の前の目視用に、字幕を焼き込んだ版から数秒おきにコマを取り出して並べる
+async function writeContactSheet(browser, { subbedOut, durationMs, workDir, file, title }) {
+    const frames = contactSheetTimes(durationMs).map((tMs, i) => {
+        const frame = path.join(workDir, `sheet_${String(i).padStart(4, '0')}.jpg`)
+        execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', (tMs / 1000).toFixed(3), '-i', subbedOut,
+            '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '3', frame])
+        return { tMs, file: frame }
+    })
+    await renderContactSheet(browser, frames, file, `${title}（${formatClock(durationMs)}）`)
+}
+
+// 合成済みのテイク（build/video/out/<テイク>/<lang>/）を VIDEOS の順につなぎ、build/video/out/<動画>/<lang>/ に置く。
+// どのテイクも同じ設定で符号化しているので、作り直さずにつなぐ（-c copy）
+async function joinTakes(options) {
+    const parts = VIDEOS[options.join].map((take) => {
+        const dir = path.join(repoRoot, 'build', 'video', 'out', take, options.lang)
+        const cuesFile = path.join(dir, 'work', 'cues.json')
+        if (!fs.existsSync(cuesFile)) throw new Error(`合成済みのテイクがありません: ${dir}（先に --take ${take} --lang ${options.lang} で合成してください）`)
+        const plain = path.join(dir, `${take}.${options.lang}.mp4`)
+        return {
+            plain,
+            subbed: path.join(dir, `${take}.${options.lang}.subbed.mp4`),
+            cues: JSON.parse(fs.readFileSync(cuesFile, 'utf8')).cues,
+            // 字幕は実際の動画の長さでずらす（cues.json の長さと符号化後の長さは数十 ms ずれうる）
+            durationMs: probeDurationMs(plain),
+        }
+    })
+    const outDir = path.join(repoRoot, 'build', 'video', 'out', options.join, options.lang)
+    const workDir = path.join(outDir, 'work')
+    fs.rmSync(outDir, { recursive: true, force: true })
+    fs.mkdirSync(workDir, { recursive: true })
+    const base = `${options.join}.${options.lang}`
+    const plainOut = path.join(outDir, `${base}.mp4`)
+    const subbedOut = path.join(outDir, `${base}.subbed.mp4`)
+    for (const [kind, out] of [['plain', plainOut], ['subbed', subbedOut]]) {
+        const list = path.join(workDir, `${kind}.txt`)
+        fs.writeFileSync(list, concatList(parts.map((part) => part[kind])))
+        execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out],
+            { stdio: ['ignore', 'inherit', 'inherit'] })
+    }
+    const { cues } = joinCues(parts)
+    fs.writeFileSync(path.join(outDir, `${base}.srt`), toSrt(cues))
+    const durationMs = probeDurationMs(plainOut)
+    const browser = await chromium.launch()
+    try {
+        await writeContactSheet(browser, { subbedOut, durationMs, workDir, file: path.join(outDir, 'contact_sheet.png'), title: base })
+    } finally {
+        await browser.close()
+    }
+    console.log(`つなぎました: ${outDir}（${VIDEOS[options.join].join(' → ')}、字幕 ${cues.length} 件、${formatClock(durationMs)}）`)
 }
 
 function isDirectRun() {

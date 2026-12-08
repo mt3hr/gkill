@@ -2,14 +2,15 @@
 //   create --iso <path> [--image-index <n>]  VM を作り、Windows を無人インストールする（数十分かかる。窓が開く）
 //   setup                                    インストールが済んだ VM に入力係と設定を入れ、再起動して入力係の応答を確かめる
 //   snapshot <name>                          VM を止めてスナップショットを取る（clean・sample_ready・claude_ready）
+//   sample_ready [--replace]                 clean から起動し、GitHub の最新リリースのサンプルデータを入れて sample_ready を取る
 //   screenshot                               いまの VM の画面を build/video/vm/screen.png に保存する（様子を見る用）
 // 手順の全体は README.md の「VM の用意」。VM の利用者のパスワードは使い捨てで、build/video/vm/ に置く（追跡しない）。
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { VM_DEFAULTS, createVmCommands, customizeUnattendedTemplate, findOsTypeId, guestAuthArgs, unattendedArgs } from './vm_commands.mjs'
-import { createVBox, runWhenUnlocked, shutdownVm, waitFor } from './vbox.mjs'
+import { VM_DEFAULTS, createVmCommands, customizeUnattendedTemplate, encodePowerShell, findOsTypeId, guestAuthArgs, pickSampleDataAsset, sampleDataInstallScript, snapshotNames, unattendedArgs } from './vm_commands.mjs'
+import { createVBox, powerOffVm, runWhenUnlocked, shutdownVm, waitFor } from './vbox.mjs'
 import { waitForAgent } from './agent_client.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -145,15 +146,51 @@ async function snapshot(vbox, cfg, name) {
     console.log(`スナップショット ${name} を取りました`)
 }
 
+// clean にサンプルデータを足したスナップショット sample_ready を作る（1本目のつかみ・2本目が使う）。
+// サンプルデータは撮影で見せるものと同じく GitHub の最新リリースから取る（手元の resources/ は版がずれうる）。
+// サーバの起動は台本の前処理で行うので、ここでは展開までにする
+async function sampleReady(vbox, cfg, options) {
+    ensurePassword()
+    const existing = snapshotNames(vbox.run(['snapshot', cfg.name, 'list', '--machinereadable'], { quiet: true }))
+    if (!existing.includes('clean')) throw new Error('スナップショット clean がありません（先に README の「VM の用意」を済ませてください）')
+    if (existing.includes('sample_ready') && !options.replace) {
+        throw new Error('スナップショット sample_ready はもうあります。作り直すときは --replace を付けてください（今の sample_ready は消えます）')
+    }
+    const res = await fetch('https://api.github.com/repos/mt3hr/gkill/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'gkill-intro-video' } })
+    if (!res.ok) throw new Error(`GitHub の最新リリースを読めませんでした（HTTP ${res.status}）`)
+    const release = await res.json()
+    const asset = pickSampleDataAsset(release)
+    console.log(`サンプルデータ: ${asset.name}（${release.tag_name}）`)
+
+    await powerOffVm(vbox, cfg.name)
+    await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'restore', 'clean'])
+    // 撮影が入れた日付のずれを外す（VM の時計が古いと、GitHub の証明書がまだ有効でないと言われることがある）
+    await runWhenUnlocked(vbox, ['modifyvm', cfg.name, '--bios-system-time-offset=0'])
+    await runWhenUnlocked(vbox, ['startvm', cfg.name, '--type=headless'])
+    const { agent } = await waitForAgent({ port: cfg.agentHostPort, timeoutMs: 600000 })
+    agent.close()
+    // -Command で渡すと、VM の中で引用符が崩れて構文エラーになった（VirtualBox 7.2）。-EncodedCommand で渡す
+    await waitFor(() => guestRun(vbox, cfg, ['-EncodedCommand', encodePowerShell('if (Get-Process explorer -ErrorAction SilentlyContinue) { "ready" }')], { quiet: true }).includes('ready'),
+        { timeoutMs: 600000, intervalMs: 5000, what: 'デスクトップの表示' })
+    const out = guestRun(vbox, cfg, ['-EncodedCommand', encodePowerShell(sampleDataInstallScript(cfg, asset))])
+    if (!out.includes('sample_ready_ok')) throw new Error(`サンプルデータを入れられませんでした:\n${out}`)
+
+    await shutdownVm(vbox, cfg.name)
+    if (existing.includes('sample_ready')) await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'delete', 'sample_ready'])
+    await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'take', 'sample_ready'])
+    console.log('スナップショット sample_ready を取りました')
+}
+
 export function parseArgs(argv) {
     const [command, ...rest] = argv
-    const options = { command, positional: [], iso: null, imageIndex: null }
+    const options = { command, positional: [], iso: null, imageIndex: null, replace: false }
     for (let i = 0; i < rest.length; i++) {
         const arg = rest[i]
         if (arg === '--iso') options.iso = rest[++i]
         else if (arg.startsWith('--iso=')) options.iso = arg.slice('--iso='.length)
         else if (arg === '--image-index') options.imageIndex = Number(rest[++i])
         else if (arg.startsWith('--image-index=')) options.imageIndex = Number(arg.slice('--image-index='.length))
+        else if (arg === '--replace') options.replace = true
         else if (arg.startsWith('--')) throw new Error(`知らない引数です: ${arg}`)
         else options.positional.push(arg)
     }
@@ -169,6 +206,7 @@ async function main() {
         case 'create': await create(vbox, cfg, options); break
         case 'setup': await setup(vbox, cfg); break
         case 'snapshot': await snapshot(vbox, cfg, options.positional[0]); break
+        case 'sample_ready': await sampleReady(vbox, cfg, options); break
         case 'screenshot': {
             fs.mkdirSync(vmWorkDir, { recursive: true })
             const file = path.join(vmWorkDir, 'screen.png')
@@ -177,7 +215,7 @@ async function main() {
             break
         }
         default:
-            throw new Error('使い方: npm run intro_video_vm -- create --iso <path> | setup | snapshot <name> | screenshot')
+            throw new Error('使い方: npm run intro_video_vm -- create --iso <path> | setup | snapshot <name> | sample_ready [--replace] | screenshot')
     }
 }
 

@@ -1,6 +1,7 @@
 {
     "smoke_click": "Press the Record button.",
     "smoke_type": "Next, type gkill into the memo field. This is a test subtitle that also checks whether a long narration is split into two subtitles on screen.",
+    "v1_hook": "As your records pile up, you can look back on them like this. This video shows how to install gkill and open it.",
     "v1_download": "You can get gkill from its releases page on GitHub. On Windows, the setup exe is the only file you need.",
     "v1_open_installer": "Open the installer you downloaded. It is not signed, so Windows asks first. Click More info, then Run anyway.",
     "v1_install": "Choose the quick install and it goes straight in. No administrator rights are needed. If you have AI apps installed, you can connect them here too.",

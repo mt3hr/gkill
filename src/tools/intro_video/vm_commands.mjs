@@ -217,6 +217,55 @@ export function agentUpdateScript(cfg, files) {
     ].join('\n')
 }
 
+// サンプルデータの zip（GitHub のリリースの資産。名前に版が入る）
+export const SAMPLE_DATA_ASSET = /^gkill_sample_data_[0-9.]+\.zip$/
+const SAMPLE_DATA_URL = /^https:\/\/github\.com\/mt3hr\/gkill\/releases\/download\/[A-Za-z0-9._-]+\/gkill_sample_data_[0-9.]+\.zip$/
+
+// GitHub の API（releases/latest）の応答から、サンプルデータの zip の名前と URL を選ぶ。
+// 値は VM の中の PowerShell に埋め込むので、形が違えば（1つに決まらない・別の場所を指す）投げる
+export function pickSampleDataAsset(release) {
+    const assets = (release?.assets ?? []).filter((asset) => SAMPLE_DATA_ASSET.test(asset?.name ?? ''))
+    if (assets.length !== 1) throw new Error(`リリース ${release?.tag_name ?? '?'} にサンプルデータの zip が ${assets.length} 個あります（1個のはず）`)
+    const { name, browser_download_url: url } = assets[0]
+    if (!SAMPLE_DATA_URL.test(url ?? '')) throw new Error(`サンプルデータの zip の URL が想定と違います: ${url}`)
+    return { name, url }
+}
+
+// サンプルデータを置く VM の中の場所。zip は gkill_sample_data フォルダーごと入っている。台本の前処理はここから起動する
+export function sampleDataGuestDir(cfg) {
+    return `${cfg.guestDir}\\sample`
+}
+export function sampleDataGuestHome(cfg) {
+    return `${sampleDataGuestDir(cfg)}\\gkill_sample_data`
+}
+
+// サンプルデータを落として展開する PowerShell（スナップショット sample_ready を作るときに VM の中で流す）。
+// 終わりに目印の行（sample_ready_ok）を出す
+export function sampleDataInstallScript(cfg, { name, url }) {
+    if (!SAMPLE_DATA_ASSET.test(name) || !SAMPLE_DATA_URL.test(url)) throw new Error(`サンプルデータの zip の名前か URL が想定と違います: ${name} ${url}`)
+    return [
+        "$ErrorActionPreference = 'Stop'",
+        // 進み具合を出すと Invoke-WebRequest が何倍も遅くなる
+        "$ProgressPreference = 'SilentlyContinue'",
+        `$dir = '${sampleDataGuestDir(cfg)}'`,
+        'if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }',
+        'New-Item -ItemType Directory -Force -Path $dir | Out-Null',
+        `$zip = Join-Path $dir '${name}'`,
+        `Invoke-WebRequest -UseBasicParsing -Uri '${url}' -OutFile $zip`,
+        'Expand-Archive -Path $zip -DestinationPath $dir',
+        'Remove-Item $zip',
+        `if (-not (Test-Path '${sampleDataGuestHome(cfg)}\\gkill_server.exe')) { throw 'zip の中に gkill_sample_data\\gkill_server.exe がありません' }`,
+        // スナップショットの前の止め方は電源断になることがある（電源ボタンに応えない）ので、書いたものをディスクへ出し切っておく
+        'Write-VolumeCache -DriveLetter C',
+        "'sample_ready_ok'",
+    ].join('\n')
+}
+
+// snapshot list --machinereadable の出力から、スナップショットの名前を取り出す
+export function snapshotNames(text) {
+    return Object.entries(parseMachineReadable(text)).filter(([key]) => /^SnapshotName(-[0-9-]+)?$/.test(key)).map(([, value]) => value)
+}
+
 // powershell.exe -EncodedCommand に渡す形（UTF-16LE の base64。引用符の入れ子を避ける）
 export function encodePowerShell(script) {
     return Buffer.from(script, 'utf16le').toString('base64')

@@ -3,8 +3,8 @@
 import { describe, expect, test } from 'vitest'
 import {
     AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, createVmCommands, customizeUnattendedTemplate,
-    encodePowerShell, findOsTypeId, findVBoxManage, guestAuthArgs, guestRecordArgs, parseMachineReadable, postInstallCommand,
-    unattendedArgs,
+    encodePowerShell, findOsTypeId, findVBoxManage, guestAuthArgs, guestRecordArgs, parseMachineReadable, pickSampleDataAsset, postInstallCommand,
+    sampleDataGuestHome, sampleDataInstallScript, snapshotNames, unattendedArgs,
 } from '../intro_video/vm_commands.mjs'
 import { parseDeskPath } from '../intro_video/file_desk.mjs'
 import { easeInOut, elementCenterOnScreen, mousePath, rectCenter } from '../intro_video/motion.mjs'
@@ -13,7 +13,7 @@ import { parseArgs } from '../intro_video/create_vm.mjs'
 import { parseCaptureArgs } from '../intro_video/capture_vm.mjs'
 import { OFFSCREEN, cursorCommands, cursorPositionAt, movesOf } from '../intro_video/cursor.mjs'
 import { escapeAss, formatAssTime, formatSrtTime, splitNarration, toAss, toBadgeAss, toSrt } from '../intro_video/subtitles.mjs'
-import { composeFfmpegArgs, contactSheetTimes, fastSetptsExpr, parseComposeArgs } from '../intro_video/compose.mjs'
+import { VIDEOS, composeFfmpegArgs, concatList, contactSheetTimes, fastSetptsExpr, joinCues, parseComposeArgs } from '../intro_video/compose.mjs'
 import { encodeWav, joinWithGaps, normalizePeak, parseWav, placeClips, wavDurationMs } from '../intro_video/wav.mjs'
 import {
     CUE_GAP_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, VOICES,
@@ -176,6 +176,43 @@ describe('vm_commands', () => {
     test('showvminfo --machinereadable の行を読む（引用符付きのキーと値）', () => {
         const parsed = parseMachineReadable('name="gkill_intro_video"\r\nVMState="poweroff"\r\nmemory=8192\r\n"CfgFile"="D:\\vms\\a.vbox"')
         expect(parsed).toEqual({ name: 'gkill_intro_video', VMState: 'poweroff', memory: '8192', CfgFile: 'D:\\vms\\a.vbox' })
+    })
+})
+
+describe('sample_ready', () => {
+    // 版とリリースの名前はテスト用の合成値
+    const zip = { name: 'gkill_sample_data_9.9.9.zip', browser_download_url: 'https://github.com/mt3hr/gkill/releases/download/v9.9.9/gkill_sample_data_9.9.9.zip' }
+
+    test('リリースの資産からサンプルデータの zip を1つだけ選び、形の違う URL・名前は投げる', () => {
+        const other = { name: 'gkill_setup_9.9.9.exe', browser_download_url: 'https://github.com/mt3hr/gkill/releases/download/v9.9.9/gkill_setup_9.9.9.exe' }
+        expect(pickSampleDataAsset({ tag_name: 'v9.9.9', assets: [other, zip] })).toEqual({ name: zip.name, url: zip.browser_download_url })
+        expect(() => pickSampleDataAsset({ tag_name: 'v9.9.9', assets: [other] })).toThrow('0 個')
+        expect(() => pickSampleDataAsset({ tag_name: 'v9.9.9', assets: [zip, zip] })).toThrow('2 個')
+        expect(() => pickSampleDataAsset({ assets: [{ ...zip, browser_download_url: 'https://example.com/gkill_sample_data_9.9.9.zip' }] })).toThrow('URL')
+        expect(() => pickSampleDataAsset({ assets: [{ ...zip, browser_download_url: `${zip.browser_download_url}'; Remove-Item x` }] })).toThrow('URL')
+    })
+
+    test('VM の中で落として展開する PowerShell: 置き場を作り直し、展開後に gkill_server.exe を確かめ、ディスクへ書き出してから目印を出す', () => {
+        const script = sampleDataInstallScript(VM_DEFAULTS, { name: zip.name, url: zip.browser_download_url })
+        expect(script).toContain(`Invoke-WebRequest -UseBasicParsing -Uri '${zip.browser_download_url}'`)
+        expect(script).toContain("$ProgressPreference = 'SilentlyContinue'")
+        expect(script.indexOf('Expand-Archive')).toBeLessThan(script.indexOf('gkill_server.exe'))
+        expect(script).toContain(`'${sampleDataGuestHome(VM_DEFAULTS)}\\gkill_server.exe'`)
+        // 止め方が電源断になっても展開したものが残るよう、目印の前にディスクへ書き出す
+        expect(script.trim().split('\n').slice(-2)).toEqual(['Write-VolumeCache -DriveLetter C', "'sample_ready_ok'"])
+        expect(() => sampleDataInstallScript(VM_DEFAULTS, { name: "x'.zip", url: zip.browser_download_url })).toThrow('想定と違います')
+    })
+
+    test('snapshot list --machinereadable からスナップショットの名前を取り出す', () => {
+        const text = [
+            'SnapshotName="clean"',
+            'SnapshotUUID="00000000-0000-0000-0000-000000000001"',
+            'SnapshotName-1="sample_ready"',
+            'SnapshotUUID-1="00000000-0000-0000-0000-000000000002"',
+            'CurrentSnapshotName="sample_ready"',
+        ].join('\n')
+        expect(snapshotNames(text)).toEqual(['clean', 'sample_ready'])
+        expect(snapshotNames('')).toEqual([])
     })
 })
 
@@ -635,6 +672,22 @@ describe('compose', () => {
         expect(filter).toContain('[cursored]ass=badges.ass,split[forplain][forsubbed]')
     })
 
+    test('テイクをつなぐ: 字幕は前のテイクの長さの分だけ後ろへずらす', () => {
+        // 時刻の値はテスト用の合成値
+        const joined = joinCues([
+            { durationMs: 10000, cues: [{ sceneId: 'a', startMs: 600, endMs: 4000, text: 'つかみ' }] },
+            { durationMs: 20000, cues: [{ sceneId: 'b', startMs: 600, endMs: 3000, text: '本編1' }, { sceneId: 'b', startMs: 3000, endMs: 5000, text: '本編2' }] },
+        ])
+        expect(joined.durationMs).toBe(30000)
+        expect(joined.cues.map((cue) => [cue.startMs, cue.endMs, cue.text])).toEqual([[600, 4000, 'つかみ'], [10600, 13000, '本編1'], [13000, 15000, '本編2']])
+        // 1本目はつかみ → 本編の順
+        expect(VIDEOS.v1).toEqual(['v1_hook', 'v1_setup'])
+    })
+
+    test('concat に渡す並び: Windows のパスは / にし、引用符は concat の書式で逃がす', () => {
+        expect(concatList(['D:\\out\\a.mp4', "D:/out/it's.mp4"])).toBe("file 'D:/out/a.mp4'\nfile 'D:/out/it'\\''s.mp4'\n")
+    })
+
     test('コンタクトシートは数秒おき、短い動画でも最低の枚数を並べる', () => {
         expect(contactSheetTimes(60000)).toEqual([2500, 7500, 12500, 17500, 22500, 27500, 32500, 37500, 42500, 47500, 52500, 57500])
         expect(contactSheetTimes(4000)).toHaveLength(8)
@@ -647,6 +700,8 @@ describe('引数', () => {
         expect(parseArgs(['create', '--iso', 'D:\\iso\\win.iso'])).toMatchObject({ command: 'create', iso: 'D:\\iso\\win.iso', imageIndex: null })
         expect(parseArgs(['create', '--iso=D:\\a.iso', '--image-index=2'])).toMatchObject({ iso: 'D:\\a.iso', imageIndex: 2 })
         expect(parseArgs(['snapshot', 'clean']).positional).toEqual(['clean'])
+        expect(parseArgs(['sample_ready']).replace).toBe(false)
+        expect(parseArgs(['sample_ready', '--replace']).replace).toBe(true)
         expect(() => parseArgs(['create', '--isoo', 'x'])).toThrow('知らない引数')
         expect(() => parseArgs(['create', '--image-index', 'x'])).toThrow('整数')
     })
@@ -665,7 +720,11 @@ describe('引数', () => {
     })
 
     test('compose: --take は必須で英小文字・数字・_ だけ、--lang は ja / en（既定 ja）', () => {
-        expect(parseComposeArgs(['--take', 'smoke'])).toEqual({ take: 'smoke', lang: 'ja' })
+        expect(parseComposeArgs(['--take', 'smoke'])).toEqual({ take: 'smoke', join: null, lang: 'ja' })
+        expect(parseComposeArgs(['--join', 'v1', '--lang', 'en'])).toEqual({ take: null, join: 'v1', lang: 'en' })
+        expect(() => parseComposeArgs(['--join', 'v9'])).toThrow('--join')
+        expect(() => parseComposeArgs(['--join', 'constructor'])).toThrow('--join')
+        expect(() => parseComposeArgs(['--join', 'v1', '--take', 'smoke'])).toThrow('一緒に')
         expect(parseComposeArgs(['--take=smoke', '--lang=en']).lang).toBe('en')
         expect(() => parseComposeArgs([])).toThrow('--take')
         expect(() => parseComposeArgs(['--take', '..\\x'])).toThrow('--take')

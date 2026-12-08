@@ -22,12 +22,12 @@ VM の中の ffmpeg で録画する。
 | `tts.mjs` | `npm run intro_video_tts -- --lang ja\|en\|all`。説明文を字幕の区切りごとに読み上げ、`build/video/tts/<lang>/` に場面ごとの WAV と `manifest.json` を置く |
 | `narration.mjs` | 声の選定（`VOICES`）・読みの辞書の置き換え・作り直しの鍵・場面を待つ長さ・音声と字幕の置き場所（純粋関数） |
 | `wav.mjs` | 16 ビット PCM の WAV の読み書き・間を挟んだ連結・無音の上への配置（純粋関数） |
-| `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と読み上げの結果から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る |
+| `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と読み上げの結果から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る。`--join <動画>` で合成済みのテイクを1本につなぐ |
 | `subtitles.mjs` | 説明文を字幕の区切りに分け、SRT と焼き込み用の ASS に書く（純粋関数） |
 | `cursor.mjs` | マウスの記録から各コマのカーソルの位置とクリックの印を求め、ffmpeg の sendcmd の命令にする（純粋関数） |
 | `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`）と読みの辞書（`reading.ja.json` / `reading.en.json`） |
 | `timeline.mjs` | 場面の開始・終了時刻の記録・場面を順に流す `runScenes`・録画の最初のコマにそろえる `alignToRecording` |
-| `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り、`v1_setup.mjs` は1本目のセットアップ編） |
+| `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り、`v1_setup.mjs` は1本目のセットアップ編、`v1_hook.mjs` は1本目のつかみ） |
 | `vm/agent.ps1` | VM の中の入力係。サインインのたびに起動し、ホストから 1行1件の JSON を受けてマウス・キーボード・UI Automation・録画（ffmpeg）を扱う |
 | `vm/boot.ps1` | VM の起動のたびに SYSTEM で流れる管理者の設定（ファイアウォール・CDP の中継・自動サインイン・入力係のタスク・通知や更新の停止・Edge のポリシー） |
 | `vm/setup_user.ps1` | 撮影用の利用者の設定（マウスポインターの大きさ・拡大率 100%・通知とおすすめ・アニメーション） |
@@ -160,6 +160,17 @@ node src/tools/intro_video/compose.mjs --take smoke --lang ja
   エスケープしなくて済むように、ffmpeg は作業フォルダで動かす）
 - コンタクトシートは字幕を焼き込んだ版から数秒おきにコマを取り出して並べる。公開の前に、映ってはいけないものが無いかを見る
 
+### テイクをつなぐ
+
+```powershell
+node src/tools/intro_video/compose.mjs --join v1 --lang ja
+```
+
+- 1本の動画が VM の状態の違うテイクからなるとき（1本目のつかみはサンプルデータの入った `sample_ready`、本編は `clean`）は、
+  テイクごとに合成してから `compose.mjs` の `VIDEOS` の順につなぎ、`build/video/out/<動画>/<lang>/` に置く
+- どのテイクも同じ設定で符号化しているので、作り直さずに ffmpeg の concat でつなぐ（`-c copy`）。字幕は各テイクの合成が残す
+  `work/cues.json` を、前のテイクの実際の長さの分だけずらしてつなぐ
+
 ## VM の用意
 
 利用者にお願いする作業（Claude が行えないもの・大きなダウンロード）:
@@ -203,6 +214,16 @@ npm run intro_video_vm -- setup
 ```powershell
 npm run intro_video_vm -- snapshot clean
 ```
+
+1本目のつかみと2本目が使う `sample_ready` は、`clean` から起動して GitHub の最新リリースのサンプルデータを
+`C:\gkill_intro_video\sample\gkill_sample_data` へ展開したもの。リリースを出し直したら `--replace` で作り直す:
+
+```powershell
+npm run intro_video_vm -- sample_ready
+```
+
+サンプルデータのサーバは台本の前処理（`v1_hook.mjs` の `prepare`）が `--address 127.0.0.1:8888` を付けて起動する
+（v1.1.12 までのサンプルデータは全インターフェースで待ち、初回起動でファイアウォールの確認が出る）。
 
 試し撮り（Edge の試しのページで、ボタンを押して文字を打つ）:
 
