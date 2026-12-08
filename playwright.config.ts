@@ -27,6 +27,9 @@ export default defineConfig({
     // run-e2e.mjs が空きポートで立てたサーバを GKILL_E2E_BASE_URL で渡す。
     // 既定値（e2e-urls.ts）は本番・dev 検証環境と重ならないポート
     baseURL: process.env.GKILL_E2E_BASE_URL ?? E2E_DEFAULT_GKILL_URL,
+    // 画面の表示言語はブラウザの言語に従う（choose-ui-locale.ts）。spec は日本語の文言で要素を探すので、
+    // ブラウザの言語を日本語に固定する（CI の Linux では指定しないと en-US になり、画面が英語で出る）
+    locale: 'ja-JP',
     trace: 'on-first-retry',
     navigationTimeout: 60000,
     actionTimeout: 10000,

@@ -46,10 +46,13 @@ WizardStyle=modern
 WizardSizePercent=120
 CloseApplications=no
 RestartApplications=no
+; 言語の選択の既定は Windows の表示言語（完全一致が無ければ主言語で合わせる。zh-TW なら zh）。7言語のどれにも
+; 当たらないときは [Languages] の先頭が選ばれるので、先頭は英語にしておく（画面の choose-ui-locale.ts と同じ決め方）
+LanguageDetectionMethod=uilanguage
 
 [Languages]
-Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
 ; 中国語（簡体）は Inno Setup に同梱されていないので、元リポジトリの非公式訳を languages/ に置いている（取得元はそのファイルの先頭）
 Name: "zh"; MessagesFile: "languages\ChineseSimplified.isl"
 Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"

@@ -54,6 +54,14 @@ describe('gkill.iss', () => {
     }
   })
 
+  test('言語の選択の既定は Windows の表示言語で、7言語に無い言語のときは英語', () => {
+    // 画面の choose-ui-locale.ts と同じ決め方。Inno は当たらないとき [Languages] の先頭を選ぶ
+    expect(ISS).toMatch(/^LanguageDetectionMethod=uilanguage$/m)
+    const languages = ISS.split(/^\[Languages\]$/m)[1].split(/^\[/m)[0]
+    const names = [...languages.matchAll(/^Name: "([a-z]+)"/gm)].map((m) => m[1])
+    expect(names).toEqual(['en', 'ja', 'zh', 'ko', 'es', 'fr', 'de'])
+  })
+
   test('[Code] に処理を持たない（DB・HTTP・タスク登録・直接のファイル操作は Go 側）', () => {
     const code = codeSection(ISS).toLowerCase()
     for (const forbidden of ['.db', 'http.', 'winhttp', 'schtasks', 'sqlite', 'createoleobject', 'copyfile', 'renamefile', 'createdir']) {
@@ -111,7 +119,8 @@ describe('gkill.iss', () => {
     const languages = [...ISS.matchAll(/^Name: "(\w+)"; MessagesFile: "([^"]+)"/gm)].map((m) => ({ name: m[1], file: m[2] }))
     const gkillLocales = fs.readdirSync(path.join(ROOT, 'src', 'locales')).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''))
     expect(languages.map((l) => l.name).sort()).toEqual(gkillLocales.sort())
-    expect(languages[0].name).toBe('ja')
+    // 先頭は Windows の表示言語が7言語のどれにも当たらないときに選ばれる（下の「言語の選択の既定」）
+    expect(languages[0].name).toBe('en')
 
     const messages = [...ISS.matchAll(/^(\w+)\.(\w+)=(.*)$/gm)].map((m) => ({ lang: m[1], key: m[2], text: m[3].trim() }))
     const keysOf = (lang) => messages.filter((m) => m.lang === lang).map((m) => m.key).sort()

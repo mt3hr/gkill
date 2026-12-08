@@ -221,6 +221,7 @@ import { UploadSkillResponse } from "./req_res/upload-skill-response"
 import type { DeleteSkillRequest } from "./req_res/delete-skill-request"
 import { DeleteSkillResponse } from "./req_res/delete-skill-response"
 import { i18n, set_locale } from "@/i18n"
+import { choose_ui_locale } from "@/classes/choose-ui-locale"
 import { GkillErrorCodes } from "./message/gkill_error"
 import type { GkillError } from "./gkill-error"
 import { TagStructElementData } from "../datas/config/tag-struct-element-data"
@@ -3136,49 +3137,20 @@ export class GkillAPI {
                 document.cookie = this.locale_name_cookie_key + "=" + locale_name + "; path=/; max-age=" + 86400 * 400
         }
 
+        /** 設定画面で選んだ言語。選んでいなければ空文字（ここでは Cookie を書かない。choose_ui_locale を参照） */
         get_locale_name_from_cookie(): string {
                 const cookies = document.cookie.split(';')
                 const locale_name_string = cookies.find(
                         (cookie) => cookie.split('=')[0].trim() === this.locale_name_cookie_key.trim()
                 )?.replace(this.locale_name_cookie_key + "=", "").trim()
-                const locale_name = locale_name_string ? locale_name_string : "ja"
-
-                if (!locale_name || locale_name === "") {
-                        this.set_locale_name_to_cookie("ja")
-                }
-                return locale_name
+                return locale_name_string ? locale_name_string : ""
         }
 
         async apply_locale(): Promise<void> {
-                let locale: 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de'
-                const locale_in_cookie = this.get_locale_name_from_cookie()
-                switch (locale_in_cookie) {
-                        case 'ja':
-                        case 'en':
-                        case 'zh':
-                        case 'ko':
-                        case 'es':
-                        case 'fr':
-                        case 'de':
-                                locale = locale_in_cookie
-                                break
-                        default:
-                                switch (window.navigator.language) {
-                                        case 'ja':
-                                        case 'en':
-                                        case 'zh':
-                                        case 'ko':
-                                        case 'es':
-                                        case 'fr':
-                                        case 'de':
-                                                locale = window.navigator.language
-                                                break
-                                        default:
-                                                locale = 'ja'
-                                }
-                }
-
-                await set_locale(locale)
+                const browser_languages = window.navigator.languages && window.navigator.languages.length !== 0
+                        ? window.navigator.languages
+                        : [window.navigator.language]
+                await set_locale(choose_ui_locale(this.get_locale_name_from_cookie(), browser_languages))
         }
 
         private last_cache_update_time_cookie_key = "last_cache_update_time"
