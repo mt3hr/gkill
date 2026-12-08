@@ -125,6 +125,6 @@ E2E の利用者には印が付かないので、ログインの挙動は変わ�
 - `src/server/gkill/api/gkill_server_api/handle_update_account_passwordless_local_login_test.go` — 印の付け外しは管理者だけで、有効・無効の切り替えで印が消えないこと
 - `src/server/gkill/api/gkill_server_api/account_flag_preserved_test.go` — `account.Account{...}` を組み直す箇所がすべて印を写すこと（ソース走査）
 - `src/server/gkill/mcp/forwarded_for_test.go` — MCP の OAuth がログインを中継するときに `X-Forwarded-For` を付けること
-- `src/client/__tests__/unit/classes/explicit-logout-mark.test.ts` — ログアウトの印が `clear_browser_datas` でも残ること、ログアウトの全経路が印を書くこと、印があれば自動ログインしないこと
+- `src/client/__tests__/unit/classes/explicit-logout-mark.test.ts` — ログアウトの印が `clear_browser_datas` でも残ること、ログアウトの全経路が印を書くこと、印があれば自動ログインしないこと、問い合わせ中は入力欄とボタンを止める印（`is_logging_in`）が立ち、成功したら画面を移るまで倒れないこと
 - `src/server/gkill/dao/migration/migration_test.go` / `src/server/gkill/dao/account/account_schema_migration_test.go` — 印の列を足す移行（account.db 1.1.0→1.2.0）
 - `src/server/gkill/main/common/password_admin_test.go` — CLI のセッションが `IsLocalAppUser` を立てないこと

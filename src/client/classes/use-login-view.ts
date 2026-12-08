@@ -24,6 +24,9 @@ export function useLoginView(options: {
     const welcome_emoji = computed(() => theme.current.value.dark ? "⭐️" : "❄️")
     const user_id: Ref<string> = ref("")
     const password: Ref<string> = ref("")
+    // ログインの問い合わせ中（自動ログインを含む）。成功したら画面を移るまで立てたままにする（移る前に欄が使える状態へ戻ると、
+    // 入ったのか入れなかったのかが分からない）。失敗したら倒して、手で入れるようにする
+    const is_logging_in: Ref<boolean> = ref(false)
 
     const app_content_height_px = computed(() => props.app_content_height + 'px')
     const app_content_width_px = computed(() => props.app_content_width + 'px')
@@ -59,21 +62,38 @@ export function useLoginView(options: {
         if (has_explicit_logout_mark()) {
             return
         }
+        // 最初の await より前に立てる（setup の中で同期に立つので、問い合わせの間に入力欄が使える状態で出ることがない）
+        is_logging_in.value = true
         try {
             const res = await props.gkill_api.local_auto_login(new LocalAutoLoginRequest())
             if (res.errors && res.errors.length !== 0) {
                 console.warn('[login] local auto login was refused:', res.errors)
+                is_logging_in.value = false
                 return
             }
             if (res.session_id && res.session_id !== "") {
                 emits('successed_login', res.session_id)
+                return
             }
+            is_logging_in.value = false
         } catch (e) {
             console.warn('[login] local auto login request failed:', e)
+            is_logging_in.value = false
         }
     }
 
     async function try_login(user_id: string): Promise<boolean> {
+        // 問い合わせ中（自動ログインを含む）は重ねて送らない
+        if (is_logging_in.value) {
+            return false
+        }
+        const succeeded = await request_login(user_id)
+        // 成功したら画面を移るまで立てたままにする
+        is_logging_in.value = succeeded
+        return succeeded
+    }
+
+    async function request_login(user_id: string): Promise<boolean> {
         // 未入力チェック
         try {
             if (user_id === "") {
@@ -87,6 +107,8 @@ export function useLoginView(options: {
             }
             // パスワード欄は空でも送る。「同じ PC ならパスワード不要」の印のある利用者は、同じ PC からなら空で入れる（ADR-0715）。
             // 印が無い・同じ PC でないときは、サーバが「ユーザIDかパスワードが違う」と答える
+
+            is_logging_in.value = true
 
             // クッキーとかキャッシュの削除
             await props.gkill_api.clear_browser_datas()
@@ -134,6 +156,7 @@ export function useLoginView(options: {
         welcome_emoji,
         user_id,
         password,
+        is_logging_in,
         app_content_height_px,
         app_content_width_px,
 

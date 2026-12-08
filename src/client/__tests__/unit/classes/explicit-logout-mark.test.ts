@@ -136,3 +136,69 @@ describe('同じ PC の自動ログイン', () => {
     expect(emits).not.toHaveBeenCalledWith('successed_login', expect.anything())
   })
 })
+
+// 問い合わせ中は入力欄とボタンを止めて「ログインしています…」を出す（login-view.vue が is_logging_in を見る）。
+// 自動ログインの問い合わせの間に入力欄が使える状態で出ると、手で打ち始めた途端に画面が移る
+describe('ログインの問い合わせ中の表示', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => localStorage.clear())
+
+  function makeApi(answer: Promise<unknown>) {
+    return {
+      get_session_id: vi.fn(() => ''),
+      get_default_page_from_cookie: vi.fn(() => 'rykv'),
+      local_auto_login: vi.fn(() => answer),
+    }
+  }
+
+  function mountView(api: ReturnType<typeof makeApi>) {
+    const emits = vi.fn()
+    const view = useLoginView({
+      props: { gkill_api: api, app_content_height: 600, app_content_width: 800 } as unknown as Parameters<typeof useLoginView>[0]['props'],
+      emits: emits as unknown as Parameters<typeof useLoginView>[0]['emits'],
+    })
+    return { emits, view }
+  }
+
+  test('自動ログインの問い合わせは setup の中で同期に立ち、成功したら画面を移るまで立てたまま', async () => {
+    let answer: (v: unknown) => void = () => {}
+    const api = makeApi(new Promise((r) => { answer = r }))
+    const { emits, view } = mountView(api)
+    expect(view.is_logging_in.value).toBe(true)
+    answer({ messages: [], errors: [], session_id: 'session-from-server', user_id: 'testuser' })
+    await flush()
+    expect(emits).toHaveBeenCalledWith('successed_login', 'session-from-server')
+    expect(view.is_logging_in.value).toBe(true)
+  })
+
+  test('自動ログインの対象がいなければ倒す（手で入れるようにする）', async () => {
+    const api = makeApi(Promise.resolve({ messages: [], errors: [], session_id: '', user_id: '' }))
+    const { view } = mountView(api)
+    await flush()
+    expect(view.is_logging_in.value).toBe(false)
+  })
+
+  test('自動ログインが断られたり通信に失敗したりしても倒す', async () => {
+    const refused = mountView(makeApi(Promise.resolve({ messages: [], errors: [{ error_code: 'ERR000001' }], session_id: '', user_id: '' })))
+    const failed = mountView(makeApi(Promise.reject(new Error('network'))))
+    await flush()
+    expect(refused.view.is_logging_in.value).toBe(false)
+    expect(failed.view.is_logging_in.value).toBe(false)
+  })
+
+  test('明示的にログアウトしたブラウザでは立てない', async () => {
+    mark_explicit_logout()
+    const { view } = mountView(makeApi(Promise.resolve({ messages: [], errors: [], session_id: 'x', user_id: 'testuser' })))
+    expect(view.is_logging_in.value).toBe(false)
+    await flush()
+    expect(view.is_logging_in.value).toBe(false)
+  })
+
+  test('問い合わせ中は手のログインを重ねて送らない', async () => {
+    const api = makeApi(new Promise(() => {}))
+    const { view } = mountView(api)
+    expect(view.is_logging_in.value).toBe(true)
+    expect(await view.try_login('testuser')).toBe(false)
+    expect(view.is_logging_in.value).toBe(true)
+  })
+})
