@@ -9,5 +9,14 @@
     "v1_first_open": "When it finishes, gkill opens in your browser. From this PC, you get in without a password.",
     "v1_pwa": "Install it as an app, and it stays out of your tabs and opens from the Start menu.",
     "v1_sample_data": "To just try it out, use the sample data. Extract the zip and open the LAUNCH batch file.",
-    "v1_outro": "The next video shows what gkill can do. The third one connects it to AI."
+    "v1_outro": "The next video shows what gkill can do. The third one connects it to AI.",
+    "v2_hook": "The sample data holds a few days of a trip. You start in the Record view, which lists your records in one column, newest first.",
+    "v2_switch": "To look closer, switch to the Lifelog view. The Record view has no menu for other screens, so open Settings and switch to the detailed view.",
+    "v2_lifelog": "From now on, you start here when you log in. Click the title to move to other screens, such as Tasks or the Dashboard. To go back, pick the simple view under Display in Settings.",
+    "v2_search": "Filter by an activity you clocked, and you get what happened while you were doing it. Filter by karaoke, and the spending, moods and photos from that time show up together.",
+    "v2_period": "You can filter by period, too. Pick the days of the trip on the calendar, and open the summary.",
+    "v2_dnote": "The summary adds up your sleep, mood and money, and the places you went and the people you met.",
+    "v2_calendar": "The calendar lays out your clocked activities like a schedule, so you can see how a week or a day went at a glance.",
+    "v2_map": "The map shows the route you took that day. Move the slider at the bottom to see where you were at each moment. The sample data has no Google Maps key, so the map is shown in development mode.",
+    "v2_outro": "You can also ask AI about your records. That is in the third video."
 }

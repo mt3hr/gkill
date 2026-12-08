@@ -31,6 +31,8 @@ const RAW_TAKE_FILE = 'take_raw.mkv'
 const CURSOR_FILE = 'cursor.json'
 // これより短く済んだ早送りの区間は残さない（仕様値。一瞬だけ「早送り」の印が出てちらつくのを避ける）
 export const FAST_MIN_MS = 1500
+// 映さずに切る区間の倍率（仕様値）。早送りの仕組みで 1000 倍に詰め、印を出さない（1 秒の操作が 1 ms になる）
+export const CUT_FACTOR = 1000
 
 export function parseCaptureArgs(argv) {
     const options = { script: null, lang: 'ja', snapshot: undefined, date: null, keepRunning: false, gui: false }
@@ -205,6 +207,8 @@ async function main() {
         // 台本の待つだけの処理を早送りの区間で囲む（ctx.fastForward(倍率, () => 待つ処理)）。合成でその区間を倍率の速さにする。
         // すぐ済んだ待ちは区間に残さない（FAST_MIN_MS）
         ctx.fastForward = (factor, fn) => fastForward(timeline, factor, fn, { minMs: FAST_MIN_MS })
+        // 見せたくない操作（地図の読み込みのエラーの窓を閉じるなど）を ctx.cut(() => 操作) で囲むと、合成で切る
+        ctx.cut = (fn) => fastForward(timeline, CUT_FACTOR, fn, { badge: false })
         const started = await agent.request('record_start', {
             exe: `${cfg.guestDir}\\ffmpeg\\ffmpeg.exe`,
             args: guestRecordArgs(cfg, { output: guestTake, progress: guestProgress }),

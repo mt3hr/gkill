@@ -181,7 +181,8 @@ export function toBadgeAss(spans, { width, height, font, label, fontSize = 40, m
         '[Events]',
         'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
     ]
-    const events = spans.filter((span) => span.endMs > span.startMs)
+    // 印を出さない区間（切る区間。timeline の badge: false）は除く
+    const events = spans.filter((span) => span.endMs > span.startMs && span.badge !== false)
         .map((span) => `Dialogue: 0,${formatAssTime(span.startMs)},${formatAssTime(span.endMs)},Badge,,0,0,0,,${escapeAss(`${label} ×${span.factor}`)}`)
     return [...header, ...events, ''].join('\r\n')
 }

@@ -703,6 +703,23 @@ describe('早送り', () => {
         const events = ass.split('\r\n').filter((line) => line.startsWith('Dialogue:'))
         expect(events).toEqual(['Dialogue: 0,0:00:01.00,0:00:02.00,Badge,,0,0,0,,早送り ×8'])
     })
+
+    test('切る区間（badge: false）は大きな倍率で詰めて、印を出さない', async () => {
+        const clock = fakeClock()
+        const timeline = createTimeline(clock.now)
+        timeline.start()
+        timeline.begin('a')
+        await fastForward(timeline, 1000, async () => clock.advance(2000), { badge: false })
+        clock.advance(1000)
+        timeline.end()
+        const { fast, scenes } = timeline.toJSON()
+        expect(fast).toEqual([{ startMs: 0, endMs: 2000, factor: 1000, badge: false }])
+        const applied = applyFastForward({ scenes, track: [], durationMs: 3000, fast })
+        expect(applied.durationMs).toBe(1002)
+        expect(applied.spans).toEqual([{ startMs: 0, endMs: 2, factor: 1000, badge: false }])
+        const ass = toBadgeAss(applied.spans, { width: 1920, height: 1080, font: 'Meiryo', label: '早送り' })
+        expect(ass.split('\r\n').filter((line) => line.startsWith('Dialogue:'))).toEqual([])
+    })
 })
 
 describe('compose', () => {
@@ -752,6 +769,10 @@ describe('compose', () => {
         expect(joined.cues.map((cue) => [cue.startMs, cue.endMs, cue.text])).toEqual([[600, 4000, 'つかみ'], [10600, 13000, '本編1'], [13000, 15000, '本編2']])
         // 1本目はつかみ → 本編の順
         expect(VIDEOS.v1).toEqual(['v1_hook', 'v1_setup'])
+        expect(VIDEOS.v2).toEqual(['v2_tour'])
+        // テイクの名前が動画の名前と同じだと、テイクの合成とつないだ結果が同じフォルダ（build/video/out/<名前>/）に書かれる
+        const takes = Object.values(VIDEOS).flat()
+        expect(takes.filter((take) => Object.hasOwn(VIDEOS, take))).toEqual([])
     })
 
     test('concat に渡す並び: Windows のパスは / にし、引用符は concat の書式で逃がす', () => {

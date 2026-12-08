@@ -42,6 +42,8 @@ export const RING_SIZE = 64
 export const VIDEOS = {
     // つかみ（sample_ready）→ 本編（clean）
     v1: ['v1_hook', 'v1_setup'],
+    // 1テイク（sample_ready）
+    v2: ['v2_tour'],
 }
 
 export function parseComposeArgs(argv) {
@@ -212,7 +214,7 @@ async function main() {
     fs.writeFileSync(path.join(workDir, 'narration.wav'), encodeWav(audio))
     fs.writeFileSync(path.join(outDir, `${base}.srt`), toSrt(cues))
     fs.writeFileSync(path.join(workDir, 'subtitles.ass'), toAss(cues, { width: VM_DEFAULTS.width, height: VM_DEFAULTS.height, font: SUBTITLE_FONTS[options.lang] }))
-    const badgeAssFile = spans.length > 0 ? 'badges.ass' : null
+    const badgeAssFile = spans.some((span) => span.badge !== false) ? 'badges.ass' : null
     if (badgeAssFile) fs.writeFileSync(path.join(workDir, badgeAssFile), toBadgeAss(spans, { width: VM_DEFAULTS.width, height: VM_DEFAULTS.height, font: SUBTITLE_FONTS[options.lang], label: FAST_LABELS[options.lang] }))
     const { initial, commands } = cursorCommands(track, { fps: OUTPUT_FPS, durationMs, hotspot: CURSOR_HOTSPOT, ringSize: RING_SIZE })
     fs.writeFileSync(path.join(workDir, 'cursor.cmd'), commands)

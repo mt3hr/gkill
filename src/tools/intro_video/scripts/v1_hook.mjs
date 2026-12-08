@@ -2,10 +2,9 @@
 // 数秒見せる。本編（v1_setup）とは VM の状態が違うので別のテイクにし、合成でつなぐ。
 // 集計の画面にダッシュボードを使わないのは、サンプルデータに Google マップの鍵が無く、地図に「For development purposes only」と
 // 読み込みのエラーの窓が出るため
-import { VM_DEFAULTS, sampleDataGuestHome } from '../vm_commands.mjs'
+import { SAMPLE_URL, openSampleData } from '../sample_data.mjs'
 import { waitFor } from '../vbox.mjs'
 
-const SAMPLE_URL = 'http://127.0.0.1:8888/'
 // 見せる期間（サンプルデータの旅行の日付。サンプルデータの値）
 const PERIOD = { start: '2025-08-09', end: '2025-08-14' }
 
@@ -36,26 +35,7 @@ export const take = {
     snapshot: 'sample_ready',
     async prepare(ctx) {
         const l = labels(ctx)
-        const home = sampleDataGuestHome(VM_DEFAULTS)
-        // 待受は --address で 127.0.0.1 に寄せる（v1.1.12 までのサンプルデータは全インターフェースで待ち、ファイアウォールの確認が出る）
-        await ctx.agent.request('start_process', {
-            file: `${home}\\gkill_server.exe`,
-            args: ['--gkill_home_dir', '.', '--address', '127.0.0.1:8888'],
-            cwd: home,
-        })
-        await ctx.agent.request('start_edge', { url: 'about:blank' })
-        const { page } = await ctx.connectBrowser()
-        // サーバが待ち受けるまでは開けないので、開けるまで読み直す
-        await waitFor(async () => {
-            try {
-                await page.goto(SAMPLE_URL)
-                return true
-            } catch {
-                return false
-            }
-        }, { timeoutMs: 120000, intervalMs: 2000, what: 'サンプルデータのサーバの起動' })
-        // 同じ PC からなので、パスワードを聞かれずに記録ビューへ入る
-        await page.waitForURL(/simple_record_view/, { timeout: 60000 })
+        const page = await openSampleData(ctx)
         await page.goto(new URL('rykv', SAMPLE_URL).href)
         await page.getByRole('checkbox', { name: l.period, exact: true }).check()
         await page.getByLabel(l.startDate, { exact: true }).fill(PERIOD.start)

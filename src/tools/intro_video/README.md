@@ -27,8 +27,9 @@ VM の中の ffmpeg で録画する。
 | `subtitles.mjs` | 説明文を字幕の区切りに分け、SRT と焼き込み用の ASS に書く（純粋関数） |
 | `cursor.mjs` | マウスの記録から各コマのカーソルの位置とクリックの印を求め、ffmpeg の sendcmd の命令にする（純粋関数） |
 | `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`）と読みの辞書（`reading.ja.json` / `reading.en.json`） |
+| `sample_data.mjs` | 台本の前処理から、VM の中でサンプルデータを起動して記録ビューまで開く `openSampleData` |
 | `timeline.mjs` | 場面の開始・終了時刻の記録・場面を順に流す `runScenes`・録画の最初のコマにそろえる `alignToRecording` |
-| `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り、`v1_setup.mjs` は1本目のセットアップ編、`v1_hook.mjs` は1本目のつかみ） |
+| `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り、`v1_setup.mjs` は1本目のセットアップ編、`v1_hook.mjs` は1本目のつかみ、`v2_tour.mjs` は2本目のできること編） |
 | `vm/agent.ps1` | VM の中の入力係。サインインのたびに起動し、ホストから 1行1件の JSON を受けてマウス・キーボード・UI Automation・録画（ffmpeg）を扱う |
 | `vm/boot.ps1` | VM の起動のたびに SYSTEM で流れる管理者の設定（ファイアウォール・CDP の中継・自動サインイン・入力係のタスク・通知や更新の停止・Edge のポリシー） |
 | `vm/setup_user.ps1` | 撮影用の利用者の設定（マウスポインターの大きさ・拡大率 100%・通知とおすすめ・アニメーション） |
@@ -146,6 +147,8 @@ CC BY-NC-SA なので使わない。声を足すときは、声のモデルの M
   （一瞬だけ印が出てちらつかないように）
 - 説明は場面の頭から流れるので、次の場面の画面（SmartScreen・インストーラー・ブラウザ）が出るのを待つ処理は、場面の `act` ではなく
   `settle` に書く。`settle` は読み上げの長さまで待った後に、同じ場面の中で流れる（`act` に入れると、次の画面の説明が画面より先に流れる）
+- 見せたくない操作（サンプルデータの地図を開くと出る読み込みのエラーの窓を閉じるところ）は `ctx.cut(() => 操作)` で囲む。
+  同じ仕組みで `CUT_FACTOR`（1000 倍、仕様値）に詰め、印は出さない（`timeline.json` の区間に `badge: false` が付く）
 
 ## 合成
 
@@ -173,6 +176,8 @@ node src/tools/intro_video/compose.mjs --join v1 --lang ja
 
 - 1本の動画が VM の状態の違うテイクからなるとき（1本目のつかみはサンプルデータの入った `sample_ready`、本編は `clean`）は、
   テイクごとに合成してから `compose.mjs` の `VIDEOS` の順につなぎ、`build/video/out/<動画>/<lang>/` に置く
+- 1テイクだけの動画（2本目の `v2_tour`）も `VIDEOS` に載せて `--join` を通し、公開する一式の置き場所を `build/video/out/<動画>/<lang>/` にそろえる
+  （テイクの名前は動画の名前と変える。同じだと、テイクの合成とつないだ結果が同じフォルダに書かれる）
 - どのテイクも同じ設定で符号化しているので、作り直さずに ffmpeg の concat でつなぐ（`-c copy`）。字幕は各テイクの合成が残す
   `work/cues.json` を、前のテイクの実際の長さの分だけずらしてつなぐ
 
@@ -234,7 +239,7 @@ npm run intro_video_vm -- snapshot clean
 npm run intro_video_vm -- sample_ready
 ```
 
-サンプルデータのサーバは台本の前処理（`v1_hook.mjs` の `prepare`）が `--address 127.0.0.1:8888` を付けて起動する
+サンプルデータのサーバは台本の前処理（`v1_hook.mjs` と `v2_tour.mjs` の `prepare`。`sample_data.mjs` の `openSampleData`）が `--address 127.0.0.1:8888` を付けて起動する
 （v1.1.12 までのサンプルデータは全インターフェースで待ち、初回起動でファイアウォールの確認が出る）。
 
 試し撮り（Edge の試しのページで、ボタンを押して文字を打つ）:

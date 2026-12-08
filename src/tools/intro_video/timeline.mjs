@@ -26,12 +26,13 @@ export function createTimeline(now = () => performance.now()) {
             scenes.push({ ...open, endMs: elapsed() })
             open = null
         },
-        // 早送りの区間（合成で factor 倍の速さにする）。場面の中でだけ始められ、入れ子にはできない
-        beginFast(factor) {
+        // 早送りの区間（合成で factor 倍の速さにする）。場面の中でだけ始められ、入れ子にはできない。
+        // badge: false は「早送り」の印を出さない区間（大きな倍率で詰めて、映さずに切る区間に使う）
+        beginFast(factor, { badge = true } = {}) {
             if (open === null) throw new Error('早送りは場面の中でだけ始められます')
             if (openFast !== null) throw new Error('早送りの中で早送りは始められません')
             if (!(Number.isFinite(factor) && factor > 1)) throw new Error(`早送りの倍率は 1 より大きい数です: ${factor}`)
-            openFast = { startMs: elapsed(), factor }
+            openFast = { startMs: elapsed(), factor, ...(badge ? {} : { badge: false }) }
         },
         // minMs より短かった区間は残さない（一瞬だけの早送りの印がちらつかないように）
         endFast(minMs = 0) {
@@ -94,9 +95,9 @@ export function alignToRecording({ firstFrameUs, startedUs, scenes, track, fast 
 }
 
 // 台本の待つだけの処理（インストールの進み・ダウンロード・読み込み）を早送りの区間で囲む。台本からは ctx.fastForward で呼ぶ
-// minMs より早く終わった待ちは早送りの区間に残さない
-export async function fastForward(timeline, factor, fn, { minMs = 0 } = {}) {
-    timeline.beginFast(factor)
+// minMs より早く終わった待ちは早送りの区間に残さない。badge: false は印を出さない（切る区間）
+export async function fastForward(timeline, factor, fn, { minMs = 0, badge = true } = {}) {
+    timeline.beginFast(factor, { badge })
     try {
         return await fn()
     } finally {
@@ -129,7 +130,7 @@ export function applyFastForward({ scenes, track, durationMs, fast = [] }) {
         scenes: scenes.map((scene) => ({ ...scene, startMs: map(scene.startMs), endMs: map(scene.endMs) })),
         track: track.map((entry) => ({ ...entry, t: map(entry.t) })),
         durationMs: map(durationMs),
-        spans: fast.map((span) => ({ startMs: map(span.startMs), endMs: map(span.endMs), factor: span.factor })),
+        spans: fast.map((span) => ({ startMs: map(span.startMs), endMs: map(span.endMs), factor: span.factor, ...(span.badge === false ? { badge: false } : {}) })),
     }
 }
 
