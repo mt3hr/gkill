@@ -13,7 +13,8 @@ import { waitFor } from '../vbox.mjs'
 const RELEASE_URL = 'https://github.com/mt3hr/gkill/releases/latest'
 const SETUP_ASSET = /gkill_setup_[0-9.]+\.exe/
 const SAMPLE_ASSET = /gkill_sample_data_[0-9.]+\.zip/
-// 待つだけの区間の早送りの倍率（仕様値）。インストールの進みは長いので強めに詰める
+// 待つだけの区間の早送りの倍率（仕様値）。インストールの進みは長いので強めに詰める。
+// 画面が出るのを待つところはすべて早送りで囲む（すぐ済んだ待ちは capture_vm が区間に残さない）
 const FAST = { install: 8, wait: 4 }
 
 // 言語ごとの UI の文言（Windows・Edge・Inno Setup の表示）。en は英語版の VM を用意してから確かめて埋める
@@ -146,42 +147,56 @@ export const take = {
                 const link = ctx.page.locator('a', { hasText: SETUP_ASSET })
                 await wheelUntilVisible(ctx, link.first())
                 await ctx.input.click(link.first())
-                await waitForDownload(ctx)
+                await ctx.fastForward(FAST.wait, () => waitForDownload(ctx))
             },
         },
         {
-            // エクスプローラーのダウンロードから開く。署名が無いので SmartScreen が出る →「詳細情報」→「実行」
-            // （Edge のダウンロードの「ファイルを開く」は、この VM では何も起きなかったので使わない）
+            // エクスプローラーのダウンロードから開く（Edge のダウンロードの「ファイルを開く」は、この VM では何も起きなかったので使わない）。
+            // 署名が無いので SmartScreen が出る。出るまでの待ちは、開く説明を読み終えてから（settle）
             id: 'v1_open_installer',
             async act(ctx) {
                 const l = labels(ctx)
-                const p = points(ctx)
                 await ctx.input.click({ uia: { nameMatch: l.explorerTaskbar, controlType: 'Button' } })
-                await waitForUia(ctx, { windowMatch: l.explorerWindow, name: l.downloadsTile, controlType: 'ListItem' })
-                await ctx.input.click({ uia: { windowMatch: l.explorerWindow, name: l.downloadsTile, controlType: 'ListItem' } }, { count: 2 })
+                const downloads = { windowMatch: l.explorerWindow, name: l.downloadsTile, controlType: 'ListItem' }
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, downloads))
+                await ctx.input.click({ uia: downloads }, { count: 2 })
                 const setupItem = { windowMatch: l.explorerWindow, nameMatch: '^gkill_setup_[0-9.]+$', controlType: 'ListItem' }
-                await waitForUia(ctx, setupItem)
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, setupItem))
                 await ctx.input.click({ uia: setupItem }, { count: 2 })
+            },
+            async settle(ctx) {
                 // SmartScreen の窓は UI Automation から見えないので、窓の色で出たのを確かめる（出るまでの時間は毎回違う）
-                await waitForColor(ctx, p.smartScreenProbe, { timeoutMs: 60000, what: 'SmartScreen の窓' })
-                await sleep(800)
+                await ctx.fastForward(FAST.wait, () => waitForColor(ctx, points(ctx).smartScreenProbe, { timeoutMs: 60000, what: 'SmartScreen の窓' }))
+            },
+        },
+        {
+            // SmartScreen →「詳細情報」→「実行」。説明の1文目（確認が出る）の間は窓を見せてから押す。
+            // インストーラーが出るまでの待ちは、説明を読み終えてから（settle）
+            id: 'v1_smartscreen',
+            async act(ctx) {
+                const p = points(ctx)
+                await sleep(3500)
                 await ctx.input.click(p.smartScreenMoreInfo)
                 await sleep(1500)
                 await ctx.input.click(p.smartScreenRun)
             },
+            async settle(ctx) {
+                const l = labels(ctx)
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { window: l.setupLanguageWindow, name: l.setupLanguageOk }, { timeoutMs: 60000, what: 'インストーラーの言語の選択' }))
+            },
         },
         {
-            // クイックインストール（既定）で入れる。終わると「gkill を開く」に印が付いたまま「完了」を押す
+            // クイックインストール（既定）で入れる。終わると「gkill を開く」に印が付いたまま「完了」を押す。
+            // ブラウザで gkill が開くまでの待ちは、説明を読み終えてから（settle）
             id: 'v1_install',
             async act(ctx) {
                 const l = labels(ctx)
-                await waitForUia(ctx, { window: l.setupLanguageWindow, name: l.setupLanguageOk }, { timeoutMs: 60000 })
                 await ctx.input.click({ uia: { window: l.setupLanguageWindow, name: l.setupLanguageOk } })
-                await waitForUia(ctx, { windowMatch: l.setupWindow, name: l.setupNext })
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { windowMatch: l.setupWindow, name: l.setupNext }))
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupNext } }) // インストール先
                 await sleep(800)
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupNext } }) // 種類（クイックインストール）
-                await waitForUia(ctx, { windowMatch: l.setupWindow, name: l.setupInstall })
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { windowMatch: l.setupWindow, name: l.setupInstall }))
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupInstall } })
                 // インストールの進みを待つ間は早送りにする
                 await ctx.fastForward(FAST.install, () => waitForUia(ctx, { windowMatch: l.setupWindow, nameMatch: l.setupFinishPage }, { timeoutMs: 180000, what: 'インストールの完了' }))
@@ -189,13 +204,15 @@ export const take = {
                 await ctx.agent.request('edge_url_handler')
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupFinish } })
             },
+            async settle(ctx) {
+                await ctx.fastForward(FAST.wait, () => usePage(ctx, /^http:\/\/localhost:9999\//))
+            },
         },
         {
-            // ブラウザで開き、パスワードを聞かれずに記録ビューへ入る
+            // ブラウザで開き、パスワードを聞かれずに記録ビューへ入る（自動でログインするまでの待ちは早送り）
             id: 'v1_first_open',
             async act(ctx) {
-                const page = await usePage(ctx, /^http:\/\/localhost:9999\//)
-                await page.waitForURL(/simple_record_view/, { timeout: 60000 })
+                await ctx.fastForward(FAST.wait, () => ctx.page.waitForURL(/simple_record_view/, { timeout: 60000 }))
                 await sleep(2000)
             },
         },
@@ -205,9 +222,9 @@ export const take = {
             async act(ctx) {
                 const l = labels(ctx)
                 await ctx.input.click({ uia: { windowMatch: 'Edge$', nameMatch: l.pwaInstallIcon, controlType: 'Button' } })
-                await waitForUia(ctx, { nameMatch: l.pwaInstallConfirm, controlType: 'Button' })
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { nameMatch: l.pwaInstallConfirm, controlType: 'Button' }))
                 await ctx.input.click({ uia: { nameMatch: l.pwaInstallConfirm, controlType: 'Button' } })
-                await waitForUia(ctx, { nameMatch: l.pwaAllow, controlType: 'Button' }, { timeoutMs: 30000 })
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { nameMatch: l.pwaAllow, controlType: 'Button' }, { timeoutMs: 30000 }))
                 await ctx.input.click({ uia: { nameMatch: l.pwaAllow, controlType: 'Button' } })
                 await sleep(1500)
             },
@@ -227,22 +244,22 @@ export const take = {
                 await ctx.fastForward(FAST.wait, () => waitForDownload(ctx))
                 await ctx.input.click({ uia: { nameMatch: l.explorerTaskbar, controlType: 'Button' } })
                 const zipItem = { windowMatch: l.explorerWindow, nameMatch: '^gkill_sample_data_[0-9.]+$', controlType: 'ListItem' }
-                await waitForUia(ctx, zipItem)
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, zipItem))
                 await ctx.input.click({ uia: zipItem }, { button: 'right' })
-                await waitForUia(ctx, { windowMatch: l.explorerWindow, name: l.extractAll, controlType: 'MenuItem' })
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { windowMatch: l.explorerWindow, name: l.extractAll, controlType: 'MenuItem' }))
                 await ctx.input.click({ uia: { windowMatch: l.explorerWindow, name: l.extractAll, controlType: 'MenuItem' } })
-                await waitForUia(ctx, { window: l.extractWindow, name: l.extractButton })
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { window: l.extractWindow, name: l.extractButton }))
                 await ctx.input.click({ uia: { window: l.extractWindow, name: l.extractButton } })
                 // 展開が終わると、展開先のフォルダーが開く（zip の中に gkill_sample_data フォルダーがある）
                 const extracted = { windowMatch: `^gkill_sample_data_[0-9.]+${l.explorerWindow}`, name: 'gkill_sample_data', controlType: 'ListItem' }
                 await ctx.fastForward(FAST.wait, () => waitForUia(ctx, extracted, { timeoutMs: 120000, what: 'サンプルデータの展開' }))
                 await ctx.input.click({ uia: extracted }, { count: 2 })
                 const launch = { windowMatch: `^gkill_sample_data${l.explorerWindow}`, name: 'LAUNCH_GKILL_SAMPLE_DATA', controlType: 'ListItem' }
-                await waitForUia(ctx, launch)
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, launch))
                 await ctx.agent.request('edge_url_handler') // バッチも既定のブラウザで開く
                 await ctx.input.click({ uia: launch }, { count: 2 })
                 // zip から出したバッチなので「開いているファイル - セキュリティの警告」が出る
-                await waitForForeground(ctx, l.attachmentWarningTitle, { what: 'セキュリティの警告' })
+                await ctx.fastForward(FAST.wait, () => waitForForeground(ctx, l.attachmentWarningTitle, { what: 'セキュリティの警告' }))
                 await sleep(800)
                 await ctx.input.click(p.attachmentRun)
                 // サンプルデータの待受は 127.0.0.1 だけなので、ファイアウォールの確認は出ない

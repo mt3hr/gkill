@@ -630,6 +630,33 @@ describe('早送り', () => {
         expect(compressTime(timeline.toJSON().fast, timeline.toJSON().scenes[0].endMs)).toBe(1000)
     })
 
+    test('runScenes の settle は holdMs まで待った後に場面の中で流す（次の画面を待つのは説明を読み終えてから）', async () => {
+        const clock = fakeClock()
+        const timeline = createTimeline(clock.now)
+        const order = []
+        const sleep = async (ms) => { order.push(`hold ${ms}`); clock.advance(ms) }
+        timeline.start()
+        await runScenes([
+            { id: 'a', holdMs: 1000, act: async () => { order.push('act'); clock.advance(200) }, settle: async () => { order.push('settle'); await fastForward(timeline, 4, async () => clock.advance(2000)) } },
+            { id: 'b', act: async () => { order.push('b') } },
+        ], {}, timeline, { now: clock.now, sleep })
+        expect(order).toEqual(['act', 'hold 800', 'settle', 'b'])
+        expect(timeline.toJSON().scenes).toEqual([{ id: 'a', startMs: 0, endMs: 3000 }, { id: 'b', startMs: 3000, endMs: 3000 }])
+        expect(timeline.toJSON().fast).toEqual([{ startMs: 1000, endMs: 3000, factor: 4 }])
+    })
+
+    test('minMs より早く済んだ早送りは区間に残さない', async () => {
+        const clock = fakeClock()
+        const timeline = createTimeline(clock.now)
+        timeline.start()
+        timeline.begin('a')
+        await fastForward(timeline, 4, async () => clock.advance(1000), { minMs: 1500 })
+        await fastForward(timeline, 4, async () => clock.advance(1500), { minMs: 1500 })
+        timeline.end()
+        expect(timeline.toJSON().fast).toEqual([{ startMs: 1000, endMs: 2500, factor: 4 }])
+        expect(timeline.savedMs()).toBe(1125)
+    })
+
     test('時刻を詰める: 区間の前はそのまま、中は倍率分の 1、後は詰まった分だけ前へ', () => {
         const fast = [{ startMs: 1000, endMs: 5000, factor: 4 }, { startMs: 6000, endMs: 8000, factor: 2 }]
         expect(compressTime(fast, 500)).toBe(500)

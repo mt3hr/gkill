@@ -29,6 +29,8 @@ const TAKE_FILE = 'take.mkv'
 // VM から届いたままの録画（コマの時刻が VM の中の時計の値）。0 起点に詰め直して TAKE_FILE にしたら消す
 const RAW_TAKE_FILE = 'take_raw.mkv'
 const CURSOR_FILE = 'cursor.json'
+// これより短く済んだ早送りの区間は残さない（仕様値。一瞬だけ「早送り」の印が出てちらつくのを避ける）
+export const FAST_MIN_MS = 1500
 
 export function parseCaptureArgs(argv) {
     const options = { script: null, lang: 'ja', snapshot: undefined, date: null, keepRunning: false, gui: false }
@@ -200,8 +202,9 @@ async function main() {
         const rawFile = path.join(outDir, RAW_TAKE_FILE)
         desk.accept(RAW_TAKE_FILE, rawFile)
         const timeline = createTimeline()
-        // 台本の待つだけの処理を早送りの区間で囲む（ctx.fastForward(倍率, () => 待つ処理)）。合成でその区間を倍率の速さにする
-        ctx.fastForward = (factor, fn) => fastForward(timeline, factor, fn)
+        // 台本の待つだけの処理を早送りの区間で囲む（ctx.fastForward(倍率, () => 待つ処理)）。合成でその区間を倍率の速さにする。
+        // すぐ済んだ待ちは区間に残さない（FAST_MIN_MS）
+        ctx.fastForward = (factor, fn) => fastForward(timeline, factor, fn, { minMs: FAST_MIN_MS })
         const started = await agent.request('record_start', {
             exe: `${cfg.guestDir}\\ffmpeg\\ffmpeg.exe`,
             args: guestRecordArgs(cfg, { output: guestTake, progress: guestProgress }),

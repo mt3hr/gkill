@@ -33,10 +33,12 @@ export function createTimeline(now = () => performance.now()) {
             if (!(Number.isFinite(factor) && factor > 1)) throw new Error(`早送りの倍率は 1 より大きい数です: ${factor}`)
             openFast = { startMs: elapsed(), factor }
         },
-        endFast() {
+        // minMs より短かった区間は残さない（一瞬だけの早送りの印がちらつかないように）
+        endFast(minMs = 0) {
             if (openFast === null) throw new Error('始まっている早送りがありません')
-            fast.push({ ...openFast, endMs: elapsed() })
+            const span = { ...openFast, endMs: elapsed() }
             openFast = null
+            if (span.endMs - span.startMs >= minMs) fast.push(span)
         },
         // 早送りで詰まる長さの合計（ms。始まっている早送りは今までの分）。runScenes が holdMs を合成後の長さで数えるのに使う
         savedMs() {
@@ -50,9 +52,11 @@ export function createTimeline(now = () => performance.now()) {
     }
 }
 
-// 台本の場面を順に流し、timeline に記録する。場面は { id, act(ctx), holdMs? } の形。
+// 台本の場面を順に流し、timeline に記録する。場面は { id, act(ctx), settle?(ctx), holdMs? } の形。
 // holdMs は場面の最短の長さ（撮影の指揮役が読み上げの長さから入れる。capture_vm の withNarrationHolds）。
-// 操作が早く終わったらそこまで待つ。長さは合成した後の長さで数える（早送りで詰まる分は足りないものとして待つ）
+// 操作が早く終わったらそこまで待つ。長さは合成した後の長さで数える（早送りで詰まる分は足りないものとして待つ）。
+// settle は読み上げを待った後に、次の場面の画面が出るまで待つ処理（説明は場面の頭から流れるので、次の画面を待つのを
+// act に入れると、次の画面の説明が画面より先に流れる。待ちは早送りで囲む）
 export async function runScenes(scenes, ctx, timeline, { now = () => performance.now(), sleep = defaultSleep } = {}) {
     for (const scene of scenes) {
         const startedAt = now()
@@ -61,6 +65,7 @@ export async function runScenes(scenes, ctx, timeline, { now = () => performance
         await scene.act(ctx)
         const remaining = (scene.holdMs ?? 0) - (now() - startedAt - (timeline.savedMs() - savedBefore))
         if (remaining > 0) await sleep(remaining)
+        if (scene.settle) await scene.settle(ctx)
         timeline.end()
     }
 }
@@ -89,12 +94,13 @@ export function alignToRecording({ firstFrameUs, startedUs, scenes, track, fast 
 }
 
 // 台本の待つだけの処理（インストールの進み・ダウンロード・読み込み）を早送りの区間で囲む。台本からは ctx.fastForward で呼ぶ
-export async function fastForward(timeline, factor, fn) {
+// minMs より早く終わった待ちは早送りの区間に残さない
+export async function fastForward(timeline, factor, fn, { minMs = 0 } = {}) {
     timeline.beginFast(factor)
     try {
         return await fn()
     } finally {
-        timeline.endFast()
+        timeline.endFast(minMs)
     }
 }
 
