@@ -14,7 +14,7 @@ const PLACE = { lat: 35.103, lng: 139.078, overviewZoom: 7, zoomInSteps: 4, radi
 // 待つだけの区間の早送りの倍率（仕様値）。heavy は集計（Dnote）の読み込みのような1〜2分の待ち
 const FAST = { wait: 4, heavy: 16 }
 
-// 言語ごとの UI の文言（gkill と Vuetify の日付選びの表示）。en は英語版の VM を用意してから確かめて埋める
+// 言語ごとの UI の文言（gkill と Vuetify の日付選びの表示）
 const LABELS = {
     ja: {
         switchToDetail: '詳細表示に切り替える',
@@ -46,6 +46,34 @@ const LABELS = {
         // 設定の「集計ビュー」と、その編集画面の「＋」のメニュー
         dnoteSettings: '集計ビュー',
         dnoteAddMenu: ['集計項目追加', '集計リスト追加', 'トレンドグラフ追加', '相関グラフ追加'],
+    },
+    // gkill の文言は src/locales/en.json の値。サンプルデータの値（打刻の語・集計の項目名）は日本語のまま
+    en: {
+        switchToDetail: 'Switch to the detailed view',
+        lifelogTitle: 'Life Log View',
+        dashboard: 'Dashboard',
+        situation: 'Status',
+        situationKeyword: 'Status Keyword',
+        situationWord: 'カラオケ',
+        search: 'Search',
+        period: 'Period',
+        monthPicker: /, Select month$/,
+        month: (m) => new Date(2000, m - 1, 1).toLocaleString('en-US', { month: 'long' }),
+        yearPicker: /^([0-9]+), Select year$/,
+        previousYear: 'Previous year',
+        day: (y, m, d) => new RegExp(`${new Date(2000, m - 1, 1).toLocaleString('en-US', { month: 'long' })} ${d}, ${y}`),
+        loading: /Fetching data/,
+        calendarTab: 'Calendar',
+        dayView: 'Day',
+        expense: '支出',
+        recordCount: /^[0-9]+ items$/,
+        noResults: 'No items',
+        place: 'Location',
+        range: 'Range',
+        cameraControl: 'Map camera controls',
+        zoomOut: 'Zoom out',
+        dnoteSettings: 'Aggregation View',
+        dnoteAddMenu: ['Add Aggregation Item', 'Add Aggregation List', 'Add Trend Graph', 'Add Correlation Graph'],
     },
 }
 

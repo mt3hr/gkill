@@ -8,7 +8,7 @@ import { waitFor } from '../vbox.mjs'
 // 見せる期間（サンプルデータの旅行の日付。サンプルデータの値）
 const PERIOD = { start: '2025-08-09', end: '2025-08-14' }
 
-// 言語ごとの UI の文言（gkill のライフログビューの表示）。en は英語版の VM を用意してから確かめて埋める
+// 言語ごとの UI の文言（gkill のライフログビューの表示）
 const LABELS = {
     ja: {
         period: '期間',
@@ -16,6 +16,15 @@ const LABELS = {
         endDate: '終了日付',
         search: '検索',
         loading: /データ取得中/,
+        expense: '支出',
+    },
+    // gkill の文言は src/locales/en.json の値。集計の見出し（支出）はサンプルデータの設定の値なので日本語のまま
+    en: {
+        period: 'Period',
+        startDate: 'Start Date',
+        endDate: 'End Date',
+        search: 'Search',
+        loading: /Fetching data/,
         expense: '支出',
     },
 }

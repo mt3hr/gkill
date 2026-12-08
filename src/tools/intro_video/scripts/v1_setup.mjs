@@ -42,6 +42,28 @@ const LABELS = {
         // 記録ビューの下の帯。記録を読み終えると件数が出る（読み込み中は「取得中」）
         recordCount: /^[0-9]+件のアイテム$/,
     },
+    // インストーラーの文言は Inno Setup の Default.isl の値（& と「 >」を除いたもの。UI Automation の名前）、gkill の文言は src/locales/en.json の値
+    en: {
+        explorerTaskbar: '^File Explorer',
+        explorerWindow: ' - File Explorer$',
+        downloadsTile: 'Downloads',
+        setupLanguageWindow: 'Select Setup Language',
+        setupLanguageOk: 'OK',
+        setupWindow: '^Setup - gkill [0-9.]+$',
+        setupNext: 'Next',
+        setupInstall: 'Install',
+        setupFinishPage: 'Completing the gkill Setup Wizard',
+        setupFinish: 'Finish',
+        edgeDownloadsOpenFile: 'Open file',
+        pwaInstallIcon: '^Install gkill app$',
+        pwaInstallConfirm: '^Install$',
+        pwaAllow: '^Allow$',
+        extractAll: 'Extract All...',
+        extractWindow: 'Extract Compressed (Zipped) Folders',
+        extractButton: 'Extract',
+        attachmentWarningTitle: 'Security Warning$',
+        recordCount: /^[0-9]+ items$/,
+    },
 }
 
 // 画面の座標で押す窓（VM の画面の大きさ（仕様値 1920x1080、vm_commands.mjs の VM_DEFAULTS）で測った位置。
@@ -52,6 +74,12 @@ const FIXED_POINTS = {
         smartScreenProbe: { x: 960, y: 600, rgb: [0, 103, 192] },
         smartScreenMoreInfo: { x: 745, y: 456 },
         smartScreenRun: { x: 1046, y: 706 },
+        attachmentRun: { x: 1025, y: 546 },
+    },
+    en: {
+        smartScreenProbe: { x: 960, y: 600, rgb: [0, 103, 192] },
+        smartScreenMoreInfo: { x: 746, y: 380 },
+        smartScreenRun: { x: 1029, y: 706 },
         attachmentRun: { x: 1025, y: 546 },
     },
 }
