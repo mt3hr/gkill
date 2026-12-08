@@ -20,6 +20,7 @@ import { alignToRecording, createTimeline, fastForward, runScenes } from './time
 import { startFileDesk } from './file_desk.mjs'
 import { checkManifest, sceneHoldMs } from './narration.mjs'
 import { TTS_LANGS, readManifest, readNarrationFiles } from './tts.mjs'
+import { createHypervisorNotice } from './host_hypervisor.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..', '..')
@@ -137,6 +138,8 @@ async function main() {
     fs.mkdirSync(outDir, { recursive: true })
     const { files: ffmpegFiles, ffmpeg, ffprobe } = findFfmpegFiles()
 
+    // VM を起こす前に、ホストのハイパーバイザーが止まっているかを確かめる（動いていれば止め方を出して止める）
+    hypervisor.before()
     const vbox = createVBox()
     if (snapshotName !== 'none') {
         await powerOffVm(vbox, cfg.name)
@@ -246,6 +249,9 @@ async function main() {
     if (!options.keepRunning) await powerOffVm(vbox, cfg.name)
 }
 
+// 撮影の最後に、撮影をすべて終えたらハイパーバイザーを戻す手順を出す（成功でも失敗でも）
+const hypervisor = createHypervisorNotice()
+
 function isDirectRun() {
     if (!process.argv[1]) return false
     const a = path.resolve(process.argv[1])
@@ -253,8 +259,9 @@ function isDirectRun() {
     return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
 }
 if (isDirectRun()) {
-    main().catch((e) => {
+    main().then(() => hypervisor.after(), (e) => {
         console.error(e.message)
+        hypervisor.after()
         process.exit(1)
     })
 }

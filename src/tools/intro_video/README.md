@@ -22,6 +22,7 @@ VM の中の ffmpeg で録画する。
 | `tts.mjs` | `npm run intro_video_tts -- --lang ja\|en\|all`。説明文を字幕の区切りごとに読み上げ、`build/video/tts/<lang>/` に場面ごとの WAV と `manifest.json` を置く |
 | `narration.mjs` | 声の選定（`VOICES`）・読みの辞書の置き換え・作り直しの鍵・場面を待つ長さ・音声と字幕の置き場所（純粋関数） |
 | `wav.mjs` | 16 ビット PCM の WAV の読み書き・間を挟んだ連結・無音の上への配置（純粋関数） |
+| `host_hypervisor.mjs` | ホストの Windows のハイパーバイザーの状態を読み、VM を動かすコマンドの前（動いていれば止め方を出して止める）と後（戻し方）に知らせる |
 | `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と読み上げの結果から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る。`--join <動画>` で合成済みのテイクを1本につなぐ |
 | `subtitles.mjs` | 説明文を字幕の区切りに分け、SRT と焼き込み用の ASS に書く（純粋関数） |
 | `cursor.mjs` | マウスの記録から各コマのカーソルの位置とクリックの印を求め、ffmpeg の sendcmd の命令にする（純粋関数） |
@@ -192,6 +193,13 @@ VM の中でコマンドを流す `guestcontrol` も「starting」のまま始�
 - Windows セキュリティ > デバイス セキュリティ > コア分離 > メモリ整合性 をオフ
 - VBS: `HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard` の `EnableVirtualizationBasedSecurity` を 0（戻すときは 1）。
   bcdedit とメモリ整合性を切っても、これが 1 のままだとハイパーバイザーが立ち上がった
+
+VM を動かすコマンド（`intro_video_vm` の `create`・`setup`・`snapshot`・`sample_ready` と `intro_video_capture`）は、
+切り替えはせず、前後で実行者に知らせる（`host_hypervisor.mjs`）:
+
+- 前: ホストのハイパーバイザーが動いていれば、上の3つの止め方（メモリ整合性と VBS はいまの値つき）を出し、VM を起こさずに止める。
+  止まっていれば、そのことと、最後に戻し方を出すことを1行で知らせる
+- 後: 成功でも失敗でも、撮影をすべて終えたら戻す3つの手順を出す（前で止めたときは出さない）
 
 止まったかは `VBox.log` に `HM: Using VT-x` と出るか、PowerShell の `(Get-CimInstance Win32_ComputerSystem).HypervisorPresent`
 が `False` かで確かめる。あわせて、ホストの空きメモリが VM に渡す量（`VM_DEFAULTS.memoryMb`）より十分あることも確かめる

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { VM_DEFAULTS, createVmCommands, customizeUnattendedTemplate, encodePowerShell, findOsTypeId, guestAuthArgs, pickSampleDataAsset, sampleDataInstallScript, snapshotNames, unattendedArgs } from './vm_commands.mjs'
 import { createVBox, powerOffVm, runWhenUnlocked, shutdownVm, waitFor } from './vbox.mjs'
 import { waitForAgent } from './agent_client.mjs'
+import { createHypervisorNotice } from './host_hypervisor.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..', '..')
@@ -200,6 +201,8 @@ export function parseArgs(argv) {
 
 async function main() {
     const options = parseArgs(process.argv.slice(2))
+    // VM を動かすサブコマンドは、前にホストのハイパーバイザーを確かめ、最後に戻し方を出す（screenshot は動いている VM を見るだけ）
+    if (VM_SUBCOMMANDS.has(options.command)) hypervisor.before()
     const vbox = createVBox()
     const cfg = VM_DEFAULTS
     switch (options.command) {
@@ -219,6 +222,9 @@ async function main() {
     }
 }
 
+const VM_SUBCOMMANDS = new Set(['create', 'setup', 'snapshot', 'sample_ready'])
+const hypervisor = createHypervisorNotice()
+
 function isDirectRun() {
     if (!process.argv[1]) return false
     const a = path.resolve(process.argv[1])
@@ -226,8 +232,9 @@ function isDirectRun() {
     return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
 }
 if (isDirectRun()) {
-    main().catch((e) => {
+    main().then(() => hypervisor.after(), (e) => {
         console.error(e.message)
+        hypervisor.after()
         process.exit(1)
     })
 }

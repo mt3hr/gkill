@@ -21,6 +21,47 @@ import {
 } from '../intro_video/narration.mjs'
 import { parseTtsArgs } from '../intro_video/tts.mjs'
 import { stampNarrationDigests, withNarrationHolds } from '../intro_video/capture_vm.mjs'
+import { HYPERVISOR_SWITCHES, afterMessage, beforeMessage, createHypervisorNotice, parseHostState } from '../intro_video/host_hypervisor.mjs'
+
+describe('ホストのハイパーバイザーの知らせ', () => {
+    test('状態の読み取り: レジストリの値が無ければ null、数は数にする', () => {
+        expect(parseHostState('{"hypervisorPresent":true,"vbs":1,"hvci":null}\r\n')).toEqual({ hypervisorPresent: true, vbs: 1, hvci: null })
+        expect(parseHostState('{"hypervisorPresent":false,"vbs":0,"hvci":0}')).toEqual({ hypervisorPresent: false, vbs: 0, hvci: 0 })
+    })
+
+    test('動いていれば止め方を3つとも出して止め、止まっていれば最後に戻し方を出すと知らせる', () => {
+        const running = beforeMessage({ hypervisorPresent: true, vbs: 1, hvci: 0 })
+        expect(running.ok).toBe(false)
+        for (const s of HYPERVISOR_SWITCHES) expect(running.lines.some((line) => line.includes(s.off))).toBe(true)
+        expect(running.lines.find((line) => line.includes('EnableVirtualizationBasedSecurity'))).toContain('いまは有効')
+        expect(running.lines.find((line) => line.includes('メモリ整合性'))).toContain('いまは止まっている')
+        const stopped = beforeMessage({ hypervisorPresent: false, vbs: 0, hvci: 0 })
+        expect(stopped.ok).toBe(true)
+        expect(stopped.lines.join('\n')).toContain('最後に出します')
+        // 読めなかったときは止めない（固まったときの手がかりだけ出す）
+        expect(beforeMessage({ error: 'denied' }).ok).toBe(true)
+        for (const s of HYPERVISOR_SWITCHES) expect(afterMessage().some((line) => line.includes(s.on))).toBe(true)
+    })
+
+    test('前で止めたときは後の知らせを出さない。Windows 以外では何もしない', () => {
+        const logs = []
+        const stopped = createHypervisorNotice({ platform: 'win32', readState: () => ({ hypervisorPresent: false, vbs: 0, hvci: 0 }), log: (text) => logs.push(text) })
+        stopped.before()
+        stopped.after()
+        expect(logs).toHaveLength(2)
+        expect(logs[1]).toContain('撮影をすべて終えたら')
+
+        const running = createHypervisorNotice({ platform: 'win32', readState: () => ({ hypervisorPresent: true, vbs: 1, hvci: 1 }), log: (text) => logs.push(text) })
+        expect(() => running.before()).toThrow('ハイパーバイザーが動いています')
+        running.after()
+        expect(logs).toHaveLength(2)
+
+        const linux = createHypervisorNotice({ platform: 'linux', readState: () => { throw new Error('読まない') }, log: (text) => logs.push(text) })
+        linux.before()
+        linux.after()
+        expect(logs).toHaveLength(2)
+    })
+})
 
 describe('vm_commands', () => {
     test('VBoxManage は環境変数 → 既定の場所の順に探し、無ければ null', () => {
