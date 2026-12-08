@@ -427,7 +427,7 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 
 | AI アプリ | 書く先 | 書き方 |
 |---|---|---|
-| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json`（Store 版は `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\` も） | JSON の `mcpServers.<名前>` を直接。起動中は書かない |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json`（MSIX 版は `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\` と、新しい版の `%LOCALAPPDATA%\Claude-Data\claude_*\` も） | JSON の `mcpServers.<名前>` を直接。起動中は書かない |
 | Claude Code | `~/.claude.json`（利用者のスコープ） | `claude mcp add/remove --scope user` |
 | ChatGPT・Codex | `~/.codex/config.toml`（`CODEX_HOME` があればそちら） | 目印で囲んだ `[mcp_servers.<名前>]` の塊を直接 |
 | Antigravity | `~/.gemini/config/mcp_config.json` | JSON の `mcpServers.<名前>` を直接 |

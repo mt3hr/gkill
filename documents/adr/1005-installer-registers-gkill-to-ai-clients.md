@@ -43,6 +43,7 @@ gkill の記録を AI アプリから読む手段として、stdio の MCP サ�
 - **Claude Desktop**
   - **起動中は書かない。** 起動中のアプリが `mcpServers` を消して書き戻すため。`claude.exe` は Claude Code にもあるので、実行ファイルの場所（`WindowsApps\Claude_*` / `AnthropicClaude\`）で見分ける
   - 書く先は、候補（`%APPDATA%\Claude\` と、Store 版の `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\`）のうち、フォルダがあるもの全部。どれも無ければ `%APPDATA%\Claude\`。Store 版がどちらを読むかが版によって違うため
+  - 2026-12-08 追記: 公式サイトのインストーラーで入る新しい MSIX 版は `%LOCALAPPDATA%\Claude-Data\claude_<発行元 ID>\claude_desktop_config.json` を読み、`LocalCache\Roaming\Claude\` には移ったことを示す目印のファイルだけが残る（導入動画の VM で確かめた）。候補にこの場所（`Claude-Data\claude_*`）を足した。決め方（フォルダがあるもの全部）は変えない
 - **ChatGPT と Codex は1つの選択肢「ChatGPT・Codex」にまとめる。** 同じファイルを読むので、片方だけ選ぶことができない（分けると、片方を外したときに消せなくなる）
 - **入っているかの判定**: Store アプリはこの利用者のパッケージ一覧（HKCU のレジストリ）、ほかは CLI が PATH にあるか・既定の置き場があるか。`%LOCALAPPDATA%\Packages` は初回起動まで作られないので、パッケージ一覧を先に見る
 - **setup の段**: アカウントの後に置く（MCP が入る利用者ができてから）。`--ai_clients` を渡されたときだけ動き、選んだものには足し、選ばなかったものからは gkill が書いたままの項を消す。失敗しても gkill 自体は使えるので、ほかの手順を終えてから失敗を返し、インストーラーが画面に出す
@@ -95,6 +96,6 @@ gkill の記録を AI アプリから読む手段として、stdio の MCP サ�
 
 ## Related tests
 
-- `src/server/gkill/main/common/ai_clients_test.go` — JSON の既存のキーの並び・ほかの項・BOM を保つこと、2回目は書かないこと、利用者が書き換えた項と gkill 以外の項に触れないこと、Claude Desktop の起動中は書かないこと、候補の場所が複数あれば全部に書くこと、TOML の塊の追加・置き換え・削除で元に戻ること、壊れる TOML には書かないこと、Claude Code は CLI で名前を `-e` より前に置くこと、入っていないアプリを並べないこと、setup の同期で外したアプリから消すこと、接続先の環境変数、Claude Desktop の実行ファイルの見分け方
+- `src/server/gkill/main/common/ai_clients_test.go` — JSON の既存のキーの並び・ほかの項・BOM を保つこと、2回目は書かないこと、利用者が書き換えた項と gkill 以外の項に触れないこと、Claude Desktop の起動中は書かないこと、候補の場所が複数あれば全部に書くこと、新しい MSIX 版の `Claude-Data\claude_*` にも書くこと、TOML の塊の追加・置き換え・削除で元に戻ること、壊れる TOML には書かないこと、Claude Code は CLI で名前を `-e` より前に置くこと、入っていないアプリを並べないこと、setup の同期で外したアプリから消すこと、接続先の環境変数、Claude Desktop の実行ファイルの見分け方
 - `src/server/gkill/main/common/setup_test.go` — AI 連携の段がアカウントの後に来ること、AI 連携の失敗でほかの手順を止めないこと、知らないアプリ名・種別を最初に止めること
 - `src/tools/__tests__/windows_installer.test.mjs` — `ai_clients` が gkill_server に登録されていること、`{tmp}` の exe は detect にだけ使うこと、空の選択も値として渡すこと

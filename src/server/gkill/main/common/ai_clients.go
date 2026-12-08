@@ -363,6 +363,8 @@ type aiClientDef struct {
 
 // claudeDesktopConfigDirs は Claude Desktop が設定を読む場所の候補。MSIX 版は %APPDATA% への書き込みが
 // パッケージの LocalCache へ振り替えられ、どちらを読むかが版によって違うため、存在する候補には全部書く。
+// 新しい MSIX 版はさらに %LOCALAPPDATA%\Claude-Data\claude_<パッケージの発行元 ID>\ へ移り、LocalCache には
+// 移ったことを示す目印のファイルだけが残る（VM の実機で確かめた）。
 func claudeDesktopConfigDirs(env aiClientsEnv) []string {
 	dirs := []string{}
 	if env.AppData != "" {
@@ -372,6 +374,7 @@ func claudeDesktopConfigDirs(env aiClientsEnv) []string {
 		for _, packageDir := range globDirs(filepath.Join(env.LocalAppData, "Packages", "Claude_*")) {
 			dirs = append(dirs, filepath.Join(packageDir, "LocalCache", "Roaming", "Claude"))
 		}
+		dirs = append(dirs, globDirs(filepath.Join(env.LocalAppData, "Claude-Data", "claude_*"))...)
 	}
 	return dirs
 }

@@ -95,7 +95,7 @@ description: Steps for building the weekly summary
   <p>To set it up by hand, write to the following files. Restart the AI app afterwards.</p>
   <table>
     <tr><th>AI app</th><th>Settings file</th><th>How to write</th></tr>
-    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (the Microsoft Store version may use <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>)</td><td><code>mcpServers</code> in JSON (example below)</td></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (newer versions use <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>; older Microsoft Store versions may use <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>)</td><td><code>mcpServers</code> in JSON (example below)</td></tr>
     <tr><td>Claude Code</td><td>Register with the <code>claude mcp add</code> command</td><td>"Setup (Claude Code)" below</td></tr>
     <tr><td>ChatGPT (desktop), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>Write <code>command</code> and <code>args</code> under <code>[mcp_servers.gkill]</code> in TOML. Put Windows paths in <code>'…'</code> (single quotes)</td></tr>
     <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td><code>mcpServers</code> in JSON (same as Claude Desktop)</td></tr>

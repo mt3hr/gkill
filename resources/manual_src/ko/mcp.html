@@ -95,7 +95,7 @@ description: 주간 정리를 만드는 절차
   <p>직접 설정할 때는 다음 파일에 씁니다. 쓴 뒤에는 AI 앱을 다시 여세요.</p>
   <table>
     <tr><th>AI 앱</th><th>설정 파일</th><th>쓰는 법</th></tr>
-    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>(Microsoft Store 버전은 <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>에 있을 수도 있습니다)</td><td>JSON의 <code>mcpServers</code>(아래 예)</td></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>(새 버전은 <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>, 이전 Microsoft Store 버전은 <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>에 있을 수도 있습니다)</td><td>JSON의 <code>mcpServers</code>(아래 예)</td></tr>
     <tr><td>Claude Code</td><td><code>claude mcp add</code> 명령으로 등록합니다</td><td>아래 「설정 방법 (Claude Code)」</td></tr>
     <tr><td>ChatGPT(데스크톱), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>TOML의 <code>[mcp_servers.gkill]</code>에 <code>command</code>와 <code>args</code>를 씁니다. Windows 경로는 <code>'…'</code>(작은따옴표)로 감쌉니다</td></tr>
     <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td>JSON의 <code>mcpServers</code>(Claude Desktop과 같은 형식)</td></tr>

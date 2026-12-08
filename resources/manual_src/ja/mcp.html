@@ -95,7 +95,7 @@ description: 週次のまとめを作るときの手順
   <p>手で設定するときは、次のファイルに書きます。書いた後は AI アプリを開き直してください。</p>
   <table>
     <tr><th>AI アプリ</th><th>設定ファイル</th><th>書き方</th></tr>
-    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（Microsoft Store 版は <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code> にあることもあります）</td><td>JSON の <code>mcpServers</code>（下の例）</td></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（新しい版は <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>、それより前の Microsoft Store 版は <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code> にあることもあります）</td><td>JSON の <code>mcpServers</code>（下の例）</td></tr>
     <tr><td>Claude Code</td><td><code>claude mcp add</code> コマンドで登録します</td><td>下の「設定方法（Claude Code）」</td></tr>
     <tr><td>ChatGPT（デスクトップ）・Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>TOML の <code>[mcp_servers.gkill]</code> に <code>command</code> と <code>args</code> を書きます。Windows のパスは <code>'…'</code>（単一引用符）で囲みます</td></tr>
     <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td>JSON の <code>mcpServers</code>（Claude Desktop と同じ形）</td></tr>

@@ -95,7 +95,7 @@ description: 制作每周总结的步骤
   <p>手动设置时，请写入以下文件。写入后请重新打开 AI 应用。</p>
   <table>
     <tr><th>AI 应用</th><th>设置文件</th><th>写法</th></tr>
-    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（Microsoft Store 版也可能位于 <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>）</td><td>JSON 的 <code>mcpServers</code>（见下面的示例）</td></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（新版本位于 <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>，较早的 Microsoft Store 版也可能位于 <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>）</td><td>JSON 的 <code>mcpServers</code>（见下面的示例）</td></tr>
     <tr><td>Claude Code</td><td>使用 <code>claude mcp add</code> 命令注册</td><td>见下面的“设置方法（Claude Code）”</td></tr>
     <tr><td>ChatGPT（桌面版）、Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>在 TOML 的 <code>[mcp_servers.gkill]</code> 中写入 <code>command</code> 和 <code>args</code>。Windows 路径用 <code>'…'</code>（单引号）括起来</td></tr>
     <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td>JSON 的 <code>mcpServers</code>（与 Claude Desktop 相同）</td></tr>

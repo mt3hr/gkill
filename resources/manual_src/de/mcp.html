@@ -95,7 +95,7 @@ description: Schritte für die Wochenzusammenfassung
   <p>Für die Einrichtung von Hand schreiben Sie in die folgenden Dateien. Starten Sie die KI-App danach neu.</p>
   <table>
     <tr><th>KI-App</th><th>Einstellungsdatei</th><th>Schreibweise</th></tr>
-    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (die Microsoft-Store-Version kann <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code> verwenden)</td><td><code>mcpServers</code> in JSON (Beispiel unten)</td></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (neuere Versionen verwenden <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>; ältere Microsoft-Store-Versionen können <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code> verwenden)</td><td><code>mcpServers</code> in JSON (Beispiel unten)</td></tr>
     <tr><td>Claude Code</td><td>Registrierung mit dem Befehl <code>claude mcp add</code></td><td>„Einrichtung (Claude Code)“ unten</td></tr>
     <tr><td>ChatGPT (Desktop), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td><code>command</code> und <code>args</code> unter <code>[mcp_servers.gkill]</code> in TOML. Windows-Pfade in <code>'…'</code> (einfache Anführungszeichen) setzen</td></tr>
     <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td><code>mcpServers</code> in JSON (wie Claude Desktop)</td></tr>

@@ -286,6 +286,30 @@ func TestAIClientsClaudeDesktopWritesEveryExistingConfigDir(t *testing.T) {
 	}
 }
 
+// 新しい MSIX 版は %LOCALAPPDATA%\Claude-Data\claude_<発行元 ID>\ を読む。そこにある設定（ほかのキー入り）へ項を足す。
+func TestAIClientsClaudeDesktopWritesClaudeDataDir(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	h.mkdir(h.localApp, "Packages", "Claude_testpkg", "LocalCache", "Roaming", "Claude")
+	dataDir := h.mkdir(h.localApp, "Claude-Data", "claude_testpkg")
+	configPath := filepath.Join(dataDir, "claude_desktop_config.json")
+	if err := os.WriteFile(configPath, []byte("{\n  \"preferences\": {\n    \"keep\": true\n  }\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, testAIClientEntry("gkill", "read")); err != nil {
+		t.Fatal(err)
+	}
+	if entry, err := readJSONEntry(configPath, "gkill"); err != nil || entry == nil {
+		t.Fatalf("Claude-Data の設定に書いていない: %v", err)
+	}
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"keep": true`) {
+		t.Errorf("ほかのキーが消えた: %s", data)
+	}
+}
+
 // BOM 付きのファイルは BOM を残す。壊れた JSON は書き換えない。
 func TestAIClientsJSONKeepsBOMAndRefusesBrokenFile(t *testing.T) {
 	h := newAIClientsTestHarness(t)

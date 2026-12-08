@@ -95,7 +95,7 @@ description: Pasos para hacer el resumen semanal
   <p>Para configurarlo a mano, escriba en los siguientes archivos. Después, vuelva a abrir la aplicación de IA.</p>
   <table>
     <tr><th>Aplicación de IA</th><th>Archivo de configuración</th><th>Cómo escribir</th></tr>
-    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (la versión de Microsoft Store puede usar <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>)</td><td><code>mcpServers</code> en JSON (ejemplo abajo)</td></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (las versiones nuevas usan <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>; las versiones anteriores de Microsoft Store pueden usar <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>)</td><td><code>mcpServers</code> en JSON (ejemplo abajo)</td></tr>
     <tr><td>Claude Code</td><td>Se registra con el comando <code>claude mcp add</code></td><td>«Configuración (Claude Code)» abajo</td></tr>
     <tr><td>ChatGPT (escritorio), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>Escriba <code>command</code> y <code>args</code> en <code>[mcp_servers.gkill]</code> en TOML. Ponga las rutas de Windows entre <code>'…'</code> (comillas simples)</td></tr>
     <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td><code>mcpServers</code> en JSON (igual que Claude Desktop)</td></tr>
