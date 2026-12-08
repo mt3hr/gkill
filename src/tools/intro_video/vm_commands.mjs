@@ -45,12 +45,14 @@ export const VM_DEFAULTS = Object.freeze({
 // VBoxManage の場所。VirtualBox のインストーラーが設定する環境変数 → 既定の場所 → 見つからなければ null
 export function findVBoxManage(env = process.env, exists = () => false, platform = process.platform) {
     const exe = platform === 'win32' ? 'VBoxManage.exe' : 'VBoxManage'
+    // つなぎ方は動いている OS ではなく platform で選ぶ（path.join は Linux では Windows のパスも `/` でつなぐ）
+    const join = platform === 'win32' ? path.win32.join : path.posix.join
     const candidates = []
     for (const key of ['VBOX_MSI_INSTALL_PATH', 'VBOX_INSTALL_PATH']) {
-        if (env[key]) candidates.push(path.join(env[key], exe))
+        if (env[key]) candidates.push(join(env[key], exe))
     }
     if (platform === 'win32') {
-        candidates.push(path.join(env.ProgramFiles || 'C:\\Program Files', 'Oracle', 'VirtualBox', exe))
+        candidates.push(join(env.ProgramFiles || 'C:\\Program Files', 'Oracle', 'VirtualBox', exe))
     } else {
         candidates.push('/usr/bin/VBoxManage', '/usr/local/bin/VBoxManage')
     }

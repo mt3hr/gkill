@@ -28,6 +28,8 @@ describe('vm_commands', () => {
         expect(findVBoxManage({ VBOX_MSI_INSTALL_PATH: 'D:\\vbox\\' }, exists, 'win32')).toBe('D:\\vbox\\VBoxManage.exe')
         expect(findVBoxManage({ ProgramFiles: 'C:\\Program Files' }, exists, 'win32')).toBe('C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe')
         expect(findVBoxManage({}, () => false, 'win32')).toBeNull()
+        // つなぎ方は実行中の OS ではなく platform に従う（Windows で回しても Linux の形、Linux の CI でも Windows の形になる）
+        expect(findVBoxManage({ VBOX_INSTALL_PATH: '/opt/vbox' }, (p) => p === '/opt/vbox/VBoxManage', 'linux')).toBe('/opt/vbox/VBoxManage')
     })
 
     test('OS 種別の ID は list ostypes の説明文から引く（前後の別の OS に引きずられない）', () => {
