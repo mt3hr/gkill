@@ -1,13 +1,16 @@
 // 2本目（できること編）。sample_ready の VM でサンプルデータを開き、記録ビュー → ライフログビューへの切り替え →
-// 画面の切り替えメニュー → 打刻で絞り込む（カラオケにいた間）→ 期間を選ぶ → 集計（Dnote）→ カレンダー → 地図までを、
-// 本物のマウスで操作する。サンプルデータには Google マップのキーが無く、地図を開くと読み込みのエラーの窓が出るので、
-// 窓を閉じるまでは合成で切る（ctx.cut）。地図の開発用の表示はそのまま映し、説明文で断る。
-// 場所で絞り込む操作は撮らない（同じ理由で、範囲を選ぶ地図にエラーの窓が出る）
+// 画面の切り替えメニュー → 打刻で絞り込む（カラオケにいた間）→ 場所で絞り込む（熱海のあたりにいた間）→ 期間を選ぶ →
+// 集計（Dnote）→ 集計の項目を変える画面 → カレンダー → 地図までを、本物のマウスで操作する。
+// サンプルデータには Google マップのキーが無く、地図を出すと読み込みのエラーの窓が出るので、窓を閉じるまでは合成で切る（ctx.cut）。
+// 地図の開発用の表示はそのまま映し、説明文で断る
 import { openSampleData } from '../sample_data.mjs'
 import { waitFor } from '../vbox.mjs'
 
 // 集計する期間と、カレンダーで見せる日（サンプルデータの旅行の日付。サンプルデータの値）
 const PERIOD = { year: 2025, month: 8, startDay: 9, endDay: 14, calendarDay: 12 }
+// 場所で絞り込むときに押す地点（サンプルデータの旅行で行った熱海のカラオケのあたり。サンプルデータの値）と、
+// そこを探すときに引いておく地図の縮尺（Google マップのズーム。7 で東京から熱海までが地図の枠に収まる）
+const PLACE = { lat: 35.103, lng: 139.078, overviewZoom: 7, zoomInSteps: 4, radiusRatio: 0.2 }
 // 待つだけの区間の早送りの倍率（仕様値）。heavy は集計（Dnote）の読み込みのような1〜2分の待ち
 const FAST = { wait: 4, heavy: 16 }
 
@@ -34,6 +37,15 @@ const LABELS = {
         dayView: '日',
         expense: '支出',
         recordCount: /^[0-9]+件のアイテム$/,
+        noResults: '対象なし',
+        // 場所で絞り込む欄と、Google マップの操作の読み上げ名（Google マップの文言。地図の表示言語に従う）
+        place: '場所',
+        range: '範囲',
+        cameraControl: '地図のカメラ コントロール',
+        zoomOut: 'ズームアウト',
+        // 設定の「集計ビュー」と、その編集画面の「＋」のメニュー
+        dnoteSettings: '集計ビュー',
+        dnoteAddMenu: ['集計項目追加', '集計リスト追加', 'トレンドグラフ追加', '相関グラフ追加'],
     },
 }
 
@@ -87,6 +99,76 @@ async function scrollList(ctx, ticks) {
     }
 }
 
+// 一覧の下の表示（「N件のアイテム」か「対象なし」）。読み込み中は空
+async function listState(ctx) {
+    const l = labels(ctx)
+    const shown = ctx.page.getByText(l.recordCount).or(ctx.page.getByText(l.noResults, { exact: true }))
+    if ((await shown.count()) === 0) return ''
+    return (await shown.first().innerText()).trim()
+}
+
+// 検索が何度か続けて走る操作の後で、件数が出て、しばらく変わらなくなるまで待つ
+async function waitForSettledResults(ctx, what) {
+    const l = labels(ctx)
+    let last = ''
+    let since = Date.now()
+    await waitFor(async () => {
+        const now = await listState(ctx)
+        if (now !== last) {
+            last = now
+            since = Date.now()
+            return false
+        }
+        return l.recordCount.test(now) && Date.now() - since >= 2500
+    }, { timeoutMs: 180000, intervalMs: 300, what })
+}
+
+// 地図の読み込みのエラーの窓を閉じる。窓は地図ごとに出て、2枚目が遅れて出ることもあるので、見えている窓が無くなるまで閉じる
+async function dismissMapErrors(ctx) {
+    const ok = ctx.page.locator('button.dismissButton:visible')
+    await ok.first().waitFor({ timeout: 60000 })
+    for (let i = 0; i < 10; i++) {
+        await sleep(800)
+        if ((await ok.count()) === 0) break
+        await ctx.input.click(ok.first())
+    }
+    if ((await ok.count()) !== 0) throw new Error('地図のエラーの窓を閉じきれませんでした')
+    await sleep(500)
+}
+
+// 地図の今の中心と縮尺。地図の左下の Google のロゴのリンク（maps.google.com/maps?ll=緯度,経度&z=縮尺）から読む
+async function mapView(map) {
+    const href = await map.locator('a[href*="maps.google.com/maps?ll="]').first().getAttribute('href')
+    const url = new URL(href)
+    const [lat, lng] = url.searchParams.get('ll').split(',').map(Number)
+    const zoom = Number(url.searchParams.get('z'))
+    if (![lat, lng, zoom].every(Number.isFinite)) throw new Error(`地図の中心と縮尺を読めません: ${href}`)
+    return { lat, lng, zoom }
+}
+
+// 緯度経度を、縮尺 zoom の世界座標（Web メルカトル。CSS ピクセル）へ写す
+function worldPixel(lat, lng, zoom) {
+    const size = 256 * 2 ** zoom
+    const s = Math.sin((lat * Math.PI) / 180)
+    return { x: ((lng + 180) / 360) * size, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * size }
+}
+
+// 地図の上で、緯度経度 target が映っている画面の位置（入力係の座標）
+async function pointOnMap(ctx, map, target) {
+    const view = await mapView(map)
+    const center = worldPixel(view.lat, view.lng, view.zoom)
+    const at = worldPixel(target.lat, target.lng, view.zoom)
+    const box = await map.boundingBox()
+    const dx = at.x - center.x
+    const dy = at.y - center.y
+    if (Math.abs(dx) > box.width / 2 - 20 || Math.abs(dy) > box.height / 2 - 20) {
+        throw new Error(`押す地点が地図の枠の外です（中心から ${Math.round(dx)}, ${Math.round(dy)} CSS px、縮尺 ${view.zoom}）`)
+    }
+    const middle = await ctx.input.pointOf(map)
+    const dpr = await ctx.page.evaluate(() => window.devicePixelRatio)
+    return { x: Math.round(middle.x + dx * dpr), y: Math.round(middle.y + dy * dpr) }
+}
+
 export const take = {
     id: 'v2_tour',
     snapshot: 'sample_ready',
@@ -126,7 +208,7 @@ export const take = {
             },
         },
         {
-            // ライフログビュー。題を押すと画面の切り替えメニューが出る（ダッシュボードを指して見せ、Esc で閉じる）
+            // ライフログビュー。画面名を押すと画面の切り替えメニューが出る（ダッシュボードを指して見せ、Esc で閉じる）
             id: 'v2_lifelog',
             async act(ctx) {
                 const l = labels(ctx)
@@ -169,14 +251,62 @@ export const take = {
             },
         },
         {
-            // 「状況」を外し、「期間」のカレンダーで旅行の日を選んで、集計（Dnote）を開く。集計は読み終えるまで1〜2分かかるので、
+            // 「状況」を外して「場所」を入れ、地図で熱海のあたりを押して範囲を広げる。そこにいた間の記録が出る
+            id: 'v2_place',
+            async act(ctx) {
+                const l = labels(ctx)
+                const page = ctx.page
+                const sidebar = page.locator('.rykv_sidebar')
+                const before = await recordCount(ctx)
+                await ctx.input.click(page.getByRole('checkbox', { name: l.situation, exact: true }))
+                await ctx.fastForward(FAST.wait, () => waitFor(async () => !['', before].includes(await listState(ctx)), { timeoutMs: 120000, intervalMs: 300, what: '「状況」を外した検索の結果' }))
+                await sleep(600)
+                // 「場所」を入れると地図が出て、既定の地点（東京タワー）で検索が走る。地図のエラーの窓は切る
+                await ctx.input.click(page.getByRole('checkbox', { name: l.place, exact: true }))
+                await ctx.cut(() => dismissMapErrors(ctx))
+                const map = sidebar.locator('.search_google_map')
+                await map.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+                await sleep(1500)
+                // 東京から熱海まで見えるように引く（地図のカメラの操作の「ズームアウト」）
+                await ctx.input.click(map.getByRole('button', { name: l.cameraControl, exact: true }))
+                await sleep(800)
+                for (let i = 0; i < 10 && (await mapView(map)).zoom > PLACE.overviewZoom; i++) {
+                    await ctx.input.click(map.getByRole('button', { name: l.zoomOut, exact: true }))
+                    await sleep(900)
+                }
+                await ctx.input.click(map.getByRole('button', { name: l.cameraControl, exact: true }))
+                await sleep(1200)
+                // 熱海をダブルクリックして寄る（押した点を中心に寄るので、熱海は同じ位置に留まる）
+                const overview = await pointOnMap(ctx, map, PLACE)
+                for (let i = 0; i < PLACE.zoomInSteps; i++) {
+                    await ctx.input.click(overview, { count: 2 })
+                    await sleep(1300)
+                }
+                // 寄った縮尺で、熱海を押し直して円を正確に置く
+                await ctx.input.click(await pointOnMap(ctx, map, PLACE))
+                await sleep(1200)
+                // 範囲のつまみの線の 2 割あたりを押して、円を広げる
+                const track = sidebar.locator('.v-input').filter({ hasText: l.range }).locator('.v-slider-track')
+                const trackCenter = await ctx.input.pointOf(track)
+                const trackBox = await track.boundingBox()
+                const dpr = await page.evaluate(() => window.devicePixelRatio)
+                await ctx.input.click({ x: Math.round(trackCenter.x + (PLACE.radiusRatio - 0.5) * trackBox.width * dpr), y: trackCenter.y })
+                await sleep(1500)
+                await ctx.input.click(page.getByRole('button', { name: l.search, exact: true }))
+                await ctx.fastForward(FAST.wait, () => waitForSettledResults(ctx, '場所で絞り込んだ検索の結果'))
+                await sleep(1200)
+                await scrollList(ctx, 4)
+            },
+        },
+        {
+            // 「場所」を外し、「期間」のカレンダーで旅行の日を選んで、集計（Dnote）を開く。集計は読み終えるまで1〜2分かかるので、
             // 説明を読み終えてから大きく早送りで待ち（settle）、中身の説明は次の場面（v2_dnote）で集計が出てから流す
             id: 'v2_period',
             async act(ctx) {
                 const l = labels(ctx)
                 const page = ctx.page
                 const sidebar = page.locator('.rykv_sidebar')
-                await ctx.input.click(page.getByRole('checkbox', { name: l.situation, exact: true }))
+                await ctx.input.click(page.getByRole('checkbox', { name: l.place, exact: true }))
                 await sleep(500)
                 await ctx.input.click(page.getByRole('checkbox', { name: l.period, exact: true }))
                 await sleep(800)
@@ -217,12 +347,52 @@ export const take = {
                     await sleep(700)
                 }
             },
-            // 説明を読み終えたら集計を閉じてカレンダーを開き、「カレンダー」のタブで旅行の週まで送っておく（次の説明が旅行の週から始まるように）。
-            // 黙って操作するだけの区間なので早送りする
+        },
+        {
+            // 集計の中身は自分で決められることを見せる。設定の「集計ビュー」を開き、「＋」のメニュー（集計項目・リスト・グラフの追加）を
+            // 指して見せる。メニューは説明を読み終えるまで開いたままにする（Esc で閉じると編集画面ごと閉じる）
+            id: 'v2_dnote_custom',
+            async act(ctx) {
+                const l = labels(ctx)
+                const page = ctx.page
+                await sleep(800)
+                await ctx.input.click(page.locator('header button:has(i.mdi-cog)'))
+                const open = page.getByRole('button', { name: l.dnoteSettings, exact: true })
+                await ctx.fastForward(FAST.wait, () => open.waitFor({ timeout: 30000 }))
+                await open.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+                await sleep(1000)
+                await ctx.input.click(open)
+                const editor = page.locator('.edit_dnote_dialog_view')
+                await ctx.fastForward(FAST.wait, () => editor.waitFor({ timeout: 30000 }))
+                await sleep(2000)
+                await ctx.input.click(editor.locator('.position-fixed-dnote button'))
+                const items = l.dnoteAddMenu.map((name) => page.locator('.v-overlay-container .v-list-item').filter({ hasText: name }).last())
+                await items[0].waitFor({ timeout: 10000 })
+                await sleep(800)
+                for (const item of items) {
+                    await ctx.input.hover(item)
+                    await sleep(1100)
+                }
+            },
+            // 説明を読み終えたら、Esc で「＋」のメニューと集計ビューの編集をまとめて閉じ、設定を見出しの × で閉じて
+            // （下端のキャンセルは画面の外で押せない）、集計を閉じてカレンダーを開き、
+            // 「カレンダー」のタブで旅行の週まで送っておく（次の説明が旅行の週から始まるように）。黙って操作するだけの区間なので早送りする
             async settle(ctx) {
                 const l = labels(ctx)
                 const page = ctx.page
                 await ctx.fastForward(FAST.wait, async () => {
+                    const closeOf = (dialog) => dialog.locator('.gkill-floating-dialog__header button:has(i.mdi-close)')
+                    const editor = page.locator('.gkill-floating-dialog').filter({ has: page.locator('.edit_dnote_dialog_view') })
+                    await ctx.input.key('esc')
+                    await sleep(1000)
+                    // Esc で編集が閉じなかったとき（メニューだけ閉じた）は、編集の見出しの × で閉じる
+                    if ((await editor.count()) !== 0) await ctx.input.click(closeOf(editor))
+                    await editor.waitFor({ state: 'detached', timeout: 10000 })
+                    await sleep(500)
+                    const config = page.locator('.gkill-floating-dialog').filter({ has: page.getByRole('button', { name: l.dnoteSettings, exact: true }) })
+                    await ctx.input.click(closeOf(config))
+                    await config.waitFor({ state: 'detached', timeout: 10000 })
+                    await sleep(500)
                     await ctx.input.click(page.locator('header button:has(i.mdi-file-chart-outline)'))
                     await sleep(500)
                     await ctx.input.click(page.locator('header button:has(i.mdi-calendar)'))
@@ -260,18 +430,7 @@ export const take = {
                 await ctx.input.click(page.locator('header button:has(i.mdi-calendar)'))
                 await sleep(500)
                 await ctx.input.click(page.locator('header button:has(i.mdi-map)'))
-                // エラーの窓は地図ごとに出て、2枚目が遅れて出ることもあるので、見えている窓が無くなるまで閉じる
-                await ctx.cut(async () => {
-                    const ok = page.locator('button.dismissButton:visible')
-                    await ok.first().waitFor({ timeout: 60000 })
-                    for (let i = 0; i < 10; i++) {
-                        await sleep(800)
-                        if ((await ok.count()) === 0) break
-                        await ctx.input.click(ok.first())
-                    }
-                    if ((await ok.count()) !== 0) throw new Error('地図のエラーの窓を閉じきれませんでした')
-                    await sleep(500)
-                })
+                await ctx.cut(() => dismissMapErrors(ctx))
             },
         },
         {

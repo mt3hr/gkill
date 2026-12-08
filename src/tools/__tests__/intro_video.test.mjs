@@ -770,6 +770,7 @@ describe('compose', () => {
         // 1本目はつかみ → 本編の順
         expect(VIDEOS.v1).toEqual(['v1_hook', 'v1_setup'])
         expect(VIDEOS.v2).toEqual(['v2_tour'])
+        expect(VIDEOS.v3).toEqual(['v3_ai'])
         // テイクの名前が動画の名前と同じだと、テイクの合成とつないだ結果が同じフォルダ（build/video/out/<名前>/）に書かれる
         const takes = Object.values(VIDEOS).flat()
         expect(takes.filter((take) => Object.hasOwn(VIDEOS, take))).toEqual([])

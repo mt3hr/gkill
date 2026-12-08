@@ -44,6 +44,8 @@ export const VIDEOS = {
     v1: ['v1_hook', 'v1_setup'],
     // 1テイク（sample_ready）
     v2: ['v2_tour'],
+    // 1テイク（claude_max）
+    v3: ['v3_ai'],
 }
 
 export function parseComposeArgs(argv) {

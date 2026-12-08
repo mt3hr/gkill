@@ -293,7 +293,7 @@ function Invoke-Op($req) {
         'ping' {
             $size = [GkillInput]::ScreenSize()
             # version はホストの AGENT_VERSION（vm_commands.mjs）と揃える。古ければホストが入れ替える
-            return @{ version = 11; pid = $PID; user = $env:USERNAME; screen = @{ width = $size[0]; height = $size[1] } }
+            return @{ version = 14; pid = $PID; user = $env:USERNAME; screen = @{ width = $size[0]; height = $size[1] } }
         }
         'cursor' { $p = [GkillInput]::Cursor(); return @{ x = $p[0]; y = $p[1] } }
         'path' {
@@ -372,12 +372,19 @@ function Invoke-Op($req) {
             $startArgs = @{ FilePath = [string]$req.file; PassThru = $true }
             if ($req.args) { $startArgs.ArgumentList = @($req.args) }
             if ($req.cwd) { $startArgs.WorkingDirectory = [string]$req.cwd }
+            # Normal / Minimized / Hidden / Maximized。サーバの黒窓を映さないときに Minimized を渡す
+            if ($req.windowStyle) { $startArgs.WindowStyle = [string]$req.windowStyle }
             $process = Start-Process @startArgs
             return @{ pid = $process.Id }
         }
         'fetch' {
-            # ホストのファイルの窓口から置き場の下の subdir へ落とす。同じ大きさのファイルがもうあれば落とさない
-            $target = Join-Path $dir ([string]$req.subdir)
+            # ホストのファイルの窓口から置き場の下の subdir へ落とす。同じ大きさのファイルがもうあれば落とさない。
+            # known が 'downloads' なら利用者の「ダウンロード」へ置く（台本がエクスプローラーから開くファイル）
+            if ([string]$req.known -eq 'downloads') {
+                $target = Join-Path $env:USERPROFILE 'Downloads'
+            } else {
+                $target = Join-Path $dir ([string]$req.subdir)
+            }
             New-Item -ItemType Directory -Force -Path $target | Out-Null
             $wc = New-Object System.Net.WebClient
             $wc.Proxy = $null
@@ -406,7 +413,9 @@ function Invoke-Op($req) {
             $p = [GkillInput]::Cursor()
             Add-Track @{ kind = 'move'; x = $p[0]; y = $p[1] }
             $script:recorder = [System.Diagnostics.Process]::Start($psi)
-            $deadline = (Get-Date).AddSeconds(60)
+            # 最初のコマを待つ秒数。既定は 60。慣らし（ホストの warmUpRecorder）は長く待つ
+            $waitSec = if ($req.timeoutSec) { [int]$req.timeoutSec } else { 60 }
+            $deadline = (Get-Date).AddSeconds($waitSec)
             while ((Get-Date) -lt $deadline) {
                 if ($script:recorder.HasExited) { throw "ffmpeg exited before recording (exit code $($script:recorder.ExitCode))" }
                 if ((Read-Shared $progress) -match 'frame=[1-9]') {
@@ -442,6 +451,15 @@ function Invoke-Op($req) {
         'uia_find' { return Find-Uia $req }
         'uia_list' { return Get-UiaList $req }
         'pixel' { $c = [GkillInput]::Pixel([int]$req.x, [int]$req.y); return @{ r = $c[0]; g = $c[1]; b = $c[2] } }
+        'pixels' {
+            # 縦や横の線の色をまとめて読む（1点ずつ問い合わせると、往復の分だけ遅い）
+            $out = New-Object System.Collections.ArrayList
+            foreach ($pt in $req.points) {
+                $c = [GkillInput]::Pixel([int]$pt[0], [int]$pt[1])
+                [void]$out.Add(@{ r = $c[0]; g = $c[1]; b = $c[2] })
+            }
+            return @{ colors = $out.ToArray() }
+        }
         'foreground' { return @{ title = [GkillInput]::ForegroundTitle() } }
         default { throw "unknown op: $($req.op)" }
     }

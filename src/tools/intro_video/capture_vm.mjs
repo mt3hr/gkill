@@ -128,6 +128,25 @@ async function connectBrowser(cfg) {
     return { browser, page }
 }
 
+// 撮る前に録画の ffmpeg を一度だけ空で起こす。コールドブートで起こしたスナップショット（sample_ready）では、
+// 落としたばかりの ffmpeg の DLL を Windows Defender が初めて調べる間、最初のコマが出るまで record_start の待ち（60 秒）を
+// 超えることがあり、台本の前処理を済ませた後で毎回止まった。ここで長めに待って調べ終えさせておく（撮影には使わない）
+async function warmUpRecorder(agent, cfg) {
+    const output = `${cfg.guestDir}\\warmup.mkv`
+    const progress = `${cfg.guestDir}\\warmup_progress.txt`
+    const startedAt = Date.now()
+    await agent.request('record_start', {
+        exe: `${cfg.guestDir}\\ffmpeg\\ffmpeg.exe`,
+        args: guestRecordArgs(cfg, { output, progress }),
+        output,
+        progress,
+        timeoutSec: 300,
+    }, { timeoutMs: 330000 })
+    await agent.request('record_stop', { output, progress }, { timeoutMs: 120000 })
+    const ms = Date.now() - startedAt
+    if (ms > 10000) console.log(`録画の ffmpeg を慣らしました（最初のコマまで ${Math.round(ms / 1000)} 秒）`)
+}
+
 async function main() {
     const options = parseCaptureArgs(process.argv.slice(2))
     const cfg = VM_DEFAULTS
@@ -183,6 +202,7 @@ async function main() {
             files: ffmpegFiles.map((f) => ({ name: f.name, size: f.size, url: desk.guestUrl(cfg.natGateway, 'get', f.name) })),
         }, { timeoutMs: 600000 })
         if (fetched.fetched > 0) console.log(`VM に ffmpeg を置きました（${fetched.fetched} ファイル）`)
+        await warmUpRecorder(agent, cfg)
 
         // 台本へ渡す道具。page は入力（input）が要素の位置を画面の座標へ直すときに使うタブで、台本が開いているタブ・窓に合わせて差し替える
         const ctx = {
@@ -195,6 +215,16 @@ async function main() {
                 ({ browser, page: ctx.page } = await connectBrowser(cfg))
                 ctx.browser = browser
                 return { browser, page: ctx.page }
+            },
+            // ホストのファイルを VM の利用者の「ダウンロード」へ置く（台本がエクスプローラーから開くファイル。撮影の前に置く）
+            async provideDownload(hostFile) {
+                const name = path.basename(hostFile)
+                desk.offer(name, hostFile)
+                const res = await agent.request('fetch', {
+                    known: 'downloads',
+                    files: [{ name, size: fs.statSync(hostFile).size, url: desk.guestUrl(cfg.natGateway, 'get', name) }],
+                }, { timeoutMs: 600000 })
+                return `${res.dir}\\${name}`
             },
         }
         if (take.prepare) await take.prepare(ctx)

@@ -1,7 +1,7 @@
 // 導入動画の撮影用の VM を作る・整える（`npm run intro_video_vm -- <サブコマンド>`）。
 //   create --iso <path> [--image-index <n>]  VM を作り、Windows を無人インストールする（数十分かかる。窓が開く）
 //   setup                                    インストールが済んだ VM に入力係と設定を入れ、再起動して入力係の応答を確かめる
-//   snapshot <name>                          VM を止めてスナップショットを取る（clean・sample_ready・claude_ready）
+//   snapshot <name>                          VM を止めてスナップショットを取る（clean・sample_ready・claude_ready・claude_max）
 //   sample_ready [--replace]                 clean から起動し、GitHub の最新リリースのサンプルデータを入れて sample_ready を取る
 //   screenshot                               いまの VM の画面を build/video/vm/screen.png に保存する（様子を見る用）
 // 手順の全体は README.md の「VM の用意」。VM の利用者のパスワードは使い捨てで、build/video/vm/ に置く（追跡しない）。
@@ -141,7 +141,7 @@ async function setup(vbox, cfg) {
 }
 
 async function snapshot(vbox, cfg, name) {
-    if (!name) throw new Error('スナップショットの名前を指定してください（clean・sample_ready・claude_ready）')
+    if (!name) throw new Error('スナップショットの名前を指定してください（clean・sample_ready・claude_ready・claude_max）')
     await shutdownVm(vbox, cfg.name)
     await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'take', name])
     console.log(`スナップショット ${name} を取りました`)

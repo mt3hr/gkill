@@ -183,7 +183,7 @@ export function unattendedArgs(cfg, { iso, passwordFile, imageIndex = null, scri
 
 // 入力係（vm/agent.ps1）の版。ping の version がこれより古ければ、撮影の前にファイルの窓口から入れ替える。
 // agent.ps1 の命令を足したり変えたりしたら、agent.ps1 の ping の version と一緒に上げる
-export const AGENT_VERSION = 11
+export const AGENT_VERSION = 14
 
 // VM の中で録る ffmpeg の引数。VirtualBox の録画は、ホストが描くマウスカーソルを映さず、Hyper-V の上では
 // 画面の更新も届かなかった（最初の1コマのまま）。gdigrab で VM の中の画面を取る。

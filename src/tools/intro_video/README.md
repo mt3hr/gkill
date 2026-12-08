@@ -29,7 +29,7 @@ VM の中の ffmpeg で録画する。
 | `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`）と読みの辞書（`reading.ja.json` / `reading.en.json`） |
 | `sample_data.mjs` | 台本の前処理から、VM の中でサンプルデータを起動して記録ビューまで開く `openSampleData` |
 | `timeline.mjs` | 場面の開始・終了時刻の記録・場面を順に流す `runScenes`・録画の最初のコマにそろえる `alignToRecording` |
-| `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り、`v1_setup.mjs` は1本目のセットアップ編、`v1_hook.mjs` は1本目のつかみ、`v2_tour.mjs` は2本目のできること編） |
+| `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り、`v1_setup.mjs` は1本目のセットアップ編、`v1_hook.mjs` は1本目のつかみ、`v2_tour.mjs` は2本目のできること編、`v3_ai.mjs` は3本目の AI 連携編） |
 | `vm/agent.ps1` | VM の中の入力係。サインインのたびに起動し、ホストから 1行1件の JSON を受けてマウス・キーボード・UI Automation・録画（ffmpeg）を扱う |
 | `vm/boot.ps1` | VM の起動のたびに SYSTEM で流れる管理者の設定（ファイアウォール・CDP の中継・自動サインイン・入力係のタスク・通知や更新の停止・Edge のポリシー） |
 | `vm/setup_user.ps1` | 撮影用の利用者の設定（マウスポインターの大きさ・拡大率 100%・通知とおすすめ・アニメーション） |
@@ -98,6 +98,27 @@ VBoxManage ── スナップショット・起動・電源断
 - CDP のページの一覧には `edge://downloads-hub` なども入るので、操作するタブは URL で選ぶ（台本の `usePage`）
 - この VM の Edge では、ダウンロードの吹き出しの「ファイルを開く」・フォルダーのボタンが反応しない。落としたファイルは
   エクスプローラーの「ダウンロード」から開く
+- 映さない窓（サンプルデータのサーバの黒窓）は、`start_process` に `windowStyle: 'Minimized'` を付けて最小化で起こす
+
+### Claude Desktop（3本目）
+
+- Claude Desktop（Electron）の中身は UI Automation から見えない（見えるのは窓の枠のボタンと `Pane` の `Claude` だけ）。
+  `Pane` の位置を窓の左上とし、そこからの位置（台本の `CLAUDE_POINTS`）で押す。窓は `claude_max` のまま毎回最大化している
+- 左の一覧（会話の履歴）は閉じて撮る。開くと下の端にサインインしたアカウントの名前が出る。最大化と一覧を閉じた状態は
+  Claude Desktop が覚えていて、終了して起動し直しても戻らないので、スナップショットに焼いておく（台本の中では切り替えない。
+  一覧のボタンは押すたびに開閉が入れ替わるので、台本で押すと元の状態しだいで逆になる）
+- 許可を求める窓（「今回のみ許可」）と、答えている最中か（入力欄の右端が黒い「止める」になる）は、画面の色で見分ける。
+  許可の窓は聞くたびに数と出る時刻が違うので、決まった回数・時間では待たない。許可の窓が出ている間も「止める」は黒いままなので、
+  毎回両方を見る。縦の線の色は入力係の `pixels` で1回の問い合わせにまとめて読む（1点ずつだと往復の分だけ答え終わりの判定が遅れ、
+  答えが出た後も早送りの印が残る）
+- 後半はインストーラーの「AI 連携」でつなぐ。インストーラーは作業ツリーからビルドしたもの（`npm run build_windows_installer` が
+  `build/installer/out/` に作る）を、台本の前処理が `ctx.provideDownload` で VM の利用者の「ダウンロード」へ置く
+  （ファイルの窓口から入力係の `fetch` で落とすので Web の印が付かず、SmartScreen は出ない）。
+  AI アプリの一覧と完了のページの「gkill を開く」は UI Automation から見えないので、ページの見出しからの位置で押す
+- つながったことは、入力欄の「+」→「プラグイン」→「コネクタ」の一覧で見せる。「プラグイン」から右の小窓へは横にまっすぐ動かす
+  （斜めに動かすと、ほかの行に触れて小窓が閉じる）
+- 起動中の Claude Desktop は設定ファイルを書き戻すので、`CONNECT_AI_SAMPLE_DATA.bat` の前に ≡ →「ファイル」→「終了」で止める
+- 答えの中身は毎回変わるので、説明文は中身に触れない。聞く文は、サンプルデータの旅行の年まで書く（月だけだと、ほかの年も探しに行く）
 
 ## 読み上げ
 
@@ -239,7 +260,11 @@ npm run intro_video_vm -- snapshot clean
 npm run intro_video_vm -- sample_ready
 ```
 
-サンプルデータのサーバは台本の前処理（`v1_hook.mjs` と `v2_tour.mjs` の `prepare`。`sample_data.mjs` の `openSampleData`）が `--address 127.0.0.1:8888` を付けて起動する
+3本目が使う `claude_max` は、`claude_ready`（`sample_ready` から起動して Claude Desktop を入れ、利用者がサインインしたもの。
+アカウントは撮影の外で作る。サインインは自動にしない）から起動して、Claude Desktop の窓を最大化し、左の一覧を閉じて終了したもの。
+台本は `shell:AppsFolder` のパッケージ名で Claude Desktop を起こす。
+
+サンプルデータのサーバは台本の前処理（`v1_hook.mjs`・`v2_tour.mjs`・`v3_ai.mjs` の `prepare`。`sample_data.mjs` の `openSampleData`）が `--address 127.0.0.1:8888` を付けて起動する
 （v1.1.12 までのサンプルデータは全インターフェースで待ち、初回起動でファイアウォールの確認が出る）。
 
 試し撮り（Edge の試しのページで、ボタンを押して文字を打つ）:
@@ -256,7 +281,8 @@ PowerShell から npm を呼ぶと、`--` の後ろの引数が npm に食われ
 - 撮影用の利用者は `gkill-demo`。パスワードは `create` が作って `build/video/vm/guest_password.local.txt` に置く
   （使い捨ての VM の中だけで使う。自動サインインのため VM の中のレジストリにも入る）
 - VM の名前・メモリ・ポートは `vm_commands.mjs` の `VM_DEFAULTS`
-- スナップショット: `clean`（何も入れていない）・`sample_ready`（サンプルデータを展開済み）・`claude_ready`（Claude Desktop にサインイン済み）。
+- スナップショット: `clean`（何も入れていない）・`sample_ready`（サンプルデータを展開済み）・`claude_ready`（Claude Desktop にサインイン済み）・
+  `claude_max`（その窓を最大化し、左の一覧を閉じたもの）。
   英語の撮影は、言語パックを足して表示言語を切り替えたスナップショットを別に取る（後の段）
 
 ## 段1で確かめたこと
