@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	"io"
 	"maps"
 	"os"
@@ -81,7 +82,7 @@ func readConfigFile(path string) (content []byte, hadBOM bool, exists bool, err 
 		return nil, false, false, nil
 	}
 	if err != nil {
-		return nil, false, false, fmt.Errorf("%s を読めません: %w", path, err)
+		return nil, false, false, fmt.Errorf(cli_lang.Text("%s を読めません: %w", "cannot read %s: %w"), path, err)
 	}
 	if bytes.HasPrefix(content, utf8BOM) {
 		return content[len(utf8BOM):], true, true, nil
@@ -92,25 +93,25 @@ func readConfigFile(path string) (content []byte, hadBOM bool, exists bool, err 
 // writeConfigFileSafely はバックアップを取り、一時ファイルへ書いてから差し替える。
 func writeConfigFileSafely(path string, content []byte, hadBOM bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("%s を作れません: %w", filepath.Dir(path), err)
+		return fmt.Errorf(cli_lang.Text("%s を作れません: %w", "cannot create %s: %w"), filepath.Dir(path), err)
 	}
 	if original, err := os.ReadFile(path); err == nil {
 		if err := os.WriteFile(path+aiClientBackupSuffix, original, 0o600); err != nil {
-			return fmt.Errorf("%s のバックアップを書けません: %w", path, err)
+			return fmt.Errorf(cli_lang.Text("%s のバックアップを書けません: %w", "cannot write the backup of %s: %w"), path, err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%s を読めません: %w", path, err)
+		return fmt.Errorf(cli_lang.Text("%s を読めません: %w", "cannot read %s: %w"), path, err)
 	}
 	if hadBOM {
 		content = append(append([]byte{}, utf8BOM...), content...)
 	}
 	temp := path + ".gkill-tmp"
 	if err := os.WriteFile(temp, content, 0o600); err != nil {
-		return fmt.Errorf("%s を書けません: %w", temp, err)
+		return fmt.Errorf(cli_lang.Text("%s を書けません: %w", "cannot write %s: %w"), temp, err)
 	}
 	if err := os.Rename(temp, path); err != nil {
 		_ = os.Remove(temp)
-		return fmt.Errorf("%s を差し替えられません: %w", path, err)
+		return fmt.Errorf(cli_lang.Text("%s を差し替えられません: %w", "cannot replace %s: %w"), path, err)
 	}
 	return nil
 }
@@ -134,7 +135,7 @@ func parseOrderedJSONObject(content []byte) (*orderedJSONObject, error) {
 		return nil, err
 	}
 	if delim, ok := token.(json.Delim); !ok || delim != '{' {
-		return nil, errors.New("先頭がオブジェクトではありません")
+		return nil, errors.New(cli_lang.Text("先頭がオブジェクトではありません", "the top level is not an object"))
 	}
 	for decoder.More() {
 		token, err := decoder.Token()
@@ -143,7 +144,7 @@ func parseOrderedJSONObject(content []byte) (*orderedJSONObject, error) {
 		}
 		key, ok := token.(string)
 		if !ok {
-			return nil, errors.New("キーが文字列ではありません")
+			return nil, errors.New(cli_lang.Text("キーが文字列ではありません", "a key is not a string"))
 		}
 		var value json.RawMessage
 		if err := decoder.Decode(&value); err != nil {
@@ -158,7 +159,7 @@ func parseOrderedJSONObject(content []byte) (*orderedJSONObject, error) {
 		return nil, err
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return nil, errors.New("オブジェクトの後ろに余計なものがあります")
+		return nil, errors.New(cli_lang.Text("オブジェクトの後ろに余計なものがあります", "there is extra content after the object"))
 	}
 	return object, nil
 }
@@ -228,7 +229,7 @@ func jsonMCPServers(root *orderedJSONObject) (*orderedJSONObject, error) {
 	}
 	servers, err := parseOrderedJSONObject(raw)
 	if err != nil {
-		return nil, fmt.Errorf("mcpServers がオブジェクトではありません: %w", err)
+		return nil, fmt.Errorf(cli_lang.Text("mcpServers がオブジェクトではありません: %w", "mcpServers is not an object: %w"), err)
 	}
 	return servers, nil
 }
@@ -241,7 +242,7 @@ func readJSONEntry(path string, name string) (map[string]any, error) {
 	}
 	root, err := parseOrderedJSONObject(content)
 	if err != nil {
-		return nil, fmt.Errorf("%s が JSON として読めません: %w", path, err)
+		return nil, fmt.Errorf(cli_lang.Text("%s が JSON として読めません: %w", "%s cannot be read as JSON: %w"), path, err)
 	}
 	servers, err := jsonMCPServers(root)
 	if err != nil {
@@ -253,7 +254,7 @@ func readJSONEntry(path string, name string) (map[string]any, error) {
 	}
 	entry := map[string]any{}
 	if err := json.Unmarshal(raw, &entry); err != nil {
-		return nil, fmt.Errorf("%s の mcpServers.%s がオブジェクトではありません: %w", path, name, err)
+		return nil, fmt.Errorf(cli_lang.Text("%s の mcpServers.%s がオブジェクトではありません: %w", "%s: mcpServers.%s is not an object: %w"), path, name, err)
 	}
 	return entry, nil
 }
@@ -266,11 +267,11 @@ func writeJSONEntry(path string, name string, entry map[string]any) error {
 	}
 	root, err := parseOrderedJSONObject(content)
 	if err != nil {
-		return fmt.Errorf("%s が JSON として読めません（書き換えません）: %w", path, err)
+		return fmt.Errorf(cli_lang.Text("%s が JSON として読めません（書き換えません）: %w", "%s cannot be read as JSON (it is left unchanged): %w"), path, err)
 	}
 	servers, err := jsonMCPServers(root)
 	if err != nil {
-		return fmt.Errorf("%s: %w（書き換えません）", path, err)
+		return fmt.Errorf(cli_lang.Text("%s: %w（書き換えません）", "%s: %w (it is left unchanged)"), path, err)
 	}
 	if entry == nil {
 		servers.remove(name)
@@ -369,7 +370,7 @@ func splitTOMLBlock(content string, name string) (rest string, found bool, err e
 		}
 	}
 	if inside {
-		return "", false, fmt.Errorf("gkill の塊の終わりの目印（%s）がありません（書き換えません）", end)
+		return "", false, fmt.Errorf(cli_lang.Text("gkill の塊の終わりの目印（%s）がありません（書き換えません）", "the end marker of the gkill block (%s) is missing (it is left unchanged)"), end)
 	}
 	return strings.Join(kept, ""), found, nil
 }
@@ -399,7 +400,7 @@ func readTOMLEntry(path string, name string) (entry map[string]any, inBlock bool
 	}
 	entry, err = parseTOMLEntry(string(content), name)
 	if err != nil {
-		return nil, false, fmt.Errorf("%s が TOML として読めません: %w", path, err)
+		return nil, false, fmt.Errorf(cli_lang.Text("%s が TOML として読めません: %w", "%s cannot be read as TOML: %w"), path, err)
 	}
 	if entry == nil {
 		return nil, false, nil
@@ -446,7 +447,7 @@ func writeTOMLEntry(path string, entry *aiClientEntry, name string) error {
 	}
 	document := map[string]any{}
 	if err := toml.Unmarshal([]byte(output), &document); err != nil {
-		return fmt.Errorf("%s に gkill の項を足すと TOML として読めなくなるため書きません: %w", path, err)
+		return fmt.Errorf(cli_lang.Text("%s に gkill の項を足すと TOML として読めなくなるため書きません: %w", "%s would not be readable as TOML after adding the gkill entry, so it is not written: %w"), path, err)
 	}
 	return writeConfigFileSafely(path, []byte(output), hadBOM)
 }

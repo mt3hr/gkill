@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	"io"
 	"log/slog"
 	"net"
@@ -39,7 +40,7 @@ var MigrateCmd = &cobra.Command{
 		if err != nil {
 			// main の gkill_log.Fatal はログファイルにしか書かない（--log none なら何も残らない）。
 			// 「サーバを止めて」「バックアップはここ」は打った人が読む必要があるので、stderr にも出す
-			fmt.Fprintf(os.Stderr, "migrate に失敗しました: %v\n", err)
+			fmt.Fprintf(os.Stderr, cli_lang.Text("migrate に失敗しました: %v\n", "migrate failed: %v\n"), err)
 		}
 		return err
 	},
@@ -91,7 +92,7 @@ func StartupFailureMessage(err error) string {
 	if errors.Is(err, migration.ErrMigrationPending) || errors.Is(err, migration.ErrDowngrade) || errors.Is(err, sqlite3impl.ErrMigrationRequired) {
 		return migration.RefusalMessage(err, AppName, filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir)))
 	}
-	return fmt.Sprintf("gkill を起動できません: %v", err)
+	return fmt.Sprintf(cli_lang.Text("gkill を起動できません: %v", "cannot start gkill: %v"), err)
 }
 
 // runMigrate は migrate の本体。出力は out へ書き、失敗は error で返す（main が exit 1 にする）。
@@ -109,10 +110,10 @@ func runMigrate(ctx context.Context, opts migrateRunOptions, out io.Writer) erro
 	if !opts.DryRun && !status.Fresh && !status.UpToDate() && !status.Downgrade() && opts.ServerRunning != nil {
 		running, address, err := opts.ServerRunning(ctx, opts.ConfigDir)
 		if err != nil {
-			return fmt.Errorf("サーバが動いているかを確かめられなかったので、移行しません: %w", err)
+			return fmt.Errorf(cli_lang.Text("サーバが動いているかを確かめられなかったので、移行しません: %w", "could not check whether the server is running, so nothing is migrated: %w"), err)
 		}
 		if running {
-			return fmt.Errorf("サーバが動いています（%s）。サーバを止めてから migrate を実行してください", address)
+			return fmt.Errorf(cli_lang.Text("サーバが動いています（%s）。サーバを止めてから migrate を実行してください", "the server is running (%s). Stop the server, then run migrate"), address)
 		}
 	}
 

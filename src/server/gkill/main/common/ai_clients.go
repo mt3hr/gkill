@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	"io"
 	"net"
 	"net/url"
@@ -96,7 +97,7 @@ var aiClientsDetectCmd = &cobra.Command{
 		manager := newAIClientsManagerFromOptions(os.Stdout)
 		statuses, err := manager.Detect(aiClientsName)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "ai_clients detect に失敗しました: %v\n", err)
+			fmt.Fprintf(os.Stderr, cli_lang.Text("ai_clients detect に失敗しました: %v\n", "ai_clients detect failed: %v\n"), err)
 			return err
 		}
 		for _, status := range statuses {
@@ -115,7 +116,7 @@ var aiClientsAddCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		err := runAIClientsAdd(cmd.Context())
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "ai_clients add に失敗しました: %v\n", err)
+			fmt.Fprintf(os.Stderr, cli_lang.Text("ai_clients add に失敗しました: %v\n", "ai_clients add failed: %v\n"), err)
 		}
 		return err
 	},
@@ -129,7 +130,7 @@ var aiClientsRemoveCmd = &cobra.Command{
 	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		if aiClientsManaged == cmd.Flags().Changed("clients") {
-			return errors.New("--clients か --managed のどちらか一方を指定してください")
+			return errors.New(cli_lang.Text("--clients か --managed のどちらか一方を指定してください", "specify either --clients or --managed"))
 		}
 		manager := newAIClientsManagerFromOptions(os.Stdout)
 		var clients []string
@@ -144,7 +145,7 @@ var aiClientsRemoveCmd = &cobra.Command{
 		}
 		err := manager.Remove(cmd.Context(), clients, aiClientsName)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "ai_clients remove に失敗しました: %v\n", err)
+			fmt.Fprintf(os.Stderr, cli_lang.Text("ai_clients remove に失敗しました: %v\n", "ai_clients remove failed: %v\n"), err)
 		}
 		return err
 	},
@@ -169,14 +170,14 @@ func runAIClientsAdd(ctx context.Context) error {
 		return err
 	}
 	if len(clients) == 0 {
-		fmt.Fprintln(os.Stdout, "登録できる AI アプリが見つかりませんでした。")
+		fmt.Fprintln(os.Stdout, cli_lang.Text("登録できる AI アプリが見つかりませんでした。", "No AI apps to register were found."))
 		return nil
 	}
 	configDir := filepath.Clean(os.ExpandEnv(gkill_options.ConfigDir))
 	endpoint, err := resolveLocalServerEndpointReadOnly(ctx, configDir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("%s がありません。gkill を一度起動してから、もう一度実行してください", filepath.Join(configDir, "server_config.db"))
+			return fmt.Errorf(cli_lang.Text("%s がありません。gkill を一度起動してから、もう一度実行してください", "%s does not exist. Start gkill once, then run this again"), filepath.Join(configDir, "server_config.db"))
 		}
 		return err
 	}
@@ -206,10 +207,10 @@ func aiClientEntryForThisGkill(name string, kind string, endpoint *LocalServerEn
 // buildAIClientEntry は項の中身を決める。接続先は既定（127.0.0.1:9999 の http）と違うときだけ環境変数で渡す。
 func buildAIClientEntry(name string, kind string, exe string, homeDir string, endpoint *LocalServerEndpoint) (aiClientEntry, error) {
 	if mcp.StartSpecFor(kind).Kind == "" {
-		return aiClientEntry{}, fmt.Errorf("--kind は read / write / readwrite のどれかです（%q）", kind)
+		return aiClientEntry{}, fmt.Errorf(cli_lang.Text("--kind は read / write / readwrite のどれかです（%q）", "--kind must be read, write or readwrite (%q)"), kind)
 	}
 	if strings.TrimSpace(name) == "" {
-		return aiClientEntry{}, errors.New("--name が空です")
+		return aiClientEntry{}, errors.New(cli_lang.Text("--name が空です", "--name is empty"))
 	}
 	entry := aiClientEntry{
 		Name:    name,
@@ -461,7 +462,7 @@ var aiClientDefs = map[string]aiClientDef{
 	},
 	aiClientCodex: {
 		ID:    aiClientCodex,
-		Label: "ChatGPT・Codex",
+		Label: "ChatGPT/Codex",
 		Installed: func(env aiClientsEnv) bool {
 			// ChatGPT デスクトップ・Codex アプリ（Store）・Codex CLI のどれか
 			return hasPackage(env, "OpenAI.ChatGPT", "OpenAI.Codex_") || lookPathOK(env, "codex") || dirExists(codexHome(env))
@@ -512,10 +513,10 @@ func readAIClientsRecord(path string) (*aiClientsRecord, error) {
 		return record, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s を読めません: %w", path, err)
+		return nil, fmt.Errorf(cli_lang.Text("%s を読めません: %w", "cannot read %s: %w"), path, err)
 	}
 	if err := json.Unmarshal(content, record); err != nil {
-		return nil, fmt.Errorf("%s が読めません: %w", path, err)
+		return nil, fmt.Errorf(cli_lang.Text("%s が読めません: %w", "cannot read %s: %w"), path, err)
 	}
 	return record, nil
 }
@@ -526,15 +527,15 @@ func writeAIClientsRecord(path string, record *aiClientsRecord) error {
 		return fmt.Errorf("error at encode %s: %w", path, err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("%s を作れません: %w", filepath.Dir(path), err)
+		return fmt.Errorf(cli_lang.Text("%s を作れません: %w", "cannot create %s: %w"), filepath.Dir(path), err)
 	}
 	temp := path + ".tmp"
 	if err := os.WriteFile(temp, append(content, '\n'), 0o600); err != nil {
-		return fmt.Errorf("%s を書けません: %w", temp, err)
+		return fmt.Errorf(cli_lang.Text("%s を書けません: %w", "cannot write %s: %w"), temp, err)
 	}
 	if err := os.Rename(temp, path); err != nil {
 		_ = os.Remove(temp)
-		return fmt.Errorf("%s を差し替えられません: %w", path, err)
+		return fmt.Errorf(cli_lang.Text("%s を差し替えられません: %w", "cannot replace %s: %w"), path, err)
 	}
 	return nil
 }
@@ -636,7 +637,7 @@ func (m *aiClientsManager) parseClients(list string) ([]string, error) {
 				clients = append(clients, item)
 			}
 		default:
-			return nil, fmt.Errorf("知らない AI アプリです: %q（%s・%s のどれか）", item, strings.Join(aiClientIDs, ","), aiClientsDetected)
+			return nil, fmt.Errorf(cli_lang.Text("知らない AI アプリです: %q（%s・%s のどれか）", "unknown AI app: %q (one of %s, %s)"), item, strings.Join(aiClientIDs, ","), aiClientsDetected)
 		}
 	}
 	return clients, nil
@@ -693,7 +694,7 @@ func (m *aiClientsManager) writeAIClientTarget(ctx context.Context, target aiCli
 	if target.ClaudeCLI != "" {
 		if exists {
 			if output, err := m.Env.Run(ctx, target.ClaudeCLI, "mcp", "remove", name, "--scope", "user"); err != nil {
-				return fmt.Errorf("claude mcp remove に失敗しました: %w: %s", err, strings.TrimSpace(string(output)))
+				return fmt.Errorf(cli_lang.Text("claude mcp remove に失敗しました: %w: %s", "claude mcp remove failed: %w: %s"), err, strings.TrimSpace(string(output)))
 			}
 		}
 		if entry == nil {
@@ -707,7 +708,7 @@ func (m *aiClientsManager) writeAIClientTarget(ctx context.Context, target aiCli
 		args = append(args, "--", entry.Command)
 		args = append(args, entry.Args...)
 		if output, err := m.Env.Run(ctx, target.ClaudeCLI, args...); err != nil {
-			return fmt.Errorf("claude mcp add に失敗しました: %w: %s", err, strings.TrimSpace(string(output)))
+			return fmt.Errorf(cli_lang.Text("claude mcp add に失敗しました: %w: %s", "claude mcp add failed: %w: %s"), err, strings.TrimSpace(string(output)))
 		}
 		return nil
 	}
@@ -799,11 +800,11 @@ func (m *aiClientsManager) Add(ctx context.Context, clients []string, entry aiCl
 
 func (m *aiClientsManager) addToClient(ctx context.Context, def aiClientDef, record *aiClientsRecord, entry aiClientEntry, desiredHash string) error {
 	if !def.Installed(m.Env) {
-		return errors.New("見つかりません（インストールされていません）")
+		return errors.New(cli_lang.Text("見つかりません（インストールされていません）", "not found (not installed)"))
 	}
 	targets := def.Targets(m.Env)
 	if len(targets) == 0 {
-		return errors.New("設定ファイルの場所が分かりません")
+		return errors.New(cli_lang.Text("設定ファイルの場所が分かりません", "the location of the config file is unknown"))
 	}
 	// 先に全部読んで、書けるかを決める（途中まで書いて止まらないように）
 	states := make([]aiClientTargetState, len(targets))
@@ -822,16 +823,16 @@ func (m *aiClientsManager) addToClient(ctx context.Context, def aiClientDef, rec
 		case recorded != nil && recorded.Hash == state.Hash && state.Removable:
 			needWrite = true
 		default:
-			return fmt.Errorf("%s には既に %s という項があります。gkill が書いたものではないので書き換えません（名前を変えるか、その項を消してからもう一度）", target.File, entry.Name)
+			return fmt.Errorf(cli_lang.Text("%s には既に %s という項があります。gkill が書いたものではないので書き換えません（名前を変えるか、その項を消してからもう一度）", "%s already has an entry named %s that gkill did not write, so it is left as is (use another name, or remove that entry and try again)"), target.File, entry.Name)
 		}
 	}
 	if needWrite && def.Running != nil {
 		running, err := def.Running(m.Env)
 		if err != nil {
-			return fmt.Errorf("起動しているかを確かめられません: %w", err)
+			return fmt.Errorf(cli_lang.Text("起動しているかを確かめられません: %w", "cannot check whether it is running: %w"), err)
 		}
 		if running {
-			return fmt.Errorf("%s が起動しています。終了してから、もう一度実行してください（起動中は設定ファイルを書き戻されます）", def.Label)
+			return fmt.Errorf(cli_lang.Text("%s が起動しています。終了してから、もう一度実行してください（起動中は設定ファイルを書き戻されます）", "%s is running. Quit it, then run this again (while it is running, it writes its config file back)"), def.Label)
 		}
 	}
 	for index, target := range targets {
@@ -840,7 +841,7 @@ func (m *aiClientsManager) addToClient(ctx context.Context, def aiClientDef, rec
 			if state.Removable {
 				record.upsert(def.ID, entry.Name, target.File, state.Hash)
 			}
-			fmt.Fprintf(m.Out, "%s: 登録済みです（%s）\n", def.Label, target.File)
+			fmt.Fprintf(m.Out, cli_lang.Text("%s: 登録済みです（%s）\n", "%s: already registered (%s)\n"), def.Label, target.File)
 			continue
 		}
 		if err := m.writeAIClientTarget(ctx, target, entry.Name, &entry, state.Entry != nil); err != nil {
@@ -848,13 +849,13 @@ func (m *aiClientsManager) addToClient(ctx context.Context, def aiClientDef, rec
 		}
 		written, err := readAIClientTarget(target, entry.Name)
 		if err != nil {
-			return fmt.Errorf("書いた後に読み直せません: %w", err)
+			return fmt.Errorf(cli_lang.Text("書いた後に読み直せません: %w", "cannot read it again after writing: %w"), err)
 		}
 		if written.Entry == nil || written.Hash != desiredHash {
-			return fmt.Errorf("書いた後に読み直すと、%s の %s が書いた内容と違います", target.File, entry.Name)
+			return fmt.Errorf(cli_lang.Text("書いた後に読み直すと、%s の %s が書いた内容と違います", "after writing, %s has %s different from what was written"), target.File, entry.Name)
 		}
 		record.upsert(def.ID, entry.Name, target.File, written.Hash)
-		fmt.Fprintf(m.Out, "%s: 登録しました（%s）\n", def.Label, target.File)
+		fmt.Fprintf(m.Out, cli_lang.Text("%s: 登録しました（%s）\n", "%s: registered (%s)\n"), def.Label, target.File)
 	}
 	return nil
 }
@@ -904,13 +905,15 @@ func (m *aiClientsManager) removeFromClient(ctx context.Context, def aiClientDef
 		case state.Entry == nil:
 			record.drop(def.ID, name, target.File)
 		case recorded == nil:
-			fmt.Fprintf(m.Out, "%s: %s の %s は gkill が書いたものではないので残します\n", def.Label, target.File, name)
+			fmt.Fprintf(m.Out, cli_lang.Text("%s: %s の %s は gkill が書いたものではないので残します\n", "%s: in %s, %s was not written by gkill, so it is kept\n"), def.Label, target.File, name)
 		case recorded.Hash != state.Hash || !state.Removable:
-			fmt.Fprintf(m.Out, "%s: %s の %s は書き換えられているので残します\n", def.Label, target.File, name)
+			fmt.Fprintf(m.Out, cli_lang.Text("%s: %s の %s は書き換えられているので残します\n", "%s: in %s, %s has been changed, so it is kept\n"), def.Label, target.File, name)
 			record.drop(def.ID, name, target.File)
 		default:
 			if def.ID == aiClientClaudeCode && target.ClaudeCLI == "" {
-				return errors.New("claude コマンドが見つからないので消せません（Claude Code で `claude mcp remove " + name + " --scope user` を実行してください）")
+				return errors.New(cli_lang.Text(
+					"claude コマンドが見つからないので消せません（Claude Code で `claude mcp remove "+name+" --scope user` を実行してください）",
+					"cannot remove it because the claude command is not found (run `claude mcp remove "+name+" --scope user` in Claude Code)"))
 			}
 			removals = append(removals, target)
 		}
@@ -921,10 +924,10 @@ func (m *aiClientsManager) removeFromClient(ctx context.Context, def aiClientDef
 	if def.Running != nil {
 		running, err := def.Running(m.Env)
 		if err != nil {
-			return fmt.Errorf("起動しているかを確かめられません: %w", err)
+			return fmt.Errorf(cli_lang.Text("起動しているかを確かめられません: %w", "cannot check whether it is running: %w"), err)
 		}
 		if running {
-			return fmt.Errorf("%s が起動しています。終了してから、もう一度実行してください（起動中は設定ファイルを書き戻されます）", def.Label)
+			return fmt.Errorf(cli_lang.Text("%s が起動しています。終了してから、もう一度実行してください（起動中は設定ファイルを書き戻されます）", "%s is running. Quit it, then run this again (while it is running, it writes its config file back)"), def.Label)
 		}
 	}
 	for _, target := range removals {
@@ -933,13 +936,13 @@ func (m *aiClientsManager) removeFromClient(ctx context.Context, def aiClientDef
 		}
 		after, err := readAIClientTarget(target, name)
 		if err != nil {
-			return fmt.Errorf("消した後に読み直せません: %w", err)
+			return fmt.Errorf(cli_lang.Text("消した後に読み直せません: %w", "cannot read it again after removing: %w"), err)
 		}
 		if after.Entry != nil {
-			return fmt.Errorf("消した後も %s に %s が残っています", target.File, name)
+			return fmt.Errorf(cli_lang.Text("消した後も %s に %s が残っています", "after removing, %s still has %s"), target.File, name)
 		}
 		record.drop(def.ID, name, target.File)
-		fmt.Fprintf(m.Out, "%s: 登録を外しました（%s）\n", def.Label, target.File)
+		fmt.Fprintf(m.Out, cli_lang.Text("%s: 登録を外しました（%s）\n", "%s: unregistered (%s)\n"), def.Label, target.File)
 	}
 	return nil
 }

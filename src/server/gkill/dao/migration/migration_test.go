@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/share_kyou_info"
@@ -400,5 +401,53 @@ func TestInspectOnSchema110HomeNeedsOnlyStep0002(t *testing.T) {
 	}
 	if accountNeedsMigration(t, configDir) {
 		t.Error("移行のあとも account.db が古い")
+	}
+}
+
+// TestMain は表示言語を日本語に固定する。文言を比べるテストが、テストを回す PC の表示言語で変わらないように（cli_lang）。
+func TestMain(m *testing.M) {
+	restore := cli_lang.SetJapaneseForTest(true)
+	code := m.Run()
+	restore()
+	os.Exit(code)
+}
+
+// 手順の説明は英語も持つ。日本語でない Windows の黒い窓（サンプルデータの LAUNCH）やインストーラーに出るため。
+func TestStepsHaveEnglishDescription(t *testing.T) {
+	for _, step := range steps {
+		if step.DescriptionEn == "" {
+			t.Errorf("手順 %d→%d に DescriptionEn が無い", step.From, step.To)
+		}
+		for _, r := range step.DescriptionEn {
+			if r > 0x7f {
+				t.Errorf("手順 %d→%d の DescriptionEn に ASCII でない文字がある: %q", step.From, step.To, step.DescriptionEn)
+				break
+			}
+		}
+	}
+}
+
+// 表示言語が日本語でなければ、移行の案内も起動を拒否する文も英語で出る。
+func TestMigrateMessagesFollowUILanguage(t *testing.T) {
+	restore := cli_lang.SetJapaneseForTest(false)
+	defer restore()
+
+	configDir := newHomeWithServerConfig(t)
+	putCurrentConfigDBs(t, configDir)
+	backupRoot := filepath.Join(t.TempDir(), "backups")
+	if err := Migrate(context.Background(), Options{ConfigDir: configDir, BackupRootDir: backupRoot, Now: testNow}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("Migrate failed: %v", err)
+	}
+	out := &bytes.Buffer{}
+	if err := Migrate(context.Background(), Options{ConfigDir: configDir, BackupRootDir: backupRoot, Now: testNow}, out); err != nil {
+		t.Fatalf("Migrate failed: %v", err)
+	}
+	if want := "The data is up to date (data version " + strconv.Itoa(CurrentDataVersion) + ").\n"; out.String() != want {
+		t.Errorf("out = %q, want %q", out.String(), want)
+	}
+
+	message := RefusalMessage(ErrMigrationPending, "gkill_server", "home")
+	if !strings.HasPrefix(message, "cannot start gkill: migration is pending\n") {
+		t.Errorf("拒否の文が英語でない: %s", message)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	toml "github.com/pelletier/go-toml/v2"
 )
 
@@ -265,6 +266,33 @@ func TestAIClientsClaudeDesktopRefusesWhileRunning(t *testing.T) {
 	statuses, _ := h.manager.Detect("gkill")
 	if !statuses[0].Running {
 		t.Errorf("detect が起動中を出さない: %+v", statuses[0])
+	}
+}
+
+// 表示言語が日本語でなければ、登録・解除の結果と断る理由は英語で出る（サンプルデータのバッチとインストーラーに出るため）。
+func TestAIClientsMessagesFollowUILanguage(t *testing.T) {
+	restore := cli_lang.SetJapaneseForTest(false)
+	defer restore()
+	h := newAIClientsTestHarness(t)
+	configPath := filepath.Join(h.mkdir(h.appData, "Claude"), "claude_desktop_config.json")
+	h.write(configPath, "{}\n")
+
+	h.running = true
+	err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, testAIClientEntry("gkill", "read"))
+	if err == nil || !strings.Contains(err.Error(), "Claude Desktop is running. Quit it, then run this again") {
+		t.Fatalf("err = %v", err)
+	}
+
+	h.running = false
+	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, testAIClientEntry("gkill", "read")); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.manager.Remove(context.Background(), []string{aiClientClaudeDesktop}, "gkill"); err != nil {
+		t.Fatal(err)
+	}
+	want := "Claude Desktop: registered (" + configPath + ")\nClaude Desktop: unregistered (" + configPath + ")\n"
+	if h.out.String() != want {
+		t.Errorf("out = %q, want %q", h.out.String(), want)
 	}
 }
 

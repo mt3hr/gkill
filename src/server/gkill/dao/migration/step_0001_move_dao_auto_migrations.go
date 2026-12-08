@@ -20,10 +20,11 @@ import (
 //
 // どちらも既に移行済みのホーム（版管理が入る前の gkill で一度でも開いたもの）では、やることが無い。
 var stepMoveDAOAutoMigrations = Step{
-	From:        0,
-	To:          1,
-	Description: "アカウント（パスワードの保存方式）と共有設定（検索条件の JSON）を現行の形にする",
-	ConfigDBs:   []string{"account.db", "share_kyou_info.db"},
+	From:          0,
+	To:            1,
+	Description:   "アカウント（パスワードの保存方式）と共有設定（検索条件の JSON）を現行の形にする",
+	DescriptionEn: "Bring accounts (how passwords are stored) and share settings (search condition JSON) to the current form",
+	ConfigDBs:     []string{"account.db", "share_kyou_info.db"},
 	Needed: func(ctx context.Context, configDir string) (bool, error) {
 		accountNeeded, err := checkConfigDB(ctx, filepath.Join(configDir, "account.db"), account.Account100To110Needed)
 		if err != nil || accountNeeded {

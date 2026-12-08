@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	"io"
 	"os"
 	"path/filepath"
@@ -38,16 +39,19 @@ const dataVersionKey = "DATA_VERSION"
 const ServerConfigDBName = "server_config.db"
 
 // ErrDowngrade は、記録されたデータの版がこのバイナリより新しいことを表す。
-var ErrDowngrade = errors.New("データの版がこの gkill より新しい（新しい版の gkill で移行したデータを古い gkill で開こうとしている）")
+var ErrDowngrade = cli_lang.Error("データの版がこの gkill より新しい（新しい版の gkill で移行したデータを古い gkill で開こうとしている）", "the data version is newer than this gkill (data migrated by a newer gkill is being opened with an older gkill)")
 
 // ErrMigrationPending は、やることのある移行手順が残っていることを表す。
-var ErrMigrationPending = errors.New("移行が済んでいない")
+var ErrMigrationPending = cli_lang.Error("移行が済んでいない", "migration is pending")
 
 // Step は移行手順の1段。From の版のデータを To の版にする。
 type Step struct {
 	From        int
 	To          int
 	Description string
+
+	// DescriptionEn は Description の英語。表示言語が日本語でない利用者に出す（cli_lang。TestStepsHaveEnglishDescription が固定する）
+	DescriptionEn string
 
 	// ConfigDBs は手順が触る設定 DB のファイル名（configs/ からの相対）。移行の前にバックアップする
 	ConfigDBs []string
@@ -57,6 +61,11 @@ type Step struct {
 
 	// Run は手順を走らせる。冪等にすること（途中で失敗した移行をもう一度走らせるため）
 	Run func(ctx context.Context, configDir string) error
+}
+
+// description は利用者の表示言語に合わせた手順の説明を返す。
+func (s Step) description() string {
+	return cli_lang.Text(s.Description, s.DescriptionEn)
 }
 
 // steps は登録済みの手順。From の昇順に並べ、版を飛ばさないこと（TestStepsAreContiguous が固定する）。
@@ -142,7 +151,7 @@ func CheckBeforeStart(ctx context.Context, configDir string) (fresh bool, err er
 		return true, nil
 	}
 	if status.Downgrade() {
-		return false, fmt.Errorf("データの版 %d、この gkill のデータの版 %d: %w", *status.RecordedVersion, CurrentDataVersion, ErrDowngrade)
+		return false, fmt.Errorf(cli_lang.Text("データの版 %d、この gkill のデータの版 %d: %w", "data version %d, data version of this gkill %d: %w"), *status.RecordedVersion, CurrentDataVersion, ErrDowngrade)
 	}
 	if len(status.Pending) != 0 {
 		return false, fmt.Errorf("%s: %w", describeSteps(status.Pending), ErrMigrationPending)
@@ -155,11 +164,11 @@ func RefusalMessage(err error, appName string, gkillHomeDir string) string {
 	command := fmt.Sprintf("%s --gkill_home_dir %q migrate", appName, gkillHomeDir)
 	switch {
 	case errors.Is(err, ErrDowngrade):
-		return fmt.Sprintf("gkill を起動できません: %v\n新しい版の gkill を使ってください（このデータは新しい版で移行済みです）。", err)
+		return fmt.Sprintf(cli_lang.Text("gkill を起動できません: %v\n新しい版の gkill を使ってください（このデータは新しい版で移行済みです）。", "cannot start gkill: %v\nUse a newer gkill (this data has been migrated by a newer version)."), err)
 	case errors.Is(err, ErrMigrationPending), errors.Is(err, sqlite3impl.ErrMigrationRequired):
-		return fmt.Sprintf("gkill を起動できません: %v\nサーバを止めた状態で、次を実行してからもう一度起動してください（先にバックアップを取ります）:\n  %s", err, command)
+		return fmt.Sprintf(cli_lang.Text("gkill を起動できません: %v\nサーバを止めた状態で、次を実行してからもう一度起動してください（先にバックアップを取ります）:\n  %s", "cannot start gkill: %v\nWith the server stopped, run the following, then start it again (a backup is taken first):\n  %s"), err, command)
 	default:
-		return fmt.Sprintf("gkill を起動できません（データの版の確認に失敗）: %v", err)
+		return fmt.Sprintf(cli_lang.Text("gkill を起動できません（データの版の確認に失敗）: %v", "cannot start gkill (failed to check the data version): %v"), err)
 	}
 }
 
@@ -195,56 +204,56 @@ func migrate(ctx context.Context, opts Options, registered []Step, out io.Writer
 		return err
 	}
 	if status.Fresh {
-		fmt.Fprintln(out, "新しいホームなので、移行することはありません。")
+		fmt.Fprintln(out, cli_lang.Text("新しいホームなので、移行することはありません。", "This is a new home, so there is nothing to migrate."))
 		return nil
 	}
 	if status.Downgrade() {
-		return fmt.Errorf("データの版 %d、この gkill のデータの版 %d: %w", *status.RecordedVersion, CurrentDataVersion, ErrDowngrade)
+		return fmt.Errorf(cli_lang.Text("データの版 %d、この gkill のデータの版 %d: %w", "data version %d, data version of this gkill %d: %w"), *status.RecordedVersion, CurrentDataVersion, ErrDowngrade)
 	}
 	if status.UpToDate() {
-		fmt.Fprintf(out, "データは最新です（データの版 %d）。\n", CurrentDataVersion)
+		fmt.Fprintf(out, cli_lang.Text("データは最新です（データの版 %d）。\n", "The data is up to date (data version %d).\n"), CurrentDataVersion)
 		return nil
 	}
 
 	if len(status.Pending) == 0 {
 		// やることは無いが、版の記録が無い（版管理が入る前に作られて、既に移行済みのホーム）
 		if opts.DryRun {
-			fmt.Fprintf(out, "移行することはありません。データの版 %d を記録します（--dry_run なので書きません）。\n", CurrentDataVersion)
+			fmt.Fprintf(out, cli_lang.Text("移行することはありません。データの版 %d を記録します（--dry_run なので書きません）。\n", "Nothing to migrate. Data version %d will be recorded (not written because of --dry_run).\n"), CurrentDataVersion)
 			return nil
 		}
 		if err := writeDataVersion(ctx, filepath.Join(opts.ConfigDir, ServerConfigDBName), CurrentDataVersion); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "移行することはありません。データの版 %d を記録しました。\n", CurrentDataVersion)
+		fmt.Fprintf(out, cli_lang.Text("移行することはありません。データの版 %d を記録しました。\n", "Nothing to migrate. Recorded data version %d.\n"), CurrentDataVersion)
 		return nil
 	}
 
-	fmt.Fprintln(out, "移行する手順:")
+	fmt.Fprintln(out, cli_lang.Text("移行する手順:", "Migration steps:"))
 	for _, step := range status.Pending {
-		fmt.Fprintf(out, "  %d → %d: %s\n", step.From, step.To, step.Description)
+		fmt.Fprintf(out, "  %d → %d: %s\n", step.From, step.To, step.description())
 	}
 	if opts.DryRun {
-		fmt.Fprintln(out, "--dry_run なので、何も書きません。")
+		fmt.Fprintln(out, cli_lang.Text("--dry_run なので、何も書きません。", "Nothing is written because of --dry_run."))
 		return nil
 	}
 
 	backupDir, err := backupConfigDBs(ctx, opts, status)
 	if err != nil {
-		return fmt.Errorf("バックアップに失敗したので移行しません: %w", err)
+		return fmt.Errorf(cli_lang.Text("バックアップに失敗したので移行しません: %w", "the backup failed, so nothing is migrated: %w"), err)
 	}
-	fmt.Fprintf(out, "バックアップ: %s\n", backupDir)
+	fmt.Fprintf(out, cli_lang.Text("バックアップ: %s\n", "Backup: %s\n"), backupDir)
 
 	for _, step := range status.Pending {
 		if err := step.Run(ctx, opts.ConfigDir); err != nil {
-			return fmt.Errorf("移行の手順 %d → %d（%s）に失敗しました。バックアップは %s にあります: %w", step.From, step.To, step.Description, backupDir, err)
+			return fmt.Errorf(cli_lang.Text("移行の手順 %d → %d（%s）に失敗しました。バックアップは %s にあります: %w", "migration step %d → %d (%s) failed. The backup is in %s: %w"), step.From, step.To, step.description(), backupDir, err)
 		}
-		fmt.Fprintf(out, "済み: %d → %d: %s\n", step.From, step.To, step.Description)
+		fmt.Fprintf(out, cli_lang.Text("済み: %d → %d: %s\n", "Done: %d → %d: %s\n"), step.From, step.To, step.description())
 	}
 
 	if err := writeDataVersion(ctx, filepath.Join(opts.ConfigDir, ServerConfigDBName), CurrentDataVersion); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "移行が終わりました（データの版 %d）。\n", CurrentDataVersion)
+	fmt.Fprintf(out, cli_lang.Text("移行が終わりました（データの版 %d）。\n", "Migration finished (data version %d).\n"), CurrentDataVersion)
 	return nil
 }
 
@@ -308,7 +317,7 @@ func readDataVersion(ctx context.Context, serverConfigDBPath string) (*int, erro
 	}
 	version, err := strconv.Atoi(value)
 	if err != nil {
-		return nil, fmt.Errorf("データの版の記録が読めない（%q）: %w", value, err)
+		return nil, fmt.Errorf(cli_lang.Text("データの版の記録が読めない（%q）: %w", "cannot read the recorded data version (%q): %w"), value, err)
 	}
 	return &version, nil
 }
@@ -328,7 +337,7 @@ func describeSteps(pending []Step) string {
 		if i > 0 {
 			sb.WriteString(" / ")
 		}
-		fmt.Fprintf(&sb, "%d → %d: %s", step.From, step.To, step.Description)
+		fmt.Fprintf(&sb, "%d → %d: %s", step.From, step.To, step.description())
 	}
 	return sb.String()
 }

@@ -81,6 +81,8 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 
 **CLIサブコマンドは `RunE` + `SilenceUsage/SilenceErrors`**（指摘 M-8）。失敗で exit 1（main の `log.Fatal` が唯一のエラー出力）。ユーザごとのループは `errors.Join` で集約し、途中失敗でも成功分の結果（reset_password の URL 等）はその場で即出力してから続行する（`os.Exit` を足すと defer のセッション後始末が飛ぶので RunE 経由で返す）。**互換注意**: リポジトリ外の運用スクリプト（同期・配置）が update_cache の失敗を初めて exit code で観測する。`add_tag` は長時間実行向けに `issueLocalSession` の `refresh` でセッション期限を延長する（ルールごとの収集前と、付与の500件ごと。TTL は5分）。ルールの書式誤りは RunE のエラーに加えて stderr にも出す——`log.Fatal` はログファイルにしか書かず、端末には usage と exit 1 しか見えないため。
 
+**利用者が端末で読む文言は `cli_lang.Text(ja, en)` で日英の両方を書く**（`gkill/cli_lang`。いま対応しているのは `ai_clients`・`migrate` とデータ移行の表示。サンプルデータのバッチやインストーラーの窓に出るため）。OS の表示言語が日本語なら日本語、それ以外は英語。番兵エラーは `cli_lang.Error(ja, en)`（`errors.Is` で比べられる）、移行の手順は `Step.DescriptionEn` も書く（テストが空と非 ASCII を落とす）。文言を使うパッケージのテストは `TestMain` で `cli_lang.SetJapaneseForTest(true)` を呼んで日本語に固定する（テストを回す PC の言語で結果が変わらないように）。cobra の `Short` とフラグの説明、ログ（slog）は日本語のまま。画面の i18n（`src/locales/` の7言語）は使わない —— CLI の文言は `%w` やパスを含み画面と共有せず、クライアントの束にも載ってしまうため。
+
 **ログは統合ファイルとレベル別ファイルへ同時に出し、両方へ同じ回転設定を適用する。**
 既定は32 MiB・5世代で、現在のファイルを `.1`、古いものを `.2` 以降へ送る。
 Windows は開いたファイルを rename できないため、回転時の Close → rename → reopen の順序を変えないこと。

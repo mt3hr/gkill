@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 )
 
@@ -35,7 +36,11 @@ func TestMain(m *testing.M) {
 		runFakeBuildPlugin(mode)
 		return
 	}
-	os.Exit(m.Run())
+	// 文言を比べるテストが、テストを回す PC の表示言語で変わらないように日本語に固定する（cli_lang）
+	restore := cli_lang.SetJapaneseForTest(true)
+	code := m.Run()
+	restore()
+	os.Exit(code)
 }
 
 // runFakeBuildPlugin は偽プラグイン。--gkill-build-cache を受け取っていなければ、
