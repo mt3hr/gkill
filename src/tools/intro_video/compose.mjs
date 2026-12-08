@@ -10,6 +10,7 @@
 // 読み上げは場面ごとの音声を場面の開始時刻に置いた1本の WAV にしてから入れる（narration.mjs の placeNarration）。
 // 字幕の区切りの時刻も同じ読み上げの結果から決まる（区切りごとに音声を作っているので、声と字幕がずれない）。
 // `--join <動画>` は、合成済みのテイクを VIDEOS の順につないで build/video/out/<動画>/<lang>/ に同じ一式を作る。
+// つないだ動画には、YouTube の説明欄に貼るチャプターの時刻表 <動画>.<lang>.chapters.txt も作る（見出しは narration/chapters.<lang>.json）。
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -37,6 +38,41 @@ const CURSOR_SCALE = 1.5
 const CURSOR_SVG_SIZE = { width: 24, height: 34 }
 export const CURSOR_HOTSPOT = { x: Math.round(2 * CURSOR_SCALE), y: Math.round(2 * CURSOR_SCALE) }
 export const RING_SIZE = 64
+
+// YouTube のチャプターの約束（仕様値）: 最初は 0:00、3つ以上、どれも 10 秒以上。守らないと YouTube は黙ってチャプターを付けない
+export const CHAPTER_RULES = { minCount: 3, minMs: 10000 }
+
+// チャプターの時刻表を作る。titles（narration/chapters.<lang>.json）に見出しがある場面が、その場面の最初の字幕の時刻から始まる。
+// 最初のチャプターは 0:00 から。YouTube の約束を守れない区切りは、黙って捨てずに止める（説明文の長さで場面の尺が変わるため）
+export function chaptersFromCues(cues, titles, durationMs) {
+    const chapters = []
+    const seen = new Set()
+    for (const cue of cues) {
+        if (seen.has(cue.sceneId)) continue
+        seen.add(cue.sceneId)
+        if (!Object.hasOwn(titles, cue.sceneId)) continue
+        chapters.push({ sceneId: cue.sceneId, startMs: chapters.length === 0 ? 0 : Math.floor(cue.startMs / 1000) * 1000, title: titles[cue.sceneId] })
+    }
+    if (chapters.length < CHAPTER_RULES.minCount) throw new Error(`チャプターが ${chapters.length} つしかありません（YouTube は ${CHAPTER_RULES.minCount} つ以上要ります）`)
+    chapters.forEach((chapter, i) => {
+        const endMs = i + 1 < chapters.length ? chapters[i + 1].startMs : durationMs
+        if (endMs - chapter.startMs < CHAPTER_RULES.minMs) {
+            throw new Error(`チャプター「${chapter.title}」（${chapter.sceneId}）が ${((endMs - chapter.startMs) / 1000).toFixed(1)} 秒しかありません（YouTube は ${CHAPTER_RULES.minMs / 1000} 秒以上要ります）。前のチャプターへまとめてください`)
+        }
+    })
+    return chapters
+}
+
+// YouTube の説明欄に貼る形（「0:00 見出し」を1行ずつ。1時間を越えたら h:mm:ss）
+export function formatChapters(chapters) {
+    return chapters.map(({ startMs, title }) => {
+        const total = Math.floor(startMs / 1000)
+        const h = Math.floor(total / 3600)
+        const m = Math.floor((total % 3600) / 60)
+        const s = String(total % 60).padStart(2, '0')
+        return `${h > 0 ? `${h}:${String(m).padStart(2, '0')}` : m}:${s} ${title}`
+    }).join('\n') + '\n'
+}
 
 // 動画ごとのテイクの並び。VM の状態が違う場面は別のテイクに撮り、--join <動画> で合成済みのテイクを順につなぐ
 export const VIDEOS = {
@@ -285,6 +321,9 @@ async function joinTakes(options) {
     const { cues } = joinCues(parts)
     fs.writeFileSync(path.join(outDir, `${base}.srt`), toSrt(cues))
     const durationMs = probeDurationMs(plainOut)
+    const titles = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'narration', `chapters.${options.lang}.json`), 'utf8'))
+    const chapters = chaptersFromCues(cues, titles, durationMs)
+    fs.writeFileSync(path.join(outDir, `${base}.chapters.txt`), formatChapters(chapters))
     const browser = await chromium.launch()
     try {
         await writeContactSheet(browser, { subbedOut, durationMs, workDir, file: path.join(outDir, 'contact_sheet.png'), title: base })

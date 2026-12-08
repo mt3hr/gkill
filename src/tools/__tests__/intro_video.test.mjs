@@ -1,5 +1,8 @@
 // 導入動画の撮影パイプライン（src/tools/intro_video/）の純粋関数のテスト。
 // VM・VBoxManage・入力係は使わない（それらは段ごとに実機で確かめる）。
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import {
     AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, createVmCommands, customizeUnattendedTemplate,
@@ -13,7 +16,9 @@ import { parseArgs } from '../intro_video/create_vm.mjs'
 import { parseCaptureArgs } from '../intro_video/capture_vm.mjs'
 import { OFFSCREEN, cursorCommands, cursorPositionAt, movesOf } from '../intro_video/cursor.mjs'
 import { escapeAss, formatAssTime, formatSrtTime, splitNarration, toAss, toBadgeAss, toSrt } from '../intro_video/subtitles.mjs'
-import { VIDEOS, composeFfmpegArgs, concatList, contactSheetTimes, fastSetptsExpr, joinCues, parseComposeArgs } from '../intro_video/compose.mjs'
+import {
+    CHAPTER_RULES, VIDEOS, chaptersFromCues, composeFfmpegArgs, concatList, contactSheetTimes, fastSetptsExpr, formatChapters, joinCues, parseComposeArgs,
+} from '../intro_video/compose.mjs'
 import { encodeWav, joinWithGaps, normalizePeak, parseWav, placeClips, wavDurationMs } from '../intro_video/wav.mjs'
 import {
     CUE_GAP_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, VOICES,
@@ -22,6 +27,8 @@ import {
 import { parseTtsArgs } from '../intro_video/tts.mjs'
 import { stampNarrationDigests, withNarrationHolds } from '../intro_video/capture_vm.mjs'
 import { HYPERVISOR_SWITCHES, afterMessage, beforeMessage, createHypervisorNotice, parseHostState } from '../intro_video/host_hypervisor.mjs'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 describe('ホストのハイパーバイザーの知らせ', () => {
     test('状態の読み取り: レジストリの値が無ければ null、数は数にする', () => {
@@ -774,6 +781,42 @@ describe('compose', () => {
         // テイクの名前が動画の名前と同じだと、テイクの合成とつないだ結果が同じフォルダ（build/video/out/<名前>/）に書かれる
         const takes = Object.values(VIDEOS).flat()
         expect(takes.filter((take) => Object.hasOwn(VIDEOS, take))).toEqual([])
+    })
+
+    test('チャプター: 見出しのある場面の最初の字幕から始まり、最初は 0:00、秒の端数は切り捨てる', () => {
+        // 時刻の値はテスト用の合成値
+        const cues = [
+            { sceneId: 'a', startMs: 900, endMs: 5000, text: 'つかみ' },
+            { sceneId: 'a', startMs: 5000, endMs: 9000, text: 'つかみ2' },
+            { sceneId: 'b', startMs: 12500, endMs: 20000, text: '本編' },
+            { sceneId: 'c', startMs: 25000, endMs: 30000, text: '続き（見出しなし）' },
+            { sceneId: 'd', startMs: 61700, endMs: 70000, text: '締め' },
+        ]
+        const chapters = chaptersFromCues(cues, { a: 'はじめに', b: '本編', d: '締め' }, 3_725_000)
+        expect(chapters.map((c) => [c.startMs, c.title])).toEqual([[0, 'はじめに'], [12000, '本編'], [61000, '締め']])
+        expect(formatChapters(chapters)).toBe('0:00 はじめに\n0:12 本編\n1:01 締め\n')
+        expect(formatChapters([{ startMs: 3_725_000, title: '長い' }])).toBe('1:02:05 長い\n')
+    })
+
+    test('チャプター: YouTube の約束（3つ以上・どれも 10 秒以上）を守れなければ止める', () => {
+        const cues = [{ sceneId: 'a', startMs: 0, endMs: 1, text: '' }, { sceneId: 'b', startMs: 15000, endMs: 1, text: '' }, { sceneId: 'c', startMs: 30000, endMs: 1, text: '' }]
+        expect(() => chaptersFromCues(cues, { a: 'A', b: 'B' }, 60000)).toThrow('3 つ以上')
+        expect(() => chaptersFromCues(cues, { a: 'A', b: 'B', c: 'C' }, 35000)).toThrow('「C」')
+        expect(chaptersFromCues(cues, { a: 'A', b: 'B', c: 'C' }, 40000)).toHaveLength(CHAPTER_RULES.minCount)
+    })
+
+    test('チャプターの見出し: ja / en で同じ場面に付き、どれも説明文のある場面で、各動画の最初の場面から始まる', () => {
+        const dir = path.join(__dirname, '..', 'intro_video', 'narration')
+        const read = (name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'))
+        const ja = read('chapters.ja.json')
+        const en = read('chapters.en.json')
+        expect(Object.keys(en)).toEqual(Object.keys(ja))
+        const narration = read('ja.json')
+        for (const sceneId of Object.keys(ja)) expect(Object.hasOwn(narration, sceneId), sceneId).toBe(true)
+        for (const video of Object.keys(VIDEOS)) {
+            const first = Object.keys(narration).find((id) => id.startsWith(`${video}_`))
+            expect(Object.hasOwn(ja, first), first).toBe(true)
+        }
     })
 
     test('concat に渡す並び: Windows のパスは / にし、引用符は concat の書式で逃がす', () => {

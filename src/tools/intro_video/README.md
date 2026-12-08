@@ -23,7 +23,7 @@ VM の中の ffmpeg で録画する。
 | `narration.mjs` | 声の選定（`VOICES`）・読みの辞書の置き換え・作り直しの鍵・場面を待つ長さ・音声と字幕の置き場所（純粋関数） |
 | `wav.mjs` | 16 ビット PCM の WAV の読み書き・間を挟んだ連結・無音の上への配置（純粋関数） |
 | `host_hypervisor.mjs` | ホストの Windows のハイパーバイザーの状態を読み、VM を動かすコマンドの前（動いていれば止め方を出して止める）と後（戻し方）に知らせる |
-| `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と読み上げの結果から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る。`--join <動画>` で合成済みのテイクを1本につなぐ |
+| `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と読み上げの結果から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る。`--join <動画>` で合成済みのテイクを1本につなぎ、YouTube のチャプターの時刻表（`<動画>.<lang>.chapters.txt`）も作る |
 | `subtitles.mjs` | 説明文を字幕の区切りに分け、SRT と焼き込み用の ASS に書く（純粋関数） |
 | `cursor.mjs` | マウスの記録から各コマのカーソルの位置とクリックの印を求め、ffmpeg の sendcmd の命令にする（純粋関数） |
 | `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`）と読みの辞書（`reading.ja.json` / `reading.en.json`） |
@@ -199,6 +199,9 @@ node src/tools/intro_video/compose.mjs --join v1 --lang ja
   テイクごとに合成してから `compose.mjs` の `VIDEOS` の順につなぎ、`build/video/out/<動画>/<lang>/` に置く
 - 1テイクだけの動画（2本目の `v2_tour`）も `VIDEOS` に載せて `--join` を通し、公開する一式の置き場所を `build/video/out/<動画>/<lang>/` にそろえる
   （テイクの名前は動画の名前と変える。同じだと、テイクの合成とつないだ結果が同じフォルダに書かれる）
+- つないだ動画には、YouTube の説明欄に貼るチャプターの時刻表 `<動画>.<lang>.chapters.txt` を作る。見出しは `narration/chapters.<lang>.json`
+  （場面の ID → 見出し）で、見出しのある場面の最初の字幕の時刻から始まる（最初は 0:00）。YouTube の約束（3つ以上・どれも 10 秒以上。
+  守らないと YouTube は黙ってチャプターを付けない）を守れないときは止まるので、短いチャプターは前の場面へまとめる
 - どのテイクも同じ設定で符号化しているので、作り直さずに ffmpeg の concat でつなぐ（`-c copy`）。字幕は各テイクの合成が残す
   `work/cues.json` を、前のテイクの実際の長さの分だけずらしてつなぐ
 

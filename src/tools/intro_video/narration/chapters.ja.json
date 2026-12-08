@@ -1,0 +1,19 @@
+{
+    "v1_hook": "はじめに",
+    "v1_download": "ダウンロード",
+    "v1_open_installer": "インストール",
+    "v1_first_open": "初めて開く・アプリとして入れる",
+    "v1_sample_data": "サンプルデータ",
+    "v2_hook": "はじめに",
+    "v2_switch": "ライフログビュー",
+    "v2_search": "打刻で絞り込む",
+    "v2_place": "場所で絞り込む",
+    "v2_period": "期間で絞り込む",
+    "v2_dnote": "集計",
+    "v2_calendar": "カレンダー",
+    "v2_map": "地図",
+    "v3_hook": "はじめに",
+    "v3_quit": "サンプルデータを AI につなぐ",
+    "v3_ask": "AI に聞く",
+    "v3_setup_open": "インストールした gkill をつなぐ"
+}

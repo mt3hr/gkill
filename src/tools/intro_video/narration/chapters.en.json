@@ -1,0 +1,19 @@
+{
+    "v1_hook": "Introduction",
+    "v1_download": "Download",
+    "v1_open_installer": "Install",
+    "v1_first_open": "First launch and installing as an app",
+    "v1_sample_data": "Sample data",
+    "v2_hook": "Introduction",
+    "v2_switch": "Life Log View",
+    "v2_search": "Filter by status",
+    "v2_place": "Filter by location",
+    "v2_period": "Filter by period",
+    "v2_dnote": "Aggregation",
+    "v2_calendar": "Calendar",
+    "v2_map": "Map",
+    "v3_hook": "Introduction",
+    "v3_quit": "Connect the sample data to AI",
+    "v3_ask": "Ask the AI",
+    "v3_setup_open": "Connect your installed gkill"
+}
