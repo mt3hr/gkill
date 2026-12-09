@@ -47,9 +47,18 @@ jobs:
       # サムネイル生成の外部ツール経路（ffmpeg / libvips の CLI）を CI でも実際に走らせる。
       # 無ければ該当テストは Skip で緑になり、外部ツールの引数や出力の扱いが壊れても
       # 一度も走らないまま通ってしまう（2026-09-22 まで ffmpeg 系は全部 Skip だった）。
+      # ランナーのイメージによっては apt の取得元に Ubuntu のアーカイブが入っておらず（Microsoft のリポジトリだけ）、
+      # ffmpeg も libvips-tools も「Unable to locate package」で入らない（ubuntu-26.04 の新しいイメージで起きた）。
+      # 入れられる版が無いときだけ、Ubuntu のアーカイブを足して読み直す。
       - name: Install ffmpeg and libvips (thumbnail backends)
         run: |
           sudo apt-get update
+          if ! apt-cache policy ffmpeg | grep -q 'Candidate: [0-9]'; then
+            codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+            printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: %s %s-updates %s-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              "$codename" "$codename" "$codename" | sudo tee /etc/apt/sources.list.d/gkill-ubuntu-archive.sources
+            sudo apt-get update
+          fi
           sudo apt-get install -y --no-install-recommends ffmpeg libvips-tools
           ffmpeg -version | head -1
           vips --version
