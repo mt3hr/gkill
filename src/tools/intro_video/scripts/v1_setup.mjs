@@ -55,7 +55,7 @@ const LABELS = {
         setupFinishPage: 'Completing the gkill Setup Wizard',
         setupFinish: 'Finish',
         edgeDownloadsOpenFile: 'Open file',
-        pwaInstallIcon: '^Install gkill app$',
+        pwaInstallIcon: 'Install gkill$',
         pwaInstallConfirm: '^Install$',
         pwaAllow: '^Allow$',
         extractAll: 'Extract All...',

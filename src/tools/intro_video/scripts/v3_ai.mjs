@@ -44,6 +44,25 @@ const LABELS = {
         setupFinishPage: '^gkill セットアップウィザードの完了',
         setupFinish: '完了(F)',
     },
+    // 英語版の VM（Windows・Inno Setup の英語の表示。Claude Desktop はアカウントの表示言語を English にして撮る）
+    en: {
+        claudeWindow: '^Claude$',
+        explorerWindow: 'gkill_sample_data - File Explorer$',
+        downloadsWindow: '^Downloads - File Explorer$',
+        connectItem: '^CONNECT_AI_SAMPLE_DATA',
+        consoleWindow: 'cmd\\.exe$',
+        startSearch: 'Claude',
+        question: 'On my August 2025 trip, when did I go to karaoke and how much did I spend?',
+        setupItem: '^gkill_setup_[0-9.]+$',
+        setupLanguageWindow: 'Select Setup Language',
+        setupLanguageOk: 'OK',
+        setupWindow: '^Setup - gkill [0-9.]+$',
+        setupNext: 'Next',
+        setupInstall: 'Install',
+        setupAiPage: '^AI connection \\(MCP\\)$',
+        setupFinishPage: '^Completing the gkill Setup Wizard',
+        setupFinish: 'Finish',
+    },
 }
 
 // Claude Desktop の窓の左上からの位置（仕様値。VM の画面の大きさ 1920x1080 で、claude_max の最大化した窓・左の一覧を閉じた状態で測った位置）
@@ -73,6 +92,27 @@ const CLAUDE_POINTS = {
         connectors: { x: 1000, y: 538 },
         firstConnector: { x: 1175, y: 544 },
     },
+    // 英語版（claude_max_en で測った位置）。最初の画面のあいさつが1行で、入力欄から下が日本語版より 47 上にある。
+    // メニュー・会話の中の位置は日本語版と同じ
+    en: {
+        menu: { x: 26, y: 21 },
+        menuFile: { x: 70, y: 47 },
+        menuQuit: { x: 164, y: 283 },
+        menuQuitInChat: { x: 164, y: 311 },
+        allowScanX: 700,
+        allowScanFrom: 150,
+        allowScanTo: 1000,
+        allowCenterX: 830,
+        allowLeftX: 684,
+        allowRightX: 976,
+        stopButton: { x: 1322, y: 970 },
+        rest: { x: 1600, y: 500 },
+        plus: { x: 654, y: 523 },
+        plugins: { x: 720, y: 655 },
+        pluginsToSub: [{ x: 860, y: 655 }, { x: 1000, y: 655 }],
+        connectors: { x: 1000, y: 491 },
+        firstConnector: { x: 1175, y: 497 },
+    },
 }
 
 // インストーラーのページの見出し（UI Automation の要素）の左上からの位置（仕様値。同じ画面の大きさで測った位置）
@@ -82,6 +122,12 @@ const SETUP_POINTS = {
         aiFirstClient: { x: 26, y: 130 },
         aiReadOnly: { x: 47, y: 174 },
         // 完了のページ: 「gkill を開く」のチェック（3本目では開かない）
+        finishOpenGkill: { x: 10, y: 137 },
+    },
+    // 英語版（英語の Windows で測った位置。日本語版と同じ）
+    en: {
+        aiFirstClient: { x: 26, y: 130 },
+        aiReadOnly: { x: 47, y: 174 },
         finishOpenGkill: { x: 10, y: 137 },
     },
 }
