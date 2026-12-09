@@ -84,6 +84,8 @@ foreach ($pair in @(
         @('UserFeedbackAllowed', 0), @('SpotlightExperiencesAndRecommendationsEnabled', 0),
         @('AutoImportAtFirstRun', 4), @('ImportOnEachLaunch', 0),
         @('PasswordManagerEnabled', 0), @('AutofillAddressEnabled', 0), @('AutofillCreditCardEnabled', 0),
+        # 英語版の Windows で日本語のサンプルデータを開くと「日本語から翻訳しますか」の吹き出しが出て映り込む
+        @('TranslateEnabled', 0),
         @('RemoteDebuggingAllowed', 1))) {
     Set-Reg $edge $pair[0] $pair[1]
 }
