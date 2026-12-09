@@ -14,6 +14,8 @@
 //   6. 保守モード（無人）で一部のアプリを外し、外したものだけ項が消えるか
 //   7. 残したアプリの項を利用者が書き換えたことにし（Antigravity の項に env を足す）、アンインストール（無人）で
 //      gkill が書いたままの項だけ消え、書き換えた項は残るか
+//   8. サンプルデータ（ツリーの resources/gkill_sample_data/ にいまの gkill_server.exe を入れたもの。sample_data_vm.mjs）の
+//      LAUNCH・CONNECT・その項での MCP・DISCONNECT が通るか
 //
 // VM は導入動画と同じもの（src/tools/intro_video/。VirtualBox。ホストのハイパーバイザーを止めて動かす）。
 // 記録は build/ai_clients_vm/<tree の先頭7桁>/（result.json とスクリーンショット）。合言葉そのものは残さない。
@@ -24,68 +26,26 @@ import readline from 'node:readline/promises'
 import { createRequire } from 'node:module'
 import { ROOT, workingTree } from '../attestation.mjs'
 import { parseServerTreeHash } from '../run_test_suite.mjs'
-import { VM_DEFAULTS, guestAuthArgs } from '../intro_video/vm_commands.mjs'
 import { createVBox, powerOffVm, runWhenUnlocked, waitFor } from '../intro_video/vbox.mjs'
 import { waitForAgent } from '../intro_video/agent_client.mjs'
 import { createHypervisorNotice } from '../intro_video/host_hypervisor.mjs'
 import {
     AI_APPS_SNAPSHOT, AI_CLIENT_IDS, MAINTENANCE_KEEP,
-    answerHasSecret, compareRegistrations, launcherCmd, makeChallenge, mcpCallLines, mcpCallResult, mcpCallScript,
-    parseDetect, psQuote, resultRecord, surfacesFor,
+    answerHasSecret, compareRegistrations, makeChallenge, mcpCallLines, mcpCallResult, mcpCallScript,
+    psQuote, resultRecord, surfacesFor,
 } from './checks.mjs'
+import { GUEST_WORK, POWERSHELL, cfg, createGuest, detect as detectIn, passwordFile, runFromDesktop, sleep } from './vm_guest.mjs'
+import { verifySampleDataInVm } from './sample_data_vm.mjs'
 
 const require = createRequire(import.meta.url)
-const cfg = VM_DEFAULTS
-const passwordFile = path.join(ROOT, 'build', 'video', 'vm', 'guest_password.local.txt')
-const POWERSHELL = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
-// VM の中の置き場（導入動画と同じフォルダの下）と、インストーラーが入れる場所・クイックインストールのホーム
-const GUEST_WORK = `${cfg.guestDir}\\ai_clients_vm`
+// インストーラーが入れる場所・クイックインストールのホーム
 const GUEST_APP = `C:\\Users\\${cfg.guestUser}\\AppData\\Local\\Programs\\gkill`
 const GUEST_HOME = `C:\\Users\\${cfg.guestUser}\\gkill`
-// アンインストールの後で detect を流すための gkill_server の写し（アンインストールで本体が消えるため）
+// アンインストールの後で detect を流すための gkill_server の写し（アンインストールで本体が消えるため）。サンプルデータの検証もこれを使う
 const GUEST_DETECT_EXE = `${GUEST_WORK}\\gkill_server_detect.exe`
 
-function sleep(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-function createGuest(vbox) {
-    // VM の中で PowerShell を流す（guestcontrol。撮影用の利用者で、ふつうの権限）
-    function ps(script, { quiet = true } = {}) {
-        const encoded = Buffer.from("$ProgressPreference='SilentlyContinue'\n" + script, 'utf16le').toString('base64')
-        return vbox.run(['guestcontrol', cfg.name, 'run', ...guestAuthArgs(cfg, passwordFile), '--profile',
-            `--exe=${POWERSHELL}`, '--wait-stdout', '--wait-stderr', '--',
-            'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-OutputFormat', 'Text', '-EncodedCommand', encoded], { quiet })
-    }
-    function copyTo(file, guestDir) {
-        vbox.run(['guestcontrol', cfg.name, 'copyto', ...guestAuthArgs(cfg, passwordFile), `--target-directory=${guestDir}\\`, file])
-    }
-    function writeFile(guestPath, content) {
-        const b64 = Buffer.from(content, 'utf8').toString('base64')
-        ps(`[System.IO.File]::WriteAllBytes(${psQuote(guestPath)}, [Convert]::FromBase64String(${psQuote(b64)}))`)
-    }
-    return { ps, copyTo, writeFile }
-}
-
-// エクスプローラーから .cmd を開いて（ふつうの権限・サインイン中のデスクトップで）実行し、終わるまで待つ
-async function runFromDesktop(agent, guest, { name, exe, args, timeoutMs }) {
-    const cmd = `${GUEST_WORK}\\${name}.cmd`
-    const done = `${GUEST_WORK}\\${name}.done`
-    guest.ps(`Remove-Item -Force -ErrorAction SilentlyContinue ${psQuote(done)}`)
-    guest.writeFile(cmd, launcherCmd({ exe, args, doneFile: done }))
-    await agent.request('start_process', { file: 'C:\\Windows\\explorer.exe', args: [cmd], cwd: 'C:\\' })
-    let code = null
-    await waitFor(() => {
-        const out = guest.ps(`if (Test-Path ${psQuote(done)}) { Get-Content -Raw ${psQuote(done)} }`).trim()
-        if (out === '') return false
-        code = Number(out)
-        return true
-    }, { timeoutMs, intervalMs: 5000, what: `${name} の終了` })
-    return code
-}
-
 function detect(guest, exe) {
-    return parseDetect(guest.ps(`& ${psQuote(exe)} --gkill_home_dir ${psQuote(GUEST_HOME)} --log none ai_clients detect`))
+    return detectIn(guest, exe, { home: GUEST_HOME })
 }
 
 async function main() {
@@ -206,6 +166,9 @@ async function main() {
             await sleep(3000)
             const afterUninstall = compareRegistrations(detect(guest, GUEST_DETECT_EXE), { claude_code: 'none', antigravity: 'modified' })
             step('アンインストールで gkill が書いたままの項だけ消え、書き換えた項は残った', afterUninstall.length === 0, afterUninstall.join(' / '))
+
+            // 8. サンプルデータ（いまのツリーのサンプルデータといまの exe。リリースの zip と同じ組み合わせ）
+            await verifySampleDataInVm({ vbox, agent, guest, guestExe: GUEST_DETECT_EXE, outDir, step })
             finished = true
         } finally {
             agent.close()

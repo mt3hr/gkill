@@ -98,22 +98,40 @@ export function mcpCallLines(tool, args) {
     ].map((message) => JSON.stringify(message))
 }
 
-// MCP の応答の行から id=2（tools/call）を取り出し、成功したかを返す
-export function mcpCallResult(stdout) {
+// MCP の応答の行から id=2（tools/call）のメッセージを取り出す（無ければ null）
+function findCallMessage(stdout) {
     for (const line of String(stdout ?? '').split(/\r?\n/)) {
         if (!line.trim().startsWith('{')) continue
-        let message
         try {
-            message = JSON.parse(line)
+            const message = JSON.parse(line)
+            if (message.id === 2) return message
         } catch {
             continue
         }
-        if (message.id !== 2) continue
-        if (message.error) return { ok: false, reason: `JSON-RPC のエラー: ${message.error.message ?? JSON.stringify(message.error)}` }
-        if (message.result?.isError) return { ok: false, reason: `ツールのエラー: ${JSON.stringify(message.result.content ?? message.result).slice(0, 300)}` }
-        return { ok: true, reason: '' }
     }
-    return { ok: false, reason: 'tools/call の応答が無い' }
+    return null
+}
+
+// tools/call の応答の本文（content の text をつないだもの。無ければ空）
+export function mcpCallText(stdout) {
+    const content = findCallMessage(stdout)?.result?.content
+    if (!Array.isArray(content)) return ''
+    return content.filter((c) => c?.type === 'text').map((c) => String(c.text ?? '')).join('\n')
+}
+
+// gkill_get_all_rep_names の本文から、返った rep の数を読む（MCP の要約行 "Fetched N repository names."。読めなければ null）
+export function repNameCount(text) {
+    const m = /Fetched (\d+)(?: of \d+ matching)? repository names/.exec(String(text ?? ''))
+    return m ? Number(m[1]) : null
+}
+
+// MCP の応答の行から id=2（tools/call）を取り出し、成功したかを返す
+export function mcpCallResult(stdout) {
+    const message = findCallMessage(stdout)
+    if (!message) return { ok: false, reason: 'tools/call の応答が無い' }
+    if (message.error) return { ok: false, reason: `JSON-RPC のエラー: ${message.error.message ?? JSON.stringify(message.error)}` }
+    if (message.result?.isError) return { ok: false, reason: `ツールのエラー: ${JSON.stringify(message.result.content ?? message.result).slice(0, 300)}` }
+    return { ok: true, reason: '' }
 }
 
 // PowerShell の単一引用符の文字列（' を2つにする）
@@ -121,8 +139,9 @@ export function psQuote(value) {
     return `'${String(value).replace(/'/g, "''")}'`
 }
 
-// VM の中で gkill_server を stdio の MCP として起動し、行を流して応答を出す PowerShell
-export function mcpCallScript({ exe, args, lines }) {
+// VM の中で gkill_server を stdio の MCP として起動し、行を流して応答を出す PowerShell。
+// env は AI アプリの設定に書かれた環境変数（サンプルデータなら GKILL_BASE_URL）
+export function mcpCallScript({ exe, args, lines, env = {} }) {
     return [
         "$ErrorActionPreference = 'Stop'",
         '$psi = New-Object System.Diagnostics.ProcessStartInfo',
@@ -133,6 +152,7 @@ export function mcpCallScript({ exe, args, lines }) {
         '$psi.RedirectStandardOutput = $true',
         '$psi.RedirectStandardError = $true',
         '$psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8',
+        ...Object.entries(env).map(([key, value]) => `$psi.EnvironmentVariables[${psQuote(key)}] = ${psQuote(value)}`),
         '$p = [System.Diagnostics.Process]::Start($psi)',
         '$writer = New-Object System.IO.StreamWriter($p.StandardInput.BaseStream, (New-Object System.Text.UTF8Encoding($false)))',
         ...lines.map((line) => `$writer.WriteLine(${psQuote(line)}); $writer.Flush()`),
@@ -153,13 +173,36 @@ export function mcpCallScript({ exe, args, lines }) {
 
 // エクスプローラーから開く .cmd（入力係は管理者で動いているので、インストーラーとその子の gkill を
 // ふつうの権限で起こすためにエクスプローラーを挟む）。終わったら終了コードを doneFile へ書く
+// （リダイレクトを先に書く。`echo %ERRORLEVEL%> f` は終了コードが 0〜9 だと `echo 0> f` になり、cmd が「ハンドル 0 の
+// リダイレクト」と読んで、空のファイルしかできない。待つ側は中身が出るまで待つので、成功したときほど永久に待つ）
 export function launcherCmd({ exe, args, doneFile }) {
     const quoted = args.map((a) => (/[\s"]/.test(a) ? `"${a}"` : a)).join(' ')
     return [
         '@echo off',
         `del /q "${doneFile}" 2>nul`,
         `"${exe}" ${quoted}`,
-        `echo %ERRORLEVEL%> "${doneFile}"`,
+        `>"${doneFile}" echo %ERRORLEVEL%`,
+    ].join('\r\n') + '\r\n'
+}
+
+// サンプルデータ（resources/gkill_sample_data/）の検証に使う名前。バッチが書く項の名前・開く URL と同じでなければならない
+// （ai_clients_vm.test.mjs がバッチの中身と突き合わせる）
+export const SAMPLE_DATA_ENTRY_NAME = 'gkill_sample_data'
+export const SAMPLE_DATA_URL = 'http://127.0.0.1:8888/'
+export const SAMPLE_DATA_BATS = Object.freeze({
+    launch: 'LAUNCH_GKILL_SAMPLE_DATA.bat',
+    connect: 'CONNECT_AI_SAMPLE_DATA.bat',
+    disconnect: 'DISCONNECT_AI_SAMPLE_DATA.bat',
+})
+
+// サンプルデータのバッチを利用者がダブルクリックしたのと同じように流す .cmd。最後の pause で止まらないよう標準入力を nul にし、
+// バッチの終了コードを doneFile へ書く（call で呼ばないと、バッチへ制御が移ったまま戻らず、終了コードを書けない）
+export function batchRunnerCmd({ bat, doneFile }) {
+    return [
+        '@echo off',
+        `del /q "${doneFile}" 2>nul`,
+        `call "${bat}" < nul`,
+        `>"${doneFile}" echo %ERRORLEVEL%`,
     ].join('\r\n') + '\r\n'
 }
 

@@ -5,9 +5,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import {
-    AI_CLIENT_IDS, MAINTENANCE_KEEP, SURFACES,
-    answerHasSecret, compareRegistrations, launcherCmd, makeChallenge, mcpCallLines, mcpCallResult, mcpCallScript,
-    parseDetect, psQuote, resultRecord, surfacesFor,
+    AI_CLIENT_IDS, MAINTENANCE_KEEP, SAMPLE_DATA_BATS, SAMPLE_DATA_ENTRY_NAME, SAMPLE_DATA_URL, SURFACES,
+    answerHasSecret, batchRunnerCmd, compareRegistrations, launcherCmd, makeChallenge, mcpCallLines, mcpCallResult, mcpCallScript,
+    mcpCallText, parseDetect, psQuote, repNameCount, resultRecord, surfacesFor,
 } from '../ai_clients_vm/checks.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -90,8 +90,42 @@ describe('ai_clients_vm', () => {
     })
 
     test('エクスプローラーから開く .cmd は、空白を含む引数を引用符で囲み、終了コードを書く', () => {
+        // 終了コードを書く行はリダイレクトを先に書く（`echo 0> f` はハンドル 0 のリダイレクトになり、空のファイルしかできない）
         const cmd = launcherCmd({ exe: 'C:\\w\\setup.exe', args: ['/VERYSILENT', '/LOG=C:\\w\\a b.log'], doneFile: 'C:\\w\\install.done' })
-        expect(cmd).toBe('@echo off\r\ndel /q "C:\\w\\install.done" 2>nul\r\n"C:\\w\\setup.exe" /VERYSILENT "/LOG=C:\\w\\a b.log"\r\necho %ERRORLEVEL%> "C:\\w\\install.done"\r\n')
+        expect(cmd).toBe('@echo off\r\ndel /q "C:\\w\\install.done" 2>nul\r\n"C:\\w\\setup.exe" /VERYSILENT "/LOG=C:\\w\\a b.log"\r\n>"C:\\w\\install.done" echo %ERRORLEVEL%\r\n')
+    })
+
+    test('サンプルデータ: 検証が使う名前・URL・バッチがサンプルデータのバッチの中身と同じ', () => {
+        const dir = path.join(ROOT, 'resources', 'gkill_sample_data')
+        const read = (name) => fs.readFileSync(path.join(dir, name), 'utf8')
+        expect(read(SAMPLE_DATA_BATS.launch)).toContain(`start "" "${SAMPLE_DATA_URL}"`)
+        expect(read(SAMPLE_DATA_BATS.connect)).toContain(`ai_clients add --clients detected --kind read --name ${SAMPLE_DATA_ENTRY_NAME}`)
+        expect(read(SAMPLE_DATA_BATS.disconnect)).toContain(`ai_clients remove --managed --name ${SAMPLE_DATA_ENTRY_NAME}`)
+        // サーバの待受もこの URL と同じ（違うと LAUNCH が開くページが応えない）
+        expect(SAMPLE_DATA_URL).toBe('http://127.0.0.1:8888/')
+    })
+
+    test('サンプルデータのバッチを流す .cmd は call で呼び、標準入力を nul にして終了コードを書く', () => {
+        expect(batchRunnerCmd({ bat: 'C:\\w\\s d\\CONNECT.bat', doneFile: 'C:\\w\\c.done' }))
+            .toBe('@echo off\r\ndel /q "C:\\w\\c.done" 2>nul\r\ncall "C:\\w\\s d\\CONNECT.bat" < nul\r\n>"C:\\w\\c.done" echo %ERRORLEVEL%\r\n')
+    })
+
+    test('MCP の本文を取り出し、gkill_get_all_rep_names の要約行から rep の数を読む', () => {
+        const stdout = '{"jsonrpc":"2.0","id":1,"result":{}}\n' +
+            '{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Fetched 3 repository names."},{"type":"text","text":"{}"}]}}\n'
+        expect(mcpCallText(stdout)).toBe('Fetched 3 repository names.\n{}')
+        expect(repNameCount(mcpCallText(stdout))).toBe(3)
+        expect(repNameCount('Fetched 2 of 9 matching repository names (truncated — narrow with contains or raise limit).')).toBe(2)
+        expect(repNameCount('Fetched 3 tag names.')).toBeNull()
+        expect(mcpCallText('ログの行')).toBe('')
+    })
+
+    test('MCP を起動する PowerShell に、AI アプリの設定にある環境変数を渡す', () => {
+        const script = mcpCallScript({ exe: 'C:\\s\\gkill_server.exe', args: ['mcp'], lines: [], env: { GKILL_BASE_URL: 'http://127.0.0.1:8888' } })
+        expect(script).toContain("$psi.EnvironmentVariables['GKILL_BASE_URL'] = 'http://127.0.0.1:8888'")
+        // 環境変数を入れるのは起動の前
+        expect(script.indexOf('EnvironmentVariables')).toBeLessThan(script.indexOf('Process]::Start'))
+        expect(mcpCallScript({ exe: 'a', args: [], lines: [] })).not.toContain('EnvironmentVariables')
     })
 
     test('記録は、段と画面の1つでも NG なら ok=false で、合言葉を含まない', () => {
