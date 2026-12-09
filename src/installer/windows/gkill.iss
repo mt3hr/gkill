@@ -629,14 +629,18 @@ begin
     AIPageShown := True;
 end;
 
-// AI 連携のページで選ばれたことを setup の引数にする。ページを出さなかったら何も渡さない（setup は AI 連携に触らない）
+// AI 連携のページで選ばれたことを setup の引数にする。ページを出さなかったら何も渡さない（setup は AI 連携に触らない）。
+// 無人実行（/VERYSILENT）でも Inno は画面を出さずにページを通り CurPageChanged を呼ぶので、AIPageShown が立ち、
+// 何もチェックしていない選択（＝全部外す）になる。無人実行で /GKILLAI があればそちらを先に見る
 function AIClientsParams(): String;
 var
   I: Integer;
   List: String;
 begin
   Result := '';
-  if AIPageShown then
+  if WizardSilent and (TestParam('GKILLAI') <> '') then
+    Result := ' --ai_clients "' + TestParam('GKILLAI') + '" --ai_kind read'
+  else if AIPageShown then
   begin
     List := '';
     for I := 0 to GetArrayLength(AIClientIDs) - 1 do
@@ -652,9 +656,7 @@ begin
       Result := Result + ' --ai_kind readwrite'
     else
       Result := Result + ' --ai_kind read';
-  end
-  else if TestParam('GKILLAI') <> '' then
-    Result := ' --ai_clients "' + TestParam('GKILLAI') + '" --ai_kind read';
+  end;
 end;
 
 // 「インストール準備完了」の一覧に、AI 連携のページで選んだもの（つなぐアプリと許す操作）を足す。

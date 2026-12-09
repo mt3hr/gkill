@@ -98,4 +98,4 @@ gkill の記録を AI アプリから読む手段として、stdio の MCP サ�
 
 - `src/server/gkill/main/common/ai_clients_test.go` — JSON の既存のキーの並び・ほかの項・BOM を保つこと、2回目は書かないこと、利用者が書き換えた項と gkill 以外の項に触れないこと、Claude Desktop の起動中は書かないこと、候補の場所が複数あれば全部に書くこと、新しい MSIX 版の `Claude-Data\claude_*` にも書くこと、TOML の塊の追加・置き換え・削除で元に戻ること、壊れる TOML には書かないこと、Claude Code は CLI で名前を `-e` より前に置くこと、入っていないアプリを並べないこと、setup の同期で外したアプリから消すこと、接続先の環境変数、Claude Desktop の実行ファイルの見分け方
 - `src/server/gkill/main/common/setup_test.go` — AI 連携の段がアカウントの後に来ること、AI 連携の失敗でほかの手順を止めないこと、知らないアプリ名・種別を最初に止めること
-- `src/tools/__tests__/windows_installer.test.mjs` — `ai_clients` が gkill_server に登録されていること、`{tmp}` の exe は detect にだけ使うこと、空の選択も値として渡すこと
+- `src/tools/__tests__/windows_installer.test.mjs` — `ai_clients` が gkill_server に登録されていること、`{tmp}` の exe は detect にだけ使うこと、空の選択も値として渡すこと、無人実行の `/GKILLAI` をページを通った印より先に見ること（`/VERYSILENT` でも Inno はページを通って CurPageChanged を呼ぶ）

@@ -94,6 +94,16 @@ describe('gkill.iss', () => {
     expect(aiClientsGo).toContain('BoolVar(&aiClientsManaged, "managed"')
   })
 
+  test('無人実行の /GKILLAI は、ページを通った印（AIPageShown）より先に見る', () => {
+    // /VERYSILENT でも Inno は画面を出さずにページを通り CurPageChanged を呼ぶ。印を先に見ると、
+    // 何もチェックしていない選択（＝全部外す）が setup に渡り、/GKILLAI で選んだアプリに何も入らない
+    const code = codeSection(ISS)
+    const fn = code.slice(code.indexOf('function AIClientsParams('), code.indexOf('function UpdateReadyMemo('))
+    const silent = fn.indexOf("if WizardSilent and (TestParam('GKILLAI') <> '') then")
+    expect(silent).toBeGreaterThan(0)
+    expect(silent).toBeLessThan(fn.indexOf('AIPageShown then'))
+  })
+
   test('「インストール準備完了」の一覧に、AI 連携で選んだアプリと許す操作が出る', () => {
     const code = codeSection(ISS)
     // UpdateReadyMemo を定義すると、Inno の既定の一覧は出なくなる。既定の段（場所・種類・コンポーネントなど）も自分で並べ直す
