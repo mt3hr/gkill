@@ -892,7 +892,9 @@ describe('引数', () => {
         expect(parseCaptureArgs(['--script=smoke', '--date', '2024-01-01T10:00:00+09:00']).date).toBe('2024-01-01T10:00:00+09:00')
         expect(() => parseCaptureArgs([])).toThrow('--script')
         expect(parseCaptureArgs(['--script', 'v2_tour']).sampleData).toBe(null)
-        expect(parseCaptureArgs(['--script', 'v2_tour', '--sample_data', 'build\\video\\gkill_sample_data_9.9.9.zip']).sampleData).toBe('build\\video\\gkill_sample_data_9.9.9.zip')
+        // パスの区切りは OS に合わせる（Linux の CI では \ が区切りにならず、ファイル名を取り出せない）
+        const zipArg = path.join('build', 'video', 'gkill_sample_data_9.9.9.zip')
+        expect(parseCaptureArgs(['--script', 'v2_tour', '--sample_data', zipArg]).sampleData).toBe(zipArg)
         expect(() => parseCaptureArgs(['--script', 'v2_tour', '--sample_data', 'other.zip'])).toThrow('--sample_data')
         expect(() => parseCaptureArgs(['--script', '../x'])).toThrow('--script')
         expect(() => parseCaptureArgs(['--script', 'smoke', '--fps', '60'])).toThrow('知らない引数')
