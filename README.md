@@ -10,6 +10,16 @@
 
 ## お試しと、導入について
 
+### 導入動画
+
+入れ方から使い方までを、3本の短い動画で紹介しています（字幕と読み上げ付き）。
+
+| 動画 | 内容 | 日本語 | English |
+|---|---|---|---|
+| 1. 導入 | ダウンロードしてインストールし、開くまで。サンプルデータの開き方も | [日本語](documents/video/gkill_intro_1_setup.ja.mp4) | [English](documents/video/gkill_intro_1_setup.en.mp4) |
+| 2. できること | サンプルデータの旅行の記録を、状況・場所・期間で絞り込み、集計・カレンダー・地図で見返す | [日本語](documents/video/gkill_intro_2_features.ja.mp4) | [English](documents/video/gkill_intro_2_features.en.mp4) |
+| 3. AIとつなぐ | Claude Desktop などの AI アプリから、自分の記録について質問する | [日本語](documents/video/gkill_intro_3_ai.ja.mp4) | [English](documents/video/gkill_intro_3_ai.en.mp4) |
+
 ### サンプルデータ（お試し）
 
 Windows用の利用例サンプルデータがあります。
