@@ -292,6 +292,20 @@ ko.StopFailed=실행 중인 gkill을 멈출 수 없었습니다. gkill을 닫은
 es.StopFailed=No se pudo detener gkill en ejecución. Cierre gkill y vuelva a ejecutar el instalador.
 fr.StopFailed=Impossible d'arrêter gkill en cours d'exécution. Fermez gkill et relancez le programme d'installation.
 de.StopFailed=Das laufende gkill konnte nicht beendet werden. Schließen Sie gkill und starten Sie das Installationsprogramm erneut.
+ja.AIStopFailed=AI アプリが動かしている gkill を止められませんでした。AI アプリ（Claude Desktop・ChatGPT・Antigravity など）を閉じてから、もう一度実行してください。
+en.AIStopFailed=Could not stop the gkill started by your AI apps. Close the AI apps (Claude Desktop, ChatGPT, Antigravity, etc.) and run the installer again.
+zh.AIStopFailed=无法停止 AI 应用启动的 gkill。请关闭 AI 应用（Claude Desktop、ChatGPT、Antigravity 等）后再次运行安装程序。
+ko.AIStopFailed=AI 앱이 실행한 gkill을 멈출 수 없었습니다. AI 앱(Claude Desktop, ChatGPT, Antigravity 등)을 닫은 뒤 다시 실행하세요.
+es.AIStopFailed=No se pudo detener el gkill iniciado por sus aplicaciones de IA. Cierre las aplicaciones de IA (Claude Desktop, ChatGPT, Antigravity, etc.) y vuelva a ejecutar el instalador.
+fr.AIStopFailed=Impossible d'arrêter le gkill lancé par vos applications d'IA. Fermez les applications d'IA (Claude Desktop, ChatGPT, Antigravity, etc.) et relancez le programme d'installation.
+de.AIStopFailed=Das von Ihren KI-Apps gestartete gkill konnte nicht beendet werden. Schließen Sie die KI-Apps (Claude Desktop, ChatGPT, Antigravity usw.) und starten Sie das Installationsprogramm erneut.
+ja.AIAppsRestart=AI アプリが動かしていた gkill を、更新のためにいったん止めました。gkill のツールを使うには、AI アプリを開き直してください。
+en.AIAppsRestart=The gkill used by your AI apps was stopped for the update. Restart your AI apps to use the gkill tools again.
+zh.AIAppsRestart=为了更新，已暂时停止 AI 应用使用的 gkill。要继续使用 gkill 的工具，请重新打开 AI 应用。
+ko.AIAppsRestart=업데이트를 위해 AI 앱이 사용하던 gkill을 잠시 멈췄습니다. gkill 도구를 다시 쓰려면 AI 앱을 다시 여세요.
+es.AIAppsRestart=Se detuvo el gkill que usaban sus aplicaciones de IA para actualizarlo. Vuelva a abrir las aplicaciones de IA para usar de nuevo las herramientas de gkill.
+fr.AIAppsRestart=Le gkill utilisé par vos applications d'IA a été arrêté pour la mise à jour. Rouvrez vos applications d'IA pour utiliser à nouveau les outils gkill.
+de.AIAppsRestart=Das von Ihren KI-Apps verwendete gkill wurde für die Aktualisierung beendet. Öffnen Sie Ihre KI-Apps erneut, um die gkill-Werkzeuge wieder zu verwenden.
 ja.RunningSetup=gkill を設定しています（データの移行・自動起動・アカウント）...
 en.RunningSetup=Setting up gkill (data migration, autostart, accounts)...
 zh.RunningSetup=正在设置 gkill（数据迁移、自动启动、账户）...
@@ -346,6 +360,8 @@ Root: HKCU; Subkey: "Software\gkill\installer"; ValueType: string; ValueName: "G
 Filename: "{code:GetGkillURL}"; Description: "{cm:OpenGkill}"; Flags: postinstall shellexec nowait skipifsilent
 
 [UninstallRun]
+; AI アプリが動かしている gkill（MCP サーバ）を止める。開いたままだと exe を掴まれていて消せない
+Filename: "{app}\gkill_server.exe"; Parameters: "ai_clients stop{code:GetServerArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "StopAIClients"
 ; gkill が書いたままの AI 連携の項だけを外す（書き換えられた項は残す。ADR-1005）
 Filename: "{app}\gkill_server.exe"; Parameters: "ai_clients remove --managed{code:GetServerArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAIClients"
 Filename: "{app}\gkill_server.exe"; Parameters: "autostart unregister{code:GetServerArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAutostart"
@@ -376,6 +392,8 @@ var
   AIReadWriteIndex: Integer;
   AIDetected: Boolean;
   AIPageShown: Boolean;
+  // 上書きの前に、AI アプリが動かしていた gkill を止めたか（終わりの画面で AI アプリを開き直すよう案内する）
+  AIProcessesStopped: Boolean;
 
 function TestParam(const Name: String): String;
 begin
@@ -609,17 +627,39 @@ begin
     Confirm := False;
 end;
 
-// ファイルを写す前に、動いている gkill を止める（動いたままだと exe を上書きできない）
+// ファイルを写す前に、動いている gkill を止める（動いたままだと exe を上書きできない）。
+// ログオン時タスクのサーバに加えて、AI アプリが起こした gkill（MCP サーバ）も止める。AI アプリを開いたままだと、
+// それが exe を掴んでいて、上書きが「使用中」で止まる（無人実行なら中止で終わる）。
+// 止めるのは、これから入れる版（{tmp} に出す）の ai_clients stop に {app} の exe を渡して行う（前の版には stop が無い）
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
+  Output: TExecOutput;
+  I: Integer;
 begin
   Result := '';
   if FileExists(ExpandConstant('{app}\gkill_server.exe')) then
   begin
     if (not Exec(ExpandConstant('{app}\gkill_server.exe'), 'autostart stop' + GetServerArgs(''), ExpandConstant('{app}'),
         SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
+    begin
       Result := CustomMessage('StopFailed');
+      exit;
+    end;
+    if not FileExists(ExpandConstant('{tmp}\gkill_server.exe')) then
+      ExtractTemporaryFile('gkill_server.exe');
+    if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'ai_clients stop --exe ' + AddQuotes(ExpandConstant('{app}\gkill_server.exe')) + GetServerArgs(''),
+        ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, Output)) or (ResultCode <> 0) then
+    begin
+      Result := CustomMessage('AIStopFailed');
+      exit;
+    end;
+    for I := 0 to GetArrayLength(Output.StdOut) - 1 do
+    begin
+      Log(Output.StdOut[I]);
+      if Pos('stopped ', Output.StdOut[I]) = 1 then
+        AIProcessesStopped := True;
+    end;
   end;
 end;
 
@@ -627,6 +667,8 @@ procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = AIPage.ID then
     AIPageShown := True;
+  if (CurPageID = wpFinished) and AIProcessesStopped then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + CustomMessage('AIAppsRestart');
 end;
 
 // AI 連携のページで選ばれたことを setup の引数にする。ページを出さなかったら何も渡さない（setup は AI 連携に触らない）。

@@ -113,7 +113,7 @@ $HOME/gkill/
 3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・AI 連携の設定の変更・アンインストールを選べる。更新でも `setup` が `migrate` を流す
 4. 起動に失敗したときの理由は `$GKILL_HOME/logs/gkill_server_console.log`（サーバの標準出力と標準エラー）に残る
 5. タスクの手動操作: `gkill_server autostart stop|start|register|unregister`（インストール先の exe で）
-6. AI 連携の手動操作: `gkill_server ai_clients detect` / `add --clients <列>|detected --kind read|readwrite` / `remove --clients <列>|--managed`（`--name` で項の名前を変えられる。既定は `gkill`）
+6. AI 連携の手動操作: `gkill_server ai_clients detect` / `add --clients <列>|detected --kind read|readwrite` / `remove --clients <列>|--managed`・`stop [--exe <exe>]`（AI アプリが起こした gkill の MCP サーバを止める。インストーラーが上書き・削除の前に呼ぶ）（`--name` で項の名前を変えられる。既定は `gkill`）
 
 ### 3.2 Windows/Linux（サーバーモード）
 

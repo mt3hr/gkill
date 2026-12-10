@@ -415,9 +415,9 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | いつ | 呼ぶもの | 置き場所 |
 |---|---|---|
 | AI 連携のページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `ai_clients detect` | ai_clients.go |
-| ファイルを写す前（`PrepareToInstall`） | `autostart stop` | autostart.go |
+| ファイルを写す前（`PrepareToInstall`） | `autostart stop`、続けて `{tmp}` の exe で `ai_clients stop --exe <{app} の exe>` | autostart.go・ai_clients.go |
 | ファイルを写した後（`ssPostInstall`） | `setup --account quick\|custom\|keep --components ... [--ai_clients <列> --ai_kind read\|readwrite]` | setup.go |
-| アンインストール（`[UninstallRun]`） | `ai_clients remove --managed`・`autostart unregister` | ai_clients.go・autostart.go |
+| アンインストール（`[UninstallRun]`） | `ai_clients stop`・`ai_clients remove --managed`・`autostart unregister` | ai_clients.go・autostart.go |
 
 `setup` はその中で、既存の `/api/set_new_password`・`/api/add_user`・`/api/get_server_configs`・`/api/update_account_passwordless_local_login` を、
 `issueLocalAdminSession` の自己発行セッションで叩く（初回登録画面と同じ API。DB は直接書かない）。

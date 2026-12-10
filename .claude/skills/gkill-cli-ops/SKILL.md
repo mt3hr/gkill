@@ -32,7 +32,7 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 **`migrate [--dry_run]` はサーバを止めて実行する、データの形の移行。** 起動中サーバの HTTP クライアントではなく、設定 DB を直接扱う唯一のサブコマンド（`main/common/migrate.go` → `dao/migration`）。このホームの待受アドレス（`--address` があればそちら。全インターフェースならループバック）へ TCP で繋がれば、何もせずに止まる。`--dry_run` と「やることなし」は読むだけなので稼働中でも動く。移行の前に、手順が触る設定 DB を `VACUUM INTO` で `$GKILL_HOME/backups/migrate_<元>_to_<新>_<日時>/` へ写し、終わったら `server_config.db` に `DATA_VERSION` を記録する。やることが無ければ何もしないで成功する（Android や配置手順が毎回呼べるように）。**新規のホーム（`server_config.db` が無い）では何も作らない** —— 作ると以後「新規」と判定できず、新規作成時の版の記録が飛ぶ。サーバ側は `InitGkillServerAPI` が DAO を開く前に照合し、移行が済んでいなければ理由と打つコマンドを **stderr へ直接**出してから止まる（`gkill_log.Fatal` はログファイルにしか書かないので、それだけだと Android・E2E・黒い窓のどれにも理由が見えない）。照合は `PersistentPreRun` に置かない（`version` はツールが常用するので止めてはいけない）。**デスクトップアプリ版（`main/gkill/main.go`）だけは、Android の APK ラッパと同じく `InitGkillServerAPI` の前に自分で移行する**（`MigrateBeforeAppStart`。中身は `migrate` と同じ入力 `migrateRunOptionsForHome`）。gkill.exe は `-H windowsgui` のコンソールを持たないアプリで、stderr の案内が誰にも見えず、Windows 向け zip には gkill_server.exe も入っていないため。同じ理由で、デスクトップ版の `Run` の中で起動を止めるときは `gkill_log.Fatal` を直接呼ばず `exitWithStartupError`（Windows ではメッセージボックス）を通す（`main/gkill/main_test.go` がソース走査で固定）。サーバ版は起動時に移行しない。[ADR-0224](../../../documents/adr/0224-data-migration-runs-only-by-explicit-migrate.md)。
 
 **Windows インストーラー（Inno Setup）が呼ぶ `setup` / `autostart` / `plugin` と、起動用 exe `gkill_launcher`。**（ADR-1004、2026-11-30）
-インストーラーの Pascal は画面と呼び出し（写す前の `autostart stop`・写した後の `setup` 1回・アンインストール時の `autostart unregister`。AI 連携の `ai_clients detect` / `remove --managed` は ADR-1005）だけを持ち、処理はここに置く。
+インストーラーの Pascal は画面と呼び出し（写す前の `autostart stop`・写した後の `setup` 1回・アンインストール時の `autostart unregister`。AI 連携の `ai_clients detect` / `stop` / `remove --managed` は ADR-1005）だけを持ち、処理はここに置く。
 - **`setup` は「止める → `migrate` → タスクの登録 → 同梱プラグインを揃える → 起動 → 応答を待つ → アカウント」をこの順で行う**（`main/common/setup.go`。順序は `setup_test.go` が固定）。
   - 移行より先に起動すると移行が止まり、起動より先にプラグインを写さないと Windows では exe を上書きできない
   - どれも冪等で、修復・更新はインストールと同じ手順をもう一度通す
@@ -52,7 +52,7 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 - **`gkill_launcher.exe`（`main/gkill_launcher/`、`-H windowsgui`）は、同じフォルダの `gkill_server.exe` を窓なし（`CREATE_NO_WINDOW`）で起動する。**
   - 標準出力と標準エラーは `<home>/logs/gkill_server_console.log` へ書く。起動直後に失敗で終わったら、ログの末尾をメッセージボックスで見せる（窓が無いので、ほかに知らせる手段が無い）
   - サーバはジョブオブジェクト（`KILL_ON_JOB_CLOSE`）に入れる。`schtasks /End` でランチャが止まると、サーバとプラグインもまとめて止まる。外すと、タスクを止めてもサーバが残り、更新で exe を上書きできない
-- **`ai_clients detect|add|remove` は AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）の設定に MCP の項を足す・外す**（`main/common/ai_clients*.go`、ADR-1005）。`setup --ai_clients <列> --ai_kind read|readwrite` はアカウントの後にこれを呼ぶ（渡さなければ触らない）。
+- **`ai_clients detect|add|remove` は AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）の設定に MCP の項を足す・外す**（`main/common/ai_clients*.go`、ADR-1005）。`setup --ai_clients <列> --ai_kind read|readwrite` はアカウントの後にこれを呼ぶ（渡さなければ触らない）。`ai_clients stop [--exe <exe>]` は AI アプリが起こした gkill（同じ exe の `mcp`）だけを止める。インストーラーが上書き・アンインストールの前に呼ぶ（AI アプリを開いたままだと exe を掴まれて「使用中」で止まる）。待ち受けるサーバは止めない
   - 項は exe のフルパス + `--gkill_home_dir <絶対パス> mcp --kind <種別>`。資格情報は書かない（ADR-0638 の自己発行セッションで入る）。接続先は既定と違うときだけ `GKILL_BASE_URL`
   - **消すのは gkill が書いたままの項だけ。** 書いた項の指紋を `$GKILL_HOME/configs/ai_clients.json` に残し、今の指紋と一致するときだけ消す。利用者が書き換えた項・gkill 以外が書いた同じ名前の項には、足すときも消すときも触らない
   - **起動中の Claude Desktop には書かない**（設定を書き戻される）。`claude.exe` は Claude Code にもあるので、実行ファイルの場所で見分ける

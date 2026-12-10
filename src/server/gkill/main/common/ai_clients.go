@@ -73,6 +73,7 @@ var (
 	aiClientsList    string
 	aiClientsKind    string
 	aiClientsManaged bool
+	aiClientsStopExe string
 )
 
 // AIClientsCmd は `gkill_server ai_clients`。
@@ -84,7 +85,7 @@ var AIClientsCmd = &cobra.Command{
 		applyGkillHomeEnv(cmd)
 		InitGkillOptions()
 	},
-	Short: "AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）に gkill の MCP サーバを登録する・外す（detect / add / remove）",
+	Short: "AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）に gkill の MCP サーバを登録する・外す（detect / add / remove / stop）",
 }
 
 var aiClientsDetectCmd = &cobra.Command{
@@ -151,13 +152,56 @@ var aiClientsRemoveCmd = &cobra.Command{
 	},
 }
 
+// aiClientsStopCmd は、AI アプリが起こした gkill（この exe の MCP サーバ）を止める。
+// インストーラーが exe を上書き・削除する前に呼ぶ（AI アプリを開いたままだと exe を掴まれていて、更新もアンインストールも止まる）。
+// 止めたら1つにつき「stopped <PID>」を1行出す。インストーラーはこの行を見て、終わりに AI アプリを開き直すよう案内する。
+// インストーラーは、これから入れる版（{tmp} に出したもの）から --exe でインストール済みの exe を渡す（前の版には stop が無い）。
+var aiClientsStopCmd = &cobra.Command{
+	Use:           "stop",
+	Short:         "AI アプリが起こした gkill（この exe の MCP サーバ）を止める（インストーラーが exe を上書き・削除する前に呼ぶ）",
+	Args:          cobra.NoArgs,
+	SilenceUsage:  true,
+	SilenceErrors: true,
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		exe := aiClientsStopExe
+		if exe == "" {
+			var err error
+			exe, err = os.Executable()
+			if err != nil {
+				return fmt.Errorf("error at get executable path: %w", err)
+			}
+		}
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = resolved
+		}
+		stopped, err := stopMCPProcesses(exe)
+		for _, pid := range stopped {
+			fmt.Fprintf(os.Stdout, "stopped %d\n", pid)
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, cli_lang.Text("ai_clients stop に失敗しました: %v\n", "ai_clients stop failed: %v\n"), err)
+		}
+		return err
+	},
+}
+
+// isMCPCommandLine は、gkill_server のコマンドライン（先頭は exe）が MCP サーバ（`mcp` サブコマンド）かを返す。
+// 待ち受けるサーバ（引数なし・--gkill_home_dir だけ）と見分けるために使う。
+func isMCPCommandLine(args []string) bool {
+	if len(args) < 2 {
+		return false
+	}
+	return slices.Contains(args[1:], "mcp")
+}
+
 func init() {
 	AIClientsCmd.PersistentFlags().StringVar(&aiClientsName, "name", defaultAIClientEntryName, "AI アプリの設定に書く項の名前")
 	aiClientsAddCmd.Flags().StringVar(&aiClientsList, "clients", "", "足す先（claude_desktop,claude_code,codex,antigravity のカンマ区切り。detected で入っているもの全部）")
 	aiClientsAddCmd.Flags().StringVar(&aiClientsKind, "kind", "read", "AI に許す操作: read（読み取りだけ） / readwrite（読み書き） / write")
 	aiClientsRemoveCmd.Flags().StringVar(&aiClientsList, "clients", "", "消す先（カンマ区切り。detected で入っているもの全部）")
 	aiClientsRemoveCmd.Flags().BoolVar(&aiClientsManaged, "managed", false, "gkill が書いた記録のあるアプリ全部から消す")
-	AIClientsCmd.AddCommand(aiClientsDetectCmd, aiClientsAddCmd, aiClientsRemoveCmd)
+	aiClientsStopCmd.Flags().StringVar(&aiClientsStopExe, "exe", "", "止める MCP サーバの実行ファイル（既定はこの exe）")
+	AIClientsCmd.AddCommand(aiClientsDetectCmd, aiClientsAddCmd, aiClientsRemoveCmd, aiClientsStopCmd)
 }
 
 func runAIClientsAdd(ctx context.Context) error {

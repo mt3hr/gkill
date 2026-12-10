@@ -53,9 +53,10 @@ gkill の記録を AI アプリから読む手段として、stdio の MCP サ�
   - `detect` はホームに何も作らない（親の前処理のログの初期化を通さない）。インストールを取りやめても、ホームにフォルダが残らない
   - 保守の選択肢に「AI 連携の設定を変える」を足す。いまの登録（`registered=managed`）と種別（`kind=`）をチェックに反映して出す
   - アンインストールでは `ai_clients remove --managed` を呼ぶ
-- **呼び出しの数が増えた**: ADR-1004 の「呼び出しは3つだけ」に、`ai_clients detect`（ページを出す直前）と `ai_clients remove --managed`（アンインストール時）の2つが加わる
+  - 2026-12-10 追記: **上書きとアンインストールの前に `ai_clients stop` を呼ぶ。** AI アプリは登録された gkill（`gkill_server.exe … mcp`）を自分の子として起動し、アプリを閉じるまで動かし続ける。それが exe を掴んでいるので、AI アプリを開いたまま更新・保守・アンインストールをすると、上書きも削除も「使用中」で止まる（画面なら「中止・再試行・無視」、無人実行なら中止で終了コード 5。リリース前の VM の検証で見つかった）。`stop` は同じ exe で `mcp` を動かしているプロセスだけを止め、ログオン時タスクのサーバは止めない（`autostart stop` が待ち受けを閉じるまで待って止める）。上書きの前は、これから入れる版（`{tmp}`）の exe に `--exe` で `{app}` の exe を渡す（前の版には `stop` が無い）。止めたものがあれば、終わりの画面で AI アプリを開き直すよう案内する。AI アプリの側では gkill のツールが切れるが、開き直せば新しい版で動く。閉じるよう利用者に求める案は、無人実行で必ず止まり、どのアプリが掴んでいるかを利用者は知りようがないので採らない
+- **呼び出しの数が増えた**: ADR-1004 の「呼び出しは3つだけ」に、`ai_clients detect`（ページを出す直前）・`ai_clients stop`（上書きとアンインストールの前）・`ai_clients remove --managed`（アンインストール時）の3つが加わる
   - どちらも判定は Go 側が持つ。Pascal は detect の行から `client=` などの値を拾って並べるだけで、入っているか・消してよいかを決めない
-  - `{tmp}` の exe を呼ぶのは detect だけで、何も書かない（テストで固定）
+  - `{tmp}` の exe を呼ぶのは detect と stop だけで、設定は何も書かない（テストで固定）
 
 ## Rejected alternatives
 
@@ -98,4 +99,5 @@ gkill の記録を AI アプリから読む手段として、stdio の MCP サ�
 
 - `src/server/gkill/main/common/ai_clients_test.go` — JSON の既存のキーの並び・ほかの項・BOM を保つこと、2回目は書かないこと、利用者が書き換えた項と gkill 以外の項に触れないこと、Claude Desktop の起動中は書かないこと、候補の場所が複数あれば全部に書くこと、新しい MSIX 版の `Claude-Data\claude_*` にも書くこと、TOML の塊の追加・置き換え・削除で元に戻ること、壊れる TOML には書かないこと、Claude Code は CLI で名前を `-e` より前に置くこと、入っていないアプリを並べないこと、setup の同期で外したアプリから消すこと、接続先の環境変数、Claude Desktop の実行ファイルの見分け方
 - `src/server/gkill/main/common/setup_test.go` — AI 連携の段がアカウントの後に来ること、AI 連携の失敗でほかの手順を止めないこと、知らないアプリ名・種別を最初に止めること
-- `src/tools/__tests__/windows_installer.test.mjs` — `ai_clients` が gkill_server に登録されていること、`{tmp}` の exe は detect にだけ使うこと、空の選択も値として渡すこと、無人実行の `/GKILLAI` をページを通った印より先に見ること（`/VERYSILENT` でも Inno はページを通って CurPageChanged を呼ぶ）
+- `src/tools/__tests__/windows_installer.test.mjs` — `ai_clients` が gkill_server に登録されていること、`{tmp}` の exe は detect にだけ使うこと、空の選択も値として渡すこと、無人実行の `/GKILLAI` をページを通った印より先に見ること（`/VERYSILENT` でも Inno はページを通って CurPageChanged を呼ぶ）、上書きの前（`autostart stop` の後）とアンインストールの前（`remove --managed` の前）に `ai_clients stop` を呼ぶこと
+- `src/server/gkill/main/common/ai_clients_stop_windows_test.go` — 同じ exe で `mcp` を動かしているプロセスだけを止め、待ち受けるサーバ（`mcp` の無いコマンドライン）と自分と、場所の違う exe は止めないこと（実際に子プロセスを起こして確かめる。Windows だけ）

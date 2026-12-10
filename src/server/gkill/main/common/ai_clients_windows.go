@@ -5,6 +5,7 @@ package common
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"unsafe"
 
@@ -69,4 +70,97 @@ func installedPackages() []string {
 		return nil
 	}
 	return names
+}
+
+// stopMCPProcesses は、image と同じ実行ファイルで MCP サーバ（`mcp` サブコマンド）を動かしているプロセスを止め、止めた PID を返す。
+// AI アプリが起こした gkill の MCP サーバは、アプリを閉じるまで exe を掴み続けるので、インストーラーが exe を上書き・削除できない。
+// 待ち受けるサーバ（ログオン時タスク）は止めない（autostart stop が待ち受けを閉じるまで待って止める）。
+// 自分自身と、場所やコマンドラインを読めないプロセスは数えない。
+func stopMCPProcesses(image string) ([]uint32, error) {
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil, fmt.Errorf("error at list processes: %w", err)
+	}
+	defer func() { _ = windows.CloseHandle(snapshot) }()
+
+	self := windows.GetCurrentProcessId()
+	base := filepath.Base(image)
+	targets := []uint32{}
+	var entry windows.ProcessEntry32
+	entry.Size = uint32(unsafe.Sizeof(entry))
+	err = windows.Process32First(snapshot, &entry)
+	for err == nil {
+		pid := entry.ProcessID
+		if pid != self && strings.EqualFold(windows.UTF16ToString(entry.ExeFile[:]), base) &&
+			sameExecutable(processImagePath(pid), image) && isMCPCommandLine(processArgs(pid)) {
+			targets = append(targets, pid)
+		}
+		err = windows.Process32Next(snapshot, &entry)
+	}
+	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
+		return nil, fmt.Errorf("error at list processes: %w", err)
+	}
+
+	stopped := []uint32{}
+	errs := []error{}
+	for _, pid := range targets {
+		if err := terminateAndWait(pid); err != nil {
+			errs = append(errs, fmt.Errorf("pid %d: %w", pid, err))
+			continue
+		}
+		stopped = append(stopped, pid)
+	}
+	return stopped, errors.Join(errs...)
+}
+
+// sameExecutable は2つの実行ファイルの場所が同じかを返す（大文字小文字と区切りの違いは同じと見る）。
+func sameExecutable(a string, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+}
+
+// processArgs はプロセスのコマンドラインを引数に分けて返す（読めなければ nil）。
+func processArgs(pid uint32) []string {
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = windows.CloseHandle(handle) }()
+	var size uint32
+	_ = windows.NtQueryInformationProcess(handle, windows.ProcessCommandLineInformation, nil, 0, &size)
+	if size == 0 {
+		return nil
+	}
+	buffer := make([]byte, size)
+	if err := windows.NtQueryInformationProcess(handle, windows.ProcessCommandLineInformation, unsafe.Pointer(&buffer[0]), size, &size); err != nil {
+		return nil
+	}
+	commandLine := (*windows.NTUnicodeString)(unsafe.Pointer(&buffer[0])).String()
+	args, err := windows.DecomposeCommandLine(commandLine)
+	if err != nil {
+		return nil
+	}
+	return args
+}
+
+// terminateAndWait はプロセスを止め、exe の掴みが外れるよう終わるまで待つ。
+func terminateAndWait(pid uint32) error {
+	handle, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, pid)
+	if err != nil {
+		return fmt.Errorf("error at open process: %w", err)
+	}
+	defer func() { _ = windows.CloseHandle(handle) }()
+	if err := windows.TerminateProcess(handle, 1); err != nil {
+		return fmt.Errorf("error at terminate process: %w", err)
+	}
+	event, err := windows.WaitForSingleObject(handle, 10000)
+	if err != nil {
+		return fmt.Errorf("error at wait process: %w", err)
+	}
+	if event != windows.WAIT_OBJECT_0 {
+		return errors.New("process did not exit in 10 seconds")
+	}
+	return nil
 }

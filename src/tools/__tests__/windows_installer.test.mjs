@@ -68,12 +68,13 @@ describe('gkill.iss', () => {
       expect(code).not.toContain(forbidden)
     }
     // 外部コマンドとして起動してよいのは gkill_server.exe と、アンインストーラー（保守の画面から）だけ。
-    // {tmp} に取り出した gkill_server.exe（これから入れる版）は、AI 連携のページの detect にだけ使う（何も書かない）
+    // {tmp} に取り出した gkill_server.exe（これから入れる版）は、AI 連携のページの detect と、上書きの前に
+    // AI アプリが起こした gkill を止める ai_clients stop（--exe で {app} の exe を渡す）にだけ使う（設定は何も書かない）
     const execs = [...codeSection(ISS).matchAll(/\b(Exec|ExecAndCaptureOutput|ShellExec)\(([^,]*),\s*([^,]*),/g)].map((m) => ({ target: m[2].trim(), params: m[3].trim() }))
     expect(execs.length).toBeGreaterThan(0)
     for (const { target, params } of execs) {
       if (target === "ExpandConstant('{tmp}\\gkill_server.exe')") {
-        expect(params.startsWith("'ai_clients detect'")).toBe(true)
+        expect(params.startsWith("'ai_clients detect'") || params.startsWith("'ai_clients stop --exe '")).toBe(true)
         continue
       }
       expect(target === "ExpandConstant('{app}\\gkill_server.exe')" || target === "''").toBe(true)
@@ -102,6 +103,21 @@ describe('gkill.iss', () => {
     const silent = fn.indexOf("if WizardSilent and (TestParam('GKILLAI') <> '') then")
     expect(silent).toBeGreaterThan(0)
     expect(silent).toBeLessThan(fn.indexOf('AIPageShown then'))
+  })
+
+  test('上書きとアンインストールの前に、AI アプリが起こした gkill（MCP サーバ）を止める', () => {
+    // AI アプリを開いたままだと、それが起こした gkill_server.exe mcp が exe を掴み、上書きもアンインストールも「使用中」で止まる
+    const code = codeSection(ISS)
+    const prepare = code.slice(code.indexOf('function PrepareToInstall('), code.indexOf('procedure CurPageChanged('))
+    expect(prepare.indexOf("'autostart stop'")).toBeGreaterThan(0)
+    expect(prepare.indexOf("'ai_clients stop --exe '")).toBeGreaterThan(prepare.indexOf("'autostart stop'"))
+    expect(prepare).toContain("Result := CustomMessage('AIStopFailed')")
+    const uninstallRun = ISS.split(/^\[UninstallRun\]$/m)[1].split(/^\[/m)[0]
+    const stop = uninstallRun.indexOf('Parameters: "ai_clients stop')
+    expect(stop).toBeGreaterThan(0)
+    expect(stop).toBeLessThan(uninstallRun.indexOf('Parameters: "ai_clients remove --managed'))
+    const aiClientsGo = fs.readFileSync(path.join(COMMON_DIR, 'ai_clients.go'), 'utf8')
+    expect(aiClientsGo).toContain('aiClientsStopCmd.Flags().StringVar(&aiClientsStopExe, "exe"')
   })
 
   test('「インストール準備完了」の一覧に、AI 連携で選んだアプリと許す操作が出る', () => {

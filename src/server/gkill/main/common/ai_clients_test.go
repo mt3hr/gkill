@@ -613,3 +613,23 @@ func TestIsClaudeDesktopImage(t *testing.T) {
 		}
 	}
 }
+
+// AI アプリが起こした gkill（mcp サブコマンド）だけを止める対象にし、待ち受けるサーバは止めない。
+func TestIsMCPCommandLine(t *testing.T) {
+	cases := []struct {
+		args []string
+		want bool
+	}{
+		{[]string{`C:\gkill\gkill_server.exe`, "--gkill_home_dir", `C:\home`, "mcp", "--kind", "read"}, true},
+		{[]string{`C:\gkill\gkill_server.exe`, "mcp"}, true},
+		{[]string{`C:\gkill\gkill_server.exe`}, false},
+		{[]string{`C:\gkill\gkill_server.exe`, "--gkill_home_dir", `C:\home`}, false},
+		{[]string{`C:\mcp\gkill_server.exe`, "--gkill_home_dir", `C:\mcp home`}, false},
+		{nil, false},
+	}
+	for _, c := range cases {
+		if got := isMCPCommandLine(c.args); got != c.want {
+			t.Errorf("isMCPCommandLine(%q) = %v, want %v", c.args, got, c.want)
+		}
+	}
+}

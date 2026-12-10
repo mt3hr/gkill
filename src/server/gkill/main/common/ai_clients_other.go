@@ -11,3 +11,8 @@ func claudeDesktopRunning() (bool, error) {
 func installedPackages() []string {
 	return nil
 }
+
+// stopMCPProcesses は Windows 以外では何もしない（インストーラーが exe を上書きする前に呼ぶのは Windows だけ）。
+func stopMCPProcesses(_ string) ([]uint32, error) {
+	return nil, nil
+}
