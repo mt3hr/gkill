@@ -36,8 +36,9 @@ export function createGuest(vbox) {
         vbox.run(['guestcontrol', cfg.name, 'copyto', ...auth, ...(recursive ? ['--recursive'] : []), `--target-directory=${guestDir}\\`, file])
     }
     // VM の中のファイルを hostDir へ写す（インストーラーのログを持ち帰る）
+    // 写し先の末尾に区切りを付ける（付けないと「写し先がフォルダーとして既にある」で失敗する）
     function copyFrom(guestPath, hostDir) {
-        vbox.run(['guestcontrol', cfg.name, 'copyfrom', ...auth, `--target-directory=${hostDir}`, guestPath], { quiet: true })
+        vbox.run(['guestcontrol', cfg.name, 'copyfrom', ...auth, `--target-directory=${hostDir}${path.sep}`, guestPath], { quiet: true })
     }
     function writeFile(guestPath, content) {
         const b64 = Buffer.from(content, 'utf8').toString('base64')

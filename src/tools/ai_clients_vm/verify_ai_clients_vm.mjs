@@ -154,13 +154,16 @@ async function main() {
             // インストーラーが止めて上書きできることを確かめる（止めないと「使用中」で中止になる）
             guest.ps("Get-Process claude -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\WindowsApps\\Claude_*' -or $_.Path -like '*\\AnthropicClaude\\*' } | Stop-Process -Force")
             await sleep(5000)
-            // 保守モードの前の AI アプリの設定を持ち帰る（アプリを使った後に gkill の項が「書き換えられた」と見えたとき、何が足されたかを見るため）
-            guest.ps([
-                `Copy-Item -Force (Join-Path $env:USERPROFILE '.codex\\config.toml') ${psQuote(GUEST_WORK + '\\codex_config_before_maintenance.toml')} -ErrorAction SilentlyContinue`,
-                `Copy-Item -Force (Join-Path $env:USERPROFILE '.gemini\\config\\mcp_config.json') ${psQuote(GUEST_WORK + '\\antigravity_mcp_config_before_maintenance.json')} -ErrorAction SilentlyContinue`,
-            ].join('\n'))
-            pullLog('codex_config_before_maintenance.toml')
-            pullLog('antigravity_mcp_config_before_maintenance.json')
+            // 保守モードの前の AI アプリの設定を持ち帰る（アプリを使った後に gkill の項が「書き換えられた」と見えたとき、何が足されたかを見るため）。
+            // 中身を読んで手元に書く（Copy-Item は、アプリが開いたままのファイルを黙って写せないことがある）
+            for (const [relative, saveAs] of [['.codex\\config.toml', 'codex_config_before_maintenance.toml'], ['.gemini\\config\\mcp_config.json', 'antigravity_mcp_config_before_maintenance.json']]) {
+                try {
+                    const content = guest.ps(`$file = Join-Path $env:USERPROFILE ${psQuote(relative)}\nif (Test-Path $file) { Get-Content -Raw -Encoding UTF8 $file }`)
+                    fs.writeFileSync(path.join(outDir, saveAs), content)
+                } catch (err) {
+                    console.log(`  （${saveAs} を持ち帰れませんでした: ${err.message.split('\n')[0]}）`)
+                }
+            }
             const mcpBefore = guest.ps(`@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq ${psQuote(exe)} -and $_.CommandLine -match ' mcp ' }).Count`).trim()
             const maintCode = await runFromDesktop(agent, guest, {
                 name: 'maintenance', exe: guestInstaller, timeoutMs: 900000,
@@ -191,7 +194,8 @@ async function main() {
             // アンインストーラーは自分を消すために子を起こして先に戻るので、本体が消えるまで待つ
             await waitFor(() => guest.ps(`Test-Path ${psQuote(exe)}`).trim() === 'False', { timeoutMs: 300000, intervalMs: 5000, what: 'gkill_server.exe が消えること' })
             await sleep(3000)
-            const afterUninstall = compareRegistrations(detect(guest, GUEST_DETECT_EXE), { claude_code: 'none', antigravity: 'modified' })
+            // 書き換えた項は残し、gkill の記録からは外す（もう gkill の項ではないので、detect は other と見る）
+            const afterUninstall = compareRegistrations(detect(guest, GUEST_DETECT_EXE), { claude_code: 'none', antigravity: 'other' })
             step('アンインストールで gkill が書いたままの項だけ消え、書き換えた項は残った', afterUninstall.length === 0, afterUninstall.join(' / '))
 
             // 8. サンプルデータ（いまのツリーのサンプルデータといまの exe。リリースの zip と同じ組み合わせ）
