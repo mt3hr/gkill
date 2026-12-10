@@ -12,6 +12,8 @@ export async function openSampleData(ctx) {
         file: `${home}\\gkill_server.exe`,
         args: ['--gkill_home_dir', '.', '--address', '127.0.0.1:8888'],
         cwd: home,
+        // サーバの黒窓は最小化で起こす（そのままだと Edge の前に出て、パスワード未設定の案内などが映り込むことがある）
+        windowStyle: 'Minimized',
     })
     await ctx.agent.request('start_edge', { url: 'about:blank' })
     const { page } = await ctx.connectBrowser()

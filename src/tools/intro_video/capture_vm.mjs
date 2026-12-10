@@ -13,7 +13,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
-import { AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestRecordArgs, snapshotForLang } from './vm_commands.mjs'
+import { AGENT_VERSION, SAMPLE_DATA_ASSET, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, encodePowerShell, guestAuthArgs, guestRecordArgs, sampleDataReplaceScript, snapshotForLang } from './vm_commands.mjs'
 import { createVBox, powerOffVm, runWhenUnlocked, waitFor } from './vbox.mjs'
 import { connectAgent, createInput, waitForAgent } from './agent_client.mjs'
 import { alignToRecording, createTimeline, fastForward, runScenes } from './timeline.mjs'
@@ -24,6 +24,7 @@ import { createHypervisorNotice } from './host_hypervisor.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..', '..')
+const POWERSHELL = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
 const GUEST_SCRIPTS = ['agent.ps1', 'boot.ps1', 'setup_user.ps1']
 const TAKE_FILE = 'take.mkv'
 // VM から届いたままの録画（コマの時刻が VM の中の時計の値）。0 起点に詰め直して TAKE_FILE にしたら消す
@@ -35,7 +36,7 @@ export const FAST_MIN_MS = 1500
 export const CUT_FACTOR = 1000
 
 export function parseCaptureArgs(argv) {
-    const options = { script: null, lang: 'ja', snapshot: undefined, date: null, keepRunning: false, gui: false }
+    const options = { script: null, lang: 'ja', snapshot: undefined, date: null, keepRunning: false, gui: false, sampleData: null }
     for (let i = 0; i < argv.length; i++) {
         const [key, inlineValue] = argv[i].split(/=(.*)/s, 2)
         const value = () => inlineValue ?? argv[++i]
@@ -48,11 +49,17 @@ export function parseCaptureArgs(argv) {
             // VM の窓を出す（既定は出さない。窓を出すと窓の大きさが VM の画面の大きさとして送られ、
             // 仕様値の大きさの指示が効かなくなる。窓は様子を見たいときだけ）
             case '--gui': options.gui = true; break
+            // 撮る直前に VM の中のサンプルデータをこの zip（gkill_sample_data_<版>.zip）で入れ替える。
+            // スナップショットのサンプルデータは作ったときの版のままなので、公開した版を映すときに付ける
+            case '--sample_data': options.sampleData = value(); break
             default: throw new Error(`知らない引数です: ${argv[i]}`)
         }
     }
     if (!options.script || !/^[a-z0-9_]+$/.test(options.script)) throw new Error('--script <名前>（scripts/ の下のファイル名。英小文字・数字・_）を指定してください')
     if (!TTS_LANGS.includes(options.lang)) throw new Error(`--lang は ${TTS_LANGS.join(' / ')} のどれかです: ${options.lang}`)
+    if (options.sampleData !== null && !SAMPLE_DATA_ASSET.test(path.basename(options.sampleData ?? ''))) {
+        throw new Error(`--sample_data は gkill_sample_data_<版>.zip を指定してください: ${options.sampleData}`)
+    }
     return options
 }
 
@@ -116,6 +123,25 @@ async function ensureCurrentAgent(cfg, desk, agent, info) {
     }, { timeoutMs: 120000, intervalMs: 2000, what: `入力係（版 ${AGENT_VERSION}）の応答` })
 }
 
+// VM の中のサンプルデータを zip で入れ替える（--sample_data）。zip はファイルの窓口から入力係が落とし、
+// 展開は guestcontrol の PowerShell で行う（入力係の start_process は終わりを待たない）
+async function replaceSampleData(vbox, cfg, desk, agent, zipFile) {
+    const name = path.basename(zipFile)
+    desk.offer(name, zipFile)
+    const res = await agent.request('fetch', {
+        subdir: 'sample_zip',
+        files: [{ name, size: fs.statSync(zipFile).size, url: desk.guestUrl(cfg.natGateway, 'get', name) }],
+    }, { timeoutMs: 600000 })
+    const passwordFile = path.join(repoRoot, 'build', 'video', 'vm', 'guest_password.local.txt')
+    const out = vbox.run(['guestcontrol', cfg.name, 'run', ...guestAuthArgs(cfg, passwordFile),
+        '--profile', `--exe=${POWERSHELL}`, '--wait-stdout', '--wait-stderr', '--',
+        'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodePowerShell(sampleDataReplaceScript(cfg, `${res.dir}\\${name}`))], { quiet: true })
+    if (!out.includes('sample_data_ok')) throw new Error(`サンプルデータを入れ替えられませんでした:\n${out}`)
+    const version = out.split(/\r?\n/).find((line) => /version|\d+\.\d+\.\d+/.test(line))?.trim() ?? '（版の行なし）'
+    console.log(`サンプルデータを ${name} で入れ替えました（${version}）`)
+    return version
+}
+
 async function connectBrowser(cfg) {
     const browser = await waitFor(() => chromium.connectOverCDP(`http://127.0.0.1:${cfg.cdpHostPort}`),
         { timeoutMs: 60000, intervalMs: 1000, what: 'VM の Edge（リモートデバッグ）への接続' })
@@ -126,6 +152,18 @@ async function connectBrowser(cfg) {
     await session.send('Browser.setDownloadBehavior', { behavior: 'default' })
     await session.detach()
     return { browser, page }
+}
+
+// Edge の「日本語から翻訳しますか」の吹き出しを出さないポリシーを入れる（英語版の撮影で映り込む）。
+// VM を作るときの boot.ps1 にもあるが、それより前に取ったスナップショット（*_en）には入っていないので、撮るたびに入れる。
+// 入力係は管理者で動くので HKLM に書ける。Edge は台本が後で起こすので、起こす前に入れれば効く
+async function disableEdgeTranslate(agent) {
+    await agent.request('start_process', {
+        file: 'C:\\Windows\\System32\\reg.exe',
+        args: ['add', 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge', '/v', 'TranslateEnabled', '/t', 'REG_DWORD', '/d', '0', '/f'],
+        windowStyle: 'Hidden',
+    })
+    await new Promise((resolve) => setTimeout(resolve, 1500))
 }
 
 // 撮る前に録画の ffmpeg を一度だけ空で起こす。コールドブートで起こしたスナップショット（sample_ready）では、
@@ -203,6 +241,8 @@ async function main() {
         }, { timeoutMs: 600000 })
         if (fetched.fetched > 0) console.log(`VM に ffmpeg を置きました（${fetched.fetched} ファイル）`)
         await warmUpRecorder(agent, cfg)
+        await disableEdgeTranslate(agent)
+        const sampleDataVersion = options.sampleData === null ? null : await replaceSampleData(vbox, cfg, desk, agent, path.resolve(options.sampleData))
 
         // 台本へ渡す道具。page は入力（input）が要素の位置を画面の座標へ直すときに使うタブで、台本が開いているタブ・窓に合わせて差し替える
         const ctx = {
@@ -271,7 +311,7 @@ async function main() {
             track: stopped.track ?? [],
         })
         console.log(`録り始めに気づくまでの遅れ: ${aligned.offsetMs} ms（タイムラインとマウスの記録をこの分そろえました）`)
-        fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ take: take.id, lang: options.lang, scenes: stampNarrationDigests(aligned.scenes, manifest.scenes), fast: aligned.fast }, null, 2))
+        fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ take: take.id, lang: options.lang, ...(sampleDataVersion === null ? {} : { sampleData: sampleDataVersion }), scenes: stampNarrationDigests(aligned.scenes, manifest.scenes), fast: aligned.fast }, null, 2))
         // 録画にはカーソルを描かないので、合成の段で重ねるためのマウスの記録を残す（t は録画の最初のコマからの ms）
         fs.writeFileSync(path.join(outDir, CURSOR_FILE), JSON.stringify({ take: take.id, track: aligned.track }, null, 2))
         // そろえられなかったときに調べられるよう、届いたままの録画はそろえ終わってから消す

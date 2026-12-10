@@ -55,7 +55,7 @@ const LABELS = {
         setupFinishPage: 'Completing the gkill Setup Wizard',
         setupFinish: 'Finish',
         edgeDownloadsOpenFile: 'Open file',
-        pwaInstallIcon: 'Install gkill$',
+        pwaInstallIcon: 'Install gkill( app)?$',
         pwaInstallConfirm: '^Install$',
         pwaAllow: '^Allow$',
         extractAll: 'Extract All...',
@@ -142,12 +142,60 @@ async function wheelUntilVisible(ctx, locator, { maxTicks = 40 } = {}) {
         if (await locator.count() > 0) {
             const box = await locator.boundingBox()
             const height = await ctx.page.evaluate(() => window.innerHeight)
-            if (box && box.y > 0 && box.y + box.height < height * 0.8) return
+            if (box && box.y > 0 && box.y + box.height < height * 0.8) {
+                // ホイールのなめらかなスクロールは惰性で動き続けるので、位置が止まるまで待ってから返す
+                // （VM が重いと、止まる前に押して隣の行を押すことがある）
+                if (await waitUntilStill(locator)) return
+                continue
+            }
         }
         await ctx.input.wheel(-120 * 3)
         await sleep(250)
     }
     throw new Error('要素が画面に入りませんでした')
+}
+
+// 要素の位置が 2 回続けて同じになるまで待つ。止まってから画面の中にあれば true
+async function waitUntilStill(locator, { timeoutMs = 5000 } = {}) {
+    let last = await locator.boundingBox()
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+        await sleep(300)
+        const now = await locator.boundingBox()
+        if (last && now && last.x === now.x && last.y === now.y) {
+            const height = await locator.page().evaluate(() => window.innerHeight)
+            return now.y > 0 && now.y + now.height < height * 0.8
+        }
+        last = now
+    }
+    return false
+}
+
+// マウスを要素に合わせ、ブラウザから見て本当にその要素の上にある（:hover）ことを確かめてから押す。
+// 押す位置は前面の Edge の窓の描画領域から求めるが、PWA の窓と行き来した後はその基準がずれて、隣の行を押すことがある。
+// ずれていれば、カーソルの下にある要素と狙う要素の縦の差だけ動かし直す
+async function clickHovered(ctx, page, locator, { attempts = 4 } = {}) {
+    await ctx.input.hover(locator)
+    for (let i = 0; i < attempts; i++) {
+        await sleep(300)
+        if (await locator.evaluate((el) => el.matches(':hover'))) {
+            await ctx.agent.request('click', { button: 'left', count: 1 })
+            return
+        }
+        const hoveredY = await page.evaluate(() => {
+            const list = document.querySelectorAll(':hover')
+            const el = list[list.length - 1]
+            if (!el) return null
+            const r = el.getBoundingClientRect()
+            return r.top + r.height / 2
+        })
+        const box = await locator.boundingBox()
+        if (hoveredY === null || !box) break
+        const dpr = await page.evaluate(() => window.devicePixelRatio)
+        const pos = await ctx.input.position()
+        await ctx.input.moveTo({ x: pos.x, y: Math.round(pos.y + (box.y + box.height / 2 - hoveredY) * dpr) })
+    }
+    throw new Error('マウスを要素に合わせられませんでした')
 }
 
 // Edge のダウンロードの吹き出しに、ファイルを開くリンクが出る（落とし終わる）まで待つ
@@ -249,8 +297,22 @@ export const take = {
             id: 'v1_pwa',
             async act(ctx) {
                 const l = labels(ctx)
-                await ctx.input.click({ uia: { windowMatch: 'Edge$', nameMatch: l.pwaInstallIcon, controlType: 'Button' } })
-                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { nameMatch: l.pwaInstallConfirm, controlType: 'Button' }))
+                // アイコンは表示の直後に「gkill アプリをインストール」の札へ広がることがあり、広がる途中に押すと確認が開かない。
+                // 確認が出なければ、広がり終えたアイコンをもう一度押す
+                const icon = { uia: { windowMatch: 'Edge$', nameMatch: l.pwaInstallIcon, controlType: 'Button' } }
+                const confirm = { nameMatch: l.pwaInstallConfirm, controlType: 'Button' }
+                await ctx.fastForward(FAST.wait, async () => {
+                    for (let attempt = 1; ; attempt++) {
+                        await ctx.input.click(icon)
+                        try {
+                            await waitForUia(ctx, confirm, { timeoutMs: 10000 })
+                            return
+                        } catch (e) {
+                            if (attempt >= 3) throw e
+                            await sleep(1500)
+                        }
+                    }
+                })
                 await ctx.input.click({ uia: { nameMatch: l.pwaInstallConfirm, controlType: 'Button' } })
                 await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { nameMatch: l.pwaAllow, controlType: 'Button' }, { timeoutMs: 30000 }))
                 await ctx.input.click({ uia: { nameMatch: l.pwaAllow, controlType: 'Button' } })
@@ -266,9 +328,17 @@ export const take = {
                 const release = await usePage(ctx, /github\.com\/mt3hr\/gkill\/releases\/tag\//)
                 await release.bringToFront()
                 await sleep(1000)
+                // bringToFront はタブを選ぶだけで、PWA の窓が前面のまま残ることがある。要素を押す位置は前面の Edge の窓から
+                // 求めるので、そのままだと PWA の窓の上端を基準に押して、上の行を押してしまう。リリースの窓のタブを押して前に出す
+                const releaseTitle = '^Release v[0-9.]+'
+                if (!new RegExp(releaseTitle).test((await ctx.agent.request('foreground')).title ?? '')) {
+                    await ctx.input.click({ uia: { windowMatch: `${releaseTitle}.*Edge$`, nameMatch: releaseTitle, controlType: 'TabItem' } })
+                    await waitForForeground(ctx, releaseTitle, { what: 'リリースのページの窓が前面に来る' })
+                    await sleep(500)
+                }
                 const link = release.locator('a', { hasText: SAMPLE_ASSET })
                 await wheelUntilVisible(ctx, link.first())
-                await ctx.input.click(link.first())
+                await clickHovered(ctx, release, link.first())
                 await ctx.fastForward(FAST.wait, () => waitForDownload(ctx))
                 await ctx.input.click({ uia: { nameMatch: l.explorerTaskbar, controlType: 'Button' } })
                 const zipItem = { windowMatch: l.explorerWindow, nameMatch: '^gkill_sample_data_[0-9.]+$', controlType: 'ListItem' }

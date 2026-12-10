@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest'
 import {
     AGENT_VERSION, VM_DEFAULTS, agentUpdateScript, biosTimeOffsetMs, createVmCommands, customizeUnattendedTemplate,
     encodePowerShell, findOsTypeId, findVBoxManage, guestAuthArgs, guestRecordArgs, parseMachineReadable, pickSampleDataAsset, postInstallCommand,
-    sampleDataGuestHome, sampleDataInstallScript, snapshotForLang, snapshotNames, unattendedArgs,
+    sampleDataGuestHome, sampleDataInstallScript, sampleDataReplaceScript, snapshotForLang, snapshotNames, unattendedArgs,
     AI_APPS, aiAppsInstallScript, parseAiAppsResult,
 } from '../intro_video/vm_commands.mjs'
 import { parseDeskPath } from '../intro_video/file_desk.mjs'
@@ -252,6 +252,18 @@ describe('sample_ready', () => {
         // 止め方が電源断になっても展開したものが残るよう、目印の前にディスクへ書き出す
         expect(script.trim().split('\n').slice(-2)).toEqual(['Write-VolumeCache -DriveLetter C', "'sample_ready_ok'"])
         expect(() => sampleDataInstallScript(VM_DEFAULTS, { name: "x'.zip", url: zip.browser_download_url })).toThrow('想定と違います')
+    })
+
+    test('撮る直前にサンプルデータを入れ替える PowerShell: 置き場を作り直して置いた zip を展開し、gkill_server.exe と版を確かめて目印を出す', () => {
+        const zipPath = `${VM_DEFAULTS.guestDir}\\sample_zip\\gkill_sample_data_9.9.9.zip`
+        const script = sampleDataReplaceScript(VM_DEFAULTS, zipPath)
+        expect(script).toContain(`Expand-Archive -Path '${zipPath}' -DestinationPath $dir`)
+        expect(script.indexOf('Remove-Item -Recurse -Force $dir')).toBeLessThan(script.indexOf('Expand-Archive'))
+        expect(script).not.toContain('Invoke-WebRequest')
+        expect(script).toContain(`& '${sampleDataGuestHome(VM_DEFAULTS)}\\gkill_server.exe' version`)
+        expect(script.trim().split('\n').at(-1)).toBe("'sample_data_ok'")
+        expect(() => sampleDataReplaceScript(VM_DEFAULTS, `${VM_DEFAULTS.guestDir}\\other.zip`)).toThrow('想定と違います')
+        expect(() => sampleDataReplaceScript(VM_DEFAULTS, `C:\\x'y\\gkill_sample_data_9.9.9.zip`)).toThrow('想定と違います')
     })
 
     test('snapshot list --machinereadable からスナップショットの名前を取り出す', () => {
@@ -879,6 +891,9 @@ describe('引数', () => {
         expect(parseCaptureArgs(['--script', 'smoke', '--gui']).gui).toBe(true)
         expect(parseCaptureArgs(['--script=smoke', '--date', '2024-01-01T10:00:00+09:00']).date).toBe('2024-01-01T10:00:00+09:00')
         expect(() => parseCaptureArgs([])).toThrow('--script')
+        expect(parseCaptureArgs(['--script', 'v2_tour']).sampleData).toBe(null)
+        expect(parseCaptureArgs(['--script', 'v2_tour', '--sample_data', 'build\\video\\gkill_sample_data_9.9.9.zip']).sampleData).toBe('build\\video\\gkill_sample_data_9.9.9.zip')
+        expect(() => parseCaptureArgs(['--script', 'v2_tour', '--sample_data', 'other.zip'])).toThrow('--sample_data')
         expect(() => parseCaptureArgs(['--script', '../x'])).toThrow('--script')
         expect(() => parseCaptureArgs(['--script', 'smoke', '--fps', '60'])).toThrow('知らない引数')
     })

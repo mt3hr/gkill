@@ -256,10 +256,33 @@ export function sampleDataInstallScript(cfg, { name, url }) {
         `Invoke-WebRequest -UseBasicParsing -Uri '${url}' -OutFile $zip`,
         'Expand-Archive -Path $zip -DestinationPath $dir',
         'Remove-Item $zip',
-        `if (-not (Test-Path '${sampleDataGuestHome(cfg)}\\gkill_server.exe')) { throw 'zip の中に gkill_sample_data\\gkill_server.exe がありません' }`,
+        ...sampleDataCheckLines(cfg),
         // スナップショットの前の止め方は電源断になることがある（電源ボタンに応えない）ので、書いたものをディスクへ出し切っておく
         'Write-VolumeCache -DriveLetter C',
         "'sample_ready_ok'",
+    ].join('\n')
+}
+
+function sampleDataCheckLines(cfg) {
+    return [`if (-not (Test-Path '${sampleDataGuestHome(cfg)}\\gkill_server.exe')) { throw 'zip の中に gkill_sample_data\\gkill_server.exe がありません' }`]
+}
+
+// 撮る直前に、VM の中のサンプルデータを置いた zip で入れ替える PowerShell（capture_vm.mjs の --sample_data）。
+// スナップショットのサンプルデータは作ったときの版のままなので、公開した版を映すときに使う。
+// zip は入力係が置き場へ落としたもの。終わりに入った gkill_server の版の行と目印の行（sample_data_ok）を出す
+export function sampleDataReplaceScript(cfg, zipGuestPath) {
+    const name = zipGuestPath.split('\\').pop()
+    if (!SAMPLE_DATA_ASSET.test(name) || zipGuestPath.includes("'")) throw new Error(`サンプルデータの zip の名前が想定と違います: ${zipGuestPath}`)
+    return [
+        "$ErrorActionPreference = 'Stop'",
+        "$ProgressPreference = 'SilentlyContinue'",
+        `$dir = '${sampleDataGuestDir(cfg)}'`,
+        'if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }',
+        'New-Item -ItemType Directory -Force -Path $dir | Out-Null',
+        `Expand-Archive -Path '${zipGuestPath}' -DestinationPath $dir`,
+        ...sampleDataCheckLines(cfg),
+        `& '${sampleDataGuestHome(cfg)}\\gkill_server.exe' version`,
+        "'sample_data_ok'",
     ].join('\n')
 }
 

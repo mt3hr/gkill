@@ -13,7 +13,7 @@ VM の中の ffmpeg で録画する。
 | ファイル | 中身 |
 |---|---|
 | `create_vm.mjs` | `npm run intro_video_vm -- <サブコマンド>`。VM を作る（`create`）・入力係と設定を入れる（`setup`）・スナップショットを取る（`snapshot`）・画面を保存する（`screenshot`） |
-| `capture_vm.mjs` | `npm run intro_video_capture -- --script <名前> --lang ja\|en`。スナップショットを戻して起動し、台本の1テイクを読み上げの長さに合わせて録画して `build/video/takes/<名前>/<lang>/` に `take.mkv`・`timeline.json`・`cursor.json` を置く |
+| `capture_vm.mjs` | `npm run intro_video_capture -- --script <名前> --lang ja\|en`。スナップショットを戻して起動し、台本の1テイクを読み上げの長さに合わせて録画して `build/video/takes/<名前>/<lang>/` に `take.mkv`・`timeline.json`・`cursor.json` を置く。`--sample_data <gkill_sample_data_<版>.zip>` を付けると、撮る直前に VM の中のサンプルデータをその zip で入れ替える（スナップショットのサンプルデータは作ったときの版のまま。公開した版を映すときは、公開したリリースから落とした zip を渡す。入った版は `timeline.json` の `sampleData` に残る） |
 | `vm_commands.mjs` | VM の既定値（`VM_DEFAULTS`）・入力係の版（`AGENT_VERSION`）・VBoxManage と VM の中の ffmpeg の引数・入力係を入れ替える PowerShell の組み立て（純粋関数） |
 | `vbox.mjs` | VBoxManage を呼ぶ薄い層・条件が真になるまで待つ `waitFor`・VM の停止と電源断 |
 | `file_desk.mjs` | ファイルの窓口。VM が NAT のゲートウェイ越しに HTTP で、入力係と ffmpeg を取りに来て、録画を置いていく |

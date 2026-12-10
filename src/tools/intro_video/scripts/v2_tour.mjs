@@ -355,7 +355,7 @@ export const take = {
                 const range = new RegExp(`${PERIOD.year}-${pad(PERIOD.month)}-${pad(PERIOD.startDay)}.${PERIOD.year}-${pad(PERIOD.month)}-${pad(PERIOD.endDay)}`)
                 await ctx.fastForward(FAST.heavy, async () => {
                     await page.getByText(range).first().waitFor({ timeout: 60000 })
-                    await waitFor(async () => (await page.getByText(l.loading).count()) === 0, { timeoutMs: 180000, intervalMs: 500, what: 'Dnote の集計' })
+                    await waitFor(async () => (await page.getByText(l.loading).count()) === 0, { timeoutMs: 900000, intervalMs: 500, what: 'Dnote の集計' })
                 })
             },
         },
