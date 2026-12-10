@@ -54,7 +54,7 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
   - サーバはジョブオブジェクト（`KILL_ON_JOB_CLOSE`）に入れる。`schtasks /End` でランチャが止まると、サーバとプラグインもまとめて止まる。外すと、タスクを止めてもサーバが残り、更新で exe を上書きできない
 - **`ai_clients detect|add|remove` は AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）の設定に MCP の項を足す・外す**（`main/common/ai_clients*.go`、ADR-1005）。`setup --ai_clients <列> --ai_kind read|readwrite` はアカウントの後にこれを呼ぶ（渡さなければ触らない）。`ai_clients stop [--exe <exe>]` は AI アプリが起こした gkill（同じ exe の `mcp`）だけを止める。インストーラーが上書き・アンインストールの前に呼ぶ（AI アプリを開いたままだと exe を掴まれて「使用中」で止まる）。待ち受けるサーバは止めない
   - 項は exe のフルパス + `--gkill_home_dir <絶対パス> mcp --kind <種別>`。資格情報は書かない（ADR-0638 の自己発行セッションで入る）。接続先は既定と違うときだけ `GKILL_BASE_URL`
-  - **消すのは gkill が書いたままの項だけ。** 書いた項の指紋を `$GKILL_HOME/configs/ai_clients.json` に残し、今の指紋と一致するときだけ消す。利用者が書き換えた項・gkill 以外が書いた同じ名前の項には、足すときも消すときも触らない
+  - **消すのは gkill が書いたままの項だけ。** 書いた項の指紋を `$GKILL_HOME/configs/ai_clients.json` に残し、今の指紋と一致するときだけ消す。利用者が書き換えた項・gkill 以外が書いた同じ名前の項には、足すときも消すときも触らない（ChatGPT・Codex が塊の中に書き足すツールの許可 `tools` は指紋に入れない。入れると一度許可した利用者の項を消せなくなる）
   - **起動中の Claude Desktop には書かない**（設定を書き戻される）。`claude.exe` は Claude Code にもあるので、実行ファイルの場所で見分ける
   - Claude Code は公式 CLI（`claude mcp add <名前> --scope user -e … -- …`。名前を `-e` より前に置く）。ほかはバックアップ → 一時ファイルから差し替え → 読み直し。JSON はキーの並びを保ち、TOML は目印で囲んだ塊を足すだけで、書く前に全体を解析して壊すなら書かない
   - `detect` はホームに何も作らない（親の `PersistentPreRun` のログ初期化を通さない）。インストーラーはインストールの前に呼ぶ

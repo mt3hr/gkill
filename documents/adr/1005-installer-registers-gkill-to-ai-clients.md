@@ -35,6 +35,7 @@ gkill の記録を AI アプリから読む手段として、stdio の MCP サ�
 - **gkill が書いた項を記録する**: `$GKILL_HOME/configs/ai_clients.json` に、アプリ・項の名前・ファイル・項の指紋（中身の SHA-256）を残す
   - 消すのは「今の指紋 = 記録した指紋」の項だけ。利用者が書き換えた項・gkill 以外が書いた同じ名前の項は残し、その旨を出す
   - 指紋はキーの順と、アプリが足す既定値（`"type": "stdio"`・空の `env`）に左右されないように正規化して取る
+  - 2026-12-10 追記: **ツールごとの許可（`tools`）も指紋に入れない。** ChatGPT・Codex は、利用者がツールの使用を許可すると、gkill の塊の中に `[mcp_servers.<名前>.tools.<ツール>]` と `approval_mode = "approve"` を書き足す（リリース前の VM の検証で見つかった）。これを書き換えと見ると、一度でも許可した利用者の項は、保守でもアンインストールでも消せず、同じ内容を足すことも断る。塊ごと消せば許可の表も一緒に消えるので、外に残る表は無い。アプリが表を塊の外へ書いたときは、これまでどおり「塊の外にもある」と見て消さない
 - **書き方**
   - **Claude Code は公式 CLI**（`claude mcp add <名前> --scope user -e … -- <コマンド> <引数…>`）。`~/.claude.json` は動いている Claude Code のセッションも書くので、直接は書かない。読むのは指紋を取るときだけ
   - **ほかは設定ファイルを直接編集する。** 書く前に `<元の名前>.gkill-backup` を取り、一時ファイルに書いてから差し替え、読み直して書いた内容と同じかを確かめる
@@ -97,7 +98,7 @@ gkill の記録を AI アプリから読む手段として、stdio の MCP サ�
 
 ## Related tests
 
-- `src/server/gkill/main/common/ai_clients_test.go` — JSON の既存のキーの並び・ほかの項・BOM を保つこと、2回目は書かないこと、利用者が書き換えた項と gkill 以外の項に触れないこと、Claude Desktop の起動中は書かないこと、候補の場所が複数あれば全部に書くこと、新しい MSIX 版の `Claude-Data\claude_*` にも書くこと、TOML の塊の追加・置き換え・削除で元に戻ること、壊れる TOML には書かないこと、Claude Code は CLI で名前を `-e` より前に置くこと、入っていないアプリを並べないこと、setup の同期で外したアプリから消すこと、接続先の環境変数、Claude Desktop の実行ファイルの見分け方
+- `src/server/gkill/main/common/ai_clients_test.go` — ChatGPT・Codex が塊の中に書き足したツールの許可では書き換えと見ず、塊ごと消せること、JSON の既存のキーの並び・ほかの項・BOM を保つこと、2回目は書かないこと、利用者が書き換えた項と gkill 以外の項に触れないこと、Claude Desktop の起動中は書かないこと、候補の場所が複数あれば全部に書くこと、新しい MSIX 版の `Claude-Data\claude_*` にも書くこと、TOML の塊の追加・置き換え・削除で元に戻ること、壊れる TOML には書かないこと、Claude Code は CLI で名前を `-e` より前に置くこと、入っていないアプリを並べないこと、setup の同期で外したアプリから消すこと、接続先の環境変数、Claude Desktop の実行ファイルの見分け方
 - `src/server/gkill/main/common/setup_test.go` — AI 連携の段がアカウントの後に来ること、AI 連携の失敗でほかの手順を止めないこと、知らないアプリ名・種別を最初に止めること
 - `src/tools/__tests__/windows_installer.test.mjs` — `ai_clients` が gkill_server に登録されていること、`{tmp}` の exe は detect にだけ使うこと、空の選択も値として渡すこと、無人実行の `/GKILLAI` をページを通った印より先に見ること（`/VERYSILENT` でも Inno はページを通って CurPageChanged を呼ぶ）、上書きの前（`autostart stop` の後）とアンインストールの前（`remove --managed` の前）に `ai_clients stop` を呼ぶこと
 - `src/server/gkill/main/common/ai_clients_stop_windows_test.go` — 同じ exe で `mcp` を動かしているプロセスだけを止め、待ち受けるサーバ（`mcp` の無いコマンドライン）と自分と、場所の違う exe は止めないこと（実際に子プロセスを起こして確かめる。Windows だけ）

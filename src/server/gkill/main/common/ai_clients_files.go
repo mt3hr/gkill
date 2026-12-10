@@ -56,6 +56,9 @@ func (e aiClientEntry) object() map[string]any {
 
 // aiClientEntryHash は項の中身の指紋。キーの順と、アプリが足す既定値（"type": "stdio"・空の env）には左右されない。
 // gkill が書いたままかどうかは、記録した指紋と今の指紋が一致するかで決める。
+// tools（ツールごとの許可）も見ない。ChatGPT・Codex は利用者がツールの使用を許可すると、gkill の塊の中に
+// [mcp_servers.<名前>.tools.<ツール>] approval_mode = "approve" を書き足す。これを書き換えと見ると、
+// 一度でも許可した利用者の項は保守でもアンインストールでも消せなくなる（塊ごと消せば許可も一緒に消える）
 func aiClientEntryHash(object map[string]any) (string, error) {
 	normalized := map[string]any{}
 	for key, value := range object {
@@ -66,6 +69,9 @@ func aiClientEntryHash(object map[string]any) (string, error) {
 	}
 	if env, ok := normalized["env"].(map[string]any); ok && len(env) == 0 {
 		delete(normalized, "env")
+	}
+	if _, ok := normalized["tools"].(map[string]any); ok {
+		delete(normalized, "tools")
 	}
 	encoded, err := json.Marshal(normalized) // map のキーは並べ替えて書かれる
 	if err != nil {

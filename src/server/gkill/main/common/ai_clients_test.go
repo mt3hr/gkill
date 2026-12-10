@@ -418,6 +418,43 @@ func TestAIClientsTOMLBlockAddReplaceRemove(t *testing.T) {
 	}
 }
 
+// ChatGPT・Codex がツールの許可を塊の中に書き足しても、gkill が書いたままと見て、塊ごと消せる。
+func TestAIClientsTOMLToolApprovalsKeepItManaged(t *testing.T) {
+	h := newAIClientsTestHarness(t)
+	configPath := filepath.Join(h.mkdir(h.home, ".codex"), "config.toml")
+	original := "model = 'gpt-test'\n"
+	h.write(configPath, original)
+	if err := h.manager.Add(context.Background(), []string{aiClientCodex}, testAIClientEntry("gkill", "read")); err != nil {
+		t.Fatal(err)
+	}
+	// アプリが書き足す形（gkill の表の直後、終わりの目印の前）
+	approvals := "\n[mcp_servers.gkill.tools.gkill_get_kyous]\napproval_mode = \"approve\"\n"
+	h.write(configPath, strings.Replace(h.read(configPath), tomlBlockEnd("gkill"), strings.TrimPrefix(approvals, "\n")+tomlBlockEnd("gkill"), 1))
+	if !strings.Contains(h.read(configPath), "approval_mode") {
+		t.Fatal("許可を書き足せていない")
+	}
+	statuses, err := h.manager.Detect("gkill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line := statuses[2].line(); line != "client=codex installed=1 running=0 registered=managed kind=read" {
+		t.Errorf("detect = %q", line)
+	}
+	// 同じ内容を足しても書き直さない（許可が残る）
+	if err := h.manager.Add(context.Background(), []string{aiClientCodex}, testAIClientEntry("gkill", "read")); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(h.read(configPath), "approval_mode") {
+		t.Error("同じ内容なのに書き直して、許可が消えた")
+	}
+	if err := h.manager.Remove(context.Background(), []string{aiClientCodex}, "gkill"); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.read(configPath); got != original {
+		t.Errorf("消した後が元と違う（許可の表が残った）:\n%q", got)
+	}
+}
+
 // 利用者が塊の外に書いた同じ名前の項は書き換えない。インライン表のように足すと壊れるファイルにも書かない。
 func TestAIClientsTOMLRefusesUnmanagedAndBreakingWrites(t *testing.T) {
 	h := newAIClientsTestHarness(t)
