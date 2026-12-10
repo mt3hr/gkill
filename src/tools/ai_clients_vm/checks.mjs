@@ -89,6 +89,13 @@ export function answerHasSecret(answer, secret) {
     return String(answer ?? '').toLowerCase().includes(String(secret).toLowerCase())
 }
 
+// 試せないアプリ（プランの都合などで AI に質問できない）は、合言葉の代わりに「skip 理由」と打つ。理由を返す（skip でなければ null）。
+// 理由の無い skip は認めない（記録に残す理由が要る）
+export function parseSkipAnswer(answer) {
+    const match = /^\s*skip\s+(\S.*)$/i.exec(String(answer ?? ''))
+    return match ? match[1].trim() : null
+}
+
 // stdio の MCP（`gkill_server mcp`）へ流す1行ずつの JSON-RPC。初期化 → 初期化済みの通知 → ツールを1つ呼ぶ
 export function mcpCallLines(tool, args) {
     return [
@@ -215,6 +222,6 @@ export function resultRecord({ tree, version, steps, surfaces, finishedAt }) {
         finished_at: finishedAt,
         ok: failed === 0,
         steps: steps.map(({ name, ok, detail }) => ({ name, ok, detail })),
-        surfaces: surfaces.map(({ id, label, ok, screenshot, note }) => ({ id, label, ok, screenshot, note })),
+        surfaces: surfaces.map(({ id, label, ok, skipped = false, screenshot, note }) => ({ id, label, ok, skipped, screenshot, note })),
     }
 }

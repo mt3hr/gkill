@@ -35,11 +35,15 @@ export function createGuest(vbox) {
     function copyTo(file, guestDir, { recursive = false } = {}) {
         vbox.run(['guestcontrol', cfg.name, 'copyto', ...auth, ...(recursive ? ['--recursive'] : []), `--target-directory=${guestDir}\\`, file])
     }
+    // VM の中のファイルを hostDir へ写す（インストーラーのログを持ち帰る）
+    function copyFrom(guestPath, hostDir) {
+        vbox.run(['guestcontrol', cfg.name, 'copyfrom', ...auth, `--target-directory=${hostDir}`, guestPath], { quiet: true })
+    }
     function writeFile(guestPath, content) {
         const b64 = Buffer.from(content, 'utf8').toString('base64')
         ps(`[System.IO.File]::WriteAllBytes(${psQuote(guestPath)}, [Convert]::FromBase64String(${psQuote(b64)}))`)
     }
-    return { ps, copyTo, writeFile }
+    return { ps, copyTo, copyFrom, writeFile }
 }
 
 // エクスプローラーから .cmd を開いて（ふつうの権限・サインイン中のデスクトップで）実行し、終わるまで待つ。

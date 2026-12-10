@@ -31,7 +31,7 @@ import { waitForAgent } from '../intro_video/agent_client.mjs'
 import { createHypervisorNotice } from '../intro_video/host_hypervisor.mjs'
 import {
     AI_APPS_SNAPSHOT, AI_CLIENT_IDS, MAINTENANCE_KEEP,
-    answerHasSecret, compareRegistrations, makeChallenge, mcpCallLines, mcpCallResult, mcpCallScript,
+    answerHasSecret, compareRegistrations, parseSkipAnswer, makeChallenge, mcpCallLines, mcpCallResult, mcpCallScript,
     psQuote, resultRecord, surfacesFor,
 } from './checks.mjs'
 import { GUEST_WORK, POWERSHELL, cfg, createGuest, detect as detectIn, passwordFile, runFromDesktop, sleep } from './vm_guest.mjs'
@@ -86,12 +86,21 @@ async function main() {
             guest.ps(`New-Item -ItemType Directory -Force -Path ${psQuote(GUEST_WORK)} | Out-Null`)
             guest.copyTo(installer, GUEST_WORK)
             const guestInstaller = `${GUEST_WORK}\\${path.basename(installer)}`
+            // インストーラーのログを記録のフォルダへ持ち帰る（VM は終わりに電源を切るので、中に残しても見られない）
+            const pullLog = (name) => {
+                try {
+                    guest.copyFrom(`${GUEST_WORK}\\${name}`, outDir)
+                } catch (err) {
+                    console.log(`  （${name} を持ち帰れませんでした: ${err.message.split('\n')[0]}）`)
+                }
+            }
 
             // 1. インストール（クイック・AI アプリを全部選ぶ）
             const installCode = await runFromDesktop(agent, guest, {
                 name: 'install', exe: guestInstaller, timeoutMs: 900000,
                 args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/TYPE=quick', `/GKILLAI=${AI_CLIENT_IDS.join(',')}`, `/LOG=${GUEST_WORK}\\install.log`],
             })
+            pullLog('install.log')
             if (!step('インストール（クイック・AI アプリを全部選ぶ）', installCode === 0, `終了コード ${installCode}`)) return
             const exe = `${GUEST_APP}\\gkill_server.exe`
 
@@ -128,20 +137,37 @@ async function main() {
                     args: ['-NoProfile', '-Command', `Get-Content -Raw -Encoding UTF8 '${GUEST_WORK}\\question.txt' | Set-Clipboard`],
                 })
                 console.log(`── ${surface.label}: ${surface.how}質問を貼り付けて送ってください`)
-                const typed = await rl.question('   答えが出たら、AI が答えた合言葉を打ち込んで Enter（答えられなかったら空のまま Enter）: ')
+                const typed = await rl.question('   答えが出たら、AI が答えた合言葉を打ち込んで Enter（答えられなかったら空のまま Enter。プランの都合などで試せないアプリは「skip 理由」）: ')
                 const screenshot = path.join(outDir, `${surface.id}.png`)
                 vbox.run(['controlvm', cfg.name, 'screenshotpng', screenshot], { quiet: true })
-                const ok = answerHasSecret(typed, challenge.secret)
-                surfaceResults.push({ ...surface, ok, screenshot: path.relative(ROOT, screenshot), note: ok ? '' : '合言葉が一致しない' })
-                console.log(`   ${ok ? 'OK' : 'NG'}  ${surface.label}${ok ? '' : '（合言葉が一致しません。画面のスクリーンショットを見てください: ' + screenshot + '）'}`)
+                const skipReason = parseSkipAnswer(typed)
+                const skipped = skipReason !== null
+                const ok = skipped || answerHasSecret(typed, challenge.secret)
+                const note = skipped ? `試せないので OK 扱い（${skipReason}）` : ok ? '' : '合言葉が一致しない'
+                surfaceResults.push({ ...surface, ok, skipped, screenshot: path.relative(ROOT, screenshot), note })
+                console.log(`   ${ok ? 'OK' : 'NG'}  ${surface.label}${skipped ? '（' + note + '）' : ok ? '' : '（合言葉が一致しません。画面のスクリーンショットを見てください: ' + screenshot + '）'}`)
             }
 
-            // 6. 保守モードで一部を外す
+            // 6. 保守モードで一部を外す。
+            // Claude Desktop だけ先に閉じる（起動中の Claude Desktop には書かない約束。利用者も閉じてから行う）。
+            // ほかの AI アプリは開いたままにし、それらが起こした gkill（MCP サーバ）が exe を掴んでいても、
+            // インストーラーが止めて上書きできることを確かめる（止めないと「使用中」で中止になる）
+            guest.ps("Get-Process claude -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\WindowsApps\\Claude_*' -or $_.Path -like '*\\AnthropicClaude\\*' } | Stop-Process -Force")
+            await sleep(5000)
+            // 保守モードの前の AI アプリの設定を持ち帰る（アプリを使った後に gkill の項が「書き換えられた」と見えたとき、何が足されたかを見るため）
+            guest.ps([
+                `Copy-Item -Force (Join-Path $env:USERPROFILE '.codex\\config.toml') ${psQuote(GUEST_WORK + '\\codex_config_before_maintenance.toml')} -ErrorAction SilentlyContinue`,
+                `Copy-Item -Force (Join-Path $env:USERPROFILE '.gemini\\config\\mcp_config.json') ${psQuote(GUEST_WORK + '\\antigravity_mcp_config_before_maintenance.json')} -ErrorAction SilentlyContinue`,
+            ].join('\n'))
+            pullLog('codex_config_before_maintenance.toml')
+            pullLog('antigravity_mcp_config_before_maintenance.json')
+            const mcpBefore = guest.ps(`@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq ${psQuote(exe)} -and $_.CommandLine -match ' mcp ' }).Count`).trim()
             const maintCode = await runFromDesktop(agent, guest, {
                 name: 'maintenance', exe: guestInstaller, timeoutMs: 900000,
                 args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/GKILLMAINT=ai', `/GKILLAI=${MAINTENANCE_KEEP.join(',')}`, `/LOG=${GUEST_WORK}\\maintenance.log`],
             })
-            step('保守モード（AI 連携の設定を変える）', maintCode === 0, `終了コード ${maintCode}`)
+            pullLog('maintenance.log')
+            step('保守モード（AI 連携の設定を変える）', maintCode === 0, `終了コード ${maintCode}（始める前に AI アプリの gkill が ${mcpBefore} 個動いていた）`)
             const afterMaint = compareRegistrations(detect(guest, exe),
                 Object.fromEntries(AI_CLIENT_IDS.map((id) => [id, MAINTENANCE_KEEP.includes(id) ? 'managed' : 'none'])))
             step(`保守モードで外したアプリだけ項が消えた（残す: ${MAINTENANCE_KEEP.join(', ')}）`, afterMaint.length === 0, afterMaint.join(' / '))
@@ -160,6 +186,7 @@ async function main() {
                 name: 'uninstall', exe: `${GUEST_APP}\\unins000.exe`, timeoutMs: 600000,
                 args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', `/LOG=${GUEST_WORK}\\uninstall.log`],
             })
+            pullLog('uninstall.log')
             step('アンインストール', uninstallCode === 0, `終了コード ${uninstallCode}`)
             // アンインストーラーは自分を消すために子を起こして先に戻るので、本体が消えるまで待つ
             await waitFor(() => guest.ps(`Test-Path ${psQuote(exe)}`).trim() === 'False', { timeoutMs: 300000, intervalMs: 5000, what: 'gkill_server.exe が消えること' })

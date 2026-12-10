@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest'
 import {
     AI_CLIENT_IDS, MAINTENANCE_KEEP, SAMPLE_DATA_BATS, SAMPLE_DATA_ENTRY_NAME, SAMPLE_DATA_URL, SURFACES,
     answerHasSecret, batchRunnerCmd, compareRegistrations, launcherCmd, makeChallenge, mcpCallLines, mcpCallResult, mcpCallScript,
-    mcpCallText, parseDetect, psQuote, repNameCount, resultRecord, surfacesFor,
+    mcpCallText, parseDetect, parseSkipAnswer, psQuote, repNameCount, resultRecord, surfacesFor,
 } from '../ai_clients_vm/checks.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -70,6 +70,19 @@ describe('ai_clients_vm', () => {
         expect(answerHasSecret('合言葉は KIWI89ABCDEF です。', c.secret)).toBe(true)
         expect(answerHasSecret('', c.secret)).toBe(false)
         expect(answerHasSecret('kiwi89abcde', c.secret)).toBe(false)
+    })
+
+    test('試せないアプリは「skip 理由」で OK 扱いにでき、理由の無い skip は認めない', () => {
+        expect(parseSkipAnswer('skip プランの都合で使えない')).toBe('プランの都合で使えない')
+        expect(parseSkipAnswer('  SKIP  理由あり ')).toBe('理由あり')
+        expect(parseSkipAnswer('skip')).toBe(null)
+        expect(parseSkipAnswer('skip   ')).toBe(null)
+        expect(parseSkipAnswer('kiwi89abcdef')).toBe(null)
+        expect(parseSkipAnswer('')).toBe(null)
+        const record = resultRecord({ tree: 't', version: 'v', finishedAt: 'f', steps: [],
+            surfaces: [{ id: 'claude_code', label: 'Claude Code', ok: true, skipped: true, screenshot: '', note: '試せないので OK 扱い（理由）' }] })
+        expect(record.ok).toBe(true)
+        expect(record.surfaces[0].skipped).toBe(true)
     })
 
     test('stdio の MCP: 初期化 → 通知 → tools/call の3行で、応答は id=2 を見る', () => {
