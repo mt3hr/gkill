@@ -60,6 +60,9 @@ func NewGitRep(reppath string) (GitCommitLogRepository, error) {
 	}
 
 	gitrep, err := git.PlainOpen(reppath)
+	if err != nil && isGitExtensionRejected(err) {
+		gitrep, err = openGitRepIgnoringWorktreeConfig(reppath, err)
+	}
 	if err != nil {
 		// ErrNotGitRepositoryを判別できるよう%wで包む
 		return nil, fmt.Errorf("error at open git repository %s: %w", reppath, err)
