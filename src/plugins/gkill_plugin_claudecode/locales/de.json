@@ -1,0 +1,20 @@
+{
+    "RECORD_QUESTION_ANSWERS": "Ihre Antworten: {answers}",
+    "SENDER_YOU": "Sie",
+    "SUBAGENT_LABEL": "{type} „{description}“",
+    "CONFIG_COMMENT": "Tragen Sie in source_dirs Pfade zu Ordnern oder Dateien ein. Die Platzhalter * ** ? [], ein führendes ~ und Umgebungsvariablen (etwa $HOME) sind möglich. Ein Ordner wird rekursiv nach Sitzungsprotokollen (.jsonl) durchsucht; eine direkt angegebene Datei wird unverändert gelesen. Leer gelassen, wird ~/.claude/projects gelesen. In language steht die Anzeigesprache (ja / en / zh / ko / es / fr / de); ohne Angabe wird die Sprache des Betriebssystems verwendet. Änderungen gelten ab der nächsten Suche (gkill muss nicht neu gestartet werden). Schlüssel, die mit _ beginnen, sind nur Erläuterungen und können gelöscht werden.",
+    "CONFIG_TITLE": "Claude Code Chatprotokoll-Plugin",
+    "PROGRESS_UNIT_SESSIONS": "Sitzungen",
+    "STAT_TARGET_FILES": "Zieldateien",
+    "STAT_KYOU_COUNT": "Kyou",
+    "STAT_LAST_SCAN": "Letzter Scan",
+    "STAT_CACHE_DB": "Cache-DB",
+    "NOTICE_SCAN_ERROR": "Fehler beim Scannen:",
+    "FORM_SOURCE_DIRS_LABEL": "Ort der Sitzungsprotokolle (eine Angabe pro Zeile: Ordner oder Datei; Platzhalter erlaubt; gilt nach dem Speichern ab der nächsten Suche)",
+    "NOTE_MATCHED": "passende Ordner werden rekursiv durchsucht, passende Dateien unverändert gelesen",
+    "NOTE_DEFAULT_DIR": "Wird der Schlüssel weggelassen oder leer gelassen, wird `{dir}` verwendet.",
+    "STATUS_LOADED": "**{count} Einträge** geladen",
+    "STATUS_NOT_LOADED": "Es wurde noch nichts geladen.",
+    "STATUS_NOT_LOADED_HINT_SOURCE": "Geben Sie unten unter „Einstellungen“ den Ordner mit den Sitzungsprotokollen von Claude Code an.",
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "Der Import läuft im Hintergrund, daher kann es direkt nach der Angabe 0 Einträge geben."
+}

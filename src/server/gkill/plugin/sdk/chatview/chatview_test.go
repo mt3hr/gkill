@@ -230,7 +230,7 @@ func TestRenderRespectsSizeCap(t *testing.T) {
 }
 
 func TestRenderNotFound(t *testing.T) {
-	out := RenderNotFound()
+	out := RenderNotFound("ja")
 	if !strings.Contains(out, "見つかりません") {
 		t.Error("本文が無い")
 	}
@@ -252,18 +252,18 @@ func TestFormatDuration(t *testing.T) {
 		3*time.Minute + 12*time.Second: "所要 3分12秒",
 	}
 	for d, want := range cases {
-		if got := FormatDuration(d); got != want {
+		if got := FormatDuration("ja", d); got != want {
 			t.Errorf("FormatDuration(%v) = %q, want %q", d, got, want)
 		}
 	}
 }
 
 func TestSummaryLine(t *testing.T) {
-	if got := SummaryLine([]Block{{Kind: KindText, Text: "x"}, {Kind: KindNotice, Text: "y"}}); got != "" {
+	if got := SummaryLine("ja", []Block{{Kind: KindText, Text: "x"}, {Kind: KindNotice, Text: "y"}}); got != "" {
 		t.Errorf("数えるものが無いのに要約を出している: %q", got)
 	}
 	// 回数の多い順、同数なら名前順。thinking と変更ファイルは後ろ
-	got := SummaryLine([]Block{
+	got := SummaryLine("ja", []Block{
 		{Kind: KindTools, Tools: []ToolCall{{Name: "b"}, {Name: "a"}, {Name: "b"}, {Name: "c"}}},
 		{Kind: KindThinking, Thinking: []string{"1", "2"}},
 		{Kind: KindFiles, Files: []File{{Path: "x"}}},

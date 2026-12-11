@@ -26,15 +26,16 @@ const (
 // defaultConfig は config.json が無いときに書き出す既定設定。
 // pluginDir に依存しない値にすること(--gkill-print-config から同じものを出すため)。
 // 既定値は defaultSourceDir() と同じ場所を ~ 表記で書く。
+//
+// 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
+	return defaultConfigIn(sdk.TemplateLanguage())
+}
+
+// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
-		configKeyComment: "source_dirs にフォルダかファイルのパスを書きます。" +
-			"* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。" +
-			"フォルダを指定すると再帰的に走査してセッションログ(.jsonl)を探し、" +
-			"ファイルを直接指定するとその中身をそのまま読みます。" +
-			"空にすると ~/.claude/projects を見ます。" +
-			"編集は次の検索から反映されます(gkillの再起動は不要)。" +
-			"_ で始まるキーは説明用なので消して構いません。",
+		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"~/.claude/projects",
 			"D:/backup/ClaudeCode_*/**/*.jsonl",
@@ -79,15 +80,15 @@ func rememberConfig(cfg sdk.Config) {
 	latestConfig.Store(&cfg)
 }
 
-// sourceProviderOf はビルダに渡す「今のデータソースを返す関数」を作る。
-// 設定画面や config.json の編集を反映できるよう、呼ばれるたびに読み直す。
-func sourceProviderOf(pluginDir string) func() expandedSource {
-	return func() expandedSource {
+// configProviderOf はビルダに渡す「今の設定を返す関数」を作る。
+// 設定画面や config.json の編集（データソースと言語）を反映できるよう、呼ばれるたびに読み直す。
+func configProviderOf(pluginDir string) func() pluginConfig {
+	return func() pluginConfig {
 		var base sdk.Config
 		if stored := latestConfig.Load(); stored != nil {
 			base = *stored
 		}
-		return sourceOf(pluginDir, base)
+		return configOf(pluginDir, base)
 	}
 }
 
@@ -146,25 +147,36 @@ func kyousOfMessages(messages []messageSummary, q sdk.Query) []sdk.Kyou {
 	return kyous
 }
 
-// sourcePatternsOf はデータソースのパターン一覧を取り出す。
+// pluginConfig は config.json を解釈した結果。
+type pluginConfig struct {
+	// Patterns はデータソースのパターン一覧。
+	Patterns []string
+	// Language は記録の値と画面の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
+	Language string
+	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
+	ConfiguredLanguage string
+}
+
+// configOf は設定を解釈する。
 //
 // SDKはconfig.jsonをプロセス起動時に一度だけ読むが、この設定はプラグインフォルダの
 // config.jsonを手で編集して変えるものなので、毎回読み直して即座に反映されるようにする。
 // 読めなかったときは起動時に読んだ設定にフォールバックする。
-func sourcePatternsOf(pluginDir string, cfg sdk.Config) []string {
+func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	c := cfg
 	if latest, err := sdk.LoadConfig(pluginDir); err == nil {
 		c = latest
 	}
-	if c == nil {
-		return parseSourcePatterns(nil)
+	config := pluginConfig{
+		Language:           sdk.LanguageOf(c),
+		ConfiguredLanguage: sdk.ConfiguredLanguage(c),
 	}
-	return parseSourcePatterns(c[configKeySourceDirs])
-}
-
-// sourceOf は設定のパターンを実在するフォルダ・ファイルへ展開する。
-func sourceOf(pluginDir string, cfg sdk.Config) expandedSource {
-	return expandSourcePatterns(sourcePatternsOf(pluginDir, cfg))
+	if c == nil {
+		config.Patterns = parseSourcePatterns(nil)
+	} else {
+		config.Patterns = parseSourcePatterns(c[configKeySourceDirs])
+	}
+	return config
 }
 
 func main() {
@@ -189,15 +201,15 @@ func main() {
 	}
 
 	pluginDir := extractPluginDir(os.Args)
-	provider := sourceProviderOf(pluginDir)
+	provider := configProviderOf(pluginDir)
 
 	sdk.Run(sdk.Handler{
-		RepName:       repName,
-		DefaultConfig: defaultConfig(),
+		RepName:          repName,
+		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
 		BuildCache: func(_ context.Context, cfg sdk.Config) error {
-			return buildOnce(pluginDir, sourceOf(pluginDir, cfg))
+			return buildOnce(pluginDir, configOf(pluginDir, cfg))
 		},
 
 		// ハンドラは全部「ビルダを起こして、今キャッシュにあるぶんを即返す」。
@@ -217,11 +229,12 @@ func main() {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
+			lang := configOf(pluginDir, cfg).Language
 			t, err := globalCache.GetMessage(pluginDir, kyouID)
 			if err != nil {
-				return chatview.RenderNotFound(), nil
+				return chatview.RenderNotFound(lang), nil
 			}
-			return renderMessageHTML(t), nil
+			return renderMessageHTML(t, lang), nil
 		},
 
 		// ここでファイルを走査してはいけない。IsAlive(5秒)と同じスロットに並ぶ。
@@ -229,10 +242,10 @@ func main() {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
-			patterns := sourcePatternsOf(pluginDir, cfg)
-			src := expandSourcePatterns(patterns)
+			config := configOf(pluginDir, cfg)
+			src := expandSourcePatterns(config.Patterns)
 			stats := globalCache.GetStats(pluginDir)
-			return renderConfigHTML(pluginDir, stats, patterns, src), nil
+			return renderConfigHTML(pluginDir, config, stats, src), nil
 		},
 
 		PostConfig: func(_ context.Context, form map[string]string, cfg sdk.Config) (sdk.Config, error) {
@@ -243,6 +256,10 @@ func main() {
 				// 設定画面のテキストエリアは1行1指定。config.json には配列で書き戻す
 				// (1行の文字列でも parseSourcePatterns は読めるが、配列のほうが手で編集しやすい)。
 				cfg[configKeySourceDirs] = splitSourceDirsForm(v)
+			}
+			// 言語を変えたら、次の構築でキャッシュを作り直す（cache.resetIfLanguageChanged）
+			if lang, ok := sdk.LanguageFromForm(form); ok {
+				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			rememberConfig(cfg)
 			// 対象から外れたフォルダのターンは、次回のスキャンで

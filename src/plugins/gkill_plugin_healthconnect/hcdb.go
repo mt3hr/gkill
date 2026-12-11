@@ -88,7 +88,8 @@ func (s hcSchema) readable(table string, notes *[]string, columns ...string) boo
 		return false
 	}
 	if missing := s.missingColumns(table, columns...); len(missing) != 0 {
-		*notes = append(*notes, "列がありません: "+strings.Join(missing, ", "))
+		// 言語に依らない形（列の一覧だけ）で持ち、設定画面で訳す（localizedNote）
+		*notes = append(*notes, strings.Join(missing, ", "))
 		return false
 	}
 	return true

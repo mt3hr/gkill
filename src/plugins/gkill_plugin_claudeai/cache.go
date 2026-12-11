@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -371,7 +372,13 @@ var ingestConvHook func(convID string) error
 // 先行バッチの行は残り、進捗ゼロには戻らない。世代(gen)で古い版を印し、最後にまとめて掃除する。
 //
 // ZIP を展開はしない。中央ディレクトリを読んで会話ファイルのエントリだけを伸長ストリームで読む。
-func (c *pluginCache) build(pluginDir string, patterns []string) error {
+//
+// config.Language は走査の問題・構築のエラーの文（設定画面に出す）にだけ使う。記録（本文・会話タイトル）は
+// 書き出しのまま入れ、訳は表示のときに当てるので、言語が変わってもキャッシュは作り直さない。
+// 走査の問題と構築のエラーは毎回の構築で書き直すので、言語を変えた次の構築でその言語になる。
+func (c *pluginCache) build(pluginDir string, config pluginConfig) error {
+	lang := config.Language
+	patterns := config.Patterns
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
@@ -382,20 +389,20 @@ func (c *pluginCache) build(pluginDir string, patterns []string) error {
 	c.setMeta("build_state", "scanning")
 	c.setMeta("build_error", "")
 
-	sources, scanErr := openSources(patterns)
+	sources, scanErr := openSources(lang, patterns)
 	defer func() { _ = sources.Close() }()
 	if scanErr != nil {
 		// 読めないフォルダがあっても走査は続いている。可観測性のため stderr に残す（stdout はプロトコルチャネル）。
 		sdk.LogWarn("%s: source scan: %v", appName, scanErr)
 	}
 	// 0件でも書く。前回の問題を消すため。
-	c.storeSourceProblems(relevantProblems(sources.Problems(), pluginDir))
+	c.storeSourceProblems(relevantProblems(lang, sources.Problems(), pluginDir))
 
 	entries := findConversationEntries(sources)
 	if len(entries) == 0 {
 		// ソースが見つからない。既存キャッシュは残したままエラーを返す(取得は非致命)。
 		c.setMeta("build_state", "idle")
-		return fmt.Errorf("conversations.json を含む ZIP（conversations-000.zip など）が見つかりません。Claude.ai からエクスポートした ZIP を解凍せずにデータソースのフォルダへ置いてください")
+		return errors.New(tr(lang, "ERROR_NO_ZIP"))
 	}
 	c.setMeta("file_count", strconv.Itoa(len(entries)))
 	signature := sourceSignature(entries)
@@ -409,7 +416,7 @@ func (c *pluginCache) build(pluginDir string, patterns []string) error {
 		return nil
 	}
 
-	convs, err := loadConversations(entries)
+	convs, err := loadConversations(lang, entries)
 	if err != nil {
 		return err
 	}

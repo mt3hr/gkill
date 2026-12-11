@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"html"
 	"io"
 	"os"
 	"time"
@@ -96,6 +97,11 @@ const (
 	BuildCacheResultNoCache = "no_cache"
 )
 
+// InitConfigResultReady は単独モード（--gkill-init-config）が stdout に書く結果行。
+// config.json があること（無ければ雛形を作ったこと）を表す。gkill 側（main/common/setup_plugin_language.go）は
+// stdout の全文がこれと一致するときだけ成功とみなす。
+const InitConfigResultReady = "config_ready"
+
 // Run はプラグインのメインループを起動する。
 // Run はプラグインのメインループを起動する。
 // プラグイン作者はHandlerを実装してこの関数を呼び出すだけでよい。
@@ -111,7 +117,10 @@ func Run(h Handler) {
 	userID := flag.String("gkill-user-id", "", "ユーザID")
 	protocolVersion := flag.String("gkill-protocol-version", "1", "プロトコルバージョン")
 	buildCache := flag.Bool("gkill-build-cache", false, "キャッシュを同期で構築して終了する（stdio ループには入らない）")
+	initConfig := flag.Bool("gkill-init-config", false, "config.json が無ければ雛形を作って終了する（stdio ループには入らない）")
+	language := flag.String("gkill-language", "", "--gkill-init-config で作る雛形の説明を書く言語（ja / en / zh / ko / es / fr / de。無ければ OS の言語）")
 	flag.Parse()
+	setTemplateLanguage(*initConfig, *language)
 
 	initLogging(*pluginDir, *userID)
 	// Android（Termux）では time.Local が UTC のままなので、ハンドラを呼ぶ前に端末のゾーンへ直す（ADR-0319）。
@@ -126,7 +135,22 @@ func Run(h Handler) {
 	}
 
 	// config.jsonが無ければ雛形を作ってから読む。手で編集できるようにするため。
-	cfg, err := EnsureConfig(*pluginDir, h.DefaultConfig)
+	defaults := h.DefaultConfig
+	if h.NewDefaultConfig != nil {
+		// フラグを読んだ後に作る（雛形の説明を --gkill-language の言語で書けるように）
+		defaults = h.NewDefaultConfig()
+	}
+	cfg, err := EnsureConfig(*pluginDir, defaults)
+	if *initConfig {
+		// インストーラー（gkill_server setup）が、プラグインの言語を書き足す前に雛形を置かせる。
+		// 雛形の無いまま language だけの config.json を書くと、説明と既定値の入った雛形が二度と作られない
+		ok := runInitConfig(err, os.Stdout)
+		closeLogging()
+		if !ok {
+			os.Exit(1)
+		}
+		return
+	}
 	if err != nil {
 		LogWarn("error at load config, continuing with an empty config: %v", err)
 		// 設定読み込み失敗は致命的ではないので続行
@@ -149,6 +173,16 @@ func Run(h Handler) {
 	if closed {
 		os.Exit(0)
 	}
+}
+
+// runInitConfig は --gkill-init-config の結果行を out に書く。EnsureConfig が失敗していれば何も書かずに false。
+func runInitConfig(ensureErr error, out io.Writer) bool {
+	if ensureErr != nil {
+		LogError("init config: %v", ensureErr)
+		return false
+	}
+	fmt.Fprintln(out, InitConfigResultReady)
+	return true
 }
 
 // runBuildCache は Handler.BuildCache を同期実行し、結果行を out に1行だけ書く。
@@ -352,7 +386,7 @@ func dispatch(h Handler, cfg *Config, pluginDir, userID string, req pluginReques
 			return dispatchResult{}
 		}
 		// デフォルト: 空フォーム
-		resp := pluginResponse{ID: req.ID, HTML: `<html><body><p>設定なし</p></body></html>`}
+		resp := pluginResponse{ID: req.ID, HTML: `<html><body><p>` + html.EscapeString(T(LanguageOf(*cfg), "SDK_NO_CONFIG_SCREEN")) + `</p></body></html>`}
 		_ = encoder.Encode(resp)
 		return dispatchResult{}
 

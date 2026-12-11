@@ -76,7 +76,7 @@ func testSource(sourceDir string) expandedSource {
 
 func mustBuild(t *testing.T, c *pluginCache, pluginDir, sourceDir string) {
 	t.Helper()
-	if err := c.build(pluginDir, testSource(sourceDir)); err != nil {
+	if err := c.build(pluginDir, testSource(sourceDir), "ja"); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 }
@@ -135,7 +135,7 @@ func TestBatchCommitPersistsEarlierBatches(t *testing.T) {
 	t.Cleanup(func() { ingestSessionHook = nil })
 
 	// セッションはソートしてから流すので、S1 が1バッチ目(commit)、S2 が2バッチ目(失敗)
-	if err := c.build(pluginDir, testSource(sourceDir)); err == nil {
+	if err := c.build(pluginDir, testSource(sourceDir), "ja"); err == nil {
 		t.Fatal("2バッチ目を失敗させたのにエラーにならない")
 	}
 
@@ -189,7 +189,7 @@ func TestConcurrentReadDuringBuild(t *testing.T) {
 		defer wg.Done()
 		defer close(done)
 		for range 5 {
-			if err := c.build(pluginDir, testSource(sourceDir)); err != nil {
+			if err := c.build(pluginDir, testSource(sourceDir), "ja"); err != nil {
 				errs <- err
 				return
 			}

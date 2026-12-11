@@ -44,8 +44,8 @@ func main() {
 // （型別のビューで数値と時間帯を出す）ので、作っても表示されない。
 func newHandler(pluginDir string) sdk.Handler {
 	return sdk.Handler{
-		RepName:       repName,
-		DefaultConfig: defaultConfig(),
+		RepName:          repName,
+		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
 		// 利用者が明示に走らせるものなので、読めなかった書き出しも読み直す。
@@ -71,7 +71,8 @@ func newHandler(pluginDir string) sdk.Handler {
 				sdk.LogError("gkill_plugin_healthconnect: find_kyous: %v", err)
 				return []sdk.Kyou{}, nil
 			}
-			return kyousOfRows(rows, q), nil
+			// 記録の名前は読み出し時に設定の言語へ訳す（キャッシュには日本語の名前が入っている。i18n.go）
+			return kyousOfRows(languageOf(pluginDir, cfg), rows, q), nil
 		},
 
 		// GetKyou は必ず実装する。SDK の既定実装は FindKyous を全件やり直して線形探索する。
@@ -81,7 +82,7 @@ func newHandler(pluginDir string) sdk.Handler {
 			if err != nil || row == nil {
 				return nil, err
 			}
-			kyou := kyouOf(*row)
+			kyou := kyouOf(languageOf(pluginDir, cfg), *row)
 			return &kyou, nil
 		},
 
@@ -90,7 +91,12 @@ func newHandler(pluginDir string) sdk.Handler {
 			startBuilder(pluginDir, cfg)
 			// ここで ZIP を開き直さない。ハンドラは数十ミリ秒で返す必要がある。
 			// 走査結果はビルダがキャッシュに書き残したものを読む。
-			return renderConfigHTML(pluginDir, config, globalCache.Stats(pluginDir)), nil
+			stats := globalCache.Stats(pluginDir)
+			if stats.ProblemsLanguage != "" && stats.ProblemsLanguage != config.Language {
+				// config.json を直接編集して言語を変えたとき。走査の警告を新しい言語で作り直させる（待たない）
+				globalBuilder.Kick()
+			}
+			return renderConfigHTML(pluginDir, config, stats), nil
 		},
 
 		PostConfig: func(_ context.Context, form map[string]string, cfg sdk.Config) (sdk.Config, error) {
@@ -99,6 +105,11 @@ func newHandler(pluginDir string) sdk.Handler {
 			}
 			if value, ok := form[configKeySourceDirs]; ok {
 				cfg[configKeySourceDirs] = splitSourceDirsForm(value)
+			}
+			// 言語は記録の名前にも効くが、キャッシュには日本語の名前が入っていて読み出し時に訳すので、作り直さない。
+			// 走査の警告だけは下の Kick の構築で新しい言語になる
+			if lang, ok := sdk.LanguageFromForm(form); ok {
+				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			// 設定を保存したら、読めなかった書き出しももう一度読む（置き直した ZIP を拾えるように）
 			retryErrorsRequested.Store(true)
@@ -113,22 +124,24 @@ func startBuilder(pluginDir string, cfg sdk.Config) {
 	globalBuilder.EnsureStarted(pluginDir, func() pluginConfig { return configOf(pluginDir, cfg) })
 }
 
-// kyousOfRows は行を語と期間で絞って Kyou にする。
+// kyousOfRows は行を語と期間で絞って Kyou にする。lang は記録の名前の言語。
 //
+// 語は lang の名前で照合する（画面に出ている名前で引けるように。localizedSearchText）。
 // TimeIs は IncludeEndTimeIs のとき終了の Kyou も返す。開始と終了はそれぞれの時刻で期間を判定する
 // （SQL は「開始か終了のどちらかが期間に入る」行を返している）。LIMIT は絞った後に掛ける。
-func kyousOfRows(rows []recordRow, q sdk.Query) []sdk.Kyou {
+func kyousOfRows(lang string, rows []recordRow, q sdk.Query) []sdk.Kyou {
 	matcher := q.Matcher()
+	hasWords := matcher.HasWords()
 	kyous := make([]sdk.Kyou, 0, len(rows))
 	for _, row := range rows {
-		if !matcher.MatchText(row.SearchText, row.KyouID) {
+		if hasWords && !matcher.MatchText(localizedSearchText(lang, row), row.KyouID) {
 			continue
 		}
 		if inCalendar(row.RelatedUnix, q) {
-			kyous = append(kyous, kyouOf(row))
+			kyous = append(kyous, kyouOf(lang, row))
 		}
 		if q.IncludeEndTimeIs && row.Kind == recordKindTimeIs && row.EndUnix != 0 && inCalendar(row.EndUnix, q) {
-			kyous = append(kyous, endKyouOf(row))
+			kyous = append(kyous, endKyouOf(lang, row))
 		}
 		if !q.IncludeEndTimeIs && q.Limit > 0 && len(kyous) >= q.Limit {
 			break
@@ -159,10 +172,11 @@ func inCalendar(unix int64, q sdk.Query) bool {
 	return true
 }
 
-// kyouOf は行を Kyou にする。
+// kyouOf は行を Kyou にする。lang は記録の名前の言語。
 //
 // 時刻は秒に切り捨ててある（クライアントは型別データを秒精度で突き合わせるので、端数があると読み込まれない）。
-func kyouOf(row recordRow) sdk.Kyou {
+// ID とタグはキャッシュの値（日本語の名前から作ったもの）のまま。言語を変えても ID もタグも変わらない。
+func kyouOf(lang string, row recordRow) sdk.Kyou {
 	relatedTime := time.Unix(row.RelatedUnix, 0).UTC()
 	updateTime := time.Unix(row.UpdateUnix, 0).UTC()
 	if row.UpdateUnix == 0 {
@@ -188,10 +202,10 @@ func kyouOf(row recordRow) sdk.Kyou {
 		// 終了時刻は必ず埋める。終了なしにすると、画面の「終了」ボタンで native の版が書かれてしまう（ADR-0317）。
 		start := time.Unix(row.StartUnix, 0).UTC()
 		end := time.Unix(row.EndUnix, 0).UTC()
-		kyou.Typed = &sdk.TypedData{TimeIs: &sdk.TimeIs{Title: row.Title, StartTime: start, EndTime: &end}}
+		kyou.Typed = &sdk.TypedData{TimeIs: &sdk.TimeIs{Title: localizedTitle(lang, row.Title), StartTime: start, EndTime: &end}}
 		return kyou
 	}
-	kyou.Typed = &sdk.TypedData{KC: &sdk.KC{Title: row.Title, NumValue: json.Number(row.NumValue)}}
+	kyou.Typed = &sdk.TypedData{KC: &sdk.KC{Title: localizedTitle(lang, row.Title), NumValue: json.Number(row.NumValue)}}
 	return kyou
 }
 
@@ -202,6 +216,8 @@ func kyouOf(row recordRow) sdk.Kyou {
 // 名前（KC / TimeIs の Title）は推移グラフのまとまりの鍵なので Fitbit と混ざらないよう接尾辞を残すが、タグは
 // わざと Fitbit と重ねて、rykv のタグツリーで両方の記録をまとめて選べるようにする。出所は一緒に付く
 // 「HealthConnect」/「fitbit」タグで分かる。
+//
+// title はキャッシュに入った日本語の名前。表示の言語が何であってもタグは訳さない。
 func tagOfTitle(title string) string {
 	if tag, ok := tagByTitle[title]; ok {
 		return tag
@@ -210,8 +226,8 @@ func tagOfTitle(title string) string {
 }
 
 // endKyouOf は TimeIs の終了の Kyou。ID・版・型別データ・タグは開始と同じで、data_type と関連時刻だけが違う。
-func endKyouOf(row recordRow) sdk.Kyou {
-	kyou := kyouOf(row)
+func endKyouOf(lang string, row recordRow) sdk.Kyou {
+	kyou := kyouOf(lang, row)
 	kyou.DataType = dataTypeTimeIsEnd
 	kyou.RelatedTime = time.Unix(row.EndUnix, 0).UTC()
 	return kyou

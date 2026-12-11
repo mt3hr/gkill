@@ -49,19 +49,21 @@ func isGeminiDirName(name string) bool {
 }
 
 // openSources は取り込み元の ZIP を開き、Gemini のアクティビティファイルのエントリだけを列挙する。
-// 返した *sdk.SourceSet は必ず Close すること。
-func openSources(patterns []string) (*sdk.SourceSet, error) {
-	return sdk.OpenSources(patterns, isGeminiActivityEntry)
+// 返した *sdk.SourceSet は必ず Close すること。lang は SDK が書く警告の言語。
+func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
+	return sdk.OpenSources(lang, patterns, isGeminiActivityEntry)
 }
 
 // htmlFormatMessage は HTML 形式のアクティビティを見つけたときに設定画面へ出す文言。
 // 読まずに黙って0件にはしない（ADR-0310 と同じ考え方）。
-const htmlFormatMessage = "HTML 形式なので読みません。Takeout の「マイ アクティビティ」の" +
-	"「複数の形式」で「アクティビティの記録」を JSON に変えて書き出し直してください。"
+func htmlFormatMessage(lang string) string {
+	return tr(lang, "PROBLEM_HTML_FORMAT")
+}
 
 // extractedFolderMessage は ZIP ではないものを指定されたときに設定画面へ出す文言。
-const extractedFolderMessage = "ZIP ではないので読みません（展開済みのフォルダは読みません）。" +
-	"Google Takeout からダウンロードした ZIP を解凍せずに置き、その ZIP かフォルダを指定してください。"
+func extractedFolderMessage(lang string) string {
+	return tr(lang, "PROBLEM_EXTRACTED_FOLDER")
+}
 
 // relevantProblems は設定画面に出す問題だけを残す。
 //
@@ -76,7 +78,9 @@ const extractedFolderMessage = "ZIP ではないので読みません（展開�
 //   - **mixed_exports は残す。** Takeout は同じフォルダに世代が並ぶことが普通にあり、
 //     どの書き出しを見ているかは利用者が知りたい情報（chatgpt / claudeai はここで落としているが、
 //     あちらに世代の概念が無いから）
-func relevantProblems(problems []sdk.SourceProblem, pluginDir string) []sdk.SourceProblem {
+//
+// lang は差し替える文言の言語。
+func relevantProblems(lang string, problems []sdk.SourceProblem, pluginDir string) []sdk.SourceProblem {
 	ownDir := ""
 	if pluginDir != "" {
 		if abs, err := filepath.Abs(pluginDir); err == nil {
@@ -92,7 +96,7 @@ func relevantProblems(problems []sdk.SourceProblem, pluginDir string) []sdk.Sour
 			if ownDir != "" && strings.EqualFold(filepath.Clean(problem.Path), ownDir) {
 				continue
 			}
-			problem.Message = extractedFolderMessage
+			problem.Message = extractedFolderMessage(lang)
 		}
 		kept = append(kept, problem)
 	}

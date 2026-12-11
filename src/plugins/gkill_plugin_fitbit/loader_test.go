@@ -26,7 +26,7 @@ func openTestSources(t *testing.T, names ...string) *sdk.SourceSet {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "GoogleTakeout_Test_20240501")
 	writeTestZipFromTestData(t, dir, testZipName, testExportTime, names...)
-	sources, err := openSources([]string{dir})
+	sources, err := openSources("ja", []string{dir})
 	if err != nil {
 		t.Fatalf("openSources: %v", err)
 	}
@@ -40,7 +40,7 @@ func testEntry(t *testing.T, fileName string) sdk.SourceEntry {
 	// 走査は指標に一致する名前しか拾わないので、対象外を試すときは自分で作る
 	dir := filepath.Join(t.TempDir(), "GoogleTakeout_Test_20240501")
 	writeTestZip(t, dir, testZipName, map[string][]byte{fileName: readTestData(t, fileName)}, testExportTime)
-	sources, err := sdk.OpenSources([]string{dir}, nil)
+	sources, err := sdk.OpenSources("ja", []string{dir}, nil)
 	if err != nil {
 		t.Fatalf("OpenSources: %v", err)
 	}

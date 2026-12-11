@@ -49,7 +49,7 @@ func oldFormatFixture() string {
 
 func mustParse(t *testing.T, path string) parsedRollout {
 	t.Helper()
-	parsed, err := parseRollout(path)
+	parsed, err := parseRollout(path, "ja")
 	if err != nil {
 		t.Fatalf("parseRollout(%s) = %v", path, err)
 	}
@@ -336,13 +336,13 @@ func TestSummarizeFunctionCall(t *testing.T) {
 func TestSummarizeApplyPatch(t *testing.T) {
 	// 生のまま切ると "*** Begin Patch" しか見えないので、対象ファイルを拾う
 	input := "*** Begin Patch\n*** Update File: src/a.go\n@@\n-x\n+y\n*** Add File: src/b.ts\n+z\n*** End Patch"
-	got := summarizeCustomToolCall("apply_patch", input)
+	got := summarizeCustomToolCall("apply_patch", input, "ja")
 	if got != "2ファイル: a.go, b.ts" {
 		t.Errorf("got %q", got)
 	}
 
 	// apply_patch でない custom_tool_call はそのまま1行に潰す
-	got = summarizeCustomToolCall("exec", "const r = await tools.shell_command({});\ntext(r)")
+	got = summarizeCustomToolCall("exec", "const r = await tools.shell_command({});\ntext(r)", "ja")
 	if !strings.HasPrefix(got, "const r = await") {
 		t.Errorf("got %q", got)
 	}
@@ -350,7 +350,7 @@ func TestSummarizeApplyPatch(t *testing.T) {
 
 func TestSummarizeToolInputTruncates(t *testing.T) {
 	long := strings.Repeat("あ", maxToolSummaryRunes+50)
-	got := summarizeCustomToolCall("exec", long)
+	got := summarizeCustomToolCall("exec", long, "ja")
 	runes := []rune(got)
 	if len(runes) != maxToolSummaryRunes+1 {
 		t.Errorf("長さ %d, want %d (…込み)", len(runes), maxToolSummaryRunes+1)
@@ -506,7 +506,7 @@ func TestParseRolloutReadsItemCompletedLane(t *testing.T) {
 	if users[1].Text != "暗い配色でお願いします。" || users[1].Name != userKindQuestionReply {
 		t.Errorf("質問への回答 = %q / %q (包みと JSON を外して回答だけにし、印を付ける)", users[1].Text, users[1].Name)
 	}
-	if users[2].Text != "この画面を見てください。\n"+imageMarker {
+	if users[2].Text != "この画面を見てください。\n"+imageMarker("ja") {
 		t.Errorf("3つ目 = %q (ブラウザの前置きを剥がし、画像は印だけ残す)", users[2].Text)
 	}
 	if preamble := decodeIDEContext(users[2].Extra); preamble == nil || !strings.Contains(preamble.BrowserContext, "URL:") {
@@ -617,7 +617,7 @@ func TestNormalizeUserTextLeavesUnknownShapes(t *testing.T) {
 		"<in-app-browser-context-extra>\n別のタグ\n</in-app-browser-context-extra>\n本文",
 		"ふつうの発言です。",
 	} {
-		body, preamble, isReply := normalizeUserText(input)
+		body, preamble, isReply := normalizeUserText(input, "ja")
 		if body != input || preamble != nil || isReply {
 			t.Errorf("normalizeUserText(%q) = %q / %+v / %v", input, body, preamble, isReply)
 		}
@@ -638,7 +638,7 @@ func TestAnswersOfQuestionReply(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := answersOfQuestionReply(c.inner); got != c.want {
+			if got := answersOfQuestionReply(c.inner, "ja"); got != c.want {
 				t.Errorf("got %q, want %q", got, c.want)
 			}
 		})
@@ -646,11 +646,11 @@ func TestAnswersOfQuestionReply(t *testing.T) {
 }
 
 func TestFormatQuestionsAcceptsObjectOptions(t *testing.T) {
-	got := formatQuestions(`{"questions":[{"question":"どれにしますか？","options":[{"label":"A案"},{"title":"B案"}]},{"title":"次の質問"}]}`)
+	got := formatQuestions(`{"questions":[{"question":"どれにしますか？","options":[{"label":"A案"},{"title":"B案"}]},{"title":"次の質問"}]}`, "ja")
 	if got != "どれにしますか？\n・A案\n・B案\n\n次の質問" {
 		t.Errorf("got %q", got)
 	}
-	if got := formatQuestions(`not json`); got != "" {
+	if got := formatQuestions(`not json`, "ja"); got != "" {
 		t.Errorf("形が分からないものは空を返す: %q", got)
 	}
 }

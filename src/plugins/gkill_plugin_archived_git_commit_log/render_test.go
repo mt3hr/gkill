@@ -17,7 +17,7 @@ func TestRenderCommitHTMLEscapes(t *testing.T) {
 		Files:   []fileStat{{Path: "a<b>.go", Addition: 12, Deletion: 3}},
 		Sources: []commitSource{{ArchivePath: "D:/repos/x<y>.zip", GitDir: "x/.git"}},
 	}
-	html := renderCommitHTML(body)
+	html := renderCommitHTML("ja", body)
 
 	for _, raw := range []string{"<script>alert(1)</script>", "repo-<be>ta", "Test <Author>", "a<b>.go", "x<y>.zip"} {
 		if strings.Contains(html, raw) {
@@ -41,14 +41,14 @@ func TestRenderCommitHTMLEscapes(t *testing.T) {
 }
 
 func TestRenderCommitHTMLShowsStatsError(t *testing.T) {
-	html := renderCommitHTML(commitBody{commitRow: commitRow{Hash: "x"}, StatsError: "object not found"})
+	html := renderCommitHTML("ja", commitBody{commitRow: commitRow{Hash: "x"}, StatsError: "object not found"})
 	if !strings.Contains(html, "object not found") {
 		t.Error("行数集計の失敗理由が出ていない")
 	}
 }
 
 func TestRenderNotFoundHTML(t *testing.T) {
-	html := renderNotFoundHTML()
+	html := renderNotFoundHTML("ja")
 	if !strings.Contains(html, "キャッシュにありません") || !strings.Contains(html, "gkill_iframe_size") {
 		t.Errorf("not found の表示が崩れている: %s", html)
 	}
@@ -62,9 +62,10 @@ func TestRenderConfigHTML(t *testing.T) {
 			{ArchivePath: "D:/repos/a.zip", GitDir: "a/.git", RepName: "a", CommitCount: 2},
 			{ArchivePath: "D:/repos/b.zip", GitDir: "b/.git", RepName: "b", CommitCount: 1, Note: "git directory is too large"},
 		},
-		SourceProblems: []sourceProblemRow{{Kind: "missing_pattern", Path: "D:/nowhere/*.zip", Message: "この指定は何にもマッチしませんでした。"}},
+		SourceProblems:         []sourceProblemRow{{Kind: "missing_pattern", Path: "D:/nowhere/*.zip", Message: "この指定は何にもマッチしませんでした。"}},
+		SourceProblemsLanguage: "ja",
 	}
-	html := renderConfigHTML("C:/plugins/x", stats, []string{"D:/repos/*.zip", "D:/nowhere/*.zip"})
+	html := renderConfigHTML("C:/plugins/x", pluginConfig{Patterns: []string{"D:/repos/*.zip", "D:/nowhere/*.zip"}, Language: "ja"}, stats)
 	for _, want := range []string{"3 コミット", "too large", "何にもマッチしませんでした", "gkill_source_dirs", "gkill_plugin_config", "D:/repos/*.zip", "max_git_dir_mb"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("設定画面に %q が無い", want)

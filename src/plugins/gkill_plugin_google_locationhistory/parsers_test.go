@@ -214,7 +214,7 @@ func TestOpenSources_DetectsByContent(t *testing.T) {
 
 	dir := filepath.Join(t.TempDir(), "GoogleTakeout_Test_20240501")
 	writeTestZipFromTestData(t, dir, testZipName, testExportTime, names...)
-	sources, err := openSources([]string{dir})
+	sources, err := openSources("ja", []string{dir})
 	if err != nil {
 		t.Fatalf("openSources: %v", err)
 	}

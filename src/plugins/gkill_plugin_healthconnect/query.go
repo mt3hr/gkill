@@ -154,6 +154,8 @@ type cacheStats struct {
 	BuildTotal   int
 	LastScanUnix int64
 	Problems     []sourceProblemRow
+	// ProblemsLanguage は Problems の文の言語。設定の言語と違えば、設定画面が構築を促して文を作り直させる。
+	ProblemsLanguage string
 }
 
 // Stats は設定画面に出す統計を返す。構築を待たない（進捗を出すのが仕事なので、構築中こそ返る必要がある）。
@@ -186,6 +188,7 @@ func (c *cache) Stats(pluginDir string) cacheStats {
 	}
 
 	stats.Problems = c.loadSourceProblems()
+	stats.ProblemsLanguage = c.meta("source_problems_language")
 	stats.BuildState = c.meta("build_state")
 	stats.BuildError = c.meta("build_error")
 	stats.BuildDone = atoiOrZero(c.meta("build_done_files"))

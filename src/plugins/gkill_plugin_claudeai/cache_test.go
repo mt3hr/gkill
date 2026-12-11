@@ -177,7 +177,7 @@ func TestClaudeAIBatchCommitPersistsEarlierBatches(t *testing.T) {
 	}
 	defer func() { ingestConvHook = nil }()
 
-	if err := c.build(pluginDir, patterns); err == nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err == nil {
 		t.Fatal("expected build error from injected failure")
 	}
 
@@ -220,7 +220,7 @@ func TestClaudeAIRebuildOnSourceChange(t *testing.T) {
 	writeConversations(t, dir, []testConv{
 		{uuid: "c1", name: "one", createdAt: "2021-01-01T00:00:00Z", msgs: []testMsg{{id: "m1", sender: "human", text: "alpha", createdAt: "2021-01-01T00:00:00Z"}}},
 	})
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 1: %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {
@@ -228,7 +228,7 @@ func TestClaudeAIRebuildOnSourceChange(t *testing.T) {
 	}
 
 	// 署名が変わらなければ作り直さない(no-op)。
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 2 (no-op): %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {
@@ -240,7 +240,7 @@ func TestClaudeAIRebuildOnSourceChange(t *testing.T) {
 		{uuid: "c1", name: "one", createdAt: "2021-01-01T00:00:00Z", msgs: []testMsg{{id: "m1", sender: "human", text: "alpha", createdAt: "2021-01-01T00:00:00Z"}}},
 		{uuid: "c2", name: "two", createdAt: "2021-01-02T00:00:00Z", msgs: []testMsg{{id: "m2", sender: "human", text: "beta gamma delta", createdAt: "2021-01-02T00:00:00Z"}}},
 	})
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 3: %v", err)
 	}
 	if got := countMessages(t, c); got != 2 {
@@ -251,7 +251,7 @@ func TestClaudeAIRebuildOnSourceChange(t *testing.T) {
 	writeConversations(t, dir, []testConv{
 		{uuid: "c2", name: "two", createdAt: "2021-01-02T00:00:00Z", msgs: []testMsg{{id: "m2", sender: "human", text: "beta gamma delta", createdAt: "2021-01-02T00:00:00Z"}}},
 	})
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 4: %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {
@@ -273,7 +273,7 @@ func TestClaudeAISameContentDifferentMtimeDoesNotRebuild(t *testing.T) {
 	}
 
 	writeConversations(t, dir, convs)
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 1: %v", err)
 	}
 	genBefore := c.getMeta("build_gen")
@@ -285,7 +285,7 @@ func TestClaudeAISameContentDifferentMtimeDoesNotRebuild(t *testing.T) {
 		return nil
 	}
 	defer func() { ingestConvHook = nil }()
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 2: %v", err)
 	}
 	if got := c.getMeta("build_gen"); got != genBefore {
@@ -302,7 +302,7 @@ func TestClaudeAILooseJSONIsNotRead(t *testing.T) {
 	zipPath := writeConversations(t, dir, []testConv{
 		{uuid: "c1", name: "one", createdAt: "2021-01-01T00:00:00Z", msgs: []testMsg{{id: "m1", sender: "human", text: "alpha", createdAt: "2021-01-01T00:00:00Z"}}},
 	})
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build 1: %v", err)
 	}
 	if err := os.Remove(zipPath); err != nil {
@@ -325,7 +325,7 @@ func TestClaudeAILooseJSONIsNotRead(t *testing.T) {
 		{name: "file", patterns: []string{loosePath}, wantPath: loosePath},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := c.build(pluginDir, tc.patterns)
+			err := c.build(pluginDir, jaConfig(tc.patterns))
 			if err == nil || !strings.Contains(err.Error(), "ZIP") {
 				t.Fatalf("want a ZIP-not-found error, got %v", err)
 			}
@@ -359,7 +359,7 @@ func TestClaudeAIUnrelatedZipIsIgnored(t *testing.T) {
 	writeZip(t, dir, "projects-000.zip", map[string][]byte{"projects.json": []byte("[]")}, testZipModified)
 	writeZip(t, dir, "users-000.zip", map[string][]byte{"users.json": []byte("[]")}, testZipModified)
 
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {
@@ -388,7 +388,7 @@ func TestClaudeAISplitZipsAreMerged(t *testing.T) {
 		}),
 	}, testZipModified)
 
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	ids := messageIDs(t, c, pluginDir)
@@ -421,7 +421,7 @@ func TestClaudeAINewestUpdatedAtWinsAcrossZips(t *testing.T) {
 		}),
 	}, testZipModified)
 
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	ids := messageIDs(t, c, pluginDir)
@@ -453,7 +453,7 @@ func TestClaudeAIPluginDirDefaultDoesNotWarn(t *testing.T) {
 	}
 	patterns := parseSourcePatterns(nil, pluginDir)
 
-	if err := c.build(pluginDir, patterns); err == nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err == nil {
 		t.Fatal("no zip yet: want an error")
 	}
 	if problems := c.loadSourceProblems(); len(problems) != 0 {
@@ -463,7 +463,7 @@ func TestClaudeAIPluginDirDefaultDoesNotWarn(t *testing.T) {
 	writeConversations(t, pluginDir, []testConv{
 		{uuid: "c1", name: "one", createdAt: "2021-01-01T00:00:00Z", msgs: []testMsg{{id: "m1", sender: "human", text: "alpha", createdAt: "2021-01-01T00:00:00Z"}}},
 	})
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build with zip in plugin dir: %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {
@@ -494,7 +494,7 @@ func TestClaudeAINumberedPreferredWithinArchive(t *testing.T) {
 		}),
 	}, testZipModified)
 
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	ids := messageIDs(t, c, pluginDir)

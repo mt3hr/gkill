@@ -31,14 +31,17 @@ const (
 // defaultTimezone は「この日はどの日か」を決める既定のタイムゾーン。
 const defaultTimezone = "Asia/Tokyo"
 
-// dailyMetric は1日1指標ぶんの集計結果。キャッシュから読み出したそのままの形。
+// dailyMetric は1日1指標ぶんの集計結果。
+//
+// Title / Unit / Tag / SearchText はキャッシュには持たず、読み出し時に言語で埋める（dailyMetric.localize）。
 type dailyMetric struct {
 	KyouID      string
 	MetricKey   string
 	DateLocal   string // YYYY-MM-DD（設定タイムゾーンでの日付）
-	Title       string
+	Title       string // 表示名（その言語）。KC のタイトル
 	NumValue    string // json.Number に入れる文字列表現
-	Unit        string
+	Unit        string // 単位（その言語）
+	Tag         string // 指標のタグ名。言語に依らない（metricDef.tag）
 	SampleCount int
 	MinValue    float64
 	MaxValue    float64
@@ -46,7 +49,7 @@ type dailyMetric struct {
 	SourcePaths string // "\n" 区切り
 	HourSums    string // 24個のカンマ区切り
 	HourCounts  string // 24個のカンマ区切り
-	SearchText  string
+	SearchText  string // ワード検索の照合テキスト（その言語の表示名と単位を含む）
 	RelatedUnix int64
 	UpdateUnix  int64
 }

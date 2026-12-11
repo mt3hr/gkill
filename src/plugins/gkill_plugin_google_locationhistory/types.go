@@ -91,6 +91,8 @@ type cacheStats struct {
 	LastScanUnix      int64
 	Exports           []exportRow
 	Problems          []sourceProblemRow
+	// ProblemsLanguage は Problems の Message の言語（走査したときの設定の言語）。
+	ProblemsLanguage string
 }
 
 // exportRow は設定画面に出す書き出し1つぶん。

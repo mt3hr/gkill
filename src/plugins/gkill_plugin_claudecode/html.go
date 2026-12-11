@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -14,35 +13,42 @@ import (
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは Claude Code 固有の文言と統計を
 // configview.Page へ写すだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
 // 設定の保存は gkill 本体の設定ダイアログが postMessage で肩代わりし、config.json を直接編集する経路も残る。
-func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src expandedSource) string {
+// 文言は config.Language で訳す（locales/）。
+func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, src expandedSource) string {
+	lang := config.Language
+	patterns := config.Patterns
 	page := configview.Page{
-		Title: "Claude Code チャットログプラグイン",
+		Lang:  lang,
+		Title: tr(lang, "CONFIG_TITLE"),
 		Progress: configview.Progress{
-			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: "セッション",
+			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: tr(lang, "PROGRESS_UNIT_SESSIONS"),
 		},
 		Stats: []configview.Row{
-			{Label: "対象ファイル数", Value: configview.Count(stats.FileCount)},
-			{Label: "Kyou数", Value: configview.Count(stats.MessageCount)},
-			{Label: "最終スキャン", Value: configview.FormatUnix(stats.LastScanUnix)},
-			{Label: "キャッシュDB", Value: sdk.CacheDBPath(pluginDir), Code: true},
+			{Label: tr(lang, "STAT_TARGET_FILES"), Value: configview.Count(stats.FileCount)},
+			{Label: tr(lang, "STAT_KYOU_COUNT"), Value: configview.Count(stats.MessageCount)},
+			{Label: tr(lang, "STAT_LAST_SCAN"), Value: configview.FormatUnix(stats.LastScanUnix)},
+			{Label: tr(lang, "STAT_CACHE_DB"), Value: sdk.CacheDBPath(pluginDir), Code: true},
 		},
 		Notices: []configview.Notice{
-			configview.MissingPatterns(src.Missing),
-			configview.ErrorNotice("スキャン時のエラー:", stats.LastScanError),
+			configview.MissingPatterns(lang, src.Missing),
+			configview.ErrorNotice(tr(lang, "NOTICE_SCAN_ERROR"), stats.LastScanError),
 		},
 		Patterns: patterns,
 		Expanded: &configview.Expanded{Dirs: src.Dirs, Files: src.Files},
-		Form: &configview.Form{Fields: []configview.Field{{
-			Key:   "source_dirs",
-			Label: "セッションログの置き場所（1行に1つ。フォルダかファイル。ワイルドカードも可。保存すると次の検索から反映されます）",
-			Value: strings.Join(patterns, "\n"),
-		}}},
+		Form: &configview.Form{Fields: []configview.Field{
+			{
+				Key:   configKeySourceDirs,
+				Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
+				Value: strings.Join(patterns, "\n"),
+			},
+			configview.LanguageField(lang, config.ConfiguredLanguage),
+		}},
 		ConfigFile: &configview.ConfigFile{
 			Path:   filepath.Join(pluginDir, "config.json"),
-			Sample: configview.SampleJSON(defaultConfig()),
-			Notes: []string{configview.SourceDirsNote(
-				"マッチしたフォルダは再帰的に走査し、マッチしたファイルはそのまま対象にします",
-				"キーごと省略するか空にすると `"+defaultSourceDir()+"` を使います。",
+			Sample: configview.SampleJSON(defaultConfigIn(lang)),
+			Notes: []string{configview.SourceDirsNote(lang,
+				tr(lang, "NOTE_MATCHED"),
+				tr(lang, "NOTE_DEFAULT_DIR", "dir", defaultSourceDir()),
 			)},
 		},
 	}
@@ -50,14 +56,14 @@ func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src
 	if stats.MessageCount > 0 {
 		page.Status = &configview.Status{
 			Loaded:   true,
-			Headline: fmt.Sprintf("**%s 件**を読み込んでいます", configview.Count(stats.MessageCount)),
+			Headline: tr(lang, "STATUS_LOADED", "count", configview.Count(stats.MessageCount)),
 		}
 	} else {
 		page.Status = &configview.Status{
-			Headline: "まだ読み込まれていません。",
+			Headline: tr(lang, "STATUS_NOT_LOADED"),
 			Lines: []string{
-				"Claude Code のセッションログが入ったフォルダを、下の「設定」で指定してください。",
-				"取り込みはバックグラウンドで進むので、指定した直後は0件のことがあります。",
+				tr(lang, "STATUS_NOT_LOADED_HINT_SOURCE"),
+				tr(lang, "STATUS_NOT_LOADED_HINT_BACKGROUND"),
 			},
 		}
 	}

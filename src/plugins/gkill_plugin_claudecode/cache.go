@@ -173,6 +173,45 @@ func initSchema(db *sql.DB) error {
 	return nil
 }
 
+// legacyCacheLanguage は language を記録していない古いキャッシュの言語。
+// 多言語対応より前のキャッシュは日本語で作られているので、日本語のままなら作り直さない。
+const legacyCacheLanguage = "ja"
+
+// resetIfLanguageChanged は、キャッシュを作ったときの言語（cache_meta の language）が lang と違えば、
+// 取り込んだ発言と file_cache を消して、次の走査で全部を作り直させる。
+// 発言の注記（AskUserQuestion への回答の見出し）と search_text に訳した文言を焼き込んでいるため。
+// 構築（buildMu の中）から呼ぶこと。
+func (c *pluginCache) resetIfLanguageChanged(lang string) error {
+	stored := c.getMeta("language")
+	if stored == "" {
+		stored = legacyCacheLanguage
+	}
+	db := c.conn()
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("error at begin language reset tx: %w", err)
+	}
+	if stored != lang {
+		for _, statement := range []string{`DELETE FROM message_cache`, `DELETE FROM file_cache`} {
+			if _, err := tx.Exec(statement); err != nil {
+				_ = tx.Rollback()
+				return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
+			}
+		}
+	}
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO cache_meta(key, value) VALUES('language', ?)`, lang); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("error at store language: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("error at commit language reset: %w", err)
+	}
+	if stored != lang {
+		sdk.LogInfo("%s: language changed from %s to %s, rebuilding cache", appName, stored, lang)
+	}
+	return nil
+}
+
 func (c *pluginCache) setMeta(key, value string) {
 	db := c.conn()
 	if db == nil {
@@ -299,13 +338,19 @@ var buildBatchSessions = 16
 var ingestSessionHook func(sessionID string) error
 
 // build はソースを走査し、変化のあったセッションだけキャッシュを作り直す。
-// ビルダ以外から呼ばないこと。
-func (c *pluginCache) build(pluginDir string, src expandedSource) error {
+// lang は記録の値（注記の文言）の言語。ビルダ以外から呼ばないこと。
+func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) error {
 	// 構築どうしだけを直列化する。読み取りは待たせない
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
 	if err := c.openDB(pluginDir); err != nil {
+		return err
+	}
+
+	// 注記の文言は言語で訳して焼き込んでいるので、言語が変わったら全部作り直す。
+	// 設定画面で言語を変えた次の構築でここを通る。
+	if err := c.resetIfLanguageChanged(lang); err != nil {
 		return err
 	}
 
@@ -412,7 +457,7 @@ func (c *pluginCache) build(pluginDir string, src expandedSource) error {
 	done := 0
 	for start := 0; start < len(sessionList); start += batchSize {
 		end := min(start+batchSize, len(sessionList))
-		if err := c.ingestSessions(sessionList[start:end], mainsOf, subsOf, metasOf); err != nil {
+		if err := c.ingestSessions(sessionList[start:end], mainsOf, subsOf, metasOf, lang); err != nil {
 			return err
 		}
 		done += end - start
@@ -431,7 +476,7 @@ func (c *pluginCache) build(pluginDir string, src expandedSource) error {
 }
 
 // ingestSessions は指定セッションのメッセージを1トランザクションで作り直す。
-func (c *pluginCache) ingestSessions(sids []string, mainsOf, subsOf, metasOf map[string][]scannedFile) error {
+func (c *pluginCache) ingestSessions(sids []string, mainsOf, subsOf, metasOf map[string][]scannedFile, lang string) error {
 	db := c.conn()
 	tx, err := db.Begin()
 	if err != nil {
@@ -459,7 +504,7 @@ func (c *pluginCache) ingestSessions(sids []string, mainsOf, subsOf, metasOf map
 			if rerr != nil && len(records) == 0 {
 				continue
 			}
-			for _, t := range buildMessages(records, agentsByToolUseID, agentsByID) {
+			for _, t := range buildMessages(records, agentsByToolUseID, agentsByID, lang) {
 				if err := insertMessage(tx, mainFile.Path, t); err != nil {
 					return err
 				}

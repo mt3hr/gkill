@@ -3,6 +3,8 @@ package configview
 import (
 	"strings"
 	"testing"
+
+	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 func TestRenderFormFieldsAndSaveScript(t *testing.T) {
@@ -30,7 +32,7 @@ func TestRenderFormFieldsAndSaveScript(t *testing.T) {
 		`visit_points: (visitPoints && visitPoints.checked) ? '1' : ''`,
 		`parent.postMessage({ gkill_plugin_config: {`,
 		`e.data.gkill_plugin_config_result`,
-		`'保存中…'`, `'保存しました'`, `'保存に失敗しました: '`,
+		`"保存中…"`, `"保存しました"`, `"保存に失敗しました: "`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q が無い:\n%s", want, out)
@@ -93,5 +95,24 @@ func TestJSVar(t *testing.T) {
 func TestFieldKindZeroIsTextarea(t *testing.T) {
 	if FieldTextarea != 0 {
 		t.Error("FieldKind のゼロ値は Textarea（source_dirs が常にこれ）")
+	}
+}
+
+func TestLanguageFieldRendersSelect(t *testing.T) {
+	restore := sdk.SetOSLanguageForTesting("de")
+	defer restore()
+	got := Render(Page{Lang: "en", Form: &Form{Fields: []Field{LanguageField("en", "fr")}}})
+	for _, want := range []string{
+		`<html lang="en">`,
+		`<select id="gkill_language">`,
+		`<option value="">Follow the OS language (currently Deutsch)</option>`,
+		`<option value="fr" selected>Français</option>`,
+		`<option value="ja">日本語</option>`,
+		`language: language ? language.value : ''`,
+		`>Save</button>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q が無い:\n%s", want, got)
+		}
 	}
 }

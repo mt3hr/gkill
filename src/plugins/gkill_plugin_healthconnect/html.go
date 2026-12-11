@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -15,54 +14,56 @@ import (
 // configview.Page へ写すだけ。設定の保存は gkill 本体の設定ダイアログが postMessage で肩代わりする
 // （欄のキーは PostConfig が読むキーと同じ）。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) string {
+	lang := config.Language
 	page := configview.Page{
-		Title: "ヘルスコネクト プラグイン",
-		Intro: "Android のヘルスコネクトの書き出し（**ヘルスコネクト.zip**）を読みます。" +
-			"ヘルスコネクトの設定の「データの書き出し」で作った ZIP を、展開せずそのまま取り込み元のフォルダに置いてください。" +
-			"同じ時間帯に複数のアプリが書いた歩数などは、ヘルスコネクトの優先順位で1つだけ採ります（優先順位に載っていないアプリの値は数えません）。",
+		Lang:  lang,
+		Title: tr(lang, "CONFIG_TITLE"),
+		Intro: tr(lang, "CONFIG_INTRO", "zip", tr(lang, "HC_ZIP_NAME")),
 		// 取り込みの進捗。バックグラウンドで作っているので、ここでしか見えない。
 		Progress: configview.Progress{
-			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: "書き出し",
-			Note: "書き出し1つにつき数十秒〜数分かかります。新しい書き出しから順に取り込み、取り込んだものから表示されます。",
+			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: tr(lang, "PROGRESS_UNIT_EXPORTS"),
+			Note: tr(lang, "PROGRESS_NOTE"),
 		},
 		Stats: []configview.Row{
-			{Label: "書き出し", Value: configview.Count(len(stats.Snapshots))},
-			{Label: "日数", Value: configview.Count(stats.DayCount)},
-			{Label: "記録数", Value: configview.Count(stats.RecordCount)},
-			{Label: "数値の記録", Value: configview.Count(stats.KCCount)},
-			{Label: "時間帯の記録（睡眠・運動）", Value: configview.Count(stats.TimeIsCount)},
-			{Label: "最終スキャン", Value: configview.FormatUnix(stats.LastScanUnix)},
-			{Label: "キャッシュDB", Value: sdk.CacheDBPath(pluginDir), Code: true},
+			{Label: tr(lang, "STAT_EXPORTS"), Value: configview.Count(len(stats.Snapshots))},
+			{Label: tr(lang, "STAT_DAYS"), Value: configview.Count(stats.DayCount)},
+			{Label: tr(lang, "STAT_RECORDS"), Value: configview.Count(stats.RecordCount)},
+			{Label: tr(lang, "STAT_KC"), Value: configview.Count(stats.KCCount)},
+			{Label: tr(lang, "STAT_TIMEIS"), Value: configview.Count(stats.TimeIsCount)},
+			{Label: tr(lang, "STAT_LAST_SCAN"), Value: configview.FormatUnix(stats.LastScanUnix)},
+			{Label: tr(lang, "STAT_CACHE_DB"), Value: sdk.CacheDBPath(pluginDir), Code: true},
 		},
 		Notices: []configview.Notice{
-			configview.ErrorNotice("取り込み時のエラー:", stats.BuildError),
-			configview.MissingPatterns(config.Source.Missing),
-			sourceProblemsNotice(stats.Problems),
-			snapshotErrorsNotice(stats.Snapshots),
-			snapshotNotesNotice(stats.Snapshots),
+			configview.ErrorNotice(tr(lang, "NOTICE_BUILD_ERROR"), stats.BuildError),
+			configview.MissingPatterns(lang, config.Source.Missing),
+			sourceProblemsNotice(lang, stats.Problems),
+			snapshotErrorsNotice(lang, stats.Snapshots),
+			snapshotNotesNotice(lang, stats.Snapshots),
 		},
 		Sections: []configview.Section{
-			snapshotsSection(stats.Snapshots),
-			seriesRegistrySection(),
+			snapshotsSection(lang, stats.Snapshots),
+			seriesRegistrySection(lang),
 		},
 		Form: &configview.Form{Fields: []configview.Field{
-			{Key: configKeySourceDirs, Label: "取り込み元（1行に1つ。ZIPを置いたフォルダ、またはZIPそのもの。ワイルドカードも可）",
+			{Key: configKeySourceDirs, Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
 				Value: strings.Join(config.Patterns, "\n")},
+			configview.LanguageField(lang, config.ConfiguredLanguage),
 		}},
 		ConfigFile: &configview.ConfigFile{
 			Path:   filepath.Join(pluginDir, "config.json"),
-			Sample: configview.SampleJSON(defaultConfig()),
+			Sample: configview.SampleJSON(defaultConfigIn(lang)),
 		},
 	}
 	return configview.Render(page)
 }
 
 // sourceProblemsNotice は走査で見つかった問題を警告にする。0件なら空。
-func sourceProblemsNotice(problems []sourceProblemRow) configview.Notice {
+// 問題の文は SDK が構築のときの言語で作ったもの（言語が変わっていれば GetConfigHTML が作り直しを促す）。
+func sourceProblemsNotice(lang string, problems []sourceProblemRow) configview.Notice {
 	if len(problems) == 0 {
 		return configview.Notice{}
 	}
-	n := configview.Notice{Title: "走査で見つかった問題:"}
+	n := configview.Notice{Title: tr(lang, "NOTICE_SOURCE_PROBLEMS")}
 	for _, problem := range problems {
 		n.Items = append(n.Items, configview.Item{Code: problem.Path, Text: problem.Message})
 	}
@@ -70,14 +71,14 @@ func sourceProblemsNotice(problems []sourceProblemRow) configview.Notice {
 }
 
 // snapshotErrorsNotice は読めなかった書き出しの警告。0件なら空。
-func snapshotErrorsNotice(snapshots []snapshotStat) configview.Notice {
+func snapshotErrorsNotice(lang string, snapshots []snapshotStat) configview.Notice {
 	n := configview.Notice{
-		Title: "読めなかった書き出し:",
-		Text:  "設定を保存すると、もう一度読みます（5分ごとの見回りでは読み直しません）。",
+		Title: tr(lang, "NOTICE_SNAPSHOT_ERRORS_TITLE"),
+		Text:  tr(lang, "NOTICE_SNAPSHOT_ERRORS_TEXT"),
 	}
 	for _, snapshot := range snapshots {
 		if snapshot.State == snapshotError {
-			n.Items = append(n.Items, configview.Item{Code: snapshot.Path, Text: snapshot.Error})
+			n.Items = append(n.Items, configview.Item{Code: snapshot.Path, Text: localizedSnapshotError(lang, snapshot.Error)})
 		}
 	}
 	if len(n.Items) == 0 {
@@ -87,19 +88,23 @@ func snapshotErrorsNotice(snapshots []snapshotStat) configview.Notice {
 }
 
 // snapshotNotesNotice は読めなかった列などの注記。0件なら空。
-func snapshotNotesNotice(snapshots []snapshotStat) configview.Notice {
+func snapshotNotesNotice(lang string, snapshots []snapshotStat) configview.Notice {
 	n := configview.Notice{
-		Title: "書き出しの注記:",
-		Text:  "ヘルスコネクトの版によって表や列が違うことがあります。下の列が無かったので、その値だけ読んでいません。",
+		Title: tr(lang, "NOTICE_NOTES_TITLE"),
+		Text:  tr(lang, "NOTICE_NOTES_TEXT"),
 	}
 	seen := map[string]bool{}
 	for _, snapshot := range snapshots {
 		for note := range strings.SplitSeq(snapshot.Notes, "\n") {
-			if note == "" || seen[note] {
+			if note == "" {
 				continue
 			}
-			seen[note] = true
-			n.Items = append(n.Items, configview.Item{Text: note})
+			text := localizedNote(lang, note)
+			if seen[text] {
+				continue
+			}
+			seen[text] = true
+			n.Items = append(n.Items, configview.Item{Text: text})
 		}
 	}
 	if len(n.Items) == 0 {
@@ -109,66 +114,67 @@ func snapshotNotesNotice(snapshots []snapshotStat) configview.Notice {
 }
 
 // snapshotsSection は取り込み元の書き出しの表。
-func snapshotsSection(snapshots []snapshotStat) configview.Section {
+func snapshotsSection(lang string, snapshots []snapshotStat) configview.Section {
 	section := configview.Section{
-		Title: "取り込み元の書き出し",
-		Empty: "書き出しがまだ見つかっていません。取り込み元のフォルダにヘルスコネクトの ZIP を展開せずそのまま置いてください。",
-		Table: &configview.Table{Header: []string{"採用順", "ZIP", "書き出し日時", "状態", "日数（使用中 / 全体）"}},
+		Title: tr(lang, "SECTION_SNAPSHOTS_TITLE"),
+		Empty: tr(lang, "SECTION_SNAPSHOTS_EMPTY"),
+		Table: &configview.Table{Header: []string{
+			tr(lang, "HEADER_RANK"), "ZIP", tr(lang, "HEADER_EXPORTED_AT"), tr(lang, "HEADER_STATE"), tr(lang, "HEADER_DAYS"),
+		}},
 	}
 	for _, snapshot := range snapshots {
-		label := "最新"
+		label := tr(lang, "RANK_LATEST")
 		if snapshot.Rank != 0 {
-			label = fmt.Sprintf("%d 番目", snapshot.Rank+1)
+			label = tr(lang, "RANK_NTH", "rank", snapshot.Rank+1)
 		}
 		path := snapshot.Path
 		if snapshot.SourceCount > 1 {
-			path = fmt.Sprintf("%s（ほか同じ中身 %d か所）", path, snapshot.SourceCount-1)
+			path = tr(lang, "PATH_WITH_DUPLICATES", "path", path, "count", snapshot.SourceCount-1)
 		}
 		section.Table.Rows = append(section.Table.Rows, []string{
-			label, path, configview.FormatUnix(snapshot.EntryMtimeUnix), snapshotStateLabel(snapshot),
+			label, path, configview.FormatUnix(snapshot.EntryMtimeUnix), snapshotStateLabel(lang, snapshot),
 			configview.Count(snapshot.ActiveDays) + " / " + configview.Count(snapshot.DayCount),
 		})
 	}
 	if len(snapshots) != 0 {
-		section.Note = "書き出しは毎回データ全体を含みます。同じ日の値は一番新しい書き出しのものだけを使い、合算しません。" +
-			"新しい書き出しに無い日（アプリ側で消えたデータなど）だけ、古い書き出しの値を使います。"
+		section.Note = tr(lang, "SECTION_SNAPSHOTS_NOTE")
 	}
 	return section
 }
 
 // snapshotStateLabel は書き出しの状態の表示名。
-func snapshotStateLabel(snapshot snapshotStat) string {
+func snapshotStateLabel(lang string, snapshot snapshotStat) string {
 	switch snapshot.State {
 	case snapshotPending:
-		return "未取り込み"
+		return tr(lang, "STATE_PENDING")
 	case snapshotError:
-		return "読めませんでした"
+		return tr(lang, "STATE_ERROR")
 	case snapshotIngested:
 		if snapshot.Pruned {
-			return "取り込み済み（重なる日は新しい書き出しを使用）"
+			return tr(lang, "STATE_INGESTED_PRUNED")
 		}
-		return "取り込み済み"
+		return tr(lang, "STATE_INGESTED")
 	}
 	return snapshot.State
 }
 
-// seriesRegistrySection は記録の名前の一覧（折りたたみ）。推移グラフの名前の参照先。
-func seriesRegistrySection() configview.Section {
+// seriesRegistrySection は記録の名前の一覧（折りたたみ）。推移グラフの名前の参照先なので、表示の言語の名前を出す。
+func seriesRegistrySection(lang string) configview.Section {
 	section := configview.Section{
-		Title:     fmt.Sprintf("記録の名前 (%d件)", len(seriesRegistry)+len(measureRegistry)+len(timeIsTitleExamples)),
+		Title:     tr(lang, "SECTION_TITLES_TITLE", "count", len(seriesRegistry)+len(measureRegistry)+len(timeIsExampleTitles)),
 		Collapsed: true,
 		Max:       -1,
-		Table:     &configview.Table{Header: []string{"名前", "種類", "集計"}},
+		Table:     &configview.Table{Header: []string{tr(lang, "HEADER_NAME"), tr(lang, "HEADER_KIND"), tr(lang, "HEADER_HOW")}},
 	}
 	for _, def := range seriesRegistry {
-		section.Table.Rows = append(section.Table.Rows, []string{def.Title, "日別の数値", def.How})
+		section.Table.Rows = append(section.Table.Rows, []string{def.titleIn(lang), tr(lang, "KIND_DAILY"), def.howIn(lang)})
 	}
 	for _, def := range measureRegistry {
-		section.Table.Rows = append(section.Table.Rows, []string{def.Title, "測定ごとの数値", "測定1回につき1件（違うアプリの同じ測定は1件にまとめる）"})
+		section.Table.Rows = append(section.Table.Rows, []string{def.titleIn(lang), tr(lang, "KIND_MEASUREMENT"), tr(lang, "HOW_MEASUREMENT")})
 	}
-	for _, title := range timeIsTitleExamples {
-		section.Table.Rows = append(section.Table.Rows, []string{title, "時間帯", "セッション1つにつき1件（重なったセッションは優先順位で1つにまとめる）"})
+	for _, title := range timeIsExampleTitles {
+		section.Table.Rows = append(section.Table.Rows, []string{title(lang), tr(lang, "KIND_SESSION"), tr(lang, "HOW_SESSION")})
 	}
-	section.Note = "運動の時間帯の名前は運動の種類ごとに変わります（上は例）。"
+	section.Note = tr(lang, "SECTION_TITLES_NOTE")
 	return section
 }

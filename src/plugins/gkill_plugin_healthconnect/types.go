@@ -20,8 +20,7 @@ const (
 	// tagHealthConnect は全記録に付けるタグ。もう1つは指標のタグ（Fitbit と同じ書き方の series.go の Tag、時間帯は Title から titleSuffix を外したもの。tagOfTitle）。
 	tagHealthConnect = "HealthConnect"
 
-	// titleSuffix は全記録の名前の末尾。Fitbit プラグインの同じ指標と推移グラフで混ざらないようにする。
-	titleSuffix = "(ヘルスコネクト)"
+	// 全記録の名前の末尾（titleSuffix。i18n.go）は Fitbit プラグインの同じ指標と推移グラフで混ざらないようにする。
 
 	// exportDBName は書き出し ZIP の中の SQLite のファイル名。ZIP の名前（「ヘルスコネクト.zip」）は
 	// 端末の言語で変わるので見ない。
@@ -49,12 +48,12 @@ type recordRow struct {
 	Kind        string // recordKindKC / recordKindTimeIs
 	GroupKey    string
 	DateLocal   string
-	Title       string
+	Title       string // 日本語の名前（言語に依らない鍵。表示の言語へは kyouOf で訳す）
 	NumValue    string // json.Number に入れる文字列表現（KC だけ）
 	StartUnix   int64  // TimeIs だけ
 	EndUnix     int64  // TimeIs だけ
 	RelatedUnix int64
 	UpdateUnix  int64
 	Devices     string // 寄与したアプリ名。"\n" 区切り
-	SearchText  string
+	SearchText  string // 日本語の名前で作った照合テキスト（表示の言語へは localizedSearchText で直す）
 }

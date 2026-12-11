@@ -46,7 +46,14 @@ type Handler struct {
 
 	// DefaultConfig はconfig.jsonが無いときに書き出す既定設定。
 	// nilなら生成しない。既存のconfig.jsonは上書きされない。
+	// 説明（`_comment` など）を訳すプラグインは、こちらではなく NewDefaultConfig を使うこと
+	// （この値は Run がフラグを読む前に作られるので、--gkill-language の言語で書けない）。
 	DefaultConfig Config
+
+	// NewDefaultConfig は config.json が無いときに書き出す既定設定を作る。Run がフラグを読んだ後に呼ぶので、
+	// 中で TemplateLanguage() を使えば、インストーラーが --gkill-language で渡した言語で説明を書ける。
+	// nil でなければ DefaultConfig より優先する。同梱プラグインは全部こちら（TestBundledPluginsBuildDefaultConfigAfterFlags）。
+	NewDefaultConfig func() Config
 
 	// BuildCache は `--gkill-build-cache` 付きで起動されたとき、stdio ループに入らずに
 	// 同期で1回だけ呼ばれる（gkill_server generate_plugin_cache の実体）。

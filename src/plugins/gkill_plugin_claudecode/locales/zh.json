@@ -1,0 +1,20 @@
+{
+    "RECORD_QUESTION_ANSWERS": "你的回答: {answers}",
+    "SENDER_YOU": "你",
+    "SUBAGENT_LABEL": "{type}「{description}」",
+    "CONFIG_COMMENT": "在 source_dirs 中填写文件夹或文件的路径。可以使用 * ** ? [] 通配符、开头的 ~ 和环境变量（如 $HOME）。指定文件夹时会递归扫描并查找会话日志（.jsonl），直接指定文件时则按原样读取其内容。留空则读取 ~/.claude/projects。在 language 中填写显示语言（ja / en / zh / ko / es / fr / de），不填则跟随操作系统语言。编辑从下一次搜索开始生效（无需重启 gkill）。以 _ 开头的键仅为说明，可以删除。",
+    "CONFIG_TITLE": "Claude Code 聊天日志插件",
+    "PROGRESS_UNIT_SESSIONS": "个会话",
+    "STAT_TARGET_FILES": "目标文件数",
+    "STAT_KYOU_COUNT": "Kyou 数",
+    "STAT_LAST_SCAN": "上次扫描",
+    "STAT_CACHE_DB": "缓存数据库",
+    "NOTICE_SCAN_ERROR": "扫描时的错误:",
+    "FORM_SOURCE_DIRS_LABEL": "会话日志的位置（每行一个。文件夹或文件。可使用通配符。保存后从下一次搜索开始生效）",
+    "NOTE_MATCHED": "匹配的文件夹会被递归扫描，匹配的文件则直接作为对象",
+    "NOTE_DEFAULT_DIR": "省略该键或留空时使用 `{dir}`。",
+    "STATUS_LOADED": "已读取 **{count} 条**",
+    "STATUS_NOT_LOADED": "尚未读取。",
+    "STATUS_NOT_LOADED_HINT_SOURCE": "请在下方的「设置」中指定包含 Claude Code 会话日志的文件夹。",
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "导入在后台进行，因此刚指定后可能为 0 条。"
+}

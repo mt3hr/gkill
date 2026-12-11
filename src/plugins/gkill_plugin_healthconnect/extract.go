@@ -33,7 +33,8 @@ const (
 )
 
 // errNotSQLite は ZIP の中の health_connect_export.db が SQLite ではなかった。
-var errNotSQLite = errors.New("health_connect_export.db が SQLite のファイルではありません")
+// 文はキャッシュ（snapshot.error）に残るので言語に依らない英語にし、設定画面で訳す（localizedSnapshotError）。
+var errNotSQLite = errors.New("health_connect_export.db is not an SQLite file")
 
 // extractRoot は展開先の親フォルダ。キャッシュ DB と同じフォルダの extract/。
 func extractRoot(pluginDir string) string {

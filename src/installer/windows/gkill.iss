@@ -745,7 +745,10 @@ var
 begin
   Result := 'setup' + GetServerArgs('') +
     ' --launcher ' + AddQuotes(ExpandConstant('{app}\gkill_launcher.exe')) +
-    ' --plugins_from ' + AddQuotes(ExpandConstant('{app}\plugins'));
+    ' --plugins_from ' + AddQuotes(ExpandConstant('{app}\plugins')) +
+    // 同梱プラグインの表示の言語はインストーラーの言語に合わせる（[Languages] の名前がそのまま言語コード）。
+    // setup は config.json に language が無いときだけ書くので、再インストールで利用者の選択を戻さない
+    ' --plugin_language ' + ActiveLanguage;
   if IsMaintenance then
   begin
     Result := Result + ' --account keep';

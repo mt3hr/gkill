@@ -30,7 +30,8 @@ type parsedTranscript struct {
 }
 
 // parseTranscript は1ファイルを読んで発言の列にする。
-func parseTranscript(file scannedFile) (parsedTranscript, error) {
+// lang は記録に焼き込む注記の見出しの言語（キャッシュは言語が変わると作り直す。cache.resetIfLanguageChanged）。
+func parseTranscript(file scannedFile, lang string) (parsedTranscript, error) {
 	handle, err := os.Open(file.Path)
 	if err != nil {
 		return parsedTranscript{}, fmt.Errorf("error at open transcript %s: %w", file.Path, err)
@@ -63,7 +64,7 @@ func parseTranscript(file scannedFile) (parsedTranscript, error) {
 	}
 
 	parsed.StepCount = len(records)
-	parsed.Messages = buildMessages(file.ConversationID, records)
+	parsed.Messages = buildMessages(file.ConversationID, records, lang)
 	return parsed, nil
 }
 
@@ -100,7 +101,7 @@ func trimEOL(line []byte) []byte {
 // 最初の USER_INPUT より前のステップ(引き継がれた会話履歴・システム発の案内など)は
 // 最初の応答の経過の先頭へ入れる —— 黙って捨てない。
 // USER_INPUT が1件も無い会話も応答1件にする(0件にはしない)。
-func buildMessages(conversationID string, records []stepRecord) []message {
+func buildMessages(conversationID string, records []stepRecord, lang string) []message {
 	ordered := slices.Clone(records)
 	slices.SortStableFunc(ordered, func(a, b stepRecord) int {
 		return cmp.Compare(a.StepIndex, b.StepIndex)
@@ -121,7 +122,7 @@ func buildMessages(conversationID string, records []stepRecord) []message {
 			lead = leading
 			leading = nil
 		}
-		if reply, ok := replyMessage(conversationID, lead, run); ok {
+		if reply, ok := replyMessage(conversationID, lead, run, lang); ok {
 			messages = append(messages, reply)
 			firstReply = false
 		}
@@ -146,7 +147,7 @@ func buildMessages(conversationID string, records []stepRecord) []message {
 	// 応答が1件も無かった会話(USER_INPUT だけ、あるいは USER_INPUT が無い)。
 	// 残ったステップを応答1件にして取りこぼさない。
 	if len(leading) != 0 {
-		if reply, ok := replyMessage(conversationID, nil, leading); ok {
+		if reply, ok := replyMessage(conversationID, nil, leading, lang); ok {
 			messages = append(messages, reply)
 		}
 	}
@@ -243,8 +244,8 @@ func removeBlocks(s, tag string) string {
 //
 // 本文は描画のときに「最後のテキスト」を取り出すので、ここでは時系列のまま Items に並べる。
 // 見せるものが1つも無い応答(ツールの実行結果だけで切れた場合)は作らない。
-func replyMessage(conversationID string, leading, run []stepRecord) (message, bool) {
-	appender := &itemAppender{}
+func replyMessage(conversationID string, leading, run []stepRecord, lang string) (message, bool) {
+	appender := &itemAppender{lang: lang}
 	for _, record := range leading {
 		appender.appendRecord(record)
 	}
@@ -294,6 +295,8 @@ func replyMessage(conversationID string, leading, run []stepRecord) (message, bo
 
 // itemAppender は応答の経過を組み立てる。連続する同種の要素はまとめる。
 type itemAppender struct {
+	// lang は注記の見出しの言語。
+	lang  string
 	items []turnItem
 	// seenNotice は同じ本文の注記を1件に畳むための控え。
 	// Antigravity は同じ定型文の EPHEMERAL_MESSAGE を1会話で何度も書くので、
@@ -313,12 +316,12 @@ func (a *itemAppender) appendRecord(record stepRecord) {
 		a.addText(record.Content)
 		a.addTools(toolCallsOf(record.ToolCalls))
 	case isToolResultStep(record.Type):
-		a.addNotice(noticeLabelOf(record.Type), record.Error)
+		a.addNotice(noticeLabelOf(a.lang, record.Type), record.Error)
 	default:
 		// システム発の注記と、知らない種別。捨てないこと
 		// (捨てるとログの形が変わった日に会話が静かに消える)。
 		// ERROR_MESSAGE は content に見出し・error に詳細が入るので両方残す。
-		a.addNotice(noticeLabelOf(record.Type), joinNotice(record.Content, record.Error))
+		a.addNotice(noticeLabelOf(a.lang, record.Type), joinNotice(record.Content, record.Error))
 	}
 }
 
@@ -399,21 +402,23 @@ func isToolResultStep(stepType string) bool {
 
 // noticeLabelOf はレコード種別の見出しを返す。
 // 知らない種別はそのままの名前を出す(隠すより、見えているほうが形の変化に気づける)。
-func noticeLabelOf(stepType string) string {
+// 見出しは lang で訳す。注記の重複判定（seenNotice）は見出し込みの行で行うので、
+// どの言語でも種別ごとに見出しが違う（ツールの実行結果の種別だけは1つの見出しにまとめる）こと。
+func noticeLabelOf(lang, stepType string) string {
 	switch stepType {
 	case "SYSTEM_MESSAGE":
-		return "システム"
+		return tr(lang, "RECORD_NOTICE_SYSTEM")
 	case "CHECKPOINT":
-		return "チェックポイント"
+		return tr(lang, "RECORD_NOTICE_CHECKPOINT")
 	case "CONVERSATION_HISTORY":
-		return "会話履歴の引き継ぎ"
+		return tr(lang, "RECORD_NOTICE_CONVERSATION_HISTORY")
 	case "EPHEMERAL_MESSAGE":
-		return "一時メッセージ"
+		return tr(lang, "RECORD_NOTICE_EPHEMERAL")
 	case "ERROR_MESSAGE":
-		return "エラー"
+		return tr(lang, "RECORD_NOTICE_ERROR")
 	}
 	if isToolResultStep(stepType) {
-		return "ツールのエラー"
+		return tr(lang, "RECORD_NOTICE_TOOL_ERROR")
 	}
 	return stepType
 }

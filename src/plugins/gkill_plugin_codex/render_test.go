@@ -25,7 +25,7 @@ func TestRenderMessageHTMLEscapes(t *testing.T) {
 			{Kind: blockNotice, Text: `<notice>`},
 		},
 	}
-	html := renderMessageHTML(built)
+	html := renderMessageHTML(built, "ja")
 
 	for _, forbidden := range []string{
 		`<script>alert`, `<b>タイトル</b>`, `<proj>`, `<tool>`, `<active>.go`,
@@ -57,7 +57,7 @@ func TestRenderHumanHidesIDEContextBehindDetails(t *testing.T) {
 		},
 		RelatedTime: time.Date(2026, 1, 2, 1, 0, 0, 0, time.UTC),
 	}
-	html := renderMessageHTML(built)
+	html := renderMessageHTML(built, "ja")
 
 	bodyAt := strings.Index(html, "本文はここです")
 	ideAt := strings.Index(html, "IDEのコンテキスト")
@@ -109,7 +109,7 @@ func TestRenderAssistantFoldsToolsAndSubAgent(t *testing.T) {
 			{Kind: blockPlan, Text: "## 計画"},
 		},
 	}
-	html := renderMessageHTML(built)
+	html := renderMessageHTML(built, "ja")
 
 	for _, want := range []string{
 		"Codex",                  // 応答のラベル
@@ -159,7 +159,7 @@ func TestRenderAssistantShowsFinalAnswerAndFoldsProcess(t *testing.T) {
 			{Kind: blockText, Text: "完成しました", Phase: phaseFinalAnswer},
 		},
 	}
-	html := renderMessageHTML(built)
+	html := renderMessageHTML(built, "ja")
 
 	processAt := strings.Index(html, `<details class="process">`)
 	questionAt := strings.Index(html, "どちらにしますか？")
@@ -190,7 +190,7 @@ func TestRenderQuestionRestatedByFinalAnswerIsShownOnce(t *testing.T) {
 			{Kind: blockText, Text: "どちらの配色にしますか？\n- 明るい配色\n- 暗い配色", Phase: phaseFinalAnswer},
 		},
 	}
-	html := renderMessageHTML(built)
+	html := renderMessageHTML(built, "ja")
 	processAt := strings.Index(html, `<details class="process">`)
 	if processAt < 0 {
 		t.Fatal("言い直された質問が作業の経過に回っていない")
@@ -213,7 +213,7 @@ func TestRenderAssistantWithoutFinalAnswerUsesLastMessage(t *testing.T) {
 			{Kind: blockText, Text: "最後の報告", Phase: "commentary"},
 		},
 	}
-	html := renderMessageHTML(built)
+	html := renderMessageHTML(built, "ja")
 	processAt := strings.Index(html, `<details class="process">`)
 	if lastAt := strings.Index(html, "最後の報告"); lastAt < 0 || lastAt > processAt {
 		t.Error("最後の発言が本文に出ていない")
@@ -230,7 +230,7 @@ func TestRenderHumanQuestionReplyAndBrowserContext(t *testing.T) {
 		QuestionReply: true,
 		IDEContext:    &ideContext{BrowserContext: "URL: <x>"},
 	}
-	html := renderMessageHTML(built)
+	html := renderMessageHTML(built, "ja")
 	if !strings.Contains(html, "あなた（質問への回答）") {
 		t.Error("質問への回答のラベルが無い")
 	}

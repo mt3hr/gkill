@@ -125,9 +125,15 @@ func (c *cache) build(pluginDir string, config pluginConfig, retryErrors bool) (
 	c.setMeta("build_error", "")
 
 	// ZIP は読み終わるまで開いたままにする必要がある。
-	sources, scanErr := openSources(config.Patterns)
+	// 走査の警告は設定の言語の文で返るので、言語と一緒に控える（設定画面は言語が違えば構築を促す。cache.Stats）。
+	// 記録の名前はキャッシュに日本語で入れ、読み出し時に訳す（i18n.go）ので、言語が変わっても作り直さない。
+	lang := config.Language
+	if lang == "" {
+		lang = sdk.OSLanguage()
+	}
+	sources, scanErr := openSources(lang, config.Patterns)
 	defer func() { _ = sources.Close() }()
-	c.storeSourceProblems(sources.Problems())
+	c.storeSourceProblems(lang, sources.Problems())
 
 	snapshots := groupSnapshots(sources.Entries())
 	allowRemoval := scanErr == nil && (len(snapshots) != 0 || !hasMissingPattern(sources.Problems()))

@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
+)
 
 // TestMetricPrefixOf_HeartRateVariabilityIsNotHeartRate は最重要の回帰テスト。
 //
@@ -49,22 +53,30 @@ func TestMetricPrefixOf(t *testing.T) {
 // TestMetricRegistry_KeysAndTitlesAreUnique は、キーと表示名が重複しないことを確認する。
 //
 // キーが重複するとKyou IDが衝突して片方が消える。
-// 表示名が重複すると推移グラフのグループが混ざる。
+// 表示名が重複すると推移グラフのグループが混ざる。表示名は7言語のどれでも重複しないこと。
 func TestMetricRegistry_KeysAndTitlesAreUnique(t *testing.T) {
 	keys := map[string]struct{}{}
-	titles := map[string]struct{}{}
 	for _, def := range metricRegistry {
-		if def.Key == "" || def.Title == "" {
-			t.Errorf("キーか表示名が空: %+v", def)
+		if def.Key == "" {
+			t.Errorf("キーが空: %+v", def)
 		}
 		if _, duplicated := keys[def.Key]; duplicated {
 			t.Errorf("キーが重複している: %q", def.Key)
 		}
 		keys[def.Key] = struct{}{}
-		if _, duplicated := titles[def.Title]; duplicated {
-			t.Errorf("表示名が重複している: %q", def.Title)
+	}
+	for _, lang := range sdk.SupportedLanguages {
+		titles := map[string]struct{}{}
+		for _, def := range metricRegistry {
+			title := def.title(lang)
+			if title == "" || title == def.titleKey() {
+				t.Errorf("%s: %s の表示名が訳に無い", lang, def.Key)
+			}
+			if _, duplicated := titles[title]; duplicated {
+				t.Errorf("%s: 表示名が重複している: %q", lang, title)
+			}
+			titles[title] = struct{}{}
 		}
-		titles[def.Title] = struct{}{}
 	}
 }
 

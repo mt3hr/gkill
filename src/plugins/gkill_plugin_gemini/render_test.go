@@ -10,7 +10,7 @@ func TestRenderMessageHTML(t *testing.T) {
 	at := time.Date(2024, 1, 1, 10, 0, 0, 0, time.Local)
 
 	// 人間の発言: 会話タイトルが見出し、ラベルは「あなた」、インラインコードは <code>
-	human := renderMessageHTML("会話の題", cachedMessage{
+	human := renderMessageHTML("ja", "会話の題", cachedMessage{
 		MsgID: "m1", Sender: senderUser, Text: " こんにちは `go test` ", RelatedTimeUnix: at.Unix(),
 	})
 	for _, want := range []string{
@@ -29,7 +29,7 @@ func TestRenderMessageHTML(t *testing.T) {
 	}
 
 	// 返答: ラベルは「Gemini」、本文はエスケープされる
-	assistant := renderMessageHTML("", cachedMessage{
+	assistant := renderMessageHTML("ja", "", cachedMessage{
 		MsgID: "m2", Sender: senderModel, Text: `<script>alert(1)</script>`,
 	})
 	if !strings.Contains(assistant, `<div class="msg assistant"><div class="sender">Gemini</div>&lt;script&gt;alert(1)&lt;/script&gt;`) {
@@ -45,7 +45,7 @@ func TestRenderMessageHTML(t *testing.T) {
 
 // 添付（音声・ZIP・画像）は中身を読まないので、名前と注記を折りたたみに並べるだけ。
 func TestRenderMessageHTMLAttachments(t *testing.T) {
-	withAttachments := renderMessageHTML("", cachedMessage{
+	withAttachments := renderMessageHTML("ja", "", cachedMessage{
 		MsgID: "m3", Sender: senderUser, Text: "これ何",
 		Attachments: "00000000-0000-0000-0000-000000000001.wav\n音声が含まれています。",
 	})
@@ -55,7 +55,7 @@ func TestRenderMessageHTMLAttachments(t *testing.T) {
 		}
 	}
 
-	without := renderMessageHTML("", cachedMessage{MsgID: "m4", Sender: senderUser, Text: "ふつうの発言"})
+	without := renderMessageHTML("ja", "", cachedMessage{MsgID: "m4", Sender: senderUser, Text: "ふつうの発言"})
 	if strings.Contains(without, "📎") {
 		t.Error("添付が無いのに折りたたみを出している")
 	}

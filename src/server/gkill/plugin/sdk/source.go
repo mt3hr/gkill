@@ -200,7 +200,8 @@ const (
 type SourceProblem struct {
 	Kind SourceProblemKind
 	Path string
-	// Message は日本語。そのまま設定画面に出せる。
+	// Message は OpenSources に渡した言語の文。そのまま設定画面に出せる。
+	// キャッシュに保存するプラグインは、言語が変わったらキャッシュごと作り直すこと（古い言語の文が残る）。
 	Message string
 }
 
@@ -221,6 +222,7 @@ type ExportInfo struct {
 // SourceSet は開いたZIP一式。
 // エントリを読み終わるまでZIPを開いたままにする必要があるので、必ず Close すること。
 type SourceSet struct {
+	lang     string
 	entries  []SourceEntry
 	exports  []ExportInfo
 	problems []SourceProblem
@@ -261,14 +263,16 @@ func (s *SourceSet) Close() error {
 // といった絞り込みをここでやると持つ構造体が減る。
 //
 // 返した *SourceSet は必ず Close すること。
-func OpenSources(patterns []string, accept func(entryName string) bool) (*SourceSet, error) {
-	set := &SourceSet{}
+//
+// lang は警告（SourceProblem.Message）の言語（LanguageOf(cfg)）。
+func OpenSources(lang string, patterns []string, accept func(entryName string) bool) (*SourceSet, error) {
+	set := &SourceSet{lang: lang}
 	expanded := ExpandSourcePatterns(patterns)
 	for _, missing := range expanded.Missing {
 		set.problems = append(set.problems, SourceProblem{
 			Kind:    ProblemMissingPattern,
 			Path:    missing,
-			Message: "この指定は何にもマッチしませんでした。",
+			Message: T(lang, "SOURCE_PROBLEM_MISSING_PATTERN"),
 		})
 	}
 
@@ -329,11 +333,9 @@ func (s *SourceSet) findArchives(dirs []string, files []string) ([]string, error
 				abs = dir
 			}
 			s.problems = append(s.problems, SourceProblem{
-				Kind: ProblemExtractedFolder,
-				Path: abs,
-				Message: "展開済みの Takeout フォルダのようですが、いまはZIPしか読みません。" +
-					"ダウンロードした takeout-*.zip を展開せずにこのフォルダへ置いてください。" +
-					"分割された -001 -002 … は全部同じフォルダに置きます。",
+				Kind:    ProblemExtractedFolder,
+				Path:    abs,
+				Message: T(s.lang, "SOURCE_PROBLEM_EXTRACTED_FOLDER"),
 			})
 		}
 	}
@@ -346,7 +348,7 @@ func (s *SourceSet) findArchives(dirs []string, files []string) ([]string, error
 		s.problems = append(s.problems, SourceProblem{
 			Kind:    ProblemExtractedFolder,
 			Path:    file,
-			Message: "ZIPではないので読みません。takeout-*.zip を指定してください。",
+			Message: T(s.lang, "SOURCE_PROBLEM_NOT_ZIP"),
 		})
 	}
 
@@ -364,12 +366,9 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 	// あれはそれぞれ単独で開ける完全なZIPなのでここには引っかからない。
 	if siblings := spannedSiblings(archivePath); len(siblings) != 0 {
 		s.problems = append(s.problems, SourceProblem{
-			Kind: ProblemSpannedArchive,
-			Path: archivePath,
-			Message: fmt.Sprintf("分割ZIP（%s があります）は読めません。"+
-				"7-Zip などで1つのZIPにまとめ直してから置いてください。"+
-				"Google Takeout の -001 -002 … は分割ZIPではないので、そのままで構いません。",
-				filepath.Base(siblings[0])),
+			Kind:    ProblemSpannedArchive,
+			Path:    archivePath,
+			Message: T(s.lang, "SOURCE_PROBLEM_SPANNED_ARCHIVE", "sibling", filepath.Base(siblings[0])),
 		})
 		return
 	}
@@ -378,7 +377,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 	if err != nil {
 		s.problems = append(s.problems, SourceProblem{
 			Kind: ProblemBrokenArchive, Path: archivePath,
-			Message: "開けませんでした: " + err.Error(),
+			Message: T(s.lang, "SOURCE_PROBLEM_OPEN_FAILED", "error", err.Error()),
 		})
 		return
 	}
@@ -387,7 +386,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 		_ = file.Close()
 		s.problems = append(s.problems, SourceProblem{
 			Kind: ProblemBrokenArchive, Path: archivePath,
-			Message: "情報を取れませんでした: " + err.Error(),
+			Message: T(s.lang, "SOURCE_PROBLEM_STAT_FAILED", "error", err.Error()),
 		})
 		return
 	}
@@ -396,7 +395,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 		_ = file.Close()
 		s.problems = append(s.problems, SourceProblem{
 			Kind: ProblemBrokenArchive, Path: archivePath,
-			Message: "ZIPとして読めませんでした（壊れているかZIPではありません）: " + err.Error(),
+			Message: T(s.lang, "SOURCE_PROBLEM_BROKEN_ZIP", "error", err.Error()),
 		})
 		return
 	}
@@ -404,7 +403,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 		_ = file.Close()
 		s.problems = append(s.problems, SourceProblem{
 			Kind: ProblemBrokenArchive, Path: archivePath,
-			Message: fmt.Sprintf("エントリが多すぎます(%d件)。読みません。", len(reader.File)),
+			Message: T(s.lang, "SOURCE_PROBLEM_TOO_MANY_ENTRIES", "count", len(reader.File)),
 		})
 		return
 	}
@@ -430,7 +429,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 		if zipFile.Flags&0x1 != 0 {
 			s.problems = append(s.problems, SourceProblem{
 				Kind: ProblemEncryptedEntry, Path: archivePath + zipEntrySeparator + entryName,
-				Message: "パスワード付きのエントリは読めません。",
+				Message: T(s.lang, "SOURCE_PROBLEM_ENCRYPTED_ENTRY"),
 			})
 			continue
 		}
@@ -440,14 +439,14 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 		if strings.EqualFold(path.Ext(entryName), ".zip") {
 			s.problems = append(s.problems, SourceProblem{
 				Kind: ProblemNestedZip, Path: archivePath + zipEntrySeparator + entryName,
-				Message: "ZIPの中のZIPは読みません。中身が要るなら取り出して置いてください。",
+				Message: T(s.lang, "SOURCE_PROBLEM_NESTED_ZIP"),
 			})
 			continue
 		}
 		if zipFile.UncompressedSize64 > maxEntrySize {
 			s.problems = append(s.problems, SourceProblem{
 				Kind: ProblemHugeEntry, Path: archivePath + zipEntrySeparator + entryName,
-				Message: fmt.Sprintf("大きすぎるので読みません(%d バイト)。", zipFile.UncompressedSize64),
+				Message: T(s.lang, "SOURCE_PROBLEM_HUGE_ENTRY", "bytes", zipFile.UncompressedSize64),
 			})
 			continue
 		}
@@ -477,8 +476,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 	if info.Size() > 0 && declaredTotal/info.Size() > suspiciousExpandRatio {
 		s.problems = append(s.problems, SourceProblem{
 			Kind: ProblemHugeEntry, Path: archivePath,
-			Message: fmt.Sprintf("展開後が %d 倍になります。読みはしますが、意図したZIPか確かめてください。",
-				declaredTotal/info.Size()),
+			Message: T(s.lang, "SOURCE_PROBLEM_EXPAND_RATIO", "ratio", declaredTotal/info.Size()),
 		})
 	}
 }
@@ -522,11 +520,9 @@ func (s *SourceSet) buildExports() {
 	for dir, count := range dirExports {
 		if count > 1 {
 			s.problems = append(s.problems, SourceProblem{
-				Kind: ProblemMixedExports,
-				Path: dir,
-				Message: fmt.Sprintf("1つのフォルダに時期の違う書き出しが %d 個あります。"+
-					"重なる日は新しいほうだけを使うので二重にはなりませんが、"+
-					"書き出しごとにフォルダを分けたほうが分かりやすくなります。", count),
+				Kind:    ProblemMixedExports,
+				Path:    dir,
+				Message: T(s.lang, "SOURCE_PROBLEM_MIXED_EXPORTS", "count", count),
 			})
 		}
 	}

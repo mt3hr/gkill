@@ -7,12 +7,6 @@ import (
 	"time"
 )
 
-// unknownWorldTitle は Entering Room の行にワールド名が無かったときのタイトル。
-const unknownWorldTitle = "（名前の分からないワールド）"
-
-// videoTitle は動画の URLog のタイトル。滞在中ならワールド名を添える。
-const videoTitle = "動画"
-
 // stay は開いているワールドの滞在。
 type stay struct {
 	Ordinal  int
@@ -44,17 +38,21 @@ type openPlayer struct {
 //
 // Kyou ID は追記で変わらない材料（滞在の通し番号・人ごとの入室の回数・出来事の通し番号）から作る。
 // 閉じた順番から作ると、プレイ中に運んだ短い版と後の完全な版とで ID がずれる。
-func buildRecords(parsed parsedLog) []record {
+//
+// lang は記録の値（タイトル・説明・本文）の言語。ID の材料には訳した文字列を混ぜない
+// （言語を変えても ID が変わらず、付けたタグやテキストが外れない）。
+func buildRecords(parsed parsedLog, lang string) []record {
 	if parsed.SessionKey == "" {
 		return nil
 	}
-	builder := recordBuilder{parsed: parsed}
+	builder := recordBuilder{parsed: parsed, lang: lang}
 	builder.run()
 	return builder.records
 }
 
 type recordBuilder struct {
 	parsed     parsedLog
+	lang       string
 	records    []record
 	current    *stay
 	stayCount  int
@@ -88,7 +86,7 @@ func (b *recordBuilder) run() {
 			b.playerLeft(event)
 		case evAvatar:
 			if _, self := b.parsed.SelfNames[event.Name]; self {
-				b.addEvent(event.Time, "アバター変更: "+event.Value)
+				b.addEvent(event.Time, tr(b.lang, "RECORD_AVATAR_CHANGED", "avatar", event.Value))
 			}
 		case evVideo:
 			if b.current != nil {
@@ -110,7 +108,8 @@ func (b *recordBuilder) openStay(event logEvent) {
 	b.stayCount++
 	name := event.Name
 	if name == "" {
-		name = unknownWorldTitle
+		// Entering Room の行にワールド名が無かったときのタイトル
+		name = tr(b.lang, "RECORD_UNKNOWN_WORLD")
 	}
 	b.current = &stay{
 		Ordinal:    b.stayCount,
@@ -131,9 +130,9 @@ func (b *recordBuilder) attachWorld(worldID, instance string) {
 	current := b.current
 	current.WorldID, current.Instance = worldID, instance
 
-	description := "ワールド ID: " + worldID
+	description := tr(b.lang, "RECORD_WORLD_ID", "id", worldID)
 	if instance != "" {
-		description += "\nインスタンス: " + instance
+		description += "\n" + tr(b.lang, "RECORD_WORLD_INSTANCE", "instance", instance)
 	}
 	b.records = append(b.records, record{
 		ID:          b.idOf(kindWorldURLog, strconv.Itoa(current.Ordinal)),
@@ -207,7 +206,7 @@ func (b *recordBuilder) playerJoined(event logEvent) {
 	current.joinCounts[key]++
 	title := event.Name
 	if event.ID != "" {
-		title = event.Name + "（" + event.ID + "）"
+		title = tr(b.lang, "RECORD_PLAYER_TITLE", "name", event.Name, "id", event.ID)
 	}
 	current.players[key] = &openPlayer{Key: key, Title: title, Start: event.Time, Join: current.joinCounts[key]}
 }
@@ -268,11 +267,12 @@ func (b *recordBuilder) addVideo(at time.Time, videoURL string) {
 	if b.current != nil {
 		worldName = b.current.Name
 	}
-	title := videoTitle
+	// 動画の URLog のタイトル。滞在中ならワールド名を添える
+	title := tr(b.lang, "RECORD_VIDEO")
 	description := ""
 	if worldName != "" {
-		title = videoTitle + "（" + worldName + "）"
-		description = "再生したワールド: " + worldName
+		title = tr(b.lang, "RECORD_VIDEO_IN_WORLD", "world", worldName)
+		description = tr(b.lang, "RECORD_VIDEO_DESCRIPTION", "world", worldName)
 	}
 	b.records = append(b.records, record{
 		ID:          b.idOf(kindVideo, strconv.Itoa(b.eventCount)),

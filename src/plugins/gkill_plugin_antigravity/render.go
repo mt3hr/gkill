@@ -14,13 +14,16 @@ import (
 // （Codex / Claude Code と同じ組み方。Antigravity のログには最終回答の印が無いので、
 // ADR-0314 の「最終回答が無い区切りでは最後の発言を本文にする」規則をそのまま使う）。
 // rykv は一覧の行にこのHTMLをそのまま描くので、途中のテキストを全部並べると会話が読めなくなる。
-func renderMessageHTML(t message) string {
-	return chatview.Render(toChatView(t))
+// lang は表示の言語（ラベル・折りたたみの見出し・所要時間）。製品名の「Antigravity」は訳さない。
+func renderMessageHTML(lang string, t message) string {
+	return chatview.Render(toChatView(lang, t))
 }
 
 // toChatView は message を chatview の共通モデルへ写す。
-func toChatView(t message) chatview.Message {
+func toChatView(lang string, t message) chatview.Message {
+	lang = languageOrOS(lang)
 	out := chatview.Message{
+		Lang:        lang,
 		Title:       t.Title,
 		Chips:       []string{t.Project, t.Model},
 		Role:        chatview.RoleAssistant,
@@ -30,11 +33,11 @@ func toChatView(t message) chatview.Message {
 	}
 	if t.Role == roleHuman {
 		out.Role = chatview.RoleHuman
-		out.Sender = "あなた"
+		out.Sender = tr(lang, "RECORD_SENDER_HUMAN")
 	} else {
 		// 所要時間は応答のまとまりの最初のステップから最後のステップまで。
 		if d := t.UpdateTime.Sub(t.RelatedTime); d > 0 {
-			out.Chips = append(out.Chips, chatview.FormatDuration(d))
+			out.Chips = append(out.Chips, chatview.FormatDuration(lang, d))
 		}
 		body, process := splitReply(t.Items)
 		out.Body = toBlocks(body)
@@ -43,19 +46,19 @@ func toChatView(t message) chatview.Message {
 
 	// 前置きは本文の「後ろ」に畳んで置く（chatview が Context をそう描く）。
 	// 前に出すと、一覧の行がどれも自動で付く定型文で埋まって会話が読めなくなる。
-	if fold, ok := preambleFold(t.Preamble); ok {
+	if fold, ok := preambleFold(lang, t.Preamble); ok {
 		out.Context = append(out.Context, fold)
 	}
 	return out
 }
 
 // preambleFold は人間の発言から剥がした前置きを折りたたみ1つにする。無ければ偽。
-func preambleFold(preamble []string) (chatview.Block, bool) {
+func preambleFold(lang string, preamble []string) (chatview.Block, bool) {
 	text := strings.TrimSpace(strings.Join(preamble, "\n\n"))
 	if text == "" {
 		return chatview.Block{}, false
 	}
-	return chatview.Block{Kind: chatview.KindFold, Summary: "⚙ 設定の変更", Text: text}, true
+	return chatview.Block{Kind: chatview.KindFold, Summary: tr(lang, "RECORD_PREAMBLE_FOLD"), Text: text}, true
 }
 
 // splitReply は応答の要素を「本文」と「作業の経過」に分ける。

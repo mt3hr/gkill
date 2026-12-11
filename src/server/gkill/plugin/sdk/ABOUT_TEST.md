@@ -2,7 +2,7 @@
 
 ## 概要
 
-プラグイン作者向け Go SDK のテスト。**111テスト（14ファイル）**（サブパッケージ `chatview/` の2ファイルと `configview/` の3ファイルを含む）。
+プラグイン作者向け Go SDK のテスト。**125テスト（18ファイル）**（サブパッケージ `chatview/` の3ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
 
 `sdk.Run()` の stdin/stdout ループ、`--gkill-build-cache` の単独モード、`sdk.EnsureConfig()` の `config.json` 自動生成、
 `sdk.OpenSources()` の ZIP 走査、`sdk.CacheDBPath()` のキャッシュDB配置、`sdk.Query.MatchText()` のワード判定、
@@ -15,7 +15,9 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | ファイル | テスト数 | 対象 |
 |---------|---------|------|
 | `sdk_test.go` | 22 | `Run()` のメッセージループ（`TestRunLoop_*`）と型別データの往復 |
-| `build_cache_test.go` | 5 | `--gkill-build-cache` の単独モード（`TestRunBuildCache_*`）と、同梱プラグインが `Handler.BuildCache` を配線していることのソース走査（`TestBundledPluginsWireBuildCache`） |
+| `build_cache_test.go` | 8 | `--gkill-build-cache` / `--gkill-init-config` の単独モード（`TestRunBuildCache_*` / `TestRunInitConfig_*` / `TestSetTemplateLanguage_*`）と、同梱プラグインが `Handler.BuildCache` を配線していることのソース走査（`TestBundledPluginsWireBuildCache`） |
+| `i18n_test.go` | 7 | 多言語（ADR-0323）。SDK の訳7言語のキー・空値・差し込みが揃うこと、言語コードの正規化（`ja-JP` / `ja_JP.UTF-8` / `zh-Hans-CN`）、OS の言語の判定（Windows の API → Android の getprop → 環境変数。`C` / `POSIX` は飛ばし、7言語の外は英語）、config の `language` が OS より勝つこと、設定画面の入力の読み取りと `ApplyLanguage`、`lang → en → ja → キー` の順に落ちること、`CheckCatalog` が欠け・空値・差し込みの食い違いを見つけること |
+| `sdk/i18n_testmain_test.go`・`chatview/i18n_testmain_test.go`・`configview/i18n_testmain_test.go` | 0 | `TestMain` で OS の言語を日本語に固定する（CI の `LANG=C.UTF-8` で既定の出力が英語に変わり、日本語の文言を見るテストが落ちないように） |
 | `config_test.go` | 4 | `EnsureConfig()`（`TestEnsureConfig_*`） |
 | `source_test.go` | 18 | `OpenSources()` の ZIP 走査（`TestOpenSources_*` ほか） |
 | `cache_path_test.go` | 5 | `CacheDBPath()` / `IsSafePathElement()`（`TestCacheDBPath_*`） |
@@ -26,7 +28,7 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | `chatview/chatview_test.go` | 12 | AI チャット系6本が共有する本文 HTML `chatview.Render`（下の「chatview/」節） |
 | `chatview/text_test.go` | 3 | `chatview.RenderText` — コードフェンスとインラインコードだけを描き、それ以外は `html.EscapeString` と一致 |
 | `configview/configview_test.go` | 13 | 同梱プラグイン11本が共有する設定画面 HTML `configview.Render`（下の「configview/」節） |
-| `configview/form_test.go` | 5 | 編集フォームと保存スクリプト（欄の id・postMessage のキー・var 名を同じ Key から生成する） |
+| `configview/form_test.go` | 6 | 編集フォームと保存スクリプト（欄の id・postMessage のキー・var 名を同じ Key から生成する）、言語の選択欄 `LanguageField`（先頭は「OS の言語に合わせる」、選んでいる言語に selected） |
 | `configview/text_test.go` | 6 | `configview.Prose`（`code` と **強調** だけ描く）/ `Count` / `FormatUnix` / `FormatTime` / `SampleJSON` / `SourceDirsNote` |
 
 ## sdk_test.go — stdio ループ
@@ -71,6 +73,9 @@ gkill 側（`gkill_server generate_plugin_cache`）は stdout の結果行だけ
 | `TestRunBuildCache_SuccessPrintsBuilt` | 1回だけ呼ばれ、`EnsureConfig` の結果と `newCtx` の user id がそのまま渡り、`built` を出す |
 | `TestRunBuildCache_ErrorGoesToStderrAndReturnsFalse` | 失敗は stderr（`ERROR: build cache: …`）に出て false。stdout には何も書かない（書くと gkill が成功と読む） |
 | `TestRunBuildCache_WritesOnlyResultLineToStdout` | `LogWarn` を呼んでも stdout は結果行1行だけ（gkill 側は完全一致で判定する）。stderr の `WARN: ` 行の形は gkill_log 導入後も変えない（`last_error` が読む） |
+| `TestRunInitConfig_PrintsReadyOnlyOnSuccess` | `--gkill-init-config` は雛形を置けたときだけ `config_ready` を出す。失敗なら stdout に何も書かない（gkill_server setup が成功と読んで language を書き足さないように。ADR-0323） |
+| `TestSetTemplateLanguage_OnlyForInitConfig` | `--gkill-language` は `--gkill-init-config` のときだけ雛形の言語（`TemplateLanguage`）にし、対応外・空なら OS の言語、ふだんの起動では効かない（設定画面は config.json をそのまま見せるので、日本語の OS に英語で入れたとき英語の画面に日本語の説明が混ざらないように。ADR-0323） |
+| `TestBundledPluginsBuildDefaultConfigAfterFlags` | `src/plugins/gkill_plugin_*/main.go` を走査し、全部が雛形を `NewDefaultConfig`（フラグを読んだ後に作る）で渡し、`DefaultConfig`（値）で渡していないこと。値だと `Run` が `--gkill-language` を読む前に OS の言語で説明が書かれ、日本語の Windows に英語で入れたとき英語の設定画面に日本語の説明が混ざる（VM で入れて見つけた）。設定画面の見本（`configview.SampleJSON`）も `defaultConfigIn(lang)`（画面の言語）から出し、OS の言語の `defaultConfig()` から出さないこと |
 | `TestBundledPluginsWireBuildCache` | `src/plugins/gkill_plugin_*/main.go` を走査し、全部 `BuildCache:` を配線していること。欠けると `generate_plugin_cache all` でそのプラグインだけ `no_cache` になりエラーも出ない |
 
 ## plugin_log_test.go — gkill_log へのログ

@@ -21,18 +21,18 @@ func TestRelevantProblemsDropsNoiseAndRewritesExtractedFolder(t *testing.T) {
 		{Kind: sdk.ProblemExtractedFolder, Path: filepath.Join(own, "other"), Message: "orig"},
 		{Kind: sdk.ProblemBrokenArchive, Path: "b.zip", Message: "broken"},
 	}
-	kept := relevantProblems(problems, own)
+	kept := relevantProblems("ja", problems, own)
 	if len(kept) != 2 {
 		t.Fatalf("kept = %+v, want 2件", kept)
 	}
-	if kept[0].Kind != sdk.ProblemExtractedFolder || kept[0].Message != extractedFolderMessage {
+	if kept[0].Kind != sdk.ProblemExtractedFolder || kept[0].Message != extractedFolderMessage("ja") {
 		t.Errorf("展開済みフォルダ = %+v, want 文言を差し替えたもの", kept[0])
 	}
 	if kept[1].Kind != sdk.ProblemBrokenArchive || kept[1].Message != "broken" {
 		t.Errorf("壊れた ZIP = %+v, want そのまま", kept[1])
 	}
 	// pluginDir が空なら展開済みフォルダは全部残す（自分のフォルダを判定できない）
-	if got := relevantProblems(problems, ""); len(got) != 3 {
+	if got := relevantProblems("ja", problems, ""); len(got) != 3 {
 		t.Errorf("pluginDir 無し = %d 件, want 3", len(got))
 	}
 }

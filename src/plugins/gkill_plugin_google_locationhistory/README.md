@@ -64,6 +64,7 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_google_locationhistory/
 | `include_fitbit_gps` | ワークアウトのトラックを含めるか |
 | `visit_points` | 滞在地・移動区間の端点も点として出すか。既定 `false`（生の測位より桁違いに粗く、混ぜると軌跡が読めなくなる） |
 | `max_points` | 返す点数の上限 |
+| `language` | 設定画面の言語（`ja` / `en` / `zh` / `ko` / `es` / `fr` / `de`）。無い・対応外なら OS の言語（OS が7言語外なら英語）。設定画面でも選べる。点には言葉が無いので、変えてもキャッシュは作り直さない |
 
 編集は**次の取得から反映される**（gkill の再起動は不要）。
 

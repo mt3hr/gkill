@@ -2449,7 +2449,7 @@ export function checkBoundaryDoc(doc, facts) {
   }
   if (blocks['plugin-flags']) {
     const keys = col0('plugin-flags').map((k) => k.replace(/^--/, ''))
-    out.push(...compareKeySets('plugin-flags（本体）', keys, facts.pluginHostFlags, 'plugin_repository_impl.go / generate_plugin_cache.go'))
+    out.push(...compareKeySets('plugin-flags（本体）', keys, facts.pluginHostFlags, 'plugin_repository_impl.go / generate_plugin_cache.go / setup_plugin_language.go'))
     out.push(...compareKeySets('plugin-flags（SDK）', keys, facts.pluginSdkFlags, 'plugin/sdk/sdk.go の flag 定義'))
   }
   if (blocks['post-message']) {
@@ -2545,9 +2545,9 @@ export function gatherBoundaryFacts() {
   const pluginSdkCommands = setOf([dispatchBody], /case "(\w+)":/g)
   atLeast('本体が送るプラグインコマンド', pluginHostCommands.size, 5, 'plugin_repository_impl.go')
   atLeast('SDK が受けるプラグインコマンド', pluginSdkCommands.size, 5, 'sdk.go の dispatch')
-  const pluginHostFlags = setOf([pluginImpl, readText('src/server/gkill/main/common/generate_plugin_cache.go')], /"--(gkill-[a-z-]+)"/g)
+  const pluginHostFlags = setOf([pluginImpl, readText('src/server/gkill/main/common/generate_plugin_cache.go'), readText('src/server/gkill/main/common/setup_plugin_language.go')], /"--(gkill-[a-z-]+)"/g)
   const pluginSdkFlags = setOf([sdk], /flag\.\w+\("(gkill-[a-z-]+)"/g)
-  atLeast('本体が渡すプラグインのフラグ', pluginHostFlags.size, 3, 'plugin_repository_impl.go / generate_plugin_cache.go')
+  atLeast('本体が渡すプラグインのフラグ', pluginHostFlags.size, 3, 'plugin_repository_impl.go / generate_plugin_cache.go / setup_plugin_language.go')
   atLeast('SDK が受けるフラグ', pluginSdkFlags.size, 3, 'sdk.go')
 
   const postMessageKeys = setOf([

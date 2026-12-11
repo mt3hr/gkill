@@ -186,9 +186,11 @@ type cacheStats struct {
 	BuildTotal      int
 	BuildDone       int
 	SourceProblems  []sourceProblemRow
-	Repos           []repoRow
-	LastScan        time.Time
-	Err             error
+	// SourceProblemsLanguage は SourceProblems の Message の言語（走査したときの設定の言語）。
+	SourceProblemsLanguage string
+	Repos                  []repoRow
+	LastScan               time.Time
+	Err                    error
 }
 
 // Stats はキャッシュの状態を返す。
@@ -217,7 +219,7 @@ func (c *cache) Stats(pluginDir string) cacheStats {
 	stats.BuildTotal = atoiOrZero(c.getMeta("build_total_repos"))
 	stats.BuildDone = atoiOrZero(c.getMeta("build_done_repos"))
 	stats.TargetRepoCount = atoiOrZero(c.getMeta("target_repo_count"))
-	stats.SourceProblems = c.loadSourceProblems()
+	stats.SourceProblems, stats.SourceProblemsLanguage = c.loadSourceProblems()
 	if unix := atoiOrZero(c.getMeta("last_scan_unix")); unix > 0 {
 		stats.LastScan = time.Unix(int64(unix), 0)
 	}

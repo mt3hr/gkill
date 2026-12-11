@@ -15,54 +15,62 @@ import (
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは位置情報固有の文言と統計を
 // configview.Page へ写すだけで、head・保存スクリプト・一覧の体裁は持たない。
+// 文言は config.Language（config.json の language、無ければ OS の言語）で出す。
 // 設定の保存は gkill 本体の設定ダイアログが postMessage で肩代わりする（欄のキーは PostConfig が読むキーと同じ。
 // チェックボックスは '1' / ” で届く）。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) string {
+	lang := config.Language
 	page := configview.Page{
-		Title: "Google ロケーション履歴 プラグイン",
-		Intro: "読み込んだ位置情報は gkill の位置情報ログとして扱われ、地図と地図の絞り込みで使えます。記録（Kyou）は作りません。",
+		Lang:  lang,
+		Title: tr(lang, "CONFIG_TITLE"),
+		Intro: tr(lang, "CONFIG_INTRO"),
 		Stats: []configview.Row{
-			{Label: "取り込んだ点", Value: configview.Count(stats.TotalPoints)},
-			{Label: "フィルタ後", Value: configview.Count(stats.FilteredPoints)},
-			{Label: "重複除去後", Value: configview.Count(stats.UniquePoints)},
+			{Label: tr(lang, "STAT_TOTAL_POINTS"), Value: configview.Count(stats.TotalPoints)},
+			{Label: tr(lang, "STAT_FILTERED_POINTS"), Value: configview.Count(stats.FilteredPoints)},
+			{Label: tr(lang, "STAT_UNIQUE_POINTS"), Value: configview.Count(stats.UniquePoints)},
 		},
 		Notices: []configview.Notice{
-			listNotice("この形式は検出しましたが、まだ読めません", stats.UnsupportedFiles),
-			listNotice("読み込みに失敗したファイル", stats.ScanErrors),
-			configview.MissingPatterns(config.Source.Missing),
-			sourceProblemsNotice(stats.Problems),
+			listNotice(tr(lang, "NOTICE_UNSUPPORTED_FILES"), stats.UnsupportedFiles),
+			listNotice(tr(lang, "NOTICE_SCAN_ERRORS"), stats.ScanErrors),
+			configview.MissingPatterns(lang, config.Source.Missing),
+			sourceProblemsNotice(lang, stats.Problems, stats.ProblemsLanguage),
 		},
 		Sections: []configview.Section{
-			countTableSection("形式別のファイル数", "形式", "ファイル", stats.FileCountByFormat, formatLabel),
-			countTableSection("測位の出所", "出所", "点", stats.PointsBySource, func(s string) string { return s }),
-			exportsSection(stats.Exports),
+			countTableSection(tr(lang, "SECTION_FORMATS"), tr(lang, "HEADER_FORMAT"), tr(lang, "HEADER_FILES"), stats.FileCountByFormat,
+				func(formatID string) string { return formatLabel(lang, formatID) }),
+			// 出所（GPS / WIFI / …）はデータの値なので訳さない
+			countTableSection(tr(lang, "SECTION_SOURCES"), tr(lang, "HEADER_SOURCE"), tr(lang, "HEADER_POINTS"), stats.PointsBySource,
+				func(s string) string { return s }),
+			exportsSection(lang, stats.Exports),
 		},
 		Form: &configview.Form{Fields: []configview.Field{
-			{Key: configKeySourceDirs, Label: "取り込み元（1行に1つ。ZIPを置いたフォルダ、またはZIPそのもの。ワイルドカードも可）",
+			{Key: configKeySourceDirs, Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
 				Value: strings.Join(config.Patterns, "\n")},
-			{Key: configKeyAccuracyMaxMeters, Kind: configview.FieldText, Label: "精度の上限（メートル。これより粗い測位は捨てる。0以下で無効）",
+			{Key: configKeyAccuracyMaxMeters, Kind: configview.FieldText, Label: tr(lang, "FORM_ACCURACY_LABEL"),
 				Value: strconv.Itoa(config.AccuracyMaxMeters)},
-			{Key: configKeySources, Kind: configview.FieldText, Label: "測位の出所（カンマ区切り。空なら絞らない。GPS / WIFI / WIFI_ONLY / CELL / UNKNOWN / FITBIT）",
+			{Key: configKeySources, Kind: configview.FieldText, Label: tr(lang, "FORM_SOURCES_LABEL"),
 				Value: strings.Join(config.Sources, ", ")},
-			{Key: configKeyMaxPoints, Kind: configview.FieldText, Label: "返す点数の上限",
+			{Key: configKeyMaxPoints, Kind: configview.FieldText, Label: tr(lang, "FORM_MAX_POINTS_LABEL"),
 				Value: strconv.Itoa(config.MaxPoints)},
-			{Key: configKeyIncludeFitbitGPS, Kind: configview.FieldCheckbox, Label: "ワークアウトのトラックを含める",
+			{Key: configKeyIncludeFitbitGPS, Kind: configview.FieldCheckbox, Label: tr(lang, "FORM_INCLUDE_FITBIT_GPS_LABEL"),
 				Checked: config.IncludeFitbitGPS},
-			{Key: configKeyVisitPoints, Kind: configview.FieldCheckbox, Label: "滞在地・移動区間の端点も点として出す（生の測位より粗い）",
+			{Key: configKeyVisitPoints, Kind: configview.FieldCheckbox, Label: tr(lang, "FORM_VISIT_POINTS_LABEL"),
 				Checked: config.VisitPoints},
+			configview.LanguageField(lang, config.ConfiguredLanguage),
 		}},
 		ConfigFile: &configview.ConfigFile{
 			Path:   filepath.Join(pluginDir, "config.json"),
-			Sample: configview.SampleJSON(defaultConfig()),
+			Sample: configview.SampleJSON(defaultConfigIn(lang)),
 		},
 	}
 	if stats.OldestUnixMilli != 0 {
-		page.Stats = append(page.Stats, configview.Row{Label: "期間",
-			Value: formatMilli(stats.OldestUnixMilli) + " 〜 " + formatMilli(stats.NewestUnixMilli)})
+		page.Stats = append(page.Stats, configview.Row{Label: tr(lang, "STAT_PERIOD"),
+			Value: tr(lang, "STAT_PERIOD_RANGE",
+				"oldest", formatMilli(stats.OldestUnixMilli), "newest", formatMilli(stats.NewestUnixMilli))})
 	}
 	page.Stats = append(page.Stats,
-		configview.Row{Label: "最終スキャン", Value: configview.FormatUnix(stats.LastScanUnix)},
-		configview.Row{Label: "キャッシュDB", Value: sdk.CacheDBPath(pluginDir), Code: true},
+		configview.Row{Label: tr(lang, "STAT_LAST_SCAN"), Value: configview.FormatUnix(stats.LastScanUnix)},
+		configview.Row{Label: tr(lang, "STAT_CACHE_DB"), Value: sdk.CacheDBPath(pluginDir), Code: true},
 	)
 	return configview.Render(page)
 }
@@ -80,13 +88,20 @@ func listNotice(title string, lines []string) configview.Notice {
 }
 
 // sourceProblemsNotice は走査で見つかった問題を警告にする。0件なら空。
-func sourceProblemsNotice(problems []sourceProblemRow) configview.Notice {
+//
+// 問題の文は走査したときの言語（problemsLang）。画面の言語と違えば（言語を変えた直後、次の走査の前）
+// 文を出さずパスだけを出す。言語が混ざった画面にしないため。
+func sourceProblemsNotice(lang string, problems []sourceProblemRow, problemsLang string) configview.Notice {
 	if len(problems) == 0 {
 		return configview.Notice{}
 	}
-	n := configview.Notice{Title: "走査で見つかった問題:"}
+	n := configview.Notice{Title: tr(lang, "NOTICE_SOURCE_PROBLEMS")}
 	for _, problem := range problems {
-		n.Items = append(n.Items, configview.Item{Code: problem.Path, Text: problem.Message})
+		text := problem.Message
+		if problemsLang != lang {
+			text = ""
+		}
+		n.Items = append(n.Items, configview.Item{Code: problem.Path, Text: text})
 	}
 	return n
 }
@@ -110,24 +125,26 @@ func countTableSection(title string, keyHeader string, countHeader string, count
 }
 
 // formatLabel は形式IDの表示名。未対応の形式には印を付ける。
-func formatLabel(formatID string) string {
+func formatLabel(lang string, formatID string) string {
 	format, exist := formatByID[formatID]
 	if !exist {
 		return formatID
 	}
-	label := format.Label
+	label := tr(lang, format.LabelKey)
 	if format.Parse == nil {
-		label += "（未対応）"
+		label = tr(lang, "FORMAT_UNSUPPORTED", "label", label)
 	}
 	return label
 }
 
 // exportsSection は取り込み元の書き出し（Takeout の世代）の表。
-func exportsSection(exports []exportRow) configview.Section {
+func exportsSection(lang string, exports []exportRow) configview.Section {
 	section := configview.Section{
-		Title: "取り込み元の書き出し",
-		Empty: "ZIPがまだ見つかっていません。取り込み元のフォルダに Google Takeout の ZIP を展開せずそのまま置いてください。",
-		Table: &configview.Table{Header: []string{"フォルダ", "ZIP数", "書き出し日時", "対象エントリ"}},
+		Title: tr(lang, "SECTION_EXPORTS"),
+		Empty: tr(lang, "SECTION_EXPORTS_EMPTY"),
+		Table: &configview.Table{Header: []string{
+			tr(lang, "HEADER_FOLDER"), tr(lang, "HEADER_ZIP_COUNT"), tr(lang, "HEADER_EXPORTED_AT"), tr(lang, "HEADER_ENTRIES"),
+		}},
 	}
 	for _, export := range exports {
 		section.Table.Rows = append(section.Table.Rows, []string{
@@ -136,8 +153,8 @@ func exportsSection(exports []exportRow) configview.Section {
 		})
 	}
 	if len(exports) != 0 {
-		section.Note = "書き出しが複数あっても、同じ時刻・同じ座標の点は1つにまとめるので二重にはなりません。" +
-			"古い書き出しにしか無い期間もそのまま残ります。"
+		section.Note = tr(lang, "SECTION_EXPORTS_NOTE_DEDUP") + configview.SentenceSeparator(lang) +
+			tr(lang, "SECTION_EXPORTS_NOTE_OLD")
 	}
 	return section
 }

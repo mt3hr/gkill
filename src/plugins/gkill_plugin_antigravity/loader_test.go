@@ -20,7 +20,7 @@ func mustParseFixture(t *testing.T, conversationID string) parsedTranscript {
 		Size:           info.Size(),
 		Kind:           kindTranscript,
 		ConversationID: conversationID,
-	})
+	}, "ja")
 	if err != nil {
 		t.Fatalf("parseTranscript: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestKyouIDIsStableAcrossAppend(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
-	grown, err := parseTranscript(scannedFile{Path: path, Kind: kindTranscript, ConversationID: conversationA})
+	grown, err := parseTranscript(scannedFile{Path: path, Kind: kindTranscript, ConversationID: conversationA}, "ja")
 	if err != nil {
 		t.Fatalf("parseTranscript: %v", err)
 	}
@@ -238,7 +238,7 @@ func TestParseTranscriptCountsUnreadableLines(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
-	parsed, err := parseTranscript(scannedFile{Path: path, Kind: kindTranscript, ConversationID: conversationA})
+	parsed, err := parseTranscript(scannedFile{Path: path, Kind: kindTranscript, ConversationID: conversationA}, "ja")
 	if err != nil {
 		t.Fatalf("parseTranscript: %v", err)
 	}

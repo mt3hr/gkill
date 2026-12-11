@@ -154,6 +154,47 @@ func initSchema(db *sql.DB) error {
 	return nil
 }
 
+// legacyCacheLanguage は language を記録していない古いキャッシュの言語（多言語対応より前は日本語だけだった）。
+const legacyCacheLanguage = "ja"
+
+// resetIfLanguageChanged は、記録を作ったときの言語（cache_meta の language）が lang と違えば、
+// 取り込んだファイルと Kyou を消して作り直させる。language が無い古いキャッシュは日本語とみなす（legacyCacheLanguage）。
+// conversation_meta（会話タイトルとプロジェクト名）は言語に依らないので残す。
+// 構築（buildMu の中）から呼ぶこと。
+func (c *cache) resetIfLanguageChanged(lang string) error {
+	stored := c.getMeta("language")
+	if stored == "" {
+		// language を記録していない古いキャッシュは日本語で作られている。日本語のままなら作り直さず、言語だけ記録する
+		stored = legacyCacheLanguage
+	}
+	if stored == lang {
+		if c.getMeta("language") == "" {
+			c.setMeta("language", lang)
+		}
+		return nil
+	}
+	db := c.conn()
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("error at begin language reset tx: %w", err)
+	}
+	for _, statement := range []string{`DELETE FROM kyou_cache`, `DELETE FROM file_cache`} {
+		if _, err := tx.Exec(statement); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
+		}
+	}
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO cache_meta (key, value) VALUES ('language', ?)`, lang); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("error at store language: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("error at commit language reset: %w", err)
+	}
+	sdk.LogInfo("%s: language changed to %s, rebuilding cache", appName, lang)
+	return nil
+}
+
 func (c *cache) setMeta(key, value string) {
 	db := c.conn()
 	if db == nil {
@@ -202,6 +243,14 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	defer c.buildMu.Unlock()
 
 	if err := c.openDB(pluginDir); err != nil {
+		return err
+	}
+
+	// 応答の注記の見出し（「システム」「エラー」など）は言語で訳して body_json と search_text に
+	// 焼き込んでいるので、言語が変わったら全部作り直す。設定画面で言語を変えた次の構築でここを通る。
+	// Kyou ID は (会話ID, 役割, step_index) から作るので、作り直しても変わらない。
+	lang := languageOrOS(config.Language)
+	if err := c.resetIfLanguageChanged(lang); err != nil {
 		return err
 	}
 
@@ -261,7 +310,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 
 	if len(changedTranscripts) != 0 {
 		c.setMeta("build_state", "ingesting")
-		if err := c.ingest(changedTranscripts); err != nil {
+		if err := c.ingest(changedTranscripts, lang); err != nil {
 			return err
 		}
 	}
@@ -409,7 +458,7 @@ func (c *cache) removeFiles(paths []string) error {
 //
 // 1ファイル=1会話なので、会話ごとに「全部消して入れ直す」でよい。
 // 解析は逐次でよい(1ファイルは数百KB級で、Codex のロールアウトのように数十MBにならない)。
-func (c *cache) ingest(changed []scannedFile) error {
+func (c *cache) ingest(changed []scannedFile, lang string) error {
 	db := c.conn()
 	droppedTotal := 0
 	done := 0
@@ -421,7 +470,7 @@ func (c *cache) ingest(changed []scannedFile) error {
 		parsed := make([]parsedTranscript, 0, len(batch))
 		used := make([]scannedFile, 0, len(batch))
 		for _, file := range batch {
-			result, err := parseTranscript(file)
+			result, err := parseTranscript(file, lang)
 			if err != nil {
 				sdk.LogWarn("%s: parse %s: %v", appName, file.Path, err)
 				continue

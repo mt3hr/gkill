@@ -13,7 +13,7 @@ func mustRecords(t *testing.T, path string) []record {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	return buildRecords(parsed)
+	return buildRecords(parsed, "ja")
 }
 
 func recordsOfKind(records []record, kind string) []record {
@@ -108,7 +108,7 @@ func TestBuildRecordsNormalSession(t *testing.T) {
 	if kindDataType(video.Kind) != dataTypeURLog || video.URL != "https://example.com/video1" {
 		t.Errorf("動画の型・URL = %s %q", kindDataType(video.Kind), video.URL)
 	}
-	if !strings.HasPrefix(video.Title, videoTitle+"（") || !strings.Contains(video.Description, "再生したワールド: ") {
+	if !strings.HasPrefix(video.Title, "動画（") || !strings.Contains(video.Description, "再生したワールド: ") {
 		t.Errorf("動画のタイトル・説明 = %q %q", video.Title, video.Description)
 	}
 	if !slices.Equal(video.Tags, []string{tagEvent}) || !strings.Contains(video.SearchText, video.URL) {
@@ -156,7 +156,7 @@ func TestBuildRecordsIDsAreStableWhenLogGrows(t *testing.T) {
 	for _, r := range full {
 		fullIDs[r.ID] = r
 	}
-	shortRecords := buildRecords(short)
+	shortRecords := buildRecords(short, "ja")
 	if len(shortRecords) == 0 {
 		t.Fatal("短い版から記録が作られていない")
 	}
@@ -195,7 +195,7 @@ func TestBuildRecordsIDsDoNotDependOnPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	fromReader := buildRecords(parsed)
+	fromReader := buildRecords(parsed, "ja")
 	fromFile := mustRecords(t, normalFixture())
 	if len(fromReader) != len(fromFile) {
 		t.Fatalf("件数が違う: %d / %d", len(fromReader), len(fromFile))

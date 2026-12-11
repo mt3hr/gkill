@@ -20,23 +20,26 @@ const (
 // pluginConfig は config.json を解釈した結果。
 type pluginConfig struct {
 	Patterns []string
+	// Language は記録の値と設定画面の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
+	Language string
+	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
+	ConfiguredLanguage string
 }
 
 // defaultConfig は config.json が無いときに書き出す既定設定。
 //
 // 既定は VRChat が書き出す場所を指す。VRChat は古いログを数日で消すので、
 // 消える前に同期スクリプトで別の場所へ運んでいるなら、その場所も足す（下の例）。
+//
+// 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
+	return defaultConfigIn(sdk.TemplateLanguage())
+}
+
+// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
-		configKeyComment: "source_dirs に VRChat の出力ログ(output_log_*.txt)が入った" +
-			"フォルダかファイルのパスを書きます。" +
-			"* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。" +
-			"フォルダを指定すると再帰的に走査して output_log_*.txt を探します。" +
-			"VRChat は古いログを数日で消すので、別の場所へ運んでいるならその場所も書いてください。" +
-			"同じログが複数の場所にあっても(運んだコピーと元のファイル)、1回の起動は1回ぶんとして数えます。" +
-			"空にすると VRChat の既定の書き出し先を見ます。" +
-			"編集は次の検索から反映されます(gkillの再起動は不要)。" +
-			"_ で始まるキーは説明用なので消して構いません。",
+		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"~/AppData/LocalLow/VRChat/VRChat",
 			"$HOME/Kyou/VRChat_*",
@@ -69,7 +72,10 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		current = latest
 	}
 
-	config := pluginConfig{}
+	config := pluginConfig{
+		Language:           sdk.LanguageOf(current),
+		ConfiguredLanguage: sdk.ConfiguredLanguage(current),
+	}
 	if current != nil {
 		config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], "")
 	}

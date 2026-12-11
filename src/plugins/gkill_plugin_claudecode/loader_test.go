@@ -22,7 +22,7 @@ func loadDesktopMessages(t *testing.T) []message {
 	if err != nil {
 		t.Fatalf("error at read desktop fixture: %v", err)
 	}
-	return buildMessages(records, map[string]*subAgent{}, map[string]*subAgent{})
+	return buildMessages(records, map[string]*subAgent{}, map[string]*subAgent{}, "ja")
 }
 
 // loadFixtureMessages はフィクスチャから発言を組み立てる。
@@ -45,7 +45,7 @@ func loadFixtureMessages(t *testing.T) []message {
 	if err != nil {
 		t.Fatalf("error at read main fixture: %v", err)
 	}
-	return buildMessages(records, byToolUseID, byID)
+	return buildMessages(records, byToolUseID, byID, "ja")
 }
 
 func TestProbeTranscriptClassifiesFiles(t *testing.T) {
@@ -309,13 +309,13 @@ func TestIsHumanPrompt(t *testing.T) {
 }
 
 func TestExtractQuestionAnswers(t *testing.T) {
-	got := extractQuestionAnswers([]byte(`{"questions":[],"answers":{"B の質問":"いいえ","A の質問":"はい\nそうです"},"annotations":{}}`))
+	got := extractQuestionAnswers([]byte(`{"questions":[],"answers":{"B の質問":"いいえ","A の質問":"はい\nそうです"},"annotations":{}}`), "ja")
 	// 質問名の順で並び、改行は潰れる
 	if got != "あなたの回答: A の質問: はい そうです / B の質問: いいえ" {
 		t.Errorf("extractQuestionAnswers = %q", got)
 	}
 	for _, raw := range []string{"", "null", `{"answers":{}}`, `{"answers":"not a map"}`} {
-		if got := extractQuestionAnswers([]byte(raw)); got != "" {
+		if got := extractQuestionAnswers([]byte(raw), "ja"); got != "" {
 			t.Errorf("extractQuestionAnswers(%q) = %q, want 空", raw, got)
 		}
 	}

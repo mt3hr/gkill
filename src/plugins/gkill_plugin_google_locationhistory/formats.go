@@ -22,8 +22,8 @@ const maxInMemoryEntryBytes = 1 << 30
 type gpsFormat struct {
 	// ID は file_cache.format・設定画面・テストで使う識別子。
 	ID string
-	// Label は設定画面に出す表示名。
-	Label string
+	// LabelKey は設定画面に出す表示名の訳のキー（locales/*.json）。
+	LabelKey string
 	// Sniff は先頭 sniffBytes バイトを見て、この形式かを判定する。
 	// 判定の主体を中身にしているので、ファイル名が変わっていても拾える。
 	Sniff func(head []byte) bool
@@ -38,20 +38,20 @@ type gpsFormat struct {
 // 別形式のキーが現れても records_json に取られないようにするため。
 var gpsFormats = []gpsFormat{
 	{
-		ID:    formatTimelineEdits,
-		Label: "タイムライン編集 (Timeline Edits.json)",
-		Sniff: func(head []byte) bool { return bytes.Contains(head, []byte(`"timelineEdits"`)) },
-		Parse: parseTimelineEdits,
+		ID:       formatTimelineEdits,
+		LabelKey: "FORMAT_TIMELINE_EDITS",
+		Sniff:    func(head []byte) bool { return bytes.Contains(head, []byte(`"timelineEdits"`)) },
+		Parse:    parseTimelineEdits,
 	},
 	{
-		ID:    formatAndroidTimeline,
-		Label: "端末からの書き出し (location-history.json)",
-		Sniff: func(head []byte) bool { return bytes.Contains(head, []byte(`"timelinePath"`)) },
-		Parse: parseAndroidTimeline,
+		ID:       formatAndroidTimeline,
+		LabelKey: "FORMAT_ANDROID_TIMELINE",
+		Sniff:    func(head []byte) bool { return bytes.Contains(head, []byte(`"timelinePath"`)) },
+		Parse:    parseAndroidTimeline,
 	},
 	{
-		ID:    formatRecordsJSON,
-		Label: "旧ロケーション履歴 (Records.json)",
+		ID:       formatRecordsJSON,
+		LabelKey: "FORMAT_RECORDS_JSON",
 		Sniff: func(head []byte) bool {
 			if !bytes.Contains(head, []byte(`"locations"`)) {
 				return false
@@ -61,8 +61,8 @@ var gpsFormats = []gpsFormat{
 		Parse: parseRecordsJSON,
 	},
 	{
-		ID:    formatFitbitGPSCSV,
-		Label: "ワークアウトのトラック (gps_location_*.csv)",
+		ID:       formatFitbitGPSCSV,
+		LabelKey: "FORMAT_FITBIT_GPS_CSV",
 		Sniff: func(head []byte) bool {
 			line, _, _ := bytes.Cut(head, []byte("\n"))
 			lower := strings.ToLower(strings.TrimSpace(string(line)))
@@ -71,9 +71,9 @@ var gpsFormats = []gpsFormat{
 		Parse: parseFitbitGPSCSV,
 	},
 	{
-		ID:    formatSemanticLocationHistory,
-		Label: "セマンティックロケーション履歴 (YYYY_MONTH.json)",
-		Sniff: func(head []byte) bool { return bytes.Contains(head, []byte(`"timelineObjects"`)) },
+		ID:       formatSemanticLocationHistory,
+		LabelKey: "FORMAT_SEMANTIC_LOCATION_HISTORY",
+		Sniff:    func(head []byte) bool { return bytes.Contains(head, []byte(`"timelineObjects"`)) },
 		// 未対応。
 		//
 		// 座標の密度があるのは activitySegment の waypointPath / simplifiedRawPath だが、

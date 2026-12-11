@@ -77,7 +77,7 @@ func testEntry(t *testing.T, name string) sdk.SourceEntry {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "GoogleTakeout_Test_20240501")
 	writeTestZipFromTestData(t, dir, testZipName, testExportTime, name)
-	sources, err := sdk.OpenSources([]string{dir}, nil)
+	sources, err := sdk.OpenSources("ja", []string{dir}, nil)
 	if err != nil {
 		t.Fatalf("OpenSources: %v", err)
 	}
@@ -138,6 +138,7 @@ func testConfig(sourceDir string) pluginConfig {
 		IncludeFitbitGPS:  true,
 		VisitPoints:       false,
 		MaxPoints:         defaultMaxPoints,
+		Language:          "ja",
 	}
 }
 

@@ -26,6 +26,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 // MaxHTMLBytes は1Kyou の HTML の上限。
@@ -34,7 +36,9 @@ import (
 const MaxHTMLBytes = 4 * 1024 * 1024
 
 // truncatedNotice は上限で打ち切ったときの断り。
-const truncatedNotice = `<div class="truncated">(以降は長いため省略しました)</div>`
+func truncatedNotice(lang string) string {
+	return `<div class="truncated">` + html.EscapeString(sdk.T(lang, "CHATVIEW_TRUNCATED")) + `</div>`
+}
 
 // Role は吹き出しの主。背景色とクラス名（msg human / msg assistant）を決める。
 type Role string
@@ -46,6 +50,9 @@ const (
 
 // Message は1Kyou ぶんの描画モデル。プラグインは自分のログの形をこれへ写す。
 type Message struct {
+	// Lang は表示の言語（sdk.LanguageOf(cfg)）。SDK が描く固定の文言（作業の経過・質問の見出しなど）をこの言語で出す。
+	// 空なら OS の言語。Sender・Chips・Title などプラグインが渡す文言はプラグインが訳してから入れる。
+	Lang string
 	// Title は会話 / セッション名。空なら出さない。
 	Title string
 	// Chips は本文の上に並ぶ短い札（project・branch・model・所要時間の順が目安）。
@@ -144,8 +151,12 @@ type SubAgent struct {
 
 // Render は Message を完結した HTML 文書にする。
 func Render(m Message) string {
-	r := &renderer{sender: m.Sender}
-	r.sb.WriteString(headHTML)
+	lang := m.Lang
+	if lang == "" {
+		lang = sdk.OSLanguage()
+	}
+	r := &renderer{sender: m.Sender, lang: lang}
+	r.sb.WriteString(headHTMLFor(lang))
 
 	if m.Title != "" {
 		r.sb.WriteString(`<div class="conv-title">`)
@@ -182,26 +193,26 @@ func Render(m Message) string {
 }
 
 // RenderNotFound は対象の Kyou が見つからなかったときの HTML。head を共有するのでテーマにも追従する。
-func RenderNotFound() string {
-	return headHTML + `<p>見つかりません</p></body></html>`
+func RenderNotFound(lang string) string {
+	return headHTMLFor(lang) + `<p>` + html.EscapeString(sdk.T(lang, "CHATVIEW_NOT_FOUND")) + `</p></body></html>`
 }
 
 // FormatDuration は所要時間を「所要 3分12秒」の形にする。1秒未満は出さない（空文字）。
-func FormatDuration(d time.Duration) string {
+func FormatDuration(lang string, d time.Duration) string {
 	seconds := int64(d / time.Second)
 	if seconds < 1 {
 		return ""
 	}
 	if seconds < 60 {
-		return fmt.Sprintf("所要 %d秒", seconds)
+		return sdk.T(lang, "CHATVIEW_DURATION_SECONDS", "seconds", seconds)
 	}
-	return fmt.Sprintf("所要 %d分%d秒", seconds/60, seconds%60)
+	return sdk.T(lang, "CHATVIEW_DURATION_MINUTES", "minutes", seconds/60, "seconds", seconds%60)
 }
 
 // SummaryLine はブロック列に含まれるツール呼び出し回数・thinking 件数・変更ファイル数の1行サマリ（エスケープ済み）。
 // ツールは回数の多い順（同数なら名前順）に並べる。数えるものが無ければ空文字。
 // サブエージェントの中は数えない。
-func SummaryLine(blocks []Block) string {
+func SummaryLine(lang string, blocks []Block) string {
 	counts := map[string]int{}
 	var order []string
 	thinking := 0
@@ -210,7 +221,7 @@ func SummaryLine(blocks []Block) string {
 		switch b.Kind {
 		case KindTools:
 			for _, tc := range b.Tools {
-				name := toolName(tc)
+				name := toolName(lang, tc)
 				if _, ok := counts[name]; !ok {
 					order = append(order, name)
 				}
@@ -240,7 +251,7 @@ func SummaryLine(blocks []Block) string {
 		parts = append(parts, fmt.Sprintf("thinking ×%d", thinking))
 	}
 	if files > 0 {
-		parts = append(parts, fmt.Sprintf("変更 %dファイル", files))
+		parts = append(parts, sdk.T(lang, "CHATVIEW_CHANGED_FILES", "count", files))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -249,6 +260,7 @@ func SummaryLine(blocks []Block) string {
 type renderer struct {
 	sb     strings.Builder
 	sender string
+	lang   string
 }
 
 // overflowed は上限を超えていれば断りを書いて真を返す。ブロックを描く直前に呼ぶ。
@@ -256,7 +268,7 @@ func (r *renderer) overflowed() bool {
 	if r.sb.Len() <= MaxHTMLBytes {
 		return false
 	}
-	r.sb.WriteString(truncatedNotice)
+	r.sb.WriteString(truncatedNotice(r.lang))
 	return true
 }
 
@@ -307,8 +319,8 @@ func (r *renderer) process(blocks []Block) {
 	if len(blocks) == 0 {
 		return
 	}
-	r.sb.WriteString(`<details class="process"><summary>🛠 作業の経過`)
-	if summary := processSummary(blocks); summary != "" {
+	r.sb.WriteString(`<details class="process"><summary>🛠 ` + html.EscapeString(sdk.T(r.lang, "CHATVIEW_PROCESS")))
+	if summary := processSummary(r.lang, blocks); summary != "" {
 		r.sb.WriteString(` — `)
 		r.sb.WriteString(summary)
 	}
@@ -318,7 +330,7 @@ func (r *renderer) process(blocks []Block) {
 }
 
 // processSummary は作業の経過の見出しに添える1行サマリ（エスケープ済み）。途中報告の数を先頭に足す。
-func processSummary(blocks []Block) string {
+func processSummary(lang string, blocks []Block) string {
 	commentary := 0
 	for _, b := range blocks {
 		if b.Kind == KindText {
@@ -327,9 +339,9 @@ func processSummary(blocks []Block) string {
 	}
 	var parts []string
 	if commentary > 0 {
-		parts = append(parts, fmt.Sprintf("途中報告 ×%d", commentary))
+		parts = append(parts, html.EscapeString(sdk.T(lang, "CHATVIEW_COMMENTARY", "count", commentary)))
 	}
-	if summary := SummaryLine(blocks); summary != "" {
+	if summary := SummaryLine(lang, blocks); summary != "" {
 		parts = append(parts, summary)
 	}
 	return strings.Join(parts, " · ")
@@ -347,8 +359,8 @@ func (r *renderer) block(b Block, inProcess bool) {
 
 	case KindQuestion:
 		r.sb.WriteString(`<div class="question"><div class="question-label">❓ `)
-		r.sb.WriteString(html.EscapeString(r.sender))
-		r.sb.WriteString(` からの質問</div>`)
+		r.sb.WriteString(html.EscapeString(sdk.T(r.lang, "CHATVIEW_QUESTION_FROM", "sender", r.sender)))
+		r.sb.WriteString(`</div>`)
 		r.sb.WriteString(RenderText(b.Text))
 		r.sb.WriteString(`</div>`)
 
@@ -366,7 +378,7 @@ func (r *renderer) block(b Block, inProcess bool) {
 		r.tools(b.Tools)
 
 	case KindPlan:
-		r.sb.WriteString(`<details><summary>📋 計画</summary>`)
+		r.sb.WriteString(`<details><summary>📋 ` + html.EscapeString(sdk.T(r.lang, "CHATVIEW_PLAN")) + `</summary>`)
 		r.div("plan-body", RenderText(b.Text))
 		r.sb.WriteString(`</details>`)
 
@@ -390,7 +402,7 @@ func (r *renderer) tools(tools []ToolCall) {
 		return
 	}
 	r.sb.WriteString(`<details><summary>🔧 `)
-	r.sb.WriteString(html.EscapeString(toolGroupLabel(tools)))
+	r.sb.WriteString(html.EscapeString(toolGroupLabel(r.lang, tools)))
 	r.sb.WriteString(`</summary><ul class="tool-list">`)
 	for _, tc := range tools {
 		r.sb.WriteString(`<li><span class="tool-name">`)
@@ -412,11 +424,11 @@ func (r *renderer) tools(tools []ToolCall) {
 }
 
 // toolGroupLabel は "exec ×12  apply_patch ×3" のようなラベル（エスケープ前）。出現順に並べる。
-func toolGroupLabel(tools []ToolCall) string {
+func toolGroupLabel(lang string, tools []ToolCall) string {
 	counts := map[string]int{}
 	var order []string
 	for _, tc := range tools {
-		name := toolName(tc)
+		name := toolName(lang, tc)
 		if _, ok := counts[name]; !ok {
 			order = append(order, name)
 		}
@@ -429,9 +441,9 @@ func toolGroupLabel(tools []ToolCall) string {
 	return strings.Join(parts, "  ")
 }
 
-func toolName(tc ToolCall) string {
+func toolName(lang string, tc ToolCall) string {
 	if tc.Name == "" {
-		return "(不明)"
+		return sdk.T(lang, "CHATVIEW_UNKNOWN_TOOL")
 	}
 	return tc.Name
 }
@@ -441,7 +453,7 @@ func (r *renderer) files(files []File) {
 	if len(files) == 0 {
 		return
 	}
-	fmt.Fprintf(&r.sb, `<details><summary>📝 変更したファイル (%d)</summary><ul class="patch-list">`, len(files))
+	r.sb.WriteString(`<details><summary>📝 ` + html.EscapeString(sdk.T(r.lang, "CHATVIEW_FILES_TITLE", "count", len(files))) + `</summary><ul class="patch-list">`)
 	for _, f := range files {
 		r.sb.WriteString(`<li>`)
 		r.sb.WriteString(html.EscapeString(f.Path))
@@ -478,9 +490,9 @@ func (r *renderer) agent(a *SubAgent) {
 		case KindText, KindPlan, KindQuestion:
 			r.div("agent-body", RenderText(item.Text))
 		case KindTools:
-			r.div("notice", html.EscapeString("🔧 "+toolGroupLabel(item.Tools)))
+			r.div("notice", html.EscapeString("🔧 "+toolGroupLabel(r.lang, item.Tools)))
 		case KindFiles:
-			r.div("notice", html.EscapeString(fmt.Sprintf("📝 変更 %dファイル", len(item.Files))))
+			r.div("notice", html.EscapeString("📝 "+sdk.T(r.lang, "CHATVIEW_CHANGED_FILES", "count", len(item.Files))))
 		case KindNotice:
 			r.div("notice", html.EscapeString(item.Text))
 		case KindAgent:

@@ -1,0 +1,20 @@
+{
+    "RECORD_QUESTION_ANSWERS": "Tus respuestas: {answers}",
+    "SENDER_YOU": "Tú",
+    "SUBAGENT_LABEL": "{type} «{description}»",
+    "CONFIG_COMMENT": "Escribe en source_dirs las rutas de carpetas o archivos. Se pueden usar los comodines * ** ? [], un ~ inicial y variables de entorno (como $HOME). Una carpeta se explora de forma recursiva en busca de registros de sesión (.jsonl); un archivo indicado directamente se lee tal cual. Si lo dejas vacío, se lee ~/.claude/projects. Escribe en language el idioma de visualización (ja / en / zh / ko / es / fr / de); sin él se usa el idioma del sistema. Los cambios se aplican desde la siguiente búsqueda (no hace falta reiniciar gkill). Las claves que empiezan por _ son solo explicaciones y se pueden borrar.",
+    "CONFIG_TITLE": "Plugin de registros de chat de Claude Code",
+    "PROGRESS_UNIT_SESSIONS": "sesiones",
+    "STAT_TARGET_FILES": "Archivos de destino",
+    "STAT_KYOU_COUNT": "Kyou",
+    "STAT_LAST_SCAN": "Última exploración",
+    "STAT_CACHE_DB": "Base de datos de caché",
+    "NOTICE_SCAN_ERROR": "Error durante la exploración:",
+    "FORM_SOURCE_DIRS_LABEL": "Ubicación de los registros de sesión (uno por línea: una carpeta o un archivo; se admiten comodines; se aplica desde la siguiente búsqueda tras guardar)",
+    "NOTE_MATCHED": "las carpetas que coinciden se exploran de forma recursiva y los archivos que coinciden se leen tal cual",
+    "NOTE_DEFAULT_DIR": "Si se omite la clave o se deja vacía, se usa `{dir}`.",
+    "STATUS_LOADED": "Se han cargado **{count} registros**",
+    "STATUS_NOT_LOADED": "Todavía no se ha cargado nada.",
+    "STATUS_NOT_LOADED_HINT_SOURCE": "Indica en «Ajustes», más abajo, la carpeta que contiene los registros de sesión de Claude Code.",
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "La importación se hace en segundo plano, así que justo después de indicarla puede haber 0 registros."
+}

@@ -24,9 +24,11 @@ func parseSourcePatterns(value any) []string {
 // Takeout のルートを指定すれば、その下の タイムライン/ や
 // Google Health/Physical Activity_GoogleData/ を再帰走査で自然に見つけられる。
 //
+// lang は走査の警告（SourceProblem.Message）の言語。
+//
 // 返した *sdk.SourceSet は必ず Close すること。
-func openSources(patterns []string) (*sdk.SourceSet, error) {
-	return sdk.OpenSources(patterns, func(entryName string) bool {
+func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
+	return sdk.OpenSources(lang, patterns, func(entryName string) bool {
 		lowerName := strings.ToLower(pathBase(entryName))
 		if strings.HasSuffix(lowerName, ".json") {
 			return true

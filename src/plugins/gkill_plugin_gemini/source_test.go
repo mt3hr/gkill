@@ -52,21 +52,21 @@ func TestRelevantProblemsKeepsMixedExportsAndDropsNestedZip(t *testing.T) {
 		{Kind: sdk.ProblemExtractedFolder, Path: filepath.Join(own, "other"), Message: "orig"},
 		{Kind: sdk.ProblemBrokenArchive, Path: "b.zip", Message: "broken"},
 	}
-	kept := relevantProblems(problems, own)
+	kept := relevantProblems("ja", problems, own)
 	if len(kept) != 3 {
 		t.Fatalf("kept = %+v, want 3件", kept)
 	}
 	if kept[0].Kind != sdk.ProblemMixedExports || kept[0].Message != "mixed" {
 		t.Errorf("混在した書き出し = %+v, want そのまま残る", kept[0])
 	}
-	if kept[1].Kind != sdk.ProblemExtractedFolder || kept[1].Message != extractedFolderMessage {
+	if kept[1].Kind != sdk.ProblemExtractedFolder || kept[1].Message != extractedFolderMessage("ja") {
 		t.Errorf("展開済みフォルダ = %+v, want 文言を差し替えたもの", kept[1])
 	}
 	if kept[2].Kind != sdk.ProblemBrokenArchive || kept[2].Message != "broken" {
 		t.Errorf("壊れた ZIP = %+v, want そのまま", kept[2])
 	}
 	// pluginDir が空なら展開済みフォルダは全部残す（自分のフォルダを判定できない）
-	if got := relevantProblems(problems, ""); len(got) != 4 {
+	if got := relevantProblems("ja", problems, ""); len(got) != 4 {
 		t.Errorf("pluginDir 無し = %d 件, want 4", len(got))
 	}
 }

@@ -76,7 +76,7 @@ func TestSampleJSON(t *testing.T) {
 }
 
 func TestSourceDirsNote(t *testing.T) {
-	got := SourceDirsNote("マッチしたフォルダは再帰的に走査します", "キーごと省略すると既定を見ます。")
+	got := SourceDirsNote("ja", "マッチしたフォルダは再帰的に走査します", "キーごと省略すると既定を見ます。")
 	for _, want := range []string{
 		"`source_dirs` は**配列で複数指定**できます(1つなら文字列でも可)。",
 		"ワイルドカード `*` `**` `?` `[]` が使えます — マッチしたフォルダは再帰的に走査します。",

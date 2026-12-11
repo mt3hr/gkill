@@ -199,10 +199,10 @@ func (c *cache) refreshLocked(pluginDir string, config pluginConfig) error {
 	}
 
 	// ZIPは読み終わるまで開いたままにする必要がある。
-	sources, scanErr := openSources(config.Patterns)
+	sources, scanErr := openSources(config.Language, config.Patterns)
 	defer func() { _ = sources.Close() }()
 
-	c.storeSourceInfo(sources.Exports(), sources.Problems())
+	c.storeSourceInfo(config.Language, sources.Exports(), sources.Problems())
 
 	// 差分判定は (CRC32, Size)。更新時刻は使えない ――
 	// Takeout は書き出し時刻を全エントリに同じ値で入れるので、
@@ -303,7 +303,11 @@ VALUES(?,?,?,?,?,?,?)`,
 //
 // 設定画面のハンドラでZIPを開き直すわけにはいかない（数十ミリ秒で返す必要がある）ので、
 // バックグラウンドで走査したときの結果をここに置いておく。
-func (c *cache) storeSourceInfo(exports []sdk.ExportInfo, problems []sdk.SourceProblem) {
+//
+// 問題の文（Message）は走査したときの言語なので、その言語も source_problems_language に置く。
+// 設定画面の言語と違えば文を出さない（renderConfigHTML）。走査のたびに書き直すので、
+// 言語を変えた次の走査で新しい言語の文に揃う。点には言葉が無いので、ほかに作り直すものは無い。
+func (c *cache) storeSourceInfo(lang string, exports []sdk.ExportInfo, problems []sdk.SourceProblem) {
 	exportRows := make([]exportRow, 0, len(exports))
 	for _, export := range exports {
 		exportRows = append(exportRows, exportRow{
@@ -327,11 +331,12 @@ func (c *cache) storeSourceInfo(exports []sdk.ExportInfo, problems []sdk.SourceP
 	}
 	if encoded, err := json.Marshal(problemRows); err == nil {
 		c.setMeta("source_problems", string(encoded))
+		c.setMeta("source_problems_language", lang)
 	}
 }
 
-// loadSourceInfo は storeSourceInfo が書いたものを読み戻す。
-func (c *cache) loadSourceInfo() ([]exportRow, []sourceProblemRow) {
+// loadSourceInfo は storeSourceInfo が書いたものを読み戻す。最後の値は問題の文の言語。
+func (c *cache) loadSourceInfo() ([]exportRow, []sourceProblemRow, string) {
 	exports := []exportRow{}
 	if value := c.meta("exports"); value != "" {
 		if err := json.Unmarshal([]byte(value), &exports); err != nil {
@@ -344,7 +349,7 @@ func (c *cache) loadSourceInfo() ([]exportRow, []sourceProblemRow) {
 			problems = []sourceProblemRow{}
 		}
 	}
-	return exports, problems
+	return exports, problems, c.meta("source_problems_language")
 }
 
 func (c *cache) loadFileCache() (map[string]scannedFile, error) {
@@ -476,7 +481,7 @@ func (c *cache) Stats(pluginDir string, config pluginConfig) cacheStats {
 		stats.ScanErrors = append(stats.ScanErrors, err.Error())
 		return stats
 	}
-	stats.Exports, stats.Problems = c.loadSourceInfo()
+	stats.Exports, stats.Problems, stats.ProblemsLanguage = c.loadSourceInfo()
 
 	// Format が空の行は「位置情報ではない」と判定済みのファイル。
 	// 判定を覚えておくためだけに入っているので、統計には出さない。

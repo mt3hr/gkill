@@ -137,3 +137,86 @@ func TestBundledPluginsWireBuildCache(t *testing.T) {
 		t.Fatalf("走査したプラグインが少なすぎる（走査の壊れ）: %d", checked)
 	}
 }
+
+// runInitConfig は `--gkill-init-config` の本体。gkill_server setup は stdout の結果行だけで成否を判定し、
+// 成功してから config.json に language を書き足す（雛形より先に language だけを書かない）。
+func TestRunInitConfig_PrintsReadyOnlyOnSuccess(t *testing.T) {
+	var out bytes.Buffer
+	if !runInitConfig(nil, &out) {
+		t.Fatal("雛形を置けたのに失敗扱い")
+	}
+	if got := out.String(); got != InitConfigResultReady+"\n" {
+		t.Errorf("stdout = %q, want %q", got, InitConfigResultReady+"\n")
+	}
+
+	out.Reset()
+	if runInitConfig(errors.New("sample write error"), &out) {
+		t.Fatal("雛形を置けなかったのに成功扱い")
+	}
+	if out.Len() != 0 {
+		t.Errorf("失敗なのに stdout に %q を書いた", out.String())
+	}
+}
+
+// --gkill-language は --gkill-init-config の雛形の言語だけを決める。設定画面は config.json をそのまま見せるので、
+// 日本語の OS に英語で入れたとき、雛形の説明が OS の言語（日本語）のまま英語の画面に混ざらないようにする。
+// ふだんの起動（init-config でない）では効かせず、対応外の値は OS の言語に落とす。
+func TestSetTemplateLanguage_OnlyForInitConfig(t *testing.T) {
+	restore := SetOSLanguageForTesting("ja")
+	defer restore()
+	defer func() { templateLanguage = "" }()
+
+	setTemplateLanguage(true, "en")
+	if got := TemplateLanguage(); got != "en" {
+		t.Errorf("init-config で en を渡したのに雛形の言語 = %q", got)
+	}
+	setTemplateLanguage(true, "xx")
+	if got := TemplateLanguage(); got != "ja" {
+		t.Errorf("対応外の値なのに雛形の言語 = %q, want OS の ja", got)
+	}
+	setTemplateLanguage(true, "")
+	if got := TemplateLanguage(); got != "ja" {
+		t.Errorf("言語が無いのに雛形の言語 = %q, want OS の ja", got)
+	}
+	templateLanguage = ""
+	setTemplateLanguage(false, "en")
+	if got := TemplateLanguage(); got != "ja" {
+		t.Errorf("init-config でないのに --gkill-language が効いた: %q", got)
+	}
+}
+
+// 同梱プラグインは config.json の雛形を NewDefaultConfig（フラグを読んだ後に作る）で渡す。DefaultConfig: defaultConfig() のように
+// 値で渡すと、Run が --gkill-language を読む前に OS の言語で説明が書かれ、日本語の Windows に英語で入れたとき
+// 英語の設定画面に日本語の説明が混ざる（VM で入れて見つけた。ADR-0323）。
+// 設定画面の見本（configview.SampleJSON）も、画面の言語で作った既定設定（defaultConfigIn(lang)）から出す。
+func TestBundledPluginsBuildDefaultConfigAfterFlags(t *testing.T) {
+	pluginsDir := filepath.Join("..", "..", "..", "..", "plugins")
+	entries, err := os.ReadDir(pluginsDir)
+	if err != nil {
+		t.Fatalf("src/plugins が読めない（レイアウトが変わったならこのテストを直す）: %v", err)
+	}
+	lazy := regexp.MustCompile(`(?m)^\s*NewDefaultConfig:\s`)
+	eager := regexp.MustCompile(`(?m)^\s*DefaultConfig:\s`)
+	osLanguageSample := regexp.MustCompile(`SampleJSON\(defaultConfig\(\)\)`)
+	checked := 0
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "gkill_plugin_") {
+			continue
+		}
+		content, err := os.ReadFile(filepath.Join(pluginsDir, entry.Name(), "main.go"))
+		if err != nil {
+			t.Errorf("%s: main.go が読めない: %v", entry.Name(), err)
+			continue
+		}
+		checked++
+		if !lazy.Match(content) || eager.Match(content) {
+			t.Errorf("%s: 雛形を DefaultConfig（値）で渡している。NewDefaultConfig: defaultConfig にする（--gkill-language が説明に効かない）", entry.Name())
+		}
+		if html, err := os.ReadFile(filepath.Join(pluginsDir, entry.Name(), "html.go")); err == nil && osLanguageSample.Match(html) {
+			t.Errorf("%s: 設定画面の見本を OS の言語の既定設定から出している。configview.SampleJSON(defaultConfigIn(lang)) にする", entry.Name())
+		}
+	}
+	if checked < 7 {
+		t.Fatalf("走査したプラグインが少なすぎる（走査の壊れ）: %d", checked)
+	}
+}

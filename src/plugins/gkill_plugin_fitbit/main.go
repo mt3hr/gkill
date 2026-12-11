@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -42,8 +43,8 @@ func main() {
 // newHandler はハンドラ束を組む。main と、単独モード（BuildCache）や PostConfig を直接呼ぶテストが共有する。
 func newHandler(pluginDir string) sdk.Handler {
 	return sdk.Handler{
-		RepName:       repName,
-		DefaultConfig: defaultConfig(),
+		RepName:          repName,
+		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
 		// build は取り込みを完走したあと走査時の問題（読めない ZIP 等）を返すので、それもそのまま
@@ -88,7 +89,7 @@ func newHandler(pluginDir string) sdk.Handler {
 		// 一覧の行数ぶん呼ばれると毎回数MBのJSONを組み立てることになる。
 		GetKyou: func(_ context.Context, id string, cfg sdk.Config) (*sdk.Kyou, error) {
 			startBuilder(pluginDir, cfg)
-			metric, err := globalCache.QueryDailyMetric(pluginDir, id)
+			metric, err := globalCache.QueryDailyMetric(pluginDir, languageOf(pluginDir, cfg), id)
 			if err != nil || metric == nil {
 				return nil, err
 			}
@@ -98,11 +99,12 @@ func newHandler(pluginDir string) sdk.Handler {
 
 		GetContentHTML: func(_ context.Context, kyouID string, cfg sdk.Config) (string, error) {
 			startBuilder(pluginDir, cfg)
-			metric, err := globalCache.QueryDailyMetric(pluginDir, kyouID)
+			lang := languageOf(pluginDir, cfg)
+			metric, err := globalCache.QueryDailyMetric(pluginDir, lang, kyouID)
 			if err != nil || metric == nil {
-				return renderNotFoundHTML(), nil
+				return renderNotFoundHTML(lang), nil
 			}
-			return renderMetricHTML(*metric), nil
+			return renderMetricHTML(*metric, lang), nil
 		},
 
 		GetConfigHTML: func(_ context.Context, cfg sdk.Config) (string, error) {
@@ -118,6 +120,12 @@ func newHandler(pluginDir string) sdk.Handler {
 			if cfg == nil {
 				cfg = sdk.Config{}
 			}
+			// 誤りの文は画面の言語で返す。言語の欄を変えて保存したなら、選んだ言語で
+			lang := languageOf(pluginDir, cfg)
+			formLang, langInForm := sdk.LanguageFromForm(form)
+			if langInForm {
+				lang = sdk.LanguageOf(sdk.ApplyLanguage(cfg, formLang))
+			}
 			if value, ok := form[configKeySourceDirs]; ok {
 				cfg[configKeySourceDirs] = splitSourceDirsForm(value)
 			}
@@ -127,7 +135,7 @@ func newHandler(pluginDir string) sdk.Handler {
 					timezone = defaultTimezone
 				}
 				if _, err := loadLocation(timezone); err != nil {
-					return cfg, fmt.Errorf("タイムゾーン %q を読めません: %w", timezone, err)
+					return cfg, fmt.Errorf("%s: %w", tr(lang, "POST_ERROR_TIMEZONE", "timezone", strconv.Quote(timezone)), err)
 				}
 				cfg[configKeyTimezone] = timezone
 			}
@@ -140,7 +148,7 @@ func newHandler(pluginDir string) sdk.Handler {
 					}
 				}
 				if len(unknown) != 0 {
-					return cfg, fmt.Errorf("知らない指標キーです: %s", strings.Join(unknown, ", "))
+					return cfg, errors.New(tr(lang, "POST_ERROR_UNKNOWN_METRICS", "keys", strings.Join(unknown, ", ")))
 				}
 				cfg[configKeyMetrics] = keys
 			}
@@ -153,6 +161,11 @@ func newHandler(pluginDir string) sdk.Handler {
 				if err == nil {
 					cfg[configKeyScanWorkers] = min(max(workers, 0), 8)
 				}
+			}
+			// 言語は記録の値（表示名・単位）を読み出し時に訳すので、変えても取り込み直しは要らない。
+			// 走査の警告（cache_meta に残る文）は保存で Kick した次の構築で新しい言語に書き直される
+			if langInForm {
+				cfg = sdk.ApplyLanguage(cfg, formLang)
 			}
 			globalBuilder.Kick()
 			return cfg, nil
@@ -192,7 +205,8 @@ func kyouOf(metric dailyMetric) sdk.Kyou {
 
 		// タグはgkill側でタグ一覧に載るようになったので付けてよい。
 		// 指標名を付けておくと、rykvのタグツリーから指標だけを選べる。
-		Tags: []string{"fitbit", metric.Title},
+		// タグは訳さない（metricDef.tag。言語を変えてもタグの絞り込みが外れないように）。
+		Tags: []string{"fitbit", metric.Tag},
 
 		Typed: &sdk.TypedData{
 			KC: &sdk.KC{

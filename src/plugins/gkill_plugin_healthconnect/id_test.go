@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -32,8 +34,8 @@ func TestEndKyouSharesIDAndVersionWithStart(t *testing.T) {
 		StartUnix: 1704114000, EndUnix: 1704142800, RelatedUnix: 1704114000, UpdateUnix: 1704146400,
 		Devices: "WatchApp",
 	}
-	start := kyouOf(row)
-	end := endKyouOf(row)
+	start := kyouOf("ja", row)
+	end := endKyouOf("ja", row)
 	if start.DataType != dataTypeTimeIs || end.DataType != dataTypeTimeIsEnd {
 		t.Errorf("data_type = %s / %s", start.DataType, end.DataType)
 	}
@@ -68,7 +70,7 @@ func TestTagsFollowFitbit(t *testing.T) {
 		{recordRow{KyouID: "id-7", Kind: recordKindKC, Title: measureSystolic.Title, NumValue: "120"}, "最高血圧"},
 		{recordRow{KyouID: "id-8", Kind: recordKindTimeIs, Title: exerciseTimeIsTitle(53), StartUnix: 1704114000, EndUnix: 1704117600}, "ウォーキング"},
 	} {
-		kyou := kyouOf(tc.row)
+		kyou := kyouOf("ja", tc.row)
 		if len(kyou.Tags) != 2 || kyou.Tags[0] != tagHealthConnect || kyou.Tags[1] != tc.wantTag {
 			t.Errorf("%s: タグ = %v, want [%s %s]", tc.row.Title, kyou.Tags, tagHealthConnect, tc.wantTag)
 		}
@@ -102,16 +104,14 @@ func TestTagsFollowFitbit(t *testing.T) {
 	}
 }
 
-// SameAsFitbit のタグ名は、Fitbit プラグインの指標の名前（metrics.go の Title）に実在する。立っていないタグは実在しない。
+// SameAsFitbit のタグ名は、Fitbit プラグインの指標のタグ（日本語の指標の名前）に実在する。立っていないタグは実在しない。
 // Fitbit 側だけ名前が変わると、エラーも出ずにタグが重ならなくなるので、ソースを読んで見張る。
+// Fitbit の指標の日本語の名前は locales/ja.json の METRIC_* にある（多言語対応の前は metrics.go の Title だった）。
 func TestFitbitTagsExistInFitbitPlugin(t *testing.T) {
-	source, err := os.ReadFile(filepath.Join("..", "gkill_plugin_fitbit", "metrics.go"))
-	if err != nil {
-		t.Fatalf("Fitbit プラグインの metrics.go が読めない: %v", err)
-	}
+	fitbitNames := fitbitMetricNames(t)
 	shared := 0
 	check := func(tag string, sameAsFitbit bool) {
-		inFitbit := strings.Contains(string(source), `Title: "`+tag+`"`)
+		inFitbit := fitbitNames[tag]
 		if sameAsFitbit && !inFitbit {
 			t.Errorf("タグ %q が Fitbit プラグインの指標の名前に無い", tag)
 		}
@@ -157,4 +157,30 @@ func TestDailyRecordAtNoonOfMostFrequentOffset(t *testing.T) {
 	if row.NumValue != "300" {
 		t.Errorf("歩数 = %s, want 300", row.NumValue)
 	}
+}
+
+// fitbitMetricNames は Fitbit プラグインの指標の日本語の名前（＝タグ）の集合。
+func fitbitMetricNames(t *testing.T) map[string]bool {
+	t.Helper()
+	names := map[string]bool{}
+	if data, err := os.ReadFile(filepath.Join("..", "gkill_plugin_fitbit", "locales", "ja.json")); err == nil {
+		messages := map[string]string{}
+		if err := json.Unmarshal(data, &messages); err != nil {
+			t.Fatalf("Fitbit プラグインの locales/ja.json が読めない: %v", err)
+		}
+		for key, value := range messages {
+			if strings.HasPrefix(key, "METRIC_") {
+				names[value] = true
+			}
+		}
+		return names
+	}
+	source, err := os.ReadFile(filepath.Join("..", "gkill_plugin_fitbit", "metrics.go"))
+	if err != nil {
+		t.Fatalf("Fitbit プラグインの metrics.go が読めない: %v", err)
+	}
+	for _, match := range regexp.MustCompile(`Title: "([^"]+)"`).FindAllStringSubmatch(string(source), -1) {
+		names[match[1]] = true
+	}
+	return names
 }

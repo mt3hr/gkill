@@ -10,7 +10,7 @@ func TestRenderMessageHTML(t *testing.T) {
 	at := time.Date(2024, 1, 1, 10, 0, 0, 0, time.Local)
 
 	// 人間の発言: 会話タイトルが見出し、ラベルは「あなた」、インラインコードは <code>、モデルのチップは無い
-	human := renderMessageHTML("会話の題", cachedMessage{MsgID: "m1", Sender: "user", Text: " こんにちは `go test` ", RelatedTimeUnix: at.Unix()})
+	human := renderMessageHTML("ja", "会話の題", cachedMessage{MsgID: "m1", Sender: "user", Text: " こんにちは `go test` ", RelatedTimeUnix: at.Unix()})
 	for _, want := range []string{
 		`<div class="conv-title">会話の題</div>`,
 		`<div class="msg human"><div class="sender">あなた</div>こんにちは <code>go test</code>`,
@@ -26,7 +26,7 @@ func TestRenderMessageHTML(t *testing.T) {
 	}
 
 	// 返事: ラベルは「ChatGPT」、モデル名がチップ、本文はエスケープ
-	assistant := renderMessageHTML("", cachedMessage{MsgID: "m2", Sender: "assistant", Text: `<script>alert(1)</script>`, Model: "test-model-slug"})
+	assistant := renderMessageHTML("ja", "", cachedMessage{MsgID: "m2", Sender: "assistant", Text: `<script>alert(1)</script>`, Model: "test-model-slug"})
 	for _, want := range []string{
 		`<div class="msg assistant"><div class="sender">ChatGPT</div>&lt;script&gt;alert(1)&lt;/script&gt;`,
 		`<div class="chips"><span class="chip">test-model-slug</span></div>`,

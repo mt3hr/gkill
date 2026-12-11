@@ -72,8 +72,8 @@ func main() {
 	provider := configProviderOf(pluginDir)
 
 	sdk.Run(sdk.Handler{
-		RepName:       repName,
-		DefaultConfig: defaultConfig(),
+		RepName:          repName,
+		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
 		BuildCache: func(ctx context.Context, cfg sdk.Config) error {
@@ -128,11 +128,13 @@ func main() {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
+			// 本文の文言は読み出しのたびに今の言語で訳す（キャッシュには訳した文を持たない）
+			lang := configOf(pluginDir, cfg).Language
 			body, err := globalCache.QueryBody(pluginDir, kyouID)
 			if err != nil {
-				return renderNotFoundHTML(), nil
+				return renderNotFoundHTML(lang), nil
 			}
-			return renderCommitHTML(body), nil
+			return renderCommitHTML(lang, body), nil
 		},
 
 		// ここで zip を開いてはいけない。IsAlive(5秒)と同じスロットに並ぶ。
@@ -142,7 +144,7 @@ func main() {
 
 			config := configOf(pluginDir, cfg)
 			stats := globalCache.Stats(pluginDir)
-			return renderConfigHTML(pluginDir, stats, config.Patterns), nil
+			return renderConfigHTML(pluginDir, config, stats), nil
 		},
 
 		PostConfig: func(_ context.Context, form map[string]string, cfg sdk.Config) (sdk.Config, error) {
@@ -153,6 +155,11 @@ func main() {
 				// 設定画面のテキストエリアは1行1指定。config.json には配列で書き戻す
 				// (1行の文字列でも ParseSourcePatterns は読めるが、配列のほうが手で編集しやすい)。
 				cfg[configKeySourceDirs] = splitSourceDirsForm(v)
+			}
+			// 言語の欄。キャッシュには訳した文を焼き込まないので作り直しは要らない
+			// （走査の警告の文だけは言語つきで保存し、次の構築で新しい言語に書き直される）
+			if lang, ok := sdk.LanguageFromForm(form); ok {
+				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			rememberConfig(cfg)
 			// 対象から外れた zip のコミットは、次の走査で「消えたリポジトリ」として

@@ -104,11 +104,14 @@ details[open] > summary::before { content: "\25BE "; }
 </script>
 </head><body>`
 
-// weekdayNames は日付の横に出す曜日。
-var weekdayNames = [...]string{"日", "月", "火", "水", "木", "金", "土"}
+// weekdayKeys は日付の横に出す曜日の訳のキー（time.Weekday の順。日曜が 0）。
+var weekdayKeys = [...]string{
+	"WEEKDAY_SUN", "WEEKDAY_MON", "WEEKDAY_TUE", "WEEKDAY_WED", "WEEKDAY_THU", "WEEKDAY_FRI", "WEEKDAY_SAT",
+}
 
 // renderMetricHTML は1日1指標のカードを組み立てる。
-func renderMetricHTML(metric dailyMetric) string {
+// metric の表示名・単位は lang で埋めたもの（dailyMetric.localize）。lang は本文の固定の文言と曜日の言語。
+func renderMetricHTML(metric dailyMetric, lang string) string {
 	def := metricByKey[metric.MetricKey]
 
 	var sb strings.Builder
@@ -116,7 +119,7 @@ func renderMetricHTML(metric dailyMetric) string {
 
 	weekday := ""
 	if parsed, err := time.Parse("2006-01-02", metric.DateLocal); err == nil {
-		weekday = "(" + weekdayNames[int(parsed.Weekday())] + ")"
+		weekday = "(" + html.EscapeString(tr(lang, weekdayKeys[int(parsed.Weekday())])) + ")"
 	}
 	fmt.Fprintf(&sb, `<div class="date">%s %s</div>`, html.EscapeString(metric.DateLocal), weekday)
 
@@ -131,11 +134,11 @@ func renderMetricHTML(metric dailyMetric) string {
 	// 合計・件数の指標に最小/最大を出しても意味が無いので、平均系だけに出す
 	stats := []string{}
 	if def.Agg == aggMean || def.Agg == aggMin || def.Agg == aggMax {
-		stats = append(stats, fmt.Sprintf("最小 %s / 最大 %s",
-			trimFloat(metric.MinValue), trimFloat(metric.MaxValue)))
+		stats = append(stats, tr(lang, "METRIC_HTML_MIN_MAX",
+			"min", trimFloat(metric.MinValue), "max", trimFloat(metric.MaxValue)))
 	}
 	if metric.SampleCount > 1 {
-		stats = append(stats, fmt.Sprintf("サンプル %s件", withThousandSeparator(metric.SampleCount)))
+		stats = append(stats, tr(lang, "METRIC_HTML_SAMPLES", "count", withThousandSeparator(metric.SampleCount)))
 	}
 	if len(stats) != 0 {
 		fmt.Fprintf(&sb, `<div class="stats">%s</div>`, html.EscapeString(strings.Join(stats, " · ")))
@@ -152,13 +155,14 @@ func renderMetricHTML(metric dailyMetric) string {
 
 	// 時刻別のミニ棒グラフ。サンプルが1件以下のときは出しても意味が無い
 	if metric.SampleCount > 1 {
-		sb.WriteString(renderHourBars(metric, def))
+		sb.WriteString(renderHourBars(metric, def, lang))
 	}
 	sb.WriteString(`</div>`)
 
 	paths := splitNonEmptyLines(metric.SourcePaths)
 	if len(paths) != 0 {
-		fmt.Fprintf(&sb, `<details><summary>取り込み元 (%d件)</summary><ul class="paths">`, len(paths))
+		fmt.Fprintf(&sb, `<details><summary>%s</summary><ul class="paths">`,
+			html.EscapeString(tr(lang, "METRIC_HTML_SOURCES", "count", len(paths))))
 		for _, path := range paths {
 			fmt.Fprintf(&sb, `<li>%s</li>`, html.EscapeString(path))
 		}
@@ -171,7 +175,7 @@ func renderMetricHTML(metric dailyMetric) string {
 
 // renderHourBars は時刻別の棒グラフを組み立てる。
 // 合計・件数の指標はそのまま、平均系は件数で割った値を使う。
-func renderHourBars(metric dailyMetric, def metricDef) string {
+func renderHourBars(metric dailyMetric, def metricDef, lang string) string {
 	sums := parseFloatVector(metric.HourSums)
 	counts := parseIntVector(metric.HourCounts)
 	if len(sums) != 24 || len(counts) != 24 {
@@ -202,21 +206,23 @@ func renderHourBars(metric dailyMetric, def metricDef) string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString(`<div class="hours"><div class="hours-label">時刻別</div><div class="bars">`)
+	fmt.Fprintf(&sb, `<div class="hours"><div class="hours-label">%s</div><div class="bars">`,
+		html.EscapeString(tr(lang, "METRIC_HTML_BY_HOUR")))
 	for i := range 24 {
 		percent := values[i] / maxValue * 100
 		if percent < 0 {
 			percent = 0
 		}
-		fmt.Fprintf(&sb, `<div class="bar-cell" title="%d時"><div class="bar" style="height:%.1f%%"></div></div>`, i, percent)
+		fmt.Fprintf(&sb, `<div class="bar-cell" title="%s"><div class="bar" style="height:%.1f%%"></div></div>`,
+			html.EscapeString(tr(lang, "METRIC_HTML_HOUR", "hour", i)), percent)
 	}
 	sb.WriteString(`</div><div class="hour-axis"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div></div>`)
 	return sb.String()
 }
 
 // renderNotFoundHTML は見つからなかったときのHTML。
-func renderNotFoundHTML() string {
-	return metricHTMLHead + `<div class="stats">この記録は取り込み済みのデータに見つかりませんでした。設定画面で取り込み状況を確認してください。</div></body></html>`
+func renderNotFoundHTML(lang string) string {
+	return metricHTMLHead + `<div class="stats">` + html.EscapeString(tr(lang, "METRIC_HTML_NOT_FOUND")) + `</div></body></html>`
 }
 
 // trimFloat は末尾の余分な0を落とした表示用の数値にする。

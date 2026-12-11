@@ -13,7 +13,7 @@ import (
 // ここで見るのは、このプラグインの統計と問題がどの文言で画面へ写るかだけ。
 func TestRenderConfigHTML(t *testing.T) {
 	t.Run("未読み込み・folding・警告あり", func(t *testing.T) {
-		html := renderConfigHTML("/example/plugin", cacheStats{
+		html := renderConfigHTMLInJapanese("/example/plugin", cacheStats{
 			BuildState:     "folding",
 			DirtyCount:     2,
 			DroppedLines:   5,
@@ -37,7 +37,7 @@ func TestRenderConfigHTML(t *testing.T) {
 	})
 
 	t.Run("読み込み済み", func(t *testing.T) {
-		html := renderConfigHTML("/example/plugin", cacheStats{
+		html := renderConfigHTMLInJapanese("/example/plugin", cacheStats{
 			TargetFileCount: 1,
 			FileCount:       1,
 			SessionCount:    1,

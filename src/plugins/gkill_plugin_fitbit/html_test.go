@@ -12,6 +12,7 @@ func TestRenderConfigHTMLShowsAndSavesSecondaryDataSources(t *testing.T) {
 		Patterns:             []string{"~/Kyou/GoogleTakeout_*"},
 		Timezone:             "Asia/Tokyo",
 		SecondaryDataSources: []string{"Phone Health Connect", "Google <Health> App"},
+		Language:             "ja",
 	}
 	html := renderConfigHTML("C:/plugins/x", config, cacheStats{})
 	for _, want := range []string{

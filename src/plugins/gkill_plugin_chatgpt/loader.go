@@ -55,10 +55,11 @@ func findConversationEntries(set *sdk.SourceSet) []sdk.SourceEntry {
 
 // loadConversations はエントリの会話を全部読む（キャッシュ再構築時に使用）。
 // 複数の ZIP・複数のエントリを指定できるので、読めたものを連結して返す。
-func loadConversations(entries []sdk.SourceEntry) ([]chatGPTConversation, error) {
+// エラーの文は設定画面（構築のエラー）に出るので lang で書く。
+func loadConversations(lang string, entries []sdk.SourceEntry) ([]chatGPTConversation, error) {
 	var all []chatGPTConversation
 	for _, entry := range entries {
-		convs, err := readConversationEntry(entry)
+		convs, err := readConversationEntry(lang, entry)
 		if err != nil {
 			return nil, err
 		}
@@ -68,15 +69,15 @@ func loadConversations(entries []sdk.SourceEntry) ([]chatGPTConversation, error)
 }
 
 // readConversationEntry は ZIP のエントリ1つを伸長ストリームのまま読む。展開はしない。
-func readConversationEntry(entry sdk.SourceEntry) ([]chatGPTConversation, error) {
+func readConversationEntry(lang string, entry sdk.SourceEntry) ([]chatGPTConversation, error) {
 	reader, err := entry.Open()
 	if err != nil {
-		return nil, fmt.Errorf("%s の読み込みに失敗しました: %w", entry.Path, err)
+		return nil, fmt.Errorf("%s: %w", tr(lang, "ERROR_READ_ENTRY", "path", entry.Path), err)
 	}
 	defer func() { _ = reader.Close() }()
 	convs, err := decodeConversationArray(reader)
 	if err != nil {
-		return nil, fmt.Errorf("%s のパースに失敗しました: %w", entry.Path, err)
+		return nil, fmt.Errorf("%s: %w", tr(lang, "ERROR_PARSE_ENTRY", "path", entry.Path), err)
 	}
 	return convs, nil
 }

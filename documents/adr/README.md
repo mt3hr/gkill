@@ -205,6 +205,7 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [0320](0320-antigravity-read-brain-transcript-and-id-from-uuid-dir.md) | Antigravity の会話は brain の transcript_full.jsonl から読み、会話IDは直近の UUID フォルダ名から採る | Accepted |
 | [0321](0321-gemini-activity-from-my-activity.md) | Gemini の会話は Takeout の「マイ アクティビティ」から JSON だけを読み、エントリはロケール非依存に選ぶ | Accepted |
 | [0322](0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md) | ヘルスコネクトの書き出しは、ZIP の中の SQLite を一時ファイルへ展開して読み、アプリの重なりは優先順位で時間区間ごとに畳む | Accepted |
+| [0323](0323-plugins-translate-by-config-language.md) | プラグインは config.json の language で7言語に訳し、記録の値も訳す | Accepted |
 | [0401](0401-do-not-split-search-window-in-client.md) | クライアント側で検索を期間の窓へ刻んで複数回 get_kyous を投げない | Accepted |
 | [0402](0402-insert-registered-kyou-locally.md) | 記録の追加は列を再検索せず、その1件をクライアントで判定して差し込む | Accepted |
 | [0403](0403-add-tag-before-registered-kyou.md) | タグ欄付きの追加/編集画面は add_tag が完了してから registered_kyou を emit する | Accepted |

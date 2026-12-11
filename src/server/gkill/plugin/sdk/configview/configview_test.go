@@ -170,9 +170,9 @@ func TestRenderStatsRows(t *testing.T) {
 func TestRenderNoticesSkipEmpty(t *testing.T) {
 	out := Render(Page{Notices: []Notice{
 		{},
-		MissingPatterns(nil),
+		MissingPatterns("ja", nil),
 		ErrorNotice("スキャン時のエラー:", ""),
-		MissingPatterns([]string{"D:/nowhere/*.zip"}),
+		MissingPatterns("ja", []string{"D:/nowhere/*.zip"}),
 		ErrorNotice("スキャン時のエラー:", "open failed"),
 		{Title: "大きすぎて読み飛ばした行が **3 行**あります。", Text: "ログの形式が変わった可能性があります。"},
 	}})

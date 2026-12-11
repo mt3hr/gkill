@@ -92,7 +92,9 @@ details[open] > summary::before { content: "\25BE "; }
 </head><body>`
 
 // renderCommitHTML は1コミットの詳細HTMLを組み立てる。
-func renderCommitHTML(body commitBody) string {
+// 見出しなどの文言は lang で出す（読み出しのたびに訳すので、キャッシュには訳した文を入れない）。
+// メッセージ・ハッシュ・rep 名・author・パスはデータそのものなので訳さない。
+func renderCommitHTML(lang string, body commitBody) string {
 	var sb strings.Builder
 	sb.WriteString(commitHTMLHead)
 
@@ -111,11 +113,11 @@ func renderCommitHTML(body commitBody) string {
 	sb.WriteString(`</div>`)
 
 	if body.StatsError != "" {
-		sb.WriteString(`<div class="warn">行数を集計できませんでした: ` + html.EscapeString(body.StatsError) + `</div>`)
+		sb.WriteString(`<div class="warn">` + tr(lang, "CONTENT_STATS_ERROR", "error", html.EscapeString(body.StatsError)) + `</div>`)
 	}
 
 	if len(body.Files) != 0 {
-		fmt.Fprintf(&sb, `<details><summary>変更したファイル %d</summary><ul class="file-list">`, len(body.Files))
+		sb.WriteString(`<details><summary>` + tr(lang, "CONTENT_CHANGED_FILES", "count", len(body.Files)) + `</summary><ul class="file-list">`)
 		for _, file := range body.Files {
 			fmt.Fprintf(&sb, `<li><span class="git_commit_addition">+%d</span> <span class="git_commit_deletion">-%d</span> %s</li>`,
 				file.Addition, file.Deletion, html.EscapeString(file.Path))
@@ -124,7 +126,7 @@ func renderCommitHTML(body commitBody) string {
 	}
 
 	if len(body.Sources) != 0 {
-		fmt.Fprintf(&sb, `<details><summary>出どころ %d</summary><ul class="source-list">`, len(body.Sources))
+		sb.WriteString(`<details><summary>` + tr(lang, "CONTENT_SOURCES", "count", len(body.Sources)) + `</summary><ul class="source-list">`)
 		for _, source := range body.Sources {
 			sb.WriteString(`<li>` + html.EscapeString(source.ArchivePath) + `!/` + html.EscapeString(source.GitDir) + `</li>`)
 		}
@@ -136,8 +138,8 @@ func renderCommitHTML(body commitBody) string {
 }
 
 // renderNotFoundHTML は見つからないときの表示。
-func renderNotFoundHTML() string {
-	return commitHTMLHead + `<div class="meta">このコミットはキャッシュにありません。取り込み中か、zip が指定から外れています。</div></body></html>`
+func renderNotFoundHTML(lang string) string {
+	return commitHTMLHead + `<div class="meta">` + tr(lang, "CONTENT_NOT_FOUND") + `</div></body></html>`
 }
 
 func formatTime(t time.Time) string {

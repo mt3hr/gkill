@@ -192,7 +192,7 @@ func TestArchiveWithoutGitIsSkippedSilently(t *testing.T) {
 	if got := countRows(t, c, `SELECT COUNT(*) FROM repo`); got != 0 {
 		t.Errorf("repo 行 = %d, want 0", got)
 	}
-	if problems := c.loadSourceProblems(); len(problems) != 0 {
+	if problems, _ := c.loadSourceProblems(); len(problems) != 0 {
 		t.Errorf("問題として報告された: %+v", problems)
 	}
 	if got := c.getMeta("target_repo_count"); got != "0" {
@@ -378,7 +378,7 @@ func TestConcurrentReadDuringBuild(t *testing.T) {
 func TestMissingPatternIsReported(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	mustBuild(t, c, pluginDir, filepath.Join(t.TempDir(), "no_such_dir_*"))
-	problems := c.loadSourceProblems()
+	problems, _ := c.loadSourceProblems()
 	if len(problems) != 1 || problems[0].Kind != "missing_pattern" {
 		t.Errorf("problems = %+v, want missing_pattern が1件", problems)
 	}

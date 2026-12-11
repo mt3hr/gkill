@@ -1,5 +1,10 @@
 package configview
 
+import (
+	"html"
+	"strings"
+)
+
 // lightVars は明るい配色の CSS 変数。7本の設定画面にあった変数の和集合（field / btn / bar を含む）。
 // Claude.ai 版が未定義の --field-bg / --btn-bg / --btn-color を参照して textarea が透明になっていたのは、
 // 変数がここ1か所になったことで起きなくなる。
@@ -45,7 +50,7 @@ const darkVars = `  --bg: #212121;
 // iframe は allow-same-origin なしで動くため、CSS も JS もこの文書の中に閉じる（外部ファイルは読めない）。
 // 本文（chatview）と違い、設定ダイアログは iframe の高さを自分で持つので gkill_iframe_size は送らない。
 const headHTML = `<!DOCTYPE html>
-<html><head><meta charset="utf-8">
+<html lang="__LANG__"><head><meta charset="utf-8">
 <style>
 :root {
 ` + lightVars + `}
@@ -97,3 +102,8 @@ window.addEventListener('message', function (e) {
 });
 </script>
 </head><body>`
+
+// headHTMLFor は headHTML の lang 属性を埋める（読み上げ・字形の選択に効く）。
+func headHTMLFor(lang string) string {
+	return strings.Replace(headHTML, "__LANG__", html.EscapeString(lang), 1)
+}

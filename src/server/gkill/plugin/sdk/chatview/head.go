@@ -1,5 +1,10 @@
 package chatview
 
+import (
+	"html"
+	"strings"
+)
+
 // headHTML はテーマ追従と iframe 自動リサイズのための共通ヘッダ。
 // 4本の中で最も広かった Codex プラグインの head をそのまま採り、コードブロック用の規則を足した。
 //
@@ -10,7 +15,7 @@ package chatview
 //
 // iframe は allow-same-origin なしで動くため、CSS も JS もこの文書の中に閉じる（外部ファイルは読めない）。
 const headHTML = `<!DOCTYPE html>
-<html><head><meta charset="utf-8">
+<html lang="__LANG__"><head><meta charset="utf-8">
 <style>
 :root {
   --bg: #ffffff;
@@ -131,3 +136,8 @@ details[open] > summary::before { content: "\25BE "; }
 })();
 </script>
 </head><body>`
+
+// headHTMLFor は headHTML の lang 属性を埋める。
+func headHTMLFor(lang string) string {
+	return strings.Replace(headHTML, "__LANG__", html.EscapeString(lang), 1)
+}

@@ -50,7 +50,7 @@ func buildTestZip(t *testing.T, zipPath string, modified time.Time, entries map[
 
 func mustOpenSources(t *testing.T, patterns []string, accept func(string) bool) *SourceSet {
 	t.Helper()
-	set, err := OpenSources(patterns, accept)
+	set, err := OpenSources("ja", patterns, accept)
 	if err != nil {
 		t.Fatalf("OpenSources: %v", err)
 	}

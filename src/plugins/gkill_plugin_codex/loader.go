@@ -132,7 +132,10 @@ type parsedRollout struct {
 // スレッドの素性と正規化した要素列を返す。
 //
 // session_meta が1つも無いファイルは Meta.ThreadID が空で返る(＝対象外)。
-func parseRollout(filePath string) (parsedRollout, error) {
+//
+// lang は要素に焼き込む文言（通知・省略の印・質問の選択肢の印など）の言語。
+// 要素の並び（seq・ordinal）と ID の材料は lang に依らない。
+func parseRollout(filePath string, lang string) (parsedRollout, error) {
 	result := parsedRollout{}
 
 	file, err := os.Open(filePath)
@@ -172,7 +175,7 @@ func parseRollout(filePath string) (parsedRollout, error) {
 				result.Items = append(result.Items, threadItem{
 					Seq:  seq,
 					Kind: itemUser,
-					Text: "(この発言は大きすぎるため省略しました)",
+					Text: tr(lang, "RECORD_MESSAGE_TOO_LARGE"),
 				})
 			}
 			if legacyUser {
@@ -226,7 +229,7 @@ func parseRollout(filePath string) (parsedRollout, error) {
 			continue
 		}
 
-		item, ok := itemFromPayload(envelope, seq, result.Meta.Cwd)
+		item, ok := itemFromPayload(envelope, seq, result.Meta.Cwd, lang)
 		if !ok {
 			continue
 		}
@@ -360,7 +363,7 @@ func parseSubagentSource(raw json.RawMessage) *threadSpawn {
 }
 
 // itemFromPayload は event_msg / response_item を正規化した1要素にする。
-func itemFromPayload(envelope recordEnvelope, seq int64, cwd string) (threadItem, bool) {
+func itemFromPayload(envelope recordEnvelope, seq int64, cwd string, lang string) (threadItem, bool) {
 	base := threadItem{Seq: seq, TS: envelope.Timestamp.UTC()}
 
 	var kind struct {
@@ -376,7 +379,7 @@ func itemFromPayload(envelope recordEnvelope, seq int64, cwd string) (threadItem
 		if json.Unmarshal(envelope.Payload, &payload) != nil {
 			return base, false
 		}
-		return userItemOf(base, payload.Message, laneLegacy), true
+		return userItemOf(base, payload.Message, laneLegacy, lang), true
 
 	case outerEventMsg + "/agent_message":
 		var payload agentMessagePayload
@@ -413,7 +416,7 @@ func itemFromPayload(envelope recordEnvelope, seq int64, cwd string) (threadItem
 		// Codex から人間への質問は、ツール一覧の1行(200字で切れる)ではなく会話として出す。
 		// 回答は次の人間の発言として届く
 		if strings.HasPrefix(payload.Name, "request_user_input") {
-			if question := formatQuestions(payload.Arguments); question != "" {
+			if question := formatQuestions(payload.Arguments, lang); question != "" {
 				base.Kind = itemQuestion
 				base.Name = payload.Name
 				base.Text = question
@@ -434,7 +437,7 @@ func itemFromPayload(envelope recordEnvelope, seq int64, cwd string) (threadItem
 		}
 		base.Kind = itemTool
 		base.Name = payload.Name
-		base.Text = summarizeCustomToolCall(payload.Name, payload.Input)
+		base.Text = summarizeCustomToolCall(payload.Name, payload.Input, lang)
 		base.RefID = payload.CallID
 		return base, true
 
@@ -487,7 +490,7 @@ func itemFromPayload(envelope recordEnvelope, seq int64, cwd string) (threadItem
 		if json.Unmarshal(envelope.Payload, &payload) != nil {
 			return base, false
 		}
-		return itemFromCompleted(base, payload, cwd)
+		return itemFromCompleted(base, payload, cwd, lang)
 
 	case outerEventMsg + "/task_started":
 		var payload struct {
@@ -533,15 +536,15 @@ func itemFromPayload(envelope recordEnvelope, seq int64, cwd string) (threadItem
 			return base, false
 		}
 		base.Kind = itemNotice
-		base.Text = "中断しました"
+		base.Text = tr(lang, "RECORD_ABORTED")
 		if payload.Reason != "" {
-			base.Text += " (" + truncateRunes(oneLine(payload.Reason), maxNoticeRunes) + ")"
+			base.Text = tr(lang, "RECORD_ABORTED_WITH_REASON", "reason", truncateRunes(oneLine(payload.Reason), maxNoticeRunes))
 		}
 		return base, true
 
 	case outerEventMsg + "/context_compacted":
 		base.Kind = itemNotice
-		base.Text = noticeContextCompacted
+		base.Text = tr(lang, "RECORD_CONTEXT_COMPACTED")
 		base.lane = laneLegacy
 		return base, true
 	}
@@ -549,15 +552,13 @@ func itemFromPayload(envelope recordEnvelope, seq int64, cwd string) (threadItem
 	return base, false
 }
 
-// noticeContextCompacted はコンテキスト圧縮の通知文。旧レーンと新レーンで揃える。
-const noticeContextCompacted = "コンテキストを圧縮しました"
-
 // itemFromCompleted は item_completed の項目を正規化した1要素にする。
 //
 // 0.151 以降の Codex は会話をここにしか書かない(旧レーンの user_message などは出ない)。
 // 計画(Plan)だけは旧版のころからここに載っていたので、旧レーンとの重複判定の対象にしない。
 // 新レーンの項目の RefID には turn_id を入れる(重複判定に使う)。
-func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string) (threadItem, bool) {
+// コンテキスト圧縮の通知文（RECORD_CONTEXT_COMPACTED）は旧レーンと新レーンで揃える。
+func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string, lang string) (threadItem, bool) {
 	var head completedItemHead
 	if json.Unmarshal(payload.Item, &head) != nil {
 		return base, false
@@ -570,14 +571,14 @@ func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string
 		if json.Unmarshal(payload.Item, &item) != nil {
 			return base, false
 		}
-		return userItemOf(base, joinContentText(item.Content), laneItem), true
+		return userItemOf(base, joinContentText(item.Content, lang), laneItem, lang), true
 
 	case completedAgentMessage:
 		var item completedMessageItem
 		if json.Unmarshal(payload.Item, &item) != nil {
 			return base, false
 		}
-		text := strings.TrimSpace(joinContentText(item.Content))
+		text := strings.TrimSpace(joinContentText(item.Content, lang))
 		if text == "" {
 			return base, false
 		}
@@ -621,7 +622,7 @@ func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string
 
 	case completedContextCompaction:
 		base.Kind = itemNotice
-		base.Text = noticeContextCompacted
+		base.Text = tr(lang, "RECORD_CONTEXT_COMPACTED")
 		base.lane = laneItem
 		return base, true
 
@@ -654,26 +655,26 @@ func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string
 }
 
 // imageMarker は発言に添付された画像の置き場所の印。画像そのものは持たない。
-const imageMarker = "(画像)"
+func imageMarker(lang string) string { return tr(lang, "RECORD_IMAGE") }
 
 // joinContentText は UserMessage / AgentMessage の本文の片を1つの文字列にする。
 // type は UserMessage では text、AgentMessage では Text なので大小を無視して比べる。
-func joinContentText(parts []completedContentPart) string {
+func joinContentText(parts []completedContentPart, lang string) string {
 	var lines []string
 	for _, part := range parts {
 		switch {
 		case strings.EqualFold(part.Type, "text"):
 			lines = append(lines, part.Text)
 		case strings.Contains(strings.ToLower(part.Type), "image"):
-			lines = append(lines, imageMarker)
+			lines = append(lines, imageMarker(lang))
 		}
 	}
 	return strings.Join(lines, "\n")
 }
 
 // userItemOf は人間の発言1つを要素にする。旧レーンと新レーンで同じ扱いにする。
-func userItemOf(base threadItem, raw string, lane string) threadItem {
-	body, preamble, isReply := normalizeUserText(raw)
+func userItemOf(base threadItem, raw string, lane string, lang string) threadItem {
+	body, preamble, isReply := normalizeUserText(raw, lang)
 	base.Kind = itemUser
 	base.Text = truncateRunes(strings.TrimSpace(body), maxTextRunes)
 	base.lane = lane
@@ -700,11 +701,11 @@ const (
 //
 // rykv は一覧の行に詳細HTMLをそのまま描くので、前置きを本文に残すとどの行も定型文で埋まる。
 // 剥がした前置きは詳細ビューの折りたたみへ入れる。
-func normalizeUserText(raw string) (body string, preamble *ideContext, isReply bool) {
+func normalizeUserText(raw string, lang string) (body string, preamble *ideContext, isReply bool) {
 	body = raw
 	if inner, rest, ok := stripWrapperTag(body, questionReplyTag); ok {
 		isReply = true
-		body = answersOfQuestionReply(inner)
+		body = answersOfQuestionReply(inner, lang)
 		if rest != "" {
 			body += "\n" + rest
 		}
@@ -731,7 +732,7 @@ func normalizeUserText(raw string) (body string, preamble *ideContext, isReply b
 // 中身は [{"questionItemId", "question", "answer"}] の JSON 配列。設問は直前の返事に出ているので、
 // 設問が1つなら回答だけを本文にする。複数なら「設問 → 回答」を並べる。
 // JSON でない・回答が1つも無いときは、中身をそのまま返す(知らない形で本文を消さない)。
-func answersOfQuestionReply(inner string) string {
+func answersOfQuestionReply(inner string, lang string) string {
 	var replies []struct {
 		Question string          `json:"question"`
 		Answer   json.RawMessage `json:"answer"`
@@ -740,14 +741,14 @@ func answersOfQuestionReply(inner string) string {
 		return inner
 	}
 	if len(replies) == 1 {
-		if answer := answerTextOf(replies[0].Answer); answer != "" {
+		if answer := answerTextOf(replies[0].Answer, lang); answer != "" {
 			return answer
 		}
 		return inner
 	}
 	var parts []string
 	for _, reply := range replies {
-		answer := answerTextOf(reply.Answer)
+		answer := answerTextOf(reply.Answer, lang)
 		if answer == "" {
 			continue
 		}
@@ -760,14 +761,15 @@ func answersOfQuestionReply(inner string) string {
 }
 
 // answerTextOf は回答1つを文字列にする。文字列のほか、複数選択の配列にも備える。
-func answerTextOf(raw json.RawMessage) string {
+// 複数選択は lang の区切り（日本語は「、」）でつなぐ。
+func answerTextOf(raw json.RawMessage, lang string) string {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {
 		return strings.TrimSpace(text)
 	}
 	var list []string
 	if json.Unmarshal(raw, &list) == nil {
-		return strings.TrimSpace(strings.Join(list, "、"))
+		return strings.TrimSpace(strings.Join(list, tr(lang, "RECORD_LIST_SEPARATOR")))
 	}
 	return strings.TrimSpace(string(raw))
 }
@@ -797,7 +799,8 @@ func stripWrapperTag(msg, name string) (inner string, rest string, ok bool) {
 
 // formatQuestions は request_user_input の引数を、人が読む質問文にする。
 // 形が分からなければ空を返す(呼び出し側はふつうのツール呼び出しとして扱う)。
-func formatQuestions(arguments string) string {
+// 選択肢の印（日本語は「・」）は lang で書く。
+func formatQuestions(arguments string, lang string) string {
 	var args struct {
 		Questions []struct {
 			Title    string            `json:"title"`
@@ -829,8 +832,8 @@ func formatQuestions(arguments string) string {
 		}
 		builder.WriteString(title)
 		for _, option := range options {
-			builder.WriteString("\n・")
-			builder.WriteString(option)
+			builder.WriteString("\n")
+			builder.WriteString(tr(lang, "RECORD_QUESTION_OPTION", "option", option))
 		}
 	}
 	return truncateRunes(builder.String(), maxTextRunes)
@@ -946,9 +949,9 @@ func summarizeFunctionCall(_ string, arguments string) string {
 
 // summarizeCustomToolCall は custom_tool_call の入力を1行に潰す。
 // input は JSON ではなく生の文字列(スクリプトやパッチ)。
-func summarizeCustomToolCall(name, input string) string {
+func summarizeCustomToolCall(name, input string, lang string) string {
 	if name == "apply_patch" {
-		if summary := summarizeApplyPatch(input); summary != "" {
+		if summary := summarizeApplyPatch(input, lang); summary != "" {
 			return summary
 		}
 	}
@@ -957,16 +960,14 @@ func summarizeCustomToolCall(name, input string) string {
 
 // summarizeApplyPatch は apply_patch の本文からファイル一覧を作る。
 // 生のまま切ると "*** Begin Patch" しか見えないので、対象ファイルを拾う。
-func summarizeApplyPatch(input string) string {
-	markers := map[string]string{
-		"*** Update File: ": "更新",
-		"*** Add File: ":    "追加",
-		"*** Delete File: ": "削除",
-	}
+// 件数の書き方は lang で訳す。
+func summarizeApplyPatch(input string, lang string) string {
+	// 対象ファイルの行の印（更新・追加・削除）。互いに前方一致しないので、どれに当たるかは順に依らない
+	markers := []string{"*** Update File: ", "*** Add File: ", "*** Delete File: "}
 	var files []string
 	for line := range strings.SplitSeq(input, "\n") {
 		line = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
-		for marker := range markers {
+		for _, marker := range markers {
 			if strings.HasPrefix(line, marker) {
 				files = append(files, path.Base(strings.ReplaceAll(strings.TrimPrefix(line, marker), `\`, "/")))
 				break
@@ -976,7 +977,7 @@ func summarizeApplyPatch(input string) string {
 	if len(files) == 0 {
 		return ""
 	}
-	return truncateRunes(fmt.Sprintf("%dファイル: %s", len(files), strings.Join(files, ", ")), maxToolSummaryRunes)
+	return truncateRunes(tr(lang, "RECORD_PATCH_FILES", "count", len(files), "files", strings.Join(files, ", ")), maxToolSummaryRunes)
 }
 
 func pickSummaryField(object map[string]any) string {

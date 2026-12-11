@@ -138,6 +138,46 @@ func initSchema(db *sql.DB) error {
 	return nil
 }
 
+// legacyCacheLanguage は language を記録していない古いキャッシュの言語（多言語対応より前は日本語だけだった）。
+const legacyCacheLanguage = "ja"
+
+// resetIfLanguageChanged は、記録を作ったときの言語（cache_meta の language）が lang と違えば、
+// 取り込んだファイルと記録を消して作り直させる。language が無い古いキャッシュは日本語とみなす（legacyCacheLanguage）。
+// 構築（buildMu の中）から呼ぶこと。
+func (c *cache) resetIfLanguageChanged(lang string) error {
+	stored := c.getMeta("language")
+	if stored == "" {
+		// language を記録していない古いキャッシュは日本語で作られている。日本語のままなら作り直さず、言語だけ記録する
+		stored = legacyCacheLanguage
+	}
+	if stored == lang {
+		if c.getMeta("language") == "" {
+			c.setMeta("language", lang)
+		}
+		return nil
+	}
+	db := c.conn()
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("error at begin language reset tx: %w", err)
+	}
+	for _, statement := range []string{`DELETE FROM record`, `DELETE FROM file_cache`} {
+		if _, err := tx.Exec(statement); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
+		}
+	}
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO cache_meta (key, value) VALUES ('language', ?)`, lang); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("error at store language: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("error at commit language reset: %w", err)
+	}
+	sdk.LogInfo("%s: language changed to %s, rebuilding cache", appName, lang)
+	return nil
+}
+
 func (c *cache) setMeta(key, value string) {
 	db := c.conn()
 	if db == nil {
@@ -205,6 +245,12 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 		return err
 	}
 
+	// 記録の値（タイトルなど）は言語で訳して焼き込んでいるので、言語が変わったら全部作り直す。
+	// 設定画面で言語を変えた次の構築でここを通る。
+	if err := c.resetIfLanguageChanged(config.Language); err != nil {
+		return err
+	}
+
 	c.setMeta("build_state", "scanning")
 	c.setMeta("build_error", "")
 
@@ -248,7 +294,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	}
 
 	c.setMeta("build_state", "folding")
-	if err := c.rebuildSessions(affected, parsedByPath); err != nil {
+	if err := c.rebuildSessions(affected, parsedByPath, config.Language); err != nil {
 		return err
 	}
 
@@ -350,7 +396,7 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, affe
 
 // rebuildSessions は起動キーごとに記録を作り直す。
 // その起動のファイルのうち一番大きいもの（同じ大きさならパスの大きいほう）から作る。
-func (c *cache) rebuildSessions(affected map[string]struct{}, parsedByPath map[string]parsedLog) error {
+func (c *cache) rebuildSessions(affected map[string]struct{}, parsedByPath map[string]parsedLog, lang string) error {
 	db := c.conn()
 	keys := make([]string, 0, len(affected))
 	for key := range affected {
@@ -390,7 +436,7 @@ func (c *cache) rebuildSessions(affected map[string]struct{}, parsedByPath map[s
 				// 走査と読み直しの間に中身が変わった。次の構築に任せる
 				continue
 			}
-			recordsByKey[key] = buildRecords(parsed)
+			recordsByKey[key] = buildRecords(parsed, lang)
 		}
 
 		tx, err := db.Begin()

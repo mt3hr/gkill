@@ -115,6 +115,7 @@ func testConfig(t *testing.T, sourceDir string) pluginConfig {
 		Timezone:             "Asia/Tokyo",
 		ScanWorkers:          1,
 		SecondaryDataSources: defaultSecondaryDataSources(),
+		Language:             "ja",
 	}
 }
 

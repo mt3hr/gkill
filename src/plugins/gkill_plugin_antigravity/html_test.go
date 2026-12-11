@@ -13,7 +13,7 @@ import (
 // ここで見るのは、このプラグインの統計と問題がどの文言で画面へ写るかだけ。
 func TestRenderConfigHTML(t *testing.T) {
 	t.Run("未読み込み時は案内と警告を出す", func(t *testing.T) {
-		html := renderConfigHTML("/example/plugin", cacheStats{
+		html := renderConfigHTML("/example/plugin", pluginConfig{Patterns: []string{"/example/brain"}, Language: "ja"}, cacheStats{
 			BuildState:     "idle",
 			CacheDBPath:    "/example/cache.db",
 			MissingIDFiles: []string{"/example/no-uuid/transcript_full.jsonl"},
@@ -21,7 +21,7 @@ func TestRenderConfigHTML(t *testing.T) {
 			DroppedLines:   3,
 			BuildError:     "sample build error",
 			Err:            errors.New("sample open error"),
-		}, []string{"/example/brain"}, sdk.ExpandedSource{
+		}, sdk.ExpandedSource{
 			Missing: []string{"/example/missing"},
 		})
 
@@ -40,13 +40,13 @@ func TestRenderConfigHTML(t *testing.T) {
 	})
 
 	t.Run("読み込み済み時は件数と統計を出す", func(t *testing.T) {
-		html := renderConfigHTML("/example/plugin", cacheStats{
+		html := renderConfigHTML("/example/plugin", pluginConfig{Patterns: []string{"/example/brain"}, Language: "ja"}, cacheStats{
 			FileCount:         2,
 			ConversationCount: 1,
 			KyouCount:         4,
 			LastScan:          time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC),
 			CacheDBPath:       "/example/cache.db",
-		}, []string{"/example/brain"}, sdk.ExpandedSource{
+		}, sdk.ExpandedSource{
 			Dirs: []string{"/example/brain"},
 		})
 

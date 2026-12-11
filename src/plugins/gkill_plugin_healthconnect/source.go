@@ -13,8 +13,9 @@ import (
 //
 // ZIP の名前（「ヘルスコネクト.zip」）は端末の言語で変わるので見ない。中のファイル名で拾う。
 // 返した *sdk.SourceSet は必ず Close すること（エントリを読み終わるまで ZIP を開いたままにする必要がある）。
-func openSources(patterns []string) (*sdk.SourceSet, error) {
-	return sdk.OpenSources(patterns, func(entryName string) bool {
+// lang は走査の警告（SourceProblem.Message）の言語。
+func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
+	return sdk.OpenSources(lang, patterns, func(entryName string) bool {
 		return strings.EqualFold(pathBase(entryName), exportDBName)
 	})
 }

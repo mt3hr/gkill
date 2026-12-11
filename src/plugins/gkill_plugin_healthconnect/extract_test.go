@@ -16,7 +16,7 @@ import (
 // openSingleEntry は ZIP を開いて health_connect_export.db のエントリを1つ返す。
 func openSingleEntry(t *testing.T, dir string) sdk.SourceEntry {
 	t.Helper()
-	sources, err := openSources([]string{filepath.ToSlash(dir)})
+	sources, err := openSources("ja", []string{filepath.ToSlash(dir)})
 	if err != nil {
 		t.Fatalf("openSources: %v", err)
 	}

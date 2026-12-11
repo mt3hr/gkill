@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -15,15 +14,18 @@ import (
 // 1件は人間の発言1つか Codex の返事1つの吹き出し。返事は最終回答と質問を本文にし、
 // 途中報告・思考・ツール・変更ファイルなどは「作業の経過」1つに畳む（ADR-0314）。
 // rykv は一覧の行にこのHTMLをそのまま描くので、経過を開いたまま並べると会話が読めなくなる。
-func renderMessageHTML(m message) string {
-	return chatview.Render(toChatView(m))
+//
+// lang は表示の言語（人間側のラベル・前置きの見出し・SDK の固定文言）。キャッシュの値はそのまま描く。
+func renderMessageHTML(m message, lang string) string {
+	return chatview.Render(toChatView(m, lang))
 }
 
 // toChatView は message を chatview の共通モデルへ写す。
-func toChatView(m message) chatview.Message {
+func toChatView(m message, lang string) chatview.Message {
 	out := chatview.Message{
+		Lang:        lang,
 		Title:       m.Title,
-		Chips:       []string{m.Project, m.Branch, m.Model, chatview.FormatDuration(time.Duration(m.DurationMs) * time.Millisecond)},
+		Chips:       []string{m.Project, m.Branch, m.Model, chatview.FormatDuration(lang, time.Duration(m.DurationMs)*time.Millisecond)},
 		Role:        chatview.RoleAssistant,
 		Sender:      "Codex",
 		Text:        m.Text,
@@ -31,30 +33,30 @@ func toChatView(m message) chatview.Message {
 	}
 	if m.Role == roleHuman {
 		out.Role = chatview.RoleHuman
-		out.Sender = "あなた"
+		out.Sender = tr(lang, "SENDER_YOU")
 		if m.QuestionReply {
-			out.Sender = "あなた（質問への回答）"
+			out.Sender = tr(lang, "SENDER_YOU_QUESTION_REPLY")
 		}
 	}
 
 	// 前置きは本文の「後ろ」に畳んで置く。
 	// rykv は一覧の行にこのHTMLをそのまま描くので、
 	// 前に出すとどの行も「開いているタブ一覧」で埋まって読めなくなる。
-	if fold, ok := ideContextFold(m.IDEContext); ok {
+	if fold, ok := ideContextFold(m.IDEContext, lang); ok {
 		out.Context = append(out.Context, fold)
 	}
-	if fold, ok := browserContextFold(m.IDEContext); ok {
+	if fold, ok := browserContextFold(m.IDEContext, lang); ok {
 		out.Context = append(out.Context, fold)
 	}
 
 	body, process := splitRunBlocks(m.Items)
-	out.Body = toBlocks(body)
-	out.Process = toBlocks(process)
+	out.Body = toBlocks(body, lang)
+	out.Process = toBlocks(process, lang)
 	return out
 }
 
 // toBlocks は返事のブロック列を chatview のブロックへ写す。サブエージェントの中も同じ写し方で畳む。
-func toBlocks(items []turnItem) []chatview.Block {
+func toBlocks(items []turnItem, lang string) []chatview.Block {
 	blocks := make([]chatview.Block, 0, len(items))
 	for _, item := range items {
 		switch item.Kind {
@@ -71,22 +73,22 @@ func toBlocks(items []turnItem) []chatview.Block {
 		case blockPatch:
 			blocks = append(blocks, chatview.Block{Kind: chatview.KindFiles, Files: toFiles(item.Files)})
 		case blockTools:
-			blocks = append(blocks, chatview.Block{Kind: chatview.KindTools, Tools: toToolCalls(item.Tools)})
+			blocks = append(blocks, chatview.Block{Kind: chatview.KindTools, Tools: toToolCalls(item.Tools, lang)})
 		case blockSpawn:
 			if item.Agent != nil {
-				blocks = append(blocks, chatview.Block{Kind: chatview.KindAgent, Agent: toSubAgent(item.Agent)})
+				blocks = append(blocks, chatview.Block{Kind: chatview.KindAgent, Agent: toSubAgent(item.Agent, lang)})
 			}
 		}
 	}
 	return blocks
 }
 
-func toToolCalls(tools []toolCall) []chatview.ToolCall {
+func toToolCalls(tools []toolCall, lang string) []chatview.ToolCall {
 	out := make([]chatview.ToolCall, 0, len(tools))
 	for _, tc := range tools {
 		call := chatview.ToolCall{Name: tc.Name, Summary: tc.Summary}
 		if tc.Agent != nil {
-			call.Agent = toSubAgent(tc.Agent)
+			call.Agent = toSubAgent(tc.Agent, lang)
 		}
 		out = append(out, call)
 	}
@@ -102,7 +104,7 @@ func toFiles(files []patchFile) []chatview.File {
 }
 
 // toSubAgent はサブエージェントを写す。見出しは「ニックネーム エージェントのパス」。
-func toSubAgent(agent *subAgent) *chatview.SubAgent {
+func toSubAgent(agent *subAgent, lang string) *chatview.SubAgent {
 	label := agent.Nickname
 	if label == "" {
 		label = "Agent"
@@ -110,22 +112,22 @@ func toSubAgent(agent *subAgent) *chatview.SubAgent {
 	if agent.AgentPath != "" {
 		label += " " + agent.AgentPath
 	}
-	return &chatview.SubAgent{Label: label, Prompt: agent.Prompt, Items: toBlocks(agent.Items)}
+	return &chatview.SubAgent{Label: label, Prompt: agent.Prompt, Items: toBlocks(agent.Items, lang)}
 }
 
 // ideContextFold はIDEの前置き（アクティブなファイルと開いているタブ）を折りたたみにする。無ければ偽。
-func ideContextFold(ideCtx *ideContext) (chatview.Block, bool) {
+func ideContextFold(ideCtx *ideContext, lang string) (chatview.Block, bool) {
 	if ideCtx == nil || ideCtx.ActiveFile == "" && len(ideCtx.OpenTabs) == 0 {
 		return chatview.Block{}, false
 	}
-	label := "🖥 IDEのコンテキスト"
+	label := tr(lang, "IDE_CONTEXT")
 	switch {
 	case ideCtx.ActiveFile != "" && len(ideCtx.OpenTabs) != 0:
-		label = fmt.Sprintf("🖥 IDEのコンテキスト (Active: %s / タブ %d件)", ideCtx.ActiveFile, len(ideCtx.OpenTabs))
+		label = tr(lang, "IDE_CONTEXT_ACTIVE_AND_TABS", "active", ideCtx.ActiveFile, "count", len(ideCtx.OpenTabs))
 	case ideCtx.ActiveFile != "":
-		label = "🖥 IDEのコンテキスト (Active: " + ideCtx.ActiveFile + ")"
+		label = tr(lang, "IDE_CONTEXT_ACTIVE", "active", ideCtx.ActiveFile)
 	case len(ideCtx.OpenTabs) != 0:
-		label = fmt.Sprintf("🖥 IDEのコンテキスト (タブ %d件)", len(ideCtx.OpenTabs))
+		label = tr(lang, "IDE_CONTEXT_TABS", "count", len(ideCtx.OpenTabs))
 	}
 	items := make([]string, 0, len(ideCtx.OpenTabs))
 	for _, tab := range ideCtx.OpenTabs {
@@ -139,11 +141,11 @@ func ideContextFold(ideCtx *ideContext) (chatview.Block, bool) {
 }
 
 // browserContextFold はアプリ内ブラウザの前置きを折りたたみにする。無ければ偽。
-func browserContextFold(preamble *ideContext) (chatview.Block, bool) {
+func browserContextFold(preamble *ideContext, lang string) (chatview.Block, bool) {
 	if preamble == nil || preamble.BrowserContext == "" {
 		return chatview.Block{}, false
 	}
-	return chatview.Block{Kind: chatview.KindFold, Summary: "🌐 ブラウザのコンテキスト", Text: preamble.BrowserContext}, true
+	return chatview.Block{Kind: chatview.KindFold, Summary: tr(lang, "BROWSER_CONTEXT"), Text: preamble.BrowserContext}, true
 }
 
 // splitRunBlocks は返事のブロックを「本文」と「作業の経過」に分ける。

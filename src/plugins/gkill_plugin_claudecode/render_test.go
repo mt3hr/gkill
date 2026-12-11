@@ -9,7 +9,7 @@ func TestRenderMessageHTMLEscapesAndFolds(t *testing.T) {
 	messages := loadFixtureMessages(t)
 
 	// 人間の発言
-	humanHTML := renderMessageHTML(messages[1])
+	humanHTML := renderMessageHTML(messages[1], "ja")
 	if !strings.Contains(humanHTML, "最初の質問") {
 		t.Error("人間の発言本文が出力されていない")
 	}
@@ -21,7 +21,7 @@ func TestRenderMessageHTMLEscapesAndFolds(t *testing.T) {
 	}
 
 	// Claude Code の応答
-	assistantHTML := renderMessageHTML(messages[2])
+	assistantHTML := renderMessageHTML(messages[2], "ja")
 	for _, want := range []string{"調べます", "できました"} {
 		if !strings.Contains(assistantHTML, want) {
 			t.Errorf("応答本文に %q が出力されていない", want)
@@ -60,7 +60,7 @@ func TestRenderMessageHTMLEscapesAndFolds(t *testing.T) {
 	// HTMLエスケープの確認
 	escaped := messages[1]
 	escaped.Text = `<script>alert("x")</script>`
-	if strings.Contains(renderMessageHTML(escaped), "<script>alert") {
+	if strings.Contains(renderMessageHTML(escaped, "ja"), "<script>alert") {
 		t.Error("発言本文がエスケープされていない")
 	}
 }

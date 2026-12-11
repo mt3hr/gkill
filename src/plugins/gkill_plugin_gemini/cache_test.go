@@ -241,7 +241,7 @@ func TestGeminiReadsLocalizedAndEnglishLayouts(t *testing.T) {
 				replies: []string{"<p>これは<strong>テスト</strong>です。</p>"},
 			}}, testZipModified)
 
-			if err := c.build(pluginDir, []string{dataDir}); err != nil {
+			if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 				t.Fatalf("build: %v", err)
 			}
 			if got := countMessages(t, c); got != 2 {
@@ -268,7 +268,7 @@ func TestGeminiIgnoresOtherProductsAndGemsPlaceholder(t *testing.T) {
 		replies: []string{"<p>はい</p>"},
 	}})
 
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	for _, text := range textsBySender(t, c, pluginDir, senderUser) {
@@ -296,7 +296,7 @@ func TestGeminiNestedZipAttachmentsDoNotFloodProblems(t *testing.T) {
 	}})
 	writeZip(t, dataDir, testZipName, entries, testZipModified)
 
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	if got := problemMessages(c); len(got) != 0 {
@@ -314,13 +314,13 @@ func TestGeminiHTMLFormatIsReported(t *testing.T) {
 		`<html><body><div class="outer-cell"><a href="https://gemini.google.com/app/` + testConvA + `">詳細</a></div></body></html>`)
 	writeZip(t, dataDir, testZipName, entries, testZipModified)
 
-	err := c.build(pluginDir, []string{dataDir})
+	err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}})
 	if err == nil {
 		t.Fatal("JSON が1つも無いのにエラーを返していない")
 	}
 	found := false
 	for _, message := range problemMessages(c) {
-		if message == htmlFormatMessage {
+		if message == htmlFormatMessage("ja") {
 			found = true
 		}
 	}
@@ -339,7 +339,7 @@ func TestGeminiRecordWithoutPromptAndReplyIsSkipped(t *testing.T) {
 		{conv: testConvA, at: testTimeB, title: jaPromptPrefix + "これは残る", replies: []string{"<p>はい</p>"}},
 	})
 
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	if got := countMessages(t, c); got != 2 {
@@ -361,7 +361,7 @@ func TestGeminiMultipleRepliesAreJoined(t *testing.T) {
 		replies: []string{"<p>ひとつ目</p>", "<p>ふたつ目</p>"},
 	}})
 
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	got := textsBySender(t, c, pluginDir, senderModel)
@@ -383,7 +383,7 @@ func TestGeminiConversationTitleIsOldestPrompt(t *testing.T) {
 		{conv: testConvA, at: testTimeA, title: jaPromptPrefix + "さいしょの発言", replies: []string{"<p>a</p>"}},
 	})
 
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	title := ""
@@ -412,7 +412,7 @@ func TestGeminiSameExchangeAcrossExportsIsSingle(t *testing.T) {
 		replies: []string{"<p>あたらしい返答</p>"},
 	}}, testZipModified)
 
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	if got := countMessages(t, c); got != 2 {
@@ -441,7 +441,7 @@ func TestGeminiRebuildOnSourceChange(t *testing.T) {
 	writeActivityZip(t, dataDir, []testRecord{{
 		conv: testConvA, at: testTimeA, title: jaPromptPrefix + "はじめ", replies: []string{"<p>a</p>"},
 	}})
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	if got := countMessages(t, c); got != 2 {
@@ -452,7 +452,7 @@ func TestGeminiRebuildOnSourceChange(t *testing.T) {
 		{conv: testConvA, at: testTimeA, title: jaPromptPrefix + "はじめ", replies: []string{"<p>a</p>"}},
 		{conv: testConvB, at: testTimeB, title: jaPromptPrefix + "つぎ", replies: []string{"<p>b</p>"}},
 	})
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build 2回目: %v", err)
 	}
 	if got := countMessages(t, c); got != 4 {
@@ -469,13 +469,13 @@ func TestGeminiSameContentDifferentMtimeDoesNotRebuild(t *testing.T) {
 		conv: testConvA, at: testTimeA, title: jaPromptPrefix + "はじめ", replies: []string{"<p>a</p>"},
 	}}
 	writeActivityZipAt(t, dataDir, testZipName, jaActivityDir, jaActivityCSV, records, testZipModified)
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	firstGen := c.getMeta("build_gen")
 
 	writeActivityZipAt(t, dataDir, testZipName, jaActivityDir, jaActivityCSV, records, testZipModified.AddDate(0, 1, 0))
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build 2回目: %v", err)
 	}
 	if got := c.getMeta("build_gen"); got != firstGen {
@@ -503,7 +503,7 @@ func TestGeminiBatchCommitPersistsEarlierBatches(t *testing.T) {
 		return nil
 	}
 
-	if err := c.build(pluginDir, []string{dataDir}); err == nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err == nil {
 		t.Fatal("2バッチ目で失敗させたのにエラーが返っていない")
 	}
 	if got := countMessages(t, c); got != 2 {
@@ -547,7 +547,7 @@ func TestGeminiExtractedFolderIsReported(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
-	if err := c.build(pluginDir, []string{dataDir}); err == nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err == nil {
 		t.Fatal("ZIP が無いのにエラーを返していない")
 	}
 	if got := countMessages(t, c); got != 0 {
@@ -555,7 +555,7 @@ func TestGeminiExtractedFolderIsReported(t *testing.T) {
 	}
 	found := false
 	for _, message := range problemMessages(c) {
-		if message == extractedFolderMessage {
+		if message == extractedFolderMessage("ja") {
 			found = true
 		}
 	}
@@ -571,7 +571,7 @@ func TestGeminiPluginDirDefaultDoesNotWarn(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(pluginDir, "manifest.json"), []byte("{}"), 0o600); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
-	if err := c.build(pluginDir, []string{pluginDir}); err == nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{pluginDir}}); err == nil {
 		t.Fatal("ZIP が無いのにエラーを返していない")
 	}
 	if got := problemMessages(c); len(got) != 0 {
@@ -587,7 +587,7 @@ func TestGeminiGetMsgByIDHitAndMiss(t *testing.T) {
 		conv: testConvA, at: testTimeA, title: jaPromptPrefix + "単体取得テスト",
 		replies: []string{"<p>返答です</p>"},
 	}})
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	msgs, err := c.GetMessages(pluginDir, messageQuery{})
@@ -611,7 +611,7 @@ func TestGeminiSameTimestampRecordsGetDistinctIDs(t *testing.T) {
 		{conv: testConvA, at: testTimeA, title: jaPromptPrefix + "1件目", replies: []string{"<p>返答1</p>"}},
 		{conv: testConvA, at: testTimeA, title: jaPromptPrefix + "2件目", replies: []string{"<p>返答2</p>"}},
 	})
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	if got := countMessages(t, c); got != 4 {
@@ -631,7 +631,7 @@ func TestGeminiReplyIsOrderedAfterPrompt(t *testing.T) {
 		{conv: testConvA, at: testTimeA, title: jaPromptPrefix + "質問1", replies: []string{"<p>返答1</p>"}},
 		{conv: testConvA, at: testTimeA2, title: jaPromptPrefix + "質問2", replies: []string{"<p>返答2</p>"}},
 	})
-	if err := c.build(pluginDir, []string{dataDir}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{dataDir}}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	msgs, err := c.GetMessages(pluginDir, messageQuery{})

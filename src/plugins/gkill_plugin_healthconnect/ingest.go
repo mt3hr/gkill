@@ -32,7 +32,7 @@ type itemRow struct {
 	EndUnix   int64
 	Value     float64
 	Value2    float64
-	// Title はセッションの TimeIs の名前。測定では空（名前は measureDef から付ける）。
+	// Title はセッションの TimeIs の日本語の名前（言語に依らない鍵。i18n.go）。測定では空（名前は measureDef から付ける）。
 	Title       string
 	AppName     string
 	SearchExtra string
@@ -46,7 +46,7 @@ type ingestResult struct {
 	Days           []dayValue
 	Items          []itemRow
 	Offsets        map[int64]int32
-	// Notes は読めなかった列など。設定画面に出す。
+	// Notes は読めなかった列の一覧（"表.列, 表.列"。言語に依らない）。設定画面で訳して出す（localizedNote）。
 	Notes []string
 }
 
@@ -205,7 +205,7 @@ func ingestDB(db *sql.DB) (*ingestResult, error) {
 			addSessionSum(seriesSleepREM, wakeDay, float64(breakdown.REM)/60000, s)
 			addSessionSum(seriesSleepAwake, wakeDay, float64(breakdown.Awake)/60000, s)
 		}
-		result.Items = append(result.Items, sessionItemOf(itemSleep, wakeDay, sleepTimeIsTitle, "睡眠", s, appNames))
+		result.Items = append(result.Items, sessionItemOf(itemSleep, wakeDay, sleepTimeIsTitle, sleepSearchLabel(canonicalLanguage), s, appNames))
 	}
 
 	// 運動（運動時間は0時で分けて日に振る。TimeIs は開始の日）
@@ -218,7 +218,7 @@ func ingestDB(db *sql.DB) (*ingestResult, error) {
 			addSessionSum(seriesExerciseMinutes, day, minutes, s)
 		}
 		result.Items = append(result.Items, sessionItemOf(itemExercise, epochDayOf(s.Start, s.StartOffset),
-			exerciseTimeIsTitle(s.ExerciseType), "運動 "+exerciseTypeName(s.ExerciseType), s, appNames))
+			exerciseTimeIsTitle(s.ExerciseType), exerciseSearchLabel(canonicalLanguage, s.ExerciseType), s, appNames))
 	}
 	for seriesKey, days := range sessionSums {
 		for day, accumulator := range days {

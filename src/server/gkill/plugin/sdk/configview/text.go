@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 // Prose は設定画面の文言を HTML にする。
@@ -101,16 +103,30 @@ func SampleJSON(v any) string {
 // SourceDirsNote は source_dirs の書き方の説明文（Prose 記法）を組む。
 // 取り込み元を source_dirs で指定するプラグインが共通で使い、「マッチしたものをどう扱うか」の1文（matched）と
 // プラグイン固有の補足（extra。既定値や追加キーの説明）だけを差し込む。
-func SourceDirsNote(matched string, extra ...string) string {
+//
+// matched と extra はプラグインが lang で訳してから渡す。
+func SourceDirsNote(lang string, matched string, extra ...string) string {
 	var sb strings.Builder
-	sb.WriteString("`source_dirs` は**配列で複数指定**できます(1つなら文字列でも可)。")
-	sb.WriteString("ワイルドカード `*` `**` `?` `[]` が使えます — ")
-	sb.WriteString(matched)
-	sb.WriteString("。先頭の `~` と環境変数(`$HOME` など)も展開されます")
-	sb.WriteString("(ただしgkillをWindowsサービスで動かしている場合は実行アカウントのホームになるため、絶対パスが確実です)。")
+	sep := SentenceSeparator(lang)
+	sb.WriteString(sdk.T(lang, "CONFIGVIEW_SOURCE_DIRS_NOTE", "matched", matched))
 	for _, s := range extra {
+		if s == "" {
+			continue
+		}
+		sb.WriteString(sep)
 		sb.WriteString(s)
 	}
-	sb.WriteString("変更は次の検索から反映されます(gkillの再起動は不要)。")
+	sb.WriteString(sep)
+	sb.WriteString(sdk.T(lang, "CONFIGVIEW_SOURCE_DIRS_NOTE_RELOAD"))
 	return sb.String()
+}
+
+// SentenceSeparator は文と文をつなぐ区切り。日本語・中国語は詰め、ほかは空白1つ。
+// 訳した文を並べて1段落にするときに使う（訳の末尾に空白を持たせると JSON で見えずに消えやすいため）。
+func SentenceSeparator(lang string) string {
+	switch lang {
+	case "ja", "zh":
+		return ""
+	}
+	return " "
 }

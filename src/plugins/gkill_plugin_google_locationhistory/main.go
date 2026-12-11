@@ -24,6 +24,11 @@ type pluginConfig struct {
 	IncludeFitbitGPS  bool
 	VisitPoints       bool
 	MaxPoints         int
+	// Language は設定画面と走査の警告の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
+	// 位置情報の点には言葉が無いので、キャッシュ（点）は言語に依らない。
+	Language string
+	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
+	ConfiguredLanguage string
 }
 
 func main() {
@@ -51,8 +56,8 @@ func main() {
 // newHandler はハンドラ束を組む。main と、単独モード（BuildCache）や PostConfig を直接呼ぶテストが共有する。
 func newHandler(pluginDir string) sdk.Handler {
 	return sdk.Handler{
-		RepName:       repName,
-		DefaultConfig: defaultConfig(),
+		RepName:          repName,
+		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。バックグラウンドの走査（kickRefresh）は
 		// 起こさず、同期で1周する。
@@ -113,29 +118,29 @@ func newHandler(pluginDir string) sdk.Handler {
 					cfg[configKeyMaxPoints] = parsed
 				}
 			}
+			// 言語の欄。点には言葉が無いのでキャッシュの作り直しは要らない
+			// （走査の警告の文だけは言語つきで保存し、次の走査で新しい言語に書き直される）。
+			// ここで走査を起こさないのは、保存前の config.json（古い指定）で走ってしまい、
+			// 直後の設定画面の kickRefresh が二重起動の防止で無視されるため。
+			if lang, ok := sdk.LanguageFromForm(form); ok {
+				cfg = sdk.ApplyLanguage(cfg, lang)
+			}
 			return cfg, nil
 		},
 	}
 }
 
 // defaultConfig は config.json が無いときに書き出す既定設定。
+//
+// 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
+	return defaultConfigIn(sdk.TemplateLanguage())
+}
+
+// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
-		configKeyComment: "source_dirs に Google Takeout の ZIP を置いたフォルダを書きます。" +
-			"ZIP は展開せずそのまま置いてください(展開したフォルダは読みません)。" +
-			"フォルダを指定すると、その下の *.zip を再帰的に探し、" +
-			"ZIP の中の タイムライン/ や Google Health/ を自動で見つけます。" +
-			"* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。" +
-			"分割された takeout-....-001.zip / -002.zip はそのまま並べて置けます。" +
-			"書き出しが複数あっても、同じ時刻・同じ座標の点は1つにまとめるので二重になりません。" +
-			"accuracy_max_meters より精度の粗い測位は捨てます(既定100m。0以下で無効)。" +
-			"精度が分からない点は残します。" +
-			"sources を空にすると測位の出所で絞りません。" +
-			"include_fitbit_gps はワークアウトのトラックを含めるかどうかです。" +
-			"visit_points は滞在地と移動区間の端点も点として出すかどうかで、" +
-			"既定は false です(生の測位より桁違いに粗いため)。" +
-			"編集は次の取得から反映されます(gkill の再起動は不要)。" +
-			"_ で始まるキーは説明用なので消して構いません。",
+		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"~/Kyou/GoogleTakeout_*",
 			"~/Downloads/takeout-20240310T000000Z-1-001.zip",
@@ -163,13 +168,15 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 
 	patterns := parseSourcePatterns(latest[configKeySourceDirs])
 	return pluginConfig{
-		Patterns:          patterns,
-		Source:            sdk.ExpandSourcePatterns(patterns),
-		AccuracyMaxMeters: parseIntOr(latest[configKeyAccuracyMaxMeters], defaultAccuracyMaxMeters),
-		Sources:           parseStringList(latest[configKeySources]),
-		IncludeFitbitGPS:  parseBoolOr(latest[configKeyIncludeFitbitGPS], true),
-		VisitPoints:       parseBoolOr(latest[configKeyVisitPoints], false),
-		MaxPoints:         parseIntOr(latest[configKeyMaxPoints], defaultMaxPoints),
+		Patterns:           patterns,
+		Source:             sdk.ExpandSourcePatterns(patterns),
+		AccuracyMaxMeters:  parseIntOr(latest[configKeyAccuracyMaxMeters], defaultAccuracyMaxMeters),
+		Sources:            parseStringList(latest[configKeySources]),
+		IncludeFitbitGPS:   parseBoolOr(latest[configKeyIncludeFitbitGPS], true),
+		VisitPoints:        parseBoolOr(latest[configKeyVisitPoints], false),
+		MaxPoints:          parseIntOr(latest[configKeyMaxPoints], defaultMaxPoints),
+		Language:           sdk.LanguageOf(latest),
+		ConfiguredLanguage: sdk.ConfiguredLanguage(latest),
 	}
 }
 

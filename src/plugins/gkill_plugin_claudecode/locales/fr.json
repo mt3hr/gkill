@@ -1,0 +1,20 @@
+{
+    "RECORD_QUESTION_ANSWERS": "Vos réponses : {answers}",
+    "SENDER_YOU": "Vous",
+    "SUBAGENT_LABEL": "{type} « {description} »",
+    "CONFIG_COMMENT": "Indiquez dans source_dirs des chemins de dossiers ou de fichiers. Les jokers * ** ? [], un ~ initial et les variables d'environnement (comme $HOME) sont utilisables. Un dossier est parcouru récursivement à la recherche des journaux de session (.jsonl) ; un fichier indiqué directement est lu tel quel. Laissez vide pour lire ~/.claude/projects. Indiquez dans language la langue d'affichage (ja / en / zh / ko / es / fr / de) ; sans elle, la langue du système est utilisée. Les modifications s'appliquent dès la prochaine recherche (inutile de redémarrer gkill). Les clés commençant par _ ne sont que des explications et peuvent être supprimées.",
+    "CONFIG_TITLE": "Plugin des journaux de discussion Claude Code",
+    "PROGRESS_UNIT_SESSIONS": "sessions",
+    "STAT_TARGET_FILES": "Fichiers ciblés",
+    "STAT_KYOU_COUNT": "Kyou",
+    "STAT_LAST_SCAN": "Dernière analyse",
+    "STAT_CACHE_DB": "Base de cache",
+    "NOTICE_SCAN_ERROR": "Erreur lors de l'analyse :",
+    "FORM_SOURCE_DIRS_LABEL": "Emplacement des journaux de session (un par ligne : un dossier ou un fichier ; jokers autorisés ; pris en compte dès la prochaine recherche après l'enregistrement)",
+    "NOTE_MATCHED": "les dossiers correspondants sont parcourus récursivement et les fichiers correspondants sont lus tels quels",
+    "NOTE_DEFAULT_DIR": "Si la clé est omise ou vide, `{dir}` est utilisé.",
+    "STATUS_LOADED": "**{count} enregistrements** chargés",
+    "STATUS_NOT_LOADED": "Rien n'a encore été chargé.",
+    "STATUS_NOT_LOADED_HINT_SOURCE": "Indiquez dans « Paramètres » ci-dessous le dossier contenant les journaux de session de Claude Code.",
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "L'importation se fait en arrière-plan ; juste après le réglage, il peut y avoir 0 enregistrement."
+}

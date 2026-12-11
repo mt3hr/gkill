@@ -395,8 +395,8 @@ func isSystemPrompt(rec logRecord) bool {
 const askUserQuestionToolName = "AskUserQuestion"
 
 // extractQuestionAnswers は AskUserQuestion の tool_result から「質問: 回答」の1行を組み立てる。
-// 回答が取れなければ空文字列。
-func extractQuestionAnswers(toolUseResult json.RawMessage) string {
+// 回答が取れなければ空文字列。見出し（あなたの回答）は lang で訳す。
+func extractQuestionAnswers(toolUseResult json.RawMessage, lang string) string {
 	if len(toolUseResult) == 0 {
 		return ""
 	}
@@ -413,7 +413,7 @@ func extractQuestionAnswers(toolUseResult json.RawMessage) string {
 	for _, q := range questions {
 		parts = append(parts, oneLine(q)+": "+oneLine(r.Answers[q]))
 	}
-	return "あなたの回答: " + strings.Join(parts, " / ")
+	return tr(lang, "RECORD_QUESTION_ANSWERS", "answers", strings.Join(parts, " / "))
 }
 
 // extractBlocks は message.content をブロック配列として取り出す。
@@ -561,7 +561,8 @@ func (a *itemAppender) addNotice(text string) {
 // 人間の発言が1件、それに続く一連の応答がまとめて1件になる。
 // 応答はツール実行を挟んで何度も分かれるが、次の人間の発言までを1つとして扱う。
 // agentsByToolUseID / agentsByID はサブエージェントの紐付けに使う。
-func buildMessages(records []logRecord, agentsByToolUseID, agentsByID map[string]*subAgent) []message {
+// lang は記録の値（注記の見出し）の言語。ID は元のレコードの UUID のままで、言語に依らない。
+func buildMessages(records []logRecord, agentsByToolUseID, agentsByID map[string]*subAgent, lang string) []message {
 	sessionTitle, project, branch := scanSessionMeta(records)
 	toolUseIDToAgentID := scanAgentIDsFromResults(records)
 	toolNamesByID := map[string]string{} // tool_use.id → ツール名。tool_result がどのツールの結果かを引く
@@ -639,7 +640,7 @@ func buildMessages(records []logRecord, agentsByToolUseID, agentsByID map[string
 			if app != nil && len(rec.ToolUseResult) != 0 {
 				for _, b := range extractBlocks(rec.Message.contentOrEmpty()) {
 					if b.Type == "tool_result" && toolNamesByID[b.ToolUseID] == askUserQuestionToolName {
-						if answers := extractQuestionAnswers(rec.ToolUseResult); answers != "" {
+						if answers := extractQuestionAnswers(rec.ToolUseResult, lang); answers != "" {
 							app.addNotice(answers)
 							touch(rec)
 						}

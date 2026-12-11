@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk/chatview"
@@ -13,13 +12,16 @@ import (
 // 1件は人間のプロンプト1つか Gemini の返答1つの吹き出し。書き出しにはツール実行や思考が無いので
 // 本文だけになり、チップも無い（書き出しにモデル名が入らない）。
 // 添付ファイルがあるときだけ、名前を折りたたみに並べる。
-func renderMessageHTML(convTitle string, msg cachedMessage) string {
-	return chatview.Render(toChatView(convTitle, msg))
+// lang は表示の言語（人間側のラベル・折りたたみの見出し）。製品名の「Gemini」は訳さない。
+func renderMessageHTML(lang, convTitle string, msg cachedMessage) string {
+	return chatview.Render(toChatView(lang, convTitle, msg))
 }
 
 // toChatView は cachedMessage を chatview の共通モデルへ写す。
-func toChatView(convTitle string, msg cachedMessage) chatview.Message {
+func toChatView(lang, convTitle string, msg cachedMessage) chatview.Message {
+	lang = languageOrOS(lang)
 	out := chatview.Message{
+		Lang:        lang,
 		Title:       convTitle,
 		Role:        chatview.RoleAssistant,
 		Sender:      "Gemini",
@@ -28,9 +30,9 @@ func toChatView(convTitle string, msg cachedMessage) chatview.Message {
 	}
 	if msg.Sender == senderUser {
 		out.Role = chatview.RoleHuman
-		out.Sender = "あなた"
+		out.Sender = tr(lang, "RECORD_SENDER_HUMAN")
 	}
-	if block, ok := attachmentsBlock(msg.Attachments); ok {
+	if block, ok := attachmentsBlock(lang, msg.Attachments); ok {
 		out.Context = []chatview.Block{block}
 	}
 	return out
@@ -40,7 +42,7 @@ func toChatView(convTitle string, msg cachedMessage) chatview.Message {
 //
 // プラグインは添付の中身を読まない（音声・画像・ZIP が Takeout の ZIP の中に並ぶ）。
 // 何が付いていたかだけ分かればよいので、名前を並べる。
-func attachmentsBlock(attachments string) (chatview.Block, bool) {
+func attachmentsBlock(lang, attachments string) (chatview.Block, bool) {
 	items := make([]string, 0, 4)
 	for line := range strings.SplitSeq(attachments, "\n") {
 		if line = strings.TrimSpace(line); line != "" {
@@ -52,7 +54,7 @@ func attachmentsBlock(attachments string) (chatview.Block, bool) {
 	}
 	return chatview.Block{
 		Kind:    chatview.KindFold,
-		Summary: fmt.Sprintf("📎 添付・注記 (%d)", len(items)),
+		Summary: tr(lang, "RECORD_ATTACHMENTS_FOLD", "count", len(items)),
 		Items:   items,
 	}, true
 }

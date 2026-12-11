@@ -14,22 +14,26 @@ type pluginConfig struct {
 	Patterns []string
 	// MaxGitDirBytes は1リポジトリの .git の合計サイズの上限（バイト）。
 	MaxGitDirBytes int64
+	// Language は設定画面・本文 HTML・走査の警告の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
+	Language string
+	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
+	ConfiguredLanguage string
 }
 
 // defaultConfig は config.json が無いときに書き出す既定設定。
 //
 // 既定の source_dirs は空。対象の zip は利用者ごとに違い、実パスを書くものなので、
 // 配置スクリプトか設定画面で入れる。
+//
+// 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
+	return defaultConfigIn(sdk.TemplateLanguage())
+}
+
+// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
-		configKeyComment: "source_dirs に、Git リポジトリを固めた zip の実パスか、zip を置いたフォルダを書きます。" +
-			"* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。" +
-			"フォルダを指定すると配下の *.zip を再帰的に走査します。" +
-			"zip は展開せず、中の .git だけを読みます（.git の無い zip は読み飛ばします）。" +
-			"1つの zip に複数のリポジトリが入っていてもかまいません。" +
-			"max_git_dir_mb は1リポジトリの .git の合計サイズの上限(MB)で、超えるものは読みません。" +
-			"編集は次の検索から反映されます(gkillの再起動は不要)。" +
-			"_ で始まるキーは説明用なので消して構いません。",
+		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"$HOME/Kyou/Box_TestPC_20240101/myrepo.zip",
 			"$HOME/Kyou/Box_TestPC_20240102",
@@ -62,7 +66,11 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		current = latest
 	}
 
-	config := pluginConfig{MaxGitDirBytes: defaultMaxGitDirMB << 20}
+	config := pluginConfig{
+		MaxGitDirBytes:     defaultMaxGitDirMB << 20,
+		Language:           sdk.LanguageOf(current),
+		ConfiguredLanguage: sdk.ConfiguredLanguage(current),
+	}
 	if current == nil {
 		return config
 	}

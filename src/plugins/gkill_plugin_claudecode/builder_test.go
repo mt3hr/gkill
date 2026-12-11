@@ -27,8 +27,8 @@ func TestBuildOnceRecordsFailureInCacheMeta(t *testing.T) {
 	sdk.SetLogWriter(&logs)
 	t.Cleanup(func() { sdk.SetLogWriter(nil) })
 
-	buildCacheFn = func(string, expandedSource) error { return errors.New("boom") }
-	if err := buildOnce(pluginDir, expandedSource{}); err == nil || err.Error() != "boom" {
+	buildCacheFn = func(string, pluginConfig) error { return errors.New("boom") }
+	if err := buildOnce(pluginDir, pluginConfig{Language: "ja"}); err == nil || err.Error() != "boom" {
 		t.Fatalf("buildOnce error = %v, want boom", err)
 	}
 	if got := c.getMeta("build_state"); got != "error" {
@@ -42,11 +42,11 @@ func TestBuildOnceRecordsFailureInCacheMeta(t *testing.T) {
 	}
 
 	logs.Reset()
-	buildCacheFn = func(string, expandedSource) error {
+	buildCacheFn = func(string, pluginConfig) error {
 		c.setMeta("build_state", "idle")
 		return nil
 	}
-	if err := buildOnce(pluginDir, expandedSource{}); err != nil {
+	if err := buildOnce(pluginDir, pluginConfig{Language: "ja"}); err != nil {
 		t.Fatalf("buildOnce: %v", err)
 	}
 	if got := c.getMeta("build_state"); got != "idle" {

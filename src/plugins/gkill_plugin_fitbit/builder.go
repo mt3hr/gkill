@@ -112,7 +112,8 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	loc, err := loadLocation(config.Timezone)
 	if err != nil {
 		c.setMeta("build_state", "error")
-		c.setMeta("build_error", fmt.Sprintf("タイムゾーン %q を読めませんでした: %v", config.Timezone, err))
+		// 設定画面に出す文なので設定の言語で書く（次の構築で書き直される）
+		c.setMeta("build_error", fmt.Sprintf("%s: %v", tr(config.Language, "BUILD_ERROR_TIMEZONE", "timezone", strconv.Quote(config.Timezone)), err))
 		return fmt.Errorf("error at load location %s: %w", config.Timezone, err)
 	}
 
@@ -120,7 +121,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	c.setMeta("build_error", "")
 
 	// ZIPは読み終わるまで開いたままにする必要がある。
-	sources, scanErr := openSources(config.Patterns)
+	sources, scanErr := openSources(config.Language, config.Patterns)
 	defer func() { _ = sources.Close() }()
 
 	known, err := c.loadFileCache()

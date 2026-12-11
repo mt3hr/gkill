@@ -171,13 +171,17 @@ func (c *cache) getMeta(key string) string {
 }
 
 // sourceProblemRow は設定画面に出す走査の問題。cache_meta に JSON で置く。
+//
+// Message は走査したときの言語の文（sdk.OpenSources が訳す）。その言語は cache_meta の
+// source_problems_language に並べて置き、設定画面の言語と違えば Message を出さない（renderConfigHTML）。
+// 問題は構築のたびに書き直すので、言語を変えた次の構築で新しい言語の文に揃う。
 type sourceProblemRow struct {
 	Kind    string `json:"kind"`
 	Path    string `json:"path"`
 	Message string `json:"message"`
 }
 
-func (c *cache) storeSourceProblems(problems []sdk.SourceProblem) {
+func (c *cache) storeSourceProblems(lang string, problems []sdk.SourceProblem) {
 	rows := make([]sourceProblemRow, 0, len(problems))
 	for _, problem := range problems {
 		rows = append(rows, sourceProblemRow{Kind: string(problem.Kind), Path: problem.Path, Message: problem.Message})
@@ -187,18 +191,21 @@ func (c *cache) storeSourceProblems(problems []sdk.SourceProblem) {
 		return
 	}
 	c.setMeta("source_problems", string(encoded))
+	c.setMeta("source_problems_language", lang)
 }
 
-func (c *cache) loadSourceProblems() []sourceProblemRow {
+// loadSourceProblems は storeSourceProblems が書いた問題と、その文の言語を読み戻す。
+func (c *cache) loadSourceProblems() ([]sourceProblemRow, string) {
 	rows := []sourceProblemRow{}
+	lang := c.getMeta("source_problems_language")
 	value := c.getMeta("source_problems")
 	if value == "" {
-		return rows
+		return rows, lang
 	}
 	if err := json.Unmarshal([]byte(value), &rows); err != nil {
-		return []sourceProblemRow{}
+		return []sourceProblemRow{}, lang
 	}
-	return rows
+	return rows, lang
 }
 
 // knownRepo は前回の走査で記録したリポジトリ。
@@ -249,9 +256,9 @@ func (c *cache) build(ctx context.Context, pluginDir string, config pluginConfig
 	c.setMeta("build_state", "scanning")
 	c.setMeta("build_error", "")
 
-	source, scanErr := openSources(config.Patterns)
+	source, scanErr := openSources(config.Language, config.Patterns)
 	defer func() { _ = source.Close() }()
-	c.storeSourceProblems(relevantProblems(source.Problems()))
+	c.storeSourceProblems(config.Language, relevantProblems(source.Problems()))
 
 	bundles := groupRepoBundles(source.Entries())
 	known, err := c.loadKnownRepos()

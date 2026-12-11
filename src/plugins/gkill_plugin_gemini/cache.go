@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -346,7 +347,10 @@ var ingestExchangeHook func(timeKey string) error
 // 先行バッチの行は残り、進捗ゼロには戻らない。世代(gen)で古い版を印し、最後にまとめて掃除する。
 //
 // ZIP を展開はしない。中央ディレクトリを読んでアクティビティのエントリだけを伸長ストリームで読む。
-func (c *pluginCache) build(pluginDir string, patterns []string) error {
+//
+// config.Language は設定画面に出す警告（走査の問題・構築のエラー）の言語。どちらも構築のたびに書き直すので、
+// 言語を変えても次の構築で入れ替わる。記録（msg_cache）には訳した値を入れない（ラベルは表示のときに訳す）。
+func (c *pluginCache) build(pluginDir string, config pluginConfig) error {
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
@@ -357,15 +361,16 @@ func (c *pluginCache) build(pluginDir string, patterns []string) error {
 	c.setMeta("build_state", "scanning")
 	c.setMeta("build_error", "")
 
-	sources, scanErr := openSources(patterns)
+	lang := languageOrOS(config.Language)
+	sources, scanErr := openSources(lang, config.Patterns)
 	defer func() { _ = sources.Close() }()
 	if scanErr != nil {
 		// 読めないフォルダがあっても走査は続いている。可観測性のため stderr に残す（stdout はプロトコルチャネル）。
 		sdk.LogWarn("%s: source scan: %v", appName, scanErr)
 	}
 
-	entries, htmlProblems := classifyEntries(sources)
-	problems := relevantProblems(sources.Problems(), pluginDir)
+	entries, htmlProblems := classifyEntries(lang, sources)
+	problems := relevantProblems(lang, sources.Problems(), pluginDir)
 	problems = append(problems, htmlProblems...)
 	// 0件でも書く。前回の問題を消すため。
 	c.storeSourceProblems(problems)
@@ -373,9 +378,7 @@ func (c *pluginCache) build(pluginDir string, patterns []string) error {
 	if len(entries) == 0 {
 		// ソースが見つからない。既存キャッシュは残したままエラーを返す(取得は非致命)。
 		c.setMeta("build_state", "idle")
-		return fmt.Errorf("Gemini アプリのマイアクティビティ（JSON）を含む ZIP が見つかりません。" +
-			"Google Takeout で「マイ アクティビティ」の「Gemini アプリ」を JSON 形式で書き出し、" +
-			"ZIP を解凍せずにデータソースのフォルダへ置いてください")
+		return errors.New(tr(lang, "ERROR_NO_SOURCE"))
 	}
 	c.setMeta("file_count", strconv.Itoa(len(entries)))
 	signature := sourceSignature(entries)
@@ -389,7 +392,7 @@ func (c *pluginCache) build(pluginDir string, patterns []string) error {
 		return nil
 	}
 
-	exchanges, err := loadExchanges(entries, exportRankOf(sources))
+	exchanges, err := loadExchanges(lang, entries, exportRankOf(sources))
 	if err != nil {
 		return err
 	}
@@ -398,8 +401,7 @@ func (c *pluginCache) build(pluginDir string, patterns []string) error {
 
 	if len(exchanges) == 0 {
 		c.setMeta("build_state", "idle")
-		return fmt.Errorf("Gemini アプリのアクティビティが1件も読めませんでした。" +
-			"Takeout の「Gemini」ではなく「マイ アクティビティ」→「Gemini アプリ」を選んで書き出してください")
+		return errors.New(tr(lang, "ERROR_NO_ACTIVITY"))
 	}
 
 	// 新しい世代番号。finalize が成功するまで build_gen メタは書かないので、

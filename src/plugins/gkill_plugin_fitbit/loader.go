@@ -27,8 +27,10 @@ func parseSourcePatterns(value any) []string {
 // （何が入っているか分からないうえ、どの書き出しのものか判別できないため）。
 //
 // 返した *sdk.SourceSet は必ず Close すること。
-func openSources(patterns []string) (*sdk.SourceSet, error) {
-	return sdk.OpenSources(patterns, func(entryName string) bool {
+//
+// lang は走査の警告（SourceProblem.Message）の言語。
+func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
+	return sdk.OpenSources(lang, patterns, func(entryName string) bool {
 		_, ok := metricPrefixOf(pathBase(entryName))
 		return ok
 	})

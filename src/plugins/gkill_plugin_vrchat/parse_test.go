@@ -96,7 +96,7 @@ func TestParseLogWithoutTimestamp(t *testing.T) {
 	if parsed.SessionKey != "" || len(parsed.Events) != 0 {
 		t.Errorf("parsed = %+v, want 空", parsed)
 	}
-	if got := buildRecords(parsed); len(got) != 0 {
+	if got := buildRecords(parsed, "ja"); len(got) != 0 {
 		t.Errorf("buildRecords = %d件, want 0件", len(got))
 	}
 }

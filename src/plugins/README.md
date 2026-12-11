@@ -372,6 +372,7 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 | キー | 説明 |
 |---|---|
 | `source_dirs` | データソースの指定。配列で複数指定できる（1つなら文字列でも可） |
+| `language` | 表示の言語（`ja` / `en` / `zh` / `ko` / `es` / `fr` / `de`）。設定画面・本文・**記録の値（タイトル・説明）**に効く。無い・対応外なら OS の言語、それも7言語の外なら英語。設定画面の選択欄でも変えられる。インストーラーは、無いときだけインストーラーの言語を書く（ADR-0323） |
 | `_` 始まりのキー | 書式の説明用。プラグインは読まないので消してよい |
 
 `source_dirs` の書式:
@@ -467,6 +468,18 @@ SDK 共通のフラグ。通常の起動引数に足すと `sdk.Run` は stdio �
 
 ```bash
 ./gkill_plugin_xxx --gkill-plugin-dir {pluginDir} --gkill-user-id {userID} --gkill-protocol-version 1 --gkill-build-cache
+```
+
+### config.json の雛形だけを置く（`--gkill-init-config`）
+
+SDK 共通のフラグ。`sdk.Run` は stdio ループに入らず、config.json が無ければ既定値で作り（`EnsureConfig`）、stdout に `config_ready` を1行出して終了する。
+`gkill_server setup --plugin_language <言語>`（インストーラー）が、雛形を置かせてから `language` を書き足すのに使う（ADR-0323）。
+`--gkill-language <言語>` を添えると、雛形の説明（`_comment` など）をその言語で書く。プラグインは雛形を `NewDefaultConfig`（フラグを読んだ後に呼ばれる関数。値の `DefaultConfig` では効かない）で渡し、説明を
+`sdk.TemplateLanguage()`（`--gkill-language`、無ければ OS の言語）で書くこと（設定画面は config.json をそのまま見せるので、
+OS の言語で書くと、日本語の Windows に英語で入れたとき英語の画面に日本語の説明が混ざる）。設定画面の見本（`configview.SampleJSON`）も、画面の言語で作った既定設定から出すこと（`defaultConfigIn(lang)`）。
+
+```bash
+./gkill_plugin_xxx --gkill-plugin-dir {pluginDir} --gkill-user-id {userID} --gkill-init-config --gkill-language en
 ```
 
 ### ログ

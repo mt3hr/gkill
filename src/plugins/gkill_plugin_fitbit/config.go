@@ -18,6 +18,12 @@ type pluginConfig struct {
 	// SecondaryDataSources は「時計の行が無い日にだけ使う」データソース名（大小無視）。
 	// 空なら全データソースを合算する（2026-09-20 以前の挙動）。既定は defaultSecondaryDataSources。
 	SecondaryDataSources []string
+
+	// Language は記録の値（表示名・単位）と設定画面の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
+	// 訳はキャッシュに焼き込まず読み出し時に当てるので、変えても取り込み直しは要らない。
+	Language string
+	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
+	ConfiguredLanguage string
 }
 
 // defaultSecondaryDataSources は既定の補助データソース。
@@ -53,27 +59,16 @@ func (c pluginConfig) enabledMetrics() map[string]struct{} {
 }
 
 // defaultConfig は config.json が無いときに書き出す既定設定。
+//
+// 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
+	return defaultConfigIn(sdk.TemplateLanguage())
+}
+
+// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
-		configKeyComment: "source_dirs に Google Takeout の ZIP を置いたフォルダを書きます。" +
-			"ZIP は展開せずそのまま置いてください(展開したフォルダは読みません)。" +
-			"フォルダを指定すると、その下の *.zip を再帰的に探します。ZIP を直接指定しても構いません。" +
-			"* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。" +
-			"1つのフォルダに置いた ZIP は同じ書き出しとして合算するので、" +
-			"分割された takeout-....-001.zip / -002.zip はそのまま並べて置けます。" +
-			"新しい書き出しは別のフォルダに置いてください。" +
-			"日付が重なったときは新しい書き出しの値だけを使います(合算しません)。" +
-			"timezone は「この日はどの日か」を決めるタイムゾーンです(既定 Asia/Tokyo)。" +
-			"変えると集計をやり直します。" +
-			"metrics を空にすると全指標を取り込みます。" +
-			"secondary_data_sources は「時計の行が無い日にだけ使う」データソース名です" +
-			"(CSV の data source 列の値。大小無視)。" +
-			"Takeout の歩数 CSV にはスマホ(Phone Health Connect)と時計(Pixel Watch 2 など)の行が" +
-			"同じ日に並ぶことがあり、両方を足すと歩数が2倍になります。ここに書いたソースは" +
-			"時計の行がある日には使わず、無い日にだけ書いた順で採ります。空にすると全部を合算します。" +
-			"scan_workers は同時に読むファイル数で、0 なら自動。" +
-			"編集は次の検索から反映されます(gkill の再起動は不要)。" +
-			"_ で始まるキーは説明用なので消して構いません。",
+		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"~/Kyou/GoogleTakeout_*",
 			"~/Downloads/takeout-20240310T000000Z-1-001.zip",
@@ -121,7 +116,20 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		Metrics:              parseStringList(latest[configKeyMetrics]),
 		ScanWorkers:          parseInt(latest[configKeyScanWorkers]),
 		SecondaryDataSources: secondary,
+		Language:             sdk.LanguageOf(latest),
+		ConfiguredLanguage:   sdk.ConfiguredLanguage(latest),
 	}
+}
+
+// languageOf は表示の言語だけを読む（config.json を読み直す）。
+//
+// configOf は取り込み元のパターンを展開する（フォルダを見に行く）ので、一覧の行数ぶん呼ばれる
+// GetKyou / GetContentHTML ではこちらを使う。
+func languageOf(pluginDir string, cfg sdk.Config) string {
+	if reloaded, err := sdk.LoadConfig(pluginDir); err == nil && len(reloaded) != 0 {
+		return sdk.LanguageOf(reloaded)
+	}
+	return sdk.LanguageOf(cfg)
 }
 
 // parseStringList は配列でも改行区切りの文字列でも受け取る。

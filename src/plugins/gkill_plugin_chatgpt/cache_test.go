@@ -194,7 +194,7 @@ func TestChatGPTBatchCommitPersistsEarlierBatches(t *testing.T) {
 	}
 	defer func() { ingestConvHook = nil }()
 
-	if err := c.build(pluginDir, patterns); err == nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err == nil {
 		t.Fatal("expected build error from injected failure")
 	}
 
@@ -237,7 +237,7 @@ func TestChatGPTRebuildOnSourceChange(t *testing.T) {
 	writeConversations(t, dir, []testConv{
 		{id: "c1", title: "one", ctime: 1000, msgs: []testMsg{{id: "m1", role: "user", text: "alpha", ctime: 1000}}},
 	})
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 1: %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {
@@ -245,7 +245,7 @@ func TestChatGPTRebuildOnSourceChange(t *testing.T) {
 	}
 
 	// 署名が変わらなければ作り直さない(no-op)。
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 2 (no-op): %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {
@@ -257,7 +257,7 @@ func TestChatGPTRebuildOnSourceChange(t *testing.T) {
 		{id: "c1", title: "one", ctime: 1000, msgs: []testMsg{{id: "m1", role: "user", text: "alpha", ctime: 1000}}},
 		{id: "c2", title: "two", ctime: 2000, msgs: []testMsg{{id: "m2", role: "user", text: "beta gamma delta", ctime: 2000}}},
 	})
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 3: %v", err)
 	}
 	if got := countMessages(t, c); got != 2 {
@@ -268,7 +268,7 @@ func TestChatGPTRebuildOnSourceChange(t *testing.T) {
 	writeConversations(t, dir, []testConv{
 		{id: "c2", title: "two", ctime: 2000, msgs: []testMsg{{id: "m2", role: "user", text: "beta gamma delta", ctime: 2000}}},
 	})
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 4: %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {
@@ -290,7 +290,7 @@ func TestChatGPTSameContentDifferentMtimeDoesNotRebuild(t *testing.T) {
 	}
 
 	writeConversations(t, dir, convs)
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 1: %v", err)
 	}
 	genBefore := c.getMeta("build_gen")
@@ -302,7 +302,7 @@ func TestChatGPTSameContentDifferentMtimeDoesNotRebuild(t *testing.T) {
 		return nil
 	}
 	defer func() { ingestConvHook = nil }()
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build 2: %v", err)
 	}
 	if got := c.getMeta("build_gen"); got != genBefore {
@@ -319,7 +319,7 @@ func TestChatGPTLooseJSONIsNotRead(t *testing.T) {
 	zipPath := writeConversations(t, dir, []testConv{
 		{id: "c1", title: "one", ctime: 1000, msgs: []testMsg{{id: "m1", role: "user", text: "alpha", ctime: 1000}}},
 	})
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build 1: %v", err)
 	}
 	if err := os.Remove(zipPath); err != nil {
@@ -342,7 +342,7 @@ func TestChatGPTLooseJSONIsNotRead(t *testing.T) {
 		{name: "file", patterns: []string{loosePath}, wantPath: loosePath},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := c.build(pluginDir, tc.patterns)
+			err := c.build(pluginDir, jaConfig(tc.patterns))
 			if err == nil || !strings.Contains(err.Error(), "ZIP") {
 				t.Fatalf("want a ZIP-not-found error, got %v", err)
 			}
@@ -376,7 +376,7 @@ func TestChatGPTUnrelatedZipIsIgnored(t *testing.T) {
 	writeZip(t, dir, "projects-000.zip", map[string][]byte{"projects.json": []byte("[]")}, testZipModified)
 	writeZip(t, dir, "other.zip", map[string][]byte{"notes/readme.txt": []byte("hello")}, testZipModified)
 
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {
@@ -400,7 +400,7 @@ func TestChatGPTOldFormatZipIsRead(t *testing.T) {
 		}),
 	}, testZipModified)
 
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	if !messageIDs(t, c, pluginDir)["m1"] {
@@ -430,7 +430,7 @@ func TestChatGPTNumberedPreferredWithinArchive(t *testing.T) {
 		}),
 	}, testZipModified)
 
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	ids := messageIDs(t, c, pluginDir)
@@ -466,7 +466,7 @@ func TestChatGPTNewestUpdateTimeWinsAcrossZips(t *testing.T) {
 		}),
 	}, testZipModified)
 
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	ids := messageIDs(t, c, pluginDir)
@@ -499,7 +499,7 @@ func TestChatGPTModelSlugIsCached(t *testing.T) {
 			{id: "a2", role: "assistant", text: "モデル無しの返事", ctime: 1002},
 		}},
 	})
-	if err := c.build(pluginDir, []string{dir}); err != nil {
+	if err := c.build(pluginDir, jaConfig([]string{dir})); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	for id, want := range map[string]string{"u1": "", "a1": "test-model-slug", "a2": "conv-default-model"} {
@@ -531,7 +531,7 @@ func TestChatGPTPluginDirDefaultDoesNotWarn(t *testing.T) {
 	}
 	patterns := parseSourcePatterns(nil, pluginDir)
 
-	if err := c.build(pluginDir, patterns); err == nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err == nil {
 		t.Fatal("no zip yet: want an error")
 	}
 	if problems := c.loadSourceProblems(); len(problems) != 0 {
@@ -541,7 +541,7 @@ func TestChatGPTPluginDirDefaultDoesNotWarn(t *testing.T) {
 	writeConversations(t, pluginDir, []testConv{
 		{id: "c1", title: "one", ctime: 1000, msgs: []testMsg{{id: "m1", role: "user", text: "alpha", ctime: 1000}}},
 	})
-	if err := c.build(pluginDir, patterns); err != nil {
+	if err := c.build(pluginDir, jaConfig(patterns)); err != nil {
 		t.Fatalf("build with zip in plugin dir: %v", err)
 	}
 	if got := countMessages(t, c); got != 1 {

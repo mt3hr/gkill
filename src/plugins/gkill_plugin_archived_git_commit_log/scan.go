@@ -145,8 +145,9 @@ func fingerprintOf(entries []sdk.SourceEntry) string {
 }
 
 // openSources は設定の指定から zip を開き、.git 配下のエントリだけを列挙する。
-func openSources(patterns []string) (*sdk.SourceSet, error) {
-	return sdk.OpenSources(patterns, acceptGitEntry)
+// lang は走査の警告（SourceProblem.Message）の言語。
+func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
+	return sdk.OpenSources(lang, patterns, acceptGitEntry)
 }
 
 // relevantProblems は設定画面に出す問題だけを残す。

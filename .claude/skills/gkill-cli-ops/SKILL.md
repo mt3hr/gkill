@@ -46,6 +46,10 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 - **`plugin install|uninstall|list <user> ...` は exe と manifest.json だけを写し、`config.json`（利用者のプラグイン設定はここにしか無い）を残す。**
   - フォルダごと置き換えると、読み込み元の指定が黙って消える
   - `setup --components` は Inno の選択の並び（`main,plugins\<名前>`）から名前を拾う。Inno がコンポーネント名を小文字で返すので、同梱プラグインの名前は小文字に限る（ビルドが止める）
+- **`setup --plugin_language <言語>` は、置いた同梱プラグインの config.json に `language` が無いときだけ書く**（`main/common/setup_plugin_language.go`。インストーラーは `ActiveLanguage` を渡す。ADR-0323）。
+  - 再インストール・修復で、利用者が設定画面で選んだ言語（空文字＝OS に合わせる、も含む）を戻さない
+  - config.json が無ければ、先にプラグインを `--gkill-init-config` で単独起動して雛形を作らせる（stdout の全文が `config_ready` のときだけ成功）。language だけの config.json を先に書くと、説明と既定値の入った雛形が二度と作られない
+  - 書けなくても setup は止めない（そのプラグインは OS の言語で出るだけ）。理由は出力に出す
 - **`autostart` はログオン時タスクを `schtasks /Create /XML`（UTF-16）で登録する。** 中身は、その利用者の対話トークン・最小権限、実行時間の上限なし（既定の72時間で止められない）、電池の条件なし。
   - 既定と違う `--gkill_home_dir` / `--address` だけをタスクの引数へ写す（試験用のホームとポートが、タスクから起動したサーバにも届くように）
   - `stop` は `/End` のあと、待ち受けが閉じるまで待つ。新規のホームでは server_config.db を開かない（開くと作ってしまう）
@@ -110,4 +114,5 @@ Windowsでの世代回転、無効化時の非回転を固定する。
 - [ADR-0213 変換するのは再生できないものだけ](../../../documents/adr/0213-transcode-only-what-the-browser-cannot-play.md)
 - [ADR-0307 IDFだけ要る経路ではプラグインを探索しない](../../../documents/adr/0307-skip-plugin-discovery-when-only-idf-is-needed.md)
 - [ADR-1004 Windows インストーラーは Inno Setup の画面だけを持ち、処理はサブコマンドに置く](../../../documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md)
+- [ADR-0323 プラグインは config.json の language で7言語に訳し、記録の値も訳す](../../../documents/adr/0323-plugins-translate-by-config-language.md)
 - [ADR-1005 AI アプリへの MCP 登録は ai_clients が行い、gkill が書いたままの項だけを外す](../../../documents/adr/1005-installer-registers-gkill-to-ai-clients.md)

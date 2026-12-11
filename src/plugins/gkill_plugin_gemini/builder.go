@@ -34,9 +34,9 @@ type builder struct {
 var globalBuilder = &builder{kick: make(chan struct{}, 1)}
 
 // EnsureStarted はビルダを起動する。何度呼んでも1本しか起きない。
-func (b *builder) EnsureStarted(pluginDir string, patternsOf func() []string) {
+func (b *builder) EnsureStarted(pluginDir string, configOf func() pluginConfig) {
 	b.startOnce.Do(func() {
-		go b.loop(pluginDir, patternsOf)
+		go b.loop(pluginDir, configOf)
 	})
 }
 
@@ -48,19 +48,19 @@ func (b *builder) Kick() {
 	}
 }
 
-func (b *builder) loop(pluginDir string, patternsOf func() []string) {
+func (b *builder) loop(pluginDir string, configOf func() pluginConfig) {
 	ticker := time.NewTicker(builderIdleInterval)
 	defer ticker.Stop()
 
 	// 起動直後に1回走らせる
-	b.runOnce(pluginDir, patternsOf())
+	b.runOnce(pluginDir, configOf())
 
 	for {
 		select {
 		case <-b.kick:
 		case <-ticker.C:
 		}
-		b.runOnce(pluginDir, patternsOf())
+		b.runOnce(pluginDir, configOf())
 	}
 }
 
@@ -68,19 +68,19 @@ func (b *builder) loop(pluginDir string, patternsOf func() []string) {
 //
 // os.Stdout には絶対に書かない。あれはプロトコルのチャネルで、
 // 1行でも混ざるとJSONストリームが壊れる。ログは sdk.LogXxx（stderr + $GKILL_HOME/logs の gkill_log）に出す。
-func (b *builder) runOnce(pluginDir string, patterns []string) {
-	_ = buildOnce(pluginDir, patterns)
+func (b *builder) runOnce(pluginDir string, config pluginConfig) {
+	_ = buildOnce(pluginDir, config)
 }
 
 // buildCacheFn は buildOnce が呼ぶ本体。テストが差し替えて失敗経路（cache_meta への記録と ERROR 行）を見る。
-var buildCacheFn = func(pluginDir string, patterns []string) error { return globalCache.build(pluginDir, patterns) }
+var buildCacheFn = func(pluginDir string, config pluginConfig) error { return globalCache.build(pluginDir, config) }
 
 // buildOnce は走査→取り込み→掃除を1周し、失敗を cache_meta に残してから返す。
 // 常駐ビルダ（runOnce）と単独モード（Handler.BuildCache。gkill_server generate_plugin_cache）の
 // 両方がここを通るので、どちらで失敗しても設定画面の build_state は同じ見え方になる。
-func buildOnce(pluginDir string, patterns []string) error {
+func buildOnce(pluginDir string, config pluginConfig) error {
 	started := time.Now()
-	if err := buildCacheFn(pluginDir, patterns); err != nil {
+	if err := buildCacheFn(pluginDir, config); err != nil {
 		globalCache.setMeta("build_state", "error")
 		globalCache.setMeta("build_error", err.Error())
 		sdk.LogError("%s: build error: %v", appName, err)
@@ -93,7 +93,7 @@ func buildOnce(pluginDir string, patterns []string) error {
 
 // startBuilder はハンドラの先頭から呼ぶ。起動していなければ起こし、
 // 起動済みなら作り直しを促すだけで、待たずに戻る。
-func startBuilder(pluginDir string, patternsOf func() []string) {
-	globalBuilder.EnsureStarted(pluginDir, patternsOf)
+func startBuilder(pluginDir string, configOf func() pluginConfig) {
+	globalBuilder.EnsureStarted(pluginDir, configOf)
 	globalBuilder.Kick()
 }

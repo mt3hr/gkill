@@ -1,0 +1,20 @@
+{
+    "RECORD_QUESTION_ANSWERS": "あなたの回答: {answers}",
+    "SENDER_YOU": "あなた",
+    "SUBAGENT_LABEL": "{type}「{description}」",
+    "CONFIG_COMMENT": "source_dirs にフォルダかファイルのパスを書きます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。フォルダを指定すると再帰的に走査してセッションログ(.jsonl)を探し、ファイルを直接指定するとその中身をそのまま読みます。空にすると ~/.claude/projects を見ます。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
+    "CONFIG_TITLE": "Claude Code チャットログプラグイン",
+    "PROGRESS_UNIT_SESSIONS": "セッション",
+    "STAT_TARGET_FILES": "対象ファイル数",
+    "STAT_KYOU_COUNT": "Kyou数",
+    "STAT_LAST_SCAN": "最終スキャン",
+    "STAT_CACHE_DB": "キャッシュDB",
+    "NOTICE_SCAN_ERROR": "スキャン時のエラー:",
+    "FORM_SOURCE_DIRS_LABEL": "セッションログの置き場所（1行に1つ。フォルダかファイル。ワイルドカードも可。保存すると次の検索から反映されます）",
+    "NOTE_MATCHED": "マッチしたフォルダは再帰的に走査し、マッチしたファイルはそのまま対象にします",
+    "NOTE_DEFAULT_DIR": "キーごと省略するか空にすると `{dir}` を使います。",
+    "STATUS_LOADED": "**{count} 件**を読み込んでいます",
+    "STATUS_NOT_LOADED": "まだ読み込まれていません。",
+    "STATUS_NOT_LOADED_HINT_SOURCE": "Claude Code のセッションログが入ったフォルダを、下の「設定」で指定してください。",
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "取り込みはバックグラウンドで進むので、指定した直後は0件のことがあります。"
+}

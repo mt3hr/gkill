@@ -32,6 +32,10 @@
 | `src/plugins/gkill_plugin_{antigravity,chatgpt,claudeai,claudecode,codex,fitbit,archived_git_commit_log,gemini,vrchat}/find_kyous_test.go` | FindKyous のワード判定。SDK の `Query.MatchText`（gkill 本体と同じ規則）で肯定語・除外語・AND/OR・ID 前方一致（7文字以上の語で。しきい値の境界そのものは下の `match_words_test.go` が守る）が効くこと、chatgpt / claudeai は会話タイトル、codex はスレッド名、archived_git_commit_log はリポジトリ名と author 名にも当たること、vrchat は同じ部屋にいた人の記録もワールド名で当たること、fitbit は数値でも当たり空文字の語で全件が消えないこと、LIMIT が絞った後に掛かること。gkill 本体はプラグインが返した Kyou のワードを再判定しないので、ここが唯一の判定 |
 | `src/plugins/gkill_plugin_{chatgpt,claudeai,claudecode,gemini}/find_kyous_sql_test.go` | FindKyous が期間と ID を SQL に渡し、語が無ければ本文を読まないこと（`messageQuery`。ADR-0117）。以前の経路（全件を本文込みで読んで `kyousOfMessages` で絞る）を基準に、期間（秒未満の境界・関連時刻 0・1970年より前の終了）・ID（nil / `[]` / 一部 / `maxSQLIDs` 超）・語（肯定語・除外語・AND・会話タイトル・gemini は添付名）の組み合わせで結果が一致すること。読む量が本当に減っていること（語が無ければ本文を読まない、除外語だけなら読む、期間と ID が SQL で効く、`[]` なら読まない） |
 | `src/plugins/gkill_plugin_{chatgpt,claudeai,claudecode,gemini}/find_kyous_ids_test.go`・`gkill_plugin_{antigravity,codex,fitbit,archived_git_commit_log}/query_ids_test.go` | gkill の検索条件の全体（`find_query`）の IDs で読む量を減らすこと。IDs が nil なら今までどおり全件、指定ならその記録だけ、`[]` なら0件。archived_git_commit_log は Reps（リポジトリ名）でも同じ。gkill 本体も ID で絞り直すので結果は変わらず、読む量だけが減る（ADR-0318） |
+| `src/plugins/gkill_plugin_*/i18n_test.go`（同梱11本） | 多言語（ADR-0323）。どれも `TestCatalogIsComplete`（`sdk.CheckCatalog` で7言語のキーの集合・空値・差し込みが揃う）と `TestUsedKeysExist`（コードが使う訳のキーが全部ある。無いと画面や記録にキーそのものが出る）を持つ。`TestMain`（新しく足したものは `main_test.go`、既存のものは `TestMain` に1行）で OS の言語を日本語に固定し、CI の `LANG=C.UTF-8` で既定の出力が英語に変わらないようにする |
+| `src/plugins/gkill_plugin_{vrchat,antigravity,claudecode,codex}/i18n_test.go` | 訳を取り込み時にキャッシュへ焼き込む4本。ja から en に変えた次の構築で記録の値（と search_text）が英語で作り直され、Kyou の ID は変わらず、`cache_meta` の `language` が en になる（`TestLanguageChangeRebuilds*`）。language を記録していない古いキャッシュは日本語とみなし、日本語のままなら読み直さない（`TestLegacyCacheIsNotRebuiltForJapanese`。antigravity は同じ言語の再構築で読み直さないこと）。antigravity は注記の見出しがどの言語でも種別ごとに違うこと（重複判定で畳まれない）、codex は複数回答の区切りと選択肢の印が言語に従うこと（日本語は「、」「・」のまま） |
+| `src/plugins/gkill_plugin_{chatgpt,claudeai,gemini,archived_git_commit_log,google_locationhistory}/i18n_test.go` | 表示のときに訳す5本。言語を変えても Kyou の ID・キャッシュ（`build_gen`）・データ（本文・会話タイトル・コミットメッセージ・GPSLog）は変わらず、送り手のラベル（あなた → You）や本文 HTML の見出しだけが変わる。設定画面が言語に従い言語の選択欄があること、走査の問題・構築のエラーの文が次の構築で新しい言語に替わること。archived_git_commit_log と google_locationhistory は、画面と別の言語で保存された走査の警告は文を出さずパスだけを出すこと、PostConfig が `language` を保存し空で消すこと、既定の config.json の説明が OS の言語で `language` キーを持たないこと |
+| `src/plugins/gkill_plugin_{fitbit,healthconnect}/i18n_test.go` | 指標・系列の名前を読み出し時に訳す2本（キャッシュは作り直さない）。en にすると KC・TimeIs のタイトルと単位が英語になり、Kyou の ID・タグ・値は変わらない。日本語の名前（Dnote の集計キー）は1文字も変わらない（healthconnect は `TestJapaneseNamesUnchanged` が写しで見張る）。ワード検索はその言語の名前で当たり、指標キーはどの言語でも当たる。healthconnect はどの言語でも名前がヘルスコネクトの接尾辞で終わり言語の中で重ならないこと、キャッシュの日本語の名前から全言語へ訳せること（知らない運動の種類も）、列が無い注記とエラーが表示の言語で出ること。fitbit は英語の本文・設定画面にかなが残らないこと |
 | `src/plugins/gkill_plugin_vrchat/end_timeis_test.go` | IncludeEndTimeIs のときだけ TimeIs の行から終了の Kyou（`timeis_end`、時刻は終了時刻、ID・型別データ・タグ・版は開始と同じ）も返すこと、開始は開始時刻・終了は終了時刻で期間を判定すること、LIMIT が両方を合わせて新しい順に効くこと、キャッシュの SQL が終了時刻だけ期間に入る TimeIs も拾い IDs で絞れること、同じ部屋の人のタグが `VRChat_room` であること（ADR-0318） |
 | `src/server/gkill/plugin/sdk/match_words_test.go` | `sdk.Query.MatchText` / `Matcher` の判定規則（ID の前方一致を見るのは7文字以上の語だけ。7文字未満は ID を見ず、7文字ちょうど・かな7文字は rune 数で数える）と、元の Query を書き換えないこと |
 | `src/server/gkill/plugin/sdk/cache_path_test.go` | キャッシュDBの置き場所の解決（`sdk.CacheDBPath`）。`GKILL_HOME` あり／なし（pluginDirから推定）／想定外の構成（プラグインフォルダにフォールバック）／pluginDirが空、の4パターンとパス要素の検証。6プラグインが1文字違わず同じものを持っていたのでSDKへ移した |
@@ -84,7 +88,8 @@ SDK 自体のテストは `src/server/gkill/plugin/sdk/` にあり、`src/server
 - `plugin_log_test.go`（8テスト）— `Run()` が開く `$GKILL_HOME/logs/gkill_plugin_<name>*.log`。`sdk.LogWarn` / `LogError` は
   stderr の接頭辞行（`last_error` 向け）とファイルの両方へ、`LogInfo` / `LogDebug` はファイルだけへ、`closeLogging` は何度呼んでも安全。
   home が分からなければ stderr だけで続行し、stdout には1バイトも書かない（ADR-0313）。
-- `build_cache_test.go`（5テスト）— `--gkill-build-cache` の単独モード。結果行 `built` / `no_cache` 以外を stdout に書かないこと、
+- `i18n_test.go`（7テスト）— 多言語の土台（ADR-0323）。言語コードの正規化、OS の言語の判定、config の `language`、訳の欠けの検査。
+- `build_cache_test.go`（8テスト）— `--gkill-build-cache` / `--gkill-init-config` の単独モード。結果行 `built` / `no_cache` 以外を stdout に書かないこと、
   失敗は stderr だけに出して結果行を出さないこと、同梱プラグインが全部 `Handler.BuildCache` を配線していることのソース走査。
 - `source_test.go`（18テスト）— ZIP の走査 `OpenSources`（フォルダ・ZIP 直指定・glob、分割 ZIP の束ね、世代の判定、
   展開済みフォルダ・入れ子 ZIP・壊れた ZIP の問題報告、CRC32 / Size の取り出し）。
@@ -101,7 +106,7 @@ SDK 自体のテストは `src/server/gkill/plugin/sdk/` にあり、`src/server
   チップの空白区切り・重複除去、Body → 作業の経過の順と要約行、各ブロックの markup、4MiB の打ち切り、見つからないページ、
   `FormatDuration` / `SummaryLine`、コードフェンスとインラインコードだけを描く `RenderText`（それ以外は `html.EscapeString` と一致）。
   ここでの回帰は6本の表示に同時に出る（ADR-0315）。
-- `configview/configview_test.go`（12テスト）・`configview/form_test.go`（5テスト）・`configview/text_test.go`（7テスト）— 同梱11本の設定画面 HTML を描く `configview`（ADR-0316）。head の契約と CSS 変数の定義、postMessage のキー集合、全欄のエスケープ、進捗バー、フォームと保存スクリプト、Prose 記法。
+- `configview/configview_test.go`（12テスト）・`configview/form_test.go`（6テスト）・`configview/text_test.go`（7テスト）— 同梱11本の設定画面 HTML を描く `configview`（ADR-0316）。head の契約と CSS 変数の定義、postMessage のキー集合、全欄のエスケープ、進捗バー、フォームと保存スクリプト、Prose 記法。
 
 ## 新しいプラグインのテスト方針
 

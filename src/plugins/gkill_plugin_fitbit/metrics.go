@@ -23,12 +23,15 @@ const (
 // 定義が複数あってよい。取り込みは接頭辞ごとに1回しかファイルを読まない。
 //
 // Key は KyouID の材料なので絶対に変えないこと。変えると同じ日のKyouが
-// 別IDで二重に出る。Title は推移グラフのグループキーになるので、これも実質変えられない。
-// どちらかを変えるときは registryVersion を上げてキャッシュを作り直させること。
+// 別IDで二重に出る。表示名（locales の METRIC_<KEY>。title(lang)）は推移グラフのグループキー
+// （Dnote の集計キー）になるので、ja.json の値も実質変えられない。
+// Key を変えるときは registryVersion を上げてキャッシュを作り直させること。
+//
+// 表示名と単位は言語に依るので、キャッシュには焼き込まず読み出し時に訳す（localize）。
+// 言語を変えても取り込み直しは要らない。
 type metricDef struct {
-	Key   string // 内部キー。KyouIDの材料。変更禁止
-	Title string // 表示名（日本語）。推移グラフのグループキー
-	Unit  string // 表示専用の単位。数値には含めない
+	Key  string // 内部キー。KyouIDの材料。変更禁止
+	Unit string // 表示専用の単位の訳のキー（unitXxx）。空なら単位なし。数値には含めない
 
 	FilePrefix string // "steps" → steps.csv / steps_2024-04-01.csv だけに一致
 	Daily      bool   // true: 1行=1日。timestampの先頭10文字をそのまま日付に使う
@@ -44,8 +47,49 @@ type metricDef struct {
 	Round int     // 数値にするときの小数桁
 }
 
+// 単位の訳のキー（locales/<言語>.json）。
+const (
+	unitSteps            = "UNIT_STEPS"
+	unitMeters           = "UNIT_METERS"
+	unitKcal             = "UNIT_KCAL"
+	unitFloors           = "UNIT_FLOORS"
+	unitBpm              = "UNIT_BPM"
+	unitCelsius          = "UNIT_CELSIUS"
+	unitPercent          = "UNIT_PERCENT"
+	unitMinutes          = "UNIT_MINUTES"
+	unitKg               = "UNIT_KG"
+	unitCm               = "UNIT_CM"
+	unitMs               = "UNIT_MS"
+	unitBreathsPerMinute = "UNIT_BREATHS_PER_MINUTE"
+)
+
+// titleKey は表示名の訳のキー（"steps_daily" → "METRIC_STEPS_DAILY"）。
+func (d metricDef) titleKey() string {
+	return "METRIC_" + strings.ToUpper(d.Key)
+}
+
+// title は lang での表示名。KC のタイトル（Dnote の集計キー）と照合テキストに使う。
+func (d metricDef) title(lang string) string {
+	return tr(lang, d.titleKey())
+}
+
+// tag は指標のタグ名。タグは訳さない（rykv のタグ絞り込みや add_tag のルールが名前で指しているので、
+// 言語を変えるとタグが付け替わって絞り込みが外れる）。言語に依らず日本語の表示名を使う
+// （多言語対応の前から付いていた名前のまま）。
+func (d metricDef) tag() string {
+	return tr("ja", d.titleKey())
+}
+
+// unit は lang での単位。単位なしなら空。
+func (d metricDef) unit(lang string) string {
+	if d.Unit == "" {
+		return ""
+	}
+	return tr(lang, d.Unit)
+}
+
 // registryVersion はレジストリの世代。
-// Key / Title / Agg / Scale / Daily を変えたら上げる。
+// Key / Agg / Scale / Daily を変えたら上げる。
 // キャッシュはこの値が変わると作り直される（値の意味が変わるため）。
 const registryVersion = "1"
 
@@ -55,75 +99,75 @@ const registryVersion = "1"
 // 別のフォルダ（睡眠スコアなど）に対応したくなったら、ここに1行足すだけでよい。
 var metricRegistry = []metricDef{
 	// ---- サンプル系: 日内で集計する ----
-	{Key: "steps_daily", Title: "歩数(日計)", Unit: "歩",
+	{Key: "steps_daily", Unit: unitSteps,
 		FilePrefix: "steps", TimeCol: "timestamp", ValueCol: "steps", Agg: aggSum, Round: 0},
-	{Key: "distance_daily", Title: "距離(日計)", Unit: "m",
+	{Key: "distance_daily", Unit: unitMeters,
 		FilePrefix: "distance", TimeCol: "timestamp", ValueCol: "distance", Agg: aggSum, Round: 1},
-	{Key: "calories_daily", Title: "消費カロリー(日計)", Unit: "kcal",
+	{Key: "calories_daily", Unit: unitKcal,
 		FilePrefix: "calories", TimeCol: "timestamp", ValueCol: "calories", Agg: aggSum, Round: 1},
-	{Key: "active_energy_daily", Title: "活動カロリー(日計)", Unit: "kcal",
+	{Key: "active_energy_daily", Unit: unitKcal,
 		FilePrefix: "active_energy_burned", TimeCol: "timestamp", ValueCol: "kilocalories", Agg: aggSum, Round: 1},
-	{Key: "floors_daily", Title: "上った階数", Unit: "階",
+	{Key: "floors_daily", Unit: unitFloors,
 		FilePrefix: "floors", TimeCol: "timestamp", ValueCol: "floors", Agg: aggSum, Round: 0},
 	// altitude の gain はミリメートル単位（readme に明記）なのでメートルに直す
-	{Key: "altitude_gain_daily", Title: "上昇高度", Unit: "m",
+	{Key: "altitude_gain_daily", Unit: unitMeters,
 		FilePrefix: "altitude", TimeCol: "timestamp", ValueCol: "gain", Agg: aggSum, Scale: 0.001, Round: 1},
 
 	// 心拍は同じファイルから3系列。ファイルを読むのは1回だけ
-	{Key: "heart_rate_avg", Title: "心拍数(日平均)", Unit: "bpm",
+	{Key: "heart_rate_avg", Unit: unitBpm,
 		FilePrefix: "heart_rate", TimeCol: "timestamp", ValueCol: "beatsperminute", Agg: aggMean, Round: 1},
-	{Key: "heart_rate_max", Title: "心拍数(最大)", Unit: "bpm",
+	{Key: "heart_rate_max", Unit: unitBpm,
 		FilePrefix: "heart_rate", TimeCol: "timestamp", ValueCol: "beatsperminute", Agg: aggMax, Round: 0},
-	{Key: "heart_rate_min", Title: "心拍数(最小)", Unit: "bpm",
+	{Key: "heart_rate_min", Unit: unitBpm,
 		FilePrefix: "heart_rate", TimeCol: "timestamp", ValueCol: "beatsperminute", Agg: aggMin, Round: 0},
 
-	{Key: "body_temperature_avg", Title: "皮膚温(日平均)", Unit: "℃",
+	{Key: "body_temperature_avg", Unit: unitCelsius,
 		FilePrefix: "body_temperature", TimeCol: "timestamp", ValueCol: "temperaturecelsius", Agg: aggMean, Round: 2},
-	{Key: "spo2_avg", Title: "血中酸素(日平均)", Unit: "%",
+	{Key: "spo2_avg", Unit: unitPercent,
 		FilePrefix: "oxygen_saturation", TimeCol: "timestamp", ValueCol: "oxygensaturationpercentage", Agg: aggMean, Round: 1},
 
-	{Key: "active_minutes_light", Title: "活動時間(軽度)", Unit: "分",
+	{Key: "active_minutes_light", Unit: unitMinutes,
 		FilePrefix: "active_minutes", TimeCol: "timestamp", ValueCol: "light", Agg: aggSum, Round: 0},
-	{Key: "active_minutes_moderate", Title: "活動時間(中程度)", Unit: "分",
+	{Key: "active_minutes_moderate", Unit: unitMinutes,
 		FilePrefix: "active_minutes", TimeCol: "timestamp", ValueCol: "moderate", Agg: aggSum, Round: 0},
-	{Key: "active_minutes_very", Title: "活動時間(高強度)", Unit: "分",
+	{Key: "active_minutes_very", Unit: unitMinutes,
 		FilePrefix: "active_minutes", TimeCol: "timestamp", ValueCol: "very", Agg: aggSum, Round: 0},
 
-	{Key: "azm_total", Title: "アクティブゾーン時間", Unit: "分",
+	{Key: "azm_total", Unit: unitMinutes,
 		FilePrefix: "active_zone_minutes", TimeCol: "timestamp", ValueCol: "totalminutes", Agg: aggSum, Round: 0},
-	{Key: "azm_fat_burn", Title: "アクティブゾーン時間(脂肪燃焼)", Unit: "分",
+	{Key: "azm_fat_burn", Unit: unitMinutes,
 		FilePrefix: "active_zone_minutes", TimeCol: "timestamp", ValueCol: "totalminutes",
 		MatchCol: "heartratezone", MatchValue: "FAT_BURN", Agg: aggSum, Round: 0},
-	{Key: "azm_cardio", Title: "アクティブゾーン時間(有酸素)", Unit: "分",
+	{Key: "azm_cardio", Unit: unitMinutes,
 		FilePrefix: "active_zone_minutes", TimeCol: "timestamp", ValueCol: "totalminutes",
 		MatchCol: "heartratezone", MatchValue: "CARDIO", Agg: aggSum, Round: 0},
-	{Key: "azm_peak", Title: "アクティブゾーン時間(ピーク)", Unit: "分",
+	{Key: "azm_peak", Unit: unitMinutes,
 		FilePrefix: "active_zone_minutes", TimeCol: "timestamp", ValueCol: "totalminutes",
 		MatchCol: "heartratezone", MatchValue: "PEAK", Agg: aggSum, Round: 0},
 
-	{Key: "cardio_load_total", Title: "心肺負荷",
+	{Key: "cardio_load_total",
 		FilePrefix: "cardio_load", TimeCol: "timestamp", ValueCol: "total", Agg: aggSum, Round: 1},
 
 	// カテゴリ列は「そのレベルだった行数 = 分数」として数える。
 	// activity_level は1行1分なので、件数がそのまま分になる。
-	{Key: "activity_level_sedentary", Title: "座位時間", Unit: "分",
+	{Key: "activity_level_sedentary", Unit: unitMinutes,
 		FilePrefix: "activity_level", TimeCol: "timestamp",
 		MatchCol: "level", MatchValue: "SEDENTARY", Agg: aggCount, Round: 0},
-	{Key: "activity_level_lightly", Title: "低活動時間", Unit: "分",
+	{Key: "activity_level_lightly", Unit: unitMinutes,
 		FilePrefix: "activity_level", TimeCol: "timestamp",
 		MatchCol: "level", MatchValue: "LIGHTLY_ACTIVE", Agg: aggCount, Round: 0},
-	{Key: "activity_level_moderately", Title: "中活動時間", Unit: "分",
+	{Key: "activity_level_moderately", Unit: unitMinutes,
 		FilePrefix: "activity_level", TimeCol: "timestamp",
 		MatchCol: "level", MatchValue: "MODERATELY_ACTIVE", Agg: aggCount, Round: 0},
-	{Key: "activity_level_very", Title: "高活動時間", Unit: "分",
+	{Key: "activity_level_very", Unit: unitMinutes,
 		FilePrefix: "activity_level", TimeCol: "timestamp",
 		MatchCol: "level", MatchValue: "VERY_ACTIVE", Agg: aggCount, Round: 0},
 
 	// 単位換算が要るもの。サンプルが極端に少ないので aggLast でよい
-	{Key: "weight", Title: "体重", Unit: "kg",
+	{Key: "weight", Unit: unitKg,
 		FilePrefix: "weight", TimeCol: "timestamp", ValueCol: "weightgrams",
 		Agg: aggLast, Scale: 0.001, Round: 1},
-	{Key: "height", Title: "身長", Unit: "cm",
+	{Key: "height", Unit: unitCm,
 		FilePrefix: "height", TimeCol: "timestamp", ValueCol: "heightmillimeters",
 		Agg: aggLast, Scale: 0.1, Round: 1},
 
@@ -132,30 +176,30 @@ var metricRegistry = []metricDef{
 	// これらの時刻は「現地の暦日に見せかけの時刻を付けたもの」であって、
 	// UTCの瞬間ではない（daily_readiness.csv は裸の 2024-11-13 と書く）。
 	// タイムゾーン変換すると全部1日ずれるので Daily で分けている。
-	{Key: "resting_heart_rate", Title: "安静時心拍数", Unit: "bpm", Daily: true,
+	{Key: "resting_heart_rate", Unit: unitBpm, Daily: true,
 		FilePrefix: "daily_resting_heart_rate", TimeCol: "timestamp", ValueCol: "beatsperminute",
 		Agg: aggLast, Round: 1},
-	{Key: "readiness_score", Title: "体調スコア", Daily: true,
+	{Key: "readiness_score", Daily: true,
 		FilePrefix: "daily_readiness", TimeCol: "timestamp", ValueCol: "score", Agg: aggLast, Round: 0},
-	{Key: "spo2_daily_avg", Title: "血中酸素(Fitbit日平均)", Unit: "%", Daily: true,
+	{Key: "spo2_daily_avg", Unit: unitPercent, Daily: true,
 		FilePrefix: "daily_oxygen_saturation", TimeCol: "timestamp", ValueCol: "averagepercentage",
 		Agg: aggLast, Round: 1},
-	{Key: "hrv_daily", Title: "心拍変動(HRV)", Unit: "ms", Daily: true,
+	{Key: "hrv_daily", Unit: unitMs, Daily: true,
 		FilePrefix: "daily_heart_rate_variability", TimeCol: "timestamp",
 		ValueCol: "averageheartratevariabilitymilliseconds", Agg: aggLast, Round: 1},
-	{Key: "non_rem_heart_rate", Title: "ノンレム時心拍数", Unit: "bpm", Daily: true,
+	{Key: "non_rem_heart_rate", Unit: unitBpm, Daily: true,
 		FilePrefix: "daily_heart_rate_variability", TimeCol: "timestamp",
 		ValueCol: "nonremheartratebeatsperminute", Agg: aggLast, Round: 1},
-	{Key: "respiratory_rate", Title: "呼吸数", Unit: "回/分", Daily: true,
+	{Key: "respiratory_rate", Unit: unitBreathsPerMinute, Daily: true,
 		FilePrefix: "daily_respiratory_rate", TimeCol: "timestamp", ValueCol: "breathsperminute",
 		Agg: aggLast, Round: 1},
-	{Key: "vo2max", Title: "推定VO2Max", Daily: true,
+	{Key: "vo2max", Daily: true,
 		FilePrefix: "demographic_vo2max", TimeCol: "timestamp", ValueCol: "demographicvo2max",
 		Agg: aggLast, Round: 2},
-	{Key: "cardio_load_ratio", Title: "心肺負荷比", Daily: true,
+	{Key: "cardio_load_ratio", Daily: true,
 		FilePrefix: "cardio_acute_chronic_workload_ratio", TimeCol: "timestamp", ValueCol: "ratio",
 		Agg: aggLast, Round: 2},
-	{Key: "sleep_skin_temperature", Title: "睡眠時皮膚温", Unit: "℃", Daily: true,
+	{Key: "sleep_skin_temperature", Unit: unitCelsius, Daily: true,
 		FilePrefix: "daily_sleep_temperature_derivations", TimeCol: "timestamp",
 		ValueCol: "nightlytemperaturecelsius", Agg: aggLast, Round: 2},
 }

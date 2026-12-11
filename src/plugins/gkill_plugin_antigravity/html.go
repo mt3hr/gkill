@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -14,42 +13,49 @@ import (
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは Antigravity 固有の文言と統計を
 // configview.Page へ写すだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
 // 統計はキャッシュから即答した値だけを渡す（ここでファイルを走査すると IsAlive の5秒を超える）。
-func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src sdk.ExpandedSource) string {
+// 文言は config.Language（config.json の language、無ければ OS の言語）で出す。
+func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, src sdk.ExpandedSource) string {
+	lang := languageOrOS(config.Language)
+	patterns := config.Patterns
 	page := configview.Page{
-		Title: "Antigravity チャットログプラグイン",
+		Lang:  lang,
+		Title: tr(lang, "CONFIG_TITLE"),
 		Progress: configview.Progress{
-			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: "会話",
+			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: tr(lang, "PROGRESS_UNIT_CONVERSATIONS"),
 		},
 		Stats: []configview.Row{
-			{Label: "対象ファイル数", Value: configview.Count(stats.FileCount)},
-			{Label: "会話数", Value: configview.Count(stats.ConversationCount)},
-			{Label: "Kyou数", Value: configview.Count(stats.KyouCount)},
-			{Label: "最終スキャン", Value: configview.FormatTime(stats.LastScan)},
-			{Label: "キャッシュDB", Value: stats.CacheDBPath, Code: true},
+			{Label: tr(lang, "STAT_TARGET_FILES"), Value: configview.Count(stats.FileCount)},
+			{Label: tr(lang, "STAT_CONVERSATIONS"), Value: configview.Count(stats.ConversationCount)},
+			{Label: tr(lang, "STAT_KYOU"), Value: configview.Count(stats.KyouCount)},
+			{Label: tr(lang, "STAT_LAST_SCAN"), Value: configview.FormatTime(stats.LastScan)},
+			{Label: tr(lang, "STAT_CACHE_DB"), Value: stats.CacheDBPath, Code: true},
 		},
 		Notices: []configview.Notice{
-			configview.MissingPatterns(src.Missing),
-			missingConversationIDNotice(stats.MissingIDFiles),
-			shadowedNotice(stats.ShadowedCount),
-			droppedLinesNotice(stats.DroppedLines),
-			configview.ErrorNotice("取り込み時のエラー:", stats.BuildError),
-			configview.ErrorNotice("キャッシュDBを開けません:", errorTextOf(stats.Err)),
+			configview.MissingPatterns(lang, src.Missing),
+			missingConversationIDNotice(lang, stats.MissingIDFiles),
+			shadowedNotice(lang, stats.ShadowedCount),
+			droppedLinesNotice(lang, stats.DroppedLines),
+			configview.ErrorNotice(tr(lang, "NOTICE_BUILD_ERROR"), stats.BuildError),
+			configview.ErrorNotice(tr(lang, "NOTICE_CACHE_OPEN_ERROR"), errorTextOf(stats.Err)),
 		},
 		Patterns: patterns,
 		Expanded: &configview.Expanded{Dirs: src.Dirs, Files: src.Files},
-		Form: &configview.Form{Fields: []configview.Field{{
-			Key:   configKeySourceDirs,
-			Label: "チャットログの置き場所（1行に1つ。フォルダかファイル。ワイルドカードも可。保存すると次の検索から反映されます）",
-			Value: strings.Join(patterns, "\n"),
-		}}},
+		Form: &configview.Form{Fields: []configview.Field{
+			{
+				Key:   configKeySourceDirs,
+				Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
+				Value: strings.Join(patterns, "\n"),
+			},
+			configview.LanguageField(lang, config.ConfiguredLanguage),
+		}},
 		ConfigFile: &configview.ConfigFile{
 			Path:   filepath.Join(pluginDir, "config.json"),
-			Sample: configview.SampleJSON(defaultConfig()),
-			Notes: []string{configview.SourceDirsNote(
-				"マッチしたフォルダは再帰的に走査し、マッチしたファイルはそのまま対象にします",
-				"読むのは `"+transcriptFileName+"`（会話の本文）と `"+summariesFileName+"`（会話タイトルとプロジェクト名。任意）だけです。",
-				"`"+truncatedTranscriptFileName+"` と `chunks` フォルダの中は、同じ会話の写しなので読みません。",
-				"キーごと省略するか空にすると `~/.gemini/antigravity` を使います。",
+			Sample: configview.SampleJSON(defaultConfigIn(lang)),
+			Notes: []string{configview.SourceDirsNote(lang,
+				tr(lang, "NOTE_MATCHED"),
+				tr(lang, "NOTE_READ_FILES", "transcript", transcriptFileName, "summaries", summariesFileName),
+				tr(lang, "NOTE_COPIES", "truncated", truncatedTranscriptFileName),
+				tr(lang, "NOTE_DEFAULT"),
 			)},
 		},
 	}
@@ -57,16 +63,15 @@ func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src
 	if stats.KyouCount > 0 {
 		page.Status = &configview.Status{
 			Loaded:   true,
-			Headline: fmt.Sprintf("**%s 件**を読み込んでいます", configview.Count(stats.KyouCount)),
+			Headline: tr(lang, "STATUS_LOADED", "count", configview.Count(stats.KyouCount)),
 		}
 	} else {
 		page.Status = &configview.Status{
-			Headline: "まだ読み込まれていません。",
+			Headline: tr(lang, "STATUS_NOT_LOADED"),
 			Lines: []string{
-				"Antigravity のチャットログが入ったフォルダを、下の「設定」で指定してください。",
-				"会話IDはファイル名ではなくフォルダ名に入っているので、" +
-					"`" + transcriptFileName + "` は会話IDのフォルダに入れたまま置いてください。",
-				"取り込みはバックグラウンドで進むので、指定した直後は0件のことがあります。",
+				tr(lang, "STATUS_NOT_LOADED_HINT_SOURCE"),
+				tr(lang, "STATUS_NOT_LOADED_HINT_ID_FOLDER", "transcript", transcriptFileName),
+				tr(lang, "STATUS_NOT_LOADED_HINT_BACKGROUND"),
 			},
 		}
 	}
@@ -74,7 +79,7 @@ func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src
 }
 
 // missingConversationIDNotice は会話IDのフォルダに入っていないため読まなかったファイルを並べる。
-func missingConversationIDNotice(paths []string) configview.Notice {
+func missingConversationIDNotice(lang string, paths []string) configview.Notice {
 	if len(paths) == 0 {
 		return configview.Notice{}
 	}
@@ -83,32 +88,31 @@ func missingConversationIDNotice(paths []string) configview.Notice {
 		items = append(items, configview.Item{Code: path})
 	}
 	return configview.Notice{
-		Title: "会話IDのフォルダに入っていないため読みませんでした:",
-		Text: "会話IDは `" + transcriptFileName + "` の中には入っていないので、" +
-			"会話IDのフォルダ（`<会話ID>/" + transcriptFileName + "`）に入れたまま置いてください。",
+		Title: tr(lang, "NOTICE_MISSING_ID_TITLE"),
+		Text:  tr(lang, "NOTICE_MISSING_ID_TEXT", "transcript", transcriptFileName),
 		Items: items,
 	}
 }
 
 // shadowedNotice は同じ会話が複数の場所にあって使わなかった件数を出す。
-func shadowedNotice(count int) configview.Notice {
+func shadowedNotice(lang string, count int) configview.Notice {
 	if count == 0 {
 		return configview.Notice{}
 	}
 	return configview.Notice{
-		Title: fmt.Sprintf("同じ会話のファイルが %s 件、複数の場所で見つかりました", configview.Count(count)),
-		Text:  "ログは追記のみなので、会話ごとに一番大きいファイルだけを読んでいます（記録は二重になりません）。",
+		Title: tr(lang, "NOTICE_SHADOWED_TITLE", "count", configview.Count(count)),
+		Text:  tr(lang, "NOTICE_SHADOWED_TEXT"),
 	}
 }
 
 // droppedLinesNotice は読めなかった行の数を出す。
-func droppedLinesNotice(count int) configview.Notice {
+func droppedLinesNotice(lang string, count int) configview.Notice {
 	if count == 0 {
 		return configview.Notice{}
 	}
 	return configview.Notice{
-		Title: fmt.Sprintf("読めなかった行が %s 件あります", configview.Count(count)),
-		Text:  "JSON として読めない行と、長すぎる行は飛ばしています。ほかの行は取り込まれています。",
+		Title: tr(lang, "NOTICE_DROPPED_TITLE", "count", configview.Count(count)),
+		Text:  tr(lang, "NOTICE_DROPPED_TEXT"),
 	}
 }
 

@@ -11,13 +11,13 @@ import (
 // ここで見るのは、このプラグインの統計と問題がどの文言で画面へ写るかだけ。
 func TestRenderConfigHTML(t *testing.T) {
 	t.Run("未読み込み時は Takeout 手順と問題一覧を出す", func(t *testing.T) {
-		html := renderConfigHTML("/example/plugin", cacheStats{
+		html := renderConfigHTML("/example/plugin", pluginConfig{Patterns: []string{"/example/takeout"}, Language: "ja"}, cacheStats{
 			BuildState:    "idle",
 			LastScanError: "sample scan error",
 			SourceProblems: []sourceProblemRow{
-				{Path: "/example/bad.html", Message: htmlFormatMessage},
+				{Path: "/example/bad.html", Message: htmlFormatMessage("ja")},
 			},
-		}, []string{"/example/takeout"}, sdk.ExpandedSource{
+		}, sdk.ExpandedSource{
 			Missing: []string{"/example/missing"},
 		})
 
@@ -25,7 +25,7 @@ func TestRenderConfigHTML(t *testing.T) {
 			"まだ読み込まれていません。",
 			"エクスポート手順:",
 			"走査で見つかった問題:",
-			htmlFormatMessage,
+			htmlFormatMessage("ja"),
 			"sample scan error",
 		} {
 			if !strings.Contains(html, want) {
@@ -35,12 +35,12 @@ func TestRenderConfigHTML(t *testing.T) {
 	})
 
 	t.Run("読み込み済み時は発言数と会話数を出す", func(t *testing.T) {
-		html := renderConfigHTML("/example/plugin", cacheStats{
+		html := renderConfigHTML("/example/plugin", pluginConfig{Patterns: []string{"/example/takeout"}, Language: "ja"}, cacheStats{
 			FileCount:    1,
 			ConvCount:    2,
 			MessageCount: 6,
 			LastScanUnix: 1704067200,
-		}, []string{"/example/takeout"}, sdk.ExpandedSource{
+		}, sdk.ExpandedSource{
 			Dirs: []string{"/example/takeout"},
 		})
 

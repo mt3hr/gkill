@@ -183,6 +183,51 @@ func initSchema(db *sql.DB) error {
 	return nil
 }
 
+// legacyCacheLanguage は language を記録していない古いキャッシュの言語。
+// 多言語対応より前のキャッシュは日本語で作られているので、日本語のままなら作り直さない。
+const legacyCacheLanguage = "ja"
+
+// resetIfLanguageChanged は、キャッシュを作ったときの言語（cache_meta の language）が lang と違えば、
+// 取り込んだ要素・畳んだ Kyou・file_cache を消して、次の走査で全部を読み直させる。
+// 要素（通知・省略の印・質問の選択肢の印・パッチの件数）と、それを畳んだ本文・search_text に
+// 訳した文言を焼き込んでいるため。スレッド名（thread_title）は訳さないので残す。
+// 構築（buildMu の中）から呼ぶこと。
+func (c *cache) resetIfLanguageChanged(lang string) error {
+	stored := c.getMeta("language")
+	if stored == "" {
+		stored = legacyCacheLanguage
+	}
+	db := c.conn()
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("error at begin language reset tx: %w", err)
+	}
+	if stored != lang {
+		for _, statement := range []string{
+			`DELETE FROM kyou_cache`,
+			`DELETE FROM thread_item`,
+			`DELETE FROM dirty_thread`,
+			`DELETE FROM file_cache`,
+		} {
+			if _, err := tx.Exec(statement); err != nil {
+				_ = tx.Rollback()
+				return fmt.Errorf("error at reset cache for language %s: %w", lang, err)
+			}
+		}
+	}
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO cache_meta (key, value) VALUES ('language', ?)`, lang); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("error at store language: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("error at commit language reset: %w", err)
+	}
+	if stored != lang {
+		sdk.LogInfo("%s: language changed from %s to %s, rebuilding cache", appName, stored, lang)
+	}
+	return nil
+}
+
 func (c *cache) setMeta(key, value string) {
 	db := c.conn()
 	if db == nil {
@@ -243,6 +288,12 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	defer c.buildMu.Unlock()
 
 	if err := c.openDB(pluginDir); err != nil {
+		return err
+	}
+
+	// 要素と本文の文言は言語で訳して焼き込んでいるので、言語が変わったら全部作り直す。
+	// 設定画面で言語を変えた次の構築でここを通る。
+	if err := c.resetIfLanguageChanged(config.Language); err != nil {
 		return err
 	}
 
@@ -464,7 +515,7 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, conf
 				defer wg.Done()
 				semaphore <- struct{}{}
 				defer func() { <-semaphore }()
-				parsed, err := parseRollout(file.Path)
+				parsed, err := parseRollout(file.Path, config.Language)
 				if err != nil {
 					sdk.LogWarn("%s: parse %s: %v", appName, file.Path, err)
 					return
@@ -496,7 +547,7 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, conf
 
 			userCount, firstUserUnix := userStatsOf(parsed.Items)
 			if previous, exist := known[file.Path]; exist {
-				if reason := rewriteReason(previous, file.Size, userCount, firstUserUnix); reason != "" {
+				if reason := rewriteReason(previous, file.Size, userCount, firstUserUnix, config.Language); reason != "" {
 					rewrites = append(rewrites, threadID+": "+reason)
 				}
 			}
@@ -574,14 +625,15 @@ func userStatsOf(items []threadItem) (int64, int64) {
 //
 // 破れると ordinal がずれて KyouID が変わり、ユーザが付けたタグやテキストが
 // 迷子になる。自動修復はせず、設定画面に出して気づけるようにするだけ。
-func rewriteReason(previous scannedFile, size, userCount, firstUserUnix int64) string {
+// 説明は lang で書き、cache_meta の rewrite_warning に残る。
+func rewriteReason(previous scannedFile, size, userCount, firstUserUnix int64, lang string) string {
 	switch {
 	case size < previous.Size:
-		return "ファイルが小さくなりました"
+		return tr(lang, "REWRITE_REASON_SHRUNK")
 	case previous.userCount > 0 && userCount < previous.userCount:
-		return "発言の数が減りました"
+		return tr(lang, "REWRITE_REASON_FEWER_MESSAGES")
 	case previous.firstUserUnix != 0 && firstUserUnix != 0 && previous.firstUserUnix != firstUserUnix:
-		return "最初の発言の時刻が変わりました"
+		return tr(lang, "REWRITE_REASON_FIRST_MESSAGE_TIME")
 	}
 	return ""
 }

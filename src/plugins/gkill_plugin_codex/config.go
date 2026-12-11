@@ -26,25 +26,26 @@ type pluginConfig struct {
 	Patterns     []string
 	SubagentMode string
 	ScanWorkers  int
+	// Language は記録の値と画面の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
+	Language string
+	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
+	ConfiguredLanguage string
 }
 
 // defaultConfig は config.json が無いときに書き出す既定設定。
 //
 // 既定は実ログの場所を指す。本番のように集約コピーを読ませたいときは
 // 配置スクリプトが config.json を作るので、それが優先される。
+//
+// 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
+	return defaultConfigIn(sdk.TemplateLanguage())
+}
+
+// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
-		configKeyComment: "source_dirs に Codex のセッションログ(ロールアウトJSONL)が入った" +
-			"フォルダかファイルのパスを書きます。" +
-			"* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。" +
-			"フォルダを指定すると再帰的に走査して rollout-*.jsonl を探します。" +
-			"session_index.jsonl も指定しておくとスレッド名が表示されます。" +
-			"空にすると ~/.codex/sessions を見ます。" +
-			"subagent_mode は \"fold\"(既定・サブエージェントの会話を親の応答に畳み込む)か " +
-			"\"own_kyou\"(サブエージェントも独立したKyouにする)。" +
-			"scan_workers は同時に読むファイル数で、0 なら自動。" +
-			"編集は次の検索から反映されます(gkillの再起動は不要)。" +
-			"_ で始まるキーは説明用なので消して構いません。",
+		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"~/.codex/sessions",
 			"~/.codex/session_index.jsonl",
@@ -81,7 +82,11 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		current = latest
 	}
 
-	config := pluginConfig{SubagentMode: subagentModeFold}
+	config := pluginConfig{
+		SubagentMode:       subagentModeFold,
+		Language:           sdk.LanguageOf(current),
+		ConfiguredLanguage: sdk.ConfiguredLanguage(current),
+	}
 	if current == nil {
 		config.Patterns = defaultSourcePatterns()
 		return config

@@ -372,6 +372,9 @@ INSERT OR IGNORE INTO dirty_day(metric_key, date_local)
 //
 // 設定画面のハンドラでZIPを開き直すわけにはいかない（数十ミリ秒で返す必要がある）ので、
 // バックグラウンドで走査したときの結果をここに置いておく。
+//
+// 文（Message）は構築したときの言語（OpenSources に渡した言語）。毎回の構築で丸ごと書き直すので、
+// 設定画面で言語を変えると次の構築（保存で Kick される）で新しい言語になる。取り込み直しは要らない。
 func (c *cache) storeSourceProblems(problems []sdk.SourceProblem) {
 	rows := make([]sourceProblemRow, 0, len(problems))
 	for _, problem := range problems {
@@ -596,21 +599,22 @@ func (c *cache) foldDirtyDays(loc *time.Location, limit int, secondary []string)
 		hourCounts := sumIntVectors(f.hourCounts)
 
 		kyouID := kyouIDOf(def.Key, f.dateLocal)
-		searchText := strings.Join([]string{
-			def.Title, def.Key, def.Unit, numValue, strings.Join(devices, " "), f.dateLocal, repName,
-		}, " ")
 
+		// title / unit / search_text の列には何も焼き込まない（空文字）。表示名・単位・照合テキストは
+		// 言語に依るので、読み出し時に metric_key から訳して作る（dailyMetric.localize）。
+		// 列を残すのは DDL を変えないため（cacheSchemaVersion を上げると全ファイルの取り込み直しで数分かかる）。
+		// 多言語対応より前に作ったキャッシュには日本語の値が残っているが、読まないので害は無い。
 		if _, err := tx.Exec(`
 INSERT OR REPLACE INTO daily_metric(
   kyou_id, metric_key, date_local, title, num_value, unit, sample_count,
   min_value, max_value, devices, source_paths, export_id, hour_sums, hour_counts,
   search_text, related_unix, update_unix)
 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			kyouID, def.Key, f.dateLocal, def.Title, numValue, def.Unit, f.count,
+			kyouID, def.Key, f.dateLocal, "", numValue, "", f.count,
 			f.minValue*def.scaleOf(), f.maxValue*def.scaleOf(),
 			strings.Join(devices, "\n"), strings.Join(sourcePaths, "\n"), f.exportID,
 			formatFloatVector(hourSums), formatIntVector(hourCounts),
-			searchText, noonUnixOf(f.dateLocal, loc), f.maxMtime,
+			"", noonUnixOf(f.dateLocal, loc), f.maxMtime,
 		); err != nil {
 			return 0, fmt.Errorf("error at upsert daily_metric: %w", err)
 		}

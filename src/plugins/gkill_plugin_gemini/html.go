@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -13,44 +12,47 @@ import (
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは Gemini 固有の文言と統計を
 // configview.Page へ写すだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
+// 文言は config.Language（config.json の language、無ければ OS の言語）で出す。
 //
 // 走査・読み込みはバックグラウンドのビルダが行う。ここでは絶対にファイルを読まない
 // (GetConfigHTML は IsAlive 5秒のスロットに並ぶため)。統計はキャッシュから即答する。
-func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src sdk.ExpandedSource) string {
+func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, src sdk.ExpandedSource) string {
+	lang := languageOrOS(config.Language)
+	patterns := config.Patterns
 	page := configview.Page{
-		Title: "Gemini 会話履歴プラグイン",
+		Lang:  lang,
+		Title: tr(lang, "CONFIG_TITLE"),
 		Progress: configview.Progress{
-			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: "往復",
+			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: tr(lang, "PROGRESS_UNIT_EXCHANGES"),
 		},
 		Stats: []configview.Row{
-			{Label: "ZIP 内のアクティビティファイル数", Value: configview.Count(stats.FileCount)},
-			{Label: "会話数", Value: configview.Count(stats.ConvCount)},
-			{Label: "発言数", Value: configview.Count(stats.MessageCount)},
-			{Label: "最終スキャン", Value: configview.FormatUnix(stats.LastScanUnix)},
-			{Label: "キャッシュDB", Value: sdk.CacheDBPath(pluginDir), Code: true},
+			{Label: tr(lang, "STAT_ACTIVITY_FILES"), Value: configview.Count(stats.FileCount)},
+			{Label: tr(lang, "STAT_CONVERSATIONS"), Value: configview.Count(stats.ConvCount)},
+			{Label: tr(lang, "STAT_MESSAGES"), Value: configview.Count(stats.MessageCount)},
+			{Label: tr(lang, "STAT_LAST_SCAN"), Value: configview.FormatUnix(stats.LastScanUnix)},
+			{Label: tr(lang, "STAT_CACHE_DB"), Value: sdk.CacheDBPath(pluginDir), Code: true},
 		},
 		Notices: []configview.Notice{
-			configview.MissingPatterns(src.Missing),
-			sourceProblemsNotice(stats.SourceProblems),
-			configview.ErrorNotice("スキャン時のエラー:", stats.LastScanError),
+			configview.MissingPatterns(lang, src.Missing),
+			sourceProblemsNotice(lang, stats.SourceProblems),
+			configview.ErrorNotice(tr(lang, "NOTICE_SCAN_ERROR"), stats.LastScanError),
 		},
 		Patterns: patterns,
 		Expanded: &configview.Expanded{Dirs: src.Dirs, Files: src.Files},
-		Form: &configview.Form{Fields: []configview.Field{{
-			Key:   "source_dirs",
-			Label: "取り込み元（1行に1つ。Google Takeout の ZIP を置いたフォルダ、または ZIP そのもの。ワイルドカードも可。保存すると次の検索から反映されます）",
-			Value: strings.Join(patterns, "\n"),
-		}}},
+		Form: &configview.Form{Fields: []configview.Field{
+			{
+				Key:   configKeySourceDirs,
+				Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
+				Value: strings.Join(patterns, "\n"),
+			},
+			configview.LanguageField(lang, config.ConfiguredLanguage),
+		}},
 		ConfigFile: &configview.ConfigFile{
 			Path:   filepath.Join(pluginDir, "config.json"),
-			Sample: configview.SampleJSON(defaultConfig()),
-			Notes: []string{configview.SourceDirsNote(
-				"マッチしたフォルダは再帰的に走査して `*.zip` を探し、ZIP の中の "+
-					"`マイ アクティビティ/Gemini アプリ/` 配下の JSON を読みます"+
-					"（フォルダ名もファイル名もアカウントの言語で訳されるので、名前ではなく位置と中身で見分けます）。"+
-					"ZIP を直接指定してもかまいません。"+
-					"**ZIP は解凍しないでください**(解凍したフォルダは読みません)",
-				"キーごと省略するか空にすると、このプラグインのフォルダを見ます。",
+			Sample: configview.SampleJSON(defaultConfigIn(lang)),
+			Notes: []string{configview.SourceDirsNote(lang,
+				tr(lang, "NOTE_MATCHED"),
+				tr(lang, "NOTE_EMPTY_MEANS_PLUGIN_DIR"),
 			)},
 		},
 	}
@@ -58,26 +60,24 @@ func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src
 	if stats.MessageCount > 0 {
 		page.Status = &configview.Status{
 			Loaded: true,
-			Headline: fmt.Sprintf("**%s 件**の発言(会話 %s 件)を読み込んでいます",
-				configview.Count(stats.MessageCount), configview.Count(stats.ConvCount)),
-			Lines: []string{"データを更新するには、Google Takeout から書き出し直して ZIP を置いてください" +
-				"（古い ZIP を残しても、同じ往復は新しいほうだけを使います）。"},
+			Headline: tr(lang, "STATUS_LOADED",
+				"messages", configview.Count(stats.MessageCount), "conversations", configview.Count(stats.ConvCount)),
+			Lines: []string{tr(lang, "STATUS_LOADED_UPDATE_HINT")},
 		}
 	} else {
 		page.Status = &configview.Status{
-			Headline: "まだ読み込まれていません。",
+			Headline: tr(lang, "STATUS_NOT_LOADED"),
 			Lines: []string{
-				"取り込みはバックグラウンドで進むので、指定した直後は0件のことがあります。",
-				"**Takeout のトップレベルの「Gemini」には会話が入りません**（Gem と予定アクションの設定だけです）。" +
-					"会話は「マイ アクティビティ」の中にあります。",
-				"エクスポート手順:",
+				tr(lang, "STATUS_NOT_LOADED_HINT_BACKGROUND"),
+				tr(lang, "STATUS_NOT_LOADED_HINT_TOP_LEVEL"),
+				tr(lang, "STATUS_EXPORT_STEPS_HEADING"),
 			},
 			Steps: []string{
-				"`https://takeout.google.com` を開いて「選択をすべて解除」",
-				"「**マイ アクティビティ**」にチェックを入れる",
-				"その行の「すべてのアクティビティ データが含まれます」→「選択をすべて解除」→「**Gemini アプリ**」だけにチェック",
-				"同じ行の「**複数の形式**」→「アクティビティの記録」を HTML から「**JSON**」に変える",
-				"書き出しを作成し、届いた ZIP を**解凍せず**、そのまま下の「設定」で指定したフォルダに置く",
+				tr(lang, "EXPORT_STEP_OPEN"),
+				tr(lang, "EXPORT_STEP_MY_ACTIVITY"),
+				tr(lang, "EXPORT_STEP_GEMINI_ONLY"),
+				tr(lang, "EXPORT_STEP_JSON"),
+				tr(lang, "EXPORT_STEP_PLACE"),
 			},
 		}
 	}
@@ -85,11 +85,12 @@ func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src
 }
 
 // sourceProblemsNotice は走査で見つかった問題（ZIP ではないものの指定・HTML 形式など）を警告にする。0件なら空。
-func sourceProblemsNotice(problems []sourceProblemRow) configview.Notice {
+// 問題の文は構築したときの言語で cache_meta に入っている（構築のたびに書き直す）。
+func sourceProblemsNotice(lang string, problems []sourceProblemRow) configview.Notice {
 	if len(problems) == 0 {
 		return configview.Notice{}
 	}
-	n := configview.Notice{Title: "走査で見つかった問題:"}
+	n := configview.Notice{Title: tr(lang, "NOTICE_SOURCE_PROBLEMS")}
 	for _, problem := range problems {
 		n.Items = append(n.Items, configview.Item{Code: problem.Path, Text: problem.Message})
 	}

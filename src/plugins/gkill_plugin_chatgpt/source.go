@@ -30,9 +30,9 @@ func isConversationEntry(entryName string) bool {
 }
 
 // openSources は取り込み元の ZIP を開き、会話ファイルのエントリだけを列挙する。
-// 返した *sdk.SourceSet は必ず Close すること。
-func openSources(patterns []string) (*sdk.SourceSet, error) {
-	return sdk.OpenSources(patterns, isConversationEntry)
+// 走査の問題（SourceProblem.Message）は lang で書かれる。返した *sdk.SourceSet は必ず Close すること。
+func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
+	return sdk.OpenSources(lang, patterns, isConversationEntry)
 }
 
 // pathBase は ZIP 内のパス（区切りは常に "/"）からベース名を取り出す。
@@ -45,8 +45,9 @@ func pathBase(entryName string) string {
 
 // extractedFolderMessage は ZIP ではないものを指定されたときに設定画面へ出す文言。
 // SDK の文言は Takeout の話なので言い換える。
-const extractedFolderMessage = "ZIP ではないので読みません（展開済みの JSON は読みません）。" +
-	"ChatGPT からエクスポートした ZIP を解凍せずに置き、その ZIP かフォルダを指定してください。"
+func extractedFolderMessage(lang string) string {
+	return tr(lang, "PROBLEM_EXTRACTED_FOLDER")
+}
 
 // relevantProblems は設定画面に出す問題だけを残す。
 //
@@ -57,7 +58,7 @@ const extractedFolderMessage = "ZIP ではないので読みません（展開�
 //     SDK は「ZIP が無く JSON だけがある」として毎回これを立てる
 //   - それ以外の extracted_folder（展開済み JSON のフォルダ・conversations*.json の直接指定）は
 //     文言を ChatGPT 向けに言い換えて残す。旧配置のまま黙って0件にしないための唯一の出口
-func relevantProblems(problems []sdk.SourceProblem, pluginDir string) []sdk.SourceProblem {
+func relevantProblems(lang string, problems []sdk.SourceProblem, pluginDir string) []sdk.SourceProblem {
 	ownDir := ""
 	if pluginDir != "" {
 		if abs, err := filepath.Abs(pluginDir); err == nil {
@@ -73,7 +74,7 @@ func relevantProblems(problems []sdk.SourceProblem, pluginDir string) []sdk.Sour
 			if ownDir != "" && strings.EqualFold(filepath.Clean(problem.Path), ownDir) {
 				continue
 			}
-			problem.Message = extractedFolderMessage
+			problem.Message = extractedFolderMessage(lang)
 		}
 		kept = append(kept, problem)
 	}

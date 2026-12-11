@@ -37,7 +37,7 @@ func findIDs(t *testing.T, pluginDir string, q sdk.Query) map[string]string {
 		t.Fatalf("QueryKyous: %v", err)
 	}
 	got := map[string]string{}
-	for _, kyou := range kyousOfRows(rows, q) {
+	for _, kyou := range kyousOfRows("ja", rows, q) {
 		got[kyou.ID+"|"+kyou.DataType] = kyou.RelatedTime.UTC().Format(time.RFC3339)
 	}
 	return got
@@ -99,7 +99,7 @@ func TestQueryKyouBuildsKC(t *testing.T) {
 	if err != nil || row == nil {
 		t.Fatalf("QueryKyou = %v, %v", row, err)
 	}
-	kyou := kyouOf(*row)
+	kyou := kyouOf("ja", *row)
 	if kyou.Typed == nil || kyou.Typed.KC == nil || kyou.Typed.KC.NumValue.String() != "10000" || kyou.RepName != repName ||
 		kyou.DataType != dataTypeKC || kyou.Typed.KC.Title != "歩数(ヘルスコネクト)" {
 		t.Errorf("kyou = %+v", kyou)

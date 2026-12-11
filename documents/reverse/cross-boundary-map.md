@@ -464,9 +464,11 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | `--gkill-user-id` | 利用者 ID | 本体・generate_plugin_cache |
 | `--gkill-protocol-version` | プロトコルの版 | 本体・generate_plugin_cache |
 | `--gkill-build-cache` | キャッシュを同期で作って終了する（stdio のループに入らない） | generate_plugin_cache だけ |
+| `--gkill-init-config` | config.json が無ければ雛形を作って終了する（stdio のループに入らない） | setup だけ（`--plugin_language` を渡されたとき） |
+| `--gkill-language` | `--gkill-init-config` で作る雛形の説明（`_comment` など）を書く言語。無ければ OS の言語 | setup だけ（`--gkill-init-config` に添える） |
 <!-- BOUNDARY-TABLE:plugin-flags:END -->
 
-- 結果行: `--gkill-build-cache` のときプラグインは標準出力に `built` か `no_cache` を1行出し、generate_plugin_cache.go がそれで成否を決める（§11）。
+- 結果行: `--gkill-build-cache` のときプラグインは標準出力に `built` か `no_cache` を1行出し、generate_plugin_cache.go がそれで成否を決める（§11）。`--gkill-init-config` のときは `config_ready` を1行出し、setup_plugin_language.go がそれで成否を決める（ADR-0323）。
 - 個別のプラグインは `--gkill-print-manifest` / `--gkill-print-config` を自分で見る（SDK の外）。
 - 環境変数: `GKILL_HOME`（キャッシュの置き場所を決める。cache_path.go）、`GKILL_LOG_LEVEL`・`GKILL_LOG_ROTATE_MAX_BYTES`・`GKILL_LOG_ROTATE_KEEP`（ログ）。
 - ファイル: `$GKILL_HOME/plugins/<利用者>/<プラグイン>/manifest.json`（項目は plugin_manifest.go）と `config.json`、

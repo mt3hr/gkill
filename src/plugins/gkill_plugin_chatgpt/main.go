@@ -29,16 +29,16 @@ const (
 
 // defaultConfig は config.json が無いときに書き出す既定設定。
 // pluginDir に依存しない値にすること(--gkill-print-config から同じものを出すため)。
+//
+// 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
+	return defaultConfigIn(sdk.TemplateLanguage())
+}
+
+// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
-		configKeyComment: "source_dirs に ChatGPT からエクスポートした ZIP を置いたフォルダか、ZIP そのもののパスを書きます。" +
-			"ZIP は解凍しないでください(解凍したフォルダや conversations.json は読みません)。" +
-			"* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。" +
-			"フォルダを指定すると再帰的に *.zip を探し、ZIP の中の conversations-000.json などの分割ファイル" +
-			"(無ければ conversations.json)を読みます。" +
-			"空にするとこのプラグインのフォルダを見ます。" +
-			"編集は次の検索から反映されます(gkillの再起動は不要)。" +
-			"_ で始まるキーは説明用なので消して構いません。",
+		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"~/Kyou/ChatGPT_*",
 			"~/Downloads/chatgpt_export/*.zip",
@@ -73,18 +73,35 @@ func extractPluginDir(args []string) string {
 	return ""
 }
 
-// sourcePatternsOf はデータソースの指定を取り出す。
+// pluginConfig は config.json を解釈した結果。
+type pluginConfig struct {
+	// Patterns はデータソースの指定。
+	Patterns []string
+	// Language は設定画面・会話表示・走査の警告の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
+	// 記録の値（本文・会話タイトル）は書き出しのままで訳さないので、キャッシュは言語に依らない。
+	Language string
+	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
+	ConfiguredLanguage string
+}
+
+// configOf は設定を解釈する。
 // SDKはconfig.jsonを起動時に一度しか読まないが、この設定は手で書き換えるものなので
 // 毎回読み直して即座に反映されるようにする。
-func sourcePatternsOf(pluginDir string, cfg sdk.Config) []string {
+func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	c := cfg
 	if latest, err := sdk.LoadConfig(pluginDir); err == nil {
 		c = latest
 	}
-	if c == nil {
-		return parseSourcePatterns(nil, pluginDir)
+	config := pluginConfig{
+		Language:           sdk.LanguageOf(c),
+		ConfiguredLanguage: sdk.ConfiguredLanguage(c),
 	}
-	return parseSourcePatterns(c[configKeySourceDirs], pluginDir)
+	if c == nil {
+		config.Patterns = parseSourcePatterns(nil, pluginDir)
+	} else {
+		config.Patterns = parseSourcePatterns(c[configKeySourceDirs], pluginDir)
+	}
+	return config
 }
 
 // latestConfig はハンドラが受け取った最新の設定。ビルダから読む。
@@ -97,16 +114,16 @@ func rememberConfig(cfg sdk.Config) {
 	latestConfig.Store(&cfg)
 }
 
-// sourceProviderOf はビルダに渡す「今のデータソースの指定を返す関数」を作る。
+// configProviderOf はビルダに渡す「今の設定（データソースの指定と言語）を返す関数」を作る。
 // 設定画面や config.json の編集を反映できるよう、呼ばれるたびに読み直す。
 // 展開（グロブ・ZIP を開く）はビルダ側の build がやる。
-func sourceProviderOf(pluginDir string) func() []string {
-	return func() []string {
+func configProviderOf(pluginDir string) func() pluginConfig {
+	return func() pluginConfig {
 		var base sdk.Config
 		if stored := latestConfig.Load(); stored != nil {
 			base = *stored
 		}
-		return sourcePatternsOf(pluginDir, base)
+		return configOf(pluginDir, base)
 	}
 }
 
@@ -132,15 +149,15 @@ func main() {
 	}
 
 	pluginDir := extractPluginDir(os.Args)
-	provider := sourceProviderOf(pluginDir)
+	provider := configProviderOf(pluginDir)
 
 	sdk.Run(sdk.Handler{
-		RepName:       repName,
-		DefaultConfig: defaultConfig(),
+		RepName:          repName,
+		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
 		BuildCache: func(_ context.Context, cfg sdk.Config) error {
-			return buildOnce(pluginDir, sourcePatternsOf(pluginDir, cfg))
+			return buildOnce(pluginDir, configOf(pluginDir, cfg))
 		},
 
 		// ハンドラは全部「ビルダを起こして、今キャッシュにあるぶんを即返す」。
@@ -161,11 +178,13 @@ func main() {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
+			// 言語は表示のときに当てる（キャッシュには訳した値を入れていないので、言語を変えても作り直さない）
+			lang := configOf(pluginDir, cfg).Language
 			convTitle, msg, err := globalCache.GetMsgByID(pluginDir, kyouID)
 			if err != nil {
-				return chatview.RenderNotFound(), nil
+				return chatview.RenderNotFound(lang), nil
 			}
-			return renderMessageHTML(convTitle, msg), nil
+			return renderMessageHTML(lang, convTitle, msg), nil
 		},
 
 		// ここでファイルを走査してはいけない。IsAlive(5秒)と同じスロットに並ぶ。
@@ -174,10 +193,10 @@ func main() {
 			startBuilder(pluginDir, provider)
 
 			// 展開はグロブと stat だけで ZIP は開かない（ZIP を開くのはビルダだけ）。
-			patterns := sourcePatternsOf(pluginDir, cfg)
-			src := sdk.ExpandSourcePatterns(patterns)
+			config := configOf(pluginDir, cfg)
+			src := sdk.ExpandSourcePatterns(config.Patterns)
 			stats := globalCache.GetStats(pluginDir)
-			return renderConfigHTML(pluginDir, stats, patterns, src), nil
+			return renderConfigHTML(pluginDir, config, stats, src), nil
 		},
 
 		PostConfig: func(_ context.Context, form map[string]string, cfg sdk.Config) (sdk.Config, error) {
@@ -188,6 +207,10 @@ func main() {
 				// 設定画面のテキストエリアは1行1指定。config.json には配列で書き戻す
 				// (1行の文字列でも parseSourcePatterns は読めるが、配列のほうが手で編集しやすい)。
 				cfg[configKeySourceDirs] = splitSourceDirsForm(v)
+			}
+			// 言語を変えたら、次の構築で走査の警告をその言語で書き直す（記録はキャッシュに訳を持たないので作り直さない）
+			if lang, ok := sdk.LanguageFromForm(form); ok {
+				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			rememberConfig(cfg)
 			globalBuilder.Kick()

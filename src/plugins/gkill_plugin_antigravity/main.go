@@ -75,8 +75,8 @@ func main() {
 	provider := configProviderOf(pluginDir)
 
 	sdk.Run(sdk.Handler{
-		RepName:       repName,
-		DefaultConfig: defaultConfig(),
+		RepName:          repName,
+		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
 		BuildCache: func(_ context.Context, cfg sdk.Config) error {
@@ -119,11 +119,13 @@ func main() {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
+			// 注記の見出しはキャッシュに焼いてあり、ラベル・折りたたみの見出しはここで訳す。どちらも同じ設定の言語
+			lang := languageOrOS(configOf(pluginDir, cfg).Language)
 			built, err := globalCache.QueryBody(pluginDir, kyouID)
 			if err != nil {
-				return chatview.RenderNotFound(), nil
+				return chatview.RenderNotFound(lang), nil
 			}
-			return renderMessageHTML(built), nil
+			return renderMessageHTML(lang, built), nil
 		},
 
 		// ここでファイルを走査してはいけない。IsAlive(5秒)と同じスロットに並ぶ。
@@ -133,7 +135,7 @@ func main() {
 
 			config := configOf(pluginDir, cfg)
 			stats := globalCache.Stats(pluginDir)
-			return renderConfigHTML(pluginDir, stats, config.Patterns, expandPatterns(config.Patterns)), nil
+			return renderConfigHTML(pluginDir, config, stats, expandPatterns(config.Patterns)), nil
 		},
 
 		PostConfig: func(_ context.Context, form map[string]string, cfg sdk.Config) (sdk.Config, error) {
@@ -144,6 +146,10 @@ func main() {
 				// 設定画面のテキストエリアは1行1指定。config.json には配列で書き戻す
 				// (1行の文字列でも ParseSourcePatterns は読めるが、配列のほうが手で編集しやすい)。
 				cfg[configKeySourceDirs] = splitSourceDirsForm(v)
+			}
+			// 言語を変えたら、次の構築で記録を作り直す（cache.resetIfLanguageChanged）
+			if lang, ok := sdk.LanguageFromForm(form); ok {
+				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			rememberConfig(cfg)
 			// 対象から外れたファイルは、次の走査で「消えたファイル」として

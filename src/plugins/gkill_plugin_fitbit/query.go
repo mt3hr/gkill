@@ -8,9 +8,12 @@ import (
 )
 
 // dailyMetricColumns は daily_metric から読む列。Scan の順序と一致させること。
-const dailyMetricColumns = `kyou_id, metric_key, date_local, title, num_value, unit,
+//
+// title / unit / search_text の列は読まない。表示名・単位・照合テキストは言語に依るので、
+// 読み出し時に metric_key から訳して作る（localize）。
+const dailyMetricColumns = `kyou_id, metric_key, date_local, num_value,
  sample_count, min_value, max_value, devices, source_paths, hour_sums, hour_counts,
- search_text, related_unix, update_unix`
+ related_unix, update_unix`
 
 // QueryDailyMetrics は期間に含まれる集計結果を返す。
 //
@@ -74,13 +77,13 @@ func (c *cache) QueryDailyMetrics(pluginDir string, config pluginConfig, startUn
 		if err != nil {
 			return nil, err
 		}
-		metrics = append(metrics, metric)
+		metrics = append(metrics, metric.localize(config.Language))
 	}
 	return metrics, rows.Err()
 }
 
-// QueryDailyMetric は1件を返す。無ければ (nil, nil)。
-func (c *cache) QueryDailyMetric(pluginDir string, kyouID string) (*dailyMetric, error) {
+// QueryDailyMetric は1件を返す。無ければ (nil, nil)。表示名などは lang で訳す。
+func (c *cache) QueryDailyMetric(pluginDir string, lang string, kyouID string) (*dailyMetric, error) {
 	// 構築を待たない（QueryDailyMetrics と同じ理由）
 	if err := c.openDB(pluginDir); err != nil {
 		return nil, err
@@ -99,21 +102,45 @@ func (c *cache) QueryDailyMetric(pluginDir string, kyouID string) (*dailyMetric,
 	if err != nil {
 		return nil, err
 	}
+	metric = metric.localize(lang)
 	return &metric, nil
 }
 
 func scanDailyMetric(rows *sql.Rows) (dailyMetric, error) {
 	var metric dailyMetric
 	err := rows.Scan(
-		&metric.KyouID, &metric.MetricKey, &metric.DateLocal, &metric.Title,
-		&metric.NumValue, &metric.Unit, &metric.SampleCount,
+		&metric.KyouID, &metric.MetricKey, &metric.DateLocal,
+		&metric.NumValue, &metric.SampleCount,
 		&metric.MinValue, &metric.MaxValue, &metric.Devices, &metric.SourcePaths,
-		&metric.HourSums, &metric.HourCounts, &metric.SearchText,
+		&metric.HourSums, &metric.HourCounts,
 		&metric.RelatedUnix, &metric.UpdateUnix)
 	if err != nil {
 		return dailyMetric{}, fmt.Errorf("error at scan daily metric: %w", err)
 	}
 	return metric, nil
+}
+
+// localize は表示名・単位・タグ・照合テキストを lang で埋める。
+//
+// 照合テキストは「表示名 キー 単位 数値 デバイス 日付 rep名」を空白でつないだもの
+// （多言語対応の前にキャッシュへ焼き込んでいたものと同じ並び）。表示名と単位はその言語のものなので、
+// 日本語では今までどおり日本語の名前で、英語なら英語の名前で当たる。キーは言語に依らず当たる。
+func (m dailyMetric) localize(lang string) dailyMetric {
+	def, known := metricByKey[m.MetricKey]
+	if known {
+		m.Title = def.title(lang)
+		m.Unit = def.unit(lang)
+		m.Tag = def.tag()
+	} else {
+		// レジストリから消えた指標（次の畳み直しで消える）。キーをそのまま名前にする
+		m.Title, m.Unit, m.Tag = m.MetricKey, "", m.MetricKey
+	}
+	// devices は改行区切りで持っている。焼き込んでいたときは空白でつないでいた
+	devices := strings.ReplaceAll(m.Devices, "\n", " ")
+	m.SearchText = strings.Join([]string{
+		m.Title, m.MetricKey, m.Unit, m.NumValue, devices, m.DateLocal, repName,
+	}, " ")
+	return m
 }
 
 // Stats は設定画面に出す統計を返す。

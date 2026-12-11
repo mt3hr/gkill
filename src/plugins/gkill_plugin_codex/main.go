@@ -74,8 +74,8 @@ func main() {
 	provider := configProviderOf(pluginDir)
 
 	sdk.Run(sdk.Handler{
-		RepName:       repName,
-		DefaultConfig: defaultConfig(),
+		RepName:          repName,
+		NewDefaultConfig: defaultConfig,
 
 		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
 		BuildCache: func(_ context.Context, cfg sdk.Config) error {
@@ -117,11 +117,12 @@ func main() {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
+			lang := configOf(pluginDir, cfg).Language
 			built, err := globalCache.QueryBody(pluginDir, kyouID)
 			if err != nil {
-				return chatview.RenderNotFound(), nil
+				return chatview.RenderNotFound(lang), nil
 			}
-			return renderMessageHTML(built), nil
+			return renderMessageHTML(built, lang), nil
 		},
 
 		// ここでファイルを走査してはいけない。IsAlive(5秒)と同じスロットに並ぶ。
@@ -131,7 +132,7 @@ func main() {
 
 			config := configOf(pluginDir, cfg)
 			stats := globalCache.Stats(pluginDir)
-			return renderConfigHTML(pluginDir, stats, config.Patterns, expandPatterns(config.Patterns)), nil
+			return renderConfigHTML(pluginDir, config, stats, expandPatterns(config.Patterns)), nil
 		},
 
 		PostConfig: func(_ context.Context, form map[string]string, cfg sdk.Config) (sdk.Config, error) {
@@ -145,6 +146,10 @@ func main() {
 			}
 			if v, ok := form[configKeySubagentMode]; ok {
 				cfg[configKeySubagentMode] = parseSubagentMode(v)
+			}
+			// 言語を変えたら、次の構築でキャッシュを作り直す（cache.resetIfLanguageChanged）
+			if lang, ok := sdk.LanguageFromForm(form); ok {
+				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			rememberConfig(cfg)
 			// 対象から外れたファイルは、次の走査で「消えたファイル」として

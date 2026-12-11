@@ -24,6 +24,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 	"github.com/spf13/cobra"
 )
 
@@ -51,6 +52,7 @@ var (
 	setupComponents  string
 	setupAIClients   string
 	setupAIKind      string
+	setupPluginLang  string
 )
 
 // SetupCmd は Windows インストーラーがファイルを写したあとの手順を、決まった順で全部行う。
@@ -88,6 +90,14 @@ var SetupCmd = &cobra.Command{
 			}
 			plugins = pluginSelectionFromComponents(setupComponents)
 		}
+		pluginLanguage := ""
+		if setupPluginLang != "" {
+			// インストーラーの言語（Inno の [Languages] の名前 = ja / en / …）。対応外は何かを変える前に止める
+			pluginLanguage = sdk.NormalizeLanguage(setupPluginLang)
+			if pluginLanguage == "" {
+				return fmt.Errorf("--plugin_language に使えない言語です: %s（使えるのは %s）", setupPluginLang, strings.Join(sdk.SupportedLanguages, " / "))
+			}
+		}
 		var aiClients func(ctx context.Context, endpoint *LocalServerEndpoint, out io.Writer) error
 		if cmd.Flags().Changed("ai_clients") {
 			aiClients, err = setupAIClientsStep(setupAIClients, setupAIKind)
@@ -100,6 +110,8 @@ var SetupCmd = &cobra.Command{
 			AccountFile:    setupAccountFile,
 			Plugins:        plugins,
 			PluginsFrom:    from,
+			PluginLanguage: pluginLanguage,
+			InitPluginConf: runPluginInitConfig,
 			HomeDir:        gkillHomeDir,
 			ConfigDir:      configDir,
 			Autostart:      controller,
@@ -123,6 +135,7 @@ func init() {
 	SetupCmd.Flags().StringVar(&setupAccountFile, "account_file", "", "custom の入力（key=value の行。user_id / password / admin_password / passwordless_local_login）。読んだら消す")
 	SetupCmd.Flags().StringVar(&setupPlugins, "plugins", pluginSelectionKeep, "同梱プラグイン: keep（入っているものを入れ替えるだけ） / none（同梱のものを全部外す） / 名前のカンマ区切り（それに揃える）")
 	SetupCmd.Flags().StringVar(&setupComponents, "components", "", "インストーラーで選ばれたコンポーネント（WizardSelectedComponents のまま。plugins\\<名前> だけを拾い、それに揃える）")
+	SetupCmd.Flags().StringVar(&setupPluginLang, "plugin_language", "", "同梱プラグインの表示の言語（ja / en / zh / ko / es / fr / de）。置いたプラグインの config.json に language が無いときだけ書く（あれば利用者の選択を残す）。渡さなければ書かない")
 	SetupCmd.Flags().StringVar(&setupPluginsFrom, "plugins_from", "", "同梱プラグインの置き場（既定はこの exe の隣の plugins/）")
 	SetupCmd.Flags().StringVar(&setupAIClients, "ai_clients", "", "MCP サーバを登録する AI アプリ（ai_clients の --clients と同じ名前のカンマ区切り）。渡すと、選ばなかったアプリからは gkill が書いたままの項を外す。渡さなければ触らない")
 	SetupCmd.Flags().StringVar(&setupAIKind, "ai_kind", "read", "AI に許す操作: read（読み取りだけ） / readwrite（読み書き）")
@@ -161,6 +174,10 @@ type setupRunOptions struct {
 	PluginsFrom string
 	HomeDir     string
 	ConfigDir   string
+	// PluginLanguage は置いた同梱プラグインの config.json に書く言語（"" なら書かない）。setup_plugin_language.go
+	PluginLanguage string
+	// InitPluginConf はプラグインに config.json の雛形を置かせる（--gkill-init-config）
+	InitPluginConf initPluginConfigFunc
 
 	Autostart setupAutostart
 	// Migrate はデータの形の移行（段1の migrate と同じ）
@@ -457,7 +474,7 @@ func soleGeneralUserID(ctx context.Context, configDir string) (string, error) {
 }
 
 // setupPluginsForUser は利用者のフォルダの同梱プラグインを --plugins に揃える。利用者が決まらない keep は何もしない。
-func setupPluginsForUser(_ context.Context, opts setupRunOptions, userID string, out io.Writer) error {
+func setupPluginsForUser(ctx context.Context, opts setupRunOptions, userID string, out io.Writer) error {
 	if userID == "" {
 		fmt.Fprintln(out, "（入っている利用者が分からないので、プラグインには触りません）")
 		return nil
@@ -476,12 +493,16 @@ func setupPluginsForUser(_ context.Context, opts setupRunOptions, userID string,
 		}
 		return err
 	}
-	installed, removed, err := syncBundledPlugins(pluginUserDirIn(opts.HomeDir, userID), bundled, opts.Plugins)
+	userDir := pluginUserDirIn(opts.HomeDir, userID)
+	installed, removed, err := syncBundledPlugins(userDir, bundled, opts.Plugins)
 	for _, name := range installed {
 		fmt.Fprintf(out, "installed: %s\n", name)
 	}
 	for _, name := range removed {
 		fmt.Fprintf(out, "uninstalled: %s\n", name)
+	}
+	if opts.PluginLanguage != "" && opts.InitPluginConf != nil {
+		setPluginLanguages(ctx, userDir, userID, bundled, installed, opts.PluginLanguage, opts.InitPluginConf, out)
 	}
 	return err
 }

@@ -30,7 +30,8 @@ const htmlSniffBytes = 64 << 10
 // 黙って0件にすると「プラグインが壊れている」と読まれてしまう（ADR-0310 と同じ考え方）。
 // 中身を見るのは、Takeout の "Gemini" フォルダに Gems と予定アクションの空 HTML が
 // 必ず入っていて（実物は中身が <div></div> だけ）、それで警告を出したくないため。
-func classifyEntries(set *sdk.SourceSet) (jsonEntries []sdk.SourceEntry, problems []sdk.SourceProblem) {
+// lang は問題の文言の言語。
+func classifyEntries(lang string, set *sdk.SourceSet) (jsonEntries []sdk.SourceEntry, problems []sdk.SourceProblem) {
 	if set == nil {
 		return nil, nil
 	}
@@ -43,7 +44,7 @@ func classifyEntries(set *sdk.SourceSet) (jsonEntries []sdk.SourceEntry, problem
 				problems = append(problems, sdk.SourceProblem{
 					Kind:    sdk.ProblemExtractedFolder,
 					Path:    entry.Path,
-					Message: htmlFormatMessage,
+					Message: htmlFormatMessage(lang),
 				})
 			}
 		}
@@ -67,7 +68,9 @@ func looksLikeGeminiActivityHTML(entry sdk.SourceEntry) bool {
 // 同じ往復が複数の書き出しに入っていたら、新しい書き出し（exportRanks の値が小さいほう）を残す。
 // Takeout は同じフォルダに世代が並ぶのが普通で、Gemini のアクティビティは
 // 「その時点までの全履歴」が毎回まるごと入るため、放っておくと同じ往復が世代のぶんだけ並ぶ。
-func loadExchanges(entries []sdk.SourceEntry, exportRanks map[string]int) ([]geminiExchange, error) {
+//
+// lang は読めなかったときのエラー文の言語（設定画面に出る）。
+func loadExchanges(lang string, entries []sdk.SourceEntry, exportRanks map[string]int) ([]geminiExchange, error) {
 	type ranked struct {
 		exchange geminiExchange
 		rank     int
@@ -82,7 +85,7 @@ func loadExchanges(entries []sdk.SourceEntry, exportRanks map[string]int) ([]gem
 	read := 0
 
 	for _, entry := range entries {
-		records, isGemini, err := readActivityEntry(entry)
+		records, isGemini, err := readActivityEntry(lang, entry)
 		if err != nil {
 			return nil, err
 		}
@@ -135,16 +138,17 @@ func loadExchanges(entries []sdk.SourceEntry, exportRanks map[string]int) ([]gem
 
 // readActivityEntry は ZIP のエントリ1つを伸長ストリームのまま読む。展開はしない。
 // 先頭の1件を見て Gemini のアクティビティでなければ、そこで読むのをやめる。
-func readActivityEntry(entry sdk.SourceEntry) (records []geminiActivity, isGemini bool, err error) {
+// エラー文は設定画面に出るので lang で書く。
+func readActivityEntry(lang string, entry sdk.SourceEntry) (records []geminiActivity, isGemini bool, err error) {
 	reader, err := entry.Open()
 	if err != nil {
-		return nil, false, fmt.Errorf("%s の読み込みに失敗しました: %w", entry.Path, err)
+		return nil, false, fmt.Errorf("%s: %w", tr(lang, "ERROR_READ_ENTRY", "path", entry.Path), err)
 	}
 	defer func() { _ = reader.Close() }()
 
 	records, isGemini, err = decodeActivityArray(reader)
 	if err != nil {
-		return nil, false, fmt.Errorf("%s のパースに失敗しました: %w", entry.Path, err)
+		return nil, false, fmt.Errorf("%s: %w", tr(lang, "ERROR_PARSE_ENTRY", "path", entry.Path), err)
 	}
 	return records, isGemini, nil
 }

@@ -1,0 +1,20 @@
+{
+    "RECORD_QUESTION_ANSWERS": "Your answers: {answers}",
+    "SENDER_YOU": "You",
+    "SUBAGENT_LABEL": "{type} “{description}”",
+    "CONFIG_COMMENT": "Write folder or file paths in source_dirs. The wildcards * ** ? [], a leading ~ and environment variables (such as $HOME) can be used. A folder is scanned recursively for session logs (.jsonl); a file given directly is read as it is. Leave it empty to read ~/.claude/projects. Write the display language (ja / en / zh / ko / es / fr / de) in language; without it the OS language is used. Edits take effect from the next search (no need to restart gkill). Keys starting with _ are only explanations and can be deleted.",
+    "CONFIG_TITLE": "Claude Code chat log plugin",
+    "PROGRESS_UNIT_SESSIONS": "sessions",
+    "STAT_TARGET_FILES": "Target files",
+    "STAT_KYOU_COUNT": "Kyou",
+    "STAT_LAST_SCAN": "Last scan",
+    "STAT_CACHE_DB": "Cache DB",
+    "NOTICE_SCAN_ERROR": "Error while scanning:",
+    "FORM_SOURCE_DIRS_LABEL": "Where the session logs are (one per line: a folder or a file; wildcards allowed; takes effect from the next search after saving)",
+    "NOTE_MATCHED": "matching folders are scanned recursively and matching files are read as they are",
+    "NOTE_DEFAULT_DIR": "If the key is omitted or empty, `{dir}` is used.",
+    "STATUS_LOADED": "Loaded **{count} records**",
+    "STATUS_NOT_LOADED": "Nothing has been loaded yet.",
+    "STATUS_NOT_LOADED_HINT_SOURCE": "Specify the folder that holds Claude Code session logs in “Settings” below.",
+    "STATUS_NOT_LOADED_HINT_BACKGROUND": "Importing runs in the background, so there may be 0 records right after you set it."
+}

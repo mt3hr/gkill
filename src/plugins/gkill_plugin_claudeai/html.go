@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -13,41 +12,47 @@ import (
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは Claude.ai 固有の文言と統計を
 // configview.Page へ写すだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
+// 文言は config.Language で訳す（locales/<言語>.json）。
 //
 // 走査・読み込みはバックグラウンドのビルダが行う。ここでは絶対にファイルを読まない
 // (GetConfigHTML は IsAlive 5秒のスロットに並ぶため)。統計はキャッシュから即答する。
-func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src sdk.ExpandedSource) string {
+func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, src sdk.ExpandedSource) string {
+	lang := config.Language
+	patterns := config.Patterns
 	page := configview.Page{
-		Title: "Claude.ai チャット履歴プラグイン",
+		Lang:  lang,
+		Title: tr(lang, "CONFIG_TITLE"),
 		Progress: configview.Progress{
-			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: "会話",
+			State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: tr(lang, "PROGRESS_UNIT_CONVERSATIONS"),
 		},
 		Stats: []configview.Row{
-			{Label: "ZIP 内の会話ファイル数", Value: configview.Count(stats.FileCount)},
-			{Label: "会話数", Value: configview.Count(stats.ConvCount)},
-			{Label: "メッセージ数", Value: configview.Count(stats.MessageCount)},
-			{Label: "最終スキャン", Value: configview.FormatUnix(stats.LastScanUnix)},
-			{Label: "キャッシュDB", Value: sdk.CacheDBPath(pluginDir), Code: true},
+			{Label: tr(lang, "STAT_CONVERSATION_FILES"), Value: configview.Count(stats.FileCount)},
+			{Label: tr(lang, "STAT_CONVERSATIONS"), Value: configview.Count(stats.ConvCount)},
+			{Label: tr(lang, "STAT_MESSAGES"), Value: configview.Count(stats.MessageCount)},
+			{Label: tr(lang, "STAT_LAST_SCAN"), Value: configview.FormatUnix(stats.LastScanUnix)},
+			{Label: tr(lang, "STAT_CACHE_DB"), Value: sdk.CacheDBPath(pluginDir), Code: true},
 		},
 		Notices: []configview.Notice{
-			configview.MissingPatterns(src.Missing),
-			sourceProblemsNotice(stats.SourceProblems),
-			configview.ErrorNotice("スキャン時のエラー:", stats.LastScanError),
+			configview.MissingPatterns(lang, src.Missing),
+			sourceProblemsNotice(lang, stats.SourceProblems),
+			configview.ErrorNotice(tr(lang, "NOTICE_SCAN_ERROR"), stats.LastScanError),
 		},
 		Patterns: patterns,
 		Expanded: &configview.Expanded{Dirs: src.Dirs, Files: src.Files},
-		Form: &configview.Form{Fields: []configview.Field{{
-			Key:   "source_dirs",
-			Label: "取り込み元（1行に1つ。エクスポート ZIP を置いたフォルダ、または ZIP そのもの。ワイルドカードも可。保存すると次の検索から反映されます）",
-			Value: strings.Join(patterns, "\n"),
-		}}},
+		Form: &configview.Form{Fields: []configview.Field{
+			{
+				Key:   configKeySourceDirs,
+				Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
+				Value: strings.Join(patterns, "\n"),
+			},
+			configview.LanguageField(lang, config.ConfiguredLanguage),
+		}},
 		ConfigFile: &configview.ConfigFile{
 			Path:   filepath.Join(pluginDir, "config.json"),
-			Sample: configview.SampleJSON(defaultConfig()),
-			Notes: []string{configview.SourceDirsNote(
-				"マッチしたフォルダは再帰的に走査して `*.zip` を探し、ZIP の中の `conversations.json` を読みます。"+
-					"ZIP を直接指定してもかまいません。**ZIP は解凍しないでください**(解凍したフォルダや JSON は読みません)",
-				"キーごと省略するか空にすると、このプラグインのフォルダを見ます。",
+			Sample: configview.SampleJSON(defaultConfigIn(lang)),
+			Notes: []string{configview.SourceDirsNote(lang,
+				tr(lang, "NOTE_MATCHED"),
+				tr(lang, "NOTE_EMPTY_MEANS_PLUGIN_DIR"),
 			)},
 		},
 	}
@@ -55,23 +60,22 @@ func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src
 	if stats.MessageCount > 0 {
 		page.Status = &configview.Status{
 			Loaded: true,
-			Headline: fmt.Sprintf("**%s 件**のメッセージ(会話 %s 件)を読み込んでいます",
-				configview.Count(stats.MessageCount), configview.Count(stats.ConvCount)),
-			Lines: []string{"データを更新するには、Claude.ai から再エクスポートして ZIP を置き換えてください" +
-				"（古い ZIP を残しても、同じ会話は新しいほうだけを使います）。"},
+			Headline: tr(lang, "STATUS_LOADED",
+				"messages", configview.Count(stats.MessageCount), "conversations", configview.Count(stats.ConvCount)),
+			Lines: []string{tr(lang, "STATUS_LOADED_UPDATE_HINT")},
 		}
 	} else {
 		page.Status = &configview.Status{
-			Headline: "まだ読み込まれていません。",
+			Headline: tr(lang, "STATUS_NOT_LOADED"),
 			Lines: []string{
-				"取り込みはバックグラウンドで進むので、指定した直後は0件のことがあります。",
-				"エクスポート手順:",
+				tr(lang, "STATUS_NOT_LOADED_HINT_BACKGROUND"),
+				tr(lang, "STATUS_EXPORT_STEPS_HEADING"),
 			},
 			Steps: []string{
-				"Claude.ai にログイン → 左下のアカウントアイコン → **Settings**",
-				"「Privacy」→「**Export data**」をクリック",
-				"ZIP（`conversations-000.zip` など）が届いたら**解凍せず**、そのまま下の「設定」で指定したフォルダに置く",
-				"ZIP の中の `conversations.json` を自動で読みます。解凍した JSON は読みません",
+				tr(lang, "EXPORT_STEP_LOGIN"),
+				tr(lang, "EXPORT_STEP_OPEN"),
+				tr(lang, "EXPORT_STEP_PLACE"),
+				tr(lang, "EXPORT_STEP_READ"),
 			},
 		}
 	}
@@ -79,11 +83,12 @@ func renderConfigHTML(pluginDir string, stats cacheStats, patterns []string, src
 }
 
 // sourceProblemsNotice は走査で見つかった問題（ZIP ではないものの指定など）を警告にする。0件なら空。
-func sourceProblemsNotice(problems []sourceProblemRow) configview.Notice {
+// 問題の文（Message）は構築のときにその時の言語で書いてある（言語を変えると次の構築で書き直る）。
+func sourceProblemsNotice(lang string, problems []sourceProblemRow) configview.Notice {
 	if len(problems) == 0 {
 		return configview.Notice{}
 	}
-	n := configview.Notice{Title: "走査で見つかった問題:"}
+	n := configview.Notice{Title: tr(lang, "NOTICE_SOURCE_PROBLEMS")}
 	for _, problem := range problems {
 		n.Items = append(n.Items, configview.Item{Code: problem.Path, Text: problem.Message})
 	}

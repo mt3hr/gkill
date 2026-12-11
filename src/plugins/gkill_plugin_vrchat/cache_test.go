@@ -45,7 +45,7 @@ func newTestCache(t *testing.T) (*cache, string) {
 
 func mustBuild(t *testing.T, c *cache, pluginDir string, patterns ...string) {
 	t.Helper()
-	if err := c.build(pluginDir, pluginConfig{Patterns: patterns}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: patterns, Language: "ja"}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 }
@@ -122,7 +122,7 @@ func TestDuplicateSessionUsesLargestFile(t *testing.T) {
 		t.Fatalf("remove: %v", err)
 	}
 	mustBuild(t, c, pluginDir, original, copied)
-	short := buildRecords(mustParse(t, shortPath))
+	short := buildRecords(mustParse(t, shortPath), "ja")
 	if got := countRows(t, c, `SELECT COUNT(*) FROM record`); got != len(short) {
 		t.Errorf("record = %d, want 短い版の %d件", got, len(short))
 	}

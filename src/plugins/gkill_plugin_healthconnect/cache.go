@@ -722,8 +722,8 @@ func (c *cache) prune() error {
 	})
 }
 
-// storeSourceProblems は走査で見つかった問題を設定画面のために控える。
-func (c *cache) storeSourceProblems(problems []sdk.SourceProblem) {
+// storeSourceProblems は走査で見つかった問題を設定画面のために控える。lang は問題の文（Message）の言語。
+func (c *cache) storeSourceProblems(lang string, problems []sdk.SourceProblem) {
 	rows := make([]sourceProblemRow, 0, len(problems))
 	for _, problem := range problems {
 		rows = append(rows, sourceProblemRow{Path: problem.Path, Message: problem.Message})
@@ -733,6 +733,7 @@ func (c *cache) storeSourceProblems(problems []sdk.SourceProblem) {
 		return
 	}
 	c.setMeta("source_problems", string(encoded))
+	c.setMeta("source_problems_language", lang)
 }
 
 // sourceProblemRow は走査で見つかった問題1件（設定画面用）。

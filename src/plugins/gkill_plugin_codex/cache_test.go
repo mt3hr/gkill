@@ -55,7 +55,7 @@ func newTestCache(t *testing.T) (*cache, string) {
 }
 
 func testConfig(sourceDir string) pluginConfig {
-	return pluginConfig{Patterns: []string{sourceDir}, SubagentMode: subagentModeFold, ScanWorkers: 2}
+	return pluginConfig{Patterns: []string{sourceDir}, SubagentMode: subagentModeFold, ScanWorkers: 2, Language: "ja"}
 }
 
 func mustBuild(t *testing.T, c *cache, pluginDir, sourceDir string) {
@@ -457,7 +457,7 @@ func TestStatsReportsProgressWithoutScanning(t *testing.T) {
 func TestBuildReportsMissingPattern(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	missing := filepath.Join(t.TempDir(), "居ないフォルダ")
-	if err := c.build(pluginDir, pluginConfig{Patterns: []string{missing}, SubagentMode: subagentModeFold}); err != nil {
+	if err := c.build(pluginDir, pluginConfig{Patterns: []string{missing}, SubagentMode: subagentModeFold, Language: "ja"}); err != nil {
 		t.Fatalf("build: %v", err)
 	}
 	stats := c.Stats(pluginDir)

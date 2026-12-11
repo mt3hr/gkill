@@ -188,7 +188,7 @@ func newTestCache(t *testing.T) (*cache, string) {
 }
 
 func testConfig(patterns ...string) pluginConfig {
-	return pluginConfig{Patterns: patterns, MaxGitDirBytes: defaultMaxGitDirMB << 20}
+	return pluginConfig{Patterns: patterns, MaxGitDirBytes: defaultMaxGitDirMB << 20, Language: "ja"}
 }
 
 func mustBuild(t *testing.T, c *cache, pluginDir string, patterns ...string) {

@@ -31,6 +31,9 @@ const DefaultMaxItems = 20
 
 // Page は設定画面1枚ぶんの描画モデル。欄の順に上から描く。
 type Page struct {
+	// Lang は画面の言語（sdk.LanguageOf(cfg)）。SDK が描く固定の文言（見出し・保存ボタン・進捗など）をこの言語で出す。
+	// 空なら OS の言語。プラグインが渡す文言（Title・Intro など）はプラグインが自分で訳してから入れる。
+	Lang string
 	// Title は見出し（h2）。
 	Title string
 	// Intro は見出しの直下の補足（Prose 記法）。空なら出さない。
@@ -155,35 +158,39 @@ type ConfigFile struct {
 
 // Render は設定画面の HTML を返す。
 func Render(p Page) string {
+	lang := p.Lang
+	if lang == "" {
+		lang = sdk.OSLanguage()
+	}
 	var sb strings.Builder
-	sb.WriteString(headHTML)
+	sb.WriteString(headHTMLFor(lang))
 	sb.WriteString(`<h2>` + html.EscapeString(p.Title) + `</h2>`)
 	if p.Intro != "" {
 		sb.WriteString(`<p class="hint">` + Prose(p.Intro) + `</p>`)
 	}
 	renderStatus(&sb, p.Status)
-	renderProgress(&sb, p.Progress)
+	renderProgress(&sb, lang, p.Progress)
 	renderStats(&sb, p.Stats)
 	for _, n := range p.Notices {
-		renderNotice(&sb, n)
+		renderNotice(&sb, lang, n)
 	}
-	renderPatterns(&sb, p.Patterns)
-	renderExpanded(&sb, p.Expanded)
+	renderPatterns(&sb, lang, p.Patterns)
+	renderExpanded(&sb, lang, p.Expanded)
 	for _, s := range p.Sections {
-		renderSection(&sb, s)
+		renderSection(&sb, lang, s)
 	}
-	renderForm(&sb, p.Form)
-	renderConfigFile(&sb, p.ConfigFile)
+	renderForm(&sb, lang, p.Form)
+	renderConfigFile(&sb, lang, p.ConfigFile)
 	sb.WriteString(`</body></html>`)
 	return sb.String()
 }
 
 // MissingPatterns は「何にもマッチしなかった指定」の警告。0件なら空の Notice（Render が飛ばす）。
-func MissingPatterns(missing []string) Notice {
+func MissingPatterns(lang string, missing []string) Notice {
 	if len(missing) == 0 {
 		return Notice{}
 	}
-	n := Notice{Title: "次の指定は何にもマッチしませんでした:"}
+	n := Notice{Title: sdk.T(lang, "CONFIGVIEW_MISSING_PATTERNS_TITLE")}
 	for _, m := range missing {
 		n.Items = append(n.Items, Item{Code: m})
 	}
@@ -227,24 +234,24 @@ func renderStatus(sb *strings.Builder, s *Status) {
 	sb.WriteString(`</div>`)
 }
 
-func progressLabel(state string) string {
+func progressLabel(lang string, state string) string {
 	switch state {
 	case "scanning":
-		return "データソースを走査しています…"
+		return sdk.T(lang, "CONFIGVIEW_PROGRESS_SCANNING")
 	case "ingesting":
-		return "取り込み中"
+		return sdk.T(lang, "CONFIGVIEW_PROGRESS_INGESTING")
 	case "folding":
-		return "集計中"
+		return sdk.T(lang, "CONFIGVIEW_PROGRESS_FOLDING")
 	}
-	return "処理中…"
+	return sdk.T(lang, "CONFIGVIEW_PROGRESS_OTHER")
 }
 
-func renderProgress(sb *strings.Builder, p Progress) {
+func renderProgress(sb *strings.Builder, lang string, p Progress) {
 	switch p.State {
 	case "", "idle", "error":
 		return
 	}
-	sb.WriteString(`<div class="ok"><p>` + progressLabel(p.State))
+	sb.WriteString(`<div class="ok"><p>` + progressLabel(lang, p.State))
 	if p.Total > 0 {
 		percent := p.Done * 100 / p.Total
 		percent = max(0, min(100, percent))
@@ -281,7 +288,7 @@ func renderStats(sb *strings.Builder, rows []Row) {
 	sb.WriteString(`</table>`)
 }
 
-func renderNotice(sb *strings.Builder, n Notice) {
+func renderNotice(sb *strings.Builder, lang string, n Notice) {
 	if n.Title == "" && n.Text == "" && len(n.Items) == 0 {
 		return
 	}
@@ -293,42 +300,43 @@ func renderNotice(sb *strings.Builder, n Notice) {
 		sb.WriteString(`<p>` + Prose(n.Text) + `</p>`)
 	}
 	if len(n.Items) > 0 {
-		writeItems(sb, n.Items, n.Max)
+		writeItems(sb, lang, n.Items, n.Max)
 	}
 	sb.WriteString(`</div>`)
 }
 
-func renderPatterns(sb *strings.Builder, patterns []string) {
+func renderPatterns(sb *strings.Builder, lang string, patterns []string) {
 	if len(patterns) == 0 {
 		return
 	}
-	sb.WriteString(`<h3>設定されている指定</h3><ul>`)
+	sb.WriteString(`<h3>` + html.EscapeString(sdk.T(lang, "CONFIGVIEW_PATTERNS_TITLE")) + `</h3><ul>`)
 	for _, p := range patterns {
 		it := Item{Code: p}
 		if sdk.HasGlobMeta(p) {
-			it.Tag = "パターン"
+			it.Tag = sdk.T(lang, "CONFIGVIEW_PATTERN_TAG")
 		}
 		writeItem(sb, it)
 	}
 	sb.WriteString(`</ul>`)
 }
 
-func renderExpanded(sb *strings.Builder, e *Expanded) {
+func renderExpanded(sb *strings.Builder, lang string, e *Expanded) {
 	if e == nil {
 		return
 	}
-	fmt.Fprintf(sb, `<h3>展開結果 (フォルダ %s / ファイル %s)</h3>`, Count(len(e.Dirs)), Count(len(e.Files)))
+	sb.WriteString(`<h3>` + html.EscapeString(sdk.T(lang, "CONFIGVIEW_EXPANDED_TITLE",
+		"dirs", Count(len(e.Dirs)), "files", Count(len(e.Files)))) + `</h3>`)
 	items := make([]Item, 0, len(e.Dirs)+len(e.Files))
 	for _, d := range e.Dirs {
-		items = append(items, Item{Code: d, Text: "(再帰的に走査)"})
+		items = append(items, Item{Code: d, Text: sdk.T(lang, "CONFIGVIEW_EXPANDED_RECURSIVE")})
 	}
 	for _, f := range e.Files {
 		items = append(items, Item{Code: f})
 	}
-	writeItems(sb, items, 0)
+	writeItems(sb, lang, items, 0)
 }
 
-func renderSection(sb *strings.Builder, s Section) {
+func renderSection(sb *strings.Builder, lang string, s Section) {
 	count := len(s.Items)
 	if s.Table != nil {
 		count = len(s.Table.Rows)
@@ -345,9 +353,9 @@ func renderSection(sb *strings.Builder, s Section) {
 	case count == 0:
 		sb.WriteString(`<p class="hint">` + Prose(s.Empty) + `</p>`)
 	case s.Table != nil:
-		writeTable(sb, s.Table, s.Max)
+		writeTable(sb, lang, s.Table, s.Max)
 	default:
-		writeItems(sb, s.Items, s.Max)
+		writeItems(sb, lang, s.Items, s.Max)
 	}
 	if s.Note != "" {
 		sb.WriteString(`<p class="hint">` + Prose(s.Note) + `</p>`)
@@ -357,15 +365,14 @@ func renderSection(sb *strings.Builder, s Section) {
 	}
 }
 
-func renderConfigFile(sb *strings.Builder, c *ConfigFile) {
+func renderConfigFile(sb *strings.Builder, lang string, c *ConfigFile) {
 	if c == nil {
 		return
 	}
-	sb.WriteString(`<details><summary>config.json を直接編集する</summary>`)
-	sb.WriteString(`<p class="hint">` + Prose("この画面で保存する代わりに、このプラグインのフォルダ(`manifest.json` と同じ場所)の `config.json` を"+
-		"直接編集してもかまいません。プラグインの起動時に無ければ自動で作られ、編集は次の検索から反映されます(gkillの再起動は不要)。") + `</p>`)
+	sb.WriteString(`<details><summary>` + html.EscapeString(sdk.T(lang, "CONFIGVIEW_CONFIG_FILE_SUMMARY")) + `</summary>`)
+	sb.WriteString(`<p class="hint">` + Prose(sdk.T(lang, "CONFIGVIEW_CONFIG_FILE_HINT")) + `</p>`)
 	if c.Path != "" {
-		sb.WriteString(`<p>編集するファイル: <code>` + html.EscapeString(c.Path) + `</code></p>`)
+		sb.WriteString(`<p>` + html.EscapeString(sdk.T(lang, "CONFIGVIEW_CONFIG_FILE_PATH")) + ` <code>` + html.EscapeString(c.Path) + `</code></p>`)
 	}
 	if c.Sample != "" {
 		sb.WriteString(`<pre>` + html.EscapeString(c.Sample) + `</pre>`)
@@ -390,12 +397,12 @@ func limitOf(max int, n int) int {
 	return max
 }
 
-func writeItems(sb *strings.Builder, items []Item, max int) {
+func writeItems(sb *strings.Builder, lang string, items []Item, max int) {
 	limit := limitOf(max, len(items))
 	sb.WriteString(`<ul>`)
 	for i, it := range items {
 		if i >= limit {
-			fmt.Fprintf(sb, `<li>ほか %s 件</li>`, Count(len(items)-i))
+			sb.WriteString(`<li>` + html.EscapeString(sdk.T(lang, "CONFIGVIEW_MORE_ITEMS", "count", Count(len(items)-i))) + `</li>`)
 			break
 		}
 		writeItem(sb, it)
@@ -420,7 +427,7 @@ func writeItem(sb *strings.Builder, it Item) {
 	sb.WriteString(`<li>` + strings.Join(parts, " ") + `</li>`)
 }
 
-func writeTable(sb *strings.Builder, t *Table, max int) {
+func writeTable(sb *strings.Builder, lang string, t *Table, max int) {
 	limit := limitOf(max, len(t.Rows))
 	sb.WriteString(`<table>`)
 	if len(t.Header) > 0 {
@@ -444,6 +451,6 @@ func writeTable(sb *strings.Builder, t *Table, max int) {
 	}
 	sb.WriteString(`</table>`)
 	if len(t.Rows) > shown {
-		fmt.Fprintf(sb, `<p class="hint">ほか %s 件</p>`, Count(len(t.Rows)-shown))
+		sb.WriteString(`<p class="hint">` + html.EscapeString(sdk.T(lang, "CONFIGVIEW_MORE_ITEMS", "count", Count(len(t.Rows)-shown))) + `</p>`)
 	}
 }

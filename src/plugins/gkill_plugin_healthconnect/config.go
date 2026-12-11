@@ -16,34 +16,39 @@ const defaultSourcePattern = "~/Kyou/HealthConnect_*"
 type pluginConfig struct {
 	Patterns []string
 	Source   sdk.ExpandedSource
+	// Language は記録の名前と設定画面の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
+	Language string
+	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
+	ConfiguredLanguage string
 }
 
 // defaultConfig は config.json が無いときに書き出す既定設定。
+//
+// 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
+	return defaultConfigIn(sdk.TemplateLanguage())
+}
+
+// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す）。
+func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
-		configKeyComment: "source_dirs にヘルスコネクトの書き出し（ZIP）を置いたフォルダを書きます。" +
-			"ZIP は展開せずそのまま置いてください（ZIP の中の health_connect_export.db を読みます。ZIP の名前は問いません）。" +
-			"フォルダを指定すると、その下の *.zip を再帰的に探します。ZIP を直接指定しても構いません。" +
-			"* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。" +
-			"書き出しは毎回データ全体を含むので、週ごとの書き出しを別のフォルダに並べて置けます。" +
-			"日付が重なったときは新しい書き出しの値だけを使います(合算しません)。" +
-			"編集は次の検索から反映されます(gkill の再起動は不要)。" +
-			"_ で始まるキーは説明用なので消して構いません。",
+		configKeyComment: tr(lang, "CONFIG_COMMENT"),
 		configKeyExampleSourceDirs: []string{
 			"~/Kyou/HealthConnect_*",
-			"~/Downloads/ヘルスコネクト.zip",
+			// 書き出しの ZIP の名前は端末の言語で変わる
+			"~/Downloads/" + tr(lang, "HC_ZIP_NAME"),
 			"D:/backup/HealthConnect_*",
 		},
 		configKeySourceDirs: []string{defaultSourcePattern},
 	}
 }
 
-// configOf は設定を読み直して解釈する。
+// currentConfig は config.json を読み直した設定。読めなければ cfg（SDK が起動時に読んだもの）。
 //
 // SDKは config.json をプロセス起動時に一度しか読まないが、この設定は
 // プラグインフォルダの config.json を編集して変えるものなので、
 // 毎回読み直して gkill の再起動なしに反映されるようにする。
-func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
+func currentConfig(pluginDir string, cfg sdk.Config) sdk.Config {
 	latest := cfg
 	if reloaded, err := sdk.LoadConfig(pluginDir); err == nil && len(reloaded) != 0 {
 		latest = reloaded
@@ -51,11 +56,24 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	if latest == nil {
 		latest = sdk.Config{}
 	}
+	return latest
+}
+
+// configOf は設定を読み直して解釈する。
+func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
+	latest := currentConfig(pluginDir, cfg)
 	patterns := sdk.ParseSourcePatterns(latest[configKeySourceDirs], defaultSourcePattern)
 	return pluginConfig{
-		Patterns: patterns,
-		Source:   sdk.ExpandSourcePatterns(patterns),
+		Patterns:           patterns,
+		Source:             sdk.ExpandSourcePatterns(patterns),
+		Language:           sdk.LanguageOf(latest),
+		ConfiguredLanguage: sdk.ConfiguredLanguage(latest),
 	}
+}
+
+// languageOf は記録の名前を出す言語。検索のたびに呼ぶので、取り込み元の展開（configOf）はしない。
+func languageOf(pluginDir string, cfg sdk.Config) string {
+	return sdk.LanguageOf(currentConfig(pluginDir, cfg))
 }
 
 // splitSourceDirsForm は設定画面のテキストエリアを配列にする。

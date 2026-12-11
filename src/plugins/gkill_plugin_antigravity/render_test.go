@@ -10,7 +10,7 @@ import (
 // 詰めて並べると MCP の HTML→テキスト変換でプロジェクト名とモデル名が1語に連結される。
 func TestRenderMessageHTMLLabelsAndChips(t *testing.T) {
 	related := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
-	human := renderMessageHTML(message{
+	human := renderMessageHTML("ja", message{
 		Role: roleHuman, Title: "会話のタイトル", Project: "repo-alpha",
 		Text: "人間の発言", RelatedTime: related, UpdateTime: related,
 	})
@@ -24,7 +24,7 @@ func TestRenderMessageHTMLLabelsAndChips(t *testing.T) {
 		t.Error("会話のタイトルが出ていない")
 	}
 
-	reply := renderMessageHTML(message{
+	reply := renderMessageHTML("ja", message{
 		Role: roleAssistant, Title: "会話のタイトル", Project: "repo-alpha",
 		Model: "gemini-test-model", RelatedTime: related, UpdateTime: related.Add(90 * time.Second),
 		Items: []turnItem{{Kind: itemText, Text: "返事"}},
@@ -67,7 +67,7 @@ func TestSplitReplyTakesLastText(t *testing.T) {
 
 // 本文は必ずエスケープする。経過は折りたたみの中に入る。
 func TestRenderMessageHTMLEscapesAndFolds(t *testing.T) {
-	html := renderMessageHTML(message{
+	html := renderMessageHTML("ja", message{
 		Role: roleAssistant,
 		Items: []turnItem{
 			{Kind: itemText, Text: "途中の報告"},
@@ -88,7 +88,7 @@ func TestRenderMessageHTMLEscapesAndFolds(t *testing.T) {
 // 人間の吹き出しには依頼だけが出る。剥がした前置きは本文の後ろの折りたたみへ。
 func TestRenderMessageHTMLHumanShowsRequestOnly(t *testing.T) {
 	related := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
-	html := renderMessageHTML(message{
+	html := renderMessageHTML("ja", message{
 		Role:        roleHuman,
 		Title:       "会話のタイトル",
 		Text:        "依頼の本文",
@@ -120,7 +120,7 @@ func TestRenderMessageHTMLHumanShowsRequestOnly(t *testing.T) {
 	}
 
 	// 前置きが無ければ折りたたみを出さない
-	plain := renderMessageHTML(message{Role: roleHuman, Text: "依頼だけ", RelatedTime: related})
+	plain := renderMessageHTML("ja", message{Role: roleHuman, Text: "依頼だけ", RelatedTime: related})
 	if strings.Contains(plain, "設定の変更") {
 		t.Error("前置きが無いのに折りたたみが出ている")
 	}
