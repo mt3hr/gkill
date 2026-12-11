@@ -85,7 +85,7 @@ All commands are npm scripts defined in `package.json`. No CGO required (pure Go
 | `npm run release` | `verify_release_gate` → Cross-compile release for all platforms |
 | `npm run build_windows_installer` | Windows インストーラー（Inno Setup）を `build/installer/` に作る。単独ではゲートを通らないので配らない（配るのは `release` が作るもの。ADR-0904） |
 
-**Prerequisites:** Go 1.26.11+ (`src/server/go.mod` declares `go 1.26.11`), Node.js 20.19+ (24.x recommended — `package.json` has no `engines` field, so this is not enforced), `npm i`
+**Prerequisites:** Go 1.26.12+ (`src/server/go.mod` declares `go 1.26.12`), Node.js 20.19+ (24.x recommended — `package.json` has no `engines` field, so this is not enforced), `npm i`
 
 ビルドパイプラインの内訳・`go build` の罠・dev プロキシ・E2E 環境・リリースゲートの詳細は [gkill-build-test](.claude/skills/gkill-build-test/SKILL.md)。
 

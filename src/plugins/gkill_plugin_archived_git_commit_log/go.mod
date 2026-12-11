@@ -1,6 +1,6 @@
 module github.com/mt3hr/gkill_plugin_archived_git_commit_log
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/go-git/go-billy/v5 v5.9.2
@@ -31,7 +31,7 @@ require (
 	github.com/skeema/knownhosts v1.3.3 // indirect
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
 	golang.org/x/crypto v0.60.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect

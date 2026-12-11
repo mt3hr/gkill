@@ -1,6 +1,6 @@
 module github.com/mt3hr/gkill_plugin_chatgpt
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/mt3hr/gkill/src/server v0.0.0
