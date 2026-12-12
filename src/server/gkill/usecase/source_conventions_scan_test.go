@@ -25,6 +25,16 @@ const (
 	sourceScanModulePath = "github.com/mt3hr/gkill/src/server"
 )
 
+// splitSourceLines はソースを行に分ける。CRLF は LF に揃えてから分ける。
+//
+// Windows の作業ツリー（core.autocrlf=true）では .go が CRLF で展開されるので、"\n" だけで分けると
+// 各行の末尾に "\r" が残る。すると行末を `$` で固定した正規表現も、字下げの無い "}" との一致も
+// 黙って外れ、LF で展開する CI では通るのに手元でだけ落ちる（または検査の範囲が広がって素通りする）。
+// 行に分けるときは必ずここを通し、行ごとに "\r" を削る手当てを散らさないこと。
+func splitSourceLines(content string) []string {
+	return strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+}
+
 // walkGoFiles は root 配下の .go ファイルを1つずつ fn へ渡す。
 // includeTest=false ならテストファイルは渡さない。
 // 「走査対象が0件でも違反なしで通る」のを防ぐため、読めたファイル数を返す。
@@ -67,7 +77,7 @@ var discardedWriteThroughPattern = regexp.MustCompile(`_\s*=\s*[\w.]*\.WriteThro
 func TestWriteThroughCacheErrorIsNotDiscarded(t *testing.T) {
 	violations := []string{}
 	walkGoFiles(t, sourceScanGkillRoot, false, func(path string, content string) {
-		for i, line := range strings.Split(content, "\n") {
+		for i, line := range splitSourceLines(content) {
 			if discardedWriteThroughPattern.MatchString(line) {
 				violations = append(violations, fmt.Sprintf("%s:%d: %s", path, i+1, strings.TrimSpace(line)))
 			}
@@ -205,16 +215,16 @@ func TestAggregateFindChunksIDs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s を読めない: %v", name, err)
 		}
-		lines := strings.Split(string(content), "\n")
+		lines := splitSourceLines(string(content))
 		for i, line := range lines {
-			m := aggregateFindSignature.FindStringSubmatch(strings.TrimRight(line, "\r"))
+			m := aggregateFindSignature.FindStringSubmatch(line)
 			if m == nil {
 				continue
 			}
 			checked++
 			// 入口の本体（次の `}` まで）に findChunkedByIDs があること
 			body := []string{}
-			for j := i + 1; j < len(lines) && strings.TrimRight(lines[j], "\r") != "}"; j++ {
+			for j := i + 1; j < len(lines) && lines[j] != "}"; j++ {
 				body = append(body, lines[j])
 			}
 			if !strings.Contains(strings.Join(body, "\n"), "findChunkedByIDs") {
@@ -268,7 +278,7 @@ func TestNoRepNameFilterInDaoReps(t *testing.T) {
 				return err
 			}
 			scanned++
-			for i, line := range strings.Split(string(content), "\n") {
+			for i, line := range splitSourceLines(string(content)) {
 				trimmed := strings.TrimSpace(line)
 				if strings.HasPrefix(trimmed, "//") {
 					continue // 説明コメントは対象外（この規約自体を説明した行が引っかかるため）
@@ -321,7 +331,7 @@ func commitTxSourceLines(t *testing.T) []string {
 	if err != nil {
 		t.Fatalf("%s を読めない: %v", path, err)
 	}
-	return strings.Split(string(content), "\n")
+	return splitSourceLines(string(content))
 }
 
 func TestCommitTxSetsRealRepNameBeforeWriteThrough(t *testing.T) {
@@ -435,12 +445,12 @@ func TestWriteThroughSetsWriteRepName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s を読めない: %v", path, err)
 	}
-	lines := strings.Split(string(content), "\n")
+	lines := splitSourceLines(string(content))
 
 	found := 0
 	violations := []string{}
 	for i, line := range lines {
-		m := writeThroughMethodPattern.FindStringSubmatch(strings.TrimRight(line, "\r"))
+		m := writeThroughMethodPattern.FindStringSubmatch(line)
 		if m == nil {
 			continue
 		}
@@ -464,7 +474,7 @@ func TestWriteThroughSetsWriteRepName(t *testing.T) {
 		// TrimSpace で見ると nil ガードの閉じ括弧で止まり、本体を素通りしてしまう
 		bodyEnd := len(lines)
 		for j := i + 1; j < len(lines); j++ {
-			if strings.TrimRight(lines[j], "") == "}" {
+			if lines[j] == "}" {
 				bodyEnd = j
 				break
 			}
