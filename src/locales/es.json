@@ -199,6 +199,7 @@
     "NLOG_DATE_TIME_IS_BLANK_MESSAGE": "La fecha o la hora no ha sido ingresada",
     "NLOG_SHOP_NAME_IS_BLANK_MESSAGE": "El nombre de la tienda no ha sido ingresado",
     "NLOG_AMOUNT_IS_BLANK_MESSAGE": "El monto no ha sido ingresado",
+    "NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE": "Introduzca el monto como un número entero",
     "NLOG_TITLE_IS_BLANK_MESSAGE": "El título no ha sido ingresado",
     "NLOG_IS_NO_UPDATE_MESSAGE": "El gasto no ha sido actualizado",
     "MI_TITLE_TITLE": "Título",

@@ -199,6 +199,7 @@
     "NLOG_DATE_TIME_IS_BLANK_MESSAGE": "Datum oder Uhrzeit ist nicht eingegeben",
     "NLOG_SHOP_NAME_IS_BLANK_MESSAGE": "Geschäftsname ist nicht eingegeben",
     "NLOG_AMOUNT_IS_BLANK_MESSAGE": "Betrag ist nicht eingegeben",
+    "NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE": "Geben Sie den Betrag als ganze Zahl ein",
     "NLOG_TITLE_IS_BLANK_MESSAGE": "Titel ist nicht eingegeben",
     "NLOG_IS_NO_UPDATE_MESSAGE": "Ausgabe wurde nicht aktualisiert",
     "MI_TITLE_TITLE": "Titel",

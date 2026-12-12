@@ -199,6 +199,7 @@
     "NLOG_DATE_TIME_IS_BLANK_MESSAGE": "日期或时间未输入",
     "NLOG_SHOP_NAME_IS_BLANK_MESSAGE": "店铺名称未输入",
     "NLOG_AMOUNT_IS_BLANK_MESSAGE": "金额未输入",
+    "NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE": "请以整数输入金额",
     "NLOG_TITLE_IS_BLANK_MESSAGE": "标题未输入",
     "NLOG_IS_NO_UPDATE_MESSAGE": "支出信息未更新",
     "MI_TITLE_TITLE": "标题",

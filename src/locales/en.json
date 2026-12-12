@@ -199,6 +199,7 @@
     "NLOG_DATE_TIME_IS_BLANK_MESSAGE": "Date or time is not entered",
     "NLOG_SHOP_NAME_IS_BLANK_MESSAGE": "Shop name is not entered",
     "NLOG_AMOUNT_IS_BLANK_MESSAGE": "Amount is not entered",
+    "NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE": "Enter the amount as a whole number",
     "NLOG_TITLE_IS_BLANK_MESSAGE": "Title is not entered",
     "NLOG_IS_NO_UPDATE_MESSAGE": "Expense has not been updated",
     "MI_TITLE_TITLE": "Title",

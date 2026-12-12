@@ -281,6 +281,65 @@ describe('useAddNlogView', () => {
     expect(props.gkill_api.commit_tx).not.toHaveBeenCalled()
   })
 
+  // サーバの書き込みは金額を整数でしか受け付けない（メモ帳の支出と同じ）。小数を送ると書き込みで失敗し、
+  // 利用者にはわかりにくいエラーになる。2行目に小数を置き、1行目だけ書かれることも無いことを確かめる
+  test.each([
+    ['文字列の小数', '1.5'],
+    ['数値の小数', 0.5],
+    ['負の小数', '-2.5'],
+  ])('金額が%sの行があれば nlog_amount_is_not_integer で止め、add_nlog を1回も呼ばない', async (_label, decimal_amount) => {
+    const view = useAddNlogView({ props, emits })
+    view.nlog_shop_value.value = 'テスト店'
+    view.nlog_rows.value[0].title = 'おにぎり'
+    view.nlog_rows.value[0].amount = 150
+    view.add_row()
+    view.nlog_rows.value[1].title = 'お茶'
+    view.nlog_rows.value[1].amount = decimal_amount
+    await view.save()
+    const errorCalls = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_errors')
+    expect(errorCalls.length).toBe(1)
+    const errors = errorCalls[0][1] as Array<{ error_code: string, error_message: string }>
+    expect(errors.map(error => error.error_code)).toEqual([GkillErrorCodes.nlog_amount_is_not_integer])
+    expect(errors.map(error => error.error_message)).toEqual(['NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE'])
+    expect(props.gkill_api.add_nlog).not.toHaveBeenCalled()
+    expect(props.gkill_api.commit_tx).not.toHaveBeenCalled()
+  })
+
+  // 負の金額（返金・払い戻し）は従来どおり書ける。整数の検査で負数まで弾かないこと
+  test('負の整数の金額は通し、数値にして add_nlog へ送る', async () => {
+    const view = useAddNlogView({ props, emits })
+    view.nlog_shop_value.value = 'テスト店'
+    view.nlog_rows.value[0].title = '返金'
+    view.nlog_rows.value[0].amount = '-300'
+    await view.save()
+    const errorCalls = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_errors')
+    expect(errorCalls.length).toBe(0)
+    const reqs = props.gkill_api.add_nlog.mock.calls.map((call: unknown[]) => call[0] as { nlog: { amount: number } })
+    expect(reqs.map(req => req.nlog.amount)).toEqual([-300])
+  })
+
+  // 未知タグの確認ダイアログは非モーダルなので、確認している間に金額を小数へ書き換えられる。
+  // 確認から来た保存（confirm_save）も検査し直さないと、小数がそのまま送られる
+  test('未知タグの確認中に金額を小数へ書き換えたら、confirm_save でも止めて add_nlog を呼ばない', async () => {
+    const view = useAddNlogView({ props, emits })
+    view.nlog_shop_value.value = 'テスト店'
+    view.nlog_rows.value[0].title = 'おにぎり'
+    view.nlog_rows.value[0].amount = 150
+    view.kyou_tags_view.value = { get_tag_names: () => ['未知タグ'], reset: () => { } }
+    await view.save()
+    expect(view.unknown_tags.value).toEqual(['未知タグ'])
+    expect(props.gkill_api.add_nlog).not.toHaveBeenCalled()
+
+    view.nlog_rows.value[0].amount = '1.5'
+    await view.confirm_save()
+    const errorCalls = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_errors')
+    expect(errorCalls.length).toBe(1)
+    const errors = errorCalls[0][1] as Array<{ error_code: string }>
+    expect(errors.map(error => error.error_code)).toEqual([GkillErrorCodes.nlog_amount_is_not_integer])
+    expect(props.gkill_api.add_nlog).not.toHaveBeenCalled()
+    expect(props.gkill_api.commit_tx).not.toHaveBeenCalled()
+  })
+
   test('save() calls add_nlog API on valid input', async () => {
     props.gkill_api.add_nlog.mockResolvedValue({
       messages: [{ message_code: 'OK' }],

@@ -14,9 +14,32 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
+// invalidNlogAmountError は金額が整数として読めないときの入力エラーを返す。読めるなら nil。
+//
+// 金額は整数だけが仕様（DB の AMOUNT・MCP のスキーマ・メモ帳の支出がすべて整数）。書き込み（insertNlogRow）も
+// Int64 で読むが、そこで落ちると AddNlogError / UpdateNlogError の 500 になり、小数・空・指数表記という
+// 利用者の入力の不備が「内部エラー」に見えていた。書き込みより手前で、要求の不備（400）として返す。
+// errorCode には呼び出し元の要求の不備のコード（InvalidAddNlogRequestDataError / InvalidUpdateNlogRequestDataError）を渡す。
+func invalidNlogAmountError(localeName, errorCode string, nlog reps.Nlog) *message.GkillError {
+	if _, err := nlog.Amount.Int64(); err != nil {
+		return &message.GkillError{
+			ErrorCode:    errorCode,
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE"}),
+			Cause:        fmt.Errorf("nlog amount must be an integer: %q: %w", nlog.Amount.String(), err),
+		}
+	}
+	return nil
+}
+
 // AddNlog はNlogを追加するユースケース
 func (uc *UsecaseContext) AddNlog(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, nlog reps.Nlog, txID *string) ([]*message.GkillError, error) {
 	var gkillErrors []*message.GkillError
+
+	// 金額が整数でなければ、書き込み（500）まで行かせず入力エラー（400）で返す
+	if amountErr := invalidNlogAmountError(localeName, message.InvalidAddNlogRequestDataError, nlog); amountErr != nil {
+		gkillErrors = append(gkillErrors, amountErr)
+		return gkillErrors, nil
+	}
 
 	existNlog, err := repositories.NlogReps.GetNlog(ctx, nlog.ID, nil)
 	if err != nil {
@@ -112,6 +135,12 @@ func (uc *UsecaseContext) AddNlog(ctx context.Context, repositories *reps.GkillR
 // UpdateNlog はNlogを更新するユースケース
 func (uc *UsecaseContext) UpdateNlog(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, nlog reps.Nlog, txID *string) ([]*message.GkillError, error) {
 	var gkillErrors []*message.GkillError
+
+	// 金額が整数でなければ、書き込み（500）まで行かせず入力エラー（400）で返す
+	if amountErr := invalidNlogAmountError(localeName, message.InvalidUpdateNlogRequestDataError, nlog); amountErr != nil {
+		gkillErrors = append(gkillErrors, amountErr)
+		return gkillErrors, nil
+	}
 
 	existNlog, err := repositories.NlogReps.GetNlog(ctx, nlog.ID, nil)
 	if err != nil {

@@ -105,6 +105,8 @@ export enum GkillErrorCodes {
     // ステータスを見ずに res.json() する設計なので、ここで受けないと SyntaxError が握られて画面に何も出ない
     bad_response = "ERR900100",
     // 画面の処理で握られなかった例外（main.ts の unhandledrejection / errorHandler が拾う）
-    unexpected_client_error = "ERR900101"
+    unexpected_client_error = "ERR900101",
+    // 支出の金額が整数でないとき。サーバの書き込みは金額を整数でしか受け付けない（メモ帳の支出と同じ）
+    nlog_amount_is_not_integer = "ERR900102"
 }
 

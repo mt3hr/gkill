@@ -199,6 +199,7 @@
     "NLOG_DATE_TIME_IS_BLANK_MESSAGE": "날짜 또는 시각이 입력되지 않았습니다",
     "NLOG_SHOP_NAME_IS_BLANK_MESSAGE": "가게 이름이 입력되지 않았습니다",
     "NLOG_AMOUNT_IS_BLANK_MESSAGE": "금액이 입력되지 않았습니다",
+    "NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE": "금액은 정수로 입력해 주세요",
     "NLOG_TITLE_IS_BLANK_MESSAGE": "제목이 입력되지 않았습니다",
     "NLOG_IS_NO_UPDATE_MESSAGE": "지출 정보가 갱신되지 않았습니다",
     "MI_TITLE_TITLE": "제목",

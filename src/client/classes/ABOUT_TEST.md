@@ -91,6 +91,7 @@ Vitest
 | `src/client/__tests__/unit/classes/explicit-logout-mark.test.ts` | 「明示的にログアウトした」印と同じ PC の自動ログイン（ADR-0715）。`clear_browser_datas` でも印だけは残ること、ログアウトを呼ぶ製品コードがすべて印を書くこと（ソース走査）、印が無ければログイン画面が自動ログインを問い合わせてセッションが返れば成功として渡し、印があれば問い合わせないこと。問い合わせ中（自動ログインを含む）は `is_logging_in` が setup の中で同期に立ち、成功したら画面を移るまで倒れず、対象なし・拒否・通信失敗で倒れること、問い合わせ中は手のログインを重ねて送らないこと |
 | `src/client/__tests__/unit/classes/register-first-account-password.test.ts` | 初回登録画面の「同じPCならパスワード不要」（ADR-0715）。印を付けたらパスワード欄を両方空欄で進められ、片方だけ空欄や印なしの空欄は止めること・印の欄はこの PC を指すアドレスで開いたときだけ効くこと・印はパスワードの設定（リセットトークンを使い切る）より前に付けること |
 | `src/client/__tests__/unit/classes/abort-error.test.ts` | 中断（`AbortController.abort()`）の判定。20箇所の手書きを集約した先なので、壊れると全箇所へ同時に波及する。Chrome / Firefox で文言が違うため**メッセージで見るしかない** |
+| `src/client/__tests__/unit/classes/nlog-amount.test.ts` | 支出の金額欄の読み取り（`parse_nlog_amount`）。追加画面と編集画面の両方がこれで「送るか・止めるか」を決める。文字列の整数・負の整数（返金）は数値にして通し、小数・安全に表せない大きさは `nlog_amount_is_not_integer`、空・空白・読めない値は `nlog_amount_is_blank` で止める（`Number('')` は 0 なので、空の判定が無いと金額 0 の支出が黙って保存される） |
 | `src/client/__tests__/unit/classes/web-push-key.test.ts` | VAPID公開鍵（URL-safe base64）→ バイト列。6ページ分の重複を集約した先。パディング補完と `-_`→`+/` 置換 |
 | `src/client/__tests__/unit/classes/kyou-change-bus.test.ts` | 画面間の変更伝播バス。自分が出した通知は受けないこと、seq 付きの追記ログで同一 tick の複数件を落とさないこと |
 | `src/client/__tests__/unit/classes/kyou-tags.test.ts` | Kyou へのタグ付け（重複の落とし方、削除マークの扱い） |

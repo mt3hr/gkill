@@ -34,6 +34,7 @@ import { useEditURLogView } from '@/classes/use-edit-ur-log-view'
 import { useEditTimeIsView } from '@/classes/use-edit-time-is-view'
 import { useEditLantanaView } from '@/classes/use-edit-lantana-view'
 import { useEditKCView } from '@/classes/use-edit-kc-view'
+import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 
 function createMockKyou(data: Record<string, unknown> = {}) {
   const base = {
@@ -409,6 +410,48 @@ describe('useEditNlogView', () => {
     const emits = vi.fn()
     const view = useEditNlogView({ props, emits })
     expect(typeof view.save).toBe('function')
+  })
+
+  function createNlogProps(amount: number) {
+    return createTypedKyouProps('nlog', 'typed_nlog', {
+      id: 'nlog-1', shop: 'テスト店', title: 'テスト支出', amount,
+      related_time: new Date(), create_time: new Date(), update_time: new Date(),
+      create_app: 'gkill', create_device: 'test', create_user: 'admin',
+      update_app: 'gkill', update_device: 'test', update_user: 'admin',
+    })
+  }
+
+  // サーバの書き込みは金額を整数でしか受け付けない。以前は Number.isNaN だけを見ていたので、
+  // 欄が返す文字列の小数も空欄もそのまま送っていた
+  test.each([
+    ['文字列の小数', '1.5', GkillErrorCodes.nlog_amount_is_not_integer],
+    ['数値の小数', 0.5, GkillErrorCodes.nlog_amount_is_not_integer],
+    ['空欄', '', GkillErrorCodes.nlog_amount_is_blank],
+  ])('金額が%sなら止めて update_nlog を呼ばない', async (_label, amount, error_code) => {
+    const props = createNlogProps(500)
+    const emits = vi.fn()
+    const view = useEditNlogView({ props, emits })
+    view.nlog_amount_value.value = amount
+    await view.save()
+    const errorCalls = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_errors')
+    expect(errorCalls.length).toBe(1)
+    const errors = errorCalls[0][1] as Array<{ error_code: string }>
+    expect(errors.map(error => error.error_code)).toEqual([error_code])
+    expect(props.gkill_api.update_nlog).not.toHaveBeenCalled()
+    expect(props.gkill_api.commit_tx).not.toHaveBeenCalled()
+  })
+
+  // 欄は書き換えると文字列を返す。文字列のまま送らず数値へ直す。負の金額（返金）は従来どおり通す
+  test('文字列の負の整数は数値にして update_nlog へ送る', async () => {
+    const props = createNlogProps(500)
+    const emits = vi.fn()
+    const view = useEditNlogView({ props, emits })
+    view.nlog_amount_value.value = '-300'
+    await view.save()
+    const errorCalls = emits.mock.calls.filter((c: unknown[]) => c[0] === 'received_errors')
+    expect(errorCalls.length).toBe(0)
+    const reqs = props.gkill_api.update_nlog.mock.calls.map((call: unknown[]) => call[0] as { nlog: { amount: unknown } })
+    expect(reqs.map(req => req.nlog.amount)).toEqual([-300])
   })
 })
 

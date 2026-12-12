@@ -76,7 +76,7 @@ type UsecaseContext struct {
 | `timeis.go` | TimeIs（タイムスタンプ）の追加・更新・履歴取得 | 3 |
 | `lantana.go` | Lantana（気分値 0-10）の追加・更新・履歴取得 | 3 |
 | `kc.go` | KC（数値記録）の追加・更新・履歴取得 | 3 |
-| `nlog.go` | Nlog（支出記録）の追加・更新・履歴取得 | 3 |
+| `nlog.go` | Nlog（支出記録）の追加・更新・履歴取得。金額が整数でなければ書き込みの手前で要求の不備（400）として返す（`invalidNlogAmountError()`） | 4 |
 | `urlog.go` | URLog（ブックマーク）の追加・更新・履歴取得 | 3 |
 | `mi.go` | Mi（タスク）の追加・更新・履歴取得・ボード一覧取得 | 4 |
 | `tag.go` | Tag の追加・更新・対象 ID 検索・履歴取得 | 4 |
@@ -88,7 +88,7 @@ type UsecaseContext struct {
 | `git_commit_log.go` | GitCommitLog の取得 | 1 |
 | `rep_names.go` | 全タグ名一覧・全リポジトリ名一覧の取得 | 2 |
 
-**合計: 64 関数**（コンストラクタ 1 + Add 系 12 + Update 系 13 + Get 系 24 + 非公開ヘルパ 2）
+**合計: 65 関数**（コンストラクタ 1 + Add 系 12 + Update 系 13 + Get 系 24 + 非公開ヘルパ 3）
 
 ## エクスポート関数一覧
 

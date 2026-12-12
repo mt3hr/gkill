@@ -199,6 +199,7 @@
     "NLOG_DATE_TIME_IS_BLANK_MESSAGE": "La date ou l'heure n'est pas saisie",
     "NLOG_SHOP_NAME_IS_BLANK_MESSAGE": "Le nom du magasin n'est pas saisi",
     "NLOG_AMOUNT_IS_BLANK_MESSAGE": "Le montant n'est pas saisi",
+    "NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE": "Saisissez le montant sous forme de nombre entier",
     "NLOG_TITLE_IS_BLANK_MESSAGE": "Le titre n'est pas saisi",
     "NLOG_IS_NO_UPDATE_MESSAGE": "La dépense n'a pas été mise à jour",
     "MI_TITLE_TITLE": "Titre",

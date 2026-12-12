@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 1739 | 274 | Go `testing` |
-| フロントエンド ユニット | 2431 | 214 | Vitest |
+| Go バックエンド | 1742 | 275 | Go `testing` |
+| フロントエンド ユニット | 2439 | 215 | Vitest |
 | フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1196 | 45 | Go `testing` |
 | ツール | 230 | 7 | Vitest |
 | Android | 49 | 3 | JUnit 4 |
 | Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **6,161** | **616** | |
+| **合計** | **6,172** | **618** | |
 
 数え直すコマンド:
 
@@ -226,7 +226,7 @@ src/server/gkill/
 │   ├── req_res/                       ← ワイヤ契約（JSONタグ名 / omitempty）と応答型の Errors / Messages の型（ソース走査）
 │   ├── find_kyou_rep_name_filter_test.go ← rep名での結果側の絞り込み
 │   ├── select_match_reps_cache_test.go   ← 検索対象repの選定（キャッシュを剥がさないこと）
-│   └── gkill_server_api/              ← ハンドラ層（65ファイル）
+│   └── gkill_server_api/              ← ハンドラ層（66ファイル）
 │       ├── gkill_server_api_test.go              ← 統合テスト（全エンドポイント）
 │       ├── gkill_server_api_rate_limit_test.go   ← ログインレート制限
 │       ├── response_status_guard_test.go         ← 全ハンドラが writeErrorStatus を呼ぶこと（ソース走査）
@@ -316,7 +316,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラス詰め替え）
-│   ├── classes/                       ← ユーティリティ（65ファイル）
+│   ├── classes/                       ← ユーティリティ（66ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts
@@ -339,6 +339,7 @@ src/client/__tests__/
 │   │   ├── drag-drop-source-scan.test.ts  ← 集計ビューの列の key と foldable-struct の受け側の配線（ソース走査。自己検査つき）
 │   │   ├── check-auth-login-page.test.ts  ← ログイン画面ではセッション無効の飛ばしを止めること
 │   │   ├── abort-error.test.ts            ← 中断判定（20箇所の手書きを集約した先）
+│   │   ├── nlog-amount.test.ts            ← 支出の金額欄の読み取り（小数・空を止め、負の整数は通す。追加・編集画面の共通）
 │   │   ├── web-push-key.test.ts           ← VAPID公開鍵のバイト列化（6ページ分を集約した先）
 │   │   ├── use-gkill-message-feed.test.ts ← 右上のエラー / メッセージのフィード（view 版は表示ロジック）
 │   │   ├── global-exception-feed.test.ts  ← main.ts の例外配線（中断と ResizeObserver の通知は出さない）

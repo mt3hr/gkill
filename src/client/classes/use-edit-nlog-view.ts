@@ -14,6 +14,7 @@ import { useConfirmUnknownTag } from '@/classes/use-confirm-unknown-tag'
 import { apply_kyou_tag_changes, record_added_tag_history, type ApplyTagChangesResult } from '@/classes/kyou-tags'
 import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { GkillMessage } from '@/classes/api/gkill-message'
+import { parse_nlog_amount } from '@/classes/nlog-amount'
 
 export function useEditNlogView(options: {
     props: EditNlogViewProps,
@@ -33,7 +34,8 @@ export function useEditNlogView(options: {
     const is_busy = computed(() => is_loading.value || is_requested_submit.value)
     const cloned_kyou: Ref<Kyou> = ref(props.kyou.clone())
     const nlog_title_value: Ref<string> = ref(cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.title : "")
-    const nlog_amount_value: Ref<number> = ref(cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.amount : 0)
+    // v-text-field（type="number"）は書き換えると文字列を返す。送る値は parse_nlog_amount で数値に直す
+    const nlog_amount_value: Ref<number | string> = ref(cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.amount : 0)
     const nlog_shop_value: Ref<string> = ref(cloned_kyou.value.typed_nlog ? cloned_kyou.value.typed_nlog.shop : "")
     const related_date_typed: Ref<Date> = ref(moment(cloned_kyou.value.related_time).toDate())
     const related_date_string: Ref<string> = computed(() => moment(related_date_typed.value).format("YYYY-MM-DD"))
@@ -72,10 +74,27 @@ export function useEditNlogView(options: {
         if (!nlog) {
             return false
         }
-        return !(nlog_amount_value.value === nlog.amount &&
+        return !(Number(nlog_amount_value.value) === nlog.amount &&
             nlog_shop_value.value === nlog.shop &&
             nlog_title_value.value === nlog.title &&
             moment(related_date_string.value + " " + related_time_string.value).toDate().getTime() === moment(nlog.related_time).toDate().getTime())
+    }
+
+    /**
+     * 金額欄の入力チェック。不正ならエラーを返す。
+     *
+     * 以前は `Number.isNaN` だけを見ていたが、欄の値は文字列なので空欄も小数も素通りし、
+     * 文字列のままサーバへ送られて書き込みで失敗していた
+     */
+    function validate_amount(): GkillError | null {
+        const amount = parse_nlog_amount(nlog_amount_value.value)
+        if (amount.ok) {
+            return null
+        }
+        const error = new GkillError()
+        error.error_code = amount.error_code
+        error.error_message = i18n.global.t(amount.message_key)
+        return error
     }
 
     async function save(): Promise<void> {
@@ -107,14 +126,10 @@ export function useEditNlogView(options: {
                 return
             }
 
-            // 金額入力チェック
-            if (Number.isNaN(nlog_amount_value.value)) {
-                const error = new GkillError()
-                error.error_code = GkillErrorCodes.nlog_amount_is_blank
-                error.error_message = i18n.global.t("NLOG_AMOUNT_IS_BLANK_MESSAGE")
-                const errors = new Array<GkillError>()
-                errors.push(error)
-                emits('received_errors', errors)
+            // 金額入力チェック。空・小数はここで止める（サーバの書き込みは金額を整数でしか受け付けない）
+            const amount_error = validate_amount()
+            if (amount_error !== null) {
+                emits('received_errors', [amount_error])
                 return
             }
 
@@ -188,6 +203,15 @@ export function useEditNlogView(options: {
             if (!nlog) {
                 return
             }
+            // 未知タグの確認ダイアログは非モーダルなので、確認している間に金額を書き換えられる。
+            // 確認から来た保存でも小数を送らないよう、ここでも確かめ直し、送るのは整数に直した値にする
+            const amount_error = validate_amount()
+            if (amount_error !== null) {
+                emits('received_errors', [amount_error])
+                return
+            }
+            // validate_amount で整数として読めると確かめてある（parse_nlog_amount も同じ Number() で読む）
+            const amount = Number(nlog_amount_value.value)
 
             // 本体の更新とタグの変更を1つの tx に積んで commit_tx で確定する（全部書くか、何も書かないか）。
             // tx 中の update_* は応答に Kyou もタグも載せられないので、実体は commit 後に引き直す
@@ -199,7 +223,7 @@ export function useEditNlogView(options: {
                 // 中身が変わったときだけ更新リクエストを積む（変わっていないのに積むと中身の同じ新しい版が1つ増える）
                 if (body_changed) {
                     const updated_nlog = nlog.clone()
-                    updated_nlog.amount = nlog_amount_value.value
+                    updated_nlog.amount = amount
                     updated_nlog.shop = nlog_shop_value.value
                     updated_nlog.title = nlog_title_value.value
                     updated_nlog.related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()

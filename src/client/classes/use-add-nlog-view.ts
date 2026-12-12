@@ -15,6 +15,7 @@ import { add_tags_to_target, record_added_tag_history } from '@/classes/kyou-tag
 import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
 import type { Tag } from '@/classes/datas/tag'
 import type { Kyou } from '@/classes/datas/kyou'
+import { parse_nlog_amount } from '@/classes/nlog-amount'
 
 /**
  * 支出の入力の1行（品名と金額の組）。メモ帳（KFTL）の支出と同じく、店名と日時は全行で共有し、
@@ -88,14 +89,27 @@ export function useAddNlogView(options: {
 
     /** 1行ぶんの入力チェック。順は1行だったころと同じ（金額 → 店名 → タイトル） */
     function validate_row(row: AddNlogRowInput): GkillError | null {
-        if (row.amount === null || row.amount.toString() === "" || Number.isNaN(Number(row.amount))) {
-            return make_error(GkillErrorCodes.nlog_amount_is_blank, "NLOG_AMOUNT_IS_BLANK_MESSAGE")
+        // 空・小数はここで止める（サーバの書き込みは金額を整数でしか受け付けない）
+        const amount = parse_nlog_amount(row.amount)
+        if (!amount.ok) {
+            return make_error(amount.error_code, amount.message_key)
         }
         if (nlog_shop_value.value === "") {
             return make_error(GkillErrorCodes.nlog_shop_name_is_blank, "NLOG_SHOP_NAME_IS_BLANK_MESSAGE")
         }
         if (row.title === "") {
             return make_error(GkillErrorCodes.nlog_title_is_blank, "NLOG_TITLE_IS_BLANK_MESSAGE")
+        }
+        return null
+    }
+
+    /** 全行の入力チェック。最初に見つけた不正だけを返す */
+    function validate_rows(): GkillError | null {
+        for (const row of nlog_rows.value) {
+            const error = validate_row(row)
+            if (error !== null) {
+                return error
+            }
         }
         return null
     }
@@ -116,12 +130,10 @@ export function useAddNlogView(options: {
             }
 
             // 行ごとの入力チェック。1行でも不正なら何も書かない
-            for (const row of nlog_rows.value) {
-                const error = validate_row(row)
-                if (error !== null) {
-                    emits('received_errors', [error])
-                    return
-                }
+            const row_error = validate_rows()
+            if (row_error !== null) {
+                emits('received_errors', [row_error])
+                return
             }
 
             // タグツリーに無いタグ名なら、保存する前に確認を取る
@@ -157,11 +169,20 @@ export function useAddNlogView(options: {
         try {
             is_requested_submit.value = true
 
+            // 未知タグの確認ダイアログは非モーダルなので、確認している間に金額を書き換えられる。
+            // 確認から来た保存でも小数を送らないよう、ここでも行を確かめ直す
+            const row_error = validate_rows()
+            if (row_error !== null) {
+                emits('received_errors', [row_error])
+                return
+            }
+
             // 行ごとに1件の Nlog を用意する。店名と関連時刻は全行で共有（メモ帳の支出と同じ）
             const related_time = moment(related_date_string.value + " " + related_time_string.value).toDate()
             const new_nlogs = nlog_rows.value.map(row => {
                 const new_nlog = nlog.value.clone()
                 new_nlog.id = props.gkill_api.generate_uuid()
+                // validate_rows で整数として読めると確かめてある（parse_nlog_amount も同じ Number() で読む）
                 new_nlog.amount = Number(row.amount)
                 new_nlog.shop = nlog_shop_value.value
                 new_nlog.title = row.title
