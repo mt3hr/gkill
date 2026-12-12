@@ -131,6 +131,15 @@ export function useRudbeckiaPageDialog(options: {
         await close_dialog_via_history(is_show_dialog)
     }
 
+    /**
+     * 開いているこのウィンドウを最前面へ出す。ホストが「同じ種類が上限に達した」ときに呼ぶ。
+     * show() は is_show_dialog を立てるだけで、既に開いていれば何も変わらない（前へも出ない）
+     */
+    function focus(): void {
+        is_show_dialog.value = true
+        ui.bringToFront()
+    }
+
     // ホストは配列へ積むだけ。開くのはダイアログ自身（メモ帳ウィンドウと同じ）
     onMounted(() => { show() })
 
@@ -158,6 +167,7 @@ export function useRudbeckiaPageDialog(options: {
         // Business logic
         show,
         hide,
+        focus,
     }
 }
 

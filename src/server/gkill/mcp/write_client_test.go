@@ -7,6 +7,7 @@ package mcp
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -261,5 +262,37 @@ func TestWriteCallApi(t *testing.T) {
 		expectNoError(t, err)
 		callBody := parseObj(t, fetch.calls[0].Body)
 		expectEqual(t, callBody.Value("session_id"), "override-sess")
+	})
+
+	// HTTP モードで OAuth の利用者を認証したセッションが切れても、設定の資格情報（GKILL_USER）で
+	// ログインし直さない。ログインし直すと、その利用者の書き込みが別のアカウントの DB へ入る。
+	t.Run("does not re-login with the configured account when the override session expires", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			status   int
+			response string
+		}{
+			{"auth error in the envelope", 200, `{"errors":[{"error_code":"ERR000013","error_message":"session expired"}]}`},
+			{"HTTP 401", 401, `{"errors":[{"error_code":"ERR000373","error_message":"session expired"}],"messages":null}`},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				clearGkillEnv(t)
+				t.Setenv("GKILL_USER", "admin")
+				t.Setenv("GKILL_PASSWORD_SHA256", "hash")
+				client := NewGkillClientFromEnv()
+				fetch := installFetchMock(client)
+				fetch.impl = func(_ int, _ fetchCall) (*http.Response, error) {
+					return httpJSON(tc.status, tc.response), nil
+				}
+
+				_, err := client.CallApi(context.Background(), "/api/add_kmemo", obj("kmemo", obj()), true, "oauth-user-sess")
+				expectGkillApiError(t, err)
+				expectTrue(t, len(fetch.calls) == 1, "fetch called %d times", len(fetch.calls))
+				for _, call := range fetch.calls {
+					expectTrue(t, !strings.Contains(call.URL, "/api/login"), "logged in with the configured account: %s", call.URL)
+				}
+				expectEqual(t, client.SessionID(), "")
+			})
+		}
 	})
 }

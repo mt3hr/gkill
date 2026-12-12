@@ -337,6 +337,7 @@ func TestFetchFile(t *testing.T) {
 		t.Setenv("GKILL_USER", "admin")
 		t.Setenv("GKILL_PASSWORD_SHA256", "hash")
 		client := NewGkillClientFromEnv()
+		client.SetSessionID("expired-sess")
 		fetch := installFetchMock(client)
 		fetch.impl = func(callCount int, _ fetchCall) (*http.Response, error) {
 			switch callCount {
@@ -351,14 +352,53 @@ func TestFetchFile(t *testing.T) {
 			return httpRaw(200, "image/png", make([]byte, 4)), nil
 		}
 
-		result, err := client.FetchFile(context.Background(), "/files/rep/photo.png", "expired-sess")
+		// 空のセッション = クライアント自身のセッション（stdio）
+		result, err := client.FetchFile(context.Background(), "/files/rep/photo.png", "")
 		expectNoError(t, err)
 		expectEqual(t, result.ContentType, "image/png")
 		expectTrue(t, len(result.Buffer) == 4, "buffer has %d bytes", len(result.Buffer))
 		expectTrue(t, len(fetch.calls) == 3, "fetch called %d times", len(fetch.calls))
 
-		// 再試行はログインし直したセッションの Cookie で行われること
+		// 1回目は保持していたセッション、再試行はログインし直したセッションの Cookie で行われること
+		mustContain(t, fetch.calls[0].Header.Get("Cookie"), "expired-sess")
 		mustContain(t, fetch.calls[2].Header.Get("Cookie"), "new-sess")
+	})
+
+	t.Run("logs in first when the client holds no session", func(t *testing.T) {
+		clearGkillEnv(t)
+		t.Setenv("GKILL_USER", "admin")
+		t.Setenv("GKILL_PASSWORD_SHA256", "hash")
+		client := NewGkillClientFromEnv()
+		fetch := installFetchMock(client)
+		fetch.impl = func(callCount int, _ fetchCall) (*http.Response, error) {
+			if callCount == 1 {
+				return httpJSON(200, `{"session_id":"login-sess","errors":null}`), nil
+			}
+			return httpRaw(200, "image/png", make([]byte, 4)), nil
+		}
+
+		_, err := client.FetchFile(context.Background(), "/files/rep/photo.png", "")
+		expectNoError(t, err)
+		expectTrue(t, len(fetch.calls) == 2, "fetch called %d times", len(fetch.calls))
+		mustContain(t, fetch.calls[0].URL, "/api/login")
+		mustContain(t, fetch.calls[1].Header.Get("Cookie"), "login-sess")
+	})
+
+	// 呼び出し側のセッション（HTTP モードの利用者のセッション・file-link に束ねたセッション）は、
+	// 401 でもログインし直さない。ログインし直すと設定の資格情報（GKILL_USER）のアカウントで入り、
+	// その利用者が別のアカウントのファイルを読めてしまう。
+	t.Run("does not re-login with the configured account when the caller's session returns HTTP 401", func(t *testing.T) {
+		clearGkillEnv(t)
+		t.Setenv("GKILL_USER", "admin")
+		t.Setenv("GKILL_PASSWORD_SHA256", "hash")
+		client := NewGkillClientFromEnv()
+		fetch := installFetchMock(client)
+		fetch.impl = func(_ int, _ fetchCall) (*http.Response, error) { return httpRaw(401, "", nil), nil }
+
+		_, err := client.FetchFile(context.Background(), "/files/rep/photo.png", "oauth-user-sess")
+		expectErrorContains(t, err, "HTTP 401 fetching file")
+		expectTrue(t, len(fetch.calls) == 1, "fetch called %d times", len(fetch.calls))
+		mustContain(t, fetch.calls[0].Header.Get("Cookie"), "oauth-user-sess")
 	})
 
 	t.Run("throws when the retry after re-login still returns HTTP 401", func(t *testing.T) {
@@ -366,6 +406,7 @@ func TestFetchFile(t *testing.T) {
 		t.Setenv("GKILL_USER", "admin")
 		t.Setenv("GKILL_PASSWORD_SHA256", "hash")
 		client := NewGkillClientFromEnv()
+		client.SetSessionID("expired-sess")
 		fetch := installFetchMock(client)
 		fetch.impl = func(callCount int, _ fetchCall) (*http.Response, error) {
 			if callCount == 2 {
@@ -376,7 +417,7 @@ func TestFetchFile(t *testing.T) {
 			return httpRaw(401, "", nil), nil
 		}
 
-		_, err := client.FetchFile(context.Background(), "/files/rep/photo.png", "expired-sess")
+		_, err := client.FetchFile(context.Background(), "/files/rep/photo.png", "")
 		expectErrorContains(t, err, "HTTP 401 fetching file")
 		expectTrue(t, len(fetch.calls) == 3, "fetch called %d times", len(fetch.calls))
 	})

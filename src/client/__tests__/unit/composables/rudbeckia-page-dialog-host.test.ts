@@ -1,0 +1,68 @@
+/**
+ * ポート（開発コード rudbeckia）の画面ウィンドウの一覧を持つホスト。
+ *
+ * 同じ種類のウィンドウが上限に達したら、新しく開かずに「その種類で最後に開いた1枚」を前へ出す。
+ * 以前は v-for の ref 配列を opened_dialogs の添字で引き、show() を呼んでいた。
+ * ref 配列は元の配列と同じ順に並ぶ保証が無く、show() は既に開いているウィンドウに何もしない
+ * （前へも出ない）ので、上限に達してから＋メニューを押しても何も起きなかった。
+ */
+import { describe, test, expect, vi } from 'vitest'
+
+let uuid_seq = 0
+vi.mock('@/classes/api/gkill-api', () => ({
+    GkillAPI: {
+        get_instance: () => ({ generate_uuid: () => `dialog-${++uuid_seq}` }),
+        get_gkill_api: () => ({ generate_uuid: () => `dialog-${++uuid_seq}` }),
+    },
+}))
+
+import { useRudbeckiaPageDialogHost } from '@/classes/use-rudbeckia-page-dialog-host'
+import { RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND } from '@/pages/views/rudbeckia-page-kind'
+
+function make_host() {
+    const emits = vi.fn()
+    return useRudbeckiaPageDialogHost({ emits: emits as unknown as Parameters<typeof useRudbeckiaPageDialogHost>[0]['emits'] })
+}
+
+describe('useRudbeckiaPageDialogHost', () => {
+    test('上限に達したら、その種類で最後に開いた1枚を id で引いて前へ出す', () => {
+        const host = make_host()
+        for (let i = 0; i < RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND; i++) {
+            host.show('rykv')
+            // 別の種類を挟んで、添字と種類ごとの並びをずらす
+            host.show('mi')
+        }
+        const focus_by_id = new Map<string, ReturnType<typeof vi.fn>>()
+        // ref の登録順を opened_dialogs と逆にする（v-for の ref 配列は順序を保証しない）
+        for (const dialog of [...host.opened_dialogs.value].reverse()) {
+            const focus = vi.fn()
+            focus_by_id.set(dialog.id, focus)
+            host.set_dialog_ref(dialog.id, { focus })
+        }
+        const rykv_dialogs = host.opened_dialogs.value.filter(dialog => dialog.kind === 'rykv')
+        const newest_rykv = rykv_dialogs[rykv_dialogs.length - 1]
+
+        host.show('rykv')
+
+        expect(host.opened_dialogs.value.filter(dialog => dialog.kind === 'rykv').length).toBe(RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND)
+        for (const [id, focus] of focus_by_id) {
+            expect(focus, id).toHaveBeenCalledTimes(id === newest_rykv.id ? 1 : 0)
+        }
+    })
+
+    test('外れた ref（null）は引かない', () => {
+        const host = make_host()
+        for (let i = 0; i < RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND; i++) {
+            host.show('dashboard')
+        }
+        const dashboards = host.opened_dialogs.value
+        const newest = dashboards[dashboards.length - 1]
+        const focus = vi.fn()
+        host.set_dialog_ref(newest.id, { focus })
+        host.set_dialog_ref(newest.id, null)
+
+        host.show('dashboard')
+
+        expect(focus).not.toHaveBeenCalled()
+    })
+})

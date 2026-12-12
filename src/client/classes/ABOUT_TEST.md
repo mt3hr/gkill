@@ -97,7 +97,7 @@ Vitest
 | `src/client/__tests__/unit/classes/kftl-tabs.test.ts` | メモ帳のタブの純関数（追加・削除・並び・保存マーカーの行数え） |
 | `src/client/__tests__/unit/classes/mi-board-names.test.ts` | 板名の並び順を設定の板ツリー順に揃えること・ツリーのルート行のクリックで板を開かないこと |
 | `src/client/__tests__/unit/classes/share-target-dedup.test.ts` | Android共有の重複台帳。再配送と意図的な再共有は内容から区別できないので、内容の完全一致と24時間で照会する |
-| `src/client/__tests__/unit/classes/floating-dialog-z-order.test.ts` | フローティングダイアログの前面化。z-index は開いている枚数から出す（単調増加にすると Vuetify の overlay を追い越してダイアログ内のメニューが下へ潜る） |
+| `src/client/__tests__/unit/classes/floating-dialog-z-order.test.ts` | フローティングダイアログの前面化。z-index は開いている枚数から出す（単調増加にすると Vuetify の overlay を追い越してダイアログ内のメニューが下へ潜る）、触らずに前へ出す口 `bringToFront` |
 | `src/client/__tests__/unit/classes/dnote-correlation-matrix-layout.test.ts` | 相関マトリクスのレイアウト計算 |
 | `src/client/__tests__/unit/classes/kyou-attached-tags-nowrap-source-scan.test.ts` | 付随タグの折り返し指定をソース走査で固定 |
 | `src/client/__tests__/unit/classes/kyou-detail-pane-attached-source-scan.test.ts` | 詳細ペインが付随データを出す配線をソース走査で固定 |

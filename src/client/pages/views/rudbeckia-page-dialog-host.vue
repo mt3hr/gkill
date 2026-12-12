@@ -6,7 +6,8 @@
         :app_content_height="app_content_height" :app_content_width="app_content_width"
         :application_config_load_failed="application_config_load_failed"
         :kyou_change_bus="kyou_change_bus" :origin_id="dialog.id"
-        v-on="dialogRelayHandlers" @closed="close(dialog.id)" ref="dialog_refs" />
+        v-on="dialogRelayHandlers" @closed="close(dialog.id)"
+        :ref="(instance) => set_dialog_ref(dialog.id, instance)" />
 </template>
 
 <script lang="ts" setup>
@@ -26,7 +27,9 @@ const emits = defineEmits<RudbeckiaPageDialogHostEmits>()
 const {
     // State
     opened_dialogs,
-    dialog_refs,
+
+    // Template ref
+    set_dialog_ref,
 
     // Business logic
     show,

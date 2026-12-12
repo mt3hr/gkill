@@ -36,6 +36,9 @@ export type UseFloatingDialogResult = {
 
   // ユーザがリサイズしたサイズ（null = 未リサイズ）
   userSize: Readonly<Ref<Size | null>>
+
+  // 触らずに最前面へ出す（既に開いているウィンドウを前へ出すとき）
+  bringToFront: () => void
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -774,5 +777,9 @@ export function useFloatingDialog(
     resetToCenter: reset_to_center,
     resetSize: reset_size,
     userSize: user_size as Readonly<Ref<Size | null>>,
+    // 触らずに最前面へ出す（バックと Escape が閉じる対象も合わせる）。
+    // 既に開いているウィンドウを「もう1枚開く」の代わりに前へ出すときに使う。
+    // is_show_dialog を true にし直すだけでは z-order は動かない
+    bringToFront: onBringToFront,
   }
 }

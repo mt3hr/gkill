@@ -533,7 +533,10 @@ func TestGkillGetIdfFile(t *testing.T) {
 		expectFetchCalledWith(t, client, "/files/repo/sub/dir/file.txt", "sess")
 	})
 
-	t.Run("uses login when currentSessionId is not set", func(t *testing.T) {
+	// currentSessionId が無い（stdio）ときは空のセッションを渡し、ログインは FetchFile に任せる。
+	// FetchFile は「空 = クライアント自身のセッション」と読み、切れていればログインし直す。
+	// ハンドラ側でログインして渡すと、FetchFile からは呼び出し側のセッションに見えて再ログインできない。
+	t.Run("passes an empty session to fetchFile when currentSessionId is not set", func(t *testing.T) {
 		client, server := setup()
 		client.mockFetchFile(&FileResponse{Buffer: []byte("x"), ContentType: "text/plain"})
 		loginCalled := false
@@ -546,8 +549,8 @@ func TestGkillGetIdfFile(t *testing.T) {
 		_, err := serverToolCall(t, server, "gkill_get_idf_file", obj("rep_name", "repo", "file_name", "file.txt"))
 		expectNoError(t, err)
 
-		expectTrue(t, loginCalled, "login was not called")
-		expectFetchCalledWith(t, client, "/files/repo/file.txt", "mock-session-id")
+		expectTrue(t, !loginCalled, "the handler logged in by itself")
+		expectFetchCalledWith(t, client, "/files/repo/file.txt", "")
 	})
 
 	t.Run("buildToolResult includes image content block for images", func(t *testing.T) {

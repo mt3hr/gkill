@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 1736 | 274 | Go `testing` |
-| フロントエンド ユニット | 2425 | 212 | Vitest |
+| Go バックエンド | 1739 | 274 | Go `testing` |
+| フロントエンド ユニット | 2431 | 214 | Vitest |
 | フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
-| MCP サーバ | 1192 | 45 | Go `testing` |
+| MCP サーバ | 1196 | 45 | Go `testing` |
 | ツール | 230 | 7 | Vitest |
-| Android | 34 | 2 | JUnit 4 |
+| Android | 49 | 3 | JUnit 4 |
 | Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **6,133** | **613** | |
+| **合計** | **6,161** | **616** | |
 
 数え直すコマンド:
 
@@ -346,7 +346,7 @@ src/client/__tests__/
 │   ├── datas/                         ← データモデル（35ファイル）
 │   ├── dnote/                         ← D-note モジュール（10ファイル、trend-aggregator / correlation-graph-editor-view / dnote-item-table-columns（列の追加・削除、ダブルクリックの閲覧 / 編集の分岐、並べ替えの挿入位置）含む）
 │   ├── kftl/                          ← KFTL 行分類器（8ファイル。kftl-line-labels 含む）
-│   ├── composables/                   ← Vue Composable（80ファイル。add-views / edit-views /
+│   ├── composables/                   ← Vue Composable（81ファイル。add-views / edit-views /
 │   │                                     tx-bundle-views / shared-mi-view-dialog / context-menus / page-composables /
 │   │                                     query-composables / idf-kyou-view / re-kyou-view /
 │   │                                     mi-re-kyou-view / kyou-view / kyou-count-calendar /
@@ -475,6 +475,7 @@ MCP テストは全てモック/スタブベース（`mock_client_test.go` と�
 
 **Android** (`src/android/`): JUnit 4 + Kotlin
 - ユニットテスト（JVM。`MainActivityUnitTest.kt`）: データ置き場が `/sdcard/gkill` であること、アプリ専用領域からの複製（`copyAppPrivateHomeIfNeeded`。データ置き場が無いか空のときだけ複製し、中身があれば触らない・中断した複製の再開・同名のファイルがあれば消さずに止める）、共有ストレージの権限が許可されるまで起動しないゲート（`decideStorageGate`。許可を1回だけ求める・二重に起動しない）、起動引数に `--address` / `--disable_tls` を入れない、起動行の URL 解析とオリジン比較、ループバックだけ自己署名証明書を通す、起動待ちの接続タイムアウトと再試行間隔、`ps` の行の解析（PID の列・gkill_server の行だけを拾う）、マニフェストの共有ストレージ権限、レイアウトの ID 網羅、ステータスバーの色
+- ユニットテスト（JVM。`WebFileTransferUnitTest.kt`）: WebView のファイル選択とダウンロード（選択結果の渡し方・保存の画面へ渡す MIME 型と名前・注入スクリプトのトークンと fetch の順序・橋の口のトークン検査・MainActivity の配線）
 - インストルメンテーションテスト（`MainActivityInstrumentedTest.kt`）: パッケージ名と、Context・ファイル置き場・assets・キャッシュ置き場が取れること
 
 **Wear OS** (`src/wear_os/`): JUnit 4 + MockK

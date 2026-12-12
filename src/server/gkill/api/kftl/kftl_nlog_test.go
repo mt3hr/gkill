@@ -170,15 +170,55 @@ func TestNlogBlock_TrailingBlankLineIsIgnored(t *testing.T) {
 	}
 }
 
-func TestNlogBlock_DecimalAmountIsAccepted(t *testing.T) {
-	text := "ーん\nカフェ\nコーヒー\n-1.5"
+func TestNlogBlock_NegativeIntegerAmountIsAccepted(t *testing.T) {
+	text := "ーん\nカフェ\nコーヒー\n-150"
 	requestMap := helperApplyToRequestMap(t, text)
 	nlogRequests := helperNlogRequests(t, requestMap)
 	if len(nlogRequests) != 1 {
 		t.Fatalf("expected 1 payment, got %d", len(nlogRequests))
 	}
-	if nlogRequests[0].amount.String() != "-1.5" {
+	if nlogRequests[0].amount.String() != "-150" {
 		t.Errorf("amount: %q", nlogRequests[0].amount)
+	}
+}
+
+// 金額は書き込み（insertNlogRow）と同じく整数だけ。小数を解析で通すと、ピンクにもならないまま
+// 確定の段で行番号の無い 500 になっていた（以前はこのテストが小数を「受理する」と固定していた）。
+func TestNlogBlock_DecimalAmountIsInputError(t *testing.T) {
+	for _, amount := range []string{"1.5", "-1.5", "1e3"} {
+		t.Run(amount, func(t *testing.T) {
+			inputErrors := helperSubmitExpectingInputErrors(t, "ーん\nカフェ\nコーヒー\n"+amount)
+			if inputErrors[0].MessageID != "KFTL_NLOG_INVALID_AMOUNT_MESSAGE_TITLE" {
+				t.Errorf("message id = %q", inputErrors[0].MessageID)
+			}
+			if inputErrors[0].LineNumber != 4 {
+				t.Errorf("line = %d, want 4", inputErrors[0].LineNumber)
+			}
+		})
+	}
+}
+
+// 品名が空白だけで金額がある支払いは、書き込みが「品名が空」で断る。書く前に入力エラーにする。
+// 店名の直後（1件目）は店名行の requireNextLineText が先に拾うので、すり抜けるのは2件目以降。
+func TestNlogBlock_BlankTitleWithAmountIsInputError(t *testing.T) {
+	for name, title := range map[string]string{"empty": "", "spaces": "  ", "full-width space": "　"} {
+		t.Run(name, func(t *testing.T) {
+			inputErrors := helperSubmitExpectingInputErrors(t, "ーん\nカフェ\nコーヒー\n150\n"+title+"\n120")
+			if inputErrors[0].MessageID != "KFTL_NLOG_INVALID_RECORD_COUNT_MESSAGE_TITLE" {
+				t.Errorf("message id = %q", inputErrors[0].MessageID)
+			}
+		})
+	}
+}
+
+// ブロックの中の関連時刻が読めないのは打ち間違いなので入力エラー（以前は fmt.Errorf で 500 と英語の生文言）。
+func TestNlogBlock_InvalidRelatedTimeIsInputError(t *testing.T) {
+	inputErrors := helperSubmitExpectingInputErrors(t, "ーん\nカフェ\nコーヒー\n150\n？2026-13-45")
+	if inputErrors[0].MessageID != "KFTL_INVALID_PARSE_RELATED_TIME_ERROR_MESSAGE_TITLE" {
+		t.Errorf("message id = %q", inputErrors[0].MessageID)
+	}
+	if inputErrors[0].LineNumber != 5 {
+		t.Errorf("line = %d, want 5", inputErrors[0].LineNumber)
 	}
 }
 

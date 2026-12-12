@@ -30,6 +30,8 @@ interface MountedDialog {
     z_index(): number
     child_z_index(): number
     click(): void
+    /** 触らずに前へ出す（useFloatingDialog の bringToFront） */
+    bring_to_front(): void
 }
 
 const mounted: Array<MountedDialog> = []
@@ -49,6 +51,7 @@ afterEach(() => {
  */
 async function mount_dialog(): Promise<MountedDialog> {
     const show_child: Ref<boolean> = ref(false)
+    let bring_to_front: () => void = () => { }
 
     const ChildDialog = defineComponent({
         setup() {
@@ -60,6 +63,7 @@ async function mount_dialog(): Promise<MountedDialog> {
     const ParentDialog = defineComponent({
         setup() {
             const ui = useFloatingDialog('test-parent-dialog', { centerMode: 'never' })
+            bring_to_front = ui.bringToFront
             return () => h(
                 'div',
                 { class: 'parent', ref: ui.containerRef, style: ui.fixedStyle.value },
@@ -85,6 +89,7 @@ async function mount_dialog(): Promise<MountedDialog> {
         z_index: () => Number(parent_element.style.zIndex),
         child_z_index: () => Number((host.querySelector('.child') as HTMLElement).style.zIndex),
         click: () => parent_element.dispatchEvent(new Event('pointerdown', { bubbles: true })),
+        bring_to_front: () => bring_to_front(),
     }
     mounted.push(dialog)
     return dialog
@@ -121,6 +126,19 @@ describe('フローティングダイアログの重なり順', () => {
         expect(first.z_index()).toBeLessThan(second.z_index())
 
         first.click()
+        await nextTick()
+
+        expect(first.z_index()).toBeGreaterThan(second.z_index())
+    })
+
+    // ポートで同じ種類のウィンドウが上限に達したとき、ホストは新しく開かずに既存の1枚を前へ出す。
+    // is_show_dialog を立て直すだけでは z-order は動かないので、触らずに前へ出す口が要る
+    test('bringToFront で触らずに最前面へ出せる', async () => {
+        const first = await mount_dialog()
+        const second = await mount_dialog()
+        expect(first.z_index()).toBeLessThan(second.z_index())
+
+        first.bring_to_front()
         await nextTick()
 
         expect(first.z_index()).toBeGreaterThan(second.z_index())

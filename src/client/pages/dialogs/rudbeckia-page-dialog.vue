@@ -82,8 +82,8 @@ import { useRudbeckiaPageDialog, HOSTED_APP_BAR_HEIGHT } from '@/classes/use-rud
 
 const props = defineProps<RudbeckiaPageDialogProps>()
 const emits = defineEmits<RudbeckiaPageDialogEmits>()
-const { is_show_dialog, ui, dialog_body_ref, column_state_instance_key, kyou_change_channel, layout_width, layout_height, view_width, view_height, help_screen_name, show, hide, help_dialog, hostedViewHandlers } = useRudbeckiaPageDialog({ props, emits })
-defineExpose({ show, hide })
+const { is_show_dialog, ui, dialog_body_ref, column_state_instance_key, kyou_change_channel, layout_width, layout_height, view_width, view_height, help_screen_name, show, hide, focus, help_dialog, hostedViewHandlers } = useRudbeckiaPageDialog({ props, emits })
+defineExpose({ show, hide, focus })
 </script>
 
 <style lang="css">

@@ -57,6 +57,10 @@ func TestAnalyze_ReportsTheSameInvalidLinesAsExecute(t *testing.T) {
 		"/end",                   // 打刻終了の題名が無い（DoRequest から移した）
 		"/endt\n",                // 打刻終了のタグが無い（同上）
 		"~~\nboard\n\n\n\n~~",    // リポストタスクの対象が無い（同上）
+		// ── 書き込みの段まで通って 500 になっていた支出の入力 ──
+		"/expense\nshop\ncoffee\n1.5",              // 小数の金額（書き込みは整数だけ）
+		"/expense\nshop\ncoffee\n150\n \n120",      // 2件目の品名が空白で金額だけ
+		"/expense\nshop\ncoffee\n150\n?2026-13-45", // ブロックの中の関連時刻が読めない
 	}
 	for _, text := range cases {
 		t.Run(strings.ReplaceAll(text, "\n", "|"), func(t *testing.T) {

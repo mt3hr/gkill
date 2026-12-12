@@ -40,6 +40,9 @@ class MainActivity : AppCompatActivity() {
     // 使う場所ごとにfindViewByIdすると、設定漏れのインスタンスが生まれる。
     private lateinit var webView: WebView
 
+    // ファイル選択とダウンロード（WebView は既定ではどちらもしない）。onCreate で作る
+    private lateinit var fileTransfer: WebFileTransfer
+
     private var gkillServerProcess: Process? = null
 
     companion object {
@@ -586,7 +589,33 @@ class MainActivity : AppCompatActivity() {
         // content:// と file:// 経由の他アプリ・ローカルファイルへのアクセスは塞ぐ
         webView.settings.allowContentAccess = false
         webView.settings.allowFileAccess = false
+        // WebChromeClient が無いと <input type="file"> は押しても何も起きない。
+        // DownloadListener が無いと <a download> は黙って捨てられる。どちらもエラーは出ない
+        fileTransfer = WebFileTransfer(this)
+        fileTransfer.clearLeftovers()
+        webView.webChromeClient = fileTransfer.chromeClient
+        webView.addJavascriptInterface(fileTransfer.bridge, WebFileTransfer.BRIDGE_NAME)
+        webView.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
+            if (url.startsWith("blob:") || isLocalServerUrl(Uri.parse(url))) {
+                fileTransfer.onDownloadStart(webView, url, contentDisposition, mimeType)
+            } else {
+                // 自前サーバ以外のダウンロードは端末のブラウザに任せる（リンクと同じ扱い）
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (e: ActivityNotFoundException) {
+                    Log.w("gkill", "外部URLのダウンロードを開けませんでした (${e.javaClass.simpleName})")
+                }
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                // <a download> のクリックを拾うフックは、ページを読み込むたびに入れ直す（読み込みで消える）
+                if (url != null && isLocalServerUrl(Uri.parse(url))) {
+                    fileTransfer.installDownloadHook(view)
+                }
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 if (isLocalServerUrl(url)) {

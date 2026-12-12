@@ -29,8 +29,11 @@ type GkillAPI interface {
 	// CallApi は JSON を POST し、応答本文（gkill の envelope）を返す。
 	// requiresAuth のときは session_id を本文へ足し、セッション切れなら1回だけログインし直す。
 	// sessionIDOverride が空でなければそのセッションを使う（HTTP モードの利用者セッション）。
+	// そのときはセッション切れでもログインし直さず、エラーをそのまま返す（下の CallApi の説明）。
 	CallApi(ctx context.Context, pathname string, body *jsonobj.Object, requiresAuth bool, sessionIDOverride string) (*jsonobj.Object, error)
-	// FetchFile は IDF ファイルの実体を GET する。
+	// FetchFile は IDF ファイルの実体を GET する。sessionID が空ならクライアント自身のセッション
+	// （無ければログイン）を使い、HTTP 401 なら1回だけログインし直す。空でなければ呼び出し側の
+	// セッションで、ログインし直さない。
 	FetchFile(ctx context.Context, filePath string, sessionID string) (*FileResponse, error)
 	// Login はログインして新しいセッション ID を返す（保持しているセッションも更新する）。
 	Login(ctx context.Context) (string, error)
@@ -380,6 +383,12 @@ func (c *GkillClient) Login(ctx context.Context) (string, error) {
 }
 
 // CallApi は locale_name と session_id を補って POST し、セッション切れなら1回だけログインし直す。
+//
+// **ログインし直すのは、このクライアント自身がログインして得たセッションのときだけ。** 呼び出し側が
+// セッションを持ち込んだとき（HTTP モードで OAuth の利用者を認証したセッション = sessionIDOverride、
+// または本文の session_id）は、切れてもエラーをそのまま返す。ログインし直すと、設定ファイルや
+// 環境変数の資格情報（GKILL_USER など）のアカウントで入り直し、その利用者の要求が別のアカウントの
+// データを読み書きしてしまう。エラーも警告も出ないので気づけない。
 func (c *GkillClient) CallApi(ctx context.Context, pathname string, requestBody *jsonobj.Object, requiresAuth bool, sessionIDOverride string) (*jsonobj.Object, error) {
 	body := jsonobj.New()
 	if requestBody != nil {
@@ -391,6 +400,7 @@ func (c *GkillClient) CallApi(ctx context.Context, pathname string, requestBody 
 	}
 	body.Set("locale_name", localeName)
 
+	ownsSession := false
 	if requiresAuth {
 		sessionID := sessionIDOverride
 		if sessionID == "" {
@@ -404,6 +414,7 @@ func (c *GkillClient) CallApi(ctx context.Context, pathname string, requestBody 
 				return nil, err
 			}
 			sessionID = sid
+			ownsSession = true
 		}
 		body.Set("session_id", sessionID)
 	}
@@ -412,7 +423,7 @@ func (c *GkillClient) CallApi(ctx context.Context, pathname string, requestBody 
 	if err != nil {
 		return nil, err
 	}
-	if requiresAuth && c.HasAuthErrors(response) {
+	if ownsSession && c.HasAuthErrors(response) {
 		c.SetSessionID("")
 		sid, err := c.Login(ctx)
 		if err != nil {
@@ -432,7 +443,20 @@ func (c *GkillClient) CallApi(ctx context.Context, pathname string, requestBody 
 }
 
 // FetchFile は IDF ファイルの実体を取る。
+//
+// sessionID が空ならクライアント自身のセッションを使う（無ければログインする）。空でなければ
+// 呼び出し側のセッション（HTTP モードの利用者のセッション、file-link に束ねたセッション）で、
+// 401 でもログインし直さない —— 入り直すと設定の資格情報のアカウントでファイルを読むことになる
+// （CallApi の説明と同じ理由）。
 func (c *GkillClient) FetchFile(ctx context.Context, filePath string, sessionID string) (*FileResponse, error) {
+	ownsSession := sessionID == ""
+	if ownsSession {
+		sid, err := c.Login(ctx)
+		if err != nil {
+			return nil, err
+		}
+		sessionID = sid
+	}
 	response, err := c.fetchFileOnce(ctx, filePath, sessionID)
 	if err != nil {
 		return nil, err
@@ -440,7 +464,7 @@ func (c *GkillClient) FetchFile(ctx context.Context, filePath string, sessionID 
 	// /files/ はエンベロープ(errors配列)を返さないので、セッション切れは HTTP 401 でしか
 	// 分からない。CallApi の再ログイン (HasAuthErrors→Login→再試行) をミラーし、
 	// 401 なら1回だけログインし直して再試行する。2回目も失敗なら従来どおりエラー。
-	if response.StatusCode == http.StatusUnauthorized {
+	if ownsSession && response.StatusCode == http.StatusUnauthorized {
 		_ = response.Body.Close()
 		c.SetSessionID("")
 		refreshedSessionID, err := c.Login(ctx)

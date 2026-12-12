@@ -117,13 +117,20 @@ func (r *kftlNlogRequest) GetRelatedTime() time.Time {
 	return r.KFTLRequestBase.GetRelatedTime()
 }
 
-// ValidateContent は支払いの中身を検査しない。
+// ValidateContent は「金額はあるのに品名が空白だけ」の支払いだけを弾く。
 //
 // 品名も金額も無い支払いは「支払いの後ろの空行が品名行として解釈されただけ」で、ブロックの
 // 後ろに空行を置ける書き方のためにエラーにも支払いにもしない（TestNlogBlock_TrailingBlankLineIsIgnored）。
 // 「店名だけでブロックが終わる」は店名行の requireNextLineText が、「品名だけで金額が無い」は
 // DoRequest が既存のとおり弾く。
+//
+// 品名が空白だけで金額がある支払いは、書き込み（insertNlogRow）が「品名が空」で断るので、ここで
+// 弾かないと確定の段で行番号の無い 500 になる。書く前に行別の入力エラーにする（ADR-0508 と同じ考え）。
 func (r *kftlNlogRequest) ValidateContent() error {
+	if r.hasAmount && strings.TrimSpace(r.title) == "" {
+		return newKFTLInputError("KFTL_NLOG_INVALID_RECORD_COUNT_MESSAGE_TITLE",
+			fmt.Errorf("nlog amount has no title: %q", r.amount))
+	}
 	return nil
 }
 
@@ -352,8 +359,10 @@ func (l *kftlNlogAmountStatementLine) ApplyThisLineToRequestMap(_ context.Contex
 		return newKFTLInputError("KFTL_NLOG_INVALID_AMOUNT_MESSAGE_TITLE",
 			fmt.Errorf("nlog amount is empty"))
 	}
+	// 書き込み（nlog_repository_sqlite3_impl.go の insertNlogRow）と同じく整数だけを通す。
+	// Float64 で見ていたころは `1.5` が解析もピンクも素通りし、確定の段で行番号の無い 500 になっていた。
 	num := json.Number(l.lineText)
-	if _, err := num.Float64(); err != nil {
+	if _, err := num.Int64(); err != nil {
 		return newKFTLInputError("KFTL_NLOG_INVALID_AMOUNT_MESSAGE_TITLE",
 			fmt.Errorf("invalid nlog amount %q: %w", l.lineText, err))
 	}
@@ -397,7 +406,9 @@ func (l *kftlNlogRelatedTimeStatementLine) ApplyThisLineToRequestMap(_ context.C
 	timeStr = strings.TrimPrefix(timeStr, splitterRelatedTimeAscii)
 	parsed, err := parseDateTime(timeStr, l.ctx.BaseTime)
 	if err != nil {
-		return fmt.Errorf("invalid nlog related time %q: %w", l.lineText, err)
+		// 打ち間違いなので入力エラー（400・行番号つき）。fmt.Errorf のままだと 500 と英語の生文言になる
+		return newKFTLInputError("KFTL_INVALID_PARSE_RELATED_TIME_ERROR_MESSAGE_TITLE",
+			fmt.Errorf("invalid nlog related time %q: %w", l.lineText, err))
 	}
 	l.block.relatedTime = &parsed
 	return nil

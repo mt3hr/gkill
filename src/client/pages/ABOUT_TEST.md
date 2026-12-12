@@ -145,7 +145,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（80ファイル）
+### Composable ユニットテスト（81ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -208,6 +208,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/foldable-struct-selected-items.test.ts` | `get_selected_items()` が「入れ物」（フォルダ・ルート）を返さないこと。返すとAND検索が必ず0件になる |
 | `src/client/__tests__/unit/composables/foldable-struct-update-check.test.ts` | フォルダ行のチェック表示を葉からだけ導出すること。入れ物の `is_checked` を数えると、子が全部チェック済みでも親が indeterminate になる |
 | `src/client/__tests__/unit/composables/kftl-dialog-host.test.ts` | メモ帳ウィンドウの一覧を持つホスト（＋メニューのたびに1枚増える・slot 番号の採番と返却） |
+| `src/client/__tests__/unit/composables/rudbeckia-page-dialog-host.test.ts` | ポートの画面ウィンドウの一覧を持つホスト。同じ種類が上限に達したら、その種類で最後に開いた1枚を（ref 配列の添字ではなく）ダイアログの id で引いて前へ出すこと |
 | `src/client/__tests__/unit/composables/kftl-tab-store.test.ts` | メモ帳のタブを持つ共有ストア（モジュールシングルトン。独立した `effectScope` の中で作らないと最初のコンポーネントの unmount で永続化ごと止まる） |
 | `src/client/__tests__/unit/composables/kyou-change-propagation.test.ts` | ポートで並べた画面のあいだの変更伝播（自分が出した通知は受けない・`reload_list` は1ドレイン1回に畳む） |
 | `src/client/__tests__/unit/composables/kyou-histories-view.test.ts` | 履歴一覧（`related_time` の付け替えが読み直した値を見ること） |

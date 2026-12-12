@@ -27,6 +27,7 @@ android/
         │   │   └── libgkill_server.so     # gkill_server バイナリ（~58MB）
         │   ├── ic_launcher-playstore.png  # Play Store 用アイコン
         │   ├── java/.../MainActivity.kt   # メインアクティビティ
+        │   ├── java/.../WebFileTransfer.kt # WebView のファイル選択とダウンロード
         │   └── res/                       # Android リソース
         ├── androidTest/                   # インストゥルメンテッドテスト
         └── test/                          # ユニットテスト
@@ -38,7 +39,7 @@ android/
 
 パッケージ: `com.gkill_android.mobile_app.src.gkill.mt3hr.gkill`
 
-唯一のソースファイル。起動から画面表示までの流れは次のとおり（守るべき約束と経緯は
+起動から画面表示までの流れは次のとおり（守るべき約束と経緯は
 [gkill-mobile スキル](../../.claude/skills/gkill-mobile/SKILL.md) と
 [ADR-1104](../../documents/adr/1104-android-server-follows-server-config.md)）:
 1. 共有ストレージへの権限を確認する（Android 11 以上は「すべてのファイルへのアクセス」、10 以下は
@@ -67,7 +68,22 @@ android/
    `statusBarColor` が無視される）は `activity_main.xml` のステータスバーの裏の帯を insets の高さに合わせる
 
 守るテストは `test/` の `MainActivityUnitTest.kt`（起動引数・URL 行の解析・オリジン比較・SSL エラーの判定・
-権限ゲート・専用領域からの複製・ステータスバーの色・マニフェストの権限宣言・レイアウトの id）。
+権限ゲート・専用領域からの複製・ステータスバーの色・マニフェストの権限宣言・レイアウトの id）と、
+ファイル選択・ダウンロードの `WebFileTransferUnitTest.kt`。
+
+### `WebFileTransfer.kt`
+
+WebView は既定ではファイル選択もダウンロードもしない（`<input type="file">` は押しても何も起きず、
+`<a download>` は黙って捨てられる）。このクラスが両方を受け持ち、`MainActivity` の `onCreate` で作る。
+
+- ファイル選択: `WebChromeClient.onShowFileChooser` から端末のファイル選択画面を開く。取り消しでも
+  コールバックを必ず1回呼ぶ（呼ばないと以後ファイル選択が二度と反応しない）
+- ダウンロード: gkill のダウンロードは blob: の URL（作った直後に破棄される）か、ログインのクッキーが要る
+  同梱サーバの URL なので、端末側からは取りに行けない。ページを読み込むたびに `<a download>` のクリックを
+  拾うスクリプトを注入し、ページの中で fetch した中身を `addJavascriptInterface` の口へ少しずつ渡して
+  キャッシュ置き場の一時ファイルへ書き、保存先は端末の「ファイルを作成」画面で利用者に選ばせる。
+  口は全フレームから見えるので、どの呼び出しも起動ごとの乱数トークンを確かめる（トークンは注入した
+  スクリプトのクロージャにだけ置き、window には出さない）
 
 ## リソース構造
 

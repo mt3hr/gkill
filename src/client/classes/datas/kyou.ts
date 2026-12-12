@@ -648,8 +648,18 @@ export class Kyou extends InfoBase {
         if (!latest_kyou) {
             return new Array<GkillError>()
         }
+        // 関連日時は、最新版が「この行と同じ射影」のときだけ写す。
+        // 打刻と Mi は1件の記録が射影（timeis_start / timeis_end、mi_create / mi_check …）ごとに別の行になり、
+        // 行ごとに関連日時が違う。/api/get_kyou の履歴は打刻なら timeis_start の行しか返さず、Mi は UNION の
+        // 出力順の射影を返すので、無条件に写すと終了の行が開始時刻へ化け、Mi を更新すると日時表示が狂う
+        // （それで 2026-05 に代入ごと外したが、そのせいでメモ等の関連日時を編集しても一覧の日時が古いままだった）。
+        // Mi の並び替え用の関連日時は、下の query の分岐が型別データから決め直す。
+        if (latest_kyou.data_type === this.data_type) {
+            this.related_time = latest_kyou.related_time
+        }
         this.is_deleted = latest_kyou.is_deleted
         this.id = latest_kyou.id
+        this.rep_name = latest_kyou.rep_name
         this.update_time = latest_kyou.update_time
         this.data_type = latest_kyou.data_type
         this.create_time = latest_kyou.create_time

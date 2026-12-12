@@ -26,8 +26,19 @@ export function useRudbeckiaPageDialogHost(options: {
     // ── State refs ──
     const opened_dialogs: Ref<Array<OpenedRudbeckiaPageDialog>> = ref([])
 
-    // 上限に達したときにフォーカスを移す先
-    const dialog_refs: Ref<Array<{ show?: () => unknown } | null>> = ref([])
+    // 上限に達したときに前へ出す先。**ダイアログの id で引く。**
+    // v-for に文字列の ref を付けた配列は、元の配列と同じ順に並ぶ保証が無い（Vue の仕様）ので、
+    // opened_dialogs の添字で引くと別のウィンドウを掴みうる
+    const dialog_refs_by_id = new Map<string, { focus?: () => unknown }>()
+
+    /** テンプレートの関数 ref から呼ぶ。外れたとき（null）は消す */
+    function set_dialog_ref(dialog_id: string, instance: unknown): void {
+        if (instance) {
+            dialog_refs_by_id.set(dialog_id, instance as { focus?: () => unknown })
+        } else {
+            dialog_refs_by_id.delete(dialog_id)
+        }
+    }
 
     // ── Business logic ──
     /** その種類で空いている最小の番号。閉じたら空くので使い回す */
@@ -87,10 +98,12 @@ export function useRudbeckiaPageDialogHost(options: {
 
     function focus_newest_dialog_of(kind: RudbeckiaPageKind): void {
         for (let i = opened_dialogs.value.length - 1; i >= 0; i--) {
-            if (opened_dialogs.value[i].kind !== kind) {
+            const dialog = opened_dialogs.value[i]
+            if (dialog.kind !== kind) {
                 continue
             }
-            dialog_refs.value[i]?.show?.()
+            // show() は既に開いているウィンドウには何もしない（前へも出ない）。focus() が z-order を上げる
+            dialog_refs_by_id.get(dialog.id)?.focus?.()
             return
         }
     }
@@ -103,7 +116,9 @@ export function useRudbeckiaPageDialogHost(options: {
     return {
         // State
         opened_dialogs,
-        dialog_refs,
+
+        // Template ref
+        set_dialog_ref,
 
         // Business logic
         show,

@@ -454,14 +454,9 @@ func handleGetIdfFile(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	if len(fileQuery) != 0 {
 		filePath += "?" + strings.Join(fileQuery, "&")
 	}
-	fileSid := ctx.SID
-	if fileSid == "" {
-		fileSid, err = ctx.Client.Login(ctx.context())
-		if err != nil {
-			return nil, err
-		}
-	}
-	file, err := ctx.Client.FetchFile(ctx.context(), filePath, fileSid)
+	// SID が空（stdio）ならクライアント自身のセッションで取り、切れていればログインし直す。
+	// 空でない（HTTP の利用者のセッション）なら、切れてもログインし直さない（FetchFile の説明）。
+	file, err := ctx.Client.FetchFile(ctx.context(), filePath, ctx.SID)
 	if err != nil {
 		// 404 の大半は rep 名か file 名の取り違えだが、HTTP の生の文言からはそれが読めない。
 		if apiErr, ok := AsGkillApiError(err); ok && apiErr.Detail != nil {
