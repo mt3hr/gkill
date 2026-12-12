@@ -338,8 +338,14 @@ func (t *HttpTransport) HandleFileServe(w http.ResponseWriter, r *http.Request, 
 	}
 	gkillPath := "/files/" + encodeURIComponent(link.RepName) + "/" + strings.Join(segments, "/")
 	// サムネ指定は画像のときだけ、かつ WxH 形式に限って gkill に転送する。
+	// 縮め方は既定で縦横比を保つ（gkill の既定は一覧のマス向けの中央切り抜きなので明示する。ADR-0226）。
+	// file_url の文字列（?thumb=1024x1024）は変えない。
 	if thumb := query.Get("thumb"); link.IsImage && thumb != "" && ThumbQueryRegex.MatchString(thumb) {
-		gkillPath += "?thumb=" + thumb
+		thumbMode := strings.ToLower(query.Get("thumb_mode"))
+		if !ThumbModes.Has(thumbMode) {
+			thumbMode = DefaultThumbMode
+		}
+		gkillPath += "?thumb=" + thumb + "&thumb_mode=" + thumbMode
 	}
 
 	file, err := t.Server.Client.FetchFile(r.Context(), gkillPath, link.GkillSessionID)

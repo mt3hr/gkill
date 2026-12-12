@@ -239,7 +239,7 @@ func TestHttpTransportHandleFileServe(t *testing.T) {
 		expectEqual(t, call.SID, "sess-1")
 	})
 
-	t.Run("thumb query is forwarded to gkill only for images and only in WxH form", func(t *testing.T) {
+	t.Run("thumb query is forwarded to gkill only for images and only in WxH form, keeping the aspect ratio by default", func(t *testing.T) {
 		f := setup(t)
 		f.client.fetchFile = func(_ string, _ string) (*FileResponse, error) {
 			return &FileResponse{Buffer: []byte{0}, ContentType: "image/jpeg"}, nil
@@ -248,8 +248,14 @@ func TestHttpTransportHandleFileServe(t *testing.T) {
 
 		f.transport.HandleFileServe(httptest.NewRecorder(), newReq(), token, url.Values{"thumb": {"1024x1024"}})
 		call := lastFetch(t, f.client)
-		expectEqual(t, call.Pathname, "/files/Files/photo.png?thumb=1024x1024")
+		expectEqual(t, call.Pathname, "/files/Files/photo.png?thumb=1024x1024&thumb_mode=fit")
 		expectEqual(t, call.SID, "s")
+
+		// thumb_mode=crop is honoured; anything else falls back to fit
+		f.transport.HandleFileServe(httptest.NewRecorder(), newReq(), token, url.Values{"thumb": {"1024x1024"}, "thumb_mode": {"crop"}})
+		expectEqual(t, lastFetch(t, f.client).Pathname, "/files/Files/photo.png?thumb=1024x1024&thumb_mode=crop")
+		f.transport.HandleFileServe(httptest.NewRecorder(), newReq(), token, url.Values{"thumb": {"1024x1024"}, "thumb_mode": {"x&y=1"}})
+		expectEqual(t, lastFetch(t, f.client).Pathname, "/files/Files/photo.png?thumb=1024x1024&thumb_mode=fit")
 
 		// malformed thumb is ignored (not forwarded)
 		f.transport.HandleFileServe(httptest.NewRecorder(), newReq(), token, url.Values{"thumb": {"1024; rm -rf"}})

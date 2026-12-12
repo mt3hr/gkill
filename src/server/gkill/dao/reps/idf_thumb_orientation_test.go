@@ -146,7 +146,7 @@ func TestGenerateThumbNativeAppliesExifOrientation(t *testing.T) {
 		for _, size := range [][2]int{{40, 40}, {40, 20}, {20, 40}} {
 			dst := filepath.Join(base, "thumb.jpg")
 			_ = os.Remove(dst)
-			if err := generateThumbJpeg(context.Background(), src, dst, size[0], size[1], 85); err != nil {
+			if err := generateThumbJpeg(context.Background(), src, dst, size[0], size[1], 85, thumbModeCrop); err != nil {
 				t.Fatalf("orient=%d %dx%d: 生成に失敗した: %v", orient, size[0], size[1], err)
 			}
 			t.Run(fmt.Sprintf("orient%d_%dx%d", orient, size[0], size[1]), func(t *testing.T) {
@@ -161,7 +161,7 @@ func TestGenerateThumbNativeAppliesExifOrientation(t *testing.T) {
 func TestScaleThumbImageSwapsAxesForRotatedOrientations(t *testing.T) {
 	src := image.NewRGBA(image.Rect(0, 0, 300, 100))
 	for orient := 1; orient <= 8; orient++ {
-		got := scaleThumbImage(src, 80, 30, orient)
+		got := scaleThumbImage(src, 80, 30, orient, thumbModeCrop)
 		if b := got.Bounds(); b.Dx() != 80 || b.Dy() != 30 {
 			t.Errorf("orient=%d: 寸法が 80x30 でない: %dx%d", orient, b.Dx(), b.Dy())
 		}

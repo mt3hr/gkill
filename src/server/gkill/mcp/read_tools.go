@@ -335,8 +335,8 @@ var ReadTools = []*jsonobj.Object{
 			"picture in front of the model and lets it serve as a reference image, and this tool is its only producer. "+
 			"Capped by GKILL_MCP_MAX_FILE_BYTES (default 8MB): pass thumb to downscale (and is_video:true to grab a frame "+
 			"from a video). On stdio clients prefer the payload's file_path (no base64, no cap); file_url is a link to hand "+
-			"a human, never fetched for you. Response fields: file_name, mime_type, file_size_bytes, is_image, thumb (echoed "+
-			"only when downscaled), file_content_base64. Details: gkill_get_mcp_help topic:idf.",
+			"a human, never fetched for you. Response fields: file_name, mime_type, file_size_bytes, is_image, thumb and "+
+			"thumb_mode (echoed only when downscaled), file_content_base64. Details: gkill_get_mcp_help topic:idf.",
 		schema(jsonobj.Obj(
 			"rep_name", jsonobj.Obj(
 				"type", "string",
@@ -351,8 +351,17 @@ var ReadTools = []*jsonobj.Object{
 				"description",
 				"Return a downscaled JPEG instead of the original, sized \"<width>x<height>\" (e.g. \"1024x1024\"). "+
 					"At most 1024 per side. Reach for this when you only need to look at the picture, or when the "+
-					"original exceeds the size cap. Files that are neither images nor (with is_video) videos come "+
-					"back unchanged.",
+					"original exceeds the size cap. The whole picture is kept by default (see thumb_mode). Files that "+
+					"are neither images nor (with is_video) videos come back unchanged.",
+			),
+			"thumb_mode", jsonobj.Obj(
+				"type", "string",
+				"enum", jsonobj.Strings("fit", "crop"),
+				"description",
+				"How thumb shrinks the picture. fit (default) keeps the aspect ratio and the whole picture inside the "+
+					"box and never enlarges it: a 4000x3000 photo with thumb \"1024x1024\" comes back 1024x768. crop "+
+					"fills the box exactly by cutting off the edges around the centre (a square for \"1024x1024\"). "+
+					"Ignored without thumb.",
 			),
 			"is_video", jsonobj.Obj(
 				"type", "boolean",

@@ -5,7 +5,7 @@ package mcp
 //   - application_config: fields 射影 + UI 状態キーの strip
 //   - GPS: MCP 側ページング（複合カーソル・同一時刻ラン跨ぎ・count_only・日別バケット）
 //   - rep_infos: ディスパッチと ApplyFileLinks 不変（file-link トークンの誤発行防止）
-//   - idf_file: /files/ クエリ組み立て（?is_video=true&thumb=WxH）・thumb エコー・サイズ上限超過の案内
+//   - idf_file: /files/ クエリ組み立て（?is_video=true&thumb=WxH&thumb_mode=fit）・thumb / thumb_mode エコー・サイズ上限超過の案内
 
 import (
 	"context"
@@ -849,7 +849,7 @@ func TestHandleReadToolCallGetKyouHistory(t *testing.T) {
 // gkill_get_idf_file — /files/ クエリ組み立てと thumb エコー
 // ---------------------------------------------------------------------------
 func TestHandleReadToolCallGetIdfFileQuery(t *testing.T) {
-	// ?is_video=true&thumb=WxH の順序とエンコードを決める唯一の箇所
+	// ?is_video=true&thumb=WxH&thumb_mode=fit の順序とエンコードを決める唯一の箇所
 	// (payload.go の file_url 注入 / http_transport.go の /files/ 配信 /
 	//  クライアントの build_media_url と同じ形であること)。
 	makeFileCtx := func(file *FileResponse) *CallContext {
@@ -858,7 +858,7 @@ func TestHandleReadToolCallGetIdfFileQuery(t *testing.T) {
 		return ctx
 	}
 
-	t.Run("builds ?is_video=true&thumb=WxH in that order", func(t *testing.T) {
+	t.Run("builds ?is_video=true&thumb=WxH&thumb_mode=fit in that order", func(t *testing.T) {
 		ctx := makeFileCtx(&FileResponse{Buffer: []byte("frame"), ContentType: "image/jpeg"})
 		_, err := HandleReadToolCall(ctx, "gkill_get_idf_file", obj(
 			"rep_name", "Video",
@@ -867,10 +867,11 @@ func TestHandleReadToolCallGetIdfFileQuery(t *testing.T) {
 			"thumb", "640x480",
 		))
 		expectNoError(t, err)
-		expectFetchCalledWith(t, clientOf(ctx), "/files/Video/clip.mp4?is_video=true&thumb=640x480", "sid-1")
+		expectFetchCalledWith(t, clientOf(ctx), "/files/Video/clip.mp4?is_video=true&thumb=640x480&thumb_mode=fit", "sid-1")
 	})
 
-	t.Run("thumb alone appends only ?thumb=WxH", func(t *testing.T) {
+	t.Run("thumb alone appends ?thumb=WxH with the aspect-keeping thumb_mode=fit by default", func(t *testing.T) {
+		// gkill の既定（thumb_mode なし）は一覧のマス向けの中央切り抜き。MCP は必ず縮め方を明示する（ADR-0226）
 		ctx := makeFileCtx(&FileResponse{Buffer: []byte("img"), ContentType: "image/png"})
 		_, err := HandleReadToolCall(ctx, "gkill_get_idf_file", obj(
 			"rep_name", "Photo",
@@ -878,7 +879,26 @@ func TestHandleReadToolCallGetIdfFileQuery(t *testing.T) {
 			"thumb", "320x240",
 		))
 		expectNoError(t, err)
-		expectFetchCalledWith(t, clientOf(ctx), "/files/Photo/p.png?thumb=320x240", "sid-1")
+		expectFetchCalledWith(t, clientOf(ctx), "/files/Photo/p.png?thumb=320x240&thumb_mode=fit", "sid-1")
+	})
+
+	t.Run("thumb_mode crop is forwarded as asked", func(t *testing.T) {
+		ctx := makeFileCtx(&FileResponse{Buffer: []byte("img"), ContentType: "image/jpeg"})
+		_, err := HandleReadToolCall(ctx, "gkill_get_idf_file", obj(
+			"rep_name", "Photo",
+			"file_name", "p.png",
+			"thumb", "320x240",
+			"thumb_mode", "crop",
+		))
+		expectNoError(t, err)
+		expectFetchCalledWith(t, clientOf(ctx), "/files/Photo/p.png?thumb=320x240&thumb_mode=crop", "sid-1")
+	})
+
+	t.Run("thumb_mode without thumb fetches the original with no query string", func(t *testing.T) {
+		ctx := makeFileCtx(&FileResponse{Buffer: []byte("img"), ContentType: "image/png"})
+		_, err := HandleReadToolCall(ctx, "gkill_get_idf_file", obj("rep_name", "Photo", "file_name", "p.png", "thumb_mode", "crop"))
+		expectNoError(t, err)
+		expectFetchCalledWith(t, clientOf(ctx), "/files/Photo/p.png", "sid-1")
 	})
 
 	t.Run("no thumb and no is_video appends no query string", func(t *testing.T) {
@@ -908,6 +928,7 @@ func TestHandleReadToolCallGetIdfFileQuery(t *testing.T) {
 		))
 		expectNoError(t, err)
 		expectEqual(t, withThumb.Value("thumb"), "640x480")
+		expectEqual(t, withThumb.Value("thumb_mode"), "fit")
 
 		original := makeFileCtx(&FileResponse{Buffer: []byte("orig"), ContentType: "image/jpeg"})
 		withoutThumb, err := HandleReadToolCall(original, "gkill_get_idf_file", obj(
@@ -916,6 +937,7 @@ func TestHandleReadToolCallGetIdfFileQuery(t *testing.T) {
 		))
 		expectNoError(t, err)
 		expectTrue(t, !withoutThumb.Has("thumb"), "thumb echoed for the original")
+		expectTrue(t, !withoutThumb.Has("thumb_mode"), "thumb_mode echoed for the original")
 	})
 }
 

@@ -22,6 +22,15 @@ const MintFileLinksMark = "gkill.mint_file_links"
 // ThumbQueryRegex は配信ルートが受け付けるサムネ指定の検証用。
 var ThumbQueryRegex = regexp.MustCompile(`^\d{1,4}x\d{1,4}$`)
 
+// ThumbModes はサムネの縮め方（gkill の ?thumb_mode= に渡す。dao/reps/idf_thumb_file_server.go の
+// parseThumbMode と同じ語彙）。fit は縦横比を保って箱に収め拡大しない、crop は箱を埋めるよう中央を切り抜く。
+var ThumbModes = NewStringSet("fit", "crop")
+
+// DefaultThumbMode は MCP が既定で頼む縮め方。gkill 本体の既定（thumb_mode なし）は一覧のマス向けの
+// crop のままなので、MCP は縮めて取るときに必ず明示する。AI が「写真全体」を見られないと、
+// 切り抜かれた縁の物を見落とす（ADR-0226）。
+const DefaultThumbMode = "fit"
+
 // MaxThumbSize は一辺の上限。Go 側 thumbFileServer.maxSize の写し
 // (dao/reps/idf_thumb_file_server.go)。これを超えると Go はサムネを作らず
 // **黙って原本を返す**ので、送る前に弾く必要がある。

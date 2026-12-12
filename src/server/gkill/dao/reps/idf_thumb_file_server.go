@@ -98,6 +98,36 @@ func findInPath(name string) (string, bool) {
 	return "", false
 }
 
+// thumbMode はサムネイルを指定の箱（w×h）へどう合わせるか。
+//
+// 既定は切り抜き（thumbModeCrop）。Web の一覧・一括生成・HTML 出力の鍵はこれを前提にしているので、
+// 既定は変えない（変えると既存のキャッシュ名のまま中身が食い違い、作り直しは利用者ごとに数十万件）。
+// 収める（thumbModeFit）は `?thumb=WxH&thumb_mode=fit` のときだけで、MCP が画像を AI へ渡すときに使う
+// （写真の端を落とすと、写っているものを数え漏らす）。経緯は ADR-0226。
+type thumbMode int
+
+const (
+	// thumbModeCrop は箱が埋まるまで縮小してから中央を切り抜く（w×h ちょうどになる）。
+	thumbModeCrop thumbMode = iota
+	// thumbModeFit は箱に収まるまで縮小する。縦横比を保ち、拡大はしない（箱より小さい画像は原寸のまま）。
+	thumbModeFit
+)
+
+// thumbModeQueryKey はサムネイルの合わせ方を指定するクエリのキー。
+const thumbModeQueryKey = "thumb_mode"
+
+// parseThumbMode はクエリの thumb_mode を読む。空と "crop" は切り抜き、"fit" は収める。
+// それ以外は ok=false（サイズの指定が不正なときと同じく、呼び出し元は原本へ倒す）。
+func parseThumbMode(s string) (thumbMode, bool) {
+	switch s {
+	case "", "crop":
+		return thumbModeCrop, true
+	case "fit":
+		return thumbModeFit, true
+	}
+	return thumbModeCrop, false
+}
+
 var (
 	thumbParamRe = regexp.MustCompile(`^(\d{1,4})x(\d{1,4})$`)
 
@@ -190,6 +220,11 @@ func (t *thumbFileServer) GenerateThumbCache(ctx context.Context, queryURL strin
 	// 動画サムネのリクエストの場合
 	isVideo := queryURLObj.Query().Get("is_video") == "true"
 
+	mode, ok := parseThumbMode(queryURLObj.Query().Get(thumbModeQueryKey))
+	if !ok {
+		return fmt.Errorf("error at parse thumb mode %s: unknown %s", queryURL, thumbModeQueryKey)
+	}
+
 	// 対象拡張子だけサムネ処理（無駄な処理回避）
 	if !looksLikeThumbTarget(rel, isVideo) {
 		return nil
@@ -206,12 +241,16 @@ func (t *thumbFileServer) GenerateThumbCache(ctx context.Context, queryURL strin
 		return nil
 	}
 
-	return t.GenerateThumbCacheFor(ctx, rel, st, isVideo, tw, th)
+	return t.generateThumbCacheFor(ctx, rel, st, isVideo, tw, th, mode)
 }
 
 // GenerateThumbCacheFor はURLを介さずにサムネイルキャッシュを生成します。
-// 契約は ThumbGenerator.GenerateThumbCacheFor を参照。
+// 契約は ThumbGenerator.GenerateThumbCacheFor を参照。一括生成は切り抜き（Web の一覧と同じ形）だけを作る。
 func (t *thumbFileServer) GenerateThumbCacheFor(ctx context.Context, rel string, st os.FileInfo, isVideo bool, tw int, th int) error {
+	return t.generateThumbCacheFor(ctx, rel, st, isVideo, tw, th, thumbModeCrop)
+}
+
+func (t *thumbFileServer) generateThumbCacheFor(ctx context.Context, rel string, st os.FileInfo, isVideo bool, tw int, th int, mode thumbMode) error {
 	if tw <= 0 || th <= 0 || tw > t.maxSize || th > t.maxSize {
 		return fmt.Errorf("invalid thumb dimensions %dx%d for %s", tw, th, rel)
 	}
@@ -227,7 +266,7 @@ func (t *thumbFileServer) GenerateThumbCacheFor(ctx context.Context, rel string,
 		return fmt.Errorf("bad path %s", rel)
 	}
 
-	thumbPath := filepath.Join(t.cacheDir, t.ThumbCacheName(rel, st.Size(), tw, th))
+	thumbPath := filepath.Join(t.cacheDir, thumbCacheNameFor(rel, st.Size(), tw, th, mode))
 	if fileExists(thumbPath) {
 		return nil
 	}
@@ -255,9 +294,9 @@ func (t *thumbFileServer) GenerateThumbCacheFor(ctx context.Context, rel string,
 			if !existFFMPEG || !existFFPROBE {
 				return nil, errFFToolsNotAvailable
 			}
-			return nil, generateVideoThumbJpeg(ctx, abs, thumbPath, tw, th)
+			return nil, generateVideoThumbJpeg(ctx, abs, thumbPath, tw, th, mode)
 		}
-		return nil, generateThumbJpeg(ctx, abs, thumbPath, tw, th, t.jpegQ)
+		return nil, generateThumbJpeg(ctx, abs, thumbPath, tw, th, t.jpegQ, mode)
 	})
 
 	if genErr != nil {
@@ -322,6 +361,13 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// 動画サムネのリクエストの場合
 	isVideo := r.URL.Query().Get("is_video") == "true"
 
+	// 合わせ方。知らない値はサイズの指定が不正なときと同じく原本へ倒す
+	mode, ok := parseThumbMode(r.URL.Query().Get(thumbModeQueryKey))
+	if !ok {
+		t.base.ServeHTTP(w, r)
+		return
+	}
+
 	// 対象拡張子だけサムネ処理（無駄な処理回避）
 	if !looksLikeThumbTarget(rel, isVideo) {
 		t.base.ServeHTTP(w, r)
@@ -340,7 +386,7 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	thumbPath, etag, err := t.thumbPathFor(rel, st, tw, th)
+	thumbPath, etag, err := t.thumbPathFor(rel, st, tw, th, mode)
 	if err != nil {
 		t.base.ServeHTTP(w, r)
 		return
@@ -381,9 +427,9 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if !existFFMPEG || !existFFPROBE {
 				return nil, errFFToolsNotAvailable
 			}
-			return nil, generateVideoThumbJpeg(r.Context(), abs, thumbPath, tw, th)
+			return nil, generateVideoThumbJpeg(r.Context(), abs, thumbPath, tw, th, mode)
 		}
-		return nil, generateThumbJpeg(r.Context(), abs, thumbPath, tw, th, t.jpegQ)
+		return nil, generateThumbJpeg(r.Context(), abs, thumbPath, tw, th, t.jpegQ, mode)
 	})
 
 	if genErr != nil {
@@ -506,17 +552,29 @@ func markThumbFailed(ctx context.Context, thumbPath string, cause error) {
 }
 
 // ThumbCacheName はキャッシュのファイル名を返します。
-// 契約は ThumbGenerator.ThumbCacheName を参照。
+// 契約は ThumbGenerator.ThumbCacheName を参照。一括生成と突き合わせる名前なので、切り抜きの名前を返す。
 func (t *thumbFileServer) ThumbCacheName(rel string, size int64, w int, h int) string {
+	return thumbCacheNameFor(rel, size, w, h, thumbModeCrop)
+}
+
+// thumbCacheNameFor は合わせ方ごとのキャッシュのファイル名を返します。
+//
+// 切り抜きの名前は導入時から変えていない（変えると全利用者のキャッシュを作り直すことになる。ADR-0222）。
+// 収めるものだけ `_fit` を足して別のファイルにする。同じ名前を共有すると、先に作られた方が
+// もう一方の要求にも返り続け、ETag（名前そのもの）も同じなのでブラウザも 304 で古い形を使い続ける。
+func thumbCacheNameFor(rel string, size int64, w int, h int, mode thumbMode) string {
 	// rel + size + w/h でキー化
 	hh := sha1.Sum([]byte(rel))
 	key := hex.EncodeToString(hh[:])
 
+	if mode == thumbModeFit {
+		return fmt.Sprintf("%s_%d_%dx%d_fit.jpg", key, size, w, h)
+	}
 	return fmt.Sprintf("%s_%d_%dx%d.jpg", key, size, w, h)
 }
 
-func (t *thumbFileServer) thumbPathFor(rel string, st os.FileInfo, w, h int) (thumbPath string, etag string, err error) {
-	name := t.ThumbCacheName(rel, st.Size(), w, h)
+func (t *thumbFileServer) thumbPathFor(rel string, st os.FileInfo, w, h int, mode thumbMode) (thumbPath string, etag string, err error) {
+	name := thumbCacheNameFor(rel, st.Size(), w, h, mode)
 	etag = fmt.Sprintf(`W/"%s"`, name)
 
 	return filepath.Join(t.cacheDir, name), etag, nil
@@ -594,7 +652,8 @@ func finalizeExternalThumbOutput(tool, srcPath, tmp, dstPath, toolOutput string)
 // 入力が繋がったときに ffmpeg が黙って待ちに入るのを避ける。
 var ffmpegBaseArgs = []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y"}
 
-// ffmpegThumbArgs は ffmpeg で1フレーム抜き出して縮小・中央切り抜きする引数列を組み立てます。
+// ffmpegThumbArgs は ffmpeg で1フレーム抜き出して縮小する引数列を組み立てます。
+// mode が切り抜きなら箱が埋まるまで縮小して中央を切り抜き、収めるなら箱に収まるまで縮小する（拡大しない）。
 //
 // singleThread のとき、復号（-i の前の -threads）・フィルタ（-filter_threads）・
 // 符号化（出力側の -threads）をすべて1スレッドにする。静止画は1フレームなので
@@ -602,7 +661,7 @@ var ffmpegBaseArgs = []string{"-hide_banner", "-loglevel", "error", "-nostdin", 
 // 中で NumCPU 本ずつスレッドを立てると NumCPU² のコンテキストスイッチになるだけ。
 // 動画のサムネイルは -ss の先読みで数十〜数百フレームを復号するので、
 // HTTP 経路の待ち時間を優先して復号スレッドは ffmpeg の既定に任せる（フィルタは1で足りる）。
-func ffmpegThumbArgs(srcPath, tmpPath string, w, h int, seekSec float64, singleThread bool) []string {
+func ffmpegThumbArgs(srcPath, tmpPath string, w, h int, seekSec float64, singleThread bool, mode thumbMode) []string {
 	args := append([]string{}, ffmpegBaseArgs...)
 	if seekSec > 0 {
 		args = append(args, "-ss", fmt.Sprintf("%.3f", seekSec))
@@ -610,13 +669,11 @@ func ffmpegThumbArgs(srcPath, tmpPath string, w, h int, seekSec float64, singleT
 	if singleThread {
 		args = append(args, "-threads", "1")
 	}
-	// scale while preserving aspect ratio, then crop center
-	// force_original_aspect_ratio=increase ensures both dimensions cover the target, then crop.
 	args = append(args,
 		"-i", srcPath,
 		"-frames:v", "1",
 		"-filter_threads", "1",
-		"-vf", fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", w, h, w, h),
+		"-vf", ffmpegThumbFilter(w, h, mode),
 	)
 	if singleThread {
 		args = append(args, "-threads", "1")
@@ -626,6 +683,19 @@ func ffmpegThumbArgs(srcPath, tmpPath string, w, h int, seekSec float64, singleT
 		"-f", "image2",
 		tmpPath,
 	)
+}
+
+// ffmpegThumbFilter はサムネイルの縮小フィルタを返します。
+//
+//   - 切り抜き: force_original_aspect_ratio=increase で両辺が箱を覆うまで縮小してから中央を切り抜く
+//   - 収める: 箱の各辺を原寸で頭打ちにして（min）から decrease で収まるまで縮小する。
+//     頭打ちが無いと、箱より小さい画像が箱いっぱいまで拡大される。
+//     関数の引数の「,」はフィルタの区切りと読まれるので、式は ' で囲む（exec で渡すのでシェルは通らない）
+func ffmpegThumbFilter(w, h int, mode thumbMode) string {
+	if mode == thumbModeFit {
+		return fmt.Sprintf("scale=w='min(%d,iw)':h='min(%d,ih)':force_original_aspect_ratio=decrease", w, h)
+	}
+	return fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", w, h, w, h)
 }
 
 // ffmpegDecodeFullArgs は ffmpeg で1フレームを原寸のまま JPEG へ書き出す引数列を組み立てます。
@@ -647,12 +717,12 @@ func ffmpegDecodeFullArgs(srcPath, tmpPath string) []string {
 
 // runFFmpegThumb は ffmpeg で1フレーム抜き出し、dstPath へ atomic に書きます。
 // seekSec が正のときだけ -ss を付けます（静止画には付けない）。
-// singleThread の意味は ffmpegThumbArgs を参照。
-func runFFmpegThumb(ctx context.Context, srcPath, dstPath string, w, h int, seekSec float64, singleThread bool) error {
+// singleThread と mode の意味は ffmpegThumbArgs を参照。
+func runFFmpegThumb(ctx context.Context, srcPath, dstPath string, w, h int, seekSec float64, singleThread bool, mode thumbMode) error {
 	tmp := thumbTmpPath(dstPath)
 	_ = os.Remove(tmp)
 
-	cmd := exec.CommandContext(ctx, "ffmpeg", ffmpegThumbArgs(srcPath, tmp, w, h, seekSec, singleThread)...)
+	cmd := exec.CommandContext(ctx, "ffmpeg", ffmpegThumbArgs(srcPath, tmp, w, h, seekSec, singleThread, mode)...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
@@ -687,18 +757,23 @@ func runFFmpegDecodeFull(ctx context.Context, srcPath, dstPath string) error {
 //   - 操作は vipsthumbnail ではなく `vips thumbnail`（libvips 8.5 以降）。EXIF Orientation で
 //     起こすのが既定で、--crop centre は「埋まるまで縮小してから中央を切り抜く」。
 //     vipsthumbnail は版によって回転の既定（--rotate / --no-rotate）が変わった。
+//   - 収める（thumbModeFit）ときは --crop を付けず（既定で箱に収まるまで縮小する）、
+//     --size down で拡大を止める（既定の both は箱より小さい画像を拡大する）。
 //   - 出力の `[Q=<quality>,strip]` は JPEG 品質と、メタデータを落とす指定。
 //     回転済みの画素に Orientation タグが残るとブラウザがもう一度回してしまう。
 //   - 出力は絶対パスで渡すこと。相対パスだと vips は入力ファイルの隣（= rep の中身）へ書く。
-func vipsThumbArgs(srcPath, tmpPath string, w, h int, quality int) []string {
-	return []string{
+func vipsThumbArgs(srcPath, tmpPath string, w, h int, quality int, mode thumbMode) []string {
+	args := []string{
 		"thumbnail",
 		srcPath,
 		fmt.Sprintf("%s[Q=%d,strip]", tmpPath, quality),
 		strconv.Itoa(w),
 		"--height", strconv.Itoa(h),
-		"--crop", "centre",
 	}
+	if mode == thumbModeFit {
+		return append(args, "--size", "down")
+	}
+	return append(args, "--crop", "centre")
 }
 
 // runVipsThumb は libvips の CLI で静止画のサムネイルを作り、dstPath へ atomic に書きます。
@@ -710,11 +785,11 @@ func vipsThumbArgs(srcPath, tmpPath string, w, h int, quality int) []string {
 //
 // 内部の並列度は VIPS_CONCURRENCY=1 で止める。thumbSem が NumCPU 個のプロセスを同時に
 // 走らせるので、各プロセスが NumCPU 本のワーカーを立てると NumCPU² に膨らむ。
-func runVipsThumb(ctx context.Context, srcPath, dstPath string, w, h int, quality int) error {
+func runVipsThumb(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode) error {
 	tmp := thumbTmpPathExt(dstPath, ".jpg")
 	_ = os.Remove(tmp)
 
-	cmd := exec.CommandContext(ctx, vipsBin, vipsThumbArgs(srcPath, tmp, w, h, quality)...)
+	cmd := exec.CommandContext(ctx, vipsBin, vipsThumbArgs(srcPath, tmp, w, h, quality, mode)...)
 	cmd.Env = append(os.Environ(), "VIPS_CONCURRENCY=1")
 	var out bytes.Buffer
 	cmd.Stdout = &out
@@ -728,9 +803,10 @@ func runVipsThumb(ctx context.Context, srcPath, dstPath string, w, h int, qualit
 }
 
 // generateVideoThumbJpeg creates a JPEG thumbnail for a video using ffmpeg.
-// Policy: take a frame at ~10% of the duration (fallback: 1s), then scale+center-crop to WxH.
+// Policy: take a frame at ~10% of the duration (fallback: 1s), then scale+center-crop to WxH
+// (or scale to fit inside WxH when mode is thumbModeFit).
 // It writes atomically to dstPath.
-func generateVideoThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int) error {
+func generateVideoThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, mode thumbMode) error {
 	// Decide timestamp seconds: duration * 0.1
 	sec := 1.0
 	if existFFPROBE {
@@ -742,7 +818,7 @@ func generateVideoThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h i
 		}
 	}
 
-	err := runFFmpegThumb(ctx, srcPath, dstPath, w, h, sec, false)
+	err := runFFmpegThumb(ctx, srcPath, dstPath, w, h, sec, false, mode)
 	if err == nil || sec <= 0 {
 		return err
 	}
@@ -750,7 +826,7 @@ func generateVideoThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h i
 	// -ss が素材の末尾を越えていると1フレームも取れない。
 	// duration を返さない古い .MOV と、動画の名前が付いた静止画がここへ来る。
 	// 先頭から取り直せば通るので、1回だけやり直す。
-	if retryErr := runFFmpegThumb(ctx, srcPath, dstPath, w, h, 0, false); retryErr != nil {
+	if retryErr := runFFmpegThumb(ctx, srcPath, dstPath, w, h, 0, false, mode); retryErr != nil {
 		return err
 	}
 	return nil
@@ -826,7 +902,7 @@ func preferNativeThumbDecode(srcPath string) bool {
 // generateThumbJpeg は静止画のサムネイルを作ります。経路は3段で、前の段が失敗したら次へ落ちる。
 //
 //  1. vips が PATH にあれば `vips thumbnail`（JPEG / HEIC の shrink-on-load で速い。HEIC も直接読む）
-//  2. Go の image.Decode → 中央切り抜き → 縮小 → EXIF 回転 → JPEG（jpeg/png/gif/webp）
+//  2. Go の image.Decode → 中央切り抜き（収めるときは切らない）→ 縮小 → EXIF 回転 → JPEG（jpeg/png/gif/webp）
 //  3. ffmpeg（generateThumbViaFFmpeg）
 //
 // ただし Go で読めて小さいもの（preferNativeThumbDecode）は 1 を飛ばして 2 から始める。
@@ -835,10 +911,10 @@ func preferNativeThumbDecode(srcPath string) bool {
 // vips が無いのは失敗ではない（logThumbBackends が1行残すだけ）。vips が読めなかった
 // ファイルは Go → ffmpeg で拾い、3段とも失敗したときだけ呼び出し元が印を焼く。
 // そのとき vips のエラー文も包んで返す（印の中身から原因を追えるように）。
-func generateThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, quality int) error {
+func generateThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode) error {
 	var vipsErr error
 	if existVIPS && !preferNativeThumbDecode(srcPath) {
-		vipsErr = runVipsThumb(ctx, srcPath, dstPath, w, h, quality)
+		vipsErr = runVipsThumb(ctx, srcPath, dstPath, w, h, quality, mode)
 		if vipsErr == nil {
 			return nil
 		}
@@ -849,7 +925,7 @@ func generateThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, q
 		slog.Log(ctx, gkill_log.Debug, "error at generate thumb by vips, falling back to native decode", "file", fmt.Sprintf("%q", filepath.Base(srcPath)), "error", fmt.Sprintf("%q", vipsErr))
 	}
 
-	err := generateThumbJpegNative(ctx, srcPath, dstPath, w, h, quality)
+	err := generateThumbJpegNative(ctx, srcPath, dstPath, w, h, quality, mode)
 	if err != nil && vipsErr != nil {
 		return fmt.Errorf("%w (vips: %v)", err, vipsErr)
 	}
@@ -862,7 +938,7 @@ func generateThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, q
 // Go にデコーダがあるのは jpeg/png/gif/webp の4形式だけで、
 // heic/avif/bmp/ico/tiff は必ずそこで失敗する。ffmpeg は拡張子ではなく中身で
 // 形式を決めるので、拡張子が実体と食い違っているファイルもここで拾える。
-func generateThumbJpegNative(ctx context.Context, srcPath, dstPath string, w, h int, quality int) error {
+func generateThumbJpegNative(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode) error {
 	f, err := os.Open(srcPath)
 	if err != nil {
 		return err
@@ -896,7 +972,7 @@ func generateThumbJpegNative(ctx context.Context, srcPath, dstPath string, w, h 
 		if !existFFMPEG {
 			return err
 		}
-		return generateThumbViaFFmpeg(ctx, srcPath, dstPath, w, h, quality, err)
+		return generateThumbViaFFmpeg(ctx, srcPath, dstPath, w, h, quality, mode, err)
 	}
 
 	// 3) JPEG のときだけ Orientation を適用（縮小の後ろで。writeThumbFromImage を参照）
@@ -904,14 +980,14 @@ func generateThumbJpegNative(ctx context.Context, srcPath, dstPath string, w, h 
 		orient = 1
 	}
 
-	return writeThumbFromImage(img, dstPath, w, h, quality, orient)
+	return writeThumbFromImage(img, dstPath, w, h, quality, orient, mode)
 }
 
 // generateThumbViaFFmpeg は image.Decode で読めなかった画像を ffmpeg で起こします。
 // decodeErr は Go 側のデコード失敗で、ffmpeg でも作れなかったときに包んで返します。
-func generateThumbViaFFmpeg(ctx context.Context, srcPath, dstPath string, w, h int, quality int, decodeErr error) error {
+func generateThumbViaFFmpeg(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode, decodeErr error) error {
 	// まずは縮小まで ffmpeg の中で済ませる。プロセス1回で終わるので速い
-	fastErr := runFFmpegThumb(ctx, srcPath, dstPath, w, h, 0, true)
+	fastErr := runFFmpegThumb(ctx, srcPath, dstPath, w, h, 0, true, mode)
 	if fastErr == nil {
 		return nil
 	}
@@ -938,11 +1014,12 @@ func generateThumbViaFFmpeg(ctx context.Context, srcPath, dstPath string, w, h i
 	if err != nil {
 		return fmt.Errorf("%w (ffmpeg fallback: %v)", decodeErr, err)
 	}
-	return writeThumbFromImage(img, dstPath, w, h, quality, 1)
+	return writeThumbFromImage(img, dstPath, w, h, quality, 1, mode)
 }
 
 // scaleThumbImage は中央切り抜き → 縮小 → EXIF 回転で、w×h のサムネイル画像を作ります。
 // orient は EXIF Orientation（1〜8。1 は回転なし）。
+// mode が収める（thumbModeFit）なら切り抜かず、w×h に収まる寸法（拡大しない）へ縮小する。
 //
 // 回転は縮小の**後ろ**で掛ける。原寸で回すと 12MP の写真1枚につき
 // NRGBA への変換（汎用経路で画素ごとに RGBA64At / SetRGBA64）と回転コピーで 48MB を2回確保し、
@@ -956,14 +1033,20 @@ func generateThumbViaFFmpeg(ctx context.Context, srcPath, dstPath string, w, h i
 // エイリアシングが出る。速いからといって置き換えないこと。CatmullRom は同じ品質を
 // 保ったまま約2倍の計算量なので、一覧の 400×400 には過剰。
 // 合成は Src。dst は新規確保で透明なので Over と結果は同じで、読み戻しの分だけ無駄。
-func scaleThumbImage(img image.Image, w, h int, orient int) image.Image {
+func scaleThumbImage(img image.Image, w, h int, orient int, mode thumbMode) image.Image {
 	swap := 5 <= orient && orient <= 8
 	sw, sh := w, h
 	if swap {
 		sw, sh = h, w
 	}
 
-	cropped := cropCenterToAspect(img, float64(sw)/float64(sh))
+	cropped := img
+	if mode == thumbModeFit {
+		b := img.Bounds()
+		sw, sh = fitThumbSize(b.Dx(), b.Dy(), sw, sh)
+	} else {
+		cropped = cropCenterToAspect(img, float64(sw)/float64(sh))
+	}
 	dst := image.NewRGBA(image.Rect(0, 0, sw, sh))
 	xdraw.BiLinear.Scale(dst, dst.Bounds(), cropped, cropped.Bounds(), stdDraw.Src, nil)
 
@@ -973,10 +1056,22 @@ func scaleThumbImage(img image.Image, w, h int, orient int) image.Image {
 	return dst
 }
 
+// fitThumbSize は srcW×srcH を縦横比を保って boxW×boxH に収める寸法を返します。
+// 拡大はしない（箱より小さければ原寸）。どちらの辺も 1 を下回らない。
+func fitThumbSize(srcW, srcH, boxW, boxH int) (int, int) {
+	if srcW <= 0 || srcH <= 0 {
+		return max(boxW, 1), max(boxH, 1)
+	}
+	scale := min(float64(boxW)/float64(srcW), float64(boxH)/float64(srcH), 1.0)
+	w := int(float64(srcW)*scale + 0.5)
+	h := int(float64(srcH)*scale + 0.5)
+	return min(max(w, 1), boxW), min(max(h, 1), boxH)
+}
+
 // writeThumbFromImage は中央切り抜き → 縮小 → EXIF 回転 → JPEG保存（atomic write）を行います。
-// orient の意味は scaleThumbImage を参照。
-func writeThumbFromImage(img image.Image, dstPath string, w, h int, quality int, orient int) error {
-	dst := scaleThumbImage(img, w, h, orient)
+// orient と mode の意味は scaleThumbImage を参照。
+func writeThumbFromImage(img image.Image, dstPath string, w, h int, quality int, orient int, mode thumbMode) error {
+	dst := scaleThumbImage(img, w, h, orient, mode)
 
 	tmp := thumbTmpPath(dstPath)
 	tf, err := os.Create(tmp)

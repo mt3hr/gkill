@@ -438,13 +438,15 @@ func handleGetIdfFile(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	}
 	repName := jsString(normalized.Value("rep_name"))
 	fileName := jsString(normalized.Value("file_name"))
-	// クエリの形は他の実装と揃える: ?is_video=true&thumb=WxH
+	// クエリの形は他の実装と揃える: ?is_video=true&thumb=WxH&thumb_mode=fit
+	// thumb_mode は必ず付ける。gkill の既定（付けないとき）は一覧のマス向けの中央切り抜きだから（ADR-0226）。
 	fileQuery := []string{}
 	if jsTruthy(normalized.Value("is_video")) {
 		fileQuery = append(fileQuery, "is_video=true")
 	}
 	if normalized.Defined("thumb") {
 		fileQuery = append(fileQuery, "thumb="+jsString(normalized.Value("thumb")))
+		fileQuery = append(fileQuery, "thumb_mode="+jsString(normalized.Value("thumb_mode")))
 	}
 	segments := strings.Split(fileName, "/")
 	for i, segment := range segments {
@@ -508,6 +510,7 @@ func handleGetIdfFile(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	if normalized.Defined("thumb") {
 		// 縮小して取ったときだけ載せる。原寸と取り違えないための印。
 		payload.Set("thumb", normalized.Value("thumb"))
+		payload.Set("thumb_mode", normalized.Value("thumb_mode"))
 	}
 	payload.Set("file_content_base64", base64.StdEncoding.EncodeToString(file.Buffer))
 	return payload, nil

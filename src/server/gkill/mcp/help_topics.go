@@ -206,11 +206,13 @@ const idfTopic = "IDF entries (data_type 'idf') are files: images, videos, audio
 	"and lets it be used as a reference image for image generation, and this tool is its only producer. The tool is " +
 	"capped by GKILL_MCP_MAX_FILE_BYTES (default 8MB); pass thumb:\"<width>x<height>\" (at most 1024 per side, e.g. " +
 	"\"1024x1024\") to get a downscaled JPEG instead of the original, and is_video:true alongside thumb to grab a " +
-	"frame out of a video (a video fetched whole normally blows the cap). The response echoes thumb only when a " +
-	"downscaled version was returned — its absence means you got the original.\n" +
+	"frame out of a video (a video fetched whole normally blows the cap). The downscale keeps the aspect ratio and " +
+	"the whole picture (it fits inside the box and is never enlarged); pass thumb_mode:\"crop\" only when you want " +
+	"the box filled exactly with the edges cut off. The response echoes thumb and thumb_mode only when a downscaled " +
+	"version was returned — their absence means you got the original.\n" +
 	"3. file_url / file_url_full (HTTP clients only, and only when the gkill_get_kyous call passed " +
 	"include_file_urls:true): expiring public links minted by the MCP server (images: file_url is a downscaled " +
-	"thumbnail, file_url_full the original, no size cap), with file_url_expires_at saying when they stop working " +
+	"thumbnail with the aspect ratio kept, file_url_full the original, no size cap), with file_url_expires_at saying when they stop working " +
 	"(default one hour). These are links to hand a human — paste them in a reply, open them in a browser, embed them " +
 	"in HTML. MCP never fetches them for you, and a client that can fetch URLs on its own still ends up with bytes " +
 	"outside the conversation rather than a picture it can look at. Leave include_file_urls off unless you intend to " +

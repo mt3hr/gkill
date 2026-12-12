@@ -696,7 +696,7 @@ func TestGkillGetIdfFile(t *testing.T) {
 		expectErrorMatches(t, err, `retry with thumb`)
 	})
 
-	t.Run("appends thumb to the file path in the same form as file_url", func(t *testing.T) {
+	t.Run("appends thumb to the file path in the same form as file_url, with the aspect-keeping thumb_mode", func(t *testing.T) {
 		client, server := setup()
 		client.mockFetchFile(&FileResponse{Buffer: []byte("j"), ContentType: "image/jpeg"})
 		server.CurrentSessionID = "sess"
@@ -704,9 +704,10 @@ func TestGkillGetIdfFile(t *testing.T) {
 		result, err := serverToolCall(t, server, "gkill_get_idf_file", obj("rep_name", "repo", "file_name", "photo.png", "thumb", "1024x1024"))
 		expectNoError(t, err)
 
-		expectFetchCalledWith(t, client, "/files/repo/photo.png?thumb=1024x1024", "sess")
+		expectFetchCalledWith(t, client, "/files/repo/photo.png?thumb=1024x1024&thumb_mode=fit", "sess")
 		// 縮小して取ったことが応答から分かる (原寸と取り違えない)
 		expectEqual(t, result.Value("thumb"), "1024x1024")
+		expectEqual(t, result.Value("thumb_mode"), "fit")
 		expectEqual(t, result.Value("is_image"), true)
 	})
 
@@ -718,7 +719,7 @@ func TestGkillGetIdfFile(t *testing.T) {
 		_, err := serverToolCall(t, server, "gkill_get_idf_file", obj("rep_name", "repo", "file_name", "clip.mp4", "thumb", "400x400", "is_video", true))
 		expectNoError(t, err)
 
-		expectFetchCalledWith(t, client, "/files/repo/clip.mp4?is_video=true&thumb=400x400", "sess")
+		expectFetchCalledWith(t, client, "/files/repo/clip.mp4?is_video=true&thumb=400x400&thumb_mode=fit", "sess")
 	})
 
 	t.Run("omits the query entirely when no thumb is asked for", func(t *testing.T) {

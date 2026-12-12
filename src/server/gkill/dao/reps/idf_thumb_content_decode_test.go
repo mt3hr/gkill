@@ -200,7 +200,7 @@ func TestGenerateVideoThumbRetriesWithoutSeek(t *testing.T) {
 	writePNGPaddedTo(t, src, 512)
 	dst := filepath.Join(base, "thumb.jpg")
 
-	if err := generateVideoThumbJpeg(context.Background(), src, dst, 64, 64); err != nil {
+	if err := generateVideoThumbJpeg(context.Background(), src, dst, 64, 64, thumbModeCrop); err != nil {
 		t.Fatalf("静止画の .mp4 からサムネイルが作れていない: %v", err)
 	}
 	got, err := os.ReadFile(dst)

@@ -234,7 +234,7 @@ gkill_log を使い、`$GKILL_HOME/logs/` に `gkill_mcp_<kind>.log`（全レベ
 | `gkill_get_gps_log` | 期間指定でGPSログを取得。`limit` / `cursor`（不透明トークン。`next_cursor` をそのまま返す）でページングし、`count_only` / `group_by:"day"` で件数・日別カバレッジだけ取れる。**カーソルは `gkill_get_kyous` のものと別方式**（MCP 製 base64url。コーデックの正本は `gps_cursor.go` 1本で、発行側と受理側の両方がそこを使う） |
 | `gkill_get_application_config` | アプリケーション設定を取得（タグ階層・ボード構造・テンプレート等）。`fields` で列を、`contains` で葉を絞り、`compact`（既定 true）が既定値の欄（`children` の null / 空・`is_dir:false`・`ignore_check_rep_rykv:false`・識別欄と同じ `name`）を落とす。`max_size_mb`（既定 0.25）を超える struct は `{omitted_bytes}` に置き換えて必ず収める（ADR-0629） |
 | `gkill_get_rep_infos` | リポジトリ一覧を構造化メタデータ付きで取得。`query.rep_types` が受理する正準値 `canonical_rep_types[]`（表示ラベルと1:1でない）、索引付きrepの最終更新 `indexed_at`（古いと「追加したはずのファイルが検索に出ない」の原因）、タグ・テキスト・通知・GPSログの格納先 `attached_data_reps[]`（`query.reps` には渡せない。`use_to_write` 付き）を返す。列は `fields`、行は `writable_only` / `rep_types` / `rep_names` / `contains` / `data_kinds` で絞る（「`gkill_add_tag` はどこへ書くか」は `writable_only:true, data_kinds:["tag"]` で1行） |
-| `gkill_get_idf_file` | IDFファイルの実データを取得（画像はMCP image blockで返却）。`thumb=WxH`（一辺最大1024、動画は `is_video: true` 併用）で縮小取得できる。上限は `GKILL_MCP_MAX_FILE_BYTES`（既定8MB） |
+| `gkill_get_idf_file` | IDFファイルの実データを取得（画像はMCP image blockで返却）。`thumb=WxH`（一辺最大1024、動画は `is_video: true` 併用）で縮小取得できる。縮小は既定で縦横比を保つ（`thumb_mode: "crop"` で中央切り抜き）。上限は `GKILL_MCP_MAX_FILE_BYTES`（既定8MB） |
 | `gkill_get_kyou_history` | 1件の全版を取得（削除済みの版も含む）。`gkill_get_kyous` から見えなくなった記録を読み返す唯一の経路。`limit`（既定20・上限200）と `offset` で頁を送り、`has_more` のとき `next_offset` が続きの位置（ADR-0626）。版の `data_type` はエンティティ名 |
 | `gkill_get_skill_list` | 利用者が AI 向けに書いたスキル（手順書）の一覧（`name` / `description` / `file_count` / `updated_time` / `invalid_reason`）。`invalid_reason` が非空なら SKILL.md が無いかヘッダが壊れている |
 | `gkill_get_skill` | スキル1件。`path` を省くと SKILL.md の中身と `revision`、スキル内の全ファイル（SKILL.md を含む）の一覧（`files[]`。各ファイルの `revision` 付き）。`path` を渡すとそのファイル（テキストは `content`、バイナリは `gkill_get_idf_file` と同じ `file_content_base64` / `mime_type` / `is_image` で、画像は image ブロックでも届く）。`GKILL_MCP_MAX_FILE_BYTES` を超えるファイルは `content_omitted:true` で中身を返さない。詳細は `gkill_get_mcp_help` の `skills` |
@@ -279,7 +279,7 @@ MCPサーバはHTTPモードでもgkillと同居しうるため、gkill側のloc
 
 `type: "image"` のMCP contentブロックを組み立てるのは `server_base.go` の `BuildToolResult` 1箇所だけで、その入力は `gkill_get_idf_file` や `gkill_get_skill`（画像ファイル指定時）が返す `file_content_base64` に限られる。したがって**HTTP接続のAIがIDFの画像を見る手段は `gkill_get_idf_file` が唯一**で、画像生成ツールへ参照画像として渡す場合もこれを使う。
 
-大きすぎて上限に当たる画像・動画は、`thumb`（`"1024x1024"` 等、一辺最大1024。動画は `is_video: true` を併用してフレームを抜く）を渡せば縮小JPEGで収まる。クエリの形は `file_url` の `?thumb=` と同一で、非対象のファイルは原本がそのまま返る。
+大きすぎて上限に当たる画像・動画は、`thumb`（`"1024x1024"` 等、一辺最大1024。動画は `is_video: true` を併用してフレームを抜く）を渡せば縮小JPEGで収まる。縮小は既定で縦横比を保って箱に収め、拡大はしない（`thumb_mode: "fit"`。`"crop"` を渡すと箱を埋めるよう中央を切り抜く）。MCP は gkill へ `thumb_mode` を必ず明示して渡す —— gkill 本体の既定は一覧のマス向けの中央切り抜きだから（[ADR-0226](../../../../documents/adr/0226-thumbnail-fit-mode-keeps-aspect-ratio.md)）。クエリの形は `file_url` の `?thumb=` と同一で（`file_url` の配信も既定で縦横比を保つ）、非対象のファイルは原本がそのまま返る。
 
 実測: ChatGPTで「キーワード検索 → ヒットしたイラスト数枚を参照して新規イラストを生成」を実行したところ、`gkill_get_kyous` に続いて `gkill_get_idf_file` が枚数ぶん呼ばれ、`/files/` へのアクセスは無かった。経緯と却下案は [ADR-0606](../../../../documents/adr/0606-idf-file-reaches-ai-through-payload.md)。
 

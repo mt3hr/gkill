@@ -38,7 +38,7 @@ func countArgPair(args []string, flag, value string) int {
 }
 
 func TestFFmpegThumbArgsStillImageIsSingleThreaded(t *testing.T) {
-	args := ffmpegThumbArgs("in.heic", "out.tmp", 400, 400, 0, true)
+	args := ffmpegThumbArgs("in.heic", "out.tmp", 400, 400, 0, true, thumbModeCrop)
 
 	if !slices.Contains(args, "-nostdin") {
 		t.Errorf("-nostdin が無い: %v", args)
@@ -69,7 +69,7 @@ func TestFFmpegThumbArgsStillImageIsSingleThreaded(t *testing.T) {
 }
 
 func TestFFmpegThumbArgsVideoKeepsDecoderThreads(t *testing.T) {
-	args := ffmpegThumbArgs("in.mp4", "out.tmp", 400, 400, 12.5, false)
+	args := ffmpegThumbArgs("in.mp4", "out.tmp", 400, 400, 12.5, false, thumbModeCrop)
 
 	if !slices.Contains(args, "-nostdin") {
 		t.Errorf("-nostdin が無い: %v", args)
@@ -105,7 +105,7 @@ func TestFFmpegDecodeFullArgsIsSingleThreaded(t *testing.T) {
 func TestVipsThumbArgs(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "abc_123_400x400.jpg")
 	tmp := thumbTmpPathExt(dst, ".jpg")
-	args := vipsThumbArgs("in.heic", tmp, 400, 300, 85)
+	args := vipsThumbArgs("in.heic", tmp, 400, 300, 85, thumbModeCrop)
 
 	if args[0] != "thumbnail" {
 		t.Errorf("操作が thumbnail でない: %v", args)

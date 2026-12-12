@@ -176,10 +176,10 @@
 {"name":"rep infos: fields invalid","requests":[]}
 {"name":"rep infos: stale writable_only string","requests":[{"method":"POST","path":"/api/get_rep_infos_mcp","body":"{\"locale_name\":\"ja\",\"session_id\":\"sess-login\"}"}]}
 {"name":"idf: png","requests":[{"method":"GET","path":"/files/Files/photo.png","cookie":"gkill_session_id=sess-login"}]}
-{"name":"idf: png thumb","requests":[{"method":"GET","path":"/files/Files/photo.png","query":"thumb=256x256","cookie":"gkill_session_id=sess-login"}]}
+{"name":"idf: png thumb","requests":[{"method":"GET","path":"/files/Files/photo.png","query":"thumb=256x256&thumb_mode=fit","cookie":"gkill_session_id=sess-login"}]}
 {"name":"idf: pdf in a subdirectory","requests":[{"method":"GET","path":"/files/Files/docs/doc.pdf","cookie":"gkill_session_id=sess-login"}]}
 {"name":"idf: text with a space in the path","requests":[{"method":"GET","path":"/files/Files/notes/sub dir/memo.txt","cookie":"gkill_session_id=sess-login"}]}
-{"name":"idf: video thumb","requests":[{"method":"GET","path":"/files/Files/movie.mp4","query":"is_video=true&thumb=320x240","cookie":"gkill_session_id=sess-login"}]}
+{"name":"idf: video thumb","requests":[{"method":"GET","path":"/files/Files/movie.mp4","query":"is_video=true&thumb=320x240&thumb_mode=fit","cookie":"gkill_session_id=sess-login"}]}
 {"name":"idf: video without thumb","requests":[]}
 {"name":"idf: too large","requests":[{"method":"GET","path":"/files/Files/big.bin","cookie":"gkill_session_id=sess-login"}]}
 {"name":"idf: not found","requests":[{"method":"GET","path":"/files/Files/unknown.txt","cookie":"gkill_session_id=sess-login"}]}
@@ -188,7 +188,7 @@
 {"name":"idf: thumb too big","requests":[]}
 {"name":"idf: no content type","requests":[{"method":"GET","path":"/files/Files/no-type.dat","cookie":"gkill_session_id=sess-login"}]}
 {"name":"idf: missing file_name","requests":[]}
-{"name":"idf: stale is_video string","requests":[{"method":"GET","path":"/files/Files/movie.mp4","query":"is_video=true&thumb=320x240","cookie":"gkill_session_id=sess-login"}]}
+{"name":"idf: stale is_video string","requests":[{"method":"GET","path":"/files/Files/movie.mp4","query":"is_video=true&thumb=320x240&thumb_mode=fit","cookie":"gkill_session_id=sess-login"}]}
 {"name":"idf: unknown key","requests":[]}
 {"name":"history: kmemo km-1","requests":[{"method":"POST","path":"/api/get_kmemo","body":"{\"id\":\"km-1\",\"locale_name\":\"ja\",\"session_id\":\"sess-login\"}"}]}
 {"name":"history: km-many limit 2","requests":[{"method":"POST","path":"/api/get_kmemo","body":"{\"id\":\"km-many\",\"locale_name\":\"ja\",\"session_id\":\"sess-login\"}"}]}

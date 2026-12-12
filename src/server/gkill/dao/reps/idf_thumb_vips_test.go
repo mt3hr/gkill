@@ -57,7 +57,7 @@ func TestGenerateThumbByVipsRotatesAndStripsExif(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(dst), os.ModePerm); err != nil {
 		t.Fatalf("MkdirAll failed: %v", err)
 	}
-	if err := runVipsThumb(context.Background(), src, dst, 40, 20, 85); err != nil {
+	if err := runVipsThumb(context.Background(), src, dst, 40, 20, 85, thumbModeCrop); err != nil {
 		t.Fatalf("vips でサムネイルを作れない: %v", err)
 	}
 
@@ -112,7 +112,7 @@ func TestGenerateThumbFailureIncludesVipsError(t *testing.T) {
 	}
 	dst := filepath.Join(base, "thumb.jpg")
 
-	err := generateThumbJpeg(context.Background(), src, dst, 40, 40, 85)
+	err := generateThumbJpeg(context.Background(), src, dst, 40, 40, 85, thumbModeCrop)
 	if err == nil {
 		t.Fatal("壊れたファイルから作れている")
 	}
@@ -147,7 +147,7 @@ func TestGenerateThumbByVipsAppliesExifOrientation(t *testing.T) {
 		for _, size := range [][2]int{{40, 40}, {40, 20}, {20, 40}} {
 			dst := filepath.Join(base, "thumb.jpg")
 			_ = os.Remove(dst)
-			if err := generateThumbJpeg(context.Background(), src, dst, size[0], size[1], 85); err != nil {
+			if err := generateThumbJpeg(context.Background(), src, dst, size[0], size[1], 85, thumbModeCrop); err != nil {
 				t.Fatalf("orient=%d %dx%d: 生成に失敗した: %v", orient, size[0], size[1], err)
 			}
 			t.Run(fmt.Sprintf("orient%d_%dx%d", orient, size[0], size[1]), func(t *testing.T) {

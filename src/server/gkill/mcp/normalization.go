@@ -1126,7 +1126,7 @@ func NormalizeIdfFileArgs(args any) (*jsonobj.Object, error) {
 		return nil, err
 	}
 	source := reviveStaleSchemaArgs(base, idfStaleSchemaArgKinds)
-	if err := AssertKnownKeys(source, NewStringSet("rep_name", "file_name", "thumb", "is_video", "locale_name"), "arguments", noHiddenKeys); err != nil {
+	if err := AssertKnownKeys(source, NewStringSet("rep_name", "file_name", "thumb", "thumb_mode", "is_video", "locale_name"), "arguments", noHiddenKeys); err != nil {
 		return nil, err
 	}
 	repName, err := AssertTrimmedString(source.Value("rep_name"), "rep_name")
@@ -1151,6 +1151,22 @@ func NormalizeIdfFileArgs(args any) (*jsonobj.Object, error) {
 			return nil, InvalidArgument("thumb", "must not exceed "+itoa(MaxThumbSize)+" per side (larger values make the server return the original instead)", source.Value("thumb"))
 		}
 		normalized.Set("thumb", thumb)
+	}
+	thumbMode := DefaultThumbMode
+	if source.Defined("thumb_mode") {
+		mode, err := AssertTrimmedString(source.Value("thumb_mode"), "thumb_mode")
+		if err != nil {
+			return nil, err
+		}
+		mode = strings.ToLower(mode)
+		if !ThumbModes.Has(mode) {
+			return nil, InvalidArgument("thumb_mode", "must be one of: "+ThumbModes.Join(", "), source.Value("thumb_mode"))
+		}
+		thumbMode = mode
+	}
+	// thumb_mode は縮めて取るときだけ意味を持つ。thumb なしなら原本が返り、原本は切り抜かれないので黙って捨てる。
+	if normalized.Defined("thumb") {
+		normalized.Set("thumb_mode", thumbMode)
 	}
 	if err := setBooleanIfDefined(normalized, source, "is_video"); err != nil {
 		return nil, err

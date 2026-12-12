@@ -909,6 +909,29 @@ func TestNormalizeIdfFileArgs(t *testing.T) {
 		expectEqual(t, result.Value("thumb"), "1024x1024")
 	})
 
+	t.Run("thumb defaults to the aspect-keeping thumb_mode fit", func(t *testing.T) {
+		// 指定なしで縦横比を保つ。gkill 本体の既定（中央切り抜き）に任せない（ADR-0226）
+		result := mustNormalize(t)(NormalizeIdfFileArgs(obj("rep_name", "repo", "file_name", "photo.png", "thumb", "1024x1024")))
+		expectEqual(t, result.Value("thumb_mode"), "fit")
+	})
+
+	t.Run("accepts thumb_mode fit and crop, case-insensitively", func(t *testing.T) {
+		for mode, want := range map[string]string{"fit": "fit", "crop": "crop", " Crop ": "crop", "FIT": "fit"} {
+			result := mustNormalize(t)(NormalizeIdfFileArgs(obj("rep_name", "r", "file_name", "f", "thumb", "10x10", "thumb_mode", mode)))
+			expectEqual(t, result.Value("thumb_mode"), want)
+		}
+	})
+
+	t.Run("rejects an unknown thumb_mode", func(t *testing.T) {
+		_, err := NormalizeIdfFileArgs(obj("rep_name", "r", "file_name", "f", "thumb", "10x10", "thumb_mode", "cover"))
+		expectErrorMatches(t, err, `must be one of: fit, crop`)
+	})
+
+	t.Run("drops thumb_mode without thumb (the original is never cropped)", func(t *testing.T) {
+		result := mustNormalize(t)(NormalizeIdfFileArgs(obj("rep_name", "r", "file_name", "f", "thumb_mode", "crop")))
+		expectTrue(t, !result.Defined("thumb_mode"), "thumb_mode kept without thumb")
+	})
+
 	t.Run("rejects thumb that is not WxH", func(t *testing.T) {
 		for _, thumb := range []string{"1024", "1024*1024", "axb", "1024x", "12345x100"} {
 			mustFail(t)(NormalizeIdfFileArgs(obj("rep_name", "r", "file_name", "f", "thumb", thumb)))

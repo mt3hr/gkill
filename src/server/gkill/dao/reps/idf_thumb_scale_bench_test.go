@@ -95,7 +95,7 @@ func BenchmarkThumbOrientation6(b *testing.B) {
 	b.Run("scale_then_rotate_new", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
-			_ = scaleThumbImage(src, benchDstW, benchDstH, 6)
+			_ = scaleThumbImage(src, benchDstW, benchDstH, 6, thumbModeCrop)
 		}
 	})
 }
@@ -148,7 +148,7 @@ func BenchmarkThumbBackends(b *testing.B) {
 	writeBenchPNG(b, png3mp, 2560, 1440)
 
 	if existVIPS {
-		_ = runVipsThumb(context.Background(), png3mp, dst, benchDstW, benchDstH, 85)
+		_ = runVipsThumb(context.Background(), png3mp, dst, benchDstW, benchDstH, 85, thumbModeCrop)
 	}
 
 	for _, src := range []struct {
@@ -161,7 +161,7 @@ func BenchmarkThumbBackends(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := runVipsThumb(context.Background(), src.path, dst, benchDstW, benchDstH, 85); err != nil {
+				if err := runVipsThumb(context.Background(), src.path, dst, benchDstW, benchDstH, 85, thumbModeCrop); err != nil {
 					b.Fatalf("生成に失敗した: %v", err)
 				}
 			}
@@ -169,7 +169,7 @@ func BenchmarkThumbBackends(b *testing.B) {
 		b.Run(src.name+"/native", func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := generateThumbJpegNative(context.Background(), src.path, dst, benchDstW, benchDstH, 85); err != nil {
+				if err := generateThumbJpegNative(context.Background(), src.path, dst, benchDstW, benchDstH, 85, thumbModeCrop); err != nil {
 					b.Fatalf("生成に失敗した: %v", err)
 				}
 			}
@@ -177,7 +177,7 @@ func BenchmarkThumbBackends(b *testing.B) {
 		b.Run(src.name+"/routed", func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				if err := generateThumbJpeg(context.Background(), src.path, dst, benchDstW, benchDstH, 85); err != nil {
+				if err := generateThumbJpeg(context.Background(), src.path, dst, benchDstW, benchDstH, 85, thumbModeCrop); err != nil {
 					b.Fatalf("生成に失敗した: %v", err)
 				}
 			}
