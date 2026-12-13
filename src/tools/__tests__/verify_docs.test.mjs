@@ -23,6 +23,7 @@ import {
   countComposedToolNames,
   expectedWebRouteCells,
   extractBoundaryBlock,
+  manualLinkProblem,
   manualProseForTermCheck,
   parseGkillApi,
   parseGoHandlers,
@@ -31,6 +32,7 @@ import {
   readPersonalInfoTarget,
   userDocTermHits,
 } from '../verify_docs.mjs'
+import { extractImageRefs, imageRefProblems, listImageCopies } from '../manual_build.mjs'
 
 describe('MCP_TEST_RE', () => {
   test('t.Run(...) の行だけを数える（コメント・別名・ネストの深さは問わない）', () => {
@@ -486,6 +488,31 @@ describe('checkServerAboutTestCategorySum', () => {
   })
 })
 
+// ─── マニュアル内リンク ───────────────
+describe('manualLinkProblem', () => {
+  // records.html だけがあり、中に id="menu" がある言語フォルダ
+  const pages = { 'records.html': '<h2 id="menu">メニュー</h2>', 'images/a.png': '' }
+  const read = (file) => (file in pages ? pages[file] : null)
+
+  test('ほかのページの見出しへのリンクは、# を外してファイルを探し、行き先にその id があれば通す', () => {
+    expect(manualLinkProblem('records.html#menu', read)).toBeNull()
+    expect(manualLinkProblem('records.html', read)).toBeNull()
+    expect(manualLinkProblem('records.html?x=1#menu', read)).toBeNull()
+  })
+
+  test('行き先のページに無い id はリンク先の見出しが無いとして落とし、ページが無ければリンク切れ', () => {
+    expect(manualLinkProblem('records.html#nothing', read)).toBe('マニュアル内リンク先の見出しが無い')
+    expect(manualLinkProblem('missing.html#menu', read)).toBe('マニュアル内リンク切れ')
+    expect(manualLinkProblem('missing.html', read)).toBe('マニュアル内リンク切れ')
+  })
+
+  test('外部・mailto・同じページ内のリンクは見ない', () => {
+    expect(manualLinkProblem('https://example.com/a.html#x', read)).toBeNull()
+    expect(manualLinkProblem('mailto:someone@example.com', read)).toBeNull()
+    expect(manualLinkProblem('#menu', read)).toBeNull()
+  })
+})
+
 // ─── ユーザー向け資料の用語検査 ───────────────
 describe('userDocTermHits / manualProseForTermCheck', () => {
   test('小文字の開発コード名と内部識別子も拾い、<code>・<pre>・コメント・タグの属性（alt / title / aria-label 以外）は見ない', () => {
@@ -497,6 +524,56 @@ describe('userDocTermHits / manualProseForTermCheck', () => {
     // 'playing' は英単語なので禁止しない（'Playing' は禁止）。識別子は語の区切りを問わない
     expect(userDocTermHits('Playing と playing、kyou_id を /api/get_kyous に tx_id 付きで渡す（ERR000123）'))
       .toEqual(['Playing', 'kyou', '/api/', 'ERR000', 'tx_id'])
+  })
+})
+
+// ─── マニュアルの画像 ───────────────
+describe('extractImageRefs / imageRefProblems / listImageCopies（manual_build.mjs）', () => {
+  test('<img> の src と alt を属性の順・引用符を問わず拾い、無い属性は null', () => {
+    expect(extractImageRefs([
+      '<figure><img src="images/a.png" alt="記録ビューの画面"></figure>',
+      "<IMG alt='花' class=\"x\" src='images/b.webp'>",
+      '<img src="images/c.png">',
+    ].join('\r\n'))).toEqual([
+      { src: 'images/a.png', alt: '記録ビューの画面' },
+      { src: 'images/b.webp', alt: '花' },
+      { src: 'images/c.png', alt: null },
+    ])
+  })
+
+  test('src は images/<その言語にあるファイル> だけ、alt は空でない', () => {
+    const available = new Set(['simple-record-view-overview.png'])
+    expect(imageRefProblems({ src: 'images/simple-record-view-overview.png', alt: '全体' }, available)).toEqual([])
+    // 別の言語のフォルダ・サブフォルダ・外部 URL・絶対パスは指さない
+    for (const src of ['../en/images/simple-record-view-overview.png', 'images/sub/x.png',
+      'https://example.com/x.png', '/resources/manual/ja/images/x.png', null]) {
+      expect(imageRefProblems({ src, alt: 'x' }, available)).toHaveLength(1)
+    }
+    expect(imageRefProblems({ src: 'images/Overview.PNG', alt: 'x' }, available)[0]).toMatch(/ファイル名/)
+    expect(imageRefProblems({ src: 'images/missing.png', alt: 'x' }, available)[0]).toMatch(/無い/)
+    expect(imageRefProblems({ src: 'images/simple-record-view-overview.png', alt: '  ' }, available)[0]).toMatch(/alt/)
+  })
+
+  test('言語フォルダ直下の約束どおりの画像だけを build/manual/{lang}/images/ へ写す一覧にする', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gkill-manual-images-'))
+    try {
+      const imagesDir = path.join(dir, 'manual_images')
+      fs.mkdirSync(path.join(imagesDir, 'ja', 'sub'), { recursive: true })
+      fs.mkdirSync(path.join(imagesDir, 'en'), { recursive: true })
+      fs.writeFileSync(path.join(imagesDir, 'ja', 'b.png'), 'b')
+      fs.writeFileSync(path.join(imagesDir, 'ja', 'a.webp'), 'a')
+      fs.writeFileSync(path.join(imagesDir, 'ja', 'Bad Name.png'), 'x')
+      fs.writeFileSync(path.join(imagesDir, 'ja', 'sub', 'c.png'), 'c')
+      fs.writeFileSync(path.join(imagesDir, 'stray.png'), 'x')
+      const outDir = path.join(dir, 'out')
+      expect(listImageCopies(imagesDir, outDir).map((c) => [c.lang, c.file, c.relPath, c.outPath])).toEqual([
+        ['ja', 'a.webp', 'build/manual/ja/images/a.webp', path.join(outDir, 'ja', 'images', 'a.webp')],
+        ['ja', 'b.png', 'build/manual/ja/images/b.png', path.join(outDir, 'ja', 'images', 'b.png')],
+      ])
+      expect(listImageCopies(path.join(dir, 'none'), outDir)).toEqual([])
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

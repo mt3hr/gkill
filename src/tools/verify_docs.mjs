@@ -22,7 +22,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import zlib from 'node:zlib'
-import { renderAll, OUT_DIR, SRC_DIR } from './manual_build.mjs'
+import {
+  renderAll, listImageCopies, extractImageRefs, imageRefProblems, IMAGE_FILE_RE, IMAGES_DIR, OUT_DIR, SRC_DIR,
+} from './manual_build.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..') // src/tools/ → リポジトリルート
@@ -680,9 +682,7 @@ function buildCountAssertions(m) {
   add('.claude/skills/gkill-mcp/SKILL.md', `| Read | ${mcpRead} (`)
   add('.claude/skills/gkill-mcp/SKILL.md', `| Write | ${mcpWrite} (`)
   add('.claude/skills/gkill-mcp/SKILL.md', `| ReadWrite | ${mcpRW} (`)
-  add('resources/manual_src/ja/mcp.html', `<td><code>gkill_server mcp --kind read</code></td><td>${mcpRead}</td>`)
-  add('resources/manual_src/ja/mcp.html', `<td><code>gkill_server mcp --kind write</code></td><td>${mcpWrite}</td>`)
-  add('resources/manual_src/ja/mcp.html', `<td><code>gkill_server mcp --kind readwrite</code></td><td>${mcpRW}</td>`)
+  // 利用者向けのマニュアル（mcp.html）には本数を書かない（使い方に要らないので、書き直しで外した）
 
   // README / ABOUT_TEST は本数を「プラグイン1本を除いた内訳」でも書いている。
   // そこが検査から漏れていたため 11/26/32・10/24/30・Read 9/Write 24/ReadWrite 29 と
@@ -1266,6 +1266,27 @@ function checkMermaid() {
 //    - 言語構成一致: 全言語のページ集合が同一
 //    - マニュアル内リンク: 相対リンクが解決するか
 // ─────────────────────────────────────────────────────────────
+// マニュアルの1本のリンク（href の値）を確かめ、問題があればその種類を返す（無ければ null）。
+// readTarget(ファイル部分) は、そのファイルが無ければ null、あれば中身（.html 以外は空文字でよい）を返す。
+// 外部・mailto・同じページ内（#…）のリンクは見ない。`#見出し` 付きは、ファイルの有無を見たうえで、
+// 行き先のページにその id があるかまで見る（以前は # を外さずにファイルを探していて、見出し付きのリンクが全部「切れ」になった）。
+export function manualLinkProblem(href, readTarget) {
+  const h = href.trim()
+  if (/^(https?:)?\/\//.test(h) || h.startsWith('#') || h.startsWith('mailto:')) return null
+  const hash = h.indexOf('#')
+  const fragment = hash >= 0 ? h.slice(hash + 1) : ''
+  const beforeHash = hash >= 0 ? h.slice(0, hash) : h
+  const q = beforeHash.indexOf('?')
+  const filePart = q >= 0 ? beforeHash.slice(0, q) : beforeHash
+  if (!filePart) return null
+  const content = readTarget(filePart)
+  if (content === null) return 'マニュアル内リンク切れ'
+  if (fragment && filePart.endsWith('.html') && !content.includes(`id="${fragment}"`)) {
+    return 'マニュアル内リンク先の見出しが無い'
+  }
+  return null
+}
+
 function checkManuals() {
   // 生成鮮度
   let rendered
@@ -1282,6 +1303,7 @@ function checkManuals() {
       err(`マニュアル生成鮮度NG: ${relPath} が manual_src と不一致（npm run build_manuals で再生成）`)
     }
   }
+  checkManualImages()
 
   if (!fs.existsSync(OUT_DIR)) { err('build/manual が存在しない（npm run build_manuals）'); return }
   const langs = fs.readdirSync(OUT_DIR).filter((d) =>
@@ -1310,18 +1332,81 @@ function checkManuals() {
       if (tables !== captions) err(`a11y: <table>(${tables}) と <caption>(${captions}) の数が不一致: ${rel}`)
       if (/<th>/.test(text)) err(`a11y: scope 無しの <th> が残存: ${rel}`)
 
-      // 相対リンク解決（href="...")
+      // 相対リンク解決（href="...")。ほかのページの見出しへのリンク（records.html#menu）は、その id がある所まで見る
       const hrefRe = /href="([^"]+)"/g
       let mt
       while ((mt = hrefRe.exec(text)) !== null) {
-        let href = mt[1].trim()
-        if (/^(https?:)?\/\//.test(href) || href.startsWith('#') || href.startsWith('mailto:')) continue
-        const q = href.indexOf('?')
-        const filePart = q >= 0 ? href.slice(0, q) : href
-        if (!filePart) continue
-        if (!fs.existsSync(path.join(langDir, filePart))) {
-          err(`マニュアル内リンク切れ: ${rel} → ${href}`)
+        const problem = manualLinkProblem(mt[1], (filePart) => {
+          const target = path.join(langDir, filePart)
+          if (!fs.existsSync(target)) return null
+          return filePart.endsWith('.html') ? fs.readFileSync(target, 'utf8') : ''
+        })
+        if (problem) err(`${problem}: ${rel} → ${mt[1].trim()}`)
+      }
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// 6-a. マニュアルの画像（resources/manual_images/{lang}/ → build/manual/{lang}/images/）
+//   - 本文の <img> は images/<ファイル名> でその言語の画像を指し、alt を持つ
+//   - 置き場の言語フォルダはマニュアルの言語にある・ファイル名と形式の約束を守る
+//   - build/manual への写しが元と同じバイトで、元に無い画像が残っていない
+//   - どのページからも指されない画像は警告（バイナリに埋め込まれるだけになる）
+// ─────────────────────────────────────────────────────────────
+function checkManualImages() {
+  const srcLangs = fs.existsSync(SRC_DIR)
+    ? fs.readdirSync(SRC_DIR).filter((d) => fs.statSync(path.join(SRC_DIR, d)).isDirectory())
+    : []
+  const copies = listImageCopies()
+  const available = new Map(srcLangs.map((lang) => [lang, new Set()]))
+  for (const { lang, file } of copies) available.get(lang)?.add(file)
+
+  if (fs.existsSync(IMAGES_DIR)) {
+    for (const lang of fs.readdirSync(IMAGES_DIR)) {
+      const langDir = path.join(IMAGES_DIR, lang)
+      if (!fs.statSync(langDir).isDirectory()) {
+        err(`マニュアル画像の置き場に言語フォルダ以外がある: resources/manual_images/${lang}`)
+        continue
+      }
+      if (!srcLangs.includes(lang)) err(`マニュアル画像の言語フォルダにマニュアルの言語が無い: resources/manual_images/${lang}`)
+      for (const f of fs.readdirSync(langDir)) {
+        if (!IMAGE_FILE_RE.test(f)) {
+          err(`マニュアル画像の名前か形式が約束と違う（英小文字・数字・ハイフンの .png / .webp）: resources/manual_images/${lang}/${f}`)
         }
+      }
+    }
+  }
+
+  const referenced = new Set()
+  for (const lang of srcLangs) {
+    const langDir = path.join(SRC_DIR, lang)
+    for (const page of fs.readdirSync(langDir).filter((f) => f.endsWith('.html'))) {
+      for (const ref of extractImageRefs(fs.readFileSync(path.join(langDir, page), 'utf8'))) {
+        for (const problem of imageRefProblems(ref, available.get(lang))) {
+          err(`マニュアルの画像: resources/manual_src/${lang}/${page} の <img> — ${problem}`)
+        }
+        referenced.add(`${lang}/${(ref.src ?? '').replace(/^images\//, '')}`)
+      }
+    }
+  }
+
+  for (const { lang, file, srcPath, outPath, relPath } of copies) {
+    if (!referenced.has(`${lang}/${file}`)) {
+      warn(`どのページからも指されないマニュアル画像: resources/manual_images/${lang}/${file}`)
+    }
+    if (!fs.existsSync(outPath) || !fs.readFileSync(outPath).equals(fs.readFileSync(srcPath))) {
+      err(`マニュアル画像の写しが古い: ${relPath}（npm run build_manuals で再生成）`)
+    }
+  }
+  if (fs.existsSync(OUT_DIR)) {
+    const expected = new Set(copies.map((c) => c.relPath))
+    for (const lang of fs.readdirSync(OUT_DIR)) {
+      const imgDir = path.join(OUT_DIR, lang, 'images')
+      if (!fs.existsSync(imgDir)) continue
+      for (const f of fs.readdirSync(imgDir)) {
+        const rel = `build/manual/${lang}/images/${f}`
+        if (!expected.has(rel)) err(`元に無いマニュアル画像が生成物に残っている: ${rel}（npm run build_manuals で再生成）`)
       }
     }
   }

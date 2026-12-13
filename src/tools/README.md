@@ -9,7 +9,7 @@ gkill プロジェクト用のユーティリティスクリプト。
 | `dev.mjs` | `npm run dev` の実体。`--api=<url>` で接続先gkill_serverを指定してViteを起動する |
 | `license_getter.mjs` | `npm run license_getter` の実体。依存ライブラリのライセンス一覧を `LICENSES_DEPENDENCE` に出力する |
 | `verify_docs.mjs` | `npm run verify_docs` の実体。資料の件数・リンク・Mermaid・マニュアル鮮度・境界対応表（`documents/reverse/cross-boundary-map.md` の表とコードの突き合わせ）・ADR の番号帯・reverse 資料の索引網羅・個人情報パターン・ユーザー向け資料の用語（開発コード名の大文字形・小文字形と内部識別子。`<code>` / `<pre>` の中は除く）・テストファイルの索引網羅（`src/plugins/` の独立モジュールを除く全テストファイルについて、それを指す記述がいずれかの `ABOUT_TEST.md` にあること。名前は前後の区切り付きで照合し、同名のテストが複数あるときはパス付きの記述か、そのファイルだけを配下に持つ `ABOUT_TEST.md` の記述だけを数える）・`src/server/ABOUT_TEST.md` の分類表の和と合計行の一致 等の機械検査 |
-| `build_manuals.mjs` | `resources/manual_src/` から `build/manual/` を生成する |
+| `build_manuals.mjs` | `resources/manual_src/` から `build/manual/` を生成し、`resources/manual_images/{lang}/` の画像を `build/manual/{lang}/images/` へ写す |
 | `build_export_template.mjs` | `vite.export.config.ts` が出した `build/export_shell/` を、外部参照のない1枚の `build/export/template.html` へ畳む（`embed/export/` へは `copy_export_template_to_app_embed` が写す） |
 | `manual_build.mjs` | マニュアル生成の共通ロジック（`build_manuals.mjs` / `verify_docs.mjs` から利用） |
 | `manual_a11y.mjs` | マニュアルのアクセシビリティ検査ヘルパー |
@@ -38,6 +38,9 @@ gkill プロジェクト用のユーティリティスクリプト。
 | `codeql.mjs` | `npm run codeql` の実体。CI と同じ設定で CodeQL をローカル実行し、ベースラインに無い指摘が出たら失敗する。CodeQL CLI が無ければスキップして正常終了する |
 | `intro_video/` | 導入動画の撮影パイプライン（`npm run intro_video_vm` / `intro_video_tts` / `intro_video_capture` / `intro_video_compose`）。説明文を VOICEVOX / Piper で読み上げ、VirtualBox の VM の中で Edge と Windows を本物のマウスとキーボードで操作して読み上げの長さに合わせて録画し、カーソルと字幕と読み上げを重ねて mp4 にする。`npm test` には入れない。詳細は [intro_video/README.md](intro_video/README.md) |
 | `__tests__/intro_video.test.mjs` | 上の純粋関数（VM の設定と VBoxManage の引数・マウスの軌跡と座標の換算・場面の時刻・字幕・重ねるカーソル・WAV の連結と配置・読みの辞書と読み上げの段取り・合成の引数）のテスト |
+| `manual_capture/` | マニュアルのキャプチャを撮る（`npm run manual_capture -- [--lang ja,en] [--page <ページ>] [--out <フォルダ>] [--check]`。`--lang` を付けなければマニュアルにある全言語を撮る）。言語ごとにサンプルデータを `build/manual_capture/home/` へ写し直し、テスト用の gkill_server（`build/test_bin/`）を空きポートで起動し直して（場面が足した記録が次の言語の画面に写り込まないように）、Playwright の Chromium で `scenes/*.mjs` に書いた場面を、その言語の画面で撮る（場面が押すボタンは `src/locales/<言語>.json` の表示文字列で探し、入力する例は `scenes/examples.mjs` の言語ごとの文字列を使う）。既定の置き場は `resources/manual_images/{lang}/`（マニュアルの画像の1次格納先）。`--check` は書いたマニュアルを実際のヘルプ・チュートリアルのダイアログで確かめる用の場面（`--out build/manual_capture/check` などへ）。ブラウザの時計とタイムゾーンを固定するので撮り直しても同じ絵になる（時計を止めているので、ライフログビュー・タスクの列を足したあとの検索は始まるまで数十秒近くかかる（サンプルデータで測った値））。場面が止まったときの画面は `build/manual_capture/failed/<言語>/` に残る。`npm test` には入れない |
+| `manual_capture/wear_capture.mjs` | 腕時計（Wear OS）とスマートフォンの連携アプリの画面を、エミュレータで撮る（`npm run manual_capture_wear -- [--lang ja,en] [--out <フォルダ>]`。`--lang` を付けなければ全言語）。起動済みのスマートフォンと腕時計のエミュレータが1台ずつ要り、`src/wear_os/` のリリース版 APK を入れてアプリの言語を切り替え、連携アプリの設定画面・時計の最初の画面・気分の星を押した確認画面を撮る。押す場所は uiautomator の部品の並びから `wear_lib.mjs` が出す。`npm test` には入れない |
+| `__tests__/manual_capture.test.mjs` | 上の純粋な部品（`capture_lib.mjs` の引数・場面の定義の検査・出力先・番号の印と切り抜きの位置・サーバへ渡す環境と引数・表示文字列の引き方、`wear_lib.mjs` の端末の見分けと押す場所）と、リポジトリの場面の定義が全言語で検査を通ることのテスト |
 
 ## リリースゲート（run_test_suite.mjs / attestation.mjs / verify_release_gate.mjs）
 

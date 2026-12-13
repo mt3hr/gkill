@@ -15,6 +15,30 @@
     code { background: #f5f5f5; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
     pre { background: #f5f5f5; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 0.9em; line-height: 1.5; }
     .icon { font-size: 1.2em; }
+    figure { margin: 12px 0; }
+    figure img { display: block; max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 6px; }
+    figcaption { font-size: 0.85em; color: #666; margin-top: 4px; }
+    /* 縦に長い画像（メニューなど）は左に置き、文章を横に回り込ませる。文章が画像より長ければ画像の下へ続く。
+       幅が狭いとき（スマートフォン・細くしたヘルプ窓）も縦に積まず、画像を縮めて横に置く（積むと画像だけで1画面が埋まる） */
+    .figure-side { display: flow-root; margin: 12px 0; }
+    .figure-side > figure { float: left; max-width: 45%; margin: 0 16px 8px 0; }
+    /* 説明文の長さで図の幅が広がらないように（図の幅は画像の幅に合わせ、説明文はその幅で折り返す） */
+    .figure-side > figure > figcaption { contain: inline-size; }
+    .figure-side > .figure-side-text > :first-child { margin-top: 0; }
+    /* 番号・印の付いた箇条書きは、画像の横で印が画像に重なるので、まるごと画像の横に収める */
+    .figure-side ol, .figure-side ul:not(.terms) { display: flow-root; padding-left: 1.6em; }
+    @media (max-width: 480px) {
+      .figure-side > figure { max-width: 40%; margin-right: 10px; }
+      .figure-side > figure > figcaption { font-size: 0.8em; line-height: 1.5; }
+      /* 縦に長くない画像（ダイアログ・入力欄など）は、40% まで縮めると字が読めないので、狭い幅では上に置いて文章を下へ回す */
+      .figure-side.figure-side--stack > figure { float: none; max-width: 100%; margin: 0 0 8px; }
+      .figure-side.figure-side--stack > figure > figcaption { font-size: inherit; }
+    }
+    /* 「項目 — 説明」の並び（印なし）。狭い幅で表にすると列が細くなりすぎるので、画像の横ではこちらを使う */
+    ul.terms { list-style: none; padding-left: 0; }
+    /* 1項目ずつ画像の横か下かに収める（画像の下端をまたぐ項目が、1行目だけ字下げされて折り返すのを防ぐ） */
+    ul.terms > li { display: flow-root; margin: 0 0 8px; }
+    .mark { display: inline-block; min-width: 1.4em; height: 1.4em; line-height: 1.4em; border-radius: 50%; background: #E53935; color: #fff; font-size: 0.85em; font-weight: bold; text-align: center; }
     .tip { background: #E3F2FD; border-left: 4px solid #1976D2; padding: 8px 12px; margin: 12px 0; font-size: 0.9em; }
     .section-divider { border: none; border-top: 2px solid #1976D2; margin: 2em 0; }
     .breadcrumb { font-size: 0.85em; margin-bottom: 12px; color: #666; }
@@ -33,6 +57,8 @@
     body.dark .section-divider { border-top-color: #64B5F6; }
     body.dark code { background: #333; }
     body.dark pre { background: #2a2a2a; }
+    body.dark figure img { border-color: #444; }
+    body.dark figcaption { color: #999; }
     body.dark a { color: #64B5F6; }
     body.dark .back-link a { color: #64B5F6; }
     body.dark .breadcrumb { color: #999; }
