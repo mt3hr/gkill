@@ -14,6 +14,7 @@ import {
 } from '../manual_capture/capture_lib.mjs'
 import { EXAMPLES } from '../manual_capture/scenes/examples.mjs'
 import { scenesFor } from '../manual_capture/scenes/index.mjs'
+import { listedCount } from '../manual_capture/scenes/playing.mjs'
 import {
   WEAR_LOCALES, companionClip, isWatch, moodTapTarget, parseAdbDevices, parseUiNodes, watchEntries,
 } from '../manual_capture/wear_lib.mjs'
@@ -133,6 +134,21 @@ describe('validateScene / selectScenes', () => {
       expect(e.KFTL_EXAMPLE).toHaveLength(EXAMPLES.ja.KFTL_EXAMPLE.length)
       expect(e.TIMEIS_TITLES).toHaveLength(EXAMPLES.ja.TIMEIS_TITLES.length)
       expect(typeof e.DNOTE_ITEM_TITLE).toBe('string')
+    }
+  })
+})
+
+describe('実行中の画面の場面（scenes/playing.mjs）', () => {
+  test('一覧の下端の表示から読み終えた件数を返し、読み込み中なら null（マニュアルの全言語）', () => {
+    // 打刻を始めてあるかを、行のタイトルが出る前に件数で確かめるため（タイトルだけで数えると二重に始める）
+    for (const lang of MANUAL_LANGS) {
+      const m = messagesOf(lang)
+      const t = translator(m, lang)
+      expect(listedCount(`2${m.N_COUNT_ITEMS_TITLE}`, t)).toBe(2)
+      expect(listedCount(`  12${m.N_COUNT_ITEMS_TITLE}\n`, t)).toBe(12)
+      expect(listedCount(m.NO_RESULTS_MESSAGE, t)).toBe(0)
+      expect(listedCount(m.LOADING_MESSAGE, t)).toBeNull()
+      expect(listedCount('', t)).toBeNull()
     }
   })
 })

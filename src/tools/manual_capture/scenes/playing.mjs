@@ -11,6 +11,58 @@ const FAB = '.v-avatar.position-fixed'
 const LAST_DIALOG = '.gkill-floating-dialog >> nth=-1'
 // 打刻の「終了」ボタン（time-is-view.vue の END_TITLE）
 const endButton = (t) => `.v-main button:has-text("${t('END_TITLE')}")`
+// 一覧の下端の左端の表示（kyou-list-view.vue の footer。実行中の画面の一覧は is_focused_list なので focused_list が付く）
+const LIST_FOOTER_STATUS = '.v-main .v-card.focused_list .v-row > .v-col:first-child'
+
+/**
+ * 一覧の下端の表示から、読み終えた件数を返す。読み込み中（それ以外の表示）なら null。
+ * 「N件」は全件そろってから出て、読み込み中は「取得中」のまま（kyou-list-view.vue の footer）。
+ * 「該当なし」を先に見る（英語などは「No items」が「N items」と同じ語で終わる）。
+ */
+export function listedCount(footerText, t) {
+  const text = footerText.trim()
+  if (text === t('NO_RESULTS_MESSAGE').trim()) return 0
+  const suffix = t('N_COUNT_ITEMS_TITLE').trim()
+  if (!text.endsWith(suffix)) return null
+  const n = text.slice(0, text.length - suffix.length).trim()
+  return /^\d+$/.test(n) ? Number(n) : null
+}
+
+// 一覧の件数が読めるまで待つ
+async function waitListedCount(page, t) {
+  const status = page.locator(LIST_FOOTER_STATUS).first()
+  const deadline = Date.now() + 60000
+  for (;;) {
+    const text = await status.innerText().catch(() => '')
+    const n = listedCount(text, t)
+    if (n !== null) return n
+    if (Date.now() > deadline) throw new Error(`実行中の画面: 一覧の件数が読めない（下端の表示: 「${text}」）`)
+    await page.waitForTimeout(200)
+  }
+}
+
+// もう始めてある打刻のタイトルを返す。
+// 「準備できた」の印（data-gkill-view-ready）は一覧の検索が終わった時点で立つが、打刻のタイトルは各行があとから
+// 読み込むので、その時点では画面にまだ出ていないことがある。タイトルが出ているかだけで数えると、始めてある打刻を
+// 無いと読み違えて同じものをもう1つ始めてしまう（2つ目の場面で起き、後の場面のライフログビューにも写った）。
+// そこで一覧の件数を下端の表示で確かめ、その数だけタイトルが出そろうまで待つ
+// （サンプルデータには続いている打刻が無いので、一覧に出ているのはこの撮影で始めたものだけ）
+async function startedTitles(page, t, titles) {
+  const listed = await waitListedCount(page, t)
+  const expected = Math.min(listed, titles.length)
+  const deadline = Date.now() + 30000
+  for (;;) {
+    const found = []
+    for (const title of titles) {
+      if (await page.locator('.v-main').getByText(title, { exact: true }).count() > 0) found.push(title)
+    }
+    if (found.length >= expected) return found
+    if (Date.now() > deadline) {
+      throw new Error(`実行中の画面: 一覧に ${listed} 件あるのに、始めた打刻のタイトルが ${found.length} 件しか出ない`)
+    }
+    await page.waitForTimeout(200)
+  }
+}
 
 // 打刻を「＋」→「打刻帳」で始める（終了は空のまま保存する）
 async function startTimeIs(page, t, title) {
@@ -29,8 +81,9 @@ async function startTimeIs(page, t, title) {
 async function preparePlaying(page, t, lang) {
   const titles = examplesFor(lang).TIMEIS_TITLES
   const now = await page.evaluate(() => Date.now())
+  const started = await startedTitles(page, t, titles)
   for (const [i, title] of titles.entries()) {
-    if (await page.locator('.v-main').getByText(title, { exact: true }).count() > 0) continue
+    if (started.includes(title)) continue
     await page.clock.setFixedTime(new Date(now - (titles.length - i) * 10 * 60 * 1000))
     await startTimeIs(page, t, title)
   }
