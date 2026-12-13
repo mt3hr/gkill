@@ -4,17 +4,28 @@ import type AggregatedItem from "./aggregate-grouping-list-result-record";
 import type DnoteAggregateTarget from "./dnote-aggregate-target";
 import type DnoteKeyGetter from "./dnote-key-getter";
 import type DnotePredicate from "./dnote-predicate";
+import { DEFAULT_DNOTE_LIST_SORT_ORDER, DEFAULT_DNOTE_LIST_SORT_TARGET, sort_aggregated_items, type DnoteListSortOrder, type DnoteListSortTarget } from "./dnote-list-sort";
 import load_kyous from "./kyou-loader";
 
 export class DnoteListAggregator {
     private dnote_key_getter: DnoteKeyGetter
     private dnote_predicate: DnotePredicate
     private dnote_aggregate_target: DnoteAggregateTarget
+    private sort_target: DnoteListSortTarget
+    private sort_order: DnoteListSortOrder
 
-    constructor(dnote_predicate: DnotePredicate, dnote_key_getter: DnoteKeyGetter, dnote_aggregate_target: DnoteAggregateTarget) {
+    constructor(
+        dnote_predicate: DnotePredicate,
+        dnote_key_getter: DnoteKeyGetter,
+        dnote_aggregate_target: DnoteAggregateTarget,
+        sort_target: DnoteListSortTarget = DEFAULT_DNOTE_LIST_SORT_TARGET,
+        sort_order: DnoteListSortOrder = DEFAULT_DNOTE_LIST_SORT_ORDER,
+    ) {
         this.dnote_predicate = dnote_predicate
         this.dnote_key_getter = dnote_key_getter
         this.dnote_aggregate_target = dnote_aggregate_target
+        this.sort_target = sort_target
+        this.sort_order = sort_order
     }
 
     public async aggregate_grouping_list(abort_controller: AbortController, kyous: Array<Kyou>, find_kyou_query: FindKyouQuery, kyou_is_loaded: boolean): Promise<Array<AggregatedItem>> {
@@ -55,11 +66,8 @@ export class DnoteListAggregator {
                 }
             }
         }
-        if (aggregated_result_list.length > 0 && typeof aggregated_result_list[0].value === "number") {
-            aggregated_result_list.sort((a, b) => Math.abs(b.value as number) - Math.abs(a.value as number))
-        } else {
-            aggregated_result_list.sort((a, b) => (b.value as number) - (a.value as number))
-        }
+        // 並べ替えは集計値を文字列にする前に行う（文字列にした後では平均も時間も比べられない）
+        sort_aggregated_items(aggregated_result_list, this.dnote_key_getter, this.sort_target, this.sort_order)
         for (let i = 0; i < aggregated_result_list.length; i++) {
             aggregated_result_list[i].value = await this.dnote_aggregate_target.result_to_string(aggregated_result_list[i].value)
         }

@@ -10,7 +10,7 @@ KeyGetter でグルーピングし、AggregateTarget で集計値を算出する
 
 ```
 dnote/
-├── (ルートファイル 21個)         # コア型定義 + トレンド／相関集計
+├── (ルートファイル 22個)         # コア型定義 + トレンド／相関集計
 ├── dnote-aggregate-target/      # 集計対象（22ファイル）
 ├── dnote-correlation/          # 相関グラフの統計計算（1ファイル）
 ├── dnote-filter/               # フィルタ（2ファイル）
@@ -18,7 +18,7 @@ dnote/
 ├── dnote-predicate/            # 検索条件述語（33ファイル）
 │   └── target-kyou-predicate/  # 対象 Kyou 述語（5ファイル）
 ├── dnote-trend/                # トレンドグラフ型定義（4ファイル）
-├── pulldown-menu/              # UI プルダウンメニュー（8ファイル）
+├── pulldown-menu/              # UI プルダウンメニュー（10ファイル）
 └── serialize/                  # シリアライズ辞書（5ファイル）
 ```
 
@@ -54,7 +54,7 @@ dnote/
 最終結果
 ```
 
-## ルートファイル（21ファイル）
+## ルートファイル（22ファイル）
 
 | ファイル | 役割 |
 |---------|------|
@@ -64,6 +64,7 @@ dnote/
 | `dnote-key-getter.ts` | キー取得の基底インタフェース |
 | `dnote-kyou-filter.ts` | Kyou フィルタの基底インタフェース |
 | `dnote-list-aggregator.ts` | リスト集計ロジック |
+| `dnote-list-sort.ts` | 集計リストの並べ替え（集計値 / 集計キー × 降順 / 昇順。「集計リストの並べ替え」節） |
 | `dnote-matcher.ts` | データマッチングロジック |
 | `dnote-predicate.ts` | 述語の基底インタフェース |
 | `dnote-select-item.ts` | 選択アイテム |
@@ -256,7 +257,7 @@ AND / OR / NOT の論理演算で組み合わせ可能な述語群（33 .ts フ�
 | `equal-tags-or-target-kyou-predicate.ts` | タグが一部対象と等しい |
 | `equal-title-target-kyou-predicate.ts` | タイトル一致 |
 
-## `pulldown-menu/`（8ファイル）— UI プルダウンメニュー
+## `pulldown-menu/`（10ファイル）— UI プルダウンメニュー
 
 DNote 設定 UI 用のプルダウンメニューアイテム定義。
 
@@ -270,6 +271,8 @@ DNote 設定 UI 用のプルダウンメニューアイテム定義。
 | `trend-chart-type-menu-items.ts` | トレンドグラフ種別（折れ線/棒）の選択肢 |
 | `correlation-method-menu-items.ts` | 相関の手法（Pearson/Spearman）の選択肢 |
 | `timeis-span-policy-menu-items.ts` | 相関グラフの指標ごとの「日をまたぐ打刻の計上先」（分割/開始/終了）の選択肢 |
+| `list-sort-target-menu-items.ts` | 集計リストの並べ替えの基準（集計値/集計キー）の選択肢 |
+| `list-sort-order-menu-items.ts` | 集計リストの並び順（降順/昇順）の選択肢 |
 
 ## `serialize/`（5ファイル）— シリアライズ辞書
 
@@ -300,6 +303,25 @@ DNote 設定の JSON シリアライズ/デシリアライズ用辞書。
 かつて `TextContentContainsPredicate` → `KmemoContentContainsPredicate` の旧名エイリアスを
 述語辞書へ登録して互換を取っていたが、使っている保存データが0件だったので撤去した
 （互換を残さず、旧綴りのデータは一度きりの変換で直す方針。[ADR-0806](../../../../documents/adr/0806-fix-spellings-instead-of-freezing.md)）。
+
+## 集計リストの並べ替え（`dnote-list-sort.ts`）
+
+集計リスト（`DnoteListQuery`）は2つの欄で並びを決める。どちらも JSON にキーが無い・知らない値なら既定へ倒す
+（並べ替えを足す前に保存した定義は、以前と同じ「集計値の降順」で読める）。
+
+| キー | 既定 | 値 |
+|---|---|---|
+| `sort_target` | `"value"` | `value` = 集計値、`key` = 集計キー（グループの見出し） |
+| `sort_order` | `"desc"` | `desc` = 降順、`asc` = 昇順 |
+
+- 集計値は `dnote-trend/aggregated-value-to-number.ts` で数値にそろえ、**絶対値**で比べる（支出の負の金額が「金額の大きい順」に並ぶように）。
+  以前は平均（`AverageInfo`）を引き算して NaN になり、平均のリストだけ並びが不定だった
+- 集計キーは数字の大小込みの文字列順（`Intl.Collator` の `numeric`）。気分の `10` が `9` の後に、日付・週・月の見出しが時系列に並ぶ。
+  文字列の順が意味の順と違うキー（曜日名）は、`DnoteKeyGetter.key_sort_value` を持たせて序数で並べる（曜日は月曜始まり）
+- 同じ集計値どうしはキーの昇順で並べ、読み込みのたびに順番が揺れないようにする
+- 並べ替えは `result_to_string` の前に行う（文字列にした後では平均も時間も比べられない）
+
+`__tests__/unit/dnote/dnote-list-sort.test.ts` が4通りの並びと、平均・気分・曜日、旧 JSON の既定と往復を固定している。
 
 ## トレンドグラフ（`dnote-trend/` + `dnote-trend-aggregator.ts`）
 

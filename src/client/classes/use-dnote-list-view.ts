@@ -40,7 +40,9 @@ export function useDnoteListView(options: {
         const list_aggregator = new DnoteListAggregator(
             model_value.value.predicate,
             model_value.value.key_getter,
-            model_value.value.aggregate_target
+            model_value.value.aggregate_target,
+            model_value.value.sort_target,
+            model_value.value.sort_order,
         )
         const aggregated_result = await list_aggregator.aggregate_grouping_list(
             abort_controller,

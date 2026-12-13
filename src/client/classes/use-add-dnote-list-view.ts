@@ -3,6 +3,9 @@ import type PredicateGroupType from '@/classes/dnote/predicate-group-type'
 import type Predicate from '@/classes/dnote/predicate'
 import aggregate_target_menu_items from '@/classes/dnote/pulldown-menu/aggregate-target-menu-items'
 import kyou_getter_menu_items from '@/classes/dnote/pulldown-menu/kyou-getter-menu-items'
+import list_sort_target_menu_items from '@/classes/dnote/pulldown-menu/list-sort-target-menu-items'
+import list_sort_order_menu_items from '@/classes/dnote/pulldown-menu/list-sort-order-menu-items'
+import { DEFAULT_DNOTE_LIST_SORT_ORDER, DEFAULT_DNOTE_LIST_SORT_TARGET, parse_dnote_list_sort_order, parse_dnote_list_sort_target } from '@/classes/dnote/dnote-list-sort'
 import type DnoteSelectItem from '@/classes/dnote/dnote-select-item'
 import DnoteListQuery from '@/pages/views/dnote-list-query'
 import type AddDnoteListViewEmits from '@/pages/views/add-dnote-list-view-emits'
@@ -32,6 +35,11 @@ export function useAddDnoteListView(options: {
     const key_getters: Ref<Array<DnoteSelectItem>> = ref(kyou_getter_menu_items)
     const key_getter: Ref<string> = ref(key_getters.value[0].value)
 
+    const sort_targets: Ref<Array<DnoteSelectItem>> = ref(list_sort_target_menu_items)
+    const sort_target: Ref<string> = ref(DEFAULT_DNOTE_LIST_SORT_TARGET)
+    const sort_orders: Ref<Array<DnoteSelectItem>> = ref(list_sort_order_menu_items)
+    const sort_order: Ref<string> = ref(DEFAULT_DNOTE_LIST_SORT_ORDER)
+
     // ── Init ──
     nextTick(() => reset())
 
@@ -47,6 +55,8 @@ export function useAddDnoteListView(options: {
         }
         key_getter.value = key_getters.value[0].value
         aggregate_target.value = aggregate_targets.value[0].value
+        sort_target.value = DEFAULT_DNOTE_LIST_SORT_TARGET
+        sort_order.value = DEFAULT_DNOTE_LIST_SORT_ORDER
     }
 
     async function save(): Promise<void> {
@@ -57,6 +67,8 @@ export function useAddDnoteListView(options: {
         new_dnote_list_query.title = title.value
         new_dnote_list_query.aggregate_target = build_dnote_aggregate_target_from_json({ type: aggregate_target.value })
         new_dnote_list_query.key_getter = build_dnote_key_getter_from_json({ type: key_getter.value })
+        new_dnote_list_query.sort_target = parse_dnote_list_sort_target(sort_target.value)
+        new_dnote_list_query.sort_order = parse_dnote_list_sort_order(sort_order.value)
         new_dnote_list_query.predicate = build_dnote_predicate_from_json(predicate_struct_to_json(root_predicate.value))
 
         emits('requested_add_dnote_list_query', new_dnote_list_query)
@@ -90,6 +102,10 @@ export function useAddDnoteListView(options: {
         aggregate_target,
         key_getters,
         key_getter,
+        sort_targets,
+        sort_target,
+        sort_orders,
+        sort_order,
 
         // Business logic
         reset,

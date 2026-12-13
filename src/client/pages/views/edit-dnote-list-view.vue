@@ -7,6 +7,10 @@
             :label="i18n.global.t('DNOTE_AGGREGATE_TARGET')"></v-select>
         <v-select v-model="key_getter" :items="key_getters" item-title="label" item-value="value"
             :label="i18n.global.t('DNOTE_LIST_KEY')"></v-select>
+        <v-select v-model="sort_target" :items="sort_targets" item-title="label" item-value="value"
+            :label="i18n.global.t('DNOTE_LIST_SORT_TARGET')"></v-select>
+        <v-select v-model="sort_order" :items="sort_orders" item-title="label" item-value="value"
+            :label="i18n.global.t('DNOTE_LIST_SORT_ORDER')"></v-select>
         <PredicateGroup v-model="root_predicate" :is_root="true" />
         <v-row class="pa-0 ma-0 flex-row-reverse gkill-dialog-actions">
             <v-col cols="auto" class="pa-0 ma-0">
@@ -39,6 +43,10 @@ const {
     aggregate_target,
     key_getters,
     key_getter,
+    sort_targets,
+    sort_target,
+    sort_orders,
+    sort_order,
     reset,
     save,
 } = useEditDnoteListView({ props, emits })

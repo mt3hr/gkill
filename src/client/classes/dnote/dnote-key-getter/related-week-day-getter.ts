@@ -14,6 +14,12 @@ export default class RelatedWeekDayGetter implements DnoteKeyGetter {
         return [format_day_of_week(loaded_kyou.related_time)]
     }
 
+    // 曜日名はロケールの文字列なので、文字列の順では並ばない。週の区切り（RelatedWeekGetter・トレンドの週粒度）と
+    // 同じく月曜始まりの序数で並べる（月=0 … 日=6）
+    key_sort_value(_key: string, loaded_kyou: Kyou): number {
+        return (loaded_kyou.related_time.getDay() + 6) % 7
+    }
+
     to_json() {
         return {
             type: "RelatedWeekDayGetter",

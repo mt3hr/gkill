@@ -2,6 +2,7 @@ import { i18n } from '@/i18n'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import DnoteItem from '@/classes/dnote/dnote-item'
+import { parse_dnote_list_sort_order, parse_dnote_list_sort_target } from '@/classes/dnote/dnote-list-sort'
 import DnoteListQuery from '@/pages/views/dnote-list-query'
 import DnoteTrendGraphQuery from '@/pages/views/dnote-trend-graph-query'
 import {
@@ -225,6 +226,9 @@ export function useDnoteView(options: {
             query.aggregate_target = build_dnote_aggregate_target_from_json(query_json.aggregate_target as Record<string, unknown>)
             query.predicate = build_dnote_predicate_from_json(query_json.predicate as Record<string, unknown>)
             query.key_getter = build_dnote_key_getter_from_json(query_json.key_getter as Record<string, unknown>)
+            // 欄が無い（並べ替えを足す前に保存した）・知らない値は既定（集計値の降順 = 以前の並び）に倒す
+            query.sort_target = parse_dnote_list_sort_target(query_json.sort_target)
+            query.sort_order = parse_dnote_list_sort_order(query_json.sort_order)
             return query
         })
         const trends: Array<DnoteTrendGraphQuery> = ((def_json && def_json.dnote_trend_graph_view_data ? def_json.dnote_trend_graph_view_data : []) as Array<Record<string, unknown>> || []).map((query_json) => {
@@ -276,6 +280,8 @@ export function useDnoteView(options: {
                 aggregate_target: list_find_query.aggregate_target.to_json(),
                 predicate: list_find_query.predicate.predicate_struct_to_json(),
                 key_getter: list_find_query.key_getter.to_json(),
+                sort_target: list_find_query.sort_target,
+                sort_order: list_find_query.sort_order,
             }
             dnote_list_item_table_view_data_serialized.push(record)
         }
