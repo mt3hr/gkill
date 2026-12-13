@@ -1,115 +1,152 @@
 <!-- title: Template Structure - Help -->
   <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Template Structure</span></nav>
   <h1>Template Structure</h1>
-  <p>A screen for managing the structure of text templates used in the memo pad. You can organize templates into folders and create/edit boilerplate text for quick input.</p>
+  <p>This screen is for making text you write often into “templates” so you can call them up from the Notepad. For example, if you make a template for your nightly review and mood, you can start writing just by choosing it in the Notepad.</p>
+  <p>Open it by pressing “Template Structure” on the Settings screen. It is on both the Records settings screen and the Detailed view settings screen (<a href="application-config.html">Settings Screen</a>). At first there are no templates.</p>
 
-  <h2>Screen Elements</h2>
+  <h2>What do you want to do?</h2>
+
+  <h3>Make a template</h3>
+  <ol>
+    <li>Press “Add Template”.</li>
+    <li>In “Template Name”, enter the name to show on the button in the Notepad.</li>
+    <li>In “Template Content”, write the text you want to put into the Notepad. You can also use the notepad syntax symbols (<a href="kftl-syntax.html">Notepad Syntax Reference</a>).</li>
+    <li>Press “Add”. It is added at the bottom.</li>
+    <li>Press “Apply” on this screen, and when you are back on the Settings screen, press “Apply” there too.</li>
+  </ol>
+  <pre>Today's review
+#diary
+,
+/mood</pre>
+  <p>When you choose this template, a tab opens with a memo tagged “diary” and a mood record waiting to be filled in. Rewrite the memo, write your mood as a number on the line after the final “/mood”, and save.</p>
+  <p>A template cannot be added unless both the template name and the template content are entered (“Template name is not entered” or “Template content is not entered” appears).</p>
+
+  <h3>Make a template that saves as soon as you choose it</h3>
+  <p>If you want to add the same fixed content every time, write a line with only “!” at the end of the template content, and <strong>add a line break after it</strong>. It is saved the moment you choose it in the Notepad.</p>
+  <pre>/start
+Walk
+!</pre>
+  <p>This example starts the time entry “Walk” just by choosing it. If there is no line break after “!”, choosing it only opens a tab and nothing is saved.</p>
+
+  <h3>Edit a template</h3>
+  <ol>
+    <li>Double-click the template you want to edit. You can also right-click it (long-press on a smartphone) and choose “Edit”.</li>
+    <li>In “Edit Template”, fix the template name, template content and description, and press “Apply”.</li>
+    <li>Press “Apply” on this screen, and when you are back on the Settings screen, press “Apply” there too.</li>
+  </ol>
+
+  <h3>Sort templates into folders or reorder them</h3>
+  <ol>
+    <li>Press “Add Folder”, enter a “Folder Name” and press “Add”.</li>
+    <li>Right-click (long-press) the template you want to move, choose “Move to folder…”, and pick where to move it in “Select destination folder”. To take it back out of a folder, choose “(Root)”.</li>
+    <li>To reorder, use “Move up” and “Move down” in the same menu. On a computer, you can also drag them.</li>
+    <li>Press “Apply” on this screen, and when you are back on the Settings screen, press “Apply” there too.</li>
+  </ol>
+  <p>Under “Template” in the Notepad, folders are also shown as buttons. Press one to show the templates inside it.</p>
+
+  <h3>Delete a template</h3>
+  <ol>
+    <li>Right-click (long-press) the template you want to delete and choose “Delete”.</li>
+    <li>On the “Delete Template” screen, press “Delete”.</li>
+    <li>Press “Apply” on this screen, and when you are back on the Settings screen, press “Apply” there too.</li>
+  </ol>
+  <p>Deleting a folder also deletes the templates inside it. Nothing is saved until you press “Apply” on the Settings screen, so if you make a mistake, you can back out with “Cancel” on the Settings screen.</p>
+
+  <h3>Use a template</h3>
+  <ol>
+    <li>Press “Template” in the Notepad.</li>
+    <li>Press the template you want. A new tab opens with the template's text in it. The tab you are writing in stays as it is.</li>
+    <li>Add what you need and press “Save”.</li>
+  </ol>
+  <p>See <a href="kftl.html#template">Notepad Screen</a> for details.</p>
+
+  <h2>What's on the screen</h2>
   <table>
     <tr>
-      <th>Element</th>
-      <th>Description</th>
+      <th>Name</th>
+      <th>What it does / how to use it</th>
     </tr>
     <tr>
-      <td>Template Tree</td>
-      <td>Displays templates and folders in a hierarchical structure. Folders can be expanded/collapsed by clicking, allowing you to categorize and organize templates.</td>
-    </tr>
-  </table>
-
-  <h2>Operations</h2>
-  <table>
-    <tr>
-      <th>Operation</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Double-click</td>
-      <td>Opens the editing screen for the selected template.</td>
-    </tr>
-    <tr>
-      <td>Right-click</td>
-      <td>Displays the context menu (Edit / Delete).</td>
-    </tr>
-  </table>
-
-  <h2>Action Buttons</h2>
-  <table>
-    <tr>
-      <th>Button</th>
-      <th>Description</th>
+      <td>Template (the top folder)</td>
+      <td>The templates and folders you have made are shown as a tree. Open and close a folder with the ▽/▷ to the left of its name. Double-click to edit, and right-click (long-press) to open the menu.</td>
     </tr>
     <tr>
       <td>Add Template</td>
-      <td>Adds a new template element.</td>
+      <td>Adds one template.</td>
     </tr>
     <tr>
       <td>Add Folder</td>
-      <td>Adds a folder for organizing templates.</td>
+      <td>Adds a folder for grouping templates.</td>
     </tr>
     <tr>
       <td>Apply</td>
-      <td>Saves the changes to the template structure.</td>
+      <td>Passes your changes to the Settings screen and closes this screen. <strong>Nothing is saved yet.</strong> It is saved with “Apply” on the Settings screen.</td>
     </tr>
     <tr>
       <td>Cancel</td>
-      <td>Discards changes and closes the dialog.</td>
+      <td>Discards the changes made on this screen and closes it.</td>
     </tr>
   </table>
 
-  <h2>Template Element Editing</h2>
-  <p>Double-click a template or select "Edit" from the context menu to open the editing screen.</p>
+  <h3>Template fields</h3>
   <table>
     <tr>
-      <th>Setting</th>
-      <th>Type</th>
-      <th>Description</th>
+      <th>Name</th>
+      <th>What to write</th>
     </tr>
     <tr>
       <td>Template Name</td>
-      <td>Text Input</td>
-      <td>Sets the display name of the template.</td>
+      <td>The name of the button shown under “Template” in the Notepad. It also becomes the name of the tab that opens.</td>
     </tr>
     <tr>
       <td>Template Content</td>
-      <td>Text Area</td>
-      <td>The text content that will be inserted into the memo pad. Can include Memo Pad syntax.</td>
+      <td>The text put into the new tab when you choose the template.</td>
     </tr>
     <tr>
       <td>Description</td>
-      <td>Text Area</td>
-      <td>A note on what this template is for and when you use it. The AI integration reads it as a hint when choosing a template. May be left empty.</td>
+      <td>A note on what the template is for and when to use it. AI Integration reads it as a clue when choosing a template (<a href="mcp.html">AI Integration</a>). It can be left empty.</td>
     </tr>
   </table>
 
-  <h2>Context Menu</h2>
+  <h3>Right-click (long-press) menu</h3>
   <table>
     <tr>
-      <th>Menu Item</th>
-      <th>Description</th>
+      <th>Item</th>
+      <th>What it does</th>
     </tr>
     <tr>
       <td>Edit</td>
-      <td>Opens the editing screen for the template element.</td>
+      <td>Opens “Edit Template”.</td>
+    </tr>
+    <tr>
+      <td>Move up / Move down</td>
+      <td>Moves it up or down by one.</td>
+    </tr>
+    <tr>
+      <td>Move to folder…</td>
+      <td>Moves it to a folder you choose.</td>
     </tr>
     <tr>
       <td>Delete</td>
-      <td>Deletes the template element. A confirmation dialog will be displayed.</td>
+      <td>Deletes it after asking you to confirm.</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Tip:</strong> Include Memo Pad syntax in templates for quick structured input from the memo pad screen.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Use folders to organize templates by category for easier access.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Changes to the template structure are not saved until the Apply button is pressed.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Good to know</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Memo Pad Syntax Reference</a></li>
-    <li><a href="application-config.html">Settings</a></li>
+    <li>Templates are saved to your account along with your settings. You can use the same templates in the Notepad on other devices and browsers.</li>
+    <li>If you include notepad syntax symbols, you can quickly start writing records in a fixed form, such as moods, expenses and numeric records.</li>
+  </ul>
+
+  <h2>If something goes wrong</h2>
+  <h3>A template I made does not appear in the Notepad</h3>
+  <p>“Apply” on this screen alone does not save it. Go back to the Settings screen and press “Apply” there too.</p>
+  <h3>It is not saved when chosen, or it is saved as soon as it is chosen</h3>
+  <p>A template is saved as soon as you choose it when its content has a line with only “!” followed by a line break. If you do not want it to save, delete the “!” line. If you want it to save, add a line break after “!”.</p>
+
+  <h2>Related pages</h2>
+  <ul>
+    <li><a href="kftl.html">Notepad Screen</a> — Choose and use a template</li>
+    <li><a href="kftl-syntax.html">Notepad Syntax Reference</a> — Symbols you can write in a template</li>
+    <li><a href="application-config.html">Settings Screen</a></li>
   </ul>

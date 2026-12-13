@@ -1,115 +1,152 @@
 <!-- title: Vorlagenstruktur - Hilfe -->
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Vorlagenstruktur</span></nav>
   <h1>Vorlagenstruktur</h1>
-  <p>Bildschirm zur Verwaltung der Struktur von Textvorlagen, die im Notizblock verwendet werden. Sie können Vorlagen in Ordnern organisieren und Textbausteine für schnelle Eingaben erstellen und bearbeiten.</p>
+  <p>Auf diesem Bildschirm legen Sie häufig geschriebene Texte als „Vorlage“ an, damit Sie sie im Notizblock aufrufen können. Machen Sie zum Beispiel aus Ihrem abendlichen Rückblick samt Stimmung eine Vorlage, können Sie im Notizblock einfach auswählen und loslegen.</p>
+  <p>Sie öffnen ihn in den Einstellungen mit „Vorlagenstruktur“. Die Schaltfläche gibt es sowohl in den Einstellungen der Eintragsansicht als auch in den Einstellungen der Detailansicht (siehe <a href="application-config.html">Einstellungsbildschirm</a>). Anfangs gibt es keine Vorlagen.</p>
 
-  <h2>Bildschirmelemente</h2>
+  <h2>So geht's</h2>
+
+  <h3>Eine Vorlage anlegen</h3>
+  <ol>
+    <li>Drücken Sie „Vorlage hinzufügen“.</li>
+    <li>Geben Sie unter „Vorlagenname“ den Namen ein, der auf der Schaltfläche im Notizblock erscheinen soll.</li>
+    <li>Schreiben Sie unter „Vorlageninhalt“ den Text, der in den Notizblock eingefügt werden soll. Die Zeichen der Notizblock-Syntax können Sie ebenfalls verwenden (siehe <a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a>).</li>
+    <li>Drücken Sie „Hinzufügen“. Die Vorlage erscheint ganz unten.</li>
+    <li>Drücken Sie auf diesem Bildschirm „Anwenden“ und, zurück in den Einstellungen, dort ebenfalls „Anwenden“.</li>
+  </ol>
+  <pre>Rückblick auf heute
+#Tagebuch
+,
+/mood</pre>
+  <p>Wählen Sie diese Vorlage aus, öffnet sich eine Registerkarte mit einer Notiz mit dem Tag „Tagebuch“ und einem angefangenen Stimmungseintrag. Überarbeiten Sie die Notiz, schreiben Sie in die Zeile nach dem letzten „/mood“ den Stimmungswert und speichern Sie.</p>
+  <p>Ohne Vorlagenname und Vorlageninhalt lässt sich keine Vorlage hinzufügen (es erscheint „Vorlagenname ist nicht eingegeben“ bzw. „Vorlageninhalt ist nicht eingegeben“).</p>
+
+  <h3>Eine Vorlage, die schon beim Auswählen speichert</h3>
+  <p>Wenn Sie einen festen Inhalt jedes Mal unverändert eintragen möchten, schreiben Sie ans Ende des Vorlageninhalts eine Zeile, die nur „!“ enthält, und <strong>danach einen Zeilenumbruch</strong>. Dann wird gespeichert, sobald Sie die Vorlage im Notizblock auswählen.</p>
+  <pre>/start
+Spaziergang
+!</pre>
+  <p>Dieses Beispiel startet schon beim Auswählen den Zeiteintrag „Spaziergang“. Fehlt der Zeilenumbruch nach „!“, öffnet sich beim Auswählen nur eine Registerkarte, und es wird nicht gespeichert.</p>
+
+  <h3>Eine Vorlage ändern</h3>
+  <ol>
+    <li>Doppelklicken Sie auf die Vorlage, die Sie ändern möchten. Sie können auch mit Rechtsklick (auf dem Smartphone langes Drücken) „Bearbeiten“ wählen.</li>
+    <li>Ändern Sie unter „Vorlage bearbeiten“ Vorlagenname, Vorlageninhalt und Beschreibung und drücken Sie „Anwenden“.</li>
+    <li>Drücken Sie auf diesem Bildschirm „Anwenden“ und, zurück in den Einstellungen, dort ebenfalls „Anwenden“.</li>
+  </ol>
+
+  <h3>Vorlagen in Ordner aufteilen oder umsortieren</h3>
+  <ol>
+    <li>Drücken Sie „Ordner hinzufügen“, geben Sie einen „Ordnername“ ein und drücken Sie „Hinzufügen“.</li>
+    <li>Klicken Sie mit der rechten Maustaste auf die Vorlage, die Sie verschieben möchten (oder drücken Sie lange), wählen Sie „In Ordner verschieben…“ und unter „Zielordner auswählen“ das Ziel. Um sie wieder aus dem Ordner herauszunehmen, wählen Sie „(Stammordner)“.</li>
+    <li>Zum Umsortieren verwenden Sie im selben Menü „Nach oben“ und „Nach unten“. Am Computer können Sie die Einträge auch ziehen.</li>
+    <li>Drücken Sie auf diesem Bildschirm „Anwenden“ und, zurück in den Einstellungen, dort ebenfalls „Anwenden“.</li>
+  </ol>
+  <p>Unter „Vorlage“ im Notizblock erscheinen auch Ordner als Schaltflächen. Drücken Sie darauf, erscheinen die Vorlagen darin.</p>
+
+  <h3>Eine Vorlage löschen</h3>
+  <ol>
+    <li>Klicken Sie mit der rechten Maustaste auf die Vorlage, die Sie löschen möchten (oder drücken Sie lange), und wählen Sie „Löschen“.</li>
+    <li>Drücken Sie im Bildschirm „Vorlage löschen“ auf „Löschen“.</li>
+    <li>Drücken Sie auf diesem Bildschirm „Anwenden“ und, zurück in den Einstellungen, dort ebenfalls „Anwenden“.</li>
+  </ol>
+  <p>Wenn Sie einen Ordner löschen, werden die Vorlagen darin mitgelöscht. Gespeichert wird erst mit „Anwenden“ in den Einstellungen; bei einem Versehen können Sie dort mit „Abbrechen“ alles verwerfen.</p>
+
+  <h3>Eine Vorlage verwenden</h3>
+  <ol>
+    <li>Drücken Sie im Notizblock auf „Vorlage“.</li>
+    <li>Drücken Sie auf die gewünschte Vorlage. Eine neue Registerkarte öffnet sich mit dem Inhalt der Vorlage. Die Registerkarte, in der Sie gerade schreiben, bleibt erhalten.</li>
+    <li>Ergänzen Sie den Text und drücken Sie „Speichern“.</li>
+  </ol>
+  <p>Mehr dazu unter <a href="kftl.html#template">Bildschirm Notizblock</a>.</p>
+
+  <h2>Aufbau des Bildschirms</h2>
   <table>
     <tr>
-      <th>Element</th>
-      <th>Beschreibung</th>
+      <th>Name</th>
+      <th>Wirkung / Verwendung</th>
     </tr>
     <tr>
-      <td>Vorlagenbaum</td>
-      <td>Zeigt Vorlagen und Ordner in einer hierarchischen Struktur an. Ordner können durch Klicken geöffnet und geschlossen werden, um Vorlagen zu klassifizieren und zu organisieren.</td>
-    </tr>
-  </table>
-
-  <h2>Operationen</h2>
-  <table>
-    <tr>
-      <th>Operation</th>
-      <th>Beschreibung</th>
-    </tr>
-    <tr>
-      <td>Doppelklick</td>
-      <td>Öffnet den Editor für die ausgewählte Vorlage.</td>
-    </tr>
-    <tr>
-      <td>Rechtsklick</td>
-      <td>Zeigt das Kontextmenü an (Bearbeiten / Löschen).</td>
-    </tr>
-  </table>
-
-  <h2>Aktionsschaltflächen</h2>
-  <table>
-    <tr>
-      <th>Schaltfläche</th>
-      <th>Beschreibung</th>
+      <td>Vorlage (oberster Ordner)</td>
+      <td>Ihre Vorlagen und Ordner erscheinen als Baum. Ordner öffnen und schließen Sie mit ▽ / ▷ links neben dem Namen. Mit Doppelklick ändern Sie einen Eintrag, mit Rechtsklick (langem Drücken) öffnen Sie das Menü.</td>
     </tr>
     <tr>
       <td>Vorlage hinzufügen</td>
-      <td>Fügt ein neues Vorlagenelement hinzu.</td>
+      <td>Fügt eine Vorlage hinzu.</td>
     </tr>
     <tr>
       <td>Ordner hinzufügen</td>
-      <td>Fügt einen Ordner zur Organisation von Vorlagen hinzu.</td>
+      <td>Fügt einen Ordner hinzu, in dem Sie Vorlagen zusammenfassen.</td>
     </tr>
     <tr>
-      <td>Übernehmen</td>
-      <td>Speichert die Änderungen an der Vorlagenstruktur.</td>
+      <td>Anwenden</td>
+      <td>Übergibt die Änderungen an die Einstellungen und schließt diesen Bildschirm. <strong>Gespeichert ist damit noch nichts.</strong> Gespeichert wird mit „Anwenden“ in den Einstellungen.</td>
     </tr>
     <tr>
       <td>Abbrechen</td>
-      <td>Verwirft die Änderungen und schließt den Dialog.</td>
+      <td>Verwirft die Änderungen auf diesem Bildschirm und schließt ihn.</td>
     </tr>
   </table>
 
-  <h2>Vorlagenelement bearbeiten</h2>
-  <p>Doppelklicken Sie auf eine Vorlage oder wählen Sie „Bearbeiten" im Kontextmenü, um den Editor zu öffnen.</p>
+  <h3>Felder einer Vorlage</h3>
   <table>
     <tr>
-      <th>Einstellung</th>
-      <th>Typ</th>
-      <th>Beschreibung</th>
+      <th>Name</th>
+      <th>Was Sie eintragen</th>
     </tr>
     <tr>
       <td>Vorlagenname</td>
-      <td>Texteingabe</td>
-      <td>Legt den Anzeigenamen der Vorlage fest.</td>
+      <td>Der Name der Schaltfläche unter „Vorlage“ im Notizblock. Er wird auch zum Namen der geöffneten Registerkarte.</td>
     </tr>
     <tr>
       <td>Vorlageninhalt</td>
-      <td>Textbereich</td>
-      <td>Der Textinhalt, der in den Notizblock eingefügt wird. Kann Notizblock-Syntax enthalten.</td>
+      <td>Der Text, der beim Auswählen der Vorlage in die neue Registerkarte eingefügt wird.</td>
     </tr>
     <tr>
       <td>Beschreibung</td>
-      <td>Textbereich</td>
-      <td>Notiz, wofür diese Vorlage ist und wann Sie sie verwenden. Die KI-Integration liest sie als Hinweis bei der Vorlagenwahl. Darf leer bleiben.</td>
+      <td>Eine Notiz, wofür und wann Sie die Vorlage verwenden. Die KI-Integration liest sie als Hinweis, wenn sie eine Vorlage auswählt (siehe <a href="mcp.html">KI-Integration</a>). Sie darf leer bleiben.</td>
     </tr>
   </table>
 
-  <h2>Kontextmenü</h2>
+  <h3>Rechtsklick-Menü (langes Drücken)</h3>
   <table>
     <tr>
-      <th>Menüpunkt</th>
-      <th>Beschreibung</th>
+      <th>Eintrag</th>
+      <th>Was er tut</th>
     </tr>
     <tr>
       <td>Bearbeiten</td>
-      <td>Öffnet den Editor für das Vorlagenelement.</td>
+      <td>Öffnet „Vorlage bearbeiten“.</td>
+    </tr>
+    <tr>
+      <td>Nach oben / Nach unten</td>
+      <td>Verschiebt den Eintrag um eine Position nach oben bzw. unten.</td>
+    </tr>
+    <tr>
+      <td>In Ordner verschieben…</td>
+      <td>Verschiebt den Eintrag in einen Ordner Ihrer Wahl.</td>
     </tr>
     <tr>
       <td>Löschen</td>
-      <td>Löscht das Vorlagenelement. Ein Bestätigungsdialog wird angezeigt.</td>
+      <td>Löscht den Eintrag nach einer Rückfrage.</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Tipp:</strong> Notizblock-Syntax in Vorlagen einbinden ermöglicht eine schnelle strukturierte Eingabe vom Notizblock-Bildschirm aus.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Verwenden Sie Ordner, um Vorlagen nach Kategorie zu organisieren und den Zugriff zu erleichtern.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Änderungen an der Vorlagenstruktur werden erst gespeichert, wenn Sie auf „Übernehmen“ drücken.
-  </div>
-
-  <h2>Verwandte Dokumente</h2>
+  <h2>Gut zu wissen</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a></li>
+    <li>Vorlagen werden zusammen mit den Einstellungen in Ihrem Konto gespeichert. Sie stehen Ihnen auch im Notizblock auf anderen Geräten und Browsern zur Verfügung.</li>
+    <li>Wenn Sie Zeichen der Notizblock-Syntax eintragen, können Sie Einträge mit festem Aufbau wie Stimmung, Ausgaben oder numerische Datensätze sofort beginnen.</li>
+  </ul>
+
+  <h2>Wenn etwas nicht klappt</h2>
+  <h3>Eine angelegte Vorlage erscheint nicht im Notizblock</h3>
+  <p>„Anwenden“ auf diesem Bildschirm allein speichert nicht. Kehren Sie zu den Einstellungen zurück und drücken Sie auch dort „Anwenden“.</p>
+  <h3>Beim Auswählen wird nicht gespeichert – oder es wird schon beim Auswählen gespeichert</h3>
+  <p>Schon beim Auswählen gespeichert wird, wenn der Vorlageninhalt eine Zeile aus nur „!“ enthält und danach ein Zeilenumbruch folgt. Soll nicht gespeichert werden, löschen Sie die „!“-Zeile. Soll gespeichert werden, setzen Sie nach „!“ einen Zeilenumbruch.</p>
+
+  <h2>Verwandte Seiten</h2>
+  <ul>
+    <li><a href="kftl.html">Bildschirm Notizblock</a> – Vorlagen auswählen und verwenden</li>
+    <li><a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a> – Zeichen, die Sie in Vorlagen verwenden können</li>
     <li><a href="application-config.html">Einstellungsbildschirm</a></li>
   </ul>

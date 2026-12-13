@@ -1,174 +1,180 @@
 <!-- title: Intégration IA - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Intégration IA</span></nav>
   <h1>Intégration IA</h1>
-  <p>En connectant des assistants IA comme Claude à gkill, vous pouvez rechercher, ajouter et modifier vos journaux de vie par conversation naturelle.</p>
+  <p>En reliant gkill à un assistant IA comme Claude, vous pouvez rechercher, ajouter et modifier votre journal de vie sous forme de conversation.</p>
+  <p>Sous Windows, il suffit de cocher une case dans le programme d'installation pour faire la connexion (voir « Réglage simple (programme d'installation) » ci-dessous). Les guides transmis à l'IA (compétences) se gèrent dans « Compétences » de l'écran des paramètres. Le « ? » de cet écran ouvre aussi cette page.</p>
 
-  <h2>Ce que vous pouvez faire</h2>
+  <h2>Ce que l'on peut faire</h2>
   <table>
     <tr><th>Action</th><th>Exemple</th></tr>
-    <tr><td>Rechercher des enregistrements</td><td>« Montre-moi mes notes de déjeuner de la semaine dernière » / « Résume les dépenses de ce mois »</td></tr>
-    <tr><td>Ajouter des enregistrements</td><td>« Ajoute une note pour aujourd'hui » / « Crée une tâche »</td></tr>
-    <tr><td>Mettre à jour / supprimer</td><td>« Marque cette tâche comme terminée »</td></tr>
-    <tr><td>Reposts, tâches de repost et notifications</td><td>« Reposte ce mémo », « Fais de ce mémo une tâche de repost », « Préviens-moi demain à 9 h ». Supprimer un enregistrement supprime aussi ses étiquettes, textes et notifications ainsi que ses reposts, comme dans l'application</td></tr>
-    <tr><td>Récupérer GPS / fichiers</td><td>« Montre mon itinéraire d'aujourd'hui »</td></tr>
-    <tr><td>Téléverser des fichiers</td><td>« Enregistre cette image dans gkill » — comme dans l'écran de téléversement, vous pouvez choisir la destination, le comportement si un fichier du même nom existe (renommer / écraser) ainsi que la date et l'heure</td></tr>
-    <tr><td>Vérifier la configuration</td><td>« Liste mes modèles »</td></tr>
-    <tr><td>Consulter vos notes</td><td>Lit d'abord les descriptions que vous avez écrites sur les tags, dépôts, tableaux et modèles dans l'écran des paramètres, puis recherche les enregistrements selon votre usage réel</td></tr>
-    <tr><td>Apprendre à s'en servir</td><td>L'IA consulte elle-même les règles des conditions de recherche et de la pagination grâce à une fonction d'aide intégrée. Si elle ne trouve pas, demandez-lui de « consulter l'aide de gkill »</td></tr>
-    <tr><td>Utiliser les compétences</td><td>L'IA lit les procédures (compétences) enregistrées dans l'écran des paramètres et travaille comme elles l'indiquent. Vous pouvez aussi demander à l'IA de créer ou corriger des compétences</td></tr>
+    <tr><td>Rechercher des enregistrements</td><td>« Montre-moi mes déjeuners de la semaine dernière », « Fais le total de mes dépenses du mois »</td></tr>
+    <tr><td>Ajouter des enregistrements</td><td>« Ajoute un mémo pour aujourd'hui », « Crée une tâche »</td></tr>
+    <tr><td>Modifier ou supprimer des enregistrements</td><td>« Marque cette tâche comme terminée »</td></tr>
+    <tr><td>Reposts, tâches de repost, notifications</td><td>« Reposte ce mémo », « Fais de ce mémo une tâche de repost », « Préviens-moi demain à 9 h ». Comme à l'écran, supprimer un enregistrement supprime aussi ses tags, textes et notifications, ainsi que les reposts de cet enregistrement</td></tr>
+    <tr><td>Récupérer le GPS et des fichiers</td><td>« Dis-moi le trajet que j'ai fait aujourd'hui »</td></tr>
+    <tr><td>Téléverser des fichiers</td><td>« Enregistre cette image dans gkill ». Comme dans l'écran de téléversement, vous pouvez indiquer la destination, le traitement d'un fichier de même nom (renommer / écraser) et la date/heure</td></tr>
+    <tr><td>Consulter les réglages</td><td>« Montre-moi la liste des modèles »</td></tr>
+    <tr><td>Consulter vos notes d'usage</td><td>L'IA lit d'abord les « Description » écrites dans l'écran des paramètres pour les tags, dépôts, tableaux et modèles, puis cherche les enregistrements selon votre façon de faire</td></tr>
+    <tr><td>Apprendre seule à s'en servir</td><td>L'IA consulte elle-même, avec la fonction « Aide », les règles des critères de recherche et de la pagination. Si elle a du mal à trouver, vous pouvez lui demander « Cherche dans l'aide de gkill »</td></tr>
+    <tr><td>Utiliser les compétences</td><td>L'IA lit les guides (compétences) enregistrés dans l'écran des paramètres et travaille en suivant les étapes écrites. Vous pouvez aussi demander à l'IA de créer ou de corriger des compétences</td></tr>
   </table>
 
-  <h2>Types d'intégration</h2>
+  <h2>Types de connexion</h2>
   <table>
-    <tr><th>Type</th><th>Ce qu’il peut faire</th><th>Commande</th><th>Outils</th><th>Port (HTTP)</th></tr>
-    <tr><td>Lecture seule</td><td>Afficher et rechercher des enregistrements uniquement. L’ajout ou la modification est impossible. Peut lire les compétences</td><td><code>gkill_server mcp --kind read</code></td><td>14</td><td>8808</td></tr>
-    <tr><td>Écriture seule</td><td>Ajouter, mettre à jour et supprimer des enregistrements. Peut aussi lire les noms de dépôts, de tags et de tableaux. Peut lire les compétences, et aussi les créer et les réécrire</td><td><code>gkill_server mcp --kind write</code></td><td>41</td><td>8809</td></tr>
-    <tr><td>Lecture et écriture</td><td>Afficher, ajouter, mettre à jour et supprimer des enregistrements. Peut lire les compétences, et aussi les créer et les réécrire</td><td><code>gkill_server mcp --kind readwrite</code></td><td>45</td><td>8810</td></tr>
+    <tr><th>Type</th><th>Possibilités</th><th>Commande de lancement</th></tr>
+    <tr><td>Lecture seule</td><td>Consultation et recherche d'enregistrements seulement. Pas d'ajout ni de modification. Les compétences sont lisibles</td><td><code>gkill_server mcp --kind read</code></td></tr>
+    <tr><td>Écriture seule</td><td>Ajout, modification et suppression d'enregistrements. Permet aussi d'obtenir les noms de dépôts, de tags et de tableaux. Les compétences sont lisibles, et peuvent aussi être créées et réécrites</td><td><code>gkill_server mcp --kind write</code></td></tr>
+    <tr><td>Lecture et écriture</td><td>Consultation, ajout, modification et suppression. Les compétences sont lisibles, et peuvent aussi être créées et réécrites</td><td><code>gkill_server mcp --kind readwrite</code></td></tr>
   </table>
-  <p>Le serveur MCP fait partie de gkill_server et se lance avec <code>gkill_server mcp --kind &lt;type&gt;</code> (gkill_server doit être en cours d’exécution). La connexion et les identifiants se définissent par variables d’environnement ou dans le fichier de configuration <code>configs/gkill_mcp.json</code>, généré au premier démarrage. Les journaux vont dans <code>logs/gkill_mcp_&lt;type&gt;.log</code> (les fichiers par niveau partagent le préfixe).</p>
-  <p>Chaque type inclut un outil permettant de lister les extensions install&eacute;es. Le contenu des enregistrements import&eacute;s par les extensions peut &ecirc;tre re&ccedil;u directement avec les r&eacute;sultats de recherche.</p>
+  <p>Dans le doute, commencez par la lecture seule : aucun risque que l'IA réécrive ou efface vos enregistrements.</p>
+  <p>Le serveur MCP fait partie de gkill_server et se lance avec <code>gkill_server mcp --kind &lt;type&gt;</code> (gkill_server lui-même doit être lancé). La destination et les identifiants se définissent par variables d'environnement, ou dans le fichier de réglages <code>configs/gkill_mcp.json</code> créé automatiquement au premier lancement. Les journaux sont écrits dans <code>logs/gkill_mcp_&lt;type&gt;.log</code> (les fichiers par niveau ont le même préfixe).</p>
+  <p>Quel que soit le type, l'IA peut voir la liste des extensions installées et recevoir, avec les résultats de recherche, le contenu des enregistrements importés par les extensions (<a href="plugin.html">Extensions</a>).</p>
 
   <h2>Compétences</h2>
-  <p>Une compétence est une procédure que vous confiez aux assistants IA (par exemple, comment faire le résumé hebdomadaire ou quelles étiquettes mettre sur un type d'enregistrement). Les compétences sont enregistrées par utilisateur, et tout assistant IA que vous connectez utilise les mêmes. Avant de travailler, l'IA consulte la liste des compétences et lit celle qui correspond à la tâche.</p>
-  <p>Une compétence est un dossier avec <code>SKILL.md</code> à sa racine. Commencez <code>SKILL.md</code> par le nom et la description sous la forme ci-dessous, puis écrivez les étapes. Le dossier peut aussi contenir des documents de référence, des scripts et d'autres fichiers.</p>
+  <p>Une compétence est un guide confié à l'IA (par exemple : comment faire le bilan de la semaine, quels tags mettre sur un certain type d'enregistrement). Les compétences sont enregistrées par utilisateur, et les mêmes sont utilisées quel que soit l'assistant IA qui se connecte. Avant de travailler, l'IA consulte la liste des compétences et lit celles qui correspondent.</p>
+  <p>Une compétence est un dossier, avec <code>SKILL.md</code> à sa racine. Au début de <code>SKILL.md</code>, écrivez le nom et la description sous la forme suivante, puis les étapes. Vous pouvez aussi mettre dans le même dossier d'autres fichiers : documents de référence, scripts, ressources, etc.</p>
   <pre><code>---
 name: weekly-summary
-description: Étapes pour faire le résumé hebdomadaire
+description: Procédure pour faire le bilan de la semaine
 ---
-# Étapes
+# Procédure
 1. ...</code></pre>
   <table>
-    <tr><th>Opération</th><th>Comment</th></tr>
-    <tr><td>Ajouter ou remplacer</td><td>Dans « Compétences » de l'écran des paramètres, téléversez le dossier en zip. Vérifiez les fichiers qui seront ajoutés, supprimés ou modifiés, puis appuyez sur « Appliquer » pour remplacer entièrement la compétence de même nom.</td></tr>
-    <tr><td>Consulter et exporter</td><td>« Afficher » montre le contenu de chaque fichier. « Télécharger » enregistre la compétence en zip, que vous pouvez modifier localement et téléverser à nouveau tel quel.</td></tr>
-    <tr><td>Supprimer</td><td>« Supprimer » dans « Compétences » de l'écran des paramètres efface toute la compétence.</td></tr>
-    <tr><td>Créée ou corrigée par l'IA</td><td>Avec une intégration qui peut écrire, l'IA peut créer des compétences et réécrire leurs fichiers. L'IA ne peut pas supprimer de compétences.</td></tr>
+    <tr><th>Action</th><th>Méthode</th></tr>
+    <tr><td>Ajouter ou remplacer</td><td>Dans « Compétences » de l'écran des paramètres, appuyez sur « Téléverser un zip » et choisissez le dossier compressé en zip. Vérifiez « Fichiers ajoutés », « Fichiers modifiés » et « Fichiers supprimés », puis appuyez sur « Appliquer » : la compétence de même nom est entièrement remplacée.</td></tr>
+    <tr><td>Consulter ou récupérer le contenu</td><td>« Afficher » montre le contenu de chaque fichier. « Télécharger » l'enregistre en zip, que vous pouvez corriger chez vous et téléverser de nouveau tel quel.</td></tr>
+    <tr><td>Supprimer</td><td>« Supprimer » dans « Compétences » de l'écran des paramètres supprime la compétence en entier.</td></tr>
+    <tr><td>Création et correction par l'IA</td><td>Avec une connexion qui permet l'écriture, l'IA peut créer des compétences et réécrire leurs fichiers. L'IA ne peut pas supprimer de compétence.</td></tr>
   </table>
   <p>Le contenu du zip est importé selon les règles suivantes.</p>
   <ul>
-    <li>Le nom de la compétence est le <code>name</code> écrit dans le <code>SKILL.md</code> du zip (pas le nom du fichier zip ni celui du dossier).</li>
-    <li>Si le contenu est enveloppé dans un dossier (par exemple un zip obtenu avec « Télécharger » et téléversé à nouveau tel quel), ce niveau est retiré.</li>
-    <li>Les fichiers et dossiers dont le nom commence par un point, <code>__MACOSX</code>, <code>Thumbs.db</code> et <code>desktop.ini</code> ne sont pas importés (la confirmation avant le téléversement les affiche sous « Fichiers ignorés »).</li>
-    <li>Les noms utilisent des minuscules, des chiffres et des tirets (64 caractères au maximum) et doivent commencer et finir par une lettre ou un chiffre.</li>
-    <li>Les noms de fichiers (et de dossiers) utilisent uniquement des lettres, des chiffres et <code>._-</code>, doivent commencer par une lettre ou un chiffre et ne peuvent pas se terminer par un point. Les noms réservés de Windows <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code>–<code>COM9</code> et <code>LPT1</code>–<code>LPT9</code> sont interdits, quelle que soit la casse et même avec une extension (<code>con.txt</code> aussi). Deux noms qui ne diffèrent que par la casse, ou un fichier et un dossier de même nom (par exemple un fichier <code>a</code> et <code>a/b</code> dans un dossier <code>a</code>), ne peuvent pas coexister. Si un fichier enfreint ces règles, le téléversement s'arrête avec « Le zip ne peut pas être lu comme une compétence ».</li>
+    <li>Le nom de la compétence est le <code>name</code> écrit dans le <code>SKILL.md</code> du zip (et non le nom du fichier zip ou du dossier).</li>
+    <li>Si le contenu est enveloppé dans un seul niveau de dossier (par exemple quand vous téléversez tel quel un zip obtenu avec « Télécharger »), ce niveau est retiré à l'import.</li>
+    <li>Les fichiers et dossiers commençant par un point, <code>__MACOSX</code>, <code>Thumbs.db</code> et <code>desktop.ini</code> ne sont pas importés (ils apparaissent dans « Fichiers ignorés » lors de la vérification avant le téléversement).</li>
+    <li>Le nom ne peut contenir que des lettres minuscules, des chiffres et des traits d'union (64 caractères au plus), et doit commencer et finir par une lettre ou un chiffre.</li>
+    <li>Les noms de fichiers (et de dossiers) ne peuvent contenir que des lettres, des chiffres et <code>._-</code>, et doivent commencer par une lettre ou un chiffre. Ils ne peuvent pas finir par un point. <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code> à <code>COM9</code> et <code>LPT1</code> à <code>LPT9</code> (noms réservés de Windows) sont interdits, quelle que soit la casse et avec ou sans extension (<code>con.txt</code> est aussi interdit). Deux noms qui ne diffèrent que par la casse, ou un fichier et un dossier de même nom (par exemple le fichier <code>a</code> et <code>a/b</code> dans le dossier <code>a</code>), ne peuvent pas coexister. Si un fichier ne respecte pas ces règles, le téléversement s'arrête sur « Le zip ne peut pas être lu comme une compétence ».</li>
   </ul>
   <div class="tip">
-    <strong>Astuce :</strong> Les modifications des compétences s'appliquent immédiatement et aucun historique n'est conservé. Avant de laisser l'IA modifier une compétence, gardez-en une copie avec « Télécharger » si besoin. gkill n'exécute jamais les scripts.
+    <strong>Astuce :</strong> les modifications de compétences s'appliquent aussitôt, et aucun historique n'est conservé (« Appliquer » de l'écran des paramètres n'est pas nécessaire). Avant de demander une correction à l'IA, faites si besoin une copie avec « Télécharger ». gkill n'exécute pas les scripts.
   </div>
+  <p>Dans la liste des compétences, une compétence dont la description affiche « Illisible » suivi d'une raison n'a pas pu être lue : <code>SKILL.md</code> manquant, nom et description mal écrits au début, etc. Corrigez chez vous le zip obtenu avec « Télécharger », puis téléversez-le de nouveau.</p>
 
-  <h2>Transmission des fichiers</h2>
-  <p>La manière de présenter les enregistrements de fichiers (images, vidéos, documents) à l'IA change automatiquement selon le type de connexion.</p>
+  <h2>Échange de fichiers</h2>
+  <p>La façon de montrer à l'IA les enregistrements de fichiers (images, vidéos, documents) change automatiquement selon le type de connexion.</p>
   <table>
-    <tr><th>Type de connexion</th><th>Méthode de transmission</th></tr>
-    <tr><td>Connexion locale (IA sur le même PC)</td><td>Le chemin réel du fichier est transmis à l'IA, qui peut le lire directement.</td></tr>
-    <tr><td>Connexion distante (IA via internet)</td><td>Une URL dédiée à durée limitée est émise et l'IA récupère le fichier depuis cette URL. Pour les images, la miniature et la taille originale sont toutes deux fournies. Il n'est pas nécessaire d'exposer gkill.</td></tr>
+    <tr><th>Type de connexion</th><th>Méthode d'échange</th></tr>
+    <tr><td>Connexion locale (IA sur le même PC)</td><td>L'emplacement du fichier (son chemin réel) est transmis à l'IA, qui peut lire le fichier directement.</td></tr>
+    <tr><td>Connexion distante (IA via Internet)</td><td>Une URL dédiée à durée limitée est créée, et l'IA récupère le fichier depuis cette URL. Pour les images, la miniature et la taille réelle sont toutes deux transmises. Il n'est pas nécessaire de publier gkill lui-même.</td></tr>
   </table>
   <div class="tip">
-    <strong>Astuce :</strong> La limite de taille du transfert intégré (8 Mo par défaut) se règle avec la variable d'environnement <code>GKILL_MCP_MAX_FILE_BYTES</code>, et la durée de validité de l'URL (1 heure par défaut) avec <code>GKILL_MCP_FILE_LINK_TTL_MS</code>. La limite de taille du transfert intégré s'applique aussi quand l'IA lit les fichiers d'une compétence : un fichier autre que <code>SKILL.md</code> qui dépasse la limite apparaît dans la liste, mais son contenu n'est pas transmis (utilisez « Télécharger » pour récupérer le zip si besoin). Quand l'IA lit une compétence sans désigner de fichier (la façon habituelle), <code>SKILL.md</code> est transmis en entier, quelle que soit sa taille (si l'IA désigne <code>SKILL.md</code> comme fichier à lire, la même limite que pour les autres fichiers s'applique).
+    <strong>Astuce :</strong> la taille maximale du transfert intégré (8 Mo par défaut) se règle avec la variable d'environnement <code>GKILL_MCP_MAX_FILE_BYTES</code>, et la durée de validité de l'URL (1 heure par défaut) avec <code>GKILL_MCP_FILE_LINK_TTL_MS</code>. La taille maximale du transfert intégré s'applique aussi quand l'IA lit les fichiers d'une compétence : les fichiers autres que <code>SKILL.md</code> qui la dépassent apparaissent dans la liste, mais leur contenu n'est pas transmis (si besoin, récupérez-les avec le zip de « Télécharger »). Quand l'IA lit une compétence sans indiquer de fichier (la lecture habituelle), <code>SKILL.md</code> est transmis en entier, quelle que soit sa taille (si <code>SKILL.md</code> est lu en l'indiquant comme fichier, la même limite que pour les autres fichiers s'applique).
   </div>
 
-  <h2>Configuration simple (programme d'installation)</h2>
-  <p>Quand vous installez gkill avec le programme d'installation Windows, vous pouvez enregistrer gkill dans les applications d'IA installées sur ce PC (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity). Aucun fichier de réglages n'est à modifier à la main.</p>
+  <h2>Réglage simple (programme d'installation)</h2>
+  <p>Quand vous installez gkill avec le programme d'installation Windows, vous pouvez enregistrer gkill dans les applications d'IA installées sur ce PC (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity). Inutile d'écrire les fichiers de réglages à la main.</p>
   <ol>
-    <li>Sur la page « Connexion à l'IA (MCP) » du programme d'installation, cochez les applications d'IA à connecter (seules celles installées sur ce PC sont listées).</li>
-    <li>Choisissez ce que l'IA peut faire. « Lecture seule » (recommandé) ne fait que rechercher et lire les enregistrements ; « Lecture et écriture » peut aussi ajouter, modifier et supprimer des enregistrements.</li>
-    <li>Une fois l'installation terminée, relancez les applications d'IA.</li>
+    <li>Dans la page « Connexion à l'IA (MCP) » du programme d'installation, cochez les applications d'IA à connecter (seules celles installées sur ce PC sont listées).</li>
+    <li>Choisissez les actions permises à l'IA. « Lecture seule » (recommandé) permet seulement de chercher et lire les enregistrements ; « Lecture et écriture » permet aussi de les ajouter, modifier et supprimer.</li>
+    <li>Une fois l'installation terminée, rouvrez les applications d'IA.</li>
   </ol>
-  <p>Pour connecter un gkill déjà installé, ou pour changer les applications ou ce que l'IA peut faire, relancez le programme d'installation et choisissez « Modifier la connexion à l'IA ». Les applications décochées sont déconnectées. La désinstallation les déconnecte aussi.</p>
+  <p>Pour connecter un gkill déjà installé, ou pour changer les applications connectées ou les actions permises, relancez le programme d'installation et choisissez « Modifier la connexion à l'IA ». L'enregistrement est retiré des applications décochées. Il est aussi retiré à la désinstallation.</p>
   <div class="tip">
-    <strong>Astuce :</strong> Quittez Claude Desktop avant l'enregistrement : tant qu'il tourne, il réécrit son fichier de réglages. ChatGPT et Codex lisent le même fichier de réglages et partagent donc une seule option. Si vous modifiez l'entrée gkill dans une application d'IA après l'enregistrement, gkill ne la supprime pas (supprimez-la vous-même si vous n'en avez plus besoin).
+    <strong>Astuce :</strong> si Claude Desktop est ouvert, il réécrit son fichier de réglages : quittez-le avant l'enregistrement. ChatGPT et Codex lisent le même fichier de réglages, ils sont donc regroupés en un seul choix. Si, après l'enregistrement, vous modifiez l'élément gkill du côté de l'application d'IA, gkill ne le retire pas (supprimez-le vous-même s'il n'est plus utile).
   </div>
   <div class="tip">
-    <strong>Astuce :</strong> Cet enregistrement fonctionne avec les comptes qui se connectent depuis ce PC sans mot de passe (comme le compte créé par l'installation rapide). Pour un compte qui se connecte avec un mot de passe, ajoutez <code>GKILL_USER</code> et <code>GKILL_PASSWORD_SHA256</code> comme dans « Configuration » ci-dessous.
+    <strong>Astuce :</strong> cet enregistrement fonctionne avec un compte accessible sans mot de passe depuis ce PC (comme le compte de l'installation rapide). Pour un compte avec mot de passe, ajoutez <code>GKILL_USER</code> et <code>GKILL_PASSWORD_SHA256</code> (ou <code>GKILL_PASSWORD</code>), comme dans « Configuration » ci-dessous.
   </div>
 
-  <h2>Connecter les données d'exemple à l'IA</h2>
-  <p>Le dossier des données d'exemple contient des fichiers batch pour le connecter aux applications d'IA et pour le déconnecter. Vous pouvez essayer la connexion à l'IA sans utiliser vos propres enregistrements.</p>
+  <h2>Relier les données d'exemple à l'IA</h2>
+  <p>Le dossier des données d'exemple contient un fichier batch qui les relie aux applications d'IA et un autre qui les en détache. Vous pouvez ainsi essayer l'intégration IA sans utiliser vos propres enregistrements.</p>
   <ol>
-    <li>Démarrez le gkill des données d'exemple avec <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (laissez-le tourner pendant que vous l'utilisez depuis l'IA).</li>
-    <li>Si vous utilisez Claude Desktop, quittez-le d'abord, puis exécutez <code>CONNECT_AI_SAMPLE_DATA.bat</code>. Une connexion en lecture seule (nom de l'entrée <code>gkill_sample_data</code>) est enregistrée dans les applications d'IA installées sur ce PC.</li>
-    <li>Relancez les applications d'IA et demandez, par exemple, « Trouve les enregistrements de voyage dans les données d'exemple ».</li>
-    <li>Pour déconnecter, exécutez <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>.</li>
+    <li>Lancez le gkill des données d'exemple avec <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> (laissez-le tourner tant que vous l'utilisez depuis l'IA).</li>
+    <li>Si vous utilisez Claude Desktop, quittez-le, puis exécutez <code>CONNECT_AI_SAMPLE_DATA.bat</code>. Une connexion en lecture seule (élément <code>gkill_sample_data</code>) est enregistrée dans les applications d'IA installées sur ce PC.</li>
+    <li>Rouvrez l'application d'IA et demandez par exemple « Cherche les enregistrements de voyage dans les données d'exemple ».</li>
+    <li>Pour la détacher, exécutez <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>.</li>
   </ol>
 
   <h2>Emplacement des fichiers de réglages</h2>
-  <p>Pour configurer à la main, écrivez dans les fichiers suivants. Relancez ensuite l'application d'IA.</p>
+  <p>Pour un réglage à la main, écrivez dans les fichiers suivants. Ensuite, rouvrez l'application d'IA.</p>
   <table>
-    <tr><th>Application d'IA</th><th>Fichier de réglages</th><th>Comment écrire</th></tr>
-    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (les versions récentes utilisent <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code> ; les anciennes versions du Microsoft Store peuvent utiliser <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>)</td><td><code>mcpServers</code> en JSON (exemple ci-dessous)</td></tr>
-    <tr><td>Claude Code</td><td>Enregistrez avec la commande <code>claude mcp add</code></td><td>« Configuration (Claude Code) » ci-dessous</td></tr>
-    <tr><td>ChatGPT (bureau), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>Écrivez <code>command</code> et <code>args</code> sous <code>[mcp_servers.gkill]</code> en TOML. Mettez les chemins Windows entre <code>'…'</code> (apostrophes)</td></tr>
-    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td><code>mcpServers</code> en JSON (comme Claude Desktop)</td></tr>
+    <tr><th>Application d'IA</th><th>Fichier de réglages</th><th>Écriture</th></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code> (dans les versions récentes, il peut aussi se trouver dans <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>, et dans les anciennes versions du Microsoft Store, dans <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>)</td><td><code>mcpServers</code> en JSON (exemple ci-dessous)</td></tr>
+    <tr><td>Claude Code</td><td>Enregistrez avec la commande <code>claude mcp add</code></td><td>Voir « Configuration (Claude Code) » ci-dessous</td></tr>
+    <tr><td>ChatGPT (bureau), Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>Écrivez <code>command</code> et <code>args</code> dans <code>[mcp_servers.gkill]</code> en TOML. Entourez les chemins Windows de <code>'…'</code> (guillemets simples)</td></tr>
+    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td><code>mcpServers</code> en JSON (même forme que Claude Desktop)</td></tr>
   </table>
   <div class="tip">
-    <strong>Astuce :</strong> Le gkill_server installé par le programme d'installation se trouve dans <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> et n'est pas dans le PATH. Écrivez le chemin complet dans <code>command</code> (en JSON, doublez chaque <code>\</code> en <code>\\</code>).
+    <strong>Astuce :</strong> le gkill_server installé par le programme d'installation se trouve dans <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code> et n'est pas dans le PATH. Dans <code>command</code> du fichier de réglages, écrivez le chemin complet (en JSON, doublez les <code>\</code> en <code>\\</code>).
   </div>
 
   <h2>Configuration (Claude Desktop)</h2>
-  <p>Ajoutez ce qui suit au fichier de configuration de Claude Desktop (<code>claude_desktop_config.json</code>).</p>
+  <p>Ajoutez ce qui suit au fichier de réglages de Claude Desktop (<code>claude_desktop_config.json</code>).</p>
 
-  <h3>Comptes qui se connectent depuis ce PC sans mot de passe</h3>
-  <p>Si le compte peut se connecter depuis ce PC sans mot de passe, comme celui que crée l'« Installation rapide » de l'installateur, <code>env</code> est inutile. Cela ne fonctionne que si l'application d'IA et gkill tournent sur le même PC.</p>
+  <h3>Pour un compte accessible sans mot de passe depuis ce PC</h3>
+  <p>Pour un compte accessible sans mot de passe depuis ce PC, comme celui créé par « Installation rapide » du programme d'installation, <code>env</code> n'est pas nécessaire. Cela ne fonctionne que si l'application d'IA et gkill tournent sur le même PC.</p>
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "C:\\Users\\&lt;utilisateur&gt;\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
+      "command": "C:\\Users\\〈nom d'utilisateur〉\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"]
     }
   }
 }</code></pre>
-  <p>Si deux comptes ou plus peuvent se connecter sans mot de passe, n'indiquez que <code>"GKILL_USER"</code> dans <code>env</code>.</p>
+  <p>S'il y a au moins deux comptes accessibles sans mot de passe, écrivez seulement <code>"GKILL_USER"</code> dans <code>env</code>.</p>
 
-  <h3>Intégration en lecture seule</h3>
+  <h3>Connexion en lecture seule</h3>
   <pre><code>{
   "mcpServers": {
     "gkill": {
-      "command": "C:\\Users\\&lt;utilisateur&gt;\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
+      "command": "C:\\Users\\〈nom d'utilisateur〉\\AppData\\Local\\Programs\\gkill\\gkill_server.exe",
       "args": ["mcp", "--kind", "read"],
       "env": {
         "GKILL_BASE_URL": "http://localhost:9999",
-        "GKILL_USER": "votre-id-utilisateur",
-        "GKILL_PASSWORD_SHA256": "hash-sha256-de-votre-mot-de-passe"
+        "GKILL_USER": "〈identifiant utilisateur〉",
+        "GKILL_PASSWORD_SHA256": "hachage SHA256 du mot de passe"
       }
     }
   }
 }</code></pre>
 
-  <div class="tip">
-    <strong>Conseil :</strong> <code>GKILL_PASSWORD_SHA256</code> est le hachage SHA256 de votre mot de passe. Vous pouvez le générer avec un outil comme <code>certutil -hashfile - SHA256</code> dans l'invite de commandes (Windows).
-  </div>
+  <p><code>GKILL_PASSWORD_SHA256</code> est la valeur du mot de passe hachée en SHA256 (64 caractères : lettres minuscules et chiffres). Sous Windows, exécutez les deux lignes suivantes dans PowerShell et saisissez le mot de passe : la valeur s'affiche.</p>
+  <pre><code>$p = Read-Host 'password'
+-join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($p)) | ForEach-Object { $_.ToString('x2') })</code></pre>
+  <p>Au lieu de calculer le hachage, vous pouvez remplacer la ligne <code>GKILL_PASSWORD_SHA256</code> par <code>"GKILL_PASSWORD": "mot de passe"</code> et écrire le mot de passe tel quel. gkill le convertit en SHA256 avant de l'utiliser (si les deux sont écrits, <code>GKILL_PASSWORD_SHA256</code> est utilisé). Le mot de passe reste toutefois en clair dans le fichier de réglages : s'il sert aussi ailleurs, utilisez <code>GKILL_PASSWORD_SHA256</code>. <code>GKILL_PASSWORD</code> n'est accepté que comme variable d'environnement (<code>env</code>) et ne peut pas être écrit dans <code>configs/gkill_mcp.json</code>.</p>
 
   <h2>Configuration (Claude Code)</h2>
   <p>Exécutez la commande suivante dans un terminal.</p>
-  <pre><code># Ajouter en lecture seule (--env après le nom ; la commande après --)
+  <pre><code># Ajout en lecture seule (--env après le nom, la commande à lancer après --)
 claude mcp add gkill --scope user \
   --env GKILL_BASE_URL=http://localhost:9999 \
-  --env GKILL_USER=votre-identifiant \
-  --env GKILL_PASSWORD_SHA256=hachage \
-  -- "C:\Users\&lt;utilisateur&gt;\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
+  --env GKILL_USER=〈identifiant utilisateur〉 \
+  --env GKILL_PASSWORD_SHA256=〈hachage〉 \
+  -- "C:\Users\〈nom d'utilisateur〉\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
   <div class="tip">
-    <strong>Astuce :</strong> Le gkill_server installé par le programme d'installation n'est pas dans le PATH ; écrivez donc le chemin complet. Avec <code>--scope user</code>, Claude Code peut l'utiliser dans n'importe quel dossier. Pour changer le type, mettez <code>--kind</code> à <code>write</code> ou <code>readwrite</code>.
+    <strong>Astuce :</strong> le gkill_server installé par le programme d'installation n'est pas dans le PATH : écrivez le chemin complet. Avec <code>--scope user</code>, il est utilisable depuis Claude Code ouvert dans n'importe quel dossier. Pour changer de type, remplacez la valeur de <code>--kind</code> par <code>write</code> ou <code>readwrite</code>.
   </div>
   <div class="tip">
-    <strong>Astuce :</strong> Pour un compte qui se connecte depuis ce PC sans mot de passe, <code>--env</code> n'est pas nécessaire (<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>). Si vous avez choisi Claude Code sur la page « Connexion à l'IA » du programme d'installation, cet enregistrement est déjà fait.
+    <strong>Astuce :</strong> pour un compte accessible sans mot de passe depuis ce PC, <code>--env</code> n'est pas nécessaire (<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>). Si vous avez choisi Claude Code dans « Connexion à l'IA » du programme d'installation, ce même enregistrement est déjà fait.
   </div>
 
   <h2>Utilisation à distance (connexion HTTP)</h2>
-  <p>Si l’IA n’est pas sur le même PC, vous pouvez faire écouter le serveur MCP lui-même en HTTP afin qu’une IA sur internet s’y connecte. Ce mode autorise la connexion via OAuth, il n’est donc pas nécessaire d’exposer gkill lui-même sur internet.</p>
-  <p>L’autorisation est accordée par type de connexion (lecture seule, écriture ou lecture-écriture). Une connexion autorisée en lecture seule ne peut pas servir à écrire. Si vous changez de type, ou si une connexion qui fonctionnait se met à échouer faute de permissions, déconnectez-la côté IA puis refaites l’autorisation.</p>
-  <pre><code># Exemple : servir la lecture et l’écriture en HTTP
+  <p>Si l'IA n'est pas sur le même PC, faites écouter le serveur MCP lui-même en HTTP : une IA passant par Internet peut alors s'y connecter. Avec cette méthode, une autorisation OAuth a lieu à la connexion : il n'est donc pas nécessaire de publier gkill lui-même sur Internet.</p>
+  <p>L'autorisation se fait par type de connexion (lecture seule, écriture, lecture et écriture). Une connexion autorisée en lecture seule ne peut pas servir telle quelle à écrire. Si vous changez de type, ou si une connexion qui fonctionnait se met à échouer pour cause de « droits insuffisants », déconnectez-la du côté de l'IA et refaites l'autorisation.</p>
+  <p>Par défaut, les ports d'écoute sont 8808 pour la lecture seule, 8809 pour l'écriture seule et 8810 pour la lecture et écriture. Pour les changer, indiquez <code>MCP_PORT</code>.</p>
+  <pre><code># Exemple : lecture et écriture, en écoute HTTP
 MCP_PORT=8810 MCP_OAUTH_ISSUER=https://example.com \
 GKILL_BASE_URL=http://localhost:9999 \
-GKILL_USER=votre-id-utilisateur \
-GKILL_PASSWORD_SHA256=votre-hash \
+GKILL_USER=〈identifiant utilisateur〉 \
+GKILL_PASSWORD_SHA256=〈hachage〉 \
 gkill_server mcp --kind readwrite --transport http</code></pre>
   <div class="tip">
-    <strong>Conseil :</strong> Vous pouvez aussi publier le serveur gkill lui-même sur internet. Dans ce cas, définissez <code>GKILL_BASE_URL</code> sur son adresse publique et activez TLS (HTTPS) depuis <a href="server-config.html">Paramètres du serveur</a>.
+    <strong>Astuce :</strong> vous pouvez aussi publier le serveur gkill lui-même sur Internet. Dans ce cas, indiquez l'adresse publique dans <code>GKILL_BASE_URL</code> et activez TLS (HTTPS) dans les <a href="server-config.html">Paramètres du serveur</a>.
   </div>
 
-  <h2>Pages connexes</h2>
+  <h2>Pages associées</h2>
   <ul>
     <li><a href="getting-started.html">Premiers pas</a></li>
     <li><a href="server-config.html">Paramètres du serveur</a></li>
-    <li><a href="application-config.html">Paramètres de l'application</a></li>
+    <li><a href="application-config.html">Écran des paramètres</a></li>
+    <li><a href="plugin.html">Extensions</a></li>
   </ul>

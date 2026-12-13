@@ -1,185 +1,124 @@
-<!-- title: Referencia de sintaxis del bloc de notas -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <a href="kftl.html">Bloc de notas</a> &gt; <span>Referencia de sintaxis del bloc de notas</span></nav>
+<!-- title: Referencia de la sintaxis del bloc de notas - Ayuda -->
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <a href="kftl.html">Pantalla del bloc de notas</a> &gt; <span>Referencia de la sintaxis del bloc de notas</span></nav>
+  <div class="back-link"><a href="kftl.html">&larr; Volver a la ayuda de la pantalla del bloc de notas</a></div>
+  <h1>Referencia de la sintaxis del bloc de notas</h1>
+  <p>El texto escrito en el bloc de notas se interpreta según el símbolo del principio de cada línea. Con los símbolos, además de notas, puede añadir a la vez desde el mismo campo etiquetas, estado de ánimo, gastos, tareas, entradas de tiempo y más. Esta página es una lista de cómo escribir cada símbolo. El uso de la pantalla se explica en <a href="kftl.html">Pantalla del bloc de notas</a>.</p>
 
-<div class="back-link"><a href="kftl.html">&larr; Volver a la ayuda del bloc de notas</a></div>
+  <h2>Empiece por este ejemplo</h2>
+  <pre>Pasé por la panadería de la estación
+#paseo
+,
+/expense
+Panadería
+Cruasán
+-200
+,
+/mood
+8</pre>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/kftl-line-label.png" alt="El ejemplo de arriba escrito en el bloc de notas. En la columna a la izquierda del campo de entrada aparece, para cada línea, Nota, Etiqueta, Gasto, Nombre de la tienda, Título, Estado de ánimo o Valor de ánimo">
+    <figcaption>El ejemplo de arriba escrito en el bloc de notas. La columna de la izquierda (los rótulos de línea) muestra cómo se lee cada línea.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Líneas 1 y 2: una nota con la etiqueta «paseo».</li>
+    <li>Una línea que solo contenga «,» separa el siguiente registro.</li>
+    <li>Desde «/expense»: un gasto de 200 en «Cruasán» en la tienda «Panadería». El dinero gastado se escribe en negativo.</li>
+    <li>Desde «/mood»: un registro de estado de ánimo 8 (4 estrellas).</li>
+  </ol>
+  </div>
+  </div>
+  <p>Al pulsar «Guardar», estos 3 registros se guardan juntos. Mientras escribe, también puede comprobar cómo se lee cada línea en los rótulos de línea a la izquierda del campo de entrada (vea <a href="kftl.html#line-label">Pantalla del bloc de notas</a>).</p>
 
-<h1>Referencia de sintaxis del bloc de notas</h1>
+  <h2>Reglas al escribir</h2>
+  <ul>
+    <li><strong>Escriba el símbolo solo en su línea.</strong> Los valores, como títulos o números, van en la línea siguiente. Si los escribe en la misma línea, como «/mood 8», se produce un error; si los escribe pegados, como «/mood8», se leen como texto normal de una nota. Solo la etiqueta «#» y la fecha/hora «?» se escriben seguidas en la misma línea.</li>
+    <li><strong>Separe un registro de otro con una línea que solo contenga «,».</strong> Si escribe una nota en la línea siguiente al final de un registro (rótulo de línea «**********»), aparece «Por favor, borre la entrada en la línea deshabilitada».</li>
+    <li><strong>Las tareas (/mi) y las entradas de tiempo ya terminadas leen en orden un número fijo de líneas.</strong> Aunque escriba en medio una línea «,» o de símbolo, se lee como valor de un campo. Si después va a escribir otro registro, rellene con líneas vacías los campos que no use y luego escriba «,». Si es lo último que escribe, no hace falta rellenarlos.</li>
+    <li>En lugar de los símbolos ASCII, también puede usar la «Forma en la entrada japonesa» de la tabla de abajo.</li>
+  </ul>
 
-<p>La sintaxis del bloc de notas es un formato de registro basado en texto utilizado en gkill. Mediante prefijos al inicio de cada línea, puede introducir varios tipos de datos a la vez. A continuacion se presentan los 20 tipos de sentencias.</p>
+  <h2>Lista de símbolos</h2>
+  <table>
+    <tr><th>Símbolo (ASCII)</th><th>Forma en la entrada japonesa</th><th>Qué crea</th><th>Qué se escribe</th></tr>
+    <tr><td>(ninguno)</td><td>(ninguno)</td><td>Nota</td><td>Líneas sin símbolo. Las líneas seguidas forman una sola nota</td></tr>
+    <tr><td><code>#</code></td><td><code>。</code></td><td>Etiqueta</td><td>El nombre de la etiqueta en la misma línea</td></tr>
+    <tr><td><code>--</code></td><td><code>ーー</code></td><td>Texto</td><td>Las líneas entre dos líneas «--» se convierten en un texto adjunto al registro</td></tr>
+    <tr><td><code>,</code></td><td><code>、</code></td><td>Separador</td><td>Aquí empieza el siguiente registro</td></tr>
+    <tr><td><code>,,</code></td><td><code>、、</code></td><td>Separador (1 segundo después)</td><td>Aquí empieza el siguiente registro, con la hora 1 segundo más tarde</td></tr>
+    <tr><td><code>?</code></td><td><code>？</code></td><td>Fecha/hora</td><td>La fecha y hora del registro en la misma línea</td></tr>
+    <tr><td><code>??</code></td><td><code>？？</code></td><td>Repetición</td><td>Crea varias copias del registro de justo arriba con otras fechas</td></tr>
+    <tr><td><code>/num</code></td><td><code>ーか</code></td><td>Registro numérico</td><td>Título, valor numérico</td></tr>
+    <tr><td><code>/mi</code></td><td><code>ーみ</code></td><td>Tarea</td><td>Título, nombre del tablero, inicio, fin, fecha límite</td></tr>
+    <tr><td><code>/mood</code></td><td><code>ーら</code></td><td>Estado de ánimo</td><td>Valor de ánimo (0 a 10)</td></tr>
+    <tr><td><code>/expense</code></td><td><code>ーん</code></td><td>Gasto</td><td>Nombre de la tienda, pares de artículo e importe (el dinero gastado, en negativo)</td></tr>
+    <tr><td><code>/timeis</code></td><td><code>ーち</code></td><td>Entrada de tiempo (ya terminada)</td><td>Título, fecha/hora de inicio, fecha/hora de fin</td></tr>
+    <tr><td><code>/start</code></td><td><code>ーた</code></td><td>Iniciar una entrada de tiempo</td><td>Título</td></tr>
+    <tr><td><code>/end</code></td><td><code>ーえ</code></td><td>Terminar una entrada de tiempo</td><td>Título de la entrada de tiempo que se termina</td></tr>
+    <tr><td><code>/end?</code></td><td><code>ーいえ</code></td><td>Terminar una entrada de tiempo (si no existe, no hace nada)</td><td>Título de la entrada de tiempo que se termina</td></tr>
+    <tr><td><code>/endt</code></td><td><code>ーたえ</code></td><td>Terminar una entrada de tiempo por etiqueta</td><td>Etiqueta de la entrada de tiempo que se termina</td></tr>
+    <tr><td><code>/endt?</code></td><td><code>ーいたえ</code></td><td>Terminar una entrada de tiempo por etiqueta (si no existe, no hace nada)</td><td>Etiqueta de la entrada de tiempo que se termina</td></tr>
+    <tr><td><code>/url</code></td><td><code>ーう</code></td><td>Marcador</td><td>URL, título</td></tr>
+    <tr><td><code>~~</code></td><td><code>～～</code></td><td>Convertir en tarea</td><td>Convierte tal cual en tarea el registro de justo arriba</td></tr>
+    <tr><td><code>!</code></td><td><code>！</code></td><td>Guardar</td><td>Al pulsar Intro después de esta línea, se guarda</td></tr>
+  </table>
 
-<h2>Resumen de sentencias</h2>
+  <h2>Cómo escribir cada símbolo</h2>
 
-<table>
-  <tr><th>Prefijo</th><th>ASCII</th><th>Tipo</th><th>Descripción</th></tr>
-  <tr><td>(ninguno)</td><td>(ninguno)</td><td>Nota</td><td>Registrar una nota de texto</td></tr>
-  <tr><td><code>。</code></td><td><code>#</code></td><td>Etiqueta</td><td>Asignar etiquetas</td></tr>
-  <tr><td><code>ーー</code></td><td><code>--</code></td><td>Bloque de texto</td><td>Preservar texto multilinea tal cual</td></tr>
-  <tr><td><code>、</code></td><td><code>,</code></td><td>Separador</td><td>Dividir en un nuevo registro</td></tr>
-  <tr><td><code>、、</code></td><td><code>,,</code></td><td>Separador (+1 seg)</td><td>Dividir e incrementar marca de tiempo en 1 segundo</td></tr>
-  <tr><td><code>？</code></td><td><code>?</code></td><td>Hora relacionada</td><td>Establecer fecha/hora relacionada</td></tr>
-  <tr><td><code>？？</code></td><td><code>??</code></td><td>Repeticion</td><td>Crear el registro anterior en otras fechas</td></tr>
-  <tr><td><code>ーか</code></td><td><code>/num</code></td><td>Registro numérico</td><td>Registrar un valor numérico</td></tr>
-  <tr><td><code>ーみ</code></td><td><code>/mi</code></td><td>Tarea</td><td>Crear una tarea</td></tr>
-  <tr><td><code>ーら</code></td><td><code>/mood</code></td><td>Estado de ánimo</td><td>Registrar valor de ánimo (0-10)</td></tr>
-  <tr><td><code>ーん</code></td><td><code>/expense</code></td><td>Gasto</td><td>Registrar información de gastos</td></tr>
-  <tr><td><code>ーち</code></td><td><code>/timeis</code></td><td>Registro de tiempo (completo)</td><td>Registrar tiempo con inicio y fin</td></tr>
-  <tr><td><code>ーた</code></td><td><code>/start</code></td><td>Inicio de registro de tiempo</td><td>Iniciar un registro de tiempo</td></tr>
-  <tr><td><code>ーえ</code></td><td><code>/end</code></td><td>Fin de registro de tiempo</td><td>Finalizar un registro de tiempo coincidente</td></tr>
-  <tr><td><code>ーいえ</code></td><td><code>/end?</code></td><td>Fin de registro de tiempo (si existe)</td><td>Finalizar si existe (sin error)</td></tr>
-  <tr><td><code>ーたえ</code></td><td><code>/endt</code></td><td>Finalizar registro por etiqueta</td><td>Finalizar registro de tiempo por nombre de etiqueta</td></tr>
-  <tr><td><code>ーいたえ</code></td><td><code>/endt?</code></td><td>Finalizar registro por etiqueta (si existe)</td><td>Finalizar por etiqueta si existe</td></tr>
-  <tr><td><code>ーう</code></td><td><code>/url</code></td><td>Marcador</td><td>Registrar un marcador de URL</td></tr>
-  <tr><td><code>～～</code></td><td><code>~~</code></td><td>Tarea de repost</td><td>Convertir un registro existente en tarea</td></tr>
-  <tr><td><code>！</code></td><td><code>!</code></td><td>Guardar</td><td>Terminar documento y guardar</td></tr>
-</table>
-
-<h2>Detalle de cada sentencia</h2>
-
-<h3>1. Nota (sin prefijo)</h3>
-<p>Las líneas sin prefijo se convierten en texto de nota. Varias líneas consecutivas se combinan en una sola nota.</p>
-<pre>Hoy hizo buen tiempo
+  <h3 id="memo">Nota (sin símbolo)</h3>
+  <p>Las líneas sin símbolo se convierten en una nota. Las líneas seguidas, incluidas las vacías, se reúnen en una sola nota.</p>
+  <pre>Hoy hizo buen tiempo
 Fui a pasear</pre>
 
-<h3>2. Etiqueta: <code>#</code></h3>
-<p>Prefije la línea con <code>#</code> para especificar etiquetas. Separe varias etiquetas con <code>,</code> o <code>、</code>. También puede usar el prefijo japonés <code>。</code>.</p>
-<pre>#diario,clima</pre>
-<p>Si escribe el nombre de una etiqueta que nunca ha usado e intenta guardar, se le pregunta «Es una etiqueta nueva. ¿Desea agregarla?». Es una confirmación para evitar que se acumulen etiquetas parecidas por errores de escritura.</p>
+  <h3 id="tag">Etiqueta: <code>#</code></h3>
+  <p>Escriba «#» al principio de la línea y, a continuación, el nombre de la etiqueta. Para añadir varias, sepárelas con «,» o «、». También se puede usar el «。» de la entrada japonesa.</p>
+  <pre>#diario,clima</pre>
+  <p>La etiqueta se añade al registro de justo arriba. Si la escribe antes de un registro, se añade al registro de justo debajo (solo en los gastos se escribe después de la línea del importe). Si escribe una etiqueta que nunca ha usado, al guardar se pregunta «Es una etiqueta nueva. ¿Desea agregarla?». Es una confirmación para evitar que, por un error al teclear, se acumulen etiquetas muy parecidas.</p>
 
-<h3>3. Bloque de texto: <code>--</code></h3>
-<p>Comience y termine con <code>--</code>. Todo el contenido intermedio se preserva tal cual.</p>
-<pre>--
-Este es un
-bloque de texto
-multilinea
+  <h3 id="text">Texto: <code>--</code></h3>
+  <p>Las líneas entre dos líneas que solo contengan «--» se convierten en un texto adjunto al registro de justo arriba. No entran en el cuerpo de la nota: se añaden debajo del registro como un texto aparte.</p>
+  <pre>Notas de la reunión
+--
+Preparar el material para la semana que viene
 --</pre>
+  <p>Las líneas de en medio se conservan tal cual como texto, aunque empiecen por «#» o «?».</p>
 
-<h3>4. Separador: <code>,</code></h3>
-<p>Divide en un nuevo registro. Todo lo que sigue pertenece a un nuevo registro.</p>
-<pre>Primera nota
+  <h3 id="split">Separador: <code>,</code></h3>
+  <p>Lo que hay de aquí hacia abajo pasa a ser el siguiente registro.</p>
+  <pre>Primera nota
 ,
-Segunda nota</pre>
+Siguiente nota</pre>
 
-<h3>5. Separador (+1 segundo): <code>,,</code></h3>
-<p>Igual que el separador pero incrementa la marca de tiempo en 1 segundo.</p>
-<pre>Primera nota
+  <h3 id="split-next-second">Separador (1 segundo después): <code>,,</code></h3>
+  <p>Igual que el separador, pero la hora de los registros de aquí hacia abajo es 1 segundo más tarde. El rótulo de línea es «======».</p>
+  <pre>Primera nota
 ,,
-Nota un segundo después</pre>
+Nota 1 segundo después</pre>
 
-<h3>6. Hora relacionada: <code>?</code></h3>
-<p>Establece una hora relacionada. Formato: <code>?YYYY-MM-DD</code>, <code>?YYYY-MM-DD HH:MM</code> o <code>?YYYY-MM-DD HH:MM:SS</code></p>
-<pre>?2025-03-15 14:30</pre>
+  <h3 id="related-time">Fecha/hora: <code>?</code></h3>
+  <p>Si escribe una fecha y hora después de «?», esa será la fecha y hora del registro. Si no la escribe, se usa la hora en que se guardó. Puede escribirla antes o después del registro. En un gasto (/expense), es la fecha y hora de toda la compra.</p>
+  <pre>?2025-03-15 14:30</pre>
+  <p>Los formatos de fecha y hora que se pueden usar son los siguientes. Las líneas de fecha y hora de las entradas de tiempo y de las tareas, y las fechas de la repetición, se escriben con los mismos formatos.</p>
+  <table>
+    <tr><th>Forma de escribirlo</th><th>Ejemplo</th><th>Fecha y hora resultante</th></tr>
+    <tr><td>Fecha completa y hora</td><td><code>2025-03-15 14:30</code> / <code>2025/03/15 14:30</code> / <code>2025-03-15 14:30:00</code></td><td>Tal como se escribe</td></tr>
+    <tr><td>Solo la fecha completa</td><td><code>2025-03-15</code> / <code>2025/03/15</code></td><td>Las 0:00 de ese día</td></tr>
+    <tr><td>Mes, día y hora</td><td><code>03/15 14:30</code> / <code>3/15 14:30</code></td><td>Esa fecha y hora de este año</td></tr>
+    <tr><td>Solo la hora</td><td><code>14:30</code> / <code>14:30:00</code></td><td>Esa hora de hoy</td></tr>
+  </table>
+  <p>Si empieza por el año, escriba el mes y el día con 2 cifras (marzo es <code>03</code>). Entre la fecha y la hora va un espacio ASCII (también vale una <code>T</code> ASCII). Solo el mes y el día (<code>3/15</code>) no se puede leer.</p>
 
-<div class="tip">
-  <strong>Nota:</strong> <code>#</code> al inicio de una línea se interpreta como prefijo de etiqueta, y <code>?</code> como fecha/hora. Para incluir estos caracteres como texto literal, envuélvalos en un bloque de texto (<code>--</code>).
-</div>
-
-<h3>7. Registro numérico: <code>/num</code></h3>
-<p>Siguiente línea: titulo, luego siguiente línea: valor numérico.</p>
-<pre>/num
-Peso
-65.5</pre>
-
-<h3>8. Tarea: <code>/mi</code></h3>
-<p>Líneas siguientes: titulo, nombre del tablero, hora estimada de inicio, hora estimada de fin, fecha límite (todo opcional excepto el titulo).</p>
-<p>Igual que en los gastos, las líneas de etiqueta que empiezan por <code>#</code> y los bloques de texto <code>--</code> pueden escribirse en medio. Esas líneas no consumen la posición de un campo.</p>
-<pre>/mi
-Escribir informe
-Trabajo
-2025-03-20</pre>
-
-<h3>9. Estado de ánimo: <code>/mood</code></h3>
-<p>Siguiente línea: valor de ánimo (entero 0-10).</p>
-<pre>/mood
-7</pre>
-
-<h3>10. Gasto: <code>/expense</code></h3>
-<p>Siguiente línea: nombre de la tienda, luego pares de (nombre del articulo, importe) repetidos.</p>
-<pre>/expense
-Tienda de conveniencia
-Sandwich
-150
-Bebida
-120</pre>
-<p>Una línea de etiqueta <code>#</code> o un bloque de texto <code>--</code> escrito después de una línea de importe se aplica <strong>solo a ese pago</strong>, de modo que cada pago puede tener los suyos.</p>
-<pre>/expense
-Tienda de conveniencia
-Sandwich
-150
-#comida
---
-Para el desayuno
---
-Bebida
-120
-#bebida</pre>
-<p>La fecha y hora de <code>?</code> se aplica a toda la compra, no a un pago concreto.</p>
-<div class="tip">
-  <strong>Nota:</strong> Escriba las etiquetas y los textos después de la línea de importe. Si se escriben antes de <code>/expense</code> o justo después del nombre de la tienda, no hay ningún pago al que asociarlos y la línea se trata como no válida.
-</div>
-
-<h3>11. Registro de tiempo (completo): <code>/timeis</code></h3>
-<p>Líneas siguientes: titulo, hora de inicio, hora de fin.</p>
-<pre>/timeis
-Reunion
-2025-03-15 10:00
-2025-03-15 11:30</pre>
-
-<h3>12. Inicio de registro de tiempo: <code>/start</code></h3>
-<p>Siguiente l&iacute;nea: t&iacute;tulo. La hora de inicio es la hora actual (o la hora especificada previamente con el prefijo <code>?</code> de hora relacionada).</p>
-<pre>/start
-Inicio de trabajo</pre>
-<p>Para iniciar a una hora espec&iacute;fica, especifique la hora relacionada de antemano.</p>
-<pre>?2025-03-15 09:00
-/start
-Inicio de trabajo</pre>
-
-<h3>13. Fin de registro de tiempo: <code>/end</code></h3>
-<p>Siguiente línea: titulo. Busca un registro de tiempo iniciado coincidente y lo finaliza. Si hay varios registros de tiempo con el mismo título en curso, solo se finaliza el que empezó más recientemente (los registros eliminados no se tienen en cuenta).</p>
-<pre>/end
-Inicio de trabajo</pre>
-
-<h3>14. Fin de registro de tiempo (si existe): <code>/end?</code></h3>
-<p>Igual que Fin de registro de tiempo pero no produce error si no existe un registro coincidente.</p>
-<pre>/end?
-Inicio de trabajo</pre>
-
-<h3>15. Finalizar registro por etiqueta: <code>/endt</code></h3>
-<p>Siguiente línea: nombre de la etiqueta. Busca y finaliza un registro de tiempo por su etiqueta. Si hay varios registros de tiempo con esa etiqueta en curso, solo se finaliza el que empezó más recientemente (los registros eliminados no se tienen en cuenta).</p>
-<pre>/endt
-trabajo</pre>
-
-<h3>16. Finalizar registro por etiqueta (si existe): <code>/endt?</code></h3>
-<p>Igual que Finalizar registro por etiqueta pero no produce error si no existe un registro coincidente.</p>
-<pre>/endt?
-trabajo</pre>
-
-<h3>17. Marcador: <code>/url</code></h3>
-<p>Siguiente línea: URL, luego siguiente línea: titulo.</p>
-<pre>/url
-https://example.com
-Sitio favorito</pre>
-
-<h3>18. Tarea de repost: <code>~~</code></h3>
-<p>Comienza con <code>~~</code> y termina con <code>~~</code>. Convierte el registro escrito justo encima en una tarea sin reescribir su contenido. No hay linea de titulo: el registro original se muestra tal cual. Dentro del bloque se escriben el nombre del tablero, la fecha de inicio prevista, la fecha de fin prevista y la fecha limite, en ese orden (todos opcionales). Escribir <code>?</code> delante de una fecha produce un error. Una linea que empieza por <code>#</code> se convierte en una etiqueta de la propia tarea, y puede escribirse antes o despues del nombre del tablero.</p>
-<pre>Nota sobre un articulo para leer mas tarde
-~~
-#trabajo
-Compras
-2025-03-20
-
-2025-03-22
-~~</pre>
-
-<h3>19. Repeticion: <code>??</code></h3>
-<p>Comienza con <code>??</code> y termina con <code>??</code>. Crea de nuevo, en otras fechas, el registro escrito justo encima. Dentro del bloque se escriben estas cuatro lineas en orden. Las lineas 3 y 4 se pueden omitir cerrando antes con <code>??</code>.</p>
-<table>
-  <tr><th>Linea</th><th>Significado</th><th>Como se escribe</th></tr>
-  <tr><td>1</td><td>Que dias (obligatorio)</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
-  <tr><td>2</td><td>Cuantas veces, o la fecha final (obligatorio)</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
-  <tr><td>3</td><td>Anadir aunque ya exista el mismo registro (opcional, por defecto <code>no</code>)</td><td><code>no</code> / <code>yes</code></td></tr>
-  <tr><td>4</td><td>Desde cuando empezar (opcional, por defecto ahora)</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
-</table>
-<pre>/mi
+  <h3 id="repeat">Repetición: <code>??</code></h3>
+  <p>Empiece con una línea que solo contenga «??» y cierre con otra línea que solo contenga «??». Crea varias copias del registro escrito justo arriba, cambiando la fecha. Dentro, escriba en orden las 4 líneas siguientes. Puede omitir las líneas 3 y 4 y cerrar antes con «??».</p>
+  <table>
+    <tr><th>Línea</th><th>Contenido</th><th>Forma de escribirlo</th></tr>
+    <tr><td>1</td><td>Días en que se repite (obligatorio)</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
+    <tr><td>2</td><td>Número de veces o último día (obligatorio)</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
+    <tr><td>3</td><td>Si se crea también cuando ya existe el mismo registro (opcional; por defecto no se crea)</td><td><code>no</code> / <code>yes</code> (también <code>いいえ</code> / <code>はい</code>)</td></tr>
+    <tr><td>4</td><td>Desde cuándo empieza (opcional; por defecto, ahora)</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
+  </table>
+  <pre>/mi
 Informe semanal
 Trabajo
 18:00
@@ -187,51 +126,167 @@ Trabajo
 fri
 3
 ??</pre>
-<p>Este ejemplo crea tres tareas "Informe semanal" a las 18:00 los tres viernes siguientes. Todas las fechas y horas del registro se desplazan el mismo numero de dias, por lo que se conservan los intervalos entre inicio, fin y fecha limite. No se puede usar en una tarea sin ninguna fecha, porque no habria donde poner las fechas repetidas.</p>
-<p>Como la linea 3 vale <code>no</code> por defecto, <strong>volver a guardar el mismo texto no crea duplicados.</strong> Si el guardado falla, no se crea nada, así que basta con guardar el mismo texto otra vez.</p>
-<div class="tip">
-  <strong>Nota:</strong> Las fechas que no existen se omiten (<code>monthly 31</code> omite febrero, <code>5th fri</code> omite los meses sin quinto viernes). No se puede usar con el inicio de marca de tiempo (<code>/start</code>) ni con el fin (<code>/end</code>, <code>/end?</code>, <code>/endt</code>, <code>/endt?</code>). Como maximo se pueden crear 1000 registros en un guardado.
-</div>
+  <p>Este ejemplo crea 3 tareas «Informe semanal», cada viernes a las 18:00 a partir del próximo viernes. Todas las fechas y horas del registro se desplazan el mismo número de días, así que se mantienen los intervalos entre inicio, fin y fecha límite. No se puede usar con una tarea que no tenga ninguna fecha u hora (porque no hay ninguna fecha que desplazar).</p>
+  <p>Si no escribe la línea 3, no se crea en los días en que ya existe el mismo registro. Por eso, <strong>aunque vuelva a guardar el mismo contenido, no se duplica.</strong> Si falla el guardado, no se crea ninguno, así que vuelva a guardar el mismo contenido.</p>
+  <div class="tip">
+    <strong>Atención:</strong> los días que no existen se saltan (<code>monthly 31</code> se salta febrero y <code>5th fri</code> se salta los meses sin quinto viernes). No se puede usar para iniciar (/start) ni para terminar (/end, /end?, /endt, /endt?) entradas de tiempo. En un solo guardado se pueden crear hasta 1000 registros.
+  </div>
 
-<h3>20. Guardar: <code>!</code></h3>
-<p>Termina el documento y ejecuta el proceso de guardado.</p>
-<p>La propia línea <code>!</code> no cuenta como línea de valor. Por ejemplo, si en la línea siguiente a <code>/timeis</code> escribe solo <code>!</code>, aparece el error «sin contenido» porque falta el título y no se guarda nada. Escriba el texto, el número o el título en la línea siguiente a la del tipo y después añada <code>!</code>.</p>
-<p>Un registro sin contenido (una nota sin texto, una tarea sin título, un gasto con solo el nombre de la tienda, un registro numérico sin valor), una etiqueta o una hora relacionada sin nada a lo que adjuntarse y una fecha prevista ilegible se muestran como errores por línea antes de guardar (la línea se vuelve rosa). Si una sola línea tiene un error, ese guardado no escribe nada.</p>
-<pre>!</pre>
+  <h3 id="kc">Registro numérico: <code>/num</code></h3>
+  <p>Escriba el título en la línea siguiente y el valor numérico en la que sigue. También se pueden escribir decimales.</p>
+  <pre>/num
+Peso
+65.5</pre>
 
-<h2>Ejemplo completo</h2>
+  <h3 id="mi">Tarea: <code>/mi</code></h3>
+  <p>A partir de la línea siguiente, escriba en orden, una por línea, el título, el nombre del tablero, el inicio, el fin y la fecha límite. Aparte del título, puede dejarlos sin escribir. Los campos que no use se dejan como líneas vacías (el rótulo de línea muestra «Sin inicio», «Sin fecha límite», etc.).</p>
+  <pre>/mi
+Escribir el informe
+Trabajo
 
-<p>A continuacion se muestra un documento completo de sintaxis del bloc de notas que combina varios tipos de sentencias.</p>
 
-<pre>Diario de hoy
+2025-03-20</pre>
+  <p>Este ejemplo crea en el tablero «Trabajo» la tarea «Escribir el informe» con fecha límite 2025-03-20 (el inicio y el fin son líneas vacías).</p>
+  <ul>
+    <li>Si no escribe el nombre del tablero, la tarea va al tablero de «Nombre de tablero de tareas por defecto» de los ajustes (al principio, «Inbox»).</li>
+    <li>Si escribe el nombre de un tablero que aún no existe, al guardar se pregunta «Este es un tablero nuevo. ¿Desea añadirlo?».</li>
+    <li>El inicio, el fin y la fecha límite se escriben con los formatos de «Los formatos de fecha y hora que se pueden usar» de más arriba. No se puede escribir «?» al principio de la línea («No se puede usar ？ en una línea de fecha y hora prevista»).</li>
+    <li>Las líneas de etiqueta (#), texto (--) y repetición (??) no cuentan como campos, así que puede escribirlas en medio.</li>
+    <li>Las líneas «,» o de símbolo se leen como valor de un campo. Si después de una tarea va a escribir otro registro, escriba hasta la línea de la fecha límite (con líneas vacías en los campos que no use) y luego escriba «,». Si la tarea es lo último que escribe, no hace falta rellenarlos.</li>
+  </ul>
+
+  <h3 id="mood">Estado de ánimo: <code>/mood</code></h3>
+  <p>En la línea siguiente, escriba el valor de ánimo como un número entero de 0 a 10. Respecto a las estrellas que se ponen con «+» → «Estado de ánimo» en la pantalla, una estrella equivale a 2 y media estrella a 1 (5 estrellas son 10; vea <a href="records.html#mood">Cómo añadir registros</a>).</p>
+  <pre>/mood
+7</pre>
+
+  <h3 id="expense">Gasto: <code>/expense</code></h3>
+  <p>Escriba el nombre de la tienda en la línea siguiente y, después, pares de líneas de artículo e importe. Cada par es un gasto. El dinero gastado se escribe en negativo (por ejemplo, <code>-150</code>). Si lo escribe en positivo, se convierte en un ingreso y el rótulo de línea muestra «Ingreso» (en la lista, el título de un ingreso lleva ↑ delante y el del dinero gastado, ↓).</p>
+  <pre>/expense
+Tienda de conveniencia
+Bocadillo
+-150
+Té
+-120</pre>
+  <p>Si escribe una etiqueta «#» o un texto «--» después de la línea del importe, se añade <strong>solo a ese pago</strong>. Así puede añadirlos a cada pago por separado.</p>
+  <pre>/expense
+Tienda de conveniencia
+Bocadillo
+-150
+#comida
+--
+Para el desayuno
+--
+Té
+-120
+#bebidas</pre>
+  <p>La fecha y hora «?» no se añade a cada pago, sino a toda la compra.</p>
+  <div class="tip">
+    <strong>Atención:</strong> las etiquetas y los textos se escriben después de la línea del importe. Si los escribe antes de «/expense» o justo debajo del nombre de la tienda, no se sabe a qué pago añadirlos y aparece «Escriba las etiquetas y los textos de un gasto después de su línea de importe». Si hay un artículo sin su línea de importe, aparece «La cantidad de títulos y montos no coincide».
+  </div>
+
+  <h3 id="timeis">Entrada de tiempo (ya terminada): <code>/timeis</code></h3>
+  <p>A partir de la línea siguiente, escriba el título, la fecha/hora de inicio y la fecha/hora de fin, una por línea. Se usa para añadir después algo que ya terminó.</p>
+  <pre>/timeis
+Reunión
+2025-03-15 10:00
+2025-03-15 11:30</pre>
+
+  <h3 id="start">Iniciar una entrada de tiempo: <code>/start</code></h3>
+  <p>Escriba el título en la línea siguiente. La hora de inicio es la hora en que se guardó (si escribió una fecha y hora con «?», esa hora). Hasta que la termine, aparece en la <a href="playing.html">pantalla En curso</a>.</p>
+  <pre>/start
+Lectura</pre>
+  <p>Si quiere que empiece a una hora concreta, escriba antes la fecha y hora.</p>
+  <pre>?2025-03-15 09:00
+/start
+Lectura</pre>
+
+  <h3 id="end">Terminar una entrada de tiempo: <code>/end</code></h3>
+  <p>En la línea siguiente, escriba el título de la entrada de tiempo que quiere terminar. Termina la entrada de tiempo en curso cuyo título coincida exactamente. Si hay varias, solo termina la que se inició más recientemente. La hora de fin es la hora en que se guardó (si escribió una fecha y hora con «?», esa hora).</p>
+  <pre>/end
+Lectura</pre>
+  <p>Si no se encuentra la entrada de tiempo que hay que terminar, aparece «No se encontró la entrada de tiempo objetivo a finalizar» y no se guarda nada. Si ha definido las condiciones de búsqueda de «En curso» en los ajustes, solo se tienen en cuenta las entradas de tiempo que cumplan esas condiciones.</p>
+
+  <h3 id="end-if-exist">Terminar una entrada de tiempo (si no existe, no hace nada): <code>/end?</code></h3>
+  <p>Igual que «/end», pero no da error aunque no se encuentre la entrada de tiempo que hay que terminar.</p>
+  <pre>/end?
+Lectura</pre>
+
+  <h3 id="end-by-tag">Terminar una entrada de tiempo por etiqueta: <code>/endt</code></h3>
+  <p>Escriba el nombre de la etiqueta en la línea siguiente. Termina la entrada de tiempo en curso que tenga esa etiqueta. Si hay varias, solo termina la que se inició más recientemente.</p>
+  <pre>/endt
+Trabajo</pre>
+
+  <h3 id="end-by-tag-if-exist">Terminar una entrada de tiempo por etiqueta (si no existe, no hace nada): <code>/endt?</code></h3>
+  <p>Igual que «/endt», pero no da error aunque no se encuentre la entrada de tiempo que hay que terminar.</p>
+  <pre>/endt?
+Trabajo</pre>
+
+  <h3 id="url">Marcador: <code>/url</code></h3>
+  <p>Escriba la URL en la línea siguiente y el título en la que sigue. Puede no escribir el título.</p>
+  <pre>/url
+https://example.com
+Sitio favorito</pre>
+
+  <h3 id="to-task">Convertir en tarea: <code>~~</code></h3>
+  <p>Empiece con una línea que solo contenga «~~» y cierre con otra línea que solo contenga «~~». Convierte en tarea, tal cual y sin reescribirlo, el registro escrito justo arriba. No hay línea de título (se muestra el registro original tal cual). Dentro, escriba en orden el nombre del tablero, el inicio, el fin y la fecha límite (todos se pueden omitir). Si escribe «?» al principio de una línea de fecha y hora, se produce un error. Las líneas que empiezan por «#» se convierten en etiquetas de la tarea, y pueden ir antes o después del nombre del tablero.</p>
+  <pre>Nota de un artículo para leer después
+~~
+#trabajo
+compras
+2025-03-20
+
+2025-03-22
+~~</pre>
+
+  <h3 id="save">Guardar: <code>!</code></h3>
+  <p>Escribir una línea que solo contenga «!» y pulsar Intro equivale a pulsar «Guardar». También vale el «！» de la entrada japonesa. Lo que escriba debajo de la línea «!» no se guarda.</p>
+  <p>La línea «!» no cuenta como línea de valor. Por ejemplo, si en la línea siguiente al símbolo de una entrada de tiempo ya terminada escribe solo «!», no hay título, así que aparece «Se omitió la entrada de tiempo sin contenido» y no se guarda nada. Después de una línea de símbolo, escriba el título o el número y luego «!».</p>
+  <pre>!</pre>
+
+  <h2 id="example">Ejemplo combinado</h2>
+  <pre>Diario de hoy
 #diario,clima
 ?2025-03-15
-,
-/mi
-Ir de compras
-Personal
 ,
 /expense
 Supermercado
 Manzanas
-200
+-200
 Leche
-180
+-180
+,
+/mood
+8
 ,
 /start
 Lectura
 ,
-/mood
-8
+/mi
+Ir de compras
+Personal
 !</pre>
-
-<div class="tip">
-  <strong>Consejo:</strong> Use <code>,</code> para separar varios registros dentro de un mismo documento. Agregar <code>!</code> al final activa el guardado automático.
-</div>
-
-  <h2>Documentacion relacionada</h2>
   <ul>
-    <li><a href="kftl.html">Pantalla de bloc de notas</a></li>
-    <li><a href="mkfl.html">Bloc de notas de tiempo</a></li>
-    <li><a href="kftl-template-struct.html">Estructura de plantilla</a></li>
+    <li>Líneas 1 a 3: una nota con las etiquetas «diario» y «clima», con fecha 2025-03-15.</li>
+    <li>Desde «/expense»: 2 gastos en el supermercado, 200 en manzanas y 180 en leche.</li>
+    <li>Desde «/mood»: un registro de estado de ánimo 8.</li>
+    <li>Desde «/start»: inicia la entrada de tiempo «Lectura».</li>
+    <li>Desde «/mi»: la tarea «Ir de compras» del tablero «Personal». Como las tareas tienen un número fijo de líneas de campos, se pone al final.</li>
+    <li>Al pulsar Intro después del «!» final, se guarda todo junto.</li>
+  </ul>
+
+  <h2>Si algo no funciona</h2>
+  <ul>
+    <li>«Deja el marcador solo en su línea y escribe el valor en la siguiente»: ha escrito el símbolo y el valor en la misma línea. Escriba el valor en la línea siguiente.</li>
+    <li>«Por favor, borre la entrada en la línea deshabilitada»: ha escrito una nota en la línea siguiente al final de un registro. Inserte una línea «,» entre ellos.</li>
+    <li>«Error al interpretar la fecha/hora»: el formato de la fecha y hora no es correcto. Escríbala con los formatos de «Los formatos de fecha y hora que se pueden usar» de más arriba. También aparece si escribe «,» sin haber completado los campos de una tarea o de una entrada de tiempo.</li>
+    <li>«No hay ningún registro al que adjuntar la etiqueta, el texto o la hora relacionada»: solo ha escrito etiquetas, textos o fechas y horas, y no hay ningún registro al que añadirlos.</li>
+  </ul>
+  <p>Los demás mensajes, y qué ocurre cuando no se puede guardar, están en «Si algo no funciona» de la <a href="kftl.html">Pantalla del bloc de notas</a>.</p>
+
+  <h2>Páginas relacionadas</h2>
+  <ul>
+    <li><a href="kftl.html">Pantalla del bloc de notas</a></li>
+    <li><a href="mkfl.html">Pantalla del bloc de notas de tiempo</a></li>
+    <li><a href="kftl-template-struct.html">Estructura de plantillas</a>: guardar como plantilla lo que escribe a menudo</li>
   </ul>

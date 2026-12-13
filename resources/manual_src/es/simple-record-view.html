@@ -1,85 +1,127 @@
 <!-- title: Vista de registros - Ayuda -->
   <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Vista de registros</span></nav>
   <h1>Vista de registros</h1>
-  <p>La pantalla más sencilla: tus registros en una sola columna, del más reciente al más antiguo. Las cuentas nuevas empiezan en esta pantalla. Muestra todos los registros, sin limitar el periodo.</p>
+  <p>Es la pantalla para hacer los registros del día a día y repasarlos del más nuevo al más antiguo. Las cuentas recién creadas empiezan en esta pantalla.</p>
+  <p>Las notas, los estados de ánimo, los gastos, las tareas, etc. se añaden desde el «+» de abajo a la derecha, se repasan en la lista y, con la barra lateral de la izquierda, se filtran para ver solo los registros que busca. No se divide por períodos: todos los registros se muestran en una sola columna.</p>
 
-  <h2>Botones de barra</h2>
+  <figure>
+    <img src="images/simple-record-view-overview.png" alt="Pantalla de la Vista de registros. A la izquierda la barra lateral, en el centro la lista de registros y abajo a la derecha el botón +">
+    <figcaption>Vista de registros (con la barra lateral abierta). Los números corresponden a la tabla «Elementos de la pantalla» de más abajo.</figcaption>
+  </figure>
+
+  <h2>En estos casos</h2>
+
+  <h3>Quiero hacer un registro</h3>
+  <ol>
+    <li>Pulse «+» <span class="mark">8</span> abajo a la derecha.</li>
+    <li>En el menú que aparece, elija el tipo de registro que quiera hacer (Bloc de notas, Registros numéricos, Marcadores, Registro de tiempo, Tareas, Gastos, Estado de ánimo, Subir, etc.).</li>
+    <li>Introduzca el contenido y pulse «Guardar». El registro aparece enseguida en la lista.</li>
+  </ol>
+  <ul>
+    <li>En los <strong>gastos</strong>, introduzca <strong>el dinero gastado en negativo</strong> (por ejemplo: <code>-500</code>). Los importes positivos son dinero recibido.</li>
+    <li>Los elementos del menú y cómo introducir cada tipo de registro se explican en <a href="records.html#add">Cómo añadir registros</a>.</li>
+  </ul>
+
+  <h3>Quiero registrar mi estado de ánimo</h3>
+  <p>Si elige «Estado de ánimo» en «+», se abre una pantalla con cinco estrellas. Pulse las estrellas para registrar cómo se siente y pulse «Guardar». Si pulsa la mitad izquierda de una estrella, esa estrella se marca solo a medias.</p>
+  <figure>
+    <img src="images/simple-record-view-mood.png" alt="Pantalla para añadir un estado de ánimo, con tres estrellas y media marcadas">
+    <figcaption>Tres estrellas y media, tras pulsar la mitad izquierda de la cuarta estrella.</figcaption>
+  </figure>
+
+  <h3>Quiero buscar un registro anterior</h3>
+  <ol>
+    <li>Con «&#9776;» <span class="mark">1</span>, arriba a la izquierda, abra la barra lateral <span class="mark">5</span>.</li>
+    <li>De «Palabra clave», «Tipos de registro» y «Etiqueta», marque los encabezados que quiera usar.
+      <ul>
+        <li>Palabra clave: escriba palabras en el campo y pulse la tecla Enter. Si las separa con espacios, solo aparecen los registros que contienen todas las palabras. Los registros que contienen una palabra precedida de «-» dejan de aparecer.</li>
+        <li>Tipos de registro: marque los tipos que quiera ver (Nota, Entrada de tiempo, Tarea, etc.).</li>
+        <li>Etiqueta: marque las etiquetas que quiera ver. Aparecen los registros que tienen alguna de las etiquetas marcadas.</li>
+      </ul>
+    </li>
+    <li>Pulse «Buscar» abajo en la barra lateral.</li>
+  </ol>
+  <p>Para deshacerlo, pulse «Limpiar» junto al encabezado (solo ese elemento) o «Limpiar» abajo en la barra lateral (todo).</p>
+
+  <h3>Quiero ver los registros de un día</h3>
+  <p>Si pulsa «Calendario» <span class="mark">2</span> arriba, se abre un calendario a la derecha de la lista (en el smartphone se abre justo a la derecha de la lista, así que deslice hacia el lado para verlo). Al pulsar una fecha o un registro, la lista avanza hasta ahí. Con el selector de encima del calendario también puede mostrar el número de registros de cada día.</p>
+
+  <h3>Quiero corregir un registro o ponerle una etiqueta</h3>
+  <p>Si hace clic derecho en un registro (en el smartphone, una pulsación larga), se abre un menú con las acciones sobre ese registro.</p>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-context-menu.png" alt="Menú que aparece al hacer clic derecho en un registro. Contiene Agregar etiqueta, Agregar texto, Repost, Convertir en tarea, Agregar notificación, Editar, Historial, Copiar contenido, Copiar ID, Abrir carpeta, Abrir archivo y Eliminar">
+    <figcaption>Menú que aparece al hacer clic derecho en un registro (los elementos varían un poco según el tipo de registro).</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ul class="terms">
+    <li><strong>Agregar etiqueta</strong> — pone una etiqueta al registro. Después podrá buscarlo por la etiqueta en la barra lateral.</li>
+    <li><strong>Agregar texto</strong> — añade un texto complementario al registro.</li>
+    <li><strong>Editar</strong> — corrige el contenido o la fecha y hora del registro.</li>
+    <li><strong>Eliminar</strong> — borra el registro. También se borran las etiquetas, los textos y las notificaciones que tenga.</li>
+  </ul>
+  <p>Los demás elementos (Repost, Convertir en tarea, Agregar notificación, Historial, etc.) y cómo corregir o borrar las etiquetas y textos que ya tiene un registro se explican en <a href="records.html#menu">Cómo añadir registros</a>.</p>
+  </div>
+  </div>
+
+  <h3>Quiero ver un registro en grande</h3>
+  <p>En la lista, las notas largas se cortan. Si hace doble clic en un registro, se abre una ventana que lo muestra completo, donde también puede ver sus etiquetas, textos y notificaciones.</p>
+
+  <h3>Quiero usar también otras pantallas</h3>
+  <p>Esta pantalla no tiene un menú para ir a otras pantallas. Si abre «Configuración» <span class="mark">4</span> arriba y pulsa «Cambiar a la vista detallada», pasa a la <a href="rykv.html">Vista del registro de vida</a>, desde donde puede ir a pantallas como Tareas, la Vista de agregación o el Bloc de notas. La próxima vez que inicie sesión también empezará en la Vista del registro de vida.</p>
+  <p>Para volver a la Vista de registros, en la pantalla de configuración de la Vista del registro de vida u otra, ponga «Visualización» en «Vista simple» y pulse «Aplicar».</p>
+
+  <h2>Elementos de la pantalla</h2>
   <table>
     <tr>
-      <th>Botón</th>
-      <th>Descripción</th>
+      <th>N.º</th>
+      <th>Nombre</th>
+      <th>Qué hace / cómo se usa</th>
     </tr>
     <tr>
-      <td>&#9776; Barra lateral</td>
-      <td>Abre o cierra la barra lateral para filtrar por palabras clave, tipos de registro y etiquetas.</td>
+      <td><span class="mark">1</span></td>
+      <td>&#9776; (barra lateral)</td>
+      <td>Abre o cierra la barra lateral <span class="mark">5</span>.</td>
     </tr>
     <tr>
-      <td>&#128197; Calendario</td>
-      <td>Abre o cierra el calendario. Se abre en la vista de calendario; el selector superior lo cambia a recuentos. Al pulsar una fecha o un registro, la lista se desplaza hasta él. En un teléfono se abre a la derecha de la lista.</td>
+      <td><span class="mark">2</span></td>
+      <td>Calendario</td>
+      <td>Abre o cierra el calendario a la derecha de la lista.</td>
     </tr>
     <tr>
-      <td>&#10068; Ayuda</td>
-      <td>Muestra la ayuda de la pantalla actual.</td>
+      <td><span class="mark">3</span></td>
+      <td>? (Ayuda)</td>
+      <td>Abre esta página.</td>
     </tr>
     <tr>
-      <td>⚙ Configuración</td>
-      <td>Abre la configuración de esta pantalla (ver «Configuración» más abajo).</td>
+      <td><span class="mark">4</span></td>
+      <td>Configuración</td>
+      <td>Abre la configuración de esta pantalla («Configuración», más abajo).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>Barra lateral</td>
+      <td>Filtra los registros que se muestran en la lista por palabra clave, tipo de registro y etiqueta. Solo se aplican los elementos cuyo encabezado está marcado. Al principio no hay ningún encabezado marcado, así que se muestran todos los registros.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Registros</td>
+      <td>Se ordenan del más nuevo al más antiguo. Con el clic derecho (pulsación larga) se abre el menú de acciones, y con doble clic se muestra el registro completo.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">7</span></td>
+      <td>Número de registros · recargar</td>
+      <td>El número de registros que se muestran ahora en la lista. Si pulsa la flecha circular de la derecha, la lista se vuelve a cargar con las mismas condiciones.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">8</span></td>
+      <td>+</td>
+      <td>Abre el menú para hacer registros. Si lo mantiene pulsado, se abre directamente el Bloc de notas.</td>
     </tr>
   </table>
 
-  <h2>Barra lateral (filtrado)</h2>
-  <p>Las palabras clave, los tipos de registro y las etiquetas solo filtran cuando su encabezado está marcado. Al principio no hay ninguno marcado, así que se listan todos los registros.</p>
-  <table>
-    <tr>
-      <th>Elemento</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Palabra clave</td>
-      <td>Al marcar el encabezado aparece el campo de entrada. Filtra al pulsar Intro o al salir del campo. Las palabras separadas por espacios deben aparecer todas. Se excluyen los registros que contienen una palabra que empieza por «-».</td>
-    </tr>
-    <tr>
-      <td>Tipos de registro</td>
-      <td>Muestra solo los registros de los tipos marcados (notas, marcas de tiempo, tareas, etc.). Empieza con las marcas iniciales de la configuración. Al pulsar el nombre de un tipo, se selecciona solo ese tipo.</td>
-    </tr>
-    <tr>
-      <td>Etiqueta</td>
-      <td>Muestra solo los registros que tienen alguna de las etiquetas marcadas. Empieza con las marcas iniciales de la estructura de etiquetas. Si no hay ninguna marcada, se muestran todos. Al pulsar el nombre de una etiqueta, se selecciona solo esa etiqueta.</td>
-    </tr>
-    <tr>
-      <td>Limpiar de cada elemento</td>
-      <td>Restablece solo ese elemento (también se desmarca su encabezado).</td>
-    </tr>
-    <tr>
-      <td>Buscar</td>
-      <td>Vuelve a cargar con las condiciones actuales. Una pulsación larga actualiza la caché antes de cargar.</td>
-    </tr>
-    <tr>
-      <td>Limpiar (abajo)</td>
-      <td>Restablece las palabras clave, los tipos de registro y las etiquetas (también se desmarcan todos los encabezados).</td>
-    </tr>
-  </table>
-
-  <h2>Lista de registros</h2>
-  <p>Haz doble clic en un registro para abrir sus detalles. Mantén pulsado (móvil) o haz clic derecho (escritorio) en un registro para abrir el menú de edición y etiquetado. El botón de recarga bajo la lista vuelve a cargar con las condiciones actuales.</p>
-
-  <h2>Botón de acción flotante (+)</h2>
-  <p>Toca el botón «+» abajo a la derecha para abrir el menú de añadir registros. Los registros que añadas aparecen en la lista enseguida.</p>
-
-  <div class="tip">
-    <strong>Pulsación larga:</strong> mantener pulsado el botón «+» abre directamente el bloc de notas.
-  </div>
-
-  <div class="tip">
-    <strong>Atajo:</strong> pulsar Enter en esta pantalla abre el diálogo del bloc de notas.
-  </div>
-
-  <h2>Ir a otras pantallas</h2>
-  <p>Esta pantalla no tiene menú para cambiar de pantalla. Con «Cambiar a la vista detallada» en la configuración se pasa a la Vista del registro de vida, y desde allí a cada pantalla.</p>
-  <p>Para volver a esta pantalla, ponga «Visualización» en «Vista simple» en la configuración de la Vista del registro de vida (u otra pantalla) y aplique.</p>
-
-  <h2>Configuración</h2>
-  <p>La configuración de esta pantalla solo tiene las opciones más usadas. No hay cierre de sesión.</p>
+  <h3>Configuración</h3>
+  <p>La pantalla que se abre con «Configuración» <span class="mark">4</span> arriba solo tiene los elementos más usados.</p>
   <table>
     <tr>
       <th>Elemento</th>
@@ -87,11 +129,11 @@
     </tr>
     <tr>
       <td>Recargar</td>
-      <td>Vuelve a leer las ubicaciones de almacenamiento de los registros.</td>
+      <td>Vuelve a leer los lugares donde se guardan los registros.</td>
     </tr>
     <tr>
       <td>Cambiar a la vista detallada</td>
-      <td>Pasa a la Vista del registro de vida. El siguiente inicio de sesión también empieza allí. Los demás cambios de configuración se guardan a la vez.</td>
+      <td>Pasa a la Vista del registro de vida («Quiero usar también otras pantallas», más arriba). También guarda los demás cambios de configuración.</td>
     </tr>
     <tr>
       <td>Tema oscuro</td>
@@ -99,21 +141,36 @@
     </tr>
     <tr>
       <td>Estructura de etiquetas</td>
-      <td>Edita el orden y la agrupación de las etiquetas de la barra lateral.</td>
+      <td>Cambia el orden y la agrupación de las etiquetas que aparecen en la barra lateral.</td>
     </tr>
     <tr>
       <td>Estructura de tipos de registro</td>
-      <td>Edita el orden, la agrupación y las marcas iniciales de los tipos de registro de la barra lateral.</td>
+      <td>Cambia el orden y la agrupación de los tipos de registro que aparecen en la barra lateral, y qué tipos están marcados desde el principio.</td>
     </tr>
     <tr>
       <td>Estructura de plantillas</td>
-      <td>Edita las plantillas del Bloc de notas.</td>
+      <td>Edita las plantillas que se usan en el Bloc de notas (<a href="kftl-template-struct.html">Estructura de plantillas</a>).</td>
     </tr>
   </table>
 
-  <h2>Documentos relacionados</h2>
+  <h2>Conviene saber</h2>
   <ul>
-    <li><a href="rykv.html">Vista del registro de vida</a></li>
-    <li><a href="application-config.html">Configuración</a></li>
-    <li><a href="kftl.html">Bloc de notas</a></li>
+    <li>Si pulsa la tecla <kbd>Enter</kbd> en esta pantalla, se abre el Bloc de notas.</li>
+    <li>Si pulsa <kbd>Ctrl</kbd>+<kbd>V</kbd> en esta pantalla, se abre la pantalla para guardar como archivo la imagen o el texto que haya copiado (igual que «Guardar portapapeles»).</li>
+    <li>Si pulsa el nombre de un tipo de registro o de una etiqueta en la barra lateral, solo se marca ese.</li>
+  </ul>
+
+  <h2>Si algo no funciona</h2>
+  <h3>El registro que hice no aparece en la lista</h3>
+  <p>Compruebe que no lo ocultan las condiciones de la barra lateral. Si los encabezados «Tipos de registro» o «Etiqueta» están marcados, solo aparecen los registros que cumplen esas condiciones. Si pulsa «Limpiar» abajo en la barra lateral, vuelve al estado en que se muestran todos los registros.</p>
+  <h3>No aparecen los registros hechos en otras aplicaciones o dispositivos</h3>
+  <p>Mantenga pulsado «Buscar» abajo en la barra lateral. La lista se vuelve a mostrar después de releer los lugares donde se guardan los registros.</p>
+
+  <h2>Páginas relacionadas</h2>
+  <ul>
+    <li><a href="tutorial.html">Tutorial</a></li>
+    <li><a href="records.html">Cómo añadir registros</a></li>
+    <li><a href="kftl.html">Pantalla del Bloc de notas</a></li>
+    <li><a href="rykv.html">Pantalla Vista del registro de vida</a></li>
+    <li><a href="application-config.html">Pantalla de configuración</a></li>
   </ul>

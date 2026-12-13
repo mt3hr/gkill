@@ -1,62 +1,114 @@
 <!-- title: Écran de connexion - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Écran de connexion</span></nav>
   <h1>Écran de connexion</h1>
-  <p>Écran d'authentification pour se connecter à gkill. Saisissez votre identifiant et votre mot de passe pour accéder à l'application.</p>
+  <p>Cet écran permet d'entrer dans gkill. Saisissez votre identifiant utilisateur et votre mot de passe pour vous connecter. Il sert aussi pour entrer avec le compte administrateur (<code>admin</code>).</p>
+  <p>Le « ? » de l'écran « Paramètres du mot de passe », ouvert par un lien reçu de l'administrateur, ouvre aussi cette page (voir « J'ai reçu un lien pour redéfinir mon mot de passe » ci-dessous).</p>
+
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux me connecter</h3>
+  <ol>
+    <li>Saisissez le nom de votre compte dans « Identifiant utilisateur ».</li>
+    <li>Saisissez votre mot de passe dans « Mot de passe ».</li>
+    <li>Appuyez sur « Connexion » (la touche <kbd>Entrée</kbd> dans le champ du mot de passe a le même effet).</li>
+  </ol>
+  <p>Après la connexion, l'écran choisi dans « Vue par défaut au démarrage » des paramètres s'ouvre. Pour un compte nouvellement créé, c'est la Vue des enregistrements. La connexion reste valable 30 jours : pendant ce temps, inutile de vous reconnecter quand vous rouvrez gkill.</p>
+
+  <h3>Je veux entrer sans mot de passe</h3>
+  <p>Un compte pour lequel « Sans mot de passe sur ce PC » est coché peut entrer en laissant vide le champ « Mot de passe » et en appuyant sur « Connexion », à condition d'utiliser un navigateur du même ordinateur que celui qui fait tourner gkill. Cette case se coche à la création du premier compte (<a href="getting-started.html">Premiers pas</a>) ou par l'administrateur dans la gestion des comptes.</p>
+  <ul>
+    <li>S'il y a exactement un compte non administrateur coché, il suffit d'ouvrir l'écran de connexion pour être connecté automatiquement (« Connexion en cours… » s'affiche).</li>
+    <li>Dans un navigateur où vous vous êtes déconnecté, la connexion automatique n'a plus lieu tant que vous ne vous êtes pas reconnecté à la main. Pour passer à un autre compte, déconnectez-vous puis reconnectez-vous.</li>
+    <li>Depuis le navigateur d'un autre appareil, le mot de passe est nécessaire même si la case est cochée.</li>
+  </ul>
+
+  <h3>Je veux me connecter en administrateur (admin)</h3>
+  <p>Pour ouvrir les paramètres du serveur ou la gestion des comptes, connectez-vous avec le compte administrateur.</p>
+  <ol>
+    <li>Saisissez <code>admin</code> dans « Identifiant utilisateur ».</li>
+    <li>Dans « Mot de passe », saisissez le « Mot de passe administrateur » défini à la création du premier compte, puis appuyez sur « Connexion ».</li>
+    <li>La Vue du journal de vie s'ouvre. Appuyez sur « Paramètres » en haut : « Paramètres du serveur » apparaît en haut à droite de l'écran des paramètres.</li>
+  </ol>
+  <p>Si vous ne connaissez pas le mot de passe administrateur (enregistré vide, installé avec « Installation rapide » du programme d'installation, ou oublié), redéfinissez-le en suivant « J'ai oublié le mot de passe de l'administrateur (admin) » dans <a href="manage-account.html">Gestion des comptes</a>.</p>
+
+  <h3>J'ai reçu un lien pour redéfinir mon mot de passe</h3>
+  <p>Quand l'administrateur réinitialise votre mot de passe, vous recevez un lien pour en définir un nouveau. C'est la même chose pour un compte qui vient d'être créé pour vous.</p>
+  <ol>
+    <li>Ouvrez le lien reçu dans le navigateur. L'écran « Paramètres du mot de passe » s'ouvre, avec le nom de votre compte dans « Identifiant utilisateur ».</li>
+    <li>Saisissez le même nouveau mot de passe dans « Mot de passe » et « Mot de passe (confirmation) ».</li>
+    <li>Appuyez sur « Paramètres du mot de passe ». Peu après, l'écran de connexion s'affiche : connectez-vous avec le nouveau mot de passe.</li>
+  </ol>
+  <p>Le lien ne s'utilise qu'une fois et cesse de fonctionner 72 heures après sa création. Si « Le lien de réinitialisation du mot de passe a expiré. Veuillez demander à un administrateur de le régénérer. » s'affiche, demandez un nouveau lien à l'administrateur.</p>
 
   <h2>Éléments de l'écran</h2>
   <table>
     <tr>
-      <th>Élément</th>
+      <th>Nom</th>
       <th>Description</th>
     </tr>
     <tr>
-      <td>Champ d'identifiant</td>
-      <td>Saisissez l'identifiant de votre compte gkill.</td>
+      <td>Identifiant utilisateur</td>
+      <td>Saisissez le nom du compte. Pour entrer en administrateur, c'est <code>admin</code>.</td>
     </tr>
     <tr>
-      <td>Champ de mot de passe</td>
-      <td>Saisissez le mot de passe du compte.</td>
+      <td>Mot de passe</td>
+      <td>Saisissez le mot de passe du compte. Pour un compte « Sans mot de passe sur ce PC » utilisé depuis le même ordinateur, vous pouvez le laisser vide.</td>
     </tr>
     <tr>
-      <td>Bouton de connexion</td>
-      <td>Lance la connexion avec les identifiants saisis.</td>
+      <td>Connexion</td>
+      <td>Se connecte avec l'identifiant utilisateur et le mot de passe saisis.</td>
     </tr>
     <tr>
-      <td>Affichage de la version</td>
-      <td>Le numéro de version actuel de gkill est affiché dans le coin supérieur droit de l'écran.</td>
+      <td>gkill version (en haut à droite)</td>
+      <td>La version de gkill en fonctionnement.</td>
+    </tr>
+    <tr>
+      <td>? (en haut à droite)</td>
+      <td>Ouvre cette page.</td>
     </tr>
   </table>
 
-  <h2>Procédure</h2>
-  <ol>
-    <li>Saisissez l'identifiant de votre compte dans le champ d'identifiant.</li>
-    <li>Saisissez votre mot de passe dans le champ de mot de passe.</li>
-    <li>Cliquez sur le bouton « Connexion » ou appuyez sur Entrée pour vous authentifier.</li>
-    <li>Une fois l'authentification réussie, vous arrivez sur l'écran par défaut défini dans les paramètres.</li>
-  </ol>
+  <h2>En cas de problème</h2>
+  <table>
+    <tr>
+      <th>Message affiché</th>
+      <th>Cause et marche à suivre</th>
+    </tr>
+    <tr>
+      <td>Identifiant ou mot de passe invalide</td>
+      <td>L'identifiant utilisateur ou le mot de passe est incorrect. Vérifiez qu'il n'y a pas de faute de frappe. Si vous avez oublié votre mot de passe, demandez à l'administrateur un lien pour le redéfinir.</td>
+    </tr>
+    <tr>
+      <td>Le compte a été désactivé</td>
+      <td>L'administrateur a désactivé le compte. Demandez-lui de recocher la case tout à gauche de ce compte dans la gestion des comptes.</td>
+    </tr>
+    <tr>
+      <td>Veuillez compléter la réinitialisation du mot de passe</td>
+      <td>Le mot de passe est en cours de réinitialisation. L'ancien mot de passe ne fonctionne plus. Définissez un nouveau mot de passe avec le lien reçu de l'administrateur (voir « J'ai reçu un lien pour redéfinir mon mot de passe » ci-dessus).</td>
+    </tr>
+    <tr>
+      <td>Trop de tentatives de connexion. Veuillez réessayer plus tard.</td>
+      <td>Trop d'échecs en peu de temps. Attendez une quinzaine de minutes, puis reconnectez-vous.</td>
+    </tr>
+    <tr>
+      <td>Une erreur réseau s'est produite. Vérifiez votre connexion.</td>
+      <td>gkill est injoignable. Vérifiez que gkill tourne et que l'adresse ouverte est la bonne.</td>
+    </tr>
+    <tr>
+      <td>Seul l'accès local est autorisé</td>
+      <td>gkill est réglé pour ne s'ouvrir que depuis l'ordinateur qui le fait tourner. Ouvrez-le depuis cet ordinateur, ou demandez à l'administrateur de le rendre accessible aux autres appareils dans les <a href="server-config.html">Paramètres du serveur</a>.</td>
+    </tr>
+    <tr>
+      <td>Veuillez installer le certificat du serveur</td>
+      <td>Ce navigateur n'a pas pu envoyer la demande de connexion. Si vous ouvrez une adresse en <code>http://</code> depuis un autre appareil, les règles du navigateur empêchent la connexion par mot de passe. Demandez à l'administrateur d'activer TLS dans les paramètres du serveur, puis ouvrez l'adresse en <code>https://</code>. Avec un certificat fait par vous-même, l'ouverture échoue tant que le navigateur ne fait pas confiance à ce certificat.</td>
+    </tr>
+  </table>
+  <p>Pour lire les autres erreurs, voir <a href="troubleshooting.html">Quand une erreur s'affiche</a>.</p>
 
-  <div class="tip">
-    <strong>Astuce :</strong> Un compte qu'un administrateur a coch&eacute; &laquo; Sans mot de passe sur ce PC &raquo; dans la gestion des comptes peut se connecter en laissant le champ du mot de passe vide, depuis un navigateur du m&ecirc;me PC que celui qui ex&eacute;cute gkill. Si exactement un compte non administrateur est coch&eacute;, il suffit d'ouvrir l'&eacute;cran de connexion pour &ecirc;tre connect&eacute; automatiquement. Apr&egrave;s une d&eacute;connexion dans un navigateur, la connexion automatique ne reprend qu'apr&egrave;s votre prochaine connexion manuelle.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Lors du premier lancement, l'écran d'inscription de compte s'affiche automatiquement. Suivez les instructions à l'écran pour créer votre compte utilisateur et définir le mot de passe administrateur. Si l'écran est ouvert dans un navigateur du PC qui exécute gkill, une case « Sans mot de passe sur ce PC » apparaît. Si vous la cochez, vous pouvez vous connecter depuis ce PC sans mot de passe et vous inscrire en laissant vides le mot de passe et celui de l'administrateur (un mot de passe impossible à deviner est alors défini).
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Une fois connecté, la session reste valable 30 jours. Vous n'avez pas besoin de vous reconnecter tant qu'elle n'a pas expiré.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Vous pouvez aussi vous connecter avec la touche Entrée : il suffit de l'appuyer juste après avoir saisi le mot de passe.
-  </div>
-
-  <div class="tip">
-    <strong>En cas de problème :</strong> Si vous ne parvenez pas à vous connecter, vérifiez que votre identifiant et votre mot de passe sont corrects.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Pages associées</h2>
   <ul>
-    <li><a href="getting-started.html">Premiers pas (guide de configuration initiale)</a></li>
-    <li><a href="tutorial.html">Tutoriel (Base + Avancé)</a></li>
+    <li><a href="getting-started.html">Premiers pas</a></li>
+    <li><a href="manage-account.html">Gestion des comptes</a></li>
+    <li><a href="server-config.html">Paramètres du serveur</a></li>
+    <li><a href="troubleshooting.html">Quand une erreur s'affiche</a></li>
   </ul>

@@ -2,6 +2,7 @@
   <nav class="breadcrumb"><a href="getting-started.html">はじめに</a> &gt; <span>AI連携</span></nav>
   <h1>AI連携</h1>
   <p>Claude などの AI アシスタントと gkill を連携することで、会話形式でライフログを検索・追加・編集できるようになります。</p>
+  <p>つなぐのは、Windows ならインストーラーでチェックを入れるだけです（下の「かんたんな設定（インストーラー）」）。AI に渡す手順書（スキル）は、設定画面の「スキル」で管理します。その画面の「？」からも、このページが開きます。</p>
 
   <h2>できること</h2>
   <table>
@@ -20,13 +21,14 @@
 
   <h2>連携の種類</h2>
   <table>
-    <tr><th>種類</th><th>できること</th><th>起動コマンド</th><th>ツール数</th><th>HTTP時のポート</th></tr>
-    <tr><td>読み取り専用</td><td>記録の閲覧・検索のみ。追加・変更はできない。スキルは読める</td><td><code>gkill_server mcp --kind read</code></td><td>14</td><td>8808</td></tr>
-    <tr><td>書き込み専用</td><td>記録の追加・更新・削除。あわせて記録保管場所名・タグ名・板名の取得もできる。スキルは読めるほか、作成と書き換えもできる</td><td><code>gkill_server mcp --kind write</code></td><td>41</td><td>8809</td></tr>
-    <tr><td>読み書き両用</td><td>閲覧・追加・更新・削除のすべて。スキルは読めるほか、作成と書き換えもできる</td><td><code>gkill_server mcp --kind readwrite</code></td><td>45</td><td>8810</td></tr>
+    <tr><th>種類</th><th>できること</th><th>起動コマンド</th></tr>
+    <tr><td>読み取り専用</td><td>記録の閲覧・検索のみ。追加・変更はできない。スキルは読める</td><td><code>gkill_server mcp --kind read</code></td></tr>
+    <tr><td>書き込み専用</td><td>記録の追加・更新・削除。あわせて記録保管場所名・タグ名・板名の取得もできる。スキルは読めるほか、作成と書き換えもできる</td><td><code>gkill_server mcp --kind write</code></td></tr>
+    <tr><td>読み書き両用</td><td>閲覧・追加・更新・削除のすべて。スキルは読めるほか、作成と書き換えもできる</td><td><code>gkill_server mcp --kind readwrite</code></td></tr>
   </table>
+  <p>迷ったら読み取り専用から始めます。AI が記録を書き換えたり消したりする心配がありません。</p>
   <p>MCP サーバは gkill_server の一部で、<code>gkill_server mcp --kind &lt;種類&gt;</code> で起動します（gkill_server 本体が起動している必要があります）。接続先や資格情報は環境変数のほか、初回起動時に自動生成される設定ファイル <code>configs/gkill_mcp.json</code> でも指定できます。ログは <code>logs/gkill_mcp_&lt;種類&gt;.log</code>（レベル別ファイルも同じ接頭辞）に出ます。</p>
-  <p>どの種類でも、プラグインの一覧を取得するツールが1つ含まれます。プラグインで取り込んだ記録の本文は、検索結果にそのまま含めて受け取れます。</p>
+  <p>どの種類でも、AI は入っているプラグインの一覧を見られ、プラグインで取り込んだ記録の本文も検索結果と一緒に受け取れます（<a href="plugin.html">プラグイン</a>）。</p>
 
   <h2>スキル</h2>
   <p>スキルは、AI に渡しておく手順書です（例: 週次のまとめの作り方、ある種類の記録に付けるタグ）。利用者ごとに保存され、どの AI アシスタントから接続しても同じスキルを使えます。AI は作業の前にスキルの一覧を確認し、内容の合うスキルを読んでから作業します。</p>
@@ -39,7 +41,7 @@ description: 週次のまとめを作るときの手順
 1. ...</code></pre>
   <table>
     <tr><th>操作</th><th>方法</th></tr>
-    <tr><td>追加・置き換え</td><td>設定画面の「スキル」で、フォルダを zip にしてアップロードします。追加・削除・変更されるファイルを確認してから「適用」を押すと、同じ名前のスキルは丸ごと置き換わります。</td></tr>
+    <tr><td>追加・置き換え</td><td>設定画面の「スキル」で「zipをアップロード」を押し、フォルダを zip にしたものを選びます。「追加されるファイル」「変わるファイル」「消えるファイル」を確認してから「適用」を押すと、同じ名前のスキルは丸ごと置き換わります。</td></tr>
     <tr><td>中身の確認・持ち出し</td><td>「表示」で各ファイルの中身を見られます。「ダウンロード」で zip として保存でき、手元で直してそのままアップロードし直せます。</td></tr>
     <tr><td>削除</td><td>設定画面の「スキル」の「削除」で、スキルを丸ごと消します。</td></tr>
     <tr><td>AI による作成・修正</td><td>書き込みできる連携では、AI がスキルを作ったり、ファイルを書き換えたりできます。AI はスキルを削除できません。</td></tr>
@@ -53,8 +55,9 @@ description: 週次のまとめを作るときの手順
     <li>ファイル名（フォルダ名も同じ）に使えるのは英数字と <code>._-</code> で、先頭は英数字にします。末尾をドットにはできません。<code>CON</code>・<code>PRN</code>・<code>AUX</code>・<code>NUL</code>・<code>COM1</code>〜<code>COM9</code>・<code>LPT1</code>〜<code>LPT9</code>（Windows の予約名）は、大文字小文字や拡張子の有無を問わず使えません（<code>con.txt</code> も使えません）。大文字小文字だけが違う名前や、同じ名前のファイルとフォルダ（例: ファイル <code>a</code> と、フォルダ <code>a</code> の中の <code>a/b</code>）は同時に置けません。決まりに合わないファイルがあると、アップロードは「zip の中身がスキルとして読み込めません」で止まります。</li>
   </ul>
   <div class="tip">
-    <strong>ヒント:</strong> スキルの変更はすぐに反映され、変更の履歴は残りません。AI に直させる前に、必要なら「ダウンロード」で控えを取ってください。スクリプトは gkill では実行されません。
+    <strong>ヒント:</strong> スキルの変更はすぐに反映され、変更の履歴は残りません（設定画面の「適用」は要りません）。AI に直させる前に、必要なら「ダウンロード」で控えを取ってください。スクリプトは gkill では実行されません。
   </div>
+  <p>スキルの一覧で、説明の欄に「読み込めません:」と理由が出ているスキルは、<code>SKILL.md</code> が無い、先頭の名前と説明の書き方が崩れている、などの理由で読めていません。「ダウンロード」した zip を手元で直し、アップロードし直します。</p>
 
   <h2>ファイルの受け渡し</h2>
   <p>ファイル記録（画像・動画・ドキュメント）をAIに見せる方法は、接続形態に応じて自動的に切り替わります。</p>
@@ -79,7 +82,7 @@ description: 週次のまとめを作るときの手順
     <strong>ヒント:</strong> Claude Desktop は起動中だと設定ファイルを書き戻してしまうため、終了してから登録してください。ChatGPT と Codex は同じ設定ファイルを読むので、1つの選択肢にまとめてあります。登録した後に AI アプリの側で gkill の項目を書き換えた場合、gkill はその項目を外しません（不要なら自分で消してください）。
   </div>
   <div class="tip">
-    <strong>ヒント:</strong> この登録は、この PC からパスワードなしで入れるアカウント（クイックインストールのアカウントなど）で使えます。パスワードで入るアカウントでは、下の「設定方法」のように <code>GKILL_USER</code> と <code>GKILL_PASSWORD_SHA256</code> を足してください。
+    <strong>ヒント:</strong> この登録は、この PC からパスワードなしで入れるアカウント（クイックインストールのアカウントなど）で使えます。パスワードで入るアカウントでは、下の「設定方法」のように <code>GKILL_USER</code> と <code>GKILL_PASSWORD_SHA256</code>（または <code>GKILL_PASSWORD</code>）を足してください。
   </div>
 
   <h2>サンプルデータを AI につなぐ</h2>
@@ -127,23 +130,24 @@ description: 週次のまとめを作るときの手順
       "args": ["mcp", "--kind", "read"],
       "env": {
         "GKILL_BASE_URL": "http://localhost:9999",
-        "GKILL_USER": "あなたのユーザーID",
+        "GKILL_USER": "〈ユーザID〉",
         "GKILL_PASSWORD_SHA256": "パスワードのSHA256ハッシュ"
       }
     }
   }
 }</code></pre>
 
-  <div class="tip">
-    <strong>ヒント:</strong> <code>GKILL_PASSWORD_SHA256</code> はパスワードをSHA256でハッシュ化した値です。コマンドプロンプト（Windows）で <code>certutil -hashfile - SHA256</code> などのツールで生成できます。
-  </div>
+  <p><code>GKILL_PASSWORD_SHA256</code> は、パスワードを SHA256 でハッシュ化した値（英小文字と数字の64文字）です。Windows では、PowerShell で次の2行を実行し、パスワードを入れると表示されます。</p>
+  <pre><code>$p = Read-Host 'password'
+-join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($p)) | ForEach-Object { $_.ToString('x2') })</code></pre>
+  <p>ハッシュ値を作る代わりに、<code>GKILL_PASSWORD_SHA256</code> の行を <code>"GKILL_PASSWORD": "パスワード"</code> にして、パスワードをそのまま書いてもかまいません。gkill が SHA256 にしてから使います（両方を書いたときは <code>GKILL_PASSWORD_SHA256</code> が使われます）。ただし設定ファイルにパスワードがそのまま残るので、ほかでも使っているパスワードなら <code>GKILL_PASSWORD_SHA256</code> を使ってください。<code>GKILL_PASSWORD</code> は環境変数（<code>env</code>）でだけ受け付け、<code>configs/gkill_mcp.json</code> には書けません。</p>
 
   <h2>設定方法（Claude Code）</h2>
   <p>ターミナルで以下のコマンドを実行します。</p>
   <pre><code># 読み取り専用で追加（--env は名前の後ろ、実行コマンドは -- の後ろに書きます）
 claude mcp add gkill --scope user \
   --env GKILL_BASE_URL=http://localhost:9999 \
-  --env GKILL_USER=ユーザーID \
+  --env GKILL_USER=〈ユーザID〉 \
   --env GKILL_PASSWORD_SHA256=ハッシュ値 \
   -- "C:\Users\〈ユーザー名〉\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
   <div class="tip">
@@ -156,19 +160,21 @@ claude mcp add gkill --scope user \
   <h2>リモートから使う（HTTP接続）</h2>
   <p>AIが同じPCにいない場合は、MCPサーバ自体をHTTPで待ち受けさせ、インターネット経由のAIから接続できます。この方式では接続時にOAuthによる認可が行われるため、gkill本体をインターネットに公開する必要はありません。</p>
   <p>認可は接続の種類（読み取り専用・書き込み用・読み書き両用）ごとに行われます。読み取り専用として認可した接続をそのまま書き込みに使うことはできません。種類を変えたときや、それまで使えていた接続が「権限が足りない」という理由で失敗するようになったときは、AI側でいったん接続を解除し、認可をやり直してください。</p>
+  <p>待ち受けるポートは、決めなければ読み取り専用が 8808、書き込み専用が 8809、読み書き両用が 8810 です。変えるときは <code>MCP_PORT</code> で指定します。</p>
   <pre><code># 読み書き両用をHTTPで待ち受ける例
 MCP_PORT=8810 MCP_OAUTH_ISSUER=https://example.com \
 GKILL_BASE_URL=http://localhost:9999 \
-GKILL_USER=ユーザーID \
+GKILL_USER=〈ユーザID〉 \
 GKILL_PASSWORD_SHA256=ハッシュ値 \
 gkill_server mcp --kind readwrite --transport http</code></pre>
   <div class="tip">
     <strong>ヒント:</strong> gkillサーバ自体をインターネットに公開して使うこともできます。その場合は <code>GKILL_BASE_URL</code> に公開アドレスを指定し、<a href="server-config.html">サーバ設定</a>でTLS（HTTPS）を有効にしてください。
   </div>
 
-  <h2>関連ドキュメント</h2>
+  <h2>関連するページ</h2>
   <ul>
     <li><a href="getting-started.html">はじめに</a></li>
     <li><a href="server-config.html">サーバ設定</a></li>
     <li><a href="application-config.html">設定画面</a></li>
+    <li><a href="plugin.html">プラグイン</a></li>
   </ul>

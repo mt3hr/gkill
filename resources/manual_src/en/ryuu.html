@@ -1,182 +1,132 @@
 <!-- title: Related Information - Help -->
   <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Related Information</span></nav>
   <h1>Related Information</h1>
-  <p>A screen for defining conditions to automatically search and display records related to a life log entry. You can set up queries per definition to visualize record relationships.</p>
-  <div class="tip">
-    <strong>Tip:</strong> Related Info is a sub-view that appears when you select a record in the Life Log View screen. It is accessible from the Life Log View.
-  </div>
+  <p>When you select a record in Life Log View, this feature automatically finds other records close to it in time and lists them. You can see what was happening around it, such as “my mood when I wrote the memo” or “the expense I added before starting a time entry”.</p>
+  <p>Related Information also has a <strong>place to view it</strong> and a <strong>place to build it</strong>.</p>
+  <ul>
+    <li><strong>View</strong> — When you open the details with “Toggle Detail View” at the top of Life Log View, it appears below them. Here you can only view it; you cannot change its contents.</li>
+    <li><strong>Build and edit</strong> — Press “Related Information” on the Settings screen to open the editing screen. This page can also be opened from “?” on that screen.</li>
+  </ul>
+  <p>Nothing is set up at first, so build it before using it.</p>
 
-  <h2>Definition Management</h2>
+  <h2>What do you want to do?</h2>
+
+  <h3>View related information</h3>
+  <ol>
+    <li>Press “Toggle Detail View” at the top of Life Log View.</li>
+    <li>Press a record in the list. The details appear on the right, with the related information listed below them.</li>
+    <li>Press another record to search again around that record.</li>
+  </ol>
+  <p>If you have two or more sets of related information (definitions), switch between them with the tabs at the top.</p>
+
+  <h3>Build related information (example: the mood at that time)</h3>
+  <ol>
+    <li>Press “Related Information” on the Settings screen to open the editing screen.</li>
+    <li>Press “+” at the bottom right.</li>
+    <li>Enter “Mood” in “Title”. Press “Add Condition”, choose “Data Type” in “Condition” and “Mood” in “Condition Value”.</li>
+    <li>Choose “Near in time” in “Extraction Condition” and press “Save”.</li>
+    <li>Press “Apply” on the editing screen, then <strong>go back to the Settings screen and press “Apply” again.</strong> Only then is it saved.</li>
+  </ol>
+  <p>Now, each time you select a record, the mood record closest in time within one hour before or after it is shown.</p>
+
+  <h3>Change the range searched</h3>
+  <p>At first, it searches one hour before and after the selected record, using the conditions of the column selected in Life Log View. To change the range or the records searched, check “Customize Search Criteria” on the add/edit screen.</p>
+  <ul>
+    <li>In “Search Range (n hours)”, enter how many hours before and after to search.</li>
+    <li>Press “Search Criteria” to set search conditions separate from the column (repositories, tags and so on).</li>
+  </ul>
+
+  <h3>Search only before or only after</h3>
+  <p>Choose in “Extraction Condition”.</p>
+  <ul>
+    <li>“Near in time” — Shows the single closest record from both before and after.</li>
+    <li>“Near in time (before)” — Shows the single closest record before the selected record (from the start of the search range up to that record's date and time).</li>
+    <li>“Near in time (after)” — Shows the single closest record after the selected record (from that record's date and time to the end of the search range).</li>
+  </ul>
+
+  <h3>Open a record that was found</h3>
+  <p>Double-click a record shown in the related information to open a window showing only that record. If you just press it, the columns whose arrow points right are moved to that record's time (“Line up other columns to the same time” on the <a href="rykv.html">Life Log View Screen</a> page).</p>
+
+  <h3>Edit, delete or reorder related information you have made</h3>
+  <p>Do this on the editing screen opened with “Related Information” on the Settings screen.</p>
+  <ul>
+    <li>Edit or delete: Right-click an item and choose “Edit” or “Delete”. You can also open it for editing by double-clicking.</li>
+    <li>Reorder: On a computer, you can drag them.</li>
+    <li>Split into sets: Add a set with “+” (“Add Definition”) next to the tabs at the top, and enter a name in “Definition Name”. Delete a set with the trash can (“Delete Definition”) next to its name (shown only when there are two or more sets).</li>
+  </ul>
+  <p>When you are done, press “Apply” on the editing screen and “Apply” on the Settings screen.</p>
+
+  <h2>What's on the screen</h2>
+  <h3>Where you view it (below the details)</h3>
+  <p>Each item is shown on its own line in the form “Title : Prefix[record found]Suffix”.</p>
   <table>
     <tr>
-      <th>Element</th>
-      <th>Description</th>
+      <th>Record found</th>
+      <th>How it is shown</th>
     </tr>
     <tr>
-      <td>Tabs</td>
-      <td>Each definition is displayed as a tab. Click a tab to switch between definitions.</td>
+      <td>When nothing is found</td>
+      <td>“---” is shown.</td>
     </tr>
     <tr>
-      <td>Definition Name</td>
-      <td>A text field where you can edit the name of the definition.</td>
+      <td>Mood</td>
+      <td>Shown as stars (up to five, including half stars).</td>
     </tr>
     <tr>
-      <td>+ Button (next to tabs)</td>
-      <td>Adds a new definition.</td>
+      <td>Numeric record</td>
+      <td>Only the number is shown.</td>
     </tr>
     <tr>
-      <td>Delete Button</td>
-      <td>Deletes the currently displayed definition.</td>
+      <td>Others</td>
+      <td>The record's content and its tags, texts and notifications are shown.</td>
     </tr>
   </table>
 
-  <h2>Query List</h2>
-  <p>Each definition displays a list of queries. Use the floating + button to add a new query.</p>
-
-  <h2>Query Settings</h2>
+  <h3>Fields of the add/edit screen</h3>
   <table>
     <tr>
-      <th>Setting</th>
-      <th>Type</th>
-      <th>Description</th>
+      <th>Field</th>
+      <th>How to use it</th>
     </tr>
     <tr>
-      <td>Title</td>
-      <td>Text Input</td>
-      <td>Sets the display name of the query.</td>
+      <td>Title, Prefix, Suffix</td>
+      <td>The name to show, and the text added before and after the record found.</td>
     </tr>
     <tr>
-      <td>Prefix</td>
-      <td>Text Input</td>
-      <td>Text displayed before the matched value.</td>
-    </tr>
-    <tr>
-      <td>Suffix</td>
-      <td>Text Input</td>
-      <td>Text displayed after the matched value.</td>
-    </tr>
-    <tr>
-      <td>Condition Group</td>
-      <td>Condition Editor</td>
-      <td>Filters match targets using AND/OR conditions. Conditions that compare against the record you selected are also available (see below).</td>
+      <td>Join Condition, Add Condition, Add Group</td>
+      <td>Decide which records to search for. They are set the same way as the “Conditions” of the <a href="dnote.html">Aggregation View</a>. You can also use conditions that compare with the selected record (“Title equals target”, “All tags equal target”, “Some tags equal target”, “Data type equals target” and “ID equals target”).</td>
     </tr>
     <tr>
       <td>Extraction Condition</td>
-      <td>Dropdown</td>
-      <td>Selects how time-based relevance is determined.</td>
-    </tr>
-    <tr>
-      <td>Search Range (n hours)</td>
-      <td>Numeric Input</td>
-      <td>Specifies the time range in hours for searching related records.</td>
+      <td>Choose from “Near in time”, “Near in time (before)” and “Near in time (after)”.</td>
     </tr>
     <tr>
       <td>Customize Search Criteria</td>
-      <td>Checkbox + Button</td>
-      <td>Turn this on to use your own search conditions. The button opens the search condition editor.</td>
+      <td>When checked, “Search Criteria” and “Search Range (n hours)” appear.</td>
+    </tr>
+    <tr>
+      <td>Reset, Save</td>
+      <td>“Reset” starts the entry over, and “Save” returns to the editing screen.</td>
     </tr>
   </table>
+  <p>The bar at the top of the editing screen has “Transparent”, “?” and “×”. “Apply” passes your changes to the Settings screen and closes, and “Cancel” closes without passing the changes.</p>
 
-  <h3>Conditions that compare with the selected record</h3>
-  <p>In a condition group you can also narrow down by comparing with the record you currently have selected. Use this when you want records with "the same tags" or "the same kind" listed automatically.</p>
-  <table>
-    <tr>
-      <th>Condition</th>
-      <th>Meaning</th>
-    </tr>
-    <tr>
-      <td>Title equals target</td>
-      <td>Shows only records whose title is the same as the selected record.</td>
-    </tr>
-    <tr>
-      <td>All tags equal target</td>
-      <td>Shows only records whose tags are all the same as the selected record.</td>
-    </tr>
-    <tr>
-      <td>Some tags equal target</td>
-      <td>Shows records that share at least one tag with the selected record.</td>
-    </tr>
-    <tr>
-      <td>Data type equals target</td>
-      <td>Shows only records of the same kind (memo, timestamp, etc.) as the selected record.</td>
-    </tr>
-    <tr>
-      <td>ID equals target</td>
-      <td>Shows only the selected record itself.</td>
-    </tr>
-  </table>
-
-  <h2>Extraction Conditions</h2>
-  <table>
-    <tr>
-      <th>Type</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Near in time</td>
-      <td>Matches the record with the closest time both before and after the target record.</td>
-    </tr>
-    <tr>
-      <td>Near in time (before)</td>
-      <td>Matches the record with the closest time before the target record.</td>
-    </tr>
-    <tr>
-      <td>Near in time (after)</td>
-      <td>Matches the record with the closest time after the target record.</td>
-    </tr>
-  </table>
-
-  <h2>Query Edit Buttons</h2>
-  <table>
-    <tr>
-      <th>Button</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Reset</td>
-      <td>Reverts the edits to their original state.</td>
-    </tr>
-    <tr>
-      <td>Save</td>
-      <td>Saves the query changes.</td>
-    </tr>
-  </table>
-
-  <h2>Bottom Action Buttons</h2>
-  <table>
-    <tr>
-      <th>Button</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Apply</td>
-      <td>Saves all definition and query changes.</td>
-    </tr>
-    <tr>
-      <td>Cancel</td>
-      <td>Discards changes and closes the dialog.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Tip:</strong> Related information is used to automatically display related records when browsing entries in the life log view.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> A shorter search duration will only match records that are closer in time.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Create multiple definitions to define different types of relationships.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Turning on "Customize Search Criteria" lets you set more detailed search conditions.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Good to know</h2>
   <ul>
-    <li><a href="application-config.html">Settings</a></li>
-    <li><a href="rykv.html">Life Log View</a></li>
-    <li><a href="getting-started.html">Getting Started</a></li>
+    <li>You can list several records of the same kind. For example, with two lines, “Mood before” (before) and “Mood after” (after), you can see how your mood changed before and after something.</li>
+  </ul>
+
+  <h2>If something goes wrong</h2>
+  <h3>It always shows “---”</h3>
+  <ul>
+    <li>At first, the search range is one hour before and after. To show records further away, widen “Search Range (n hours)” with “Customize Search Criteria”.</li>
+    <li>At first, it searches with the conditions of the column selected in Life Log View. If that column is narrowed down by tags or repositories, records that do not match are not found.</li>
+    <li>Check that after “Apply” on the editing screen you also pressed “Apply” on the Settings screen.</li>
+  </ul>
+
+  <h2>Related pages</h2>
+  <ul>
+    <li><a href="rykv.html">Life Log View Screen</a> — Where you view related information</li>
+    <li><a href="dnote.html">Aggregation View</a> — How to set conditions</li>
+    <li><a href="application-config.html">Settings Screen</a></li>
   </ul>

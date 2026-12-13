@@ -1,58 +1,114 @@
 <!-- title: Anmeldebildschirm - Hilfe -->
-  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Anmeldung</span></nav>
+  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Anmeldebildschirm</span></nav>
   <h1>Anmeldebildschirm</h1>
-  <p>Authentifizierungsbildschirm zur Anmeldung bei gkill. Geben Sie Ihre Benutzer-ID und Ihr Passwort ein, um auf die Anwendung zuzugreifen.</p>
+  <p>Über diesen Bildschirm gelangen Sie in gkill. Geben Sie Benutzer-ID und Passwort ein und melden Sie sich an. Auch für die Anmeldung mit dem Administratorkonto (<code>admin</code>) verwenden Sie diesen Bildschirm.</p>
+  <p>Auch „?“ im Bildschirm „Passwort-Einstellungen“, den Sie über einen Link vom Administrator öffnen, öffnet diese Seite (siehe unten „Sie haben einen Link zum Neufestlegen des Passworts erhalten“).</p>
 
-  <h2>Bildschirmelemente</h2>
+  <h2>So geht's</h2>
+
+  <h3>Anmelden</h3>
+  <ol>
+    <li>Geben Sie unter „Benutzer-ID“ den Namen Ihres Kontos ein.</li>
+    <li>Geben Sie unter „Passwort“ Ihr Passwort ein.</li>
+    <li>Drücken Sie „Anmelden“ (die Taste <kbd>Enter</kbd> im Passwortfeld bewirkt dasselbe).</li>
+  </ol>
+  <p>Nach der Anmeldung öffnet sich der Bildschirm, den Sie in den Einstellungen unter „Standardansicht beim Start“ gewählt haben. Bei einem neu angelegten Konto ist das die Eintragsansicht. Die Anmeldung gilt 30 Tage; in dieser Zeit müssen Sie sich auch nach erneutem Öffnen nicht wieder anmelden.</p>
+
+  <h3>Ohne Passwort hineinkommen</h3>
+  <p>Bei Konten, für die „Kein Passwort auf diesem PC“ angekreuzt ist, kommen Sie aus einem Browser auf demselben Computer, auf dem gkill läuft, hinein, indem Sie das Feld „Passwort“ leer lassen und „Anmelden“ drücken. Das Häkchen wird beim Anlegen des ersten Kontos gesetzt (<a href="getting-started.html">Erste Schritte</a>) oder vom Administrator in der Kontoverwaltung.</p>
+  <ul>
+    <li>Gibt es genau ein angekreuztes Konto, das kein Administratorkonto ist, werden Sie schon beim Öffnen des Anmeldebildschirms automatisch angemeldet (es erscheint „Anmeldung läuft…“).</li>
+    <li>In einem Browser, in dem Sie sich abgemeldet haben, wird bis zur nächsten manuellen Anmeldung nicht automatisch angemeldet. Um zu einem anderen Konto zu wechseln, melden Sie sich ab und erneut an.</li>
+    <li>Aus Browsern auf anderen Geräten ist trotz Häkchen ein Passwort nötig.</li>
+  </ul>
+
+  <h3>Als Administrator (admin) anmelden</h3>
+  <p>Um die Servereinstellungen oder die Kontoverwaltung zu öffnen, melden Sie sich mit dem Administratorkonto an.</p>
+  <ol>
+    <li>Geben Sie unter „Benutzer-ID“ <code>admin</code> ein.</li>
+    <li>Geben Sie unter „Passwort“ das „Admin-Passwort“ ein, das Sie beim Anlegen des ersten Kontos festgelegt haben, und drücken Sie „Anmelden“.</li>
+    <li>Die Lebenslog-Ansicht öffnet sich. Wenn Sie oben auf „Einstellungen“ drücken, erscheint oben rechts in den Einstellungen „Servereinstellungen“.</li>
+  </ol>
+  <p>Wenn Sie das Admin-Passwort nicht kennen (leer registriert, mit der „Schnellinstallation“ des Installationsprogramms installiert oder vergessen), legen Sie es mit den Schritten unter „Passwort des Administrators (admin) vergessen“ in der <a href="manage-account.html">Kontoverwaltung</a> neu fest.</p>
+
+  <h3>Sie haben einen Link zum Neufestlegen des Passworts erhalten</h3>
+  <p>Wenn der Administrator Ihr Passwort zurücksetzt, erhalten Sie einen Link, mit dem Sie ein Passwort festlegen. Bei einem neu für Sie angelegten Konto ist es genauso.</p>
+  <ol>
+    <li>Öffnen Sie den erhaltenen Link im Browser. Der Bildschirm „Passwort-Einstellungen“ öffnet sich; unter „Benutzer-ID“ steht bereits der Name Ihres Kontos.</li>
+    <li>Geben Sie unter „Passwort“ und „Passwort (Bestätigung)“ dasselbe neue Passwort ein.</li>
+    <li>Drücken Sie „Passwort-Einstellungen“. Nach kurzer Zeit erscheint der Anmeldebildschirm; melden Sie sich mit dem neuen Passwort an.</li>
+  </ol>
+  <p>Der Link ist nur einmal verwendbar und wird 72 Stunden nach der Ausstellung ungültig. Erscheint „Der Link zum Zurücksetzen des Passworts ist abgelaufen. Bitten Sie einen Administrator, ihn neu auszustellen.“, bitten Sie den Administrator um einen neuen Link.</p>
+
+  <h2>Aufbau des Bildschirms</h2>
   <table>
     <tr>
-      <th>Element</th>
+      <th>Name</th>
       <th>Beschreibung</th>
     </tr>
     <tr>
-      <td>Benutzer-ID-Feld</td>
-      <td>Geben Sie die Benutzer-ID Ihres gkill-Kontos ein.</td>
+      <td>Benutzer-ID</td>
+      <td>Hier geben Sie den Namen des Kontos ein. Als Administrator ist es <code>admin</code>.</td>
     </tr>
     <tr>
-      <td>Passwortfeld</td>
-      <td>Geben Sie das Kontopasswort ein.</td>
+      <td>Passwort</td>
+      <td>Hier geben Sie das Passwort des Kontos ein. Bei einem Konto mit „Kein Passwort auf diesem PC“ darf es vom selben Computer aus leer bleiben.</td>
     </tr>
     <tr>
-      <td>Anmeldeschaltfläche</td>
-      <td>Führt die Anmeldung mit den eingegebenen Zugangsdaten aus.</td>
+      <td>Anmelden</td>
+      <td>Meldet mit der eingegebenen Benutzer-ID und dem Passwort an.</td>
     </tr>
     <tr>
-      <td>Versionsanzeige</td>
-      <td>Zeigt die aktuelle Versionsnummer von gkill in der oberen rechten Ecke an.</td>
+      <td>gkill Version (oben rechts)</td>
+      <td>Die Version des laufenden gkill.</td>
+    </tr>
+    <tr>
+      <td>? (oben rechts)</td>
+      <td>Öffnet diese Seite.</td>
     </tr>
   </table>
 
-  <h2>Vorgehensweise</h2>
-  <ol>
-    <li>Geben Sie die Benutzer-ID Ihres Kontos in das entsprechende Feld ein.</li>
-    <li>Geben Sie das Passwort in das entsprechende Feld ein.</li>
-    <li>Klicken Sie auf die Schaltfläche "Anmelden" oder drücken Sie die Eingabetaste zur Authentifizierung.</li>
-    <li>Nach erfolgreicher Authentifizierung werden Sie zur in den Einstellungen konfigurierten Standardseite weitergeleitet.</li>
-  </ol>
+  <h2>Wenn etwas nicht klappt</h2>
+  <table>
+    <tr>
+      <th>Angezeigte Meldung</th>
+      <th>Ursache und was zu tun ist</th>
+    </tr>
+    <tr>
+      <td>Ungültige Benutzer-ID oder Passwort</td>
+      <td>Benutzer-ID oder Passwort stimmen nicht. Prüfen Sie auf Tippfehler. Wenn Sie das Passwort vergessen haben, bitten Sie den Administrator um einen Link zum Neufestlegen.</td>
+    </tr>
+    <tr>
+      <td>Konto wurde deaktiviert</td>
+      <td>Der Administrator hat das Konto gesperrt. Bitten Sie ihn, in der Kontoverwaltung das Häkchen ganz links bei diesem Konto wieder zu setzen.</td>
+    </tr>
+    <tr>
+      <td>Bitte schließen Sie das Zurücksetzen des Passworts ab</td>
+      <td>Das Passwort wird gerade zurückgesetzt. Das bisherige Passwort gilt nicht mehr. Legen Sie über den Link vom Administrator ein neues Passwort fest (siehe oben „Sie haben einen Link zum Neufestlegen des Passworts erhalten“).</td>
+    </tr>
+    <tr>
+      <td>Zu viele Anmeldeversuche. Bitte versuchen Sie es später erneut.</td>
+      <td>Die Anmeldung ist in kurzer Zeit mehrmals fehlgeschlagen. Warten Sie etwa 15 Minuten und melden Sie sich dann erneut an.</td>
+    </tr>
+    <tr>
+      <td>Ein Netzwerkfehler ist aufgetreten. Bitte prüfen Sie Ihre Verbindung.</td>
+      <td>Keine Verbindung zu gkill. Prüfen Sie, ob gkill läuft und ob die geöffnete Adresse stimmt.</td>
+    </tr>
+    <tr>
+      <td>Nur lokaler Zugriff ist erlaubt</td>
+      <td>gkill ist so eingestellt, dass es sich nur auf dem Computer öffnen lässt, auf dem es läuft. Öffnen Sie es dort, oder bitten Sie den Administrator, es in den <a href="server-config.html">Servereinstellungen</a> für andere Geräte freizugeben.</td>
+    </tr>
+    <tr>
+      <td>Bitte installieren Sie das Serverzertifikat</td>
+      <td>Dieser Browser konnte die Anmeldeanfrage nicht senden. Wenn Sie gkill auf einem anderen Gerät unter einer <code>http://</code>-Adresse öffnen, ist eine Anmeldung mit Passwort aufgrund der Regeln des Browsers nicht möglich. Bitten Sie den Administrator, in den Servereinstellungen TLS zu aktivieren, und öffnen Sie gkill unter der <code>https://</code>-Adresse. Bei einem selbst erstellten Zertifikat lässt sich gkill nur öffnen, wenn der Browser diesem Zertifikat vertraut.</td>
+    </tr>
+  </table>
+  <p>Wie Sie andere Fehler lesen, steht unter <a href="troubleshooting.html">Wenn ein Fehler erscheint</a>.</p>
 
-  <div class="tip">
-    <strong>Tipp:</strong> Ein Konto, das ein Administrator in der Kontoverwaltung mit &bdquo;Kein Passwort auf diesem PC&ldquo; markiert hat, kann sich in einem Browser auf demselben PC, auf dem gkill l&auml;uft, mit leerem Passwortfeld anmelden. Ist genau ein Nicht-Administrator-Konto markiert, meldet bereits das &Ouml;ffnen des Anmeldebildschirms automatisch an. Nach einer Abmeldung in einem Browser erfolgt keine automatische Anmeldung mehr, bis Sie sich das n&auml;chste Mal von Hand anmelden.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Beim ersten Start wird automatisch ein Kontoregistrierungsbildschirm angezeigt. Folgen Sie den Anweisungen auf dem Bildschirm, um Ihr Benutzerkonto zu erstellen und das Administratorpasswort festzulegen. Wenn der Bildschirm in einem Browser auf dem PC geöffnet ist, auf dem gkill läuft, erscheint das Kontrollkästchen „Kein Passwort auf diesem PC“. Wenn Sie es aktivieren, melden Sie sich von diesem PC ohne Passwort an und können sich registrieren, ohne Passwort und Administratorpasswort einzugeben (dann wird ein nicht zu erratendes Passwort gesetzt).
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Die Sitzung nach der Anmeldung ist 30 Tage lang gültig. Bis zum Ablauf ist keine erneute Anmeldung erforderlich.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Sie können sich auch mit der Eingabetaste anmelden, sodass Sie nach der Passworteingabe direkt absenden können.
-  </div>
-  <div class="tip"><strong>Fehlerbehebung:</strong> Falls Sie sich nicht anmelden können, überprüfen Sie Ihre Benutzer-ID und Ihr Passwort.</div>
-  <h2>Verwandte Dokumente</h2>
+  <h2>Verwandte Seiten</h2>
   <ul>
     <li><a href="getting-started.html">Erste Schritte</a></li>
-    <li><a href="tutorial.html">Tutorial (Grundlagen + Fortgeschritten)</a></li>
+    <li><a href="manage-account.html">Kontoverwaltung</a></li>
+    <li><a href="server-config.html">Servereinstellungen</a></li>
+    <li><a href="troubleshooting.html">Wenn ein Fehler erscheint</a></li>
   </ul>

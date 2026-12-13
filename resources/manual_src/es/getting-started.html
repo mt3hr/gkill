@@ -1,323 +1,313 @@
-<!-- title: Primeros Pasos - Ayuda -->
-  <h1>Primeros Pasos</h1>
-  <p>gkill es una aplicación para registrar y consultar registros de vida diaria (life logs).</p>
+<!-- title: Primeros pasos - Ayuda -->
+  <h1>Primeros pasos</h1>
+  <p>gkill es una aplicación para registrar lo que ocurre cada día, el estado de ánimo, el dinero y las cosas por hacer, y volver a verlo más tarde. Los registros se guardan dentro del ordenador (o smartphone) en el que se ejecuta gkill.</p>
+  <p>Esta página reúne los pasos desde instalar gkill hasta hacer el primer registro, y la lista de páginas de ayuda. El «?» de la pantalla «Registro de cuenta gkill», que aparece la primera vez que lo abre, también abre esta página.</p>
 
-  <h2>Lo que puedes hacer con gkill</h2>
+  <h2>Qué puede hacer con gkill</h2>
+  <ul>
+    <li>Anotar lo que se le ocurra y guardar el estado de ánimo del momento con estrellas y el dinero gastado con su importe.</li>
+    <li>Convertir lo que tiene que hacer en tareas y marcarlas cuando estén hechas.</li>
+    <li>Guardar la hora en que empezó y terminó un trabajo o el sueño (entradas de tiempo).</li>
+    <li>Guardar también archivos como fotos, y direcciones de páginas que quiera volver a ver.</li>
+    <li>Repasar los registros del más nuevo al más antiguo, buscarlos por palabra clave o etiqueta, y agregarlos para hacer balance.</li>
+    <li>Importar registros que quedaron en otros servicios (<a href="plugin.html">Complementos</a>) o pedir a una IA que busque en sus registros (<a href="mcp.html">Integración con IA</a>).</li>
+  </ul>
+  <p>La forma de hacer cada tipo de registro está en <a href="records.html">Cómo añadir registros</a>.</p>
+
+  <h2>Primer uso</h2>
+
+  <h3>1. Instalar gkill</h3>
+  <ul>
+    <li><strong>Windows</strong>: ejecute <code>gkill_setup_…exe</code> (no hacen falta permisos de administrador). Si elige «Instalación rápida», se crea una cuenta con su nombre de usuario de Windows y podrá entrar sin contraseña desde este PC (en ese caso no necesita el paso «2.»). Para decidir usted mismo el nombre de la cuenta, la contraseña y los complementos, elija «Personalizada». Al terminar, gkill se abre en el navegador. A partir de entonces se inicia solo al iniciar sesión en Windows, y puede abrirlo desde «gkill» en el menú Inicio.</li>
+    <li><strong>Android</strong>: instale el APK e inicie la aplicación. La primera vez que la inicie, permita «Acceso a todos los archivos» (los registros se guardan en <code>/sdcard/gkill</code>).</li>
+    <li><strong>Otros</strong>: inicie <code>gkill.exe</code> (se abre en su propia ventana) o <code>gkill_server</code>. Con <code>gkill_server</code>, abra <code>http://localhost:9999</code> en el navegador.</li>
+  </ul>
+  <div class="tip">
+    <strong>Si usa aplicaciones de IA:</strong> si en este PC tiene instaladas aplicaciones de IA (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity), en la página «Conexión con IA (MCP)» del instalador puede hacer que la IA busque y lea sus registros de gkill. Para más detalles, consulte <a href="mcp.html">Integración con IA</a>.
+  </div>
+
+  <h3>2. Crear la primera cuenta</h3>
+  <p>La primera vez que lo abre aparece la pantalla «Registro de cuenta gkill» (solo aparece sola cuando se abre en el navegador del mismo ordenador en el que se ejecuta gkill).</p>
+  <ol>
+    <li>En «ID de usuario», escriba el nombre de su cuenta. Lo usará para iniciar sesión.</li>
+    <li>En «Contraseña» y «Contraseña (confirmación)», escriba la misma contraseña.</li>
+    <li>En «Contraseña de administrador» y «Contraseña de administrador (confirmación)», escriba la contraseña de la cuenta de administrador <code>admin</code>. La usará más adelante para abrir <a href="server-config.html">Configuración del servidor</a> (por ejemplo, para usar gkill desde otros dispositivos) y <a href="manage-account.html">Gestión de cuentas</a>.</li>
+    <li>Pulse «Registrarse». Después de que aparezca «Registro completado», la pantalla cambia a la de inicio de sesión; inicie sesión con el ID de usuario y la contraseña que acaba de crear.</li>
+  </ol>
+  <div class="tip">
+    <strong>Sin contraseña en este PC:</strong> esta casilla solo aparece cuando se abre en el navegador del ordenador en el que se ejecuta gkill (con la dirección <code>localhost</code> o <code>127.0.0.1</code>). Si la marca, podrá entrar sin contraseña desde este ordenador y registrarse dejando vacíos los campos de contraseña. Después del registro, la pantalla de inicio de sesión entra automáticamente. Cualquiera que use el mismo ordenador podrá entrar, así que no la use en un ordenador que comparte con otras personas.
+  </div>
+  <div class="tip">
+    <strong>Anote la contraseña de administrador:</strong> si se registra dejándola vacía, <code>admin</code> recibe una contraseña que nadie conoce y, tal cual, no podrá abrir Configuración del servidor ni Gestión de cuentas. Lo mismo ocurre si instaló con «Instalación rápida» del instalador. Si más adelante la necesita, puede volver a establecerla con el procedimiento «He olvidado la contraseña del administrador (admin)» de <a href="manage-account.html">Gestión de cuentas</a>.
+  </div>
+
+  <h3>3. Hacer un registro</h3>
+  <p>Al iniciar sesión se abre la «Vista de registros». Es la pantalla para hacer los registros del día a día y repasarlos del más nuevo al más antiguo.</p>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-add-menu.png" alt="Menú que aparece al pulsar el botón +. Contiene Bloc de notas, Bloc de notas de tiempo, Registros numéricos, Marcadores, Registro de tiempo, Tareas, Gastos, Estado de ánimo, Subir y Guardar portapapeles">
+    <figcaption>Menú que aparece al pulsar «+».</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Pulse «+» abajo a la derecha.</li>
+    <li>Elija «Bloc de notas» en el menú y escriba una línea con lo que se le ocurra (por ejemplo: <code>Hoy he comido curry</code>).</li>
+    <li>Al pulsar «Guardar», el registro aparece en la lista.</li>
+  </ol>
+  <p>Los demás tipos, como el estado de ánimo, los gastos o las tareas, también se añaden desde el mismo «+» (<a href="records.html#add">Cómo añadir registros</a>). El uso de la pantalla se explica en la página <a href="simple-record-view.html">Vista de registros</a>.</p>
+  </div>
+  </div>
+
+  <h3>4. Aprender con el tutorial</h3>
+  <p>La primera vez que inicia sesión, el tutorial se abre encima de la Vista de registros. Aunque esté abierto, puede manejar la pantalla de detrás, así que pruebe mientras lo lee. Para que no se abra solo la próxima vez, marque «No mostrar en el proximo inicio» antes de cerrarlo. Después de cerrarlo, puede volver a leerlo desde «Primeros pasos», en la parte superior de la ayuda que se abre con el «?» de la pantalla.</p>
+  <ul>
+    <li><a href="tutorial.html">Tutorial</a> — hacer registros, repasarlos y modificarlos</li>
+    <li><a href="tutorial-advanced.html">Tutorial (avanzado)</a> — escritura en el Bloc de notas, plantillas, entradas de tiempo, tareas, agregación, integraciones, compartir y copias de seguridad</li>
+  </ul>
+
+  <h2>En estos casos</h2>
+
+  <h3>Quiero usarlo también desde el smartphone u otro ordenador</h3>
+  <p>Al principio solo se puede abrir desde el ordenador en el que se ejecuta gkill. Inicie sesión con la cuenta de administrador (<code>admin</code>) y, en Configuración → Configuración del servidor, permita que se abra desde otros dispositivos. El procedimiento está en «Quiero usarlo desde otros dispositivos» de <a href="server-config.html">Configuración del servidor</a>.</p>
+
+  <h3>Quiero que otra persona, como un familiar, también lo use</h3>
+  <p>El administrador añade una cuenta y le da a esa persona un enlace para que establezca su contraseña. El procedimiento está en «Quiero crear una cuenta para otra persona» de <a href="manage-account.html">Gestión de cuentas</a>.</p>
+
+  <h3>He olvidado la contraseña</h3>
+  <p>Pida al administrador un enlace para volver a establecer la contraseña. El procedimiento para cuando se ha olvidado la contraseña del administrador (<code>admin</code>) también está en <a href="manage-account.html">Gestión de cuentas</a>.</p>
+
+  <h3>Quiero abrirlo como una aplicación en el ordenador</h3>
+  <p>En Microsoft Edge o Google Chrome del PC, puede instalar gkill como aplicación. Se abre en su propia ventana en lugar de en una pestaña, y puede iniciarlo desde el menú Inicio o la barra de tareas.</p>
+  <ol>
+    <li>Abra gkill en el navegador.</li>
+    <li>Pulse el icono «Instalar aplicación» a la derecha de la barra de direcciones (si no lo encuentra, elija «Aplicaciones» → «Instalar este sitio como aplicación» en el menú del navegador).</li>
+    <li>Al pulsar «Instalar», gkill se abre en su propia ventana. Si la cuenta puede entrar sin contraseña desde este PC, inicia sesión directamente.</li>
+  </ol>
+  <div class="tip">
+    <strong>Sugerencia:</strong> el gkill instalado como aplicación tampoco se abre si gkill_server no está en ejecución (si lo instaló con el instalador, se inicia solo al iniciar sesión en Windows). Los datos de ejemplo se abren en <code>http://127.0.0.1:8888</code>, así que puede instalarlos como una aplicación distinta del gkill instalado (<code>http://localhost:9999</code>), y al pasar de uno a otro no tendrá que volver a iniciar sesión.
+  </div>
+
+  <h3>Quiero actualizar a una versión nueva</h3>
+  <p>Las versiones nuevas de gkill adaptan (migran) los datos de los registros a su formato antes de funcionar. Antes de migrar, copian los datos de configuración a <code>gkill/backups</code> en la carpeta personal. Los datos ya migrados no se pueden abrir con versiones antiguas de gkill.</p>
+  <table>
+    <tr><th>Forma de uso</th><th>Cómo actualizar</th></tr>
+    <tr><td>Instalador de Windows</td><td>Ejecute el nuevo <code>gkill_setup_…exe</code> y elija «Actualizar a la versión …». La migración también se hace automáticamente</td></tr>
+    <tr><td><code>gkill.exe</code> de Windows</td><td>Sustitúyalo por el nuevo <code>gkill.exe</code> e inícielo. Se migra automáticamente al iniciarse</td></tr>
+    <tr><td>Android</td><td>Instale el nuevo APK e inicie la aplicación. Se migra automáticamente al iniciarse</td></tr>
+    <tr><td><code>gkill_server</code></td><td>Detenga el servidor, ejecute <code>gkill_server migrate</code> con la versión nueva y después inícielo</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Sugerencia:</strong> si ejecuta <code>gkill_server migrate --dry_run</code>, solo se muestra el contenido de la migración, sin modificar nada. Si vuelve a ejecutar el instalador, además de actualizar puede elegir reparar, añadir o quitar complementos, cambiar la conexión con IA o desinstalar. Al desinstalar se le pregunta si desea eliminar los datos de los registros (<code>gkill</code> en la carpeta personal). Por defecto se conservan. Si después de actualizar no se inicia, consulte «No se inicia después de actualizar» en <a href="troubleshooting.html">Cuando aparece un error</a>.
+  </div>
+
+  <h2>Elementos de la pantalla (pantalla de registro de cuenta)</h2>
   <table>
     <tr>
-      <th>Tipo de registro</th>
+      <th>Campo / botón</th>
       <th>Descripción</th>
     </tr>
     <tr>
-      <td>Nota</td>
-      <td>Registra notas de texto</td>
+      <td>ID de usuario</td>
+      <td>El nombre de su cuenta. Se escribe al iniciar sesión.</td>
     </tr>
     <tr>
-      <td>Marca de tiempo</td>
-      <td>Registra tiempos de inicio y fin</td>
+      <td>Contraseña · Contraseña (confirmación)</td>
+      <td>La contraseña de su cuenta. Se escribe dos veces la misma.</td>
     </tr>
     <tr>
-      <td>Tarea</td>
-      <td>Gestiona tareas en un tablero Kanban</td>
+      <td>Contraseña de administrador · Contraseña de administrador (confirmación)</td>
+      <td>La contraseña de la cuenta de administrador <code>admin</code>. Se usa para abrir Configuración del servidor y Gestión de cuentas.</td>
     </tr>
     <tr>
-      <td>Estado de ánimo</td>
-      <td>Registra tu estado de ánimo con un valor de 0 a 10</td>
+      <td>Sin contraseña en este PC</td>
+      <td>Permite entrar sin contraseña desde el navegador de este ordenador. Solo aparece cuando se abre en el ordenador en el que se ejecuta gkill.</td>
     </tr>
     <tr>
-      <td>Gasto</td>
-      <td>Registra importes y detalles de gastos</td>
+      <td>Registrarse</td>
+      <td>Crea la cuenta. Al terminar, cambia a la pantalla de inicio de sesión.</td>
     </tr>
     <tr>
-      <td>Marcador</td>
-      <td>Guarda URLs de páginas web</td>
-    </tr>
-    <tr>
-      <td>Registro numérico</td>
-      <td>Registra datos numéricos arbitrarios</td>
-    </tr>
-    <tr>
-      <td>Archivo</td>
-      <td>Sube y registra imágenes o documentos</td>
-    </tr>
-    <tr>
-      <td>Repost</td>
-      <td>Vuelve a mostrar un registro pasado en la lista con la hora actual</td>
-    </tr>
-    <tr>
-      <td>Tarea de repost</td>
-      <td>Añade fecha límite y casilla de completado a un registro existente y lo trata como tarea</td>
-    </tr>
-    <tr>
-      <td>Notificación</td>
-      <td>Añade a un registro un recordatorio para la fecha y hora que elija</td>
-    </tr>
-    <tr>
-      <td>Registro GPS</td>
-      <td>Importa archivos GPX y muestra el recorrido en un mapa</td>
-    </tr>
-    <tr>
-      <td>Registro de commits de Git</td>
-      <td>Lee y muestra el historial de commits del repositorio Git indicado</td>
-    </tr>
-    <tr>
-      <td>Registros de complementos</td>
-      <td>Importa y muestra registros guardados en servicios distintos de gkill</td>
+      <td>gkill versión (arriba a la derecha)</td>
+      <td>La versión de gkill que se está ejecutando.</td>
     </tr>
   </table>
 
-  <h2>Configuración inicial</h2>
-  <h3>Empezar con el instalador de Windows</h3>
-  <ol>
-    <li>Ejecuta <code>gkill_setup_…exe</code> (no hacen falta permisos de administrador).</li>
-    <li>Elige "Instalación rápida" para crear una cuenta con tu nombre de usuario de Windows y entrar desde este PC sin contraseña. Elige "Personalizada" para decidir tú el nombre de la cuenta, la contraseña y los complementos.</li>
-    <li>Si en este PC hay aplicaciones de IA instaladas (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity), la página «Conexión con IA (MCP)» permite que la IA busque y lea tus registros de gkill. Consulta <a href="mcp.html">Integración con IA</a> para más detalles.</li>
-    <li>Al terminar, gkill se abre en el navegador. A partir de entonces se inicia automáticamente al iniciar sesión en Windows, y puedes abrirlo desde "gkill" en el menú Inicio.</li>
-  </ol>
-  <div class="tip">
-    <strong>Consejo:</strong> Ejecuta el instalador de nuevo para reparar, actualizar, añadir o quitar complementos, cambiar la conexión con IA, o desinstalar. Al desinstalar se te pregunta si quieres borrar tus registros (la carpeta <code>gkill</code> de tu carpeta personal). Por defecto se conservan.
-  </div>
-  <h3>Como iniciar</h3>
-  <table>
-    <tr><th>Entorno</th><th>Metodo de inicio</th></tr>
-    <tr><td>Windows</td><td>Ejecutar <code>gkill.exe</code> o <code>gkill_server.exe</code></td></tr>
-    <tr><td>Navegador / PWA</td><td>Iniciar <code>gkill_server</code> y acceder a <code>http://localhost:9999</code> en el navegador</td></tr>
-    <tr><td>Android</td><td>Instalar el APK e iniciar la aplicación. En el primer inicio se requiere el permiso «Acceso a todos los archivos» (los datos se guardan en <code>/sdcard/gkill</code>)</td></tr>
-  </table>
-  <h3>Instalar como aplicación (PC)</h3>
-  <p>En Microsoft Edge o Google Chrome en un PC, puedes instalar gkill como aplicación. Se abre en su propia ventana en lugar de una pestaña, y puedes iniciarla desde el menú Inicio o la barra de tareas.</p>
-  <ol>
-    <li>Abre gkill en el navegador.</li>
-    <li>Pulsa el icono «Instalar aplicación» a la derecha de la barra de direcciones (si no lo encuentras, usa el menú del navegador: «Aplicaciones» → «Instalar este sitio como aplicación»).</li>
-    <li>Pulsa «Instalar». gkill se abre en su propia ventana. Con una cuenta que puede iniciar sesión desde este PC sin contraseña, entras directamente.</li>
-  </ol>
-  <div class="tip">
-    <strong>Consejo:</strong> gkill instalado como aplicación también necesita que gkill_server esté en ejecución (si usaste el instalador, se inicia automáticamente al iniciar sesión en Windows). Los datos de ejemplo se abren en <code>http://127.0.0.1:8888</code>, así que puedes instalarlos como una aplicación distinta de tu gkill instalado (<code>http://localhost:9999</code>), y pasar de uno a otro no te obliga a iniciar sesión de nuevo.
-  </div>
-
-  <h3>Primer registro de cuenta</h3>
-  <ol>
-    <li>Al iniciar gkill por primera vez, la pantalla de registro de cuenta aparecera automáticamente.</li>
-    <li>Ingrese un ID de usuario (este será el nombre de su cuenta).</li>
-    <li>Ingrese una contraseña y vuelva a ingresarla para confirmar.</li>
-    <li>Ingrese una contraseña de administrador y confirmela (establece la contraseña de la cuenta <code>admin</code> creada automáticamente, utilizada para la gestión del servidor).</li>
-    <li>Presione el botón "Registrarse" para crear la cuenta.</li>
-    <li>Será redirigido a la pantalla de inicio de sesión. Inicie sesión con la cuenta que acaba de crear.</li>
-  </ol>
-
-  <div class="tip">
-    <strong>Consejo:</strong> La cuenta <code>admin</code> se crea automáticamente cuando el servidor se inicia por primera vez. Esta pantalla establece la contraseña de <code>admin</code> y crea su cuenta de usuario normal al mismo tiempo.
-  </div>
-
-  <p>Después de iniciar sesión, se mostrara la pantalla predeterminada (Vista de registro de vida por defecto). Configure los ajustes basicos como el idioma y el tema oscuro en la pantalla de configuración.</p>
-
-  <h2>Al actualizar a una versión nueva</h2>
-  <p>Una versión nueva de gkill primero convierte tus registros a la forma que usa esa versión (migración) y después se ejecuta. Antes de migrar, copia los datos de configuración a <code>gkill/backups</code> en tu carpeta personal. Una vez migrados, los datos ya no se pueden abrir con una versión anterior de gkill.</p>
-  <table>
-    <tr><th>Cómo usas gkill</th><th>Cómo actualizar</th></tr>
-    <tr><td>Instalador de Windows</td><td>Ejecuta el nuevo <code>gkill_setup_…exe</code> y elige «Actualizar a la versión …». La migración se hace automáticamente</td></tr>
-    <tr><td><code>gkill.exe</code> de Windows</td><td>Sustitúyelo por el nuevo <code>gkill.exe</code> e inícialo. Migra automáticamente al iniciarse</td></tr>
-    <tr><td>Android</td><td>Instala el nuevo APK e inicia la aplicación. Migra automáticamente al iniciarse</td></tr>
-    <tr><td><code>gkill_server</code></td><td>Detén el servidor, ejecuta <code>gkill_server migrate</code> con la versión nueva y después inícialo</td></tr>
-  </table>
-  <div class="tip">
-    <strong>Consejo:</strong> <code>gkill_server migrate --dry_run</code> solo muestra lo que haría la migración, sin cambiar nada. Si gkill no se inicia después de actualizar, consulta «Cuando gkill no se inicia después de actualizar» en <a href="troubleshooting.html">Cuando aparece un error</a>.
-  </div>
-
-  <h2>Lista de pantallas</h2>
+  <h2>Lista de páginas de ayuda</h2>
   <table>
     <tr>
-      <th>Pantalla</th>
-      <th>Descripción</th>
-      <th>Ayuda detallada</th>
+      <th>Página</th>
+      <th>Léala cuando…</th>
     </tr>
     <tr>
-      <td>Tutorial</td>
-      <td>Desde operaciones basicas hasta tecnicas avanzadas</td>
-      <td><a href="tutorial.html">Tutorial (Básico + Avanzado)</a></td>
+      <td><a href="tutorial.html">Tutorial</a></td>
+      <td>Quiera probar, en la primera pantalla (Vista de registros), a hacer registros, repasarlos y modificarlos</td>
     </tr>
     <tr>
-      <td>Inicio de sesión</td>
-      <td>Pantalla de autenticación</td>
-      <td><a href="login.html">Ayuda de inicio de sesión</a></td>
+      <td><a href="tutorial-advanced.html">Tutorial (avanzado)</a></td>
+      <td>Escritura en el Bloc de notas, plantillas, entradas de tiempo, tareas, agregación, integraciones, compartir y copias de seguridad</td>
     </tr>
     <tr>
-      <td>Saihate</td>
-      <td>Pantalla ligera especializada en agregar registros. Práctica para anotar notas o entradas de tiempo rápidamente</td>
-      <td><a href="saihate.html">Ayuda de Saihate</a></td>
+      <td><a href="simple-record-view.html">Vista de registros</a></td>
+      <td>La primera pantalla que abre una cuenta nueva. Sirve para hacer registros y repasarlos del más nuevo al más antiguo</td>
     </tr>
     <tr>
-      <td>Panel</td>
-      <td>Ver en una sola pantalla las notas de agregación, el mapa GPS y las tareas de la fecha seleccionada</td>
-      <td><a href="dashboard.html">Ayuda del Panel</a></td>
+      <td><a href="records.html">Cómo añadir registros</a></td>
+      <td>Los elementos del menú «+», cómo introducir cada tipo de registro y las acciones sobre los registros (clic derecho o pulsación larga)</td>
     </tr>
     <tr>
-      <td>Puerto</td>
-      <td>Abre varias pantallas a la vez como ventanas pequeñas</td>
-      <td><a href="rudbeckia.html">Ayuda del Puerto</a></td>
+      <td><a href="login.html">Pantalla de inicio de sesión</a></td>
+      <td>Las pantallas para iniciar sesión y para establecer la contraseña</td>
     </tr>
     <tr>
-      <td>Bloc de notas</td>
-      <td>Agregar registros en lote mediante entrada de texto</td>
-      <td><a href="kftl.html">Ayuda del bloc de notas</a></td>
+      <td><a href="rykv.html">Vista del registro de vida</a></td>
+      <td>Pantalla para ordenar los registros en columnas según condiciones, repasarlos y buscarlos (la primera pantalla de la vista detallada)</td>
     </tr>
     <tr>
-      <td>Bloc de notas de tiempo</td>
-      <td>Pantalla híbrida que combina la entrada de notas con la gestión de marcas de tiempo</td>
-      <td><a href="mkfl.html">Ayuda del bloc de notas de tiempo</a></td>
+      <td><a href="kyou.html">Pantalla de un registro</a></td>
+      <td>Pantalla que muestra en detalle el contenido de un registro</td>
     </tr>
     <tr>
-      <td>Tareas</td>
-      <td>Gestión de tareas con tablero Kanban</td>
-      <td><a href="mi.html">Ayuda de tareas</a></td>
+      <td><a href="kftl.html">Bloc de notas</a></td>
+      <td>Pantalla para hacer varios registros a la vez con una forma de escribir fija</td>
     </tr>
     <tr>
-      <td>Vista de registro de vida</td>
-      <td>Listado, búsqueda y consulta de registros</td>
-      <td><a href="rykv.html">Ayuda de la Vista de registro de vida</a></td>
+      <td><a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a></td>
+      <td>Lista de los símbolos y formas de escribir del Bloc de notas</td>
     </tr>
     <tr>
-      <td>En curso</td>
-      <td>Gestionar sesiones de seguimiento de tiempo en curso</td>
-      <td><a href="playing.html">Ayuda de En curso</a></td>
+      <td><a href="kftl-template-struct.html">Estructura de plantillas</a></td>
+      <td>Pantalla para crear y organizar los textos fijos (plantillas) que se usan en el Bloc de notas</td>
     </tr>
     <tr>
-      <td>Registros</td>
-      <td>Vista detallada de registros individuales</td>
-      <td><a href="kyou.html">Ayuda de Registros</a></td>
+      <td><a href="mkfl.html">Bloc de notas de tiempo</a></td>
+      <td>Pantalla con el Bloc de notas junto a la lista de entradas de tiempo que siguen en curso</td>
     </tr>
     <tr>
-      <td>Configuración</td>
-      <td>Configuración de la aplicación</td>
-      <td><a href="application-config.html">Ayuda de configuración</a></td>
+      <td><a href="playing.html">En curso</a></td>
+      <td>Pantalla para ver la lista de entradas de tiempo que siguen en curso y finalizarlas cuando termine</td>
     </tr>
     <tr>
-      <td>Referencia de sintaxis del bloc de notas</td>
-      <td>Referencia de simbolos y formato de la sintaxis del bloc de notas</td>
-      <td><a href="kftl-syntax.html">Ayuda de referencia de sintaxis</a></td>
+      <td><a href="mi.html">Tareas</a></td>
+      <td>Pantalla para ordenar lo que tiene que hacer en tableros y marcarlo cuando esté hecho</td>
     </tr>
     <tr>
-      <td>Estructura de plantilla</td>
-      <td>Definiciones de estructura de plantilla del bloc de notas</td>
-      <td><a href="kftl-template-struct.html">Ayuda de estructura de plantilla</a></td>
+      <td><a href="dnote.html">Vista de agregación</a></td>
+      <td>Sirve para hacer balance contando o sumando los registros según condiciones (se abre dentro de la Vista del registro de vida)</td>
     </tr>
     <tr>
-      <td colspan="3" style="font-size: 0.9em; color: #666;">
-        ※ <a href="dnote.html">Vista de agregación</a> e <a href="ryuu.html">Información relacionada</a> son funciones dentro de la vista de registro de vida. Se pueden alternar desde la barra de herramientas.
-      </td>
+      <td><a href="ryuu.html">Información relacionada</a></td>
+      <td>Sirve para decidir las condiciones con que se muestran otros registros relacionados con el registro elegido (se abre dentro de la Vista del registro de vida)</td>
     </tr>
     <tr>
-      <td>Gestión de cuentas</td>
-      <td>Gestionar cuentas de usuario (Solo admin)</td>
-      <td><a href="manage-account.html">Ayuda de gestión de cuentas</a></td>
+      <td><a href="dashboard.html">Panel</a></td>
+      <td>Pantalla para ver en una sola pantalla la agregación, el mapa y las tareas del día elegido</td>
     </tr>
     <tr>
-      <td>Configuración del servidor</td>
-      <td>Configuración de conexión y TLS del servidor (Solo admin)</td>
-      <td><a href="server-config.html">Ayuda de configuración del servidor</a></td>
+      <td><a href="saihate.html">Saihate</a></td>
+      <td>Pantalla limitada a hacer registros</td>
     </tr>
     <tr>
-      <td>Integración con IA</td>
-      <td>Conectar asistentes de IA como Claude con gkill</td>
-      <td><a href="mcp.html">Ayuda de integración con IA</a></td>
+      <td><a href="rudbeckia.html">Puerto</a></td>
+      <td>Pantalla para usar varias pantallas a la vez, colocadas como ventanas pequeñas</td>
     </tr>
     <tr>
-      <td>Complementos</td>
-      <td>Importa registros guardados en servicios distintos de gkill y los muestra en la lista</td>
-      <td><a href="plugin.html">Ayuda de complementos</a></td>
+      <td><a href="application-config.html">Configuración</a></td>
+      <td>La configuración de la visualización y de cada pantalla</td>
     </tr>
     <tr>
-      <td>Página compartida</td>
-      <td>La pantalla de solo lectura que ven quienes reciben un enlace de compartir</td>
-      <td><a href="shared-page.html">Ayuda de la página compartida</a></td>
+      <td><a href="manage-account.html">Gestión de cuentas</a></td>
+      <td>Añadir cuentas, volver a establecer contraseñas y decidir dónde se guardan los registros (solo administradores)</td>
     </tr>
     <tr>
-      <td>Reloj (Wear OS)</td>
-      <td>Configurar el teléfono y usar Registrar / En curso / Ánimo desde el reloj</td>
-      <td><a href="wear.html">Ayuda del reloj</a></td>
+      <td><a href="server-config.html">Configuración del servidor</a></td>
+      <td>Decidir cómo funciona el servidor, por ejemplo, el uso desde otros dispositivos o TLS (solo administradores)</td>
     </tr>
     <tr>
-      <td>Cuando aparece un error</td>
-      <td>Cómo leer el error mostrado arriba a la derecha y qué hacer según la causa</td>
-      <td><a href="troubleshooting.html">Ayuda sobre errores</a></td>
+      <td><a href="mcp.html">Integración con IA</a></td>
+      <td>Conectar gkill con asistentes de IA como Claude</td>
+    </tr>
+    <tr>
+      <td><a href="plugin.html">Complementos</a></td>
+      <td>Importar registros que quedaron en servicios distintos de gkill y mostrarlos en la lista</td>
+    </tr>
+    <tr>
+      <td><a href="shared-page.html">Página compartida</a></td>
+      <td>Pantalla de solo lectura que ve quien recibe un enlace compartido</td>
+    </tr>
+    <tr>
+      <td><a href="wear.html">Reloj (Wear OS)</a></td>
+      <td>La configuración en el smartphone y el uso de «Registrar», «En curso» y «Ánimo» desde el reloj</td>
+    </tr>
+    <tr>
+      <td><a href="troubleshooting.html">Cuando aparece un error</a></td>
+      <td>Cómo leer los errores que aparecen arriba a la derecha y qué hacer según la causa</td>
     </tr>
   </table>
-
-  <h2>Tu primer registro en 60 segundos</h2>
-  <ol>
-    <li>Inicia sesión.</li>
-    <li>Se muestra la pantalla Vista de registro de vida (por defecto, la Vista de registro de vida se abre justo después de iniciar sesión).</li>
-    <li>Toca el botón "+" en la esquina inferior derecha de la pantalla.</li>
-    <li>Selecciona "Bloc de notas" en el menú.</li>
-    <li>Escribe lo que quieras registrar en el área de texto (por ejemplo: <code>Hoy almorce curry</code>).</li>
-    <li>Pulsa el botón "Guardar" y el registro aparecera inmediatamente en el cronograma de la Vista de registro de vida.</li>
-  </ol>
-  <div class="tip">
-    <strong>Consejo:</strong> La forma básica de agregar registros es usando el botón "+" en la pantalla Vista de registro de vida. Lo que registres se puede consultar directamente en la Vista de registro de vida. Consulta el <a href="tutorial.html">Tutorial</a> para ver el uso en detalle.
-  </div>
-  <div class="tip">
-    <strong>Consejo:</strong> Tocar el botón "+" abre un menú; mantener pulsado abre directamente el bloc de notas.
-  </div>
-  <div class="tip">
-    <strong>Consejo:</strong> La pantalla Saihate también está disponible para registros desde la pantalla de bloqueo o registros rápidos. Consulta la <a href="saihate.html">ayuda de Saihate</a> para más detalles.
-  </div>
 
   <h2>Glosario</h2>
   <table>
     <tr>
-      <th>Termino</th>
+      <th>Término</th>
       <th>Descripción</th>
     </tr>
     <tr>
       <td>Registro</td>
-      <td>Termino general para los registros en gkill. Abarca todos los tipos de registro, incluyendo notas, marcas de tiempo, tareas y más</td>
+      <td>El nombre de todo lo que se guarda en gkill. Incluye notas, entradas de tiempo, tareas, estados de ánimo, gastos, etc.</td>
     </tr>
     <tr>
-      <td>Sintaxis del bloc de notas</td>
-      <td>Sintaxis de entrada de texto utilizada en el bloc de notas. Al agregar simbolos al inicio de cada línea, puedes crear diferentes tipos de registros a la vez</td>
+      <td>Vista de registros</td>
+      <td>La pantalla, limitada a las acciones más usadas, que abre primero una cuenta nueva</td>
     </tr>
     <tr>
-      <td>Marca de tiempo</td>
-      <td>Función de seguimiento de tiempo. Registra los tiempos de inicio y fin de trabajos o actividades</td>
+      <td>Vista simple · Vista detallada</td>
+      <td>Usar solo la Vista de registros (vista simple) o poder ir y venir entre pantallas como la Vista del registro de vida, Tareas o la Vista de agregación (vista detallada). Se pasa a la vista detallada con «Cambiar a la vista detallada» en la configuración de la Vista de registros, y se vuelve a la vista simple con «Visualización» en la configuración de la Vista del registro de vida y otras pantallas</td>
+    </tr>
+    <tr>
+      <td>Sintaxis del Bloc de notas</td>
+      <td>La forma de escribir del Bloc de notas. Si pone un símbolo al principio de la línea, puede hacer a la vez otros tipos de registros, como estados de ánimo o gastos</td>
+    </tr>
+    <tr>
+      <td>Entrada de tiempo</td>
+      <td>Registro que guarda la hora en que empezó y terminó algo, como un trabajo o el sueño</td>
     </tr>
     <tr>
       <td>Saihate</td>
-      <td>Pantalla para añadir registros de forma segura incluso desde la pantalla de bloqueo. Funciona como centro de adición de registros</td>
+      <td>Pantalla limitada a hacer registros</td>
     </tr>
     <tr>
-      <td>Vista de registro de vida</td>
-      <td>Pantalla para listar y buscar registros</td>
+      <td>Vista del registro de vida</td>
+      <td>Pantalla para ordenar los registros en columnas según condiciones, repasarlos y buscarlos</td>
     </tr>
     <tr>
-      <td>Vista de Agregación</td>
-      <td>Función para mostrar agregaciones y estadísticas de datos</td>
+      <td>Vista de agregación</td>
+      <td>Función para contar o sumar los registros según condiciones y hacer balance con tablas y gráficos</td>
     </tr>
     <tr>
-      <td>Información Relacionada</td>
-      <td>Función que busca y muestra automáticamente los registros relacionados</td>
+      <td>Información relacionada</td>
+      <td>Función que muestra otros registros relacionados con el registro elegido</td>
     </tr>
     <tr>
       <td>Repositorio</td>
-      <td>Lugar donde se guardan los registros. Puedes usar varios repositorios según el uso</td>
+      <td>Los archivos y carpetas donde se guardan los registros. Están separados por tipo de registro, y el administrador los decide en «Asignar almacenamiento» de Gestión de cuentas</td>
     </tr>
     <tr>
       <td>Perfil</td>
-      <td>Conjunto de ajustes de cada dispositivo que usa, para poder seguir usando la misma configuración al cambiar de dispositivo</td>
+      <td>Conjunto con nombre de la configuración del servidor y la asignación de repositorios. El administrador lo cambia en Configuración del servidor. Normalmente se usa uno solo</td>
     </tr>
     <tr>
       <td>Etiqueta</td>
-      <td>Marca que se añade a un registro. Un registro puede tener varias y sirven de referencia al buscar después</td>
+      <td>Marca que se pone a un registro. Se pueden poner varias a un mismo registro, y sirven de pista para buscarlo más tarde</td>
     </tr>
     <tr>
       <td>Tarea de repost</td>
-      <td>Un registro existente que puede usarse como tarea sin reescribirlo</td>
+      <td>Un registro existente que se puede tratar tal cual como tarea, sin volver a escribirlo</td>
     </tr>
     <tr>
       <td>Compartir</td>
-      <td>Función que permite mostrar los registros elegidos mediante un enlace, incluso a quien no tiene cuenta de gkill</td>
+      <td>Función para mostrar los registros elegidos mediante un enlace, incluso a personas sin cuenta de gkill</td>
     </tr>
     <tr>
       <td>Complemento</td>
-      <td>Función adicional que importa registros de servicios distintos de gkill y los muestra en la lista</td>
+      <td>Función adicional que importa los registros de servicios distintos de gkill y los muestra en la lista</td>
     </tr>
   </table>

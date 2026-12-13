@@ -1,104 +1,79 @@
-<!-- title: Saihate - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Saihate</span></nav>
-  <h1>Saihate</h1>
-  <p>Pantalla para añadir registros de forma segura incluso desde la pantalla de bloqueo. Funciona como centro para añadir rápidamente todo tipo de registros.</p>
-  <p>Saihate no tiene funciones para ver ni editar registros: está especializado en añadirlos. Así no hay riesgo de modificar por error un registro existente. Funciona dentro de una sesión autenticada, lo que significa que solo es accesible mientras se ha iniciado sesión.</p>
+<!-- title: Pantalla Saihate - Ayuda -->
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Pantalla Saihate</span></nav>
+  <h1>Pantalla Saihate</h1>
+  <p>Es una pantalla «solo para hacer registros». No tiene lista, ni búsqueda, ni edición, así que puede dejarla abierta sin miedo a cambiar o borrar por un toque accidental los registros anteriores. Úsela cuando quiera anotar enseguida lo que se le ocurra, o para recibir lo que envíe desde otras aplicaciones con «Compartir».</p>
+  <p>Se abre pulsando el título de arriba de la Vista del registro de vida u otra pantalla y eligiendo «Saihate». Solo se puede usar con la sesión iniciada.</p>
   <div class="tip">
-    <strong>Cuándo usar cada pantalla:</strong> Use Saihate para anotar rápidamente una nota o entrada de tiempo, la Vista de Registro de Vida para buscar y explorar sus registros, y el Bloc de Notas para registrar en lote mediante entrada de texto.
+    <strong>Cuál usar:</strong> para anotar algo rápidamente, Saihate; para repasar o buscar registros, la Vista del registro de vida; para hacer varios registros a la vez escribiendo un texto, el Bloc de notas.
   </div>
 
-  <h2>Botones de la barra de herramientas</h2>
+  <h2>En estos casos</h2>
+
+  <h3>Quiero hacer un registro enseguida</h3>
+  <ol>
+    <li>Pulse «+» abajo a la derecha.</li>
+    <li>Elija el tipo de registro que quiere hacer (Bloc de notas, Bloc de notas de tiempo, Registros numéricos, Marcadores, Registro de tiempo, Tareas, Gastos, Estado de ánimo, Subir).</li>
+    <li>Introduzca el contenido y pulse «Guardar».</li>
+  </ol>
+  <p>Si mantiene pulsado «+» o pulsa la tecla <kbd>Enter</kbd>, el Bloc de notas se abre al momento. El menú de esta pantalla no tiene «Guardar portapapeles», y tampoco funciona <kbd>Ctrl</kbd>+<kbd>V</kbd>. Cómo introducir cada tipo está en <a href="records.html#add">Cómo añadir registros</a>.</p>
+  <p>Los registros hechos no aparecen en esta pantalla. Para repasarlos, abra la <a href="rykv.html">Vista del registro de vida</a> u otra pantalla.</p>
+
+  <h3>Quiero guardar lo que envío desde otras aplicaciones</h3>
+  <p>Si ha instalado gkill con «Instalar aplicación» en Chrome del smartphone, gkill aparece entre los destinos de «Compartir» de otras aplicaciones. Inicie sesión antes en ese gkill.</p>
+  <ol>
+    <li>En otra aplicación, pulse «Compartir» y elija gkill como destino.</li>
+    <li>Se guarda y en esta pantalla aparece «Guardado». Al poco, la pantalla se cierra.</li>
+  </ol>
+  <p>Lo que contiene la dirección de una página (URL) se guarda como <strong>marcador</strong>, y los demás textos, como <strong>nota</strong>. Si no se pudo guardar, «Error al guardar» se queda en la pantalla; vuelva a enviarlo.</p>
+  <p>Si vuelve a enviar el mismo contenido en menos de 24 horas, en la pantalla «El contenido compartido está duplicado» se le pregunta «El mismo contenido ya se ha guardado. ¿Guardarlo de nuevo?». Si quiere guardar lo mismo a propósito, pulse «Guardar de todos modos»; si lo envió por error, pulse «Cancelar».</p>
+
+  <h3>Quiero ir a otras pantallas</h3>
+  <p>Esta pantalla no tiene ni menú para ir a otras pantallas ni botón de configuración. Vuelva a la pantalla anterior con «Atrás» del navegador o abra de nuevo la dirección de gkill.</p>
+
+  <h2>Elementos de la pantalla</h2>
+  <p>Los botones de arriba están, de izquierda a derecha, en este orden: «Recargar», «?» y «Cerrar sesión».</p>
   <table>
     <tr>
-      <th>Botón</th>
-      <th>Descripción</th>
+      <th>Nombre</th>
+      <th>Qué hace / cómo se usa</th>
     </tr>
     <tr>
-      <td><span class="icon">&#128260;</span> Recargar</td>
-      <td>Recarga los datos. <strong>Mantener pulsado:</strong> fuerza la recarga.</td>
+      <td>Flecha circular (Recargar)</td>
+      <td>Vuelve a leer los lugares donde se guardan los registros y abre de nuevo la pantalla. Si lo mantiene pulsado, antes de recargar también borra lo que tenía preparado de antemano: miniaturas de fotos, vídeos y contenido de los ZIP.</td>
+    </tr>
+    <tr>
+      <td>? (Ayuda)</td>
+      <td>Abre esta página.</td>
     </tr>
     <tr>
       <td>Cerrar sesión</td>
-      <td>Cierra la sesión.</td>
-    </tr>
-    <tr><td>&#10068; Ayuda</td><td>Muestra la ayuda de la pantalla actual.</td></tr>
-  </table>
-
-  <h2>Botón de acción flotante (+)</h2>
-  <p>Al tocar el botón «+» de la esquina inferior derecha, aparece el menú para añadir los distintos tipos de registro.</p>
-
-  <table>
-    <tr>
-      <th>Elemento del menú</th>
-      <th>Contenido</th>
-      <th>Descripción</th>
+      <td>Se le pregunta «¿Está seguro de que desea cerrar sesión?»; pulse «Cerrar sesión». Si lo mantiene pulsado, cierra los lugares donde se guardan los registros antes de cerrar la sesión.</td>
     </tr>
     <tr>
-      <td>Bloc de notas</td>
-      <td>Entrada de texto</td>
-      <td>Abre la pantalla para introducir notas y otros registros con la sintaxis del bloc de notas.</td>
-    </tr>
-    <tr>
-      <td>Bloc de notas de tiempo</td>
-      <td>Texto + registro de tiempo</td>
-      <td>Abre la pantalla que gestiona a la vez la entrada de notas y las entradas de tiempo en curso.</td>
-    </tr>
-    <tr>
-      <td>Registros numéricos</td>
-      <td>Registrar un número</td>
-      <td>Registra cualquier dato numérico.</td>
-    </tr>
-    <tr>
-      <td>Marcadores</td>
-      <td>Registrar una URL</td>
-      <td>Guarda la URL de una página web como marcador.</td>
-    </tr>
-    <tr>
-      <td>Registro de tiempo</td>
-      <td>Iniciar la medición del tiempo</td>
-      <td>Inicia una nueva sesión de registro de tiempo.</td>
-    </tr>
-    <tr>
-      <td>Tareas</td>
-      <td>Añadir una tarea</td>
-      <td>Crea una nueva tarea.</td>
-    </tr>
-    <tr>
-      <td>Gastos</td>
-      <td>Registrar un importe</td>
-      <td>Registra el importe y el concepto de un gasto.</td>
-    </tr>
-    <tr>
-      <td>Estado de ánimo</td>
-      <td>Registrar el ánimo (0-10)</td>
-      <td>Registra su estado de ánimo actual con un valor de 0 a 10.</td>
-    </tr>
-    <tr>
-      <td>Subir</td>
-      <td>Subir un archivo</td>
-      <td>Sube y registra archivos como imágenes o documentos.</td>
+      <td>+</td>
+      <td>Abre el menú para hacer registros. Si lo mantiene pulsado, se abre directamente el Bloc de notas.</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Mantener pulsado:</strong> Si mantiene pulsado el botón «+», se abre directamente el bloc de notas. Es útil cuando quiere tomar una nota rápidamente.
-  </div>
+  <h2>Conviene saber</h2>
+  <p>Si añade lo siguiente al final de la dirección de esta pantalla y la guarda en la pantalla de inicio o en los marcadores, al abrirla se abre directamente esa pantalla para añadir registros (por ejemplo: <code>/saihate?dialog=lantana</code> para el estado de ánimo).</p>
+  <ul class="terms">
+    <li><code>?dialog=kftl</code> — Bloc de notas</li>
+    <li><code>?dialog=mkfl</code> — Bloc de notas de tiempo</li>
+    <li><code>?dialog=kc</code> — Registros numéricos</li>
+    <li><code>?dialog=urlog</code> — Marcadores</li>
+    <li><code>?dialog=timeis</code> — Registro de tiempo</li>
+    <li><code>?dialog=mi</code> — Tareas</li>
+    <li><code>?dialog=nlog</code> — Gastos</li>
+    <li><code>?dialog=lantana</code> — Estado de ánimo</li>
+    <li><code>?dialog=file</code> — Subir</li>
+  </ul>
 
-  <div class="tip">
-    <strong>Consejo:</strong> La pantalla que se muestra al iniciar sesión se puede cambiar en la configuración con la opción «Vista por defecto al iniciar».
-  </div>
-
-  <div class="tip">
-    <strong>Atajo:</strong> Presione Enter en esta pantalla para abrir el diálogo del bloc de notas. Es conveniente para agregar registros rápidamente.
-  </div>
-
-  <h2>Documentos Relacionados</h2>
+  <h2>Páginas relacionadas</h2>
   <ul>
-    <li><a href="getting-started.html">Primeros Pasos</a></li>
-    <li><a href="kftl.html">Bloc de notas</a></li>
-    <li><a href="mkfl.html">Bloc de notas de tiempo</a></li>
-    <li><a href="mi.html">Tareas</a></li>
-    <li><a href="rykv.html">Vista de Registro de Vida</a></li>
-    <li><a href="playing.html">En curso</a></li>
-    <li><a href="application-config.html">Configuración</a></li>
+    <li><a href="records.html">Cómo añadir registros</a></li>
+    <li><a href="kftl.html">Pantalla del Bloc de notas</a></li>
+    <li><a href="mkfl.html">Pantalla del Bloc de notas de tiempo</a></li>
+    <li><a href="rykv.html">Pantalla Vista del registro de vida</a></li>
+    <li><a href="playing.html">Pantalla En curso</a></li>
   </ul>

@@ -1,260 +1,248 @@
 <!-- title: Aggregation View - Help -->
   <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Aggregation View</span></nav>
   <h1>Aggregation View</h1>
-  <p>A screen for aggregating and visualizing life log data based on conditions. You can define Items, Lists, Trend Graphs, and Correlation Graphs for comparing multiple metrics.</p>
-  <div class="tip">
-    <strong>Tip:</strong> The Aggregation View is a toggle feature within the Life Log View screen. Click the aggregation icon in the Life Log View toolbar to display it.
-  </div>
-
-  <h2>Definition Management</h2>
-  <table>
-    <tr>
-      <th>Element</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Tabs</td>
-      <td>Each aggregation definition is displayed as a tab. Click a tab to switch between definitions.</td>
-    </tr>
-    <tr>
-      <td>Definition Name</td>
-      <td>A text field where you can edit the name of the aggregation definition.</td>
-    </tr>
-    <tr>
-      <td>+ Button (next to tabs)</td>
-      <td>Adds a new aggregation definition.</td>
-    </tr>
-    <tr>
-      <td>Delete Button</td>
-      <td>Deletes the currently displayed aggregation definition.</td>
-    </tr>
-    <tr>
-      <td>Add / delete column buttons (edit screen)</td>
-      <td>Add or remove the "columns" that stack items vertically. The button at the right end of the table adds a column, and the button above a column deletes that column together with its items. The last column cannot be deleted.</td>
-    </tr>
-  </table>
-
-  <h2>Screen Elements</h2>
-  <table>
-    <tr>
-      <th>Element</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Date Range</td>
-      <td>Displays the time period for aggregation.</td>
-    </tr>
-    <tr>
-      <td>Download Button</td>
-      <td>Downloads the aggregation results in JSON format.</td>
-    </tr>
-    <tr>
-      <td>+ Button (floating)</td>
-      <td>Displays a menu for adding an Item, List, Trend Graph, or Correlation Graph.</td>
-    </tr>
-  </table>
-
-  <h2>Items (Single Aggregate Value)</h2>
-  <p>Displays aggregate values of data matching the conditions in the format: "Title: Prefix [Aggregate Result] Suffix".</p>
-  <table>
-    <tr>
-      <th>Setting</th>
-      <th>Type</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Title</td>
-      <td>Text Input</td>
-      <td>Sets the display name of the item.</td>
-    </tr>
-    <tr>
-      <td>Prefix</td>
-      <td>Text Input</td>
-      <td>Text displayed before the aggregate value.</td>
-    </tr>
-    <tr>
-      <td>Suffix</td>
-      <td>Text Input</td>
-      <td>Text displayed after the aggregate value.</td>
-    </tr>
-    <tr>
-      <td>Aggregate Target</td>
-      <td>Dropdown</td>
-      <td>Selects the aggregation method (count, sum, average, max, min, etc.).</td>
-    </tr>
-    <tr>
-      <td>Predicate Group</td>
-      <td>Condition Editor</td>
-      <td>Filters the aggregation targets using AND/OR conditions.</td>
-    </tr>
-  </table>
-
-  <h2>Lists (Grouped Aggregation)</h2>
-  <p>Displays aggregation results grouped by key in a list format.</p>
-  <table>
-    <tr>
-      <th>Setting</th>
-      <th>Type</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Title / Prefix / Suffix</td>
-      <td>Text Input</td>
-      <td>Same settings as Items.</td>
-    </tr>
-    <tr>
-      <td>Aggregate Target</td>
-      <td>Dropdown</td>
-      <td>Selects the aggregation method.</td>
-    </tr>
-    <tr>
-      <td>Group Key</td>
-      <td>Dropdown</td>
-      <td>Choose what to group by (title, data type, tag, shop, mood, month, week, day of week, date, and so on). "Title" groups by memo bodies, the titles of numeric records, timestamps and tasks, expense items, bookmark titles and Git commit messages.</td>
-    </tr>
-    <tr>
-      <td>Sort By</td>
-      <td>Dropdown</td>
-      <td>"Aggregated Value" sorts by the size of the aggregated value; "Aggregation Key" sorts by the group heading. Expenses are compared by amount (money spent is negative, but the largest spending still comes first). Headings compare numbers by their value; dates, weeks and months sort by date, and days of the week from Monday to Sunday.</td>
-    </tr>
-    <tr>
-      <td>Order</td>
-      <td>Dropdown</td>
-      <td>"Descending" puts the largest first (for headings, the latest date or the Sunday side first); "Ascending" puts the smallest first. Lists created before these settings existed keep their previous order: "Aggregated Value", "Descending".</td>
-    </tr>
-    <tr>
-      <td>Predicate Group</td>
-      <td>Condition Editor</td>
-      <td>Filters the aggregation targets using AND/OR conditions.</td>
-    </tr>
-  </table>
-
-  <h2>Trend Graph (Time-Series Aggregation)</h2>
-  <p>Aggregates matching data into fixed time periods and displays the trend as a line or bar chart. Hover over a point on the chart to see the aggregate value for each period.</p>
-  <table>
-    <tr>
-      <th>Setting</th>
-      <th>Type</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Title</td>
-      <td>Text input</td>
-      <td>Sets the display name of the trend graph.</td>
-    </tr>
-    <tr>
-      <td>Aggregate Target</td>
-      <td>Dropdown</td>
-      <td>Selects the aggregation method (count, sum, average, max, min, etc.).</td>
-    </tr>
-    <tr>
-      <td>Granularity</td>
-      <td>Dropdown</td>
-      <td>Selects the time period unit: "Daily", "Weekly", or "Monthly".</td>
-    </tr>
-    <tr>
-      <td>Chart Type</td>
-      <td>Dropdown</td>
-      <td>Selects "Line" or "Bar".</td>
-    </tr>
-    <tr>
-      <td>Predicate Group</td>
-      <td>Condition editor</td>
-      <td>Narrows down the aggregation target with AND/OR conditions.</td>
-    </tr>
-  </table>
-
-  <h2>Correlation Graph</h2>
-  <p>Aggregate 2 to 10 metrics by the same day, week, or month and display their relationships as a heatmap and scatter plot. Each metric has its own name, aggregate target, and conditions.</p>
-  <p>Select a cell to see the coefficient, number of paired periods, p-value, 95% confidence interval, and scatter plot. Pearson and Spearman are available.</p>
-  <p>With a positive time lag, the row metric is compared from an earlier period to the column metric from a later period. Periods missing either observation are excluded.</p>
-  <p>Selecting "Treat periods without records as 0" on a metric includes periods with no records for that metric as observations of 0. Use it to compare days when something happened against days when it did not, for events that do not occur every day such as purchases or stamps. It is available only for count and sum metrics, and periods before you started recording also become 0, so narrow the date range.</p>
-  <p>"Where to count stamps that span periods" lets you choose, per metric, whether a time entry that spans periods is split across them or counted whole in the period it started or ended. For stamps such as sleep that you want to compare with the metrics of the morning they ended, choose "Whole stamp in the period it ended".</p>
-
-  <h2>Predicate Group Editing</h2>
-  <table>
-    <tr>
-      <th>Element</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Logic</td>
-      <td>Select AND / OR / NOT to set how conditions are combined.</td>
-    </tr>
-    <tr>
-      <td>Add Predicate</td>
-      <td>Adds a new condition to the group.</td>
-    </tr>
-    <tr>
-      <td>Add Group</td>
-      <td>Adds a nested predicate group.</td>
-    </tr>
-    <tr>
-      <td>Delete Group</td>
-      <td>Deletes this predicate group.</td>
-    </tr>
-    <tr>
-      <td>Each Condition</td>
-      <td>Sets the condition type and value (filter by data type, tag, title, amount, shop name, mood value, lines of code, and so on).</td>
-    </tr>
-  </table>
-  <p>Besides these, you can pick conditions that compare with the record you currently have selected: "Title equals target", "All tags equal target", "Some tags equal target", "Data type equals target" and "ID equals target". See "Conditions that compare with the selected record" in <a href="ryuu.html">Related Information</a> for details.</p>
-
-  <h2>Operations</h2>
-  <table>
-    <tr>
-      <th>Operation</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Double-click</td>
-      <td>While viewing, double-clicking an item or a list row opens the records used for the aggregation. On the edit screen, it opens the item's editing screen (the record list does not open).</td>
-    </tr>
-    <tr>
-      <td>Right-click</td>
-      <td>Displays the context menu (Edit / Delete).</td>
-    </tr>
-    <tr>
-      <td>Drag & Drop</td>
-      <td>Changes the display order of items, lists, and trend graphs.</td>
-    </tr>
-  </table>
-
-  <h2>Bottom Action Buttons</h2>
-  <table>
-    <tr>
-      <th>Button</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Apply</td>
-      <td>Saves all definition changes.</td>
-    </tr>
-    <tr>
-      <td>Cancel</td>
-      <td>Discards changes and closes the dialog.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Tip:</strong> Items are useful for single aggregate values (e.g. monthly total expenses), Lists for grouped aggregations (e.g. expenses by store), and Trend Graphs for tracking changes over time (e.g. weekly mood changes, monthly expense trends).
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Combine conditions to create complex aggregation queries.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Use drag & drop to freely reorder the display of items and lists.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Aggregation results can be downloaded as JSON for analysis with external tools.
-  </div>
-
-  <h2>Related Documents</h2>
+  <p>This feature counts your records and works out totals and averages so you can see trends. You can show things like “total spending this month”, “spending per shop”, “how your mood changes week by week” and “how sleep length relates to the next day's mood”.</p>
+  <p>The Aggregation View has a <strong>place to view it</strong> and a <strong>place to build it</strong>.</p>
   <ul>
-    <li><a href="application-config.html">Settings</a></li>
-    <li><a href="rykv.html">Life Log View</a></li>
-    <li><a href="getting-started.html">Getting Started</a></li>
+    <li><strong>View</strong> — Open it with “Toggle Aggregation View” at the top of Life Log View. It aggregates the records of the column you have selected. The same aggregations also appear on the Dashboard. Here you can only view them; you cannot change their contents.</li>
+    <li><strong>Build and edit</strong> — Press “Aggregation View” on the Settings screen to open the editing screen. This page can also be opened from “?” on that screen.</li>
+  </ul>
+
+  <h2>What do you want to do?</h2>
+
+  <h3>View an aggregation</h3>
+  <ol>
+    <li>In Life Log View, select the column showing the records you want to aggregate. To limit the period, set the dates with “Period” in the sidebar.</li>
+    <li>Press “Toggle Aggregation View” at the top. The aggregation opens to the right of the column.</li>
+    <li>If there are many records, “Fetching data” and “Aggregating” appear before the results.</li>
+  </ol>
+  <p>The aggregated period is shown at the top (the dates in the column's “Period”; if none are set, the first and last dates of the aggregated records; if there are no records, “Entire Period”). Selecting another column aggregates again using that column's records. If you have two or more sets of aggregations (definitions), switch between them with the tabs at the top.</p>
+
+  <h3 id="create">Build an aggregation (example: total spending)</h3>
+  <figure>
+    <img src="images/dnote-config-button.png" alt="Buttons near the bottom of the Settings screen: Tag Structure, Repository Structure, Profile Structure, Record Type Structure, Board Structure, Template Structure, Aggregation View, Related Information, Search Conditions and Skills">
+    <figcaption>Buttons near the bottom of the Settings screen. “Aggregation View” opens the editing screen.</figcaption>
+  </figure>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/dnote-add-item.png" alt="The screen for adding an aggregation item. Title is “Total spending”, Aggregation Target is “Total Expense”, Condition is “Data Type” and Condition Value is “Expense”">
+    <figcaption>Building “Total spending”. The numbers match the steps.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Press “Aggregation View” on the Settings screen to open the editing screen.</li>
+    <li>Press “+” at the bottom right and choose “Add Aggregation Item”.</li>
+    <li>Enter “Total spending” in “Title” <span class="mark">1</span>, and choose “Total Expense” in “Aggregation Target” <span class="mark">2</span>.</li>
+    <li>Press “Add Condition” <span class="mark">3</span>. Leave “Condition” as “Data Type”, choose “Expense” in “Condition Value” <span class="mark">4</span>, and press “Save” <span class="mark">5</span>.</li>
+    <li>Press “Apply” on the editing screen, then <strong>go back to the Settings screen and press “Apply” again.</strong> Only then is it saved.</li>
+  </ol>
+  </div>
+  </div>
+  <p>Which period to aggregate is not decided here. It is decided by the column's conditions (such as “Period”) when you view it.</p>
+
+  <h3>Aggregate by group (example: spending per shop)</h3>
+  <ol>
+    <li>On the editing screen, choose “Add Aggregation List” from “+” at the bottom right.</li>
+    <li>Choose “Total Expense” in “Aggregation Target” and “Shop Name” in “Aggregation Key”.</li>
+    <li>With “Add Condition”, set “Data Type” to “Expense”, and press “Save”.</li>
+    <li>Press “Apply” on the editing screen and “Apply” on the Settings screen.</li>
+  </ol>
+  <p>The total for each shop appears, one per line. Setting “Aggregation Key” to “Related Month” splits it by month, and “Related Day of Week” splits it by day of the week.</p>
+
+  <h3>See changes over time in a graph (example: weekly mood)</h3>
+  <ol>
+    <li>On the editing screen, choose “Add Trend Graph” from “+” at the bottom right.</li>
+    <li>Choose “Average Mood Value” in “Aggregation Target”, “Weekly” in “Granularity”, and “Line” or “Bar” in “Chart Type”.</li>
+    <li>Add conditions if needed, press “Save”, and press “Apply” twice (on the editing screen and on the Settings screen).</li>
+  </ol>
+  <p>Press a point or bar in the graph to see the value for that period.</p>
+
+  <h3>See how two things relate (correlation graph)</h3>
+  <p>On the editing screen, choose “Add Correlation Graph” from “+” at the bottom right. It aggregates 2 to 10 “metrics” by the same day, week or month, and shows how the metrics relate to each other in a table and scatter plots. For each metric, set the “Metric Name”, the “Aggregation Target” and conditions (add more with “Add Metric”).</p>
+  <ul>
+    <li>Press a cell in the table to see the “Correlation Coefficient”, the number of periods compared (“n=”), “p=”, the “95% Confidence Interval” and a scatter plot. For “Correlation Method”, choose “Pearson” or “Spearman”.</li>
+    <li>Setting “Time Lag” to a positive number compares the row's metric in the earlier period with the column's metric in the later period. Periods where either has no records are left out of the calculation.</li>
+    <li>Choosing “Treat periods without records as 0” counts periods with no records for that metric as 0 in the calculation. Use it when you want to compare things that do not happen every day, such as shopping or time entries, between “days it happened” and “days it did not”. It can be chosen only for count and total aggregation targets. Periods before you started recording also become 0, so narrow down the period.</li>
+    <li>In “Where to count stamps that span periods”, choose how to handle time entries that span days: “Split across periods”, “Whole stamp in the period it started” or “Whole stamp in the period it ended”. To compare sleep with metrics for “the morning you woke up”, choose “Whole stamp in the period it ended”.</li>
+  </ul>
+
+  <h3>See the records used in an aggregation</h3>
+  <p>Where you view it, double-click an aggregation item or a line of an aggregation list to open the list of records behind that value.</p>
+
+  <h3>Keep the records used in an aggregation in a file</h3>
+  <p>Press “Download” at the top right of where you view it to save the records used in the aggregation themselves into one file (<code>gkill_export_data_….json</code>). It does not save the aggregation results.</p>
+
+  <h3>Edit, delete or reorder aggregations you have made</h3>
+  <p>Do this on the editing screen opened with “Aggregation View” on the Settings screen.</p>
+  <ul>
+    <li>Edit or delete: Right-click an aggregation item, aggregation list or graph and choose “Edit” or “Delete”. An aggregation item can also be opened for editing by double-clicking it.</li>
+    <li>Reorder: On a computer, you can drag them (for aggregation lists and graphs, grab the heading).</li>
+  </ul>
+  <p>When you are done, press “Apply” on the editing screen and “Apply” on the Settings screen.</p>
+
+  <h3>Split aggregations into sets</h3>
+  <p>You can split aggregations into sets (definitions), such as “Household budget” and “Health”. Add a set with “+” (“Add Definition”) next to the tabs at the top of the editing screen, and enter a name in “Definition Name”. To delete the current set, press the trash can (“Delete Definition”) next to its name (shown only when there are two or more sets).</p>
+
+  <h2>What's on the screen</h2>
+  <h3>Editing screen</h3>
+  <figure>
+    <img src="images/dnote-editor.png" alt="The Aggregation View editing screen. Definition tabs and the definition name at the top, a column of aggregation items and an aggregation list below them, and + and Apply at the bottom right">
+    <figcaption>The editing screen (with the window widened to the right). The numbers match the table below.</figcaption>
+  </figure>
+  <table>
+    <tr>
+      <th>No.</th>
+      <th>Name</th>
+      <th>What it does / how to use it</th>
+    </tr>
+    <tr>
+      <td><span class="mark">1</span></td>
+      <td>Transparent, ?, × (top bar)</td>
+      <td>“Transparent” makes the window semi-transparent so you can see the Settings screen behind it. “?” opens this page and “×” closes the window.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">2</span></td>
+      <td>Tabs, + (Add Definition)</td>
+      <td>Switch between sets of aggregations. Add a set with “+”.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">3</span></td>
+      <td>Definition Name, trash can (Delete Definition)</td>
+      <td>Edit the name of the current set. Delete the set with the trash can.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">4</span></td>
+      <td>Add column, Delete column</td>
+      <td>Aggregation items are arranged in vertical columns. Add a column with the button at the right end (“Add column”), and delete a column together with the aggregation items in it with the button above the column (“Delete column”). The last remaining column cannot be deleted.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>+ (bottom right)</td>
+      <td>Choose “Add Aggregation Item”, “Add Aggregation List”, “Add Trend Graph” or “Add Correlation Graph”.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Apply, Cancel</td>
+      <td>“Apply” passes your changes to the Settings screen and closes (they are saved when you press “Apply” on the Settings screen). “Cancel” closes without passing the changes.</td>
+    </tr>
+  </table>
+  <p>The editing screen does not load records, so no values are shown. Check the results in Life Log View.</p>
+
+  <h3>Fields of aggregation items, aggregation lists and trend graphs</h3>
+  <table>
+    <tr>
+      <th>Field</th>
+      <th>How to use it</th>
+    </tr>
+    <tr>
+      <td>Title</td>
+      <td>The name to show.</td>
+    </tr>
+    <tr>
+      <td>Prefix, Suffix</td>
+      <td>Text added before and after the value (for example, “yen” after it). An aggregation item is shown in the form “Title: Prefix[value]Suffix”. Trend graphs do not have these.</td>
+    </tr>
+    <tr>
+      <td>Aggregation Target</td>
+      <td>What to show (see “Aggregation Target” below).</td>
+    </tr>
+    <tr>
+      <td>Aggregation Key (aggregation lists only)</td>
+      <td>What to split by. Choose from “Title”, “Tag”, “Mood Value”, “Shop Name”, “Data Type”, “Related Month”, “Related Day of Week”, “Related Week” and “Related Date”. With “Title”, the headings are the text of memos, the titles of numeric records, time entries and tasks, the items of expenses, the titles of bookmarks, and the messages of Git commits.</td>
+    </tr>
+    <tr>
+      <td>Sort By (aggregation lists only)</td>
+      <td>“Aggregated Value” sorts by the size of the aggregated value, and “Aggregation Key” sorts by the heading. Expenses are compared by the size of the amount (money spent is negative, but the largest amounts spent come first). Headings compare numbers by their numeric size; dates, weeks and months are in date order, and days of the week are in order from Monday to Sunday.</td>
+    </tr>
+    <tr>
+      <td>Order (aggregation lists only)</td>
+      <td>“Descending” sorts from largest (for headings, newer dates and the Sunday side come first), and “Ascending” from smallest. Lists made before sorting was set are sorted by “Aggregated Value” in “Descending” order, as before.</td>
+    </tr>
+    <tr>
+      <td>Granularity, Chart Type (trend graphs only)</td>
+      <td>Choose whether to divide by “Daily”, “Weekly” or “Monthly”, and whether to use “Line” or “Bar”.</td>
+    </tr>
+    <tr>
+      <td>Join Condition, Add Condition, Add Group</td>
+      <td>Decide which records to include in the aggregation (see “Conditions” below).</td>
+    </tr>
+    <tr>
+      <td>Reset, Save</td>
+      <td>“Reset” starts the entry over, and “Save” returns to the editing screen.</td>
+    </tr>
+  </table>
+
+  <h3>Aggregation Target</h3>
+  <table>
+    <tr>
+      <th>Record</th>
+      <th>What you can choose</th>
+    </tr>
+    <tr>
+      <td>Any record</td>
+      <td>Count</td>
+    </tr>
+    <tr>
+      <td>Time entry</td>
+      <td>Total Work Time, Average Work Time, Average Start Time, Average End Time</td>
+    </tr>
+    <tr>
+      <td>Expense</td>
+      <td>Total Expense, Average Expense</td>
+    </tr>
+    <tr>
+      <td>Mood</td>
+      <td>Total Mood Value, Average Mood Value</td>
+    </tr>
+    <tr>
+      <td>Numeric record</td>
+      <td>Total Numeric Record, Average Numeric Record, Max Numeric Record, Min Numeric Record</td>
+    </tr>
+    <tr>
+      <td>Git commit</td>
+      <td>Total Code Lines, Average Code Lines, Total Added Code Lines, Average Added Code Lines, Total Deleted Code Lines, Average Deleted Code Lines</td>
+    </tr>
+  </table>
+
+  <h3>Conditions</h3>
+  <table>
+    <tr>
+      <th>Field</th>
+      <th>How to use it</th>
+    </tr>
+    <tr>
+      <td>Join Condition</td>
+      <td>How the listed conditions are combined. Choose from “Match all”, “Match any” and “Does not match”.</td>
+    </tr>
+    <tr>
+      <td>Add Condition</td>
+      <td>Adds one condition. Choose the kind in “Condition” and enter the value in “Condition Value”. Remove a condition you do not need with “Delete”.</td>
+    </tr>
+    <tr>
+      <td>Add Group, Delete Group</td>
+      <td>Nests a group of conditions. Use it to build combinations like “(A and B) or C”.</td>
+    </tr>
+  </table>
+  <p>In “Condition” you can choose things like “Data Type” (the kind of record, such as memo, expense or time entry), “Tag name equals”, whether the title or content of a memo, text, time entry, task, expense or numeric record “contains” or “equals” something, whether the “Amount”, “Mood value” or “Code lines” is at least or at most a value, and “Related to specified week”.</p>
+  <p>There are also conditions that compare with the record currently selected (five of them, such as “Title equals target”). These are mainly used in <a href="ryuu.html">Related Information</a>.</p>
+
+  <h2>Good to know</h2>
+  <ul>
+    <li><strong>Mood values:</strong> The values of aggregation items and aggregation lists are shown as stars. In trend graphs, correlation graphs, the “Mood Value” condition and the “Mood Value” aggregation key they are shown as numbers, where one star equals 2 and half a star equals 1 (five stars is 10).</li>
+    <li><strong>Expense values:</strong> “Total Expense” adds up the amounts as they are. Money you spent is recorded as negative, so the total spent comes out negative. Money received (positive) is added in too, so to see only spending, add a condition “Amount &lt;= value” with <code>0</code>.</li>
+    <li>Aggregation definitions are shared between the aggregations in Life Log View and on the Dashboard.</li>
+  </ul>
+
+  <h2>If something goes wrong</h2>
+  <h3>An aggregation I made does not appear in Life Log View</h3>
+  <p>Check that after “Apply” on the editing screen you also pressed “Apply” on the Settings screen. If you close the Settings screen without “Apply”, what you edited is not saved.</p>
+  <h3>A value is not what I expected, or it is 0</h3>
+  <p>The aggregation is based on the records in the column selected in Life Log View. Check the conditions in that column's sidebar (such as “Period”, “Tag” and “Repository”) and the “Data Type” in the aggregation's conditions. Double-click a line to check the records used in the aggregation.</p>
+
+  <h2>Related pages</h2>
+  <ul>
+    <li><a href="rykv.html">Life Log View Screen</a> — Where you view aggregations</li>
+    <li><a href="dashboard.html">Dashboard Screen</a></li>
+    <li><a href="ryuu.html">Related Information</a> — A feature that uses the same way of building conditions</li>
+    <li><a href="application-config.html">Settings Screen</a></li>
   </ul>

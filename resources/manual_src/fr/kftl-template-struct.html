@@ -1,115 +1,152 @@
 <!-- title: Structure des modèles - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Structure des modèles</span></nav>
   <h1>Structure des modèles</h1>
-  <p>Écran de gestion de la structure des modèles de texte utilisés dans le bloc-notes. Vous pouvez organiser les modèles dans des dossiers et créer/modifier des textes prédéfinis pour une saisie rapide.</p>
+  <p>Cet écran sert à préparer, sous forme de « Modèle », les textes que vous écrivez souvent, pour pouvoir les appeler depuis le Bloc-notes. Par exemple, si vous faites un modèle de votre bilan du soir avec l'humeur, il suffit de le choisir dans le Bloc-notes pour commencer à écrire.</p>
+  <p>Il s'ouvre en appuyant sur « Structure des modèles » dans l'écran des paramètres. Il existe aussi bien dans l'écran des paramètres de la Vue des enregistrements que dans celui de la Vue détaillée (<a href="application-config.html">Écran des paramètres</a>). Au départ, il n'y a aucun modèle.</p>
+
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux créer un modèle</h3>
+  <ol>
+    <li>Appuyez sur « Ajouter un modèle ».</li>
+    <li>Dans « Nom du modèle », saisissez le nom à afficher sur le bouton du Bloc-notes.</li>
+    <li>Dans « Contenu du modèle », écrivez le texte à mettre dans le Bloc-notes. Les symboles de la syntaxe du Bloc-notes fonctionnent aussi (<a href="kftl-syntax.html">Référence de la syntaxe du Bloc-notes</a>).</li>
+    <li>Appuyez sur « Ajouter ». Le modèle s'ajoute tout en bas.</li>
+    <li>Appuyez sur « Appliquer » dans cet écran puis, de retour dans l'écran des paramètres, appuyez aussi sur « Appliquer » de l'écran des paramètres.</li>
+  </ol>
+  <pre>Bilan du jour
+#journal
+,
+/mood</pre>
+  <p>Quand vous choisissez ce modèle, un onglet s'ouvre avec un mémo portant le tag « journal » et une humeur à compléter. Réécrivez le mémo, écrivez le chiffre de l'humeur sur la ligne qui suit le dernier « /mood », puis enregistrez.</p>
+  <p>Le nom du modèle et le contenu du modèle sont tous deux obligatoires pour l'ajouter (sinon, « Le nom du modèle n'est pas saisi » ou « Le contenu du modèle n'est pas saisi » s'affiche).</p>
+
+  <h3>Je veux un modèle qui s'enregistre dès qu'on le choisit</h3>
+  <p>Pour ajouter chaque fois le même contenu tel quel, terminez le contenu du modèle par une ligne contenant seulement « ! », <strong>suivie d'un retour à la ligne</strong>. Il est enregistré dès que vous le choisissez dans le Bloc-notes.</p>
+  <pre>/start
+Promenade
+!</pre>
+  <p>Cet exemple démarre l'entrée de temps « Promenade » dès qu'on le choisit. Sans retour à la ligne après « ! », le choisir ouvre seulement un onglet, sans rien enregistrer.</p>
+
+  <h3>Je veux modifier un modèle</h3>
+  <ol>
+    <li>Double-cliquez sur le modèle à modifier. Vous pouvez aussi l'ouvrir par un clic droit (appui long sur smartphone) puis « Modifier ».</li>
+    <li>Dans « Modifier le modèle », corrigez le nom du modèle, le contenu du modèle et la description, puis appuyez sur « Appliquer ».</li>
+    <li>Appuyez sur « Appliquer » dans cet écran puis, de retour dans l'écran des paramètres, appuyez aussi sur « Appliquer » de l'écran des paramètres.</li>
+  </ol>
+
+  <h3>Je veux ranger les modèles dans des dossiers ou les réordonner</h3>
+  <ol>
+    <li>Appuyez sur « Ajouter un dossier », saisissez le « Nom du dossier » et appuyez sur « Ajouter ».</li>
+    <li>Faites un clic droit (appui long) sur le modèle à déplacer, choisissez « Déplacer vers un dossier… », puis choisissez la destination dans « Choisir le dossier de destination ». Pour le sortir d'un dossier, choisissez « (Racine) ».</li>
+    <li>Pour réordonner, utilisez « Monter » et « Descendre » dans le même menu. Sur ordinateur, vous pouvez aussi les déplacer par glisser-déposer.</li>
+    <li>Appuyez sur « Appliquer » dans cet écran puis, de retour dans l'écran des paramètres, appuyez aussi sur « Appliquer » de l'écran des paramètres.</li>
+  </ol>
+  <p>Dans « Modèle » du Bloc-notes, les dossiers s'affichent aussi sous forme de boutons. Appuyez dessus pour afficher les modèles qu'ils contiennent.</p>
+
+  <h3>Je veux supprimer un modèle</h3>
+  <ol>
+    <li>Faites un clic droit (appui long) sur le modèle à supprimer et choisissez « Supprimer ».</li>
+    <li>Dans l'écran « Supprimer le modèle », appuyez sur « Supprimer ».</li>
+    <li>Appuyez sur « Appliquer » dans cet écran puis, de retour dans l'écran des paramètres, appuyez aussi sur « Appliquer » de l'écran des paramètres.</li>
+  </ol>
+  <p>Supprimer un dossier supprime aussi les modèles qu'il contient. Rien n'est enregistré tant que vous n'avez pas appuyé sur « Appliquer » de l'écran des paramètres : en cas d'erreur, vous pouvez annuler avec « Annuler » de l'écran des paramètres.</p>
+
+  <h3>Je veux utiliser un modèle</h3>
+  <ol>
+    <li>Appuyez sur « Modèle » dans le Bloc-notes.</li>
+    <li>Appuyez sur le modèle à utiliser. Un nouvel onglet s'ouvre avec le contenu du modèle. L'onglet en cours reste tel quel.</li>
+    <li>Complétez, puis appuyez sur « Enregistrer ».</li>
+  </ol>
+  <p>Les détails sont dans l'<a href="kftl.html#template">écran Bloc-notes</a>.</p>
 
   <h2>Éléments de l'écran</h2>
   <table>
     <tr>
-      <th>Élément</th>
-      <th>Description</th>
+      <th>Nom</th>
+      <th>Effet et utilisation</th>
     </tr>
     <tr>
-      <td>Arborescence des modèles</td>
-      <td>Affiche les modèles et dossiers en structure hiérarchique. Les dossiers peuvent être ouverts et fermés d'un clic pour classer et organiser les modèles.</td>
-    </tr>
-  </table>
-
-  <h2>Opérations</h2>
-  <table>
-    <tr>
-      <th>Opération</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Double-clic</td>
-      <td>Ouvre l'éditeur du modèle sélectionné.</td>
-    </tr>
-    <tr>
-      <td>Clic droit</td>
-      <td>Affiche le menu contextuel (Modifier / Supprimer).</td>
-    </tr>
-  </table>
-
-  <h2>Boutons d'action</h2>
-  <table>
-    <tr>
-      <th>Bouton</th>
-      <th>Description</th>
+      <td>Modèle (le dossier tout en haut)</td>
+      <td>Les modèles et dossiers créés s'affichent en arborescence. Ouvrez ou fermez un dossier avec le ▽／▷ à gauche de son nom. Double-cliquez pour modifier, et faites un clic droit (appui long) pour ouvrir le menu.</td>
     </tr>
     <tr>
       <td>Ajouter un modèle</td>
-      <td>Ajoute un nouvel élément de modèle.</td>
+      <td>Ajoute un modèle.</td>
     </tr>
     <tr>
       <td>Ajouter un dossier</td>
-      <td>Ajoute un dossier pour organiser les modèles.</td>
+      <td>Ajoute un dossier pour regrouper des modèles.</td>
     </tr>
     <tr>
       <td>Appliquer</td>
-      <td>Enregistre les modifications apportées à la structure des modèles.</td>
+      <td>Transmet les modifications à l'écran des paramètres et ferme cet écran. <strong>Rien n'est encore enregistré.</strong> L'enregistrement se fait avec « Appliquer » de l'écran des paramètres.</td>
     </tr>
     <tr>
       <td>Annuler</td>
-      <td>Annule les modifications et ferme la boîte de dialogue.</td>
+      <td>Abandonne les modifications faites dans cet écran et le ferme.</td>
     </tr>
   </table>
 
-  <h2>Édition d'un élément de modèle</h2>
-  <p>Double-cliquez sur un modèle ou sélectionnez « Modifier » dans le menu contextuel pour ouvrir l'éditeur.</p>
+  <h3>Champs d'un modèle</h3>
   <table>
     <tr>
-      <th>Paramètre</th>
-      <th>Type</th>
-      <th>Description</th>
+      <th>Nom</th>
+      <th>Ce qu'on écrit</th>
     </tr>
     <tr>
       <td>Nom du modèle</td>
-      <td>Saisie de texte</td>
-      <td>Définit le nom d'affichage du modèle.</td>
+      <td>Le nom du bouton affiché dans « Modèle » du Bloc-notes. C'est aussi le nom de l'onglet ouvert.</td>
     </tr>
     <tr>
       <td>Contenu du modèle</td>
-      <td>Zone de texte</td>
-      <td>Le contenu textuel qui sera inséré dans le bloc-notes. Peut inclure la syntaxe du bloc-notes.</td>
+      <td>Le texte placé dans le nouvel onglet quand vous choisissez le modèle.</td>
     </tr>
     <tr>
       <td>Description</td>
-      <td>Zone de texte</td>
-      <td>Note indiquant à quoi sert ce modèle et quand vous l'utilisez. L'intégration IA la lit comme indice pour choisir un modèle. Peut rester vide.</td>
+      <td>Une note sur l'usage du modèle et le moment de s'en servir. L'intégration IA la lit comme indice pour choisir un modèle (<a href="mcp.html">Intégration IA</a>). Elle peut rester vide.</td>
     </tr>
   </table>
 
-  <h2>Menu contextuel</h2>
+  <h3>Menu du clic droit (appui long)</h3>
   <table>
     <tr>
-      <th>Élément du menu</th>
-      <th>Description</th>
+      <th>Élément</th>
+      <th>Action</th>
     </tr>
     <tr>
       <td>Modifier</td>
-      <td>Ouvre l'éditeur de l'élément de modèle.</td>
+      <td>Ouvre « Modifier le modèle ».</td>
+    </tr>
+    <tr>
+      <td>Monter / Descendre</td>
+      <td>Déplace d'un cran vers le haut ou vers le bas.</td>
+    </tr>
+    <tr>
+      <td>Déplacer vers un dossier…</td>
+      <td>Choisit un dossier de destination et y déplace l'élément.</td>
     </tr>
     <tr>
       <td>Supprimer</td>
-      <td>Supprime l'élément de modèle. Une boîte de dialogue de confirmation s'affiche.</td>
+      <td>Supprime après confirmation.</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Astuce :</strong> Inclure la syntaxe du bloc-notes dans les modèles permet une saisie structurée rapide depuis l'écran du bloc-notes.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Utiliser des dossiers pour organiser les modèles par catégorie facilite l'accès.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Les modifications de la structure des modèles ne sont pas enregistrées tant que vous n'appuyez pas sur le bouton « Appliquer ».
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Bon à savoir</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Référence de syntaxe du bloc-notes</a></li>
-    <li><a href="application-config.html">Paramètres</a></li>
+    <li>Les modèles sont enregistrés dans le compte avec les paramètres. Vous pouvez utiliser les mêmes modèles dans le Bloc-notes d'autres appareils ou navigateurs.</li>
+    <li>Avec les symboles de la syntaxe du Bloc-notes, vous pouvez commencer tout de suite des enregistrements de forme fixe : humeur, dépenses, enregistrements numériques, etc.</li>
+  </ul>
+
+  <h2>En cas de problème</h2>
+  <h3>Le modèle créé n'apparaît pas dans le Bloc-notes</h3>
+  <p>« Appliquer » de cet écran seul n'enregistre pas. Revenez à l'écran des paramètres et appuyez aussi sur « Appliquer » de l'écran des paramètres.</p>
+  <h3>Le modèle ne s'enregistre pas quand on le choisit, ou au contraire s'enregistre dès qu'on le choisit</h3>
+  <p>Un modèle s'enregistre dès qu'on le choisit quand son contenu contient une ligne avec seulement « ! » suivie d'un retour à la ligne. Pour éviter l'enregistrement, supprimez la ligne « ! ». Pour le provoquer, ajoutez un retour à la ligne après « ! ».</p>
+
+  <h2>Pages associées</h2>
+  <ul>
+    <li><a href="kftl.html">Écran Bloc-notes</a> — choisir et utiliser un modèle</li>
+    <li><a href="kftl-syntax.html">Référence de la syntaxe du Bloc-notes</a> — les symboles utilisables dans un modèle</li>
+    <li><a href="application-config.html">Écran des paramètres</a></li>
   </ul>

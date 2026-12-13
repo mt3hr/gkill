@@ -1,18 +1,19 @@
 <!-- title: Plugins - Hilfe -->
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Plugins</span></nav>
   <h1>Plugins</h1>
-  <p>Mit einem installierten Plugin erscheinen auch Einträge, die in anderen Diensten als gkill liegen, in derselben Liste wie Ihre gkill-Einträge. So können Sie an einer Stelle nachvollziehen, was Sie an einem bestimmten Tag gemacht haben.</p>
+  <p>Mit Plugins können Sie auch Aufzeichnungen aus anderen Diensten als gkill in derselben Liste wie Ihre gkill-Einträge ansehen. So können Sie an einer Stelle zurückblicken, „was Sie an jenem Tag gemacht haben“.</p>
+  <p>Plugins werden für jeden Benutzer (jedes Konto) einzeln installiert. Wenn Sie danach den Ort der zu importierenden Daten (die Quelle) festlegen, erscheinen sie in Listen wie der Lebenslog-Ansicht. Liste und Einstellungen der Plugins finden Sie im Bildschirm „Erweiterungseinstellungen“, den Sie mit dem Administratorkonto öffnen (siehe unten „Die Quelle festlegen“).</p>
 
   <h2>Verfügbare Plugins</h2>
-  <p>Standardmäßig sind die folgenden elf enthalten.</p>
+  <p>Standardmäßig stehen die folgenden 11 bereit.</p>
   <table>
     <tr>
       <th>Plugin</th>
-      <th>Was importiert wird</th>
+      <th>Importierter Inhalt</th>
     </tr>
     <tr>
       <td>Antigravity</td>
-      <td>Chat-Protokolle von Antigravity</td>
+      <td>Chatprotokolle von Antigravity</td>
     </tr>
     <tr>
       <td>ChatGPT</td>
@@ -24,128 +25,152 @@
     </tr>
     <tr>
       <td>ClaudeCode</td>
-      <td>Chat-Protokolle von Claude Code</td>
+      <td>Chatprotokolle von Claude Code</td>
     </tr>
     <tr>
       <td>Codex</td>
-      <td>Arbeitsprotokolle der Codex-CLI</td>
+      <td>Arbeitsprotokolle der Codex CLI</td>
     </tr>
     <tr>
       <td>Fitbit</td>
-      <td>Gesundheitsdaten aus Google Takeout (Schritte, Herzfrequenz, verbrauchte Kalorien usw., zu einem Wert pro Tag zusammengefasst)</td>
+      <td>Gesundheitsdaten aus Google Takeout (Schritte, Herzfrequenz, verbrauchte Kalorien usw., zu Tageswerten zusammengefasst)</td>
     </tr>
     <tr>
       <td>Gemini</td>
-      <td>Gemini-Unterhaltungen aus dem Bereich &quot;Meine Aktivitäten&quot; von Google Takeout. Jeder Austausch wird zu zwei Einträgen: Ihrer Frage und der Antwort von Gemini. Wählen Sie beim Export &quot;Meine Aktivitäten&quot;, schränken Sie ihn auf &quot;Gemini-Apps&quot; ein und stellen Sie das Format auf JSON um (der Eintrag &quot;Gemini&quot; auf oberster Ebene enthält keine Unterhaltungen)</td>
+      <td>Gespräche mit Gemini aus „Meine Aktivitäten“ in Google Takeout. Jeder Wortwechsel ergibt zwei Einträge: Ihre Frage und die Antwort von Gemini. Wählen Sie beim Export „Meine Aktivitäten“, beschränken Sie auf „Gemini Apps“ und stellen Sie das Format auf JSON um (der oberste Punkt „Gemini“ enthält keine Gespräche)</td>
     </tr>
     <tr>
       <td>GoogleLocation</td>
-      <td>Standortverlauf aus Google Takeout (wird auf der Karte angezeigt; es werden keine Einträge erstellt)</td>
+      <td>Standortverlauf aus Google Takeout (lässt sich auf der Karte anzeigen; es werden keine Einträge angelegt)</td>
     </tr>
     <tr>
       <td>HealthConnect</td>
-      <td>Aus Android Health Connect exportierte Daten. Schritte, Strecke, verbrauchte Kalorien, Herzfrequenz, Schlafdauer usw. werden zu einem Wert pro Tag, Gewicht, Körperfettanteil und Blutdruck zu einem Wert pro Messung, Schlaf und Training zu Zeitprotokollen. Die Namen der Einträge enden auf „(ヘルスコネクト)“, sodass sie sich nicht mit den Fitbit-Einträgen vermischen</td>
+      <td>Aus Health Connect von Android exportierte Daten. Schritte, Strecke, verbrauchte Kalorien, Herzfrequenz, Schlafdauer usw. werden zu Tageswerten, Gewicht, Körperfettanteil und Blutdruck zu Werten je Messung, Schlaf und Training zu Zeiteinträgen. Die Namen der Einträge enden auf „(Health Connect)“ und vermischen sich daher nicht mit den Fitbit-Einträgen</td>
     </tr>
     <tr>
       <td>ArchivedGit</td>
-      <td>Commit-Verlauf von Git-Repositories, die als Zip archiviert wurden. Das Zip wird ohne Entpacken gelesen, und die Einträge haben dieselbe Form wie die eines aktiven Git-Repositories (der Name der Ablage ist der Name des Repositorys im Zip)</td>
+      <td>Commit-Verlauf von Git-Repositorys, die als zip archiviert sind. Die zip wird ohne Entpacken gelesen, und es entstehen Einträge in derselben Form wie bei aktiven Git-Repositorys (der Name der Ablage ist der Name des enthaltenen Repositorys)</td>
     </tr>
     <tr>
       <td>VRChat</td>
-      <td>VRChat-Protokolle. Daraus werden die besuchten Welten und die Aufenthaltsdauer (Zeitprotokolle und Lesezeichen), die Personen im selben Raum und deren Dauer (Zeitprotokolle), die URLs abgespielter Videos (Lesezeichen) sowie Ihre eigenen Avatarwechsel (Notizen). VRChat löscht alte Protokolle nach einigen Tagen; kopieren Sie sie daher vorher an einen anderen Ort und tragen Sie diesen ebenfalls als Quelle ein</td>
+      <td>Protokolle von VRChat. Daraus werden besuchte Welten und die Zeit dort (Zeiteinträge und Lesezeichen), Personen im selben Raum und die gemeinsame Zeit (Zeiteinträge), URLs abgespielter Videos (Lesezeichen) und Wechsel Ihres Avatars (Notizen). VRChat löscht alte Protokolle nach wenigen Tagen; kopieren Sie sie vorher an einen anderen Ort und tragen Sie auch diesen Ort als Quelle ein</td>
     </tr>
   </table>
   <div class="tip">
-    <strong>Tipp:</strong> Diese Namen werden auch verwendet, wenn Sie in der Seitenleiste der Eintragsliste nach „Ablage" filtern. Wenn Sie nur Plugin-Einträge sehen möchten, filtern Sie nach diesen Namen.
+    <strong>Tipp:</strong> Die hier angezeigten Namen werden auch verwendet, wenn Sie in der Seitenleiste der Eintragslisten nach „Ablage“ eingrenzen. Um nur die Einträge eines Plugins zu sehen, grenzen Sie nach diesem Namen ein.
   </div>
 
-  <h2>So richten Sie ein Plugin ein</h2>
-  <p>Ein Plugin einzurichten bedeutet, Dateien abzulegen. Gehen Sie die Schritte der Reihe nach durch.</p>
+  <h2>Installation</h2>
+  <p>Es gibt die folgenden drei Wege. Gleich welchen Sie wählen, fahren Sie danach mit „Die Quelle festlegen“ fort.</p>
+
+  <h3>Mit dem Installationsprogramm installieren (Windows)</h3>
   <ol>
-    <li>Legen Sie die ausführbare Datei des Plugins und <code>manifest.json</code> in den Ordner <code>plugins</code> innerhalb des gkill-Basisordners. Der genaue Ort ist ein Ordner mit Ihrer Benutzer-ID und darin ein Ordner mit dem Plugin-Namen, beide unter <code>plugins</code> angelegt (Ordner ohne <code>manifest.json</code> werden nicht geladen; bei mitgelieferten Plugins können Sie sie mit <code>AusführbareDatei --gkill-print-manifest &gt; manifest.json</code> erzeugen).</li>
-    <li>Starten Sie gkill. Wenn das Plugin zum ersten Mal geladen wird, entsteht im selben Ordner automatisch die Konfigurationsdatei <code>config.json</code>.</li>
-    <li>Öffnen Sie <code>config.json</code> in einem Texteditor und tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die zu importierenden Daten liegen.</li>
-    <li>Wenn Sie in der <a href="rykv.html">Lebensprotokoll-Ansicht</a> suchen, erscheinen sie wie jeder andere Eintrag in der Liste.</li>
+    <li>Wählen Sie im Installationsprogramm „Benutzerdefiniert (Konto und Plugins auswählen)“. Mit der „Schnellinstallation“ werden keine Plugins installiert.</li>
+    <li>Kreuzen Sie im Bildschirm zur Auswahl der Komponenten unter „Plugins (zeigen Einträge anderer Apps in gkill an; Einstellungen in gkill)“ die gewünschten Plugins an.</li>
+    <li>Fahren Sie nach der Installation unten mit „Die Quelle festlegen“ fort.</li>
   </ol>
+  <p>Um später Plugins hinzuzufügen oder zu entfernen, führen Sie das Installationsprogramm erneut aus, wählen „Plugins hinzufügen oder entfernen“ und ändern die Häkchen. Ein Plugin, dessen Häkchen Sie entfernen, wird samt seinen Einstellungen (<code>config.json</code>) entfernt. Gibt es zwei oder mehr gewöhnliche Benutzer, lässt sich „Plugins hinzufügen oder entfernen“ nicht verwenden (es ist nicht festzulegen, für welchen Benutzer installiert wird); verwenden Sie dann die folgenden Befehle.</p>
+
+  <h3>Per Befehl installieren</h3>
+  <p>Beenden Sie das laufende gkill und führen Sie dann Folgendes aus (unter Windows lassen sich Plugins nicht austauschen, solange gkill läuft). Die Namen der Plugins sehen Sie mit <code>list</code>.</p>
+  <pre>gkill_server plugin list 〈Benutzer-ID〉
+gkill_server plugin install 〈Benutzer-ID〉 gkill_plugin_chatgpt
+gkill_server plugin uninstall 〈Benutzer-ID〉 gkill_plugin_chatgpt</pre>
+  <p><code>install</code> kopiert das Plugin aus dem Ordner <code>plugins</code> im selben Ordner wie gkill_server (dem Ablageort bei der Installation mit dem Installationsprogramm). Liegt es woanders, geben Sie <code>--from 〈Ordner〉</code> an. Bei einem bereits installierten Plugin wird nur die ausführbare Datei ersetzt; die Einstellungen bleiben erhalten. <code>uninstall</code> entfernt das Plugin samt Einstellungen. Starten Sie danach gkill.</p>
+
+  <h3>Von Hand ablegen</h3>
+  <ol>
+    <li>Legen Sie die ausführbare Datei des Plugins und <code>manifest.json</code> in den Ordner <code>plugins</code> im Basisordner von gkill (normalerweise <code>$HOME/gkill</code>). Der Ablageort ist ein Ordner, den Sie unter <code>plugins</code> in der Reihenfolge „Benutzer-ID“, dann „Pluginname“ anlegen (Ordner ohne <code>manifest.json</code> werden nicht geladen; für mitgelieferte Plugins können Sie sie mit <code>〈ausführbare Datei〉 --gkill-print-manifest &gt; manifest.json</code> erzeugen).</li>
+    <li>Starten Sie gkill (läuft es bereits, drücken Sie in den Einstellungen auf „Neu laden“). Wenn ein Plugin zum ersten Mal geladen wird, wird im selben Ordner automatisch die Einstellungsdatei <code>config.json</code> angelegt.</li>
+  </ol>
+
+  <h3>Die Quelle festlegen</h3>
+  <ol>
+    <li>Melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und öffnen Sie Einstellungen → Servereinstellungen → „Kontoverwaltung“.</li>
+    <li>Drücken Sie in der Zeile des Benutzers auf „Erweiterungseinstellungen“. Die Plugins dieses Benutzers erscheinen mit „Name“, „Version“ und „Status“.</li>
+    <li>Drücken Sie in der Zeile des Plugins auf „Einstellungen“. Tragen Sie im Feld für die Quelle (je nach Plugin „Quellen“ oder „Speicherort/Ort der …“) die Ordner mit den zu importierenden Daten ein, einen pro Zeile, und drücken Sie „Speichern“.</li>
+    <li>Wenn Sie im <a href="rykv.html">Bildschirm Lebenslog-Ansicht</a> suchen, erscheinen die Daten wie andere Einträge in der Liste. Der Import läuft im Hintergrund; direkt nach dem Festlegen kann es daher 0 Treffer geben.</li>
+  </ol>
+  <p>Da die Angabe der Quelle festlegt, welche Ordner gkill lesen darf, kann nur der Administrator diesen Bildschirm öffnen. Sie können die Ordner auch in <code>config.json</code> im Ordner des Plugins mit einem Texteditor unter <code>source_dirs</code> eintragen.</p>
   <div class="tip">
-    <strong>Tipp:</strong> Wenn bereits eine <code>config.json</code> vorhanden ist, überschreibt gkill sie nie. Ihre Einstellungen gehen beim Bearbeiten nicht verloren.
+    <strong>Tipp:</strong> Gibt es bereits eine <code>config.json</code>, überschreibt gkill sie nicht. Ihre Änderungen an den Einstellungen gehen also nicht verloren.
   </div>
 
-  <h3>So geben Sie den Quellordner an</h3>
-  <p>In <code>source_dirs</code> können Sie sowohl einen Ordner- als auch einen Dateipfad angeben. Es gelten folgende Regeln.</p>
+  <h3>So geben Sie Quellordner an</h3>
+  <p>Als Quelle (im Feld für die Quelle im Einstellungsbildschirm oder unter <code>source_dirs</code> in <code>config.json</code>) können Sie Ordner- oder Dateipfade angeben. Dabei gelten folgende Regeln.</p>
   <table>
     <tr>
       <th>Schreibweise</th>
       <th>Bedeutung</th>
     </tr>
     <tr>
-      <td>Ein Pfad, der mit <code>~</code> beginnt</td>
-      <td>Bezeichnet einen Ort relativ zu Ihrem eigenen Basisordner</td>
+      <td>Pfad, der mit <code>~</code> beginnt</td>
+      <td>Gibt die Position relativ zu Ihrem Benutzerordner an</td>
     </tr>
     <tr>
       <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
-      <td>Behandelt einen Teil des Ordner- oder Dateinamens als „beliebig"</td>
+      <td>Teile von Ordner- oder Dateinamen gelten als „beliebig“</td>
     </tr>
     <tr>
-      <td>Wenn Sie einen Ordner angeben</td>
-      <td>Es wird bis in die Unterordner hinein nach den Zieldateien gesucht</td>
+      <td>Angabe eines Ordners</td>
+      <td>Der Ordner wird bis in die tieferen Ebenen nach passenden Dateien durchsucht</td>
     </tr>
     <tr>
-      <td>Wenn Sie direkt eine Datei angeben</td>
-      <td>Diese Datei wird eingelesen (bei Daten, die als ZIP kommen, geben Sie die ZIP-Datei an)</td>
+      <td>Direkte Angabe einer Datei</td>
+      <td>Diese Datei wird gelesen (bei Daten, die als ZIP kommen, geben Sie die ZIP-Datei an)</td>
     </tr>
     <tr>
-      <td>Wenn Sie es leer lassen</td>
-      <td>ChatGPT und Claude.ai sehen im Plugin-Ordner nach; ClaudeCode, Codex, Antigravity und VRChat jeweils am Standardspeicherort, an dem das jeweilige Werkzeug seine Protokolle ablegt; Fitbit, GoogleLocation, Gemini und HealthConnect im Standardordner unter Ihrem Basisordner (ArchivedGit liest nichts ein, wenn das Feld leer bleibt)</td>
+      <td>Leer gelassen</td>
+      <td>ChatGPT und Claude.ai lesen den Ordner des Plugins, ClaudeCode, Codex, Antigravity und VRChat den Standardort, an dem das jeweilige Werkzeug seine Protokolle speichert, Fitbit, GoogleLocation, Gemini und HealthConnect einen Standardordner unter dem Benutzerordner (ArchivedGit liest bei leerer Angabe nichts)</td>
     </tr>
   </table>
-  <h3>Beim Importieren von ChatGPT- oder Claude.ai-Daten</h3>
-  <p>Legen Sie für den Gesprächsverlauf von ChatGPT und Claude.ai die vom jeweiligen Dienst heruntergeladene <strong>ZIP-Datei unentpackt in einen Ordner</strong>. Selbst daraus entpackte JSON-Dateien werden nicht gelesen.</p>
-  <p>Tragen Sie in <code>source_dirs</code> den Ordner ein, der die ZIP-Datei enthält. Sie können auch den Pfad der ZIP-Datei selbst angeben. Wenn Sie eine neu heruntergeladene ZIP-Datei in denselben Ordner legen, wird von jedem Gespräch nur die neuere Kopie verwendet; Gespräche, die nur in der alten ZIP-Datei vorkommen, bleiben erhalten.</p>
-  <h3>Beim Importieren von Google-Takeout-Daten</h3>
-  <p>Legen Sie für die drei Bereiche Gesundheitsdaten (Fitbit), Standortverlauf (GoogleLocation) und Gemini-Unterhaltungen die von Google Takeout heruntergeladene <strong>ZIP-Datei unentpackt in einen Ordner</strong>. Selbst entpackte Ordner werden nicht gelesen.</p>
-  <p>Tragen Sie in <code>source_dirs</code> den Ordner ein, der die ZIP-Datei enthält. Sie können auch den Pfad der ZIP-Datei selbst angeben.</p>
+  <h3>Daten von ChatGPT und Claude.ai importieren</h3>
+  <p>Legen Sie den Gesprächsverlauf von ChatGPT bzw. Claude.ai als die vom jeweiligen Dienst heruntergeladene <strong>ZIP-Datei unverändert, ohne zu entpacken, in einen Ordner</strong>. Entpackte JSON-Dateien werden nicht gelesen.</p>
+  <p>Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Sie können auch die ZIP-Datei selbst angeben. Wenn Sie eine neu heruntergeladene ZIP-Datei in denselben Ordner legen, wird bei gleichen Gesprächen nur die neuere verwendet; Gespräche, die nur in der älteren ZIP-Datei stehen, bleiben erhalten.</p>
+  <h3>Daten aus Google Takeout importieren</h3>
+  <p>Gesundheitsdaten (Fitbit), Standortverlauf (GoogleLocation) und Gespräche mit Gemini legen Sie als die aus Google Takeout heruntergeladene <strong>ZIP-Datei unverändert, ohne zu entpacken, in einen Ordner</strong>. Entpackte Ordner werden nicht gelesen.</p>
+  <p>Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Sie können auch die ZIP-Datei selbst angeben.</p>
   <table>
     <tr>
-      <th>Art der Ablage</th>
-      <th>Was passiert</th>
+      <th>Ablage</th>
+      <th>Ergebnis</th>
     </tr>
     <tr>
-      <td>Mehrere aufgeteilte ZIP-Dateien nebeneinander in einem Ordner</td>
-      <td>Sie werden zusammen als ein einziger Download gelesen</td>
+      <td>Geteilte ZIP-Dateien nebeneinander in einem Ordner</td>
+      <td>Werden zusammen als ein Export gelesen</td>
     </tr>
     <tr>
-      <td>Ein neuerer Download in einem anderen Ordner</td>
-      <td>Bei überlappenden Daten wird nur der neuere verwendet. Zeiträume, die es nur im älteren gibt, bleiben erhalten</td>
+      <td>Neu heruntergeladene Daten in einem eigenen Ordner</td>
+      <td>Bei sich überschneidenden Tagen wird nur der neuere Export verwendet. Zeiträume, die nur im älteren enthalten sind, bleiben erhalten</td>
     </tr>
   </table>
   <div class="tip">
-    <strong>Tipp:</strong> Alte Downloads müssen Sie nicht löschen. Auch bei überlappenden Daten werden Werte wie Schrittzahlen niemals doppelt gezählt.
+    <strong>Tipp:</strong> Ältere Downloads müssen Sie nicht löschen. Auch wenn sich Tage überschneiden, werden Schritte usw. nicht doppelt gezählt.
   </div>
   <div class="tip">
-    <strong>So werden Schritte gezählt:</strong> Liegen an einem Tag Schrittzahlen sowohl von der Uhr als auch vom Telefon vor, werden nur die Werte der Uhr verwendet. Telefonwerte zählen nur an Tagen ohne Uhr-Einträge. Welche Quellen als Ersatz für Tage ohne Uhr gelten, lässt sich im Einstellungsbildschirm des Plugins unter „Datenquellen, die nur an Tagen ohne Uhr-Einträge verwendet werden" ändern (leer lassen, um alles zu addieren).
+    <strong>Wie Schritte gezählt werden:</strong> Enthält ein Tag Schritte sowohl von der Uhr als auch vom Smartphone, wird nur der Wert der Uhr verwendet. Nur an Tagen ohne Daten der Uhr wird der Wert des Smartphones verwendet. Welche Datenquelle als „Ersatz an Tagen ohne Uhr“ dient, ändern Sie im Einstellungsbildschirm des Plugins unter „Datenquellen, die nur an Tagen ohne Uhr-Zeilen verwendet werden“ (leer gelassen, wird alles addiert).
   </div>
-  <h3>Beim Importieren von Health-Connect-Daten</h3>
-  <p>Legen Sie die ZIP-Datei, die Sie in den Einstellungen von Android Health Connect mit „Daten exportieren“ erstellt haben, <strong>unentpackt in einen Ordner</strong>. Tragen Sie in <code>source_dirs</code> den Ordner ein, der die ZIP-Datei enthält. Sie dürfen die ZIP-Datei umbenennen.</p>
-  <p>Jeder Export enthält alle Ihre Daten. Neuere Exporte können Sie nebeneinander in getrennten Ordnern ablegen: Für jeden Tag wird nur der Wert aus dem neuesten Export verwendet, alte ZIP-Dateien führen also nicht zu doppelt gezählten Werten.</p>
+  <h3>Daten aus Health Connect importieren</h3>
+  <p>Legen Sie die ZIP-Datei, die Sie in den Einstellungen von Health Connect unter Android mit dem Datenexport erstellt haben, <strong>unverändert, ohne zu entpacken, in einen Ordner</strong>. Tragen Sie unter <code>source_dirs</code> den Ordner ein, in dem die ZIP-Datei liegt. Den Namen der ZIP-Datei dürfen Sie ändern.</p>
+  <p>Jede exportierte ZIP-Datei enthält jedes Mal alle Daten. Neu exportierte ZIP-Dateien können Sie in weiteren Ordnern daneben ablegen. Für jeden Tag wird nur der Wert des neuesten Exports verwendet; ältere ZIP-Dateien führen also nicht zu doppelter Zählung.</p>
   <div class="tip">
-    <strong>So werden Schritte gezählt (Health Connect):</strong> Mehrere Apps – der Schrittzähler des Telefons, Fitbit, Google Fit usw. – können Schritte für denselben Zeitraum schreiben. Wie bei Health Connect selbst wird für jeden Zeitabschnitt nur der Wert der App verwendet, die in der „Datenpriorität“ am höchsten steht; Apps, die nicht in dieser Liste stehen, werden nicht gezählt. Wenn Sie die Priorität ändern, exportieren Sie erneut. Der Gesamtkalorienverbrauch kann an manchen Tagen niedriger sein als in der Health-Connect-App angezeigt, weil nur die Einträge im Export addiert werden.
-  </div>
-  <div class="tip">
-    <strong>Tipp:</strong> Einträge in <code>config.json</code>, die mit <code>_</code> (Unterstrich) beginnen, dienen nur der Erläuterung des Formats. Sie können sie löschen.
+    <strong>Wie Schritte gezählt werden (Health Connect):</strong> Manchmal schreiben mehrere Apps – etwa der Schrittzähler des Smartphones, Fitbit oder Google Fit – Schritte für dieselbe Zeit. Wie Health Connect selbst wird für jede Zeit nur der Wert der App mit der höchsten Datenpriorität verwendet; Werte von Apps, die nicht in der Prioritätenliste stehen, werden nicht gezählt. Wenn Sie die Prioritäten ändern, exportieren Sie erneut. Für den Gesamtkalorienverbrauch werden nur die im Export enthaltenen Einträge addiert; an manchen Tagen ist der Wert daher kleiner als in der Health-Connect-App.
   </div>
   <div class="tip">
-    <strong>Anzeigesprache:</strong> Einstellungsseite, Details und Namen der Einträge (Titel usw.) eines Plugins werden in der Sprache von <code>language</code> in <code>config.json</code> angezeigt (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Ohne Angabe wird die Sprache des Computers verwendet. Sie können sie auch unter „Anzeigesprache“ auf der Einstellungsseite des Plugins ändern. Bei der Installation mit dem Installationsprogramm wird dessen Sprache eingetragen (ein vorhandener Wert bleibt erhalten). Mit der Sprache ändern sich auch die Namen der Einträge; wenn ein Verlaufsdiagramm o. Ä. sie per Namen angibt, passen Sie es an.
+    <strong>Tipp:</strong> Einträge in <code>config.json</code>, die mit <code>_</code> (Unterstrich) beginnen, dienen nur zur Erläuterung der Schreibweise. Sie können sie löschen.
+  </div>
+  <div class="tip">
+    <strong>Anzeigesprache:</strong> Einstellungsbildschirm, Inhalt und Namen der Einträge (Titel usw.) eines Plugins werden in der Sprache angezeigt, die unter <code>language</code> in <code>config.json</code> steht (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Fehlt die Angabe, richtet sie sich nach der Sprache des Computers. Sie können sie auch im Einstellungsbildschirm des Plugins unter „Anzeigesprache“ ändern. Bei der Installation mit dem Installationsprogramm wird dessen Sprache eingetragen (eine vorhandene Angabe bleibt unverändert). Weil sich mit der Sprache auch die Namen der Einträge ändern, passen Sie Namen, die Sie etwa in Trenddiagrammen angegeben haben, entsprechend an.
   </div>
   <div class="tip">
     <strong>Quellprotokolle aufbewahren:</strong> Die Plugins für Claude Code, Codex, Antigravity und VRChat können ihre Quellprotokolle nach <code>source_archive</code> im Ordner des Plugins kopieren und dort aufbewahren. Auch wenn die ursprüngliche App alte Protokolle löscht, bleiben die Einträge aus den Kopien erhalten. Ein- und ausschalten lässt sich das mit dem Kontrollkästchen „Die Quellprotokolle zusätzlich im Ordner dieses Plugins aufbewahren“ im Einstellungsbildschirm des Plugins (<code>archive_sources</code> in <code>config.json</code>). Bei neu hinzugefügten Plugins ist es von Anfang an eingeschaltet. Plugins, die Sie schon vorher benutzt haben, bleiben ausgeschaltet; setzen Sie das Häkchen, wenn Sie es möchten. Bei der Installation mit dem Installationsprogramm können Sie es auch mit dem Kontrollkästchen auf der Seite wählen, die nach der Auswahl der zu installierenden Teile erscheint (sie erscheint auch, wenn Sie das Installationsprogramm erneut ausführen und „Plugins hinzufügen oder entfernen“ wählen). Die aufbewahrten Protokolle belegen entsprechend Speicherplatz. Auch nach dem Ausschalten werden bereits aufbewahrte Kopien weiter gelesen (löschen Sie den Ordner <code>source_archive</code>, wenn Sie sie nicht mehr brauchen). Weder das Entfernen des Plugins noch das erneute Einlesen mit <code>clear_cache</code> löscht die aufbewahrten Protokolle.
   </div>
   <div class="tip">
-    <strong>Tipp:</strong> Nach dem Bearbeiten von <code>config.json</code> müssen Sie gkill nicht neu starten. Die neuen Einstellungen gelten ab der nächsten Suche.
+    <strong>Tipp:</strong> Nach einer Änderung an <code>config.json</code> müssen Sie gkill nicht neu starten. Die neuen Einstellungen gelten ab der nächsten Suche.
   </div>
 
   <h2>Was möglich ist und was nicht</h2>
-  <p>Von einem Plugin importierte Einträge sind <strong>schreibgeschützt</strong>. Damit die Quelldaten unversehrt bleiben, kann gkill sie nicht verändern.</p>
+  <p>Von Plugins importierte Einträge sind <strong>schreibgeschützt</strong>. Damit die Quelldaten nicht beschädigt werden, lassen sie sich von gkill aus nicht ändern.</p>
   <table>
     <tr>
       <th>Aktion</th>
@@ -176,61 +201,67 @@
       <td>Ja</td>
     </tr>
     <tr>
-      <td>Bearbeiten</td>
-      <td>Nein (wird nicht im Menü angezeigt)</td>
+      <td>Ordner öffnen / Datei öffnen</td>
+      <td>Erscheint nur, wenn Sie gkill auf demselben Computer geöffnet haben, auf dem es läuft. Geöffnet wird nicht die Quelldatei, sondern der Ablageort des Plugins</td>
+    </tr>
+    <tr>
+      <td>Bearbeiten / Verlauf</td>
+      <td>Nein (erscheint nicht im Menü)</td>
     </tr>
     <tr>
       <td>Löschen</td>
-      <td>Nein (wird nicht im Menü angezeigt)</td>
+      <td>Nein (erscheint nicht im Menü)</td>
     </tr>
   </table>
+  <p>Wie die einzelnen Menüpunkte verwendet werden, lesen Sie unter <a href="records.html#menu">Aktionen für angelegte Einträge</a>.</p>
   <div class="tip">
-    <strong>Tipp:</strong> Wenn Sie die importierten Gespräche mit Tags versehen, finden Sie sie später über den Tag-Filter der <a href="rykv.html">Lebensprotokoll-Ansicht</a> wieder.
+    <strong>Tipp:</strong> Wenn Sie importierte Gespräche mit Tags versehen, finden Sie sie später über die Tag-Eingrenzung im <a href="rykv.html">Bildschirm Lebenslog-Ansicht</a>.
   </div>
 
-  <h2>Wenn Sie alles neu importieren möchten</h2>
-  <p>Was ein Plugin importiert, wird gespeichert, damit die Anzeige schnell bleibt. Wenn Sie die Quelle stark verändert haben und alles neu einlesen möchten, beenden Sie gkill und führen Sie den folgenden Befehl aus.</p>
-  <pre>gkill_server clear_cache plugin BENUTZER-ID</pre>
-  <p>Beim nächsten Start von gkill werden die Daten bei einer Suche wieder aus der Quelle gelesen.</p>
-  <p>Wenn Sie den Import lieber vorab abschließen möchten, führen Sie anschließend den folgenden Befehl aus. Er wartet, bis jedes Plugin mit dem Import fertig ist; der erste Durchlauf kann daher einige Minuten dauern. Ersetzen Sie <code>all</code> durch den Ordnernamen eines Plugins, um nur dieses neu einzulesen. Der Befehl funktioniert auch, wenn gkill nicht läuft.</p>
-  <pre>gkill_server generate_plugin_cache all BENUTZER-ID</pre>
+  <h2>Neu importieren</h2>
+  <p>Von Plugins importierte Inhalte werden gespeichert, damit die Anzeige schnell ist. Wenn Sie alles neu einlesen möchten, etwa nach einem umfangreichen Austausch der Quellen, beenden Sie gkill und führen Sie den folgenden Befehl aus.</p>
+  <pre>gkill_server clear_cache plugin 〈Benutzer-ID〉</pre>
+  <p>Wenn Sie gkill danach starten und suchen, wird aus den Quellen neu gelesen.</p>
+  <p>Möchten Sie das Neueinlesen vorab erledigen, führen Sie anschließend den folgenden Befehl aus. Er wartet, bis der Import für jedes Plugin abgeschlossen ist; beim ersten Mal kann das einige Minuten dauern. Geben Sie statt <code>all</code> den Ordnernamen eines Plugins an, wird nur dieses Plugin neu eingelesen. Der Befehl funktioniert auch, wenn gkill nicht läuft.</p>
+  <pre>gkill_server generate_plugin_cache all 〈Benutzer-ID〉</pre>
 
-  <h2>Wenn nichts richtig angezeigt wird</h2>
+  <h2>Wenn etwas nicht richtig angezeigt wird</h2>
   <table>
     <tr>
       <th>Symptom</th>
-      <th>Was zu prüfen ist</th>
+      <th>Was Sie prüfen</th>
     </tr>
     <tr>
       <td>Es erscheint kein einziger Eintrag</td>
-      <td>Prüfen Sie, ob die Quelldateien tatsächlich in dem Ordner liegen, den Sie in <code>source_dirs</code> eingetragen haben. Ein Tippfehler im Pfad ist die häufigste Ursache.</td>
+      <td>Prüfen Sie, ob in dem als Quelle angegebenen Ordner tatsächlich die Quelldateien liegen. Tippfehler im Pfad sind eine häufige Ursache. Direkt nach dem Festlegen kann es 0 Treffer geben, bis der Import abgeschlossen ist.</td>
     </tr>
     <tr>
-      <td>Die Konfigurationsdatei wird nicht erstellt</td>
-      <td>Prüfen Sie, ob die ausführbare Datei am richtigen Ort liegt. Die Ordnernamen sind Ihre Benutzer-ID und danach der Plugin-Name, in dieser Reihenfolge.</td>
+      <td>Das Plugin erscheint nicht in der Liste unter „Erweiterungseinstellungen“, oder die Einstellungsdatei wird nicht angelegt</td>
+      <td>Prüfen Sie, ob die ausführbare Datei am richtigen Ort liegt. Die Ordner heißen in dieser Reihenfolge „Benutzer-ID“ und „Pluginname“. Haben Sie sie bei laufendem gkill abgelegt, drücken Sie in den Einstellungen auf „Neu laden“.</td>
     </tr>
     <tr>
-      <td>Der Inhalt bleibt der alte</td>
-      <td>Importieren Sie alles mit dem oben beschriebenen Verfahren neu.</td>
+      <td>Der Inhalt bleibt veraltet</td>
+      <td>Lesen Sie ihn wie oben unter „Neu importieren“ beschrieben neu ein.</td>
     </tr>
     <tr>
-      <td>„Plugin-Inhalt konnte nicht abgerufen werden“ wird angezeigt</td>
-      <td>Möglicherweise startet die ausführbare Datei des Plugins nicht. Prüfen Sie, ob sie unbeschädigt ist und ob Sie die Berechtigung zum Ausführen haben.</td>
+      <td>„Plugin-Inhalt konnte nicht abgerufen werden“ erscheint</td>
+      <td>Möglicherweise lässt sich die ausführbare Datei des Plugins nicht starten. Prüfen Sie, ob sie beschädigt ist und ob die Berechtigung zum Ausführen besteht.</td>
     </tr>
     <tr>
-      <td>„Die Erweiterung hat nicht geantwortet“ wird angezeigt oder der Status bleibt auf „Fehler"</td>
-      <td>Der Grund steht in <code>gkill_plugin_&lt;Name&gt;_error.log</code> im Ordner <code>logs</code> des gkill-Hauptordners. Prüfen Sie die Quelleneinstellung und ob die ausführbare Datei startet.</td>
+      <td>„Die Erweiterung hat nicht geantwortet.“ erscheint, oder der „Status“ unter „Erweiterungseinstellungen“ bleibt auf „Gestoppt“</td>
+      <td>Im Ordner <code>logs</code> im Basisordner von gkill steht der Grund in der Datei mit dem Ordnernamen des Plugins und angehängtem <code>_error.log</code> (z. B. <code>gkill_plugin_fitbit_error.log</code>). Prüfen Sie die Angabe der Quelle und ob sich die ausführbare Datei starten lässt. Nach der Korrektur können Sie das Plugin mit „Neu laden“ in den Einstellungen neu starten.</td>
     </tr>
   </table>
-  <p>Das Aktivitätsprotokoll eines Plugins wird als <code>gkill_plugin_&lt;Name&gt;.log</code> im Ordner <code>logs</code> des gkill-Hauptordners geschrieben (es gibt auch Dateien je Stufe, etwa <code>_error.log</code>). Wie ausführlich es ist, folgt der Protokolleinstellung von gkill selbst.</p>
-  <div class="tip">
-    <strong>Tipp:</strong> Öffnen Sie in den Einstellungen &bdquo;Servereinstellungen&ldquo;, dann &bdquo;Kontoverwaltung&ldquo;, und drücken Sie in der Zeile eines Benutzers auf &bdquo;Erweiterungseinstellungen&ldquo;, um dessen Erweiterungen aufzulisten. &bdquo;Einstellungen&ldquo; in einer Zeile öffnet den Einstellungsbildschirm der Erweiterung, in dem Sie die Quellordner ändern und speichern können. Da die Quellordner festlegen, welche Ordner gkill lesen darf, kann nur ein Administrator diesen Bildschirm öffnen. Das direkte Bearbeiten der <code>config.json</code> im Erweiterungsordner funktioniert weiterhin.
-  </div>
+  <p>Die Aktivitäten eines Plugins werden im Ordner <code>logs</code> im Basisordner von gkill unter dem Ordnernamen des Plugins mit angehängtem <code>.log</code> protokolliert (z. B. <code>gkill_plugin_fitbit.log</code>; daneben gibt es u. a. eine <code>_error.log</code> nur mit den Fehlern). Der Detailgrad entspricht der Protokolleinstellung von gkill selbst.</p>
+  <p>Der „Status“ unter „Erweiterungseinstellungen“ ist „Läuft“, wenn das Plugin arbeitet, und „Gestoppt“, wenn nicht.</p>
 
-  <h2>Verwandte Dokumente</h2>
+  <h2>Verwandte Seiten</h2>
   <ul>
     <li><a href="getting-started.html">Erste Schritte</a></li>
-    <li><a href="rykv.html">Lebensprotokoll-Ansicht</a></li>
-    <li><a href="kyou.html">Datensatzansicht</a></li>
+    <li><a href="rykv.html">Bildschirm Lebenslog-Ansicht</a></li>
+    <li><a href="kyou.html">Eintragsbildschirm</a></li>
+    <li><a href="records.html#menu">Aktionen für angelegte Einträge</a></li>
+    <li><a href="manage-account.html">Kontoverwaltung</a></li>
+    <li><a href="application-config.html">Einstellungsbildschirm</a></li>
     <li><a href="mcp.html">KI-Integration</a></li>
   </ul>

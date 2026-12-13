@@ -1,7 +1,12 @@
 <!-- title: Cuando aparece un error - Ayuda -->
   <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Cuando aparece un error</span></nav>
   <h1>Cuando aparece un error</h1>
-  <p>Cuando una operación falla, aparece un mensaje con borde rojo en la parte superior derecha de la pantalla. <strong>Los errores no desaparecen solos</strong>: ciérrelos con la × de la esquina. Si el mismo error se repite, se agrupa en una sola tarjeta con un contador como «×3». Los avisos de éxito (borde negro) desaparecen a los pocos segundos. Las tarjetas amarillas significan «la operación tuvo éxito, pero hay algo que conviene revisar» y también permanecen hasta cerrarlas.</p>
+  <p>Cuando una operación falla, aparece un mensaje rojo arriba a la derecha de la pantalla. Esta página explica cómo leer el mensaje y qué hacer según la indicación que aparece en la segunda línea.</p>
+  <ul>
+    <li>El <strong>rojo</strong> es un error. No desaparece solo. Ciérrelo con la × de arriba a la derecha. Si el mismo error se repite seguido, se reúne en un solo mensaje con el número de veces, como «×3».</li>
+    <li>El <strong>amarillo</strong> indica que la operación se hizo, pero hay algo que conviene comprobar. También se queda hasta que lo cierra.</li>
+    <li>Los mensajes sin color son avisos de éxito o de que algo terminó. Desaparecen en unos segundos.</li>
+  </ul>
 
   <h2>Cómo leer el mensaje</h2>
   <table>
@@ -10,114 +15,209 @@
       <th>Descripción</th>
     </tr>
     <tr>
-      <td>Primera línea (negrita)</td>
-      <td>Qué falló (p. ej. «Error al añadir la nota»)</td>
+      <td>Primera línea</td>
+      <td>Qué ha fallado (por ejemplo: Error al agregar la nota).</td>
     </tr>
     <tr>
-      <td>Segunda línea</td>
-      <td>Qué probar a continuación. Si la causa se conoce, el consejo se ajusta a ella; si no, es el consejo general para ese tipo de error</td>
+      <td>Segunda línea (letra pequeña)</td>
+      <td>Indicación de qué probar a continuación. Si se conoce la causa, la indicación corresponde a la causa; si no, corresponde al tipo de error. A veces no aparece.</td>
     </tr>
     <tr>
-      <td>Última línea (código)</td>
-      <td>El código de error (un número que empieza por <code>ERR</code>) y la clasificación de la causa (p. ej. <code>db_busy</code>). Indicarlos al pedir ayuda acelera el diagnóstico</td>
+      <td>Letras y números de abajo del todo (solo rojo y amarillo)</td>
+      <td>El código de error (un número que empieza por <code>ERR</code>) y la clasificación de la causa (por ejemplo, <code>db_busy</code>). Si los indica al consultar, la causa se encuentra antes.</td>
     </tr>
     <tr>
-      <td>Botón copiar</td>
-      <td>Copia al portapapeles el código, la causa, el texto, la hora y la ruta de la pantalla. Péguelo al informar del problema</td>
+      <td>Botón de copiar (solo rojo y amarillo)</td>
+      <td>Es «Copiar detalles». Copia juntos el código, la causa, el texto, la indicación, el número de veces, la hora y la pantalla que estaba abierta. Péguelo al informar del problema. Si no se puede copiar, el contenido aparece en una ventana con un campo de texto; cópielo desde allí.</td>
     </tr>
   </table>
 
-  <h2>Qué hacer según la causa</h2>
+  <h2>Qué hacer según la indicación</h2>
+  <p>La columna de la izquierda es un nombre corto del síntoma; la de la derecha, el principio de la indicación de la segunda línea y lo que hay que hacer.</p>
+
+  <h3>No se pueden guardar o leer los registros</h3>
   <table>
     <tr>
-      <th>Consejo de la segunda línea</th>
-      <th>Qué hacer</th>
+      <th>Síntoma</th>
+      <th>Indicación de la segunda línea y qué hacer</th>
     </tr>
     <tr>
-      <td>No hay destino de escritura configurado para este tipo de registro. En Configuración → Asignar almacenamiento, elija un repositorio para escribir.</td>
-      <td>Abra Configuración → Asignar almacenamiento y elija un repositorio de escritura para ese tipo de registro</td>
+      <td>No hay destino de escritura</td>
+      <td>«No hay destino de escritura configurado para este tipo de registro». No se ha decidido dónde se guardan los registros de ese tipo. Inicie sesión con la cuenta de administrador (<code>admin</code>), vaya a Configuración → Configuración del servidor → Gestión de cuentas → «Asignar almacenamiento» en la fila de esa persona, marque «Escritura» en la fila de ese tipo de registro y pulse «Aplicar» (vea <a href="manage-account.html">Gestión de cuentas</a>).</td>
     </tr>
     <tr>
-      <td>No se puede abrir el archivo del repositorio. Compruebe la conexión de discos externos, USB o unidades de red y revise Configuración → Repositorio.</td>
-      <td>Vuelva a conectar el disco externo o la unidad de red y compruebe la ruta en Configuración → Repositorio</td>
+      <td>No se encuentra el destino</td>
+      <td>«No se puede abrir el archivo del repositorio». Vuelva a conectar el disco externo, la memoria USB o la unidad de red. Si sigue apareciendo, con la cuenta de administrador compruebe que la «Ruta del archivo» de Configuración → Configuración del servidor → Gestión de cuentas → «Asignar almacenamiento» es correcta.</td>
     </tr>
     <tr>
-      <td>La base de datos del repositorio puede estar dañada. Considere restaurarla desde una copia de seguridad.</td>
-      <td>Restaure el archivo de base de datos desde una copia de seguridad. Un repositorio dañado se excluye automáticamente de las búsquedas y aparece un aviso amarillo</td>
+      <td>El destino está dañado</td>
+      <td>«La base de datos del repositorio puede estar dañada». Restaure el archivo de ese repositorio desde una copia de seguridad.</td>
     </tr>
     <tr>
-      <td>Otra operación (actualización de caché o importación) está usando la base de datos. Espere un momento e inténtelo de nuevo.</td>
-      <td>Espere un momento y repita la operación</td>
+      <td>No se puede escribir en el destino</td>
+      <td>«No se puede escribir en el repositorio (solo lectura o permisos insuficientes)». Compruebe que el archivo o la carpeta de destino no está en solo lectura y que el usuario con el que funciona gkill tiene permiso de escritura.</td>
     </tr>
     <tr>
-      <td>La operación no terminó a tiempo. Acote el periodo o las condiciones e inténtelo de nuevo.</td>
-      <td>Acote el periodo o las condiciones de búsqueda y vuelva a buscar</td>
+      <td>Disco lleno</td>
+      <td>«No queda espacio en el disco». Libere espacio, por ejemplo borrando archivos que no necesite, y vuelva a hacer la operación.</td>
     </tr>
     <tr>
-      <td>El complemento no respondió. Espere un momento e inténtelo de nuevo. Un administrador puede revisar su estado desde Configuración del complemento en Gestión de cuentas.</td>
-      <td>Espere un momento y reintente. Un administrador puede revisar el estado en Configuración del servidor → Gestión de cuentas → «Configuración del complemento» en la fila de ese usuario. Si no se resuelve, el motivo queda en <code>gkill_plugin_&lt;nombre&gt;_error.log</code> dentro de la carpeta <code>logs</code> de la carpeta principal de gkill</td>
-    </tr>
-    <tr>
-      <td>No se encontró el registro. Puede haber sido eliminado o actualizado desde otro dispositivo. Recargue la lista.</td>
-      <td>Recargue la lista. El registro se eliminó o actualizó desde otro dispositivo</td>
-    </tr>
-    <tr>
-      <td>El mismo registro ya está guardado (posible envío duplicado). Recargue la lista y compruébelo.</td>
-      <td>Recargue la lista y compruebe si el mismo registro ya existe</td>
-    </tr>
-    <tr>
-      <td>Se alcanzó el límite de intentos. Espere un rato (unos 15 minutos) e inténtelo de nuevo.</td>
-      <td>Espere unos 15 minutos e inicie sesión de nuevo</td>
-    </tr>
-    <tr>
-      <td>Este servidor solo permite acceso local. Ábralo desde el mismo equipo que el servidor o cambie la configuración del servidor.</td>
-      <td>Abra la aplicación en un navegador del mismo equipo que el servidor, o revise «Permitir solo acceso local» en la configuración del servidor</td>
-    </tr>
-    <tr>
-      <td>Es un problema del servidor. Inténtelo de nuevo; si persiste, revise <code>gkill_error.log</code> en el servidor.</td>
-      <td>Repita la operación; si persiste, infórmelo con el texto de «Copiar detalles» y <code>gkill_error.log</code></td>
-    </tr>
-    <tr>
-      <td>Se produjo un error de red. Compruebe su conexión.</td>
-      <td>Compruebe la conexión de red. Sin conexión no se pueden añadir registros</td>
+      <td>Fallo de lectura o escritura del disco</td>
+      <td>«Falló la lectura o escritura del disco». Compruebe el estado del disco y las conexiones, como los cables.</td>
     </tr>
   </table>
 
-  <h2>Cuando no aparece nada</h2>
-  <p>Si al pulsar un botón no ocurre nada, recargue la página. Los errores inesperados dentro de la aplicación también se muestran ahora arriba a la derecha. Si el problema persiste, el archivo <code>gkill_error.log</code> del servidor conserva una línea con la hora del fallo.</p>
+  <h3>Se arregla esperando un poco</h3>
+  <table>
+    <tr>
+      <th>Síntoma</th>
+      <th>Indicación de la segunda línea y qué hacer</th>
+    </tr>
+    <tr>
+      <td>Coincidió con otra operación</td>
+      <td>«Otra operación (actualización de caché o importación) está usando la base de datos». Espere un momento y vuelva a hacer la operación.</td>
+    </tr>
+    <tr>
+      <td>Tiempo agotado</td>
+      <td>«La operación no terminó a tiempo». Acote el periodo o las condiciones de búsqueda y vuelva a intentarlo.</td>
+    </tr>
+    <tr>
+      <td>Límite de intentos</td>
+      <td>«Se alcanzó el límite de intentos». Aparece, por ejemplo, si falla muchas veces al iniciar sesión. Espere unos 15 minutos y vuelva a intentarlo.</td>
+    </tr>
+    <tr>
+      <td>El complemento no responde</td>
+      <td>«El complemento no respondió». Espere un momento y vuelva a intentarlo. Si no se arregla, compruébelo igual que en «El complemento devolvió un error» más abajo.</td>
+    </tr>
+  </table>
 
-  <h2>Cuando filtrar por franja horaria siempre da 0 resultados</h2>
-  <p>En un teléfono (Android) o en un servidor iniciado por usted mismo, una búsqueda puede devolver siempre 0 resultados solo cuando se indica una franja horaria. Ocurre cuando el servidor no puede leer la zona horaria del dispositivo; sus registros no se han perdido.</p>
+  <h3>Hace falta una operación o un ajuste del administrador</h3>
+  <table>
+    <tr>
+      <th>Síntoma</th>
+      <th>Indicación de la segunda línea y qué hacer</th>
+    </tr>
+    <tr>
+      <td>Sin permiso</td>
+      <td>«No tiene permiso para esta operación (se requiere una cuenta de administrador).». La configuración del servidor, la gestión de cuentas y la configuración de complementos solo las puede usar el administrador. Vuelva a iniciar sesión con la cuenta de administrador (<code>admin</code>) y haga la operación (vea <a href="login.html">Pantalla de inicio de sesión</a>).</td>
+    </tr>
+    <tr>
+      <td>No se abre desde otros dispositivos</td>
+      <td>«Este servidor solo permite acceso local». Ábralo en el navegador del ordenador donde funciona gkill, o pida al administrador que desmarque «Permitir solo acceso local» en la configuración del servidor (vea «Quiero usarlo desde otros dispositivos» en <a href="server-config.html">Configuración del servidor</a>).</td>
+    </tr>
+    <tr>
+      <td>Faltan los archivos TLS</td>
+      <td>«No se encontró el certificado o la clave TLS». Compruebe las ubicaciones de «Archivo TLS CERT» y «Archivo TLS KEY» en la configuración del servidor, o cree los archivos con «Generar archivos TLS autofirmados», y pulse «Aplicar».</td>
+    </tr>
+    <tr>
+      <td>Configuración del servidor incompleta</td>
+      <td>«La configuración del servidor está incompleta». Inicie sesión con la cuenta de administrador y revise el contenido de Configuración → Configuración del servidor.</td>
+    </tr>
+    <tr>
+      <td>El complemento devolvió un error</td>
+      <td>«El complemento devolvió un error». Con la cuenta de administrador, abra Configuración → Configuración del servidor → Gestión de cuentas → «Configuración del complemento» en la fila de esa persona y compruebe el estado («En ejecución» o «Detenido») y la configuración. El motivo queda en <code>gkill_plugin_〈nombre del complemento〉_error.log</code> de la carpeta de logs (vea «Para ver los logs» más abajo).</td>
+    </tr>
+  </table>
+
+  <h3>Relacionado con los registros o con lo enviado</h3>
+  <table>
+    <tr>
+      <th>Síntoma</th>
+      <th>Indicación de la segunda línea y qué hacer</th>
+    </tr>
+    <tr>
+      <td>No se encuentra el registro</td>
+      <td>«No se encontró el registro». Es un registro borrado o modificado desde otro dispositivo. Vuelva a cargar la lista.</td>
+    </tr>
+    <tr>
+      <td>Ya existe el mismo registro</td>
+      <td>«El mismo registro ya está guardado (posible envío duplicado)». Vuelva a cargar la lista y compruebe si ya está guardado.</td>
+    </tr>
+    <tr>
+      <td>Problema con lo enviado</td>
+      <td>«Hay un problema con los datos enviados». Compruebe lo que ha escrito. Si aparece al usar la pantalla, puede que haya quedado una página antigua después de actualizar gkill. Vuelva a cargar la página y pruebe de nuevo.</td>
+    </tr>
+    <tr>
+      <td>Datos demasiado grandes</td>
+      <td>«Los datos enviados son demasiado grandes». Envíe los archivos por separado o reduzca la cantidad que envía de una vez.</td>
+    </tr>
+    <tr>
+      <td>No se conecta con el sitio externo</td>
+      <td>«No se pudo conectar con el sitio externo». Aparece cuando gkill no pudo obtener datos de otro sitio, por ejemplo al añadir un marcador. Compruebe la dirección y la red del ordenador donde funciona gkill.</td>
+    </tr>
+  </table>
+
+  <h3>Problemas del servidor o de la pantalla</h3>
+  <table>
+    <tr>
+      <th>Síntoma</th>
+      <th>Indicación de la segunda línea y qué hacer</th>
+    </tr>
+    <tr>
+      <td>Problema del servidor</td>
+      <td>«Es un problema del servidor». Vuelva a hacer la operación. Si no se arregla, informe adjuntando el contenido de «Copiar detalles» y el <code>gkill_error.log</code> de la carpeta de logs.</td>
+    </tr>
+    <tr>
+      <td>Respuesta extraña</td>
+      <td>Aparece cuando la primera línea es «El servidor devolvió una respuesta que no es JSON». Compruebe que gkill está en marcha, que la dirección que abre es correcta y, si hay un proxy en medio, su configuración.</td>
+    </tr>
+    <tr>
+      <td>Error de la pantalla</td>
+      <td>Aparece cuando la primera línea es «Se produjo un error inesperado en la aplicación». Vuelva a cargar la página. Si no se arregla, anote el contenido con «Copiar detalles» e informe del problema.</td>
+    </tr>
+  </table>
+
+  <h2>Mensajes sin indicación en la segunda línea</h2>
+  <h3>«Se produjo un error de red. Compruebe su conexión.»</h3>
+  <p>El navegador no pudo conectar con el servidor de gkill. Compruebe que gkill está en marcha (que el ordenador donde funciona gkill no está en reposo), que la dirección que abre es correcta y, si lo abre desde otro dispositivo, que está conectado a la misma red.</p>
+  <h3>«No se pudo cargar el repositorio» en amarillo</h3>
+  <p>No se pudieron leer algunos repositorios, así que se saltaron y se mostró la lista. Entre paréntesis aparece el nombre del repositorio que no se pudo leer. Vuelva a conectar el disco externo u otro dispositivo, o pida al administrador que compruebe la «Ruta del archivo» de «Asignar almacenamiento». Si no necesita ese repositorio, desmarque «Habilitado» (vea <a href="manage-account.html">Gestión de cuentas</a>).</p>
+
+  <h2>Cuando no aparece nada</h2>
+  <p>Si al pulsar un botón no ocurre nada, vuelva a cargar la página. Los errores inesperados de la pantalla también se muestran arriba a la derecha. Si aun así no se arregla, en el <code>gkill_error.log</code> de la carpeta de logs queda una línea con la hora del fallo.</p>
+
+  <h2>Para ver los logs</h2>
+  <p>Los logs están en <code>logs</code> dentro de la carpeta de inicio de gkill.</p>
+  <ul>
+    <li>Ordenador: <code>$HOME/gkill/logs</code> (en Windows, <code>%USERPROFILE%\gkill\logs</code>). Si gkill funciona con otra carpeta de inicio, es la carpeta <code>logs</code> de esa carpeta.</li>
+    <li>Teléfono (Android): <code>/sdcard/gkill/logs</code></li>
+    <li>Los errores se escriben en <code>gkill_error.log</code> y los logs de los complementos en <code>gkill_plugin_〈nombre del complemento〉.log</code> (también hay un <code>_error.log</code> que reúne solo los errores).</li>
+  </ul>
+
+  <h2>Al filtrar por franja horaria siempre salen 0 resultados</h2>
+  <p>En el teléfono (Android) o en un servidor que ha iniciado usted mismo, puede ocurrir que la búsqueda dé siempre 0 resultados solo cuando se indica una franja horaria. Es un síntoma de que el servidor no puede leer la zona horaria del dispositivo; los registros no se han borrado.</p>
   <ul>
     <li>En la aplicación del teléfono, cierre la aplicación y vuelva a abrirla.</li>
-    <li>Si inicia el servidor usted mismo, defina la variable de entorno <code>TZ</code> (por ejemplo <code>TZ=JST-9</code>) antes de iniciarlo.</li>
-    <li>Si el <code>gkill_error.log</code> del servidor tiene una línea que empieza por «sqlite localtime differs», esta es la causa.</li>
+    <li>Si inicia el servidor usted mismo, fije la variable de entorno <code>TZ</code> (por ejemplo, <code>TZ=JST-9</code>) antes de iniciarlo.</li>
+    <li>Si en el <code>gkill_error.log</code> del servidor hay una línea que empieza por «sqlite localtime differs», se trata de este síntoma.</li>
   </ul>
 
-  <h2>Cuando la aplicación del teléfono (Android) no se inicia / se queda en la pantalla de «Permitir»</h2>
-  <p>La aplicación del teléfono (Android) guarda sus registros en el almacenamiento compartido, en <code>/sdcard/gkill</code>. Por eso el servidor no se inicia hasta que conceda el permiso «Acceso a todos los archivos» (en Android 10 o anterior, el acceso al almacenamiento). Si vuelve sin concederlo, la pantalla sigue mostrando el aviso de que gkill se inicia al permitir el acceso a los archivos, junto con el botón «許可する» (Permitir). Sus registros no se han perdido.</p>
+  <h2>La aplicación del teléfono (Android) no se inicia o se queda en la pantalla «許可する»</h2>
+  <p>La aplicación del teléfono (Android) guarda los registros en <code>/sdcard/gkill</code>, el almacenamiento compartido. Por eso no inicia el servidor hasta que se permite el «Acceso a todos los archivos» (en Android 10 o anterior, el «Acceso al almacenamiento»). Si vuelve atrás sin permitirlo, se quedan en pantalla el aviso «ファイルへのアクセスを許可すると起動します» («Se iniciará cuando permita el acceso a los archivos») y el botón «許可する» («Permitir»). Los registros no se han borrado.</p>
   <ul>
-    <li>En Android 11 o posterior, al pulsar «許可する» (Permitir) se abre la pantalla de permisos de Android. Active «Acceso a todos los archivos» para gkill y vuelva a la aplicación; se iniciará automáticamente.</li>
-    <li>En Android 10 o anterior, al pulsar «許可する» (Permitir) aparece una confirmación que solicita el permiso. Elija «Permitir» y la aplicación se iniciará automáticamente.</li>
-    <li>En Android 10 o anterior, si lo rechazó marcando «No volver a preguntar» en esa confirmación, al pulsar «許可する» (Permitir) no aparece nada. Permita el acceso al almacenamiento (archivos) en Ajustes de Android → Aplicaciones → gkill → Permisos y vuelva a la aplicación.</li>
-    <li>La pantalla de permisos (en Android 10 o anterior, la confirmación) aparece sola una única vez, al iniciar la aplicación. Si vuelve a la pantalla de inicio y abre de nuevo la aplicación, no vuelve a aparecer sola. Si la cerró, vuelva a abrirla con el botón «許可する» (Permitir) de la pantalla.</li>
-    <li>Si aun con el permiso concedido no se inicia, cierre la aplicación y vuelva a abrirla.</li>
-    <li>Si aparece el mensaje «以前の版のデータを /sdcard/gkill へ複製できなかったため、起動を止めました» (se detuvo el inicio porque no se pudieron copiar los datos de la versión anterior a /sdcard/gkill), sus registros anteriores siguen dentro de la aplicación. Este mensaje solo aparece al actualizar desde una versión que guardaba los datos dentro de la aplicación (de la 1.1.7 a la 1.1.9). Compruebe el espacio libre del dispositivo y que en <code>/sdcard</code> no haya un archivo (no una carpeta) llamado <code>gkill</code>, y vuelva a iniciar la aplicación.</li>
-    <li>Si actualiza desde alguna de las versiones 1.1.7 a 1.1.9 y <code>/sdcard/gkill</code> ya tiene contenido (por ejemplo, datos antiguos de la versión 1.1.6 o anterior), la aplicación se inicia con esos datos en lugar de los registros que guardaba dentro de la aplicación. Esos registros no se han borrado: cierre la aplicación, cambie el nombre de <code>/sdcard/gkill</code> (para apartarlo) y vuelva a iniciarla; los registros de dentro de la aplicación se copiarán a <code>/sdcard/gkill</code> y se usarán.</li>
+    <li>En Android 11 o posterior, al pulsar «許可する» se abre la pantalla de permisos de Android. Active «Acceso a todos los archivos» para gkill y vuelva a la aplicación: se inicia automáticamente.</li>
+    <li>En Android 10 o anterior, al pulsar «許可する» aparece un aviso de confirmación que pide el permiso. Si elige «Permitir», se inicia automáticamente.</li>
+    <li>En Android 10 o anterior, si rechazó el permiso eligiendo «No volver a preguntar» en el aviso de confirmación, al pulsar «許可する» no aparece nada. Permita el acceso al almacenamiento (archivos) en «Ajustes» → «Aplicaciones» → «gkill» → «Permisos» de Android y vuelva a la aplicación.</li>
+    <li>La pantalla de permisos (en Android 10 o anterior, el aviso de confirmación) solo aparece automáticamente una vez, al iniciar la aplicación. Si solo vuelve a la pantalla de inicio y la abre de nuevo, no aparece automáticamente. Si la cerró, puede volver a abrirla con «許可する» de la pantalla.</li>
+    <li>Si después de permitirlo no se inicia, cierre la aplicación y vuelva a abrirla.</li>
+    <li>Si aparece «以前の版のデータを /sdcard/gkill へ複製できなかったため、起動を止めました» («Se detuvo el inicio porque no se pudieron copiar a /sdcard/gkill los datos de la versión anterior»), los registros anteriores siguen dentro de la aplicación. Este aviso solo aparece al actualizar desde las versiones que guardaban los datos dentro de la aplicación (1.1.7 a 1.1.9). Compruebe el espacio libre del dispositivo y que en <code>/sdcard</code> no hay un archivo (que no sea una carpeta) llamado <code>gkill</code>, y vuelva a iniciarla.</li>
+    <li>Al actualizar desde alguna de las versiones 1.1.7 a 1.1.9, si <code>/sdcard/gkill</code> tiene contenido (por ejemplo, datos antiguos de la versión 1.1.6 o anterior), la aplicación no usa los registros que guardaba dentro de ella y se inicia con ese contenido. Los registros de dentro de la aplicación no se han borrado. Si cierra la aplicación, cambia el nombre de <code>/sdcard/gkill</code> (para apartarla) y vuelve a iniciarla, los registros de dentro de la aplicación se copian a <code>/sdcard/gkill</code> y se inicia con ellos.</li>
   </ul>
 
-  <h2>Cuando gkill no se inicia después de actualizar</h2>
-  <p>Después de actualizar a una versión nueva, gkill no se inicia hasta que se hayan migrado los registros. Sus registros no se han perdido.</p>
+  <h2>No se inicia después de actualizar</h2>
+  <p>Después de actualizar a una versión nueva, gkill no se inicia si no se ha completado la migración de los datos de los registros. Los registros no se han borrado.</p>
   <ul>
-    <li>Si indica que la migración no se ha hecho, detenga el servidor, ejecute la orden que se muestra (<code>gkill_server --gkill_home_dir "…" migrate</code>) y vuelva a iniciarlo. Antes de migrar, copia los datos de configuración a <code>gkill/backups</code>.</li>
-    <li><code>gkill.exe</code> migra automáticamente al iniciarse. Si la migración falla, el motivo aparece en una ventana pequeña. Si indica que el servidor está en marcha, detenga el <code>gkill_server</code> que usa los mismos datos y vuelva a iniciar.</li>
-    <li>Si indica que la versión de los datos es más nueva que este gkill, está abriendo con una versión anterior datos migrados por una versión más nueva. Use la versión más nueva de gkill.</li>
-    <li>Para volver al estado anterior a la migración, detenga gkill, copie los archivos de <code>gkill/backups</code> de vuelta a <code>gkill/configs</code> e inicie la versión anterior de gkill.</li>
+    <li>Si aparece «migration is pending», con el servidor detenido ejecute el comando que se muestra (<code>gkill_server --gkill_home_dir "…" migrate</code>) y vuelva a iniciarlo. Antes de migrar, los datos de configuración se copian a <code>gkill/backups</code>.</li>
+    <li><code>gkill.exe</code> migra automáticamente al iniciarse. Si no puede migrar, el motivo aparece en una ventana pequeña. Si aparece «the server is running», detenga el <code>gkill_server</code> que usa los mismos datos y vuelva a iniciarlo.</li>
+    <li>Si aparece «the data version is newer than this gkill», está intentando abrir con una versión antigua datos migrados con una versión nueva. Use la versión nueva de gkill.</li>
+    <li>Para volver al estado anterior a la migración, detenga gkill, copie de vuelta las copias de <code>gkill/backups</code> a <code>gkill/configs</code> e inicie la versión antigua de gkill.</li>
   </ul>
 
-  <h2>Documentos relacionados</h2>
+  <h2>Páginas relacionadas</h2>
   <ul>
-    <li><a href="getting-started.html">Primeros pasos (guía de configuración inicial)</a></li>
-    <li><a href="application-config.html">Ayuda de la pantalla de configuración</a></li>
-    <li><a href="server-config.html">Ayuda de la configuración del servidor</a></li>
+    <li><a href="getting-started.html">Primeros pasos</a></li>
+    <li><a href="login.html">Pantalla de inicio de sesión</a></li>
+    <li><a href="manage-account.html">Gestión de cuentas</a></li>
+    <li><a href="server-config.html">Configuración del servidor</a></li>
+    <li><a href="application-config.html">Pantalla de configuración</a></li>
   </ul>

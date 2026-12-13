@@ -1,107 +1,79 @@
-<!-- title: Saihate - Aide -->
+<!-- title: Écran Saihate - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Saihate</span></nav>
-  <h1>Saihate</h1>
-  <p>Écran qui permet d'ajouter des enregistrements en toute sécurité, même depuis l'écran de verrouillage. Il sert de point d'entrée pour ajouter rapidement tout type d'enregistrement.</p>
-  <p>Saihate ne propose ni consultation ni modification des enregistrements : il est spécialisé dans l'ajout. Vous ne risquez donc pas de modifier par erreur un enregistrement existant. Comme il fonctionne dans une session authentifiée, il n'est utilisable que lorsque vous êtes connecté.</p>
+  <h1>Écran Saihate</h1>
+  <p>Un écran qui sert « seulement à ajouter » des enregistrements. Il n'a ni liste, ni recherche, ni modification : même s'il reste ouvert, vous ne risquez pas de modifier ou de supprimer un ancien enregistrement par une fausse manipulation. Utilisez-le pour noter tout de suite ce qui vous passe par la tête, ou pour recevoir ce que vous envoyez depuis d'autres applications avec « Partager ».</p>
+  <p>Pour l'ouvrir, appuyez sur le titre en haut de la Vue du journal de vie (ou d'un autre écran) et choisissez « Saihate ». Il ne fonctionne que si vous êtes connecté.</p>
   <div class="tip">
-    <strong>Quel écran utiliser :</strong> Utilisez Saihate pour noter rapidement un mémo ou une entrée de temps, la Vue du journal de vie pour revoir et rechercher vos enregistrements, et le Bloc-notes pour saisir plusieurs enregistrements d'un coup sous forme de texte.
+    <strong>Quel écran choisir :</strong> pour noter rapidement, Saihate ; pour relire et chercher des enregistrements, la Vue du journal de vie ; pour ajouter plusieurs enregistrements d'un coup en écrivant du texte, le Bloc-notes.
   </div>
 
-  <h2>Boutons de la barre d'outils</h2>
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux ajouter un enregistrement tout de suite</h3>
+  <ol>
+    <li>Appuyez sur « ＋ » en bas à droite.</li>
+    <li>Choisissez le type d'enregistrement à ajouter (Bloc-notes, Bloc-notes d'entrées de temps, Enregistrements numériques, Signets, Suivi du temps, Tâches, Dépenses, Humeur, Téléverser).</li>
+    <li>Saisissez le contenu et appuyez sur « Enregistrer ».</li>
+  </ol>
+  <p>Un appui long sur « ＋ » ou la touche <kbd>Enter</kbd> ouvre directement le bloc-notes. Le menu de cet écran n'a pas « Enregistrer le presse-papiers », et <kbd>Ctrl</kbd>+<kbd>V</kbd> ne fonctionne pas non plus. La saisie de chaque type est décrite dans <a href="records.html#add">Ajouter des enregistrements</a>.</p>
+  <p>Les enregistrements ajoutés ne s'affichent pas sur cet écran. Pour les relire, ouvrez la <a href="rykv.html">Vue du journal de vie</a> ou un autre écran.</p>
+
+  <h3>Je veux garder ce que j'envoie depuis d'autres applications</h3>
+  <p>Si vous avez installé gkill avec « Installer l'application » dans Chrome sur smartphone, gkill apparaît parmi les destinations de « Partager » des autres applications. Connectez-vous d'abord dans ce gkill.</p>
+  <ol>
+    <li>Dans l'autre application, appuyez sur « Partager » et choisissez gkill comme destination.</li>
+    <li>C'est enregistré, et « Enregistré » s'affiche sur cet écran. Au bout d'un moment, l'écran se ferme.</li>
+  </ol>
+  <p>Ce qui contient l'adresse d'une page (URL) est gardé comme <strong>signet</strong>, et les autres textes comme <strong>mémo</strong>. Si l'enregistrement échoue, « Échec de l'enregistrement » reste affiché : envoyez à nouveau.</p>
+  <p>Si vous envoyez à nouveau le même contenu dans les 24 heures, l'écran « Le contenu partagé est en double » demande « Le même contenu a déjà été enregistré. L’enregistrer à nouveau ? ». Pour garder volontairement la même chose, appuyez sur « Enregistrer quand même » ; si vous l'avez envoyé par erreur, appuyez sur « Annuler ».</p>
+
+  <h3>Je veux passer à un autre écran</h3>
+  <p>Cet écran n'a ni menu pour passer à d'autres écrans, ni bouton de paramètres. Revenez à l'écran précédent avec « Précédent » du navigateur, ou rouvrez l'adresse de gkill.</p>
+
+  <h2>Éléments de l'écran</h2>
+  <p>Les boutons du haut sont, de gauche à droite : « Recharger », « ? » et « Déconnexion ».</p>
   <table>
     <tr>
-      <th>Bouton</th>
-      <th>Description</th>
+      <th>Nom</th>
+      <th>Effet / utilisation</th>
     </tr>
     <tr>
-      <td><span class="icon">&#128260;</span> Recharger</td>
-      <td>Recharge les données. <strong>Appui long :</strong> force le rechargement.</td>
+      <td>Flèche circulaire (Recharger)</td>
+      <td>Relit les dépôts des enregistrements et rouvre l'écran. Un appui long efface aussi les miniatures de photos, les vidéos et le contenu des ZIP préparés à l'avance, puis recharge.</td>
+    </tr>
+    <tr>
+      <td>? (aide)</td>
+      <td>Ouvre cette page.</td>
     </tr>
     <tr>
       <td>Déconnexion</td>
-      <td>Vous déconnecte.</td>
+      <td>La question « Êtes-vous sûr de vouloir vous déconnecter ? » s'affiche : appuyez sur « Déconnexion ». Un appui long ferme les dépôts des enregistrements avant la déconnexion.</td>
     </tr>
     <tr>
-      <td>&#10068; Aide</td>
-      <td>Affiche l'aide de l'écran actuel.</td>
+      <td>＋</td>
+      <td>Ouvre le menu pour ajouter un enregistrement. Un appui long ouvre directement le bloc-notes.</td>
     </tr>
   </table>
 
-  <h2>Bouton d'action flottant (+)</h2>
-  <p>Touchez le bouton « + » en bas à droite de l'écran pour afficher le menu d'ajout des différents enregistrements.</p>
+  <h2>Bon à savoir</h2>
+  <p>Si vous ajoutez l'un des suffixes suivants à la fin de l'adresse de cet écran et que vous la placez sur l'écran d'accueil ou dans vos favoris, l'écran d'ajout correspondant s'ouvre directement (exemple : <code>/saihate?dialog=lantana</code> pour l'humeur).</p>
+  <ul class="terms">
+    <li><code>?dialog=kftl</code> — Bloc-notes</li>
+    <li><code>?dialog=mkfl</code> — Bloc-notes d'entrées de temps</li>
+    <li><code>?dialog=kc</code> — Enregistrements numériques</li>
+    <li><code>?dialog=urlog</code> — Signets</li>
+    <li><code>?dialog=timeis</code> — Suivi du temps</li>
+    <li><code>?dialog=mi</code> — Tâches</li>
+    <li><code>?dialog=nlog</code> — Dépenses</li>
+    <li><code>?dialog=lantana</code> — Humeur</li>
+    <li><code>?dialog=file</code> — Téléverser</li>
+  </ul>
 
-  <table>
-    <tr>
-      <th>Élément du menu</th>
-      <th>Contenu</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Bloc-notes</td>
-      <td>Saisie de texte</td>
-      <td>Ouvre l'écran de saisie des mémos et des différents enregistrements avec la syntaxe du bloc-notes.</td>
-    </tr>
-    <tr>
-      <td>Bloc-notes d'entrées de temps</td>
-      <td>Texte + entrées de temps</td>
-      <td>Ouvre l'écran qui gère en même temps la saisie de notes et les entrées de temps en cours.</td>
-    </tr>
-    <tr>
-      <td>Enregistrements numériques</td>
-      <td>Enregistrer un nombre</td>
-      <td>Enregistre une donnée numérique quelconque.</td>
-    </tr>
-    <tr>
-      <td>Signets</td>
-      <td>Enregistrer une URL</td>
-      <td>Enregistre l'URL d'une page web comme signet.</td>
-    </tr>
-    <tr>
-      <td>Suivi du temps</td>
-      <td>Démarrer une mesure du temps</td>
-      <td>Démarre une nouvelle session d'entrée de temps.</td>
-    </tr>
-    <tr>
-      <td>Tâches</td>
-      <td>Ajouter une tâche</td>
-      <td>Crée une nouvelle tâche.</td>
-    </tr>
-    <tr>
-      <td>Dépenses</td>
-      <td>Enregistrer un montant</td>
-      <td>Enregistre le montant et l'objet d'une dépense.</td>
-    </tr>
-    <tr>
-      <td>Humeur</td>
-      <td>Enregistrer une valeur d'humeur (0 à 10)</td>
-      <td>Enregistre votre humeur du moment sous forme de nombre de 0 à 10.</td>
-    </tr>
-    <tr>
-      <td>Téléverser</td>
-      <td>Téléverser un fichier</td>
-      <td>Téléverse et enregistre un fichier, par exemple une image ou un document.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Appui long :</strong> Un appui long sur le bouton « + » ouvre directement le bloc-notes. Pratique pour prendre une note rapidement.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> L'écran affiché en premier après la connexion peut être modifié avec « Vue par défaut au démarrage » dans l'écran des paramètres.
-  </div>
-
-  <div class="tip">
-    <strong>Raccourci :</strong> Appuyez sur Entrée sur cet écran pour ouvrir la boîte de dialogue du bloc-notes. Pratique pour ajouter rapidement un enregistrement.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Pages associées</h2>
   <ul>
-    <li><a href="getting-started.html">Premiers pas</a></li>
-    <li><a href="kftl.html">Bloc-notes</a></li>
-    <li><a href="mkfl.html">Bloc-notes d'entrées de temps</a></li>
-    <li><a href="mi.html">Tâches</a></li>
-    <li><a href="rykv.html">Vue du journal de vie</a></li>
-    <li><a href="playing.html">En cours</a></li>
-    <li><a href="application-config.html">Paramètres</a></li>
+    <li><a href="records.html">Ajouter des enregistrements</a></li>
+    <li><a href="kftl.html">Écran Bloc-notes</a></li>
+    <li><a href="mkfl.html">Écran Bloc-notes d'entrées de temps</a></li>
+    <li><a href="rykv.html">Écran Vue du journal de vie</a></li>
+    <li><a href="playing.html">Écran En cours</a></li>
   </ul>

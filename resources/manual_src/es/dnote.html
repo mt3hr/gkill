@@ -1,260 +1,248 @@
 <!-- title: Vista de agregación - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Vista de Agregación</span></nav>
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Vista de agregación</span></nav>
   <h1>Vista de agregación</h1>
-  <p>Pantalla para agregar y visualizar los datos del registro de vida según condiciones. Se pueden definir Elementos, Listas, Gráficos de tendencia y Gráficos de correlación para comparar varias métricas.</p>
-  <div class="tip">
-    <strong>Consejo:</strong> La vista de agregación es una función de alternancia dentro de la vista de registro de vida. Haga clic en el icono de agregación en la barra de herramientas de la vista de registro de vida para mostrarla.
-  </div>
+  <p>Es una función para contar registros o calcular totales y promedios, y así ver tendencias. Puede obtener cosas como «el gasto total de este mes», «el gasto por tienda», «la evolución semanal del estado de ánimo» o «la relación entre las horas de sueño y el estado de ánimo del día siguiente».</p>
+  <p>La vista de agregación tiene un <strong>lugar para verla</strong> y un <strong>lugar para crearla</strong>.</p>
+  <ul>
+    <li><strong>Verla</strong>: se abre con «Alternar Vista de Agregación» en la parte superior de la «Vista del registro de vida». Agrega los registros de la columna seleccionada. Las mismas agregaciones aparecen también en el «Panel». Aquí solo se ven; no se puede modificar su contenido.</li>
+    <li><strong>Crearla y modificarla</strong>: al pulsar «Vista de agregación» en la pantalla de configuración, se abre la pantalla de edición. Esta página también se abre desde el «?» de esa pantalla.</li>
+  </ul>
 
-  <h2>Gestión de definiciones</h2>
-  <table>
-    <tr>
-      <th>Elemento</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Pestañas</td>
-      <td>Cada definición de agregación se muestra como una pestaña. Haga clic en una pestaña para cambiar.</td>
-    </tr>
-    <tr>
-      <td>Nombre de definición</td>
-      <td>Campo de texto para editar el nombre de la definición de agregación.</td>
-    </tr>
-    <tr>
-      <td>Botón ＋ (junto a pestañas)</td>
-      <td>Añade una nueva definición de agregación.</td>
-    </tr>
-    <tr>
-      <td>Botón eliminar</td>
-      <td>Elimina la definición de agregación que se muestra actualmente.</td>
-    </tr>
-    <tr>
-      <td>Botones añadir / eliminar columna (pantalla de edición)</td>
-      <td>Añaden o quitan las «columnas» que apilan los elementos. El botón del extremo derecho de la tabla añade una columna y el botón sobre una columna la elimina junto con sus elementos. La última columna no se puede eliminar.</td>
-    </tr>
-  </table>
+  <h2>En estos casos</h2>
+
+  <h3>Quiero ver las agregaciones</h3>
+  <ol>
+    <li>En la «Vista del registro de vida», seleccione la columna donde aparecen los registros que quiere agregar. Para limitar el periodo, fije las fechas en «Periodo» de la barra lateral.</li>
+    <li>Pulse «Alternar Vista de Agregación» arriba. La agregación se abre a la derecha de la columna.</li>
+    <li>Si hay muchos registros, aparece «Obteniendo datos» y «Agregando» antes del resultado.</li>
+  </ol>
+  <p>Arriba se muestra el periodo agregado (las fechas de «Periodo» de la columna; si no están fijadas, la primera y la última fecha de los registros agregados; si no hay registros, «Período completo»). Si selecciona otra columna, se vuelve a agregar con los registros de esa columna. Si hay 2 o más grupos de agregaciones (definiciones), se cambia entre ellos con las pestañas de arriba.</p>
+
+  <h3 id="create">Quiero crear una agregación (ejemplo: el gasto total)</h3>
+  <figure>
+    <img src="images/dnote-config-button.png" alt="Botones de la parte inferior de la pantalla de configuración: Estructura de etiquetas, Estructura del repositorio, Estructura de perfiles, Estructura de tipos de registro, Estructura de tableros, Estructura de plantillas, Vista de agregación, Información relacionada, Condiciones de búsqueda y Habilidades">
+    <figcaption>Botones de la parte inferior de la pantalla de configuración. «Vista de agregación» abre la pantalla de edición.</figcaption>
+  </figure>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/dnote-add-item.png" alt="Pantalla para agregar un elemento de agregación. Título: Gasto total; Objetivo de agregación: Total de gastos; Condición: Tipo de datos; Valor de condición: Gasto">
+    <figcaption>Creando «Gasto total». Los números corresponden a los pasos.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Pulse «Vista de agregación» en la pantalla de configuración para abrir la pantalla de edición.</li>
+    <li>Pulse «+» abajo a la derecha y elija «Agregar elemento de agregación».</li>
+    <li>Escriba «Gasto total» en «Título» <span class="mark">1</span> y elija «Total de gastos» en «Objetivo de agregación» <span class="mark">2</span>.</li>
+    <li>Pulse «Agregar condición» <span class="mark">3</span>. Deje «Condición» en «Tipo de datos», elija «Gasto» en «Valor de condición» <span class="mark">4</span> y pulse «Guardar» <span class="mark">5</span>.</li>
+    <li>Pulse «Aplicar» en la pantalla de edición y <strong>vuelva a pulsar «Aplicar» al regresar a la pantalla de configuración.</strong> Solo entonces se guarda.</li>
+  </ol>
+  </div>
+  </div>
+  <p>Aquí no se decide qué periodo se agrega. Lo deciden las condiciones de la columna en el momento de verla («Periodo», etc.).</p>
+
+  <h3>Quiero agregar por grupos (ejemplo: el gasto por tienda)</h3>
+  <ol>
+    <li>En el «+» de abajo a la derecha de la pantalla de edición, elija «Agregar lista de agregación».</li>
+    <li>Elija «Total de gastos» en «Objetivo de agregación» y «Nombre de la tienda» en «Clave de agregación».</li>
+    <li>Con «Agregar condición», ponga «Tipo de datos» en «Gasto» y pulse «Guardar».</li>
+    <li>Pulse «Aplicar» en la pantalla de edición y «Aplicar» en la pantalla de configuración.</li>
+  </ol>
+  <p>Aparece una fila con el total de cada tienda. Si la «Clave de agregación» es «Mes relacionado», se divide por meses; si es «Día de la semana relacionado», por días de la semana.</p>
+
+  <h3>Quiero ver la evolución en un gráfico (ejemplo: el estado de ánimo por semana)</h3>
+  <ol>
+    <li>En el «+» de abajo a la derecha de la pantalla de edición, elija «Agregar gráfico de tendencia».</li>
+    <li>Elija «Promedio de valor de ánimo» en «Objetivo de agregación», «Semanal» en «Granularidad» y «Línea» o «Barras» en «Tipo de gráfico».</li>
+    <li>Si hace falta, añada condiciones, pulse «Guardar» y pulse «Aplicar» 2 veces (en la pantalla de edición y en la pantalla de configuración).</li>
+  </ol>
+  <p>Al pulsar un punto o una barra del gráfico, aparece el valor de ese periodo.</p>
+
+  <h3>Quiero ver la relación entre dos cosas (gráfico de correlación)</h3>
+  <p>En el «+» de abajo a la derecha de la pantalla de edición, elija «Agregar gráfico de correlación». Agrega de 2 a 10 «métricas» por el mismo día, semana o mes, y muestra la relación entre ellas en una tabla y en un gráfico de dispersión. Para cada métrica se fijan el «Nombre de la métrica», el «Objetivo de agregación» y las condiciones (se añaden más con «Agregar métrica»).</p>
+  <ul>
+    <li>Al pulsar una celda de la tabla, aparecen el «Coeficiente de correlación», el número de periodos comparados («n=»), «p=», el «Intervalo de confianza del 95%» y el gráfico de dispersión. En «Método de correlación» se elige «Pearson» o «Spearman».</li>
+    <li>Si pone un número positivo en «Desfase temporal», se compara la métrica de la fila con un periodo anterior y la métrica de la columna con un periodo posterior. Los periodos en que una de las dos no tiene registros se excluyen del cálculo.</li>
+    <li>Si elige «Tratar los periodos sin registros como 0», los periodos en que esa métrica no tiene registros entran en el cálculo como 0. Sirve para comparar los «días en que ocurrió» y los «días en que no ocurrió» algo que no pasa todos los días, como las compras o las entradas de tiempo. Solo se puede elegir con objetivos de agregación de cantidad y de total. Los periodos anteriores al inicio de los registros también cuentan como 0, así que acote el periodo.</li>
+    <li>En «Dónde contar los registros que abarcan varios periodos», elija para las entradas de tiempo que pasan de un día a otro entre «Dividir entre periodos», «Todo en el periodo en que empezó» y «Todo en el periodo en que terminó». Para comparar el sueño con una métrica de «la mañana al despertar», elija «Todo en el periodo en que terminó».</li>
+  </ul>
+
+  <h3>Quiero ver los registros usados en la agregación</h3>
+  <p>En el lugar para verla, haga doble clic en una fila de un elemento de agregación o de una lista de agregación: se abre la lista de los registros de los que sale ese valor.</p>
+
+  <h3>Quiero guardar en un archivo los registros usados en la agregación</h3>
+  <p>Al pulsar «Descargar» arriba a la derecha del lugar para verla, se guardan en un archivo (<code>gkill_export_data_….json</code>) los propios registros usados en la agregación. No guarda el resultado de la agregación.</p>
+
+  <h3>Quiero modificar, borrar o reordenar una agregación creada</h3>
+  <p>Se hace en la pantalla de edición que se abre con «Vista de agregación» de la pantalla de configuración.</p>
+  <ul>
+    <li>Modificar o borrar: haga clic derecho en un elemento de agregación, una lista de agregación o un gráfico y elija «Editar» o «Eliminar». En los elementos de agregación, la edición también se abre con doble clic.</li>
+    <li>Reordenar: en el ordenador, arrástrelos para moverlos (las listas de agregación y los gráficos se arrastran por el encabezado).</li>
+  </ul>
+  <p>Al terminar, pulse «Aplicar» en la pantalla de edición y «Aplicar» en la pantalla de configuración.</p>
+
+  <h3>Quiero separar las agregaciones en grupos</h3>
+  <p>Puede separar las agregaciones en grupos (definiciones), por ejemplo «Finanzas domésticas» y «Salud». Añada un grupo con el «+» («Agregar definición») junto a las pestañas de arriba de la pantalla de edición y escriba su nombre en «Nombre de definición». Para borrar el grupo actual, pulse la papelera («Eliminar definición») junto al nombre (solo aparece cuando hay 2 o más grupos).</p>
 
   <h2>Elementos de la pantalla</h2>
+  <h3>Pantalla de edición</h3>
+  <figure>
+    <img src="images/dnote-editor.png" alt="Pantalla de edición de la vista de agregación. Arriba, las pestañas de definiciones y el nombre de la definición; debajo, las columnas de elementos de agregación y las listas de agregación; abajo a la derecha, + y Aplicar">
+    <figcaption>Pantalla de edición (con la ventana ensanchada hacia la derecha). Los números corresponden a la tabla de abajo.</figcaption>
+  </figure>
   <table>
     <tr>
-      <th>Elemento</th>
-      <th>Descripción</th>
+      <th>Número</th>
+      <th>Nombre</th>
+      <th>Al pulsarlo / cómo se usa</th>
     </tr>
     <tr>
-      <td>Rango de fechas</td>
-      <td>Muestra el período objetivo de la agregación.</td>
+      <td><span class="mark">1</span></td>
+      <td>Transparente, ?, × (barra superior)</td>
+      <td>«Transparente» vuelve semitransparente la ventana para ver la pantalla de configuración de detrás. «?» abre esta página y «×» cierra la ventana.</td>
     </tr>
     <tr>
-      <td>Botón de descarga</td>
-      <td>Descarga los resultados de agregación en formato JSON.</td>
+      <td><span class="mark">2</span></td>
+      <td>Pestañas, + («Agregar definición»)</td>
+      <td>Cambian entre grupos de agregaciones. «+» añade un grupo.</td>
     </tr>
     <tr>
-      <td>Botón ＋ (flotante)</td>
-      <td>Muestra un menú para añadir un Elemento, una Lista, un Gráfico de tendencia o un Gráfico de correlación.</td>
+      <td><span class="mark">3</span></td>
+      <td>Nombre de definición, papelera («Eliminar definición»)</td>
+      <td>Modifica el nombre del grupo actual. La papelera borra el grupo.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">4</span></td>
+      <td>Añadir columna, Eliminar columna</td>
+      <td>Los elementos de agregación se colocan en columnas verticales. El botón del extremo derecho («Añadir columna») añade una columna, y el botón de arriba de una columna («Eliminar columna») la borra junto con los elementos que contiene. La última columna no se puede borrar.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>+ (abajo a la derecha)</td>
+      <td>Elija «Agregar elemento de agregación», «Agregar lista de agregación», «Agregar gráfico de tendencia» o «Agregar gráfico de correlación».</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Aplicar, Cancelar</td>
+      <td>«Aplicar» pasa los cambios a la pantalla de configuración y cierra (se guardan cuando pulsa «Aplicar» en la pantalla de configuración). «Cancelar» cierra sin pasar los cambios.</td>
     </tr>
   </table>
+  <p>La pantalla de edición no carga registros, así que no muestra valores. Compruebe el resultado en la «Vista del registro de vida».</p>
 
-  <h2>Elementos (valor agregado individual)</h2>
-  <p>Muestra el valor agregado de los datos que coinciden con las condiciones en el formato «Título: Prefijo [Resultado] Sufijo».</p>
+  <h3>Campos de los elementos de agregación, las listas de agregación y los gráficos de tendencia</h3>
   <table>
     <tr>
-      <th>Configuración</th>
-      <th>Tipo</th>
-      <th>Descripción</th>
+      <th>Campo</th>
+      <th>Cómo se usa</th>
     </tr>
     <tr>
       <td>Título</td>
-      <td>Entrada de texto</td>
-      <td>Establece el nombre visible del elemento.</td>
+      <td>El nombre que se muestra.</td>
     </tr>
     <tr>
-      <td>Prefijo</td>
-      <td>Entrada de texto</td>
-      <td>Texto que se muestra antes del valor agregado.</td>
-    </tr>
-    <tr>
-      <td>Sufijo</td>
-      <td>Entrada de texto</td>
-      <td>Texto que se muestra después del valor agregado.</td>
+      <td>Prefijo, Sufijo</td>
+      <td>Texto que se pone delante y detrás del valor (por ejemplo, «JPY» detrás). Los elementos de agregación se muestran con la forma «Título: Prefijo[valor]Sufijo». Los gráficos de tendencia no los tienen.</td>
     </tr>
     <tr>
       <td>Objetivo de agregación</td>
-      <td>Desplegable</td>
-      <td>Selecciona el método de agregación (cantidad, suma, promedio, máximo, mínimo, etc.).</td>
+      <td>Qué se calcula (vea «Objetivo de agregación» más abajo).</td>
     </tr>
     <tr>
-      <td>Grupo de condiciones</td>
-      <td>Editor de condiciones</td>
-      <td>Filtra los objetivos de agregación con condiciones AND/OR.</td>
+      <td>Clave de agregación (solo listas de agregación)</td>
+      <td>Por qué se divide. Elija entre «Título», «Etiqueta», «Valor de ánimo», «Nombre de la tienda», «Tipo de datos», «Mes relacionado», «Día de la semana relacionado», «Semana relacionada» y «Fecha relacionada». Con «Título», los encabezados son el texto de las notas; el título de los registros numéricos, las entradas de tiempo y las tareas; el artículo de los gastos; el título de los marcadores; y el mensaje de los commits de Git.</td>
+    </tr>
+    <tr>
+      <td>Ordenar por (solo listas de agregación)</td>
+      <td>«Valor agregado» ordena por el tamaño del valor agregado y «Clave de agregación», por los encabezados. Los gastos se comparan por el tamaño del importe (el dinero gastado es negativo, pero se ordena del importe gastado más grande al más pequeño). En los encabezados, los números se comparan por su valor; las fechas, semanas y meses, por orden de fecha; y los días de la semana, de lunes a domingo.</td>
+    </tr>
+    <tr>
+      <td>Orden (solo listas de agregación)</td>
+      <td>«Descendente» ordena de mayor a menor (en los encabezados, primero las fechas más recientes y el lado del domingo) y «Ascendente», de menor a mayor. Las listas creadas antes de poder fijar el orden se ordenan como hasta ahora, por «Valor agregado» en «Descendente».</td>
+    </tr>
+    <tr>
+      <td>Granularidad, Tipo de gráfico (solo gráficos de tendencia)</td>
+      <td>Elija si se divide por «Diario», «Semanal» o «Mensual», y si el gráfico es de «Línea» o de «Barras».</td>
+    </tr>
+    <tr>
+      <td>Condición de unión, Agregar condición, Agregar grupo</td>
+      <td>Deciden qué registros entran en la agregación (vea «Condiciones» más abajo).</td>
+    </tr>
+    <tr>
+      <td>Restablecer, Guardar</td>
+      <td>«Restablecer» vuelve a empezar la entrada y «Guardar» vuelve a la pantalla de edición.</td>
     </tr>
   </table>
 
-  <h2>Listas (agregación por grupo)</h2>
-  <p>Muestra los resultados agregados agrupados por clave en formato de lista.</p>
+  <h3>Objetivo de agregación</h3>
   <table>
     <tr>
-      <th>Configuración</th>
-      <th>Tipo</th>
-      <th>Descripción</th>
+      <th>Registro</th>
+      <th>Qué se puede elegir</th>
     </tr>
     <tr>
-      <td>Título / Prefijo / Sufijo</td>
-      <td>Entrada de texto</td>
-      <td>Misma configuración que los elementos.</td>
+      <td>Cualquier registro</td>
+      <td>Cantidad</td>
     </tr>
     <tr>
-      <td>Objetivo de agregación</td>
-      <td>Desplegable</td>
-      <td>Selecciona el método de agregación.</td>
+      <td>Entrada de tiempo</td>
+      <td>Total de tiempo de trabajo, Promedio de tiempo de trabajo, Promedio de hora de inicio, Promedio de hora de fin</td>
     </tr>
     <tr>
-      <td>Clave de grupo</td>
-      <td>Desplegable</td>
-      <td>Elija el criterio de agrupación (título, tipo de dato, etiqueta, tienda, ánimo, mes, semana, día de la semana, fecha, etc.). Con «Título» se agrupan el cuerpo de las notas, los títulos de registros numéricos, marcas de tiempo y tareas, los conceptos de gasto, los títulos de los marcadores y los mensajes de commit de Git.</td>
+      <td>Gasto</td>
+      <td>Total de gastos, Promedio de gasto</td>
     </tr>
     <tr>
-      <td>Ordenar por</td>
-      <td>Desplegable</td>
-      <td>«Valor agregado» ordena por el tamaño del valor agregado; «Clave de agregación», por el encabezado del grupo. Los gastos se comparan por importe (el dinero gastado es negativo, pero lo que más se gastó sigue apareciendo primero). En los encabezados, los números se comparan por su valor; las fechas, semanas y meses se ordenan por fecha, y los días de la semana de lunes a domingo.</td>
+      <td>Estado de ánimo</td>
+      <td>Total de valor de ánimo, Promedio de valor de ánimo</td>
     </tr>
     <tr>
-      <td>Orden</td>
-      <td>Desplegable</td>
-      <td>«Descendente» pone primero lo más grande (en los encabezados, la fecha más reciente o el lado del domingo); «Ascendente», lo más pequeño. Las listas creadas antes de que existieran estos ajustes conservan su orden anterior: «Valor agregado», «Descendente».</td>
+      <td>Registro numérico</td>
+      <td>Total de registros numéricos, Promedio de registros numéricos, Máximo de registros numéricos, Mínimo de registros numéricos</td>
     </tr>
     <tr>
-      <td>Grupo de condiciones</td>
-      <td>Editor de condiciones</td>
-      <td>Filtra los objetivos de agregación con condiciones AND/OR.</td>
+      <td>Commit de Git</td>
+      <td>Total de líneas de código, Promedio de líneas de código, Total de líneas de código añadidas, Promedio de líneas de código añadidas, Total de líneas de código eliminadas, Promedio de líneas de código eliminadas</td>
     </tr>
   </table>
 
-  <h2>Gráfico de tendencia (agregación temporal)</h2>
-  <p>Agrega los datos que coinciden con las condiciones en períodos fijos y muestra la evolución como gráfico de línea o de barras. Al pasar el cursor sobre un punto del gráfico se muestra el valor agregado de cada período.</p>
+  <h3>Condiciones</h3>
   <table>
     <tr>
-      <th>Configuración</th>
-      <th>Tipo</th>
-      <th>Descripción</th>
+      <th>Campo</th>
+      <th>Cómo se usa</th>
     </tr>
     <tr>
-      <td>Título</td>
-      <td>Entrada de texto</td>
-      <td>Establece el nombre visible del gráfico de tendencia.</td>
+      <td>Condición de unión</td>
+      <td>Cómo se combinan las condiciones. Elija entre «Cumple todas», «Cumple alguna» y «No cumple la condición».</td>
     </tr>
     <tr>
-      <td>Objetivo de agregación</td>
-      <td>Desplegable</td>
-      <td>Selecciona el método de agregación (recuento, suma, promedio, máximo, mínimo, etc.).</td>
+      <td>Agregar condición</td>
+      <td>Añade una condición. Elija el tipo en «Condición» y escriba el valor en «Valor de condición». Las condiciones que no necesite se quitan con «Eliminar».</td>
     </tr>
     <tr>
-      <td>Granularidad</td>
-      <td>Desplegable</td>
-      <td>Selecciona la unidad de período: «Diario», «Semanal» o «Mensual».</td>
-    </tr>
-    <tr>
-      <td>Tipo de gráfico</td>
-      <td>Desplegable</td>
-      <td>Selecciona «Línea» o «Barras».</td>
-    </tr>
-    <tr>
-      <td>Grupo de condiciones</td>
-      <td>Editor de condiciones</td>
-      <td>Filtra el objetivo de agregación con condiciones AND/OR.</td>
+      <td>Agregar grupo, Eliminar grupo</td>
+      <td>Anida grupos de condiciones. Sirve para crear combinaciones como «(A y B) o C».</td>
     </tr>
   </table>
+  <p>En «Condición» se puede elegir «Tipo de datos» (el tipo: nota, gasto, entrada de tiempo, etc.), «El nombre de la etiqueta coincide», que el título o el contenido de una nota, texto, entrada de tiempo, tarea, gasto o registro numérico «contiene» o «coincide», que «Monto», «Valor de ánimo» o «Líneas de código» sea mayor o igual o menor o igual que un número, «Relacionado con la semana especificada», etc.</p>
+  <p>Además, hay condiciones que comparan con el registro seleccionado en ese momento (5, como «El título es igual al objetivo»). Se usan sobre todo en <a href="ryuu.html">Información relacionada</a>.</p>
 
-  <h2>Gráfico de correlación</h2>
-  <p>Agrega de 2 a 10 métricas por el mismo día, semana o mes y muestra sus relaciones mediante un mapa de calor y un gráfico de dispersión. Cada métrica tiene nombre, objetivo de agregación y condiciones.</p>
-  <p>Seleccione una celda para ver el coeficiente, el número de períodos emparejados, el valor p, el intervalo de confianza del 95 % y la dispersión. Están disponibles Pearson y Spearman.</p>
-  <p>Con un desfase positivo, la métrica de fila de un período anterior se compara con la métrica de columna de uno posterior. Se excluyen los períodos sin alguna observación.</p>
-  <p>Al marcar "Tratar los periodos sin registros como 0" en una métrica, los periodos sin registros de esa métrica se incluyen como observaciones de 0. Sirve para comparar los días en que algo ocurrió con los días en que no, en eventos que no suceden a diario como compras o registros de tiempo. Solo está disponible en métricas de recuento y suma, y los periodos anteriores al inicio del registro también serán 0, así que acote el rango de fechas.</p>
-  <p>"Dónde contar los registros que abarcan varios periodos" permite elegir, por métrica, si una entrada de tiempo que abarca varios periodos se divide entre ellos o se cuenta entero en el periodo en que empezó o terminó. Para registros como el sueño, que quiera comparar con las métricas de la mañana en que terminó, elija "Todo en el periodo en que terminó".</p>
-
-  <h2>Edición de grupo de condiciones</h2>
-  <table>
-    <tr>
-      <th>Elemento</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Lógica de unión</td>
-      <td>Seleccione AND / OR / NOT para configurar cómo se combinan las condiciones.</td>
-    </tr>
-    <tr>
-      <td>Añadir condición</td>
-      <td>Añade una nueva condición al grupo.</td>
-    </tr>
-    <tr>
-      <td>Añadir grupo</td>
-      <td>Añade un grupo de condiciones anidado.</td>
-    </tr>
-    <tr>
-      <td>Eliminar grupo</td>
-      <td>Elimina este grupo de condiciones.</td>
-    </tr>
-    <tr>
-      <td>Cada condición</td>
-      <td>Configura el tipo y valor de la condición (filtrar por tipo de datos, etiqueta, título, importe, tienda, valor de ánimo, líneas de código, etc.).</td>
-    </tr>
-  </table>
-  <p>Además, puede elegir condiciones que filtran comparando con el registro que tiene seleccionado. Son estas cinco: «El título es igual al objetivo», «Todas las etiquetas son iguales al objetivo», «Algunas etiquetas son iguales al objetivo», «El tipo de datos es igual al objetivo» y «El ID es igual al objetivo». Para más detalles, consulte «Condiciones que comparan con el registro seleccionado» en <a href="ryuu.html">Información relacionada</a>.</p>
-
-  <h2>Operaciones</h2>
-  <table>
-    <tr>
-      <th>Operación</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Doble clic</td>
-      <td>Al consultar, un doble clic en un elemento o en una fila de lista abre los registros usados en la agregación. En la pantalla de edición abre la pantalla de edición del elemento (no abre la lista de registros).</td>
-    </tr>
-    <tr>
-      <td>Clic derecho</td>
-      <td>Muestra el menú contextual (editar/eliminar).</td>
-    </tr>
-    <tr>
-      <td>Arrastrar y soltar</td>
-      <td>Permite cambiar el orden de visualización de elementos, listas y gráficos de tendencia.</td>
-    </tr>
-  </table>
-
-  <h2>Botones de acción inferiores</h2>
-  <table>
-    <tr>
-      <th>Botón</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Aplicar</td>
-      <td>Guarda los cambios de todas las definiciones.</td>
-    </tr>
-    <tr>
-      <td>Cancelar</td>
-      <td>Descarta los cambios y cierra el diálogo.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Los elementos son útiles para valores agregados individuales (ej: gastos totales del mes), las listas para agregaciones por grupo (ej: gastos por tienda) y los gráficos de tendencia para seguir la evolución (ej: cambios de ánimo semanales, evolución mensual de gastos).
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Combinando condiciones se pueden crear criterios de agregación complejos.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Con arrastrar y soltar puede cambiar libremente el orden de visualización de elementos y listas.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Los resultados de agregación se pueden descargar como JSON para analizarlos con herramientas externas.
-  </div>
-
-  <h2>Documentación relacionada</h2>
+  <h2>Conviene saber</h2>
   <ul>
+    <li><strong>Valores de estado de ánimo:</strong> en los elementos de agregación y las listas de agregación, el valor se muestra con estrellas. En los gráficos de tendencia y de correlación, en el «Valor de ánimo» de las condiciones y en el «Valor de ánimo» de la clave de agregación se expresa como número: una estrella equivale a 2 y media estrella a 1 (5 estrellas son 10).</li>
+    <li><strong>Valores de gasto:</strong> «Total de gastos» suma los importes tal cual. Como el dinero gastado se registra en negativo, el total de lo gastado sale negativo. El dinero que entra (positivo) también se suma, así que, para ver solo los gastos, añada la condición «Monto &lt;= valor» con <code>0</code>.</li>
+    <li>Las definiciones de las agregaciones son comunes a las agregaciones de la «Vista del registro de vida» y del «Panel».</li>
+  </ul>
+
+  <h2>Si algo no funciona</h2>
+  <h3>La agregación creada no aparece en la «Vista del registro de vida»</h3>
+  <p>Compruebe que, después de «Aplicar» en la pantalla de edición, pulsó también «Aplicar» en la pantalla de configuración. Si cierra la pantalla de configuración sin «Aplicar», lo editado no se guarda.</p>
+  <h3>Los valores no son los esperados o salen 0</h3>
+  <p>La agregación parte de los registros de la columna seleccionada en la «Vista del registro de vida». Compruebe las condiciones de la barra lateral de esa columna («Periodo», «Etiqueta», «Repositorio», etc.) y el «Tipo de datos» de las condiciones de la agregación. Haciendo doble clic en una fila, puede comprobar los registros usados en la agregación.</p>
+
+  <h2>Páginas relacionadas</h2>
+  <ul>
+    <li><a href="rykv.html">Pantalla Vista del registro de vida</a>: el lugar para ver las agregaciones</li>
+    <li><a href="dashboard.html">Pantalla Panel</a></li>
+    <li><a href="ryuu.html">Información relacionada</a>: función que usa la misma forma de crear condiciones</li>
     <li><a href="application-config.html">Pantalla de configuración</a></li>
-    <li><a href="rykv.html">Vista de registro vital</a></li>
-    <li><a href="getting-started.html">Primeros pasos</a></li>
   </ul>

@@ -1,63 +1,217 @@
 <!-- title: Kontoverwaltung - Hilfe -->
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Kontoverwaltung</span></nav>
   <h1>Kontoverwaltung</h1>
-  <p>Dieser Bildschirm verwaltet Benutzerkonten. Nur Administratoren haben Zugriff.</p>
+  <p>Auf diesem Bildschirm fügen Sie Konten der Personen hinzu, die gkill nutzen, sperren sie oder setzen Passwörter neu. Hier legen Sie auch fest, wo die Einträge jedes Kontos gespeichert werden (Ablagen).</p>
+  <p>Nur der Administrator kann ihn öffnen. Melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und öffnen Sie Einstellungen → Servereinstellungen → „Kontoverwaltung“. Nach der Anmeldung als <code>admin</code> öffnet sich die Lebenslog-Ansicht; wenn Sie oben auf „Einstellungen“ drücken, erscheint oben rechts in den Einstellungen „Servereinstellungen“ (in den Einstellungen der Eintragsansicht gibt es das nicht).</p>
 
-  <h2>Obere Schaltfl&auml;che</h2>
-  <p>Dr&uuml;cken Sie die Schaltfl&auml;che <strong>Konto hinzuf&uuml;gen</strong>, um ein neues Konto zu erstellen.</p>
+  <h2>So geht's</h2>
 
-  <h2>Kontoliste</h2>
-  <p>Registrierte Konten werden in einer Liste angezeigt. Jede Kontozeile enth&auml;lt die folgenden Elemente:</p>
+  <h3>Ein Konto für eine andere Person anlegen</h3>
+  <ol>
+    <li>Drücken Sie oben rechts auf „Konto hinzufügen“.</li>
+    <li>Geben Sie unter „Benutzer-ID“ den Namen des Kontos dieser Person ein und drücken Sie „Konto hinzufügen“. „Nur Konto erstellen (Speicherort nicht konfigurieren)“ kreuzen Sie normalerweise nicht an (siehe Tabelle unten).</li>
+    <li>Das Fenster „Passwort zurückgesetzt“ öffnet sich mit drei Adressen: „Lokal“, „Lokales Netzwerk“ und „Global“. Drücken Sie auf die Adresse, die zum Gerät der Person passt; sie wird kopiert, und Sie geben sie an die Person weiter.</li>
+    <li>Die Person öffnet die Adresse, gibt zweimal ein neues Passwort ein und drückt „Passwort-Einstellungen“. Danach kann sie sich anmelden (siehe „Sie haben einen Link zum Neufestlegen des Passworts erhalten“ unter <a href="login.html">Anmeldebildschirm</a>).</li>
+  </ol>
   <table>
-    <tr><th>Element</th><th>Beschreibung</th></tr>
-    <tr><td>Kontrollk&auml;stchen Aktivieren/Deaktivieren</td><td>Schaltet den Kontostatus zwischen aktiviert und deaktiviert um (das Konto, mit dem Sie angemeldet sind, kann nicht umgeschaltet werden)</td></tr>
-    <tr><td>Benutzer-ID</td><td>Zeigt die Benutzer-ID des Kontos an</td></tr>
-    <tr><td>Kein Passwort auf diesem PC</td><td>Wenn aktiviert, kann man sich in einem Browser auf demselben PC, auf dem gkill l&auml;uft, ohne Passwort bei diesem Konto anmelden (das Passwortfeld auf dem Anmeldebildschirm einfach leer lassen). Ist genau ein Nicht-Administrator-Konto aktiviert, meldet das &Ouml;ffnen von gkill auf diesem PC automatisch bei diesem Konto an. Dann kann jeder, der diesen PC benutzt, hinein &ndash; aktivieren Sie dies daher nicht auf einem PC, den Sie mit anderen teilen</td></tr>
-    <tr><td>Schaltfl&auml;che Speicherort zuweisen</td><td>Weist dem Benutzer Ablagen zu</td></tr>
-    <tr><td>Schaltfl&auml;che Erweiterungseinstellungen</td><td>&Ouml;ffnet die Liste der Erweiterungen dieses Benutzers</td></tr>
-    <tr><td>Schaltfl&auml;che Passwort zur&uuml;cksetzen</td><td>Generiert einen Link zum Zur&uuml;cksetzen des Passworts</td></tr>
+    <tr>
+      <th>Adresse</th>
+      <th>Weitergeben, wenn …</th>
+    </tr>
+    <tr>
+      <td>Lokal</td>
+      <td>gkill auf demselben Computer geöffnet wird, auf dem es läuft (eine <code>localhost</code>-Adresse).</td>
+    </tr>
+    <tr>
+      <td>Lokales Netzwerk</td>
+      <td>gkill auf einem Smartphone oder Computer im selben Netzwerk zu Hause oder am Arbeitsplatz geöffnet wird. Verwendet wird der „LAN-Hostname“ aus den Servereinstellungen; ist er leer, die Netzwerkadresse dieses Computers.</td>
+    </tr>
+    <tr>
+      <td>Global</td>
+      <td>gkill von außen über das Internet geöffnet wird. Verwendet wird der „Globaler Hostname“ aus den Servereinstellungen; ist er nicht festgelegt, bleibt die Adresse leer.</td>
+    </tr>
+  </table>
+  <div class="tip">
+    <strong>Für die Adressen „Lokales Netzwerk“ und „Global“:</strong> Vorher muss gkill in den <a href="server-config.html">Servereinstellungen</a> für andere Geräte geöffnet werden (anfangs lässt es sich nur auf dem Computer öffnen, auf dem es läuft).
+  </div>
+  <div class="tip">
+    <strong>„Nur Konto erstellen (Speicherort nicht konfigurieren)“:</strong> Ohne Häkchen wird im „Benutzerdatenverzeichnis“ der Servereinstellungen ein Ordner mit dem Namen der Benutzer-ID angelegt, und darin werden Ablagen für jede Art von Eintrag vorbereitet. Mit Häkchen werden keine Ablagen angelegt; die Person kann dann keine Einträge speichern, bis Sie sie unter „Speicherort zuweisen“ selbst festlegen. Wählen Sie das etwa, wenn ein früher verwendeter Datenordner unverändert weiterverwendet werden soll.
+  </div>
+
+  <h3>Jemand hat sein Passwort vergessen</h3>
+  <ol>
+    <li>Drücken Sie in der Zeile dieser Person auf „Passwort zurückgesetzt“.</li>
+    <li>Es erscheint „Passwort des folgenden Kontos zurücksetzen“; drücken Sie „Passwort-Einstellungen“. Ab diesem Moment ist das bisherige Passwort ungültig.</li>
+    <li>Im Fenster „Passwort zurückgesetzt“ stehen drei Adressen. Drücken Sie auf die passende, um sie zu kopieren, und geben Sie sie an die Person weiter (siehe Tabelle oben).</li>
+    <li>Die Person öffnet die Adresse, gibt zweimal ein neues Passwort ein und drückt „Passwort-Einstellungen“.</li>
+  </ol>
+  <div class="tip">
+    <strong>Gültigkeit des Links:</strong> Der Link ist nur einmal verwendbar und wird 72 Stunden nach der Ausstellung ungültig. Das Ablaufdatum steht im Fenster unter „Gültig bis“. Auch nach dem Schließen des Fensters können Sie es, solange die Person noch kein neues Passwort festgelegt hat, in derselben Zeile über „Passwort zurücksetzen“ erneut öffnen. Ist der Link abgelaufen, drücken Sie „Link neu ausstellen“ und geben den neuen Link weiter. Bis ein neues Passwort festgelegt ist, kann sich die Person nicht anmelden.
+  </div>
+
+  <h3>Passwort des Administrators (admin) vergessen</h3>
+  <p>Das Passwort von <code>admin</code> lässt sich auf diesem Bildschirm nicht neu festlegen (weil Sie zum Öffnen dieses Bildschirms <code>admin</code> brauchen). Gehen Sie auf dem Computer, auf dem gkill läuft, wie folgt vor. Auch wenn Sie beim Anlegen des ersten Kontos das Admin-Passwort leer gelassen oder mit der „Schnellinstallation“ des Installationsprogramms installiert haben, kennt niemand das Passwort von <code>admin</code>; legen Sie es dann auf dieselbe Weise fest.</p>
+  <ol>
+    <li>Öffnen Sie z. B. die Eingabeaufforderung und führen Sie <code>gkill_server reset_password admin</code> aus. Bei einer Installation mit dem Windows-Installationsprogramm liegt <code>gkill_server.exe</code> unter <code>%LOCALAPPDATA%\Programs\gkill</code>.</li>
+    <li>Nach der Meldung „パスワードを無効化しました。下記のURLから設定しなおしてください。“ (das Passwort wurde deaktiviert; legen Sie es über die folgende URL neu fest) erscheint eine Zeile <code>admin : /set_new_password?…</code>.</li>
+    <li>Öffnen Sie im Browser die Adresse von gkill mit angehängtem <code>/set_new_password?…</code> (z. B. <code>http://localhost:9999/set_new_password?…</code>).</li>
+    <li>Geben Sie im Bildschirm „Passwort-Einstellungen“ zweimal ein neues Passwort ein und drücken Sie „Passwort-Einstellungen“.</li>
+  </ol>
+  <div class="tip">
+    <strong>Tipp:</strong> Auch die Konten anderer Personen lassen sich auf dieselbe Weise mit <code>gkill_server reset_password 〈Benutzer-ID〉</code> neu festlegen. Wenn Sie gkill mit einem anderen Basisordner als dem Standard (<code>gkill</code> in Ihrem Benutzerordner) betreiben, geben Sie ihn wie in <code>gkill_server --gkill_home_dir "〈Basisordner〉" reset_password admin</code> an.
+  </div>
+
+  <h3>Ein Konto sperren</h3>
+  <p>Entfernen Sie das Häkchen ganz links in der Zeile der Person. Mit diesem Konto ist dann keine Anmeldung mehr möglich (beim Anmeldeversuch erscheint „Konto wurde deaktiviert“). Die Einträge bleiben erhalten. Setzen Sie das Häkchen wieder, ist das Konto wieder nutzbar. Das Konto, mit dem Sie gerade angemeldet sind, lässt sich nicht umschalten. Eine Funktion zum Löschen von Konten gibt es nicht.</p>
+
+  <h3>Anmeldung ohne Passwort ermöglichen</h3>
+  <p>Kreuzen Sie in der Zeile der Person „Kein Passwort auf diesem PC“ an. Aus einem Browser auf demselben Computer, auf dem gkill läuft, gelangen Sie dann ohne Passwort in dieses Konto (im Anmeldebildschirm lassen Sie „Passwort“ leer). Gibt es genau ein angekreuztes Konto, das kein Administratorkonto ist, werden Sie beim Öffnen vom selben Computer automatisch in diesem Konto angemeldet. Da dann jeder, der diesen Computer benutzt, hineinkommt, sollten Sie die Option auf einem mit anderen geteilten Computer nicht setzen.</p>
+
+  <h3>Den Speicherort der Einträge (Ablagen) ansehen oder ändern</h3>
+  <p>Ablagen sind die Dateien und Ordner, in denen gkill Einträge speichert. Sie sind nach Art des Eintrags getrennt, etwa Notizen, Zeiteinträge und Aufgaben.</p>
+  <ol>
+    <li>Drücken Sie in der Zeile der Person auf „Speicherort zuweisen“.</li>
+    <li>Die Ablagen der Person erscheinen zeilenweise. Ändern Sie Häkchen oder „Dateipfad“. Nicht benötigte Zeilen entfernen Sie mit „Löschen“ aus der Liste.</li>
+    <li>Drücken Sie „Anwenden“, um zu speichern.</li>
+    <li>Die Änderungen werden wirksam, wenn die Person in den Einstellungen auf „Neu laden“ drückt.</li>
+  </ol>
+
+  <h3>Eine Ablage hinzufügen</h3>
+  <ol>
+    <li>Drücken Sie in der Zeile der Person auf „Speicherort zuweisen“ und dann oben rechts auf „Hinzufügen“.</li>
+    <li>Legen Sie im Fenster „Ablage hinzufügen“ „Profilname“, „Datensatztyp“ und „Dateipfad“ fest und wählen Sie „Aktiviert“, „Als Schreibziel verwenden“ und „ID automatisch zuweisen“ (siehe unten „Aufbau des Bildschirms“).</li>
+    <li>Mit „Hinzufügen“ kommt eine Zeile zur Liste hinzu.</li>
+    <li>Drücken Sie in der Liste „Anwenden“, um zu speichern. Die Ablage wird verwendet, sobald die Person in den Einstellungen auf „Neu laden“ drückt.</li>
+  </ol>
+  <p>Im Feld „Datensatztyp“ stehen Namen aus Buchstaben und Ziffern. Sie speichern Folgendes:</p>
+  <table>
+    <tr>
+      <th>Angezeigter Datensatztyp</th>
+      <th>Was gespeichert wird</th>
+    </tr>
+    <tr><td><code>kmemo</code></td><td>Notizen</td></tr>
+    <tr><td><code>kc</code></td><td>Numerische Datensätze</td></tr>
+    <tr><td><code>urlog</code></td><td>Lesezeichen</td></tr>
+    <tr><td><code>timeis</code></td><td>Zeiteinträge (Start- und Endzeit)</td></tr>
+    <tr><td><code>mi</code></td><td>Aufgaben</td></tr>
+    <tr><td><code>nlog</code></td><td>Ausgaben</td></tr>
+    <tr><td><code>lantana</code></td><td>Stimmung</td></tr>
+    <tr><td><code>tag</code></td><td>An Einträge angehängte Tags</td></tr>
+    <tr><td><code>text</code></td><td>An Einträge angehängte Texte</td></tr>
+    <tr><td><code>rekyou</code></td><td>Reposts (ein früherer Eintrag, der erneut gepostet wurde)</td></tr>
+    <tr><td><code>mirekyou</code></td><td>Repost-Aufgaben (ein vorhandener Eintrag, der zur Aufgabe gemacht wurde)</td></tr>
+    <tr><td><code>directory</code></td><td>Hochgeladene Dateien (Bilder, Videos, Dokumente usw.). Zeigt auf einen Ordner</td></tr>
+    <tr><td><code>gpslog</code></td><td>Positionsdaten aus GPX-Dateien</td></tr>
+    <tr><td><code>git_commit_log</code></td><td>Verlauf von Git-Commits (nur lesend)</td></tr>
+    <tr><td><code>notification</code></td><td>An Einträge angehängte Benachrichtigungen</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Nur ein Schreibziel:</strong> Neu angelegte Einträge werden in der Ablage gespeichert, bei der „Schreiben“ angekreuzt ist. Kreuzen Sie „Schreiben“ für denselben Datensatztyp nur einmal an. Ist keine angekreuzt, erscheint beim Anlegen eines Eintrags dieser Art „Für diesen Datensatztyp ist kein Schreibziel konfiguriert“.
+  </div>
+  <div class="tip">
+    <strong>Profilname auswählen:</strong> Eine Ablage wird nur gelesen, wenn das gewählte Profil verwendet wird. Fügen Sie sie hinzu, ohne einen „Profilname“ zu wählen, wird die Ablage nicht verwendet. Gibt es nur ein Profil, wählen Sie dieses (<a href="server-config.html">Servereinstellungen</a>).
+  </div>
+  <div class="tip">
+    <strong>Tipp:</strong> Im „Dateipfad“ können Sie mit <code>*</code> und <code>**</code> mehrere Dateien oder Ordner auf einmal angeben. <code>tag</code> / <code>text</code> / <code>notification</code> / <code>rekyou</code> / <code>mirekyou</code> speichern keine Einträge selbst, sondern zusätzliche Angaben zu Einträgen. Sie werden beim Anlegen des Kontos vorbereitet, daher müssen Sie sie normalerweise nicht hinzufügen. Wenn Sie eine Zeile mit „Löschen“ aus der Liste entfernen, wird die Datei selbst nicht gelöscht.
+  </div>
+
+  <h3>Die Einstellungen von Plugins ändern</h3>
+  <p>Wenn Sie in der Zeile der Person auf „Erweiterungseinstellungen“ drücken, öffnet sich die Liste der Plugins dieses Kontos. Sie zeigt Name, Version, Status („Läuft“ oder „Gestoppt“) und Beschreibung. Mit „Einstellungen“ öffnet sich der vom Plugin bereitgestellte Einstellungsbildschirm, in dem Sie etwa den Ordner, aus dem importiert wird, ändern und speichern können.</p>
+  <p>Weil die Angabe der Importquelle festlegt, welche Ordner gkill lesen darf, kann nur der Administrator diesen Bildschirm öffnen. Die Plugins selbst sind unter <a href="plugin.html">Plugins</a> beschrieben.</p>
+
+  <h2>Aufbau des Bildschirms</h2>
+  <p>Jedes Konto steht in einer eigenen Zeile.</p>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Beschreibung</th>
+    </tr>
+    <tr>
+      <td>Konto hinzufügen (oben rechts)</td>
+      <td>Legt ein neues Konto an (siehe oben „Ein Konto für eine andere Person anlegen“).</td>
+    </tr>
+    <tr>
+      <td>Häkchen ganz links</td>
+      <td>Ob das Konto genutzt werden kann. Ohne Häkchen ist keine Anmeldung möglich.</td>
+    </tr>
+    <tr>
+      <td>Benutzer-ID</td>
+      <td>Der Name des Kontos.</td>
+    </tr>
+    <tr>
+      <td>Kein Passwort auf diesem PC</td>
+      <td>Ermöglicht die Anmeldung ohne Passwort aus einem Browser auf dem Computer, auf dem gkill läuft.</td>
+    </tr>
+    <tr>
+      <td>Speicherort zuweisen</td>
+      <td>Zeigt die Ablagen dieses Kontos an und ändert sie.</td>
+    </tr>
+    <tr>
+      <td>Erweiterungseinstellungen</td>
+      <td>Öffnet die Liste der Plugins dieses Kontos.</td>
+    </tr>
+    <tr>
+      <td>Passwort zurückgesetzt / Passwort zurücksetzen</td>
+      <td>Erstellt einen Link zum Neufestlegen des Passworts („Passwort zurückgesetzt“). Ist der Link erstellt, öffnet dieselbe Schaltfläche („Passwort zurücksetzen“) das Fenster mit dem Link erneut.</td>
+    </tr>
+    <tr>
+      <td>Schließen</td>
+      <td>Schließt diesen Bildschirm.</td>
+    </tr>
   </table>
 
-  <h2>Untere Schaltfl&auml;che</h2>
-  <p><strong>Schlie&szlig;en</strong>: Schlie&szlig;t den Bildschirm zur Kontoverwaltung.</p>
+  <h3>Bildschirme „Speicherort zuweisen“ und „Ablage hinzufügen“</h3>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Beschreibung</th>
+    </tr>
+    <tr>
+      <td>Aktiviert</td>
+      <td>Diese Ablage wird gelesen. Ohne Häkchen erscheinen ihre Einträge nicht mehr in der Liste.</td>
+    </tr>
+    <tr>
+      <td>Schreiben (im Fenster zum Hinzufügen „Als Schreibziel verwenden“)</td>
+      <td>Neu angelegte Einträge werden hier gespeichert. Nur einmal je Datensatztyp.</td>
+    </tr>
+    <tr>
+      <td>ID automatisch zuweisen</td>
+      <td>Für den Datensatztyp <code>directory</code>. Auch Dateien, die Sie von Hand in den Ordner legen, werden beim Neuladen als Einträge behandelt.</td>
+    </tr>
+    <tr>
+      <td>Auf Aktualisierungen überwachen (nur in der Liste)</td>
+      <td>Liest die Datei neu, wenn sie von außen geändert wird (etwa bei der Synchronisation mit einem anderen Gerät).</td>
+    </tr>
+    <tr>
+      <td>Profilname</td>
+      <td>Wählt, in welchem Profil die Ablage verwendet wird.</td>
+    </tr>
+    <tr>
+      <td>Datensatztyp</td>
+      <td>Die Art der gespeicherten Einträge (siehe Tabelle oben). In der Liste nicht änderbar.</td>
+    </tr>
+    <tr>
+      <td>Dateipfad</td>
+      <td>Speicherort der Datei oder des Ordners.</td>
+    </tr>
+    <tr>
+      <td>Löschen (Zeile der Liste)</td>
+      <td>Entfernt die Zeile aus der Liste. Gespeichert wird erst mit „Anwenden“.</td>
+    </tr>
+    <tr>
+      <td>Hinzufügen</td>
+      <td>Oben rechts in der Liste öffnet es das Fenster „Ablage hinzufügen“; im Fenster fügt es den Inhalt der Liste hinzu.</td>
+    </tr>
+    <tr>
+      <td>Anwenden / Abbrechen</td>
+      <td>Speichert die Änderungen der Liste bzw. schließt ohne Speichern.</td>
+    </tr>
+  </table>
 
-  <div class="tip">
-    <strong>Tipp:</strong> Das <code>admin</code>-Konto wird beim ersten Serverstart automatisch erstellt. Über die Kontoverwaltung hinzugefügte Konten sind normale Benutzer (ohne Administratorrechte). Konten werden durch Aktivieren/Deaktivieren verwaltet, nicht durch Löschen.
-  </div>
-
-  <h2>Passwort zurücksetzen</h2>
-  <p>Hat ein Benutzer sein Passwort vergessen, stellt ein Administrator mit den folgenden Schritten einen Link zum Zurücksetzen des Passworts aus.</p>
-  <h3>Schritte für Administratoren</h3>
-  <ol>
-    <li>Öffnen Sie im Bildschirm Servereinstellungen die „Kontoverwaltung“.</li>
-    <li>Drücken Sie in der Zeile des betreffenden Benutzers die Schaltfläche „Passwort zurücksetzen“.</li>
-    <li>Drücken Sie im Bestätigungsdialog auf „OK“; daraufhin wird ein Link zum Zurücksetzen des Passworts erzeugt.</li>
-    <li>Kopieren Sie den angezeigten Link und geben Sie ihn an den Benutzer weiter (per Nachricht, E-Mail usw.).</li>
-  </ol>
-  <h3>Schritte für Benutzer</h3>
-  <ol>
-    <li>Öffnen Sie den Link, den Sie vom Administrator erhalten haben, im Browser.</li>
-    <li>Geben Sie das neue Passwort ein und zur Bestätigung ein zweites Mal.</li>
-    <li>Drücken Sie die Schaltfläche „Festlegen“, um das neue Passwort zu setzen.</li>
-    <li>Sie werden zum Anmeldebildschirm weitergeleitet; melden Sie sich mit dem neuen Passwort an.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tipp:</strong> Der Link zum Zurücksetzen ist nur einmal verwendbar; nach der Verwendung wird er ungültig. Er ist 72 Stunden ab Ausstellung g&uuml;ltig, und das Ablaufdatum wird im Dialog mit dem Link angezeigt. Nach Ablauf k&ouml;nnen Sie im selben Dialog &uuml;ber die Schaltfl&auml;che „Link neu ausstellen“ einen neuen Link ausstellen.
-  </div>
-
-  <h2>Ablagen zuweisen</h2>
-  <p>Jedem Benutzer werden „Ablagen“ zugewiesen, in denen seine Daten gespeichert werden. Mit der Schaltfläche „Speicherort zuweisen“ öffnen Sie einen Dialog, in dem Sie die Ablagen dieses Benutzers festlegen. Einzelheiten finden Sie unter „Ablagen verwalten“ in den <a href="server-config.html">Servereinstellungen</a>.</p>
-  <h2>Einstellungen der Erweiterungen</h2>
-  <p>Dr&uuml;cken Sie in der Zeile eines Benutzers auf die Schaltfl&auml;che &bdquo;Erweiterungseinstellungen&ldquo;, um die Liste seiner Erweiterungen zu &ouml;ffnen.
-  Dort stehen Name, Version und Beschreibung jeder Erweiterung sowie, ob sie l&auml;uft. &bdquo;Einstellungen&ldquo; in einer Zeile &ouml;ffnet den
-  Einstellungsbildschirm, den die Erweiterung selbst mitbringt; dort k&ouml;nnen Sie etwa ihre Quellordner &auml;ndern und speichern.</p>
-  <div class="tip">
-    <strong>Tipp:</strong> Die Quellordner legen fest, welche Ordner gkill lesen darf. Daher kann nur ein Administrator diesen Bildschirm &ouml;ffnen.
-    Was Erweiterungen sind, steht unter <a href="plugin.html">Plugins</a>.
-  </div>
-
-  <h2>Verwandte Dokumente</h2>
+  <h2>Verwandte Seiten</h2>
   <ul>
     <li><a href="server-config.html">Servereinstellungen</a></li>
-    <li><a href="application-config.html">Einstellungen</a></li>
+    <li><a href="login.html">Anmeldebildschirm</a></li>
+    <li><a href="plugin.html">Plugins</a></li>
+    <li><a href="application-config.html">Einstellungsbildschirm</a></li>
   </ul>

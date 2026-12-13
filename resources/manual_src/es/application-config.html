@@ -1,211 +1,355 @@
-<!-- title: Ajustes de la aplicación - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Configuración</span></nav>
-  <h1>Ajustes de la aplicación</h1>
-  <p>Pantalla para gestionar la configuración general de la aplicación y la estructura de datos. Puede ajustar las preferencias de visualización, opciones de comportamiento e integraciones externas.</p>
+<!-- title: Pantalla de configuración - Ayuda -->
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Pantalla de configuración</span></nav>
+  <h1>Pantalla de configuración</h1>
+  <p>En esta pantalla se decide el aspecto y el comportamiento de gkill, y cómo se ordenan las etiquetas, los tipos de registro y demás elementos de la barra lateral de búsqueda. Se abre con «Configuración» (el botón del engranaje) en la parte superior de la pantalla.</p>
+  <p>Hay 2 pantallas de configuración. Si la abre desde la «Vista de registros» («Vista simple»), aparece una pantalla de configuración con solo las opciones más usadas. Si la abre desde una pantalla de la vista detallada, como la «Vista del registro de vida» o «Tareas», aparece la pantalla de configuración con todas las opciones. En las dos, los cambios no se guardan hasta que pulsa «Aplicar» abajo.</p>
 
-  <h2>Botones de acción superiores</h2>
+  <h2>En estos casos</h2>
+
+  <h3>Quiero guardar la configuración que he cambiado</h3>
+  <ol>
+    <li>Cambie las opciones. «Idioma» y «Tema oscuro» se reflejan en la pantalla en cuanto los elige.</li>
+    <li>Pulse «Aplicar» abajo. Al guardar, la pantalla se vuelve a cargar.</li>
+    <li>Para salir sin guardar, pulse «Cancelar». «Idioma» y «Tema oscuro» también vuelven a como estaban.</li>
+  </ol>
+  <div class="tip">
+    <strong>Consejo:</strong> las pantallas que se abren con botones como «Estructura de etiquetas» también tienen «Aplicar». Con pulsar «Aplicar» allí todavía no se guarda. Al volver a la pantalla de configuración, pulse también «Aplicar» en ella.
+  </div>
+
+  <h3>Quiero cambiar el idioma de la pantalla</h3>
+  <ol>
+    <li>En la pantalla de configuración de la vista detallada, elija un idioma en «Idioma». La pantalla cambia enseguida a ese idioma.</li>
+    <li>Pulse «Aplicar».</li>
+  </ol>
+  <p>El idioma solo se guarda en el navegador que está usando. En otros dispositivos o navegadores se elige en cada uno. Hasta que lo elija, se muestra en el idioma del navegador (en Windows, el idioma de visualización de Windows). Si no es japonés, inglés, chino, coreano, español, francés ni alemán, se usa el inglés. La pantalla de configuración de la «Vista de registros» no tiene «Idioma», así que cambie antes a la vista detallada.</p>
+
+  <h3>Quiero que la pantalla use colores oscuros</h3>
+  <p>Marque «Tema oscuro» y pulse «Aplicar». Está tanto en la pantalla de configuración de la «Vista de registros» como en la de la vista detallada.</p>
+
+  <h3>Quiero cambiar entre la vista simple y la vista detallada</h3>
+  <ul>
+    <li><strong>Desde la «Vista de registros» («Vista simple»):</strong> pulse «Cambiar a la vista detallada» en la parte superior de la pantalla de configuración. Pasa a la «Vista del registro de vida» y puede usar también las demás pantallas, como «Tareas», «Bloc de notas» o «Puerto». Los cambios de las demás opciones se guardan a la vez.</li>
+    <li><strong>Desde la vista detallada:</strong> elija «Vista simple» en «Visualización» y pulse «Aplicar». Pasa a la «Vista de registros».</li>
+  </ul>
+  <p>En los dos casos, la próxima vez que inicie sesión empezará con esa vista. En la vista detallada, puede elegir en «Vista por defecto al iniciar» la primera pantalla que se abre («Vista del registro de vida», «Tareas», «Bloc de notas», «En curso», «Bloc de notas de tiempo» o «Puerto»).</p>
+
+  <h3>Quiero que la lista se vuelva a mostrar en cuanto cambio las condiciones («Recarga en caliente»)</h3>
+  <p>«Recarga en caliente» decide cuándo se busca en la «Vista del registro de vida» y en «Tareas». Al principio está marcada.</p>
+  <table>
+    <tr>
+      <th>Recarga en caliente</th>
+      <th>Al abrir la pantalla</th>
+      <th>Al cambiar las condiciones de la barra lateral</th>
+    </tr>
+    <tr>
+      <td>Marcada</td>
+      <td>Busca enseguida con las condiciones de la última vez que estuvo abierta.</td>
+      <td>Vuelve a buscar enseguida cada vez que las cambia.</td>
+    </tr>
+    <tr>
+      <td>Sin marcar</td>
+      <td>No busca, así que la lista queda vacía. Las condiciones se quedan en la barra lateral.</td>
+      <td>La lista no cambia. Solo busca cuando pulsa «Buscar» debajo de la barra lateral.</td>
+    </tr>
+  </table>
+  <p>Si tiene muchos registros y tiene que esperar cada vez que cambia una condición, desmárquela. Así puede fijar todas las condiciones y luego pulsar «Buscar».</p>
+
+  <h3>Quiero fijar el periodo que se busca al principio en la «Vista del registro de vida» (días de visualización)</h3>
+  <ol>
+    <li>Marque «Días de visualización del registro de vida». Aparece el campo del número de días, con 31.</li>
+    <li>Cambie el número de días y pulse «Aplicar».</li>
+  </ol>
+  <p>Al abrir por primera vez la «Vista del registro de vida», o al restablecer las condiciones con «Limpiar» debajo de la barra lateral, se buscan los registros «desde ese número de días atrás hasta hoy». Si tiene muchos registros y tarda en abrirse, acortar el número de días lo hace más rápido. Si lo desmarca, no se limita el periodo y se busca entre todos los registros (al principio no está marcado).</p>
+
+  <h3>Quiero elegir el tablero donde van las tareas nuevas («Nombre de tablero de tareas por defecto»)</h3>
+  <ol>
+    <li>Elija un tablero en «Nombre de tablero de tareas por defecto». Si quiere uno que aún no existe, pulse el «+» de al lado, escriba el nombre en «Nombre del tablero» y pulse «Agregar nombre de tablero».</li>
+    <li>Pulse «Aplicar».</li>
+  </ol>
+  <p>El tablero elegido es el que aparece puesto de entrada en estos casos (al principio, «Inbox»):</p>
+  <ul>
+    <li>Al añadir una tarea eligiendo «Tarea» en «+» (vea <a href="records.html#add">Cómo añadir registros</a>)</li>
+    <li>Al elegir «Convertir en tarea» en el menú de un registro (vea <a href="records.html#menu">Operaciones sobre los registros añadidos</a>)</li>
+    <li>Al omitir el nombre del tablero en la forma de escribir tareas del bloc de notas (<code>/mi</code>) (vea <a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a>)</li>
+  </ul>
+
+  <h3>Quiero ordenar o agrupar las etiquetas de la barra lateral («Estructura de etiquetas»)</h3>
+  <ol>
+    <li>Pulse «Estructura de etiquetas». Las etiquetas que aparecen en la barra lateral se muestran en forma de árbol.</li>
+    <li>En el ordenador, arrastre las etiquetas para ordenarlas. En el teléfono, mantenga pulsada una etiqueta y elija «Subir», «Bajar» o «Mover a carpeta…» (en el ordenador aparece el mismo menú con el clic derecho).</li>
+    <li>Para agrupar varias etiquetas, cree una carpeta con «Agregar carpeta» y muévalas dentro.</li>
+    <li>Pulse «Aplicar» en esa pantalla y, al volver a la pantalla de configuración, pulse también «Aplicar» en ella.</li>
+  </ol>
+  <p>Si hace clic derecho (pulsación larga) en una etiqueta y elige «Editar», puede cambiar cómo se trata esa etiqueta.</p>
+  <ul>
+    <li><strong>Verificar al inicializar</strong>: al abrir la pantalla, esa etiqueta ya aparece marcada en la barra lateral.</li>
+    <li><strong>Ocultar forzosamente</strong>: cuando esa etiqueta no está marcada en la barra lateral, los registros que la llevan no aparecen en la lista aunque cumplan las demás condiciones. Úsela en las etiquetas de los registros que normalmente no quiere ver.</li>
+    <li><strong>Descripción</strong>: escriba para qué usa esa etiqueta. La integración con IA la usa como pista al buscar registros.</li>
+  </ul>
+  <p>«Estructura de tipos de registro», «Estructura del repositorio», «Estructura de perfiles», «Estructura de tableros» y «Estructura de plantillas» también se pueden ordenar y agrupar en carpetas de la misma manera (vea «Elementos de la pantalla» más abajo).</p>
+
+  <h3>Quiero guardar en marcadores la página web que estoy viendo con un solo botón («Bookmarklet»)</h3>
+  <ol>
+    <li>En la pantalla de configuración de la vista detallada, pulse el campo «Bookmarklet». Se selecciona todo su contenido; cópielo con <kbd>Ctrl</kbd>+<kbd>C</kbd>.</li>
+    <li>Cree un marcador nuevo en la barra de marcadores del navegador. Póngale un nombre fácil de reconocer, como «Guardar en gkill», pegue lo copiado en el campo de la URL y guárdelo.</li>
+    <li>Abra la página que quiere guardar y pulse ese marcador. Si en una ventana pequeña aparece «ブックマーク保存しました» («Marcador guardado»), el registro de marcador se ha añadido. La ventana se cierra al poco.</li>
+  </ol>
+  <p>El registro incluye la dirección, el título, la descripción y la imagen de la página. Se envía a la dirección de gkill con la que abrió la pantalla de configuración. Úselo en un navegador que pueda llegar a esa dirección.</p>
+  <div class="tip">
+    <strong>Atención:</strong> el bookmarklet contiene una llave para añadir registros a su cuenta. No se lo dé a nadie.
+  </div>
+
+  <h3>Quiero enseñar a otras personas los registros que he encontrado (pie de página de compartición)</h3>
+  <ol>
+    <li>En la pantalla de configuración de la vista detallada, marque «Mostrar pie de página de compartición» y pulse «Aplicar» (al principio no está marcado).</li>
+    <li>Debajo de la barra lateral de la «Vista del registro de vida» y de «Tareas» aparecen los botones «Compartir» y «Gestión de compartición».</li>
+    <li>Si busca con unas condiciones que muestren los registros que quiere enseñar y pulsa «Compartir», puede crear un enlace que comparte esas condiciones de búsqueda. Quien abra el enlace puede ver los registros sin iniciar sesión en gkill (vea <a href="shared-page.html">Página compartida</a>).</li>
+    <li>Los enlaces creados se pueden revisar o borrar en «Gestión de compartición».</li>
+  </ol>
+
+  <h3>Quiero volver a cargar los repositorios («Recargar»)</h3>
+  <p>Al pulsar «Recargar», gkill vuelve a cargar los repositorios y también la pantalla. Se usa en casos como estos:</p>
+  <ul>
+    <li>El administrador ha añadido repositorios o ha cambiado su asignación, pero no aparecen en la barra lateral</li>
+    <li>No aparecen los registros de un complemento recién instalado (vea <a href="plugin.html">Complementos</a>)</li>
+  </ul>
+  <p>Si mantiene pulsado «Recargar», también se borra lo que se tenía preparado: las miniaturas de las fotos, los vídeos convertidos para reproducirlos y lo necesario para ver el contenido de los zip. Úselo cuando las miniaturas no se actualicen. Todo eso se vuelve a preparar la próxima vez que se muestre, así que durante un tiempo la visualización será más lenta.</p>
+
+  <h3>Quiero abrir la configuración del servidor</h3>
+  <p>El botón «Configuración del servidor» solo aparece en la parte superior de la pantalla de configuración de la vista detallada cuando ha iniciado sesión con la cuenta de administrador (ID de usuario <code>admin</code>). La cuenta propia que registró al principio no es de administrador, así que no aparece.</p>
+  <ol>
+    <li>Pulse «Cerrar sesión» en la pantalla de configuración.</li>
+    <li>En la pantalla de inicio de sesión, escriba <code>admin</code> en «ID de usuario» y la contraseña de la cuenta de administrador en la contraseña, e inicie sesión.</li>
+    <li>Abra «Configuración» y pulse «Configuración del servidor» arriba (vea <a href="server-config.html">Configuración del servidor</a>).</li>
+  </ol>
+  <p>La contraseña de la cuenta de administrador es la que fijó en «Contraseña de administrador» en la pantalla donde registró la cuenta por primera vez. Si no la sabe, vea «Si algo no funciona» más abajo.</p>
+
+  <h2>Elementos de la pantalla</h2>
+
+  <h3>Pantalla de configuración de la vista detallada</h3>
+  <p>Botones de arriba:</p>
   <table>
     <tr>
       <th>Botón</th>
-      <th>Descripción</th>
+      <th>Al pulsarlo</th>
     </tr>
     <tr>
-      <td>Configuración del servidor (solo administradores)</td>
-      <td>Abre la pantalla de configuración del servidor para puerto, TLS, restricciones de acceso, etc. Solo visible para cuentas de administrador.</td>
+      <td>Configuración del servidor</td>
+      <td>Abre la configuración de todo gkill, como la dirección de escucha y las cuentas. Solo aparece con la cuenta de administrador (<code>admin</code>) (vea <a href="server-config.html">Configuración del servidor</a>).</td>
     </tr>
     <tr>
       <td>Recargar</td>
-      <td>Vuelve a cargar los datos desde el servidor. <strong>Mantener pulsado:</strong> fuerza la recarga.</td>
+      <td>Vuelve a cargar los repositorios. Si lo mantiene pulsado, también borra las miniaturas, los vídeos y el contenido de los zip preparados (vea «Quiero volver a cargar los repositorios» más arriba).</td>
     </tr>
     <tr>
       <td>Cerrar sesión</td>
-      <td>Finaliza la sesión actual y cierra sesión.</td>
+      <td>Cierra la sesión y vuelve a la pantalla de inicio de sesión. Si lo mantiene pulsado, gkill cierra también los repositorios de esta cuenta que tiene abiertos antes de cerrar la sesión.</td>
     </tr>
   </table>
 
-  <h2>Configuración general</h2>
+  <p>Opciones:</p>
   <table>
     <tr>
-      <th>Ajuste</th>
-      <th>Tipo</th>
+      <th>Opción</th>
       <th>Descripción</th>
     </tr>
     <tr>
       <td>Idioma</td>
-      <td>Desplegable</td>
-      <td>Selecciona el idioma de la interfaz: ja (japones), en (ingles), zh (chino), ko (coreano), es (espanol), fr (frances), de (aleman). Hasta que elija uno, gkill sigue el idioma del navegador (en Windows, el idioma de visualizacion de Windows). Si no es ninguno de estos siete, gkill usa el ingles.</td>
+      <td>Elige el idioma de la pantalla. Solo se guarda en este navegador (vea «Quiero cambiar el idioma de la pantalla» más arriba).</td>
     </tr>
     <tr>
       <td>Tema oscuro</td>
-      <td>Casilla de verificacion</td>
-      <td>Activa o desactiva el modo oscuro. Adecuado para entornos con poca luz.</td>
+      <td>Usa colores oscuros.</td>
     </tr>
     <tr>
       <td>Recarga en caliente</td>
-      <td>Casilla de verificacion</td>
-      <td>Cuando está activado, la vista del registro de vida se actualiza automáticamente al detectar cambios en los datos.</td>
+      <td>Si se busca enseguida en la «Vista del registro de vida» y en «Tareas» al abrir la pantalla y al cambiar las condiciones (vea «Quiero que la lista se vuelva a mostrar en cuanto cambio las condiciones» más arriba). Al principio está marcada.</td>
     </tr>
     <tr>
       <td>Mostrar etiquetas en la lista</td>
-      <td>Casilla de verificacion</td>
-      <td>Controla si se muestran las etiquetas en las tarjetas de registros en las vistas de lista.</td>
+      <td>Muestra en los registros de la lista las etiquetas que llevan. Al principio está marcada.</td>
     </tr>
     <tr>
       <td>Mostrar pie de página de compartición</td>
-      <td>Casilla de verificacion</td>
-      <td>Controla si se muestran las opciones de compartir en el área del pie de página.</td>
-    </tr>
-  </table>
-
-  <h2>Configuración de visualización</h2>
-  <table>
-    <tr>
-      <th>Ajuste</th>
-      <th>Tipo</th>
-      <th>Descripción</th>
+      <td>Muestra los botones «Compartir» y «Gestión de compartición» debajo de la barra lateral de la «Vista del registro de vida» y de «Tareas» (vea «Quiero enseñar a otras personas los registros que he encontrado» más arriba).</td>
     </tr>
     <tr>
       <td>Días de visualización del registro de vida</td>
-      <td>Casilla + Número</td>
-      <td>Establece el número de días de registros a mostrar en la vista del registro de vida. -1 para ilimitado. Un período más corto carga más rápido.</td>
+      <td>Si lo marca, fija en días el periodo que se busca al principio en la «Vista del registro de vida». Si lo desmarca, no se limita el periodo (vea «Quiero fijar el periodo que se busca al principio en la Vista del registro de vida» más arriba).</td>
     </tr>
     <tr>
       <td>Visualización</td>
-      <td>Desplegable</td>
-      <td>Cambia entre la vista simple (empieza en la Vista de registros, con menos opciones) y la vista detallada (Vista del registro de vida y todas las funciones). Al aplicar, pasa a la pantalla de esa vista y el siguiente inicio de sesión también empieza en ella.</td>
+      <td>Cambia entre «Vista simple» (una pantalla con menos opciones, que empieza en la «Vista de registros») y «Vista detallada» (todas las pantallas, como la «Vista del registro de vida»).</td>
     </tr>
     <tr>
       <td>Vista por defecto al iniciar</td>
-      <td>Desplegable</td>
-      <td>Elige la página que se muestra después de iniciar sesión. Solo se puede elegir en la vista detallada.</td>
+      <td>La primera pantalla que se abre después de iniciar sesión. Solo aparece cuando «Visualización» es «Vista detallada».</td>
     </tr>
     <tr>
       <td>Columnas de imagen del registro de vida</td>
-      <td>Número (1-10)</td>
-      <td>Establece el número de columnas de la cuadricula de miniaturas en la vista del registro de vida. Ajuste según el tamaño de su pantalla.</td>
+      <td>Cuántas imágenes se colocan en cada fila cuando se muestran solo imágenes con «Alternar Vista de Imágenes» debajo de la lista (1 a 10).</td>
     </tr>
     <tr>
       <td>Nombre de tablero de tareas por defecto</td>
-      <td>Desplegable + Botón agregar</td>
-      <td>Establece el tablero predeterminado en la pantalla de tareas. Use el botón de agregar para crear nuevos tableros.</td>
-    </tr>
-  </table>
-
-  <h2>Integración externa</h2>
-  <table>
-    <tr>
-      <th>Ajuste</th>
-      <th>Tipo</th>
-      <th>Descripción</th>
+      <td>El tablero que aparece puesto de entrada en las tareas nuevas. Con «+» puede añadir un nombre de tablero nuevo (vea «Quiero elegir el tablero donde van las tareas nuevas» más arriba).</td>
     </tr>
     <tr>
       <td>Bookmarklet</td>
-      <td>Solo lectura</td>
-      <td>URL del bookmarklet JavaScript para la barra de marcadores del navegador. Permite guardar marcadores en gkill con un clic desde cualquier página web.</td>
+      <td>El contenido del botón para guardar páginas, que se usa registrándolo como marcador del navegador (vea «Quiero guardar en marcadores la página web que estoy viendo con un solo botón» más arriba).</td>
     </tr>
     <tr>
       <td>Clave API de Google Map</td>
-      <td>Entrada de texto</td>
-      <td>Introduce la clave API de Google Map para habilitar las funciones de mapa GPS. La vista de mapa requiere esta clave para funcionar.</td>
+      <td>La clave de Google Maps que se usa para mostrar el mapa de la «Vista del registro de vida» (los recorridos) y el mapa de «Ubicación» de la barra lateral.</td>
     </tr>
   </table>
 
-  <h2>Gestión de estructura de datos</h2>
-  <p>Estos botones abren editores dedicados para gestionar cómo se organizan sus datos. Estas estructuras se comparten entre todos los dispositivos, mientras que «Nombre de tablero de tareas por defecto» es un ajuste de cada dispositivo. Cada elemento y carpeta de estas estructuras puede llevar una descripción: escriba para qué sirve y cómo lo usa, y la integración con IA la leerá como pista al buscar registros.</p>
+  <p>Botones para editar estructuras y otros elementos (al pulsarlos se abre la pantalla de edición de cada uno):</p>
   <table>
     <tr>
       <th>Botón</th>
-      <th>Descripción</th>
+      <th>Qué se edita</th>
     </tr>
     <tr>
       <td>Estructura de etiquetas</td>
-      <td>Gestiona la jerarquia de etiquetas y sus agrupaciones. Puede crear, renombrar, reordenar y organizar etiquetas en relaciones padre-hijo.</td>
+      <td>El orden y la agrupación de las etiquetas de «Etiqueta» de la barra lateral, y para cada etiqueta «Verificar al inicializar», «Ocultar forzosamente» y «Descripción» (vea «Quiero ordenar o agrupar las etiquetas de la barra lateral» más arriba).</td>
     </tr>
     <tr>
       <td>Estructura del repositorio</td>
-      <td>Gestiona la agrupación, el orden y el estado de selección inicial de los repositorios que aparecen en la barra lateral de búsqueda (para añadir o eliminar repositorios reales, hágalo desde Gestión de cuentas en Configuración del servidor).</td>
+      <td>El orden y la agrupación de los repositorios de «Detalles de almacenamiento» en «Repositorio» de la barra lateral, y cuáles aparecen marcados desde el principio. Para añadir o quitar los propios repositorios, inicie sesión con la cuenta de administrador (<code>admin</code>) y vaya a Configuración → Configuración del servidor → Gestión de cuentas → «Asignar almacenamiento» (vea <a href="manage-account.html">Gestión de cuentas</a>).</td>
     </tr>
     <tr>
       <td>Estructura de perfiles</td>
-      <td>Gestiona los ajustes de cada dispositivo que usa (perfiles). Puede editar su orden y agrupación.</td>
+      <td>El orden y la agrupación de los «Perfil» de «Almacenamiento» en «Repositorio» de la barra lateral, y cuáles aparecen marcados desde el principio. Los repositorios están asignados a perfiles en «Asignar almacenamiento»; al marcar un perfil, aparecen los registros de los repositorios asignados a él.</td>
     </tr>
     <tr>
       <td>Estructura de tipos de registro</td>
-      <td>Gestiona la agrupación, el orden y el estado de selección inicial de los tipos de registro que aparecen en la barra lateral de búsqueda.</td>
+      <td>El orden y la agrupación de «Tipos de registro» de la barra lateral (nota, entrada de tiempo, tarea, etc.), y los tipos que aparecen marcados desde el principio.</td>
     </tr>
     <tr>
       <td>Estructura de tableros</td>
-      <td>Gestiona el orden de los tableros de tareas. Puede reordenarlos, eliminar los tableros que ya no use y editar la descripción de cada tablero.</td>
+      <td>El orden de los tableros de tareas. También puede borrar tableros que ya no usa y editar la «Descripción» de cada tablero.</td>
     </tr>
     <tr>
       <td>Estructura de plantillas</td>
-      <td>Gestiona las plantillas de texto del bloc de notas para entrada rápida. Puede crear y editar textos predefinidos.</td>
+      <td>Crea y modifica los textos fijos (plantillas) que se llaman desde el bloc de notas (vea <a href="kftl-template-struct.html">Estructura de plantillas</a>).</td>
     </tr>
     <tr>
       <td>Vista de agregación</td>
-      <td>Gestiona los métodos de agregación de datos y la configuración de la vista de agregación.</td>
+      <td>Crea las definiciones de agregaciones que cuentan registros, los suman o los convierten en gráficos. Las agregaciones creadas aparecen en la vista de agregación que se abre con «Alternar Vista de Agregación» de la «Vista del registro de vida» y en el «Panel». Cómo crearlas se explica con imágenes en la página <a href="dnote.html#create">Vista de agregación</a>.</td>
     </tr>
     <tr>
       <td>Información relacionada</td>
-      <td>Gestiona las estructuras de información relacionada.</td>
+      <td>Crea las definiciones para mostrar, cuando selecciona un registro en la «Vista del registro de vida», otros registros con fecha y hora cercanas (por ejemplo, el estado de ánimo o las entradas de tiempo de antes y después) debajo de la vista detallada de ese registro (vea <a href="ryuu.html">Información relacionada</a>).</td>
     </tr>
     <tr>
       <td>Condiciones de búsqueda</td>
-      <td>Abre un diálogo que reúne los ajustes relacionados con las condiciones de búsqueda. Tiene tres secciones:
+      <td>Reúne en una pantalla los ajustes relacionados con las condiciones de búsqueda. Tiene estas 3 secciones:
         <ul>
-          <li><strong>Accesos directos de búsqueda</strong>: Guarde con un nombre las condiciones de búsqueda que use con frecuencia. Las condiciones para la Vista de registro de vida y el Tablero de tareas se registran, editan, reordenan y eliminan por separado, y pueden aplicarse desde el botón de la esquina inferior derecha de la barra lateral de cada pantalla.</li>
-          <li><strong>En curso</strong>: Configure las condiciones de búsqueda utilizadas para encontrar sesiones de registro de tiempo en curso. Se aplican a la lista de la pantalla de sesiones activas, a las sesiones en curso que se muestran junto a los detalles del registro y a los objetivos de los comandos de finalización de la sintaxis del bloc de notas. Al activar «Personalizar criterios de búsqueda» aparece un botón para editar las condiciones, y puede filtrar por etiquetas y palabras clave. Al desactivarlo se restaura el comportamiento estándar que abarca todos los registros de tiempo.</li>
-          <li><strong>Panel</strong>: Configure las condiciones de búsqueda de las notas de agregación y de las tareas que se muestran en la pantalla Panel.</li>
+          <li><strong>Accesos directos de búsqueda</strong>: guarda con un nombre las condiciones de búsqueda que usa a menudo. Las de la «Vista del registro de vida» («Condiciones de búsqueda del registro de vida») y las de «Tareas» («Condiciones de búsqueda de tareas») se registran, editan, ordenan y borran por separado, y se eligen desde el botón redondo de abajo a la derecha de la barra lateral de cada pantalla.</li>
+          <li><strong>En curso</strong>: las condiciones para buscar las entradas de tiempo que siguen en curso. Se aplican a la lista de la pantalla «En curso», a las «entradas de tiempo en curso» que aparecen en la vista detallada de un registro y a las entradas de tiempo que se terminan con la forma de escribir del bloc de notas. Si marca «Personalizar criterios de búsqueda», aparece un botón para editar las condiciones y puede filtrar por etiquetas y palabras clave. Si lo desmarca, vuelven a contar todas las entradas de tiempo.</li>
+          <li><strong>Panel</strong>: las condiciones de búsqueda que se usan en las agregaciones del «Panel» («Condición de búsqueda agregada») y en la lista de tareas («Condiciones de búsqueda de tareas»).</li>
         </ul>
       </td>
     </tr>
     <tr>
       <td>Habilidades</td>
-      <td>Gestiona los procedimientos (habilidades) que se entregan a los asistentes de IA mediante la integración con IA. Para cada habilidad puede ver su contenido, descargarla como zip y eliminarla. Al subir un zip se muestran los archivos que se añadirán, eliminarán o cambiarán, y después se reemplaza la habilidad completa. Consulte «Habilidades» en <a href="mcp.html">Integración con IA</a>.</td>
+      <td>Gestiona las instrucciones (habilidades) que la integración con IA entrega a la IA. Para cada habilidad puede ver su contenido («Ver»), descargarla en zip («Descargar») y borrarla («Eliminar»); con «Subir zip» se sustituye la habilidad entera después de comprobar los archivos que se añadirán, los que se eliminarán y los que cambiarán. Las habilidades se guardan enseguida, sin esperar a «Aplicar» de la pantalla de configuración (vea «Habilidades» en <a href="mcp.html">Integración con IA</a>).</td>
     </tr>
   </table>
+  <p>En los elementos y carpetas de cada estructura se puede escribir una «Descripción». Si escribe para qué sirve el elemento y cómo lo usa, la integración con IA lo lee como pista al buscar registros.</p>
 
-  <h2>Botones de acción inferiores</h2>
+  <p>Botones e indicaciones de abajo:</p>
   <table>
     <tr>
-      <th>Botón</th>
+      <th>Nombre</th>
       <th>Descripción</th>
     </tr>
     <tr>
       <td>Aplicar</td>
-      <td>Guarda todos los cambios.</td>
+      <td>Guarda todos los cambios y vuelve a cargar la pantalla.</td>
     </tr>
     <tr>
       <td>Cancelar</td>
-      <td>Descarta los cambios y cierra la pantalla.</td>
+      <td>Descarta los cambios y cierra.</td>
+    </tr>
+    <tr>
+      <td>Versión (texto pequeño alineado a la derecha)</td>
+      <td>La versión de gkill, la fecha y hora en que se creó y el número del código fuente del que procede. Al pulsarlo se abre la página pública de gkill.</td>
     </tr>
   </table>
 
-  <h2>Pie de página</h2>
-  <p>La parte inferior de la pantalla muestra información de la aplicación:</p>
+  <h3>Pantalla de configuración de la «Vista de registros» («Vista simple»)</h3>
+  <p>La pantalla que se abre con «Configuración» en la «Vista de registros» solo tiene las opciones más usadas. No tiene «Idioma» ni «Cerrar sesión». Para usarlas, pase a la vista detallada con «Cambiar a la vista detallada».</p>
+  <table>
+    <tr>
+      <th>Nombre</th>
+      <th>Descripción</th>
+    </tr>
+    <tr>
+      <td>Recargar</td>
+      <td>Igual que «Recargar» de la pantalla de configuración de la vista detallada. La pulsación larga también es igual.</td>
+    </tr>
+    <tr>
+      <td>Cambiar a la vista detallada</td>
+      <td>Guarda a la vez los cambios de las demás opciones y pasa a la «Vista del registro de vida».</td>
+    </tr>
+    <tr>
+      <td>Tema oscuro</td>
+      <td>Usa colores oscuros.</td>
+    </tr>
+    <tr>
+      <td>Estructura de etiquetas, Estructura de tipos de registro, Estructura de plantillas</td>
+      <td>Iguales que los mismos botones de la pantalla de configuración de la vista detallada. «Estructura de etiquetas» y «Estructura de tipos de registro» también se aplican al orden de la barra lateral de la «Vista de registros».</td>
+    </tr>
+    <tr>
+      <td>Aplicar, Cancelar</td>
+      <td>Guardan los cambios, o los descartan y cierran.</td>
+    </tr>
+  </table>
+
+  <h2>Conviene saber</h2>
+  <h3>A qué se aplica cada ajuste</h3>
+  <table>
+    <tr>
+      <th>Ajuste</th>
+      <th>A qué se aplica</th>
+    </tr>
+    <tr>
+      <td>Idioma</td>
+      <td>Solo al navegador que está usando.</td>
+    </tr>
+    <tr>
+      <td>Estructura de etiquetas, Estructura del repositorio, Estructura de perfiles, Estructura de tipos de registro, Estructura de tableros, Estructura de plantillas, Vista de agregación, Información relacionada, Condiciones de búsqueda, Habilidades</td>
+      <td>Hay uno por cuenta. Es igual desde cualquier dispositivo.</td>
+    </tr>
+    <tr>
+      <td>Los demás (Tema oscuro, Recarga en caliente, Visualización, Vista por defecto al iniciar, Nombre de tablero de tareas por defecto, Clave API de Google Map, etc.)</td>
+      <td>Uno por perfil. El perfil es el que el administrador elige en «Perfil» de la configuración del servidor. Si se conecta al mismo gkill desde el ordenador y desde el teléfono, se aplica la misma configuración a los dos.</td>
+    </tr>
+  </table>
   <ul>
-    <li><strong>Número de versión</strong> — Enlace clickeable a la página del proyecto.</li>
-    <li><strong>Marca de tiempo de compilacion</strong> — Fecha y hora en que se compilo la aplicación.</li>
-    <li><strong>Hash del commit</strong> — El commit de Git a partir del cual se creo la compilacion.</li>
+    <li>Para «Columnas de imagen del registro de vida», se ve bien con 1 o 2 en el teléfono y con 3 a 5 en el ordenador.</li>
+    <li>Para mostrar mapas, active Maps JavaScript API en Google Cloud Console, cree una clave y escríbala en «Clave API de Google Map».</li>
   </ul>
 
-  <div class="tip">
-    <strong>Consejo:</strong> Después de cambiar los ajustes, pulse "Aplicar" para guardar. Pulse "Cancelar" para descartar todos los cambios.
-  </div>
+  <h2>Si algo no funciona</h2>
+  <h3>La configuración que cambié ha vuelto a como estaba</h3>
+  <p>Compruebe que pulsó «Aplicar» en la pantalla de configuración. Con «Aplicar» de pantallas como «Estructura de etiquetas» no basta para guardar. Si cierra con «Cancelar» o con ×, los cambios se descartan.</p>
+  <h3>Abro la «Vista del registro de vida» o «Tareas» y la lista sigue vacía</h3>
+  <p>Si «Recarga en caliente» está desmarcada, no se busca al abrir la pantalla. Pulse «Buscar» debajo de la barra lateral.</p>
+  <h3>No aparece el botón «Configuración del servidor»</h3>
+  <p>Vuelva a iniciar sesión con la cuenta de administrador (<code>admin</code>) (vea «Quiero abrir la configuración del servidor» más arriba). La pantalla de configuración de la «Vista de registros» no tiene el botón de configuración del servidor.</p>
+  <p>Si no sabe la contraseña de la cuenta de administrador (si instaló con la instalación rápida del instalador, es un valor que no se comunica a nadie), ejecute el siguiente comando en el ordenador donde funciona gkill. Se muestra la segunda mitad de la dirección para volver a fijar la contraseña (<code>/set_new_password?…</code>): añádala detrás de la dirección con la que abre gkill normalmente (por ejemplo, <code>http://localhost:9999</code>), ábrala en el navegador y fije una contraseña nueva.</p>
+  <pre>gkill_server reset_password admin</pre>
 
-  <div class="tip">
-    <strong>Consejo:</strong> Para que se vea bien, ajuste «Columnas de imagen del registro de vida» a 1-2 columnas en el smartphone y a 3-5 columnas en el PC.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Para usar las funciones de mapa GPS, habilite la API Maps JavaScript en Google Cloud Console, obtenga una clave API de Google Map e introdúzcala.
-  </div>
-
-  <h2>Documentos Relacionados</h2>
+  <h2>Páginas relacionadas</h2>
   <ul>
-    <li><a href="server-config.html">Configuración del Servidor (Solo Admin)</a></li>
-    <li><a href="manage-account.html">Gestión de Cuentas (Solo Admin)</a></li>
-    <li><a href="dnote.html">Vista de Agregación</a></li>
-    <li><a href="ryuu.html">Información Relacionada</a></li>
-    <li><a href="kftl-template-struct.html">Estructura de Plantillas</a></li>
+    <li><a href="simple-record-view.html">Vista de registros</a></li>
+    <li><a href="server-config.html">Configuración del servidor</a></li>
+    <li><a href="manage-account.html">Gestión de cuentas</a></li>
+    <li><a href="dnote.html">Vista de agregación</a></li>
+    <li><a href="ryuu.html">Información relacionada</a></li>
+    <li><a href="kftl-template-struct.html">Estructura de plantillas</a></li>
+    <li><a href="shared-page.html">Página compartida</a></li>
+    <li><a href="mcp.html">Integración con IA</a></li>
   </ul>

@@ -14,7 +14,7 @@ gkill/
 │   ├── web/                # フロントエンドビルド成果物（vite build 出力先。prepare_install が embed/html へ写す）
 │   ├── export_shell/       # HTML 出力のガワのビルド成果物（第2の vite build 出力先）
 │   ├── export/             # HTML 出力のガワ（template.html。build_export_template.mjs が export_shell を1枚に畳む。go:embed に載る）
-│   ├── manual/             # 生成済みHTMLマニュアル（7言語×25ページ、go:embed対象。build_manuals が manual_src から生成する）
+│   ├── manual/             # 生成済みHTMLマニュアル（7言語×27ページ、go:embed対象。build_manuals が manual_src から生成する）
 │   ├── test_bin/           # テスト用の gkill_server（build_test_server が go build -o で作る。E2E はこれだけを起動する）
 │   ├── playwright/         # Playwright の実行結果（results/）と HTML レポート（report/）
 │   └── installer/          # Windows インストーラーの作業場と出力（build_windows_installer）
@@ -129,7 +129,7 @@ src/server/
     │   ├── embed/                  # 埋め込みリソース（ビルド時生成）
     │   │   ├── html/              # フロントエンドビルド成果物
     │   │   ├── i18n/locales/      # i18nリソース
-    │   │   ├── manual/            # マニュアルHTML（7言語×25ページ）
+    │   │   ├── manual/            # マニュアルHTML（7言語×27ページ）
     │   │   ├── export/            # HTML 出力用テンプレート（template.html）
     │   │   └── version.json       # バージョン情報
     │   ├── version.go              # バージョン情報取得

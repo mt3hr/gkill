@@ -1,81 +1,109 @@
 <!-- title: Uhr (Wear OS) - Hilfe -->
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Uhr (Wear OS)</span></nav>
   <h1>Uhr (Wear OS)</h1>
-  <p>Von einer Wear-OS-Uhr (z. B. einer Pixel Watch) aus können Sie mit Notizblock-Vorlagen aufzeichnen, einen laufenden Zeiteintrag beenden und Ihre Stimmung festhalten. Beteiligt sind zwei Apps: „gkill wear“ auf der Uhr und „gkill wear Einstellungen“ auf dem Smartphone. Das Smartphone leitet jeden Eintrag an den Server weiter, muss also in der Nähe und mit der Uhr gekoppelt sein.</p>
+  <p>Mit einer Wear-OS-Uhr (z. B. Pixel Watch) können Sie mit Vorlagen des Notizblocks Einträge anlegen, laufende Zeiteinträge beenden und Ihre Stimmung festhalten. Verwenden Sie das, wenn Sie direkt am Handgelenk etwas festhalten möchten, ohne das Smartphone hervorzuholen.</p>
+  <p>Sie verwenden zwei Apps: „gkill wear“ auf der Uhr und „gkill wear Companion“ auf dem Smartphone. Die Einträge werden über das Smartphone an gkill weitergeleitet; das Smartphone muss daher in der Nähe und mit der Uhr gekoppelt sein.</p>
 
   <h2>Was Sie brauchen</h2>
   <ul>
-    <li>Eine mit dem Smartphone gekoppelte Wear-OS-Uhr</li>
-    <li>Einen gkill-Server, den das Smartphone erreichen kann (läuft er auf einem PC zu Hause, erlauben Sie in den Servereinstellungen Verbindungen von anderen Geräten)</li>
-    <li>Ihre gkill-Benutzer-ID und Ihr Passwort</li>
+    <li>Eine Wear-OS-Uhr und ein damit gekoppeltes Android-Smartphone</li>
+    <li>Die beiden Apps. Installieren Sie aus den Downloads von gkill <code>gkill_wear_companion_….apk</code> auf dem Smartphone und <code>gkill_wear_watch_….apk</code> auf der Uhr.</li>
+    <li>Ein gkill, das vom Smartphone aus erreichbar ist. Wenn es auf dem PC zu Hause läuft, melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und ändern unter Einstellungen → Servereinstellungen die folgenden drei Punkte („Von anderen Geräten aus nutzen“ in den <a href="server-config.html">Servereinstellungen</a>).
+      <ul>
+        <li>„Adresse“ auf etwas anderes als <code>127.0.0.1</code> stellen (z. B. <code>:9999</code>)</li>
+        <li>„Nur lokalen Zugriff erlauben“ ausschalten</li>
+        <li>„TLS aktivieren“ einschalten (die Smartphone-App verbindet sich mit anderen Geräten nur über https://)</li>
+      </ul>
+    </li>
+    <li>Benutzer-ID und Passwort für gkill</li>
   </ul>
 
-  <h2>Smartphone einrichten</h2>
+  <h2>Einstellungen auf dem Smartphone</h2>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-companion-settings.png" alt="Der Bildschirm „gkill wear Einstellungen“ auf dem Smartphone. Felder für Server-URL, Benutzer-ID und Passwort, das Kontrollkästchen Selbstsigniertes Zertifikat zulassen und die Schaltfläche Speichern &amp; Verbindung testen">
+    <figcaption>Der Bildschirm „gkill wear Einstellungen“ auf dem Smartphone.</figcaption>
+  </figure>
+  <div class="figure-side-text">
   <ol>
-    <li>Installieren und öffnen Sie „gkill wear Einstellungen“ auf dem Smartphone.</li>
-    <li>Geben Sie Server-URL, Benutzer-ID und Passwort ein und tippen Sie auf „Speichern &amp; Verbindung testen“.</li>
-    <li>Bei einem selbstsignierten HTTPS-Server schalten Sie „Selbstsigniertes Zertifikat zulassen“ ein. Der erste Verbindungstest zeigt den Fingerabdruck des Zertifikats; prüfen Sie, dass er zu Ihrem Server gehört, und tippen Sie auf „Vertrauen und speichern“ (bei Unklarheit auf „Ablehnen“).</li>
-    <li>Erscheint „Verbindung erfolgreich“, ist die Einrichtung abgeschlossen. Auf der Uhr gibt es nichts einzustellen.</li>
+    <li>Öffnen Sie auf dem Smartphone „gkill wear Companion“. Der Bildschirm „gkill wear Einstellungen“ öffnet sich.</li>
+    <li>Geben Sie im obersten Feld die Adresse des Servers ein (anfangs <code>http://localhost:9999</code>), darunter „Benutzer-ID“ und „Passwort“, und drücken Sie „Speichern &amp; Verbindung testen“.</li>
+    <li>Wenn Sie ein selbst erstelltes Zertifikat für gkill verwenden (z. B. eines, das Sie in den Einstellungen mit „Selbstsignierte TLS-Dateien erzeugen“ erstellt haben), schalten Sie vorher „Selbstsigniertes Zertifikat zulassen“ ein. Beim Verbindungstest öffnet sich der Bildschirm „Zertifikat prüfen“, und unter „SHA-256“ erscheint der Fingerabdruck des Zertifikats. Vergewissern Sie sich, dass es zu Ihrem gkill gehört, und drücken Sie „Vertrauen und speichern“ (wenn Sie es nicht kennen, drücken Sie „Ablehnen“).</li>
+    <li>Erscheint „Verbindung erfolgreich!“, ist die Einrichtung abgeschlossen. Auf der Uhr müssen Sie nichts einstellen.</li>
   </ol>
+  </div>
+  </div>
   <div class="tip">
-    http:// funktioniert nur für das Smartphone selbst (localhost). Für einen Server im Heimnetz oder außerhalb verwenden Sie https://.
+    Über http:// können Sie sich nur mit einem gkill verbinden, das auf dem Smartphone selbst läuft (<code>localhost</code>, <code>127.0.0.1</code>). Für den PC zu Hause oder externe Server verwenden Sie https://.
   </div>
 
   <h2>Bedienung auf der Uhr</h2>
-  <p>Öffnen Sie die Kachel oder die App „gkill wear“ auf der Uhr; es gibt drei Einstiege.</p>
-  <table>
-    <tr>
-      <th>Einstieg</th>
-      <th>Funktion</th>
-    </tr>
-    <tr>
-      <td>📝 Aufzeichnen</td>
-      <td>Wählen Sie eine Notizblock-Vorlage und zeichnen Sie sie auf. Die Vorlagen sind die, die Sie unter „Vorlagenstruktur“ im Einstellungsbildschirm bearbeiten (beim ersten Mal über das Smartphone geladen, danach aus dem Cache; „🔄 Aktualisieren“ lädt sie neu).</td>
-    </tr>
-    <tr>
-      <td>▶ Laufend</td>
-      <td>Listet die laufenden Zeiteinträge. Wählen Sie einen aus, bestätigen Sie „Beenden?“ und die Endzeit wird gespeichert.</td>
-    </tr>
-    <tr>
-      <td>⭐️ Stimmung</td>
-      <td>Hält Ihre Stimmung mit fünf Sternen fest. Tippen Sie auf die linke oder rechte Hälfte eines Sterns, um in 0,5-Schritten (1–10) zu wählen; der Wert entspricht der Stimmungsaufzeichnung im Web.</td>
-    </tr>
-  </table>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-home.png" alt="Der erste Bildschirm der Uhr-App. Die drei Schaltflächen Aufzeichnen, Laufend und Stimmung stehen untereinander">
+    <figcaption>Der erste Bildschirm der Uhr-App.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>Wenn Sie die Kachel auf der Uhr oder die App „gkill wear“ öffnen, gibt es drei Einstiege.</p>
+  <ul class="terms">
+    <li><strong>📝 Aufzeichnen</strong> — Wählen Sie eine Vorlage des Notizblocks. Sie werden gefragt: „…“ aufzeichnen? Mit ✓ wird aufgezeichnet, mit ✕ abgebrochen. Angezeigt werden die Vorlagen, die Sie im Einstellungsbildschirm unter „Vorlagenstruktur“ angelegt haben (<a href="kftl-template-struct.html">Vorlagenstruktur</a>).</li>
+    <li><strong>▶ Laufend</strong> — Die laufenden Zeiteinträge erscheinen mit der seit dem Start vergangenen Zeit. Wenn Sie einen auswählen, werden Sie gefragt: „…“ beenden? Drücken Sie ✓, wird der Zeiteintrag zu diesem Zeitpunkt beendet.</li>
+    <li><strong>⭐️ Stimmung</strong> — Halten Sie Ihre Stimmung mit bis zu fünf Sternen fest (unten).</li>
+  </ul>
+  </div>
+  </div>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-mood-confirm.png" alt="Der Bildschirm „Diese Stimmung aufzeichnen?“ auf der Uhr. Dreieinhalb Sterne sind vergeben, darunter die Schaltflächen ✕ und ✓">
+    <figcaption>Dreieinhalb Sterne wurden gedrückt.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>Bei „⭐️ Stimmung“ wird bis zu dem Stern vergeben, dessen rechte Hälfte Sie drücken; drücken Sie die linke Hälfte, wird nur ein halber Stern vergeben. Nach dem Drücken erscheinen „Diese Stimmung aufzeichnen?“ und die Sterne; mit ✓ wird aufgezeichnet, mit ✕ wählen Sie neu. Datum und Uhrzeit des Eintrags sind der Zeitpunkt, zu dem Sie ✓ drücken.</p>
+  </div>
+  </div>
+  <p>Wenn der Eintrag angelegt ist, erscheint „✓ Aufgezeichnet“.</p>
+  <h3>Wenn Sie Vorlagen geändert haben</h3>
+  <p>Einmal abgerufene Vorlagen bleiben auf der Uhr gespeichert und werden ab dann angezeigt. Wenn Sie Vorlagen im Einstellungsbildschirm geändert haben, rufen Sie sie mit „🔄 Aktualisieren“ ganz unten in der Liste von „📝 Aufzeichnen“ neu ab. Ist keine Verbindung zum Smartphone möglich, werden die gespeicherten Vorlagen unter der Überschrift „Vorlagen (Cache)“ angezeigt.</p>
 
   <h2>Anzeigesprache</h2>
-  <p>Die Bildschirme von Uhr und Smartphone folgen der Gerätesprache und sind in sieben Sprachen verfügbar (Japanisch, Englisch, Chinesisch, Koreanisch, Spanisch, Französisch, Deutsch). Wenn Sie die Sprache der Uhr ändern, wird die Kachel automatisch neu gezeichnet.</p>
+  <p>Die Texte auf den Bildschirmen von Uhr und Smartphone werden entsprechend der Spracheinstellung des Geräts in sieben Sprachen angezeigt (Japanisch, Englisch, Chinesisch, Koreanisch, Spanisch, Französisch, Deutsch). Wenn Sie die Sprache der Uhr ändern, wird auch die Kachel automatisch neu gezeichnet.</p>
 
-  <h2>Denselben Inhalt zweimal senden</h2>
-  <p>Haben Sie denselben Inhalt innerhalb der letzten 30 Minuten gesendet, fragt die Uhr „Derselbe Inhalt wurde gerade gespeichert. Trotzdem senden?“. Das verhindert, dass eine erneut übertragene Nachricht doppelt gespeichert wird. Wählen Sie „Trotzdem senden“, wenn Sie wirklich eine zweite Kopie wollen. Sind seit dem letzten Senden 30 Minuten vergangen, wird ohne Rückfrage gespeichert.</p>
+  <h2>Wenn Sie denselben Inhalt kurz hintereinander senden</h2>
+  <p>Wenn Sie denselben Inhalt innerhalb von 30 Minuten schon einmal gesendet haben, werden Sie gefragt: „Derselbe Inhalt wurde gerade gespeichert. Trotzdem senden?“ Das verhindert, dass durch einen wiederholten Übertragungsversuch zwei gleiche Einträge entstehen. Wenn Sie denselben Eintrag absichtlich noch einmal anlegen möchten, wählen Sie „Trotzdem senden“. Liegt das letzte Senden mehr als 30 Minuten zurück, wird ohne Nachfrage gespeichert.</p>
 
   <h2>Wenn etwas nicht klappt</h2>
   <table>
     <tr>
-      <th>Meldung</th>
-      <th>Was tun</th>
+      <th>Anzeige</th>
+      <th>Abhilfe</th>
     </tr>
     <tr>
-      <td>Keine Verbindung zum Telefon</td>
-      <td>Prüfen Sie, ob die Uhr mit dem Smartphone gekoppelt ist und ob Bluetooth auf dem Smartphone eingeschaltet ist.</td>
+      <td>Keine Verbindung zum Telefon.</td>
+      <td>Prüfen Sie die Kopplung von Uhr und Smartphone. Prüfen Sie auch, ob Bluetooth auf dem Smartphone ausgeschaltet ist.</td>
     </tr>
     <tr>
-      <td>Das Telefon hat nicht rechtzeitig geantwortet</td>
-      <td>Öffnen Sie „gkill wear Einstellungen“ auf dem Smartphone und führen Sie „Speichern &amp; Verbindung testen“ aus. Prüfen Sie auch, ob der Server läuft und ob sich seine URL geändert hat.</td>
+      <td>Das Telefon hat nicht rechtzeitig geantwortet.</td>
+      <td>Öffnen Sie auf dem Smartphone „gkill wear Companion“ und prüfen Sie mit „Speichern &amp; Verbindung testen“, ob eine Verbindung zustande kommt. Prüfen Sie auch, ob gkill angehalten ist oder sich die Adresse geändert hat.</td>
     </tr>
     <tr>
       <td>✕ Fehler: Anmeldung fehlgeschlagen</td>
-      <td>Geben Sie Benutzer-ID und Passwort in der Einstellungs-App des Smartphones erneut ein. Nach einer Passwortänderung müssen Sie sich auf allen Geräten neu anmelden.</td>
+      <td>Geben Sie in „gkill wear Einstellungen“ auf dem Smartphone Benutzer-ID und Passwort erneut ein und drücken Sie „Speichern &amp; Verbindung testen“. Auch wenn Sie das Passwort von gkill geändert haben, geben Sie es hier neu ein.</td>
     </tr>
     <tr>
-      <td>Der Eintrag erscheint nicht in der Liste</td>
-      <td>Von der Uhr geschriebene Einträge werden mit „gkill wear“ als erstellender App gespeichert. Filtert Ihre Suche nach erstellender App oder Ablage, prüfen Sie diese Bedingungen.</td>
+      <td>Verbindung fehlgeschlagen: Zertifikat nicht bestätigt</td>
+      <td>Schalten Sie „Selbstsigniertes Zertifikat zulassen“ ein, drücken Sie erneut „Speichern &amp; Verbindung testen“ und bestätigen Sie das angezeigte Zertifikat mit „Vertrauen und speichern“.</td>
+    </tr>
+    <tr>
+      <td>„✓ Aufgezeichnet“ erschien, aber der Eintrag ist nicht in der Liste</td>
+      <td>Laden Sie die Liste des angezeigten Bildschirms neu. Prüfen Sie auch, ob der Eintrag durch Bedingungen der Seitenleiste (Tag, Datensatztypen usw.) ausgeblendet ist.</td>
     </tr>
   </table>
 
-  <h2>Verwandte Dokumente</h2>
+  <h2>Verwandte Seiten</h2>
   <ul>
-    <li><a href="kftl.html">Notizblock-Bildschirm</a></li>
     <li><a href="kftl-template-struct.html">Vorlagenstruktur</a></li>
-    <li><a href="playing.html">Laufend-Bildschirm</a></li>
+    <li><a href="kftl.html">Bildschirm Notizblock</a></li>
+    <li><a href="playing.html">Bildschirm Laufend</a></li>
+    <li><a href="server-config.html">Servereinstellungen</a></li>
     <li><a href="troubleshooting.html">Wenn ein Fehler erscheint</a></li>
   </ul>

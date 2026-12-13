@@ -1,121 +1,147 @@
-<!-- title: Datensatzansicht - Hilfe -->
-  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Datens&auml;tze</span></nav>
-  <h1>Datensatzansicht</h1>
-  <p>Bildschirm zur Anzeige der Details eines einzelnen Datensatzes. Sie können die detaillierten Informationen verschiedener Datensatztypen einsehen.</p>
+<!-- title: Eintragsbildschirm - Hilfe -->
+  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Eintragsbildschirm</span></nav>
+  <h1>Eintragsbildschirm</h1>
+  <p>Ein Bildschirm, der genau einen Eintrag zeigt. Sie sehen auch die angehängten Tags, Texte und Benachrichtigungen und können sie direkt bearbeiten.</p>
+  <p>Dieser Bildschirm lässt sich nicht über das Menü öffnen. Er öffnet sich, wenn Sie auf eine der folgenden Meldungen drücken.</p>
+  <ul>
+    <li><strong>Meldung einer Benachrichtigung (Erinnerung)</strong> — Erscheint, wenn der Zeitpunkt einer an einen Eintrag angehängten Benachrichtigung erreicht ist. Wenn Sie darauf drücken, öffnet sich der Eintrag mit dieser Benachrichtigung.</li>
+    <li><strong>Meldung beim Speichern per Bookmarklet</strong> — Erscheint, wenn Sie die im Browser angezeigte Seite per Bookmarklet festhalten. Wenn Sie darauf drücken, öffnet sich das gespeicherte Lesezeichen.</li>
+  </ul>
 
-  <h2>Symbolleistenschaltflächen</h2>
+  <h2>So geht's</h2>
+
+  <h3>Den Eintrag einer Meldung prüfen</h3>
+  <p>Wenn Sie auf die Meldung drücken, erscheint der Eintrag auf diesem Bildschirm. Von oben nach unten folgen die angehängten Tags, die Zeiteinträge, die beim Anlegen des Eintrags liefen, Datum/Uhrzeit und Ablage, der Inhalt, Texte und Benachrichtigungen. Bei einer Aufgabe können Sie sie hier abhaken und erledigen.</p>
+
+  <h3>Einem Eintrag Tags, Texte oder Benachrichtigungen hinzufügen</h3>
+  <ol>
+    <li>Klicken Sie mit der rechten Maustaste auf Datum/Uhrzeit oder den Inhalt des Eintrags (auf dem Smartphone lange drücken).</li>
+    <li>Wählen Sie im Menü z. B. „Tag hinzufügen“, „Text hinzufügen“ oder „Benachrichtigung hinzufügen“.</li>
+    <li>Geben Sie den Inhalt ein und speichern Sie; er erscheint sofort auf diesem Bildschirm.</li>
+  </ol>
+  <p>Die übrigen Menüpunkte (Repost, Als Aufgabe anlegen, Inhalt kopieren usw.) stehen unter <a href="records.html#menu">Aktionen für Einträge</a>.</p>
+
+  <h3>Angehängte Tags, Texte oder Benachrichtigungen korrigieren oder löschen</h3>
+  <p>Im Menü des Eintrags gibt es nur „Hinzufügen“. Zum Korrigieren oder Löschen klicken Sie mit der rechten Maustaste (lange drücken) auf das angehängte Tag, den Text oder die Benachrichtigung selbst. Es erscheinen Punkte wie „Tag bearbeiten“, „Tag löschen“ oder „Benachrichtigung bearbeiten“. Um z. B. den nächsten Erinnerungszeitpunkt zu ändern, klicken Sie mit der rechten Maustaste auf die Benachrichtigung und wählen „Benachrichtigung bearbeiten“. Die Liste der Punkte steht unter <a href="records.html#attached">Aktionen für Angehängtes</a>.</p>
+
+  <h3>Den Eintrag selbst korrigieren oder löschen</h3>
+  <p>Klicken Sie mit der rechten Maustaste (lange drücken) auf den Eintrag und wählen Sie „Bearbeiten“ oder „Löschen“. Unter „Verlauf“ sehen Sie, wie dieser Eintrag bisher geändert wurde. Bei Git-Commits und über Plugins übernommenen Einträgen erscheinen „Bearbeiten“, „Verlauf“ und „Löschen“ nicht.</p>
+
+  <h3>Einen laufenden Zeiteintrag beenden</h3>
+  <p>Wird ein Zeiteintrag ohne Enddatum/-zeit angezeigt, erscheinen „Laufend“ und „Ende“. Wenn Sie „Ende“ drücken, öffnet sich der Bildschirm „Zeiteintrag beenden“; prüfen Sie Enddatum/-zeit und drücken Sie „Ende“ (<a href="records.html#timeis">Zeiteinträge starten und beenden</a>).</p>
+
+  <h3>Zu einem anderen Bildschirm wechseln</h3>
+  <p>Wenn Sie oben auf den Titel „Datensätze“ drücken, öffnet sich das Menü zum Wechseln des Bildschirms (Lebenslog-Ansicht, Aufgaben, Notizblock, Laufend, Zeiteintrag-Notizblock, Dashboard, Port, Saihate).</p>
+
+  <h2>Aufbau des Bildschirms</h2>
   <table>
     <tr>
-      <th>Schaltfläche</th>
-      <th>Beschreibung</th>
+      <th>Name</th>
+      <th>Wirkung / Anzeige</th>
     </tr>
     <tr>
-      <td><span class="icon">&#9881;</span> Einstellungen</td>
-      <td>Öffnet den Einstellungsbildschirm der Anwendung.</td>
+      <td>Datensätze (Titel)</td>
+      <td>Öffnet das Menü zum Wechseln zu anderen Bildschirmen.</td>
     </tr>
-    <tr><td>&#10068; Hilfe</td><td>Zeigt die Hilfe für den aktuellen Bildschirm an.</td></tr>
+    <tr>
+      <td>? (Hilfe anzeigen)</td>
+      <td>Öffnet diese Seite.</td>
+    </tr>
+    <tr>
+      <td>Einstellungen</td>
+      <td>Öffnet den Einstellungsbildschirm (<a href="application-config.html">Einstellungsbildschirm</a>).</td>
+    </tr>
+    <tr>
+      <td>Tags</td>
+      <td>Die an den Eintrag angehängten Tags. Mit Rechtsklick (langes Drücken) können Sie sie korrigieren oder löschen.</td>
+    </tr>
+    <tr>
+      <td>Laufende Zeiteinträge</td>
+      <td>Die Titel der Zeiteinträge, die beim Anlegen des Eintrags liefen (erscheint nur, wenn es welche gibt).</td>
+    </tr>
+    <tr>
+      <td>Datum/Uhrzeit, Ablage</td>
+      <td>Links Datum und Uhrzeit des Eintrags, rechts der Name des Ortes, an dem der Eintrag liegt. Mit Rechtsklick (langes Drücken) hier öffnet sich das Menü des Eintrags.</td>
+    </tr>
+    <tr>
+      <td>Inhalt</td>
+      <td>Der Inhalt des Eintrags. Wie er je nach Art aussieht, zeigt die Tabelle unten.</td>
+    </tr>
+    <tr>
+      <td>Texte, Benachrichtigungen</td>
+      <td>Unter dem Inhalt stehen die an den Eintrag angehängten erläuternden Texte und Benachrichtigungen. Mit Rechtsklick (langes Drücken) können Sie sie korrigieren oder löschen.</td>
+    </tr>
   </table>
 
-  <h2>Angezeigte Datensatztypen</h2>
+  <h3>Darstellung je nach Art des Eintrags</h3>
   <table>
     <tr>
-      <th>Datensatztyp</th>
-      <th>Beschreibung</th>
+      <th>Art des Eintrags</th>
+      <th>Was angezeigt wird</th>
     </tr>
     <tr>
       <td>Notiz</td>
-      <td>Zeigt den Inhalt von Textnotizen an.</td>
+      <td>Der Text der Notiz.</td>
     </tr>
     <tr>
       <td>Lesezeichen</td>
-      <td>Zeigt gespeicherte URLs und Titel an.</td>
+      <td>Titel und URL der gespeicherten Seite.</td>
     </tr>
     <tr>
-      <td>Aufgaben</td>
-      <td>Zeigt den Status, die Frist und die Board-Informationen der Aufgabe an.</td>
+      <td>Aufgabe</td>
+      <td>Häkchen, Titel, Boardname und, falls festgelegt, „Startdatum/-zeit“, „Enddatum/-zeit“ und „Fälligkeitsdatum/-zeit“.</td>
     </tr>
     <tr>
       <td>Stimmung</td>
-      <td>Zeigt die Stimmung von 0 bis 10 an.</td>
+      <td>Sterne (bis zu fünf, auch halbe Sterne).</td>
     </tr>
     <tr>
-      <td>Ausgaben</td>
-      <td>Zeigt den Betrag und den Ausgabeinhalt an.</td>
+      <td>Ausgabe</td>
+      <td>Titel, Geschäftsname und Betrag. Ausgegebenes Geld ist mit „↓“ und eingenommenes Geld mit „↑“ gekennzeichnet.</td>
     </tr>
     <tr>
-      <td>Zeitprotokoll</td>
-      <td>Zeigt die Start-/Endzeit und die verstrichene Zeit an.</td>
+      <td>Zeiteintrag</td>
+      <td>Titel, Dauer, „Startdatum/-zeit“ und „Enddatum/-zeit“. Läuft er noch, erscheinen „Laufend“ und „Ende“.</td>
+    </tr>
+    <tr>
+      <td>Numerischer Datensatz</td>
+      <td>Titel und Zahl.</td>
     </tr>
     <tr>
       <td>Datei</td>
-      <td>Zeigt eine Vorschau der hochgeladenen Datei an. Textdateien (.txt) zeigen ihren Inhalt direkt in der Ansicht an. Markdown-Dateien (.md / .markdown) werden formatiert dargestellt (Überschriften, Tabellen, Codeblöcke, Bilder), und auch Diagramme in Mermaid-Schreibweise werden als Grafik dargestellt. Wenn ein Link im Inhalt ein relativer Pfad zu einer Datei in derselben Ablage ist, öffnet ein Doppelklick den Dialog dieses Eintrags.</td>
-    </tr>
-    <tr>
-      <td>Numerische Datensätze</td>
-      <td>Zeigt Titel und numerische Daten an.</td>
+      <td>Bilder und Videos sehen Sie direkt an Ort und Stelle. Textdateien (.txt) werden mit ihrem Inhalt unverändert angezeigt. Markdown-Dateien (.md / .markdown) werden mit formatierten Überschriften, Tabellen, Code, Bildern usw. angezeigt, und Diagramme (in Mermaid-Schreibweise) werden als Diagramme gezeichnet. Verweist ein Link im Text auf eine Datei in derselben Ablage, öffnen Sie diesen Eintrag per Doppelklick.</td>
     </tr>
     <tr>
       <td>Repost</td>
-      <td>Zeigt Einträge an, die zu einem anderen Datum/Uhrzeit erneut gepostet wurden.</td>
+      <td>Der Inhalt des ursprünglichen Eintrags, der erneut in die Liste gestellt wurde.</td>
     </tr>
     <tr>
       <td>Repost-Aufgabe</td>
-      <td>Ein vorhandener Eintrag, der als Aufgabe genutzt werden kann. Der Inhalt des ursprünglichen Eintrags wird unverändert angezeigt, mit Fälligkeit und Erledigt-Haken.</td>
+      <td>Ein Eintrag, der mit „Als Aufgabe anlegen“ als Aufgabe behandelt wird. Der Inhalt des ursprünglichen Eintrags erhält ein Häkchen und Datum/Uhrzeit.</td>
     </tr>
     <tr>
-      <td>Plugin-Eintrag</td>
-      <td>Ein Eintrag, den ein Plugin aus einem anderen Dienst als gkill importiert hat. Siehe <a href="plugin.html">Plugins</a> für Details.</td>
+      <td>Git-Commit</td>
+      <td>Die Zahl der hinzugefügten (＋) und entfernten (－) Zeilen sowie die Commit-Nachricht.</td>
     </tr>
     <tr>
-      <td>GPS-Log</td>
-      <td>Zeigt GPS-Standortlogdaten an.</td>
-    </tr>
-    <tr>
-      <td>Git-Commit-Protokoll</td>
-      <td>Zeigt die Commit-Informationen des Git-Repositories an.</td>
-    </tr>
-    <tr>
-      <td>Benachrichtigung</td>
-      <td>Ein Eintrag, der Sie zum angegebenen Datum und zur angegebenen Uhrzeit als Erinnerung benachrichtigt.</td>
+      <td>Plugin-Einträge</td>
+      <td>Einträge aus Diensten außerhalb von gkill, die ein Plugin übernommen hat (<a href="plugin.html">Plugins</a>).</td>
     </tr>
   </table>
 
-  <h2>Gemeinsam angezeigte Informationen</h2>
-  <p>Für alle Datensatztypen werden folgende Informationen angezeigt:</p>
+  <h2>Wenn etwas nicht klappt</h2>
+  <h3>Die Meldungen der Benachrichtigungen erscheinen nicht</h3>
   <ul>
-    <li><strong>Tags:</strong> Liste der dem Datensatz zugewiesenen Tags</li>
-    <li><strong>Zugehörige Zeit:</strong> Datums- und Zeitinformationen zum Datensatz</li>
-    <li><strong>Ablagename:</strong> Name der Ablage, in der die Daten gespeichert sind</li>
+    <li>Prüfen Sie, ob Sie im Browser bzw. auf dem Smartphone Benachrichtigungen von gkill erlaubt haben.</li>
+    <li>Die Anmeldung zum Empfang von Meldungen erfolgt, wenn Sie einen der Bildschirme Lebenslog-Ansicht, Aufgaben, Notizblock, Zeiteintrag-Notizblock oder Laufend öffnen. Wenn Sie nur Eintragsansicht, Port, Dashboard oder Saihate verwenden, öffnen Sie einmal z. B. die Lebenslog-Ansicht und erlauben Sie Benachrichtigungen.</li>
+    <li>Den Zeitpunkt einer Benachrichtigung prüfen Sie, indem Sie mit der rechten Maustaste (lange drücken) auf die an den Eintrag angehängte Benachrichtigung klicken und „Benachrichtigung bearbeiten“ wählen.</li>
   </ul>
 
-  <h2>Kontextmenü</h2>
-  <p>Klicken Sie mit der rechten Maustaste (oder tippen und halten Sie auf dem Mobilgerät) auf einen Eintrag, um das Kontextmenü zu öffnen. Die angezeigten Einträge unterscheiden sich je nach Eintragstyp leicht.</p>
+  <h2>Verwandte Seiten</h2>
   <ul>
-    <li><strong>Tag aus Verlauf hinzufügen:</strong> Wählen Sie aus zuletzt verwendeten Tags und hängen Sie eines sofort an.</li>
-    <li><strong>Tag hinzufügen / Tag bearbeiten:</strong> Fügt Tags hinzu oder bearbeitet sie.</li>
-    <li><strong>Text hinzufügen / Text bearbeiten:</strong> Fügt einen ergänzenden Text hinzu oder bearbeitet ihn.</li>
-    <li><strong>Repost:</strong> Zeigt diesen Eintrag erneut zur aktuellen Uhrzeit in der Liste an.</li>
-    <li><strong>Als Aufgabe anlegen:</strong> Macht diesen Eintrag zur Aufgabe, ohne seinen Inhalt umzuschreiben.</li>
-    <li><strong>Benachrichtigung hinzufügen / bearbeiten:</strong> Fügt eine Erinnerung hinzu oder bearbeitet sie.</li>
-    <li><strong>Bearbeiten:</strong> Bearbeitet den Inhalt des Eintrags.</li>
-    <li><strong>Verlauf:</strong> Zeigt den Änderungsverlauf von Tags, Texten und Benachrichtigungen.</li>
-    <li><strong>Inhalt kopieren:</strong> Kopiert den Text des Eintrags in die Zwischenablage.</li>
-    <li><strong>ID kopieren:</strong> Kopiert die ID des Eintrags in die Zwischenablage.</li>
-    <li><strong>ZIP-Inhalt durchsuchen:</strong> Nur bei Einträgen von ZIP-Dateien sichtbar; öffnet den Inhalt am Bildschirm.</li>
-    <li><strong>Ordner öffnen / Datei öffnen:</strong> Nur sichtbar, wenn gkill auf demselben Gerät läuft; öffnet die Datei mit der Standard-App des Systems.</li>
-    <li><strong>Löschen:</strong> Löscht den Eintrag. Dabei werden auch die daran angehängten Tags, Texte und Benachrichtigungen sowie die Reposts und Repost-Aufgaben, die auf ihn verweisen, mitgelöscht. Schlägt das Löschen mittendrin fehl, wird nichts gelöscht.</li>
-  </ul>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Sie können Tags direkt aus dem Detailbildschirm des Datensatzes hinzufügen oder bearbeiten.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Von einem Plugin importierte Einträge sind schreibgeschützt. „Bearbeiten" und „Löschen" werden nicht angezeigt, aber Sie können Tags und Texte hinzufügen oder „Als Aufgabe anlegen" verwenden.
-  </div>
-  <h2>Verwandte Dokumente</h2>
-  <ul>
-    <li><a href="rykv.html">Lebensprotokoll-Ansicht</a></li>
-    <li><a href="mi.html">Aufgaben</a></li>
+    <li><a href="records.html">Einträge anlegen</a> — Das Menü per Rechtsklick (langes Drücken) auf Einträge, Aktionen für Angehängtes</li>
+    <li><a href="rykv.html">Bildschirm Lebenslog-Ansicht</a></li>
+    <li><a href="mi.html">Bildschirm Aufgaben</a></li>
+    <li><a href="application-config.html">Einstellungsbildschirm</a> — Bookmarklet</li>
     <li><a href="plugin.html">Plugins</a></li>
   </ul>

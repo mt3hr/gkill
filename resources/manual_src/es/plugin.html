@@ -1,10 +1,11 @@
 <!-- title: Complementos - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Complementos</span></nav>
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Complementos</span></nav>
   <h1>Complementos</h1>
-  <p>Si instala un complemento, los registros que quedaron en servicios distintos de gkill aparecerán en la misma lista que sus registros de gkill. Sirve para poder repasar en un solo sitio «qué estuve haciendo aquel día».</p>
+  <p>Con los complementos instalados, los registros guardados en otros servicios distintos de gkill también se pueden ver en la misma lista que los registros de gkill. Es una función para poder repasar en un solo lugar «qué estaba haciendo aquel día».</p>
+  <p>Los complementos se instalan para cada usuario (cuenta). Después de instalarlos, si fija dónde están los datos que quiere importar (el origen de la importación), aparecen en las listas de la «Vista del registro de vida» y otras. La lista y la configuración de los complementos están en la pantalla «Configuración del complemento», que se abre con la cuenta de administrador (vea «Fijar el origen de la importación» más abajo).</p>
 
   <h2>Complementos disponibles</h2>
-  <p>De serie se incluyen estos once.</p>
+  <p>De serie se incluyen estos 11.</p>
   <table>
     <tr>
       <th>Complemento</th>
@@ -12,144 +13,168 @@
     </tr>
     <tr>
       <td>Antigravity</td>
-      <td>Registros de chat de Antigravity</td>
+      <td>Los registros de chat de Antigravity</td>
     </tr>
     <tr>
       <td>ChatGPT</td>
-      <td>Historial de conversaciones exportado desde ChatGPT</td>
+      <td>El historial de conversaciones exportado de ChatGPT</td>
     </tr>
     <tr>
       <td>Claude.ai</td>
-      <td>Historial de conversaciones exportado desde Claude.ai</td>
+      <td>El historial de conversaciones exportado de Claude.ai</td>
     </tr>
     <tr>
       <td>ClaudeCode</td>
-      <td>Registros de chat de Claude Code</td>
+      <td>Los registros de chat de Claude Code</td>
     </tr>
     <tr>
       <td>Codex</td>
-      <td>Registros de trabajo de la CLI de Codex</td>
+      <td>Los registros de trabajo de Codex CLI</td>
     </tr>
     <tr>
       <td>Fitbit</td>
-      <td>Datos de salud de Google Takeout (pasos, frecuencia cardíaca, calorías quemadas, etc., resumidos en un número por día)</td>
+      <td>Los datos de salud de Google Takeout (pasos, frecuencia cardiaca, calorías quemadas, etc.; se resumen en valores por día)</td>
     </tr>
     <tr>
       <td>Gemini</td>
-      <td>Conversaciones con Gemini guardadas en &quot;Mi actividad&quot; de Google Takeout. Cada intercambio se convierte en dos registros: tu pregunta y la respuesta de Gemini. Al exportar, elige &quot;Mi actividad&quot;, limítala a &quot;Aplicaciones de Gemini&quot; y cambia el formato a JSON (el elemento &quot;Gemini&quot; de nivel superior no contiene conversaciones)</td>
+      <td>Las conversaciones con Gemini guardadas en «Mi Actividad» de Google Takeout. Cada intercambio se convierte en 2 registros: su pregunta y la respuesta de Gemini. Al exportar, elija «Mi Actividad», limítelo solo a «Aplicaciones de Gemini» y cambie el formato a JSON (el «Gemini» de más arriba no contiene las conversaciones)</td>
     </tr>
     <tr>
       <td>GoogleLocation</td>
-      <td>Historial de ubicaciones de Google Takeout (se muestra en el mapa; no crea registros)</td>
+      <td>El historial de ubicaciones de Google Takeout (se puede mostrar en el mapa; no crea registros)</td>
     </tr>
     <tr>
       <td>HealthConnect</td>
-      <td>Datos exportados desde Health Connect de Android. Los pasos, la distancia, las calorías quemadas, la frecuencia cardíaca, el tiempo de sueño, etc., se convierten en un número por día; el peso, la grasa corporal y la presión arterial, en un número por cada medición; el sueño y el ejercicio, en registros de tiempo. Los nombres de los registros terminan en «(ヘルスコネクト)», así que no se mezclan con los de Fitbit</td>
+      <td>Los datos exportados de Health Connect de Android. Los pasos, la distancia, las calorías quemadas, la frecuencia cardiaca, el tiempo de sueño, etc. se convierten en valores por día; el peso, el porcentaje de grasa corporal y la presión arterial, en un valor por cada medición; el sueño y el ejercicio, en entradas de tiempo. Los nombres de los registros terminan en «(Health Connect)», así que no se mezclan con los registros de Fitbit</td>
     </tr>
     <tr>
       <td>ArchivedGit</td>
-      <td>Historial de commits de repositorios Git archivados como zip. El zip se lee sin descomprimirlo y los registros tienen la misma forma que los de un repositorio Git en uso (el nombre del repositorio es el del repositorio Git que hay dentro del zip)</td>
+      <td>El historial de commits de repositorios Git guardados comprimidos en zip. Lee el zip sin descomprimirlo y crea registros con la misma forma que un repositorio Git en uso (el nombre del repositorio es el nombre del repositorio que contiene)</td>
     </tr>
     <tr>
       <td>VRChat</td>
-      <td>Registros de VRChat. Se convierten en los mundos en los que estuviste y durante cuánto tiempo (registros de tiempo y marcadores), las personas que estaban en la misma sala y durante cuánto tiempo (registros de tiempo), las URL de los vídeos reproducidos (marcadores) y tus cambios de avatar (notas). VRChat borra los registros antiguos a los pocos días, así que cópialos a otro lugar antes de que desaparezcan y añade también ese lugar a los orígenes</td>
+      <td>Los logs de VRChat. Se convierten en los mundos donde estuvo y el tiempo (entradas de tiempo y marcadores), las personas que estuvieron en la misma sala y el tiempo (entradas de tiempo), las URL de los vídeos reproducidos (marcadores) y los cambios de su avatar (notas). VRChat borra los logs antiguos en pocos días, así que cópielos a otro lugar antes de que se borren y escriba también ese lugar en el origen de la importación</td>
     </tr>
   </table>
   <div class="tip">
-    <strong>Consejo:</strong> Estos nombres también se usan al filtrar por «repositorio» en la barra lateral de la lista de registros. Si solo quiere ver los registros de los complementos, filtre por estos nombres.
+    <strong>Consejo:</strong> los nombres que se muestran aquí también se usan al filtrar por «Repositorio» en la barra lateral de las listas de registros. Para ver solo los registros de un complemento, filtre por ese nombre.
   </div>
 
   <h2>Cómo instalarlos</h2>
-  <p>Instalar un complemento consiste en colocar archivos. Siga los pasos en orden.</p>
+  <p>Hay 3 formas de instalarlos. Se instalen como se instalen, después pase a «Fijar el origen de la importación».</p>
+
+  <h3>Instalar con el instalador (Windows)</h3>
   <ol>
-    <li>Coloque el ejecutable del complemento y <code>manifest.json</code> en la carpeta <code>plugins</code> que hay dentro de la carpeta de inicio de gkill. El sitio exacto es dentro de una carpeta con su ID de usuario y, dentro de esta, otra con el nombre del complemento, ambas creadas bajo <code>plugins</code> (las carpetas sin <code>manifest.json</code> no se cargan; los complementos incluidos pueden generarlo con <code>ejecutable --gkill-print-manifest &gt; manifest.json</code>).</li>
-    <li>Inicie gkill. La primera vez que se carga el complemento, se crea automáticamente el archivo de configuración <code>config.json</code> en esa misma carpeta.</li>
-    <li>Abra <code>config.json</code> con un editor de texto y escriba en <code>source_dirs</code> la carpeta donde están los datos que quiere importar.</li>
-    <li>Al buscar en la <a href="rykv.html">Vista de registro de vida</a>, aparecerán en la lista igual que cualquier otro registro.</li>
+    <li>En el instalador, elija «Personalizada (elegir la cuenta y los complementos)». Con la «Instalación rápida» no se instalan complementos.</li>
+    <li>En la pantalla para elegir qué instalar, marque los complementos que va a usar debajo de «Complementos (muestran en gkill los registros de otras aplicaciones; se configuran en gkill)».</li>
+    <li>Cuando termine la instalación, pase a «Fijar el origen de la importación» más abajo.</li>
   </ol>
+  <p>Para añadirlos o quitarlos más tarde, vuelva a ejecutar el instalador, elija «Añadir o quitar complementos» y cambie las marcas. Los complementos desmarcados se quitan junto con su configuración (<code>config.json</code>). Si hay 2 o más usuarios normales, «Añadir o quitar complementos» no se puede usar (no se puede decidir a qué usuario se instalan), así que use los comandos siguientes.</p>
+
+  <h3>Instalar con comandos</h3>
+  <p>Detenga gkill si está funcionando y ejecute lo siguiente (en Windows, los complementos no se pueden cambiar mientras está funcionando). Los nombres de los complementos se pueden consultar con <code>list</code>.</p>
+  <pre>gkill_server plugin list 〈ID de usuario〉
+gkill_server plugin install 〈ID de usuario〉 gkill_plugin_chatgpt
+gkill_server plugin uninstall 〈ID de usuario〉 gkill_plugin_chatgpt</pre>
+  <p><code>install</code> copia el complemento desde la carpeta <code>plugins</code> que está en la misma carpeta que gkill_server (donde los deja el instalador). Si está en otro lugar, añada <code>--from 〈carpeta〉</code>. Si lo usa con un complemento ya instalado, solo sustituye el ejecutable y conserva la configuración. <code>uninstall</code> lo quita junto con su configuración. Al terminar, inicie gkill.</p>
+
+  <h3>Colocarlos a mano</h3>
+  <ol>
+    <li>Coloque el ejecutable del complemento y <code>manifest.json</code> en la carpeta <code>plugins</code> dentro de la carpeta de inicio de gkill (normalmente <code>$HOME/gkill</code>). El lugar es dentro de carpetas creadas bajo <code>plugins</code> con el «ID de usuario» y el «nombre del complemento», en ese orden (las carpetas sin <code>manifest.json</code> no se cargan. En los complementos incluidos, se puede crear con <code>〈ejecutable〉 --gkill-print-manifest &gt; manifest.json</code>).</li>
+    <li>Inicie gkill (si ya está funcionando, pulse «Recargar» en la pantalla de configuración). La primera vez que se carga el complemento, se crea automáticamente el archivo de configuración <code>config.json</code> en la misma carpeta.</li>
+  </ol>
+
+  <h3>Fijar el origen de la importación</h3>
+  <ol>
+    <li>Inicie sesión con la cuenta de administrador (<code>admin</code>) y abra Configuración → Configuración del servidor → «Gestión de cuentas».</li>
+    <li>Pulse «Configuración del complemento» en la fila del usuario. Aparecen los complementos de ese usuario con su «Nombre», «Versión» y «Estado».</li>
+    <li>Pulse «Configuración» en la fila del complemento. En el campo del origen de la importación (según el complemento, «Origen de la importación», «Orígenes» o «Ubicación de …»), escriba, una por línea, las carpetas donde puso los datos que quiere importar, y pulse «Guardar».</li>
+    <li>Si busca en la <a href="rykv.html">pantalla Vista del registro de vida</a>, aparecen en la lista igual que los demás registros. La importación avanza en segundo plano, así que justo después de fijarlo puede haber 0 resultados.</li>
+  </ol>
+  <p>Indicar el origen de la importación decide qué carpetas puede leer gkill, por eso solo el administrador puede abrir esta pantalla. También puede abrir con un editor de texto el <code>config.json</code> de la carpeta del complemento y escribirlo en <code>source_dirs</code>.</p>
   <div class="tip">
-    <strong>Consejo:</strong> Si ya existe un <code>config.json</code>, gkill nunca lo sobrescribe. Puede cambiar la configuración sin miedo a perderla.
+    <strong>Consejo:</strong> si ya existe un <code>config.json</code>, gkill nunca lo sobrescribe. Puede modificar la configuración con tranquilidad: no se pierde.
   </div>
 
-  <h3>Cómo escribir la carpeta de origen</h3>
-  <p>En <code>source_dirs</code> puede escribir tanto la ruta de una carpeta como la de un archivo. Las reglas son estas.</p>
+  <h3>Cómo escribir las carpetas de origen</h3>
+  <p>En el origen de la importación (el campo del origen en la pantalla de configuración, o <code>source_dirs</code> de <code>config.json</code>) se pueden escribir rutas de carpetas o de archivos. Las reglas son estas:</p>
   <table>
     <tr>
       <th>Forma de escribirlo</th>
       <th>Significado</th>
     </tr>
     <tr>
-      <td>Una ruta que empieza por <code>~</code></td>
-      <td>Indica una ubicación relativa a su propia carpeta personal</td>
+      <td>Rutas que empiezan por <code>~</code></td>
+      <td>Indican una posición a partir de su carpeta personal</td>
     </tr>
     <tr>
       <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
-      <td>Trata una parte del nombre de carpeta o de archivo como «cualquier cosa»</td>
+      <td>Tratan parte del nombre de la carpeta o del archivo como «cualquier cosa»</td>
     </tr>
     <tr>
       <td>Si indica una carpeta</td>
-      <td>Busca hacia abajo por las subcarpetas hasta encontrar los archivos de destino</td>
+      <td>Busca dentro, también en los niveles inferiores, y encuentra los archivos que corresponden</td>
     </tr>
     <tr>
-      <td>Si indica un archivo directamente</td>
-      <td>Lee ese archivo (para los datos que llegan como ZIP, indique el archivo ZIP)</td>
+      <td>Si indica directamente un archivo</td>
+      <td>Lee ese archivo (con los datos que llegan en ZIP, indique el archivo ZIP)</td>
     </tr>
     <tr>
       <td>Si lo deja vacío</td>
-      <td>ChatGPT y Claude.ai miran la carpeta del complemento; ClaudeCode, Codex, Antigravity y VRChat miran donde cada herramienta guarda sus registros por omisión; Fitbit, GoogleLocation, Gemini y HealthConnect miran la carpeta estándar bajo su carpeta personal (ArchivedGit no lee nada si se deja vacío)</td>
+      <td>ChatGPT y Claude.ai miran la carpeta del complemento; ClaudeCode, Codex, Antigravity y VRChat, el lugar estándar donde cada herramienta guarda sus logs; Fitbit, GoogleLocation, Gemini y HealthConnect, la carpeta estándar dentro de la carpeta personal (ArchivedGit no lee nada si se deja vacío)</td>
     </tr>
   </table>
   <h3>Al importar datos de ChatGPT o Claude.ai</h3>
-  <p>Para el historial de conversaciones de ChatGPT y Claude.ai, <strong>deje el archivo ZIP descargado de cada servicio tal cual y colóquelo en una carpeta</strong>. Los archivos JSON que usted mismo haya extraído no se leen.</p>
-  <p>En <code>source_dirs</code>, escriba la carpeta que contiene el archivo ZIP. También puede escribir la ruta del propio archivo ZIP. Si añade un ZIP recién descargado a la misma carpeta, de cada conversación solo se usa la copia más reciente, y las conversaciones que solo existen en el ZIP antiguo se conservan.</p>
+  <p>El historial de conversaciones de ChatGPT y Claude.ai: coloque en la carpeta <strong>el archivo ZIP descargado de cada servicio tal cual, sin descomprimirlo</strong>. Los archivos JSON extraídos al descomprimirlo no se leen.</p>
+  <p>En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. También puede escribir el propio archivo ZIP. Si añade a la misma carpeta un ZIP descargado más tarde, de las conversaciones repetidas solo se usa la más nueva, y las conversaciones que solo están en el ZIP antiguo se conservan.</p>
   <h3>Al importar datos de Google Takeout</h3>
-  <p>Para los tres —datos de salud (Fitbit), historial de ubicaciones (GoogleLocation) y conversaciones de Gemini—, <strong>deje el archivo ZIP descargado de Google Takeout tal cual y colóquelo en una carpeta</strong>. Las carpetas que usted mismo haya descomprimido no se leen.</p>
-  <p>En <code>source_dirs</code>, escriba la carpeta que contiene el archivo ZIP. También puede escribir la ruta del propio archivo ZIP.</p>
+  <p>Los datos de salud (Fitbit), el historial de ubicaciones (GoogleLocation) y las conversaciones de Gemini: coloque en la carpeta <strong>el archivo ZIP descargado de Google Takeout tal cual, sin descomprimirlo</strong>. Las carpetas descomprimidas no se leen.</p>
+  <p>En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. También puede escribir el propio archivo ZIP.</p>
   <table>
     <tr>
-      <th>Cómo coloca los archivos</th>
+      <th>Cómo colocarlos</th>
       <th>Qué ocurre</th>
     </tr>
     <tr>
-      <td>Varios archivos ZIP divididos juntos en una carpeta</td>
-      <td>Se leen juntos como una sola descarga</td>
+      <td>Poner juntos en una carpeta los archivos ZIP divididos</td>
+      <td>Se leen juntos como una sola exportación</td>
     </tr>
     <tr>
-      <td>Una descarga más reciente en otra carpeta</td>
-      <td>Donde las fechas se solapan, solo se usa la más reciente. Los periodos que solo existen en la antigua se conservan</td>
+      <td>Poner lo descargado más tarde en otra carpeta</td>
+      <td>Donde las fechas se solapan, solo se usa lo más nuevo. Los periodos que solo están en lo antiguo se conservan</td>
     </tr>
   </table>
   <div class="tip">
-    <strong>Consejo:</strong> No hace falta borrar las descargas antiguas. Aunque las fechas se solapen, valores como el número de pasos nunca se cuentan dos veces.
+    <strong>Consejo:</strong> no hace falta borrar las descargas antiguas. Aunque las fechas se solapen, los pasos y demás valores no se cuentan dos veces.
   </div>
   <div class="tip">
-    <strong>Cómo se cuentan los pasos:</strong> Cuando un día tiene pasos tanto del reloj como del teléfono, solo se usan los valores del reloj. Los del teléfono se usan únicamente en los días sin registros del reloj. Qué fuentes cuentan como respaldo para los días sin reloj se puede cambiar en la pantalla de configuración del complemento, en «Fuentes de datos usadas solo en días sin registros del reloj» (déjelo vacío para sumar todo).
+    <strong>Cómo se cuentan los pasos:</strong> si el mismo día hay pasos del reloj y del teléfono, solo se usa el valor del reloj. Solo los días sin registros del reloj se usa el valor del teléfono. Qué origen de registros se usa como «complemento para los días sin reloj» se puede cambiar en «Fuentes de datos que solo se usan los días sin filas del reloj» de la pantalla de configuración del complemento (si lo deja vacío, se suma todo).
   </div>
   <h3>Al importar datos de Health Connect</h3>
-  <p>Coloque en una carpeta el archivo ZIP creado con «Exportar datos» en los ajustes de Health Connect de Android, <strong>tal cual, sin descomprimirlo</strong>. En <code>source_dirs</code>, escriba la carpeta que contiene el archivo ZIP. Puede cambiar el nombre del archivo ZIP.</p>
-  <p>Cada exportación contiene todos sus datos. Puede colocar las exportaciones nuevas en carpetas separadas: para cada día solo se usa el valor de la exportación más reciente, así que conservar los ZIP antiguos no cuenta nada dos veces.</p>
+  <p>Coloque en la carpeta <strong>el archivo ZIP creado con «Exportar datos» de la configuración de Health Connect de Android tal cual, sin descomprimirlo</strong>. En <code>source_dirs</code>, escriba la carpeta donde puso ese archivo ZIP. Puede cambiar el nombre del archivo ZIP.</p>
+  <p>El ZIP exportado contiene siempre todos los datos. Puede poner los ZIP exportados más tarde en otras carpetas, unos junto a otros. Para cada día solo se usan los valores de la exportación más reciente, así que, aunque conserve los ZIP antiguos, no se cuentan dos veces.</p>
   <div class="tip">
-    <strong>Cómo se cuentan los pasos (Health Connect):</strong> Varias aplicaciones —el podómetro del teléfono, Fitbit, Google Fit, etc.— pueden escribir pasos para el mismo intervalo. Igual que el propio Health Connect, para cada intervalo solo se usa el valor de la aplicación con mayor «prioridad de datos», y las aplicaciones que no están en esa lista no se cuentan. Si cambia la prioridad, vuelva a exportar. Algunos días, las calorías totales quemadas pueden ser menores que las que muestra la aplicación de Health Connect, porque solo se suman los registros de la exportación.
+    <strong>Cómo se cuentan los pasos (Health Connect):</strong> a veces varias aplicaciones, como el podómetro del teléfono, Fitbit o Google Fit, escriben los pasos de la misma hora. Igual que el propio Health Connect, para cada hora solo se usa el valor de la aplicación con la mayor «Prioridad de los datos», y no se cuentan los valores de las aplicaciones que no están en la prioridad. Si cambia la prioridad, vuelva a exportar. Las calorías totales quemadas solo suman los registros incluidos en la exportación, así que algunos días son menores que lo que muestra la aplicación Health Connect.
   </div>
   <div class="tip">
-    <strong>Consejo:</strong> Las claves de <code>config.json</code> que empiezan por <code>_</code> (guion bajo) solo están ahí para explicar el formato. Puede borrarlas.
+    <strong>Consejo:</strong> los elementos de <code>config.json</code> que empiezan por <code>_</code> (guion bajo) solo están ahí para explicar cómo se escribe. Puede borrarlos.
   </div>
   <div class="tip">
-    <strong>Idioma de visualización:</strong> la pantalla de configuración, el detalle y los nombres de los registros (títulos, etc.) de un complemento se muestran en el idioma de <code>language</code> en <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Si no está escrito, se usa el idioma del ordenador. También puede cambiarlo en «Idioma de visualización» de la pantalla de configuración del complemento. Al instalarlo con el instalador, se escribe el idioma del instalador (si ya hay un valor, no se cambia). Al cambiar el idioma también cambian los nombres de los registros; si un gráfico de evolución u otro elemento los indica por nombre, vuelva a ajustarlo.
+    <strong>Idioma de visualización:</strong> la pantalla de configuración del complemento, el texto y los nombres de los registros (títulos, etc.) se muestran en el idioma de <code>language</code> de <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). Si no está escrito, se usa el idioma del ordenador. También se puede cambiar en «Idioma de visualización» de la pantalla de configuración del complemento. Si lo instaló con el instalador, se escribe el idioma del instalador (si ya estaba escrito, no se cambia). Al cambiar de idioma también cambian los nombres de los registros, así que, si indica nombres en gráficos de tendencia u otros sitios, vuelva a ajustarlos.
   </div>
   <div class="tip">
     <strong>Guardar los registros de origen:</strong> los complementos de Claude Code, Codex, Antigravity y VRChat pueden copiar sus registros de origen en <code>source_archive</code>, dentro de la carpeta del complemento, y guardarlos allí. Aunque la aplicación original borre los registros antiguos, los datos se conservan a partir de las copias. Se activa o desactiva con la casilla «Guardar también los registros de origen en la carpeta de este complemento» de la pantalla de configuración del complemento (<code>archive_sources</code> en <code>config.json</code>). En los complementos recién añadidos está activada desde el principio. Los que ya usaba siguen desactivados; márquela si la quiere. Si instala con el instalador, también puede elegirlo con la casilla de la página que aparece después de elegir qué instalar (también aparece al volver a ejecutar el instalador y elegir «Añadir o quitar complementos»). Los registros guardados ocupan ese espacio en disco. Al desactivarlo se siguen leyendo las copias ya guardadas (borre la carpeta <code>source_archive</code> cuando ya no las necesite). Quitar el complemento, o volver a leerlo todo con <code>clear_cache</code>, no borra los registros guardados.
   </div>
   <div class="tip">
-    <strong>Consejo:</strong> No hace falta reiniciar gkill después de editar <code>config.json</code>. La nueva configuración se usa a partir de la siguiente búsqueda.
+    <strong>Consejo:</strong> después de modificar <code>config.json</code>, no hace falta reiniciar gkill. La nueva configuración se usa a partir de la siguiente búsqueda.
   </div>
 
-  <h2>Lo que se puede y lo que no se puede hacer</h2>
-  <p>Los registros importados por un complemento son de <strong>solo lectura</strong>. Para no dañar los datos de origen, gkill no puede modificarlos.</p>
+  <h2>Qué se puede y qué no se puede hacer</h2>
+  <p>Los registros importados por los complementos son <strong>de solo lectura</strong>. Para no estropear los datos del origen, no se pueden modificar desde gkill.</p>
   <table>
     <tr>
       <th>Operación</th>
-      <th>¿Disponible?</th>
+      <th>¿Se puede?</th>
     </tr>
     <tr>
       <td>Agregar etiqueta / Agregar etiqueta del historial</td>
@@ -176,26 +201,31 @@
       <td>Sí</td>
     </tr>
     <tr>
-      <td>Editar</td>
-      <td>No (no aparece en el menú)</td>
+      <td>Abrir carpeta / Abrir archivo</td>
+      <td>Solo aparecen cuando se abre en el mismo ordenador donde funciona gkill. Abren el lugar del complemento, no el archivo de origen</td>
+    </tr>
+    <tr>
+      <td>Editar, Historial</td>
+      <td>No (no aparecen en el menú)</td>
     </tr>
     <tr>
       <td>Eliminar</td>
       <td>No (no aparece en el menú)</td>
     </tr>
   </table>
+  <p>Cómo usar cada opción del menú se explica en <a href="records.html#menu">Operaciones sobre los registros añadidos</a>.</p>
   <div class="tip">
-    <strong>Consejo:</strong> Si etiqueta las conversaciones importadas, después podrá encontrarlas con el filtro de etiquetas de la <a href="rykv.html">Vista de registro de vida</a>.
+    <strong>Consejo:</strong> si añade etiquetas a las conversaciones importadas, luego puede encontrarlas filtrando por etiquetas en la <a href="rykv.html">pantalla Vista del registro de vida</a>.
   </div>
 
-  <h2>Cuando quiera volver a importarlo todo</h2>
-  <p>Lo que importa un complemento se guarda para que la visualización sea rápida. Si ha cambiado buena parte del origen y quiere que se lea todo de nuevo, detenga gkill y ejecute la orden siguiente.</p>
-  <pre>gkill_server clear_cache plugin ID_DE_USUARIO</pre>
-  <p>La próxima vez que inicie gkill y busque, los datos se leerán otra vez desde el origen.</p>
-  <p>Si prefiere dejar la importación hecha de antemano, ejecute a continuación la orden siguiente. Espera a que cada complemento termine de importar, por lo que la primera vez puede tardar unos minutos. Sustituya <code>all</code> por el nombre de la carpeta de un complemento para releer solo ese complemento. Funciona aunque gkill no esté en ejecución.</p>
-  <pre>gkill_server generate_plugin_cache all ID_DE_USUARIO</pre>
+  <h2>Volver a importar</h2>
+  <p>Lo que importan los complementos se guarda para que la visualización sea rápida. Si quiere volver a leerlo todo, por ejemplo después de cambiar mucho el origen de la importación, detenga gkill y ejecute el siguiente comando.</p>
+  <pre>gkill_server clear_cache plugin 〈ID de usuario〉</pre>
+  <p>La próxima vez que inicie gkill y busque, se vuelve a leer desde el origen.</p>
+  <p>Si quiere dejar hecha la lectura de antemano, ejecute a continuación el siguiente comando. Espera a que termine la importación de cada complemento, así que la primera vez puede tardar unos minutos. Si en lugar de <code>all</code> escribe el nombre de la carpeta de un complemento, solo vuelve a leer ese complemento. Se puede ejecutar aunque gkill no esté en marcha.</p>
+  <pre>gkill_server generate_plugin_cache all 〈ID de usuario〉</pre>
 
-  <h2>Cuando no se muestra bien</h2>
+  <h2>Si no se muestra bien</h2>
   <table>
     <tr>
       <th>Síntoma</th>
@@ -203,34 +233,35 @@
     </tr>
     <tr>
       <td>No aparece ningún registro</td>
-      <td>Compruebe que los archivos de origen existen de verdad en la carpeta que escribió en <code>source_dirs</code>. Un error al escribir la ruta es la causa más habitual.</td>
+      <td>Compruebe que los archivos de origen existen de verdad en la carpeta escrita en el origen de la importación. Un error al escribir la ruta es una causa frecuente. Justo después de fijarlo, puede haber 0 resultados hasta que termine la importación.</td>
     </tr>
     <tr>
-      <td>No se crea el archivo de configuración</td>
-      <td>Compruebe que el ejecutable está en el sitio correcto. Los nombres de las carpetas son su ID de usuario y luego el nombre del complemento, en ese orden.</td>
+      <td>No aparece en la lista de «Configuración del complemento» o no se crea el archivo de configuración</td>
+      <td>Compruebe que el ejecutable está en el lugar correcto. Los nombres de las carpetas son «ID de usuario» y «nombre del complemento», en ese orden. Si lo colocó con gkill en marcha, pulse «Recargar» en la pantalla de configuración.</td>
     </tr>
     <tr>
-      <td>El contenido sigue siendo el antiguo</td>
-      <td>Vuelva a importarlo todo con el procedimiento anterior.</td>
+      <td>Se queda con el contenido antiguo</td>
+      <td>Vuelva a leerlo con los pasos de «Volver a importar» más arriba.</td>
     </tr>
     <tr>
       <td>Aparece «Error al obtener el contenido del complemento»</td>
-      <td>Puede que el ejecutable del complemento no se esté iniciando. Compruebe que no está dañado y que tiene permiso para ejecutarlo.</td>
+      <td>Puede que el ejecutable del complemento no se haya podido iniciar. Compruebe que el ejecutable no está dañado y que tiene permiso de ejecución.</td>
     </tr>
     <tr>
-      <td>Aparece «El complemento no respondió» o el estado sigue en «error»</td>
-      <td>El motivo queda en <code>gkill_plugin_&lt;nombre&gt;_error.log</code> dentro de la carpeta <code>logs</code> de la carpeta principal de gkill. Compruebe la configuración del origen y que el ejecutable pueda iniciarse.</td>
+      <td>Aparece «El complemento no respondió» o el «Estado» de «Configuración del complemento» sigue en «Detenido»</td>
+      <td>El motivo queda en el archivo de <code>logs</code> de la carpeta de inicio de gkill cuyo nombre es el de la carpeta del complemento seguido de <code>_error.log</code> (por ejemplo, <code>gkill_plugin_fitbit_error.log</code>). Compruebe el origen de la importación y que el ejecutable se puede iniciar. Después de corregirlo, puede reiniciar el complemento con «Recargar» de la pantalla de configuración.</td>
     </tr>
   </table>
-  <p>El registro de actividad de un complemento se guarda como <code>gkill_plugin_&lt;nombre&gt;.log</code> en la carpeta <code>logs</code> de la carpeta principal de gkill (también hay archivos por nivel, como <code>_error.log</code>). Su nivel de detalle sigue la configuración de registro del propio gkill.</p>
-  <div class="tip">
-    <strong>Consejo:</strong> Abra «Configuración del servidor» desde Configuración, luego «Gestión de cuentas», y pulse «Configuración del complemento» en la fila de un usuario para ver sus complementos. «Configuración» en una fila abre la pantalla de configuración del complemento, donde puede cambiar y guardar las carpetas de origen. Como las carpetas de origen deciden qué carpetas puede leer gkill, solo un administrador puede abrir esta pantalla. También puede seguir editando directamente el <code>config.json</code> de la carpeta del complemento.
-  </div>
+  <p>El registro de funcionamiento de los complementos queda en <code>logs</code> de la carpeta de inicio de gkill, con el nombre de la carpeta del complemento seguido de <code>.log</code> (por ejemplo, <code>gkill_plugin_fitbit.log</code>; también hay un <code>_error.log</code> que reúne solo los errores, entre otros). El nivel de detalle es el mismo que el de la configuración de logs de gkill.</p>
+  <p>El «Estado» de «Configuración del complemento» es «En ejecución» si el complemento está funcionando y «Detenido» si no.</p>
 
-  <h2>Documentos relacionados</h2>
+  <h2>Páginas relacionadas</h2>
   <ul>
-    <li><a href="getting-started.html">Primeros Pasos</a></li>
-    <li><a href="rykv.html">Vista de registro de vida</a></li>
-    <li><a href="kyou.html">Vista de registro</a></li>
+    <li><a href="getting-started.html">Primeros pasos</a></li>
+    <li><a href="rykv.html">Pantalla Vista del registro de vida</a></li>
+    <li><a href="kyou.html">Pantalla de un registro</a></li>
+    <li><a href="records.html#menu">Operaciones sobre los registros añadidos</a></li>
+    <li><a href="manage-account.html">Gestión de cuentas</a></li>
+    <li><a href="application-config.html">Pantalla de configuración</a></li>
     <li><a href="mcp.html">Integración con IA</a></li>
   </ul>

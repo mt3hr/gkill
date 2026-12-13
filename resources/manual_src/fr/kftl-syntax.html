@@ -1,167 +1,236 @@
-<!-- title: Référence de syntaxe du bloc-notes -->
-  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <a href="kftl.html">Bloc-notes</a> &gt; <span>Référence de syntaxe du bloc-notes</span></nav>
+<!-- title: Référence de la syntaxe du Bloc-notes - Aide -->
+  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <a href="kftl.html">Écran Bloc-notes</a> &gt; <span>Référence de la syntaxe du Bloc-notes</span></nav>
+  <div class="back-link"><a href="kftl.html">&larr; Retour à l'aide de l'écran Bloc-notes</a></div>
+  <h1>Référence de la syntaxe du Bloc-notes</h1>
+  <p>Le texte écrit dans le Bloc-notes est interprété selon le symbole en début de ligne. Avec ces symboles, le même champ permet d'ajouter en une fois, en plus des mémos, des tags, une humeur, des dépenses, des tâches, des entrées de temps, etc. Cette page récapitule l'écriture de chaque symbole. L'utilisation de l'écran est décrite dans <a href="kftl.html">Écran Bloc-notes</a>.</p>
 
-<div class="back-link"><a href="kftl.html">&larr; Retour à l'aide du bloc-notes</a></div>
+  <h2>Commencer par cet exemple</h2>
+  <pre>Passé à la boulangerie de la gare
+#promenade
+,
+/expense
+Boulangerie
+Croissant
+-200
+,
+/mood
+8</pre>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/kftl-line-label.png" alt="L'exemple ci-dessus écrit dans le Bloc-notes. Dans la colonne à gauche du champ de saisie, chaque ligne affiche Mémo, Tag, Dépense, Nom du magasin, Titre, Humeur ou Valeur d'humeur">
+    <figcaption>L'exemple ci-dessus écrit dans le Bloc-notes. La colonne de gauche (les étiquettes de ligne) indique comment chaque ligne est lue.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Lignes 1 et 2 : un mémo avec le tag « promenade ».</li>
+    <li>Une ligne contenant seulement « , » sépare l'enregistrement suivant.</li>
+    <li>À partir de « /expense » : une dépense de 200 pour un croissant au magasin « Boulangerie ». L'argent dépensé s'écrit en négatif.</li>
+    <li>À partir de « /mood » : un enregistrement d'humeur de 8 (4 étoiles).</li>
+  </ol>
+  </div>
+  </div>
+  <p>Appuyez sur « Enregistrer » : ces 3 enregistrements sont créés ensemble. Pendant la saisie, vous pouvez aussi vérifier comment chaque ligne est lue grâce aux étiquettes de ligne à gauche du champ de saisie (<a href="kftl.html#line-label">Écran Bloc-notes</a>).</p>
 
-<h1>Référence de syntaxe du bloc-notes</h1>
+  <h2>Règles d'écriture</h2>
+  <ul>
+    <li><strong>Un symbole s'écrit seul sur sa ligne.</strong> Les valeurs, comme un titre ou un nombre, vont sur la ligne suivante. Les écrire sur la même ligne, comme « /mood 8 », provoque une erreur ; les coller, comme « /mood8 », fait lire la ligne comme du simple texte de mémo. Seuls le « # » des tags et le « ? » de la date/heure s'écrivent suivis de leur valeur sur la même ligne.</li>
+    <li><strong>Les enregistrements se séparent par une ligne contenant seulement « , ».</strong> Un mémo écrit sur la ligne qui suit la fin d'un enregistrement (étiquette de ligne « ********** ») donne « Veuillez effacer la saisie sur la ligne désactivée ».</li>
+    <li><strong>Une tâche (<code>/mi</code>) et une entrée de temps (<code>/timeis</code>) lisent dans l'ordre un nombre fixe de lignes.</strong> Une ligne « , » ou de symbole écrite au milieu est lue comme la valeur d'un champ. Pour écrire un autre enregistrement ensuite, remplissez les champs inutilisés avec des lignes vides, puis écrivez « , ». Si c'est le dernier enregistrement, inutile de les remplir.</li>
+    <li>Les formes de la colonne « Forme en saisie japonaise » du tableau ci-dessous fonctionnent aussi à la place des symboles.</li>
+  </ul>
 
-<p>La syntaxe du bloc-notes est un format d'enregistrement textuel utilisé dans gkill. Grâce aux préfixes en début de ligne, vous pouvez saisir différents types de données en une seule fois. Voici les 20 types d'instructions.</p>
+  <h2>Liste des symboles</h2>
+  <table>
+    <tr><th>Symbole</th><th>Forme en saisie japonaise</th><th>Ce que cela crée</th><th>Ce qu'on écrit</th></tr>
+    <tr><td>(aucun)</td><td>(aucun)</td><td>Mémo</td><td>Ligne sans symbole. Les lignes écrites à la suite forment un seul mémo</td></tr>
+    <tr><td><code>#</code></td><td><code>。</code></td><td>Tag</td><td>Le nom du tag, sur la même ligne</td></tr>
+    <tr><td><code>--</code></td><td><code>ーー</code></td><td>Texte</td><td>Les lignes entre deux lignes « -- » deviennent un texte attaché à l'enregistrement</td></tr>
+    <tr><td><code>,</code></td><td><code>、</code></td><td>Séparation</td><td>L'enregistrement suivant commence ici</td></tr>
+    <tr><td><code>,,</code></td><td><code>、、</code></td><td>Séparation (décalage d'une seconde)</td><td>L'enregistrement suivant commence ici, une seconde plus tard</td></tr>
+    <tr><td><code>?</code></td><td><code>？</code></td><td>Date/heure</td><td>La date/heure de l'enregistrement, sur la même ligne</td></tr>
+    <tr><td><code>??</code></td><td><code>？？</code></td><td>Répétition</td><td>Crée plusieurs copies de l'enregistrement juste au-dessus, à des dates différentes</td></tr>
+    <tr><td><code>/num</code></td><td><code>ーか</code></td><td>Enregistrement numérique</td><td>Titre, valeur numérique</td></tr>
+    <tr><td><code>/mi</code></td><td><code>ーみ</code></td><td>Tâche</td><td>Titre, nom du tableau, début, fin, date limite</td></tr>
+    <tr><td><code>/mood</code></td><td><code>ーら</code></td><td>Humeur</td><td>Valeur d'humeur (0 à 10)</td></tr>
+    <tr><td><code>/expense</code></td><td><code>ーん</code></td><td>Dépense</td><td>Nom du magasin, puis des paires article et montant (argent dépensé en négatif)</td></tr>
+    <tr><td><code>/timeis</code></td><td><code>ーち</code></td><td>Entrée de temps (déjà terminée)</td><td>Titre, date/heure de début, date/heure de fin</td></tr>
+    <tr><td><code>/start</code></td><td><code>ーた</code></td><td>Démarrer une entrée de temps</td><td>Titre</td></tr>
+    <tr><td><code>/end</code></td><td><code>ーえ</code></td><td>Terminer une entrée de temps</td><td>Titre de l'entrée de temps à terminer</td></tr>
+    <tr><td><code>/end?</code></td><td><code>ーいえ</code></td><td>Terminer une entrée de temps (ne rien faire si elle n'existe pas)</td><td>Titre de l'entrée de temps à terminer</td></tr>
+    <tr><td><code>/endt</code></td><td><code>ーたえ</code></td><td>Terminer une entrée de temps par tag</td><td>Tag de l'entrée de temps à terminer</td></tr>
+    <tr><td><code>/endt?</code></td><td><code>ーいたえ</code></td><td>Terminer une entrée de temps par tag (ne rien faire si elle n'existe pas)</td><td>Tag de l'entrée de temps à terminer</td></tr>
+    <tr><td><code>/url</code></td><td><code>ーう</code></td><td>Signet</td><td>URL, titre</td></tr>
+    <tr><td><code>~~</code></td><td><code>～～</code></td><td>Transformer en tâche</td><td>Transforme tel quel l'enregistrement juste au-dessus en tâche</td></tr>
+    <tr><td><code>!</code></td><td><code>！</code></td><td>Enregistrer</td><td>Un retour à la ligne après cette ligne enregistre</td></tr>
+  </table>
 
-<h2>Aperçu des instructions</h2>
+  <h2>Écriture de chaque symbole</h2>
 
-<table>
-  <tr><th>Préfixe</th><th>Équivalent ASCII</th><th>Type</th><th>Description</th></tr>
-  <tr><td>(aucun)</td><td>(aucun)</td><td>Mémo</td><td>Enregistrer une note textuelle</td></tr>
-  <tr><td><code>。</code></td><td><code>#</code></td><td>Étiquette</td><td>Attribuer des étiquettes</td></tr>
-  <tr><td><code>ーー</code></td><td><code>--</code></td><td>Bloc de texte</td><td>Conserver tel quel un texte sur plusieurs lignes</td></tr>
-  <tr><td><code>、</code></td><td><code>,</code></td><td>Séparateur</td><td>Diviser en un nouvel enregistrement</td></tr>
-  <tr><td><code>、、</code></td><td><code>,,</code></td><td>Séparateur (+1 s)</td><td>Diviser en avançant l'horodatage d'une seconde</td></tr>
-  <tr><td><code>？</code></td><td><code>?</code></td><td>Heure associée</td><td>Définir une date et une heure associées</td></tr>
-  <tr><td><code>？？</code></td><td><code>??</code></td><td>Répétition</td><td>Créer plusieurs fois l'enregistrement précédent à d'autres dates</td></tr>
-  <tr><td><code>ーか</code></td><td><code>/num</code></td><td>Enregistrement numérique</td><td>Enregistrer une valeur numérique</td></tr>
-  <tr><td><code>ーみ</code></td><td><code>/mi</code></td><td>Tâche</td><td>Créer une tâche</td></tr>
-  <tr><td><code>ーら</code></td><td><code>/mood</code></td><td>Humeur</td><td>Enregistrer une valeur d'humeur (0 à 10)</td></tr>
-  <tr><td><code>ーん</code></td><td><code>/expense</code></td><td>Dépense</td><td>Enregistrer des informations de dépense</td></tr>
-  <tr><td><code>ーち</code></td><td><code>/timeis</code></td><td>Entrée de temps (complète)</td><td>Enregistrer une entrée de temps avec heures de début et de fin</td></tr>
-  <tr><td><code>ーた</code></td><td><code>/start</code></td><td>Début d'entrée de temps</td><td>Démarrer une entrée de temps</td></tr>
-  <tr><td><code>ーえ</code></td><td><code>/end</code></td><td>Fin d'entrée de temps</td><td>Terminer l'entrée de temps correspondante</td></tr>
-  <tr><td><code>ーいえ</code></td><td><code>/end?</code></td><td>Fin d'entrée de temps (si elle existe)</td><td>Terminer l'entrée de temps correspondante si elle existe (sans erreur)</td></tr>
-  <tr><td><code>ーたえ</code></td><td><code>/endt</code></td><td>Fin d'entrée de temps par étiquette</td><td>Terminer l'entrée de temps correspondant au nom d'étiquette</td></tr>
-  <tr><td><code>ーいたえ</code></td><td><code>/endt?</code></td><td>Fin d'entrée de temps par étiquette (si elle existe)</td><td>Terminer l'entrée de temps correspondant au nom d'étiquette si elle existe</td></tr>
-  <tr><td><code>ーう</code></td><td><code>/url</code></td><td>Signet</td><td>Enregistrer un signet URL</td></tr>
-  <tr><td><code>～～</code></td><td><code>~~</code></td><td>Tâche de repost</td><td>Transformer tel quel un enregistrement existant en tâche</td></tr>
-  <tr><td><code>！</code></td><td><code>!</code></td><td>Enregistrer</td><td>Terminer le document et lancer l'enregistrement</td></tr>
-</table>
-
-<h2>Détail de chaque instruction</h2>
-
-<h3>1. Mémo (sans préfixe)</h3>
-<p>Les lignes sans préfixe deviennent le texte d'un mémo. Plusieurs lignes consécutives sont regroupées en un seul mémo.</p>
-<pre>Il a fait beau aujourd'hui
+  <h3 id="memo">Mémo (sans symbole)</h3>
+  <p>Une ligne sans symbole devient un mémo. Les lignes écrites à la suite, lignes vides comprises, forment un seul mémo.</p>
+  <pre>Il faisait beau aujourd'hui
 Je suis allé me promener</pre>
 
-<h3>2. Étiquette : <code>#</code></h3>
-<p>Placez <code>#</code> (ou <code>。</code>) en début de ligne pour indiquer des étiquettes. Séparez plusieurs étiquettes avec <code>,</code> (ou <code>、</code>).</p>
-<pre>#journal,meteo</pre>
-<p>Si vous écrivez un nom d'étiquette encore jamais utilisé et tentez d'enregistrer, une confirmation « C'est un nouveau tag. Voulez-vous l'ajouter ? » apparaît. Elle évite que des étiquettes très proches se multiplient à cause de fautes de frappe.</p>
+  <h3 id="tag">Tag : <code>#</code></h3>
+  <p>Écrivez « # » en début de ligne, suivi du nom du tag. Pour en mettre plusieurs, séparez-les par « , » ou « 、 ». Le « 。 » de la saisie japonaise fonctionne aussi.</p>
+  <pre>#journal,météo</pre>
+  <p>Le tag s'attache à l'enregistrement juste au-dessus. S'il est écrit avant tout enregistrement, il s'attache à l'enregistrement juste en dessous (pour une dépense seulement, écrivez-le après la ligne du montant). Si vous écrivez un tag jamais utilisé, « C'est un nouveau tag. Voulez-vous l'ajouter ? » s'affiche à l'enregistrement. C'est une vérification pour éviter que des tags presque identiques ne se multiplient à cause d'une faute de frappe.</p>
 
-<h3>3. Bloc de texte : <code>--</code></h3>
-<p>Commencez par <code>--</code> et terminez par <code>--</code>. Tout le contenu entre les deux est conservé tel quel.</p>
-<pre>--
-Ceci est un
-bloc de texte
-sur plusieurs lignes
+  <h3 id="text">Texte : <code>--</code></h3>
+  <p>Les lignes placées entre deux lignes contenant seulement « -- » deviennent un texte attaché à l'enregistrement juste au-dessus. Elles n'entrent pas dans le corps du mémo, mais s'attachent sous l'enregistrement comme un texte séparé.</p>
+  <pre>Notes de réunion
+--
+Préparer les documents d'ici la semaine prochaine
 --</pre>
+  <p>Les lignes intermédiaires restent du texte tel quel, même si elles commencent par « # » ou « ? ».</p>
 
-<h3>4. Séparateur : <code>,</code></h3>
-<p>Divise en un nouvel enregistrement. Tout ce qui suit cette ligne appartient au nouvel enregistrement.</p>
-<pre>Premier mémo
+  <h3 id="split">Séparation : <code>,</code></h3>
+  <p>Ce qui suit devient l'enregistrement suivant.</p>
+  <pre>Premier mémo
 ,
 Mémo suivant</pre>
 
-<h3>5. Séparateur (+1 seconde) : <code>,,</code></h3>
-<p>Identique au séparateur, mais l'horodatage avance d'une seconde.</p>
-<pre>Premier mémo
+  <h3 id="split-next-second">Séparation (décalage d'une seconde) : <code>,,</code></h3>
+  <p>Comme la séparation, mais l'heure des enregistrements qui suivent est décalée d'une seconde. L'étiquette de ligne est « ====== ».</p>
+  <pre>Premier mémo
 ,,
 Mémo une seconde plus tard</pre>
 
-<h3>6. Heure associée : <code>?</code></h3>
-<p>Définit une date et une heure associées. Format : <code>?YYYY-MM-DD</code>, <code>?YYYY-MM-DD HH:MM</code> ou <code>?YYYY-MM-DD HH:MM:SS</code></p>
-<pre>?2025-03-15 14:30</pre>
+  <h3 id="related-time">Date/heure : <code>?</code></h3>
+  <p>Écrivez une date/heure juste après « ? » : elle devient la date/heure de l'enregistrement. Sans elle, c'est l'heure de l'enregistrement qui est utilisée. Vous pouvez l'écrire avant ou après l'enregistrement. Pour une dépense (/expense), elle s'applique à l'ensemble de l'achat.</p>
+  <pre>?2025-03-15 14:30</pre>
+  <p>Les formats de date/heure acceptés sont les suivants. Les lignes de date/heure des entrées de temps et des tâches, ainsi que les dates de répétition, s'écrivent aussi ainsi.</p>
+  <table>
+    <tr><th>Écriture</th><th>Exemple</th><th>Date/heure obtenue</th></tr>
+    <tr><td>Année, mois, jour et heure</td><td><code>2025-03-15 14:30</code> / <code>2025/03/15 14:30</code> / <code>2025-03-15 14:30:00</code></td><td>Telle qu'écrite</td></tr>
+    <tr><td>Année, mois et jour seulement</td><td><code>2025-03-15</code> / <code>2025/03/15</code></td><td>Ce jour-là à 0:00</td></tr>
+    <tr><td>Mois, jour et heure</td><td><code>03/15 14:30</code> / <code>3/15 14:30</code></td><td>Cette date et heure de l'année en cours</td></tr>
+    <tr><td>Heure seulement</td><td><code>14:30</code> / <code>14:30:00</code></td><td>Cette heure aujourd'hui</td></tr>
+  </table>
+  <p>Quand vous commencez par l'année, écrivez le mois et le jour sur deux chiffres (mars s'écrit <code>03</code>). Entre la date et l'heure, mettez une espace (un <code>T</code> convient aussi). Le mois et le jour seuls (<code>3/15</code>) ne sont pas compris.</p>
 
-<div class="tip">
-  <strong>Note :</strong> En début de ligne, <code>#</code> est interprété comme une étiquette et <code>?</code> comme une date et une heure. Pour inclure ces caractères dans du texte libre, utilisez un bloc de texte (<code>--</code>).
-</div>
+  <h3 id="repeat">Répétition : <code>??</code></h3>
+  <p>Ouvrez avec une ligne contenant seulement « ?? » et fermez avec une ligne contenant seulement « ?? ». L'enregistrement écrit juste au-dessus est créé plusieurs fois, à des dates différentes. À l'intérieur, écrivez dans l'ordre les 4 lignes suivantes. Vous pouvez omettre les lignes 3 et 4 et fermer plus tôt avec « ?? ».</p>
+  <table>
+    <tr><th>Ligne</th><th>Contenu</th><th>Écriture</th></tr>
+    <tr><td>1</td><td>Jours de répétition (obligatoire)</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
+    <tr><td>2</td><td>Nombre de fois, ou dernier jour (obligatoire)</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
+    <tr><td>3</td><td>Créer aussi quand le même enregistrement existe déjà (facultatif ; par défaut, non)</td><td><code>no</code> / <code>yes</code> (<code>いいえ</code> / <code>はい</code> aussi)</td></tr>
+    <tr><td>4</td><td>Point de départ (facultatif ; par défaut, maintenant)</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
+  </table>
+  <pre>/mi
+Rapport hebdo
+Travail
+18:00
+??
+fri
+3
+??</pre>
+  <p>Cet exemple crée 3 tâches « Rapport hebdo » à 18:00, chaque semaine à partir du prochain vendredi. Toutes les dates/heures de l'enregistrement sont décalées du même nombre de jours, donc les écarts entre début, fin et date limite sont conservés. Cela ne fonctionne pas pour une tâche sans aucune date/heure (il n'y a rien à décaler).</p>
+  <p>Sans la ligne 3, rien n'est créé les jours où le même enregistrement existe déjà. Ainsi, <strong>enregistrer à nouveau le même contenu n'ajoute rien.</strong> Si l'enregistrement échoue, rien n'est créé : enregistrez de nouveau le même contenu tel quel.</p>
+  <div class="tip">
+    <strong>Attention :</strong> les jours qui n'existent pas sont sautés (<code>monthly 31</code> saute février, <code>5th fri</code> saute les mois sans cinquième vendredi). Ne fonctionne pas pour démarrer (/start) ou terminer (/end, /end?, /endt, /endt?) une entrée de temps. Un seul enregistrement peut créer au plus 1000 enregistrements.
+  </div>
 
-<h3>7. Enregistrement numérique : <code>/num</code></h3>
-<p>Écrivez le titre sur la ligne suivante, puis la valeur numérique sur la ligne d'après.</p>
-<pre>/num
+  <h3 id="kc">Enregistrement numérique : <code>/num</code></h3>
+  <p>Écrivez le titre sur la ligne suivante, puis la valeur numérique sur la ligne d'après. Les décimales sont acceptées.</p>
+  <pre>/num
 Poids
 65.5</pre>
 
-<h3>8. Tâche : <code>/mi</code></h3>
-<p>Sur les lignes suivantes, écrivez le titre, le nom du tableau, l'heure de début estimée, l'heure de fin estimée et l'échéance (tout est facultatif sauf le titre).</p>
-<p>Comme pour les dépenses, les lignes d'étiquette commençant par <code>#</code> et les blocs de texte <code>--</code> peuvent être écrits au milieu. Ces lignes n'occupent pas la place d'un champ.</p>
-<pre>/mi
-Rédiger le rapport
+  <h3 id="mi">Tâche : <code>/mi</code></h3>
+  <p>À partir de la ligne suivante, écrivez dans l'ordre, une par ligne : titre, nom du tableau, début, fin, date limite. Seul le titre est obligatoire. Laissez vides les lignes des champs inutilisés (l'étiquette de ligne affiche alors « Pas de début », « Pas de date limite », etc.).</p>
+  <pre>/mi
+Écrire le rapport
 Travail
-2025-03-20</pre>
 
-<h3>9. Humeur : <code>/mood</code></h3>
-<p>Écrivez la valeur d'humeur (entier de 0 à 10) sur la ligne suivante.</p>
-<pre>/mood
+
+2025-03-20</pre>
+  <p>Cet exemple crée, dans le tableau « Travail », la tâche « Écrire le rapport » avec la date limite 2025-03-20 (début et fin sont des lignes vides).</p>
+  <ul>
+    <li>Sans nom de tableau, la tâche va dans le tableau défini par « Nom du tableau de tâches par défaut » dans les paramètres (au départ, « Inbox »).</li>
+    <li>Si vous écrivez le nom d'un tableau qui n'existe pas encore, « Ce tableau est nouveau. Voulez-vous l'ajouter ? » s'affiche à l'enregistrement.</li>
+    <li>Le début, la fin et la date limite s'écrivent selon les « formats de date/heure acceptés » ci-dessus. Vous ne pouvez pas mettre « ? » en début de ligne (« ？ ne peut pas être utilisé sur une ligne de date/heure prévue »).</li>
+    <li>Les lignes de tag (#), de texte (--) et de répétition (??) ne comptent pas comme des champs : vous pouvez les écrire au milieu.</li>
+    <li>Une ligne « , » ou de symbole est lue comme la valeur d'un champ. Pour écrire un autre enregistrement après la tâche, écrivez jusqu'à la ligne de date limite (avec des lignes vides pour les champs inutilisés), puis « , ». Si la tâche est en dernier, inutile de les remplir.</li>
+  </ul>
+
+  <h3 id="mood">Humeur : <code>/mood</code></h3>
+  <p>Sur la ligne suivante, écrivez la valeur d'humeur, un entier de 0 à 10. Par rapport aux étoiles ajoutées depuis « + » → « Humeur » à l'écran, une étoile vaut 2 et une demi-étoile vaut 1 (5 étoiles valent 10 ; <a href="records.html#mood">Ajouter des enregistrements</a>).</p>
+  <pre>/mood
 7</pre>
 
-<h3>10. Dépense : <code>/expense</code></h3>
-<p>Écrivez le nom du magasin sur la ligne suivante, puis répétez les paires nom de l'article / montant.</p>
-<pre>/expense
+  <h3 id="expense">Dépense : <code>/expense</code></h3>
+  <p>Écrivez le nom du magasin sur la ligne suivante, puis enchaînez des paires de lignes article et montant. Chaque paire devient une dépense. L'argent dépensé s'écrit en négatif (par exemple <code>-150</code>). Écrit en positif, il devient un revenu, et l'étiquette de ligne affiche « Revenu » (dans les listes, le titre d'un revenu est précédé de ↑, celui de l'argent dépensé de ↓).</p>
+  <pre>/expense
 Supérette
-Sandwich
-150
-Boisson
-120</pre>
-<p>Une ligne d'étiquette <code>#</code> ou un bloc de texte <code>--</code> écrit après une ligne de montant s'applique <strong>uniquement à ce paiement</strong>. Vous pouvez donc en attribuer séparément à chaque paiement.</p>
-<pre>/expense
+Onigiri
+-150
+Thé
+-120</pre>
+  <p>Un tag « # » ou un texte « -- » écrit après une ligne de montant s'attache <strong>à ce seul paiement</strong>. Vous pouvez ainsi en ajouter paiement par paiement.</p>
+  <pre>/expense
 Supérette
-Sandwich
-150
-#nourriture
+Onigiri
+-150
+#alimentation
 --
 Pour le petit-déjeuner
 --
-Boisson
-120
-#boisson</pre>
-<p>La date et l'heure de <code>?</code> s'appliquent non pas à chaque paiement, mais à l'ensemble de cet achat.</p>
-<div class="tip">
-  <strong>Remarque :</strong> Écrivez les étiquettes et les textes après la ligne de montant. Écrits avant <code>/expense</code> ou juste après le nom du magasin, ils ne peuvent être rattachés à aucun paiement et la ligne est considérée comme incorrecte.
-</div>
+Thé
+-120
+#boissons</pre>
+  <p>La date/heure « ? » ne s'applique pas à chaque paiement, mais à l'ensemble de l'achat.</p>
+  <div class="tip">
+    <strong>Attention :</strong> les tags et les textes s'écrivent après la ligne du montant. Écrits avant « /expense » ou juste sous le nom du magasin, on ne peut pas savoir à quel paiement les attacher, et « Écrivez les étiquettes et les textes d'une dépense après sa ligne de montant » s'affiche. S'il y a un article sans ligne de montant, « Le nombre de titres et de montants ne correspond pas » s'affiche.
+  </div>
 
-<h3>11. Entrée de temps (complète) : <code>/timeis</code></h3>
-<p>Sur les lignes suivantes, écrivez le titre, l'heure de début et l'heure de fin.</p>
-<pre>/timeis
+  <h3 id="timeis">Entrée de temps (déjà terminée) : <code>/timeis</code></h3>
+  <p>À partir de la ligne suivante, écrivez une par ligne : titre, date/heure de début, date/heure de fin. À utiliser pour noter après coup quelque chose de déjà terminé.</p>
+  <pre>/timeis
 Réunion
 2025-03-15 10:00
 2025-03-15 11:30</pre>
 
-<h3>12. Début d'entrée de temps : <code>/start</code></h3>
-<p>Écrivez le titre sur la ligne suivante. L'heure de début est l'heure actuelle (ou l'heure indiquée juste avant avec l'heure associée <code>?</code>).</p>
-<pre>/start
-Début du travail</pre>
-<p>Pour démarrer à une heure précise, indiquez d'abord l'heure associée.</p>
-<pre>?2025-03-15 09:00
+  <h3 id="start">Démarrer une entrée de temps : <code>/start</code></h3>
+  <p>Écrivez le titre sur la ligne suivante. L'heure de début est l'heure de l'enregistrement (ou celle indiquée avec « ? », le cas échéant). Jusqu'à ce que vous la terminiez, elle apparaît dans l'<a href="playing.html">écran En cours</a>.</p>
+  <pre>/start
+Lecture</pre>
+  <p>Pour la faire commencer à une heure précise, écrivez d'abord la date/heure.</p>
+  <pre>?2025-03-15 09:00
 /start
-Début du travail</pre>
+Lecture</pre>
 
-<h3>13. Fin d'entrée de temps : <code>/end</code></h3>
-<p>Écrivez le titre sur la ligne suivante. L'entrée de temps démarrée correspondante est recherchée puis terminée. Si plusieurs entrées de temps portant le même titre sont en cours, seule celle qui a démarré le plus récemment est terminée (les entrées de temps supprimées ne sont pas prises en compte).</p>
-<pre>/end
-Début du travail</pre>
+  <h3 id="end">Terminer une entrée de temps : <code>/end</code></h3>
+  <p>Écrivez sur la ligne suivante le titre de l'entrée de temps à terminer. L'entrée de temps encore en cours dont le titre est exactement identique est terminée. S'il y en a plusieurs, seule la plus récemment démarrée est terminée. L'heure de fin est l'heure de l'enregistrement (ou celle indiquée avec « ? », le cas échéant).</p>
+  <pre>/end
+Lecture</pre>
+  <p>Si aucune entrée de temps à terminer n'est trouvée, « L'entrée de temps cible à terminer n'a pas été trouvée » s'affiche et rien n'est enregistré. Si vous avez défini les critères de recherche de « En cours » dans les paramètres, seules les entrées de temps qui y correspondent sont concernées.</p>
 
-<h3>14. Fin d'entrée de temps (si elle existe) : <code>/end?</code></h3>
-<p>Identique à la fin d'entrée de temps, mais ne produit pas d'erreur si aucune entrée de temps correspondante n'existe.</p>
-<pre>/end?
-Début du travail</pre>
+  <h3 id="end-if-exist">Terminer une entrée de temps (ne rien faire si elle n'existe pas) : <code>/end?</code></h3>
+  <p>Comme « /end », mais sans erreur si aucune entrée de temps à terminer n'est trouvée.</p>
+  <pre>/end?
+Lecture</pre>
 
-<h3>15. Fin d'entrée de temps par étiquette : <code>/endt</code></h3>
-<p>Écrivez le nom de l'étiquette sur la ligne suivante. L'entrée de temps portant cette étiquette est recherchée puis terminée. Si plusieurs entrées de temps portant la même étiquette sont en cours, seule celle qui a démarré le plus récemment est terminée (les entrées de temps supprimées ne sont pas prises en compte).</p>
-<pre>/endt
-travail</pre>
+  <h3 id="end-by-tag">Terminer une entrée de temps par tag : <code>/endt</code></h3>
+  <p>Écrivez le nom d'un tag sur la ligne suivante. L'entrée de temps encore en cours qui porte ce tag est terminée. S'il y en a plusieurs, seule la plus récemment démarrée est terminée.</p>
+  <pre>/endt
+Travail</pre>
 
-<h3>16. Fin d'entrée de temps par étiquette (si elle existe) : <code>/endt?</code></h3>
-<p>Identique à la fin d'entrée de temps par étiquette, mais ne produit pas d'erreur si aucune entrée de temps correspondante n'existe.</p>
-<pre>/endt?
-travail</pre>
+  <h3 id="end-by-tag-if-exist">Terminer une entrée de temps par tag (ne rien faire si elle n'existe pas) : <code>/endt?</code></h3>
+  <p>Comme « /endt », mais sans erreur si aucune entrée de temps à terminer n'est trouvée.</p>
+  <pre>/endt?
+Travail</pre>
 
-<h3>17. Signet : <code>/url</code></h3>
-<p>Écrivez l'URL sur la ligne suivante, puis le titre sur la ligne d'après.</p>
-<pre>/url
+  <h3 id="url">Signet : <code>/url</code></h3>
+  <p>Écrivez l'URL sur la ligne suivante, puis le titre sur la ligne d'après. Le titre est facultatif.</p>
+  <pre>/url
 https://example.com
 Site favori</pre>
 
-<h3>18. Tâche de repost : <code>~~</code></h3>
-<p>Commence par <code>~~</code> et se termine par <code>~~</code>. Transforme en tâche l'enregistrement écrit juste avant, sans réécrire son contenu. Il n'y a pas de ligne de titre (l'enregistrement d'origine est affiché tel quel). Dans le bloc, indiquez dans l'ordre le nom du tableau, la date de début prévue, la date de fin prévue et l'échéance (tous facultatifs). Mettre <code>?</code> devant une date provoque une erreur. Une ligne commençant par <code>#</code> devient une étiquette de la tâche elle-même, et peut être écrite avant ou après le nom du tableau.</p>
-<pre>Note sur un article à lire plus tard
+  <h3 id="to-task">Transformer en tâche : <code>~~</code></h3>
+  <p>Ouvrez avec une ligne contenant seulement « ~~ » et fermez avec une ligne contenant seulement « ~~ ». L'enregistrement écrit juste au-dessus devient tel quel une tâche, sans le réécrire. Il n'y a pas de ligne de titre (l'enregistrement d'origine s'affiche tel quel). À l'intérieur, écrivez dans l'ordre : nom du tableau, début, fin, date limite (tous facultatifs). Un « ? » en début de ligne de date/heure provoque une erreur. Une ligne commençant par « # » devient un tag de la tâche, avant ou après le nom du tableau.</p>
+  <pre>Note sur un article à lire plus tard
 ~~
 #travail
 Courses
@@ -170,68 +239,54 @@ Courses
 2025-03-22
 ~~</pre>
 
-<h3>19. Répétition : <code>??</code></h3>
-<p>Commence par <code>??</code> et se termine par <code>??</code>. Crée plusieurs fois l'enregistrement écrit juste avant, en changeant la date. Dans le bloc, indiquez les quatre lignes suivantes dans l'ordre. Les lignes 3 et 4 peuvent être omises (fermez plus tôt avec <code>??</code>).</p>
-<table>
-  <tr><th>Ligne</th><th>Contenu</th><th>Comment l'écrire</th></tr>
-  <tr><td>1</td><td>Jours de répétition (obligatoire)</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
-  <tr><td>2</td><td>Nombre de fois, ou date de fin (obligatoire)</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
-  <tr><td>3</td><td>Ajouter même si le même enregistrement existe déjà (facultatif, <code>no</code> par défaut)</td><td><code>no</code> / <code>yes</code></td></tr>
-  <tr><td>4</td><td>À partir de quand (facultatif, maintenant par défaut)</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
-</table>
-<pre>/mi
-Rapport hebdomadaire
-Travail
-18:00
-??
-fri
-3
-??</pre>
-<p>Cet exemple crée trois tâches « Rapport hebdomadaire » à 18:00, chaque semaine à partir du vendredi suivant. Toutes les dates et heures de l'enregistrement sont décalées du même nombre de jours : les écarts entre le début, la fin et l'échéance sont donc conservés. Cela ne fonctionne pas sur une tâche sans aucune date (il n'y aurait nulle part où placer les dates répétées).</p>
-<p>La ligne 3 valant <code>no</code> par défaut, <strong>enregistrer de nouveau le même contenu ne crée pas de doublons.</strong> Si l'enregistrement échoue, rien n'est créé : enregistrez simplement le même contenu à nouveau.</p>
-<div class="tip">
-  <strong>Remarque :</strong> Les dates qui n'existent pas sont ignorées (<code>monthly 31</code> ignore février, <code>5th fri</code> ignore les mois sans cinquième vendredi). La répétition ne peut pas être utilisée avec le début d'entrée de temps (<code>/start</code>) ni avec la fin d'entrée de temps (<code>/end</code>, <code>/end?</code>, <code>/endt</code>, <code>/endt?</code>). Une seule sauvegarde peut créer au maximum 1000 enregistrements.
-</div>
+  <h3 id="save">Enregistrer : <code>!</code></h3>
+  <p>Écrire une ligne contenant seulement « ! » puis passer à la ligne revient à appuyer sur « Enregistrer ». Le « ！ » de la saisie japonaise fonctionne aussi. Ce qui est écrit sous la ligne « ! » n'est pas enregistré.</p>
+  <p>La ligne « ! » ne compte pas comme une ligne de valeur. Par exemple, si vous écrivez seulement « ! » sur la ligne qui suit <code>/timeis</code>, il n'y a pas de titre : « L'entrée de temps sans contenu a été ignorée » s'affiche et rien n'est enregistré. Après une ligne de symbole, écrivez d'abord le titre ou le nombre, puis « ! ».</p>
+  <pre>!</pre>
 
-<h3>20. Enregistrer : <code>!</code></h3>
-<p>Termine le document et lance l'enregistrement.</p>
-<p>La ligne <code>!</code> elle-même ne compte pas comme ligne de valeur. Par exemple, si vous n'écrivez que <code>!</code> sur la ligne qui suit <code>/timeis</code> (entrée de temps), l'erreur « aucun contenu » apparaît car le titre manque, et rien n'est enregistré. Écrivez le texte, le nombre ou le titre sur la ligne qui suit la ligne de type, puis ajoutez <code>!</code>.</p>
-<p>Un enregistrement sans contenu (un mémo sans texte, une tâche sans titre, une dépense avec seulement le nom du magasin, un enregistrement numérique sans valeur), une étiquette ou une heure associée sans rien à quoi se rattacher, et une date prévue illisible sont signalés comme des erreurs ligne par ligne avant l'enregistrement (la ligne devient rose). S'il y a ne serait-ce qu'une ligne en erreur, cet enregistrement n'écrit rien.</p>
-<pre>!</pre>
-
-<h2>Exemple complet</h2>
-
-<p>Voici un exemple complet de document en syntaxe du bloc-notes combinant plusieurs instructions.</p>
-
-<pre>Journal d'aujourd'hui
-#journal,meteo
+  <h2 id="example">Exemple combiné</h2>
+  <pre>Journal du jour
+#journal,météo
 ?2025-03-15
-,
-/mi
-Faire les courses
-Personnel
 ,
 /expense
 Supermarché
 Pommes
-200
+-200
 Lait
-180
+-180
+,
+/mood
+8
 ,
 /start
 Lecture
 ,
-/mood
-8
+/mi
+Faire les courses
+Privé
 !</pre>
-
-<div class="tip">
-  <strong>Astuce :</strong> En séparant avec <code>,</code>, vous pouvez saisir efficacement plusieurs enregistrements dans un même document. Ajoutez <code>!</code> à la fin pour enregistrer automatiquement.
-</div>
-
-  <h2>Documents associés</h2>
   <ul>
-    <li><a href="kftl.html">Bloc-notes</a></li>
-    <li><a href="mkfl.html">Bloc-notes d'entrées de temps</a></li>
-    <li><a href="kftl-template-struct.html">Structure des modèles</a></li>
+    <li>Lignes 1 à 3 : un mémo daté du 2025-03-15, avec les tags « journal » et « météo ».</li>
+    <li>À partir de « /expense » : deux dépenses au supermarché, 200 pour des pommes et 180 pour du lait.</li>
+    <li>À partir de « /mood » : un enregistrement d'humeur de 8.</li>
+    <li>À partir de « /start » : démarre l'entrée de temps « Lecture ».</li>
+    <li>À partir de « /mi » : la tâche « Faire les courses » du tableau « Privé ». Le nombre de lignes de champs d'une tâche est fixe, d'où sa place à la fin.</li>
+    <li>Un retour à la ligne après le dernier « ! » enregistre le tout en une fois.</li>
+  </ul>
+
+  <h2>En cas de problème</h2>
+  <ul>
+    <li>« Laissez le marqueur seul sur sa ligne et écrivez la valeur sur la suivante » — le symbole et la valeur sont sur la même ligne. Écrivez la valeur sur la ligne suivante.</li>
+    <li>« Veuillez effacer la saisie sur la ligne désactivée » — un mémo est écrit sur la ligne qui suit la fin d'un enregistrement. Insérez une ligne « , » entre les deux.</li>
+    <li>« Échec de l'analyse de la date/heure » — le format de date/heure est incorrect. Écrivez-la selon les « formats de date/heure acceptés » ci-dessus. Ce message apparaît aussi si vous écrivez « , » sans avoir rempli les champs d'une tâche ou d'une entrée de temps.</li>
+    <li>« Aucun enregistrement auquel rattacher l'étiquette, le texte ou l'heure associée » — vous avez écrit seulement un tag, un texte ou une date/heure, sans enregistrement auquel l'attacher.</li>
+  </ul>
+  <p>Les autres messages et le comportement quand l'enregistrement est impossible sont décrits dans « En cas de problème » de l'<a href="kftl.html">écran Bloc-notes</a>.</p>
+
+  <h2>Pages associées</h2>
+  <ul>
+    <li><a href="kftl.html">Écran Bloc-notes</a></li>
+    <li><a href="mkfl.html">Écran Bloc-notes d'entrées de temps</a></li>
+    <li><a href="kftl-template-struct.html">Structure des modèles</a> — enregistrer en modèle les formes que vous écrivez souvent</li>
   </ul>

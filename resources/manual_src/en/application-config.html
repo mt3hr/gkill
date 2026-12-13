@@ -1,211 +1,355 @@
-<!-- title: Settings - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Settings</span></nav>
-  <h1>Settings (Application Config)</h1>
-  <p>This screen manages application-wide settings and data structure configuration. You can adjust display preferences, behavior options, and external integrations.</p>
+<!-- title: Settings Screen - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Settings Screen</span></nav>
+  <h1>Settings Screen</h1>
+  <p>This screen sets how gkill looks and behaves, and how tags, record types and so on are arranged in the search sidebar. Open it from “Settings” (the gear button) at the top of the screen.</p>
+  <p>There are two kinds of Settings screen. Opened from Records (Simple view), it shows a Settings screen with only the commonly used items. Opened from a Detailed view screen such as Life Log View or Tasks, it shows the Settings screen with every item. In both, changes are not saved until you press “Apply” at the bottom.</p>
 
-  <h2>Top Action Buttons</h2>
+  <h2>What do you want to do?</h2>
+
+  <h3>Save the settings you changed</h3>
+  <ol>
+    <li>Change the items. “Language” and “Dark Theme” take effect on the screen as soon as you choose them.</li>
+    <li>Press “Apply” at the bottom. When saved, the screen reloads.</li>
+    <li>To quit without saving, press “Cancel”. “Language” and “Dark Theme” also go back to how they were.</li>
+  </ol>
+  <div class="tip">
+    <strong>Tip:</strong> Screens opened with buttons such as “Tag Structure” also have “Apply”. Pressing “Apply” there alone does not save anything yet. When you are back on the Settings screen, press “Apply” on the Settings screen too.
+  </div>
+
+  <h3>Change the display language</h3>
+  <ol>
+    <li>On the Detailed view Settings screen, choose a language in “Language”. The screen switches to that language right away.</li>
+    <li>Press “Apply”.</li>
+  </ol>
+  <p>The language is saved only in the browser you are using. On other devices and browsers, choose it in each one. Until you choose one, the browser's language (on Windows, the Windows display language) is used. If it is none of Japanese, English, Chinese, Korean, Spanish, French or German, English is used. The Records Settings screen has no “Language”, so switch to the Detailed view first.</p>
+
+  <h3>Use a dark color scheme</h3>
+  <p>Check “Dark Theme” and press “Apply”. It is on both the Records Settings screen and the Detailed view Settings screen.</p>
+
+  <h3>Switch between the Simple view and the Detailed view</h3>
+  <ul>
+    <li><strong>From Records (Simple view):</strong> Press “Switch to the detailed view” at the top of the Settings screen. You move to Life Log View, and other screens such as Tasks, Notepad and Port become available. Changes to other items are saved at the same time.</li>
+    <li><strong>From the Detailed view:</strong> Choose “Simple view” in “Display” and press “Apply”. You move to Records.</li>
+  </ul>
+  <p>Either way, the next time you log in you start in that view. In the Detailed view, you can choose the first screen to open (Life Log View, Tasks, Notepad, In Progress, Time Entry Notepad or Port) in “Default View on Startup”.</p>
+
+  <h3>Refresh the list as soon as you change a condition (Hot Reload)</h3>
+  <p>“Hot Reload” decides when Life Log View and the Tasks screen search. It is checked at first.</p>
+  <table>
+    <tr>
+      <th>Hot Reload</th>
+      <th>When you open the screen</th>
+      <th>When you change a condition in the sidebar</th>
+    </tr>
+    <tr>
+      <td>Checked</td>
+      <td>Searches right away with the conditions from the last time it was open.</td>
+      <td>Searches again right away every time you change one.</td>
+    </tr>
+    <tr>
+      <td>Unchecked</td>
+      <td>Does not search, so the list stays empty. The conditions remain in the sidebar.</td>
+      <td>The list stays as it is. It searches only when you press “Search” at the bottom of the sidebar.</td>
+    </tr>
+  </table>
+  <p>If you have many records and have to wait every time you change one condition, uncheck it. You can then set all your conditions and press “Search”.</p>
+
+  <h3>Set the period Life Log View searches at first (display days)</h3>
+  <ol>
+    <li>Check “Life Log View Display Days”. A field for the number of days appears, with 31 in it.</li>
+    <li>Change the number of days and press “Apply”.</li>
+  </ol>
+  <p>When you first open Life Log View, or reset the conditions with “Clear” at the bottom of the sidebar, it searches records from “that many days before today up to today”. If you have many records and it is slow to open, a shorter number of days makes it faster. Unchecked, it does not limit the period and searches all records (it is unchecked at first).</p>
+
+  <h3>Choose the board new tasks go into (Default Task Board Name)</h3>
+  <ol>
+    <li>Choose a board in “Default Task Board Name”. To use a board that does not exist yet, press “+” next to it, enter a name in “Board Name” and press “Add Board Name”.</li>
+    <li>Press “Apply”.</li>
+  </ol>
+  <p>The board you chose is filled in from the start in the following cases (“Inbox” at first).</p>
+  <ul>
+    <li>When you add a task by choosing “Tasks” from “+” (<a href="records.html#add">Adding Records</a>)</li>
+    <li>When you choose “Make Task” in a record's menu (<a href="records.html#menu">What you can do with added records</a>)</li>
+    <li>When you leave out the board name in the Notepad's way of writing a task (<code>/mi</code>) (<a href="kftl-syntax.html">Notepad Syntax Reference</a>)</li>
+  </ul>
+
+  <h3>Reorder or group the tags in the sidebar (Tag Structure)</h3>
+  <ol>
+    <li>Press “Tag Structure”. The tags shown in the sidebar are arranged as a tree.</li>
+    <li>On a computer, drag tags to reorder them. On a smartphone, long-press a tag and choose “Move up”, “Move down” or “Move to folder…” (on a computer, right-clicking shows the same menu).</li>
+    <li>To group several tags, make a folder with “Add Folder” and move them into it.</li>
+    <li>Press “Apply” on that screen, and when you are back on the Settings screen, press “Apply” on the Settings screen too.</li>
+  </ol>
+  <p>Right-click (long-press) a tag and choose “Edit” to change how that tag is handled.</p>
+  <ul>
+    <li><strong>Check on Init</strong> — When the screen opens, the tag is already checked in the sidebar.</li>
+    <li><strong>Force Hide</strong> — When the tag is not checked in the sidebar, records with that tag are kept out of the list even if they match the other conditions. Use it for a tag you put on records you usually do not want to see.</li>
+    <li><strong>Description</strong> — Write what you use the tag for. AI Integration uses it as a clue when looking for records.</li>
+  </ul>
+  <p>“Record Type Structure”, “Repository Structure”, “Profile Structure”, “Board Structure” and “Template Structure” can also be reordered and grouped into folders the same way (see “Parts of the screen” below).</p>
+
+  <h3>Save the web page you are viewing as a bookmark with one button (bookmarklet)</h3>
+  <ol>
+    <li>On the Detailed view Settings screen, press the “Bookmarklet” field. Its whole content is selected, so copy it with <kbd>Ctrl</kbd>+<kbd>C</kbd>.</li>
+    <li>Make a new bookmark in your browser's bookmarks bar. Give it a clear name such as “Save to gkill”, paste what you copied into the URL field, and save it.</li>
+    <li>Open the page you want to keep and press that bookmark. When a small window shows “ブックマーク保存しました” (“Bookmark saved”), the bookmark record has been added. The window closes after a moment.</li>
+  </ol>
+  <p>The record contains the page's address, title, description and image. It is sent to the gkill address you were using when you opened the Settings screen. Use it in a browser that can reach that address.</p>
+  <div class="tip">
+    <strong>Note:</strong> The bookmarklet contains a key for adding records to your account. Do not give it to anyone.
+  </div>
+
+  <h3>Show records you found to someone (share footer)</h3>
+  <ol>
+    <li>On the Detailed view Settings screen, check “Show Share Footer” and press “Apply” (it is unchecked at first).</li>
+    <li>“Share” and “Share Management” buttons appear at the bottom of the sidebar in Life Log View and Tasks.</li>
+    <li>Search with conditions that show the records you want to share, then press “Share” to make a link that shares them with the current search conditions. People who open the link can see the records without logging in to gkill (<a href="shared-page.html">Shared Page</a>).</li>
+    <li>You can review or delete the links you made in “Share Management”.</li>
+  </ol>
+
+  <h3>Reload the repositories (Reload)</h3>
+  <p>Press “Reload” and gkill reloads the repositories, and the screen reloads too. Use it in cases like these:</p>
+  <ul>
+    <li>The administrator added repositories or changed their assignment, but they do not appear in the sidebar</li>
+    <li>Records from a plugin you just installed do not appear (<a href="plugin.html">Plugins</a>)</li>
+  </ul>
+  <p>Long-press “Reload” to also clear what was prepared in advance for photo thumbnails, videos converted for playback and viewing the contents of zip files. Use it when thumbnails stay out of date. These are made again the next time they are shown, so showing them is slow for a while.</p>
+
+  <h3>Open the Server Settings</h3>
+  <p>The “Server Settings” button appears at the top of the Detailed view Settings screen only when you are logged in with the administrator account (User ID <code>admin</code>). The account you registered first for yourself is not an administrator, so it does not appear.</p>
+  <ol>
+    <li>Press “Logout” on the Settings screen.</li>
+    <li>On the login screen, enter <code>admin</code> in “User ID” and the admin account's password as the password, and log in.</li>
+    <li>Open “Settings” and press “Server Settings” at the top (<a href="server-config.html">Server Settings</a>).</li>
+  </ol>
+  <p>The admin account's password is the one you set in “Admin Password” on the screen where you first registered an account. If you do not know it, see “If something goes wrong” below.</p>
+
+  <h2>What's on the screen</h2>
+
+  <h3>Detailed view Settings screen</h3>
+  <p>Buttons at the top:</p>
   <table>
     <tr>
       <th>Button</th>
-      <th>Description</th>
+      <th>What it does</th>
     </tr>
     <tr>
-      <td>Server Settings (admin only)</td>
-      <td>Opens the server configuration screen for port, TLS, access restrictions, and other server-level settings. Only visible to administrator accounts.</td>
+      <td>Server Settings</td>
+      <td>Opens settings for all of gkill, such as the listening address and accounts. Shown only for the administrator account (<code>admin</code>) (<a href="server-config.html">Server Settings</a>).</td>
     </tr>
     <tr>
       <td>Reload</td>
-      <td>Refreshes data from the server. Long-press to force a full reload.</td>
+      <td>Reloads the repositories. Long-press to also clear what was prepared for thumbnails, videos and zip files (see “Reload the repositories” above).</td>
     </tr>
     <tr>
       <td>Logout</td>
-      <td>Ends the current session and logs out.</td>
+      <td>Logs out and returns to the login screen. Long-press to also close the repositories gkill has open for this account before logging out.</td>
     </tr>
   </table>
 
-  <h2>General Settings</h2>
+  <p>Items:</p>
   <table>
     <tr>
-      <th>Setting</th>
-      <th>Type</th>
+      <th>Item</th>
       <th>Description</th>
     </tr>
     <tr>
       <td>Language</td>
-      <td>Dropdown</td>
-      <td>Choose the interface language: ja (Japanese), en (English), zh (Chinese), ko (Korean), es (Spanish), fr (French), de (German). Until you choose one, gkill follows your browser's language (on Windows, the Windows display language). If that language is not one of these seven, gkill uses English.</td>
+      <td>Choose the language of the screens. It is saved only in this browser (see “Change the display language” above).</td>
     </tr>
     <tr>
       <td>Dark Theme</td>
-      <td>Checkbox</td>
-      <td>Toggle dark mode on or off. Suitable for low-light environments.</td>
+      <td>Uses a dark color scheme.</td>
     </tr>
     <tr>
       <td>Hot Reload</td>
-      <td>Checkbox</td>
-      <td>When enabled, the life log view automatically refreshes when data changes are detected.</td>
+      <td>Whether Life Log View and Tasks search right away when you open the screen and when you change conditions (see “Refresh the list as soon as you change a condition” above). It is checked at first.</td>
     </tr>
     <tr>
       <td>Show Tags in List</td>
-      <td>Checkbox</td>
-      <td>Controls whether tags are displayed on record cards in list views.</td>
+      <td>Shows the tags on the records in the list. It is checked at first.</td>
     </tr>
     <tr>
       <td>Show Share Footer</td>
-      <td>Checkbox</td>
-      <td>Controls whether sharing options are displayed in the footer area.</td>
-    </tr>
-  </table>
-
-  <h2>Display Settings</h2>
-  <table>
-    <tr>
-      <th>Setting</th>
-      <th>Type</th>
-      <th>Description</th>
+      <td>Shows “Share” and “Share Management” buttons at the bottom of the sidebar in Life Log View and Tasks (see “Show records you found to someone” above).</td>
     </tr>
     <tr>
-      <td>Life Log View Display Period</td>
-      <td>Checkbox + Number</td>
-      <td>Sets the number of days of records to display in the life log view. Set to -1 for unlimited. A shorter period loads faster.</td>
+      <td>Life Log View Display Days</td>
+      <td>When checked, sets the period Life Log View searches at first as a number of days. When unchecked, the period is not limited (see “Set the period Life Log View searches at first” above).</td>
     </tr>
     <tr>
       <td>Display</td>
-      <td>Dropdown</td>
-      <td>Switches between the simple view (starts from Records, with fewer items) and the detailed view (Life Log View and every feature). Applying moves to the screen of that view, and the next login starts there too.</td>
+      <td>Switches between “Simple view” (screens with fewer items, starting from Records) and “Detailed view” (all screens, such as Life Log View).</td>
     </tr>
     <tr>
-      <td>Default Page</td>
-      <td>Dropdown</td>
-      <td>Choose which page is shown after login. Only available in the detailed view.</td>
+      <td>Default View on Startup</td>
+      <td>The first screen opened after you log in. Shown only when “Display” is “Detailed view”.</td>
     </tr>
     <tr>
       <td>Life Log View Image Columns</td>
-      <td>Number (1-10)</td>
-      <td>Sets the number of columns for the thumbnail grid in the life log view. Adjust based on your screen size.</td>
+      <td>How many images are placed side by side when you switch to showing only images with “Toggle Image View” at the bottom of the list (1–10).</td>
     </tr>
     <tr>
-      <td>Default Task Board</td>
-      <td>Dropdown + Add button</td>
-      <td>Sets the default board shown on the task screen. Use the add button to create new boards.</td>
-    </tr>
-  </table>
-
-  <h2>External Integration</h2>
-  <table>
-    <tr>
-      <th>Setting</th>
-      <th>Type</th>
-      <th>Description</th>
+      <td>Default Task Board Name</td>
+      <td>The board filled in from the start for new tasks. You can add a new board name with “+” (see “Choose the board new tasks go into” above).</td>
     </tr>
     <tr>
       <td>Bookmarklet</td>
-      <td>Read-only</td>
-      <td>A JavaScript bookmarklet URL for your browser's bookmark bar. Use it to save bookmarks to gkill with one click from any webpage.</td>
+      <td>The content of a button for keeping pages, which you register as a browser bookmark (see “Save the web page you are viewing as a bookmark with one button” above).</td>
     </tr>
     <tr>
       <td>Google Map API Key</td>
-      <td>Text input</td>
-      <td>Enter your Google Map API key to enable GPS map features. The map view requires this key to function.</td>
+      <td>The Google Maps key used to show the map in Life Log View (your movement tracks) and the map for “Location” in the sidebar.</td>
     </tr>
   </table>
 
-  <h2>Data Structure Management</h2>
-  <p>These buttons open dedicated editors for managing how your data is organized. These structures are shared across all devices, while the default task board is a per-device setting. Every item and folder in these structures can carry a description: write what it is for and how you use it, and AI integration reads it as a hint when looking for records.</p>
+  <p>Buttons for editing structures and more (each opens its own editing screen):</p>
   <table>
     <tr>
       <th>Button</th>
-      <th>Description</th>
+      <th>What it edits</th>
     </tr>
     <tr>
       <td>Tag Structure</td>
-      <td>Manage the tag hierarchy and tag groupings. You can edit the parent-child relationships and the order of tags.</td>
+      <td>The order and grouping of the tags listed under “Tag” in the sidebar, and each tag's “Check on Init”, “Force Hide” and “Description” (see “Reorder or group the tags in the sidebar” above).</td>
     </tr>
     <tr>
       <td>Repository Structure</td>
-      <td>Manage the grouping, ordering, and initial check state of storage locations shown in the search sidebar (adding or deleting actual storage locations is done from Account Management in Server Settings).</td>
+      <td>The order and grouping of the repositories listed in “Storage Details” under “Repository” in the sidebar, and which ones are checked from the start. Adding or removing the repositories themselves is done by logging in with the administrator account (<code>admin</code>) and going to Settings → Server Settings → Account Management → “Assign Storage” (<a href="manage-account.html">Account Management</a>).</td>
     </tr>
     <tr>
       <td>Profile Structure</td>
-      <td>Manage the settings for each device you use (profiles). You can edit their order and grouping.</td>
+      <td>The order and grouping of the “Profiles” listed in “Storage” under “Repository” in the sidebar, and which ones are checked from the start. Repositories are assigned to profiles in Assign Storage, and checking a profile shows the records of the repositories assigned to it.</td>
     </tr>
     <tr>
       <td>Record Type Structure</td>
-      <td>Manage the grouping, ordering, and initial check state of record types shown in the search sidebar.</td>
+      <td>The order and grouping of “Record Types” in the sidebar (memo, time entry, task and so on), and which types are checked from the start.</td>
     </tr>
     <tr>
       <td>Board Structure</td>
-      <td>Manages the order of task boards. You can reorder them, remove boards you no longer use, and edit each board's description.</td>
+      <td>The order of the task boards. You can also delete boards you no longer use and edit each board's “Description”.</td>
     </tr>
     <tr>
       <td>Template Structure</td>
-      <td>Manage memo pad text templates for quick input. Create and edit boilerplate text entries.</td>
+      <td>Make and edit the fixed texts (templates) you call up in the Notepad (<a href="kftl-template-struct.html">Template Structure</a>).</td>
     </tr>
     <tr>
       <td>Aggregation View</td>
-      <td>Manage data aggregation and summary view configurations.</td>
+      <td>Build aggregations that count, total or graph your records. The aggregations you build appear in the Aggregation View opened with “Toggle Aggregation View” in Life Log View, and on the Dashboard. How to build them is explained with pictures on the <a href="dnote.html#create">Aggregation View</a> page.</td>
     </tr>
     <tr>
       <td>Related Information</td>
-      <td>Manage related information structures.</td>
+      <td>Build rules for showing other records close in time (for example, the mood or time entries around it) below the detailed display of a record you select in Life Log View (<a href="ryuu.html">Related Information</a>).</td>
     </tr>
     <tr>
       <td>Search Conditions</td>
-      <td>Opens one dialog that gathers the settings related to search conditions. It has three sections:
+      <td>Brings settings related to search conditions together on one screen. It has the following three sections.
         <ul>
-          <li><strong>Search shortcuts</strong>: Save frequently used search conditions under a name. Conditions for the Life Log View and the Task Board are registered, edited, reordered and deleted separately, and can be applied from the recall button at the bottom right of each screen's sidebar.</li>
-          <li><strong>In Progress</strong>: Configure the search conditions used to find timestamp sessions in progress. They apply to the Active Sessions screen, the in-progress sessions shown alongside record details, and the sessions targeted by end commands in memo pad syntax. Turning on "Customize Search Criteria" reveals a button for editing the conditions, and you can narrow them down by tag and keyword. Turning it back off restores the standard behavior that covers every timestamp.</li>
-          <li><strong>Dashboard</strong>: Configure the search conditions for Aggregation View and tasks displayed on the Dashboard screen.</li>
+          <li><strong>Search shortcuts</strong> — Save search conditions you use often under a name. You can register, edit, reorder and delete them separately for Life Log View (“Life Log Search Conditions”) and for Tasks (“Task Search Conditions”), and use them by choosing from the round button at the bottom right of each screen's sidebar.</li>
+          <li><strong>In Progress</strong> — The conditions used to find the time entries you are currently doing. They apply to the list on the In Progress screen, the “ongoing time entries” shown in a record's detailed display, and the targets when ending a time entry with the Notepad syntax. Check “Customize Search Criteria” to show a button for editing the conditions, where you can narrow down by tags and keywords. Uncheck it to make all time entries targets again.</li>
+          <li><strong>Dashboard</strong> — The search conditions used for the Dashboard's aggregations (“Aggregate Search Condition”) and task list (“Task Search Condition”).</li>
         </ul>
       </td>
     </tr>
     <tr>
       <td>Skills</td>
-      <td>Manage the procedures (skills) handed to AI assistants through AI Integration. For each skill you can view its contents, download it as a zip and delete it. Uploading a zip shows which files will be added, deleted or changed, and then replaces the whole skill. See "Skills" in <a href="mcp.html">AI Integration</a> for details.</td>
+      <td>Manage the instructions (skills) given to the AI through AI Integration. For each skill you can “View” its contents, “Download” it as a zip and “Delete” it, and with “Upload zip” you replace a whole skill after checking which files will be added, removed and changed. Skills are saved right away without waiting for “Apply” on the Settings screen (“Skills” on the <a href="mcp.html">AI Integration</a> page).</td>
     </tr>
   </table>
+  <p>You can write a “Description” for the items and folders of each structure. If you write what an item is for and how you use it, AI Integration reads it as a clue when looking for records.</p>
 
-  <h2>Bottom Action Buttons</h2>
+  <p>Buttons and text at the bottom:</p>
   <table>
     <tr>
-      <th>Button</th>
+      <th>Name</th>
       <th>Description</th>
     </tr>
     <tr>
       <td>Apply</td>
-      <td>Save all changes.</td>
+      <td>Saves all changes and reloads the screen.</td>
     </tr>
     <tr>
       <td>Cancel</td>
-      <td>Discard changes and close the screen.</td>
+      <td>Discards the changes and closes.</td>
+    </tr>
+    <tr>
+      <td>Version display (small right-aligned text)</td>
+      <td>The gkill version, when it was built, and the number of the source it was built from. Press it to open gkill's public page.</td>
     </tr>
   </table>
 
-  <h2>Footer</h2>
-  <p>The bottom of the screen displays application information:</p>
+  <h3>Records (Simple view) Settings screen</h3>
+  <p>The screen opened with “Settings” in Records has only the commonly used items. It has no “Language” and no “Logout”. To use them, move to the Detailed view with “Switch to the detailed view”.</p>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Reload</td>
+      <td>The same as “Reload” on the Detailed view Settings screen. Long-pressing works the same too.</td>
+    </tr>
+    <tr>
+      <td>Switch to the detailed view</td>
+      <td>Saves changes to the other items as well and moves to Life Log View.</td>
+    </tr>
+    <tr>
+      <td>Dark Theme</td>
+      <td>Uses a dark color scheme.</td>
+    </tr>
+    <tr>
+      <td>Tag Structure, Record Type Structure, Template Structure</td>
+      <td>The same as the buttons of the same name on the Detailed view Settings screen. Tag Structure and Record Type Structure also affect the order in the Records sidebar.</td>
+    </tr>
+    <tr>
+      <td>Apply, Cancel</td>
+      <td>Save the changes, or discard them and close.</td>
+    </tr>
+  </table>
+
+  <h2>Good to know</h2>
+  <h3>Where settings apply</h3>
+  <table>
+    <tr>
+      <th>Setting</th>
+      <th>Where it applies</th>
+    </tr>
+    <tr>
+      <td>Language</td>
+      <td>Only the browser you are using.</td>
+    </tr>
+    <tr>
+      <td>Tag Structure, Repository Structure, Profile Structure, Record Type Structure, Board Structure, Template Structure, Aggregation View, Related Information, Search Conditions, Skills</td>
+      <td>One per account. They are the same whichever device you open them from.</td>
+    </tr>
+    <tr>
+      <td>Others (Dark Theme, Hot Reload, Display, Default View on Startup, Default Task Board Name, Google Map API Key and so on)</td>
+      <td>Per profile. The profile is the one the administrator has chosen in “Profile” in the Server Settings. If you connect to the same gkill from a computer and a smartphone, the same settings apply to both.</td>
+    </tr>
+  </table>
   <ul>
-    <li><strong>Version number</strong> — Clickable link to the project page.</li>
-    <li><strong>Build timestamp</strong> — Date and time when the application was built.</li>
-    <li><strong>Commit hash</strong> — The Git commit the build was created from.</li>
+    <li>For Life Log View Image Columns, about 1–2 is easy to view on a smartphone and about 3–5 on a computer.</li>
+    <li>To show maps, enable the Maps JavaScript API in the Google Cloud Console, create a key, and enter it in “Google Map API Key”.</li>
   </ul>
 
-  <div class="tip">
-    <strong>Tip:</strong> After changing settings, press "Apply" to save. Press "Cancel" to discard all changes.
-  </div>
+  <h2>If something goes wrong</h2>
+  <h3>A setting I changed has gone back</h3>
+  <p>Check that you pressed “Apply” on the Settings screen. “Apply” on a screen such as “Tag Structure” alone does not save. Closing with “Cancel” or × discards the changes.</p>
+  <h3>The list stays empty when I open Life Log View or Tasks</h3>
+  <p>If “Hot Reload” is unchecked, opening the screen does not search. Press “Search” at the bottom of the sidebar.</p>
+  <h3>There is no “Server Settings” button</h3>
+  <p>Log in again with the administrator account (<code>admin</code>) (see “Open the Server Settings” above). The Records Settings screen has no Server Settings button.</p>
+  <p>If you do not know the admin account's password (if you installed with the installer's quick install, it is set to a value nobody is told), run the following command on the computer running gkill. It shows the latter part of an address for setting a new password (<code>/set_new_password?…</code>); add it to the end of the address you usually open gkill at (for example <code>http://localhost:9999</code>), open it in a browser, and set a new password.</p>
+  <pre>gkill_server reset_password admin</pre>
 
-  <div class="tip">
-    <strong>Tip:</strong> For smartphones, set image columns to 1-2. For desktop screens, 3-5 columns works well.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> To use GPS map features, enable the Maps JavaScript API in Google Cloud Console, get a Google Map API key, and set it.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Related pages</h2>
   <ul>
-    <li><a href="server-config.html">Server Config (Admin only)</a></li>
-    <li><a href="manage-account.html">Account Management (Admin only)</a></li>
+    <li><a href="simple-record-view.html">Records</a></li>
+    <li><a href="server-config.html">Server Settings</a></li>
+    <li><a href="manage-account.html">Account Management</a></li>
     <li><a href="dnote.html">Aggregation View</a></li>
     <li><a href="ryuu.html">Related Information</a></li>
     <li><a href="kftl-template-struct.html">Template Structure</a></li>
+    <li><a href="shared-page.html">Shared Page</a></li>
+    <li><a href="mcp.html">AI Integration</a></li>
   </ul>

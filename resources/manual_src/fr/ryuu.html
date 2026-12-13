@@ -1,182 +1,132 @@
 <!-- title: Informations associées - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Informations associées</span></nav>
   <h1>Informations associées</h1>
-  <p>Écran de définition des conditions pour rechercher et afficher automatiquement les enregistrements liés à une entrée du journal de vie. Vous pouvez configurer des requêtes par définition pour visualiser les relations entre les enregistrements.</p>
-  <div class="tip">
-    <strong>Astuce :</strong> Les informations associées sont une sous-vue qui s'affiche lorsque vous sélectionnez un enregistrement dans la Vue du journal de vie. Elles sont accessibles depuis la Vue du journal de vie.
-  </div>
+  <p>Quand vous sélectionnez un enregistrement dans la Vue du journal de vie, cette fonction cherche automatiquement d'autres enregistrements proches dans le temps et les affiche. Vous voyez ainsi le contexte avant et après, par exemple « l'humeur au moment d'écrire un mémo » ou « les dépenses notées avant de démarrer une entrée de temps ».</p>
+  <p>Les Informations associées ont elles aussi <strong>un endroit pour consulter</strong> et <strong>un endroit pour créer</strong>.</p>
+  <ul>
+    <li><strong>Consulter</strong> — ouvrez le détail avec « Basculer la vue détaillée » en haut de la Vue du journal de vie : elles s'affichent en dessous. Ici, on consulte seulement : le contenu ne peut pas être modifié.</li>
+    <li><strong>Créer et modifier</strong> — appuyez sur « Informations associées » dans l'écran des paramètres pour ouvrir l'écran d'édition. Cette page s'ouvre aussi depuis le « ? » de cet écran.</li>
+  </ul>
+  <p>Au départ, rien n'est défini : pour les utiliser, commencez par en créer.</p>
 
-  <h2>Gestion des définitions</h2>
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux consulter les informations associées</h3>
+  <ol>
+    <li>Appuyez sur « Basculer la vue détaillée » en haut de la Vue du journal de vie.</li>
+    <li>Appuyez sur un enregistrement de la liste. Le détail s'affiche à droite, et les informations associées en dessous.</li>
+    <li>Appuyez sur un autre enregistrement pour relancer la recherche autour de celui-ci.</li>
+  </ol>
+  <p>S'il y a au moins deux jeux d'informations associées (définitions), passez de l'un à l'autre avec les onglets du haut.</p>
+
+  <h3>Je veux créer des informations associées (exemple : l'humeur du moment)</h3>
+  <ol>
+    <li>Appuyez sur « Informations associées » dans l'écran des paramètres pour ouvrir l'écran d'édition.</li>
+    <li>Appuyez sur « + » en bas à droite.</li>
+    <li>Saisissez « Humeur » dans « Titre ». Appuyez sur « Ajouter une condition », choisissez « Type de données » dans « Condition » et « Humeur » dans « Valeur de condition ».</li>
+    <li>Dans « Condition d'extraction », choisissez « Proche dans le temps », puis appuyez sur « Enregistrer ».</li>
+    <li>Appuyez sur « Appliquer » dans l'écran d'édition, puis <strong>revenez à l'écran des paramètres et appuyez de nouveau sur « Appliquer ».</strong> C'est seulement à ce moment que tout est enregistré.</li>
+  </ol>
+  <p>Désormais, chaque fois que vous sélectionnez un enregistrement, l'enregistrement d'humeur le plus proche dans le temps, dans l'heure avant ou après, s'affiche.</p>
+
+  <h3>Je veux changer la plage de recherche</h3>
+  <p>Au départ, la recherche se fait dans l'heure avant et après l'enregistrement sélectionné, avec les conditions de la colonne sélectionnée dans la Vue du journal de vie. Pour changer la plage ou les enregistrements recherchés, cochez « Personnaliser les critères de recherche » dans l'écran d'ajout ou de modification.</p>
+  <ul>
+    <li>Dans « Plage de recherche (n heures) », saisissez combien d'heures avant et après chercher.</li>
+    <li>Appuyez sur « Critères de recherche » pour définir des critères de recherche distincts de ceux de la colonne (dépôt, tags, etc.).</li>
+  </ul>
+
+  <h3>Je veux chercher seulement avant, ou seulement après</h3>
+  <p>Choisissez-le dans « Condition d'extraction ».</p>
+  <ul>
+    <li>« Proche dans le temps » — affiche l'enregistrement le plus proche, avant ou après.</li>
+    <li>« Proche dans le temps (avant) » — affiche l'enregistrement le plus proche avant l'enregistrement sélectionné (du début de la plage de recherche jusqu'à la date/heure de cet enregistrement).</li>
+    <li>« Proche dans le temps (après) » — affiche l'enregistrement le plus proche après l'enregistrement sélectionné (de la date/heure de cet enregistrement jusqu'à la fin de la plage de recherche).</li>
+  </ul>
+
+  <h3>Je veux ouvrir un enregistrement trouvé</h3>
+  <p>Double-cliquez sur un enregistrement affiché dans les informations associées : une fenêtre qui n'affiche que cet enregistrement s'ouvre. Un simple appui fait défiler jusqu'à l'heure de cet enregistrement les colonnes dont la flèche pointe vers la droite (voir « Je veux caler les autres colonnes sur la même période » dans l'<a href="rykv.html">écran Vue du journal de vie</a>).</p>
+
+  <h3>Je veux modifier, supprimer ou réordonner des informations associées créées</h3>
+  <p>Cela se fait dans l'écran d'édition, ouvert avec « Informations associées » de l'écran des paramètres.</p>
+  <ul>
+    <li>Modifier ou supprimer : faites un clic droit sur un élément et choisissez « Modifier » ou « Supprimer ». Un double-clic ouvre aussi la modification.</li>
+    <li>Réordonner : sur ordinateur, déplacez par glisser-déposer.</li>
+    <li>Répartir en jeux : ajoutez un jeu avec le « + » (« Ajouter une définition ») à côté des onglets du haut, et saisissez son nom dans « Nom de la définition ». La corbeille (« Supprimer la définition ») à côté du nom supprime le jeu (elle n'apparaît que s'il y a au moins deux jeux).</li>
+  </ul>
+  <p>Ensuite, appuyez sur « Appliquer » dans l'écran d'édition, puis sur « Appliquer » de l'écran des paramètres.</p>
+
+  <h2>Éléments de l'écran</h2>
+  <h3>L'endroit pour consulter (sous le détail)</h3>
+  <p>Chaque élément s'affiche sur une ligne, sous la forme « Titre : préfixe [enregistrement trouvé] suffixe ».</p>
   <table>
     <tr>
-      <th>Élément</th>
-      <th>Description</th>
+      <th>Enregistrement trouvé</th>
+      <th>Affichage</th>
     </tr>
     <tr>
-      <td>Onglets</td>
-      <td>Chaque définition est affichée sous forme d'onglet. Cliquez sur un onglet pour basculer entre les définitions.</td>
+      <td>Aucun trouvé</td>
+      <td>« --- » s'affiche.</td>
     </tr>
     <tr>
-      <td>Nom de la définition</td>
-      <td>Champ de texte permettant de modifier le nom de la définition.</td>
+      <td>Humeur</td>
+      <td>En étoiles (jusqu'à 5, demi-étoiles comprises).</td>
     </tr>
     <tr>
-      <td>Bouton ＋ (à côté des onglets)</td>
-      <td>Ajoute une nouvelle définition.</td>
+      <td>Enregistrement numérique</td>
+      <td>Seulement le nombre.</td>
     </tr>
     <tr>
-      <td>Bouton supprimer</td>
-      <td>Supprime la définition actuellement affichée.</td>
+      <td>Autres</td>
+      <td>Le contenu de l'enregistrement, avec ses tags, textes et notifications.</td>
     </tr>
   </table>
 
-  <h2>Liste des requêtes</h2>
-  <p>Chaque définition affiche une liste de requêtes. Le bouton flottant ＋ permet d'ajouter une nouvelle requête.</p>
-
-  <h2>Paramètres des requêtes</h2>
+  <h3>Champs de l'écran d'ajout et de modification</h3>
   <table>
     <tr>
-      <th>Paramètre</th>
-      <th>Type</th>
-      <th>Description</th>
+      <th>Champ</th>
+      <th>Utilisation</th>
     </tr>
     <tr>
-      <td>Titre</td>
-      <td>Saisie de texte</td>
-      <td>Définit le nom d'affichage de la requête.</td>
+      <td>Titre, Préfixe, Suffixe</td>
+      <td>Le nom affiché, et le texte ajouté avant et après l'enregistrement trouvé.</td>
     </tr>
     <tr>
-      <td>Préfixe</td>
-      <td>Saisie de texte</td>
-      <td>Texte affiché avant la valeur correspondante.</td>
-    </tr>
-    <tr>
-      <td>Suffixe</td>
-      <td>Saisie de texte</td>
-      <td>Texte affiché après la valeur correspondante.</td>
-    </tr>
-    <tr>
-      <td>Groupe de conditions</td>
-      <td>Éditeur de conditions</td>
-      <td>Filtre les cibles de correspondance à l'aide de conditions AND/OR. Des conditions qui comparent avec l'enregistrement sélectionné sont également disponibles (voir ci-dessous).</td>
+      <td>Condition de jointure, Ajouter une condition, Ajouter un groupe</td>
+      <td>Déterminent quels enregistrements chercher. Ils se règlent comme les « Conditions » de la <a href="dnote.html">Vue d'agrégation</a>. Les conditions qui comparent avec l'enregistrement sélectionné (« Le titre est égal à la cible », « Toutes les étiquettes sont égales à la cible », « Certaines étiquettes sont égales à la cible », « Le type de données est égal à la cible », « L'ID est égal à la cible ») sont aussi disponibles.</td>
     </tr>
     <tr>
       <td>Condition d'extraction</td>
-      <td>Liste déroulante</td>
-      <td>Sélectionne la méthode de correspondance temporelle.</td>
-    </tr>
-    <tr>
-      <td>Période de recherche (heures)</td>
-      <td>Saisie numérique</td>
-      <td>Spécifie la plage horaire de recherche des enregistrements associés, en heures.</td>
+      <td>Choisissez parmi « Proche dans le temps », « Proche dans le temps (avant) » et « Proche dans le temps (après) ».</td>
     </tr>
     <tr>
       <td>Personnaliser les critères de recherche</td>
-      <td>Case à cocher ＋ bouton</td>
-      <td>Activez cette option pour utiliser une requête de recherche personnalisée. Le bouton ouvre l'éditeur de requête.</td>
+      <td>Une fois coché, « Critères de recherche » et « Plage de recherche (n heures) » apparaissent.</td>
+    </tr>
+    <tr>
+      <td>Réinitialiser, Enregistrer</td>
+      <td>« Réinitialiser » remet la saisie à zéro, « Enregistrer » revient à l'écran d'édition.</td>
     </tr>
   </table>
+  <p>La barre en haut de l'écran d'édition contient « Transparent », « ? » et « × ». « Appliquer » transmet les modifications à l'écran des paramètres et ferme ; « Annuler » ferme sans transmettre les modifications.</p>
 
-  <h3>Conditions qui comparent avec l'enregistrement sélectionné</h3>
-  <p>Dans un groupe de conditions, vous pouvez aussi choisir des conditions qui comparent avec l'enregistrement actuellement sélectionné. Utile pour faire apparaître automatiquement « les enregistrements portant les mêmes étiquettes » ou « les enregistrements du même type ».</p>
-  <table>
-    <tr>
-      <th>Condition</th>
-      <th>Signification</th>
-    </tr>
-    <tr>
-      <td>Le titre est égal à la cible</td>
-      <td>N'affiche que les enregistrements dont le titre est identique à celui de l'enregistrement sélectionné.</td>
-    </tr>
-    <tr>
-      <td>Toutes les étiquettes sont égales à la cible</td>
-      <td>N'affiche que les enregistrements dont toutes les étiquettes sont identiques à ceux de l'enregistrement sélectionné.</td>
-    </tr>
-    <tr>
-      <td>Certaines étiquettes sont égales à la cible</td>
-      <td>Affiche les enregistrements qui partagent au moins une étiquette avec l'enregistrement sélectionné.</td>
-    </tr>
-    <tr>
-      <td>Le type de données est égal à la cible</td>
-      <td>N'affiche que les enregistrements du même type (mémo, entrée de temps, etc.) que l'enregistrement sélectionné.</td>
-    </tr>
-    <tr>
-      <td>L'ID est égal à la cible</td>
-      <td>N'affiche que l'enregistrement sélectionné lui-même.</td>
-    </tr>
-  </table>
-
-  <h2>Conditions d'extraction</h2>
-  <table>
-    <tr>
-      <th>Type</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Proche dans le temps</td>
-      <td>Correspond aux enregistrements dont l'heure est la plus proche, avant et après l'enregistrement cible.</td>
-    </tr>
-    <tr>
-      <td>Proche dans le temps (avant)</td>
-      <td>Correspond à l'enregistrement dont l'heure est la plus proche avant l'enregistrement cible.</td>
-    </tr>
-    <tr>
-      <td>Proche dans le temps (après)</td>
-      <td>Correspond à l'enregistrement dont l'heure est la plus proche après l'enregistrement cible.</td>
-    </tr>
-  </table>
-
-  <h2>Boutons d'édition de requête</h2>
-  <table>
-    <tr>
-      <th>Bouton</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Réinitialiser</td>
-      <td>Annule les modifications en cours.</td>
-    </tr>
-    <tr>
-      <td>Enregistrer</td>
-      <td>Enregistre les modifications de la requête.</td>
-    </tr>
-  </table>
-
-  <h2>Boutons d'action inférieurs</h2>
-  <table>
-    <tr>
-      <th>Bouton</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Appliquer</td>
-      <td>Enregistre toutes les modifications des définitions et requêtes.</td>
-    </tr>
-    <tr>
-      <td>Annuler</td>
-      <td>Annule les modifications et ferme la boîte de dialogue.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Les informations associées sont utilisées pour afficher automatiquement les enregistrements liés lorsque vous consultez des enregistrements dans la Vue du journal de vie.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Une période de recherche plus courte ne fait correspondre que les enregistrements temporellement plus proches.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Créez plusieurs définitions pour définir différents types de relations.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Activez « Personnaliser les critères de recherche » pour définir des conditions de recherche plus précises.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Bon à savoir</h2>
   <ul>
-    <li><a href="application-config.html">Paramètres</a></li>
-    <li><a href="rykv.html">Vue du journal de vie</a></li>
-    <li><a href="getting-started.html">Premiers pas</a></li>
+    <li>Vous pouvez afficher plusieurs enregistrements du même type. Par exemple, avec deux lignes « Humeur avant » (avant) et « Humeur après » (après), vous voyez comment l'humeur a changé avant et après un événement.</li>
+  </ul>
+
+  <h2>En cas de problème</h2>
+  <h3>« --- » s'affiche toujours</h3>
+  <ul>
+    <li>Au départ, la plage de recherche est d'une heure avant et après. Pour afficher des enregistrements plus éloignés, élargissez « Plage de recherche (n heures) » avec « Personnaliser les critères de recherche ».</li>
+    <li>Au départ, la recherche utilise les conditions de la colonne sélectionnée dans la Vue du journal de vie. Si cette colonne filtre par tag ou par dépôt, les enregistrements qui n'y correspondent pas ne sont pas trouvés.</li>
+    <li>Vérifiez qu'après « Appliquer » de l'écran d'édition, vous avez aussi appuyé sur « Appliquer » dans l'écran des paramètres.</li>
+  </ul>
+
+  <h2>Pages associées</h2>
+  <ul>
+    <li><a href="rykv.html">Écran Vue du journal de vie</a> — où consulter les informations associées</li>
+    <li><a href="dnote.html">Vue d'agrégation</a> — comment définir les conditions</li>
+    <li><a href="application-config.html">Écran des paramètres</a></li>
   </ul>

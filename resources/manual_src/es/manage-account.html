@@ -1,65 +1,217 @@
-<!-- title: Gesti&oacute;n de cuentas - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Gestión de cuentas</span></nav>
-  <h1>Gesti&oacute;n de cuentas</h1>
-  <p>Esta pantalla gestiona las cuentas de usuario. Solo los administradores pueden acceder.</p>
+<!-- title: Gestión de cuentas - Ayuda -->
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Gestión de cuentas</span></nav>
+  <h1>Gestión de cuentas</h1>
+  <p>En esta pantalla se añaden o desactivan las cuentas de las personas que usan gkill, y se vuelven a fijar sus contraseñas. Aquí también se decide dónde se guardan los registros de cada cuenta (los repositorios).</p>
+  <p>Solo el administrador puede abrirla. Inicie sesión con la cuenta de administrador (<code>admin</code>) y abra Configuración → Configuración del servidor → «Gestión de cuentas», en ese orden. Al iniciar sesión con <code>admin</code> se abre la «Vista del registro de vida»; si pulsa «Configuración» arriba, aparece «Configuración del servidor» arriba a la derecha de la pantalla de configuración (no está en la pantalla de configuración de la «Vista de registros»).</p>
 
-  <h2>Bot&oacute;n superior</h2>
-  <p>Pulse el bot&oacute;n <strong>Agregar cuenta</strong> para crear una nueva cuenta.</p>
+  <h2>En estos casos</h2>
 
-  <h2>Lista de cuentas</h2>
-  <p>Las cuentas registradas se muestran en una lista. Cada fila de cuenta contiene los siguientes elementos:</p>
+  <h3>Quiero crear una cuenta para otra persona</h3>
+  <ol>
+    <li>Pulse «Agregar cuenta» arriba a la derecha.</li>
+    <li>Escriba en «ID de usuario» el nombre de la cuenta de esa persona y pulse «Agregar cuenta». Normalmente no se marca «Crear solo la cuenta (no configurar almacenamiento)» (vea la tabla de abajo).</li>
+    <li>Se abre la ventana «Contraseña restablecida» con 3 direcciones: «Local», «Red local» y «Global». Pulse la dirección que corresponda al dispositivo que usará esa persona para copiarla, y désela.</li>
+    <li>Cuando esa persona abra la dirección, escriba dos veces la contraseña nueva y pulse «Configuración de contraseña», ya podrá iniciar sesión (vea «He recibido un enlace para volver a fijar la contraseña» en la <a href="login.html">Pantalla de inicio de sesión</a>).</li>
+  </ol>
   <table>
-    <tr><th>Elemento</th><th>Descripci&oacute;n</th></tr>
-    <tr><td>Casilla de activar/desactivar</td><td>Alterna el estado de la cuenta entre activada y desactivada (no se puede alternar la cuenta con la que ha iniciado sesi&oacute;n)</td></tr>
-    <tr><td>ID de usuario</td><td>Muestra el ID de usuario de la cuenta</td></tr>
-    <tr><td>Sin contrase&ntilde;a en este PC</td><td>Si se marca, se puede iniciar sesi&oacute;n en esta cuenta sin contrase&ntilde;a desde un navegador del mismo PC que ejecuta gkill (deje vac&iacute;o el campo de contrase&ntilde;a en la pantalla de inicio de sesi&oacute;n). Si hay exactamente una cuenta marcada que no es de administrador, al abrir gkill en ese PC se inicia sesi&oacute;n en ella autom&aacute;ticamente. Cualquier persona que use ese PC podr&aacute; entrar, as&iacute; que no lo marque en un PC compartido con otras personas</td></tr>
-    <tr><td>Bot&oacute;n de asignaci&oacute;n de almacenamiento</td><td>Asigna repositorios al usuario</td></tr>
-    <tr><td>Bot&oacute;n de configuraci&oacute;n del complemento</td><td>Abre la lista de complementos de ese usuario</td></tr>
-    <tr><td>Bot&oacute;n de restablecimiento de contrase&ntilde;a</td><td>Genera un enlace de restablecimiento de contrase&ntilde;a</td></tr>
+    <tr>
+      <th>Dirección</th>
+      <th>Cuándo darla</th>
+    </tr>
+    <tr>
+      <td>Local</td>
+      <td>Cuando se abre en el mismo ordenador donde funciona gkill (una dirección <code>localhost</code>).</td>
+    </tr>
+    <tr>
+      <td>Red local</td>
+      <td>Cuando se abre en un teléfono u ordenador de la misma red de casa o del trabajo. Se usa el «Nombre de host LAN» de la configuración del servidor; si está vacío, se usa la dirección de este ordenador en la red.</td>
+    </tr>
+    <tr>
+      <td>Global</td>
+      <td>Cuando se abre desde fuera a través de Internet. Se usa el «Nombre de host global» de la configuración del servidor; si no está fijado, queda vacía.</td>
+    </tr>
+  </table>
+  <div class="tip">
+    <strong>Para usar las direcciones «Red local» y «Global»:</strong> antes hay que hacer que se pueda abrir desde otros dispositivos en la <a href="server-config.html">Configuración del servidor</a> (al principio solo se puede abrir desde el ordenador donde funciona gkill).
+  </div>
+  <div class="tip">
+    <strong>«Crear solo la cuenta (no configurar almacenamiento)»:</strong> si no lo marca, se crea dentro del «Directorio de datos de usuario» de la configuración del servidor una carpeta con el mismo nombre que el ID de usuario, y allí se preparan los repositorios de cada tipo de registro. Si lo marca, no se crea ningún repositorio, así que esa persona no podrá guardar registros hasta que usted los fije en «Asignar almacenamiento». Se elige, por ejemplo, para usar tal cual la carpeta de datos que se usaba antes.
+  </div>
+
+  <h3>Alguien ha olvidado su contraseña</h3>
+  <ol>
+    <li>Pulse «Contraseña restablecida» en la fila de esa persona.</li>
+    <li>Aparece «Restablecer la contraseña de la siguiente cuenta»; pulse «Configuración de contraseña». En este momento, la contraseña anterior deja de servir.</li>
+    <li>La ventana «Contraseña restablecida» muestra 3 direcciones; pulse la que corresponda para copiarla y désela a esa persona (vea la tabla de arriba).</li>
+    <li>Esa persona abre la dirección, escribe dos veces la contraseña nueva y pulsa «Configuración de contraseña».</li>
+  </ol>
+  <div class="tip">
+    <strong>Validez del enlace:</strong> el enlace solo se puede usar una vez y deja de servir 72 horas después de emitirse. La fecha límite aparece en «Válido hasta» de la ventana. Aun después de cerrar la ventana, hasta que esa persona fije la contraseña nueva, puede volver a abrirla con «Contraseña restablecida» en la misma fila. Si caduca, pulse «Volver a emitir el enlace» y dele el enlace nuevo. Hasta que fije la contraseña nueva, esa persona no puede iniciar sesión.
+  </div>
+
+  <h3>He olvidado la contraseña del administrador (admin)</h3>
+  <p>La contraseña de <code>admin</code> no se puede volver a fijar en esta pantalla (porque para abrirla hace falta <code>admin</code>). Hágalo así en el ordenador donde funciona gkill. Si registró la primera cuenta con la contraseña de administrador vacía, o si instaló con la «Instalación rápida» del instalador, nadie conoce la contraseña de <code>admin</code>, así que fíjela con los mismos pasos.</p>
+  <ol>
+    <li>Abra el símbolo del sistema u otra terminal y ejecute <code>gkill_server reset_password admin</code>. Si lo instaló con el instalador de Windows, <code>gkill_server.exe</code> está en <code>%LOCALAPPDATA%\Programs\gkill</code>.</li>
+    <li>Después de «パスワードを無効化しました。下記のURLから設定しなおしてください。» («Contraseña invalidada. Vuelva a fijarla desde la URL de abajo»), aparece la línea <code>admin : /set_new_password?…</code>.</li>
+    <li>En el navegador, abra la dirección de gkill seguida de ese <code>/set_new_password?…</code> (por ejemplo, <code>http://localhost:9999/set_new_password?…</code>).</li>
+    <li>En la pantalla «Configuración de contraseña», escriba dos veces la contraseña nueva y pulse «Configuración de contraseña».</li>
+  </ol>
+  <div class="tip">
+    <strong>Consejo:</strong> las cuentas de otras personas también se pueden volver a fijar de la misma manera con <code>gkill_server reset_password 〈ID de usuario〉</code>. Si gkill funciona con una carpeta de inicio distinta de la predeterminada (<code>gkill</code> en su carpeta personal), indíquela así: <code>gkill_server --gkill_home_dir "〈carpeta de inicio〉" reset_password admin</code>.
+  </div>
+
+  <h3>Quiero que una cuenta no se pueda usar</h3>
+  <p>Desmarque la casilla del extremo izquierdo de la fila de esa persona. Ya no se podrá iniciar sesión con esa cuenta (al intentarlo aparece «La cuenta ha sido desactivada»). Los registros no se borran. Si la vuelve a marcar, se puede usar de nuevo. No se puede cambiar la cuenta con la que ha iniciado sesión. No existe una función para borrar cuentas.</p>
+
+  <h3>Quiero poder iniciar sesión sin contraseña</h3>
+  <p>Marque «Sin contraseña en este PC» en la fila de esa persona. Desde el navegador del mismo ordenador donde funciona gkill, se puede entrar en esa cuenta sin contraseña (en la pantalla de inicio de sesión se entra con «Contraseña» vacía). Si hay exactamente una cuenta marcada que no es de administrador, basta con abrirlo desde el mismo ordenador para iniciar sesión automáticamente en esa cuenta. Cualquiera que use ese ordenador podrá entrar, así que no lo active en un ordenador que comparte con otras personas.</p>
+
+  <h3>Quiero ver o modificar dónde se guardan los registros (los repositorios)</h3>
+  <p>Los repositorios son los archivos y carpetas donde gkill guarda los registros. Están separados por tipo de registro: notas, entradas de tiempo, tareas, etc.</p>
+  <ol>
+    <li>Pulse «Asignar almacenamiento» en la fila de esa persona.</li>
+    <li>Aparecen los repositorios de esa persona, uno por fila. Corrija las casillas o la «Ruta del archivo». Las filas que no necesite se quitan de la lista con «Eliminar».</li>
+    <li>Pulse «Aplicar» para guardar.</li>
+    <li>Los cambios empiezan a usarse cuando esa persona pulsa «Recargar» en la configuración.</li>
+  </ol>
+
+  <h3>Quiero añadir un repositorio</h3>
+  <ol>
+    <li>Pulse «Asignar almacenamiento» en la fila de esa persona y pulse «Agregar» arriba a la derecha.</li>
+    <li>En la ventana «Agregar repositorio», fije «Nombre de perfil», «Tipo de registro» y «Ruta del archivo», y elija «Habilitado», «Usar como destino de escritura» y «Asignación automática de ID» (vea «Elementos de la pantalla» más abajo).</li>
+    <li>Al pulsar «Agregar», se añade una fila a la lista.</li>
+    <li>Pulse «Aplicar» en la lista para guardar. Empieza a usarse cuando esa persona pulsa «Recargar» en la configuración.</li>
+  </ol>
+  <p>En el campo «Tipo de registro» aparecen nombres en letras y números. Esto es lo que guarda cada uno:</p>
+  <table>
+    <tr>
+      <th>Lo que muestra «Tipo de registro»</th>
+      <th>Qué se guarda</th>
+    </tr>
+    <tr><td><code>kmemo</code></td><td>Notas</td></tr>
+    <tr><td><code>kc</code></td><td>Registros numéricos</td></tr>
+    <tr><td><code>urlog</code></td><td>Marcadores</td></tr>
+    <tr><td><code>timeis</code></td><td>Entradas de tiempo (hora de inicio y hora de fin)</td></tr>
+    <tr><td><code>mi</code></td><td>Tareas</td></tr>
+    <tr><td><code>nlog</code></td><td>Gastos</td></tr>
+    <tr><td><code>lantana</code></td><td>Estado de ánimo</td></tr>
+    <tr><td><code>tag</code></td><td>Etiquetas añadidas a los registros</td></tr>
+    <tr><td><code>text</code></td><td>Textos añadidos a los registros</td></tr>
+    <tr><td><code>rekyou</code></td><td>Reposts (registros anteriores vueltos a publicar)</td></tr>
+    <tr><td><code>mirekyou</code></td><td>Tareas de repost (registros existentes convertidos en tarea)</td></tr>
+    <tr><td><code>directory</code></td><td>Archivos subidos (imágenes, vídeos, documentos, etc.). Apunta a una carpeta</td></tr>
+    <tr><td><code>gpslog</code></td><td>Registros de posición de archivos GPX</td></tr>
+    <tr><td><code>git_commit_log</code></td><td>Historial de commits de Git (solo lectura)</td></tr>
+    <tr><td><code>notification</code></td><td>Notificaciones añadidas a los registros</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Un solo destino de escritura:</strong> los registros nuevos se guardan en el repositorio que tiene marcada «Escritura». Marque «Escritura» en uno solo por cada tipo de registro. Si no hay ninguno, al añadir un registro de ese tipo aparece «No hay destino de escritura configurado para este tipo de registro».
+  </div>
+  <div class="tip">
+    <strong>Elija el nombre de perfil:</strong> un repositorio solo se lee cuando se usa el perfil elegido. Si lo añade sin elegir «Nombre de perfil», ese repositorio no se usa. Si solo hay un perfil, elíjalo (vea <a href="server-config.html">Configuración del servidor</a>).
+  </div>
+  <div class="tip">
+    <strong>Consejo:</strong> en «Ruta del archivo» puede usar <code>*</code> y <code>**</code> para apuntar a varios archivos o carpetas a la vez. <code>tag</code> / <code>text</code> / <code>notification</code> / <code>rekyou</code> / <code>mirekyou</code> no guardan los registros en sí, sino la información añadida a los registros. Se preparan al crear la cuenta, así que normalmente no hace falta añadirlos. Aunque quite una fila de la lista con «Eliminar», el archivo en sí no se borra.
+  </div>
+
+  <h3>Quiero cambiar la configuración de los complementos</h3>
+  <p>Al pulsar «Configuración del complemento» en la fila de esa persona, se abre la lista de complementos de esa cuenta. Aparecen el nombre, la versión, el estado («En ejecución» o «Detenido») y la descripción. Al pulsar «Configuración», se abre la pantalla de configuración que ofrece ese complemento, donde puede cambiar, por ejemplo, la carpeta de origen de los datos y guardar.</p>
+  <p>Indicar la carpeta de origen decide qué carpetas puede leer gkill, por eso solo el administrador puede abrir esta pantalla. La explicación de los propios complementos está en <a href="plugin.html">Complementos</a>.</p>
+
+  <h2>Elementos de la pantalla</h2>
+  <p>Aparece una fila por cuenta.</p>
+  <table>
+    <tr>
+      <th>Nombre</th>
+      <th>Descripción</th>
+    </tr>
+    <tr>
+      <td>Agregar cuenta (arriba a la derecha)</td>
+      <td>Crea una cuenta nueva (vea «Quiero crear una cuenta para otra persona» más arriba).</td>
+    </tr>
+    <tr>
+      <td>Casilla del extremo izquierdo</td>
+      <td>Si la cuenta se puede usar. Si la desmarca, ya no se puede iniciar sesión.</td>
+    </tr>
+    <tr>
+      <td>ID de usuario</td>
+      <td>El nombre de la cuenta.</td>
+    </tr>
+    <tr>
+      <td>Sin contraseña en este PC</td>
+      <td>Permite entrar sin contraseña desde el navegador del ordenador donde funciona gkill.</td>
+    </tr>
+    <tr>
+      <td>Asignar almacenamiento</td>
+      <td>Permite ver y modificar los repositorios de esa cuenta.</td>
+    </tr>
+    <tr>
+      <td>Configuración del complemento</td>
+      <td>Abre la lista de complementos de esa cuenta.</td>
+    </tr>
+    <tr>
+      <td>Contraseña restablecida</td>
+      <td>Muestra el enlace para volver a fijar la contraseña. Después de emitirlo, el mismo botón vuelve a abrir la ventana del enlace.</td>
+    </tr>
+    <tr>
+      <td>Cerrar</td>
+      <td>Cierra esta pantalla.</td>
+    </tr>
   </table>
 
-  <h2>Bot&oacute;n inferior</h2>
-  <p><strong>Cerrar</strong>: Cierra la pantalla de gesti&oacute;n de cuentas.</p>
+  <h3>Pantallas «Asignar almacenamiento» y «Agregar repositorio»</h3>
+  <table>
+    <tr>
+      <th>Nombre</th>
+      <th>Descripción</th>
+    </tr>
+    <tr>
+      <td>Habilitado</td>
+      <td>Lee este repositorio. Si lo desmarca, sus registros dejan de aparecer en las listas.</td>
+    </tr>
+    <tr>
+      <td>Escritura (en la ventana de agregar, «Usar como destino de escritura»)</td>
+      <td>Los registros nuevos se guardan aquí. Solo uno por tipo de registro.</td>
+    </tr>
+    <tr>
+      <td>Asignación automática de ID</td>
+      <td>Se usa cuando el tipo de registro es <code>directory</code>. Hace que los archivos colocados a mano en la carpeta también se traten como registros al volver a cargar.</td>
+    </tr>
+    <tr>
+      <td>Vigilar actualizaciones (solo en la lista)</td>
+      <td>Vuelve a leer el archivo cuando se modifica desde fuera (por ejemplo, al sincronizarlo con otro dispositivo).</td>
+    </tr>
+    <tr>
+      <td>Nombre de perfil</td>
+      <td>Elige en qué perfil se usa el repositorio.</td>
+    </tr>
+    <tr>
+      <td>Tipo de registro</td>
+      <td>El tipo de registro que se guarda (vea la tabla de arriba). No se puede cambiar en la lista.</td>
+    </tr>
+    <tr>
+      <td>Ruta del archivo</td>
+      <td>La ubicación del archivo o la carpeta donde se guarda.</td>
+    </tr>
+    <tr>
+      <td>Eliminar (fila de la lista)</td>
+      <td>Quita esa fila de la lista. No se guarda hasta que pulsa «Aplicar».</td>
+    </tr>
+    <tr>
+      <td>Agregar</td>
+      <td>Arriba a la derecha de la lista, abre la ventana «Agregar repositorio»; dentro de la ventana, añade su contenido a la lista.</td>
+    </tr>
+    <tr>
+      <td>Aplicar, Cancelar</td>
+      <td>Guardan los cambios de la lista, o cierran sin guardar.</td>
+    </tr>
+  </table>
 
-  <div class="tip">
-    <strong>Consejo:</strong> La cuenta <code>admin</code> se crea automáticamente cuando el servidor se inicia por primera vez. Las cuentas agregadas desde la pantalla de gestión de cuentas son usuarios normales (sin privilegios de administrador). Las cuentas no se eliminan: se gestionan habilitándolas o deshabilitándolas.
-  </div>
-
-  <h2>Procedimiento de restablecimiento de contraseña</h2>
-  <p>Si un usuario olvida su contraseña, el administrador emite un enlace de restablecimiento siguiendo estos pasos.</p>
-  <h3>Procedimiento del administrador</h3>
-  <ol>
-    <li>Abra «Gestión de cuentas» desde la pantalla de configuración del servidor.</li>
-    <li>Pulse el botón «Restablecer contraseña» de la fila del usuario correspondiente.</li>
-    <li>Pulse «OK» en el diálogo de confirmación para generar el enlace de restablecimiento.</li>
-    <li>Copie el enlace que aparece y compártalo con el usuario (por mensaje, correo electrónico, etc.).</li>
-  </ol>
-  <h3>Procedimiento del usuario</h3>
-  <ol>
-    <li>Abra en el navegador el enlace de restablecimiento que recibió del administrador.</li>
-    <li>Introduzca la nueva contraseña y vuelva a introducirla para confirmarla.</li>
-    <li>Pulse el botón «Configuración de contraseña» para establecer la nueva contraseña.</li>
-    <li>Pasará a la pantalla de inicio de sesión; inicie sesión con la nueva contraseña.</li>
-  </ol>
-  <div class="tip">
-    <strong>Consejo:</strong> El enlace de restablecimiento es de un solo uso: deja de ser válido en cuanto se usa. Es v&aacute;lido durante 72 horas desde su emisi&oacute;n y la fecha de caducidad se muestra en el di&aacute;logo del enlace. Una vez caducado, use el bot&oacute;n "Volver a emitir el enlace" del mismo di&aacute;logo para generar uno nuevo.
-  </div>
-
-  <h2>Asignación de repositorios</h2>
-  <p>A cada usuario se le asignan los «repositorios» donde se guardan sus datos. Al pulsar el botón de asignación de almacenamiento se abre el diálogo para configurar los repositorios de ese usuario. Para más detalles, consulte «Gestión de repositorios» en <a href="server-config.html">Configuración del servidor</a>.</p>
-
-  <h2>Configuraci&oacute;n de los complementos</h2>
-  <p>Pulse el bot&oacute;n &laquo;Configuraci&oacute;n del complemento&raquo; en la fila de un usuario para abrir la lista de sus complementos.
-  Se muestran el nombre, la versi&oacute;n y la descripci&oacute;n de cada uno, y si est&aacute; en ejecuci&oacute;n. El bot&oacute;n
-  &laquo;Configuraci&oacute;n&raquo; de una fila abre la pantalla de configuraci&oacute;n que ofrece el propio complemento, donde puede cambiar y
-  guardar, por ejemplo, sus carpetas de origen.</p>
-  <div class="tip">
-    <strong>Consejo:</strong> Las carpetas de origen deciden qu&eacute; carpetas puede leer gkill, por lo que solo un administrador puede abrir esta pantalla.
-    Consulte <a href="plugin.html">Complementos</a> para saber qu&eacute; son los complementos.
-  </div>
-
-  <h2>Documentos Relacionados</h2>
+  <h2>Páginas relacionadas</h2>
   <ul>
     <li><a href="server-config.html">Configuración del servidor</a></li>
-    <li><a href="application-config.html">Configuración</a></li>
+    <li><a href="login.html">Pantalla de inicio de sesión</a></li>
+    <li><a href="plugin.html">Complementos</a></li>
+    <li><a href="application-config.html">Pantalla de configuración</a></li>
   </ul>

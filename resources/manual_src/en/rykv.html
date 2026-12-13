@@ -1,246 +1,114 @@
-<!-- title: Life Log View - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Life Log View</span></nav>
-  <h1>Life Log View</h1>
-  <p>A screen that lists your whole life log with image thumbnails. You can use several filter columns to look at your data under different conditions at the same time.</p>
+<!-- title: Life Log View Screen - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Life Log View Screen</span></nav>
+  <h1>Life Log View Screen</h1>
+  <p>This is the screen for narrowing down the records you have made by conditions and looking back over them. You can create a “column” for each set of conditions and line them up side by side, so you can compare records from different angles, such as “records tagged work” and “mood records”.</p>
+  <p>Pressing “Switch to the detailed view” in the Records settings brings you to this screen. From other screens, open it with “Life Log View” in the menu that appears when you press the title at the top. You can also open a record's details, aggregation, a map and a calendar next to the list, on its right.</p>
 
-  <h2>Toolbar</h2>
-  <table>
-    <tr>
-      <th>Button</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9776;</span> Sidebar</td>
-      <td>Shows or hides the sidebar used for searching and filtering.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128196;</span> Detail view</td>
-      <td>Shows or hides the detail panel for the selected record.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128202;</span> Aggregation View</td>
-      <td>Shows or hides the statistics and analysis view.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128197;</span> Calendar</td>
-      <td>Shows or hides the calendar view. Click the year and month at the top of the calendar to pick a date. Picking a date works like clicking that day's cell: the list moves to that day.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128506;</span> Map</td>
-      <td>Shows or hides the map view for GPS logs. Click the date at the top of the map to pick the day shown on the map (the search conditions and the list do not change).</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9881;</span> Settings</td>
-      <td>Opens the application settings screen.</td>
-    </tr>
-    <tr>
-      <td>&#10068; Help</td>
-      <td>Displays help for the current screen.</td>
-    </tr>
-  </table>
+  <figure>
+    <img src="images/rykv-overview.png" alt="The Life Log View screen: the sidebar on the left and two columns of records on the right; the second column is narrowed down by the keyword “駅” (station)">
+    <figcaption>One column added and narrowed down by the keyword “駅” (station). The numbers match “What's on the screen” below.</figcaption>
+  </figure>
 
-  <h2>Main Features</h2>
+  <h2>What do you want to do?</h2>
 
-  <h3>List with image thumbnails</h3>
-  <p>Records are shown in a multi-column grid layout. Records containing images or files show a thumbnail. The number of columns can be set from 1 to 10 in the settings screen.</p>
+  <h3>Make a record</h3>
+  <p>Add it from “+” <span class="mark">12</span> at the bottom right. The menu items and how to enter each kind of record are in <a href="records.html#add">Adding Records</a>. The record appears right away in the columns whose conditions it matches.</p>
 
-  <h3>Sidebar (filter and search)</h3>
-  <p>The sidebar lets you narrow down records with the following conditions.</p>
+  <h3>Narrow down records by conditions</h3>
+  <ol>
+    <li>With “&#9776;” <span class="mark">1</span> at the top left, open the sidebar <span class="mark">9</span>.</li>
+    <li>Check the headings you want to use (“Keyword”, “Tag”, “Period” and so on) and set the conditions under them. Only the checked headings take effect.</li>
+    <li>Press “Search” at the bottom of the sidebar.</li>
+  </ol>
+  <p>When “Hot Reload” in the settings is on (it is on at first), the search runs again as soon as you change a condition, so you do not have to press “Search”. When it is off, the list does not change until you press “Search”.</p>
+  <p>To remove conditions, press “Clear” next to a heading (that heading only) or “Clear” at the bottom of the sidebar (everything). “Clear” at the bottom takes you back to the initial conditions.</p>
+
+  <h3>Add columns to compare</h3>
+  <ol>
+    <li>Press the tall, narrow “+” <span class="mark">10</span> to the right of the list. It is a different button from the “+” at the bottom right.</li>
+    <li>A new column is added on the right and selected. A new column starts from the initial conditions (the same conditions you get by pressing “Clear” at the bottom).</li>
+    <li>In the sidebar, set the conditions for this column and press “Search”.</li>
+    <li>To go back to an earlier column, press that column's list. The sidebar switches to the conditions of the column you pressed.</li>
+  </ol>
+  <p><strong>The sidebar shows the conditions of the column you have selected.</strong> The selected column's bottom bar changes color. When Hot Reload is off, an added column is not searched until you press “Search” either. Close a column with “Close Column” (×) at its bottom (you cannot close it when there is only one column).</p>
+
+  <h3>See the records for a particular day</h3>
+  <ol>
+    <li>Press “Toggle Calendar” at the top to open a calendar on the right edge. The records of the selected column are shown day by day.</li>
+    <li>Press a date or a record, and the selected column scrolls to it.</li>
+  </ol>
+  <p>“Counts” and “Calendar” above the calendar switch between showing the number of records per day and showing the records themselves. To narrow down to records from a set period, set the “Start Date” and “End Date” under “Period” in the sidebar.</p>
+
+  <h3>Line up other columns to the same time</h3>
+  <ol>
+    <li>Press the arrow (“Scroll to Clicked Period”) at the bottom of the column you want to line up. The arrow changes from pointing down to pointing right.</li>
+    <li>Press a record in another column. You can also press a record shown in the details, Related Information or the Aggregation View.</li>
+    <li>The column whose arrow points right scrolls to the time of the record you pressed.</li>
+  </ol>
+  <p>To stop, press the arrow again so that it points down.</p>
+
+  <h3>See a record's contents in detail</h3>
+  <p>In the list, long memos are cut off. Press “Toggle Detail View” at the top to open the details to the right of the list, showing the last record you pressed in full. It also shows the attached tags, texts and notifications, and the time entries that were running when the record was made.</p>
+  <p>Under the details, the record's related information (such as the moods before and after it, as decided in the settings) is listed (<a href="ryuu.html">Related Information</a>).</p>
+  <p>Double-click a record to open a window showing just that record. This works even when the details are not open.</p>
+
+  <h3>Show only photos</h3>
+  <p>Press “Toggle Image View” at the bottom of a column, and that column shows only image and video records, arranged in a grid. Press it again to go back to a list with one record per row. The number per row is changed with “Life Log View Image Columns” in the settings.</p>
+
+  <h3>See an aggregation</h3>
+  <p>Press “Toggle Aggregation View” at the top to open, on the right, the results of aggregating the records in the selected column. If you select a different column, the aggregation is redone for that column. What to aggregate, and how, is decided in “Aggregation View” in the settings (<a href="dnote.html">Aggregation View</a>). On this screen you can only view it; you cannot change the definitions.</p>
+
+  <h3>See where you went on a map</h3>
+  <ol>
+    <li>Enter a map key in “Google Map API Key” in the settings and press “Apply” (only the first time).</li>
+    <li>Bring in GPS records (GPX files). From “+” at the bottom right → “Upload”, choose the “GPS Log File” tab, choose “File Name Collision” (“Merge” or “Overwrite”) and the “Upload Destination”, then press “Click here or drop .gpx files” and choose the files. They are sent as soon as you choose them.</li>
+    <li>Press “Toggle Map” at the top to open the map.</li>
+    <li>Press a record in the list, and the map shows the track for that record's day and puts a marker at the position at that time.</li>
+  </ol>
+  <p>Press the date above the map to choose a different day to show on the map (the search conditions and the list do not change). The slider below the map moves the time of the marker.</p>
+  <div class="tip">
+    <strong>Map key:</strong> In the <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>, create a key with the Maps JavaScript API enabled. The setting itself is described on the <a href="application-config.html">Settings screen</a> page.
+  </div>
+
+  <h3>Add a tag or correct a record</h3>
+  <p>Use the menu that appears when you right-click a record (long-press on a smartphone). The items are in <a href="records.html#menu">operations on records</a>, and how to correct and remove attached tags, texts and notifications is in <a href="records.html#attached">operations on attached items</a>.</p>
+  <p>When you add a tag you have never used before, you are asked “This is a new tag. Do you want to add it?”. A tag created this way is also added to the conditions of columns that narrow down by tag, so the record you tagged does not disappear from the list.</p>
+
+  <h3>See what is inside a ZIP file</h3>
+  <p>You can open an uploaded ZIP file as it is, without extracting it on your computer. Files with the <code>.cbz</code> extension are also treated as ZIP files.</p>
+  <ol>
+    <li>Right-click (long-press) the record of the ZIP file.</li>
+    <li>Choose “Browse ZIP contents” from the menu (it appears only for records of ZIP files).</li>
+    <li>The folders and files inside are listed.</li>
+  </ol>
   <ul>
-    <li>Text search (keyword)</li>
-    <li>Filter by tag (uncheck the “Tag” heading to stop filtering by tag; check it again to filter by the tags you had selected)</li>
-    <li>Period (choose the date range in the calendar, or type it into the "Start Date" and "End Date" fields below it. Changing one updates the other. If needed, you can also set a start time and an end time. Press the "×" inside a time field to empty it. Leave a time blank to cover from 0:00 on the start date to the end of the end date. To remove the period itself, press "Clear")</li>
-    <li>Time of day and weekday (narrow to a range of hours within a day. Weekdays: only the days whose buttons you press; with none pressed, every weekday is included)</li>
-    <li>Filter by time tracking (narrow down to records from when a specific time entry was running)</li>
-    <li>Filter by location (narrow down by GPS position using an area on the map)</li>
-    <li>Record type selection</li>
-    <li>Storage and profile selection (uncheck the “Repository” heading to stop filtering by repository, so that every repository is included)</li>
+    <li>Press a folder to go into it. To go back up, use the breadcrumb at the top or “..”.</li>
+    <li>Press an image to open it large; you can move on to the next image from there.</li>
+    <li>Press a text file to show its contents right there.</li>
+    <li>Press a video or audio file to play it right there. You can also switch to the previous or next file, or open it in a new tab. If the format cannot be played in the browser, a message says so; download it and play it.</li>
+    <li>Press a PDF to open it in a new tab.</li>
+    <li>You can also download each file. Files that are too large cannot be opened, and a message says so.</li>
   </ul>
 
-  <h3>Adding filter columns</h3>
-  <p>The "+" button adds a new filter column. You can place the results of different filter conditions side by side and compare them.</p>
+  <h3>Bring up saved search conditions</h3>
+  <p>Conditions you have named and saved in “Search Conditions” in the settings can be brought up from the round button at the bottom right of the sidebar (“Saved Search Conditions”). Choose a name, and those conditions are put into the sidebar as they are. If you have not saved any, the button does not appear.</p>
 
-  <h3>Detail panel</h3>
-  <p>When you select a record, the detail panel shows all of its information.</p>
-  <p>URLs written in the body of a record become links automatically and can be opened right away. Punctuation and closing brackets at the end of a sentence are left out of the link, so a URL written inside a sentence still opens correctly.</p>
-
-  <h3>Aggregation View statistics</h3>
-  <p>Shows statistics and analysis of your record data, so you can see trends and patterns.</p>
-
-  <h3>GPS map display</h3>
-  <p>Shows GPS log data on a map. You can see your routes and locations visually. A Google Maps API key must be configured.</p>
-
-  <div class="tip">
-    <strong>Tip:</strong> The number of image columns can be changed in the settings screen. 1-2 columns work well on a phone, 3-5 on a PC.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Adding several filter columns is handy for comparing records under different conditions side by side.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> The default display period can be changed with "Life Log View Display Days" in the settings screen.
-  </div>
-
-  <h2>Floating Action Button (+)</h2>
-  <p>Tapping the "+" button at the bottom right of the screen opens the menu for adding records.</p>
-  <table>
-    <tr>
-      <th>Menu item</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Memo Pad</td>
-      <td>Enters a text memo in memo pad form.</td>
-    </tr>
-    <tr>
-      <td>Time Tracking + Memo</td>
-      <td>Opens the hybrid screen with memo entry and the list of timestamps.</td>
-    </tr>
-    <tr>
-      <td>Numeric Record</td>
-      <td>Records numeric data.</td>
-    </tr>
-    <tr>
-      <td>Bookmark</td>
-      <td>Saves a URL.</td>
-    </tr>
-    <tr>
-      <td>Time Log</td>
-      <td>Starts a new timestamp session.</td>
-    </tr>
-    <tr>
-      <td>Task</td>
-      <td>Adds a new task.</td>
-    </tr>
-    <tr>
-      <td>Expense</td>
-      <td>Records an amount. Enter one "Shop Name", then write a "Title" (item name) and "Amount" on the row below it. The "Add" button adds more rows, so purchases at the same shop can be saved together in one go; each row becomes one expense record.</td>
-    </tr>
-    <tr>
-      <td>Mood</td>
-      <td>Records a mood value (0-10).</td>
-    </tr>
-    <tr>
-      <td>Upload</td>
-      <td>Uploads and records a file.</td>
-    </tr>
-    <tr>
-      <td>Save Clipboard</td>
-      <td>Saves the clipboard contents (image, text, PDF and so on) directly as a file. Handy for quickly recording screenshots or copied images.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Long-press:</strong> Long-pressing the "+" button opens the Memo Pad directly. Handy when you want to take a note quickly.
-  </div>
-
-  <div class="tip">
-    <strong>Shortcut:</strong> Press Enter on this screen to open the Memo Pad dialog. Convenient when you want to add a record quickly.
-  </div>
-
-  <div class="tip">
-    <strong>Shortcut:</strong> Press Ctrl+V to save the clipboard contents directly as a file. Useful for quickly recording screenshots or images.
-  </div>
-
-  <h2>Using Tags</h2>
-  <p>Tags are labels for sorting and organising records. A single record can carry several tags.</p>
-  <h3>Adding a tag</h3>
+  <h3>Share the current search conditions</h3>
   <ol>
-    <li>Long-press (mobile) or right-click (desktop) a record in the timeline.</li>
-    <li>Choose "Add Tag" from the context menu.</li>
-    <li>Type the tag name and add it. Existing tags appear as suggestions.</li>
+    <li>Turn on “Show Share Footer” in the settings. A share bar appears at the bottom of the sidebar.</li>
+    <li>Press “Share” at the left end of the bar and choose “Share this view”.</li>
+    <li>The conditions you are currently narrowing down by become a share link as they are.</li>
   </ol>
-  <p>To attach a tag you used recently, use "Add tag from history" in the context menu: you just pick it from the list.</p>
-  <p>If you type a tag name you have never used before, you are asked "This is a new tag. Do you want to add it?" before saving. This check stops near-duplicate tags piling up because of typos.</p>
-  <p>A tag you create this way is also added to the filter conditions of the columns you currently have open. This keeps a record from disappearing from the list when you add it with a brand-new tag to a column that filters by tag.</p>
-  <h3>Editing or deleting a tag</h3>
+  <p>What is shared is not a single record but the set of records that match those conditions. Links you have created can be listed, edited and deleted from “Share Management” at the right end of the bar.</p>
+
+  <h3>Hand over the current search results as an HTML file</h3>
+  <p>A share link can be viewed only while this app is running. If you want to hand something over without the other person having to set anything up, write the current search results out to an HTML file. The person who receives it can read it just by opening it in a browser, and it does not communicate with this app.</p>
   <ol>
-    <li>Long-press (mobile) or right-click (desktop) the tag shown on a record.</li>
-    <li>Choose "Edit Tag" or "Delete Tag" from the context menu.</li>
+    <li>In the share bar at the bottom of the sidebar, press “Share” at the left end (if the bar is not shown, turn on “Show Share Footer” in the settings).</li>
+    <li>Choose “Export HTML”.</li>
+    <li>Choose what to include and how to write it out (see the table below).</li>
+    <li>Press “Export”, and the resulting file is downloaded. It takes a while if there are many records or images.</li>
   </ol>
-  <h3>Tag structure</h3>
-  <p>"Tag Structure" in the settings screen lets you manage the display names and order of tags. Putting frequently used tags near the top makes them easier to find in the suggestion list.</p>
-  <div class="tip">
-    <strong>Tip:</strong> Typing <code>#tagname</code> in memo pad syntax attaches the tag automatically when the text is submitted. See the <a href="kftl-syntax.html">Memo Pad Syntax Reference</a> for details.
-  </div>
-
-  <h2>File Upload Details</h2>
-  <p>"Upload" in the "+" button menu saves files such as images, videos and documents to gkill.</p>
-  <h3>Steps</h3>
-  <ol>
-    <li>Choose "Upload" from the "+" button.</li>
-    <li>Choose the target storage (one meant for files).</li>
-    <li>Check and adjust the related date and time (when the file was recorded).</li>
-    <li>Select the files and upload them. Several files can be selected at once. Click the "Click here or drop files" area in the dialog to choose them, or drag and drop files onto it.</li>
-  </ol>
-  <h3>Supported file types</h3>
-  <p>Images (JPEG, PNG, GIF, WEBP), videos (MP4 and so on), PDF, ZIP and most other common file formats are supported. Markdown files (.md / .markdown) are shown as rich text with headings and tables in the list and detail views, and diagrams written in Mermaid notation are also rendered as graphics.</p>
-  <h3>Upload size limit</h3>
-  <p>You can send up to about 1 GB per upload request. When uploading multiple large files, split them into several uploads.</p>
-  <div class="tip">
-    <strong>Shortcut:</strong> Press Ctrl+V to save an image or text from the clipboard directly as a file. Ideal for quickly recording screenshots.
-  </div>
-
-  <h2>Looking Inside a ZIP File</h2>
-  <p>You can open the contents of an uploaded ZIP file right on screen, without extracting it to your computer. Files with the extension <code>.cbz</code> are treated as ZIP files too.</p>
-  <h3>How to open it</h3>
-  <ol>
-    <li>Long-press (mobile) or right-click (desktop) the record of the ZIP file.</li>
-    <li>Choose "Browse ZIP contents" from the context menu.</li>
-    <li>The folders and files inside the ZIP are shown as a list.</li>
-  </ol>
-  <h3>Moving around inside</h3>
-  <ul>
-    <li>Clicking a folder takes you into it. To go back up a level, use the breadcrumb trail at the top of the screen or "..".</li>
-    <li>Clicking an image file opens a preview, and you can page straight on to the next image.</li>
-    <li>Clicking a text file shows its contents on the spot.</li>
-    <li>Clicking a video or audio file plays it right there. You can switch to the previous or next file, or open it in a new tab. If the browser cannot play the format, a message says so and you can download the file to play it.</li>
-    <li>Clicking a PDF file opens it in a new tab.</li>
-    <li>Individual files can also be downloaded.</li>
-    <li>Files that are too large cannot be previewed, and a message says so.</li>
-  </ul>
-  <div class="tip">
-    <strong>Tip:</strong> "Browse ZIP contents" only appears in the menu when you select the record of a ZIP file. It is not shown for other records.
-  </div>
-
-  <h2>Making a Record a Task and Copying Its Content</h2>
-  <p>A record you want to deal with later can become a task without rewriting its content. Choose "Make Task" in the record's context menu, set the board name, due date and the planned start and end, then save. The task you create also appears on the <a href="mi.html">Task Board</a> and can be checked off.</p>
-  <p>Choosing "Copy content" in the context menu copies the body of the record to the clipboard. "Copy ID" copies the record's ID.</p>
-
-  <h2>Using the GPS Map</h2>
-  <p>Turning on the map button in the toolbar shows the GPS route for the period of the records on a map.</p>
-  <h3>Uploading GPS logs</h3>
-  <ol>
-    <li>Choose "Upload" from the "+" button.</li>
-    <li>Choose a storage meant for GPS logs as the destination.</li>
-    <li>Select and upload your GPX file. Click the "Click here or drop .gpx files" area to choose it, or drag and drop it onto that area.</li>
-    <li>After uploading, turn on the map button to see the route.</li>
-  </ol>
-  <h3>Setting the Google Maps API key</h3>
-  <p>A Google Maps API key is required for the map. Enter your key under "Google Map API Key" in the settings screen (toolbar "Settings" on the lifelog view screen) and save with "Apply". The item is described under "External Integration" on the <a href="application-config.html">Settings screen</a> page.</p>
-  <div class="tip">
-    <strong>Tip:</strong> You can obtain a Google Maps API key from <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>. The key needs the Maps JavaScript API enabled.
-  </div>
-
-  <h2>Recalling Saved Search Conditions</h2>
-  <p>Search conditions you saved under a name in "Search Conditions" on the settings screen can be recalled from the round button at the bottom right of the sidebar. Choosing a name applies that condition to the sidebar as it is. When nothing has been saved, the button itself is not shown.</p>
-
-  <h2>Sharing the Current Search Criteria</h2>
-  <p>Turn on "Show Share Footer" in the settings screen and a share footer appears at the bottom of the sidebar. Pressing the "Share" button at its left end asks how you want to hand the records over. Choosing "Share this view" turns the search criteria you are currently using into a share link. What gets shared is not a single record, but every record matching those criteria. Links you have already created can be listed, edited and deleted from "Share Management" at the right end.</p>
-
-  <h2>Handing the Current Results Over as an HTML File</h2>
-  <p>A share link only works while this app is running. When you want to hand records over without the other person setting anything up, you can write the results you are currently looking at out to an HTML file. The person who receives it just opens it in a browser, and because everything it needs is inside the file, it never talks to this app.</p>
-
-  <h3>How to write the file</h3>
-  <ol>
-    <li>In the share footer at the bottom of the sidebar, press the "Share" button at its left end (if you cannot see the share footer, turn on "Show Share Footer" in the settings screen).</li>
-    <li>Choose "Export HTML".</li>
-    <li>Choose what to include and which form to write out (see the table below).</li>
-    <li>Press "Export" and the finished file is downloaded. It takes a while when there are many records or images.</li>
-  </ol>
-
-  <h3>What you can choose</h3>
   <table>
     <tr>
       <th>Item</th>
@@ -248,53 +116,190 @@
     </tr>
     <tr>
       <td>Title</td>
-      <td>Enter an optional heading to display at the top left of the exported screen.</td>
+      <td>The heading shown at the top left of the exported screen (you can leave it empty).</td>
     </tr>
     <tr>
       <td>Target</td>
-      <td>Choose between "All visible columns" and "Focused column".</td>
+      <td>Choose “All visible columns” or “Focused column” (the column you have selected).</td>
     </tr>
     <tr>
       <td>What to include</td>
-      <td>Choose whether to include tags, texts, notifications, time records, location history, and plugin contents.</td>
+      <td>Choose whether to include each of tags, texts, notifications, time records, location history and plugin contents.</td>
     </tr>
     <tr>
       <td>Screens</td>
-      <td>Choose whether the exported file keeps Aggregation, Map, and the Search sidebar. A kept search sidebar narrows down only the records inside the exported file (keyword, time entry, and location conditions have no effect even if you enter them).</td>
+      <td>Choose whether to keep the aggregation, the map and the search sidebar in the exported file. A sidebar you keep narrows down only within the exported records (the “Keyword”, “Status” and “Location” headings do not appear).</td>
     </tr>
     <tr>
       <td>Media</td>
-      <td>Choose "Thumbnails only", "Include originals", or "Do not embed" for images and videos. You can also set the limit per file and the total limit.</td>
+      <td>Choose “Thumbnails only”, “Include originals” or “Do not embed” for images and videos. You can also set limits per file and in total. Anything that does not fit within the limits is shown as “Not included” in the exported file.</td>
     </tr>
     <tr>
       <td>Output format</td>
-      <td>"A single HTML file" is complete on its own. "HTML and a folder of the same name" puts images and other media beside the file in a folder, which keeps the file smaller, but you have to hand both of them over together (when "Do not embed" is selected, only "A single HTML file" can be chosen).</td>
+      <td>“A single HTML file” is complete in one file. “HTML and a folder of the same name” puts images and so on in a folder beside it, which makes it lighter, but you hand over both together (with “Do not embed”, only “A single HTML file” can be chosen).</td>
+    </tr>
+  </table>
+  <p>The exported file is read-only; you cannot add, edit or tag records in it. Double-click a record to open its details, from which you can also follow related records. Only the map is loaded from outside, so the track appears when the person who received it enters their own map key. The key they enter is not saved and disappears when the page is closed.</p>
+
+  <h2>What's on the screen</h2>
+  <h3>Top bar</h3>
+  <table>
+    <tr>
+      <th>No.</th>
+      <th>Name</th>
+      <th>What it does</th>
+    </tr>
+    <tr>
+      <td><span class="mark">1</span></td>
+      <td>&#9776; (Toggle Sidebar)</td>
+      <td>Opens and closes the sidebar on the left.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">2</span></td>
+      <td>Life Log View (title)</td>
+      <td>Opens a menu for moving to other screens (Tasks, Notepad, In Progress, Time Entry Notepad, Dashboard, Port, Saihate).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">3</span></td>
+      <td>Toggle Detail View</td>
+      <td>Opens and closes the details of the record you pressed and the related information under them.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">4</span></td>
+      <td>Toggle Aggregation View</td>
+      <td>Opens and closes the aggregation of the selected column.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>Toggle Map</td>
+      <td>Opens and closes the map that shows GPS tracks.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Toggle Calendar</td>
+      <td>Opens and closes the calendar of the selected column.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">7</span></td>
+      <td>? (Show Help)</td>
+      <td>Opens this page.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">8</span></td>
+      <td>Settings</td>
+      <td>Opens the settings screen (<a href="application-config.html">Settings screen</a>).</td>
+    </tr>
+  </table>
+  <p>From the left, the screen shows the “columns”, the “tall, narrow +”, the “details and related information”, the “Aggregation View”, the “map” and the “calendar”. When the screen is narrow (such as on a smartphone), they are lined up one at a time side by side, so swipe sideways to see them.</p>
+
+  <h3>Sidebar <span class="mark">9</span></h3>
+  <table>
+    <tr>
+      <th>Heading</th>
+      <th>How it narrows down</th>
+    </tr>
+    <tr>
+      <td>Keyword</td>
+      <td>Type words and press Enter. You can enter several words separated by spaces. Records containing a word that starts with “-” are no longer shown. The button with two overlapping circles on the left switches between “contains all the words” and “contains any of the words”.</td>
+    </tr>
+    <tr>
+      <td>Repository</td>
+      <td>On the “Storage” tab, choose by “Profile” and “Record Types” (kinds such as Memo, Time Entry and Task); on the “Storage Details” tab, choose by each place where records are stored. If you uncheck the heading, all places are included.</td>
+    </tr>
+    <tr>
+      <td>Tag</td>
+      <td>Check the tags you want to see. The button on the left switches between “records with all the tags” and “records with any of the tags”. If you uncheck the heading, records are not narrowed down by tag (check it again to narrow down by the tags you had chosen again).</td>
+    </tr>
+    <tr>
+      <td>Status</td>
+      <td>Shows only records made while a certain time entry was running. Enter a word from the time entry's title in “Status Keyword”, or check “Status Tag” to choose by the tags on the time entry. Use it, for example, to see only the memos made during a “Reading” time entry.</td>
+    </tr>
+    <tr>
+      <td>Time Period</td>
+      <td>Narrows down by a range of times within the day (“Start” and “End”). Press a day-of-week button to limit it to that day. If no day is pressed, all days are included.</td>
+    </tr>
+    <tr>
+      <td>Period</td>
+      <td>Choose a range of dates in the calendar, or type them into “Start Date” and “End Date” below. Changing either one updates the other. You can also set a “Start Time” and “End Time” (clear them with the “×” inside the field). If the times are empty, the period runs from midnight on the start date to the end of the end date.</td>
+    </tr>
+    <tr>
+      <td>Location</td>
+      <td>Set a place and a range on the map, and gkill finds from your GPS records the times you were within that range and shows only the records made during those times (available when you have brought in GPS records).</td>
+    </tr>
+    <tr>
+      <td>Search / Clear (bottom)</td>
+      <td>“Search” searches the selected column with the current sidebar conditions. Long-press it to reread the places where records are stored before searching. “Clear” returns all conditions to their initial state.</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>When a limit is exceeded:</strong> Anything that did not fit within the media limits is shown as "Not included" inside the written file. Since the gap is visible, you can raise the limit and write the file again if you need to.
-  </div>
+  <h3>Bottom of a column <span class="mark">11</span></h3>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>What it does / what it shows</th>
+    </tr>
+    <tr>
+      <td>Count</td>
+      <td>The number of records shown in that column. While loading it shows “Loading”, and if there are none it shows “No items”.</td>
+    </tr>
+    <tr>
+      <td>Reload (circular arrow)</td>
+      <td>Searches again with that column's conditions.</td>
+    </tr>
+    <tr>
+      <td>Toggle Image View</td>
+      <td>Changes the column to show only images and videos in a grid. Press it again to go back.</td>
+    </tr>
+    <tr>
+      <td>Scroll to Clicked Period (arrow)</td>
+      <td>When it points right, this column also scrolls to the time of a record you press in another column and so on (“Line up other columns to the same time” above).</td>
+    </tr>
+    <tr>
+      <td>Close Column (×)</td>
+      <td>Closes that column. It does not appear when there is only one column.</td>
+    </tr>
+  </table>
 
-  <h3>What the recipient sees</h3>
-  <p>The written file is read-only. Records cannot be added, edited or tagged. Double-clicking a record opens its details, and related records can be followed from there. The map is the one exception: the map itself is loaded from outside, so the track appears once the recipient enters their own map key. The key they enter is not saved anywhere and disappears when the page is closed, so it has to be entered again each time the file is opened.</p>
+  <h2>Good to know</h2>
+  <ul>
+    <li>Long-press “+”, press the <kbd>Enter</kbd> key, or press <kbd>Ctrl</kbd>+<kbd>V</kbd> to make a record right away (<a href="records.html#shortcuts">Add right away</a>).</li>
+    <li>Columns and conditions are remembered in this browser. The next time you open this screen, it starts with the same columns. If Hot Reload is on, it searches again when you open it.</li>
+    <li>Press the name of a record type or tag in the sidebar to check only that one.</li>
+    <li>URLs written in the body automatically become links. Punctuation and closing brackets at the end of a sentence are not included in the link, so URLs written within text open correctly.</li>
+    <li>If you set “Life Log View Display Days” in the settings, new conditions start with a period from that many days ago up to today.</li>
+    <li>Whether to show the tags attached to records in the list is changed with “Show Tags in List” in the settings.</li>
+  </ul>
 
-  <h2>When a Record Storage Location Cannot Be Loaded</h2>
-  <p>Records from other locations may still be shown. This message alone does not mean that your records have been lost.</p>
+  <h2>If something goes wrong</h2>
+  <h3>A record I made does not appear in the list</h3>
   <ol>
-    <li>Make sure an external drive or USB memory device is connected correctly.</li>
-    <li>For a network location, check the network connection, the shared location, and your permission to read the folder.</li>
-    <li>After restoring the connection, reload the page. If you can open Settings, also try reloading the record storage locations.</li>
-    <li>Until the location is restored, remove search conditions that select only the location named in the warning.</li>
-    <li>If the message continues, tell the administrator the location name and the time it occurred.</li>
+    <li>Check which column you have selected. The sidebar shows the conditions of the selected column.</li>
+    <li>In the sidebar, check the headings that are checked (especially “Period”, “Tag” and “Repository”). “Clear” at the bottom takes you back to the initial conditions.</li>
+    <li>If Hot Reload is off, press “Search”.</li>
+    <li>If the record was made in another app or on another device, long-press “Search”. It rereads the places where records are stored.</li>
   </ol>
 
-  <h2>Related Documents</h2>
+  <h3>Nothing appears on the map</h3>
+  <p>Check that “Google Map API Key” is entered in the settings and that you have brought in GPS records for that day. The map shows the track for the day of the record you pressed (the date above the map).</p>
+
+  <h3>“Failed to load a repository” appears</h3>
+  <p>Other records may still be shown, apart from the places that could not be loaded. This message alone does not necessarily mean records have been lost.</p>
+  <ol>
+    <li>Check that external disks and USB drives are connected properly.</li>
+    <li>For places on a network, check the network connection, the shared location and the permission to read the folder.</li>
+    <li>After reconnecting, reload the screen. If you can open the settings screen, also try “Reload” in the settings.</li>
+    <li>Until it is fixed, remove any conditions that narrow down to just that place.</li>
+    <li>If it still appears, consult your administrator, giving the name of the place and the time the message appeared.</li>
+  </ol>
+
+  <h2>Related pages</h2>
   <ul>
-    <li><a href="kyou.html">Record View</a></li>
-    <li><a href="dnote.html">Aggregation View</a></li>
-    <li><a href="ryuu.html">Related Information</a></li>
-    <li><a href="kftl-syntax.html">Memo Pad Syntax Reference</a></li>
+    <li><a href="records.html">Adding Records</a> — the “+” menu and the right-click (long-press) menu for records</li>
+    <li><a href="dnote.html">Aggregation View</a> — how to decide what is aggregated</li>
+    <li><a href="ryuu.html">Related Information</a> — how to decide what is shown under the details</li>
+    <li><a href="simple-record-view.html">Records</a> — a screen with only the operations you use most</li>
+    <li><a href="rudbeckia.html">Port</a> — use this screen as a window alongside other screens</li>
+    <li><a href="kftl-syntax.html">Notepad Syntax Reference</a></li>
     <li><a href="plugin.html">Plugins</a></li>
-    <li><a href="application-config.html">Settings</a></li>
+    <li><a href="application-config.html">Settings screen</a></li>
   </ul>

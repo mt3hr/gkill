@@ -1,266 +1,248 @@
 <!-- title: 入门指南 - 帮助 -->
   <h1>入门指南</h1>
-  <p>gkill是一款用于记录和浏览日常生活日志的应用程序。</p>
+  <p>gkill 是一款用来记录日常发生的事、心情、金钱和要做的事，并在之后回顾的应用。记录保存在运行 gkill 的电脑（或智能手机）中。</p>
+  <p>本页汇总了从安装 gkill 到添加第一条记录的流程，以及帮助页面的一览。首次打开时“gkill 账户注册”界面上的“？”也会打开本页。</p>
 
-  <h2>gkill的功能</h2>
-  <table>
-    <tr>
-      <th>记录类型</th>
-      <th>说明</th>
-    </tr>
-    <tr>
-      <td>备忘录</td>
-      <td>记录文本备忘录</td>
-    </tr>
-    <tr>
-      <td>打卡</td>
-      <td>记录开始和结束时间</td>
-    </tr>
-    <tr>
-      <td>任务</td>
-      <td>使用看板管理待办事项</td>
-    </tr>
-    <tr>
-      <td>心情</td>
-      <td>用0到10的数值记录心情</td>
-    </tr>
-    <tr>
-      <td>支出</td>
-      <td>记录支出金额和内容</td>
-    </tr>
-    <tr>
-      <td>书签</td>
-      <td>保存网页URL</td>
-    </tr>
-    <tr>
-      <td>数值记录</td>
-      <td>记录任意数值数据</td>
-    </tr>
-    <tr>
-      <td>文件</td>
-      <td>上传并记录图片或文档</td>
-    </tr>
-    <tr>
-      <td>转发</td>
-      <td>把过去的记录再次放到当前时刻的列表中</td>
-    </tr>
-    <tr>
-      <td>转发任务</td>
-      <td>给已有的记录加上期限和完成勾选，当作任务来管理</td>
-    </tr>
-    <tr>
-      <td>通知</td>
-      <td>给记录附加指定日期时间的提醒</td>
-    </tr>
-    <tr>
-      <td>GPS日志</td>
-      <td>导入GPX文件，在地图上显示移动路线</td>
-    </tr>
-    <tr>
-      <td>Git提交日志</td>
-      <td>读取并显示指定Git仓库的提交历史</td>
-    </tr>
-    <tr>
-      <td>插件的记录</td>
-      <td>导入并显示保存在gkill以外服务中的记录</td>
-    </tr>
-  </table>
+  <h2>gkill 能做什么</h2>
+  <ul>
+    <li>可以把想到的事记成备忘，用星星记下当时的心情，用金额记下花掉的钱。</li>
+    <li>可以把要做的事建成任务，做完后打上勾。</li>
+    <li>可以记下工作、睡眠等开始和结束的时刻（打卡）。</li>
+    <li>还可以保存照片等文件，以及之后想再看的网页地址。</li>
+    <li>可以按从新到旧的顺序回顾已添加的记录，用关键词或标签查找，或者汇总后回顾。</li>
+    <li>还可以导入其他服务中留下的记录（<a href="plugin.html">插件</a>），或让 AI 帮你查找记录（<a href="mcp.html">AI 集成</a>）。</li>
+  </ul>
+  <p>各类记录的添加方法汇总在<a href="records.html">添加记录</a>中。</p>
 
-  <h2>初始设置</h2>
-  <h3>使用 Windows 安装程序开始</h3>
+  <h2>首次使用</h2>
+
+  <h3>1. 安装 gkill</h3>
+  <ul>
+    <li><strong>Windows</strong>：运行 <code>gkill_setup_…exe</code>（不需要管理员权限）。选择“快速安装”后，会以 Windows 的用户名创建账户，并且从这台电脑无需密码即可进入（此时不需要下面的“2.”）。如果要自己决定账户名、密码和插件，请选择“自定义”。完成后 gkill 会在浏览器中打开。之后登录 Windows 时会自动启动，也可以从开始菜单的“gkill”打开。</li>
+    <li><strong>Android</strong>：安装 APK 后启动应用。首次启动时，请允许“所有文件访问权限”（记录保存在 <code>/sdcard/gkill</code>）。</li>
+    <li><strong>其他</strong>：启动 <code>gkill.exe</code>（在专用窗口中打开）或 <code>gkill_server</code>。使用 <code>gkill_server</code> 时，请在浏览器中打开 <code>http://localhost:9999</code>。</li>
+  </ul>
+  <div class="tip">
+    <strong>使用 AI 应用时：</strong>如果这台电脑上装有 AI 应用（Claude Desktop、Claude Code、ChatGPT、Codex、Antigravity），可以在安装程序的“AI 连接（MCP）”页面中设置，让 AI 能够查找并读取 gkill 的记录。详情请参阅<a href="mcp.html">AI 集成</a>。
+  </div>
+
+  <h3>2. 创建第一个账户</h3>
+  <p>首次打开时会出现“gkill 账户注册”界面（只有在运行 gkill 的同一台电脑的浏览器中打开时，才会自动出现）。</p>
   <ol>
-    <li>运行 <code>gkill_setup_…exe</code>（不需要管理员权限）。</li>
-    <li>选择“快速安装”后，会以 Windows 用户名创建账户，并且可以从这台电脑无需密码登录。若要自行决定账户名、密码和插件，请选择“自定义”。</li>
-    <li>如果这台电脑上安装了 AI 应用（Claude Desktop、Claude Code、ChatGPT、Codex、Antigravity），可以在“AI 连接（MCP）”页面中让 AI 搜索和读取 gkill 的记录。详情请参阅 <a href="mcp.html">AI 集成</a>。</li>
-    <li>完成后 gkill 会在浏览器中打开。之后登录 Windows 时会自动启动，也可以从开始菜单的“gkill”打开。</li>
+    <li>在“用户ID”中输入自己账户的名称。登录时会用到。</li>
+    <li>在“密码”和“密码（确认）”中输入相同的密码。</li>
+    <li>在“管理员密码”和“管理员密码（确认）”中输入管理员账户 <code>admin</code> 的密码。之后打开<a href="server-config.html">服务器设置</a>（从其他设备使用的设置等）或<a href="manage-account.html">账户管理</a>时会用到。</li>
+    <li>按“注册”。显示“注册完成”后会切换到登录界面，请用刚创建的用户ID和密码登录。</li>
   </ol>
   <div class="tip">
-    <strong>提示：</strong> 再次运行安装程序，可以选择修复、更新、添加或删除插件、更改 AI 连接设置、卸载。卸载时会询问是否删除记录数据（主文件夹中的 <code>gkill</code>），默认保留。
+    <strong>在本机上无需密码：</strong>只有在运行 gkill 的电脑的浏览器（地址为 <code>localhost</code> 或 <code>127.0.0.1</code>）中打开时，才会出现这一栏。勾选后，从这台电脑无需密码即可进入，密码栏可以留空进行注册。注册后会在登录界面自动登录。使用同一台电脑的任何人都能进入，因此请不要在与他人共用的电脑上使用。
   </div>
-  <h3>启动方式</h3>
-  <table>
-    <tr><th>环境</th><th>启动方式</th></tr>
-    <tr><td>Windows</td><td>运行 <code>gkill.exe</code> 或 <code>gkill_server.exe</code></td></tr>
-    <tr><td>浏览器 / PWA</td><td>启动 <code>gkill_server</code>，在浏览器中访问 <code>http://localhost:9999</code></td></tr>
-    <tr><td>Android</td><td>安装APK并启动应用。首次启动时需要授予"所有文件访问权限"（数据保存在 <code>/sdcard/gkill</code>）</td></tr>
-  </table>
-  <h3>作为应用安装（电脑）</h3>
-  <p>在电脑上的 Microsoft Edge 或 Google Chrome 中，可以把 gkill 作为应用安装。它会在独立的窗口而不是标签页中打开，并且可以从开始菜单或任务栏启动。</p>
+  <div class="tip">
+    <strong>请记下管理员密码：</strong>如果留空注册，<code>admin</code> 会被设置为一个谁都不知道的密码，这样就无法打开服务器设置和账户管理。用安装程序的“快速安装”安装时也是如此。之后需要时，可以按照<a href="manage-account.html">账户管理</a>中“忘记了管理员（admin）的密码”的步骤重新设置。
+  </div>
+
+  <h3>3. 试着添加记录</h3>
+  <p>登录后会打开“记录视图”。这是用来添加日常记录、并按从新到旧的顺序回顾的界面。</p>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-add-menu.png" alt="按下＋按钮时的菜单。列有记事本、打卡记事本、数值记录、书签、打卡记录、任务、支出、心情、上传、保存剪贴板">
+    <figcaption>按下“＋”时的菜单。</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>按右下角的“＋”。</li>
+    <li>从菜单中选择“记事本”，写下一行想到的事（例：<code>今天午饭吃的是咖喱</code>）。</li>
+    <li>按“保存”后，记录会出现在列表中。</li>
+  </ol>
+  <p>心情、支出、任务等其他种类，也可以从同一个“＋”添加（<a href="records.html#add">添加记录</a>）。界面的用法请参阅<a href="simple-record-view.html">记录视图</a>页面。</p>
+  </div>
+  </div>
+
+  <h3>4. 通过教程学习用法</h3>
+  <p>首次登录时，记录视图上方会打开教程。教程开着时也可以操作后面的界面，请边读边试。如果下次不想让它自动打开，请勾选“下次启动时不再显示”后再关闭。关闭后，可以从界面上“？”打开的帮助顶部的“入门指南”重新阅读。</p>
+  <ul>
+    <li><a href="tutorial.html">教程</a> — 添加记录、回顾、修改</li>
+    <li><a href="tutorial-advanced.html">教程（进阶篇）</a> — 记事本的写法、模板、打卡、任务、汇总、联动、共享、备份</li>
+  </ul>
+
+  <h2>遇到这些情况时</h2>
+
+  <h3>想从智能手机或其他电脑使用</h3>
+  <p>一开始只能从运行 gkill 的电脑打开。请用管理员账户（<code>admin</code>）登录，在 设置 → 服务器设置 中改为可以从其他设备打开。步骤请参阅<a href="server-config.html">服务器设置</a>中的“想从其他设备使用”。</p>
+
+  <h3>想让家人等其他人也使用</h3>
+  <p>由管理员添加账户，并把用于设置密码的链接交给对方。步骤请参阅<a href="manage-account.html">账户管理</a>中的“想为其他人创建账户”。</p>
+
+  <h3>忘记了密码</h3>
+  <p>请管理员给你一个重新设置密码的链接。忘记管理员（<code>admin</code>）密码时的步骤也在<a href="manage-account.html">账户管理</a>中。</p>
+
+  <h3>想在电脑上像应用一样打开</h3>
+  <p>在电脑上的 Microsoft Edge 或 Google Chrome 中，可以把 gkill 安装为应用。它会在专用窗口而不是标签页中打开，并且可以从开始菜单或任务栏启动。</p>
   <ol>
     <li>在浏览器中打开 gkill。</li>
-    <li>点击地址栏右侧的“安装应用”图标（找不到时，请使用浏览器菜单中的“应用”→“将此站点作为应用安装”）。</li>
-    <li>点击“安装”后，gkill 会在独立的窗口中打开。对于从这台电脑无需密码即可登录的账户，会直接登录。</li>
+    <li>按地址栏右侧的“安装应用”图标（找不到时，请使用浏览器菜单中的“应用”→“将此网站作为应用安装”）。</li>
+    <li>按“安装”后，gkill 会在专用窗口中打开。如果是从这台电脑无需密码即可进入的账户，会直接登录。</li>
   </ol>
   <div class="tip">
-    <strong>提示：</strong> 作为应用安装的 gkill 也需要 gkill_server 正在运行才能打开（用安装程序安装时，登录 Windows 后会自动启动）。示例数据在 <code>http://127.0.0.1:8888</code> 打开，因此可以作为与已安装的 gkill（<code>http://localhost:9999</code>）不同的应用安装，在两者之间切换也不需要重新登录。
+    <strong>提示：</strong>即使是作为应用安装的 gkill，如果 gkill_server 没有启动也无法打开（如果是用安装程序安装的，登录 Windows 时会自动启动）。示例数据在 <code>http://127.0.0.1:8888</code> 打开，因此可以和已安装的 gkill（<code>http://localhost:9999</code>）作为不同的应用分别安装，来回切换也不需要重新登录。
   </div>
 
-  <h3>首次账户注册</h3>
-  <ol>
-    <li>首次启动gkill时，账户注册页面会自动显示。</li>
-    <li>输入用户ID（这将成为您的账户名称）。</li>
-    <li>输入密码，然后再次输入进行确认。</li>
-    <li>输入管理员密码并再次确认（这是为自动创建的 <code>admin</code> 账户设置密码，用于服务器管理）。</li>
-    <li>点击"注册"按钮创建账户。</li>
-    <li>页面将重定向到登录页面，使用刚创建的账户登录。</li>
-  </ol>
-
-  <div class="tip">
-    <strong>提示:</strong> <code>admin</code> 账户在服务器首次启动时自动创建。此页面同时设置 <code>admin</code> 账户的管理员密码，并创建您自己使用的普通用户账户。
-  </div>
-
-  <p>登录后，将显示默认页面（默认为生活日志视图）。请在设置页面中配置语言和暗色主题等基本设置。</p>
-
-  <h2>更新到新版本时</h2>
-  <p>新版本的 gkill 会先把记录数据转换为该版本使用的形式（迁移），然后再运行。迁移之前，会把设置数据复制到主文件夹中的 <code>gkill/backups</code>。迁移完成后，旧版本的 gkill 将无法再打开这些数据。</p>
+  <h3>想更新到新版本</h3>
+  <p>新版本的 gkill 会先把记录数据的格式调整为该版本的格式（迁移）后再运行。迁移之前，会把设置数据复制到主文件夹的 <code>gkill/backups</code>。迁移完成的数据，旧版本的 gkill 将无法打开。</p>
   <table>
     <tr><th>使用方式</th><th>更新方法</th></tr>
-    <tr><td>Windows 安装程序</td><td>运行新的 <code>gkill_setup_…exe</code> 并选择"更新到版本 …"。迁移也会自动进行</td></tr>
+    <tr><td>Windows 安装程序</td><td>运行新的 <code>gkill_setup_…exe</code>，选择“更新到版本 …”。迁移也会自动进行</td></tr>
     <tr><td>Windows 的 <code>gkill.exe</code></td><td>替换为新的 <code>gkill.exe</code> 后启动。启动时会自动迁移</td></tr>
     <tr><td>Android</td><td>安装新的 APK 后启动。启动时会自动迁移</td></tr>
     <tr><td><code>gkill_server</code></td><td>先停止服务器，用新版本运行 <code>gkill_server migrate</code>，然后再启动</td></tr>
   </table>
   <div class="tip">
-    <strong>提示：</strong> 运行 <code>gkill_server migrate --dry_run</code> 只会显示迁移的内容，不会改写任何数据。更新后无法启动时，请参阅<a href="troubleshooting.html">出现错误时</a>中的"更新后无法启动时"。
+    <strong>提示：</strong>运行 <code>gkill_server migrate --dry_run</code> 时，不会改写任何内容，只显示迁移的内容。再次运行安装程序时，除了更新之外，还可以选择修复、添加和删除插件、更改 AI 集成的设置、卸载。卸载时会询问是否删除记录数据（主文件夹中的 <code>gkill</code>）。默认为“保留”。更新后无法启动时，请参阅<a href="troubleshooting.html">出现错误时</a>中的“更新后无法启动时”。
   </div>
 
-  <h2>页面一览</h2>
+  <h2>界面说明（账户注册界面）</h2>
   <table>
     <tr>
-      <th>页面名称</th>
+      <th>栏、按钮</th>
       <th>说明</th>
-      <th>详细帮助</th>
     </tr>
     <tr>
-      <td>教程</td>
-      <td>从基本操作到进阶技巧</td>
-      <td><a href="tutorial.html">教程（基础篇＋进阶篇）</a></td>
+      <td>用户ID</td>
+      <td>自己账户的名称。登录时输入。</td>
     </tr>
     <tr>
-      <td>登录</td>
-      <td>认证页面</td>
-      <td><a href="login.html">登录页面帮助</a></td>
+      <td>密码、密码（确认）</td>
+      <td>自己账户的密码。输入两次相同的密码。</td>
     </tr>
     <tr>
-      <td>Saihate</td>
-      <td>专用于添加记录的轻量级画面。想快速留下备忘录或打卡时很方便</td>
-      <td><a href="saihate.html">Saihate页面帮助</a></td>
+      <td>管理员密码、管理员密码（确认）</td>
+      <td>管理员账户 <code>admin</code> 的密码。打开服务器设置和账户管理时使用。</td>
     </tr>
     <tr>
-      <td>仪表板</td>
-      <td>在一个画面中显示所选日期的汇总视图、GPS地图和任务</td>
-      <td><a href="dashboard.html">仪表板帮助</a></td>
+      <td>在本机上无需密码</td>
+      <td>让这台电脑的浏览器无需密码即可进入。只有在运行 gkill 的电脑上打开时才会出现。</td>
     </tr>
     <tr>
-      <td>港口</td>
-      <td>把多个画面作为小窗口并排打开的画面</td>
-      <td><a href="rudbeckia.html">港口帮助</a></td>
+      <td>注册</td>
+      <td>创建账户。完成后会切换到登录界面。</td>
     </tr>
     <tr>
-      <td>记事本</td>
-      <td>通过文本输入批量添加记录的页面</td>
-      <td><a href="kftl.html">记事本页面帮助</a></td>
-    </tr>
-    <tr>
-      <td>打卡记事本</td>
-      <td>同时管理备忘录输入和进行中打卡的页面</td>
-      <td><a href="mkfl.html">打卡记事本页面帮助</a></td>
-    </tr>
-    <tr>
-      <td>任务</td>
-      <td>使用看板进行任务管理</td>
-      <td><a href="mi.html">任务页面帮助</a></td>
-    </tr>
-    <tr>
-      <td>生活日志视图</td>
-      <td>记录的列表、搜索和浏览</td>
-      <td><a href="rykv.html">生活日志视图页面帮助</a></td>
-    </tr>
-    <tr>
-      <td>进行中</td>
-      <td>管理进行中打卡会话的页面</td>
-      <td><a href="playing.html">进行中页面帮助</a></td>
-    </tr>
-    <tr>
-      <td>记录</td>
-      <td>单条记录的详细显示</td>
-      <td><a href="kyou.html">记录页面帮助</a></td>
-    </tr>
-    <tr>
-      <td>设置</td>
-      <td>应用程序设置</td>
-      <td><a href="application-config.html">设置页面帮助</a></td>
-    </tr>
-    <tr>
-      <td>记事本语法参考</td>
-      <td>记事本语法的符号和格式参考</td>
-      <td><a href="kftl-syntax.html">记事本语法参考帮助</a></td>
-    </tr>
-    <tr>
-      <td>模板结构</td>
-      <td>记事本模板结构定义</td>
-      <td><a href="kftl-template-struct.html">模板结构帮助</a></td>
-    </tr>
-    <tr>
-      <td colspan="3" style="font-size: 0.9em; color: #666;">
-        ※ <a href="dnote.html">汇总视图</a>和<a href="ryuu.html">关联信息</a>是生活日志视图画面内的功能。可以从工具栏切换显示。
-      </td>
-    </tr>
-    <tr>
-      <td>账户管理</td>
-      <td>管理用户账户（仅管理员）</td>
-      <td><a href="manage-account.html">账户管理帮助</a></td>
-    </tr>
-    <tr>
-      <td>服务器设置</td>
-      <td>服务器连接和TLS设置（仅管理员）</td>
-      <td><a href="server-config.html">服务器设置帮助</a></td>
-    </tr>
-    <tr>
-      <td>AI 集成</td>
-      <td>将 Claude 等 AI 助手与 gkill 连接</td>
-      <td><a href="mcp.html">AI 集成帮助</a></td>
-    </tr>
-    <tr>
-      <td>插件</td>
-      <td>导入保存在gkill以外服务中的记录并显示在列表中</td>
-      <td><a href="plugin.html">插件帮助</a></td>
-    </tr>
-    <tr>
-      <td>共享页面</td>
-      <td>收到共享链接的人所看到的只读页面</td>
-      <td><a href="shared-page.html">共享页面帮助</a></td>
-    </tr>
-    <tr>
-      <td>手表（Wear OS）</td>
-      <td>从手表使用「记录」「进行中」「心情」所需的手机端设置及使用方法</td>
-      <td><a href="wear.html">手表帮助</a></td>
-    </tr>
-    <tr>
-      <td>出现错误时</td>
-      <td>右上角错误提示的阅读方法及按原因的处理方式</td>
-      <td><a href="troubleshooting.html">错误帮助</a></td>
+      <td>gkill 版本（右上角）</td>
+      <td>正在运行的 gkill 的版本。</td>
     </tr>
   </table>
 
-  <h2>60秒内创建您的第一条记录</h2>
-  <ol>
-    <li>登录。</li>
-    <li>生活日志视图画面将会显示（默认情况下，登录后立即打开生活日志视图）。</li>
-    <li>点击屏幕右下角的"+"按钮。</li>
-    <li>从菜单中选择"记事本"。</li>
-    <li>在文本区域中输入您想要记录的内容（例如：<code>今天午餐吃了咖喱</code>）。</li>
-    <li>按"保存"按钮即可创建记录，记录将立即显示在生活日志视图的时间轴中。</li>
-  </ol>
-  <div class="tip">
-    <strong>提示：</strong> 添加记录的基本方式是通过<strong>生活日志视图画面的"+"按钮</strong>。记录的内容可以直接在生活日志视图中确认。详情请参阅<a href="tutorial.html">教程</a>。
-  </div>
-  <div class="tip">
-    <strong>提示：</strong> 点击"+"按钮打开菜单，长按则直接打开记事本。
-  </div>
-  <div class="tip">
-    <strong>提示：</strong> 锁定屏幕或快速记录时也可以使用"Saihate"画面。详情请参阅<a href="saihate.html">Saihate画面帮助</a>。
-  </div>
+  <h2>帮助页面一览</h2>
+  <table>
+    <tr>
+      <th>页面</th>
+      <th>在这些时候阅读</th>
+    </tr>
+    <tr>
+      <td><a href="tutorial.html">教程</a></td>
+      <td>在最初的界面（记录视图）中，试着完成添加记录、回顾、修改</td>
+    </tr>
+    <tr>
+      <td><a href="tutorial-advanced.html">教程（进阶篇）</a></td>
+      <td>记事本的写法、模板、打卡、任务、汇总、联动、共享、备份</td>
+    </tr>
+    <tr>
+      <td><a href="simple-record-view.html">记录视图</a></td>
+      <td>新账户最先打开的界面。添加记录，并按从新到旧的顺序回顾</td>
+    </tr>
+    <tr>
+      <td><a href="records.html">添加记录</a></td>
+      <td>“＋”菜单的项目、各类记录的输入方法、对已添加记录的操作（右键单击、长按）</td>
+    </tr>
+    <tr>
+      <td><a href="login.html">登录界面</a></td>
+      <td>登录，以及设置密码的界面</td>
+    </tr>
+    <tr>
+      <td><a href="rykv.html">生活日志视图</a></td>
+      <td>把记录按条件排成多列，用来回顾和查找的界面（详细显示的第一个界面）</td>
+    </tr>
+    <tr>
+      <td><a href="kyou.html">记录界面</a></td>
+      <td>详细显示一条记录内容的界面</td>
+    </tr>
+    <tr>
+      <td><a href="kftl.html">记事本</a></td>
+      <td>按固定写法一次添加多条记录的界面</td>
+    </tr>
+    <tr>
+      <td><a href="kftl-syntax.html">记事本语法参考</a></td>
+      <td>记事本中使用的符号和写法一览</td>
+    </tr>
+    <tr>
+      <td><a href="kftl-template-struct.html">模板结构</a></td>
+      <td>创建并整理记事本中使用的固定文本（模板）的界面</td>
+    </tr>
+    <tr>
+      <td><a href="mkfl.html">打卡记事本</a></td>
+      <td>把记事本和当前进行中的打卡一览并排显示的界面</td>
+    </tr>
+    <tr>
+      <td><a href="playing.html">进行中</a></td>
+      <td>查看当前进行中的打卡一览，结束时将其结束的界面</td>
+    </tr>
+    <tr>
+      <td><a href="mi.html">任务</a></td>
+      <td>把要做的事分到看板中排列，做完后打勾的界面</td>
+    </tr>
+    <tr>
+      <td><a href="dnote.html">汇总视图</a></td>
+      <td>按条件对记录计数或求和来回顾（在生活日志视图中打开）</td>
+    </tr>
+    <tr>
+      <td><a href="ryuu.html">关联信息</a></td>
+      <td>决定用于排列与所选记录相关的其他记录的条件（在生活日志视图中打开）</td>
+    </tr>
+    <tr>
+      <td><a href="dashboard.html">仪表板</a></td>
+      <td>在一个界面中查看所选日期的汇总、地图和任务的界面</td>
+    </tr>
+    <tr>
+      <td><a href="saihate.html">Saihate</a></td>
+      <td>只专注于添加记录的界面</td>
+    </tr>
+    <tr>
+      <td><a href="rudbeckia.html">港口</a></td>
+      <td>把多个界面作为小窗口并排使用的界面</td>
+    </tr>
+    <tr>
+      <td><a href="application-config.html">设置</a></td>
+      <td>显示及各界面的设置</td>
+    </tr>
+    <tr>
+      <td><a href="manage-account.html">账户管理</a></td>
+      <td>添加账户、重新设置密码、决定记录的保存位置（仅限管理员）</td>
+    </tr>
+    <tr>
+      <td><a href="server-config.html">服务器设置</a></td>
+      <td>决定服务器的运行方式，例如从其他设备使用的设置和 TLS 等（仅限管理员）</td>
+    </tr>
+    <tr>
+      <td><a href="mcp.html">AI 集成</a></td>
+      <td>把 Claude 等 AI 助手与 gkill 连接起来</td>
+    </tr>
+    <tr>
+      <td><a href="plugin.html">插件</a></td>
+      <td>导入 gkill 以外的服务中留下的记录，并排列到列表中</td>
+    </tr>
+    <tr>
+      <td><a href="shared-page.html">共享页面</a></td>
+      <td>收到共享链接的人看到的、只能查看的界面</td>
+    </tr>
+    <tr>
+      <td><a href="wear.html">手表（Wear OS）</a></td>
+      <td>为了在手表上使用“记录”“进行中”“心情”，在智能手机端进行的设置和用法</td>
+    </tr>
+    <tr>
+      <td><a href="troubleshooting.html">出现错误时</a></td>
+      <td>右上角显示的错误的读法，以及按原因的处理方法</td>
+    </tr>
+  </table>
 
   <h2>术语表</h2>
   <table>
@@ -270,54 +252,62 @@
     </tr>
     <tr>
       <td>记录</td>
-      <td>gkill中数据的统称。涵盖备忘录、打卡、任务等所有记录类型</td>
+      <td>留在 gkill 中的所有内容的统称。包括备忘录、打卡记录、任务、心情、支出等</td>
+    </tr>
+    <tr>
+      <td>记录视图</td>
+      <td>新账户最先打开的、只保留常用操作的界面</td>
+    </tr>
+    <tr>
+      <td>简洁显示、详细显示</td>
+      <td>只使用记录视图的形式（简洁显示），以及可以在生活日志视图、任务、汇总视图等界面之间来回切换的形式（详细显示）。可以在记录视图设置中的“切换到详细显示”切换为详细显示，在生活日志视图等的设置中的“显示”切换回简洁显示</td>
     </tr>
     <tr>
       <td>记事本语法</td>
-      <td>记事本中使用的文本输入语法。通过在每行开头添加符号，可以一次创建不同类型的记录</td>
+      <td>记事本中使用的写法。在行首加上符号，就能一并添加心情、支出等其他种类的记录</td>
     </tr>
     <tr>
       <td>打卡</td>
-      <td>时间追踪功能。记录工作或活动的开始和结束时间</td>
+      <td>记下工作、睡眠等开始和结束时刻的记录</td>
     </tr>
     <tr>
       <td>Saihate</td>
-      <td>即使在锁定屏幕上也可以安全添加记录的画面。作为添加各种记录的入口</td>
+      <td>只专注于添加记录的界面</td>
     </tr>
     <tr>
       <td>生活日志视图</td>
-      <td>用于列表显示和搜索记录的页面</td>
+      <td>把记录按条件排成多列，用来回顾和查找的界面</td>
     </tr>
     <tr>
       <td>汇总视图</td>
-      <td>显示数据汇总和统计的功能</td>
+      <td>按条件对记录计数或求和，用表格或图表回顾的功能</td>
     </tr>
     <tr>
       <td>关联信息</td>
-      <td>自动搜索并显示相关记录的功能</td>
+      <td>把与所选记录相关的其他记录排列显示的功能</td>
     </tr>
     <tr>
       <td>存储库</td>
-      <td>记录的存储位置。可以根据用途使用多个存储库</td>
+      <td>保存记录的文件或文件夹。按记录的种类分开，由管理员在账户管理的“分配存储位置”中决定</td>
     </tr>
     <tr>
       <td>配置文件</td>
-      <td>把所用设备各自的设置汇总起来的东西。换了设备也能沿用相同的设置</td>
+      <td>把服务器设置和存储库的分配汇总在一起并命名的东西。由管理员在服务器设置中切换。通常保持一个即可</td>
     </tr>
     <tr>
       <td>标签</td>
-      <td>附加在记录上的标记。一条记录可以加多个，之后查找时作为线索</td>
+      <td>附加在记录上的标记。一条记录可以附加多个，是之后查找时的线索</td>
     </tr>
     <tr>
       <td>转发任务</td>
-      <td>把已有的记录不作改写、直接当作任务来使用的东西</td>
+      <td>把已有的记录不经改写、直接当作任务来处理的东西</td>
     </tr>
     <tr>
       <td>共享</td>
-      <td>把选中的记录通过链接展示给没有gkill账号的人的功能</td>
+      <td>通过链接让没有 gkill 账户的人也能看到所选记录的功能</td>
     </tr>
     <tr>
       <td>插件</td>
-      <td>把gkill以外服务的记录导入并显示在列表中的附加功能</td>
+      <td>导入 gkill 以外的服务的记录，并排列到列表中的附加功能</td>
     </tr>
   </table>

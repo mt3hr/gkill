@@ -1,166 +1,236 @@
-<!-- title: Memo Pad Syntax Reference -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <a href="kftl.html">Memo Pad</a> &gt; <span>Memo Pad Syntax Reference</span></nav>
+<!-- title: Notepad Syntax Reference - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <a href="kftl.html">Notepad Screen</a> &gt; <span>Notepad Syntax Reference</span></nav>
+  <div class="back-link"><a href="kftl.html">&larr; Back to the Notepad Screen help</a></div>
+  <h1>Notepad Syntax Reference</h1>
+  <p>What you write in the Notepad is sorted out by the symbol at the start of each line. With symbols, besides memos, you can also add tags, moods, expenses, tasks, time entries and more from the same box in one go. This page lists how to write each symbol. How to use the screen is explained in <a href="kftl.html">Notepad Screen</a>.</p>
 
-<div class="back-link"><a href="kftl.html">&larr; Back to Memo Pad Help</a></div>
-
-<h1>Memo Pad Syntax Reference</h1>
-
-<p>Memo Pad Syntax is a text-based recording format used in gkill. By using line prefixes, you can input various types of data at once. Below are all 20 statement types.</p>
-
-<h2>Statement Overview</h2>
-
-<table>
-  <tr><th>Prefix</th><th>ASCII</th><th>Type</th><th>Description</th></tr>
-  <tr><td>(none)</td><td>(none)</td><td>Memo</td><td>Record a text memo</td></tr>
-  <tr><td><code>。</code></td><td><code>#</code></td><td>Tag</td><td>Attach tags</td></tr>
-  <tr><td><code>ーー</code></td><td><code>--</code></td><td>Text Block</td><td>Preserve multiline text as-is</td></tr>
-  <tr><td><code>、</code></td><td><code>,</code></td><td>Separator</td><td>Split into a new record</td></tr>
-  <tr><td><code>、、</code></td><td><code>,,</code></td><td>Separator (+1 sec)</td><td>Split and increment timestamp by 1 second</td></tr>
-  <tr><td><code>？</code></td><td><code>?</code></td><td>Related Time</td><td>Set a related date/time</td></tr>
-  <tr><td><code>？？</code></td><td><code>??</code></td><td>Repeat</td><td>Create the record above again on other dates</td></tr>
-  <tr><td><code>ーか</code></td><td><code>/num</code></td><td>Numeric Record</td><td>Record a numeric value</td></tr>
-  <tr><td><code>ーみ</code></td><td><code>/mi</code></td><td>Task</td><td>Create a task</td></tr>
-  <tr><td><code>ーら</code></td><td><code>/mood</code></td><td>Mood</td><td>Record mood value (0-10)</td></tr>
-  <tr><td><code>ーん</code></td><td><code>/expense</code></td><td>Expense</td><td>Record expense information</td></tr>
-  <tr><td><code>ーち</code></td><td><code>/timeis</code></td><td>Time Log (Full)</td><td>Log time with start and end</td></tr>
-  <tr><td><code>ーた</code></td><td><code>/start</code></td><td>Time Log Start</td><td>Start a time log</td></tr>
-  <tr><td><code>ーえ</code></td><td><code>/end</code></td><td>Time Log End</td><td>End a matching time log</td></tr>
-  <tr><td><code>ーいえ</code></td><td><code>/end?</code></td><td>Time Log End (if exists)</td><td>End a matching time log if it exists (no error)</td></tr>
-  <tr><td><code>ーたえ</code></td><td><code>/endt</code></td><td>End Time Log by Tag</td><td>End a time log by tag name</td></tr>
-  <tr><td><code>ーいたえ</code></td><td><code>/endt?</code></td><td>End Time Log by Tag (if exists)</td><td>End a time log by tag if it exists</td></tr>
-  <tr><td><code>ーう</code></td><td><code>/url</code></td><td>Bookmark</td><td>Record a URL bookmark</td></tr>
-  <tr><td><code>～～</code></td><td><code>~~</code></td><td>Repost Task</td><td>Turn an existing record into a task</td></tr>
-  <tr><td><code>！</code></td><td><code>!</code></td><td>Save</td><td>Terminate document and trigger save</td></tr>
-</table>
-
-<h2>Statement Details</h2>
-
-<h3>1. Memo (no prefix)</h3>
-<p>Lines without any prefix become memo text. Multiple consecutive lines are combined into one memo.</p>
-<pre>The weather was nice today
-I went for a walk</pre>
-
-<h3>2. Tag: <code>#</code></h3>
-<p>Prefix with <code>#</code> to specify tags. Separate multiple tags with <code>,</code>.</p>
-<pre>#diary,weather</pre>
-<p>If you write a tag name you have never used before and try to save, you are asked "This is a new tag. Do you want to add it?". It is a check that prevents near-duplicate tags from piling up because of typos.</p>
-
-<h3>3. Text Block: <code>--</code></h3>
-<p>Start and end with <code>--</code>. Everything between is preserved as-is.</p>
-<pre>--
-This is a
-multiline text block
---</pre>
-
-<h3>4. Separator: <code>,</code></h3>
-<p>Splits into a new record. Everything after this line belongs to a new record.</p>
-<pre>First memo
+  <h2>Start with this example</h2>
+  <pre>Stopped by the bakery near the station
+#walk
 ,
-Second memo</pre>
+/expense
+Bakery
+Croissant
+-200
+,
+/mood
+8</pre>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/kftl-line-label.png" alt="The example above written in the Notepad. The column to the left of the input box shows, line by line, Memo, Tag, Expense, Shop Name, Title, Mood and Mood Value">
+    <figcaption>The example above written in the Notepad. The left column (the line label) shows how each line is read.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Lines 1–2: a memo tagged “walk”.</li>
+    <li>A line with only “,” separates it from the next record.</li>
+    <li>From “/expense”: an expense of 200 spent on a croissant at the shop “Bakery”. Write money you spent as a negative number.</li>
+    <li>From “/mood”: a mood record of 8 (four stars).</li>
+  </ol>
+  </div>
+  </div>
+  <p>Press “Save” and these three records are kept together. While you are writing, you can also check how each line is read in the line label to the left of the input box (<a href="kftl.html#line-label">Notepad Screen</a>).</p>
 
-<h3>5. Separator (+1 second): <code>,,</code></h3>
-<p>Same as separator but increments the timestamp by 1 second.</p>
-<pre>First memo
+  <h2>Rules for writing</h2>
+  <ul>
+    <li><strong>Write a symbol alone on its line.</strong> Write values such as a title or a number on the next line. Writing them on the same line, like “/mood 8”, is an error, and writing them run together, like “/mood8”, is read as plain memo text. Only the tag “#” and the date/time “?” are written with their value right after them on the same line.</li>
+    <li><strong>Separate one record from the next with a line containing only “,”.</strong> If you write a memo on the line right after a record has ended (where the line label shows “**********”), you get “Please clear the input on the disabled line”.</li>
+    <li><strong>A task (/mi) and a finished time entry read a fixed number of lines in order.</strong> Even a “,” or a symbol line written in between is read as the value of a field. When you write another record after them, fill the fields you do not use with empty lines and then write “,”. If it is the very last thing you write, you do not need to fill them.</li>
+    <li>The table below also lists the forms used with Japanese input (“Japanese input form”); they can be used in place of the ASCII symbols.</li>
+  </ul>
+
+  <h2>List of symbols</h2>
+  <table>
+    <tr><th>ASCII symbol</th><th>Japanese input form</th><th>What it becomes</th><th>What to write</th></tr>
+    <tr><td>(none)</td><td>(none)</td><td>Memo</td><td>A line without a symbol. Lines written in a row become one memo</td></tr>
+    <tr><td><code>#</code></td><td><code>。</code></td><td>Tag</td><td>The tag name on the same line</td></tr>
+    <tr><td><code>--</code></td><td><code>ーー</code></td><td>Text</td><td>The lines between “--” lines become a text attached to the record</td></tr>
+    <tr><td><code>,</code></td><td><code>、</code></td><td>Separator</td><td>The next record starts here</td></tr>
+    <tr><td><code>,,</code></td><td><code>、、</code></td><td>Separator (1 second later)</td><td>The next record starts here, with its time set 1 second later</td></tr>
+    <tr><td><code>?</code></td><td><code>？</code></td><td>Date/Time</td><td>The record's date and time, on the same line</td></tr>
+    <tr><td><code>??</code></td><td><code>？？</code></td><td>Repeat</td><td>Creates the record just above many times, on different dates</td></tr>
+    <tr><td><code>/num</code></td><td><code>ーか</code></td><td>Numeric Record</td><td>Title, value</td></tr>
+    <tr><td><code>/mi</code></td><td><code>ーみ</code></td><td>Task</td><td>Title, board name, start, end, due date</td></tr>
+    <tr><td><code>/mood</code></td><td><code>ーら</code></td><td>Mood</td><td>Mood value (0–10)</td></tr>
+    <tr><td><code>/expense</code></td><td><code>ーん</code></td><td>Expense</td><td>Shop name, then pairs of item name and amount (money spent is negative)</td></tr>
+    <tr><td><code>/timeis</code></td><td><code>ーち</code></td><td>Time entry (finished)</td><td>Title, start time, end time</td></tr>
+    <tr><td><code>/start</code></td><td><code>ーた</code></td><td>Start a time entry</td><td>Title</td></tr>
+    <tr><td><code>/end</code></td><td><code>ーえ</code></td><td>End a time entry</td><td>Title of the time entry to end</td></tr>
+    <tr><td><code>/end?</code></td><td><code>ーいえ</code></td><td>End a time entry (do nothing if there is none)</td><td>Title of the time entry to end</td></tr>
+    <tr><td><code>/endt</code></td><td><code>ーたえ</code></td><td>End a time entry by tag</td><td>Tag of the time entry to end</td></tr>
+    <tr><td><code>/endt?</code></td><td><code>ーいたえ</code></td><td>End a time entry by tag (do nothing if there is none)</td><td>Tag of the time entry to end</td></tr>
+    <tr><td><code>/url</code></td><td><code>ーう</code></td><td>Bookmark</td><td>URL, title</td></tr>
+    <tr><td><code>~~</code></td><td><code>～～</code></td><td>Make it a task</td><td>Turns the record just above into a task as it is</td></tr>
+    <tr><td><code>!</code></td><td><code>！</code></td><td>Save</td><td>Saves when you press Enter after this line</td></tr>
+  </table>
+
+  <h2>How to write each symbol</h2>
+
+  <h3 id="memo">Memo (no symbol)</h3>
+  <p>A line without a symbol becomes a memo. Lines written in a row, including empty lines, are put together into one memo.</p>
+  <pre>The weather was nice today
+Went for a walk</pre>
+
+  <h3 id="tag">Tag: <code>#</code></h3>
+  <p>Write “#” at the start of the line, followed by the tag name. To add several tags, separate them with “,” (or “、”). The Japanese “。” also works.</p>
+  <pre>#diary,weather</pre>
+  <p>A tag is attached to the record just above it. If you write it before a record, it is attached to the record just below it (only for an expense, write it after the amount line). If you write a tag you have never used before, you are asked “This is a new tag. Do you want to add it?” when you save. This confirmation prevents similar tags from piling up because of typos.</p>
+
+  <h3 id="text">Text: <code>--</code></h3>
+  <p>The lines between lines containing only “--” become a text attached to the record just above. They are not part of the memo itself; they are attached below the record as a separate text.</p>
+  <pre>Meeting notes
+--
+Prepare the materials by next week
+--</pre>
+  <p>Lines in between stay as plain text, even if they start with “#” or “?”.</p>
+
+  <h3 id="split">Separator: <code>,</code></h3>
+  <p>Everything below this line becomes the next record.</p>
+  <pre>First memo
+,
+Next memo</pre>
+
+  <h3 id="split-next-second">Separator (1 second later): <code>,,</code></h3>
+  <p>The same as a separator, but the records below it get a time 1 second later. The line label shows “======”.</p>
+  <pre>First memo
 ,,
-Memo one second later</pre>
+Memo 1 second later</pre>
 
-<h3>6. Related Time: <code>?</code></h3>
-<p>Sets a related time. Format: <code>?YYYY-MM-DD</code>, <code>?YYYY-MM-DD HH:MM</code>, or <code>?YYYY-MM-DD HH:MM:SS</code></p>
-<pre>?2025-03-15 14:30</pre>
+  <h3 id="related-time">Date/Time: <code>?</code></h3>
+  <p>Write a date and time right after “?” and it becomes the date and time of that record. If you do not write one, the time you saved is used. You can write it before or after the record. For an expense (/expense), it becomes the date and time of the whole purchase.</p>
+  <pre>?2025-03-15 14:30</pre>
+  <p>The date and time formats you can use are as follows. The date/time lines of time entries and tasks, and the dates for repeats, are written in the same formats.</p>
+  <table>
+    <tr><th>Format</th><th>Example</th><th>Resulting date and time</th></tr>
+    <tr><td>Date and time</td><td><code>2025-03-15 14:30</code> / <code>2025/03/15 14:30</code> / <code>2025-03-15 14:30:00</code></td><td>Exactly as written</td></tr>
+    <tr><td>Date only</td><td><code>2025-03-15</code> / <code>2025/03/15</code></td><td>0:00 on that day</td></tr>
+    <tr><td>Month/day and time</td><td><code>03/15 14:30</code> / <code>3/15 14:30</code></td><td>That date and time this year</td></tr>
+    <tr><td>Time only</td><td><code>14:30</code> / <code>14:30:00</code></td><td>That time today</td></tr>
+  </table>
+  <p>When you start with the year, write the month and day with 2 digits (March is <code>03</code>). Put a space between the date and the time (a <code>T</code> also works). A month/day alone (<code>3/15</code>) cannot be read.</p>
 
-<div class="tip">
-  <strong>Note:</strong> <code>#</code> at the start of a line is interpreted as a tag prefix, and <code>?</code> as a date/time. To include these characters as literal text, wrap them in a text block (<code>--</code>).
-</div>
+  <h3 id="repeat">Repeat: <code>??</code></h3>
+  <p>Start with a line containing only “??” and close with a line containing only “??”. It creates the record written just above many times, on different dates. Inside, write the following 4 lines in order. You may leave out lines 3 and 4 and close with “??” early.</p>
+  <table>
+    <tr><th>Line</th><th>Content</th><th>How to write it</th></tr>
+    <tr><td>1</td><td>Days to repeat on (required)</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
+    <tr><td>2</td><td>Number of times, or the last date (required)</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
+    <tr><td>3</td><td>Whether to create it even when the same record already exists (optional; not created by default)</td><td><code>no</code> / <code>yes</code> (<code>いいえ</code> / <code>はい</code> also work)</td></tr>
+    <tr><td>4</td><td>When to start (optional; now by default)</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
+  </table>
+  <pre>/mi
+Weekly report
+Work
+18:00
+??
+fri
+3
+??</pre>
+  <p>This example creates three “Weekly report” tasks at 18:00 every week, starting next Friday. All the dates and times a record has are shifted by the same number of days, so the gaps between start, end and due date stay the same. It cannot be used for a task with no date or time at all (because there is nothing to shift).</p>
+  <p>If you do not write line 3, nothing is created on days where the same record already exists. So <strong>saving the same text again does not add more records.</strong> If saving fails, not a single record is created, so just save the same text again.</p>
+  <div class="tip">
+    <strong>Note:</strong> Days that do not exist are skipped (<code>monthly 31</code> skips February, and <code>5th fri</code> skips months without a fifth Friday). It cannot be used for starting (/start) or ending (/end, /end?, /endt, /endt?) time entries. One save can create up to 1000 records.
+  </div>
 
-<h3>7. Numeric Record: <code>/num</code></h3>
-<p>Next line: title, then next line: numeric value.</p>
-<pre>/num
+  <h3 id="kc">Numeric record: <code>/num</code></h3>
+  <p>Write the title on the next line and the value on the line after that. Decimals are allowed.</p>
+  <pre>/num
 Weight
 65.5</pre>
 
-<h3>8. Task: <code>/mi</code></h3>
-<p>Following lines: title, board name, estimated start time, estimated end time, deadline (all optional after title).</p>
-<p>As with expenses, tag lines beginning with <code>#</code> and <code>--</code> text blocks can be written in the middle. Those lines do not consume a field position.</p>
-<pre>/mi
-Write report
+  <h3 id="mi">Task: <code>/mi</code></h3>
+  <p>From the next line, write the title, board name, start, end and due date, one per line, in order. Everything except the title can be left out. Leave fields you do not use as empty lines (the line label shows “No Start”, “No Due Date” and so on).</p>
+  <pre>/mi
+Write the report
 Work
-2025-03-20</pre>
 
-<h3>9. Mood: <code>/mood</code></h3>
-<p>Next line: mood value (integer 0-10).</p>
-<pre>/mood
+
+2025-03-20</pre>
+  <p>This example creates the task “Write the report” with a due date of 2025-03-20 on the board “Work” (the start and end are empty lines).</p>
+  <ul>
+    <li>If you do not write a board name, the task goes to the board set in “Default Task Board Name” in the settings (“Inbox” at first).</li>
+    <li>If you write the name of a board that does not exist yet, you are asked “This is a new board. Add it?” when you save.</li>
+    <li>Write the start, end and due date in the “date and time formats you can use” above. You cannot put “?” at the start of these lines (“？ cannot be used on a schedule date-time line”).</li>
+    <li>Tag (#), text (--) and repeat (??) lines are not counted as fields, so you may write them in between.</li>
+    <li>A “,” or a symbol line is read as the value of a field. When you write another record after a task, write up to the due date line (with empty lines for fields you do not use) before writing “,”. If the task is the last thing you write, you do not need to fill them.</li>
+  </ul>
+
+  <h3 id="mood">Mood: <code>/mood</code></h3>
+  <p>On the next line, write the mood value as a whole number from 0 to 10. Compared with the stars you set with “+” → “Mood” on screen, one star equals 2 and half a star equals 1 (five stars is 10; see <a href="records.html#mood">Adding Records</a>).</p>
+  <pre>/mood
 7</pre>
 
-<h3>10. Expense: <code>/expense</code></h3>
-<p>Next line: shop name, then pairs of (item name, amount) repeating.</p>
-<pre>/expense
+  <h3 id="expense">Expense: <code>/expense</code></h3>
+  <p>Write the shop name on the next line, then continue with pairs of lines: item name and amount. Each pair becomes one expense. Write money you spent as a negative number (for example <code>-150</code>). A positive number becomes income, and the line label shows “Income” (in the list, ↑ is shown before the title of income and ↓ before the title of money spent).</p>
+  <pre>/expense
 Convenience store
 Rice ball
-150
+-150
 Tea
-120</pre>
-<p>A <code>#</code> tag line or a <code>--</code> text block written after an amount line applies to <strong>that payment only</strong>, so each payment can have its own.</p>
-<pre>/expense
+-120</pre>
+  <p>If you write a “#” tag or a “--” text after an amount line, it is attached <strong>only to that payment</strong>. You can add them separately for each payment.</p>
+  <pre>/expense
 Convenience store
 Rice ball
-150
+-150
 #food
 --
 For breakfast
 --
 Tea
-120
-#drink</pre>
-<p>A <code>?</code> date and time applies to the whole shopping trip, not to a single payment.</p>
-<div class="tip">
-  <strong>Note:</strong> Write tags and texts after the amount line. Written before <code>/expense</code> or right after the shop name, there is no payment to attach them to, so the line is treated as invalid.
-</div>
+-120
+#drinks</pre>
+  <p>A “?” date/time is attached not to each payment but to the whole purchase.</p>
+  <div class="tip">
+    <strong>Note:</strong> Write tags and texts after the amount line. If you write them before “/expense” or right below the shop name, it cannot be decided which payment they belong to, and “Write tags and texts for an expense after its amount line” appears. If there is an item name without an amount line, “Title and amount counts do not match” appears.
+  </div>
 
-<h3>11. Time Log (Full): <code>/timeis</code></h3>
-<p>Next lines: title, start time, end time.</p>
-<pre>/timeis
+  <h3 id="timeis">Time entry (finished): <code>/timeis</code></h3>
+  <p>From the next line, write the title, start time and end time, one per line. Use this to add something that is already over, after the fact.</p>
+  <pre>/timeis
 Meeting
 2025-03-15 10:00
 2025-03-15 11:30</pre>
 
-<h3>12. Time Log Start: <code>/start</code></h3>
-<p>Next line: title. The start time is the current time (or the time specified by a preceding <code>?</code> related time prefix).</p>
-<pre>/start
-Start work</pre>
-<p>To start at a specific time, specify the related time beforehand.</p>
-<pre>?2025-03-15 09:00
+  <h3 id="start">Start a time entry: <code>/start</code></h3>
+  <p>Write the title on the next line. The start time is the time you saved (or, if you wrote a date and time with “?”, that time). Until you end it, it is listed on the <a href="playing.html">In Progress Screen</a>.</p>
+  <pre>/start
+Reading</pre>
+  <p>To have it start at a particular time, write the date and time first.</p>
+  <pre>?2025-03-15 09:00
 /start
-Start work</pre>
+Reading</pre>
 
-<h3>13. Time Log End: <code>/end</code></h3>
-<p>Next line: title. Finds a matching started time log and ends it. If several time logs with the same title are running, only the one that started most recently is ended (deleted time logs are not considered).</p>
-<pre>/end
-Start work</pre>
+  <h3 id="end">End a time entry: <code>/end</code></h3>
+  <p>On the next line, write the title of the time entry to end. It ends an ongoing time entry whose title matches exactly. If there are several, only the one started most recently is ended. The end time is the time you saved (or, if you wrote a date and time with “?”, that time).</p>
+  <pre>/end
+Reading</pre>
+  <p>If no time entry to end is found, “Target time entry to end was not found” appears and nothing is saved. If you have set search conditions for “In Progress” in the settings, only time entries that match those conditions are targeted.</p>
 
-<h3>14. Time Log End (if exists): <code>/end?</code></h3>
-<p>Same as Time Log End but does not produce an error if no matching time log exists.</p>
-<pre>/end?
-Start work</pre>
+  <h3 id="end-if-exist">End a time entry (do nothing if there is none): <code>/end?</code></h3>
+  <p>The same as “/end”, but it is not an error if no time entry to end is found.</p>
+  <pre>/end?
+Reading</pre>
 
-<h3>15. End Time Log by Tag: <code>/endt</code></h3>
-<p>Next line: tag name. Finds and ends a time log by its tag. If several time logs with that tag are running, only the one that started most recently is ended (deleted time logs are not considered).</p>
-<pre>/endt
-work</pre>
+  <h3 id="end-by-tag">End a time entry by tag: <code>/endt</code></h3>
+  <p>Write a tag name on the next line. It ends an ongoing time entry that has that tag. If there are several, only the one started most recently is ended.</p>
+  <pre>/endt
+Work</pre>
 
-<h3>16. End Time Log by Tag (if exists): <code>/endt?</code></h3>
-<p>Same as End Time Log by Tag but does not produce an error if no matching time log exists.</p>
-<pre>/endt?
-work</pre>
+  <h3 id="end-by-tag-if-exist">End a time entry by tag (do nothing if there is none): <code>/endt?</code></h3>
+  <p>The same as “/endt”, but it is not an error if no time entry to end is found.</p>
+  <pre>/endt?
+Work</pre>
 
-<h3>17. Bookmark: <code>/url</code></h3>
-<p>Next line: URL, then next line: title.</p>
-<pre>/url
+  <h3 id="url">Bookmark: <code>/url</code></h3>
+  <p>Write the URL on the next line and the title on the line after that. The title can be left out.</p>
+  <pre>/url
 https://example.com
 Favorite site</pre>
 
-<h3>18. Repost Task: <code>~~</code></h3>
-<p>Opens with <code>~~</code> and closes with <code>~~</code>. Turns the record written just above into a task without rewriting its content. There is no title line: the original record is shown as it is. Inside the block, write the board name, estimated start time, estimated end time and deadline in that order (all optional). Writing <code>?</code> before a date is an error. A line starting with <code>#</code> becomes a tag on the task itself, and may be written before or after the board name.</p>
-<pre>Note about an article to read later
+  <h3 id="to-task">Make it a task: <code>~~</code></h3>
+  <p>Start with a line containing only “~~” and close with a line containing only “~~”. It turns the record written just above into a task as it is, without rewriting it. There is no title line (the original record is shown as it is). Inside, write the board name, start, end and due date in order (each can be left out). Putting “?” at the start of a date/time line is an error. A line starting with “#” becomes a tag of the task, and it can go before or after the board name.</p>
+  <pre>Notes on an article to read later
 ~~
 #work
 Shopping
@@ -169,68 +239,54 @@ Shopping
 2025-03-22
 ~~</pre>
 
-<h3>19. Repeat: <code>??</code></h3>
-<p>Opens with <code>??</code> and closes with <code>??</code>. Creates the record written just above again on other dates. Inside the block, write these four lines in order. Lines 3 and 4 may be omitted by closing early with <code>??</code>.</p>
-<table>
-  <tr><th>Line</th><th>Meaning</th><th>How to write it</th></tr>
-  <tr><td>1</td><td>Which days (required)</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
-  <tr><td>2</td><td>How many times, or the last date (required)</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
-  <tr><td>3</td><td>Add even if the same record already exists (optional, default <code>no</code>)</td><td><code>no</code> / <code>yes</code></td></tr>
-  <tr><td>4</td><td>Where to start from (optional, default now)</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
-</table>
-<pre>/mi
-Weekly report
-Work
-18:00
-??
-fri
-3
-??</pre>
-<p>This example creates three "Weekly report" tasks at 18:00 on the next three Fridays. Every date and time the record holds is shifted by the same number of days, so the gaps between start, end and deadline are preserved. It cannot be used on a task with no date at all, because there would be nowhere to put the repeated dates.</p>
-<p>Because line 3 defaults to <code>no</code>, <strong>saving the same text again does not create duplicates.</strong> If a save fails, nothing is created, so simply save the same text again.</p>
-<div class="tip">
-  <strong>Note:</strong> Dates that do not exist are skipped (<code>monthly 31</code> skips February, <code>5th fri</code> skips months without a fifth Friday). It cannot be used with the timestamp start (<code>/start</code>) or the timestamp end (<code>/end</code>, <code>/end?</code>, <code>/endt</code>, <code>/endt?</code>). At most 1000 records can be created in one save.
-</div>
+  <h3 id="save">Save: <code>!</code></h3>
+  <p>Writing a line with only “!” and pressing Enter is the same as pressing “Save”. The Japanese “！” also works. Anything written below the “!” line is not saved.</p>
+  <p>The “!” line is not counted as a value line. For example, if you write only “!” on the line right after the symbol for a finished time entry, there is no title, so “Time entry with no content was skipped” appears and nothing is saved. After a symbol line, write the title or number first and then write “!”.</p>
+  <pre>!</pre>
 
-<h3>20. Save: <code>!</code></h3>
-<p>Terminates the document and triggers the save process.</p>
-<p>The <code>!</code> line itself does not count as a value line. For example, writing only <code>!</code> on the line after <code>/timeis</code> gives a &quot;no content&quot; error because the title is missing, and nothing is saved. Write the body, number or title on the line after the type line, then add <code>!</code>.</p>
-<p>A record with no content (a memo without text, a task without a title, an expense with only a shop name, a numeric record without a value), a tag or related time with nothing to attach to, and an unreadable schedule date are reported as per-line errors before anything is saved (the line turns pink). If even one line has an error, nothing is written by that save.</p>
-<pre>!</pre>
-
-<h2>Comprehensive Example</h2>
-
-<p>Below is a complete Memo Pad Syntax document combining multiple statement types.</p>
-
-<pre>Today's diary
+  <h2 id="example">A combined example</h2>
+  <pre>Today's diary
 #diary,weather
 ?2025-03-15
-,
-/mi
-Go shopping
-Personal
 ,
 /expense
 Supermarket
 Apples
-200
+-200
 Milk
-180
+-180
+,
+/mood
+8
 ,
 /start
 Reading
 ,
-/mood
-8
+/mi
+Go shopping
+Private
 !</pre>
-
-<div class="tip">
-  <strong>Tip:</strong> Use <code>,</code> to separate multiple records within a single document. Adding <code>!</code> at the end triggers automatic saving.
-</div>
-
-  <h2>Related Documents</h2>
   <ul>
-    <li><a href="kftl.html">Memo Pad Screen</a></li>
-    <li><a href="mkfl.html">Time Tracking + Memo</a></li>
-    <li><a href="kftl-template-struct.html">Template Structure</a></li>
+    <li>Lines 1–3: a memo dated 2025-03-15 with the tags “diary” and “weather”.</li>
+    <li>From “/expense”: two expenses at the supermarket, 200 spent on apples and 180 on milk.</li>
+    <li>From “/mood”: a mood record of 8.</li>
+    <li>From “/start”: starts the time entry “Reading”.</li>
+    <li>From “/mi”: the task “Go shopping” on the board “Private”. A task has a fixed number of field lines, so it is placed last.</li>
+    <li>Press Enter after the final “!” and everything is saved together.</li>
+  </ul>
+
+  <h2>If something goes wrong</h2>
+  <ul>
+    <li>“Put the marker alone on its line and the value on the next line” — You wrote the symbol and the value on the same line. Write the value on the next line.</li>
+    <li>“Please clear the input on the disabled line” — You wrote a memo on the line right after a record has ended. Put a “,” line in between.</li>
+    <li>“Failed to parse date/time” — The date/time is in the wrong format. Write it in the “date and time formats you can use” above. It also appears when you write “,” without filling in the fields of a task or time entry.</li>
+    <li>“There is no record to attach the tag, text, or related time to” — You wrote only a tag, text or date/time, and there is no record to attach it to.</li>
+  </ul>
+  <p>Other messages, and what happens when saving fails, are described under “If something goes wrong” on the <a href="kftl.html">Notepad Screen</a> page.</p>
+
+  <h2>Related pages</h2>
+  <ul>
+    <li><a href="kftl.html">Notepad Screen</a></li>
+    <li><a href="mkfl.html">Time Entry Notepad Screen</a></li>
+    <li><a href="kftl-template-struct.html">Template Structure</a> — Keep forms you write often as templates</li>
   </ul>

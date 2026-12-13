@@ -1,243 +1,114 @@
-<!-- title: Vista de registro de vida - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Vista de Registro de Vida</span></nav>
-  <h1>Vista de registro de vida</h1>
-  <p>Pantalla que muestra en una lista todo su registro de vida, con miniaturas de las imágenes. Con varias columnas de filtro puede ver a la vez datos que cumplen condiciones distintas.</p>
+<!-- title: Pantalla Vista del registro de vida - Ayuda -->
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Vista del registro de vida</span></nav>
+  <h1>Pantalla Vista del registro de vida</h1>
+  <p>Es la pantalla para repasar los registros filtrándolos por condiciones. Puede crear una «columna» por cada condición y colocarlas una al lado de otra, así que puede comparar registros vistos desde ángulos distintos, como «los registros con la etiqueta trabajo» y «los registros de estado de ánimo».</p>
+  <p>Llega a esta pantalla al pulsar «Cambiar a la vista detallada» en la configuración de la Vista de registros. Desde otras pantallas, se abre con «Vista del registro de vida» en el menú que aparece al pulsar el título de arriba. También puede abrir a la derecha de la lista los detalles del registro, la agregación, el mapa y el calendario.</p>
 
-  <h2>Botones de la barra de herramientas</h2>
-  <table>
-    <tr>
-      <th>Botón</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9776;</span> Barra lateral</td>
-      <td>Muestra u oculta la barra lateral de búsqueda y filtrado.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128196;</span> Detalles</td>
-      <td>Muestra u oculta el panel de detalles del registro seleccionado.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128202;</span> Vista de agregación</td>
-      <td>Muestra u oculta la vista de estadísticas y análisis.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128197;</span> Calendario</td>
-      <td>Muestra u oculta el calendario. Haga clic en el año y el mes de la parte superior del calendario para elegir una fecha. Elegir una fecha equivale a hacer clic en la celda de ese día: la lista se desplaza a ese día.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128506;</span> Mapa</td>
-      <td>Muestra u oculta el mapa del registro GPS. Haga clic en la fecha de la parte superior del mapa para elegir el día que se muestra en el mapa (las condiciones de búsqueda y la lista no cambian).</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9881;</span> Ajustes</td>
-      <td>Abre la pantalla de ajustes de la aplicación.</td>
-    </tr>
-    <tr><td>&#10068; Ayuda</td><td>Muestra la ayuda de la pantalla actual.</td></tr>
-  </table>
+  <figure>
+    <img src="images/rykv-overview.png" alt="Pantalla de la Vista del registro de vida. A la izquierda la barra lateral y a la derecha dos columnas de registros; la segunda columna está filtrada con la palabra clave «駅» (estación)">
+    <figcaption>Se ha añadido una columna y se ha filtrado con la palabra clave «駅» (estación). Los números corresponden a «Elementos de la pantalla», más abajo.</figcaption>
+  </figure>
 
-  <h2>Funciones principales</h2>
+  <h2>En estos casos</h2>
 
-  <h3>Vista de lista con miniaturas de imagen</h3>
-  <p>Muestra los registros en una cuadrícula de varias columnas. Los registros que contienen imágenes o archivos muestran una miniatura. El número de columnas se puede cambiar de 1 a 10 en la pantalla de ajustes.</p>
+  <h3>Quiero hacer un registro</h3>
+  <p>Se hace desde el «+» <span class="mark">12</span> de abajo a la derecha. Los elementos del menú y cómo introducir cada tipo de registro están en <a href="records.html#add">Cómo añadir registros</a>. El registro aparece enseguida en las columnas cuyas condiciones cumple.</p>
 
-  <h3>Barra lateral (filtros y búsqueda)</h3>
-  <p>En la barra lateral puede especificar las siguientes condiciones para acotar los registros.</p>
+  <h3>Quiero filtrar los registros por condiciones</h3>
+  <ol>
+    <li>Con «&#9776;» <span class="mark">1</span>, arriba a la izquierda, abra la barra lateral <span class="mark">9</span>.</li>
+    <li>Marque los encabezados que quiera usar («Palabra clave», «Etiqueta», «Periodo», etc.) y fije las condiciones debajo. Solo se aplican los encabezados marcados.</li>
+    <li>Pulse «Buscar» al pie de la barra lateral.</li>
+  </ol>
+  <p>Cuando «Recarga en caliente» de la configuración está activada (lo está al principio), se vuelve a buscar en cuanto cambia una condición, así que no hace falta pulsar «Buscar». Si la ha desactivado, la lista no cambia hasta que pulse «Buscar».</p>
+  <p>Para quitar condiciones, pulse «Limpiar» junto al encabezado (solo ese encabezado) o «Limpiar» al pie de la barra lateral (todo). El «Limpiar» del pie devuelve las condiciones iniciales.</p>
+
+  <h3>Quiero añadir columnas para comparar</h3>
+  <ol>
+    <li>Pulse el «+» alargado en vertical <span class="mark">10</span> a la derecha de la lista. Es un botón distinto del «+» de abajo a la derecha.</li>
+    <li>Se añade una columna nueva a la derecha y queda seleccionada. La columna añadida empieza con las condiciones iniciales (las mismas que al pulsar «Limpiar» en el pie).</li>
+    <li>En la barra lateral, fije las condiciones de esta columna y pulse «Buscar».</li>
+    <li>Para volver a una columna anterior, pulse la lista de esa columna. La barra lateral cambia a las condiciones de la columna que ha pulsado.</li>
+  </ol>
+  <p><strong>Lo que muestra la barra lateral son las condiciones de la columna seleccionada.</strong> En la columna seleccionada cambia el color de la franja del pie. Si la recarga en caliente está desactivada, las columnas añadidas tampoco buscan hasta que pulse «Buscar». Las columnas se cierran con «Cerrar Columna» (×) en el pie (si solo hay una columna, no se puede cerrar).</p>
+
+  <h3>Quiero ver los registros de un día</h3>
+  <ol>
+    <li>Si pulsa «Alternar Calendario» arriba, se abre un calendario en el extremo derecho. Muestra día a día los registros de la columna seleccionada.</li>
+    <li>Al pulsar una fecha o un registro, la columna seleccionada avanza hasta ahí.</li>
+  </ol>
+  <p>Con «Recuento» y «Calendario», encima del calendario, cambia entre mostrar el número de registros de cada día o los registros en sí. Si quiere limitarse a los registros de un período concreto, fije «Fecha de inicio» y «Fecha de fin» en «Periodo» de la barra lateral.</p>
+
+  <h3>Quiero llevar las demás columnas a la misma época</h3>
+  <ol>
+    <li>Pulse la flecha («Desplazar al Período Seleccionado») del pie de la columna que quiere ajustar. La flecha pasa de apuntar hacia abajo a apuntar a la derecha.</li>
+    <li>Pulse un registro de otra columna. También puede pulsar un registro de los detalles, de la Información relacionada o de la Vista de agregación.</li>
+    <li>La columna con la flecha hacia la derecha avanza hasta la hora del registro que ha pulsado.</li>
+  </ol>
+  <p>Para dejar de hacerlo, vuelva a pulsar la flecha para que apunte otra vez hacia abajo.</p>
+
+  <h3>Quiero ver con detalle el contenido de un registro</h3>
+  <p>En la lista, las notas largas se cortan. Si pulsa «Alternar Vista Detallada» arriba, los detalles se abren a la derecha de la lista y muestran completo el último registro que pulsó. También aparecen sus etiquetas, textos y notificaciones, y la entrada de tiempo que estaba en curso cuando se hizo ese registro.</p>
+  <p>Debajo de los detalles se muestra la información relacionada con ese registro (lo que haya decidido en la configuración, como el estado de ánimo de antes y después) (<a href="ryuu.html">Información relacionada</a>).</p>
+  <p>Si hace doble clic en un registro, se abre una ventana que muestra solo ese registro. Funciona aunque no tenga abiertos los detalles.</p>
+
+  <h3>Quiero ver solo las fotos</h3>
+  <p>Si pulsa «Alternar Vista de Imágenes» en el pie de una columna, esa columna muestra solo los registros de imágenes y vídeos, en cuadrícula. Si lo vuelve a pulsar, vuelve a la lista de un registro por fila. El número de imágenes por fila se cambia en «Columnas de imagen del registro de vida» de la configuración.</p>
+
+  <h3>Quiero ver la agregación</h3>
+  <p>Si pulsa «Alternar Vista de Agregación» arriba, se abre a la derecha el resultado de agregar los registros de la columna seleccionada. Si selecciona otra columna, la agregación se vuelve a calcular con esa columna. Qué se agrega y cómo se decide en «Vista de agregación» de la configuración (<a href="dnote.html">Vista de agregación</a>). Dentro de esta pantalla solo se puede consultar; las definiciones no se pueden modificar.</p>
+
+  <h3>Quiero ver en un mapa el recorrido de mis desplazamientos</h3>
+  <ol>
+    <li>Escriba la clave del mapa en «Clave API de Google Map» de la configuración y pulse «Aplicar» (solo la primera vez).</li>
+    <li>Importe los registros de GPS (archivos GPX). En «+» → «Subir» abajo a la derecha, elija la pestaña «Archivo de registro GPS», elija «Colisión de nombre de archivo» («Fusionar» o «Sobrescribir») y «Destino de subida», y después pulse «Haga clic aquí o suelte los archivos .gpx» y elija el archivo. Se envía en cuanto lo elige.</li>
+    <li>Si pulsa «Alternar Mapa» arriba, se abre el mapa.</li>
+    <li>Al pulsar un registro de la lista, el mapa muestra el recorrido del día de ese registro y pone una marca en la posición de esa hora.</li>
+  </ol>
+  <p>Si pulsa la fecha de encima del mapa, puede elegir otra vez solo el día que se muestra en el mapa (las condiciones de búsqueda y la lista no cambian). Con el control deslizante de debajo del mapa puede mover la hora de la marca.</p>
+  <div class="tip">
+    <strong>Clave del mapa:</strong> en <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>, cree una clave con Maps JavaScript API activada. La explicación del elemento está en la <a href="application-config.html">pantalla de configuración</a>.
+  </div>
+
+  <h3>Quiero poner etiquetas o corregir registros</h3>
+  <p>Se hace desde el menú que aparece al hacer clic derecho en un registro (en el smartphone, una pulsación larga). Los elementos están en <a href="records.html#menu">Acciones sobre los registros</a>, y cómo corregir y borrar las etiquetas, textos y notificaciones que ya tiene un registro, en <a href="records.html#attached">Acciones sobre lo que tiene un registro</a>.</p>
+  <p>Si pone una etiqueta que no ha usado nunca, se le pregunta «Es una etiqueta nueva. ¿Desea agregarla?». Las etiquetas creadas así también se añaden a las condiciones de las columnas que filtran por etiqueta, así que el registro no desaparece de la lista.</p>
+
+  <h3>Quiero ver el contenido de un archivo ZIP</h3>
+  <p>Los archivos ZIP que ha subido se pueden abrir tal cual, sin extraerlos en el ordenador. Los archivos con la extensión <code>.cbz</code> también se tratan como ZIP.</p>
+  <ol>
+    <li>Haga clic derecho (pulsación larga) en el registro del archivo ZIP.</li>
+    <li>Elija «Explorar contenido ZIP» en el menú (solo aparece en los registros de archivos ZIP).</li>
+    <li>Aparece la lista de carpetas y archivos que contiene.</li>
+  </ol>
   <ul>
-    <li>Búsqueda de texto (palabra clave)</li>
-    <li>Filtro por etiquetas (si desmarca el encabezado «Etiqueta», deja de filtrar por etiquetas; al volver a marcarlo, filtra de nuevo por las etiquetas que tenía seleccionadas)</li>
-    <li>Especificación de un período (elija el rango de fechas en el calendario o escríbalo en las casillas «Fecha de inicio» y «Fecha de fin» que hay debajo. Si cambia una, la otra se actualiza. Si lo necesita, indique también una hora de inicio y una hora de fin. Puede vaciar cada casilla de hora con la «×» que tiene dentro. Si deja la hora en blanco, se abarca desde las 0:00 del primer día hasta el final del último. Para quitar por completo la especificación del período, pulse «Limpiar»)</li>
-    <li>Franja horaria y día de la semana (acota a un rango de horas dentro del día. Los días: solo los que tengan el botón pulsado; sin ninguno pulsado, se incluyen todos)</li>
-    <li>Filtro por registro de tiempo (acota a los registros del período en que estuvo activo un registro de tiempo concreto)</li>
-    <li>Filtro por ubicación (acota por información de ubicación definiendo un área en el mapa)</li>
-    <li>Selección del tipo de registro</li>
-    <li>Selección del repositorio y del perfil (si desmarca el encabezado «Repositorio», deja de filtrar por repositorio y se incluyen todos)</li>
+    <li>Al pulsar una carpeta, entra en ella. Para subir de nivel, use la ruta de navegación de arriba o «..».</li>
+    <li>Al pulsar una imagen, se abre en grande y puede pasar directamente a la siguiente imagen.</li>
+    <li>Al pulsar un archivo de texto, su contenido se muestra ahí mismo.</li>
+    <li>Al pulsar un vídeo o un audio, se reproduce ahí mismo. También puede pasar al archivo anterior o siguiente, o abrirlo en una pestaña nueva. Si el navegador no puede reproducir el formato, se le indica; descárguelo para reproducirlo.</li>
+    <li>Al pulsar un PDF, se abre en una pestaña nueva.</li>
+    <li>También puede descargar cada archivo. Los archivos demasiado grandes no se pueden abrir, y se le indica.</li>
   </ul>
 
-  <h3>Añadir una columna de filtro</h3>
-  <p>Con el botón «+» puede añadir una nueva columna de filtro. Así puede comparar en paralelo los resultados de distintas condiciones de filtrado.</p>
+  <h3>Quiero usar unas condiciones de búsqueda guardadas</h3>
+  <p>Las condiciones que haya guardado con nombre en «Condiciones de búsqueda» de la configuración se recuperan con el botón redondo de abajo a la derecha de la barra lateral («Condiciones de búsqueda guardadas»). Al elegir un nombre, esas condiciones se ponen tal cual en la barra lateral. Si no ha guardado ninguna, el botón no aparece.</p>
 
-  <h3>Panel de detalles</h3>
-  <p>Al seleccionar un registro, el panel de detalles muestra toda la información de ese registro.</p>
-  <p>Las URL escritas en el cuerpo del registro se convierten automáticamente en enlaces y pueden abrirse tal cual. Los signos de puntuación y los paréntesis de cierre del final de la frase no se incluyen en el enlace, de modo que una URL escrita dentro de una frase también se abre correctamente.</p>
-
-  <h3>Estadísticas de la vista de agregación</h3>
-  <p>Muestra los resultados estadísticos y de análisis de los datos de registro. Permite comprender las tendencias y los patrones de sus registros.</p>
-
-  <h3>Visualización del mapa GPS</h3>
-  <p>Muestra los datos del registro GPS sobre un mapa. Permite comprobar visualmente las rutas de desplazamiento y la información de ubicación. Requiere configurar una clave de API de Google Maps.</p>
-
-  <div class="tip">
-    <strong>Consejo:</strong> El número de columnas de imagen se puede cambiar en la pantalla de ajustes. Se recomiendan 1-2 columnas en el smartphone y 3-5 columnas en el PC.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Resulta útil añadir varias columnas de filtro y comparar en paralelo registros con distintas condiciones.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> El valor predeterminado del período de visualización se puede cambiar en la configuración con la opción «Días de visualización del registro de vida».
-  </div>
-
-  <h2>Botón de acción flotante (+)</h2>
-  <p>Al tocar el botón «+» de la esquina inferior derecha, aparece el menú para añadir los distintos tipos de registro.</p>
-  <table>
-    <tr>
-      <th>Elemento del menú</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Bloc de notas</td>
-      <td>Introduce notas de texto con el formato del bloc de notas.</td>
-    </tr>
-    <tr>
-      <td>Bloc de notas de tiempo</td>
-      <td>Abre la pantalla que combina la entrada de notas y la lista de entradas de tiempo.</td>
-    </tr>
-    <tr>
-      <td>Registros numéricos</td>
-      <td>Registra datos numéricos.</td>
-    </tr>
-    <tr>
-      <td>Marcadores</td>
-      <td>Guarda una URL.</td>
-    </tr>
-    <tr>
-      <td>Registro de tiempo</td>
-      <td>Inicia una nueva sesión de registro de tiempo.</td>
-    </tr>
-    <tr>
-      <td>Tareas</td>
-      <td>Añade una nueva tarea.</td>
-    </tr>
-    <tr>
-      <td>Gastos</td>
-      <td>Registra un importe. Introduzca un «Nombre de la tienda» y, en las filas de debajo, el «Título» (nombre del artículo) y el «Monto». Si añade filas con el botón «Agregar», puede registrar de una sola vez varias compras en la misma tienda; cada fila se convierte en un registro de gasto.</td>
-    </tr>
-    <tr>
-      <td>Estado de ánimo</td>
-      <td>Registra un valor de ánimo (0-10).</td>
-    </tr>
-    <tr>
-      <td>Subir</td>
-      <td>Sube un archivo y lo registra.</td>
-    </tr>
-    <tr>
-      <td>Guardar portapapeles</td>
-      <td>Guarda directamente como archivo el contenido del portapapeles (imágenes, texto, PDF, etc.). Permite registrar rápidamente capturas de pantalla o imágenes copiadas.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Mantener pulsado:</strong> Si mantiene pulsado el botón «+», se abre directamente el bloc de notas. Es útil cuando quiere tomar una nota rápidamente.
-  </div>
-
-  <div class="tip">
-    <strong>Atajo:</strong> Presione Enter en esta pantalla para abrir el diálogo del bloc de notas. Es conveniente para agregar registros rápidamente.
-  </div>
-
-  <div class="tip">
-    <strong>Atajo:</strong> Presione Ctrl+V para guardar el contenido del portapapeles directamente como archivo. Útil para guardar rápidamente capturas de pantalla o imágenes copiadas.
-  </div>
-
-  <h2>Uso de etiquetas</h2>
-  <p>Las etiquetas son rótulos para clasificar y organizar los registros. Puede poner varias etiquetas a un mismo registro.</p>
-  <h3>Agregar una etiqueta</h3>
+  <h3>Quiero compartir las condiciones de búsqueda actuales</h3>
   <ol>
-    <li>Mantenga pulsado (móvil) o haga clic derecho (escritorio) sobre un registro de la línea de tiempo.</li>
-    <li>Elija «Agregar etiqueta» en el menú contextual.</li>
-    <li>Escriba el nombre de la etiqueta y añádala. Las etiquetas existentes aparecen como sugerencias.</li>
+    <li>En la configuración, active «Mostrar pie de página de compartición». Al pie de la barra lateral aparece la franja de compartición.</li>
+    <li>Pulse «Compartir» en el extremo izquierdo de la franja y elija «Compartir esta vista».</li>
+    <li>Las condiciones de filtrado actuales se convierten tal cual en el enlace compartido.</li>
   </ol>
-  <p>Si quiere poner una etiqueta usada hace poco, utilice «Agregar etiqueta del historial» del menú contextual: basta con elegirla de la lista.</p>
-  <p>Si escribe el nombre de una etiqueta que nunca ha usado, antes de guardar se le pregunta «Es una etiqueta nueva. ¿Desea agregarla?». Es una confirmación para evitar que se acumulen etiquetas parecidas por errores de escritura.</p>
-  <p>Una etiqueta creada así se añade también a las condiciones de filtro de las columnas que tenga abiertas. Así el registro no desaparece de la lista cuando lo agrega con una etiqueta recién creada en una columna filtrada por etiquetas.</p>
-  <h3>Editar o eliminar una etiqueta</h3>
+  <p>Lo que se comparte no es un solo registro, sino el conjunto de registros que cumplen esas condiciones. Los enlaces creados se pueden listar, editar y eliminar desde «Gestión de compartición», en el extremo derecho de la franja.</p>
+
+  <h3>Quiero entregar los resultados de búsqueda actuales como archivo HTML</h3>
+  <p>Los enlaces compartidos solo se pueden ver mientras esta aplicación está en marcha. Si quiere entregarlos sin que la otra persona tenga que preparar nada, exporte los resultados de búsqueda actuales a un archivo HTML. Quien lo reciba puede leerlo con solo abrirlo en el navegador, y no se comunica con esta aplicación.</p>
   <ol>
-    <li>Mantenga pulsado (móvil) o haga clic derecho (escritorio) sobre una etiqueta de la línea de tiempo.</li>
-    <li>Elija «Editar etiqueta» o «Eliminar etiqueta» en el menú contextual.</li>
-  </ol>
-  <h3>Jerarquía de etiquetas</h3>
-  <p>En «Estructura de etiquetas» de la pantalla de configuración puede gestionar los nombres que se muestran y el orden de las etiquetas. Si coloca arriba las etiquetas que usa a menudo, le resultará más fácil encontrarlas en la lista de sugerencias.</p>
-  <div class="tip">
-    <strong>Consejo:</strong> Si escribe <code>#nombre_etiqueta</code> en la sintaxis del bloc de notas, la etiqueta se añade automáticamente al enviar el texto. Consulte la <a href="kftl-syntax.html">Referencia de sintaxis del bloc de notas</a> para más detalles.
-  </div>
-
-  <h2>Detalles de carga de archivos</h2>
-  <p>Desde «Subir» en el menú del botón «+» puede guardar en gkill archivos como imágenes, vídeos o documentos.</p>
-  <h3>Pasos de operación</h3>
-  <ol>
-    <li>Pulse el botón «+» y elija «Subir».</li>
-    <li>Elija el repositorio de destino (uno destinado a archivos).</li>
-    <li>Compruebe y ajuste la fecha y hora relacionada (la fecha y hora de registro del archivo).</li>
-    <li>Elija los archivos y súbalos. Puede elegir varios archivos a la vez. Haga clic en la zona del diálogo que indica «Haga clic aquí o suelte los archivos» para elegirlos, o arrástrelos y suéltelos en ella.</li>
-  </ol>
-  <h3>Formatos de archivo admitidos</h3>
-  <p>Se admiten imágenes (JPEG/PNG/GIF/WEBP), vídeos (MP4, etc.), PDF, ZIP y otros formatos de archivo habituales. Los archivos Markdown (.md / .markdown) se muestran con formato enriquecido (encabezados, tablas, etc.) en las vistas de lista y detalle, y los diagramas (notación Mermaid) también se dibujan como gráficos.</p>
-  <h3>Límite de tamaño de carga</h3>
-  <p>Se puede enviar hasta aproximadamente 1 GB por cada subida. Si necesita subir varios archivos grandes, divídalos en varias subidas.</p>
-  <div class="tip">
-    <strong>Atajo:</strong> Pulse Ctrl+V para guardar como archivo, tal cual, la imagen o el texto que haya en el portapapeles. Es útil para registrar rápidamente capturas de pantalla.
-  </div>
-
-  <h2>Ver el contenido de un archivo ZIP</h2>
-  <p>Puede abrir el contenido de los archivos ZIP subidos directamente en pantalla, sin extraerlos al ordenador. Los archivos con extensión <code>.cbz</code> también se tratan como ZIP.</p>
-  <h3>Cómo abrirlo</h3>
-  <ol>
-    <li>Mantenga pulsado (móvil) o haga clic derecho (escritorio) sobre el registro del archivo ZIP.</li>
-    <li>Elija «Explorar contenido ZIP» en el menú contextual.</li>
-    <li>Se muestran en una lista las carpetas y archivos que hay dentro del ZIP.</li>
-  </ol>
-  <h3>Moverse por dentro</h3>
-  <ul>
-    <li>Al hacer clic en una carpeta, entra en ella. Para volver al nivel superior, use la ruta de navegación de la parte superior o «..».</li>
-    <li>Al hacer clic en una imagen se abre la vista previa y puede pasar a la imagen siguiente.</li>
-    <li>Al hacer clic en un archivo de texto, su contenido se muestra en el momento.</li>
-    <li>Al hacer clic en un archivo de vídeo o audio, se reproduce ahí mismo. Puede cambiar al archivo anterior o siguiente, o abrirlo en una pestaña nueva. Si el navegador no puede reproducir el formato, se muestra un mensaje y puede descargar el archivo para reproducirlo.</li>
-    <li>Al hacer clic en un archivo PDF, se abre en una pestaña nueva.</li>
-    <li>También puede descargar cada archivo por separado.</li>
-    <li>Los archivos demasiado grandes no pueden previsualizarse y se muestra un mensaje al respecto.</li>
-  </ul>
-  <div class="tip">
-    <strong>Consejo:</strong> «Explorar contenido ZIP» solo aparece en el menú cuando elige el registro de un archivo ZIP. No aparece en los demás registros.
-  </div>
-
-  <h2>Convertir un registro en tarea y copiar su contenido</h2>
-  <p>Los registros que quiera atender más adelante pueden convertirse en tarea sin reescribir su contenido. Elija «Convertir en tarea» en el menú contextual del registro, indique el nombre del tablero, la fecha límite y las fechas previstas de inicio y fin, y guarde. La tarea creada aparece también en la <a href="mi.html">Vista de tareas</a> y puede marcarse como completada.</p>
-  <p>Si elige «Copiar contenido» en el menú contextual, copiará el cuerpo del registro al portapapeles. Con «Copiar ID» copiará el ID del registro.</p>
-
-  <h2>Uso del mapa GPS</h2>
-  <p>Si activa el botón de mapa de la barra de herramientas, el recorrido GPS correspondiente al período de los registros se muestra en el mapa.</p>
-  <h3>Subir un registro GPS</h3>
-  <ol>
-    <li>Pulse el botón «+» y elija «Subir».</li>
-    <li>Como destino, elija el repositorio destinado al registro GPS.</li>
-    <li>Elija el archivo GPX y súbalo. Haga clic en la zona que indica «Haga clic aquí o suelte los archivos .gpx» para elegirlo, o arrástrelo y suéltelo en ella.</li>
-    <li>Después de subirlo, active el botón de mapa para ver el recorrido.</li>
-  </ol>
-  <h3>Configurar la clave de Google Maps API</h3>
-  <p>El mapa requiere una clave de API de Google Maps. Introduzca su clave en «Clave API de Google Map» de la pantalla de configuración (botón «Configuración» de la barra de herramientas de la Vista de registro de vida) y guárdela con «Aplicar». El ajuste se describe en «Integración externa» de la página <a href="application-config.html">Pantalla de configuración</a>.</p>
-  <div class="tip">
-    <strong>Consejo:</strong> Puede obtener la clave de API de Google Maps en <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>. Necesita una clave con la API de Maps JavaScript activada.
-  </div>
-
-  <h2>Recuperar condiciones de búsqueda guardadas</h2>
-  <p>Las condiciones de búsqueda guardadas con un nombre en «Condiciones de búsqueda» de la pantalla de ajustes pueden recuperarse desde el botón redondo de la esquina inferior derecha de la barra lateral. Al elegir un nombre, esa condición se refleja tal cual en la barra lateral. Si no hay ninguna guardada, el botón no se muestra.</p>
-
-  <h2>Compartir los criterios de búsqueda actuales</h2>
-  <p>Active «Mostrar pie de página de compartición» en la pantalla de configuración y aparecerá un pie de página de compartición al final de la barra lateral. Al pulsar el botón «Compartir» de su extremo izquierdo se le preguntará cómo quiere entregar los registros. Si elige «Compartir esta vista», los criterios de búsqueda que está usando se convierten en un enlace de compartir. Lo que se comparte no es un único registro, sino todos los registros que cumplen esos criterios. Los enlaces ya creados se pueden listar, editar y eliminar desde «Gestión de compartición», en el extremo derecho.</p>
-
-  <h2>Entregar los resultados actuales como un archivo HTML</h2>
-  <p>Un enlace de compartir solo se puede ver mientras esta aplicación está en marcha. Cuando quiera entregar los registros sin que la otra persona tenga que preparar nada, puede escribir los resultados que está viendo en un archivo HTML. Quien lo recibe solo tiene que abrirlo en un navegador y, como todo lo necesario está dentro del archivo, nunca se comunica con esta aplicación.</p>
-
-  <h3>Cómo generar el archivo</h3>
-  <ol>
-    <li>En el pie de página de compartición, al final de la barra lateral, pulse el botón «Compartir» de su extremo izquierdo (si no ve el pie de página de compartición, active «Mostrar pie de página de compartición» en la pantalla de configuración).</li>
+    <li>En la franja de compartición del pie de la barra lateral, pulse «Compartir» en el extremo izquierdo (si la franja no aparece, active «Mostrar pie de página de compartición» en la configuración).</li>
     <li>Elija «Exportar HTML».</li>
-    <li>Elija qué incluir y en qué forma escribirlo (véase la tabla siguiente).</li>
-    <li>Pulse «Exportar» y se descargará el archivo generado. Tarda un rato cuando hay muchos registros o imágenes.</li>
+    <li>Elija qué incluir y en qué forma exportarlo (tabla de abajo).</li>
+    <li>Al pulsar «Exportar», se descarga el archivo creado. Si hay muchos registros o imágenes, tarda un rato.</li>
   </ol>
-
-  <h3>Qué se puede elegir</h3>
   <table>
     <tr>
       <th>Elemento</th>
@@ -245,53 +116,190 @@
     </tr>
     <tr>
       <td>Título</td>
-      <td>Introduzca un encabezado (opcional) que aparecerá en la esquina superior izquierda de la pantalla exportada.</td>
+      <td>El encabezado que se muestra arriba a la izquierda de la pantalla exportada (puede dejarlo vacío).</td>
     </tr>
     <tr>
       <td>Objetivo</td>
-      <td>Elija entre «Todas las columnas visibles» y «Columna enfocada».</td>
+      <td>Elija «Todas las columnas visibles» o «Columna enfocada» (la columna seleccionada).</td>
     </tr>
     <tr>
       <td>Qué incluir</td>
-      <td>Elija si incluir las etiquetas, los textos, las notificaciones, los registros de tiempo, los datos de ubicación y el contenido de los complementos.</td>
+      <td>Elija si se incluyen las etiquetas, los textos, las notificaciones, las entradas de tiempo, las ubicaciones y el contenido de los complementos, cada uno por separado.</td>
     </tr>
     <tr>
       <td>Pantallas</td>
-      <td>Elija si el archivo generado conserva la agregación, el mapa y la barra lateral de búsqueda. La barra lateral de búsqueda que se conserva solo filtra dentro de los registros del archivo (las condiciones de palabra clave, registro de tiempo y ubicación no tienen efecto aunque se introduzcan).</td>
+      <td>Elija si el archivo exportado conserva la agregación, el mapa y la barra lateral de búsqueda. La barra lateral conservada solo filtra dentro de los registros exportados (no aparecen los encabezados «Palabra clave», «Estado» ni «Ubicación»).</td>
     </tr>
     <tr>
       <td>Multimedia</td>
-      <td>Elija «Solo miniaturas», «Incluir originales» o «No incrustar» para imágenes y vídeos. También puede fijar el límite por archivo y el límite total.</td>
+      <td>Elija para las imágenes y los vídeos entre «Solo miniaturas», «Incluir originales» y «No incrustar». También puede fijar un límite por elemento y otro total. Lo que no quepa en el límite aparece como «No incluido» dentro del archivo exportado.</td>
     </tr>
     <tr>
       <td>Formato de salida</td>
-      <td>«Un solo archivo HTML» se basta por sí mismo. «HTML y una carpeta del mismo nombre» deja las imágenes en una carpeta al lado, lo que aligera el archivo, pero hay que entregar ambos juntos (cuando se elige «No incrustar», solo está disponible «Un solo archivo HTML»).</td>
+      <td>«Un solo archivo HTML» lo reúne todo en un único archivo. «HTML y una carpeta del mismo nombre» separa las imágenes, etc. en una carpeta al lado, así que pesa menos, pero hay que entregar los dos juntos (con «No incrustar» solo se puede elegir «Un solo archivo HTML»).</td>
+    </tr>
+  </table>
+  <p>El archivo exportado es de solo lectura: no se pueden añadir ni editar registros ni ponerles etiquetas. Si hace doble clic en un registro, se abren los detalles, y desde ahí también puede seguir los registros relacionados. Solo el mapa se carga desde fuera, así que el recorrido aparece cuando quien lo recibe escribe su propia clave del mapa. La clave escrita no se guarda y se borra al cerrar la página.</p>
+
+  <h2>Elementos de la pantalla</h2>
+  <h3>Barra superior</h3>
+  <table>
+    <tr>
+      <th>N.º</th>
+      <th>Nombre</th>
+      <th>Qué hace</th>
+    </tr>
+    <tr>
+      <td><span class="mark">1</span></td>
+      <td>&#9776; (Alternar Barra Lateral)</td>
+      <td>Abre o cierra la barra lateral de la izquierda.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">2</span></td>
+      <td>Vista del registro de vida (título)</td>
+      <td>Abre el menú para ir a otras pantallas (Tareas, Bloc de notas, En curso, Bloc de notas de tiempo, Panel, Puerto, Saihate).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">3</span></td>
+      <td>Alternar Vista Detallada</td>
+      <td>Abre o cierra los detalles del registro pulsado y la información relacionada que hay debajo.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">4</span></td>
+      <td>Alternar Vista de Agregación</td>
+      <td>Abre o cierra la agregación de la columna seleccionada.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>Alternar Mapa</td>
+      <td>Abre o cierra el mapa que muestra el recorrido de GPS.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Alternar Calendario</td>
+      <td>Abre o cierra el calendario de la columna seleccionada.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">7</span></td>
+      <td>? (Mostrar Ayuda)</td>
+      <td>Abre esta página.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">8</span></td>
+      <td>Configuración</td>
+      <td>Abre la pantalla de configuración (<a href="application-config.html">Pantalla de configuración</a>).</td>
+    </tr>
+  </table>
+  <p>En la pantalla se colocan, de izquierda a derecha: «columnas», «+ alargado en vertical», «detalles e información relacionada», «Vista de agregación», «mapa» y «calendario». Cuando la pantalla es estrecha (en un smartphone, por ejemplo), se colocan de uno en uno en horizontal, así que deslice hacia el lado para verlos.</p>
+
+  <h3>Barra lateral <span class="mark">9</span></h3>
+  <table>
+    <tr>
+      <th>Encabezado</th>
+      <th>Cómo filtra</th>
+    </tr>
+    <tr>
+      <td>Palabra clave</td>
+      <td>Escriba palabras y pulse la tecla Enter. Puede escribir varias palabras separadas por espacios. Los registros que contienen una palabra precedida de «-» dejan de aparecer. Con el botón de dos círculos superpuestos de la izquierda, cambia entre «contiene todas las palabras» y «contiene alguna de las palabras».</td>
+    </tr>
+    <tr>
+      <td>Repositorio</td>
+      <td>En la pestaña «Almacenamiento» se elige por «Perfil» y «Tipos de registro» (tipos como Nota, Entrada de tiempo o Tarea), y en la pestaña «Detalles de almacenamiento», por cada lugar donde se guardan los registros. Si desmarca el encabezado, se usan todos los lugares.</td>
+    </tr>
+    <tr>
+      <td>Etiqueta</td>
+      <td>Marque las etiquetas que quiera ver. Con el botón de la izquierda, cambia entre «registros con todas las etiquetas» y «registros con alguna de las etiquetas». Si desmarca el encabezado, no se filtra por etiqueta (si lo vuelve a marcar, se filtra otra vez por las etiquetas que tenía elegidas).</td>
+    </tr>
+    <tr>
+      <td>Estado</td>
+      <td>Muestra solo los registros hechos mientras una entrada de tiempo estaba en curso. Escriba una palabra del título de la entrada de tiempo en «Palabra clave de estado», o marque «Etiqueta de estado» para elegir por las etiquetas de la entrada de tiempo. Sirve, por ejemplo, para ver solo las notas escritas durante la entrada de tiempo «Lectura».</td>
+    </tr>
+    <tr>
+      <td>Período de tiempo</td>
+      <td>Filtra por un rango de horas del día («Inicio» y «Fin»). Si pulsa los botones de los días de la semana, solo se usan esos días. Si no pulsa ninguno, se usan todos los días.</td>
+    </tr>
+    <tr>
+      <td>Periodo</td>
+      <td>Elija un rango de fechas en el calendario o escríbalo en «Fecha de inicio» y «Fecha de fin», debajo. Lo que cambie en uno se refleja en el otro. También puede fijar «Hora de inicio» y «Hora de fin» (la «×» de dentro del campo lo vacía). Si la hora está vacía, va desde las 0:00 del día de inicio hasta el final del día de fin.</td>
+    </tr>
+    <tr>
+      <td>Ubicación</td>
+      <td>Si fija un lugar y un radio en el mapa, busca en los registros de GPS el tiempo que estuvo en esa zona y muestra solo los registros hechos durante ese tiempo (se puede usar si ha importado registros de GPS).</td>
+    </tr>
+    <tr>
+      <td>Buscar · Limpiar (pie)</td>
+      <td>«Buscar» busca en la columna seleccionada con las condiciones actuales de la barra lateral. Si lo mantiene pulsado, vuelve a leer los lugares donde se guardan los registros antes de buscar. «Limpiar» devuelve todas las condiciones a su estado inicial.</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Cuando se supera un límite:</strong> Todo lo que no cupo dentro de los límites de multimedia aparece como «No incluido» dentro del archivo generado. Como la ausencia se ve, puede subir el límite y volver a generarlo si lo necesita.
-  </div>
+  <h3>Pie de las columnas <span class="mark">11</span></h3>
+  <table>
+    <tr>
+      <th>Nombre</th>
+      <th>Qué hace / qué muestra</th>
+    </tr>
+    <tr>
+      <td>Número de registros</td>
+      <td>El número de registros que se muestran en esa columna. Mientras se carga aparece «Cargando», y si no hay ninguno, «Sin elementos».</td>
+    </tr>
+    <tr>
+      <td>Recargar (flecha circular)</td>
+      <td>Vuelve a buscar con las mismas condiciones de esa columna.</td>
+    </tr>
+    <tr>
+      <td>Alternar Vista de Imágenes</td>
+      <td>Hace que la columna muestre solo imágenes y vídeos en cuadrícula. Si lo vuelve a pulsar, vuelve a la vista normal.</td>
+    </tr>
+    <tr>
+      <td>Desplazar al Período Seleccionado (flecha)</td>
+      <td>Si apunta a la derecha, esta columna también avanza hasta la hora del registro que pulse en otra columna, etc. («Quiero llevar las demás columnas a la misma época», más arriba).</td>
+    </tr>
+    <tr>
+      <td>Cerrar Columna (×)</td>
+      <td>Cierra esa columna. No aparece si solo hay una columna.</td>
+    </tr>
+  </table>
 
-  <h3>Qué ve quien lo recibe</h3>
-  <p>El archivo generado es de solo lectura. No se pueden añadir ni editar registros, ni ponerles etiquetas. Al hacer doble clic en un registro se abre su detalle, y desde ahí se pueden seguir los registros relacionados. El mapa es la única excepción: el mapa en sí se carga desde fuera, así que el recorrido aparece cuando quien lo recibe introduce su propia clave de mapa. La clave introducida no se guarda en ningún sitio y desaparece al cerrar la página, así que hay que volver a introducirla cada vez que se abre.</p>
+  <h2>Conviene saber</h2>
+  <ul>
+    <li>Con la pulsación larga de «+», la tecla <kbd>Enter</kbd> o <kbd>Ctrl</kbd>+<kbd>V</kbd> puede hacer registros al momento (<a href="records.html#shortcuts">Registrar al momento</a>).</li>
+    <li>Las columnas y las condiciones se recuerdan en este navegador. La próxima vez que abra esta pantalla, empezará con las mismas columnas. Si la recarga en caliente está activada, se vuelve a buscar al abrirla.</li>
+    <li>Si pulsa el nombre de un tipo de registro o de una etiqueta en la barra lateral, solo se marca ese.</li>
+    <li>Las URL escritas en el texto se convierten automáticamente en enlaces. Los signos de puntuación y los paréntesis de cierre del final no se incluyen en el enlace, así que las URL escritas dentro de una frase también se abren bien.</li>
+    <li>Si fija «Días de visualización del registro de vida» en la configuración, las condiciones nuevas empiezan con el período que va desde ese número de días atrás hasta hoy.</li>
+    <li>Si se muestran o no las etiquetas de los registros de la lista se cambia en «Mostrar etiquetas en la lista» de la configuración.</li>
+  </ul>
 
-  <h2>Cuando aparece que no se puede cargar un repositorio</h2>
-  <p>Los registros de los demás repositorios pueden seguir apareciendo. Este aviso por sí solo no significa que se hayan perdido sus registros.</p>
+  <h2>Si algo no funciona</h2>
+  <h3>No aparece en la lista un registro que creía haber hecho</h3>
   <ol>
-    <li>Compruebe que el disco externo o la memoria USB estén conectados correctamente.</li>
-    <li>Si el repositorio está en la red, compruebe la conexión de red, el recurso compartido y el permiso de lectura de la carpeta.</li>
-    <li>Después de restablecer la conexión, vuelva a cargar la pantalla. Si puede abrir la pantalla de configuración, pruebe también a recargar los repositorios.</li>
-    <li>Hasta que se recupere, quite las condiciones de búsqueda que acoten solo al repositorio indicado en el aviso.</li>
-    <li>Si el aviso continúa, consulte al administrador indicando el nombre del repositorio y la hora en que apareció.</li>
+    <li>Compruebe qué columna está seleccionada. Lo que muestra la barra lateral son las condiciones de la columna seleccionada.</li>
+    <li>En la barra lateral, compruebe los encabezados marcados (sobre todo «Periodo», «Etiqueta» y «Repositorio»). Con «Limpiar» en el pie puede volver a las condiciones iniciales.</li>
+    <li>Si la recarga en caliente está desactivada, pulse «Buscar».</li>
+    <li>Si es un registro hecho en otra aplicación u otro dispositivo, mantenga pulsado «Buscar». Así se vuelven a leer los lugares donde se guardan los registros.</li>
   </ol>
 
-  <h2>Documentos Relacionados</h2>
+  <h3>No aparece nada en el mapa</h3>
+  <p>Compruebe que ha escrito la «Clave API de Google Map» en la configuración y que ha importado los registros de GPS de ese día. El mapa muestra el recorrido del día del registro pulsado (la fecha de encima del mapa).</p>
+
+  <h3>Ha aparecido «No se pudo cargar el repositorio»</h3>
+  <p>Puede que se muestren los demás registros, excepto los del lugar que no se puede leer. Este mensaje por sí solo no significa que se hayan perdido registros.</p>
+  <ol>
+    <li>Compruebe que el disco externo o la memoria USB están bien conectados.</li>
+    <li>Si es un lugar de la red, compruebe la conexión de red, el recurso compartido y el permiso para leer la carpeta.</li>
+    <li>Después de volver a conectarlo, recargue la pantalla. Si puede abrir la pantalla de configuración, pruebe también «Recargar» de la configuración.</li>
+    <li>Hasta que se resuelva, quite las condiciones que filtran solo por ese lugar.</li>
+    <li>Si sigue apareciendo, consulte al administrador indicándole el nombre del lugar y la hora en que apareció.</li>
+  </ol>
+
+  <h2>Páginas relacionadas</h2>
   <ul>
-    <li><a href="kyou.html">Detalles del Registro</a></li>
-    <li><a href="dnote.html">Vista de Agregación</a></li>
-    <li><a href="ryuu.html">Información Relacionada</a></li>
-    <li><a href="kftl-syntax.html">Referencia de sintaxis del bloc de notas</a></li>
+    <li><a href="records.html">Cómo añadir registros</a> — el menú «+» y el menú del clic derecho (pulsación larga) de los registros</li>
+    <li><a href="dnote.html">Vista de agregación</a> — cómo decidir el contenido de la agregación</li>
+    <li><a href="ryuu.html">Información relacionada</a> — cómo decidir la información que aparece bajo los detalles</li>
+    <li><a href="simple-record-view.html">Vista de registros</a> — una pantalla con solo las acciones más usadas</li>
+    <li><a href="rudbeckia.html">Puerto</a> — colocar esta pantalla como ventana junto a otras pantallas</li>
+    <li><a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a></li>
     <li><a href="plugin.html">Complementos</a></li>
-    <li><a href="application-config.html">Configuración</a></li>
+    <li><a href="application-config.html">Pantalla de configuración</a></li>
   </ul>

@@ -1,167 +1,236 @@
-<!-- title: 记事本语法参考 -->
-  <nav class="breadcrumb"><a href="getting-started.html">入门指南</a> &gt; <a href="kftl.html">记事本</a> &gt; <span>记事本语法参考</span></nav>
+<!-- title: 记事本语法参考 - 帮助 -->
+  <nav class="breadcrumb"><a href="getting-started.html">入门指南</a> &gt; <a href="kftl.html">记事本界面</a> &gt; <span>记事本语法参考</span></nav>
+  <div class="back-link"><a href="kftl.html">&larr; 返回记事本界面的帮助</a></div>
+  <h1>记事本语法参考</h1>
+  <p>写在记事本中的文字，会按行首的符号区分读取。使用符号后，除了备忘录之外，还可以在同一个输入框中一次性加上标签、心情、支出、任务、打卡等。本页汇总了各个符号的写法。界面的用法见<a href="kftl.html">记事本界面</a>。</p>
 
-<div class="back-link"><a href="kftl.html">&larr; 返回记事本帮助</a></div>
+  <h2>先从这个例子开始</h2>
+  <pre>顺路去了车站前的面包店
+#散步
+,
+/expense
+面包店
+可颂
+-200
+,
+/mood
+8</pre>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/kftl-line-label.png" alt="把上面的例子写进记事本后的样子。输入框左侧的一列逐行显示备忘录、标签、支出、店铺名称、标题、心情、心情值">
+    <figcaption>把上面的例子写进记事本后的样子。左侧一列（行标签）会显示每一行的读取方式。</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>第1〜2行：成为带有标签“散步”的备忘录。</li>
+    <li>用只有“,”的一行，分隔到下一条记录。</li>
+    <li>从“/expense”起：成为一条店铺名称为“面包店”、买可颂花了200日元的支出。花掉的钱写成负数。</li>
+    <li>从“/mood”起：成为心情 8（4颗星）的记录。</li>
+  </ol>
+  </div>
+  </div>
+  <p>点按“保存”后，这3条会一起保存。书写过程中，也可以通过输入框左侧的行标签确认每一行会被怎样读取（见<a href="kftl.html#line-label">记事本界面</a>）。</p>
 
-<h1>记事本语法参考</h1>
+  <h2>书写规则</h2>
+  <ul>
+    <li><strong>符号要单独写在一行。</strong>标题、数字等值写在下一行。像“/mood 8”这样写在同一行会出错；像“/mood8”这样连在一起写，则会被当作普通的备忘录文字。不过，只有标签的“#”和日期时间的“?”要在同一行接着写。</li>
+    <li><strong>记录与记录之间，用只有“,”的一行分隔。</strong>在记录结束后的下一行（行标签为“**********”）写备忘录，会出现“请清除无效行的输入”。</li>
+    <li><strong>任务（/mi）和打卡（<code>/timeis</code>）会按顺序读取固定行数。</strong>即使在中途写了“,”或符号行，也会被当作栏目的值读取。之后还要写别的记录时，先用空行填满不用的栏目，再写“,”。如果写在最后，可以不填满。</li>
+    <li>也可以用下表中“日语输入时的写法”一列的全角符号代替半角符号。</li>
+  </ul>
 
-<p>记事本语法是gkill中使用的文本记录格式。通过行首前缀，可以一次性输入各种类型的数据。以下介绍全部20种语句类型。</p>
+  <h2>符号一览</h2>
+  <table>
+    <tr><th>半角符号</th><th>日语输入时的写法</th><th>生成什么</th><th>要写的内容</th></tr>
+    <tr><td>（无）</td><td>（无）</td><td>备忘录</td><td>没有符号的行。连续写的几行成为1条备忘录</td></tr>
+    <tr><td><code>#</code></td><td><code>。</code></td><td>标签</td><td>在同一行写标签名</td></tr>
+    <tr><td><code>--</code></td><td><code>ーー</code></td><td>文本</td><td>夹在两行“--”之间的行，成为附加在记录上的文本</td></tr>
+    <tr><td><code>,</code></td><td><code>、</code></td><td>分隔</td><td>从这里开始是下一条记录</td></tr>
+    <tr><td><code>,,</code></td><td><code>、、</code></td><td>分隔（错开1秒）</td><td>从这里开始是下一条记录。时间延后1秒</td></tr>
+    <tr><td><code>?</code></td><td><code>？</code></td><td>日期时间</td><td>在同一行写记录的日期时间</td></tr>
+    <tr><td><code>??</code></td><td><code>？？</code></td><td>重复</td><td>把紧挨在上面的记录改变日期，生成多条</td></tr>
+    <tr><td><code>/num</code></td><td><code>ーか</code></td><td>数值记录</td><td>标题、数值</td></tr>
+    <tr><td><code>/mi</code></td><td><code>ーみ</code></td><td>任务</td><td>标题、看板名称、开始、结束、截止日期</td></tr>
+    <tr><td><code>/mood</code></td><td><code>ーら</code></td><td>心情</td><td>心情值（0〜10）</td></tr>
+    <tr><td><code>/expense</code></td><td><code>ーん</code></td><td>支出</td><td>店铺名称，以及品名和金额的组合（花掉的钱写成负数）</td></tr>
+    <tr><td><code>/timeis</code></td><td><code>ーち</code></td><td>打卡记录（已结束的）</td><td>标题、开始时间、结束时间</td></tr>
+    <tr><td><code>/start</code></td><td><code>ーた</code></td><td>开始打卡</td><td>标题</td></tr>
+    <tr><td><code>/end</code></td><td><code>ーえ</code></td><td>结束打卡</td><td>要结束的打卡的标题</td></tr>
+    <tr><td><code>/end?</code></td><td><code>ーいえ</code></td><td>结束打卡（没有则什么都不做）</td><td>要结束的打卡的标题</td></tr>
+    <tr><td><code>/endt</code></td><td><code>ーたえ</code></td><td>按标签结束打卡</td><td>要结束的打卡的标签</td></tr>
+    <tr><td><code>/endt?</code></td><td><code>ーいたえ</code></td><td>按标签结束打卡（没有则什么都不做）</td><td>要结束的打卡的标签</td></tr>
+    <tr><td><code>/url</code></td><td><code>ーう</code></td><td>书签</td><td>URL、标题</td></tr>
+    <tr><td><code>~~</code></td><td><code>～～</code></td><td>转为任务</td><td>把紧挨在上面的记录直接转为任务</td></tr>
+    <tr><td><code>!</code></td><td><code>！</code></td><td>保存</td><td>在这一行之后换行即保存</td></tr>
+  </table>
 
-<h2>语句一览</h2>
+  <h2>各个符号的写法</h2>
 
-<table>
-  <tr><th>前缀</th><th>ASCII替代</th><th>类型</th><th>说明</th></tr>
-  <tr><td>（无）</td><td>（无）</td><td>备忘录</td><td>记录文本备忘</td></tr>
-  <tr><td><code>。</code></td><td><code>#</code></td><td>标签</td><td>添加标签</td></tr>
-  <tr><td><code>ーー</code></td><td><code>--</code></td><td>文本块</td><td>原样保留多行文本</td></tr>
-  <tr><td><code>、</code></td><td><code>,</code></td><td>分隔符</td><td>分割为新记录</td></tr>
-  <tr><td><code>、、</code></td><td><code>,,</code></td><td>分隔符（+1秒）</td><td>分割并将时间戳增加1秒</td></tr>
-  <tr><td><code>？</code></td><td><code>?</code></td><td>关联时间</td><td>设置关联日期/时间</td></tr>
-  <tr><td><code>？？</code></td><td><code>??</code></td><td>重复</td><td>将紧邻上方的记录改变日期后多次创建</td></tr>
-  <tr><td><code>ーか</code></td><td><code>/num</code></td><td>数值记录</td><td>记录数值数据</td></tr>
-  <tr><td><code>ーみ</code></td><td><code>/mi</code></td><td>任务</td><td>创建任务</td></tr>
-  <tr><td><code>ーら</code></td><td><code>/mood</code></td><td>心情</td><td>记录心情值（0-10）</td></tr>
-  <tr><td><code>ーん</code></td><td><code>/expense</code></td><td>支出</td><td>记录支出信息</td></tr>
-  <tr><td><code>ーち</code></td><td><code>/timeis</code></td><td>打卡（完整）</td><td>指定开始和结束时间打卡</td></tr>
-  <tr><td><code>ーた</code></td><td><code>/start</code></td><td>打卡开始</td><td>开始打卡</td></tr>
-  <tr><td><code>ーえ</code></td><td><code>/end</code></td><td>打卡结束</td><td>结束匹配的打卡</td></tr>
-  <tr><td><code>ーいえ</code></td><td><code>/end?</code></td><td>打卡结束（如果存在）</td><td>如果匹配的打卡存在则结束（无错误）</td></tr>
-  <tr><td><code>ーたえ</code></td><td><code>/endt</code></td><td>按标签结束打卡</td><td>结束与标签名匹配的打卡</td></tr>
-  <tr><td><code>ーいたえ</code></td><td><code>/endt?</code></td><td>按标签结束打卡（如果存在）</td><td>如果有与标签名匹配的打卡则结束</td></tr>
-  <tr><td><code>ーう</code></td><td><code>/url</code></td><td>书签</td><td>记录URL书签</td></tr>
-  <tr><td><code>～～</code></td><td><code>~~</code></td><td>转发任务</td><td>将已有记录直接变为任务</td></tr>
-  <tr><td><code>！</code></td><td><code>!</code></td><td>保存</td><td>终止文档并执行保存</td></tr>
-</table>
-
-<h2>各语句详情</h2>
-
-<h3>1. 备忘录（无前缀）</h3>
-<p>没有前缀的行将成为备忘录文本。连续的多行会合并为一条备忘录。</p>
-<pre>今天天气很好
+  <h3 id="memo">备忘录（无符号）</h3>
+  <p>没有符号的行会成为备忘录。连续写的几行（包括空行）会合并成1条备忘录。</p>
+  <pre>今天天气很好
 去散步了</pre>
 
-<h3>2. 标签: <code>#</code></h3>
-<p>在行首加<code>#</code>来指定标签。多个标签用<code>,</code>或<code>、</code>分隔。也可以使用全角的<code>。</code>代替<code>#</code>。</p>
-<pre>#日记,天气
-。日记、天气</pre>
-<p>写下还从未用过的标签名并尝试保存时，会确认「这是一个新标签。要添加吗？」。这是为了防止因打字错误而增加许多相似标签的确认。</p>
+  <h3 id="tag">标签: <code>#</code></h3>
+  <p>在行首写“#”，接着写标签名。要加多个标签时，用“,”或“、”分隔。也可以使用全角的“。”。</p>
+  <pre>#日记,天气</pre>
+  <p>标签会附加到紧挨在上面的记录上。写在记录之前时，会附加到紧挨在下面的记录上（只有支出要写在金额行之后）。写了从未用过的标签时，保存时会询问“这是一个新标签。要添加吗？”。这是为了防止因打错字而多出名称相近的标签的确认。</p>
 
-<h3>3. 文本块: <code>--</code></h3>
-<p>以<code>--</code>开始和结束。中间的内容将原样保留。</p>
-<pre>--
-这是一个
-多行文本块
+  <h3 id="text">文本: <code>--</code></h3>
+  <p>夹在只有“--”的两行之间的行，会成为附加在紧挨在上面的记录上的文本。它不会进入备忘录正文，而是作为单独的文本附加在记录下面。</p>
+  <pre>会议备忘
+--
+资料要在下周之前准备好
 --</pre>
+  <p>中间的行即使以“#”或“?”开头，也会原样作为文字保留。</p>
 
-<h3>4. 分隔符: <code>,</code></h3>
-<p>分割为新记录。此行之后的内容属于新记录。</p>
-<pre>第一条备忘
+  <h3 id="split">分隔: <code>,</code></h3>
+  <p>把从这里往下的内容作为下一条记录。</p>
+  <pre>第一条备忘录
 ,
-第二条备忘</pre>
+下一条备忘录</pre>
 
-<h3>5. 分隔符（+1秒）: <code>,,</code></h3>
-<p>与分隔符相同，但时间戳增加1秒。</p>
-<pre>第一条备忘
+  <h3 id="split-next-second">分隔（错开1秒）: <code>,,</code></h3>
+  <p>与分隔相同，但从这里往下的记录时间会延后1秒。行标签为“======”。</p>
+  <pre>第一条备忘录
 ,,
-一秒后的备忘</pre>
+1秒后的备忘录</pre>
 
-<h3>6. 关联时间: <code>?</code></h3>
-<p>设置关联的日期时间。格式：<code>?YYYY-MM-DD</code>、<code>?YYYY-MM-DD HH:MM</code>、<code>?YYYY-MM-DD HH:MM:SS</code></p>
-<pre>?2025-03-15 14:30</pre>
+  <h3 id="related-time">日期时间: <code>?</code></h3>
+  <p>在“?”后面接着写日期时间，就成为该记录的日期时间。不写时，使用保存时的时间。写在记录前面或后面都可以。在支出（/expense）中，它是整次购物的日期时间。</p>
+  <pre>?2025-03-15 14:30</pre>
+  <p>可用的日期时间格式如下。打卡和任务的日期时间行、重复的日期也用同样的格式书写。</p>
+  <table>
+    <tr><th>写法</th><th>示例</th><th>得到的日期时间</th></tr>
+    <tr><td>年月日和时刻</td><td><code>2025-03-15 14:30</code> / <code>2025/03/15 14:30</code> / <code>2025-03-15 14:30:00</code></td><td>与所写的相同</td></tr>
+    <tr><td>仅年月日</td><td><code>2025-03-15</code> / <code>2025/03/15</code></td><td>当天 0:00</td></tr>
+    <tr><td>月日和时刻</td><td><code>03/15 14:30</code> / <code>3/15 14:30</code></td><td>今年的该日期时间</td></tr>
+    <tr><td>仅时刻</td><td><code>14:30</code> / <code>14:30:00</code></td><td>今天的该时刻</td></tr>
+  </table>
+  <p>从年份开始写时，月和日要写成2位数（3月写作 <code>03</code>）。日期和时刻之间用半角空格（也可以用半角的 <code>T</code>）。只写月日（<code>3/15</code>）无法读取。</p>
 
-<div class="tip">
-  <strong>注意：</strong>行首的 <code>#</code> 会被解释为标签前缀，<code>?</code> 会被解释为日期时间。如需将这些字符作为普通文本使用，请用文本块 (<code>--</code>) 包裹。
-</div>
+  <h3 id="repeat">重复: <code>??</code></h3>
+  <p>以只有“??”的一行开始，以只有“??”的一行结束。把紧挨在上面写的记录改变日期，生成多条。中间按顺序写以下4行。也可以不写第3行和第4行，提前用“??”结束。</p>
+  <table>
+    <tr><th>行</th><th>内容</th><th>写法</th></tr>
+    <tr><td>1</td><td>重复的日子（必填）</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
+    <tr><td>2</td><td>次数，或最后一天（必填）</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
+    <tr><td>3</td><td>已有相同记录时是否仍然生成（可省略、默认不生成）</td><td><code>no</code> / <code>yes</code>（也可写 <code>いいえ</code> / <code>はい</code>）</td></tr>
+    <tr><td>4</td><td>从何时开始（可省略、默认为现在）</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
+  </table>
+  <pre>/mi
+周报
+工作
+18:00
+??
+fri
+3
+??</pre>
+  <p>这个例子从下一个星期五起，生成3条每周18:00的“周报”任务。记录所带的日期时间都会错开相同的天数，因此开始、结束、截止日期之间的间隔保持不变。不能用于一个日期时间都没写的任务（因为没有可以错开的日期时间）。</p>
+  <p>不写第3行时，在已有相同记录的日子不会生成。因此，<strong>即使再次保存相同的内容，也不会增加。</strong>保存失败时1条也不会生成，请按相同的内容重新保存。</p>
+  <div class="tip">
+    <strong>注意:</strong> 不存在的日子会跳过（<code>monthly 31</code> 会跳过2月，<code>5th fri</code> 会跳过没有第5个星期五的月份）。不能用于开始打卡（/start）、结束打卡（/end、/end?、/endt、/endt?）。1次保存最多可生成1000条。
+  </div>
 
-<h3>7. 数值记录: <code>/num</code></h3>
-<p>下一行输入标题，再下一行输入数值。</p>
-<pre>/num
+  <h3 id="kc">数值记录: <code>/num</code></h3>
+  <p>在下一行写标题，再下一行写数值。也可以写小数。</p>
+  <pre>/num
 体重
 65.5</pre>
 
-<h3>8. 任务: <code>/mi</code></h3>
-<p>后续行依次输入标题、看板名、预计开始时间、预计结束时间、截止时间（标题以外均可省略）。</p>
-<p>与支出相同，以 <code>#</code> 开头的标签行和 <code>--</code> 文本块可以写在中间。这些行不会占用字段位置。</p>
-<pre>/mi
+  <h3 id="mi">任务: <code>/mi</code></h3>
+  <p>从下一行起，按顺序每行写一项：标题、看板名称、开始、结束、截止日期。除标题外都可以不写。不用的栏目留空行（行标签上会显示“无开始”“无截止日期”等）。</p>
+  <pre>/mi
 写报告
 工作
-2025-03-20</pre>
 
-<h3>9. 心情: <code>/mood</code></h3>
-<p>下一行输入心情值（整数0-10）。</p>
-<pre>/mood
+
+2025-03-20</pre>
+  <p>这个例子在看板“工作”中，创建截止日期为 2025-03-20 的任务“写报告”（开始和结束为空行）。</p>
+  <ul>
+    <li>不写看板名称时，会放入设置中“默认任务看板名称”的看板（初始为“Inbox”）。</li>
+    <li>写了还不存在的看板名称时，保存时会询问“这是一个新看板。要添加吗？”。</li>
+    <li>开始、结束、截止日期用上面的“可用的日期时间格式”书写。行首不能写“?”（“计划日期时间行中不能使用 ？”）。</li>
+    <li>标签（#）、文本（--）、重复（??）的行不计入栏目，可以写在中途。</li>
+    <li>“,”和符号行会被当作栏目的值读取。在任务之后还要写别的记录时，先写到截止日期这一行（不用的栏目留空行），再写“,”。如果任务写在最后，可以不填满。</li>
+  </ul>
+
+  <h3 id="mood">心情: <code>/mood</code></h3>
+  <p>在下一行用 0〜10 的整数写心情值。与在界面上通过“＋”→“心情”加的星星相比，1颗星相当于2，半颗星相当于1（5颗星为10。见<a href="records.html#mood">添加记录</a>）。</p>
+  <pre>/mood
 7</pre>
 
-<h3>10. 支出: <code>/expense</code></h3>
-<p>下一行输入店名，之后交替输入商品名和金额。</p>
-<pre>/expense
+  <h3 id="expense">支出: <code>/expense</code></h3>
+  <p>在下一行写店铺名称，之后把品名行和金额行成对接着写。1对成为1条支出。花掉的钱写成负数（例：<code>-150</code>）。写成正数会变成收入，行标签上显示“收入”（在列表中，收入的标题前带↑，花掉的钱的标题前带↓）。</p>
+  <pre>/expense
 便利店
 饭团
-150
+-150
 茶
-120</pre>
-<p>在金额行之后写<code>。</code>标签行或<code>--</code>文本块，只会附加到<strong>该笔支出</strong>上，因此可以为每笔支出分别设置。</p>
-<pre>/expense
+-120</pre>
+  <p>在金额行之后写“#”标签或“--”文本，<strong>只会附加到那一笔付款</strong>上。可以按每笔付款分别附加。</p>
+  <pre>/expense
 便利店
 饭团
-150
+-150
 #餐费
 --
 早餐用
 --
 茶
-120
+-120
 #饮料</pre>
-<p><code>?</code>的日期时间适用于整次购物，而不是单笔支出。</p>
-<div class="tip">
-  <strong>注意:</strong> 标签和文本请写在金额行之后。写在<code>/expense</code>之前或店名之后时，无法确定附加到哪笔支出，该行将被视为无效行。
-</div>
+  <p>“?”的日期时间不是按每笔付款，而是附加到整次购物上。</p>
+  <div class="tip">
+    <strong>注意:</strong> 标签和文本要写在金额行之后。写在“/expense”之前或店铺名称的正下方时，无法确定附加到哪一笔付款上，会显示“支出的标签和文本请写在金额行之后”。只有品名而没有金额行时，会显示“标题和金额数量不匹配”。
+  </div>
 
-<h3>11. 打卡（完整）: <code>/timeis</code></h3>
-<p>后续行依次输入标题、开始时间、结束时间。</p>
-<pre>/timeis
+  <h3 id="timeis">打卡记录（已结束的）: <code>/timeis</code></h3>
+  <p>从下一行起，每行写一项：标题、开始时间、结束时间。用于事后补记已经结束的事情。</p>
+  <pre>/timeis
 会议
 2025-03-15 10:00
 2025-03-15 11:30</pre>
 
-<h3>12. 打卡开始: <code>/start</code></h3>
-<p>下一行输入标题。开始时间使用当前时间（或之前通过 <code>?</code> 关联时间指定的时间）。</p>
-<pre>/start
-开始工作</pre>
-<p>如需指定特定开始时间，请事先设置关联时间。</p>
-<pre>?2025-03-15 09:00
+  <h3 id="start">开始打卡: <code>/start</code></h3>
+  <p>在下一行写标题。开始时间为保存时的时间（用“?”写了日期时间时，则为该时间）。在结束之前，它会排列在<a href="playing.html">进行中界面</a>中。</p>
+  <pre>/start
+读书</pre>
+  <p>想当作在指定时间开始时，先写日期时间。</p>
+  <pre>?2025-03-15 09:00
 /start
-开始工作</pre>
+读书</pre>
 
-<h3>13. 打卡结束: <code>/end</code></h3>
-<p>下一行输入标题。查找匹配的已开始打卡并结束。如果有多个相同标题的打卡正在进行，只结束开始时间最新的那一个（已删除的打卡不在对象内）。</p>
-<pre>/end
-开始工作</pre>
+  <h3 id="end">结束打卡: <code>/end</code></h3>
+  <p>在下一行写要结束的打卡的标题。结束标题一字不差、且仍在进行中的打卡。有多条时，只结束最近开始的那1条。结束时间为保存时的时间（用“?”写了日期时间时，则为该时间）。</p>
+  <pre>/end
+读书</pre>
+  <p>找不到要结束的打卡时，会显示“未找到要结束的打卡记录”，什么都不会保存。如果在设置中定了“进行中”的搜索条件，就只以符合该条件的打卡为对象。</p>
 
-<h3>14. 打卡结束（如果存在）: <code>/end?</code></h3>
-<p>与打卡结束相同，但如果没有匹配的打卡也不会报错。</p>
-<pre>/end?
-开始工作</pre>
+  <h3 id="end-if-exist">结束打卡（没有则什么都不做）: <code>/end?</code></h3>
+  <p>与“/end”相同，但找不到要结束的打卡时也不会报错。</p>
+  <pre>/end?
+读书</pre>
 
-<h3>15. 按标签结束打卡: <code>/endt</code></h3>
-<p>下一行输入标签名。查找带有该标签的打卡并结束。如果有多个带该标签的打卡正在进行，只结束开始时间最新的那一个（已删除的打卡不在对象内）。</p>
-<pre>/endt
+  <h3 id="end-by-tag">按标签结束打卡: <code>/endt</code></h3>
+  <p>在下一行写标签名。结束带有该标签、且仍在进行中的打卡。有多条时，只结束最近开始的那1条。</p>
+  <pre>/endt
 工作</pre>
 
-<h3>16. 按标签结束打卡（如果存在）: <code>/endt?</code></h3>
-<p>与按标签结束打卡相同，但如果没有匹配的打卡也不会报错。</p>
-<pre>/endt?
+  <h3 id="end-by-tag-if-exist">按标签结束打卡（没有则什么都不做）: <code>/endt?</code></h3>
+  <p>与“/endt”相同，但找不到要结束的打卡时也不会报错。</p>
+  <pre>/endt?
 工作</pre>
 
-<h3>17. 书签: <code>/url</code></h3>
-<p>下一行输入URL，再下一行输入标题。</p>
-<pre>/url
+  <h3 id="url">书签: <code>/url</code></h3>
+  <p>在下一行写URL，再下一行写标题。标题可以不写。</p>
+  <pre>/url
 https://example.com
-收藏网站</pre>
+收藏的网站</pre>
 
-<h3>18. 转发任务: <code>~~</code></h3>
-<p>以<code>~~</code>开始，以<code>~~</code>结束。将紧邻上方的记录直接变为任务，无需重写内容。没有标题行（原记录会照原样显示）。在块内依次填写看板名称、预计开始时间、预计结束时间和截止日期（均可省略）。日期前写<code>?</code>会出错。以<code>#</code>开头的行会成为任务自身的标签，写在看板名称之前或之后均可。</p>
-<pre>稍后阅读的文章备忘
+  <h3 id="to-task">转为任务: <code>~~</code></h3>
+  <p>以只有“~~”的一行开始，以只有“~~”的一行结束。把紧挨在上面写的记录不经改写，直接转为任务。没有标题行（原来的记录会原样显示）。中间按顺序写看板名称、开始、结束、截止日期（都可以省略）。在日期时间行的行首写“?”会出错。以“#”开头的行成为任务的标签，写在看板名称之前或之后都可以。</p>
+  <pre>稍后要读的文章的备忘
 ~~
 #工作
 购物
@@ -170,68 +239,54 @@ https://example.com
 2025-03-22
 ~~</pre>
 
-<h3>19. 重复: <code>??</code></h3>
-<p>以<code>??</code>开始，以<code>??</code>结束。将紧邻上方的记录改变日期后多次创建。块内依次填写以下四行。第3行和第4行可以省略（提前用<code>??</code>闭合即可）。</p>
-<table>
-  <tr><th>行</th><th>含义</th><th>写法</th></tr>
-  <tr><td>1</td><td>重复的日期（必填）</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
-  <tr><td>2</td><td>次数，或结束日期（必填）</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
-  <tr><td>3</td><td>已存在相同记录时是否仍然添加（可省略，默认<code>no</code>）</td><td><code>no</code> / <code>yes</code></td></tr>
-  <tr><td>4</td><td>从何时开始（可省略，默认当前）</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
-</table>
-<pre>/mi
-周报
-工作
-18:00
-??
-fri
-3
-??</pre>
-<p>此例会从下一个周五开始，每周创建一个18:00的「周报」任务，共3个。记录所持有的所有日期时间会平移相同的天数，因此开始、结束和截止之间的间隔保持不变。完全没有填写日期时间的任务无法使用（因为没有地方放置重复的日期）。</p>
-<p>由于第3行默认为<code>no</code>，<strong>再次保存相同内容也不会重复创建。</strong>保存失败时不会创建任何内容，原样再保存一次即可。</p>
-<div class="tip">
-  <strong>注意:</strong> 不存在的日期会被跳过（<code>monthly 31</code>跳过2月，<code>5th fri</code>跳过没有第5个周五的月份）。不能用于打卡开始（<code>/start</code>）和打卡结束（<code>/end</code>、<code>/end?</code>、<code>/endt</code>、<code>/endt?</code>）。一次保存最多创建1000条。
-</div>
+  <h3 id="save">保存: <code>!</code></h3>
+  <p>写一行只有“!”的行并换行，和点按“保存”的效果相同。也可以使用全角的“！”。写在“!”这一行下面的内容不会被保存。</p>
+  <p>“!”这一行不计入值的行。例如在 <code>/timeis</code> 的下一行只写“!”，因为没有标题，会显示“已跳过无内容打卡记录的保存”，什么都不会保存。在符号行的下一行，要先写标题或数字，再写“!”。</p>
+  <pre>!</pre>
 
-<h3>20. 保存: <code>!</code></h3>
-<p>终止文档并执行保存处理。</p>
-<p>「!」这一行本身不算作值的行。例如在<code>/timeis</code>的下一行只写「!」，由于缺少标题会出现「没有内容」的错误，什么也不会保存。请在类型行的下一行写好正文、数值或标题，再加上「!」。</p>
-<p>没有内容的记录（没有正文的备忘、没有标题的任务、只有店名的支出、没有数值的数值记录）、没有附加对象的标签或关联时间、无法读取的预定日期，都会在保存之前作为逐行错误显示（该行变为粉色）。只要有一行出错，这次保存就不会写入任何内容。</p>
-<pre>!</pre>
-
-<h2>综合示例</h2>
-
-<p>以下是组合多种语句类型的完整记事本语法文档示例。</p>
-
-<pre>今天的日记
+  <h2 id="example">组合示例</h2>
+  <pre>今天的日记
 #日记,天气
 ?2025-03-15
-,
-/mi
-去购物
-私人
 ,
 /expense
 超市
 苹果
-200
+-200
 牛奶
-180
+-180
+,
+/mood
+8
 ,
 /start
 读书
 ,
-/mood
-8
+/mi
+去买东西
+私人
 !</pre>
-
-<div class="tip">
-  <strong>提示：</strong>使用<code>,</code>可以在一个文档中分隔多条记录。在末尾添加<code>!</code>会自动触发保存。
-</div>
-
-  <h2>相关文档</h2>
   <ul>
-    <li><a href="kftl.html">记事本画面</a></li>
-    <li><a href="mkfl.html">打卡记事本画面</a></li>
-    <li><a href="kftl-template-struct.html">模板结构</a></li>
+    <li>第1〜3行：带有标签“日记”“天气”、日期为 2025-03-15 的备忘录。</li>
+    <li>从“/expense”起：在超市买苹果花了200日元、买牛奶花了180日元的2条支出。</li>
+    <li>从“/mood”起：心情 8 的记录。</li>
+    <li>从“/start”起：开始打卡“读书”。</li>
+    <li>从“/mi”起：看板“私人”中的任务“去买东西”。任务的栏目行数是固定的，所以放在最后。</li>
+    <li>在最后的“!”之后换行，全部内容会一起保存。</li>
+  </ul>
+
+  <h2>遇到问题时</h2>
+  <ul>
+    <li>“标记需单独占一行，数值请写在下一行” — 把符号和值写在了同一行。值要写在下一行。</li>
+    <li>“请清除无效行的输入” — 在记录结束后的下一行写了备忘录。请在中间插入一行“,”。</li>
+    <li>“日期时间解析失败” — 日期时间的格式不对。请用上面的“可用的日期时间格式”书写。没有填好任务或打卡的栏目就写了“,”时，也会出现这条消息。</li>
+    <li>“没有可附加标签、文本或关联时间的记录” — 只写了标签、文本、日期时间，没有可以附加的记录。</li>
+  </ul>
+  <p>其他消息，以及无法保存时的表现，见<a href="kftl.html">记事本界面</a>的“遇到问题时”。</p>
+
+  <h2>相关页面</h2>
+  <ul>
+    <li><a href="kftl.html">记事本界面</a></li>
+    <li><a href="mkfl.html">打卡记事本界面</a></li>
+    <li><a href="kftl-template-struct.html">模板结构</a> — 把常写的格式做成模板</li>
   </ul>

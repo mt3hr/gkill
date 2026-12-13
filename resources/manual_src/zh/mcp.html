@@ -1,114 +1,117 @@
 <!-- title: AI 集成 - 帮助 -->
-  <nav class="breadcrumb"><a href="getting-started.html">入门</a> &gt; <span>AI 集成</span></nav>
+  <nav class="breadcrumb"><a href="getting-started.html">入门指南</a> &gt; <span>AI 集成</span></nav>
   <h1>AI 集成</h1>
-  <p>通过将 Claude 等 AI 助手与 gkill 连接，您可以通过自然对话搜索、添加和编辑生活日志记录。</p>
+  <p>把 Claude 等 AI 助手与 gkill 连接后，就能以对话的形式搜索、添加、编辑生活日志。</p>
+  <p>在 Windows 上，只需在安装程序中勾选即可连接（见下面的“简便设置（安装程序）”）。交给 AI 的操作手册（技能），在设置界面的“技能”中管理。从该界面的“？”也能打开本页。</p>
 
-  <h2>可以做的事情</h2>
+  <h2>能做的事</h2>
   <table>
     <tr><th>操作</th><th>示例</th></tr>
-    <tr><td>搜索记录</td><td>"显示上周的午餐记录" / "汇总本月支出"</td></tr>
-    <tr><td>添加记录</td><td>"添加今天的备忘录" / "创建一个任务"</td></tr>
-    <tr><td>更新 / 删除记录</td><td>"将此任务标记为已完成"</td></tr>
-    <tr><td>转发、转发任务与通知</td><td>"转发这条备忘"、"把这条备忘设为转发任务"、"明天9点提醒我"。删除记录时，与应用中一样，会一并删除其标签、文本、通知以及该记录的转发</td></tr>
-    <tr><td>获取 GPS / 文件</td><td>"显示今天的路线"</td></tr>
-    <tr><td>上传文件</td><td>"把这张图片保存到 gkill"。与上传界面一样，可以指定保存位置、遇到同名文件时的处理方式（重命名 / 覆盖）以及日期时间</td></tr>
-    <tr><td>查看设置</td><td>"列出我的模板"</td></tr>
-    <tr><td>参考使用备注</td><td>先读取您在设置画面为标签、存储库、看板和模板填写的“说明”，再按照您的使用方式查找记录</td></tr>
-    <tr><td>自行学习用法</td><td>AI 会通过内置的「帮助」功能，自己查阅搜索条件和翻页的规则。找不到时，可以对它说「查一下 gkill 的帮助」</td></tr>
-    <tr><td>使用技能</td><td>AI 会阅读您在设置画面中登记的操作手册（技能），并按照其中的步骤工作。也可以让 AI 创建或修改技能</td></tr>
+    <tr><td>搜索记录</td><td>“给我看看上周的午餐记录”“汇总一下本月的支出”</td></tr>
+    <tr><td>添加记录</td><td>“添加今天的备忘录”“创建一个任务”</td></tr>
+    <tr><td>更新、删除记录</td><td>“把这个任务设为完成”</td></tr>
+    <tr><td>转发、转发任务、通知</td><td>“转发这条备忘录”“把这条备忘录设为转发任务”“明天9点通知我”。删除记录时，与在界面上一样，附加在上面的标签、文本、通知，以及该记录的转发也会一起删除</td></tr>
+    <tr><td>获取 GPS、文件</td><td>“告诉我今天的移动路线”</td></tr>
+    <tr><td>上传文件</td><td>“把这张图片保存到 gkill”。与上传界面一样，可以指定保存位置、已有同名文件时的处理方式（改名／覆盖）、日期时间</td></tr>
+    <tr><td>确认设置</td><td>“给我看看模板列表”</td></tr>
+    <tr><td>参考运用备注</td><td>先读取在设置界面中为标签、存储库、看板、模板写的“说明”，再按照你的使用方式查找记录</td></tr>
+    <tr><td>自学用法</td><td>AI 会用“帮助”功能自己查阅搜索条件和翻页的规则。找不好的时候，可以请它“用 gkill 的帮助查一下”</td></tr>
+    <tr><td>使用技能</td><td>AI 读取在设置界面中注册的操作手册（技能），按照其中写的步骤工作。也可以让 AI 创建或修改技能</td></tr>
   </table>
 
-  <h2>集成类型</h2>
+  <h2>集成的种类</h2>
   <table>
-    <tr><th>类型</th><th>可以做什么</th><th>启动命令</th><th>工具数</th><th>HTTP 时的端口</th></tr>
-    <tr><td>只读</td><td>仅查看和搜索记录，不能添加或修改。可以读取技能</td><td><code>gkill_server mcp --kind read</code></td><td>14</td><td>8808</td></tr>
-    <tr><td>只写</td><td>添加、更新和删除记录。同时也可以获取存储库名称、标签名和看板名。除了读取技能，还可以创建和改写技能</td><td><code>gkill_server mcp --kind write</code></td><td>41</td><td>8809</td></tr>
-    <tr><td>读写</td><td>查看、添加、更新和删除记录。除了读取技能，还可以创建和改写技能</td><td><code>gkill_server mcp --kind readwrite</code></td><td>45</td><td>8810</td></tr>
+    <tr><th>种类</th><th>能做的事</th><th>启动命令</th></tr>
+    <tr><td>只读</td><td>只能浏览、搜索记录。不能添加、更改。可以读取技能</td><td><code>gkill_server mcp --kind read</code></td></tr>
+    <tr><td>只写</td><td>添加、更新、删除记录。同时也可以获取存储库名、标签名、看板名。除了读取技能外，还可以创建和改写技能</td><td><code>gkill_server mcp --kind write</code></td></tr>
+    <tr><td>读写两用</td><td>浏览、添加、更新、删除全部可以。除了读取技能外，还可以创建和改写技能</td><td><code>gkill_server mcp --kind readwrite</code></td></tr>
   </table>
-  <p>MCP 服务器是 gkill_server 的一部分，通过 <code>gkill_server mcp --kind &lt;类型&gt;</code> 启动（gkill_server 本身必须处于运行状态）。连接目标和凭据可通过环境变量指定，也可通过首次启动时自动生成的配置文件 <code>configs/gkill_mcp.json</code> 指定。日志输出到 <code>logs/gkill_mcp_&lt;类型&gt;.log</code>（按级别拆分的文件使用相同前缀）。</p>
-  <p>无论哪种类型，都包含 1 个用于获取插件列表的工具。插件导入的记录正文可以直接包含在搜索结果中接收。</p>
+  <p>拿不准时就从只读开始。不用担心 AI 改写或删除记录。</p>
+  <p>MCP 服务器是 gkill_server 的一部分，用 <code>gkill_server mcp --kind &lt;种类&gt;</code> 启动（需要 gkill_server 本体正在运行）。连接目标和认证信息，除了环境变量之外，也可以在首次启动时自动生成的设置文件 <code>configs/gkill_mcp.json</code> 中指定。日志输出到 <code>logs/gkill_mcp_&lt;种类&gt;.log</code>（按级别分开的文件也使用相同的前缀）。</p>
+  <p>无论哪种，AI 都能查看已安装的插件列表，也能随搜索结果一起收到用插件导入的记录的正文（见<a href="plugin.html">插件</a>）。</p>
 
   <h2>技能</h2>
-  <p>技能是预先交给 AI 的操作手册（例如：如何制作每周总结、某类记录要加哪些标签）。技能按用户保存，无论从哪个 AI 助手连接，都使用相同的技能。AI 在工作前会查看技能列表，阅读内容相符的技能后再开始工作。</p>
-  <p>一个技能就是一个文件夹，顶层放置 <code>SKILL.md</code>。在 <code>SKILL.md</code> 的开头按下面的格式写名称和说明，后面写步骤。同一文件夹中还可以放参考资料、脚本、素材等文件。</p>
+  <p>技能是预先交给 AI 的操作手册（例：每周总结的制作方法、给某种记录加的标签）。按用户保存，无论从哪个 AI 助手连接，都能使用相同的技能。AI 在工作之前会确认技能列表，读取内容相符的技能后再工作。</p>
+  <p>技能是1个文件夹，最上层放置 <code>SKILL.md</code>。在 <code>SKILL.md</code> 的开头按以下格式写名称和说明，后面写步骤。也可以把参考资料、脚本、素材等文件放在同一个文件夹中。</p>
   <pre><code>---
 name: weekly-summary
-description: 制作每周总结的步骤
+description: 制作每周总结时的步骤
 ---
 # 步骤
 1. ...</code></pre>
   <table>
     <tr><th>操作</th><th>方法</th></tr>
-    <tr><td>添加・替换</td><td>在设置画面的“技能”中，把文件夹打包成 zip 上传。确认将新增、删除、更改的文件后按“应用”，同名技能会被整体替换。</td></tr>
-    <tr><td>查看・导出</td><td>用“查看”可以看到各文件的内容。用“下载”可以保存为 zip，在本地修改后直接重新上传。</td></tr>
-    <tr><td>删除</td><td>在设置画面“技能”中按“删除”，整体删除该技能。</td></tr>
-    <tr><td>由 AI 创建・修改</td><td>在可以写入的集成中，AI 可以创建技能或改写其中的文件。AI 不能删除技能。</td></tr>
+    <tr><td>添加、替换</td><td>在设置界面的“技能”中点按“上传 zip”，选择把文件夹压缩成的 zip。确认“新增的文件”“将更改的文件”“将删除的文件”后点按“应用”，同名的技能会被整体替换。</td></tr>
+    <tr><td>确认内容、取出</td><td>用“查看”可以看到各文件的内容。用“下载”可以保存为 zip，在本地修改后直接重新上传。</td></tr>
+    <tr><td>删除</td><td>用设置界面“技能”中的“删除”，把技能整体删除。</td></tr>
+    <tr><td>由 AI 创建、修改</td><td>在可以写入的集成中，AI 可以创建技能或改写文件。AI 不能删除技能。</td></tr>
   </table>
-  <p>zip 的内容按以下规则取入。</p>
+  <p>zip 的内容按以下规则导入。</p>
   <ul>
     <li>技能的名称由 zip 中 <code>SKILL.md</code> 里写的 <code>name</code> 决定（不是 zip 的文件名或文件夹名）。</li>
-    <li>如果内容被一层文件夹包着（例如把“下载”得到的 zip 原样重新上传），会去掉这一层再取入。</li>
-    <li>以点开头的文件和文件夹、<code>__MACOSX</code>、<code>Thumbs.db</code>、<code>desktop.ini</code> 不会取入（上传前的确认中会列在“将忽略的文件”）。</li>
-    <li>名称只能使用小写英文字母、数字和连字符（最多 64 个字符），且开头和结尾必须是字母或数字。</li>
-    <li>文件名（文件夹名同样）只能使用英文字母、数字和 <code>._-</code>，必须以字母或数字开头，且不能以点结尾。不能使用 Windows 的保留名 <code>CON</code>、<code>PRN</code>、<code>AUX</code>、<code>NUL</code>、<code>COM1</code>～<code>COM9</code>、<code>LPT1</code>～<code>LPT9</code>（不区分大小写，带扩展名也一样，例如 <code>con.txt</code>）。仅大小写不同的名称，以及同名的文件和文件夹（例如文件 <code>a</code> 与文件夹 <code>a</code> 中的 <code>a/b</code>）不能同时存在。只要有文件不符合这些规则，上传就会以“无法将 zip 作为技能读取”停止。</li>
+    <li>如果内容被包在1层文件夹中（直接重新上传“下载”得到的 zip 时等），会去掉那1层再导入。</li>
+    <li>以点开头的文件和文件夹、<code>__MACOSX</code>、<code>Thumbs.db</code>、<code>desktop.ini</code> 不会导入（在上传前的确认中显示为“将忽略的文件”）。</li>
+    <li>名称只能使用英文小写字母、数字、连字符（最多64个字符），开头和结尾必须是英文字母或数字。</li>
+    <li>文件名（文件夹名也一样）只能使用英文字母、数字和 <code>._-</code>，开头必须是英文字母或数字。结尾不能是点。<code>CON</code>、<code>PRN</code>、<code>AUX</code>、<code>NUL</code>、<code>COM1</code>〜<code>COM9</code>、<code>LPT1</code>〜<code>LPT9</code>（Windows 的保留名称）无论大小写、有无扩展名都不能使用（<code>con.txt</code> 也不能使用）。只有大小写不同的名称，以及同名的文件和文件夹（例：文件 <code>a</code>，和文件夹 <code>a</code> 中的 <code>a/b</code>）不能同时存在。有不符合规则的文件时，上传会以“无法将 zip 作为技能读取”停止。</li>
   </ul>
   <div class="tip">
-    <strong>提示:</strong> 对技能的更改会立即生效，且不保留更改历史。让 AI 修改之前，如有需要请先用“下载”保存一份。gkill 不会执行脚本。
+    <strong>提示:</strong> 技能的更改会立即生效，不保留更改的历史（不需要设置界面的“应用”）。让 AI 修改之前，如有需要请用“下载”保存一份备份。脚本不会在 gkill 中执行。
   </div>
+  <p>技能列表中，说明栏显示“无法读取:”和原因的技能，是因为没有 <code>SKILL.md</code>、开头的名称和说明的写法不正确等原因而没能读取。在本地修改“下载”得到的 zip，然后重新上传。</p>
 
   <h2>文件的传递</h2>
-  <p>向AI展示文件记录（图片、视频、文档）的方式会根据连接形式自动切换。</p>
+  <p>把文件记录（图片、视频、文档）给 AI 看的方式，会根据连接形式自动切换。</p>
   <table>
     <tr><th>连接形式</th><th>传递方式</th></tr>
-    <tr><td>本地连接（同一台电脑上的AI）</td><td>文件的实际路径将传递给AI，AI可以直接读取文件。</td></tr>
-    <tr><td>远程连接（通过互联网的AI）</td><td>将签发带有效期的专用URL，AI从该URL获取文件。图片会同时提供缩略图和原尺寸版本。无需公开gkill本体。</td></tr>
+    <tr><td>本地连接（同一台电脑上的 AI）</td><td>把文件的保存位置（实际路径）交给 AI，AI 可以直接读取文件。</td></tr>
+    <tr><td>远程连接（通过互联网的 AI）</td><td>签发带有效期的专用 URL，AI 从该 URL 获取文件。图片会同时交出缩略图和原尺寸两种。不需要公开 gkill 本体。</td></tr>
   </table>
   <div class="tip">
-    <strong>提示：</strong> 嵌入传输的大小上限（默认8MB）可通过环境变量 <code>GKILL_MCP_MAX_FILE_BYTES</code> 调整，URL的有效期（默认1小时）可通过 <code>GKILL_MCP_FILE_LINK_TTL_MS</code> 调整。嵌入传输的大小上限在 AI 读取技能文件时同样生效：<code>SKILL.md</code> 以外超过上限的文件会出现在列表中，但内容不会传给 AI（如有需要，请用“下载”取得 zip）。AI 不指定文件读取技能时（通常的读法），<code>SKILL.md</code> 无论大小都会完整传给 AI（若将 <code>SKILL.md</code> 作为文件指定读取，则适用与其他文件相同的上限）。
+    <strong>提示:</strong> 嵌入传输的大小上限（默认8MB）可以用环境变量 <code>GKILL_MCP_MAX_FILE_BYTES</code> 调整，URL 的有效期（默认1小时）可以用 <code>GKILL_MCP_FILE_LINK_TTL_MS</code> 调整。嵌入传输的大小上限在 AI 读取技能的文件时也有效，<code>SKILL.md</code> 以外超过上限的文件，会出现在列表中，但不会交出内容（如有需要，请用“下载”得到的 zip 在本地取出）。<code>SKILL.md</code> 在 AI 不指定文件读取技能时（通常的读法），无论大小都会交出全文（把 <code>SKILL.md</code> 作为文件指定读取时，与其他文件适用相同的上限）。
   </div>
 
-  <h2>简单设置（安装程序）</h2>
-  <p>使用 Windows 安装程序安装 gkill 时，可以把 gkill 注册到这台电脑上已安装的 AI 应用（Claude Desktop、Claude Code、ChatGPT、Codex、Antigravity）。无需手动编辑设置文件。</p>
+  <h2>简便设置（安装程序）</h2>
+  <p>用 Windows 的安装程序安装 gkill 时，可以把 gkill 注册到这台电脑上已安装的 AI 应用（Claude Desktop、Claude Code、ChatGPT、Codex、Antigravity）中。不需要手动编写设置文件。</p>
   <ol>
     <li>在安装程序的“AI 连接（MCP）”页面中，勾选要连接的 AI 应用（只列出这台电脑上已安装的应用）。</li>
-    <li>选择允许 AI 执行的操作。“仅读取”（推荐）只搜索和读取记录；“读写”还可以添加、编辑和删除记录。</li>
+    <li>选择允许 AI 执行的操作。“仅读取”（推荐）只搜索并读取记录，“读写”还可以添加、编辑、删除记录。</li>
     <li>安装完成后，重新打开 AI 应用。</li>
   </ol>
-  <p>要连接已安装的 gkill，或更改连接的应用和允许的操作，请再次运行安装程序并选择“更改 AI 连接设置”。取消勾选的应用会解除注册。卸载时也会解除。</p>
+  <p>要连接已安装的 gkill，或要更改连接的应用、允许的操作时，再次运行安装程序并选择“更改 AI 连接设置”。取消勾选的应用会被移除注册。卸载时也会移除。</p>
   <div class="tip">
-    <strong>提示:</strong> Claude Desktop 在运行时会写回设置文件，请先退出再注册。ChatGPT 和 Codex 读取同一个设置文件，因此合为一个选项。注册后如果在 AI 应用中修改了 gkill 的条目，gkill 不会删除该条目（不需要时请自行删除）。
+    <strong>提示:</strong> Claude Desktop 在运行期间会把设置文件写回去，所以请先退出再注册。ChatGPT 和 Codex 读取同一个设置文件，所以合并为1个选项。注册后如果在 AI 应用一侧改写了 gkill 的项目，gkill 不会移除该项目（不需要的话请自己删除）。
   </div>
   <div class="tip">
-    <strong>提示:</strong> 此注册适用于从这台电脑无需密码即可登录的账户（例如快速安装创建的账户）。对于使用密码登录的账户，请按照下面的“设置方法”添加 <code>GKILL_USER</code> 和 <code>GKILL_PASSWORD_SHA256</code>。
+    <strong>提示:</strong> 这种注册可以用于能从这台电脑无需密码进入的账户（快速安装的账户等）。对于用密码进入的账户，请像下面的“设置方法”那样，添加 <code>GKILL_USER</code> 和 <code>GKILL_PASSWORD_SHA256</code>（或 <code>GKILL_PASSWORD</code>）。
   </div>
 
-  <h2>将示例数据连接到 AI</h2>
-  <p>示例数据文件夹中有用于连接 AI 应用和解除连接的批处理文件。不使用自己的记录也能试用 AI 连接。</p>
+  <h2>把示例数据连接到 AI</h2>
+  <p>示例数据的文件夹中，有连接到 AI 应用的批处理和移除连接的批处理。可以不使用自己的记录来试用 AI 集成。</p>
   <ol>
-    <li>用 <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> 启动示例数据的 gkill（在 AI 使用期间保持运行）。</li>
-    <li>如果使用 Claude Desktop，请先退出它，然后运行 <code>CONNECT_AI_SAMPLE_DATA.bat</code>。只读的连接（条目名 <code>gkill_sample_data</code>）会注册到这台电脑上已安装的 AI 应用。</li>
-    <li>重新打开 AI 应用，例如询问“在示例数据中查找旅行的记录”。</li>
-    <li>要解除连接，请运行 <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>。</li>
+    <li>用 <code>LAUNCH_GKILL_SAMPLE_DATA.bat</code> 启动示例数据的 gkill（在 AI 使用期间保持启动状态）。</li>
+    <li>如果使用 Claude Desktop，先退出它，然后执行 <code>CONNECT_AI_SAMPLE_DATA.bat</code>。会在这台电脑上已安装的 AI 应用中，注册只读的集成（项目名 <code>gkill_sample_data</code>）。</li>
+    <li>重新打开 AI 应用，像“从示例数据中找一下旅行的记录”这样提出请求。</li>
+    <li>要移除时，执行 <code>DISCONNECT_AI_SAMPLE_DATA.bat</code>。</li>
   </ol>
 
   <h2>设置文件的位置</h2>
-  <p>手动设置时，请写入以下文件。写入后请重新打开 AI 应用。</p>
+  <p>手动设置时，写在以下文件中。写好后请重新打开 AI 应用。</p>
   <table>
     <tr><th>AI 应用</th><th>设置文件</th><th>写法</th></tr>
-    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（新版本位于 <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>，较早的 Microsoft Store 版也可能位于 <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>）</td><td>JSON 的 <code>mcpServers</code>（见下面的示例）</td></tr>
-    <tr><td>Claude Code</td><td>使用 <code>claude mcp add</code> 命令注册</td><td>见下面的“设置方法（Claude Code）”</td></tr>
-    <tr><td>ChatGPT（桌面版）、Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>在 TOML 的 <code>[mcp_servers.gkill]</code> 中写入 <code>command</code> 和 <code>args</code>。Windows 路径用 <code>'…'</code>（单引号）括起来</td></tr>
-    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td>JSON 的 <code>mcpServers</code>（与 Claude Desktop 相同）</td></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（新版本有时位于 <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>，更早的 Microsoft Store 版有时位于 <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code>）</td><td>JSON 的 <code>mcpServers</code>（见下面的示例）</td></tr>
+    <tr><td>Claude Code</td><td>用 <code>claude mcp add</code> 命令注册</td><td>见下面的“设置方法（Claude Code）”</td></tr>
+    <tr><td>ChatGPT（桌面版）、Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>在 TOML 的 <code>[mcp_servers.gkill]</code> 中写 <code>command</code> 和 <code>args</code>。Windows 的路径用 <code>'…'</code>（单引号）括起来</td></tr>
+    <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td>JSON 的 <code>mcpServers</code>（与 Claude Desktop 的格式相同）</td></tr>
   </table>
   <div class="tip">
-    <strong>提示:</strong> 用安装程序安装的 gkill_server 位于 <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code>，不在 PATH 中。请在设置文件的 <code>command</code> 中写完整路径（在 JSON 中，把 <code>\</code> 写成两个 <code>\\</code>）。
+    <strong>提示:</strong> 用安装程序安装的 gkill_server 位于 <code>%LOCALAPPDATA%\Programs\gkill\gkill_server.exe</code>，不在 PATH 中。设置文件的 <code>command</code> 中要写完整路径（在 JSON 中要把 <code>\</code> 写成两个，即 <code>\\</code>）。
   </div>
 
   <h2>设置方法（Claude Desktop）</h2>
-  <p>在 Claude Desktop 配置文件（<code>claude_desktop_config.json</code>）中添加以下内容。</p>
+  <p>在 Claude Desktop 的设置文件（<code>claude_desktop_config.json</code>）中追加以下内容。</p>
 
-  <h3>从这台电脑无需密码即可登录的账户</h3>
-  <p>如果账户像安装程序的“快速安装”创建的账户那样，从这台电脑无需密码即可登录，就不需要 <code>env</code>。仅当 AI 应用与 gkill 在同一台电脑上运行时可用。</p>
+  <h3>能从这台电脑无需密码进入的账户</h3>
+  <p>像用安装程序的“快速安装”创建的账户那样，能从这台电脑无需密码进入的账户，不需要 <code>env</code>。只在 AI 应用和 gkill 运行在同一台电脑上时可以使用。</p>
   <pre><code>{
   "mcpServers": {
     "gkill": {
@@ -117,7 +120,7 @@ description: 制作每周总结的步骤
     }
   }
 }</code></pre>
-  <p>如果有两个以上无需密码即可登录的账户，请只在 <code>env</code> 中写 <code>"GKILL_USER"</code>。</p>
+  <p>能无需密码进入的账户有2个以上时，在 <code>env</code> 中只写 <code>"GKILL_USER"</code>。</p>
 
   <h3>以只读方式集成时</h3>
   <pre><code>{
@@ -127,48 +130,51 @@ description: 制作每周总结的步骤
       "args": ["mcp", "--kind", "read"],
       "env": {
         "GKILL_BASE_URL": "http://localhost:9999",
-        "GKILL_USER": "您的用户ID",
-        "GKILL_PASSWORD_SHA256": "密码的SHA256哈希值"
+        "GKILL_USER": "〈用户ID〉",
+        "GKILL_PASSWORD_SHA256": "密码的SHA256哈希"
       }
     }
   }
 }</code></pre>
 
-  <div class="tip">
-    <strong>提示：</strong> <code>GKILL_PASSWORD_SHA256</code> 是密码经 SHA256 哈希后的值。可以在命令提示符（Windows）中用 <code>certutil -hashfile - SHA256</code> 等工具生成。
-  </div>
+  <p><code>GKILL_PASSWORD_SHA256</code> 是用 SHA256 对密码进行哈希后的值（由英文小写字母和数字组成的64个字符）。在 Windows 上，在 PowerShell 中执行以下2行并输入密码，就会显示出来。</p>
+  <pre><code>$p = Read-Host 'password'
+-join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($p)) | ForEach-Object { $_.ToString('x2') })</code></pre>
+  <p>也可以不生成哈希值，而是把 <code>GKILL_PASSWORD_SHA256</code> 那一行改为 <code>"GKILL_PASSWORD": "密码"</code>，直接写入密码。gkill 会先转换成 SHA256 再使用（两者都写时，使用 <code>GKILL_PASSWORD_SHA256</code>）。不过密码会原样留在设置文件中，所以如果是在其他地方也使用的密码，请使用 <code>GKILL_PASSWORD_SHA256</code>。<code>GKILL_PASSWORD</code> 只通过环境变量（<code>env</code>）接受，不能写在 <code>configs/gkill_mcp.json</code> 中。</p>
 
   <h2>设置方法（Claude Code）</h2>
   <p>在终端中执行以下命令。</p>
-  <pre><code># 以只读方式添加（--env 写在名称之后，执行命令写在 -- 之后）
+  <pre><code># 以只读方式添加（--env 写在名称之后，运行命令写在 -- 之后）
 claude mcp add gkill --scope user \
   --env GKILL_BASE_URL=http://localhost:9999 \
-  --env GKILL_USER=用户ID \
+  --env GKILL_USER=〈用户ID〉 \
   --env GKILL_PASSWORD_SHA256=哈希值 \
   -- "C:\Users\〈用户名〉\AppData\Local\Programs\gkill\gkill_server.exe" mcp --kind read</code></pre>
   <div class="tip">
-    <strong>提示:</strong> 用安装程序安装的 gkill_server 不在 PATH 中，因此请写完整路径。加上 <code>--scope user</code> 后，在任何文件夹中打开的 Claude Code 都能使用。要更改类型，请把 <code>--kind</code> 改为 <code>write</code> 或 <code>readwrite</code>。
+    <strong>提示:</strong> 用安装程序安装的 gkill_server 不在 PATH 中，所以要写完整路径。加上 <code>--scope user</code> 后，在任何文件夹中打开的 Claude Code 都能使用。要更改种类时，把 <code>--kind</code> 改为 <code>write</code> 或 <code>readwrite</code>。
   </div>
   <div class="tip">
-    <strong>提示:</strong> 对于从这台电脑无需密码即可登录的账户，不需要 <code>--env</code>（<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>）。如果在安装程序的“AI 连接”中选择了 Claude Code，这项注册已经完成。
+    <strong>提示:</strong> 能从这台电脑无需密码进入的账户，不需要 <code>--env</code>（<code>claude mcp add gkill --scope user -- "…\gkill_server.exe" mcp --kind read</code>）。在安装程序的“AI 连接”中选择了 Claude Code 时，已经完成了与此相同的注册。
   </div>
 
-  <h2>远程使用（HTTP 连接）</h2>
-  <p>如果 AI 不在同一台电脑上，可以让 MCP 服务器自身通过 HTTP 监听，供互联网上的 AI 连接。此方式在连接时会进行 OAuth 授权，因此无需把 gkill 本体公开到互联网上。</p>
-  <p>授权按连接种类（只读、写入、读写）分别进行。以只读方式授权的连接不能直接用于写入。更换种类后，或者原本可用的连接开始因权限不足而失败时，请在 AI 侧断开该连接并重新授权。</p>
-  <pre><code># 以 HTTP 方式监听读写服务器的示例
+  <h2>从远程使用（HTTP 连接）</h2>
+  <p>AI 不在同一台电脑上时，可以让 MCP 服务器本身通过 HTTP 监听，从通过互联网的 AI 进行连接。这种方式在连接时会进行 OAuth 授权，所以不需要把 gkill 本体公开到互联网上。</p>
+  <p>授权按连接的种类（只读、写入用、读写两用）分别进行。授权为只读的连接，不能直接用于写入。更改了种类时，或者以前能用的连接开始因为“权限不足”而失败时，请在 AI 一侧先解除连接，再重新授权。</p>
+  <p>监听的端口如果不设定，只读为 8808，只写为 8809，读写两用为 8810。要更改时用 <code>MCP_PORT</code> 指定。</p>
+  <pre><code># 通过 HTTP 监听读写两用的示例
 MCP_PORT=8810 MCP_OAUTH_ISSUER=https://example.com \
 GKILL_BASE_URL=http://localhost:9999 \
-GKILL_USER=您的用户ID \
+GKILL_USER=〈用户ID〉 \
 GKILL_PASSWORD_SHA256=哈希值 \
 gkill_server mcp --kind readwrite --transport http</code></pre>
   <div class="tip">
-    <strong>提示：</strong> 也可以把 gkill 服务器本身公开到互联网上使用。此时请将 <code>GKILL_BASE_URL</code> 设为公开地址，并在<a href="server-config.html">服务器设置</a>中启用 TLS（HTTPS）。
+    <strong>提示:</strong> 也可以把 gkill 服务器本身公开到互联网上使用。这时请在 <code>GKILL_BASE_URL</code> 中指定公开地址，并在<a href="server-config.html">服务器设置</a>中启用 TLS（HTTPS）。
   </div>
 
-  <h2>相关文档</h2>
+  <h2>相关页面</h2>
   <ul>
-    <li><a href="getting-started.html">入门</a></li>
+    <li><a href="getting-started.html">入门指南</a></li>
     <li><a href="server-config.html">服务器设置</a></li>
-    <li><a href="application-config.html">应用程序设置</a></li>
+    <li><a href="application-config.html">设置界面</a></li>
+    <li><a href="plugin.html">插件</a></li>
   </ul>

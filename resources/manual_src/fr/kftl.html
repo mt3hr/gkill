@@ -1,138 +1,149 @@
-<!-- title: Bloc-notes - Aide -->
-  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Bloc-notes</span></nav>
-  <h1>Bloc-notes</h1>
-  <p>Écran pour enregistrer votre journal de vie avec la syntaxe du bloc-notes. Vous pouvez saisir d'un coup plusieurs types d'enregistrements sous forme de texte.</p>
+<!-- title: Écran Bloc-notes - Aide -->
+  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Écran Bloc-notes</span></nav>
+  <h1>Écran Bloc-notes</h1>
+  <p>Cet écran sert à noter une idée et à la garder tout de suite. Écrivez, puis appuyez sur « Enregistrer » : un mémo est créé.</p>
+  <p>Avec une écriture convenue (la syntaxe du Bloc-notes), le même champ permet d'ajouter en une fois des tags, une humeur, des dépenses, des tâches, des entrées de temps, etc. En général, on l'ouvre en fenêtre depuis le « + » en bas à droite des autres écrans, en choisissant « Bloc-notes » (un appui long sur « + » ou la touche <kbd>Entrée</kbd> l'ouvrent aussi ; voir <a href="records.html#shortcuts">Ajouter des enregistrements</a>). Dans la Vue du journal de vie, par exemple, appuyez sur le titre en haut et choisissez « Bloc-notes » dans le menu qui s'affiche pour ouvrir cet écran seul.</p>
 
-  <h2>Boutons de la barre d'outils</h2>
-  <table>
-    <tr>
-      <th>Bouton</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9881;</span> Paramètres</td>
-      <td>Ouvre l'écran des paramètres de l'application.</td>
-    </tr>
-    <tr><td>&#10068; Aide</td><td>Affiche l'aide de l'écran actuel.</td></tr>
-  </table>
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux garder un mémo</h3>
+  <ol>
+    <li>Choisissez « Bloc-notes » depuis le « + ».</li>
+    <li>Écrivez dans le champ de saisie. Même sur plusieurs lignes, cela fait un seul mémo.</li>
+    <li>Appuyez sur « Enregistrer ». « Enregistré » s'affiche et l'onglet dans lequel vous écriviez se ferme.</li>
+  </ol>
+  <p>Au lieu d'appuyer sur « Enregistrer », vous pouvez aussi écrire une ligne contenant seulement « ! » puis passer à la ligne : le contenu est enregistré.</p>
+
+  <h3>Je veux ajouter aussi des tags ou une humeur</h3>
+  <p>Si une ligne commence par un symbole convenu, elle n'est pas lue comme un mémo, mais comme un tag ou un autre type d'enregistrement.</p>
+  <pre>Passé à la boulangerie de la gare
+#promenade
+,
+/mood
+8</pre>
+  <ol>
+    <li>Écrivez le mémo sur la première ligne, puis sur la ligne suivante « # » suivi du nom du tag (« #promenade »).</li>
+    <li>Une ligne contenant seulement « , » sépare l'enregistrement suivant.</li>
+    <li>Écrivez une ligne contenant seulement « /mood », puis l'humeur en chiffre sur la ligne suivante. Une étoile vaut 2 et une demi-étoile vaut 1 (<code>8</code> correspond à 4 étoiles).</li>
+    <li>Appuyez sur « Enregistrer ». Deux enregistrements sont créés : un mémo avec le tag « promenade » et un enregistrement d'humeur.</li>
+  </ol>
+  <p>L'écriture des dépenses, tâches, entrées de temps, enregistrements numériques et signets, ainsi que les formats de date acceptés, sont réunis dans la <a href="kftl-syntax.html">Référence de la syntaxe du Bloc-notes</a>. Pour une dépense, écrivez l'argent dépensé en négatif (<code>-150</code>).</p>
+
+  <h3 id="line-label">Je veux vérifier comment chaque ligne est lue</h3>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/kftl-line-label.png" alt="Du texte écrit dans le Bloc-notes. Dans la colonne à gauche du champ de saisie, chaque ligne affiche Mémo, Tag, Dépense, Nom du magasin, Titre, Humeur ou Valeur d'humeur">
+    <figcaption>La colonne de gauche contient les étiquettes de ligne. Les lignes sur un même fond forment un enregistrement.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>La colonne à gauche du champ de saisie (les étiquettes de ligne) indique comment chaque ligne est lue. Vous pouvez y vérifier avant d'enregistrer.</p>
+  <ul class="terms">
+    <li>La lecture de chaque ligne s'affiche, par exemple « Mémo », « Tag », « Humeur », « Valeur d'humeur ». Une ligne de séparation « , » affiche « ------ ».</li>
+    <li>Quand vous écrivez une ligne de symbole, les lignes suivantes, pas encore écrites, annoncent déjà ce qu'il faut y mettre (« Titre », « Nom du tableau », etc.).</li>
+    <li>La couleur de fond des étiquettes de ligne (gris et blanc) alterne à chaque enregistrement. Les lignes qui se suivent dans la même couleur forment un seul enregistrement.</li>
+    <li>Pour une ligne illisible, le texte de l'étiquette devient rouge (rouge foncé ou rose avec un thème sombre). Le changement se fait peu après que vous arrêtez de taper. Certaines lignes indiquent ce qui ne va pas, par exemple « Date/heure invalide » ou « Montant invalide ».</li>
+    <li>« ********** » signale que l'enregistrement précédent se termine là. Un mémo écrit à cet endroit ne peut pas être enregistré. Pour continuer par un mémo, insérez d'abord une ligne « , ».</li>
+  </ul>
+  </div>
+  </div>
+
+  <h3>Je veux mettre de côté un texte en cours et écrire autre chose</h3>
+  <ol>
+    <li>Appuyez sur « + » (« Ajouter un onglet ») à droite de la rangée d'onglets. Un onglet vide s'ajoute.</li>
+    <li>Écrivez dans le nouvel onglet et appuyez sur « Enregistrer ». Seul l'onglet enregistré se ferme ; les autres onglets restent.</li>
+    <li>Appuyez sur l'onglet d'origine pour reprendre le texte en cours.</li>
+  </ol>
+  <p>Le nom d'un onglet est la première ligne de son texte (pour un onglet ouvert depuis un modèle, le nom du modèle). Fermez un onglet avec son « × ». S'il contient encore du texte, la question « Cet onglet contient encore du texte. Voulez-vous le fermer ? » s'affiche.</p>
+
+  <h3 id="template">Je veux utiliser un modèle</h3>
+  <ol>
+    <li>Appuyez sur « Modèle ». Les modèles que vous avez créés s'affichent sous forme de boutons (un bouton de dossier affiche son contenu).</li>
+    <li>Appuyez sur le modèle à utiliser. Un nouvel onglet s'ouvre avec le contenu du modèle. L'onglet en cours reste tel quel.</li>
+    <li>Complétez ce qui manque et appuyez sur « Enregistrer ».</li>
+  </ol>
+  <p>Les modèles se créent dans « Structure des modèles » des paramètres (<a href="kftl-template-struct.html">Structure des modèles</a>). Au départ, il n'y en a aucun. Un modèle qui se termine par une ligne contenant seulement « ! » suivie d'un retour à la ligne est enregistré dès que vous le choisissez.</p>
+
+  <h3>Je veux écrire en regardant mes enregistrements (plusieurs fenêtres)</h3>
+  <p>Chaque fois que vous choisissez « Bloc-notes » depuis le « + » d'un autre écran, une fenêtre de Bloc-notes s'ajoute. Vous pouvez en ouvrir jusqu'à 8 ; quand 8 sont ouvertes, la plus récente passe au premier plan.</p>
+  <ul>
+    <li>Saisissez la barre en haut de la fenêtre pour la déplacer. Saisissez le coin en bas à droite pour la redimensionner.</li>
+    <li>Cochez « Transparent » pour rendre la fenêtre semi-transparente et voir l'écran derrière.</li>
+    <li>Fermez-la avec « × » ou la touche <kbd>Échap</kbd>. Le texte en cours n'est pas perdu à la fermeture.</li>
+  </ul>
+  <p>Les onglets sont communs à toutes les fenêtres. Un onglet créé dans une fenêtre apparaît aussi dans les autres. Même si vous ouvrez le même onglet dans deux fenêtres et appuyez sur « Enregistrer » dans les deux, l'enregistrement n'est créé qu'une seule fois.</p>
 
   <h2>Éléments de l'écran</h2>
   <table>
     <tr>
-      <th>Élément</th>
-      <th>Description</th>
+      <th>Nom</th>
+      <th>Effet et utilisation</th>
     </tr>
     <tr>
-      <td>Zone de texte</td>
-      <td>Zone de texte principale où vous saisissez les données avec la syntaxe du bloc-notes. Vous pouvez y écrire librement des enregistrements sur plusieurs lignes.</td>
+      <td>Titre en haut (Bloc-notes)</td>
+      <td>Affiche un menu pour aller vers d'autres écrans (quand cet écran est ouvert seul).</td>
     </tr>
     <tr>
-      <td>Bouton de modèle</td>
-      <td>Insère dans la zone de texte un modèle de syntaxe du bloc-notes que vous utilisez souvent. Vous choisissez parmi les modèles définis dans les paramètres.</td>
+      <td>? (Afficher l'aide)</td>
+      <td>Ouvre cette page.</td>
     </tr>
     <tr>
-      <td>Bouton d'enregistrement</td>
-      <td>Envoie le contenu saisi au serveur et crée les enregistrements.</td>
+      <td>Paramètres</td>
+      <td>Ouvre l'écran des paramètres. Absent quand l'écran est ouvert en fenêtre ; « Transparent » et « × » s'affichent à la place.</td>
     </tr>
     <tr>
       <td>Onglets</td>
-      <td>Permettent de conserver plusieurs brouillons à la fois. Vous pouvez saisir un contenu différent dans chaque onglet.</td>
+      <td>Un onglet par texte en cours. Appuyez dessus pour passer de l'un à l'autre. Fermez-les avec « × ».</td>
     </tr>
     <tr>
-      <td>Bouton d'ajout d'onglet</td>
-      <td>Ajoute un nouvel onglet vide.</td>
+      <td>+ (Ajouter un onglet)</td>
+      <td>Ajoute un onglet vide.</td>
     </tr>
     <tr>
-      <td>Bouton de fermeture d'onglet</td>
-      <td>Ferme cet onglet. Une confirmation apparaît s'il contient encore du texte.</td>
+      <td>Modèle</td>
+      <td>Choisit un modèle et l'ouvre dans un nouvel onglet.</td>
+    </tr>
+    <tr>
+      <td>Enregistrer</td>
+      <td>Transforme le contenu de l'onglet ouvert en enregistrements et ferme cet onglet.</td>
+    </tr>
+    <tr>
+      <td>Étiquettes de ligne (colonne à gauche du champ de saisie)</td>
+      <td>Indiquent comment chaque ligne est lue (voir « Je veux vérifier comment chaque ligne est lue » ci-dessus).</td>
+    </tr>
+    <tr>
+      <td>Champ de saisie</td>
+      <td>Écrivez ce que vous voulez garder.</td>
     </tr>
   </table>
 
-  <h2>Utilisation des onglets</h2>
-  <p>Vous pouvez conserver plusieurs brouillons côte à côte. Si vous pensez à autre chose pendant la rédaction d'un enregistrement, appuyez sur le bouton d'ajout d'onglet, écrivez-le dans un nouvel onglet et revenez ensuite à l'onglet d'origine.</p>
-  <table>
-    <tr>
-      <th>Action</th>
-      <th>Résultat</th>
-    </tr>
-    <tr>
-      <td>Appuyer sur le bouton d'ajout d'onglet</td>
-      <td>Un onglet vide est ajouté.</td>
-    </tr>
-    <tr>
-      <td>Cliquer sur le nom d'un onglet</td>
-      <td>L'éditeur bascule sur le contenu de cet onglet.</td>
-    </tr>
-    <tr>
-      <td>Appuyer sur le bouton de fermeture d'onglet</td>
-      <td>Cet onglet est fermé. Une confirmation apparaît s'il contient encore du texte.</td>
-    </tr>
-    <tr>
-      <td>Appuyer sur le bouton d'enregistrement</td>
-      <td>Seul le contenu de cet onglet est enregistré, et l'onglet enregistré est fermé. Les autres onglets restent tels quels.</td>
-    </tr>
-    <tr>
-      <td>Choisir un modèle</td>
-      <td>Un nouvel onglet s'ouvre avec le modèle. Le texte en cours n'est pas perdu.</td>
-    </tr>
-  </table>
-  <p>Le nom de l'onglet reprend celui du modèle lorsqu'il a été ouvert depuis un modèle, sinon la première ligne du texte. Les onglets encore vides n'ont pas de nom.</p>
-
-  <h3>Ouvrir plusieurs blocs-notes</h3>
-  <p>Choisir « Bloc-notes » dans le menu « + » d'un autre écran ouvre à chaque fois une fenêtre de bloc-notes supplémentaire. Vous pouvez les placer côte à côte et rédiger un enregistrement tout en en consultant un autre.</p>
-  <p><strong>La liste des onglets est commune à toutes les fenêtres.</strong> Un onglet créé dans une fenêtre apparaît aussi dans la liste de l'autre. Fermer une fenêtre ne fait pas perdre le brouillon.</p>
-  <p>En revanche, l'onglet affiché est propre à chaque fenêtre. Vous pouvez ouvrir le même onglet dans deux fenêtres pour les comparer ; même alors, enregistrer depuis les deux ne crée l'enregistrement qu'une fois.</p>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Le texte en cours est conservé même après la fermeture de l'écran. À la prochaine ouverture, les onglets que vous aviez reviennent tels quels.
-  </div>
-
-  <h2>Aperçu de la syntaxe du bloc-notes</h2>
-  <p>La syntaxe du bloc-notes est un format de texte structuré par lignes. Une seule saisie permet de créer d'un coup les enregistrements suivants :</p>
+  <h2>Bon à savoir</h2>
   <ul>
-    <li><strong>Mémo :</strong> enregistrement de notes textuelles</li>
-    <li><strong>Entrées de temps :</strong> démarrage et arrêt de la mesure du temps</li>
-    <li><strong>Tâches :</strong> ajout et mise à jour de tâches</li>
-    <li><strong>Signets :</strong> enregistrement d'URL</li>
-    <li><strong>Enregistrements numériques :</strong> enregistrement de données numériques</li>
-    <li><strong>Dépenses :</strong> enregistrement de montants</li>
-    <li><strong>Humeur :</strong> enregistrement d'une valeur d'humeur (0 à 10)</li>
-    <li><strong>Étiquetage :</strong> ajout d'étiquettes aux enregistrements</li>
+    <li>Écrire une ligne contenant seulement « ! » puis passer à la ligne revient à appuyer sur « Enregistrer ». Ce qui est écrit sous la ligne « ! » n'est pas enregistré et disparaît avec l'onglet.</li>
+    <li>Le texte en cours est conservé même si vous fermez l'écran ou la fenêtre, et revient avec ses onglets à la prochaine ouverture. Il n'est conservé <strong>que dans le même navigateur</strong> et n'est pas transmis aux autres appareils ou navigateurs.</li>
+    <li>Si vous essayez de fermer la page alors qu'un onglet contient du texte en cours, le navigateur vous demande confirmation.</li>
+    <li>Les tags ajoutés dans le Bloc-notes apparaissent aussi dans « Ajouter un tag depuis l'historique » des écrans d'ajout d'enregistrement (<a href="records.html">Ajouter des enregistrements</a>).</li>
   </ul>
 
-  <h2>Procédure d'utilisation</h2>
-  <ol>
-    <li>Saisissez le contenu de l'enregistrement avec la syntaxe du bloc-notes dans la zone de saisie de texte.</li>
-    <li>Si nécessaire, insérez un texte type à l'aide du bouton de modèle. Le modèle s'ouvre dans un nouvel onglet, le texte en cours n'est donc pas perdu.</li>
-    <li>Cliquez sur le bouton d'enregistrement pour créer l'enregistrement.</li>
-    <li>Si le texte contient un tag encore jamais utilisé, une confirmation « C'est un nouveau tag. Voulez-vous l'ajouter ? » apparaît. Si le tag vous convient, poursuivez.</li>
-    <li>Une fois l'enregistrement réussi, cet onglet est fermé. Les autres onglets conservent leur texte. S'il n'en reste aucun, un onglet vide est préparé.</li>
-    <li>Si l'enregistrement échoue, rien de cet onglet n'est enregistré (aucun élément écrit à moitié ne subsiste). L'onglet reste ouvert : corrigez la cause et enregistrez à nouveau. N'écrire que la ligne de type suivie de <code>!</code> est aussi une erreur (aucun contenu) et n'enregistre rien ; la ligne fautive apparaît en rose.</li>
-  </ol>
-
-  <div class="tip">
-    <strong>Astuce :</strong> La confirmation de nouveau tag évite que des tags très proches se multiplient à cause de fautes de frappe. Si le nom affiché n'est pas celui que vous vouliez, revenez en arrière et corrigez-le.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Les tags ajoutés dans le bloc-notes apparaissent aussi comme candidats dans « Ajouter un tag depuis l'historique », dans le champ des tags des écrans d'ajout et de modification comme dans le menu contextuel d'un enregistrement. Ils sont conservés par lot, un par enregistrement, et le lot du dernier enregistrement sauvegardé vient en premier.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> L'utilisation de modèles permet une saisie plus efficace. Il est pratique d'enregistrer comme modèles les schémas d'enregistrement que vous utilisez souvent.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Même sans connaître la syntaxe du bloc-notes, vous pouvez commencer à enregistrer tout de suite grâce aux modèles.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Sur les autres écrans, chaque choix de « Bloc-notes » dans le menu + ouvre une fenêtre supplémentaire. Chaque fenêtre peut afficher un onglet différent, et si deux fenêtres affichent le même onglet, ce que vous saisissez dans l'une apparaît dans l'autre.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>En cas de problème</h2>
+  <h3>« Ligne invalide trouvée » s'affiche et rien n'est enregistré</h3>
+  <p>Le message indique quelle ligne (la partie du type « line 3 ») pose problème et pourquoi. Corrigez les lignes dont l'étiquette est rouge, puis appuyez de nouveau sur « Enregistrer ». S'il y a ne serait-ce qu'une ligne invalide, rien n'est enregistré (jamais d'enregistrement partiel). Le texte écrit reste dans l'onglet. Si vous avez tenté d'enregistrer avec « ! », seule la ligne « ! » disparaît.</p>
   <ul>
-    <li><a href="kftl-syntax.html">Référence de syntaxe du bloc-notes</a></li>
-    <li><a href="kftl-template-struct.html">Structure des modèles</a></li>
-    <li><a href="mkfl.html">Bloc-notes d'entrées de temps</a></li>
+    <li>« Laissez le marqueur seul sur sa ligne et écrivez la valeur sur la suivante » — le symbole et la valeur sont sur la même ligne, comme « /mood 8 ». Écrivez la valeur sur la ligne suivante.</li>
+    <li>« Écrivez la valeur sur la ligne suivante » — la ligne qui suit le symbole est vide.</li>
+    <li>« Veuillez effacer la saisie sur la ligne désactivée » — un mémo est écrit là où l'enregistrement précédent se termine (étiquette de ligne « ********** »). Insérez une ligne « , » entre les deux.</li>
+    <li>« Échec de l'analyse de la date/heure » — le format de date est incorrect. Les formats acceptés figurent dans la <a href="kftl-syntax.html#related-time">Référence de la syntaxe du Bloc-notes</a>. Ce message apparaît aussi si vous écrivez « , » sans avoir rempli les champs d'une tâche.</li>
+  </ul>
+
+  <h3>« C'est un nouveau tag. Voulez-vous l'ajouter ? » ou « Ce tableau est nouveau. Voulez-vous l'ajouter ? » s'affiche</h3>
+  <p>Ce message apparaît quand vous écrivez le nom d'un tag ou d'un tableau jamais utilisé. C'est une vérification pour éviter que des tags ou tableaux presque identiques ne se multiplient à cause d'une faute de frappe. Si le nom est correct, appuyez sur « Enregistrer » ; sinon, appuyez sur « Annuler » et corrigez.</p>
+
+  <h3>L'argent dépensé est devenu un « Revenu »</h3>
+  <p>Le montant d'une dépense s'écrit en négatif pour l'argent dépensé (<code>-150</code>). Écrit en positif, il devient un revenu, et l'étiquette de ligne affiche « Revenu ». Un enregistrement déjà enregistré se corrige avec « Modifier » dans le menu du clic droit (appui long) (<a href="records.html#menu">Ajouter des enregistrements</a>).</p>
+
+  <h2>Pages associées</h2>
+  <ul>
+    <li><a href="kftl-syntax.html">Référence de la syntaxe du Bloc-notes</a> — l'écriture de chaque symbole et les formats de date acceptés</li>
+    <li><a href="kftl-template-struct.html">Structure des modèles</a> — créer et modifier des modèles</li>
+    <li><a href="mkfl.html">Écran Bloc-notes d'entrées de temps</a> — un écran qui place côte à côte le Bloc-notes et la liste des entrées de temps en cours</li>
+    <li><a href="records.html">Ajouter des enregistrements</a> — les enregistrements ajoutés avec « + » et les actions sur les enregistrements ajoutés</li>
   </ul>

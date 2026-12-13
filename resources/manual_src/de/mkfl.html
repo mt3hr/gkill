@@ -1,63 +1,95 @@
-<!-- title: Zeiteintrag-Notizblock - Hilfe -->
+<!-- title: Bildschirm Zeiteintrag-Notizblock - Hilfe -->
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Zeiteintrag-Notizblock</span></nav>
-  <h1>Zeiteintrag-Notizblock</h1>
-  <p>Hybridbildschirm, der die Notizeingabe und die laufenden Zeiterfassungen gleichzeitig anzeigt. Notizen und Zeitmessung lassen sich so effizient auf einem einzigen Bildschirm verwalten.</p>
+  <h1>Bildschirm Zeiteintrag-Notizblock</h1>
+  <p>Auf diesem Bildschirm steht oben der Notizblock und unten die Liste der Zeiteinträge, die gerade laufen (Zeiteinträge, bei denen nur die Startzeit gesetzt ist und die noch nicht beendet sind). So können Sie beim Schreiben von Notizen laufende Zeiteinträge prüfen oder beenden. Das passt gut zu dieser Arbeitsweise: zu Beginn einer Tätigkeit einen Zeiteintrag starten, zwischendurch Notizen festhalten und am Ende den Zeiteintrag beenden.</p>
+  <p>Sie öffnen ihn, indem Sie z. B. in der Lebenslog-Ansicht oben auf den Titel drücken und „Zeiteintrag-Notizblock“ wählen. Wählen Sie auf einem anderen Bildschirm über „＋“ unten rechts „Zeiteintrag-Notizblock“, öffnet er sich als Fenster.</p>
 
-  <h2>Symbolleistenschaltflächen</h2>
+  <h2>So geht's</h2>
+
+  <h3>Einen Zeiteintrag starten</h3>
+  <ol>
+    <li>Schreiben Sie in den Notizblock oben eine Zeile, die nur „/start“ enthält.</li>
+    <li>Schreiben Sie in die nächste Zeile, was Sie gerade tun (z. B. Lesen).</li>
+    <li>Drücken Sie „Speichern“. Der gestartete Zeiteintrag erscheint in der Liste unten.</li>
+  </ol>
+  <p>Sie können auch über „＋“ den Eintrag „Zeiterfassung“ wählen und dort starten (siehe <a href="records.html#timeis">Einträge anlegen</a>).</p>
+
+  <h3>Einen laufenden Zeiteintrag beenden</h3>
+  <ol>
+    <li>Drücken Sie in der Liste unten beim gewünschten Zeiteintrag auf „Ende“.</li>
+    <li>Der Bildschirm „Zeiteintrag beenden“ öffnet sich. Prüfen Sie Datum und Uhrzeit des Endes und korrigieren Sie sie, falls nötig.</li>
+    <li>Drücken Sie unten auf „Ende“. Der Zeiteintrag wird beendet und verschwindet aus der Liste.</li>
+  </ol>
+  <p>Wie der Bildschirm „Zeiteintrag beenden“ bedient wird, steht unter <a href="playing.html">Bildschirm Laufend</a>.</p>
+
+  <h3>Eine Notiz festhalten und dabei den Zeiteintrag beenden</h3>
+  <pre>/end
+Lesen
+,
+Bis Kapitel 3 gelesen</pre>
+  <ol>
+    <li>Schreiben Sie in den Notizblock oben eine Zeile, die nur „/end“ enthält, und in die nächste Zeile den Namen des zu beendenden Zeiteintrags.</li>
+    <li>Trennen Sie mit einer Zeile, die nur „,“ enthält, und schreiben Sie darunter die Notiz.</li>
+    <li>Drücken Sie „Speichern“. Der Zeiteintrag wird beendet, und eine Notiz wird gespeichert. Auch die Liste unten wird aktualisiert.</li>
+  </ol>
+  <p>„/end“ beendet unter den Zeiteinträgen mit exakt demselben Namen den zuletzt gestarteten. Es gibt noch weitere Schreibweisen zum Starten und Beenden von Zeiteinträgen (siehe <a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a>).</p>
+
+  <h3>Eine Vorlage verwenden</h3>
+  <p>Drücken Sie im Notizblock oben auf „Vorlage“ und wählen Sie eine aus. Die Vorlage öffnet sich in einer neuen Registerkarte (siehe <a href="kftl.html#template">Bildschirm Notizblock</a>).</p>
+
+  <h2>Aufbau des Bildschirms</h2>
   <table>
     <tr>
-      <th>Schaltfläche</th>
-      <th>Beschreibung</th>
+      <th>Name</th>
+      <th>Wirkung / Verwendung</th>
     </tr>
     <tr>
-      <td><span class="icon">&#9881;</span> Einstellungen</td>
-      <td>Öffnet den Einstellungsbildschirm der Anwendung.</td>
+      <td>Titel oben (Zeiteintrag-Notizblock)</td>
+      <td>Öffnet ein Menü, um zu anderen Bildschirmen zu wechseln (wenn nur dieser Bildschirm geöffnet ist).</td>
     </tr>
-    <tr><td>&#10068; Hilfe</td><td>Zeigt die Hilfe für den aktuellen Bildschirm an.</td></tr>
+    <tr>
+      <td>? (Hilfe anzeigen)</td>
+      <td>Öffnet diese Seite.</td>
+    </tr>
+    <tr>
+      <td>Einstellungen</td>
+      <td>Öffnet die Einstellungen. Im Fenster gibt es diese Schaltfläche nicht; stattdessen stehen dort „Transparent“ und „×“.</td>
+    </tr>
+    <tr>
+      <td>Obere Hälfte (Notizblock)</td>
+      <td>Wie der Notizblock. Wie Registerkarten, „Vorlage“, „Speichern“ und Zeilenbeschriftungen funktionieren, steht unter <a href="kftl.html">Bildschirm Notizblock</a>.</td>
+    </tr>
+    <tr>
+      <td>Untere Hälfte (laufende Zeiteinträge)</td>
+      <td>Hier stehen die laufenden Zeiteinträge. Mit „Ende“ beenden Sie sie. Mit Rechtsklick (auf dem Smartphone langes Drücken) öffnet sich ein Menü mit Aktionen (siehe <a href="records.html#menu">Einträge anlegen</a>).</td>
+    </tr>
+    <tr>
+      <td>Anzahl / Neu laden</td>
+      <td>Unter der Liste steht die Anzahl der laufenden Zeiteinträge. Mit dem runden Pfeil rechts daneben laden Sie die Liste neu.</td>
+    </tr>
+    <tr>
+      <td>＋</td>
+      <td>Öffnet das Menü zum Anlegen von Einträgen (siehe <a href="records.html#add">Einträge anlegen</a>). Erscheint nicht, wenn der Bildschirm als Fenster geöffnet ist.</td>
+    </tr>
   </table>
 
-  <h2>Bildschirmlayout</h2>
-  <table>
-    <tr>
-      <th>Bereich</th>
-      <th>Beschreibung</th>
-    </tr>
-    <tr>
-      <td>Obere Hälfte: Notizblock-Eingabebereich</td>
-      <td>Derselbe Texteingabebereich wie im Notizblock-Bildschirm. Sie können Daten mit der Notizblock-Syntax eingeben, Vorlagen einfügen und speichern. Auch Registerkarten stehen hier zur Verfügung, sodass Sie mehrere Entwürfe gleichzeitig offen halten können.</td>
-    </tr>
-    <tr>
-      <td>Untere Hälfte: Liste der laufenden Zeiterfassungen</td>
-      <td>Zeigt die Liste der aktuell aktiven Zeiterfassungssitzungen an. Das Stoppen der einzelnen Sitzungen ist ebenfalls von hier aus möglich.</td>
-    </tr>
-  </table>
-
-  <h2>Hauptmerkmale</h2>
+  <h2>Gut zu wissen</h2>
   <ul>
-    <li><strong>Automatische Aktualisierung:</strong> Wenn Sie über die Notizblock-Eingabe einen Eintrag speichern, wird die Liste in der unteren Hälfte automatisch aktualisiert. Neu gestartete Zeiterfassungen erscheinen sofort in der Liste.</li>
-    <li><strong>Gleichzeitige Bedienung:</strong> Während Sie eine Notiz schreiben, können Sie laufende Zeiterfassungen prüfen und stoppen.</li>
-    <li><strong>Notizblock-Integration:</strong> Wenn Sie Start und Stopp einer Zeiterfassung in der Notizblock-Syntax angeben, wird dies in Echtzeit in der Liste unten übernommen.</li>
+    <li>Die Liste unten wird aktualisiert, wenn Sie im Notizblock oben speichern und wenn Sie in der Liste einen Zeiteintrag beenden oder ändern. Zeiteinträge, die auf anderen Bildschirmen oder Geräten gestartet wurden, erscheinen, wenn Sie unter der Liste auf den runden Pfeil drücken.</li>
+    <li>Die Entwurfs-Registerkarten im Notizblock oben sind dieselben wie im Notizblock-Bildschirm und in den Notizblock-Fenstern. Eine hier begonnene Registerkarte können Sie im Notizblock weiterschreiben.</li>
+    <li>Welche Zeiteinträge in der Liste unten erscheinen, können Sie über die Suchbedingungen für „Laufend“ in den Einstellungen eingrenzen (siehe <a href="playing.html">Bildschirm Laufend</a>).</li>
   </ul>
 
-  <h2>Bedienschritte</h2>
-  <ol>
-    <li>Geben Sie im Textbereich der oberen Hälfte einen Eintrag in der Notizblock-Syntax ein.</li>
-    <li>Senden Sie den Eintrag über die Speichern-Schaltfläche.</li>
-    <li>Wenn Sie den Start einer Zeiterfassung angegeben haben, erscheint die neue Sitzung in der Liste der unteren Hälfte.</li>
-    <li>Über die Liste in der unteren Hälfte können Sie laufende Sitzungen stoppen.</li>
-  </ol>
+  <h2>Wenn etwas nicht klappt</h2>
+  <h3>Ein gestarteter Zeiteintrag erscheint nicht in der Liste</h3>
+  <p>Möglicherweise wurde nicht gespeichert. Korrigieren Sie die Zeilen mit roter Zeilenbeschriftung im Notizblock und drücken Sie erneut „Speichern“. Ein Zeiteintrag, bei dem Sie auch schon das Ende angegeben haben, ist bereits abgeschlossen und erscheint daher nicht. Wenn Sie in den Einstellungen Suchbedingungen für „Laufend“ festgelegt haben, erscheinen auch Zeiteinträge nicht, die diese Bedingungen nicht erfüllen.</p>
+  <h3>„Zu beendender Zeiteintrag wurde nicht gefunden“ erscheint</h3>
+  <p>Prüfen Sie, ob der Name in der Zeile nach „/end“ exakt mit dem Namen des laufenden Zeiteintrags übereinstimmt. Zeiteinträge, die die Suchbedingungen für „Laufend“ in den Einstellungen nicht erfüllen, lassen sich mit „/end“ ebenfalls nicht beenden. Beenden Sie sie in diesem Fall mit „Ende“ in der Liste unten.</p>
 
-  <div class="tip">
-    <strong>Tipp:</strong> Für die tägliche Erfassung ist dieser Bildschirm am effizientesten. Sie können Notizen schreiben und gleichzeitig Ihre Arbeitszeit verwalten.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Die Notizblock-Eingabe in der oberen Hälfte bietet dieselben Funktionen wie der Notizblock-Bildschirm. Auch Vorlagen können verwendet werden.
-  </div>
-
-  <h2>Verwandte Dokumente</h2>
+  <h2>Verwandte Seiten</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a></li>
-    <li><a href="playing.html">Laufend</a></li>
-    <li><a href="kftl.html">Notizblock</a></li>
+    <li><a href="kftl.html">Bildschirm Notizblock</a> – Registerkarten, Vorlagen und Zeilenbeschriftungen</li>
+    <li><a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a> – Schreibweisen zum Starten und Beenden von Zeiteinträgen</li>
+    <li><a href="playing.html">Bildschirm Laufend</a> – Bildschirm, der nur die laufenden Zeiteinträge zeigt</li>
+    <li><a href="records.html#timeis">Einträge hinzufügen (Zeiterfassung)</a></li>
   </ul>

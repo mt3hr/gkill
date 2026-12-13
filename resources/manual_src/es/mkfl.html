@@ -1,63 +1,95 @@
-<!-- title: Bloc de notas de tiempo - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Bloc de notas de tiempo</span></nav>
-  <h1>Bloc de notas de tiempo</h1>
-  <p>Pantalla híbrida que muestra simultáneamente la entrada de notas y las marcas de tiempo en curso. Permite gestionar de forma eficiente el registro de notas y la medición del tiempo en una sola pantalla.</p>
+<!-- title: Pantalla del bloc de notas de tiempo - Ayuda -->
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Pantalla del bloc de notas de tiempo</span></nav>
+  <h1>Pantalla del bloc de notas de tiempo</h1>
+  <p>Es una pantalla con el bloc de notas arriba y, debajo, la lista de entradas de tiempo en curso (entradas de tiempo con solo la hora de inicio, que aún no ha terminado). Mientras escribe notas, puede consultar o terminar las entradas de tiempo en curso. Es útil para añadir una entrada de tiempo al empezar un trabajo, dejar notas durante el trabajo y terminar la entrada de tiempo al acabar.</p>
+  <p>Se abre pulsando el título de arriba en la «Vista del registro de vida» u otra pantalla y eligiendo «Bloc de notas de tiempo». Si elige «Bloc de notas de tiempo» en el «+» de la esquina inferior derecha de otras pantallas, se abre en una ventana.</p>
 
-  <h2>Botones de la barra de herramientas</h2>
+  <h2>En estos casos</h2>
+
+  <h3>Quiero iniciar una entrada de tiempo</h3>
+  <ol>
+    <li>En el bloc de notas de arriba, escriba una línea que solo contenga «/start».</li>
+    <li>En la línea siguiente, escriba el nombre de lo que está haciendo (por ejemplo: Lectura).</li>
+    <li>Pulse «Guardar». La entrada de tiempo iniciada aparece en la lista de abajo.</li>
+  </ol>
+  <p>También puede iniciarla eligiendo «Registro de tiempo» en «+» (vea <a href="records.html#timeis">Cómo añadir registros</a>).</p>
+
+  <h3>Quiero terminar una entrada de tiempo en curso</h3>
+  <ol>
+    <li>En la lista de abajo, pulse «Fin» en la entrada de tiempo que quiere terminar.</li>
+    <li>Se abre la pantalla «Finalizar la entrada de tiempo». Compruebe la fecha y hora de fin y corríjala si no es correcta.</li>
+    <li>Pulse «Fin» abajo. La entrada de tiempo termina y desaparece de la lista.</li>
+  </ol>
+  <p>Cómo usar la pantalla «Finalizar la entrada de tiempo» se explica en la <a href="playing.html">pantalla En curso</a>.</p>
+
+  <h3>Quiero dejar una nota y terminar a la vez la entrada de tiempo</h3>
+  <pre>/end
+Lectura
+,
+Leí hasta el capítulo 3</pre>
+  <ol>
+    <li>En el bloc de notas de arriba, escriba una línea que solo contenga «/end» y, en la línea siguiente, el nombre de la entrada de tiempo que quiere terminar.</li>
+    <li>Separe con una línea que solo contenga «,» y escriba la nota debajo.</li>
+    <li>Pulse «Guardar». La entrada de tiempo termina y queda guardada una nota. La lista de abajo también se actualiza.</li>
+  </ol>
+  <p>«/end» termina, de entre las entradas de tiempo cuyo nombre coincide exactamente, la que se inició más recientemente. Hay otras formas de escribir el inicio y el fin de una entrada de tiempo (vea <a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a>).</p>
+
+  <h3>Quiero usar una plantilla</h3>
+  <p>Pulse «Plantilla» en el bloc de notas de arriba y elija una. La plantilla se abre en una pestaña nueva (vea <a href="kftl.html#template">Pantalla del bloc de notas</a>).</p>
+
+  <h2>Elementos de la pantalla</h2>
   <table>
     <tr>
-      <th>Botón</th>
-      <th>Descripción</th>
+      <th>Nombre</th>
+      <th>Al pulsarlo / cómo se usa</th>
     </tr>
     <tr>
-      <td><span class="icon">&#9881;</span> Ajustes</td>
-      <td>Abre la pantalla de ajustes de la aplicación.</td>
+      <td>Título de arriba («Bloc de notas de tiempo»)</td>
+      <td>Al pulsarlo aparece un menú para ir a otras pantallas (cuando se abre solo esta pantalla).</td>
     </tr>
-    <tr><td>&#10068; Ayuda</td><td>Muestra la ayuda de la pantalla actual.</td></tr>
+    <tr>
+      <td>? («Mostrar Ayuda»)</td>
+      <td>Abre esta página.</td>
+    </tr>
+    <tr>
+      <td>Configuración</td>
+      <td>Abre la pantalla de configuración. No está cuando se abre en una ventana; en su lugar aparecen «Transparente» y «×».</td>
+    </tr>
+    <tr>
+      <td>Mitad superior (bloc de notas)</td>
+      <td>Es igual que la pantalla del bloc de notas. Cómo usar las pestañas, «Plantilla», «Guardar» y los rótulos de línea se explica en <a href="kftl.html">Pantalla del bloc de notas</a>.</td>
+    </tr>
+    <tr>
+      <td>Mitad inferior (entradas de tiempo en curso)</td>
+      <td>Aparecen las entradas de tiempo en curso. Se terminan con «Fin». Con el clic derecho (pulsación larga en el teléfono) se abre el menú de operaciones (vea <a href="records.html#menu">Cómo añadir registros</a>).</td>
+    </tr>
+    <tr>
+      <td>Número y recarga</td>
+      <td>Debajo de la lista aparece el número de entradas de tiempo en curso. Al pulsar la flecha circular de la derecha, se vuelve a cargar la lista.</td>
+    </tr>
+    <tr>
+      <td>+</td>
+      <td>Abre el menú para añadir registros (vea <a href="records.html#add">Cómo añadir registros</a>). No aparece cuando se abre en una ventana.</td>
+    </tr>
   </table>
 
-  <h2>Diseño de la pantalla</h2>
-  <table>
-    <tr>
-      <th>Área</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Mitad superior: área de entrada del bloc de notas</td>
-      <td>Es la misma área de entrada de texto que la pantalla del bloc de notas. Permite introducir datos con la sintaxis del bloc de notas, insertar plantillas y guardar. Las pestañas también funcionan aquí, así que puede mantener varios borradores a la vez.</td>
-    </tr>
-    <tr>
-      <td>Mitad inferior: lista de marcas de tiempo en curso</td>
-      <td>Muestra la lista de sesiones de registro de tiempo actualmente activas. Desde aquí también puede detener cada sesión.</td>
-    </tr>
-  </table>
-
-  <h2>Características principales</h2>
+  <h2>Conviene saber</h2>
   <ul>
-    <li><strong>Actualización automática:</strong> Al guardar un registro desde la entrada del bloc de notas, la lista de la mitad inferior se actualiza automáticamente. Las marcas de tiempo recién iniciadas se reflejan de inmediato en la lista.</li>
-    <li><strong>Operación simultánea:</strong> Mientras escribe una nota, puede consultar y detener las marcas de tiempo en curso.</li>
-    <li><strong>Integración con el bloc de notas:</strong> Si describe el inicio y la detención de una marca de tiempo con la sintaxis del bloc de notas, se refleja en tiempo real en la lista inferior.</li>
+    <li>La lista de abajo se actualiza al guardar en el bloc de notas de arriba y al terminar o corregir una entrada de tiempo desde la lista. Las entradas de tiempo iniciadas en otras pantallas o dispositivos aparecen al pulsar la flecha circular de debajo de la lista.</li>
+    <li>Las pestañas a medias del bloc de notas de arriba son las mismas que las de la pantalla del bloc de notas y de las ventanas del bloc de notas. Puede seguir escribiendo en la pantalla del bloc de notas una pestaña que empezó aquí.</li>
+    <li>Las entradas de tiempo de la lista de abajo se pueden filtrar con las condiciones de búsqueda de «En curso» de los ajustes (vea <a href="playing.html">pantalla En curso</a>).</li>
   </ul>
 
-  <h2>Pasos de operación</h2>
-  <ol>
-    <li>Introduzca el registro con la sintaxis del bloc de notas en el área de texto de la mitad superior.</li>
-    <li>Envíe el registro con el botón de guardar.</li>
-    <li>Si ha descrito el inicio de una marca de tiempo, la nueva sesión aparecerá en la lista de la mitad inferior.</li>
-    <li>Desde la lista de la mitad inferior puede detener las sesiones en curso.</li>
-  </ol>
+  <h2>Si algo no funciona</h2>
+  <h3>La entrada de tiempo iniciada no aparece abajo</h3>
+  <p>Puede que no se haya guardado. Corrija las líneas cuyo rótulo de línea esté en rojo en el bloc de notas y vuelva a pulsar «Guardar». Una entrada de tiempo escrita con su fecha y hora de fin ya está terminada, así que no aparece. Si ha definido las condiciones de búsqueda de «En curso» en los ajustes, tampoco aparecen las entradas de tiempo que no las cumplen.</p>
+  <h3>Aparece «No se encontró la entrada de tiempo objetivo a finalizar»</h3>
+  <p>Compruebe que el nombre de la línea siguiente a «/end» coincide exactamente con el nombre de la entrada de tiempo en curso. Las entradas de tiempo que no cumplen las condiciones de búsqueda de «En curso» de los ajustes tampoco se pueden terminar con «/end». En ese caso, termínelas con «Fin» en la lista de abajo.</p>
 
-  <div class="tip">
-    <strong>Consejo:</strong> Para el registro cotidiano, esta pantalla es la más eficiente. Puede escribir notas y a la vez gestionar su tiempo de trabajo.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> La entrada del bloc de notas de la mitad superior tiene las mismas funciones que la pantalla del bloc de notas. También puede utilizar plantillas.
-  </div>
-
-  <h2>Documentos relacionados</h2>
+  <h2>Páginas relacionadas</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Referencia de sintaxis del bloc de notas</a></li>
-    <li><a href="playing.html">En curso</a></li>
-    <li><a href="kftl.html">Bloc de notas</a></li>
+    <li><a href="kftl.html">Pantalla del bloc de notas</a>: cómo usar las pestañas, las plantillas y los rótulos de línea</li>
+    <li><a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a>: cómo escribir el inicio y el fin de una entrada de tiempo</li>
+    <li><a href="playing.html">Pantalla En curso</a>: pantalla que muestra solo las entradas de tiempo en curso</li>
+    <li><a href="records.html#timeis">Cómo añadir registros («Registro de tiempo»)</a></li>
   </ul>

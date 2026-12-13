@@ -1,10 +1,11 @@
 <!-- title: Plugins - Help -->
   <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Plugins</span></nav>
   <h1>Plugins</h1>
-  <p>With a plugin installed, records left in services other than gkill appear in the same list as your gkill records. It is meant to let you look back on "what was I doing that day" in one place.</p>
+  <p>With plugins installed, records kept in services other than gkill can be viewed in the same lists as your gkill records. This feature lets you look back on “what was I doing that day?” in one place.</p>
+  <p>Plugins are installed for each user (account). After installing one, set where the data to import is kept (the source), and it appears in lists such as Life Log View. The list of plugins and their settings are on the “Plugin Settings” screen, which you open with the administrator account (see “Set the source” below).</p>
 
   <h2>Available plugins</h2>
-  <p>Eleven plugins are provided as standard.</p>
+  <p>The following 11 plugins come as standard.</p>
   <table>
     <tr>
       <th>Plugin</th>
@@ -12,7 +13,7 @@
     </tr>
     <tr>
       <td>Antigravity</td>
-      <td>Chat logs from Antigravity</td>
+      <td>Antigravity chat logs</td>
     </tr>
     <tr>
       <td>ChatGPT</td>
@@ -24,128 +25,152 @@
     </tr>
     <tr>
       <td>ClaudeCode</td>
-      <td>Chat logs from Claude Code</td>
+      <td>Claude Code chat logs</td>
     </tr>
     <tr>
       <td>Codex</td>
-      <td>Work logs from the Codex CLI</td>
+      <td>Codex CLI work logs</td>
     </tr>
     <tr>
       <td>Fitbit</td>
-      <td>Health data from Google Takeout (steps, heart rate, calories burned and so on, summarised into one number per day)</td>
+      <td>Health data from Google Takeout (steps, heart rate, calories burned and so on, summarized into daily values)</td>
     </tr>
     <tr>
       <td>Gemini</td>
-      <td>Gemini conversations kept in the &quot;My Activity&quot; part of Google Takeout. Each exchange becomes two records: your prompt and Gemini's reply. When exporting, choose &quot;My Activity&quot;, narrow it to &quot;Gemini Apps&quot;, and switch the format to JSON (the top-level &quot;Gemini&quot; item does not contain conversations)</td>
+      <td>Conversations with Gemini kept in “My Activity” in Google Takeout. Each exchange becomes two records: your question and Gemini's reply. When exporting, choose “My Activity”, narrow it down to “Gemini Apps” only, and change the format to JSON (the “Gemini” item at the very top does not contain conversations)</td>
     </tr>
     <tr>
       <td>GoogleLocation</td>
-      <td>Location history from Google Takeout (shown on the map; no records are created)</td>
+      <td>Location history from Google Takeout (it can be shown on the map; no records are made)</td>
     </tr>
     <tr>
       <td>HealthConnect</td>
-      <td>Data exported from Android Health Connect. Steps, distance, calories burned, heart rate, sleep time and so on become one number per day; weight, body fat and blood pressure become a number for each measurement; sleep and exercise become timestamps. The record names end with &quot;(ヘルスコネクト)&quot;, so they do not mix with the Fitbit records</td>
+      <td>Data exported from Android's Health Connect. Steps, distance, calories burned, heart rate, sleep time and so on become daily values; weight, body fat percentage and blood pressure become values for each measurement; sleep and exercise become time entries. Record names end with “(Health Connect)”, so they do not mix with Fitbit records</td>
     </tr>
     <tr>
       <td>ArchivedGit</td>
-      <td>Commit history of Git repositories archived as zip files. The zip is read without extracting it, and the records take the same shape as those of a working Git repository (the storage name is the name of the repository inside the zip)</td>
+      <td>The commit history of Git repositories archived as zip files. The zip is read without extracting it, and the records take the same form as those of active Git repositories (the repository name shown in gkill becomes the name of the Git repository inside the zip)</td>
     </tr>
     <tr>
       <td>VRChat</td>
-      <td>VRChat logs. They become the worlds you were in and for how long (timestamps and bookmarks), the people in the same room and for how long (timestamps), the URLs of videos played (bookmarks), and your own avatar changes (memos). VRChat deletes old logs after a few days, so copy them somewhere else before they disappear and add that location to the sources as well</td>
+      <td>VRChat logs. They become the worlds you were in and for how long (time entries and bookmarks), the people who were in the same room and for how long (time entries), the URLs of videos played (bookmarks), and your avatar changes (memos). VRChat deletes old logs within a few days, so copy them to another place before they disappear, and list that place as a source too</td>
     </tr>
   </table>
   <div class="tip">
-    <strong>Tip:</strong> These names are also used when you narrow records by storage in the sidebar of the record list. To see only plugin records, filter by these names.
+    <strong>Tip:</strong> The names shown here are also used when narrowing down “Repository” in the sidebar of the record lists. To see only a plugin's records, narrow down by this name.
   </div>
 
   <h2>How to install</h2>
-  <p>Installing a plugin means putting files in place. Follow the steps in order.</p>
+  <p>There are three ways to install them. Whichever way you use, then go on to “Set the source”.</p>
+
+  <h3>Install with the installer (Windows)</h3>
   <ol>
-    <li>Put both the plugin executable and <code>manifest.json</code> in the <code>plugins</code> folder inside the gkill home folder. The exact place is a folder named after your user ID, then a folder named after the plugin, both created under <code>plugins</code> (folders without <code>manifest.json</code> are skipped; for bundled plugins, you can generate it with <code>&lt;executable&gt; --gkill-print-manifest &gt; manifest.json</code>).</li>
-    <li>Start gkill. The first time the plugin is loaded, a settings file named <code>config.json</code> is created automatically in the same folder.</li>
-    <li>Open <code>config.json</code> in a text editor and write the folder that holds the data you want to import into <code>source_dirs</code>.</li>
-    <li>Search in the <a href="rykv.html">Life Log View</a> and the records appear in the list just like any other record.</li>
+    <li>In the installer, choose “Custom (choose the account and plugins)”. “Quick install” does not install plugins.</li>
+    <li>On the screen for choosing what to install, check the plugins you want under “Plugins (show records from other apps in gkill; configure them in gkill)”.</li>
+    <li>When the installation is done, go on to “Set the source” below.</li>
   </ol>
+  <p>To add or remove plugins later, run the installer again, choose “Add or remove plugins”, and change the checks. A plugin you uncheck is removed together with its settings (<code>config.json</code>). If there are two or more regular users, “Add or remove plugins” cannot be used (it cannot decide which user to install for), so use the following commands.</p>
+
+  <h3>Install with commands</h3>
+  <p>Stop the running gkill, then run commands like the following (on Windows, plugins cannot be replaced while gkill is running). You can check plugin names with <code>list</code>.</p>
+  <pre>gkill_server plugin list 〈user ID〉
+gkill_server plugin install 〈user ID〉 gkill_plugin_chatgpt
+gkill_server plugin uninstall 〈user ID〉 gkill_plugin_chatgpt</pre>
+  <p><code>install</code> copies the plugin from the <code>plugins</code> folder in the same folder as gkill_server (where the installer puts them). If it is somewhere else, add <code>--from 〈folder〉</code>. Used on a plugin that is already installed, it replaces only the executable and keeps the settings. <code>uninstall</code> removes it together with its settings. When you are done, start gkill.</p>
+
+  <h3>Place them by hand</h3>
+  <ol>
+    <li>Put the plugin's executable and <code>manifest.json</code> in the <code>plugins</code> folder inside the gkill home folder (usually <code>$HOME/gkill</code>). The place is inside folders made under <code>plugins</code> in the order “User ID”, then “plugin name” (a folder without <code>manifest.json</code> is not loaded; for bundled plugins, you can make it with <code>〈executable〉 --gkill-print-manifest &gt; manifest.json</code>).</li>
+    <li>Start gkill (if it is already running, press “Reload” on the Settings screen). When a plugin is loaded for the first time, a settings file <code>config.json</code> is made automatically in the same folder.</li>
+  </ol>
+
+  <h3>Set the source</h3>
+  <ol>
+    <li>Log in with the administrator account (<code>admin</code>) and open Settings → Server Settings → “Account Management”.</li>
+    <li>Press “Plugin Settings” on the user's row. That user's plugins are listed with their “Name”, “Version” and “Status”.</li>
+    <li>Press “Settings” on the plugin's row. In the source field (“Sources”, “Import from” or “Where the … are”, depending on the plugin), write the folders holding the data you want to import, one per line, and press “Save”.</li>
+    <li>When you search on the <a href="rykv.html">Life Log View Screen</a>, they appear in the list just like other records. Importing runs in the background, so right after setting it there may be 0 results.</li>
+  </ol>
+  <p>Specifying the source decides which folders gkill can read, so only the administrator can open this screen. You may also open <code>config.json</code> in the plugin's folder with a text editor and write it in <code>source_dirs</code>.</p>
   <div class="tip">
-    <strong>Tip:</strong> If <code>config.json</code> already exists, gkill never overwrites it. Your settings will not be lost when you edit them.
+    <strong>Tip:</strong> If <code>config.json</code> already exists, gkill never overwrites it. Settings you change are not lost.
   </div>
 
-  <h3>How to write the source folder</h3>
-  <p>You can write either a folder path or a file path in <code>source_dirs</code>. The rules are as follows.</p>
+  <h3>How to write source folders</h3>
+  <p>In the source (the source field on the settings screen, or <code>source_dirs</code> in <code>config.json</code>), you can write either a folder path or a file path. The rules are as follows.</p>
   <table>
     <tr>
-      <th>Notation</th>
+      <th>How to write</th>
       <th>Meaning</th>
     </tr>
     <tr>
       <td>A path starting with <code>~</code></td>
-      <td>A location relative to your own home folder</td>
+      <td>A location relative to your home folder</td>
     </tr>
     <tr>
       <td><code>*</code> <code>**</code> <code>?</code> <code>[]</code></td>
-      <td>Treats part of a folder or file name as "anything"</td>
+      <td>Treats part of a folder or file name as “anything”</td>
     </tr>
     <tr>
-      <td>When you give a folder</td>
-      <td>It searches down through the sub-folders to find the target files</td>
+      <td>When you specify a folder</td>
+      <td>Searches inside it, down through the lower levels, to find the target files</td>
     </tr>
     <tr>
-      <td>When you give a file directly</td>
-      <td>It reads that file (for data that arrives as a ZIP, give the ZIP file)</td>
+      <td>When you specify a file directly</td>
+      <td>Reads that file (for data that comes as a ZIP, specify the ZIP file)</td>
     </tr>
     <tr>
-      <td>When you leave it empty</td>
-      <td>ChatGPT and Claude.ai look in the plugin folder; ClaudeCode, Codex, Antigravity, and VRChat each look where their own tool stores its logs by default; Fitbit, GoogleLocation, Gemini, and HealthConnect look in their default folders under your home folder (ArchivedGit does not read anything when left empty)</td>
+      <td>When left empty</td>
+      <td>ChatGPT and Claude.ai look in the plugin's folder; ClaudeCode, Codex, Antigravity and VRChat look in the standard place where each tool saves its logs; Fitbit, GoogleLocation, Gemini and HealthConnect look in standard folders under your home (ArchivedGit reads nothing when left empty)</td>
     </tr>
   </table>
-  <h3>When you import data from ChatGPT or Claude.ai</h3>
-  <p>For ChatGPT and Claude.ai conversation history, <strong>leave the ZIP file you downloaded from each service as it is and just put it in a folder</strong>. JSON files you have extracted from it are not read.</p>
-  <p>In <code>source_dirs</code>, write the folder that holds the ZIP file. You may also write the path of the ZIP file itself. If you add a newly downloaded ZIP to the same folder, only the newer copy of each conversation is used, and conversations that exist only in the older ZIP stay as they are.</p>
-  <h3>When you import data from Google Takeout</h3>
-  <p>For the three Google Takeout plugins — health data (Fitbit), location history (GoogleLocation), and Gemini conversations — <strong>leave the ZIP file you downloaded from Google Takeout as it is and just put it in a folder</strong>. Folders you have unzipped yourself are not read.</p>
-  <p>In <code>source_dirs</code>, write the folder that holds the ZIP file. You may also write the path of the ZIP file itself.</p>
+  <h3>Importing ChatGPT and Claude.ai data</h3>
+  <p>For ChatGPT and Claude.ai conversation history, <strong>do not extract the ZIP file downloaded from each service; put it in a folder as it is</strong>. JSON files taken out by extracting it are not read.</p>
+  <p>In <code>source_dirs</code>, write the folder where you put the ZIP file. You may also write the ZIP file itself. If you add a newly downloaded ZIP to the same folder, only the newer one is used for the same conversations, and conversations found only in an older ZIP remain.</p>
+  <h3>Importing Google Takeout data</h3>
+  <p>For three kinds of data, health data (Fitbit), location history (GoogleLocation) and Gemini conversations, <strong>do not extract the ZIP file downloaded from Google Takeout; put it in a folder as it is</strong>. Extracted folders are not read.</p>
+  <p>In <code>source_dirs</code>, write the folder where you put the ZIP file. You may also write the ZIP file itself.</p>
   <table>
     <tr>
-      <th>How you place the files</th>
+      <th>How you place them</th>
       <th>What happens</th>
     </tr>
     <tr>
-      <td>Several split ZIP files side by side in one folder</td>
-      <td>They are read together as a single download</td>
+      <td>Split ZIP files placed side by side in one folder</td>
+      <td>Read together as one export</td>
     </tr>
     <tr>
-      <td>A newer download placed in a separate folder</td>
-      <td>Where the dates overlap, only the newer one is used. Periods that exist only in the older one are kept</td>
+      <td>A newly downloaded export placed in a different folder</td>
+      <td>Where the dates overlap, only the newer one is used. Periods found only in the older one remain</td>
     </tr>
   </table>
   <div class="tip">
-    <strong>Tip:</strong> You do not need to delete older downloads. Even when the dates overlap, values such as step counts are never counted twice.
+    <strong>Tip:</strong> You do not need to delete old downloads. Even when dates overlap, steps and so on are never counted twice.
   </div>
   <div class="tip">
-    <strong>How steps are counted:</strong> When a day has step counts from both a watch and a phone, only the watch values are used. Phone values are used only on days that have no watch records. Which sources count as the fallback for days without a watch can be changed in the plugin settings screen under "Data sources used only on days without watch records" (leave it empty to add everything up).
+    <strong>How steps are counted:</strong> When the same day has steps from both a watch and a smartphone, only the watch's value is used. The smartphone's value is used only on days with no watch records. Which sources serve as “backup for days without a watch” can be changed in “Data sources used only on days without watch rows” on the plugin settings screen (leave it empty to add everything together).
   </div>
-  <h3>When you import data from Health Connect</h3>
-  <p>Put the ZIP file made with &quot;Export data&quot; in the Android Health Connect settings into a folder <strong>as it is, without unzipping it</strong>. In <code>source_dirs</code>, write the folder that holds the ZIP file. You may rename the ZIP file.</p>
-  <p>Every export contains all of your data. You can put newer exports side by side in separate folders: for each day only the value from the newest export is used, so keeping old ZIP files does not count anything twice.</p>
+  <h3>Importing Health Connect data</h3>
+  <p>Put the ZIP file made with “Export data” in Android's Health Connect settings in a folder <strong>as it is, without extracting it</strong>. In <code>source_dirs</code>, write the folder where you put the ZIP file. You may rename the ZIP file.</p>
+  <p>Each exported ZIP contains all the data. You may place newly exported ZIPs side by side in a different folder. For each day, only the values from the newest export are used, so keeping old ZIPs never makes anything count twice.</p>
   <div class="tip">
-    <strong>How steps are counted (Health Connect):</strong> Several apps — the phone's step counter, Fitbit, Google Fit and so on — may write steps for the same time. Like Health Connect itself, for each stretch of time only the value from the app highest in the &quot;data priority&quot; list is used, and apps that are not in that list are not counted. If you change the priority, export again. Total calories burned may be lower than what the Health Connect app shows on some days, because only the records in the export are added up.
-  </div>
-  <div class="tip">
-    <strong>Tip:</strong> Entries in <code>config.json</code> that start with <code>_</code> (an underscore) are only there to explain the format. You may delete them.
+    <strong>How steps are counted (Health Connect):</strong> Several apps, such as the smartphone's step counter, Fitbit and Google Fit, may write steps for the same time. As in Health Connect itself, for each time only the value from the app highest in “App priority” is used, and values from apps not in the priority list are not counted. When you change the priority, export again. Total calories burned adds up only the records in the export, so on some days it is smaller than what the Health Connect app shows.
   </div>
   <div class="tip">
-    <strong>Display language:</strong> A plugin's settings screen, details and record names (titles and so on) are shown in the language set by <code>language</code> in <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). If it is not set, the computer's language is used. You can also change it under "Display language" on the plugin's settings screen. When installed with the installer, the installer's language is written there (an existing value is kept). Changing the language also changes record names, so if a trend chart or similar refers to them by name, update it to match.
+    <strong>Tip:</strong> Items in <code>config.json</code> that start with <code>_</code> (underscore) are only there to explain how to write things. You can delete them.
+  </div>
+  <div class="tip">
+    <strong>Display language:</strong> The plugin's settings screen, content and record names (titles and so on) are shown in the language set in <code>language</code> in <code>config.json</code> (<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>). If it is not written, the computer's language is used. You can also change it with “Display language” on the plugin's settings screen. When installed with the installer, the installer's language is written in (left unchanged if already written). Changing the language also changes record names, so if you specify names in trend graphs and so on, adjust them again.
   </div>
   <div class="tip">
     <strong>Keeping the source logs:</strong> The Claude Code, Codex, Antigravity and VRChat plugins can copy their source logs into <code>source_archive</code> in the plugin's folder and keep them there. Even if the original app deletes old logs, the records stay, read from the copies. Turn this on or off with the "Also keep the source logs in this plugin's folder" checkbox on the plugin's settings screen (<code>archive_sources</code> in <code>config.json</code>). It is on from the start for newly added plugins. Plugins you were already using stay off, so check it if you want it. When you install with the installer, you can also choose it with the checkbox on the page shown after choosing what to install (it is also shown when you run the installer again and choose "Add or remove plugins"). The kept logs use that much disk space. Turning it off does not stop reading the copies already kept (delete the <code>source_archive</code> folder when you no longer need them). Removing the plugin, or rereading with <code>clear_cache</code>, does not delete the kept logs.
   </div>
   <div class="tip">
-    <strong>Tip:</strong> You do not need to restart gkill after editing <code>config.json</code>. The new settings are used from your next search onward.
+    <strong>Tip:</strong> After editing <code>config.json</code>, you do not need to restart gkill. The new settings are read from the next search.
   </div>
 
   <h2>What you can and cannot do</h2>
-  <p>Records imported by a plugin are <strong>read-only</strong>. gkill cannot change them, so that your original data stays intact.</p>
+  <p>Records imported by plugins are <strong>read only</strong>. To avoid damaging the source data, they cannot be changed from gkill.</p>
   <table>
     <tr>
       <th>Operation</th>
@@ -176,7 +201,11 @@
       <td>Yes</td>
     </tr>
     <tr>
-      <td>Edit</td>
+      <td>Open Folder / Open File</td>
+      <td>Shown only when opened on the same computer that runs gkill. Opens the plugin's location, not the source files</td>
+    </tr>
+    <tr>
+      <td>Edit, History</td>
       <td>No (not shown in the menu)</td>
     </tr>
     <tr>
@@ -184,53 +213,55 @@
       <td>No (not shown in the menu)</td>
     </tr>
   </table>
+  <p>For how to use each menu item, see <a href="records.html#menu">What you can do with added records</a>.</p>
   <div class="tip">
-    <strong>Tip:</strong> If you tag the imported conversations, you can find them later with the tag filter in the <a href="rykv.html">Life Log View</a>.
+    <strong>Tip:</strong> If you tag imported conversations, you can find them later by narrowing down by tag on the <a href="rykv.html">Life Log View Screen</a>.
   </div>
 
-  <h2>Importing everything again</h2>
-  <p>What a plugin imports is kept on disk to make display fast. If you have replaced a large part of the source and want everything read again, stop gkill and run the following command.</p>
-  <pre>gkill_server clear_cache plugin YOUR_USER_ID</pre>
-  <p>The next time you start gkill and search, the data is read from the source again.</p>
-  <p>If you would rather have the import finished beforehand, run the following command next. It waits for each plugin to finish importing, so the first run can take a few minutes. Replace <code>all</code> with a plugin's folder name to re-read only that plugin. It works even while gkill is not running.</p>
-  <pre>gkill_server generate_plugin_cache all YOUR_USER_ID</pre>
+  <h2>Importing again</h2>
+  <p>What plugins import is stored to make display faster. If you want to read everything again, for example after largely replacing the source, stop gkill and then run the following command.</p>
+  <pre>gkill_server clear_cache plugin 〈user ID〉</pre>
+  <p>The next time you start gkill and search, it is read again from the source.</p>
+  <p>To finish reading it again in advance, then run the following command. It waits until each plugin finishes importing, so the first time may take a few minutes. Write a plugin's folder name instead of <code>all</code> to read only that plugin again. It can be run even when gkill is not running.</p>
+  <pre>gkill_server generate_plugin_cache all 〈user ID〉</pre>
 
-  <h2>When nothing shows up</h2>
+  <h2>When things are not shown properly</h2>
   <table>
     <tr>
       <th>Symptom</th>
       <th>What to check</th>
     </tr>
     <tr>
-      <td>No records at all</td>
-      <td>Check that the source files really exist in the folder you wrote in <code>source_dirs</code>. A typo in the path is the most common cause.</td>
+      <td>No records appear at all</td>
+      <td>Check that the source files actually exist in the folders written as the source. A mistyped path is a common cause. Right after setting it, there may be 0 results until importing finishes.</td>
     </tr>
     <tr>
-      <td>The settings file is not created</td>
-      <td>Check that the executable is in the right place. The folder names are your user ID, then the plugin name, in that order.</td>
+      <td>It does not appear in the “Plugin Settings” list, or no settings file is made</td>
+      <td>Check that the executable is in the right place. The folder names go in the order “User ID”, then “plugin name”. If you placed it while gkill was running, press “Reload” on the Settings screen.</td>
     </tr>
     <tr>
-      <td>The content stays old</td>
-      <td>Import everything again with the procedure above.</td>
+      <td>Old content stays the same</td>
+      <td>Read it again with the steps in “Importing again” above.</td>
     </tr>
     <tr>
-      <td>"Failed to fetch plugin content" is displayed</td>
-      <td>The plugin executable may not be starting. Check that it is not damaged and that you have permission to run it.</td>
+      <td>“Failed to fetch plugin content” is shown</td>
+      <td>The plugin's executable may not be starting. Check that the executable is not damaged and that it has permission to run.</td>
     </tr>
     <tr>
-      <td>"The plugin did not respond" is displayed, or the status stays at "error"</td>
-      <td>The reason is kept in <code>gkill_plugin_&lt;plugin name&gt;_error.log</code> in the <code>logs</code> folder of the gkill home folder. Check the source setting and that the executable can start.</td>
+      <td>“The plugin did not respond” is shown, or “Status” in “Plugin Settings” stays “Stopped”</td>
+      <td>The reason is kept in the file named after the plugin's folder name plus <code>_error.log</code> (for example <code>gkill_plugin_fitbit_error.log</code>) in <code>logs</code> in the gkill home folder. Check the source settings and whether the executable can start. Once fixed, you can restart the plugin with “Reload” on the Settings screen.</td>
     </tr>
   </table>
-  <p>A plugin's activity log is written to <code>gkill_plugin_&lt;plugin name&gt;.log</code> in the <code>logs</code> folder of the gkill home folder (there are also files such as <code>_error.log</code>, which collects only the errors). How detailed it is follows the log setting of gkill itself.</p>
-  <div class="tip">
-    <strong>Tip:</strong> Open "Server Settings" from Settings, then "Account Management", and press "Plugin Settings" on a user&#39;s row to list that user&#39;s plugins. "Settings" on a row opens the plugin&#39;s settings screen, where you can change and save the source folders. Because the source folders decide which folders gkill may read, only an administrator can open this screen. Editing <code>config.json</code> in the plugin folder directly still works too.
-  </div>
+  <p>Plugin activity logs are kept in <code>logs</code> in the gkill home folder, named after the plugin's folder name plus <code>.log</code> (for example <code>gkill_plugin_fitbit.log</code>; there are also files such as <code>_error.log</code> that collect only the errors). The level of detail follows gkill's own log settings.</p>
+  <p>The “Status” in “Plugin Settings” is “Running” if the plugin is running, and “Stopped” if it is not.</p>
 
-  <h2>Related Documents</h2>
+  <h2>Related pages</h2>
   <ul>
     <li><a href="getting-started.html">Getting Started</a></li>
-    <li><a href="rykv.html">Life Log View</a></li>
-    <li><a href="kyou.html">Record View</a></li>
+    <li><a href="rykv.html">Life Log View Screen</a></li>
+    <li><a href="kyou.html">Record Screen</a></li>
+    <li><a href="records.html#menu">What you can do with added records</a></li>
+    <li><a href="manage-account.html">Account Management</a></li>
+    <li><a href="application-config.html">Settings Screen</a></li>
     <li><a href="mcp.html">AI Integration</a></li>
   </ul>

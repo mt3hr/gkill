@@ -1,137 +1,106 @@
 <!-- title: Panel - Ayuda -->
   <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Panel</span></nav>
   <h1>Panel</h1>
-  <p>Una vista completa para ver todos los registros de vida de la fecha seleccionada de un vistazo. La mitad superior muestra la Vista de agregación y el mapa GPS de ese día, y la parte inferior muestra las tareas.</p>
+  <p>Es la pantalla para repasar un día en una sola pantalla. Mientras avanza la fecha de arriba de día en día, ve a la vez la agregación de ese día, el mapa de sus desplazamientos y las tareas del día.</p>
+  <p>Por ejemplo, puede abrir esta pantalla cada noche para revisar la agregación y las tareas de hoy, o retroceder de día en día para recorrer la semana. Se abre pulsando el título de arriba de la Vista del registro de vida u otra pantalla y eligiendo «Panel».</p>
 
-  <h2>Botones de barra</h2>
+  <h2>En estos casos</h2>
+
+  <h3>Quiero repasar un día</h3>
+  <ol>
+    <li>Abra esta pantalla. Al principio se muestra el día de hoy.</li>
+    <li>Con «‹» arriba pasa al día anterior y con «›», al siguiente. Si pulsa la fecha se abre un calendario, donde puede elegir un día lejano.</li>
+    <li>La agregación, el mapa y las tareas cambian a los de ese día.</li>
+  </ol>
+  <p>En pantallas anchas, la agregación queda a la izquierda, el mapa a la derecha y las tareas debajo. En pantallas estrechas como las de los smartphones, se colocan en vertical en el orden agregación → mapa → tareas, así que desplácese hacia abajo para verlas.</p>
+
+  <h3>Quiero completar las tareas del día</h3>
+  <p>En la lista «Tareas» de abajo aparecen al principio <strong>las tareas creadas ese día y las tareas cuya fecha límite es ese día, entre las que aún no están marcadas</strong>.</p>
+  <ul>
+    <li>Las tareas terminadas se marcan pulsando directamente su casilla en la lista.</li>
+    <li>Si hace clic derecho en una tarea (en el smartphone, una pulsación larga), se abre un menú con Editar, Agregar etiqueta, Agregar notificación, etc. (<a href="records.html#menu">Cómo añadir registros</a>).</li>
+  </ul>
+  <p>Para organizarlas por tableros, use la <a href="mi.html">pantalla de Tareas</a>.</p>
+
+  <h3>Quiero seguir los desplazamientos del día</h3>
+  <ol>
+    <li>Los registros de ubicación del día aparecen en el mapa como una línea.</li>
+    <li>Si mueve a izquierda o derecha el control deslizante de debajo del mapa, la marca se desplaza al lugar donde estaba a esa hora.</li>
+    <li>Si pulsa la fecha de encima del mapa y elige otro día, todo el Panel cambia a ese día (no solo cambia el mapa).</li>
+  </ol>
+
+  <h3>Quiero cambiar los elementos de la agregación</h3>
+  <p>La agregación que aparece aquí cuenta, con los registros del día, los elementos decididos en la <a href="dnote.html">Vista de agregación</a>. Qué se cuenta y cómo se ordena se cambia en la Vista de agregación. En esta pantalla no se pueden modificar los elementos.</p>
+  <p>Si quiere filtrar por etiqueta o palabra clave los registros que se usan en la agregación, pulse «Configuración» arriba, abra «Condiciones de búsqueda» y fíjelo en «Condición de búsqueda agregada» de «Panel».</p>
+
+  <h3>Quiero cambiar las condiciones de las tareas que se muestran</h3>
+  <ol>
+    <li>Pulse «Configuración» arriba y abra «Condiciones de búsqueda».</li>
+    <li>Pulse «Condición de búsqueda de tareas» de «Panel».</li>
+    <li>Fije la palabra clave, el estado de verificación, el orden y las etiquetas, pulse «Guardar» y después pulse «Aplicar» en la pantalla «Condiciones de búsqueda».</li>
+  </ol>
+
+  <h2>Elementos de la pantalla</h2>
   <table>
     <tr>
-      <th>Botón</th>
-      <th>Descripción</th>
+      <th>Nombre</th>
+      <th>Qué hace / cómo se usa</th>
     </tr>
     <tr>
-      <td>← (Día anterior)</td>
-      <td>Muestra los datos del día anterior.</td>
+      <td>Panel (título de arriba)</td>
+      <td>Al pulsarlo, se abre el menú para ir a otras pantallas.</td>
     </tr>
     <tr>
-      <td>Etiqueta de fecha (ej: 2025/6/15 Dom)</td>
-      <td>Haga clic para abrir el selector de calendario.</td>
+      <td>‹ · ›</td>
+      <td>Pasan al día anterior o al siguiente.</td>
     </tr>
     <tr>
-      <td>→ (Día siguiente)</td>
-      <td>Muestra los datos del día siguiente.</td>
+      <td>Fecha (por ejemplo: 2024/1/1(Lun))</td>
+      <td>El día que está viendo. Al pulsarla se abre un calendario donde puede elegir la fecha.</td>
     </tr>
     <tr>
-      <td>&#10068; Ayuda</td>
-      <td>Muestra la ayuda de la pantalla actual.</td>
+      <td>? (Ayuda)</td>
+      <td>Abre esta página.</td>
     </tr>
     <tr>
-      <td>⚙ Configuración</td>
-      <td>Abre la configuración de la aplicación.</td>
+      <td>Configuración</td>
+      <td>Abre la pantalla de configuración (<a href="application-config.html">Pantalla de configuración</a>).</td>
     </tr>
     <tr>
-      <td>Menú de navegación (clic en título)</td>
-      <td>Permite navegar a cada pantalla.</td>
-    </tr>
-  </table>
-
-  <h2>Áreas de visualización</h2>
-  <table>
-    <tr>
-      <th>Área</th>
-      <th>Descripción</th>
+      <td>Agregación</td>
+      <td>Los registros del día contados según los elementos decididos en la Vista de agregación.</td>
     </tr>
     <tr>
-      <td>Vista de agregación</td>
-      <td>Muestra la Vista de agregación del día seleccionado en la mitad izquierda. Puede limitar las condiciones de búsqueda en Configuración.</td>
-    </tr>
-    <tr>
-      <td>Mapa GPS</td>
-      <td>Muestra el registro GPS del día seleccionado como mapa en la mitad derecha. Haga clic en la fecha de la parte superior del mapa para elegir una fecha. El día elegido pasa a ser el día mostrado en el panel, de modo que la Vista de agregación y la lista de tareas también se desplazan a ese día (a diferencia del mapa de la pantalla Vista de registro de vida, no cambia solo el mapa).</td>
-    </tr>
-    <tr>
-      <td>Lista de tareas</td>
-      <td>Muestra las tareas relacionadas con el día seleccionado en la parte inferior, incluidas las tareas cuya fecha límite cae en ese día. Puede limitar las condiciones de búsqueda en Configuración.</td>
-    </tr>
-  </table>
-
-  <h2>Botón de acción flotante (+)</h2>
-  <p>Toque el botón "+" en la parte inferior derecha para abrir el menú de adición rápida de registros.</p>
-  <table>
-    <tr>
-      <th>Elemento de menú</th>
-      <th>Contenido</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Bloc de notas</td>
-      <td>Entrada de texto</td>
-      <td>Abre la pantalla para ingresar notas y varios registros usando la sintaxis del bloc de notas.</td>
-    </tr>
-    <tr>
-      <td>Bloc de notas de tiempo</td>
-      <td>Texto + marca de tiempo</td>
-      <td>Abre la pantalla para gestionar la entrada de notas y las marcas de tiempo simultáneamente.</td>
-    </tr>
-    <tr>
-      <td>Registros numéricos</td>
-      <td>Registrar un número</td>
-      <td>Registra datos numéricos arbitrarios.</td>
-    </tr>
-    <tr>
-      <td>Marcadores</td>
-      <td>Registrar una URL</td>
-      <td>Guarda una URL de página web como marcador.</td>
-    </tr>
-    <tr>
-      <td>Registro de tiempo</td>
-      <td>Iniciar seguimiento de tiempo</td>
-      <td>Inicia una nueva sesión de seguimiento de tiempo.</td>
+      <td>Mapa</td>
+      <td>Muestra en el mapa los registros de ubicación del día. Si elige una hora con el control deslizante de debajo, aparece una marca en el lugar de esa hora.</td>
     </tr>
     <tr>
       <td>Tareas</td>
-      <td>Agregar una tarea</td>
-      <td>Crea una nueva tarea.</td>
+      <td>La lista de tareas del día. Se completan con las casillas, y con el clic derecho (pulsación larga) se abre el menú de acciones. Debajo de la lista están el número de tareas y la flecha circular para volver a cargarla.</td>
     </tr>
     <tr>
-      <td>Gastos</td>
-      <td>Registrar un monto</td>
-      <td>Registra el monto y descripción del gasto.</td>
-    </tr>
-    <tr>
-      <td>Estado de ánimo</td>
-      <td>Registrar humor (0–10)</td>
-      <td>Registra tu estado de ánimo actual como un valor de 0 a 10.</td>
-    </tr>
-    <tr>
-      <td>Subir</td>
-      <td>Subir un archivo</td>
-      <td>Sube y registra archivos como imágenes o documentos.</td>
+      <td>+</td>
+      <td>Abre el menú para hacer registros (<a href="records.html#add">Cómo añadir registros</a>). El menú de esta pantalla no tiene «Guardar portapapeles», pero puede abrir esa misma pantalla con <kbd>Ctrl</kbd>+<kbd>V</kbd>.</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Consejo:</strong> Mantenga presionado el botón "+" para abrir el Bloc de notas directamente.
-  </div>
-
-  <div class="tip">
-    <strong>Atajo:</strong> Presione Enter para abrir el cuadro de diálogo del Bloc de notas.
-  </div>
-
-  <div class="tip">
-    <strong>Atajo:</strong> Presione Ctrl+V para guardar el contenido del portapapeles directamente como archivo. Útil para guardar rápidamente capturas de pantalla.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Puede configurar las condiciones de búsqueda para Vista de agregación y tareas desde la sección "Panel" del diálogo que abre el botón "Condiciones de búsqueda" en Configuración.
-  </div>
-
-  <h2>Documentos relacionados</h2>
+  <h2>Conviene saber</h2>
   <ul>
-    <li><a href="getting-started.html">Primeros pasos</a></li>
-    <li><a href="kftl.html">Bloc de notas</a></li>
-    <li><a href="mi.html">Tareas</a></li>
-    <li><a href="rykv.html">Vista de registro de vida</a></li>
-    <li><a href="application-config.html">Configuración</a></li>
-    <li><a href="saihate.html">Saihate</a></li>
+    <li>Con la pulsación larga de «+» o la tecla <kbd>Enter</kbd> se abre el Bloc de notas (<a href="records.html#shortcuts">Cómo añadir registros</a>).</li>
+    <li>Si vuelve a abrir esta pantalla, la fecha vuelve a ser la de hoy.</li>
+  </ul>
+
+  <h2>Si algo no funciona</h2>
+  <h3>No aparece el mapa</h3>
+  <p>Para mostrar el mapa, hay que haber escrito la «Clave API de Google Map» en la pantalla de configuración (<a href="application-config.html">Pantalla de configuración</a>). Si no hay registros de ubicación de ese día, no aparecen ni la línea ni la marca.</p>
+  <h3>No aparece una tarea que debería estar</h3>
+  <p>Con las condiciones iniciales no aparecen las tareas cuyo día de creación y fecha límite no son ese día (por ejemplo, las que solo tienen la fecha y hora de inicio ese día) ni las tareas marcadas. Búsquela en la <a href="mi.html">pantalla de Tareas</a> o cambie el «Estado de verificación» de «Condición de búsqueda de tareas».</p>
+
+  <h2>Páginas relacionadas</h2>
+  <ul>
+    <li><a href="dnote.html">Vista de agregación</a> — decidir los elementos de la agregación</li>
+    <li><a href="mi.html">Pantalla de Tareas</a></li>
+    <li><a href="records.html">Cómo añadir registros</a></li>
+    <li><a href="rykv.html">Pantalla Vista del registro de vida</a></li>
+    <li><a href="application-config.html">Pantalla de configuración</a></li>
   </ul>

@@ -1,266 +1,248 @@
 <!-- title: Erste Schritte - Hilfe -->
   <h1>Erste Schritte</h1>
-  <p>gkill ist eine Anwendung zum Aufzeichnen und Durchsehen Ihres täglichen Lebensprotokolls (Ihrer Lebensaufzeichnungen).</p>
+  <p>gkill ist eine App, mit der Sie Ereignisse des Alltags, Ihre Stimmung, Ihr Geld und Ihre Aufgaben festhalten und später wieder ansehen. Die Einträge werden auf dem PC (oder Smartphone) gespeichert, auf dem gkill läuft.</p>
+  <p>Diese Seite fasst zusammen, wie Sie von der Installation von gkill bis zum ersten Eintrag kommen, und enthält eine Liste der Hilfeseiten. Auch das „?“ auf dem Bildschirm „gkill Kontoregistrierung“, der beim ersten Öffnen erscheint, öffnet diese Seite.</p>
 
   <h2>Was Sie mit gkill tun können</h2>
-  <table>
-    <tr>
-      <th>Aufzeichnungstyp</th>
-      <th>Beschreibung</th>
-    </tr>
-    <tr>
-      <td>Notiz</td>
-      <td>Zeichnet Textnotizen auf</td>
-    </tr>
-    <tr>
-      <td>Zeitstempel</td>
-      <td>Zeichnet Start- und Endzeiten auf</td>
-    </tr>
-    <tr>
-      <td>Aufgabe</td>
-      <td>Verwaltet Aufgaben auf einem Kanban-Board</td>
-    </tr>
-    <tr>
-      <td>Stimmung</td>
-      <td>Zeichnet die Stimmung als Wert von 0 bis 10 auf</td>
-    </tr>
-    <tr>
-      <td>Ausgabe</td>
-      <td>Zeichnet Ausgabenbeträge und Details auf</td>
-    </tr>
-    <tr>
-      <td>Lesezeichen</td>
-      <td>Speichert URLs von Webseiten</td>
-    </tr>
-    <tr>
-      <td>Numerische Aufzeichnung</td>
-      <td>Zeichnet beliebige numerische Daten auf</td>
-    </tr>
-    <tr>
-      <td>Datei</td>
-      <td>Lädt Bilder oder Dokumente hoch und zeichnet sie auf</td>
-    </tr>
-    <tr>
-      <td>Repost</td>
-      <td>Zeigt einen früheren Eintrag erneut zur aktuellen Uhrzeit in der Liste an</td>
-    </tr>
-    <tr>
-      <td>Repost-Aufgabe</td>
-      <td>Versieht einen vorhandenen Eintrag mit Fälligkeit und Erledigt-Haken und behandelt ihn als Aufgabe</td>
-    </tr>
-    <tr>
-      <td>Benachrichtigung</td>
-      <td>Fügt einem Eintrag eine Erinnerung zum gewählten Datum und Uhrzeit hinzu</td>
-    </tr>
-    <tr>
-      <td>GPS-Protokoll</td>
-      <td>Importiert GPX-Dateien und zeigt die Route auf einer Karte</td>
-    </tr>
-    <tr>
-      <td>Git-Commit-Protokoll</td>
-      <td>Liest die Commit-Historie des angegebenen Git-Repositorys und zeigt sie an</td>
-    </tr>
-    <tr>
-      <td>Plugin-Einträge</td>
-      <td>Importiert und zeigt Einträge aus anderen Diensten als gkill</td>
-    </tr>
-  </table>
+  <ul>
+    <li>Sie können Einfälle als Notiz festhalten, die Stimmung des Moments mit Sternen und ausgegebenes Geld als Betrag.</li>
+    <li>Sie können Erledigungen als Aufgaben anlegen und abhaken, wenn sie erledigt sind.</li>
+    <li>Sie können festhalten, wann Sie eine Arbeit oder den Schlaf begonnen und beendet haben (Zeiteintrag).</li>
+    <li>Sie können auch Dateien wie Fotos und die Adressen von Seiten speichern, die Sie später wieder ansehen möchten.</li>
+    <li>Sie können Ihre Einträge vom neuesten an durchsehen, mit Stichwörtern und Tags suchen und sie zusammenfassen, um zurückzublicken.</li>
+    <li>Sie können auch Einträge aus anderen Diensten übernehmen (<a href="plugin.html">Plugins</a>) oder eine KI nach Einträgen suchen lassen (<a href="mcp.html">KI-Integration</a>).</li>
+  </ul>
+  <p>Wie Sie die einzelnen Arten von Einträgen anlegen, steht unter <a href="records.html">Einträge anlegen</a>.</p>
 
-  <h2>Ersteinrichtung</h2>
-  <h3>Mit dem Windows-Installationsprogramm beginnen</h3>
+  <h2>Der erste Start</h2>
+
+  <h3>1. gkill installieren</h3>
+  <ul>
+    <li><strong>Windows</strong>: Führen Sie <code>gkill_setup_…exe</code> aus (Administratorrechte sind nicht nötig). Wenn Sie „Schnellinstallation“ wählen, wird ein Konto mit Ihrem Windows-Benutzernamen angelegt, und Sie können sich von diesem PC ohne Passwort anmelden (dann ist der nächste Schritt „2.“ nicht nötig). Wenn Sie Kontoname, Passwort und Plugins selbst festlegen möchten, wählen Sie „Benutzerdefiniert“. Am Ende öffnet sich gkill im Browser. Danach startet gkill automatisch, sobald Sie sich bei Windows anmelden, und Sie können es über „gkill“ im Startmenü öffnen.</li>
+    <li><strong>Android</strong>: Installieren Sie die APK und starten Sie die App. Erlauben Sie beim ersten Start „Zugriff auf alle Dateien“ (die Einträge werden in <code>/sdcard/gkill</code> gespeichert).</li>
+    <li><strong>Sonstige</strong>: Starten Sie <code>gkill.exe</code> (öffnet sich in einem eigenen Fenster) oder <code>gkill_server</code>. Bei <code>gkill_server</code> öffnen Sie im Browser <code>http://localhost:9999</code>.</li>
+  </ul>
+  <div class="tip">
+    <strong>Wenn Sie KI-Apps verwenden:</strong> Sind auf diesem PC KI-Apps (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity) installiert, können Sie auf der Seite „KI-Verbindung (MCP)“ des Installationsprogramms einrichten, dass die KI Ihre gkill-Einträge durchsuchen und lesen kann. Einzelheiten finden Sie unter <a href="mcp.html">KI-Integration</a>.
+  </div>
+
+  <h3>2. Das erste Konto anlegen</h3>
+  <p>Beim ersten Öffnen erscheint der Bildschirm „gkill Kontoregistrierung“ (er erscheint nur dann automatisch, wenn Sie gkill im Browser auf demselben PC öffnen, auf dem gkill läuft).</p>
   <ol>
-    <li>Führen Sie <code>gkill_setup_…exe</code> aus (Administratorrechte sind nicht nötig).</li>
-    <li>Wählen Sie „Schnellinstallation“, um ein Konto mit Ihrem Windows-Benutzernamen anzulegen und sich von diesem PC ohne Passwort anzumelden. Wählen Sie „Benutzerdefiniert“, um Kontoname, Passwort und Plugins selbst festzulegen.</li>
-    <li>Wenn auf diesem PC KI-Apps installiert sind (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity), können Sie auf der Seite „KI-Verbindung (MCP)“ der KI erlauben, Ihre gkill-Einträge zu durchsuchen und zu lesen. Details unter <a href="mcp.html">KI-Integration</a>.</li>
-    <li>Danach öffnet sich gkill im Browser. Ab dann startet es automatisch, wenn Sie sich bei Windows anmelden, und Sie können es über „gkill“ im Startmenü öffnen.</li>
+    <li>Geben Sie bei „Benutzer-ID“ den Namen Ihres Kontos ein. Sie verwenden ihn bei der Anmeldung.</li>
+    <li>Geben Sie bei „Passwort“ und „Passwort (Bestätigung)“ dasselbe Passwort ein.</li>
+    <li>Geben Sie bei „Admin-Passwort“ und „Admin-Passwort (Bestätigung)“ das Passwort für das Administratorkonto <code>admin</code> ein. Sie brauchen es später, um die <a href="server-config.html">Servereinstellungen</a> (z. B. die Nutzung von anderen Geräten) oder die <a href="manage-account.html">Kontoverwaltung</a> zu öffnen.</li>
+    <li>Drücken Sie „Registrieren“. Nach der Meldung „Registrierung abgeschlossen“ wechselt die Anzeige zum Anmeldebildschirm. Melden Sie sich mit der angelegten Benutzer-ID und dem Passwort an.</li>
   </ol>
   <div class="tip">
-    <strong>Tipp:</strong> Führen Sie das Installationsprogramm erneut aus, um zu reparieren, zu aktualisieren, Plugins hinzuzufügen oder zu entfernen, die KI-Verbindung zu ändern oder zu deinstallieren. Beim Deinstallieren werden Sie gefragt, ob Ihre Aufzeichnungen (der Ordner <code>gkill</code> in Ihrem Benutzerordner) gelöscht werden sollen. Standardmäßig bleiben sie erhalten.
+    <strong>Kein Passwort auf diesem PC:</strong> Dieses Feld erscheint nur, wenn Sie gkill im Browser auf dem PC öffnen, auf dem gkill läuft (Adresse <code>localhost</code> oder <code>127.0.0.1</code>). Wenn Sie es ankreuzen, können Sie sich von diesem PC ohne Passwort anmelden, und Sie können mit leeren Passwortfeldern registrieren. Nach der Registrierung meldet Sie der Anmeldebildschirm automatisch an. Da jeder, der denselben PC benutzt, hineinkommt, verwenden Sie es nicht auf einem PC, den Sie mit anderen teilen.
   </div>
-  <h3>So starten Sie</h3>
-  <table>
-    <tr><th>Umgebung</th><th>Startmethode</th></tr>
-    <tr><td>Windows</td><td><code>gkill.exe</code> oder <code>gkill_server.exe</code> ausführen</td></tr>
-    <tr><td>Browser / PWA</td><td><code>gkill_server</code> starten und <code>http://localhost:9999</code> im Browser aufrufen</td></tr>
-    <tr><td>Android</td><td>APK installieren und App starten. Beim ersten Start ist die Berechtigung „Zugriff auf alle Dateien" erforderlich (Daten werden in <code>/sdcard/gkill</code> gespeichert)</td></tr>
-  </table>
-  <h3>Als App installieren (PC)</h3>
-  <p>In Microsoft Edge oder Google Chrome auf einem PC können Sie gkill als App installieren. Es öffnet sich in einem eigenen Fenster statt in einem Tab und lässt sich über das Startmenü oder die Taskleiste starten.</p>
+  <div class="tip">
+    <strong>Das Admin-Passwort notieren:</strong> Wenn Sie es leer lassen, bekommt <code>admin</code> ein Passwort, das niemand kennt, und Sie können die Servereinstellungen und die Kontoverwaltung so nicht öffnen. Das gilt auch, wenn Sie mit „Schnellinstallation“ des Installationsprogramms installiert haben. Wenn Sie es später brauchen, können Sie es mit den Schritten unter „Passwort des Administrators (admin) vergessen“ in der <a href="manage-account.html">Kontoverwaltung</a> neu festlegen.
+  </div>
+
+  <h3>3. Einen Eintrag ausprobieren</h3>
+  <p>Nach der Anmeldung öffnet sich die „Eintragsansicht“. Auf diesem Bildschirm legen Sie Ihre täglichen Einträge an und sehen sie vom neuesten an wieder durch.</p>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-add-menu.png" alt="Das Menü nach dem Drücken der Schaltfläche ＋. Es zeigt Notizblock, Zeiteintrag-Notizblock, Numerische Datensätze, Lesezeichen, Zeiterfassung, Aufgaben, Ausgaben, Stimmung, Hochladen und Zwischenablage speichern">
+    <figcaption>Das Menü nach dem Drücken von „＋“.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Drücken Sie „＋“ unten rechts.</li>
+    <li>Wählen Sie im Menü „Notizblock“ und schreiben Sie eine Zeile mit einem Einfall (z. B. <code>Heute gab es Curry zu Mittag</code>).</li>
+    <li>Drücken Sie „Speichern“; der Eintrag erscheint in der Liste.</li>
+  </ol>
+  <p>Andere Arten wie Stimmung, Ausgaben und Aufgaben legen Sie über dasselbe „＋“ an (<a href="records.html#add">Einträge anlegen</a>). Wie der Bildschirm funktioniert, steht auf der Seite <a href="simple-record-view.html">Eintragsansicht</a>.</p>
+  </div>
+  </div>
+
+  <h3>4. Die Bedienung mit dem Tutorial lernen</h3>
+  <p>Bei der ersten Anmeldung öffnet sich das Tutorial über der Eintragsansicht. Auch wenn es offen ist, können Sie den Bildschirm dahinter bedienen; probieren Sie also beim Lesen alles aus. Damit es nicht mehr automatisch erscheint, kreuzen Sie „Beim naechsten Start nicht mehr anzeigen“ an und schließen es dann. Nach dem Schließen können Sie es über „Erste Schritte“ oben in der Hilfe, die Sie mit „?“ auf dem Bildschirm öffnen, erneut lesen.</p>
+  <ul>
+    <li><a href="tutorial.html">Tutorial</a> — Einträge anlegen, durchsehen und bearbeiten</li>
+    <li><a href="tutorial-advanced.html">Tutorial (Fortgeschritten)</a> — Schreibweise des Notizblocks, Vorlagen, Zeiteinträge, Aufgaben, Auswertungen, Anbindungen, Teilen, Sicherung</li>
+  </ul>
+
+  <h2>So geht's</h2>
+
+  <h3>Auch vom Smartphone oder einem anderen PC aus nutzen</h3>
+  <p>Anfangs lässt sich gkill nur auf dem PC öffnen, auf dem es läuft. Melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und stellen Sie unter Einstellungen → Servereinstellungen ein, dass es auch von anderen Geräten aus geöffnet werden kann. Die Schritte stehen unter „gkill von anderen Geräten aus nutzen“ in den <a href="server-config.html">Servereinstellungen</a>.</p>
+
+  <h3>Auch andere Personen, z. B. Familienmitglieder, sollen es nutzen</h3>
+  <p>Der Administrator legt ein Konto an und gibt der Person einen Link, mit dem sie ihr Passwort festlegt. Die Schritte stehen unter „Ein Konto für eine andere Person anlegen“ in der <a href="manage-account.html">Kontoverwaltung</a>.</p>
+
+  <h3>Passwort vergessen</h3>
+  <p>Bitten Sie den Administrator um einen Link, mit dem Sie das Passwort neu festlegen. Die Schritte für den Fall, dass das Passwort des Administrators (<code>admin</code>) vergessen wurde, stehen ebenfalls in der <a href="manage-account.html">Kontoverwaltung</a>.</p>
+
+  <h3>Auf dem PC wie eine App öffnen</h3>
+  <p>In Microsoft Edge und Google Chrome auf dem PC können Sie gkill als App installieren. Es öffnet sich dann in einem eigenen Fenster statt in einem Tab und lässt sich aus dem Startmenü oder der Taskleiste starten.</p>
   <ol>
     <li>Öffnen Sie gkill im Browser.</li>
-    <li>Klicken Sie rechts in der Adressleiste auf das Symbol „App installieren“ (falls Sie es nicht finden, im Browsermenü „Apps“ → „Diese Website als App installieren“).</li>
-    <li>Klicken Sie auf „Installieren“. gkill öffnet sich in einem eigenen Fenster. Mit einem Konto, das sich von diesem PC ohne Passwort anmeldet, sind Sie sofort angemeldet.</li>
+    <li>Drücken Sie das Symbol „App installieren“ rechts in der Adressleiste (falls es nicht zu sehen ist: im Browsermenü „Apps“ → „Diese Website als App installieren“).</li>
+    <li>Drücken Sie „Installieren“; gkill öffnet sich in einem eigenen Fenster. Bei einem Konto, das von diesem PC ohne Passwort hineinkommt, werden Sie direkt angemeldet.</li>
   </ol>
   <div class="tip">
-    <strong>Tipp:</strong> Auch als App installiertes gkill braucht ein laufendes gkill_server (mit dem Installationsprogramm installiert, startet es automatisch bei der Windows-Anmeldung). Die Beispieldaten öffnen sich unter <code>http://127.0.0.1:8888</code>; sie lassen sich daher als eigene App neben Ihrem installierten gkill (<code>http://localhost:9999</code>) installieren, und beim Wechseln müssen Sie sich nicht erneut anmelden.
+    <strong>Tipp:</strong> Auch das als App installierte gkill lässt sich nur öffnen, wenn gkill_server läuft (wenn Sie mit dem Installationsprogramm installiert haben, startet er automatisch, sobald Sie sich bei Windows anmelden). Die Beispieldaten öffnen sich unter <code>http://127.0.0.1:8888</code>. Sie lassen sich daher als eigene App neben dem installierten gkill (<code>http://localhost:9999</code>) installieren, und beim Wechseln zwischen beiden müssen Sie sich nicht erneut anmelden.
   </div>
 
-  <h3>Erste Kontoregistrierung</h3>
-  <ol>
-    <li>Beim ersten Start von gkill wird der Kontoregistrierungsbildschirm automatisch angezeigt.</li>
-    <li>Geben Sie eine Benutzer-ID ein (dies wird Ihr Kontoname).</li>
-    <li>Geben Sie ein Passwort ein und geben Sie es zur Bestätigung erneut ein.</li>
-    <li>Geben Sie ein Admin-Passwort ein und bestätigen Sie es (dies setzt das Passwort des automatisch erstellten <code>admin</code>-Kontos, das für die Serververwaltung verwendet wird).</li>
-    <li>Drücken Sie die Schaltfläche "Registrieren", um das Konto zu erstellen.</li>
-    <li>Sie werden zum Anmeldebildschirm weitergeleitet. Melden Sie sich mit dem gerade erstellten Konto an.</li>
-  </ol>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Das <code>admin</code>-Konto wird beim ersten Serverstart automatisch erstellt. Dieser Bildschirm setzt das <code>admin</code>-Passwort und erstellt gleichzeitig Ihr normales Benutzerkonto.
-  </div>
-
-  <p>Nach der Anmeldung wird der Standardbildschirm angezeigt (standardmäßig die Lebensprotokoll-Ansicht). Konfigurieren Sie im Einstellungsbildschirm grundlegende Einstellungen wie Sprache und dunkles Design.</p>
-
-  <h2>Auf eine neue Version aktualisieren</h2>
-  <p>Eine neue Version von gkill bringt Ihre Aufzeichnungen zuerst in die Form, die diese Version verwendet (Migration), und startet dann. Vor der Migration werden die Einstellungsdaten nach <code>gkill/backups</code> in Ihrem Benutzerordner kopiert. Migrierte Daten lassen sich mit einer älteren Version von gkill nicht mehr öffnen.</p>
+  <h3>Auf eine neue Version aktualisieren</h3>
+  <p>Eine neue Version von gkill passt zuerst die Form der Eintragsdaten an diese Version an (Migration) und läuft erst dann. Vor der Migration werden die Einstellungsdaten nach <code>gkill/backups</code> im Home-Ordner kopiert. Migrierte Daten lassen sich mit einer älteren Version von gkill nicht mehr öffnen.</p>
   <table>
-    <tr><th>Ihre Nutzung</th><th>So aktualisieren Sie</th></tr>
-    <tr><td>Windows-Installationsprogramm</td><td>Führen Sie das neue <code>gkill_setup_…exe</code> aus und wählen Sie „Auf Version … aktualisieren“. Die Migration erfolgt automatisch</td></tr>
-    <tr><td><code>gkill.exe</code> unter Windows</td><td>Ersetzen Sie sie durch die neue <code>gkill.exe</code> und starten Sie sie. Beim Start wird automatisch migriert</td></tr>
-    <tr><td>Android</td><td>Installieren Sie die neue APK und starten Sie die App. Beim Start wird automatisch migriert</td></tr>
+    <tr><th>Nutzungsart</th><th>So aktualisieren Sie</th></tr>
+    <tr><td>Windows-Installationsprogramm</td><td>Führen Sie das neue <code>gkill_setup_…exe</code> aus und wählen Sie „Auf Version … aktualisieren“. Die Migration erfolgt ebenfalls automatisch</td></tr>
+    <tr><td><code>gkill.exe</code> unter Windows</td><td>Ersetzen Sie es durch das neue <code>gkill.exe</code> und starten Sie es. Beim Start wird automatisch migriert</td></tr>
+    <tr><td>Android</td><td>Installieren Sie die neue APK und starten Sie sie. Beim Start wird automatisch migriert</td></tr>
     <tr><td><code>gkill_server</code></td><td>Halten Sie den Server an, führen Sie mit der neuen Version <code>gkill_server migrate</code> aus und starten Sie ihn danach</td></tr>
   </table>
   <div class="tip">
-    <strong>Tipp:</strong> <code>gkill_server migrate --dry_run</code> zeigt nur an, was die Migration tun würde, ohne etwas zu ändern. Wenn gkill nach einer Aktualisierung nicht startet, lesen Sie „Wenn gkill nach einer Aktualisierung nicht startet“ unter <a href="troubleshooting.html">Wenn ein Fehler erscheint</a>.
+    <strong>Tipp:</strong> Mit <code>gkill_server migrate --dry_run</code> wird nur angezeigt, was migriert würde, ohne etwas zu ändern. Wenn Sie das Installationsprogramm erneut ausführen, können Sie außer dem Aktualisieren auch Reparieren, Plugins hinzufügen und entfernen, die KI-Verbindung ändern und Deinstallieren wählen. Beim Deinstallieren werden Sie gefragt, ob die Eintragsdaten (<code>gkill</code> im Home-Ordner) gelöscht werden sollen. Voreingestellt ist, sie zu behalten („Nein“). Wenn gkill nach dem Aktualisieren nicht startet, lesen Sie „Wenn gkill nach einer Aktualisierung nicht startet“ unter <a href="troubleshooting.html">Wenn ein Fehler erscheint</a>.
   </div>
 
-  <h2>Bildschirmliste</h2>
+  <h2>Aufbau des Bildschirms (Kontoregistrierung)</h2>
   <table>
     <tr>
-      <th>Bildschirm</th>
+      <th>Feld / Schaltfläche</th>
       <th>Beschreibung</th>
-      <th>Detaillierte Hilfe</th>
     </tr>
     <tr>
-      <td>Tutorial</td>
-      <td>Von Grundlagen bis zu fortgeschrittenen Techniken</td>
-      <td><a href="tutorial.html">Tutorial (Grundlagen + Fortgeschritten)</a></td>
+      <td>Benutzer-ID</td>
+      <td>Der Name Ihres Kontos. Sie geben ihn bei der Anmeldung ein.</td>
     </tr>
     <tr>
-      <td>Anmeldung</td>
-      <td>Authentifizierungsbildschirm</td>
-      <td><a href="login.html">Hilfe zur Anmeldung</a></td>
+      <td>Passwort / Passwort (Bestätigung)</td>
+      <td>Das Passwort Ihres Kontos. Geben Sie es zweimal gleich ein.</td>
     </tr>
     <tr>
-      <td>Saihate</td>
-      <td>Kompakte Ansicht zum schnellen Hinzufügen von Einträgen. Praktisch für schnelle Notizen oder Zeitstempel</td>
-      <td><a href="saihate.html">Hilfe zu Saihate</a></td>
+      <td>Admin-Passwort / Admin-Passwort (Bestätigung)</td>
+      <td>Das Passwort des Administratorkontos <code>admin</code>. Sie brauchen es, um die Servereinstellungen und die Kontoverwaltung zu öffnen.</td>
     </tr>
     <tr>
-      <td>Dashboard</td>
-      <td>Aggregationsansicht, GPS-Karte und Aufgaben für das ausgewählte Datum auf einem Bildschirm anzeigen</td>
-      <td><a href="dashboard.html">Dashboard-Hilfe</a></td>
+      <td>Kein Passwort auf diesem PC</td>
+      <td>Erlaubt die Anmeldung ohne Passwort aus dem Browser dieses PCs. Erscheint nur, wenn Sie gkill auf dem PC öffnen, auf dem es läuft.</td>
     </tr>
     <tr>
-      <td>Port</td>
-      <td>Öffnet mehrere Bildschirme nebeneinander als kleine Fenster</td>
-      <td><a href="rudbeckia.html">Port-Hilfe</a></td>
+      <td>Registrieren</td>
+      <td>Legt das Konto an. Danach wechselt die Anzeige zum Anmeldebildschirm.</td>
     </tr>
     <tr>
-      <td>Notizblock</td>
-      <td>Eintr&auml;ge per Texteingabe gesammelt hinzuf&uuml;gen</td>
-      <td><a href="kftl.html">Hilfe zum Notizblock</a></td>
-    </tr>
-    <tr>
-      <td>Zeiteintrag-Notizblock</td>
-      <td>Bildschirm, in dem Sie Notizen eingeben und gleichzeitig laufende Zeiteinträge verwalten</td>
-      <td><a href="mkfl.html">Hilfe zum Zeiteintrag-Notizblock</a></td>
-    </tr>
-    <tr>
-      <td>Aufgaben</td>
-      <td>Aufgabenverwaltung mit Kanban-Board</td>
-      <td><a href="mi.html">Hilfe zu Aufgaben</a></td>
-    </tr>
-    <tr>
-      <td>Lebenslog-Ansicht</td>
-      <td>Auflisten, Suchen und Durchsuchen von Aufzeichnungen</td>
-      <td><a href="rykv.html">Hilfe zur Lebenslog-Ansicht</a></td>
-    </tr>
-    <tr>
-      <td>Laufend</td>
-      <td>Laufende Zeiterfassungssitzungen verwalten</td>
-      <td><a href="playing.html">Hilfe zu Laufend</a></td>
-    </tr>
-    <tr>
-      <td>Datens&auml;tze</td>
-      <td>Detailansicht einzelner Aufzeichnungen</td>
-      <td><a href="kyou.html">Hilfe zu Datens&auml;tze</a></td>
-    </tr>
-    <tr>
-      <td>Einstellungen</td>
-      <td>Anwendungseinstellungen</td>
-      <td><a href="application-config.html">Hilfe zu Einstellungen</a></td>
-    </tr>
-    <tr>
-      <td>Notizblock-Syntaxreferenz</td>
-      <td>Symbol- und Formatreferenz der Notizblock-Syntax</td>
-      <td><a href="kftl-syntax.html">Hilfe zur Notizblock-Syntaxreferenz</a></td>
-    </tr>
-    <tr>
-      <td>Vorlagenstruktur</td>
-      <td>Vorlagenstrukturdefinitionen des Notizblocks</td>
-      <td><a href="kftl-template-struct.html">Hilfe zur Vorlagenstruktur</a></td>
-    </tr>
-    <tr>
-      <td colspan="3" style="font-size: 0.9em; color: #666;">
-        ※ <a href="dnote.html">Aggregationsansicht</a> und <a href="ryuu.html">Verwandte Infos</a> sind Funktionen innerhalb der Lebenslog-Ansicht. Sie können über die Symbolleiste umgeschaltet werden.
-      </td>
-    </tr>
-    <tr>
-      <td>Kontoverwaltung</td>
-      <td>Benutzerkonten verwalten (Nur Admin)</td>
-      <td><a href="manage-account.html">Hilfe zur Kontoverwaltung</a></td>
-    </tr>
-    <tr>
-      <td>Server-Konfiguration</td>
-      <td>Server-Verbindung und TLS-Einstellungen (Nur Admin)</td>
-      <td><a href="server-config.html">Hilfe zur Server-Konfiguration</a></td>
-    </tr>
-    <tr>
-      <td>KI-Integration</td>
-      <td>KI-Assistenten wie Claude mit gkill verbinden</td>
-      <td><a href="mcp.html">KI-Integration Hilfe</a></td>
-    </tr>
-    <tr>
-      <td>Plugins</td>
-      <td>Importiert Einträge aus anderen Diensten als gkill und zeigt sie in der Liste</td>
-      <td><a href="plugin.html">Plugin-Hilfe</a></td>
-    </tr>
-    <tr>
-      <td>Freigabeseite</td>
-      <td>Der schreibgesch&uuml;tzte Bildschirm, den Empf&auml;nger eines Freigabelinks sehen</td>
-      <td><a href="shared-page.html">Hilfe zur Freigabeseite</a></td>
-    </tr>
-    <tr>
-      <td>Uhr (Wear OS)</td>
-      <td>Smartphone einrichten und Aufzeichnen / Laufend / Stimmung von der Uhr aus nutzen</td>
-      <td><a href="wear.html">Hilfe zur Uhr</a></td>
-    </tr>
-    <tr>
-      <td>Wenn ein Fehler erscheint</td>
-      <td>Wie die oben rechts angezeigte Fehlermeldung zu lesen ist und was je nach Ursache zu tun ist</td>
-      <td><a href="troubleshooting.html">Hilfe zu Fehlern</a></td>
+      <td>gkill Version (oben rechts)</td>
+      <td>Die Version des laufenden gkill.</td>
     </tr>
   </table>
 
-  <h2>Ihre erste Aufzeichnung in 60 Sekunden</h2>
-  <ol>
-    <li>Melden Sie sich an.</li>
-    <li>Der Bildschirm Lebenslog-Ansicht wird angezeigt (standardmäßig öffnet sich direkt nach der Anmeldung die Lebenslog-Ansicht).</li>
-    <li>Tippen Sie auf die "+"-Schaltfl&auml;che unten rechts auf dem Bildschirm.</li>
-    <li>Wählen Sie "Notizblock".</li>
-    <li>Geben Sie im Textbereich ein, was Sie aufzeichnen möchten (z. B.: <code>Heute gab es Curry zum Mittagessen</code>).</li>
-    <li>Drücken Sie die Schaltfläche "Speichern" und die Aufzeichnung erscheint sofort im Zeitstrahl der Lebenslog-Ansicht.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tipp:</strong> Aufzeichnungen fügen Sie grundsätzlich über die <strong>„+“-Schaltfläche im Bildschirm Lebenslog-Ansicht</strong> hinzu. Was Sie aufgezeichnet haben, sehen Sie direkt in der Lebenslog-Ansicht. Weitere Details finden Sie im <a href="tutorial.html">Tutorial</a>.
-  </div>
-  <div class="tip">
-    <strong>Tipp:</strong> Durch Tippen auf die "+"-Schaltfläche öffnet sich ein Menü; langes Drücken öffnet direkt den Notizblock.
-  </div>
-  <div class="tip">
-    <strong>Tipp:</strong> Der Saihate-Bildschirm ist auch für Aufzeichnungen vom Sperrbildschirm oder für schnelle Aufzeichnungen verfügbar. Weitere Details finden Sie in der <a href="saihate.html">Saihate-Hilfe</a>.
-  </div>
+  <h2>Liste der Hilfeseiten</h2>
+  <table>
+    <tr>
+      <th>Seite</th>
+      <th>Lesen Sie sie, wenn …</th>
+    </tr>
+    <tr>
+      <td><a href="tutorial.html">Tutorial</a></td>
+      <td>Sie im ersten Bildschirm (Eintragsansicht) ausprobieren möchten, wie man Einträge anlegt, durchsieht und bearbeitet</td>
+    </tr>
+    <tr>
+      <td><a href="tutorial-advanced.html">Tutorial (Fortgeschritten)</a></td>
+      <td>Schreibweise des Notizblocks, Vorlagen, Zeiteinträge, Aufgaben, Auswertungen, Anbindungen, Teilen, Sicherung</td>
+    </tr>
+    <tr>
+      <td><a href="simple-record-view.html">Eintragsansicht</a></td>
+      <td>Der Bildschirm, den ein neues Konto zuerst öffnet. Hier legen Sie Einträge an und sehen sie vom neuesten an durch</td>
+    </tr>
+    <tr>
+      <td><a href="records.html">Einträge anlegen</a></td>
+      <td>Die Punkte im Menü „＋“, wie Sie jede Art von Eintrag eingeben, und was Sie mit angelegten Einträgen tun können (Rechtsklick / langes Drücken)</td>
+    </tr>
+    <tr>
+      <td><a href="login.html">Anmeldebildschirm</a></td>
+      <td>Anmelden und der Bildschirm zum Festlegen des Passworts</td>
+    </tr>
+    <tr>
+      <td><a href="rykv.html">Lebenslog-Ansicht</a></td>
+      <td>Ein Bildschirm, der Einträge in Spalten nach Bedingungen anordnet, zum Durchsehen und Suchen (der erste Bildschirm der Detailansicht)</td>
+    </tr>
+    <tr>
+      <td><a href="kyou.html">Eintragsbildschirm</a></td>
+      <td>Ein Bildschirm, der den Inhalt eines einzelnen Eintrags ausführlich zeigt</td>
+    </tr>
+    <tr>
+      <td><a href="kftl.html">Notizblock</a></td>
+      <td>Ein Bildschirm, in dem Sie mit einer festen Schreibweise mehrere Einträge auf einmal anlegen</td>
+    </tr>
+    <tr>
+      <td><a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a></td>
+      <td>Die Liste der Zeichen und Schreibweisen im Notizblock</td>
+    </tr>
+    <tr>
+      <td><a href="kftl-template-struct.html">Vorlagenstruktur</a></td>
+      <td>Ein Bildschirm, in dem Sie feste Texte (Vorlagen) für den Notizblock anlegen und ordnen</td>
+    </tr>
+    <tr>
+      <td><a href="mkfl.html">Zeiteintrag-Notizblock</a></td>
+      <td>Ein Bildschirm mit dem Notizblock und der Liste der gerade laufenden Zeiteinträge nebeneinander</td>
+    </tr>
+    <tr>
+      <td><a href="playing.html">Laufend</a></td>
+      <td>Ein Bildschirm, in dem Sie die gerade laufenden Zeiteinträge sehen und beenden, wenn Sie fertig sind</td>
+    </tr>
+    <tr>
+      <td><a href="mi.html">Aufgaben</a></td>
+      <td>Ein Bildschirm, in dem Sie Erledigungen auf Boards verteilt anordnen und abhaken, wenn sie erledigt sind</td>
+    </tr>
+    <tr>
+      <td><a href="dnote.html">Aggregationsansicht</a></td>
+      <td>Einträge nach Bedingungen zählen oder summieren, um zurückzublicken (wird in der Lebenslog-Ansicht geöffnet)</td>
+    </tr>
+    <tr>
+      <td><a href="ryuu.html">Verwandte Informationen</a></td>
+      <td>Legt die Bedingungen fest, nach denen andere Einträge angezeigt werden, die mit dem gewählten Eintrag zusammenhängen (wird in der Lebenslog-Ansicht geöffnet)</td>
+    </tr>
+    <tr>
+      <td><a href="dashboard.html">Dashboard</a></td>
+      <td>Ein Bildschirm, der Auswertung, Karte und Aufgaben des gewählten Tages auf einen Blick zeigt</td>
+    </tr>
+    <tr>
+      <td><a href="saihate.html">Saihate</a></td>
+      <td>Ein Bildschirm, der ganz auf das Anlegen von Einträgen beschränkt ist</td>
+    </tr>
+    <tr>
+      <td><a href="rudbeckia.html">Port</a></td>
+      <td>Ein Bildschirm, in dem Sie mehrere Bildschirme als kleine Fenster nebeneinander verwenden</td>
+    </tr>
+    <tr>
+      <td><a href="application-config.html">Einstellungen</a></td>
+      <td>Einstellungen für die Anzeige und für jeden Bildschirm</td>
+    </tr>
+    <tr>
+      <td><a href="manage-account.html">Kontoverwaltung</a></td>
+      <td>Konten hinzufügen, Passwörter neu festlegen, Speicherorte der Einträge festlegen (nur Administrator)</td>
+    </tr>
+    <tr>
+      <td><a href="server-config.html">Servereinstellungen</a></td>
+      <td>Legt fest, wie sich der Server verhält, z. B. Nutzung von anderen Geräten oder TLS (nur Administrator)</td>
+    </tr>
+    <tr>
+      <td><a href="mcp.html">KI-Integration</a></td>
+      <td>gkill mit KI-Assistenten wie Claude verbinden</td>
+    </tr>
+    <tr>
+      <td><a href="plugin.html">Plugins</a></td>
+      <td>Einträge aus anderen Diensten als gkill übernehmen und in der Liste anzeigen</td>
+    </tr>
+    <tr>
+      <td><a href="shared-page.html">Freigegebene Seite</a></td>
+      <td>Ein Bildschirm nur zum Ansehen, den sieht, wer einen Freigabelink erhalten hat</td>
+    </tr>
+    <tr>
+      <td><a href="wear.html">Uhr (Wear OS)</a></td>
+      <td>Einstellungen auf dem Smartphone und Bedienung, um auf der Uhr „Aufzeichnen“, „Laufend“ und „Stimmung“ zu nutzen</td>
+    </tr>
+    <tr>
+      <td><a href="troubleshooting.html">Wenn ein Fehler erscheint</a></td>
+      <td>Wie Sie die Fehler oben rechts lesen und was Sie je nach Ursache tun</td>
+    </tr>
+  </table>
 
   <h2>Glossar</h2>
   <table>
@@ -269,55 +251,63 @@
       <th>Beschreibung</th>
     </tr>
     <tr>
-      <td>Datensatz</td>
-      <td>Allgemeiner Begriff für Aufzeichnungen in gkill. Umfasst alle Aufzeichnungstypen einschließlich Notizen, Zeitstempel, Aufgaben und mehr</td>
+      <td>Eintrag</td>
+      <td>Die Bezeichnung für alles, was Sie in gkill festhalten. Dazu gehören Notizen, Zeiteinträge, Aufgaben, Stimmungen, Ausgaben usw.</td>
+    </tr>
+    <tr>
+      <td>Eintragsansicht</td>
+      <td>Der Bildschirm, den ein neues Konto zuerst öffnet; er ist auf die häufigsten Bedienschritte beschränkt</td>
+    </tr>
+    <tr>
+      <td>Einfache Ansicht / Detailansicht</td>
+      <td>Die Nutzung nur mit der Eintragsansicht (Einfache Ansicht) und die Nutzung, bei der Sie zwischen Bildschirmen wie Lebenslog-Ansicht, Aufgaben und Aggregationsansicht wechseln können (Detailansicht). Mit „Zur Detailansicht wechseln“ in den Einstellungen der Eintragsansicht wechseln Sie zur Detailansicht, mit „Anzeige“ in den Einstellungen der Lebenslog-Ansicht usw. zurück zur Einfachen Ansicht</td>
     </tr>
     <tr>
       <td>Notizblock-Syntax</td>
-      <td>Texteingabesyntax, die im Notizblock verwendet wird. Durch Hinzufügen von Symbolen am Anfang jeder Zeile können verschiedene Arten von Aufzeichnungen gleichzeitig erstellt werden</td>
+      <td>Die Schreibweise im Notizblock. Setzen Sie ein Zeichen an den Zeilenanfang, um auch andere Arten von Einträgen wie Stimmung oder Ausgaben auf einmal anzulegen</td>
     </tr>
     <tr>
-      <td>Zeitstempel</td>
-      <td>Zeiterfassungsfunktion. Zeichnet die Start- und Endzeiten von Arbeiten oder Aktivitäten auf</td>
+      <td>Zeiteintrag</td>
+      <td>Ein Eintrag, der festhält, wann Sie z. B. eine Arbeit oder den Schlaf begonnen und beendet haben</td>
     </tr>
     <tr>
       <td>Saihate</td>
-      <td>Bildschirm zum sicheren Hinzufügen von Aufzeichnungen auch vom Sperrbildschirm aus. Dient als Hub zum Hinzufügen von Aufzeichnungen</td>
+      <td>Ein Bildschirm, der ganz auf das Anlegen von Einträgen beschränkt ist</td>
     </tr>
     <tr>
       <td>Lebenslog-Ansicht</td>
-      <td>Bildschirm zum Auflisten und Suchen von Aufzeichnungen</td>
+      <td>Ein Bildschirm, der Einträge in Spalten nach Bedingungen anordnet, zum Durchsehen und Suchen</td>
     </tr>
     <tr>
       <td>Aggregationsansicht</td>
-      <td>Funktion zur Anzeige von Datenaggregationen und Statistiken</td>
+      <td>Eine Funktion, die Einträge nach Bedingungen zählt oder summiert, um in Tabellen und Diagrammen zurückzublicken</td>
     </tr>
     <tr>
       <td>Verwandte Informationen</td>
-      <td>Funktion, die automatisch nach verwandten Einträgen sucht und diese anzeigt</td>
+      <td>Eine Funktion, die andere Einträge anzeigt, die mit dem gewählten Eintrag zusammenhängen</td>
     </tr>
     <tr>
       <td>Ablage</td>
-      <td>Speicherort für Aufzeichnungen. Sie können mehrere Ablagen für verschiedene Zwecke verwenden</td>
+      <td>Die Dateien und Ordner, in denen Einträge gespeichert werden. Sie sind nach Art des Eintrags getrennt; der Administrator legt sie in der Kontoverwaltung mit „Speicherort zuweisen“ fest</td>
     </tr>
     <tr>
       <td>Profil</td>
-      <td>Eine Sammlung von Einstellungen für jedes genutzte Gerät, damit Sie auch nach einem Gerätewechsel dieselben Einstellungen behalten</td>
+      <td>Servereinstellungen und die Zuweisung der Ablagen, zusammengefasst und mit einem Namen versehen. Der Administrator wechselt sie in den Servereinstellungen. Normalerweise bleibt es bei einem</td>
     </tr>
     <tr>
       <td>Tag</td>
-      <td>Ein Etikett, das Sie einem Eintrag anhängen. Ein Eintrag kann mehrere haben; sie dienen später als Suchhilfe</td>
+      <td>Eine Markierung, die Sie an Einträge hängen. Ein Eintrag kann mehrere haben; sie helfen später beim Suchen</td>
     </tr>
     <tr>
       <td>Repost-Aufgabe</td>
-      <td>Ein vorhandener Eintrag, der ohne Umschreiben als Aufgabe genutzt werden kann</td>
+      <td>Ein vorhandener Eintrag, der ohne Neuschreiben direkt als Aufgabe behandelt werden kann</td>
     </tr>
     <tr>
       <td>Teilen</td>
-      <td>Funktion, mit der ausgewählte Einträge per Link auch Personen ohne gkill-Konto gezeigt werden können</td>
+      <td>Eine Funktion, mit der Sie ausgewählte Einträge auch Personen ohne gkill-Konto über einen Link zeigen können</td>
     </tr>
     <tr>
       <td>Plugin</td>
-      <td>Zusatzfunktion, die Einträge aus anderen Diensten als gkill importiert und in der Liste anzeigt</td>
+      <td>Eine Zusatzfunktion, die Einträge aus anderen Diensten als gkill übernimmt und in der Liste anzeigt</td>
     </tr>
   </table>

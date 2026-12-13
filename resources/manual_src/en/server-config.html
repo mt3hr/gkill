@@ -1,100 +1,145 @@
 <!-- title: Server Settings - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Server Config</span></nav>
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Server Settings</span></nav>
   <h1>Server Settings</h1>
-  <p>This screen configures server behavior. Only administrators can access it.</p>
+  <p>This screen decides how the gkill server works. Open it when you want to use gkill from a smartphone or another computer, open it with <code>https://</code> (TLS), or switch profiles.</p>
+  <p>Only the administrator can open it. Log in with the administrator account (<code>admin</code>) and open Settings → Server Settings. Logging in as <code>admin</code> opens Life Log View; press “Settings” at the top and “Server Settings” appears at the top right of the Settings screen (it is not on the Records Settings screen).</p>
 
-  <h2>Top Button</h2>
-  <p>Press the <strong>Account Management</strong> button to open the account management screen.</p>
+  <h2>What do you want to do?</h2>
 
-  <h2>Settings</h2>
+  <h3>Use gkill from other devices</h3>
+  <p>At first, gkill can only be opened from the computer running it (because “Address” is <code>127.0.0.1:9999</code> and “Allow Local Access Only” is checked). To use it from a smartphone or another computer, change the following.</p>
+  <ol>
+    <li>Set “Address” to <code>:9999</code> (accept connections from any network) or to this computer's address on the network (for example <code>192.168.0.10:9999</code>).</li>
+    <li>Uncheck “Allow Local Access Only”.</li>
+    <li>If you log in with a password, also enable TLS by following “Make it open with https (TLS)” below.</li>
+    <li>Press “Apply”. When “Please wait a moment and reload” appears, wait a little and then reload the page. From other devices, open <code>http://(this computer's address):9999</code> (<code>https://</code> once TLS is enabled).</li>
+  </ol>
+  <div class="tip">
+    <strong>Keep TLS enabled:</strong> If you open the <code>http://</code> address in a browser on another device, the browser's rules do not allow logging in with a password (“Please install the server certificate” appears). Also, while TLS is disabled, what is exchanged travels over the network unencrypted.
+  </div>
+  <div class="tip">
+    <strong>For the smartphone (Android) app:</strong> The server running inside the app also follows the settings on this screen. If you write only this device's network address in “Address” (for example <code>192.168.0.10:9999</code>), the app's own screen can no longer connect to the server. To make it available to other devices as well, use <code>0.0.0.0:9999</code>, or leave the part before the colon empty, as in <code>:9999</code> (just <code>9999</code> without the colon also makes the screen fail to open). Also, if you change the port or “Enable TLS” and apply, the app reopens the screen at the new address and you need to log in again.
+  </div>
+
+  <h3>Make it open with https (TLS)</h3>
+  <ol>
+    <li>Press “Generate Self-Signed TLS Files”. The places to write the certificate and key (“TLS CERT File” and “TLS KEY File”) are shown; press “Create”. Files with the same names are overwritten.</li>
+    <li>Check “Enable TLS”.</li>
+    <li>Press “Apply”, wait a little, and reopen it with the <code>https://</code> address.</li>
+  </ol>
+  <p>“Enable TLS” can be saved only when files actually exist at the places written in “TLS CERT File” and “TLS KEY File”. Otherwise “Certificate file has not been created” appears. To use a certificate you prepared yourself, write its locations in those two fields.</p>
+  <div class="tip">
+    <strong>Tip:</strong> What “Generate Self-Signed TLS Files” makes is a certificate you made yourself (not signed by a certificate authority). The first time you open it, the browser shows a warning. If you know it is the computer running gkill, trust the certificate and continue.
+  </div>
+
+  <h3>Use different profiles</h3>
+  <p>A profile is a named bundle of the settings on this screen and each account's repository assignments. Only the settings of the selected profile, and the repositories with that profile name, are used. Screen settings (such as the display and the default view on startup) are also kept separately for each profile. Usually you use just one.</p>
+  <ol>
+    <li>Press “+” next to “Profile”, enter a “Profile Name” and press “Add Profile”. A new profile copied from the current settings is made and selected.</li>
+    <li>Choose the profile you want to use in the “Profile” field.</li>
+    <li>Press “Apply” to switch to the chosen profile.</li>
+  </ol>
+  <div class="tip">
+    <strong>Note:</strong> A new profile has no repositories assigned yet. Before switching, add repositories with that profile name in “Assign Storage” in Account Management (<a href="manage-account.html">Account Management</a>). If you switch without assigning them, records no longer appear in the lists (the records have not been deleted). When there are two or more profiles, you can delete the selected profile with “Delete”.
+  </div>
+
+  <h3>Change where records are saved</h3>
+  <p>Repositories are set for each account. Press “Account Management” at the top right, and view or change them with “Assign Storage” on that person's row. The steps are in <a href="manage-account.html">Account Management</a>.</p>
+
+  <h3>Change the address of share links and password links</h3>
+  <p>Share links and links for setting a password again show three addresses: “Local”, “Local Network” and “Global”. “Local Network” uses “LAN Hostname”, and “Global” uses “Global Hostname”. If “LAN Hostname” is empty, this computer's address on the network is used; if “Global Hostname” is empty, no “Global” address is shown.</p>
+
+  <h2>What's on the screen</h2>
+  <p>The items are listed from top to bottom. After changing something, press “Apply”.</p>
   <table>
-    <tr><th>Setting</th><th>Type</th><th>Description</th></tr>
-    <tr><td>Profile</td><td>Dropdown + Add/Delete</td><td>Select the active profile, create a new one, or delete an existing one</td></tr>
-    <tr><td>Local Access Only</td><td>Checkbox</td><td>Restrict connections to local access only (on by default)</td></tr>
-    <tr><td>Notification Service</td><td>Checkbox</td><td>Enable the push notification service</td></tr>
-    <tr><td>Enable TLS</td><td>Checkbox</td><td>Enable HTTPS</td></tr>
-    <tr><td>Generate Self-signed TLS</td><td>Button</td><td>Create self-signed TLS certificate files</td></tr>
-    <tr><td>Address</td><td>Text</td><td>Server listen address. Default is <code>127.0.0.1:9999</code> (this device only). Leave the host part empty, like <code>:9999</code>, to listen on all network interfaces</td></tr>
-    <tr><td>TLS CERT File</td><td>Text</td><td>Path to the TLS certificate file</td></tr>
-    <tr><td>TLS KEY File</td><td>Text</td><td>Path to the TLS private key file</td></tr>
-    <tr><td>Open Directory Command</td><td>Text</td><td>OS command to open a directory</td></tr>
-    <tr><td>Open File Command</td><td>Text</td><td>OS command to open a file</td></tr>
-    <tr><td>Bookmark Timeout</td><td>Number (min: 5)</td><td>Timeout in seconds for bookmark fetching</td></tr>
-    <tr><td>Bookmark User Agent</td><td>Text</td><td>User-Agent string for bookmark fetching</td></tr>
-    <tr><td>User Data Directory</td><td>Text</td><td>Path to the user data storage directory</td></tr>
-    <tr><td>LAN Hostname</td><td>Text</td><td>Hostname used for the "LAN" URL of share links</td></tr>
-    <tr><td>Global Hostname</td><td>Text</td><td>Hostname used for the "Global" URL of share links</td></tr>
+    <tr>
+      <th>Name</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Account Management (top right)</td>
+      <td>Opens the screen for adding accounts, resetting passwords and assigning repositories (<a href="manage-account.html">Account Management</a>).</td>
+    </tr>
+    <tr>
+      <td>Profile, +, Delete</td>
+      <td>Choose the profile to use. Add a new profile with “+”, and delete the selected profile with “Delete” (shown only when there are two or more).</td>
+    </tr>
+    <tr>
+      <td>Allow Local Access Only</td>
+      <td>Makes gkill open only from the computer running it. Checked by default.</td>
+    </tr>
+    <tr>
+      <td>Enable Notification Service</td>
+      <td>Runs the mechanism that delivers notifications added to records at the set date and time. Checked by default.</td>
+    </tr>
+    <tr>
+      <td>Enable TLS</td>
+      <td>Makes it open with <code>https://</code>. It cannot be saved unless the “TLS CERT File” and “TLS KEY File” files exist.</td>
+    </tr>
+    <tr>
+      <td>Generate Self-Signed TLS Files</td>
+      <td>Writes a certificate and key you made yourself to the places in “TLS CERT File” and “TLS KEY File”.</td>
+    </tr>
+    <tr>
+      <td>Address</td>
+      <td>The address and port the server accepts connections on. The default is <code>127.0.0.1:9999</code> (only from the same computer). Leaving the part before the colon empty, as in <code>:9999</code>, accepts connections from any network.</td>
+    </tr>
+    <tr>
+      <td>LAN Hostname</td>
+      <td>The name used for the “Local Network” address of share links and password links.</td>
+    </tr>
+    <tr>
+      <td>Global Hostname</td>
+      <td>The name used for the “Global” address of share links and password links.</td>
+    </tr>
+    <tr>
+      <td>TLS CERT File, TLS KEY File</td>
+      <td>The locations of the TLS certificate file and the private key file.</td>
+    </tr>
+    <tr>
+      <td>Open Directory Command, Open File Command</td>
+      <td>The commands run by “Open Folder” and “Open File” in a record's menu. <code>$filename</code> is replaced with the location of the file, and <code>$dirname</code> with the location of its folder. The defaults are for Windows.</td>
+    </tr>
+    <tr>
+      <td>Bookmark Timeout (sec)</td>
+      <td>How long to wait while fetching the page's title and so on when you add a bookmark (5 seconds or more).</td>
+    </tr>
+    <tr>
+      <td>Bookmark User Agent</td>
+      <td>The browser name given to the other site when fetching a bookmarked page.</td>
+    </tr>
+    <tr>
+      <td>User Data Directory</td>
+      <td>Where the folder for saving records is created when a new account is made. Changing it does not move the records of existing accounts.</td>
+    </tr>
+    <tr>
+      <td>Apply</td>
+      <td>Saves the settings and restarts the server automatically. You do not need to restart gkill yourself.</td>
+    </tr>
+    <tr>
+      <td>Cancel</td>
+      <td>Discards the changes and closes.</td>
+    </tr>
   </table>
 
-  <h2>Bottom Buttons</h2>
-  <p><strong>Apply</strong>: Save the settings.<br><strong>Cancel</strong>: Discard changes and close the screen.</p>
-
-  <div class="tip">Changes require a server restart to take effect.</div>
-
-  <h2>Using gkill from Other Devices</h2>
-  <p>By default, only the device running the server can connect (the listen address is <code>127.0.0.1:9999</code> and "Local Access Only" is on). To use gkill from a smartphone or another PC, an administrator changes these two settings.</p>
-  <ol>
-    <li>Set <strong>Address</strong> to <code>:9999</code> (all interfaces) or to this device's LAN IP address (e.g., <code>192.168.0.10:9999</code>).</li>
-    <li>Turn off <strong>Local Access Only</strong>.</li>
-    <li>Press <strong>Apply</strong>. The server restarts and other devices can open <code>http://(this device's IP address):9999</code>.</li>
-  </ol>
-  <div class="tip"><strong>Smartphone (Android) app:</strong> The server running inside the app also follows the settings on this screen. If you set Address to only this device's LAN IP address (e.g., <code>192.168.0.10:9999</code>), the app's own screen can no longer reach the server. To serve other devices as well, use <code>0.0.0.0:9999</code>, or leave the host part empty as in <code>:9999</code> (writing only <code>9999</code> without the colon also leaves the app unable to open its screen). Also, when you change the listen port or Enable TLS and apply, the app reopens its screen at the new address and you have to log in again.</div>
-  <div class="tip"><strong>Tip:</strong> When serving other devices, we recommend turning on <strong>Enable TLS</strong> (you can create a certificate with "Generate Self-Signed TLS Files"). With TLS off, passwords travel over the network unencrypted.</div>
-
-
-  <h2>Storage Management</h2>
-  <p>Storage (repositories) are the directories or locations where gkill saves your record data. You can configure multiple storage locations by purpose (text memos, files, GPS logs, etc.) or by device.</p>
-  <p>Storage configuration is done per user via the "Storage Assignment" button in Account Management.</p>
-
-  <h3>Adding Storage</h3>
-  <ol>
-    <li>Open Account Management and click the "Storage Assignment" button for the target user.</li>
-    <li>Click "Add" to add a new storage location.</li>
-    <li>Configure the following fields:
-      <ul>
-        <li><strong>Display Name</strong>: The name shown in the Life Log View and filter panels</li>
-        <li><strong>Type</strong>: The kind of data to store. The dropdown lists alphanumeric names such as <code>kmemo</code> or <code>timeis</code>. See the table below for what each one means</li>
-        <li><strong>Path</strong>: The directory path where data is saved (wildcards such as <code>*</code> and <code>**</code> are also supported for file management)</li>
-        <li><strong>Use as Write Target</strong>: Whether new records of this type should be saved here</li>
-        <li><strong>Enabled</strong>: Whether this storage is included in search and display</li>
-      </ul>
-    </li>
-    <li>Click "Save" to apply the configuration.</li>
-  </ol>
-
-  <h3>Storage Types</h3>
-  <p>The type dropdown lists alphanumeric names. Here is what each one stores.</p>
-  <table>
-    <tr><th>What the dropdown shows</th><th>What gets stored</th></tr>
-    <tr><td><code>kmemo</code></td><td>Memos</td></tr>
-    <tr><td><code>timeis</code></td><td>Timestamps (time records)</td></tr>
-    <tr><td><code>mi</code></td><td>Tasks</td></tr>
-    <tr><td><code>nlog</code></td><td>Expenses</td></tr>
-    <tr><td><code>urlog</code></td><td>Bookmarks</td></tr>
-    <tr><td><code>lantana</code></td><td>Moods</td></tr>
-    <tr><td><code>kc</code></td><td>Numeric records</td></tr>
-    <tr><td><code>directory</code></td><td>Uploaded files (images, videos, documents, ...)</td></tr>
-    <tr><td><code>gpslog</code></td><td>GPS logs in GPX format</td></tr>
-    <tr><td><code>git_commit_log</code></td><td>Git commit history (read-only)</td></tr>
-    <tr><td><code>rekyou</code></td><td>Reposts (past records shown again)</td></tr>
-    <tr><td><code>mirekyou</code></td><td>Repost tasks (existing records made into tasks)</td></tr>
-    <tr><td><code>tag</code></td><td>Tags attached to records</td></tr>
-    <tr><td><code>text</code></td><td>Supplementary texts attached to records</td></tr>
-    <tr><td><code>notification</code></td><td>Notifications (reminders) attached to records</td></tr>
-  </table>
-  <div class="tip">
-    <strong>Tip:</strong> <code>tag</code> / <code>text</code> / <code>notification</code> / <code>rekyou</code> / <code>mirekyou</code> store information attached to records rather than the records themselves. They are normally created for you during initial setup, so you do not need to add them later.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Multiple storage locations of the same type can be added. For example, you can separate text memo storage by device to keep each device's data organized.
-  </div>
-  <div class="tip">
-    <strong>Tip:</strong> Only one storage location per type should have "Use as Write Target" enabled. This determines where new records of that type are saved when multiple storage locations of the same type exist.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Good to know</h2>
   <ul>
-    <li><a href="application-config.html">Settings</a></li>
+    <li>When you press “Apply”, gkill cannot be reached for a short while as the server restarts. If other people are using it, let them know before pressing it.</li>
+    <li>When you change “Address” or “Enable TLS”, the address you open also changes. Reopen it at the new address.</li>
+  </ul>
+
+  <h2>If something goes wrong</h2>
+  <h3>“Certificate file has not been created” appears and I cannot save</h3>
+  <p>There is no file at the location in “TLS CERT File” or “TLS KEY File”. Make them with “Generate Self-Signed TLS Files”, or fix the locations in the fields, then press “Apply”.</p>
+  <h3>After applying, the screen no longer opens</h3>
+  <p>Changing “Address” or “Enable TLS” changes the address to open. Check <code>http://</code> versus <code>https://</code> and the port number, and open it again. If it does not open even on the computer running gkill, try <code>http://localhost:9999</code> on that computer (<code>https://localhost:9999</code> if you enabled TLS).</p>
+  <h3>It does not open from other devices</h3>
+  <p>Check that “Address” is not still <code>127.0.0.1</code>, and that “Allow Local Access Only” is unchecked. The computer's firewall may also be blocking the port. If “Only local access is allowed” appears, it is still checked.</p>
+
+  <h2>Related pages</h2>
+  <ul>
     <li><a href="manage-account.html">Account Management</a></li>
+    <li><a href="login.html">Login Screen</a></li>
+    <li><a href="application-config.html">Settings Screen</a></li>
+    <li><a href="troubleshooting.html">When an Error Appears</a></li>
   </ul>

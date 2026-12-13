@@ -1,106 +1,101 @@
-<!-- title: Active Sessions - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Active Sessions</span></nav>
-  <h1>Active Sessions</h1>
-  <p>A screen that lists the timestamp sessions currently in progress. Use it to manage your running time tracking.</p>
+<!-- title: In Progress Screen - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>In Progress Screen</span></nav>
+  <h1>In Progress Screen</h1>
+  <p>This is the screen that lists the time entries you are currently running (time entries with only a start time, not yet ended) and lets you end them. When you start something you want to record “from when to when”, such as work, sleep or travel, add a time entry, and when it is over, end it on this screen.</p>
+  <p>Open it by pressing the title at the top of the Life Log View or another screen and choosing “In Progress”.</p>
 
-  <h2>Toolbar</h2>
+  <figure>
+    <img src="images/playing-overview.png" alt="The In Progress screen: two time entries, “Reading” and “Laundry”, each with an “End” button">
+    <figcaption>Two time entries running. End each one with its “End” <span class="mark">1</span>.</figcaption>
+  </figure>
+
+  <h2>What do you want to do?</h2>
+
+  <h3>Start a time entry</h3>
+  <ol>
+    <li>Press “+” at the bottom right and choose “Time Tracker” from the menu.</li>
+    <li>In “Title”, enter what you are doing (for example: Reading). The start date and time are filled with the date and time when you opened the screen.</li>
+    <li>Leave the end fields empty and press “Save”. The entry is listed on this screen.</li>
+  </ol>
+  <p>The details of how to fill in the Time Tracker fields are in <a href="records.html#timeis">Adding Records</a>. You can also start one using the Notepad's way of writing (<a href="kftl-syntax.html">Notepad Syntax Reference</a>).</p>
+
+  <h3>End a running time entry</h3>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/playing-end-dialog.png" alt="The End Time Entry screen with Title, Start Date, Start Time, End Date and End Time fields and Reset, Current Date/Time and End buttons">
+    <figcaption>The “End Time Entry” screen.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>In the list, press “End” <span class="mark">1</span> on the time entry you want to end.</li>
+    <li>The “End Time Entry” screen opens. “End Date” and “End Time” are filled with the date and time when you opened it.</li>
+    <li>If that differs from when you actually finished, correct it. “Current Date/Time” beside it sets it to now, and “Reset” returns it to the date and time when you opened the screen.</li>
+    <li>Press “End” at the bottom. The time entry ends and is removed from the list.</li>
+  </ol>
+  </div>
+  </div>
+  <p>If you check “Show Target” on the “End Time Entry” screen, the record of the time entry you are ending is shown too. The start date and time cannot be corrected here.</p>
+
+  <h3>Correct a time entry</h3>
+  <p>Right-click the time entry (long-press on a smartphone) and choose “Edit” to correct the title or the start date and time. Ended time entries are removed from this list, so find them in the <a href="rykv.html">Life Log View</a> or another screen and correct them the same way. Other operations are in <a href="records.html#menu">Adding Records</a>.</p>
+
+  <h3>Narrow down the time entries listed</h3>
+  <ol>
+    <li>Press “Settings” at the top and open “Search Conditions”.</li>
+    <li>Check “Customize Search Criteria” for “In Progress”, and press “Search Criteria” beside it.</li>
+    <li>Decide by tag or keyword which time entries to list.</li>
+  </ol>
+  <p>At first, all running time entries are listed. The same conditions also apply to the time entries shown under records (time entries that were running when the record was made) and to the time entries ended with the Notepad's way of writing.</p>
+
+  <h2>What's on the screen</h2>
   <table>
     <tr>
-      <th>Button</th>
-      <th>Description</th>
+      <th>Name</th>
+      <th>What it does / how to use it</th>
     </tr>
     <tr>
-      <td><span class="icon">&#9881;</span> Settings</td>
-      <td>Opens the application settings screen.</td>
+      <td>In Progress (title at the top)</td>
+      <td>Press it to open a menu for moving to other screens.</td>
     </tr>
     <tr>
-      <td>&#10068; Help</td>
-      <td>Displays help for the current screen.</td>
+      <td>? (Help)</td>
+      <td>Opens this page.</td>
+    </tr>
+    <tr>
+      <td>Settings</td>
+      <td>Opens the settings screen (<a href="application-config.html">Settings screen</a>).</td>
+    </tr>
+    <tr>
+      <td>Time entry</td>
+      <td>Shows the title, the time since it started, the start date and time, and “In Progress”. End it with “End”. Right-click (long-press) to open the operations menu.</td>
+    </tr>
+    <tr>
+      <td>Count / reload</td>
+      <td>The number of running time entries is shown below the list. Press the circular arrow on the right to reload the list.</td>
+    </tr>
+    <tr>
+      <td>+</td>
+      <td>Opens the menu for making records (<a href="records.html#add">Adding Records</a>).</td>
     </tr>
   </table>
 
-  <h2>Main Features</h2>
-
-  <h3>List of running sessions</h3>
-  <p>The timestamp sessions that are currently active are shown as a list. Each session includes the following information.</p>
+  <h2>Good to know</h2>
   <ul>
-    <li>Session name (title)</li>
-    <li>Start time</li>
-    <li>Elapsed time</li>
+    <li>Long-pressing “+” or pressing the <kbd>Enter</kbd> key opens the Notepad, and <kbd>Ctrl</kbd>+<kbd>V</kbd> opens “Save Clipboard” (<a href="records.html#shortcuts">Adding Records</a>).</li>
+    <li>If you want to see your time entries while writing memos, the <a href="mkfl.html">Time Entry Notepad</a>, which opens the Notepad and this list side by side, is handy.</li>
+    <li>You can also end running time entries from a watch (Wear OS) (<a href="wear.html">Watch</a>).</li>
   </ul>
 
-  <h3>Narrowing down the sessions shown</h3>
-  <p>Turning on "Customize Search Criteria" in the "In Progress" section of the "Search Conditions" dialog on the settings screen lets you narrow the sessions shown here by tag and keyword (by default every running session is listed). The same conditions also apply to the running sessions shown alongside a record's details and to the sessions that memo pad syntax ends.</p>
+  <h2>If something goes wrong</h2>
+  <h3>A time entry I started is not listed</h3>
+  <p>A time entry saved with its end date and time filled in has already ended, so it is not listed. When you have set conditions with “Customize Search Criteria”, time entries that do not match those conditions are not listed either.</p>
+  <h3>I forgot to end it</h3>
+  <p>Press “End”, correct “End Date” and “End Time” on the “End Time Entry” screen to when you actually finished, and then press “End”.</p>
 
-  <h3>Stopping a session</h3>
-  <p>Tapping the stop button on a session ends it. The end time is recorded automatically.</p>
-
-  <h3>Floating Action Button (+)</h3>
-  <p>Tapping the "+" button at the bottom right of the screen lets you add a new record quickly.</p>
-
-  <h2>Add Menu</h2>
-  <table>
-    <tr>
-      <th>Menu item</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Memo Pad</td>
-      <td>Enters a text memo in memo pad form.</td>
-    </tr>
-    <tr>
-      <td>Time Tracking + Memo</td>
-      <td>Opens the hybrid screen with memo entry and the list of timestamps.</td>
-    </tr>
-    <tr>
-      <td>Numeric Record</td>
-      <td>Records numeric data.</td>
-    </tr>
-    <tr>
-      <td>Bookmark</td>
-      <td>Saves a URL.</td>
-    </tr>
-    <tr>
-      <td>Time Log</td>
-      <td>Starts a new timestamp session.</td>
-    </tr>
-    <tr>
-      <td>Task</td>
-      <td>Adds a new task.</td>
-    </tr>
-    <tr>
-      <td>Expense</td>
-      <td>Records an amount.</td>
-    </tr>
-    <tr>
-      <td>Mood</td>
-      <td>Records a mood value (0-10).</td>
-    </tr>
-    <tr>
-      <td>Upload</td>
-      <td>Uploads and records a file.</td>
-    </tr>
-    <tr>
-      <td>Save Clipboard</td>
-      <td>Saves the clipboard contents (image, text, PDF and so on) directly as a file. Handy for quickly recording screenshots or copied images.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Tip:</strong> If you forget to stop a timestamp, you can edit the record afterwards and correct the end time.
-  </div>
-
-  <div class="tip">
-    <strong>Shortcut:</strong> Press Enter on this screen to open the Memo Pad dialog. Convenient when you want to add a record quickly.
-  </div>
-
-  <div class="tip">
-    <strong>Shortcut:</strong> Press Ctrl+V to save the clipboard contents directly as a file. Useful for quickly recording screenshots or images.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Related pages</h2>
   <ul>
-    <li><a href="mkfl.html">Time Tracking + Memo</a></li>
-    <li><a href="kftl.html">Memo Pad</a></li>
-    <li><a href="saihate.html">Home Hub</a></li>
+    <li><a href="records.html#timeis">Adding Records (Time Tracker)</a></li>
+    <li><a href="mkfl.html">Time Entry Notepad screen</a></li>
+    <li><a href="kftl.html">Notepad screen</a></li>
+    <li><a href="wear.html">Watch (Wear OS)</a></li>
   </ul>

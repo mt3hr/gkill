@@ -1,157 +1,98 @@
-<!-- title: Task Board - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Task Board</span></nav>
-  <h1>Task Board</h1>
-  <p>A screen for managing tasks as a Kanban board. Tasks are sorted into boards so you can see progress at a glance.</p>
+<!-- title: Tasks Screen - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Tasks Screen</span></nav>
+  <h1>Tasks Screen</h1>
+  <p>This is the screen for sorting things to do onto “boards” and checking them off when they are done. You can open each board as a column and line them up side by side to organize them while comparing.</p>
+  <p>The basic flow is: add tasks → sort them onto boards → open boards as columns → drag tasks between boards → check them off when done. Open it by pressing the title at the top of the Life Log View or another screen and choosing “Tasks” (if you are starting from the Records screen, first switch to the detailed view from the <a href="simple-record-view.html">Records</a> settings).</p>
 
-  <h2>Toolbar</h2>
-  <table>
-    <tr>
-      <th>Button</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9776;</span> Sidebar</td>
-      <td>Shows or hides the sidebar used for searching and filtering.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128196;</span> Detail view</td>
-      <td>Shows or hides the detail panel for the selected record.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128197;</span> Calendar</td>
-      <td>Shows or hides the calendar view. Click the year and month at the top of the calendar to pick a date. Picking a date works like clicking that day's cell: the list moves to that day.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9881;</span> Settings</td>
-      <td>Opens the application settings screen.</td>
-    </tr>
-    <tr>
-      <td>&#10068; Help</td>
-      <td>Displays help for the current screen.</td>
-    </tr>
-  </table>
+  <figure>
+    <img src="images/mi-overview.png" alt="The Tasks screen: the sidebar on the left and two columns, “All” and “Inbox”, on the right, with checkboxes on the tasks">
+    <figcaption>The sidebar open, with the board “Inbox” opened as a column. The numbers match the table in “What's on the screen” below.</figcaption>
+  </figure>
 
-  <h2>Main Features</h2>
+  <h2>What do you want to do?</h2>
 
-  <h3>Kanban board</h3>
-  <p>Tasks are shown sorted into boards (columns). Each board stands for a state or a category of task and helps you keep track of progress.</p>
-  <p>Boards are not only picked from the list: you can also create one on the spot by typing a new name. If you try to save with a board name you have never used before, a confirmation appears so that typos do not slip through. Once you confirm and save, that board joins the list of boards.</p>
-
-  <h3>Sidebar (filters)</h3>
-  <p>The sidebar lets you narrow down the tasks with the following conditions.</p>
-  <ul>
-    <li>Text search</li>
-    <li>Completion state (Unchecked, Checked, All)</li>
-    <li>Sort order (Created At, Due Date/Time, Start Date/Time, End Date/Time, and so on)</li>
-    <li>Filter by tag (uncheck the “Tag” heading to stop filtering by tag; check it again to filter by the tags you had selected)</li>
-    <li>Period (choose the date range in the calendar, or type it into the "Start Date" and "End Date" fields below it. Changing one updates the other. If needed, you can also set a start time and an end time. Press the "×" inside a time field to empty it. To remove the period itself, press "Clear")</li>
-    <li>Board selection</li>
-  </ul>
-
-  <h3>Detail panel</h3>
-  <p>When you select a task, the detail panel shows the following information.</p>
-  <ul>
-    <li>Task title and content</li>
-    <li>The board it belongs to</li>
-    <li>Due date</li>
-    <li>Attached tags</li>
-    <li>Related records</li>
-  </ul>
-
-  <h3>Turning an existing record into a task</h3>
-  <p>A record you want to deal with later can become a task without rewriting its content. In the <a href="rykv.html">Life Log View</a> or elsewhere, long-press (mobile) or right-click (desktop) the record and choose "Make Task". Set the board name, due date and the planned start and end, then save: it appears on the board of this screen and can be checked off just like any other task.</p>
-  <p>Tasks made this way have no title field, because the original record's content is shown as-is.</p>
-  <div class="tip">
-    <strong>Note:</strong> If you delete the original record, the task made from it is deleted along with it. There is no way to keep only the task.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> The board shown by default can be changed with "Default Task Board Name" in the settings screen.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Combining the sidebar filters lets you find the tasks you need quickly.
-  </div>
-
-  <h2>Floating Action Button (+)</h2>
-  <p>Tapping the "+" button at the bottom right of the screen opens the menu for adding records.</p>
-  <table>
-    <tr>
-      <th>Menu item</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Memo Pad</td>
-      <td>Enters a text memo in memo pad form.</td>
-    </tr>
-    <tr>
-      <td>Time Tracking + Memo</td>
-      <td>Opens the hybrid screen with memo entry and the list of timestamps.</td>
-    </tr>
-    <tr>
-      <td>Numeric Record</td>
-      <td>Records numeric data.</td>
-    </tr>
-    <tr>
-      <td>Bookmark</td>
-      <td>Saves a URL.</td>
-    </tr>
-    <tr>
-      <td>Time Log</td>
-      <td>Starts a new timestamp session.</td>
-    </tr>
-    <tr>
-      <td>Task</td>
-      <td>Adds a new task.</td>
-    </tr>
-    <tr>
-      <td>Expense</td>
-      <td>Records an amount.</td>
-    </tr>
-    <tr>
-      <td>Mood</td>
-      <td>Records a mood value (0-10).</td>
-    </tr>
-    <tr>
-      <td>Upload</td>
-      <td>Uploads and records a file.</td>
-    </tr>
-    <tr>
-      <td>Save Clipboard</td>
-      <td>Saves the clipboard contents (image, text, PDF and so on) directly as a file. Handy for quickly recording screenshots or copied images.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Long-press:</strong> Long-pressing the "+" button opens the Memo Pad directly. Handy when you want to take a note quickly.
-  </div>
-
-  <div class="tip">
-    <strong>Shortcut:</strong> Press Enter on this screen to open the Memo Pad dialog. Convenient when you want to add a record quickly.
-  </div>
-
-  <div class="tip">
-    <strong>Shortcut:</strong> Press Ctrl+V to save the clipboard contents directly as a file. Useful for quickly recording screenshots or images.
-  </div>
-
-  <h2>Recalling Saved Search Conditions</h2>
-  <p>Task search conditions you saved under a name in "Search Conditions" on the settings screen can be recalled from the round button at the bottom right of the sidebar. Choosing a name applies that condition to the sidebar as it is. When nothing has been saved, the button itself is not shown.</p>
-
-  <h2>Sharing the Current Search Criteria</h2>
-  <p>Turn on "Show Share Footer" in the settings screen and a share footer appears at the bottom of the sidebar. Pressing the "Share" button at its left end asks how you want to hand the records over. Choosing "Share this view" turns the search criteria you are currently using into a share link. What gets shared is not a single record, but every record matching those criteria. Links you have already created can be listed, edited and deleted from "Share Management" at the right end.</p>
-
-  <h2>Handing Over the Current Boards as an HTML File</h2>
-  <p>A share link only works while this app is running. When you want to hand something over without the recipient setting anything up, you can write the boards you are currently viewing out to an HTML file. The recipient just opens it in a browser, and because everything is contained in the file, it never communicates with this app.</p>
-
-  <h3>How to Export</h3>
+  <h3>Add a task</h3>
   <ol>
-    <li>In the share footer at the bottom of the sidebar, press the "Share" button on the left (if you cannot see the share footer, turn on "Show Share Footer" in the settings screen).</li>
-    <li>Choose "Export HTML".</li>
-    <li>Choose what to include and which format to write out (see the table below).</li>
-    <li>Press "Export" and the resulting file is downloaded. It takes a while when there are many tasks or images.</li>
+    <li>Press “+” at the bottom right and choose “Tasks” from the menu.</li>
+    <li>Enter what you need to do in “Title”. It is required.</li>
+    <li>In the field under the title, choose the board to put it on. At first, the board set in “Default Task Board Name” in the settings is selected.</li>
+    <li>If needed, enter the start, end and due dates and times. To get a reminder at a set date and time, press “Add Notification”.</li>
+    <li>Press “Save”.</li>
   </ol>
+  <p>How to make other records is described in <a href="records.html#add">Adding Records</a>.</p>
 
-  <h3>Available Options</h3>
+  <h3>Create a new board</h3>
+  <ol>
+    <li>On the “Add Task” (or “Edit Task”) screen, press the “+” (Add Board) next to the board field.</li>
+    <li>On the “Add Board Name” screen, enter the “Board Name” and press “Add Board Name”. The board field changes to that name.</li>
+    <li>When you press “Save”, you are asked “This is a new board. Add it?”. If it is not a typo, press “Save”.</li>
+  </ol>
+  <p>The board you created is added to the “Board” list in the sidebar. The order of boards can be changed with “Board Structure” in the settings.</p>
+
+  <h3>Line up columns by board</h3>
+  <ol>
+    <li>With “&#9776;” <span class="mark">1</span> at the top left, open the sidebar <span class="mark">7</span>.</li>
+    <li>In the “Board” list, press the name of the board you want to see. A column for that board is added on the right. If the board is already open, you move to its column.</li>
+    <li>Close columns you no longer need with the “×” (Close Column) at the bottom of the column. You cannot close it when there is only one column.</li>
+  </ol>
+  <p>At first, only one column, “All”, is open. “All” lists the tasks from every board. The columns you open are still there the next time you open this screen in the same browser. On a smartphone, columns are lined up one at a time across the full width of the screen, so swipe sideways to see them.</p>
+
+  <h3>Move a task to another board</h3>
+  <p>On a computer, you can move it by dragging.</p>
+  <ol>
+    <li>Open the column of the board you want to move it to (“Line up columns by board” above).</li>
+    <li>Grab the task, drag it to the destination column and drop it. The task's board changes and it moves to that column.</li>
+  </ol>
+  <p>Dropping it onto the “All” column does nothing, because that does not decide which board to use.</p>
+  <p>On a smartphone, you cannot move tasks by dragging (long-pressing opens a menu instead of grabbing the task). Long-press the task, choose “Edit”, choose the board again in the board field and press “Save”. On a computer, you can do the same from the right-click menu.</p>
+
+  <h3>Check off a finished task</h3>
+  <p>Press the checkbox <span class="mark">9</span> on the left of the task. Press it again to uncheck it.</p>
+  <p>A task you check stays in the list for the moment. If “Check Status” in the sidebar is still at its initial “Unchecked”, it disappears the next time the list is reloaded. To look back over finished tasks, set “Check Status” to “Checked” or “All”.</p>
+
+  <h3>Narrow down or reorder the tasks you see</h3>
+  <p>The sidebar conditions apply to the column you have selected (the last column you pressed). When you change them, that column is reloaded right away.</p>
+  <ul>
+    <li><strong>Keyword</strong> — Type words in the field and press the <kbd>Enter</kbd> key. If you separate words with spaces, only tasks that contain all the words are shown. Tasks containing a word that starts with “-” are no longer shown.</li>
+    <li><strong>Check Status</strong> — Choose from “All”, “Checked” and “Unchecked”. It is “Unchecked” at first.</li>
+    <li><strong>Sort</strong> — Choose the order from “Created At”, “Start Date/Time”, “End Date/Time” and “Due Date/Time”. It is “Start Date/Time” at first.</li>
+    <li><strong>Board</strong> — Opens the board you press as a column (“Line up columns by board” above).</li>
+    <li><strong>Tag</strong> — Narrows down by the checked tags. If you uncheck the “Tag” heading, tasks are not narrowed down by tag. Check it again to narrow down by the tags you had chosen again.</li>
+    <li><strong>Period</strong> — Choose a range of dates in the calendar, or enter them in the “Start Date” and “End Date” fields below. If needed, also enter a “Start Time” and “End Time”. Clear a time field with the “×” inside it.</li>
+  </ul>
+  <p>To undo, press “Clear” next to a heading (that item only) or “Clear” at the bottom of the sidebar (everything).</p>
+
+  <h3>See tasks by date</h3>
+  <ol>
+    <li>Press the calendar button at the top (Toggle Calendar). A calendar opens to the right of the columns.</li>
+    <li>With the switch above the calendar, choose “Calendar” (tasks listed in the date cells) or “Counts” (the number of tasks per day).</li>
+    <li>Press a date or a task, and the selected column scrolls to it.</li>
+  </ol>
+  <p>Which day a task counts for follows the date and time chosen in “Sort” in the sidebar. For example, with “Due Date/Time”, tasks are arranged by their due date.</p>
+
+  <h3>Turn an existing record into a task</h3>
+  <p>A record you “want to deal with later” can be made into a task as it is, without rewriting its contents. Right-click the record (long-press on a smartphone) in the <a href="rykv.html">Life Log View</a> or another screen and choose “Make Task”. Enter the board and the start, end and due dates and times, and press “Save”; it then also appears in the columns on this screen, and you can check it off just like an ordinary task.</p>
+  <p>A task made this way has no field for entering a title, because the contents of the original record are shown as they are.</p>
+  <div class="tip">
+    <strong>Note:</strong> If you delete the original record, the task made from it is deleted too. You cannot keep just the task.
+  </div>
+
+  <h3>Share the tasks narrowed down by the current conditions</h3>
+  <ol>
+    <li>On the settings screen, turn on “Show Share Footer” and press “Apply”. “Share” and “Share Management” appear at the bottom of the sidebar.</li>
+    <li>Press “Share” and choose “Share this view”.</li>
+    <li>The conditions of the column you have selected become a share link as they are. What is shared is not a single task but the set of tasks that match those conditions.</li>
+  </ol>
+  <p>Links you have created can be listed, edited and deleted from “Share Management”.</p>
+
+  <h3>Hand over the contents of boards as an HTML file</h3>
+  <p>A share link can be viewed only while this app is running. If you want to hand something over without the other person having to set anything up, you can write out the contents of the boards you have open to an HTML file. The person who receives it can read it just by opening it in a browser, and because everything is contained in the file, it does not communicate with this app.</p>
+  <ol>
+    <li>Press “Share” at the bottom of the sidebar (if you cannot see it, turn on “Show Share Footer” on the settings screen).</li>
+    <li>Choose “Export HTML”.</li>
+    <li>Choose what to include and how to write it out (see the table below).</li>
+    <li>Press “Export”, and the resulting file is downloaded. It takes a while if there are many tasks or images.</li>
+  </ol>
   <table>
     <tr>
       <th>Item</th>
@@ -159,38 +100,137 @@
     </tr>
     <tr>
       <td>Title</td>
-      <td>Enter an optional heading to display at the top left of the exported screen.</td>
+      <td>The heading shown at the top left of the exported screen (you can leave it empty).</td>
     </tr>
     <tr>
       <td>Target</td>
-      <td>Choose between "All boards shown" and "Focused board".</td>
+      <td>Choose from “All boards shown” and “Focused board” (the column you have selected).</td>
     </tr>
     <tr>
       <td>What to include</td>
-      <td>Choose whether to include tags, texts, notifications, time records, location history, and plugin contents.</td>
+      <td>Choose whether to include each of tags, texts, notifications, time records, location history and plugin contents.</td>
     </tr>
     <tr>
       <td>Screens</td>
-      <td>Choose whether to keep the Search sidebar inside the exported file. A kept sidebar only narrows down the tasks that were exported.</td>
+      <td>Choose whether to keep the search sidebar in the exported file. A sidebar you keep narrows down only within the exported tasks.</td>
     </tr>
     <tr>
       <td>Media</td>
-      <td>Choose images and videos from "Thumbnails only", "Include originals", or "Do not embed". You can also set the limit per file and the total limit.</td>
+      <td>Choose “Thumbnails only”, “Include originals” or “Do not embed” for images and videos. You can also set the “Limit per file” and “Total limit”.</td>
     </tr>
     <tr>
       <td>Output format</td>
-      <td>"A single HTML file" is self-contained. "HTML and a folder of the same name" puts images and other media in a folder next to it, so it is lighter than a single file, but you must hand over both together (when "Do not embed" is selected, only "A single HTML file" can be chosen).</td>
+      <td>“A single HTML file” is complete in one file. “HTML and a folder of the same name” puts images and so on in a folder beside it, which makes it lighter than a single file, but you hand over both together (with “Do not embed”, only “A single HTML file” can be chosen).</td>
+    </tr>
+  </table>
+  <p>Anything that does not fit within the media limits is shown as “Not included” in the exported file. If needed, raise the limits and export again.</p>
+  <p>The exported file is read-only. The person who receives it cannot add, edit or check off tasks, or move them between boards. Double-click a task to open its contents, from which you can also follow related records. If you kept the sidebar, it can narrow down by tag, check status, board and period, but keyword and sort cannot be used (tasks stay in the order they had when exported).</p>
+
+  <h2>What's on the screen</h2>
+  <table>
+    <tr>
+      <th>No.</th>
+      <th>Name</th>
+      <th>What it does / how to use it</th>
+    </tr>
+    <tr>
+      <td><span class="mark">1</span></td>
+      <td>&#9776; (Toggle Sidebar)</td>
+      <td>Opens and closes the sidebar.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">2</span></td>
+      <td>Tasks (title at the top)</td>
+      <td>Press it to open a menu for moving to other screens.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">3</span></td>
+      <td>Toggle Detail View</td>
+      <td>Opens and closes a panel to the right of the columns that shows the contents of the task you pressed. You can also see its attached tags, texts and notifications.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">4</span></td>
+      <td>Toggle Calendar</td>
+      <td>Opens and closes a calendar to the right of the columns (“See tasks by date” above).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>? (Help)</td>
+      <td>Opens this page.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Settings</td>
+      <td>Opens the settings screen (“Settings” below).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">7</span></td>
+      <td>Sidebar</td>
+      <td>Decides which tasks are shown in the selected column, by keyword, check status, sort, board, tag and period. “Search” and “Clear” are at the bottom.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">8</span></td>
+      <td>Column</td>
+      <td>The board's name is shown at the top. At the bottom of the column are the count, “Reload” (circular arrow) and “Close Column” (×).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">9</span></td>
+      <td>Task</td>
+      <td>Shows the checkbox, title and board name, and under them, if entered, the start date/time, end date/time and due date/time. Right-click (long-press) for the operations menu (<a href="records.html#menu">Adding Records</a>), double-click to show it larger.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">10</span></td>
+      <td>+</td>
+      <td>Opens the menu for making records (<a href="records.html#add">Adding Records</a>).</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>When a limit is exceeded:</strong> Anything that did not fit within the media limit is shown as "Not included" inside the exported file. Since the omission is visible, you can raise the limit and export again if needed.
-  </div>
+  <h3>Settings</h3>
+  <p>The settings related to this screen are on the settings screen opened with “Settings” at the top (<a href="application-config.html">Settings screen</a>).</p>
+  <table>
+    <tr>
+      <th>Item</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Default Task Board Name</td>
+      <td>The board selected from the start when you add a new task. The same applies to tasks made with “Make Task”. It has nothing to do with the column opened first.</td>
+    </tr>
+    <tr>
+      <td>Board Structure</td>
+      <td>Changes the order of the “Board” list in the sidebar.</td>
+    </tr>
+    <tr>
+      <td>Search Conditions</td>
+      <td>If you name and save conditions in “Task Search Conditions”, you can bring them up from the round button (Saved Search Conditions) that appears at the right end below the sidebar. Choose a name, and those conditions are put into the sidebar. If you have not saved any, the button does not appear.</td>
+    </tr>
+    <tr>
+      <td>Show Share Footer</td>
+      <td>Shows “Share” and “Share Management” at the bottom of the sidebar.</td>
+    </tr>
+  </table>
 
-  <h3>What the Recipient Sees</h3>
-  <p>The exported file is read-only. Tasks cannot be added, edited, checked off, or moved between boards. Double-clicking a task opens its details, from which related records can also be followed. If you kept the search condition sidebar, you can narrow by tag, check state, board and period, but text search and changing the sort order are not available (the order is fixed as it was at export time).</p>
-  <h2>Related Documents</h2>
+  <h2>Good to know</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Memo Pad Syntax Reference</a></li>
-    <li><a href="rykv.html">Life Log View</a></li>
+    <li>Long-pressing “+” or pressing the <kbd>Enter</kbd> key opens the Notepad, and <kbd>Ctrl</kbd>+<kbd>V</kbd> opens “Save Clipboard” (<a href="records.html#shortcuts">Adding Records</a>).</li>
+    <li>You can also add tasks with a chosen board using the Notepad's way of writing (<a href="kftl-syntax.html">Notepad Syntax Reference</a>).</li>
+  </ul>
+
+  <h2>If something goes wrong</h2>
+  <h3>I cannot see finished tasks</h3>
+  <p>When “Check Status” in the sidebar is “Unchecked”, checked tasks are not shown. Set it to “Checked” or “All”.</p>
+  <h3>Dragging does not change the board</h3>
+  <p>Dropping onto the “All” column does nothing. Open the column of the destination board and drop it there. On a smartphone you cannot drag, so long-press and choose the board again with “Edit”.</p>
+  <h3>A column opened by pressing a board stays empty</h3>
+  <p>When “Hot Reload” in the settings is off, nothing is loaded when you open a column or change conditions. Press that column, then press “Search” at the bottom of the sidebar.</p>
+  <h3>Tasks added in another app or on another device do not appear</h3>
+  <p>Long-press “Search” at the bottom of the sidebar. It rereads the places where records are stored and then shows the list again.</p>
+
+  <h2>Related pages</h2>
+  <ul>
+    <li><a href="records.html">Adding Records</a></li>
+    <li><a href="dashboard.html">Dashboard screen</a> — see the day's tasks together with summaries and a map</li>
+    <li><a href="rykv.html">Life Log View screen</a></li>
+    <li><a href="application-config.html">Settings screen</a></li>
+    <li><a href="kftl-syntax.html">Notepad Syntax Reference</a></li>
   </ul>

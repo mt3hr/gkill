@@ -1,185 +1,124 @@
-<!-- title: Notizblock-Syntaxreferenz -->
-  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <a href="kftl.html">Notizblock</a> &gt; <span>Notizblock-Syntaxreferenz</span></nav>
+<!-- title: Notizblock-Syntaxreferenz - Hilfe -->
+  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <a href="kftl.html">Bildschirm Notizblock</a> &gt; <span>Notizblock-Syntaxreferenz</span></nav>
+  <div class="back-link"><a href="kftl.html">&larr; Zurück zur Hilfe für den Notizblock</a></div>
+  <h1>Notizblock-Syntaxreferenz</h1>
+  <p>Text im Notizblock wird anhand des Zeichens am Zeilenanfang unterschieden. Mit diesen Zeichen können Sie im selben Feld außer Notizen auf einmal auch Tags, Stimmung, Ausgaben, Aufgaben, Zeiteinträge und mehr anlegen. Diese Seite fasst die Schreibweise für jedes Zeichen zusammen. Wie der Bildschirm bedient wird, steht unter <a href="kftl.html">Bildschirm Notizblock</a>.</p>
 
-<div class="back-link"><a href="kftl.html">&larr; Zurück zur Notizblock-Hilfe</a></div>
-
-<h1>Notizblock-Syntaxreferenz</h1>
-
-<p>Die Notizblock-Syntax ist ein textbasiertes Aufzeichnungsformat, das in gkill verwendet wird. Durch Präfixe am Zeilenanfang können Sie verschiedene Datentypen auf einmal eingeben. Im Folgenden werden alle 20 Anweisungstypen vorgestellt.</p>
-
-<h2>Anweisungsübersicht</h2>
-
-<table>
-  <tr><th>Präfix</th><th>ASCII</th><th>Typ</th><th>Beschreibung</th></tr>
-  <tr><td>(keins)</td><td>(keins)</td><td>Memo</td><td>Textnotiz aufzeichnen</td></tr>
-  <tr><td><code>。</code></td><td><code>#</code></td><td>Tag</td><td>Tags zuweisen</td></tr>
-  <tr><td><code>ーー</code></td><td><code>--</code></td><td>Textblock</td><td>Mehrzeiligen Text unverändert beibehalten</td></tr>
-  <tr><td><code>、</code></td><td><code>,</code></td><td>Trennzeichen</td><td>In einen neuen Datensatz aufteilen</td></tr>
-  <tr><td><code>、、</code></td><td><code>,,</code></td><td>Trennzeichen (+1 Sek.)</td><td>Aufteilen und Zeitstempel um 1 Sekunde erhöhen</td></tr>
-  <tr><td><code>？</code></td><td><code>?</code></td><td>Zugehörige Zeit</td><td>Zugehöriges Datum/Uhrzeit festlegen</td></tr>
-  <tr><td><code>？？</code></td><td><code>??</code></td><td>Wiederholung</td><td>Den Eintrag darüber an weiteren Terminen anlegen</td></tr>
-  <tr><td><code>ーか</code></td><td><code>/num</code></td><td>Numerischer Eintrag</td><td>Numerischen Wert aufzeichnen</td></tr>
-  <tr><td><code>ーみ</code></td><td><code>/mi</code></td><td>Aufgabe</td><td>Aufgabe erstellen</td></tr>
-  <tr><td><code>ーら</code></td><td><code>/mood</code></td><td>Stimmung</td><td>Stimmungswert (0-10) aufzeichnen</td></tr>
-  <tr><td><code>ーん</code></td><td><code>/expense</code></td><td>Ausgabe</td><td>Ausgabeninformationen aufzeichnen</td></tr>
-  <tr><td><code>ーち</code></td><td><code>/timeis</code></td><td>Zeitprotokoll (vollständig)</td><td>Zeit mit Anfang und Ende protokollieren</td></tr>
-  <tr><td><code>ーた</code></td><td><code>/start</code></td><td>Zeitprotokoll-Start</td><td>Zeitprotokoll starten</td></tr>
-  <tr><td><code>ーえ</code></td><td><code>/end</code></td><td>Zeitprotokoll-Ende</td><td>Passendes Zeitprotokoll beenden</td></tr>
-  <tr><td><code>ーいえ</code></td><td><code>/end?</code></td><td>Zeitprotokoll-Ende (falls vorhanden)</td><td>Beenden falls vorhanden (kein Fehler)</td></tr>
-  <tr><td><code>ーたえ</code></td><td><code>/endt</code></td><td>Zeitprotokoll per Tag beenden</td><td>Zeitprotokoll nach Tag-Name beenden</td></tr>
-  <tr><td><code>ーいたえ</code></td><td><code>/endt?</code></td><td>Zeitprotokoll per Tag beenden (falls vorhanden)</td><td>Per Tag beenden falls vorhanden</td></tr>
-  <tr><td><code>ーう</code></td><td><code>/url</code></td><td>Lesezeichen</td><td>URL-Lesezeichen aufzeichnen</td></tr>
-  <tr><td><code>～～</code></td><td><code>~~</code></td><td>Repost-Aufgabe</td><td>Einen vorhandenen Eintrag zur Aufgabe machen</td></tr>
-  <tr><td><code>！</code></td><td><code>!</code></td><td>Speichern</td><td>Dokument beenden und speichern</td></tr>
-</table>
-
-<h2>Details zu jeder Anweisung</h2>
-
-<h3>1. Memo (kein Präfix)</h3>
-<p>Zeilen ohne Präfix werden zu Memotext. Mehrere aufeinanderfolgende Zeilen werden zu einem Memo zusammengefasst.</p>
-<pre>Heute war das Wetter schön
-Ich bin spazieren gegangen</pre>
-
-<h3>2. Tag: <code>#</code></h3>
-<p>Stellen Sie <code>#</code> (oder <code>。</code>) an den Zeilenanfang, um Tags anzugeben. Trennen Sie mehrere Tags mit <code>,</code> (oder <code>、</code>).</p>
-<pre>#Tagebuch,Wetter</pre>
-<p>Schreiben Sie einen bisher nie verwendeten Tag-Namen und wollen speichern, erscheint die Rückfrage „Dies ist ein neues Tag. Möchten Sie es hinzufügen?" Das verhindert, dass sich durch Tippfehler sehr ähnliche Tags ansammeln.</p>
-
-<h3>3. Textblock: <code>--</code></h3>
-<p>Beginnen und enden Sie mit <code>--</code>. Alles dazwischen wird unverändert beibehalten.</p>
-<pre>--
-Dies ist ein
-mehrzeiliger
-Textblock
---</pre>
-
-<h3>4. Trennzeichen: <code>,</code></h3>
-<p>Teilt in einen neuen Datensatz auf. Alles nach dieser Zeile gehört zu einem neuen Datensatz.</p>
-<pre>Erstes Memo
+  <h2>Beginnen Sie mit diesem Beispiel</h2>
+  <pre>Beim Bäcker am Bahnhof vorbeigeschaut
+#Spaziergang
 ,
-Zweites Memo</pre>
+/expense
+Bäckerei
+Croissant
+-200
+,
+/mood
+8</pre>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/kftl-line-label.png" alt="Das Beispiel oben im Notizblock. In der Spalte links vom Eingabefeld steht für jede Zeile Notiz, Tag, Ausgabe, Geschäftsname, Titel, Stimmung oder Stimmungswert">
+    <figcaption>Das Beispiel oben im Notizblock. In der linken Spalte (den Zeilenbeschriftungen) sehen Sie, wie jede Zeile gelesen wird.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Zeilen 1–2: eine Notiz mit dem Tag „Spaziergang“.</li>
+    <li>Eine Zeile, die nur „,“ enthält, trennt zum nächsten Eintrag.</li>
+    <li>Ab „/expense“: eine Ausgabe im Geschäft „Bäckerei“, bei der 200 für ein Croissant ausgegeben wurden. Ausgegebenes Geld schreiben Sie negativ.</li>
+    <li>Ab „/mood“: ein Stimmungseintrag mit dem Wert 8 (4 Sterne).</li>
+  </ol>
+  </div>
+  </div>
+  <p>Wenn Sie „Speichern“ drücken, werden diese 3 Einträge gemeinsam gespeichert. Schon beim Schreiben können Sie an den Zeilenbeschriftungen links vom Eingabefeld prüfen, wie jede Zeile gelesen wird (siehe <a href="kftl.html#line-label">Bildschirm Notizblock</a>).</p>
 
-<h3>5. Trennzeichen (+1 Sekunde): <code>,,</code></h3>
-<p>Wie das Trennzeichen, aber der Zeitstempel wird um 1 Sekunde erhöht.</p>
-<pre>Erstes Memo
+  <h2>Regeln beim Schreiben</h2>
+  <ul>
+    <li><strong>Ein Zeichen steht allein in seiner Zeile.</strong> Werte wie Titel oder Zahlen schreiben Sie in die nächste Zeile. Schreiben Sie sie in dieselbe Zeile wie „/mood 8“, gibt es einen Fehler; schreiben Sie sie direkt dahinter wie „/mood8“, wird die Zeile als gewöhnlicher Notiztext gelesen. Nur das „#“ für Tags und das „?“ für Datum/Uhrzeit schreiben Sie in derselben Zeile direkt vor den Wert.</li>
+    <li><strong>Einträge trennen Sie durch eine Zeile, die nur „,“ enthält.</strong> Schreiben Sie in die Zeile nach dem Ende eines Eintrags (Zeilenbeschriftung „**********“) eine Notiz, erscheint „Bitte löschen Sie die Eingabe in der deaktivierten Zeile“.</li>
+    <li><strong>Aufgaben (<code>/mi</code>) und Zeiteinträge (<code>/timeis</code>) lesen eine feste Anzahl Zeilen der Reihe nach.</strong> Auch eine Zeile „,“ oder eine Zeichenzeile mittendrin wird als Wert eines Feldes gelesen. Wenn danach ein weiterer Eintrag folgt, füllen Sie nicht benötigte Felder mit leeren Zeilen und schreiben dann „,“. Steht der Eintrag ganz am Ende, müssen Sie nichts auffüllen.</li>
+    <li>Statt der ASCII-Zeichen können Sie auch die japanischen Formen aus der Spalte „Japanische Eingabeform“ der Tabelle unten verwenden.</li>
+  </ul>
+
+  <h2>Übersicht der Zeichen</h2>
+  <table>
+    <tr><th>Zeichen (ASCII)</th><th>Japanische Eingabeform</th><th>Ergebnis</th><th>Was Sie schreiben</th></tr>
+    <tr><td>(keins)</td><td>(keins)</td><td>Notiz</td><td>Zeilen ohne Zeichen. Aufeinanderfolgende Zeilen werden zu einer Notiz</td></tr>
+    <tr><td><code>#</code></td><td><code>。</code></td><td>Tag</td><td>In derselben Zeile den Namen des Tags</td></tr>
+    <tr><td><code>--</code></td><td><code>ーー</code></td><td>Text</td><td>Zeilen zwischen zwei „--“-Zeilen werden zu einem Text am Eintrag</td></tr>
+    <tr><td><code>,</code></td><td><code>、</code></td><td>Trennung</td><td>Ab hier beginnt der nächste Eintrag</td></tr>
+    <tr><td><code>,,</code></td><td><code>、、</code></td><td>Trennung (1 Sekunde versetzt)</td><td>Ab hier beginnt der nächste Eintrag, mit einer um 1 Sekunde späteren Zeit</td></tr>
+    <tr><td><code>?</code></td><td><code>？</code></td><td>Datum/Uhrzeit</td><td>In derselben Zeile Datum und Uhrzeit des Eintrags</td></tr>
+    <tr><td><code>??</code></td><td><code>？？</code></td><td>Wiederholen</td><td>Legt den Eintrag direkt darüber mehrfach mit anderen Daten an</td></tr>
+    <tr><td><code>/num</code></td><td><code>ーか</code></td><td>Numerischer Datensatz</td><td>Titel, Zahlenwert</td></tr>
+    <tr><td><code>/mi</code></td><td><code>ーみ</code></td><td>Aufgabe</td><td>Titel, Boardname, Start, Ende, Fälligkeitsdatum</td></tr>
+    <tr><td><code>/mood</code></td><td><code>ーら</code></td><td>Stimmung</td><td>Stimmungswert (0–10)</td></tr>
+    <tr><td><code>/expense</code></td><td><code>ーん</code></td><td>Ausgabe</td><td>Geschäftsname, Paare aus Artikelname und Betrag (ausgegebenes Geld negativ)</td></tr>
+    <tr><td><code>/timeis</code></td><td><code>ーち</code></td><td>Zeiteintrag (abgeschlossen)</td><td>Titel, Startzeit, Endzeit</td></tr>
+    <tr><td><code>/start</code></td><td><code>ーた</code></td><td>Zeiteintrag starten</td><td>Titel</td></tr>
+    <tr><td><code>/end</code></td><td><code>ーえ</code></td><td>Zeiteintrag beenden</td><td>Titel des zu beendenden Zeiteintrags</td></tr>
+    <tr><td><code>/end?</code></td><td><code>ーいえ</code></td><td>Zeiteintrag beenden (nichts tun, wenn keiner da ist)</td><td>Titel des zu beendenden Zeiteintrags</td></tr>
+    <tr><td><code>/endt</code></td><td><code>ーたえ</code></td><td>Zeiteintrag per Tag beenden</td><td>Tag des zu beendenden Zeiteintrags</td></tr>
+    <tr><td><code>/endt?</code></td><td><code>ーいたえ</code></td><td>Zeiteintrag per Tag beenden (nichts tun, wenn keiner da ist)</td><td>Tag des zu beendenden Zeiteintrags</td></tr>
+    <tr><td><code>/url</code></td><td><code>ーう</code></td><td>Lesezeichen</td><td>URL, Titel</td></tr>
+    <tr><td><code>~~</code></td><td><code>～～</code></td><td>Als Aufgabe anlegen</td><td>Macht den Eintrag direkt darüber unverändert zu einer Aufgabe</td></tr>
+    <tr><td><code>!</code></td><td><code>！</code></td><td>Speichern</td><td>Ein Zeilenumbruch nach dieser Zeile speichert</td></tr>
+  </table>
+
+  <h2>Schreibweise je Zeichen</h2>
+
+  <h3 id="memo">Notiz (ohne Zeichen)</h3>
+  <p>Zeilen ohne Zeichen werden zu einer Notiz. Aufeinanderfolgende Zeilen, auch leere, werden zu einer Notiz zusammengefasst.</p>
+  <pre>Heute war schönes Wetter
+Ich war spazieren</pre>
+
+  <h3 id="tag">Tag: <code>#</code></h3>
+  <p>Schreiben Sie „#“ an den Zeilenanfang und direkt dahinter den Namen des Tags. Mehrere Tags trennen Sie mit „,“ (auch „、“ geht). Statt „#“ können Sie auch das japanische „。“ verwenden.</p>
+  <pre>#Tagebuch,Wetter</pre>
+  <p>Ein Tag wird an den Eintrag direkt darüber angehängt. Steht es vor einem Eintrag, wird es an den Eintrag direkt darunter angehängt (nur bei Ausgaben schreiben Sie es nach der Betragszeile). Wenn Sie ein Tag schreiben, das Sie noch nie verwendet haben, werden Sie beim Speichern gefragt: „Dies ist ein neues Tag. Möchten Sie es hinzufügen?“ Diese Rückfrage soll verhindern, dass durch Tippfehler sehr ähnliche Tags entstehen.</p>
+
+  <h3 id="text">Text: <code>--</code></h3>
+  <p>Zeilen zwischen zwei Zeilen, die nur „--“ enthalten, werden zu einem Text am Eintrag direkt darüber. Er wird nicht Teil des Notiztextes, sondern hängt als eigener Text unter dem Eintrag.</p>
+  <pre>Notiz zur Besprechung
+--
+Unterlagen bis nächste Woche vorbereiten
+--</pre>
+  <p>Die Zeilen dazwischen bleiben als Text erhalten, auch wenn sie mit „#“ oder „?“ beginnen.</p>
+
+  <h3 id="split">Trennung: <code>,</code></h3>
+  <p>Alles ab hier wird zum nächsten Eintrag.</p>
+  <pre>Erste Notiz
+,
+Nächste Notiz</pre>
+
+  <h3 id="split-next-second">Trennung (1 Sekunde versetzt): <code>,,</code></h3>
+  <p>Wie die Trennung, aber die Zeit der folgenden Einträge liegt 1 Sekunde später. Die Zeilenbeschriftung ist „======“.</p>
+  <pre>Erste Notiz
 ,,
-Memo eine Sekunde später</pre>
+Notiz 1 Sekunde später</pre>
 
-<h3>6. Zugehörige Zeit: <code>?</code></h3>
-<p>Legt eine zugehörige Zeit fest. Format: <code>?YYYY-MM-DD</code>, <code>?YYYY-MM-DD HH:MM</code> oder <code>?YYYY-MM-DD HH:MM:SS</code></p>
-<pre>?2025-03-15 14:30</pre>
+  <h3 id="related-time">Datum/Uhrzeit: <code>?</code></h3>
+  <p>Wenn Sie hinter „?“ Datum und Uhrzeit schreiben, erhält der Eintrag dieses Datum und diese Uhrzeit. Ohne Angabe gilt der Zeitpunkt des Speicherns. Die Zeile darf vor oder hinter dem Eintrag stehen. Bei einer Ausgabe (/expense) gilt sie für den gesamten Einkauf.</p>
+  <pre>?2025-03-15 14:30</pre>
+  <p>Folgende Formen von Datum und Uhrzeit sind möglich. Die Datums- und Zeitzeilen von Zeiteinträgen und Aufgaben sowie die Daten beim Wiederholen schreiben Sie in denselben Formen.</p>
+  <table>
+    <tr><th>Schreibweise</th><th>Beispiel</th><th>Ergebnis</th></tr>
+    <tr><td>Datum mit Uhrzeit</td><td><code>2025-03-15 14:30</code> / <code>2025/03/15 14:30</code> / <code>2025-03-15 14:30:00</code></td><td>Genau wie geschrieben</td></tr>
+    <tr><td>Nur Datum</td><td><code>2025-03-15</code> / <code>2025/03/15</code></td><td>0:00 Uhr an diesem Tag</td></tr>
+    <tr><td>Monat und Tag mit Uhrzeit</td><td><code>03/15 14:30</code> / <code>3/15 14:30</code></td><td>Dieser Tag und diese Uhrzeit im laufenden Jahr</td></tr>
+    <tr><td>Nur Uhrzeit</td><td><code>14:30</code> / <code>14:30:00</code></td><td>Diese Uhrzeit heute</td></tr>
+  </table>
+  <p>Wenn Sie mit dem Jahr beginnen, schreiben Sie Monat und Tag zweistellig (März ist <code>03</code>). Zwischen Datum und Uhrzeit steht ein Leerzeichen (ein <code>T</code> geht auch). Monat und Tag allein (<code>3/15</code>) werden nicht erkannt.</p>
 
-<div class="tip">
-  <strong>Hinweis:</strong> <code>#</code> am Zeilenanfang wird als Tag-Präfix interpretiert, <code>?</code> als Datum/Uhrzeit. Um diese Zeichen als normalen Text zu verwenden, umschließen Sie sie mit einem Textblock (<code>--</code>).
-</div>
-
-<h3>7. Numerischer Eintrag: <code>/num</code></h3>
-<p>Nächste Zeile: Titel, dann nächste Zeile: numerischer Wert.</p>
-<pre>/num
-Gewicht
-65.5</pre>
-
-<h3>8. Aufgabe: <code>/mi</code></h3>
-<p>Folgende Zeilen: Titel, Board-Name, geschätzte Startzeit, geschätzte Endzeit, Frist (alles außer dem Titel ist optional).</p>
-<p>Wie bei Ausgaben können Tag-Zeilen, die mit <code>#</code> beginnen, und <code>--</code>-Textblöcke dazwischen stehen. Diese Zeilen verbrauchen keine Feldposition.</p>
-<pre>/mi
-Bericht schreiben
-Arbeit
-2025-03-20</pre>
-
-<h3>9. Stimmung: <code>/mood</code></h3>
-<p>Nächste Zeile: Stimmungswert (Ganzzahl 0-10).</p>
-<pre>/mood
-7</pre>
-
-<h3>10. Ausgabe: <code>/expense</code></h3>
-<p>Nächste Zeile: Geschäftsname, dann Paare von (Artikelname, Betrag) wiederholt.</p>
-<pre>/expense
-Supermarkt
-Sandwich
-150
-Getränk
-120</pre>
-<p>Eine <code>#</code>-Tag-Zeile oder ein <code>--</code>-Textblock nach einer Betragszeile gilt <strong>nur für diese Zahlung</strong>, sodass jede Zahlung eigene erhalten kann.</p>
-<pre>/expense
-Supermarkt
-Sandwich
-150
-#Essen
---
-Für das Frühstück
---
-Getränk
-120
-#Getränk</pre>
-<p>Datum und Uhrzeit aus <code>?</code> gelten für den gesamten Einkauf, nicht für eine einzelne Zahlung.</p>
-<div class="tip">
-  <strong>Hinweis:</strong> Schreiben Sie Tags und Texte nach der Betragszeile. Vor <code>/expense</code> oder direkt nach dem Geschäftsnamen gibt es keine Zahlung, der sie zugeordnet werden könnten, und die Zeile gilt als ungültig.
-</div>
-
-<h3>11. Zeitprotokoll (vollständig): <code>/timeis</code></h3>
-<p>Folgende Zeilen: Titel, Startzeit, Endzeit.</p>
-<pre>/timeis
-Besprechung
-2025-03-15 10:00
-2025-03-15 11:30</pre>
-
-<h3>12. Zeitprotokoll-Start: <code>/start</code></h3>
-<p>N&auml;chste Zeile: Titel. Die Startzeit ist die aktuelle Zeit (oder die zuvor mit dem <code>?</code>-Pr&auml;fix f&uuml;r die zugeordnete Zeit angegebene Zeit).</p>
-<pre>/start
-Arbeitsbeginn</pre>
-<p>Um zu einer bestimmten Zeit zu starten, geben Sie die zugeordnete Zeit vorher an.</p>
-<pre>?2025-03-15 09:00
-/start
-Arbeitsbeginn</pre>
-
-<h3>13. Zeitprotokoll-Ende: <code>/end</code></h3>
-<p>Nächste Zeile: Titel. Findet ein passendes gestartetes Zeitprotokoll und beendet es. Laufen mehrere Zeitprotokolle mit demselben Titel, wird nur das zuletzt gestartete beendet (gelöschte Zeitprotokolle werden nicht berücksichtigt).</p>
-<pre>/end
-Arbeitsbeginn</pre>
-
-<h3>14. Zeitprotokoll-Ende (falls vorhanden): <code>/end?</code></h3>
-<p>Wie Zeitprotokoll-Ende, erzeugt aber keinen Fehler, wenn kein passendes Zeitprotokoll existiert.</p>
-<pre>/end?
-Arbeitsbeginn</pre>
-
-<h3>15. Zeitprotokoll per Tag beenden: <code>/endt</code></h3>
-<p>Nächste Zeile: Tag-Name. Findet und beendet ein Zeitprotokoll anhand seines Tags. Laufen mehrere Zeitprotokolle mit diesem Tag, wird nur das zuletzt gestartete beendet (gelöschte Zeitprotokolle werden nicht berücksichtigt).</p>
-<pre>/endt
-Arbeit</pre>
-
-<h3>16. Zeitprotokoll per Tag beenden (falls vorhanden): <code>/endt?</code></h3>
-<p>Wie Zeitprotokoll per Tag beenden, erzeugt aber keinen Fehler, wenn kein passendes Zeitprotokoll existiert.</p>
-<pre>/endt?
-Arbeit</pre>
-
-<h3>17. Lesezeichen: <code>/url</code></h3>
-<p>Nächste Zeile: URL, dann nächste Zeile: Titel.</p>
-<pre>/url
-https://example.com
-Lieblingsseite</pre>
-
-<h3>18. Repost-Aufgabe: <code>~~</code></h3>
-<p>Beginnt mit <code>~~</code> und endet mit <code>~~</code>. Macht den unmittelbar darüber geschriebenen Eintrag zu einer Aufgabe, ohne seinen Inhalt neu zu schreiben. Es gibt keine Titelzeile: der ursprüngliche Eintrag wird unverändert angezeigt. Im Block werden Boardname, geplanter Startzeitpunkt, geplanter Endzeitpunkt und Fälligkeitsdatum in dieser Reihenfolge eingetragen (alle optional). Ein <code>?</code> vor einem Datum führt zu einem Fehler. Eine Zeile, die mit <code>#</code> beginnt, wird zu einem Tag der Aufgabe selbst und darf vor oder nach dem Boardnamen stehen.</p>
-<pre>Notiz zu einem Artikel für später
-~~
-#arbeit
-Einkaufen
-2025-03-20
-
-2025-03-22
-~~</pre>
-
-<h3>19. Wiederholung: <code>??</code></h3>
-<p>Beginnt mit <code>??</code> und endet mit <code>??</code>. Legt den unmittelbar darüber geschriebenen Eintrag an weiteren Terminen erneut an. Im Block werden die folgenden vier Zeilen der Reihe nach eingetragen. Zeile 3 und 4 können weggelassen werden, indem früher mit <code>??</code> geschlossen wird.</p>
-<table>
-  <tr><th>Zeile</th><th>Bedeutung</th><th>Schreibweise</th></tr>
-  <tr><td>1</td><td>Welche Tage (erforderlich)</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
-  <tr><td>2</td><td>Wie oft, oder das Enddatum (erforderlich)</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
-  <tr><td>3</td><td>Auch anlegen, wenn derselbe Eintrag schon existiert (optional, Standard <code>no</code>)</td><td><code>no</code> / <code>yes</code></td></tr>
-  <tr><td>4</td><td>Ab wann (optional, Standard jetzt)</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
-</table>
-<pre>/mi
+  <h3 id="repeat">Wiederholen: <code>??</code></h3>
+  <p>Beginnen Sie mit einer Zeile, die nur „??“ enthält, und schließen Sie mit einer Zeile, die nur „??“ enthält. Der Eintrag direkt darüber wird mehrfach mit anderen Daten angelegt. Dazwischen schreiben Sie die folgenden 4 Zeilen der Reihe nach. Die Zeilen 3 und 4 können Sie weglassen und den Block vorher mit „??“ schließen.</p>
+  <table>
+    <tr><th>Zeile</th><th>Inhalt</th><th>Schreibweise</th></tr>
+    <tr><td>1</td><td>Tage, an denen wiederholt wird (Pflicht)</td><td><code>daily</code> / <code>fri</code> / <code>mon,wed,fri</code> / <code>6w fri</code> / <code>monthly 15</code> / <code>2nd fri</code> / <code>last fri</code></td></tr>
+    <tr><td>2</td><td>Anzahl oder letztes Datum (Pflicht)</td><td><code>3</code> / <code>2026-12-31</code></td></tr>
+    <tr><td>3</td><td>Auch anlegen, wenn derselbe Eintrag schon existiert (optional, standardmäßig nicht)</td><td><code>no</code> / <code>yes</code> (auch <code>いいえ</code> / <code>はい</code>)</td></tr>
+    <tr><td>4</td><td>Ab wann begonnen wird (optional, standardmäßig jetzt)</td><td><code>2026-09-12</code> / <code>9/12 18:00</code></td></tr>
+  </table>
+  <pre>/mi
 Wochenbericht
 Arbeit
 18:00
@@ -187,51 +126,167 @@ Arbeit
 fri
 3
 ??</pre>
-<p>Dieses Beispiel legt an den nächsten drei Freitagen jeweils um 18:00 eine Aufgabe „Wochenbericht“ an. Alle Datums- und Zeitangaben des Eintrags werden um dieselbe Anzahl Tage verschoben, die Abstände zwischen Beginn, Ende und Fälligkeit bleiben also erhalten. Bei einer Aufgabe ganz ohne Datum ist das nicht möglich, weil es keinen Platz für die wiederholten Termine gäbe.</p>
-<p>Da Zeile 3 standardmäßig <code>no</code> ist, <strong>entstehen beim erneuten Speichern desselben Textes keine Duplikate.</strong> Schlägt das Speichern fehl, wird nichts angelegt; speichern Sie einfach denselben Text noch einmal.</p>
-<div class="tip">
-  <strong>Hinweis:</strong> Nicht existierende Termine werden übersprungen (<code>monthly 31</code> überspringt den Februar, <code>5th fri</code> überspringt Monate ohne fünften Freitag). Mit Zeitprotokoll-Start (<code>/start</code>) und Zeitprotokoll-Ende (<code>/end</code>, <code>/end?</code>, <code>/endt</code>, <code>/endt?</code>) ist es nicht verwendbar. Pro Speichervorgang können höchstens 1000 Einträge angelegt werden.
-</div>
+  <p>Dieses Beispiel legt ab dem nächsten Freitag 3 Aufgaben „Wochenbericht“ an, jede Woche um 18:00. Alle Daten und Uhrzeiten des Eintrags verschieben sich um dieselbe Anzahl Tage, sodass die Abstände zwischen Start, Ende und Fälligkeitsdatum erhalten bleiben. Für Aufgaben ganz ohne Datum oder Uhrzeit geht das nicht (es gibt nichts zu verschieben).</p>
+  <p>Ohne Zeile 3 wird an Tagen, an denen es denselben Eintrag schon gibt, nichts angelegt. Deshalb <strong>entstehen keine Duplikate, wenn Sie denselben Inhalt noch einmal speichern.</strong> Schlägt das Speichern fehl, wird kein einziger Eintrag angelegt; speichern Sie dann einfach denselben Inhalt erneut.</p>
+  <div class="tip">
+    <strong>Hinweis:</strong> Nicht existierende Tage werden übersprungen (<code>monthly 31</code> überspringt den Februar, <code>5th fri</code> Monate ohne fünften Freitag). Für das Starten (/start) und Beenden (/end, /end?, /endt, /endt?) von Zeiteinträgen kann es nicht verwendet werden. Pro Speichern lassen sich höchstens 1000 Einträge anlegen.
+  </div>
 
-<h3>20. Speichern: <code>!</code></h3>
-<p>Beendet das Dokument und führt den Speichervorgang aus.</p>
-<p>Die Zeile <code>!</code> selbst zählt nicht als Wertzeile. Schreiben Sie zum Beispiel in der Zeile nach <code>/timeis</code> nur <code>!</code>, erscheint der Fehler „kein Inhalt“, weil der Titel fehlt, und nichts wird gespeichert. Schreiben Sie in die Zeile nach der Typzeile den Text, die Zahl oder den Titel und fügen Sie dann <code>!</code> an.</p>
-<p>Ein Eintrag ohne Inhalt (eine Notiz ohne Text, eine Aufgabe ohne Titel, eine Ausgabe nur mit dem Ladennamen, ein Zahlenwert ohne Zahl), ein Tag oder eine zugehörige Zeit ohne Ziel und ein unlesbares Termindatum werden vor dem Speichern als Fehler je Zeile angezeigt (die Zeile wird rosa). Hat auch nur eine Zeile einen Fehler, schreibt dieser Speichervorgang nichts.</p>
-<pre>!</pre>
+  <h3 id="kc">Numerischer Datensatz: <code>/num</code></h3>
+  <p>In die nächste Zeile schreiben Sie den Titel, in die Zeile danach den Zahlenwert. Auch Dezimalzahlen sind möglich.</p>
+  <pre>/num
+Gewicht
+65.5</pre>
 
-<h2>Vollständiges Beispiel</h2>
+  <h3 id="mi">Aufgabe: <code>/mi</code></h3>
+  <p>Ab der nächsten Zeile schreiben Sie Titel, Boardname, Start, Ende und Fälligkeitsdatum jeweils in eine eigene Zeile. Außer dem Titel ist alles optional. Nicht benötigte Felder lassen Sie als leere Zeile (in der Zeilenbeschriftung erscheint dann z. B. „Kein Start“ oder „Keine Fälligkeit“).</p>
+  <pre>/mi
+Bericht schreiben
+Arbeit
 
-<p>Nachfolgend ein vollständiges Notizblock-Syntax-Dokument, das mehrere Anweisungstypen kombiniert.</p>
 
-<pre>Tagebuch von heute
+2025-03-20</pre>
+  <p>Dieses Beispiel legt im Board „Arbeit“ die Aufgabe „Bericht schreiben“ mit dem Fälligkeitsdatum 2025-03-20 an (Start und Ende sind leere Zeilen).</p>
+  <ul>
+    <li>Ohne Boardname landet die Aufgabe im Board aus „Standard-Boardname für Aufgaben“ in den Einstellungen (anfangs „Inbox“).</li>
+    <li>Wenn Sie den Namen eines noch nicht vorhandenen Boards schreiben, werden Sie beim Speichern gefragt: „Dies ist ein neues Board. Soll es hinzugefügt werden?“</li>
+    <li>Start, Ende und Fälligkeitsdatum schreiben Sie in den oben genannten Formen von Datum und Uhrzeit. Ein „?“ am Zeilenanfang ist nicht erlaubt („？ kann in einer Zeile mit geplantem Datum/Uhrzeit nicht verwendet werden“).</li>
+    <li>Zeilen für Tags (#), Texte (--) und Wiederholungen (??) zählen nicht als Felder und dürfen auch mittendrin stehen.</li>
+    <li>Eine Zeile „,“ oder eine Zeichenzeile wird als Wert eines Feldes gelesen. Wenn nach der Aufgabe ein weiterer Eintrag folgt, schreiben Sie bis einschließlich der Zeile für das Fälligkeitsdatum (nicht benötigte Felder als leere Zeilen) und dann „,“. Steht die Aufgabe am Ende, müssen Sie nichts auffüllen.</li>
+  </ul>
+
+  <h3 id="mood">Stimmung: <code>/mood</code></h3>
+  <p>In die nächste Zeile schreiben Sie den Stimmungswert als ganze Zahl von 0 bis 10. Im Vergleich zu den Sternen, die Sie auf dem Bildschirm über „＋“ → „Stimmung“ vergeben, entspricht ein Stern 2 und ein halber Stern 1 (5 Sterne sind 10; siehe <a href="records.html#mood">Einträge anlegen</a>).</p>
+  <pre>/mood
+7</pre>
+
+  <h3 id="expense">Ausgabe: <code>/expense</code></h3>
+  <p>In die nächste Zeile schreiben Sie den Geschäftsnamen, danach folgen paarweise Zeilen mit Artikelname und Betrag. Jedes Paar wird zu einer Ausgabe. Ausgegebenes Geld schreiben Sie negativ (z. B. <code>-150</code>). Ein positiver Betrag wird zur Einnahme, und in der Zeilenbeschriftung steht „Einnahme“ (in der Liste steht vor dem Titel einer Einnahme ↑, vor dem Titel einer Ausgabe ↓).</p>
+  <pre>/expense
+Kiosk
+Onigiri
+-150
+Tee
+-120</pre>
+  <p>Wenn Sie nach einer Betragszeile ein Tag mit „#“ oder einen Text mit „--“ schreiben, gehört es <strong>nur zu dieser Zahlung</strong>. So können Sie jede Zahlung einzeln versehen.</p>
+  <pre>/expense
+Kiosk
+Onigiri
+-150
+#Essen
+--
+Fürs Frühstück
+--
+Tee
+-120
+#Getränke</pre>
+  <p>Ein Datum mit „?“ gilt nicht je Zahlung, sondern für den gesamten Einkauf.</p>
+  <div class="tip">
+    <strong>Hinweis:</strong> Tags und Texte schreiben Sie nach der Betragszeile. Stehen sie vor „/expense“ oder direkt unter dem Geschäftsnamen, ist nicht klar, zu welcher Zahlung sie gehören, und es erscheint „Schreiben Sie Tags und Texte einer Ausgabe nach der Betragszeile“. Steht nur ein Artikelname ohne Betragszeile da, erscheint „Titel- und Betragsanzahl stimmen nicht überein“.
+  </div>
+
+  <h3 id="timeis">Zeiteintrag (abgeschlossen): <code>/timeis</code></h3>
+  <p>Ab der nächsten Zeile schreiben Sie Titel, Startzeit und Endzeit jeweils in eine eigene Zeile. Damit tragen Sie etwas, das schon vorbei ist, nachträglich ein.</p>
+  <pre>/timeis
+Besprechung
+2025-03-15 10:00
+2025-03-15 11:30</pre>
+
+  <h3 id="start">Zeiteintrag starten: <code>/start</code></h3>
+  <p>In die nächste Zeile schreiben Sie den Titel. Als Startzeit gilt der Zeitpunkt des Speicherns (oder die mit „?“ angegebene Zeit). Bis Sie ihn beenden, erscheint er unter <a href="playing.html">Bildschirm Laufend</a>.</p>
+  <pre>/start
+Lesen</pre>
+  <p>Soll er zu einer bestimmten Zeit begonnen haben, schreiben Sie das Datum vorher.</p>
+  <pre>?2025-03-15 09:00
+/start
+Lesen</pre>
+
+  <h3 id="end">Zeiteintrag beenden: <code>/end</code></h3>
+  <p>In die nächste Zeile schreiben Sie den Titel des zu beendenden Zeiteintrags. Beendet wird ein noch laufender Zeiteintrag mit exakt demselben Titel. Gibt es mehrere, wird nur der zuletzt gestartete beendet. Als Endzeit gilt der Zeitpunkt des Speicherns (oder die mit „?“ angegebene Zeit).</p>
+  <pre>/end
+Lesen</pre>
+  <p>Wird kein passender Zeiteintrag gefunden, erscheint „Zu beendender Zeiteintrag wurde nicht gefunden“, und es wird nichts gespeichert. Wenn Sie in den Einstellungen Suchbedingungen für „Laufend“ festgelegt haben, kommen nur Zeiteinträge in Frage, die diese Bedingungen erfüllen.</p>
+
+  <h3 id="end-if-exist">Zeiteintrag beenden (nichts tun, wenn keiner da ist): <code>/end?</code></h3>
+  <p>Wie „/end“, aber es gibt keinen Fehler, wenn kein zu beendender Zeiteintrag gefunden wird.</p>
+  <pre>/end?
+Lesen</pre>
+
+  <h3 id="end-by-tag">Zeiteintrag per Tag beenden: <code>/endt</code></h3>
+  <p>In die nächste Zeile schreiben Sie den Namen eines Tags. Beendet wird ein noch laufender Zeiteintrag mit diesem Tag. Gibt es mehrere, wird nur der zuletzt gestartete beendet.</p>
+  <pre>/endt
+Arbeit</pre>
+
+  <h3 id="end-by-tag-if-exist">Zeiteintrag per Tag beenden (nichts tun, wenn keiner da ist): <code>/endt?</code></h3>
+  <p>Wie „/endt“, aber es gibt keinen Fehler, wenn kein zu beendender Zeiteintrag gefunden wird.</p>
+  <pre>/endt?
+Arbeit</pre>
+
+  <h3 id="url">Lesezeichen: <code>/url</code></h3>
+  <p>In die nächste Zeile schreiben Sie die URL, in die Zeile danach den Titel. Der Titel ist optional.</p>
+  <pre>/url
+https://example.com
+Lieblingsseite</pre>
+
+  <h3 id="to-task">Als Aufgabe anlegen: <code>~~</code></h3>
+  <p>Beginnen Sie mit einer Zeile, die nur „~~“ enthält, und schließen Sie mit einer Zeile, die nur „~~“ enthält. Der Eintrag direkt darüber wird ohne Neuschreiben unverändert zu einer Aufgabe. Eine Titelzeile gibt es nicht (der ursprüngliche Eintrag wird so angezeigt, wie er ist). Dazwischen schreiben Sie der Reihe nach Boardname, Start, Ende und Fälligkeitsdatum (alles optional). Ein „?“ am Anfang einer Datumszeile führt zu einem Fehler. Zeilen, die mit „#“ beginnen, werden zu Tags der Aufgabe und dürfen vor oder nach dem Boardnamen stehen.</p>
+  <pre>Notiz zu einem Artikel, den ich später lese
+~~
+#Arbeit
+Einkaufen
+2025-03-20
+
+2025-03-22
+~~</pre>
+
+  <h3 id="save">Speichern: <code>!</code></h3>
+  <p>Eine Zeile aus nur „!“ mit anschließendem Zeilenumbruch wirkt wie „Speichern“. Auch das japanische „！“ funktioniert. Alles unterhalb der „!“-Zeile wird nicht gespeichert.</p>
+  <p>Die „!“-Zeile zählt nicht als Wertzeile. Schreiben Sie zum Beispiel direkt nach <code>/timeis</code> eine Zeile mit nur „!“, fehlt der Titel; es erscheint „Zeiteintrag ohne Inhalt wurde übersprungen“, und es wird nichts gespeichert. Schreiben Sie nach einer Zeichenzeile erst Titel oder Zahlen und danach „!“.</p>
+  <pre>!</pre>
+
+  <h2 id="example">Kombiniertes Beispiel</h2>
+  <pre>Heutiges Tagebuch
 #Tagebuch,Wetter
 ?2025-03-15
-,
-/mi
-Einkaufen gehen
-Persönlich
 ,
 /expense
 Supermarkt
 Äpfel
-200
+-200
 Milch
-180
+-180
+,
+/mood
+8
 ,
 /start
 Lesen
 ,
-/mood
-8
+/mi
+Einkaufen gehen
+Privat
 !</pre>
-
-<div class="tip">
-  <strong>Tipp:</strong> Verwenden Sie <code>,</code>, um mehrere Datensätze innerhalb eines Dokuments zu trennen. Wenn Sie <code>!</code> ans Ende setzen, wird automatisch gespeichert.
-</div>
-
-  <h2>Verwandte Dokumente</h2>
   <ul>
-    <li><a href="kftl.html">Notizblock</a></li>
-    <li><a href="mkfl.html">Zeiteintrag-Notizblock</a></li>
-    <li><a href="kftl-template-struct.html">Vorlagenstruktur</a></li>
+    <li>Zeilen 1–3: eine Notiz mit den Tags „Tagebuch“ und „Wetter“ und dem Datum 2025-03-15.</li>
+    <li>Ab „/expense“: zwei Ausgaben im Supermarkt, 200 für Äpfel und 180 für Milch.</li>
+    <li>Ab „/mood“: ein Stimmungseintrag mit dem Wert 8.</li>
+    <li>Ab „/start“: der Zeiteintrag „Lesen“ wird gestartet.</li>
+    <li>Ab „/mi“: die Aufgabe „Einkaufen gehen“ im Board „Privat“. Weil eine Aufgabe eine feste Anzahl Feldzeilen hat, steht sie am Ende.</li>
+    <li>Mit einem Zeilenumbruch nach dem letzten „!“ wird alles zusammen gespeichert.</li>
+  </ul>
+
+  <h2>Wenn etwas nicht klappt</h2>
+  <ul>
+    <li>„Das Zeichen muss allein in seiner Zeile stehen, der Wert in der nächsten“ – Sie haben Zeichen und Wert in dieselbe Zeile geschrieben. Schreiben Sie den Wert in die nächste Zeile.</li>
+    <li>„Bitte löschen Sie die Eingabe in der deaktivierten Zeile“ – Sie haben in die Zeile nach dem Ende eines Eintrags eine Notiz geschrieben. Fügen Sie dazwischen eine Zeile „,“ ein.</li>
+    <li>„Datum/Uhrzeit konnte nicht interpretiert werden“ – Datum oder Uhrzeit haben eine falsche Form. Schreiben Sie sie in den oben genannten Formen. Die Meldung erscheint auch, wenn Sie „,“ schreiben, ohne die Felder einer Aufgabe oder eines Zeiteintrags ausgefüllt zu haben.</li>
+    <li>„Es gibt keinen Eintrag, an den Tag, Text oder zugehörige Zeit angehängt werden können“ – Sie haben nur Tags, Texte oder Datum/Uhrzeit geschrieben, aber keinen Eintrag, an den sie angehängt werden könnten.</li>
+  </ul>
+  <p>Weitere Meldungen und was passiert, wenn nicht gespeichert werden kann, finden Sie unter „Wenn etwas nicht klappt“ auf der Seite <a href="kftl.html">Bildschirm Notizblock</a>.</p>
+
+  <h2>Verwandte Seiten</h2>
+  <ul>
+    <li><a href="kftl.html">Bildschirm Notizblock</a></li>
+    <li><a href="mkfl.html">Bildschirm Zeiteintrag-Notizblock</a></li>
+    <li><a href="kftl-template-struct.html">Vorlagenstruktur</a> – Häufig geschriebene Formen als Vorlage speichern</li>
   </ul>

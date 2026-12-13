@@ -1,54 +1,77 @@
 <!-- title: Reloj (Wear OS) - Ayuda -->
   <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Reloj (Wear OS)</span></nav>
   <h1>Reloj (Wear OS)</h1>
-  <p>Desde un reloj Wear OS (como un Pixel Watch) puede registrar con plantillas del bloc de notas, terminar una entrada de tiempo en curso y registrar su estado de ánimo. Intervienen dos aplicaciones: «gkill wear» en el reloj y «Configuración de gkill wear» en el teléfono. El teléfono retransmite cada registro al servidor, así que debe estar cerca y emparejado con el reloj.</p>
+  <p>Desde un reloj con Wear OS (como el Pixel Watch) puede hacer registros con las plantillas del Bloc de notas, finalizar entradas de tiempo en curso o registrar su estado de ánimo. Úselo cuando quiera registrar algo al momento desde la muñeca, sin sacar el smartphone.</p>
+  <p>Se usan dos aplicaciones: «gkill wear» en el reloj y «gkill wear Companion» en el smartphone. El smartphone hace de intermediario y envía los registros a gkill, así que tiene que estar cerca y emparejado con el reloj.</p>
 
   <h2>Qué necesita</h2>
   <ul>
-    <li>Un reloj Wear OS emparejado con su teléfono</li>
-    <li>Un servidor gkill al que el teléfono pueda conectarse (si se ejecuta en un PC doméstico, permita las conexiones de otros dispositivos en la configuración del servidor)</li>
+    <li>Un reloj con Wear OS y un smartphone Android emparejado con él</li>
+    <li>Las dos aplicaciones. Instale <code>gkill_wear_companion_….apk</code> de los archivos de gkill en el smartphone, y <code>gkill_wear_watch_….apk</code> en el reloj.</li>
+    <li>Un gkill al que se pueda conectar desde el smartphone. Si lo ejecuta en el ordenador de casa, inicie sesión con la cuenta de administrador (<code>admin</code>) y cambie estas tres cosas en Configuración → Configuración del servidor («Usarlo desde otros dispositivos» de <a href="server-config.html">Configuración del servidor</a>).
+      <ul>
+        <li>Poner en «Dirección» algo distinto de <code>127.0.0.1</code> (por ejemplo: <code>:9999</code>)</li>
+        <li>Desactivar «Permitir solo acceso local»</li>
+        <li>Activar «Habilitar TLS» (la aplicación del smartphone solo se conecta a otros dispositivos por https://)</li>
+      </ul>
+    </li>
     <li>Su ID de usuario y contraseña de gkill</li>
   </ul>
 
-  <h2>Configurar el teléfono</h2>
+  <h2>Configuración en el smartphone</h2>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-companion-settings.png" alt="Pantalla «Configuración de gkill wear» del smartphone. Tiene los campos URL del servidor, ID de usuario y Contraseña, la casilla Permitir certificado autofirmado y el botón Guardar y probar conexión">
+    <figcaption>Pantalla «Configuración de gkill wear» del smartphone.</figcaption>
+  </figure>
+  <div class="figure-side-text">
   <ol>
-    <li>Instale y abra «Configuración de gkill wear» en el teléfono.</li>
-    <li>Introduzca la URL del servidor, el ID de usuario y la contraseña y pulse «Guardar y probar conexión».</li>
-    <li>Para un servidor HTTPS autofirmado, active «Permitir certificado autofirmado». La primera prueba de conexión muestra la huella del certificado; confirme que pertenece a su servidor y pulse «Confiar y guardar» (pulse «Rechazar» si no la reconoce).</li>
-    <li>Cuando aparezca «Conexión correcta», la configuración está lista. No hay nada que configurar en el reloj.</li>
+    <li>Abra «gkill wear Companion» en el smartphone. Se abre la pantalla «Configuración de gkill wear».</li>
+    <li>Escriba en el primer campo la dirección del servidor (al principio, <code>http://localhost:9999</code>) y, debajo, «ID de usuario» y «Contraseña», y pulse «Guardar y probar conexión».</li>
+    <li>Si usa un certificado creado por usted mismo con gkill (por ejemplo, con «Generar archivos TLS autofirmados» de la configuración), active antes «Permitir certificado autofirmado». Durante la prueba de conexión se abre la pantalla «Verifica el certificado», y debajo de «SHA-256» aparece la huella del certificado. Compruebe que es la de su gkill y pulse «Confiar y guardar» (si no la reconoce, pulse «Rechazar»).</li>
+    <li>Si aparece «¡Conexión correcta!», la configuración ha terminado. En el reloj no hay nada que configurar.</li>
   </ol>
+  </div>
+  </div>
   <div class="tip">
-    http:// solo funciona para el propio teléfono (localhost). Use https:// para un servidor de su red doméstica o externo.
+    Por http:// solo se puede conectar al gkill que se ejecuta dentro del propio smartphone (<code>localhost</code> o <code>127.0.0.1</code>). Para el ordenador de casa o servidores externos, use https://.
   </div>
 
   <h2>Uso en el reloj</h2>
-  <p>Abra la ficha o la aplicación «gkill wear» en el reloj y verá tres entradas.</p>
-  <table>
-    <tr>
-      <th>Entrada</th>
-      <th>Qué hace</th>
-    </tr>
-    <tr>
-      <td>📝 Registrar</td>
-      <td>Elija una plantilla del bloc de notas y regístrela. Las plantillas son las que edita en «Estructura de plantillas» en la pantalla de configuración (la primera vez se obtienen a través del teléfono y después se muestran desde la caché; «🔄 Actualizar» las vuelve a obtener).</td>
-    </tr>
-    <tr>
-      <td>▶ En curso</td>
-      <td>Lista las entradas de tiempo en curso. Elija una, confirme «¿Terminar?» y se registra la hora de fin.</td>
-    </tr>
-    <tr>
-      <td>⭐️ Ánimo</td>
-      <td>Registra su estado de ánimo con cinco estrellas. Toque la mitad izquierda o derecha de una estrella para elegir en pasos de 0,5 (1–10); el valor es el mismo que el del registro de ánimo en la web.</td>
-    </tr>
-  </table>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-home.png" alt="Primera pantalla de la aplicación del reloj. Tres botones en vertical: Registrar, En curso y Ánimo">
+    <figcaption>Primera pantalla de la aplicación del reloj.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>Al abrir la tarjeta del reloj o la aplicación «gkill wear», hay tres entradas.</p>
+  <ul class="terms">
+    <li><strong>📝 Registrar</strong> — elija una plantilla del Bloc de notas. Se le pregunta «¿Registrar “…”?»; con ✓ se registra y con ✕ se cancela. Aparecen las plantillas creadas en «Estructura de plantillas» de la pantalla de configuración (<a href="kftl-template-struct.html">Estructura de plantillas</a>).</li>
+    <li><strong>▶ En curso</strong> — muestra las entradas de tiempo en curso junto con el tiempo transcurrido desde su inicio. Al elegir una, se le pregunta «¿Finalizar “…”?»; si pulsa ✓, la entrada de tiempo se finaliza en ese momento.</li>
+    <li><strong>⭐️ Ánimo</strong> — registra su estado de ánimo con hasta cinco estrellas (más abajo).</li>
+  </ul>
+  </div>
+  </div>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-mood-confirm.png" alt="Pantalla «¿Registrar este estado de ánimo?» del reloj. Hay tres estrellas y media marcadas y, debajo, los botones ✕ y ✓">
+    <figcaption>Tras pulsar tres estrellas y media.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>En «⭐️ Ánimo», si pulsa la mitad derecha de una estrella se marca hasta esa estrella, y si pulsa la mitad izquierda se marca solo media. Al pulsar, aparecen «¿Registrar este estado de ánimo?» y las estrellas; con ✓ se registra y con ✕ vuelve a elegir. La fecha y hora del registro es el momento en que pulsa ✓.</p>
+  </div>
+  </div>
+  <p>Cuando se registra, aparece «✓ Registrado».</p>
+  <h3>Si ha corregido las plantillas</h3>
+  <p>Las plantillas obtenidas una vez se quedan en el reloj, y a partir de entonces se muestran esas. Si corrige las plantillas en la pantalla de configuración, vuelva a obtenerlas con «🔄 Actualizar», al final de la lista de «📝 Registrar». Si no puede conectarse con el smartphone, muestra las plantillas guardadas con el encabezado «Plantillas (caché)».</p>
 
   <h2>Idioma de la pantalla</h2>
-  <p>Las pantallas del reloj y del teléfono siguen el idioma del dispositivo y están disponibles en siete idiomas (japonés, inglés, chino, coreano, español, francés y alemán). Al cambiar el idioma del reloj, la ficha se vuelve a dibujar automáticamente.</p>
+  <p>Los textos de las pantallas del reloj y del smartphone se muestran en siete idiomas (japonés, inglés, chino, coreano, español, francés y alemán), según la configuración de idioma del dispositivo. Si cambia el idioma del reloj, la tarjeta también se vuelve a dibujar automáticamente.</p>
 
-  <h2>Enviar el mismo contenido dos veces</h2>
-  <p>Si envió el mismo contenido en los últimos 30 minutos, el reloj pregunta «El mismo contenido se guardó hace un momento. ¿Enviar de todos modos?». Esto evita que un reenvío se registre dos veces. Elija «Enviar de todos modos» si realmente quiere una segunda copia. Pasados 30 minutos desde el último envío, se guarda sin preguntar.</p>
+  <h2>Si envía el mismo contenido seguido</h2>
+  <p>Si ha enviado el mismo contenido en los últimos 30 minutos, se le pregunta «El mismo contenido se guardó hace un momento. ¿Enviar de todos modos?». Sirve para evitar que, al repetirse la comunicación, se creen dos registros iguales. Si quiere guardar a propósito el mismo registro, elija «Enviar de todos modos». Si han pasado 30 minutos o más desde el envío anterior, se guarda sin preguntar.</p>
 
-  <h2>Cuando algo falla</h2>
+  <h2>Si algo no funciona</h2>
   <table>
     <tr>
       <th>Mensaje</th>
@@ -56,26 +79,31 @@
     </tr>
     <tr>
       <td>No se puede conectar con el teléfono</td>
-      <td>Compruebe que el reloj está emparejado con el teléfono y que el Bluetooth del teléfono está activado.</td>
+      <td>Compruebe el emparejamiento entre el reloj y el smartphone. Compruebe también que el Bluetooth del smartphone no está desactivado.</td>
     </tr>
     <tr>
       <td>El teléfono no respondió a tiempo</td>
-      <td>Abra «Configuración de gkill wear» en el teléfono y ejecute «Guardar y probar conexión». Compruebe también que el servidor está en marcha y que su URL no ha cambiado.</td>
+      <td>Abra «gkill wear Companion» en el smartphone y compruebe con «Guardar y probar conexión» que se conecta. Compruebe también que gkill no está detenido y que la dirección no ha cambiado.</td>
     </tr>
     <tr>
-      <td>✕ Error: Fallo de inicio de sesión</td>
-      <td>Vuelva a introducir el ID de usuario y la contraseña en la aplicación de configuración del teléfono. Tras cambiar la contraseña debe iniciar sesión de nuevo en todos los dispositivos.</td>
+      <td>✕ Error: Error de inicio de sesión</td>
+      <td>En «Configuración de gkill wear» del smartphone, vuelva a escribir el ID de usuario y la contraseña y pulse «Guardar y probar conexión». Si ha cambiado la contraseña de gkill, también debe volver a escribirla aquí.</td>
     </tr>
     <tr>
-      <td>El registro no aparece en la lista</td>
-      <td>Los registros escritos desde el reloj se guardan con «gkill wear» como aplicación de origen. Si sus condiciones de búsqueda filtran por aplicación de origen o por repositorio, revíselas.</td>
+      <td>Error de conexión: certificado no aprobado</td>
+      <td>Active «Permitir certificado autofirmado», vuelva a pulsar «Guardar y probar conexión» y pulse «Confiar y guardar» en el certificado que aparezca.</td>
+    </tr>
+    <tr>
+      <td>Aparece «✓ Registrado» pero no sale en la lista</td>
+      <td>Recargue la lista de la pantalla que está viendo. Compruebe también que no lo ocultan las condiciones de la barra lateral (etiquetas, tipos de registro, etc.).</td>
     </tr>
   </table>
 
-  <h2>Documentos relacionados</h2>
+  <h2>Páginas relacionadas</h2>
   <ul>
-    <li><a href="kftl.html">Pantalla del bloc de notas</a></li>
     <li><a href="kftl-template-struct.html">Estructura de plantillas</a></li>
-    <li><a href="playing.html">Pantalla de en curso</a></li>
+    <li><a href="kftl.html">Pantalla del Bloc de notas</a></li>
+    <li><a href="playing.html">Pantalla En curso</a></li>
+    <li><a href="server-config.html">Configuración del servidor</a></li>
     <li><a href="troubleshooting.html">Cuando aparece un error</a></li>
   </ul>

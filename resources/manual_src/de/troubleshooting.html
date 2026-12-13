@@ -1,123 +1,223 @@
 <!-- title: Wenn ein Fehler erscheint - Hilfe -->
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Wenn ein Fehler erscheint</span></nav>
   <h1>Wenn ein Fehler erscheint</h1>
-  <p>Schlägt ein Vorgang fehl, erscheint oben rechts eine rot umrandete Meldung. <strong>Fehler verschwinden nicht von selbst</strong> – schließen Sie sie mit dem × oben rechts. Tritt derselbe Fehler mehrfach auf, wird er zu einer Karte mit einem Zähler wie „×3“ zusammengefasst. Erfolgsmeldungen (schwarz umrandet) verschwinden nach wenigen Sekunden. Gelbe Karten bedeuten „der Vorgang war erfolgreich, aber etwas sollte geprüft werden“; auch sie bleiben, bis Sie sie schließen.</p>
+  <p>Schlägt ein Vorgang fehl, erscheint oben rechts auf dem Bildschirm eine rote Meldung. Diese Seite erklärt, wie Sie die Meldung lesen und was Sie bei den einzelnen Hinweisen in der zweiten Zeile tun.</p>
+  <ul>
+    <li><strong>Rot</strong> bedeutet Fehler. Die Meldung verschwindet nicht von selbst; schließen Sie sie mit × oben rechts. Tritt derselbe Fehler mehrmals hintereinander auf, wird er zu einer Meldung zusammengefasst und mit der Anzahl versehen, etwa „×3“.</li>
+    <li><strong>Gelb</strong> bedeutet: Der Vorgang hat geklappt, aber etwas sollte geprüft werden. Auch diese Meldung bleibt, bis Sie sie schließen.</li>
+    <li>Meldungen ohne Farbe melden Erfolg oder Abschluss. Sie verschwinden nach einigen Sekunden.</li>
+  </ul>
 
-  <h2>Die Meldung lesen</h2>
+  <h2>So lesen Sie die Meldung</h2>
   <table>
     <tr>
       <th>Teil</th>
       <th>Beschreibung</th>
     </tr>
     <tr>
-      <td>Erste Zeile (fett)</td>
-      <td>Was fehlgeschlagen ist (z. B. „Notiz konnte nicht hinzugefügt werden“)</td>
+      <td>Erste Zeile</td>
+      <td>Was fehlgeschlagen ist (z. B. „Notiz konnte nicht hinzugefügt werden“).</td>
     </tr>
     <tr>
-      <td>Zweite Zeile</td>
-      <td>Was als Nächstes zu versuchen ist. Ist die Ursache bekannt, passt der Hinweis dazu; sonst ist es der allgemeine Hinweis für diese Fehlerart</td>
+      <td>Zweite Zeile (kleine Schrift)</td>
+      <td>Ein Hinweis, was Sie als Nächstes versuchen können. Ist die Ursache bekannt, passt der Hinweis zur Ursache; sonst gibt es einen allgemeinen Hinweis je Art des Fehlers. Manchmal erscheint kein Hinweis.</td>
     </tr>
     <tr>
-      <td>Unterste Zeile (Code)</td>
-      <td>Der Fehlercode (eine Nummer, die mit <code>ERR</code> beginnt) und die Ursachenklasse (z. B. <code>db_busy</code>). Diese Angaben beschleunigen die Diagnose, wenn Sie um Hilfe bitten</td>
+      <td>Buchstaben und Ziffern ganz unten (nur rot und gelb)</td>
+      <td>Der Fehlercode (eine Nummer, die mit <code>ERR</code> beginnt) und die Einordnung der Ursache (z. B. <code>db_busy</code>). Wenn Sie diese bei einer Anfrage angeben, lässt sich die Ursache schneller finden.</td>
     </tr>
     <tr>
-      <td>Kopieren-Schaltfläche</td>
-      <td>Kopiert Code, Ursache, Text, Zeit und Seitenpfad in die Zwischenablage. Fügen Sie dies ein, wenn Sie das Problem melden</td>
+      <td>Kopier-Schaltfläche (nur rot und gelb)</td>
+      <td>„Details kopieren“. Kopiert Code, Ursache, Text, Hinweis, Anzahl, Uhrzeit und den geöffneten Bildschirm auf einmal. Fügen Sie das in Ihre Meldung ein. Klappt das Kopieren nicht, erscheint der Inhalt in einem Fenster mit Eingabefeld, aus dem Sie ihn übernehmen.</td>
     </tr>
   </table>
 
-  <h2>Was bei welcher Ursache zu tun ist</h2>
+  <h2>Was Sie bei den einzelnen Hinweisen tun</h2>
+  <p>Die linke Spalte nennt das Symptom kurz, die rechte Spalte den Anfang des Hinweises in der zweiten Zeile und was zu tun ist.</p>
+
+  <h3>Einträge lassen sich nicht speichern oder lesen</h3>
   <table>
     <tr>
-      <th>Hinweis in der zweiten Zeile</th>
-      <th>Was tun</th>
+      <th>Symptom</th>
+      <th>Hinweis in der zweiten Zeile und was zu tun ist</th>
     </tr>
     <tr>
-      <td>Für diesen Datensatztyp ist kein Schreibziel konfiguriert. Wählen Sie unter Einstellungen → Speicherort zuweisen eine Ablage zum Schreiben.</td>
-      <td>Öffnen Sie Einstellungen → Speicherort zuweisen und wählen Sie für diesen Datensatztyp eine Ablage zum Schreiben</td>
+      <td>Kein Schreibziel</td>
+      <td>„Für diesen Datensatztyp ist kein Schreibziel konfiguriert.“ Für diese Art von Eintrag ist kein Speicherort festgelegt. Melden Sie sich mit dem Administratorkonto (<code>admin</code>) an, öffnen Sie Einstellungen → Servereinstellungen → Kontoverwaltung → „Speicherort zuweisen“ in der Zeile der Person, kreuzen Sie in der Zeile des Datensatztyps „Schreiben“ an und drücken Sie „Anwenden“ (<a href="manage-account.html">Kontoverwaltung</a>).</td>
     </tr>
     <tr>
-      <td>Die Ablagedatei kann nicht geöffnet werden. Prüfen Sie die Verbindung externer Festplatten, USB- oder Netzlaufwerke und Einstellungen → Ablage.</td>
-      <td>Schließen Sie die externe Festplatte oder das Netzlaufwerk wieder an und prüfen Sie den Pfad unter Einstellungen → Ablage</td>
+      <td>Speicherort nicht gefunden</td>
+      <td>„Die Ablagedatei kann nicht geöffnet werden.“ Schließen Sie externe Festplatte, USB-Stick oder Netzlaufwerk erneut an. Erscheint die Meldung weiterhin, prüfen Sie mit dem Administratorkonto unter Einstellungen → Servereinstellungen → Kontoverwaltung → „Speicherort zuweisen“, ob der „Dateipfad“ stimmt.</td>
     </tr>
     <tr>
-      <td>Die Datenbank des Speicherorts ist möglicherweise beschädigt. Erwägen Sie eine Wiederherstellung aus einem Backup.</td>
-      <td>Stellen Sie die Datenbankdatei aus einem Backup wieder her. Eine beschädigte Ablage wird automatisch aus der Suche ausgenommen und eine gelbe Warnung erscheint</td>
+      <td>Speicherort beschädigt</td>
+      <td>„Die Datenbank des Speicherorts ist möglicherweise beschädigt.“ Stellen Sie die Datei dieser Ablage aus einer Sicherung wieder her.</td>
     </tr>
     <tr>
-      <td>Ein anderer Vorgang (Cache-Aktualisierung oder Import) belegt die Datenbank. Warten Sie kurz und versuchen Sie es erneut.</td>
-      <td>Warten Sie kurz und wiederholen Sie den Vorgang</td>
+      <td>Speicherort nicht beschreibbar</td>
+      <td>„In den Speicherort kann nicht geschrieben werden (schreibgeschützt oder fehlende Rechte).“ Prüfen Sie, ob Datei oder Ordner schreibgeschützt sind und ob der Benutzer, unter dem gkill läuft, Schreibrechte hat.</td>
     </tr>
     <tr>
-      <td>Der Vorgang wurde nicht rechtzeitig abgeschlossen. Schränken Sie Zeitraum oder Bedingungen ein und versuchen Sie es erneut.</td>
-      <td>Schränken Sie Zeitraum oder Bedingungen der Suche ein und suchen Sie erneut</td>
+      <td>Datenträger voll</td>
+      <td>„Der Datenträger ist voll.“ Schaffen Sie Platz, etwa durch Löschen nicht benötigter Dateien, und wiederholen Sie den Vorgang.</td>
     </tr>
     <tr>
-      <td>Die Erweiterung hat nicht geantwortet. Warten Sie kurz und versuchen Sie es erneut. Ein Administrator kann den Status über Erweiterungseinstellungen in der Kontoverwaltung prüfen.</td>
-      <td>Warten Sie kurz und versuchen Sie es erneut. Als Administrator können Sie den Status unter Servereinstellungen → Kontoverwaltung → &bdquo;Erweiterungseinstellungen&ldquo; in der Zeile dieses Benutzers prüfen. Hilft das nicht, steht der Grund in <code>gkill_plugin_&lt;Name&gt;_error.log</code> im Ordner <code>logs</code> des gkill-Hauptordners</td>
-    </tr>
-    <tr>
-      <td>Der Zieldatensatz wurde nicht gefunden. Er wurde möglicherweise auf einem anderen Gerät gelöscht oder geändert. Laden Sie die Liste neu.</td>
-      <td>Laden Sie die Liste neu. Der Datensatz wurde auf einem anderen Gerät gelöscht oder geändert</td>
-    </tr>
-    <tr>
-      <td>Derselbe Datensatz ist bereits gespeichert (möglicherweise doppelt gesendet). Laden Sie die Liste neu und prüfen Sie.</td>
-      <td>Laden Sie die Liste neu und prüfen Sie, ob derselbe Datensatz bereits existiert</td>
-    </tr>
-    <tr>
-      <td>Die maximale Anzahl an Versuchen ist erreicht. Warten Sie etwas (ca. 15 Minuten) und versuchen Sie es erneut.</td>
-      <td>Warten Sie etwa 15 Minuten und melden Sie sich erneut an</td>
-    </tr>
-    <tr>
-      <td>Dieser Server erlaubt nur lokalen Zugriff. Öffnen Sie ihn vom selben Rechner aus oder ändern Sie die Servereinstellungen.</td>
-      <td>Öffnen Sie die App in einem Browser auf demselben Rechner wie der Server, oder prüfen Sie „Nur lokalen Zugriff erlauben“ in den Servereinstellungen</td>
-    </tr>
-    <tr>
-      <td>Dies ist ein serverseitiges Problem. Versuchen Sie es erneut; bleibt es bestehen, prüfen Sie <code>gkill_error.log</code> auf dem Server.</td>
-      <td>Wiederholen Sie den Vorgang; bleibt das Problem, melden Sie es mit dem Text aus „Details kopieren“ und <code>gkill_error.log</code></td>
-    </tr>
-    <tr>
-      <td>Ein Netzwerkfehler ist aufgetreten. Bitte prüfen Sie Ihre Verbindung.</td>
-      <td>Prüfen Sie die Netzwerkverbindung. Ohne Verbindung können keine Datensätze hinzugefügt werden</td>
+      <td>Lesen/Schreiben fehlgeschlagen</td>
+      <td>„Lesen oder Schreiben auf dem Datenträger ist fehlgeschlagen.“ Prüfen Sie den Zustand des Datenträgers und Verbindungen wie Kabel.</td>
     </tr>
   </table>
 
-  <h2>Wenn nichts erscheint</h2>
-  <p>Passiert beim Drücken einer Schaltfläche nichts, laden Sie die Seite neu. Auch unerwartete Fehler bei der Verarbeitung im Bildschirm werden oben rechts angezeigt. Bleibt das Problem bestehen, enthält die <code>gkill_error.log</code> des Servers eine Zeile zum Zeitpunkt des Fehlers.</p>
+  <h3>Was sich nach kurzem Warten erledigt</h3>
+  <table>
+    <tr>
+      <th>Symptom</th>
+      <th>Hinweis in der zweiten Zeile und was zu tun ist</th>
+    </tr>
+    <tr>
+      <td>Überschneidung mit einem anderen Vorgang</td>
+      <td>„Ein anderer Vorgang (Cache-Aktualisierung oder Import) belegt die Datenbank.“ Warten Sie kurz und wiederholen Sie den Vorgang.</td>
+    </tr>
+    <tr>
+      <td>Zeitüberschreitung</td>
+      <td>„Der Vorgang wurde nicht rechtzeitig abgeschlossen.“ Grenzen Sie Zeitraum oder Bedingungen der Suche ein und versuchen Sie es erneut.</td>
+    </tr>
+    <tr>
+      <td>Höchstzahl an Versuchen</td>
+      <td>„Die maximale Anzahl an Versuchen ist erreicht.“ Erscheint etwa, wenn die Anmeldung mehrmals fehlgeschlagen ist. Warten Sie etwa 15 Minuten und versuchen Sie es dann erneut.</td>
+    </tr>
+    <tr>
+      <td>Plugin antwortet nicht</td>
+      <td>„Die Erweiterung hat nicht geantwortet.“ Warten Sie kurz und versuchen Sie es erneut. Hilft das nicht, prüfen Sie wie unten bei „Plugin hat einen Fehler gemeldet“ beschrieben.</td>
+    </tr>
+  </table>
 
-  <h2>Wenn der Tageszeit-Filter immer 0 Treffer liefert</h2>
-  <p>Auf einem Smartphone (Android) oder einem selbst gestarteten Server kann eine Suche nur dann immer 0 Treffer liefern, wenn ein Tageszeit-Filter gesetzt ist. Das passiert, wenn der Server die Zeitzone des Geräts nicht lesen kann; Ihre Einträge sind nicht verloren.</p>
+  <h3>Was eine Aktion oder Einstellung des Administrators erfordert</h3>
+  <table>
+    <tr>
+      <th>Symptom</th>
+      <th>Hinweis in der zweiten Zeile und was zu tun ist</th>
+    </tr>
+    <tr>
+      <td>Keine Berechtigung</td>
+      <td>„Sie haben keine Berechtigung für diesen Vorgang (ein Administratorkonto ist erforderlich).“ Servereinstellungen, Kontoverwaltung und Erweiterungseinstellungen kann nur der Administrator verwenden. Melden Sie sich mit dem Administratorkonto (<code>admin</code>) neu an und führen Sie den Vorgang dann aus (<a href="login.html">Anmeldebildschirm</a>).</td>
+    </tr>
+    <tr>
+      <td>Von anderen Geräten nicht erreichbar</td>
+      <td>„Dieser Server erlaubt nur lokalen Zugriff.“ Öffnen Sie gkill im Browser des Computers, auf dem es läuft, oder bitten Sie den Administrator, in den Servereinstellungen „Nur lokalen Zugriff erlauben“ abzuschalten (siehe „gkill von anderen Geräten aus nutzen“ unter <a href="server-config.html">Servereinstellungen</a>).</td>
+    </tr>
+    <tr>
+      <td>TLS-Dateien fehlen</td>
+      <td>„TLS-Zertifikat oder Schlüsseldatei wurde nicht gefunden.“ Prüfen Sie in den Servereinstellungen die Orte unter „TLS-CERT-Datei“ und „TLS-KEY-Datei“ oder erzeugen Sie die Dateien mit „Selbstsignierte TLS-Dateien erzeugen“ und drücken Sie dann „Anwenden“.</td>
+    </tr>
+    <tr>
+      <td>Fehler in der Serverkonfiguration</td>
+      <td>„Die Serverkonfiguration ist unvollständig.“ Melden Sie sich mit dem Administratorkonto an und prüfen Sie die Angaben unter Einstellungen → Servereinstellungen.</td>
+    </tr>
+    <tr>
+      <td>Plugin hat einen Fehler gemeldet</td>
+      <td>„Die Erweiterung hat einen Fehler zurückgegeben.“ Öffnen Sie mit dem Administratorkonto Einstellungen → Servereinstellungen → Kontoverwaltung → „Erweiterungseinstellungen“ in der Zeile der Person und prüfen Sie Status („Läuft“ oder „Gestoppt“) und Einstellungen. Den Grund finden Sie im Protokollordner (siehe unten „Protokolle ansehen“) in <code>gkill_plugin_〈Pluginname〉_error.log</code>.</td>
+    </tr>
+  </table>
+
+  <h3>Zu Einträgen und gesendeten Inhalten</h3>
+  <table>
+    <tr>
+      <th>Symptom</th>
+      <th>Hinweis in der zweiten Zeile und was zu tun ist</th>
+    </tr>
+    <tr>
+      <td>Eintrag nicht gefunden</td>
+      <td>„Der Zieldatensatz wurde nicht gefunden.“ Der Eintrag wurde auf einem anderen Gerät gelöscht oder geändert. Laden Sie die Liste neu.</td>
+    </tr>
+    <tr>
+      <td>Gleicher Eintrag vorhanden</td>
+      <td>„Derselbe Datensatz ist bereits gespeichert (möglicherweise doppelt gesendet).“ Laden Sie die Liste neu und prüfen Sie, ob er nicht schon gespeichert ist.</td>
+    </tr>
+    <tr>
+      <td>Problem mit den gesendeten Daten</td>
+      <td>„Die gesendeten Daten sind fehlerhaft.“ Prüfen Sie Ihre Eingaben. Erscheint die Meldung bei der Bedienung über den Bildschirm, ist nach einer Aktualisierung von gkill möglicherweise noch eine alte Seite geladen. Laden Sie die Seite neu und versuchen Sie es erneut.</td>
+    </tr>
+    <tr>
+      <td>Daten zu groß</td>
+      <td>„Die gesendeten Daten sind zu groß.“ Teilen Sie die Dateien auf oder senden Sie weniger auf einmal.</td>
+    </tr>
+    <tr>
+      <td>Keine Verbindung zu externer Website</td>
+      <td>„Verbindung zur externen Seite nicht möglich.“ Erscheint, wenn gkill etwa beim Anlegen eines Lesezeichens Daten von einer anderen Website nicht abrufen konnte. Prüfen Sie die Adresse und das Netzwerk des Computers, auf dem gkill läuft.</td>
+    </tr>
+  </table>
+
+  <h3>Probleme mit Server oder Bildschirm</h3>
+  <table>
+    <tr>
+      <th>Symptom</th>
+      <th>Hinweis in der zweiten Zeile und was zu tun ist</th>
+    </tr>
+    <tr>
+      <td>Problem auf dem Server</td>
+      <td>„Dies ist ein serverseitiges Problem.“ Wiederholen Sie den Vorgang. Hilft das nicht, melden Sie es mit dem Inhalt von „Details kopieren“ und der Datei <code>gkill_error.log</code> aus dem Protokollordner.</td>
+    </tr>
+    <tr>
+      <td>Seltsame Antwort erhalten</td>
+      <td>Erscheint, wenn die erste Zeile „Der Server hat eine Nicht-JSON-Antwort zurückgegeben“ lautet. Prüfen Sie, ob gkill läuft, ob die geöffnete Adresse stimmt und, falls ein Proxy dazwischengeschaltet ist, dessen Einstellungen.</td>
+    </tr>
+    <tr>
+      <td>Fehler in der Bildschirmverarbeitung</td>
+      <td>Erscheint, wenn die erste Zeile „In der App ist ein unerwarteter Fehler aufgetreten“ lautet. Laden Sie die Seite neu. Hilft das nicht, sichern Sie den Inhalt mit „Details kopieren“ und melden Sie ihn.</td>
+    </tr>
+  </table>
+
+  <h2>Meldungen ohne Hinweis in der zweiten Zeile</h2>
+  <h3>„Ein Netzwerkfehler ist aufgetreten. Bitte prüfen Sie Ihre Verbindung.“</h3>
+  <p>Der Browser konnte keine Verbindung zum gkill-Server herstellen. Prüfen Sie, ob gkill läuft (und ob der Computer, auf dem gkill läuft, nicht im Ruhezustand ist), ob die geöffnete Adresse stimmt und, wenn Sie von einem anderen Gerät aus zugreifen, ob es mit demselben Netzwerk verbunden ist.</p>
+  <h3>Gelbe Meldung „Ablage konnte nicht geladen werden“</h3>
+  <p>Einige Ablagen konnten nicht gelesen werden; sie wurden übersprungen und die Liste wurde ohne sie angezeigt. In Klammern stehen die Namen der Ablagen, die nicht gelesen werden konnten. Schließen Sie externe Festplatten usw. erneut an oder bitten Sie den Administrator, den „Dateipfad“ unter „Speicherort zuweisen“ zu prüfen. Wird die Ablage nicht mehr gebraucht, entfernen Sie das Häkchen bei „Aktiviert“ (<a href="manage-account.html">Kontoverwaltung</a>).</p>
+
+  <h2>Wenn gar nichts angezeigt wird</h2>
+  <p>Wenn beim Drücken einer Schaltfläche nichts passiert, laden Sie die Seite neu. Auch unerwartete Fehler in der Bildschirmverarbeitung werden oben rechts angezeigt. Hilft das nicht, finden Sie in <code>gkill_error.log</code> im Protokollordner eine Zeile zum Zeitpunkt des Fehlschlags.</p>
+
+  <h2>Protokolle ansehen</h2>
+  <p>Die Protokolle liegen im Ordner <code>logs</code> im Basisordner von gkill.</p>
   <ul>
-    <li>In der Smartphone-App beenden Sie die App und starten sie erneut.</li>
-    <li>Wenn Sie den Server selbst starten, setzen Sie vor dem Start die Umgebungsvariable <code>TZ</code> (zum Beispiel <code>TZ=JST-9</code>).</li>
-    <li>Steht in der <code>gkill_error.log</code> des Servers eine Zeile, die mit „sqlite localtime differs" beginnt, ist das die Ursache.</li>
+    <li>Computer: <code>$HOME/gkill/logs</code> (unter Windows <code>%USERPROFILE%\gkill\logs</code>). Wenn Sie gkill mit einem anderen Basisordner betreiben, ist es der Ordner <code>logs</code> darin.</li>
+    <li>Smartphone (Android): <code>/sdcard/gkill/logs</code></li>
+    <li>Fehler werden in <code>gkill_error.log</code> geschrieben, die Protokolle der Plugins in <code>gkill_plugin_〈Pluginname〉.log</code> (zusätzlich gibt es eine <code>_error.log</code> nur mit den Fehlern).</li>
   </ul>
 
-  <h2>Wenn die Smartphone-App (Android) nicht startet / auf dem Bildschirm „Erlauben“ stehen bleibt</h2>
-  <p>Die Smartphone-App (Android) speichert Ihre Einträge im gemeinsamen Speicher unter <code>/sdcard/gkill</code>. Deshalb startet der Server erst, wenn Sie die Berechtigung „Zugriff auf alle Dateien“ erteilt haben (unter Android 10 und älter: Zugriff auf den Speicher). Kehren Sie zurück, ohne sie zu erteilen, bleibt der Hinweis, dass gkill nach dem Erlauben des Dateizugriffs startet, zusammen mit der Schaltfläche „許可する“ (Erlauben) stehen. Ihre Einträge sind nicht verloren.</p>
+  <h2>Wenn die Eingrenzung nach Tageszeit immer 0 Treffer ergibt</h2>
+  <p>Auf dem Smartphone (Android) oder bei einem selbst gestarteten Server kann es vorkommen, dass die Suche immer 0 Treffer ergibt, sobald Sie eine Tageszeit angeben. Das passiert, wenn der Server die Zeitzone des Geräts nicht lesen kann; die Einträge sind nicht verloren.</p>
   <ul>
-    <li>Unter Android 11 und neuer öffnet ein Tippen auf „許可する“ (Erlauben) den Berechtigungsbildschirm von Android. Schalten Sie „Zugriff auf alle Dateien“ für gkill ein und kehren Sie zur App zurück; sie startet dann automatisch.</li>
-    <li>Unter Android 10 und älter erscheint nach einem Tippen auf „許可する“ (Erlauben) eine Rückfrage, die um die Berechtigung bittet. Wählen Sie „Zulassen“; die App startet dann automatisch.</li>
-    <li>Haben Sie unter Android 10 und älter in dieser Rückfrage mit „Nicht mehr fragen“ abgelehnt, erscheint beim Tippen auf „許可する“ (Erlauben) nichts mehr. Erlauben Sie den Zugriff auf den Speicher (Dateien) unter Android-Einstellungen → Apps → gkill → Berechtigungen und kehren Sie dann zur App zurück.</li>
-    <li>Der Berechtigungsbildschirm (unter Android 10 und älter die Rückfrage) erscheint nur einmal von selbst, beim Start der App. Wechseln Sie zum Startbildschirm und öffnen die App erneut, erscheint er nicht wieder von selbst. Haben Sie ihn geschlossen, öffnen Sie ihn über die Schaltfläche „許可する“ (Erlauben) auf dem Bildschirm erneut.</li>
-    <li>Startet die App auch nach erteilter Berechtigung nicht, beenden Sie die App und starten Sie sie erneut.</li>
-    <li>Erscheint die Meldung „以前の版のデータを /sdcard/gkill へ複製できなかったため、起動を止めました“ (der Start wurde angehalten, weil die Daten der vorherigen Version nicht nach /sdcard/gkill kopiert werden konnten), befinden sich Ihre bisherigen Einträge noch in der App. Diese Meldung erscheint nur nach einem Update von einer Version, die ihre Daten in der App ablegte (1.1.7 bis 1.1.9). Prüfen Sie den freien Speicherplatz des Geräts und ob es in <code>/sdcard</code> eine Datei namens <code>gkill</code> gibt (eine Datei, kein Ordner), und starten Sie die App dann erneut.</li>
-    <li>Aktualisieren Sie von einer der Versionen 1.1.7 bis 1.1.9 und enthält <code>/sdcard/gkill</code> bereits Daten (etwa alte Daten aus Version 1.1.6 oder älter), startet die App mit diesen Daten statt mit den Einträgen, die sie in der App abgelegt hatte. Diese Einträge sind nicht gelöscht: Beenden Sie die App, benennen Sie <code>/sdcard/gkill</code> um (um es beiseitezulegen) und starten Sie die App erneut; die Einträge aus der App werden dann nach <code>/sdcard/gkill</code> kopiert und verwendet.</li>
+    <li>Beenden Sie die Smartphone-App einmal und starten Sie sie neu.</li>
+    <li>Wenn Sie den Server selbst starten, setzen Sie vor dem Start die Umgebungsvariable <code>TZ</code> (z. B. <code>TZ=JST-9</code>).</li>
+    <li>Steht in <code>gkill_error.log</code> des Servers eine Zeile, die mit „sqlite localtime differs“ beginnt, liegt dieses Symptom vor.</li>
+  </ul>
+
+  <h2>Die Smartphone-App (Android) startet nicht oder bleibt beim Erlauben-Bildschirm</h2>
+  <p>Die Smartphone-App (Android) speichert Einträge im gemeinsamen Speicher unter <code>/sdcard/gkill</code>. Deshalb startet sie den Server erst, wenn Sie den „Zugriff auf alle Dateien“ (unter Android 10 und älter den „Zugriff auf den Speicher“) erlauben. Kehren Sie ohne Erlaubnis zurück, bleiben der Hinweis „ファイルへのアクセスを許可すると起動します“ (startet, sobald Sie den Dateizugriff erlauben) und die Schaltfläche „許可する“ (Erlauben) stehen. Die Einträge sind nicht verloren.</p>
+  <ul>
+    <li>Unter Android 11 und neuer öffnet „許可する“ den Berechtigungsbildschirm von Android. Schalten Sie für gkill „Zugriff auf alle Dateien“ ein und kehren Sie zur App zurück; sie startet dann automatisch.</li>
+    <li>Unter Android 10 und älter erscheint nach „許可する“ eine Rückfrage zur Berechtigung. Wählen Sie „Zulassen“; die App startet dann automatisch.</li>
+    <li>Wenn Sie unter Android 10 und älter in der Rückfrage „Nicht mehr fragen“ gewählt und abgelehnt haben, passiert bei „許可する“ nichts mehr. Erlauben Sie den Zugriff auf Speicher (Dateien) unter Android „Einstellungen“ → „Apps“ → „gkill“ → „Berechtigungen“ und kehren Sie dann zur App zurück.</li>
+    <li>Der Berechtigungsbildschirm (unter Android 10 und älter die Rückfrage) erscheint nur einmal automatisch, beim Start der App. Wenn Sie nur zum Startbildschirm wechseln und die App wieder öffnen, erscheint er nicht automatisch. Haben Sie ihn geschlossen, öffnen Sie ihn über „許可する“ auf dem Bildschirm erneut.</li>
+    <li>Startet die App trotz Erlaubnis nicht, beenden Sie sie einmal und starten Sie sie neu.</li>
+    <li>Erscheint „以前の版のデータを /sdcard/gkill へ複製できなかったため、起動を止めました“ (der Start wurde abgebrochen, weil die Daten der früheren Version nicht nach /sdcard/gkill kopiert werden konnten), sind Ihre bisherigen Einträge noch in der App vorhanden. Diese Meldung erscheint nur nach einer Aktualisierung von einer Version, die Daten in der App ablegte (1.1.7 bis 1.1.9). Prüfen Sie den freien Speicher des Geräts und ob es unter <code>/sdcard</code> eine Datei (keinen Ordner) namens <code>gkill</code> gibt, und starten Sie dann neu.</li>
+    <li>Wenn Sie von einer der Versionen 1.1.7 bis 1.1.9 aktualisieren und <code>/sdcard/gkill</code> Inhalte enthält (etwa alte Daten einer Version 1.1.6 oder älter), startet die App mit diesen Daten und verwendet die in der App abgelegten Einträge nicht. Die Einträge in der App sind nicht gelöscht. Beenden Sie die App, benennen Sie <code>/sdcard/gkill</code> um (sichern Sie es so weg) und starten Sie neu; dann werden die Einträge aus der App nach <code>/sdcard/gkill</code> kopiert, und die App startet damit.</li>
   </ul>
 
   <h2>Wenn gkill nach einer Aktualisierung nicht startet</h2>
-  <p>Nach der Aktualisierung auf eine neue Version startet gkill erst, wenn Ihre Aufzeichnungen migriert sind. Ihre Aufzeichnungen sind nicht verloren.</p>
+  <p>Nach der Aktualisierung auf eine neue Version startet gkill nicht, solange die Migration der Daten nicht abgeschlossen ist. Die Einträge sind nicht verloren.</p>
   <ul>
-    <li>Wird gemeldet, dass die Migration noch nicht erfolgt ist, halten Sie den Server an, führen Sie den angezeigten Befehl (<code>gkill_server --gkill_home_dir "…" migrate</code>) aus und starten Sie erneut. Vor der Migration werden die Einstellungsdaten nach <code>gkill/backups</code> kopiert.</li>
-    <li><code>gkill.exe</code> migriert beim Start automatisch. Schlägt die Migration fehl, wird der Grund in einem kleinen Fenster angezeigt. Wird gemeldet, dass der Server läuft, halten Sie den <code>gkill_server</code> an, der dieselben Daten verwendet, und starten Sie erneut.</li>
-    <li>Wird gemeldet, dass die Datenversion neuer als dieses gkill ist, öffnen Sie mit einer älteren Version Daten, die eine neuere Version migriert hat. Verwenden Sie die neuere Version von gkill.</li>
-    <li>Um zum Zustand vor der Migration zurückzukehren, halten Sie gkill an, kopieren Sie die Dateien aus <code>gkill/backups</code> zurück nach <code>gkill/configs</code> und starten Sie die ältere Version von gkill.</li>
+    <li>Erscheint „migration is pending“ (Migration noch nicht erfolgt), führen Sie bei angehaltenem Server den angezeigten Befehl (<code>gkill_server --gkill_home_dir "…" migrate</code>) aus und starten dann neu. Vor der Migration werden die Einstellungsdaten nach <code>gkill/backups</code> kopiert.</li>
+    <li><code>gkill.exe</code> migriert beim Start automatisch. Schlägt die Migration fehl, wird der Grund in einem kleinen Fenster angezeigt. Erscheint „the server is running“ (der Server läuft), beenden Sie den <code>gkill_server</code>, der dieselben Daten verwendet, und starten Sie neu.</li>
+    <li>Erscheint „the data version is newer than this gkill“ (die Datenversion ist neuer als dieses gkill), versuchen Sie, mit einer neueren Version migrierte Daten mit einer älteren Version zu öffnen. Verwenden Sie die neuere Version von gkill.</li>
+    <li>Um zum Stand vor der Migration zurückzukehren, beenden Sie gkill, kopieren Sie die Kopie aus <code>gkill/backups</code> zurück nach <code>gkill/configs</code> und starten Sie die ältere Version von gkill.</li>
   </ul>
 
-  <h2>Verwandte Dokumente</h2>
+  <h2>Verwandte Seiten</h2>
   <ul>
-    <li><a href="getting-started.html">Erste Schritte (Anleitung zur Ersteinrichtung)</a></li>
-    <li><a href="application-config.html">Hilfe zum Einstellungsbildschirm</a></li>
-    <li><a href="server-config.html">Hilfe zu den Servereinstellungen</a></li>
+    <li><a href="getting-started.html">Erste Schritte</a></li>
+    <li><a href="login.html">Anmeldebildschirm</a></li>
+    <li><a href="manage-account.html">Kontoverwaltung</a></li>
+    <li><a href="server-config.html">Servereinstellungen</a></li>
+    <li><a href="application-config.html">Einstellungsbildschirm</a></li>
   </ul>

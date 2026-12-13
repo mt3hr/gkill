@@ -1,160 +1,236 @@
-<!-- title: Aufgaben-Board - Hilfe -->
-  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Aufgaben</span></nav>
-  <h1>Aufgaben-Board</h1>
-  <p>Kanban-artiger Aufgabenverwaltungsbildschirm. Aufgaben werden nach Board klassifiziert, sodass sich der Fortschritt visuell erfassen lässt.</p>
+<!-- title: Bildschirm Aufgaben - Hilfe -->
+  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Bildschirm Aufgaben</span></nav>
+  <h1>Bildschirm Aufgaben</h1>
+  <p>Ein Bildschirm, auf dem Sie Erledigungen auf „Boards“ verteilt anordnen und abhaken, wenn sie erledigt sind. Sie können für jedes Board eine Spalte öffnen und die Spalten nebeneinanderstellen, um beim Vergleichen aufzuräumen.</p>
+  <p>Der grundlegende Ablauf ist: Aufgabe hinzufügen → auf Boards verteilen → Board als Spalte öffnen → per Ziehen auf ein anderes Board verschieben → mit einem Häkchen erledigen. Sie öffnen den Bildschirm, indem Sie oben z. B. in der Lebenslog-Ansicht auf den Titel drücken und „Aufgaben“ wählen (wenn Sie mit der Eintragsansicht begonnen haben, wechseln Sie zuerst in den Einstellungen der <a href="simple-record-view.html">Eintragsansicht</a> zur Detailansicht).</p>
 
-  <h2>Symbolleistenschaltflächen</h2>
-  <table>
-    <tr>
-      <th>Schaltfläche</th>
-      <th>Beschreibung</th>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9776;</span> Seitenleiste</td>
-      <td>Öffnet/schließt die Seitenleiste zum Suchen und Filtern.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128196;</span> Detailansicht</td>
-      <td>Zeigt/verbirgt das Detailpanel des ausgewählten Eintrags.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128197;</span> Kalender</td>
-      <td>Zeigt/verbirgt die Kalenderansicht. Klicken Sie oben im Kalender auf Jahr und Monat, um ein Datum auszuwählen. Das wirkt wie ein Klick auf die Zelle dieses Tages: Die Liste springt zu diesem Tag.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9881;</span> Einstellungen</td>
-      <td>Öffnet den Einstellungsbildschirm der Anwendung.</td>
-    </tr>
-    <tr><td>&#10068; Hilfe</td><td>Zeigt die Hilfe für den aktuellen Bildschirm an.</td></tr>
-  </table>
+  <figure>
+    <img src="images/mi-overview.png" alt="Der Bildschirm Aufgaben. Links die Seitenleiste, rechts die beiden Spalten „Alle“ und „Inbox“; die Aufgaben haben Kontrollkästchen">
+    <figcaption>Die Seitenleiste ist geöffnet, und das Board „Inbox“ ist als Spalte geöffnet. Die Nummern entsprechen der Tabelle „Aufbau des Bildschirms“ unten.</figcaption>
+  </figure>
 
-  <h2>Hauptfunktionen</h2>
+  <h2>So geht's</h2>
 
-  <h3>Kanban-Board</h3>
-  <p>Aufgaben werden nach Board (Spalte) klassifiziert angezeigt. Jedes Board steht für einen Status oder eine Kategorie der Aufgabe und unterstützt so die Fortschrittsverwaltung.</p>
-  <p>Boards lassen sich nicht nur aus der Liste auswählen, sondern auch an Ort und Stelle durch Eingabe eines neuen Namens anlegen. Wenn Sie mit einem bisher nie verwendeten Boardnamen speichern möchten, erscheint vorher eine Rückfrage, die Tippfehler verhindert. Sobald Sie bestätigen und speichern, wird dieses Board in die Liste der Boards aufgenommen.</p>
+  <h3>Eine Aufgabe hinzufügen</h3>
+  <ol>
+    <li>Drücken Sie „＋“ unten rechts und wählen Sie im Menü „Aufgaben“.</li>
+    <li>Geben Sie bei „Titel“ ein, was zu tun ist. Das ist Pflicht.</li>
+    <li>Wählen Sie im Feld unter dem Titel das Board. Anfangs ist das Board aus der Einstellung „Standard-Boardname für Aufgaben“ ausgewählt.</li>
+    <li>Geben Sie bei Bedarf Datum und Uhrzeit für Start, Ende und Fälligkeit ein. Wenn Sie zu einem festgelegten Zeitpunkt erinnert werden möchten, drücken Sie „Benachrichtigung hinzufügen“.</li>
+    <li>Drücken Sie „Speichern“.</li>
+  </ol>
+  <p>Wie Sie andere Einträge anlegen, ist unter <a href="records.html#add">Einträge anlegen</a> zusammengefasst.</p>
 
-  <h3>Seitenleiste (Filter)</h3>
-  <p>In der Seitenleiste lassen sich die folgenden Filterbedingungen einstellen, um Aufgaben einzugrenzen.</p>
+  <h3>Ein neues Board anlegen</h3>
+  <ol>
+    <li>Drücken Sie im Bildschirm „Aufgabe hinzufügen“ (oder „Aufgabe bearbeiten“) das „＋“ (Board hinzufügen) neben dem Board-Feld.</li>
+    <li>Geben Sie im Bildschirm „Boardname hinzufügen“ den „Boardname“ ein und drücken Sie „Boardname hinzufügen“. Das Board-Feld erhält diesen Namen.</li>
+    <li>Wenn Sie „Speichern“ drücken, werden Sie gefragt: „Dies ist ein neues Board. Soll es hinzugefügt werden?“ Wenn es kein Tippfehler ist, drücken Sie „Speichern“.</li>
+  </ol>
+  <p>Das angelegte Board wird in die Liste „Board“ der Seitenleiste aufgenommen. Die Reihenfolge der Boards ändern Sie in den Einstellungen unter „Board-Struktur“.</p>
+
+  <h3>Spalten für jedes Board nebeneinander sehen</h3>
+  <ol>
+    <li>Öffnen Sie mit „&#9776;“ <span class="mark">1</span> oben links die Seitenleiste <span class="mark">7</span>.</li>
+    <li>Drücken Sie in der Liste „Board“ den Namen des gewünschten Boards. Rechts kommt eine Spalte für dieses Board hinzu. Ist das Board schon geöffnet, wechseln Sie zu dieser Spalte.</li>
+    <li>Nicht mehr benötigte Spalten schließen Sie mit „×“ (Spalte schließen) unter der Spalte. Wenn es nur eine Spalte gibt, lässt sie sich nicht schließen.</li>
+  </ol>
+  <p>Anfangs ist nur die Spalte „Alle“ geöffnet. In „Alle“ erscheinen die Aufgaben aller Boards. Geöffnete Spalten bleiben erhalten, wenn Sie diesen Bildschirm später im selben Browser wieder öffnen. Auf dem Smartphone füllt jede Spalte die ganze Bildschirmbreite; wischen Sie zur Seite, um sie zu sehen.</p>
+
+  <h3>Eine Aufgabe auf ein anderes Board verschieben</h3>
+  <p>Am PC können Sie sie per Ziehen verschieben.</p>
+  <ol>
+    <li>Öffnen Sie die Spalte des Ziel-Boards („Spalten für jedes Board nebeneinander sehen“ oben).</li>
+    <li>Greifen Sie die Aufgabe, ziehen Sie sie in die Zielspalte und lassen Sie los. Das Board der Aufgabe ändert sich, und sie wechselt in diese Spalte.</li>
+  </ol>
+  <p>Lassen Sie sie in der Spalte „Alle“ fallen, geschieht nichts, weil damit kein Board festgelegt wird.</p>
+  <p>Auf dem Smartphone ist Verschieben per Ziehen nicht möglich (langes Drücken öffnet ein Menü, statt die Aufgabe zu greifen). Drücken Sie lange auf die Aufgabe, wählen Sie „Bearbeiten“, wählen Sie im Board-Feld ein anderes Board und drücken Sie „Speichern“. Am PC geht das ebenso über den Rechtsklick.</p>
+
+  <h3>Erledigte Aufgaben abhaken</h3>
+  <p>Drücken Sie das Kontrollkästchen <span class="mark">9</span> links neben der Aufgabe. Drücken Sie erneut, wird das Häkchen entfernt.</p>
+  <p>Abgehakte Aufgaben bleiben zunächst in der Liste. Steht „Prüfstatus“ in der Seitenleiste noch auf dem anfänglichen „Ungeprüft“, verschwinden sie beim nächsten Neuladen der Liste. Um erledigte Aufgaben durchzusehen, stellen Sie „Prüfstatus“ auf „Geprüft“ oder „Alle“.</p>
+
+  <h3>Die angezeigten Aufgaben eingrenzen oder sortieren</h3>
+  <p>Die Bedingungen der Seitenleiste wirken auf die gerade ausgewählte Spalte (die zuletzt gedrückte). Sobald Sie sie ändern, wird die Spalte neu geladen.</p>
   <ul>
-    <li>Textsuche</li>
-    <li>Erledigungsstatus (unerledigt, erledigt, alle)</li>
-    <li>Sortierreihenfolge (Erstellungsdatum, Frist, geplanter Start, geplantes Ende usw.)</li>
-    <li>Filtern nach Tags (entfernen Sie den Haken bei der Überschrift „Tag“, wird nicht mehr nach Tags gefiltert; setzen Sie ihn wieder, wird erneut nach den gewählten Tags gefiltert)</li>
-    <li>Angabe eines Zeitraums (wählen Sie den Datumsbereich im Kalender oder tragen Sie ihn in die Felder „Startdatum“ und „Enddatum“ darunter ein. Ändern Sie das eine, folgt das andere. Bei Bedarf können Sie auch eine Start- und eine Endzeit angeben. Ein Zeitfeld leeren Sie über das „×“ darin. Um die Zeitraumangabe ganz aufzuheben, drücken Sie „Leeren“)</li>
-    <li>Auswahl des Boards</li>
+    <li><strong>Stichwort</strong> — Geben Sie im Eingabefeld ein Wort ein und drücken Sie die Taste <kbd>Enter</kbd>. Wenn Sie Wörter mit Leerzeichen trennen, erscheinen nur Aufgaben, die alle Wörter enthalten. Aufgaben mit einem Wort, vor das Sie „-“ setzen, erscheinen nicht mehr.</li>
+    <li><strong>Prüfstatus</strong> — Wählen Sie „Alle“, „Geprüft“ oder „Ungeprüft“. Anfangs ist „Ungeprüft“ eingestellt.</li>
+    <li><strong>Sortieren</strong> — Wählen Sie die Reihenfolge nach „Erstellt am“, „Startdatum/-zeit“, „Enddatum/-zeit“ oder „Fälligkeitsdatum/-zeit“. Anfangs ist „Startdatum/-zeit“ eingestellt.</li>
+    <li><strong>Board</strong> — Öffnet das gedrückte Board als Spalte („Spalten für jedes Board nebeneinander sehen“ oben).</li>
+    <li><strong>Tag</strong> — Grenzt nach den angekreuzten Tags ein. Wenn Sie das Häkchen der Überschrift „Tag“ entfernen, wird nicht nach Tags eingegrenzt. Setzen Sie es wieder, wird erneut nach den gewählten Tags eingegrenzt.</li>
+    <li><strong>Zeitraum</strong> — Wählen Sie im Kalender einen Datumsbereich oder geben Sie ihn unten in die Felder „Startdatum“ und „Enddatum“ ein. Bei Bedarf geben Sie auch „Startzeit“ und „Endzeit“ ein. Die Zeitfelder leeren Sie mit dem „×“ darin.</li>
   </ul>
+  <p>Zum Zurücksetzen drücken Sie „Leeren“ neben einer Überschrift (nur dieser Punkt) oder „Leeren“ unten in der Seitenleiste (alles).</p>
 
-  <h3>Detailpanel</h3>
-  <p>Bei Auswahl einer Aufgabe werden im Detailpanel die folgenden Informationen angezeigt.</p>
-  <ul>
-    <li>Titel und Inhalt der Aufgabe</li>
-    <li>Zugehöriges Board</li>
-    <li>Fristinformationen</li>
-    <li>Zugewiesene Tags</li>
-    <li>Zugehörige Einträge</li>
-  </ul>
+  <h3>Nach Datum ansehen</h3>
+  <ol>
+    <li>Drücken Sie oben die Kalender-Schaltfläche (Kalender umschalten). Rechts neben den Spalten öffnet sich ein Kalender.</li>
+    <li>Wählen Sie mit dem Umschalter über dem Kalender „Kalender“ (die Aufgaben stehen in den Datumsfeldern) oder „Anzahl“ (die Zahl der Aufgaben pro Tag).</li>
+    <li>Wenn Sie ein Datum oder eine Aufgabe drücken, springt die gerade ausgewählte Spalte dorthin.</li>
+  </ol>
+  <p>Welchem Tag eine Aufgabe zugeordnet wird, richtet sich nach dem unter „Sortieren“ in der Seitenleiste gewählten Datum. Mit „Fälligkeitsdatum/-zeit“ werden die Aufgaben z. B. nach Fälligkeitstag angeordnet.</p>
 
   <h3>Einen vorhandenen Eintrag zur Aufgabe machen</h3>
-  <p>Einen Eintrag, um den Sie sich später kümmern möchten, können Sie zur Aufgabe machen, ohne ihn neu zu schreiben. Tippen und halten Sie in der <a href="rykv.html">Lebensprotokoll-Ansicht</a> oder anderswo den Eintrag (mobil) bzw. klicken Sie ihn mit der rechten Maustaste an (Desktop) und wählen Sie „Als Aufgabe anlegen". Legen Sie Boardname, Fälligkeit sowie geplanten Beginn und geplantes Ende fest und speichern Sie: Die Aufgabe erscheint dann auch auf dem Board dieses Bildschirms und lässt sich wie jede andere abhaken.</p>
-  <p>So erstellte Aufgaben haben kein Titelfeld, weil der Inhalt des ursprünglichen Eintrags unverändert angezeigt wird.</p>
+  <p>Einträge, um die Sie sich „später kümmern“ möchten, können Sie ohne Neuschreiben des Inhalts direkt zur Aufgabe machen. Klicken Sie z. B. in der <a href="rykv.html">Lebenslog-Ansicht</a> mit der rechten Maustaste auf den Eintrag (auf dem Smartphone lange drücken) und wählen Sie „Als Aufgabe anlegen“. Wenn Sie Board und Datum/Uhrzeit für Start, Ende und Fälligkeit eingeben und „Speichern“ drücken, erscheint die Aufgabe auch in den Spalten dieses Bildschirms und lässt sich wie eine normale Aufgabe abhaken.</p>
+  <p>Aufgaben, die auf diese Weise entstehen, haben kein Feld für einen Titel, weil der Inhalt des ursprünglichen Eintrags unverändert angezeigt wird.</p>
   <div class="tip">
-    <strong>Achtung:</strong> Wenn Sie den ursprünglichen Eintrag löschen, wird die daraus erstellte Aufgabe ebenfalls gelöscht. Es ist nicht möglich, nur die Aufgabe zu behalten.
+    <strong>Achtung:</strong> Wenn Sie den ursprünglichen Eintrag löschen, wird die daraus erstellte Aufgabe ebenfalls gelöscht. Die Aufgabe allein lässt sich nicht behalten.
   </div>
 
-  <div class="tip">
-    <strong>Tipp:</strong> Das standardmäßig angezeigte Board lässt sich im Einstellungsbildschirm unter „Standard-Boardname für Aufgaben“ ändern.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Durch Kombinieren der Filterbedingungen in der Seitenleiste finden Sie die benötigten Aufgaben schnell.
-  </div>
-
-  <h2>FAB (Floating-Action-Schaltfläche) „+“</h2>
-  <p>Durch Tippen auf die „+“-Schaltfläche unten rechts öffnet sich ein Menü zum Hinzufügen verschiedener Einträge:</p>
-  <table>
-    <tr><th>Menüpunkt</th><th>Beschreibung</th></tr>
-    <tr><td>Notizblock</td><td>Gibt eine Textnotiz im Notizblockformat ein.</td></tr>
-    <tr><td>Zeiteintrag-Notizblock</td><td>Öffnet den kombinierten Bildschirm aus Notizeingabe und Liste der Zeiteinträge.</td></tr>
-    <tr><td>Numerischer Datensatz</td><td>Zeichnet numerische Daten auf.</td></tr>
-    <tr><td>Lesezeichen</td><td>Speichert eine URL.</td></tr>
-    <tr><td>Zeitprotokoll</td><td>Startet eine neue Zeiterfassungssitzung.</td></tr>
-    <tr><td>Aufgabe</td><td>Fügt eine neue Aufgabe hinzu.</td></tr>
-    <tr><td>Ausgabe</td><td>Zeichnet einen Betrag auf.</td></tr>
-    <tr><td>Stimmung</td><td>Zeichnet einen Stimmungswert (0–10) auf.</td></tr>
-    <tr><td>Hochladen</td><td>Lädt eine Datei hoch und zeichnet sie auf.</td></tr>
-    <tr><td>Zwischenablage speichern</td><td>Speichert den Inhalt der Zwischenablage (Bild, Text, PDF usw.) direkt als Datei. Screenshots oder kopierte Bilder lassen sich so schnell erfassen.</td></tr>
-  </table>
-
-  <div class="tip">
-    <strong>Langes Drücken:</strong> Langes Drücken der „+“-Schaltfläche öffnet direkt den Notizblock. Praktisch, wenn Sie schnell eine Notiz erfassen möchten.
-  </div>
-
-  <div class="tip">
-    <strong>Tastenkürzel:</strong> Drücken Sie auf diesem Bildschirm die Eingabetaste, um den Notizblock-Dialog zu öffnen. Dies ist praktisch, um schnell Einträge hinzuzufügen.
-  </div>
-
-  <div class="tip">
-    <strong>Tastenkürzel:</strong> Drücken Sie Strg+V, um den Inhalt der Zwischenablage direkt als Datei zu speichern. Nützlich zum schnellen Speichern von Screenshots oder kopierten Bildern.
-  </div>
-
-  <h2>Gespeicherte Suchbedingungen abrufen</h2>
-  <p>Aufgaben-Suchbedingungen, die Sie unter „Suchbedingungen" im Einstellungsbildschirm unter einem Namen gespeichert haben, lassen sich über die runde Schaltfläche unten rechts in der Seitenleiste abrufen. Wählen Sie einen Namen, wird diese Bedingung unverändert in die Seitenleiste übernommen. Wurde nichts gespeichert, wird die Schaltfläche nicht angezeigt.</p>
-
-  <h2>Die aktuellen Suchkriterien teilen</h2>
-  <p>Aktivieren Sie &bdquo;Freigabe-Fu&szlig;zeile anzeigen&ldquo; im Einstellungsbildschirm, und am unteren Rand der Seitenleiste erscheint eine Freigabe-Fu&szlig;zeile. Ein Druck auf die Schaltfl&auml;che &bdquo;Teilen&ldquo; an ihrem linken Rand fragt zuerst, wie Sie die Aufzeichnungen weitergeben m&ouml;chten. Mit &bdquo;Diese Ansicht teilen&ldquo; werden die aktuell verwendeten Suchkriterien in einen Freigabelink verwandelt. Geteilt wird nicht eine einzelne Aufzeichnung, sondern alle Aufzeichnungen, die diesen Kriterien entsprechen. Bereits erstellte Links k&ouml;nnen &uuml;ber &bdquo;Freigabeverwaltung&ldquo; am rechten Rand aufgelistet, bearbeitet und gel&ouml;scht werden.</p>
-
-  <h2>Den Inhalt der aktuellen Boards als HTML-Datei weitergeben</h2>
-  <p>Ein Freigabelink ist nur sichtbar, solange diese Anwendung läuft. Wenn Sie etwas weitergeben möchten, ohne dass der Empfänger etwas vorbereiten muss, können Sie den Inhalt der gerade geöffneten Boards in eine HTML-Datei schreiben. Der Empfänger öffnet sie einfach im Browser, und da alles in der Datei enthalten ist, kommuniziert sie nicht mit dieser Anwendung.</p>
-
-  <h3>Schritte zum Export</h3>
+  <h3>Mit den aktuellen Bedingungen eingegrenzte Aufgaben teilen</h3>
   <ol>
-    <li>Drücken Sie in der Freigabe-Fußzeile am unteren Rand der Seitenleiste die Schaltfläche „Teilen“ ganz links (ist die Freigabe-Fußzeile nicht zu sehen, aktivieren Sie im Einstellungsbildschirm „Freigabe-Fußzeile anzeigen“).</li>
-    <li>Wählen Sie „HTML exportieren“.</li>
-    <li>Wählen Sie, was enthalten sein soll und in welchem Format exportiert wird (siehe Tabelle unten).</li>
-    <li>Mit „Exportieren“ wird die erzeugte Datei heruntergeladen. Bei vielen Aufgaben oder Bildern dauert es eine Weile.</li>
+    <li>Schalten Sie im Einstellungsbildschirm „Freigabe-Fußzeile anzeigen“ ein und drücken Sie „Anwenden“. Unten in der Seitenleiste erscheinen „Teilen“ und „Freigabeverwaltung“.</li>
+    <li>Drücken Sie „Teilen“ und wählen Sie „Diese Ansicht teilen“.</li>
+    <li>Die Bedingungen der gerade ausgewählten Spalte werden unverändert zum Freigabelink. Geteilt wird nicht eine einzelne Aufgabe, sondern die Gruppe der Aufgaben, auf die diese Bedingungen zutreffen.</li>
   </ol>
+  <p>Erstellte Links können Sie unter „Freigabeverwaltung“ auflisten, bearbeiten und löschen.</p>
 
-  <h3>Verfügbare Optionen</h3>
+  <h3>Den Inhalt von Boards als HTML-Datei weitergeben</h3>
+  <p>Ein Freigabelink lässt sich nur ansehen, solange diese App läuft. Wenn Sie etwas weitergeben möchten, ohne dass beim Empfänger etwas vorbereitet sein muss, können Sie den Inhalt der geöffneten Boards als HTML-Datei exportieren. Der Empfänger öffnet sie einfach im Browser; da alles in der Datei enthalten ist, findet keine Verbindung zu dieser App statt.</p>
+  <ol>
+    <li>Drücken Sie unten in der Seitenleiste „Teilen“ (wenn es nicht zu sehen ist, schalten Sie im Einstellungsbildschirm „Freigabe-Fußzeile anzeigen“ ein).</li>
+    <li>Wählen Sie „HTML exportieren“.</li>
+    <li>Wählen Sie, was einbezogen wird und in welcher Form exportiert wird (Tabelle unten).</li>
+    <li>Wenn Sie „Exportieren“ drücken, wird die fertige Datei heruntergeladen. Bei vielen Aufgaben oder Bildern dauert das eine Weile.</li>
+  </ol>
   <table>
     <tr>
-      <th>Element</th>
+      <th>Punkt</th>
       <th>Beschreibung</th>
     </tr>
     <tr>
       <td>Titel</td>
-      <td>Geben Sie eine Überschrift (optional) ein, die oben links in der exportierten Ansicht angezeigt wird.</td>
+      <td>Die Überschrift oben links auf dem exportierten Bildschirm (kann leer bleiben).</td>
     </tr>
     <tr>
       <td>Ziel</td>
-      <td>Wählen Sie zwischen „Alle angezeigten Boards“ und „Fokussiertes Board“.</td>
+      <td>Wählen Sie zwischen „Alle angezeigten Boards“ und „Fokussiertes Board“ (die gerade ausgewählte Spalte).</td>
     </tr>
     <tr>
       <td>Was einbezogen wird</td>
-      <td>Wählen Sie, ob Tags, Texte, Benachrichtigungen, Zeiterfassungen, Standortdaten und Plugin-Inhalte einbezogen werden.</td>
+      <td>Wählen Sie jeweils, ob Tags, Texte, Benachrichtigungen, Zeiteinträge, Standortdaten und Plugin-Inhalte einbezogen werden.</td>
     </tr>
     <tr>
       <td>Ansichten</td>
-      <td>Wählen Sie, ob die Suchleiste in der exportierten Datei erhalten bleibt. Eine erhaltene Suchleiste filtert nur innerhalb der exportierten Aufgaben.</td>
+      <td>Wählen Sie, ob die Suchleiste in der exportierten Datei erhalten bleibt. Eine erhaltene Suchleiste grenzt nur innerhalb der exportierten Aufgaben ein.</td>
     </tr>
     <tr>
       <td>Medien</td>
-      <td>Wählen Sie für Bilder und Videos zwischen „Nur Miniaturansichten“, „Originale einbeziehen“ oder „Nicht einbetten“. Sie können auch das Limit pro Datei und das Gesamtlimit angeben.</td>
+      <td>Wählen Sie für Bilder und Videos „Nur Miniaturansichten“, „Originale einbeziehen“ oder „Nicht einbetten“. Auch „Limit pro Datei“ und „Gesamtlimit“ lassen sich festlegen.</td>
     </tr>
     <tr>
       <td>Ausgabeformat</td>
-      <td>„Eine einzelne HTML-Datei“ ist in sich geschlossen. „HTML und gleichnamiger Ordner“ legt Bilder in einen benachbarten Ordner und ist dadurch leichter als eine einzelne Datei, aber Sie müssen beide zusammen weitergeben (bei „Nicht einbetten“ steht nur „Eine einzelne HTML-Datei“ zur Auswahl).</td>
+      <td>„Eine einzelne HTML-Datei“ ist in einer Datei vollständig. „HTML und gleichnamiger Ordner“ legt Bilder usw. in einen Ordner daneben und ist dadurch kleiner als eine einzelne Datei; beim Weitergeben müssen Sie beides zusammen weitergeben (bei „Nicht einbetten“ ist nur „Eine einzelne HTML-Datei“ wählbar).</td>
+    </tr>
+  </table>
+  <p>Was nicht unter die Obergrenzen für Medien passt, erscheint in der exportierten Datei als „Nicht enthalten“. Erhöhen Sie bei Bedarf die Obergrenzen und exportieren Sie erneut.</p>
+  <p>Die exportierte Datei ist nur zum Lesen. Der Empfänger kann keine Aufgaben hinzufügen, bearbeiten, abhaken oder auf andere Boards verschieben. Mit einem Doppelklick auf eine Aufgabe öffnet sich ihr Inhalt, und von dort aus können Sie verwandten Einträgen folgen. Wenn die Seitenleiste erhalten bleibt, lässt sich nach Tag, Prüfstatus, Board und Zeitraum eingrenzen, Stichwort und Sortieren stehen aber nicht zur Verfügung (die Reihenfolge bleibt wie beim Export).</p>
+
+  <h2>Aufbau des Bildschirms</h2>
+  <table>
+    <tr>
+      <th>Nummer</th>
+      <th>Name</th>
+      <th>Wirkung / Bedienung</th>
+    </tr>
+    <tr>
+      <td><span class="mark">1</span></td>
+      <td>&#9776; (Seitenleiste umschalten)</td>
+      <td>Öffnet und schließt die Seitenleiste.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">2</span></td>
+      <td>Aufgaben (Titel oben)</td>
+      <td>Öffnet das Menü zum Wechseln zu anderen Bildschirmen.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">3</span></td>
+      <td>Detailansicht umschalten</td>
+      <td>Öffnet und schließt rechts neben den Spalten einen Bereich mit dem Inhalt der gedrückten Aufgabe. Dort sehen Sie auch angehängte Tags, Texte und Benachrichtigungen.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">4</span></td>
+      <td>Kalender umschalten</td>
+      <td>Öffnet und schließt den Kalender rechts neben den Spalten („Nach Datum ansehen“ oben).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>? (Hilfe)</td>
+      <td>Öffnet diese Seite.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Einstellungen</td>
+      <td>Öffnet den Einstellungsbildschirm („Einstellungen“ unten).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">7</span></td>
+      <td>Seitenleiste</td>
+      <td>Legt mit Stichwort, Prüfstatus, Sortieren, Board, Tag und Zeitraum fest, welche Aufgaben in der gerade ausgewählten Spalte erscheinen. Unten gibt es „Suchen“ und „Leeren“.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">8</span></td>
+      <td>Spalte</td>
+      <td>Oben steht der Name des Boards. Unter der Spalte befinden sich die Anzahl, „Neu laden“ (runder Pfeil) und „Spalte schließen“ (×).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">9</span></td>
+      <td>Aufgabe</td>
+      <td>Kontrollkästchen, Titel und Name des Boards; darunter, falls eingegeben, Startdatum/-zeit, Enddatum/-zeit und Fälligkeitsdatum/-zeit. Rechtsklick (langes Drücken) öffnet das Aktionsmenü (<a href="records.html#menu">Einträge anlegen</a>), Doppelklick zeigt sie groß an.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">10</span></td>
+      <td>＋</td>
+      <td>Öffnet das Menü zum Anlegen von Einträgen (<a href="records.html#add">Einträge anlegen</a>).</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Wenn eine Grenze überschritten wird:</strong> Was nicht in die Mediengrenze passt, wird in der exportierten Datei als „Nicht enthalten“ angezeigt. Da die Auslassung sichtbar ist, können Sie die Grenze erhöhen und erneut exportieren.
-  </div>
+  <h3>Einstellungen</h3>
+  <p>Die Einstellungen für diesen Bildschirm finden Sie im Einstellungsbildschirm, den Sie oben mit „Einstellungen“ öffnen (<a href="application-config.html">Einstellungsbildschirm</a>).</p>
+  <table>
+    <tr>
+      <th>Punkt</th>
+      <th>Beschreibung</th>
+    </tr>
+    <tr>
+      <td>Standard-Boardname für Aufgaben</td>
+      <td>Das Board, das beim Hinzufügen einer neuen Aufgabe von Anfang an ausgewählt ist. Das gilt auch für Aufgaben, die mit „Als Aufgabe anlegen“ entstehen. Auf die anfangs geöffnete Spalte hat es keinen Einfluss.</td>
+    </tr>
+    <tr>
+      <td>Board-Struktur</td>
+      <td>Ändert die Reihenfolge der Liste „Board“ in der Seitenleiste.</td>
+    </tr>
+    <tr>
+      <td>Suchbedingungen</td>
+      <td>Wenn Sie unter „Aufgaben-Suchbedingungen“ Bedingungen mit einem Namen speichern, rufen Sie sie über die runde Schaltfläche (Gespeicherte Suchbedingungen) ganz rechts unten in der Seitenleiste auf. Wenn Sie einen Namen wählen, werden diese Bedingungen in die Seitenleiste übernommen. Solange Sie keine gespeichert haben, erscheint die Schaltfläche nicht.</td>
+    </tr>
+    <tr>
+      <td>Freigabe-Fußzeile anzeigen</td>
+      <td>Zeigt unten in der Seitenleiste „Teilen“ und „Freigabeverwaltung“ an.</td>
+    </tr>
+  </table>
 
-  <h3>Was der Empfänger sieht</h3>
-  <p>Die exportierte Datei ist nur zum Lesen. Aufgaben können nicht hinzugefügt, bearbeitet, abgehakt oder zwischen Boards verschoben werden. Ein Doppelklick auf eine Aufgabe öffnet ihre Details, von denen aus auch verwandte Einträge verfolgt werden können. Wenn Sie die Seitenleiste mit den Suchbedingungen behalten haben, können Sie nach Tag, Erledigungsstatus, Board und Zeitraum filtern, aber Textsuche und Änderung der Sortierung sind nicht verfügbar (die Reihenfolge ist auf den Stand zum Exportzeitpunkt festgelegt).</p>
-  <h2>Verwandte Dokumente</h2>
+  <h2>Gut zu wissen</h2>
   <ul>
+    <li>Langes Drücken auf „＋“ und die Taste <kbd>Enter</kbd> öffnen den Notizblock, <kbd>Ctrl</kbd>+<kbd>V</kbd> öffnet „Zwischenablage speichern“ (<a href="records.html#shortcuts">Einträge anlegen</a>).</li>
+    <li>Auch mit der Schreibweise des Notizblocks legen Sie Aufgaben mit festgelegtem Board an (<a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a>).</li>
+  </ul>
+
+  <h2>Wenn etwas nicht klappt</h2>
+  <h3>Erledigte Aufgaben sind nicht zu sehen</h3>
+  <p>Steht „Prüfstatus“ in der Seitenleiste auf „Ungeprüft“, erscheinen abgehakte Aufgaben nicht. Stellen Sie „Geprüft“ oder „Alle“ ein.</p>
+  <h3>Das Board ändert sich beim Ziehen nicht</h3>
+  <p>Wenn Sie eine Aufgabe in der Spalte „Alle“ fallen lassen, geschieht nichts. Öffnen Sie die Spalte des Ziel-Boards und lassen Sie sie dort fallen. Auf dem Smartphone ist Ziehen nicht möglich; drücken Sie lange und wählen Sie unter „Bearbeiten“ ein anderes Board.</p>
+  <h3>Eine durch Drücken eines Boards geöffnete Spalte bleibt leer</h3>
+  <p>Ist „Hot Reload“ in den Einstellungen ausgeschaltet, wird beim Öffnen einer Spalte oder beim Ändern von Bedingungen nicht geladen. Drücken Sie in diese Spalte und dann unten in der Seitenleiste „Suchen“.</p>
+  <h3>Aufgaben aus anderen Apps oder Geräten erscheinen nicht</h3>
+  <p>Drücken Sie „Suchen“ unten in der Seitenleiste lange. Die Ablagen der Einträge werden neu eingelesen und die Liste neu aufgebaut.</p>
+
+  <h2>Verwandte Seiten</h2>
+  <ul>
+    <li><a href="records.html">Einträge anlegen</a></li>
+    <li><a href="dashboard.html">Bildschirm Dashboard</a> — Die Aufgaben des Tages zusammen mit Auswertung und Karte ansehen</li>
+    <li><a href="rykv.html">Bildschirm Lebenslog-Ansicht</a></li>
+    <li><a href="application-config.html">Einstellungsbildschirm</a></li>
     <li><a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a></li>
-    <li><a href="rykv.html">Lebensprotokoll-Ansicht</a></li>
   </ul>

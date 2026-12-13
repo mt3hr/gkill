@@ -1,211 +1,355 @@
-<!-- title: Paramètres de l'application - Aide -->
-  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Paramètres</span></nav>
-  <h1>Paramètres de l'application</h1>
-  <p>Écran de gestion des paramètres globaux de l'application et de la structure des données. Vous pouvez y ajuster de nombreuses options liées à l'affichage, au comportement et aux intégrations externes.</p>
+<!-- title: Écran des paramètres - Aide -->
+  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Écran des paramètres</span></nav>
+  <h1>Écran des paramètres</h1>
+  <p>Cet écran règle l'apparence et le comportement de gkill, ainsi que l'ordre des tags, types d'enregistrement, etc. affichés dans la barre latérale de recherche. Il s'ouvre avec « Paramètres » (le bouton en forme d'engrenage) en haut de l'écran.</p>
+  <p>Il existe deux écrans des paramètres. Ouvert depuis la Vue des enregistrements (Vue simple), il ne contient que les éléments les plus utilisés. Ouvert depuis un écran de la Vue détaillée, comme la Vue du journal de vie ou Tâches, il contient tous les éléments. Dans les deux cas, rien n'est enregistré tant que vous n'appuyez pas sur « Appliquer » en bas.</p>
 
-  <h2>Boutons d'action supérieurs</h2>
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux enregistrer les paramètres modifiés</h3>
+  <ol>
+    <li>Modifiez les éléments. « Langue » et « Thème sombre » s'appliquent à l'écran dès que vous les choisissez.</li>
+    <li>Appuyez sur « Appliquer » en bas. Après l'enregistrement, l'écran se recharge.</li>
+    <li>Pour abandonner sans enregistrer, appuyez sur « Annuler ». « Langue » et « Thème sombre » reviennent aussi à leur état d'origine.</li>
+  </ol>
+  <div class="tip">
+    <strong>Astuce :</strong> les écrans ouverts par des boutons comme « Structure des tags » ont aussi un « Appliquer ». Y appuyer ne suffit pas encore à enregistrer. De retour dans l'écran des paramètres, appuyez aussi sur « Appliquer » de l'écran des paramètres.
+  </div>
+
+  <h3>Je veux changer la langue d'affichage</h3>
+  <ol>
+    <li>Dans l'écran des paramètres de la Vue détaillée, choisissez une langue dans « Langue ». L'écran passe aussitôt dans cette langue.</li>
+    <li>Appuyez sur « Appliquer ».</li>
+  </ol>
+  <p>La langue n'est enregistrée que dans le navigateur que vous utilisez. Sur les autres appareils ou navigateurs, choisissez-la séparément. Tant qu'aucune langue n'est choisie, l'affichage suit la langue du navigateur (sous Windows, la langue d'affichage de Windows). Si ce n'est ni le japonais, ni l'anglais, ni le chinois, ni le coréen, ni l'espagnol, ni le français, ni l'allemand, l'anglais est utilisé. L'écran des paramètres de la Vue des enregistrements n'a pas de « Langue » : passez d'abord à la Vue détaillée.</p>
+
+  <h3>Je veux des couleurs sombres</h3>
+  <p>Cochez « Thème sombre » et appuyez sur « Appliquer ». Ce réglage existe aussi bien dans l'écran des paramètres de la Vue des enregistrements que dans celui de la Vue détaillée.</p>
+
+  <h3>Je veux passer de la Vue simple à la Vue détaillée, ou l'inverse</h3>
+  <ul>
+    <li><strong>Depuis la Vue des enregistrements (Vue simple) :</strong> appuyez sur « Passer à la vue détaillée » en haut de l'écran des paramètres. Vous arrivez dans la Vue du journal de vie, et les autres écrans (Tâches, Bloc-notes, Port, etc.) deviennent disponibles. Les modifications des autres éléments sont enregistrées en même temps.</li>
+    <li><strong>Depuis la Vue détaillée :</strong> choisissez « Vue simple » dans « Affichage » et appuyez sur « Appliquer ». Vous arrivez dans la Vue des enregistrements.</li>
+  </ul>
+  <p>Dans les deux cas, la connexion suivante commence aussi dans cet affichage. En Vue détaillée, « Vue par défaut au démarrage » permet de choisir l'écran ouvert en premier (Vue du journal de vie, Tâches, Bloc-notes, En cours, Bloc-notes d'entrées de temps, Port).</p>
+
+  <h3>Je veux que la liste se mette à jour dès que je change les conditions (Rechargement à chaud)</h3>
+  <p>« Rechargement à chaud » détermine quand la recherche a lieu dans la Vue du journal de vie et dans Tâches. Au départ, il est coché.</p>
+  <table>
+    <tr>
+      <th>Rechargement à chaud</th>
+      <th>À l'ouverture de l'écran</th>
+      <th>Quand vous changez les conditions de la barre latérale</th>
+    </tr>
+    <tr>
+      <td>Coché</td>
+      <td>Recherche aussitôt avec les conditions de la dernière ouverture.</td>
+      <td>Relance la recherche à chaque changement.</td>
+    </tr>
+    <tr>
+      <td>Non coché</td>
+      <td>Aucune recherche : la liste reste vide. Les conditions restent dans la barre latérale.</td>
+      <td>La liste ne change pas. La recherche n'a lieu que lorsque vous appuyez sur « Rechercher » en bas de la barre latérale.</td>
+    </tr>
+  </table>
+  <p>Si vous avez beaucoup d'enregistrements et devez attendre à chaque condition modifiée, décochez-le. Vous pourrez alors régler toutes les conditions, puis appuyer sur « Rechercher ».</p>
+
+  <h3>Je veux fixer la période recherchée au départ dans la Vue du journal de vie (nombre de jours affichés)</h3>
+  <ol>
+    <li>Cochez « Jours d'affichage du journal de vie ». Un champ de nombre de jours apparaît, avec 31.</li>
+    <li>Changez le nombre de jours et appuyez sur « Appliquer ».</li>
+  </ol>
+  <p>À la première ouverture de la Vue du journal de vie, ou quand vous réinitialisez les conditions avec « Effacer » en bas de la barre latérale, la recherche porte sur les enregistrements « depuis ce nombre de jours avant aujourd'hui jusqu'à aujourd'hui ». Si l'ouverture est lente parce que vous avez beaucoup d'enregistrements, réduire le nombre de jours l'accélère. Décoché, la période n'est pas limitée et la recherche porte sur tous les enregistrements (au départ, il n'est pas coché).</p>
+
+  <h3>Je veux choisir le tableau des nouvelles tâches (Nom du tableau de tâches par défaut)</h3>
+  <ol>
+    <li>Choisissez un tableau dans « Nom du tableau de tâches par défaut ». Pour un tableau qui n'existe pas encore, appuyez sur le « + » à côté, saisissez son nom dans « Nom du tableau » et appuyez sur « Ajouter un nom de tableau ».</li>
+    <li>Appuyez sur « Appliquer ».</li>
+  </ol>
+  <p>Le tableau choisi est celui proposé d'office dans les cas suivants (au départ, « Inbox ») :</p>
+  <ul>
+    <li>Quand vous ajoutez une tâche en choisissant « Tâches » depuis le « + » (<a href="records.html#add">Ajouter des enregistrements</a>)</li>
+    <li>Quand vous choisissez « Transformer en tâche » dans le menu d'un enregistrement (<a href="records.html#menu">Actions sur les enregistrements</a>)</li>
+    <li>Quand, dans l'écriture de tâche du Bloc-notes (<code>/mi</code>), vous omettez le nom du tableau (<a href="kftl-syntax.html">Référence de la syntaxe du Bloc-notes</a>)</li>
+  </ul>
+
+  <h3>Je veux réordonner ou regrouper les tags de la barre latérale (Structure des tags)</h3>
+  <ol>
+    <li>Appuyez sur « Structure des tags ». Les tags de la barre latérale s'affichent en arborescence.</li>
+    <li>Sur ordinateur, réordonnez les tags par glisser-déposer. Sur smartphone, faites un appui long sur un tag et choisissez « Monter », « Descendre » ou « Déplacer vers un dossier… » (sur ordinateur, le clic droit affiche le même menu).</li>
+    <li>Pour regrouper plusieurs tags, créez un dossier avec « Ajouter un dossier » et déplacez-les dedans.</li>
+    <li>Appuyez sur « Appliquer » de cet écran puis, de retour dans l'écran des paramètres, appuyez aussi sur « Appliquer » de l'écran des paramètres.</li>
+  </ol>
+  <p>Un clic droit (appui long) sur un tag puis « Modifier » permet de changer le traitement de ce tag.</p>
+  <ul>
+    <li><strong>Vérifier à l'initialisation</strong> — à l'ouverture de l'écran, ce tag est coché d'office dans la barre latérale.</li>
+    <li><strong>Masquer de force</strong> — quand ce tag n'est pas coché dans la barre latérale, les enregistrements qui le portent n'apparaissent pas dans la liste, même s'ils remplissent les autres conditions. À utiliser pour un tag posé sur des enregistrements que vous ne voulez pas voir d'habitude.</li>
+    <li><strong>Description</strong> — notez à quoi sert ce tag. L'intégration IA s'en sert comme indice pour chercher des enregistrements.</li>
+  </ul>
+  <p>« Structure des types d'enregistrement », « Structure du dépôt », « Structure des profils », « Structure des tableaux » et « Structure des modèles » se réordonnent et se regroupent en dossiers de la même façon (voir « Éléments de l'écran » ci-dessous).</p>
+
+  <h3>Je veux garder la page web affichée en signet d'un seul bouton (Bookmarklet)</h3>
+  <ol>
+    <li>Dans l'écran des paramètres de la Vue détaillée, appuyez sur le champ « Bookmarklet ». Tout son contenu est sélectionné : copiez-le avec <kbd>Ctrl</kbd>+<kbd>C</kbd>.</li>
+    <li>Créez un nouveau favori dans la barre de favoris du navigateur. Donnez-lui un nom clair, par exemple « Enregistrer dans gkill », collez ce que vous avez copié dans le champ URL, et enregistrez.</li>
+    <li>Ouvrez la page à garder et appuyez sur ce favori. Quand une petite fenêtre affiche « ブックマーク保存しました » (« Signet enregistré »), l'enregistrement de signet est créé. La fenêtre se ferme peu après.</li>
+  </ol>
+  <p>L'enregistrement contient l'adresse, le titre, la description et l'image de la page. Il est envoyé à l'adresse de gkill utilisée quand vous avez ouvert l'écran des paramètres. Utilisez-le dans un navigateur qui peut joindre cette adresse.</p>
+  <div class="tip">
+    <strong>Attention :</strong> le bookmarklet contient une clé qui permet d'ajouter des enregistrements à votre compte. Ne le donnez à personne.
+  </div>
+
+  <h3>Je veux montrer à quelqu'un des enregistrements trouvés (pied de page de partage)</h3>
+  <ol>
+    <li>Dans l'écran des paramètres de la Vue détaillée, cochez « Afficher le pied de page de partage » et appuyez sur « Appliquer » (au départ, il n'est pas coché).</li>
+    <li>Les boutons « Partager » et « Gestion des partages » apparaissent en bas de la barre latérale de la Vue du journal de vie et de Tâches.</li>
+    <li>Lancez une recherche qui affiche les enregistrements à montrer, puis appuyez sur « Partager » : vous pouvez créer un lien qui partage selon les critères de recherche actuels. La personne qui ouvre le lien voit les enregistrements sans se connecter à gkill (<a href="shared-page.html">Page partagée</a>).</li>
+    <li>Les liens créés peuvent être revus ou supprimés dans « Gestion des partages ».</li>
+  </ol>
+
+  <h3>Je veux recharger les dépôts (Recharger)</h3>
+  <p>Appuyez sur « Recharger » : gkill relit les dépôts, puis l'écran se recharge. C'est utile dans les cas suivants :</p>
+  <ul>
+    <li>L'administrateur a ajouté un dépôt ou modifié une attribution, mais rien n'apparaît dans la barre latérale</li>
+    <li>Les enregistrements d'une extension nouvellement installée n'apparaissent pas (<a href="plugin.html">Extensions</a>)</li>
+  </ul>
+  <p>Un appui long sur « Recharger » efface aussi les éléments préparés à l'avance : miniatures des photos, vidéos converties pour la lecture et données servant à afficher le contenu des zip. C'est utile quand une miniature reste ancienne. Ces éléments sont recréés au prochain affichage, qui sera donc un peu lent pendant un moment.</p>
+
+  <h3>Je veux ouvrir les paramètres du serveur</h3>
+  <p>Le bouton « Paramètres du serveur » n'apparaît en haut de l'écran des paramètres de la Vue détaillée que si vous êtes connecté avec le compte administrateur (identifiant utilisateur <code>admin</code>). Le compte que vous avez créé vous-même au début n'est pas administrateur : le bouton n'y apparaît pas.</p>
+  <ol>
+    <li>Appuyez sur « Déconnexion » dans l'écran des paramètres.</li>
+    <li>Dans l'écran de connexion, saisissez <code>admin</code> dans « Identifiant utilisateur » et le mot de passe du compte administrateur comme mot de passe, puis connectez-vous.</li>
+    <li>Ouvrez « Paramètres » et appuyez sur « Paramètres du serveur » en haut (<a href="server-config.html">Paramètres du serveur</a>).</li>
+  </ol>
+  <p>Le mot de passe du compte administrateur est celui défini dans « Mot de passe administrateur » sur l'écran de création du premier compte. Si vous ne le connaissez pas, voyez « En cas de problème » ci-dessous.</p>
+
+  <h2>Éléments de l'écran</h2>
+
+  <h3>Écran des paramètres de la Vue détaillée</h3>
+  <p>Boutons du haut :</p>
   <table>
     <tr>
       <th>Bouton</th>
-      <th>Description</th>
+      <th>Effet</th>
     </tr>
     <tr>
-      <td>Paramètres du serveur (administrateurs uniquement)</td>
-      <td>Ouvre les réglages détaillés du serveur (port, TLS, restrictions d'accès, etc.). Visible uniquement pour les utilisateurs disposant des droits d'administrateur.</td>
+      <td>Paramètres du serveur</td>
+      <td>Ouvre les réglages de tout gkill, comme l'adresse d'écoute ou les comptes. N'apparaît qu'avec le compte administrateur (<code>admin</code>) (<a href="server-config.html">Paramètres du serveur</a>).</td>
     </tr>
     <tr>
       <td>Recharger</td>
-      <td>Recharge les données depuis le serveur. <strong>Appui long :</strong> force le rechargement.</td>
+      <td>Recharge les dépôts. Un appui long efface aussi les miniatures, vidéos et données de zip préparées à l'avance (voir « Je veux recharger les dépôts » ci-dessus).</td>
     </tr>
     <tr>
       <td>Déconnexion</td>
-      <td>Termine la session en cours et vous déconnecte.</td>
+      <td>Vous déconnecte et revient à l'écran de connexion. Un appui long ferme aussi les dépôts de ce compte ouverts par gkill avant de vous déconnecter.</td>
     </tr>
   </table>
 
-  <h2>Paramètres généraux</h2>
+  <p>Éléments :</p>
   <table>
     <tr>
-      <th>Paramètre</th>
-      <th>Type</th>
+      <th>Élément</th>
       <th>Description</th>
     </tr>
     <tr>
       <td>Langue</td>
-      <td>Liste déroulante</td>
-      <td>Choisit la langue de l'interface. Le japonais (ja), l'anglais (en), le chinois (zh), le coréen (ko), l'espagnol (es), le français (fr) et l'allemand (de) sont pris en charge. Tant que vous n'en avez pas choisi, gkill suit la langue du navigateur (sous Windows, la langue d'affichage de Windows). Si elle ne fait pas partie de ces sept langues, gkill utilise l'anglais.</td>
+      <td>Choisit la langue de l'écran. Enregistrée seulement dans ce navigateur (voir « Je veux changer la langue d'affichage » ci-dessus).</td>
     </tr>
     <tr>
       <td>Thème sombre</td>
-      <td>Case à cocher</td>
-      <td>Active ou désactive le mode sombre. Adapté à une utilisation dans un environnement peu éclairé.</td>
+      <td>Passe en couleurs sombres.</td>
     </tr>
     <tr>
       <td>Rechargement à chaud</td>
-      <td>Case à cocher</td>
-      <td>Active ou désactive la mise à jour automatique des données de la Vue du journal de vie. Lorsqu'un changement est détecté, l'écran est actualisé automatiquement.</td>
+      <td>Indique si la Vue du journal de vie et Tâches lancent la recherche aussitôt à l'ouverture de l'écran et au changement des conditions (voir « Je veux que la liste se mette à jour dès que je change les conditions » ci-dessus). Coché au départ.</td>
     </tr>
     <tr>
       <td>Afficher les tags dans la liste</td>
-      <td>Case à cocher</td>
-      <td>Indique si les tags attribués à chaque enregistrement sont affichés dans les écrans de liste.</td>
+      <td>Affiche les tags des enregistrements dans la liste. Coché au départ.</td>
     </tr>
     <tr>
       <td>Afficher le pied de page de partage</td>
-      <td>Case à cocher</td>
-      <td>Indique si les options de partage sont affichées dans le pied de page.</td>
-    </tr>
-  </table>
-
-  <h2>Paramètres d'affichage</h2>
-  <table>
-    <tr>
-      <th>Paramètre</th>
-      <th>Type</th>
-      <th>Description</th>
+      <td>Affiche les boutons « Partager » et « Gestion des partages » en bas de la barre latérale de la Vue du journal de vie et de Tâches (voir « Je veux montrer à quelqu'un des enregistrements trouvés » ci-dessus).</td>
     </tr>
     <tr>
       <td>Jours d'affichage du journal de vie</td>
-      <td>Case à cocher + nombre</td>
-      <td>Définit le nombre de jours affichés dans la Vue du journal de vie. -1 signifie illimité. Une période courte accélère le chargement.</td>
+      <td>Coché, fixe en nombre de jours la période recherchée au départ dans la Vue du journal de vie. Décoché, la période n'est pas limitée (voir « Je veux fixer la période recherchée au départ dans la Vue du journal de vie » ci-dessus).</td>
     </tr>
     <tr>
       <td>Affichage</td>
-      <td>Liste déroulante</td>
-      <td>Bascule entre la vue simple (commence par la Vue des enregistrements, avec moins d’éléments) et la vue détaillée (Vue du journal de vie et toutes les fonctions). L’application ouvre l’écran de cette vue, et la prochaine connexion démarre aussi sur cette vue.</td>
+      <td>Bascule entre « Vue simple » (des écrans réduits à l'essentiel, qui commencent par la Vue des enregistrements) et « Vue détaillée » (tous les écrans, dont la Vue du journal de vie).</td>
     </tr>
     <tr>
       <td>Vue par défaut au démarrage</td>
-      <td>Liste déroulante</td>
-      <td>Choisit la page affichée en premier après la connexion. Disponible uniquement en vue détaillée.</td>
+      <td>L'écran ouvert en premier après la connexion. N'apparaît que si « Affichage » est sur « Vue détaillée ».</td>
     </tr>
     <tr>
       <td>Colonnes d'images du journal de vie</td>
-      <td>Nombre (1 à 10)</td>
-      <td>Définit le nombre de colonnes de miniatures d'images dans la Vue du journal de vie. Ajustez-le selon la taille de l'écran de votre appareil.</td>
+      <td>Le nombre d'images côte à côte quand vous passez à l'affichage des images seules avec « Basculer la vue image » sous la liste (1 à 10).</td>
     </tr>
     <tr>
       <td>Nom du tableau de tâches par défaut</td>
-      <td>Liste déroulante + bouton d'ajout</td>
-      <td>Choisit le tableau affiché en premier dans l'écran des tâches. Le bouton d'ajout permet de créer un nouveau tableau.</td>
-    </tr>
-  </table>
-
-  <h2>Intégrations externes</h2>
-  <table>
-    <tr>
-      <th>Paramètre</th>
-      <th>Type</th>
-      <th>Description</th>
+      <td>Le tableau proposé d'office pour les nouvelles tâches. « + » permet d'ajouter un nouveau nom de tableau (voir « Je veux choisir le tableau des nouvelles tâches » ci-dessus).</td>
     </tr>
     <tr>
       <td>Bookmarklet</td>
-      <td>Lecture seule</td>
-      <td>URL du bookmarklet JavaScript à ajouter à la barre de favoris du navigateur. Elle sert à ajouter un signet en un clic depuis le navigateur.</td>
+      <td>Le contenu du bouton à enregistrer dans les favoris du navigateur pour garder des pages (voir « Je veux garder la page web affichée en signet d'un seul bouton » ci-dessus).</td>
     </tr>
     <tr>
       <td>Clé API Google Map</td>
-      <td>Saisie de texte</td>
-      <td>Définit la clé API Google Maps utilisée par la fonction de carte GPS. Cette clé est nécessaire pour afficher la carte.</td>
+      <td>La clé Google Maps utilisée pour afficher la carte de la Vue du journal de vie (les trajets) et celle de « Lieu » dans la barre latérale.</td>
     </tr>
   </table>
 
-  <h2>Gestion de la structure des données</h2>
-  <p>Ces boutons gèrent la structure des données de l'application. Chaque bouton ouvre un éditeur dédié. Ces réglages sont partagés entre tous les appareils, tandis que « Nom du tableau de tâches par défaut » est un réglage propre à chaque appareil. Chaque élément et dossier de ces structures peut porter une « description » : indiquez à quoi il sert et comment vous l'utilisez, et l'intégration IA la lit comme indice pour retrouver vos enregistrements.</p>
+  <p>Boutons de modification des structures, etc. (chacun ouvre son écran d'édition) :</p>
   <table>
     <tr>
       <th>Bouton</th>
-      <th>Description</th>
+      <th>Ce qu'il modifie</th>
     </tr>
     <tr>
       <td>Structure des tags</td>
-      <td>Gère la hiérarchie et le regroupement des tags. Vous pouvez modifier les relations parent-enfant et l'ordre des tags.</td>
+      <td>L'ordre et le regroupement des tags dans « Tag » de la barre latérale, et pour chaque tag « Vérifier à l'initialisation », « Masquer de force » et « Description » (voir « Je veux réordonner ou regrouper les tags de la barre latérale » ci-dessus).</td>
     </tr>
     <tr>
       <td>Structure du dépôt</td>
-      <td>Gère le regroupement, l'ordre et l'état de coche initial des dépôts affichés dans la barre latérale de recherche (l'ajout ou la suppression des dépôts eux-mêmes s'effectue dans Gestion des comptes, depuis les Paramètres du serveur).</td>
+      <td>L'ordre et le regroupement des dépôts listés dans « Détails du stockage » de « Dépôt » dans la barre latérale, et ceux cochés d'office. Pour ajouter ou supprimer un dépôt lui-même, connectez-vous avec le compte administrateur (<code>admin</code>) et passez par Paramètres → Paramètres du serveur → Gestion des comptes → « Attribuer le stockage » (<a href="manage-account.html">Gestion des comptes</a>).</td>
     </tr>
     <tr>
       <td>Structure des profils</td>
-      <td>Gère les paramètres de chaque appareil utilisé (profils). Vous pouvez modifier leur ordre et leur regroupement.</td>
+      <td>L'ordre et le regroupement des « Profil » listés dans « Stockage » de « Dépôt » dans la barre latérale, et ceux cochés d'office. Les dépôts sont attribués aux profils par l'attribution du stockage : cocher un profil affiche les enregistrements des dépôts qui lui sont attribués.</td>
     </tr>
     <tr>
       <td>Structure des types d'enregistrement</td>
-      <td>Gère le regroupement, l'ordre et l'état de coche initial des types d'enregistrement affichés dans la barre latérale de recherche.</td>
+      <td>L'ordre et le regroupement de « Types d'enregistrement » (mémo, entrée de temps, tâche, etc.) dans la barre latérale, et les types cochés d'office.</td>
     </tr>
     <tr>
       <td>Structure des tableaux</td>
-      <td>Gère l'ordre des tableaux de tâches. Vous pouvez les réordonner, supprimer les tableaux que vous n'utilisez plus et modifier la « description » de chaque tableau.</td>
+      <td>L'ordre des tableaux de tâches. Permet aussi de supprimer les tableaux inutilisés et de modifier la « Description » de chaque tableau.</td>
     </tr>
     <tr>
       <td>Structure des modèles</td>
-      <td>Gère les modèles de texte du bloc-notes. Vous pouvez créer et modifier des textes types pour la saisie rapide.</td>
+      <td>Crée et modifie les textes types (modèles) appelés depuis le Bloc-notes (<a href="kftl-template-struct.html">Structure des modèles</a>).</td>
     </tr>
     <tr>
       <td>Vue d'agrégation</td>
-      <td>Gère les méthodes d'agrégation des données et les réglages de la vue d'agrégation.</td>
+      <td>Crée les définitions d'agrégation qui comptent, additionnent ou mettent en graphique les enregistrements. Les agrégations créées apparaissent dans la Vue d'agrégation, ouverte avec « Basculer la vue d'agrégation » de la Vue du journal de vie, et dans le Tableau de bord. La marche à suivre, illustrée, est sur la page <a href="dnote.html#create">Vue d'agrégation</a>.</td>
     </tr>
     <tr>
       <td>Informations associées</td>
-      <td>Gère la structure des informations associées.</td>
+      <td>Crée les définitions qui, quand vous sélectionnez un enregistrement dans la Vue du journal de vie, affichent sous son détail d'autres enregistrements proches dans le temps (par exemple l'humeur ou les entrées de temps avant et après) (<a href="ryuu.html">Informations associées</a>).</td>
     </tr>
     <tr>
       <td>Conditions de recherche</td>
-      <td>Regroupe dans une seule boîte de dialogue les réglages liés aux conditions de recherche. Elle comporte les trois sections suivantes :
+      <td>Réunit sur un seul écran les réglages liés aux critères de recherche. Il comporte les trois sections suivantes.
         <ul>
-          <li><strong>Raccourcis de recherche</strong> : enregistrez sous un nom les conditions de recherche que vous utilisez souvent. Les raccourcis de la Vue du journal de vie et de l'écran des tâches s'ajoutent, se modifient, se réordonnent et se suppriment séparément, et s'appliquent en les choisissant avec le bouton d'appel situé en bas à droite de la barre latérale de chaque écran.</li>
-          <li><strong>En cours</strong> : définit les conditions de recherche utilisées pour trouver les sessions d'entrée de temps en cours. Elles s'appliquent à la liste de l'écran En cours, aux sessions d'entrée de temps en cours affichées avec les détails d'un enregistrement et à toutes les entrées de temps visées par la fin d'entrée de temps de la syntaxe du bloc-notes. En activant « Personnaliser les critères de recherche », un bouton de modification des conditions apparaît et vous pouvez filtrer par étiquette et mot-clé. En le désactivant, vous revenez au comportement standard, qui porte sur toutes les entrées de temps.</li>
-          <li><strong>Tableau de bord</strong> : définit les conditions de recherche des notes d'agrégation et des tâches affichées dans l'écran du tableau de bord.</li>
+          <li><strong>Raccourcis de recherche</strong> — enregistre sous un nom les critères de recherche que vous utilisez souvent. Ceux de la Vue du journal de vie (« Conditions de recherche du journal de vie ») et ceux de Tâches (« Conditions de recherche de tâches ») s'ajoutent, se modifient, se réordonnent et se suppriment séparément ; choisissez-les depuis le bouton rond en bas à droite de la barre latérale de chaque écran.</li>
+          <li><strong>En cours</strong> — les critères utilisés pour chercher les entrées de temps en cours. Ils s'appliquent partout : la liste de l'écran En cours, les « entrées de temps en cours » affichées dans le détail d'un enregistrement, et les entrées de temps visées quand vous les terminez par écrit dans le Bloc-notes. Cochez « Personnaliser les critères de recherche » pour faire apparaître un bouton de modification des critères et filtrer par tag et mot-clé. Décoché, toutes les entrées de temps sont de nouveau concernées.</li>
+          <li><strong>Tableau de bord</strong> — les critères de recherche utilisés pour l'agrégation du Tableau de bord (« Condition de recherche agrégée ») et pour la liste des tâches (« Condition de recherche de tâches »).</li>
         </ul>
       </td>
     </tr>
     <tr>
       <td>Compétences</td>
-      <td>Gère les procédures (compétences) transmises à l'IA par l'intégration IA. Pour chaque compétence, vous pouvez afficher son contenu, la télécharger en zip et la supprimer. Le téléversement d'un zip affiche d'abord les fichiers qui seront ajoutés, supprimés ou modifiés, puis remplace entièrement la compétence. Pour plus de détails, voir « Compétences » dans <a href="mcp.html">Intégration IA</a>.</td>
+      <td>Gère les guides (compétences) transmis à l'IA par l'intégration IA. Pour chaque compétence, vous pouvez « Afficher » le contenu, « Télécharger » en zip ou « Supprimer » ; « Téléverser un zip » remplace une compétence en entier, après vous avoir montré les fichiers ajoutés, supprimés et modifiés. Les compétences sont enregistrées aussitôt, sans attendre « Appliquer » de l'écran des paramètres (« Compétences » dans <a href="mcp.html">Intégration IA</a>).</td>
     </tr>
   </table>
+  <p>Les éléments et dossiers de chaque structure peuvent recevoir une « Description ». Si vous y notez à quoi sert l'élément et comment vous l'utilisez, l'intégration IA la lit comme indice pour chercher des enregistrements.</p>
 
-  <h2>Boutons d'action inférieurs</h2>
+  <p>Boutons et affichage du bas :</p>
   <table>
     <tr>
-      <th>Bouton</th>
+      <th>Nom</th>
       <th>Description</th>
     </tr>
     <tr>
       <td>Appliquer</td>
-      <td>Enregistre toutes les modifications.</td>
+      <td>Enregistre toutes les modifications et recharge l'écran.</td>
     </tr>
     <tr>
       <td>Annuler</td>
-      <td>Annule les modifications et ferme l'écran.</td>
+      <td>Abandonne les modifications et ferme.</td>
+    </tr>
+    <tr>
+      <td>Affichage de la version (petit texte aligné à droite)</td>
+      <td>La version de gkill, sa date de construction et le numéro de la source dont elle provient. Appuyez dessus pour ouvrir la page publique de gkill.</td>
     </tr>
   </table>
 
-  <h2>Pied de page</h2>
-  <p>Le bas de l'écran affiche les informations de l'application.</p>
+  <h3>Écran des paramètres de la Vue des enregistrements (Vue simple)</h3>
+  <p>L'écran ouvert avec « Paramètres » de la Vue des enregistrements ne contient que les éléments les plus utilisés. Il n'a ni « Langue » ni « Déconnexion ». Pour les utiliser, passez à la Vue détaillée avec « Passer à la vue détaillée ».</p>
+  <table>
+    <tr>
+      <th>Nom</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Recharger</td>
+      <td>Identique à « Recharger » de l'écran des paramètres de la Vue détaillée, appui long compris.</td>
+    </tr>
+    <tr>
+      <td>Passer à la vue détaillée</td>
+      <td>Enregistre en même temps les modifications des autres éléments et passe à la Vue du journal de vie.</td>
+    </tr>
+    <tr>
+      <td>Thème sombre</td>
+      <td>Passe en couleurs sombres.</td>
+    </tr>
+    <tr>
+      <td>Structure des tags, Structure des types d'enregistrement, Structure des modèles</td>
+      <td>Identiques aux mêmes boutons de l'écran des paramètres de la Vue détaillée. La Structure des tags et la Structure des types d'enregistrement s'appliquent aussi à l'ordre de la barre latérale de la Vue des enregistrements.</td>
+    </tr>
+    <tr>
+      <td>Appliquer, Annuler</td>
+      <td>Enregistrent les modifications, ou les abandonnent et ferment.</td>
+    </tr>
+  </table>
+
+  <h2>Bon à savoir</h2>
+  <h3>Portée des paramètres</h3>
+  <table>
+    <tr>
+      <th>Paramètre</th>
+      <th>Portée</th>
+    </tr>
+    <tr>
+      <td>Langue</td>
+      <td>Seulement le navigateur que vous utilisez.</td>
+    </tr>
+    <tr>
+      <td>Structure des tags, Structure du dépôt, Structure des profils, Structure des types d'enregistrement, Structure des tableaux, Structure des modèles, Vue d'agrégation, Informations associées, Conditions de recherche, Compétences</td>
+      <td>Un seul jeu par compte. Identique quel que soit l'appareil.</td>
+    </tr>
+    <tr>
+      <td>Les autres (Thème sombre, Rechargement à chaud, Affichage, Vue par défaut au démarrage, Nom du tableau de tâches par défaut, Clé API Google Map, etc.)</td>
+      <td>Par profil. Le profil est celui que l'administrateur a choisi dans « Profil » des paramètres du serveur. Si vous vous connectez au même gkill depuis un ordinateur et un smartphone, les mêmes réglages s'appliquent aux deux.</td>
+    </tr>
+  </table>
   <ul>
-    <li><strong>Numéro de version</strong> — un clic ouvre le lien vers la page du projet.</li>
-    <li><strong>Horodatage de compilation</strong> — date et heure de la compilation.</li>
-    <li><strong>Hash du commit</strong> — indique le commit Git à partir duquel la compilation a été faite.</li>
+    <li>Pour les colonnes d'images du journal de vie, 1 à 2 sur smartphone et 3 à 5 environ sur ordinateur donnent un affichage lisible.</li>
+    <li>Pour afficher les cartes, activez Maps JavaScript API dans Google Cloud Console, créez une clé et saisissez-la dans « Clé API Google Map ».</li>
   </ul>
 
-  <div class="tip">
-    <strong>Astuce :</strong> Après avoir modifié les paramètres, appuyez sur « Appliquer » pour les enregistrer. Si vous appuyez sur « Annuler », les modifications sont abandonnées.
-  </div>
+  <h2>En cas de problème</h2>
+  <h3>Un paramètre modifié est revenu à sa valeur précédente</h3>
+  <p>Vérifiez que vous avez appuyé sur « Appliquer » de l'écran des paramètres. « Appliquer » d'un écran comme « Structure des tags » ne suffit pas à enregistrer. Fermer avec « Annuler » ou × abandonne les modifications.</p>
+  <h3>La liste reste vide quand j'ouvre la Vue du journal de vie ou Tâches</h3>
+  <p>Si « Rechargement à chaud » est décoché, aucune recherche n'a lieu à l'ouverture de l'écran. Appuyez sur « Rechercher » en bas de la barre latérale.</p>
+  <h3>Le bouton « Paramètres du serveur » n'apparaît pas</h3>
+  <p>Reconnectez-vous avec le compte administrateur (<code>admin</code>) (voir « Je veux ouvrir les paramètres du serveur » ci-dessus). L'écran des paramètres de la Vue des enregistrements n'a pas de bouton des paramètres du serveur.</p>
+  <p>Si vous ne connaissez pas le mot de passe du compte administrateur (avec l'installation rapide du programme d'installation, c'est une valeur communiquée à personne), exécutez la commande suivante sur l'ordinateur qui fait tourner gkill. La fin de l'adresse servant à redéfinir le mot de passe (<code>/set_new_password?…</code>) s'affiche : ajoutez-la après l'adresse que vous utilisez d'habitude pour ouvrir gkill (par exemple <code>http://localhost:9999</code>), ouvrez le tout dans le navigateur et définissez un nouveau mot de passe.</p>
+  <pre>gkill_server reset_password admin</pre>
 
-  <div class="tip">
-    <strong>Astuce :</strong> Sur smartphone, 1 à 2 colonnes d'images du journal de vie sont plus lisibles ; sur PC, 3 à 5 colonnes.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Pour utiliser la fonction de carte GPS, activez l'API Maps JavaScript dans Google Cloud Console, obtenez une clé API Google Map et saisissez-la.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Pages associées</h2>
   <ul>
-    <li><a href="server-config.html">Configuration du serveur (administrateurs uniquement)</a></li>
-    <li><a href="manage-account.html">Gestion des comptes (administrateurs uniquement)</a></li>
+    <li><a href="simple-record-view.html">Vue des enregistrements</a></li>
+    <li><a href="server-config.html">Paramètres du serveur</a></li>
+    <li><a href="manage-account.html">Gestion des comptes</a></li>
     <li><a href="dnote.html">Vue d'agrégation</a></li>
     <li><a href="ryuu.html">Informations associées</a></li>
     <li><a href="kftl-template-struct.html">Structure des modèles</a></li>
+    <li><a href="shared-page.html">Page partagée</a></li>
+    <li><a href="mcp.html">Intégration IA</a></li>
   </ul>

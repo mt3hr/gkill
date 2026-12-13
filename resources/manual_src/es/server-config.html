@@ -1,100 +1,145 @@
-<!-- title: Configuraci&oacute;n del servidor - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Configuración del servidor</span></nav>
-  <h1>Configuraci&oacute;n del servidor</h1>
-  <p>Esta pantalla configura el comportamiento del servidor. Solo los administradores pueden acceder.</p>
+<!-- title: Configuración del servidor - Ayuda -->
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Configuración del servidor</span></nav>
+  <h1>Configuración del servidor</h1>
+  <p>En esta pantalla se decide cómo funciona el servidor de gkill. Se abre, por ejemplo, para poder usarlo desde el teléfono u otros ordenadores, para poder abrirlo con <code>https://</code> (TLS) o para cambiar de perfil.</p>
+  <p>Solo el administrador puede abrirla. Inicie sesión con la cuenta de administrador (<code>admin</code>) y abra Configuración → Configuración del servidor, en ese orden. Al iniciar sesión con <code>admin</code> se abre la «Vista del registro de vida»; si pulsa «Configuración» arriba, aparece «Configuración del servidor» arriba a la derecha de la pantalla de configuración (no está en la pantalla de configuración de la «Vista de registros»).</p>
 
-  <h2>Bot&oacute;n superior</h2>
-  <p>Pulse el bot&oacute;n <strong>Gesti&oacute;n de cuentas</strong> para abrir la pantalla de gesti&oacute;n de cuentas.</p>
+  <h2>En estos casos</h2>
 
-  <h2>Configuraciones</h2>
+  <h3>Quiero usarlo desde otros dispositivos</h3>
+  <p>Al principio solo se puede abrir desde el ordenador donde funciona gkill (porque «Dirección» es <code>127.0.0.1:9999</code> y «Permitir solo acceso local» está marcado). Para usarlo desde el teléfono u otros ordenadores, cámbielo así:</p>
+  <ol>
+    <li>Ponga en «Dirección» <code>:9999</code> (acepta conexiones desde cualquier red) o la dirección de este ordenador en la red (por ejemplo, <code>192.168.0.10:9999</code>).</li>
+    <li>Desmarque «Permitir solo acceso local».</li>
+    <li>Si va a iniciar sesión con contraseña, active también TLS con los pasos de «Quiero poder abrirlo con https (TLS)» más abajo.</li>
+    <li>Pulse «Aplicar». Cuando aparezca «Por favor, espere un momento y recargue», espere un poco y vuelva a cargar la página. Desde otros dispositivos se abre con <code>http://(dirección de este ordenador):9999</code> (con <code>https://</code> si activó TLS).</li>
+  </ol>
+  <div class="tip">
+    <strong>Deje TLS activado:</strong> si lo abre desde el navegador de otro dispositivo con una dirección <code>http://</code>, por las reglas del navegador no se puede iniciar sesión con contraseña (aparece «Por favor, instale el certificado del servidor»). Además, con TLS desactivado, la comunicación circula por la red sin cifrar.
+  </div>
+  <div class="tip">
+    <strong>Con la aplicación para teléfonos (Android):</strong> el servidor que funciona dentro de la aplicación también sigue la configuración de esta pantalla. Si en «Dirección» escribe solo la dirección de este dispositivo en la red (por ejemplo, <code>192.168.0.10:9999</code>), la propia pantalla de la aplicación deja de conectarse al servidor. Para abrirlo también a otros dispositivos, ponga <code>0.0.0.0:9999</code> o deje vacío lo que va antes de los dos puntos, como en <code>:9999</code> (si omite los dos puntos y pone solo <code>9999</code>, la pantalla tampoco se abre). Además, si cambia el puerto o «Habilitar TLS» y aplica, la aplicación vuelve a abrir la pantalla con la nueva dirección y hay que volver a iniciar sesión.
+  </div>
+
+  <h3>Quiero poder abrirlo con https (TLS)</h3>
+  <ol>
+    <li>Pulse «Generar archivos TLS autofirmados». Aparecen los lugares donde se escribirán el certificado y la clave («Archivo TLS CERT» y «Archivo TLS KEY»); pulse «Crear». Si ya hay archivos con el mismo nombre, se sobrescriben.</li>
+    <li>Marque «Habilitar TLS».</li>
+    <li>Pulse «Aplicar», espere un poco y vuelva a abrirlo con la dirección <code>https://</code>.</li>
+  </ol>
+  <p>«Habilitar TLS» solo se puede guardar si los archivos existen de verdad en los lugares escritos en «Archivo TLS CERT» y «Archivo TLS KEY». Si no, aparece «El archivo de certificado no ha sido creado». Para usar un certificado propio, escriba su ubicación en esos 2 campos.</p>
+  <div class="tip">
+    <strong>Consejo:</strong> lo que crea «Generar archivos TLS autofirmados» es un certificado hecho por usted mismo (sin la firma de una autoridad de certificación). La primera vez que lo abra, el navegador mostrará una advertencia. Si sabe que es el ordenador donde funciona gkill, confíe en ese certificado y continúe.
+  </div>
+
+  <h3>Quiero usar varios perfiles</h3>
+  <p>Un perfil es un conjunto con nombre de la configuración de esta pantalla y de la asignación de repositorios de cada cuenta. Solo se usan la configuración del perfil elegido y los repositorios con el nombre de ese perfil. La configuración de las pantallas (visualización, vista al iniciar, etc.) también se guarda por separado en cada perfil. Normalmente se usa uno solo.</p>
+  <ol>
+    <li>Pulse el «+» junto a «Perfil», escriba el «Nombre de perfil» y pulse «Agregar perfil». Se crea un perfil nuevo con una copia de la configuración actual, y queda seleccionado.</li>
+    <li>Elija el perfil que quiere usar en el campo «Perfil».</li>
+    <li>Al pulsar «Aplicar», se cambia al perfil elegido.</li>
+  </ol>
+  <div class="tip">
+    <strong>Atención:</strong> un perfil nuevo todavía no tiene repositorios asignados. Antes de cambiar, añada los repositorios con el nombre de ese perfil en «Asignar almacenamiento» de la gestión de cuentas (vea <a href="manage-account.html">Gestión de cuentas</a>). Si cambia sin asignarlos, los registros dejan de aparecer en las listas (los registros no se han borrado). Si hay 2 o más perfiles, puede borrar el perfil seleccionado con «Eliminar».
+  </div>
+
+  <h3>Quiero cambiar dónde se guardan los registros</h3>
+  <p>Los repositorios se fijan para cada cuenta. Pulse «Gestión de cuentas» arriba a la derecha y consúltelos o modifíquelos con «Asignar almacenamiento» en la fila de esa persona. Los pasos están en <a href="manage-account.html">Gestión de cuentas</a>.</p>
+
+  <h3>Quiero cambiar la dirección de los enlaces para compartir y de los enlaces de contraseña</h3>
+  <p>Los enlaces para compartir y los enlaces para volver a fijar la contraseña muestran 3 direcciones: «Local», «Red local» y «Global». En «Red local» se usa el «Nombre de host LAN» y en «Global», el «Nombre de host global». Si el «Nombre de host LAN» está vacío, se usa la dirección de este ordenador en la red; si el «Nombre de host global» está vacío, no aparece la dirección «Global».</p>
+
+  <h2>Elementos de la pantalla</h2>
+  <p>Aparecen en este orden, de arriba abajo. Después de cambiarlos, pulse «Aplicar».</p>
   <table>
-    <tr><th>Configuraci&oacute;n</th><th>Tipo</th><th>Descripci&oacute;n</th></tr>
-    <tr><td>Perfil</td><td>Desplegable + A&ntilde;adir/Eliminar</td><td>Seleccionar el perfil activo, crear uno nuevo o eliminar uno existente</td></tr>
-    <tr><td>Permitir solo acceso local</td><td>Casilla</td><td>Restringir las conexiones solo a acceso local (activado por defecto)</td></tr>
-    <tr><td>Habilitar servicio de notificación</td><td>Casilla</td><td>Activar el servicio de notificaciones push</td></tr>
-    <tr><td>Habilitar TLS</td><td>Casilla</td><td>Activar HTTPS</td></tr>
-    <tr><td>Generar archivos TLS autofirmados</td><td>Bot&oacute;n</td><td>Crear archivos de certificado TLS autofirmados</td></tr>
-    <tr><td>Direcci&oacute;n</td><td>Texto</td><td>Direcci&oacute;n de escucha del servidor. El valor por defecto es <code>127.0.0.1:9999</code> (solo este dispositivo). Deje vac&iacute;a la parte del host, como <code>:9999</code>, para escuchar en todas las interfaces de red</td></tr>
-    <tr><td>Archivo TLS CERT</td><td>Texto</td><td>Ruta al archivo de certificado TLS</td></tr>
-    <tr><td>Archivo TLS KEY</td><td>Texto</td><td>Ruta al archivo de clave privada TLS</td></tr>
-    <tr><td>Comando para abrir directorio</td><td>Texto</td><td>Comando del sistema operativo para abrir un directorio</td></tr>
-    <tr><td>Comando para abrir archivo</td><td>Texto</td><td>Comando del sistema operativo para abrir un archivo</td></tr>
-    <tr><td>Tiempo l&iacute;mite de marcadores</td><td>N&uacute;mero (m&iacute;n: 5)</td><td>Tiempo l&iacute;mite en segundos para la obtenci&oacute;n de marcadores</td></tr>
-    <tr><td>Agente de usuario de marcadores</td><td>Texto</td><td>Cadena User-Agent para la obtenci&oacute;n de marcadores</td></tr>
-    <tr><td>Directorio de datos de usuario</td><td>Texto</td><td>Ruta al directorio de almacenamiento de datos de usuario</td></tr>
-    <tr><td>Nombre de host LAN</td><td>Texto</td><td>Nombre de host usado para la URL «LAN» de los enlaces compartidos</td></tr>
-    <tr><td>Nombre de host global</td><td>Texto</td><td>Nombre de host usado para la URL «Global» de los enlaces compartidos</td></tr>
+    <tr>
+      <th>Nombre</th>
+      <th>Descripción</th>
+    </tr>
+    <tr>
+      <td>Gestión de cuentas (arriba a la derecha)</td>
+      <td>Abre la pantalla para añadir cuentas, volver a fijar contraseñas y asignar repositorios (vea <a href="manage-account.html">Gestión de cuentas</a>).</td>
+    </tr>
+    <tr>
+      <td>Perfil, +, Eliminar</td>
+      <td>Elige el perfil que se usa. «+» añade un perfil nuevo y «Eliminar» (solo aparece si hay 2 o más) borra el perfil seleccionado.</td>
+    </tr>
+    <tr>
+      <td>Permitir solo acceso local</td>
+      <td>Hace que solo se pueda abrir desde el ordenador donde funciona gkill. Está marcado en la configuración inicial.</td>
+    </tr>
+    <tr>
+      <td>Habilitar servicio de notificación</td>
+      <td>Pone en marcha el sistema que avisa, en la fecha y hora fijadas, de las notificaciones añadidas a los registros. Está marcado en la configuración inicial.</td>
+    </tr>
+    <tr>
+      <td>Habilitar TLS</td>
+      <td>Permite abrirlo con <code>https://</code>. No se puede guardar si no existen los archivos de «Archivo TLS CERT» y «Archivo TLS KEY».</td>
+    </tr>
+    <tr>
+      <td>Generar archivos TLS autofirmados</td>
+      <td>Escribe un certificado y una clave hechos por usted mismo en los lugares de «Archivo TLS CERT» y «Archivo TLS KEY».</td>
+    </tr>
+    <tr>
+      <td>Dirección</td>
+      <td>La dirección y el puerto en los que el servidor acepta conexiones. La configuración inicial es <code>127.0.0.1:9999</code> (solo desde el mismo ordenador). Si deja vacío lo que va antes de los dos puntos, como en <code>:9999</code>, acepta conexiones desde cualquier red.</td>
+    </tr>
+    <tr>
+      <td>Nombre de host LAN</td>
+      <td>El nombre que se usa en la dirección «Red local» de los enlaces para compartir y de los enlaces de contraseña.</td>
+    </tr>
+    <tr>
+      <td>Nombre de host global</td>
+      <td>El nombre que se usa en la dirección «Global» de los enlaces para compartir y de los enlaces de contraseña.</td>
+    </tr>
+    <tr>
+      <td>Archivo TLS CERT, Archivo TLS KEY</td>
+      <td>La ubicación del archivo del certificado TLS y del archivo de la clave privada.</td>
+    </tr>
+    <tr>
+      <td>Comando para abrir directorio, Comando para abrir archivo</td>
+      <td>Los comandos que se ejecutan con «Abrir carpeta» y «Abrir archivo» del menú de un registro. <code>$filename</code> se sustituye por la ubicación de ese archivo y <code>$dirname</code>, por la ubicación de esa carpeta. La configuración inicial es para Windows.</td>
+    </tr>
+    <tr>
+      <td>Tiempo de espera de marcadores (s)</td>
+      <td>Cuánto se espera, al añadir un marcador, a obtener el título y demás datos de la página (5 segundos o más).</td>
+    </tr>
+    <tr>
+      <td>Agente de usuario de marcadores</td>
+      <td>El nombre de navegador con el que se presenta al sitio cuando obtiene la página de un marcador.</td>
+    </tr>
+    <tr>
+      <td>Directorio de datos de usuario</td>
+      <td>El lugar donde se crea la carpeta para guardar los registros cuando se crea una cuenta nueva. Aunque lo cambie, los registros de las cuentas existentes no se mueven.</td>
+    </tr>
+    <tr>
+      <td>Aplicar</td>
+      <td>Guarda la configuración y reinicia el servidor automáticamente. No hace falta reiniciar gkill a mano.</td>
+    </tr>
+    <tr>
+      <td>Cancelar</td>
+      <td>Descarta los cambios y cierra.</td>
+    </tr>
   </table>
 
-  <h2>Botones inferiores</h2>
-  <p><strong>Aplicar</strong>: Guardar la configuraci&oacute;n.<br><strong>Cancelar</strong>: Descartar los cambios y cerrar la pantalla.</p>
-
-  <div class="tip">Los cambios requieren reiniciar el servidor para que surtan efecto.</div>
-
-  <h2>Usar gkill desde otros dispositivos</h2>
-  <p>Por defecto, solo el dispositivo que ejecuta el servidor puede conectarse (la direcci&oacute;n de escucha es <code>127.0.0.1:9999</code> y "Permitir solo acceso local" est&aacute; activado). Para usar gkill desde un tel&eacute;fono u otro PC, un administrador cambia estos dos ajustes.</p>
-  <ol>
-    <li>Establezca <strong>Direcci&oacute;n</strong> en <code>:9999</code> (todas las interfaces) o en la direcci&oacute;n IP de este dispositivo en la red local (ej.: <code>192.168.0.10:9999</code>).</li>
-    <li>Desactive <strong>Permitir solo acceso local</strong>.</li>
-    <li>Pulse <strong>Aplicar</strong>. El servidor se reinicia y los dem&aacute;s dispositivos pueden abrir <code>http://(direcci&oacute;n IP de este dispositivo):9999</code>.</li>
-  </ol>
-  <div class="tip"><strong>Aplicaci&oacute;n para tel&eacute;fono (Android):</strong> El servidor que se ejecuta dentro de la aplicaci&oacute;n tambi&eacute;n sigue los ajustes de esta pantalla. Si en Direcci&oacute;n escribe solo la direcci&oacute;n IP de este dispositivo en la red local (ej.: <code>192.168.0.10:9999</code>), la propia pantalla de la aplicaci&oacute;n dejar&aacute; de poder conectarse al servidor. Para dar servicio tambi&eacute;n a otros dispositivos, use <code>0.0.0.0:9999</code> o deje vac&iacute;a la parte del host, como en <code>:9999</code> (si escribe solo <code>9999</code>, sin los dos puntos, la pantalla de la aplicaci&oacute;n tampoco podr&aacute; abrirse). Adem&aacute;s, si cambia el puerto de escucha o Habilitar TLS y aplica, la aplicaci&oacute;n vuelve a abrir su pantalla en la nueva direcci&oacute;n y tendr&aacute; que iniciar sesi&oacute;n de nuevo.</div>
-  <div class="tip"><strong>Consejo:</strong> Al dar servicio a otros dispositivos, se recomienda activar <strong>Habilitar TLS</strong> (puede crear un certificado con "Generar archivos TLS autofirmados"). Con TLS desactivado, las contrase&ntilde;as viajan por la red sin cifrar.</div>
-
-
-  <h2>Gestión de repositorios</h2>
-  <p>Un repositorio es la carpeta o el archivo donde gkill guarda los datos de los registros. Puede configurar varios repositorios según el uso (notas, archivos, registros GPS, etc.) o según el dispositivo.</p>
-  <p>Los repositorios se configuran para cada usuario desde el botón de asignación de almacenamiento de la pantalla de gestión de cuentas.</p>
-
-  <h3>Cómo agregar un repositorio</h3>
-  <ol>
-    <li>Abra la pantalla de gestión de cuentas y pulse el botón de asignación de almacenamiento del usuario correspondiente.</li>
-    <li>Pulse el botón "Agregar" para añadir un nuevo repositorio.</li>
-    <li>Configure los siguientes elementos:
-      <ul>
-        <li><strong>Nombre para mostrar</strong>: Nombre que aparece en la Vista de registro de vida y en los filtros</li>
-        <li><strong>Tipo</strong>: Tipo de datos que se guardarán. El desplegable muestra nombres alfanuméricos como <code>kmemo</code> o <code>timeis</code>; consulte la tabla de «Elección del tipo», a continuación, para saber qué significa cada uno</li>
-        <li><strong>Ruta</strong>: Ruta del directorio donde se guardan los datos (para la gestión de archivos también se pueden usar comodines como <code>*</code> o <code>**</code>)</li>
-        <li><strong>Usar como destino de escritura</strong>: Indica si los nuevos registros se guardarán en este repositorio</li>
-        <li><strong>Habilitado</strong>: Indica si este repositorio se incluirá en las búsquedas y vistas</li>
-      </ul>
-    </li>
-    <li>Pulse "Guardar" para aplicar la configuración.</li>
-  </ol>
-
-  <h3>Elección del tipo</h3>
-  <p>El desplegable de tipo muestra nombres alfanuméricos. Esto es lo que almacena cada uno.</p>
-  <table>
-    <tr><th>Lo que muestra el desplegable</th><th>Lo que se almacena</th></tr>
-    <tr><td><code>kmemo</code></td><td>Notas</td></tr>
-    <tr><td><code>timeis</code></td><td>Marcas de tiempo (registros de tiempo)</td></tr>
-    <tr><td><code>mi</code></td><td>Tareas</td></tr>
-    <tr><td><code>nlog</code></td><td>Gastos</td></tr>
-    <tr><td><code>urlog</code></td><td>Marcadores</td></tr>
-    <tr><td><code>lantana</code></td><td>Ánimo</td></tr>
-    <tr><td><code>kc</code></td><td>Registros numéricos</td></tr>
-    <tr><td><code>directory</code></td><td>Archivos subidos (imágenes, vídeos, documentos...)</td></tr>
-    <tr><td><code>gpslog</code></td><td>Registros GPS en formato GPX</td></tr>
-    <tr><td><code>git_commit_log</code></td><td>Historial de commits de Git (solo lectura)</td></tr>
-    <tr><td><code>rekyou</code></td><td>Reposts (registros pasados mostrados de nuevo)</td></tr>
-    <tr><td><code>mirekyou</code></td><td>Tareas de repost (registros existentes convertidos en tareas)</td></tr>
-    <tr><td><code>tag</code></td><td>Etiquetas añadidas a los registros</td></tr>
-    <tr><td><code>text</code></td><td>Textos complementarios añadidos a los registros</td></tr>
-    <tr><td><code>notification</code></td><td>Notificaciones (recordatorios) añadidas a los registros</td></tr>
-  </table>
-  <div class="tip">
-    <strong>Consejo:</strong> <code>tag</code> / <code>text</code> / <code>notification</code> / <code>rekyou</code> / <code>mirekyou</code> guardan información añadida a los registros, no los registros en sí. Normalmente se crean durante la configuración inicial, así que no hace falta añadirlos después.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Puede agregar varios repositorios del mismo tipo. Por ejemplo, si separa por dispositivo los repositorios de notas de texto, podrá organizar los datos de cada dispositivo.
-  </div>
-  <div class="tip">
-    <strong>Consejo:</strong> Los registros nuevos se guardan en el repositorio que tenga activado "Usar como destino de escritura". Si tiene varios repositorios del mismo tipo, active esta opción solo en el que vaya a usar como destino de escritura.
-  </div>
-
-  <h2>Documentos Relacionados</h2>
+  <h2>Conviene saber</h2>
   <ul>
-    <li><a href="application-config.html">Configuración</a></li>
+    <li>Al pulsar «Aplicar», mientras el servidor se reinicia no se puede conectar a gkill durante un momento. Si otras personas lo están usando, avíseles antes de pulsarlo.</li>
+    <li>Si cambia «Dirección» o «Habilitar TLS», también cambia la dirección con la que se abre. Vuelva a abrirlo con la nueva dirección.</li>
+  </ul>
+
+  <h2>Si algo no funciona</h2>
+  <h3>Aparece «El archivo de certificado no ha sido creado» y no se puede guardar</h3>
+  <p>No hay archivo en la ubicación de «Archivo TLS CERT» o de «Archivo TLS KEY». Créelos con «Generar archivos TLS autofirmados» o corrija la ubicación de los campos, y pulse «Aplicar».</p>
+  <h3>Después de aplicar, la pantalla no se abre</h3>
+  <p>Si cambia «Dirección» o «Habilitar TLS», cambia la dirección con la que se abre. Compruebe <code>http://</code> o <code>https://</code> y el número de puerto, y vuelva a abrirlo. Si tampoco se abre desde el ordenador donde funciona gkill, pruebe en ese ordenador <code>http://localhost:9999</code> (<code>https://localhost:9999</code> si activó TLS).</p>
+  <h3>No se abre desde otros dispositivos</h3>
+  <p>Compruebe que «Dirección» no se ha quedado en <code>127.0.0.1</code> y que «Permitir solo acceso local» está desmarcado. También puede que el cortafuegos del ordenador bloquee el puerto. Si aparece «Solo se permite el acceso local», la casilla sigue marcada.</p>
+
+  <h2>Páginas relacionadas</h2>
+  <ul>
     <li><a href="manage-account.html">Gestión de cuentas</a></li>
+    <li><a href="login.html">Pantalla de inicio de sesión</a></li>
+    <li><a href="application-config.html">Pantalla de configuración</a></li>
+    <li><a href="troubleshooting.html">Cuando aparece un error</a></li>
   </ul>

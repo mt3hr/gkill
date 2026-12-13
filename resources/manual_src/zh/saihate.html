@@ -1,104 +1,79 @@
-<!-- title: Saihate画面 - 帮助 -->
-  <nav class="breadcrumb"><a href="getting-started.html">入门指南</a> &gt; <span>Saihate画面</span></nav>
-  <h1>Saihate画面</h1>
-  <p>即使在锁定屏幕上也可以安全添加记录的画面。作为快速添加各种记录的入口。</p>
-  <p>Saihate没有浏览和编辑记录的功能，专用于添加记录，因此不必担心误操作修改已有的记录。它在已认证的会话中运行，仅在登录期间可以使用。</p>
+<!-- title: Saihate 界面 - 帮助 -->
+  <nav class="breadcrumb"><a href="getting-started.html">入门指南</a> &gt; <span>Saihate 界面</span></nav>
+  <h1>Saihate 界面</h1>
+  <p>这是“只用来添加”记录的界面。没有列表、搜索和编辑，因此即使一直开着，也不用担心手碰到后改动或删除以前的记录。想立即记下想到的事时，或接收从其他应用“分享”过来的内容时使用。</p>
+  <p>按生活日志视图等上方的标题，选择“Saihate”即可打开。未登录时无法使用。</p>
   <div class="tip">
-    <strong>区分使用的提示：</strong> 想快速留下备忘录或打卡时使用Saihate，想回顾或搜索记录时使用生活日志视图，想通过文本输入批量记录时使用记事本。
+    <strong>区分使用的提示：</strong>如果只是快速记下，适合用 Saihate；要回顾、查找记录，适合用生活日志视图；要用文字一次添加多条记录，适合用记事本。
   </div>
 
-  <h2>工具栏按钮</h2>
+  <h2>遇到这些情况时</h2>
+
+  <h3>想立即添加记录</h3>
+  <ol>
+    <li>按右下角的“＋”。</li>
+    <li>选择要添加的记录种类（记事本、打卡记事本、数值记录、书签、打卡记录、任务、支出、心情、上传）。</li>
+    <li>输入内容后按“保存”。</li>
+  </ol>
+  <p>长按“＋”或按 <kbd>Enter</kbd> 键，会立即打开记事本。这个界面的菜单中没有“保存剪贴板”，也不能使用 <kbd>Ctrl</kbd>+<kbd>V</kbd>。各类记录的输入方法请参阅<a href="records.html#add">添加记录</a>。</p>
+  <p>添加的记录不会显示在这个界面中。要回顾时，请打开<a href="rykv.html">生活日志视图</a>等。</p>
+
+  <h3>想保存从其他应用发送过来的内容</h3>
+  <p>在智能手机的 Chrome 中对 gkill 执行“安装应用”后，其他应用的“分享”目标中就会出现 gkill。请先在那个 gkill 中登录。</p>
+  <ol>
+    <li>在其他应用中按“分享”，选择 gkill 作为分享目标。</li>
+    <li>内容会被保存，这个界面中会显示“已保存”。稍等片刻后界面会关闭。</li>
+  </ol>
+  <p>包含网页地址（URL）的内容会保存为<strong>书签</strong>，其他文字会保存为<strong>备忘录</strong>。无法保存时，“保存失败”会一直显示，请重新发送。</p>
+  <p>在24小时内再次发送相同的内容时，会在“共享内容重复”界面中询问“相同的内容已经保存过了。要再保存一次吗？”。想特意再保存一次相同的内容时按“仍然保存”，误发时按“取消”。</p>
+
+  <h3>想转到其他界面</h3>
+  <p>这个界面中既没有转到其他界面的菜单，也没有设置按钮。请用浏览器的“返回”回到之前的界面，或者重新打开 gkill 的地址。</p>
+
+  <h2>界面说明</h2>
+  <p>上方的按钮从左到右依次为“重新加载”“？”“注销”。</p>
   <table>
     <tr>
-      <th>按钮</th>
-      <th>说明</th>
+      <th>名称</th>
+      <th>点按后的作用、用法</th>
     </tr>
     <tr>
-      <td><span class="icon">&#128260;</span> 重新加载</td>
-      <td>重新加载数据。<strong>长按：</strong>执行强制重新加载。</td>
+      <td>圆形箭头（重新加载）</td>
+      <td>重新读取记录的存储位置，并重新打开界面。长按时，会先删除预先生成的照片缩略图、视频、ZIP 内容，再重新读取。</td>
+    </tr>
+    <tr>
+      <td>？（帮助）</td>
+      <td>打开本页。</td>
     </tr>
     <tr>
       <td>注销</td>
-      <td>注销登录。</td>
-    </tr>
-    <tr><td>&#10068; 帮助</td><td>显示当前画面的帮助。</td></tr>
-  </table>
-
-  <h2>浮动操作按钮（+）</h2>
-  <p>点击画面右下角的"+"按钮，会显示各类记录的添加菜单。</p>
-
-  <table>
-    <tr>
-      <th>菜单项目</th>
-      <th>内容</th>
-      <th>说明</th>
+      <td>会询问“确定要注销吗？”，请按“注销”。长按时，会先关闭记录的存储位置再注销。</td>
     </tr>
     <tr>
-      <td>记事本</td>
-      <td>文本输入</td>
-      <td>打开使用记事本语法输入备忘录和各种记录的画面。</td>
-    </tr>
-    <tr>
-      <td>打卡记事本</td>
-      <td>文本＋打卡</td>
-      <td>打开同时管理备忘录输入和进行中打卡的画面。</td>
-    </tr>
-    <tr>
-      <td>数值记录</td>
-      <td>记录数值</td>
-      <td>记录任意数值数据。</td>
-    </tr>
-    <tr>
-      <td>书签</td>
-      <td>记录URL</td>
-      <td>将网页URL保存为书签。</td>
-    </tr>
-    <tr>
-      <td>打卡记录</td>
-      <td>开始计时</td>
-      <td>开始新的打卡会话。</td>
-    </tr>
-    <tr>
-      <td>任务</td>
-      <td>添加任务</td>
-      <td>创建新任务。</td>
-    </tr>
-    <tr>
-      <td>支出</td>
-      <td>记录金额</td>
-      <td>记录支出金额和内容。</td>
-    </tr>
-    <tr>
-      <td>心情</td>
-      <td>记录心情值（0〜10）</td>
-      <td>以0〜10的数值记录当前心情。</td>
-    </tr>
-    <tr>
-      <td>上传</td>
-      <td>上传文件</td>
-      <td>上传并记录图片或文档等文件。</td>
+      <td>＋</td>
+      <td>打开添加记录的菜单。长按会直接打开记事本。</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>长按：</strong>长按"+"按钮可直接打开记事本，方便快速记录备忘。
-  </div>
+  <h2>实用技巧</h2>
+  <p>在这个界面的地址末尾加上下面的内容，并放到主屏幕或书签中，打开时就会直接打开对应的添加界面（例：<code>/saihate?dialog=lantana</code> 为心情）。</p>
+  <ul class="terms">
+    <li><code>?dialog=kftl</code> — 记事本</li>
+    <li><code>?dialog=mkfl</code> — 打卡记事本</li>
+    <li><code>?dialog=kc</code> — 数值记录</li>
+    <li><code>?dialog=urlog</code> — 书签</li>
+    <li><code>?dialog=timeis</code> — 打卡记录</li>
+    <li><code>?dialog=mi</code> — 任务</li>
+    <li><code>?dialog=nlog</code> — 支出</li>
+    <li><code>?dialog=lantana</code> — 心情</li>
+    <li><code>?dialog=file</code> — 上传</li>
+  </ul>
 
-  <div class="tip">
-    <strong>提示：</strong>登录后最初显示的画面可以在设置画面的「启动时的画面」中更改。
-  </div>
-
-  <div class="tip">
-    <strong>快捷键：</strong> 在此画面按Enter键可打开记事本对话框，方便快速添加记录。
-  </div>
-
-  <h2>相关文档</h2>
+  <h2>相关页面</h2>
   <ul>
-    <li><a href="getting-started.html">入门指南</a></li>
-    <li><a href="kftl.html">记事本</a></li>
-    <li><a href="mkfl.html">打卡记事本</a></li>
-    <li><a href="mi.html">任务</a></li>
-    <li><a href="rykv.html">生活日志视图</a></li>
-    <li><a href="playing.html">进行中</a></li>
-    <li><a href="application-config.html">设置</a></li>
+    <li><a href="records.html">添加记录</a></li>
+    <li><a href="kftl.html">记事本界面</a></li>
+    <li><a href="mkfl.html">打卡记事本界面</a></li>
+    <li><a href="rykv.html">生活日志视图界面</a></li>
+    <li><a href="playing.html">进行中界面</a></li>
   </ul>

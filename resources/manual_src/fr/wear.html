@@ -1,52 +1,75 @@
 <!-- title: Montre (Wear OS) - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Montre (Wear OS)</span></nav>
   <h1>Montre (Wear OS)</h1>
-  <p>Depuis une montre Wear OS (comme une Pixel Watch), vous pouvez enregistrer avec des modèles du bloc-notes, terminer une entrée de temps en cours et enregistrer votre humeur. Deux applications interviennent : « gkill wear » sur la montre et « Paramètres gkill wear » sur le téléphone. Le téléphone relaie chaque enregistrement vers le serveur : il doit donc être à proximité et appairé à la montre.</p>
+  <p>Depuis une montre Wear OS (Pixel Watch, etc.), vous pouvez enregistrer avec les modèles du bloc-notes, terminer des entrées de temps en cours et noter votre humeur. Utilisez-la pour enregistrer tout de suite depuis votre poignet, sans sortir le smartphone.</p>
+  <p>Deux applications sont utilisées : « gkill wear » sur la montre et « gkill wear Companion » sur le smartphone. Les enregistrements sont relayés par le smartphone jusqu'à gkill : le smartphone doit donc être à proximité et appairé avec la montre.</p>
 
-  <h2>Ce qu'il vous faut</h2>
+  <h2>Ce qu'il faut</h2>
   <ul>
-    <li>Une montre Wear OS appairée à votre téléphone</li>
-    <li>Un serveur gkill joignable depuis le téléphone (s'il tourne sur un PC domestique, autorisez les connexions d'autres appareils dans les paramètres du serveur)</li>
-    <li>Votre identifiant et votre mot de passe gkill</li>
+    <li>Une montre Wear OS et un smartphone Android avec lequel elle est appairée</li>
+    <li>Les deux applications. Parmi les fichiers distribués de gkill, installez <code>gkill_wear_companion_….apk</code> sur le smartphone et <code>gkill_wear_watch_….apk</code> sur la montre.</li>
+    <li>Un gkill joignable depuis le smartphone. S'il tourne sur l'ordinateur de la maison, connectez-vous avec le compte administrateur (<code>admin</code>) et changez les trois points suivants dans Paramètres → Paramètres du serveur (« Je veux l'utiliser depuis d'autres appareils » dans <a href="server-config.html">Paramètres du serveur</a>).
+      <ul>
+        <li>Mettre dans « Adresse » autre chose que <code>127.0.0.1</code> (exemple : <code>:9999</code>)</li>
+        <li>Désactiver « Autoriser l'accès local uniquement »</li>
+        <li>Activer « Activer TLS » (l'application du smartphone ne se connecte aux autres appareils qu'en https://)</li>
+      </ul>
+    </li>
+    <li>Votre identifiant utilisateur et votre mot de passe gkill</li>
   </ul>
 
-  <h2>Configurer le téléphone</h2>
+  <h2>Réglages sur le smartphone</h2>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-companion-settings.png" alt="L'écran « Paramètres gkill wear » du smartphone. Les champs URL du serveur, Identifiant utilisateur et Mot de passe, la case Autoriser un certificat auto-signé et le bouton Enregistrer et tester la connexion">
+    <figcaption>L'écran « Paramètres gkill wear » du smartphone.</figcaption>
+  </figure>
+  <div class="figure-side-text">
   <ol>
-    <li>Installez et ouvrez « Paramètres gkill wear » sur le téléphone.</li>
-    <li>Saisissez l'URL du serveur, l'identifiant et le mot de passe, puis appuyez sur « Enregistrer et tester la connexion ».</li>
-    <li>Pour un serveur HTTPS auto-signé, activez « Autoriser un certificat auto-signé ». Le premier test de connexion affiche l'empreinte du certificat ; vérifiez qu'elle est bien celle de votre serveur et appuyez sur « Faire confiance et enregistrer » (appuyez sur « Refuser » si vous ne la reconnaissez pas).</li>
-    <li>Quand « Connexion réussie » s'affiche, la configuration est terminée. Il n'y a rien à régler sur la montre.</li>
+    <li>Sur le smartphone, ouvrez « gkill wear Companion ». L'écran « Paramètres gkill wear » s'ouvre.</li>
+    <li>Saisissez l'adresse du serveur dans le premier champ (au départ <code>http://localhost:9999</code>), puis « Identifiant utilisateur » et « Mot de passe » en dessous, et appuyez sur « Enregistrer et tester la connexion ».</li>
+    <li>Si vous utilisez un certificat que vous avez créé vous-même avec gkill (par exemple avec « Générer des fichiers TLS auto-signés » des paramètres), activez d'abord « Autoriser un certificat auto-signé ». Lors du test de connexion, l'écran « Vérifiez le certificat » s'ouvre et l'empreinte du certificat s'affiche sous « SHA-256 ». Après avoir vérifié qu'il s'agit bien de celui de votre gkill, appuyez sur « Faire confiance et enregistrer » (si vous ne le reconnaissez pas, appuyez sur « Refuser »).</li>
+    <li>Si « Connexion réussie ! » s'affiche, le réglage est terminé. Il n'y a rien à régler côté montre.</li>
   </ol>
+  </div>
+  </div>
   <div class="tip">
-    http:// ne fonctionne que pour le téléphone lui-même (localhost). Utilisez https:// pour un serveur de votre réseau domestique ou externe.
+    Seul un gkill qui tourne dans le smartphone lui-même (<code>localhost</code>, <code>127.0.0.1</code>) peut être joint en http://. Pour l'ordinateur de la maison ou un serveur extérieur, utilisez https://.
   </div>
 
   <h2>Utilisation sur la montre</h2>
-  <p>Ouvrez la tuile ou l'application « gkill wear » sur la montre : trois entrées s'affichent.</p>
-  <table>
-    <tr>
-      <th>Entrée</th>
-      <th>Fonction</th>
-    </tr>
-    <tr>
-      <td>📝 Enregistrer</td>
-      <td>Choisissez un modèle du bloc-notes et enregistrez-le. Les modèles sont ceux que vous modifiez dans « Structure des modèles » de l'écran des paramètres (récupérés via le téléphone la première fois, puis affichés depuis le cache ; « 🔄 Actualiser » les récupère à nouveau).</td>
-    </tr>
-    <tr>
-      <td>▶ En cours</td>
-      <td>Liste les entrées de temps en cours. Choisissez-en une, confirmez « Terminer ? » et l'heure de fin est enregistrée.</td>
-    </tr>
-    <tr>
-      <td>⭐️ Humeur</td>
-      <td>Enregistre votre humeur avec cinq étoiles. Touchez la moitié gauche ou droite d'une étoile pour choisir par pas de 0,5 (1–10) ; la valeur est la même que celle de l'enregistrement d'humeur sur le web.</td>
-    </tr>
-  </table>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-home.png" alt="Le premier écran de l'application de la montre. Les trois boutons Enregistrer, En cours et Humeur, empilés verticalement">
+    <figcaption>Le premier écran de l'application de la montre.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>Quand vous ouvrez la tuile de la montre ou l'application « gkill wear », trois entrées sont proposées.</p>
+  <ul class="terms">
+    <li><strong>📝 Enregistrer</strong> — Choisissez un modèle du bloc-notes. La question « Enregistrer « … » ? » s'affiche : ✓ pour enregistrer, ✕ pour annuler. Les modèles proposés sont ceux créés dans « Structure des modèles » de l'écran des paramètres (<a href="kftl-template-struct.html">Structure des modèles</a>).</li>
+    <li><strong>▶ En cours</strong> — Les entrées de temps en cours sont listées avec le temps écoulé depuis leur début. Si vous en choisissez une, la question « Terminer « … » ? » s'affiche ; appuyez sur ✓ pour terminer l'entrée de temps à cette heure-là.</li>
+    <li><strong>⭐️ Humeur</strong> — Notez votre humeur avec jusqu'à cinq étoiles (plus bas).</li>
+  </ul>
+  </div>
+  </div>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-mood-confirm.png" alt="L'écran « Enregistrer cette humeur ? » de la montre. Trois étoiles et demie remplies, avec en dessous les boutons ✕ et ✓">
+    <figcaption>Après avoir choisi trois étoiles et demie.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>Dans « ⭐️ Humeur », appuyer sur la moitié droite d'une étoile remplit jusqu'à cette étoile, et appuyer sur la moitié gauche n'en remplit que la moitié. Ensuite, « Enregistrer cette humeur ? » s'affiche avec les étoiles : ✓ pour enregistrer, ✕ pour choisir à nouveau. La date et l'heure de l'enregistrement sont celles de l'appui sur ✓.</p>
+  </div>
+  </div>
+  <p>Quand l'enregistrement a réussi, « ✓ Enregistré » s'affiche.</p>
+  <h3>Après avoir corrigé des modèles</h3>
+  <p>Les modèles récupérés une fois restent sur la montre, qui les réutilise ensuite. Si vous corrigez des modèles dans l'écran des paramètres, récupérez-les à nouveau avec « 🔄 Actualiser », tout en bas de la liste de « 📝 Enregistrer ». Quand le smartphone n'est pas joignable, les modèles conservés sont affichés sous le titre « Modèles (cache) ».</p>
 
   <h2>Langue d'affichage</h2>
-  <p>Les écrans de la montre et du téléphone suivent la langue de l'appareil et existent en sept langues (japonais, anglais, chinois, coréen, espagnol, français, allemand). Quand vous changez la langue de la montre, la tuile est redessinée automatiquement.</p>
+  <p>Les textes des écrans de la montre et du smartphone s'affichent dans 7 langues (japonais, anglais, chinois, coréen, espagnol, français, allemand), selon la langue de l'appareil. Quand vous changez la langue de la montre, la tuile est aussi redessinée automatiquement.</p>
 
-  <h2>Envoyer deux fois le même contenu</h2>
-  <p>Si vous avez envoyé le même contenu dans les 30 dernières minutes, la montre demande « Le même contenu vient d'être enregistré. Envoyer quand même ? ». Cela évite qu'un renvoi soit enregistré deux fois. Choisissez « Envoyer quand même » si vous voulez vraiment une seconde copie. Passé 30 minutes depuis le dernier envoi, l'enregistrement se fait sans confirmation.</p>
+  <h2>Envoyer deux fois de suite le même contenu</h2>
+  <p>Si vous avez envoyé le même contenu dans les 30 dernières minutes, la question « Le même contenu vient d'être enregistré. Envoyer quand même ? » s'affiche. Cela évite qu'une nouvelle tentative de communication crée deux fois le même enregistrement. Pour garder volontairement le même enregistrement, choisissez « Envoyer quand même ». Si 30 minutes ou plus se sont écoulées depuis l'envoi précédent, l'enregistrement se fait sans question.</p>
 
   <h2>En cas de problème</h2>
   <table>
@@ -55,27 +78,32 @@
       <th>Que faire</th>
     </tr>
     <tr>
-      <td>Connexion au téléphone impossible</td>
-      <td>Vérifiez que la montre est appairée au téléphone et que le Bluetooth du téléphone est activé.</td>
+      <td>Connexion au téléphone impossible.</td>
+      <td>Vérifiez l'appairage entre la montre et le smartphone. Vérifiez aussi que le Bluetooth du smartphone n'est pas désactivé.</td>
     </tr>
     <tr>
-      <td>Le téléphone n'a pas répondu à temps</td>
-      <td>Ouvrez « Paramètres gkill wear » sur le téléphone et lancez « Enregistrer et tester la connexion ». Vérifiez aussi que le serveur fonctionne et que son URL n'a pas changé.</td>
+      <td>Le téléphone n'a pas répondu à temps.</td>
+      <td>Sur le smartphone, ouvrez « gkill wear Companion » et vérifiez la connexion avec « Enregistrer et tester la connexion ». Vérifiez aussi que gkill n'est pas arrêté et que son adresse n'a pas changé.</td>
     </tr>
     <tr>
-      <td>✕ Erreur : échec de la connexion</td>
-      <td>Saisissez à nouveau l'identifiant et le mot de passe dans l'application de paramètres du téléphone. Après un changement de mot de passe, il faut se reconnecter sur tous les appareils.</td>
+      <td>✕ Erreur : Échec de l'authentification</td>
+      <td>Dans « Paramètres gkill wear » sur le smartphone, saisissez à nouveau l'identifiant utilisateur et le mot de passe, puis appuyez sur « Enregistrer et tester la connexion ». Faites-le aussi quand vous avez changé votre mot de passe gkill.</td>
     </tr>
     <tr>
-      <td>L'enregistrement n'apparaît pas dans la liste</td>
-      <td>Les enregistrements écrits depuis la montre sont sauvegardés avec « gkill wear » comme application d'origine. Si vos critères de recherche filtrent par application d'origine ou par dépôt de destination, vérifiez-les.</td>
+      <td>Échec de la connexion : certificat non approuvé</td>
+      <td>Activez « Autoriser un certificat auto-signé », appuyez de nouveau sur « Enregistrer et tester la connexion », et choisissez « Faire confiance et enregistrer » pour le certificat qui s'affiche.</td>
+    </tr>
+    <tr>
+      <td>« ✓ Enregistré » s'est affiché, mais l'enregistrement n'apparaît pas dans la liste</td>
+      <td>Rechargez la liste de l'écran que vous regardez. Vérifiez aussi qu'il n'est pas masqué par les critères de la barre latérale (tags, types d'enregistrement, etc.).</td>
     </tr>
   </table>
 
-  <h2>Documents associés</h2>
+  <h2>Pages associées</h2>
   <ul>
-    <li><a href="kftl.html">Écran du bloc-notes</a></li>
     <li><a href="kftl-template-struct.html">Structure des modèles</a></li>
-    <li><a href="playing.html">Écran en cours</a></li>
+    <li><a href="kftl.html">Écran Bloc-notes</a></li>
+    <li><a href="playing.html">Écran En cours</a></li>
+    <li><a href="server-config.html">Paramètres du serveur</a></li>
     <li><a href="troubleshooting.html">Quand une erreur s'affiche</a></li>
   </ul>

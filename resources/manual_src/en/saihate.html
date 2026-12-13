@@ -1,107 +1,79 @@
-<!-- title: Home Hub - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Home Hub</span></nav>
-  <h1>Home Hub</h1>
-  <p>A screen for safely adding records even from the lock screen. It works as a hub for quickly creating any type of record.</p>
-  <p>The Home Hub has no browsing or editing features; it is dedicated to adding. There is no risk of changing an existing record by mistake. It runs inside an authenticated session, so it is only available while you are logged in.</p>
+<!-- title: Saihate Screen - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Saihate Screen</span></nav>
+  <h1>Saihate Screen</h1>
+  <p>This is a screen “just for making” records. It has no list, no search and no editing, so you can leave it open without worrying about accidentally changing or deleting earlier records. Use it when you want to jot something down right away, or to receive things sent from other apps with “Share”.</p>
+  <p>Open it by pressing the title at the top of the Life Log View or another screen and choosing “Saihate”. It cannot be used unless you are logged in.</p>
   <div class="tip">
-    <strong>Which screen to use:</strong> Use the Home Hub when you want to jot down a memo or a timestamp quickly, the Life Log View when you want to look back through or search your records, and the Memo Pad when you want to enter several records at once as text.
+    <strong>Which to use:</strong> Saihate suits you if you only want to jot things down quickly, the Life Log View if you want to look back over or search records, and the Notepad if you want to add many records at once by writing text.
   </div>
 
-  <h2>Toolbar</h2>
+  <h2>What do you want to do?</h2>
+
+  <h3>Make a record right away</h3>
+  <ol>
+    <li>Press “+” at the bottom right.</li>
+    <li>Choose the kind of record you want (Notepad, Time Entry Notepad, Numeric Records, Bookmarks, Time Tracker, Tasks, Expenses, Mood, Upload).</li>
+    <li>Fill in the contents and press “Save”.</li>
+  </ol>
+  <p>Long-press “+” or press the <kbd>Enter</kbd> key to open the Notepad right away. This screen's menu has no “Save Clipboard”, and <kbd>Ctrl</kbd>+<kbd>V</kbd> cannot be used either. How to enter each kind of record is in <a href="records.html#add">Adding Records</a>.</p>
+  <p>Records you make do not appear on this screen. To look back over them, open the <a href="rykv.html">Life Log View</a> or another screen.</p>
+
+  <h3>Keep something sent from another app</h3>
+  <p>If you have installed gkill with “Install app” in Chrome on your smartphone, gkill appears among the destinations in other apps' “Share”. Log in to that gkill beforehand.</p>
+  <ol>
+    <li>Press “Share” in the other app and choose gkill as the destination.</li>
+    <li>It is saved, and “Saved” appears on this screen. After a moment the screen closes.</li>
+  </ol>
+  <p>Things that contain a page address (URL) are kept as <strong>bookmarks</strong>, and other text is kept as <strong>memos</strong>. If it could not be saved, “Save failed” stays on the screen, so send it again.</p>
+  <p>If you send the same content again within 24 hours, the “Shared content is duplicated” screen asks “The same content has already been saved. Save it again?”. Press “Save anyway” if you really want to keep the same thing again, or “Cancel” if you sent it by mistake.</p>
+
+  <h3>Move to another screen</h3>
+  <p>This screen has neither a menu for moving to other screens nor a settings button. Go back to the previous screen with the browser's “Back”, or open the gkill address again.</p>
+
+  <h2>What's on the screen</h2>
+  <p>The buttons at the top are, from the left, “Reload”, “?” and “Logout”.</p>
   <table>
     <tr>
-      <th>Button</th>
-      <th>Description</th>
+      <th>Name</th>
+      <th>What it does / how to use it</th>
     </tr>
     <tr>
-      <td><span class="icon">&#128260;</span> Reload</td>
-      <td>Reloads the data. <strong>Long-press:</strong> performs a forced reload.</td>
+      <td>Circular arrow (Reload)</td>
+      <td>Reloads the places where records are stored and reopens the screen. Long-press it to also clear the prepared photo thumbnails, videos and ZIP contents before reloading.</td>
+    </tr>
+    <tr>
+      <td>? (Help)</td>
+      <td>Opens this page.</td>
     </tr>
     <tr>
       <td>Logout</td>
-      <td>Logs you out.</td>
+      <td>You are asked “Are you sure you want to logout?”; press “Logout”. Long-press it to close the places where records are stored before logging out.</td>
     </tr>
     <tr>
-      <td>&#10068; Help</td>
-      <td>Displays help for the current screen.</td>
+      <td>+</td>
+      <td>Opens the menu for making records. Long-press to open the Notepad directly.</td>
     </tr>
   </table>
 
-  <h2>Floating Action Button (+)</h2>
-  <p>Tapping the "+" button at the bottom right of the screen opens the menu for adding records.</p>
+  <h2>Good to know</h2>
+  <p>If you add one of the following to the end of this screen's address and put it on your home screen or in your bookmarks, that entry screen opens directly when you open it (for example: <code>/saihate?dialog=lantana</code> for Mood).</p>
+  <ul class="terms">
+    <li><code>?dialog=kftl</code> — Notepad</li>
+    <li><code>?dialog=mkfl</code> — Time Entry Notepad</li>
+    <li><code>?dialog=kc</code> — Numeric Records</li>
+    <li><code>?dialog=urlog</code> — Bookmarks</li>
+    <li><code>?dialog=timeis</code> — Time Tracker</li>
+    <li><code>?dialog=mi</code> — Tasks</li>
+    <li><code>?dialog=nlog</code> — Expenses</li>
+    <li><code>?dialog=lantana</code> — Mood</li>
+    <li><code>?dialog=file</code> — Upload</li>
+  </ul>
 
-  <table>
-    <tr>
-      <th>Menu item</th>
-      <th>What it adds</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Memo Pad</td>
-      <td>Text entry</td>
-      <td>Opens the screen for entering memos and other records with memo pad syntax.</td>
-    </tr>
-    <tr>
-      <td>Time Tracking + Memo</td>
-      <td>Text and timestamps</td>
-      <td>Opens the screen that manages memo entry and running timestamps side by side.</td>
-    </tr>
-    <tr>
-      <td>Numeric Record</td>
-      <td>Record a number</td>
-      <td>Records any numeric data.</td>
-    </tr>
-    <tr>
-      <td>Bookmark</td>
-      <td>Record a URL</td>
-      <td>Saves the URL of a web page as a bookmark.</td>
-    </tr>
-    <tr>
-      <td>Time Log</td>
-      <td>Start timing</td>
-      <td>Starts a new timestamp session.</td>
-    </tr>
-    <tr>
-      <td>Task</td>
-      <td>Add a task</td>
-      <td>Creates a new task.</td>
-    </tr>
-    <tr>
-      <td>Expense</td>
-      <td>Record an amount</td>
-      <td>Records the amount and details of an expense.</td>
-    </tr>
-    <tr>
-      <td>Mood</td>
-      <td>Record a mood (0-10)</td>
-      <td>Records how you feel right now as a number from 0 to 10.</td>
-    </tr>
-    <tr>
-      <td>Upload</td>
-      <td>Upload a file</td>
-      <td>Uploads and records files such as images or documents.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Long-press:</strong> Long-pressing the "+" button opens the Memo Pad directly. Handy when you want to take a note quickly.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> The screen shown first after login can be changed with "Default View on Startup" in the settings screen.
-  </div>
-
-  <div class="tip">
-    <strong>Shortcut:</strong> Press Enter on this screen to open the Memo Pad dialog. Convenient when you want to add a record quickly.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Related pages</h2>
   <ul>
-    <li><a href="getting-started.html">Getting Started</a></li>
-    <li><a href="kftl.html">Memo Pad</a></li>
-    <li><a href="mkfl.html">Time Tracking + Memo</a></li>
-    <li><a href="mi.html">Task Board</a></li>
-    <li><a href="rykv.html">Life Log View</a></li>
-    <li><a href="playing.html">Active Sessions</a></li>
-    <li><a href="application-config.html">Settings</a></li>
+    <li><a href="records.html">Adding Records</a></li>
+    <li><a href="kftl.html">Notepad screen</a></li>
+    <li><a href="mkfl.html">Time Entry Notepad screen</a></li>
+    <li><a href="rykv.html">Life Log View screen</a></li>
+    <li><a href="playing.html">In Progress screen</a></li>
   </ul>

@@ -1,65 +1,217 @@
 <!-- title: Gestion des comptes - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Gestion des comptes</span></nav>
   <h1>Gestion des comptes</h1>
-  <p>Cet &eacute;cran g&egrave;re les comptes utilisateur. Seuls les administrateurs peuvent y acc&eacute;der.</p>
+  <p>Cet écran sert à ajouter ou désactiver les comptes des personnes qui utilisent gkill, et à redéfinir leurs mots de passe. C'est aussi ici que vous décidez où sont enregistrés les enregistrements de chaque compte (les dépôts).</p>
+  <p>Seul l'administrateur peut l'ouvrir. Connectez-vous avec le compte administrateur (<code>admin</code>), puis ouvrez Paramètres → Paramètres du serveur → « Gestion des comptes ». Une connexion avec <code>admin</code> ouvre la Vue du journal de vie : appuyez sur « Paramètres » en haut, et « Paramètres du serveur » apparaît en haut à droite de l'écran des paramètres (il n'existe pas dans l'écran des paramètres de la Vue des enregistrements).</p>
 
-  <h2>Bouton sup&eacute;rieur</h2>
-  <p>Appuyez sur le bouton <strong>Ajouter un compte</strong> pour cr&eacute;er un nouveau compte.</p>
+  <h2>Que faire si…</h2>
 
-  <h2>Liste des comptes</h2>
-  <p>Les comptes enregistr&eacute;s sont affich&eacute;s dans une liste. Chaque ligne de compte contient les &eacute;l&eacute;ments suivants :</p>
+  <h3>Je veux créer un compte pour une autre personne</h3>
+  <ol>
+    <li>Appuyez sur « Ajouter un compte » en haut à droite.</li>
+    <li>Saisissez le nom du compte de cette personne dans « Identifiant utilisateur », puis appuyez sur « Ajouter un compte ». En général, ne cochez pas « Créer le compte uniquement (ne pas configurer le stockage) » (voir le tableau ci-dessous).</li>
+    <li>La fenêtre « Mot de passe réinitialisé » s'ouvre avec trois adresses : « Local », « Réseau local » et « Global ». Appuyez sur l'adresse adaptée à l'appareil de la personne pour la copier, puis transmettez-la-lui.</li>
+    <li>La personne ouvre l'adresse, saisit deux fois un nouveau mot de passe et appuie sur « Paramètres du mot de passe » : elle peut alors se connecter (voir « J'ai reçu un lien pour redéfinir mon mot de passe » dans l'<a href="login.html">écran de connexion</a>).</li>
+  </ol>
   <table>
-    <tr><th>&Eacute;l&eacute;ment</th><th>Description</th></tr>
-    <tr><td>Case &agrave; cocher activer/d&eacute;sactiver</td><td>Bascule l'&eacute;tat du compte entre activ&eacute; et d&eacute;sactiv&eacute; (le compte avec lequel vous &ecirc;tes connect&eacute; ne peut pas &ecirc;tre bascul&eacute;)</td></tr>
-    <tr><td>ID utilisateur</td><td>Affiche l'ID utilisateur du compte</td></tr>
-    <tr><td>Sans mot de passe sur ce PC</td><td>Si la case est coch&eacute;e, on peut se connecter &agrave; ce compte sans mot de passe depuis un navigateur du m&ecirc;me PC que celui qui ex&eacute;cute gkill (laissez le champ du mot de passe vide sur l'&eacute;cran de connexion). Si exactement un compte non administrateur est coch&eacute;, ouvrir gkill sur ce PC connecte automatiquement &agrave; ce compte. Toute personne utilisant ce PC pourra alors entrer : ne cochez pas cette case sur un PC partag&eacute; avec d'autres personnes</td></tr>
-    <tr><td>Bouton d'attribution de stockage</td><td>Attribue des d&eacute;p&ocirc;ts de donn&eacute;es &agrave; l'utilisateur</td></tr>
-    <tr><td>Bouton des param&egrave;tres de l'extension</td><td>Ouvre la liste des extensions de cet utilisateur</td></tr>
-    <tr><td>Bouton de r&eacute;initialisation du mot de passe</td><td>G&eacute;n&egrave;re un lien de r&eacute;initialisation du mot de passe</td></tr>
+    <tr>
+      <th>Adresse</th>
+      <th>À transmettre quand…</th>
+    </tr>
+    <tr>
+      <td>Local</td>
+      <td>La personne l'ouvre sur le même ordinateur que celui qui fait tourner gkill (adresse <code>localhost</code>).</td>
+    </tr>
+    <tr>
+      <td>Réseau local</td>
+      <td>La personne l'ouvre sur un smartphone ou un ordinateur du même réseau (maison ou bureau). Le « Nom d'hôte LAN » des paramètres du serveur est utilisé ; s'il est vide, l'adresse de cet ordinateur sur le réseau est utilisée.</td>
+    </tr>
+    <tr>
+      <td>Global</td>
+      <td>La personne l'ouvre de l'extérieur, par Internet. Le « Nom d'hôte global » des paramètres du serveur est utilisé ; s'il n'est pas défini, cette adresse est vide.</td>
+    </tr>
+  </table>
+  <div class="tip">
+    <strong>Pour utiliser les adresses Réseau local et Global :</strong> il faut d'abord rendre gkill accessible depuis d'autres appareils dans les <a href="server-config.html">Paramètres du serveur</a> (au départ, il ne s'ouvre que depuis l'ordinateur qui le fait tourner).
+  </div>
+  <div class="tip">
+    <strong>« Créer le compte uniquement (ne pas configurer le stockage) » :</strong> si cette case n'est pas cochée, un dossier du même nom que l'identifiant utilisateur est créé dans le « Répertoire des données utilisateur » des paramètres du serveur, avec un dépôt pour chaque type d'enregistrement. Si elle est cochée, aucun dépôt n'est créé : la personne ne peut rien enregistrer tant que vous ne les avez pas définis vous-même dans « Attribuer le stockage ». À choisir par exemple pour réutiliser tel quel un dossier de données utilisé auparavant.
+  </div>
+
+  <h3>Quelqu'un a oublié son mot de passe</h3>
+  <ol>
+    <li>Appuyez sur « Mot de passe réinitialisé » sur la ligne de cette personne.</li>
+    <li>« Réinitialiser le mot de passe du compte suivant » s'affiche : appuyez sur « Paramètres du mot de passe ». À partir de ce moment, l'ancien mot de passe ne fonctionne plus.</li>
+    <li>La fenêtre « Mot de passe réinitialisé » affiche trois adresses : appuyez sur celle qui convient pour la copier, puis transmettez-la à la personne (voir le tableau ci-dessus).</li>
+    <li>La personne ouvre l'adresse, saisit deux fois un nouveau mot de passe et appuie sur « Paramètres du mot de passe ».</li>
+  </ol>
+  <div class="tip">
+    <strong>Durée du lien :</strong> le lien ne s'utilise qu'une fois et cesse de fonctionner 72 heures après sa création. L'échéance s'affiche dans « Valable jusqu'au » de la fenêtre. Même après avoir fermé la fenêtre, tant que la personne n'a pas défini son nouveau mot de passe, vous pouvez la rouvrir avec « Réinitialisation du mot de passe » sur la même ligne. Une fois le lien expiré, appuyez sur « Régénérer le lien » et transmettez le nouveau lien. Tant qu'elle n'a pas défini de nouveau mot de passe, la personne ne peut pas se connecter.
+  </div>
+
+  <h3>J'ai oublié le mot de passe de l'administrateur (admin)</h3>
+  <p>Le mot de passe d'<code>admin</code> ne peut pas être redéfini dans cet écran (puisqu'il faut <code>admin</code> pour l'ouvrir). Procédez ainsi sur l'ordinateur qui fait tourner gkill. Si le premier compte a été créé avec un mot de passe administrateur vide, ou si gkill a été installé avec « Installation rapide » du programme d'installation, personne ne connaît le mot de passe d'<code>admin</code> : définissez-le avec la même méthode.</p>
+  <ol>
+    <li>Ouvrez par exemple l'invite de commandes et exécutez <code>gkill_server reset_password admin</code>. Avec le programme d'installation Windows, <code>gkill_server.exe</code> se trouve dans <code>%LOCALAPPDATA%\Programs\gkill</code>.</li>
+    <li>La ligne <code>admin : /set_new_password?…</code> s'affiche, à la suite de « パスワードを無効化しました。下記のURLから設定しなおしてください。 » (« Le mot de passe a été invalidé. Redéfinissez-le depuis l'URL ci-dessous. »).</li>
+    <li>Dans le navigateur, ouvrez l'adresse de gkill suivie de ce <code>/set_new_password?…</code> (par exemple <code>http://localhost:9999/set_new_password?…</code>).</li>
+    <li>Dans l'écran « Paramètres du mot de passe », saisissez deux fois le nouveau mot de passe, puis appuyez sur « Paramètres du mot de passe ».</li>
+  </ol>
+  <div class="tip">
+    <strong>Astuce :</strong> les comptes des autres personnes peuvent aussi être redéfinis de la même façon avec <code>gkill_server reset_password 〈identifiant utilisateur〉</code>. Si gkill tourne avec un dossier de base autre que celui par défaut (le dossier <code>gkill</code> de votre dossier personnel), indiquez-le ainsi : <code>gkill_server --gkill_home_dir "〈dossier de base〉" reset_password admin</code>.
+  </div>
+
+  <h3>Je veux désactiver un compte</h3>
+  <p>Décochez la case tout à gauche de la ligne de cette personne. Ce compte ne peut plus se connecter (une tentative de connexion affiche « Le compte a été désactivé »). Les enregistrements ne sont pas effacés. Recochez la case pour le réactiver. Le compte avec lequel vous êtes connecté ne peut pas être modifié ainsi. Il n'existe pas de fonction pour supprimer un compte.</p>
+
+  <h3>Je veux permettre la connexion sans mot de passe</h3>
+  <p>Cochez « Sans mot de passe sur ce PC » sur la ligne de cette personne. Depuis un navigateur du même ordinateur que celui qui fait tourner gkill, ce compte est accessible sans mot de passe (dans l'écran de connexion, laissez « Mot de passe » vide). S'il y a exactement un compte non administrateur coché, il suffit d'ouvrir gkill depuis le même ordinateur pour être connecté automatiquement à ce compte. Toute personne qui utilise ce même ordinateur peut alors y accéder : ne cochez pas cette case sur un ordinateur partagé.</p>
+
+  <h3>Je veux voir ou modifier l'emplacement des enregistrements (dépôts)</h3>
+  <p>Les dépôts sont les fichiers et dossiers où gkill enregistre les données. Ils sont séparés par type d'enregistrement : mémos, entrées de temps, tâches, etc.</p>
+  <ol>
+    <li>Appuyez sur « Attribuer le stockage » sur la ligne de cette personne.</li>
+    <li>Ses dépôts s'affichent, un par ligne. Modifiez les cases et le « Chemin du fichier ». Retirez de la liste les lignes inutiles avec « Supprimer ».</li>
+    <li>Appuyez sur « Appliquer » pour enregistrer.</li>
+    <li>Les modifications sont prises en compte quand la personne appuie sur « Recharger » dans les paramètres.</li>
+  </ol>
+
+  <h3>Je veux ajouter un dépôt</h3>
+  <ol>
+    <li>Appuyez sur « Attribuer le stockage » sur la ligne de cette personne, puis sur « Ajouter » en haut à droite.</li>
+    <li>Dans la fenêtre « Ajouter un dépôt », définissez « Nom du profil », « Type d'enregistrement » et « Chemin du fichier », et choisissez « Activé », « Utiliser comme destination d'écriture » et « Attribution auto de l'ID » (voir « Éléments de l'écran » ci-dessous).</li>
+    <li>Appuyez sur « Ajouter » : une ligne s'ajoute à la liste.</li>
+    <li>Appuyez sur « Appliquer » de la liste pour enregistrer. Le dépôt est utilisé quand la personne appuie sur « Recharger » dans les paramètres.</li>
+  </ol>
+  <p>Le champ « Type d'enregistrement » propose des noms en lettres et chiffres. Voici ce que chacun enregistre.</p>
+  <table>
+    <tr>
+      <th>Type d'enregistrement affiché</th>
+      <th>Ce qui est enregistré</th>
+    </tr>
+    <tr><td><code>kmemo</code></td><td>Mémos</td></tr>
+    <tr><td><code>kc</code></td><td>Enregistrements numériques</td></tr>
+    <tr><td><code>urlog</code></td><td>Signets</td></tr>
+    <tr><td><code>timeis</code></td><td>Entrées de temps (heures de début et de fin)</td></tr>
+    <tr><td><code>mi</code></td><td>Tâches</td></tr>
+    <tr><td><code>nlog</code></td><td>Dépenses</td></tr>
+    <tr><td><code>lantana</code></td><td>Humeurs</td></tr>
+    <tr><td><code>tag</code></td><td>Tags ajoutés aux enregistrements</td></tr>
+    <tr><td><code>text</code></td><td>Textes ajoutés aux enregistrements</td></tr>
+    <tr><td><code>rekyou</code></td><td>Reposts (un enregistrement précédent republié)</td></tr>
+    <tr><td><code>mirekyou</code></td><td>Tâches de repost (un enregistrement existant transformé en tâche)</td></tr>
+    <tr><td><code>directory</code></td><td>Fichiers téléversés (images, vidéos, documents, etc.). Désigne un dossier</td></tr>
+    <tr><td><code>gpslog</code></td><td>Positions issues de fichiers GPX</td></tr>
+    <tr><td><code>git_commit_log</code></td><td>Historique des commits Git (lecture seule)</td></tr>
+    <tr><td><code>notification</code></td><td>Notifications ajoutées aux enregistrements</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Une seule destination d'écriture :</strong> les nouveaux enregistrements sont enregistrés dans le dépôt dont « Écriture » est coché. Pour un même type d'enregistrement, ne cochez « Écriture » que pour un seul. S'il n'y en a aucun, l'ajout d'un enregistrement de ce type affiche « Aucune destination d'écriture n'est configurée pour ce type d'enregistrement ».
+  </div>
+  <div class="tip">
+    <strong>Choisissez le nom du profil :</strong> un dépôt n'est lu que lorsque le profil choisi est utilisé. Ajouté sans « Nom du profil », il n'est pas utilisé. S'il n'y a qu'un profil, choisissez-le (<a href="server-config.html">Paramètres du serveur</a>).
+  </div>
+  <div class="tip">
+    <strong>Astuce :</strong> dans « Chemin du fichier », <code>*</code> et <code>**</code> permettent de désigner plusieurs fichiers ou dossiers à la fois. <code>tag</code> / <code>text</code> / <code>notification</code> / <code>rekyou</code> / <code>mirekyou</code> ne contiennent pas les enregistrements eux-mêmes, mais les informations ajoutées aux enregistrements. Ils sont préparés à la création du compte : en général, inutile de les ajouter. Retirer une ligne de la liste avec « Supprimer » n'efface pas le fichier lui-même.
+  </div>
+
+  <h3>Je veux changer les réglages des extensions</h3>
+  <p>Appuyez sur « Paramètres de l’extension » sur la ligne de cette personne : la liste des extensions de ce compte s'ouvre, avec le nom, la version, l'état (« En cours » ou « Arrêtée ») et une description. « Paramètres » ouvre l'écran de réglages fourni par l'extension, où vous pouvez par exemple changer le dossier source de l'importation et enregistrer.</p>
+  <p>Indiquer la source de l'importation revient à décider quels dossiers gkill peut lire : seul l'administrateur peut donc ouvrir cet écran. Les extensions elles-mêmes sont décrites dans <a href="plugin.html">Extensions</a>.</p>
+
+  <h2>Éléments de l'écran</h2>
+  <p>Chaque compte occupe une ligne.</p>
+  <table>
+    <tr>
+      <th>Nom</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Ajouter un compte (en haut à droite)</td>
+      <td>Crée un nouveau compte (voir « Je veux créer un compte pour une autre personne » ci-dessus).</td>
+    </tr>
+    <tr>
+      <td>Case tout à gauche</td>
+      <td>Indique si le compte est utilisable. Décochée, la connexion est impossible.</td>
+    </tr>
+    <tr>
+      <td>Identifiant utilisateur</td>
+      <td>Le nom du compte.</td>
+    </tr>
+    <tr>
+      <td>Sans mot de passe sur ce PC</td>
+      <td>Permet d'entrer sans mot de passe depuis un navigateur de l'ordinateur qui fait tourner gkill.</td>
+    </tr>
+    <tr>
+      <td>Attribuer le stockage</td>
+      <td>Permet de voir et de modifier les dépôts de ce compte.</td>
+    </tr>
+    <tr>
+      <td>Paramètres de l’extension</td>
+      <td>Ouvre la liste des extensions de ce compte.</td>
+    </tr>
+    <tr>
+      <td>Mot de passe réinitialisé</td>
+      <td>Crée un lien pour redéfinir le mot de passe. Une fois le lien créé, le même bouton (« Réinitialisation du mot de passe ») rouvre la fenêtre du lien.</td>
+    </tr>
+    <tr>
+      <td>Fermer</td>
+      <td>Ferme cet écran.</td>
+    </tr>
   </table>
 
-  <h2>Bouton inf&eacute;rieur</h2>
-  <p><strong>Fermer</strong> : Ferme l'&eacute;cran de gestion des comptes.</p>
+  <h3>Écrans Attribuer le stockage et Ajouter un dépôt</h3>
+  <table>
+    <tr>
+      <th>Nom</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Activé</td>
+      <td>Lit ce dépôt. Décoché, ses enregistrements n'apparaissent plus dans les listes.</td>
+    </tr>
+    <tr>
+      <td>Écriture (« Utiliser comme destination d'écriture » dans la fenêtre d'ajout)</td>
+      <td>Enregistre ici les nouveaux enregistrements. Un seul par type d'enregistrement.</td>
+    </tr>
+    <tr>
+      <td>Attribution auto de l'ID</td>
+      <td>À utiliser quand le type d'enregistrement est <code>directory</code>. Les fichiers déposés à la main dans le dossier sont aussi traités comme des enregistrements lors du rechargement.</td>
+    </tr>
+    <tr>
+      <td>Surveiller les mises à jour (liste seulement)</td>
+      <td>Relit le fichier quand il est modifié par ailleurs (par exemple quand il est synchronisé avec un autre appareil).</td>
+    </tr>
+    <tr>
+      <td>Nom du profil</td>
+      <td>Choisit le profil qui utilise ce dépôt.</td>
+    </tr>
+    <tr>
+      <td>Type d'enregistrement</td>
+      <td>Le type d'enregistrement stocké (voir le tableau ci-dessus). Non modifiable dans la liste.</td>
+    </tr>
+    <tr>
+      <td>Chemin du fichier</td>
+      <td>L'emplacement du fichier ou du dossier d'enregistrement.</td>
+    </tr>
+    <tr>
+      <td>Supprimer (ligne de la liste)</td>
+      <td>Retire cette ligne de la liste. Rien n'est enregistré avant « Appliquer ».</td>
+    </tr>
+    <tr>
+      <td>Ajouter</td>
+      <td>En haut à droite de la liste, ouvre la fenêtre « Ajouter un dépôt » ; dans la fenêtre, ajoute son contenu à la liste.</td>
+    </tr>
+    <tr>
+      <td>Appliquer, Annuler</td>
+      <td>Enregistrent les modifications de la liste, ou ferment sans enregistrer.</td>
+    </tr>
+  </table>
 
-  <div class="tip">
-    <strong>Conseil :</strong> Le compte <code>admin</code> est créé automatiquement lors du premier démarrage du serveur. Les comptes ajoutés depuis l'écran de gestion des comptes sont des utilisateurs normaux (sans droits d'administrateur). Les comptes ne se suppriment pas : on les gère en les activant ou en les désactivant.
-  </div>
-
-  <h2>Procédure de réinitialisation du mot de passe</h2>
-  <p>Lorsqu'un utilisateur a oublié son mot de passe, l'administrateur émet un lien de réinitialisation en suivant les étapes ci-dessous.</p>
-  <h3>Opérations de l'administrateur</h3>
-  <ol>
-    <li>Depuis l'écran de configuration du serveur, ouvrez « Gestion des comptes ».</li>
-    <li>Appuyez sur le bouton « Réinitialiser le mot de passe » sur la ligne de l'utilisateur concerné.</li>
-    <li>Appuyez sur « OK » dans la boîte de dialogue de confirmation : le lien de réinitialisation du mot de passe est généré.</li>
-    <li>Copiez le lien affiché et transmettez-le à l'utilisateur concerné (par message, e-mail, etc.).</li>
-  </ol>
-  <h3>Opérations de l'utilisateur</h3>
-  <ol>
-    <li>Ouvrez dans le navigateur le lien de réinitialisation reçu de l'administrateur.</li>
-    <li>Saisissez le nouveau mot de passe, puis saisissez-le une seconde fois pour confirmation.</li>
-    <li>Appuyez sur le bouton « Définir » : le nouveau mot de passe est enregistré.</li>
-    <li>Vous êtes redirigé vers l'écran de connexion ; connectez-vous avec le nouveau mot de passe.</li>
-  </ol>
-  <div class="tip">
-    <strong>Conseil :</strong> Le lien de r&eacute;initialisation est &agrave; usage unique : il devient invalide d&egrave;s qu'il a &eacute;t&eacute; utilis&eacute;. Il est valable 72 heures apr&egrave;s son &eacute;mission et la date d'expiration est affich&eacute;e dans la bo&icirc;te de dialogue du lien. Une fois expir&eacute;, utilisez le bouton "R&eacute;g&eacute;n&eacute;rer le lien" de la m&ecirc;me bo&icirc;te de dialogue pour en g&eacute;n&eacute;rer un nouveau.
-  </div>
-
-  <h2>Attribution des dépôts</h2>
-  <p>Attribuez à chaque utilisateur les « dépôts » où ses données sont enregistrées. Le bouton d'attribution de stockage ouvre une boîte de dialogue qui permet de définir les dépôts de cet utilisateur. Pour plus de détails, consultez « Gestion du stockage » dans <a href="server-config.html">Configuration du serveur</a>.</p>
-
-  <h2>Param&egrave;tres des extensions</h2>
-  <p>Appuyez sur le bouton &laquo; Param&egrave;tres de l'extension &raquo; sur la ligne d'un utilisateur pour ouvrir la liste de ses extensions.
-  Le nom, la version et la description de chacune s'affichent, ainsi que son &eacute;tat de fonctionnement. Le bouton
-  &laquo; Param&egrave;tres &raquo; d'une ligne ouvre l'&eacute;cran de r&eacute;glages fourni par l'extension elle-m&ecirc;me, o&ugrave; vous pouvez
-  modifier et enregistrer par exemple ses dossiers source.</p>
-  <div class="tip">
-    <strong>Conseil :</strong> Les dossiers source d&eacute;terminent quels dossiers gkill peut lire&nbsp;; seul un administrateur peut donc ouvrir cet &eacute;cran.
-    Voir <a href="plugin.html">Extensions</a> pour savoir ce que sont les extensions.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Pages associées</h2>
   <ul>
-    <li><a href="server-config.html">Configuration serveur</a></li>
-    <li><a href="application-config.html">Paramètres</a></li>
+    <li><a href="server-config.html">Paramètres du serveur</a></li>
+    <li><a href="login.html">Écran de connexion</a></li>
+    <li><a href="plugin.html">Extensions</a></li>
+    <li><a href="application-config.html">Écran des paramètres</a></li>
   </ul>

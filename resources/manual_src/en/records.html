@@ -1,0 +1,159 @@
+<!-- title: Adding Records - Help -->
+  <h1>Adding Records</h1>
+  <p>This page describes how to make records from “+” at the bottom right of the screen, and how to tag, correct and delete the records you have made. It works the same way on every screen that has “+”, such as Records, Life Log View, Tasks, Dashboard, In Progress and Saihate.</p>
+
+  <h2 id="add">Make a record with “+”</h2>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-add-menu.png" alt="The menu that opens when you press the + button: Notepad, Time Entry Notepad, Numeric Records, Bookmarks, Time Tracker, Tasks, Expenses, Mood, Upload and Save Clipboard">
+    <figcaption>The menu that opens when you press “+”.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Press “+” at the bottom right of the screen.</li>
+    <li>Choose the kind of record you want to make.</li>
+    <li>Fill in the contents and press “Save”. The record appears in the list right away.</li>
+  </ol>
+  <ul class="terms">
+    <li><strong>Notepad</strong> — Write down whatever comes to mind. Using a set way of writing, you can also record mood and expenses from the same field (<a href="kftl.html">Notepad</a>).</li>
+    <li><strong>Time Entry Notepad</strong> — Opens the Notepad next to the list of things you are currently doing (time entries) (<a href="mkfl.html">Time Entry Notepad</a>).</li>
+    <li><strong>Numeric Records</strong> — Record a named number, such as your weight or a count (<a href="#kc">below</a>).</li>
+    <li><strong>Bookmarks</strong> — Record the address of a page you want to read again later (<a href="#urlog">below</a>).</li>
+    <li><strong>Time Tracker</strong> — Record when you started and finished something, such as work or sleep (<a href="#timeis">below</a>).</li>
+    <li><strong>Tasks</strong> — Record something you need to do (<a href="#mi">below</a>).</li>
+    <li><strong>Expenses</strong> — Record money going out and coming in (<a href="#expense">below</a>).</li>
+    <li><strong>Mood</strong> — Record how you feel at the moment with stars (<a href="#mood">below</a>).</li>
+    <li><strong>Upload</strong> — Choose files, such as photos, and keep them (<a href="#upload">below</a>).</li>
+    <li><strong>Save Clipboard</strong> — Keep an image or text you have copied as a file, as it is (<a href="#clipboard">below</a>).</li>
+  </ul>
+  </div>
+  </div>
+  <p>On some screens, the menu does not have every item (for example, the Dashboard's menu has no “Save Clipboard”).</p>
+
+  <h3 id="shortcuts">Add right away (long-press, Enter, Ctrl+V)</h3>
+  <ul>
+    <li><strong>Long-press</strong> “+” to open the Notepad without showing the menu.</li>
+    <li>Pressing the <kbd>Enter</kbd> key outside a text field also opens the Notepad.</li>
+    <li>Copy an image or text and then press <kbd>Ctrl</kbd>+<kbd>V</kbd> to open the “Save Clipboard” screen (<a href="#clipboard">below</a>).</li>
+  </ul>
+  <p>All of these work on the Records, Life Log View, Tasks, Dashboard, In Progress, Time Entry Notepad and Port screens (on Saihate, only long-press and <kbd>Enter</kbd>).</p>
+
+  <h2>How to enter each kind of record</h2>
+
+  <h3>Fields common to all records</h3>
+  <ul>
+    <li><strong>Date and time</strong> — The date and time of the record. It is filled with the date and time when you opened the screen. Press “Current Date/Time” to set it to now, or “Reset” to go back to the value from when you opened it.</li>
+    <li><strong>Tag</strong> — A label such as “work” or “walk”. To add several, separate them with “、” (the Japanese comma). “Add tag from history” below the field shows tags you have recently used in this browser; press one to add it to the field. You can find records by tag in the sidebar later.</li>
+  </ul>
+
+  <h3 id="kc">Numeric Records</h3>
+  <p>Enter a “Title” (what the number is, for example: weight) and a “Numeric Value” (the number), and press “Save”. The title is required. If you keep recording with the same title, you can get averages and totals in the Aggregation View.</p>
+
+  <h3 id="urlog">Bookmarks</h3>
+  <p>Enter the page's address in “URL” and an easy-to-recognize name in “Title”, and press “Save”. The URL is required. To keep the page you are viewing in your browser in one step, you can also use the bookmarklet from Settings (<a href="application-config.html">Settings</a>).</p>
+
+  <h3 id="timeis">Time Tracker (start time and end time)</h3>
+  <ol>
+    <li>In “Title”, enter what you are doing (for example: Reading). It is required.</li>
+    <li>Check the “Start Date” and “Start Time”.</li>
+    <li>If you have already finished, also enter the “End Date” and “End Time”. <strong>If you “Save” with the end left empty, it is kept as a running time entry</strong> and is listed on the <a href="playing.html">In Progress</a> screen.</li>
+  </ol>
+  <p>To end a running time entry, press “End” on that record in the list. The “End Time Entry” screen opens with the current time filled in as the end time; correct it if needed, then press “End”.</p>
+
+  <h3 id="mi">Tasks</h3>
+  <p>Enter a “Title” (required), choose which board to put it on, enter the start, end and due dates and times if needed, and press “Save”. Boards are containers that divide up “All”; the “+” (Add Board) next to the board field creates a new board. To get a reminder at a set date and time, you can also attach a notification with “Add Notification”. When the task is done, check it off. How to use it is described on the <a href="mi.html">Tasks</a> page.</p>
+
+  <h3 id="expense">Expenses</h3>
+  <ol>
+    <li>Enter the “Shop Name” and the “Title” of what you bought (required).</li>
+    <li>For “Amount”, enter <strong>money you spent as a negative number</strong> (for example: <code>-500</code>) and money you received as a positive number (for example: <code>3000</code>). In the list, money spent gets “↓” and money received gets “↑”.</li>
+    <li>If you bought several things at the same shop, add rows with “Add”. Each row becomes one expense (remove rows you do not need with “Delete”).</li>
+    <li>Press “Save”.</li>
+  </ol>
+
+  <h3 id="mood">Mood</h3>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-mood.png" alt="The mood entry screen: five stars, with the date, time and Save below them">
+    <figcaption>The mood entry screen.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>Record how you feel at the moment with up to five stars. Press the right half of a star to fill up to that star, or <strong>the left half to give just half of it</strong>. Then press “Save”.</p>
+  <p>When you record mood using the Notepad's way of writing, and in the Aggregation View's “Average Mood Value”, mood is expressed as a number where one star is 2 and half a star is 1 (five stars is 10).</p>
+  </div>
+  </div>
+
+  <h3 id="upload">Upload (files)</h3>
+  <ol>
+    <li>Choose “File” in the tabs at the top (“GPS Log File” for GPS records).</li>
+    <li>In “File Name Collision”, choose what to do when a file with the same name already exists (“Save As” or “Overwrite”; for GPS, “Merge” or “Overwrite”). If you can choose where to save, also choose the “Upload Destination”.</li>
+    <li>Press “Click here or drop files” and choose files, or drag files onto it. <strong>They are sent as soon as you choose them.</strong></li>
+    <li>A list of the files you sent opens. The date and time of each record is the file's modified date and time. To correct it, press the file in the list, correct the date and time in “Edit Record” beside it, and press “Save”. If you do not need to correct it, you can just close the list.</li>
+  </ol>
+
+  <h3 id="clipboard">Save Clipboard</h3>
+  <ol>
+    <li>Copy an image or text, then press <kbd>Ctrl</kbd>+<kbd>V</kbd>, or choose “Save Clipboard” from the menu.</li>
+    <li>The contents appear on the “Save Clipboard to File” screen. If needed, change the name with “Change filename” and choose the “Upload Destination”.</li>
+    <li>Press “Save” or the <kbd>Enter</kbd> key (<kbd>Esc</kbd> closes it).</li>
+  </ol>
+  <p>If you try to save the same thing again, you are asked “This data is already saved. Save again?”.</p>
+
+  <h2 id="menu">What you can do with a record you made (right-click, long-press)</h2>
+  <p>Right-click a record (long-press on a smartphone) to open a menu of operations for that record. Double-click a record to read even a long memo in full.</p>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-context-menu.png" alt="The menu that opens when you right-click a record: Add Tag, Add Text, Repost, Make Task, Add Notification, Edit, History, Copy content, Copy ID, Open Folder, Open File and Delete">
+    <figcaption>The menu that opens when you right-click a record (the items vary slightly with the kind of record).</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ul class="terms">
+    <li><strong>Add tag from history</strong> — Choose from tags you have recently used in this browser (up to 10) and add one right away. It appears only when there is a history.</li>
+    <li><strong>Add Tag</strong> — Attach a tag to the record. You can then find it by tag in the sidebar.</li>
+    <li><strong>Add Text</strong> — Attach a note to the record.</li>
+    <li><strong>Repost</strong> — Puts the record into the list again at the current time.</li>
+    <li><strong>Make Task</strong> — Lets you treat the record as a task as it is, without rewriting its contents.</li>
+    <li><strong>Add Notification</strong> — Shows a reminder at a set date and time.</li>
+    <li><strong>Edit</strong> — Correct the contents or the date and time of the record.</li>
+    <li><strong>History</strong> — See how the record has been changed so far.</li>
+    <li><strong>Copy content / Copy ID</strong> — Copy the body of the record, or the record's ID (a string that identifies the record).</li>
+    <li><strong>Browse ZIP contents</strong> — Appears only for records of ZIP files. See a list of the files inside without extracting them.</li>
+    <li><strong>Open Folder / Open File</strong> — Opens the file where the record is stored. Appears only when you are using gkill on the same computer that runs it.</li>
+    <li><strong>Delete</strong> — Removes the record. The tags, texts and notifications attached to it are removed too.</li>
+  </ul>
+  </div>
+  </div>
+  <p>Records brought in from Git commits or plugins live outside gkill, so “Edit” and “Delete” do not appear for them.</p>
+
+  <h3 id="attached">Operations on attached tags, texts and notifications</h3>
+  <p>Right-click (long-press) a tag, text or notification attached to a record to open operations for that item itself. The record's menu only has “Add” items, so use these to correct or remove what you attached.</p>
+  <table>
+    <tr>
+      <th>What you right-click</th>
+      <th>What you can do</th>
+    </tr>
+    <tr>
+      <td>Tag</td>
+      <td>Edit Tag, Tag History, Copy Tag ID, Delete Tag</td>
+    </tr>
+    <tr>
+      <td>Text</td>
+      <td>Edit Text, Text History, Copy Text Content, Copy Text ID, Delete Text</td>
+    </tr>
+    <tr>
+      <td>Notification</td>
+      <td>Edit Notification, Notification History, Copy Notification Content, Copy Notification ID, Delete Notification</td>
+    </tr>
+    <tr>
+      <td>A time entry shown under a record (a time entry that was running when the record was made)</td>
+      <td>Edit Time Entry, Time Entry History, Copy Time Entry Content, Copy Time Entry ID, Delete Time Entry</td>
+    </tr>
+  </table>
+
+  <h2>Related pages</h2>
+  <ul>
+    <li><a href="kftl.html">Notepad</a> and <a href="kftl-syntax.html">Notepad Syntax Reference</a> — how to write many kinds of records at once from a single field</li>
+    <li><a href="mi.html">Tasks</a> — sort tasks onto boards and get them done</li>
+    <li><a href="playing.html">In Progress</a> — see running time entries and end them</li>
+    <li><a href="simple-record-view.html">Records</a> and <a href="rykv.html">Life Log View</a> — look back over and search the records you made</li>
+  </ul>

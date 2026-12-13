@@ -1,154 +1,98 @@
-<!-- title: Tablero de tareas - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Tareas</span></nav>
-  <h1>Tablero de tareas</h1>
-  <p>Pantalla de gestión de tareas estilo Kanban. Las tareas se clasifican por tablero, lo que permite comprender visualmente el progreso.</p>
+<!-- title: Pantalla de Tareas - Ayuda -->
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Pantalla de Tareas</span></nav>
+  <h1>Pantalla de Tareas</h1>
+  <p>Es la pantalla para repartir lo que tiene que hacer en «Tablero» y completarlo marcándolo cuando esté hecho. Puede abrir una columna por tablero y colocarlas una al lado de otra para organizarse comparándolas.</p>
+  <p>El flujo básico es: añadir tareas → repartirlas en tableros → abrir los tableros como columnas → mover las tareas de tablero arrastrándolas → completarlas marcándolas. Se abre pulsando el título de arriba de la Vista del registro de vida u otra pantalla y eligiendo «Tareas» (si empieza desde la Vista de registros, cambie antes a la vista detallada desde la configuración de la <a href="simple-record-view.html">Vista de registros</a>).</p>
 
-  <h2>Botones de la barra de herramientas</h2>
-  <table>
-    <tr>
-      <th>Botón</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9776;</span> Barra lateral</td>
-      <td>Muestra/oculta la barra lateral de búsqueda y filtrado.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128196;</span> Vista detallada</td>
-      <td>Muestra/oculta el panel de detalles del registro seleccionado.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128197;</span> Calendario</td>
-      <td>Muestra/oculta la vista de calendario. Haga clic en el año y el mes de la parte superior del calendario para elegir una fecha. Elegir una fecha equivale a hacer clic en la celda de ese día: la lista se desplaza a ese día.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9881;</span> Ajustes</td>
-      <td>Abre la pantalla de ajustes de la aplicación.</td>
-    </tr>
-    <tr><td>&#10068; Ayuda</td><td>Muestra la ayuda de la pantalla actual.</td></tr>
-  </table>
+  <figure>
+    <img src="images/mi-overview.png" alt="Pantalla de Tareas. A la izquierda la barra lateral y a la derecha dos columnas, «Todo» e «Inbox»; las tareas tienen casillas de verificación">
+    <figcaption>Con la barra lateral abierta y el tablero «Inbox» abierto como columna. Los números corresponden a la tabla «Elementos de la pantalla» de más abajo.</figcaption>
+  </figure>
 
-  <h2>Funciones principales</h2>
+  <h2>En estos casos</h2>
 
-  <h3>Tablero Kanban</h3>
-  <p>Las tareas se muestran clasificadas por tablero (columna). Cada tablero representa un estado o una categoría de la tarea y resulta útil para gestionar el progreso.</p>
-  <p>Los tableros no solo se eligen de la lista: también puede crear uno en el momento escribiendo un nombre nuevo. Si intenta guardar con un nombre de tablero que nunca ha usado, aparece una confirmación para evitar errores de escritura. Al confirmar y guardar, ese tablero se añade a la lista de tableros.</p>
-
-  <h3>Barra lateral (filtros)</h3>
-  <p>En la barra lateral puede establecer las siguientes condiciones de filtrado para acotar las tareas.</p>
-  <ul>
-    <li>Búsqueda de texto</li>
-    <li>Estado de finalización (Sin verificar, Verificado, Todo)</li>
-    <li>Orden de clasificación (fecha de creación, límite, inicio previsto, fin previsto, etc.)</li>
-    <li>Filtrado por etiquetas (si desmarca el encabezado «Etiqueta», deja de filtrar por etiquetas; al volver a marcarlo, filtra de nuevo por las etiquetas que tenía seleccionadas)</li>
-    <li>Especificación de un período (elija el rango de fechas en el calendario o escríbalo en las casillas «Fecha de inicio» y «Fecha de fin» que hay debajo. Si cambia una, la otra se actualiza. Si lo necesita, indique también una hora de inicio y una hora de fin. Puede vaciar cada casilla de hora con la «×» que tiene dentro. Para quitar por completo la especificación del período, pulse «Limpiar»)</li>
-    <li>Selección del tablero</li>
-  </ul>
-
-  <h3>Panel de detalles</h3>
-  <p>Al seleccionar una tarea, el panel de detalles muestra la siguiente información.</p>
-  <ul>
-    <li>Título y contenido de la tarea</li>
-    <li>Tablero al que pertenece</li>
-    <li>Información de plazo</li>
-    <li>Etiquetas asignadas</li>
-    <li>Registros relacionados</li>
-  </ul>
-
-  <h3>Convertir en tarea un registro existente</h3>
-  <p>Los registros que quiera atender más adelante pueden convertirse en tarea sin reescribir su contenido. En la <a href="rykv.html">Vista de registro de vida</a> u otras pantallas, mantenga pulsado (móvil) o haga clic derecho (escritorio) sobre el registro y elija «Convertir en tarea». Si indica el nombre del tablero, la fecha límite y las fechas previstas de inicio y fin y guarda, aparecerá también en el tablero de esta pantalla y podrá marcarse como completada igual que cualquier tarea.</p>
-  <p>Las tareas creadas así no tienen campo de título, porque se muestra tal cual el contenido del registro original.</p>
-  <div class="tip">
-    <strong>Atención:</strong> Si elimina el registro original, la tarea creada a partir de él se elimina junto con él. No es posible conservar solo la tarea.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Puede cambiar el tablero que se muestra por defecto en los ajustes, con la opción «Nombre de tablero de tareas por defecto».
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Combinando las condiciones de filtrado de la barra lateral podrá encontrar rápidamente las tareas que necesita.
-  </div>
-
-  <h2>Botón de acción flotante (+)</h2>
-  <p>Al tocar el botón «+» de la esquina inferior derecha, aparece el menú para añadir los distintos tipos de registro.</p>
-  <table>
-    <tr>
-      <th>Elemento del menú</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Bloc de notas</td>
-      <td>Introduce notas de texto con el formato del bloc de notas.</td>
-    </tr>
-    <tr>
-      <td>Bloc de notas de tiempo</td>
-      <td>Abre la pantalla que combina la entrada de notas y la lista de entradas de tiempo.</td>
-    </tr>
-    <tr>
-      <td>Registros numéricos</td>
-      <td>Registra datos numéricos.</td>
-    </tr>
-    <tr>
-      <td>Marcadores</td>
-      <td>Guarda una URL.</td>
-    </tr>
-    <tr>
-      <td>Registro de tiempo</td>
-      <td>Inicia una nueva sesión de registro de tiempo.</td>
-    </tr>
-    <tr>
-      <td>Tareas</td>
-      <td>Añade una nueva tarea.</td>
-    </tr>
-    <tr>
-      <td>Gastos</td>
-      <td>Registra un importe.</td>
-    </tr>
-    <tr>
-      <td>Estado de ánimo</td>
-      <td>Registra un valor de ánimo (0-10).</td>
-    </tr>
-    <tr>
-      <td>Subir</td>
-      <td>Sube un archivo y lo registra.</td>
-    </tr>
-    <tr>
-      <td>Guardar portapapeles</td>
-      <td>Guarda directamente como archivo el contenido del portapapeles (imágenes, texto, PDF, etc.). Permite registrar rápidamente capturas de pantalla o imágenes copiadas.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Mantener pulsado:</strong> Si mantiene pulsado el botón «+», se abre directamente el bloc de notas. Es útil cuando quiere tomar una nota rápidamente.
-  </div>
-
-  <div class="tip">
-    <strong>Atajo:</strong> Presione Enter en esta pantalla para abrir el diálogo del bloc de notas. Es conveniente para agregar registros rápidamente.
-  </div>
-
-  <div class="tip">
-    <strong>Atajo:</strong> Presione Ctrl+V para guardar el contenido del portapapeles directamente como archivo. Útil para guardar rápidamente capturas de pantalla o imágenes copiadas.
-  </div>
-
-  <h2>Recuperar condiciones de búsqueda guardadas</h2>
-  <p>Las condiciones de búsqueda de tareas guardadas con un nombre en «Condiciones de búsqueda» de la pantalla de ajustes pueden recuperarse desde el botón redondo de la esquina inferior derecha de la barra lateral. Al elegir un nombre, esa condición se refleja tal cual en la barra lateral. Si no hay ninguna guardada, el botón no se muestra.</p>
-
-  <h2>Compartir los criterios de búsqueda actuales</h2>
-  <p>Active «Mostrar pie de página de compartición» en la pantalla de configuración y aparecerá un pie de página de compartición al final de la barra lateral. Al pulsar el botón «Compartir» de su extremo izquierdo se le preguntará cómo quiere entregar los registros. Si elige «Compartir esta vista», los criterios de búsqueda que está usando se convierten en un enlace de compartir. Lo que se comparte no es un único registro, sino todos los registros que cumplen esos criterios. Los enlaces ya creados se pueden listar, editar y eliminar desde «Gestión de compartición», en el extremo derecho.</p>
-
-  <h2>Entregar el contenido de los tableros actuales como archivo HTML</h2>
-  <p>Un enlace compartido solo se puede ver mientras esta aplicación está en funcionamiento. Si desea entregar algo sin que el destinatario prepare nada, puede exportar el contenido de los tableros que tiene abiertos a un archivo HTML. El destinatario solo tiene que abrirlo en un navegador y, como todo está contenido en el archivo, no se comunica con esta aplicación.</p>
-
-  <h3>Pasos para exportar</h3>
+  <h3>Quiero añadir una tarea</h3>
   <ol>
-    <li>En el pie de página de compartición, al final de la barra lateral, pulse el botón «Compartir» de su extremo izquierdo (si no ve el pie de página de compartición, active «Mostrar pie de página de compartición» en la pantalla de configuración).</li>
-    <li>Elija «Exportar HTML».</li>
-    <li>Elija qué incluir y en qué formato exportar (consulte la tabla siguiente).</li>
-    <li>Al pulsar «Exportar» se descarga el archivo resultante. Tarda un rato si hay muchas tareas o imágenes.</li>
+    <li>Pulse «+» abajo a la derecha y elija «Tareas» en el menú.</li>
+    <li>Escriba lo que tiene que hacer en «Título». Es obligatorio.</li>
+    <li>En el campo de debajo del título, elija el tablero en el que ponerla. Al principio está elegido el tablero de «Nombre de tablero de tareas por defecto» de la configuración.</li>
+    <li>Si hace falta, introduzca las fechas y horas de inicio, fin y fecha límite. Si quiere recibir un aviso en una fecha y hora determinadas, pulse «Agregar notificación».</li>
+    <li>Pulse «Guardar».</li>
   </ol>
+  <p>Cómo hacer otros registros se explica en <a href="records.html#add">Cómo añadir registros</a>.</p>
 
-  <h3>Opciones disponibles</h3>
+  <h3>Quiero crear un tablero nuevo</h3>
+  <ol>
+    <li>En la pantalla «Agregar tarea» (o «Editar tarea»), pulse el «+» («Agregar Tablero») junto al campo del tablero.</li>
+    <li>En la pantalla «Agregar nombre de tablero», escriba el «Nombre del tablero» y pulse «Agregar nombre de tablero». El campo del tablero pasa a tener ese nombre.</li>
+    <li>Al pulsar «Guardar», se le pregunta «Este es un tablero nuevo. ¿Desea añadirlo?». Si no es un error al escribir, pulse «Guardar».</li>
+  </ol>
+  <p>El tablero creado se añade a la lista «Tablero» de la barra lateral. El orden de los tableros se puede cambiar en «Estructura de tableros» de la configuración.</p>
+
+  <h3>Quiero ver los tableros en columnas</h3>
+  <ol>
+    <li>Con «&#9776;» <span class="mark">1</span>, arriba a la izquierda, abra la barra lateral <span class="mark">7</span>.</li>
+    <li>En la lista «Tablero», pulse el nombre del tablero que quiere ver. Se añade a la derecha una columna con ese tablero. Si ese tablero ya está abierto, se pasa a su columna.</li>
+    <li>Las columnas que ya no necesite se cierran con la «×» («Cerrar Columna») de debajo de la columna. Si solo hay una columna, no se puede cerrar.</li>
+  </ol>
+  <p>Al principio solo está abierta la columna «Todo». En «Todo» aparecen las tareas de todos los tableros. Las columnas abiertas se mantienen la próxima vez que abra esta pantalla en el mismo navegador. En el smartphone, cada columna ocupa todo el ancho de la pantalla, así que deslice hacia el lado para verlas.</p>
+
+  <h3>Quiero mover una tarea a otro tablero</h3>
+  <p>En el ordenador, puede moverla arrastrándola.</p>
+  <ol>
+    <li>Abra antes la columna del tablero de destino («Quiero ver los tableros en columnas», más arriba).</li>
+    <li>Coja la tarea, arrástrela hasta la columna de destino y suéltela. El tablero de la tarea cambia y la tarea pasa a esa columna.</li>
+  </ol>
+  <p>Si la suelta en la columna «Todo», no se decide en qué tablero ponerla, así que no ocurre nada.</p>
+  <p>En el smartphone no se puede mover arrastrando (con una pulsación larga se abre un menú en lugar de cogerla). Mantenga pulsada la tarea, elija «Editar», vuelva a elegir el tablero en su campo y pulse «Guardar». En el ordenador también puede corregirlo así desde el clic derecho.</p>
+
+  <h3>Quiero marcar una tarea terminada</h3>
+  <p>Pulse la casilla <span class="mark">9</span> de la izquierda de la tarea. Si la vuelve a pulsar, se desmarca.</p>
+  <p>Las tareas marcadas se quedan de momento en la lista. Si «Estado de verificación» de la barra lateral sigue en «Sin verificar», el valor inicial, desaparecen la próxima vez que se vuelva a cargar la lista. Para repasar las tareas terminadas, ponga «Estado de verificación» en «Verificado» o «Todo».</p>
+
+  <h3>Quiero filtrar u ordenar las tareas que veo</h3>
+  <p>Las condiciones de la barra lateral se aplican a la columna seleccionada (la última que pulsó). Al cambiarlas, esa columna se vuelve a cargar enseguida.</p>
+  <ul>
+    <li><strong>Palabra clave</strong> — escriba palabras en el campo y pulse la tecla <kbd>Enter</kbd>. Si las separa con espacios, solo aparecen las tareas que contienen todas las palabras. Las tareas que contienen una palabra precedida de «-» dejan de aparecer.</li>
+    <li><strong>Estado de verificación</strong> — elija entre «Todo», «Verificado» y «Sin verificar». Al principio está en «Sin verificar».</li>
+    <li><strong>Ordenar</strong> — elija el orden entre «Creado el», «Fecha/hora de inicio», «Fecha/hora de fin» y «Fecha/hora límite». Al principio está en «Fecha/hora de inicio».</li>
+    <li><strong>Tablero</strong> — abre como columna el tablero que pulse («Quiero ver los tableros en columnas», más arriba).</li>
+    <li><strong>Etiqueta</strong> — filtra por las etiquetas marcadas. Si desmarca el encabezado «Etiqueta», no se filtra por etiqueta. Si lo vuelve a marcar, se filtra otra vez por las etiquetas que tenía elegidas.</li>
+    <li><strong>Periodo</strong> — elija un rango de fechas en el calendario o escríbalo en los campos «Fecha de inicio» y «Fecha de fin», debajo. Si hace falta, escriba también «Hora de inicio» y «Hora de fin». Los campos de hora se vacían con la «×» que tienen dentro.</li>
+  </ul>
+  <p>Para deshacerlo, pulse «Limpiar» junto al encabezado (solo ese elemento) o «Limpiar» abajo en la barra lateral (todo).</p>
+
+  <h3>Quiero verlas por fechas</h3>
+  <ol>
+    <li>Pulse el botón del calendario de arriba («Alternar Calendario»). Se abre un calendario a la derecha de las columnas.</li>
+    <li>Con el selector de encima del calendario, elija «Calendario» (las tareas aparecen en las casillas de cada fecha) o «Recuento» (el número de tareas de cada día).</li>
+    <li>Al pulsar una fecha o una tarea, la columna seleccionada avanza hasta ahí.</li>
+  </ol>
+  <p>El día en que se cuenta cada tarea sigue la fecha y hora elegida en «Ordenar» de la barra lateral. Por ejemplo, con «Fecha/hora límite», se ordenan por el día de la fecha límite.</p>
+
+  <h3>Quiero convertir en tarea un registro existente</h3>
+  <p>Un registro que «quiera atender más tarde» se puede convertir en tarea tal cual, sin reescribir su contenido. En la <a href="rykv.html">Vista del registro de vida</a> u otra pantalla, haga clic derecho en el registro (en el smartphone, una pulsación larga) y elija «Convertir en tarea». Si introduce el tablero y las fechas y horas de inicio, fin y fecha límite y pulsa «Guardar», también aparece en las columnas de esta pantalla, y puede marcarla igual que una tarea normal.</p>
+  <p>Las tareas creadas de esta forma no tienen campo para el título, porque muestran tal cual el contenido del registro original.</p>
+  <div class="tip">
+    <strong>Atención:</strong> si elimina el registro original, las tareas creadas a partir de él también se eliminan. No se puede conservar solo la tarea.
+  </div>
+
+  <h3>Quiero compartir las tareas filtradas con las condiciones actuales</h3>
+  <ol>
+    <li>En la pantalla de configuración, active «Mostrar pie de página de compartición» y pulse «Aplicar». Debajo de la barra lateral aparecen «Compartir» y «Gestión de compartición».</li>
+    <li>Pulse «Compartir» y elija «Compartir esta vista».</li>
+    <li>Las condiciones de la columna seleccionada se convierten tal cual en el enlace compartido. Lo que se comparte no es una sola tarea, sino el conjunto de tareas que cumplen esas condiciones.</li>
+  </ol>
+  <p>Los enlaces creados se pueden listar, editar y eliminar desde «Gestión de compartición».</p>
+
+  <h3>Quiero entregar el contenido de un tablero como archivo HTML</h3>
+  <p>Los enlaces compartidos solo se pueden ver mientras esta aplicación está en marcha. Si quiere entregarlo sin que la otra persona tenga que preparar nada, puede exportar a un archivo HTML el contenido de los tableros abiertos. Quien lo reciba puede leerlo con solo abrirlo en el navegador, y como todo está dentro del archivo, no se comunica con esta aplicación.</p>
+  <ol>
+    <li>Pulse «Compartir» debajo de la barra lateral (si no lo ve, active «Mostrar pie de página de compartición» en la pantalla de configuración).</li>
+    <li>Elija «Exportar HTML».</li>
+    <li>Elija qué incluir y en qué forma exportarlo (tabla de abajo).</li>
+    <li>Al pulsar «Exportar», se descarga el archivo creado. Si hay muchas tareas o imágenes, tarda un rato.</li>
+  </ol>
   <table>
     <tr>
       <th>Elemento</th>
@@ -156,39 +100,137 @@
     </tr>
     <tr>
       <td>Título</td>
-      <td>Introduzca un encabezado (opcional) que aparecerá en la esquina superior izquierda de la pantalla exportada.</td>
+      <td>El encabezado que se muestra arriba a la izquierda de la pantalla exportada (puede dejarlo vacío).</td>
     </tr>
     <tr>
       <td>Objetivo</td>
-      <td>Elija entre «Todos los tableros mostrados» y «Tablero enfocado».</td>
+      <td>Elija entre «Todos los tableros mostrados» y «Tablero enfocado» (la columna seleccionada).</td>
     </tr>
     <tr>
       <td>Qué incluir</td>
-      <td>Elija si incluir las etiquetas, los textos, las notificaciones, los registros de tiempo, los datos de ubicación y el contenido de los complementos.</td>
+      <td>Elija si se incluyen las etiquetas, los textos, las notificaciones, las entradas de tiempo, las ubicaciones y el contenido de los complementos, cada uno por separado.</td>
     </tr>
     <tr>
       <td>Pantallas</td>
-      <td>Elija si conservar la barra lateral de búsqueda dentro del archivo exportado. Una barra lateral conservada solo filtra entre las tareas exportadas.</td>
+      <td>Elija si el archivo exportado conserva la barra lateral de búsqueda. La barra lateral conservada solo filtra dentro de las tareas exportadas.</td>
     </tr>
     <tr>
       <td>Multimedia</td>
-      <td>Elija imágenes y vídeos entre «Solo miniaturas», «Incluir originales» o «No incrustar». También puede indicar límites por archivo y totales.</td>
+      <td>Elija para las imágenes y los vídeos entre «Solo miniaturas», «Incluir originales» y «No incrustar». También puede fijar «Limite por archivo» y «Limite total».</td>
     </tr>
     <tr>
       <td>Formato de salida</td>
-      <td>«Un solo archivo HTML» es autónomo. «HTML y una carpeta del mismo nombre» coloca las imágenes en una carpeta contigua, por lo que es más ligero que un solo archivo, pero debe entregar ambos juntos (cuando se elige «No incrustar», solo está disponible «Un solo archivo HTML»).</td>
+      <td>«Un solo archivo HTML» lo reúne todo en un único archivo. «HTML y una carpeta del mismo nombre» separa las imágenes, etc. en una carpeta al lado, así que pesa menos que un solo archivo, pero hay que entregar los dos juntos (con «No incrustar» solo se puede elegir «Un solo archivo HTML»).</td>
+    </tr>
+  </table>
+  <p>Lo que no quepa en los límites de multimedia aparece como «No incluido» dentro del archivo exportado. Si hace falta, suba los límites y vuelva a exportar.</p>
+  <p>El archivo exportado es solo para leer. Quien lo recibe no puede añadir, editar ni marcar tareas, ni moverlas de tablero. Si hace doble clic en una tarea, se abre su contenido, y desde ahí también puede seguir los registros relacionados. Si se conserva la barra lateral, se puede filtrar por etiqueta, estado de verificación, tablero y periodo, pero no se pueden usar la palabra clave ni el orden (se mantiene el orden del momento de la exportación).</p>
+
+  <h2>Elementos de la pantalla</h2>
+  <table>
+    <tr>
+      <th>N.º</th>
+      <th>Nombre</th>
+      <th>Qué hace / cómo se usa</th>
+    </tr>
+    <tr>
+      <td><span class="mark">1</span></td>
+      <td>&#9776; (Alternar Barra Lateral)</td>
+      <td>Abre o cierra la barra lateral.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">2</span></td>
+      <td>Tareas (título de arriba)</td>
+      <td>Al pulsarlo, se abre el menú para ir a otras pantallas.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">3</span></td>
+      <td>Alternar Vista Detallada</td>
+      <td>Abre o cierra, a la derecha de las columnas, un panel con el contenido de la tarea pulsada. También muestra sus etiquetas, textos y notificaciones.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">4</span></td>
+      <td>Alternar Calendario</td>
+      <td>Abre o cierra el calendario a la derecha de las columnas («Quiero verlas por fechas», más arriba).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>? (Ayuda)</td>
+      <td>Abre esta página.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Configuración</td>
+      <td>Abre la pantalla de configuración («Configuración», más abajo).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">7</span></td>
+      <td>Barra lateral</td>
+      <td>Decide las tareas que se muestran en la columna seleccionada por palabra clave, estado de verificación, orden, tablero, etiqueta y periodo. Abajo están «Buscar» y «Limpiar».</td>
+    </tr>
+    <tr>
+      <td><span class="mark">8</span></td>
+      <td>Columna</td>
+      <td>Arriba aparece el nombre del tablero. Debajo de la columna están el número de tareas, «Recargar» (flecha circular) y «Cerrar Columna» (×).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">9</span></td>
+      <td>Tarea</td>
+      <td>Muestra la casilla, el título y el nombre del tablero y, debajo, la fecha y hora de inicio, de fin y límite, si se han introducido. Con el clic derecho (pulsación larga) se abre el menú de acciones (<a href="records.html#menu">Cómo añadir registros</a>), y con doble clic se muestra en grande.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">10</span></td>
+      <td>+</td>
+      <td>Abre el menú para hacer registros (<a href="records.html#add">Cómo añadir registros</a>).</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Cuando se supera un límite:</strong> Lo que no quepa dentro de los límites de multimedia se muestra como «No incluido» dentro del archivo exportado. Como la omisión es visible, puede aumentar el límite y exportar de nuevo si lo necesita.
-  </div>
+  <h3>Configuración</h3>
+  <p>La configuración relacionada con esta pantalla está en la pantalla de configuración que se abre con «Configuración» arriba (<a href="application-config.html">Pantalla de configuración</a>).</p>
+  <table>
+    <tr>
+      <th>Elemento</th>
+      <th>Descripción</th>
+    </tr>
+    <tr>
+      <td>Nombre de tablero de tareas por defecto</td>
+      <td>El tablero que está elegido de entrada al añadir una tarea nueva. Lo mismo vale para las tareas creadas con «Convertir en tarea». No afecta a la columna que se abre al principio.</td>
+    </tr>
+    <tr>
+      <td>Estructura de tableros</td>
+      <td>Cambia el orden de la lista «Tablero» de la barra lateral.</td>
+    </tr>
+    <tr>
+      <td>Condiciones de búsqueda</td>
+      <td>Si guarda condiciones con nombre en «Condiciones de búsqueda de tareas», puede recuperarlas con el botón redondo (Condiciones de búsqueda guardadas) que aparece abajo a la derecha de la barra lateral. Al elegir un nombre, esas condiciones se ponen en la barra lateral. Si no ha guardado ninguna, el botón no aparece.</td>
+    </tr>
+    <tr>
+      <td>Mostrar pie de página de compartición</td>
+      <td>Muestra «Compartir» y «Gestión de compartición» debajo de la barra lateral.</td>
+    </tr>
+  </table>
 
-  <h3>Cómo lo ve el destinatario</h3>
-  <p>El archivo exportado es de solo lectura. No se pueden añadir ni editar tareas, marcarlas como completadas ni moverlas entre tableros. Al hacer doble clic en una tarea se abren sus detalles, desde donde también se pueden seguir los registros relacionados. Si conservó la barra lateral de condiciones de búsqueda, puede filtrar por etiqueta, estado de finalización, tablero y periodo, pero no están disponibles la búsqueda por texto ni el cambio de orden (el orden queda fijado tal como estaba al exportar).</p>
-
-  <h2>Documentos Relacionados</h2>
+  <h2>Conviene saber</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Referencia de sintaxis del bloc de notas</a></li>
-    <li><a href="rykv.html">Vista de Registro de Vida</a></li>
+    <li>Con la pulsación larga de «+» o la tecla <kbd>Enter</kbd> se abre el Bloc de notas, y con <kbd>Ctrl</kbd>+<kbd>V</kbd>, «Guardar portapapeles» (<a href="records.html#shortcuts">Cómo añadir registros</a>).</li>
+    <li>Con la escritura del Bloc de notas también puede crear tareas indicando el tablero (<a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a>).</li>
+  </ul>
+
+  <h2>Si algo no funciona</h2>
+  <h3>No veo las tareas terminadas</h3>
+  <p>Si «Estado de verificación» de la barra lateral está en «Sin verificar», las tareas marcadas no aparecen. Póngalo en «Verificado» o «Todo».</p>
+  <h3>Al arrastrar, el tablero no cambia</h3>
+  <p>Si la suelta en la columna «Todo», no ocurre nada. Abra la columna del tablero de destino y suéltela ahí. En el smartphone no se puede arrastrar: mantenga pulsada la tarea y vuelva a elegir el tablero con «Editar».</p>
+  <h3>La columna abierta al pulsar un tablero se queda vacía</h3>
+  <p>Si «Recarga en caliente» de la configuración está desactivada, no se carga nada al abrir columnas ni al cambiar las condiciones. Pulse esa columna y después pulse «Buscar» abajo en la barra lateral.</p>
+  <h3>No aparecen las tareas hechas en otras aplicaciones o dispositivos</h3>
+  <p>Mantenga pulsado «Buscar» abajo en la barra lateral. La lista se vuelve a mostrar después de releer los lugares donde se guardan los registros.</p>
+
+  <h2>Páginas relacionadas</h2>
+  <ul>
+    <li><a href="records.html">Cómo añadir registros</a></li>
+    <li><a href="dashboard.html">Panel</a> — ver las tareas del día junto con la agregación y el mapa</li>
+    <li><a href="rykv.html">Pantalla Vista del registro de vida</a></li>
+    <li><a href="application-config.html">Pantalla de configuración</a></li>
+    <li><a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a></li>
   </ul>

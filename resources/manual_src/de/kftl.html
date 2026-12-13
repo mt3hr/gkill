@@ -1,138 +1,149 @@
-<!-- title: Notizblock - Hilfe -->
+<!-- title: Bildschirm Notizblock - Hilfe -->
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Notizblock</span></nav>
-  <h1>Notizblock</h1>
-  <p>Bildschirm, in dem Sie Ihr Lebensprotokoll mit der Notizblock-Syntax aufzeichnen. Als Text können Sie mehrere Eintragstypen auf einmal eingeben.</p>
+  <h1>Bildschirm Notizblock</h1>
+  <p>Hier schreiben Sie auf, was Ihnen gerade einfällt, und halten es sofort fest. Schreiben Sie etwas und drücken Sie „Speichern“ – schon ist eine Notiz gespeichert.</p>
+  <p>Mit einer festen Schreibweise (der Notizblock-Syntax) können Sie im selben Feld auf einmal auch Tags, Stimmung, Ausgaben, Aufgaben, Zeiteinträge und mehr anlegen. Normalerweise öffnen Sie den Notizblock auf einem anderen Bildschirm über „＋“ unten rechts und „Notizblock“ als Fenster (auch langes Drücken auf „＋“ oder die Taste <kbd>Enter</kbd> öffnet ihn; siehe <a href="records.html#shortcuts">Einträge anlegen</a>). Wenn Sie z. B. in der Lebenslog-Ansicht oben auf den Titel drücken und im Menü „Notizblock“ wählen, öffnen Sie nur diesen Bildschirm.</p>
 
-  <h2>Symbolleistenschaltflächen</h2>
+  <h2>So geht's</h2>
+
+  <h3>Eine Notiz festhalten</h3>
+  <ol>
+    <li>Wählen Sie über „＋“ den Eintrag „Notizblock“.</li>
+    <li>Schreiben Sie in das Eingabefeld. Auch wenn Sie über mehrere Zeilen schreiben, wird daraus eine einzige Notiz.</li>
+    <li>Drücken Sie „Speichern“. Es erscheint „Gespeichert“, und die Registerkarte, in der Sie geschrieben haben, wird geschlossen.</li>
+  </ol>
+  <p>Statt „Speichern“ zu drücken, können Sie auch eine Zeile schreiben, die nur aus „!“ besteht, und einen Zeilenumbruch eingeben – dann wird ebenfalls gespeichert.</p>
+
+  <h3>Gleich auch Tags oder die Stimmung anhängen</h3>
+  <p>Steht am Zeilenanfang ein bestimmtes Zeichen, wird diese Zeile nicht als Notiz gelesen, sondern als Tag oder als Eintrag einer anderen Art.</p>
+  <pre>Beim Bäcker am Bahnhof vorbeigeschaut
+#Spaziergang
+,
+/mood
+8</pre>
+  <ol>
+    <li>Schreiben Sie in die erste Zeile die Notiz und in die nächste Zeile „#“ und den Namen des Tags („#Spaziergang“).</li>
+    <li>Eine Zeile, die nur „,“ enthält, trennt zum nächsten Eintrag.</li>
+    <li>Schreiben Sie eine Zeile, die nur „/mood“ enthält, und in die nächste Zeile die Stimmung als Zahl. Ein Stern entspricht 2, ein halber Stern 1 (<code>8</code> sind 4 Sterne).</li>
+    <li>Drücken Sie „Speichern“. Es entstehen zwei Einträge: eine Notiz mit dem Tag „Spaziergang“ und ein Stimmungseintrag.</li>
+  </ol>
+  <p>Wie Sie Ausgaben, Aufgaben, Zeiteinträge, numerische Datensätze und Lesezeichen schreiben und welche Datumsformen Sie verwenden können, steht in der <a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a>. Ausgegebenes Geld schreiben Sie als negativen Betrag (<code>-150</code>).</p>
+
+  <h3 id="line-label">Prüfen, wie jede Zeile gelesen wird</h3>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/kftl-line-label.png" alt="Text im Notizblock. In der Spalte links vom Eingabefeld steht für jede Zeile Notiz, Tag, Ausgabe, Geschäftsname, Titel, Stimmung oder Stimmungswert">
+    <figcaption>Die linke Spalte enthält die Zeilenbeschriftungen. Zeilen mit derselben Hintergrundfarbe bilden einen Eintrag.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>In der Spalte links vom Eingabefeld (den Zeilenbeschriftungen) sehen Sie, wie die jeweilige Zeile gelesen wird. So können Sie es vor dem Speichern prüfen.</p>
+  <ul class="terms">
+    <li>Für jede Zeile erscheint, wie sie gelesen wird, etwa „Notiz“, „Tag“, „Stimmung“ oder „Stimmungswert“. Eine Trennzeile „,“ wird als „------“ angezeigt.</li>
+    <li>Wenn Sie eine Zeichenzeile schreiben, erscheint auch bei den noch leeren Zeilen darunter schon, was als Nächstes kommt (z. B. „Titel“ oder „Boardname“).</li>
+    <li>Die Hintergrundfarbe der Zeilenbeschriftung (grau und weiß) wechselt mit jedem Eintrag. Aufeinanderfolgende Zeilen in derselben Farbe bilden einen Eintrag.</li>
+    <li>Bei Zeilen, die nicht gelesen werden können, wird die Zeilenbeschriftung rot (im dunklen Farbschema dunkelrot oder rosa). Das ändert sich kurz nachdem Sie aufhören zu tippen. Bei manchen Zeilen steht auch, was nicht stimmt, etwa „Ungültiges Datum/Uhrzeit“ oder „Ungültiger Betrag“.</li>
+    <li>„**********“ zeigt an, dass der vorige Eintrag an dieser Stelle endet. Eine Notiz an dieser Stelle kann nicht gespeichert werden. Wenn Sie mit einer Notiz weitermachen möchten, fügen Sie vorher eine Zeile „,“ ein.</li>
+  </ul>
+  </div>
+  </div>
+
+  <h3>Einen Entwurf liegen lassen und etwas anderes schreiben</h3>
+  <ol>
+    <li>Drücken Sie rechts neben den Registerkarten auf „＋“ (Registerkarte hinzufügen). Eine leere Registerkarte kommt hinzu.</li>
+    <li>Schreiben Sie in die neue Registerkarte und drücken Sie „Speichern“. Nur die gespeicherte Registerkarte wird geschlossen, die anderen bleiben erhalten.</li>
+    <li>Wenn Sie auf die ursprüngliche Registerkarte drücken, können Sie am Entwurf weiterschreiben.</li>
+  </ol>
+  <p>Der Name einer Registerkarte ist die erste Zeile des Textes (bei einer aus einer Vorlage geöffneten Registerkarte der Name der Vorlage). Mit „×“ auf der Registerkarte schließen Sie sie. Wenn sie noch Inhalt hat, werden Sie gefragt: „Diese Registerkarte enthält noch Text. Soll sie geschlossen werden?“</p>
+
+  <h3 id="template">Eine Vorlage verwenden</h3>
+  <ol>
+    <li>Drücken Sie „Vorlage“. Ihre Vorlagen erscheinen als Schaltflächen (drücken Sie auf eine Ordner-Schaltfläche, erscheint deren Inhalt).</li>
+    <li>Drücken Sie auf die gewünschte Vorlage. Eine neue Registerkarte öffnet sich mit dem Inhalt der Vorlage. Die Registerkarte, in der Sie gerade schreiben, bleibt erhalten.</li>
+    <li>Ergänzen Sie, was fehlt, und drücken Sie „Speichern“.</li>
+  </ol>
+  <p>Vorlagen legen Sie in den Einstellungen unter „Vorlagenstruktur“ an (siehe <a href="kftl-template-struct.html">Vorlagenstruktur</a>). Anfangs gibt es keine. Eine Vorlage, die mit einer Zeile aus nur „!“ und einem Zeilenumbruch endet, wird gespeichert, sobald Sie sie auswählen.</p>
+
+  <h3>Schreiben und dabei Einträge ansehen (mehrere Fenster öffnen)</h3>
+  <p>Jedes Mal, wenn Sie auf einem anderen Bildschirm über „＋“ den „Notizblock“ wählen, kommt ein weiteres Notizblock-Fenster hinzu. Es lassen sich bis zu 8 Fenster öffnen; sind 8 offen, kommt das neueste Fenster nach vorn.</p>
+  <ul>
+    <li>Am Balken oben im Fenster können Sie es verschieben. An der unteren rechten Ecke ändern Sie die Größe.</li>
+    <li>Wenn Sie „Transparent“ ankreuzen, wird das Fenster halb durchsichtig und der Bildschirm dahinter scheint durch.</li>
+    <li>Mit „×“ oder der Taste <kbd>Esc</kbd> schließen Sie das Fenster. Entwürfe gehen dabei nicht verloren.</li>
+  </ul>
+  <p>Die Registerkarten sind in allen Fenstern dieselben. Eine Registerkarte, die Sie in einem Fenster anlegen, erscheint auch in den anderen Fenstern. Selbst wenn Sie dieselbe Registerkarte in zwei Fenstern öffnen und in beiden „Speichern“ drücken, wird der Eintrag nur einmal angelegt.</p>
+
+  <h2>Aufbau des Bildschirms</h2>
   <table>
     <tr>
-      <th>Schaltfläche</th>
-      <th>Beschreibung</th>
+      <th>Name</th>
+      <th>Wirkung / Verwendung</th>
     </tr>
     <tr>
-      <td><span class="icon">&#9881;</span> Einstellungen</td>
-      <td>Öffnet den Einstellungsbildschirm der Anwendung.</td>
-    </tr>
-    <tr><td>&#10068; Hilfe</td><td>Zeigt die Hilfe für den aktuellen Bildschirm an.</td></tr>
-  </table>
-
-  <h2>Bildschirmelemente</h2>
-  <table>
-    <tr>
-      <th>Element</th>
-      <th>Beschreibung</th>
+      <td>Titel oben (Notizblock)</td>
+      <td>Öffnet ein Menü, um zu anderen Bildschirmen zu wechseln (wenn nur dieser Bildschirm geöffnet ist).</td>
     </tr>
     <tr>
-      <td>Texteingabebereich</td>
-      <td>Der Haupttextbereich, in dem Sie Daten mit der Notizblock-Syntax eingeben. Sie können Einträge über mehrere Zeilen frei schreiben.</td>
+      <td>? (Hilfe anzeigen)</td>
+      <td>Öffnet diese Seite.</td>
     </tr>
     <tr>
-      <td>Vorlagenschaltfläche</td>
-      <td>Fügt eine häufig verwendete Notizblock-Vorlage in den Textbereich ein. Sie wählen aus den in den Einstellungen festgelegten Vorlagen.</td>
-    </tr>
-    <tr>
-      <td>Speicherschaltfläche</td>
-      <td>Sendet den eingegebenen Inhalt an den Server und erstellt die Einträge.</td>
+      <td>Einstellungen</td>
+      <td>Öffnet die Einstellungen. Im Fenster gibt es diese Schaltfläche nicht; stattdessen stehen dort „Transparent“ und „×“.</td>
     </tr>
     <tr>
       <td>Registerkarten</td>
-      <td>Damit können Sie mehrere Entwürfe gleichzeitig offen halten. Jede Registerkarte enthält einen eigenen Text.</td>
+      <td>Eine Registerkarte je Entwurf. Durch Drücken wechseln Sie dorthin. Mit „×“ schließen Sie sie.</td>
     </tr>
     <tr>
-      <td>Schaltfläche zum Hinzufügen einer Registerkarte</td>
-      <td>Fügt eine neue leere Registerkarte hinzu.</td>
+      <td>＋ (Registerkarte hinzufügen)</td>
+      <td>Fügt eine leere Registerkarte hinzu.</td>
     </tr>
     <tr>
-      <td>Schaltfläche zum Schließen einer Registerkarte</td>
-      <td>Schließt diese Registerkarte. Enthält sie noch Text, wird vorher nachgefragt.</td>
+      <td>Vorlage</td>
+      <td>Wählt eine Vorlage aus und öffnet sie in einer neuen Registerkarte.</td>
+    </tr>
+    <tr>
+      <td>Speichern</td>
+      <td>Macht aus dem Inhalt der geöffneten Registerkarte Einträge und schließt die Registerkarte.</td>
+    </tr>
+    <tr>
+      <td>Zeilenbeschriftungen (Spalte links vom Eingabefeld)</td>
+      <td>Zeigen, wie jede Zeile gelesen wird (siehe oben „Prüfen, wie jede Zeile gelesen wird“).</td>
+    </tr>
+    <tr>
+      <td>Eingabefeld</td>
+      <td>Hier schreiben Sie, was Sie festhalten möchten.</td>
     </tr>
   </table>
 
-  <h2>Umgang mit Registerkarten</h2>
-  <p>Sie können mehrere Entwürfe nebeneinander offen halten. Fällt Ihnen beim Schreiben eines Eintrags etwas anderes ein, fügen Sie eine Registerkarte hinzu, schreiben Sie es dort und kehren Sie später zur ursprünglichen zurück.</p>
-  <table>
-    <tr>
-      <th>Aktion</th>
-      <th>Ergebnis</th>
-    </tr>
-    <tr>
-      <td>Schaltfläche zum Hinzufügen drücken</td>
-      <td>Eine leere Registerkarte kommt hinzu.</td>
-    </tr>
-    <tr>
-      <td>Auf den Namen einer Registerkarte klicken</td>
-      <td>Der Editor wechselt zu deren Inhalt.</td>
-    </tr>
-    <tr>
-      <td>Schaltfläche zum Schließen drücken</td>
-      <td>Diese Registerkarte wird geschlossen. Enthält sie noch Text, wird vorher nachgefragt.</td>
-    </tr>
-    <tr>
-      <td>Speichern-Schaltfläche drücken</td>
-      <td>Nur der Inhalt dieser Registerkarte wird gespeichert, danach wird sie geschlossen. Die übrigen bleiben erhalten.</td>
-    </tr>
-    <tr>
-      <td>Eine Vorlage auswählen</td>
-      <td>Eine neue Registerkarte öffnet sich mit der Vorlage darin. Der begonnene Text geht nicht verloren.</td>
-    </tr>
-  </table>
-  <p>Eine Registerkarte wird nach der Vorlage benannt, wenn sie aus einer Vorlage geöffnet wurde, sonst nach der ersten Zeile ihres Textes. Noch leere Registerkarten haben keinen Namen.</p>
-
-  <h3>Mehrere Notizblöcke öffnen</h3>
-  <p>Wenn Sie im „+"-Menü eines anderen Bildschirms „Notizblock" wählen, öffnet sich jedes Mal ein weiteres Notizblock-Fenster. So können Sie sie nebeneinander legen und einen Datensatz schreiben, während Sie einen anderen ansehen.</p>
-  <p><strong>Die Tab-Liste ist für alle Fenster gemeinsam.</strong> Ein in einem Fenster angelegtes Tab erscheint auch in der Tab-Liste des anderen. Beim Schließen eines Fensters geht der Entwurf nicht verloren.</p>
-  <p>Welches Tab ein Fenster gerade zeigt, gilt dagegen nur für dieses Fenster. Sie können dasselbe Tab in zwei Fenstern öffnen; auch dann wird der Datensatz beim Speichern aus beiden nur einmal angelegt.</p>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Begonnener Text bleibt auch nach dem Schließen des Bildschirms erhalten. Beim nächsten Öffnen sind die zuvor geöffneten Registerkarten wieder da.
-  </div>
-
-  <h2>Überblick über die Notizblock-Syntax</h2>
-  <p>Die Notizblock-Syntax ist ein zeilenweise strukturiertes Textformat. Mit einer einzigen Texteingabe können Sie folgende Einträge gesammelt anlegen:</p>
+  <h2>Gut zu wissen</h2>
   <ul>
-    <li><strong>Notiz:</strong> Aufzeichnung von Textnotizen</li>
-    <li><strong>Zeiterfassung:</strong> Starten und Beenden von Zeitmessungen</li>
-    <li><strong>Aufgaben:</strong> Hinzufügen und Aktualisieren von Aufgaben</li>
-    <li><strong>Lesezeichen:</strong> Speichern von URLs</li>
-    <li><strong>Numerische Datensätze:</strong> Aufzeichnung numerischer Daten</li>
-    <li><strong>Ausgaben:</strong> Aufzeichnung von Geldbeträgen</li>
-    <li><strong>Stimmung:</strong> Aufzeichnung eines Stimmungswerts (0–10)</li>
-    <li><strong>Tagging:</strong> Hinzufügen von Tags zu Einträgen</li>
+    <li>Eine Zeile aus nur „!“ mit anschließendem Zeilenumbruch wirkt wie „Speichern“. Alles, was unterhalb der „!“-Zeile steht, wird nicht gespeichert und verschwindet mit der Registerkarte.</li>
+    <li>Entwürfe bleiben erhalten, auch wenn Sie den Bildschirm oder das Fenster schließen, und kommen beim nächsten Öffnen samt Registerkarten zurück. Erhalten bleiben sie nur <strong>im selben Browser</strong>; auf andere Geräte oder Browser werden sie nicht übernommen.</li>
+    <li>Wenn Sie die Seite schließen wollen, während noch Registerkarten mit Entwürfen offen sind, fragt der Browser, ob er sie schließen soll.</li>
+    <li>Tags, die Sie im Notizblock vergeben, erscheinen auch beim Hinzufügen von Einträgen unter „Tag aus Verlauf hinzufügen“ (siehe <a href="records.html">Einträge anlegen</a>).</li>
   </ul>
 
-  <h2>Bedienschritte</h2>
-  <ol>
-    <li>Geben Sie den Inhalt des Eintrags mit der Notizblock-Syntax in den Texteingabebereich ein.</li>
-    <li>Fügen Sie bei Bedarf über die Vorlagenschaltfläche einen Textbaustein ein. Die Vorlage wird in einer neuen Registerkarte geöffnet, der begonnene Text geht also nicht verloren.</li>
-    <li>Klicken Sie auf die Speichern-Schaltfläche, um den Eintrag zu erstellen.</li>
-    <li>Enthält der Text ein bisher nie verwendetes Tag, erscheint die Rückfrage „Dies ist ein neues Tag. Möchten Sie es hinzufügen?" Wenn das Tag stimmt, fahren Sie fort.</li>
-    <li>Nach erfolgreichem Speichern wird diese Registerkarte geschlossen. Die übrigen behalten ihren Text. Bleibt keine übrig, wird eine leere Registerkarte bereitgestellt.</li>
-    <li>Schlägt das Speichern fehl, wird nichts aus dieser Registerkarte gespeichert (es bleiben keine halb geschriebenen Einträge zurück). Die Registerkarte bleibt geöffnet: Beheben Sie die Ursache und speichern Sie erneut. Nur eine Typzeile gefolgt von <code>!</code> zu schreiben ist ebenfalls ein Fehler (kein Inhalt) und speichert nichts; die betroffene Zeile wird rosa angezeigt.</li>
-  </ol>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Die Rückfrage bei neuen Tags verhindert, dass sich durch Tippfehler sehr ähnliche Tags ansammeln. Weicht der angezeigte Tag-Name von Ihrer Absicht ab, gehen Sie zurück und korrigieren Sie ihn.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Tags, die Sie im Notizblock vergeben, erscheinen auch als Vorschläge unter „Tag aus Verlauf hinzufügen“, sowohl im Tag-Feld der Hinzufügen- und Bearbeiten-Bildschirme als auch im Kontextmenü eines Eintrags. Sie bleiben als ein Satz je Eintrag erhalten, und der Satz des zuletzt gespeicherten Eintrags steht vorn.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Mit Vorlagen können Sie effizienter eingeben. Es ist praktisch, häufig verwendete Eintragsmuster als Vorlage zu hinterlegen.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Auch ohne die Notizblock-Syntax zu kennen, können Sie mit Vorlagen sofort mit dem Aufzeichnen beginnen.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Auf anderen Bildschirmen öffnet jede Auswahl von „Notizblock" im Menü + ein weiteres Notizblock-Fenster. Jedes Fenster kann eine andere Registerkarte zeigen; zeigen zwei Fenster dieselbe Registerkarte, erscheint das Getippte sofort in beiden.
-  </div>
-
-  <h2>Verwandte Dokumente</h2>
+  <h2>Wenn etwas nicht klappt</h2>
+  <h3>„Ungültige Zeile gefunden“ erscheint und es wird nicht gespeichert</h3>
+  <p>Die Meldung zeigt, in welcher Zeile (der Teil wie „line 3“) was nicht stimmt. Korrigieren Sie die Zeilen mit roter Zeilenbeschriftung und drücken Sie dann erneut „Speichern“. Solange auch nur eine Zeile fehlerhaft ist, wird nichts gespeichert (es wird nie nur ein Teil gespeichert). Was Sie geschrieben haben, bleibt in der Registerkarte. Wenn Sie mit „!“ speichern wollten, verschwindet nur die „!“-Zeile.</p>
   <ul>
-    <li><a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a></li>
-    <li><a href="kftl-template-struct.html">Vorlagenstruktur</a></li>
-    <li><a href="mkfl.html">Zeiteintrag-Notizblock</a></li>
+    <li>„Das Zeichen muss allein in seiner Zeile stehen, der Wert in der nächsten“ – Sie haben Zeichen und Wert in dieselbe Zeile geschrieben, etwa „/mood 8“. Schreiben Sie den Wert in die nächste Zeile.</li>
+    <li>„Schreiben Sie den Wert in die nächste Zeile“ – Die Zeile nach dem Zeichen ist leer.</li>
+    <li>„Bitte löschen Sie die Eingabe in der deaktivierten Zeile“ – Sie haben an einer Stelle, an der der vorige Eintrag bereits endet (Zeilenbeschriftung „**********“), eine Notiz geschrieben. Fügen Sie dazwischen eine Zeile „,“ ein.</li>
+    <li>„Datum/Uhrzeit konnte nicht interpretiert werden“ – Das Datum hat eine falsche Form. Die möglichen Formen finden Sie in der <a href="kftl-syntax.html#related-time">Notizblock-Syntaxreferenz</a>. Die Meldung erscheint auch, wenn Sie „,“ schreiben, ohne die Felder einer Aufgabe ausgefüllt zu haben.</li>
+  </ul>
+
+  <h3>„Dies ist ein neues Tag. Möchten Sie es hinzufügen?“ oder „Dies ist ein neues Board. Soll es hinzugefügt werden?“ erscheint</h3>
+  <p>Diese Frage erscheint, wenn Sie den Namen eines Tags oder Boards schreiben, den Sie noch nie verwendet haben. Sie soll verhindern, dass durch Tippfehler sehr ähnliche Tags oder Boards entstehen. Stimmt der Name, drücken Sie „Speichern“; stimmt er nicht, drücken Sie „Abbrechen“ und korrigieren ihn.</p>
+
+  <h3>Ausgegebenes Geld wurde zur „Einnahme“</h3>
+  <p>Ausgegebenes Geld schreiben Sie als negativen Betrag (<code>-150</code>). Ein positiver Betrag wird zur Einnahme, und in der Zeilenbeschriftung steht „Einnahme“. Einen bereits gespeicherten Eintrag können Sie über „Bearbeiten“ im Rechtsklick-Menü (bzw. bei langem Drücken) korrigieren (siehe <a href="records.html#menu">Einträge anlegen</a>).</p>
+
+  <h2>Verwandte Seiten</h2>
+  <ul>
+    <li><a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a> – Schreibweise je Zeichen und die möglichen Datumsformen</li>
+    <li><a href="kftl-template-struct.html">Vorlagenstruktur</a> – Vorlagen anlegen und ändern</li>
+    <li><a href="mkfl.html">Bildschirm Zeiteintrag-Notizblock</a> – Bildschirm mit dem Notizblock und der Liste laufender Zeiteinträge nebeneinander</li>
+    <li><a href="records.html">Einträge anlegen</a> – Einträge über „＋“ anlegen und angelegte Einträge bearbeiten</li>
   </ul>

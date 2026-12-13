@@ -1,260 +1,248 @@
 <!-- title: Vue d'agrégation - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Vue d'agrégation</span></nav>
   <h1>Vue d'agrégation</h1>
-  <p>Écran qui agrège et visualise les données du journal de vie selon des conditions. Vous pouvez définir quatre types : des Éléments, des Listes, des Graphiques de tendance et des Graphiques de corrélation pour comparer plusieurs indicateurs.</p>
-  <div class="tip">
-    <strong>Astuce :</strong> La vue d'agrégation est une fonctionnalité à bascule intégrée à la Vue du journal de vie. Cliquez sur l'icône d'agrégation dans la barre d'outils de la Vue du journal de vie pour l'afficher.
-  </div>
+  <p>Cette fonction compte les enregistrements, calcule des totaux ou des moyennes, et permet d'en voir les tendances. Vous pouvez obtenir par exemple « le total des dépenses du mois », « les dépenses par magasin », « l'évolution de l'humeur semaine par semaine » ou « le lien entre la durée du sommeil et l'humeur du lendemain ».</p>
+  <p>La Vue d'agrégation a <strong>un endroit pour consulter</strong> et <strong>un endroit pour créer</strong>.</p>
+  <ul>
+    <li><strong>Consulter</strong> — s'ouvre avec « Basculer la vue d'agrégation » en haut de la Vue du journal de vie. Elle agrège les enregistrements de la colonne sélectionnée. Les mêmes agrégations apparaissent aussi dans le Tableau de bord. Ici, on consulte seulement : le contenu ne peut pas être modifié.</li>
+    <li><strong>Créer et modifier</strong> — appuyez sur « Vue d'agrégation » dans l'écran des paramètres pour ouvrir l'écran d'édition. Cette page s'ouvre aussi depuis le « ? » de cet écran.</li>
+  </ul>
 
-  <h2>Gestion des définitions</h2>
-  <table>
-    <tr>
-      <th>Élément</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Onglets</td>
-      <td>Chaque définition d'agrégation est affichée sous forme d'onglet. Cliquez sur un onglet pour basculer entre les définitions.</td>
-    </tr>
-    <tr>
-      <td>Nom de la définition</td>
-      <td>Champ de texte permettant de modifier le nom de la définition d'agrégation.</td>
-    </tr>
-    <tr>
-      <td>Bouton ＋ (à côté des onglets)</td>
-      <td>Ajoute une nouvelle définition d'agrégation.</td>
-    </tr>
-    <tr>
-      <td>Bouton supprimer</td>
-      <td>Supprime la définition d'agrégation actuellement affichée.</td>
-    </tr>
-    <tr>
-      <td>Boutons ajouter / supprimer une colonne (écran d'édition)</td>
-      <td>Ajoutent ou retirent les « colonnes » qui empilent les éléments. Le bouton à l'extrémité droite du tableau ajoute une colonne, et le bouton au-dessus d'une colonne la supprime avec ses éléments. La dernière colonne ne peut pas être supprimée.</td>
-    </tr>
-  </table>
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux consulter une agrégation</h3>
+  <ol>
+    <li>Dans la Vue du journal de vie, sélectionnez la colonne qui affiche les enregistrements à agréger. Pour limiter la période, fixez les dates avec « Période » dans la barre latérale.</li>
+    <li>Appuyez sur « Basculer la vue d'agrégation » en haut. L'agrégation s'ouvre à droite de la colonne.</li>
+    <li>S'il y a beaucoup d'enregistrements, « Récupération des données » puis « Agrégation en cours » s'affichent avant le résultat.</li>
+  </ol>
+  <p>En haut s'affiche la période agrégée (les dates de « Période » de la colonne ; si elles ne sont pas fixées, la première et la dernière date des enregistrements agrégés ; s'il n'y a aucun enregistrement, « Période entière »). Si vous sélectionnez une autre colonne, l'agrégation est recalculée avec les enregistrements de cette colonne. S'il y a au moins deux jeux d'agrégations (définitions), passez de l'un à l'autre avec les onglets du haut.</p>
+
+  <h3 id="create">Je veux créer une agrégation (exemple : total des dépenses)</h3>
+  <figure>
+    <img src="images/dnote-config-button.png" alt="Les boutons en bas de l'écran des paramètres : Structure des tags, Structure du dépôt, Structure des profils, Structure des types d'enregistrement, Structure des tableaux, Structure des modèles, Vue d'agrégation, Informations associées, Conditions de recherche, Compétences">
+    <figcaption>Les boutons en bas de l'écran des paramètres. « Vue d'agrégation » ouvre l'écran d'édition.</figcaption>
+  </figure>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/dnote-add-item.png" alt="L'écran d'ajout d'un élément d'agrégation. Le titre contient « Total des dépenses », la cible d'agrégation « Total des dépenses », la condition « Type de données » et la valeur de condition « Dépense »">
+    <figcaption>Création de « Total des dépenses ». Les numéros correspondent aux étapes.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Appuyez sur « Vue d'agrégation » dans l'écran des paramètres pour ouvrir l'écran d'édition.</li>
+    <li>Appuyez sur « + » en bas à droite et choisissez « Ajouter un élément d'agrégation ».</li>
+    <li>Dans « Titre » <span class="mark">1</span>, saisissez « Total des dépenses », et dans « Cible d'agrégation » <span class="mark">2</span>, choisissez « Total des dépenses ».</li>
+    <li>Appuyez sur « Ajouter une condition » <span class="mark">3</span>. Laissez « Condition » sur « Type de données », choisissez « Dépense » dans « Valeur de condition » <span class="mark">4</span>, puis appuyez sur « Enregistrer » <span class="mark">5</span>.</li>
+    <li>Appuyez sur « Appliquer » dans l'écran d'édition, puis <strong>revenez à l'écran des paramètres et appuyez de nouveau sur « Appliquer ».</strong> C'est seulement à ce moment que tout est enregistré.</li>
+  </ol>
+  </div>
+  </div>
+  <p>La période agrégée ne se choisit pas ici. Elle dépend des conditions de la colonne consultée (« Période », etc.).</p>
+
+  <h3>Je veux agréger par groupe (exemple : dépenses par magasin)</h3>
+  <ol>
+    <li>Depuis le « + » en bas à droite de l'écran d'édition, choisissez « Ajouter une liste d'agrégation ».</li>
+    <li>Choisissez « Total des dépenses » dans « Cible d'agrégation » et « Nom du magasin » dans « Clé d'agrégation ».</li>
+    <li>Avec « Ajouter une condition », réglez « Type de données » sur « Dépense », puis appuyez sur « Enregistrer ».</li>
+    <li>Appuyez sur « Appliquer » dans l'écran d'édition, puis sur « Appliquer » de l'écran des paramètres.</li>
+  </ol>
+  <p>Le total de chaque magasin s'affiche sur une ligne. Avec « Mois associé » comme « Clé d'agrégation », le découpage se fait par mois ; avec « Jour de la semaine associé », par jour de la semaine.</p>
+
+  <h3>Je veux voir une évolution sous forme de graphique (exemple : humeur par semaine)</h3>
+  <ol>
+    <li>Depuis le « + » en bas à droite de l'écran d'édition, choisissez « Ajouter un graphique de tendance ».</li>
+    <li>Choisissez « Valeur d'humeur moyenne » dans « Cible d'agrégation », « Hebdomadaire » dans « Granularité », et « Ligne » ou « Barres » dans « Type de graphique ».</li>
+    <li>Ajoutez des conditions si besoin, appuyez sur « Enregistrer », puis sur « Appliquer » deux fois (écran d'édition et écran des paramètres).</li>
+  </ol>
+  <p>Appuyez sur un point ou une barre du graphique pour afficher la valeur de cette période.</p>
+
+  <h3>Je veux voir le lien entre deux choses (graphique de corrélation)</h3>
+  <p>Depuis le « + » en bas à droite de l'écran d'édition, choisissez « Ajouter un graphique de corrélation ». Il agrège 2 à 10 « métriques » par jour, semaine ou mois identiques, et affiche leurs liens dans un tableau et un nuage de points. Pour chaque métrique, définissez le « Nom de la métrique », la « Cible d'agrégation » et les conditions (ajoutez-en avec « Ajouter une métrique »).</p>
+  <ul>
+    <li>Appuyez sur une case du tableau pour afficher le « Coefficient de corrélation », le nombre de périodes comparées (« n= »), « p= », l'« Intervalle de confiance à 95 % » et le nuage de points. Pour la « Méthode de corrélation », choisissez « Pearson » ou « Spearman ».</li>
+    <li>Avec un « Décalage temporel » positif, la métrique de la ligne est prise sur la période antérieure et celle de la colonne sur la période postérieure. Les périodes sans enregistrement pour l'une ou l'autre sont exclues du calcul.</li>
+    <li>Avec « Considérer les périodes sans enregistrement comme 0 », les périodes sans enregistrement pour cette métrique entrent dans le calcul avec la valeur 0. C'est utile pour comparer les « jours avec » et les « jours sans » pour des choses qui n'arrivent pas tous les jours, comme les achats ou les entrées de temps. Cette option n'est disponible que pour les cibles d'agrégation de type nombre et total. Les périodes antérieures au début de vos enregistrements valent aussi 0 : limitez donc la période.</li>
+    <li>Dans « Où compter les pointages à cheval sur plusieurs périodes », choisissez pour les entrées de temps qui chevauchent deux jours entre « Répartir entre les périodes », « Tout dans la période de début » et « Tout dans la période de fin ». Pour comparer le sommeil à une métrique du « matin du réveil », choisissez « Tout dans la période de fin ».</li>
+  </ul>
+
+  <h3>Je veux voir les enregistrements utilisés pour l'agrégation</h3>
+  <p>Dans l'endroit pour consulter, double-cliquez sur un élément d'agrégation ou une ligne de liste d'agrégation : la liste des enregistrements à l'origine de cette valeur s'ouvre.</p>
+
+  <h3>Je veux garder dans un fichier les enregistrements utilisés pour l'agrégation</h3>
+  <p>Appuyez sur « Télécharger » en haut à droite de l'endroit pour consulter : les enregistrements utilisés pour l'agrégation sont enregistrés tels quels dans un fichier (<code>gkill_export_data_….json</code>). Ce n'est pas le résultat de l'agrégation qui est enregistré.</p>
+
+  <h3>Je veux modifier, supprimer ou réordonner une agrégation créée</h3>
+  <p>Cela se fait dans l'écran d'édition, ouvert avec « Vue d'agrégation » de l'écran des paramètres.</p>
+  <ul>
+    <li>Modifier ou supprimer : faites un clic droit sur un élément d'agrégation, une liste d'agrégation ou un graphique, et choisissez « Modifier » ou « Supprimer ». Un double-clic sur un élément d'agrégation ouvre aussi la modification.</li>
+    <li>Réordonner : sur ordinateur, déplacez par glisser-déposer (pour les listes d'agrégation et les graphiques, saisissez l'en-tête).</li>
+  </ul>
+  <p>Ensuite, appuyez sur « Appliquer » dans l'écran d'édition, puis sur « Appliquer » de l'écran des paramètres.</p>
+
+  <h3>Je veux répartir les agrégations en jeux</h3>
+  <p>Vous pouvez répartir les agrégations en jeux (définitions), par exemple « Budget » et « Santé ». Ajoutez un jeu avec le « + » (« Ajouter une définition ») à côté des onglets en haut de l'écran d'édition, et saisissez son nom dans « Nom de la définition ». Pour supprimer le jeu actuel, appuyez sur la corbeille (« Supprimer la définition ») à côté du nom (elle n'apparaît que s'il y a au moins deux jeux).</p>
 
   <h2>Éléments de l'écran</h2>
+  <h3>Écran d'édition</h3>
+  <figure>
+    <img src="images/dnote-editor.png" alt="L'écran d'édition de la Vue d'agrégation. En haut, les onglets des définitions et le nom de la définition ; en dessous, les colonnes d'éléments d'agrégation et les listes d'agrégation ; en bas à droite, + et Appliquer">
+    <figcaption>L'écran d'édition (fenêtre élargie vers la droite). Les numéros correspondent au tableau ci-dessous.</figcaption>
+  </figure>
   <table>
     <tr>
-      <th>Élément</th>
-      <th>Description</th>
+      <th>N°</th>
+      <th>Nom</th>
+      <th>Effet et utilisation</th>
     </tr>
     <tr>
-      <td>Plage de dates</td>
-      <td>Affiche la période utilisée pour l'agrégation.</td>
+      <td><span class="mark">1</span></td>
+      <td>Transparent, ?, × (barre du haut)</td>
+      <td>« Transparent » rend la fenêtre semi-transparente pour voir l'écran des paramètres derrière. « ? » ouvre cette page et « × » ferme la fenêtre.</td>
     </tr>
     <tr>
-      <td>Bouton de téléchargement</td>
-      <td>Télécharge les résultats d'agrégation au format JSON.</td>
+      <td><span class="mark">2</span></td>
+      <td>Onglets, + (Ajouter une définition)</td>
+      <td>Passent d'un jeu d'agrégations à l'autre. « + » ajoute un jeu.</td>
     </tr>
     <tr>
-      <td>Bouton ＋ (flottant)</td>
-      <td>Affiche un menu pour ajouter un Élément, une Liste, un graphique de tendance ou un graphique de corrélation.</td>
+      <td><span class="mark">3</span></td>
+      <td>Nom de la définition, corbeille (Supprimer la définition)</td>
+      <td>Modifie le nom du jeu actuel. La corbeille supprime le jeu.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">4</span></td>
+      <td>Ajouter une colonne, Supprimer la colonne</td>
+      <td>Les éléments d'agrégation sont rangés en colonnes verticales. Le bouton tout à droite (« Ajouter une colonne ») ajoute une colonne, et le bouton au-dessus d'une colonne (« Supprimer la colonne ») la supprime avec ses éléments d'agrégation. La dernière colonne ne peut pas être supprimée.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>+ (en bas à droite)</td>
+      <td>Permet de choisir « Ajouter un élément d'agrégation », « Ajouter une liste d'agrégation », « Ajouter un graphique de tendance » ou « Ajouter un graphique de corrélation ».</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Appliquer, Annuler</td>
+      <td>« Appliquer » transmet les modifications à l'écran des paramètres et ferme (l'enregistrement a lieu quand vous appuyez sur « Appliquer » de l'écran des paramètres). « Annuler » ferme sans transmettre les modifications.</td>
     </tr>
   </table>
+  <p>L'écran d'édition ne charge pas les enregistrements, donc aucune valeur ne s'y affiche. Vérifiez le résultat dans la Vue du journal de vie.</p>
 
-  <h2>Éléments (valeur agrégée unique)</h2>
-  <p>Affiche les valeurs agrégées des données correspondant aux conditions au format : « Titre : Préfixe [Résultat agrégé] Suffixe ».</p>
+  <h3>Champs des éléments d'agrégation, listes d'agrégation et graphiques de tendance</h3>
   <table>
     <tr>
-      <th>Paramètre</th>
-      <th>Type</th>
-      <th>Description</th>
+      <th>Champ</th>
+      <th>Utilisation</th>
     </tr>
     <tr>
       <td>Titre</td>
-      <td>Saisie de texte</td>
-      <td>Définit le nom d'affichage de l'élément.</td>
+      <td>Le nom affiché.</td>
     </tr>
     <tr>
-      <td>Préfixe</td>
-      <td>Saisie de texte</td>
-      <td>Texte affiché avant la valeur agrégée.</td>
-    </tr>
-    <tr>
-      <td>Suffixe</td>
-      <td>Saisie de texte</td>
-      <td>Texte affiché après la valeur agrégée.</td>
+      <td>Préfixe, Suffixe</td>
+      <td>Texte ajouté avant et après la valeur (par exemple « JPY » après). Un élément d'agrégation s'affiche sous la forme « Titre : préfixe [valeur] suffixe ». Absent des graphiques de tendance.</td>
     </tr>
     <tr>
       <td>Cible d'agrégation</td>
-      <td>Liste déroulante</td>
-      <td>Sélectionne la méthode d'agrégation (comptage, somme, moyenne, max, min, etc.).</td>
+      <td>Ce qu'on calcule (voir « Cible d'agrégation » ci-dessous).</td>
     </tr>
     <tr>
-      <td>Groupe de conditions</td>
-      <td>Éditeur de conditions</td>
-      <td>Filtre les cibles d'agrégation à l'aide de conditions AND/OR.</td>
-    </tr>
-  </table>
-
-  <h2>Listes (agrégation groupée)</h2>
-  <p>Affiche les résultats d'agrégation groupés par clé sous forme de liste.</p>
-  <table>
-    <tr>
-      <th>Paramètre</th>
-      <th>Type</th>
-      <th>Description</th>
+      <td>Clé d'agrégation (listes d'agrégation seulement)</td>
+      <td>Le critère de regroupement. Choisissez parmi « Titre », « Tag », « Valeur d'humeur », « Nom du magasin », « Type de données », « Mois associé », « Jour de la semaine associé », « Semaine associée » et « Date associée ». Avec « Titre », le corps des mémos, les titres des enregistrements numériques, des entrées de temps et des tâches, les articles des dépenses, les titres des signets et les messages des commits Git servent d'intitulés.</td>
     </tr>
     <tr>
-      <td>Titre / Préfixe / Suffixe</td>
-      <td>Saisie de texte</td>
-      <td>Mêmes paramètres que pour les Éléments.</td>
+      <td>Trier par (listes d'agrégation seulement)</td>
+      <td>« Valeur agrégée » trie selon la taille de la valeur agrégée ; « Clé d'agrégation », selon l'intitulé. Les dépenses sont comparées par montant (l'argent dépensé est négatif, mais les plus grosses dépenses viennent tout de même en premier). Dans les intitulés, les nombres sont comparés par leur valeur ; les dates, semaines et mois sont triés par date, et les jours de la semaine du lundi au dimanche.</td>
     </tr>
     <tr>
-      <td>Cible d'agrégation</td>
-      <td>Liste déroulante</td>
-      <td>Sélectionne la méthode d'agrégation.</td>
+      <td>Ordre (listes d'agrégation seulement)</td>
+      <td>« Décroissant » place le plus grand en premier (pour les intitulés, la date la plus récente ou le côté du dimanche) ; « Croissant », le plus petit. Les listes créées avant l'existence de ce réglage gardent leur ordre précédent : « Valeur agrégée », « Décroissant ».</td>
     </tr>
     <tr>
-      <td>Clé de groupement</td>
-      <td>Liste déroulante</td>
-      <td>Choisissez le critère de regroupement (titre, type de données, tag, magasin, humeur, mois, semaine, jour de la semaine, date, etc.). Avec « Titre », le corps des notes, les titres des enregistrements numériques, des entrées de temps et des tâches, les postes de dépense, les titres des signets et les messages de commit Git servent ensemble d'intitulé de groupe.</td>
+      <td>Granularité, Type de graphique (graphiques de tendance seulement)</td>
+      <td>Choisissez le découpage, « Quotidien », « Hebdomadaire » ou « Mensuel », et « Ligne » ou « Barres ».</td>
     </tr>
     <tr>
-      <td>Trier par</td>
-      <td>Liste déroulante</td>
-      <td>« Valeur agrégée » trie selon la taille de la valeur agrégée ; « Clé d'agrégation », selon l'intitulé du groupe. Les dépenses sont comparées par montant (l'argent dépensé est négatif, mais les plus grosses dépenses viennent tout de même en premier). Dans les intitulés, les nombres sont comparés par leur valeur ; les dates, semaines et mois sont triés par date, et les jours de la semaine du lundi au dimanche.</td>
+      <td>Condition de jointure, Ajouter une condition, Ajouter un groupe</td>
+      <td>Déterminent quels enregistrements entrent dans l'agrégation (voir « Conditions » ci-dessous).</td>
     </tr>
     <tr>
-      <td>Ordre</td>
-      <td>Liste déroulante</td>
-      <td>« Décroissant » place le plus grand en premier (pour les intitulés, la date la plus récente ou le côté du dimanche) ; « Croissant », le plus petit. Les listes créées avant l'existence de ces réglages gardent leur ordre précédent : « Valeur agrégée », « Décroissant ».</td>
-    </tr>
-    <tr>
-      <td>Groupe de conditions</td>
-      <td>Éditeur de conditions</td>
-      <td>Filtre les cibles d'agrégation à l'aide de conditions AND/OR.</td>
+      <td>Réinitialiser, Enregistrer</td>
+      <td>« Réinitialiser » remet la saisie à zéro, « Enregistrer » revient à l'écran d'édition.</td>
     </tr>
   </table>
 
-  <h2>Graphique de tendance (agrégation temporelle)</h2>
-  <p>Agrège les données correspondant aux conditions par périodes fixes et affiche l'évolution sous forme de graphique en ligne ou en barres. Survolez un point du graphique pour afficher la valeur agrégée de chaque période.</p>
+  <h3>Cible d'agrégation</h3>
   <table>
     <tr>
-      <th>Paramètre</th>
-      <th>Type</th>
-      <th>Description</th>
+      <th>Enregistrement</th>
+      <th>Choix possibles</th>
     </tr>
     <tr>
-      <td>Titre</td>
-      <td>Saisie de texte</td>
-      <td>Définit le nom affiché du graphique de tendance.</td>
+      <td>Tout enregistrement</td>
+      <td>Nombre</td>
     </tr>
     <tr>
-      <td>Cible d'agrégation</td>
-      <td>Liste déroulante</td>
-      <td>Sélectionne la méthode d'agrégation (nombre, somme, moyenne, maximum, minimum, etc.).</td>
+      <td>Entrée de temps</td>
+      <td>Temps de travail total, Temps de travail moyen, Heure de début moyenne, Heure de fin moyenne</td>
     </tr>
     <tr>
-      <td>Granularité</td>
-      <td>Liste déroulante</td>
-      <td>Sélectionne l'unité de période : « Quotidien », « Hebdomadaire » ou « Mensuel ».</td>
+      <td>Dépense</td>
+      <td>Total des dépenses, Dépense moyenne</td>
     </tr>
     <tr>
-      <td>Type de graphique</td>
-      <td>Liste déroulante</td>
-      <td>Sélectionne « Ligne » ou « Barres ».</td>
+      <td>Humeur</td>
+      <td>Total des valeurs d'humeur, Valeur d'humeur moyenne</td>
     </tr>
     <tr>
-      <td>Groupe de conditions</td>
-      <td>Éditeur de conditions</td>
-      <td>Filtre la cible d'agrégation avec des conditions AND/OR.</td>
+      <td>Enregistrement numérique</td>
+      <td>Total des enregistrements numériques, Moyenne des enregistrements numériques, Max des enregistrements numériques, Min des enregistrements numériques</td>
+    </tr>
+    <tr>
+      <td>Commit Git</td>
+      <td>Total des lignes de code, Lignes de code moyennes, Total des lignes de code ajoutées, Moyenne des lignes de code ajoutées, Total des lignes de code supprimées, Moyenne des lignes de code supprimées</td>
     </tr>
   </table>
 
-  <h2>Graphique de corrélation</h2>
-  <p>Agrège de 2 à 10 métriques par même jour, semaine ou mois et affiche leurs relations sous forme de carte thermique et de nuage de points. Chaque métrique possède un nom, une cible d'agrégation et des conditions.</p>
-  <p>Sélectionnez une cellule pour afficher le coefficient, le nombre de périodes appariées, la valeur p, l'intervalle de confiance à 95 % et le nuage de points. Pearson et Spearman sont disponibles.</p>
-  <p>Avec un décalage positif, la métrique de ligne d'une période antérieure est comparée à la métrique de colonne d'une période ultérieure. Les périodes où une observation manque sont exclues.</p>
-  <p>En cochant « Considérer les périodes sans enregistrement comme 0 » sur une métrique, les périodes sans enregistrement de cette métrique sont incluses comme observations à 0. Utile pour comparer les jours où quelque chose s'est produit avec ceux où rien ne s'est produit, pour des événements qui n'arrivent pas tous les jours comme les achats ou les entrées de temps. Disponible uniquement pour les métriques de comptage et de somme ; les périodes antérieures au début des enregistrements deviennent aussi 0, restreignez donc la plage de dates.</p>
-  <p>« Où compter les pointages à cheval sur plusieurs périodes » permet de choisir, par métrique, si une entrée de temps à cheval sur plusieurs jours est répartie entre les périodes ou comptée entièrement dans la période de début ou de fin. Pour une entrée de temps comme le sommeil, à comparer aux métriques du matin où il s'est terminé, choisissez « Tout dans la période de fin ».</p>
-
-  <h2>Édition du groupe de conditions</h2>
+  <h3>Conditions</h3>
   <table>
     <tr>
-      <th>Élément</th>
-      <th>Description</th>
+      <th>Champ</th>
+      <th>Utilisation</th>
     </tr>
     <tr>
-      <td>Logique de combinaison</td>
-      <td>Sélectionnez AND / OR / NOT pour définir comment les conditions sont combinées.</td>
+      <td>Condition de jointure</td>
+      <td>La façon de combiner les conditions. Choisissez parmi « Remplit toutes », « Remplit l'une » et « Ne remplit pas la condition ».</td>
     </tr>
     <tr>
       <td>Ajouter une condition</td>
-      <td>Ajoute une nouvelle condition au groupe.</td>
+      <td>Ajoute une condition. Choisissez son type dans « Condition » et saisissez sa valeur dans « Valeur de condition ». Retirez une condition inutile avec « Supprimer ».</td>
     </tr>
     <tr>
-      <td>Ajouter un groupe</td>
-      <td>Ajoute un groupe de conditions imbriqué.</td>
-    </tr>
-    <tr>
-      <td>Supprimer le groupe</td>
-      <td>Supprime ce groupe de conditions.</td>
-    </tr>
-    <tr>
-      <td>Chaque condition</td>
-      <td>Définit le type et la valeur de la condition (filtrer par type de données, étiquette, titre, montant, magasin, valeur d'humeur, nombre de lignes de code, etc.).</td>
+      <td>Ajouter un groupe, Supprimer le groupe</td>
+      <td>Imbriquent des ensembles de conditions. À utiliser pour une combinaison comme « (A et B) ou C ».</td>
     </tr>
   </table>
-  <p>Vous pouvez en outre choisir des conditions qui filtrent en comparant avec l'enregistrement actuellement sélectionné. Il y en a cinq : « Le titre est égal à la cible », « Toutes les étiquettes sont égales à la cible », « Certaines étiquettes sont égales à la cible », « Le type de données est égal à la cible » et « L'ID est égal à la cible ». Pour plus de détails, voir « Conditions qui comparent avec l'enregistrement sélectionné » dans <a href="ryuu.html">Informations associées</a>.</p>
+  <p>Dans « Condition », vous pouvez notamment choisir « Type de données » (le type : mémo, dépense, entrée de temps, etc.), « Le nom du tag est égal », le titre ou le contenu d'un mémo, texte, entrée de temps, tâche, dépense ou enregistrement numérique qui « contient » ou « est égal à » une valeur, « Montant », « Valeur d'humeur » ou le nombre de lignes de code supérieur ou inférieur ou égal à une valeur, et « Lié à la semaine spécifiée ».</p>
+  <p>Il existe aussi des conditions qui comparent avec l'enregistrement actuellement sélectionné (5, dont « Le titre est égal à la cible »). Elles servent surtout dans les <a href="ryuu.html">Informations associées</a>.</p>
 
-  <h2>Opérations</h2>
-  <table>
-    <tr>
-      <th>Opération</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Double-clic</td>
-      <td>En consultation, un double-clic sur un élément ou une ligne de liste ouvre les enregistrements utilisés pour l'agrégation. Sur l'écran d'édition, il ouvre l'éditeur de l'élément (la liste des enregistrements ne s'ouvre pas).</td>
-    </tr>
-    <tr>
-      <td>Clic droit</td>
-      <td>Affiche le menu contextuel (Modifier / Supprimer).</td>
-    </tr>
-    <tr>
-      <td>Glisser-déposer</td>
-      <td>Modifie l'ordre d'affichage des éléments, des listes et des graphiques de tendance.</td>
-    </tr>
-  </table>
-
-  <h2>Boutons d'action inférieurs</h2>
-  <table>
-    <tr>
-      <th>Bouton</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Appliquer</td>
-      <td>Enregistre toutes les modifications des définitions.</td>
-    </tr>
-    <tr>
-      <td>Annuler</td>
-      <td>Annule les modifications et ferme la boîte de dialogue.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Les Éléments sont utiles pour des valeurs agrégées uniques (ex : total des dépenses du mois), les Listes pour des agrégations par groupe (ex : dépenses par magasin) et les graphiques de tendance pour suivre l'évolution (ex : humeur par semaine, dépenses par mois).
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Combiner les conditions permet de créer des requêtes d'agrégation complexes.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Utilisez le glisser-déposer pour réordonner librement l'affichage des éléments et des listes.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Les résultats d'agrégation peuvent être téléchargés en JSON pour une analyse avec des outils externes.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Bon à savoir</h2>
   <ul>
-    <li><a href="application-config.html">Paramètres</a></li>
-    <li><a href="rykv.html">Vue du journal de vie</a></li>
-    <li><a href="getting-started.html">Premiers pas</a></li>
+    <li><strong>Valeurs d'humeur :</strong> dans les éléments et les listes d'agrégation, les valeurs s'affichent en étoiles. Dans les graphiques de tendance et de corrélation, la condition « Valeur d'humeur » et la clé d'agrégation « Valeur d'humeur », elles s'expriment en nombre : une étoile vaut 2 et une demi-étoile vaut 1 (5 étoiles valent 10).</li>
+    <li><strong>Valeurs de dépense :</strong> « Total des dépenses » additionne les montants tels quels. L'argent dépensé étant noté en négatif, le total des dépenses s'affiche en négatif. L'argent reçu (positif) est additionné aussi : pour ne voir que les dépenses, ajoutez une condition « Montant &lt;= valeur » avec <code>0</code>.</li>
+    <li>Les définitions d'agrégation sont communes à l'agrégation de la Vue du journal de vie et à celle du Tableau de bord.</li>
+  </ul>
+
+  <h2>En cas de problème</h2>
+  <h3>L'agrégation créée n'apparaît pas dans la Vue du journal de vie</h3>
+  <p>Vérifiez qu'après « Appliquer » de l'écran d'édition, vous avez aussi appuyé sur « Appliquer » dans l'écran des paramètres. Si vous fermez l'écran des paramètres sans « Appliquer », les modifications ne sont pas enregistrées.</p>
+  <h3>La valeur n'est pas celle attendue ou vaut 0</h3>
+  <p>L'agrégation porte sur les enregistrements de la colonne sélectionnée dans la Vue du journal de vie. Vérifiez les conditions de la barre latérale de cette colonne (« Période », « Tag », « Dépôt », etc.) et le « Type de données » des conditions de l'agrégation. Double-cliquez sur une ligne pour voir les enregistrements utilisés pour l'agrégation.</p>
+
+  <h2>Pages associées</h2>
+  <ul>
+    <li><a href="rykv.html">Écran Vue du journal de vie</a> — où consulter les agrégations</li>
+    <li><a href="dashboard.html">Écran Tableau de bord</a></li>
+    <li><a href="ryuu.html">Informations associées</a> — une fonction qui utilise la même façon de créer des conditions</li>
+    <li><a href="application-config.html">Écran des paramètres</a></li>
   </ul>

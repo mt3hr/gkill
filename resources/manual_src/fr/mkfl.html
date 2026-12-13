@@ -1,66 +1,95 @@
-<!-- title: Bloc-notes d'entrées de temps - Aide -->
-  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Bloc-notes d'entrées de temps</span></nav>
-  <h1>Bloc-notes d'entrées de temps</h1>
-  <p>Écran hybride qui affiche en même temps la saisie de notes et les entrées de temps en cours. Il permet de gérer efficacement la prise de notes et la mesure du temps sur un seul écran.</p>
+<!-- title: Écran Bloc-notes d'entrées de temps - Aide -->
+  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Écran Bloc-notes d'entrées de temps</span></nav>
+  <h1>Écran Bloc-notes d'entrées de temps</h1>
+  <p>Cet écran place le Bloc-notes en haut et, en bas, la liste des entrées de temps en cours (celles qui n'ont qu'une heure de début et ne sont pas encore terminées). Vous pouvez écrire des mémos tout en vérifiant ou en terminant les entrées de temps en cours. Il convient bien à cet usage : ajouter une entrée de temps en commençant une activité, laisser des mémos en cours de route, puis terminer l'entrée de temps à la fin.</p>
+  <p>Pour l'ouvrir, appuyez sur le titre en haut de la Vue du journal de vie (ou d'un autre écran) et choisissez « Bloc-notes d'entrées de temps ». Choisir « Bloc-notes d'entrées de temps » depuis le « + » en bas à droite des autres écrans l'ouvre en fenêtre.</p>
 
-  <h2>Boutons de la barre d'outils</h2>
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux démarrer une entrée de temps</h3>
+  <ol>
+    <li>Dans le Bloc-notes du haut, écrivez une ligne contenant seulement « /start ».</li>
+    <li>Sur la ligne suivante, écrivez le nom de ce que vous faites (par exemple : Lecture).</li>
+    <li>Appuyez sur « Enregistrer ». L'entrée de temps démarrée apparaît dans la liste du bas.</li>
+  </ol>
+  <p>Vous pouvez aussi la démarrer en choisissant « Suivi du temps » depuis le « + » (<a href="records.html#timeis">Ajouter des enregistrements</a>).</p>
+
+  <h3>Je veux terminer une entrée de temps en cours</h3>
+  <ol>
+    <li>Dans la liste du bas, appuyez sur « Fin » de l'entrée de temps à terminer.</li>
+    <li>L'écran « Terminer l’entrée de temps » s'ouvre. Vérifiez la date/heure de fin et corrigez-la si besoin.</li>
+    <li>Appuyez sur « Fin » en bas. L'entrée de temps se termine et disparaît de la liste.</li>
+  </ol>
+  <p>L'utilisation de l'écran « Terminer l’entrée de temps » est décrite dans l'<a href="playing.html">écran En cours</a>.</p>
+
+  <h3>Je veux laisser un mémo et terminer aussi l'entrée de temps</h3>
+  <pre>/end
+Lecture
+,
+Lu jusqu'au chapitre 3</pre>
+  <ol>
+    <li>Dans le Bloc-notes du haut, écrivez une ligne contenant seulement « /end », puis sur la ligne suivante le nom de l'entrée de temps à terminer.</li>
+    <li>Séparez avec une ligne contenant seulement « , », puis écrivez le mémo en dessous.</li>
+    <li>Appuyez sur « Enregistrer ». L'entrée de temps se termine et un mémo est créé. La liste du bas est aussi mise à jour.</li>
+  </ol>
+  <p>« /end » termine, parmi les entrées de temps dont le nom est exactement identique, celle démarrée le plus récemment. Il existe d'autres façons d'écrire le démarrage et la fin d'une entrée de temps (<a href="kftl-syntax.html">Référence de la syntaxe du Bloc-notes</a>).</p>
+
+  <h3>Je veux utiliser un modèle</h3>
+  <p>Appuyez sur « Modèle » dans le Bloc-notes du haut et choisissez-en un. Le modèle s'ouvre dans un nouvel onglet (<a href="kftl.html#template">Écran Bloc-notes</a>).</p>
+
+  <h2>Éléments de l'écran</h2>
   <table>
     <tr>
-      <th>Bouton</th>
-      <th>Description</th>
+      <th>Nom</th>
+      <th>Effet et utilisation</th>
     </tr>
     <tr>
-      <td><span class="icon">&#9881;</span> Paramètres</td>
-      <td>Ouvre l'écran des paramètres de l'application.</td>
+      <td>Titre en haut (Bloc-notes d'entrées de temps)</td>
+      <td>Affiche un menu pour aller vers d'autres écrans (quand cet écran est ouvert seul).</td>
     </tr>
     <tr>
-      <td>&#10068; Aide</td>
-      <td>Affiche l'aide de l'écran actuel.</td>
+      <td>? (Afficher l'aide)</td>
+      <td>Ouvre cette page.</td>
+    </tr>
+    <tr>
+      <td>Paramètres</td>
+      <td>Ouvre l'écran des paramètres. Absent quand l'écran est ouvert en fenêtre ; « Transparent » et « × » s'affichent à la place.</td>
+    </tr>
+    <tr>
+      <td>Moitié haute (Bloc-notes)</td>
+      <td>Identique à l'écran Bloc-notes. L'utilisation des onglets, de « Modèle », d'« Enregistrer » et des étiquettes de ligne est décrite dans l'<a href="kftl.html">écran Bloc-notes</a>.</td>
+    </tr>
+    <tr>
+      <td>Moitié basse (entrées de temps en cours)</td>
+      <td>Les entrées de temps en cours s'y affichent. Terminez-les avec « Fin ». Un clic droit (appui long sur smartphone) ouvre le menu des actions (<a href="records.html#menu">Ajouter des enregistrements</a>).</td>
+    </tr>
+    <tr>
+      <td>Nombre et rechargement</td>
+      <td>Sous la liste s'affiche le nombre d'entrées de temps en cours. La flèche circulaire à droite recharge la liste.</td>
+    </tr>
+    <tr>
+      <td>+</td>
+      <td>Ouvre le menu pour ajouter des enregistrements (<a href="records.html#add">Ajouter des enregistrements</a>). N'apparaît pas quand l'écran est ouvert en fenêtre.</td>
     </tr>
   </table>
 
-  <h2>Disposition de l'écran</h2>
-  <table>
-    <tr>
-      <th>Zone</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Moitié supérieure : zone de saisie du bloc-notes</td>
-      <td>Il s'agit de la même zone de saisie de texte que l'écran du bloc-notes. Vous pouvez saisir des données avec la syntaxe du bloc-notes, insérer des modèles et enregistrer. Comme sur cet écran, les onglets permettent de conserver plusieurs brouillons à la fois.</td>
-    </tr>
-    <tr>
-      <td>Moitié inférieure : liste des entrées de temps en cours</td>
-      <td>Affiche la liste des sessions de suivi du temps actuellement actives. Vous pouvez aussi arrêter chaque session depuis cette liste.</td>
-    </tr>
-  </table>
-
-  <h2>Caractéristiques principales</h2>
+  <h2>Bon à savoir</h2>
   <ul>
-    <li><strong>Mise à jour automatique :</strong> Lorsque vous enregistrez depuis la saisie du bloc-notes, la liste des entrées de temps de la moitié inférieure est actualisée automatiquement. Les entrées de temps que vous venez de démarrer apparaissent immédiatement dans la liste.</li>
-    <li><strong>Opération simultanée :</strong> Tout en rédigeant une note, vous pouvez consulter et arrêter les entrées de temps en cours.</li>
-    <li><strong>Intégration au bloc-notes :</strong> Si vous écrivez le démarrage ou l'arrêt d'une entrée de temps avec la syntaxe du bloc-notes, la liste du bas est mise à jour en temps réel.</li>
+    <li>La liste du bas est mise à jour quand vous enregistrez depuis le Bloc-notes du haut, et quand vous terminez ou modifiez une entrée de temps depuis la liste. Les entrées de temps démarrées sur un autre écran ou un autre appareil apparaissent quand vous appuyez sur la flèche circulaire sous la liste.</li>
+    <li>Les onglets en cours du Bloc-notes du haut sont les mêmes que ceux de l'écran Bloc-notes et des fenêtres de Bloc-notes. Un onglet commencé ici peut être poursuivi dans l'écran Bloc-notes.</li>
+    <li>Les entrées de temps affichées dans la liste du bas peuvent être filtrées avec les critères de recherche de « En cours » dans les paramètres (<a href="playing.html">écran En cours</a>).</li>
   </ul>
 
-  <h2>Procédure d'utilisation</h2>
-  <ol>
-    <li>Saisissez l'enregistrement avec la syntaxe du bloc-notes dans la zone de texte de la moitié supérieure.</li>
-    <li>Envoyez l'enregistrement avec le bouton d'enregistrement.</li>
-    <li>Si vous avez écrit le démarrage d'une entrée de temps, la nouvelle session apparaît dans la liste de la moitié inférieure.</li>
-    <li>Depuis la liste de la moitié inférieure, vous pouvez arrêter les sessions en cours.</li>
-  </ol>
+  <h2>En cas de problème</h2>
+  <h3>L'entrée de temps démarrée n'apparaît pas en bas</h3>
+  <p>Elle n'a peut-être pas été enregistrée. Corrigez les lignes dont l'étiquette est rouge dans le Bloc-notes, puis appuyez de nouveau sur « Enregistrer ». Une entrée de temps écrite jusqu'à sa date/heure de fin est déjà terminée et n'apparaît donc pas. Si vous avez défini les critères de recherche de « En cours » dans les paramètres, les entrées de temps qui n'y correspondent pas n'apparaissent pas non plus.</p>
+  <h3>« L'entrée de temps cible à terminer n'a pas été trouvée » s'affiche</h3>
+  <p>Vérifiez que le nom écrit sur la ligne qui suit « /end » est exactement identique à celui de l'entrée de temps en cours. Une entrée de temps qui ne correspond pas aux critères de recherche de « En cours » des paramètres ne peut pas non plus être terminée avec « /end ». Dans ce cas, terminez-la avec « Fin » dans la liste du bas.</p>
 
-  <div class="tip">
-    <strong>Astuce :</strong> Pour les enregistrements du quotidien, cet écran est le plus efficace. Vous pouvez rédiger des notes tout en gérant votre temps de travail.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> La saisie du bloc-notes de la moitié supérieure offre les mêmes fonctions que l'écran du bloc-notes. Les modèles sont également disponibles.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Pages associées</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Référence de syntaxe du bloc-notes</a></li>
-    <li><a href="playing.html">En cours</a></li>
-    <li><a href="kftl.html">Bloc-notes</a></li>
+    <li><a href="kftl.html">Écran Bloc-notes</a> — utilisation des onglets, des modèles et des étiquettes de ligne</li>
+    <li><a href="kftl-syntax.html">Référence de la syntaxe du Bloc-notes</a> — écrire le démarrage et la fin d'une entrée de temps</li>
+    <li><a href="playing.html">Écran En cours</a> — un écran qui affiche seulement les entrées de temps en cours</li>
+    <li><a href="records.html#timeis">Ajouter des enregistrements (Suivi du temps)</a></li>
   </ul>

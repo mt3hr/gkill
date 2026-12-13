@@ -1,71 +1,147 @@
-<!-- title: Record View - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Record View</span></nav>
-  <h1>Record View</h1>
-  <p>This screen shows the details of an individual record. You can check the detailed information of each record type.</p>
-
-  <h2>Toolbar</h2>
-  <table>
-    <tr><th>Button</th><th>Description</th></tr>
-    <tr><td><span class="icon">&#9881;</span> Settings</td><td>Opens the application settings screen.</td></tr>
-    <tr><td>&#10068; Help</td><td>Shows help for the current screen.</td></tr>
-  </table>
-
-  <h2>Record Types Shown</h2>
-  <table>
-    <tr><th>Record type</th><th>Description</th></tr>
-    <tr><td>Memo</td><td>Shows the content of a text memo.</td></tr>
-    <tr><td>Bookmark</td><td>Shows the saved URL and title.</td></tr>
-    <tr><td>Task</td><td>Shows the task's status, due date and board.</td></tr>
-    <tr><td>Mood</td><td>Shows a mood value from 0 to 10.</td></tr>
-    <tr><td>Expense</td><td>Shows the amount and what the money was spent on.</td></tr>
-    <tr><td>Time Entry</td><td>Shows the start and end times and the elapsed time.</td></tr>
-    <tr><td>File</td><td>Shows a preview of the uploaded file. Text files (.txt) display their content directly on the screen. Markdown files (.md / .markdown) are shown as rich text with headings, tables, code blocks, images and so on, and diagrams written in Mermaid notation are also drawn as graphics. If a link in the content is a relative path pointing to a file in the same storage, double-clicking it opens that record's dialog.</td></tr>
-    <tr><td>Numeric</td><td>Shows the title and the numeric data.</td></tr>
-    <tr><td>Repost</td><td>Shows a record that reposts another record at a different date and time.</td></tr>
-    <tr><td>Repost Task</td><td>An existing record made usable as a task. The original record's content is shown as-is, with a due date and a completion checkbox.</td></tr>
-    <tr><td>Plugin record</td><td>Shows a record imported by a plugin from a service other than gkill. See <a href="plugin.html">Plugins</a> for details.</td></tr>
-    <tr><td>GPS Log</td><td>Shows GPS location log data.</td></tr>
-    <tr><td>Git Commit Log</td><td>Shows commit information from a Git repository.</td></tr>
-    <tr><td>Notification</td><td>A record that sends a reminder notification at a specified date and time.</td></tr>
-  </table>
-
-  <h2>Information Shown for Every Record</h2>
-  <p>The following information is shown for every record type.</p>
+<!-- title: Record Screen - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Record Screen</span></nav>
+  <h1>Record Screen</h1>
+  <p>This screen shows a single record. You can see its attached tags, texts and notifications along with it, and change it right there.</p>
+  <p>This screen is not opened from a menu. It opens when you press one of the following notifications.</p>
   <ul>
-    <li><strong>Tags:</strong> The list of tags attached to the record.</li>
-    <li><strong>Related time:</strong> Date and time information related to the record.</li>
-    <li><strong>Storage name:</strong> The name of the storage where the data is saved.</li>
+    <li><strong>A notification (reminder) alert</strong> — Appears at the date and time of a notification attached to a record. Press it to open the record the notification is attached to.</li>
+    <li><strong>The alert shown when you save with the bookmarklet</strong> — Appears when you keep the page you are viewing in your browser with the bookmarklet. Press it to open the bookmark you saved.</li>
   </ul>
 
-  <h2>Context Menu</h2>
-  <p>Right-click (or long-press) a record to open the context menu, where you can do the following. The items shown vary slightly depending on the record type.</p>
+  <h2>What do you want to do?</h2>
+
+  <h3>Check the record from an alert</h3>
+  <p>Press the alert, and its record appears on this screen. From the top, it shows the attached tags, the time entries that were running when the record was made, the date/time and repository, the body, the texts and the notifications. If it is a task, you can check it off here to finish it.</p>
+
+  <h3>Add a tag, text or notification to the record</h3>
+  <ol>
+    <li>Right-click (long-press on a smartphone) around the record's date/time or body.</li>
+    <li>Choose “Add Tag”, “Add Text”, “Add Notification” or another item from the menu.</li>
+    <li>Fill in the contents and save; it appears on this screen right away.</li>
+  </ol>
+  <p>The other items in the menu (Repost, Make Task, Copy content and so on) are in <a href="records.html#menu">operations on records</a>.</p>
+
+  <h3>Correct or remove an attached tag, text or notification</h3>
+  <p>The record's menu only has “Add” items. To correct or remove something, right-click (long-press) the attached tag, text or notification itself. Items such as “Edit Tag”, “Delete Tag” and “Edit Notification” appear. For example, to change the date and time of the next reminder, right-click the notification and choose “Edit Notification”. The list of items is in <a href="records.html#attached">operations on attached items</a>.</p>
+
+  <h3>Correct or delete the record itself</h3>
+  <p>Right-click (long-press) the record and choose “Edit” or “Delete”. “History” shows how this record has been changed so far. For records brought in from Git commits or plugins, “Edit”, “History” and “Delete” do not appear.</p>
+
+  <h3>End a running time entry</h3>
+  <p>If what is shown is a time entry with no end date/time, “In Progress” and “End” appear. Press “End” to open the “End Time Entry” screen, check the end date/time, and press “End” (<a href="records.html#timeis">how to start and end time entries</a>).</p>
+
+  <h3>Move to another screen</h3>
+  <p>Press the title “Records” at the top to open a menu for switching screens (Life Log View, Tasks, Notepad, In Progress, Time Entry Notepad, Dashboard, Port, Saihate).</p>
+
+  <h2>What's on the screen</h2>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>What it does / what it shows</th>
+    </tr>
+    <tr>
+      <td>Records (title)</td>
+      <td>Opens a menu for moving to other screens.</td>
+    </tr>
+    <tr>
+      <td>? (Show Help)</td>
+      <td>Opens this page.</td>
+    </tr>
+    <tr>
+      <td>Settings</td>
+      <td>Opens the settings screen (<a href="application-config.html">Settings screen</a>).</td>
+    </tr>
+    <tr>
+      <td>Tags</td>
+      <td>The tags attached to the record. Right-click (long-press) to correct or remove them.</td>
+    </tr>
+    <tr>
+      <td>Running time entries</td>
+      <td>The titles of time entries that were running when the record was made (shown only when there are any).</td>
+    </tr>
+    <tr>
+      <td>Date/time and repository</td>
+      <td>On the left, the record's date and time; on the right, the name of the place where the record is kept. Right-click (long-press) here to open the record's menu.</td>
+    </tr>
+    <tr>
+      <td>Body</td>
+      <td>The contents of the record. How each kind looks is shown in the table below.</td>
+    </tr>
+    <tr>
+      <td>Texts and notifications</td>
+      <td>Under the body, the notes and notifications attached to the record are listed. Right-click (long-press) to correct or remove them.</td>
+    </tr>
+  </table>
+
+  <h3>How each kind of record looks</h3>
+  <table>
+    <tr>
+      <th>Kind of record</th>
+      <th>What is shown</th>
+    </tr>
+    <tr>
+      <td>Memo</td>
+      <td>The text of the memo.</td>
+    </tr>
+    <tr>
+      <td>Bookmark</td>
+      <td>The title and URL of the saved page.</td>
+    </tr>
+    <tr>
+      <td>Task</td>
+      <td>The checkbox, title and board name, and, if set, the “Start Date/Time”, “End Date/Time” and “Due Date/Time”.</td>
+    </tr>
+    <tr>
+      <td>Mood</td>
+      <td>Stars (up to five, including half stars).</td>
+    </tr>
+    <tr>
+      <td>Expense</td>
+      <td>The title, shop name and amount. Money spent gets “↓” and money received gets “↑”.</td>
+    </tr>
+    <tr>
+      <td>Time entry</td>
+      <td>The title, the time it took, and the “Start Date/Time” and “End Date/Time”. While it is running, “In Progress” and “End” appear.</td>
+    </tr>
+    <tr>
+      <td>Numeric record</td>
+      <td>The title and the number.</td>
+    </tr>
+    <tr>
+      <td>File</td>
+      <td>Images and videos can be viewed right there. Text files (.txt) are shown as they are. Markdown files (.md / .markdown) are shown formatted, with headings, tables, code, images and so on, and diagrams (written in Mermaid) are drawn as diagrams. When a link in the body points to a file in the same repository, you can open that record by double-clicking it.</td>
+    </tr>
+    <tr>
+      <td>Repost</td>
+      <td>The contents of the original record that was put into the list again.</td>
+    </tr>
+    <tr>
+      <td>Repost Task</td>
+      <td>A record made usable as a task with “Make Task”. The contents of the original record are shown with a checkbox and dates and times.</td>
+    </tr>
+    <tr>
+      <td>Git commit</td>
+      <td>The number of lines added (+) and removed (−), and the commit message.</td>
+    </tr>
+    <tr>
+      <td>Plugin record</td>
+      <td>A record from a service outside gkill, brought in by a plugin (<a href="plugin.html">Plugins</a>).</td>
+    </tr>
+  </table>
+
+  <h2>If something goes wrong</h2>
+  <h3>Notification alerts do not appear</h3>
   <ul>
-    <li><strong>Add tag from history:</strong> Pick from recently used tags and attach one right away.</li>
-    <li><strong>Add Tag / Edit Tag:</strong> Add or edit tags.</li>
-    <li><strong>Add Text / Edit Text:</strong> Add or edit a supplementary text.</li>
-    <li><strong>Repost:</strong> Push this record back onto the timeline at the current time.</li>
-    <li><strong>Make Task:</strong> Turn this record into a task as it is, without rewriting its content.</li>
-    <li><strong>Add Notification / Edit Notification:</strong> Add or edit a reminder notification.</li>
-    <li><strong>Edit:</strong> Edit the content of the record.</li>
-    <li><strong>History:</strong> View the change history of tags, texts and notifications.</li>
-    <li><strong>Copy content:</strong> Copy the body of the record to the clipboard.</li>
-    <li><strong>Copy ID:</strong> Copy the record ID to the clipboard.</li>
-    <li><strong>Browse ZIP contents:</strong> Shown only for ZIP file records; opens the contents on screen.</li>
-    <li><strong>Open Folder / Open File:</strong> Shown only when gkill is open on the same device; opens the record's file with your OS default app.</li>
-    <li><strong>Delete:</strong> Delete the record. The tags, texts and notifications attached to it, together with the reposts and repost tasks that refer to it, are deleted as well. If the deletion fails partway, nothing is deleted.</li>
+    <li>Check that notifications from gkill are allowed in your browser or on your smartphone.</li>
+    <li>gkill registers to receive alerts when you open one of the Life Log View, Tasks, Notepad, Time Entry Notepad or In Progress screens. If you use only Records, Port, Dashboard or Saihate, open the Life Log View or another of those screens once and allow notifications.</li>
+    <li>Check the notification's date and time by right-clicking (long-pressing) the notification attached to the record and choosing “Edit Notification”.</li>
   </ul>
 
-  <div class="tip">
-    <strong>Tip:</strong> You can add and edit tags directly from the record details screen.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Records imported by a plugin are read-only. "Edit" and "Delete" are not shown, but you can still add tags and texts or use "Make Task".
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Related pages</h2>
   <ul>
-    <li><a href="rykv.html">Life Log View</a></li>
-    <li><a href="mi.html">Tasks</a></li>
+    <li><a href="records.html">Adding Records</a> — the right-click (long-press) menu for records and operations on attached items</li>
+    <li><a href="rykv.html">Life Log View screen</a></li>
+    <li><a href="mi.html">Tasks screen</a></li>
+    <li><a href="application-config.html">Settings screen</a> — the bookmarklet</li>
     <li><a href="plugin.html">Plugins</a></li>
   </ul>

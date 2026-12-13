@@ -1,123 +1,223 @@
-<!-- title: When an error appears - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>When an error appears</span></nav>
-  <h1>When an error appears</h1>
-  <p>When an operation fails, a red message appears at the top right of the screen. <strong>Errors do not disappear on their own</strong> — close them with the × at the top right. If the same error happens repeatedly it is collapsed into one card with a count such as “×3”. Success notices (black) disappear after a few seconds. Yellow cards mean “the operation succeeded, but there is something you should check”; they also stay until closed.</p>
+<!-- title: When an Error Appears - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>When an Error Appears</span></nav>
+  <h1>When an Error Appears</h1>
+  <p>When an operation fails, a red message appears at the top right of the screen. This page explains how to read the messages and what to do for each hint shown on the second line.</p>
+  <ul>
+    <li><strong>Red</strong> means an error. It does not disappear by itself. Close it with the × at the top right. When the same error happens several times in a row, they are combined into one with a count such as “×3”.</li>
+    <li><strong>Yellow</strong> means the operation worked but there is something you should check. It also stays until you close it.</li>
+    <li>Messages without a color report success or completion. They disappear after a few seconds.</li>
+  </ul>
 
-  <h2>Reading the message</h2>
+  <h2>How to read the message</h2>
   <table>
     <tr>
       <th>Part</th>
       <th>Description</th>
     </tr>
     <tr>
-      <td>First line (bold)</td>
-      <td>What failed (e.g. “Failed to add memo”)</td>
+      <td>First line</td>
+      <td>What failed (for example: Failed to add memo).</td>
     </tr>
     <tr>
-      <td>Second line</td>
-      <td>What to try next. When the cause is known the advice matches it; otherwise it is the general advice for that kind of error</td>
+      <td>Second line (small text)</td>
+      <td>A hint about what to try next. When the cause is known, the hint matches the cause; when it is not, a hint for the kind of error is shown. Sometimes there is none.</td>
     </tr>
     <tr>
-      <td>Bottom line (code)</td>
-      <td>The error code (a number starting with <code>ERR</code>) and the cause classification (e.g. <code>db_busy</code>). Quoting these when you ask for help speeds up diagnosis</td>
+      <td>Letters and numbers at the very bottom (red and yellow only)</td>
+      <td>The error code (a number starting with <code>ERR</code>) and the category of the cause (for example <code>db_busy</code>). Including them when you ask for help makes the cause quicker to find.</td>
     </tr>
     <tr>
-      <td>Copy button</td>
-      <td>Copies the code, cause, message, time and page path to the clipboard. Paste it when reporting the problem</td>
+      <td>Copy button (red and yellow only)</td>
+      <td>This is “Copy details”. It copies the code, cause, message, hint, count, time and the screen you had open, all together. Paste it when you report a problem. If it cannot copy, the content appears in a window with an input box, so copy it from there.</td>
     </tr>
   </table>
 
-  <h2>What to do for each cause</h2>
+  <h2>What to do for each hint</h2>
+  <p>The left column is a short name for the symptom; the right column is the beginning of the hint shown on the second line, and what to do.</p>
+
+  <h3>Records cannot be saved or read</h3>
   <table>
     <tr>
-      <th>Second-line advice</th>
-      <th>What to do</th>
+      <th>Symptom</th>
+      <th>Hint on the second line and what to do</th>
     </tr>
     <tr>
-      <td>No write destination is configured for this record type. In Settings → Assign Storage, choose a repository to write to.</td>
-      <td>Open Settings → Assign Storage and choose one repository to write this record type to</td>
+      <td>No write destination</td>
+      <td>“No write destination is configured for this record type”. No place has been set for saving that kind of record. Log in with the administrator account (<code>admin</code>), go to Settings → Server Settings → Account Management → “Assign Storage” on that person's row, check “Write” on the row of that record type, and press “Apply” (<a href="manage-account.html">Account Management</a>).</td>
     </tr>
     <tr>
-      <td>The repository file cannot be opened. Check that external disks, USB drives or network drives are connected, and review Settings → Repository.</td>
-      <td>Reconnect the external disk or network drive and check the path in Settings → Repository</td>
+      <td>Repository not found</td>
+      <td>“The repository file cannot be opened”. Reconnect the external disk, USB drive or network drive. If it still appears, log in with the administrator account and check that “File Path” in Settings → Server Settings → Account Management → “Assign Storage” is correct.</td>
     </tr>
     <tr>
-      <td>The repository database may be corrupted. Consider restoring it from a backup.</td>
-      <td>Restore the database file from a backup. A broken repository is left out of searches automatically and a yellow warning appears</td>
+      <td>Repository is corrupted</td>
+      <td>“The repository database may be corrupted”. Restore that repository's file from a backup.</td>
     </tr>
     <tr>
-      <td>Another operation (cache update or import) is holding the database. Wait a moment and try again.</td>
-      <td>Wait a moment and repeat the operation</td>
+      <td>Cannot write to the repository</td>
+      <td>“Cannot write to the repository (read-only or insufficient permissions)”. Check that the repository's files and folders are not read-only, and that the user running gkill has permission to write to them.</td>
     </tr>
     <tr>
-      <td>The operation did not finish in time. Narrow the period or conditions and try again.</td>
-      <td>Narrow the search period or conditions and search again</td>
+      <td>Disk is full</td>
+      <td>“The disk is out of space”. Free up space, for example by deleting files you do not need, and then try the operation again.</td>
     </tr>
     <tr>
-      <td>The plugin did not respond. Wait a moment and try again. An administrator can check its status from Plugin Settings in Account Management.</td>
-      <td>Wait a moment and retry. An administrator can check the status in Server Settings → Account Management → "Plugin Settings" on that user&#39;s row. If that does not help, the reason is kept in <code>gkill_plugin_&lt;plugin name&gt;_error.log</code> in the <code>logs</code> folder of the gkill home folder</td>
-    </tr>
-    <tr>
-      <td>The target record was not found. It may have been deleted or updated from another device. Reload the list.</td>
-      <td>Reload the list. The record was deleted or updated from another device</td>
-    </tr>
-    <tr>
-      <td>The same record is already saved (possibly a duplicate submission). Reload the list and check.</td>
-      <td>Reload the list and check whether the same record already exists</td>
-    </tr>
-    <tr>
-      <td>The attempt limit was reached. Wait a while (about 15 minutes) and try again.</td>
-      <td>Wait about 15 minutes and log in again</td>
-    </tr>
-    <tr>
-      <td>This server is set to allow local access only. Open it from the same machine as the server, or change the server settings.</td>
-      <td>Open the app in a browser on the same machine as the server, or review “allow local access only” in the server settings</td>
-    </tr>
-    <tr>
-      <td>This is a server-side problem. Try again; if it persists, check <code>gkill_error.log</code> on the server.</td>
-      <td>Repeat the operation; if it persists, report it with the text from “Copy details” and <code>gkill_error.log</code></td>
-    </tr>
-    <tr>
-      <td>A network error occurred. Please check your connection.</td>
-      <td>Check your network connection. Records cannot be added without a connection</td>
+      <td>Disk read/write failed</td>
+      <td>“Reading or writing the disk failed”. Check the condition of the disk and its connections, such as cables.</td>
     </tr>
   </table>
 
-  <h2>When nothing appears</h2>
-  <p>If pressing a button does nothing, reload the page. Unexpected errors in the screen's processing are also shown at the top right. If the problem persists, the server's <code>gkill_error.log</code> keeps a line for the time of the failure.</p>
+  <h3>Things that fix themselves if you wait a little</h3>
+  <table>
+    <tr>
+      <th>Symptom</th>
+      <th>Hint on the second line and what to do</th>
+    </tr>
+    <tr>
+      <td>Clashed with another operation</td>
+      <td>“Another operation (cache update or import) is holding the database”. Wait a little, then try the operation again.</td>
+    </tr>
+    <tr>
+      <td>Timed out</td>
+      <td>“The operation did not finish in time”. Narrow the search period or conditions and try again.</td>
+    </tr>
+    <tr>
+      <td>Attempt limit</td>
+      <td>“The attempt limit was reached”. It appears, for example, after failing to log in many times. Wait about 15 minutes and try again.</td>
+    </tr>
+    <tr>
+      <td>Plugin does not respond</td>
+      <td>“The plugin did not respond”. Wait a little and try again. If it does not get better, check things the same way as for “Plugin returned an error” below.</td>
+    </tr>
+  </table>
 
-  <h2>When filtering by time of day always gives 0 results</h2>
-  <p>On a smartphone (Android) or a server you started yourself, a search can return 0 results only when a time-of-day filter is set. This happens when the server cannot read the device's time zone; your records are not gone.</p>
+  <h3>Things that need an administrator's action or settings</h3>
+  <table>
+    <tr>
+      <th>Symptom</th>
+      <th>Hint on the second line and what to do</th>
+    </tr>
+    <tr>
+      <td>No permission</td>
+      <td>“You do not have permission for this operation (an administrator account is required)”. Only the administrator can use the Server Settings, Account Management and Plugin Settings. Log in again with the administrator account (<code>admin</code>) and do it (<a href="login.html">Login Screen</a>).</td>
+    </tr>
+    <tr>
+      <td>Cannot open from other devices</td>
+      <td>“This server is set to allow local access only”. Open it in a browser on the computer running gkill, or ask the administrator to uncheck “Allow Local Access Only” in the Server Settings (“Use gkill from other devices” on the <a href="server-config.html">Server Settings</a> page).</td>
+    </tr>
+    <tr>
+      <td>No TLS files</td>
+      <td>“The TLS certificate or key file was not found”. Check the locations in “TLS CERT File” and “TLS KEY File” in the Server Settings, or make the files with “Generate Self-Signed TLS Files”, then press “Apply”.</td>
+    </tr>
+    <tr>
+      <td>Server settings incomplete</td>
+      <td>“The server configuration is incomplete”. Log in with the administrator account and check the contents of Settings → Server Settings.</td>
+    </tr>
+    <tr>
+      <td>Plugin returned an error</td>
+      <td>“The plugin returned an error”. Log in with the administrator account, open Settings → Server Settings → Account Management → “Plugin Settings” on that person's row, and check the state (“Running” or “Stopped”) and settings. The reason is kept in <code>gkill_plugin_〈plugin name〉_error.log</code> in the log folder (see “Looking at the logs” below).</td>
+    </tr>
+  </table>
+
+  <h3>Things about records or what you sent</h3>
+  <table>
+    <tr>
+      <th>Symptom</th>
+      <th>Hint on the second line and what to do</th>
+    </tr>
+    <tr>
+      <td>Record not found</td>
+      <td>“The target record was not found”. The record was deleted or changed on another device. Reload the list.</td>
+    </tr>
+    <tr>
+      <td>Same record exists</td>
+      <td>“The same record is already saved (possibly a duplicate submission)”. Reload the list and check whether it has already been saved.</td>
+    </tr>
+    <tr>
+      <td>Problem with what was sent</td>
+      <td>“There is a problem with the submitted data”. Check what you entered. If it appears while you are using the screens, an old page may still be open after gkill was updated. Reload the page and try again.</td>
+    </tr>
+    <tr>
+      <td>Data too large</td>
+      <td>“The submitted data is too large”. Send the files separately, or send fewer at a time.</td>
+    </tr>
+    <tr>
+      <td>Cannot reach an outside site</td>
+      <td>“Could not connect to the external site”. It appears when gkill could not fetch from another site, for example when adding a bookmark. Check the address and the network of the computer running gkill.</td>
+    </tr>
+  </table>
+
+  <h3>Problems with the server or the screens</h3>
+  <table>
+    <tr>
+      <th>Symptom</th>
+      <th>Hint on the second line and what to do</th>
+    </tr>
+    <tr>
+      <td>Server-side problem</td>
+      <td>“This is a server-side problem”. Try the operation again. If it does not get better, report it with the content of “Copy details” and <code>gkill_error.log</code> from the log folder.</td>
+    </tr>
+    <tr>
+      <td>Strange response returned</td>
+      <td>Appears when the first line is “The server returned a non-JSON response”. Check that gkill is running, that the address you opened is correct, and, if there is a proxy in between, its settings.</td>
+    </tr>
+    <tr>
+      <td>Error in the screen's processing</td>
+      <td>Appears when the first line is “An unexpected error occurred in the app”. Reload the page. If it does not get better, note the content with “Copy details” and report it.</td>
+    </tr>
+  </table>
+
+  <h2>Messages without a second-line hint</h2>
+  <h3>“A network error occurred. Please check your connection.”</h3>
+  <p>The browser could not reach the gkill server. Check that gkill is running (and that the computer running gkill is not asleep), that the address you opened is correct, and, if you are opening it from another device, that it is connected to the same network.</p>
+  <h3>Yellow “Failed to load a repository”</h3>
+  <p>Some repositories could not be read, so the list was shown without them. The names of the repositories that could not be read are shown in parentheses. Reconnect the external disk or similar, or ask the administrator to check “File Path” in “Assign Storage”. If you do not need the repository, uncheck “Enabled” (<a href="manage-account.html">Account Management</a>).</p>
+
+  <h2>When nothing is shown</h2>
+  <p>If nothing happens when you press a button, reload the page. Unexpected errors in the screen's processing are also shown at the top right. If it still does not get better, <code>gkill_error.log</code> in the log folder has lines from the time it failed.</p>
+
+  <h2>Looking at the logs</h2>
+  <p>The logs are in <code>logs</code> in the gkill home folder.</p>
   <ul>
-    <li>In the smartphone app, quit the app and start it again.</li>
-    <li>If you start the server yourself, set the <code>TZ</code> environment variable (for example <code>TZ=JST-9</code>) before starting it.</li>
-    <li>If the server's <code>gkill_error.log</code> has a line starting with "sqlite localtime differs", this is the cause.</li>
+    <li>Computer: <code>$HOME/gkill/logs</code> (on Windows, <code>%USERPROFILE%\gkill\logs</code>). If you run gkill with its home folder changed, it is <code>logs</code> in that folder.</li>
+    <li>Smartphone (Android): <code>/sdcard/gkill/logs</code></li>
+    <li>Errors are written to <code>gkill_error.log</code>, and plugin logs to <code>gkill_plugin_〈plugin name〉.log</code> (there is also an <code>_error.log</code> that collects only the errors).</li>
   </ul>
 
-  <h2>When the smartphone (Android) app does not start / stays on the "Allow" screen</h2>
-  <p>The smartphone (Android) app stores your records in shared storage at <code>/sdcard/gkill</code>. For that reason the server does not start until you grant "All files access" (on Android 10 and earlier, storage access). If you come back without granting it, the screen keeps showing the message that gkill starts once file access is allowed, together with the "許可する" (Allow) button. Your records are not gone.</p>
+  <h2>When narrowing by time of day always gives 0 results</h2>
+  <p>On a smartphone (Android), or with a server you started yourself, search results may always be 0 only when you specify a time of day. This happens when the server cannot read the device's time zone; your records have not been deleted.</p>
   <ul>
-    <li>On Android 11 and later, pressing "許可する" (Allow) opens the Android permission screen. Turn on "All files access" for gkill and return to the app; it then starts automatically.</li>
-    <li>On Android 10 and earlier, pressing "許可する" (Allow) shows a confirmation asking for the permission. Choose "Allow" and the app starts automatically.</li>
-    <li>On Android 10 and earlier, if you refused with "Don't ask again" selected in that confirmation, pressing "許可する" (Allow) shows nothing. Allow access to storage (files) under Android Settings → Apps → gkill → Permissions, then return to the app.</li>
-    <li>The permission screen (on Android 10 and earlier, the confirmation) appears by itself only once, when the app starts. Going back to the home screen and reopening the app does not show it again by itself. If you closed it, open it again from the "許可する" (Allow) button on the screen.</li>
-    <li>If the app still does not start after granting access, quit the app and start it again.</li>
-    <li>If the message "以前の版のデータを /sdcard/gkill へ複製できなかったため、起動を止めました" (startup was stopped because the data from the previous version could not be copied to /sdcard/gkill) appears, your earlier records are still inside the app. This message appears only after updating from a version that kept its data inside the app (1.1.7 to 1.1.9). Check the device's free space and that there is no file (as opposed to a folder) named <code>gkill</code> in <code>/sdcard</code>, then start the app again.</li>
-    <li>When you update from one of versions 1.1.7 to 1.1.9 and <code>/sdcard/gkill</code> already has contents (for example, old data left by version 1.1.6 or earlier), the app starts with that data instead of the records it kept inside the app. The records inside the app are not deleted: quit the app, rename <code>/sdcard/gkill</code> (to set it aside) and start the app again; the records inside the app are then copied to <code>/sdcard/gkill</code> and used.</li>
+    <li>In the smartphone app, quit the app once and start it again.</li>
+    <li>If you start the server yourself, set the environment variable <code>TZ</code> (for example <code>TZ=JST-9</code>) before starting it.</li>
+    <li>If the server's <code>gkill_error.log</code> has a line starting with “sqlite localtime differs”, this is the symptom.</li>
   </ul>
 
-  <h2>When gkill does not start after an update</h2>
-  <p>After updating to a new version, gkill does not start until your records have been migrated. Your records have not been lost.</p>
+  <h2>The smartphone (Android) app does not start / stays on the “許可する” (“Allow”) screen</h2>
+  <p>The smartphone (Android) app saves records to <code>/sdcard/gkill</code> in shared storage. So it does not start the server until you allow “All files access” (“Storage access” on Android 10 and earlier). If you go back without allowing it, the message “ファイルへのアクセスを許可すると起動します” (“It starts once you allow access to files”) and the “許可する” (“Allow”) button stay on screen. Your records have not been deleted.</p>
   <ul>
-    <li>If it says the migration has not been done, stop the server, run the command shown (<code>gkill_server --gkill_home_dir "…" migrate</code>), and start it again. Before migrating, it copies your settings data to <code>gkill/backups</code>.</li>
-    <li><code>gkill.exe</code> migrates automatically when it starts. If the migration fails, the reason is shown in a small window. If it says the server is running, stop the <code>gkill_server</code> that uses the same data and start again.</li>
-    <li>If it says the data version is newer than this gkill, you are opening data migrated by a newer version with an older one. Use the newer version of gkill.</li>
-    <li>To go back to the state before the migration, stop gkill, copy the files in <code>gkill/backups</code> back to <code>gkill/configs</code>, and start the older version of gkill.</li>
+    <li>On Android 11 and later, pressing “許可する” (“Allow”) opens Android's permission screen. Turn on “All files access” for gkill and go back to the app, and it starts automatically.</li>
+    <li>On Android 10 and earlier, pressing “許可する” (“Allow”) shows a confirmation asking for permission. Choose “Allow” and it starts automatically.</li>
+    <li>On Android 10 and earlier, if you refused after choosing “Don't ask again” in the confirmation, nothing appears when you press “許可する” (“Allow”). Allow access to storage (files) in Android's “Settings” → “Apps” → “gkill” → “Permissions”, then go back to the app.</li>
+    <li>The permission screen (the confirmation on Android 10 and earlier) appears automatically only once, when you start the app. Simply going back to the home screen and opening it again does not show it automatically. If you closed it, you can open it again with “許可する” (“Allow”) on the screen.</li>
+    <li>If it does not start even after you allow it, quit the app once and start it again.</li>
+    <li>If “以前の版のデータを /sdcard/gkill へ複製できなかったため、起動を止めました” (“Stopped starting because the data from the earlier version could not be copied to /sdcard/gkill”) appears, your earlier records are still inside the app. This message appears only when you updated from a version that kept its data inside the app (1.1.7 to 1.1.9). Check the free space on the device, and that there is no file (as opposed to a folder) named <code>gkill</code> in <code>/sdcard</code>, then start it again.</li>
+    <li>When you update from any of versions 1.1.7 to 1.1.9, if <code>/sdcard/gkill</code> has content (for example, old data left by version 1.1.6 or earlier), the app starts with that instead of the records it kept inside the app. The records inside the app have not been deleted. Quit the app, rename <code>/sdcard/gkill</code> to something else (to set it aside), and start again; the records inside the app are copied to <code>/sdcard/gkill</code> and the app starts with them.</li>
   </ul>
 
-  <h2>Related documents</h2>
+  <h2>When it does not start after an update</h2>
+  <p>After updating to a new version, gkill does not start until your record data has been migrated. Your records have not been deleted.</p>
   <ul>
-    <li><a href="getting-started.html">Getting Started (initial setup guide)</a></li>
-    <li><a href="application-config.html">Settings help</a></li>
-    <li><a href="server-config.html">Server settings help</a></li>
+    <li>If “migration is pending” is shown, stop the server, run the command shown (<code>gkill_server --gkill_home_dir "…" migrate</code>), and then start it again. Before migrating, the settings data is copied to <code>gkill/backups</code>.</li>
+    <li><code>gkill.exe</code> migrates automatically when it starts. If the migration fails, the reason is shown in a small window. If “the server is running” appears, stop the <code>gkill_server</code> that is using the same data, then start again.</li>
+    <li>If “the data version is newer than this gkill” is shown, you are trying to open data migrated by a newer version with an older version. Use the newer version of gkill.</li>
+    <li>To go back to the state before the migration, stop gkill, write the copy in <code>gkill/backups</code> back to <code>gkill/configs</code>, and start the older version of gkill.</li>
+  </ul>
+
+  <h2>Related pages</h2>
+  <ul>
+    <li><a href="getting-started.html">Getting Started</a></li>
+    <li><a href="login.html">Login Screen</a></li>
+    <li><a href="manage-account.html">Account Management</a></li>
+    <li><a href="server-config.html">Server Settings</a></li>
+    <li><a href="application-config.html">Settings Screen</a></li>
   </ul>

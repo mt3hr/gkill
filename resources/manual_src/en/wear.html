@@ -1,81 +1,109 @@
 <!-- title: Watch (Wear OS) - Help -->
   <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Watch (Wear OS)</span></nav>
   <h1>Watch (Wear OS)</h1>
-  <p>From a Wear OS watch (such as a Pixel Watch) you can record with notepad templates, end a time entry that is in progress, and record your mood. Two apps are involved: “gkill wear” on the watch and “gkill wear Settings” on the phone. The phone relays every record to the server, so the phone must be nearby and paired with the watch.</p>
+  <p>From a Wear OS watch (such as a Pixel Watch), you can make records with Notepad templates, end running time entries and record your mood. Use it when you want to record something right away from your wrist without taking out your smartphone.</p>
+  <p>You use two apps: “gkill wear” on the watch and “gkill wear Companion” on the smartphone. The smartphone relays records to gkill, so it needs to be nearby and paired with the watch.</p>
 
   <h2>What you need</h2>
   <ul>
-    <li>A Wear OS watch paired with your phone</li>
-    <li>A gkill server the phone can reach (if it runs on a home PC, allow connections from other devices in the server settings)</li>
+    <li>A Wear OS watch and an Android smartphone paired with it</li>
+    <li>The two apps. Install <code>gkill_wear_companion_….apk</code> from the gkill distribution on the smartphone and <code>gkill_wear_watch_….apk</code> on the watch.</li>
+    <li>A gkill that the smartphone can reach. If it runs on a computer at home, log in with the administrator account (<code>admin</code>) and change the following three items in Settings → Server Settings (“Use gkill from other devices” in <a href="server-config.html">Server Settings</a>).
+      <ul>
+        <li>Set “Address” to something other than <code>127.0.0.1</code> (for example: <code>:9999</code>)</li>
+        <li>Turn off “Allow Local Access Only”</li>
+        <li>Turn on “Enable TLS” (the smartphone app connects to other devices only over https://)</li>
+      </ul>
+    </li>
     <li>Your gkill user ID and password</li>
   </ul>
 
-  <h2>Setting up the phone</h2>
+  <h2>Settings on the smartphone</h2>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-companion-settings.png" alt="The “gkill wear Settings” screen on the smartphone, with Server URL, User ID and Password fields, an Allow self-signed certificate checkbox and a Save &amp; Test Connection button">
+    <figcaption>The “gkill wear Settings” screen on the smartphone.</figcaption>
+  </figure>
+  <div class="figure-side-text">
   <ol>
-    <li>Install and open “gkill wear Settings” on the phone.</li>
-    <li>Enter the server URL, user ID and password, then tap “Save &amp; Test Connection”.</li>
-    <li>For a self-signed HTTPS server, turn on “Allow self-signed certificate”. The first connection test shows the certificate fingerprint; confirm it belongs to your server and tap “Trust and save” (tap “Reject” if you do not recognize it).</li>
-    <li>When “Connected” appears, setup is complete. There is nothing to configure on the watch.</li>
+    <li>Open “gkill wear Companion” on the smartphone. The “gkill wear Settings” screen opens.</li>
+    <li>Enter the server address in the top field (<code>http://localhost:9999</code> at first) and your “User ID” and “Password” below it, then press “Save &amp; Test Connection”.</li>
+    <li>If you use a certificate you made yourself for gkill (for example, one made with “Generate Self-Signed TLS Files” in the settings), first turn on “Allow self-signed certificate”. The connection test opens the “Verify the certificate” screen, with the certificate's fingerprint shown under “SHA-256”. After making sure it belongs to your gkill, press “Trust and save” (if you do not recognize it, press “Reject”).</li>
+    <li>When “Connected!” appears, setup is done. There is nothing to set on the watch.</li>
   </ol>
+  </div>
+  </div>
   <div class="tip">
-    http:// only works for the phone itself (localhost). Use https:// for a server on your home network or elsewhere.
+    http:// can be used only for a gkill running on the smartphone itself (<code>localhost</code>, <code>127.0.0.1</code>). For a computer at home or a server elsewhere, use https://.
   </div>
 
-  <h2>Using the watch</h2>
-  <p>Open the tile or the “gkill wear” app on the watch and you will see three entries.</p>
-  <table>
-    <tr>
-      <th>Entry</th>
-      <th>What it does</th>
-    </tr>
-    <tr>
-      <td>📝 Record</td>
-      <td>Pick a notepad template and record it. The templates are the ones you edit under “Template Structure” in the settings screen (fetched through the phone the first time, then shown from the cache; “🔄 Refresh” fetches them again).</td>
-    </tr>
-    <tr>
-      <td>▶ In Progress</td>
-      <td>Lists the time entries currently running. Pick one, confirm “End?”, and the end time is recorded.</td>
-    </tr>
-    <tr>
-      <td>⭐️ Mood</td>
-      <td>Records your mood with five stars. Tap the left or right half of a star to choose in 0.5 steps (1–10); the value is the same as the mood record on the web.</td>
-    </tr>
-  </table>
+  <h2>Using it on the watch</h2>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-home.png" alt="The first screen of the watch app, with three buttons stacked vertically: Record, In Progress and Mood">
+    <figcaption>The first screen of the watch app.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>Open the watch tile or the “gkill wear” app, and you have three entry points.</p>
+  <ul class="terms">
+    <li><strong>📝 Record</strong> — Choose a Notepad template. You are asked “Record “…”?”; press ✓ to record it or ✕ to cancel. The templates listed are the ones you made in “Template Structure” on the settings screen (<a href="kftl-template-struct.html">Template Structure</a>).</li>
+    <li><strong>▶ In Progress</strong> — Running time entries are listed along with the time since they started. Choose one and you are asked “End “…”?”; press ✓ to end the time entry at that time.</li>
+    <li><strong>⭐️ Mood</strong> — Record your mood with up to five stars (below).</li>
+  </ul>
+  </div>
+  </div>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/wear-mood-confirm.png" alt="The watch's “Record this mood?” screen with three and a half stars, and ✕ and ✓ buttons below">
+    <figcaption>Three and a half stars pressed.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>In “⭐️ Mood”, press the right half of a star to fill up to that star, or the left half to give just half of it. When you press, “Record this mood?” appears with the stars; press ✓ to record it or ✕ to choose again. The record's date and time is the time you pressed ✓.</p>
+  </div>
+  </div>
+  <p>When the record is made, “✓ Recorded” appears.</p>
+  <h3>When you have changed templates</h3>
+  <p>Templates fetched once are kept on the watch and shown from then on. After changing templates on the settings screen, fetch them again with “🔄 Refresh” at the very bottom of the “📝 Record” list. When the watch cannot reach the smartphone, it shows the templates it has kept under the heading “Templates (cached)”.</p>
 
   <h2>Display language</h2>
-  <p>The watch and phone screens follow the device language and are available in seven languages (Japanese, English, Chinese, Korean, Spanish, French, German). When you change the watch language, the tile is redrawn automatically.</p>
+  <p>The words on the watch and smartphone screens are shown in seven languages (Japanese, English, Chinese, Korean, Spanish, French and German) according to the device's language setting. When you change the watch's language, the tile is redrawn automatically too.</p>
 
-  <h2>Sending the same content twice</h2>
-  <p>If you sent the same content within the last 30 minutes, the watch asks “The same content was saved just now. Send it anyway?”. This prevents a resent message from being recorded twice. Choose “Send anyway” if you really want a second copy. Once 30 minutes have passed since the last send, it is saved without asking.</p>
+  <h2>Sending the same content twice in a row</h2>
+  <p>If you sent the same content within the last 30 minutes, you are asked “The same content was saved just now. Send it anyway?”. This prevents the same record from being created twice when a send is retried. If you really want to keep the same record again, choose “Send anyway”. If 30 minutes or more have passed since you last sent it, it is saved without asking.</p>
 
-  <h2>When something goes wrong</h2>
+  <h2>If something goes wrong</h2>
   <table>
     <tr>
       <th>Message</th>
       <th>What to do</th>
     </tr>
     <tr>
-      <td>Cannot connect to the phone</td>
-      <td>Check that the watch is paired with the phone and that Bluetooth on the phone is on.</td>
+      <td>Cannot connect to the phone.</td>
+      <td>Check that the watch and the smartphone are paired. Also check that Bluetooth on the smartphone is not turned off.</td>
     </tr>
     <tr>
-      <td>The phone did not respond in time</td>
-      <td>Open “gkill wear Settings” on the phone and run “Save &amp; Test Connection”. Also check that the server is running and that its URL has not changed.</td>
+      <td>The phone did not respond in time.</td>
+      <td>Open “gkill wear Companion” on the smartphone and check the connection with “Save &amp; Test Connection”. Also check that gkill has not stopped and that its address has not changed.</td>
     </tr>
     <tr>
       <td>✕ Error: Login failed</td>
-      <td>Re-enter the user ID and password in the phone settings app. After changing your password you must sign in again on every device.</td>
+      <td>In “gkill wear Settings” on the smartphone, enter the user ID and password again and press “Save &amp; Test Connection”. Enter them here again whenever you change your gkill password too.</td>
     </tr>
     <tr>
-      <td>The record does not appear in the list</td>
-      <td>Records written from the watch are saved with “gkill wear” as the creating app. If your search filters by creating app or storage, check those conditions.</td>
+      <td>Connection failed: certificate not approved</td>
+      <td>Turn on “Allow self-signed certificate”, press “Save &amp; Test Connection” again, and choose “Trust and save” for the certificate that appears.</td>
+    </tr>
+    <tr>
+      <td>“✓ Recorded” appeared, but the record is not in the list</td>
+      <td>Reload the list on the screen you are looking at. Also check that it is not hidden by the conditions in the sidebar (tags, record types and so on).</td>
     </tr>
   </table>
 
   <h2>Related pages</h2>
   <ul>
+    <li><a href="kftl-template-struct.html">Template Structure</a></li>
     <li><a href="kftl.html">Notepad screen</a></li>
-    <li><a href="kftl-template-struct.html">Template structure</a></li>
-    <li><a href="playing.html">In-progress screen</a></li>
+    <li><a href="playing.html">In Progress screen</a></li>
+    <li><a href="server-config.html">Server Settings</a></li>
     <li><a href="troubleshooting.html">When an error appears</a></li>
   </ul>

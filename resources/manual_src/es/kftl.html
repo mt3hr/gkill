@@ -1,138 +1,149 @@
-<!-- title: Bloc de notas - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Bloc de notas</span></nav>
-  <h1>Bloc de notas</h1>
-  <p>Pantalla para registrar su registro de vida con la sintaxis del bloc de notas. Puede introducir en bloque, como texto, registros de varios tipos.</p>
+<!-- title: Pantalla del bloc de notas - Ayuda -->
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Pantalla del bloc de notas</span></nav>
+  <h1>Pantalla del bloc de notas</h1>
+  <p>Es la pantalla para escribir lo que se le ocurra y guardarlo enseguida. Escriba y pulse «Guardar»: queda guardada una nota.</p>
+  <p>Si usa una forma fija de escribir (la sintaxis del bloc de notas), desde el mismo campo puede añadir a la vez etiquetas, estado de ánimo, gastos, tareas, entradas de tiempo y más. Normalmente se abre en una ventana desde el «+» de la esquina inferior derecha de las demás pantallas, eligiendo «Bloc de notas» (también se abre manteniendo pulsado «+» o con la tecla <kbd>Enter</kbd>; vea <a href="records.html#shortcuts">Cómo añadir registros</a>). Si pulsa el título de arriba en la «Vista del registro de vida» u otra pantalla y elige «Bloc de notas» en el menú que aparece, se abre solo esta pantalla.</p>
 
-  <h2>Botones de la barra de herramientas</h2>
-  <table>
-    <tr>
-      <th>Botón</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9881;</span> Ajustes</td>
-      <td>Abre la pantalla de ajustes de la aplicación.</td>
-    </tr>
-    <tr><td>&#10068; Ayuda</td><td>Muestra la ayuda de la pantalla actual.</td></tr>
-  </table>
+  <h2>En estos casos</h2>
+
+  <h3>Quiero guardar una nota</h3>
+  <ol>
+    <li>En «+», elija «Bloc de notas».</li>
+    <li>Escriba en el campo de entrada. Aunque escriba varias líneas con saltos de línea, todo forma una sola nota.</li>
+    <li>Pulse «Guardar». Aparece «Guardado» y se cierra la pestaña en la que escribía.</li>
+  </ol>
+  <p>En lugar de pulsar «Guardar», también se guarda si escribe una línea que solo contenga «!» y pulsa Intro.</p>
+
+  <h3>Quiero añadir también etiquetas o el estado de ánimo</h3>
+  <p>Si escribe un símbolo fijo al principio de la línea, esa línea no se lee como nota, sino como una etiqueta u otro tipo de registro.</p>
+  <pre>Pasé por la panadería de la estación
+#paseo
+,
+/mood
+8</pre>
+  <ol>
+    <li>Escriba la nota en la primera línea y, en la siguiente, «#» y el nombre de la etiqueta («#paseo»).</li>
+    <li>Una línea que solo contenga «,» separa el siguiente registro.</li>
+    <li>Escriba una línea que solo contenga «/mood» y, en la siguiente, el estado de ánimo como número. Una estrella equivale a 2 y media estrella a 1 (<code>8</code> son 4 estrellas).</li>
+    <li>Pulse «Guardar». Se crean 2 registros: una nota con la etiqueta «paseo» y un registro de estado de ánimo.</li>
+  </ol>
+  <p>Cómo escribir gastos, tareas, entradas de tiempo, registros numéricos y marcadores, y los formatos de fecha que se pueden usar, está reunido en la <a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a>. Los gastos se escriben con el dinero gastado en negativo (<code>-150</code>).</p>
+
+  <h3 id="line-label">Quiero comprobar cómo se lee cada línea</h3>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/kftl-line-label.png" alt="Bloc de notas con texto escrito. En la columna a la izquierda del campo de entrada aparece, para cada línea, Nota, Etiqueta, Gasto, Nombre de la tienda, Título, Estado de ánimo o Valor de ánimo">
+    <figcaption>La columna de la izquierda son los rótulos de línea. Las líneas con el mismo color de fondo forman un registro.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>En la columna a la izquierda del campo de entrada (los rótulos de línea) se muestra cómo se lee cada línea. Puede comprobarlo aquí antes de guardar.</p>
+  <ul class="terms">
+    <li>Para cada línea aparece cómo se lee, por ejemplo «Nota», «Etiqueta», «Estado de ánimo» o «Valor de ánimo». La línea del separador «,» muestra «------».</li>
+    <li>Al escribir una línea de símbolo, en las líneas de abajo que aún no ha escrito ya aparece lo que toca escribir a continuación («Título», «Nombre del tablero», etc.).</li>
+    <li>El color de fondo de los rótulos de línea (gris y blanco) cambia en cada registro. Las líneas seguidas del mismo color forman un registro.</li>
+    <li>Si una línea no se puede leer, el texto de su rótulo se vuelve rojo (rojo oscuro o rosa con el tema oscuro). Cambia poco después de que deje de escribir. En algunas líneas aparece qué está mal, como «Fecha/hora inválida» o «Monto inválido».</li>
+    <li>«**********» indica que el registro anterior termina ahí. Si escribe una nota en esa posición, no se puede guardar. Para seguir con una nota, inserte antes una línea «,».</li>
+  </ul>
+  </div>
+  </div>
+
+  <h3>Quiero dejar a medias lo que escribo y escribir otra cosa</h3>
+  <ol>
+    <li>Pulse el «+» («Añadir pestaña») a la derecha de la fila de pestañas. Se añade una pestaña vacía.</li>
+    <li>Escriba en la nueva pestaña y pulse «Guardar». Solo se cierra la pestaña guardada; las demás pestañas se quedan como están.</li>
+    <li>Si pulsa la pestaña original, vuelve a lo que estaba escribiendo.</li>
+  </ol>
+  <p>El nombre de la pestaña es la primera línea del texto (en las pestañas abiertas desde una plantilla, el nombre de la plantilla). Se cierra con la «×» de la pestaña. Si aún tiene contenido, se pregunta «Esta pestaña aún tiene texto. ¿Desea cerrarla?».</p>
+
+  <h3 id="template">Quiero usar una plantilla</h3>
+  <ol>
+    <li>Pulse «Plantilla». Las plantillas que haya creado aparecen como botones (si pulsa el botón de una carpeta, aparece su contenido).</li>
+    <li>Pulse la plantilla que quiera usar. Se abre una pestaña nueva con el contenido de la plantilla. La pestaña en la que escribe ahora se queda como está.</li>
+    <li>Complete lo que falte y pulse «Guardar».</li>
+  </ol>
+  <p>Las plantillas se crean en «Estructura de plantillas» de los ajustes (vea <a href="kftl-template-struct.html">Estructura de plantillas</a>). Al principio no hay ninguna. Una plantilla que termine con una línea que solo contenga «!» seguida de un salto de línea se guarda con solo elegirla.</p>
+
+  <h3>Quiero escribir mientras veo los registros (abrir varias ventanas)</h3>
+  <p>Cada vez que elige «Bloc de notas» en «+» desde otra pantalla, se añade una ventana del bloc de notas. Se pueden abrir hasta 8; si ya hay 8 abiertas, pasa al frente la ventana más reciente.</p>
+  <ul>
+    <li>Arrastre la barra superior de la ventana para moverla. Arrastre la esquina inferior derecha para cambiar su tamaño.</li>
+    <li>Si marca «Transparente», la ventana se vuelve semitransparente y deja ver la pantalla de detrás.</li>
+    <li>Se cierra con «×» o con la tecla <kbd>Esc</kbd>. Al cerrarla no se pierde lo que estaba escribiendo.</li>
+  </ul>
+  <p>Las pestañas son comunes a todas las ventanas. Una pestaña creada en una ventana aparece también en las pestañas de las demás. Aunque abra la misma pestaña en 2 ventanas y pulse «Guardar» en las dos, el registro se crea una sola vez.</p>
 
   <h2>Elementos de la pantalla</h2>
   <table>
     <tr>
-      <th>Elemento</th>
-      <th>Descripción</th>
+      <th>Nombre</th>
+      <th>Al pulsarlo / cómo se usa</th>
     </tr>
     <tr>
-      <td>Área de texto</td>
-      <td>Área de texto principal donde se introducen los datos con la sintaxis del bloc de notas. Puede escribir libremente registros que ocupen varias líneas.</td>
+      <td>Título de arriba («Bloc de notas»)</td>
+      <td>Al pulsarlo aparece un menú para ir a otras pantallas (cuando se abre solo esta pantalla).</td>
     </tr>
     <tr>
-      <td>Botón de plantilla</td>
-      <td>Inserta en el área de texto una plantilla de uso frecuente de la sintaxis del bloc de notas. Puede elegir entre las plantillas definidas en la configuración.</td>
+      <td>? («Mostrar Ayuda»)</td>
+      <td>Abre esta página.</td>
     </tr>
     <tr>
-      <td>Botón de guardar</td>
-      <td>Envía el contenido introducido al servidor y crea los registros.</td>
+      <td>Configuración</td>
+      <td>Abre la pantalla de configuración. No está cuando se abre en una ventana; en su lugar aparecen «Transparente» y «×».</td>
     </tr>
     <tr>
       <td>Pestañas</td>
-      <td>Permiten mantener varios borradores a la vez. Cada pestaña guarda su propio texto.</td>
+      <td>Una pestaña por cada texto a medias. Púlsela para cambiar a ella. Se cierra con «×».</td>
     </tr>
     <tr>
-      <td>Botón de añadir pestaña</td>
-      <td>Añade una pestaña vacía nueva.</td>
+      <td>+ («Añadir pestaña»)</td>
+      <td>Añade una pestaña vacía.</td>
     </tr>
     <tr>
-      <td>Botón de cerrar pestaña</td>
-      <td>Cierra esa pestaña. Si todavía tiene texto, se le pregunta antes.</td>
+      <td>Plantilla</td>
+      <td>Elige una plantilla y la abre en una pestaña nueva.</td>
+    </tr>
+    <tr>
+      <td>Guardar</td>
+      <td>Convierte en registros el contenido de la pestaña abierta y cierra esa pestaña.</td>
+    </tr>
+    <tr>
+      <td>Rótulos de línea (columna a la izquierda del campo de entrada)</td>
+      <td>Muestran cómo se lee cada línea (vea «Quiero comprobar cómo se lee cada línea» más arriba).</td>
+    </tr>
+    <tr>
+      <td>Campo de entrada</td>
+      <td>Escriba lo que quiera guardar.</td>
     </tr>
   </table>
 
-  <h2>Uso de las pestañas</h2>
-  <p>Puede mantener varios borradores a la vez. Si mientras escribe un registro recuerda otra cosa, pulse el botón de añadir pestaña, escríbala en una pestaña nueva y vuelva después a la original.</p>
-  <table>
-    <tr>
-      <th>Acción</th>
-      <th>Resultado</th>
-    </tr>
-    <tr>
-      <td>Pulsar el botón de añadir pestaña</td>
-      <td>Se añade una pestaña vacía.</td>
-    </tr>
-    <tr>
-      <td>Hacer clic en el nombre de una pestaña</td>
-      <td>El editor cambia al contenido de esa pestaña.</td>
-    </tr>
-    <tr>
-      <td>Pulsar el botón de cerrar pestaña</td>
-      <td>Se cierra esa pestaña. Si todavía tiene texto, se le pregunta antes.</td>
-    </tr>
-    <tr>
-      <td>Pulsar el botón de guardar</td>
-      <td>Solo se guarda el contenido de esa pestaña, y la pestaña guardada se cierra. Las demás se mantienen.</td>
-    </tr>
-    <tr>
-      <td>Elegir una plantilla</td>
-      <td>Se abre una pestaña nueva con la plantilla dentro. El texto sin terminar no se pierde.</td>
-    </tr>
-  </table>
-  <p>El nombre de la pestaña es el de la plantilla cuando se abrió desde una; si no, se toma de la primera línea del texto. Las pestañas sin nada escrito no tienen nombre.</p>
-
-  <h3>Abrir varios blocs de notas</h3>
-  <p>Al elegir «Bloc de notas» en el menú «+» de otra pantalla se abre una ventana más del bloc de notas cada vez. Puede colocarlas una al lado de otra y escribir un registro mientras mira otro.</p>
-  <p><strong>La lista de pestañas es común a todas las ventanas.</strong> Una pestaña creada en una ventana aparece también en la lista de la otra. Cerrar una ventana no borra lo que estaba escribiendo.</p>
-  <p>En cambio, qué pestaña muestra cada ventana es propio de esa ventana. Puede abrir la misma pestaña en dos ventanas para compararlas; aun así, guardar desde ambas crea el registro una sola vez.</p>
-
-  <div class="tip">
-    <strong>Consejo:</strong> El texto sin terminar se conserva aunque cierre la pantalla. La próxima vez que la abra, las pestañas que tenía vuelven tal cual.
-  </div>
-
-  <h2>Resumen de la sintaxis del bloc de notas</h2>
-  <p>La sintaxis del bloc de notas es un formato de texto estructurado por líneas. Con una sola entrada de texto puede crear en bloque los siguientes registros.</p>
+  <h2>Conviene saber</h2>
   <ul>
-    <li><strong>Nota:</strong> Registro de notas de texto</li>
-    <li><strong>Registro de tiempo:</strong> Inicio y fin del seguimiento de tiempo</li>
-    <li><strong>Tarea:</strong> Adición y actualización de tareas</li>
-    <li><strong>Marcador:</strong> Guardado de URL</li>
-    <li><strong>Registro numérico:</strong> Registro de datos numéricos</li>
-    <li><strong>Gasto:</strong> Registro de importes</li>
-    <li><strong>Estado de ánimo:</strong> Registro del valor de ánimo (0-10)</li>
-    <li><strong>Etiquetado:</strong> Adición de etiquetas a los registros</li>
+    <li>Escribir una línea que solo contenga «!» y pulsar Intro equivale a pulsar «Guardar». Lo que escriba debajo de la línea «!» no se guarda y desaparece junto con la pestaña.</li>
+    <li>Lo que deja a medias se conserva aunque cierre la pantalla o la ventana, y vuelve con sus pestañas la próxima vez que la abra. Solo se conserva <strong>en el mismo navegador</strong>; no pasa a otros dispositivos ni a otros navegadores.</li>
+    <li>Si intenta cerrar la página con pestañas a medias, el navegador pregunta si quiere cerrarla.</li>
+    <li>Las etiquetas añadidas en el bloc de notas también aparecen en «Agregar etiqueta del historial» de las pantallas para añadir registros (vea <a href="records.html">Cómo añadir registros</a>).</li>
   </ul>
 
-  <h2>Pasos de operación</h2>
-  <ol>
-    <li>Introduzca el contenido del registro con la sintaxis del bloc de notas en el área de entrada de texto.</li>
-    <li>Si lo necesita, inserte un texto predefinido desde el botón de plantilla. La plantilla se abre en una pestaña nueva, así que el texto sin terminar no se pierde.</li>
-    <li>Haga clic en el botón de guardar para crear el registro.</li>
-    <li>Si incluye una etiqueta que nunca ha usado, se le pregunta «Es una etiqueta nueva. ¿Desea agregarla?». Si la etiqueta es correcta, continúe.</li>
-    <li>Cuando se guarda correctamente, esa pestaña se cierra. Las demás conservan su texto. Si no queda ninguna, se prepara una pestaña vacía.</li>
-    <li>Si el guardado falla, no se guarda nada de ese bloc de notas (no quedan registros guardados a medias). La pestaña permanece abierta: corrija la causa y guarde de nuevo. Escribir solo la línea de tipo seguida de <code>!</code> también es un error (sin contenido) y no guarda nada; la línea problemática se muestra en rosa.</li>
-  </ol>
-
-  <div class="tip">
-    <strong>Consejo:</strong> La confirmación de etiqueta nueva sirve para evitar que se acumulen etiquetas parecidas por errores de escritura. Si el nombre mostrado no es el que pretendía, vuelva atrás y corríjalo.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Las etiquetas que añade en el bloc de notas también aparecen como candidatas en «Agregar etiqueta del historial», tanto en el campo de etiquetas de las pantallas de añadir y editar como en el menú contextual de un registro. Se conservan como un conjunto por registro, y el conjunto del último registro guardado aparece primero.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Aprovechar las plantillas permite introducir datos de forma más eficiente. Resulta práctico configurar como plantilla los patrones de registro que use con frecuencia.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Aunque no memorice la sintaxis del bloc de notas, puede empezar a registrar enseguida usando plantillas.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> En otras pantallas, cada vez que elige «Bloc de notas» en el menú + se abre otra ventana del bloc de notas. Cada ventana puede mostrar una pestaña distinta y, si dos ventanas muestran la misma pestaña, lo que escribe en una aparece en la otra.
-  </div>
-
-  <h2>Documentos relacionados</h2>
+  <h2>Si algo no funciona</h2>
+  <h3>Aparece «Se encontró una línea inválida» y no se guarda</h3>
+  <p>El mensaje indica qué está mal y en qué línea (la parte como «line 3»). Corrija las líneas cuyo rótulo esté en rojo y vuelva a pulsar «Guardar». Si hay aunque sea una línea incorrecta, no se guarda nada (nunca se guarda solo una parte). Lo escrito se queda en la pestaña. Si intentó guardar con «!», solo desaparece la línea «!».</p>
   <ul>
-    <li><a href="kftl-syntax.html">Referencia de sintaxis del bloc de notas</a></li>
-    <li><a href="kftl-template-struct.html">Estructura de plantillas</a></li>
-    <li><a href="mkfl.html">Bloc de notas de tiempo</a></li>
+    <li>«Deja el marcador solo en su línea y escribe el valor en la siguiente»: ha escrito el símbolo y el valor en la misma línea, como «/mood 8». Escriba el valor en la línea siguiente.</li>
+    <li>«Escribe el valor en la línea siguiente»: la línea que sigue al símbolo está vacía.</li>
+    <li>«Por favor, borre la entrada en la línea deshabilitada»: ha escrito una nota en la posición donde terminó el registro anterior (el rótulo de línea es «**********»). Inserte una línea «,» entre ellos.</li>
+    <li>«Error al interpretar la fecha/hora»: el formato de la fecha no es correcto. Los formatos que se pueden usar están en la <a href="kftl-syntax.html#related-time">Referencia de la sintaxis del bloc de notas</a>. También aparece si escribe «,» sin haber completado los campos de una tarea.</li>
+  </ul>
+
+  <h3>Aparece «Es una etiqueta nueva. ¿Desea agregarla?» o «Este es un tablero nuevo. ¿Desea añadirlo?»</h3>
+  <p>Aparece cuando escribe el nombre de una etiqueta o de un tablero que nunca ha usado. Es una confirmación para evitar que, por un error al teclear, se acumulen etiquetas o tableros muy parecidos. Si el nombre es correcto, pulse «Guardar»; si no, pulse «Cancelar» y corríjalo.</p>
+
+  <h3>El dinero gastado quedó como «Ingreso»</h3>
+  <p>El importe de un gasto se escribe con el dinero gastado en negativo (<code>-150</code>). Si lo escribe en positivo, se convierte en un ingreso y el rótulo de línea también muestra «Ingreso». Un registro ya guardado se puede corregir con «Editar» en el menú del clic derecho (pulsación larga) (vea <a href="records.html#menu">Cómo añadir registros</a>).</p>
+
+  <h2>Páginas relacionadas</h2>
+  <ul>
+    <li><a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a>: cómo escribir cada símbolo y los formatos de fecha que se pueden usar</li>
+    <li><a href="kftl-template-struct.html">Estructura de plantillas</a>: crear y modificar plantillas</li>
+    <li><a href="mkfl.html">Pantalla del bloc de notas de tiempo</a>: pantalla con el bloc de notas junto a la lista de entradas de tiempo en curso</li>
+    <li><a href="records.html">Cómo añadir registros</a>: los registros que se añaden con «+» y las operaciones sobre los registros añadidos</li>
   </ul>

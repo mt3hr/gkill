@@ -1,434 +1,71 @@
 <!-- title: Tutorial - Hilfe -->
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Tutorial</span></nav>
   <h1>Tutorial</h1>
-  <p>Hier wird die Verwendung von gkill in einem Grundlagen- und einem Fortgeschrittenenteil erkl&auml;rt. Wenn Sie gkill zum ersten Mal verwenden, lesen Sie bitte zun&auml;chst den Grundlagenteil.</p>
+  <p>gkill ist eine App, mit der Sie Ereignisse des Alltags, Ihre Stimmung, Ihr Geld und Ihre Aufgaben festhalten und später wieder ansehen. Hier probieren Sie im ersten Bildschirm, der „Eintragsansicht“, der Reihe nach aus, wie Sie Einträge anlegen, durchsehen und bearbeiten.</p>
 
   <div class="tip">
-    <strong>&Uuml;ber diesen Dialog:</strong> Dieser Hilfedialog l&auml;sst Mausklicks und Touch-Interaktionen zum Bildschirm dahinter durch. Sie k&ouml;nnen die Anwendung bedienen, w&auml;hrend dieser Dialog ge&ouml;ffnet bleibt.
+    <strong>Über dieses Fenster:</strong> Auch wenn es offen ist, können Sie den Bildschirm dahinter antippen und bedienen. Probieren Sie beim Lesen alles selbst aus. Damit es nicht mehr automatisch erscheint, kreuzen Sie unten „Beim naechsten Start nicht mehr anzeigen“ an und schließen es dann. Um es später erneut zu lesen, öffnen Sie über „Erste Schritte“ oben in der Hilfe, die Sie mit „?“ auf dem Bildschirm öffnen, das „Tutorial“.
   </div>
 
-  <div class="tip">
-    <strong>Nutzung auf dem Smartphone:</strong> gkill funktioniert als PWA (Progressive Web App). W&auml;hlen Sie &bdquo;Zum Startbildschirm hinzuf&uuml;gen&ldquo; (iOS Safari) oder &bdquo;App installieren&ldquo; (Android Chrome) aus dem Browser-Men&uuml;, um die App direkt vom Startbildschirm zu starten.
-  </div>
-
-  <h2>Terminologie</h2>
-  <p>In gkill werden Datentypen als &bdquo;Datensatztypen&ldquo; (Memo, Zeitstempel, Aufgabe usw.) und die Bedienoberfl&auml;chen als &bdquo;Bildschirmnamen&ldquo; (Notizblock, Zeiteintrag-Notizblock, Aufgaben usw.) bezeichnet. Beispielsweise bezieht sich &bdquo;Memo&ldquo; auf den Datentyp Textnotiz, w&auml;hrend &bdquo;Notizblock&ldquo; den Eingabebildschirm bezeichnet. Die im Men&uuml; der &bdquo;+&ldquo;-Schaltfl&auml;che angezeigten Eintr&auml;ge wie &bdquo;Notizblock&ldquo; oder &bdquo;Zeiterfassung&ldquo; sind Bildschirmnamen zum Hinzuf&uuml;gen der jeweiligen Datensatztypen.</p>
-
-  <h2>Zwischen Bildschirmen wechseln</h2>
-  <p>Tippen Sie auf den <strong>Seitentitel</strong> in der Symbolleiste am oberen Bildschirmrand (z.B. &bdquo;Lebenslog-Ansicht&ldquo;, &bdquo;Aufgaben&ldquo; usw.), um ein Dropdown-Men&uuml; zu &ouml;ffnen und zu den verschiedenen Bildschirmen zu navigieren.</p>
-  <table>
-    <tr><th>Bildschirmname</th><th>Beschreibung</th></tr>
-    <tr><td>Lebenslog-Ansicht</td><td>Datens&auml;tze hinzuf&uuml;gen (Schaltfl&auml;che "+"), durchsuchen, suchen und anzeigen</td></tr>
-    <tr><td>Aufgaben</td><td>Aufgabenverwaltung im Kanban-Board</td></tr>
-    <tr><td>Notizblock</td><td>Texteingabe mit Notizblock-Syntax</td></tr>
-    <tr><td>Laufend</td><td>Verwaltung aktiver Zeitstempel-Sitzungen</td></tr>
-    <tr><td>Zeiteintrag-Notizblock</td><td>Gleichzeitige Verwaltung von Notizen und aktiven Zeitstempeln</td></tr>
-    <tr><td>Dashboard</td><td>Aggregation, GPS-Karte und Aufgaben des gew&auml;hlten Tages auf einem Bildschirm</td></tr>
-    <tr><td>Port</td><td>Lebenslog-Ansicht, Aufgaben, laufende Zeiteinträge und Dashboard in eigenen Fenstern anordnen.</td></tr>
-    <tr><td>Saihate</td><td>Spezieller Eingabebildschirm ohne Navigation (f&uuml;r den direkten Start vom Sperrbildschirm oder Startbildschirm)</td></tr>
-  </table>
-
-  <h2>Symbolleisten-Buttons</h2>
-  <p>Die Buttons auf der rechten Seite der Symbolleiste schalten Ansichten innerhalb des aktuellen Bildschirms um.</p>
-  <table>
-    <tr><th>Button</th><th>Funktion</th><th>Verf&uuml;gbar auf</th></tr>
-    <tr><td><span class="icon">&#9776;</span> Seitenleiste</td><td>Such- und Filter-Seitenleiste ein-/ausblenden</td><td>Lebenslog-Ansicht, Aufgaben</td></tr>
-    <tr><td><span class="icon">&#128196;</span> Detailansicht</td><td>Detailpanel des ausgew&auml;hlten Datensatzes ein-/ausblenden</td><td>Lebenslog-Ansicht, Aufgaben</td></tr>
-    <tr><td><span class="icon">&#128202;</span> Aggregation</td><td>Statistik- und Analyseansicht ein-/ausblenden</td><td>Lebenslog-Ansicht</td></tr>
-    <tr><td><span class="icon">&#128197;</span> Kalender</td><td>Kalenderansicht ein-/ausblenden</td><td>Lebenslog-Ansicht, Aufgaben</td></tr>
-    <tr><td><span class="icon">&#128506;</span> Karte</td><td>GPS-Kartenanzeige ein-/ausblenden</td><td>Lebenslog-Ansicht</td></tr>
-    <tr><td>&#10068; Hilfe</td><td>Hilfe f&uuml;r den aktuellen Bildschirm anzeigen</td><td>Alle</td></tr>
-    <tr><td><span class="icon">&#9881;</span> Einstellungen</td><td>Einstellungsbildschirm &ouml;ffnen</td><td>Alle</td></tr>
-  </table>
-
-  <h2>Bildschirm-Kurzreferenz</h2>
-  <table>
-    <tr><th>Bildschirm</th><th>Hauptzweck</th><th>Wann verwenden</th></tr>
-    <tr><td>Lebensprotokoll-Ansicht</td><td>Eintr&auml;ge hinzuf&uuml;gen, durchsuchen und suchen</td><td>Wenn Sie Eintr&auml;ge hinzuf&uuml;gen, &uuml;berpr&uuml;fen oder suchen m&ouml;chten (prim&auml;rer t&auml;glicher Bildschirm)</td></tr>
-    <tr><td>Notizblock</td><td>Text-Batch-Eingabe</td><td>Wenn Sie mehrere Einträge auf einmal eingeben möchten</td></tr>
-    <tr><td>Zeiteintrag-Notizblock</td><td>Notizen und Zeiteinträge gleichzeitig verwalten</td><td>Wenn Sie beim Arbeiten Notizen und Zeiten gleichzeitig aufzeichnen möchten</td></tr>
-    <tr><td>Saihate</td><td>Schnelle Erfassung vom Sperrbildschirm</td><td>Wenn Sie sofort vom Sperrbildschirm oder Widget aufzeichnen m&ouml;chten</td></tr>
-    <tr><td>Aufgaben</td><td>Kanban-Board Aufgabenverwaltung</td><td>Wenn Sie Ihre Aufgaben ordnen und verwalten möchten</td></tr>
-    <tr><td>Laufend</td><td>Aktive Zeitstempel-Verwaltung</td><td>Wenn Sie laufende Zeiteinträge prüfen oder beenden möchten</td></tr>
-    <tr><td>Dashboard</td><td>Einen Tag rückblickend betrachten</td><td>Wenn Sie Aggregation, Karte und Aufgaben eines bestimmten Tages gemeinsam ansehen möchten</td></tr>
-    <tr><td>Port</td><td>Mit mehreren Ansichten arbeiten</td><td>Wenn Sie auf einem großen PC-Bildschirm mehrere Bildschirme vergleichen und bedienen möchten</td></tr>
-  </table>
-  <div class="tip">
-    <strong>Tipp f&uuml;r Anf&auml;nger:</strong> F&uuml;gen Sie Eintr&auml;ge zuerst &uuml;ber die Schaltfl&auml;che "+" in der "Lebensprotokoll-Ansicht" hinzu. Die hinzugef&uuml;gten Eintr&auml;ge k&ouml;nnen direkt in der Zeitachse der Lebensprotokoll-Ansicht eingesehen werden.
-  </div>
-
-  <hr class="section-divider">
-  <h2 style="color: #1976D2;">Grundlagen</h2>
-
-  <h2>1. Bei gkill anmelden</h2>
-  <h3>Erster Start</h3>
-  <p>Wenn Sie gkill zum ersten Mal starten, wird automatisch die Kontoregistrierungsseite angezeigt.</p>
+  <h2>1. Einträge anlegen</h2>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-add-menu.png" alt="Das Menü nach dem Drücken der Schaltfläche ＋. Es zeigt Notizblock, Zeiteintrag-Notizblock, Numerische Datensätze, Lesezeichen, Zeiterfassung, Aufgaben, Ausgaben, Stimmung, Hochladen und Zwischenablage speichern">
+    <figcaption>Das Menü nach dem Drücken von „＋“.</figcaption>
+  </figure>
+  <div class="figure-side-text">
   <ol>
-    <li>Geben Sie eine Benutzer-ID ein (dies wird Ihr Kontoname).</li>
-    <li>Geben Sie ein Passwort ein und best&auml;tigen Sie es durch erneute Eingabe.</li>
-    <li>Geben Sie ein Admin-Passwort ein und best&auml;tigen Sie es (dies setzt das Passwort des automatisch erstellten <code>admin</code>-Kontos, das f&uuml;r die Serververwaltung verwendet wird).</li>
-    <li>Dr&uuml;cken Sie die Schaltfl&auml;che &bdquo;Registrieren&ldquo;, um das Konto zu erstellen.</li>
-    <li>Sie werden zur Anmeldeseite weitergeleitet. Melden Sie sich mit dem erstellten Konto an.</li>
+    <li>Drücken Sie „＋“ unten rechts.</li>
+    <li>Wählen Sie im Menü die Art, die Sie anlegen möchten. Schreiben Sie zuerst im „Notizblock“ eine Zeile mit einem Einfall.</li>
+    <li>Drücken Sie „Speichern“; der Eintrag erscheint in der Liste.</li>
   </ol>
-
-  <h3>Normale Anmeldung</h3>
-  <ol>
-    <li>Geben Sie Ihre Benutzer-ID in das Eingabefeld f&uuml;r die Benutzer-ID ein.</li>
-    <li>Geben Sie Ihr Passwort in das Passwortfeld ein.</li>
-    <li>Klicken Sie auf die Schaltfl&auml;che &bdquo;Anmelden&ldquo; oder dr&uuml;cken Sie die Eingabetaste.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tipp:</strong> Die Sitzung nach der Anmeldung ist 30 Tage g&uuml;ltig. Bis zum Ablauf ist keine erneute Anmeldung erforderlich.
-  </div>
-
-  <h2>2. Eintr&auml;ge hinzuf&uuml;gen</h2>
-  <p>In gkill k&ouml;nnen Sie verschiedene Arten von Lebensprotokollen aufzeichnen. F&uuml;gen Sie Eintr&auml;ge &uuml;ber die Schaltfl&auml;che &bdquo;+&ldquo; unten rechts auf dem Bildschirm hinzu.</p>
-
-  <table>
-    <tr><th>Eintragstyp</th><th>Verwendung</th><th>Eingabebeispiel</th></tr>
-    <tr><td>Memo</td><td>Textnotizen hinterlassen</td><td>&bdquo;Heute war das Wetter sch&ouml;n&ldquo;</td></tr>
-    <tr><td>Zeitstempel</td><td>Zeiterfassung (Start/Ende)</td><td>&bdquo;Besprechung 10:00&ndash;11:30&ldquo;</td></tr>
-    <tr><td>Aufgabe</td><td>Aufgaben verwalten</td><td>&bdquo;Bericht schreiben&ldquo;</td></tr>
-    <tr><td>Ausgabe</td><td>Geldausgaben erfassen</td><td>&bdquo;Supermarkt: Brot 2,50 &euro;&ldquo;</td></tr>
-    <tr><td>Stimmung</td><td>Stimmung als Wert von 0&ndash;10 erfassen</td><td>&bdquo;7&ldquo;</td></tr>
-    <tr><td>Numerische Datens&auml;tze</td><td>Numerische Daten erfassen</td><td>&bdquo;Gewicht: 65,5&ldquo;</td></tr>
-    <tr><td>Lesezeichen</td><td>URLs speichern</td><td>&bdquo;https://example.com&ldquo;</td></tr>
-    <tr><td>Datei</td><td>Bilder und Dateien hochladen</td><td>Fotos, PDFs usw.</td></tr>
-    <tr><td>Zwischenablage speichern</td><td>Inhalt der Zwischenablage als Datei speichern</td><td>Screenshots, kopierte Bilder usw.</td></tr>
-  </table>
-
-  <h3>Schritte zum Hinzuf&uuml;gen eines Eintrags</h3>
-  <ol>
-    <li>Tippen Sie auf die Schaltfl&auml;che &bdquo;+&ldquo; unten rechts auf dem Bildschirm.</li>
-    <li>W&auml;hlen Sie den gew&uuml;nschten Eintragstyp aus.</li>
-    <li>F&uuml;llen Sie das Eingabeformular aus.</li>
-    <li>Dr&uuml;cken Sie die Schaltfl&auml;che &bdquo;Speichern&ldquo;, um den Eintrag zu sichern.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tipp:</strong> Mit dem Notizblock-Bildschirm k&ouml;nnen Sie mehrere Eintr&auml;ge als Text auf einmal eingeben. Weitere Informationen finden Sie im folgenden Abschnitt &bdquo;3. Mehrere Eintr&auml;ge mit dem Notizblock auf einmal eingeben&ldquo;.
-  </div>
-
-  <h2>3. Mehrere Eintr&auml;ge mit dem Notizblock auf einmal eingeben</h2>
-  <p>Auf dem Notizblock-Bildschirm k&ouml;nnen Sie durch einfaches Schreiben von Text mehrere Eintr&auml;ge gleichzeitig erstellen.</p>
-
-  <h3>Grundlegende Verwendung</h3>
-  <ol>
-    <li>&Ouml;ffnen Sie den Notizblock-Bildschirm (w&auml;hlen Sie &bdquo;Notizblock&ldquo; aus dem Men&uuml; der Schaltfl&auml;che &bdquo;+&ldquo;).</li>
-    <li>Geben Sie den zu erfassenden Inhalt in das Textfeld ein.</li>
-    <li>Dr&uuml;cken Sie die Schaltfl&auml;che &bdquo;Speichern&ldquo; (alternativ k&ouml;nnen Sie <code>!</code> eingeben und absenden).</li>
-  </ol>
-
-  <h3>Eingabe mit Vorlagen</h3>
-  <p>Mit Vorlagen k&ouml;nnen Sie Standardtexte mit einem Fingertipp eingeben.</p>
-  <ol>
-    <li>W&auml;hlen Sie auf dem Notizblock-Bildschirm eine Vorlage aus der Vorlagenliste aus.</li>
-    <li>Der Inhalt der Vorlage wird in das Textfeld eingef&uuml;gt.</li>
-    <li>Bearbeiten Sie den Inhalt bei Bedarf und speichern Sie ihn.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tipp:</strong> Es ist praktisch, h&auml;ufig verwendete Erfassungsmuster vorab als Vorlagen zu registrieren. Sie k&ouml;nnen diese &uuml;ber &bdquo;Vorlagenstruktur&ldquo; im Einstellungsbildschirm verwalten.
-  </div>
-
-  <h2>4. Eintr&auml;ge anzeigen und suchen</h2>
-  <p>Auf dem Lebensprotokoll-Ansichtsbildschirm k&ouml;nnen Sie vergangene Eintr&auml;ge als Liste anzeigen und durchsuchen.</p>
-
-  <h3>Grundlegende Bedienung</h3>
-  <ol>
-    <li>&Ouml;ffnen Sie den Lebensprotokoll-Ansichtsbildschirm &uuml;ber die Navigation am oberen Bildschirmrand.</li>
-    <li>Die Eintr&auml;ge werden in chronologischer Reihenfolge angezeigt.</li>
-    <li>Durch &Auml;ndern des Datums k&ouml;nnen Sie Eintr&auml;ge eines bestimmten Tages anzeigen.</li>
-  </ol>
-
-  <h3>Suche und Filterung</h3>
   <ul>
-    <li><strong>Nach Tags filtern:</strong> Sie k&ouml;nnen nur Eintr&auml;ge mit einem bestimmten Tag anzeigen.</li>
-    <li><strong>Datumsbereich:</strong> Wählen Sie im Kalender Start- und Enddatum (bei Bedarf auch Start- und Endzeit), um den Zeitraum einzugrenzen. Ein Zeitfeld leeren Sie über das „×“ darin. Um die Zeitraumangabe ganz aufzuheben, drücken Sie „Leeren“.</li>
-    <li><strong>Textsuche:</strong> Sie k&ouml;nnen nach Eintr&auml;gen suchen, die ein Schl&uuml;sselwort enthalten.</li>
+    <li>Die <strong>Stimmung</strong> vergeben Sie mit Sternen. Wenn Sie die linke Hälfte eines Sterns drücken, wird nur ein halber Stern vergeben.</li>
+    <li>Bei <strong>Ausgaben</strong> geben Sie ausgegebenes Geld als negativen Betrag ein (z. B. <code>-500</code>).</li>
+    <li>Wenn Sie „＋“ lange drücken oder auf dem Bildschirm die Taste <kbd>Enter</kbd> drücken, öffnet sich sofort der Notizblock.</li>
   </ul>
-  <div class="tip">
-    <strong>Tipp:</strong> Wenn Sie die &bdquo;Anzahl der Lebensprotokoll-Ansichtstage&ldquo; in den Einstellungen verk&uuml;rzen, wird das Laden schneller.
+  </div>
   </div>
 
-  <h2>5. Aufgaben verwalten</h2>
-  <p>Auf dem Aufgabenbildschirm k&ouml;nnen Sie Aufgaben im Kanban-Board-Format verwalten.</p>
-
-  <h3>Aufgaben erstellen</h3>
-  <ol>
-    <li>&Ouml;ffnen Sie den Aufgabenbildschirm.</li>
-    <li>F&uuml;gen Sie eine Aufgabe &uuml;ber die Schaltfl&auml;che &bdquo;+&ldquo; hinzu.</li>
-    <li>Geben Sie Titel, Board-Name, F&auml;lligkeitsdatum usw. ein.</li>
-    <li>Nach dem Speichern wird die Aufgabe auf dem angegebenen Board angezeigt.</li>
-  </ol>
-
-  <h3>Aufgaben abschlie&szlig;en</h3>
-  <ol>
-    <li>Tippen Sie auf eine erledigte Aufgabe, um die Details zu &ouml;ffnen.</li>
-    <li>Setzen Sie ein H&auml;kchen, um die Aufgabe als abgeschlossen zu markieren.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tipp:</strong> Erstellen Sie mehrere Boards, um Aufgaben nach Kategorien wie &bdquo;Arbeit&ldquo;, &bdquo;Privat&ldquo; oder &bdquo;Einkaufen&ldquo; zu organisieren.
-  </div>
-
-  <h3>Einen vorhandenen Eintrag zur Aufgabe machen</h3>
-  <p>Einen Eintrag, bei dem Sie denken „darum kümmere ich mich später", können Sie zur Aufgabe machen, ohne eigens eine neue Aufgabe zu schreiben.</p>
-  <ol>
-    <li>Tippen und halten Sie in der Lebensprotokoll-Ansicht oder anderswo den betreffenden Eintrag (mobil) bzw. klicken Sie ihn mit der rechten Maustaste an (Desktop).</li>
-    <li>Wählen Sie „Als Aufgabe anlegen".</li>
-    <li>Legen Sie Boardname, Fälligkeit sowie geplanten Beginn und geplantes Ende fest und speichern Sie.</li>
-    <li>Die Aufgabe erscheint auf dem Board der Aufgabenansicht und lässt sich wie jede andere abhaken.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tipp:</strong> So erstellte Aufgaben haben kein Titelfeld, weil der Inhalt des ursprünglichen Eintrags unverändert angezeigt wird. Beachten Sie: Wenn Sie den ursprünglichen Eintrag löschen, wird die daraus erstellte Aufgabe ebenfalls gelöscht.
-  </div>
-
-  <h2>6. Einstellungen &auml;ndern</h2>
-  <p>&Uuml;ber den Einstellungsbildschirm k&ouml;nnen Sie das Verhalten der Anwendung anpassen.</p>
-
-  <h3>Einstellungsbildschirm &ouml;ffnen</h3>
-  <ol>
-    <li>Tippen Sie auf das Zahnradsymbol in der Symbolleiste am oberen Bildschirmrand.</li>
-    <li>Der Einstellungsbildschirm wird ge&ouml;ffnet.</li>
-  </ol>
-
-  <h3>H&auml;ufig verwendete Einstellungen</h3>
-  <table>
-    <tr><th>Einstellung</th><th>Beschreibung</th></tr>
-    <tr><td>Sprache</td><td>&Auml;ndert die Anzeigesprache der Benutzeroberfl&auml;che.</td></tr>
-    <tr><td>Dunkles Design</td><td>Wechselt zu einem dunklen Farbschema.</td></tr>
-    <tr><td>Standardansicht beim Start</td><td>W&auml;hlt die Seite aus, die nach der Anmeldung zuerst angezeigt wird.</td></tr>
-    <tr><td>Bildspaltenanzahl der Lebensprotokoll-Ansicht</td><td>Passt die Anzahl der Spalten f&uuml;r Bild-Thumbnails an.</td></tr>
-  </table>
-  <div class="tip">
-    <strong>Tipp:</strong> Dr&uuml;cken Sie nach dem &Auml;ndern der Einstellungen die Schaltfl&auml;che &bdquo;&Uuml;bernehmen&ldquo;. Durch Dr&uuml;cken von &bdquo;Abbrechen&ldquo; werden die &Auml;nderungen verworfen.
-  </div>
-
-  <hr class="section-divider">
-  <h2 style="color: #1976D2;">Fortgeschritten</h2>
-
-  <h2>7. Notizblock-Syntax beherrschen</h2>
-  <p>Mit der Notizblock-Syntax k&ouml;nnen Sie verschiedene Arten von Eintr&auml;gen auf einmal eingeben, indem Sie einfach Pr&auml;fixe am Zeilenanfang verwenden.</p>
-
-  <h3>Wichtige Pr&auml;fixe</h3>
-  <table>
-    <tr><th>Pr&auml;fix</th><th>Typ</th><th>Beispiel</th></tr>
-    <tr><td>(keins)</td><td>Memo</td><td><code>Heute war das Wetter sch&ouml;n</code></td></tr>
-    <tr><td><code>&#x3002;</code></td><td>Tag</td><td><code>&#x3002;Tagebuch, Wetter</code></td></tr>
-    <tr><td><code>&#x30FC;&#x307F;</code></td><td>Aufgabe</td><td><code>&#x30FC;&#x307F;</code> &rarr; n&auml;chste Zeile: Titel</td></tr>
-    <tr><td><code>&#x30FC;&#x305F;</code></td><td>Zeitstempel Start</td><td><code>&#x30FC;&#x305F;</code> &rarr; n&auml;chste Zeile: Titel</td></tr>
-    <tr><td><code>&#x30FC;&#x3048;</code></td><td>Zeitstempel Ende</td><td><code>&#x30FC;&#x3048;</code> &rarr; n&auml;chste Zeile: Titel</td></tr>
-    <tr><td><code>&#x30FC;&#x3093;</code></td><td>Ausgabe</td><td><code>&#x30FC;&#x3093;</code> &rarr; n&auml;chste Zeile: Gesch&auml;ft, Artikel, Betrag</td></tr>
-    <tr><td><code>&#x30FC;&#x3089;</code></td><td>Stimmung</td><td><code>&#x30FC;&#x3089;</code> &rarr; n&auml;chste Zeile: Wert (0&ndash;10)</td></tr>
-    <tr><td><code>&#x3001;</code></td><td>Trennzeichen</td><td>Trennt in den n&auml;chsten Datensatz</td></tr>
-    <tr><td><code>&#xFF01;</code></td><td>Speichern</td><td>Eingabe beenden und speichern</td></tr>
-  </table>
-
-  <h3>Beispiel f&uuml;r die Eingabe mehrerer Datens&auml;tze auf einmal</h3>
-  <pre>Heutiges Tagebuch
-&#x3002;Tagebuch
-&#x3001;
-&#x30FC;&#x307F;
-Einkaufen gehen
-&#x3001;
-&#x30FC;&#x3093;
-Supermarkt
-&Auml;pfel
-200
-Milch
-180
-&#x3001;
-&#x30FC;&#x3089;
-8
-&#xFF01;</pre>
-  <p>In diesem Beispiel werden vier Eintr&auml;ge gleichzeitig erstellt: ein Memo, eine Aufgabe, eine Ausgabe und eine Stimmung.</p>
-  <div class="tip">
-    <strong>Tipp:</strong> Eine ausf&uuml;hrliche Syntaxbeschreibung finden Sie in der <a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a>.
-  </div>
-
-  <h2>8. Vorlagen nutzen</h2>
-  <p>Wenn Sie h&auml;ufig verwendete Notizblock-Syntaxmuster als Vorlagen speichern, sparen Sie sich die wiederholte Eingabe.</p>
-
-  <h3>Vorlagenverwaltung</h3>
-  <ol>
-    <li>&Ouml;ffnen Sie den Einstellungsbildschirm.</li>
-    <li>Klicken Sie auf die Schaltfl&auml;che &bdquo;Vorlagenstruktur&ldquo;.</li>
-    <li>Sie k&ouml;nnen Vorlagen hinzuf&uuml;gen, bearbeiten und l&ouml;schen.</li>
-  </ol>
-
-  <h3>Beispiel f&uuml;r die Vorlagenerstellung</h3>
-  <p>Zum Beispiel, um eine t&auml;gliche Tagebuchvorlage zu erstellen:</p>
-  <pre>&#x3002;Tagebuch
-&#x3001;
-&#x30FC;&#x3089;
-</pre>
-  <p>Mit dieser Vorlage wird auf dem Notizblock-Bildschirm mit einem Fingertipp die Tagebuchvorlage eingef&uuml;gt, und Sie m&uuml;ssen nur noch den Memoinhalt und den Stimmungswert erg&auml;nzen.</p>
-  <div class="tip">
-    <strong>Tipp:</strong> Verwenden Sie Ordner, um Vorlagen nach Kategorien zu organisieren und sie leichter zu finden.
-  </div>
-
-  <h2>9. Zeit mit Zeitstempeln erfassen</h2>
-  <table>
-    <tr>
-      <th>Bildschirmname</th>
-      <th>Verwendung</th>
-    </tr>
-    <tr>
-      <td>Zeiteintrag-Notizblock</td>
-      <td>Notizblock und Liste der laufenden Zeiteinträge gemeinsam auf einem Bildschirm verwenden.</td>
-    </tr>
-    <tr>
-      <td>Laufend</td>
-      <td>Liste der aktuell aktiven Zeiterfassungssitzungen. Hier k&ouml;nnen Sitzungen beendet werden.</td>
-    </tr>
-    <tr>
-      <td>Notizblock</td>
-      <td>Zeiterfassung per Text mit Notizblock-Syntax starten und beenden. Kann mit anderen Eintr&auml;gen kombiniert werden.</td>
-    </tr>
-  </table>
-  <p>Mit der Zeitstempel-Funktion k&ouml;nnen Sie Arbeitszeiten und Aktivit&auml;tszeiten genau erfassen. Der &bdquo;Zeiteintrag-Notizblock&ldquo; ist ein eigener Bildschirm, in dem Sie Notizen eingeben und gleichzeitig laufende Zeiteintr&auml;ge verwalten; im Bildschirm &bdquo;Notizblock&ldquo; k&ouml;nnen Sie Zeiteintr&auml;ge mit den Pr&auml;fixen (<code>&#x30FC;&#x305F;</code>/<code>&#x30FC;&#x3048;</code>) zusammen mit anderen Eintr&auml;gen eingeben.</p>
-
-  <h3>Grundlegende Zeitstempel-Bedienung</h3>
-  <ol>
-    <li><strong>Start:</strong> Verwenden Sie das Pr&auml;fix <code>&#x30FC;&#x305F;</code> im Notizblock oder f&uuml;gen Sie einen Zeitstempel &uuml;ber das Men&uuml; &bdquo;+&ldquo; hinzu. Geben Sie Titel und Startzeit an.</li>
-    <li><strong>Ende:</strong> Verwenden Sie das Pr&auml;fix <code>&#x30FC;&#x3048;</code> im Notizblock oder geben Sie die Endzeit im Bearbeitungsbildschirm des Zeitstempels ein. Der Zeitstempel mit dem passenden Titel wird beendet.</li>
-  </ol>
-
-  <h3>Laufende Zeitstempel verwalten</h3>
-  <p>Auf dem Zeitstempel-Listenbildschirm k&ouml;nnen Sie aktuell laufende Zeitstempel einsehen.</p>
+  <h2>2. Durchsehen und suchen</h2>
   <ul>
-    <li>Laufende Zeitstempel werden in einer Liste angezeigt.</li>
-    <li>Durch Antippen k&ouml;nnen Sie die Endzeit festlegen.</li>
-  </ul>
-  <div class="tip">
-    <strong>Tipp:</strong> Mit der Notizblock-Syntax <code>&#x30FC;&#x3044;&#x3048;</code> tritt kein Fehler auf, auch wenn kein passender Zeitstempel vorhanden ist. Das Beenden ist ohne Existenzpr&uuml;fung sicher m&ouml;glich.
-  </div>
-
-  <h2>10. Daten in der Aggregationsansicht analysieren</h2>
-  <p>Die Aggregationsansicht innerhalb der Lebensprotokoll-Ansicht erm&ouml;glicht es Ihnen, erfasste Daten in Zusammenfassungstabellen zu visualisieren.</p>
-
-  <h3>Verwendung der Aggregationsansicht</h3>
-  <ol>
-    <li>Klicken Sie auf das Aggregationssymbol in der Symbolleiste der Lebensprotokoll-Ansicht, um die Aggregationsansicht anzuzeigen.</li>
-    <li>W&auml;hlen Sie Art und Zeitraum der Aggregation aus.</li>
-    <li>Die Daten werden in &Uuml;bersichtstabellen angezeigt.</li>
-  </ol>
-
-  <h3>Aggregationseinstellungen</h3>
-  <p>&Uuml;ber die Schaltfl&auml;che &bdquo;Aggregationsansicht&ldquo; im Einstellungsbildschirm k&ouml;nnen Sie Aggregationsmethoden und die Ansichtskonfiguration verwalten.</p>
-  <div class="tip">
-    <strong>Tipp:</strong> Wenn Sie die Entwicklung von Stimmungswerten oder Ausgabedaten im Zeitverlauf betrachten, werden Lebensmuster sichtbar.
-  </div>
-
-  <h2>11. Externe Integrationen nutzen</h2>
-
-  <h3>URLs mit Bookmarklet erfassen</h3>
-  <p>Wenn Sie ein Bookmarklet in der Lesezeichenleiste Ihres Browsers registrieren, k&ouml;nnen Sie die aktuell angezeigte Webseite mit einem Klick in gkill speichern.</p>
-  <ol>
-    <li>Kopieren Sie die unter &bdquo;Bookmarklet&ldquo; im Einstellungsbildschirm angezeigte URL.</li>
-    <li>Registrieren Sie diese als neues Lesezeichen in der Lesezeichenleiste Ihres Browsers.</li>
-    <li>Klicken Sie auf das registrierte Lesezeichen, w&auml;hrend Sie die zu speichernde Webseite ge&ouml;ffnet haben.</li>
-  </ol>
-
-  <h3>GPS-Aufzeichnung und Kartenanzeige</h3>
-  <p>Wenn GPS-Protokolle aufgezeichnet werden, k&ouml;nnen Sie den Bewegungsverlauf auf einer Karte anzeigen.</p>
-  <ol>
-    <li>Konfigurieren Sie den &bdquo;Google Map API-Schl&uuml;ssel&ldquo; im Einstellungsbildschirm.</li>
-    <li>Wenn GPS-Daten aufgezeichnet sind, steht die Kartenanzeige in der Lebensprotokoll-Ansicht zur Verf&uuml;gung.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tipp:</strong> Erhalten Sie den Google Map API-Schl&uuml;ssel, indem Sie die Maps JavaScript API in der Google Cloud Console aktivieren.
-  </div>
-
-
-  <h3>Einträge externer Dienste per Plugin importieren</h3>
-  <p>Mit einem installierten Plugin erscheinen auch Einträge aus anderen Diensten als gkill in derselben Liste. Standardmäßig sind ChatGPT, Claude.ai, Claude Code, Codex, Antigravity und weitere enthalten.</p>
-  <ol>
-    <li>Legen Sie die ausführbare Datei des Plugins in den vorgesehenen Ordner.</li>
-    <li>Beim Start von gkill wird im selben Ordner automatisch die Konfigurationsdatei erstellt.</li>
-    <li>Tragen Sie in der Konfigurationsdatei den Ordner ein, in dem die zu importierenden Daten liegen.</li>
-    <li>Wenn Sie in der Lebensprotokoll-Ansicht suchen, erscheinen sie neben den anderen Einträgen.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tipp:</strong> Die ausführliche Anleitung finden Sie unter <a href="plugin.html">Plugins</a>.
-  </div>
-
-  <h2>12. Aufzeichnungen teilen</h2>
-  <p>In gkill k&ouml;nnen Sie die aktuell eingegrenzten Suchkriterien direkt in einen Freigabelink verwandeln und anderen Personen zeigen. Geteilt wird nicht eine einzelne Aufzeichnung, sondern alle Aufzeichnungen, die diesen Kriterien entsprechen.</p>
-
-  <h3>Freigabelink erstellen</h3>
-  <ol>
-    <li>Aktivieren Sie &bdquo;Freigabe-Fu&szlig;zeile anzeigen&ldquo; im Einstellungsbildschirm. Die Option ist standardm&auml;&szlig;ig aus, daher ist dies nur einmal zu Beginn n&ouml;tig.</li>
-    <li>&Ouml;ffnen Sie die Seitenleiste in der Lebensprotokoll-Ansicht oder im Aufgabenbildschirm. Am unteren Rand der Seitenleiste erscheint die Freigabe-Fu&szlig;zeile.</li>
-    <li>Passen Sie die Filterbedingungen in der Seitenleiste an, bis sie dem entsprechen, was Sie teilen m&ouml;chten.</li>
-    <li>Dr&uuml;cken Sie die Schaltfl&auml;che &bdquo;Teilen&ldquo; am linken Rand der Fu&szlig;zeile und w&auml;hlen Sie auf dem Bildschirm, der nach der Art der Weitergabe fragt, &bdquo;Diese Ansicht teilen&ldquo;.</li>
-    <li>Legen Sie Titel, Freigabe-Ansichtstyp und die einzubeziehenden Daten fest und speichern Sie.</li>
-    <li>Eine Freigabe-URL wird generiert. Verwenden Sie die passende URL je nach Bedarf:</li>
-  </ol>
-  <table>
-    <tr><th>URL-Typ</th><th>Verwendung</th></tr>
-    <tr><td>Lokal</td><td>Zugriff vom selben Ger&auml;t (localhost)</td></tr>
-    <tr><td>Lokales Netzwerk</td><td>Zugriff von anderen Ger&auml;ten im selben Netzwerk</td></tr>
-    <tr><td>Global</td><td>Externer Zugriff &uuml;ber das Internet</td></tr>
-  </table>
-
-  <h3>Kontrolle der geteilten Daten</h3>
-  <p>Beim Teilen k&ouml;nnen Sie w&auml;hlen, welche Daten einbezogen werden sollen.</p>
-  <table>
-    <tr><th>Option</th><th>Beschreibung</th></tr>
-    <tr><td>Tags</td><td>An die Aufzeichnung angeh&auml;ngte Tags einbeziehen</td></tr>
-    <tr><td>Text</td><td>Textinhalt der Aufzeichnung einbeziehen</td></tr>
-    <tr><td>Zeitstempel</td><td>Zeitstempel-Informationen einbeziehen</td></tr>
-    <tr><td>Standort</td><td>GPS-Standortinformationen einbeziehen</td></tr>
-    <tr><td>Nur Uhrzeit</td><td>Nur Uhrzeitinformationen einbeziehen</td></tr>
-  </table>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Um die URLs f&uuml;r Lokales Netzwerk oder Global zu verwenden, m&uuml;ssen Sie die Serveradresse in den Servereinstellungen konfigurieren. Bereits erstellte Links k&ouml;nnen &uuml;ber &bdquo;Freigabeverwaltung&ldquo; am rechten Rand der Freigabe-Fu&szlig;zeile aufgelistet, bearbeitet und gel&ouml;scht werden.
-  </div>
-
-  <h3>Für Empfänger von Freigabelinks</h3>
-  <p>Durch Öffnen eines Freigabelinks können Sie Aufzeichnungen ohne ein gkill-Konto einsehen.</p>
-  <ul>
-    <li>Der Umfang der angezeigten Aufzeichnungen wird durch die Einstellungen des Link-Erstellers bestimmt.</li>
-    <li>Sie können Aufzeichnungen nicht bearbeiten oder löschen (nur Ansicht).</li>
-    <li>Wenn der Link nicht mehr gültig ist, wenden Sie sich bitte an den Absender.</li>
+    <li>Die Einträge sind vom neuesten an angeordnet. Wenn Sie nach unten blättern, erscheinen ältere Einträge.</li>
+    <li>Öffnen Sie mit „&#9776;“ oben links die Seitenleiste, um nach Stichwort, Datensatztypen und Tags einzugrenzen. Kreuzen Sie die Überschriften an, legen Sie die Bedingungen fest und drücken Sie „Suchen“.</li>
+    <li>Öffnen Sie mit der Kalender-Schaltfläche oben den Kalender und drücken Sie ein Datum; die Liste springt zu diesem Tag.</li>
   </ul>
 
-  <div class="tip">
-    <strong>Sie können auch eine HTML-Datei weitergeben:</strong> Wenn auch Personen, bei denen gkill nicht läuft, die Einträge sehen sollen, wählen Sie in der Freigabe-Fußzeile unter „Teilen“ die Option „HTML exportieren“. So entsteht eine HTML-Datei, die sich allein im eigenen Browser öffnen lässt. Einzelheiten finden Sie in der Hilfe zur <a href="rykv.html">Lebensprotokoll-Ansicht</a> und zum <a href="mi.html">Aufgabenbildschirm</a>.
-  </div>
-
-  <h2>13. Datensicherung und -verwaltung</h2>
-
-  <h3>Servereinstellungen (f&uuml;r Administratoren)</h3>
-  <p>Wenn Sie sich mit einem Administratorkonto anmelden, wird im Einstellungsbildschirm die Schaltfl&auml;che &bdquo;Servereinstellungen&ldquo; angezeigt.</p>
-  <ul>
-    <li><strong>Portnummer:</strong> Sie k&ouml;nnen die Adresse und den Port &auml;ndern, auf denen der Server lauscht (Standard: <code>127.0.0.1:9999</code>, nur von diesem Ger&auml;t aus erreichbar).</li>
-    <li><strong>TLS-Einstellungen:</strong> Sie k&ouml;nnen HTTPS-Kommunikation aktivieren.</li>
-    <li><strong>Zugriffsbeschr&auml;nkung:</strong> Sie k&ouml;nnen den Zugriff auf lokale Verbindungen beschr&auml;nken (standardm&auml;&szlig;ig aktiviert).</li>
+  <h2>3. Einträge bearbeiten</h2>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-context-menu.png" alt="Das Menü nach einem Rechtsklick auf einen Eintrag. Es zeigt Tag hinzufügen, Text hinzufügen, Repost, Als Aufgabe anlegen, Benachrichtigung hinzufügen, Bearbeiten, Verlauf, Inhalt kopieren, ID kopieren, Ordner öffnen, Datei öffnen und Löschen">
+    <figcaption>Das Menü nach einem Rechtsklick auf einen Eintrag.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>Wenn Sie mit der rechten Maustaste auf einen Eintrag klicken (auf dem Smartphone lange drücken), öffnet sich ein Menü mit den Aktionen für diesen Eintrag. Am Anfang brauchen Sie vor allem diese vier:</p>
+  <ul class="terms">
+    <li><strong>Tag hinzufügen</strong> — Hängt eine Markierung wie „Arbeit“ oder „Spaziergang“ an. Später können Sie in der Seitenleiste nach dem Tag suchen.</li>
+    <li><strong>Text hinzufügen</strong> — Ergänzt den Eintrag um einen erläuternden Text.</li>
+    <li><strong>Bearbeiten</strong> — Korrigiert Inhalt oder Datum und Uhrzeit.</li>
+    <li><strong>Löschen</strong> — Löscht den Eintrag.</li>
   </ul>
-
-  <h3>Kontoverwaltung</h3>
-  <p>Administratoren k&ouml;nnen auf dem Bildschirm &bdquo;Kontoverwaltung&ldquo; Benutzerkonten hinzuf&uuml;gen, aktivieren und deaktivieren.</p>
-
-  <h3>Datensicherung</h3>
-  <p>Alle Daten von gkill werden im Home-Verzeichnis gespeichert (Standard: <code>~/gkill</code>; in der Android-App <code>/sdcard/gkill</code>). Beenden Sie f&uuml;r die Sicherung <strong>zuerst gkill und kopieren Sie dann dieses Verzeichnis</strong>. Ein Kopieren bei laufendem gkill kann einen halb geschriebenen Zustand erfassen; da die Daten auf mehrere Datenbanken verteilt sind, k&ouml;nnen deren Speicherzeitpunkte auseinanderfallen, sodass eine besch&auml;digte Sicherung erst beim Wiederherstellen auff&auml;llt. Wenn Sie gkill nicht stoppen k&ouml;nnen, verwenden Sie die Snapshot-Funktion Ihres Dateisystems, die den gesamten Zustand zu einem einzigen Zeitpunkt erfasst.</p>
-  <div class="tip">
-    <strong>Tipp:</strong> Es wird empfohlen, regelm&auml;&szlig;ig zu sichern. Besonders wichtig sind die Verzeichnisse <code>datas/</code> und <code>configs/</code>. Die Verzeichnisse <code>caches/</code> und <code>logs/</code> werden beim Start neu erstellt und m&uuml;ssen nicht einbezogen werden.
+  <p>Die übrigen Punkte sind auf der Seite <a href="records.html#menu">Einträge anlegen</a> zusammengefasst. Mit einem Doppelklick auf einen Eintrag lesen Sie auch lange Notizen vollständig.</p>
   </div>
-  <div class="tip">
-    <strong>Achtung:</strong> Ablagen k&ouml;nnen auch au&szlig;erhalb des Home-Verzeichnisses liegen. Wenn Sie Dateien aus externen Ordnern oder Git-Commit-Verl&auml;ufe usw. einbinden, werden diese beim blo&szlig;en Kopieren des Home-Verzeichnisses &uuml;bersehen. Nehmen Sie die Speicherorte aller eingerichteten Ablagen ebenfalls in Ihre Sicherung auf, und zwar zum selben Zeitpunkt wie den Rest.
-  </div>
-  <div class="tip">
-    <strong>Wiederherstellung pr&uuml;fen:</strong> Eine Sicherung z&auml;hlt erst, wenn sie sich wiederherstellen l&auml;sst. Stellen Sie sie von Zeit zu Zeit tats&auml;chlich an einem vom Produktivsystem getrennten Ort wieder her, starten Sie gkill und pr&uuml;fen Sie, dass es startet und Ihre Aufzeichnungen durchsuchbar sind. So erkennen Sie fehlende Dateien oder Inkonsistenzen, bevor Sie die Sicherung ben&ouml;tigen.
   </div>
 
-  <h2>Verwandte Dokumente</h2>
+  <h2>4. Mehr nutzen</h2>
+  <p>Die Eintragsansicht ist ein Bildschirm, der auf die häufigsten Bedienschritte beschränkt ist. Wenn Sie auch die Boards der Aufgaben, Auswertungen, den Notizblock-Bildschirm usw. nutzen möchten, drücken Sie oben unter „Einstellungen“ auf „Zur Detailansicht wechseln“.</p>
+  <figure>
+    <img src="images/simple-record-view-settings.png" alt="Der Einstellungsbildschirm der Eintragsansicht. Er enthält Neu laden, Zur Detailansicht wechseln, Dunkles Thema, Tag-Struktur, Datensatztypstruktur und Vorlagenstruktur">
+    <figcaption>Die Einstellungen der Eintragsansicht. Mit „Zur Detailansicht wechseln“ wechseln Sie zur Lebenslog-Ansicht.</figcaption>
+  </figure>
+  <p>In der Lebenslog-Ansicht wechseln Sie zu anderen Bildschirmen, indem Sie oben auf den Titel („Lebenslog-Ansicht“) drücken. Um zur Eintragsansicht zurückzukehren, stellen Sie im Einstellungsbildschirm „Anzeige“ auf „Einfache Ansicht“ und drücken „Anwenden“.</p>
+  <div class="tip">
+    <strong>Wenn Sie mit der Lebenslog-Ansicht begonnen haben:</strong> Das Anlegen von Einträgen mit „＋“, das Eingrenzen in der Seitenleiste und das Menü per Rechtsklick (langes Drücken) sind gleich. Anders ist, dass oben rechts zusätzliche Schaltflächen wie Detailansicht, Aggregationsansicht und Karte erscheinen und Sie über den Titel oben zu anderen Bildschirmen wechseln können.
+  </div>
+
+  <h2>Als Nächstes lesen</h2>
   <ul>
-    <li><a href="getting-started.html">Erste Schritte (Ersteinrichtungsanleitung)</a></li>
-    <li><a href="kftl-syntax.html">Notizblock-Syntaxreferenz</a></li>
-    <li><a href="kftl-template-struct.html">Vorlagenstruktur</a></li>
-    <li><a href="application-config.html">Einstellungsbildschirm</a></li>
-    <li><a href="mi.html">Aufgabenbildschirm</a></li>
-    <li><a href="rykv.html">Lebensprotokoll-Ansichtsbildschirm</a></li>
-    <li><a href="plugin.html">Plugins</a></li>
+    <li><a href="tutorial-advanced.html">Tutorial (Fortgeschritten)</a> — Mit der Schreibweise des Notizblocks mehrere Einträge auf einmal anlegen, Vorlagen, Zeiteinträge, Aufgaben, Auswertungen, Anbindung an andere Apps, Teilen, Sicherung</li>
+    <li><a href="simple-record-view.html">Eintragsansicht</a> — Erklärung der Schaltflächen und Menüs dieses Bildschirms</li>
+    <li><a href="getting-started.html">Erste Schritte</a> — Was Sie mit gkill tun können, und die Liste der Bildschirme</li>
   </ul>

@@ -1,97 +1,145 @@
 <!-- title: Servereinstellungen - Hilfe -->
-  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Server-Konfiguration</span></nav>
+  <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Servereinstellungen</span></nav>
   <h1>Servereinstellungen</h1>
-  <p>Dieser Bildschirm konfiguriert das Serververhalten. Nur Administratoren haben Zugriff.</p>
+  <p>Auf diesem Bildschirm legen Sie fest, wie der gkill-Server arbeitet. Sie öffnen ihn etwa, um gkill vom Smartphone oder von anderen Computern aus nutzbar zu machen, um es über <code>https://</code> (TLS) zu öffnen oder um das Profil zu wechseln.</p>
+  <p>Nur der Administrator kann ihn öffnen. Melden Sie sich mit dem Administratorkonto (<code>admin</code>) an und öffnen Sie Einstellungen → Servereinstellungen. Nach der Anmeldung als <code>admin</code> öffnet sich die Lebenslog-Ansicht; wenn Sie oben auf „Einstellungen“ drücken, erscheint oben rechts in den Einstellungen „Servereinstellungen“ (in den Einstellungen der Eintragsansicht gibt es das nicht).</p>
 
-  <h2>Obere Schaltfl&auml;che</h2>
-  <p>Dr&uuml;cken Sie die Schaltfl&auml;che <strong>Kontoverwaltung</strong>, um den Bildschirm zur Kontoverwaltung zu &ouml;ffnen.</p>
+  <h2>So geht's</h2>
 
-  <h2>Einstellungen</h2>
+  <h3>gkill von anderen Geräten aus nutzen</h3>
+  <p>Anfangs lässt sich gkill nur auf dem Computer öffnen, auf dem es läuft (weil „Adresse“ <code>127.0.0.1:9999</code> ist und „Nur lokalen Zugriff erlauben“ angekreuzt ist). Um es vom Smartphone oder von anderen Computern aus zu nutzen, ändern Sie Folgendes.</p>
+  <ol>
+    <li>Setzen Sie „Adresse“ auf <code>:9999</code> (nimmt Verbindungen aus jedem Netzwerk an) oder auf die Netzwerkadresse dieses Computers (z. B. <code>192.168.0.10:9999</code>).</li>
+    <li>Entfernen Sie das Häkchen bei „Nur lokalen Zugriff erlauben“.</li>
+    <li>Wenn Sie sich mit Passwort anmelden, aktivieren Sie wie unten unter „gkill über https (TLS) öffnen“ beschrieben auch TLS.</li>
+    <li>Drücken Sie „Anwenden“. Erscheint „Bitte warten Sie einen Moment und laden Sie neu“, warten Sie kurz und laden die Seite neu. Von anderen Geräten aus öffnen Sie gkill unter <code>http://(Adresse dieses Computers):9999</code> (mit aktiviertem TLS <code>https://</code>).</li>
+  </ol>
+  <div class="tip">
+    <strong>TLS aktiviert lassen:</strong> Öffnen Sie gkill im Browser eines anderen Geräts unter einer <code>http://</code>-Adresse, ist eine Anmeldung mit Passwort aufgrund der Regeln des Browsers nicht möglich (es erscheint „Bitte installieren Sie das Serverzertifikat“). Außerdem wird die Kommunikation bei deaktiviertem TLS unverschlüsselt über das Netzwerk übertragen.
+  </div>
+  <div class="tip">
+    <strong>Bei der Smartphone-App (Android):</strong> Auch der Server in der App richtet sich nach den Einstellungen auf diesem Bildschirm. Tragen Sie unter „Adresse“ nur die Netzwerkadresse dieses Geräts ein (z. B. <code>192.168.0.10:9999</code>), kann sich der Bildschirm der App selbst nicht mehr mit dem Server verbinden. Wenn Sie gkill auch für andere Geräte freigeben, verwenden Sie <code>0.0.0.0:9999</code> oder lassen Sie wie bei <code>:9999</code> den Teil vor dem Doppelpunkt leer (auch nur <code>9999</code> ohne Doppelpunkt führt dazu, dass sich der Bildschirm nicht öffnen lässt). Wenn Sie den Port oder „TLS aktivieren“ ändern und anwenden, öffnet die App den Bildschirm unter der neuen Adresse neu, und Sie müssen sich erneut anmelden.
+  </div>
+
+  <h3>gkill über https (TLS) öffnen</h3>
+  <ol>
+    <li>Drücken Sie „Selbstsignierte TLS-Dateien erzeugen“. Es erscheinen die Speicherorte für Zertifikat und Schlüssel („TLS-CERT-Datei“, „TLS-KEY-Datei“); drücken Sie „Erstellen“. Gleichnamige Dateien werden überschrieben.</li>
+    <li>Kreuzen Sie „TLS aktivieren“ an.</li>
+    <li>Drücken Sie „Anwenden“, warten Sie kurz und öffnen Sie gkill erneut unter der <code>https://</code>-Adresse.</li>
+  </ol>
+  <p>„TLS aktivieren“ lässt sich nur speichern, wenn an den unter „TLS-CERT-Datei“ und „TLS-KEY-Datei“ angegebenen Orten tatsächlich Dateien liegen. Andernfalls erscheint „Zertifikatsdatei wurde nicht erstellt“. Wenn Sie ein eigenes Zertifikat verwenden, tragen Sie dessen Speicherorte in diese beiden Felder ein.</p>
+  <div class="tip">
+    <strong>Tipp:</strong> „Selbstsignierte TLS-Dateien erzeugen“ erstellt ein selbst erstelltes Zertifikat (ohne Signatur einer Zertifizierungsstelle). Beim ersten Öffnen zeigt der Browser eine Warnung an. Wenn Sie wissen, dass es sich um den Computer handelt, auf dem gkill läuft, vertrauen Sie dem Zertifikat und fahren fort.
+  </div>
+
+  <h3>Profile getrennt verwenden</h3>
+  <p>Ein Profil fasst die Einstellungen auf diesem Bildschirm und die Zuweisung der Ablagen aller Konten unter einem Namen zusammen. Verwendet werden nur die Einstellungen des gewählten Profils und die Ablagen mit diesem Profilnamen. Auch die Bildschirmeinstellungen (Anzeige, Standardansicht beim Start usw.) werden je Profil getrennt gespeichert. Normalerweise genügt ein einziges Profil.</p>
+  <ol>
+    <li>Drücken Sie neben „Profil“ auf „＋“, geben Sie einen „Profilname“ ein und drücken Sie „Profil hinzufügen“. Ein neues Profil mit einer Kopie der aktuellen Einstellungen entsteht und ist ausgewählt.</li>
+    <li>Wählen Sie im Feld „Profil“ das gewünschte Profil.</li>
+    <li>Mit „Anwenden“ wechseln Sie zum gewählten Profil.</li>
+  </ol>
+  <div class="tip">
+    <strong>Achtung:</strong> Einem neuen Profil sind noch keine Ablagen zugewiesen. Fügen Sie vor dem Wechsel in der Kontoverwaltung unter „Speicherort zuweisen“ Ablagen mit diesem Profilnamen hinzu (<a href="manage-account.html">Kontoverwaltung</a>). Wechseln Sie ohne Zuweisung, erscheinen keine Einträge mehr in der Liste (die Einträge sind aber nicht verloren). Gibt es zwei oder mehr Profile, können Sie das ausgewählte Profil mit „Löschen“ entfernen.
+  </div>
+
+  <h3>Den Speicherort der Einträge ändern</h3>
+  <p>Ablagen werden für jedes Konto festgelegt. Drücken Sie oben rechts auf „Kontoverwaltung“ und sehen oder ändern Sie sie in der Zeile der betreffenden Person über „Speicherort zuweisen“. Die Schritte finden Sie unter <a href="manage-account.html">Kontoverwaltung</a>.</p>
+
+  <h3>Die Adressen von Freigabe- und Passwort-Links ändern</h3>
+  <p>Bei Freigabe-Links und Links zum Neufestlegen des Passworts stehen drei Adressen nebeneinander: „Lokal“, „Lokales Netzwerk“ und „Global“. Für „Lokales Netzwerk“ wird der „LAN-Hostname“ verwendet, für „Global“ der „Globaler Hostname“. Ist „LAN-Hostname“ leer, wird die Netzwerkadresse dieses Computers verwendet; ist „Globaler Hostname“ leer, erscheint keine „Global“-Adresse.</p>
+
+  <h2>Aufbau des Bildschirms</h2>
+  <p>Die Punkte stehen in dieser Reihenfolge von oben nach unten. Nach Änderungen drücken Sie „Anwenden“.</p>
   <table>
-    <tr><th>Einstellung</th><th>Typ</th><th>Beschreibung</th></tr>
-    <tr><td>Profil</td><td>Dropdown + Hinzuf&uuml;gen/L&ouml;schen</td><td>Aktives Profil ausw&auml;hlen, ein neues erstellen oder ein vorhandenes l&ouml;schen</td></tr>
-    <tr><td>Nur lokalen Zugriff erlauben</td><td>Kontrollk&auml;stchen</td><td>Verbindungen auf lokalen Zugriff beschr&auml;nken (standardm&auml;&szlig;ig aktiviert)</td></tr>
-    <tr><td>Benachrichtigungsdienst</td><td>Kontrollk&auml;stchen</td><td>Push-Benachrichtigungsdienst aktivieren</td></tr>
-    <tr><td>TLS aktivieren</td><td>Kontrollk&auml;stchen</td><td>HTTPS aktivieren</td></tr>
-    <tr><td>Selbstsignierte TLS-Dateien erzeugen</td><td>Schaltfl&auml;che</td><td>Selbstsignierte TLS-Zertifikatsdateien erstellen</td></tr>
-    <tr><td>Adresse</td><td>Text</td><td>Server-Lausch-Adresse. Standard ist <code>127.0.0.1:9999</code> (nur dieses Ger&auml;t). Lassen Sie den Host-Teil leer, wie <code>:9999</code>, um auf allen Netzwerkschnittstellen zu lauschen</td></tr>
-    <tr><td>TLS-CERT-Datei</td><td>Text</td><td>Pfad zur TLS-Zertifikatsdatei</td></tr>
-    <tr><td>TLS-KEY-Datei</td><td>Text</td><td>Pfad zur TLS-Privatschl&uuml;sseldatei</td></tr>
-    <tr><td>Befehl zum &Ouml;ffnen von Verzeichnissen</td><td>Text</td><td>Betriebssystembefehl zum &Ouml;ffnen eines Verzeichnisses</td></tr>
-    <tr><td>Befehl zum &Ouml;ffnen von Dateien</td><td>Text</td><td>Betriebssystembefehl zum &Ouml;ffnen einer Datei</td></tr>
-    <tr><td>Lesezeichen-Zeitlimit</td><td>Zahl (min: 5)</td><td>Zeitlimit in Sekunden f&uuml;r das Abrufen von Lesezeichen</td></tr>
-    <tr><td>Lesezeichen-Benutzeragent</td><td>Text</td><td>User-Agent-Zeichenkette f&uuml;r das Abrufen von Lesezeichen</td></tr>
-    <tr><td>Benutzerdatenverzeichnis</td><td>Text</td><td>Pfad zum Speicherverzeichnis der Benutzerdaten</td></tr>
-    <tr><td>LAN-Hostname</td><td>Text</td><td>Hostname f&uuml;r die &bdquo;LAN&ldquo;-URL von Freigabelinks</td></tr>
-    <tr><td>Globaler Hostname</td><td>Text</td><td>Hostname f&uuml;r die &bdquo;Global&ldquo;-URL von Freigabelinks</td></tr>
+    <tr>
+      <th>Name</th>
+      <th>Beschreibung</th>
+    </tr>
+    <tr>
+      <td>Kontoverwaltung (oben rechts)</td>
+      <td>Öffnet den Bildschirm zum Hinzufügen von Konten, Zurücksetzen von Passwörtern und Zuweisen von Ablagen (<a href="manage-account.html">Kontoverwaltung</a>).</td>
+    </tr>
+    <tr>
+      <td>Profil / ＋ / Löschen</td>
+      <td>Wählt das zu verwendende Profil. Mit „＋“ fügen Sie ein neues Profil hinzu, mit „Löschen“ (erscheint nur bei zwei oder mehr Profilen) entfernen Sie das ausgewählte Profil.</td>
+    </tr>
+    <tr>
+      <td>Nur lokalen Zugriff erlauben</td>
+      <td>gkill lässt sich nur auf dem Computer öffnen, auf dem es läuft. Standardmäßig angekreuzt.</td>
+    </tr>
+    <tr>
+      <td>Benachrichtigungsdienst aktivieren</td>
+      <td>Startet den Mechanismus, der an Einträge angehängte Benachrichtigungen zum festgelegten Zeitpunkt meldet. Standardmäßig angekreuzt.</td>
+    </tr>
+    <tr>
+      <td>TLS aktivieren</td>
+      <td>Ermöglicht das Öffnen über <code>https://</code>. Ohne die Dateien unter „TLS-CERT-Datei“ und „TLS-KEY-Datei“ lässt es sich nicht speichern.</td>
+    </tr>
+    <tr>
+      <td>Selbstsignierte TLS-Dateien erzeugen</td>
+      <td>Schreibt ein selbst erstelltes Zertifikat und einen Schlüssel an die Orte unter „TLS-CERT-Datei“ und „TLS-KEY-Datei“.</td>
+    </tr>
+    <tr>
+      <td>Adresse</td>
+      <td>Adresse und Port, auf denen der Server Verbindungen annimmt. Standard ist <code>127.0.0.1:9999</code> (nur vom selben Computer). Lassen Sie wie bei <code>:9999</code> den Teil vor dem Doppelpunkt leer, werden Verbindungen aus jedem Netzwerk angenommen.</td>
+    </tr>
+    <tr>
+      <td>LAN-Hostname</td>
+      <td>Der Name für die Adresse „Lokales Netzwerk“ in Freigabe- und Passwort-Links.</td>
+    </tr>
+    <tr>
+      <td>Globaler Hostname</td>
+      <td>Der Name für die Adresse „Global“ in Freigabe- und Passwort-Links.</td>
+    </tr>
+    <tr>
+      <td>TLS-CERT-Datei / TLS-KEY-Datei</td>
+      <td>Speicherorte der TLS-Zertifikatsdatei und der Datei mit dem privaten Schlüssel.</td>
+    </tr>
+    <tr>
+      <td>Befehl zum Öffnen des Verzeichnisses / Befehl zum Öffnen einer Datei</td>
+      <td>Die Befehle, die „Ordner öffnen“ und „Datei öffnen“ im Menü eines Eintrags ausführen. <code>$filename</code> wird durch den Speicherort der Datei ersetzt, <code>$dirname</code> durch den Speicherort des Ordners. Die Standardwerte sind für Windows gedacht.</td>
+    </tr>
+    <tr>
+      <td>Lesezeichen-Timeout (Sek.)</td>
+      <td>Wie lange beim Anlegen eines Lesezeichens auf das Abrufen von Titel usw. der Seite gewartet wird (mindestens 5 Sekunden).</td>
+    </tr>
+    <tr>
+      <td>Lesezeichen-User-Agent</td>
+      <td>Der Browsername, mit dem sich gkill beim Abrufen einer Lesezeichen-Seite gegenüber der Website ausgibt.</td>
+    </tr>
+    <tr>
+      <td>Benutzerdatenverzeichnis</td>
+      <td>Der Ort, an dem beim Anlegen eines neuen Kontos der Ordner zum Speichern der Einträge erstellt wird. Eine Änderung verschiebt die Einträge bestehender Konten nicht.</td>
+    </tr>
+    <tr>
+      <td>Anwenden</td>
+      <td>Speichert die Einstellungen und startet den Server automatisch neu. Sie müssen gkill nicht von Hand neu starten.</td>
+    </tr>
+    <tr>
+      <td>Abbrechen</td>
+      <td>Verwirft die Änderungen und schließt.</td>
+    </tr>
   </table>
 
-  <h2>Untere Schaltfl&auml;chen</h2>
-  <p><strong>&Uuml;bernehmen</strong>: Einstellungen speichern.<br><strong>Abbrechen</strong>: &Auml;nderungen verwerfen und den Bildschirm schlie&szlig;en.</p>
-
-  <div class="tip">&Auml;nderungen erfordern einen Neustart des Servers, um wirksam zu werden.</div>
-
-  <h2>gkill von anderen Ger&auml;ten aus verwenden</h2>
-  <p>Standardm&auml;&szlig;ig kann sich nur das Ger&auml;t verbinden, auf dem der Server l&auml;uft (die Lausch-Adresse ist <code>127.0.0.1:9999</code> und &bdquo;Nur lokalen Zugriff erlauben&ldquo; ist aktiviert). Um gkill von einem Smartphone oder einem anderen PC aus zu verwenden, &auml;ndert ein Administrator diese beiden Einstellungen.</p>
-  <ol>
-    <li>Setzen Sie <strong>Adresse</strong> auf <code>:9999</code> (alle Schnittstellen) oder auf die LAN-IP-Adresse dieses Ger&auml;ts (z.B. <code>192.168.0.10:9999</code>).</li>
-    <li>Deaktivieren Sie <strong>Nur lokalen Zugriff erlauben</strong>.</li>
-    <li>Dr&uuml;cken Sie <strong>&Uuml;bernehmen</strong>. Der Server startet neu, und andere Ger&auml;te k&ouml;nnen <code>http://(IP-Adresse dieses Ger&auml;ts):9999</code> &ouml;ffnen.</li>
-  </ol>
-  <div class="tip"><strong>Smartphone-App (Android):</strong> Der Server, der in der App l&auml;uft, folgt ebenfalls den Einstellungen dieses Bildschirms. Wenn Sie bei Adresse nur die LAN-IP-Adresse dieses Ger&auml;ts eintragen (z.B. <code>192.168.0.10:9999</code>), kann der Bildschirm der App selbst den Server nicht mehr erreichen. Um auch andere Ger&auml;te zu bedienen, tragen Sie <code>0.0.0.0:9999</code> ein oder lassen Sie den Host-Teil leer, etwa <code>:9999</code> (auch nur <code>9999</code> ohne Doppelpunkt f&uuml;hrt dazu, dass sich der Bildschirm der App nicht mehr &ouml;ffnen l&auml;sst). Wenn Sie au&szlig;erdem den Lausch-Port oder &bdquo;TLS aktivieren&ldquo; &auml;ndern und &uuml;bernehmen, &ouml;ffnet die App ihren Bildschirm unter der neuen Adresse erneut, und Sie m&uuml;ssen sich neu anmelden.</div>
-  <div class="tip"><strong>Tipp:</strong> Wenn Sie andere Ger&auml;te bedienen, empfehlen wir, <strong>TLS aktivieren</strong> einzuschalten (ein Zertifikat k&ouml;nnen Sie mit &bdquo;Selbstsignierte TLS-Dateien erzeugen&ldquo; erstellen). Bleibt TLS deaktiviert, werden Passw&ouml;rter unverschl&uuml;sselt &uuml;ber das Netzwerk &uuml;bertragen.</div>
-
-
-  <h2>Ablagen verwalten</h2>
-  <p>Ablagen sind die Ordner und Dateien, in denen gkill Ihre Einträge speichert. Sie können je nach Zweck (Notizen, Dateien, GPS-Protokolle usw.) oder Gerät mehrere Ablagen einrichten.</p>
-  <p>Die Ablagen richten Sie für jeden Benutzer über die Schaltfläche „Speicherort zuweisen“ im Bildschirm Kontoverwaltung ein.</p>
-  <h3>Ablage hinzufügen</h3>
-  <ol>
-    <li>Öffnen Sie den Bildschirm Kontoverwaltung und drücken Sie beim betreffenden Benutzer die Schaltfläche „Speicherort zuweisen“.</li>
-    <li>Drücken Sie die Schaltfläche „Hinzufügen“, um eine neue Ablage hinzuzufügen.</li>
-    <li>Konfigurieren Sie folgende Elemente:
-      <ul>
-        <li><strong>Anzeigename</strong>: Name, der in der Lebensprotokoll-Ansicht und in den Filtern angezeigt wird</li>
-        <li><strong>Typ</strong>: Art der zu speichernden Daten. Im Auswahlfeld stehen alphanumerische Namen wie <code>kmemo</code> oder <code>timeis</code>; was sie bedeuten, zeigt die Tabelle im nächsten Abschnitt „Typ auswählen“</li>
-        <li><strong>Pfad</strong>: Pfad des Ordners, in dem die Daten gespeichert werden (für die Dateiverwaltung können auch Platzhalter wie <code>*</code> oder <code>**</code> verwendet werden)</li>
-        <li><strong>Als Schreibziel verwenden</strong>: Legt fest, ob neu hinzugefügte Einträge in dieser Ablage gespeichert werden</li>
-        <li><strong>Aktiviert</strong>: Legt fest, ob diese Ablage bei Suche und Anzeige einbezogen wird</li>
-      </ul>
-    </li>
-    <li>Drücken Sie die Schaltfläche „Speichern“, um die Einstellungen zu übernehmen.</li>
-  </ol>
-  <h3>Typ auswählen</h3>
-  <p>Im Auswahlfeld für den Typ stehen alphanumerische Namen. Folgendes speichert jeder davon.</p>
-  <table>
-    <tr><th>Anzeige im Auswahlfeld</th><th>Was gespeichert wird</th></tr>
-    <tr><td><code>kmemo</code></td><td>Notizen</td></tr>
-    <tr><td><code>timeis</code></td><td>Zeitstempel (Zeiterfassung)</td></tr>
-    <tr><td><code>mi</code></td><td>Aufgaben</td></tr>
-    <tr><td><code>nlog</code></td><td>Ausgaben</td></tr>
-    <tr><td><code>urlog</code></td><td>Lesezeichen</td></tr>
-    <tr><td><code>lantana</code></td><td>Stimmung</td></tr>
-    <tr><td><code>kc</code></td><td>Numerische Einträge</td></tr>
-    <tr><td><code>directory</code></td><td>Hochgeladene Dateien (Bilder, Videos, Dokumente usw.)</td></tr>
-    <tr><td><code>gpslog</code></td><td>GPS-Protokolle im GPX-Format</td></tr>
-    <tr><td><code>git_commit_log</code></td><td>Git-Commit-Historie (schreibgeschützt)</td></tr>
-    <tr><td><code>rekyou</code></td><td>Reposts (erneut angezeigte frühere Einträge)</td></tr>
-    <tr><td><code>mirekyou</code></td><td>Repost-Aufgaben (vorhandene Einträge, die zu Aufgaben gemacht wurden)</td></tr>
-    <tr><td><code>tag</code></td><td>Tags an Einträgen</td></tr>
-    <tr><td><code>text</code></td><td>Ergänzende Texte an Einträgen</td></tr>
-    <tr><td><code>notification</code></td><td>Benachrichtigungen (Erinnerungen) an Einträgen</td></tr>
-  </table>
-  <div class="tip">
-    <strong>Tipp:</strong> <code>tag</code> / <code>text</code> / <code>notification</code> / <code>rekyou</code> / <code>mirekyou</code> speichern Informationen, die an Einträgen hängen, nicht die Einträge selbst. Sie werden normalerweise bei der Ersteinrichtung automatisch angelegt und müssen nicht nachträglich hinzugefügt werden.
-  </div>
-  <div class="tip">
-    <strong>Tipp:</strong> Sie können mehrere Ablagen desselben Typs hinzufügen. Wenn Sie zum Beispiel für jedes Gerät eine eigene Ablage für Textnotizen anlegen, bleiben die Daten der einzelnen Geräte übersichtlich getrennt.
-  </div>
-  <div class="tip">
-    <strong>Tipp:</strong> Neue Einträge werden in der Ablage gespeichert, bei der „Als Schreibziel verwenden“ aktiviert ist. Gibt es mehrere Ablagen desselben Typs, aktivieren Sie diese Option nur bei der einen, die als Schreibziel dienen soll.
-  </div>
-
-  <h2>Verwandte Dokumente</h2>
+  <h2>Gut zu wissen</h2>
   <ul>
-    <li><a href="application-config.html">Einstellungen</a></li>
+    <li>Nach „Anwenden“ ist gkill kurz nicht erreichbar, während der Server neu startet. Wenn andere gkill gerade benutzen, sagen Sie vorher Bescheid.</li>
+    <li>Wenn Sie „Adresse“ oder „TLS aktivieren“ ändern, ändert sich auch die Adresse, unter der Sie gkill öffnen. Öffnen Sie es unter der neuen Adresse erneut.</li>
+  </ul>
+
+  <h2>Wenn etwas nicht klappt</h2>
+  <h3>„Zertifikatsdatei wurde nicht erstellt“ erscheint und es lässt sich nicht speichern</h3>
+  <p>Am Ort unter „TLS-CERT-Datei“ oder „TLS-KEY-Datei“ liegt keine Datei. Erzeugen Sie sie mit „Selbstsignierte TLS-Dateien erzeugen“ oder korrigieren Sie den Ort im Feld, und drücken Sie dann „Anwenden“.</p>
+  <h3>Nach dem Anwenden lässt sich der Bildschirm nicht mehr öffnen</h3>
+  <p>Wenn Sie „Adresse“ oder „TLS aktivieren“ ändern, ändert sich die Adresse zum Öffnen. Prüfen Sie <code>http://</code> bzw. <code>https://</code> und die Portnummer und öffnen Sie gkill erneut. Lässt es sich auch auf dem Computer, auf dem gkill läuft, nicht öffnen, versuchen Sie dort <code>http://localhost:9999</code> (bei aktiviertem TLS <code>https://localhost:9999</code>).</p>
+  <h3>gkill lässt sich von anderen Geräten aus nicht öffnen</h3>
+  <p>Prüfen Sie, ob „Adresse“ noch auf <code>127.0.0.1</code> steht und ob das Häkchen bei „Nur lokalen Zugriff erlauben“ entfernt ist. Möglicherweise blockiert auch die Firewall des Computers den Port. Erscheint „Nur lokaler Zugriff ist erlaubt“, ist das Häkchen noch gesetzt.</p>
+
+  <h2>Verwandte Seiten</h2>
+  <ul>
     <li><a href="manage-account.html">Kontoverwaltung</a></li>
+    <li><a href="login.html">Anmeldebildschirm</a></li>
+    <li><a href="application-config.html">Einstellungsbildschirm</a></li>
+    <li><a href="troubleshooting.html">Wenn ein Fehler erscheint</a></li>
   </ul>

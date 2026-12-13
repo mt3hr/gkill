@@ -1,51 +1,127 @@
 <!-- title: Shared Page - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Shared Page</span></nav>
   <h1>Shared Page</h1>
-  <p>This page is for viewing records that a gkill user has published through a shared link. You can access it without a gkill account.</p>
+  <p>This is the view-only page that opens when you receive a share link from someone who uses gkill. It lists the records or tasks that person chose. You do not need a gkill account or to log in.</p>
+  <p>Each time it is opened, the page is rebuilt from the sharer's current records. If the sharer later adds or corrects records, the changes appear the next time you open it.</p>
 
-  <h2>About This Page</h2>
-  <ul>
-    <li>Anyone with the shared link can view this page.</li>
-    <li>No login to gkill is required.</li>
-    <li>You can only view shared records; editing or deleting is not possible.</li>
-  </ul>
+  <h2>What do you want to do?</h2>
 
-  <h2>Displayed Data</h2>
-  <p>Depending on the shared link settings, records are displayed in one of the following views.</p>
+  <h3>See a record's contents in detail</h3>
+  <ol>
+    <li>Press “Toggle Detail View” in the top bar to show the details panel.</li>
+    <li>Press a record in the list.</li>
+    <li>The details panel shows the full text of that record and its attached tags, texts, notifications and time entries (only those the sharer included).</li>
+  </ol>
+
+  <h3>See places on a map</h3>
+  <ol>
+    <li>Press “Toggle Map” in the top bar to show the map.</li>
+    <li>Press a record in the list, and the map moves to where the person was at the time of that record.</li>
+    <li>Press the track on the map, and the list scrolls to the record at that time.</li>
+  </ol>
+  <p>The map is available only when the sharer included location information.</p>
+
+  <h3>Find by date</h3>
+  <ol>
+    <li>Press “Toggle Calendar” in the top bar to show the calendar.</li>
+    <li>Press a date, and the list (and the map) scrolls to that day.</li>
+  </ol>
+
+  <h3>See shared tasks</h3>
+  <p>When tasks are shared, the tasks are listed in one column on the left and a calendar is shown on the right.</p>
+  <ol>
+    <li>Press a date in the calendar, and the list scrolls to the first task on or after that day.</li>
+    <li>Press a task, and its details (the created, start, end and due dates and times, tags and texts) appear below the calendar.</li>
+  </ol>
+
+  <h2>What's on the screen</h2>
+  <h3>Shared records</h3>
   <table>
     <tr>
-      <th>View Type</th>
+      <th>Name</th>
       <th>Description</th>
     </tr>
     <tr>
-      <td>Lifelog View</td>
-      <td>View shared records in chronological order.</td>
+      <td>Title in the top bar</td>
+      <td>The name the sharer gave to the share.</td>
     </tr>
     <tr>
-      <td>Task View</td>
-      <td>View shared tasks in a board format.</td>
+      <td>Toggle Detail View</td>
+      <td>Shows or hides the details panel for the record you pressed. It is hidden at first.</td>
+    </tr>
+    <tr>
+      <td>Toggle Map</td>
+      <td>Shows or hides the map of location tracks. It is hidden at first.</td>
+    </tr>
+    <tr>
+      <td>Toggle Calendar</td>
+      <td>Shows or hides the calendar. It is hidden at first.</td>
+    </tr>
+    <tr>
+      <td>? (top right)</td>
+      <td>Opens this page in another tab.</td>
+    </tr>
+    <tr>
+      <td>List</td>
+      <td>The shared records are listed in one column.</td>
     </tr>
   </table>
-  <div class="tip">
-    <strong>Tip:</strong> The range of displayed records is determined by the settings of the user who created the shared link.
-  </div>
 
-  <h2>Troubleshooting</h2>
+  <h3>Shared tasks</h3>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Title in the top bar</td>
+      <td>The name the sharer gave to the share.</td>
+    </tr>
+    <tr>
+      <td>List (left)</td>
+      <td>The shared tasks are listed in one column. The checkboxes only show whether a task is done; pressing them changes nothing.</td>
+    </tr>
+    <tr>
+      <td>Calendar (right)</td>
+      <td>Always shown. Press a date, and the list scrolls to that day.</td>
+    </tr>
+    <tr>
+      <td>Details (below the calendar)</td>
+      <td>Shows the dates and times, tags and texts of the task you pressed.</td>
+    </tr>
+  </table>
+
+  <h2>What you cannot do</h2>
+  <ul>
+    <li>You cannot add, edit or delete records or tasks. You cannot change task checkboxes either.</li>
+    <li>You cannot search by keyword or narrow down by conditions.</li>
+    <li>There is no right-click (long-press) menu and no aggregation screen.</li>
+    <li>Things the sharer did not include (tags, texts, time entries, location information and so on) are not shown.</li>
+  </ul>
+
+  <h2>If something goes wrong</h2>
   <table>
     <tr>
       <th>Symptom</th>
-      <th>Solution</th>
+      <th>Cause and what to do</th>
     </tr>
     <tr>
-      <td>Page does not load</td>
-      <td>Check that the shared link is correct. The sharing settings may have been deleted. Please check with the person who sent you the link.</td>
+      <td>The page does not open</td>
+      <td>The sharer's gkill is stopped, or the link's address cannot be reached from the network you are connected to (for example, an address meant for the sharer's home or office network). Check with the person who sent you the link.</td>
     </tr>
     <tr>
-      <td>No data is displayed</td>
-      <td>The sharing settings may have been changed. Please check with the person who sent you the link.</td>
+      <td>“Failed to retrieve share info” appears and nothing is listed</td>
+      <td>The link is wrong, or the sharer has stopped sharing. Check with the person who sent you the link.</td>
     </tr>
     <tr>
-      <td>An error message is displayed</td>
-      <td>The gkill server may be unreachable. Please wait a moment and try again.</td>
+      <td>“Only local access is allowed” appears</td>
+      <td>The sharer's gkill is set so it cannot be opened from other devices. Ask the person who sent you the link to change the setting.</td>
+    </tr>
+    <tr>
+      <td>“A network error occurred. Please check your connection.” appears</td>
+      <td>The sharer's gkill could not be reached. Wait a little and open it again. If that does not help, check with the person who sent you the link.</td>
+    </tr>
+    <tr>
+      <td>Records I could see before are not shown</td>
+      <td>The sharer may have changed the share conditions or the records. Check with the person who sent you the link.</td>
     </tr>
   </table>

@@ -1,62 +1,114 @@
 <!-- title: Login Screen - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Login</span></nav>
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Login Screen</span></nav>
   <h1>Login Screen</h1>
-  <p>The authentication screen for signing in to gkill. Enter your user ID and password to access the application.</p>
+  <p>This is the screen for getting into gkill. Enter your user ID and password to log in. You also use this screen to log in with the administrator account (<code>admin</code>).</p>
+  <p>“?” on the “Password Settings” screen, which you open from a link received from the administrator, also opens this page (see “I received a link to set my password again” below).</p>
 
-  <h2>Screen Elements</h2>
+  <h2>What do you want to do?</h2>
+
+  <h3>Log in</h3>
+  <ol>
+    <li>Enter your account name in “User ID”.</li>
+    <li>Enter your password in “Password”.</li>
+    <li>Press “Login” (pressing the <kbd>Enter</kbd> key in the password field does the same).</li>
+  </ol>
+  <p>After you log in, the screen chosen in “Default View on Startup” in the settings opens. For a newly made account, it is Records. A login lasts 30 days, and during that time you do not need to log in again even if you reopen gkill.</p>
+
+  <h3>Get in without a password</h3>
+  <p>An account with “No password on this PC” checked can get in from a browser on the same computer that runs gkill by leaving “Password” empty and pressing “Login”. The check is set when you make the first account (<a href="getting-started.html">Getting Started</a>), or by the administrator in Account Management.</p>
+  <ul>
+    <li>If exactly one non-administrator account has the check, simply opening the login screen logs you in automatically (“Logging in…” appears).</li>
+    <li>In a browser where you logged out, you are not logged in automatically until you next log in by hand. To switch to another account, log out and then log in again.</li>
+    <li>From a browser on another device, a password is needed even with the check.</li>
+  </ul>
+
+  <h3>Log in as the administrator (admin)</h3>
+  <p>To open the Server Settings or Account Management, log in with the administrator account.</p>
+  <ol>
+    <li>Enter <code>admin</code> in “User ID”.</li>
+    <li>In “Password”, enter the “Admin Password” you set when making the first account, and press “Login”.</li>
+    <li>Life Log View opens. Press “Settings” at the top, and “Server Settings” appears at the top right of the Settings screen.</li>
+  </ol>
+  <p>If you do not know the admin password (you registered it empty, installed with the installer's “Quick install”, or forgot it), set it again by following “I forgot the administrator (admin) password” on the <a href="manage-account.html">Account Management</a> page.</p>
+
+  <h3>I received a link to set my password again</h3>
+  <p>When the administrator resets your password, you receive a link for setting a password. The same goes for an account newly made for you.</p>
+  <ol>
+    <li>Open the link you received in a browser. The “Password Settings” screen opens, with your account name already in “User ID”.</li>
+    <li>Enter the same new password in “Password” and “Password (Confirm)”.</li>
+    <li>Press “Password Settings”. After a moment the screen changes to the login screen; log in with your new password.</li>
+  </ol>
+  <p>The link can be used only once and stops working 72 hours after it is issued. If “The password reset link has expired. Please ask an administrator to reissue it.” appears, ask the administrator for a new link.</p>
+
+  <h2>What's on the screen</h2>
   <table>
     <tr>
-      <th>Element</th>
+      <th>Name</th>
       <th>Description</th>
     </tr>
     <tr>
-      <td>User ID field</td>
-      <td>Enter the user ID of your gkill account.</td>
+      <td>User ID</td>
+      <td>Enter your account name. To get in as the administrator, it is <code>admin</code>.</td>
     </tr>
     <tr>
-      <td>Password field</td>
-      <td>Enter the password for the account.</td>
+      <td>Password</td>
+      <td>Enter your account's password. For an account with “No password on this PC”, you may leave it empty when getting in from the same computer.</td>
     </tr>
     <tr>
-      <td>Login button</td>
-      <td>Signs you in with the credentials you entered.</td>
+      <td>Login</td>
+      <td>Logs in with the user ID and password you entered.</td>
     </tr>
     <tr>
-      <td>Version display</td>
-      <td>The current gkill version number is shown at the top right of the screen.</td>
+      <td>gkill version (top right)</td>
+      <td>The version of the gkill that is running.</td>
+    </tr>
+    <tr>
+      <td>? (top right)</td>
+      <td>Opens this page.</td>
     </tr>
   </table>
 
-  <h2>Steps</h2>
-  <ol>
-    <li>Enter the user ID of your account in the user ID field.</li>
-    <li>Enter your password in the password field.</li>
-    <li>Click the "Login" button or press Enter to sign in.</li>
-    <li>On success you are taken to the default screen set in the settings.</li>
-  </ol>
+  <h2>If something goes wrong</h2>
+  <table>
+    <tr>
+      <th>Message shown</th>
+      <th>Cause and what to do</th>
+    </tr>
+    <tr>
+      <td>Invalid User ID or password</td>
+      <td>The user ID or the password is wrong. Check for typing mistakes. If you forgot your password, ask the administrator for a link to set it again.</td>
+    </tr>
+    <tr>
+      <td>Account has been disabled</td>
+      <td>The administrator has disabled the account. Ask the administrator to check the box at the left end of that account again in Account Management.</td>
+    </tr>
+    <tr>
+      <td>Please complete the password reset</td>
+      <td>Your password is being reset. Your old password can no longer be used. Set a new password with the link you received from the administrator (see “I received a link to set my password again” above).</td>
+    </tr>
+    <tr>
+      <td>Too many login attempts. Please try again later.</td>
+      <td>You failed many times in a short time. Wait about 15 minutes, then log in again.</td>
+    </tr>
+    <tr>
+      <td>A network error occurred. Please check your connection.</td>
+      <td>gkill cannot be reached. Check that gkill is running and that the address you opened is correct.</td>
+    </tr>
+    <tr>
+      <td>Only local access is allowed</td>
+      <td>gkill is set to open only from the computer running it. Open it from that computer, or ask the administrator to make it open from other devices in the <a href="server-config.html">Server Settings</a>.</td>
+    </tr>
+    <tr>
+      <td>Please install the server certificate</td>
+      <td>The login request could not be sent from this browser. If you open the <code>http://</code> address from another device, the browser's rules do not allow logging in with a password. Ask the administrator to enable TLS in the Server Settings, and open the <code>https://</code> address. If a self-made certificate is used, it cannot be opened unless the browser trusts that certificate.</td>
+    </tr>
+  </table>
+  <p>How to read other errors is explained in <a href="troubleshooting.html">When an Error Appears</a>.</p>
 
-  <div class="tip">
-    <strong>Tip:</strong> An account that an administrator marked "No password on this PC" in Account Management can sign in with the password field left empty, from a browser on the same PC that runs gkill. If exactly one non-administrator account is marked, just opening the sign-in screen signs in to it automatically. After you sign out in a browser, it does not sign in automatically again until you next sign in by hand.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> On the very first run, the account registration screen appears automatically. Follow the on-screen instructions to create your user account and set the administrator password. When the screen is opened in a browser on the PC running gkill, a "No password on this PC" checkbox appears. If you check it, you can sign in from this PC without a password, and you can register with the password and the administrator password left blank (a password that cannot be guessed is set instead).
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> A session lasts 30 days after login. You do not need to sign in again until it expires.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> You can also log in with the Enter key, so you can submit right after typing your password.
-  </div>
-
-  <div class="tip">
-    <strong>Troubleshooting:</strong> If you cannot log in, check that your user ID and password are correct.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Related pages</h2>
   <ul>
-    <li><a href="getting-started.html">Getting Started (initial setup guide)</a></li>
-    <li><a href="tutorial.html">Tutorial (Basic + Advanced)</a></li>
+    <li><a href="getting-started.html">Getting Started</a></li>
+    <li><a href="manage-account.html">Account Management</a></li>
+    <li><a href="server-config.html">Server Settings</a></li>
+    <li><a href="troubleshooting.html">When an Error Appears</a></li>
   </ul>

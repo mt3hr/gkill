@@ -1,141 +1,149 @@
-<!-- title: Memo Pad - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Memo Pad</span></nav>
-  <h1>Memo Pad</h1>
-  <p>A screen for recording your life log with memo pad syntax. You can enter several kinds of record at once, all as text.</p>
+<!-- title: Notepad Screen - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Notepad Screen</span></nav>
+  <h1>Notepad Screen</h1>
+  <p>This screen is for writing down whatever comes to mind and keeping it right away. Write something and press “Save”, and one memo is kept.</p>
+  <p>With a fixed way of writing (the notepad syntax), you can also add tags, moods, expenses, tasks, time entries and more from the same box in one go. Usually you open it in a window by choosing “Notepad” from “+” at the bottom right of another screen (long-pressing “+” or pressing the <kbd>Enter</kbd> key also opens it; see <a href="records.html#shortcuts">Adding Records</a>). On screens such as Life Log View, press the title at the top and choose “Notepad” from the menu that appears to open this screen on its own.</p>
 
-  <h2>Toolbar</h2>
+  <h2>What do you want to do?</h2>
+
+  <h3>Write a memo</h3>
+  <ol>
+    <li>Choose “Notepad” from “+”.</li>
+    <li>Write in the input box. However many lines you write, with line breaks, it becomes one memo.</li>
+    <li>Press “Save”. “Saved” appears and the tab you were writing in closes.</li>
+  </ol>
+  <p>Instead of pressing “Save”, you can also write a line with only “!” and press Enter to save.</p>
+
+  <h3>Add a tag or mood at the same time</h3>
+  <p>When you write a fixed symbol at the start of a line, that line is read not as a memo but as a tag or as another kind of record.</p>
+  <pre>Stopped by the bakery near the station
+#walk
+,
+/mood
+8</pre>
+  <ol>
+    <li>Write the memo on the first line, and on the next line write “#” followed by the tag name (“#walk”).</li>
+    <li>A line with only “,” separates it from the next record.</li>
+    <li>Write a line with only “/mood”, and write your mood as a number on the next line. One star equals 2 and half a star equals 1 (<code>8</code> is four stars).</li>
+    <li>Press “Save”. Two records are created: a memo tagged “walk” and a mood record.</li>
+  </ol>
+  <p>How to write expenses, tasks, time entries, numeric records and bookmarks, and the date formats you can use, are listed in the <a href="kftl-syntax.html">Notepad Syntax Reference</a>. For an expense, write money you spent as a negative number (<code>-150</code>).</p>
+
+  <h3 id="line-label">Check how each line is read</h3>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/kftl-line-label.png" alt="Text written in the Notepad. The column to the left of the input box shows, line by line, Memo, Tag, Expense, Shop Name, Title, Mood and Mood Value">
+    <figcaption>The left column is the line label. Lines with the same background color make up one record.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <p>The column to the left of the input box (the line label) shows how each line is read. You can check it here before saving.</p>
+  <ul class="terms">
+    <li>It shows how each line is read, such as “Memo”, “Tag”, “Mood” or “Mood Value”. A “,” separator line shows “------”.</li>
+    <li>When you write a symbol line, the lines below that you have not written yet already show what to write next (“Title”, “Board Name” and so on).</li>
+    <li>The background color of the line label (gray and white) switches with each record. Lines in a row with the same color make up one record.</li>
+    <li>For a line that cannot be read, the line label text turns red (dark red or pink in the dark theme). It changes a moment after you stop typing. Some lines also show what is wrong, such as “Invalid date/time” or “Invalid Amount”.</li>
+    <li>“**********” marks the point where the previous record has ended. A memo written in this position cannot be saved. To continue with a memo, put a “,” line in first.</li>
+  </ul>
+  </div>
+  </div>
+
+  <h3>Set aside a draft and write something else</h3>
+  <ol>
+    <li>Press “+” (“Add tab”) to the right of the tabs. An empty tab is added.</li>
+    <li>Write in the new tab and press “Save”. Only the tab you saved closes; the other tabs stay as they are.</li>
+    <li>Press the original tab to go back to your draft.</li>
+  </ol>
+  <p>A tab is named after the first line of its text (a tab opened from a template is named after the template). Close a tab with its “×”. If it still has text, you are asked “This tab still has text. Close it?”.</p>
+
+  <h3 id="template">Use a template</h3>
+  <ol>
+    <li>Press “Template”. The templates you have made appear as buttons (press a folder button to show what is inside it).</li>
+    <li>Press the template you want. A new tab opens with the template's text in it. The tab you are writing in stays as it is.</li>
+    <li>Fill in what is missing and press “Save”.</li>
+  </ol>
+  <p>Templates are made in “Template Structure” in the settings (<a href="kftl-template-struct.html">Template Structure</a>). There are none at first. A template that ends with a line of only “!” followed by a line break is saved as soon as you choose it.</p>
+
+  <h3>Write while looking at your records (open several windows)</h3>
+  <p>Each time you choose “Notepad” from “+” on another screen, one more Notepad window opens. You can open up to 8; when 8 are open, the newest window comes to the front.</p>
+  <ul>
+    <li>Drag the bar at the top of a window to move it. Drag the bottom-right corner to resize it.</li>
+    <li>Check “Transparent” to make the window semi-transparent so you can see the screen behind it.</li>
+    <li>Close it with “×” or the <kbd>Esc</kbd> key. Your draft is not lost when you close it.</li>
+  </ul>
+  <p>Tabs are shared by all windows. A tab made in one window also appears among the tabs of the other windows. Even if you open the same tab in two windows and press “Save” in both, the record is created only once.</p>
+
+  <h2>What's on the screen</h2>
   <table>
     <tr>
-      <th>Button</th>
-      <th>Description</th>
+      <th>Name</th>
+      <th>What it does / how to use it</th>
     </tr>
     <tr>
-      <td><span class="icon">&#9881;</span> Settings</td>
-      <td>Opens the application settings screen.</td>
+      <td>Title at the top (Notepad)</td>
+      <td>Press it to show a menu for moving to other screens (when this screen is opened on its own).</td>
     </tr>
     <tr>
-      <td>&#10068; Help</td>
-      <td>Displays help for the current screen.</td>
-    </tr>
-  </table>
-
-  <h2>Screen Elements</h2>
-  <table>
-    <tr>
-      <th>Element</th>
-      <th>Description</th>
+      <td>? (Show Help)</td>
+      <td>Opens this page.</td>
     </tr>
     <tr>
-      <td>Text input area</td>
-      <td>The main text area where you enter data with memo pad syntax. You can write records freely across several lines.</td>
-    </tr>
-    <tr>
-      <td>Template button</td>
-      <td>Inserts a frequently used memo pad template into the text area. You choose from the templates defined in the settings.</td>
-    </tr>
-    <tr>
-      <td>Save button</td>
-      <td>Sends what you typed to the server and creates the records.</td>
+      <td>Settings</td>
+      <td>Opens the Settings screen. Not shown when opened in a window; “Transparent” and “×” appear instead.</td>
     </tr>
     <tr>
       <td>Tabs</td>
-      <td>Lets you keep several drafts at once. Each tab holds its own text.</td>
+      <td>One tab per draft. Press one to switch to it. Close it with “×”.</td>
     </tr>
     <tr>
-      <td>Add tab button</td>
-      <td>Adds a new empty tab.</td>
+      <td>+ (Add tab)</td>
+      <td>Adds an empty tab.</td>
     </tr>
     <tr>
-      <td>Close tab button</td>
-      <td>Closes that tab. You are asked first if it still has text.</td>
+      <td>Template</td>
+      <td>Choose a template and open it in a new tab.</td>
+    </tr>
+    <tr>
+      <td>Save</td>
+      <td>Turns the text of the tab you have open into records and closes that tab.</td>
+    </tr>
+    <tr>
+      <td>Line label (the column to the left of the input box)</td>
+      <td>Shows how each line is read (see “Check how each line is read” above).</td>
+    </tr>
+    <tr>
+      <td>Input box</td>
+      <td>Write what you want to keep.</td>
     </tr>
   </table>
 
-  <h2>Working with tabs</h2>
-  <p>You can keep several drafts side by side. If you remember something else while writing one record, press the add tab button, write it in a new tab, and come back to the original tab later.</p>
-  <table>
-    <tr>
-      <th>Action</th>
-      <th>Result</th>
-    </tr>
-    <tr>
-      <td>Press the add tab button</td>
-      <td>An empty tab is added.</td>
-    </tr>
-    <tr>
-      <td>Click a tab name</td>
-      <td>The editor switches to that tab.</td>
-    </tr>
-    <tr>
-      <td>Press the close tab button</td>
-      <td>That tab is closed. You are asked first if it still has text.</td>
-    </tr>
-    <tr>
-      <td>Press the save button</td>
-      <td>Only that tab is saved, and the saved tab is closed. The other tabs stay as they are.</td>
-    </tr>
-    <tr>
-      <td>Choose a template</td>
-      <td>A new tab opens with the template in it. Your unfinished text is not lost.</td>
-    </tr>
-  </table>
-  <p>A tab is named after the template when it was opened from one, otherwise after the first line of its text. A tab with nothing written yet has no name.</p>
-
-  <h3>Opening several memo pads</h3>
-  <p>Choosing "Memo Pad" from the "+" menu on another screen opens one more memo pad window each time. You can place them side by side and write one record while looking at another.</p>
-  <p><strong>The list of tabs is shared by every window.</strong> A tab you create in one window also appears in the tab list of the other. Closing a window does not lose what you were writing.</p>
-  <p>Which tab a window is showing, however, is per window. You can open the same tab in two windows to compare them; even then, saving from both creates the record only once.</p>
-
-  <div class="tip">
-    <strong>Tip:</strong> Unfinished text is kept when you close the screen. The tabs you had open come back the next time you open it.
-  </div>
-
-  <h2>Memo Pad Syntax Overview</h2>
-  <p>Memo pad syntax is a text format structured line by line. A single text entry can create all of the following records at once.</p>
+  <h2>Good to know</h2>
   <ul>
-    <li><strong>Memo:</strong> records a text memo</li>
-    <li><strong>Timestamp:</strong> starts and stops time tracking</li>
-    <li><strong>Task:</strong> adds and updates tasks</li>
-    <li><strong>Bookmark:</strong> saves a URL</li>
-    <li><strong>Numeric record:</strong> records numeric data</li>
-    <li><strong>Expense:</strong> records an amount</li>
-    <li><strong>Mood:</strong> records a mood (0-10)</li>
-    <li><strong>Tagging:</strong> attaches tags to records</li>
+    <li>Writing a line with only “!” and pressing Enter is the same as pressing “Save”. Anything written below the “!” line is not saved and disappears along with the tab.</li>
+    <li>Drafts remain even if you close the screen or window, and come back, tabs and all, the next time you open it. They remain <strong>only in the same browser</strong>; they are not carried over to other devices or browsers.</li>
+    <li>If you try to close the page while a tab still has a draft, the browser asks whether it is OK to close.</li>
+    <li>Tags you add in the Notepad also appear in “Add tag from history” on the screens for adding records (<a href="records.html">Adding Records</a>).</li>
   </ul>
 
-  <h2>Steps</h2>
-  <ol>
-    <li>Enter the content of your records in the text input area using memo pad syntax.</li>
-    <li>Insert a predefined text with the template button if you need one. The template opens in a new tab, so your unfinished text is not lost.</li>
-    <li>Click the save button to create the records.</li>
-    <li>If the text contains a tag you have never used before, you are asked "This is a new tag. Do you want to add it?". If the tag is what you meant, carry on.</li>
-    <li>Once saved successfully, that tab is closed. The other tabs keep their text. When no tab is left, an empty one is prepared for you.</li>
-    <li>If saving fails, nothing from that tab is saved (no partially written records are left behind). The tab stays open, so fix the cause and save again. Writing only a type line followed by <code>!</code> is also an error (no content) and saves nothing; the offending line is shown in pink.</li>
-  </ol>
-
-  <div class="tip">
-    <strong>Tip:</strong> The new-tag confirmation exists to stop near-duplicate tags piling up because of typos. If the tag name shown is not what you meant, go back and correct it.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Tags you attach in the memo pad also become candidates under "Add tag from history" in the tag field of the add and edit screens and in a record's context menu. They are kept as one set per record, and the set from the record saved last comes first.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> Templates make entry much faster. It helps to set up your frequent recording patterns as templates.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> You do not have to memorise memo pad syntax; with templates you can start recording straight away.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> On other screens, choosing "Memo Pad" from the + menu opens another memo pad window each time. Each window can show a different tab, and when two windows show the same tab, what you type in one appears in the other.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>If something goes wrong</h2>
+  <h3>“Invalid line found” appears and nothing is saved</h3>
+  <p>The message shows which line (the “line 3” part) has what problem. Fix the lines whose line label is red, then press “Save” again. If even one line is invalid, nothing is saved (nothing is ever saved halfway). What you wrote stays in the tab. If you tried to save with “!”, only the “!” line is removed.</p>
   <ul>
-    <li><a href="kftl-syntax.html">Memo Pad Syntax Reference</a></li>
-    <li><a href="kftl-template-struct.html">Template Structure</a></li>
-    <li><a href="mkfl.html">Time Tracking + Memo</a></li>
+    <li>“Put the marker alone on its line and the value on the next line” — You wrote the symbol and the value on the same line, like “/mood 8”. Write the value on the next line.</li>
+    <li>“Write the value on the next line” — The line after the symbol is empty.</li>
+    <li>“Please clear the input on the disabled line” — You wrote a memo where the previous record has ended (the line label shows “**********”). Put a “,” line in between.</li>
+    <li>“Failed to parse date/time” — The date is in the wrong format. The formats you can use are in the <a href="kftl-syntax.html#related-time">Notepad Syntax Reference</a>. It also appears when you write “,” without filling in a task's fields.</li>
+  </ul>
+
+  <h3>“This is a new tag. Do you want to add it?” or “This is a new board. Add it?” appears</h3>
+  <p>It appears when you write the name of a tag or board you have never used before. This confirmation prevents similar tags and boards from piling up because of typos. If the name is right, press “Save”; if not, press “Cancel” and fix it.</p>
+
+  <h3>Money you spent was recorded as “Income”</h3>
+  <p>For an expense, write money you spent as a negative number (<code>-150</code>). A positive number becomes income, and the line label also shows “Income”. A record you have already saved can be fixed with “Edit” in the right-click (long-press) menu (<a href="records.html#menu">Adding Records</a>).</p>
+
+  <h2>Related pages</h2>
+  <ul>
+    <li><a href="kftl-syntax.html">Notepad Syntax Reference</a> — How to write each symbol, and the date formats you can use</li>
+    <li><a href="kftl-template-struct.html">Template Structure</a> — Make and edit templates</li>
+    <li><a href="mkfl.html">Time Entry Notepad Screen</a> — A screen with the Notepad alongside a list of ongoing time entries</li>
+    <li><a href="records.html">Adding Records</a> — Records you add with “+”, and what you can do with records you have added</li>
   </ul>

@@ -1,62 +1,114 @@
 <!-- title: Pantalla de inicio de sesión - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Pantalla de inicio de sesión</span></nav>
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Pantalla de inicio de sesión</span></nav>
   <h1>Pantalla de inicio de sesión</h1>
-  <p>Pantalla de autenticación para iniciar sesión en gkill. Introduzca su ID de usuario y contraseña para acceder a la aplicación.</p>
+  <p>Es la pantalla para entrar en gkill. Inicie sesión escribiendo su ID de usuario y su contraseña. También se usa esta pantalla para entrar con la cuenta de administrador (<code>admin</code>).</p>
+  <p>El «?» de la pantalla «Configuración de contraseña», que se abre con el enlace recibido del administrador, también abre esta página (vea «He recibido un enlace para volver a fijar la contraseña» más abajo).</p>
+
+  <h2>En estos casos</h2>
+
+  <h3>Quiero iniciar sesión</h3>
+  <ol>
+    <li>Escriba el nombre de su cuenta en «ID de usuario».</li>
+    <li>Escriba la contraseña en «Contraseña».</li>
+    <li>Pulse «Iniciar sesión» (pulsar la tecla <kbd>Enter</kbd> en el campo de la contraseña hace lo mismo).</li>
+  </ol>
+  <p>Al iniciar sesión, se abre la pantalla elegida en «Vista por defecto al iniciar» de la configuración. En una cuenta recién creada, es la «Vista de registros». La sesión dura 30 días; durante ese tiempo, aunque vuelva a abrirlo, no hace falta volver a iniciar sesión.</p>
+
+  <h3>Quiero entrar sin contraseña</h3>
+  <p>Las cuentas que tienen marcado «Sin contraseña en este PC» pueden entrar desde el navegador del mismo ordenador donde funciona gkill dejando vacío el campo «Contraseña» y pulsando «Iniciar sesión». Esta casilla se marca al crear la primera cuenta (vea <a href="getting-started.html">Primeros pasos</a>) o la marca el administrador en la gestión de cuentas.</p>
+  <ul>
+    <li>Si hay exactamente una cuenta marcada que no es de administrador, se inicia sesión automáticamente con solo abrir la pantalla de inicio de sesión (aparece «Iniciando sesión…»).</li>
+    <li>En un navegador donde se cerró la sesión, no se vuelve a iniciar automáticamente hasta que inicie sesión a mano la próxima vez. Para cambiar a otra cuenta, cierre la sesión y vuelva a entrar.</li>
+    <li>Desde el navegador de otro dispositivo, aunque esté marcada, hace falta la contraseña.</li>
+  </ul>
+
+  <h3>Quiero iniciar sesión como administrador (admin)</h3>
+  <p>Para abrir la configuración del servidor o la gestión de cuentas, entre con la cuenta de administrador.</p>
+  <ol>
+    <li>Escriba <code>admin</code> en «ID de usuario».</li>
+    <li>En «Contraseña», escriba la «Contraseña de administrador» que fijó al crear la primera cuenta y pulse «Iniciar sesión».</li>
+    <li>Se abre la «Vista del registro de vida». Si pulsa «Configuración» arriba, aparece «Configuración del servidor» arriba a la derecha de la pantalla de configuración.</li>
+  </ol>
+  <p>Si no sabe la contraseña de administrador (la dejó vacía al registrarse, instaló con la «Instalación rápida» del instalador o la ha olvidado), vuelva a fijarla con los pasos de «He olvidado la contraseña del administrador (admin)» en <a href="manage-account.html">Gestión de cuentas</a>.</p>
+
+  <h3>He recibido un enlace para volver a fijar la contraseña</h3>
+  <p>Cuando el administrador restablece su contraseña, recibe un enlace para fijarla. Lo mismo ocurre con una cuenta que le acaban de crear.</p>
+  <ol>
+    <li>Abra el enlace recibido en el navegador. Se abre la pantalla «Configuración de contraseña», con el nombre de su cuenta ya puesto en «ID de usuario».</li>
+    <li>Escriba la misma contraseña nueva en «Contraseña» y en «Contraseña (confirmación)».</li>
+    <li>Pulse «Configuración de contraseña». Al poco cambia a la pantalla de inicio de sesión; inicie sesión con la contraseña nueva.</li>
+  </ol>
+  <p>El enlace solo se puede usar una vez y deja de servir 72 horas después de emitirse. Si aparece «El enlace para restablecer la contraseña ha caducado. Pida a un administrador que lo vuelva a emitir.», pida al administrador un enlace nuevo.</p>
 
   <h2>Elementos de la pantalla</h2>
   <table>
     <tr>
-      <th>Elemento</th>
+      <th>Nombre</th>
       <th>Descripción</th>
     </tr>
     <tr>
-      <td>Campo de ID de usuario</td>
-      <td>Introduzca el ID de usuario de su cuenta gkill.</td>
+      <td>ID de usuario</td>
+      <td>Escriba el nombre de la cuenta. Para entrar como administrador, es <code>admin</code>.</td>
     </tr>
     <tr>
-      <td>Campo de contraseña</td>
-      <td>Introduzca la contraseña de la cuenta.</td>
+      <td>Contraseña</td>
+      <td>Escriba la contraseña de la cuenta. En una cuenta con «Sin contraseña en este PC», si entra desde el mismo ordenador, puede dejarla vacía.</td>
     </tr>
     <tr>
-      <td>Botón de inicio de sesión</td>
-      <td>Ejecuta el inicio de sesión con las credenciales introducidas.</td>
+      <td>Iniciar sesión</td>
+      <td>Inicia sesión con el ID de usuario y la contraseña escritos.</td>
     </tr>
     <tr>
-      <td>Indicador de versión</td>
-      <td>Muestra el número de versión actual de gkill en la esquina superior derecha.</td>
+      <td>gkill version (arriba a la derecha)</td>
+      <td>La versión de gkill que está funcionando.</td>
+    </tr>
+    <tr>
+      <td>? (arriba a la derecha)</td>
+      <td>Abre esta página.</td>
     </tr>
   </table>
 
-  <h2>Procedimiento</h2>
-  <ol>
-    <li>Introduzca el ID de usuario de su cuenta en el campo correspondiente.</li>
-    <li>Introduzca la contraseña en el campo correspondiente.</li>
-    <li>Haga clic en el botón "Iniciar sesión" o pulse Enter para autenticarse.</li>
-    <li>Tras una autenticación exitosa, será redirigido a la página predeterminada configurada en los ajustes.</li>
-  </ol>
+  <h2>Si algo no funciona</h2>
+  <table>
+    <tr>
+      <th>Mensaje que aparece</th>
+      <th>Causa y qué hacer</th>
+    </tr>
+    <tr>
+      <td>ID de usuario o contraseña inválidos</td>
+      <td>El ID de usuario o la contraseña no son correctos. Compruebe que no se ha equivocado al escribirlos. Si ha olvidado la contraseña, pida al administrador un enlace para volver a fijarla.</td>
+    </tr>
+    <tr>
+      <td>La cuenta ha sido desactivada</td>
+      <td>El administrador ha desactivado la cuenta. Pídale que vuelva a marcar la casilla del extremo izquierdo de esa cuenta en la gestión de cuentas.</td>
+    </tr>
+    <tr>
+      <td>Por favor, complete el restablecimiento de contraseña</td>
+      <td>Se está restableciendo la contraseña. La contraseña anterior ya no sirve. Fije una contraseña nueva con el enlace recibido del administrador (vea «He recibido un enlace para volver a fijar la contraseña» más arriba).</td>
+    </tr>
+    <tr>
+      <td>Demasiados intentos de inicio de sesión. Inténtelo de nuevo más tarde.</td>
+      <td>Ha fallado muchas veces en poco tiempo. Espere unos 15 minutos y vuelva a iniciar sesión.</td>
+    </tr>
+    <tr>
+      <td>Se produjo un error de red. Compruebe su conexión.</td>
+      <td>No se puede conectar con gkill. Compruebe que gkill está funcionando y que la dirección que abre es correcta.</td>
+    </tr>
+    <tr>
+      <td>Solo se permite el acceso local</td>
+      <td>gkill está configurado para que solo se pueda abrir desde el ordenador donde funciona. Ábralo desde ese ordenador, o pida al administrador que en la <a href="server-config.html">Configuración del servidor</a> permita abrirlo desde otros dispositivos.</td>
+    </tr>
+    <tr>
+      <td>Por favor, instale el certificado del servidor</td>
+      <td>No se pudo enviar la solicitud de inicio de sesión desde este navegador. Si lo abre desde otro dispositivo con una dirección <code>http://</code>, por las reglas del navegador no se puede iniciar sesión con contraseña. Pida al administrador que active TLS en la configuración del servidor y ábralo con la dirección <code>https://</code>. Si se usa un certificado hecho por uno mismo, no se puede abrir mientras el navegador no confíe en ese certificado.</td>
+    </tr>
+  </table>
+  <p>Cómo interpretar los demás errores se explica en <a href="troubleshooting.html">Cuando aparece un error</a>.</p>
 
-  <div class="tip">
-    <strong>Consejo:</strong> Una cuenta que un administrador marc&oacute; como &laquo;Sin contrase&ntilde;a en este PC&raquo; en la gesti&oacute;n de cuentas puede iniciar sesi&oacute;n con el campo de contrase&ntilde;a vac&iacute;o desde un navegador del mismo PC que ejecuta gkill. Si hay exactamente una cuenta marcada que no es de administrador, basta con abrir la pantalla de inicio de sesi&oacute;n para entrar autom&aacute;ticamente. Tras cerrar sesi&oacute;n en un navegador, no vuelve a entrar autom&aacute;ticamente hasta que inicie sesi&oacute;n a mano.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> En la primera ejecución, se mostrara automáticamente una pantalla de registro de cuenta. Siga las instrucciones en pantalla para crear su cuenta de usuario y establecer la contraseña de administrador. Si abre la pantalla en un navegador del PC donde se ejecuta gkill, aparece la casilla «Sin contraseña en este PC». Si la marca, podrá iniciar sesión desde este PC sin contraseña y registrarse dejando en blanco la contraseña y la del administrador (se establece una contraseña imposible de adivinar).
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> La sesión es válida durante 30 días después de iniciar sesión. No necesita volver a iniciar sesión hasta que caduque.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> También puede iniciar sesión pulsando Enter, lo que permite enviar directamente después de introducir la contraseña.
-  </div>
-
-  <div class="tip">
-    <strong>Si no funciona:</strong> Si no puede iniciar sesión, compruebe que su ID de usuario y su contraseña son correctos.
-  </div>
-
-  <h2>Documentos Relacionados</h2>
+  <h2>Páginas relacionadas</h2>
   <ul>
-    <li><a href="getting-started.html">Primeros Pasos (guía de configuración inicial)</a></li>
-    <li><a href="tutorial.html">Tutorial (Básico + Avanzado)</a></li>
+    <li><a href="getting-started.html">Primeros pasos</a></li>
+    <li><a href="manage-account.html">Gestión de cuentas</a></li>
+    <li><a href="server-config.html">Configuración del servidor</a></li>
+    <li><a href="troubleshooting.html">Cuando aparece un error</a></li>
   </ul>

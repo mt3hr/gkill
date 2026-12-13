@@ -1,97 +1,145 @@
-<!-- title: Configuration du serveur - Aide -->
-  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Configuration du serveur</span></nav>
-  <h1>Configuration du serveur</h1>
-  <p>Cet &eacute;cran configure le comportement du serveur. Seuls les administrateurs peuvent y acc&eacute;der.</p>
+<!-- title: Paramètres du serveur - Aide -->
+  <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Paramètres du serveur</span></nav>
+  <h1>Paramètres du serveur</h1>
+  <p>Cet écran règle le fonctionnement du serveur gkill. Ouvrez-le pour rendre gkill utilisable depuis un smartphone ou un autre ordinateur, pour l'ouvrir en <code>https://</code> (TLS), ou pour changer de profil.</p>
+  <p>Seul l'administrateur peut l'ouvrir. Connectez-vous avec le compte administrateur (<code>admin</code>), puis ouvrez Paramètres → Paramètres du serveur. Une connexion avec <code>admin</code> ouvre la Vue du journal de vie : appuyez sur « Paramètres » en haut, et « Paramètres du serveur » apparaît en haut à droite de l'écran des paramètres (il n'existe pas dans l'écran des paramètres de la Vue des enregistrements).</p>
 
-  <h2>Bouton sup&eacute;rieur</h2>
-  <p>Appuyez sur le bouton <strong>Gestion des comptes</strong> pour ouvrir l'&eacute;cran de gestion des comptes.</p>
+  <h2>Que faire si…</h2>
 
-  <h2>Param&egrave;tres</h2>
+  <h3>Je veux l'utiliser depuis d'autres appareils</h3>
+  <p>Au départ, gkill ne s'ouvre que depuis l'ordinateur qui le fait tourner (parce que l'« Adresse » est <code>127.0.0.1:9999</code> et que « Autoriser l'accès local uniquement » est coché). Pour l'utiliser depuis un smartphone ou un autre ordinateur, faites les changements suivants.</p>
+  <ol>
+    <li>Réglez l'« Adresse » sur <code>:9999</code> (accepte depuis n'importe quel réseau) ou sur l'adresse de cet ordinateur sur le réseau (par exemple <code>192.168.0.10:9999</code>).</li>
+    <li>Décochez « Autoriser l'accès local uniquement ».</li>
+    <li>Si vous vous connectez avec un mot de passe, activez aussi TLS en suivant « Je veux l'ouvrir en https (TLS) » ci-dessous.</li>
+    <li>Appuyez sur « Appliquer ». Quand « Veuillez patienter un instant et recharger » s'affiche, attendez un peu puis rechargez la page. Depuis les autres appareils, ouvrez <code>http://(adresse de cet ordinateur):9999</code> (<code>https://</code> si TLS est activé).</li>
+  </ol>
+  <div class="tip">
+    <strong>Activez TLS :</strong> si un autre appareil ouvre une adresse en <code>http://</code> dans son navigateur, les règles du navigateur empêchent la connexion par mot de passe (« Veuillez installer le certificat du serveur » s'affiche). De plus, tant que TLS est désactivé, les échanges circulent sur le réseau sans chiffrement.
+  </div>
+  <div class="tip">
+    <strong>Avec l'application pour smartphone (Android) :</strong> le serveur qui tourne dans l'application suit lui aussi les réglages de cet écran. Si vous écrivez dans l'« Adresse » seulement l'adresse de cet appareil sur le réseau (par exemple <code>192.168.0.10:9999</code>), l'écran de l'application elle-même ne peut plus joindre le serveur. Pour l'ouvrir aussi aux autres appareils, utilisez <code>0.0.0.0:9999</code>, ou laissez vide la partie avant les deux-points comme dans <code>:9999</code> (avec seulement <code>9999</code>, sans les deux-points, l'écran ne s'ouvre plus non plus). Si vous changez le port ou « Activer TLS » et appliquez, l'application rouvre son écran à la nouvelle adresse et vous devez vous reconnecter.
+  </div>
+
+  <h3>Je veux l'ouvrir en https (TLS)</h3>
+  <ol>
+    <li>Appuyez sur « Générer des fichiers TLS auto-signés ». Les emplacements où écrire le certificat et la clé (« Fichier TLS CERT », « Fichier TLS KEY ») s'affichent : appuyez sur « Créer ». Les fichiers de même nom existants sont écrasés.</li>
+    <li>Cochez « Activer TLS ».</li>
+    <li>Appuyez sur « Appliquer », attendez un peu, puis rouvrez gkill avec une adresse en <code>https://</code>.</li>
+  </ol>
+  <p>« Activer TLS » ne peut être enregistré que si des fichiers existent réellement aux emplacements écrits dans « Fichier TLS CERT » et « Fichier TLS KEY ». Sinon, « Le fichier de certificat n'a pas été créé » s'affiche. Pour utiliser votre propre certificat, écrivez ses emplacements dans ces deux champs.</p>
+  <div class="tip">
+    <strong>Astuce :</strong> « Générer des fichiers TLS auto-signés » crée un certificat fait par vous-même (non signé par une autorité de certification). À la première ouverture, le navigateur affiche un avertissement. Si vous savez qu'il s'agit de l'ordinateur qui fait tourner gkill, faites confiance à ce certificat et continuez.
+  </div>
+
+  <h3>Je veux utiliser plusieurs profils</h3>
+  <p>Un profil regroupe sous un nom les réglages de cet écran et l'attribution des dépôts de chaque compte. Seuls les réglages du profil choisi et les dépôts portant ce nom de profil sont utilisés. Les réglages des écrans (affichage, vue par défaut au démarrage, etc.) sont aussi conservés séparément pour chaque profil. En général, on garde un seul profil.</p>
+  <ol>
+    <li>Appuyez sur le « + » à côté de « Profil », saisissez le « Nom du profil » et appuyez sur « Ajouter un profil ». Un nouveau profil, copié des réglages actuels, est créé et sélectionné.</li>
+    <li>Choisissez le profil à utiliser dans le champ « Profil ».</li>
+    <li>Appuyez sur « Appliquer » pour passer au profil choisi.</li>
+  </ol>
+  <div class="tip">
+    <strong>Attention :</strong> aucun dépôt n'est encore attribué à un nouveau profil. Avant de basculer, ajoutez les dépôts de ce nom de profil dans « Attribuer le stockage » de la gestion des comptes (<a href="manage-account.html">Gestion des comptes</a>). Si vous basculez sans attribution, les enregistrements n'apparaissent plus dans les listes (ils ne sont pas effacés pour autant). S'il y a au moins deux profils, « Supprimer » supprime le profil sélectionné.
+  </div>
+
+  <h3>Je veux changer l'emplacement où sont enregistrés les enregistrements</h3>
+  <p>Les dépôts se définissent par compte. Appuyez sur « Gestion des comptes » en haut à droite, puis consultez ou modifiez-les avec « Attribuer le stockage » sur la ligne de la personne. La marche à suivre est dans <a href="manage-account.html">Gestion des comptes</a>.</p>
+
+  <h3>Je veux changer l'adresse des liens de partage et des liens de mot de passe</h3>
+  <p>Les liens de partage et les liens de redéfinition du mot de passe proposent trois adresses : « Local », « Réseau local » et « Global ». « Réseau local » utilise le « Nom d'hôte LAN », et « Global » le « Nom d'hôte global ». Si le « Nom d'hôte LAN » est vide, l'adresse de cet ordinateur sur le réseau est utilisée ; si le « Nom d'hôte global » est vide, l'adresse « Global » n'apparaît pas.</p>
+
+  <h2>Éléments de l'écran</h2>
+  <p>Les éléments sont dans l'ordre, de haut en bas. Après une modification, appuyez sur « Appliquer ».</p>
   <table>
-    <tr><th>Param&egrave;tre</th><th>Type</th><th>Description</th></tr>
-    <tr><td>Profil</td><td>Liste d&eacute;roulante + Ajouter/Supprimer</td><td>S&eacute;lectionner le profil actif, en cr&eacute;er un nouveau ou en supprimer un existant</td></tr>
-    <tr><td>Autoriser l'acc&egrave;s local uniquement</td><td>Case &agrave; cocher</td><td>Restreindre les connexions &agrave; l'acc&egrave;s local uniquement (activ&eacute; par d&eacute;faut)</td></tr>
-    <tr><td>Service de notifications</td><td>Case &agrave; cocher</td><td>Activer le service de notifications push</td></tr>
-    <tr><td>Activer TLS</td><td>Case &agrave; cocher</td><td>Activer HTTPS</td></tr>
-    <tr><td>G&eacute;n&eacute;rer des fichiers TLS auto-sign&eacute;s</td><td>Bouton</td><td>Cr&eacute;er des fichiers de certificat TLS auto-sign&eacute;s</td></tr>
-    <tr><td>Adresse</td><td>Texte</td><td>Adresse d'&eacute;coute du serveur. La valeur par d&eacute;faut est <code>127.0.0.1:9999</code> (cet appareil uniquement). Laissez la partie h&ocirc;te vide, comme <code>:9999</code>, pour &eacute;couter sur toutes les interfaces r&eacute;seau</td></tr>
-    <tr><td>Fichier TLS CERT</td><td>Texte</td><td>Chemin vers le fichier de certificat TLS</td></tr>
-    <tr><td>Fichier TLS KEY</td><td>Texte</td><td>Chemin vers le fichier de cl&eacute; priv&eacute;e TLS</td></tr>
-    <tr><td>Commande d'ouverture de r&eacute;pertoire</td><td>Texte</td><td>Commande du syst&egrave;me d'exploitation pour ouvrir un r&eacute;pertoire</td></tr>
-    <tr><td>Commande d'ouverture de fichier</td><td>Texte</td><td>Commande du syst&egrave;me d'exploitation pour ouvrir un fichier</td></tr>
-    <tr><td>D&eacute;lai d'attente des favoris</td><td>Nombre (min : 5)</td><td>D&eacute;lai d'attente en secondes pour la r&eacute;cup&eacute;ration des favoris</td></tr>
-    <tr><td>Agent utilisateur des favoris</td><td>Texte</td><td>Cha&icirc;ne User-Agent pour la r&eacute;cup&eacute;ration des favoris</td></tr>
-    <tr><td>R&eacute;pertoire de donn&eacute;es utilisateur</td><td>Texte</td><td>Chemin vers le r&eacute;pertoire de stockage des donn&eacute;es utilisateur</td></tr>
-    <tr><td>Nom d'h&ocirc;te LAN</td><td>Texte</td><td>Nom d'h&ocirc;te utilis&eacute; pour l'URL &laquo; LAN &raquo; des liens de partage</td></tr>
-    <tr><td>Nom d'h&ocirc;te global</td><td>Texte</td><td>Nom d'h&ocirc;te utilis&eacute; pour l'URL &laquo; Global &raquo; des liens de partage</td></tr>
+    <tr>
+      <th>Nom</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Gestion des comptes (en haut à droite)</td>
+      <td>Ouvre l'écran qui permet d'ajouter des comptes, de redéfinir les mots de passe et d'attribuer les dépôts (<a href="manage-account.html">Gestion des comptes</a>).</td>
+    </tr>
+    <tr>
+      <td>Profil, +, Supprimer</td>
+      <td>Choisit le profil utilisé. « + » ajoute un nouveau profil, « Supprimer » (affiché seulement s'il y en a au moins deux) supprime le profil sélectionné.</td>
+    </tr>
+    <tr>
+      <td>Autoriser l'accès local uniquement</td>
+      <td>N'autorise l'ouverture que depuis l'ordinateur qui fait tourner gkill. Coché par défaut.</td>
+    </tr>
+    <tr>
+      <td>Activer le service de notification</td>
+      <td>Fait fonctionner le mécanisme qui envoie, à la date/heure prévue, les notifications ajoutées aux enregistrements. Coché par défaut.</td>
+    </tr>
+    <tr>
+      <td>Activer TLS</td>
+      <td>Permet l'ouverture en <code>https://</code>. Ne peut pas être enregistré sans les fichiers de « Fichier TLS CERT » et « Fichier TLS KEY ».</td>
+    </tr>
+    <tr>
+      <td>Générer des fichiers TLS auto-signés</td>
+      <td>Écrit un certificat et une clé faits par vous-même aux emplacements de « Fichier TLS CERT » et « Fichier TLS KEY ».</td>
+    </tr>
+    <tr>
+      <td>Adresse</td>
+      <td>L'adresse et le port sur lesquels le serveur accepte les connexions. Par défaut <code>127.0.0.1:9999</code> (depuis le même ordinateur seulement). En laissant vide la partie avant les deux-points, comme <code>:9999</code>, il accepte depuis n'importe quel réseau.</td>
+    </tr>
+    <tr>
+      <td>Nom d'hôte LAN</td>
+      <td>Le nom utilisé pour l'adresse « Réseau local » des liens de partage et de mot de passe.</td>
+    </tr>
+    <tr>
+      <td>Nom d'hôte global</td>
+      <td>Le nom utilisé pour l'adresse « Global » des liens de partage et de mot de passe.</td>
+    </tr>
+    <tr>
+      <td>Fichier TLS CERT, Fichier TLS KEY</td>
+      <td>Les emplacements du fichier de certificat TLS et du fichier de clé privée.</td>
+    </tr>
+    <tr>
+      <td>Commande d'ouverture de répertoire, Commande d'ouverture de fichier</td>
+      <td>Les commandes lancées par « Ouvrir le dossier » et « Ouvrir le fichier » du menu d'un enregistrement. <code>$filename</code> est remplacé par l'emplacement du fichier, et <code>$dirname</code> par celui du dossier. Les valeurs par défaut sont prévues pour Windows.</td>
+    </tr>
+    <tr>
+      <td>Délai des signets (s)</td>
+      <td>Le temps d'attente pour récupérer le titre, etc. d'une page quand vous ajoutez un signet (5 secondes ou plus).</td>
+    </tr>
+    <tr>
+      <td>Agent utilisateur des signets</td>
+      <td>Le nom de navigateur annoncé au site quand la page d'un signet est récupérée.</td>
+    </tr>
+    <tr>
+      <td>Répertoire des données utilisateur</td>
+      <td>L'endroit où est créé le dossier d'enregistrement d'un nouveau compte. Le modifier ne déplace pas les enregistrements des comptes existants.</td>
+    </tr>
+    <tr>
+      <td>Appliquer</td>
+      <td>Enregistre les réglages et redémarre automatiquement le serveur. Inutile de redémarrer gkill à la main.</td>
+    </tr>
+    <tr>
+      <td>Annuler</td>
+      <td>Abandonne les modifications et ferme.</td>
+    </tr>
   </table>
 
-  <h2>Boutons inf&eacute;rieurs</h2>
-  <p><strong>Appliquer</strong> : Enregistrer les param&egrave;tres.<br><strong>Annuler</strong> : Annuler les modifications et fermer l'&eacute;cran.</p>
-
-  <div class="tip">Les modifications n&eacute;cessitent un red&eacute;marrage du serveur pour prendre effet.</div>
-
-  <h2>Utiliser gkill depuis d'autres appareils</h2>
-  <p>Par d&eacute;faut, seul l'appareil qui ex&eacute;cute le serveur peut se connecter (l'adresse d'&eacute;coute est <code>127.0.0.1:9999</code> et &laquo; Autoriser l'acc&egrave;s local uniquement &raquo; est activ&eacute;). Pour utiliser gkill depuis un smartphone ou un autre PC, un administrateur modifie ces deux param&egrave;tres.</p>
-  <ol>
-    <li>D&eacute;finissez <strong>Adresse</strong> sur <code>:9999</code> (toutes les interfaces) ou sur l'adresse IP de cet appareil sur le r&eacute;seau local (ex. : <code>192.168.0.10:9999</code>).</li>
-    <li>D&eacute;sactivez <strong>Autoriser l'acc&egrave;s local uniquement</strong>.</li>
-    <li>Appuyez sur <strong>Appliquer</strong>. Le serveur red&eacute;marre et les autres appareils peuvent ouvrir <code>http://(adresse IP de cet appareil):9999</code>.</li>
-  </ol>
-  <div class="tip"><strong>Application smartphone (Android) :</strong> Le serveur qui s'ex&eacute;cute dans l'application suit lui aussi les param&egrave;tres de cet &eacute;cran. Si vous indiquez dans Adresse uniquement l'adresse IP de cet appareil sur le r&eacute;seau local (ex. : <code>192.168.0.10:9999</code>), l'&eacute;cran de l'application elle-m&ecirc;me ne pourra plus joindre le serveur. Pour servir aussi d'autres appareils, indiquez <code>0.0.0.0:9999</code> ou laissez la partie h&ocirc;te vide, comme dans <code>:9999</code> (si vous &eacute;crivez seulement <code>9999</code>, sans les deux-points, l'&eacute;cran de l'application ne pourra pas non plus s'ouvrir). De plus, si vous modifiez le port d'&eacute;coute ou Activer TLS puis appliquez, l'application rouvre son &eacute;cran &agrave; la nouvelle adresse et vous devrez vous reconnecter.</div>
-  <div class="tip"><strong>Astuce :</strong> Lorsque vous servez d'autres appareils, il est recommand&eacute; d'activer <strong>Activer TLS</strong> (vous pouvez cr&eacute;er un certificat avec &laquo; G&eacute;n&eacute;rer des fichiers TLS auto-sign&eacute;s &raquo;). Si TLS reste d&eacute;sactiv&eacute;, les mots de passe circulent sur le r&eacute;seau sans chiffrement.</div>
-
-
-  <h2>Gestion du stockage</h2>
-  <p>Les dépôts sont les dossiers et fichiers dans lesquels gkill enregistre vos données. Vous pouvez configurer plusieurs dépôts selon l'usage (mémos, fichiers, journaux GPS, etc.) ou selon l'appareil.</p>
-  <p>Les dépôts se configurent pour chaque utilisateur à partir du bouton d'attribution de stockage de l'écran de gestion des comptes.</p>
-  <h3>Comment ajouter un dépôt</h3>
-  <ol>
-    <li>Ouvrez l'écran de gestion des comptes et appuyez sur le bouton d'attribution de stockage de l'utilisateur concerné.</li>
-    <li>Appuyez sur le bouton « Ajouter » pour ajouter un nouveau dépôt.</li>
-    <li>Configurez les éléments suivants :
-      <ul>
-        <li><strong>Nom d'affichage</strong> : nom affiché dans la vue du journal de vie et dans les filtres</li>
-        <li><strong>Type</strong> : type de données à stocker. La liste déroulante affiche des noms alphanumériques comme <code>kmemo</code> ou <code>timeis</code> ; voir le tableau « Choix du type » ci-dessous pour leur signification</li>
-        <li><strong>Chemin</strong> : chemin du répertoire où les données sont stockées (pour la gestion de fichiers, des caractères génériques comme <code>*</code> ou <code>**</code> peuvent aussi être utilisés)</li>
-        <li><strong>Utiliser comme destination d'écriture</strong> : indique si les nouveaux enregistrements doivent être enregistrés dans ce dépôt</li>
-        <li><strong>Activé</strong> : indique si ce dépôt est inclus dans la recherche et l'affichage</li>
-      </ul>
-    </li>
-    <li>Appuyez sur le bouton « Enregistrer » pour appliquer les réglages.</li>
-  </ol>
-  <h3>Choix du type</h3>
-  <p>La liste déroulante des types affiche des noms alphanumériques. Voici ce que chacun stocke.</p>
-  <table>
-    <tr><th>Ce qu'affiche la liste déroulante</th><th>Ce qui est stocké</th></tr>
-    <tr><td><code>kmemo</code></td><td>Mémos</td></tr>
-    <tr><td><code>timeis</code></td><td>Entrées de temps (enregistrements du temps)</td></tr>
-    <tr><td><code>mi</code></td><td>Tâches</td></tr>
-    <tr><td><code>nlog</code></td><td>Dépenses</td></tr>
-    <tr><td><code>urlog</code></td><td>Signets</td></tr>
-    <tr><td><code>lantana</code></td><td>Humeur</td></tr>
-    <tr><td><code>kc</code></td><td>Enregistrements numériques</td></tr>
-    <tr><td><code>directory</code></td><td>Fichiers téléversés (images, vidéos, documents, etc.)</td></tr>
-    <tr><td><code>gpslog</code></td><td>Journaux GPS au format GPX</td></tr>
-    <tr><td><code>git_commit_log</code></td><td>Historique des commits Git (lecture seule)</td></tr>
-    <tr><td><code>rekyou</code></td><td>Reposts (anciens enregistrements réaffichés)</td></tr>
-    <tr><td><code>mirekyou</code></td><td>Tâches de repost (enregistrements existants transformés en tâches)</td></tr>
-    <tr><td><code>tag</code></td><td>Tags apposés sur les enregistrements</td></tr>
-    <tr><td><code>text</code></td><td>Textes complémentaires ajoutés aux enregistrements</td></tr>
-    <tr><td><code>notification</code></td><td>Notifications (rappels) ajoutées aux enregistrements</td></tr>
-  </table>
-  <div class="tip">
-    <strong>Astuce :</strong> <code>tag</code> / <code>text</code> / <code>notification</code> / <code>rekyou</code> / <code>mirekyou</code> stockent des informations rattachées aux enregistrements, et non les enregistrements eux-mêmes. Ils sont normalement créés lors de la configuration initiale ; vous n'avez donc pas à les ajouter ensuite.
-  </div>
-  <div class="tip">
-    <strong>Astuce :</strong> Vous pouvez ajouter plusieurs dépôts du même type. Par exemple, en séparant le dépôt des mémos textuels par appareil, vous pouvez organiser les données de chaque appareil.
-  </div>
-  <div class="tip">
-    <strong>Astuce :</strong> Le dépôt pour lequel « Utiliser comme destination d'écriture » est activé devient la destination des nouveaux enregistrements. S'il existe plusieurs dépôts du même type, n'activez cette option que pour celui que vous utilisez comme destination d'écriture.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Bon à savoir</h2>
   <ul>
-    <li><a href="application-config.html">Paramètres</a></li>
+    <li>Après « Appliquer », gkill est injoignable un court instant, le temps que le serveur redémarre. Si d'autres personnes l'utilisent, prévenez-les avant d'appuyer.</li>
+    <li>Si vous changez l'« Adresse » ou « Activer TLS », l'adresse à ouvrir change aussi. Rouvrez gkill avec la nouvelle adresse.</li>
+  </ul>
+
+  <h2>En cas de problème</h2>
+  <h3>« Le fichier de certificat n'a pas été créé » s'affiche et l'enregistrement échoue</h3>
+  <p>Il n'y a pas de fichier à l'emplacement de « Fichier TLS CERT » ou de « Fichier TLS KEY ». Créez-les avec « Générer des fichiers TLS auto-signés », ou corrigez l'emplacement dans le champ, puis appuyez sur « Appliquer ».</p>
+  <h3>Après avoir appliqué, l'écran ne s'ouvre plus</h3>
+  <p>Changer l'« Adresse » ou « Activer TLS » change l'adresse à ouvrir. Vérifiez <code>http://</code> ou <code>https://</code> et le numéro de port, puis rouvrez. Si même l'ordinateur qui fait tourner gkill ne peut pas l'ouvrir, essayez <code>http://localhost:9999</code> sur cet ordinateur (<code>https://localhost:9999</code> si TLS est activé).</p>
+  <h3>Impossible de l'ouvrir depuis un autre appareil</h3>
+  <p>Vérifiez que l'« Adresse » n'est pas restée sur <code>127.0.0.1</code> et que « Autoriser l'accès local uniquement » est bien décoché. Il arrive aussi que le pare-feu de l'ordinateur bloque le port. Si « Seul l'accès local est autorisé » s'affiche, la case est encore cochée.</p>
+
+  <h2>Pages associées</h2>
+  <ul>
     <li><a href="manage-account.html">Gestion des comptes</a></li>
+    <li><a href="login.html">Écran de connexion</a></li>
+    <li><a href="application-config.html">Écran des paramètres</a></li>
+    <li><a href="troubleshooting.html">Quand une erreur s'affiche</a></li>
   </ul>

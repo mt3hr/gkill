@@ -1,260 +1,248 @@
 <!-- title: Aggregationsansicht - Hilfe -->
   <nav class="breadcrumb"><a href="getting-started.html">Erste Schritte</a> &gt; <span>Aggregationsansicht</span></nav>
   <h1>Aggregationsansicht</h1>
-  <p>Bildschirm zur Aggregation und Visualisierung von Lebensprotokoll-Daten. Es können Elemente, Listen, Trenddiagramme und Korrelationsdiagramme zum Vergleich mehrerer Metriken definiert werden.</p>
-  <div class="tip">
-    <strong>Tipp:</strong> Die Aggregationsansicht ist eine Umschaltfunktion innerhalb der Lebensprotokoll-Ansicht. Klicken Sie auf das Aggregationssymbol in der Symbolleiste der Lebensprotokoll-Ansicht, um sie anzuzeigen.
+  <p>Mit dieser Funktion zählen Sie Einträge oder bilden Summen und Durchschnitte, um Tendenzen zu erkennen. Sie können sich zum Beispiel „Ausgaben gesamt in diesem Monat“, „Ausgaben je Geschäft“, „Verlauf der Stimmung pro Woche“ oder „Zusammenhang zwischen Schlafdauer und Stimmung am nächsten Tag“ anzeigen lassen.</p>
+  <p>Die Aggregationsansicht hat einen <strong>Ort zum Ansehen</strong> und einen <strong>Ort zum Anlegen</strong>.</p>
+  <ul>
+    <li><strong>Ansehen</strong> – Öffnen Sie sie oben in der Lebenslog-Ansicht mit „Aggregationsansicht umschalten“. Aggregiert werden die Einträge der ausgewählten Spalte. Dieselben Aggregationen erscheinen auch im Dashboard. Hier können Sie nur ansehen, nicht ändern.</li>
+    <li><strong>Anlegen und ändern</strong> – Drücken Sie in den Einstellungen auf „Aggregationsansicht“, öffnet sich der Bearbeitungsbildschirm. Diese Seite öffnet sich auch über „?“ auf diesem Bildschirm.</li>
+  </ul>
+
+  <h2>So geht's</h2>
+
+  <h3>Aggregationen ansehen</h3>
+  <ol>
+    <li>Wählen Sie in der Lebenslog-Ansicht die Spalte, in der die zu aggregierenden Einträge stehen. Um den Zeitraum einzugrenzen, legen Sie in der Seitenleiste unter „Zeitraum“ die Daten fest.</li>
+    <li>Drücken Sie oben auf „Aggregationsansicht umschalten“. Rechts neben der Spalte öffnet sich die Aggregation.</li>
+    <li>Bei vielen Einträgen erscheint zuerst „Daten werden abgerufen“ und „Aggregation läuft“, danach das Ergebnis.</li>
+  </ol>
+  <p>Oben steht der aggregierte Zeitraum (die Daten unter „Zeitraum“ der Spalte; ist keiner festgelegt, das erste und letzte Datum der aggregierten Einträge; gibt es keine Einträge, „Gesamter Zeitraum“). Wenn Sie eine andere Spalte wählen, wird mit deren Einträgen neu aggregiert. Gibt es zwei oder mehr Aggregationsgruppen (Definitionen), wechseln Sie über die Registerkarten oben.</p>
+
+  <h3 id="create">Eine Aggregation anlegen (Beispiel: Ausgaben gesamt)</h3>
+  <figure>
+    <img src="images/dnote-config-button.png" alt="Schaltflächen im unteren Bereich der Einstellungen: Tag-Struktur, Ablagestruktur, Profilstruktur, Datensatztypstruktur, Board-Struktur, Vorlagenstruktur, Aggregationsansicht, Verwandte Informationen, Suchbedingungen, Skills">
+    <figcaption>Schaltflächen im unteren Bereich der Einstellungen. Mit „Aggregationsansicht“ öffnet sich der Bearbeitungsbildschirm.</figcaption>
+  </figure>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/dnote-add-item.png" alt="Bildschirm zum Hinzufügen eines Aggregationselements. Titel ist „Ausgaben gesamt“, Aggregationsziel ist „Gesamtausgaben“, Bedingung ist „Datentyp“ und Bedingungswert ist „Ausgabe“">
+    <figcaption>„Ausgaben gesamt“ wird angelegt. Die Nummern entsprechen den Schritten.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Drücken Sie in den Einstellungen auf „Aggregationsansicht“, um den Bearbeitungsbildschirm zu öffnen.</li>
+    <li>Drücken Sie unten rechts auf „＋“ und wählen Sie „Aggregationselement hinzufügen“.</li>
+    <li>Geben Sie unter „Titel“ <span class="mark">1</span> „Ausgaben gesamt“ ein und wählen Sie unter „Aggregationsziel“ <span class="mark">2</span> „Gesamtausgaben“.</li>
+    <li>Drücken Sie „Bedingung hinzufügen“ <span class="mark">3</span>. Lassen Sie „Bedingung“ auf „Datentyp“, wählen Sie unter „Bedingungswert“ <span class="mark">4</span> „Ausgabe“ und drücken Sie „Speichern“ <span class="mark">5</span>.</li>
+    <li>Drücken Sie im Bearbeitungsbildschirm „Anwenden“ und <strong>in den Einstellungen noch einmal „Anwenden“.</strong> Erst dann wird gespeichert.</li>
+  </ol>
   </div>
+  </div>
+  <p>Welcher Zeitraum aggregiert wird, legen Sie hier nicht fest. Er ergibt sich beim Ansehen aus den Bedingungen der Spalte (etwa „Zeitraum“).</p>
 
-  <h2>Definitionsverwaltung</h2>
+  <h3>Nach Gruppen aggregieren (Beispiel: Ausgaben je Geschäft)</h3>
+  <ol>
+    <li>Wählen Sie im Bearbeitungsbildschirm über „＋“ unten rechts „Aggregationsliste hinzufügen“.</li>
+    <li>Wählen Sie unter „Aggregationsziel“ „Gesamtausgaben“ und unter „Aggregationsschlüssel“ „Geschäftsname“.</li>
+    <li>Setzen Sie mit „Bedingung hinzufügen“ den „Datentyp“ auf „Ausgabe“ und drücken Sie „Speichern“.</li>
+    <li>Drücken Sie „Anwenden“ im Bearbeitungsbildschirm und „Anwenden“ in den Einstellungen.</li>
+  </ol>
+  <p>Die Summe je Geschäft erscheint jeweils in einer eigenen Zeile. Mit „Zugehöriger Monat“ als „Aggregationsschlüssel“ wird nach Monaten aufgeteilt, mit „Zugehöriger Wochentag“ nach Wochentagen.</p>
+
+  <h3>Einen Verlauf als Diagramm ansehen (Beispiel: Stimmung pro Woche)</h3>
+  <ol>
+    <li>Wählen Sie im Bearbeitungsbildschirm über „＋“ unten rechts „Trenddiagramm hinzufügen“.</li>
+    <li>Wählen Sie unter „Aggregationsziel“ „Durchschnittlicher Stimmungswert“, unter „Granularität“ „Wöchentlich“ und unter „Diagrammtyp“ „Linie“ oder „Balken“.</li>
+    <li>Fügen Sie bei Bedarf Bedingungen hinzu, drücken Sie „Speichern“ und dann zweimal „Anwenden“ (im Bearbeitungsbildschirm und in den Einstellungen).</li>
+  </ol>
+  <p>Wenn Sie auf einen Punkt oder Balken im Diagramm drücken, erscheint der Wert für diesen Zeitraum.</p>
+
+  <h3>Den Zusammenhang zwischen zwei Dingen ansehen (Korrelationsdiagramm)</h3>
+  <p>Wählen Sie im Bearbeitungsbildschirm über „＋“ unten rechts „Korrelationsdiagramm hinzufügen“. Dabei werden 2 bis 10 Metriken für denselben Tag, dieselbe Woche oder denselben Monat aggregiert, und die Zusammenhänge zwischen den Metriken erscheinen als Tabelle und Streudiagramm. Für jede Metrik legen Sie „Metrikname“, „Aggregationsziel“ und Bedingungen fest (mit „Metrik hinzufügen“ fügen Sie weitere hinzu).</p>
+  <ul>
+    <li>Wenn Sie auf ein Feld der Tabelle drücken, erscheinen „Korrelationskoeffizient“, die Anzahl der verglichenen Zeiträume („n=“), „p=“, „95%-Konfidenzintervall“ und ein Streudiagramm. Als „Korrelationsmethode“ wählen Sie „Pearson“ oder „Spearman“.</li>
+    <li>Ist der „Zeitversatz“ positiv, wird die Metrik der Zeile als früherer Zeitraum und die Metrik der Spalte als späterer Zeitraum verglichen. Zeiträume, in denen eine der beiden Metriken keine Einträge hat, werden aus der Berechnung ausgeschlossen.</li>
+    <li>Mit „Zeiträume ohne Einträge als 0 werten“ gehen Zeiträume ohne Einträge für diese Metrik als 0 in die Berechnung ein. Das ist nützlich, wenn Sie Dinge, die nicht jeden Tag vorkommen (etwa Einkäufe oder Zeiteinträge), nach „Tagen mit“ und „Tagen ohne“ vergleichen möchten. Es lässt sich nur bei den Aggregationszielen für Anzahl und Summe wählen. Auch Zeiträume vor Beginn Ihrer Aufzeichnungen werden zu 0; grenzen Sie den Zeitraum daher ein.</li>
+    <li>Unter „Zuordnung von Stempeln, die Zeiträume überspannen“ wählen Sie für Zeiteinträge über Tagesgrenzen hinweg „Auf die Zeiträume aufteilen“, „Ganz in den Startzeitraum“ oder „Ganz in den Endzeitraum“. Wenn Sie Schlaf mit einer Metrik für „den Morgen nach dem Aufwachen“ vergleichen möchten, wählen Sie „Ganz in den Endzeitraum“.</li>
+  </ul>
+
+  <h3>Die Einträge einer Aggregation ansehen</h3>
+  <p>Doppelklicken Sie am Ort zum Ansehen auf ein Aggregationselement oder auf eine Zeile einer Aggregationsliste. Es öffnet sich eine Liste der Einträge, aus denen der Wert entstanden ist.</p>
+
+  <h3>Die Einträge einer Aggregation in einer Datei speichern</h3>
+  <p>Wenn Sie am Ort zum Ansehen oben rechts auf „Herunterladen“ drücken, werden die für die Aggregation verwendeten Einträge selbst in einer Datei (<code>gkill_export_data_….json</code>) gespeichert. Das Ergebnis der Aggregation wird damit nicht gespeichert.</p>
+
+  <h3>Angelegte Aggregationen ändern, löschen oder umsortieren</h3>
+  <p>Das erledigen Sie im Bearbeitungsbildschirm, den Sie in den Einstellungen mit „Aggregationsansicht“ öffnen.</p>
+  <ul>
+    <li>Ändern und löschen: Klicken Sie mit der rechten Maustaste auf ein Aggregationselement, eine Aggregationsliste oder ein Diagramm und wählen Sie „Bearbeiten“ oder „Löschen“. Ein Aggregationselement können Sie auch per Doppelklick zum Bearbeiten öffnen.</li>
+    <li>Umsortieren: Am Computer können Sie die Elemente ziehen (Aggregationslisten und Diagramme fassen Sie an der Überschrift).</li>
+  </ul>
+  <p>Wenn Sie fertig sind, drücken Sie „Anwenden“ im Bearbeitungsbildschirm und „Anwenden“ in den Einstellungen.</p>
+
+  <h3>Aggregationen in Gruppen aufteilen</h3>
+  <p>Sie können Aggregationen in Gruppen (Definitionen) aufteilen, etwa „Haushalt“ und „Gesundheit“. Mit „＋“ („Definition hinzufügen“) neben den Registerkarten oben im Bearbeitungsbildschirm fügen Sie eine Gruppe hinzu und geben unter „Definitionsname“ einen Namen ein. Um die aktuelle Gruppe zu löschen, drücken Sie auf den Papierkorb („Definition löschen“) neben dem Namen (er erscheint nur, wenn es zwei oder mehr Gruppen gibt).</p>
+
+  <h2>Aufbau des Bildschirms</h2>
+  <h3>Bearbeitungsbildschirm</h3>
+  <figure>
+    <img src="images/dnote-editor.png" alt="Bearbeitungsbildschirm der Aggregationsansicht. Oben die Registerkarten der Definitionen und der Definitionsname, darunter die Spalten der Aggregationselemente und die Aggregationslisten, unten rechts ＋ und Anwenden">
+    <figcaption>Der Bearbeitungsbildschirm (Fenster nach rechts vergrößert). Die Nummern entsprechen der Tabelle unten.</figcaption>
+  </figure>
   <table>
     <tr>
-      <th>Element</th>
-      <th>Beschreibung</th>
+      <th>Nr.</th>
+      <th>Name</th>
+      <th>Wirkung / Verwendung</th>
     </tr>
     <tr>
-      <td>Registerkarten</td>
-      <td>Jede Aggregationsdefinition wird als Registerkarte angezeigt. Klicken Sie auf eine Registerkarte, um zwischen Definitionen zu wechseln.</td>
+      <td><span class="mark">1</span></td>
+      <td>Transparent / ? / × (Leiste oben)</td>
+      <td>Mit „Transparent“ wird das Fenster halb durchsichtig, sodass Sie die Einstellungen dahinter sehen. „?“ öffnet diese Seite, „×“ schließt das Fenster.</td>
     </tr>
     <tr>
-      <td>Definitionsname</td>
-      <td>Textfeld zum Bearbeiten des Namens der Aggregationsdefinition.</td>
+      <td><span class="mark">2</span></td>
+      <td>Registerkarten / ＋ (Definition hinzufügen)</td>
+      <td>Wechselt zwischen den Aggregationsgruppen. Mit „＋“ fügen Sie eine Gruppe hinzu.</td>
     </tr>
     <tr>
-      <td>＋-Schaltfläche (neben Registerkarten)</td>
-      <td>Fügt eine neue Aggregationsdefinition hinzu.</td>
+      <td><span class="mark">3</span></td>
+      <td>Definitionsname / Papierkorb (Definition löschen)</td>
+      <td>Ändert den Namen der aktuellen Gruppe. Mit dem Papierkorb löschen Sie die Gruppe.</td>
     </tr>
     <tr>
-      <td>Löschen-Schaltfläche</td>
-      <td>Löscht die aktuell angezeigte Aggregationsdefinition.</td>
+      <td><span class="mark">4</span></td>
+      <td>Spalte hinzufügen / Spalte löschen</td>
+      <td>Aggregationselemente stehen in senkrechten Spalten. Mit der Schaltfläche ganz rechts („Spalte hinzufügen“) fügen Sie eine Spalte hinzu, mit der Schaltfläche über einer Spalte („Spalte löschen“) löschen Sie die Spalte samt ihren Aggregationselementen. Die letzte Spalte lässt sich nicht löschen.</td>
     </tr>
     <tr>
-      <td>Schaltflächen Spalte hinzufügen / löschen (Bearbeitungsansicht)</td>
-      <td>Fügen die „Spalten“ hinzu, in denen Elemente untereinander stehen, oder entfernen sie. Die Schaltfläche am rechten Rand der Tabelle fügt eine Spalte hinzu, die Schaltfläche über einer Spalte löscht diese samt ihren Elementen. Die letzte Spalte kann nicht gelöscht werden.</td>
+      <td><span class="mark">5</span></td>
+      <td>＋ (unten rechts)</td>
+      <td>Hier wählen Sie „Aggregationselement hinzufügen“, „Aggregationsliste hinzufügen“, „Trenddiagramm hinzufügen“ oder „Korrelationsdiagramm hinzufügen“.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Anwenden / Abbrechen</td>
+      <td>„Anwenden“ übergibt die Änderungen an die Einstellungen und schließt den Bildschirm (gespeichert wird, wenn Sie in den Einstellungen „Anwenden“ drücken). „Abbrechen“ schließt, ohne die Änderungen zu übergeben.</td>
     </tr>
   </table>
+  <p>Im Bearbeitungsbildschirm werden keine Einträge geladen, daher erscheinen keine Werte. Das Ergebnis prüfen Sie in der Lebenslog-Ansicht.</p>
 
-  <h2>Bildschirmelemente</h2>
+  <h3>Felder von Aggregationselement, Aggregationsliste und Trenddiagramm</h3>
   <table>
     <tr>
-      <th>Element</th>
-      <th>Beschreibung</th>
-    </tr>
-    <tr>
-      <td>Datumsbereich</td>
-      <td>Zeigt den Zeitraum für die Aggregation an.</td>
-    </tr>
-    <tr>
-      <td>Download-Schaltfläche</td>
-      <td>Lädt die Aggregationsergebnisse im JSON-Format herunter.</td>
-    </tr>
-    <tr>
-      <td>＋-Schaltfläche (schwebend)</td>
-      <td>Zeigt ein Menü zum Hinzufügen eines Elements, einer Liste, eines Trenddiagramms oder eines Korrelationsdiagramms an.</td>
-    </tr>
-  </table>
-
-  <h2>Elemente (einzelner Aggregatwert)</h2>
-  <p>Zeigt Aggregatwerte der Daten, die den Bedingungen entsprechen, im Format: „Titel: Präfix [Aggregatergebnis] Suffix" an.</p>
-  <table>
-    <tr>
-      <th>Einstellung</th>
-      <th>Typ</th>
-      <th>Beschreibung</th>
+      <th>Feld</th>
+      <th>Verwendung</th>
     </tr>
     <tr>
       <td>Titel</td>
-      <td>Texteingabe</td>
-      <td>Legt den Anzeigenamen des Elements fest.</td>
+      <td>Der angezeigte Name.</td>
     </tr>
     <tr>
-      <td>Präfix</td>
-      <td>Texteingabe</td>
-      <td>Text, der vor dem Aggregatwert angezeigt wird.</td>
-    </tr>
-    <tr>
-      <td>Suffix</td>
-      <td>Texteingabe</td>
-      <td>Text, der nach dem Aggregatwert angezeigt wird.</td>
+      <td>Präfix / Suffix</td>
+      <td>Text vor und hinter dem Wert (z. B. dahinter „€“). Ein Aggregationselement erscheint in der Form „Titel: Präfix[Wert]Suffix“. Beim Trenddiagramm gibt es diese Felder nicht.</td>
     </tr>
     <tr>
       <td>Aggregationsziel</td>
-      <td>Dropdown</td>
-      <td>Wählt die Aggregationsmethode (Anzahl, Summe, Durchschnitt, Max, Min usw.).</td>
+      <td>Was angezeigt wird (siehe unten „Aggregationsziel“).</td>
     </tr>
     <tr>
-      <td>Bedingungsgruppe</td>
-      <td>Bedingungseditor</td>
-      <td>Filtert die Aggregationsziele mithilfe von AND/OR-Bedingungen.</td>
-    </tr>
-  </table>
-
-  <h2>Listen (gruppierte Aggregation)</h2>
-  <p>Zeigt Aggregationsergebnisse gruppiert nach Schlüssel in Listenform an.</p>
-  <table>
-    <tr>
-      <th>Einstellung</th>
-      <th>Typ</th>
-      <th>Beschreibung</th>
+      <td>Aggregationsschlüssel (nur Aggregationsliste)</td>
+      <td>Wonach aufgeteilt wird. Zur Wahl stehen „Titel“, „Tag“, „Stimmungswert“, „Geschäftsname“, „Datentyp“, „Zugehöriger Monat“, „Zugehöriger Wochentag“, „Zugehörige Woche“ und „Zugehöriges Datum“. Bei „Titel“ werden der Notiztext, die Titel von numerischen Datensätzen, Zeiteinträgen und Aufgaben, der Artikel einer Ausgabe, der Titel eines Lesezeichens und die Nachricht eines Git-Commits zur Überschrift.</td>
     </tr>
     <tr>
-      <td>Titel / Präfix / Suffix</td>
-      <td>Texteingabe</td>
-      <td>Gleiche Einstellungen wie bei Elementen.</td>
+      <td>Sortieren nach (nur Aggregationsliste)</td>
+      <td>„Aggregierter Wert“ sortiert nach der Größe des aggregierten Werts, „Aggregationsschlüssel“ nach der Überschrift. Ausgaben werden nach der Höhe des Betrags verglichen (ausgegebenes Geld ist negativ, wird aber nach der Höhe des ausgegebenen Betrags sortiert). Überschriften werden bei Zahlen nach dem Zahlenwert verglichen; Daten, Wochen und Monate stehen in Datumsreihenfolge, Wochentage von Montag bis Sonntag.</td>
     </tr>
     <tr>
-      <td>Aggregationsziel</td>
-      <td>Dropdown</td>
-      <td>Wählt die Aggregationsmethode.</td>
+      <td>Reihenfolge (nur Aggregationsliste)</td>
+      <td>„Absteigend“ sortiert vom Größten zum Kleinsten (bei Überschriften zuerst neuere Daten bzw. die Sonntagsseite), „Aufsteigend“ vom Kleinsten zum Größten. Listen, die angelegt wurden, bevor es die Sortierung gab, werden wie bisher nach „Aggregierter Wert“ „Absteigend“ sortiert.</td>
     </tr>
     <tr>
-      <td>Gruppierungsschlüssel</td>
-      <td>Dropdown</td>
-      <td>Wählen Sie das Gruppierungskriterium (Titel, Datentyp, Tag, Geschäft, Stimmung, Monat, Woche, Wochentag, Datum usw.). Bei „Titel" werden Notiztexte, Titel von numerischen Einträgen, Zeitstempeln und Aufgaben, Ausgabenposten, Lesezeichentitel und Git-Commit-Nachrichten zur Gruppenüberschrift.</td>
+      <td>Granularität / Diagrammtyp (nur Trenddiagramm)</td>
+      <td>Wählen Sie, ob nach „Täglich“, „Wöchentlich“ oder „Monatlich“ unterteilt wird und ob „Linie“ oder „Balken“ angezeigt wird.</td>
     </tr>
     <tr>
-      <td>Sortieren nach</td>
-      <td>Dropdown</td>
-      <td>„Aggregierter Wert" sortiert nach der Größe des aggregierten Werts, „Aggregationsschlüssel" nach der Gruppenüberschrift. Ausgaben werden nach dem Betrag verglichen (ausgegebenes Geld ist negativ, die größten Ausgaben stehen trotzdem vorn). In Überschriften werden Zahlen nach ihrem Wert verglichen; Datumsangaben, Wochen und Monate werden nach Datum sortiert, Wochentage von Montag bis Sonntag.</td>
+      <td>Verknüpfungsbedingung / Bedingung hinzufügen / Gruppe hinzufügen</td>
+      <td>Legen fest, welche Einträge in die Aggregation eingehen (siehe unten „Bedingungen“).</td>
     </tr>
     <tr>
-      <td>Reihenfolge</td>
-      <td>Dropdown</td>
-      <td>„Absteigend" stellt das Größte an den Anfang (bei Überschriften das neueste Datum bzw. die Sonntagsseite), „Aufsteigend" das Kleinste. Listen, die vor diesen Einstellungen angelegt wurden, behalten ihre bisherige Reihenfolge: „Aggregierter Wert", „Absteigend".</td>
-    </tr>
-    <tr>
-      <td>Bedingungsgruppe</td>
-      <td>Bedingungseditor</td>
-      <td>Filtert die Aggregationsziele mithilfe von AND/OR-Bedingungen.</td>
+      <td>Zurücksetzen / Speichern</td>
+      <td>„Zurücksetzen“ setzt die Eingaben zurück, „Speichern“ kehrt zum Bearbeitungsbildschirm zurück.</td>
     </tr>
   </table>
 
-  <h2>Trenddiagramm (Zeitreihenaggregation)</h2>
-  <p>Aggregiert die den Bedingungen entsprechenden Daten in festen Zeiträumen und zeigt die Entwicklung als Linien- oder Balkendiagramm an. Wenn Sie den Mauszeiger über einen Punkt des Diagramms bewegen, wird der Aggregatwert des jeweiligen Zeitraums angezeigt.</p>
+  <h3>Aggregationsziel</h3>
   <table>
     <tr>
-      <th>Einstellung</th>
-      <th>Typ</th>
-      <th>Beschreibung</th>
+      <th>Eintrag</th>
+      <th>Mögliche Ziele</th>
     </tr>
     <tr>
-      <td>Titel</td>
-      <td>Texteingabe</td>
-      <td>Legt den Anzeigenamen des Trenddiagramms fest.</td>
+      <td>Jeder Eintrag</td>
+      <td>Anzahl</td>
     </tr>
     <tr>
-      <td>Aggregationsziel</td>
-      <td>Dropdown</td>
-      <td>Wählt die Aggregationsmethode (Anzahl, Summe, Durchschnitt, Maximum, Minimum usw.).</td>
+      <td>Zeiteintrag</td>
+      <td>Gesamtarbeitszeit, Durchschnittliche Arbeitszeit, Durchschnittliche Startzeit, Durchschnittliche Endzeit</td>
     </tr>
     <tr>
-      <td>Granularität</td>
-      <td>Dropdown</td>
-      <td>Wählt die Zeiteinheit: „Täglich", „Wöchentlich" oder „Monatlich".</td>
+      <td>Ausgabe</td>
+      <td>Gesamtausgaben, Durchschnittliche Ausgabe</td>
     </tr>
     <tr>
-      <td>Diagrammtyp</td>
-      <td>Dropdown</td>
-      <td>Wählt „Linie" oder „Balken".</td>
+      <td>Stimmung</td>
+      <td>Gesamt-Stimmungswert, Durchschnittlicher Stimmungswert</td>
     </tr>
     <tr>
-      <td>Bedingungsgruppe</td>
-      <td>Bedingungseditor</td>
-      <td>Schränkt das Aggregationsziel mit AND/OR-Bedingungen ein.</td>
+      <td>Numerischer Datensatz</td>
+      <td>Summe numerischer Datensatz, Durchschnitt numerischer Datensatz, Maximum numerischer Datensatz, Minimum numerischer Datensatz</td>
+    </tr>
+    <tr>
+      <td>Git-Commit</td>
+      <td>Gesamt-Codezeilen, Durchschnittliche Codezeilen, Gesamt hinzugefügte Codezeilen, Durchschnittlich hinzugefügte Codezeilen, Gesamt gelöschte Codezeilen, Durchschnittlich gelöschte Codezeilen</td>
     </tr>
   </table>
 
-  <h2>Korrelationsdiagramm</h2>
-  <p>Aggregiert 2 bis 10 Metriken nach demselben Tag, derselben Woche oder demselben Monat und zeigt ihre Beziehungen als Heatmap und Streudiagramm. Jede Metrik besitzt Name, Aggregationsziel und Bedingungen.</p>
-  <p>Wählen Sie eine Zelle, um Koeffizient, Anzahl gepaarter Zeiträume, p-Wert, 95%-Konfidenzintervall und Streudiagramm anzuzeigen. Pearson und Spearman stehen zur Verfügung.</p>
-  <p>Bei positivem Zeitversatz wird die Zeilenmetrik aus einem früheren Zeitraum mit der Spaltenmetrik aus einem späteren verglichen. Zeiträume ohne eine der Beobachtungen werden ausgeschlossen.</p>
-  <p>Mit „Zeiträume ohne Einträge als 0 werten“ an einer Metrik gehen Zeiträume ohne Einträge dieser Metrik als Beobachtung 0 in die Berechnung ein. Damit lassen sich bei Ereignissen, die nicht täglich vorkommen (Einkäufe, Stempel), Tage mit und ohne Ereignis vergleichen. Nur für Anzahl- und Summenmetriken wählbar; Zeiträume vor Beginn der Aufzeichnung werden ebenfalls 0, daher den Datumsbereich eingrenzen.</p>
-  <p>„Zuordnung von Stempeln, die Zeiträume überspannen“ legt je Metrik fest, ob ein Zeiteintrag über mehrere Zeiträume aufgeteilt oder ganz dem Start- oder Endzeitraum zugeordnet wird. Für Stempel wie Schlaf, die mit den Metriken des Morgens verglichen werden sollen, an dem sie endeten, „Ganz in den Endzeitraum“ wählen.</p>
-
-  <h2>Bedingungsgruppe bearbeiten</h2>
+  <h3>Bedingungen</h3>
   <table>
     <tr>
-      <th>Element</th>
-      <th>Beschreibung</th>
+      <th>Feld</th>
+      <th>Verwendung</th>
     </tr>
     <tr>
-      <td>Verknüpfungslogik</td>
-      <td>Wählen Sie AND / OR / NOT, um festzulegen, wie die Bedingungen kombiniert werden.</td>
+      <td>Verknüpfungsbedingung</td>
+      <td>Wie die aufgeführten Bedingungen verknüpft werden. Zur Wahl stehen „Alle erfüllen“, „Eine erfüllen“ und „Bedingung nicht erfüllt“.</td>
     </tr>
     <tr>
       <td>Bedingung hinzufügen</td>
-      <td>Fügt eine neue Bedingung zur Gruppe hinzu.</td>
+      <td>Fügt eine Bedingung hinzu. Unter „Bedingung“ wählen Sie die Art, unter „Bedingungswert“ geben Sie den Wert ein. Nicht benötigte Bedingungen entfernen Sie mit „Löschen“.</td>
     </tr>
     <tr>
-      <td>Gruppe hinzufügen</td>
-      <td>Fügt eine verschachtelte Bedingungsgruppe hinzu.</td>
-    </tr>
-    <tr>
-      <td>Gruppe löschen</td>
-      <td>Löscht diese Bedingungsgruppe.</td>
-    </tr>
-    <tr>
-      <td>Jede Bedingung</td>
-      <td>Legt den Bedingungstyp und -wert fest (Filtern nach Datentyp, Tag, Titel, Betrag, Geschäft, Stimmungswert, Anzahl der Codezeilen usw.).</td>
+      <td>Gruppe hinzufügen / Gruppe löschen</td>
+      <td>Verschachtelt Bedingungen in Gruppen. Damit bilden Sie Kombinationen wie „(A und B) oder C“.</td>
     </tr>
   </table>
-  <p>Darüber hinaus können Sie Bedingungen wählen, die mit dem gerade ausgewählten Eintrag vergleichen. Es gibt fünf davon: „Titel gleich Ziel“, „Alle Tags gleich Ziel“, „Einige Tags gleich Ziel“, „Datentyp gleich Ziel“ und „ID gleich Ziel“. Einzelheiten finden Sie unter „Bedingungen, die mit dem ausgewählten Eintrag vergleichen“ auf der Seite <a href="ryuu.html">Verwandte Informationen</a>.</p>
+  <p>Unter „Bedingung“ können Sie unter anderem wählen: „Datentyp“ (die Art, etwa Notiz, Ausgabe oder Zeiteintrag), „Tag-Name stimmt überein“, Titel oder Inhalt von Notizen, Texten, Zeiteinträgen, Aufgaben, Ausgaben und numerischen Datensätzen „enthält“ bzw. „stimmt überein“, „Betrag“, „Stimmungswert“ und „Codezeilen“ größer/gleich oder kleiner/gleich einem Wert sowie „Bezieht sich auf angegebene Woche“.</p>
+  <p>Außerdem gibt es Bedingungen, die mit dem gerade ausgewählten Eintrag vergleichen (5 Stück, etwa „Titel entspricht dem Ziel“). Sie werden hauptsächlich unter <a href="ryuu.html">Verwandte Informationen</a> verwendet.</p>
 
-  <h2>Operationen</h2>
-  <table>
-    <tr>
-      <th>Operation</th>
-      <th>Beschreibung</th>
-    </tr>
-    <tr>
-      <td>Doppelklick</td>
-      <td>Beim Ansehen öffnet ein Doppelklick auf ein Element oder eine Listenzeile die für die Aggregation verwendeten Einträge. In der Bearbeitungsansicht öffnet er den Editor des Elements (die Eintragsliste öffnet sich nicht).</td>
-    </tr>
-    <tr>
-      <td>Rechtsklick</td>
-      <td>Zeigt das Kontextmenü an (Bearbeiten / Löschen).</td>
-    </tr>
-    <tr>
-      <td>Drag & Drop</td>
-      <td>Ändert die Anzeigereihenfolge von Elementen, Listen und Trenddiagrammen.</td>
-    </tr>
-  </table>
-
-  <h2>Untere Aktionsschaltflächen</h2>
-  <table>
-    <tr>
-      <th>Schaltfläche</th>
-      <th>Beschreibung</th>
-    </tr>
-    <tr>
-      <td>Übernehmen</td>
-      <td>Speichert alle Definitionsänderungen.</td>
-    </tr>
-    <tr>
-      <td>Abbrechen</td>
-      <td>Verwirft die Änderungen und schließt den Dialog.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Elemente sind nützlich für einzelne Aggregatwerte (z.B. monatliche Gesamtausgaben), Listen für gruppierte Aggregationen (z.B. Ausgaben nach Geschäft) und Trenddiagramme zur Verfolgung der Entwicklung (z.B. wöchentliche Stimmungsänderungen, monatlicher Ausgabenverlauf).
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Kombinieren Sie Bedingungen, um komplexe Aggregationsabfragen zu erstellen.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Verwenden Sie Drag & Drop, um die Anzeige von Elementen und Listen frei neu zu ordnen.
-  </div>
-
-  <div class="tip">
-    <strong>Tipp:</strong> Aggregationsergebnisse können als JSON heruntergeladen werden, um sie mit externen Tools zu analysieren.
-  </div>
-
-  <h2>Verwandte Dokumente</h2>
+  <h2>Gut zu wissen</h2>
   <ul>
+    <li><strong>Werte der Stimmung:</strong> Bei Aggregationselementen und Aggregationslisten erscheinen die Werte als Sterne. Im Trenddiagramm, im Korrelationsdiagramm, bei der Bedingung „Stimmungswert“ und beim Aggregationsschlüssel „Stimmungswert“ werden sie als Zahl dargestellt; ein Stern entspricht 2, ein halber Stern 1 (5 Sterne sind 10).</li>
+    <li><strong>Werte der Ausgaben:</strong> „Gesamtausgaben“ addiert die Beträge, wie sie sind. Da ausgegebenes Geld negativ eingetragen wird, erscheint die Summe der Ausgaben negativ. Eingenommenes Geld (positiv) wird mitaddiert; wenn Sie nur die Ausgaben sehen möchten, fügen Sie eine Bedingung „Betrag &lt;= Wert“ mit <code>0</code> hinzu.</li>
+    <li>Die Definitionen der Aggregationen gelten gemeinsam für die Aggregation in der Lebenslog-Ansicht und im Dashboard.</li>
+  </ul>
+
+  <h2>Wenn etwas nicht klappt</h2>
+  <h3>Eine angelegte Aggregation erscheint nicht in der Lebenslog-Ansicht</h3>
+  <p>Prüfen Sie, ob Sie nach „Anwenden“ im Bearbeitungsbildschirm auch in den Einstellungen „Anwenden“ gedrückt haben. Schließen Sie die Einstellungen ohne „Anwenden“, werden die Änderungen nicht gespeichert.</p>
+  <h3>Der Wert ist anders als erwartet oder 0</h3>
+  <p>Grundlage der Aggregation sind die Einträge der in der Lebenslog-Ansicht ausgewählten Spalte. Prüfen Sie die Bedingungen der Seitenleiste dieser Spalte („Zeitraum“, „Tag“, „Ablage“ usw.) und den „Datentyp“ in den Bedingungen der Aggregation. Wenn Sie auf eine Zeile doppelklicken, sehen Sie die für die Aggregation verwendeten Einträge.</p>
+
+  <h2>Verwandte Seiten</h2>
+  <ul>
+    <li><a href="rykv.html">Bildschirm Lebenslog-Ansicht</a> – Ort zum Ansehen der Aggregationen</li>
+    <li><a href="dashboard.html">Dashboard</a></li>
+    <li><a href="ryuu.html">Verwandte Informationen</a> – Funktion, die Bedingungen auf dieselbe Weise anlegt</li>
     <li><a href="application-config.html">Einstellungsbildschirm</a></li>
-    <li><a href="rykv.html">Lebensprotokoll-Ansicht</a></li>
-    <li><a href="getting-started.html">Erste Schritte</a></li>
   </ul>

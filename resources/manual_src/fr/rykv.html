@@ -1,246 +1,114 @@
-<!-- title: Vue du journal de vie - Aide -->
+<!-- title: Écran Vue du journal de vie - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>Vue du journal de vie</span></nav>
-  <h1>Vue du journal de vie</h1>
-  <p>Écran qui affiche l'ensemble de votre journal de vie sous forme de liste avec des miniatures d'images. Plusieurs colonnes de filtre permettent de consulter en même temps les données selon des conditions différentes.</p>
+  <h1>Écran Vue du journal de vie</h1>
+  <p>L'écran qui sert à relire vos enregistrements en les filtrant selon des critères. Vous pouvez créer une « colonne » par jeu de critères et les placer côte à côte : vous comparez ainsi des enregistrements vus sous des angles différents, par exemple « les enregistrements avec le tag travail » et « les enregistrements d'humeur ».</p>
+  <p>Cet écran s'affiche quand vous appuyez sur « Passer à la vue détaillée » dans les paramètres de la Vue des enregistrements. Depuis les autres écrans, ouvrez-le avec « Vue du journal de vie » dans le menu qui apparaît quand on appuie sur le titre en haut. Le détail d'un enregistrement, l'agrégation, la carte et le calendrier peuvent aussi s'ouvrir côte à côte, à droite de la liste.</p>
 
-  <h2>Boutons de la barre d'outils</h2>
-  <table>
-    <tr>
-      <th>Bouton</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9776;</span> Barre latérale</td>
-      <td>Affiche/masque la barre latérale de recherche et de filtrage.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128196;</span> Vue détaillée</td>
-      <td>Affiche/masque le panneau de détails de l'enregistrement sélectionné.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128202;</span> Vue d'agrégation</td>
-      <td>Affiche/masque la vue de statistiques et d'analyse.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128197;</span> Calendrier</td>
-      <td>Affiche/masque la vue calendrier. Cliquez sur l'année et le mois en haut du calendrier pour choisir une date. Choisir une date revient à cliquer sur la case de ce jour : la liste se déplace à ce jour.</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#128506;</span> Carte</td>
-      <td>Affiche/masque la carte des journaux GPS. Cliquez sur la date en haut de la carte pour choisir le jour affiché sur la carte (les conditions de recherche et la liste ne changent pas).</td>
-    </tr>
-    <tr>
-      <td><span class="icon">&#9881;</span> Paramètres</td>
-      <td>Ouvre l'écran des paramètres de l'application.</td>
-    </tr>
-    <tr>
-      <td>&#10068; Aide</td>
-      <td>Affiche l'aide de l'écran actuel.</td>
-    </tr>
-  </table>
+  <figure>
+    <img src="images/rykv-overview.png" alt="L'écran Vue du journal de vie. La barre latérale à gauche et deux colonnes d'enregistrements à droite ; la deuxième colonne est filtrée sur le mot-clé 駅 (gare)">
+    <figcaption>Une colonne a été ajoutée et filtrée sur le mot-clé « 駅 » (gare). Les numéros correspondent à « Éléments de l'écran » plus bas.</figcaption>
+  </figure>
 
-  <h2>Fonctions principales</h2>
+  <h2>Que faire si…</h2>
 
-  <h3>Affichage en liste avec miniatures d'images</h3>
-  <p>Affiche les enregistrements dans une grille à plusieurs colonnes. Les enregistrements contenant des images ou des fichiers affichent une miniature. Le nombre de colonnes peut être modifié de 1 à 10 dans l'écran des paramètres.</p>
+  <h3>Je veux ajouter un enregistrement</h3>
+  <p>Utilisez le « ＋ » <span class="mark">12</span> en bas à droite. Les éléments du menu et la saisie de chaque type d'enregistrement sont décrits dans <a href="records.html#add">Ajouter des enregistrements</a>. L'enregistrement ajouté apparaît aussitôt dans les colonnes dont il remplit les critères.</p>
 
-  <h3>Barre latérale (filtres et recherche)</h3>
-  <p>La barre latérale permet de spécifier les conditions suivantes pour affiner les enregistrements.</p>
+  <h3>Je veux filtrer les enregistrements selon des critères</h3>
+  <ol>
+    <li>Ouvrez la barre latérale <span class="mark">9</span> avec « &#9776; » <span class="mark">1</span> en haut à gauche.</li>
+    <li>Cochez les titres à utiliser (« Mot-clé », « Tag », « Période », etc.) et réglez les critères en dessous. Seuls les titres cochés s'appliquent.</li>
+    <li>Appuyez sur « Rechercher » tout en bas de la barre latérale.</li>
+  </ol>
+  <p>Quand « Rechargement à chaud » est activé dans les paramètres (il l'est au départ), la recherche est relancée dès que vous changez un critère : vous n'avez pas besoin d'appuyer sur « Rechercher ». S'il est désactivé, la liste ne change pas tant que vous n'appuyez pas sur « Rechercher ».</p>
+  <p>Pour retirer des critères, appuyez sur « Effacer » à côté d'un titre (pour ce titre seulement) ou sur « Effacer » tout en bas de la barre latérale (pour tout). Le « Effacer » du bas revient aux critères de départ.</p>
+
+  <h3>Je veux ajouter une colonne pour comparer</h3>
+  <ol>
+    <li>Appuyez sur le « ＋ » haut et étroit <span class="mark">10</span> à droite de la liste. Ce n'est pas le même bouton que le « ＋ » en bas à droite.</li>
+    <li>Une nouvelle colonne est ajoutée à droite et sélectionnée. Elle part des critères de départ (les mêmes que ceux obtenus avec le « Effacer » du bas).</li>
+    <li>Dans la barre latérale, réglez les critères de cette colonne et appuyez sur « Rechercher ».</li>
+    <li>Pour revenir à la colonne précédente, appuyez sur sa liste. La barre latérale passe aux critères de la colonne sur laquelle vous avez appuyé.</li>
+  </ol>
+  <p><strong>La barre latérale affiche les critères de la colonne actuellement sélectionnée.</strong> La colonne sélectionnée se reconnaît à la couleur de sa bande du bas. Quand le rechargement à chaud est désactivé, une colonne ajoutée ne lance pas non plus de recherche tant que vous n'appuyez pas sur « Rechercher ». Une colonne se ferme avec « Fermer la colonne » (×) en bas (impossible quand il n'y a qu'une seule colonne).</p>
+
+  <h3>Je veux voir les enregistrements d'un jour précis</h3>
+  <ol>
+    <li>Appuyez sur « Basculer le calendrier » en haut : un calendrier s'ouvre tout à droite. Les enregistrements de la colonne sélectionnée y apparaissent jour par jour.</li>
+    <li>Appuyer sur une date ou un enregistrement fait défiler la colonne sélectionnée jusqu'à cet endroit.</li>
+  </ol>
+  <p>« Nombre » et « Calendrier », au-dessus du calendrier, permettent de passer de l'affichage du nombre d'enregistrements par jour à l'affichage des enregistrements eux-mêmes. Pour ne garder que les enregistrements d'une période donnée, réglez « Date de début » et « Date de fin » dans « Période » de la barre latérale.</p>
+
+  <h3>Je veux caler les autres colonnes sur la même période</h3>
+  <ol>
+    <li>Appuyez sur la flèche en bas de la colonne à caler (« Défiler jusqu'à la période cliquée »). La flèche passe de vers le bas à vers la droite.</li>
+    <li>Appuyez sur un enregistrement d'une autre colonne. Vous pouvez aussi appuyer sur un enregistrement affiché dans le détail, les Informations associées ou la Vue d'agrégation.</li>
+    <li>La colonne dont la flèche pointe vers la droite défile jusqu'à l'heure de l'enregistrement sur lequel vous avez appuyé.</li>
+  </ol>
+  <p>Pour arrêter, appuyez de nouveau sur la flèche pour la remettre vers le bas.</p>
+
+  <h3>Je veux voir le contenu d'un enregistrement en détail</h3>
+  <p>Dans la liste, les longs mémos sont coupés. Appuyez sur « Basculer la vue détaillée » en haut : le détail s'ouvre à droite de la liste et affiche en entier le dernier enregistrement sur lequel vous avez appuyé. Les tags, textes et notifications posés dessus s'affichent aussi, ainsi que les entrées de temps qui étaient en cours quand l'enregistrement a été ajouté.</p>
+  <p>Sous le détail apparaissent les informations associées à cet enregistrement (l'humeur avant et après, etc., selon ce qui est défini dans les paramètres) (<a href="ryuu.html">Informations associées</a>).</p>
+  <p>Un double-clic sur un enregistrement ouvre une fenêtre qui n'affiche que lui. Cela fonctionne même si le détail n'est pas ouvert.</p>
+
+  <h3>Je veux afficher seulement les photos</h3>
+  <p>« Basculer la vue image », en bas d'une colonne, ne garde dans cette colonne que les enregistrements d'images et de vidéos, rangés en grille. Appuyez de nouveau pour revenir à la liste d'un enregistrement par ligne. Le nombre d'éléments par ligne se change dans « Colonnes d'images du journal de vie » des paramètres.</p>
+
+  <h3>Je veux voir l'agrégation</h3>
+  <p>Appuyez sur « Basculer la vue d'agrégation » en haut : le résultat de l'agrégation des enregistrements de la colonne sélectionnée s'ouvre à droite. Si vous sélectionnez une autre colonne, l'agrégation est recalculée pour cette colonne. Ce qui est agrégé, et comment, se choisit dans « Vue d'agrégation » des paramètres (<a href="dnote.html">Vue d'agrégation</a>). Dans cet écran, vous pouvez seulement consulter : les définitions ne se corrigent pas ici.</p>
+
+  <h3>Je veux voir mes trajets sur une carte</h3>
+  <ol>
+    <li>Saisissez une clé de carte dans « Clé API Google Map » des paramètres, puis appuyez sur « Appliquer » (la première fois seulement).</li>
+    <li>Importez les enregistrements GPS (fichiers GPX). Avec « ＋ » en bas à droite → « Téléverser », choisissez l'onglet « Fichier GPS Log », choisissez « Collision de nom de fichier » (« Fusionner » ou « Écraser ») et « Destination de téléversement », puis appuyez sur « Cliquez ici ou déposez les fichiers .gpx » et choisissez les fichiers. Ils sont envoyés dès que vous les choisissez.</li>
+    <li>Appuyez sur « Basculer la carte » en haut : la carte s'ouvre.</li>
+    <li>Appuyer sur un enregistrement de la liste affiche sur la carte le trajet du jour de cet enregistrement, avec une marque à la position de cette heure-là.</li>
+  </ol>
+  <p>Appuyer sur la date au-dessus de la carte permet de choisir un autre jour à afficher sur la carte (les critères de recherche et la liste ne changent pas). Le curseur sous la carte déplace l'heure à laquelle la marque est placée.</p>
+  <div class="tip">
+    <strong>Clé de carte :</strong> créez dans <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a> une clé pour laquelle Maps JavaScript API est activé. L'explication de l'élément se trouve dans l'<a href="application-config.html">écran des paramètres</a>.
+  </div>
+
+  <h3>Je veux poser un tag ou corriger un enregistrement</h3>
+  <p>Passez par le menu qui s'ouvre avec un clic droit sur l'enregistrement (un appui long sur smartphone). Les éléments sont décrits dans <a href="records.html#menu">Opérations sur un enregistrement</a>, et la façon de corriger ou de supprimer les tags, textes et notifications posés dans <a href="records.html#attached">Opérations sur les éléments posés</a>.</p>
+  <p>Si vous posez un tag jamais utilisé, la question « C'est un nouveau tag. Voulez-vous l'ajouter ? » s'affiche. Un tag créé de cette façon est aussi ajouté aux critères des colonnes filtrées par tag : l'enregistrement concerné ne disparaît donc pas de la liste.</p>
+
+  <h3>Je veux voir le contenu d'un fichier ZIP</h3>
+  <p>Un fichier ZIP téléversé peut être ouvert tel quel, sans l'extraire sur l'ordinateur. Les fichiers d'extension <code>.cbz</code> sont aussi traités comme des ZIP.</p>
+  <ol>
+    <li>Faites un clic droit (appui long) sur l'enregistrement du fichier ZIP.</li>
+    <li>Choisissez « Parcourir le contenu ZIP » dans le menu (il n'apparaît que pour un enregistrement de fichier ZIP).</li>
+    <li>Les dossiers et fichiers qu'il contient s'affichent sous forme de liste.</li>
+  </ol>
   <ul>
-    <li>Recherche textuelle (mot-clé)</li>
-    <li>Filtrage par étiquettes (décochez l’en-tête « Tag » pour ne plus filtrer par étiquette ; recochez-le pour filtrer à nouveau par les étiquettes sélectionnées)</li>
-    <li>Spécification d'une période (choisissez la plage de dates dans le calendrier ou saisissez-la dans les champs « Date de début » et « Date de fin » situés en dessous. Si vous modifiez l’un, l’autre suit. Si nécessaire, indiquez aussi une heure de début et une heure de fin. Le « × » à l'intérieur d'un champ d'heure permet de le vider. Si vous laissez les heures vides, la plage va de 0 h le premier jour jusqu'à la fin du dernier jour. Pour retirer complètement la période, appuyez sur « Effacer »)</li>
-    <li>Plage horaire et jour de la semaine (restreint à une plage d'heures dans la journée. Jours : uniquement ceux dont le bouton est enfoncé ; si aucun n'est enfoncé, tous les jours sont inclus)</li>
-    <li>Filtrage par entrée de temps (restreint aux enregistrements faits pendant qu'une entrée de temps précise était en cours)</li>
-    <li>Filtrage par lieu (restreint par localisation en définissant une zone sur la carte)</li>
-    <li>Sélection du type d'enregistrement</li>
-    <li>Sélection du dépôt et du profil (décochez l’en-tête « Dépôt » pour ne plus filtrer par dépôt : tous les dépôts sont alors inclus)</li>
+    <li>Appuyer sur un dossier permet d'y entrer. Pour remonter, utilisez le fil d'Ariane en haut ou « .. ».</li>
+    <li>Appuyer sur une image l'ouvre en grand, et vous pouvez passer directement à l'image suivante.</li>
+    <li>Appuyer sur un fichier texte affiche son contenu sur place.</li>
+    <li>Appuyer sur une vidéo ou un son le lit sur place. Vous pouvez aussi passer au fichier précédent ou suivant, ou l'ouvrir dans un nouvel onglet. Si le format ne peut pas être lu par le navigateur, un message l'indique : téléchargez alors le fichier pour le lire.</li>
+    <li>Appuyer sur un PDF l'ouvre dans un nouvel onglet.</li>
+    <li>Chaque fichier peut aussi être téléchargé. Les fichiers trop volumineux ne s'ouvrent pas, et un message l'indique.</li>
   </ul>
 
-  <h3>Ajouter une colonne de filtre</h3>
-  <p>Le bouton « + » permet d'ajouter une nouvelle colonne de filtre. Vous pouvez ainsi comparer côte à côte les résultats de conditions de filtrage différentes.</p>
+  <h3>Je veux rappeler des critères de recherche enregistrés</h3>
+  <p>Les critères enregistrés sous un nom dans « Conditions de recherche » des paramètres se rappellent avec le bouton rond en bas à droite de la barre latérale (« Conditions de recherche enregistrées »). Choisissez un nom : ces critères sont placés tels quels dans la barre latérale. Si vous n'en avez enregistré aucun, le bouton n'apparaît pas.</p>
 
-  <h3>Panneau de détails</h3>
-  <p>Lorsque vous sélectionnez un enregistrement, le panneau de détails affiche toutes les informations de cet enregistrement.</p>
-  <p>Les URL écrites dans le corps de l'enregistrement deviennent automatiquement des liens et s'ouvrent directement. La ponctuation et les parenthèses fermantes en fin de phrase ne sont pas incluses dans le lien, si bien qu'une URL écrite au milieu d'une phrase s'ouvre elle aussi correctement.</p>
-
-  <h3>Statistiques de la vue d'agrégation</h3>
-  <p>Affiche les statistiques et les résultats d'analyse des données d'enregistrement. Vous pouvez ainsi saisir les tendances et les schémas de vos enregistrements.</p>
-
-  <h3>Affichage de la carte GPS</h3>
-  <p>Affiche les données du journal GPS sur une carte. Les itinéraires de déplacement et les informations de localisation peuvent être vérifiés visuellement. La configuration d'une clé API Google Maps est nécessaire.</p>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Le nombre de colonnes d'images peut être modifié dans l'écran des paramètres. 1 à 2 colonnes sont recommandées sur smartphone, et 3 à 5 colonnes sur PC.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Il est pratique d'ajouter plusieurs colonnes de filtre et de comparer côte à côte des enregistrements répondant à des conditions différentes.
-  </div>
-
-  <div class="tip">
-    <strong>Astuce :</strong> La valeur par défaut de la période d'affichage peut être modifiée avec « Jours d'affichage du journal de vie » dans l'écran des paramètres.
-  </div>
-
-  <h2>Bouton d'action flottant (+)</h2>
-  <p>Touchez le bouton « + » en bas à droite de l'écran pour afficher le menu d'ajout des différents enregistrements.</p>
-  <table>
-    <tr>
-      <th>Élément du menu</th>
-      <th>Description</th>
-    </tr>
-    <tr>
-      <td>Bloc-notes</td>
-      <td>Saisit une note textuelle au format bloc-notes.</td>
-    </tr>
-    <tr>
-      <td>Bloc-notes d'entrées de temps</td>
-      <td>Ouvre l'écran hybride combinant la saisie de notes et la liste des entrées de temps.</td>
-    </tr>
-    <tr>
-      <td>Enregistrements numériques</td>
-      <td>Enregistre des données numériques.</td>
-    </tr>
-    <tr>
-      <td>Signets</td>
-      <td>Enregistre une URL.</td>
-    </tr>
-    <tr>
-      <td>Suivi du temps</td>
-      <td>Démarre une nouvelle session d'entrée de temps.</td>
-    </tr>
-    <tr>
-      <td>Tâches</td>
-      <td>Ajoute une nouvelle tâche.</td>
-    </tr>
-    <tr>
-      <td>Dépenses</td>
-      <td>Enregistre un montant. Saisissez un « Nom du magasin », puis, sur la ligne en dessous, le « Titre » (nom de l'article) et le « Montant ». Le bouton « Ajouter » ajoute des lignes : les achats faits dans le même magasin sont enregistrés en une seule fois, et chaque ligne devient un enregistrement de dépense.</td>
-    </tr>
-    <tr>
-      <td>Humeur</td>
-      <td>Enregistre une valeur d'humeur (0 à 10).</td>
-    </tr>
-    <tr>
-      <td>Téléverser</td>
-      <td>Téléverse un fichier et l'enregistre.</td>
-    </tr>
-    <tr>
-      <td>Enregistrer le presse-papiers</td>
-      <td>Enregistre le contenu du presse-papiers (image, texte, PDF, etc.) directement comme fichier. Pratique pour enregistrer rapidement des captures d'écran ou des images copiées.</td>
-    </tr>
-  </table>
-
-  <div class="tip">
-    <strong>Appui long :</strong> Un appui long sur le bouton « + » ouvre directement le bloc-notes. Pratique lorsque vous souhaitez prendre une note rapidement.
-  </div>
-
-  <div class="tip">
-    <strong>Raccourci :</strong> Appuyez sur Entrée sur cet écran pour ouvrir la boîte de dialogue du bloc-notes. C'est pratique pour ajouter rapidement des enregistrements.
-  </div>
-
-  <div class="tip">
-    <strong>Raccourci :</strong> Appuyez sur Ctrl+V pour enregistrer le contenu du presse-papiers directement en tant que fichier. Utile pour sauvegarder rapidement des captures d'écran ou des images.
-  </div>
-
-  <h2>Utilisation des étiquettes</h2>
-  <p>Les étiquettes sont des libellés qui servent à classer et organiser vos enregistrements. Vous pouvez attribuer plusieurs étiquettes à un même enregistrement.</p>
-  <h3>Ajouter une étiquette</h3>
+  <h3>Je veux partager les critères de recherche actuels</h3>
   <ol>
-    <li>Appuyez longuement (mobile) ou faites un clic droit (bureau) sur un enregistrement de la chronologie.</li>
-    <li>Choisissez « Ajouter un tag » dans le menu contextuel.</li>
-    <li>Saisissez le nom de l'étiquette et ajoutez-la. Les étiquettes existantes s'affichent comme suggestions.</li>
+    <li>Activez « Afficher le pied de page de partage » dans les paramètres. Une bande de partage apparaît tout en bas de la barre latérale.</li>
+    <li>Appuyez sur « Partager » à gauche de la bande, puis choisissez « Partager cette vue ».</li>
+    <li>Les critères de filtrage actuels deviennent tels quels un lien de partage.</li>
   </ol>
-  <p>Pour appliquer une étiquette récemment utilisée, servez-vous de « Ajouter un tag depuis l'historique » dans le menu contextuel : il suffit de la choisir dans la liste.</p>
-  <p>Si vous saisissez un nom d'étiquette encore jamais utilisé, une confirmation « C'est un nouveau tag. Voulez-vous l'ajouter ? » apparaît avant l'enregistrement. Elle évite que des étiquettes très proches se multiplient à cause de fautes de frappe.</p>
-  <p>Une étiquette créée ainsi est également ajoutée automatiquement aux conditions de la colonne de filtre actuellement ouverte. L'enregistrement ne disparaît donc pas de la liste lorsque vous l'ajoutez avec une nouvelle étiquette dans une colonne filtrée par étiquettes.</p>
-  <h3>Modifier ou supprimer une étiquette</h3>
+  <p>Ce qui est partagé n'est pas un seul enregistrement, mais l'ensemble des enregistrements qui correspondent à ces critères. Les liens créés se listent, se modifient et se suppriment depuis « Gestion des partages », à droite de la bande.</p>
+
+  <h3>Je veux transmettre les résultats de recherche actuels sous forme de fichier HTML</h3>
+  <p>Un lien de partage n'est consultable que tant que cette application tourne. Pour transmettre sans rien demander à la personne, exportez les résultats de recherche actuels dans un fichier HTML. La personne qui le reçoit peut le lire en l'ouvrant simplement dans un navigateur, et il ne communique pas avec cette application.</p>
   <ol>
-    <li>Appuyez longuement (mobile) ou faites un clic droit (bureau) sur une étiquette de la chronologie.</li>
-    <li>Choisissez « Modifier le tag » ou « Supprimer le tag » dans le menu contextuel.</li>
-  </ol>
-  <h3>Structure hiérarchique des étiquettes</h3>
-  <p>Vous pouvez gérer les noms d'affichage et l'ordre des étiquettes dans « Structure des tags » de l'écran des paramètres. Placer en haut les étiquettes que vous utilisez souvent permet de les retrouver plus facilement dans la liste des suggestions.</p>
-  <div class="tip">
-    <strong>Astuce :</strong> En écrivant <code>#nom_etiquette</code> dans la syntaxe du bloc-notes, l'étiquette est ajoutée automatiquement lors de l'envoi du texte. Consultez la <a href="kftl-syntax.html">Référence de syntaxe du bloc-notes</a> pour plus de détails.
-  </div>
-
-  <h2>Détails du téléversement de fichiers</h2>
-  <p>Depuis « Téléverser » dans le menu du bouton « + », vous pouvez enregistrer dans gkill des fichiers tels que des images, des vidéos ou des documents.</p>
-  <h3>Procédure d'utilisation</h3>
-  <ol>
-    <li>Appuyez sur le bouton « + » et sélectionnez « Téléverser ».</li>
-    <li>Sélectionnez le dépôt de destination du téléversement (un dépôt destiné aux fichiers).</li>
-    <li>Vérifiez et ajustez la date et l'heure associées (la date d'enregistrement du fichier).</li>
-    <li>Sélectionnez le ou les fichiers à téléverser (plusieurs fichiers possibles à la fois). Cliquez sur la zone « Cliquez ici ou déposez les fichiers » de la boîte de dialogue pour les choisir, ou glissez-déposez les fichiers dans cette zone.</li>
-  </ol>
-  <h3>Formats de fichiers pris en charge</h3>
-  <p>Images (JPEG, PNG, GIF, WEBP), vidéos (MP4, etc.), PDF, ZIP et autres formats de fichiers courants. Les fichiers Markdown (.md / .markdown) sont affichés en texte enrichi (titres, tableaux, etc.) dans les vues liste et détail, et les schémas écrits en syntaxe Mermaid sont affichés sous forme de diagrammes.</p>
-  <h3>Limite de taille de téléversement</h3>
-  <p>Vous pouvez envoyer jusqu'à environ 1 Go par téléversement. Si vous souhaitez téléverser plusieurs fichiers volumineux, envoyez-les en plusieurs fois.</p>
-  <div class="tip">
-    <strong>Raccourci :</strong> Appuyez sur Ctrl+V pour enregistrer directement comme fichier l'image ou le texte présent dans le presse-papiers. Pratique pour enregistrer rapidement des captures d'écran.
-  </div>
-
-  <h2>Voir le contenu d'un fichier ZIP</h2>
-  <p>Vous pouvez ouvrir le contenu des fichiers ZIP téléversés directement à l'écran, sans les extraire sur votre ordinateur. Les fichiers dont l'extension est <code>.cbz</code> sont eux aussi traités comme des ZIP.</p>
-  <h3>Comment l'ouvrir</h3>
-  <ol>
-    <li>Appuyez longuement (mobile) ou faites un clic droit (bureau) sur l'enregistrement du fichier ZIP.</li>
-    <li>Choisissez « Parcourir le contenu ZIP » dans le menu contextuel.</li>
-    <li>Les dossiers et fichiers contenus dans le ZIP s'affichent sous forme de liste.</li>
-  </ol>
-  <h3>Se déplacer à l'intérieur</h3>
-  <ul>
-    <li>Un clic sur un dossier vous fait entrer dedans. Pour remonter d'un niveau, utilisez le fil d'Ariane en haut de l'écran ou « .. ».</li>
-    <li>Un clic sur une image ouvre l'aperçu, et vous pouvez passer directement à l'image suivante.</li>
-    <li>Un clic sur un fichier texte affiche son contenu sur place.</li>
-    <li>Un clic sur un fichier vidéo ou audio le lit directement. Vous pouvez passer au fichier précédent ou suivant, ou l'ouvrir dans un nouvel onglet. Si le navigateur ne peut pas lire le format, un message vous en informe et vous pouvez télécharger le fichier pour le lire.</li>
-    <li>Un clic sur un fichier PDF l'ouvre dans un nouvel onglet.</li>
-    <li>Vous pouvez aussi télécharger chaque fichier séparément.</li>
-    <li>Les fichiers trop volumineux ne peuvent pas être prévisualisés ; un message vous en informe.</li>
-  </ul>
-  <div class="tip">
-    <strong>Astuce :</strong> « Parcourir le contenu ZIP » n'apparaît dans le menu que lorsque vous sélectionnez l'enregistrement d'un fichier ZIP. Il ne s'affiche pas pour les autres enregistrements.
-  </div>
-
-  <h2>Transformer un enregistrement en tâche et copier son contenu</h2>
-  <p>Un enregistrement que vous souhaitez traiter plus tard peut devenir une tâche sans en réécrire le contenu. Choisissez « Transformer en tâche » dans le menu contextuel de l'enregistrement, renseignez le nom du tableau, l'échéance et les dates de début et de fin prévues, puis enregistrez. La tâche créée apparaît aussi dans l'écran <a href="mi.html">Tableau de tâches</a> et peut être cochée comme terminée.</p>
-  <p>En choisissant « Copier le contenu » dans le menu contextuel, vous copiez le corps de l'enregistrement dans le presse-papiers. « Copier l'ID » copie l'identifiant de l'enregistrement.</p>
-
-  <h2>Utilisation de la carte GPS</h2>
-  <p>Lorsque vous activez le bouton de carte de la barre d'outils, les itinéraires GPS correspondant à la période des enregistrements s'affichent sur la carte.</p>
-  <h3>Téléverser un journal GPS</h3>
-  <ol>
-    <li>Appuyez sur le bouton « + » et sélectionnez « Téléverser ».</li>
-    <li>Comme destination du téléversement, sélectionnez le dépôt destiné aux journaux GPS.</li>
-    <li>Sélectionnez le fichier GPX et téléversez-le. Cliquez sur la zone « Cliquez ici ou déposez les fichiers .gpx » pour le choisir, ou glissez-déposez-le dans cette zone.</li>
-    <li>Après le téléversement, activez le bouton de carte pour afficher l'itinéraire.</li>
-  </ol>
-  <h3>Configurer la clé API Google Maps</h3>
-  <p>La carte nécessite une clé API Google Maps. Saisissez votre clé dans « Clé API Google Map » de l'écran des paramètres (bouton « Paramètres » de la barre d'outils de la Vue du journal de vie), puis enregistrez avec « Appliquer ». Ce paramètre est décrit dans « Intégrations externes » de la page <a href="application-config.html">Paramètres</a>.</p>
-  <div class="tip">
-    <strong>Astuce :</strong> Vous pouvez obtenir une clé API Google Maps dans <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>. Il faut une clé pour laquelle l'API Maps JavaScript est activée.
-  </div>
-
-  <h2>Rappeler des conditions de recherche enregistrées</h2>
-  <p>Les conditions de recherche enregistrées sous un nom dans « Conditions de recherche » de l'écran des paramètres peuvent être rappelées depuis le bouton rond en bas à droite de la barre latérale. En choisissant un nom, la condition est appliquée telle quelle à la barre latérale. Si aucune condition n'est enregistrée, le bouton n'apparaît pas.</p>
-
-  <h2>Partager les critères de recherche actuels</h2>
-  <p>Activez « Afficher le pied de page de partage » dans l’écran des paramètres et un pied de page de partage apparaît en bas de la barre latérale. En appuyant sur le bouton « Partager » à son extrémité gauche, on vous demande comment vous souhaitez transmettre les enregistrements. En choisissant « Partager cette vue », les critères de recherche que vous utilisez deviennent un lien de partage. Ce qui est partagé n’est pas un seul enregistrement, mais tous les enregistrements correspondant à ces critères. Les liens déjà créés peuvent être listés, modifiés et supprimés depuis « Gérer les liens partagés », à l’extrémité droite.</p>
-
-  <h2>Transmettre les résultats actuels sous forme de fichier HTML</h2>
-  <p>Un lien de partage ne se consulte que tant que cette application tourne. Lorsque vous voulez transmettre des enregistrements sans que votre interlocuteur ait quoi que ce soit à préparer, vous pouvez écrire les résultats de recherche que vous consultez dans un fichier HTML. La personne qui le reçoit n’a qu’à l’ouvrir dans un navigateur et, comme tout le nécessaire se trouve dans le fichier, celui-ci ne communique jamais avec cette application.</p>
-
-  <h3>Comment produire le fichier</h3>
-  <ol>
-    <li>Dans le pied de page de partage, en bas de la barre latérale, appuyez sur le bouton « Partager » à son extrémité gauche (si le pied de page de partage n'est pas visible, activez « Afficher le pied de page de partage » dans l'écran des paramètres).</li>
+    <li>Dans la bande de partage tout en bas de la barre latérale, appuyez sur « Partager » à gauche (si la bande n'apparaît pas, activez « Afficher le pied de page de partage » dans les paramètres).</li>
     <li>Choisissez « Exporter en HTML ».</li>
-    <li>Choisissez ce qu’il faut inclure et sous quelle forme écrire le fichier (voir le tableau ci-dessous).</li>
-    <li>Appuyez sur « Exporter » et le fichier produit est téléchargé. Cela prend du temps lorsqu’il y a beaucoup d’enregistrements ou d’images.</li>
+    <li>Choisissez ce qu'il faut inclure et sous quelle forme exporter (tableau ci-dessous).</li>
+    <li>Appuyez sur « Exporter » : le fichier créé est téléchargé. Avec beaucoup d'enregistrements ou d'images, cela prend du temps.</li>
   </ol>
-
-  <h3>Ce que vous pouvez choisir</h3>
   <table>
     <tr>
       <th>Élément</th>
@@ -248,53 +116,190 @@
     </tr>
     <tr>
       <td>Titre</td>
-      <td>Saisissez un intitulé (facultatif) à afficher en haut à gauche de l'écran exporté.</td>
+      <td>Le titre affiché en haut à gauche de l'écran exporté (facultatif).</td>
     </tr>
     <tr>
       <td>Cible</td>
-      <td>Choisissez entre « Toutes les colonnes affichées » et « Colonne sélectionnée ».</td>
+      <td>Choisissez « Toutes les colonnes affichées » ou « Colonne sélectionnée » (la colonne actuellement sélectionnée).</td>
     </tr>
     <tr>
       <td>Éléments à inclure</td>
-      <td>Choisissez d'inclure ou non les étiquettes, les textes, les notifications, les pointages, les données de localisation et le contenu des extensions.</td>
+      <td>Choisissez pour chacun s'il faut inclure Tag, Texte, Notification, Pointages, Données de localisation et Contenu des plugins.</td>
     </tr>
     <tr>
       <td>Écrans</td>
-      <td>Choisissez si le fichier produit conserve l'agrégation, la carte et la barre latérale de recherche. La barre latérale conservée ne filtre que parmi les enregistrements du fichier (les conditions de mot-clé, d'entrée de temps et de lieu n'ont aucun effet sur le filtrage, même si vous les saisissez).</td>
+      <td>Choisissez s'il faut garder dans le fichier exporté l'Agrégation, la Carte et la Barre latérale de recherche. La barre latérale gardée ne filtre que les enregistrements exportés (les titres « Mot-clé », « Statut » et « Lieu » n'y apparaissent pas).</td>
     </tr>
     <tr>
       <td>Médias</td>
-      <td>Choisissez « Miniatures seulement », « Inclure les originaux » ou « Ne pas intégrer » pour les images et les vidéos. Vous pouvez aussi fixer la limite par fichier et la limite totale.</td>
+      <td>Pour les images et vidéos, choisissez entre « Miniatures seulement », « Inclure les originaux » et « Ne pas intégrer ». Vous pouvez aussi fixer une limite par fichier et une limite totale. Ce qui ne tient pas dans les limites est signalé par « Non inclus » dans le fichier exporté.</td>
     </tr>
     <tr>
       <td>Format de sortie</td>
-      <td>« Un seul fichier HTML » se suffit à lui-même. « HTML et un dossier du même nom » place les images dans un dossier voisin, ce qui allège le fichier, mais il faut transmettre les deux ensemble (lorsque « Ne pas intégrer » est choisi, seul « Un seul fichier HTML » est disponible).</td>
+      <td>« Un seul fichier HTML » tient en un seul fichier. « HTML et un dossier du même nom » place les images, etc. dans un dossier à côté, ce qui allège le fichier, mais il faut transmettre les deux ensemble (avec « Ne pas intégrer », seul « Un seul fichier HTML » peut être choisi).</td>
+    </tr>
+  </table>
+  <p>Le fichier exporté se lit seulement : on ne peut ni ajouter ni modifier d'enregistrements, ni poser de tags. Un double-clic sur un enregistrement ouvre son détail, d'où l'on peut aussi suivre les enregistrements associés. Seule la carte est chargée depuis l'extérieur : les trajets apparaissent quand la personne qui a reçu le fichier saisit sa propre clé de carte. La clé saisie n'est pas enregistrée et disparaît à la fermeture de la page.</p>
+
+  <h2>Éléments de l'écran</h2>
+  <h3>La barre du haut</h3>
+  <table>
+    <tr>
+      <th>N°</th>
+      <th>Nom</th>
+      <th>Effet</th>
+    </tr>
+    <tr>
+      <td><span class="mark">1</span></td>
+      <td>&#9776; (Basculer la barre latérale)</td>
+      <td>Ouvre et ferme la barre latérale de gauche.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">2</span></td>
+      <td>Vue du journal de vie (titre)</td>
+      <td>Ouvre le menu pour passer à un autre écran (Tâches, Bloc-notes, En cours, Bloc-notes d'entrées de temps, Tableau de bord, Port, Saihate).</td>
+    </tr>
+    <tr>
+      <td><span class="mark">3</span></td>
+      <td>Basculer la vue détaillée</td>
+      <td>Ouvre et ferme le détail de l'enregistrement sur lequel vous avez appuyé, avec les informations associées en dessous.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">4</span></td>
+      <td>Basculer la vue d'agrégation</td>
+      <td>Ouvre et ferme l'agrégation de la colonne sélectionnée.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">5</span></td>
+      <td>Basculer la carte</td>
+      <td>Ouvre et ferme la carte qui affiche les trajets GPS.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">6</span></td>
+      <td>Basculer le calendrier</td>
+      <td>Ouvre et ferme le calendrier de la colonne sélectionnée.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">7</span></td>
+      <td>? (Afficher l'aide)</td>
+      <td>Ouvre cette page.</td>
+    </tr>
+    <tr>
+      <td><span class="mark">8</span></td>
+      <td>Paramètres</td>
+      <td>Ouvre l'écran des paramètres (<a href="application-config.html">Écran des paramètres</a>).</td>
+    </tr>
+  </table>
+  <p>De gauche à droite, l'écran affiche dans l'ordre « les colonnes », « le ＋ haut et étroit », « le détail et les informations associées », « la vue d'agrégation », « la carte » et « le calendrier ». Quand l'écran est étroit (smartphone, etc.), ils sont placés un par un côte à côte : faites défiler sur le côté pour les voir.</p>
+
+  <h3>Barre latérale <span class="mark">9</span></h3>
+  <table>
+    <tr>
+      <th>Titre</th>
+      <th>Comment filtrer</th>
+    </tr>
+    <tr>
+      <td>Mot-clé</td>
+      <td>Saisissez des mots et appuyez sur la touche Enter. Vous pouvez saisir plusieurs mots séparés par des espaces. Les enregistrements qui contiennent un mot précédé de « - » ne s'affichent plus. Le bouton à gauche, fait de deux ronds qui se chevauchent, bascule entre « contient tous les mots » et « contient l'un des mots ».</td>
+    </tr>
+    <tr>
+      <td>Dépôt</td>
+      <td>Dans l'onglet « Stockage », choisissez par « Profil » et « Types d'enregistrement » (mémo, entrée de temps, tâche, etc.) ; dans l'onglet « Détails du stockage », choisissez par emplacement des enregistrements. Si vous décochez le titre, tous les emplacements sont pris en compte.</td>
+    </tr>
+    <tr>
+      <td>Tag</td>
+      <td>Cochez les tags à voir. Le bouton à gauche bascule entre « les enregistrements qui portent tous les tags » et « les enregistrements qui portent l'un des tags ». Si vous décochez le titre, aucun filtrage par tag n'est fait (si vous le recochez, le filtrage reprend avec les tags qui étaient choisis).</td>
+    </tr>
+    <tr>
+      <td>Statut</td>
+      <td>N'affiche que les enregistrements ajoutés pendant qu'une certaine entrée de temps était en cours. Saisissez un mot du titre de l'entrée de temps dans « Mot-clé du statut », ou cochez des tags dans « Tag du statut » pour choisir selon les tags posés sur l'entrée de temps. Par exemple, pour ne voir que les mémos ajoutés pendant l'entrée de temps « Lecture ».</td>
+    </tr>
+    <tr>
+      <td>Période (heures de la journée)</td>
+      <td>Filtre selon une plage d'heures dans la journée (« Début » et « Fin »). Appuyer sur les boutons des jours de la semaine limite aux jours choisis. Si aucun jour n'est choisi, tous les jours sont pris en compte.</td>
+    </tr>
+    <tr>
+      <td>Période (dates)</td>
+      <td>Choisissez une plage de dates dans le calendrier, ou saisissez-la dans « Date de début » et « Date de fin » en dessous. Une modification de l'un est reportée sur l'autre. Vous pouvez aussi régler « Heure de début » et « Heure de fin » (le « × » dans le champ le vide). Si les heures sont vides, la période va de 0 h le jour de début jusqu'à la fin du jour de fin.</td>
+    </tr>
+    <tr>
+      <td>Lieu</td>
+      <td>Si vous choisissez un lieu et un rayon sur la carte, les enregistrements GPS servent à trouver les moments où vous étiez dans cette zone, et seuls les enregistrements ajoutés pendant ces moments s'affichent (utilisable si vous avez importé des enregistrements GPS).</td>
+    </tr>
+    <tr>
+      <td>Rechercher / Effacer (en bas)</td>
+      <td>« Rechercher » lance la recherche dans la colonne sélectionnée avec les critères actuels de la barre latérale. Un appui long relit d'abord les dépôts des enregistrements, puis lance la recherche. « Effacer » remet tous les critères à leur état de départ.</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Lorsqu’une limite est dépassée :</strong> Tout ce qui n’est pas entré dans les limites de médias apparaît comme « Non inclus » dans le fichier produit. L’absence étant visible, vous pouvez relever la limite et refaire le fichier si nécessaire.
-  </div>
+  <h3>Le bas d'une colonne <span class="mark">11</span></h3>
+  <table>
+    <tr>
+      <th>Nom</th>
+      <th>Effet / lecture</th>
+    </tr>
+    <tr>
+      <td>Nombre</td>
+      <td>Le nombre d'enregistrements affichés dans la colonne. Pendant le chargement, « Chargement » s'affiche, et « Aucun élément » s'il n'y en a aucun.</td>
+    </tr>
+    <tr>
+      <td>Rechargement (flèche circulaire)</td>
+      <td>Relance la recherche avec les mêmes critères pour cette colonne.</td>
+    </tr>
+    <tr>
+      <td>Basculer la vue image</td>
+      <td>Affiche la colonne en grille, avec seulement les images et les vidéos. Appuyez de nouveau pour revenir.</td>
+    </tr>
+    <tr>
+      <td>Défiler jusqu'à la période cliquée (flèche)</td>
+      <td>Quand elle pointe vers la droite, cette colonne défile elle aussi jusqu'à l'heure de l'enregistrement sur lequel vous avez appuyé ailleurs, dans une autre colonne par exemple (« Je veux caler les autres colonnes sur la même période » plus haut).</td>
+    </tr>
+    <tr>
+      <td>Fermer la colonne (×)</td>
+      <td>Ferme cette colonne. N'apparaît pas quand il n'y a qu'une seule colonne.</td>
+    </tr>
+  </table>
 
-  <h3>Ce que voit le destinataire</h3>
-  <p>Le fichier produit est en lecture seule. On ne peut ni ajouter ni modifier d’enregistrement, ni poser d’étiquette. Un double-clic sur un enregistrement ouvre son détail, d’où l’on peut suivre les enregistrements liés. La carte est la seule exception : la carte elle-même est chargée depuis l’extérieur, donc le tracé apparaît lorsque le destinataire saisit sa propre clé de carte. Cette clé n’est enregistrée nulle part et disparaît à la fermeture de la page : il faut donc la saisir à nouveau à chaque ouverture.</p>
+  <h2>Bon à savoir</h2>
+  <ul>
+    <li>Un appui long sur « ＋ », la touche <kbd>Enter</kbd> ou <kbd>Ctrl</kbd>+<kbd>V</kbd> permettent d'ajouter tout de suite un enregistrement (<a href="records.html#shortcuts">Ajouter tout de suite</a>).</li>
+    <li>Les colonnes et les critères sont mémorisés dans ce navigateur. La prochaine fois que vous ouvrez cet écran, vous retrouvez les mêmes colonnes. Si le rechargement à chaud est activé, la recherche est relancée à l'ouverture.</li>
+    <li>Dans la barre latérale, appuyer sur le nom d'un type d'enregistrement ou d'un tag ne coche que celui-là.</li>
+    <li>Les URL écrites dans le texte deviennent automatiquement des liens. La ponctuation de fin de phrase et les parenthèses fermantes n'en font pas partie : une URL écrite au milieu d'une phrase s'ouvre donc correctement.</li>
+    <li>Si vous réglez « Jours d'affichage du journal de vie » dans les paramètres, les nouveaux critères démarrent avec une période qui va d'aujourd'hui jusqu'à ce nombre de jours en arrière.</li>
+    <li>L'affichage ou non des tags posés sur les enregistrements de la liste se change dans « Afficher les tags dans la liste » des paramètres.</li>
+  </ul>
 
-  <h2>Lorsqu'un dépôt ne peut pas être chargé</h2>
-  <p>Les enregistrements des autres dépôts peuvent continuer à s'afficher. Ce message seul ne signifie pas que vos enregistrements ont été perdus.</p>
+  <h2>En cas de problème</h2>
+  <h3>Un enregistrement que vous avez ajouté n'apparaît pas dans la liste</h3>
   <ol>
-    <li>Vérifiez que le disque externe ou la clé USB est correctement connecté.</li>
-    <li>Pour un emplacement réseau, vérifiez la connexion, le partage et le droit de lecture du dossier.</li>
-    <li>Après avoir rétabli la connexion, rechargez l'écran. Si vous pouvez ouvrir les paramètres, essayez aussi de recharger les dépôts.</li>
-    <li>Jusqu'au rétablissement, retirez les conditions de recherche qui sélectionnent uniquement le dépôt indiqué dans l'avertissement.</li>
-    <li>Si le message persiste, indiquez à l'administrateur le nom du dépôt et l'heure du problème.</li>
+    <li>Vérifiez quelle colonne est sélectionnée. La barre latérale affiche les critères de la colonne sélectionnée.</li>
+    <li>Dans la barre latérale, vérifiez les titres cochés (en particulier « Période », « Tag » et « Dépôt »). Le « Effacer » du bas revient aux critères de départ.</li>
+    <li>Si le rechargement à chaud est désactivé, appuyez sur « Rechercher ».</li>
+    <li>S'il s'agit d'un enregistrement ajouté depuis une autre application ou un autre appareil, faites un appui long sur « Rechercher ». Les dépôts des enregistrements sont relus.</li>
   </ol>
 
-  <h2>Documents associés</h2>
+  <h3>Rien ne s'affiche sur la carte</h3>
+  <p>Vérifiez que « Clé API Google Map » est renseignée dans les paramètres, et que les enregistrements GPS de ce jour ont été importés. La carte affiche les trajets du jour de l'enregistrement sur lequel vous avez appuyé (la date au-dessus de la carte).</p>
+
+  <h3>Le message « Impossible de charger le dépôt » s'affiche</h3>
+  <p>Les autres enregistrements peuvent s'afficher, sauf ceux de l'emplacement qui ne se charge pas. Ce message seul ne signifie pas forcément que des enregistrements sont perdus.</p>
+  <ol>
+    <li>Vérifiez qu'un disque externe ou une clé USB est bien branché.</li>
+    <li>S'il s'agit d'un emplacement réseau, vérifiez la connexion réseau, le partage et les droits de lecture du dossier.</li>
+    <li>Après avoir rebranché, rechargez l'écran. Si vous pouvez ouvrir l'écran des paramètres, essayez aussi « Recharger » dans les paramètres.</li>
+    <li>En attendant la réparation, retirez les critères qui ne filtrent que cet emplacement.</li>
+    <li>Si le message apparaît toujours, consultez l'administrateur en lui indiquant le nom de l'emplacement et l'heure à laquelle le message est apparu.</li>
+  </ol>
+
+  <h2>Pages associées</h2>
   <ul>
-    <li><a href="kyou.html">Détails de l'enregistrement</a></li>
-    <li><a href="dnote.html">Vue d'agrégation</a></li>
-    <li><a href="ryuu.html">Informations associées</a></li>
-    <li><a href="kftl-syntax.html">Référence de syntaxe du bloc-notes</a></li>
+    <li><a href="records.html">Ajouter des enregistrements</a> — le menu « ＋ » et le menu du clic droit (appui long) sur un enregistrement</li>
+    <li><a href="dnote.html">Vue d'agrégation</a> — choisir le contenu de l'agrégation</li>
+    <li><a href="ryuu.html">Informations associées</a> — choisir les informations affichées sous le détail</li>
+    <li><a href="simple-record-view.html">Vue des enregistrements</a> — l'écran limité aux opérations courantes</li>
+    <li><a href="rudbeckia.html">Port</a> — placer cet écran dans une fenêtre, à côté d'autres écrans</li>
+    <li><a href="kftl-syntax.html">Référence de la syntaxe du Bloc-notes</a></li>
     <li><a href="plugin.html">Extensions</a></li>
-    <li><a href="application-config.html">Paramètres</a></li>
+    <li><a href="application-config.html">Écran des paramètres</a></li>
   </ul>

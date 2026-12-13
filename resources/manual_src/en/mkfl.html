@@ -1,50 +1,95 @@
-<!-- title: Time Tracking + Memo - Help -->
-  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Time Tracking + Memo</span></nav>
-  <h1>Time Tracking + Memo</h1>
-  <p>
-    This is a hybrid screen that shows memo input and your ongoing time entries at the same time. You can manage memo recording and time tracking efficiently on a single screen.
-  </p>
+<!-- title: Time Entry Notepad Screen - Help -->
+  <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Time Entry Notepad Screen</span></nav>
+  <h1>Time Entry Notepad Screen</h1>
+  <p>This screen has the Notepad at the top and, below it, a list of ongoing time entries (time entries that have only a start time and have not been ended yet). While writing memos, you can check ongoing time entries and end them. It suits a way of working where you start a time entry when you begin a task, leave memos along the way, and end the time entry when you finish.</p>
+  <p>Press the title at the top of a screen such as Life Log View and choose “Time Entry Notepad” to open it. Choosing “Time Entry Notepad” from “+” at the bottom right of another screen opens it in a window.</p>
 
-  <h2>Toolbar</h2>
+  <h2>What do you want to do?</h2>
+
+  <h3>Start a time entry</h3>
+  <ol>
+    <li>In the Notepad at the top, write a line with only “/start”.</li>
+    <li>On the next line, write the name of what you are doing (for example: Reading).</li>
+    <li>Press “Save”. The time entry you started appears in the list below.</li>
+  </ol>
+  <p>You can also start one by choosing “Time Tracker” from “+” (<a href="records.html#timeis">Adding Records</a>).</p>
+
+  <h3>End an ongoing time entry</h3>
+  <ol>
+    <li>In the list below, press “End” on the time entry you want to end.</li>
+    <li>The “End Time Entry” screen opens. Check the end date and time, and fix it if it is wrong.</li>
+    <li>Press “End” at the bottom. The time entry ends and leaves the list.</li>
+  </ol>
+  <p>How to use the “End Time Entry” screen is explained on the <a href="playing.html">In Progress Screen</a> page.</p>
+
+  <h3>Leave a memo and end a time entry at the same time</h3>
+  <pre>/end
+Reading
+,
+Read up to chapter 3</pre>
+  <ol>
+    <li>In the Notepad at the top, write a line with only “/end”, and on the next line write the name of the time entry to end.</li>
+    <li>Separate with a line containing only “,”, and write the memo below it.</li>
+    <li>Press “Save”. The time entry ends and one memo is kept. The list below is also updated.</li>
+  </ol>
+  <p>“/end” ends the most recently started time entry among those whose name matches exactly. There are other ways to write starting and ending time entries (<a href="kftl-syntax.html">Notepad Syntax Reference</a>).</p>
+
+  <h3>Use a template</h3>
+  <p>Press “Template” in the Notepad at the top and choose one. The template opens in a new tab (<a href="kftl.html#template">Notepad Screen</a>).</p>
+
+  <h2>What's on the screen</h2>
   <table>
-    <tr><th>Button</th><th>Description</th></tr>
-    <tr><td><span class="icon">&#9881;</span> Settings</td><td>Opens the application settings screen.</td></tr>
-    <tr><td>&#10068; Help</td><td>Shows help for the current screen.</td></tr>
+    <tr>
+      <th>Name</th>
+      <th>What it does / how to use it</th>
+    </tr>
+    <tr>
+      <td>Title at the top (Time Entry Notepad)</td>
+      <td>Press it to show a menu for moving to other screens (when this screen is opened on its own).</td>
+    </tr>
+    <tr>
+      <td>? (Show Help)</td>
+      <td>Opens this page.</td>
+    </tr>
+    <tr>
+      <td>Settings</td>
+      <td>Opens the Settings screen. Not shown when opened in a window; “Transparent” and “×” appear instead.</td>
+    </tr>
+    <tr>
+      <td>Top half (Notepad)</td>
+      <td>The same as the Notepad Screen. How to use the tabs, “Template”, “Save” and the line label is explained on the <a href="kftl.html">Notepad Screen</a> page.</td>
+    </tr>
+    <tr>
+      <td>Bottom half (ongoing time entries)</td>
+      <td>Lists the ongoing time entries. End one with “End”. Right-click (long-press on a smartphone) to open the menu of actions (<a href="records.html#menu">Adding Records</a>).</td>
+    </tr>
+    <tr>
+      <td>Count / reload</td>
+      <td>The number of ongoing time entries is shown below the list. Press the round arrow on the right to reload the list.</td>
+    </tr>
+    <tr>
+      <td>+</td>
+      <td>Opens the menu for adding records (<a href="records.html#add">Adding Records</a>). Not shown when opened in a window.</td>
+    </tr>
   </table>
 
-  <h2>Screen Layout</h2>
-  <table>
-    <tr><th>Area</th><th>Description</th></tr>
-    <tr><td>Top half: Memo Pad input area</td><td>The same text input area as the Memo Pad screen. You enter data in Memo Pad syntax, and you can insert templates and save. As on the Memo Pad screen, tabs let you keep several drafts at once.</td></tr>
-    <tr><td>Bottom half: Ongoing time entries</td><td>Shows the list of currently active time tracking sessions. You can also stop each session from here.</td></tr>
-  </table>
-
-  <h2>Main Features</h2>
+  <h2>Good to know</h2>
   <ul>
-    <li><strong>Auto-refresh:</strong> When you save a record from the Memo Pad input, the time entry list in the bottom half is refreshed automatically. A newly started time entry appears in the list right away.</li>
-    <li><strong>Work on both at once:</strong> You can check and stop ongoing time entries while writing memos.</li>
-    <li><strong>Memo Pad integration:</strong> When you write the start or stop of a time entry in Memo Pad syntax, it is reflected in the list below in real time.</li>
+    <li>The list below is updated when you save in the Notepad at the top, and when you end or edit a time entry from the list. Time entries started on other screens or devices appear when you press the round arrow below the list.</li>
+    <li>The draft tabs of the Notepad at the top are the same as those of the Notepad Screen and the Notepad windows. You can continue a tab you started here on the Notepad Screen.</li>
+    <li>The time entries shown in the list below can be narrowed down with the search conditions for “In Progress” in the settings (<a href="playing.html">In Progress Screen</a>).</li>
   </ul>
 
-  <h2>How to Use</h2>
-  <ol>
-    <li>Enter records in Memo Pad syntax in the text area in the top half.</li>
-    <li>Send the records with the Save button.</li>
-    <li>If you wrote the start of a time entry, a new session appears in the list in the bottom half.</li>
-    <li>You can stop ongoing sessions from the list in the bottom half.</li>
-  </ol>
+  <h2>If something goes wrong</h2>
+  <h3>A time entry I started does not appear below</h3>
+  <p>It may not have been saved. Fix the lines whose line label is red in the Notepad, and press “Save” again. A time entry written with its end date and time is already over, so it does not appear. If you have set search conditions for “In Progress” in the settings, time entries that do not match them do not appear either.</p>
+  <h3>“Target time entry to end was not found” appears</h3>
+  <p>Check that the name on the line after “/end” matches the name of the ongoing time entry exactly. Time entries that do not match the search conditions for “In Progress” in the settings cannot be ended with “/end” either. In that case, end it with “End” in the list below.</p>
 
-  <div class="tip">
-    <strong>Tip:</strong> For everyday recording, this screen is the most efficient. You can manage your working time while writing memos.
-  </div>
-
-  <div class="tip">
-    <strong>Tip:</strong> The Memo Pad input in the top half has the same features as the Memo Pad screen. Templates are available too.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Related pages</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Memo Pad Syntax Reference</a></li>
-    <li><a href="playing.html">Active Sessions</a></li>
-    <li><a href="kftl.html">Memo Pad</a></li>
+    <li><a href="kftl.html">Notepad Screen</a> — How to use tabs, templates and the line label</li>
+    <li><a href="kftl-syntax.html">Notepad Syntax Reference</a> — How to write starting and ending time entries</li>
+    <li><a href="playing.html">In Progress Screen</a> — A screen that lists only ongoing time entries</li>
+    <li><a href="records.html#timeis">Adding Records (Time Tracker)</a></li>
   </ul>

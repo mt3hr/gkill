@@ -1,76 +1,101 @@
-<!-- title: En cours - Aide -->
+<!-- title: Écran En cours - Aide -->
   <nav class="breadcrumb"><a href="getting-started.html">Premiers pas</a> &gt; <span>En cours</span></nav>
-  <h1>En cours</h1>
-  <p>Écran qui affiche sous forme de liste les sessions d'entrée de temps actuellement en cours. Il permet de gérer les mesures du temps actives.</p>
+  <h1>Écran En cours</h1>
+  <p>L'écran qui liste les entrées de temps en cours (celles qui n'ont qu'une heure de début et ne sont pas encore terminées) et qui sert à les terminer. Quand vous commencez quelque chose dont vous voulez garder le « de quand à quand » (travail, sommeil, trajet, etc.), ajoutez une entrée de temps, puis terminez-la sur cet écran une fois l'activité finie.</p>
+  <p>Pour l'ouvrir, appuyez sur le titre en haut de la Vue du journal de vie (ou d'un autre écran) et choisissez « En cours ».</p>
 
-  <h2>Boutons de la barre d'outils</h2>
+  <figure>
+    <img src="images/playing-overview.png" alt="L'écran En cours. Deux entrées de temps, « Lecture » et « Lessive », chacune avec un bouton « Fin »">
+    <figcaption>Deux entrées de temps en cours. Chacune se termine avec son bouton « Fin » <span class="mark">1</span>.</figcaption>
+  </figure>
+
+  <h2>Que faire si…</h2>
+
+  <h3>Je veux commencer une entrée de temps</h3>
+  <ol>
+    <li>Appuyez sur « ＋ » en bas à droite et choisissez « Suivi du temps » dans le menu.</li>
+    <li>Dans « Titre », saisissez ce que vous faites (par exemple : Lecture). La date et l'heure de début contiennent la date et l'heure d'ouverture.</li>
+    <li>Laissez les champs de fin vides et appuyez sur « Enregistrer ». L'entrée de temps apparaît dans la liste de cet écran.</li>
+  </ol>
+  <p>La saisie détaillée des champs du suivi du temps est décrite dans <a href="records.html#timeis">Ajouter des enregistrements</a>. Vous pouvez aussi commencer une entrée de temps avec l'écriture du bloc-notes (<a href="kftl-syntax.html">Référence de la syntaxe du Bloc-notes</a>).</p>
+
+  <h3>Je veux terminer une entrée de temps en cours</h3>
+  <div class="figure-side figure-side--stack">
+  <figure>
+    <img src="images/playing-end-dialog.png" alt="L'écran Terminer l'entrée de temps. Les champs Titre, Date de début, Heure de début, Date de fin et Heure de fin, et les boutons Réinitialiser, Date/heure actuelle et Fin">
+    <figcaption>L'écran « Terminer l’entrée de temps ».</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>Dans la liste, appuyez sur « Fin » <span class="mark">1</span> de l'entrée de temps à terminer.</li>
+    <li>L'écran « Terminer l’entrée de temps » s'ouvre. « Date de fin » et « Heure de fin » contiennent la date et l'heure d'ouverture.</li>
+    <li>Si elles diffèrent de l'heure à laquelle vous avez réellement terminé, corrigez-les. « Date/heure actuelle » à côté met la date et l'heure de maintenant, et « Réinitialiser » revient à celles de l'ouverture.</li>
+    <li>Appuyez sur « Fin » en bas. L'entrée de temps se termine et disparaît de la liste.</li>
+  </ol>
+  </div>
+  </div>
+  <p>Si vous cochez « Afficher la cible » dans l'écran « Terminer l’entrée de temps », l'enregistrement de l'entrée de temps à terminer s'affiche aussi. La date et l'heure de début ne se corrigent pas ici.</p>
+
+  <h3>Je veux corriger une entrée de temps</h3>
+  <p>Faites un clic droit sur l'entrée de temps (un appui long sur smartphone) et choisissez « Modifier » pour corriger le titre ou la date et l'heure de début. Une entrée de temps terminée disparaît de cette liste : cherchez-la dans la <a href="rykv.html">Vue du journal de vie</a> ou ailleurs, et corrigez-la de la même façon. Les autres opérations sont décrites dans <a href="records.html#menu">Ajouter des enregistrements</a>.</p>
+
+  <h3>Je veux filtrer les entrées de temps listées</h3>
+  <ol>
+    <li>Appuyez sur « Paramètres » en haut et ouvrez « Conditions de recherche ».</li>
+    <li>Dans « En cours », cochez « Personnaliser les critères de recherche », puis appuyez sur « Critères de recherche » à côté.</li>
+    <li>Choisissez par tag ou par mot-clé les entrées de temps à lister.</li>
+  </ol>
+  <p>Au départ, toutes les entrées de temps en cours sont listées. Les mêmes critères s'appliquent aussi aux entrées de temps affichées sous un enregistrement (celles qui étaient en cours quand l'enregistrement a été ajouté) et aux entrées de temps visées quand on les termine avec l'écriture du bloc-notes.</p>
+
+  <h2>Éléments de l'écran</h2>
   <table>
     <tr>
-      <th>Bouton</th>
-      <th>Description</th>
+      <th>Nom</th>
+      <th>Effet / utilisation</th>
     </tr>
     <tr>
-      <td><span class="icon">&#9881;</span> Paramètres</td>
-      <td>Ouvre l'écran des paramètres de l'application.</td>
+      <td>En cours (titre en haut)</td>
+      <td>Ouvre le menu pour passer à un autre écran.</td>
     </tr>
     <tr>
-      <td>&#10068; Aide</td>
-      <td>Affiche l'aide de l'écran actuel.</td>
+      <td>? (aide)</td>
+      <td>Ouvre cette page.</td>
+    </tr>
+    <tr>
+      <td>Paramètres</td>
+      <td>Ouvre l'écran des paramètres (<a href="application-config.html">Écran des paramètres</a>).</td>
+    </tr>
+    <tr>
+      <td>Entrée de temps</td>
+      <td>Affiche le titre, le temps écoulé depuis le début, la date et l'heure de début, et « En cours ». « Fin » la termine. Un clic droit (appui long) ouvre le menu des opérations.</td>
+    </tr>
+    <tr>
+      <td>Nombre / rechargement</td>
+      <td>Sous la liste s'affiche le nombre d'entrées de temps en cours. La flèche circulaire à droite recharge la liste.</td>
+    </tr>
+    <tr>
+      <td>＋</td>
+      <td>Ouvre le menu pour ajouter un enregistrement (<a href="records.html#add">Ajouter des enregistrements</a>).</td>
     </tr>
   </table>
 
-  <h2>Fonctions principales</h2>
-
-  <h3>Liste des sessions en cours</h3>
-  <p>Les sessions d'entrée de temps actuellement actives sont affichées sous forme de liste. Chaque session comporte les informations suivantes.</p>
+  <h2>Bon à savoir</h2>
   <ul>
-    <li>Nom de la session (titre)</li>
-    <li>Heure de début</li>
-    <li>Temps écoulé</li>
+    <li>Un appui long sur « ＋ » ou la touche <kbd>Enter</kbd> ouvre le bloc-notes, et <kbd>Ctrl</kbd>+<kbd>V</kbd> ouvre « Enregistrer le presse-papiers » (<a href="records.html#shortcuts">Ajouter des enregistrements</a>).</li>
+    <li>Pour voir les entrées de temps tout en écrivant des mémos, le <a href="mkfl.html">Bloc-notes d'entrées de temps</a>, qui ouvre côte à côte le bloc-notes et cette liste, est pratique.</li>
+    <li>Vous pouvez aussi terminer les entrées de temps en cours depuis une montre (Wear OS) (<a href="wear.html">Montre</a>).</li>
   </ul>
 
-  <h3>Filtrer les entrées de temps affichées</h3>
-  <p>En activant « Personnaliser les critères de recherche » dans la section « En cours » de la boîte de dialogue « Conditions de recherche » de l'écran des paramètres, vous pouvez filtrer par étiquette et mot-clé les entrées de temps affichées sur cet écran (par défaut, toutes les entrées de temps en cours sont listées). Les mêmes conditions s'appliquent aussi aux entrées de temps en cours affichées avec les détails d'un enregistrement, ainsi qu'aux entrées de temps visées lorsque vous en terminez une avec la syntaxe du bloc-notes.</p>
+  <h2>En cas de problème</h2>
+  <h3>Une entrée de temps commencée n'est pas listée</h3>
+  <p>Une entrée de temps enregistrée avec une date et une heure de fin est déjà terminée : elle n'est donc pas listée. Si vous avez défini des critères avec « Personnaliser les critères de recherche », les entrées de temps qui n'y correspondent pas ne sont pas listées non plus.</p>
+  <h3>J'ai oublié de la terminer</h3>
+  <p>Appuyez sur « Fin », corrigez « Date de fin » et « Heure de fin » dans l'écran « Terminer l’entrée de temps » pour mettre l'heure à laquelle vous avez réellement terminé, puis appuyez sur « Fin ».</p>
 
-  <h3>Arrêter une session</h3>
-  <p>En appuyant sur le bouton d'arrêt de chaque session, vous pouvez y mettre fin. L'heure de fin est enregistrée automatiquement.</p>
-
-  <h3>Bouton d'action flottant (« + »)</h3>
-  <p>En appuyant sur le bouton « + » en bas à droite, vous pouvez ajouter rapidement un nouvel enregistrement.</p>
-
-  <h2>Menu d'ajout</h2>
-  <table>
-    <tr>
-      <th>Élément de menu</th>
-      <th>Description</th>
-    </tr>
-    <tr><td>Bloc-notes</td><td>Saisit une note textuelle au format bloc-notes.</td></tr>
-    <tr><td>Bloc-notes d'entrées de temps</td><td>Ouvre l'écran hybride combinant la saisie de notes et la liste des entrées de temps.</td></tr>
-    <tr><td>Enregistrements numériques</td><td>Enregistre des données numériques.</td></tr>
-    <tr><td>Signets</td><td>Enregistre une URL.</td></tr>
-    <tr><td>Suivi du temps</td><td>Démarre une nouvelle session d'entrée de temps.</td></tr>
-    <tr><td>Tâches</td><td>Ajoute une nouvelle tâche.</td></tr>
-    <tr><td>Dépenses</td><td>Enregistre un montant.</td></tr>
-    <tr><td>Humeur</td><td>Enregistre une valeur d'humeur (0 à 10).</td></tr>
-    <tr><td>Téléverser</td><td>Téléverse un fichier et l'enregistre.</td></tr>
-    <tr><td>Enregistrer le presse-papiers</td><td>Enregistre le contenu du presse-papiers (image, texte, PDF, etc.) directement comme fichier. Pratique pour capturer rapidement des captures d'écran ou des images copiées.</td></tr>
-  </table>
-
-  <div class="tip">
-    <strong>Astuce :</strong> Si vous avez oublié d'arrêter une entrée de temps, vous pouvez modifier l'enregistrement par la suite et corriger l'heure de fin.
-  </div>
-
-  <div class="tip">
-    <strong>Raccourci :</strong> Appuyez sur Entrée sur cet écran pour ouvrir la boîte de dialogue du bloc-notes. C'est pratique pour ajouter rapidement des enregistrements.
-  </div>
-
-  <div class="tip">
-    <strong>Raccourci :</strong> Appuyez sur Ctrl+V pour enregistrer le contenu du presse-papiers directement en tant que fichier. Utile pour sauvegarder rapidement des captures d'écran ou des images copiées.
-  </div>
-
-  <h2>Documents associés</h2>
+  <h2>Pages associées</h2>
   <ul>
-    <li><a href="mkfl.html">Bloc-notes d'entrées de temps</a></li>
-    <li><a href="kftl.html">Bloc-notes</a></li>
-    <li><a href="saihate.html">Saihate</a></li>
+    <li><a href="records.html#timeis">Ajouter des enregistrements (Suivi du temps)</a></li>
+    <li><a href="mkfl.html">Écran Bloc-notes d'entrées de temps</a></li>
+    <li><a href="kftl.html">Écran Bloc-notes</a></li>
+    <li><a href="wear.html">Montre (Wear OS)</a></li>
   </ul>

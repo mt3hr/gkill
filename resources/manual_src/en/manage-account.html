@@ -1,64 +1,217 @@
 <!-- title: Account Management - Help -->
   <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Account Management</span></nav>
   <h1>Account Management</h1>
-  <p>This screen manages user accounts. Only administrators can access it.</p>
+  <p>This screen is for adding and disabling the accounts of the people who use gkill, and for setting their passwords again. It is also where you decide where each account's records are saved (repositories).</p>
+  <p>Only the administrator can open it. Log in with the administrator account (<code>admin</code>) and open Settings → Server Settings → “Account Management”. Logging in as <code>admin</code> opens Life Log View; press “Settings” at the top and “Server Settings” appears at the top right of the Settings screen (it is not on the Records Settings screen).</p>
 
-  <h2>Top Button</h2>
-  <p>Press the <strong>Add Account</strong> button to create a new account.</p>
+  <h2>What do you want to do?</h2>
 
-  <h2>Account List</h2>
-  <p>Registered accounts are displayed in a list. Each account row contains the following items:</p>
+  <h3>Make an account for someone else</h3>
+  <ol>
+    <li>Press “Add Account” at the top right.</li>
+    <li>Enter the name of that person's account in “User ID” and press “Add Account”. Usually you do not check “Create account only (do not configure storage)” (see the table below).</li>
+    <li>The “Password Reset” window opens with three addresses: “Local”, “Local Network” and “Global”. Press the address that suits the device that person uses to copy it, and give it to them.</li>
+    <li>When that person opens the address, enters a new password twice and presses “Password Settings”, they can log in (“I received a link to set my password again” on the <a href="login.html">Login Screen</a> page).</li>
+  </ol>
   <table>
-    <tr><th>Item</th><th>Description</th></tr>
-    <tr><td>Enable/Disable checkbox</td><td>Toggle the account between enabled and disabled (the account you are currently signed in with cannot be toggled)</td></tr>
-    <tr><td>User ID</td><td>Displays the account's user ID</td></tr>
-    <tr><td>No password on this PC</td><td>When checked, this account can sign in without a password from a browser on the same PC that runs gkill (leave the password field empty on the sign-in screen). If exactly one non-administrator account is checked, opening gkill on that PC signs in to it automatically. Anyone who uses that PC can then get in, so do not check this on a PC you share with others</td></tr>
-    <tr><td>Storage Allocation button</td><td>Assign storage locations to the user</td></tr>
-    <tr><td>Plugin Settings button</td><td>Open the list of that user&#39;s plugins</td></tr>
-    <tr><td>Password Reset button</td><td>Generate a password reset link</td></tr>
+    <tr>
+      <th>Address</th>
+      <th>Give this one when</th>
+    </tr>
+    <tr>
+      <td>Local</td>
+      <td>It is opened on the same computer that runs gkill (a <code>localhost</code> address).</td>
+    </tr>
+    <tr>
+      <td>Local Network</td>
+      <td>It is opened on a smartphone or computer on the same home or office network. “LAN Hostname” in the Server Settings is used; if it is empty, this computer's address on the network is used.</td>
+    </tr>
+    <tr>
+      <td>Global</td>
+      <td>It is opened from outside over the internet. “Global Hostname” in the Server Settings is used; if it is not set, this is empty.</td>
+    </tr>
+  </table>
+  <div class="tip">
+    <strong>To use the Local Network or Global address:</strong> You first need to make gkill open from other devices in the <a href="server-config.html">Server Settings</a> (at first, it can only be opened from the computer running gkill).
+  </div>
+  <div class="tip">
+    <strong>“Create account only (do not configure storage)”:</strong> If unchecked, a folder with the same name as the user ID is made in “User Data Directory” in the Server Settings, and repositories for each kind of record are prepared in it. If checked, no repositories are made at all, so the person cannot save records until you set them yourself in “Assign Storage”. Choose this when, for example, you want to keep using a data folder that was used before.
+  </div>
+
+  <h3>Someone forgot their password</h3>
+  <ol>
+    <li>Press “Password Reset” on that person's row.</li>
+    <li>“Reset the password for the following account” appears; press “Password Settings”. From this point on, the old password can no longer be used.</li>
+    <li>The “Password Reset” window shows three addresses; press the right one to copy it, and give it to that person (see the table above).</li>
+    <li>That person opens the address, enters a new password twice and presses “Password Settings”.</li>
+  </ol>
+  <div class="tip">
+    <strong>Link expiry:</strong> The link can be used only once and stops working 72 hours after it is issued. The expiry is shown in “Expires at” in the window. Even after you close the window, you can open it again with “Password Reset” on the same row until that person sets a new password. If it has expired, press “Reissue link” and give them the new link. Until they set a new password, that person cannot log in.
+  </div>
+
+  <h3>I forgot the administrator (admin) password</h3>
+  <p>The <code>admin</code> password cannot be set again on this screen (because opening this screen needs <code>admin</code>). Do the following on the computer running gkill. If you registered the first account with the admin password left empty, or installed with the installer's “Quick install”, nobody knows the <code>admin</code> password either, so set it with the same steps.</p>
+  <ol>
+    <li>Open a command prompt or similar and run <code>gkill_server reset_password admin</code>. If you installed with the Windows installer, <code>gkill_server.exe</code> is in <code>%LOCALAPPDATA%\Programs\gkill</code>.</li>
+    <li>After “パスワードを無効化しました。下記のURLから設定しなおしてください。” (“The password has been disabled. Set it again from the URL below.”), the line <code>admin : /set_new_password?…</code> appears.</li>
+    <li>In a browser, open the gkill address with that <code>/set_new_password?…</code> added to the end (for example <code>http://localhost:9999/set_new_password?…</code>).</li>
+    <li>On the “Password Settings” screen, enter a new password twice and press “Password Settings”.</li>
+  </ol>
+  <div class="tip">
+    <strong>Tip:</strong> Other people's accounts can be set again the same way with <code>gkill_server reset_password 〈user ID〉</code>. If you run gkill with its home folder changed from the default (<code>gkill</code> in your home folder), specify it, as in <code>gkill_server --gkill_home_dir "〈home folder〉" reset_password admin</code>.
+  </div>
+
+  <h3>Disable an account</h3>
+  <p>Uncheck the box at the left end of that person's row. That account can no longer log in (trying to log in shows “Account has been disabled”). Records are not deleted. Check it again to make it usable again. You cannot switch the account you are currently logged in with. There is no feature for deleting accounts.</p>
+
+  <h3>Allow logging in without a password</h3>
+  <p>Check “No password on this PC” on that person's row. From a browser on the same computer that runs gkill, they can get into that account without a password (leave “Password” empty on the login screen). If exactly one non-administrator account has the check, simply opening gkill on the same computer logs into that account automatically. Anyone using the same computer can then get in, so do not use it on a computer you share with others.</p>
+
+  <h3>View or fix where records are saved (repositories)</h3>
+  <p>Repositories are the files and folders where gkill saves records. They are separate for each kind of record, such as memos, time entries and tasks.</p>
+  <ol>
+    <li>Press “Assign Storage” on that person's row.</li>
+    <li>That person's repositories are listed one per row. Fix the checks and “File Path”. Remove rows you do not need from the list with “Delete”.</li>
+    <li>Press “Apply” to save.</li>
+    <li>What you fixed is used once that person presses “Reload” in the settings.</li>
+  </ol>
+
+  <h3>Add a repository</h3>
+  <ol>
+    <li>Press “Assign Storage” on that person's row, then press “Add” at the top right.</li>
+    <li>In the “Add Repository” window, set the “Profile Name”, “Record Type” and “File Path”, and choose “Enabled”, “Use as Write Destination” and “Auto Assign ID” (see “Parts of the screen” below).</li>
+    <li>Press “Add” to add a row to the list.</li>
+    <li>Press “Apply” in the list to save. It is used once that person presses “Reload” in the settings.</li>
+  </ol>
+  <p>The “Record Type” field lists names in letters and numbers. What each one saves is as follows.</p>
+  <table>
+    <tr>
+      <th>Record type shown</th>
+      <th>What is saved</th>
+    </tr>
+    <tr><td><code>kmemo</code></td><td>Memos</td></tr>
+    <tr><td><code>kc</code></td><td>Numeric records</td></tr>
+    <tr><td><code>urlog</code></td><td>Bookmarks</td></tr>
+    <tr><td><code>timeis</code></td><td>Time entries (start time and end time)</td></tr>
+    <tr><td><code>mi</code></td><td>Tasks</td></tr>
+    <tr><td><code>nlog</code></td><td>Expenses</td></tr>
+    <tr><td><code>lantana</code></td><td>Moods</td></tr>
+    <tr><td><code>tag</code></td><td>Tags added to records</td></tr>
+    <tr><td><code>text</code></td><td>Texts added to records</td></tr>
+    <tr><td><code>rekyou</code></td><td>Reposts (earlier records posted again)</td></tr>
+    <tr><td><code>mirekyou</code></td><td>Repost tasks (existing records made into tasks)</td></tr>
+    <tr><td><code>directory</code></td><td>Uploaded files (images, videos, documents and so on). Points to a folder</td></tr>
+    <tr><td><code>gpslog</code></td><td>Location records from GPX files</td></tr>
+    <tr><td><code>git_commit_log</code></td><td>Git commit history (read only)</td></tr>
+    <tr><td><code>notification</code></td><td>Notifications added to records</td></tr>
+  </table>
+  <div class="tip">
+    <strong>Only one write destination:</strong> Newly added records are saved to the repository with “Write” checked. For each record type, check “Write” on only one. If there is none, adding a record of that kind shows “No write destination is configured for this record type”.
+  </div>
+  <div class="tip">
+    <strong>Choose a profile name:</strong> A repository is read only while the chosen profile is in use. If you add one without choosing a “Profile Name”, that repository is not used. If there is only one profile, choose it (<a href="server-config.html">Server Settings</a>).
+  </div>
+  <div class="tip">
+    <strong>Tip:</strong> In “File Path” you can use <code>*</code> and <code>**</code> to point to many files and folders at once. <code>tag</code> / <code>text</code> / <code>notification</code> / <code>rekyou</code> / <code>mirekyou</code> are where information added to records is saved, not the records themselves. They are prepared when the account is made, so you usually do not need to add them. Removing a row from the list with “Delete” does not delete the files themselves.
+  </div>
+
+  <h3>Change plugin settings</h3>
+  <p>Press “Plugin Settings” on that person's row to open the list of that account's plugins. It shows the name, version, state (“Running” or “Stopped”) and description. Press “Settings” to open the settings screen the plugin provides, where you can change things such as the folder to import from and save.</p>
+  <p>Specifying where to import from decides which folders gkill can read, so only the administrator can open this screen. The plugins themselves are explained in <a href="plugin.html">Plugins</a>.</p>
+
+  <h2>What's on the screen</h2>
+  <p>Each account has its own row.</p>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Add Account (top right)</td>
+      <td>Makes a new account (see “Make an account for someone else” above).</td>
+    </tr>
+    <tr>
+      <td>Check at the left end</td>
+      <td>Whether the account can be used. Uncheck it and the account can no longer log in.</td>
+    </tr>
+    <tr>
+      <td>User ID</td>
+      <td>The account's name.</td>
+    </tr>
+    <tr>
+      <td>No password on this PC</td>
+      <td>Lets the account get in without a password from a browser on the computer running gkill.</td>
+    </tr>
+    <tr>
+      <td>Assign Storage</td>
+      <td>View or fix that account's repositories.</td>
+    </tr>
+    <tr>
+      <td>Plugin Settings</td>
+      <td>Opens the list of that account's plugins.</td>
+    </tr>
+    <tr>
+      <td>Password Reset</td>
+      <td>Issues a link for setting the password again. After the link is issued, the same button opens the link window again.</td>
+    </tr>
+    <tr>
+      <td>Close</td>
+      <td>Closes this screen.</td>
+    </tr>
   </table>
 
-  <h2>Bottom Button</h2>
-  <p><strong>Close</strong>: Close the account management screen.</p>
+  <h3>Assign Storage and Add Repository screens</h3>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td>Enabled</td>
+      <td>Reads this repository. Uncheck it and its records no longer appear in the lists.</td>
+    </tr>
+    <tr>
+      <td>Write (“Use as Write Destination” in the add window)</td>
+      <td>Saves newly added records here. Use only one per record type.</td>
+    </tr>
+    <tr>
+      <td>Auto Assign ID</td>
+      <td>Used when the record type is <code>directory</code>. Lets files you placed in the folder by hand also be treated as records when reloading.</td>
+    </tr>
+    <tr>
+      <td>Watch for Updates (list only)</td>
+      <td>Reads the files again when they are changed from elsewhere (for example, when synced with another device).</td>
+    </tr>
+    <tr>
+      <td>Profile Name</td>
+      <td>Choose which profile the repository is used with.</td>
+    </tr>
+    <tr>
+      <td>Record Type</td>
+      <td>The kind of record saved (see the table above). It cannot be changed in the list.</td>
+    </tr>
+    <tr>
+      <td>File Path</td>
+      <td>The location of the file or folder to save to.</td>
+    </tr>
+    <tr>
+      <td>Delete (a row in the list)</td>
+      <td>Removes that row from the list. Nothing is saved until you press “Apply”.</td>
+    </tr>
+    <tr>
+      <td>Add</td>
+      <td>At the top right of the list, opens the “Add Repository” window; inside the window, adds its contents to the list.</td>
+    </tr>
+    <tr>
+      <td>Apply, Cancel</td>
+      <td>Save the changes to the list, or close without saving.</td>
+    </tr>
+  </table>
 
-  <div class="tip">
-    <strong>Tip:</strong> The <code>admin</code> account is automatically created when the server first starts. Accounts added from the Account Management screen are regular users (without admin privileges). Accounts are managed by enabling/disabling rather than deleting.
-  </div>
-
-  <h2>Password Reset Procedure</h2>
-  <p>If a user forgets their password, an admin can issue a password reset link using the following steps.</p>
-  <h3>Admin Steps</h3>
-  <ol>
-    <li>Open the Server Config screen and click "Account Management".</li>
-    <li>Click the "Password Reset" button in the target user's row.</li>
-    <li>Click "OK" in the confirmation dialog — a reset link is generated.</li>
-    <li>Copy the displayed link and share it with the user (via message, email, etc.).</li>
-  </ol>
-  <h3>User Steps</h3>
-  <ol>
-    <li>Open the reset link received from the admin in a browser.</li>
-    <li>Enter a new password and confirm it by entering it again.</li>
-    <li>Click "Set" to apply the new password.</li>
-    <li>You will be redirected to the login screen — log in with your new password.</li>
-  </ol>
-  <div class="tip">
-    <strong>Tip:</strong> The reset link is single-use and becomes invalid after use. It is valid for 72 hours from issuance, and the expiry is shown in the link dialog. Once it has expired, use the "Reissue link" button in the same dialog to generate a new one.
-  </div>
-
-  <h2>Storage Assignment</h2>
-  <p>Assign storage locations (repositories) where each user's data will be saved. Click "Storage Assignment" to open the storage configuration dialog for that user. See <a href="server-config.html">Server Config</a> → "Storage Management" for details.</p>
-
-  <h2>Plugin Settings</h2>
-  <p>Press the "Plugin Settings" button in a user&#39;s row to open the list of that user&#39;s plugins.
-  It shows the name, version and description of each one, and whether it is running. "Settings" on a row opens the
-  settings screen that the plugin itself provides, where you can change and save things such as its source folders.</p>
-  <div class="tip">
-    <strong>Tip:</strong> The source folders decide which folders gkill may read, so only an administrator can open this screen.
-    See <a href="plugin.html">Plugins</a> for what plugins are.
-  </div>
-
-  <h2>Related Documents</h2>
+  <h2>Related pages</h2>
   <ul>
-    <li><a href="server-config.html">Server Config</a></li>
-    <li><a href="application-config.html">Settings</a></li>
+    <li><a href="server-config.html">Server Settings</a></li>
+    <li><a href="login.html">Login Screen</a></li>
+    <li><a href="plugin.html">Plugins</a></li>
+    <li><a href="application-config.html">Settings Screen</a></li>
   </ul>

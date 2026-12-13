@@ -1,115 +1,152 @@
 <!-- title: Estructura de plantillas - Ayuda -->
-  <nav class="breadcrumb"><a href="getting-started.html">Primeros Pasos</a> &gt; <span>Estructura de plantillas</span></nav>
+  <nav class="breadcrumb"><a href="getting-started.html">Primeros pasos</a> &gt; <span>Estructura de plantillas</span></nav>
   <h1>Estructura de plantillas</h1>
-  <p>Pantalla para gestionar la estructura de las plantillas de texto utilizadas en el bloc de notas. Puede organizar las plantillas en carpetas y crear/editar textos predefinidos para entrada rápida.</p>
+  <p>En esta pantalla se crean «plantillas» con textos que escribe a menudo, para poder llamarlas desde el bloc de notas. Por ejemplo, si convierte en plantilla la forma de escribir el repaso de cada noche y el estado de ánimo, puede empezar a escribir con solo elegirla en el bloc de notas.</p>
+  <p>Se abre pulsando «Estructura de plantillas» en la pantalla de configuración. Está tanto en la pantalla de configuración de la «Vista de registros» como en la de la «Vista detallada» (vea <a href="application-config.html">Pantalla de configuración</a>). Al principio no hay ninguna plantilla.</p>
+
+  <h2>En estos casos</h2>
+
+  <h3>Quiero crear una plantilla</h3>
+  <ol>
+    <li>Pulse «Agregar plantilla».</li>
+    <li>En «Nombre de plantilla», escriba el nombre que aparecerá en el botón del bloc de notas.</li>
+    <li>En «Contenido de plantilla», escriba el texto que quiere poner en el bloc de notas. También puede usar los símbolos de la sintaxis del bloc de notas (vea <a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a>).</li>
+    <li>Pulse «Agregar». Aparece al final de la lista.</li>
+    <li>Pulse «Aplicar» en esta pantalla y, al volver a la pantalla de configuración, pulse también «Aplicar» en ella.</li>
+  </ol>
+  <pre>Repaso de hoy
+#diario
+,
+/mood</pre>
+  <p>Al elegir esta plantilla, se abre una pestaña con una nota con la etiqueta «diario» y un estado de ánimo a medio escribir. Reescriba la nota, escriba el número del estado de ánimo en la línea siguiente al «/mood» final y guarde.</p>
+  <p>No se puede agregar si falta el nombre de plantilla o el contenido de plantilla (aparece «El nombre de la plantilla no ha sido ingresado» o «El contenido de la plantilla no ha sido ingresado»).</p>
+
+  <h3>Quiero una plantilla que se guarde con solo elegirla</h3>
+  <p>Si quiere añadir cada vez el mismo contenido tal cual, escriba al final del contenido de plantilla una línea que solo contenga «!» y <strong>añada un salto de línea después</strong>. Se guarda en cuanto la elige en el bloc de notas.</p>
+  <pre>/start
+Paseo
+!</pre>
+  <p>Este ejemplo inicia la entrada de tiempo «Paseo» con solo elegirla. Si no hay un salto de línea después de «!», al elegirla solo se abre la pestaña y no se guarda.</p>
+
+  <h3>Quiero modificar una plantilla</h3>
+  <ol>
+    <li>Haga doble clic en la plantilla que quiere modificar. También se abre con el clic derecho (pulsación larga en el teléfono) eligiendo «Editar».</li>
+    <li>En «Editar plantilla», corrija el nombre de plantilla, el contenido de plantilla y la descripción, y pulse «Aplicar».</li>
+    <li>Pulse «Aplicar» en esta pantalla y, al volver a la pantalla de configuración, pulse también «Aplicar» en ella.</li>
+  </ol>
+
+  <h3>Quiero organizarlas en carpetas o cambiar el orden</h3>
+  <ol>
+    <li>Pulse «Agregar carpeta», escriba el «Nombre de carpeta» y pulse «Agregar».</li>
+    <li>Haga clic derecho (pulsación larga) en la plantilla que quiere mover, elija «Mover a carpeta…» y elija el destino en «Seleccionar carpeta de destino». Para sacarla de la carpeta, elija «(Raíz)».</li>
+    <li>Para cambiar el orden, use «Subir» y «Bajar» del mismo menú. En el ordenador también puede moverlas arrastrándolas.</li>
+    <li>Pulse «Aplicar» en esta pantalla y, al volver a la pantalla de configuración, pulse también «Aplicar» en ella.</li>
+  </ol>
+  <p>En «Plantilla» del bloc de notas, las carpetas también aparecen como botones. Al pulsar una, aparecen las plantillas que contiene.</p>
+
+  <h3>Quiero borrar una plantilla</h3>
+  <ol>
+    <li>Haga clic derecho (pulsación larga) en la plantilla que quiere borrar y elija «Eliminar».</li>
+    <li>En la pantalla «Eliminar plantilla», pulse «Eliminar».</li>
+    <li>Pulse «Aplicar» en esta pantalla y, al volver a la pantalla de configuración, pulse también «Aplicar» en ella.</li>
+  </ol>
+  <p>Si borra una carpeta, también se borran las plantillas que contiene. No se guarda hasta que pulsa «Aplicar» en la pantalla de configuración, así que, si se equivoca, puede deshacerlo con «Cancelar» en la pantalla de configuración.</p>
+
+  <h3>Quiero usar una plantilla</h3>
+  <ol>
+    <li>Pulse «Plantilla» en el bloc de notas.</li>
+    <li>Pulse la plantilla que quiera usar. Se abre una pestaña nueva con el contenido de la plantilla. La pestaña en la que escribe ahora se queda como está.</li>
+    <li>Complete el texto y pulse «Guardar».</li>
+  </ol>
+  <p>Encontrará más detalles en la <a href="kftl.html#template">Pantalla del bloc de notas</a>.</p>
 
   <h2>Elementos de la pantalla</h2>
   <table>
     <tr>
-      <th>Elemento</th>
-      <th>Descripción</th>
+      <th>Nombre</th>
+      <th>Al pulsarlo / cómo se usa</th>
     </tr>
     <tr>
-      <td>Árbol de plantillas</td>
-      <td>Muestra plantillas y carpetas en estructura jerárquica. Las carpetas se pueden abrir y cerrar con un clic para clasificar y organizar las plantillas.</td>
-    </tr>
-  </table>
-
-  <h2>Operaciones</h2>
-  <table>
-    <tr>
-      <th>Operación</th>
-      <th>Descripción</th>
+      <td>Plantilla (carpeta superior)</td>
+      <td>Las plantillas y carpetas creadas aparecen en forma de árbol. Las carpetas se abren y cierran con ▽／▷ a la izquierda del nombre. Con doble clic se modifican y con el clic derecho (pulsación larga) se abre el menú.</td>
     </tr>
     <tr>
-      <td>Doble clic</td>
-      <td>Abre la pantalla de edición de la plantilla seleccionada.</td>
+      <td>Agregar plantilla</td>
+      <td>Añade una plantilla.</td>
     </tr>
     <tr>
-      <td>Clic derecho</td>
-      <td>Muestra el menú contextual (editar/eliminar).</td>
-    </tr>
-  </table>
-
-  <h2>Botones de acción</h2>
-  <table>
-    <tr>
-      <th>Botón</th>
-      <th>Descripción</th>
-    </tr>
-    <tr>
-      <td>Añadir plantilla</td>
-      <td>Añade un nuevo elemento de plantilla.</td>
-    </tr>
-    <tr>
-      <td>Añadir carpeta</td>
-      <td>Añade una carpeta para organizar las plantillas.</td>
+      <td>Agregar carpeta</td>
+      <td>Añade una carpeta para agrupar plantillas.</td>
     </tr>
     <tr>
       <td>Aplicar</td>
-      <td>Guarda los cambios en la estructura de plantillas.</td>
+      <td>Pasa los cambios a la pantalla de configuración y cierra esta pantalla. <strong>Todavía no se guardan.</strong> Se guardan con «Aplicar» de la pantalla de configuración.</td>
     </tr>
     <tr>
       <td>Cancelar</td>
-      <td>Descarta los cambios y cierra el diálogo.</td>
+      <td>Descarta los cambios de esta pantalla y la cierra.</td>
     </tr>
   </table>
 
-  <h2>Edición de elementos de plantilla</h2>
-  <p>Al hacer doble clic en una plantilla o seleccionar «Editar» en el menú contextual, se muestra la pantalla de edición.</p>
+  <h3>Campos de la plantilla</h3>
   <table>
     <tr>
-      <th>Configuración</th>
-      <th>Tipo</th>
-      <th>Descripción</th>
+      <th>Nombre</th>
+      <th>Qué se escribe</th>
     </tr>
     <tr>
       <td>Nombre de plantilla</td>
-      <td>Entrada de texto</td>
-      <td>Establece el nombre visible de la plantilla.</td>
+      <td>El nombre del botón que aparece en «Plantilla» del bloc de notas. También es el nombre de la pestaña que se abre.</td>
     </tr>
     <tr>
       <td>Contenido de plantilla</td>
-      <td>Área de texto</td>
-      <td>Contenido de texto que se insertará en el bloc de notas. Puede incluir sintaxis del bloc de notas.</td>
+      <td>El texto que se pone en la pestaña nueva al elegir la plantilla.</td>
     </tr>
     <tr>
       <td>Descripción</td>
-      <td>Área de texto</td>
-      <td>Nota sobre para qué sirve esta plantilla y cuándo la usa. La integración con IA la lee como pista al elegir una plantilla. Puede dejarse vacía.</td>
+      <td>Una nota sobre para qué y cuándo se usa la plantilla. La integración con IA la lee como pista al elegir una plantilla (vea <a href="mcp.html">Integración con IA</a>). Puede dejarse vacía.</td>
     </tr>
   </table>
 
-  <h2>Menú contextual</h2>
+  <h3>Menú del clic derecho (pulsación larga)</h3>
   <table>
     <tr>
-      <th>Elemento del menú</th>
-      <th>Descripción</th>
+      <th>Opción</th>
+      <th>Qué hace</th>
     </tr>
     <tr>
       <td>Editar</td>
-      <td>Abre la pantalla de edición del elemento de plantilla.</td>
+      <td>Abre «Editar plantilla».</td>
+    </tr>
+    <tr>
+      <td>Subir / Bajar</td>
+      <td>La mueve una posición hacia arriba o hacia abajo.</td>
+    </tr>
+    <tr>
+      <td>Mover a carpeta…</td>
+      <td>Elige la carpeta de destino y la mueve allí.</td>
     </tr>
     <tr>
       <td>Eliminar</td>
-      <td>Elimina el elemento de plantilla. Se muestra un diálogo de confirmación.</td>
+      <td>La borra después de pedir confirmación.</td>
     </tr>
   </table>
 
-  <div class="tip">
-    <strong>Consejo:</strong> Incluir sintaxis del bloc de notas en las plantillas permite realizar entradas estructuradas rápidamente desde la pantalla del bloc de notas.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Usar carpetas para organizar las plantillas por categoría facilita su búsqueda.
-  </div>
-
-  <div class="tip">
-    <strong>Consejo:</strong> Los cambios en la estructura de plantillas no se guardan hasta pulsar el botón «Aplicar».
-  </div>
-
-  <h2>Documentación relacionada</h2>
+  <h2>Conviene saber</h2>
   <ul>
-    <li><a href="kftl-syntax.html">Referencia de sintaxis del bloc de notas</a></li>
+    <li>Las plantillas se guardan en la cuenta junto con la configuración. Puede usar las mismas plantillas en el bloc de notas de otros dispositivos y navegadores.</li>
+    <li>Si incluye símbolos de la sintaxis del bloc de notas, puede empezar enseguida registros con una forma fija, como estado de ánimo, gastos o registros numéricos.</li>
+  </ul>
+
+  <h2>Si algo no funciona</h2>
+  <h3>La plantilla creada no aparece en el bloc de notas</h3>
+  <p>Con «Aplicar» de esta pantalla no basta para guardar. Vuelva a la pantalla de configuración y pulse también «Aplicar» en ella.</p>
+  <h3>No se guarda al elegirla, o se guarda con solo elegirla</h3>
+  <p>Se guarda con solo elegirla cuando el contenido de plantilla tiene una línea que solo contiene «!» seguida de un salto de línea. Si no quiere que se guarde, borre la línea «!». Si quiere que se guarde, añada un salto de línea después de «!».</p>
+
+  <h2>Páginas relacionadas</h2>
+  <ul>
+    <li><a href="kftl.html">Pantalla del bloc de notas</a>: elegir y usar plantillas</li>
+    <li><a href="kftl-syntax.html">Referencia de la sintaxis del bloc de notas</a>: símbolos que se pueden escribir en las plantillas</li>
     <li><a href="application-config.html">Pantalla de configuración</a></li>
   </ul>

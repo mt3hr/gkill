@@ -1,266 +1,248 @@
 <!-- title: 시작하기 - 도움말 -->
   <h1>시작하기</h1>
-  <p>gkill은 일상의 라이프로그(생활 기록)를 기록하고 열람하기 위한 애플리케이션입니다.</p>
+  <p>gkill은 일상의 일·기분·돈·할 일을 기록해 두고 나중에 다시 보기 위한 앱입니다. 기록은 gkill을 실행하고 있는 컴퓨터(또는 스마트폰) 안에 저장됩니다.</p>
+  <p>이 페이지에는 gkill을 설치하고 나서 첫 기록을 남기기까지의 흐름과 도움말 페이지 목록을 정리해 두었습니다. 처음 열었을 때 나오는 ‘gkill 계정 등록’ 화면의 ‘?’도 이 페이지를 엽니다.</p>
 
-  <h2>gkill로 할 수 있는 것</h2>
-  <table>
-    <tr>
-      <th>기록 유형</th>
-      <th>설명</th>
-    </tr>
-    <tr>
-      <td>메모</td>
-      <td>텍스트 메모를 기록합니다</td>
-    </tr>
-    <tr>
-      <td>타임 기록</td>
-      <td>시간의 시작·종료를 기록합니다</td>
-    </tr>
-    <tr>
-      <td>작업</td>
-      <td>칸반 보드로 할 일을 관리합니다</td>
-    </tr>
-    <tr>
-      <td>기분</td>
-      <td>기분을 0~10의 수치로 기록합니다</td>
-    </tr>
-    <tr>
-      <td>지출</td>
-      <td>지출 금액과 내용을 기록합니다</td>
-    </tr>
-    <tr>
-      <td>북마크</td>
-      <td>웹 페이지 URL을 저장합니다</td>
-    </tr>
-    <tr>
-      <td>수치 기록</td>
-      <td>임의의 수치 데이터를 기록합니다</td>
-    </tr>
-    <tr>
-      <td>파일</td>
-      <td>이미지나 문서를 업로드하여 기록합니다</td>
-    </tr>
-    <tr>
-      <td>리포스트</td>
-      <td>과거의 기록을 지금 시각의 목록에 다시 흘려보냅니다</td>
-    </tr>
-    <tr>
-      <td>리포스트 작업</td>
-      <td>이미 있는 기록에 기한과 완료 체크를 붙여 작업으로 다룹니다</td>
-    </tr>
-    <tr>
-      <td>알림</td>
-      <td>기록에 지정한 일시의 리마인더를 붙입니다</td>
-    </tr>
-    <tr>
-      <td>GPS 로그</td>
-      <td>GPX 파일을 가져와 이동 경로를 지도에 표시합니다</td>
-    </tr>
-    <tr>
-      <td>Git 커밋 로그</td>
-      <td>지정한 Git 리포지토리의 커밋 이력을 읽어 표시합니다</td>
-    </tr>
-    <tr>
-      <td>플러그인의 기록</td>
-      <td>gkill 이외의 서비스에 남아 있는 기록을 가져와 표시합니다</td>
-    </tr>
-  </table>
+  <h2>gkill로 할 수 있는 일</h2>
+  <ul>
+    <li>떠오른 생각을 메모하고, 그때의 기분은 별로, 쓴 돈은 금액으로 남길 수 있습니다.</li>
+    <li>할 일을 작업으로 만들고, 끝나면 체크할 수 있습니다.</li>
+    <li>일이나 수면을 시작한 시각과 끝낸 시각을 남길 수 있습니다(타임 기록).</li>
+    <li>사진 같은 파일이나 나중에 다시 보고 싶은 페이지의 주소도 남길 수 있습니다.</li>
+    <li>남긴 기록을 최신순으로 다시 보고, 키워드나 태그로 찾거나 집계해서 돌아볼 수 있습니다.</li>
+    <li>다른 서비스에 남아 있는 기록을 가져오거나(<a href="plugin.html">플러그인</a>), AI에게 기록을 찾아 달라고 할 수도 있습니다(<a href="mcp.html">AI 연동</a>).</li>
+  </ul>
+  <p>기록 종류별로 남기는 방법은 <a href="records.html">기록하는 방법</a>에 정리되어 있습니다.</p>
 
-  <h2>초기 설정</h2>
-  <h3>Windows 설치 프로그램으로 시작하기</h3>
+  <h2>처음 사용하기</h2>
+
+  <h3>1. gkill 설치하기</h3>
+  <ul>
+    <li><strong>Windows</strong>: <code>gkill_setup_…exe</code>를 실행합니다(관리자 권한은 필요 없습니다). ‘빠른 설치’를 고르면 Windows 사용자 이름으로 계정이 만들어지고, 이 PC에서는 비밀번호 없이 들어갈 수 있게 됩니다(이때는 다음 ‘2.’가 필요 없습니다). 계정 이름·비밀번호·플러그인을 직접 정하려면 ‘사용자 지정’을 고릅니다. 설치가 끝나면 gkill이 브라우저에서 열립니다. 다음부터는 Windows에 로그인하면 자동으로 시작되고, 시작 메뉴의 ‘gkill’에서 열 수 있습니다.</li>
+    <li><strong>Android</strong>: APK를 설치하고 앱을 실행합니다. 처음 실행할 때 ‘모든 파일에 대한 액세스’를 허용합니다(기록은 <code>/sdcard/gkill</code>에 저장됩니다).</li>
+    <li><strong>그 밖의 경우</strong>: <code>gkill.exe</code>(전용 창으로 열립니다)나 <code>gkill_server</code>를 실행합니다. <code>gkill_server</code>일 때는 브라우저에서 <code>http://localhost:9999</code>를 엽니다.</li>
+  </ul>
+  <div class="tip">
+    <strong>AI 앱을 사용하고 있다면:</strong> 이 PC에 AI 앱(Claude Desktop·Claude Code·ChatGPT·Codex·Antigravity)이 설치되어 있으면, 설치 프로그램의 ‘AI 연결(MCP)’ 페이지에서 gkill의 기록을 AI가 찾아 읽을 수 있게 할 수 있습니다. 자세한 내용은 <a href="mcp.html">AI 연동</a>을 보세요.
+  </div>
+
+  <h3>2. 첫 계정 만들기</h3>
+  <p>처음 열면 ‘gkill 계정 등록’ 화면이 나옵니다(gkill을 실행하고 있는 컴퓨터와 같은 컴퓨터의 브라우저에서 열었을 때만 자동으로 나옵니다).</p>
   <ol>
-    <li><code>gkill_setup_…exe</code> 를 실행합니다(관리자 권한은 필요 없습니다).</li>
-    <li>"빠른 설치"를 선택하면 Windows 사용자 이름으로 계정이 만들어지고, 이 PC에서는 비밀번호 없이 들어갈 수 있습니다. 계정 이름·비밀번호·플러그인을 직접 정하려면 "사용자 지정"을 선택합니다.</li>
-    <li>이 PC에 AI 앱(Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity)이 설치되어 있으면, 「AI 연결(MCP)」 페이지에서 AI가 gkill의 기록을 찾아 읽을 수 있게 할 수 있습니다. 자세한 내용은 <a href="mcp.html">AI 연동</a>을 참고하세요.</li>
-    <li>끝나면 gkill이 브라우저에서 열립니다. 이후에는 Windows에 로그인하면 자동으로 시작되며, 시작 메뉴의 "gkill"에서 열 수 있습니다.</li>
+    <li>‘사용자 ID’에 자신의 계정 이름을 입력합니다. 로그인할 때 사용합니다.</li>
+    <li>‘비밀번호’와 ‘비밀번호 (확인)’에 같은 비밀번호를 입력합니다.</li>
+    <li>‘관리자 비밀번호’와 ‘관리자 비밀번호 (확인)’에 관리자 계정 <code>admin</code>의 비밀번호를 입력합니다. 나중에 <a href="server-config.html">서버 설정</a>(다른 기기에서 사용하기 위한 설정 등)이나 <a href="manage-account.html">계정 관리</a>를 열 때 사용합니다.</li>
+    <li>‘등록’을 누릅니다. ‘등록이 완료되었습니다’가 표시된 뒤 로그인 화면으로 바뀌면, 만든 사용자 ID와 비밀번호로 로그인합니다.</li>
   </ol>
   <div class="tip">
-    <strong>팁:</strong> 설치 프로그램을 다시 실행하면 복구·업데이트·플러그인 추가와 삭제·AI 연결 설정 변경·제거를 선택할 수 있습니다. 제거할 때 기록 데이터(홈 폴더의 <code>gkill</code>)를 삭제할지 묻습니다. 기본값은 "남기기"입니다.
+    <strong>같은 PC에서는 비밀번호 불필요:</strong> gkill을 실행하고 있는 컴퓨터의 브라우저(주소가 <code>localhost</code>나 <code>127.0.0.1</code>)에서 열었을 때만 이 항목이 나옵니다. 체크하면 이 컴퓨터에서는 비밀번호 없이 들어갈 수 있게 되고, 비밀번호 칸은 비워 둔 채로 등록할 수 있습니다. 등록한 뒤에는 로그인 화면에서 자동으로 로그인합니다. 같은 컴퓨터를 쓰는 사람이라면 누구나 들어갈 수 있으므로, 다른 사람과 함께 쓰는 컴퓨터에서는 사용하지 마세요.
   </div>
-  <h3>실행 방법</h3>
-  <table>
-    <tr><th>환경</th><th>실행 방법</th></tr>
-    <tr><td>Windows</td><td><code>gkill.exe</code> 또는 <code>gkill_server.exe</code> 실행</td></tr>
-    <tr><td>브라우저 / PWA</td><td><code>gkill_server</code>를 시작하고 브라우저에서 <code>http://localhost:9999</code>에 접속</td></tr>
-    <tr><td>Android</td><td>APK를 설치하고 앱 실행. 첫 실행 시 "모든 파일에 대한 접근" 권한이 필요합니다(데이터는 <code>/sdcard/gkill</code>에 저장됩니다)</td></tr>
-  </table>
-  <h3>앱으로 설치하기 (PC)</h3>
-  <p>PC의 Microsoft Edge나 Google Chrome에서는 gkill을 앱으로 설치할 수 있습니다. 탭이 아닌 전용 창으로 열리며, 시작 메뉴나 작업 표시줄에서 실행할 수 있습니다.</p>
+  <div class="tip">
+    <strong>관리자 비밀번호는 적어 두세요:</strong> 비워 둔 채로 등록하면 <code>admin</code>에는 아무도 모르는 비밀번호가 붙어, 그대로는 서버 설정이나 계정 관리를 열 수 없습니다. 설치 프로그램의 ‘빠른 설치’로 설치했을 때도 마찬가지입니다. 나중에 필요해지면 <a href="manage-account.html">계정 관리</a>의 ‘관리자(admin)의 비밀번호를 잊어버렸다’의 순서로 다시 설정할 수 있습니다.
+  </div>
+
+  <h3>3. 기록을 남겨 보기</h3>
+  <p>로그인하면 ‘기록 보기’가 열립니다. 일상의 기록을 남기고 최신순으로 다시 보기 위한 화면입니다.</p>
+  <div class="figure-side">
+  <figure>
+    <img src="images/simple-record-view-add-menu.png" alt="+ 버튼을 눌렀을 때의 메뉴. 메모장·타임 기록 메모장·수치 기록·북마크·타임 트래커·작업·지출·기분·업로드·클립보드 저장이 나열되어 있다">
+    <figcaption>‘+’를 눌렀을 때의 메뉴.</figcaption>
+  </figure>
+  <div class="figure-side-text">
+  <ol>
+    <li>오른쪽 아래의 ‘+’를 누릅니다.</li>
+    <li>메뉴에서 ‘메모장’을 고르고, 떠오른 생각을 한 줄 적습니다(예: <code>오늘 점심은 카레였다</code>).</li>
+    <li>‘저장’을 누르면 기록이 목록에 나옵니다.</li>
+  </ol>
+  <p>기분·지출·작업 등 다른 종류도 같은 ‘+’에서 남길 수 있습니다(<a href="records.html#add">기록하는 방법</a>). 화면 사용법은 <a href="simple-record-view.html">기록 보기</a> 페이지에 있습니다.</p>
+  </div>
+  </div>
+
+  <h3>4. 튜토리얼로 사용법 익히기</h3>
+  <p>처음 로그인했을 때는 기록 보기 위에 튜토리얼이 열립니다. 열어 둔 채로도 뒤의 화면을 조작할 수 있으니, 읽으면서 직접 해 보세요. 다음부터 자동으로 열리지 않게 하려면 ‘다음 시작 시 표시하지 않기’에 체크한 뒤 닫습니다. 닫은 뒤에는 화면의 ‘?’로 여는 도움말 위쪽에 있는 ‘시작하기’에서 다시 읽을 수 있습니다.</p>
+  <ul>
+    <li><a href="tutorial.html">튜토리얼</a> — 기록을 남기고, 다시 보고, 손보기</li>
+    <li><a href="tutorial-advanced.html">튜토리얼 (응용편)</a> — 메모장 작성법·템플릿·타임 기록·작업·집계·연동·공유·백업</li>
+  </ul>
+
+  <h2>이럴 때는</h2>
+
+  <h3>스마트폰이나 다른 컴퓨터에서도 사용하고 싶다</h3>
+  <p>처음에는 gkill을 실행하고 있는 컴퓨터에서만 열 수 있습니다. 관리자 계정(<code>admin</code>)으로 로그인한 뒤 설정 → 서버 설정에서 다른 기기에서도 열 수 있도록 바꿉니다. 순서는 <a href="server-config.html">서버 설정</a>의 ‘다른 기기에서 쓰고 싶다’에 있습니다.</p>
+
+  <h3>가족 등 다른 사람도 사용하고 싶다</h3>
+  <p>관리자가 계정을 추가하고, 비밀번호를 정하기 위한 링크를 그 사람에게 건넵니다. 순서는 <a href="manage-account.html">계정 관리</a>의 ‘다른 사람의 계정을 만들고 싶다’에 있습니다.</p>
+
+  <h3>비밀번호를 잊어버렸다</h3>
+  <p>관리자에게 부탁해서 비밀번호를 다시 설정하는 링크를 받습니다. 관리자(<code>admin</code>)의 비밀번호를 잊어버렸을 때의 순서도 <a href="manage-account.html">계정 관리</a>에 있습니다.</p>
+
+  <h3>컴퓨터에서 앱처럼 열고 싶다</h3>
+  <p>PC의 Microsoft Edge나 Google Chrome에서는 gkill을 앱으로 설치할 수 있습니다. 탭이 아니라 전용 창으로 열리고, 시작 메뉴나 작업 표시줄에서 실행할 수 있습니다.</p>
   <ol>
     <li>브라우저에서 gkill을 엽니다.</li>
-    <li>주소 표시줄 오른쪽의 「앱 설치」 아이콘을 누릅니다(보이지 않으면 브라우저 메뉴의 「앱」→「이 사이트를 앱으로 설치」).</li>
-    <li>「설치」를 누르면 gkill이 전용 창으로 열립니다. 이 PC에서 비밀번호 없이 로그인할 수 있는 계정이라면 바로 로그인됩니다.</li>
+    <li>주소 표시줄 오른쪽에 있는 ‘앱 설치’ 아이콘을 누릅니다(보이지 않으면 브라우저 메뉴의 ‘앱’ → ‘이 사이트를 앱으로 설치’).</li>
+    <li>‘설치’를 누르면 gkill이 전용 창으로 열립니다. 이 PC에서 비밀번호 없이 들어갈 수 있는 계정이라면 그대로 로그인합니다.</li>
   </ol>
   <div class="tip">
-    <strong>팁:</strong> 앱으로 설치한 gkill도 gkill_server가 실행 중이어야 열립니다(설치 프로그램으로 설치했다면 Windows에 로그인할 때 자동으로 시작됩니다). 샘플 데이터는 <code>http://127.0.0.1:8888</code>에서 열리므로, 설치한 gkill(<code>http://localhost:9999</code>)과 별도의 앱으로 설치할 수 있고, 서로 오가도 다시 로그인할 필요가 없습니다.
+    <strong>팁:</strong> 앱으로 설치한 gkill도 gkill_server가 실행되고 있지 않으면 열 수 없습니다(설치 프로그램으로 설치했다면 Windows에 로그인할 때 자동으로 시작됩니다). 샘플 데이터는 <code>http://127.0.0.1:8888</code>에서 열리므로, 설치한 gkill(<code>http://localhost:9999</code>)과는 별개의 앱으로 설치할 수 있고, 서로 오가도 다시 로그인할 필요가 없습니다.
   </div>
 
-  <h3>첫 계정 등록</h3>
-  <ol>
-    <li>gkill을 처음 실행하면 계정 등록 화면이 자동으로 표시됩니다.</li>
-    <li>사용자 ID를 입력합니다(이것이 계정 이름이 됩니다).</li>
-    <li>비밀번호를 입력하고, 확인을 위해 한 번 더 입력합니다.</li>
-    <li>관리자 비밀번호를 입력하고 확인을 위해 한 번 더 입력합니다(자동 생성된 <code>admin</code> 계정의 비밀번호이며, 서버 관리에 사용됩니다).</li>
-    <li>"등록" 버튼을 눌러 계정을 생성합니다.</li>
-    <li>로그인 화면으로 리디렉션되며, 방금 생성한 계정으로 로그인합니다.</li>
-  </ol>
-
-  <div class="tip">
-    <strong>힌트:</strong> <code>admin</code> 계정은 서버 첫 실행 시 자동으로 생성됩니다. 이 화면에서는 <code>admin</code> 계정의 비밀번호 설정과 일반 사용자 계정 생성을 동시에 수행합니다.
-  </div>
-
-  <p>로그인 후, 기본 화면(초기 설정에서는 라이프로그 뷰)이 표시됩니다. 설정 화면에서 언어 및 다크 테마 등 기본 설정을 구성하세요.</p>
-
-  <h2>새 버전으로 업데이트할 때</h2>
-  <p>새 버전의 gkill 은 기록 데이터의 형태를 그 버전에 맞춘 뒤(마이그레이션한 뒤) 동작합니다. 마이그레이션 전에 설정 데이터를 홈 폴더의 <code>gkill/backups</code> 에 복사합니다. 마이그레이션이 끝난 데이터는 이전 버전의 gkill 로는 열 수 없게 됩니다.</p>
+  <h3>새 버전으로 업데이트하고 싶다</h3>
+  <p>새 버전의 gkill은 기록 데이터의 형식을 그 버전에 맞춘 뒤(이전한 뒤) 동작합니다. 이전하기 전에 설정 데이터를 홈 폴더의 <code>gkill/backups</code>에 복사해 둡니다. 이전이 끝난 데이터는 예전 버전의 gkill에서는 열 수 없게 됩니다.</p>
   <table>
     <tr><th>사용 방식</th><th>업데이트 방법</th></tr>
-    <tr><td>Windows 설치 프로그램</td><td>새 <code>gkill_setup_…exe</code> 를 실행하고 "버전 …(으)로 업데이트"를 선택합니다. 마이그레이션도 자동으로 진행됩니다</td></tr>
-    <tr><td>Windows 의 <code>gkill.exe</code></td><td>새 <code>gkill.exe</code> 로 바꾼 뒤 실행합니다. 실행할 때 자동으로 마이그레이션합니다</td></tr>
-    <tr><td>Android</td><td>새 APK 를 설치하고 실행합니다. 실행할 때 자동으로 마이그레이션합니다</td></tr>
-    <tr><td><code>gkill_server</code></td><td>서버를 멈춘 뒤 새 버전으로 <code>gkill_server migrate</code> 를 실행하고, 그다음 서버를 시작합니다</td></tr>
+    <tr><td>Windows 설치 프로그램</td><td>새 <code>gkill_setup_…exe</code>를 실행하고 ‘버전 …(으)로 업데이트’를 고릅니다. 이전도 자동으로 이루어집니다</td></tr>
+    <tr><td>Windows의 <code>gkill.exe</code></td><td>새 <code>gkill.exe</code>로 바꾼 뒤 실행합니다. 실행할 때 자동으로 이전합니다</td></tr>
+    <tr><td>Android</td><td>새 APK를 설치하고 실행합니다. 실행할 때 자동으로 이전합니다</td></tr>
+    <tr><td><code>gkill_server</code></td><td>서버를 멈춘 뒤 새 버전으로 <code>gkill_server migrate</code>를 실행하고, 그다음에 시작합니다</td></tr>
   </table>
   <div class="tip">
-    <strong>팁:</strong> <code>gkill_server migrate --dry_run</code> 을 실행하면 아무것도 바꾸지 않고 마이그레이션 내용만 표시합니다. 업데이트 후 시작되지 않을 때는 <a href="troubleshooting.html">오류가 표시될 때</a>의 "업데이트 후 시작되지 않을 때"를 확인해 주세요.
+    <strong>팁:</strong> <code>gkill_server migrate --dry_run</code>을 실행하면 아무것도 바꾸지 않고 이전할 내용만 표시합니다. 설치 프로그램을 한 번 더 실행하면 업데이트 외에 복구·플러그인 추가와 제거·AI 연동 설정 변경·제거도 고를 수 있습니다. 제거할 때 기록 데이터(홈 폴더의 <code>gkill</code>)를 지울지 묻습니다. 기본값은 ‘남겨 두기’입니다. 업데이트한 뒤 실행되지 않으면 <a href="troubleshooting.html">오류가 표시될 때</a>의 ‘업데이트한 뒤 실행되지 않을 때’를 보세요.
   </div>
 
-  <h2>화면 목록</h2>
+  <h2>화면 보는 법 (계정 등록 화면)</h2>
   <table>
     <tr>
-      <th>화면 이름</th>
+      <th>항목·버튼</th>
       <th>설명</th>
-      <th>상세 도움말</th>
     </tr>
     <tr>
-      <td>튜토리얼</td>
-      <td>gkill의 기본 조작부터 응용 테크닉까지</td>
-      <td><a href="tutorial.html">튜토리얼（기본편＋응용편）</a></td>
+      <td>사용자 ID</td>
+      <td>자신의 계정 이름입니다. 로그인할 때 입력합니다.</td>
     </tr>
     <tr>
-      <td>로그인</td>
-      <td>인증 화면</td>
-      <td><a href="login.html">로그인 화면 도움말</a></td>
+      <td>비밀번호·비밀번호 (확인)</td>
+      <td>자신의 계정 비밀번호입니다. 같은 것을 두 번 입력합니다.</td>
     </tr>
     <tr>
-      <td>허브</td>
-      <td>기록 추가에 특화된 경량 화면. 빠르게 메모나 타임 기록을 남기고 싶을 때 편리</td>
-      <td><a href="saihate.html">허브 화면 도움말</a></td>
+      <td>관리자 비밀번호·관리자 비밀번호 (확인)</td>
+      <td>관리자 계정 <code>admin</code>의 비밀번호입니다. 서버 설정과 계정 관리를 열 때 사용합니다.</td>
     </tr>
     <tr>
-      <td>대시보드</td>
-      <td>선택한 날짜의 집계 노트, GPS 지도, 작업을 한 화면에서 표시</td>
-      <td><a href="dashboard.html">대시보드 화면 도움말</a></td>
+      <td>같은 PC에서는 비밀번호 불필요</td>
+      <td>이 컴퓨터의 브라우저에서는 비밀번호 없이 들어갈 수 있게 합니다. gkill을 실행하고 있는 컴퓨터에서 열었을 때만 나옵니다.</td>
     </tr>
     <tr>
-      <td>포트</td>
-      <td>여러 화면을 작은 창으로 나란히 열어 두는 화면</td>
-      <td><a href="rudbeckia.html">포트 화면 도움말</a></td>
+      <td>등록</td>
+      <td>계정을 만듭니다. 끝나면 로그인 화면으로 바뀝니다.</td>
     </tr>
     <tr>
-      <td>메모장</td>
-      <td>텍스트 입력으로 기록을 일괄 추가하는 화면</td>
-      <td><a href="kftl.html">메모장 화면 도움말</a></td>
-    </tr>
-    <tr>
-      <td>타임 기록 메모장</td>
-      <td>메모 입력과 진행 중인 타임 기록을 동시에 관리하는 화면</td>
-      <td><a href="mkfl.html">타임 기록 메모장 화면 도움말</a></td>
-    </tr>
-    <tr>
-      <td>작업</td>
-      <td>칸반 보드로 작업 관리</td>
-      <td><a href="mi.html">작업 화면 도움말</a></td>
-    </tr>
-    <tr>
-      <td>라이프로그 뷰</td>
-      <td>기록의 목록, 검색, 열람</td>
-      <td><a href="rykv.html">라이프로그 뷰 화면 도움말</a></td>
-    </tr>
-    <tr>
-      <td>진행 중</td>
-      <td>진행 중인 타임 기록 세션을 관리하는 화면</td>
-      <td><a href="playing.html">진행 중 화면 도움말</a></td>
-    </tr>
-    <tr>
-      <td>기록</td>
-      <td>개별 기록의 상세 표시</td>
-      <td><a href="kyou.html">기록 화면 도움말</a></td>
-    </tr>
-    <tr>
-      <td>설정</td>
-      <td>애플리케이션 설정</td>
-      <td><a href="application-config.html">설정 화면 도움말</a></td>
-    </tr>
-    <tr>
-      <td>메모장 구문 참조</td>
-      <td>메모장 구문의 기호 및 형식 참조</td>
-      <td><a href="kftl-syntax.html">메모장 구문 참조 도움말</a></td>
-    </tr>
-    <tr>
-      <td>템플릿 구조</td>
-      <td>메모장 템플릿 구조 정의</td>
-      <td><a href="kftl-template-struct.html">템플릿 구조 도움말</a></td>
-    </tr>
-    <tr>
-      <td colspan="3" style="font-size: 0.9em; color: #666;">
-        ※ <a href="dnote.html">집계 뷰</a>와 <a href="ryuu.html">관련 정보</a>는 라이프로그 뷰 화면 내의 기능입니다. 도구 모음에서 전환할 수 있습니다.
-      </td>
-    </tr>
-    <tr>
-      <td>계정 관리</td>
-      <td>사용자 계정 관리 (관리자 전용)</td>
-      <td><a href="manage-account.html">계정 관리 도움말</a></td>
-    </tr>
-    <tr>
-      <td>서버 설정</td>
-      <td>서버 연결 및 TLS 설정 (관리자 전용)</td>
-      <td><a href="server-config.html">서버 설정 도움말</a></td>
-    </tr>
-    <tr>
-      <td>AI 연동</td>
-      <td>Claude 등의 AI 어시스턴트와 gkill 연동</td>
-      <td><a href="mcp.html">AI 연동 도움말</a></td>
-    </tr>
-    <tr>
-      <td>플러그인</td>
-      <td>gkill 이외의 서비스에 남아 있는 기록을 가져와 목록에 표시</td>
-      <td><a href="plugin.html">플러그인 도움말</a></td>
-    </tr>
-    <tr>
-      <td>공유 페이지</td>
-      <td>공유 링크를 받은 사람이 보는 열람 전용 화면</td>
-      <td><a href="shared-page.html">공유 페이지 도움말</a></td>
-    </tr>
-    <tr>
-      <td>시계(Wear OS)</td>
-      <td>시계에서 「기록」「진행 중」「기분」을 쓰기 위한 스마트폰 쪽 설정과 사용법</td>
-      <td><a href="wear.html">시계 도움말</a></td>
-    </tr>
-    <tr>
-      <td>오류가 표시될 때</td>
-      <td>오른쪽 위에 표시되는 오류를 읽는 법과 원인별 대처</td>
-      <td><a href="troubleshooting.html">오류가 표시될 때 도움말</a></td>
+      <td>gkill 버전(오른쪽 위)</td>
+      <td>실행 중인 gkill의 버전입니다.</td>
     </tr>
   </table>
 
-  <h2>60초 만에 첫 번째 기록</h2>
-  <ol>
-    <li>로그인합니다.</li>
-    <li>라이프로그 뷰 화면이 표시됩니다(초기 설정에서는 로그인 직후 라이프로그 뷰가 열립니다).</li>
-    <li>화면 오른쪽 하단의 "+" 버튼을 탭합니다.</li>
-    <li>메뉴에서 "메모장"을 선택합니다.</li>
-    <li>텍스트 영역에 기록하고 싶은 내용을 입력합니다 (예: <code>오늘 점심은 카레를 먹었다</code>).</li>
-    <li>"저장" 버튼을 누르면 기록이 생성되고, 라이프로그 뷰의 타임라인에 바로 표시됩니다.</li>
-  </ol>
-  <div class="tip">
-    <strong>팁:</strong> 기록 추가의 기본 방법은 <strong>라이프로그 뷰 화면의 "+" 버튼</strong>을 이용하는 것입니다. 기록한 내용은 그대로 라이프로그 뷰에서 확인할 수 있습니다. 자세한 사용법은 <a href="tutorial.html">튜토리얼</a>을 참조하세요.
-  </div>
-  <div class="tip">
-    <strong>팁:</strong> "+" 버튼을 탭하면 메뉴가 열리고, 길게 누르면 메모장이 바로 열립니다.
-  </div>
-  <div class="tip">
-    <strong>팁:</strong> 잠금 화면이나 빠른 기록에는 "허브" 화면도 사용할 수 있습니다. 자세한 내용은 <a href="saihate.html">허브 화면 도움말</a>을 참조하세요.
-  </div>
+  <h2>도움말 페이지 목록</h2>
+  <table>
+    <tr>
+      <th>페이지</th>
+      <th>이럴 때 읽기</th>
+    </tr>
+    <tr>
+      <td><a href="tutorial.html">튜토리얼</a></td>
+      <td>첫 화면(기록 보기)에서 기록을 남기고, 다시 보고, 손보기까지 해 봅니다</td>
+    </tr>
+    <tr>
+      <td><a href="tutorial-advanced.html">튜토리얼 (응용편)</a></td>
+      <td>메모장 작성법·템플릿·타임 기록·작업·집계·연동·공유·백업</td>
+    </tr>
+    <tr>
+      <td><a href="simple-record-view.html">기록 보기</a></td>
+      <td>새 계정이 처음 여는 화면입니다. 기록을 남기고 최신순으로 다시 봅니다</td>
+    </tr>
+    <tr>
+      <td><a href="records.html">기록하는 방법</a></td>
+      <td>‘+’ 메뉴의 항목, 기록 종류별 입력 방법, 남긴 기록에 대한 조작(오른쪽 클릭·길게 누르기)</td>
+    </tr>
+    <tr>
+      <td><a href="login.html">로그인 화면</a></td>
+      <td>로그인과 비밀번호를 설정하는 화면</td>
+    </tr>
+    <tr>
+      <td><a href="rykv.html">라이프로그 뷰</a></td>
+      <td>기록을 조건별 열에 나란히 놓고 다시 보거나 찾는 화면입니다(상세 표시의 첫 화면)</td>
+    </tr>
+    <tr>
+      <td><a href="kyou.html">기록 화면</a></td>
+      <td>기록 1건의 내용을 자세히 보여 주는 화면</td>
+    </tr>
+    <tr>
+      <td><a href="kftl.html">메모장</a></td>
+      <td>정해진 작성법으로 여러 기록을 한꺼번에 남기는 화면</td>
+    </tr>
+    <tr>
+      <td><a href="kftl-syntax.html">메모장 구문 레퍼런스</a></td>
+      <td>메모장에서 쓰는 기호와 작성법 목록</td>
+    </tr>
+    <tr>
+      <td><a href="kftl-template-struct.html">템플릿 구조</a></td>
+      <td>메모장에서 쓰는 정해진 문구(템플릿)를 만들고 정리하는 화면</td>
+    </tr>
+    <tr>
+      <td><a href="mkfl.html">타임 기록 메모장</a></td>
+      <td>메모장과 지금 진행 중인 타임 기록 목록을 나란히 놓은 화면</td>
+    </tr>
+    <tr>
+      <td><a href="playing.html">진행 중</a></td>
+      <td>지금 진행 중인 타임 기록 목록을 보고, 끝낼 때 종료하는 화면</td>
+    </tr>
+    <tr>
+      <td><a href="mi.html">작업</a></td>
+      <td>할 일을 보드별로 나누어 늘어놓고, 끝나면 체크하는 화면</td>
+    </tr>
+    <tr>
+      <td><a href="dnote.html">집계 뷰</a></td>
+      <td>기록을 조건으로 세거나 합계를 내어 돌아봅니다(라이프로그 뷰 안에서 엽니다)</td>
+    </tr>
+    <tr>
+      <td><a href="ryuu.html">관련 정보</a></td>
+      <td>고른 기록과 관계있는 다른 기록을 늘어놓기 위한 조건을 정합니다(라이프로그 뷰 안에서 엽니다)</td>
+    </tr>
+    <tr>
+      <td><a href="dashboard.html">대시보드</a></td>
+      <td>고른 날의 집계·지도·작업을 한 화면에서 보는 화면</td>
+    </tr>
+    <tr>
+      <td><a href="saihate.html">허브</a></td>
+      <td>기록을 남기는 것에만 집중한 화면</td>
+    </tr>
+    <tr>
+      <td><a href="rudbeckia.html">포트</a></td>
+      <td>여러 화면을 작은 창으로 늘어놓고 쓰는 화면</td>
+    </tr>
+    <tr>
+      <td><a href="application-config.html">설정</a></td>
+      <td>표시와 화면별 설정</td>
+    </tr>
+    <tr>
+      <td><a href="manage-account.html">계정 관리</a></td>
+      <td>계정 추가·비밀번호 재설정·기록 저장 위치 지정(관리자 전용)</td>
+    </tr>
+    <tr>
+      <td><a href="server-config.html">서버 설정</a></td>
+      <td>다른 기기에서 사용하기 위한 설정이나 TLS 등 서버의 동작 방식을 정합니다(관리자 전용)</td>
+    </tr>
+    <tr>
+      <td><a href="mcp.html">AI 연동</a></td>
+      <td>Claude 등의 AI 어시스턴트와 gkill을 연결합니다</td>
+    </tr>
+    <tr>
+      <td><a href="plugin.html">플러그인</a></td>
+      <td>gkill 이외의 서비스에 남아 있는 기록을 가져와 목록에 나란히 보여 줍니다</td>
+    </tr>
+    <tr>
+      <td><a href="shared-page.html">공유 페이지</a></td>
+      <td>공유 링크를 받은 사람이 보는, 보기 전용 화면</td>
+    </tr>
+    <tr>
+      <td><a href="wear.html">시계 (Wear OS)</a></td>
+      <td>시계에서 ‘기록’ ‘진행 중’ ‘기분’을 쓰기 위한 스마트폰 쪽 설정과 사용법</td>
+    </tr>
+    <tr>
+      <td><a href="troubleshooting.html">오류가 표시될 때</a></td>
+      <td>오른쪽 위에 나오는 오류를 읽는 법과 원인별 대처</td>
+    </tr>
+  </table>
 
   <h2>용어집</h2>
   <table>
@@ -270,54 +252,62 @@
     </tr>
     <tr>
       <td>기록</td>
-      <td>gkill에서 데이터의 총칭입니다. 메모, 타임 기록, 작업 등 모든 기록 유형을 포괄합니다</td>
+      <td>gkill에 남기는 모든 것을 부르는 이름입니다. 메모·타임 기록·작업·기분·지출 등을 포함합니다</td>
+    </tr>
+    <tr>
+      <td>기록 보기</td>
+      <td>새 계정이 처음 여는, 자주 쓰는 조작만 모아 둔 화면입니다</td>
+    </tr>
+    <tr>
+      <td>간단 표시·상세 표시</td>
+      <td>기록 보기만 쓰는 형태(간단 표시)와 라이프로그 뷰·작업·집계 뷰 등의 화면을 오갈 수 있는 형태(상세 표시)입니다. 기록 보기 설정의 ‘상세 표시로 전환’으로 상세 표시로, 라이프로그 뷰 등의 설정의 ‘표시’로 간단 표시로 되돌릴 수 있습니다</td>
     </tr>
     <tr>
       <td>메모장 구문</td>
-      <td>메모장에서 사용하는 텍스트 입력 구문입니다. 각 줄 앞에 기호를 붙여 다른 종류의 기록을 한 번에 만들 수 있습니다</td>
+      <td>메모장에서 쓰는 작성법입니다. 줄 앞에 기호를 붙이면 기분이나 지출 등 다른 종류의 기록도 한꺼번에 남길 수 있습니다</td>
     </tr>
     <tr>
       <td>타임 기록</td>
-      <td>시간 측정 기능입니다. 작업이나 활동의 시작·종료 시각을 기록합니다</td>
+      <td>일이나 수면처럼 시작한 시각과 끝낸 시각을 남기는 기록입니다</td>
     </tr>
     <tr>
       <td>허브</td>
-      <td>잠금 화면에서도 안전하게 기록을 추가할 수 있는 화면입니다. 각종 기록의 추가 허브로 기능합니다</td>
+      <td>기록을 남기는 것에만 집중한 화면입니다</td>
     </tr>
     <tr>
       <td>라이프로그 뷰</td>
-      <td>기록을 목록으로 표시하고 검색하는 화면입니다</td>
+      <td>기록을 조건별 열에 나란히 놓고 다시 보거나 찾는 화면입니다</td>
     </tr>
     <tr>
       <td>집계 뷰</td>
-      <td>데이터의 집계 및 통계를 표시하는 기능입니다</td>
+      <td>기록을 조건으로 세거나 합계를 내어 표나 그래프로 돌아보는 기능입니다</td>
     </tr>
     <tr>
       <td>관련 정보</td>
-      <td>관련된 기록을 자동으로 검색하여 표시하는 기능입니다</td>
+      <td>고른 기록과 관계있는 다른 기록을 나란히 보여 주는 기능입니다</td>
     </tr>
     <tr>
       <td>저장소</td>
-      <td>기록의 저장 위치입니다. 용도에 따라 여러 저장소를 사용할 수 있습니다</td>
+      <td>기록을 저장하는 파일이나 폴더입니다. 기록 종류별로 나뉘어 있고, 관리자가 계정 관리의 ‘저장 위치 할당’에서 정합니다</td>
     </tr>
     <tr>
       <td>프로필</td>
-      <td>사용 중인 기기별 설정을 모아 놓은 것입니다. 기기를 바꿔도 같은 설정으로 계속 사용할 수 있습니다</td>
+      <td>서버 설정과 저장소 할당을 하나로 묶어 이름을 붙인 것입니다. 관리자가 서버 설정에서 전환합니다. 보통은 하나인 채로 씁니다</td>
     </tr>
     <tr>
       <td>태그</td>
-      <td>기록에 붙이는 라벨입니다. 하나의 기록에 여러 개 붙일 수 있고, 나중에 찾을 때 표식이 됩니다</td>
+      <td>기록에 붙이는 표시입니다. 기록 하나에 여러 개 붙일 수 있고, 나중에 찾을 때 단서가 됩니다</td>
     </tr>
     <tr>
       <td>리포스트 작업</td>
-      <td>이미 있는 기록을 고쳐 쓰지 않고 그대로 작업으로 다룰 수 있게 한 것입니다</td>
+      <td>이미 있는 기록을 다시 쓰지 않고 그대로 작업으로 다룰 수 있게 한 것입니다</td>
     </tr>
     <tr>
       <td>공유</td>
-      <td>고른 기록을 gkill 계정이 없는 사람에게도 링크로 보여줄 수 있는 기능입니다</td>
+      <td>고른 기록을 gkill 계정이 없는 사람에게도 링크로 보여 줄 수 있는 기능입니다</td>
     </tr>
     <tr>
       <td>플러그인</td>
-      <td>gkill 이외 서비스의 기록을 가져와 목록에 표시하는 추가 기능입니다</td>
+      <td>gkill 이외의 서비스의 기록을 가져와 목록에 나란히 보여 주는 추가 기능입니다</td>
     </tr>
   </table>
