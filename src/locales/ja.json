@@ -299,6 +299,7 @@
     "RYKV_IMAGE_LIST_COLUMN_NUMBER_TITLE": "ライフログビュー画像列数",
     "MI_DEFAULT_BOARD_NAME_TITLE": "タスクデフォルト板名",
     "URLOG_BOOKMARKLET_ADDRESS_TITLE": "ブックマークレット",
+    "URLOG_BOOKMARKLET_SAVING_MESSAGE": "保存中...",
     "GOOGLE_MAP_API_KEY_TITLE": "GoogleMapAPIキー",
     "EXPORTED_GOOGLE_MAP_API_KEY_HINT_MESSAGE": "このページを閉じるまで使われ、どこにも保存・送信されません。開くたびに入れ直してください。",
     "EDIT_TAG_STRUCT_TITLE": "タグ構造",

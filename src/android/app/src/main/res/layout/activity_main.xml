@@ -42,7 +42,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="gkill 起動中..." />
+                android:text="@string/loading_message" />
 
             <!-- 共有ストレージ（/sdcard/gkill）へ書く権限が無いあいだだけ出す。
                  表示の切り替えは MainActivity.showStorageAccessMissing。 -->
@@ -52,7 +52,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="32dp"
                 android:gravity="center"
-                android:text="gkill のデータは /sdcard/gkill に保存します。\nファイルへのアクセスを許可すると起動します。"
+                android:text="@string/storage_access_message"
                 android:visibility="gone" />
 
             <Button
@@ -60,7 +60,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="許可する"
+                android:text="@string/grant_storage_access_button"
                 android:visibility="gone" />
 
         </LinearLayout>

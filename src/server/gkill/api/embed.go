@@ -30,6 +30,13 @@ func GetLocalizer(localeName string) *i18n.Localizer {
 	return localizer
 }
 
+// HasLocalizer は localeName の訳が埋め込まれているかを返す。
+// GetLocalizer は無い言語を黙って ja へ落とすので、利用者の言語の候補を順に試すときはこちらで見分ける。
+func HasLocalizer(localeName string) bool {
+	_, exist := localizers[localeName]
+	return exist
+}
+
 func init() {
 	ctx := context.Background()
 

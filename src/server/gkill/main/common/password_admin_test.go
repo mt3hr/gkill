@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account_state"
 )
@@ -42,6 +43,9 @@ func newTestConfigDir(t *testing.T, acc *account.Account) string {
 
 // 途中のユーザで失敗しても、それより前に成功したユーザのURLは出力済みで、かつエラーが返る。
 func TestRunResetPassword_PartialFailureStillEmitsSucceededURL(t *testing.T) {
+	// 見出しの文言を比べるので、テストを回す PC の表示言語によらず日本語に固定する
+	restore := cli_lang.SetJapaneseForTest(true)
+	defer restore()
 	ctx := context.Background()
 	dir := newTestConfigDir(t, &account.Account{
 		UserID:   "user1",
@@ -70,6 +74,29 @@ func TestRunResetPassword_PartialFailureStillEmitsSucceededURL(t *testing.T) {
 	// 失敗ユーザのURLは出ない。
 	if strings.Contains(output, "user_id=missing_user") {
 		t.Errorf("failed user should not have a reset URL, got:\n%s", output)
+	}
+}
+
+// 表示言語が日本語でなければ、見出しと有効期限を英語で出す（以前はどの言語でも日本語だった）。
+func TestRunResetPassword_EnglishHeaderWhenNotJapanese(t *testing.T) {
+	restore := cli_lang.SetJapaneseForTest(false)
+	defer restore()
+	ctx := context.Background()
+	dir := newTestConfigDir(t, &account.Account{UserID: "user1", IsEnable: true})
+
+	var out bytes.Buffer
+	if err := runResetPassword(ctx, dir, []string{"user1"}, &out); err != nil {
+		t.Fatalf("runResetPassword: %v", err)
+	}
+	output := out.String()
+	if !strings.Contains(output, "The password has been disabled.") || !strings.Contains(output, "Expires: ") {
+		t.Errorf("header should be in English, got:\n%s", output)
+	}
+	if strings.Contains(output, "パスワード") || strings.Contains(output, "有効期限") {
+		t.Errorf("Japanese should not be printed, got:\n%s", output)
+	}
+	if !strings.Contains(output, "/set_new_password?user_id=user1") {
+		t.Errorf("reset URL should be printed, got:\n%s", output)
 	}
 }
 

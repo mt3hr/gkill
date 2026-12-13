@@ -40,11 +40,11 @@
                         <td>
                             <v-btn dark color="primary" v-if="!account.password_reset_token"
                                 @click="show_confirm_reset_password_dialog(account)">{{
-                                    i18n.global.t("RESETED_PASSWORD_TITLE")
+                                    i18n.global.t("RESETTING_PASSWORD_TITLE")
                                 }}</v-btn>
                             <v-btn dark color="primary" v-if="account.password_reset_token"
                                 @click="show_show_password_reset_link_dialog(account)">{{
-                                    i18n.global.t("RESETTING_PASSWORD_TITLE")
+                                    i18n.global.t("RESETED_PASSWORD_TITLE")
                                 }}</v-btn>
                         </td>
                     </tr>

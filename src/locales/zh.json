@@ -299,6 +299,7 @@
     "RYKV_IMAGE_LIST_COLUMN_NUMBER_TITLE": "生活日志视图图片列数",
     "MI_DEFAULT_BOARD_NAME_TITLE": "默认任务看板名称",
     "URLOG_BOOKMARKLET_ADDRESS_TITLE": "书签工具",
+    "URLOG_BOOKMARKLET_SAVING_MESSAGE": "正在保存...",
     "GOOGLE_MAP_API_KEY_TITLE": "Google Map API密钥",
     "EXPORTED_GOOGLE_MAP_API_KEY_HINT_MESSAGE": "仅在关闭此页面之前使用，不会保存或发送到任何地方。每次打开时请重新输入。",
     "EDIT_TAG_STRUCT_TITLE": "标签结构",

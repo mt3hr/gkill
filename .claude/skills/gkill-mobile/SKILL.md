@@ -96,6 +96,12 @@ JVM テストが実行機の OS 言語で変わる）で、`LoginRequest` を含
 `LocaleChangedReceiver` が `LOCALE_CHANGED` で再描画を要求する。却下案は
 [ADR-1102](../../../documents/adr/1102-wear-ui-strings-in-android-resources-with-ja-default.md)。
 
+**Android アプリ（`src/android/app`）の画面の文字も同じ7言語の `strings.xml` で持つ**（2026-12-13）。起動待ちの画面
+（`activity_main.xml` の `layout` と `layout-sw600dp`）は `@string/`、トーストは `getString` で引き、直書きに戻さない
+（それまでは日本語の直書きで、どの言語の端末でも日本語が出ていた）。ログ（`Log.x`）は訳さない。守るのは
+`src/android/app` の `StringsParityTest.kt`（Wear と同型の検査に加えて、訳に日本語が残っていないこと・
+2つのレイアウトとトーストが日本語を直書きしていないこと）。
+
 **ウォッチアプリのチップはタイルと同じ見た目にし、確認画面は ScalingLazyColumn で収める**（2026-09-13）。
 見た目の基準はタイル（`GkillTileService.kt`。protolayout-material の `Chip` 既定 = 140dp × 52dp・primary 色・
 文字中央揃え・副ラベル無しなら2行/有りなら1行で末尾省略・隙間なく縦積み・画面中央）で、アプリ側は

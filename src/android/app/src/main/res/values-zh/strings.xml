@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loading_message">gkill 正在启动...</string>
+    <string name="storage_access_message">gkill 的数据保存在 /sdcard/gkill。\n允许访问文件后即可启动。</string>
+    <string name="grant_storage_access_button">允许</string>
+
+    <string name="toast_server_start_failed">gkill_server 启动失败</string>
+    <string name="toast_server_start_unconfirmed">无法确认 gkill_server 已启动</string>
+    <string name="toast_copy_old_data_failed">无法将旧版本的数据复制到 %1$s，已停止启动</string>
+    <string name="toast_migrate_failed">数据迁移失败，已停止启动</string>
+    <string name="toast_server_exited">gkill_server 异常退出 (code=%1$d)</string>
+    <string name="toast_server_start_error">gkill_server 启动失败：%1$s</string>
+    <string name="toast_allow_all_files_access">请在设备设置中允许 gkill“访问所有文件”</string>
+</resources>

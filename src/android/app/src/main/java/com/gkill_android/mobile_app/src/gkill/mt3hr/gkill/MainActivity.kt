@@ -392,7 +392,7 @@ class MainActivity : AppCompatActivity() {
             Thread.sleep(RETRY_INTERVAL_MS)
         }
         runOnUiThread {
-            Toast.makeText(this, "gkill_server 起動に失敗", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.toast_server_start_failed), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -427,7 +427,7 @@ class MainActivity : AppCompatActivity() {
             if (!announced.await(SERVER_URL_WAIT_MS, TimeUnit.MILLISECONDS) && process.isAlive) {
                 Log.w("gkill", "gkill_server を起動してから URL の行が出ないまま ${SERVER_URL_WAIT_MS / 1000} 秒たった")
                 runOnUiThread {
-                    Toast.makeText(this, "gkill_server の起動を確認できません", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, getString(R.string.toast_server_start_unconfirmed), Toast.LENGTH_LONG).show()
                 }
             }
         }.start()
@@ -471,7 +471,7 @@ class MainActivity : AppCompatActivity() {
                     runOnUiThread {
                         Toast.makeText(
                             this,
-                            "以前の版のデータを $GKILL_HOME へ複製できなかったため、起動を止めました",
+                            getString(R.string.toast_copy_old_data_failed, GKILL_HOME),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -486,7 +486,7 @@ class MainActivity : AppCompatActivity() {
                     runOnUiThread {
                         Toast.makeText(
                             this,
-                            "データの移行に失敗したため、起動を止めました",
+                            getString(R.string.toast_migrate_failed),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -548,12 +548,12 @@ class MainActivity : AppCompatActivity() {
                 }
                 runOnUiThread {
                     if (exitCode != 0) {
-                        Toast.makeText(this, "gkill_server 異常終了 (code=$exitCode)", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, getString(R.string.toast_server_exited, exitCode), Toast.LENGTH_LONG).show()
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    Toast.makeText(this, "gkill_server 起動失敗：${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, getString(R.string.toast_server_start_error, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
                     Log.e("gkill", "起動失敗", e)
                 }
             }
@@ -750,7 +750,7 @@ class MainActivity : AppCompatActivity() {
                 Log.w("gkill", "全ファイルアクセスの設定画面を開けなかった (${e.javaClass.simpleName})")
                 Toast.makeText(
                     this,
-                    "端末の設定で gkill に「すべてのファイルへのアクセス」を許可してください",
+                    getString(R.string.toast_allow_all_files_access),
                     Toast.LENGTH_LONG
                 ).show()
             }

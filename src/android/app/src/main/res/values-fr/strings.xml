@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loading_message">Démarrage de gkill...</string>
+    <string name="storage_access_message">gkill enregistre ses données dans /sdcard/gkill.\nAutorisez l\'accès aux fichiers pour le démarrer.</string>
+    <string name="grant_storage_access_button">Autoriser</string>
+
+    <string name="toast_server_start_failed">Impossible de démarrer gkill_server</string>
+    <string name="toast_server_start_unconfirmed">Impossible de confirmer le démarrage de gkill_server</string>
+    <string name="toast_copy_old_data_failed">Impossible de copier les données de la version précédente vers %1$s ; le démarrage a été arrêté</string>
+    <string name="toast_migrate_failed">La migration des données a échoué ; le démarrage a été arrêté</string>
+    <string name="toast_server_exited">gkill_server s\'est arrêté anormalement (code=%1$d)</string>
+    <string name="toast_server_start_error">Impossible de démarrer gkill_server : %1$s</string>
+    <string name="toast_allow_all_files_access">Dans les paramètres de l\'appareil, autorisez gkill à accéder à tous les fichiers</string>
+</resources>

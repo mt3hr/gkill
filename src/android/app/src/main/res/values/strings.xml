@@ -1,3 +1,24 @@
-<resources>
-    <string name="app_name">gkill</string>
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  既定言語は日本語（Web の fallbackLocale・サーバーの GetLocalizer フォールバック・Wear OS のアプリと同じ）。
+  キーを足したら values-en / zh / ko / es / fr / de の6ファイルにも同時に足すこと。
+  StringsParityTest がキー集合・プレースホルダ・エスケープを検査して落とす。
+  編集前に読む: .claude/skills/gkill-mobile/SKILL.md
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="ja">
+    <string name="app_name" translatable="false">gkill</string>
+
+    <!-- 起動待ちの画面（activity_main.xml） -->
+    <string name="loading_message">gkill 起動中...</string>
+    <string name="storage_access_message">gkill のデータは /sdcard/gkill に保存します。\nファイルへのアクセスを許可すると起動します。</string>
+    <string name="grant_storage_access_button">許可する</string>
+
+    <!-- 起動の失敗などのトースト（MainActivity） -->
+    <string name="toast_server_start_failed">gkill_server の起動に失敗しました</string>
+    <string name="toast_server_start_unconfirmed">gkill_server の起動を確認できません</string>
+    <string name="toast_copy_old_data_failed">以前の版のデータを %1$s へ複製できなかったため、起動を止めました</string>
+    <string name="toast_migrate_failed">データの移行に失敗したため、起動を止めました</string>
+    <string name="toast_server_exited">gkill_server が異常終了しました (code=%1$d)</string>
+    <string name="toast_server_start_error">gkill_server の起動に失敗しました: %1$s</string>
+    <string name="toast_allow_all_files_access">端末の設定で gkill に「すべてのファイルへのアクセス」を許可してください</string>
 </resources>

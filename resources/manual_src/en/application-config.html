@@ -2,7 +2,7 @@
   <nav class="breadcrumb"><a href="getting-started.html">Getting Started</a> &gt; <span>Settings Screen</span></nav>
   <h1>Settings Screen</h1>
   <p>This screen sets how gkill looks and behaves, and how tags, record types and so on are arranged in the search sidebar. Open it from “Settings” (the gear button) at the top of the screen.</p>
-  <p>There are two kinds of Settings screen. Opened from Records (Simple view), it shows a Settings screen with only the commonly used items. Opened from a Detailed view screen such as Life Log View or Tasks, it shows the Settings screen with every item. In both, changes are not saved until you press “Apply” at the bottom.</p>
+  <p>There are two kinds of Settings screen. Opened from the Record View (Simple view), it shows a Settings screen with only the commonly used items. Opened from a Detailed view screen such as Life Log View or Tasks, it shows the Settings screen with every item. In both, changes are not saved until you press “Apply” at the bottom.</p>
 
   <h2>What do you want to do?</h2>
 
@@ -21,15 +21,15 @@
     <li>On the Detailed view Settings screen, choose a language in “Language”. The screen switches to that language right away.</li>
     <li>Press “Apply”.</li>
   </ol>
-  <p>The language is saved only in the browser you are using. On other devices and browsers, choose it in each one. Until you choose one, the browser's language (on Windows, the Windows display language) is used. If it is none of Japanese, English, Chinese, Korean, Spanish, French or German, English is used. The Records Settings screen has no “Language”, so switch to the Detailed view first.</p>
+  <p>The language is saved only in the browser you are using. On other devices and browsers, choose it in each one. Until you choose one, the browser's language (on Windows, the Windows display language) is used. If it is none of Japanese, English, Chinese, Korean, Spanish, French or German, English is used. The Record View Settings screen has no “Language”, so switch to the Detailed view first.</p>
 
   <h3>Use a dark color scheme</h3>
-  <p>Check “Dark Theme” and press “Apply”. It is on both the Records Settings screen and the Detailed view Settings screen.</p>
+  <p>Check “Dark Theme” and press “Apply”. It is on both the Record View Settings screen and the Detailed view Settings screen.</p>
 
   <h3>Switch between the Simple view and the Detailed view</h3>
   <ul>
-    <li><strong>From Records (Simple view):</strong> Press “Switch to the detailed view” at the top of the Settings screen. You move to Life Log View, and other screens such as Tasks, Notepad and Port become available. Changes to other items are saved at the same time.</li>
-    <li><strong>From the Detailed view:</strong> Choose “Simple view” in “Display” and press “Apply”. You move to Records.</li>
+    <li><strong>From the Record View (Simple view):</strong> Press “Switch to the detailed view” at the top of the Settings screen. You move to Life Log View, and other screens such as Tasks, Notepad and Port become available. Changes to other items are saved at the same time.</li>
+    <li><strong>From the Detailed view:</strong> Choose “Simple view” in “Display” and press “Apply”. You move to the Record View.</li>
   </ul>
   <p>Either way, the next time you log in you start in that view. In the Detailed view, you can choose the first screen to open (Life Log View, Tasks, Notepad, In Progress, Time Entry Notepad or Port) in “Default View on Startup”.</p>
 
@@ -92,7 +92,7 @@
   <ol>
     <li>On the Detailed view Settings screen, press the “Bookmarklet” field. Its whole content is selected, so copy it with <kbd>Ctrl</kbd>+<kbd>C</kbd>.</li>
     <li>Make a new bookmark in your browser's bookmarks bar. Give it a clear name such as “Save to gkill”, paste what you copied into the URL field, and save it.</li>
-    <li>Open the page you want to keep and press that bookmark. When a small window shows “ブックマーク保存しました” (“Bookmark saved”), the bookmark record has been added. The window closes after a moment.</li>
+    <li>Open the page you want to keep and press that bookmark. When a small window shows “Bookmark added”, the bookmark record has been added. The window closes after a moment.</li>
   </ol>
   <p>The record contains the page's address, title, description and image. It is sent to the gkill address you were using when you opened the Settings screen. Use it in a browser that can reach that address.</p>
   <div class="tip">
@@ -179,7 +179,7 @@
     </tr>
     <tr>
       <td>Display</td>
-      <td>Switches between “Simple view” (screens with fewer items, starting from Records) and “Detailed view” (all screens, such as Life Log View).</td>
+      <td>Switches between “Simple view” (screens with fewer items, starting from the Record View) and “Detailed view” (all screens, such as Life Log View).</td>
     </tr>
     <tr>
       <td>Default View on Startup</td>
@@ -278,8 +278,8 @@
     </tr>
   </table>
 
-  <h3>Records (Simple view) Settings screen</h3>
-  <p>The screen opened with “Settings” in Records has only the commonly used items. It has no “Language” and no “Logout”. To use them, move to the Detailed view with “Switch to the detailed view”.</p>
+  <h3>Record View (Simple view) Settings screen</h3>
+  <p>The screen opened with “Settings” in the Record View has only the commonly used items. It has no “Language” and no “Logout”. To use them, move to the Detailed view with “Switch to the detailed view”.</p>
   <table>
     <tr>
       <th>Name</th>
@@ -299,7 +299,7 @@
     </tr>
     <tr>
       <td>Tag Structure, Record Type Structure, Template Structure</td>
-      <td>The same as the buttons of the same name on the Detailed view Settings screen. Tag Structure and Record Type Structure also affect the order in the Records sidebar.</td>
+      <td>The same as the buttons of the same name on the Detailed view Settings screen. Tag Structure and Record Type Structure also affect the order in the Record View sidebar.</td>
     </tr>
     <tr>
       <td>Apply, Cancel</td>
@@ -338,13 +338,13 @@
   <h3>The list stays empty when I open Life Log View or Tasks</h3>
   <p>If “Hot Reload” is unchecked, opening the screen does not search. Press “Search” at the bottom of the sidebar.</p>
   <h3>There is no “Server Settings” button</h3>
-  <p>Log in again with the administrator account (<code>admin</code>) (see “Open the Server Settings” above). The Records Settings screen has no Server Settings button.</p>
+  <p>Log in again with the administrator account (<code>admin</code>) (see “Open the Server Settings” above). The Record View Settings screen has no Server Settings button.</p>
   <p>If you do not know the admin account's password (if you installed with the installer's quick install, it is set to a value nobody is told), run the following command on the computer running gkill. It shows the latter part of an address for setting a new password (<code>/set_new_password?…</code>); add it to the end of the address you usually open gkill at (for example <code>http://localhost:9999</code>), open it in a browser, and set a new password.</p>
   <pre>gkill_server reset_password admin</pre>
 
   <h2>Related pages</h2>
   <ul>
-    <li><a href="simple-record-view.html">Records</a></li>
+    <li><a href="simple-record-view.html">Record View</a></li>
     <li><a href="server-config.html">Server Settings</a></li>
     <li><a href="manage-account.html">Account Management</a></li>
     <li><a href="dnote.html">Aggregation View</a></li>

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account_state"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
@@ -73,8 +74,8 @@ func runResetPassword(ctx context.Context, configDBRootDir string, userIDs []str
 			return
 		}
 		headerPrinted = true
-		fmt.Fprint(out, "パスワードを無効化しました。下記のURLから設定しなおしてください。\n")
-		fmt.Fprintf(out, "有効期限: %s\n", expiration.Format(sqlite3impl.TimeLayout))
+		fmt.Fprint(out, cli_lang.Text("パスワードを無効化しました。下記のURLから設定しなおしてください。\n", "The password has been disabled. Set a new one from the URL below.\n"))
+		fmt.Fprintf(out, cli_lang.Text("有効期限: %s\n", "Expires: %s\n"), expiration.Format(sqlite3impl.TimeLayout))
 	}
 
 	var errs []error

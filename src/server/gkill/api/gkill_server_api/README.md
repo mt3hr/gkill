@@ -39,12 +39,12 @@ gkill_server_api/
 ├── export_plugin_html.go            # 出力: プラグイン固有の記録の本文を焼き込む（上限・警告 MSG000096）
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 焼き込みの JSON の型とガワへの差し込み
-├── handle_*.go                      # 各エンドポイントのハンドラ（実装102ファイル + テスト26ファイル）
-└── *_test.go                        # テスト全66ファイル（handle_*_test.go 26本を含む。一覧は ABOUT_TEST.md）
+├── handle_*.go                      # 各エンドポイントのハンドラ（実装102ファイル + テスト27ファイル）
+└── *_test.go                        # テスト全67ファイル（handle_*_test.go 27本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 200ファイル**（基盤30 + ハンドラ実装102 + テスト66 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら198ファイル。`handle_*.go` という名前のファイルは128あるが、うち26はテスト。
+**合計: 201ファイル**（基盤30 + ハンドラ実装102 + テスト67 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら199ファイル。`handle_*.go` という名前のファイルは129あるが、うち27はテスト。
 
 ## GkillServerAPI 構造体
 
