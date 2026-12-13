@@ -1,0 +1,496 @@
+#!/usr/bin/env bash
+# gkill を Termux（Android）に入れて起動するセットアップスクリプト。
+#
+# インストールも更新も、Termux で次の同じ1行を流す（入っていなければ入れ、入っていれば新しい版へ入れ替える）:
+#
+#   curl -fsSL https://raw.githubusercontent.com/mt3hr/gkill/main/src/installer/termux/gkill_termux_setup.sh | bash
+#
+# 更新のときは前回の --home と自動起動の設定を引き継ぐ。最新が入っていれば取得せず、起動するだけ。
+# オプションは `| bash -s -- --no-boot` の形で渡す:
+#   --no-boot / --boot  Termux:Boot での自動起動を外す / 付ける（既定は付ける。一度決めると次の更新でも引き継ぐ）
+#   --home <dir>        データの置き場（既定 /storage/emulated/0/gkill。APK 版と同じ場所。次の更新でも引き継ぐ）
+#   --version <版>      入れる版を固定する（既定は最新リリース。環境変数 GKILL_VERSION でも可。古い版へは戻せない）
+#   --force             入っている版が同じでも入れ直す
+#   --no-start          入れるだけで起動しない
+#   --no-open           起動してもブラウザを開かない
+#
+# やること: 最新リリースの android_<アーキ>_gkill_server_<版>.zip と SHA256SUMS_<版>.txt を取得して照合
+# → 共有ストレージの許可 → 新しい gkill_server が動くことを確かめる → 動いている gkill を止めて差し替え
+# → gkill-start / gkill-stop を置く → Termux:Boot の起動スクリプトを置く → 起動してブラウザで開く。
+# 起動（gkill-start）は毎回 migrate を通すので、版を上げたあとのデータの移行も自動（移行の前にバックアップを取る）。
+#
+# 配布名は src/tools/package_release.mjs の binaryZipPlan が正本（src/tools/__tests__/termux_setup.test.mjs が突き合わせる）。
+# 全体を main() に包んで最後の行で呼ぶ: `curl | bash` では bash が標準入力からスクリプトを読むので、
+# 途中のコマンドが標準入力を読むとスクリプトの続きを食べてしまう。包めば main を呼ぶ時点で読み終わっている。
+#
+# GKILL_TERMUX_TEST_ROOT はテスト専用（Termux 以外で流すとき、$PREFIX・$HOME・共有ストレージをその下へ差し替え、
+# Android 用の gkill_server を実行する手順を飛ばす）。
+
+set -euo pipefail
+
+GKILL_REPO="mt3hr/gkill"
+GKILL_SETUP_URL="https://raw.githubusercontent.com/mt3hr/gkill/main/src/installer/termux/gkill_termux_setup.sh"
+GKILL_DEFAULT_URL="http://localhost:9999"
+
+say() {
+  # 日本語と英語を1行ずつ出す
+  printf '%s\n' "$1"
+  if [ -n "${2:-}" ]; then printf '  %s\n' "$2"; fi
+}
+
+die() {
+  printf '\n[gkill] ' >&2
+  say "$1" "${2:-}" >&2
+  exit 1
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+parse_args() {
+  OPT_BOOT=""
+  OPT_HOME=""
+  OPT_VERSION="${GKILL_VERSION:-}"
+  OPT_FORCE=0
+  OPT_START=1
+  OPT_OPEN=1
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --no-boot) OPT_BOOT=0 ;;
+      --boot) OPT_BOOT=1 ;;
+      --home)
+        [ $# -ge 2 ] || die "--home にはディレクトリを指定してください" "--home needs a directory"
+        OPT_HOME="$2"; shift ;;
+      --version)
+        [ $# -ge 2 ] || die "--version には版を指定してください（例 1.1.14）" "--version needs a version (e.g. 1.1.14)"
+        OPT_VERSION="$2"; shift ;;
+      --force) OPT_FORCE=1 ;;
+      --no-start) OPT_START=0 ;;
+      --no-open) OPT_OPEN=0 ;;
+      -h|--help)
+        say "使い方は $GKILL_SETUP_URL の先頭のコメントを見てください" "See the comment at the top of $GKILL_SETUP_URL"
+        exit 0 ;;
+      *) die "知らないオプションです: $1" "Unknown option: $1" ;;
+    esac
+    shift
+  done
+  OPT_VERSION="${OPT_VERSION#v}"
+}
+
+setup_environment() {
+  if [ -n "${GKILL_TERMUX_TEST_ROOT:-}" ]; then
+    TEST_MODE=1
+    PREFIX="$GKILL_TERMUX_TEST_ROOT/usr"
+    HOME="$GKILL_TERMUX_TEST_ROOT/home"
+    SHARED_DIR="$GKILL_TERMUX_TEST_ROOT/shared"
+    # テストを流す PC の 9999 で動いている gkill（本番のことがある）へ問い合わせない
+    GKILL_DEFAULT_URL="http://127.0.0.1:1"
+    mkdir -p "$PREFIX/bin" "$PREFIX/tmp" "$HOME" "$SHARED_DIR"
+  else
+    TEST_MODE=0
+    case "${PREFIX:-}" in
+      *com.termux*) ;;
+      *) die "Termux の中で実行してください（Termux は F-Droid 版を推奨）" "Run this inside Termux (the F-Droid build is recommended)" ;;
+    esac
+    SHARED_DIR="/storage/emulated/0"
+  fi
+  INSTALL_DIR="$PREFIX/opt/gkill"
+  STATE_DIR="$PREFIX/var/lib/gkill"
+  BIN_DIR="$PREFIX/bin"
+  BOOT_SCRIPT="$HOME/.termux/boot/gkill"
+  SETTINGS_FILE="$STATE_DIR/settings"
+  VERSION_FILE="$STATE_DIR/version"
+}
+
+# 前回の --home と自動起動の設定を引き継ぐ（オプションで指定されたものが優先）
+load_settings() {
+  local saved_home="" saved_boot=""
+  if [ -f "$SETTINGS_FILE" ]; then
+    saved_home="$(sed -n 's/^home=//p' "$SETTINGS_FILE" | head -n 1)"
+    saved_boot="$(sed -n 's/^boot=//p' "$SETTINGS_FILE" | head -n 1)"
+  fi
+  GKILL_HOME_DIR="${OPT_HOME:-${saved_home:-$SHARED_DIR/gkill}}"
+  BOOT="${OPT_BOOT:-${saved_boot:-1}}"
+  INSTALLED_VERSION="$(cat "$VERSION_FILE" 2>/dev/null || true)"
+  if [ -n "$saved_home" ] && [ "$saved_home" != "$GKILL_HOME_DIR" ]; then
+    say "データの置き場を変えます: $saved_home → $GKILL_HOME_DIR（前の場所のデータは動かしません）" \
+        "Changing the data folder: $saved_home -> $GKILL_HOME_DIR (existing data is not moved)"
+  fi
+}
+
+save_settings() {
+  mkdir -p "$STATE_DIR"
+  printf 'home=%s\nboot=%s\n' "$GKILL_HOME_DIR" "$BOOT" > "$SETTINGS_FILE"
+  printf '%s\n' "$VERSION" > "$VERSION_FILE"
+}
+
+install_packages() {
+  local missing=()
+  have unzip || missing+=(unzip)
+  have sha256sum || missing+=(coreutils)
+  [ ${#missing[@]} -eq 0 ] && return 0
+  if [ "$TEST_MODE" = 1 ] || ! have pkg; then
+    die "次のコマンドが必要です: ${missing[*]}" "Required commands are missing: ${missing[*]}"
+  fi
+  say "必要なパッケージを入れます: ${missing[*]}" "Installing packages: ${missing[*]}"
+  pkg install -y "${missing[@]}" </dev/null
+}
+
+detect_arch() {
+  local machine
+  machine="$(uname -m)"
+  case "$machine" in
+    aarch64|arm64) ARCH="android_arm64" ;;
+    armv7l|armv8l|arm) ARCH="android_arm" ;;
+    *)
+      if [ "$TEST_MODE" = 1 ]; then
+        ARCH="android_arm64"
+      else
+        die "この CPU（$machine）向けの gkill は配布していません（arm64 / arm のみ）" "No gkill build for this CPU ($machine); only arm64 and arm are released"
+      fi ;;
+  esac
+}
+
+resolve_version() {
+  if [ -n "$OPT_VERSION" ]; then
+    VERSION="$OPT_VERSION"
+    return 0
+  fi
+  local url
+  url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$GKILL_REPO/releases/latest")" \
+    || die "最新リリースを調べられませんでした（ネットワークを確かめてください）" "Could not look up the latest release (check the network)"
+  VERSION="${url##*/tag/v}"
+  case "$VERSION" in
+    ''|*/*) die "最新リリースの版を読み取れませんでした: $url" "Could not read the latest version from: $url" ;;
+  esac
+}
+
+# 入っている版と同じなら取得しない（--force で入れ直す）
+already_installed() {
+  [ "$OPT_FORCE" = 0 ] && [ "$INSTALLED_VERSION" = "$VERSION" ] && [ -x "$INSTALL_DIR/gkill_server" ]
+}
+
+# 古い版へは戻さない: 新しい版で移行したデータは古い版では開けず、起動を拒否される（README「更新するとき」）
+refuse_downgrade() {
+  [ "$OPT_FORCE" = 0 ] || return 0
+  [ -n "$INSTALLED_VERSION" ] && [ "$INSTALLED_VERSION" != "$VERSION" ] || return 0
+  local newest
+  newest="$(printf '%s\n%s\n' "$VERSION" "$INSTALLED_VERSION" | sort -V | tail -n 1)"
+  if [ "$newest" = "$INSTALLED_VERSION" ]; then
+    die "入っている ${INSTALLED_VERSION} より古い ${VERSION} は入れません（移行したデータを古い版では開けません。承知の上なら --force）" \
+        "Refusing to install ${VERSION}, which is older than the installed ${INSTALLED_VERSION} (migrated data cannot be opened by older versions; use --force if you are sure)"
+  fi
+}
+
+download_and_verify() {
+  WORK_DIR="$(mktemp -d "${TMPDIR:-$PREFIX/tmp}/gkill_setup.XXXXXX")"
+  trap 'rm -rf "$WORK_DIR"' EXIT
+  ZIP_NAME="${ARCH}_gkill_server_${VERSION}.zip"
+  SUMS_NAME="SHA256SUMS_${VERSION}.txt"
+  local base="https://github.com/$GKILL_REPO/releases/download/v${VERSION}"
+  say "gkill ${VERSION}（${ARCH}）を取得しています…" "Downloading gkill ${VERSION} (${ARCH})..."
+  curl -fSL --progress-bar -o "$WORK_DIR/$ZIP_NAME" "$base/$ZIP_NAME" \
+    || die "$ZIP_NAME を取得できませんでした（入っている gkill はそのままです）" "Could not download $ZIP_NAME (the installed gkill is unchanged)"
+  curl -fsSL -o "$WORK_DIR/$SUMS_NAME" "$base/$SUMS_NAME" \
+    || die "$SUMS_NAME を取得できませんでした（入っている gkill はそのままです）" "Could not download $SUMS_NAME (the installed gkill is unchanged)"
+
+  local expected actual
+  expected="$(awk -v n="$ZIP_NAME" '$2 == n || $2 == "*" n { print $1; exit }' "$WORK_DIR/$SUMS_NAME")"
+  [ -n "$expected" ] || die "$SUMS_NAME に $ZIP_NAME の行がありません" "$ZIP_NAME is not listed in $SUMS_NAME"
+  actual="$(sha256sum "$WORK_DIR/$ZIP_NAME" | awk '{ print $1 }')"
+  [ "$expected" = "$actual" ] \
+    || die "ダウンロードしたファイルのハッシュが一致しません。中止します（入っている gkill はそのままです）" \
+           "Checksum mismatch for the downloaded file; aborting (the installed gkill is unchanged)"
+  say "ハッシュを照合しました" "Checksum verified"
+
+  unzip -o -q "$WORK_DIR/$ZIP_NAME" -d "$WORK_DIR/extract" </dev/null
+  [ -f "$WORK_DIR/extract/gkill_server" ] || die "zip に gkill_server が入っていません" "gkill_server is not in the zip"
+  chmod 755 "$WORK_DIR/extract/gkill_server"
+}
+
+prepare_home() {
+  case "$GKILL_HOME_DIR" in
+    /*) ;;
+    *) die "--home は絶対パスで指定してください: $GKILL_HOME_DIR" "--home must be an absolute path: $GKILL_HOME_DIR" ;;
+  esac
+  if mkdir -p "$GKILL_HOME_DIR" 2>/dev/null && [ -w "$GKILL_HOME_DIR" ]; then
+    return 0
+  fi
+  case "$GKILL_HOME_DIR" in
+    /storage/*|/sdcard/*) ;;
+    *) die "$GKILL_HOME_DIR に書き込めません" "Cannot write to $GKILL_HOME_DIR" ;;
+  esac
+  [ "$TEST_MODE" = 1 ] && die "$GKILL_HOME_DIR に書き込めません" "Cannot write to $GKILL_HOME_DIR"
+  say "" ""
+  say "記録を共有ストレージに置くため、ストレージへのアクセスを許可してください（画面に確認が出ます）" \
+      "gkill keeps its data in shared storage. Please allow storage access when Android asks."
+  if [ -r /dev/tty ]; then
+    termux-setup-storage </dev/tty || true
+  else
+    termux-setup-storage </dev/null || true
+  fi
+  local _
+  for _ in $(seq 1 60); do
+    if mkdir -p "$GKILL_HOME_DIR" 2>/dev/null && [ -w "$GKILL_HOME_DIR" ]; then
+      return 0
+    fi
+    sleep 1
+  done
+  die "ストレージへのアクセスが許可されませんでした。許可してから、もう一度実行してください" \
+      "Storage access was not granted. Allow it and run this again."
+}
+
+# 新しい gkill_server がこの端末で動くことを、差し替える前に確かめる（動かなければ今のものを残して止める）
+check_new_binary() {
+  [ "$TEST_MODE" = 1 ] && return 0
+  "$WORK_DIR/extract/gkill_server" --gkill_home_dir "$GKILL_HOME_DIR" --log none version >/dev/null </dev/null \
+    || die "新しい gkill_server を実行できませんでした（入っている gkill はそのままです。Termux は F-Droid 版を使ってください）" \
+           "Could not run the new gkill_server (the installed gkill is unchanged; please use the F-Droid build of Termux)"
+}
+
+# 下の2本（gkill-start / gkill-stop）の先頭に埋め込む定数
+launcher_header() {
+  printf '#!%s\n' "$PREFIX/bin/bash"
+  printf '# gkill_termux_setup.sh が書き出したファイル。手で直さず、セットアップの1行をもう一度流すこと。\n'
+  printf 'set -u\n'
+  printf 'GKILL_BIN=%q\n' "$INSTALL_DIR/gkill_server"
+  printf 'GKILL_HOME_DIR=%q\n' "$GKILL_HOME_DIR"
+  printf 'GKILL_STATE_DIR=%q\n' "$STATE_DIR"
+  printf 'GKILL_DEFAULT_URL=%q\n' "$GKILL_DEFAULT_URL"
+  printf 'GKILL_REPO=%q\n' "$GKILL_REPO"
+  printf 'GKILL_SETUP_URL=%q\n' "$GKILL_SETUP_URL"
+}
+
+write_launchers() {
+  mkdir -p "$BIN_DIR" "$STATE_DIR"
+
+  { launcher_header; cat <<'EOF'
+# gkill_termux_setup.sh が入れた gkill_server を止める。
+PID_FILE="$GKILL_STATE_DIR/gkill.pid"
+if [ -f "$PID_FILE" ]; then
+  pid="$(cat "$PID_FILE")"
+  # PID が別のプロセスに使い回されていたら触らない
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -qF "$GKILL_BIN"; then
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in $(seq 1 30); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
+    echo "gkill を止めました / gkill stopped"
+  fi
+  rm -f "$PID_FILE"
+fi
+command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true
+EOF
+  } > "$BIN_DIR/gkill-stop.tmp"
+
+
+  { launcher_header; cat <<'EOF'
+# gkill_termux_setup.sh が入れた gkill_server を起動し、ブラウザで開く。
+#   gkill-start            起動してブラウザで開く
+#   gkill-start --no-open  起動だけ（Termux:Boot から呼ぶとき。新しい版の確認もしない）
+OPEN=1
+[ "${1:-}" = "--no-open" ] && OPEN=0
+PID_FILE="$GKILL_STATE_DIR/gkill.pid"
+URL_FILE="$GKILL_STATE_DIR/url"
+LOG_DIR="$GKILL_HOME_DIR/logs"
+CONSOLE_LOG="$LOG_DIR/gkill_server_console.log"
+URL_PREFIX="Access your record space at : "
+
+open_url() {
+  if [ "$OPEN" = 1 ] && command -v termux-open-url >/dev/null 2>&1; then
+    termux-open-url "$1" || true
+  fi
+  echo "gkill: $1"
+}
+
+responds() { curl -fsk -o /dev/null --max-time 3 "$1" 2>/dev/null; }
+
+# 新しい版が出ていれば知らせるだけ（入れ替えはセットアップの1行。通信できなければ黙って飛ばす）
+notify_update() {
+  [ "$OPEN" = 1 ] || return 0
+  local installed latest
+  installed="$(cat "$GKILL_STATE_DIR/version" 2>/dev/null || true)"
+  latest="$(curl -fsSLI -o /dev/null --max-time 5 -w '%{url_effective}' "https://github.com/$GKILL_REPO/releases/latest" 2>/dev/null || true)"
+  latest="${latest##*/tag/v}"
+  case "$latest" in ''|*/*) return 0 ;; esac
+  if [ -n "$installed" ] && [ "$latest" != "$installed" ]; then
+    echo "新しい版 $latest があります（いまは $installed）。次の1行で更新できます"
+    echo "  gkill $latest is available (installed: $installed). Update with:"
+    echo "  curl -fsSL $GKILL_SETUP_URL | bash"
+  fi
+}
+
+command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
+
+# 電源を入れた直後は共有ストレージのマウントが遅れることがある
+for _ in $(seq 1 60); do
+  [ -d "$GKILL_HOME_DIR" ] && [ -w "$GKILL_HOME_DIR" ] && break
+  sleep 1
+done
+if [ ! -w "$GKILL_HOME_DIR" ]; then
+  echo "データの置き場に書き込めません / cannot write to: $GKILL_HOME_DIR" >&2
+  exit 1
+fi
+
+# もう動いていれば（APK 版のサーバでも同じデータなので）開くだけ
+last_url="$(cat "$URL_FILE" 2>/dev/null || true)"
+for url in $last_url "$GKILL_DEFAULT_URL"; do
+  if responds "$url"; then
+    echo "gkill はもう動いています / gkill is already running"
+    open_url "$url"
+    notify_update
+    exit 0
+  fi
+done
+
+# 新しい版はデータの形を合わせてから（移行してから）でないと起動しない。
+# 移行の前に設定のデータを <データの置き場>/backups へ写す。やることが無ければ何もしない
+if ! "$GKILL_BIN" --gkill_home_dir "$GKILL_HOME_DIR" migrate </dev/null; then
+  echo "データの移行に失敗しました（上の表示を見てください） / data migration failed (see above)" >&2
+  exit 1
+fi
+
+mkdir -p "$LOG_DIR" "$GKILL_STATE_DIR"
+touch "$CONSOLE_LOG"
+offset="$(wc -c < "$CONSOLE_LOG")"
+# --gkill_home_dir は展開済みの絶対パスで渡す（端末のタイムゾーンをサーバが libc にも教えるときの条件。ADR-0220）
+nohup "$GKILL_BIN" --gkill_home_dir "$GKILL_HOME_DIR" </dev/null >> "$CONSOLE_LOG" 2>&1 &
+pid=$!
+echo "$pid" > "$PID_FILE"
+echo "gkill を起動しています（初回は少し時間がかかります） / starting gkill (the first start takes a while)..."
+
+url=""
+for _ in $(seq 1 120); do
+  if ! kill -0 "$pid" 2>/dev/null; then
+    echo "gkill が起動直後に終了しました。ログの末尾: / gkill exited right after starting. Log tail:" >&2
+    tail -n 30 "$CONSOLE_LOG" >&2
+    rm -f "$PID_FILE"
+    exit 1
+  fi
+  line="$(tail -c +"$((offset + 1))" "$CONSOLE_LOG" | grep -m1 -F "$URL_PREFIX" || true)"
+  if [ -n "$line" ]; then
+    url="${line#*"$URL_PREFIX"}"
+    url="$(printf '%s' "$url" | tr -d '\r' | awk '{ print $1 }')"
+    break
+  fi
+  sleep 1
+done
+if [ -z "$url" ]; then
+  echo "時間内に起動しませんでした。ログ: / gkill did not come up in time. Log: $CONSOLE_LOG" >&2
+  exit 1
+fi
+echo "$url" > "$URL_FILE"
+open_url "$url"
+notify_update
+EOF
+  } > "$BIN_DIR/gkill-start.tmp"
+
+  local name
+  for name in gkill-start gkill-stop; do
+    chmod 755 "$BIN_DIR/$name.tmp"
+    mv -f "$BIN_DIR/$name.tmp" "$BIN_DIR/$name"
+  done
+}
+
+stop_running() {
+  if [ -f "$BIN_DIR/gkill-stop" ]; then
+    bash "$BIN_DIR/gkill-stop" </dev/null || true
+  fi
+}
+
+install_binary() {
+  mkdir -p "$INSTALL_DIR"
+  cp -f "$WORK_DIR/extract/gkill_server" "$INSTALL_DIR/gkill_server.new"
+  chmod 755 "$INSTALL_DIR/gkill_server.new"
+  mv -f "$INSTALL_DIR/gkill_server.new" "$INSTALL_DIR/gkill_server"
+  ln -sf "$INSTALL_DIR/gkill_server" "$BIN_DIR/gkill_server"
+  if [ -n "$INSTALLED_VERSION" ] && [ "$INSTALLED_VERSION" != "$VERSION" ]; then
+    say "gkill を更新しました: ${INSTALLED_VERSION} → ${VERSION}（データの移行は次の起動で自動で行います）" \
+        "Updated gkill: ${INSTALLED_VERSION} -> ${VERSION} (data is migrated automatically on the next start)"
+  else
+    say "gkill ${VERSION} を入れました: $INSTALL_DIR/gkill_server" "Installed gkill ${VERSION}: $INSTALL_DIR/gkill_server"
+  fi
+}
+
+write_boot_script() {
+  if [ "$BOOT" = 0 ]; then
+    rm -f "$BOOT_SCRIPT"
+    return 0
+  fi
+  mkdir -p "$(dirname "$BOOT_SCRIPT")"
+  {
+    printf '#!%s\n' "$PREFIX/bin/sh"
+    printf '# gkill_termux_setup.sh が書き出した Termux:Boot の起動スクリプト（セットアップの1行に --no-boot を付けて流すと外れる）\n'
+    printf 'termux-wake-lock\n'
+    printf 'exec %q --no-open\n' "$BIN_DIR/gkill-start"
+  } > "$BOOT_SCRIPT.tmp"
+  chmod 755 "$BOOT_SCRIPT.tmp"
+  mv -f "$BOOT_SCRIPT.tmp" "$BOOT_SCRIPT"
+}
+
+print_summary() {
+  say "" ""
+  say "──────── gkill のセットアップが終わりました / gkill is set up ────────" ""
+  if [ -z "$INSTALLED_VERSION" ]; then
+    say "・ブラウザで開くとアカウント登録の画面が出ます。普段使うアカウントと管理用のパスワードを決めてください" \
+        "Your browser shows the account registration screen first. Set up your account and the admin password."
+    say "・Chrome のメニュー「ホーム画面に追加」で、アプリのように使えます" \
+        "Use Chrome's \"Add to Home screen\" to use it like an app."
+  fi
+  say "・起動: gkill-start / 停止: gkill-stop / 更新: セットアップと同じ次の1行をもう一度流す" \
+      "Start: gkill-start / Stop: gkill-stop / Update: run the same setup line again:"
+  say "  curl -fsSL $GKILL_SETUP_URL | bash" ""
+  say "・データの置き場: $GKILL_HOME_DIR" "Data folder: $GKILL_HOME_DIR"
+  case "$GKILL_HOME_DIR" in
+    "$SHARED_DIR/gkill")
+      say "  APK 版の gkill と同じデータを使います。APK 版と同時に起動しないでください" \
+          "  This is the same data as the gkill APK. Do not run both at the same time." ;;
+  esac
+  if [ "$BOOT" = 1 ]; then
+    say "・スマホの起動時に自動で起動するには、F-Droid から Termux:Boot を入れて一度開いてください" \
+        "To start gkill when the phone boots, install Termux:Boot from F-Droid and open it once."
+  fi
+}
+
+start_gkill() {
+  [ "$OPT_START" = 1 ] || return 0
+  say "" ""
+  if [ "$OPT_OPEN" = 1 ]; then
+    bash "$BIN_DIR/gkill-start"
+  else
+    bash "$BIN_DIR/gkill-start" --no-open
+  fi
+}
+
+main() {
+  parse_args "$@"
+  setup_environment
+  load_settings
+  install_packages
+  detect_arch
+  resolve_version
+  prepare_home
+  if already_installed; then
+    say "gkill ${VERSION} は最新です（入れ直すときは --force）" "gkill ${VERSION} is up to date (use --force to reinstall)"
+    write_launchers
+    write_boot_script
+    save_settings
+    start_gkill
+    return 0
+  fi
+  refuse_downgrade
+  download_and_verify
+  check_new_binary
+  write_launchers
+  stop_running
+  install_binary
+  write_boot_script
+  save_settings
+  print_summary
+  start_gkill
+}
+
+main "$@"

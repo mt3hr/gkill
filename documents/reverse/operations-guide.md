@@ -315,6 +315,7 @@ gkill_server --gkill_home_dir <ホーム> migrate             # サーバを止�
 - Android の APK は起動のたびに自分で `migrate` を流す（失敗したらサーバを起動せず、その旨を表示する）。配布サンプルの `LAUNCH_GKILL_SAMPLE_DATA.bat` も起動前に流す
 - デスクトップアプリ版（`gkill.exe`）も、起動のたびにサーバを組み立てる前に自分で `migrate` を流す（中身は `migrate` サブコマンドと同じで、先にバックアップを取り、同じホームのサーバが動いていれば何もせずに止まる）。失敗したときや起動を拒否したときは、理由をメッセージボックスで見せる（コンソールを持たないので、標準エラーに出しても見えない）。Windows インストーラーの更新は `setup` が流す
 - 手でサーバを起動している環境（サービス・Termux・Raspberry Pi など）は、起動の手順に `migrate` を足すこと。足していないと更新後に起動しなくなる
+  （Termux のセットアップスクリプト `src/installer/termux/gkill_termux_setup.sh` が置く `gkill-start` は、起動のたびに `migrate` を流す）
 
 #### スキーマ 1.1.0 への移行（account.db が 1.0.0 のとき）
 
@@ -601,7 +602,8 @@ SQL 側と Go 側が別の壁時計で判定し、時間帯フィルタ（9時�
   （両方の壁時計の値と `hint` を載せる）。一致していれば `gkill_debug.log` に `agrees` の行が出る
 - **Android の APK:** 同梱サーバが端末のゾーンを libc にも教える（`TZ=:<絶対パス>` の TZif）ので通常は起きない。`--gkill_home_dir` を未展開の
   `$HOME/...` のまま渡すと相対名になり、musl が zoneinfo ディレクトリで探して無ければ黙って UTC にする（Termux で発生）
-- **Termux などで手起動するとき:** 起動前に `TZ=:/絶対パス/の/TZif` か POSIX 文字列（例: `TZ=JST-9`）を環境変数で渡す。`$HOME/gkill` を指定するなら展開してから渡す
+- **Termux などで手起動するとき:** 起動前に `TZ=:/絶対パス/の/TZif` か POSIX 文字列（例: `TZ=JST-9`）を環境変数で渡す。`$HOME/gkill` を指定するなら展開してから渡す。
+  Termux のセットアップスクリプトの `gkill-start` は展開済みの絶対パスを `--gkill_home_dir` に渡すので、サーバが自分で TZif を置いて直す
 
 ## 8. Web Push通知設定
 
