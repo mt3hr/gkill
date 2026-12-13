@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
@@ -272,9 +273,13 @@ func TestGkillSampleData(t *testing.T) {
 			SortTarget string `json:"sort_target"`
 			SortOrder  string `json:"sort_order"`
 		}
+		type dnoteItem struct {
+			Title string `json:"title"`
+		}
 		type dnoteDefinition struct {
-			Name  string      `json:"name"`
-			Lists []dnoteList `json:"dnote_list_item_table_view_data"`
+			Name  string        `json:"name"`
+			Items [][]dnoteItem `json:"dnote_item_table_view_data"`
+			Lists []dnoteList   `json:"dnote_list_item_table_view_data"`
 		}
 		var definitions []dnoteDefinition
 		if err := json.Unmarshal(*config.DnoteJSONData, &definitions); err != nil {
@@ -283,7 +288,23 @@ func TestGkillSampleData(t *testing.T) {
 		if len(definitions) == 0 {
 			t.Fatal("サンプルの集計ビューにタブが1つも無い")
 		}
+		// リストは折り返さず横一列に並ぶ（dnote-list-table-view.vue。1本 208px）。4本で約830px になり、
+		// 1500px の画面で記録の列と並べると集計ビューが右へはみ出すので、1つのタブに3本までにする
+		const maxListsPerTab = 3
+		// 集計項目も「タイトル: 値」を折り返さずに1行で出す（dnote-item-view.vue）ので、タイトルが長いと
+		// 項目の列が広がって同じく右へはみ出す。値（「12時間30分」など）のぶんを残して、タイトルは4文字までにする
+		const maxItemTitleRunes = 4
 		for _, definition := range definitions {
+			if len(definition.Lists) > maxListsPerTab {
+				t.Errorf("集計ビュー %q のリストが %d 本ある, want %d 本まで（横に伸びて画面からはみ出す）", definition.Name, len(definition.Lists), maxListsPerTab)
+			}
+			for _, column := range definition.Items {
+				for _, item := range column {
+					if utf8.RuneCountInString(item.Title) > maxItemTitleRunes {
+						t.Errorf("集計ビュー %q の集計項目 %q のタイトルが長い, want %d 文字まで（横に伸びて画面からはみ出す）", definition.Name, item.Title, maxItemTitleRunes)
+					}
+				}
+			}
 			for _, list := range definition.Lists {
 				if list.SortTarget != "value" && list.SortTarget != "key" {
 					t.Errorf("集計ビュー %q のリスト %q の sort_target = %q, want value か key", definition.Name, list.Title, list.SortTarget)
