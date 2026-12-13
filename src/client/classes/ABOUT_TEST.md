@@ -95,7 +95,7 @@ Vitest
 | `src/client/__tests__/unit/classes/nlog-amount.test.ts` | 支出の金額欄の読み取り（`parse_nlog_amount`）。追加画面と編集画面の両方がこれで「送るか・止めるか」を決める。文字列の整数・負の整数（返金）は数値にして通し、小数・安全に表せない大きさは `nlog_amount_is_not_integer`、空・空白・読めない値は `nlog_amount_is_blank` で止める（`Number('')` は 0 なので、空の判定が無いと金額 0 の支出が黙って保存される） |
 | `src/client/__tests__/unit/classes/web-push-key.test.ts` | VAPID公開鍵（URL-safe base64）→ バイト列。6ページ分の重複を集約した先。パディング補完と `-_`→`+/` 置換 |
 | `src/client/__tests__/unit/classes/kyou-change-bus.test.ts` | 画面間の変更伝播バス。自分が出した通知は受けないこと、seq 付きの追記ログで同一 tick の複数件を落とさないこと |
-| `src/client/__tests__/unit/classes/kyou-tags.test.ts` | Kyou へのタグ付け（重複の落とし方、削除マークの扱い） |
+| `src/client/__tests__/unit/classes/kyou-tags.test.ts` | Kyou へのタグ付け（区切りは「、」「,」「，」のどれでもよいこと、つなぐ区切りは日本語・中国語が「、」でほかは「, 」、重複の落とし方、削除マークの扱い） |
 | `src/client/__tests__/unit/classes/kftl-tabs.test.ts` | メモ帳のタブの純関数（追加・削除・並び・保存マーカーの行数え） |
 | `src/client/__tests__/unit/classes/mi-board-names.test.ts` | 板名の並び順を設定の板ツリー順に揃えること・ツリーのルート行のクリックで板を開かないこと |
 | `src/client/__tests__/unit/classes/share-target-dedup.test.ts` | Android共有の重複台帳。再配送と意図的な再共有は内容から区別できないので、内容の完全一致と24時間で照会する |

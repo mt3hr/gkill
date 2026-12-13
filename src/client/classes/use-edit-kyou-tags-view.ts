@@ -3,7 +3,7 @@ import type { EditKyouTagsViewProps } from '@/pages/views/edit-kyou-tags-view-pr
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import type { Tag } from '@/classes/datas/tag'
 import { GetTagsByTargetIDRequest } from '@/classes/api/req_res/get-tags-by-target-id-request'
-import { parse_tag_names, tag_name_separator } from '@/classes/kyou-tags'
+import { parse_tag_names, tag_name_join_separator } from '@/classes/kyou-tags'
 
 /** タグ絞り込みの「タグ無し」を表す番兵。実在のタグではないので履歴チップに出さない */
 const no_tags_sentinel = 'no tags'
@@ -103,7 +103,7 @@ export function useEditKyouTagsView(options: {
         if (appended.length === 0) {
             return
         }
-        tag_names_text.value = current.concat(appended).join(tag_name_separator)
+        tag_names_text.value = current.concat(appended).join(tag_name_join_separator())
     }
 
     // ── Exposed to parent ──

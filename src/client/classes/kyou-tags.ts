@@ -14,6 +14,7 @@ import { Tag } from '@/classes/datas/tag'
 import { AddTagRequest } from '@/classes/api/req_res/add-tag-request'
 import { UpdateTagRequest } from '@/classes/api/req_res/update-tag-request'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
+import { i18n } from '@/i18n'
 
 /**
  * Kyouに紐づくタグの追加・論理削除。
@@ -31,8 +32,24 @@ import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
  * タグだけを足す単発の操作（コンテキストメニュー等）は `tx_id` 無しで従来どおり直接書く。
  */
 
-/** タグ名の区切り文字。KFTLのタグ接頭辞「。」(句点)とは別物 */
-export const tag_name_separator = "、"
+/**
+ * タグ名の区切りとして受け付ける文字。読点「、」・半角「,」・全角「，」。
+ * サーバのメモ帳のタグ行（`kftl_tag_statement_line.go`）も「、」と「,」で区切るので、
+ * 英語などの利用者が「,」で書いても同じに分かれる。KFTLのタグ接頭辞「。」(句点)とは別物。
+ * 中国語の「、」は日本語と同じ文字（U+3001）。
+ */
+export const tag_name_separators: ReadonlyArray<string> = ["、", ",", "，"]
+
+const tag_name_separator_pattern = new RegExp(`[${tag_name_separators.join("")}]`)
+
+/**
+ * タグ名をつないで1行に書くときの区切り（入力欄・タグ履歴）。
+ * 日本語と中国語は「、」、ほかの言語は「, 」。どちらで書いても `parse_tag_names` が読める。
+ */
+export function tag_name_join_separator(): string {
+    const locale = String(i18n.global.locale)
+    return locale === "ja" || locale === "zh" ? "、" : ", "
+}
 
 export interface AddTagsResult {
     added_tags: Array<Tag>
@@ -54,7 +71,7 @@ export interface ApplyTagChangesResult {
 }
 
 /**
- * 「、」区切りの1行テキストをタグ名の配列にする。
+ * 「、」「,」「，」区切りの1行テキストをタグ名の配列にする。
  *
  * trim・空除去・重複除去（大小無視）まで行う。
  * サーバの重複チェックはタグIDだけを見る（`usecase/tag.go`）ので、
@@ -63,7 +80,7 @@ export interface ApplyTagChangesResult {
 export function parse_tag_names(text: string): Array<string> {
     const parsed = new Array<string>()
     const seen = new Set<string>()
-    for (const raw of text.split(tag_name_separator)) {
+    for (const raw of text.split(tag_name_separator_pattern)) {
         const tag_name = raw.trim()
         if (tag_name === "") {
             continue
@@ -155,7 +172,7 @@ export function record_added_tag_history(gkill_api: GkillAPI, tag_names: Array<s
     if (tag_names.length === 0) {
         return
     }
-    const history_value = tag_names.join(tag_name_separator)
+    const history_value = tag_names.join(tag_name_join_separator())
     gkill_api.set_saved_last_added_tag(history_value)
     gkill_api.push_tag_to_history(history_value)
 }

@@ -25,8 +25,10 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
 
 import { createMockGkillAPI } from '../../helpers/mock-api'
 import { Tag } from '@/classes/datas/tag'
+import { i18n } from '@/i18n'
 import {
   parse_tag_names,
+  tag_name_join_separator,
   add_tags_to_target,
   remove_attached_tags,
   apply_kyou_tag_changes,
@@ -64,6 +66,52 @@ describe('parse_tag_names', () => {
   test('重複は大小を無視して落とし、最初の表記を残す', () => {
     expect(parse_tag_names('仕事、仕事')).toEqual(['仕事'])
     expect(parse_tag_names('Work、work、WORK')).toEqual(['Work'])
+  })
+
+  // 以前は「、」だけで区切っていたので、英語などで「Work, Reading」と書くと
+  // 「Work, Reading」という1つのタグができていた
+  test('半角の「,」でも分割する', () => {
+    expect(parse_tag_names('Work,Reading')).toEqual(['Work', 'Reading'])
+    expect(parse_tag_names('Work, Reading, Music')).toEqual(['Work', 'Reading', 'Music'])
+  })
+
+  test('全角の「，」でも分割する', () => {
+    expect(parse_tag_names('工作，阅读')).toEqual(['工作', '阅读'])
+  })
+
+  test('区切りを混ぜて書いてもよい', () => {
+    expect(parse_tag_names('仕事、Work, 工作，読み物')).toEqual(['仕事', 'Work', '工作', '読み物'])
+  })
+
+  test('どの区切りでも空の要素と前後の空白は落とす', () => {
+    expect(parse_tag_names(' Work ,, Reading , ')).toEqual(['Work', 'Reading'])
+    expect(parse_tag_names('，，, 、')).toEqual([])
+    expect(parse_tag_names('　仕事　，　読み物　')).toEqual(['仕事', '読み物'])
+  })
+
+  test('区切りの違う重複も落とす', () => {
+    expect(parse_tag_names('Work, work、WORK，Reading')).toEqual(['Work', 'Reading'])
+  })
+
+  test('つないだ1行を読み直すと元のタグ名に戻る', () => {
+    for (const locale of ['ja', 'zh', 'en', 'ko', 'es', 'fr', 'de']) {
+      i18n.global.locale = locale
+      expect(parse_tag_names(['仕事', 'Work', '読み物'].join(tag_name_join_separator()))).toEqual(['仕事', 'Work', '読み物'])
+    }
+    i18n.global.locale = 'ja'
+  })
+})
+
+describe('tag_name_join_separator', () => {
+  test('日本語と中国語は「、」、ほかの言語は「, 」でつなぐ', () => {
+    const cases: Array<[string, string]> = [
+      ['ja', '、'], ['zh', '、'], ['en', ', '], ['ko', ', '], ['es', ', '], ['fr', ', '], ['de', ', '],
+    ]
+    for (const [locale, separator] of cases) {
+      i18n.global.locale = locale
+      expect(tag_name_join_separator()).toBe(separator)
+    }
+    i18n.global.locale = 'ja'
   })
 })
 
