@@ -18,8 +18,8 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | MCP サーバ | 1202 | 45 | Go `testing` |
 | ツール | 268 | 9 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
-| Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **6,281** | **628** | |
+| Wear OS | 248 | 20 | JUnit 4 + MockK |
+| **合計** | **6,283** | **628** | |
 
 数え直すコマンド:
 

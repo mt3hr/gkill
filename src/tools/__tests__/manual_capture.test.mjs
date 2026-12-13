@@ -235,10 +235,14 @@ describe('腕時計の撮影（wear_lib）', () => {
     expect(() => moodTapTarget(nodes.slice(0, 9), 7, 384)).toThrow('10個でない')
   })
 
-  test('スマートフォンの設定画面は入力欄の上から一番下のボタンの下までを切り抜き、見出しを入れない', () => {
-    const xml = [node('android.widget.TextView', 'false', [40, 60, 400, 110]), node('android.widget.EditText', 'false', [52, 180, 1028, 262]),
-      node('android.widget.EditText', 'false', [52, 300, 1028, 386]), node('android.widget.Button', 'true', [52, 710, 1028, 804])].join('')
-    expect(companionClip(parseUiNodes(xml), 1080)).toEqual({ x: 0, y: 156, width: 1080, height: 672 })
+  test('スマートフォンの設定画面は見出しの上から一番下のボタンの下までを切り抜く', () => {
+    const fields = [node('android.widget.EditText', 'false', [52, 180, 1028, 262]),
+      node('android.widget.EditText', 'false', [52, 300, 1028, 386]), node('android.widget.Button', 'true', [52, 710, 1028, 804]),
+      node('android.widget.TextView', 'false', [52, 820, 1028, 860])]
+    const xml = [node('android.widget.TextView', 'false', [40, 100, 400, 150]), ...fields].join('')
+    expect(companionClip(parseUiNodes(xml), 1080)).toEqual({ x: 0, y: 76, width: 1080, height: 752 })
+    // 見出しが無ければ入力欄の上から（入力欄より下の文字の部品は見出しにしない）
+    expect(companionClip(parseUiNodes(fields.join('')), 1080)).toEqual({ x: 0, y: 156, width: 1080, height: 672 })
     expect(() => companionClip(parseUiNodes(node('android.widget.TextView', 'false', [0, 0, 10, 10])), 1080)).toThrow('見つからない')
   })
 })

@@ -84,4 +84,48 @@ class MainActivityTest {
         assertEquals(64, hash.length)
         assertTrue(hash.matches(Regex("^[0-9a-f]{64}$")))
     }
+
+    // -----------------------------------------------------------------------
+    // システムバーとキーボードを避ける（Android 15 以上の edge-to-edge）
+    // -----------------------------------------------------------------------
+    // targetSdk 35 以上を Android 15 以上で動かすと edge-to-edge が強制され、以前は題名
+    // 「gkill wear 設定」がステータスバーに重なっていた。insets は JVM の単体テストでは
+    // 流せないので、配線をソースの文字列で確かめる（gkill の Android アプリの
+    // MainActivityUnitTest と同じやり方）。見た目はエミュレータで撮る manual_capture_wear で確かめる。
+
+    private val activitySource: String by lazy {
+        val rel = "src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/wear/companion/MainActivity.kt"
+        listOf(java.io.File(rel), java.io.File("phone_companion/$rel")).firstOrNull { it.isFile }?.readText()
+            ?: throw AssertionError("MainActivity.kt not found from user.dir=${System.getProperty("user.dir")}")
+    }
+
+    @Test
+    fun edgeToEdge_isEnabledBeforeSuperOnCreate_withDarkBarIcons() {
+        val onCreate = activitySource.substringAfter("override fun onCreate(").substringBefore("setContentView(")
+        val enable = onCreate.indexOf("enableEdgeToEdge(")
+        val superCall = onCreate.indexOf("super.onCreate(")
+        assertTrue("enableEdgeToEdge must be called in onCreate", enable >= 0)
+        assertTrue("enableEdgeToEdge must come before super.onCreate", enable < superCall)
+        // テーマが Light 固定なので、夜間モードでもアイコンを暗くする（auto だと白地に白で見えない）
+        val call = onCreate.substring(enable, superCall)
+        assertEquals("both bars must use SystemBarStyle.light", 2, Regex("""SystemBarStyle\.light\(""").findAll(call).count())
+    }
+
+    @Test
+    fun insets_avoidStatusBarNavigationBarCutoutAndKeyboard() {
+        val body = activitySource.substringAfter("private fun applySystemBarInsets(").substringBefore("\n    /**")
+        for (type in listOf("systemBars()", "displayCutout()", "ime()")) {
+            assertTrue("insets must include WindowInsetsCompat.Type.$type", body.contains("WindowInsetsCompat.Type.$type"))
+        }
+        // パディングだと ScrollView の大きさが変わらず、キーボードが出てもフォーカスのある欄へスクロールしない
+        for (side in listOf("leftMargin", "topMargin", "rightMargin", "bottomMargin")) {
+            assertTrue("insets must be applied as $side", body.contains("$side = bars."))
+        }
+        assertFalse("insets must not be applied as padding", body.contains("setPadding("))
+        assertTrue(
+            "the settings screen must install the insets listener on its root",
+            activitySource.contains("setContentView(scrollView)\n        applySystemBarInsets(scrollView)") ||
+                activitySource.contains("setContentView(scrollView)\r\n        applySystemBarInsets(scrollView)")
+        )
+    }
 }

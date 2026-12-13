@@ -1,12 +1,20 @@
 package com.gkill_android.mobile_app.src.gkill.mt3hr.gkill.wear.companion
 
+import android.graphics.Color
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,6 +31,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var store: GkillCredentialStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 15 以上（targetSdk 35 以上）は edge-to-edge が強制され、画面がステータスバーの裏まで広がる。
+        // どの版でも同じ見え方にするため自分から edge-to-edge にし、システムバーぶんの余白は下の insets リスナで取る。
+        // テーマが Light 固定なので、端末が夜間モードでもバーのアイコンは暗い色にする（auto だと白地に白で消える）。
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
         store = GkillCredentialStore(this)
 
@@ -87,6 +102,7 @@ class MainActivity : AppCompatActivity() {
             addView(layout)
         }
         setContentView(scrollView)
+        applySystemBarInsets(scrollView)
 
         btnSave.setOnClickListener {
             val serverUrl = etServerUrl.text.toString().trimEnd('/')
@@ -118,6 +134,30 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    }
+
+    /**
+     * 題名がステータスバーと、入力欄とボタンがナビゲーションバー・キーボードと重ならないように、
+     * その分だけ [scrollView] を内側へ寄せる。
+     *
+     * パディングでなくマージンで取る: ScrollView は大きさが変わったときだけフォーカスのある入力欄を見える所へ
+     * スクロールするので、キーボードが出たときに入力欄が隠れたままにならない（パディングでは大きさが変わらない）。
+     */
+    private fun applySystemBarInsets(scrollView: View) {
+        // 避ける縁: ステータスバー・ナビゲーションバー・切り欠き・キーボード（重なる辺はいちばん大きいもの）
+        val edges = WindowInsetsCompat.Type.systemBars() or
+            WindowInsetsCompat.Type.displayCutout() or
+            WindowInsetsCompat.Type.ime()
+        ViewCompat.setOnApplyWindowInsetsListener(scrollView) { view, insets ->
+            val bars = insets.getInsets(edges)
+            view.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                leftMargin = bars.left
+                topMargin = bars.top
+                rightMargin = bars.right
+                bottomMargin = bars.bottom
+            }
+            WindowInsetsCompat.CONSUMED
+        }
     }
 
     /**

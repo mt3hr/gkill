@@ -66,12 +66,15 @@ export function moodTapTarget(nodes, value, screenWidth) {
   return { x: left + (value - 1) * half + Math.round(half / 2), y: center(halves[0]).y }
 }
 
-// スマートフォンの「gkill wear 設定」の画面で切り抜く範囲（入力欄から「保存 & 接続テスト」まで）。
-// 画面の上端の見出しは入れない（Android 15 以降はステータスバーと重なって描かれるため）
+// スマートフォンの「gkill wear 設定」の画面で切り抜く範囲（見出し「gkill wear 設定」から「保存 & 接続テスト」まで）。
+// 見出しは入力欄より上にある文字の部品。無ければ入力欄から切る。
+// 以前は Android 15 以降で見出しがステータスバーと重なって描かれたので入れなかった（いまは MainActivity がバーを避ける）
 export function companionClip(nodes, width, padding = 24) {
   const fields = nodes.filter((n) => n.cls === 'android.widget.EditText')
   const button = nodes.filter((n) => n.cls === 'android.widget.Button').sort((a, b) => b.y2 - a.y2)[0]
   if (fields.length === 0 || !button) throw new Error('スマートフォンの設定画面の入力欄かボタンが見つからない')
-  const top = Math.max(0, Math.min(...fields.map((n) => n.y1)) - padding)
+  const firstField = Math.min(...fields.map((n) => n.y1))
+  const title = nodes.filter((n) => n.cls === 'android.widget.TextView' && n.y2 <= firstField).sort((a, b) => a.y1 - b.y1)[0]
+  const top = Math.max(0, (title ? title.y1 : firstField) - padding)
   return { x: 0, y: top, width, height: button.y2 + padding - top }
 }
