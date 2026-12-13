@@ -23,6 +23,7 @@
 # 全体を main() に包んで最後の行で呼ぶ: `curl | bash` では bash が標準入力からスクリプトを読むので、
 # 途中のコマンドが標準入力を読むとスクリプトの続きを食べてしまう。包めば main を呼ぶ時点で読み終わっている。
 #
+# GKILL_TERMUX_ARCH（android_arm64 / android_arm）は CPU の判定を上書きする（x86_64 のエミュレータで確かめるとき）。
 # GKILL_TERMUX_TEST_ROOT はテスト専用（Termux 以外で流すとき、$PREFIX・$HOME・共有ストレージをその下へ差し替え、
 # Android 用の gkill_server を実行する手順を飛ばす）。
 
@@ -136,6 +137,12 @@ install_packages() {
 }
 
 detect_arch() {
+  # GKILL_TERMUX_ARCH は CPU の判定を上書きする（ARM の翻訳を持つ x86_64 のエミュレータで確かめるとき）
+  case "${GKILL_TERMUX_ARCH:-}" in
+    '') ;;
+    android_arm64|android_arm) ARCH="$GKILL_TERMUX_ARCH"; return 0 ;;
+    *) die "GKILL_TERMUX_ARCH は android_arm64 か android_arm です: $GKILL_TERMUX_ARCH" "GKILL_TERMUX_ARCH must be android_arm64 or android_arm: $GKILL_TERMUX_ARCH" ;;
+  esac
   local machine
   machine="$(uname -m)"
   case "$machine" in
@@ -188,7 +195,14 @@ download_and_verify() {
   SUMS_NAME="SHA256SUMS_${VERSION}.txt"
   local base="https://github.com/$GKILL_REPO/releases/download/v${VERSION}"
   say "gkill ${VERSION}（${ARCH}）を取得しています…" "Downloading gkill ${VERSION} (${ARCH})..."
-  curl -fSL --progress-bar -o "$WORK_DIR/$ZIP_NAME" "$base/$ZIP_NAME" \
+  # curl | bash では curl が端末の幅を取れず、進捗の棒が折り返して何十行も流れる。幅を端末から聞いて渡す
+  local cols progress=(-s)
+  cols="$(stty size </dev/tty 2>/dev/null | awk '{ print $2 }' || true)"
+  case "$cols" in
+    ''|*[!0-9]*|0) ;;
+    *) progress=(--progress-bar) ;;
+  esac
+  COLUMNS="${cols:-80}" curl -fSL "${progress[@]}" -o "$WORK_DIR/$ZIP_NAME" "$base/$ZIP_NAME" \
     || die "$ZIP_NAME を取得できませんでした（入っている gkill はそのままです）" "Could not download $ZIP_NAME (the installed gkill is unchanged)"
   curl -fsSL -o "$WORK_DIR/$SUMS_NAME" "$base/$SUMS_NAME" \
     || die "$SUMS_NAME を取得できませんでした（入っている gkill はそのままです）" "Could not download $SUMS_NAME (the installed gkill is unchanged)"
@@ -345,6 +359,30 @@ for url in $last_url "$GKILL_DEFAULT_URL"; do
     exit 0
   fi
 done
+
+# このスクリプトが起動したサーバがまだ応答していない（電源を入れた直後に Termux:Boot が起動した直後など）なら、
+# 二重に移行・起動せず、応答を待って開く
+running_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+if [ -n "$running_pid" ] && kill -0 "$running_pid" 2>/dev/null \
+  && tr '\0' ' ' < "/proc/$running_pid/cmdline" 2>/dev/null | grep -qF "$GKILL_BIN"; then
+  echo "gkill は起動中です。応答を待ちます / gkill is starting; waiting for it..."
+  for _ in $(seq 1 120); do
+    for url in $(cat "$URL_FILE" 2>/dev/null || true) "$GKILL_DEFAULT_URL"; do
+      if responds "$url"; then
+        open_url "$url"
+        notify_update
+        exit 0
+      fi
+    done
+    kill -0 "$running_pid" 2>/dev/null || break
+    sleep 1
+  done
+  if kill -0 "$running_pid" 2>/dev/null; then
+    echo "gkill が応答しません。gkill-stop のあと gkill-start してください。ログ: / gkill does not respond; run gkill-stop then gkill-start. Log: $CONSOLE_LOG" >&2
+    exit 1
+  fi
+  rm -f "$PID_FILE"
+fi
 
 # 新しい版はデータの形を合わせてから（移行してから）でないと起動しない。
 # 移行の前に設定のデータを <データの置き場>/backups へ写す。やることが無ければ何もしない
