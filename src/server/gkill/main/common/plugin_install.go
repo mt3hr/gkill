@@ -17,6 +17,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
+	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 	"github.com/spf13/cobra"
 )
 
@@ -69,7 +70,7 @@ var pluginInstallCmd = &cobra.Command{
 
 var pluginUninstallCmd = &cobra.Command{
 	Use:           "uninstall <user_id> <plugin_name...>",
-	Short:         "利用者のフォルダからプラグインを外す（設定ごと消す。無ければ何もしない）",
+	Short:         "利用者のフォルダからプラグインを外す（設定ごと消す。保管したログ source_archive は残す。無ければ何もしない）",
 	Args:          cobra.MinimumNArgs(2),
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -255,21 +256,40 @@ func installBundledPlugin(userDir string, plugin bundledPlugin) error {
 	return nil
 }
 
-// uninstallPlugin は利用者のフォルダからプラグインを丸ごと消す。無ければ何もしない（removed=false）。
+// uninstallPlugin は利用者のフォルダからプラグインを消す。消すものが無ければ何もしない（removed=false）。
+//
+// 取り込み元のログの保管先（source_archive。ADR-0324）だけは残す。元のアプリ（Claude Code・VRChat など）が
+// 期間で消したログの、唯一の写しになっていることがあるため。入れ直せば、プラグインは続きからそのまま読む。
+// 残ったフォルダには manifest.json が無いので、gkill はプラグインとして扱わない。保管先が無ければフォルダごと消す。
 func uninstallPlugin(userDir string, name string) (removed bool, err error) {
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
 		return false, fmt.Errorf("プラグインの名前 %q は使えない形です", name)
 	}
 	dir := filepath.Join(userDir, name)
-	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	} else if err != nil {
-		return false, fmt.Errorf("error at stat plugin dir %s: %w", dir, err)
+		return false, fmt.Errorf("error at read plugin dir %s: %w", dir, err)
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		return false, fmt.Errorf("プラグイン %s を外せませんでした（サーバが動いているなら `autostart stop` してから）: %w", name, err)
+	keptArchive := false
+	for _, entry := range entries {
+		if entry.IsDir() && strings.EqualFold(entry.Name(), sdk.SourceArchiveDirName) {
+			keptArchive = true
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
+			return removed, fmt.Errorf("プラグイン %s を外せませんでした（サーバが動いているなら `autostart stop` してから）: %w", name, err)
+		}
+		removed = true
 	}
-	return true, nil
+	if !keptArchive {
+		if err := os.Remove(dir); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return removed, fmt.Errorf("プラグイン %s を外せませんでした（サーバが動いているなら `autostart stop` してから）: %w", name, err)
+		}
+		removed = true
+	}
+	return removed, nil
 }
 
 // pluginInstalled は利用者のフォルダにそのプラグインの manifest.json があるかを返す。

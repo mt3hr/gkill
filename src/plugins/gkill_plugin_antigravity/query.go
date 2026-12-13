@@ -153,6 +153,10 @@ type cacheStats struct {
 	MissingIDFiles    []string
 	LastScan          time.Time
 	Err               error
+	// ログの保管（前回の構築の結果。ADR-0324）
+	ArchiveFiles       int
+	ArchiveSubstituted int
+	ArchiveError       string
 }
 
 // Stats はキャッシュの状態を返す。
@@ -184,6 +188,9 @@ func (c *cache) Stats(pluginDir string) cacheStats {
 	stats.ShadowedCount = atoiOrZero(c.getMeta("shadowed_count"))
 	stats.SourceProblems = c.loadStrings("source_problems")
 	stats.MissingIDFiles = c.loadStrings("missing_id_files")
+	stats.ArchiveFiles = atoiOrZero(c.getMeta(sdk.ArchiveMetaFiles))
+	stats.ArchiveSubstituted = atoiOrZero(c.getMeta(sdk.ArchiveMetaSubstituted))
+	stats.ArchiveError = c.getMeta(sdk.ArchiveMetaError)
 
 	if unix := atoiOrZero(c.getMeta("last_scan_unix")); unix > 0 {
 		stats.LastScan = time.Unix(int64(unix), 0)

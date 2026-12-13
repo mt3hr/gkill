@@ -256,6 +256,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 
 	source := expandPatterns(config.Patterns)
 	c.storeSourceProblems(source.Missing)
+	source = c.prepareSources(pluginDir, source, config.ArchiveSources)
 
 	files, scanErr := scanSources(source)
 	known, err := c.loadFileCache()
@@ -481,6 +482,28 @@ func insertRecord(tx *sql.Tx, r record) error {
 		return fmt.Errorf("error at insert record: %w", err)
 	}
 	return nil
+}
+
+// prepareSources は取り込み元のログを保管先へ写し、元が消えたファイルは写しを読ませる（ADR-0324）。
+// VRChat は古いログを数日で消す。写せなかったことは警告に出すが、同じ理由を周回ごとに出し直さない。
+func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enabled bool) sdk.ExpandedSource {
+	prepared, report := sdk.PrepareSources(pluginDir, source, enabled, archiveRuleOf)
+	previousError := c.getMeta(sdk.ArchiveMetaError)
+	for key, value := range report.MetaValues() {
+		c.setMeta(key, value)
+	}
+	if report.Err != nil && report.Err.Error() != previousError {
+		sdk.LogWarn("%s: archive sources: %v", appName, report.Err)
+	}
+	return prepared
+}
+
+// archiveRuleOf はファイルの写し方。出力ログ（output_log_*.txt）は追記だけ。同じフォルダの Player.log などは写さない。
+func archiveRuleOf(filePath string) sdk.ArchiveRule {
+	if isLogFileName(filePath) {
+		return sdk.ArchiveRule{Mode: sdk.ArchiveAppendOnly}
+	}
+	return sdk.ArchiveRule{}
 }
 
 func (c *cache) storeSourceProblems(missing []string) {

@@ -44,6 +44,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, s
 		Notices: []configview.Notice{
 			configview.MissingPatterns(lang, stats.SourceProblems),
 			configview.ErrorNotice(tr(lang, "NOTICE_BUILD_ERROR"), stats.BuildError),
+			configview.ArchiveErrorNotice(lang, stats.ArchiveError),
 		},
 		Patterns: patterns,
 		Expanded: &configview.Expanded{Dirs: src.Dirs, Files: src.Files},
@@ -53,6 +54,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, s
 				Label: tr(lang, "FORM_SOURCE_DIRS_LABEL"),
 				Value: strings.Join(patterns, "\n"),
 			},
+			configview.ArchiveSourcesField(lang, config.ArchiveSources),
 			configview.LanguageField(lang, config.ConfiguredLanguage),
 		}},
 		ConfigFile: &configview.ConfigFile{
@@ -74,6 +76,8 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, s
 	if stats.Err != nil {
 		page.Notices = append(page.Notices, configview.ErrorNotice(tr(lang, "NOTICE_CACHE_OPEN_ERROR"), stats.Err.Error()))
 	}
+
+	page.Stats = append(page.Stats, configview.ArchiveRows(lang, pluginDir, stats.ArchiveFiles, stats.ArchiveSubstituted)...)
 
 	if stats.RecordCount > 0 {
 		page.Status = &configview.Status{

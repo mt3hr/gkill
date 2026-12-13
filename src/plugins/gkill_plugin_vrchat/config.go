@@ -24,6 +24,9 @@ type pluginConfig struct {
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
 	ConfiguredLanguage string
+	// ArchiveSources は取り込み元のログをプラグインのフォルダへ写して残すか（sdk.PrepareSources。ADR-0324）。
+	// キーが無い config.json はオフ。
+	ArchiveSources bool
 }
 
 // defaultConfig は config.json が無いときに書き出す既定設定。
@@ -47,6 +50,7 @@ func defaultConfigIn(lang string) sdk.Config {
 		configKeySourceDirs: []string{
 			"~/AppData/LocalLow/VRChat/VRChat",
 		},
+		sdk.ConfigKeyArchiveSources: true,
 	}
 }
 
@@ -75,6 +79,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	config := pluginConfig{
 		Language:           sdk.LanguageOf(current),
 		ConfiguredLanguage: sdk.ConfiguredLanguage(current),
+		ArchiveSources:     sdk.ArchiveSourcesEnabled(current),
 	}
 	if current != nil {
 		config.Patterns = sdk.ParseSourcePatterns(current[configKeySourceDirs], "")

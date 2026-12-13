@@ -85,6 +85,32 @@ func LanguageField(lang string, configured string) Field {
 	}
 }
 
+// ArchiveSourcesField は「取り込み元のログを、このプラグインのフォルダにも保管する」のチェックボックス（ADR-0324）。
+// 保存すると config.json の "archive_sources" になる（PostConfig は sdk.ArchiveSourcesFromForm で読む）。
+func ArchiveSourcesField(lang string, checked bool) Field {
+	return Field{
+		Key:     sdk.ConfigKeyArchiveSources,
+		Label:   sdk.T(lang, "CONFIGVIEW_ARCHIVE_SOURCES_LABEL", "dir", sdk.SourceArchiveDirName),
+		Kind:    FieldCheckbox,
+		Checked: checked,
+	}
+}
+
+// ArchiveRows は保管の状況（保管先・写しの数・元が消えて写しから読んでいる数）の統計行。
+// 値はキャッシュに残した前回の構築の結果を渡す（設定画面ではファイルを走査しない）。
+func ArchiveRows(lang string, pluginDir string, archived int, substituted int) []Row {
+	return []Row{
+		{Label: sdk.T(lang, "CONFIGVIEW_ARCHIVE_DIR"), Value: sdk.SourceArchiveDir(pluginDir), Code: true},
+		{Label: sdk.T(lang, "CONFIGVIEW_ARCHIVE_FILES"), Value: Count(archived)},
+		{Label: sdk.T(lang, "CONFIGVIEW_ARCHIVE_SUBSTITUTED"), Value: Count(substituted)},
+	}
+}
+
+// ArchiveErrorNotice は前回の構築で写せなかったファイルの警告（無ければ出さない）。
+func ArchiveErrorNotice(lang string, text string) Notice {
+	return ErrorNotice(sdk.T(lang, "CONFIGVIEW_ARCHIVE_ERROR"), text)
+}
+
 // validFieldKey は Key の形。JS の識別子・HTML の id・JSON のキーのどれとしても安全な範囲。
 var validFieldKey = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 

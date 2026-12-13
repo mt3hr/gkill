@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -259,6 +261,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 
 	source := expandPatterns(config.Patterns)
 	c.storeStrings("source_problems", source.Missing)
+	source = c.prepareSources(pluginDir, source, config.ArchiveSources)
 
 	files, problems, scanErr := scanSources(source)
 	c.storeStrings("missing_id_files", problems.MissingID)
@@ -282,6 +285,10 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 		}
 	}
 	c.setMeta("target_file_count", strconv.Itoa(len(transcripts)))
+	// 会話タイトルは、保管先の写し（元から消えた会話の行も残す）を先に、元を後に読む（後に読んだほうが勝つ）
+	slices.SortStableFunc(summaries, func(a, b scannedFile) int {
+		return cmp.Compare(archiveOrder(source, a.Path), archiveOrder(source, b.Path))
+	})
 
 	changedTranscripts := changedOnly(transcripts, known)
 	removed := removedPaths(known, current)
@@ -349,6 +356,40 @@ func removedPaths(known map[string]scannedFile, current map[string]struct{}) []s
 // 値が実際に変わった会話だけ kyou_cache を1文で更新する。
 // タイトルとプロジェクト名は search_text に焼き込んでいないので、取り込み直しは要らない。
 // 読めなくても取り込みは続ける(Codex の session_index.jsonl と同じ任意扱い)。
+// prepareSources は取り込み元のログを保管先へ写し、元が消えたファイルは写しを読ませる（ADR-0324）。
+// 写せなかったことは警告に出すが、同じ理由を周回ごとに出し直さない（構築は検索のたびに走る）。
+func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enabled bool) sdk.ExpandedSource {
+	prepared, report := sdk.PrepareSources(pluginDir, source, enabled, archiveRuleOf)
+	previousError := c.getMeta(sdk.ArchiveMetaError)
+	for key, value := range report.MetaValues() {
+		c.setMeta(key, value)
+	}
+	if report.Err != nil && report.Err.Error() != previousError {
+		sdk.LogWarn("%s: archive sources: %v", appName, report.Err)
+	}
+	return prepared
+}
+
+// archiveRuleOf はファイルの写し方。会話の本文は追記だけ。会話タイトルの DB は稼働中の SQLite で、
+// 古い会話を消すと行も消えるので、行を写しへ合わせ込む（mergeConversationSummaries）。
+func archiveRuleOf(filePath string) sdk.ArchiveRule {
+	switch classifyFileName(filePath) {
+	case kindTranscript:
+		return sdk.ArchiveRule{Mode: sdk.ArchiveAppendOnly}
+	case kindSummaries:
+		return sdk.ArchiveRule{Mode: sdk.ArchiveMerge, Merge: mergeConversationSummaries}
+	}
+	return sdk.ArchiveRule{}
+}
+
+// archiveOrder は読む順。保管先の写しが先（0）、元が後（1）。
+func archiveOrder(source sdk.ExpandedSource, filePath string) int {
+	if source.InArchive(filePath) {
+		return 0
+	}
+	return 1
+}
+
 func (c *cache) refreshConversationMeta(summaries []scannedFile) error {
 	db := c.conn()
 	metas := map[string]conversationMeta{}

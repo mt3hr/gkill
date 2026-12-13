@@ -89,6 +89,13 @@ ko.ComponentPlugins=플러그인(다른 앱의 기록을 gkill에 표시. 설정
 es.ComponentPlugins=Complementos (muestran en gkill los registros de otras aplicaciones; se configuran en gkill)
 fr.ComponentPlugins=Plugins (affichent dans gkill les enregistrements d'autres applications ; à configurer dans gkill)
 de.ComponentPlugins=Plugins (zeigen Einträge anderer Apps in gkill an; Einstellungen in gkill)
+ja.TaskArchiveSources=ログを読むプラグインに、取り込み元のログをプラグインのフォルダへ保管させる（元のアプリが古いログを消しても gkill の記録が残る。そのぶんディスクを使う）
+en.TaskArchiveSources=Let the log-reading plugins keep their source logs in the plugin folder (records stay in gkill even if the original app deletes old logs; uses disk space)
+zh.TaskArchiveSources=让读取日志的插件把来源日志保存到插件文件夹中（即使原应用删除了旧日志，gkill 中的记录也会保留；会占用磁盘空间）
+ko.TaskArchiveSources=로그를 읽는 플러그인이 원본 로그를 플러그인 폴더에 보관하게 합니다(원래 앱이 오래된 로그를 지워도 gkill의 기록이 남습니다. 그만큼 디스크를 사용합니다)
+es.TaskArchiveSources=Hacer que los complementos que leen registros guarden los registros de origen en su carpeta (los datos siguen en gkill aunque la aplicación original borre los registros antiguos; usa espacio en disco)
+fr.TaskArchiveSources=Faire conserver par les plugins qui lisent des journaux les journaux sources dans leur dossier (les enregistrements restent dans gkill même si l'application d'origine supprime les anciens journaux ; utilise de l'espace disque)
+de.TaskArchiveSources=Plugins, die Protokolle lesen, die Quellprotokolle im Plugin-Ordner aufbewahren lassen (Einträge bleiben in gkill, auch wenn die ursprüngliche App alte Protokolle löscht; belegt Speicherplatz)
 ja.AccountTitle=アカウント
 en.AccountTitle=Account
 zh.AccountTitle=账户
@@ -392,6 +399,8 @@ var
   AIReadWriteIndex: Integer;
   AIDetected: Boolean;
   AIPageShown: Boolean;
+  // 「ログを保管する」のチェック（[Tasks] の archivesources。plugins.generated.iss）を利用者に見せたか
+  ArchiveTaskShown: Boolean;
   // 上書きの前に、AI アプリが動かしていた gkill を止めたか（終わりの画面で AI アプリを開き直すよう案内する）
   AIProcessesStopped: Boolean;
 
@@ -570,7 +579,9 @@ begin
   end
   else if IsMaintenance then
   begin
-    if PageID = wpSelectComponents then
+    // 保守では「プラグインを足す・外す」を選んだときだけ、プラグインの選択と「ログを保管する」のチェックを出す
+    // （更新・修復のたびに出すと、利用者がプラグインの設定画面で変えた値を、前回のチェックで上書きしてしまう）
+    if (PageID = wpSelectComponents) or (PageID = wpSelectTasks) then
       Result := MaintenancePage.SelectedValueIndex <> MaintIndexPlugins
     else if PageID = AccountPage.ID then
       Result := True;
@@ -667,6 +678,9 @@ procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = AIPage.ID then
     AIPageShown := True;
+  // 無人実行（/VERYSILENT）でもページは通るので、画面を出したときだけ印を立てる（無人では config.json に触らない）
+  if (CurPageID = wpSelectTasks) and (not WizardSilent) then
+    ArchiveTaskShown := True;
   if (CurPageID = wpFinished) and AIProcessesStopped then
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + CustomMessage('AIAppsRestart');
 end;
@@ -737,6 +751,19 @@ begin
   Result := Result + CustomMessage('AIMemoTitle') + NewLine + AIInfo;
 end;
 
+// 「ログを保管する」のチェックを setup の引数にする（ADR-0324）。チェックを見せなかったら何も渡さない
+// （setup はプラグインの config.json の archive_sources に触らない。雛形の既定はオン）
+function ArchiveSourcesParams(): String;
+begin
+  Result := '';
+  if not ArchiveTaskShown then
+    exit;
+  if WizardIsTaskSelected('archivesources') then
+    Result := ' --plugin_archive_sources on'
+  else
+    Result := ' --plugin_archive_sources off';
+end;
+
 // 画面で選ばれたことを、gkill_server setup の引数にする
 function SetupParams(): String;
 var
@@ -756,7 +783,7 @@ begin
       Result := Result + ' --components ' + AddQuotes(WizardSelectedComponents(False))
     else
       Result := Result + ' --plugins keep';
-    Result := Result + AIClientsParams();
+    Result := Result + AIClientsParams() + ArchiveSourcesParams();
     exit;
   end;
 
@@ -779,7 +806,7 @@ begin
     Result := Result + ' --account custom --account_file ' + AddQuotes(AccountFile)
   else
     Result := Result + ' --account quick';
-  Result := Result + ' --components ' + AddQuotes(WizardSelectedComponents(False)) + AIClientsParams();
+  Result := Result + ' --components ' + AddQuotes(WizardSelectedComponents(False)) + AIClientsParams() + ArchiveSourcesParams();
 end;
 
 procedure RunGkillSetup();

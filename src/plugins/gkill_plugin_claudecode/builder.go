@@ -75,9 +75,10 @@ func (b *builder) runOnce(pluginDir string, config pluginConfig) {
 // 両方がここを通るので、どちらで失敗しても設定画面の build_state は同じ見え方になる。
 // buildCacheFn は buildOnce が呼ぶ本体。テストが差し替えて失敗経路（cache_meta への記録と ERROR 行）を見る。
 //
-// config の Patterns を毎回展開し、Language で記録の値（注記の文言）を作る。
+// config の Patterns を毎回展開し、取り込み元のログを保管してから（ADR-0324）、Language で記録の値（注記の文言）を作る。
 var buildCacheFn = func(pluginDir string, config pluginConfig) error {
-	return globalCache.build(pluginDir, expandSourcePatterns(config.Patterns), config.Language)
+	src := globalCache.prepareSources(pluginDir, expandSourcePatterns(config.Patterns), config.ArchiveSources)
+	return globalCache.build(pluginDir, src, config.Language)
 }
 
 func buildOnce(pluginDir string, config pluginConfig) error {

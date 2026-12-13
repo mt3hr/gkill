@@ -171,6 +171,10 @@ type cacheStats struct {
 	SourceProblems  []string
 	LastScan        time.Time
 	Err             error
+	// ログの保管（前回の構築の結果。ADR-0324）
+	ArchiveFiles       int
+	ArchiveSubstituted int
+	ArchiveError       string
 }
 
 // Stats はキャッシュの状態を返す。
@@ -204,6 +208,9 @@ func (c *cache) Stats(pluginDir string) cacheStats {
 	stats.BuildDone = atoiOrZero(c.getMeta("build_done_files"))
 	stats.DirtyCount = atoiOrZero(c.getMeta("dirty_session_count"))
 	stats.TargetFileCount = atoiOrZero(c.getMeta("target_file_count"))
+	stats.ArchiveFiles = atoiOrZero(c.getMeta(sdk.ArchiveMetaFiles))
+	stats.ArchiveSubstituted = atoiOrZero(c.getMeta(sdk.ArchiveMetaSubstituted))
+	stats.ArchiveError = c.getMeta(sdk.ArchiveMetaError)
 
 	if raw := c.getMeta("source_problems"); raw != "" {
 		var problems []string

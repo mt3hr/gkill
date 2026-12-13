@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 1749 | 276 | Go `testing` |
+| Go バックエンド | 1764 | 278 | Go `testing` |
 | フロントエンド ユニット | 2462 | 217 | Vitest |
 | フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1202 | 45 | Go `testing` |
-| ツール | 230 | 7 | Vitest |
+| ツール | 233 | 7 | Vitest |
 | Android | 49 | 3 | JUnit 4 |
 | Wear OS | 246 | 20 | JUnit 4 + MockK |
-| **合計** | **6,208** | **621** | |
+| **合計** | **6,226** | **623** | |
 
 数え直すコマンド:
 
@@ -272,7 +272,7 @@ src/server/gkill/
 │   ├── cached_rep_insert_alignment_test.go ← INSERT の列並びと引数の並びの一致
 │   └── source_conventions_scan_test.go ← 規約9件のソース走査（下記）
 ├── dvnf/                              ← DVNF ファイル管理（3ファイル。copyFile の実ファイル操作を含む）
-└── main/                              ← CLI・エントリポイント（26ファイル）
+└── main/                              ← CLI・エントリポイント（27ファイル）
     ├── common/print_started_message_test.go ← 起動行 `Access your record space at : <URL>` が1行だけ・実際の待受と同じプロトコルで出ること（Android が標準出力から拾う。食い違っても Go 側にエラーは出ない）
     └── common/skills_dir_test.go      ← SkillsDir が --gkill_home_dir / GKILL_HOME から派生すること（付け替えの1行を消しても build も vet も通る）
 ```

@@ -2,7 +2,7 @@
 
 ## 概要
 
-プラグイン作者向け Go SDK のテスト。**125テスト（18ファイル）**（サブパッケージ `chatview/` の3ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
+プラグイン作者向け Go SDK のテスト。**135テスト（19ファイル）**（サブパッケージ `chatview/` の3ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
 
 `sdk.Run()` の stdin/stdout ループ、`--gkill-build-cache` の単独モード、`sdk.EnsureConfig()` の `config.json` 自動生成、
 `sdk.OpenSources()` の ZIP 走査、`sdk.CacheDBPath()` のキャッシュDB配置、`sdk.Query.MatchText()` のワード判定、
@@ -20,6 +20,7 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | `sdk/i18n_testmain_test.go`・`chatview/i18n_testmain_test.go`・`configview/i18n_testmain_test.go` | 0 | `TestMain` で OS の言語を日本語に固定する（CI の `LANG=C.UTF-8` で既定の出力が英語に変わり、日本語の文言を見るテストが落ちないように） |
 | `config_test.go` | 4 | `EnsureConfig()`（`TestEnsureConfig_*`） |
 | `source_test.go` | 18 | `OpenSources()` の ZIP 走査（`TestOpenSources_*` ほか） |
+| `source_archive_test.go` | 9 | 取り込み元のログの保管 `PrepareSources()`（ADR-0324。下の「source_archive_test.go」節） |
 | `cache_path_test.go` | 5 | `CacheDBPath()` / `IsSafePathElement()`（`TestCacheDBPath_*`） |
 | `plugin_log_test.go` | 8 | `Run()` が開く `$GKILL_HOME/logs/gkill_plugin_<name>*.log`（`initLogging` / `LogWarn` / `LogInfo` / `LogDebug` がファイルだけへ / `closeLogging` の冪等 / `runLoop` の Access 行） |
 | `match_words_test.go` | 3 | `Query.MatchText()` / `Query.Matcher()`（`TestQueryMatchText` / `TestQueryMatchTextIDPrefixLengthBoundary` / `TestQueryMatcherDoesNotMutateQuery`）。gkill 本体と同じ規則（大小無視の部分一致、ID は 7 文字以上の語だけ前方一致（`find_word.MinIDPrefixMatchLength`。長さは rune 数で数え、かな 6 文字は 18 バイトでも対象外。[ADR-0114](../../../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)）、除外語は ID を見ない、空語は無視）で、元の Query を書き換えないこと。プラグインが返す Kyou はこの判定だけで絞られる（本体は再判定しない）ので、境界を SDK 側でも固定する |
@@ -28,7 +29,7 @@ SDK は gkill 本体と別プロセスで動くプラグイン側のライブラ
 | `chatview/chatview_test.go` | 12 | AI チャット系6本が共有する本文 HTML `chatview.Render`（下の「chatview/」節） |
 | `chatview/text_test.go` | 3 | `chatview.RenderText` — コードフェンスとインラインコードだけを描き、それ以外は `html.EscapeString` と一致 |
 | `configview/configview_test.go` | 13 | 同梱プラグイン11本が共有する設定画面 HTML `configview.Render`（下の「configview/」節） |
-| `configview/form_test.go` | 6 | 編集フォームと保存スクリプト（欄の id・postMessage のキー・var 名を同じ Key から生成する）、言語の選択欄 `LanguageField`（先頭は「OS の言語に合わせる」、選んでいる言語に selected） |
+| `configview/form_test.go` | 7 | 編集フォームと保存スクリプト（欄の id・postMessage のキー・var 名を同じ Key から生成する）、言語の選択欄 `LanguageField`（先頭は「OS の言語に合わせる」、選んでいる言語に selected）、ログの保管のチェックと統計の行（`ArchiveSourcesField` / `ArchiveRows`） |
 | `configview/text_test.go` | 6 | `configview.Prose`（`code` と **強調** だけ描く）/ `Count` / `FormatUnix` / `FormatTime` / `SampleJSON` / `SourceDirsNote` |
 
 ## sdk_test.go — stdio ループ
@@ -132,6 +133,24 @@ Google Takeout の ZIP を展開せずに読むための走査。fitbit / 位置
 | `TestExpandSourcePatterns` | ワイルドカード・`~`・環境変数を展開する |
 | `TestParseSourcePatterns` | 配列でも改行区切りでも読める。空なら既定値 |
 
+## source_archive_test.go — 取り込み元のログの保管
+
+ログを読む4本（claudecode・codex・antigravity・vrchat）が構築の先頭で呼ぶ `PrepareSources()`。取り込み元のログを
+`<プラグインのフォルダ>/source_archive/` へ写し、元が消えたものだけを `src.Files` へ足す（[ADR-0324](../../../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)）。
+元のアプリが消したログの唯一の写しになりうるので、**写しを縮めない・消さない**ことと、**オフでも写し済みの分を読む**ことを固定している。
+
+| テスト | 検証内容 |
+|-------|---------|
+| `TestPrepareSources_AppendOnlyCopiesNewAndGrownFilesOnly` | 追記だけのログは新しいファイルと大きくなったファイルだけを写し、元が縮んでも写しを縮めない。2回目は何も写さない |
+| `TestPrepareSources_ReplaceFollowsRewrites` | 書き換えられるファイルは、更新時刻か大きさが違えば写し直す |
+| `TestPrepareSources_SubstitutesOnlyMissingOriginals` | 写しを読ませるのは元が消えたものだけ（元と並べない）。保管をオフにしても写し済みの分は読ませる |
+| `TestPrepareSources_DoesNotArchiveTheArchive` | 取り込み元の指定が保管先を含んでも、保管先を写し直さず、`ShouldSkipDir` が保管先を辿らせない |
+| `TestPrepareSources_FailedCopyIsRetriedNextTime` | 写せなかったファイルは理由を報告して構築を続け、次の周回で写し直す |
+| `TestArchivedSubstitutes_SkipsAndCleansTempFiles` | 書きかけの一時ファイルと SQLite の付随ファイル（`-journal` など）を読ませず、古い一時ファイルは消す |
+| `TestArchivePathOf_RoundTrip` | 元の絶対パス（ドライブ・UNC・unix）と写しのパスの往復 |
+| `TestArchiveSourcesEnabledAndForm` | config の `archive_sources` の読み方（キーが無ければオフ）と設定画面のチェックの読み取り |
+| `TestPrepareSources_MergeAlwaysReadsArchivedCopy` | 合わせ込み（行が消える索引）は毎回呼び、元があっても写しを読ませ、写しが元より先に並ぶ |
+
 ## chatview/ — AI チャット系プラグインの本文 HTML
 
 antigravity / chatgpt / claudeai / claudecode / codex / gemini の `GetContentHTML` は、自分のログの形を `chatview.Message` へ写し、
@@ -181,6 +200,7 @@ antigravity / chatgpt / claudeai / claudecode / codex / gemini の `GetContentHT
 | `TestRenderFormInvalidKeyIsReportedNotDropped` | Key の形が外れた欄は画面に警告を出して落とし、正しい欄は残す。出せる欄が無ければ保存ボタンも出さない |
 | `TestJSVar` | camelCase と、JS の予約語・スクリプト内の名前（`btn` / `out` / `e` / `r` …）との衝突回避（衝突するとスクリプト全体が構文エラーで死ぬ） |
 | `TestFieldKindZeroIsTextarea` | `FieldKind` のゼロ値は Textarea |
+| `TestArchiveSourcesFieldAndRows` | ログの保管のチェック（キーは `archive_sources`、保管先のパスがラベルに入る）と、保管先・写しの数・写しから読んでいる数の統計の行 |
 | `TestProse` | `code` と **強調** だけを描き、コードの中の `**` は強調にしない。対が無い記号と空の ```` `` ```` は文字のまま |
 | `TestProsePlainEqualsEscapeString` | 記号を含まない文字列では `html.EscapeString` とバイト一致 |
 | `TestCount` | 3桁区切り（負数も） |

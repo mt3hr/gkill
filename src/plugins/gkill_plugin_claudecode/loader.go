@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mattn/go-zglob"
+	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 // ファイル種別。
@@ -118,12 +119,10 @@ func hasGlobMeta(pattern string) bool {
 	return strings.ContainsAny(pattern, "*?[")
 }
 
-// expandedSource はパターンを展開した結果。
-type expandedSource struct {
-	Dirs    []string // 再帰的に走査するディレクトリ
-	Files   []string // 直接対象にするファイル
-	Missing []string // 実在しなかった、あるいは何にもマッチしなかったパターン
-}
+// expandedSource はパターンを展開した結果（Dirs は再帰的に走査するディレクトリ、Files は直接対象にするファイル、
+// Missing は実在しなかった、あるいは何にもマッチしなかったパターン）。
+// SDK の型そのもの。ログの保管（sdk.PrepareSources。ADR-0324）へそのまま渡すため。
+type expandedSource = sdk.ExpandedSource
 
 // expandSourcePatterns はパターンを実在するパスへ展開する。
 // ワイルドカード(*, **, ?, [])を含むパターンはグロブ展開し、
@@ -235,6 +234,10 @@ func scanSources(src expandedSource, known map[string]scannedFile) ([]scannedFil
 				return nil
 			}
 			if d.IsDir() {
+				// ログの保管先は辿らない（写しは元が消えたものだけを src.Files で受け取る。ADR-0324）
+				if src.ShouldSkipDir(path) {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 			info, ierr := d.Info()

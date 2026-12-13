@@ -138,6 +138,9 @@
     <strong>显示语言：</strong>插件的设置画面、正文和记录的名称（标题等）以 <code>config.json</code> 中 <code>language</code>（<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>）指定的语言显示。未填写时跟随电脑的语言。也可以在插件设置画面的“显示语言”中更改。通过安装程序安装时，会写入安装程序的语言（已经填写的不会更改）。更改语言后记录的名称也会改变，如果在趋势图等中按名称指定了记录，请相应地重新设置。
   </div>
   <div class="tip">
+    <strong>保存来源日志:</strong> Claude Code、Codex、Antigravity、VRChat 插件可以把来源日志复制到插件文件夹中的 <code>source_archive</code> 并保存。即使原应用删除了旧日志，也会从副本中保留记录。在插件设置界面勾选或取消「同时将来源日志保存到本插件的文件夹中」即可切换（<code>config.json</code> 的 <code>archive_sources</code>）。新添加的插件一开始就是打开的。之前已在使用的插件保持关闭，需要时请勾选。用安装程序安装时，也可以在选择要安装的内容之后出现的页面中勾选（再次运行安装程序并选择「添加或移除插件」时也会出现）。保存的日志会占用相应的磁盘空间。即使停止保存，也会继续读取已保存的副本（不再需要时请删除 <code>source_archive</code> 文件夹）。移除插件，或用 <code>clear_cache</code> 重新读取，都不会删除已保存的日志。
+  </div>
+  <div class="tip">
     <strong>提示：</strong>改写 <code>config.json</code> 后不需要重启gkill。从下一次搜索开始就会用新设置读取。
   </div>
 

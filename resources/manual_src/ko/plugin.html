@@ -138,6 +138,9 @@
     <strong>표시 언어:</strong> 플러그인의 설정 화면, 본문, 기록의 이름(제목 등)은 <code>config.json</code>의 <code>language</code>(<code>ja</code> / <code>en</code> / <code>zh</code> / <code>ko</code> / <code>es</code> / <code>fr</code> / <code>de</code>) 언어로 표시됩니다. 쓰지 않았으면 컴퓨터의 언어를 따릅니다. 플러그인 설정 화면의 「표시 언어」에서도 바꿀 수 있습니다. 설치 프로그램으로 설치하면 설치 프로그램의 언어가 기록됩니다(이미 쓰여 있으면 바꾸지 않습니다). 언어를 바꾸면 기록의 이름도 바뀌므로, 추이 그래프 등에서 이름으로 지정하고 있다면 다시 맞춰 주세요.
   </div>
   <div class="tip">
+    <strong>원본 로그 보관:</strong> Claude Code·Codex·Antigravity·VRChat 플러그인은 가져오는 원본 로그를 플러그인 폴더의 <code>source_archive</code>에 복사해 보관할 수 있습니다. 원래 앱이 오래된 로그를 지워도 사본으로 기록이 남습니다. 플러그인 설정 화면의 「가져오는 원본 로그를 이 플러그인의 폴더에도 보관합니다」 체크로 켜고 끕니다(<code>config.json</code>의 <code>archive_sources</code>). 새로 넣은 플러그인은 처음부터 켜져 있습니다. 전부터 쓰던 플러그인은 꺼진 채이므로, 쓰려면 체크해 주세요. 설치 프로그램으로 넣을 때는 넣을 것을 고른 다음에 나오는 화면의 체크로도 정할 수 있습니다(설치 프로그램을 다시 실행해 「플러그인 추가·제거」를 고를 때도 나옵니다). 보관한 로그는 그만큼 디스크를 사용합니다. 보관을 꺼도 이미 보관한 사본은 계속 읽습니다(필요 없어지면 <code>source_archive</code> 폴더를 지워 주세요). 플러그인을 제거하거나, <code>clear_cache</code>로 다시 읽어도 보관한 로그는 지워지지 않습니다.
+  </div>
+  <div class="tip">
     <strong>힌트:</strong> <code>config.json</code>을 고쳐 쓴 뒤 gkill을 다시 시작할 필요는 없습니다. 다음에 검색할 때부터 새 설정으로 읽힙니다.
   </div>
 

@@ -113,7 +113,9 @@ export function pluginZipEntries(plugins) {
 }
 
 // generatePluginsIss は同梱プラグインを「コンポーネントの選択」と「写すファイル」に並べる。
-// どれも既定では選ばない（クイックはプラグインなし。カスタムで選ぶ）。写すのは全部（保守で後から足せるように）
+// どれも既定では選ばない（クイックはプラグインなし。カスタムで選ぶ）。写すのは全部（保守で後から足せるように）。
+// 取り込み元のログの保管（ADR-0324）に対応するプラグインがあれば、そのどれかを選んだときだけ出す
+// チェック（[Tasks] の archivesources。既定でオン）も並べる。gkill.iss の ArchiveSourcesParams が setup へ渡す
 export function generatePluginsIss(plugins) {
   const lines = ['; build_windows_installer.mjs が生成する。手で直さない', '']
   lines.push('[Components]')
@@ -124,6 +126,13 @@ export function generatePluginsIss(plugins) {
     lines.push(`Name: "plugins\\${plugin.name}"; Description: "${label.replaceAll('"', "'")}"`)
   }
   lines.push('')
+  const archiving = plugins.filter((plugin) => plugin.archivesSources)
+  if (archiving.length !== 0) {
+    lines.push('[Tasks]')
+    const components = archiving.map((plugin) => `plugins\\${plugin.name}`).join(' ')
+    lines.push(`Name: "archivesources"; Description: "{cm:TaskArchiveSources}"; Components: ${components}`)
+    lines.push('')
+  }
   lines.push('[Files]')
   for (const plugin of plugins) {
     lines.push(`Source: "{#BuildDir}\\plugins\\${plugin.name}\\*"; DestDir: "{app}\\plugins\\${plugin.name}"; Flags: ignoreversion; Components: main`)
@@ -146,9 +155,25 @@ export function listPluginSources(pluginsDir = PLUGINS_SRC_DIR) {
     if (!PLUGIN_NAME_PATTERN.test(manifest.name)) {
       throw new Error(`プラグインの名前 ${manifest.name} は小文字・数字・_ だけにしてください（インストーラーの選択が小文字で返るため）`)
     }
-    plugins.push({ name: manifest.name, repName: manifest.rep_name ?? '', executable: manifest.executable, dir, manifestPath })
+    plugins.push({
+      name: manifest.name,
+      repName: manifest.rep_name ?? '',
+      executable: manifest.executable,
+      dir,
+      manifestPath,
+      archivesSources: referencesArchiveSources(dir),
+    })
   }
   return plugins.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+// referencesArchiveSources はプラグインが取り込み元のログの保管（sdk.ConfigKeyArchiveSources。ADR-0324）に
+// 対応しているかを、ソース（_test.go を除く直下の .go）で見る。名前の表を持たない（対応が増えても直さなくてよい）
+export function referencesArchiveSources(pluginDir) {
+  return fs
+    .readdirSync(pluginDir)
+    .filter((name) => name.endsWith('.go') && !name.endsWith('_test.go'))
+    .some((name) => fs.readFileSync(path.join(pluginDir, name), 'utf8').includes('sdk.ConfigKeyArchiveSources'))
 }
 
 function goBuildWindows(cwd, output, ldflags) {

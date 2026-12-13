@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -302,6 +304,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 
 	source := expandPatterns(config.Patterns)
 	c.storeSourceProblems(source.Missing)
+	source = c.prepareSources(pluginDir, source, config.ArchiveSources)
 
 	files, scanErr := scanSources(source)
 	known, err := c.loadFileCache()
@@ -311,9 +314,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 
 	rollouts := make([]scannedFile, 0, len(files))
 	indexes := make([]scannedFile, 0, 2)
-	current := map[string]struct{}{}
 	for _, file := range files {
-		current[file.Path] = struct{}{}
 		switch file.Kind {
 		case kindRollout:
 			rollouts = append(rollouts, file)
@@ -321,16 +322,31 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 			indexes = append(indexes, file)
 		}
 	}
+	// 同じスレッドのロールアウトが2か所にあれば（生の置き場と同期先を両方指定したときなど）、大きいほうだけを読む
+	rollouts = pickLargestPerThread(rollouts)
+	current := map[string]struct{}{}
+	for _, file := range rollouts {
+		current[file.Path] = struct{}{}
+	}
+	for _, file := range indexes {
+		current[file.Path] = struct{}{}
+	}
 	c.setMeta("target_file_count", strconv.Itoa(len(rollouts)))
 
 	changedIndexes := changedOnly(indexes, known)
 	changed := changedOnly(rollouts, known)
 	removed := removedPaths(known, current)
+	// 消えた（または負けた）ファイルのスレッドをほかのファイルがまだ持っていれば、スレッドは消さずにそちらで読み直す
+	changed, keptThreads := keepThreadsOfRemoved(removed, known, rollouts, changed)
 
 	c.setMeta("build_total_files", strconv.Itoa(len(changed)))
 	c.setMeta("build_done_files", "0")
 
-	// スレッド名を先に反映する。ロールアウトは1バイトも読み直さない
+	// スレッド名を先に反映する。ロールアウトは1バイトも読み直さない。
+	// 保管先の写し（元から消えた行も残す）を先に、元を後に読む（後に読んだほうが勝つ）
+	slices.SortStableFunc(changedIndexes, func(a, b scannedFile) int {
+		return cmp.Compare(archiveOrder(source, a.Path), archiveOrder(source, b.Path))
+	})
 	if len(changedIndexes) != 0 {
 		if err := c.refreshTitles(changedIndexes); err != nil {
 			return err
@@ -338,7 +354,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	}
 
 	if len(removed) != 0 {
-		if err := c.removeFiles(removed, known); err != nil {
+		if err := c.removeFiles(removed, known, keptThreads); err != nil {
 			return err
 		}
 	}
@@ -371,6 +387,64 @@ func changedOnly(files []scannedFile, known map[string]scannedFile) []scannedFil
 		changed = append(changed, file)
 	}
 	return changed
+}
+
+// pickLargestPerThread は同じスレッド（ファイル名の uuid）のロールアウトが複数あれば一番大きいものだけを残す。
+// ロールアウトは追記だけなので一番大きいものが最新。同じ大きさならパスの小さいほう（走査順に依らない）。
+// 並びは元のまま（新しい順）にする。
+func pickLargestPerThread(files []scannedFile) []scannedFile {
+	best := map[string]scannedFile{}
+	for _, file := range files {
+		threadID := threadIDFromFileName(file.Path)
+		previous, exist := best[threadID]
+		if !exist || file.Size > previous.Size || (file.Size == previous.Size && file.Path < previous.Path) {
+			best[threadID] = file
+		}
+	}
+	picked := make([]scannedFile, 0, len(best))
+	for _, file := range files {
+		if best[threadIDFromFileName(file.Path)].Path == file.Path {
+			picked = append(picked, file)
+		}
+	}
+	return picked
+}
+
+// keepThreadsOfRemoved は、消えたパスのうち同じスレッドをほかのファイル（今回読むもの）がまだ持っているものを探し、
+// そのスレッドを「消さない」印にして、持っているファイルを読み直しの対象に足す。
+//
+// 取り込みはスレッド ID で thread_item を差し替えるので、同じスレッドのファイルが2つあった時期の中身は
+// 後から読んだほうになっている。消えたほうの中身が残っていることがあるので、残ったほうで読み直す。
+// 印を付けないと、消えたほうの削除がスレッドごと消し、残ったほうは「変わっていない」ので読み直されない。
+func keepThreadsOfRemoved(removed []string, known map[string]scannedFile, rollouts []scannedFile, changed []scannedFile) ([]scannedFile, map[string]bool) {
+	if len(removed) == 0 {
+		return changed, nil
+	}
+	holder := map[string]scannedFile{}
+	for _, file := range rollouts {
+		holder[threadIDFromFileName(file.Path)] = file
+	}
+	queued := map[string]bool{}
+	for _, file := range changed {
+		queued[file.Path] = true
+	}
+	kept := map[string]bool{}
+	for _, path := range removed {
+		threadID := known[path].Meta.ThreadID
+		if threadID == "" {
+			threadID = threadIDFromFileName(path)
+		}
+		file, exist := holder[threadID]
+		if threadID == "" || !exist {
+			continue
+		}
+		kept[threadID] = true
+		if !queued[file.Path] {
+			changed = append(changed, file)
+			queued[file.Path] = true
+		}
+	}
+	return changed, kept
 }
 
 func removedPaths(known map[string]scannedFile, current map[string]struct{}) []string {
@@ -444,7 +518,8 @@ func (c *cache) refreshTitles(indexes []scannedFile) error {
 }
 
 // removeFiles は消えたファイルをキャッシュから落とす。
-func (c *cache) removeFiles(paths []string, known map[string]scannedFile) error {
+// keptThreads のスレッドは、ほかのファイルが持っているので要素を消さない（keepThreadsOfRemoved）。
+func (c *cache) removeFiles(paths []string, known map[string]scannedFile, keptThreads map[string]bool) error {
 	db := c.conn()
 	tx, err := db.Begin()
 	if err != nil {
@@ -459,7 +534,7 @@ func (c *cache) removeFiles(paths []string, known map[string]scannedFile) error 
 
 	for _, path := range paths {
 		previous := known[path]
-		if previous.Meta.ThreadID != "" {
+		if previous.Meta.ThreadID != "" && !keptThreads[previous.Meta.ThreadID] {
 			if _, err := tx.Exec(`DELETE FROM thread_item WHERE thread_id = ?`, previous.Meta.ThreadID); err != nil {
 				return fmt.Errorf("error at delete thread_item: %w", err)
 			}
@@ -910,6 +985,40 @@ func insertKyou(tx *sql.Tx, built message) error {
 		return fmt.Errorf("error at insert kyou_cache: %w", err)
 	}
 	return nil
+}
+
+// prepareSources は取り込み元のログを保管先へ写し、元が消えたファイルは写しを読ませる（ADR-0324）。
+// 写せなかったことは警告に出すが、同じ理由を周回ごとに出し直さない（構築は検索のたびに走る）。
+func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enabled bool) sdk.ExpandedSource {
+	prepared, report := sdk.PrepareSources(pluginDir, source, enabled, archiveRuleOf)
+	previousError := c.getMeta(sdk.ArchiveMetaError)
+	for key, value := range report.MetaValues() {
+		c.setMeta(key, value)
+	}
+	if report.Err != nil && report.Err.Error() != previousError {
+		sdk.LogWarn("%s: archive sources: %v", appName, report.Err)
+	}
+	return prepared
+}
+
+// archiveRuleOf はファイルの写し方。ロールアウトは追記だけ。スレッド名の表は書き換わり、
+// スレッドを消すと行も消えうるので、行を写しへ合わせ込む（mergeSessionIndex）。
+func archiveRuleOf(filePath string) sdk.ArchiveRule {
+	switch classifyFileName(filePath) {
+	case kindRollout:
+		return sdk.ArchiveRule{Mode: sdk.ArchiveAppendOnly}
+	case kindIndex:
+		return sdk.ArchiveRule{Mode: sdk.ArchiveMerge, Merge: mergeSessionIndex}
+	}
+	return sdk.ArchiveRule{}
+}
+
+// archiveOrder は読む順。保管先の写しが先（0）、元が後（1）。
+func archiveOrder(source sdk.ExpandedSource, filePath string) int {
+	if source.InArchive(filePath) {
+		return 0
+	}
+	return 1
 }
 
 func (c *cache) storeSourceProblems(missing []string) {

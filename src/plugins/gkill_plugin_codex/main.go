@@ -147,6 +147,9 @@ func main() {
 			if v, ok := form[configKeySubagentMode]; ok {
 				cfg[configKeySubagentMode] = parseSubagentMode(v)
 			}
+			if enabled, ok := sdk.ArchiveSourcesFromForm(form); ok {
+				cfg[sdk.ConfigKeyArchiveSources] = enabled
+			}
 			// 言語を変えたら、次の構築でキャッシュを作り直す（cache.resetIfLanguageChanged）
 			if lang, ok := sdk.LanguageFromForm(form); ok {
 				cfg = sdk.ApplyLanguage(cfg, lang)

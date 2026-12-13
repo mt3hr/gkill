@@ -40,7 +40,8 @@ func defaultConfigIn(lang string) sdk.Config {
 			"~/.claude/projects",
 			"D:/backup/ClaudeCode_*/**/*.jsonl",
 		},
-		configKeySourceDirs: []string{"~/.claude/projects"},
+		configKeySourceDirs:         []string{"~/.claude/projects"},
+		sdk.ConfigKeyArchiveSources: true,
 	}
 }
 
@@ -155,6 +156,9 @@ type pluginConfig struct {
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
 	ConfiguredLanguage string
+	// ArchiveSources は取り込み元のログをプラグインのフォルダへ写して残すか（sdk.PrepareSources。ADR-0324）。
+	// キーが無い config.json はオフ。
+	ArchiveSources bool
 }
 
 // configOf は設定を解釈する。
@@ -170,6 +174,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	config := pluginConfig{
 		Language:           sdk.LanguageOf(c),
 		ConfiguredLanguage: sdk.ConfiguredLanguage(c),
+		ArchiveSources:     sdk.ArchiveSourcesEnabled(c),
 	}
 	if c == nil {
 		config.Patterns = parseSourcePatterns(nil)
@@ -260,6 +265,9 @@ func main() {
 			// 言語を変えたら、次の構築でキャッシュを作り直す（cache.resetIfLanguageChanged）
 			if lang, ok := sdk.LanguageFromForm(form); ok {
 				cfg = sdk.ApplyLanguage(cfg, lang)
+			}
+			if enabled, ok := sdk.ArchiveSourcesFromForm(form); ok {
+				cfg[sdk.ConfigKeyArchiveSources] = enabled
 			}
 			rememberConfig(cfg)
 			// 対象から外れたフォルダのターンは、次回のスキャンで

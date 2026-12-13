@@ -76,6 +76,15 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_antigravity/cache.db
 複数の端末で Antigravity を使っているなら、各端末のログを dvnf で1か所へ集めたフォルダを指す
 （例: `~/Kyou/Antigravity_*`）。**会話IDのフォルダはそのまま保つこと**（後述）。
 
+### 4. 取り込み元のログを保管する（`archive_sources`）
+
+`config.json` の `archive_sources` が `true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へ写す（元の絶対パスをそのまま階層にする。例: `C:\a\b.jsonl` → `source_archive\C\a\b.jsonl`）。Antigravityがログを消しても、写しから記録が残る（記録の ID は変わらない）。写しは**元が消えたものだけ**読み、元と並べては読まない。
+
+- `transcript_full.jsonl` は追記だけのログとして、元が大きくなったときだけ写し直し、写しを縮めない。会話 ID の UUID フォルダも同じ階層で写るので、写しからも同じ会話 ID になる
+- `conversation_summaries.db`（会話タイトルの DB）は、元の行を写しの DB へ合わせ込む（`INSERT OR REPLACE`）。Antigravity が古い会話の行を消しても写しには残り、キャッシュを作り直してもタイトルが最初の発言の冒頭に戻らない。この DB だけは元があっても写しを先に読み、元を後に読む（元が勝つ）
+
+新しく作る雛形は `true`、キーの無い既存の `config.json` はオフとして扱う。設定画面のチェックとインストーラーのチェックでも変えられる。**オフにしても、写し済みの分は読み続ける**（要らなければ `source_archive/` を消す）。プラグインを外しても `source_archive/` は残る。設定画面に保管先・写したファイルの数・写しから読んでいるファイルの数が出る。設計は [ADR-0324](../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)。
+
 ## 取り込む内容
 
 読むのは `brain/<会話ID>/.system_generated/logs/transcript_full.jsonl` だけ。1行が1ステップで、

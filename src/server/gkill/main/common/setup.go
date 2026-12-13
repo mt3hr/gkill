@@ -53,6 +53,8 @@ var (
 	setupAIClients   string
 	setupAIKind      string
 	setupPluginLang  string
+	// setupPluginArchive は --plugin_archive_sources（on / off / ""）
+	setupPluginArchive string
 )
 
 // SetupCmd は Windows インストーラーがファイルを写したあとの手順を、決まった順で全部行う。
@@ -98,6 +100,10 @@ var SetupCmd = &cobra.Command{
 				return fmt.Errorf("--plugin_language に使えない言語です: %s（使えるのは %s）", setupPluginLang, strings.Join(sdk.SupportedLanguages, " / "))
 			}
 		}
+		pluginArchiveSources, err := parsePluginArchiveSources(setupPluginArchive)
+		if err != nil {
+			return err
+		}
 		var aiClients func(ctx context.Context, endpoint *LocalServerEndpoint, out io.Writer) error
 		if cmd.Flags().Changed("ai_clients") {
 			aiClients, err = setupAIClientsStep(setupAIClients, setupAIKind)
@@ -106,21 +112,23 @@ var SetupCmd = &cobra.Command{
 			}
 		}
 		err = runSetup(cmd.Context(), setupRunOptions{
-			Account:        setupAccount,
-			AccountFile:    setupAccountFile,
-			Plugins:        plugins,
-			PluginsFrom:    from,
-			PluginLanguage: pluginLanguage,
-			InitPluginConf: runPluginInitConfig,
-			HomeDir:        gkillHomeDir,
-			ConfigDir:      configDir,
-			Autostart:      controller,
-			Migrate:        defaultSetupMigrate(gkillHomeDir, configDir),
-			WaitServer:     waitLocalServer(configDir, setupServerWaitTimeout),
-			NewPassword:    newRandomPassword,
-			WindowsUser:    currentWindowsUserName,
-			IssueAdminSess: issueLocalAdminSession,
-			AIClients:      aiClients,
+			Account:         setupAccount,
+			AccountFile:     setupAccountFile,
+			Plugins:         plugins,
+			PluginsFrom:     from,
+			PluginLanguage:  pluginLanguage,
+			InitPluginConf:  runPluginInitConfig,
+			PluginArchive:   pluginArchiveSources,
+			PrintPluginConf: runPluginPrintConfig,
+			HomeDir:         gkillHomeDir,
+			ConfigDir:       configDir,
+			Autostart:       controller,
+			Migrate:         defaultSetupMigrate(gkillHomeDir, configDir),
+			WaitServer:      waitLocalServer(configDir, setupServerWaitTimeout),
+			NewPassword:     newRandomPassword,
+			WindowsUser:     currentWindowsUserName,
+			IssueAdminSess:  issueLocalAdminSession,
+			AIClients:       aiClients,
 		}, os.Stdout)
 		if err != nil {
 			// インストーラーは出力を画面に出す。ログファイルだけに書くと、失敗の理由が誰にも見えない
@@ -136,6 +144,7 @@ func init() {
 	SetupCmd.Flags().StringVar(&setupPlugins, "plugins", pluginSelectionKeep, "同梱プラグイン: keep（入っているものを入れ替えるだけ） / none（同梱のものを全部外す） / 名前のカンマ区切り（それに揃える）")
 	SetupCmd.Flags().StringVar(&setupComponents, "components", "", "インストーラーで選ばれたコンポーネント（WizardSelectedComponents のまま。plugins\\<名前> だけを拾い、それに揃える）")
 	SetupCmd.Flags().StringVar(&setupPluginLang, "plugin_language", "", "同梱プラグインの表示の言語（ja / en / zh / ko / es / fr / de）。置いたプラグインの config.json に language が無いときだけ書く（あれば利用者の選択を残す）。渡さなければ書かない")
+	SetupCmd.Flags().StringVar(&setupPluginArchive, "plugin_archive_sources", "", "ログを読む同梱プラグインに、取り込み元のログをプラグインのフォルダへ保管させるか（on / off）。置いたプラグインのうち対応するものの config.json の archive_sources を上書きする。渡さなければ書かない（雛形の既定はオン）")
 	SetupCmd.Flags().StringVar(&setupPluginsFrom, "plugins_from", "", "同梱プラグインの置き場（既定はこの exe の隣の plugins/）")
 	SetupCmd.Flags().StringVar(&setupAIClients, "ai_clients", "", "MCP サーバを登録する AI アプリ（ai_clients の --clients と同じ名前のカンマ区切り）。渡すと、選ばなかったアプリからは gkill が書いたままの項を外す。渡さなければ触らない")
 	SetupCmd.Flags().StringVar(&setupAIKind, "ai_kind", "read", "AI に許す操作: read（読み取りだけ） / readwrite（読み書き）")
@@ -178,6 +187,10 @@ type setupRunOptions struct {
 	PluginLanguage string
 	// InitPluginConf はプラグインに config.json の雛形を置かせる（--gkill-init-config）
 	InitPluginConf initPluginConfigFunc
+	// PluginArchive は置いた同梱プラグインの archive_sources に書く値（on / off。"" なら書かない）。setup_plugin_archive.go
+	PluginArchive string
+	// PrintPluginConf はプラグインの既定の config.json を読む（--gkill-print-config。保管に対応するかを見る）
+	PrintPluginConf printPluginConfigFunc
 
 	Autostart setupAutostart
 	// Migrate はデータの形の移行（段1の migrate と同じ）
@@ -503,6 +516,10 @@ func setupPluginsForUser(ctx context.Context, opts setupRunOptions, userID strin
 	}
 	if opts.PluginLanguage != "" && opts.InitPluginConf != nil {
 		setPluginLanguages(ctx, userDir, userID, bundled, installed, opts.PluginLanguage, opts.InitPluginConf, out)
+	}
+	if opts.PluginArchive != "" && opts.InitPluginConf != nil && opts.PrintPluginConf != nil {
+		setPluginArchiveSources(ctx, userDir, userID, bundled, installed, opts.PluginArchive == pluginArchiveSourcesOn,
+			opts.PluginLanguage, opts.InitPluginConf, opts.PrintPluginConf, out)
 	}
 	return err
 }

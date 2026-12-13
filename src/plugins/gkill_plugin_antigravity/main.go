@@ -151,6 +151,9 @@ func main() {
 			if lang, ok := sdk.LanguageFromForm(form); ok {
 				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
+			if enabled, ok := sdk.ArchiveSourcesFromForm(form); ok {
+				cfg[sdk.ConfigKeyArchiveSources] = enabled
+			}
 			rememberConfig(cfg)
 			// 対象から外れたファイルは、次の走査で「消えたファイル」として
 			// 自動的にキャッシュから削除される

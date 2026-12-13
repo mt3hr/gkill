@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,6 +60,10 @@ type cacheStats struct {
 	BuildError    string
 	BuildTotal    int
 	BuildDone     int
+	// ログの保管（前回の構築の結果。ADR-0324）
+	ArchiveFiles       int
+	ArchiveSubstituted int
+	ArchiveError       string
 }
 
 // openDB はキャッシュDBを開く。何度呼んでも1回しか開かない。
@@ -322,6 +327,9 @@ func (c *pluginCache) GetStats(pluginDir string) cacheStats {
 	if unix := atoiOrZero(c.getMeta("last_scan_unix")); unix > 0 {
 		stats.LastScanUnix = int64(unix)
 	}
+	stats.ArchiveFiles = atoiOrZero(c.getMeta(sdk.ArchiveMetaFiles))
+	stats.ArchiveSubstituted = atoiOrZero(c.getMeta(sdk.ArchiveMetaSubstituted))
+	stats.ArchiveError = c.getMeta(sdk.ArchiveMetaError)
 	// 構築時のエラーは従来の「スキャン時のエラー」欄にも出す(既存UIの互換)。
 	if stats.BuildError != "" {
 		stats.LastScanError = stats.BuildError
@@ -332,6 +340,36 @@ func (c *pluginCache) GetStats(pluginDir string) cacheStats {
 // buildBatchSessions は1トランザクションで取り込むセッション数。
 // 途中で殺されても、このぶんだけやり直せばよい。テストが小さくできるよう var。
 var buildBatchSessions = 16
+
+// prepareSources は取り込み元のログを保管先へ写し、元が消えたファイルは写しを読ませる（ADR-0324）。
+// 写せなかったことは警告に出すが、同じ理由を周回ごとに出し直さない（構築は検索のたびに走る）。
+// キャッシュ DB を開けなければ写すだけ写して結果は残さない（構築のほうが同じエラーを返す）。
+func (c *pluginCache) prepareSources(pluginDir string, src expandedSource, enabled bool) expandedSource {
+	prepared, report := sdk.PrepareSources(pluginDir, src, enabled, archiveRuleOf)
+	if c.openDB(pluginDir) != nil {
+		return prepared
+	}
+	previousError := c.getMeta(sdk.ArchiveMetaError)
+	for key, value := range report.MetaValues() {
+		c.setMeta(key, value)
+	}
+	if report.Err != nil && report.Err.Error() != previousError {
+		sdk.LogWarn("%s: archive sources: %v", appName, report.Err)
+	}
+	return prepared
+}
+
+// archiveRuleOf はファイルの写し方。会話のログ（.jsonl）は追記だけ、サブエージェントの .meta.json は小さいので書き換えに追う。
+func archiveRuleOf(filePath string) sdk.ArchiveRule {
+	name := strings.ToLower(filepath.Base(filePath))
+	switch {
+	case strings.HasSuffix(name, ".jsonl"):
+		return sdk.ArchiveRule{Mode: sdk.ArchiveAppendOnly}
+	case strings.HasSuffix(name, ".meta.json"):
+		return sdk.ArchiveRule{Mode: sdk.ArchiveReplace}
+	}
+	return sdk.ArchiveRule{}
+}
 
 // ingestSessionHook はテストが取り込みに割り込むためのフック。本番では nil。
 // エラーを返すとそのバッチが失敗し、先行してコミット済みのバッチはそのまま残る。

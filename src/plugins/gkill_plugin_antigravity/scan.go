@@ -162,6 +162,10 @@ func scanSources(src sdk.ExpandedSource) ([]scannedFile, scanProblems, error) {
 				return nil
 			}
 			if entry.IsDir() {
+				// ログの保管先は辿らない（写しは PrepareSources が src.Files で渡す。ADR-0324）
+				if src.ShouldSkipDir(walkPath) {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 			info, err := entry.Info()

@@ -469,7 +469,7 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 <!-- BOUNDARY-TABLE:plugin-flags:END -->
 
 - 結果行: `--gkill-build-cache` のときプラグインは標準出力に `built` か `no_cache` を1行出し、generate_plugin_cache.go がそれで成否を決める（§11）。`--gkill-init-config` のときは `config_ready` を1行出し、setup_plugin_language.go がそれで成否を決める（ADR-0323）。
-- 個別のプラグインは `--gkill-print-manifest` / `--gkill-print-config` を自分で見る（SDK の外）。
+- 個別のプラグインは `--gkill-print-manifest` / `--gkill-print-config` を自分で見る（SDK の外）。setup は `--plugin_archive_sources` を渡されたとき、`--gkill-print-config` の出力に `archive_sources` があるプラグインにだけ書く（setup_plugin_archive.go。ADR-0324）。
 - 環境変数: `GKILL_HOME`（キャッシュの置き場所を決める。cache_path.go）、`GKILL_LOG_LEVEL`・`GKILL_LOG_ROTATE_MAX_BYTES`・`GKILL_LOG_ROTATE_KEEP`（ログ）。
 - ファイル: `$GKILL_HOME/plugins/<利用者>/<プラグイン>/manifest.json`（項目は plugin_manifest.go）と `config.json`、
   `$GKILL_HOME/caches/plugin_cache/<利用者>/<プラグイン>/cache.db`（本体の `clear_cache` も同じ場所を組む）。

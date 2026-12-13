@@ -99,6 +99,15 @@ gkill のプラグイン設定画面（`get_config_html`）で確認できる。
 - Claude Code が書く入れ子の配置: `~/.claude/projects/<プロジェクト>/<セッションID>.jsonl`
 - 平置きにコピーした配置: 同じフォルダに `<セッションID>.jsonl` と `agent-<ID>.jsonl` が並ぶ形
 
+### 4. 取り込み元のログを保管する（`archive_sources`）
+
+`config.json` の `archive_sources` が `true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へ写す（元の絶対パスをそのまま階層にする。例: `C:\a\b.jsonl` → `source_archive\C\a\b.jsonl`）。Claude Codeがログを消しても、写しから記録が残る（記録の ID は変わらない）。写しは**元が消えたものだけ**読み、元と並べては読まない。
+
+- `*.jsonl`（会話ログ）は追記だけのログとして、元が大きくなったときだけ写し直し、写しを縮めない
+- `*.meta.json`（サブエージェントの説明）は、更新時刻か大きさが違えば写し直す
+
+新しく作る雛形は `true`、キーの無い既存の `config.json` はオフとして扱う。設定画面のチェックとインストーラーのチェックでも変えられる。**オフにしても、写し済みの分は読み続ける**（要らなければ `source_archive/` を消す）。プラグインを外しても `source_archive/` は残る。設定画面に保管先・写したファイルの数・写しから読んでいるファイルの数が出る。設計は [ADR-0324](../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)。
+
 ## 取り込む内容
 
 | ファイル | 用途 |
@@ -181,6 +190,7 @@ Kyou になるのは次の2種類。
 | `types.go` | JSONL レコードと Kyou の型定義 |
 | `loader_test.go` | Kyou の切り出し・種別判定・要約・モデル名のユニットテスト |
 | `render_test.go` | 詳細 HTML（ラベル・本文と経過の分け方・チップ・エスケープ）のユニットテスト |
+| `source_archive_test.go` | 取り込み元のログの保管（元が消えても写しから記録が残る・保管しないと消える・既定値）のテスト |
 | `testdata/` | テスト用の合成トランスクリプト（`session-main.jsonl` が CLI 形式、`session-desktop.jsonl` がデスクトップアプリ形式） |
 | `manifest.json` | プラグインメタ情報 |
 | `go.mod` | 独立 Go モジュール |

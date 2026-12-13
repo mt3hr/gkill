@@ -45,11 +45,15 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
   - カスタムでもパスワードなしの印（`passwordless_local_login=true`）を付けるなら `password` は空でよく、クイックと同じく乱数を設定して捨てる。印を付けないのに空なら止める（未設定のまま作ると、リセット待ちとしてログインから弾かれる。ADR-0715）
 - **`plugin install|uninstall|list <user> ...` は exe と manifest.json だけを写し、`config.json`（利用者のプラグイン設定はここにしか無い）を残す。**
   - フォルダごと置き換えると、読み込み元の指定が黙って消える
+  - **外す（`uninstall`・setup の選択外し）ときも `source_archive/`（ログを読むプラグインが写した取り込み元のログ）だけは残す**（`uninstallPlugin`。ADR-0324）。元のアプリが消したログの唯一の写しになっていることがある。残ったフォルダには manifest.json が無いので、gkill はプラグインとして扱わない
   - `setup --components` は Inno の選択の並び（`main,plugins\<名前>`）から名前を拾う。Inno がコンポーネント名を小文字で返すので、同梱プラグインの名前は小文字に限る（ビルドが止める）
 - **`setup --plugin_language <言語>` は、置いた同梱プラグインの config.json に `language` が無いときだけ書く**（`main/common/setup_plugin_language.go`。インストーラーは `ActiveLanguage` を渡す。ADR-0323）。
   - 再インストール・修復で、利用者が設定画面で選んだ言語（空文字＝OS に合わせる、も含む）を戻さない
   - config.json が無ければ、先にプラグインを `--gkill-init-config` で単独起動して雛形を作らせる（stdout の全文が `config_ready` のときだけ成功）。language だけの config.json を先に書くと、説明と既定値の入った雛形が二度と作られない
   - 書けなくても setup は止めない（そのプラグインは OS の言語で出るだけ）。理由は出力に出す
+- **`setup --plugin_archive_sources on|off` は、置いたプラグインのうち既定の config.json（`--gkill-print-config`）に `archive_sources` があるものだけ、その値を上書きする**（`main/common/setup_plugin_archive.go`。ADR-0324）。
+  - インストーラーは「ログを保管する」のチェックを画面で見せたときだけ渡す（無人実行と、保守で「プラグインを足す・外す」以外を選んだときは渡さない）。渡さなければ setup は config.json の `archive_sources` に触らない
+  - 書けなくても setup は止めない。理由は `archive_sources: <名前>: …` の行で出力に出す
 - **`autostart` はログオン時タスクを `schtasks /Create /XML`（UTF-16）で登録する。** 中身は、その利用者の対話トークン・最小権限、実行時間の上限なし（既定の72時間で止められない）、電池の条件なし。
   - 既定と違う `--gkill_home_dir` / `--address` だけをタスクの引数へ写す（試験用のホームとポートが、タスクから起動したサーバにも届くように）
   - `stop` は `/End` のあと、待ち受けが閉じるまで待つ。新規のホームでは server_config.db を開かない（開くと作ってしまう）

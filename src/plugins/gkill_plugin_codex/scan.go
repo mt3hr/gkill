@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -117,6 +119,10 @@ func scanSources(src sdk.ExpandedSource) ([]scannedFile, error) {
 				return nil
 			}
 			if entry.IsDir() {
+				// ログの保管先は辿らない（写しは元が消えたものだけを src.Files で受け取る。ADR-0324）
+				if src.ShouldSkipDir(walkPath) {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 			info, err := entry.Info()
@@ -153,6 +159,72 @@ func scanSources(src sdk.ExpandedSource) ([]scannedFile, error) {
 type sessionIndexEntry struct {
 	ID         string `json:"id"`
 	ThreadName string `json:"thread_name"`
+}
+
+// mergeSessionIndex は session_index.jsonl を保管先の写しへ合わせ込む（sdk.ArchiveMerge）。
+//
+// スレッドごとに、元の最後の行が写しの最後の行と違えば、その行を写しの末尾へ足す。
+// readSessionIndex は後の行を勝たせるので、写しを読めば元と同じ名前になり、元から消えたスレッドの名前も残る。
+// 追記だけなので、2つのプロセスが同時に足しても同じ行が2回入るだけで壊れない。
+func mergeSessionIndex(src string, archived string) (bool, error) {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return false, err
+	}
+	previous, err := os.ReadFile(archived)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	have, _ := lastIndexLines(previous)
+	latest, order := lastIndexLines(data)
+
+	var add strings.Builder
+	if len(previous) != 0 && previous[len(previous)-1] != '\n' {
+		// 途中で止まった書き込みの残り。足す行がつながらないように改行を挟む
+		add.WriteByte('\n')
+	}
+	added := false
+	for _, threadID := range order {
+		if line := latest[threadID]; have[threadID] != line {
+			add.WriteString(line)
+			add.WriteByte('\n')
+			added = true
+		}
+	}
+	if !added {
+		return false, nil
+	}
+	file, err := os.OpenFile(archived, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return false, err
+	}
+	if _, err := file.WriteString(add.String()); err != nil {
+		_ = file.Close()
+		return false, err
+	}
+	return true, file.Close()
+}
+
+// lastIndexLines はスレッドID（小文字）ごとの最後の行と、最後の行が現れた順のスレッドIDを返す。
+func lastIndexLines(data []byte) (map[string]string, []string) {
+	last := map[string]string{}
+	position := map[string]int{}
+	for index, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimRight(line, "\r")
+		var entry sessionIndexEntry
+		if line == "" || json.Unmarshal([]byte(line), &entry) != nil || entry.ID == "" || entry.ThreadName == "" {
+			continue
+		}
+		threadID := strings.ToLower(entry.ID)
+		last[threadID] = line
+		position[threadID] = index
+	}
+	order := make([]string, 0, len(last))
+	for threadID := range last {
+		order = append(order, threadID)
+	}
+	slices.SortFunc(order, func(a, b string) int { return cmp.Compare(position[a], position[b]) })
+	return last, order
 }
 
 // readSessionIndex は スレッドID -> スレッド名 を読む。

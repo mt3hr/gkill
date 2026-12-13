@@ -17,6 +17,7 @@ import {
   isWSL,
   listPluginSources,
   parseWindowsEnvEcho,
+  referencesArchiveSources,
   pluginZipEntries,
   releaseArtifactNames,
 } from '../build_windows_installer.mjs'
@@ -135,6 +136,24 @@ describe('gkill.iss', () => {
     expect(memo).toContain('if not AIPageShown then')
   })
 
+  test('「ログを保管する」のチェックは、画面で見せたときだけ setup の --plugin_archive_sources で渡し、そのフラグが setup にある', () => {
+    // 無人実行（/VERYSILENT）でもページは通るので、WizardSilent のときは印を立てない（本番の更新で config.json を上書きしない）
+    const code = codeSection(ISS)
+    expect(code).toContain('if (CurPageID = wpSelectTasks) and (not WizardSilent) then')
+    const fn = code.slice(code.indexOf('function ArchiveSourcesParams('), code.indexOf('function SetupParams('))
+    expect(fn).toContain('if not ArchiveTaskShown then')
+    expect(fn).toContain("WizardIsTaskSelected('archivesources')")
+    expect(fn).toContain("' --plugin_archive_sources on'")
+    expect(fn).toContain("' --plugin_archive_sources off'")
+    // 新規と保守の両方の引数に付く
+    const setupParams = code.slice(code.indexOf('function SetupParams('), code.indexOf('procedure RunGkillSetup('))
+    expect(setupParams.match(/ArchiveSourcesParams\(\)/g)).toHaveLength(2)
+    // 保守では「プラグインを足す・外す」を選んだときだけチェックを出す
+    expect(code).toContain('if (PageID = wpSelectComponents) or (PageID = wpSelectTasks) then')
+    const setupGo = fs.readFileSync(path.join(COMMON_DIR, 'setup.go'), 'utf8')
+    expect(setupGo).toContain('SetupCmd.Flags().StringVar(&setupPluginArchive, "plugin_archive_sources"')
+  })
+
   test('パスワードをコマンドラインに載せない（入力ファイル経由）', () => {
     const code = codeSection(ISS)
     expect(code).toContain('--account_file')
@@ -196,6 +215,31 @@ describe('build_windows_installer', () => {
     expect(iss).toContain('Name: "plugins\\gkill_plugin_beta"; Description: "gkill_plugin_beta"\r\n')
     expect(iss).toContain('Source: "{#BuildDir}\\plugins\\gkill_plugin_alpha\\*"; DestDir: "{app}\\plugins\\gkill_plugin_alpha"; Flags: ignoreversion; Components: main')
     expect(iss).not.toMatch(/Types:/)
+  })
+
+  test('ログの保管に対応するプラグインがあれば、そのどれかを選んだときだけ出すチェックを並べる', () => {
+    const iss = generatePluginsIss([
+      { name: 'gkill_plugin_alpha', repName: 'Alpha', executable: 'gkill_plugin_alpha', archivesSources: true },
+      { name: 'gkill_plugin_beta', repName: '', executable: 'gkill_plugin_beta', archivesSources: false },
+      { name: 'gkill_plugin_gamma', repName: '', executable: 'gkill_plugin_gamma', archivesSources: true },
+    ])
+    expect(iss).toContain('[Tasks]\r\nName: "archivesources"; Description: "{cm:TaskArchiveSources}"; Components: plugins\\gkill_plugin_alpha plugins\\gkill_plugin_gamma\r\n')
+    // 既定でオン（unchecked を付けない）
+    expect(iss).not.toContain('unchecked')
+    expect(generatePluginsIss([{ name: 'gkill_plugin_beta', repName: '', executable: 'gkill_plugin_beta', archivesSources: false }])).not.toContain('[Tasks]')
+  })
+
+  test('ログの保管に対応しているかはソースの sdk.ConfigKeyArchiveSources で見る（ログを読む4本が対応）', () => {
+    const plugins = listPluginSources()
+    const archiving = plugins.filter((plugin) => plugin.archivesSources).map((plugin) => plugin.name)
+    for (const name of ['gkill_plugin_claudecode', 'gkill_plugin_codex', 'gkill_plugin_antigravity', 'gkill_plugin_vrchat']) {
+      expect(archiving).toContain(name)
+    }
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archive-plugin-'))
+    fs.writeFileSync(path.join(dir, 'main_test.go'), 'package main // sdk.ConfigKeyArchiveSources')
+    expect(referencesArchiveSources(dir)).toBe(false)
+    fs.writeFileSync(path.join(dir, 'config.go'), 'package main\nvar _ = sdk.ConfigKeyArchiveSources\n')
+    expect(referencesArchiveSources(dir)).toBe(true)
   })
 
   test('ISCC は PATH → 既定のインストール先の順に探し、無ければ null（黙って飛ばさない）', () => {

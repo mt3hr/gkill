@@ -30,6 +30,9 @@ type pluginConfig struct {
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
 	ConfiguredLanguage string
+	// ArchiveSources は取り込み元のログをプラグインのフォルダへ写して残すか（sdk.PrepareSources。ADR-0324）。
+	// キーが無い config.json はオフ。
+	ArchiveSources bool
 }
 
 // defaultConfig は config.json が無いときに書き出す既定設定。
@@ -55,8 +58,9 @@ func defaultConfigIn(lang string) sdk.Config {
 			"~/.codex/sessions",
 			"~/.codex/" + sessionIndexFileName,
 		},
-		configKeySubagentMode: subagentModeFold,
-		configKeyScanWorkers:  0,
+		configKeySubagentMode:       subagentModeFold,
+		configKeyScanWorkers:        0,
+		sdk.ConfigKeyArchiveSources: true,
 	}
 }
 
@@ -98,6 +102,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 	}
 	config.SubagentMode = parseSubagentMode(current[configKeySubagentMode])
 	config.ScanWorkers = parseWorkers(current[configKeyScanWorkers])
+	config.ArchiveSources = sdk.ArchiveSourcesEnabled(current)
 	return config
 }
 

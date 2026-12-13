@@ -640,6 +640,8 @@ type ExpandedSource struct {
 	Files []string
 	// Missing は実在しなかった、あるいは何にもマッチしなかったパターン。
 	Missing []string
+	// Exclude は走査で辿らないフォルダ（PrepareSources が入れる保管先。ShouldSkipDir で見る）。
+	Exclude []string
 }
 
 // ParseSourcePatterns は設定値をパターンのリストにする。

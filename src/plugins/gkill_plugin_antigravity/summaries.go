@@ -20,6 +20,27 @@ import (
 // 本家は WAL を使っているので、同期で写したファイルには直近の数件が載っていないことがある
 // —— そのときタイトルは最初の発言の冒頭で代用する(loader.go)。
 func readConversationSummaries(filePath string) (map[string]conversationMeta, error) {
+	rows, err := readConversationSummaryRows(filePath)
+	metas := map[string]conversationMeta{}
+	for _, row := range rows {
+		metas[strings.ToLower(row.ConversationID)] = conversationMeta{
+			ConversationID: strings.ToLower(row.ConversationID),
+			Title:          strings.TrimSpace(row.Title),
+			Project:        projectNameOf(row.WorkspaceURIs),
+		}
+	}
+	return metas, err
+}
+
+// summaryRow は conversation_summaries の1行（読む3列だけ。値は書いてあるまま）。
+type summaryRow struct {
+	ConversationID string
+	Title          string
+	WorkspaceURIs  string
+}
+
+// readConversationSummaryRows は conversation_summaries の行を読む（会話 ID が空の行は落とす）。
+func readConversationSummaryRows(filePath string) ([]summaryRow, error) {
 	// immutable=1 は使わない(WAL の残りを読めなくなる)。mode=ro で開く。
 	db, err := sql.Open("sqlite", sdk.SQLiteFileURI(filepath2uri(filePath))+"?mode=ro&_pragma=busy_timeout(3000)")
 	if err != nil {
@@ -34,22 +55,72 @@ FROM conversation_summaries`)
 	}
 	defer func() { _ = rows.Close() }()
 
-	metas := map[string]conversationMeta{}
+	var result []summaryRow
 	for rows.Next() {
-		conversationID, title, workspaces := "", "", ""
-		if err := rows.Scan(&conversationID, &title, &workspaces); err != nil {
-			return metas, fmt.Errorf("error at scan conversation_summaries %s: %w", filePath, err)
+		var row summaryRow
+		if err := rows.Scan(&row.ConversationID, &row.Title, &row.WorkspaceURIs); err != nil {
+			return result, fmt.Errorf("error at scan conversation_summaries %s: %w", filePath, err)
 		}
-		if conversationID == "" {
+		if row.ConversationID == "" {
 			continue
 		}
-		metas[strings.ToLower(conversationID)] = conversationMeta{
-			ConversationID: strings.ToLower(conversationID),
-			Title:          strings.TrimSpace(title),
-			Project:        projectNameOf(workspaces),
-		}
+		result = append(result, row)
 	}
-	return metas, rows.Err()
+	return result, rows.Err()
+}
+
+// mergeConversationSummaries は conversation_summaries.db の行を保管先の写しへ合わせ込む（sdk.ArchiveMerge）。
+//
+// 写しは読む3列だけの小さな DB（全文検索の仮想テーブルなどは写さない）。値が変わった行だけを書き、
+// 元から消えた行は写しに残す。readConversationSummaries はこの写しもそのまま読める。
+// 1つのトランザクションで書くので、常駐ビルダと generate_plugin_cache が同時に合わせ込んでも壊れない。
+func mergeConversationSummaries(src string, archived string) (bool, error) {
+	rows, err := readConversationSummaryRows(src)
+	if err != nil {
+		return false, err
+	}
+	db, err := sql.Open("sqlite", sdk.SQLiteFileURI(filepath2uri(archived))+"?_txlock=immediate&_pragma=busy_timeout(6000)")
+	if err != nil {
+		return false, fmt.Errorf("error at open archived conversation summaries %s: %w", archived, err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS conversation_summaries (
+  conversation_id TEXT PRIMARY KEY,
+  title           TEXT,
+  workspace_uris  TEXT
+)`); err != nil {
+		return false, fmt.Errorf("error at create archived conversation_summaries: %w", err)
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return false, fmt.Errorf("error at begin archived conversation_summaries tx: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+	changed := false
+	for _, row := range rows {
+		title, workspaces := "", ""
+		err := tx.QueryRow(`SELECT COALESCE(title, ''), COALESCE(workspace_uris, '') FROM conversation_summaries WHERE conversation_id = ?`,
+			row.ConversationID).Scan(&title, &workspaces)
+		if err == nil && title == row.Title && workspaces == row.WorkspaceURIs {
+			continue
+		}
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO conversation_summaries (conversation_id, title, workspace_uris) VALUES (?, ?, ?)`,
+			row.ConversationID, row.Title, row.WorkspaceURIs); err != nil {
+			return false, fmt.Errorf("error at store archived conversation_summaries: %w", err)
+		}
+		changed = true
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("error at commit archived conversation_summaries: %w", err)
+	}
+	committed = true
+	return changed, nil
 }
 
 // filepath2uri は Windows のパスを SQLite の file: URI に通る形へ直す。

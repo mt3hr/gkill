@@ -116,3 +116,29 @@ func TestLanguageFieldRendersSelect(t *testing.T) {
 		}
 	}
 }
+
+// 取り込み元のログの保管（ADR-0324）。チェックボックスは config.json の archive_sources と同じキーで送り、
+// 統計行は保管先のパスと件数を出す
+func TestArchiveSourcesFieldAndRows(t *testing.T) {
+	page := Page{
+		Lang:  "ja",
+		Stats: ArchiveRows("ja", "plugdir", 1234, 5),
+		Form:  &Form{Fields: []Field{ArchiveSourcesField("ja", true)}},
+	}
+	got := Render(page)
+	for _, want := range []string{
+		`id="gkill_archive_sources"`,
+		`archive_sources: `,
+		"このプラグインのフォルダ（<code>source_archive</code>）にも保管する",
+		"ログの保管先",
+		"1,234",
+		"元が消えて、保管から読んでいるファイル",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q が無い:\n%s", want, got)
+		}
+	}
+	if !strings.Contains(got, " checked") {
+		t.Errorf("オンなのにチェックが付いていない:\n%s", got)
+	}
+}

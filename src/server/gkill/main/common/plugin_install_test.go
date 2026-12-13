@@ -1,12 +1,14 @@
 package common
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
 // writeBundledPlugin は同梱プラグインの置き場の形（<名前>/manifest.json と実行ファイル）を作る。中身は偽物。
@@ -185,6 +187,41 @@ func TestUninstallPlugin(t *testing.T) {
 	removed, err = uninstallPlugin(userDir, "gkill_plugin_alpha")
 	if err != nil || !removed || pluginInstalled(userDir, "gkill_plugin_alpha") {
 		t.Errorf("解除できていない: removed=%v err=%v", removed, err)
+	}
+	if _, err := os.Stat(filepath.Join(userDir, "gkill_plugin_alpha")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("保管先の無いプラグインのフォルダが残っている: %v", err)
+	}
+}
+
+// 外しても、取り込み元のログの保管先（source_archive。ADR-0324）だけは残す。2回目は「入っていない」
+func TestUninstallPluginKeepsSourceArchive(t *testing.T) {
+	userDir := t.TempDir()
+	writeBundledPlugin(t, userDir, "gkill_plugin_alpha")
+	pluginDir := filepath.Join(userDir, "gkill_plugin_alpha")
+	archived := filepath.Join(pluginDir, sdk.SourceArchiveDirName, "C", "logs", "a.jsonl")
+	if err := os.MkdirAll(filepath.Dir(archived), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(archived, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pluginDir, "config.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	removed, err := uninstallPlugin(userDir, "gkill_plugin_alpha")
+	if err != nil || !removed || pluginInstalled(userDir, "gkill_plugin_alpha") {
+		t.Fatalf("解除できていない: removed=%v err=%v", removed, err)
+	}
+	if _, err := os.Stat(archived); err != nil {
+		t.Fatalf("保管したログが消えた: %v", err)
+	}
+	entries, err := os.ReadDir(pluginDir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("保管先のほかに残っている: %v %v", entries, err)
+	}
+	if removed, err := uninstallPlugin(userDir, "gkill_plugin_alpha"); err != nil || removed {
+		t.Errorf("保管先だけのフォルダを「外した」と数えた: removed=%v err=%v", removed, err)
 	}
 }
 
