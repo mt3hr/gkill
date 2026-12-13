@@ -8,7 +8,8 @@
  *    期間は外す・強制的に隠すタグは効く・ワードは全部を含む
  * 2. ApplicationConfig を読み終えるまで検索しない
  * 3. 後から始めた検索の結果を、先に始めた検索の結果が上書きしない
- * 4. 追加した記録は差し込む。ワードで絞っているときは判定できないので引き直す
+ * 4. 追加した記録は差し込む。ワードで絞っているときなど判定できないときも引き直さず、
+ *    再読込を促す知らせを出す（ADR-0424）
  * 5. 削除は一覧から in-place で除く
  * 6. 「詳細表示」は rykv を開くだけ（条件は引き継がない）
  * 7. サイドバーはタグを初期チェックせず、選んだタグを条件として上げる
@@ -57,6 +58,9 @@ import { GkillAPI } from '@/classes/api/gkill-api'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { TagStructElementData } from '@/classes/datas/config/tag-struct-element-data'
 import { refresh_kyou } from '@/classes/kyou-reload'
+import { reset_reload_needed_notice_for_test } from '@/classes/reload-needed-notice'
+import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import type { GkillMessage } from '@/classes/api/gkill-message'
 import { CheckState } from '@/pages/views/check-state'
 import type { Kyou } from '@/classes/datas/kyou'
 import type { FoldableStructModel } from '@/pages/views/foldable-struct-model'
@@ -208,7 +212,17 @@ beforeEach(() => {
     refresh_kyou_mock.mockReset()
     refresh_kyou_mock.mockResolvedValue(null)
     vi.mocked(router.replace).mockClear()
+    reset_reload_needed_notice_for_test()
 })
+
+/** ビューが出した received_messages のうち、再読込を促す知らせの件数 */
+function count_reload_needed(emitted: Array<{ event: string, args: Array<unknown> }>): number {
+    return emitted
+        .filter((entry) => entry.event === 'received_messages')
+        .flatMap((entry) => entry.args[0] as Array<GkillMessage>)
+        .filter((message) => message.message_code === GkillMessageCodes.reload_needed_for_added_kyou)
+        .length
+}
 
 afterEach(() => {
     for (const app of mounted_apps) {
@@ -344,7 +358,7 @@ describe('useSimpleRecordView', () => {
         expect(view.querys.value[0].query_id).toBe(query_id)
     })
 
-    test('ワードで絞っているときに記録を足すと、判定できないので引き直す', async () => {
+    test('ワードで絞っているときに記録を足すと、判定できないが引き直さず、再読込を促す', async () => {
         const { view, api, emitted } = mount_view()
         await flush()
         view.onRequestedSearch(cond({ keywords: '散歩' }), false)
@@ -354,13 +368,14 @@ describe('useSimpleRecordView', () => {
         view.simpleRecordViewHandlers.registered_kyou(make_kyou('added'))
         await flush()
 
-        expect(api.get_kyous.mock.calls.length).toBe(calls_before + 1)
+        expect(api.get_kyous.mock.calls.length, '記録を足しただけで検索を投げている').toBe(calls_before)
+        expect(count_reload_needed(emitted)).toBe(1)
         // ページ側の板ツリー/タグツリーの追随のために上へも上げる
         expect(emitted.some(e => e.event === 'registered_kyou')).toBe(true)
     })
 
-    test('絞っていないときに記録を足すと、再検索せずに一覧へ差し込む', async () => {
-        const { view, api } = mount_view()
+    test('絞っていないときに記録を足すと、再検索せずに一覧へ差し込む（知らせは出さない）', async () => {
+        const { view, api, emitted } = mount_view()
         await flush()
         const calls_before = api.get_kyous.mock.calls.length
         const added = make_kyou('added')
@@ -371,6 +386,19 @@ describe('useSimpleRecordView', () => {
 
         expect(api.get_kyous.mock.calls.length).toBe(calls_before)
         expect(view.match_kyous_list.value[0].map(kyou => kyou.id)).toEqual(['added'])
+        expect(count_reload_needed(emitted)).toBe(0)
+    })
+
+    test('requested_reload_list（追加した記録を引けなかった）も再検索せず、再読込を促す', async () => {
+        const { view, api, emitted } = mount_view()
+        await flush()
+        const calls_before = api.get_kyous.mock.calls.length
+
+        view.simpleRecordViewHandlers.requested_reload_list()
+        await flush()
+
+        expect(api.get_kyous.mock.calls.length).toBe(calls_before)
+        expect(count_reload_needed(emitted)).toBe(1)
     })
 
     test('削除は一覧の配列を作り直さずに除く', async () => {

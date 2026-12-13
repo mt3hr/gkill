@@ -28,5 +28,7 @@ export enum GkillMessageCodes {
     copied_error_detail = "MSG9000026",
     // 付随データ（テキスト・通知）の右クリックメニューの「内容コピー」
     copied_text_content = "MSG9000027",
-    copied_notification_content = "MSG9000028"
+    copied_notification_content = "MSG9000028",
+    // 追加した記録を、開いている一覧へその場で差し込めなかったとき（再読込を促す。ADR-0424）
+    reload_needed_for_added_kyou = "MSG9000029"
 }

@@ -530,6 +530,7 @@
     "DAY_TITLE": "Día",
     "DO_RELOAD_TITLE": "Recargar",
     "REQUESTED_RELOAD_TITLE": "Recarga iniciada. Por favor espere.",
+    "RELOAD_NEEDED_FOR_ADDED_KYOU_MESSAGE": "Recargue para mostrar el registro que añadió.",
     "KFTL_URLOG_SPLITTER_TITLE": "ーう",
     "KFTL_URLOG_URLOG_LABEL_TITLE": "Marcador",
     "KFTL_URLOG_BLANK_SKIP_SAVE_MESSAGE_TITLE": "Se omitió el marcador sin contenido",

@@ -530,6 +530,7 @@
     "DAY_TITLE": "日",
     "DO_RELOAD_TITLE": "再読込します",
     "REQUESTED_RELOAD_TITLE": "再読込を開始します。しばらくお待ちください。",
+    "RELOAD_NEEDED_FOR_ADDED_KYOU_MESSAGE": "追加した記録を画面に出すには、再読込してください",
     "KFTL_URLOG_SPLITTER_TITLE": "ーう",
     "KFTL_URLOG_URLOG_LABEL_TITLE": "ブックマーク",
     "KFTL_URLOG_BLANK_SKIP_SAVE_MESSAGE_TITLE": "内容がないブックマークの保存がスキップされました",

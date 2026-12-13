@@ -15,14 +15,21 @@ import { can_decide_query_locally, decide_local_insert, insert_kyou_sorted } fro
  * 差し替わってから戻るので、数十万件の環境では毎回数秒の再取得とチラつきが起きていた。
  * 削除(splice)と更新(1件差し替え)は既にこの方式なので、追加だけが取り残されていた。
  *
+ * **差し込めない列も再検索しない**（ADR-0424）。クライアントで判定しきれない条件の列・
+ * 引き直せなかった記録・何行で出るか分からない記録は、`onReloadNeeded` で
+ * 呼び出し元へ知らせるだけにする。呼び出し元は「再読込すれば出る」と知らせる。
+ *
  * rykv と mi はコピー由来の対称実装なので、手順はここに1つだけ置く。
  */
 
 export interface RegisteredKyouLocalInsertOptions {
     querys: Ref<Array<FindKyouQuery>>
     match_kyous_list: Ref<Array<Array<Kyou>>>
-    /** クライアントで判定しきれない条件の列を、従来どおり丸ごと引き直す */
-    reload_list_by_query_id: (query_id: string) => Promise<void>
+    /**
+     * 差し込めなかった列があったとき、1回の追加につき1回だけ呼ぶ（列の query_id を渡す）。
+     * **ここで列を再検索しないこと**（ADR-0424）。ビューは再読込を促す知らせを出す
+     */
+    onReloadNeeded: (query_ids: Array<string>) => void
     /** 差し込みで列の中身が変わったあとの追随(件数カレンダー・Dnoteの再集計など) */
     onColumnMutated?: (query_id: string) => void
 }
@@ -47,19 +54,20 @@ function build_refresh_query(query: FindKyouQuery): FindKyouQuery | undefined {
 }
 
 export function useRegisteredKyouLocalInsert(options: RegisteredKyouLocalInsertOptions) {
-    const { querys, match_kyous_list, reload_list_by_query_id } = options
+    const { querys, match_kyous_list, onReloadNeeded } = options
 
-    function apply_to_column(query_id: string, refreshed: Kyou): void {
+    /** @returns 差し込めなかった（再読込が要る）なら false */
+    function apply_to_column(query_id: string, refreshed: Kyou): boolean {
         // await中に列の削除・並べ替え・再検索が起きうる。列はquery_idで引き直す
         // (index を await をまたいで持つと別の列へ差し込んでしまう)
         const current_index = querys.value.findIndex(query => query.query_id === query_id)
         if (current_index === -1) {
-            return
+            return true
         }
         const current_query = querys.value[current_index]
         const current_list = match_kyous_list.value[current_index]
         if (!current_query || !current_list) {
-            return
+            return true
         }
 
         // 同一インスタンスを複数の列に置くと、後段の load_typed_datas 等で副作用が出る。
@@ -67,11 +75,10 @@ export function useRegisteredKyouLocalInsert(options: RegisteredKyouLocalInsertO
         // その意味でもクローンを渡す必要がある
         const decision = decide_local_insert(refreshed.clone(), current_query)
         if (decision.kind === 'undecidable') {
-            void reload_list_by_query_id(query_id)
-            return
+            return false
         }
         if (decision.kind === 'skip') {
-            return
+            return true
         }
         let is_mutated = false
         for (const row of decision.rows) {
@@ -80,6 +87,7 @@ export function useRegisteredKyouLocalInsert(options: RegisteredKyouLocalInsertO
         if (is_mutated) {
             options.onColumnMutated?.(query_id)
         }
+        return true
     }
 
     /**
@@ -99,6 +107,10 @@ export function useRegisteredKyouLocalInsert(options: RegisteredKyouLocalInsertO
         // 同じ値を渡して1往復に合流させる
         const requested_at = requested_at_arg ?? new_reload_batch()
 
+        // 差し込めなかった列。最後に1回だけ知らせる（列ごと・グループごとに知らせると、
+        // 1件の追加で同じ知らせが列の数だけ出る）
+        const reload_needed_query_ids = new Array<string>()
+
         // 列の同一性は query_id。ここでスナップショットを取り、以降 index は使わない
         const groups = new Map<string, { query: FindKyouQuery | undefined, query_ids: Array<string> }>()
         for (const query of querys.value) {
@@ -107,7 +119,7 @@ export function useRegisteredKyouLocalInsert(options: RegisteredKyouLocalInsertO
             }
             const gate = can_decide_query_locally(query)
             if (!gate.ok) {
-                void reload_list_by_query_id(query.query_id)
+                reload_needed_query_ids.push(query.query_id)
                 continue
             }
             const group_key = build_refresh_group_key(query)
@@ -118,28 +130,30 @@ export function useRegisteredKyouLocalInsert(options: RegisteredKyouLocalInsertO
             }
             groups.set(group_key, { query: build_refresh_query(query), query_ids: [query.query_id] })
         }
-        if (groups.size === 0) {
-            return
-        }
-
         // グループ単位で並行に引く。列ごとに直列awaitすると列数ぶん待つことになる
-        await Promise.all(Array.from(groups.values()).map(async (group) => {
-            const refreshed = await refresh_kyou(kyou, group.query, requested_at)
-            // 引けなかった列は従来どおり引き直す(半端な行を差し込むより安全)
-            if (!refreshed || !refreshed.id) {
-                for (const query_id of group.query_ids) {
-                    void reload_list_by_query_id(query_id)
+        try {
+            await Promise.all(Array.from(groups.values()).map(async (group) => {
+                const refreshed = await refresh_kyou(kyou, group.query, requested_at)
+                // 引けなかった列には差し込まない(半端な行を差し込むより、再読込を促すほうが安全)
+                if (!refreshed || !refreshed.id) {
+                    reload_needed_query_ids.push(...group.query_ids)
+                    return
                 }
-                return
+                // 消えたものは差し込まない。再読込も要らない
+                if (refreshed.is_deleted) {
+                    return
+                }
+                for (const query_id of group.query_ids) {
+                    if (!apply_to_column(query_id, refreshed)) {
+                        reload_needed_query_ids.push(query_id)
+                    }
+                }
+            }))
+        } finally {
+            if (reload_needed_query_ids.length !== 0) {
+                onReloadNeeded(reload_needed_query_ids)
             }
-            // 消えたものは差し込まない。再検索も要らない
-            if (refreshed.is_deleted) {
-                return
-            }
-            for (const query_id of group.query_ids) {
-                apply_to_column(query_id, refreshed)
-            }
-        }))
+        }
     }
 
     function onRegisteredKyou(raw: unknown): void {

@@ -58,7 +58,8 @@ Vitest
 | `src/client/__tests__/unit/classes/delayed-loading.test.ts` | 読み込み中表示の遅延（速く終わった読み込みで明滅させない） |
 | `src/client/__tests__/unit/classes/use-device-kind.test.ts` | 端末種別の判定（PC / タブレット / スマートフォン）とシングルトン性・リアクティブ性 |
 | `src/client/__tests__/unit/classes/kyou-reload.test.ts` | Kyou の引き直し手順（キャッシュ削除→reload→型付きデータ再取得の順、添付タグの強制再取得、同一更新由来の合流、失敗時のリトライ、引き直し中フラグ） |
-| `src/client/__tests__/unit/classes/kyou-local-insert.test.ts` | 追加した記録を再検索せず列へ差し込む判定と整列（判定できる/できないフィルタの切り分け、タグ・rep・カレンダー・時間帯・mi の一致判定、並び順、冪等な差し込み） |
+| `src/client/__tests__/unit/classes/kyou-local-insert.test.ts` | 追加した記録を再検索せず列へ差し込む判定と整列（判定できる/できないフィルタの切り分け、打刻が開始の1行で済むときだけ判定できること、射影を判定できなくても rep・タグで外れる記録は対象外にすること、タグ・rep・カレンダー・時間帯・mi の一致判定、並び順、冪等な差し込み） |
+| `src/client/__tests__/unit/classes/reload-needed-notice.test.ts` | 追加した記録を差し込めなかったときの再読込を促す知らせ（ADR-0424）。info の知らせを1件作ること、表示中（2.5 秒）は同じ知らせを積まないこと |
 | `src/client/__tests__/unit/classes/kyou-calendar-model.test.ts` | rykv の件数カレンダーの「カレンダー表示」の描き分け（`kyou-calendar-model.ts`）。種類の判定（`mirekyou_*` を mi と取り違えない）、TimeIs の2射影を1件に畳む、表示範囲と画面送り、型付きデータを引く対象（Mi は全部・TimeIs は遡りの窓まで・月表示は点の記録の本文を引かない）、TimeIs のブロック（実行中は今まで伸ばす・日またぎ・重なり・壊れたデータ）、Mi の予定ブロックと期限の印と作成日の終日欄、点の記録の時間帯×種類のまとめと月表示の件数バッジ、画像の idf も描くこと、チップの積み方（「+N」へのまとめ）、DTO の読み方（Go のゼロ値の時刻は値なし） |
 | `src/client/__tests__/unit/classes/exported-kyou-payload.test.ts` | 「HTML で出力」したファイルへ焼き込まれた JSON の実体化。データクラスへ詰め替えて日時を `Date` へ戻すこと、列が `kyou_ids` の参照から本体へ解決されること（列をまたいで同じ記録を指すこと）、欄が欠けていても空で埋めること |
 | `src/client/__tests__/unit/classes/export-i18n.test.ts` | 出力 HTML の中のロケール（`export-i18n.ts`）。7言語だけを受け入れ（`is_supported_locale`）、ja・未対応のロケール・壊れたメッセージでは焼き込みを当てない（`apply_baked_locale`）。出力 HTML は通信をしないので、ja 以外のメッセージは焼き込みから読む |

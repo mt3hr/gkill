@@ -530,6 +530,7 @@
     "DAY_TITLE": "일",
     "DO_RELOAD_TITLE": "새로고침",
     "REQUESTED_RELOAD_TITLE": "새로고침을 시작합니다. 잠시 기다려 주세요.",
+    "RELOAD_NEEDED_FOR_ADDED_KYOU_MESSAGE": "추가한 기록을 표시하려면 새로고침하세요.",
     "KFTL_URLOG_SPLITTER_TITLE": "ーう",
     "KFTL_URLOG_URLOG_LABEL_TITLE": "북마크",
     "KFTL_URLOG_BLANK_SKIP_SAVE_MESSAGE_TITLE": "내용이 없는 북마크의 저장이 건너뛰어졌습니다",

@@ -8,6 +8,9 @@
  *
  * 使ってよい情報は「そのタグがタグツリーに無かった」という決定可能な事実だけ。
  * 既知のタグは「利用者が意図的に外した」可能性があるので触らない。
+ *
+ * 条件を足した列は再検索しない（ADR-0424）。代わりに onColumnsPatched を
+ * 書き換えと同じ抑止の中で1回呼び、ビューが focused_query と保存を揃える。
  */
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { nextTick, ref, type Ref } from 'vue'
@@ -92,16 +95,21 @@ describe('useRegisteredTagColumnFilter', () => {
     let querys: Ref<Array<FindKyouQuery>>
     let querys_backup: Ref<Array<FindKyouQuery>>
     let known_tag_names: Set<string>
-    let reload_list_by_query_id: ReturnType<typeof vi.fn>
+    let onColumnsPatched: ReturnType<typeof vi.fn>
     let suppressed_depth: number
     let wrote_inside_suppression: boolean
+    /** onColumnsPatched が呼ばれた時点で抑止の中だったか */
+    let patched_inside_suppression: Array<boolean>
 
     function build() {
         return useRegisteredTagColumnFilter({
             querys,
             querys_backup,
             is_known_tag_name: (tag_name: string) => known_tag_names.has(tag_name),
-            reload_list_by_query_id: reload_list_by_query_id as unknown as (query_id: string) => Promise<void>,
+            onColumnsPatched: (patched_query_ids: Array<string>) => {
+                patched_inside_suppression.push(suppressed_depth > 0)
+                onColumnsPatched(patched_query_ids)
+            },
             run_with_sidebar_search_suppressed: (fn: () => void) => {
                 suppressed_depth++
                 const before = querys.value.map(q => q.tags?.join(',') ?? 'null').join('|')
@@ -119,12 +127,13 @@ describe('useRegisteredTagColumnFilter', () => {
         querys = ref([make_query({ query_id: 'col1', tags: ['no tags'] })])
         querys_backup = ref([make_query({ query_id: 'col1', tags: ['no tags'] })])
         known_tag_names = new Set<string>()
-        reload_list_by_query_id = vi.fn().mockResolvedValue(undefined)
+        onColumnsPatched = vi.fn()
         suppressed_depth = 0
         wrote_inside_suppression = false
+        patched_inside_suppression = []
     })
 
-    test('既知のタグでは列も backup も動かず、引き直しも走らない', async () => {
+    test('既知のタグでは列も backup も動かず、ビューへの知らせも無い', async () => {
         known_tag_names.add('既知タグ')
         const { onRegisteredTag } = build()
 
@@ -133,10 +142,10 @@ describe('useRegisteredTagColumnFilter', () => {
 
         expect(querys.value[0].tags).toEqual(['no tags'])
         expect(querys_backup.value[0].tags).toEqual(['no tags'])
-        expect(reload_list_by_query_id).not.toHaveBeenCalled()
+        expect(onColumnsPatched).not.toHaveBeenCalled()
     })
 
-    test('未知のタグでは querys と querys_backup の両方が書き換わり、その列を引き直す', async () => {
+    test('未知のタグでは querys と querys_backup の両方が書き換わり、書き換えた列をビューへ知らせる（再検索はしない）', async () => {
         const { onRegisteredTag } = build()
 
         expect(onRegisteredTag(make_tag('新タグ'))).toBe(true)
@@ -144,8 +153,8 @@ describe('useRegisteredTagColumnFilter', () => {
 
         expect(querys.value[0].tags).toEqual(['no tags', '新タグ'])
         expect(querys_backup.value[0].tags).toEqual(['no tags', '新タグ'])
-        expect(reload_list_by_query_id).toHaveBeenCalledTimes(1)
-        expect(reload_list_by_query_id).toHaveBeenCalledWith('col1')
+        expect(onColumnsPatched).toHaveBeenCalledTimes(1)
+        expect(onColumnsPatched).toHaveBeenCalledWith(['col1'])
     })
 
     test('列の同一性(query_id)は保たれる', async () => {
@@ -156,7 +165,7 @@ describe('useRegisteredTagColumnFilter', () => {
         expect(querys_backup.value[0].query_id).toBe('col1')
     })
 
-    test('1tickに3件来ても引き直しは列あたり1回で、3タグとも入る', async () => {
+    test('1tickに3件来てもビューへの知らせは1回で、3タグとも入る', async () => {
         const { onRegisteredTag } = build()
 
         onRegisteredTag(make_tag('A'))
@@ -165,7 +174,7 @@ describe('useRegisteredTagColumnFilter', () => {
         await nextTick()
 
         expect(querys.value[0].tags).toEqual(['no tags', 'A', 'B', 'C'])
-        expect(reload_list_by_query_id).toHaveBeenCalledTimes(1)
+        expect(onColumnsPatched).toHaveBeenCalledTimes(1)
     })
 
     test('既知判定は onRegisteredTag を呼んだその場で行う（フラッシュ前に既知へ転じても足される）', async () => {
@@ -187,7 +196,14 @@ describe('useRegisteredTagColumnFilter', () => {
         expect(suppressed_depth).toBe(0)
     })
 
-    test('tags が null の列と tags_and の列は引き直さない', async () => {
+    test('ビューへの知らせも同じ抑止の中で呼ぶ（focused_query の差し替えがサイドバー検索を誘発しないように）', async () => {
+        const { onRegisteredTag } = build()
+        onRegisteredTag(make_tag('新タグ'))
+        await nextTick()
+        expect(patched_inside_suppression).toEqual([true])
+    })
+
+    test('tags が null の列と tags_and の列は書き換えず、知らせにも含めない', async () => {
         querys.value = [
             make_query({ query_id: 'null列', tags: null }),
             make_query({ query_id: 'and列', tags: ['no tags'], tags_and: true }),
@@ -202,8 +218,8 @@ describe('useRegisteredTagColumnFilter', () => {
         expect(querys.value[0].tags).toBeNull()
         expect(querys.value[1].tags).toEqual(['no tags'])
         expect(querys.value[2].tags).toEqual(['no tags', '新タグ'])
-        expect(reload_list_by_query_id).toHaveBeenCalledTimes(1)
-        expect(reload_list_by_query_id).toHaveBeenCalledWith('or列')
+        expect(onColumnsPatched).toHaveBeenCalledTimes(1)
+        expect(onColumnsPatched).toHaveBeenCalledWith(['or列'])
     })
 
     test('apply_new_tag_names は既知判定をやり直さない（他画面からの通知用）', async () => {
@@ -214,6 +230,6 @@ describe('useRegisteredTagColumnFilter', () => {
         await nextTick()
 
         expect(querys.value[0].tags).toEqual(['no tags', '新タグ'])
-        expect(reload_list_by_query_id).toHaveBeenCalledTimes(1)
+        expect(onColumnsPatched).toHaveBeenCalledTimes(1)
     })
 })

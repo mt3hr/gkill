@@ -4,7 +4,8 @@
  *
  * コンポーザブル単体の試験は registered-tag-column-filter.test.ts が持っているので、
  * ここが見るのは配線そのもの ―― 判定が emit より前で走ること、
- * 引き直しが列あたり1本であること、条件が localStorage へ落ちること。
+ * 条件を足した列を再検索しないこと（ADR-0424）、条件が localStorage へ落ちること、
+ * フォーカス列ならサイドバーの focused_query も新しい条件へ揃うこと。
  *
  * rykv と mi はコピー由来の対称実装なので、片方だけ配線が抜けても
  * 「rykvでは残るが mi では消える」という気付きにくいズレになる。
@@ -81,6 +82,8 @@ function make_tag_filtered_query(query_id: string, tags: Array<string> | null, t
 interface ColumnViewUnderTest {
   querys: { value: Array<FindKyouQuery> }
   match_kyous_list: { value: Array<Array<unknown>> }
+  focused_query: { value: FindKyouQuery }
+  focused_column_index: { value: number }
   crudRelayHandlers: { registered_tag: (tag: Tag) => void }
 }
 
@@ -136,7 +139,7 @@ describe.each(view_cases)('$name 新規タグの列条件への反映', ({ creat
     emits_spy = vi.fn()
   })
 
-  test('未知タグを付けると、その列の tags へ足して1本だけ引き直す', async () => {
+  test('未知タグを付けると、その列の tags へ足す。再検索はしない', async () => {
     const { pending_get_kyous, view } = create(emits_spy)
     setupColumns(view, [make_tag_filtered_query('col-a', ['no tags'])], [[]])
 
@@ -145,7 +148,37 @@ describe.each(view_cases)('$name 新規タグの列条件への反映', ({ creat
     await flushAsync()
 
     expect(view.querys.value[0].tags).toEqual(['no tags', '新タグ'])
-    expect(pending_get_kyous.length, '引き直しは列あたり1本').toBe(1)
+    // 目当ての記録は、このあと届く registered_kyou の局所挿入が拾う
+    expect(pending_get_kyous.length, '条件を足しただけで列を再検索している').toBe(0)
+  })
+
+  test('フォーカス列の条件を足したら、サイドバーの focused_query も新しい条件へ揃える', async () => {
+    const { view } = create(emits_spy)
+    setupColumns(view, [make_tag_filtered_query('col-a', ['no tags'])], [[]])
+
+    view.crudRelayHandlers.registered_tag(make_tag('新タグ'))
+    await nextTick()
+    await flushAsync()
+
+    // 古いまま残すと、次にサイドバーから検索したとき古い条件が列を上書きして、足したタグが消える
+    expect(view.focused_query.value.query_id).toBe('col-a')
+    expect(view.focused_query.value.tags).toEqual(['no tags', '新タグ'])
+  })
+
+  test('フォーカスしていない列だけを書き換えたら、focused_query は動かさない', async () => {
+    const { view } = create(emits_spy)
+    setupColumns(view, [
+      make_tag_filtered_query('col-null', null),
+      make_tag_filtered_query('col-or', ['no tags']),
+    ], [[], []])
+
+    view.crudRelayHandlers.registered_tag(make_tag('新タグ'))
+    await nextTick()
+    await flushAsync()
+
+    expect(view.querys.value[1].tags).toEqual(['no tags', '新タグ'])
+    expect(view.focused_query.value.query_id).toBe('col-null')
+    expect(view.focused_query.value.tags).toBeNull()
   })
 
   test('列の同一性(query_id)は保たれる', async () => {
@@ -159,7 +192,7 @@ describe.each(view_cases)('$name 新規タグの列条件への反映', ({ creat
     expect(view.querys.value[0].query_id).toBe('col-a')
   })
 
-  test('引き直しを通じて新タグ入りの条件が保存される', async () => {
+  test('新タグ入りの条件が保存される（再検索しないので自分で保存する）', async () => {
     const { api, view } = create(emits_spy)
     setupColumns(view, [make_tag_filtered_query('col-a', ['no tags'])], [[]])
 
@@ -167,16 +200,15 @@ describe.each(view_cases)('$name 新規タグの列条件への反映', ({ creat
     await nextTick()
     await flushAsync()
 
-    // 自分で localStorage へ書かず、search() の set_saved_* に乗ることを確かめる。
-    // 「条件だけ変わって引き直さない」経路を作ると、次回起動時だけ列が変わる
+    // 保存を落とすと、次回起動時だけ列の条件が古く戻り、足したタグの記録が消える
     const saved = api[saved_querys_key] as ReturnType<typeof vi.fn>
-    expect(saved, '検索を通っていない（条件だけ書き換えている）').toHaveBeenCalled()
+    expect(saved, '条件だけ書き換えて保存していない').toHaveBeenCalled()
     const last_saved = saved.mock.calls[saved.mock.calls.length - 1][0] as Array<FindKyouQuery>
     expect(last_saved[0].tags).toEqual(['no tags', '新タグ'])
   })
 
-  test('既知のタグでは列も引き直しも動かない（利用者が外したチェックを尊重する）', async () => {
-    const { pending_get_kyous, view } = create(emits_spy)
+  test('既知のタグでは列も保存も動かない（利用者が外したチェックを尊重する）', async () => {
+    const { api, pending_get_kyous, view } = create(emits_spy)
     setupColumns(view, [make_tag_filtered_query('col-a', ['no tags'])], [[]])
 
     view.crudRelayHandlers.registered_tag(make_tag('既知タグ'))
@@ -185,9 +217,10 @@ describe.each(view_cases)('$name 新規タグの列条件への反映', ({ creat
 
     expect(view.querys.value[0].tags).toEqual(['no tags'])
     expect(pending_get_kyous.length).toBe(0)
+    expect(api[saved_querys_key] as ReturnType<typeof vi.fn>).not.toHaveBeenCalled()
   })
 
-  test('tags が null の列と tags_and の列は引き直さない', async () => {
+  test('tags が null の列と tags_and の列は書き換えない', async () => {
     const { pending_get_kyous, view } = create(emits_spy)
     setupColumns(view, [
       make_tag_filtered_query('col-null', null),
@@ -203,7 +236,7 @@ describe.each(view_cases)('$name 新規タグの列条件への反映', ({ creat
     // AND 列に足すと ["no tags","新タグ"] の積が必ず空になり、列が丸ごと消える
     expect(view.querys.value[1].tags).toEqual(['no tags'])
     expect(view.querys.value[2].tags).toEqual(['no tags', '新タグ'])
-    expect(pending_get_kyous.length).toBe(1)
+    expect(pending_get_kyous.length).toBe(0)
   })
 
   test('親への registered_tag の中継は止めない（タグツリーの同期はそちらが行う）', async () => {

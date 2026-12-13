@@ -1,9 +1,11 @@
 /**
  * useDashboardView の再読込まわりの検証（画面全機能は狙わない）。
  *
- * 1. registered_kyou のデバウンス。KFTLで複数行を一度に投げると registered_kyou が
- *    連続発火するので、300ms まとめて1回だけ取り直す。まとめないと行数ぶん全体検索が走る。
- * 2. アンマウント後にタイマーが残らないこと。残ると画面を離れたあとに検索が飛ぶ。
+ * 1. registered_kyou は取り直さない（ADR-0424）。Mi リストと Dnote の記録へその場で差し込み、
+ *    Dnote は手元の記録で集計し直す。KFTLで複数行を一度に投げると registered_kyou が
+ *    連続発火するので、集計し直しは 300ms まとめて1回にする。
+ *    差し込めないとき（判定できない・引き直せない）は取り直さず、再読込を促す知らせを出す。
+ * 2. アンマウント後にタイマーが残らないこと。残ると画面を離れたあとに集計が走る。
  * 3. reload_kyou は Mi リスト / チェック済み / 開いているダイアログの3箇所を、
  *    同じ requested_at で引き直す。同じ値を渡さないと3系統が別々に往復する。
  * 4. dashboardKyouHandlers の結線。以前は RykvDialogHost に closed と
@@ -53,6 +55,9 @@ import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { OpenedRykvDialog } from '@/pages/views/rykv-dialog-kind'
 import type { DashboardViewProps } from '@/pages/views/dashboard-view-props'
 import type { DashboardViewEmits } from '@/pages/views/dashboard-view-emits'
+import { reset_reload_needed_notice_for_test } from '@/classes/reload-needed-notice'
+import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import type { GkillMessage } from '@/classes/api/gkill-message'
 
 const new_reload_batch_mock = vi.mocked(new_reload_batch)
 const refresh_kyou_mock = vi.mocked(refresh_kyou)
@@ -105,6 +110,37 @@ function make_insertable_kyou(id: string): Kyou {
     return kyou as unknown as Kyou
 }
 
+/**
+ * Dnote の記録へ差し込める記録（今日のメモ）。
+ * Miリスト（for_mi）には原理的に入らないので、Miリストは「対象外」で済む
+ */
+function make_insertable_kmemo(id: string): Kyou {
+    const now = new Date()
+    const kyou = {
+        id: id,
+        data_type: 'kmemo',
+        rep_name: 'kmemo_rep',
+        related_time: now,
+        create_time: now,
+        update_time: now,
+        is_deleted: false,
+        attached_tags: [],
+        typed_mi: null,
+        typed_mirekyou: null,
+        clone: () => make_insertable_kmemo(id),
+    }
+    return kyou as unknown as Kyou
+}
+
+/** ビューが出した received_messages のうち、再読込を促す知らせの件数 */
+function count_reload_needed(emitted: Array<{ event: string, args: Array<unknown> }>): number {
+    return emitted
+        .filter((entry) => entry.event === 'received_messages')
+        .flatMap((entry) => entry.args[0] as Array<GkillMessage>)
+        .filter((message) => message.message_code === GkillMessageCodes.reload_needed_for_added_kyou)
+        .length
+}
+
 function make_fake_api() {
     return {
         get_session_id: vi.fn(() => 'test-session'),
@@ -142,11 +178,12 @@ function make_view_application_config(): ApplicationConfig {
 
 let mounted_apps = new Array<ReturnType<typeof createApp>>()
 
-function mount_view(options?: { reload_all?: () => Promise<void>, reload_dnote?: () => Promise<void> }) {
+function mount_view(options?: { reload_all?: () => Promise<void>, reaggregate_dnote?: () => Promise<void> }) {
     let view: ReturnType<typeof useDashboardView> | null = null
     const emitted = new Array<{ event: string, args: Array<unknown> }>()
+    const api = make_fake_api()
     const props = reactive({
-        gkill_api: make_fake_api() as unknown as GkillAPI,
+        gkill_api: api as unknown as GkillAPI,
         application_config: make_view_application_config(),
         app_title_bar_height: 50,
         app_content_height: 900,
@@ -166,7 +203,7 @@ function mount_view(options?: { reload_all?: () => Promise<void>, reload_dnote?:
     const app = createApp(Host)
     app.mount(document.createElement('div'))
     mounted_apps.push(app)
-    return { app: app, view: view!, emitted: emitted }
+    return { app: app, view: view!, emitted: emitted, api: api }
 }
 
 beforeEach(() => {
@@ -180,6 +217,7 @@ beforeEach(() => {
     refresh_kyou_mock.mockResolvedValue(null)
     refresh_kyou_in_list_mock.mockReset()
     refresh_kyou_in_list_mock.mockResolvedValue(undefined)
+    reset_reload_needed_notice_for_test()
 })
 
 afterEach(() => {
@@ -191,71 +229,83 @@ afterEach(() => {
     vi.restoreAllMocks()
 })
 
-describe('registered_kyou のデバウンス', () => {
-    // Dnoteは集計なので局所挿入できず、追加のたびにまとめて取り直す。
-    // Miリストのほうは局所挿入で済ませ、引き直せなかったときだけ reload_all へ落とす
-    test('連続して登録されてもDnoteの取り直しは1回にまとまる', async () => {
-        const reload_dnote = vi.fn().mockResolvedValue(undefined)
-        const { view } = mount_view({ reload_dnote: reload_dnote })
+describe('registered_kyou は取り直さない', () => {
+    // Miリストと Dnote の記録へその場で差し込む。Dnote は手元の記録で集計し直すだけで、
+    // サーバへは取りに行かない。差し込めないときは取り直さず再読込を促す（ADR-0424）
+    test('連続して登録されても Dnote の集計し直しは1回にまとまり、取りには行かない', async () => {
+        const reaggregate_dnote = vi.fn().mockResolvedValue(undefined)
+        refresh_kyou_mock.mockImplementation(async (kyou: Kyou) => make_insertable_kmemo(kyou.id))
+        const { view, api, emitted } = mount_view({ reaggregate_dnote: reaggregate_dnote })
 
-        view.dashboardKyouHandlers.registered_kyou(make_kyou('kyou-1'))
-        view.dashboardKyouHandlers.registered_kyou(make_kyou('kyou-2'))
+        view.dashboardKyouHandlers.registered_kyou(make_insertable_kmemo('kyou-1'))
+        view.dashboardKyouHandlers.registered_kyou(make_insertable_kmemo('kyou-2'))
 
         await vi.advanceTimersByTimeAsync(299)
-        expect(reload_dnote, '300ms 経つ前に取り直している').not.toHaveBeenCalled()
+        expect(reaggregate_dnote, '300ms 経つ前に集計し直している').not.toHaveBeenCalled()
 
         await vi.advanceTimersByTimeAsync(1)
-        expect(reload_dnote, '登録のたびにDnoteの再集計が走っている（まとめられていない）').toHaveBeenCalledTimes(1)
+        expect(reaggregate_dnote, '登録のたびにDnoteの再集計が走っている（まとめられていない）').toHaveBeenCalledTimes(1)
+        expect(view.dnote_kyous.value.map(kyou => kyou.id).sort()).toEqual(['kyou-1', 'kyou-2'])
+        expect(api.get_kyous, '記録を足しただけで検索を投げている').not.toHaveBeenCalled()
+        expect(count_reload_needed(emitted)).toBe(0)
     })
 
-    test('間隔を空けた登録はそれぞれ取り直す', async () => {
-        const reload_dnote = vi.fn().mockResolvedValue(undefined)
-        const { view } = mount_view({ reload_dnote: reload_dnote })
+    test('間隔を空けた登録はそれぞれ集計し直す', async () => {
+        const reaggregate_dnote = vi.fn().mockResolvedValue(undefined)
+        refresh_kyou_mock.mockImplementation(async (kyou: Kyou) => make_insertable_kmemo(kyou.id))
+        const { view } = mount_view({ reaggregate_dnote: reaggregate_dnote })
 
-        view.dashboardKyouHandlers.registered_kyou(make_kyou('kyou-1'))
+        view.dashboardKyouHandlers.registered_kyou(make_insertable_kmemo('kyou-1'))
         await vi.advanceTimersByTimeAsync(300)
-        view.dashboardKyouHandlers.registered_kyou(make_kyou('kyou-2'))
+        view.dashboardKyouHandlers.registered_kyou(make_insertable_kmemo('kyou-2'))
         await vi.advanceTimersByTimeAsync(300)
 
-        expect(reload_dnote).toHaveBeenCalledTimes(2)
+        expect(reaggregate_dnote).toHaveBeenCalledTimes(2)
     })
 
-    test('局所挿入できたときは全体検索を投げない', async () => {
+    test('Miリストへ差し込めたら全体を取り直さない。Dnote は Mi の射影を判定できないので再読込を促す', async () => {
         const reload_all = vi.fn().mockResolvedValue(undefined)
-        const reload_dnote = vi.fn().mockResolvedValue(undefined)
+        const reaggregate_dnote = vi.fn().mockResolvedValue(undefined)
         refresh_kyou_mock.mockResolvedValue(make_insertable_kyou('kyou-1'))
-        const { view } = mount_view({ reload_all: reload_all, reload_dnote: reload_dnote })
+        const { view, api, emitted } = mount_view({ reload_all: reload_all, reaggregate_dnote: reaggregate_dnote })
 
         view.dashboardKyouHandlers.registered_kyou(make_insertable_kyou('kyou-1'))
         await vi.advanceTimersByTimeAsync(1000)
 
         expect(view.mi_kyous.value.map(kyou => kyou.id)).toEqual(['kyou-1'])
+        expect(view.dnote_kyous.value, '射影を判定できない Mi を Dnote の記録へ差し込んでいる').toHaveLength(0)
+        expect(reaggregate_dnote).not.toHaveBeenCalled()
         expect(reload_all, '差し込めたのに全体検索まで投げている').not.toHaveBeenCalled()
-        expect(reload_dnote).toHaveBeenCalledTimes(1)
+        expect(api.get_kyous).not.toHaveBeenCalled()
+        expect(count_reload_needed(emitted)).toBe(1)
     })
 
-    test('引き直せなかったときは全体検索へフォールバックする', async () => {
+    test('引き直せなかったときは取り直さず、再読込を促す', async () => {
         const reload_all = vi.fn().mockResolvedValue(undefined)
         refresh_kyou_mock.mockResolvedValue(null)
-        const { view } = mount_view({ reload_all: reload_all })
+        const { view, api, emitted } = mount_view({ reload_all: reload_all })
 
         view.dashboardKyouHandlers.registered_kyou(make_kyou('kyou-1'))
         await vi.advanceTimersByTimeAsync(300)
 
-        expect(reload_all).toHaveBeenCalledTimes(1)
+        expect(reload_all, '再読込を促すはずが全体を取り直している').not.toHaveBeenCalled()
+        expect(api.get_kyous).not.toHaveBeenCalled()
+        expect(count_reload_needed(emitted), 'Miリストと Dnote の両方で差し込めなくても知らせは1件').toBe(1)
     })
 
     test('アンマウント後はタイマーが残らない', async () => {
         const reload_all = vi.fn().mockResolvedValue(undefined)
-        const reload_dnote = vi.fn().mockResolvedValue(undefined)
-        const { app, view } = mount_view({ reload_all: reload_all, reload_dnote: reload_dnote })
+        const reaggregate_dnote = vi.fn().mockResolvedValue(undefined)
+        refresh_kyou_mock.mockImplementation(async (kyou: Kyou) => make_insertable_kmemo(kyou.id))
+        const { app, view } = mount_view({ reload_all: reload_all, reaggregate_dnote: reaggregate_dnote })
 
-        view.dashboardKyouHandlers.registered_kyou(make_kyou('kyou-1'))
+        view.dashboardKyouHandlers.registered_kyou(make_insertable_kmemo('kyou-1'))
+        await vi.advanceTimersByTimeAsync(0)
         app.unmount()
 
         await vi.advanceTimersByTimeAsync(1000)
         expect(reload_all, '画面を離れたあとに検索が飛んでいる').not.toHaveBeenCalled()
-        expect(reload_dnote, '画面を離れたあとにDnoteの再集計が飛んでいる').not.toHaveBeenCalled()
+        expect(reaggregate_dnote, '画面を離れたあとにDnoteの再集計が飛んでいる').not.toHaveBeenCalled()
     })
 })
 
@@ -392,14 +442,27 @@ describe('dashboardKyouHandlers の結線', () => {
         expect(view.dnote_kyous.value).toHaveLength(0)
     })
 
-    test('requested_reload_list は待たずに取り直す（デバウンスしない）', async () => {
+    // 追加した記録を引けなかったときの受け皿。取り直さず再読込を促す（ADR-0424）
+    test('requested_reload_list は取り直さず、再読込を促す', async () => {
         const reload_all = vi.fn().mockResolvedValue(undefined)
-        const { view } = mount_view({ reload_all: reload_all })
+        const { view, api, emitted } = mount_view({ reload_all: reload_all })
 
         view.dashboardKyouHandlers.requested_reload_list()
         await vi.advanceTimersByTimeAsync(0)
 
-        expect(reload_all, '明示的な再検索まで300ms待たされている').toHaveBeenCalledTimes(1)
+        expect(reload_all).not.toHaveBeenCalled()
+        expect(api.get_kyous).not.toHaveBeenCalled()
+        expect(count_reload_needed(emitted)).toBe(1)
+    })
+
+    // 知らせが促す先。Miリストのフッタの再読込ボタンが呼ぶ（dashboard-view.vue の @requested_search）
+    test('reload_all は .vue から渡された全体の取り直しを呼ぶ', async () => {
+        const reload_all = vi.fn().mockResolvedValue(undefined)
+        const { view } = mount_view({ reload_all: reload_all })
+
+        await view.reload_all()
+
+        expect(reload_all).toHaveBeenCalledTimes(1)
     })
 
     test('closed で開いているダイアログを閉じる', async () => {

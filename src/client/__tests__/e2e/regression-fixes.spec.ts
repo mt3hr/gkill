@@ -175,7 +175,8 @@ test.describe('Regression Tests for Previously Fixed Bugs', () => {
     await clickDialogButton(page, SAVE_BUTTON)
     await expect(dialog, '保存してもダイアログが閉じない').toBeHidden({ timeout: 30000 })
 
-    // 遷移しない。列の条件へ新タグが足され、その列が引き直されるまで待つ
+    // 遷移しない。列の条件へ新タグが足され、追加した記録がその列へ差し込まれるまで待つ
+    // （列は再検索しない。ADR-0424）
     await waitForKyouByText(page, label, 60000)
   })
 })

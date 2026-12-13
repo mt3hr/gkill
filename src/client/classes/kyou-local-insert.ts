@@ -111,18 +111,45 @@ export function can_decide_query_locally(query: FindKyouQuery): LocalDecidabilit
 /**
  * そのKyouが「1レコード＝1行」で扱える型か。
  *
- * 非mi列では、Mi/MiReKyouは5射影・TimeIsは include_end_timeis 次第で2行になりうる。
- * 1行として差し込むと本来の見え方と食い違うので、その列は再検索に回す。
+ * 非mi列では、Mi/MiReKyouは複数射影・TimeIsは include_end_timeis 次第で2行になりうる。
+ * 1行として差し込むと本来の見え方と食い違うので、その列は判定できない（呼び出し元が再読込を促す）。
  * for_mi列に載るのはMi/MiReKyouだけなので、そちらは常に1行。
  */
 export function can_decide_kyou_locally(kyou: Kyou, query: FindKyouQuery): LocalDecidability {
     if (query.for_mi) {
         return { ok: true }
     }
+    // 非mi列のMiは、作られた直後でも「作成」と「チェック」の2行になる。
+    // チェック射影の条件が IS_CHECKED IS NOT NULL で、IS_CHECKED は NOT NULL 列なので常に出る
+    // (mi_repository_cached_sqlite3_impl.go の FindKyous)。1行のMiは存在しない
     if (is_mi_data_type(kyou.data_type)) {
         return { ok: false, reason: 'mi_multi_projection' }
     }
     if (kyou.data_type.startsWith('timeis')) {
+        return can_decide_timeis_locally(kyou, query)
+    }
+    return { ok: true }
+}
+
+/**
+ * TimeIs が1行で出るか。
+ *
+ * サーバは開始の行（`timeis_start`、表示時刻は開始時刻）を必ず出し、終了の行（`timeis_end`）は
+ * 列が include_end_timeis で、かつ終了時刻があるときだけ出す
+ * (time_is_repository_*_impl.go の FindKyous の `sqlWhereFilterEndTimeIs`)。
+ * `/api/get_kyou` が返すのは開始の行なので、1行で済むときはそれをそのまま差し込める。
+ * 「ーた」で打刻を始めたときや、終了時刻を空けて追加したときがこれにあたる。
+ */
+function can_decide_timeis_locally(kyou: Kyou, query: FindKyouQuery): LocalDecidability {
+    if (kyou.data_type !== 'timeis_start') {
+        return { ok: false, reason: 'timeis_multi_projection' }
+    }
+    if (!query.include_end_timeis) {
+        return { ok: true }
+    }
+    // 型付きデータが読めていなければ終了時刻の有無が分からない
+    const timeis = kyou.typed_timeis
+    if (!timeis || timeis.end_time !== null) {
         return { ok: false, reason: 'timeis_multi_projection' }
     }
     return { ok: true }
@@ -521,6 +548,11 @@ export function decide_local_insert(kyou: Kyou, query: FindKyouQuery): LocalInse
     }
     const kyou_gate = can_decide_kyou_locally(kyou, query)
     if (!kyou_gate.ok) {
+        // 何行で出るかは分からなくても、rep とタグで外れることは射影によらず決まる
+        // (どちらも記録ごとの条件)。外れると分かっているものに再読込を促さない
+        if (kyou.is_deleted || !matches_reps(kyou, query) || !matches_tags(kyou, query)) {
+            return { kind: 'skip' }
+        }
         return { kind: 'undecidable', reason: kyou_gate.reason }
     }
     if (kyou.is_deleted) {

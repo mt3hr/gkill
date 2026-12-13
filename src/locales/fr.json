@@ -530,6 +530,7 @@
     "DAY_TITLE": "Jour",
     "DO_RELOAD_TITLE": "Recharger",
     "REQUESTED_RELOAD_TITLE": "Rechargement en cours. Veuillez patienter.",
+    "RELOAD_NEEDED_FOR_ADDED_KYOU_MESSAGE": "Rechargez pour afficher l'enregistrement ajouté.",
     "KFTL_URLOG_SPLITTER_TITLE": "ーう",
     "KFTL_URLOG_URLOG_LABEL_TITLE": "Signet",
     "KFTL_URLOG_BLANK_SKIP_SAVE_MESSAGE_TITLE": "Le signet sans contenu a été ignoré",

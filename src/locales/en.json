@@ -530,6 +530,7 @@
     "DAY_TITLE": "Day",
     "DO_RELOAD_TITLE": "Reload",
     "REQUESTED_RELOAD_TITLE": "Reload starting. Please wait.",
+    "RELOAD_NEEDED_FOR_ADDED_KYOU_MESSAGE": "Reload to show the record you added.",
     "KFTL_URLOG_SPLITTER_TITLE": "ーう",
     "KFTL_URLOG_URLOG_LABEL_TITLE": "Bookmark",
     "KFTL_URLOG_BLANK_SKIP_SAVE_MESSAGE_TITLE": "Bookmark with no content was skipped",

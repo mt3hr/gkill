@@ -136,6 +136,43 @@ describe('can_decide_kyou_locally', () => {
     })
 })
 
+// サーバの TimeIs の射影（time_is_repository_sqlite3_impl.go）: 開始の行は必ず出て、
+// 終了の行は include_end_timeis かつ終了時刻があるときだけ出る。1行で済むときは差し込める（ADR-0424）
+describe('can_decide_kyou_locally - 打刻（TimeIs）', () => {
+    function make_timeis(end_time: Date | null | undefined, data_type = 'timeis_start'): Kyou {
+        const kyou = make_kyou({ data_type: data_type })
+        Object.assign(kyou, { typed_timeis: end_time === undefined ? null : { end_time: end_time } })
+        return kyou
+    }
+
+    it('終了の行を出さない列（include_end_timeis=false）なら、終了時刻によらず判定できる', () => {
+        const query = make_query({ include_end_timeis: false })
+        expect(can_decide_kyou_locally(make_timeis(null), query).ok).toBe(true)
+        expect(can_decide_kyou_locally(make_timeis(new Date('2026-08-01T01:00:00.000Z')), query).ok).toBe(true)
+        expect(can_decide_kyou_locally(make_timeis(undefined), query).ok).toBe(true)
+    })
+
+    it('終了の行を出す列でも、終了時刻が無い打刻（実行中）は開始の1行なので判定できる', () => {
+        const query = make_query({ include_end_timeis: true })
+        expect(can_decide_kyou_locally(make_timeis(null), query).ok).toBe(true)
+    })
+
+    it('終了の行を出す列で終了時刻がある打刻は2行になるので判定できない', () => {
+        const query = make_query({ include_end_timeis: true })
+        expect(can_decide_kyou_locally(make_timeis(new Date('2026-08-01T01:00:00.000Z')), query).ok).toBe(false)
+    })
+
+    it('型付きデータを読めていなければ終了時刻の有無が分からないので判定できない', () => {
+        const query = make_query({ include_end_timeis: true })
+        expect(can_decide_kyou_locally(make_timeis(undefined), query).ok).toBe(false)
+    })
+
+    it('終了の行（timeis_end）そのものは判定できない', () => {
+        const query = make_query({ include_end_timeis: false })
+        expect(can_decide_kyou_locally(make_timeis(null, 'timeis_end'), query).ok).toBe(false)
+    })
+})
+
 describe('does_kyou_match_query - タグ', () => {
     it('tags が null ならタグを見ない', () => {
         expect(does_kyou_match_query(make_kyou({ tags: [] }), make_query({ tags: null }))).toBe(true)
@@ -505,6 +542,14 @@ describe('decide_local_insert', () => {
 
     it('削除済みは skip', () => {
         expect(decide_local_insert(make_kyou({ is_deleted: true }), make_query()).kind).toBe('skip')
+    })
+
+    it('何行で出るか判定できない記録でも、rep かタグで外れると分かれば skip（再読込を促さない）', () => {
+        const by_rep = make_query({ for_mi: false, reps: ['rep_b'] })
+        expect(decide_local_insert(make_kyou({ data_type: 'mi_create', rep_name: 'rep_a' }), by_rep).kind).toBe('skip')
+        const by_tag = make_query({ for_mi: false, tags: ['TagA'] })
+        expect(decide_local_insert(make_kyou({ data_type: 'mi_create', tags: ['TagB'] }), by_tag).kind).toBe('skip')
+        expect(decide_local_insert(make_kyou({ data_type: 'mi_create', is_deleted: true }), make_query({ for_mi: false })).kind).toBe('skip')
     })
 
     it('一致すれば insert で1行返す', () => {

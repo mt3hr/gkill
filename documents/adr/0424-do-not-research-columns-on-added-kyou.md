@@ -1,0 +1,95 @@
+# ADR-0424: 記録を追加しても列を再検索しない — 差し込めないときは再読込を促す知らせを出す
+
+| | |
+|---|---|
+| Status | Accepted |
+| Date | 2026-12-13 |
+| Sources | `.claude/skills/gkill-client-columns/SKILL.md`「記録の追加は再検索せず、その1件を列へ差し込む」 / [ADR-0402](0402-insert-registered-kyou-locally.md)（局所挿入） / [ADR-0404](0404-add-unknown-tag-to-column-filter.md)（新しいタグを列の条件へ足す） / [ADR-0411](0411-error-feed-stays-until-closed.md)（知らせのフィード） |
+| Supersedes | なし |
+| Superseded-by | なし |
+| Anchors | `src/client/classes/reload-needed-notice.ts` / `src/client/classes/use-registered-kyou-local-insert.ts` の doc コメント / `src/client/classes/use-registered-tag-column-filter.ts` の doc コメント / `src/client/classes/use-dashboard-view.ts` の `insert_registered_kyou` |
+
+## Context
+
+[ADR-0402](0402-insert-registered-kyou-locally.md) で、記録を追加したときは列を再検索せず、その1件を列へ差し込むようにした。
+ただし次の場合は、従来どおり列を再検索していた。
+
+- 列の条件をクライアントで判定できない（本文検索・地図・画像のみなど）
+- 追加した記録の射影（何行で出るか）を判定できない（非 Mi の列の Mi・打刻）
+- 追加した記録を引き直せなかった（`requested_reload_list`）
+- 新しいタグを列の条件へ足した（[ADR-0404](0404-add-unknown-tag-to-column-filter.md)）
+
+ダッシュボードは、追加のたびに Dnote（その日の記録）を取り直し、Mi リストへ差し込めなければ画面全体を取り直していた。
+
+記録が数十万件ある利用者では、1件足すたびに列の数だけフル検索が走り、一覧が空になって待たされる。
+本文検索で絞った列や打刻を並べた列は普段使いでよく開いているので、「再検索するのは例外のときだけ」が実際には頻繁に起きていた。
+利用者の判断で、追加による自動の再検索をやめ、再読込が要るときは知らせで促すことにした。
+
+ADR-0402 の「判定できない列は再検索する」部分と、ADR-0404 の「条件を足した列を引き直し、保存は search() に任せる」部分を改める。
+どちらも本体（局所挿入・新しいタグを列の条件へ足すこと）はそのまま有効なので、置き換えにはせず両方へ追記した。
+
+## Decision
+
+**rykv・mi の列、記録ビュー、ダッシュボードでは、記録を追加しても再検索しない。**
+差し込めるものは差し込み、差し込めない（判定できない・引き直せない）ときは、info の知らせ `MSG9000029`
+「追加した記録を画面に出すには、再読込してください」を出す。知らせは他の info と同じく 2.5 秒で消える。
+
+- **知らせは表示中1枚に間引く**（`reload-needed-notice.ts`）。列が複数ある・ポートで画面を並べている・KFTL で複数行を保存した、の
+  どれでも同じ知らせが同時に届く。フィードは info をまとめない（[ADR-0411](0411-error-feed-stays-until-closed.md)）ので、出す側で間引く。
+  状態はモジュールに1つ置く（フィードもモジュール単位で1つなので、画面をまたいで1つでよい）
+- **判定できる範囲を広げる**（`kyou-local-insert.ts`）
+  - 打刻は、開始の1行で済むときに差し込む。列が終了の行を出さない（`include_end_timeis` が偽）か、終了時刻が無い（実行中）とき。
+    サーバの射影（`time_is_repository_sqlite3_impl.go`）では、終了の行は `include_end_timeis` かつ終了時刻があるときだけ出る
+  - 射影を判定できない記録でも、削除済み・rep・タグで外れると分かれば「対象外」にする（どちらも記録ごとの条件で、射影によらない）。
+    外れると分かっている記録で知らせを出さない
+- **新しいタグを列の条件へ足したあとも再検索しない**（`use-registered-tag-column-filter.ts`）。目当ての記録は、このあと届く
+  `registered_kyou` の局所挿入が拾う（`add_tag` が終わってから `registered_kyou` を出す順序なので、条件を足すほうが先に済む）。
+  再検索が副作用で担っていた2つは、条件の書き換えと**同じ抑止の中で**ビューが行う（`onColumnsPatched`）
+  - 書き換えた列がフォーカス列なら、サイドバーの `focused_query` をその列の条件へ差し替える
+  - 列の条件を保存する（`set_saved_rykv_find_kyou_querys` / `set_saved_mi_find_kyou_querys`）
+- **ダッシュボード**は、追加した記録を Mi リストと Dnote の記録（`dnote_kyous`）の両方へ差し込み、Dnote は手元の記録で集計し直す
+  （300ms まとめる）。どちらかへ差し込めなければ知らせを出す。Mi リストのフッタの再読込ボタン（以前は配線されておらず押しても何も起きなかった）を
+  全体の取り直しにつなぐ
+- `requested_reload_list`（追加した記録を引けなかったときの受け皿）と、変更バスの `reload_list` を受けたときも、列は再検索せず知らせを出す。
+  **変更バスへの `reload_list` の発行は残す。** 実行中（playing）と打刻メモ帳は今までどおり自分で取り直す
+
+残すもの: 利用者が明示した検索（検索ボタン・列のフッタの再読込・列の追加・初期化の復元・ホットリロード）、
+playing と打刻メモ帳の自動の取り直し、rykv の列に出す Dnote の手元での集計し直し（再検索ではない）。
+
+## Rejected alternatives
+
+- **判定できない列だけ再検索する（ADR-0402 のまま）** — 本文検索で絞った列や打刻を並べた列は普段使いでよく開いているので、待たされる場面が残る。
+- **裏で再検索し、終わるまで一覧を空にしない** — 1件足すたびにフル検索がサーバへ飛ぶのは同じ。結果が届いた時点で並びとスクロール位置も変わる。
+  利用者の判断で、知らせで促す形にした。
+- **列ごとに「再読込が要る」印を残し続ける** — 列の見た目に新しい状態が増える。利用者の判断で、他の知らせと同じく時間で消す形にした。
+- **フィードで info もまとめる（×N）** — フィードは info をまとめない設計で、まとめ方を変えると他の info（保存しました、など）の出方も変わる。
+  この知らせだけを出す側で間引く。
+- **非 Mi の列へ Mi を1行として差し込む** — サーバは完了の行も必ず出す（`IS_CHECKED` は NOT NULL なので、完了の行の条件が常に真）。
+  1行だけ差し込むと再検索した結果と行の数が食い違い、エラーも出ずに表示がずれる。Mi は判定できないままにする。
+  ダッシュボードで Mi を足すと、Dnote 側が判定できないので知らせが出る。
+- **ADR-0404 の「localStorage へは自分で書かない。保存は search() に任せる」を守る** — 再検索しなくなったので、search() に任せると保存されない。
+  ADR-0404 が避けたかった「条件だけ変わって引き直さない」経路そのものになり、次回起動時だけ列の条件が古く戻る。
+  保存と `focused_query` の差し替えを、条件の書き換えと同じ抑止の中で行う。
+- **ダッシュボードでは Dnote だけ取り直す** — その日の記録を全部取る検索が、追加のたびに走るのは同じ。
+
+## Consequences
+
+- 本文検索で絞った列などには、追加した記録が再読込するまで出ない。知らせがそれを伝える。記録そのものは保存されている
+- 新しいタグを付けて追加した記録は、条件を足した列へ局所挿入で出る。条件は保存され、サイドバーの条件もそろうので、次の検索や次回起動でも消えない
+- 知らせは 2.5 秒に1枚までなので、続けて追加すると2件目以降の知らせは出ないことがある（1枚目が表示中のとき）
+- rykv と mi はコピー由来の対称実装なので、この変更も両方へ入れてある。片方だけ直すと「rykv では知らせ、mi では再検索」のずれが残る
+
+## Evidence
+
+実測なし — 利用者の判断と、構造からの判断（追加1件ごとのフル検索を、1件の判定と知らせに置き換える）。
+
+## Related tests
+
+- `src/client/__tests__/unit/classes/reload-needed-notice.test.ts`
+- `src/client/__tests__/unit/classes/kyou-local-insert.test.ts`（打刻の射影・rep とタグで外れる記録）
+- `src/client/__tests__/unit/composables/registered-kyou-local-insert.test.ts`（rykv・mi 両方。再検索しない・知らせは1回の追加につき1件）
+- `src/client/__tests__/unit/composables/registered-tag-column-filter.test.ts`
+- `src/client/__tests__/unit/composables/new-tag-column-search.test.ts`（rykv・mi 両方。保存と `focused_query`）
+- `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts`
+- `src/client/__tests__/unit/composables/simple-record-view.test.ts`
+- `src/client/__tests__/e2e/regression-fixes.spec.ts`（新しいタグを付けて追加した記録が、画面遷移せずに一覧へ残る）

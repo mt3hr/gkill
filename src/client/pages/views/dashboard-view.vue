@@ -91,7 +91,8 @@
                                     :is_show_arrow_button="false" :force_show_latest_kyou_info="true"
                                     :show_rep_name="false" :application_config="application_config"
                                     :gkill_api="gkill_api"
-                                    v-on="dashboardKyouHandlers" />
+                                    v-on="dashboardKyouHandlers"
+                                    @requested_search="() => reload_all()" />
                             </v-card>
                         </v-col>
                     </v-row>
@@ -242,6 +243,7 @@ const {
     selected_date,
     checked_kyous,
     mi_kyous,
+    dnote_kyous,
     opened_dialogs,
 
     // Computed
@@ -263,6 +265,7 @@ const {
     clear_dashboard_datas,
     fetch_dnote_kyous,
     fetch_mi_kyous,
+    reload_all,
     go_prev_day,
     go_next_day,
     go_today: _go_today,
@@ -289,13 +292,12 @@ const {
     emits,
     // fetch_for_date / fetch_dnote_for_date は関数宣言なので巻き上げられる。呼ばれるのは setup 完了後
     reload_all: () => fetch_for_date(),
-    reload_dnote: () => fetch_dnote_for_date(),
+    reaggregate_dnote: () => reaggregate_dnote_for_date(),
 })
 
-// Dnoteだけ取り直す。Kyou1件の追加はMiリストへ差し込めるが、Dnoteは集計なので取り直すしかない
-async function fetch_dnote_for_date(): Promise<void> {
-    const kyous = await fetch_dnote_kyous()
-    await dnote_view.value?.reload(kyous, dnote_query.value)
+// 追加した記録を差し込んだあと、手元の記録で Dnote を集計し直す。サーバへは取りに行かない（ADR-0424）
+async function reaggregate_dnote_for_date(): Promise<void> {
+    await dnote_view.value?.reload(dnote_kyous.value, dnote_query.value)
 }
 
 // 日付変更時: DnoteView・KyouListView それぞれのローディングを使う

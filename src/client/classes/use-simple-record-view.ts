@@ -24,6 +24,7 @@ import { useScopedEnterForKFTL } from '@/classes/use-scoped-enter-for-kftl'
 import { useScopedCtrlVForClipboard } from '@/classes/use-scoped-ctrl-v-for-clipboard'
 import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import { log_unless_aborted } from '@/classes/abort-error'
+import { take_reload_needed_messages } from '@/classes/reload-needed-notice'
 import { build_simple_record_view_query, new_simple_record_view_condition, type SimpleRecordViewCondition } from '@/classes/simple-record-view-query'
 
 /**
@@ -39,7 +40,8 @@ import { build_simple_record_view_query, new_simple_record_view_condition, type 
  * - **ApplicationConfig を読み終えてから検索する。** 土台の条件（保管場所・強制的に隠すタグ）を設定から
  *   作るので、読む前に検索すると黙ってそれらが落ちる（ADR-0407 と同じ理由）
  * - **追加した記録は再検索せずに差し込む。** `useRegisteredKyouLocalInsert` を「列1本の配列」で使う。
- *   判定の意味論（`kyou-local-insert.ts`）は rykv と共有。ワードで絞っているときは判定できないので引き直す
+ *   判定の意味論（`kyou-local-insert.ts`）は rykv と共有。ワードで絞っているときなど判定できないときも
+ *   引き直さず、再読込を促す知らせを出す（ADR-0424。rykv と同じ）
  * - **一覧の配列は差し替えず in-place で直す**（`refresh_kyou_in_list` の既定）。KyouListView が
  *   `match_kyous_list[0]` を見ているので、差し替えると開いている行の更新が追随しない
  *
@@ -169,11 +171,19 @@ export function useSimpleRecordView(options: {
         void search(update_cache)
     }
 
+    // 追加した記録をその場で差し込めなかったとき、再読込を促す。**再検索しない**（ADR-0424）
+    function notify_reload_needed(): void {
+        const messages = take_reload_needed_messages()
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
+        }
+    }
+
     const { onRegisteredKyou } = useRegisteredKyouLocalInsert({
         querys,
         match_kyous_list,
-        // 判定できない条件（ワード）のときは列ごと引き直す。列は1本なので query_id は見なくてよい
-        reload_list_by_query_id: () => search(),
+        // 判定できない条件（ワード）のときも引き直さない。列は1本なので query_id は見なくてよい
+        onReloadNeeded: () => notify_reload_needed(),
     })
 
     async function reload_kyou(kyou: Kyou): Promise<void> {
@@ -318,7 +328,8 @@ export function useSimpleRecordView(options: {
     }, {
         'received_errors': (errors: Array<GkillError>) => emits('received_errors', errors),
         'received_messages': (received_messages: Array<GkillMessage>) => emits('received_messages', received_messages),
-        'requested_reload_list': () => { void search() },
+        // 追加した記録を引けなかったとき（追加系の受け皿）。再検索せず再読込を促す
+        'requested_reload_list': () => notify_reload_needed(),
         'registered_kyou': (kyou: Kyou) => {
             onRegisteredKyou(kyou)
             emits('registered_kyou', kyou)

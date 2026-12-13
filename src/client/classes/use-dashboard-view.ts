@@ -20,6 +20,7 @@ import type { KyouChange } from '@/classes/kyou-change-bus'
 import { useKyouChangeSubscriber } from '@/classes/use-kyou-change-subscriber'
 import { can_decide_query_locally, decide_local_insert, insert_kyou_sorted } from '@/classes/kyou-local-insert'
 import { hydrate } from '@/classes/api/hydrate'
+import { take_reload_needed_messages } from '@/classes/reload-needed-notice'
 import type { Tag } from '@/classes/datas/tag'
 // 中継束が扱うのは gkill のデータクラス。import し忘れると DOM のグローバルを指す
 import type { Text } from '@/classes/datas/text'
@@ -39,15 +40,15 @@ export function useDashboardView(options: {
     props: DashboardViewProps,
     emits: DashboardViewEmits,
     /**
-     * requested_reload_list / registered_kyou を受けたときに全体を取り直す処理。
+     * 全体を取り直す処理（利用者が押した再読込）。
      * DnoteView の reload() はテンプレートref経由でしか呼べないので、実体は .vue 側が渡す
      */
     reload_all?: () => Promise<void>,
     /**
-     * Dnote だけを取り直す処理。
-     * Kyou 1件の追加は Mi リストへ局所挿入できるが、Dnote は集計なので取り直すしかない
+     * Dnote を、手元の `dnote_kyous` で**集計し直すだけ**の処理（サーバへは取りに行かない）。
+     * 追加した記録を `dnote_kyous` へ差し込んだあとに呼ぶ。実体は .vue 側が渡す
      */
-    reload_dnote?: () => Promise<void>,
+    reaggregate_dnote?: () => Promise<void>,
 }) {
     const { props, emits } = options
 
@@ -326,12 +327,17 @@ export function useDashboardView(options: {
         await Promise.all([fetch_mi_kyous(), fetch_dnote_kyous()])
     }
 
-    async function reload_dnote(): Promise<void> {
-        if (options?.reload_dnote) {
-            await options.reload_dnote()
-            return
+    async function reaggregate_dnote(): Promise<void> {
+        await options?.reaggregate_dnote?.()
+    }
+
+    // 追加した記録をその場で差し込めなかったとき、再読込を促す。**取り直さない**（ADR-0424）。
+    // 以前は Dnote（その日の全記録）と Mi リストを取り直していて、記録を1件足すたびに待たされた
+    function notify_reload_needed(): void {
+        const messages = take_reload_needed_messages()
+        if (messages.length !== 0) {
+            write_messages(messages)
         }
-        await fetch_dnote_kyous()
     }
 
     // KFTLで複数行を一度に投げると registered_kyou が連続発火するのでまとめる。
@@ -362,56 +368,63 @@ export function useDashboardView(options: {
             },
         }
     }
-    const reload_all_debounce = make_debounced(() => { reload_all() })
-    const reload_dnote_debounce = make_debounced(() => { reload_dnote() })
+    const reaggregate_dnote_debounce = make_debounced(() => { void reaggregate_dnote() })
     onUnmounted(() => {
         is_unmounted = true
-        reload_all_debounce.cancel()
-        reload_dnote_debounce.cancel()
+        reaggregate_dnote_debounce.cancel()
         // 飛行中の取得を止める。ポート(rudbeckia)ではこのビューごと閉じられる
         abort_all_fetches()
     })
 
     /**
-     * 追加されたKyouを、再検索せずにMiリストへ差し込む。
-     * Dnoteは集計なので差し込めず、まとめて取り直す。
-     * Miリストの条件をクライアントで判定しきれないときだけ、従来どおり全体を取り直す。
+     * 追加されたKyouを、再検索せずに Mi リストと Dnote の記録へ差し込む。
+     * Dnote は差し込んだあと手元の記録で集計し直す（サーバへは取りに行かない）。
+     * どちらかへ差し込めない（条件をクライアントで判定しきれない・引き直せない）ときは、
+     * 取り直さずに再読込を促す（ADR-0424）。
      *
      * rykv / mi が使う `useRegisteredKyouLocalInsert` は「列の配列」を前提にしていて
      * （query_id で列を引き直す・列ごとに in-place で差し込む）、
      * 列を持たないダッシュボードには噛み合わない。
      * **判定と整列の意味論は共有していて**（`can_decide_query_locally` /
      * `decide_local_insert` / `insert_kyou_sorted` の3つを同じように呼ぶ）、
-     * 違うのは差し込み先の器と、Dnote の取り直しを債務として持っている点だけ。
+     * 違うのは差し込み先の器が2つ（Mi リストと Dnote の記録）ある点だけ。
      */
     async function insert_registered_kyou(raw: unknown, requested_at_arg?: number): Promise<void> {
-        reload_dnote_debounce.schedule()
-
-        const query = mi_kyou_query.value
-        if (!can_decide_query_locally(query).ok) {
-            reload_all_debounce.schedule()
-            return
-        }
         // add_* の応答は hydrate を通っていない生JSONなので実体化する
         const kyou = raw instanceof Kyou ? raw : hydrate(new Kyou(), raw)
         if (!kyou.id) {
             return
         }
-        const refreshed = await refresh_kyou(kyou, query, requested_at_arg ?? new_reload_batch())
+        // Miリストと Dnote は同じ追加から派生しているので、同じ値を渡して往復を合流させる
+        const requested_at = requested_at_arg ?? new_reload_batch()
+        const results = await Promise.all([
+            insert_into_mi_list(kyou, requested_at),
+            insert_into_dnote_kyous(kyou, requested_at),
+        ])
+        if (results.includes(false)) {
+            notify_reload_needed()
+        }
+    }
+
+    /** @returns 差し込めなかった（再読込が要る）なら false */
+    async function insert_into_mi_list(kyou: Kyou, requested_at: number): Promise<boolean> {
+        const query = mi_kyou_query.value
+        if (!can_decide_query_locally(query).ok) {
+            return false
+        }
+        const refreshed = await refresh_kyou(kyou, query, requested_at)
         if (!refreshed || !refreshed.id) {
-            reload_all_debounce.schedule()
-            return
+            return false
         }
         if (refreshed.is_deleted) {
-            return
+            return true
         }
         const decision = decide_local_insert(refreshed.clone(), query)
         if (decision.kind === 'undecidable') {
-            reload_all_debounce.schedule()
-            return
+            return false
         }
         if (decision.kind === 'skip') {
-            return
+            return true
         }
         // ダッシュボードは他所も copy-on-write で反応性を飛ばしているので合わせる
         const next_list = mi_kyous.value.concat()
@@ -422,6 +435,45 @@ export function useDashboardView(options: {
         if (is_mutated) {
             mi_kyous.value = next_list
         }
+        return true
+    }
+
+    /**
+     * Dnote の記録（その日の記録）へ差し込み、集計し直す。
+     * 引き直しのクエリは渡さない ―― Dnote の条件は for_mi ではないので、渡すと `Kyou.reload` が
+     * 無駄に `/api/get_mi` を投げる（use-registered-kyou-local-insert.ts の build_refresh_query と同じ理由）。
+     * @returns 差し込めなかった（再読込が要る）なら false
+     */
+    async function insert_into_dnote_kyous(kyou: Kyou, requested_at: number): Promise<boolean> {
+        const query = dnote_query.value
+        if (!can_decide_query_locally(query).ok) {
+            return false
+        }
+        const refreshed = await refresh_kyou(kyou, undefined, requested_at)
+        if (!refreshed || !refreshed.id) {
+            return false
+        }
+        if (refreshed.is_deleted) {
+            return true
+        }
+        const decision = decide_local_insert(refreshed.clone(), query)
+        if (decision.kind === 'undecidable') {
+            return false
+        }
+        if (decision.kind === 'skip') {
+            return true
+        }
+        const next_list = dnote_kyous.value.concat()
+        let is_mutated = false
+        for (const row of decision.rows) {
+            is_mutated = insert_kyou_sorted(next_list, row, query) || is_mutated
+        }
+        if (is_mutated) {
+            dnote_kyous.value = next_list
+            // KFTL で複数行を一度に保存すると連続で来るので、集計し直しはまとめる
+            reaggregate_dnote_debounce.schedule()
+        }
+        return true
     }
 
     // ── Event relay objects ──
@@ -452,8 +504,10 @@ export function useDashboardView(options: {
     }, {
         'received_errors': (errors: Array<GkillError>) => write_errors(errors),
         'received_messages': (received_messages: Array<GkillMessage>) => write_messages(received_messages),
+        // 追加した記録を引けなかったとき（追加系の受け皿）。取り直さず再読込を促す（ADR-0424）。
+        // 通知は配る ―― 実行中（playing）と打刻メモ帳は今までどおり自分で取り直す
         'requested_reload_list': () => {
-            reload_all()
+            notify_reload_needed()
             publish_kyou_change({ kind: 'reload_list' }, new_reload_batch())
         },
         'requested_update_check_kyous': (kyous: Array<Kyou>, is_checked: boolean) => update_check_kyous(kyous, is_checked),
@@ -574,7 +628,8 @@ export function useDashboardView(options: {
         apply_registered: (kyou, requested_at) => { void insert_registered_kyou(kyou, requested_at) },
         apply_reload: (kyou, requested_at) => { void reload_kyou(kyou, requested_at) },
         apply_deleted: (kyou) => onDeletedKyou(kyou),
-        apply_reload_list: () => { void reload_all() },
+        // 他の画面で、追加した記録を引けなかった。取り直さず再読込を促す（同じ知らせは表示中1枚に間引かれる）
+        apply_reload_list: () => notify_reload_needed(),
     })
 
     // ── Keyboard shortcuts ──
@@ -628,6 +683,7 @@ export function useDashboardView(options: {
         clear_dashboard_datas,
         fetch_mi_kyous,
         fetch_dnote_kyous,
+        reload_all,
         go_prev_day,
         go_next_day,
         go_today,
@@ -647,7 +703,6 @@ export function useDashboardView(options: {
         close_rykv_dialog,
         reload_kyou,
         insert_registered_kyou,
-        reload_dnote,
 
         // Event relay objects
         dashboardKyouHandlers,

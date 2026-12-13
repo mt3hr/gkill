@@ -2,6 +2,8 @@
 
 // 既知タグと tags_and の列を触らない理由、および直らない範囲:
 // documents/adr/0404-add-unknown-tag-to-column-filter.md
+// 条件を足したあと再検索せず、ビューが focused_query と保存を揃える理由:
+// documents/adr/0424-do-not-research-columns-on-added-kyou.md
 
 import { nextTick, type Ref } from 'vue'
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
@@ -27,6 +29,11 @@ import type { Tag } from '@/classes/datas/tag'
  * 逆に既知のタグは、外れているなら利用者が外したのかもしれないので**触らない**
  * (「保存後に増えたタグ」と「利用者が外したタグ」は現状の保存データでは区別できない)。
  *
+ * **条件を足した列を再検索しない**（ADR-0424）。目当ての記録は、このあと届く `registered_kyou` の
+ * 局所挿入が拾う（`add_tag` が終わってから `registered_kyou` を出す順序で、条件を足すほうが先に済む）。
+ * 再検索が副作用として担っていた2つ ―― フォーカス列ならサイドバーの `focused_query` を差し替えること、
+ * 列の条件を localStorage へ保存すること ―― は `onColumnsPatched` でビューが行う。
+ *
  * rykv と mi はコピー由来の対称実装なので、手順はここに1つだけ置く。
  */
 
@@ -41,8 +48,14 @@ export interface RegisteredTagColumnFilterOptions {
     querys_backup: Ref<Array<FindKyouQuery>>
     /** そのタグ名が既にタグツリーにあるか。ビューは props.application_config.tag_struct を包んで渡す */
     is_known_tag_name: (tag_name: string) => boolean
-    /** 条件を書き換えた列の引き直し。ビューの同名関数をそのまま渡す */
-    reload_list_by_query_id: (query_id: string) => Promise<void>
+    /**
+     * 条件を書き換えた列があったとき、書き換えと**同じ抑止の中で**1回だけ呼ぶ。
+     * ビューは、書き換えた列がフォーカス列なら `focused_query` をその列の条件へ差し替え、
+     * 列の条件を保存する（`set_saved_*_find_kyou_querys`）。**再検索はしない。**
+     * 保存を落とすと次回起動時だけ列の条件が古く戻り、`focused_query` を落とすと次の検索で
+     * サイドバーの古い条件が列を上書きして、足したタグが消える
+     */
+    onColumnsPatched: (patched_query_ids: Array<string>) => void
     /** focused_query に触れうる書き込みを1tick抑止で包む。ビューの同名関数を渡す */
     run_with_sidebar_search_suppressed: (fn: () => void) => void
 }
@@ -87,7 +100,7 @@ export function useRegisteredTagColumnFilter(options: RegisteredTagColumnFilterO
         querys,
         querys_backup,
         is_known_tag_name,
-        reload_list_by_query_id,
+        onColumnsPatched,
         run_with_sidebar_search_suppressed,
     } = options
 
@@ -105,8 +118,7 @@ export function useRegisteredTagColumnFilter(options: RegisteredTagColumnFilterO
             return
         }
 
-        // await を挟まないので index は安定している。
-        // 書き換えた列の query_id だけ控えて、そのあとで引き直す
+        // await を挟まないので index は安定している
         const patched_query_ids = new Array<string>()
         run_with_sidebar_search_suppressed(() => {
             for (let i = 0; i < querys.value.length; i++) {
@@ -132,14 +144,11 @@ export function useRegisteredTagColumnFilter(options: RegisteredTagColumnFilterO
                 }
                 patched_query_ids.push(next.query_id)
             }
+            // focused_query の差し替えはサイドバーの props 同期を誘発するので、同じ抑止の中で行う
+            if (patched_query_ids.length !== 0) {
+                onColumnsPatched(patched_query_ids)
+            }
         })
-
-        // localStorage へは自分で書かない。search() が必ず set_saved_* を通るので、
-        // 引き直しを通せば揃う。自前で書くと「条件だけ変わって引き直さない」経路が生まれ、
-        // 次回起動時だけ列が変わるという最悪の非対称になる
-        for (const query_id of patched_query_ids) {
-            void reload_list_by_query_id(query_id)
-        }
     }
 
     function note_new_tag_name(tag_name: string): void {

@@ -530,6 +530,7 @@
     "DAY_TITLE": "Tag",
     "DO_RELOAD_TITLE": "Neu laden",
     "REQUESTED_RELOAD_TITLE": "Neuladen wird gestartet. Bitte warten.",
+    "RELOAD_NEEDED_FOR_ADDED_KYOU_MESSAGE": "Laden Sie neu, um den hinzugefügten Eintrag anzuzeigen.",
     "KFTL_URLOG_SPLITTER_TITLE": "ーう",
     "KFTL_URLOG_URLOG_LABEL_TITLE": "Lesezeichen",
     "KFTL_URLOG_BLANK_SKIP_SAVE_MESSAGE_TITLE": "Lesezeichen ohne Inhalt wurde übersprungen",

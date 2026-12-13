@@ -43,6 +43,9 @@ KFTL は送信全体を tx で包むが、**tx 中の `add_*` は `added_kyou` �
 
 判定の意味論が Go 側と**2箇所**になるので、`kyou-local-insert-mi-parity.test.ts` を `find_filter_mi_test.go` と対にしてある。
 
+**2026-12-13 追記:** 判定できない列と、引き直せなかったとき（`requested_reload_list`）の再検索は、[ADR-0424](0424-do-not-research-columns-on-added-kyou.md) でやめた。
+いまは再検索せず、再読込を促す知らせを出す。局所挿入そのものはこの ADR のまま。
+
 ## Evidence
 
 実測なし — 構造からの判断（数十万件規模の再検索を、1件の判定に置き換える）。

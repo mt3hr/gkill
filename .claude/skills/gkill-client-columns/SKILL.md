@@ -46,13 +46,14 @@ description: "rykv / mi / dashboard の列と検索の不変条件。列の同�
 フッタの件数は `has_loaded` が立つまで出さない。守るテストは
 `rykv-view-search-routing.test.ts` の「検索は期間が広くても1回で引く」「検索中の列に部分的な結果を出さない」。
 
-**記録の追加は再検索せず、その1件を列へ差し込む**（2026-08-15）。追加系ビューは `registered_kyou` だけを出し、`requested_reload_list` は「サーバが Kyou を返さなかった」ときのフォールバックに退いた。受け口は `use-registered-kyou-local-insert.ts` 1つで、rykv / mi / dashboard がこれを使う。判定と整列は純関数 `classes/kyou-local-insert.ts` にあり、意味論は `server/gkill/api/find_filter.go` の写し。守るべき約束:
-- **`/api/get_kyou` は FindQuery を受けない**ので、「その列の条件に一致するか」はクライアントで判定する。判定できるのは rep / タグ（完全一致・大小無視、`"no tags"` 番兵つき）/ カレンダー（両端含む）/ 時間帯 / mi の板名（大小**区別**）・完了状態・`include_*_mi`。判定できないのは本文検索・TimeIs・地図・playing・画像のみ・`rep_types`（rep_name→rep_type の写像がクライアントに無い）で、**これらを使う列だけ従来どおり再検索する**。判定を足すときは「判定できないものを判定できると誤って宣言しない」ことがすべて —— 誤ると例外もエラーも出ずに黙って一致しない行が出る
+**記録の追加は再検索せず、その1件を列へ差し込む**（2026-08-15）。追加系ビューは `registered_kyou` だけを出し、`requested_reload_list` は「サーバが Kyou を返さなかった」ときのフォールバックに退いた。2026-12-13 からは、差し込めないときも列を再検索しない（ADR-0424）。受け口は `use-registered-kyou-local-insert.ts` 1つで、rykv / mi / dashboard がこれを使う。判定と整列は純関数 `classes/kyou-local-insert.ts` にあり、意味論は `server/gkill/api/find_filter.go` の写し。守るべき約束:
+- **`/api/get_kyou` は FindQuery を受けない**ので、「その列の条件に一致するか」はクライアントで判定する。判定できるのは rep / タグ（完全一致・大小無視、`"no tags"` 番兵つき）/ カレンダー（両端含む）/ 時間帯 / mi の板名（大小**区別**）・完了状態・`include_*_mi`。判定できないのは本文検索・TimeIs・地図・playing・画像のみ・`rep_types`（rep_name→rep_type の写像がクライアントに無い）で、**これらを使う列は再検索せず、再読込を促す知らせを出す**（下の項目）。判定を足すときは「判定できないものを判定できると誤って宣言しない」ことがすべて —— 誤ると例外もエラーも出ずに黙って一致しない行が出る
+- **追加をきっかけに列を再検索しない。差し込めないときは再読込を促す知らせ（`MSG9000029`、info・2.5 秒）を出す**（ADR-0424）。差し込めないのは、列の条件を判定できない・記録の射影（何行で出るか）を判定できない・引き直せない、のどれか。`requested_reload_list` と変更バスの `reload_list` を受けたときも同じ。知らせは `reload-needed-notice.ts` が表示中1枚に間引く（列が複数・ポートで並べた画面・KFTL の複数行で同時に届くため。フィードは info をまとめない）。打刻は開始の1行で済むとき（列が `include_end_timeis` でない・終了時刻が無い）だけ差し込める。非 Mi の列の Mi は完了の行も必ず出る（`IS_CHECKED` は NOT NULL）ので判定できない。射影を判定できなくても、削除済み・rep・タグで外れると分かれば対象外にする（知らせを出さない）。ダッシュボードは Mi リストと `dnote_kyous` の両方へ差し込み、Dnote は手元の記録で集計し直す（取り直さない）。変更バスへの `reload_list` の発行は残す —— playing と打刻メモ帳は今までどおり自分で取り直す
 - 並び順は非mi=`RelatedTime` 降順（**`.Unix()` 相当に秒へ切り捨ててから**比較。ミリ秒のままだと同一秒の隣接行で位置がずれる）、mi=ソート基準の時刻の昇順で**未設定は末尾**。mi の「未設定」は `typed_mi` ではなく `data_type` の接尾辞で判定する（一覧の既存行は `typed_mi` が未ロードなので、`typed_mi` を要求する比較子は既存行に対して動かない）
 - 差し込みは **in-place `splice`**。`focused_kyous_list` は `match_kyous_list[focused_column_index]` へのエイリアスなので、参照ごと差し替えると件数カレンダーや Dnote と縁が切れる（数十万件のコピーも避けられる）。ただし Dnote は命令的 reload なので配列を触るだけでは追随せず、明示的に呼び直すこと
 - `add_*` の応答は **hydrate を通っていない生 JSON**（`related_time` が文字列、`clone()` も無い）。受け口で必ず実体化する
 - KFTL は送信全体を tx で包むが、**tx 中の `add_*` は `added_kyou` を返せない**。リクエストクラスが id だけ積み（`get_result_kyou_ids()`）、`commit_tx` の**あと**に `get_kyou` で引いてから emit する（引き直しは `gkill-tx.ts` の `fetch_committed_kyou`。2026-09-15 から追加/編集/削除画面も同じ tx の流れ、ADR-0410）。「終了」系は既存 TimeIs の更新なので `updated_kyou`
-- 守るテスト: `kyou-local-insert.test.ts` / `kyou-local-insert-mi-parity.test.ts`（Go の `find_filter_mi_test.go` と対）/ `registered-kyou-local-insert.test.ts`（rykv・mi 両方でパラメタライズ）/ `kftl-submit-emits.test.ts` 判定できない条件の一覧と却下案は [ADR-0402](../../../documents/adr/0402-insert-registered-kyou-locally.md)。
+- 守るテスト: `kyou-local-insert.test.ts` / `kyou-local-insert-mi-parity.test.ts`（Go の `find_filter_mi_test.go` と対）/ `registered-kyou-local-insert.test.ts`（rykv・mi 両方でパラメタライズ）/ `reload-needed-notice.test.ts` / `dashboard-view-reload.test.ts` / `simple-record-view.test.ts` / `kftl-submit-emits.test.ts` 判定できない条件の一覧と却下案は [ADR-0402](../../../documents/adr/0402-insert-registered-kyou-locally.md)、再検索をやめた理由と却下案は [ADR-0424](../../../documents/adr/0424-do-not-research-columns-on-added-kyou.md)。
 
 **利用者がその場で作ったタグは、開いている列の検索条件へ足す**（2026-08-19）。
 直している不具合は **「タグを付けて追加した記録が、追加した直後に一覧から消える」**。
@@ -71,15 +72,17 @@ rykv / mi が同じものを使う。守るべき約束:
   足しても目当ての記録は救えず、ほかの記録を巻き込んで**列を丸ごと消す**。`tags === null` の列も触らない（元から通る）
 - **`querys` と `querys_backup` を同じ tick で揃え、`run_with_sidebar_search_suppressed` で包む。** 控えがずれると
   サイドバーの機械的な残響が `search()` の `deep_equals` 早期returnで落ちなくなる
-- **localStorage へは自分で書かない。** `search()` が必ず `set_saved_*` を通るので、引き直しを通せば揃う。
-  自前で書くと「条件だけ変わって引き直さない」経路が生まれ、**次回起動時だけ列が変わる**という最悪の非対称になる
+- **条件を足した列は再検索しない。代わりに、書き換えと同じ抑止の中で保存と `focused_query` を揃える**（`onColumnsPatched`、ADR-0424）。
+  目当ての記録は、このあと届く `registered_kyou` の局所挿入が拾う。再検索していたころは `search()` の `set_saved_*` が保存していたので、
+  自分で保存しないと**次回起動時だけ列の条件が古く戻る**。フォーカス列の `focused_query` を古いまま残すと、次にサイドバーから検索したとき
+  古い条件が列を上書きして、足したタグが消える
 - **1tick ぶん溜めてから1回だけ流す。** `add_tags_to_target` はタグを1件ずつ登録して1件ずつ emit するので
-  （`kyou-tags.ts`）、まとめないと新タグ3つで列あたり3本 `search()` が走り2本が abort されるだけになる
+  （`kyou-tags.ts`）、まとめないと新タグ3つで列の条件の書き換えと保存が3回走る
 - **ポート（rudbeckia）へも配る。** タグが検索条件に効くようになったので `kyou-change-bus.ts` の
   「タグは配る必要が無い」という前提が崩れた。publish するのは**未知と判定した発生元だけ**で、
   受け手は既知判定を**やり直さない**（届く頃にはツリーに載っているので必ず取りこぼす）。`apply_registered_tag` は
   optional（dashboard / playing は列のタグ絞り込みを持たない）。受け手では `reload_list` の畳み込みより**先**に適用する
-  （逆だと旧条件のまま全件取り直す）
+  （再検索していたころ、逆だと旧条件のまま全件取り直していた）
 - **今回の修正では直らないもの**（区別できる情報が保存データに無い）: 他端末で作られたタグ、過去に作ったタグ、
   プラグインKyouのタグ。本命の対処（既定クエリの物質化をやめる）が別件である理由は ADR-0404
 - 守るテスト: `registered-tag-column-filter.test.ts` / `new-tag-column-search.test.ts`（rykv・mi 両方）/

@@ -183,16 +183,16 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/kyou-list-view-loading.test.ts` | KyouListView のローディング表示（set_loading(true) が has_loaded を倒し、再検索中に「該当なし」と誤表示しない） |
 | `src/client/__tests__/unit/composables/plugin-html-view.test.ts` | プラグイン本文の iframe 受け渡し（ローダーが `gkill_plugin_loader_ready` を名乗ってから注入すること・ready のたびに送り直すこと・`@load` では送り直さない＝注入ループにしないこと・`gkill_iframe_dblclick` を本物の bubbling する dblclick として撃ち直すこと・一覧は srcdoc 直書きのまま） |
 | `src/client/__tests__/unit/composables/ryuu-relay-chain.test.ts` | Ryuu の中継チェーン（`kyou_view_relay_event_names` の18件が RyuuItemView から親まで届くこと・`requested_open_rykv_dialog` は kind と payload ごと通ること・フォーカス2件は通さないこと・二重発火しないこと） |
-| `src/client/__tests__/unit/composables/registered-tag-column-filter.test.ts` | 利用者がその場で作ったタグを列の検索条件へ足す判定（`tags_and` の列は積が必ず空になるので触らないこと・既知タグでは列も引き直しも動かないこと・既知判定は emit 前のその場で行うこと） |
-| `src/client/__tests__/unit/composables/new-tag-column-search.test.ts` | 同じ表を useRykvColumns / useMiColumns の**両方**へ流す配線テスト（引き直しは列あたり1本・`query_id` 不変・条件が `set_saved_*` に落ちること・親への `registered_tag` 中継を止めないこと） |
+| `src/client/__tests__/unit/composables/registered-tag-column-filter.test.ts` | 利用者がその場で作ったタグを列の検索条件へ足す判定（`tags_and` の列は積が必ず空になるので触らないこと・既知タグでは列もビューへの知らせも動かないこと・既知判定は emit 前のその場で行うこと・書き換えた列のビューへの知らせを同じ抑止の中で1回だけ呼ぶこと） |
+| `src/client/__tests__/unit/composables/new-tag-column-search.test.ts` | 同じ表を useRykvColumns / useMiColumns の**両方**へ流す配線テスト（条件を足した列を再検索しないこと・`query_id` 不変・条件が `set_saved_*` に落ちること・フォーカス列なら `focused_query` も揃うこと・親への `registered_tag` 中継を止めないこと） |
 | `src/client/__tests__/unit/composables/browse-zip-contents-dialog.test.ts` | ZIPの中を辿るダイアログの純ロジック（フォルダのエントリを持たないZIPでも階層を導出する・画像/テキスト/メディアの巡回が両端で止まる・サイズ表示・テキストビューワーを 512KiB で切ったとき、切れ目が UTF-8 / Shift_JIS の文字の途中でも切れ端だけ捨てて元の文字コードで読むこと）。**E2Eには zip の spec が無いのでここが唯一のカバレッジ** |
 | `src/client/__tests__/unit/composables/plugin-config-dialog.test.ts` | プラグイン設定ダイアログ。iframe は `allow-same-origin` を持たないので保存を親が肩代わりする経路（`e.source` を緩めると無関係なウィンドウから設定を書き換えられる・保存成功後は設定HTMLを取り直す）。開く対象は `show(target_user_id, rep_name)` の引数で決まり、`target_user_id` は読み込みと保存の両方のリクエストに載る（載せ忘れると管理者自身の設定を読み書きする。ADR-0714） |
 | `src/client/__tests__/unit/composables/manage-plugin-list-dialog.test.ts` | プラグイン一覧ダイアログ（`use-manage-plugin-list-dialog`。ADR-0714）。アカウント管理の行から開くので、一覧も設定画面も開いた行の `target_user_id` を対象にする。エラーはフィードへ流して一覧を埋めず、読み込み表示は必ず倒れ、閉じたら一覧と対象アカウントを空に戻す（残すと次に別の行から開いた瞬間、前のアカウントのプラグインが並ぶ） |
 | `src/client/__tests__/unit/composables/config-struct-sync.test.ts` | 板ツリー・タグツリーのセッション中追随。どちらもサーバに実体が無く、一覧APIから起動時に組み立てられる |
 | `src/client/__tests__/unit/composables/confirm-unknown-mi-board.test.ts` | 「新しい板です」確認ゲート。板はサーバ側に実体が無いので、打ち間違いが無言で新しい板を生やす |
 | `src/client/__tests__/unit/composables/dashboard-page-reload.test.ts` | useDashboardPage（設定の取得・テーマ・メッセージ・ツリー追随・ログアウトだけの薄いページ）。設定取得の失敗が永久スピナーにならないこと |
-| `src/client/__tests__/unit/composables/simple-record-view.test.ts` | 記録ビュー（ADR-0423）。条件の組み立て（タグ未選択は絞らない・期間を外す・強制的に隠すタグは効く・ワードは全部を含む）、設定を読み終えるまで検索しない、後発の検索の結果を先発が上書きしない、追加の局所挿入（ワードで絞っているときは引き直す）、削除は in-place、詳細表示は rykv を開くだけ、サイドバーは初期チェックしない |
-| `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` のデバウンス、日付変更と初回ロードの共通化）と、ダイアログを開いた直後に引き直さないこと（rykv / mi の initial-load テストにも同じ1本がある） |
+| `src/client/__tests__/unit/composables/simple-record-view.test.ts` | 記録ビュー（ADR-0423）。条件の組み立て（タグ未選択は絞らない・期間を外す・強制的に隠すタグは効く・ワードは全部を含む）、設定を読み終えるまで検索しない、後発の検索の結果を先発が上書きしない、追加の局所挿入（ワードで絞っているときも引き直さず再読込を促す）、削除は in-place、詳細表示は rykv を開くだけ、サイドバーは初期チェックしない |
+| `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` は取り直さず Mi リストと Dnote の記録へ差し込み、Dnote の集計し直しはまとめること、差し込めないときは再読込を促すこと、日付変更と初回ロードの共通化）と、ダイアログを開いた直後に引き直さないこと（rykv / mi の initial-load テストにも同じ1本がある） |
 | `src/client/__tests__/unit/composables/dnote-correlation-graph-crud.test.ts` | 相関グラフの CRUD 導線がトレンドグラフと同じ形で端まで繋がっていること |
 | `src/client/__tests__/unit/composables/dnote-relay-chain.test.ts` | Dnote の中継チェーンが `requested_reload_kyou` を親まで通すこと（タグ/テキスト/通知の変更はこれしか信号を出さない） |
 | `src/client/__tests__/unit/composables/dnote-editable-and-trend-hover.test.ts` | 推移グラフは点が0個のとき v-sparkline を描かないこと（Vuetify は点が無くてもホバーで currentIndex=0 を立て `points[0].value` で落ちる。集計前・読み込み中・編集画面で起きていた）、編集画面（editable）の Dnote は読み込み中の幕を出さず reload でも集計を呼ばないこと（editable でなければ集計する対照つき） |
@@ -218,7 +218,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/mi-view-initial-load.test.ts` | useMiColumns の初期化（画面を見せるまで）。`rykv-view-initial-load` と対で、修正が片側にしか入っていないと落ちる |
 | `src/client/__tests__/unit/composables/rykv-view-initial-load.test.ts` | useRykvColumns の初期化（列の骨組みを確定 → 可視化 → 検索の順。`inited` は初期検索の完了に依存しない） |
 | `src/client/__tests__/unit/composables/password-reset-link-view.test.ts` | パスワードリセットリンク表示（72時間の期限表示と期限切れ判定・リンク再発行） |
-| `src/client/__tests__/unit/composables/registered-kyou-local-insert.test.ts` | 追加された記録を再検索せず列へ差し込む経路（rykv / mi の両方へ同じ表を流す） |
+| `src/client/__tests__/unit/composables/registered-kyou-local-insert.test.ts` | 追加された記録を再検索せず列へ差し込む経路（rykv / mi の両方へ同じ表を流す。差し込めない列があっても再検索せず、再読込を促す知らせを1回の追加につき1件出す） |
 | `src/client/__tests__/unit/composables/rep-query-summary-detail.test.ts` | 「プロファイル×記録分類→記録先詳細」の算出（例外のあとも loading が復帰して算出が生き残ること） |
 | `src/client/__tests__/unit/composables/rykv-sidebar-mechanical-emission.test.ts` | サイドバーの機械的な `updated_query` の遮断（値比較ガード。破れると検索中の列をクリックしただけで飛行中の検索が abort される） |
 | `src/client/__tests__/unit/composables/query-sidebar-use-toggle.test.ts` | rykv / mi のサイドバーで見出しの「記録保管場所」「タグ」を外すと絞らない（`reps` / `tags` が null）。付け直して何も選んでいなければ既定へ戻す（0件にしない） |

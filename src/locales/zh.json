@@ -530,6 +530,7 @@
     "DAY_TITLE": "日",
     "DO_RELOAD_TITLE": "刷新",
     "REQUESTED_RELOAD_TITLE": "开始刷新，请稍候。",
+    "RELOAD_NEEDED_FOR_ADDED_KYOU_MESSAGE": "要显示刚添加的记录，请刷新。",
     "KFTL_URLOG_SPLITTER_TITLE": "ーう",
     "KFTL_URLOG_URLOG_LABEL_TITLE": "书签",
     "KFTL_URLOG_BLANK_SKIP_SAVE_MESSAGE_TITLE": "已跳过无内容书签的保存",

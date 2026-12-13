@@ -1,5 +1,6 @@
 /**
  * 追加されたKyouを、列を再検索せずに差し込む経路のテスト。
+ * 差し込めない列があっても再検索はせず、再読込を促す知らせ（MSG9000029）を1件だけ出す（ADR-0424）。
  *
  * rykv と mi はコピー由来の対称実装なので、同じ表を両方に流す。
  * 片方だけ直すと「rykvでは差し込まれるがmiでは再検索のまま」のようなズレが残る。
@@ -36,6 +37,9 @@ import '@/classes/api/gkill-api'
 import { useRykvColumns } from '@/classes/use-rykv-columns'
 import { useMiColumns } from '@/classes/use-mi-columns'
 import { refresh_kyou } from '@/classes/kyou-reload'
+import { reset_reload_needed_notice_for_test } from '@/classes/reload-needed-notice'
+import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
+import type { GkillMessage } from '@/classes/api/gkill-message'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { Kyou } from '@/classes/datas/kyou'
 import {
@@ -91,6 +95,15 @@ function kyouIds(list: unknown): string[] {
   return (list as Array<{ id: string }>).map((kyou) => kyou.id)
 }
 
+/** ビューが出した received_messages のうち、再読込を促す知らせの件数 */
+function count_reload_needed(emitted: Array<Array<unknown>>): number {
+  return emitted
+    .filter((args) => args[0] === 'received_messages')
+    .flatMap((args) => args[1] as Array<GkillMessage>)
+    .filter((message) => message.message_code === GkillMessageCodes.reload_needed_for_added_kyou)
+    .length
+}
+
 /**
  * このテストが rykv / mi の両方に対して触る部分だけを書いた形。
  * コンポーザブルの返り値はもっと大きいが、ここでは必要な口だけを見る。
@@ -108,6 +121,8 @@ interface ViewCase {
   create: () => {
     api: ReturnType<typeof createColumnViewMockApi>['api']
     pending_get_kyous: ReturnType<typeof createColumnViewMockApi>['pending_get_kyous']
+    /** emits に渡された引数の列（[イベント名, ...引数]） */
+    emitted: Array<Array<unknown>>
     // rykv / mi のコンポーザブルは返す形が違うので、共通の呼び口だけを書く
     view: ColumnViewUnderTest
   }
@@ -125,8 +140,9 @@ const view_cases: ViewCase[] = [
         app_content_height: 600,
         app_content_width: 800,
       } as unknown as Parameters<typeof useRykvColumns>[0]['props']
-      const emits = (() => { }) as unknown as Parameters<typeof useRykvColumns>[0]['emits']
-      return { api, pending_get_kyous, view: useRykvColumns({ props, emits }) as unknown as ColumnViewUnderTest }
+      const emitted: Array<Array<unknown>> = []
+      const emits = ((...args: Array<unknown>) => { emitted.push(args) }) as unknown as Parameters<typeof useRykvColumns>[0]['emits']
+      return { api, pending_get_kyous, emitted, view: useRykvColumns({ props, emits }) as unknown as ColumnViewUnderTest }
     },
   },
   {
@@ -140,8 +156,9 @@ const view_cases: ViewCase[] = [
         app_content_height: 600,
         app_content_width: 800,
       } as unknown as Parameters<typeof useMiColumns>[0]['props']
-      const emits = (() => { }) as unknown as Parameters<typeof useMiColumns>[0]['emits']
-      return { api, pending_get_kyous, view: useMiColumns({ props, emits }) as unknown as ColumnViewUnderTest }
+      const emitted: Array<Array<unknown>> = []
+      const emits = ((...args: Array<unknown>) => { emitted.push(args) }) as unknown as Parameters<typeof useMiColumns>[0]['emits']
+      return { api, pending_get_kyous, emitted, view: useMiColumns({ props, emits }) as unknown as ColumnViewUnderTest }
     },
   },
 ]
@@ -150,10 +167,11 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
   beforeEach(() => {
     refresh_kyou_mock.mockReset()
     refresh_kyou_mock.mockResolvedValue(null)
+    reset_reload_needed_notice_for_test()
   })
 
   test('一致する列へ並び順を保って差し込み、検索は1回も投げない', async () => {
-    const { pending_get_kyous, view } = create()
+    const { pending_get_kyous, emitted, view } = create()
     const query_a = make_open_query('col-a')
     const list_a = [make_row('old-新', '2026-08-03T00:00:00.000Z'), make_row('old-古', '2026-08-01T00:00:00.000Z')]
     setupColumns(view, [query_a], [list_a])
@@ -166,6 +184,8 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
 
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['old-新', 'new-1', 'old-古'])
     expect(pending_get_kyous.length).toBe(0)
+    // 全列へ差し込めたので、再読込を促す必要は無い
+    expect(count_reload_needed(emitted)).toBe(0)
   })
 
   test('一致しない列は触らない', async () => {
@@ -189,8 +209,8 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     expect(pending_get_kyous.length).toBe(0)
   })
 
-  test('判定できない条件の列だけ再検索し、他の列は差し込みで済ませる', async () => {
-    const { pending_get_kyous, view } = create()
+  test('判定できない条件の列があっても再検索せず、再読込を促す知らせを1件出す。他の列は差し込みで済ませる', async () => {
+    const { pending_get_kyous, emitted, view } = create()
     const query_a = make_open_query('col-a')
     const query_b = make_open_query('col-b')
     // 本文検索はクライアントで判定できない
@@ -204,12 +224,29 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     await flushAsync()
 
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['new-1'])
-    expect(pending_get_kyous.length).toBe(1)
-    expect(pending_get_kyous[0].req.query.query_id).toBe('col-b')
+    expect(kyouIds(view.match_kyous_list.value[1])).toEqual([])
+    expect(pending_get_kyous.length).toBe(0)
+    expect(count_reload_needed(emitted)).toBe(1)
   })
 
-  test('引き直せなかった列は従来どおり再検索へ落とす', async () => {
-    const { pending_get_kyous, view } = create()
+  test('判定できない列が2本あっても、知らせは1回の追加につき1件', async () => {
+    const { pending_get_kyous, emitted, view } = create()
+    const query_a = make_open_query('col-a')
+    query_a.words = ['会議']
+    const query_b = make_open_query('col-b')
+    query_b.words = ['予定']
+    setupColumns(view, [query_a, query_b], [[], []])
+    refresh_kyou_mock.mockResolvedValue(make_kyou({ id: 'new-1' }))
+
+    await view.insert_registered_kyou(make_kyou({ id: 'new-1' }))
+    await flushAsync()
+
+    expect(pending_get_kyous.length).toBe(0)
+    expect(count_reload_needed(emitted)).toBe(1)
+  })
+
+  test('引き直せなかった列も再検索せず、再読込を促す', async () => {
+    const { pending_get_kyous, emitted, view } = create()
     setupColumns(view, [make_open_query('col-a')], [[]])
     refresh_kyou_mock.mockResolvedValue(null)
 
@@ -217,12 +254,12 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     await flushAsync()
 
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual([])
-    expect(pending_get_kyous.length).toBe(1)
-    expect(pending_get_kyous[0].req.query.query_id).toBe('col-a')
+    expect(pending_get_kyous.length).toBe(0)
+    expect(count_reload_needed(emitted)).toBe(1)
   })
 
   test('削除済みで返ってきたら差し込みも再検索もしない', async () => {
-    const { pending_get_kyous, view } = create()
+    const { pending_get_kyous, emitted, view } = create()
     setupColumns(view, [make_open_query('col-a')], [[]])
     refresh_kyou_mock.mockResolvedValue(make_kyou({ is_deleted: true }))
 
@@ -231,6 +268,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
 
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual([])
     expect(pending_get_kyous.length).toBe(0)
+    expect(count_reload_needed(emitted)).toBe(0)
   })
 
   test('二重に発火しても1行しか増えない', async () => {
@@ -322,13 +360,14 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['new-1'])
   })
 
-  test('registered_kyou を伴わない requested_reload_list は従来どおり全列を再検索する', async () => {
-    const { pending_get_kyous, view } = create()
+  test('registered_kyou を伴わない requested_reload_list（追加した記録を引けなかった）も再検索せず、再読込を促す', async () => {
+    const { pending_get_kyous, emitted, view } = create()
     setupColumns(view, [make_open_query('col-a'), make_open_query('col-b')], [[], []])
 
     view.allColumnsRequestHandlers.requested_reload_list()
     await flushAsync()
 
-    expect(pending_get_kyous.length).toBe(2)
+    expect(pending_get_kyous.length).toBe(0)
+    expect(count_reload_needed(emitted)).toBe(1)
   })
 })

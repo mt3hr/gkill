@@ -19,6 +19,7 @@ import delete_gkill_kyou_cache from '@/classes/delete-gkill-cache'
 import { build_mi_reload_query, new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
 import { useRegisteredKyouLocalInsert } from '@/classes/use-registered-kyou-local-insert'
 import { useRegisteredTagColumnFilter } from '@/classes/use-registered-tag-column-filter'
+import { take_reload_needed_messages } from '@/classes/reload-needed-notice'
 import { tag_exists_in_tag_struct } from '@/classes/tag-struct'
 import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/pages/views/rykv-dialog-kind'
 import type { ComponentRef } from '@/classes/component-ref'
@@ -397,12 +398,14 @@ export function useRykvColumns(options: {
         return search(column_index, querys.value[column_index], true, false, true)
     }
 
-    async function reload_list_by_query_id(query_id: string): Promise<void> {
-        const column_index = querys.value.findIndex(query => query.query_id === query_id)
-        if (column_index === -1) {
-            return
+    // 追加した記録をその場で差し込めなかった列があるとき、再読込を促す（ADR-0424）。
+    // **列を再検索しない** ―― 記録を1件足すたびに列ぶんのフル検索が走り、一覧が空になって待たされる。
+    // 再読込は利用者が列の再読込ボタン・検索ボタンで行う
+    function notify_reload_needed(): void {
+        const messages = take_reload_needed_messages()
+        if (messages.length !== 0) {
+            emits('received_messages', messages)
         }
-        return reload_list(column_index)
     }
 
     // 追加されたKyouは再検索せず、各列の正しい位置へ差し込む。
@@ -413,7 +416,7 @@ export function useRykvColumns(options: {
     const { insert_registered_kyou } = useRegisteredKyouLocalInsert({
         querys: querys,
         match_kyous_list: match_kyous_list,
-        reload_list_by_query_id: reload_list_by_query_id,
+        onReloadNeeded: () => notify_reload_needed(),
         onColumnMutated: (query_id: string) => {
             const column_index = querys.value.findIndex(query => query.query_id === query_id)
             if (column_index === -1 || column_index !== focused_column_index.value) {
@@ -435,7 +438,16 @@ export function useRykvColumns(options: {
         querys: querys,
         querys_backup: querys_backup,
         is_known_tag_name: (tag_name: string) => tag_exists_in_tag_struct(tag_name, props.application_config.tag_struct),
-        reload_list_by_query_id: reload_list_by_query_id,
+        // 再検索はしない。再検索が副作用で担っていた2つ ―― フォーカス列ならサイドバーの条件を
+        // 差し替えること、列の条件を保存すること ―― をここで行う（search() と同じ順序）。
+        // サイドバーの条件を古いまま残すと、次の検索で足したタグが消える
+        onColumnsPatched: (patched_query_ids: Array<string>) => {
+            const focused = querys.value[focused_column_index.value]
+            if (focused && patched_query_ids.includes(focused.query_id)) {
+                focused_query.value = focused
+            }
+            props.gkill_api.set_saved_rykv_find_kyou_querys(querys.value, props.column_state_instance_key)
+        },
         run_with_sidebar_search_suppressed: run_with_sidebar_search_suppressed,
     })
 
@@ -941,10 +953,10 @@ export function useRykvColumns(options: {
         search(index, querys.value[index], true)
     }
 
-    function onColumnRequestedReloadList(index: number): void {
-        const query = querys.value[index].clone()
-        querys.value[index] = query
-        reload_list(index)
+    // 列の中のダイアログで追加した記録を引けなかったとき（追加系の受け皿）。
+    // 再検索せず再読込を促す（ADR-0424）。列の再読込ボタンは requested_search で別の経路
+    function onColumnRequestedReloadList(_index: number): void {
+        notify_reload_needed()
     }
 
     function onRequestedFocusTime(time: Date): void {
@@ -1064,10 +1076,10 @@ export function useRykvColumns(options: {
             void reload_kyou(kyou, requested_at)
             publish_kyou_change({ kind: 'reload', kyou: kyou }, requested_at)
         },
+        // 追加した記録を引けなかったとき（追加系の受け皿）。列は再検索せず再読込を促す（ADR-0424）。
+        // 通知は配る ―― 実行中（playing）と打刻メモ帳は今までどおり自分で取り直す
         'requested_reload_list': () => {
-            for (let i = 0; i < querys.value.length; i++) {
-                void reload_list(i)
-            }
+            notify_reload_needed()
             publish_kyou_change({ kind: 'reload_list' }, new_reload_batch())
         },
         'requested_update_check_kyous': (kyous: Array<Kyou>, checked: boolean) => update_check_kyous(kyous, checked),
@@ -1099,11 +1111,8 @@ export function useRykvColumns(options: {
         apply_registered: (kyou, requested_at) => { void insert_registered_kyou(kyou, requested_at) },
         apply_reload: (kyou, requested_at) => { void reload_kyou(kyou, requested_at) },
         apply_deleted: (kyou) => apply_deleted_kyou(kyou),
-        apply_reload_list: () => {
-            for (let i = 0; i < querys.value.length; i++) {
-                void reload_list(i)
-            }
-        },
+        // 他の画面で、追加した記録を引けなかった。再検索せず再読込を促す（同じ知らせは表示中1枚に間引かれる）
+        apply_reload_list: () => notify_reload_needed(),
         // 他の画面で新しく作られたタグ。**既知判定はやり直さない**
         // （届く頃には発生元の check_tag_update がツリーへ足し終えている）
         apply_registered_tag: (tag_names) => apply_new_tag_names(tag_names),
