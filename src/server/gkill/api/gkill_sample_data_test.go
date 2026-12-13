@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
@@ -202,6 +203,106 @@ func TestGkillSampleData(t *testing.T) {
 		}
 		if config.DefaultPage != user_config.NewAccountDefaultPage {
 			t.Errorf("サンプルの DefaultPage = %q, want %q", config.DefaultPage, user_config.NewAccountDefaultPage)
+		}
+	})
+
+	// 設定ツリーの説明は、AI が MCP で読む「この人の記録の付け方」（ADR-0632）。サンプルは手作業で更新する
+	// スナップショットなので、実環境の設定を写し直したときなどに説明だけが黙って抜けても、他のテストは落ちない
+	t.Run("struct_descriptions", func(t *testing.T) {
+		config, err := manager.ConfigDAOs.ApplicationConfigDAO.GetApplicationConfig(ctx, "gkill_sample_data", device)
+		if err != nil {
+			t.Fatalf("GetApplicationConfig(gkill_sample_data): %v", err)
+		}
+		type structNode struct {
+			Name        string       `json:"name"`
+			Description string       `json:"description"`
+			Children    []structNode `json:"children"`
+		}
+		trees := []struct {
+			key string
+			raw *json.RawMessage
+		}{
+			{"tag_struct", config.TagStruct},
+			{"rep_struct", config.RepStruct},
+			{"rep_type_struct", config.RepTypeStruct},
+			{"device_struct", config.DeviceStruct},
+			{"mi_board_struct", config.MiBoardStruct},
+			{"kftl_template_struct", config.KFTLTemplate},
+		}
+		for _, tree := range trees {
+			if tree.raw == nil {
+				t.Errorf("サンプルの %s が無い", tree.key)
+				continue
+			}
+			var root structNode
+			if err := json.Unmarshal(*tree.raw, &root); err != nil {
+				t.Errorf("サンプルの %s が JSON として読めない: %v", tree.key, err)
+				continue
+			}
+			if len(root.Children) == 0 {
+				t.Errorf("サンプルの %s に項目が1つも無い", tree.key)
+			}
+			// ルートは Web の編集ダイアログで開けない（説明を書けない）ので、子から見る
+			var walk func(nodes []structNode, path string)
+			walk = func(nodes []structNode, path string) {
+				for _, node := range nodes {
+					nodePath := path + "/" + node.Name
+					if strings.TrimSpace(node.Description) == "" {
+						t.Errorf("サンプルの %s の %q に説明（description）が無い", tree.key, nodePath)
+					}
+					walk(node.Children, nodePath)
+				}
+			}
+			walk(root.Children, "")
+		}
+	})
+
+	// 集計ビューは、サンプルを開いた人が最初に gkill の集計を見る場所。並べ替えの欄（sort_target / sort_order）が
+	// 無いリストは既定（集計値の降順）で読まれるので壊れはしないが、日付・曜日のリストが時系列に並ばなくなる
+	t.Run("dnote_definitions", func(t *testing.T) {
+		config, err := manager.ConfigDAOs.ApplicationConfigDAO.GetApplicationConfig(ctx, "gkill_sample_data", device)
+		if err != nil {
+			t.Fatalf("GetApplicationConfig(gkill_sample_data): %v", err)
+		}
+		if config.DnoteJSONData == nil {
+			t.Fatal("サンプルの dnote_json_data が無い")
+		}
+		type dnoteList struct {
+			Title      string `json:"title"`
+			SortTarget string `json:"sort_target"`
+			SortOrder  string `json:"sort_order"`
+		}
+		type dnoteDefinition struct {
+			Name  string      `json:"name"`
+			Lists []dnoteList `json:"dnote_list_item_table_view_data"`
+		}
+		var definitions []dnoteDefinition
+		if err := json.Unmarshal(*config.DnoteJSONData, &definitions); err != nil {
+			t.Fatalf("サンプルの dnote_json_data が集計ビューの定義の配列として読めない: %v", err)
+		}
+		if len(definitions) == 0 {
+			t.Fatal("サンプルの集計ビューにタブが1つも無い")
+		}
+		for _, definition := range definitions {
+			for _, list := range definition.Lists {
+				if list.SortTarget != "value" && list.SortTarget != "key" {
+					t.Errorf("集計ビュー %q のリスト %q の sort_target = %q, want value か key", definition.Name, list.Title, list.SortTarget)
+				}
+				if list.SortOrder != "desc" && list.SortOrder != "asc" {
+					t.Errorf("集計ビュー %q のリスト %q の sort_order = %q, want desc か asc", definition.Name, list.Title, list.SortOrder)
+				}
+			}
+		}
+		// 導入動画の台本（src/tools/intro_video/scripts/v1_hook.mjs・v2_tour.mjs）は、最初に開くタブで
+		// 見出し「支出」のリストを探して送って見せる。名前を変えたら台本も直すこと
+		hasExpense := false
+		for _, list := range definitions[0].Lists {
+			if list.Title == "支出" {
+				hasExpense = true
+			}
+		}
+		if !hasExpense {
+			t.Errorf("サンプルの集計ビューの最初のタブ %q に、導入動画が探すリスト「支出」が無い", definitions[0].Name)
 		}
 	})
 
