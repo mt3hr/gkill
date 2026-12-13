@@ -11,7 +11,7 @@
                     i18n.global.t("CLEAR_TITLE") }}</v-btn>
             </v-col>
         </v-row>
-        <v-select class="select" v-model="sort_type" :items="sort_types" :label="i18n.global.t('CHECK_STATE_TITLE')"
+        <v-select class="select" v-model="sort_type" :items="sort_types" :label="i18n.global.t('SORT_TITLE')"
             item-title="name" item-value="value" />
     </div>
 </template>

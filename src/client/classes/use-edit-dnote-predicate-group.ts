@@ -14,7 +14,7 @@ export function useEditDnotePredicateGroup(options: {
     }
 
     function add_predicate() {
-        group.value!.predicates.push({ type: predicate_menu_items[0].value, value: "" })
+        group.value!.predicates.push({ type: predicate_menu_items.value[0].value, value: "" })
     }
 
     function add_group() {

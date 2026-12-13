@@ -24,7 +24,8 @@ export class KFTLLantanaMoodStatementLine extends KFTLStatementLine {
     private parse_mood(): number {
         try {
             const mood = Number.parseInt(this.get_context().get_this_statement_line_text().trim()).valueOf()
-            if (!mood) {
+            // 0 は正しい気分値（星なし）。!mood で見ると 0 も読めない扱いになり、サーバ（strconv.Atoi で 0〜10 を通す）と食い違う
+            if (Number.isNaN(mood)) {
                 throw new Error(i18n.global.t("KFTL_LANTANA_INVALID_MOOD_VALUE_MESSAGE_TITLE"))
             }
             if (!(0 <= mood && mood <= 10)) {

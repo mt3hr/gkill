@@ -32,7 +32,7 @@
                                 v-model="repository.is_watch_target_for_update_rep" />
                         </td>
                         <td>
-                            <v-select ::label="i18n.global.t('DEVICE_NAME_TITLE')" v-model="repository.device"
+                            <v-select :label="i18n.global.t('DEVICE_NAME_TITLE')" v-model="repository.device"
                                 :items="devices" />
                         </td>
                         <td>

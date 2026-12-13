@@ -1,4 +1,4 @@
-import { nextTick, ref, type Ref } from 'vue'
+import { nextTick, ref, type Ref, type ComputedRef } from 'vue'
 import type PredicateGroupType from '@/classes/dnote/predicate-group-type'
 import type Predicate from '@/classes/dnote/predicate'
 import aggregate_target_menu_items from '@/classes/dnote/pulldown-menu/aggregate-target-menu-items'
@@ -26,13 +26,13 @@ export function useAddDnoteTrendGraphView(options: {
         predicates: []
     })
 
-    const aggregate_targets: Ref<Array<DnoteSelectItem>> = ref(aggregate_target_menu_items)
+    const aggregate_targets: ComputedRef<Array<DnoteSelectItem>> = aggregate_target_menu_items
     const aggregate_target: Ref<string> = ref(aggregate_targets.value[0].value)
 
-    const granularities: Ref<Array<DnoteSelectItem>> = ref(trend_granularity_menu_items)
+    const granularities: ComputedRef<Array<DnoteSelectItem>> = trend_granularity_menu_items
     const granularity: Ref<string> = ref(granularities.value[0].value)
 
-    const chart_types: Ref<Array<DnoteSelectItem>> = ref(trend_chart_type_menu_items)
+    const chart_types: ComputedRef<Array<DnoteSelectItem>> = trend_chart_type_menu_items
     const chart_type: Ref<string> = ref(chart_types.value[0].value)
 
     // ── Init ──

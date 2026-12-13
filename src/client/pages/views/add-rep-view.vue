@@ -10,7 +10,7 @@
         <div>{{ account.user_id }}</div>
         <v-checkbox v-model="is_enable" :label="i18n.global.t('ENABLE_TITLE')" />
         <v-checkbox v-model="use_to_write" :label="i18n.global.t('USE_TO_WRITE_TITLE')" />
-        <v-checkbox v-model="is_execute_idf_when_reload" :label="i18n.global.t('USE_TO_WRITE_TITLE')" />
+        <v-checkbox v-model="is_execute_idf_when_reload" :label="i18n.global.t('AUTO_ALLOCATE_ID_TITLE')" />
         <v-select :label="i18n.global.t('DEVICE_NAME_TITLE')" v-model="device" :items="devices" />
         <v-select v-model="type" :items="rep_types" :label="i18n.global.t('REP_TYPE_TITLE')" />
         <v-text-field v-model="file" :label="i18n.global.t('FILE_PATH_TITLE')" />

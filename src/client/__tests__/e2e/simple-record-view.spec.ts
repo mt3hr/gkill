@@ -70,6 +70,10 @@ test.describe('記録ビュー', () => {
     await openSimpleRecordView(page)
     await waitForKyouByText(page, label)
 
+    // 一覧の下の矢印（クリックされた時期までスクロール）は出さない。一覧が1本だけの記録ビューでは働く先が無い
+    await expect(page.locator('.v-main .mdi-reload').first(), '一覧の下の帯が出ていない').toBeVisible()
+    await expect(page.locator('.v-main').locator('.mdi-arrow-down, .mdi-arrow-right'), '一覧の下に矢印が出ている').toHaveCount(0)
+
     // 当たらない語で絞ると消え、空に戻すとまた出る
     await searchByKeywords(page, makeUniqueLabel('no_such_word'))
     await expect(findKyouByText(page, label), '当たらない語で絞っても記録が残っている').toHaveCount(0)

@@ -66,12 +66,15 @@
                     <tbody>
                         <tr>
                             <td valign="top" :class="drawer_mode_is_mobile ? 'scroll_snap_area' : ''">
+                                <!-- 一覧の下の矢印（「クリックされた時期までスクロール」）は出さない。rykv では、入れた列を
+                                     ほかの列・詳細・地図で押した記録の時期まで送る切り替えだが、ここは一覧が1本だけで、
+                                     カレンダーは矢印が無くても一覧を送る。出すと押しても何も起きないボタンになる（mi も出さない） -->
                                 <KyouListView :query="querys[0]" :matched_kyous="match_kyous_list[0]"
                                     :is_focused_list="true" :list_height="list_height" :kyou_height="180"
                                     :width="list_width" :show_footer="true" :show_checkbox="false" :closable="false"
                                     :is_readonly_mi_check="false" :enable_context_menu="true" :enable_dialog="true"
                                     :show_content_only="false" :show_timeis_playing_end_button="true"
-                                    :is_show_doc_image_toggle_button="false" :is_show_arrow_button="true"
+                                    :is_show_doc_image_toggle_button="false" :is_show_arrow_button="false"
                                     :force_show_latest_kyou_info="true" :show_rep_name="false"
                                     :application_config="application_config" :gkill_api="gkill_api"
                                     v-on="simpleRecordViewHandlers" @requested_search="search()"

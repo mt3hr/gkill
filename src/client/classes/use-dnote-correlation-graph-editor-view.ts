@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from "vue"
+import { ref, watch, type Ref, type ComputedRef } from "vue"
 import { i18n } from "@/i18n"
 import type PredicateGroupType from "@/classes/dnote/predicate-group-type"
 import { predicate_struct_from_json, predicate_struct_to_json } from "@/classes/dnote/predicate-struct-json"
@@ -44,10 +44,10 @@ export function useDnoteCorrelationGraphEditorView(options: {
     const method = ref<DnoteCorrelationMethod>("pearson")
     const lag = ref(0)
     const metrics = ref<Array<MetricDraft>>([])
-    const aggregate_targets: Ref<Array<DnoteSelectItem>> = ref(aggregate_target_menu_items)
-    const granularities: Ref<Array<DnoteSelectItem>> = ref(trend_granularity_menu_items)
-    const methods: Ref<Array<DnoteSelectItem>> = ref(correlation_method_menu_items)
-    const timeis_span_policies: Ref<Array<DnoteSelectItem>> = ref(timeis_span_policy_menu_items)
+    const aggregate_targets: ComputedRef<Array<DnoteSelectItem>> = aggregate_target_menu_items
+    const granularities: ComputedRef<Array<DnoteSelectItem>> = trend_granularity_menu_items
+    const methods: ComputedRef<Array<DnoteSelectItem>> = correlation_method_menu_items
+    const timeis_span_policies: ComputedRef<Array<DnoteSelectItem>> = timeis_span_policy_menu_items
     const validation_message = ref("")
 
     // ── Business logic ──

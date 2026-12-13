@@ -43,6 +43,26 @@ describe('直線的な型の行ラベル', () => {
       labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_INVALID_MOOD_VALUE_TITLE'],
     },
     {
+      name: '気分: 0 は「変な気分値」にしない（星なし。サーバも 0〜10 を通す）',
+      text: 'ーら\n0',
+      labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_MOOD_VALUE_TITLE'],
+    },
+    {
+      name: '気分: 10 は上の端として通す',
+      text: 'ーら\n10',
+      labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_MOOD_VALUE_TITLE'],
+    },
+    {
+      name: '気分: 負の数は「変な気分値」',
+      text: 'ーら\n-1',
+      labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_INVALID_MOOD_VALUE_TITLE'],
+    },
+    {
+      name: '気分: 数でない行は「変な気分値」',
+      text: 'ーら\nabc',
+      labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_INVALID_MOOD_VALUE_TITLE'],
+    },
+    {
       name: '打刻(完全): 開始→タイトル→開始日時→終了日時',
       text: 'ーち\n会議\n2025-03-15 10:00\n2025-03-15 11:30',
       labels: ['KFTL_TIMEIS_TIMEIS_LABEL_TITLE', 'KFTL_TIMEIS_TITLE_LABEL_TITLE', 'KFTL_TIMEIS_START_TIME_LABEL_TITLE', 'KFTL_TIMEIS_END_TIME_LABEL_TITLE'],

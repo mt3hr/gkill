@@ -1,6 +1,10 @@
+import { computed, type ComputedRef } from "vue";
 import { i18n } from "@/i18n";
+import type DnoteSelectItem from "@/classes/dnote/dnote-select-item";
 
-export default [
+// 言語の切り替えに追随させるため computed（gkill-page-list.ts と同じ形）。読み込んだ時点で訳した配列にすると、
+// アプリは日本語で起動してから利用者の言語へ切り替えるので、どの言語でも選択肢が日本語のまま出る
+const aggregate_target_menu_items: ComputedRef<Array<DnoteSelectItem>> = computed(() => [
     { label: i18n.global.t("DNOTE_COUNT_KYOU"), value: "AggregateCountKyou" },
     { label: i18n.global.t("DNOTE_SUM_TIMEIS_TIME"), value: "AggregateSumTimeIsTime" },
     { label: i18n.global.t("DNOTE_AVERAGE_TIMEIS_TIME"), value: "AggregateAverageTimeIsTime" },
@@ -20,4 +24,5 @@ export default [
     { label: i18n.global.t("DNOTE_AVERATE_MAX_KC_NUM_VALUE"), value: "AggregateMaxKCNumValue" },
     { label: i18n.global.t("DNOTE_AVERATE_MIN_KC_NUM_VALUE"), value: "AggregateMinKCNumValue" },
     { label: i18n.global.t("DNOTE_AVERATE_SUM_KC_NUM_VALUE"), value: "AggregateSumKCNumValue" },
-]
+])
+export default aggregate_target_menu_items
