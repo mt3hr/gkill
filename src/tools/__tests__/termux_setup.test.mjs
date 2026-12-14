@@ -91,7 +91,9 @@ describe('Termux のセットアップスクリプト', () => {
   })
 
   test.skipIf(!hasBash())('bash -n で構文が通る', () => {
-    const res = spawnSync('bash', ['-n', SCRIPT_PATH.replaceAll('\\', '/')], { encoding: 'utf8' })
+    // パスではなく中身を標準入力で渡す。Windows では PATH の順で bash が WSL のものに当たることがあり、
+    // WSL の bash には C:/… のパスが見えず「No such file or directory」で落ちる（Linux の CI では通る）
+    const res = spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' })
     expect(res.stderr).toBe('')
     expect(res.status).toBe(0)
   })
