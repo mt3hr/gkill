@@ -52,6 +52,9 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
         /** 保存の画面へ渡す MIME 型の既定値（ページが型を付けなかったとき）。 */
         const val FALLBACK_MIME_TYPE = "application/octet-stream"
 
+        /** 橋のトークンを作る乱数源。プロセスで1つを使い回す（呼ぶたびに作り直さない）。 */
+        private val secureRandom = SecureRandom()
+
         /**
          * ファイル選択の画面から返ってきた結果を、onShowFileChooser のコールバックへ渡す形にする。
          *
@@ -185,7 +188,7 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
     }
 
     // ── ダウンロード ──
-    private val expectedToken: String = ByteArray(32).also { SecureRandom().nextBytes(it) }
+    private val expectedToken: String = ByteArray(32).also { secureRandom.nextBytes(it) }
         .joinToString("") { "%02x".format(it) }
 
     private class PendingDownload(val file: File, val fileName: String, val mimeType: String)
