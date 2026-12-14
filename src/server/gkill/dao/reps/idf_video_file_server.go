@@ -40,6 +40,8 @@ type VideoCacheGenerator interface {
 	CompatCacheName(rel string, size int64) string
 
 	// CachedCompatNames は生成済み互換動画のファイル名の集合を、ディレクトリ1回の列挙で返します。
+	// 同じディレクトリにある印（失敗の .failed・変換不要の noCompatMarkerSuffix）の名前も入るので、
+	// 一括生成は CompatCacheName にそれぞれの接尾辞を足して同じ集合から引けます。
 	// キャッシュディレクトリがまだ無いときは空の集合を返します（エラーにしません）。
 	CachedCompatNames() (map[string]struct{}, error)
 }
@@ -140,12 +142,21 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 		return ensuredVideo{servePath: abs}, true, nil
 	}
 
+	// 別のプロセス（一括生成の前回の実行・再起動前のサーバ）が「変換しなくてよい」と
+	// 判定した印。メモリの判定はプロセスと一緒に消えるので、これが無いと
+	// generate_video_cache は実行のたびに、再生できる動画すべてへ ffprobe を起動し直す。
+	// 世代の違う印は名前が違うので、ここでは当たらない（noCompatMarkerSuffix）。
+	if cpErr == nil && fileExists(compatPath+noCompatMarkerSuffix) {
+		markKnownNoCompatVideo(compatPath)
+		return ensuredVideo{servePath: abs}, true, nil
+	}
+
 	// キャッシュが無くffmpeg/ffprobeも無い場合は生成できないので原本へフォールバック。
 	if !existFFMPEG || !existFFPROBE {
 		return ensuredVideo{servePath: abs}, true, nil
 	}
 
-	probe, probeErr := probeVideoStreams(ctx, abs)
+	probe, probeErr := probeVideoStreamsForCompat(ctx, abs)
 	needCompat, videoCodec := true, ""
 	if probeErr != nil {
 		// probeできなくても変換は試す。変換にも失敗したら原本へ落ちる。
@@ -156,8 +167,11 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 		videoCodec = probe.primaryVideoCodec()
 	}
 	if !needCompat {
+		// needCompat が false になるのは probe が成功したときだけ。
+		// probe の失敗（ctx 切れを含む）では印を書かない。
 		if cpErr == nil {
 			markKnownNoCompatVideo(compatPath)
+			markNoCompatOnDisk(ctx, compatPath)
 		}
 		return ensuredVideo{servePath: abs}, true, nil
 	}
@@ -189,15 +203,42 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 // compatFailedMarkerSuffix は互換動画の生成に失敗した印のファイル名につく接尾辞。
 const compatFailedMarkerSuffix = ".failed"
 
+// noCompatMarkerSuffix は「原本のまま配信してよい」と判定した印のファイル名につく接尾辞。
+// 印は互換キャッシュと同じディレクトリに、互換キャッシュの名前 + この接尾辞で置く（中身は空）。
+//
+// **末尾の g1 は判定の世代。** 判定（videoNeedsCompat と browserPlayable* の4つの表）を
+// 変えたら世代を上げること。とくに「変換する側」へ厳しくしたときに上げ忘れると、
+// 古い印が原本の配信を続けさせ、再生できない動画が無音の黒枠のまま直らない（ADR-0213）。
+// 表を変えると idf_video_nocompat_marker_test.go の指紋テストが落ちて知らせる。
+// 判定の関数本体だけを変えたときはテストが気付かないので、自分で上げる。
+// 経緯は ADR-0227。
+const noCompatMarkerSuffix = ".nocompat-g1"
+
+// probeVideoStreamsForCompat は互換判定で使う ffprobe の呼び出し口。テストが差し替える。
+var probeVideoStreamsForCompat = probeVideoStreams
+
 var (
 	// noCompatVideos は「原本のまま配信してよい」と判定済みの動画の集合。
 	// 鍵は互換キャッシュのパスで、相対パス・ファイルサイズ・変換後の高さを含む。
 	//
-	// ディスクへ印を残さないのは、判定のやり直しが ffprobe 1回で済むため。
-	// 起動直後の1リクエストだけ払えばよい。
+	// 動画の再生は Range リクエストで何度も ensureServePath を通るので、
+	// ディスクの印（noCompatMarkerSuffix）を毎回 stat しないよう、こちらを先に見る。
 	noCompatVideosMu sync.RWMutex
 	noCompatVideos   = map[string]struct{}{}
 )
+
+// markNoCompatOnDisk は「原本のまま配信してよい」の印をディスクに残します。
+// 書けなくても配信と生成は止めません（次のプロセスでもう一度 probe するだけ）。
+func markNoCompatOnDisk(ctx context.Context, compatPath string) {
+	markerPath := compatPath + noCompatMarkerSuffix
+	if err := os.MkdirAll(filepath.Dir(markerPath), 0o755); err != nil {
+		slog.Log(ctx, gkill_log.Warn, "error at make video no compat marker directory", "error", fmt.Sprintf("%q", err))
+		return
+	}
+	if err := os.WriteFile(markerPath, nil, 0o644); err != nil {
+		slog.Log(ctx, gkill_log.Warn, "error at write video no compat marker", "error", fmt.Sprintf("%q", err))
+	}
+}
 
 func isKnownNoCompatVideo(compatPath string) bool {
 	noCompatVideosMu.RLock()

@@ -658,6 +658,8 @@ gkill_server generate_video_cache ユーザーID
 
 どちらも生成済みのものは作り直さない。判定は、生成対象の親ディレクトリとキャッシュディレクトリをそれぞれ1回ずつ列挙して行う（1件ずつ `os.Stat` はしない。[ADR-0212](../adr/0212-derived-cache-scan-lists-directories.md)）。
 
+互換動画は「そのまま再生できる」と判定した動画にも、キャッシュと同じ場所へ空の印（`.nocompat-g1`）を残すので、2回目以降は新しい動画にしか ffprobe を起動しない（[ADR-0227](../adr/0227-persist-no-compat-video-verdict-on-disk.md)）。どちらのコマンドも索引（取り込み済みファイルの一覧）を新しくしないので、置いたばかりのファイルを対象にするには先に `gkill_server update_cache ユーザーID` を流す（[ADR-0228](../adr/0228-idf-only-cli-skips-update-cache.md)）。
+
 **任意の外部ツール（PATH にあれば使う）:**
 
 | ツール | 使われ方 | 無いとき |

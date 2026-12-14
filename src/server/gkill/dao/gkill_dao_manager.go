@@ -647,10 +647,22 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 			}
 		}
 
-		err = repositories.UpdateCache(ctx)
-		if err != nil {
-			err = fmt.Errorf("error at update cache in get repositories: %w", err)
-			return nil, err
+		// IDFのrepしか要らない CLI（generate_thumb_cache / generate_video_cache / clear_cache）では
+		// キャッシュの構築を走らせない（ADR-0228）。
+		//
+		// ここの UpdateCache は、自動IDFの全フォルダ走査と、メモリ上のキャッシュの全件作り直しをする。
+		// ところがこの3つは UnWrapTyped() で leaf の索引DBを直接読み、メモリ上のキャッシュを読まないので、
+		// 作り直したぶんは捨てるだけになる。外付けストレージの rep では、走査だけで実行のたびに長く待たされていた。
+		// 索引を新しくするのは起動中サーバの update_cache の役目で、同期スクリプトは先にそれを呼ぶ。
+		// CLI がサーバと同じ gkill_id.db へ別々に IDF をかけると、DUID でないファイルを二重に採番しうる。
+		//
+		// 引き換えに、まだ索引に入っていないファイルは、次の update_cache の後まで一括生成の対象にならない。
+		if !gkill_options.LoadIDFRepOnly {
+			err = repositories.UpdateCache(ctx)
+			if err != nil {
+				err = fmt.Errorf("error at update cache in get repositories: %w", err)
+				return nil, err
+			}
 		}
 		// 切り離したrepがあれば、構築の最後にまとめて1行残す。
 		// 個別の "detach broken repository" は起動直後のログに散るので、

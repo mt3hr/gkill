@@ -105,6 +105,8 @@ Windowsでの世代回転、無効化時の非回転を固定する。
 
 **`LoadIDFRepOnly` のときはプラグインを探索しない。** 探索は1プラグインにつき1サブプロセスを起動するので、IDF のrepしか使わない CLI では丸ごと無駄になる。**この分岐は「プラグインのアダプタが `IDFKyouReps` へ入らない」ことに依存している** —— アダプタの登録先を増やすときは必ずここも見ること。破ると、そのプラグインぶんのサムネイルと互換動画がエラーも警告も出ないまま作られなくなる（[ADR-0307](../../../documents/adr/0307-skip-plugin-discovery-when-only-idf-is-needed.md)）。
 
+**`LoadIDFRepOnly` のときは、構築の最後の UpdateCache も走らせない。** `GetRepositories` の終わりの `repositories.UpdateCache` は、自動 IDF の全フォルダ走査とメモリ上のキャッシュの全件作り直しをする。`generate_thumb_cache` / `generate_video_cache` / `clear_cache` は `UnWrapTyped()` で leaf の索引 DB を直接読むので、作り直したキャッシュは使われず、外付けストレージの rep では走査だけで実行のたびに長く待たされていた。**引き換えに、一括生成は索引を新しくしない** —— まだ索引に入っていないファイルは、起動中サーバの `update_cache` の後で対象になる。同期スクリプトでは `update_cache` を一括生成より前に置くこと（今の呼び出し元はどれもそうなっている）。CLI がサーバと同じ `gkill_id.db` へ別々に IDF をかけると、DUID でないファイルを二重に採番しうるので、CLI 側で走査を戻さないこと。**`LoadIDFRepOnly` の CLI で、メモリ上のキャッシュ rep を通して読む処理を書かない**（空のまま）。守るテストは `dao/gkill_dao_manager_load_idf_rep_only_test.go` の `TestGetRepositoriesLoadIDFRepOnlySkipsUpdateCache`、経緯と却下案は [ADR-0228](../../../documents/adr/0228-idf-only-cli-skips-update-cache.md)。
+
 ## 関連スキル
 
 - [gkill-go-backend](../gkill-go-backend/SKILL.md) — 派生キャッシュの構造・rep名で利用者を分離できない理由
@@ -117,6 +119,8 @@ Windowsでの世代回転、無効化時の非回転を固定する。
 - [ADR-0212 派生キャッシュの走査はディレクトリ列挙](../../../documents/adr/0212-derived-cache-scan-lists-directories.md)
 - [ADR-0213 変換するのは再生できないものだけ](../../../documents/adr/0213-transcode-only-what-the-browser-cannot-play.md)
 - [ADR-0307 IDFだけ要る経路ではプラグインを探索しない](../../../documents/adr/0307-skip-plugin-discovery-when-only-idf-is-needed.md)
+- [ADR-0227 互換動画の「変換不要」も判定の世代つきでディスクに印を残す](../../../documents/adr/0227-persist-no-compat-video-verdict-on-disk.md)
+- [ADR-0228 IDFだけの CLI では構築時の UpdateCache を走らせない](../../../documents/adr/0228-idf-only-cli-skips-update-cache.md)
 - [ADR-1004 Windows インストーラーは Inno Setup の画面だけを持ち、処理はサブコマンドに置く](../../../documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md)
 - [ADR-0323 プラグインは config.json の language で7言語に訳し、記録の値も訳す](../../../documents/adr/0323-plugins-translate-by-config-language.md)
 - [ADR-1005 AI アプリへの MCP 登録は ai_clients が行い、gkill が書いたままの項だけを外す](../../../documents/adr/1005-installer-registers-gkill-to-ai-clients.md)

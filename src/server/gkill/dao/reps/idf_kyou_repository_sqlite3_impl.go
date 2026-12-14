@@ -2735,6 +2735,14 @@ func (i *idfKyouRepositorySQLite3Impl) GenerateVideoCache(ctx context.Context) e
 		if _, cached := cachedNames[name]; cached {
 			return
 		}
+		// 失敗の印・変換不要の印のある対象も投入しない（サムネイル側の failedNames と同じ）。
+		// とくに変換不要の印を見ないと、再生できる動画すべてへ実行のたびに ffprobe を起動する（ADR-0227）。
+		if _, isFailed := cachedNames[name+compatFailedMarkerSuffix]; isFailed {
+			return
+		}
+		if _, isNoCompat := cachedNames[name+noCompatMarkerSuffix]; isNoCompat {
+			return
+		}
 		goForDerivedCacheBatch(wg, func() {
 			if err := i.videoGenerator.GenerateVideoCacheFor(ctx, target.rel, st); err != nil {
 				failed.Add(1)

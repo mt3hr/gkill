@@ -60,6 +60,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `idf_thumb_batch_test.go` | サムネイル一括生成が、生成済みを作り直さず・索引にあって実体の無い行で落ちず・ファイルが差し替わったら別名で作り直すこと（[ADR-0212](../../../../../documents/adr/0212-derived-cache-scan-lists-directories.md)） |
 | `idf_generate_cache_nested_pool_test.go` | 派生キャッシュの一括生成が `threads.Go` を入れ子にしていないことの回帰テスト（`git_commit_log_cached_nested_pool_test.go` と同種） |
 | `idf_video_probe_test.go` | 互換動画へ変換するかどうかの判定表。ffprobe を実行せずテーブル駆動で回す（[ADR-0213](../../../../../documents/adr/0213-transcode-only-what-the-browser-cannot-play.md)） |
+| `idf_video_nocompat_marker_test.go` | 互換動画の「変換不要」の印。1回目の一括生成で印ができ、別のプロセス（メモリの判定が空）の2回目では ffprobe を起動しないこと、配信の経路もディスクの印を見ること、サイズの変わった原本は判定し直すこと、判定の4つの表の指紋（変えたら印の世代を上げる）（[ADR-0227](../../../../../documents/adr/0227-persist-no-compat-video-verdict-on-disk.md)） |
 | `idf_thumb_content_decode_test.go` | サムネイルを拡張子ではなく中身で作ること。デコーダの無い形式と拡張子の誤りを ffmpeg で拾い、失敗は印に焼いて再試行しない（[ADR-0214](../../../../../documents/adr/0214-thumbnail-decodes-by-content-not-extension.md)） |
 | `idf_thumb_vips_test.go` | 静止画のサムネイルを vips（libvips の CLI）で作る経路。EXIF の向きで起こし Orientation タグを落とすこと、入力の隣に書かないこと、vips が失敗したら Go 経路で作って印を残さないこと、3経路とも失敗したときの印に vips のエラーが包まれること、Go で読めて小さい画像は vips を飛ばす振り分け（形式別の画素数上限）。vips が無い環境は vips を要する検査を Skip（[ADR-0222](../../../../../documents/adr/0222-thumbnail-prefers-vips-cli-then-native-then-ffmpeg.md)） |
 | `idf_thumb_orientation_test.go` | EXIF Orientation 1/3/6/8 × 正方形・横長・縦長の要求サイズで、Go 経路のサムネイルが正しい向き・寸法になること（手組みの APP1 セグメント）。回転で軸が入れ替わる向きの寸法も固定 |
