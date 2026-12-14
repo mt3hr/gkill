@@ -49,7 +49,7 @@
                                             min-width="160" />
                                     </template>
                                     <v-date-picker v-model="mi_estimate_start_date_typed"
-                                        @update:model-value="show_start_date_menu = false" locale="ja-JP" />
+                                        @update:model-value="show_start_date_menu = false" />
                                 </v-menu>
                             </td>
                             <td>
@@ -98,7 +98,7 @@
                                             min-width="160" />
                                     </template>
                                     <v-date-picker v-model="mi_estimate_end_date_typed"
-                                        @update:model-value="show_end_date_menu = false" locale="ja-JP" />
+                                        @update:model-value="show_end_date_menu = false" />
                                 </v-menu>
                             </td>
                             <td>
@@ -147,7 +147,7 @@
                                             min-width="160" />
                                     </template>
                                     <v-date-picker v-model="mi_limit_date_typed"
-                                        @update:model-value="show_limit_date_menu = false" locale="ja-JP" />
+                                        @update:model-value="show_limit_date_menu = false" />
                                 </v-menu>
                             </td>
                             <td>

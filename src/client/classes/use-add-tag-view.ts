@@ -19,7 +19,8 @@ export function useAddTagView(options: {
 
     // ── State refs ──
     const is_requested_submit = ref(false)
-    const show_kyou: Ref<boolean> = ref(false)
+    // 何にタグを付けるのかが見えないと迷うので、対象の記録は最初から見せる
+    const show_kyou: Ref<boolean> = ref(true)
     const tag_name: Ref<string> = ref("")
 
     // ── Business logic ──

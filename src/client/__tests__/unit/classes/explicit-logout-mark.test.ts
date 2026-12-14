@@ -19,8 +19,16 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
 vi.mock('vuetify', () => ({
   useTheme: () => ({ current: { value: { dark: false } }, global: { name: { value: 'gkill_theme' } } }),
 }))
+// 初回登録の直後は ?user_id= 付きでログイン画面を開く。テストごとに query を差し替える
+const mock_route_query: { value: Record<string, unknown> } = { value: {} }
 vi.mock('@/router', () => ({
-  default: { replace: vi.fn(), push: vi.fn() },
+  default: {
+    replace: vi.fn(),
+    push: vi.fn(),
+    get currentRoute() {
+      return { value: { query: mock_route_query.value } }
+    },
+  },
 }))
 vi.mock('@/classes/use-dialog-history-stack', () => ({
   reset_dialog_history: vi.fn().mockResolvedValue(undefined),
@@ -169,6 +177,21 @@ describe('ログインの問い合わせ中の表示', () => {
     await flush()
     expect(emits).toHaveBeenCalledWith('successed_login', 'session-from-server')
     expect(view.is_logging_in.value).toBe(true)
+  })
+
+  test('初回登録の直後（?user_id= 付き）は、そのユーザIDを入れた状態で開く', () => {
+    mock_route_query.value = { user_id: 'testuser' }
+    try {
+      const { view } = mountView(makeApi(new Promise(() => {})))
+      expect(view.user_id.value).toBe('testuser')
+    } finally {
+      mock_route_query.value = {}
+    }
+  })
+
+  test('?user_id= が無ければユーザIDは空', () => {
+    const { view } = mountView(makeApi(new Promise(() => {})))
+    expect(view.user_id.value).toBe('')
   })
 
   test('自動ログインの対象がいなければ倒す（手で入れるようにする）', async () => {

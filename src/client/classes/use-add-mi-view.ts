@@ -15,7 +15,7 @@ import type { AddMiViewProps } from '@/pages/views/add-mi-view-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 import type NewBoardNameDialog from '@/pages/dialogs/new-board-name-dialog.vue'
 import type { ComponentRef } from '@/classes/component-ref'
-import { useConfirmUnknownMiBoard } from '@/classes/use-confirm-unknown-mi-board'
+import { resolve_default_mi_board_name, useConfirmUnknownMiBoard } from '@/classes/use-confirm-unknown-mi-board'
 import { useConfirmUnknownTag } from '@/classes/use-confirm-unknown-tag'
 import { add_tags_to_target, record_added_tag_history } from '@/classes/kyou-tags'
 import { fetch_committed_kyou, run_in_tx } from '@/classes/gkill-tx'
@@ -62,7 +62,7 @@ export function useAddMiView(options: {
     const mi_board_names = computed(() => sort_mi_board_names_by_config_order(mi_board_names_source.value, props.application_config.mi_board_struct))
 
     const mi_title: Ref<string> = ref(mi.value ? mi.value.title : "")
-    const mi_board_name: Ref<string> = ref(props.application_config.mi_default_board !== "" ? props.application_config.mi_default_board : "Inbox")
+    const mi_board_name: Ref<string> = ref(resolve_default_mi_board_name(props.application_config))
     const mi_estimate_start_date_typed: Ref<Date | null> = ref(mi.value && mi.value.estimate_start_time ? moment(mi.value.estimate_start_time).toDate() : null)
     const mi_estimate_start_date_string: Ref<string> = computed(() => mi_estimate_start_date_typed.value ? moment(mi_estimate_start_date_typed.value).format("YYYY-MM-DD") : "")
     const mi_estimate_start_time_string: Ref<string> = ref(mi.value && mi.value.estimate_start_time ? moment(mi.value.estimate_start_time).format("HH:mm:ss") : "")
@@ -139,7 +139,7 @@ export function useAddMiView(options: {
 
     function reset(): void {
         mi_title.value = mi.value.title
-        mi_board_name.value = props.application_config.mi_default_board
+        mi_board_name.value = resolve_default_mi_board_name(props.application_config)
         mi_estimate_start_date_typed.value = mi.value && mi.value.estimate_start_time ? moment(mi.value.estimate_start_time).toDate() : null
         mi_estimate_start_time_string.value = mi.value && mi.value.estimate_start_time ? moment(mi.value.estimate_start_time).format("HH:mm:ss") : ""
         mi_estimate_end_date_typed.value = mi.value && mi.value.estimate_end_time ? moment(mi.value.estimate_end_time).toDate() : null

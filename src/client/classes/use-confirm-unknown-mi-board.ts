@@ -6,6 +6,14 @@ import { append_mi_board_to_struct, board_exists_in_mi_board_struct } from '@/cl
 import type { ComponentRef } from '@/classes/component-ref'
 
 /**
+ * 既定の板の名前。設定が空なら追加画面と同じく "Inbox" を使う
+ * (`use-add-mi-view.ts` の板名の初期値と同じ規則。片方だけ変えると、追加画面が選んだ板で確認が出る)。
+ */
+export function resolve_default_mi_board_name(application_config: ApplicationConfig): string {
+    return application_config.mi_default_board !== "" ? application_config.mi_default_board : "Inbox"
+}
+
+/**
  * 新しい板名を検出したときの確認ゲート。
  *
  * 板はサーバに独立したエンティティとして存在せず、
@@ -38,11 +46,18 @@ export function useConfirmUnknownMiBoard(options: {
     /** 渡された板名のうち、板ツリーに無いものを重複なく返す */
     function collect_unknown_mi_boards(candidates: Array<string>): Array<string> {
         const struct = application_config().mi_board_struct
+        const default_board = resolve_default_mi_board_name(application_config())
         const unknown = new Array<string>()
         for (const candidate of candidates) {
             // 板名を書かなかったときは既定の板にフォールバックするだけなので、
             // ユーザが新しい板名を入力したことにはならない
             if (candidate === "") {
+                continue
+            }
+            // 既定の板は追加画面が最初から候補に入れて選んである板で、利用者が作った名前ではない。
+            // 板ツリーはタスクのある板からしか育たないので、タスクが0件のうち(初回)は既定の板がツリーに無く、
+            // 聞かなくてよいのに「新しい板です」と聞いていた
+            if (candidate === default_board) {
                 continue
             }
             if (unknown.includes(candidate)) {

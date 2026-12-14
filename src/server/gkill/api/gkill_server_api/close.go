@@ -116,6 +116,11 @@ func (g *GkillServerAPI) printInitialSetupURLs(ctx context.Context, protocol str
 		return
 	}
 
+	// 初回起動（admin だけがいてパスワード未設定）なら、同じ PC のブラウザでトップを開けば
+	// 登録画面へ進める（utils.go の ifRedirectResetAdminAccountIsNotFound）。下の URL はそれ以外の端末から
+	// admin のパスワードだけを決める入口なので、URL しか見えないと「これを開かないと始められない」と読まれる
+	isFirstRun := len(accounts) == 1 && accounts[0].IsAdmin
+
 	now := time.Now()
 	printedHeader := false
 	for _, targetAccount := range accounts {
@@ -124,6 +129,10 @@ func (g *GkillServerAPI) printInitialSetupURLs(ctx context.Context, protocol str
 		}
 		if !printedHeader {
 			os.Stdout.WriteString("----------------------------------------------------------------\n")
+			if isFirstRun {
+				fmt.Fprintf(os.Stdout, "初回の登録は、このPCのブラウザで %s://localhost%s/ を開くと始められます。\n", protocol, port)
+				os.Stdout.WriteString("別の端末から admin のパスワードだけを設定するときは、下記のURLを使ってください。\n")
+			}
 			os.Stdout.WriteString("パスワードが未設定のアカウントがあります。\n")
 			os.Stdout.WriteString("下記のURLからパスワードを設定してください。\n")
 			os.Stdout.WriteString("期限が切れた場合は `gkill_server reset_password <user_id>` で再発行できます。\n")

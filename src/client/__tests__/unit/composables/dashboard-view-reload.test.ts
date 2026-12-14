@@ -263,7 +263,9 @@ describe('registered_kyou は取り直さない', () => {
         expect(reaggregate_dnote).toHaveBeenCalledTimes(2)
     })
 
-    test('Miリストへ差し込めたら全体を取り直さない。Dnote は Mi の射影を判定できないので再読込を促す', async () => {
+    // Dnote の記録（非 Mi の列と同じ）では、Mi はサーバと同じく代表の1行で並ぶ（ADR-0424 の 2026-12-14 追記）。
+    // 型付きデータが読めていればその1行を差し込み、再読込は促さない
+    test('Miリストへ差し込めたら全体を取り直さない。Dnote へは Mi を代表の1行で差し込む', async () => {
         const reload_all = vi.fn().mockResolvedValue(undefined)
         const reaggregate_dnote = vi.fn().mockResolvedValue(undefined)
         refresh_kyou_mock.mockResolvedValue(make_insertable_kyou('kyou-1'))
@@ -273,11 +275,12 @@ describe('registered_kyou は取り直さない', () => {
         await vi.advanceTimersByTimeAsync(1000)
 
         expect(view.mi_kyous.value.map(kyou => kyou.id)).toEqual(['kyou-1'])
-        expect(view.dnote_kyous.value, '射影を判定できない Mi を Dnote の記録へ差し込んでいる').toHaveLength(0)
-        expect(reaggregate_dnote).not.toHaveBeenCalled()
+        expect(view.dnote_kyous.value.map(kyou => kyou.data_type), 'Dnote へ Mi の代表の行が入っていない')
+            .toEqual(['mi_check'])
+        expect(reaggregate_dnote, '差し込んだのに Dnote を集計し直していない').toHaveBeenCalledTimes(1)
         expect(reload_all, '差し込めたのに全体検索まで投げている').not.toHaveBeenCalled()
         expect(api.get_kyous).not.toHaveBeenCalled()
-        expect(count_reload_needed(emitted)).toBe(1)
+        expect(count_reload_needed(emitted), '両方へ差し込めたのに再読込を促している').toBe(0)
     })
 
     test('引き直せなかったときは取り直さず、再読込を促す', async () => {

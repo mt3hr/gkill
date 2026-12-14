@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 1768 | 279 | Go `testing` |
-| フロントエンド ユニット | 2470 | 218 | Vitest |
+| Go バックエンド | 1770 | 280 | Go `testing` |
+| フロントエンド ユニット | 2490 | 220 | Vitest |
 | フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1202 | 45 | Go `testing` |
 | ツール | 269 | 9 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 248 | 20 | JUnit 4 + MockK |
-| **合計** | **6,284** | **628** | |
+| **合計** | **6,306** | **631** | |
 
 数え直すコマンド:
 
@@ -263,7 +263,7 @@ src/server/gkill/
 │   ├── hide_files/                    ← ファイル非表示
 │   ├── skills/                        ← スキルのファイルストア（store_test.go。スキル名・パスの規則、SKILL.md の frontmatter、revision の衝突、利用者間の分離、zip の展開・置き換えと失敗時の巻き戻し。ADR-0634）
 │   ├── sqlite3impl/                   ← SQLite3 ユーティリティ
-│   └── reps/                          ← リポジトリ実装（76ファイル。audit_fields_all_layers_test.go, sql_column_order_scan_test.go, table_name_quote_test.go, idf_thumb_vips_test.go, repositories_get_kyou_histories_cache_test.go, git_commit_log_cached_miss_test.go, plugin_repository_impl_test.go, plugin_git_commit_log_adapter_test.go, git_commit_log_cached_unique_test.go, ur_log_fill_skip_test.go 等）
+│   └── reps/                          ← リポジトリ実装（77ファイル。audit_fields_all_layers_test.go, sql_column_order_scan_test.go, table_name_quote_test.go, idf_thumb_vips_test.go, repositories_get_kyou_histories_cache_test.go, git_commit_log_cached_miss_test.go, plugin_repository_impl_test.go, plugin_git_commit_log_adapter_test.go, git_commit_log_cached_unique_test.go, ur_log_fill_skip_test.go 等）
 │       ├── *_repository_sqlite3_impl_test.go  ← 13データ型
 │       ├── cached_and_temp_test.go    ← キャッシュ層・一時層
 │       └── cache/                     ← キャッシュ更新
@@ -316,7 +316,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラス詰め替え）
-│   ├── classes/                       ← ユーティリティ（67ファイル）
+│   ├── classes/                       ← ユーティリティ（68ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts
@@ -347,7 +347,7 @@ src/client/__tests__/
 │   ├── datas/                         ← データモデル（35ファイル）
 │   ├── dnote/                         ← D-note モジュール（10ファイル、trend-aggregator / correlation-graph-editor-view / dnote-item-table-columns（列の追加・削除、ダブルクリックの閲覧 / 編集の分岐、並べ替えの挿入位置）含む）
 │   ├── kftl/                          ← KFTL 行分類器（8ファイル。kftl-line-labels 含む）
-│   ├── composables/                   ← Vue Composable（81ファイル。add-views / edit-views /
+│   ├── composables/                   ← Vue Composable（82ファイル。add-views / edit-views /
 │   │                                     tx-bundle-views / shared-mi-view-dialog / context-menus / page-composables /
 │   │                                     query-composables / idf-kyou-view / re-kyou-view /
 │   │                                     mi-re-kyou-view / kyou-view / kyou-count-calendar /

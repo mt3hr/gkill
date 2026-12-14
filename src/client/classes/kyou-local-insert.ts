@@ -109,21 +109,25 @@ export function can_decide_query_locally(query: FindKyouQuery): LocalDecidabilit
 }
 
 /**
- * そのKyouが「1レコード＝1行」で扱える型か。
+ * そのKyouが何行で出るかをクライアントで決められるか。
  *
- * 非mi列では、Mi/MiReKyouは複数射影・TimeIsは include_end_timeis 次第で2行になりうる。
- * 1行として差し込むと本来の見え方と食い違うので、その列は判定できない（呼び出し元が再読込を促す）。
+ * 非mi列では、Mi/MiReKyouはどの射影の行で出るかが列の条件で変わり、TimeIsは include_end_timeis 次第で2行になりうる。
+ * Mi/MiReKyouは型付きデータ(typed_mi / typed_mirekyou)が読めていれば、サーバと同じ規則で代表の1行を選べる
+ * (`pick_mi_row_for_non_mi_column`)。TimeIsは1行で済むときだけ判定できる。
  * for_mi列に載るのはMi/MiReKyouだけなので、そちらは常に1行。
  */
 export function can_decide_kyou_locally(kyou: Kyou, query: FindKyouQuery): LocalDecidability {
     if (query.for_mi) {
         return { ok: true }
     }
-    // 非mi列のMiは、作られた直後でも「作成」と「チェック」の2行になる。
-    // チェック射影の条件が IS_CHECKED IS NOT NULL で、IS_CHECKED は NOT NULL 列なので常に出る
-    // (mi_repository_cached_sqlite3_impl.go の FindKyous)。1行のMiは存在しない
+    // 非mi列のMiは、リポジトリからは射影ごとの行(作成・チェックは常に、期限・開始予定・終了予定は時刻があるとき)で出て、
+    // find_filter.go の replaceLatestKyouInfos が代表の1行に畳む。どの射影が残るかは列の条件(カレンダー・時間帯)で変わり、
+    // 各射影の表示時刻は型付きデータにあるので、読めていなければ選べない
     if (is_mi_data_type(kyou.data_type)) {
-        return { ok: false, reason: 'mi_multi_projection' }
+        if (!get_typed_task(kyou)) {
+            return { ok: false, reason: 'mi_multi_projection' }
+        }
+        return { ok: true }
     }
     if (kyou.data_type.startsWith('timeis')) {
         return can_decide_timeis_locally(kyou, query)
@@ -348,6 +352,79 @@ function collect_mi_projection_times(task: Mi | MiReKyou): Array<{ included_key:
     ]
 }
 
+/** 射影の接尾辞。サーバの DATA_TYPE リテラル(`mi_create` / `mirekyou_create` …)の後半 */
+const MI_PROJECTION_SUFFIXES: Record<MiIncludeKey, string> = {
+    include_create_mi: '_create',
+    include_check_mi: '_check',
+    include_limit_mi: '_limit',
+    include_start_mi: '_start',
+    include_end_mi: '_end',
+}
+
+/**
+ * 非mi列に出るMi/MiReKyouの行の候補を、サーバの射影と同じ形で組み立てる。
+ *
+ * リポジトリ(mi_repository_cached_sqlite3_impl.go / mi_re_kyou_sql.go の FindKyous)は、
+ * 時刻のある射影ごとに1行を返す(作成・チェックは常に、期限・開始予定・終了予定は設定されているときだけ)。
+ * 列に出るのはそのうち1行だけで、選ぶのは `pick_mi_row_for_non_mi_column`。
+ * 引数のKyouは書き換えない。
+ */
+function build_mi_projection_rows(kyou: Kyou): Array<Kyou> {
+    const task = get_typed_task(kyou)
+    if (!task) {
+        return []
+    }
+    const prefix = is_mi_re_kyou_data_type(kyou.data_type) ? 'mirekyou' : 'mi'
+    const rows = new Array<Kyou>()
+    for (const projection of collect_mi_projection_times(task)) {
+        if (projection.time === null) {
+            continue
+        }
+        const row = kyou.clone()
+        row.related_time = projection.time
+        row.data_type = prefix + MI_PROJECTION_SUFFIXES[projection.included_key]
+        rows.push(row)
+    }
+    return rows
+}
+
+/**
+ * 非mi列で、1件のMi/MiReKyouのうち列に出る1行を選ぶ。合う行が無ければ null。
+ *
+ * サーバは射影の行をそれぞれの表示時刻でカレンダー・時間帯にかけたあと、
+ * find_filter.go の replaceLatestKyouInfos で代表の1行に畳む(畳まないのは for_mi と打刻だけ)。
+ * 代表の選び方は find_filter_helpers.go の compareKyouEntryPriority の写し:
+ * 新しい版が先(新規追加は1版なので同じ) → `_start` の行が先 → data_type の辞書順 → 表示時刻の降順。
+ * 未完了のタスクを足しただけなら、作成とチェックのうち辞書順で先の `mi_check` が残る。
+ * **ここを「合う行をすべて差し込む」にしない。** 再検索した結果より行が増え、同じタスクが2行に見える。
+ */
+function pick_mi_row_for_non_mi_column(kyou: Kyou, query: FindKyouQuery): Kyou | null {
+    let best: Kyou | null = null
+    for (const row of build_mi_projection_rows(kyou)) {
+        if (!does_kyou_match_query(row, query)) {
+            continue
+        }
+        if (best === null || compare_mi_row_priority(row, best) < 0) {
+            best = row
+        }
+    }
+    return best
+}
+
+/** find_filter_helpers.go の compareKyouEntryPriority から、版の比較を除いたもの(同じ版の射影どうしを比べる) */
+function compare_mi_row_priority(a: Kyou, b: Kyou): number {
+    const a_start = a.data_type.endsWith('_start')
+    const b_start = b.data_type.endsWith('_start')
+    if (a_start !== b_start) {
+        return a_start ? -1 : 1
+    }
+    // Go の strings.Compare と同じ、コード単位の比較(localeCompare は使わない)
+    if (a.data_type !== b.data_type) {
+        return a.data_type < b.data_type ? -1 : 1
+    }
+    return b.related_time.getTime() - a.related_time.getTime()
+}
+
 /**
  * for_mi列のMi絞り込み。
  * サーバは2段構えで、どちらも通ったものだけが残る。
@@ -510,6 +587,7 @@ export function find_insert_index(list: Array<Kyou>, kyou: Kyou, query: FindKyou
  * 並び順を保ってリストへ差し込む。差し込んだら true。
  * 同じidが既にあれば何もせず false を返す
  * (同じ registered_kyou の二重発火や、await中に再検索が完了していた場合に効く)。
+ * 差し込むのは1件につき1行(非mi列のMiも代表の1行。`pick_mi_row_for_non_mi_column`)なので、idで見てよい。
  *
  * **in-placeで splice すること。** copy-on-write にすると
  * `focused_kyous_list`(= match_kyous_list[focused_column_index] へのエイリアス)と縁が切れ、
@@ -564,6 +642,13 @@ export function decide_local_insert(kyou: Kyou, query: FindKyouQuery): LocalInse
             return { kind: 'skip' }
         }
         apply_mi_projection(kyou, query.mi_sort_type)
+    } else if (is_mi_data_type(kyou.data_type)) {
+        // 射影の行を、それぞれの表示時刻でカレンダー・時間帯にかけ、残った中からサーバと同じ代表の1行を選ぶ
+        const row = pick_mi_row_for_non_mi_column(kyou, query)
+        if (row === null) {
+            return { kind: 'skip' }
+        }
+        return { kind: 'insert', rows: [row] }
     }
     if (!does_kyou_match_query(kyou, query)) {
         return { kind: 'skip' }

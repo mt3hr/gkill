@@ -26,8 +26,8 @@
         <table>
             <tbody>
                 <tr>
-                    <td class="urlog_thumbnail_cell">
-                        <img v-if="kyou.typed_urlog" class="urlog_thumbnail" :src="thumbnail_src" />
+                    <td v-if="has_thumbnail" class="urlog_thumbnail_cell">
+                        <img class="urlog_thumbnail" :src="thumbnail_src" />
                     </td>
                     <td>
                         <div v-if="kyou.typed_urlog" class="urlog_description"><LinkifiedText :text="kyou.typed_urlog.description" /></div>
@@ -56,6 +56,7 @@ const {
     context_menu,
     favicon_src,
     thumbnail_src,
+    has_thumbnail,
     show_context_menu,
     open_urlog_link,
     crudRelayHandlers,

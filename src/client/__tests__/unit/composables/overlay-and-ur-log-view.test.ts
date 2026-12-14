@@ -79,6 +79,12 @@ describe('useURLogView の画像データURI', () => {
         expect(thumbnail_src.value).not.toContain('base64,')
     })
 
+    // NO IMAGE の 75px 四方が一覧の中で本文より目立っていたので、サムネイルが無ければ枠ごと出さない
+    it('サムネイルが無ければ has_thumbnail は偽（枠ごと出さない）', () => {
+        expect(useURLogView(createOptions('', '')).has_thumbnail.value).toBe(false)
+        expect(useURLogView(createOptions('', 'iVBORw0KGgo=')).has_thumbnail.value).toBe(true)
+    })
+
     // computed でなければ参照が毎回変わる。
     // テンプレートで直接呼んでいたころは再レンダーのたびに
     // 数百KB〜10MBの文字列連結が走っていた。

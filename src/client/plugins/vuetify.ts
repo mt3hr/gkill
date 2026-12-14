@@ -2,8 +2,11 @@
 // テンプレートでの使用箇所を見て個別にimportする。ここで一括登録すると
 // 未使用のものまで全部バンドルされるので登録しないこと。
 import "vuetify/styles"
+import { watch } from "vue"
 import { createVuetify, type ThemeDefinition } from "vuetify"
 import { aliases, mdi } from "vuetify/iconsets/mdi"
+import { de, en, es, fr, ja, ko, zhHans } from "vuetify/locale"
+import { i18n } from "@/i18n"
 
 const gkill_theme: ThemeDefinition = {
 	dark: false,
@@ -61,7 +64,21 @@ const vuetify = createVuetify({
 			gkill_dark_theme,
 		},
 	},
+	// Vuetify 自身の文言（時刻ピッカーの「SELECT TIME」・日付ピッカーの月名や曜日など）。
+	// 指定しないと英語のままで、日付ピッカーは各画面に locale="ja-JP" を直書きして日本語にしていた
+	// （アプリの言語を変えても日本語のまま）。キーは gkill のロケール名（SUPPORTED_LOCALES）にそろえる
+	locale: {
+		locale: 'ja',
+		fallback: 'en',
+		messages: { ja, en, zh: zhHans, ko, es, fr, de },
+	},
 })
+
+// アプリの言語（vue-i18n）を Vuetify へ写す。言語を切り替える入口は i18n.ts / export-i18n.ts の
+// set_locale と、出力 HTML の apply_baked_locale の3つあるので、入口ではなく値を見る
+watch(() => i18n.global.locale, (locale) => {
+	vuetify.locale.current.value = locale
+}, { immediate: true })
 
 export default vuetify
 

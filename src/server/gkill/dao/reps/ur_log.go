@@ -397,7 +397,13 @@ func resizeImage(img image.Image, max int) image.Image {
 	return resizedImg
 }
 
-// htmlBodyからページタイトルを取得する
+// htmlBodyからページタイトルを取得する。
+//
+// 順に <title> → og:title → twitter:title を見て、最初に空でないものを使う。
+// <title> を空のまま置いて JavaScript で書き込むページや、<title> を持たないページでも、
+// 共有用のメタタグにはタイトルが入っていることが多い（<title> だけを見ていたころは空のまま登録された）。
+// <title> は最初の1つだけを使う。本文の SVG にも <title> 要素があり、全部をつなぐと
+// アイコンの名前がタイトルの後ろに連なる。
 func getTitle(body []byte) (title string, err error) {
 	body, err = toUTF8(body)
 	if err != nil {
@@ -411,8 +417,17 @@ func getTitle(body []byte) (title string, err error) {
 		err = fmt.Errorf("failed to goquery.NewDocumentFromReader: %w", err)
 		return "", err
 	}
-	title = doc.Find("title").Text()
-	return title, nil
+	candidates := []string{
+		doc.Find("title").First().Text(),
+		doc.Find(`meta[property="og:title"]`).First().AttrOr("content", ""),
+		doc.Find(`meta[name="twitter:title"]`).First().AttrOr("content", ""),
+	}
+	for _, candidate := range candidates {
+		if trimmed := strings.TrimSpace(candidate); trimmed != "" {
+			return trimmed, nil
+		}
+	}
+	return "", nil
 }
 
 // htmlBodyからページDescriptionの内容を取得する

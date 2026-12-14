@@ -249,7 +249,9 @@ export function useRegisterFirstAccountView(options: {
             default:
                 await sleep(2500)
                 await reset_dialog_history()
-                router.replace("/")
+                // ログイン画面は見た目がこの画面とほぼ同じなので、ユーザIDを入れた状態で開く
+                // (空のまま開くと「登録画面に残った」と見分けにくい)
+                router.replace({ path: "/", query: { user_id: user_id.value } })
                 return true
         }
     }

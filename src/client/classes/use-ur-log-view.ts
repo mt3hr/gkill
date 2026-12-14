@@ -28,6 +28,10 @@ export function useURLogView(options: {
         return image ? base64_to_data_uri(image) : noimage
     })
 
+    // サムネイルが無いページ(og:image を持たないページ)では枠ごと出さず、その幅を説明に回す。
+    // 75px 四方の NO IMAGE は一覧の中で本文より目立っていた
+    const has_thumbnail = computed(() => !!props.kyou.typed_urlog?.thumbnail_image)
+
     // ── Business logic ──
     function base64_to_data_uri(base64: string): string {
         if (base64.startsWith('/9j/')) return 'data:image/jpeg;base64,' + base64
@@ -61,6 +65,7 @@ export function useURLogView(options: {
         // Computed
         favicon_src,
         thumbnail_src,
+        has_thumbnail,
 
         // Business logic
         show_context_menu,

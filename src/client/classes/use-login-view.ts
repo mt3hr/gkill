@@ -22,7 +22,8 @@ export function useLoginView(options: {
 
     // ── State refs ──
     const welcome_emoji = computed(() => theme.current.value.dark ? "⭐️" : "❄️")
-    const user_id: Ref<string> = ref("")
+    // 初回登録の直後は、登録したユーザIDを入れた状態で開く（use-register-first-account-view.ts）
+    const user_id: Ref<string> = ref(read_user_id_from_query())
     const password: Ref<string> = ref("")
     // ログインの問い合わせ中（自動ログインを含む）。成功したら画面を移るまで立てたままにする（移る前に欄が使える状態へ戻ると、
     // 入ったのか入れなかったのかが分からない）。失敗したら倒して、手で入れるようにする
@@ -32,6 +33,11 @@ export function useLoginView(options: {
     const app_content_width_px = computed(() => props.app_content_width + 'px')
 
     // ── Business logic ──
+    function read_user_id_from_query(): string {
+        const query_user_id = router.currentRoute.value.query.user_id
+        return typeof query_user_id === "string" ? query_user_id : ""
+    }
+
     async function compute_password_sha256(): Promise<string> {
         const encoder = new TextEncoder();
         const msg_uint8 = encoder.encode(password.value);

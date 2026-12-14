@@ -48,14 +48,14 @@ function make_node(board_name: string, children: Array<MiBoardStructElementData>
 
 // ApplicationConfig の実物は req_res との循環importを引き込むため、
 // コンポーザブルが触るフィールド（板ツリー）だけ持つ fake を使う
-function create_view() {
+function create_view(mi_default_board = 'Inbox') {
     const mi_board_struct = make_node('__root__', [
         make_node('すべて'),
         make_node('フォルダ', [
             make_node('仕事'),
         ]),
     ])
-    const application_config = { mi_board_struct: mi_board_struct }
+    const application_config = { mi_board_struct: mi_board_struct, mi_default_board: mi_default_board }
     const view = useConfirmUnknownMiBoard({
         application_config: () => application_config as unknown as ApplicationConfig,
     })
@@ -83,6 +83,21 @@ describe('collect_unknown_mi_boards', () => {
     test('板ツリーにある板は深い階層にあってもスキップする', () => {
         const { view } = create_view()
         expect(view.collect_unknown_mi_boards(['すべて', '仕事', '板A']), '既存板を未知扱いすると毎回確認が出る').toEqual(['板A'])
+    })
+
+    test('既定の板は板ツリーに無くても聞かない（タスクが0件の初回はツリーに無い）', () => {
+        const { view } = create_view('板D')
+        expect(view.collect_unknown_mi_boards(['板D', '板A'])).toEqual(['板A'])
+    })
+
+    test('既定の板の設定が空なら、追加画面の初期値と同じ Inbox を既定の板とみなす', () => {
+        const { view } = create_view('')
+        expect(view.collect_unknown_mi_boards(['Inbox', '板A'])).toEqual(['板A'])
+    })
+
+    test('既定の板を設定しているときの Inbox は、ツリーに無ければ新しい板として聞く', () => {
+        const { view } = create_view('板D')
+        expect(view.collect_unknown_mi_boards(['Inbox'])).toEqual(['Inbox'])
     })
 
     test('すべて既存なら空配列（確認を出さない）', () => {

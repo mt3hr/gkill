@@ -39,7 +39,7 @@ interface FakeKyouOptions {
 
 function make_kyou(options?: FakeKyouOptions): Kyou {
     const create_time = options?.create_time ?? new Date('2026-08-01T00:00:00.000Z')
-    return {
+    const kyou = {
         id: options?.id ?? 'kyou-1',
         data_type: options?.data_type ?? 'kmemo',
         rep_name: options?.rep_name ?? 'rep_a',
@@ -50,7 +50,12 @@ function make_kyou(options?: FakeKyouOptions): Kyou {
         attached_tags: (options?.tags ?? []).map(tag => ({ tag: tag })),
         typed_mi: options?.typed_mi ?? null,
         typed_mirekyou: options?.typed_mirekyou ?? null,
-    } as unknown as Kyou
+        // Kyou.clone() と同じく型付きデータの参照を引き継いだ浅いコピー
+        clone(): Kyou {
+            return { ...kyou } as unknown as Kyou
+        },
+    }
+    return kyou as unknown as Kyou
 }
 
 function make_mi(options?: Partial<Mi>): Partial<Mi> {
@@ -121,6 +126,12 @@ describe('can_decide_kyou_locally', () => {
         expect(can_decide_kyou_locally(make_kyou({ data_type: 'mi_create' }), query).ok).toBe(false)
         expect(can_decide_kyou_locally(make_kyou({ data_type: 'mirekyou_create' }), query).ok).toBe(false)
         expect(can_decide_kyou_locally(make_kyou({ data_type: 'timeis_start' }), query).ok).toBe(false)
+    })
+
+    it('非mi列のMi/MiReKyouは、型付きデータが読めていれば射影の行を組み立てられるので判定できる', () => {
+        const query = make_query({ for_mi: false })
+        expect(can_decide_kyou_locally(make_kyou({ data_type: 'mi_create', typed_mi: make_mi() }), query).ok).toBe(true)
+        expect(can_decide_kyou_locally(make_kyou({ data_type: 'mirekyou_create', typed_mirekyou: make_mi() }), query).ok).toBe(true)
     })
 
     it('非mi列でも単一行の型は判定できる', () => {
@@ -534,7 +545,88 @@ describe('decide_local_insert', () => {
         expect(decide_local_insert(make_kyou({ data_type: 'kmemo' }), query).kind).toBe('skip')
     })
 
-    it('非mi列のmi/timeisは undecidable', () => {
+    // サーバの Mi の射影（mi_repository_cached_sqlite3_impl.go / mi_re_kyou_sql.go の FindKyous）:
+    // 作成とチェックの行は必ず出て、期限・開始予定・終了予定の行は時刻があるときだけ出る。
+    // 非mi列では、列の条件を通った行から find_filter.go の replaceLatestKyouInfos が代表の1行に畳む
+    // （順位は compareKyouEntryPriority: `_start` が先 → data_type の辞書順 → 表示時刻の降順）
+    it('非mi列のMiは、代表の1行だけを返す（未完了で期限ありなら作成・チェック・期限のうち辞書順で先の mi_check）', () => {
+        const create_time = new Date('2026-08-01T00:00:00.000Z')
+        const limit_time = new Date('2026-08-05T00:00:00.000Z')
+        const kyou = make_kyou({
+            data_type: 'mi_create',
+            create_time: create_time,
+            typed_mi: make_mi({ create_time: create_time, update_time: create_time, limit_time: limit_time }),
+        })
+        const decision = decide_local_insert(kyou, make_query({ for_mi: false }))
+        expect(decision.kind).toBe('insert')
+        if (decision.kind === 'insert') {
+            expect(decision.rows.map(row => row.data_type)).toEqual(['mi_check'])
+            expect(decision.rows.map(row => row.related_time)).toEqual([create_time])
+        }
+        // 引数のKyouは書き換えない
+        expect(kyou.data_type).toBe('mi_create')
+    })
+
+    it('非mi列のMiは、開始予定があれば開始の行を代表にする', () => {
+        const create_time = new Date('2026-08-01T00:00:00.000Z')
+        const start_time = new Date('2026-08-03T00:00:00.000Z')
+        const kyou = make_kyou({
+            data_type: 'mi_create',
+            typed_mi: make_mi({ create_time: create_time, update_time: create_time, estimate_start_time: start_time }),
+        })
+        const decision = decide_local_insert(kyou, make_query({ for_mi: false }))
+        expect(decision.kind).toBe('insert')
+        if (decision.kind === 'insert') {
+            expect(decision.rows.map(row => row.data_type)).toEqual(['mi_start'])
+            expect(decision.rows.map(row => row.related_time)).toEqual([start_time])
+        }
+    })
+
+    it('非mi列のMiReKyouは mirekyou_* の代表の行を返す', () => {
+        const kyou = make_kyou({ data_type: 'mirekyou_create', typed_mirekyou: make_mi() })
+        const decision = decide_local_insert(kyou, make_query({ for_mi: false }))
+        expect(decision.kind).toBe('insert')
+        if (decision.kind === 'insert') {
+            expect(decision.rows.map(row => row.data_type)).toEqual(['mirekyou_check'])
+        }
+    })
+
+    it('非mi列のMiは、射影ごとにその表示時刻でカレンダーにかけ、通った行から代表を選ぶ', () => {
+        const create_time = new Date('2026-08-01T00:00:00.000Z')
+        const limit_time = new Date('2026-08-05T00:00:00.000Z')
+        const kyou = make_kyou({
+            data_type: 'mi_create',
+            typed_mi: make_mi({ create_time: create_time, update_time: create_time, limit_time: limit_time }),
+        })
+        const only_limit_day = make_query({
+            for_mi: false,
+            calendar_start_time: new Date('2026-08-04T00:00:00.000Z'),
+            calendar_end_time: new Date('2026-08-06T00:00:00.000Z'),
+        })
+        const decision = decide_local_insert(kyou, only_limit_day)
+        expect(decision.kind).toBe('insert')
+        if (decision.kind === 'insert') {
+            expect(decision.rows.map(row => row.data_type)).toEqual(['mi_limit'])
+            expect(decision.rows.map(row => row.related_time)).toEqual([limit_time])
+        }
+        const no_day = make_query({
+            for_mi: false,
+            calendar_start_time: new Date('2026-09-01T00:00:00.000Z'),
+            calendar_end_time: new Date('2026-09-02T00:00:00.000Z'),
+        })
+        expect(decide_local_insert(kyou, no_day).kind).toBe('skip')
+    })
+
+    it('同じidが既にあれば、射影が違っても差し込まない（列に出るのは1件につき1行）', () => {
+        for (const for_mi of [false, true]) {
+            const query = make_query({ for_mi: for_mi })
+            const list = [make_kyou({ id: 'mi-1', data_type: 'mi_create' })]
+            expect(insert_kyou_sorted(list, make_kyou({ id: 'mi-1', data_type: 'mi_check' }), query)).toBe(false)
+            expect(list).toHaveLength(1)
+        }
+    })
+
+    it('非mi列のmi(型付きデータ未読込)/timeisは undecidable', () => {
         const query = make_query({ for_mi: false })
         expect(decide_local_insert(make_kyou({ data_type: 'mi_create' }), query).kind).toBe('undecidable')
         expect(decide_local_insert(make_kyou({ data_type: 'timeis_start' }), query).kind).toBe('undecidable')

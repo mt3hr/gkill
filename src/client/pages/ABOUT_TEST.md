@@ -145,7 +145,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（81ファイル）
+### Composable ユニットテスト（82ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -189,7 +189,8 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/plugin-config-dialog.test.ts` | プラグイン設定ダイアログ。iframe は `allow-same-origin` を持たないので保存を親が肩代わりする経路（`e.source` を緩めると無関係なウィンドウから設定を書き換えられる・保存成功後は設定HTMLを取り直す）。開く対象は `show(target_user_id, rep_name)` の引数で決まり、`target_user_id` は読み込みと保存の両方のリクエストに載る（載せ忘れると管理者自身の設定を読み書きする。ADR-0714） |
 | `src/client/__tests__/unit/composables/manage-plugin-list-dialog.test.ts` | プラグイン一覧ダイアログ（`use-manage-plugin-list-dialog`。ADR-0714）。アカウント管理の行から開くので、一覧も設定画面も開いた行の `target_user_id` を対象にする。エラーはフィードへ流して一覧を埋めず、読み込み表示は必ず倒れ、閉じたら一覧と対象アカウントを空に戻す（残すと次に別の行から開いた瞬間、前のアカウントのプラグインが並ぶ） |
 | `src/client/__tests__/unit/composables/config-struct-sync.test.ts` | 板ツリー・タグツリーのセッション中追随。どちらもサーバに実体が無く、一覧APIから起動時に組み立てられる |
-| `src/client/__tests__/unit/composables/confirm-unknown-mi-board.test.ts` | 「新しい板です」確認ゲート。板はサーバ側に実体が無いので、打ち間違いが無言で新しい板を生やす |
+| `src/client/__tests__/unit/composables/confirm-unknown-mi-board.test.ts` | 「新しい板です」確認ゲート。板はサーバ側に実体が無いので、打ち間違いが無言で新しい板を生やす。既定の板（未設定なら Inbox）は記録が1件も無くても新しい板として聞かないこと |
+| `src/client/__tests__/unit/composables/upload-file-view-registered-kyou.test.ts` | ファイルのアップロード画面が、アップロードした記録ごとに `registered_kyou` を出すこと（出さないと一覧に出ず、再読込するまで見えない）。失敗したときは出さないこと |
 | `src/client/__tests__/unit/composables/dashboard-page-reload.test.ts` | useDashboardPage（設定の取得・テーマ・メッセージ・ツリー追随・ログアウトだけの薄いページ）。設定取得の失敗が永久スピナーにならないこと |
 | `src/client/__tests__/unit/composables/simple-record-view.test.ts` | 記録ビュー（ADR-0423）。条件の組み立て（タグ未選択は絞らない・期間を外す・強制的に隠すタグは効く・ワードは全部を含む）、設定を読み終えるまで検索しない、後発の検索の結果を先発が上書きしない、追加の局所挿入（ワードで絞っているときも引き直さず再読込を促す）、削除は in-place、詳細表示は rykv を開くだけ、サイドバーは初期チェックしない |
 | `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` は取り直さず Mi リストと Dnote の記録へ差し込み、Dnote の集計し直しはまとめること、差し込めないときは再読込を促すこと、日付変更と初回ロードの共通化）と、ダイアログを開いた直後に引き直さないこと（rykv / mi の initial-load テストにも同じ1本がある） |

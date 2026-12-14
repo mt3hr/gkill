@@ -7,6 +7,7 @@ import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import type { GkillPropsBase } from '@/pages/views/gkill-props-base'
 import type { ComponentRef } from '@/classes/component-ref'
 import { sort_mi_board_names_by_config_order } from '@/classes/mi-board-names'
+import { resolve_default_mi_board_name } from '@/classes/use-confirm-unknown-mi-board'
 
 /**
  * MiReKyouの板名・開始/終了/期限のフォーム状態をまとめたもの。
@@ -34,7 +35,7 @@ export function useMiReKyouScheduleFields(options: {
     // 編集ダイアログ側には application_config の watch が無いが、computed なので
     // 板ツリーが差し替わればそのまま追随する
     const mi_board_names = computed(() => sort_mi_board_names_by_config_order(mi_board_names_source.value, props.application_config.mi_board_struct))
-    const mi_board_name: Ref<string> = ref(options.default_board_name ?? (props.application_config.mi_default_board !== "" ? props.application_config.mi_default_board : "Inbox"))
+    const mi_board_name: Ref<string> = ref(options.default_board_name ?? resolve_default_mi_board_name(props.application_config))
 
     const mi_estimate_start_date_typed: Ref<Date | null> = ref(null)
     const mi_estimate_start_date_string: Ref<string> = computed(() => mi_estimate_start_date_typed.value ? moment(mi_estimate_start_date_typed.value).format("YYYY-MM-DD") : "")

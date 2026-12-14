@@ -36,6 +36,10 @@
                         </div>
                     </template>
                 </v-virtual-scroll>
+                <!-- 末尾の余白。右下の＋ボタン（下から60px・高さ50px）が最後の1件に重なって読めず押せないので、
+                     最後まで送ったときにボタンの上まで持ち上がるようにする。renderless の v-virtual-scroll は
+                     この div を入れ物として使うので、行の後ろに置けばスクロールの量にだけ足される -->
+                <div class="kyou_list_view_bottom_spacer"></div>
             </div>
             <v-virtual-scroll v-if="query.is_image_only" :id="query.query_id.concat('_kyou_image_list_view')"
                 class="kyou_list_view_image" :items="match_kyous_for_image" :item-height="kyou_height_px"
@@ -241,6 +245,10 @@ defineExpose({ scroll_to, scroll_to_kyou, scroll_to_time, set_loading, get_is_lo
 .kyou_list_view_card_wrap .kyou_list_view {
     max-width: 100vw;
     overflow-x: hidden !important;
+}
+
+.kyou_list_view_bottom_spacer {
+    height: 64px;
 }
 
 .kyou_list_view_card_wrap .kyou_list_view {

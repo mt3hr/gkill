@@ -480,6 +480,22 @@ function ensure_pop_listener_installed() {
 }
 
 // --- Escape handling (close only topmost) ---
+
+/**
+ * ダイアログより手前に Vuetify のメニュー(日付・時刻ピッカー、v-select の候補、コンテキストメニュー)が
+ * 開いているか。
+ *
+ * gkill のダイアログは Teleport の div で、Vuetify の overlay ではないので、Vuetify は
+ * メニューのほうが手前にあると知らない。メニューは window の bubble で Escape を受けて自分を閉じるが、
+ * このファイルの capture のリスナが先に stopPropagation するとメニューへ届かず、
+ * 奥のダイアログのほうが閉じて入力が消えていた(時刻ピッカーで Escape を押すと追加ダイアログごと閉じる)。
+ * 開いているメニューがあるときは、Escape をメニューに譲る。
+ * tooltip は手前にあっても閉じる対象ではないので数えない(v-menu の class で見る)。
+ */
+export function has_open_vuetify_menu(root: ParentNode = document): boolean {
+  return root.querySelector(".v-menu.v-overlay--active") !== null
+}
+
 let esc_listener_installed = false
 function ensure_esc_listener_installed() {
   if (esc_listener_installed) return
@@ -497,6 +513,9 @@ function ensure_esc_listener_installed() {
 
       // 閉じてはいけないダイアログが積まれている間は Escape も効かせない
       if (has_blocked_dialog()) return
+
+      // 手前のメニューを先に閉じさせる(Vuetify 側が受けて閉じる)
+      if (has_open_vuetify_menu()) return
 
       e.preventDefault()
       e.stopPropagation()

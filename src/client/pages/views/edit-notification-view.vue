@@ -32,7 +32,7 @@
                                             min-width="160" />
                                     </template>
                                     <v-date-picker v-model="notification_date_typed"
-                                        @update:model-value="show_notification_date_menu = false" locale="ja-JP" />
+                                        @update:model-value="show_notification_date_menu = false" />
                                 </v-menu>
                             </td>
                             <td>

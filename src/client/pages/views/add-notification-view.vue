@@ -29,7 +29,7 @@
                                             min-width="160" />
                                     </template>
                                     <v-date-picker v-model="notification_date_typed"
-                                        @update:model-value="onCloseDateMenu" locale="ja-JP" />
+                                        @update:model-value="onCloseDateMenu" />
                                 </v-menu>
                             </td>
                             <td>

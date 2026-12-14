@@ -79,6 +79,17 @@ playing と打刻メモ帳の自動の取り直し、rykv の列に出す Dnote 
 - 知らせは 2.5 秒に1枚までなので、続けて追加すると2件目以降の知らせは出ないことがある（1枚目が表示中のとき）
 - rykv と mi はコピー由来の対称実装なので、この変更も両方へ入れてある。片方だけ直すと「rykv では知らせ、mi では再検索」のずれが残る
 
+**2026-12-14 追記:** 非 Mi の列の Mi（MiReKyou も）は、型付きデータ（`typed_mi` / `typed_mirekyou`）が読めていれば判定できるものに移した。
+きっかけは、記録ビューでタスクを足すと、メモやブックマークは即座に出るのにタスクだけ再読込の知らせが出るという指摘。
+上の却下案「1行として差し込む」の前提（完了の行も必ず出るので行の数が食い違う）は、リポジトリの出力までの話だった。
+リポジトリは射影ごとの行（作成・完了・時刻があれば期限・開始・終了）を返すが、非 Mi の列（playing でない）では
+`find_filter.go` の `replaceLatestKyouInfos` が「射影を持たない型」と同じく `newestKyouEntry` で代表の1行に畳む
+（順位は `compareKyouEntryPriority`: `_start` の行 → `data_type` の辞書順 → 表示時刻の降順。未完了のタスクなら `mi_check`）。
+クライアントは同じ射影の行を組み立て、列の条件（カレンダー・時間帯）に合う行から同じ順位で1行を選んで差し込む
+（`kyou-local-insert.ts` の `pick_mi_row_for_non_mi_column`）。合う行をすべて差し込む形で一度実装したが、
+dev で未完了のタスクを足すと差し込み直後は2行、再検索すると1行になり、却下案が恐れた食い違いそのものになったので改めた。
+型付きデータが読めないときは、従来どおり判定できないものとして知らせを出す。
+
 ## Evidence
 
 実測なし — 利用者の判断と、構造からの判断（追加1件ごとのフル検索を、1件の判定と知らせに置き換える）。
@@ -86,7 +97,8 @@ playing と打刻メモ帳の自動の取り直し、rykv の列に出す Dnote 
 ## Related tests
 
 - `src/client/__tests__/unit/classes/reload-needed-notice.test.ts`
-- `src/client/__tests__/unit/classes/kyou-local-insert.test.ts`（打刻の射影・rep とタグで外れる記録）
+- `src/client/__tests__/unit/classes/kyou-local-insert.test.ts`（打刻の射影・rep とタグで外れる記録・非 Mi の列へ Mi を代表の1行で差し込む）
+- `src/server/gkill/api/find_filter_mi_test.go`（`TestReplaceLatestKyouInfos_NonMiColumnCollapsesMiToRepresentative`。サーバ側の代表の選び方）
 - `src/client/__tests__/unit/composables/registered-kyou-local-insert.test.ts`（rykv・mi 両方。再検索しない・知らせは1回の追加につき1件）
 - `src/client/__tests__/unit/composables/registered-tag-column-filter.test.ts`
 - `src/client/__tests__/unit/composables/new-tag-column-search.test.ts`（rykv・mi 両方。保存と `focused_query`）

@@ -124,6 +124,11 @@ export function useUploadFileView(options: {
             const refreshed = await refresh_kyou(uploaded_kyou, undefined, reload_batch)
             uploaded_kyous.value.push(refreshed ?? uploaded_kyou)
         }
+        // 開いている一覧へ差し込ませる(局所挿入。ADR-0402)。出さないと、アップロードした記録も
+        // 件数も再読込するまで一覧に出なかった。関連日時をこのあと決め直すと updated_kyou で行が直る
+        for (const uploaded_kyou of uploaded_kyous.value) {
+            emits('registered_kyou', uploaded_kyou)
+        }
         files.value = null
         decide_related_time_uploaded_file_dialog.value?.show()
     }

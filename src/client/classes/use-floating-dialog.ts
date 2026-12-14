@@ -10,7 +10,7 @@
 
 import { computed, getCurrentInstance, inject, onBeforeUnmount, onMounted, provide, ref, watch, type ComputedRef, type InjectionKey, type Ref } from "vue"
 import { find_autofocus_target, has_focus_inside } from "@/classes/dialog-autofocus"
-import { raise_dialog_history_entries } from "@/classes/use-dialog-history-stack"
+import { has_open_vuetify_menu, raise_dialog_history_entries } from "@/classes/use-dialog-history-stack"
 
 type Point = { x: number; y: number }
 export type Size = { w: number; h: number }
@@ -338,6 +338,10 @@ export function useFloatingDialog(
     detach_escape_handler()
     escape_handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // ダイアログの中で開いたメニュー（日付・時刻ピッカー、板名の候補など）はダイアログの要素の中に描かれるので、
+        // そこで押した Escape もここへ上がってくる。メニューが開いていればメニューへ譲る（止めずに window まで流し、
+        // Vuetify に閉じさせる）。use-dialog-history-stack.ts の window の capture のリスナと同じ判定
+        if (has_open_vuetify_menu()) return
         e.stopPropagation()
         opts?.onEscape?.()
       }

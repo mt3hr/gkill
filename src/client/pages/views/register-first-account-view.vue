@@ -37,6 +37,7 @@
             <v-row class="pa-0 ma-0">
                 <v-col cols="12">
                     <v-text-field :label="i18n.global.t('ADMIN_PASSWORD_TITLE')" :type="'password'"
+                        :hint="i18n.global.t('ADMIN_PASSWORD_HINT')" persistent-hint
                         v-model="admin_password" :readonly="REGISTER_STATUS.reseted_admin_password <= register_state" />
                 </v-col>
             </v-row>
@@ -61,7 +62,7 @@
                 <v-spacer />
                 <v-col cols="auto">
                     <v-btn dark class="login_button" color="primary" @click="try_register_account()"
-                        :disable="is_submiting">
+                        :disabled="is_submiting">
                         {{ i18n.global.t("REGISTER_ACCOUNT_TITLE") }}
                     </v-btn>
                 </v-col>

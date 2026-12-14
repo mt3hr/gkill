@@ -155,7 +155,9 @@
                         </td>
                         <td valign="top" v-if="is_map_available"
                             :class="(drawer_mode_is_mobile) ? 'scroll_snap_area' : ''">
-                            <GPSLogMap v-show="is_show_gps_log_map" :application_config="application_config"
+                            <!-- v-show ではなく v-if。隠していてもマウントしたままだと GoogleMap が Maps の JS を取りに行き、
+                                 地図を一度も開いていないのに、読み込めないと赤いエラー帯（ERR900101）が出る -->
+                            <GPSLogMap v-if="is_show_gps_log_map" :application_config="application_config"
                                 :gkill_api="gkill_api" :start_time="gps_log_map_start_time" :end_time="gps_log_map_end_time"
                                 :marker_time="gps_log_map_marker_time" :app_content_height="app_content_height"
                                 @received_errors="(errors: GkillError[]) => emits('received_errors', errors)"

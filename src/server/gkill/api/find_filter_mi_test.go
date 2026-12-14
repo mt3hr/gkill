@@ -255,3 +255,52 @@ func TestForMi_PeriodFilterAppliesToProjectedTime(t *testing.T) {
 		}
 	})
 }
+
+// 非Mi列(ForMi=false・PlayingTime=nil)では、Mi/MiReKyou は射影の行から代表の1行に畳まれる
+// (replaceLatestKyouInfos が「射影を持たない型」と同じく newestKyouEntry で選ぶ)。
+// 代表は compareKyouEntryPriority の順: `_start` が先 → DataType の辞書順 → RelatedTime の降順。
+// クライアントの局所挿入(kyou-local-insert.ts の pick_mi_row_for_non_mi_column)がこの規則を写していて、
+// 合う射影をすべて差し込んでいたころは、未完了のタスクが記録ビューで2行に見え、再検索すると1行に戻っていた。
+// 規則を変えるときはクライアントも直すこと(ADR-0424 の 2026-12-14 追記)。
+func TestReplaceLatestKyouInfos_NonMiColumnCollapsesMiToRepresentative(t *testing.T) {
+	const targetID = "mi-1"
+	updateTime := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	startTime := time.Date(2026, 8, 3, 0, 0, 0, 0, time.UTC)
+	limitTime := time.Date(2026, 8, 5, 0, 0, 0, 0, time.UTC)
+	row := func(dataType string, relatedTime time.Time) reps.Kyou {
+		return reps.Kyou{ID: targetID, DataType: dataType, RepName: "Mi", UpdateTime: updateTime, RelatedTime: relatedTime}
+	}
+
+	cases := []struct {
+		name string
+		rows []reps.Kyou
+		want string
+	}{
+		{"未完了で期限ありなら辞書順で先の mi_check", []reps.Kyou{row("mi_limit", limitTime), row("mi_create", updateTime), row("mi_check", updateTime)}, "mi_check"},
+		{"開始予定があれば mi_start", []reps.Kyou{row("mi_create", updateTime), row("mi_check", updateTime), row("mi_start", startTime)}, "mi_start"},
+		{"カレンダーで期限の行だけが残ればそれ", []reps.Kyou{row("mi_limit", limitTime)}, "mi_limit"},
+		{"MiReKyou も同じ規則", []reps.Kyou{row("mirekyou_create", updateTime), row("mirekyou_check", updateTime)}, "mirekyou_check"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repositories := &reps.GkillRepositories{}
+			repositories.SetLatestDataRepositoryAddresses(nil)
+			findCtx := &FindKyouContext{
+				ParsedFindQuery:   &find.FindQuery{},
+				Repositories:      repositories,
+				MatchKyousCurrent: map[string][]reps.Kyou{targetID: tc.rows},
+			}
+			f := &FindFilter{}
+			if _, err := f.replaceLatestKyouInfos(context.Background(), findCtx); err != nil {
+				t.Fatalf("replaceLatestKyouInfos error: %v", err)
+			}
+			kept := findCtx.MatchKyousCurrent[targetID]
+			if len(kept) != 1 {
+				t.Fatalf("非Mi列の Mi は代表の1行に畳まれるべき, got %d: %#v", len(kept), kept)
+			}
+			if kept[0].DataType != tc.want {
+				t.Errorf("代表の行 = %q, want %q", kept[0].DataType, tc.want)
+			}
+		})
+	}
+}
