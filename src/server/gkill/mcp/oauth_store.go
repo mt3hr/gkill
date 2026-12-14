@@ -248,6 +248,44 @@ func (s *OAuthStore) DeleteRefreshToken(token string) {
 	s.saveLocked()
 }
 
+// RevokeGkillSession は、gkill のセッション sessionID を抱えたアクセストークンと更新トークンを全部消し、
+// 更新トークンを消したときはファイルへ書く。消した数（アクセス・更新）を返す。
+//
+// gkill がそのセッションを拒んだ（期限切れ・失効）ときに呼ぶ。更新トークンは使うたびに延びるが、
+// 中のセッションは延びないので、残すと「更新は通るのに全ツールが失敗する」トークンが生き続け、
+// クライアントは認可をやり直す理由を得られない（ADR-0639）。
+func (s *OAuthStore) RevokeGkillSession(sessionID string) (int, int) {
+	if sessionID == "" {
+		return 0, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	revoke := func(table *jsonobj.Object) int {
+		count := 0
+		for _, token := range table.Keys() {
+			entry, ok := table.Object(token)
+			if !ok {
+				continue
+			}
+			value := entryValue(entry)
+			if value == nil {
+				continue
+			}
+			if sid, _ := value.String("gkillSessionId"); sid == sessionID {
+				table.Delete(token)
+				count++
+			}
+		}
+		return count
+	}
+	accessCount := revoke(s.accessTokens)
+	refreshCount := revoke(s.refreshTokens)
+	if refreshCount > 0 {
+		s.saveLocked()
+	}
+	return accessCount, refreshCount
+}
+
 // --- Client Registrations ---
 
 // PutClient は動的登録されたクライアントを保存し、ファイルへ書く。

@@ -15,11 +15,11 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | Go バックエンド | 1770 | 280 | Go `testing` |
 | フロントエンド ユニット | 2490 | 220 | Vitest |
 | フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
-| MCP サーバ | 1202 | 45 | Go `testing` |
+| MCP サーバ | 1207 | 46 | Go `testing` |
 | ツール | 269 | 9 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 248 | 20 | JUnit 4 + MockK |
-| **合計** | **6,306** | **631** | |
+| **合計** | **6,311** | **632** | |
 
 数え直すコマンド:
 

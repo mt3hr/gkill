@@ -504,8 +504,13 @@ func (t *HttpTransport) handlePost(w http.ResponseWriter, r *http.Request, reque
 		return
 	}
 
-	response, handlerErr := t.handlePayloadSafely(r.Context(), payload, requestContext)
+	goCtx, sessionWatch := WithCallerSessionWatch(r.Context())
+	response, handlerErr := t.handlePayloadSafely(goCtx, payload, requestContext)
 	methods := summarizeJsonRpcMethods(payload)
+	if rejected, reason := sessionWatch.Rejected(); rejected {
+		t.rejectExpiredGkillSession(w, r, requestContext, methods, reason)
+		return
+	}
 	if handlerErr != nil {
 		// ここは真の内部例外。ログを通さないと gkill_mcp_<kind>_error.log に残らない。
 		t.Server.Log.Error("http_handler_error",
@@ -528,6 +533,32 @@ func (t *HttpTransport) handlePost(w http.ResponseWriter, r *http.Request, reque
 	}
 	responseBytes := t.sendJSON(w, 200, response, nil)
 	t.logRequest(r, logFields{Methods: methods, StatusCode: 200, ResponseBytes: intPtr(responseBytes)})
+}
+
+// rejectExpiredGkillSession は、トークンが抱える gkill のセッションを gkill が拒んだ要求に 401 を返す。
+//
+// ツールの結果（200 の isError）で返すと、クライアントは認証が切れたことに気づかず、再ログインを
+// 求めない。gkill のセッションは30日で切れるのに更新トークンは延び続けるので、そのまま全ツールが
+// 失敗し続けた。401 invalid_token を返し、同じセッションのトークンを全部消しておくと、クライアントの
+// 更新も invalid_grant で断られ、認可（ログイン画面）からやり直す（ADR-0639）。
+// バッチの一部だけが拒まれた場合も全体を 401 にする —— 同じトークンの他の要求も同じセッションで、
+// 次の要求で必ず同じことが起きる。
+func (t *HttpTransport) rejectExpiredGkillSession(w http.ResponseWriter, r *http.Request, requestContext RequestContext, methods string, reason string) {
+	accessCount, refreshCount := t.OAuth.Store.RevokeGkillSession(requestContext.SessionID)
+	t.Server.Log.Warn("gkill_session_rejected",
+		"remote_addr", remoteAddrOf(r),
+		"user_id", nullIfEmpty(requestContext.UserID),
+		"reason", reason,
+		"revoked_access_tokens", accessCount,
+		"revoked_refresh_tokens", refreshCount,
+	)
+	resourceMetadataURL := t.OAuth.Issuer + "/.well-known/oauth-protected-resource"
+	const description = "The gkill session behind this token has expired or was revoked. Re-authorize (sign in to gkill again) to continue."
+	responseBytes := t.sendJSON(w, 401, jsonobj.Obj(
+		"error", "invalid_token",
+		"error_description", description,
+	), map[string]string{"WWW-Authenticate": `Bearer error="invalid_token", error_description="` + description + `", resource_metadata="` + resourceMetadataURL + `"`})
+	t.logRequest(r, logFields{Methods: methods, StatusCode: 401, ResponseBytes: intPtr(responseBytes), Reason: "gkill_session_rejected"})
 }
 
 // handlePayloadSafely はハンドラの panic を内部エラーとして拾う（Node の try/catch 相当）。

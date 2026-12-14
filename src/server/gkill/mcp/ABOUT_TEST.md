@@ -2,7 +2,7 @@
 
 ## 概要
 
-MCP (Model Context Protocol) サーバのテスト。1202テスト（45ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 13 + プラグイン1 = 14ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 44 + プラグイン1 = 45ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、旧 Node 実装とのゴールデン一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
+MCP (Model Context Protocol) サーバのテスト。1207テスト（46ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 13 + プラグイン1 = 14ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 44 + プラグイン1 = 45ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、旧 Node 実装とのゴールデン一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
 
 2026-09-20 に Node.js 実装（旧 `src/mcp`、vitest 28 ファイル）を Go へ移した。旧テストの `describe` → `TestXxx`、`test` → `t.Run("<原文のタイトル>")` で 1:1 に対応し、タイトル集合の照合で未移植 0 を確認してある（意図した例外は [ADR-0631](../../../../documents/adr/0631-mcp-lives-in-gkill-server.md)）。
 
@@ -30,6 +30,7 @@ Go `testing` パッケージ（gkill 本体への往復は `mockClient`（`mock_
 | `file_link_test.go` | FileLinkStore（HTTPモード用の期限付きファイルリンクトークンの発行・解決・失効、`GET /files/{token}` 配信） |
 | `forwarded_for_test.go` | OAuth のログインを gkill へ中継するときだけ `X-Forwarded-For` を付けること（2テスト。ADR-0715）。`GkillClient.Post` が ctx に載った中継元をヘッダへ写すこと、実ポートの `/oauth/authorize` への POST が外の接続元を載せた ctx で利用者認証を呼ぶこと。付かないと、外へ開いたログイン画面から来た資格情報が gkill から同じ PC の要求に見えうる |
 | `http_transport_test.go` | HttpTransport の `/mcp` 経路の統合・回帰（実ポートで OAuth→Bearer→tools を通す。Bearer 401、並行リクエストの user/session 分離、公開ファイル配信の nosniff / CSP sandbox、ボディ上限 413・明示タイムアウト・アクセスログのクエリ除去、scope 境界と `token_scope_rejected` のログ） |
+| `caller_session_test.go` | トークンが抱える gkill のセッションが切れたら、3サーバの `/mcp` が 401 `invalid_token` を返し、同じセッションのアクセストークンと更新トークンを破棄すること（更新は `invalid_grant`、別のセッションのトークンは残る）。`CallApi` / `FetchFile` が呼び出し側のセッションのときだけ印を付けること（ADR-0639） |
 | `readme_examples_test.go` | README の ```json 例を実物の正規化器（`NormalizeKyouArgs`）へ通す同期検査 |
 | `status_tool_test.go` | ツール一覧の世代 `schema_revision`（`status_tool.go`）の計算と `gkill_status` への焼き込み |
 | `help_topics_test.go` | `gkill_get_mcp_help`（`help_topics.go`）: 全 topic に本文があること、名指しするツール名の実在、3サーバ搭載、未知の topic の拒否 |

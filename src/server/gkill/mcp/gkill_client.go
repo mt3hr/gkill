@@ -227,18 +227,23 @@ func (c *GkillClient) HasErrors(response *jsonobj.Object) bool {
 
 // HasAuthErrors はセッション無効を表すエラーが載っているか。
 func (c *GkillClient) HasAuthErrors(response *jsonobj.Object) bool {
+	return c.firstAuthErrorCode(response) != ""
+}
+
+// firstAuthErrorCode はセッション無効を表す最初のエラーコード。無ければ空。
+func (c *GkillClient) firstAuthErrorCode(response *jsonobj.Object) string {
 	if !c.HasErrors(response) {
-		return false
+		return ""
 	}
 	errs, _ := response.Array("errors")
 	for _, item := range errs {
 		if o, ok := item.(*jsonobj.Object); ok {
 			if code, ok := o.String("error_code"); ok && AuthErrorCodes.Has(code) {
-				return true
+				return code
 			}
 		}
 	}
-	return false
+	return ""
 }
 
 // FormatErrors は "CODE: message [kind=..., reason=...]" を "; " で繋ぐ。
@@ -423,6 +428,13 @@ func (c *GkillClient) CallApi(ctx context.Context, pathname string, requestBody 
 	if err != nil {
 		return nil, err
 	}
+	if requiresAuth && !ownsSession {
+		// 呼び出し側のセッションは入り直さない（上の説明）。代わりに拒まれたことを控え、
+		// HTTP トランスポートが 401 で認可のやり直しを求める（caller_session.go）。
+		if code := c.firstAuthErrorCode(response); code != "" {
+			markCallerSessionRejected(ctx, code)
+		}
+	}
 	if ownsSession && c.HasAuthErrors(response) {
 		c.SetSessionID("")
 		sid, err := c.Login(ctx)
@@ -475,6 +487,10 @@ func (c *GkillClient) FetchFile(ctx context.Context, filePath string, sessionID 
 		if err != nil {
 			return nil, err
 		}
+	}
+	if !ownsSession && response.StatusCode == http.StatusUnauthorized {
+		// 呼び出し側のセッションが拒まれた。入り直さずに控える（CallApi と同じ）。
+		markCallerSessionRejected(ctx, "HTTP 401")
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode > 299 {

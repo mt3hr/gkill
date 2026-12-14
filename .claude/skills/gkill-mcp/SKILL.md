@@ -145,6 +145,8 @@ write 専用サーバにも載せた）。write 専用サーバは read を数�
 
 **呼び出し側のセッションが切れても、設定の資格情報で再ログインしない**（2026-12-12）。`CallApi` に渡した override や本文の `session_id`、`FetchFile` に渡した空でない `sessionID` は呼び出し側（HTTP/OAuth では利用者）のもので、認証切れ（ERR000013 などや HTTP 401）はそのままエラーで返す。再ログインするのは、クライアント自身が `Login` で得たセッション（引数が空）のときだけ。以前は無条件に再ログインしていたため、OAuth 利用者のセッションが切れると設定の `GKILL_USER` のアカウントへ黙ってすり替わり、別アカウントのデータを読み書きしえた（ゴールデンの `kyous: session expires once` はこの挙動を写していた）。ハンドラ側で空の `ctx.SID` を自前の `Login` で埋めないこと（埋めると「呼び出し側のセッション」に化けて再ログインの対象から外れる）。守るテストは `write_client_test.go` の override 失効の場合と `client_test.go` の `TestFetchFile`。
 
+**その代わり、HTTP の口は 401 `invalid_token` で認可のやり直しを求め、同じ gkill のセッションのトークンを全部捨てる**（2026-12-14）。gkill のセッションは30日で切れるのに、更新トークンは使うたびに延びて中のセッションを引き継ぐので、失敗を 200 の `isError` で返すだけだと、クライアントは再ログインを求めず全ツールが失敗し続けた（claude.ai の readwrite で実際に起きた）。`CallApi` / `FetchFile` は呼び出し側のセッションが拒まれたら Go の context の入れ物（`caller_session.go` の `CallerSessionWatch`）に印を付け、`handlePost` がそれを見て `rejectExpiredGkillSession` → `OAuthStore.RevokeGkillSession` する。**印は `RequestContext` に足さない**（不変の約束。ADR-0601）。**gkill への要求は必ず `GkillClient` を通す** —— 自前で叩くと印が付かず元の状態に戻る（[ADR-0639](../../../documents/adr/0639-expired-gkill-session-asks-oauth-client-to-reauthorize.md)）。守るテストは `caller_session_test.go`。
+
 **`words:[]` は絞らない（説明に書き分けてあり、挙動は変えない）。** 非 null の `[]` が「0件」なのは `tags` / `hide_tags` / `reps` / `rep_types` / `ids` / `timeis_tags` / `period_of_time_week_of_days`。`words` / `not_words` の `[]` は条件なしで**全件が通り**（SQL も Go の `find_word` も語が0個なら条件を出さない。`HasWordFilter` が真でも同じ）、`timeis_words:[]` は「任意の打刻に覆われた記録」。AI がキーワードを抽出できずに `[]` を渡すと無関係な記録が正常な結果として返るので、`find_query_schema.go` と `SEARCH_TOPIC` は3種類を書き分けている。**「`[]` は一致なし（例外は `timeis_words` だけ）」の要約に戻さないこと。**
 
 **地図条件は入口で3値を要求する。** `normalizeKyouQuery` の `assertMapFilterComplete` が `map_latitude` / `map_longitude` / `map_radius` の1〜2個だけの指定を欠けた欄を名指しして拒否し、範囲（緯度 −90..90・経度 −180..180・半径 > 0）も弾く。gkill の `HasMapFilter` は3値揃いでしか真にならず、欠けると地図条件ごと**黙って無視**される（`map_latitude` だけで通常検索と同じ件数が返っていた。実利用報告）。半径の単位は**メートル**（Go が `/1000` して km にする）で、スキーマ・ヘルプ・Go の警告（`partialMapFilterWarning`。API 直叩き向け）の全部に書いてある（[ADR-0625](../../../documents/adr/0625-mcp-map-filter-requires-all-three-values.md)）。
@@ -219,4 +221,5 @@ write 専用サーバにも載せた）。write 専用サーバは read を数�
 - [ADR-0636 連鎖削除をサーバの1実装にし、MCP は既定で連鎖させる。リポスト・タスク化・通知・ファイルの記録の作成と編集](../../../documents/adr/0636-cascade-delete-on-the-server.md)
 - [ADR-0226 縮めて取る画像は既定で縦横比を保つ（thumb_mode=fit を明示する）](../../../documents/adr/0226-thumbnail-fit-mode-keeps-aspect-ratio.md)
 - [ADR-0637 MCP の書き込みの端末欄は、経路によらず "mcp" にする](../../../documents/adr/0637-mcp-writes-always-record-device-mcp.md)
+- [ADR-0639 OAuth トークンが抱える gkill のセッションが切れたら、HTTP の MCP は 401 invalid_token で認可のやり直しを求める](../../../documents/adr/0639-expired-gkill-session-asks-oauth-client-to-reauthorize.md)
 - [ADR-1005 AI アプリへの MCP 登録は ai_clients が行い、gkill が書いたままの項だけを外す](../../../documents/adr/1005-installer-registers-gkill-to-ai-clients.md)

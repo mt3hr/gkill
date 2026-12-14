@@ -172,6 +172,7 @@ HTTPモードではOAuth 2.1が常に有効です。MCP仕様に準拠し、Chat
 #### トークン仕様
 - アクセストークン有効期間: 1時間（インメモリ、再起動で消失→リフレッシュトークンで再発行）
 - リフレッシュトークン有効期間: 30日（ローテーション方式）
+- トークンは認可時の gkill のセッションを抱える。gkill のセッション（ログインから30日）が切れると、`/mcp` は 401 `invalid_token` を返し、そのセッションのトークンを全部破棄する。クライアントは更新を `invalid_grant` で断られ、認可（ログイン画面）からやり直す（[ADR-0639](../../../../documents/adr/0639-expired-gkill-session-asks-oauth-client-to-reauthorize.md)）
 - リフレッシュトークンとDCRクライアント登録は `$GKILL_HOME/configs/mcp_oauth_<kind>_state.json`（read / write / readwrite ごと）に自動永続化（書式は旧 Node 実装と互換。移行時に再認証は不要）。サーバー再起動後も再認証不要
 
 #### 動作確認（curl）
