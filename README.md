@@ -20,6 +20,8 @@
 | 2. できること | サンプルデータの旅行の記録を、状況・場所・期間で絞り込み、集計・カレンダー・地図で見返す | [日本語](documents/video/gkill_intro_2_features.ja.mp4) | [English](documents/video/gkill_intro_2_features.en.mp4) |
 | 3. AIとつなぐ | Claude Desktop などの AI アプリから、自分の記録について質問する | [日本語](documents/video/gkill_intro_3_ai.ja.mp4) | [English](documents/video/gkill_intro_3_ai.en.mp4) |
 
+読み上げ: 日本語は VOICEVOX:春日部つむぎ、英語は [Piper](https://github.com/OHF-Voice/piper1-gpl) の `en_GB-alba-medium`（学習データは Alba speech corpus（エディンバラ大学）と Hi-Fi TTS（NVIDIA）、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）
+
 ### サンプルデータ（お試し）
 
 Windows用の利用例サンプルデータがあります。

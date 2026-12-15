@@ -1,0 +1,58 @@
+{
+    "playlist": {
+        "title": "Introducing gkill, a lifelogging app",
+        "description": "Three short videos about gkill, a lifelogging app: how to install it, what it can do, and how to connect it to AI."
+    },
+    "labels": {
+        "download": "Download (GitHub releases page)",
+        "source": "Source code and documentation",
+        "chapters": "Chapters",
+        "notes": "Notes",
+        "credits": "Credits",
+        "bullet": "- "
+    },
+    "common": [
+        "gkill is a lifelogging app that keeps your notes, moods, expenses, time records, tasks, photos and GPS tracks on your own PC, so you can look back on them later. It is free and open source (MIT License)."
+    ],
+    "videos": {
+        "v1": {
+            "title": "gkill 1/3: Install a lifelogging app on your own PC (Windows)",
+            "summary": [
+                "Download, install and open gkill, a lifelogging app. If you only want to try it, this video also shows how to open the sample data."
+            ],
+            "notes": [
+                "The installer is not signed, so Windows asks for confirmation when you open it. Please download it from the GitHub releases page above."
+            ]
+        },
+        "v2": {
+            "title": "gkill 2/3: Look back on your life log by status, place and time",
+            "summary": [
+                "A tour of gkill, a lifelogging app, using sample data from a trip. Filter records by status, location and period, then look back with aggregation, a calendar and a map."
+            ],
+            "notes": [
+                "The sample data has no Google Maps key, so the map is shown in development mode.",
+                "The sample records are in Japanese."
+            ]
+        },
+        "v3": {
+            "title": "gkill 3/3: Ask AI about your own life log (Claude Desktop)",
+            "summary": [
+                "Connect gkill, a lifelogging app, to Claude Desktop and ask AI about your own records. This video covers both the sample data and your installed gkill."
+            ],
+            "notes": [
+                "When you ask a question, the records the AI reads to answer it are sent to that AI service.",
+                "The Claude Desktop screens and the sample records are in Japanese.",
+                "gkill is developed by an individual and is not affiliated with Anthropic."
+            ]
+        }
+    },
+    "notes": [
+        "The records in this video are the sample data published with gkill.",
+        "Recorded with gkill {version}. Newer versions may look different.",
+        "All three videos are in the playlist \"Introducing gkill, a lifelogging app\"."
+    ],
+    "creditNotes": [
+        "CC BY 4.0: https://creativecommons.org/licenses/by/4.0/",
+        "Microsoft Windows and Microsoft Edge screens: Used with permission from Microsoft."
+    ]
+}

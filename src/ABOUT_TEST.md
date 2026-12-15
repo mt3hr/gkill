@@ -15,10 +15,10 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 | フロントエンド ユニット (`client/`) | 2530 | 224 | Vitest |
 | フロントエンド E2E (`client/`) | 270 | 53 | Playwright |
 | MCP サーバ (`server/gkill/mcp/`) | 1219 | 49 | Go `testing` |
-| ツール (`tools/`) | 269 | 9 | Vitest |
+| ツール (`tools/`) | 276 | 9 | Vitest |
 | Android (`android/`) | 57 | 4 | JUnit 4 |
 | Wear OS (`wear_os/`) | 248 | 20 | JUnit 4 + MockK |
-| **合計** | **6,399** | **646** | |
+| **合計** | **6,406** | **646** | |
 
 `src/plugins/` の Go テスト 499件は独立モジュールのため上表（`src/server` 基準の集計）には含まれない。実行は `npm run test_plugins` が担当し、`npm test` からも呼ばれる（[plugins/ABOUT_TEST.md](plugins/ABOUT_TEST.md) 参照）。
 
@@ -94,4 +94,4 @@ npm run verify_docs -- --list
 | `wear_os/` | [wear_os/ABOUT_TEST.md](wear_os/ABOUT_TEST.md) | Wear OS テスト（248テスト） |
 | `server/gkill/plugin/sdk/` | [server/gkill/plugin/sdk/ABOUT_TEST.md](server/gkill/plugin/sdk/ABOUT_TEST.md) | プラグイン SDK（stdio ループ + 単独モード --gkill-build-cache + EnsureConfig + ZIP走査 + キャッシュDBパス + ワード判定 + rep_names + gkill_log へのログ + chatview の本文 HTML + configview の設定画面 HTML + 検索条件の全体（find_query）の受け取り、135テスト） |
 | `plugins/` | [plugins/ABOUT_TEST.md](plugins/ABOUT_TEST.md) | 同梱プラグイン（独立モジュール。`npm run test_plugins` で実行） |
-| `tools/` | [tools/ABOUT_TEST.md](tools/ABOUT_TEST.md) | リリースゲート・attestation ランナーとリリース工程の書く側・Nightly の npm audit の判定・導入動画の撮影・読み上げ・合成のパイプラインとマニュアルのキャプチャ撮影の純粋関数・Termux のセットアップスクリプトの静的検査（269テスト、9ファイル） |
+| `tools/` | [tools/ABOUT_TEST.md](tools/ABOUT_TEST.md) | リリースゲート・attestation ランナーとリリース工程の書く側・Nightly の npm audit の判定・導入動画の撮影・読み上げ・合成のパイプラインとマニュアルのキャプチャ撮影の純粋関数・Termux のセットアップスクリプトの静的検査（276テスト、9ファイル） |

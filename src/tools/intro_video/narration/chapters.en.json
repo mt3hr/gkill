@@ -1,6 +1,5 @@
 {
-    "v1_hook": "Introduction",
-    "v1_download": "Download",
+    "v1_hook": "Introduction and download",
     "v1_open_installer": "Install",
     "v1_first_open": "First launch and installing as an app",
     "v1_sample_data": "Sample data",

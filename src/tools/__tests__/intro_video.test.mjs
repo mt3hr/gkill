@@ -18,8 +18,10 @@ import { parseCaptureArgs } from '../intro_video/capture_vm.mjs'
 import { OFFSCREEN, cursorCommands, cursorPositionAt, movesOf } from '../intro_video/cursor.mjs'
 import { escapeAss, formatAssTime, formatSrtTime, splitNarration, toAss, toBadgeAss, toSrt } from '../intro_video/subtitles.mjs'
 import {
-    CHAPTER_RULES, VIDEOS, chaptersFromCues, composeFfmpegArgs, concatList, contactSheetTimes, fastSetptsExpr, formatChapters, joinCues, parseComposeArgs,
+    CHAPTER_RULES, VIDEOS, chaptersFromCues, composeFfmpegArgs, concatList, contactSheetTimes, fastSetptsExpr, formatChapters, encodeArgs, joinCues, parseComposeArgs,
 } from '../intro_video/compose.mjs'
+import { CREDITS_MS, PROJECT, checkSameStreams, creditRows, creditsFfmpegArgs, creditsHtml } from '../intro_video/credits.mjs'
+import { VIDEO_FILES, YOUTUBE_LIMITS, buildDescription, captureVersion, checkYoutubeText, parseYoutubeArgs } from '../intro_video/youtube.mjs'
 import { encodeWav, joinWithGaps, normalizePeak, parseWav, placeClips, wavDurationMs } from '../intro_video/wav.mjs'
 import {
     CUE_GAP_MS, NARRATION_LEAD_MS, NARRATION_TAIL_MS, VOICES,
@@ -871,6 +873,86 @@ describe('compose', () => {
     })
 })
 
+describe('末尾のクレジット', () => {
+    test('作者と、声の選定（VOICES）の表記をそのまま出す。表記の無い言語は止める', () => {
+        for (const lang of ['ja', 'en']) {
+            const rows = creditRows(lang)
+            expect(rows.map((row) => row.lines)).toEqual([['mt3hr'], VOICES[lang].credit])
+            const html = creditsHtml({ lang, iconDataUrl: 'data:image/png;base64,AAAA', width: 1920, height: 1080 })
+            for (const text of ['mt3hr', PROJECT.url, ...VOICES[lang].credit]) expect(html).toContain(text)
+            expect(html).toContain('id="shot"')
+        }
+        // 利用規約・ライセンスが求める表記（動画の中か概要欄に書く）
+        expect(VOICES.ja.credit).toContain('VOICEVOX:春日部つむぎ')
+        expect(VOICES.en.credit.join(' ')).toContain('CC BY 4.0')
+        expect(() => creditRows('fr')).toThrow('言語')
+        expect(() => creditRows('constructor')).toThrow('言語')
+    })
+
+    test('テイクと同じ符号化の設定で、無音の音声を付けて作る。長さはチャプターの下限より短い', () => {
+        const encode = encodeArgs({ fps: 30, durationMs: CREDITS_MS })
+        const args = creditsFfmpegArgs({ pngFile: 'credits.png', fps: 30, encode, out: 'credits.mp4' })
+        expect(args.join(' ')).toContain(encode.join(' '))
+        expect(args).toContain('anullsrc=r=48000:cl=stereo')
+        expect(args.at(-1)).toBe('credits.mp4')
+        // テイクの合成も同じ encodeArgs を使う（違うと作り直さずにつなげない）
+        const take = composeFfmpegArgs({
+            takeFile: 'take.mkv', cursorPng: 'cursor.png', ringPng: 'ring.png', commandsFile: 'cursor.cmd', assFile: 'subtitles.ass',
+            audioFile: 'narration.wav', initial: { x: 0, y: 0 }, fps: 30, durationMs: CREDITS_MS, plainOut: 'a.mp4', subbedOut: 'b.mp4',
+        })
+        expect(take.join(' ').split(encode.join(' '))).toHaveLength(3)
+        expect(CREDITS_MS).toBeLessThan(CHAPTER_RULES.minMs)
+    })
+
+    test('符号化の設定が違う部品は、つなぐ前に止める', () => {
+        const streams = [{ codec_name: 'h264', extradata_hash: 'SHA256:a' }]
+        expect(() => checkSameStreams([{ file: 'a.mp4', streams }, { file: 'b.mp4', streams: [{ ...streams[0] }] }])).not.toThrow()
+        expect(() => checkSameStreams([{ file: 'a.mp4', streams }, { file: 'b.mp4', streams: [{ ...streams[0], extradata_hash: 'SHA256:b' }] }])).toThrow('b.mp4')
+    })
+})
+
+describe('YouTube 用の一式', () => {
+    const read = (lang) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'intro_video', 'narration', `youtube.${lang}.json`), 'utf8'))
+
+    test('文面: ja / en とも全部の動画にあり、リンク・チャプター・版・声の表記が入り、YouTube の上限に収まる', () => {
+        expect(Object.keys(VIDEO_FILES)).toEqual(Object.keys(VIDEOS))
+        for (const lang of ['ja', 'en']) {
+            const texts = read(lang)
+            expect(Object.keys(texts.videos), lang).toEqual(Object.keys(VIDEOS))
+            // 概要欄から案内する再生リストの名前は、実際の名前と同じ
+            expect(texts.notes.some((note) => note.includes(texts.playlist.title)), lang).toBe(true)
+            for (const video of Object.keys(VIDEOS)) {
+                // 版の値はテスト用の合成値
+                const description = buildDescription({ lang, video, texts, version: '9.9.9', chapters: '0:00 はじめに\n0:12 本編\n' })
+                expect(() => checkYoutubeText({ title: texts.videos[video].title, description })).not.toThrow()
+                for (const text of ['https://github.com/mt3hr/gkill/releases/latest', '\n0:00 はじめに\n0:12 本編\n', 'v9.9.9', 'mt3hr', ...VOICES[lang].credit]) {
+                    expect(description, `${video}.${lang}`).toContain(text)
+                }
+            }
+        }
+    })
+
+    test('YouTube が受け取らない文面は止める（長さ・< >・置き換え忘れの印）', () => {
+        const ok = { title: 'gkill', description: 'x' }
+        expect(() => checkYoutubeText({ ...ok, title: 'あ'.repeat(YOUTUBE_LIMITS.titleChars) })).not.toThrow()
+        expect(() => checkYoutubeText({ ...ok, title: 'あ'.repeat(YOUTUBE_LIMITS.titleChars + 1) })).toThrow('タイトルが長すぎます')
+        expect(() => checkYoutubeText({ ...ok, title: ' ' })).toThrow('空')
+        // 概要欄はバイト数で数える（日本語は1文字3バイト）
+        expect(() => checkYoutubeText({ ...ok, description: 'あ'.repeat(YOUTUBE_LIMITS.descriptionBytes / 2) })).toThrow('概要欄が長すぎます')
+        expect(() => checkYoutubeText({ ...ok, description: 'a <b>' })).toThrow('< と >')
+        expect(() => checkYoutubeText({ ...ok, description: 'gkill {version}' })).toThrow('{version}')
+    })
+
+    test('撮影の版は timeline.json から読み、記録の無いテイクは飛ばし、そろっていなければ止める', () => {
+        // 版の値はテスト用の合成値。区切りのタブは gkill_server version の出力の形
+        const of = (take, version) => ({ take, sampleData: `gkill_server:\t${version}` })
+        expect(captureVersion([of('v1_hook', '9.9.9'), { take: 'v1_setup' }, of('v2_tour', '9.9.9')])).toBe('9.9.9')
+        expect(() => captureVersion([of('v1_hook', '9.9.9'), of('v2_tour', '9.9.8')])).toThrow('そろっていません')
+        expect(() => captureVersion([{ take: 'v1_setup' }])).toThrow('記録がありません')
+        expect(() => captureVersion([{ take: 'v2_tour', sampleData: 'unknown' }])).toThrow('v2_tour')
+    })
+})
+
 describe('引数', () => {
     test('create_vm: サブコマンド・--iso・--image-index（= 区切りと空白区切り）', () => {
         expect(parseArgs(['create', '--iso', 'D:\\iso\\win.iso'])).toMatchObject({ command: 'create', iso: 'D:\\iso\\win.iso', imageIndex: null })
@@ -900,16 +982,27 @@ describe('引数', () => {
         expect(() => parseCaptureArgs(['--script', 'smoke', '--fps', '60'])).toThrow('知らない引数')
     })
 
-    test('compose: --take は必須で英小文字・数字・_ だけ、--lang は ja / en（既定 ja）', () => {
-        expect(parseComposeArgs(['--take', 'smoke'])).toEqual({ take: 'smoke', join: null, lang: 'ja' })
-        expect(parseComposeArgs(['--join', 'v1', '--lang', 'en'])).toEqual({ take: null, join: 'v1', lang: 'en' })
+    test('compose: --take か --join か --all のどれか1つ。--lang は ja / en / all（既定は --take と --join が ja、--all が両方）', () => {
+        expect(parseComposeArgs(['--take', 'smoke'])).toEqual({ take: 'smoke', join: null, all: false, langs: ['ja'] })
+        expect(parseComposeArgs(['--join', 'v1', '--lang', 'en'])).toEqual({ take: null, join: 'v1', all: false, langs: ['en'] })
+        expect(parseComposeArgs(['--join', 'v1', '--lang', 'all']).langs).toEqual(['ja', 'en'])
+        expect(parseComposeArgs(['--all'])).toEqual({ take: null, join: null, all: true, langs: ['ja', 'en'] })
+        expect(parseComposeArgs(['--all', '--lang=ja']).langs).toEqual(['ja'])
+        expect(() => parseComposeArgs(['--all', '--take', 'smoke'])).toThrow('一緒に')
         expect(() => parseComposeArgs(['--join', 'v9'])).toThrow('--join')
         expect(() => parseComposeArgs(['--join', 'constructor'])).toThrow('--join')
         expect(() => parseComposeArgs(['--join', 'v1', '--take', 'smoke'])).toThrow('一緒に')
-        expect(parseComposeArgs(['--take=smoke', '--lang=en']).lang).toBe('en')
+        expect(parseComposeArgs(['--take=smoke', '--lang=en']).langs).toEqual(['en'])
         expect(() => parseComposeArgs([])).toThrow('--take')
         expect(() => parseComposeArgs(['--take', '..\\x'])).toThrow('--take')
         expect(() => parseComposeArgs(['--take', 'smoke', '--lang', 'fr'])).toThrow('--lang')
+    })
+
+    test('youtube: --lang は ja / en / all（既定は両方）', () => {
+        expect(parseYoutubeArgs([])).toEqual({ langs: ['ja', 'en'] })
+        expect(parseYoutubeArgs(['--lang=en'])).toEqual({ langs: ['en'] })
+        expect(() => parseYoutubeArgs(['--lang', 'fr'])).toThrow('--lang')
+        expect(() => parseYoutubeArgs(['--upload'])).toThrow('知らない引数')
     })
 
     test('tts: --lang は ja / en / all（既定は両方）、--fresh でキャッシュを使わない', () => {

@@ -4,10 +4,14 @@
 import { createHash } from 'node:crypto'
 import { SUBTITLE_LIMITS, splitNarration } from './subtitles.mjs'
 
-// 声の選定（ライセンスは README の「読み上げの声」）。合成に効く値だけを鍵に入れる（name・credit は入れない）
+// 声の選定（ライセンスは README の「読み上げ」の表）。合成に効く値だけを鍵に入れる（name・credit は入れない）。
+// credit は利用規約・ライセンスが求める表記。動画の末尾の画面（credits.mjs）と YouTube の概要欄（youtube.mjs）に、この行のまま出す
 export const VOICES = {
-    ja: { engine: 'voicevox', speaker: 8, speedScale: 1.0, name: '春日部つむぎ（ノーマル）', credit: 'VOICEVOX:春日部つむぎ' },
-    en: { engine: 'piper', model: 'en_GB-alba-medium', lengthScale: 1.0, name: 'Piper en_GB-alba-medium', credit: 'Piper voice en_GB-alba-medium (CC BY 4.0)' },
+    ja: { engine: 'voicevox', speaker: 8, speedScale: 1.0, name: '春日部つむぎ（ノーマル）', credit: ['VOICEVOX:春日部つむぎ'] },
+    en: {
+        engine: 'piper', model: 'en_GB-alba-medium', lengthScale: 1.0, name: 'Piper en_GB-alba-medium',
+        credit: ['Piper (en_GB-alba-medium)', 'Voice trained on the Alba speech corpus (University of Edinburgh) and Hi-Fi TTS (NVIDIA), CC BY 4.0'],
+    },
 }
 
 // 場面の始まりから読み上げを始めるまでの間、読み終えてから次の場面までの間、字幕の区切りどうしの間（仕様値）

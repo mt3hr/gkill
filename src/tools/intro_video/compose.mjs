@@ -10,12 +10,15 @@
 // 読み上げは場面ごとの音声を場面の開始時刻に置いた1本の WAV にしてから入れる（narration.mjs の placeNarration）。
 // 字幕の区切りの時刻も同じ読み上げの結果から決まる（区切りごとに音声を作っているので、声と字幕がずれない）。
 // `--join <動画>` は、合成済みのテイクを VIDEOS の順につないで build/video/out/<動画>/<lang>/ に同じ一式を作る。
-// つないだ動画には、YouTube の説明欄に貼るチャプターの時刻表 <動画>.<lang>.chapters.txt も作る（見出しは narration/chapters.<lang>.json）。
+// つないだ動画には、末尾のクレジットの画面（credits.mjs）と、YouTube の説明欄に貼るチャプターの時刻表
+// <動画>.<lang>.chapters.txt も付ける（見出しは narration/chapters.<lang>.json）。
+// `--all` は VIDEOS の全部のテイクの合成と全部の動画のつなぎを、両方の言語で一度に行う（撮影と読み上げは済んでいること）。
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
+import { checkSameStreams, creditsFfmpegArgs, creditsHtml, CREDITS_MS } from './credits.mjs'
 import { CURSOR_FILTER, RING_FILTER, cursorCommands } from './cursor.mjs'
 import { SUBTITLE_FONTS, toAss, toBadgeAss, toSrt } from './subtitles.mjs'
 import { applyFastForward } from './timeline.mjs'
@@ -84,26 +87,30 @@ export const VIDEOS = {
     v3: ['v3_ai'],
 }
 
+// langs は作る言語の並び。--lang を付けなければ、--take / --join は ja、--all は両方
 export function parseComposeArgs(argv) {
-    const options = { take: null, join: null, lang: 'ja' }
+    const options = { take: null, join: null, all: false }
+    let lang = null
     for (let i = 0; i < argv.length; i++) {
         const [key, inlineValue] = argv[i].split(/=(.*)/s, 2)
         const value = () => inlineValue ?? argv[++i]
         switch (key) {
             case '--take': options.take = value(); break
             case '--join': options.join = value(); break
-            case '--lang': options.lang = value(); break
+            case '--all': options.all = true; break
+            case '--lang': lang = value(); break
             default: throw new Error(`知らない引数です: ${argv[i]}`)
         }
     }
+    if ([options.take !== null, options.join !== null, options.all].filter(Boolean).length > 1) throw new Error('--take と --join と --all は一緒に指定できません')
     if (options.join !== null) {
-        if (options.take !== null) throw new Error('--take と --join は一緒に指定できません')
         if (!Object.hasOwn(VIDEOS, options.join)) throw new Error(`--join は ${Object.keys(VIDEOS).join(' / ')} のどれかです: ${options.join}`)
-    } else if (!options.take || !/^[a-z0-9_]+$/.test(options.take)) {
-        throw new Error('--take <名前>（build/video/takes/ の下のフォルダ名。英小文字・数字・_）か --join <動画> を指定してください')
+    } else if (!options.all && (!options.take || !/^[a-z0-9_]+$/.test(options.take))) {
+        throw new Error('--take <名前>（build/video/takes/ の下のフォルダ名。英小文字・数字・_）か --join <動画> か --all を指定してください')
     }
-    if (!LANGS.includes(options.lang)) throw new Error(`--lang は ${LANGS.join(' / ')} のどれかです: ${options.lang}`)
-    return options
+    lang ??= options.all ? 'all' : 'ja'
+    if (lang !== 'all' && !LANGS.includes(lang)) throw new Error(`--lang は ${LANGS.join(' / ')} / all のどれかです: ${lang}`)
+    return { ...options, langs: lang === 'all' ? [...LANGS] : [lang] }
 }
 
 // つないだ動画の字幕。テイクごとの字幕を、前のテイクの長さの分だけ後ろへずらして並べる
@@ -135,11 +142,16 @@ export function fastSetptsExpr(fast) {
     return `(${t}${terms.join('')})/TB`
 }
 
+// 符号化の設定（仕様値）。テイクの合成とクレジットの画面は、作り直さずにつなぐ（-c copy）ために同じ設定でなければならない
+export function encodeArgs({ fps, durationMs }) {
+    return ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(fps),
+        '-c:a', 'aac', '-b:a', '192k', '-t', (durationMs / 1000).toFixed(3), '-movflags', '+faststart']
+}
+
 // ffmpeg の引数。ファイルは作業フォルダ（cwd）からの相対で渡す（フィルターの引数の中では、Windows のパスの
 // ドライブの「:」や「\」をエスケープしなければならず、間違えると黙って別のファイル名になる）
 // 早送り（fast）があれば、コマ数を直す前に setpts で詰め、印の ASS（badgeAssFile）を両方の版に重ねる
 export function composeFfmpegArgs({ takeFile, cursorPng, ringPng, commandsFile, assFile, audioFile, initial, fps, durationMs, plainOut, subbedOut, fast = [], badgeAssFile = null }) {
-    const seconds = (durationMs / 1000).toFixed(3)
     const filter = [
         // 読み上げ（モノラル）を 48 kHz のステレオにそろえ、2本の出力へ分ける
         '[3:a]aresample=48000,aformat=channel_layouts=stereo,asplit[aplain][asubbed]',
@@ -151,8 +163,7 @@ export function composeFfmpegArgs({ takeFile, cursorPng, ringPng, commandsFile, 
         '[forplain]format=yuv420p[plain]',
         `[forsubbed]ass=${assFile},format=yuv420p[subbed]`,
     ].join(';')
-    const encode = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(fps),
-        '-c:a', 'aac', '-b:a', '192k', '-t', seconds, '-movflags', '+faststart']
+    const encode = encodeArgs({ fps, durationMs })
     return [
         '-hide_banner', '-loglevel', 'error', '-y',
         '-i', takeFile,
@@ -191,7 +202,7 @@ const RING_HTML = `<!doctype html><html><body style="margin:0;background:transpa
 </svg></body></html>`
 
 async function renderPng(browser, html, file) {
-    const page = await browser.newPage()
+    const page = await browser.newPage({ viewport: { width: VM_DEFAULTS.width, height: VM_DEFAULTS.height } })
     try {
         await page.setContent(html)
         await page.locator('#shot').screenshot({ path: file, omitBackground: true })
@@ -225,9 +236,27 @@ function probeDurationMs(file) {
     return ms
 }
 
+// つなぐ部品の符号化の設定（checkSameStreams で比べる）
+function probeStreams(file) {
+    const entries = 'stream=codec_name,profile,level,width,height,pix_fmt,r_frame_rate,sample_rate,channels,time_base,extradata_hash'
+    return JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_data_hash', 'sha256', '-show_entries', entries, '-of', 'json', file], { encoding: 'utf8' })).streams
+}
+
 async function main() {
     const options = parseComposeArgs(process.argv.slice(2))
-    if (options.join !== null) return joinTakes(options)
+    for (const lang of options.langs) {
+        if (options.take !== null) await composeTake({ take: options.take, lang })
+        else if (options.join !== null) await joinTakes({ join: options.join, lang })
+        else {
+            for (const join of Object.keys(VIDEOS)) {
+                for (const take of VIDEOS[join]) await composeTake({ take, lang })
+                await joinTakes({ join, lang })
+            }
+        }
+    }
+}
+
+async function composeTake(options) {
     const takeDir = path.join(repoRoot, 'build', 'video', 'takes', options.take, options.lang)
     const takeFile = path.join(takeDir, 'take.mkv')
     if (!fs.existsSync(takeFile)) throw new Error(`撮影の出力がありません: ${takeDir}（先に intro_video_capture -- --lang ${options.lang} で撮ってください）`)
@@ -290,7 +319,7 @@ async function writeContactSheet(browser, { subbedOut, durationMs, workDir, file
 }
 
 // 合成済みのテイク（build/video/out/<テイク>/<lang>/）を VIDEOS の順につなぎ、build/video/out/<動画>/<lang>/ に置く。
-// どのテイクも同じ設定で符号化しているので、作り直さずにつなぐ（-c copy）
+// 最後にクレジットの画面（credits.mjs）を付ける。どの部品も同じ設定で符号化しているので、作り直さずにつなぐ（-c copy）
 async function joinTakes(options) {
     const parts = VIDEOS[options.join].map((take) => {
         const dir = path.join(repoRoot, 'build', 'video', 'out', take, options.lang)
@@ -312,25 +341,36 @@ async function joinTakes(options) {
     const base = `${options.join}.${options.lang}`
     const plainOut = path.join(outDir, `${base}.mp4`)
     const subbedOut = path.join(outDir, `${base}.subbed.mp4`)
-    for (const [kind, out] of [['plain', plainOut], ['subbed', subbedOut]]) {
-        const list = path.join(workDir, `${kind}.txt`)
-        fs.writeFileSync(list, concatList(parts.map((part) => part[kind])))
-        execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out],
-            { stdio: ['ignore', 'inherit', 'inherit'] })
-    }
-    const { cues } = joinCues(parts)
-    fs.writeFileSync(path.join(outDir, `${base}.srt`), toSrt(cues))
-    const durationMs = probeDurationMs(plainOut)
-    const titles = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'narration', `chapters.${options.lang}.json`), 'utf8'))
-    const chapters = chaptersFromCues(cues, titles, durationMs)
-    fs.writeFileSync(path.join(outDir, `${base}.chapters.txt`), formatChapters(chapters))
     const browser = await chromium.launch()
     try {
+        const credits = path.join(workDir, 'credits.mp4')
+        await renderCredits(browser, { lang: options.lang, workDir, out: credits })
+        for (const [kind, out] of [['plain', plainOut], ['subbed', subbedOut]]) {
+            const files = [...parts.map((part) => part[kind]), credits]
+            checkSameStreams(files.map((file) => ({ file, streams: probeStreams(file) })))
+            const list = path.join(workDir, `${kind}.txt`)
+            fs.writeFileSync(list, concatList(files))
+            execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out],
+                { stdio: ['ignore', 'inherit', 'inherit'] })
+        }
+        const { cues } = joinCues(parts)
+        fs.writeFileSync(path.join(outDir, `${base}.srt`), toSrt(cues))
+        const durationMs = probeDurationMs(plainOut)
+        const titles = JSON.parse(fs.readFileSync(path.join(here, 'narration', `chapters.${options.lang}.json`), 'utf8'))
+        fs.writeFileSync(path.join(outDir, `${base}.chapters.txt`), formatChapters(chaptersFromCues(cues, titles, durationMs)))
         await writeContactSheet(browser, { subbedOut, durationMs, workDir, file: path.join(outDir, 'contact_sheet.png'), title: base })
+        console.log(`つなぎました: ${outDir}（${VIDEOS[options.join].join(' → ')} → クレジット、字幕 ${cues.length} 件、${formatClock(durationMs)}）`)
     } finally {
         await browser.close()
     }
-    console.log(`つなぎました: ${outDir}（${VIDEOS[options.join].join(' → ')}、字幕 ${cues.length} 件、${formatClock(durationMs)}）`)
+}
+
+// クレジットの画面を、テイクと同じ設定の動画にする
+async function renderCredits(browser, { lang, workDir, out }) {
+    const icon = fs.readFileSync(path.join(repoRoot, 'public', 'favicon.png')).toString('base64')
+    const pngFile = path.join(workDir, 'credits.png')
+    await renderPng(browser, creditsHtml({ lang, iconDataUrl: `data:image/png;base64,${icon}`, width: VM_DEFAULTS.width, height: VM_DEFAULTS.height }), pngFile)
+    execFileSync('ffmpeg', creditsFfmpegArgs({ pngFile, fps: OUTPUT_FPS, encode: encodeArgs({ fps: OUTPUT_FPS, durationMs: CREDITS_MS }), out }), { stdio: ['ignore', 'inherit', 'inherit'] })
 }
 
 function isDirectRun() {

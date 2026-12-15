@@ -6,7 +6,16 @@ VM の中の ffmpeg で録画する。
 `npm test` には入れない（VM と VirtualBox が要るため）。純粋関数のテストだけが `test_tools` に入る
 （`src/tools/__tests__/intro_video.test.mjs`）。動画・音声・VM の作業ファイルは `build/video/` に出す（追跡しない）。
 
-いまは段3（読み上げと、読み上げの長さに合わせた撮影・字幕）まで。3本の台本は後の段で足す。
+3本とも ja / en で撮影と合成まで済んでいる（リポジトリに置いた版は `documents/video/`）。撮影と読み上げの結果（`build/video/takes/`・
+`build/video/tts/`）が残っていれば、撮り直さずに全部の動画と YouTube 用の一式を作り直せる:
+
+```powershell
+npm run intro_video_compose -- --all
+```
+
+```powershell
+npm run intro_video_youtube
+```
 
 ## ファイル
 
@@ -23,10 +32,12 @@ VM の中の ffmpeg で録画する。
 | `narration.mjs` | 声の選定（`VOICES`）・読みの辞書の置き換え・作り直しの鍵・場面を待つ長さ・音声と字幕の置き場所（純粋関数） |
 | `wav.mjs` | 16 ビット PCM の WAV の読み書き・間を挟んだ連結・無音の上への配置（純粋関数） |
 | `host_hypervisor.mjs` | ホストの Windows のハイパーバイザーの状態を読み、VM を動かすコマンドの前（動いていれば止め方を出して止める）と後（戻し方）に知らせる |
-| `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と読み上げの結果から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る。`--join <動画>` で合成済みのテイクを1本につなぎ、YouTube のチャプターの時刻表（`<動画>.<lang>.chapters.txt`）も作る |
+| `compose.mjs` | `npm run intro_video_compose -- --take <名前> --lang ja\|en`。撮影の出力と読み上げの結果から、`build/video/out/<名前>/<lang>/` に字幕を焼き込まない版・焼き込んだ版の mp4・SRT・コンタクトシートを作る。`--join <動画>` で合成済みのテイクを1本につなぎ、末尾のクレジットの画面と、YouTube のチャプターの時刻表（`<動画>.<lang>.chapters.txt`）も付ける。`--all` で全部のテイクの合成とつなぎを ja / en とも行う |
+| `credits.mjs` | 動画の末尾に付けるクレジットの画面（作者・置き場所・読み上げの声の表記）と、つなぐ部品の符号化の設定の突き合わせ（純粋関数） |
+| `youtube.mjs` | `npm run intro_video_youtube -- --lang ja\|en\|all`（既定は all）。つないだ動画から、YouTube へ上げる一式（字幕を焼き込まない mp4・SRT・タイトル・概要欄・再生リストの文面）を `build/video/youtube/<lang>/` に書き出す |
 | `subtitles.mjs` | 説明文を字幕の区切りに分け、SRT と焼き込み用の ASS に書く（純粋関数） |
 | `cursor.mjs` | マウスの記録から各コマのカーソルの位置とクリックの印を求め、ffmpeg の sendcmd の命令にする（純粋関数） |
-| `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`）と読みの辞書（`reading.ja.json` / `reading.en.json`） |
+| `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`）と読みの辞書（`reading.ja.json` / `reading.en.json`）、チャプターの見出し（`chapters.ja.json` / `chapters.en.json`）、YouTube のタイトル・概要欄・再生リストの文面（`youtube.ja.json` / `youtube.en.json`） |
 | `sample_data.mjs` | 台本の前処理から、VM の中でサンプルデータを起動して記録ビューまで開く `openSampleData` |
 | `timeline.mjs` | 場面の開始・終了時刻の記録・場面を順に流す `runScenes`・録画の最初のコマにそろえる `alignToRecording` |
 | `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り、`v1_setup.mjs` は1本目のセットアップ編、`v1_hook.mjs` は1本目のつかみ、`v2_tour.mjs` は2本目のできること編、`v3_ai.mjs` は3本目の AI 連携編） |
@@ -129,7 +140,9 @@ node src/tools/intro_video/tts.mjs --lang all
 | 言語 | エンジン | 声 | ライセンス |
 |---|---|---|---|
 | ja | VOICEVOX エンジン（CPU 版・HTTP） | 春日部つむぎ（ノーマル） | VOICEVOX エンジンの利用規約と「春日部つむぎ」の利用規約。商用・非商用とも可。動画内か概要欄に `VOICEVOX:春日部つむぎ` と書く。誹謗中傷・特定の思想や団体に関係するもの・二次配布などは禁止 |
-| en | Piper（piper-tts の CLI） | `en_GB-alba-medium` | 学習データは CC BY 4.0（Hi-Fi TTS の基のモデルから alba へ追加学習）。概要欄にクレジットを書く |
+| en | Piper（piper-tts の CLI） | `en_GB-alba-medium` | 学習データは CC BY 4.0（Hi-Fi TTS の基のモデルから alba へ追加学習）。動画内と概要欄にクレジットを書く |
+
+声の表記は `narration.mjs` の `VOICES` の `credit` に置き、動画の末尾の画面と概要欄はそこから引く（声を替えたら `credit` も替える）。
 
 英語の声は学習データのライセンスで選んだ。Piper の定番の `en_US-lessac` は研究向けのデータ、`en_US-ryan`・`en_US-hfc_female` は
 CC BY-NC-SA なので使わない。声を足すときは、声のモデルの MODEL_CARD にあるデータセットのライセンスを先に見る。
@@ -202,8 +215,36 @@ node src/tools/intro_video/compose.mjs --join v1 --lang ja
 - つないだ動画には、YouTube の説明欄に貼るチャプターの時刻表 `<動画>.<lang>.chapters.txt` を作る。見出しは `narration/chapters.<lang>.json`
   （場面の ID → 見出し）で、見出しのある場面の最初の字幕の時刻から始まる（最初は 0:00）。YouTube の約束（3つ以上・どれも 10 秒以上。
   守らないと YouTube は黙ってチャプターを付けない）を守れないときは止まるので、短いチャプターは前の場面へまとめる
-- どのテイクも同じ設定で符号化しているので、作り直さずに ffmpeg の concat でつなぐ（`-c copy`）。字幕は各テイクの合成が残す
+- 最後に、クレジットの画面（`credits.mjs`。作者・置き場所・声の表記を `CREDITS_MS` の間だけ出す、無音の静止画）を、焼き込みあり・なしの両方に付ける。
+  チャプターの下限より短いので、クレジットだけのチャプターは作らない（最後のチャプターが延びる）
+- どの部品も同じ設定（`encodeArgs`）で符号化しているので、作り直さずに ffmpeg の concat でつなぐ（`-c copy`）。設定の違う部品を混ぜると、
+  ffmpeg は成功したまま途中から映像が崩れるので、つなぐ前に ffprobe の値（`extradata_hash` まで）を突き合わせ、違えば止める。字幕は各テイクの合成が残す
   `work/cues.json` を、前のテイクの実際の長さの分だけずらしてつなぐ
+
+## YouTube へ上げる
+
+```powershell
+npm run intro_video_youtube
+```
+
+- `build/video/youtube/<lang>/` に、字幕を焼き込まない mp4・SRT・タイトル・概要欄と、再生リストの文面（`playlist.txt`）ができる。文面は
+  `narration/youtube.<lang>.json`。版（撮影の `timeline.json`）・チャプター・声の表記はスクリプトが入れる。YouTube の上限を越える文面と、
+  使えない文字（`<` と `>`）は書き出す前に止める
+- 上げるのは利用者がブラウザで行う。6本を別々に上げ、再生リストは ja と en で分ける。1本ごとの設定:
+  - 先に「限定公開」で上げ、処理が終わってから画質・字幕・チャプター・概要欄のリンクを確かめて「公開」にする
+  - 視聴者は「子ども向けではない」、カテゴリは「科学と技術」、ライセンスは「標準の YouTube ライセンス」
+  - 動画の言語と SRT の言語を合わせる（ja の動画に日本語の SRT、en の動画に英語の SRT）。自動吹き替えは切る
+  - 収益化はしない（下の評価版の条件）
+- YouTube は上げた動画を差し替えられない。画面が大きく変わったときだけ新しい動画として上げ直し、README のリンクも替える
+
+### 映る画面の約束
+
+- **Windows 評価版**: VM の Windows に付くライセンス条項（`C:\Windows\System32\ja-jp\Licenses\Eval\EnterpriseEval\license.rtf`）の 14.d は、評価
+  （テスト・デモンストレーション）版を、販売・実際の運用環境・評価期間の後・収益が発生する活動に使うことを禁じている。だから動画は収益化せず、
+  評価期間の過ぎた VM では撮らない（`--date` で時計を戻して延ばすこともしない。新しい ISO で VM を作り直す）
+- **Microsoft の画面**: 「Use of Microsoft copyrighted content」は動画での画面の利用を認め、`Used with permission from Microsoft.` の表記
+  （概要欄に入れてある）と、切り抜かない・改変しない・第三者の内容や個人の写真を含めないことを求めている。撮るときは、ニュースやおすすめの出る画面
+  （検索・ウィジェット・スタートメニューのおすすめ）をなるべく開かない
 
 ## VM の用意
 
