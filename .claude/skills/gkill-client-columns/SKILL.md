@@ -84,12 +84,25 @@ rykv / mi が同じものを使う。守るべき約束:
   受け手は既知判定を**やり直さない**（届く頃にはツリーに載っているので必ず取りこぼす）。`apply_registered_tag` は
   optional（dashboard / playing は列のタグ絞り込みを持たない）。受け手では `reload_list` の畳み込みより**先**に適用する
   （再検索していたころ、逆だと旧条件のまま全件取り直していた）
-- **今回の修正では直らないもの**（区別できる情報が保存データに無い）: 他端末で作られたタグ、過去に作ったタグ、
-  プラグインKyouのタグ。本命の対処（既定クエリの物質化をやめる）が別件である理由は ADR-0404
+- **この修正だけでは直らなかったもの**: 他端末で作られたタグ、過去に作ったタグ（2026-12-15 に下の節で補った）、
+  プラグインKyouのタグ（今も残る）。本命の対処（既定クエリの物質化をやめる）が別件である理由は ADR-0404
 - 守るテスト: `registered-tag-column-filter.test.ts` / `new-tag-column-search.test.ts`（rykv・mi 両方）/
   `column-view-init-source-scan.test.ts` / `kyou-change-bus.test.ts` /
   `e2e/regression-fixes.spec.ts` の「新規タグを付けて追加した記録が、画面遷移せずに一覧へ残る」
   （**画面遷移しないことが本質** ―― 遷移すると既定クエリを作り直すのでこの不具合をすり抜ける） 既定クエリの物質化という根本原因と、この修正で直らない範囲は [ADR-0404](../../../documents/adr/0404-add-unknown-tag-to-column-filter.md)。
+
+**保存済みの列の条件へ、保存した後に増えたタグを足す**（2026-12-15）。
+直している不具合は **「新しいアカウントの列が `["no tags"]` だけで凍り、クリアして再読込しても戻る」**。
+純関数は `classes/saved-column-tag-reconcile.ts`、rykv / mi の `init()` が復元の直後に通す。守るべき約束:
+- **列の条件を保存するときは、保存した時点のタグ名の一覧も書く**（`save_column_querys()`。localStorage の隣のキー
+  `rykv_find_kyou_querys_known_tag_names` / `mi_…`、枝番の規則も同じ）。条件だけ保存すると、次の復元で
+  「利用者が外したタグ」を「後から増えたタグ」と取り違えて足し直す。**FindKyouQuery には入れない**（`generate_query` の恒等性に響く）
+- **足すのは「今のツリーで初期チェックあり、かつ保存時の一覧に無い」タグだけ。** `tags === null`・`tags_and === true` の列は触らない
+  （上の節と同じ理由）。一覧の無い旧データは `["no tags"]` だけの列しか補わない。HTML 出力の API は `frozen` を返し、焼いた列を書き換えさせない
+- **タグ名一覧の SW キャッシュは、タグが増えうる経路で捨てる。** `add_tag` に加えて `submit_kftl_text`（「。タグ」はサーバ側で付く）と
+  `delete_updated_gkill_caches`（更新があれば）。捨てないとタグツリーが古いまま残り、「クリア」が作り直す既定の条件まで `["no tags"]` に戻る
+- 守るテスト: `saved-column-tag-reconcile.test.ts` / `rykv-view-initial-load.test.ts`・`mi-view-initial-load.test.ts`（対）/
+  `delete-updated-gkill-caches.test.ts` / `gkill-api.test.ts` / `exported-kyou-api.test.ts` 却下案は [ADR-0425](../../../documents/adr/0425-reconcile-saved-column-tags-with-snapshot.md)。
 
 **画面間の変更伝播（`classes/kyou-change-bus.ts`）**
 - **購読側へ渡してよいのは emit を含まない適用関数だけ。** 中継束（`crudRelayHandlers`）を渡すと適用のたびに `emits(...)` が走ってホストが再 publish し、通知が無限に往復する。そのために `onDeletedKyou` は `apply_deleted_kyou`（適用のみ）と `onDeletedKyou`（適用＋emit）に割ってある
@@ -137,3 +150,4 @@ rykv / mi が同じものを使う。守るべき約束:
 - [ADR-0406 可視化を初期検索より先に](../../../documents/adr/0406-visualize-before-initial-search.md)
 - [ADR-0407 init は ApplicationConfig ロード後](../../../documents/adr/0407-init-on-application-config-loaded.md)
 - [ADR-0423 記録ビューは列の機構を使わない別実装](../../../documents/adr/0423-simple-record-view-is-a-separate-implementation.md)
+- [ADR-0425 保存済みの列の条件へ、保存後に増えたタグを足す](../../../documents/adr/0425-reconcile-saved-column-tags-with-snapshot.md)

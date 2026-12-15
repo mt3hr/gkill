@@ -116,6 +116,36 @@ describe('「無ければ足す」系はツリー全体を探す', () => {
         expect(config.tag_struct.children).toHaveLength(1)
     })
 
+    // key / tag_name は検索条件に流れる番兵なので英語のまま。表示名だけを訳す（「すべて」の板と同じ形）
+    test('新しく足す「no tags」は、番兵はそのままで表示名だけ訳語になる', async () => {
+        const config = new ApplicationConfig()
+        config.tag_struct.children = []
+
+        await config.append_no_tags()
+
+        const node = config.tag_struct.children![0]
+        expect(node.key).toBe('no tags')
+        expect(node.tag_name).toBe('no tags')
+        expect(node.name).toBe(i18n.global.t('NO_TAGS_NAME'))
+        expect(node.name).not.toBe('no tags')
+    })
+
+    test('保存済みツリーの未改名の「no tags」は訳語に、利用者が改名した名前はそのままにする', async () => {
+        const config = new ApplicationConfig()
+        config.tag_struct.children = [
+            { ...config.tag_struct, id: 'no-tags-1', tag_name: 'no tags', key: 'no tags', name: 'no tags', is_dir: false, children: null },
+        ]
+        await config.append_no_tags()
+        expect(config.tag_struct.children![0].name).toBe(i18n.global.t('NO_TAGS_NAME'))
+
+        const renamed = new ApplicationConfig()
+        renamed.tag_struct.children = [
+            { ...renamed.tag_struct, id: 'no-tags-1', tag_name: 'no tags', key: 'no tags', name: '未分類', is_dir: false, children: null },
+        ]
+        await renamed.append_no_tags()
+        expect(renamed.tag_struct.children![0].name).toBe('未分類')
+    })
+
     test('フォルダの中にある「なし」デバイスを重複生成しない', async () => {
         const config = new ApplicationConfig()
         config.device_struct.children = [

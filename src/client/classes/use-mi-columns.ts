@@ -32,6 +32,7 @@ import { remove_kyou_from_list_by_id, apply_mi_projection, insert_kyou_sorted } 
 import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/pages/views/rykv-dialog-kind'
 import type { ComponentRef } from '@/classes/component-ref'
 import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
+import { collect_all_tag_names, reconcile_saved_column_tags } from '@/classes/saved-column-tag-reconcile'
 import type { Text } from '@/classes/datas/text'
 import type { Notification } from '@/classes/datas/notification'
 
@@ -495,10 +496,17 @@ export function useMiColumns(options: {
             if (focused && patched_query_ids.includes(focused.query_id)) {
                 focused_query.value = focused
             }
-            props.gkill_api.set_saved_mi_find_kyou_querys(querys.value, props.column_state_instance_key)
+            save_column_querys()
         },
         run_with_sidebar_search_suppressed: run_with_sidebar_search_suppressed,
     })
+
+    // 列の条件と、保存した時点のタグ名の一覧を一緒に書く（saved-column-tag-reconcile.ts）。
+    // 一覧を書かずに条件だけ保存すると、次の復元で「利用者が外したタグ」を「後から増えたタグ」と取り違えて足し直す
+    function save_column_querys(): void {
+        props.gkill_api.set_saved_mi_find_kyou_querys(querys.value, props.column_state_instance_key)
+        props.gkill_api.set_saved_column_known_tag_names('mi', collect_all_tag_names(props.application_config.tag_struct), props.column_state_instance_key)
+    }
 
     async function init(): Promise<void> {
         if (inited.value || is_restoring_columns.value) {
@@ -526,6 +534,12 @@ export function useMiColumns(options: {
 
                 // 前回開いていた列があれば復元する
                 const saved_querys = props.gkill_api.get_saved_mi_find_kyou_querys(props.column_state_instance_key)
+                // 保存した後に増えたタグ（他の端末・MCP・メモ帳で作ったもの）を列の条件へ足す。
+                // 足さないと、タグが無い時期に作った列が ["no tags"] のまま凍り、タグの付いた記録が出ない
+                // （saved-column-tag-reconcile.ts。use-rykv-columns.ts と対）
+                const reconciled_saved_tags = reconcile_saved_column_tags(saved_querys,
+                    props.gkill_api.get_saved_column_known_tag_names('mi', props.column_state_instance_key),
+                    props.application_config.tag_struct)
                 if (saved_querys.length.valueOf() === 0) {
                     const default_query = sidebar.get_default_query()!.clone()
                     default_query.query_id = props.gkill_api.generate_uuid()
@@ -540,6 +554,12 @@ export function useMiColumns(options: {
                 querys.value = saved_querys.concat()
                 querys_backup.value = saved_querys.map(query => query.clone())
                 match_kyous_list.value = saved_querys.map(() => new Array<Kyou>())
+                // 補正した列は保存し直す。補正の有無にかかわらず、今のタグ一覧を「保存時の一覧」として書く
+                // （次に復元するとき、ここから後に増えたタグだけを足すため）
+                if (reconciled_saved_tags) {
+                    props.gkill_api.set_saved_mi_find_kyou_querys(querys.value, props.column_state_instance_key)
+                }
+                props.gkill_api.set_saved_column_known_tag_names('mi', collect_all_tag_names(props.application_config.tag_struct), props.column_state_instance_key)
 
                 // focused_queryの差し替えはサイドバーのprops同期を誘発するので抑止で包む。
                 // 初期化の間じゅう skip_search_this_tick を立てっぱなしにしてはいけない
@@ -615,7 +635,7 @@ export function useMiColumns(options: {
                 })
             }
 
-            props.gkill_api.set_saved_mi_find_kyou_querys(querys.value, props.column_state_instance_key)
+            save_column_querys()
 
             // 前の検索処理を中断する
             abort_controllers.get(query_id)?.abort()
@@ -747,7 +767,7 @@ export function useMiColumns(options: {
             match_kyous_list.value.splice(column_index, 1)
             match_kyous_list_top_list.value.splice(column_index, 1)
 
-            props.gkill_api.set_saved_mi_find_kyou_querys(querys.value, props.column_state_instance_key)
+            save_column_querys()
             props.gkill_api.set_saved_mi_scroll_indexs(match_kyous_list_top_list.value, props.column_state_instance_key)
             nextTick(() => {
                 // 閉じた列の最近傍の列へフォーカスを移す
@@ -788,7 +808,7 @@ export function useMiColumns(options: {
         if (inited.value) {
             focused_column_index.value = querys.value.length - 1
         }
-        props.gkill_api.set_saved_mi_find_kyou_querys(querys.value, props.column_state_instance_key)
+        save_column_querys()
         props.gkill_api.set_saved_mi_scroll_indexs(match_kyous_list_top_list.value, props.column_state_instance_key)
     }
 

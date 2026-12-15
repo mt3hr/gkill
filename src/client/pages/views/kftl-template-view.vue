@@ -13,6 +13,10 @@
       </v-row>
     </v-card-title>
 
+    <!-- 未登録のときは、どこで登録するかを出す。ボタンが1つも無いと何の画面か分からない -->
+    <div v-if="!template.children || template.children.length === 0" class="pa-3">
+      {{ i18n.global.t("KFTL_TEMPLATE_EMPTY_MESSAGE") }}
+    </div>
     <div class="button_list">
       <v-btn dark color="primary" class="pa-3 ma-3" v-for="(child, index) in template.children" :key="child.id!"
         @click="clicked_template_button(child, index)">

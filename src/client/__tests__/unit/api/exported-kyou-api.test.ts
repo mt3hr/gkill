@@ -63,6 +63,15 @@ describe('GkillAPIForExportedKyou', () => {
         window.localStorage.clear()
     })
 
+    // 焼き込んだ列の条件に、保存後に増えたタグを足す補正をさせない（saved-column-tag-reconcile.ts）。
+    // 旧データ扱い（legacy）を返すと、["no tags"] で焼いた列が勝手に広がる
+    it('保存時のタグ一覧は「書き換えない」を返し、書き込みもしない', () => {
+        expect(api.get_saved_column_known_tag_names('rykv', '')).toEqual({ kind: 'frozen' })
+        expect(api.get_saved_column_known_tag_names('mi', '')).toEqual({ kind: 'frozen' })
+        api.set_saved_column_known_tag_names('rykv', ['TagA'], '')
+        expect(window.localStorage.getItem('rykv_find_kyou_querys_known_tag_names')).toBeNull()
+    })
+
     describe('get_kyous は列ごとに違う結果を返す', () => {
         it('query_id で列を引く（共有版のように全件返さない）', async () => {
             const query1 = make_query('q1')

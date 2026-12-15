@@ -473,13 +473,27 @@ export class ApplicationConfig {
     }
 
     async append_no_tags(): Promise<Array<GkillError>> {
-        // 直下だけでなくツリー全体を探す。フォルダへ移動されていても重複生成しない
-        const exist = has_struct_node(this.tag_struct, node => (node as TagStructElementData).tag_name === "no tags")
+        // key / tag_name はロケール非依存の番兵（Go 側 find_filter.go の NoTags と同値）。
+        // ツリーがクリックで emit するのは key なので、表示名(name)だけを訳語にする（append_all_mi_board と同じ形）
+        const no_tags_name = i18n.global.t('NO_TAGS_NAME')
+        // 直下だけでなくツリー全体を探す。フォルダへ移動されていても重複生成しない。
+        // 設定画面で保存したツリーには、表示名が番兵のまま（"no tags"）残っている。
+        // 利用者が改名していないものだけ訳語へ置き換える
+        const exist = has_struct_node(this.tag_struct, node => {
+            const tag_node = node as TagStructElementData
+            if (tag_node.tag_name !== "no tags") {
+                return false
+            }
+            if (tag_node.name === "no tags") {
+                tag_node.name = no_tags_name
+            }
+            return true
+        })
 
         if (!exist) {
             const tag_struct = new TagStructElementData()
             tag_struct.key = "no tags"
-            tag_struct.name = "no tags"
+            tag_struct.name = no_tags_name
             tag_struct.check_when_inited = true
             tag_struct.is_checked = tag_struct.check_when_inited
             tag_struct.id = GkillAPI.get_gkill_api().generate_uuid()

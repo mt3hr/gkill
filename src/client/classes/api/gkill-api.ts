@@ -187,6 +187,7 @@ import type { ReloadRepositoriesResponse } from "./req_res/reload-repositories-r
 import { GetShareKyouListInfosResponse } from "./req_res/get-share-kyou-list-infos-response"
 import { GetUpdatedDatasByTimeRequest } from "./req_res/get-updated-datas-by-time-request"
 import { GetUpdatedDatasByTimeResponse } from "./req_res/get-updated-datas-by-time-response"
+import type { SavedColumnKnownTagNames } from "../saved-column-tag-reconcile"
 import delete_gkill_kyou_cache, { delete_gkill_all_tag_names_cache, delete_gkill_attached_datas_cache, delete_gkill_config_cache, delete_gkill_kyou_caches } from "../delete-gkill-cache"
 import type { CommitTXRequest } from "./req_res/commit-tx-request"
 import type { CommitTXResponse } from "./req_res/commit-tx-response"
@@ -2469,6 +2470,11 @@ export class GkillAPI {
                 const json = await res.json()
                 const response: SubmitKFTLTextResponse = json
                 this.check_auth(response)
+                // メモ帳の「。タグ」はサーバ側で付く（add_tag を通らない）。タグ名一覧のキャッシュを
+                // 捨てないと、作ったタグがタグツリーに出ず、既定の検索条件（クリアで作り直すもの）からも漏れる
+                if (!response.errors || response.errors.length === 0) {
+                        await delete_gkill_all_tag_names_cache()
+                }
                 return response
         }
 
@@ -3009,6 +3015,31 @@ export class GkillAPI {
                 return querys
         }
 
+        /**
+         * 列の条件を保存したときのタグ名の一覧（`saved-column-tag-reconcile.ts`）。
+         * 列の条件（`rykv_find_kyou_querys` / `mi_find_kyou_querys`）の隣のキーに置き、
+         * 復元するときに「保存した後に増えたタグ」と「利用者が外したタグ」を見分ける。
+         * FindKyouQuery には入れない（サイドバーの generate_query の恒等性に響く）
+         */
+        set_saved_column_known_tag_names(view: 'rykv' | 'mi', tag_names: Array<string>, instance_key: string): void {
+                window.localStorage.setItem(this.with_instance_key(`${view}_find_kyou_querys_known_tag_names`, instance_key), JSON.stringify(tag_names))
+        }
+        get_saved_column_known_tag_names(view: 'rykv' | 'mi', instance_key: string): SavedColumnKnownTagNames {
+                const json_string = window.localStorage.getItem(this.with_instance_key(`${view}_find_kyou_querys_known_tag_names`, instance_key))
+                if (!json_string) {
+                        return { kind: 'legacy' }
+                }
+                try {
+                        const tag_names: unknown = JSON.parse(json_string)
+                        if (Array.isArray(tag_names) && tag_names.every(tag_name => typeof tag_name === 'string')) {
+                                return { kind: 'snapshot', tag_names: tag_names as Array<string> }
+                        }
+                } catch (_e) {
+                        // 壊れた値は旧データと同じに扱う
+                }
+                return { kind: 'legacy' }
+        }
+
         private rykv_scroll_indexs_localstorage_key = "rykv_scroll_indexs"
         set_saved_rykv_scroll_indexs(indexs: Array<number>, instance_key: string): void {
                 window.localStorage.setItem(this.with_instance_key(this.rykv_scroll_indexs_localstorage_key, instance_key), JSON.stringify(indexs))
@@ -3214,6 +3245,10 @@ export class GkillAPI {
                 }
 
                 if (res.updated_ids.length !== 0) {
+                        // 他の端末・MCP・CLI・メモ帳で増えたタグは add_tag の経路を通らないので、
+                        // 何かが更新されていたらタグ名一覧のキャッシュも捨てる。
+                        // 捨てないとタグツリーが古いまま残り、既定の検索条件から新しいタグが漏れる
+                        await delete_gkill_all_tag_names_cache()
                         // 上限の判定に要るのは cache_clear_count_limit だけ。
                         // 各ページが読み込み後に set_saved_application_config しているのでそれを使い、
                         // 無いときだけ取りに行く(not_load_all を渡して付随する3往復を止める)。
@@ -3816,6 +3851,14 @@ export class GkillAPIForSharedKyou extends GkillAPI {
         }
         get_saved_mi_find_kyou_querys(): Array<FindKyouQuery> {
                 return [new FindKyouQuery()]
+        }
+
+        // 焼き込んだ列の条件は書き換えない（保存後に増えたタグを足す補正をさせない）
+        set_saved_column_known_tag_names(_view: 'rykv' | 'mi', _tag_names: Array<string>, _instance_key: string): void {
+                return
+        }
+        get_saved_column_known_tag_names(_view: 'rykv' | 'mi', _instance_key: string): SavedColumnKnownTagNames {
+                return { kind: 'frozen' }
         }
 
         set_saved_rykv_scroll_indexs(_indexs: Array<number>): void {

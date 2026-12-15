@@ -44,6 +44,7 @@
 `querys` と `querys_backup` を同じ tick で揃え、`run_with_sidebar_search_suppressed` で包む。控えがずれるとサイドバーの機械的な残響が `search()` の `deep_equals` 早期returnで落ちなくなる。
 
 **この修正では直らないもの**（区別できる情報が保存データに無い）: 他端末で作られたタグ、過去に作ったタグ、プラグインKyouのタグ。
+前の2つは [ADR-0425](0425-reconcile-saved-column-tags-with-snapshot.md)（2026-12-15）で、保存時のタグ一覧を持って補った。
 
 **2026-12-13 追記:** 条件を足した列の引き直しは [ADR-0424](0424-do-not-research-columns-on-added-kyou.md) でやめた。
 引き直さなくなったので、却下案「localStorage へ自分で書く」を覆し、条件の書き換えと同じ抑止の中で保存と `focused_query` の差し替えを行う。

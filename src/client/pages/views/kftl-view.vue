@@ -55,7 +55,6 @@
                         <div class="kftl_text_area_wrap">
                             <textarea :id="text_area_element_id" class="kftl_text_area" ref="kftl_text_area"
                                 v-model="text_area_content" :readonly="is_requested_submit"
-                                :placeholder="i18n.global.t('KFTL_TEXT_AREA_PLACEHOLDER')"
                                 @scroll="update_line_labels" @beforeinput="onTextAreaBeforeInput"
                                 @input="onTextAreaInput"></textarea>
                         </div>

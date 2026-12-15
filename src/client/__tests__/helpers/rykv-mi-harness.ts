@@ -29,6 +29,7 @@ export function createColumnViewMockApi() {
     mi_querys: {} as Record<string, unknown[]>,
     rykv_scrolls: {} as Record<string, number[]>,
     mi_scrolls: {} as Record<string, number[]>,
+    known_tag_names: {} as Record<string, string[]>,
   }
   const api = {
     ...createMockGkillAPI(),
@@ -58,6 +59,14 @@ export function createColumnViewMockApi() {
     get_saved_mi_scroll_indexs: vi.fn((instance_key: string) => saved.mi_scrolls[instance_key ?? ''] ?? []),
     set_saved_mi_scroll_indexs: vi.fn((indexs: number[], instance_key: string) => {
       saved.mi_scrolls[instance_key ?? ''] = indexs.concat()
+    }),
+    // 列の条件を保存したときのタグ名の一覧（saved-column-tag-reconcile.ts）。本番と同じく画面と枝番ごとに分ける
+    get_saved_column_known_tag_names: vi.fn((view: string, instance_key: string) => {
+      const tag_names = saved.known_tag_names[`${view}:${instance_key ?? ''}`]
+      return tag_names ? { kind: 'snapshot', tag_names: tag_names.concat() } : { kind: 'legacy' }
+    }),
+    set_saved_column_known_tag_names: vi.fn((view: string, tag_names: string[], instance_key: string) => {
+      saved.known_tag_names[`${view}:${instance_key ?? ''}`] = tag_names.concat()
     }),
   }
   return { api, pending_get_kyous }

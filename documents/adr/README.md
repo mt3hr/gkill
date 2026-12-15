@@ -234,6 +234,7 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [0422](0422-exported-html-keeps-only-what-was-chosen.md) | 出力 HTML の中にも閲覧者の手元にも、選んだもの以外を残さない — 地図のキーは保存せず、リポストは列の記録のぶんだけ、警告は焼かない | Accepted |
 | [0423](0423-simple-record-view-is-a-separate-implementation.md) | 記録ビュー（simple_record_view）は列の機構を使わない別実装として足し、新しいアカウントの既定画面にする | Accepted |
 | [0424](0424-do-not-research-columns-on-added-kyou.md) | 記録を追加しても列を再検索しない — 差し込めないときは再読込を促す知らせを出す | Accepted |
+| [0425](0425-reconcile-saved-column-tags-with-snapshot.md) | 保存済みの列の条件へ、保存した後に増えたタグを足す — 保存時のタグ一覧を隣のキーに持つ | Accepted |
 | [0501](0501-save-marker-beforeinput-input-pair.md) | KFTL保存マーカーの判定は beforeinput→input の対で行う | Accepted |
 | [0502](0502-kftl-errors-are-per-line.md) | メモ帳（KFTL）の失敗は行ごとに返し、入力ミスとサーバ障害を分ける | Accepted |
 | [0503](0503-kftl-prefix-misuse-is-an-input-error.md) | 引数の無い／引数を同じ行に書いたメモ帳のプレフィックスは、ゼロ値を書かずに行別エラーにする | Accepted |

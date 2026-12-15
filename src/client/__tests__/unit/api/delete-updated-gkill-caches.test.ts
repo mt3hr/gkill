@@ -20,13 +20,14 @@ vi.mock('@/i18n', () => ({ i18n }))
 const mocks = vi.hoisted(() => ({
   delete_gkill_kyou_cache: vi.fn().mockResolvedValue(undefined),
   delete_gkill_kyou_caches: vi.fn().mockResolvedValue(undefined),
+  delete_gkill_all_tag_names_cache: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/classes/delete-gkill-cache', () => ({
   default: mocks.delete_gkill_kyou_cache,
   delete_gkill_kyou_caches: mocks.delete_gkill_kyou_caches,
   delete_gkill_config_cache: vi.fn().mockResolvedValue(undefined),
-  delete_gkill_all_tag_names_cache: vi.fn().mockResolvedValue(undefined),
+  delete_gkill_all_tag_names_cache: mocks.delete_gkill_all_tag_names_cache,
   delete_gkill_attached_datas_cache: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -72,6 +73,25 @@ describe('delete_updated_gkill_caches', () => {
     mocks.delete_gkill_kyou_cache.mockResolvedValue(undefined)
     mocks.delete_gkill_kyou_caches.mockClear()
     mocks.delete_gkill_kyou_caches.mockResolvedValue(undefined)
+    mocks.delete_gkill_all_tag_names_cache.mockClear()
+  })
+
+  // 他の端末・MCP・メモ帳で増えたタグは add_tag を通らない。タグ名一覧のキャッシュを捨てないと
+  // タグツリーが古いまま残り、既定の検索条件（クリアで作り直すもの）から新しいタグが漏れる
+  test('何かが更新されていたらタグ名一覧のキャッシュも捨てる', async () => {
+    const { api } = stub_api({ updated_ids: ['id-a'], errors: no_errors })
+
+    await api.delete_updated_gkill_caches()
+
+    expect(mocks.delete_gkill_all_tag_names_cache).toHaveBeenCalledTimes(1)
+  })
+
+  test('更新が無ければタグ名一覧のキャッシュは捨てない', async () => {
+    const { api } = stub_api({ updated_ids: [], errors: no_errors })
+
+    await api.delete_updated_gkill_caches()
+
+    expect(mocks.delete_gkill_all_tag_names_cache).not.toHaveBeenCalled()
   })
 
   // 1件ずつ await していたのを1回にまとめた。

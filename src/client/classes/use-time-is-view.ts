@@ -8,6 +8,27 @@ import type TimeIsContextMenu from '@/pages/views/time-is-context-menu.vue'
 import type EndTimeIsPlayingDialog from '@/pages/dialogs/end-time-is-playing-dialog.vue'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 
+/**
+ * 一覧の行が打刻の区間のどちらの端かを表す文言のキー。出さないときは null。
+ *
+ * 終了した打刻は、サーバが開始時刻の行（`timeis_start`）と終了時刻の行（`timeis_end`）の
+ * 2行で返す（`time_is_repository_sqlite3_impl.go`）。中身が同じなので、印が無いと
+ * 「同じ記録が2件に増えた」ように見える。実行中の打刻は開始の1行しか無いので出さない。
+ * data_type が `timeis` の画面（詳細ダイアログなど、端を選ばずに Kyou を開いたもの）にも出さない
+ */
+export function timeis_row_edge_label_key(data_type: string, end_time: Date | null | undefined): string | null {
+    if (!end_time) {
+        return null
+    }
+    if (data_type === 'timeis_start') {
+        return 'TIMEIS_ROW_START_LABEL'
+    }
+    if (data_type === 'timeis_end') {
+        return 'TIMEIS_ROW_END_LABEL'
+    }
+    return null
+}
+
 export function useTimeIsView(options: {
     props: TimeIsViewProps,
     emits: KyouViewEmits,
@@ -41,6 +62,9 @@ export function useTimeIsView(options: {
         return to_single_line(format_duration(diff))
     })
 
+    const timeis_row_edge_label_key_value = computed(() =>
+        timeis_row_edge_label_key(props.kyou.data_type, props.kyou.typed_timeis?.end_time))
+
     // ── CRUD relay handlers ──
     const crudRelayHandlers = build_kyou_view_relay(emits)
 
@@ -59,6 +83,7 @@ export function useTimeIsView(options: {
     return {
         // State
         duration,
+        timeis_row_edge_label_key: timeis_row_edge_label_key_value,
 
         // Methods
         show_context_menu,

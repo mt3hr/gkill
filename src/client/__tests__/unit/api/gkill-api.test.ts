@@ -15,7 +15,7 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
 }))
 
 import { GkillAPI } from '@/classes/api/gkill-api'
-import { delete_gkill_attached_datas_cache } from '@/classes/delete-gkill-cache'
+import { delete_gkill_all_tag_names_cache, delete_gkill_attached_datas_cache } from '@/classes/delete-gkill-cache'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { ServerConfig } from '@/classes/datas/config/server-config'
 
@@ -501,6 +501,30 @@ describe('GkillAPI', () => {
       await api.add_tag(req as never)
 
       expect(delete_gkill_attached_datas_cache).toHaveBeenCalledWith(tag.target_id)
+    })
+
+    // メモ帳の「。タグ」はサーバ側で付き、add_tag を通らない。タグ名一覧のキャッシュを捨てないと
+    // 作ったタグがタグツリーに出ず、列の既定の条件からも漏れる
+    test('submit_kftl_text は成功したらタグ名一覧のキャッシュを捨てる', async () => {
+      ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+        json: () => Promise.resolve({ messages: [], errors: [] }),
+      })
+      vi.mocked(delete_gkill_all_tag_names_cache).mockClear()
+
+      await GkillAPI.get_instance().submit_kftl_text({ session_id: 'test-session' } as never)
+
+      expect(delete_gkill_all_tag_names_cache).toHaveBeenCalledTimes(1)
+    })
+
+    test('submit_kftl_text が失敗したらタグ名一覧のキャッシュは捨てない', async () => {
+      ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+        json: () => Promise.resolve({ messages: [], errors: [{ error_code: 'ERR000001', error_message: 'x' }] }),
+      })
+      vi.mocked(delete_gkill_all_tag_names_cache).mockClear()
+
+      await GkillAPI.get_instance().submit_kftl_text({ session_id: 'test-session' } as never)
+
+      expect(delete_gkill_all_tag_names_cache).not.toHaveBeenCalled()
     })
   })
 
@@ -2424,6 +2448,29 @@ describe('GkillAPI', () => {
     test.each(base_keys)('$base: 未保存の枝番は空で返る（1枚目から種付けしない）', ({ set, get }) => {
       set([make_query('first')], '')
       expect(get('2')).toEqual([])
+    })
+
+    // 列の条件を保存したときのタグ名の一覧（saved-column-tag-reconcile.ts）
+    test('保存時のタグ一覧は画面と枝番ごとに分かれ、未保存なら旧データ扱いになる', () => {
+      const api = GkillAPI.get_instance()
+      expect(api.get_saved_column_known_tag_names('rykv', '')).toEqual({ kind: 'legacy' })
+
+      api.set_saved_column_known_tag_names('rykv', ['no tags', 'TagA'], '')
+      api.set_saved_column_known_tag_names('rykv', ['TagB'], '2')
+      api.set_saved_column_known_tag_names('mi', ['TagC'], '')
+
+      expect(window.localStorage.getItem('rykv_find_kyou_querys_known_tag_names')).not.toBeNull()
+      expect(window.localStorage.getItem('rykv_find_kyou_querys_known_tag_names_2')).not.toBeNull()
+      expect(api.get_saved_column_known_tag_names('rykv', '')).toEqual({ kind: 'snapshot', tag_names: ['no tags', 'TagA'] })
+      expect(api.get_saved_column_known_tag_names('rykv', '2')).toEqual({ kind: 'snapshot', tag_names: ['TagB'] })
+      expect(api.get_saved_column_known_tag_names('mi', '')).toEqual({ kind: 'snapshot', tag_names: ['TagC'] })
+    })
+
+    test('保存時のタグ一覧が壊れていたら旧データ扱いにする', () => {
+      window.localStorage.setItem('rykv_find_kyou_querys_known_tag_names', '{not json')
+      expect(GkillAPI.get_instance().get_saved_column_known_tag_names('rykv', '')).toEqual({ kind: 'legacy' })
+      window.localStorage.setItem('rykv_find_kyou_querys_known_tag_names', '[1, 2]')
+      expect(GkillAPI.get_instance().get_saved_column_known_tag_names('rykv', '')).toEqual({ kind: 'legacy' })
     })
 
     test('スクロール位置も枝番で分かれる', () => {

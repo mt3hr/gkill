@@ -1,6 +1,11 @@
 <template>
     <v-card elevation="0" @contextmenu.prevent="show_context_menu" :width="width" :height="height">
-        <div>{{ kyou.typed_timeis?.title }}</div>
+        <div>
+            <!-- 終了した打刻は一覧で開始と終了の2か所に出る（区間の両端）。どちらの端の行かを見せる -->
+            <v-chip v-if="timeis_row_edge_label_key" class="timeis_row_edge mr-1" size="x-small" label>{{
+                i18n.global.t(timeis_row_edge_label_key) }}</v-chip>
+            {{ kyou.typed_timeis?.title }}
+        </div>
         <div class="duration" v-if="kyou.typed_timeis && kyou.typed_timeis.start_time && show_timeis_elapsed_time">{{
             duration }}</div>
         <br />
@@ -48,6 +53,7 @@ const {
     duration,
     show_context_menu,
     show_end_timeis_dialog,
+    timeis_row_edge_label_key,
     crudRelayHandlers,
 } = useTimeIsView({ props, emits, context_menu, end_timeis_playing_dialog })
 

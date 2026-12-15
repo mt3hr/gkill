@@ -4,7 +4,7 @@
         <div v-if="kyou.typed_mi" class="mi_head">
             <v-checkbox class="mi_check" v-model="is_checked_mi" hide-details @click="clicked_mi_check()"
                 :readonly="is_requested_submit" />
-            <div class="py-1 mi_title" :title="kyou.typed_mi.title">{{ kyou.typed_mi.title }}</div>
+            <div class="py-1 mi_title" :class="{ mi_title_checked: is_checked_mi }" :title="kyou.typed_mi.title">{{ kyou.typed_mi.title }}</div>
             <v-card-title class="mi_board">
                 <div class="py-1 mi_board_name">{{ kyou.typed_mi.board_name }}</div>
             </v-card-title>
@@ -83,5 +83,11 @@ defineExpose({ show_context_menu })
 
 .mi_board {
     flex: 0 0 auto;
+}
+
+/* 完了したタスクは題名に打ち消し線を引く。チェックボックスだけでは一覧で見分けにくい */
+.mi_title_checked {
+    text-decoration: line-through;
+    opacity: 0.6;
 }
 </style>

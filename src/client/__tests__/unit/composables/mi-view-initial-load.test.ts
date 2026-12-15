@@ -346,3 +346,35 @@ describe('useMiColumns ダイアログ', () => {
     expect(view.opened_dialogs.value[0].kyou.id).toBe('kyou-1')
   })
 })
+
+// 保存した後に増えたタグを列の条件へ足す（saved-column-tag-reconcile.ts。use-rykv-columns.ts と対）。
+// タグが無い時期に作った列は ["no tags"] で凍り、タグの付いた記録が1件も出なかった
+describe('useMiColumns 保存済みの列のタグの補正', () => {
+  function tag(tag_name: string, check_when_inited = true) {
+    return { key: tag_name, name: tag_name, tag_name, is_dir: false, check_when_inited, children: null }
+  }
+  const tag_struct = { key: '__root__', name: '', tag_name: '', is_dir: true, children: [tag('no tags'), tag('TagA'), tag('TagB')] }
+
+  test('凍った ["no tags"] の列に今のタグを足し、足した条件と保存時のタグ一覧を保存する', async () => {
+    const { api, view, saved_querys, start_init } = createView(['col-a'], { tag_struct })
+    saved_querys[0].tags = ['no tags']
+
+    start_init()
+    await flushAsync()
+
+    expect(view.querys.value[0].tags).toEqual(['no tags', 'TagA', 'TagB'])
+    expect(api.set_saved_mi_find_kyou_querys).toHaveBeenCalled()
+    expect(api.set_saved_column_known_tag_names).toHaveBeenCalledWith('mi', ['no tags', 'TagA', 'TagB'], '')
+  })
+
+  test('保存時の一覧にあったタグは足さない（利用者が外したタグを戻さない）', async () => {
+    const { api, view, saved_querys, start_init } = createView(['col-a'], { tag_struct })
+    saved_querys[0].tags = ['TagA']
+    api.set_saved_column_known_tag_names('mi', ['no tags', 'TagA'], '')
+
+    start_init()
+    await flushAsync()
+
+    expect(view.querys.value[0].tags, '保存後に増えた TagB だけが足される').toEqual(['TagA', 'TagB'])
+  })
+})

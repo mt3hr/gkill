@@ -14,7 +14,7 @@
                 @click="clicked_mi_check()" :readonly="is_requested_submit" />
             <!-- 既存の記録をタスクにしたものであることをMiと区別できるようにする -->
             <v-icon class="mirekyou_mark" size="16">mdi-subdirectory-arrow-right</v-icon>
-            <div class="py-1 mi_title mirekyou_summary" :title="target_summary">{{ target_summary }}</div>
+            <div class="py-1 mi_title mirekyou_summary" :class="{ mi_title_checked: is_checked_mi }" :title="target_summary">{{ target_summary }}</div>
             <v-card-title class="mirekyou_board">
                 <div class="py-1 mi_board_name">{{ mirekyou.board_name }}</div>
             </v-card-title>
@@ -110,6 +110,12 @@ defineExpose({ show_context_menu })
     display: flex;
     align-items: center;
     gap: 2px;
+}
+
+/* 完了したタスクは要約に打ち消し線を引く（Mi 行の .mi_title_checked と同じ見た目） */
+.mi_title_checked {
+    text-decoration: line-through;
+    opacity: 0.6;
 }
 
 /* 参照先の本文は1行に収め、溢れたら三点リーダにする。全文はtitle属性で読める */
