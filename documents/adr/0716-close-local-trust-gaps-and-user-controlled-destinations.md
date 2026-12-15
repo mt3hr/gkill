@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Superseded |
 | Date | 2026-12-15 |
 | Sources | [ADR-0708](0708-local-only-listen-by-default.md) / [ADR-0715](0715-passwordless-login-from-the-same-pc.md) / [ADR-0704](0704-safefetch-for-user-urls.md) / [ADR-0633](0633-oauth-redirect-uri-rejects-script-capable-schemes.md) / [ADR-0901](0901-release-requires-tested-attestation.md) |
 | Supersedes | なし |
-| Superseded-by | なし |
+| Superseded-by | 「ローカルアクセスのみ許可」の判定と ffmpeg の入力の絞り方のみ [ADR-0717](0717-local-only-rejects-relayed-requests-except-login.md) |
 | Anchors | `src/server/gkill/api/gkill_server_api/handle_login.go`（`issueLoginSession`）/ `src/server/gkill/dao/reps/ur_log.go`（`IsAllowedURLogURL`）/ `src/server/gkill/dao/gkill_notification/web_push_endpoint.go` / `src/server/gkill/mcp/config.go`（`DefaultBindAddr`）/ `src/server/gkill/mcp/oauth_store.go`（`MaxOAuthClients`）|
 
 ## Context

@@ -66,7 +66,7 @@
     </tr>
     <tr>
       <td>Nur lokalen Zugriff erlauben</td>
-      <td>gkill lässt sich nur auf dem Computer öffnen, auf dem es läuft. Standardmäßig angekreuzt.</td>
+      <td>gkill lässt sich nur auf dem Computer öffnen, auf dem es läuft. Standardmäßig angekreuzt. Auch der Zugriff über einen Tunnel auf demselben Computer (etwa Cloudflare Tunnel) ist dann gesperrt. Entfernen Sie das Häkchen, wenn Sie die Bildschirme von außen nutzen möchten.</td>
     </tr>
     <tr>
       <td>Benachrichtigungsdienst aktivieren</td>
@@ -134,7 +134,7 @@
   <h3>Nach dem Anwenden lässt sich der Bildschirm nicht mehr öffnen</h3>
   <p>Wenn Sie „Adresse“ oder „TLS aktivieren“ ändern, ändert sich die Adresse zum Öffnen. Prüfen Sie <code>http://</code> bzw. <code>https://</code> und die Portnummer und öffnen Sie gkill erneut. Lässt es sich auch auf dem Computer, auf dem gkill läuft, nicht öffnen, versuchen Sie dort <code>http://localhost:9999</code> (bei aktiviertem TLS <code>https://localhost:9999</code>).</p>
   <h3>gkill lässt sich von anderen Geräten aus nicht öffnen</h3>
-  <p>Prüfen Sie, ob „Adresse“ noch auf <code>127.0.0.1</code> steht und ob das Häkchen bei „Nur lokalen Zugriff erlauben“ entfernt ist. Möglicherweise blockiert auch die Firewall des Computers den Port. Erscheint „Nur lokaler Zugriff ist erlaubt“, ist das Häkchen noch gesetzt.</p>
+  <p>Prüfen Sie, ob „Adresse“ noch auf <code>127.0.0.1</code> steht und ob das Häkchen bei „Nur lokalen Zugriff erlauben“ entfernt ist. Möglicherweise blockiert auch die Firewall des Computers den Port. Erscheint „Nur lokaler Zugriff ist erlaubt“, ist das Häkchen noch gesetzt. Dieselbe Meldung erscheint, wenn Sie gkill bei gesetztem Häkchen über einen Tunnel öffnen.</p>
 
   <h2>Verwandte Seiten</h2>
   <ul>

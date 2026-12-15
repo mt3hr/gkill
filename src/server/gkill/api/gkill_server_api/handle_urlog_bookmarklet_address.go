@@ -10,6 +10,7 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/gkill_notification"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
@@ -244,7 +245,7 @@ func (g *GkillServerAPI) HandleURLogBookmarkletAddress(w http.ResponseWriter, r 
 		return
 	}
 
-	for _, notificationTarget := range notificationTargets {
+	for _, notificationTarget := range gkill_notification.TargetsToSend(notificationTargets) {
 		if g.sendWebPushToTarget(r.Context(), string(notificationTarget.Subscription), contentJSONb, currentServerConfig) {
 			_, err := g.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.DeleteGkillNotificationTarget(r.Context(), notificationTarget.ID)
 			if err != nil {

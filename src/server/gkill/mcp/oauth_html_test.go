@@ -65,7 +65,13 @@ func TestRenderLoginPageShowsRedirectTarget(t *testing.T) {
 	expectTrue(t, strings.Contains(html, "ログイン後の戻り先</span><span>attacker.example:8443</span>"), "redirect host not shown: %s", html)
 
 	expectEqual(t, redirectTargetLabel("https://claude.ai/api/mcp/auth_callback"), "claude.ai")
-	expectEqual(t, redirectTargetLabel("http://127.0.0.1:33418/callback"), "127.0.0.1:33418")
+	expectEqual(t, redirectTargetLabel("http://127.0.0.1:33418/callback"), "http://127.0.0.1:33418")
+	expectEqual(t, redirectTargetLabel("https://claude.ai"+"@attacker.example/cb"), "attacker.example")
+	// 見た目が同じ別の文字（キリル文字の а）は Punycode で見せる
+	expectEqual(t, redirectTargetLabel("https://cl"+string(rune(0x0430))+"ude.ai/cb"), "xn--clude-5ve.ai")
+	expectEqual(t, redirectTargetLabel("https://cl"+string(rune(0x0430))+"ude.ai:8443/cb"), "xn--clude-5ve.ai:8443")
+	// 名前として成り立たないもの（文字の向きを変える制御文字）は逃がした形で見せる
+	expectTrue(t, !strings.ContainsRune(redirectTargetLabel("https://a"+string(rune(0x202e))+"b.example/cb"), rune(0x202e)), "bidi control character reached the label")
 	expectEqual(t, redirectTargetLabel("cursor://anysphere.cursor-retrieval/oauth/callback"), "cursor://anysphere.cursor-retrieval")
 	expectEqual(t, redirectTargetLabel("com.example.app:/oauth"), "com.example.app:")
 	expectEqual(t, redirectTargetLabel("not a url"), "")

@@ -5,10 +5,13 @@ package mcp
 // クライアント側で SHA-256 にする（gkill 本体の慣習に合わせる）。
 
 import (
+	"net"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
+	"golang.org/x/net/idna"
 )
 
 // scopeDescription は scope → 同意画面の説明。以前のログイン画面は scope を hidden で送るだけで
@@ -44,20 +47,47 @@ func escHtml(s string) string {
 	return replacer.Replace(s)
 }
 
-// redirectTargetLabel は同意画面に出す戻り先。http / https はホスト（ポート込み）、
-// それ以外（アプリの独自スキーム）はスキームとホスト。読めなければ空。
+// redirectTargetLabel は同意画面に出す戻り先。https はホスト（ポート込み）だけ、http は暗号化されないことが
+// 分かるように "http://" を付ける。それ以外（アプリの独自スキーム）はスキームとホスト。読めなければ空。
+// ホストは ASCII の形（asciiHostLabel）で出す。
 func redirectTargetLabel(redirectURI string) string {
 	parsed, err := url.Parse(redirectURI)
 	if err != nil || parsed.Scheme == "" {
 		return ""
 	}
-	if parsed.Scheme == "http" || parsed.Scheme == "https" {
-		return parsed.Host
+	host := asciiHostLabel(parsed)
+	if parsed.Scheme == "https" {
+		return host
 	}
 	if parsed.Host == "" {
 		return parsed.Scheme + ":"
 	}
-	return parsed.Scheme + "://" + parsed.Host
+	return parsed.Scheme + "://" + host
+}
+
+// asciiHostLabel は URL のホスト（ポート込み）を ASCII だけで返す。ASCII でない文字は Punycode（xn--）にする。
+// そのまま出すと、別の文字体系のよく似た文字（キリル文字の а など）を使ったホストが本物と同じに見える。
+func asciiHostLabel(parsed *url.URL) string {
+	host := parsed.Hostname()
+	isASCII := true
+	for _, r := range host {
+		if r >= 0x80 {
+			isASCII = false
+			break
+		}
+	}
+	if isASCII {
+		return parsed.Host
+	}
+	ascii, err := idna.Lookup.ToASCII(host)
+	if err != nil {
+		// 名前として成り立たないホスト（文字の向きを変える制御文字など）。化けて見えないよう、逃がした形で出す
+		return strconv.QuoteToASCII(host)
+	}
+	if port := parsed.Port(); port != "" {
+		return net.JoinHostPort(ascii, port)
+	}
+	return ascii
 }
 
 // LoginPageParams はログインページの内容。

@@ -18,6 +18,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"syscall"
 	"time"
@@ -43,18 +44,78 @@ const (
 // IsDisallowedFetchIP は取得先にできないIPかを判定します。
 // allowPrivate=false: loopback / プライベート / リンクローカル / マルチキャスト / 未指定を全拒否。
 // allowPrivate=true: loopback / プライベートは許可するが、リンクローカル（169.254.169.254 の
-// クラウドメタデータ含む）/ マルチキャスト / 未指定は常に拒否する。
+// クラウドメタデータ含む）/ マルチキャスト / 未指定 / 特殊な用途の帯は常に拒否する。
+//
+// IPv6 の中に IPv4 を埋め込んだアドレスは、埋め込まれた IPv4 のほうで判定する。一律に拒むと、
+// IPv6 だけの回線（NAT64 で IPv4 のサイトへ出る）で何も取れなくなる。
+//
+// 198.18.0.0/15（ベンチマーク用）は拒まない。一部の VPN・プロキシのソフトが、全部の通信の宛先を
+// いったんこの帯に置き換えるので、拒むとその PC では通知もファビコンも届かなくなる（ADR-0717）。
 func IsDisallowedFetchIP(ip net.IP, allowPrivate bool) bool {
-	if ip == nil {
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
 		return true
 	}
-	if ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() {
+	addr = addr.Unmap()
+	if addr.IsUnspecified() || addr.IsLinkLocalUnicast() || addr.IsMulticast() || containsAddr(alwaysDisallowedPrefixes, addr) {
 		return true
 	}
-	if allowPrivate {
+	if !allowPrivate && (addr.IsLoopback() || addr.IsPrivate() || containsAddr(privateLikePrefixes, addr)) {
+		return true
+	}
+	if addr.IsLoopback() {
+		// ::1 は IPv4 互換の帯（::/96）にも入るが、埋め込みの IPv4 ではない
 		return false
 	}
-	return ip.IsLoopback() || ip.IsPrivate()
+	if embedded, ok := embeddedIPv4(addr); ok {
+		return IsDisallowedFetchIP(embedded.AsSlice(), allowPrivate)
+	}
+	return false
+}
+
+// alwaysDisallowedPrefixes は allowPrivate に関わらず取得先にしない帯。どれも公開のホストを指さない。
+var alwaysDisallowedPrefixes = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),    // このネットワーク（OS によっては自分自身につながる）
+	netip.MustParsePrefix("192.0.0.0/24"), // IETF のプロトコル用
+	netip.MustParsePrefix("240.0.0.0/4"),  // 予約済み（255.255.255.255 を含む）
+	netip.MustParsePrefix("fec0::/10"),    // 廃止された site-local
+}
+
+// privateLikePrefixes はプライベートと同じ扱いにする帯。
+var privateLikePrefixes = []netip.Prefix{
+	netip.MustParsePrefix("100.64.0.0/10"),  // 通信事業者の内側（CGNAT）。Tailscale などの VPN もここを使う
+	netip.MustParsePrefix("64:ff9b:1::/48"), // 組織の中だけで使う NAT64
+}
+
+// IPv4 を埋め込む IPv6 の帯。
+var (
+	nat64Prefix          = netip.MustParsePrefix("64:ff9b::/96")
+	ipv4CompatiblePrefix = netip.MustParsePrefix("::/96")
+	sixToFourPrefix      = netip.MustParsePrefix("2002::/16")
+)
+
+func containsAddr(prefixes []netip.Prefix, addr netip.Addr) bool {
+	for _, prefix := range prefixes {
+		if prefix.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+// embeddedIPv4 は IPv6 のアドレスに埋め込まれた IPv4 を取り出す。
+func embeddedIPv4(addr netip.Addr) (netip.Addr, bool) {
+	if !addr.Is6() {
+		return netip.Addr{}, false
+	}
+	bytes16 := addr.As16()
+	switch {
+	case nat64Prefix.Contains(addr), ipv4CompatiblePrefix.Contains(addr):
+		return netip.AddrFrom4([4]byte(bytes16[12:16])), true
+	case sixToFourPrefix.Contains(addr):
+		return netip.AddrFrom4([4]byte(bytes16[2:6])), true
+	}
+	return netip.Addr{}, false
 }
 
 // newClient は Dialer.Control で実際の接続先IPを検証するHTTPクライアントを返します。

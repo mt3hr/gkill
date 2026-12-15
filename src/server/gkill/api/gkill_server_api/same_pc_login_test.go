@@ -186,7 +186,14 @@ func TestHandleLocalAutoLogin_OnlyWhenExactlyOneNonAdminCandidate(t *testing.T) 
 		t.Fatalf("対象が1人なのに自動ログインしない: %+v", resp)
 	}
 
-	// 同じ PC でなければ、1人でも発行しない（エラーにもしない）
+	// 既定の「ローカルアクセスのみ許可」では、転送ヘッダ付きの要求はハンドラに届く前に拒まれる（ADR-0717）
+	resp = localAutoLogin(t, ts.URL, map[string]string{"X-Forwarded-For": "192.0.2.10"})
+	if resp.SessionID != "" || len(resp.Errors) != 1 || resp.Errors[0].ErrorCode != message.LocalOnlyAccessDeniedError {
+		t.Fatalf("転送ヘッダ付きの要求が拒まれない、または想定外のエラー: %+v", resp)
+	}
+
+	// 設定を外していても、同じ PC でなければ1人でも発行しない（エラーにもしない）
+	setLocalOnlyAccessForTest(t, gkillAPI, false)
 	if resp := localAutoLogin(t, ts.URL, map[string]string{"X-Forwarded-For": "192.0.2.10"}); resp.SessionID != "" || len(resp.Errors) != 0 {
 		t.Fatalf("転送ヘッダ付きの要求に自動ログインした、またはエラー: %+v", resp)
 	}

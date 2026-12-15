@@ -54,7 +54,8 @@ export function useURLogView(options: {
     function open_urlog_link(): void {
         const url = openable_url.value
         if (url) {
-            window.open(url, "_blank")
+            // 開いた先のページから window.opener で gkill のタブを操作されないようにする
+            window.open(url, "_blank", "noopener,noreferrer")
         }
     }
 

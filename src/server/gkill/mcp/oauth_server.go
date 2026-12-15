@@ -369,6 +369,11 @@ func isSafeRedirectURI(s string) bool {
 	if parsed.Scheme == "" || scriptCapableSchemes[strings.ToLower(parsed.Scheme)] {
 		return false
 	}
+	if scheme := strings.ToLower(parsed.Scheme); scheme == "http" || scheme == "https" {
+		// "https:attacker.example" や "https:///attacker.example" は、ここではホストが無いように見えるが、
+		// ブラウザは https://attacker.example として開く。戻り先を見せられないまま認可コードが渡るので拒む
+		return parsed.Hostname() != ""
+	}
 	return parsed.Host != "" || parsed.Opaque != "" || parsed.Path != ""
 }
 

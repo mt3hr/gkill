@@ -890,6 +890,10 @@ func TestOAuthRejectsScriptCapableRedirectURI(t *testing.T) {
 		"vbscript:msgbox(1)",
 		"blob:http://localhost/abc",
 		"about:blank",
+		// ブラウザは https://attacker.example として開くが、ホストの無い URL に見えて戻り先を見せられない
+		"https:attacker.example/cb",
+		"https:///attacker.example/cb",
+		"http:/attacker.example/cb",
 	}
 
 	t.Run("動的登録が拒む", func(t *testing.T) {

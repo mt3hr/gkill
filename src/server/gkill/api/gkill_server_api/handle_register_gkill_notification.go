@@ -22,7 +22,7 @@ import (
 // POST /api/register_gkill_notification（wrapAuth）
 // req_res.RegisterGkillNotificationRequest / req_res.RegisterGkillNotificationResponse
 //
-// 呼ばれるたびに新しいIDで追加するだけなので、同じ購読を重ねて登録しても弾かれません。
+// 同じ送り先の登録し直しは、前の行を置き換えます。異なる送り先は1人 MaxTargetsPerUser 件までです。
 func (g *GkillServerAPI) HandleRegisterGkillNotification(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
@@ -87,7 +87,10 @@ func (g *GkillServerAPI) HandleRegisterGkillNotification(w http.ResponseWriter, 
 
 	// 画面を開くたびに同じ送り先の登録が来るので、同じ送り先の行は置き換える（以前は毎回1行足していて、
 	// 同じブラウザへ同じ通知が何度も届いた）。異なる送り先の数は上限で止める。
-	// 置き換えになる登録し直しは、上限に達していても断らない（既に届いているブラウザを外さない）
+	// 置き換えになる登録し直しは、上限に達していても断らない（既に届いているブラウザを外さない）。
+	// 公開鍵を作り直す前の行は送信に使われないので、上限には数えない（数えると、届いていない行で埋まって登録できなくなる）
+	g.notificationTargetMutex.Lock()
+	defer g.notificationTargetMutex.Unlock()
 	allTargets, err := g.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.GetAllGkillNotificationTargets(r.Context())
 	if err != nil {
 		err = fmt.Errorf("error at get all gkill notification targets user id = %s: %w", userID, err)
@@ -111,7 +114,9 @@ func (g *GkillServerAPI) HandleRegisterGkillNotification(w http.ResponseWriter, 
 			sameEndpointTargetIDs = append(sameEndpointTargetIDs, target.ID)
 			continue
 		}
-		otherEndpoints[targetEndpoint] = struct{}{}
+		if target.PublicKey == request.PublicKey {
+			otherEndpoints[targetEndpoint] = struct{}{}
+		}
 	}
 	if len(sameEndpointTargetIDs) == 0 && len(otherEndpoints) >= gkill_notification.MaxTargetsPerUser {
 		slog.Log(r.Context(), gkill_log.Warn, "too many web push targets", "user_id", fmt.Sprintf("%q", userID), "count", len(otherEndpoints))
@@ -122,20 +127,6 @@ func (g *GkillServerAPI) HandleRegisterGkillNotification(w http.ResponseWriter, 
 		response.Errors = append(response.Errors, gkillError)
 		return
 	}
-	for _, targetID := range sameEndpointTargetIDs {
-		if _, err := g.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.DeleteGkillNotificationTarget(r.Context(), targetID); err != nil {
-			err = fmt.Errorf("error at delete replaced gkill notification target id = %s: %w", targetID, err)
-			slog.Log(r.Context(), gkill_log.Error, "error at delete replaced gkill notification target", "error", fmt.Sprintf("%q", err))
-			gkillError := &message.GkillError{
-				ErrorCode:    message.AddGkillNotificationTargetError,
-				ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_REGISTER_MI_TASK_NOTIFICATION_MESSAGE"}),
-				Cause:        err,
-			}
-			response.Errors = append(response.Errors, gkillError)
-			return
-		}
-	}
-
 	gkillNotificationTarget := &gkill_notification.GkillNotificateTarget{
 		ID:           sqlite3impl.GenerateNewID(),
 		UserID:       userID,
@@ -154,6 +145,14 @@ func (g *GkillServerAPI) HandleRegisterGkillNotification(w http.ResponseWriter, 
 		}
 		response.Errors = append(response.Errors, gkillError)
 		return
+	}
+	// 古い行は、新しい行が入ってから消す。先に消すと、足すのに失敗したときに届いていたブラウザが外れる。
+	// 消し残しても送信の側が同じ送り先を1つにまとめるので（TargetsToSend）、登録は成功として返す
+	for _, targetID := range sameEndpointTargetIDs {
+		if _, err := g.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.DeleteGkillNotificationTarget(r.Context(), targetID); err != nil {
+			err = fmt.Errorf("error at delete replaced gkill notification target id = %s: %w", targetID, err)
+			slog.Log(r.Context(), gkill_log.Warn, "error at delete replaced gkill notification target", "error", fmt.Sprintf("%q", err))
+		}
 	}
 	response.Messages = append(response.Messages, &message.GkillMessage{
 		MessageCode: message.RegisterGkillNotificationSuccessMessage,

@@ -77,7 +77,7 @@ type UsecaseContext struct {
 | `lantana.go` | Lantana（気分値 0-10）の追加・更新・履歴取得 | 3 |
 | `kc.go` | KC（数値記録）の追加・更新・履歴取得 | 3 |
 | `nlog.go` | Nlog（支出記録）の追加・更新・履歴取得。金額が整数でなければ書き込みの手前で要求の不備（400）として返す（`invalidNlogAmountError()`） | 4 |
-| `urlog.go` | URLog（ブックマーク）の追加・更新・履歴取得。URL のスキームが http / https 以外なら書き込みの手前で要求の不備（400）として返す（`urlogURLSchemeError()`。ADR-0716） | 4 |
+| `urlog.go` | URLog（ブックマーク）の追加・更新・履歴取得。URL のスキームが http / https 以外なら書き込みの手前で要求の不備（400）として返す（`urlogURLSchemeError()`。ADR-0716）。更新は URL を変えるときだけ確かめるので、前に保存された記録も編集・削除できる（ADR-0717） | 4 |
 | `mi.go` | Mi（タスク）の追加・更新・履歴取得・ボード一覧取得 | 4 |
 | `tag.go` | Tag の追加・更新・対象 ID 検索・履歴取得 | 4 |
 | `text.go` | Text の追加・更新・対象 ID 検索・履歴取得 | 4 |

@@ -7,10 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"time"
-
 	"github.com/SherClockHolmes/webpush-go"
-	"github.com/mt3hr/gkill/src/server/gkill/api/safefetch"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/gkill_notification"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -36,7 +33,7 @@ func (g *GkillServerAPI) sendWebPushToTarget(ctx context.Context, subscriptionJS
 		return false
 	}
 	resp, err := webpush.SendNotification(contentJSONb, s, &webpush.Options{
-		HTTPClient:      safefetch.NewClient(30*time.Second, false),
+		HTTPClient:      gkill_notification.NewPushClient(),
 		Subscriber:      "example@example.com",
 		VAPIDPublicKey:  serverConfig.GkillNotificationPublicKey,
 		VAPIDPrivateKey: serverConfig.GkillNotificationPrivateKey,
@@ -99,7 +96,7 @@ func (g *GkillServerAPI) WebPushUpdatedData(ctx context.Context, userID string, 
 		return
 	}
 
-	for _, notificationTarget := range notificationTargets {
+	for _, notificationTarget := range gkill_notification.TargetsToSend(notificationTargets) {
 		if g.sendWebPushToTarget(ctx, string(notificationTarget.Subscription), contentJSONb, currentServerConfig) {
 			_, err := g.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.DeleteGkillNotificationTarget(ctx, notificationTarget.ID)
 			if err != nil {

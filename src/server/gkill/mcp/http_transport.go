@@ -61,8 +61,18 @@ type HttpTransport struct {
 	FileLinkStore   *FileLinkStore
 	BindAddr        string
 
-	httpServer *http.Server
-	listener   net.Listener
+	httpServer      *http.Server
+	listener        net.Listener
+	registerLimiter registerLimiter
+}
+
+// isLoopbackHost はホスト（ポートなし）がこの PC の中だけを指すか。
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
 }
 
 // NewHttpTransport はトランスポートを作る（ポートはまだ開かない）。
@@ -152,6 +162,13 @@ func (t *HttpTransport) Start() error {
 	// 手で起動したときに見えるよう stderr へも出すが、ログにも1行残す。
 	t.Server.Log.Info("http_listening", "port", boundPort, "issuer", t.OAuth.Issuer)
 	fmt.Fprintf(os.Stderr, "MCP HTTP server listening on http://%s:%d/mcp [OAuth issuer: %s]\n", bindAddr, boundPort, t.OAuth.Issuer)
+	if !isLoopbackHost(bindAddr) {
+		// 既定はループバックだが、既定を変える前に作られた設定ファイルには 0.0.0.0 が残っている。
+		// LAN から直に使う構成もあるので、値は書き換えず起動も止めない。開いていることだけ知らせる（ADR-0717）
+		t.Server.Log.Warn("http_listening_beyond_loopback", "bind_addr", bindAddr, "port", boundPort)
+		fmt.Fprintf(os.Stderr, "WARNING: the MCP HTTP server accepts plain HTTP from other machines (bind_addr %s). "+
+			"Set bind_addr in gkill_mcp.json (or MCP_BIND_ADDR) to 127.0.0.1 unless you need that.\n", bindAddr)
+	}
 	return nil
 }
 
@@ -736,6 +753,12 @@ func (t *HttpTransport) handleOAuthToken(w http.ResponseWriter, r *http.Request)
 func (t *HttpTransport) handleOAuthRegister(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		t.sendJSON(w, 405, jsonobj.Obj("error", "Method Not Allowed"), map[string]string{"Allow": "POST"})
+		return
+	}
+	if !t.registerLimiter.allow(registerSourceOf(r)) {
+		headers := map[string]string{"Retry-After": strconv.Itoa(int(registerLimitWindow.Seconds()))}
+		t.sendJSON(w, 429, jsonobj.Obj("error", "temporarily_unavailable", "error_description", "too many client registrations"), headers)
+		t.logRequest(r, logFields{StatusCode: 429, Reason: "oauth_register_rate_limited"})
 		return
 	}
 	rawBody, ok := t.collectBody(w, r, maxOAuthBodyBytes, "oauth_register_body_too_large")

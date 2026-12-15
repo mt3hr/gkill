@@ -16,8 +16,8 @@
                         <img v-if="kyou.typed_urlog" class="urlog_favicon" :src="favicon_src" />
                     </td>
                     <td>
-                        <a v-if="kyou.typed_urlog && openable_url" :href="openable_url" target="_blank" @click="open_urlog_link"
-                            class="urlog_url">{{
+                        <a v-if="kyou.typed_urlog && openable_url" :href="openable_url" target="_blank" rel="noopener noreferrer"
+                            @click="open_urlog_link" class="urlog_url">{{
                                 kyou.typed_urlog.url }}</a>
                         <span v-else-if="kyou.typed_urlog" class="urlog_url">{{ kyou.typed_urlog.url }}</span>
                     </td>

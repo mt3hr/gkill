@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
@@ -12,6 +11,11 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
+// filterLocalOnly は「ローカルアクセスのみ許可」の設定が有効なとき、同じ PC から直接来た要求だけを通す。
+//
+// 転送ヘッダの付いた要求は、接続元がループバックでも拒む。同じ PC の上のトンネル（cloudflared など）や
+// リバースプロキシは外からの要求を 127.0.0.1 から中継するので、接続元だけで決めると、
+// この設定のままでも外から gkill の画面に届く（ADR-0717）。
 func (g *GkillServerAPI) filterLocalOnly(w http.ResponseWriter, r *http.Request) bool {
 	device, err := g.GetDevice()
 	if err != nil {
@@ -50,7 +54,7 @@ func (g *GkillServerAPI) filterLocalOnly(w http.ResponseWriter, r *http.Request)
 		return true
 	}
 
-	if isLocalRequest(r) {
+	if isTrustedLocalRequest(r) || isRelayedLoginRequest(r) {
 		return true
 	}
 	writeGkillErrorResponse(r.Context(), w, &message.GkillError{
@@ -69,27 +73,12 @@ func localeUnawareLocalizer() *i18n.Localizer {
 	return api.GetLocalizer("")
 }
 
-// isLocalRequest はリクエスト元が同一マシンかどうかを返す。
-// ファイル実パスなど、同一マシン上のクライアントにしか意味がなく、
-// かつ外部に漏らしたくない情報の公開可否判定に使う。
+// isRelayedLoginRequest は、同じ PC から中継されてきたログインの要求かを返す。
 //
-// 転送ヘッダは見ない（接続元だけで決める）。HTTP の MCP は OAuth のログインを 127.0.0.1 から
-// X-Forwarded-For 付きで中継するので（ADR-0715）、ここで転送ヘッダを拒むと既定の「ローカルアクセスのみ許可」で
-// HTTP の MCP にログインできなくなる。同じ PC にトンネルを置いて外へ開くのは利用者の明示の構成として扱い、
-// 外から来た利用者に与えてはいけない権限（open_file）は、ログイン時の isTrustedLocalRequest で別に塞ぐ
-// （ADR-0716）。
-func isLocalRequest(r *http.Request) bool {
-	spl := strings.Split(r.RemoteAddr, ":")
-	remoteHost := strings.Join(spl[:len(spl)-1], ":")
-	switch remoteHost {
-	case "localhost":
-		fallthrough
-	case "127.0.0.1":
-		fallthrough
-	case "[::1]":
-		fallthrough
-	case "::1":
-		return true
-	}
-	return false
+// HTTP の MCP は、OAuth のログイン画面で受けた資格情報を 127.0.0.1 から X-Forwarded-For 付きで
+// /api/login へ中継する（ADR-0715）。これを拒むと、既定の設定で HTTP の MCP にログインできなくなるので、
+// ログインの API 1つだけを通す。トンネル越しの人もここまでは届くが、得たセッションで呼べる API は無い。
+// パスは完全一致で見る（前方一致にすると、後から足した経路まで黙って開く）。
+func isRelayedLoginRequest(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL != nil && r.URL.Path == "/api/login" && isLoopbackRemoteAddr(r.RemoteAddr)
 }

@@ -159,20 +159,36 @@ jobs:
 
       - name: govulncheck
         working-directory: src/server
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
+      # govulncheck は GOOS に合うファイルだけを見る。配布物の主役は Windows 版なので、
+      # Windows でだけ組み込まれるコード（サービス・タスク・レジストリなど）と依存も見る（ADR-0717）。
+      # `go run` に GOOS を渡すと govulncheck 自身が Windows 用にビルドされて動かないので、入れたものを呼ぶ
+      - name: govulncheck (GOOS=windows)
+        working-directory: src/server
+        run: GOOS=windows "$(go env GOPATH)/bin/govulncheck" ./...
 
       # プラグインは1つずつ独立した go.mod を持つので、上の ./... には入らない。
       # Windows 版の配布物（プラグインの zip とインストーラー）に入るので、同じく既知の脆弱性を見る（ADR-0716）。
       # モジュールの列挙は src/tools/test_plugins.mjs と同じ（go.mod を持つディレクトリを再帰で拾う）
       - name: govulncheck (plugins)
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck_bin="$(go env GOPATH)/bin/govulncheck"
+          modfiles=$(find src/plugins -name go.mod | sort)
+          # 置き場所が変わって1つも見つからないと、何も調べないまま成功してしまう
+          if [ -z "$modfiles" ]; then
+            echo "src/plugins に go.mod が1つも無い" >&2
+            exit 1
+          fi
           status=0
-          for modfile in $(find src/plugins -name go.mod | sort); do
+          for modfile in $modfiles; do
             dir=$(dirname "$modfile")
-            echo "=== govulncheck ./... ($dir)"
-            (cd "$dir" && "$govulncheck_bin" ./...) || status=1
+            for goos in linux windows; do
+              echo "=== govulncheck ./... ($dir, GOOS=$goos)"
+              (cd "$dir" && GOOS=$goos "$govulncheck_bin" ./...) || status=1
+            done
           done
           exit $status
 

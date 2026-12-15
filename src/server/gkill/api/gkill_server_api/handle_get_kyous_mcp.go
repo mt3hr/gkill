@@ -759,9 +759,10 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 			if idfk, ok := idfKyouMap[kyou.ID]; ok {
 				mimeType := mime.TypeByExtension(filepath.Ext(idfk.TargetFile))
 				repName := kyou.RepName
-				// ファイル実パスは同一マシンのクライアントにしか意味がないので、ローカルリクエストのときだけ返す
+				// ファイル実パスは同一マシンのクライアントにしか意味がないので、この PC から直接来たときだけ返す。
+				// 中継された要求に返すと、トンネルの向こうへサーバの PC のディレクトリ構成が漏れる
 				filePath := ""
-				if isLocalRequest(r) {
+				if isTrustedLocalRequest(r) {
 					filePath = idfk.ContentPath
 				}
 				// ファイルサイズは要求されたページ内の行だけ os.Stat で引く

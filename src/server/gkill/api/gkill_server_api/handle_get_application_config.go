@@ -157,7 +157,7 @@ func (g *GkillServerAPI) HandleGetApplicationConfig(w http.ResponseWriter, r *ht
 	}
 
 	applicationConfig.AccountIsAdmin = auth.Account.IsAdmin
-	applicationConfig.SessionIsLocal = session.IsLocalAppUser
+	applicationConfig.SessionIsLocal = isLocalAppRequest(session, r)
 	response.ApplicationConfig = applicationConfig
 
 	response.ApplicationConfig.UserID = userID

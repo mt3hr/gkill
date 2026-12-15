@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/SherClockHolmes/webpush-go"
-	"github.com/mt3hr/gkill/src/server/gkill/api/safefetch"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/gkill_notification"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
@@ -164,7 +163,7 @@ func (n *notificator) waitAndNotify() {
 		return
 	}
 
-	for _, notificationTarget := range notificationTargets {
+	for _, notificationTarget := range gkill_notification.TargetsToSend(notificationTargets) {
 		content := &struct {
 			IsNotification bool      `json:"is_notification"`
 			Content        string    `json:"content"`
@@ -196,7 +195,7 @@ func (n *notificator) waitAndNotify() {
 			continue
 		}
 		resp, err := webpush.SendNotification(contentJSONb, s, &webpush.Options{
-			HTTPClient:      safefetch.NewClient(30*time.Second, false),
+			HTTPClient:      gkill_notification.NewPushClient(),
 			Subscriber:      "example@example.com",
 			VAPIDPublicKey:  currentServerConfig.GkillNotificationPublicKey,
 			VAPIDPrivateKey: currentServerConfig.GkillNotificationPrivateKey,

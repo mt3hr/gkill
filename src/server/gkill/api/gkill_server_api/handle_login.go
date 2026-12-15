@@ -307,6 +307,8 @@ func (g *GkillServerAPI) issueLoginSession(r *http.Request, userID string, local
 		// 次のログインまでブックマークレットが 401 を返していた
 		urlogBookmarkletSession.ExpirationTime = time.Now().Add(time.Hour * 24 * 30)
 		urlogBookmarkletSession.LoginTime = time.Now()
+		// 印も今回のログインの判定で付け直す。付け直さないと、最初に付いた印が期限と一緒に延び続ける
+		urlogBookmarkletSession.IsLocalAppUser = isLocalAppUser
 		ok, err := g.GkillDAOManager.ConfigDAOs.LoginSessionDAO.UpdateLoginSession(r.Context(), urlogBookmarkletSession)
 		if !ok || err != nil {
 			if err != nil {

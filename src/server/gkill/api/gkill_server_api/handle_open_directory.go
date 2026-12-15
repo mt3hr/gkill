@@ -24,7 +24,8 @@ import (
 // req_res.OpenDirectoryRequest / req_res.OpenDirectoryResponse
 //
 // サーバが動いているマシン上でコマンドを起動する操作なので、
-// デスクトップアプリとして発行されたセッション（IsLocalAppUser）でなければ弾きます。
+// この PC でログインしたセッション（IsLocalAppUser）で、かつ要求そのものも
+// この PC から直接来たとき（isLocalAppRequest）でなければ弾きます。
 // 起動するのはサーバ設定のOpenDirectoryCommandで、$filenameと$dirnameを展開して
 // 空白区切りでコマンドと引数に分けます。
 // プロセスの起動に成功した時点で成功を返し、終了は待ちません。
@@ -85,7 +86,7 @@ func (g *GkillServerAPI) HandleOpenDirectory(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !session.IsLocalAppUser {
+	if !isLocalAppRequest(session, r) {
 		err = fmt.Errorf("error at get login session")
 		slog.Log(r.Context(), gkill_log.Debug, "error at get login session", "error", fmt.Sprintf("%q", err))
 		gkillError := &message.GkillError{

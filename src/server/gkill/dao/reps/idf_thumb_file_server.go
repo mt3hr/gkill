@@ -671,6 +671,7 @@ func ffmpegThumbArgs(srcPath, tmpPath string, w, h int, seekSec float64, singleT
 	}
 	args = append(args,
 		"-protocol_whitelist", ffmpegInputProtocols,
+		"-format_whitelist", ffmpegInputFormats,
 		"-i", srcPath,
 		"-frames:v", "1",
 		"-filter_threads", "1",
@@ -702,8 +703,25 @@ func ffmpegThumbFilter(w, h int, mode thumbMode) string {
 // ffmpegInputProtocols は ffmpeg / ffprobe が入力を読むときに使ってよいプロトコル（-protocol_whitelist）。
 // 入力は利用者が置いたファイルで、中身が HLS のプレイリストや concat の一覧だと、ffmpeg はそこに書かれた
 // http(s) の URL や別の場所を読みに行く。サムネイルや互換動画を作るだけで外へ通信したり、サーバの PC の
-// 内側へ要求を出したりしないように、ローカルのファイルとパイプだけに絞る（ADR-0716）
-const ffmpegInputProtocols = "file,pipe"
+// 内側へ要求を出したりしないように、ローカルのファイルだけに絞る（ADR-0716）
+const ffmpegInputProtocols = "file"
+
+// ffmpegInputFormats は ffmpeg / ffprobe が入力として開いてよい形式（-format_whitelist）。
+//
+// プロトコルをファイルだけに絞っても、HLS・DASH・concat のような「別のファイルを指す形式」は、動画の名前を付けて
+// 置くだけで開かれ、記録保管場所の外にあるファイルの絵がサムネイルや互換動画に写る。そこで、中身が1つの
+// ファイルで閉じている形式だけを並べる（ADR-0717）。hls / dash / concat / imf / avisynth / vobsub などを足さないこと。
+//
+//   - 1行目は isVideo の拡張子のコンテナ。2行目は、拡張子と中身が違っても読めていた動画の生の列など。
+//   - 3行目からは静止画。Go と vips で読めない画像がここへ来る。動画の名前の付いた画像もある。
+//
+// **足りない形式はエラーにならず、その動画や画像のサムネイルが黙って作れなくなる。** isVideo / isImage に
+// 拡張子を足したら、ここにもその形式を足す（idf_ffmpeg_input_formats_test.go が実ファイルで確かめる）。
+const ffmpegInputFormats = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,live_flv,kux,asf,asf_o,ogg,rm,ivr," +
+	"mpegvideo,m4v,h261,h263,h264,hevc,vvc,av1,obu,ivf,vc1,mjpeg,mjpeg_2000,mpjpeg,dv,mxf,wtv,nut,nuv,gif,swf,ty,yuv4mpegpipe," +
+	"image2,apng,ico,bmp_pipe,dds_pipe,dpx_pipe,exr_pipe,gif_pipe,hdr_pipe,j2k_pipe,jpeg_pipe,jpegls_pipe,jpegxl_anim,jpegxl_pipe," +
+	"jpegxs_pipe,pam_pipe,pbm_pipe,pcx_pipe,pfm_pipe,pgm_pipe,pgmyuv_pipe,phm_pipe,png_pipe,ppm_pipe,psd_pipe,qoi_pipe,sgi_pipe," +
+	"sunrast_pipe,svg_pipe,tiff_pipe,webp_pipe,webp_anim,xbm_pipe,xpm_pipe,xwd_pipe"
 
 // ffmpegDecodeFullArgs は ffmpeg で1フレームを原寸のまま JPEG へ書き出す引数列を組み立てます。
 // 常に1スレッド。タイル分割された HEIF は ffmpeg がタイルを貼り合わせる filtergraph を
@@ -713,6 +731,7 @@ func ffmpegDecodeFullArgs(srcPath, tmpPath string) []string {
 	return append(args,
 		"-threads", "1",
 		"-protocol_whitelist", ffmpegInputProtocols,
+		"-format_whitelist", ffmpegInputFormats,
 		"-i", srcPath,
 		"-frames:v", "1",
 		"-filter_threads", "1",
@@ -849,6 +868,7 @@ func ffprobeDurationSeconds(ctx context.Context, srcPath string) (float64, error
 		"-show_entries", "format=duration",
 		"-of", "default=noprint_wrappers=1:nokey=1",
 		"-protocol_whitelist", ffmpegInputProtocols,
+		"-format_whitelist", ffmpegInputFormats,
 		srcPath,
 	)
 	var out bytes.Buffer

@@ -66,7 +66,7 @@
     </tr>
     <tr>
       <td>Allow Local Access Only</td>
-      <td>Makes gkill open only from the computer running it. Checked by default.</td>
+      <td>Makes gkill open only from the computer running it. Checked by default. It also blocks access through a tunnel running on the same computer (such as Cloudflare Tunnel), so uncheck it to use the screens from outside.</td>
     </tr>
     <tr>
       <td>Enable Notification Service</td>
@@ -134,7 +134,7 @@
   <h3>After applying, the screen no longer opens</h3>
   <p>Changing “Address” or “Enable TLS” changes the address to open. Check <code>http://</code> versus <code>https://</code> and the port number, and open it again. If it does not open even on the computer running gkill, try <code>http://localhost:9999</code> on that computer (<code>https://localhost:9999</code> if you enabled TLS).</p>
   <h3>It does not open from other devices</h3>
-  <p>Check that “Address” is not still <code>127.0.0.1</code>, and that “Allow Local Access Only” is unchecked. The computer's firewall may also be blocking the port. If “Only local access is allowed” appears, it is still checked.</p>
+  <p>Check that “Address” is not still <code>127.0.0.1</code>, and that “Allow Local Access Only” is unchecked. The computer's firewall may also be blocking the port. If “Only local access is allowed” appears, it is still checked. The same message appears when you open gkill through a tunnel while it is checked.</p>
 
   <h2>Related pages</h2>
   <ul>

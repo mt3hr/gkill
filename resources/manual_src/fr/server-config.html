@@ -66,7 +66,7 @@
     </tr>
     <tr>
       <td>Autoriser l'accès local uniquement</td>
-      <td>N'autorise l'ouverture que depuis l'ordinateur qui fait tourner gkill. Coché par défaut.</td>
+      <td>N'autorise l'ouverture que depuis l'ordinateur qui fait tourner gkill. Coché par défaut. L'accès par un tunnel qui tourne sur le même ordinateur (Cloudflare Tunnel, par exemple) est bloqué aussi : décochez la case pour utiliser les écrans depuis l'extérieur.</td>
     </tr>
     <tr>
       <td>Activer le service de notification</td>
@@ -134,7 +134,7 @@
   <h3>Après avoir appliqué, l'écran ne s'ouvre plus</h3>
   <p>Changer l'« Adresse » ou « Activer TLS » change l'adresse à ouvrir. Vérifiez <code>http://</code> ou <code>https://</code> et le numéro de port, puis rouvrez. Si même l'ordinateur qui fait tourner gkill ne peut pas l'ouvrir, essayez <code>http://localhost:9999</code> sur cet ordinateur (<code>https://localhost:9999</code> si TLS est activé).</p>
   <h3>Impossible de l'ouvrir depuis un autre appareil</h3>
-  <p>Vérifiez que l'« Adresse » n'est pas restée sur <code>127.0.0.1</code> et que « Autoriser l'accès local uniquement » est bien décoché. Il arrive aussi que le pare-feu de l'ordinateur bloque le port. Si « Seul l'accès local est autorisé » s'affiche, la case est encore cochée.</p>
+  <p>Vérifiez que l'« Adresse » n'est pas restée sur <code>127.0.0.1</code> et que « Autoriser l'accès local uniquement » est bien décoché. Il arrive aussi que le pare-feu de l'ordinateur bloque le port. Si « Seul l'accès local est autorisé » s'affiche, la case est encore cochée. Le même message s'affiche si vous ouvrez gkill par un tunnel alors que la case est cochée.</p>
 
   <h2>Pages associées</h2>
   <ul>

@@ -538,3 +538,23 @@ func TestPutClientWithinLimit(t *testing.T) {
 	expectTrue(t, !store.PutClientWithinLimit("c4", obj("client_name", "four"), 2), "c4 stored though every client is in use")
 	expectEqual(t, store.Stats().Clients, 2)
 }
+
+// 登録したばかりのクライアントは、トークンをまだ持たなくても追い出さない（利用者が認可画面でログインしている途中）。
+// 猶予を過ぎて使われないままなら、満杯のときに消える。
+func TestPutClientWithinLimit_KeepsClientsRegisteredRecently(t *testing.T) {
+	clock := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
+	previous := timeNow
+	timeNow = func() time.Time { return clock }
+	t.Cleanup(func() { timeNow = previous })
+
+	store := NewOAuthStore("", nil)
+	expectTrue(t, store.PutClientWithinLimit("c1", obj("client_id_issued_at", clock.Unix()), 1), "c1 not stored")
+
+	clock = clock.Add(registerGracePeriod - time.Second)
+	expectTrue(t, !store.PutClientWithinLimit("c2", obj("client_id_issued_at", clock.Unix()), 1), "c2 evicted a client that was just registered")
+
+	clock = clock.Add(2 * time.Second)
+	expectTrue(t, store.PutClientWithinLimit("c3", obj("client_id_issued_at", clock.Unix()), 1), "c3 not stored after the grace period")
+	_, hasC1 := store.GetClient("c1")
+	expectTrue(t, !hasC1, "c1 kept after the grace period")
+}

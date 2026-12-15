@@ -109,9 +109,14 @@ var fetchPageBody = getBody
 // （MCPレビュー）。既定は両方 false = 従来どおり全部取得。
 func (u *URLog) FillURLogFieldSkipping(serverConfig *server_config.ServerConfig, applicationConfig *user_config.ApplicationConfig, skipFetchMetadata bool, skipFetchFavicon bool) error {
 	ctx := context.Background()
+	u.URL = strings.TrimSpace(u.URL)
 	if u.URL == "" {
 		err := fmt.Errorf("url value has not been set")
 		return err
+	}
+	// 保存を断る URL のために外へ取りに行かない。断るのは書き込みの手前（usecase）で、ここはそれより先に走る
+	if !IsAllowedURLogURL(u.URL) {
+		return fmt.Errorf("url scheme is not allowed")
 	}
 
 	// id

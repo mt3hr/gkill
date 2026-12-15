@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
@@ -31,6 +32,7 @@ func urlogURLSchemeError(localeName string, urlog reps.URLog) *message.GkillErro
 func (uc *UsecaseContext) AddURLog(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, urlog reps.URLog, txID *string) ([]*message.GkillError, error) {
 	var gkillErrors []*message.GkillError
 
+	urlog.URL = strings.TrimSpace(urlog.URL)
 	if gkillError := urlogURLSchemeError(localeName, urlog); gkillError != nil {
 		return append(gkillErrors, gkillError), nil
 	}
@@ -130,9 +132,7 @@ func (uc *UsecaseContext) AddURLog(ctx context.Context, repositories *reps.Gkill
 func (uc *UsecaseContext) UpdateURLog(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, urlog reps.URLog, txID *string) ([]*message.GkillError, error) {
 	var gkillErrors []*message.GkillError
 
-	if gkillError := urlogURLSchemeError(localeName, urlog); gkillError != nil {
-		return append(gkillErrors, gkillError), nil
-	}
+	urlog.URL = strings.TrimSpace(urlog.URL)
 
 	existURLog, err := repositories.URLogReps.GetURLog(ctx, urlog.ID, nil)
 	if err != nil {
@@ -153,6 +153,15 @@ func (uc *UsecaseContext) UpdateURLog(ctx context.Context, repositories *reps.Gk
 			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_UPDATE_URLOG_MESSAGE"}),
 		})
 		return gkillErrors, nil
+	}
+
+	// 検査するのは URL を書き換えるときだけ。検査が入る前に保存された javascript: などの記録が残っているので、
+	// 削除や題名だけの編集まで断ると、その記録は消すことも直すこともできなくなる（連鎖削除もここを通る）。
+	// 保存済みの URL は画面がリンクにしないので（urlog-openable-url.ts）、残っていても押しては開けない
+	if urlog.URL != strings.TrimSpace(existURLog.URL) {
+		if gkillError := urlogURLSchemeError(localeName, urlog); gkillError != nil {
+			return append(gkillErrors, gkillError), nil
+		}
 	}
 
 	// 書き込み先 rep が未設定なら nil ポインタ参照で落ちる前に、設定不備として返す（reason: write_rep_missing）。

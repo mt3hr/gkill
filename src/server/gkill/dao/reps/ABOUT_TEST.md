@@ -96,6 +96,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `ur_log_favicon_test.go` | favicon 取得の ur_log 側の配線。取れたバイト列が画像であることを確かめてから保存すること（エラーページを200で返すサイトのHTMLが混入した件の回帰）、復号前の寸法検査、空ホスト名では取得に行かないこと |
 | `ur_log_title_test.go` | ブックマークのタイトル取得（`getTitle`）。`<title>` が空・無いページでは `og:title`、次に `twitter:title` へ退くこと、前後の空白を落とすこと、どれも無ければ空文字（タイトルが空のまま保存されて一覧に URL しか出なかった件の回帰） |
 | `ur_log_fill_skip_test.go` | `FillURLogFieldSkipping` の抑止フラグ。両方 skip なら外向き取得が1回も走らず ID・RelatedTime だけ補完されること、favicon だけ skip してもメタデータ補完は動くこと（引数順の非対称呼び出しで入れ替わりを検出）、互換ラッパ `FillURLogField` は従来どおり両方取得すること |
+| `idf_ffmpeg_input_formats_test.go` | ffmpeg / ffprobe に読ませる形式の制限（`ffmpegInputFormats`）。動画と画像の拡張子ごとに実ファイルを作ってサムネイルが作れること、動画の名前を付けた HLS・DASH・concat の一覧から別のファイルの絵を取り出せないこと、入力のある呼び出しすべてにプロトコルと形式の制限が対で付くこと（ADR-0717。ffmpeg が無い環境では実ファイルの分をスキップ） |
 | `ur_log_url_scheme_test.go` | ブックマークの URL として保存してよいかの判定 `IsAllowedURLogURL`。空・スキーム無し・http / https は通し、`javascript:`（大文字小文字・先頭の空白・途中のタブ・制御文字を含む）・`data:`・`vbscript:`・`file:`・`ftp:` は拒むこと（ADR-0716） |
 | `attached_cached_unwrap_test.go` | 付随データ（タグ・テキスト）のキャッシュrepの `UnWrapTyped` が leaf まで降りること。1段しか剥がさないと集約自身が leaf として返り、`GetRepName()` が実在しない "TagReps" / "TextReps" を返して `get_rep_infos_mcp` の書き込み先案内が実際の書き込み先と食い違う（実利用レビューの回帰） |
 | `sql_column_order_scan_test.go` | ソース走査ガード。`reps/` と `reps/cache/` の SQL を go/ast で畳み、SELECT の射影と `rows.Scan`、INSERT の列と引数（構築関数でプリペアして別の関数で実行する文も欄名で辿る）の順が作成・更新の欄や ID などの位置で食い違えば落とす。照合件数の下限と、入れ替えた合成ソースを見つけることも固定する |

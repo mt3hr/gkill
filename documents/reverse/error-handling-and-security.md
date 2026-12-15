@@ -311,13 +311,16 @@ DBの値がそのままログインに使える状態で、`update_cache` サブ
 
 #### ローカルアクセス制限 (filterLocalOnly)
 
-`ServerConfig.IsLocalOnlyAccess` が有効な場合、以下のIPアドレスのみ許可：
-- `localhost`
-- `127.0.0.1`
-- `[::1]`（IPv6ループバック）
-- `::1`
+`ServerConfig.IsLocalOnlyAccess` が有効な場合、この PC から直接来たリクエストだけを許可する（`isTrustedLocalRequest`）。次の両方を満たすもの：
+- 接続元がループバック（`127.0.0.0/8`・`::1`）
+- 転送ヘッダ（`X-Forwarded-For`・`Forwarded`・`CF-Connecting-IP`・`Via` など。一覧は `gkill_server_api_rate_limit.go` の `forwardingHeaders`）が1つも無い
 
-上記以外からのリクエストには HTTP 403 Forbidden を返す。
+それ以外のリクエストには HTTP 403 Forbidden（`ERR000414`）を返す。同じ PC で動くトンネルやリバースプロキシ越しのアクセスも
+拒むので、画面をトンネル越しに使うときは設定を外す。例外は `POST /api/login` だけで、接続元がループバックなら転送ヘッダが
+あっても通す（HTTP の MCP が OAuth のログインを中継するため。`isRelayedLoginRequest`）。
+
+**見分けられないもの:** 転送ヘッダを付けない TCP のトンネル（`ssh -R` など）は、この PC のプログラムと区別がつかない
+（[ADR-0717](../adr/0717-local-only-rejects-relayed-requests-except-login.md)）。
 
 **既定で有効。** 初回起動で作られるサーバ設定は `IsLocalOnlyAccess = true`、待受アドレスも
 `127.0.0.1:9999`（ループバック限定）で、bind とアプリ層の2枚で閉じている。既定値の正本は
@@ -339,7 +342,7 @@ LAN の他端末から使うのはサーバ設定画面で両方を開く明示�
 | `/api/set_new_password` | 不要（リセットトークンで認可）。IP単位のレート制限あり | ServerConfig依存 |
 | `/api/get_plugin_config_html`, `/api/post_plugin_config` | `session_id` 必須 + **管理者権限（`IsAdmin`）必須**（非管理者は 403。`target_user_id` で対象アカウントを指定可能。ADR-0714） | ServerConfig依存 |
 | その他全エンドポイント | `session_id` 必須（`/api/get_plugin_list` の `target_user_id` 指定時も管理者権限必須） | ServerConfig依存 |
-| `/api/open_directory`, `/api/open_file` | `session_id` 必須。加えてセッションがループバックから発行されたもの（`IsLocalAppUser`）でなければ拒否 | ServerConfig依存 |
+| `/api/open_directory`, `/api/open_file` | `session_id` 必須。加えて、セッションがこの PC から直接のログインで作られ（`IsLocalAppUser`）、そのリクエスト自身もこの PC から直接のとき（`isLocalAppRequest`）でなければ拒否 | ServerConfig依存 |
 
 「ServerConfig依存」は `IsLocalOnlyAccess` が有効なときだけ `filterLocalOnly` が効くという意味で、`wrapNoAuth` / `wrapNoAuthCapped` / `wrapAuth` / `wrapAuthRepos` の全ラッパと `/files/` 等の静的配信が同じ検査を通る（`auth_middleware.go` / `serve.go`）。認証の有無とは独立。
 

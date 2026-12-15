@@ -66,7 +66,7 @@
     </tr>
     <tr>
       <td>Permitir solo acceso local</td>
-      <td>Hace que solo se pueda abrir desde el ordenador donde funciona gkill. Está marcado en la configuración inicial.</td>
+      <td>Hace que solo se pueda abrir desde el ordenador donde funciona gkill. Está marcado en la configuración inicial. Tampoco se puede abrir a través de un túnel que funcione en el mismo ordenador (como Cloudflare Tunnel), así que desmárquelo para usar las pantallas desde fuera.</td>
     </tr>
     <tr>
       <td>Habilitar servicio de notificación</td>
@@ -134,7 +134,7 @@
   <h3>Después de aplicar, la pantalla no se abre</h3>
   <p>Si cambia «Dirección» o «Habilitar TLS», cambia la dirección con la que se abre. Compruebe <code>http://</code> o <code>https://</code> y el número de puerto, y vuelva a abrirlo. Si tampoco se abre desde el ordenador donde funciona gkill, pruebe en ese ordenador <code>http://localhost:9999</code> (<code>https://localhost:9999</code> si activó TLS).</p>
   <h3>No se abre desde otros dispositivos</h3>
-  <p>Compruebe que «Dirección» no se ha quedado en <code>127.0.0.1</code> y que «Permitir solo acceso local» está desmarcado. También puede que el cortafuegos del ordenador bloquee el puerto. Si aparece «Solo se permite el acceso local», la casilla sigue marcada.</p>
+  <p>Compruebe que «Dirección» no se ha quedado en <code>127.0.0.1</code> y que «Permitir solo acceso local» está desmarcado. También puede que el cortafuegos del ordenador bloquee el puerto. Si aparece «Solo se permite el acceso local», la casilla sigue marcada. El mismo mensaje aparece al abrir gkill a través de un túnel con la casilla marcada.</p>
 
   <h2>Páginas relacionadas</h2>
   <ul>

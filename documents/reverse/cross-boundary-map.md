@@ -350,7 +350,7 @@ URI は `skill://<スキル名>/<スキル内のパス>`。digest・size・front
 
 ### 4.4 IDF（ファイル）の3つの渡し方
 
-- **file_path**: gkill が `/api/get_kyous_mcp` の応答に入れるのはローカルからの要求のときだけ（handle_get_kyous_mcp.go の `isLocalRequest`）。
+- **file_path**: gkill が `/api/get_kyous_mcp` の応答に入れるのはローカルからの要求のときだけ（handle_get_kyous_mcp.go の `isTrustedLocalRequest`）。
   MCP は HTTP のクライアントへ返す前に消す（payload.go の `StripFilePaths`）。
 - **file_url**: HTTP で `include_file_urls` を付けたときだけ、file_link_store.go の `MintLink` が期限付きトークンの URL を作る。開くと §4.3 の `/files/` を通る。
 - **base64**: `gkill_get_idf_file` が gkill の `/files/` から取って埋め込む（上限は `GKILL_MCP_MAX_FILE_BYTES`）。

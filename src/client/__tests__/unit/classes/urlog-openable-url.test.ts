@@ -6,9 +6,12 @@ import { openable_urlog_url } from '@/classes/urlog-openable-url'
 describe('openable_urlog_url', () => {
     it.each([
         ['https://example.com/page', 'https://example.com/page'],
-        ['http://example.com', 'http://example.com'],
-        ['HTTPS://EXAMPLE.COM/', 'HTTPS://EXAMPLE.COM/'],
-        ['  https://example.com  ', 'https://example.com'],
+        ['http://example.com', 'http://example.com/'],
+        ['HTTPS://EXAMPLE.COM/', 'https://example.com/'],
+        ['  https://example.com  ', 'https://example.com/'],
+        ['https://example.com\n.test/', 'https://example.com.test/'],
+        ['https://ｅｘａｍｐｌｅ.com/', 'https://example.com/'],
+        ['https://example.com\\@example.org/', 'https://example.com/@example.org/'],
     ])('http / https の絶対 URL はリンクにする: %s', (url, want) => {
         expect(openable_urlog_url(url)).toBe(want)
     })

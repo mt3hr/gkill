@@ -7,7 +7,8 @@
 // gkill の中の相対パスになってしまうので、これもリンクにしない（文字としては出す）。
 
 /**
- * URLog の URL がリンクにしてよい http / https の絶対 URL なら、前後の空白を除いたものを返す。そうでなければ null。
+ * URLog の URL がリンクにしてよい http / https の絶対 URL なら、ブラウザが実際に開く形で返す。そうでなければ null。
+ * 保存された文字列のままだと、途中の改行・タブや別の文字体系のホスト名が、見た目と違う先として開かれうる
  */
 export function openable_urlog_url(url: string | null | undefined): string | null {
     if (!url) return null
@@ -22,5 +23,5 @@ export function openable_urlog_url(url: string | null | undefined): string | nul
     // URL のコンストラクタはスキームの中のタブ・改行を取り除いて読む（ブラウザの href と同じ）。
     // 取り除く前の文字列が http(s):// で始まっていなければ、見た目と開く先が食い違うので開かない
     if (!/^https?:\/\//i.test(trimmed)) return null
-    return trimmed
+    return parsed.href
 }

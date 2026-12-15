@@ -302,9 +302,23 @@ func (s *OAuthStore) PutClient(clientID string, metadata *jsonobj.Object) {
 // 上限に達したら、生きているトークンを1つも持たない古いクライアントから消して空ける（ADR-0716）
 const MaxOAuthClients = 500
 
+// registerGracePeriod は、登録したばかりのクライアントを追い出さない時間。
+// 登録してから利用者がログインし終わるまではトークンが1つも無いので、生きているトークンの有無だけで選ぶと、
+// 認可の途中のクライアントが「使われていない」と見なされて消える。認可画面でログインするのに足りる長さにする
+const registerGracePeriod = 10 * time.Minute
+
+// isRecentlyRegistered はクライアントが registerGracePeriod の間に登録されたか。
+func isRecentlyRegistered(metadata *jsonobj.Object) bool {
+	if metadata == nil {
+		return false
+	}
+	issuedAt, ok := metadata.Float("client_id_issued_at")
+	return ok && timeNow().Sub(time.Unix(int64(issuedAt), 0)) < registerGracePeriod
+}
+
 // PutClientWithinLimit は PutClient と同じだが、クライアントの数を max に収める。
 // 満杯なら、登録の古い順に、生きているアクセストークン・リフレッシュトークン・認可コードを1つも持たない
-// クライアントを消してから入れる。消せるものが無ければ入れずに false を返す（いま使われている接続を外さない）。
+// クライアントを消してから入れる。登録したばかりのもの（registerGracePeriod）は消さない。消せるものが無ければ入れずに false を返す（いま使われている接続を外さない）。
 func (s *OAuthStore) PutClientWithinLimit(clientID string, metadata *jsonobj.Object, max int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -328,7 +342,8 @@ func (s *OAuthStore) PutClientWithinLimit(clientID string, metadata *jsonobj.Obj
 			if s.clients.Len() < max {
 				break
 			}
-			if !inUse[existingID] {
+			existing, _ := s.clients.Object(existingID)
+			if !inUse[existingID] && !isRecentlyRegistered(existing) {
 				s.clients.Delete(existingID)
 			}
 		}

@@ -42,6 +42,25 @@ func overrideFaviconFetchFunc(t *testing.T, impl func(hostname string) ([]byte, 
 	t.Cleanup(func() { fetchFaviconBytes = orig })
 }
 
+// 保存を断る URL（javascript: など）のときは、抑止を頼まれていなくても外へ取りに行かない。
+// ハンドラは保存の可否を決める usecase より前にここを呼ぶので、ここで止めないと、断る要求のたびに通信が出る。
+func TestURLogFillSkipping_DoesNotFetchForDisallowedURL(t *testing.T) {
+	overridePageBodyFetch(t, func(targeturl string, _ time.Duration, _ string, _ bool, _ string) ([]byte, error) {
+		t.Errorf("保存を断る URL なのにページ本文の取得が飛んだ: url=%q", targeturl)
+		return nil, fmt.Errorf("unexpected page body request")
+	})
+	overrideFaviconFetchFunc(t, func(hostname string) ([]byte, error) {
+		t.Errorf("保存を断る URL なのに favicon の取得が飛んだ: hostname=%q", hostname)
+		return nil, fmt.Errorf("unexpected favicon request")
+	})
+	for _, url := range []string{"javascript:alert(1)", "ftp://example.com/file", "javascript://example.com/%0aalert(1)", "file://example.com/a"} {
+		urlog := &URLog{URL: url}
+		if err := urlog.FillURLogField(fillSkipTestServerConfig(), nil); err == nil {
+			t.Errorf("%q: エラーにならない", url)
+		}
+	}
+}
+
 // 両方 skip なら外向き取得は1回も走らず、ID と RelatedTime だけが補完される。
 func TestURLogFillSkipping_SkipsAllOutboundFetches(t *testing.T) {
 	overridePageBodyFetch(t, func(targeturl string, _ time.Duration, _ string, _ bool, _ string) ([]byte, error) {

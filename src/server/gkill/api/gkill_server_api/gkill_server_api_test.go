@@ -1692,6 +1692,71 @@ func TestHandleRegisterGkillNotification_EndpointRulesAndLimit(t *testing.T) {
 	}
 }
 
+// Web Push の送り先の登録が同時に来ても、同じ送り先は1行・異なる送り先は上限までに収まる。
+// 公開鍵を作り直す前の行は送信に使われないので、上限に数えない。
+func TestHandleRegisterGkillNotification_ConcurrentAndOldKeys(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+	targetDAO := gkillAPI.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO
+	subscription := func(endpoint string) string {
+		return `{"endpoint":"` + endpoint + `","keys":{"p256dh":"x","auth":"y"}}`
+	}
+	for i := range gkill_notification.MaxTargetsPerUser {
+		if _, err := targetDAO.AddGkillNotificationTarget(context.Background(), &gkill_notification.GkillNotificateTarget{
+			ID: GenerateNewID(), UserID: "admin", PublicKey: "old-public-key",
+			Subscription: gkill_notification.JSONString(subscription(fmt.Sprintf("https://push.example.com/old/%d", i))),
+		}); err != nil {
+			t.Fatalf("AddGkillNotificationTarget failed: %v", err)
+		}
+	}
+
+	registerAll := func(endpoints []string) {
+		wg := sync.WaitGroup{}
+		for _, endpoint := range endpoints {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				body, _ := json.Marshal(&req_res.RegisterGkillNotificationRequest{
+					SessionID: sessionID, LocaleName: "en", PublicKey: "test-public-key",
+					Subscription: share_kyou_info.JSONString(subscription(endpoint)),
+				})
+				resp, err := http.Post(tsURL+"/api/register_gkill_notification", "application/json", bytes.NewReader(body))
+				if err != nil {
+					t.Errorf("POST failed: %v", err)
+					return
+				}
+				_ = resp.Body.Close()
+			}()
+		}
+		wg.Wait()
+	}
+	countCurrent := func() int {
+		targets, err := targetDAO.GetGkillNotificationTargets(context.Background(), "admin", "test-public-key")
+		if err != nil {
+			t.Fatalf("GetGkillNotificationTargets failed: %v", err)
+		}
+		return len(targets)
+	}
+
+	same := []string{}
+	for range 10 {
+		same = append(same, "https://push.example.com/same")
+	}
+	registerAll(same)
+	if n := countCurrent(); n != 1 {
+		t.Fatalf("同じ送り先を同時に登録して %d 行になった, want 1", n)
+	}
+	different := []string{}
+	for i := range gkill_notification.MaxTargetsPerUser + 5 {
+		different = append(different, fmt.Sprintf("https://push.example.com/%d", i))
+	}
+	registerAll(different)
+	if n := countCurrent(); n != gkill_notification.MaxTargetsPerUser {
+		t.Fatalf("同時の登録で %d 行になった, want %d", n, gkill_notification.MaxTargetsPerUser)
+	}
+}
+
 // javascript: などの URL のブックマークは、追加も更新も入力エラーで止まり、保存されない（ADR-0716）。
 // 画面はこの URL をリンクにして開くので、通すと押した利用者のセッションでスクリプトが動く。
 func TestHandleAddURLog_RejectsNonHTTPScheme(t *testing.T) {
@@ -1761,6 +1826,111 @@ func TestHandleAddURLog_RejectsNonHTTPScheme(t *testing.T) {
 		t.Fatalf("decode update urlog response: %v", err)
 	}
 	expectSchemeError(t, updated.Errors)
+}
+
+// 検査が入る前に保存された javascript: の記録は、題名の編集・削除・連鎖削除ができる（ADR-0717）。
+// URL を変えない更新まで断ると、その記録は消すことも直すこともできないまま残る。
+// 別の許されない URL へ書き換える更新は、今までどおり断る。
+func TestHandleUpdateURLog_AllowsEditingLegacyNonHTTPRecord(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+	device, err := gkillAPI.GetDevice()
+	if err != nil {
+		t.Fatalf("GetDevice failed: %v", err)
+	}
+	repositories, err := gkillAPI.GkillDAOManager.GetRepositories("admin", device)
+	if err != nil {
+		t.Fatalf("GetRepositories failed: %v", err)
+	}
+
+	base := time.Now().Truncate(time.Second).Add(-time.Hour)
+	addLegacy := func(t *testing.T) reps.URLog {
+		t.Helper()
+		// 今の API では入らない形なので、書き込み先へ直接入れる
+		legacy := reps.URLog{
+			ID: GenerateNewID(), URL: "javascript:alert(1)", Title: "TitleA", RelatedTime: base, DataType: "urlog",
+			CreateTime: base, CreateApp: "test", CreateUser: "admin", UpdateTime: base, UpdateApp: "test", UpdateUser: "admin",
+		}
+		if err := repositories.WriteURLogRep.AddURLogInfo(context.Background(), legacy); err != nil {
+			t.Fatalf("AddURLogInfo failed: %v", err)
+		}
+		if err := repositories.WriteThroughURLogCache(context.Background(), legacy); err != nil {
+			t.Fatalf("WriteThroughURLogCache failed: %v", err)
+		}
+		return legacy
+	}
+	update := func(t *testing.T, urlog reps.URLog) []*message.GkillError {
+		t.Helper()
+		resp := postJSON(t, tsURL+"/api/update_urlog", &req_res.UpdateURLogRequest{SessionID: sessionID, LocaleName: "en", URLog: urlog})
+		defer resp.Body.Close()
+		var updated req_res.UpdateURLogResponse
+		if err := json.NewDecoder(resp.Body).Decode(&updated); err != nil {
+			t.Fatalf("decode update urlog response: %v", err)
+		}
+		return updated.Errors
+	}
+	latest := func(t *testing.T, id string) *reps.URLog {
+		t.Helper()
+		got, err := repositories.URLogReps.GetURLog(context.Background(), id, nil)
+		if err != nil || got == nil {
+			t.Fatalf("GetURLog failed: %v", err)
+		}
+		return got
+	}
+
+	edited := addLegacy(t)
+	edited.Title, edited.UpdateTime = "TitleB", base.Add(time.Minute)
+	if errs := update(t, edited); len(errs) != 0 {
+		t.Fatalf("題名の編集が断られる: %+v", errs)
+	}
+	if got := latest(t, edited.ID); got.Title != "TitleB" {
+		t.Errorf("題名が変わっていない: %q", got.Title)
+	}
+
+	rewritten := edited
+	rewritten.URL, rewritten.UpdateTime = "javascript:alert(2)", base.Add(2*time.Minute)
+	if errs := update(t, rewritten); len(errs) != 1 || errs[0].ErrorCode != message.URLogURLSchemeNotAllowedError {
+		t.Fatalf("別の javascript: への書き換えが通った、または想定外のエラー: %+v", errs)
+	}
+
+	deleted := edited
+	deleted.IsDeleted, deleted.UpdateTime = true, base.Add(3*time.Minute)
+	if errs := update(t, deleted); len(errs) != 0 {
+		t.Fatalf("削除が断られる: %+v", errs)
+	}
+	if got := latest(t, deleted.ID); !got.IsDeleted {
+		t.Error("削除されていない")
+	}
+
+	cascaded := addLegacy(t)
+	result := postDeleteKyouCascade(t, tsURL, sessionID, cascaded.ID, "urlog", "test")
+	if len(result.Errors) != 0 {
+		t.Fatalf("連鎖削除が断られる: %+v", result.Errors)
+	}
+	if got := latest(t, cascaded.ID); !got.IsDeleted {
+		t.Error("連鎖削除で削除されていない")
+	}
+}
+
+// 前後の空白は保存の前に落とす。残すと、見た目が同じ URL が別の URL として残る。
+func TestHandleAddURLog_TrimsURL(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+	now := time.Now().Truncate(time.Second)
+	resp := postJSON(t, tsURL+"/api/add_urlog", &req_res.AddURLogRequest{
+		SessionID: sessionID, LocaleName: "en", SkipFetchMetadata: true, SkipFetchFavicon: true, WantResponseKyou: true,
+		URLog: reps.URLog{ID: GenerateNewID(), URL: " https://example.com/a \n", Title: "TitleA", RelatedTime: now, CreateTime: now, UpdateTime: now},
+	})
+	defer resp.Body.Close()
+	var added req_res.AddURLogResponse
+	if err := json.NewDecoder(resp.Body).Decode(&added); err != nil || len(added.Errors) != 0 || added.AddedURLog == nil {
+		t.Fatalf("追加できない: %v %+v", err, added)
+	}
+	if added.AddedURLog.URL != "https://example.com/a" {
+		t.Errorf("URL = %q", added.AddedURLog.URL)
+	}
 }
 
 func TestHandleAddURLog_AndGetURLog(t *testing.T) {

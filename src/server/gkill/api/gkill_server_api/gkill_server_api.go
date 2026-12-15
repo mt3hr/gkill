@@ -171,6 +171,10 @@ type GkillServerAPI struct {
 	// localAutoLoginRateLimiter は自動ログインの問い合わせ（/api/local_auto_login）の枠。ログインとは別にする
 	localAutoLoginRateLimiter *loginRateLimiter
 
+	// notificationTargetMutex は Web Push の送り先の登録（数える → 足す → 古い行を消す）を直列にする。
+	// 並ぶと、どちらも「まだ上限に達していない」「同じ送り先はまだ無い」と読んで、上限を超えたり重複したりする
+	notificationTargetMutex sync.Mutex
+
 	// pluginContentHTMLCacheOnce はプラグイン本文HTMLキャッシュの遅延初期化用。
 	// GkillServerAPI はリテラルからも組み立てられるのでコンストラクタに頼らない。
 	pluginContentHTMLCacheOnce sync.Once

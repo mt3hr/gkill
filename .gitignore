@@ -93,6 +93,10 @@ user_config_test.db
 # 作業ツリーに置いたまま git add しても入らないようにする。テストに要る鍵や証明書は実行時に作り、追跡しない
 .env
 .env.*
+# 値の入っていない見本は追跡してよい
+!.env.example
+.envrc
+.npmrc
 *.key
 *.pem
 *.crt
@@ -100,3 +104,9 @@ user_config_test.db
 *.pfx
 *.jks
 *.keystore
+*.p8
+*.ppk
+*.kdbx
+id_rsa*
+id_ed25519*
+id_ecdsa*

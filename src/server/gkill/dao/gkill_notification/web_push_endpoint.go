@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/safefetch"
 )
@@ -25,6 +28,43 @@ func EndpointOf(subscriptionJSON string) (string, error) {
 		return "", fmt.Errorf("error at parse web push subscription: %w", err)
 	}
 	return subscription.Endpoint, nil
+}
+
+// TargetsToSend は、読み出した宛先のうち実際に送るものを返す。送信の経路は必ずこれを通す。
+//
+// 同じ送り先は1つにまとめ、数は MaxTargetsPerUser までにする。どちらも登録のときに守っているが、
+// 守り始める前に入った行が残っているので、送る側でも同じ規則を掛ける（しないと、同じブラウザへ
+// 同じ通知が何度も届き続ける）。あとから登録された行のほうが購読の鍵が新しいので、後ろの行を残す。
+func TargetsToSend(targets []*GkillNotificateTarget) []*GkillNotificateTarget {
+	seenEndpoints := map[string]struct{}{}
+	targetsToSend := []*GkillNotificateTarget{}
+	for _, target := range slices.Backward(targets) {
+		if len(targetsToSend) >= MaxTargetsPerUser {
+			break
+		}
+		endpoint, err := EndpointOf(string(target.Subscription))
+		if err != nil {
+			continue
+		}
+		if _, isSeen := seenEndpoints[endpoint]; isSeen {
+			continue
+		}
+		seenEndpoints[endpoint] = struct{}{}
+		targetsToSend = append(targetsToSend, target)
+	}
+	slices.Reverse(targetsToSend)
+	return targetsToSend
+}
+
+// NewPushClient は Web Push を送る HTTP クライアントを返す。
+//
+// 接続先の IP は safefetch が接続の直前に見る。リダイレクトには従わない —— 送り先は ValidateEndpoint で
+// 確かめたものだけで、応答の指す先は確かめていない（http:// へも移れてしまう）。
+// プッシュサービスは送信の要求をリダイレクトしない。
+func NewPushClient() *http.Client {
+	client := safefetch.NewClient(30*time.Second, false)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return client
 }
 
 // ValidateEndpoint は Web Push の送り先として使ってよい URL かを確かめる。

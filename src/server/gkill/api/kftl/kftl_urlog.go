@@ -3,6 +3,7 @@ package kftl
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
@@ -58,7 +59,7 @@ func (r *kftlURLogRequest) DoRequest(ctx context.Context) error {
 	now := r.CreateTime
 	urlog := reps.URLog{
 		ID:           r.RequestID,
-		URL:          r.url,
+		URL:          strings.TrimSpace(r.url),
 		Title:        r.title,
 		RelatedTime:  relatedTime,
 		CreateTime:   now,

@@ -48,6 +48,49 @@ func TestIsDisallowedFetchIP(t *testing.T) {
 	}
 }
 
+// 特殊な用途の帯と、IPv6 の中に IPv4 を埋め込んだアドレスの判定。
+func TestIsDisallowedFetchIP_SpecialRanges(t *testing.T) {
+	cases := []struct {
+		ip                  string
+		disallowed          bool // allowPrivate=false
+		disallowedIfPrivate bool // allowPrivate=true
+	}{
+		{"0.1.2.3", true, true},
+		{"192.0.0.8", true, true},
+		{"192.0.1.1", false, false},
+		{"240.0.0.1", true, true},
+		{"255.255.255.255", true, true},
+		{"fec0::1", true, true},
+		{"100.64.0.1", true, false},
+		{"100.127.255.255", true, false},
+		{"100.128.0.1", false, false},
+		{"::ffff:127.0.0.1", true, false},
+		{"::ffff:8.8.8.8", false, false},
+		{"64:ff9b::7f00:1", true, false},    // NAT64 の 127.0.0.1
+		{"64:ff9b::a9fe:a9fe", true, true},  // NAT64 の 169.254.169.254
+		{"64:ff9b::808:808", false, false},  // NAT64 の 8.8.8.8。拒むと IPv6 だけの回線で何も取れない
+		{"64:ff9b:1::808:808", true, false}, // 組織の中だけの NAT64
+		{"2002:c0a8:101::1", true, false},   // 6to4 の 192.168.1.1
+		{"2002:808:808::1", false, false},   // 6to4 の 8.8.8.8
+		{"::127.0.0.1", true, false},        // IPv4 互換
+		{"::0.0.0.2", true, true},
+		{"::1", true, false},
+		{"198.18.0.1", false, false}, // 一部の VPN・プロキシが全部の通信に使うので拒まない
+	}
+	for _, c := range cases {
+		ip := net.ParseIP(c.ip)
+		if ip == nil {
+			t.Fatalf("%s を読めない", c.ip)
+		}
+		if got := IsDisallowedFetchIP(ip, false); got != c.disallowed {
+			t.Errorf("IsDisallowedFetchIP(%s, false) = %v, want %v", c.ip, got, c.disallowed)
+		}
+		if got := IsDisallowedFetchIP(ip, true); got != c.disallowedIfPrivate {
+			t.Errorf("IsDisallowedFetchIP(%s, true) = %v, want %v", c.ip, got, c.disallowedIfPrivate)
+		}
+	}
+}
+
 func TestGetCapped_BlocksLoopbackByDefault(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("request to loopback server should have been blocked")

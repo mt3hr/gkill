@@ -48,7 +48,7 @@ package `mcp`（`src/server/gkill/mcp/`）は旧実装の `lib/*.mjs` と 1:1 �
 | `gps_cursor.go` | read / readwrite | `gkill_get_gps_log` のカーソル（base64url の JSON）。発行側と受理側の両方がここを使う |
 | `find_query_schema.go` | read / readwrite | `gkill_get_kyous` の検索条件スキーマ |
 | `normalization.go` / `write_normalization.go` / `validation.go` | — | 入力の正規化と検証 |
-| `oauth_server.go` / `oauth_store.go` / `oauth_html.go` / `pkce.go` | HTTPモード | OAuth 2.1 |
+| `oauth_server.go` / `oauth_store.go` / `oauth_html.go` / `oauth_register_limit.go` / `pkce.go` | HTTPモード | OAuth 2.1（動的クライアント登録の回数制限を含む） |
 | `file_link_store.go` | HTTPモード | 期限付きファイルリンク（`GET /files/{token}`） |
 | `html_text.go` | 3サーバ | プラグインのコンテンツHTML → プレーンテキスト |
 | `access_log.go` / `errors.go` / `constants.go` | 3サーバ | gkill_log 上のロガー・エラー型・定数 |
