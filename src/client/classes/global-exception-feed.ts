@@ -16,7 +16,18 @@
 // 中断は「利用者が画面を離れた・後発に差し替えられた」の正常な流れなので、どの入口から来ても出さない。
 
 import { is_abort_error } from '@/classes/abort-error'
+import { is_google_map_load_error, mark_google_map_load_failed } from '@/classes/google-map-load-failure'
 import { push_client_exception } from '@/classes/use-gkill-message-feed'
+
+// 地図の読み込みの失敗は、帯ではなく地図の場所に案内を出す（google-map-load-failure.ts）。
+// ブラウザのコンソールには既定どおり残す
+function take_google_map_load_error(reason: unknown): boolean {
+    if (!is_google_map_load_error(reason)) {
+        return false
+    }
+    mark_google_map_load_failed()
+    return true
+}
 
 // ResizeObserver の「loop completed with undelivered notifications」はブラウザが出す無害な通知
 export function is_resize_observer_loop_notice(message: unknown): boolean {
@@ -28,6 +39,9 @@ export function is_resize_observer_loop_notice(message: unknown): boolean {
 export function onUnhandledRejection(event: { reason: unknown, preventDefault: () => void }): void {
     if (is_abort_error(event.reason)) {
         event.preventDefault()
+        return
+    }
+    if (take_google_map_load_error(event.reason)) {
         return
     }
     push_client_exception(event.reason)
@@ -48,5 +62,8 @@ export function onVueError(err: unknown, info: string): void {
         return
     }
     console.error(err, info)
+    if (take_google_map_load_error(err)) {
+        return
+    }
     push_client_exception(err)
 }

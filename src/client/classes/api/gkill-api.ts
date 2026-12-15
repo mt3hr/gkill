@@ -1940,7 +1940,9 @@ export class GkillAPI {
                         if (!root_struct.key) root_struct.key = FOLDABLE_STRUCT_ROOT_KEY
                 }
                 if (!application_config.dnote_json_data) {
-                        application_config.dnote_json_data = [[], []]
+                        // 「定義の配列」の空。以前は定義が1つだった頃の形（項目の配列・リストの配列）を入れていて、
+                        // 空の定義が2つと読まれ、集計ビューに「デフォルト」のタブが2つ並んでいた
+                        application_config.dnote_json_data = []
                 }
 
                 response.application_config = application_config

@@ -1117,5 +1117,11 @@
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ konnte nicht geändert werden",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ konnte nicht geändert werden. Keine Berechtigung.",
     "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Die Einstellung „Kein Passwort auf diesem PC“ wurde geändert",
-    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "Wenn aktiviert, können Sie sich in einem Browser auf diesem PC ohne Passwort anmelden. Passwort und Administratorpasswort dürfen leer bleiben (dann wird ein nicht zu erratendes Passwort gesetzt)."
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "Wenn aktiviert, können Sie sich in einem Browser auf diesem PC ohne Passwort anmelden. Passwort und Administratorpasswort dürfen leer bleiben (dann wird ein nicht zu erratendes Passwort gesetzt).",
+    "UNSAVED_APPLICATION_CONFIG_MESSAGE": "Die Änderungen sind noch nicht gespeichert. Drücken Sie in diesem Fenster auf „Anwenden“, um sie zu speichern.",
+    "DNOTE_EMPTY_MESSAGE": "Noch keine Aggregationselemente. Sie können sie in den Einstellungen unter „Aggregationsansicht“ hinzufügen.",
+    "DNOTE_EMPTY_EDIT_MESSAGE": "Noch nichts vorhanden. Über die +-Schaltfläche unten rechts können Sie Elemente, Listen und Diagramme hinzufügen.",
+    "DNOTE_ADD_MENU_TITLE": "Elemente, Listen und Diagramme hinzufügen",
+    "SKILL_MANIFEST_FORMAT_MESSAGE": "Beginnen Sie SKILL.md mit Name und Beschreibung in dieser Form (Name: Kleinbuchstaben, Ziffern und Bindestriche, höchstens 64 Zeichen).",
+    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "Die Karte konnte nicht geladen werden. Prüfen Sie die Internetverbindung und laden Sie die Seite neu. Hilft das nicht, prüfen Sie in den Einstellungen den „Google Map API-Schlüssel“."
 }

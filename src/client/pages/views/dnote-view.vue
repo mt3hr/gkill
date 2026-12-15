@@ -29,12 +29,9 @@
             <v-tab v-for="(def, i) in dnote_definitions" :key="i" :value="i">
                 {{ def.name }}
             </v-tab>
-            <v-tooltip :text="i18n.global.t('ADD_DNOTE_DEFINITION_TITLE')">
-                <template v-slot:activator="{ props }">
-                    <v-btn v-if="editable" v-bind="props" icon="mdi-plus" size="small" variant="text"
-                        class="align-self-center ml-1" @click="add_definition" />
-                </template>
-            </v-tooltip>
+            <v-btn v-if="editable" prepend-icon="mdi-plus" size="small" variant="text"
+                class="align-self-center ml-1" @click="add_definition">{{
+                    i18n.global.t('ADD_DNOTE_DEFINITION_TITLE') }}</v-btn>
         </v-tabs>
         <v-row v-if="editable && dnote_definitions.length > 0" class="pa-2 ma-0" align="center"
             style="max-height: fit-content">
@@ -43,12 +40,9 @@
                     :label="i18n.global.t('DNOTE_DEFINITION_NAME_LABEL')" density="compact" hide-details />
             </v-col>
             <v-col cols="auto" class="pa-0 ma-0">
-                <v-tooltip :text="i18n.global.t('DELETE_DNOTE_DEFINITION_TITLE')">
-                    <template v-slot:activator="{ props }">
-                        <v-btn v-if="dnote_definitions.length > 1" v-bind="props" icon="mdi-delete" size="small"
-                            variant="text" @click="delete_current_definition" />
-                    </template>
-                </v-tooltip>
+                <v-btn v-if="dnote_definitions.length > 1" prepend-icon="mdi-delete" size="small"
+                    variant="text" @click="delete_current_definition">{{
+                        i18n.global.t('DELETE_DNOTE_DEFINITION_TITLE') }}</v-btn>
             </v-col>
         </v-row>
         <h1>
@@ -73,6 +67,11 @@
         </h1>
         <v-window v-model="current_definition_index" :touch="false">
             <v-window-item v-for="(def, i) in dnote_definitions" :key="i" :value="i" :eager="true">
+                <!-- 共有ページと出力 HTML には設定の画面が無いので案内しない -->
+                <div v-if="is_empty_definition(def) && !application_config.for_share_kyou && !application_config.for_export_kyou"
+                    class="dnote_empty_message pa-3">
+                    {{ i18n.global.t(editable ? 'DNOTE_EMPTY_EDIT_MESSAGE' : 'DNOTE_EMPTY_MESSAGE') }}
+                </div>
                 <div class="dnote-scroll-wrap">
                     <DnoteItemTableView :application_config="application_config" :gkill_api="gkill_api"
                         :editable="editable" v-model="dnote_definitions[i].items"
@@ -100,7 +99,8 @@
         <v-avatar v-if="editable" :style="floating_action_button_style()" color="primary" class="position-fixed-dnote">
             <v-menu transition="slide-x-transition">
                 <template v-slot:activator="{ props }">
-                    <v-btn color="white" icon="mdi-plus" variant="text" v-bind="props" />
+                    <v-btn color="white" icon="mdi-plus" variant="text" v-bind="props"
+                        :title="i18n.global.t('DNOTE_ADD_MENU_TITLE')" :aria-label="i18n.global.t('DNOTE_ADD_MENU_TITLE')" />
                 </template>
                 <v-list>
                     <v-list-item @click="add_dnote_item_dialog?.show()">
@@ -205,6 +205,7 @@ const {
     set_loading,
 
     // Template event handlers
+    is_empty_definition,
     add_definition,
     delete_current_definition,
     floating_action_button_style,

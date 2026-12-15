@@ -325,6 +325,9 @@ export function useDnoteView(options: {
         } else {
             definitions_json = []
         }
+        // 定義は必ずオブジェクト。以前の既定値 [[], []] が保存されていることがあり、
+        // そのまま読むと空の定義が2つになるので、オブジェクトでないものは捨てる
+        definitions_json = definitions_json.filter(def_json => def_json !== null && typeof def_json === 'object' && !Array.isArray(def_json))
         if (definitions_json.length === 0) {
             definitions_json = [{ name: i18n.global.t('DNOTE_DEFINITION_DEFAULT_NAME'), dnote_item_table_view_data: [[]], dnote_list_item_table_view_data: [] }]
         }
@@ -436,9 +439,22 @@ export function useDnoteView(options: {
         }
     }
 
+    // 定義に項目が1つも無いか。真っ白な画面の代わりに、どこで足すかの案内を出す
+    function is_empty_definition(def: DnoteDefinition): boolean {
+        return def.items.every(column => column.length === 0)
+            && def.lists.length === 0 && def.trends.length === 0 && def.correlations.length === 0
+    }
+
     function add_definition(): void {
+        // 途中の定義を消したあとは「数 + 1」の名前が既に使われていることがあるので、空いている番号まで進める
+        const used_names = new Set(dnote_definitions.value.map(def => def.name))
+        const default_name = i18n.global.t('DNOTE_DEFINITION_DEFAULT_NAME')
+        let number = dnote_definitions.value.length + 1
+        while (used_names.has(default_name + " " + number)) {
+            number++
+        }
         const new_def: DnoteDefinition = {
-            name: i18n.global.t('DNOTE_DEFINITION_DEFAULT_NAME') + " " + (dnote_definitions.value.length + 1),
+            name: default_name + " " + number,
             items: [new Array<DnoteItem>()],
             lists: new Array<DnoteListQuery>(),
             trends: new Array<DnoteTrendGraphQuery>(),
@@ -653,6 +669,7 @@ export function useDnoteView(options: {
         set_loading,
 
         // Template event handlers
+        is_empty_definition,
         add_definition,
         delete_current_definition,
         floating_action_button_style,

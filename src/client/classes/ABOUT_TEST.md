@@ -60,7 +60,7 @@ Vitest
 | `src/client/__tests__/unit/classes/use-device-kind.test.ts` | 端末種別の判定（PC / タブレット / スマートフォン）とシングルトン性・リアクティブ性 |
 | `src/client/__tests__/unit/classes/kyou-reload.test.ts` | Kyou の引き直し手順（キャッシュ削除→reload→型付きデータ再取得の順、添付タグの強制再取得、同一更新由来の合流、失敗時のリトライ、引き直し中フラグ） |
 | `src/client/__tests__/unit/classes/saved-column-tag-reconcile.test.ts` | 保存済みの列の条件へ、保存した後に増えたタグ（初期チェックあり）だけを足すこと。保存時の一覧にあったタグ・初期チェックの無いタグ・`tags=null`・AND の列・焼き込んだ列（frozen）は触らないこと、一覧の無い旧データは `["no tags"]` だけの列しか補わないこと |
-| `src/client/__tests__/unit/classes/urlog-openable-url.test.ts` | ブックマークの URL を画面でリンクにしてよいか（`openable_urlog_url`）。http / https の絶対 URL だけを前後の空白を除いて返し、`javascript:`・`data:`・スキーム無し・スキームの中のタブなどは null になること（ADR-0716） |
+| `src/client/__tests__/unit/classes/urlog-openable-url.test.ts` | ブックマークの URL を画面でリンクにしてよいか（`openable_urlog_url`）。http / https の絶対 URL だけを前後の空白を除いて返し、`javascript:`・`data:`・スキーム無し・スキームの中のタブなどは null になること（ADR-0716）。ブラウザが開く形に直した URL を返すこと |
 | `src/client/__tests__/unit/classes/timeis-row-edge-label.test.ts` | 終了した打刻の行に「開始」「終了」の印を出す判定（実行中の打刻と、端を選ばずに開いた打刻には出さない）。完了したタスクの打ち消し線（Mi と MiReKyou）、テンプレートが未登録のときの案内のソース走査 |
 | `src/client/__tests__/unit/classes/kyou-local-insert.test.ts` | 追加した記録を再検索せず列へ差し込む判定と整列（判定できる/できないフィルタの切り分け、打刻が開始の1行で済むときだけ判定できること、射影を判定できなくても rep・タグで外れる記録は対象外にすること、タグ・rep・カレンダー・時間帯・mi の一致判定、並び順、冪等な差し込み） |
 | `src/client/__tests__/unit/classes/reload-needed-notice.test.ts` | 追加した記録を差し込めなかったときの再読込を促す知らせ（ADR-0424）。info の知らせを1件作ること、表示中（2.5 秒）は同じ知らせを積まないこと |
@@ -79,7 +79,7 @@ Vitest
 | `src/client/__tests__/unit/classes/use-gkill-message-feed.test.ts` | 画面右上のエラー / メッセージのフィード。エラーと warning は閉じるまで残り info だけ自動で消えること、同じエラーの連打が ×N にまとまること、reason / kind からヒントが付くこと、null と中断は出さないこと、握られなかった例外がコード付きで出ること、コピー用テキスト |
 | `src/client/__tests__/unit/classes/use-gkill-message-feed-view.test.ts` | フィード表示（`gkill-message-feed-view.vue`）のロジック。`role="alert"` はエラーだけ（warning / info に付けると「検索完了」のたびに読み上げが割り込む）、閉じると `has_items` が追随すること、「詳細をコピー」がクリップボード不可の環境（http の LAN アクセス等）で `prompt` へ落ち「コピーしました」を出さないこと |
 | `src/client/__tests__/unit/classes/error-hints.test.ts` | `error_kind` / `reason` → ヒントの i18n キー。語彙が Go 側の `error_kind.go` / `error_reason.go` と一致し、全キーが ja / en に実在すること |
-| `src/client/__tests__/unit/classes/global-exception-feed.test.ts` | `main.ts` が window / Vue に登録する例外の配線（`global-exception-feed.ts`）。中断（`classes/abort-error.ts` の1実装で判定）は既定の出力ごと握りつぶし、リソース読込失敗と ResizeObserver の通知は出さず、それ以外はフィードへ流すこと。Vue の errorHandler は console に出し直してからフィードへ |
+| `src/client/__tests__/unit/classes/global-exception-feed.test.ts` | `main.ts` が window / Vue に登録する例外の配線（`global-exception-feed.ts`）。中断（`classes/abort-error.ts` の1実装で判定）は既定の出力ごと握りつぶし、リソース読込失敗と ResizeObserver の通知は出さず、地図を読み込めなかった失敗は地図の側の印だけを立て、それ以外はフィードへ流すこと。Vue の errorHandler は console に出し直してからフィードへ |
 | `src/client/__tests__/unit/classes/drag-drop-indicator.test.ts` | ドラッグ＆ドロップの挿入位置の表示（`drag-drop-indicator.ts`）。`decide_drop_position` の境界を表で固定（高さ0でも決まる）、線は常に1本で別の要素へ出すと前の線が消えること、子へ移ったあとの親の `dragleave` では消さないこと、掴んだ元の半透明化と `end_drag` / window の `dragend` / `drop` で線ごと戻ること、`is_leaving_element` / `has_drag_type` の判定 |
 
 ### 走査型テスト（型では検出できない書き間違いをソース走査で検出する）

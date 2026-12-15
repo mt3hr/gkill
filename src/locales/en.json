@@ -1117,5 +1117,11 @@
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Failed to change the \"No password on this PC\" setting",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "Failed to change the \"No password on this PC\" setting. No permission.",
     "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Changed the \"No password on this PC\" setting",
-    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "If checked, you can sign in from a browser on this PC without a password. You can leave the password and the administrator password blank (a password that cannot be guessed is set instead)."
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "If checked, you can sign in from a browser on this PC without a password. You can leave the password and the administrator password blank (a password that cannot be guessed is set instead).",
+    "UNSAVED_APPLICATION_CONFIG_MESSAGE": "Your changes are not saved yet. Press \"Apply\" on this screen to save them.",
+    "DNOTE_EMPTY_MESSAGE": "There is nothing to aggregate yet. You can add items from \"Aggregation View\" in Settings.",
+    "DNOTE_EMPTY_EDIT_MESSAGE": "Nothing here yet. Use the + button at the bottom right to add aggregation items, lists, and graphs.",
+    "DNOTE_ADD_MENU_TITLE": "Add aggregation items, lists, and graphs",
+    "SKILL_MANIFEST_FORMAT_MESSAGE": "Start SKILL.md with a name and a description in this form (name: lowercase letters, digits, and hyphens, up to 64 characters).",
+    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "The map could not be loaded. Check your internet connection and reload the page. If that does not help, check \"Google Map API Key\" in Settings."
 }

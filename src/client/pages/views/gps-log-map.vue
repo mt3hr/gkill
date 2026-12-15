@@ -12,6 +12,9 @@
                 <v-date-picker v-model="date_picker_model" />
             </v-menu>
         </v-sheet>
+        <div v-if="is_google_map_load_failed && !gmap?.ready" class="google_map_load_failed pa-3" role="status">
+            {{ i18n.global.t('GOOGLE_MAP_LOAD_FAILED_MESSAGE') }}
+        </div>
         <div class="map_container">
             <GoogleMap ref="gmap" :center="center" :zoom="zoom" :apiKey="google_map_api_key"
                 class="googlemap"
@@ -67,6 +70,7 @@ import { i18n } from '@/i18n'
 import type { GPSLogMapEmits } from './gps-log-map-emits'
 import type { GPSLogMapProps } from './gps-log-map-props'
 import { useGpsLogMap } from '@/classes/use-gps-log-map'
+import { is_google_map_load_failed } from '@/classes/google-map-load-failure'
 
 const props = defineProps<GPSLogMapProps>()
 const emits = defineEmits<GPSLogMapEmits>()

@@ -104,7 +104,7 @@ describe('設定の「検索条件」ダイアログ（検索ショートカッ�
             expect(body, `${handler} が use-application-config-view.ts に無い`).not.toBeNull()
             expect(body, `${handler} が ${field} 以外へ書いている（別のセクションに保存される）`).toMatch(new RegExp(`cloned_application_config\\.value\\.${field} = \\w+`))
             expect(body, `${handler} が props の設定を直接書いている（設定画面のキャンセルが効かなくなる）`).not.toContain('props.application_config')
-            expect(body, `${handler} が未適用の編集の印を立てていない（props の差し替えで消える）`).toContain('has_pending_child_edits = true')
+            expect(body, `${handler} が未適用の編集の印を立てていない（props の差し替えで消える）`).toContain('has_pending_child_edits.value = true')
         }
     })
 

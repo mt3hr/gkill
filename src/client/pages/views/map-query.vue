@@ -17,6 +17,9 @@
          地図検索を使っていないときも同じ理由で落とす（v-show で隠すだけだと、地図を開いていないのに
          Maps の JS を取りに行き、読み込めないと赤いエラー帯（ERR900101）が出る） -->
     <v-sheet v-if="!application_config.for_export_kyou && use_map">
+        <div v-if="is_google_map_load_failed && !gmap?.ready" class="google_map_load_failed pa-3" role="status">
+            {{ i18n.global.t('GOOGLE_MAP_LOAD_FAILED_MESSAGE') }}
+        </div>
         <GoogleMap ref="gmap" :center="center" :zoom="zoom" :apiKey="google_map_api_key" @click="handle_map_click"
             style="width: 100%; height: 400px" class="googlemap search_google_map"
             :key="application_config.google_map_api_key + (application_config.use_dark_theme ? '_dark' : '_light')"
@@ -37,6 +40,7 @@ import { Circle, GoogleMap } from 'vue3-google-map'
 import type { MapQueryEmits } from './map-query-emits'
 import type { MapQueryProps } from './map-query-props'
 import { useMapQuery } from '@/classes/use-map-query'
+import { is_google_map_load_failed } from '@/classes/google-map-load-failure'
 
 const props = defineProps<MapQueryProps>()
 const emits = defineEmits<MapQueryEmits>()

@@ -1117,5 +1117,11 @@
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "无法更改“在本机上无需密码”设置",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "无法更改“在本机上无需密码”设置。没有权限。",
     "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "已更改“在本机上无需密码”设置",
-    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "勾选后，从这台电脑的浏览器登录时无需密码。密码和管理员密码可以留空（留空时会设置一个无法猜测的密码）。"
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "勾选后，从这台电脑的浏览器登录时无需密码。密码和管理员密码可以留空（留空时会设置一个无法猜测的密码）。",
+    "UNSAVED_APPLICATION_CONFIG_MESSAGE": "更改尚未保存。点击此画面的“应用”即可保存。",
+    "DNOTE_EMPTY_MESSAGE": "还没有汇总项目。可以在设置的「汇总视图」中添加。",
+    "DNOTE_EMPTY_EDIT_MESSAGE": "这里还没有内容。可以用右下角的＋按钮添加汇总项目、汇总列表和图表。",
+    "DNOTE_ADD_MENU_TITLE": "添加汇总项目、汇总列表和图表",
+    "SKILL_MANIFEST_FORMAT_MESSAGE": "请在 SKILL.md 的开头按以下格式写明名称和说明（名称只能用小写英文字母、数字和连字符，最多64个字符）。",
+    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "无法加载地图。请确认已连接到互联网，然后重新加载页面。如果仍然不行，请检查设置中的「Google Map API密钥」。"
 }

@@ -33,6 +33,7 @@ export function useSimpleApplicationConfigView(options: {
 
         // State
         is_loading: view.is_loading,
+        has_pending_child_edits: view.has_pending_child_edits,
         cloned_application_config: view.cloned_application_config,
         use_dark_theme: view.use_dark_theme,
 

@@ -108,22 +108,22 @@ test.describe('Skills (settings)', () => {
     const confirmNew = topDialog(page)
     await expect(confirmNew.getByText('新しいスキルを作ります。'), '新規作成の確認が出ない').toBeVisible({ timeout: 30000 })
     await expect(confirmNew.getByText('references/tags.md')).toBeVisible()
-    await expect(skillList.locator('tr', { hasText: name }), '確認の前に書き込まれている').toHaveCount(0)
+    await expect(skillList.locator('.manage-skill-row', { hasText: name }), '確認の前に書き込まれている').toHaveCount(0)
 
     // 2段目: 適用で一覧に出る
     await confirmNew.getByRole('button', { name: '適用', exact: true }).click()
-    const row = skillList.locator('tr', { hasText: name })
+    const row = skillList.locator('.manage-skill-row', { hasText: name })
     await expect(row, 'アップロードしたスキルが一覧に出ない').toBeVisible({ timeout: 30000 })
     await expect(row).toContainText('E2E で作るスキル')
 
     // 表示: SKILL.md の本文が素の文字で出て、付属ファイルも読める
     await row.getByRole('button', { name: '表示', exact: true }).click()
     const browse = topDialog(page)
-    await expect(browse.locator('pre'), 'SKILL.md の本文が出ない').toContainText('references/tags.md を読む', { timeout: 30000 })
+    await expect(browse.locator('.browse-skill-text'), 'SKILL.md の本文が出ない').toContainText('references/tags.md を読む', { timeout: 30000 })
     await browse.getByText('references/tags.md', { exact: true }).click()
-    await expect(browse.locator('pre')).toContainText('# タグの意味', { timeout: 30000 })
+    await expect(browse.locator('.browse-skill-text')).toContainText('# タグの意味', { timeout: 30000 })
     await browse.locator('.gkill-floating-dialog__header button:has(.mdi-close)').click()
-    await expect(browse.locator('pre')).toHaveCount(0)
+    await expect(browse.locator('.browse-skill-text')).toHaveCount(0)
 
     // ダウンロード: スキル名の zip が落ちてくる
     const downloadPromise = page.waitForEvent('download')
@@ -159,13 +159,13 @@ test.describe('Skills (settings)', () => {
     await row.getByRole('button', { name: '表示', exact: true }).click()
     await expect(topDialog(page).getByText('scripts/run.py', { exact: true }), '付属ファイルが消えている').toBeVisible({ timeout: 30000 })
     await topDialog(page).locator('.gkill-floating-dialog__header button:has(.mdi-close)').click()
-    await expect(page.locator('.gkill-floating-dialog pre')).toHaveCount(0)
+    await expect(page.locator('.gkill-floating-dialog .browse-skill-text')).toHaveCount(0)
 
     // 削除: 確認してから丸ごと消える
     await row.getByRole('button', { name: '削除', exact: true }).click()
     const confirmDelete = topDialog(page)
     await expect(confirmDelete.getByText('スキルのフォルダを丸ごと消します。元には戻せません。')).toBeVisible({ timeout: 30000 })
     await confirmDelete.getByRole('button', { name: '削除', exact: true }).click()
-    await expect(skillList.locator('tr', { hasText: name }), '削除したスキルが一覧に残っている').toHaveCount(0, { timeout: 30000 })
+    await expect(skillList.locator('.manage-skill-row', { hasText: name }), '削除したスキルが一覧に残っている').toHaveCount(0, { timeout: 30000 })
   })
 })

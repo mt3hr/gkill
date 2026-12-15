@@ -7,9 +7,9 @@
                      安定 id の key にすると列を消したあとドロップ先の列がずれる） -->
                 <tr v-if="editable" class="dnote_item_table_column_actions">
                     <td v-for="(_list, listIndex) in model_value" :key="listIndex" class="dnote_item_table_td text-center">
-                        <v-btn icon="mdi-table-column-remove" size="small" variant="text" color="secondary"
-                            :disabled="!can_delete_column"
-                            :title="i18n.global.t('DELETE_DNOTE_ITEM_COLUMN_TITLE')" @click="delete_column(listIndex)" />
+                        <v-btn prepend-icon="mdi-table-column-remove" size="small" variant="text" color="secondary"
+                            :disabled="!can_delete_column" @click="delete_column(listIndex)">{{
+                                i18n.global.t('DELETE_DNOTE_ITEM_COLUMN_TITLE') }}</v-btn>
                     </td>
                 </tr>
                 <tr>
@@ -23,8 +23,8 @@
                             ref="dnote_item_list_views" />
                     </td>
                     <td v-if="editable" class="dnote_item_table_add_column_td">
-                        <v-btn icon="mdi-table-column-plus-after" size="small" variant="text" color="primary"
-                            :title="i18n.global.t('ADD_DNOTE_ITEM_COLUMN_TITLE')" @click="add_column()" />
+                        <v-btn prepend-icon="mdi-table-column-plus-after" size="small" variant="text" color="primary"
+                            @click="add_column()">{{ i18n.global.t('ADD_DNOTE_ITEM_COLUMN_TITLE') }}</v-btn>
                     </td>
                 </tr>
             </tbody>

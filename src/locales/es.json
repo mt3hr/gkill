@@ -1117,5 +1117,11 @@
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "No se pudo cambiar el ajuste «Sin contraseña en este PC»",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "No se pudo cambiar el ajuste «Sin contraseña en este PC». No tiene permiso.",
     "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Se cambió el ajuste «Sin contraseña en este PC»",
-    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "Si lo marca, podrá iniciar sesión desde un navegador de este PC sin contraseña. Puede dejar en blanco la contraseña y la del administrador (se establecerá una contraseña imposible de adivinar)."
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "Si lo marca, podrá iniciar sesión desde un navegador de este PC sin contraseña. Puede dejar en blanco la contraseña y la del administrador (se establecerá una contraseña imposible de adivinar).",
+    "UNSAVED_APPLICATION_CONFIG_MESSAGE": "Los cambios aún no se han guardado. Pulse «Aplicar» en esta pantalla para guardarlos.",
+    "DNOTE_EMPTY_MESSAGE": "Todavía no hay elementos de agregación. Puede añadirlos desde «Vista de agregación» en Configuración.",
+    "DNOTE_EMPTY_EDIT_MESSAGE": "Todavía no hay nada. Use el botón + de la parte inferior derecha para añadir elementos, listas y gráficos.",
+    "DNOTE_ADD_MENU_TITLE": "Añadir elementos, listas y gráficos",
+    "SKILL_MANIFEST_FORMAT_MESSAGE": "Empiece SKILL.md con el nombre y la descripción en este formato (nombre: minúsculas, números y guiones, hasta 64 caracteres).",
+    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "No se pudo cargar el mapa. Compruebe la conexión a Internet y vuelva a cargar la página. Si no se soluciona, revise «Clave API de Google Map» en Configuración."
 }

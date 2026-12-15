@@ -70,6 +70,11 @@ multipart POST がもう一度届き、素直に保存すると2件目ができ�
   ではなく Vue の `errorHandler` へ落ちる**。watcher 側も中断だけ受けて抜け、中断以外は投げ直す（黙らせるのは中断だけ）。
   `app.config.errorHandler` を置くと Vue のコンソール出力が止まるので、ハンドラ内で `console.error` を出し直している。`gkill_fetch` は Content-Type が JSON でない応答を `bad_response`（ERR900100）の
   合成応答にする（`res.json()` の SyntaxError が握られて画面に何も出ないのを防ぐ）
+- **地図を読み込めない失敗は帯に出さない**（`classes/google-map-load-failure.ts` が見分けて印を立てる。コンソールには残る）。
+  `vue3-google-map` は失敗を握らずに投げるので、ほかの例外と同じ扱いだと「予期しないエラー」だけが出て原因が分からない。
+  案内は地図の場所に出す。地図を置く部品を足したら、`gps-log-map.vue` / `map-query.vue` と同じ案内も置く
+- 帯の z-index は 2300（フローティングダイアログとポートの FAB より前、Vuetify のメニュー 2400 より後ろ）。99 のころは、
+  ダイアログを開いたまま起きたエラーがダイアログの裏に隠れて読めなかった
 - 守るテスト: `use-gkill-message-feed.test.ts` / `error-hints.test.ts` / `gkill-api-bad-response.test.ts`
 
 **タグ/テキスト/通知の変更は `updated_kyou` を出さない。** 唯一の信号が `requested_reload_kyou` なので、Kyou を抱えて表示するコンポーネントは必ずこれを処理すること。
@@ -138,7 +143,7 @@ multipart POST がもう一度届き、素直に保存すると2件目ができ�
 
 **ログアウトの経路は、後片付けのあとに `mark_explicit_logout()` を呼ぶ。`clear_browser_datas` はこの印だけを消さない。** 同じ PC から開いたログイン画面は、「同じ PC ならパスワード不要」の印のある一般の利用者がちょうど1人なら自動でログインする（`/api/local_auto_login`。ADR-0715）。印が無いとログアウトした直後にまた入ってしまい、管理者など別の利用者へ切り替えられない。印は localStorage（`explicit-logout-mark.ts`）に置き、`clear_browser_datas` は退避して戻す（消すと、ログアウト後にブックマークから開いたとき `check_auth` 経由で印が消え、自動ログインしてしまう）。印を消すのは手でログインに成功したときだけ。ログイン画面は**パスワード欄が空なら空文字のまま送る**（SHA-256("") を送るとサーバはパスワードなしの要求だと分からない）。問い合わせ中（自動ログインを含む）は `is_logging_in` で入力欄とボタンを止めて「ログインしています…」を出す。**立てるのは最初の await より前**（setup の中で同期に立つので、自動ログインの間に入力欄が使える状態で出ない）、**成功したら画面を移るまで倒さない**（移る前に欄が戻ると、入れたのか分からない）。守るテストは `explicit-logout-mark.test.ts`（ログアウトを呼ぶ製品コードが印を書くことのソース走査を含む）。
 
-**設定は「適用」を押すまでサーバへ送らない:** ApplicationConfig の子ダイアログ（tag/rep/rep_type/device/kftl_template/mi_board の struct 系6つ + Dnote / Ryuu / 「検索条件」（検索ショートカット・実行中・ダッシュボードの3セクション。触ったセクションだけ渡す））の「適用」は**組み立てだけ**で、API を1つも呼ばない。送信は `use-application-config-view.ts` の `update_application_config()` の1箇所に閉じている。子の適用先は `cloned_application_config` **だけ**で、`props.application_config` を直接書いてはいけない（書くと設定画面のキャンセルが効かなくなる）。props の差し替え（板ツリー/タグツリーの追随）で未適用の編集が消えないようにするのは `has_pending_child_edits` の役目。ロケールとダークテーマは選ばせるために即時プレビューするので、`cancel_pending_changes()` で開いた時点の値へ戻す（×・Escape・キャンセルのどれでも通るよう `application-config-dialog.vue` の `hide()` から呼ぶ）。**例外は ServerConfigDialog** ―― 別エンティティ（`update_server_config`）なので自分の「適用」で送る。**構造ツリーのノードに欄を足したら、6 本の `use-edit-*-struct-element-view.ts` の `apply()` 全部へ写すこと** ―― 要素編集ダイアログは既存ノードを in-place で直さず `new XxxStructElementData()` に既知の欄だけを詰め直して splice 差し替えするので、写し忘れた欄は「適用」のたびに黙って消える（読み込み・`clone()`・D&D・保存は JSON を丸ごと往復させるので落とさない）。利用者の運用メモ `description`（MCP が読む。[ADR-0632](../../../documents/adr/0632-config-tree-descriptions-for-mcp.md)）で実際にこの形になり、`struct-element-description.test.ts` が表駆動で固定する。
+**設定は「適用」を押すまでサーバへ送らない:** ApplicationConfig の子ダイアログ（tag/rep/rep_type/device/kftl_template/mi_board の struct 系6つ + Dnote / Ryuu / 「検索条件」（検索ショートカット・実行中・ダッシュボードの3セクション。触ったセクションだけ渡す））の「適用」は**組み立てだけ**で、API を1つも呼ばない。送信は `use-application-config-view.ts` の `update_application_config()` の1箇所に閉じている。子の適用先は `cloned_application_config` **だけ**で、`props.application_config` を直接書いてはいけない（書くと設定画面のキャンセルが効かなくなる）。props の差し替え（板ツリー/タグツリーの追随）で未適用の編集が消えないようにするのは `has_pending_child_edits` の役目（ref。詳細・シンプルの両方の設定画面が、これを見て「適用」の上に未保存の案内を出す）。ロケールとダークテーマは選ばせるために即時プレビューするので、`cancel_pending_changes()` で開いた時点の値へ戻す（×・Escape・キャンセルのどれでも通るよう `application-config-dialog.vue` の `hide()` から呼ぶ）。**例外は ServerConfigDialog** ―― 別エンティティ（`update_server_config`）なので自分の「適用」で送る。**構造ツリーのノードに欄を足したら、6 本の `use-edit-*-struct-element-view.ts` の `apply()` 全部へ写すこと** ―― 要素編集ダイアログは既存ノードを in-place で直さず `new XxxStructElementData()` に既知の欄だけを詰め直して splice 差し替えするので、写し忘れた欄は「適用」のたびに黙って消える（読み込み・`clone()`・D&D・保存は JSON を丸ごと往復させるので落とさない）。利用者の運用メモ `description`（MCP が読む。[ADR-0632](../../../documents/adr/0632-config-tree-descriptions-for-mcp.md)）で実際にこの形になり、`struct-element-description.test.ts` が表駆動で固定する。
 
 ## 関連スキル
 

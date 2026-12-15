@@ -14,46 +14,44 @@
                 </v-btn>
             </v-col>
         </v-row>
+        <!-- 書き方が分からないままアップロードすると「先頭が正しくありません」としか返らないので、先に形を見せる。
+             見本の中身は SKILL.md の書式そのものなので訳さない -->
+        <div class="manage-skill-format pa-2">
+            {{ i18n.global.t("SKILL_MANIFEST_FORMAT_MESSAGE") }}
+            <pre class="manage-skill-format-example">---
+name: my-skill
+description: What this skill does and when to use it
+---</pre>
+        </div>
         <v-progress-linear v-if="is_loading" indeterminate color="primary" />
         <div v-if="!is_loading && skills.length === 0" class="pa-2">
             {{ i18n.global.t("SKILL_EMPTY_MESSAGE") }}
         </div>
-        <v-table v-if="skills.length !== 0" density="compact">
-            <thead>
-                <tr>
-                    <th scope="col">{{ i18n.global.t("SKILL_NAME_TITLE") }}</th>
-                    <th scope="col">{{ i18n.global.t("DESCRIPTION_TITLE") }}</th>
-                    <th scope="col">{{ i18n.global.t("SKILL_UPDATED_TIME_TITLE") }}</th>
-                    <th scope="col">{{ i18n.global.t("SKILL_FILE_COUNT_TITLE") }}</th>
-                    <th scope="col"></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="skill in skills" :key="skill.name" class="manage-skill-row">
-                    <td class="manage-skill-name">{{ skill.name }}</td>
-                    <td>
-                        <div v-if="skill.invalid_reason !== ''" class="manage-skill-invalid">
-                            {{ i18n.global.t("SKILL_INVALID_TITLE") }}: {{ skill.invalid_reason }}
-                        </div>
-                        <div v-else>{{ skill.description }}</div>
-                    </td>
-                    <td class="manage-skill-nowrap">{{ skill.updated_time ? format_time(new Date(skill.updated_time)) : "" }}</td>
-                    <td class="manage-skill-nowrap">{{ skill.file_count }}</td>
-                    <td class="manage-skill-nowrap">
-                        <v-btn color="primary" size="small" @click="emits('requested_browse_skill', skill)">
-                            {{ i18n.global.t("SKILL_VIEW_TITLE") }}
-                        </v-btn>
-                        <v-btn color="primary" size="small" @click="emits('requested_download_skill', skill)">
-                            {{ i18n.global.t("ZIP_DOWNLOAD_LINK_TITLE") }}
-                        </v-btn>
-                        <v-btn dark color="secondary" size="small"
-                            @click="emits('requested_show_confirm_delete_skill_dialog', skill)">
-                            {{ i18n.global.t("DELETE_TITLE") }}
-                        </v-btn>
-                    </td>
-                </tr>
-            </tbody>
-        </v-table>
+        <!-- 列の多い表にすると、スマートフォンの幅で右端のボタンが切れて押せないので、1件ずつ縦に積む -->
+        <div v-for="skill in skills" :key="skill.name" class="manage-skill-row pa-2">
+            <div class="manage-skill-name">{{ skill.name }}</div>
+            <div v-if="skill.invalid_reason !== ''" class="manage-skill-invalid">
+                {{ i18n.global.t("SKILL_INVALID_TITLE") }}: {{ skill.invalid_reason }}
+            </div>
+            <div v-else class="manage-skill-description">{{ skill.description }}</div>
+            <div class="manage-skill-meta">
+                <span>{{ i18n.global.t("SKILL_UPDATED_TIME_TITLE") }}: {{ skill.updated_time ?
+                    format_time(new Date(skill.updated_time)) : "" }}</span>
+                <span>{{ i18n.global.t("SKILL_FILE_COUNT_TITLE") }}: {{ skill.file_count }}</span>
+            </div>
+            <div class="manage-skill-actions">
+                <v-btn color="primary" size="small" @click="emits('requested_browse_skill', skill)">
+                    {{ i18n.global.t("SKILL_VIEW_TITLE") }}
+                </v-btn>
+                <v-btn color="primary" size="small" @click="emits('requested_download_skill', skill)">
+                    {{ i18n.global.t("ZIP_DOWNLOAD_LINK_TITLE") }}
+                </v-btn>
+                <v-btn dark color="secondary" size="small"
+                    @click="emits('requested_show_confirm_delete_skill_dialog', skill)">
+                    {{ i18n.global.t("DELETE_TITLE") }}
+                </v-btn>
+            </div>
+        </div>
     </v-card>
 </template>
 <script lang="ts" setup>
@@ -66,13 +64,42 @@ defineProps<ManageSkillListViewProps>()
 const emits = defineEmits<ManageSkillListViewEmits>()
 </script>
 <style lang="css" scoped>
-.manage-skill-nowrap {
-    white-space: nowrap;
+.manage-skill-row {
+    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .manage-skill-name {
     font-family: 'Consolas', 'Courier New', monospace;
-    white-space: nowrap;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.manage-skill-description {
+    overflow-wrap: anywhere;
+}
+
+.manage-skill-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1em;
+    font-size: small;
+    opacity: .8;
+}
+
+.manage-skill-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-top: 4px;
+}
+
+.manage-skill-format-example {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: small;
+    white-space: pre-wrap;
+    padding: 8px;
+    margin-top: 4px;
+    background-color: rgba(var(--v-border-color), .08);
 }
 
 .manage-skill-invalid {

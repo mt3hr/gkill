@@ -161,6 +161,19 @@ describe('子ダイアログの適用ハンドラ', () => {
 })
 
 describe('未適用の編集の保持', () => {
+    // 子の「適用」で保存し終えたと思われないように、画面はこの印を見て「まだ保存されていません」を出す
+    test('子ダイアログで適用したら未保存の印が立ち、設定を読み直したら倒れる', async () => {
+        const props = createProps()
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        expect(view.has_pending_child_edits.value).toBe(false)
+
+        view.onRequestedApplyDnote([])
+        expect(view.has_pending_child_edits.value, '未保存の案内が出ない').toBe(true)
+
+        await view.reload_cloned_application_config()
+        expect(view.has_pending_child_edits.value).toBe(false)
+    })
+
     test('props が差し替わっても、子ダイアログで適用した内容は消えない', async () => {
         const props = createProps()
         const view = useApplicationConfigView({ props, emits: noop_emits })

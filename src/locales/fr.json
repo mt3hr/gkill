@@ -1117,5 +1117,11 @@
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Impossible de modifier le réglage « Sans mot de passe sur ce PC »",
     "FAILED_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_NO_AUTH_MESSAGE": "Impossible de modifier le réglage « Sans mot de passe sur ce PC ». Autorisation refusée.",
     "SUCCESS_UPDATE_ACCOUNT_PASSWORDLESS_LOCAL_LOGIN_MESSAGE": "Le réglage « Sans mot de passe sur ce PC » a été modifié",
-    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "Si cette case est cochée, vous pouvez vous connecter depuis un navigateur de ce PC sans mot de passe. Vous pouvez laisser vides le mot de passe et celui de l'administrateur (un mot de passe impossible à deviner est alors défini)."
+    "REGISTER_PASSWORDLESS_LOCAL_LOGIN_HINT": "Si cette case est cochée, vous pouvez vous connecter depuis un navigateur de ce PC sans mot de passe. Vous pouvez laisser vides le mot de passe et celui de l'administrateur (un mot de passe impossible à deviner est alors défini).",
+    "UNSAVED_APPLICATION_CONFIG_MESSAGE": "Les modifications ne sont pas encore enregistrées. Appuyez sur « Appliquer » dans cet écran pour les enregistrer.",
+    "DNOTE_EMPTY_MESSAGE": "Aucun élément d'agrégation pour l’instant. Vous pouvez en ajouter depuis « Vue d'agrégation » dans les Paramètres.",
+    "DNOTE_EMPTY_EDIT_MESSAGE": "Rien pour l’instant. Utilisez le bouton + en bas à droite pour ajouter des éléments, des listes et des graphiques.",
+    "DNOTE_ADD_MENU_TITLE": "Ajouter des éléments, des listes et des graphiques",
+    "SKILL_MANIFEST_FORMAT_MESSAGE": "Commencez SKILL.md par le nom et la description sous cette forme (nom : minuscules, chiffres et tirets, 64 caractères au plus).",
+    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "Impossible de charger la carte. Vérifiez votre connexion à Internet et rechargez la page. Si cela ne suffit pas, vérifiez « Clé API Google Map » dans les Paramètres."
 }

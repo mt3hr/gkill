@@ -5,6 +5,7 @@ vi.mock('@/classes/use-gkill-message-feed', () => ({
 }))
 
 import { push_client_exception } from '@/classes/use-gkill-message-feed'
+import { is_google_map_load_error, is_google_map_load_failed } from '@/classes/google-map-load-failure'
 import {
     is_resize_observer_loop_notice,
     onUnhandledRejection,
@@ -33,6 +34,17 @@ describe('global-exception-feed', () => {
         onUnhandledRejection({ reason: failure, preventDefault: prevent })
         expect(prevent).toHaveBeenCalledTimes(1)
         expect(push_mock).toHaveBeenCalledWith(failure)
+    })
+
+    // 地図の場所に案内を出すので、帯には出さない。文言はローダ（@googlemaps/js-api-loader）が投げるものをそのまま使う
+    test('地図の読み込みの失敗はフィードへ出さず、地図の側の印を立てる', () => {
+        expect(is_google_map_load_error(new Error('Failed to fetch'))).toBe(false)
+        expect(is_google_map_load_error('The Google Maps JavaScript API could not load.')).toBe(false)
+        expect(is_google_map_load_failed.value).toBe(false)
+
+        onUnhandledRejection({ reason: new Error('The Google Maps JavaScript API could not load.'), preventDefault: vi.fn() })
+        expect(push_mock).not.toHaveBeenCalled()
+        expect(is_google_map_load_failed.value).toBe(true)
     })
 
     test('window error: リソース読込失敗（error 無し）と ResizeObserver の通知は出さない', () => {

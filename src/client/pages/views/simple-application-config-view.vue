@@ -48,6 +48,10 @@
             </table>
         </v-card>
         <v-card-action>
+            <!-- 子の画面の「適用」はこの画面に溜まるだけで、まだ保存されていない -->
+            <div v-if="has_pending_child_edits" class="application_config_unsaved pa-2 bg-warning" role="status">
+                {{ i18n.global.t("UNSAVED_APPLICATION_CONFIG_MESSAGE") }}
+            </div>
             <v-row class="pa-0 ma-0 flex-row-reverse gkill-dialog-actions">
                 <v-col cols="auto" class="pa-0 ma-0">
                     <v-btn dark @click="update_application_config" color="primary">{{ i18n.global.t("APPLY_TITLE")
@@ -104,6 +108,7 @@ const {
 
     // State
     is_loading,
+    has_pending_child_edits,
     cloned_application_config,
     use_dark_theme,
 

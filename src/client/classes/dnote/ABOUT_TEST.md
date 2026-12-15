@@ -16,6 +16,7 @@ Vitest
 | `src/client/__tests__/unit/dnote/key-getters.test.ts` | 9種のキー取得関数 |
 | `src/client/__tests__/unit/dnote/aggregate-targets.test.ts` | 集計ターゲット（実装は19種） |
 | `src/client/__tests__/unit/dnote/aggregators.test.ts` | DnoteAgregator / DnoteListAggregator |
+| `src/client/__tests__/unit/dnote/dnote-definition-defaults.test.ts` | 集計の定義の既定値と空の判定。定義の無い利用者に古い形の既定値を入れないこと（「デフォルト」のタブが2つ並んだ）、保存済みの古い形も1つの空の定義として読むこと、足した定義の名前が残っている定義と重ならないこと、空のときの案内を出す判定 |
 | `src/client/__tests__/unit/dnote/dnote-list-sort.test.ts` | 集計リストの並べ替え（`dnote-list-sort.ts`）。集計値／集計キー × 降順／昇順の4通り、既定（欄の無い旧 JSON）は集計値の降順、平均（`AverageInfo`）でも NaN にならず並ぶこと、気分の `10` が `9` の後・曜日は月曜始まりの序数、同じ値はキーの昇順、知らない値は既定に倒すこと、`DNOTE_JSON_DATA` の読み込みと「適用」での往復 |
 | `src/client/__tests__/unit/dnote/serialization.test.ts` | 辞書データのシリアライゼーション |
 | `src/client/__tests__/unit/dnote/trend-aggregator.test.ts` | DnoteTrendAggregator（トレンドグラフの時系列バケット集計: 日/週/月粒度、ゼロ埋め、バケット上限、TimeIs の 0:00 区切りと計上先 `timeis_span_policy`、時刻平均の 0 時またぎ） |

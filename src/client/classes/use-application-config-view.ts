@@ -108,12 +108,13 @@ export function useApplicationConfigView(options: {
     let is_restoring_view_state = false
 
     // 子ダイアログの「適用」はサーバへ送らず clone に溜めるだけ。
-    // 溜めている間に props が差し替わっても捨てない（捨てると未適用の編集が消える）
-    let has_pending_child_edits = false
+    // 溜めている間に props が差し替わっても捨てない（捨てると未適用の編集が消える）。
+    // 画面は、この印が立っている間「まだ保存されていません」を出す（子の「適用」で保存し終えたと思われないように）
+    const has_pending_child_edits: Ref<boolean> = ref(false)
 
     // ── Watchers ──
     watch(() => props.application_config, async () => {
-        if (has_pending_child_edits) {
+        if (has_pending_child_edits.value) {
             return
         }
         await reload_cloned_application_config()
@@ -232,7 +233,7 @@ javascript: (function () {
 
     async function reload_cloned_application_config(): Promise<void> {
         is_restoring_view_state = true
-        has_pending_child_edits = false
+        has_pending_child_edits.value = false
         cloned_application_config.value = props.application_config.clone()
         google_map_api_key.value = cloned_application_config.value.google_map_api_key
         rykv_image_list_column_number.value = cloned_application_config.value.rykv_image_list_column_number
@@ -465,32 +466,32 @@ javascript: (function () {
     // 子ダイアログの「適用」はどれもサーバへ送らず、この画面の clone に組み立てるだけ。
     // 実際の送信は update_application_config()（この画面の「適用」）1箇所に閉じている
     function onRequestedApplyDeviceStruct(device_struct_element_data: DeviceStructElementData): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.device_struct = device_struct_element_data
     }
 
     function onRequestedApplyKftlTemplateStruct(kftl_template_struct_element_data: KFTLTemplateElementData): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.kftl_template_struct = kftl_template_struct_element_data
     }
 
     function onRequestedApplyRepStruct(rep_struct_element_data: RepStructElementData): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.rep_struct = rep_struct_element_data
     }
 
     function onRequestedApplyRepTypeStruct(rep_type_struct_element_data: RepTypeStructElementData): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.rep_type_struct = rep_type_struct_element_data
     }
 
     function onRequestedApplyTagStruct(tag_struct_element_data: TagStructElementData): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.tag_struct = tag_struct_element_data
     }
 
     function onRequestedApplyMiBoardStruct(mi_board_struct_element_data: MiBoardStructElementData): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.mi_board_struct = mi_board_struct_element_data
     }
 
@@ -501,28 +502,28 @@ javascript: (function () {
     // props への書き戻しでやってはいけない
     // Dnote の定義は「定義の配列」
     function onRequestedApplyDnote(dnote_data: Array<Record<string, unknown>>): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.dnote_json_data = dnote_data
     }
 
     // Ryuu の定義も「定義の配列」
     function onRequestedApplyRyuuStruct(ryuu_data: Array<Record<string, unknown>>): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.ryuu_json_data = ryuu_data
     }
 
     function onRequestedApplyDashboardStruct(dashboard_data: Record<string, unknown>): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.dashboard_json_data = dashboard_data
     }
 
     function onRequestedApplyPlayingTimeIs(playing_timeis_data: Record<string, unknown>): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.playing_timeis_json_data = playing_timeis_data
     }
 
     function onRequestedApplySavedFindQueryStruct(saved_find_query_data: Record<string, unknown>): void {
-        has_pending_child_edits = true
+        has_pending_child_edits.value = true
         cloned_application_config.value.saved_find_query_json_data = saved_find_query_data
     }
 
@@ -550,6 +551,7 @@ javascript: (function () {
 
         // State
         is_loading,
+        has_pending_child_edits,
         cloned_application_config,
         locale_name,
         google_map_api_key,
