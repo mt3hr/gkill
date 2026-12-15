@@ -4,7 +4,7 @@ import { loginAsAdmin } from './helpers'
 import { openApplicationConfigDialog } from './crud-helpers'
 
 // スキル（ADR-0634）の画面の一巡: 設定 → スキル → zip をアップロード（確認 → 適用）→ 一覧 → 表示 →
-// ダウンロード → 同じ名前で上げ直すと「変わる・消える」が確認に出る → 削除。
+// ダウンロード → 同じ名前で上げ直すと「変わる・消える」が確認に出る → SKILL.md 単体の差し替え → 削除。
 // zip はテストの中で組み立てる（バイナリのフィクスチャをコミットしない）。
 
 let apiReachable = false
@@ -98,7 +98,7 @@ test.describe('Skills (settings)', () => {
     const settings = await openApplicationConfigDialog(page)
     await settings.getByRole('button', { name: 'スキル', exact: true }).click()
     const skillList = topDialog(page)
-    await expect(skillList.getByText('zipをアップロード'), 'スキル管理ダイアログが開かない').toBeVisible({ timeout: 30000 })
+    await expect(skillList.getByText('zip・mdをアップロード'), 'スキル管理ダイアログが開かない').toBeVisible({ timeout: 30000 })
 
     // 1段目: dry_run の結果が確認に出る（まだ一覧には無い）
     await uploadZip(page, skillList, makeStoredZip({
@@ -144,6 +144,22 @@ test.describe('Skills (settings)', () => {
     await expect(confirmReplace.locator('.confirm-upload-skill-added')).toContainText('scripts/run.py')
     await confirmReplace.getByRole('button', { name: '適用', exact: true }).click()
     await expect(row, '置き換え後の説明が一覧に出ない').toContainText('E2E で直したスキル', { timeout: 30000 })
+
+    // SKILL.md 単体: それだけが差し替わり、付属ファイルは残る
+    await skillList.locator('input[type="file"]').setInputFiles({
+      name: 'weekly-memo.md', mimeType: 'text/markdown', buffer: Buffer.from(manifest(name, 'E2E で md だけ直したスキル', '# 手順（md）'), 'utf8'),
+    })
+    const confirmManifest = topDialog(page)
+    await expect(confirmManifest.getByText('既存のスキルの SKILL.md だけを差し替えます。', { exact: false }), 'md 単体の確認が出ない')
+      .toBeVisible({ timeout: 30000 })
+    await expect(confirmManifest.locator('.confirm-upload-skill-changed')).toContainText('SKILL.md')
+    await expect(confirmManifest.locator('.confirm-upload-skill-removed')).toHaveCount(0)
+    await confirmManifest.getByRole('button', { name: '適用', exact: true }).click()
+    await expect(row, 'md で差し替えた説明が一覧に出ない').toContainText('E2E で md だけ直したスキル', { timeout: 30000 })
+    await row.getByRole('button', { name: '表示', exact: true }).click()
+    await expect(topDialog(page).getByText('scripts/run.py', { exact: true }), '付属ファイルが消えている').toBeVisible({ timeout: 30000 })
+    await topDialog(page).locator('.gkill-floating-dialog__header button:has(.mdi-close)').click()
+    await expect(page.locator('.gkill-floating-dialog pre')).toHaveCount(0)
 
     // 削除: 確認してから丸ごと消える
     await row.getByRole('button', { name: '削除', exact: true }).click()

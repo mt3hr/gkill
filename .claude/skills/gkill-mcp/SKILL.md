@@ -175,6 +175,10 @@ write 専用サーバにも載せた）。write 専用サーバは read を数�
 
 **スキルのファイルは gkill_server だけが触り、AI の削除ツールは公開しない。** スキル（`$GKILL_HOME/skills/<user_id>/<name>/` の SKILL.md と付属ファイル）の4ツールは `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶだけで、MCP がファイルを直接読まない（`skill_handlers.go`）。`gkill_delete_skill` は `skill_delete_tool.go` に実装だけあり、`WriteTools` の登録行と `dispatchWriteToolCall` の `case` をコメントアウトしてある —— スキルは履歴を持たないので、AI が消したものは戻せない。**一覧に載せないまま `case` だけ戻しても呼べない**（`Server.HandleToolCall` が `IsWriteToolName` で弾く）。定義を `read_tools.go` / `write_tools.go` に書かないこと（verify_docs が `tool("gkill_…"` をコメントの中でも数える）、help topic や説明文で名前を出さないこと（`help_topics_test` が落ちるうえ、見えないツールを案内する）。AI へ返すときだけ `max_file_bytes` を超えるファイルは中身を省き（`content_omitted`）、バイナリは `gkill_get_idf_file` と同じキー（`file_content_base64` / `mime_type` / `is_image`）で返して `BuildToolResult` の base64 処理を共用する。mime は拡張子の固定表で決める（`mime.TypeByExtension` は Windows でレジストリを読むので golden が揺れる）。`gkill_add_skill` は frontmatter の値を JSON の文字列（YAML の二重引用符スカラー）で書く。公開の条件と却下案は [ADR-0634](../../../documents/adr/0634-per-user-skills-for-mcp.md)。守るテスト: `skill_handlers_test.go` / golden の `skill *`。
 
+**新しい版（2026-07-28 以降）は同じ口で併存し、旧版の応答は1バイトも変えない。** 版の判定は `modern_protocol.go` の `IsModernPayload` の1箇所（`params._meta` の版・`MCP-Protocol-Version` ヘッダ・`server/discover` のどれか。`initialize` は何が付いていても旧版）で、当てはまらない要求は今までどおり `HandleMessage` が答える。ツールの実行は新旧とも `runToolCall` を通す —— ツールを直すときに片方だけ直さない。メソッドを足すなら `handleModernRequest` の `switch`。**HTTP のステータスを 400 / 404 にするのは仕様が決めているもの（封筒・ヘッダ・版の誤り、無いメソッド）だけ**で、「そのスキル／ツールは無い」は 200 + `-32602`（400 だとクライアントが旧版のサーバと疑って接続をやり直すことがある）。401（上の `rejectExpiredGkillSession`）は新しい経路にも掛かっている。守るテスト: `modern_protocol_test.go` / `golden_test.go`（[ADR-0640](../../../documents/adr/0640-serve-skills-over-mcp-skills-extension.md)）。
+
+**スキルの digest・size・frontmatter は gkill_server の値をそのまま写す。MCP で整形・補完・省略しない**（`skill_resources.go`）。Skills 拡張のクライアントは届いたファイルを一覧の値と照合し、1つでも違えば**エラーを gkill に返さずにスキルを捨てる**。配らないスキル（読めない・`name` がフォルダ名と違う・`description` が文字列でない・512 ファイルか 16 MiB を超える）は WARN の `skill_not_served` に理由を出す。「アップロードしたのに並ばない」はこのログから見る。digest と frontmatter は `include_manifest` を立てたときだけ返る —— 無条件にすると `gkill_get_skill` の応答が変わる。守るテスト: `skill_resources_test.go` と、実物の gkill_server につなぐ `handle_skill_mcp_test.go`。
+
 **ツール・叩く `/api`・HTTP の経路を足したら境界対応表にも載せる。** MCP は `gkill/api` を import しないので、ツールと `/api` のつながりは文字列だけで、呼び出しグラフの道具には見えない。[cross-boundary-map.md](../../../documents/reverse/cross-boundary-map.md) の §4（ツール・`EntityTargets`・HTTP の経路）を `npm run verify_docs` がコードと突き合わせ、MCP が叩くパスがルート表にあることも見る。
 
 ## 関連スキル
@@ -223,4 +227,5 @@ write 専用サーバにも載せた）。write 専用サーバは read を数�
 - [ADR-0226 縮めて取る画像は既定で縦横比を保つ（thumb_mode=fit を明示する）](../../../documents/adr/0226-thumbnail-fit-mode-keeps-aspect-ratio.md)
 - [ADR-0637 MCP の書き込みの端末欄は、経路によらず "mcp" にする](../../../documents/adr/0637-mcp-writes-always-record-device-mcp.md)
 - [ADR-0639 OAuth トークンが抱える gkill のセッションが切れたら、HTTP の MCP は 401 invalid_token で認可のやり直しを求める](../../../documents/adr/0639-expired-gkill-session-asks-oauth-client-to-reauthorize.md)
+- [ADR-0640 利用者のスキルを MCP の Skills 拡張でも配り、新しい版のプロトコルを旧版と同じ口で併存させる](../../../documents/adr/0640-serve-skills-over-mcp-skills-extension.md)
 - [ADR-1005 AI アプリへの MCP 登録は ai_clients が行い、gkill が書いたままの項だけを外す](../../../documents/adr/1005-installer-registers-gkill-to-ai-clients.md)

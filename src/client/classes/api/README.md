@@ -164,7 +164,7 @@ api/
 - `get-skill-list-request.ts` / `get-skill-list-response.ts`（`SkillInfo`）
 - `get-skill-request.ts` / `get-skill-response.ts`（`SkillDetail` / `SkillFileInfo` / `SkillFileContent`）
 - `download-skill-request.ts` / `download-skill-response.ts`
-- `upload-skill-request.ts` / `upload-skill-response.ts`（`SkillReplacePlan`。`dry_run` で確認の1段目）
+- `upload-skill-request.ts` / `upload-skill-response.ts`（`SkillReplacePlan`。`dry_run` で確認の1段目。`zip_base64` には md 単体も入り、そのときは `manifest_only` が立つ）
 - `delete-skill-request.ts` / `delete-skill-response.ts`
 - `/api/write_skill_file` は MCP 専用なので TS 側の型を持たない
 - `GkillAPI` 側のメソッドは `get_skill_list` / `get_skill` / `download_skill` / `upload_skill` / `delete_skill` の5つ。呼び出し元は `classes/use-manage-skill-list-dialog.ts`（一覧・ダウンロード・アップロード・削除）と `classes/use-browse-skill-files-dialog.ts`（中身の表示）。zip は `classes/file-base64.ts` で data URI にして JSON に載せ、ダウンロードは `zip_base64` を Blob に戻して保存する

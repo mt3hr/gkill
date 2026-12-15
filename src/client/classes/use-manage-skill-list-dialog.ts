@@ -18,7 +18,7 @@ import { close_dialog_via_history, useDialogHistoryStack } from '@/classes/use-d
 import { useFloatingDialog } from "@/classes/use-floating-dialog"
 
 // スキル（$GKILL_HOME/skills/<user_id>/<name>/ の SKILL.md と付属ファイル。ADR-0634）の管理。
-// 画面でできるのは一覧・中身の表示・zip のダウンロード・zip のアップロード（丸ごと置き換え）・
+// 画面でできるのは一覧・中身の表示・zip のダウンロード・アップロード（zip は丸ごと置き換え、SKILL.md 単体はそれだけ差し替え）・
 // スキル丸ごとの削除だけで、ファイル単位の編集は持たない（記録アプリの本質ではないので gkill に責務を持たせない）。
 // 設定の「適用」とは独立したエンティティなので、ServerConfigDialog と同じく自分で API を呼ぶ。
 export function useManageSkillListDialog(options: {
@@ -35,7 +35,7 @@ export function useManageSkillListDialog(options: {
     const skills: Ref<Array<SkillInfo>> = ref(new Array<SkillInfo>())
     const is_loading: Ref<boolean> = ref(false)
     const is_uploading: Ref<boolean> = ref(false)
-    // pending_zip_base64 は確認（dry_run）を通した zip。「適用」で同じ中身を本番で送る
+    // pending_zip_base64 は確認（dry_run）を通した zip（または SKILL.md 単体）。「適用」で同じ中身を本番で送る
     const pending_zip_base64: Ref<string> = ref("")
 
     const is_show_dialog: Ref<boolean> = ref(false)
@@ -89,7 +89,7 @@ export function useManageSkillListDialog(options: {
         save_as(base64_to_blob(res.zip_base64, "application/zip"), res.file_name || skill.name + ".zip")
     }
 
-    // アップロードの1段目。zip を読んで dry_run で送り、何が起きるかを確認ダイアログに出す。
+    // アップロードの1段目。選んだファイルを読んで dry_run で送り、何が起きるかを確認ダイアログに出す。
     async function onSelectedUploadFile(event: Event): Promise<void> {
         const input = event.target as HTMLInputElement | null
         const file = input?.files?.[0] ?? null
@@ -121,7 +121,7 @@ export function useManageSkillListDialog(options: {
         }
     }
 
-    // アップロードの2段目。確認で「適用」が押されたら、同じ zip で置き換える（DELETE_WRITE）。
+    // アップロードの2段目。確認で「適用」が押されたら、同じ中身で置き換える。
     async function apply_upload_skill(): Promise<void> {
         const zip_base64 = pending_zip_base64.value
         pending_zip_base64.value = ""

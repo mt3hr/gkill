@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 1784 | 285 | Go `testing` |
+| Go バックエンド | 1789 | 286 | Go `testing` |
 | フロントエンド ユニット | 2524 | 223 | Vitest |
 | フロントエンド E2E | 270 | 53（+auth.setup.ts） | Playwright |
-| MCP サーバ | 1207 | 46 | Go `testing` |
+| MCP サーバ | 1219 | 48 | Go `testing` |
 | ツール | 269 | 9 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 248 | 20 | JUnit 4 + MockK |
-| **合計** | **6,359** | **640** | |
+| **合計** | **6,376** | **643** | |
 
 数え直すコマンド:
 
@@ -226,7 +226,7 @@ src/server/gkill/
 │   ├── req_res/                       ← ワイヤ契約（JSONタグ名 / omitempty）と応答型の Errors / Messages の型（ソース走査）
 │   ├── find_kyou_rep_name_filter_test.go ← rep名での結果側の絞り込み
 │   ├── select_match_reps_cache_test.go   ← 検索対象repの選定（キャッシュを剥がさないこと）
-│   └── gkill_server_api/              ← ハンドラ層（67ファイル）
+│   └── gkill_server_api/              ← ハンドラ層（68ファイル）
 │       ├── gkill_server_api_test.go              ← 統合テスト（全エンドポイント）
 │       ├── gkill_server_api_rate_limit_test.go   ← ログインレート制限
 │       ├── response_status_guard_test.go         ← 全ハンドラが writeErrorStatus を呼ぶこと（ソース走査）
@@ -248,6 +248,7 @@ src/server/gkill/
 │       ├── handle_discard_tx_test.go             ← discard_tx の失敗コード写し
 │       ├── handle_add_without_write_rep_test.go  ← 書き込み先 rep 無しは panic ではなく config エラー
 │       ├── handle_skill_test.go                  ← スキル API 6本の一連の流れ（zip の dry_run → 適用 → 表示 → ダウンロード → revision 付きの上書き → 削除。ステータスとエラーコードまで固定）
+│       ├── handle_skill_mcp_test.go              ← 実物のルータと MCP をつなぎ、Skills 拡張の一覧が申告した digest・size・frontmatter を全ファイルの中身と照合
 │       ├── skill_errors_test.go                  ← dao/skills の番兵 → 4xx の専用コードへの写し（素・DetailError・fmt.Errorf の3形。case を1行消しても静かに 500 へ落ちる）
 │       └── security_headers_middleware_test.go   ← セキュリティヘッダ3つと経路側の Set が勝つこと
 ├── plugin/
@@ -261,7 +262,7 @@ src/server/gkill/
 │   ├── share_kyou_info/               ← 共有設定
 │   ├── gkill_notification/            ← 通知ターゲット
 │   ├── hide_files/                    ← ファイル非表示
-│   ├── skills/                        ← スキルのファイルストア（store_test.go。スキル名・パスの規則、SKILL.md の frontmatter、revision の衝突、利用者間の分離、zip の展開・置き換えと失敗時の巻き戻し。ADR-0634）
+│   ├── skills/                        ← スキルのファイルストア（store_test.go。スキル名・パスの規則、SKILL.md の frontmatter、revision の衝突、利用者間の分離、zip の展開・置き換えと失敗時の巻き戻し、浅い zip と md 単体の取り込み。ADR-0634 / ADR-0640）
 │   ├── sqlite3impl/                   ← SQLite3 ユーティリティ
 │   └── reps/                          ← リポジトリ実装（79ファイル。audit_fields_all_layers_test.go, sql_column_order_scan_test.go, table_name_quote_test.go, idf_thumb_vips_test.go, repositories_get_kyou_histories_cache_test.go, git_commit_log_cached_miss_test.go, plugin_repository_impl_test.go, plugin_git_commit_log_adapter_test.go, git_commit_log_cached_unique_test.go, ur_log_fill_skip_test.go 等）
 │       ├── *_repository_sqlite3_impl_test.go  ← 13データ型
@@ -437,6 +438,8 @@ MCP テストは全てモック/スタブベース（`mock_client_test.go` と�
 | `schema_contract_test.go` | tools/list どおりに呼べる契約（スキーマのキー集合 = 受理集合 − 廃止済み、全プロパティ指定スモーク、3サーバの同名ツール同一、世代の一致） |
 | `tool_schema_budget_test.go` | tools/list のバイト量が予算ファイル `src/server/gkill/mcp/tool_schema_budget.json` 内であること（超過・過小の両方で失敗）。説明文を意図して変えたときは `gkill_server mcp schema-budget --update` で予算を書き直す |
 | `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。採取時は旧 Node 実装の出力、以後は前回コミットした Go の出力。要求コーパス 373 件）との**バイト一致**（tools/list・`schema_revision`・tools/call の応答（stdio / http × 3サーバ）・gkill へ送った要求）。`GKILL_MCP_UPDATE_GOLDEN=1` の更新経路が「書き直したものと比較が通り、コミット済みと同じバイト列」であることの自己検査を含む |
+| `modern_protocol_test.go` | 新しい版（2026-07-28）の受け口（`modern_protocol.go`。ADR-0640）: 版の判定、ツールの結果が旧版と同じであること、封筒・ヘッダ・版の誤りの番号と HTTP ステータス、切れたセッションの 401、並行要求で利用者が混ざらないこと |
+| `skill_resources_test.go` | Skills 拡張（`skill_resources.go`。ADR-0640）: 一覧・単体・中身の形、配らないスキルと理由、「無い」と「gkill の障害」の区別、mimeType の表 |
 | `config_test.go` | 設定ファイル `gkill_mcp.json` の生成と、フラグ > 環境変数 > ファイル > 既定値の優先順位、壊れた数値の環境変数（`GKILL_FETCH_TIMEOUT_MS` / `MCP_PORT`）で起動を止めること |
 | `import_graph_test.go` | package `mcp` が本体の `api` / `dao` / `usecase` を import しないこと |
 | `stdio_e2e_test.go` | テストバイナリを子プロセスにした stdio の端から端まで（NDJSON / Content-Length、stdout に JSON-RPC 以外が出ない） |

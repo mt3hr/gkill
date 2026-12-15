@@ -32,6 +32,7 @@
 
   <h2>Habilidades</h2>
   <p>Las habilidades son instrucciones que se dejan preparadas para la IA (por ejemplo: cómo hacer el resumen semanal, qué etiquetas poner a cierto tipo de registros). Se guardan por usuario, y se pueden usar las mismas habilidades desde cualquier asistente de IA que se conecte. Antes de trabajar, la IA consulta la lista de habilidades y lee las que corresponden.</p>
+  <p>En las aplicaciones de IA que admiten recibir habilidades (como las versiones recientes de Claude, Claude Code y VS Code), las habilidades de gkill aparecen automáticamente como habilidades de la aplicación. En las que no lo admiten (como ChatGPT), la IA también puede preguntar a gkill y leer las mismas habilidades. En ningún caso hace falta configurar nada en gkill.</p>
   <p>Una habilidad es una carpeta con <code>SKILL.md</code> en el primer nivel. Al principio de <code>SKILL.md</code> se escriben el nombre y la descripción con la forma siguiente, y después los pasos. En la misma carpeta también se pueden poner otros archivos, como material de referencia, scripts o recursos.</p>
   <pre><code>---
 name: weekly-summary
@@ -41,18 +42,19 @@ description: Pasos para preparar el resumen semanal
 1. ...</code></pre>
   <table>
     <tr><th>Operación</th><th>Cómo</th></tr>
-    <tr><td>Añadir y sustituir</td><td>En «Habilidades» de la pantalla de configuración, pulse «Subir zip» y elija la carpeta comprimida en zip. Compruebe «Archivos que se añadirán», «Archivos que cambiarán» y «Archivos que se eliminarán» y pulse «Aplicar»: la habilidad con el mismo nombre se sustituye por completo.</td></tr>
+    <tr><td>Añadir y sustituir</td><td>En «Habilidades» de la pantalla de configuración, pulse «Subir zip o md» y elija la carpeta comprimida en zip o el propio archivo <code>SKILL.md</code>. Compruebe «Archivos que se añadirán», «Archivos que cambiarán» y «Archivos que se eliminarán» y pulse «Aplicar». Si ya hay una habilidad con el mismo nombre, un zip la sustituye por completo; un md sustituye solo <code>SKILL.md</code> y conserva los demás archivos.</td></tr>
     <tr><td>Ver el contenido y llevárselo</td><td>Con «Ver» puede ver el contenido de cada archivo. Con «Descargar» puede guardarla como zip, corregirla en su equipo y volver a subirla tal cual.</td></tr>
     <tr><td>Eliminar</td><td>Con «Eliminar» en «Habilidades» de la pantalla de configuración, se borra la habilidad entera.</td></tr>
     <tr><td>Creación y corrección por la IA</td><td>En las conexiones con escritura, la IA puede crear habilidades y modificar sus archivos. La IA no puede eliminar habilidades.</td></tr>
   </table>
-  <p>El contenido del zip se importa con estas reglas:</p>
+  <p>Lo que se sube se importa con estas reglas:</p>
   <ul>
-    <li>El nombre de la habilidad lo decide el <code>name</code> escrito en el <code>SKILL.md</code> del zip (no el nombre del archivo zip ni el de la carpeta).</li>
-    <li>Si el contenido está envuelto en un nivel de carpeta (por ejemplo, al volver a subir tal cual un zip «Descargar»), se quita ese nivel al importar.</li>
+    <li>El nombre de la habilidad lo decide el <code>name</code> escrito en <code>SKILL.md</code> (no el nombre del archivo zip o md ni el de la carpeta).</li>
+    <li>También se puede importar un zip hecho directamente con los archivos, sin una carpeta que los envuelva. Si el contenido está envuelto en un nivel de carpeta (por ejemplo, al volver a subir tal cual un zip «Descargar»), se quita ese nivel al importar.</li>
+    <li>Aunque el zip no tenga <code>SKILL.md</code>, si en el primer nivel hay exactamente un md con nombre y descripción, se importa como <code>SKILL.md</code>. Al subir solo un md, el nombre del archivo también puede ser cualquiera. En ambos casos, un md sin nombre y descripción al principio no se puede importar.</li>
     <li>No se importan los archivos y carpetas que empiezan por punto, <code>__MACOSX</code>, <code>Thumbs.db</code> ni <code>desktop.ini</code> (en la comprobación previa a la subida aparecen como «Archivos ignorados»).</li>
     <li>En el nombre solo se pueden usar minúsculas, números y guiones (hasta 64 caracteres), y debe empezar y terminar por una letra o un número.</li>
-    <li>En los nombres de archivo (y de carpeta) solo se pueden usar letras, números y <code>._-</code>, y deben empezar por una letra o un número. No pueden terminar en punto. No se pueden usar <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code> a <code>COM9</code> ni <code>LPT1</code> a <code>LPT9</code> (nombres reservados de Windows), sin importar mayúsculas, minúsculas ni extensión (tampoco <code>con.txt</code>). No pueden coexistir nombres que solo se diferencian en mayúsculas y minúsculas, ni un archivo y una carpeta con el mismo nombre (por ejemplo, el archivo <code>a</code> y <code>a/b</code> dentro de la carpeta <code>a</code>). Si hay algún archivo que no cumple las reglas, la subida se detiene con «El zip no se puede leer como habilidad».</li>
+    <li>En los nombres de archivo (y de carpeta) solo se pueden usar letras, números y <code>._-</code>, y deben empezar por una letra o un número. No pueden terminar en punto. No se pueden usar <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code> a <code>COM9</code> ni <code>LPT1</code> a <code>LPT9</code> (nombres reservados de Windows), sin importar mayúsculas, minúsculas ni extensión (tampoco <code>con.txt</code>). No pueden coexistir nombres que solo se diferencian en mayúsculas y minúsculas, ni un archivo y una carpeta con el mismo nombre (por ejemplo, el archivo <code>a</code> y <code>a/b</code> dentro de la carpeta <code>a</code>). Si hay algún archivo que no cumple las reglas, la subida se detiene con «El archivo subido no se puede leer como habilidad».</li>
   </ul>
   <div class="tip">
     <strong>Consejo:</strong> los cambios en las habilidades se aplican enseguida y no queda historial de cambios (no hace falta «Aplicar» de la pantalla de configuración). Antes de pedir a la IA que la corrija, si lo necesita, guarde una copia con «Descargar». gkill no ejecuta los scripts.

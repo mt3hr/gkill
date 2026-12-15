@@ -2,8 +2,8 @@
 
 import { GkillAPIResponse } from '../gkill-api-response'
 
-// SkillReplacePlan は zip で置き換えたときに何が起きるか。
-// スキル名は zip の中の SKILL.md の frontmatter の name で決まる。
+// SkillReplacePlan はアップロードで置き換えたときに何が起きるか。
+// スキル名は SKILL.md の frontmatter の name で決まる。
 export class SkillReplacePlan {
     name: string
     is_new: boolean
@@ -11,6 +11,8 @@ export class SkillReplacePlan {
     removed: Array<string>
     changed: Array<string>
     ignored: Array<string>
+    // manifest_only は SKILL.md 単体のアップロードだった印。既存の付属ファイルは残る（removed は常に空）
+    manifest_only: boolean
 
     constructor() {
         this.name = ""
@@ -19,6 +21,7 @@ export class SkillReplacePlan {
         this.removed = new Array<string>()
         this.changed = new Array<string>()
         this.ignored = new Array<string>()
+        this.manifest_only = false
     }
 }
 

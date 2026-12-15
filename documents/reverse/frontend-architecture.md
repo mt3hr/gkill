@@ -173,22 +173,22 @@ Dnote（集計ビュー）の時系列トレンドグラフ機能を構成する
 
 ### スキル管理ダイアログ群
 
-MCP 向けの利用者ごとのスキル（`SKILL.md` と付属ファイル。[ADR-0634](../adr/0634-per-user-skills-for-mcp.md)）を Web から扱う4本のダイアログ。設定画面の「スキル」ボタンから `manage-skill-list-dialog.vue` を開く。画面でできるのは一覧・中身の表示・zip のダウンロード・zip のアップロード（丸ごと置き換え）・スキル丸ごとの削除だけで、ファイル単位の編集は持たない（記録アプリの本質ではないので gkill に責務を持たせない）。設定の「適用」とは独立したエンティティなので、`server-config-dialog.vue` と同じくダイアログ自身が API を呼ぶ（`use-manage-skill-list-dialog.ts`）。画面仕様は [screen-specs.md](screen-specs.md) §5「スキル管理」。
+MCP 向けの利用者ごとのスキル（`SKILL.md` と付属ファイル。[ADR-0634](../adr/0634-per-user-skills-for-mcp.md)）を Web から扱う4本のダイアログ。設定画面の「スキル」ボタンから `manage-skill-list-dialog.vue` を開く。画面でできるのは一覧・中身の表示・zip のダウンロード・zip か md のアップロード（zip は丸ごと置き換え、md は `SKILL.md` だけ差し替え）・スキル丸ごとの削除だけで、ファイル単位の編集は持たない（記録アプリの本質ではないので gkill に責務を持たせない）。設定の「適用」とは独立したエンティティなので、`server-config-dialog.vue` と同じくダイアログ自身が API を呼ぶ（`use-manage-skill-list-dialog.ts`）。画面仕様は [screen-specs.md](screen-specs.md) §5「スキル管理」。
 
 | コンポーネント | Composable | 役割 |
 |---|---|---|
-| `manage-skill-list-dialog.vue` / `manage-skill-list-view.vue` | `use-manage-skill-list-dialog.ts` | 一覧（名前・説明・更新日時・ファイル数。`SKILL.md` が壊れているスキルは説明欄に理由）。行に「表示」「ダウンロード」「削除」、上に「zipをアップロード」。一覧の取得（`get_skill_list`）と書き込み系の API（`download_skill` / `upload_skill` / `delete_skill`）を呼ぶのはこの1本だけ。確認ダイアログ2本は結果を親へ emit で返す |
+| `manage-skill-list-dialog.vue` / `manage-skill-list-view.vue` | `use-manage-skill-list-dialog.ts` | 一覧（名前・説明・更新日時・ファイル数。`SKILL.md` が壊れているスキルは説明欄に理由）。行に「表示」「ダウンロード」「削除」、上に「zip・mdをアップロード」。一覧の取得（`get_skill_list`）と書き込み系の API（`download_skill` / `upload_skill` / `delete_skill`）を呼ぶのはこの1本だけ。確認ダイアログ2本は結果を親へ emit で返す |
 | `browse-skill-files-dialog.vue` | `use-browse-skill-files-dialog.ts` | 閲覧。左にファイル一覧（初期選択は `SKILL.md`）、右に中身。スキルを開いたとき（`path` 無し。`SKILL.md` の中身とファイル一覧）と、`SKILL.md` 以外のテキストファイルを選んだとき（`path` 付き）に、`get_skill` を自分で呼ぶ |
-| `confirm-upload-skill-dialog.vue` / `confirm-upload-skill-view.vue` | `use-confirm-upload-skill-dialog.ts` | アップロードの確認（2段階の2段目）。計画を見せて「適用」を親へ返す。zip も API も持たない |
+| `confirm-upload-skill-dialog.vue` / `confirm-upload-skill-view.vue` | `use-confirm-upload-skill-dialog.ts` | アップロードの確認（2段階の2段目）。計画を見せて「適用」を親へ返す。文言は新規・丸ごと置き換え・`SKILL.md` だけの差し替え（`manifest_only`）の3通り。zip も API も持たない |
 | `confirm-delete-skill-dialog.vue` / `confirm-delete-skill-view.vue` | `use-confirm-delete-skill-dialog.ts` | 削除の確認。スキルは履歴を持たないので消したら戻せない（削除は `path` を空にしてスキル丸ごと） |
 | — | `file-base64.ts` | ファイル ⇔ base64 の相互変換（下記） |
 
-**2段階アップロード（`dry_run` → 適用）:** サーバの `/api/upload_skill`（`handle_upload_skill.go`）は `dry_run=true` だと置き換えずに計画 `SkillReplacePlan`（`upload-skill-response.ts`: `name` / `is_new` / `added` / `removed` / `changed` / `ignored`。名前は zip の中の `SKILL.md` の frontmatter で決まる）だけを返す。
+**2段階アップロード（`dry_run` → 適用）:** サーバの `/api/upload_skill`（`handle_upload_skill.go`）は `dry_run=true` だと置き換えずに計画 `SkillReplacePlan`（`upload-skill-response.ts`: `name` / `is_new` / `added` / `removed` / `changed` / `ignored` / `manifest_only`。名前は `SKILL.md` の frontmatter で決まる）だけを返す。md を選んだときも同じ流れで、欄の名前（`zip_base64` / `pending_zip_base64`）もそのまま使う。zip か md かはサーバが中身で見分ける。
 
 1. 1段目 `onSelectedUploadFile`: 選んだ zip を `read_file_as_data_url` で読み、`dry_run=true` で送る。返った計画を確認ダイアログに出し、zip は `pending_zip_base64` に持つ。サーバが断った zip（`errors` あり、または `plan` が null）は確認へ進まず、適用もできない
-2. 2段目 `apply_upload_skill`: 「適用」で**1段目と同じ zip** を `dry_run=false` で送り（既存のスキルは丸ごと置き換え）、一覧を読み直す。送る前に `pending_zip_base64` を空にするので、二度目の「適用」は何もしない
+2. 2段目 `apply_upload_skill`: 「適用」で**1段目と同じ zip** を `dry_run=false` で送り（既存のスキルは、zip なら丸ごと置き換え、md なら `SKILL.md` だけ差し替え）、一覧を読み直す。送る前に `pending_zip_base64` を空にするので、二度目の「適用」は何もしない
 
-「zipをアップロード」は `label` で包んだ隠し `input[type=file]` で、同じファイルを選び直しても `change` が起きるよう選択は毎回空に戻す。守るテスト: `manage-skill-list-dialog.test.ts`（1段目は書き込まない・2段目は同じ zip・断られた zip は適用できない）。
+「zip・mdをアップロード」は `label` で包んだ隠し `input[type=file]` で、同じファイルを選び直しても `change` が起きるよう選択は毎回空に戻す。守るテスト: `manage-skill-list-dialog.test.ts`（1段目は書き込まない・2段目は同じ zip・断られた zip は適用できない）。
 
 **中身は素のテキストで出す（`v-html` を使わない）:** 閲覧ダイアログはファイルの中身を `<pre>{{ text }}</pre>` に補間で出す。Markdown / HTML として描かない（`markdown-to-html.ts` も通さない）―― スキルは AI が書くので、本文に紛れた HTML のスクリプトがログイン中のセッションで gkill のオリジンで動く（保存型 XSS。ADR-0634 の却下案）。バイナリのファイルは読みに行かず「表示できません」を出す。
 

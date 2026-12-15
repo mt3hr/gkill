@@ -2,7 +2,7 @@ package mcp
 
 // 編集前に読む: .claude/skills/gkill-mcp/SKILL.md
 //
-// Streamable HTTP トランスポート (MCP spec 2024-11-05)。3つの MCP サーバで共有する（旧 http-transport.mjs）。
+// Streamable HTTP トランスポート (MCP spec 2024-11-05 と 2026-07-28)。3つの MCP サーバで共有する（旧 http-transport.mjs）。
 //
 // POST /mcp (リクエスト) / GET /mcp (SSE) / DELETE /mcp (セッション終了) に加えて、
 // OAuth 2.1 のエンドポイントと、リモートクライアント向けのファイル配信 /files/{token} を持つ。
@@ -504,7 +504,7 @@ func (t *HttpTransport) handlePost(w http.ResponseWriter, r *http.Request, reque
 	}
 
 	goCtx, sessionWatch := WithCallerSessionWatch(r.Context())
-	response, handlerErr := t.handlePayloadSafely(goCtx, payload, requestContext)
+	response, statusCode, handlerErr := t.handlePayloadSafely(goCtx, payload, r.Header, requestContext)
 	methods := summarizeJsonRpcMethods(payload)
 	if rejected, reason := sessionWatch.Rejected(); rejected {
 		t.rejectExpiredGkillSession(w, r, requestContext, methods, reason)
@@ -530,8 +530,8 @@ func (t *HttpTransport) handlePost(w http.ResponseWriter, r *http.Request, reque
 		w.WriteHeader(202)
 		return
 	}
-	responseBytes := t.sendJSON(w, 200, response, nil)
-	t.logRequest(r, logFields{Methods: methods, StatusCode: 200, ResponseBytes: intPtr(responseBytes)})
+	responseBytes := t.sendJSON(w, statusCode, response, nil)
+	t.logRequest(r, logFields{Methods: methods, StatusCode: statusCode, ResponseBytes: intPtr(responseBytes)})
 }
 
 // rejectExpiredGkillSession は、トークンが抱える gkill のセッションを gkill が拒んだ要求に 401 を返す。
@@ -560,15 +560,24 @@ func (t *HttpTransport) rejectExpiredGkillSession(w http.ResponseWriter, r *http
 	t.logRequest(r, logFields{Methods: methods, StatusCode: 401, ResponseBytes: intPtr(responseBytes), Reason: "gkill_session_rejected"})
 }
 
-// handlePayloadSafely はハンドラの panic を内部エラーとして拾う（Node の try/catch 相当）。
-func (t *HttpTransport) handlePayloadSafely(ctx context.Context, payload any, requestContext RequestContext) (response any, err error) {
+// handlePayloadSafely は版に応じたハンドラを呼び、応答と HTTP のステータスを返す。
+// ハンドラの panic は内部エラーとして拾う（Node の try/catch 相当）。
+// 旧版の応答は JSON-RPC のエラーでも 200。新しい版だけ、仕様が決めた 400 / 404 がある（modern_protocol.go）。
+func (t *HttpTransport) handlePayloadSafely(ctx context.Context, payload any, header http.Header, requestContext RequestContext) (response any, statusCode int, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			response = nil
 			err = fmt.Errorf("panic: %v", recovered)
 		}
 	}()
-	return t.Server.HandlePayload(ctx, payload, &requestContext), nil
+	if IsModernPayload(payload, header.Get(headerProtocolVersion)) {
+		modernResponse, modernStatus := t.Server.HandleModernMessage(ctx, payload, header, &requestContext)
+		if modernResponse == nil {
+			return nil, modernStatus, nil
+		}
+		return modernResponse, modernStatus, nil
+	}
+	return t.Server.HandlePayload(ctx, payload, &requestContext), http.StatusOK, nil
 }
 
 func (t *HttpTransport) handleGet(w http.ResponseWriter, r *http.Request) {

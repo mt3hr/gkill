@@ -29,6 +29,7 @@ package `mcp`（`src/server/gkill/mcp/`）は旧実装の `lib/*.mjs` と 1:1 �
 | ファイル | 共有範囲 | 内容 |
 |---|---|---|
 | `server_base.go` | 3サーバ | JSON-RPC の受け口（`initialize` / `tools/list` / `tools/call` の骨組み） |
+| `modern_protocol.go` | 3サーバ | 新しい版（`2026-07-28` 以降）の受け口。版の判定（`IsModernPayload`）・封筒とヘッダの検査・メソッドの振り分け。旧版の要求は `server_base.go` がそのまま答える（ADR-0640） |
 | `stdio_transport.go` | 3サーバ | stdio の JSON-RPC トランスポート（入力は NDJSON と Content-Length の両対応、出力は NDJSON） |
 | `http_transport.go` | 3サーバ | Streamable HTTP トランスポート（OAuth 2.1 の配線を含む） |
 | `gkill_client.go` | 3サーバ | gkill 本体を叩く HTTP クライアント（ログイン・認証リトライ・ファイル取得） |
@@ -41,6 +42,7 @@ package `mcp`（`src/server/gkill/mcp/`）は旧実装の `lib/*.mjs` と 1:1 �
 | `plugin_tools.go` | 3サーバ | プラグインツールと、本文のインライン埋め込み |
 | `help_topics.go` | 3サーバ | `gkill_get_mcp_help` の topic 本文（ツール説明文から移した詳細。ADR-0622） |
 | `skill_handlers.go` | 3サーバ | スキル（`gkill_get_skill_list` / `gkill_get_skill` / `gkill_add_skill` / `gkill_update_skill`）。`/api/get_skill_list` / `/api/get_skill` / `/api/write_skill_file` を呼ぶだけでファイルは触らない（ADR-0634） |
+| `skill_resources.go` | 3サーバ | スキルを MCP の Skills 拡張（`skills/list` / `skills/get` / `resources/list` / `resources/read`）で配る。digest・size・frontmatter は gkill_server の値をそのまま写す（ADR-0640） |
 | `upload_files.go` | write / readwrite | ファイルのアップロード（`gkill_upload_files`）。画面の「アップロード」の「ファイル」タブと同じく `/api/upload_files` を呼ぶ。`file_path` は stdio だけ受ける（ADR-0635） |
 | `skill_delete_tool.go` | — | `gkill_delete_skill` の実装。**公開していない**（一覧に載せず、ディスパッチの case も戻していない。理由は冒頭のコメント） |
 | `gps_cursor.go` | read / readwrite | `gkill_get_gps_log` のカーソル（base64url の JSON）。発行側と受理側の両方がここを使う |
@@ -123,7 +125,7 @@ gkill_server mcp --kind read --transport http
 
 > **重要**: `MCP_OAUTH_ISSUER` はリモート接続時に必須です。未設定の場合 `http://localhost:<port>` がデフォルトになり、Claude.ai/ChatGPT等のクラウドサービスからOAuthエンドポイントに到達できません。Cloudflare Tunnel等を使う場合は公開URL（例: `https://example.com`）を設定してください。
 
-エンドポイント: `POST /mcp`（Streamable HTTP仕様準拠）
+エンドポイント: `POST /mcp`（Streamable HTTP仕様準拠）。旧版（`2024-11-05`。`initialize` から始まる）と新しい版（`2026-07-28`。要求ごとに `params._meta` と `MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name` ヘッダで名乗る）の両方を同じ口で受けます（[ADR-0640](../../../../documents/adr/0640-serve-skills-over-mcp-skills-extension.md)）。
 
 認証: OAuth 2.1 (Authorization Code + PKCE)。MCPクライアントが自動的にOAuthエンドポイントを検出し、ユーザーに認証を要求します。
 

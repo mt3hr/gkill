@@ -162,7 +162,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `confirm-delete-dnote-trend-graph-view.vue` | DNote トレンドグラフ削除確認 |
 | `confirm-delete-related-kyou-query-view.vue` | 関連 Kyou クエリ削除確認 |
 | `confirm-delete-skill-view.vue` | スキル削除確認（丸ごと。ADR-0634） |
-| `confirm-upload-skill-view.vue` | スキルの zip アップロード確認（追加・削除・変更・無視されるファイル） |
+| `confirm-upload-skill-view.vue` | スキルのアップロード確認（追加・削除・変更・無視されるファイル。md 単体なら `SKILL.md` だけの差し替え） |
 
 ### 確認・操作系
 
@@ -179,7 +179,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 |--------------|------|
 | `application-config-view.vue` | アプリケーション設定 |
 | `server-config-view.vue` | サーバ設定 |
-| `manage-skill-list-view.vue` | スキル一覧（表示・ダウンロード・削除・zip アップロード。ロジックは親ダイアログ） |
+| `manage-skill-list-view.vue` | スキル一覧（表示・ダウンロード・削除・zip か md のアップロード。ロジックは親ダイアログ） |
 | `manage-plugin-list-view.vue` | プラグイン一覧（名前・版・説明・状態と、行ごとの「設定」。ロジックは親ダイアログ。ADR-0714） |
 | `allocate-rep-view.vue` | リポジトリ割り当て |
 | `login-view.vue` / `create-account-view.vue` / `manage-account-view.vue` | 認証・アカウント管理 |

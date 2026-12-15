@@ -146,7 +146,7 @@ src/server/
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（199ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（200ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
     │       ├── gkill_server_api_address.go  # ルート表（101エンドポイント: 100 POST + 1 GET。パス・メソッド・認証区分・ハンドラの正本）
@@ -157,7 +157,7 @@ src/server/
     │       ├── utils.go            # ユーティリティ関数
     │       ├── web_push.go         # WebPush通知
     │       ├── gkill_server_api_access_log.go  # アクセスログミドルウェア
-    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、129ファイル）
+    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、130ファイル）
     ├── plugin/                     # プラグイン作者向けSDK
     │   └── sdk/                    # sdk.Run / sdk.Handler / sdk.EnsureConfig
     │       ├── chatview/           # AI チャット系プラグインの本文 HTML（chatview.Message → HTML。head・チップ・折りたたみを1か所に。ADR-0315）
@@ -273,6 +273,8 @@ src/server/gkill/mcp/
 ├── README.md / ABOUT_TEST.md
 └── （旧 lib/ 相当。ファイル名は旧 *.mjs と 1:1）
     ├── server_base.go    # 3サーバ共通の JSON-RPC 受け口
+    ├── modern_protocol.go # 新しい版（2026-07-28 以降）の受け口。版の判定・封筒とヘッダの検査・メソッドの振り分け（ADR-0640）
+    ├── skill_resources.go # スキルを MCP の Skills 拡張（skills/list・skills/get・resources/read）で配る（ADR-0640）
     ├── stdio_transport.go    # stdio トランスポート
     ├── http_transport.go     # Streamable HTTP トランスポート
     ├── gkill_client.go       # gkill 本体を叩く HTTP クライアント（ログイン・認証リトライ・ファイル取得）
@@ -357,7 +359,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1118キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1119キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 

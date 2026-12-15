@@ -333,10 +333,20 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/oauth/authorize` `/authorize` | 認可画面。パスワードはブラウザで SHA-256 にしてから送り、MCP サーバが gkill の `/api/login` を叩いて確かめる |
 | `/oauth/token` `/token` | トークン発行（認可コードとリフレッシュトークン） |
 | `/oauth/register` `/register` | 動的クライアント登録 |
-| `/mcp` | JSON-RPC（POST）と SSE（GET） |
+| `/mcp` | JSON-RPC（POST）と SSE（GET）。旧版（`initialize` から始まる）と新しい版（要求ごとに `_meta` で版を名乗る）の両方をここで受ける |
 | `/files/` | ファイルリンク `/files/{token}` を解いて gkill の `/files/` を GET する（read と readwrite だけ） |
 MCP 自身のログイン（stdio でも HTTP でも。gkill_client.go の `GkillClient.Login`）も `/api/login` を叩く。
 <!-- BOUNDARY-TABLE:mcp-http:END -->
+
+新しい版（modern_protocol.go の `HandleModernMessage`。stdio でも同じ）では、ツールのほかに次のメソッドが `/api` を叩く（ADR-0640）。
+
+| メソッド | 叩く /api | 入口 |
+|---|---|---|
+| `skills/list` `resources/list` | `/api/get_skill_list`（`include_manifest:true`） | skill_resources.go の `listServedSkills` |
+| `skills/get` | `/api/get_skill`（`include_manifest:true`） | skill_resources.go の `getServedSkill` |
+| `resources/read` | `/api/get_skill`（`path` と `max_bytes`） | skill_resources.go の `readSkillResource` |
+
+URI は `skill://<スキル名>/<スキル内のパス>`。digest・size・frontmatter は gkill_server が返した値をそのまま写す。
 
 ### 4.4 IDF（ファイル）の3つの渡し方
 

@@ -32,6 +32,7 @@
 
   <h2>Skills</h2>
   <p>A skill is a set of instructions you give the AI in advance (for example: how to make a weekly summary, or which tags to put on a certain kind of record). Skills are saved for each user, and the same skills can be used whichever AI assistant connects. Before working, the AI checks the list of skills, and reads the skills that fit before it starts.</p>
+  <p>In AI apps that support receiving skills (such as recent versions of Claude, Claude Code and VS Code), gkill's skills are listed automatically as the app's skills. In apps that do not support it (such as ChatGPT), the AI can still ask gkill and read the same skills. Neither needs any setting in gkill.</p>
   <p>A skill is one folder, with <code>SKILL.md</code> at its top. At the start of <code>SKILL.md</code>, write the name and description in the following form, followed by the steps. You can also put files such as reference material, scripts and assets in the same folder.</p>
   <pre><code>---
 name: weekly-summary
@@ -41,18 +42,19 @@ description: Steps for making the weekly summary
 1. ...</code></pre>
   <table>
     <tr><th>Operation</th><th>How</th></tr>
-    <tr><td>Add or replace</td><td>In “Skills” on the Settings screen, press “Upload zip” and choose the folder made into a zip. After checking “Files to add”, “Files to change” and “Files to delete”, press “Apply”, and a skill with the same name is replaced as a whole.</td></tr>
+    <tr><td>Add or replace</td><td>In “Skills” on the Settings screen, press “Upload zip or md” and choose the folder made into a zip, or the <code>SKILL.md</code> file itself. Check “Files to add”, “Files to change” and “Files to delete”, then press “Apply”. If there is already a skill with the same name, a zip replaces it as a whole, while an md replaces only <code>SKILL.md</code> and keeps the other files.</td></tr>
     <tr><td>Check or take out the contents</td><td>“View” shows the contents of each file. “Download” saves it as a zip, which you can fix on your side and upload again as it is.</td></tr>
     <tr><td>Delete</td><td>“Delete” in “Skills” on the Settings screen deletes the whole skill.</td></tr>
     <tr><td>Creating and fixing by AI</td><td>With a connection that can write, the AI can create skills and rewrite their files. The AI cannot delete skills.</td></tr>
   </table>
-  <p>The contents of the zip are taken in by the following rules.</p>
+  <p>What you upload is taken in by the following rules.</p>
   <ul>
-    <li>The skill's name is decided by the <code>name</code> written in <code>SKILL.md</code> inside the zip (not by the zip's file name or folder name).</li>
-    <li>If the contents are wrapped in one folder level (for example, when you upload a “Download”ed zip again as it is), that level is removed when taking it in.</li>
+    <li>The skill's name is decided by the <code>name</code> written in <code>SKILL.md</code> (not by the file name of the zip or md, or the folder name).</li>
+    <li>A zip made directly from the files, without a folder around them, can also be taken in. If the contents are wrapped in one folder level (for example, when you upload a “Download”ed zip again as it is), that level is removed when taking it in.</li>
+    <li>Even if the zip has no <code>SKILL.md</code>, when there is exactly one md with a name and description at its top level, it is taken in as <code>SKILL.md</code>. When you upload only an md, its file name can also be anything. In both cases, an md without the name and description at the start cannot be taken in.</li>
     <li>Files and folders starting with a dot, <code>__MACOSX</code>, <code>Thumbs.db</code> and <code>desktop.ini</code> are not taken in (they appear as “Ignored files” in the check before uploading).</li>
     <li>A name can use lowercase letters, numbers and hyphens (up to 64 characters), and must start and end with a letter or number.</li>
-    <li>File names (and folder names) can use letters, numbers and <code>._-</code>, and must start with a letter or number. They cannot end with a dot. <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code>–<code>COM9</code> and <code>LPT1</code>–<code>LPT9</code> (names reserved by Windows) cannot be used, regardless of case or extension (<code>con.txt</code> cannot be used either). Names that differ only in case, or a file and a folder with the same name (for example, a file <code>a</code> and <code>a/b</code> inside a folder <code>a</code>), cannot be placed at the same time. If any file breaks these rules, the upload stops with “The zip cannot be read as a skill”.</li>
+    <li>File names (and folder names) can use letters, numbers and <code>._-</code>, and must start with a letter or number. They cannot end with a dot. <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code>–<code>COM9</code> and <code>LPT1</code>–<code>LPT9</code> (names reserved by Windows) cannot be used, regardless of case or extension (<code>con.txt</code> cannot be used either). Names that differ only in case, or a file and a folder with the same name (for example, a file <code>a</code> and <code>a/b</code> inside a folder <code>a</code>), cannot be placed at the same time. If any file breaks these rules, the upload stops with “The uploaded file cannot be read as a skill”.</li>
   </ul>
   <div class="tip">
     <strong>Tip:</strong> Changes to skills take effect right away, and no history of changes is kept (“Apply” on the Settings screen is not needed). Before having the AI fix a skill, keep a copy with “Download” if needed. Scripts are not run by gkill.

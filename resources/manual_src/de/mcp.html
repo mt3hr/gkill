@@ -32,6 +32,7 @@
 
   <h2>Skills</h2>
   <p>Skills sind Anleitungen, die Sie der KI mitgeben (z. B. wie eine Wochenzusammenfassung erstellt wird oder welche Tags eine bestimmte Art von Eintrag bekommt). Sie werden je Benutzer gespeichert, und Sie können dieselben Skills verwenden, gleich mit welchem KI-Assistenten Sie sich verbinden. Vor der Arbeit prüft die KI die Liste der Skills und liest die passenden, bevor sie loslegt.</p>
+  <p>In KI-Apps, die Skills empfangen können (etwa neuere Versionen von Claude, Claude Code und VS Code), erscheinen die Skills von gkill automatisch als Skills der App. In anderen Apps (etwa ChatGPT) kann die KI weiterhin bei gkill nachfragen und dieselben Skills lesen. In gkill ist dafür nichts einzustellen.</p>
   <p>Ein Skill ist ein Ordner mit einer <code>SKILL.md</code> an oberster Stelle. Schreiben Sie an den Anfang der <code>SKILL.md</code> Name und Beschreibung in der folgenden Form und dahinter die Schritte. Weitere Dateien wie Referenzmaterial, Skripte oder Ressourcen können Sie in denselben Ordner legen.</p>
   <pre><code>---
 name: weekly-summary
@@ -41,18 +42,19 @@ description: Schritte zum Erstellen der Wochenzusammenfassung
 1. ...</code></pre>
   <table>
     <tr><th>Aktion</th><th>Vorgehen</th></tr>
-    <tr><td>Hinzufügen und ersetzen</td><td>Drücken Sie in den Einstellungen unter „Skills“ auf „Zip hochladen“ und wählen Sie den als zip gepackten Ordner. Prüfen Sie „Hinzugefügte Dateien“, „Geänderte Dateien“ und „Gelöschte Dateien“ und drücken Sie dann „Anwenden“; ein Skill mit demselben Namen wird vollständig ersetzt.</td></tr>
+    <tr><td>Hinzufügen und ersetzen</td><td>Drücken Sie in den Einstellungen unter „Skills“ auf „Zip oder md hochladen“ und wählen Sie den als zip gepackten Ordner oder direkt die Datei <code>SKILL.md</code>. Prüfen Sie „Hinzugefügte Dateien“, „Geänderte Dateien“ und „Gelöschte Dateien“ und drücken Sie dann „Anwenden“. Gibt es schon einen Skill mit demselben Namen, ersetzt eine zip ihn vollständig; eine md ersetzt nur die <code>SKILL.md</code>, die anderen Dateien bleiben erhalten.</td></tr>
     <tr><td>Inhalt prüfen und mitnehmen</td><td>Mit „Anzeigen“ sehen Sie den Inhalt jeder Datei. Mit „Herunterladen“ speichern Sie den Skill als zip, können ihn lokal überarbeiten und unverändert wieder hochladen.</td></tr>
     <tr><td>Löschen</td><td>Mit „Löschen“ unter „Skills“ in den Einstellungen löschen Sie den Skill vollständig.</td></tr>
     <tr><td>Anlegen und Überarbeiten durch die KI</td><td>Bei Verbindungen mit Schreibrecht kann die KI Skills anlegen und Dateien überschreiben. Löschen kann die KI Skills nicht.</td></tr>
   </table>
-  <p>Der Inhalt der zip wird nach folgenden Regeln übernommen.</p>
+  <p>Was Sie hochladen, wird nach folgenden Regeln übernommen.</p>
   <ul>
-    <li>Der Name des Skills ergibt sich aus dem <code>name</code> in der <code>SKILL.md</code> in der zip (nicht aus dem Datei- oder Ordnernamen der zip).</li>
-    <li>Ist der Inhalt in genau eine Ordnerebene eingepackt (etwa wenn Sie eine mit „Herunterladen“ gespeicherte zip unverändert wieder hochladen), wird diese Ebene entfernt.</li>
+    <li>Der Name des Skills ergibt sich aus dem <code>name</code> in der <code>SKILL.md</code> (nicht aus dem Dateinamen der zip oder md und nicht aus dem Ordnernamen).</li>
+    <li>Auch eine zip, in die die Dateien direkt und ohne umgebenden Ordner gepackt wurden, wird übernommen. Ist der Inhalt in genau eine Ordnerebene eingepackt (etwa wenn Sie eine mit „Herunterladen“ gespeicherte zip unverändert wieder hochladen), wird diese Ebene entfernt.</li>
+    <li>Enthält die zip keine <code>SKILL.md</code>, aber auf der obersten Ebene genau eine md mit Name und Beschreibung, wird diese als <code>SKILL.md</code> übernommen. Auch wenn Sie nur eine md hochladen, ist der Dateiname beliebig. In beiden Fällen kann eine md ohne Name und Beschreibung am Anfang nicht übernommen werden.</li>
     <li>Dateien und Ordner, die mit einem Punkt beginnen, sowie <code>__MACOSX</code>, <code>Thumbs.db</code> und <code>desktop.ini</code> werden nicht übernommen (sie erscheinen bei der Prüfung vor dem Hochladen als „Ignorierte Dateien“).</li>
     <li>Im Namen sind Kleinbuchstaben, Ziffern und Bindestriche erlaubt (bis zu 64 Zeichen); erstes und letztes Zeichen müssen Buchstabe oder Ziffer sein.</li>
-    <li>In Dateinamen (ebenso Ordnernamen) sind Buchstaben, Ziffern und <code>._-</code> erlaubt; das erste Zeichen muss Buchstabe oder Ziffer sein. Ein Punkt am Ende ist nicht erlaubt. <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code> bis <code>COM9</code> und <code>LPT1</code> bis <code>LPT9</code> (reservierte Namen unter Windows) sind unabhängig von Groß-/Kleinschreibung und Dateiendung nicht erlaubt (auch <code>con.txt</code> nicht). Namen, die sich nur in Groß-/Kleinschreibung unterscheiden, sowie eine Datei und ein Ordner mit demselben Namen (z. B. die Datei <code>a</code> und <code>a/b</code> im Ordner <code>a</code>) können nicht gleichzeitig vorhanden sein. Gibt es eine Datei, die diese Regeln verletzt, bricht das Hochladen mit „Das Zip kann nicht als Skill gelesen werden“ ab.</li>
+    <li>In Dateinamen (ebenso Ordnernamen) sind Buchstaben, Ziffern und <code>._-</code> erlaubt; das erste Zeichen muss Buchstabe oder Ziffer sein. Ein Punkt am Ende ist nicht erlaubt. <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code> bis <code>COM9</code> und <code>LPT1</code> bis <code>LPT9</code> (reservierte Namen unter Windows) sind unabhängig von Groß-/Kleinschreibung und Dateiendung nicht erlaubt (auch <code>con.txt</code> nicht). Namen, die sich nur in Groß-/Kleinschreibung unterscheiden, sowie eine Datei und ein Ordner mit demselben Namen (z. B. die Datei <code>a</code> und <code>a/b</code> im Ordner <code>a</code>) können nicht gleichzeitig vorhanden sein. Gibt es eine Datei, die diese Regeln verletzt, bricht das Hochladen mit „Die hochgeladene Datei kann nicht als Skill gelesen werden“ ab.</li>
   </ul>
   <div class="tip">
     <strong>Tipp:</strong> Änderungen an Skills gelten sofort, und es wird kein Änderungsverlauf gespeichert („Anwenden“ in den Einstellungen ist nicht nötig). Bevor Sie die KI etwas überarbeiten lassen, sichern Sie bei Bedarf eine Kopie mit „Herunterladen“. Skripte werden in gkill nicht ausgeführt.

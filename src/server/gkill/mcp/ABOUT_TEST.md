@@ -2,7 +2,7 @@
 
 ## 概要
 
-MCP (Model Context Protocol) サーバのテスト。1207テスト（46ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 13 + プラグイン1 = 14ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 44 + プラグイン1 = 45ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、旧 Node 実装とのゴールデン一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
+MCP (Model Context Protocol) サーバのテスト。1219テスト（48ファイル）で3種のMCPサーバ（Read専用・Write専用・Read/Write統合）の入力バリデーション、データ正規化、定数定義、ツールハンドラ（Read サーバ 13 + プラグイン1 = 14ツール、Write サーバ 40（書き込み31 + Read便利9）+ プラグイン1 = 41ツール、統合サーバ 44 + プラグイン1 = 45ツール。プラグインツールは3サーバ共通）、APIクライアント、サーバライフサイクル、OAuth 2.1認証（RFC 9728/8707/7591対応）、ファイルリンク配信、プラグイン本文の get_kyous へのインライン埋め込みとHTML→テキスト変換、ログ、設定ファイル、旧 Node 実装とのゴールデン一致をカバーする（テスト数は `t.Run` のサブテスト宣言の静的計数）。
 
 2026-09-20 に Node.js 実装（旧 `src/mcp`、vitest 28 ファイル）を Go へ移した。旧テストの `describe` → `TestXxx`、`test` → `t.Run("<原文のタイトル>")` で 1:1 に対応し、タイトル集合の照合で未移植 0 を確認してある（意図した例外は [ADR-0631](../../../../documents/adr/0631-mcp-lives-in-gkill-server.md)）。
 
@@ -35,6 +35,8 @@ Go `testing` パッケージ（gkill 本体への往復は `mockClient`（`mock_
 | `status_tool_test.go` | ツール一覧の世代 `schema_revision`（`status_tool.go`）の計算と `gkill_status` への焼き込み |
 | `help_topics_test.go` | `gkill_get_mcp_help`（`help_topics.go`）: 全 topic に本文があること、名指しするツール名の実在、3サーバ搭載、未知の topic の拒否 |
 | `skill_handlers_test.go` | スキルの4ツール（`skill_handlers.go`。ADR-0634）: gkill の `/api/get_skill_list` / `/api/get_skill` / `/api/write_skill_file` へ送る要求の形（`path` 指定時だけ `max_bytes`、add は `revision` を送らない、SKILL.md の frontmatter は JSON 文字列で書く、`body` / `content` は trim しない、add の `description` は trim して空なら gkill へ送らずに拒む）、画像は `gkill_get_idf_file` と同じ image ブロックで届きテキスト表現に base64 を載せないこと、PDF 等の非画像バイナリは image ブロックを作らず `structuredContent` の `file_content_base64` を残すこと、`mime_type` / `is_image` の拡張子表（大小無視・`.pdf`・未知は `application/octet-stream`）、上限超過で中身を省いたときの `warnings`、一覧が空のときの要約、409（revision の食い違い）がそのまま AI へ返ること、read サーバでは書けないこと、削除ツール `gkill_delete_skill` がどのサーバの一覧にも載らず呼んでも `Unknown tool` になること、`gkill_status` の `skills[]` と取得失敗時の `skills_error` |
+| `modern_protocol_test.go` | 新しい版（2026-07-28）の受け口（`modern_protocol.go`。ADR-0640）: 版の判定（`initialize` は何が付いていても旧版、`_meta` に progressToken だけなら旧版）、`tools/list` と `tools/call` が旧版と同じ中身を返すこと、`server/discover` の宣言、封筒・ヘッダ・版の誤りの番号と HTTP ステータス、実ポートの `/mcp` で新旧が同居すること、切れた gkill のセッションの 401、並行要求で利用者が混ざらないこと |
+| `skill_resources_test.go` | Skills 拡張（`skill_resources.go`。ADR-0640）: `skills/list` / `skills/get` / `resources/list` / `resources/read` の形と gkill へ送る要求、配らないスキルとその理由のログ、「配っていない」（`-32602`）と「gkill の障害」（`-32603`）の区別、上限で中身が省かれたファイルを空として返さないこと、mimeType の固定表 |
 | `schema_contract_test.go` | 「tools/list どおりに呼ぶと失敗しない」の契約: スキーマのキー集合 = 正規化器の受理集合 − 廃止済み、全ツールをスキーマの全プロパティ指定で呼んで未知キーで拒否されないこと、3サーバの同名ツールが同じ JSON、`initialize` の version・説明文の印・応答の `schema_revision` の一致 |
 | `tool_schema_budget_test.go` | tools/list のバイト量が予算ファイル `tool_schema_budget.json` の範囲内であること（超過で失敗、1024 バイト以上の減少でも予算の追随を要求）、計測の決定性、over / under / missing の判定と文言 |
 | `start_spec_test.go` | 3サーバの `StartSpec` の宣言値固定。scope / 既定ポート / file-link 可否・3サーバ間の重複禁止・bootstrap が `spec.Scope` を OAuthServer へ渡す配線。`server_start` ログの世代情報 `startInfo` と、stdio・http の両トランスポートがそれを出すこと |

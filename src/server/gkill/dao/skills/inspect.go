@@ -14,6 +14,16 @@ import (
 // 楽観ロックの照合に使うだけなので、AI が引数に書き写しやすい長さに切る。
 const revisionHexLength = 16
 
+// DigestOf は中身の SHA-256 を "sha256:<hex 64桁>" で返す（MCP の Skills 拡張の形）。
+// revision と違って切り詰めない。受け取った側が中身の照合に使う。
+func DigestOf(content []byte) string {
+	return formatDigest(sha256.Sum256(content))
+}
+
+func formatDigest(sum [sha256.Size]byte) string {
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
 // RevisionOf は中身の revision（SHA-256 の hex 先頭 16 桁）を返す。
 func RevisionOf(content []byte) string {
 	sum := sha256.Sum256(content)
@@ -25,9 +35,10 @@ func IsText(content []byte) bool {
 	return utf8.Valid(content) && bytes.IndexByte(content, 0) < 0
 }
 
-// inspection はファイルを読み通して得た revision とテキスト判定。
+// inspection はファイルを読み通して得た revision・全桁のダイジェストとテキスト判定。
 type inspection struct {
 	revision string
+	digest   string
 	isText   bool
 	size     int64
 }
@@ -75,8 +86,10 @@ func inspectReader(r io.Reader) (inspection, error) {
 	if len(carry) != 0 {
 		isText = false
 	}
+	sum := [sha256.Size]byte(hasher.Sum(nil))
 	return inspection{
-		revision: hex.EncodeToString(hasher.Sum(nil))[:revisionHexLength],
+		revision: hex.EncodeToString(sum[:])[:revisionHexLength],
+		digest:   formatDigest(sum),
 		isText:   isText,
 		size:     size,
 	}, nil

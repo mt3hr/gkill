@@ -165,15 +165,15 @@
 
 ### スキル系（13ファイル）
 
-`$GKILL_HOME/skills/<user_id>/<name>/` に置く利用者ごとのスキル（ADR-0634）。`write_skill_file_*` は **MCP 専用**（画面は `upload_skill` の丸ごと置き換えだけ）。
+`$GKILL_HOME/skills/<user_id>/<name>/` に置く利用者ごとのスキル（ADR-0634）。`write_skill_file_*` は **MCP 専用**（画面は `upload_skill` だけ）。
 
 | ファイル | 説明 |
 |---------|------|
-| `skill_types.go` | 応答で共用する型。`SkillInfo`（一覧の1行）/ `SkillFileInfo`（`revision` = 中身の SHA-256 の hex 先頭16桁。楽観ロックに渡す）/ `SkillDetail`（SKILL.md 全文とファイル一覧）/ `SkillFileContent`（テキストは `content`、バイナリは `content_base64`、`max_bytes` 超えは `content_omitted`）/ `SkillReplacePlan`（置き換えで何が起きるか） |
-| `get_skill_list_request.go` / `get_skill_list_response.go` | スキル一覧 |
-| `get_skill_request.go` / `get_skill_response.go` | 1つのスキルの中身（`path` を省くと SKILL.md とファイル一覧、指定すればそのファイル。`max_bytes` で本文の上限） |
+| `skill_types.go` | 応答で共用する型。`SkillInfo`（一覧の1行）/ `SkillFileInfo`（`revision` = 中身の SHA-256 の hex 先頭16桁。楽観ロックに渡す。`digest` は全桁で、`include_manifest` のときだけ載る）/ `SkillDetail`（SKILL.md 全文とファイル一覧）/ `SkillFileContent`（テキストは `content`、バイナリは `content_base64`、`max_bytes` 超えは `content_omitted`）/ `SkillReplacePlan`（置き換えで何が起きるか。`manifest_only` は md 単体の印） |
+| `get_skill_list_request.go` / `get_skill_list_response.go` | スキル一覧。`include_manifest` なら frontmatter の全項目と全ファイルの digest も載せる（MCP の Skills 拡張用。ADR-0640） |
+| `get_skill_request.go` / `get_skill_response.go` | 1つのスキルの中身（`path` を省くと SKILL.md とファイル一覧、指定すればそのファイル。`max_bytes` で本文の上限。`include_manifest` は一覧と同じ） |
 | `download_skill_request.go` / `download_skill_response.go` | zip を base64 で返す（クライアントは JSON 以外の応答を受け付けない） |
-| `upload_skill_request.go` / `upload_skill_response.go` | zip（`zip_base64`。data URI の接頭辞付きでもよい）で丸ごと置き換え。`dry_run` なら `plan` だけ返し `applied` は false |
+| `upload_skill_request.go` / `upload_skill_response.go` | zip（`zip_base64`。data URI の接頭辞付きでもよい）で丸ごと置き換え。md 単体も同じ欄で受け、既存なら `SKILL.md` だけ差し替える。`dry_run` なら `plan` だけ返し `applied` は false |
 | `write_skill_file_request.go` / `write_skill_file_response.go` | ファイル1つの書き込み（`revision` で上書きを守る）。MCP 専用 |
 | `delete_skill_request.go` / `delete_skill_response.go` | ファイル1つ（`path` + `revision`）またはスキル丸ごとの削除 |
 

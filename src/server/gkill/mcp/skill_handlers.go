@@ -6,6 +6,7 @@ package mcp
 // ツール。ファイルを触るのは gkill_server だけで、ここは /api/get_skill_list・/api/get_skill・
 // /api/write_skill_file を呼ぶ HTTP クライアント（ADR-0634）。定義は read_tools.go / write_tools.go
 // （verify_docs がツール数をそこから数える）、非公開の削除ツールは skill_delete_tool.go。
+// 対応クライアントへは、ツールを呼ばせずに Skills 拡張でも配る（skill_resources.go、ADR-0640）。
 
 import (
 	"encoding/json"

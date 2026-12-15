@@ -490,6 +490,7 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
 | ヘルプの参照 | 「gkillの検索の使い方をヘルプで調べてから、今週のタスクを一覧して」（AI が `gkill_get_mcp_help` で topic の本文を読む。gkill へは往復しない） |
 | 接続先の確認 | 「gkillのステータスを見せて」（`gkill_status` が接続先アカウント・版・ツール一覧の世代を返す） |
 | スキルの一覧 | 「gkillに保存したスキルの一覧を見せて」（`gkill_get_skill_list` が name / description / file_count / invalid_reason を返す。`gkill_status` の `skills[]` にも name / description だけ載る） |
+| スキルが自動で並ぶか | 対応クライアント（下の「スキルの自動配信」）で、スキルの一覧に gkill のスキルが出ているか |
 | スキルに従った作業 | 「gkillの『週次まとめ』のスキルを読んで作業して」（AI が `gkill_get_skill` で SKILL.md を読み、そこが指す付属ファイルを `path` で読んでから作業する。手順は `gkill_get_mcp_help` の `skills` topic） |
 | スキルの作成 | 「gkillに『週次まとめ』というスキルを作って」（`gkill_add_skill`。Write / ReadWrite サーバーのみ。反映はすぐで履歴は残らないので、AI は内容を利用者と合意してから書く） |
 
@@ -611,6 +612,22 @@ gkillは3種類のMCPサーバーを提供しています。用途に応じて�
 使い方の詳細（検索条件の意味・ページング・タスクの射影・ファイルの読み方・設定ツリーの説明欄・スキルの書式と書き方など）は
 どのサーバーにもある `gkill_get_mcp_help` が topic ごとに返します（スキルは `skills` topic）。ツール一覧の説明文は要約なので、
 AI が迷ったらまずこれを読ませてください。利用者が AI 向けに書いたスキル（手順書。`$GKILL_HOME/skills/<user_id>/<name>/` の SKILL.md と付属ファイル）は、一覧と読み取り（`gkill_get_skill_list` / `gkill_get_skill`）がどのサーバーにも入っており、作成と更新（`gkill_add_skill` / `gkill_update_skill`）は Write専用と Read/Write統合にあります。スキルの削除とバイナリファイルの追加は利用者が設定画面から行います（AI から消す手段は無く、反映はすぐで履歴も残らないので、AI には内容を合意してから書かせてください）。プラグイン一覧を返す `gkill_get_plugin_list` はどのサーバーにも入っています（読み取り専用）。プラグインが入れてくれた記録（Claude Code / Claude.ai / ChatGPT の会話ログ等）の本文は、`gkill_get_kyous` に `include_plugin_content:true` を渡すと検索結果にそのまま埋め込まれます（Write専用サーバーには `gkill_get_kyous` が無いので本文は読めません）。詳細は [`src/server/gkill/mcp/README.md`](../../src/server/gkill/mcp/README.md) を参照。
+
+### スキルの自動配信（Skills 拡張）
+
+gkill の MCP は、MCP の Skills 拡張（`io.modelcontextprotocol/skills`）でもスキルを配ります。対応クライアントでは、AI がツールを呼ばなくても、
+gkill のスキルがアプリのスキルとして並びます。gkill の側に設定はありません（3種類のサーバーのどれでも、stdio でも HTTP でも同じです）。
+
+| クライアント | 対応（2026-12 の公開資料の時点） |
+|---|---|
+| Claude（claude.ai のコネクタ） | 公開ベータ。組織のプランでは管理者の有効化が要る |
+| Claude Code | 公開ベータ（v2.1.331 以降） |
+| VS Code（GitHub Copilot） | 1.147 以降で既定で有効 |
+| ChatGPT / Codex | 未対応。今までどおり `gkill_get_skill_list` / `gkill_get_skill` で読む |
+
+- 2種類のサーバー（Read専用と Read/Write統合など）を両方つなぐと、同じスキルがサーバーの名前違いで2つ並びます。
+- 並ばないスキルがあるときは、MCP のログの `skill_not_served` に理由が出ます（`SKILL.md` が読めない、`name` がフォルダ名と違う、512 ファイルか 16 MiB を超えている、など）。
+- 対応クライアントは新しい版のプロトコル（`2026-07-28`）で話し、ほかのクライアントは今までの版（`2024-11-05`）のまま同じ口につながります（[ADR-0640](../adr/0640-serve-skills-over-mcp-skills-extension.md)）。
 
 ### デフォルトポート
 

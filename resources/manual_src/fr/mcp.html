@@ -32,6 +32,7 @@
 
   <h2>Compétences</h2>
   <p>Une compétence est un guide confié à l'IA (par exemple : comment faire le bilan de la semaine, quels tags mettre sur un certain type d'enregistrement). Les compétences sont enregistrées par utilisateur, et les mêmes sont utilisées quel que soit l'assistant IA qui se connecte. Avant de travailler, l'IA consulte la liste des compétences et lit celles qui correspondent.</p>
+  <p>Dans les applications d'IA qui savent recevoir des compétences (comme les versions récentes de Claude, Claude Code et VS Code), les compétences de gkill apparaissent automatiquement parmi celles de l'application. Dans les autres (comme ChatGPT), l'IA peut aussi interroger gkill et lire les mêmes compétences. Aucun réglage n'est nécessaire dans gkill.</p>
   <p>Une compétence est un dossier, avec <code>SKILL.md</code> à sa racine. Au début de <code>SKILL.md</code>, écrivez le nom et la description sous la forme suivante, puis les étapes. Vous pouvez aussi mettre dans le même dossier d'autres fichiers : documents de référence, scripts, ressources, etc.</p>
   <pre><code>---
 name: weekly-summary
@@ -41,18 +42,19 @@ description: Procédure pour faire le bilan de la semaine
 1. ...</code></pre>
   <table>
     <tr><th>Action</th><th>Méthode</th></tr>
-    <tr><td>Ajouter ou remplacer</td><td>Dans « Compétences » de l'écran des paramètres, appuyez sur « Téléverser un zip » et choisissez le dossier compressé en zip. Vérifiez « Fichiers ajoutés », « Fichiers modifiés » et « Fichiers supprimés », puis appuyez sur « Appliquer » : la compétence de même nom est entièrement remplacée.</td></tr>
+    <tr><td>Ajouter ou remplacer</td><td>Dans « Compétences » de l'écran des paramètres, appuyez sur « Téléverser un zip ou un md » et choisissez le dossier compressé en zip, ou le fichier <code>SKILL.md</code> lui-même. Vérifiez « Fichiers ajoutés », « Fichiers modifiés » et « Fichiers supprimés », puis appuyez sur « Appliquer ». S'il existe déjà une compétence de même nom, un zip la remplace entièrement ; un md ne remplace que <code>SKILL.md</code> et conserve les autres fichiers.</td></tr>
     <tr><td>Consulter ou récupérer le contenu</td><td>« Afficher » montre le contenu de chaque fichier. « Télécharger » l'enregistre en zip, que vous pouvez corriger chez vous et téléverser de nouveau tel quel.</td></tr>
     <tr><td>Supprimer</td><td>« Supprimer » dans « Compétences » de l'écran des paramètres supprime la compétence en entier.</td></tr>
     <tr><td>Création et correction par l'IA</td><td>Avec une connexion qui permet l'écriture, l'IA peut créer des compétences et réécrire leurs fichiers. L'IA ne peut pas supprimer de compétence.</td></tr>
   </table>
-  <p>Le contenu du zip est importé selon les règles suivantes.</p>
+  <p>Ce que vous téléversez est importé selon les règles suivantes.</p>
   <ul>
-    <li>Le nom de la compétence est le <code>name</code> écrit dans le <code>SKILL.md</code> du zip (et non le nom du fichier zip ou du dossier).</li>
-    <li>Si le contenu est enveloppé dans un seul niveau de dossier (par exemple quand vous téléversez tel quel un zip obtenu avec « Télécharger »), ce niveau est retiré à l'import.</li>
+    <li>Le nom de la compétence est le <code>name</code> écrit dans <code>SKILL.md</code> (et non le nom du fichier zip ou md, ni celui du dossier).</li>
+    <li>Un zip créé directement à partir des fichiers, sans dossier autour, peut aussi être importé. Si le contenu est enveloppé dans un seul niveau de dossier (par exemple quand vous téléversez tel quel un zip obtenu avec « Télécharger »), ce niveau est retiré à l'import.</li>
+    <li>Même si le zip ne contient pas de <code>SKILL.md</code>, s'il y a exactement un md avec un nom et une description au premier niveau, il est importé comme <code>SKILL.md</code>. Quand vous téléversez seulement un md, son nom de fichier est également libre. Dans les deux cas, un md sans nom ni description au début ne peut pas être importé.</li>
     <li>Les fichiers et dossiers commençant par un point, <code>__MACOSX</code>, <code>Thumbs.db</code> et <code>desktop.ini</code> ne sont pas importés (ils apparaissent dans « Fichiers ignorés » lors de la vérification avant le téléversement).</li>
     <li>Le nom ne peut contenir que des lettres minuscules, des chiffres et des traits d'union (64 caractères au plus), et doit commencer et finir par une lettre ou un chiffre.</li>
-    <li>Les noms de fichiers (et de dossiers) ne peuvent contenir que des lettres, des chiffres et <code>._-</code>, et doivent commencer par une lettre ou un chiffre. Ils ne peuvent pas finir par un point. <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code> à <code>COM9</code> et <code>LPT1</code> à <code>LPT9</code> (noms réservés de Windows) sont interdits, quelle que soit la casse et avec ou sans extension (<code>con.txt</code> est aussi interdit). Deux noms qui ne diffèrent que par la casse, ou un fichier et un dossier de même nom (par exemple le fichier <code>a</code> et <code>a/b</code> dans le dossier <code>a</code>), ne peuvent pas coexister. Si un fichier ne respecte pas ces règles, le téléversement s'arrête sur « Le zip ne peut pas être lu comme une compétence ».</li>
+    <li>Les noms de fichiers (et de dossiers) ne peuvent contenir que des lettres, des chiffres et <code>._-</code>, et doivent commencer par une lettre ou un chiffre. Ils ne peuvent pas finir par un point. <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1</code> à <code>COM9</code> et <code>LPT1</code> à <code>LPT9</code> (noms réservés de Windows) sont interdits, quelle que soit la casse et avec ou sans extension (<code>con.txt</code> est aussi interdit). Deux noms qui ne diffèrent que par la casse, ou un fichier et un dossier de même nom (par exemple le fichier <code>a</code> et <code>a/b</code> dans le dossier <code>a</code>), ne peuvent pas coexister. Si un fichier ne respecte pas ces règles, le téléversement s'arrête sur « Le fichier téléversé ne peut pas être lu comme une compétence ».</li>
   </ul>
   <div class="tip">
     <strong>Astuce :</strong> les modifications de compétences s'appliquent aussitôt, et aucun historique n'est conservé (« Appliquer » de l'écran des paramètres n'est pas nécessaire). Avant de demander une correction à l'IA, faites si besoin une copie avec « Télécharger ». gkill n'exécute pas les scripts.

@@ -352,17 +352,17 @@ stateDiagram-v2
     AppConfig --> NewBoardName: ボード名新規作成
     AppConfig --> ManageSkillList: スキル一覧
     ManageSkillList --> BrowseSkillFiles: 表示（スキルの本文と付属ファイルの閲覧）
-    ManageSkillList --> ConfirmUploadSkill: zip を選ぶ → 変更計画の確認
+    ManageSkillList --> ConfirmUploadSkill: zip か md を選ぶ → 変更計画の確認
     ManageSkillList --> ConfirmDeleteSkill: 削除
     AppConfig --> ServerConfig: サーバ設定へ
 ```
 
 **アプリケーション設定（AppConfig）:** TagStruct, RepStruct, KFTLTemplate, DeviceStruct, RepTypeStruct の各構造を編集
 
-**スキル一覧（ManageSkillList、`manage-skill-list-dialog.vue`）:** MCP 向けスキル（サーバ側のユーザー別スキル置き場にある本文 Markdown と付属ファイル）の一覧・閲覧・zip ダウンロード・zip アップロード（丸ごと置き換え）・削除。ファイル単位の編集は持たない。設定の「適用」とは独立したエンティティで、ServerConfig と同じくダイアログ自身が API を呼ぶ（`use-manage-skill-list-dialog.ts`）
+**スキル一覧（ManageSkillList、`manage-skill-list-dialog.vue`）:** MCP 向けスキル（サーバ側のユーザー別スキル置き場にある本文 Markdown と付属ファイル）の一覧・閲覧・zip ダウンロード・アップロード（zip は丸ごと置き換え、md は本文だけ差し替え）・削除。ファイル単位の編集は持たない。設定の「適用」とは独立したエンティティで、ServerConfig と同じくダイアログ自身が API を呼ぶ（`use-manage-skill-list-dialog.ts`）
 
 - BrowseSkillFiles（`browse-skill-files-dialog.vue`）: 一覧の「表示」から。ファイル一覧と選んだファイルの中身を素のテキストで出す（Markdown / HTML として描画しない）
-- ConfirmUploadSkill（`confirm-upload-skill-dialog.vue`）: 「zipをアップロード」でファイルを選ぶと、まず `dry_run` でサーバへ送り、返ってきた計画（新規か置き換えか、追加・変更・削除・無視されるファイル）をこのダイアログに出す。「適用」で同じ zip をもう一度送って置き換える。エラーが無ければ必ずこの確認を挟む
+- ConfirmUploadSkill（`confirm-upload-skill-dialog.vue`）: 「zip・mdをアップロード」でファイルを選ぶと、まず `dry_run` でサーバへ送り、返ってきた計画（新規か置き換えか、追加・変更・削除・無視されるファイル）をこのダイアログに出す。「適用」で同じファイルをもう一度送って置き換える。エラーが無ければ必ずこの確認を挟む
 - ConfirmDeleteSkill（`confirm-delete-skill-dialog.vue`）: 一覧の「削除」から。スキルを丸ごと消す
 - zip ダウンロードはダイアログを開かず、その場で保存する
 

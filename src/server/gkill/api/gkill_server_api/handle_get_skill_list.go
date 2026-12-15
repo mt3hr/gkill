@@ -23,6 +23,8 @@ import (
 // 画面の一覧と、MCP の gkill_get_skill_list / gkill_status が使います。
 // SKILL.md が無い・frontmatter が壊れているスキルも invalid_reason 付きで返します
 // （一覧から消すと、利用者が壊れていることに気づけず直せないため）。
+// include_manifest を立てると、各スキルの frontmatter の全項目と全ファイルの digest も返します
+// （MCP の Skills 拡張用。全ファイルを読むので、使わない画面と gkill_get_skill_list は立てません。ADR-0640）。
 func (g *GkillServerAPI) HandleGetSkillList(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
@@ -65,6 +67,30 @@ func (g *GkillServerAPI) HandleGetSkillList(w http.ResponseWriter, r *http.Reque
 	}
 
 	userID := AuthFromContext(r.Context()).UserID
+	if request.IncludeManifest {
+		details, err := g.GkillDAOManager.SkillStore.ListDetails(userID)
+		if err != nil {
+			err = fmt.Errorf("error at list skill details user id = %s: %w", userID, err)
+			slog.Log(r.Context(), gkill_log.Debug, "error at list skill details", "error", fmt.Sprintf("%q", err))
+			response.Errors = append(response.Errors, skillStoreGkillError(err, request.LocaleName, message.GetSkillListError, "FAILED_GET_SKILL_LIST_MESSAGE"))
+			return
+		}
+		for _, detail := range details {
+			info := &req_res.SkillInfo{
+				Name:          detail.Name,
+				Description:   detail.Description,
+				UpdatedTime:   detail.UpdatedTime,
+				FileCount:     len(detail.Files),
+				InvalidReason: detail.InvalidReason,
+				Frontmatter:   detail.Frontmatter,
+			}
+			for _, file := range detail.Files {
+				info.Files = append(info.Files, toSkillFileInfo(file, true))
+			}
+			response.Skills = append(response.Skills, info)
+		}
+		return
+	}
 	summaries, err := g.GkillDAOManager.SkillStore.List(userID)
 	if err != nil {
 		err = fmt.Errorf("error at list skills user id = %s: %w", userID, err)

@@ -39,12 +39,12 @@ gkill_server_api/
 ├── export_plugin_html.go            # 出力: プラグイン固有の記録の本文を焼き込む（上限・警告 MSG000096）
 ├── export_sidecar.go                # 出力: 同名フォルダの中身（名前は内容ハッシュ）と ZIP
 ├── export_html_render.go            # 出力: 焼き込みの JSON の型とガワへの差し込み
-├── handle_*.go                      # 各エンドポイントのハンドラ（実装102ファイル + テスト27ファイル）
-└── *_test.go                        # テスト全67ファイル（handle_*_test.go 27本を含む。一覧は ABOUT_TEST.md）
+├── handle_*.go                      # 各エンドポイントのハンドラ（実装102ファイル + テスト28ファイル）
+└── *_test.go                        # テスト全68ファイル（handle_*_test.go 28本を含む。一覧は ABOUT_TEST.md）
 ```
 
-**合計: 201ファイル**（基盤30 + ハンドラ実装102 + テスト67 + README.md 1 + ABOUT_TEST.md 1）
-`.go` だけなら199ファイル。`handle_*.go` という名前のファイルは129あるが、うち27はテスト。
+**合計: 202ファイル**（基盤30 + ハンドラ実装102 + テスト68 + README.md 1 + ABOUT_TEST.md 1）
+`.go` だけなら200ファイル。`handle_*.go` という名前のファイルは130あるが、うち28はテスト。
 
 ## GkillServerAPI 構造体
 
@@ -147,7 +147,7 @@ IP アドレス単位で 15 分間に 10 回までのログイン試行を許可
 | `handle_get_kyous_mcp.go` | MCP サーバ向け専用 Kyou 取得エンドポイント |
 | `handle_submit_kftl_text.go` | KFTL テキストのパース・実行（Web / Wear OS / MCP 共通の入口） |
 | `handle_parse_kftl_text.go` | KFTL テキストの解析だけ（書かない）。おかしな行・付くタグ・板名を返す。Web のメモ帳のピンク表示と未知タグ・板名の確認が使う |
-| `handle_upload_skill.go` | zip でスキルを丸ごと置き換える（新規なら作る）。ルート表では `wrapNoAuth` + `bodyUpload`（`/api/upload_files` と同じ枠。認証付き経路の 32MB 枠に載せない）で登録し、ハンドラ内で `getAccountFromSessionID` がセッションを検証する。`dry_run` なら書かずに追加・削除・変更・無視の計画だけ返し、本番は一時ディレクトリへ展開してから入れ替える（途中で失敗しても既存は残る）。失敗は `skill_errors.go` で 4xx / 500 へ写す |
+| `handle_upload_skill.go` | zip でスキルを丸ごと置き換える（新規なら作る）。`SKILL.md` 単体も受け、既存のスキルなら `SKILL.md` だけを差し替える（ADR-0640）。ルート表では `wrapNoAuth` + `bodyUpload`（`/api/upload_files` と同じ枠。認証付き経路の 32MB 枠に載せない）で登録し、ハンドラ内で `getAccountFromSessionID` がセッションを検証する。`dry_run` なら書かずに追加・削除・変更・無視の計画だけ返し、本番は一時ディレクトリへ展開してから入れ替える（途中で失敗しても既存は残る）。失敗は `skill_errors.go` で 4xx / 500 へ写す |
 
 ## フロントエンドルーティング
 

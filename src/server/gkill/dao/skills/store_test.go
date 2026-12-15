@@ -4,11 +4,13 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strconv"
@@ -191,6 +193,79 @@ func TestParseManifest(t *testing.T) {
 		if err == nil && manifest.Name != "weekly" {
 			t.Errorf("%s: name = %q", c.label, manifest.Name)
 		}
+	}
+}
+
+// 受け取った側（MCP のクライアント）は SKILL.md を自分で読んだ結果と突き合わせるので、値を勝手に変えない。
+func TestParseFrontmatterKeepsEveryFieldAsWritten(t *testing.T) {
+	fields, err := ParseFrontmatter([]byte("---\nname: weekly\ndescription: \"  週次  \"\nlicense: MIT\nreleased: 2024-01-01\nversion: 1.5\ncount: 3\nenabled: true\nnothing: null\nmetadata:\n  tags: [a, b]\n  at: 2024-01-01T00:00:00Z\n---\nbody\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"count":3,"description":"  週次  ","enabled":true,"license":"MIT","metadata":{"at":"2024-01-01T00:00:00Z","tags":["a","b"]},"name":"weekly","nothing":null,"released":"2024-01-01","version":1.5}`
+	if string(got) != want {
+		t.Errorf("frontmatter = %s\nwant %s", got, want)
+	}
+	for label, content := range map[string]string{
+		"no frontmatter": "# weekly\n",
+		"not a mapping":  "---\n- a\n---\n",
+		"non-string key": "---\nname: weekly\nmetadata:\n  1: a\n  b: c\n---\n",
+		"infinity":       "---\nname: weekly\nscore: .inf\n---\n",
+	} {
+		if fields, err := ParseFrontmatter([]byte(content)); !errors.Is(err, ErrInvalidFrontmatter) {
+			t.Errorf("%s: %v, %v", label, fields, err)
+		}
+	}
+}
+
+// 一覧の詳細版は Get と同じ中身を返し、ダイジェストは配るバイト列そのものの SHA-256。
+func TestListDetailsMatchesGet(t *testing.T) {
+	store := newTestStore(t)
+	mustWrite(t, store, testUser, "zeta", ManifestFileName, manifest("zeta", "last"), "")
+	mustWrite(t, store, testUser, "alpha", ManifestFileName, manifest("alpha", "first"), "")
+	mustWrite(t, store, testUser, "alpha", "assets/logo.png", []byte{0x89, 'P', 'N', 'G', 0x00}, "")
+	if err := os.MkdirAll(filepath.Join(store.Root(), testUser, "broken"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	details, err := store.ListDetails(testUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(details) != 3 || details[0].Name != "alpha" || details[1].Name != "broken" || details[2].Name != "zeta" {
+		t.Fatalf("details = %+v", details)
+	}
+	if details[1].InvalidReason == "" || details[1].Frontmatter != nil {
+		t.Errorf("broken = %+v", details[1])
+	}
+	skill, err := store.Get(testUser, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(details[0], skill) || skill.Frontmatter["name"] != "alpha" {
+		t.Errorf("details = %+v\nget = %+v", details[0], skill)
+	}
+	for _, file := range skill.Files {
+		for _, maxBytes := range []int64{0, 1} {
+			content, err := store.ReadFile(testUser, "alpha", file.Path, maxBytes)
+			if err != nil || content.Digest != file.Digest {
+				t.Errorf("%s (max %d): digest = %q, want %q (%v)", file.Path, maxBytes, content.Digest, file.Digest, err)
+			}
+			if maxBytes == 0 && DigestOf(content.Content) != file.Digest {
+				t.Errorf("%s: digest does not match the content", file.Path)
+			}
+		}
+	}
+	// 既知の値で形を固定する（空のファイルの SHA-256）
+	if got := DigestOf(nil); got != "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
+		t.Errorf("DigestOf(empty) = %s", got)
+	}
+	if empty, err := store.ListDetails("someone-else"); err != nil || len(empty) != 0 {
+		t.Errorf("empty list = %v, %v", empty, err)
 	}
 }
 
@@ -674,21 +749,61 @@ func TestParseUploadedZip(t *testing.T) {
 			}
 		}
 	})
-	t.Run("entries starting with ./ are ignored as dot-prefixed (current behavior)", func(t *testing.T) {
-		// "./SKILL.md" は要素 "." がドット始まりとして無視される。"./" を剥がす仕様ではなく、
-		// 全項目がそうなら「the zip has no files」、一部なら残りだけで判定される。現状の挙動の固定
-		cases := []struct {
-			label  string
-			items  []zipItem
-			detail string
-		}{
-			{"all entries", []zipItem{{name: "./SKILL.md", content: string(good)}, {name: "./docs/a.md", content: "x"}}, "the zip has no files"},
-			{"manifest only", []zipItem{{name: "./SKILL.md", content: string(good)}, {name: "docs/a.md", content: "x"}}, "missing at the top level"},
+	t.Run("shallow zips without a wrapper folder", func(t *testing.T) {
+		// フォルダで包まずに詰めた zip・"./" 付き・綴り違い・別名の md を、どれも同じスキルとして拾う
+		for label, items := range map[string][]zipItem{
+			"SKILL.md":                     {{name: "SKILL.md", content: string(good)}},
+			"Skill.md":                     {{name: "Skill.md", content: string(good)}},
+			"skill.md in a folder":         {{name: "weekly/skill.md", content: string(good)}},
+			"./SKILL.md":                   {{name: "./SKILL.md", content: string(good)}},
+			"another name":                 {{name: "weekly.md", content: string(good)}},
+			"another name, non-ascii":      {{name: "週報.md", content: string(good)}},
+			"another name in a folder":     {{name: "x/weekly.md", content: string(good)}},
+			"another name, with a wrapper": {{name: "./x/weekly.MD", content: string(good)}},
+		} {
+			uploaded, err := parseUploadedZip(makeZip(t, items...))
+			if err != nil {
+				t.Errorf("%s: %v", label, err)
+				continue
+			}
+			if uploaded.name != "weekly" || len(uploaded.files) != 1 || uploaded.files[0].path != ManifestFileName || uploaded.manifestOnly || !bytes.Equal(uploaded.manifest, good) {
+				t.Errorf("%s: uploaded = %+v", label, uploaded)
+			}
 		}
-		for _, c := range cases {
-			_, err := parseUploadedZip(makeZip(t, c.items...))
-			if !errors.Is(err, ErrInvalidZip) || !strings.Contains(DescribeError(err), c.detail) {
-				t.Errorf("%s: err = %v, want ErrInvalidZip containing %q", c.label, err, c.detail)
+	})
+	t.Run("another md is the manifest only when it is the only candidate", func(t *testing.T) {
+		// frontmatter の無い README.md は候補にならず、付属ファイルとして残る
+		uploaded, err := parseUploadedZip(makeZip(t,
+			zipItem{name: "./README.md", content: "# readme"},
+			zipItem{name: "./weekly.md", content: string(good)},
+			zipItem{name: "./docs/other.md", content: string(good)},
+		))
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths := []string{}
+		for _, file := range uploaded.files {
+			paths = append(paths, file.path)
+		}
+		if !slices.Equal(paths, []string{"README.md", ManifestFileName, "docs/other.md"}) {
+			t.Errorf("paths = %v", paths)
+		}
+		// SKILL.md があれば、ほかの md に frontmatter があっても SKILL.md を選ぶ
+		uploaded, err = parseUploadedZip(makeZip(t,
+			zipItem{name: "other.md", content: string(manifest("other", "d"))},
+			zipItem{name: "SKILL.md", content: string(good)},
+		))
+		if err != nil || uploaded.name != "weekly" || len(uploaded.files) != 2 {
+			t.Errorf("uploaded = %+v, %v", uploaded, err)
+		}
+		// 候補が2つなら選ばずに断り、名前を伝える
+		for label, items := range map[string][]zipItem{
+			"two candidates": {{name: "a.md", content: string(good)}, {name: "b.md", content: string(good)}},
+			"two spellings":  {{name: "SKILL.md", content: string(good)}, {name: "Skill.md", content: string(good)}},
+		} {
+			_, err := parseUploadedZip(makeZip(t, items...))
+			if !errors.Is(err, ErrInvalidZip) || !strings.Contains(DescribeError(err), "more than one") || !strings.Contains(DescribeError(err), items[1].name) {
+				t.Errorf("%s: err = %v", label, err)
 			}
 		}
 	})
@@ -699,6 +814,9 @@ func TestParseUploadedZip(t *testing.T) {
 		kind  error
 	}{
 		{"not a zip", nil, ErrInvalidZip},
+		{"parent reference after ./", []zipItem{{name: "SKILL.md", content: string(good)}, {name: "./../evil.sh", content: "x"}}, ErrInvalidZip},
+		{"same path twice after ./", []zipItem{{name: "SKILL.md", content: string(good)}, {name: "a.md", content: "x"}, {name: "./a.md", content: "y"}}, ErrInvalidZip},
+		{"only a md without frontmatter", []zipItem{{name: "weekly.md", content: "# weekly"}}, ErrInvalidZip},
 		{"zip slip", []zipItem{{name: "SKILL.md", content: string(good)}, {name: "../evil.sh", content: "x"}}, ErrInvalidZip},
 		{"absolute", []zipItem{{name: "SKILL.md", content: string(good)}, {name: "/etc/passwd", content: "x"}}, ErrInvalidZip},
 		{"drive letter", []zipItem{{name: "SKILL.md", content: string(good)}, {name: "C:/x", content: "x"}}, ErrInvalidZip},
@@ -718,6 +836,78 @@ func TestParseUploadedZip(t *testing.T) {
 		if _, err := parseUploadedZip(data); !errors.Is(err, c.kind) {
 			t.Errorf("%s: err = %v, want %v", c.label, err, c.kind)
 		}
+	}
+}
+
+// parseUpload は拡張子を受け取らないので、zip か SKILL.md 単体かを中身だけで見分ける。
+func TestParseUploadTellsManifestFromZip(t *testing.T) {
+	good := manifest("weekly", "d")
+	for label, data := range map[string][]byte{
+		"plain": good,
+		"bom":   append([]byte("\uFEFF"), good...),
+		"crlf":  bytes.ReplaceAll(good, []byte("\n"), []byte("\r\n")),
+	} {
+		uploaded, err := parseUpload(data)
+		if err != nil {
+			t.Errorf("%s: %v", label, err)
+			continue
+		}
+		if uploaded.name != "weekly" || !uploaded.manifestOnly || len(uploaded.files) != 1 || uploaded.files[0].revision != RevisionOf(data) {
+			t.Errorf("%s: uploaded = %+v", label, uploaded)
+		}
+	}
+	uploaded, err := parseUpload(makeTamperedZip(t, "", zipItem{name: "SKILL.md", content: string(good)}))
+	if err != nil || uploaded.manifestOnly {
+		t.Errorf("stored zip: %+v, %v", uploaded, err)
+	}
+	// テキストで frontmatter が無ければ「書き方が違う」、どちらでもなければ「読めない」
+	if _, err := parseUpload([]byte("# weekly\n手順\n")); !errors.Is(err, ErrInvalidFrontmatter) {
+		t.Errorf("md without frontmatter: %v", err)
+	}
+	if _, err := parseUpload([]byte{0xff, 0xfe, 0x2d, 0x00}); !errors.Is(err, ErrInvalidZip) {
+		t.Errorf("neither zip nor UTF-8 text: %v", err)
+	}
+}
+
+// SKILL.md 単体を既存のスキルへ上げると SKILL.md だけが変わり、付属ファイルとドットファイルは残る。
+func TestReplaceWithManifestOnlyKeepsAttachedFiles(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+
+	// 新規なら SKILL.md だけのスキルができる
+	plan, err := store.Replace(ctx, testUser, manifest("weekly", "v1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan.IsNew || !plan.ManifestOnly || !slices.Equal(plan.Added, []string{ManifestFileName}) {
+		t.Errorf("new plan = %+v", plan)
+	}
+	mustWrite(t, store, testUser, "weekly", "references/notes.md", []byte("notes"), "")
+	dotFile := filepath.Join(store.Root(), testUser, "weekly", ".notes")
+	if err := os.WriteFile(dotFile, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	second := manifest("weekly", "v2")
+	plan, err = store.PlanReplace(testUser, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.IsNew || !plan.ManifestOnly || len(plan.Removed) != 0 || !slices.Equal(plan.Changed, []string{ManifestFileName}) {
+		t.Errorf("plan = %+v", plan)
+	}
+	if _, err := store.Replace(ctx, testUser, second); err != nil {
+		t.Fatal(err)
+	}
+	skill, err := store.Get(testUser, "weekly")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skill.Description != "v2" || len(skill.Files) != 2 {
+		t.Errorf("skill = %+v", skill)
+	}
+	if _, err := os.Stat(dotFile); err != nil {
+		t.Errorf("dot file was removed: %v", err)
 	}
 }
 

@@ -42,7 +42,7 @@ import type { DeleteSkillRequest } from '@/classes/api/req_res/delete-skill-requ
 import type { GetSkillRequest } from '@/classes/api/req_res/get-skill-request'
 import type { SkillInfo } from '@/classes/api/req_res/get-skill-list-response'
 
-const plan = { name: 'weekly', is_new: false, added: ['a.md'], removed: ['old.md'], changed: ['SKILL.md'], ignored: [] }
+const plan = { name: 'weekly', is_new: false, added: ['a.md'], removed: ['old.md'], changed: ['SKILL.md'], ignored: [], manifest_only: false }
 
 function ok<T extends object>(extra: T) {
     return { errors: [], messages: [], ...extra }

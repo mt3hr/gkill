@@ -47,13 +47,17 @@ func skillStoreGkillError(err error, localeName string, failedCode string, faile
 	return &message.GkillError{ErrorCode: code, ErrorMessage: errorMessage, Cause: err}
 }
 
-// toSkillFileInfo は dao/skills のファイル情報を応答の形にする。
-func toSkillFileInfo(file *skills.FileInfo) *req_res.SkillFileInfo {
-	return &req_res.SkillFileInfo{
+// toSkillFileInfo は dao/skills のファイル情報を応答の形にする。digest は include_manifest のときだけ載せる。
+func toSkillFileInfo(file *skills.FileInfo, includeManifest bool) *req_res.SkillFileInfo {
+	info := &req_res.SkillFileInfo{
 		Path:        file.Path,
 		Size:        file.Size,
 		IsText:      file.IsText,
 		Revision:    file.Revision,
 		UpdatedTime: file.UpdatedTime,
 	}
+	if includeManifest {
+		info.Digest = file.Digest
+	}
+	return info
 }

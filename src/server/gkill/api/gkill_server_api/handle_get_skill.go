@@ -26,6 +26,7 @@ import (
 // max_bytes が正でファイルがそれより大きいときは中身を返さず content_omitted を立てます
 // （保存量に上限は無いが、MCP が AI へ渡す量だけを抑えるため。ADR-0634）。
 // 大文字小文字だけ違うパスやシンボリックリンクは辿りません。
+// include_manifest を立てると frontmatter の全項目と digest も返します（MCP の Skills 拡張用。ADR-0640）。
 func (g *GkillServerAPI) HandleGetSkill(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
@@ -88,7 +89,10 @@ func (g *GkillServerAPI) HandleGetSkill(w http.ResponseWriter, r *http.Request) 
 			Files:         []*req_res.SkillFileInfo{},
 		}
 		for _, file := range skill.Files {
-			detail.Files = append(detail.Files, toSkillFileInfo(file))
+			detail.Files = append(detail.Files, toSkillFileInfo(file, request.IncludeManifest))
+		}
+		if request.IncludeManifest {
+			detail.Frontmatter = skill.Frontmatter
 		}
 		response.Skill = detail
 		return
@@ -103,7 +107,7 @@ func (g *GkillServerAPI) HandleGetSkill(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	file := &req_res.SkillFileContent{
-		SkillFileInfo:  *toSkillFileInfo(&content.FileInfo),
+		SkillFileInfo:  *toSkillFileInfo(&content.FileInfo, request.IncludeManifest),
 		ContentOmitted: content.Omitted,
 	}
 	if !content.Omitted {

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -314,6 +315,79 @@ func TestSkillAPI_Flow(t *testing.T) {
 		status = postSkillAPI(t, tsURL+"/api/upload_skill", &req_res.UploadSkillRequest{SessionID: sessionID, LocaleName: "en", ZipBase64: "not base64!"}, broken)
 		if status != http.StatusBadRequest || !slices.Equal(errorCodesOf(broken.Errors), []string{message.InvalidUploadSkillRequestDataError}) {
 			t.Errorf("broken base64: status=%d errors=%+v", status, broken.Errors)
+		}
+	})
+
+	// SKILL.md 単体のアップロード（ADR-0640）。既存のスキルなら SKILL.md だけが変わり、付属ファイルは消えない
+	t.Run("SKILL.md 単体は付属ファイルを残して差し替える", func(t *testing.T) {
+		upload := func(content string, dryRun bool) (int, *req_res.UploadSkillResponse) {
+			res := &req_res.UploadSkillResponse{}
+			// Windows のブラウザは .md の MIME を空にすることがあり、その場合の data URI は application/octet-stream
+			status := postSkillAPI(t, tsURL+"/api/upload_skill", &req_res.UploadSkillRequest{SessionID: sessionID, LocaleName: "en", DryRun: dryRun,
+				ZipBase64: "data:application/octet-stream;base64," + base64.StdEncoding.EncodeToString([]byte(content))}, res)
+			return status, res
+		}
+		before := listSkills()[0].FileCount
+		for _, dryRun := range []bool{true, false} {
+			status, res := upload(skillTestManifest("weekly", "manifest only"), dryRun)
+			if status != http.StatusOK || res.Plan == nil || res.Applied == dryRun {
+				t.Fatalf("dry_run=%v: status=%d res=%+v", dryRun, status, res)
+			}
+			if !res.Plan.ManifestOnly || res.Plan.IsNew || len(res.Plan.Removed) != 0 || !slices.Equal(res.Plan.Changed, []string{"SKILL.md"}) {
+				t.Errorf("dry_run=%v: plan = %+v", dryRun, res.Plan)
+			}
+		}
+		after := listSkills()[0]
+		if after.Description != "manifest only" || after.FileCount != before {
+			t.Errorf("after = %+v, file count before = %d", after, before)
+		}
+		status, res := upload("# no frontmatter\n", false)
+		if status != http.StatusBadRequest || !slices.Equal(errorCodesOf(res.Errors), []string{message.InvalidSkillManifestError}) {
+			t.Errorf("md without frontmatter: status=%d errors=%+v", status, res.Errors)
+		}
+	})
+
+	// include_manifest を立てたときだけ digest と frontmatter が返る。立てない応答に混ざると、
+	// MCP の gkill_get_skill が AI へ渡す内容が黙って変わる
+	t.Run("include_manifest で digest と frontmatter が返る", func(t *testing.T) {
+		post := func(path string, body any) string {
+			t.Helper()
+			resp := postJSON(t, tsURL+path, body)
+			defer resp.Body.Close()
+			raw, err := io.ReadAll(resp.Body)
+			if err != nil || resp.StatusCode != http.StatusOK {
+				t.Fatalf("%s: status=%d err=%v", path, resp.StatusCode, err)
+			}
+			return string(raw)
+		}
+		for _, plain := range []string{
+			post("/api/get_skill_list", &req_res.GetSkillListRequest{SessionID: sessionID, LocaleName: "en"}),
+			post("/api/get_skill", &req_res.GetSkillRequest{SessionID: sessionID, LocaleName: "en", Name: "weekly"}),
+			post("/api/get_skill", &req_res.GetSkillRequest{SessionID: sessionID, LocaleName: "en", Name: "weekly", Path: "references/tags.md"}),
+		} {
+			if strings.Contains(plain, `"digest"`) || strings.Contains(plain, `"frontmatter"`) {
+				t.Errorf("manifest fields leaked into the plain response: %s", plain)
+			}
+		}
+
+		list := &req_res.GetSkillListResponse{}
+		postSkillAPI(t, tsURL+"/api/get_skill_list", &req_res.GetSkillListRequest{SessionID: sessionID, LocaleName: "en", IncludeManifest: true}, list)
+		detail := &req_res.GetSkillResponse{}
+		postSkillAPI(t, tsURL+"/api/get_skill", &req_res.GetSkillRequest{SessionID: sessionID, LocaleName: "en", Name: "weekly", IncludeManifest: true}, detail)
+		if len(list.Skills) != 1 || detail.Skill == nil {
+			t.Fatalf("list = %+v detail = %+v", list.Skills, detail)
+		}
+		listed := list.Skills[0]
+		if listed.Frontmatter["name"] != "weekly" || detail.Skill.Frontmatter["description"] != "manifest only" {
+			t.Errorf("frontmatter = %+v / %+v", listed.Frontmatter, detail.Skill.Frontmatter)
+		}
+		if len(listed.Files) != listed.FileCount || len(listed.Files) != len(detail.Skill.Files) {
+			t.Fatalf("files = %+v / %+v", listed.Files, detail.Skill.Files)
+		}
+		for i, file := range listed.Files {
+			if len(file.Digest) != len("sha256:")+64 || file.Digest != detail.Skill.Files[i].Digest {
+				t.Errorf("%s: digest = %q / %q", file.Path, file.Digest, detail.Skill.Files[i].Digest)
+			}
 		}
 	})
 

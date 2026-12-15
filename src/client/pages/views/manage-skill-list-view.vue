@@ -9,7 +9,7 @@
                 <v-btn tag="label" dark color="primary" :loading="is_uploading" :disabled="is_uploading"
                     class="manage-skill-upload-button">
                     {{ i18n.global.t("SKILL_UPLOAD_TITLE") }}
-                    <input type="file" accept=".zip,application/zip" hidden
+                    <input type="file" accept=".zip,.skill,.md,application/zip,text/markdown" hidden
                         @change="(e: Event) => emits('selected_upload_file', e)" />
                 </v-btn>
             </v-col>

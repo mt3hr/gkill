@@ -64,10 +64,12 @@ type SkillSummary struct {
 
 // FileInfo はスキル内の1ファイルの情報。
 type FileInfo struct {
-	Path        string
-	Size        int64
-	IsText      bool
-	Revision    string
+	Path     string
+	Size     int64
+	IsText   bool
+	Revision string
+	// Digest は中身の SHA-256（"sha256:<hex 64桁>"）。
+	Digest      string
 	UpdatedTime time.Time
 }
 
@@ -79,8 +81,10 @@ type Skill struct {
 	// Manifest は SKILL.md の全文（frontmatter を含む）。SKILL.md が無ければ nil。
 	Manifest         []byte
 	ManifestRevision string
-	UpdatedTime      time.Time
-	Files            []*FileInfo
+	// Frontmatter は SKILL.md の frontmatter の全項目（ParseFrontmatter）。壊れている・JSON で表せないなら nil。
+	Frontmatter map[string]any
+	UpdatedTime time.Time
+	Files       []*FileInfo
 }
 
 // FileContent は1ファイルの中身。Omitted のときは Content が nil。
@@ -91,7 +95,7 @@ type FileContent struct {
 	Omitted bool
 }
 
-// ReplacePlan は zip で置き換えたときに何が起きるか（起きたか）。
+// ReplacePlan はアップロードで置き換えたときに何が起きるか（起きたか）。
 type ReplacePlan struct {
 	Name    string
 	IsNew   bool
@@ -99,6 +103,8 @@ type ReplacePlan struct {
 	Removed []string
 	Changed []string
 	Ignored []string
+	// ManifestOnly は SKILL.md 単体のアップロードだった印。既存の付属ファイルは残る（Removed は常に空）。
+	ManifestOnly bool
 }
 
 // walkedFile は走査で見つけたファイル。abs は実パス（利用者入力を含まない）。
@@ -331,6 +337,46 @@ func (s *Store) Get(userID string, name string) (*Skill, error) {
 	if err != nil {
 		return nil, err
 	}
+	return describeSkill(skillDir, name)
+}
+
+// ListDetails は利用者の全スキルを Get と同じ詳しさで名前順に返す（MCP の Skills 拡張の一覧用）。
+//
+// 一覧が全ファイルのダイジェストを求めるので、スキルごとに聞き直させずに1回で返す。全ファイルを読むので
+// List より重く、画面と gkill_get_skill_list は List のほうを使う。1つのスキルが読めなくても残りは返す。
+func (s *Store) ListDetails(userID string) ([]*Skill, error) {
+	lock := s.userLock(userID)
+	lock.RLock()
+	defer lock.RUnlock()
+
+	userDir, exists, err := s.resolveUserDir(userID)
+	if err != nil {
+		return nil, err
+	}
+	details := []*Skill{}
+	if !exists {
+		return details, nil
+	}
+	entries, err := os.ReadDir(userDir)
+	if err != nil {
+		return nil, fmt.Errorf("error at read skills directory %s: %w", userDir, err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || ValidateSkillName(entry.Name()) != nil {
+			continue
+		}
+		skill, err := describeSkill(filepath.Join(userDir, entry.Name()), entry.Name())
+		if err != nil {
+			skill = &Skill{Name: entry.Name(), InvalidReason: err.Error(), Files: []*FileInfo{}}
+		}
+		details = append(details, skill)
+	}
+	slices.SortFunc(details, func(a, b *Skill) int { return strings.Compare(a.Name, b.Name) })
+	return details, nil
+}
+
+// describeSkill はスキル1つの中身を読む。呼び出し側が読み取りの錠を持つこと。
+func describeSkill(skillDir string, name string) (*Skill, error) {
 	summary := summarizeSkill(skillDir, name)
 	skill := &Skill{
 		Name:          name,
@@ -353,6 +399,7 @@ func (s *Store) Get(userID string, name string) (*Skill, error) {
 			Size:        inspected.size,
 			IsText:      inspected.isText,
 			Revision:    inspected.revision,
+			Digest:      inspected.digest,
 			UpdatedTime: file.modTime,
 		})
 		if file.path == ManifestFileName {
@@ -362,6 +409,9 @@ func (s *Store) Get(userID string, name string) (*Skill, error) {
 			}
 			skill.Manifest = content
 			skill.ManifestRevision = RevisionOf(content)
+			if frontmatter, err := ParseFrontmatter(content); err == nil {
+				skill.Frontmatter = frontmatter
+			}
 		}
 	}
 	return skill, nil
@@ -400,6 +450,7 @@ func (s *Store) ReadFile(userID string, name string, path string, maxBytes int64
 		result.Size = inspected.size
 		result.IsText = inspected.isText
 		result.Revision = inspected.revision
+		result.Digest = inspected.digest
 		result.Omitted = true
 		return result, nil
 	}
@@ -410,6 +461,7 @@ func (s *Store) ReadFile(userID string, name string, path string, maxBytes int64
 	result.Size = int64(len(content))
 	result.IsText = IsText(content)
 	result.Revision = RevisionOf(content)
+	result.Digest = DigestOf(content)
 	result.Content = content
 	return result, nil
 }
@@ -617,9 +669,9 @@ func (s *Store) BuildZip(userID string, name string) (string, []byte, error) {
 	return name + ".zip", data, nil
 }
 
-// PlanReplace は zip で置き換えたら何が起きるかを返す（書き込みはしない）。画面の確認の1段目。
-func (s *Store) PlanReplace(userID string, zipBytes []byte) (*ReplacePlan, error) {
-	uploaded, err := parseUploadedZip(zipBytes)
+// PlanReplace は zip か SKILL.md 単体で置き換えたら何が起きるかを返す（書き込みはしない）。画面の確認の1段目。
+func (s *Store) PlanReplace(userID string, data []byte) (*ReplacePlan, error) {
+	uploaded, err := parseUpload(data)
 	if err != nil {
 		return nil, err
 	}
@@ -645,6 +697,8 @@ func (s *Store) planLocked(userID string, uploaded *uploadedSkill) (*ReplacePlan
 		Removed: []string{},
 		Changed: []string{},
 		Ignored: append([]string{}, uploaded.ignored...),
+
+		ManifestOnly: uploaded.manifestOnly,
 	}
 	existingRevisions := map[string]string{}
 	if exists {
@@ -671,12 +725,14 @@ func (s *Store) planLocked(userID string, uploaded *uploadedSkill) (*ReplacePlan
 			plan.Changed = append(plan.Changed, file.path)
 		}
 	}
-	for path := range existingRevisions {
-		if !uploadedPaths[path] {
-			plan.Removed = append(plan.Removed, path)
+	if !uploaded.manifestOnly {
+		for path := range existingRevisions {
+			if !uploadedPaths[path] {
+				plan.Removed = append(plan.Removed, path)
+			}
 		}
+		slices.Sort(plan.Removed)
 	}
-	slices.Sort(plan.Removed)
 	return plan, nil
 }
 
@@ -685,8 +741,10 @@ func (s *Store) planLocked(userID string, uploaded *uploadedSkill) (*ReplacePlan
 // 一時ディレクトリへ展開してから、既存を作業用の名前へ退避 → 新しいものを正式な名前へ rename → 退避を削除、
 // の順で入れ替える。途中で失敗したら元に戻し、既存のスキルには手を付けない（Windows で誰かがファイルを
 // 開いていると rename が失敗する）。スキルのディレクトリに利用者が置いたドットファイル（.git 等）も消える。
-func (s *Store) Replace(ctx context.Context, userID string, zipBytes []byte) (*ReplacePlan, error) {
-	uploaded, err := parseUploadedZip(zipBytes)
+//
+// SKILL.md 単体を既存のスキルへ渡したときは、SKILL.md だけを差し替えて付属ファイルを残す（ADR-0640）。
+func (s *Store) Replace(ctx context.Context, userID string, data []byte) (*ReplacePlan, error) {
+	uploaded, err := parseUpload(data)
 	if err != nil {
 		return nil, err
 	}
@@ -701,6 +759,12 @@ func (s *Store) Replace(ctx context.Context, userID string, zipBytes []byte) (*R
 	userDir, _, err := s.resolveUserDir(userID)
 	if err != nil {
 		return nil, err
+	}
+	if uploaded.manifestOnly && !plan.IsNew {
+		if err := overwriteManifest(ctx, filepath.Join(userDir, uploaded.name), uploaded.manifest); err != nil {
+			return nil, err
+		}
+		return plan, nil
 	}
 	if err := os.MkdirAll(userDir, fs.ModePerm); err != nil {
 		return nil, fmt.Errorf("error at create skills directory %s: %w", userDir, err)
@@ -740,7 +804,24 @@ func (s *Store) Replace(ctx context.Context, userID string, zipBytes []byte) (*R
 	return plan, nil
 }
 
-// extractUploaded は検証済みの zip の中身を dir へ書き出す。
+// overwriteManifest は既存のスキルの SKILL.md だけを書き換える（無ければ作る）。呼び出し側が書き込みの錠を持つこと。
+func overwriteManifest(ctx context.Context, skillDir string, content []byte) error {
+	files, err := walkSkill(skillDir)
+	if err != nil {
+		return err
+	}
+	// 手で置いた skill.md や SKILL.md/ があると、Windows では別のものを上書きする
+	paths := walkedPaths(files)
+	if conflict := findCaseConflict(paths, ManifestFileName); conflict != "" {
+		return detailError(ErrInvalidPath, "differs only in case from the existing file "+conflict, ManifestFileName)
+	}
+	if conflict := findFileDirConflict(paths, ManifestFileName); conflict != "" {
+		return detailError(ErrInvalidPath, "conflicts with the existing file "+conflict+" (a file and a folder with the same name)", ManifestFileName)
+	}
+	return writeFileAtomic(ctx, filepath.Join(skillDir, ManifestFileName), content)
+}
+
+// extractUploaded は検証済みのアップロードの中身を dir へ書き出す。
 func extractUploaded(uploaded *uploadedSkill, dir string) error {
 	for _, file := range uploaded.files {
 		target, err := joinWithin(dir, file.path)
@@ -750,17 +831,17 @@ func extractUploaded(uploaded *uploadedSkill, dir string) error {
 		if err := os.MkdirAll(filepath.Dir(target), fs.ModePerm); err != nil {
 			return fmt.Errorf("error at create directory %s: %w", filepath.Dir(target), err)
 		}
-		if err := extractZipEntry(file, target); err != nil {
+		if err := extractUploadedFile(file, target); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func extractZipEntry(file *uploadedFile, target string) error {
-	reader, err := file.zipEntry.Open()
+func extractUploadedFile(file *uploadedFile, target string) error {
+	reader, err := file.open()
 	if err != nil {
-		return fmt.Errorf("error at open zip entry %s: %w", file.path, err)
+		return fmt.Errorf("error at open uploaded file %s: %w", file.path, err)
 	}
 	defer reader.Close()
 	out, err := os.Create(target)
@@ -770,7 +851,7 @@ func extractZipEntry(file *uploadedFile, target string) error {
 	_, copyErr := io.Copy(out, reader)
 	closeErr := out.Close()
 	if copyErr != nil || closeErr != nil {
-		return fmt.Errorf("error at extract zip entry %s: %w", file.path, errors.Join(copyErr, closeErr))
+		return fmt.Errorf("error at extract uploaded file %s: %w", file.path, errors.Join(copyErr, closeErr))
 	}
 	return nil
 }

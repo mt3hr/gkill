@@ -18,7 +18,7 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
-// HandleUploadSkill は zip の中身でスキルを丸ごと置き換えます（新規なら作ります）。画面のアップロードです。
+// HandleUploadSkill は zip か SKILL.md 単体でスキルを置き換えます（新規なら作ります）。画面のアップロードです。
 //
 // POST /api/upload_skill（wrapNoAuth）
 // req_res.UploadSkillRequest / req_res.UploadSkillResponse
@@ -28,8 +28,10 @@ import (
 // 認証付き経路の 32MB 枠ではなく /api/upload_files と同じ枠に載せています。
 //
 // dry_run が true なら書き込まずに「追加・削除・変更・無視されるファイル」を返します（画面の確認の1段目）。
-// false なら置き換えます（DELETE_WRITE）。スキル名は zip の中の SKILL.md の frontmatter の name で決まり、
-// 中身がフォルダ1段で包まれていれば剥がします。置き換えは一時ディレクトリへ展開してから入れ替えるので、
+// false なら置き換えます。スキル名は SKILL.md の frontmatter の name で決まります。
+// zip は丸ごと置き換え（DELETE_WRITE）で、中身がフォルダ1段で包まれていれば剥がし、包まずに詰めたものもそのまま読みます。
+// SKILL.md 単体は、既存のスキルなら SKILL.md だけを差し替えて付属ファイルを残します（ADR-0640）。
+// 置き換えは一時ディレクトリへ展開してから入れ替えるので、
 // 途中で失敗しても既存のスキルは元のまま残ります。アップロードの衝突（別の書き手の変更を上書きする）は
 // 検出しません（利用者単位で管理しているため。ADR-0634）。
 func (g *GkillServerAPI) HandleUploadSkill(w http.ResponseWriter, r *http.Request) {
@@ -113,6 +115,8 @@ func (g *GkillServerAPI) HandleUploadSkill(w http.ResponseWriter, r *http.Reques
 		Removed: plan.Removed,
 		Changed: plan.Changed,
 		Ignored: plan.Ignored,
+
+		ManifestOnly: plan.ManifestOnly,
 	}
 	if !request.DryRun {
 		response.Applied = true

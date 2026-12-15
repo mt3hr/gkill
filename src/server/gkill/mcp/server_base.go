@@ -320,7 +320,16 @@ func (s *Server) BuildToolResult(name string, payload *jsonobj.Object, isError b
 // ctx は HttpTransport が組む1リクエスト分の不変値 {SessionID, UserID, RemoteAddr}。
 // 以前は server.current* 共有フィールドに書いて await をまたいで読んでいたため、
 // 並行リクエストで別要求の user/session が混線した。引数で末端まで流すことで混線を構造的に断つ。
+//
+// 新しい版（2026-07-28）を名乗る要求は HandleModernMessage へ回す。HTTP はヘッダとステータスも要るので、
+// http_transport.go が同じ判定（IsModernPayload）で先に分ける。
 func (s *Server) HandlePayload(goCtx context.Context, payload any, ctx *RequestContext) any {
+	if IsModernPayload(payload, "") {
+		if response, _ := s.HandleModernMessage(goCtx, payload, nil, ctx); response != nil {
+			return response
+		}
+		return nil
+	}
 	batch, isArray := jsonobj.AsArray(payload)
 	if !isArray {
 		if response := s.HandleMessage(goCtx, payload, ctx); response != nil {
@@ -343,7 +352,13 @@ func (s *Server) HandlePayload(goCtx context.Context, payload any, ctx *RequestC
 	return responses
 }
 
+// serverInfo は名乗り（旧版の initialize と、新しい版の全結果の _meta）。
+func (s *Server) serverInfo() *jsonobj.Object {
+	return jsonobj.Obj("name", s.ServerName, "version", s.ServerVersion+"+schema."+s.SchemaRevision)
+}
+
 // HandleMessage は JSON-RPC のメッセージ1件を処理する。通知には nil を返す。
+// 話す版は 2024-11-05。新しい版は HandlePayload が先に HandleModernMessage へ回す。
 func (s *Server) HandleMessage(goCtx context.Context, message any, ctx *RequestContext) *jsonobj.Object {
 	rc := s.requestContextOrCurrent(ctx)
 	msg, isObject := message.(*jsonobj.Object)
@@ -377,7 +392,7 @@ func (s *Server) HandleMessage(goCtx context.Context, message any, ctx *RequestC
 			// version にツール一覧の世代を添える（semver のビルドメタデータ形式）。
 			// クライアントの接続情報画面や initialize のログから、どの世代の一覧を
 			// 配ったサーバかが読める。AI 向けの経路は gkill_status の description。
-			"serverInfo", jsonobj.Obj("name", s.ServerName, "version", s.ServerVersion+"+schema."+s.SchemaRevision),
+			"serverInfo", s.serverInfo(),
 		))
 	}
 
@@ -399,58 +414,64 @@ func (s *Server) HandleMessage(goCtx context.Context, message any, ctx *RequestC
 		if !hasID {
 			return nil
 		}
-		toolStart := timeNow()
-		response, toolName, err := s.callTool(goCtx, params, &rc)
-		if err == nil {
-			s.Log.Access("tool_call",
-				"tool", toolName,
-				"user_id", nullIfEmpty(rc.UserID),
-				"remote_addr", nullIfEmpty(rc.RemoteAddr),
-				"duration", durationString(toolStart),
-			)
-			return jsonobj.Obj("jsonrpc", "2.0", "id", id, "result", s.BuildToolResult(toolName, response, false, &rc))
-		}
-		var detail *jsonobj.Object
-		if apiErr, ok := AsGkillApiError(err); ok {
-			detail = apiErr.Detail
-		}
-		messageText := err.Error()
-		// 引数の型違い（errors.go の InvalidArgument）は呼び出し側の誤りで、HTTP でいう 400。
-		// サーバ障害と同じ ERROR に混ぜると、ログの ERROR 件数が意味を持たなくなる。
-		isCallerError := false
-		if detail != nil {
-			_, isCallerError = detail.String("field")
-		}
-		rawName := paramsName(params)
-		kv := []any{
-			"tool", rawName,
-			"user_id", nullIfEmpty(rc.UserID),
-			"remote_addr", nullIfEmpty(rc.RemoteAddr),
-			"duration", durationString(toolStart),
-			"error", messageText,
-		}
-		if isCallerError {
-			s.Log.Warn("tool_call_error", kv...)
-		} else {
-			s.Log.Error("tool_call_error", kv...)
-		}
-		var detailValue any
-		if detail != nil {
-			detailValue = detail
-		}
-		errorPayload := jsonobj.Obj("error", messageText, "detail", detailValue)
-		// 名前が無い（params が object でない・name 未指定）ときは "Tool call failed" にする（旧実装の params.name が undefined の形）。
-		errorName := ""
-		if rawName != nil {
-			errorName = jsString(rawName)
-		}
-		return jsonobj.Obj("jsonrpc", "2.0", "id", id, "result", s.BuildToolResult(errorName, errorPayload, true, &rc))
+		return jsonobj.Obj("jsonrpc", "2.0", "id", id, "result", s.runToolCall(goCtx, params, &rc))
 	}
 
 	if !hasID {
 		return nil
 	}
 	return jsonobj.Obj("jsonrpc", "2.0", "id", id, "error", jsonobj.Obj("code", -32601, "message", "Method not found: "+method))
+}
+
+// runToolCall は tools/call の結果（失敗も isError つきの結果）を作り、アクセスログへ1行残す。
+// 旧版（HandleMessage）と新しい版（modern_protocol.go）の両方がここを通る。
+func (s *Server) runToolCall(goCtx context.Context, params any, rc *RequestContext) *jsonobj.Object {
+	toolStart := timeNow()
+	response, toolName, err := s.callTool(goCtx, params, rc)
+	if err == nil {
+		s.Log.Access("tool_call",
+			"tool", toolName,
+			"user_id", nullIfEmpty(rc.UserID),
+			"remote_addr", nullIfEmpty(rc.RemoteAddr),
+			"duration", durationString(toolStart),
+		)
+		return s.BuildToolResult(toolName, response, false, rc)
+	}
+	var detail *jsonobj.Object
+	if apiErr, ok := AsGkillApiError(err); ok {
+		detail = apiErr.Detail
+	}
+	messageText := err.Error()
+	// 引数の型違い（errors.go の InvalidArgument）は呼び出し側の誤りで、HTTP でいう 400。
+	// サーバ障害と同じ ERROR に混ぜると、ログの ERROR 件数が意味を持たなくなる。
+	isCallerError := false
+	if detail != nil {
+		_, isCallerError = detail.String("field")
+	}
+	rawName := paramsName(params)
+	kv := []any{
+		"tool", rawName,
+		"user_id", nullIfEmpty(rc.UserID),
+		"remote_addr", nullIfEmpty(rc.RemoteAddr),
+		"duration", durationString(toolStart),
+		"error", messageText,
+	}
+	if isCallerError {
+		s.Log.Warn("tool_call_error", kv...)
+	} else {
+		s.Log.Error("tool_call_error", kv...)
+	}
+	var detailValue any
+	if detail != nil {
+		detailValue = detail
+	}
+	errorPayload := jsonobj.Obj("error", messageText, "detail", detailValue)
+	// 名前が無い（params が object でない・name 未指定）ときは "Tool call failed" にする（旧実装の params.name が undefined の形）。
+	errorName := ""
+	if rawName != nil {
+		errorName = jsString(rawName)
+	}
+	return s.BuildToolResult(errorName, errorPayload, true, rc)
 }
 
 // callTool は tools/call の params を検証してツールを呼ぶ。戻り値のツール名は検証済みのもの。

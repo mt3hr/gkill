@@ -785,16 +785,16 @@ MCP の `gkill_get_application_config` が `fields:["descriptions"]` で先に�
 ### スキル管理
 
 設定画面の「スキル」ボタン（`application-config-view.vue`）から開く。スキルは `$GKILL_HOME/skills/<user_id>/<name>/` の
-`SKILL.md` と付属ファイル（ADR-0634）で、画面でできるのは一覧・中身の表示・zip のダウンロード・zip のアップロード
-（丸ごと置き換え）・スキル丸ごとの削除だけ。ファイル単位の編集は持たない（記録アプリの本質ではないので gkill に
+`SKILL.md` と付属ファイル（ADR-0634）で、画面でできるのは一覧・中身の表示・zip のダウンロード・zip か md のアップロード
+（zip は丸ごと置き換え、md は `SKILL.md` だけ差し替え）・スキル丸ごとの削除だけ。ファイル単位の編集は持たない（記録アプリの本質ではないので gkill に
 責務を持たせない。直すなら zip をダウンロードして上げ直す）。設定の「適用」とは独立したエンティティなので、
 `server-config-dialog.vue` と同じく自分で API を呼ぶ（`classes/use-manage-skill-list-dialog.ts`）。
 
 | コンポーネント | 説明 |
 |---|---|
-| `manage-skill-list-view.vue` / `manage-skill-list-dialog.vue` | 一覧（名前・説明・更新日時・ファイル数。`SKILL.md` が壊れているスキルは説明欄に理由）。行ごとに「表示」「ダウンロード」「削除」、上に「zipをアップロード」（`label` で包んだ隠し `input[type=file]`。同じファイルを選び直しても `change` が起きるよう選択は毎回空に戻す） |
+| `manage-skill-list-view.vue` / `manage-skill-list-dialog.vue` | 一覧（名前・説明・更新日時・ファイル数。`SKILL.md` が壊れているスキルは説明欄に理由）。行ごとに「表示」「ダウンロード」「削除」、上に「zip・mdをアップロード」（`label` で包んだ隠し `input[type=file]`。選べるのは `.zip` / `.skill` / `.md`。同じファイルを選び直しても `change` が起きるよう選択は毎回空に戻す） |
 | `browse-skill-files-dialog.vue` | 閲覧。左にファイル一覧（初期選択は `SKILL.md`）、右に中身を**素のテキスト**（`<pre>`）で出す。Markdown / HTML として描かない（AI が書いた HTML のスクリプトがログイン中のセッションで動く穴になるため）。ヘッダのタイトル欄は空で、スキル名は本文の先頭に出す。ファイルを続けて押したときの応答の追い越しは `load_seq` で捨てる |
-| `confirm-upload-skill-view.vue` / `confirm-upload-skill-dialog.vue` | アップロードの確認。**2段階**: 1段目は選んだ zip を `dry_run: true` で送り、応答の `plan`（新規か置き換えか・追加/変更/削除/無視されるファイル）を出す。2段目は「適用」で同じ zip を `dry_run: false` で送って丸ごと置き換える（確認を通した zip は `pending_zip_base64` に持ち、適用で空に戻す） |
+| `confirm-upload-skill-view.vue` / `confirm-upload-skill-dialog.vue` | アップロードの確認。**2段階**: 1段目は選んだ zip を `dry_run: true` で送り、応答の `plan`（新規か置き換えか・追加/変更/削除/無視されるファイル）を出す。2段目は「適用」で同じ zip を `dry_run: false` で送って丸ごと置き換える。md のときは `plan.manifest_only` が立ち、「`SKILL.md` だけを差し替えます。ほかのファイルは残ります」の文言になる（確認を通した zip は `pending_zip_base64` に持ち、適用で空に戻す） |
 | `confirm-delete-skill-view.vue` / `confirm-delete-skill-dialog.vue` | 削除確認。`path` を空にして送り、スキルを丸ごと消す（ファイル単位の削除は API にはあるが画面は使わない） |
 
 ## 6. ダイアログシステム
@@ -895,9 +895,9 @@ Teleport to body
 | `confirm-reset-password-dialog.vue` / `show-password-reset-link-dialog.vue` | パスワードリセット |
 | `manage-plugin-list-dialog.vue` | 対象アカウントのプラグイン一覧（管理者専用。「アカウント管理」→「プラグイン設定」から開く。ADR-0714） |
 | `plugin-config-dialog.vue` | プラグイン設定（管理者専用。`manage-plugin-list-dialog.vue` から `show(target_user_id, rep_name)` で開く。ADR-0714） |
-| `manage-skill-list-dialog.vue` | スキル管理（一覧・zip のアップロード。設定画面の「スキル」ボタンから開く。§5「スキル管理」） |
+| `manage-skill-list-dialog.vue` | スキル管理（一覧・zip か md のアップロード。設定画面の「スキル」ボタンから開く。§5「スキル管理」） |
 | `browse-skill-files-dialog.vue` | スキルの中身の閲覧（素のテキスト表示） |
-| `confirm-upload-skill-dialog.vue` | スキルの zip アップロードの確認（dry_run の結果を見せて「適用」で置き換える） |
+| `confirm-upload-skill-dialog.vue` | スキルのアップロードの確認（dry_run の結果を見せて「適用」で置き換える） |
 | `confirm-delete-skill-dialog.vue` | スキルの削除確認（スキル丸ごと） |
 
 構造編集系（タグ構造・リポジトリ構造・RepType構造・KFTLテンプレート構造・デバイス）は

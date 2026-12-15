@@ -32,6 +32,7 @@
 
   <h2>技能</h2>
   <p>技能是预先交给 AI 的操作手册（例：每周总结的制作方法、给某种记录加的标签）。按用户保存，无论从哪个 AI 助手连接，都能使用相同的技能。AI 在工作之前会确认技能列表，读取内容相符的技能后再工作。</p>
+  <p>在支持接收技能的 AI 应用（Claude、Claude Code、VS Code 的较新版本等）中，gkill 的技能会自动列为应用的技能。在不支持的应用（ChatGPT 等）中，AI 也可以向 gkill 询问并读取相同的技能。两者都不需要在 gkill 中设置。</p>
   <p>技能是1个文件夹，最上层放置 <code>SKILL.md</code>。在 <code>SKILL.md</code> 的开头按以下格式写名称和说明，后面写步骤。也可以把参考资料、脚本、素材等文件放在同一个文件夹中。</p>
   <pre><code>---
 name: weekly-summary
@@ -41,18 +42,19 @@ description: 制作每周总结时的步骤
 1. ...</code></pre>
   <table>
     <tr><th>操作</th><th>方法</th></tr>
-    <tr><td>添加、替换</td><td>在设置界面的“技能”中点按“上传 zip”，选择把文件夹压缩成的 zip。确认“新增的文件”“将更改的文件”“将删除的文件”后点按“应用”，同名的技能会被整体替换。</td></tr>
+    <tr><td>添加、替换</td><td>在设置界面的“技能”中点按“上传 zip 或 md”，选择把文件夹压缩成的 zip，或者直接选择 <code>SKILL.md</code> 文件。确认“新增的文件”“将更改的文件”“将删除的文件”后点按“应用”。已有同名的技能时，zip 会整体替换，md 则只替换 <code>SKILL.md</code>，其他文件会保留。</td></tr>
     <tr><td>确认内容、取出</td><td>用“查看”可以看到各文件的内容。用“下载”可以保存为 zip，在本地修改后直接重新上传。</td></tr>
     <tr><td>删除</td><td>用设置界面“技能”中的“删除”，把技能整体删除。</td></tr>
     <tr><td>由 AI 创建、修改</td><td>在可以写入的集成中，AI 可以创建技能或改写文件。AI 不能删除技能。</td></tr>
   </table>
-  <p>zip 的内容按以下规则导入。</p>
+  <p>上传的内容按以下规则导入。</p>
   <ul>
-    <li>技能的名称由 zip 中 <code>SKILL.md</code> 里写的 <code>name</code> 决定（不是 zip 的文件名或文件夹名）。</li>
-    <li>如果内容被包在1层文件夹中（直接重新上传“下载”得到的 zip 时等），会去掉那1层再导入。</li>
+    <li>技能的名称由 <code>SKILL.md</code> 里写的 <code>name</code> 决定（不是 zip 或 md 的文件名，也不是文件夹名）。</li>
+    <li>不放进文件夹、直接把内容压缩成的 zip 也可以导入。如果内容被包在1层文件夹中（直接重新上传“下载”得到的 zip 时等），会去掉那1层再导入。</li>
+    <li>即使 zip 中没有 <code>SKILL.md</code>，只要最上层恰好有1个写有名称和说明的 md，就会把它作为 <code>SKILL.md</code> 导入。只上传 md 时，文件名也可以是任意的。两种情况下，开头没有名称和说明的 md 都不能导入。</li>
     <li>以点开头的文件和文件夹、<code>__MACOSX</code>、<code>Thumbs.db</code>、<code>desktop.ini</code> 不会导入（在上传前的确认中显示为“将忽略的文件”）。</li>
     <li>名称只能使用英文小写字母、数字、连字符（最多64个字符），开头和结尾必须是英文字母或数字。</li>
-    <li>文件名（文件夹名也一样）只能使用英文字母、数字和 <code>._-</code>，开头必须是英文字母或数字。结尾不能是点。<code>CON</code>、<code>PRN</code>、<code>AUX</code>、<code>NUL</code>、<code>COM1</code>〜<code>COM9</code>、<code>LPT1</code>〜<code>LPT9</code>（Windows 的保留名称）无论大小写、有无扩展名都不能使用（<code>con.txt</code> 也不能使用）。只有大小写不同的名称，以及同名的文件和文件夹（例：文件 <code>a</code>，和文件夹 <code>a</code> 中的 <code>a/b</code>）不能同时存在。有不符合规则的文件时，上传会以“无法将 zip 作为技能读取”停止。</li>
+    <li>文件名（文件夹名也一样）只能使用英文字母、数字和 <code>._-</code>，开头必须是英文字母或数字。结尾不能是点。<code>CON</code>、<code>PRN</code>、<code>AUX</code>、<code>NUL</code>、<code>COM1</code>〜<code>COM9</code>、<code>LPT1</code>〜<code>LPT9</code>（Windows 的保留名称）无论大小写、有无扩展名都不能使用（<code>con.txt</code> 也不能使用）。只有大小写不同的名称，以及同名的文件和文件夹（例：文件 <code>a</code>，和文件夹 <code>a</code> 中的 <code>a/b</code>）不能同时存在。有不符合规则的文件时，上传会以“无法将上传的文件作为技能读取”停止。</li>
   </ul>
   <div class="tip">
     <strong>提示:</strong> 技能的更改会立即生效，不保留更改的历史（不需要设置界面的“应用”）。让 AI 修改之前，如有需要请用“下载”保存一份备份。脚本不会在 gkill 中执行。

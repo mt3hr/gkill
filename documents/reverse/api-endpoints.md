@@ -5,7 +5,7 @@
 gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エンドポイントは **POST メソッド**（一部 GET あり）で、`/api/` プレフィックス配下に配置される。
 
 - **エンドポイント定義:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go`（パス・メソッド定義）
-- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、129ファイル。テスト24ファイルを含み、実装は100ファイル）
+- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、130ファイル。テスト24ファイルを含み、実装は100ファイル）
 - **認証ミドルウェア:** `src/server/gkill/api/gkill_server_api/auth_middleware.go`（`wrapNoAuth`/`wrapAuth`/`wrapAuthRepos`でハンドラ登録）
 - **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/`（210ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/`（HTTP非依存のユースケース関数、19ファイル）
@@ -580,10 +580,10 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 
 | パス | 説明 |
 |---|---|
-| `/api/get_skill_list` | スキル一覧（`name` / `description` / `updated_time` / `file_count` / `invalid_reason`）。SKILL.md が無い・frontmatter が壊れているスキルも理由つきで返す |
-| `/api/get_skill` | `path` を省くと SKILL.md の全文とファイル一覧（`path` / `size` / `is_text` / `revision` / `updated_time`）、指定するとそのファイル（テキストは `content`、バイナリは `content_base64`。`max_bytes` を超えたら `content_omitted`） |
+| `/api/get_skill_list` | スキル一覧（`name` / `description` / `updated_time` / `file_count` / `invalid_reason`）。SKILL.md が無い・frontmatter が壊れているスキルも理由つきで返す。`include_manifest:true` なら各スキルの `frontmatter`（全項目）と `files[]`（`digest` つき）も載せる（MCP の Skills 拡張用。ADR-0640） |
+| `/api/get_skill` | `path` を省くと SKILL.md の全文とファイル一覧（`path` / `size` / `is_text` / `revision` / `updated_time`）、指定するとそのファイル（テキストは `content`、バイナリは `content_base64`。`max_bytes` を超えたら `content_omitted`）。`include_manifest:true` なら `frontmatter` と各ファイルの `digest` も載せる |
 | `/api/download_skill` | スキルを zip にして `zip_base64` で返す（スキル名のフォルダ1段で包む。そのまま上げ直せる） |
-| `/api/upload_skill` | zip でスキルを丸ごと置き換える（新規なら作る）。`dry_run:true` は書かずに追加・削除・変更・無視されるファイルだけを返す（画面の確認の1段目）。`wrapNoAuth` + アップロード用の本文上限で、ハンドラ内でセッションを検証する |
+| `/api/upload_skill` | zip でスキルを丸ごと置き換える（新規なら作る）。`SKILL.md` 単体（md）も受け、既存のスキルなら `SKILL.md` だけを差し替えて付属ファイルを残す。`dry_run:true` は書かずに追加・削除・変更・無視されるファイルだけを返す（画面の確認の1段目）。`wrapNoAuth` + アップロード用の本文上限で、ハンドラ内でセッションを検証する |
 | `/api/write_skill_file` | スキル内の1ファイル（テキスト）を書く。`revision` を省くと新規作成だけ、渡すと一致したときだけ上書き（食い違いは 409）。MCP 専用（画面からは呼ばない） |
 | `/api/delete_skill` | `path` を省くとスキルを丸ごと削除（画面）、指定するとそのファイルだけ（`revision` を渡せば一致したときだけ。SKILL.md 単独は不可） |
 
@@ -593,16 +593,16 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 |---|---|
 | 認証 | `get_skill_list` / `get_skill` / `download_skill` / `write_skill_file` / `delete_skill` は `wrapAuth`（ファイルなので repositories は要らない。本文上限は認証付き経路の 32MB）。`upload_skill` だけ `wrapNoAuth` + `bodyUpload`（1GB・読み取り30分。`upload_files` と同じ枠）で、ハンドラ内で `getAccountFromSessionID` を呼ぶ |
 | 対象 | 常にログイン中の利用者自身の `$GKILL_HOME/skills/<user_id>/` 配下。利用者IDはセッションから決まり、リクエストで他の利用者を指名する項目は無い |
-| リクエスト型 | `GetSkillListRequest`（`session_id`, `locale_name`）/ `GetSkillRequest`（+ `name`, `path`, `max_bytes`）/ `DownloadSkillRequest`（+ `name`）/ `UploadSkillRequest`（+ `zip_base64`（data URI の接頭辞付きでもよい）, `dry_run`）/ `WriteSkillFileRequest`（+ `name`, `path`, `content`, `revision`）/ `DeleteSkillRequest`（+ `name`, `path`, `revision`）。「+」は `GetSkillListRequest` の2項目（`session_id`, `locale_name`）に足す項目 |
-| レスポンス型 | `GetSkillListResponse`（`skills[]: SkillInfo`）/ `GetSkillResponse`（`path` 省略時は `skill: SkillDetail`、指定時は `file: SkillFileContent`）/ `DownloadSkillResponse`（`file_name`, `zip_base64`）/ `UploadSkillResponse`（`plan: SkillReplacePlan` = `name`, `is_new`, `added[]`, `removed[]`, `changed[]`, `ignored[]`、`applied`（`dry_run` なら false））/ `WriteSkillFileResponse`（`path`, `revision`）/ `DeleteSkillResponse`（messages / errors のみ） |
+| リクエスト型 | `GetSkillListRequest`（`session_id`, `locale_name`, `include_manifest`）/ `GetSkillRequest`（+ `name`, `path`, `max_bytes`）/ `DownloadSkillRequest`（+ `name`）/ `UploadSkillRequest`（+ `zip_base64`（data URI の接頭辞付きでもよい）, `dry_run`）/ `WriteSkillFileRequest`（+ `name`, `path`, `content`, `revision`）/ `DeleteSkillRequest`（+ `name`, `path`, `revision`）。「+」は共通の2項目（`session_id`, `locale_name`）に足す項目。`include_manifest` を持つのは `GetSkillListRequest` と `GetSkillRequest` だけ。`zip_base64` には md も入る（名前は互換のため据え置き） |
+| レスポンス型 | `GetSkillListResponse`（`skills[]: SkillInfo`）/ `GetSkillResponse`（`path` 省略時は `skill: SkillDetail`、指定時は `file: SkillFileContent`）/ `DownloadSkillResponse`（`file_name`, `zip_base64`）/ `UploadSkillResponse`（`plan: SkillReplacePlan` = `name`, `is_new`, `added[]`, `removed[]`, `changed[]`, `ignored[]`, `manifest_only`、`applied`（`dry_run` なら false））/ `WriteSkillFileResponse`（`path`, `revision`）/ `DeleteSkillResponse`（messages / errors のみ） |
 | `revision` | ファイル中身の SHA-256 の hex 先頭16桁。`get_skill` の `skill.revision`（SKILL.md）・`files[].revision`・`file.revision` で受け取り、`write_skill_file` / `delete_skill` の楽観ロックに渡す |
 | `is_text` | 拡張子ではなく中身（UTF-8 で NUL を含まない）で判定。`get_skill` はテキストを `content`、バイナリを `content_base64` に入れ、`max_bytes` を超えたらどちらも空で `content_omitted: true` |
-| 400 | `ERR000424`〜`ERR000429`（リクエスト JSON の不正。list / get / download / upload / write / delete の順）、`ERR000432`（スキル名が不正）、`ERR000433`（パスが不正。区切りは `/`、各要素は英数字で始まり `.` `_` `-` のみ、スキル外へ出る・既存ファイルと大文字小文字だけ違う等）、`ERR000434`（SKILL.md の frontmatter が不正。`name` がスキル名と不一致・`description` が空）、`ERR000435`（zip が不正）、`ERR000438`（SKILL.md を単独で削除しようとした） |
+| 400 | `ERR000424`〜`ERR000429`（リクエスト JSON の不正。list / get / download / upload / write / delete の順）、`ERR000432`（スキル名が不正）、`ERR000433`（パスが不正。区切りは `/`、各要素は英数字で始まり `.` `_` `-` のみ、スキル外へ出る・既存ファイルと大文字小文字だけ違う等）、`ERR000434`（SKILL.md の frontmatter が不正。`name` がスキル名と不一致・`description` が空）、`ERR000435`（zip が不正・zip でもテキストでもない）、`ERR000438`（SKILL.md を単独で削除しようとした） |
 | 404 | `ERR000430`（スキルが無い）、`ERR000431`（ファイルが無い） |
 | 409 | `ERR000436`（`revision` を省いた新規作成だが既にある）、`ERR000437`（`revision` が今の中身と食い違う。文言に今の `revision` を添える） |
 | 500 | `ERR000439`〜`ERR000444`（ディスクの失敗など。list / get / download / upload / write / delete の順。補足文は添えない） |
 | 備考 | 4xx の文言には `dao/skills` の補足（どのパスが悪いか・今の revision 等）が括弧で付く。写像は `skill_errors.go` の `skillStoreGkillError` に一元化されている |
-| 備考 | `upload_skill` の置き換えは一時ディレクトリへ展開してから入れ替えるので、途中で失敗しても既存のスキルは元のまま残る。スキル名は zip の中の SKILL.md の frontmatter の `name` で決まり、中身がフォルダ1段で包まれていれば剥がす。別の書き手の変更を上書きする衝突は検出しない（利用者単位で管理しているため） |
+| 備考 | `upload_skill` の置き換えは一時ディレクトリへ展開してから入れ替えるので、途中で失敗しても既存のスキルは元のまま残る。スキル名は SKILL.md の frontmatter の `name` で決まる。zip はルート直下の SKILL.md（綴りの大文字小文字は問わない）を使い、無ければフォルダ1段を剥がして探し、それでも無ければ直下の md のうち frontmatter が正しいものがちょうど1つのときだけそれを SKILL.md とみなす。別の書き手の変更を上書きする衝突は検出しない（利用者単位で管理しているため） |
 | 備考 | MCP の `gkill_get_skill_list` / `gkill_get_skill` は `get_skill_list` / `get_skill` を、write / readwrite の `gkill_add_skill` / `gkill_update_skill` は `write_skill_file` を呼ぶ。削除ツールは実装だけで公開していない（`src/server/gkill/mcp/skill_delete_tool.go`。履歴を持たず戻せないため） |
 
 ---

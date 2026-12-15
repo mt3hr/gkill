@@ -4,7 +4,9 @@
             {{ i18n.global.t("CONFIRM_UPLOAD_SKILL_TITLE") }}: {{ plan.name }}
         </v-card-title>
         <div class="pa-2">
-            {{ plan.is_new ? i18n.global.t("CONFIRM_NEW_SKILL_MESSAGE") : i18n.global.t("CONFIRM_REPLACE_SKILL_MESSAGE") }}
+            <template v-if="plan.is_new">{{ i18n.global.t("CONFIRM_NEW_SKILL_MESSAGE") }}</template>
+            <template v-else-if="plan.manifest_only">{{ i18n.global.t("CONFIRM_REPLACE_SKILL_MANIFEST_MESSAGE") }}</template>
+            <template v-else>{{ i18n.global.t("CONFIRM_REPLACE_SKILL_MESSAGE") }}</template>
         </div>
         <div v-if="!plan.is_new && plan.added.length === 0 && plan.removed.length === 0 && plan.changed.length === 0"
             class="pa-2">

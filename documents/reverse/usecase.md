@@ -304,7 +304,7 @@ UC-1201〜UC-1205 の主アクターは**ユーザ**（設定画面の「スキ�
 | UC-1201 | スキルの一覧を見る | `GetSkillList`（名前・説明・更新日時・ファイル数。`SKILL.md` が無い・frontmatter が壊れているスキルも `invalid_reason` つきで並ぶ） |
 | UC-1202 | スキルの中身を閲覧する | `GetSkill`（`path` 省略で `SKILL.md` の全文とファイル一覧、指定でそのファイル。素のテキストとして表示し、Markdown / HTML としては描かない） |
 | UC-1203 | スキルを zip でダウンロードする | `DownloadSkill`（スキル名のフォルダ1段で包んだ zip。そのまま UC-1204 で上げ直せる） |
-| UC-1204 | zip をアップロードしてスキルを丸ごと置き換える（新規作成を含む） | `UploadSkill`（`dry_run:true` で計画を見せる → 確認 → 同じ zip を `dry_run:false` で送る。2段階） |
+| UC-1204 | zip か md をアップロードしてスキルを置き換える（新規作成を含む） | `UploadSkill`（`dry_run:true` で計画を見せる → 確認 → 同じ zip を `dry_run:false` で送る。2段階） |
 | UC-1205 | スキルを丸ごと削除する | `DeleteSkill`（`path` 空。ファイル単位の削除は API にはあるが画面は使わない） |
 | UC-1206 | MCP 経由でスキルを読む | `GetSkillList`, `GetSkill`（MCP の `gkill_get_skill_list` / `gkill_get_skill`。read / write / readwrite の3サーバ。`gkill_status` にも名前と説明が載る） |
 | UC-1207 | MCP 経由でスキルを作る | `WriteSkillFile`（MCP の `gkill_add_skill`。`revision` を付けずに `SKILL.md` を書く＝新規作成だけ。write / readwrite） |
@@ -515,18 +515,18 @@ astah モデルから抽出されたサーバ設定項目:
 
 ---
 
-### UC-1204: zip をアップロードしてスキルを丸ごと置き換える
+### UC-1204: zip か md をアップロードしてスキルを置き換える
 
 **アクター:** ユーザ
 
 **事前条件:**
 - アクターがスキル管理ダイアログ（UC-1201）を開いている
-- 上げる zip の中に `SKILL.md`（frontmatter の `name` がスキル名、`description` が非空）がある
+- 上げる zip の中に `SKILL.md`（frontmatter の `name` がスキル名、`description` が非空）がある。または `SKILL.md` に当たる md を1つ持っている（ファイル名は問わない）
 
-**事後条件:** zip の中身でスキルのフォルダが丸ごと置き換わっている（無かったスキルなら新しく作られている）
+**事後条件:** zip の中身でスキルのフォルダが丸ごと置き換わっている。md を上げたなら `SKILL.md` だけが差し替わり、付属ファイルは残っている（どちらも、無かったスキルなら新しく作られている）
 
 **基本フロー:**
-1. アクターは「zipをアップロード」を押下し、zip ファイルを選ぶ
+1. アクターは「zip・mdをアップロード」を押下し、zip ファイルを選ぶ 【代替D】
 2. アプリケーションは zip を data URL として読み、`dry_run:true` で `UploadSkill` に送る 【例外A】
 3. サーバは zip を検証し、スキル名（zip 内 `SKILL.md` の `name`）と、追加・変更・削除・無視されるファイルの計画（`plan`）を返す。**この時点では何も書かない**
 4. アプリケーションは確認ダイアログを開く。新規なら「新しいスキルを作ります。」、既存なら「既存のスキルを丸ごと置き換えます。」に続けて、追加・変更・削除・無視の4区分でファイルを列挙する
@@ -540,13 +540,15 @@ astah モデルから抽出されたサーバ設定項目:
   1. アクターは「キャンセル」（または「×」）を押下する
   2. アプリケーションは確認ダイアログを閉じる。何も書かれない（確認に使った zip は、スキル管理ダイアログを閉じるか次の zip の確認が通るまで `pending_zip_base64` に残る。「適用」は確認ダイアログにしか無いので、残っていても送られない）
 
+- D【md を選んだ】: 以降は zip と同じ流れ（送る欄も `zip_base64` のまま。サーバが中身で見分ける）。既存のスキルなら計画の `manifest_only` が立ち、確認の文言が「既存のスキルの SKILL.md だけを差し替えます。ほかのファイルは残ります。」に変わる
+
 **例外フロー:**
-- A【zip が不正】: アプリケーションはエラーメッセージを表示し、確認ダイアログは開かない（`ERR000435` zip として読めない・ファイルが1つも無い・絶対パス・`..`・シンボリックリンクを含む・ファイル名が規則に合わない・大文字小文字だけ違う重複・同名のファイルとフォルダの衝突・最上位に `SKILL.md` が無い / `ERR000434` `SKILL.md` の frontmatter が不正（`name` が規則に合わない・`description` が空を含む） / `ERR000432` 既存のスキルや利用者のフォルダと大文字小文字だけ違う / `ERR000427` base64 が復号できない。いずれも 400。zip 内のパスの規則違反は `ERR000433` ではなく `ERR000435` にまとまる）
+- A【zip・md が不正】: アプリケーションはエラーメッセージを表示し、確認ダイアログは開かない（`ERR000435` zip でもテキストでもない・ファイルが1つも無い・絶対パス・`..`・シンボリックリンクを含む・ファイル名が規則に合わない・大文字小文字だけ違う重複・同名のファイルとフォルダの衝突・最上位に `SKILL.md` が無い・`SKILL.md` とみなせる md が2つ以上ある / `ERR000434` `SKILL.md` の frontmatter が不正（`name` が規則に合わない・`description` が空を含む） / `ERR000432` 既存のスキルや利用者のフォルダと大文字小文字だけ違う / `ERR000427` base64 が復号できない。いずれも 400。zip 内のパスの規則違反は `ERR000433` ではなく `ERR000435` にまとまる）
 - C【置き換え失敗】: アプリケーションはエラーメッセージを表示する（`ERR000442`。500）。**既存のスキルは元のまま残る**（入れ替え前に一時ディレクトリで組み立てるため。Windows で誰かがファイルを開いていると rename が失敗する）
 
 **備考:**
 - 確認の1段目と2段目は同じ zip を送る（`pending_zip_base64`）。ファイルを選び直しても `change` が起きるよう、選択のたびに `input[type=file]` の値を空に戻す。処理中の再押下は `is_uploading` で弾く
-- 無視されるのは OS の管理ファイル、`__MACOSX`、ドットで始まる項目。zip の中身がフォルダ1段で包まれていれば剥がす
+- 無視されるのは OS の管理ファイル、`__MACOSX`、ドットで始まる項目。zip の中身がフォルダ1段で包まれていれば剥がす。包まずに直接詰めた zip もそのまま読む。`Skill.md` のような綴りの違いは `SKILL.md` に揃え、`SKILL.md` が無くても直下の md のうち frontmatter が正しいものがちょうど1つなら、それを `SKILL.md` とみなす
 - 置き換えはフォルダ丸ごとなので、利用者がスキルのフォルダに置いたドットファイル（`.git` 等）も消える。git で管理するなら `skills/<user_id>/` の単位で置く
 - **衝突は検出しない**: ダウンロード（UC-1203）後に MCP（UC-1208）が書き換えた分は、上げ直しで黙って上書きされる（利用者単位で管理しているため。利用者が増えたら見直す）
 - `upload_skill` だけ `wrapNoAuth` + アップロード用の本文上限（1GB。`upload_files` と同じ枠）で、ハンドラ内でセッションを検証する。保存量の上限は設けていない
@@ -597,13 +599,14 @@ astah モデルから抽出されたサーバ設定項目:
 
 **基本フロー:**
 1. MCP クライアントは `gkill_status` または `gkill_get_skill_list` でスキルの名前と説明を得る（`GetSkillList`）【代替A】【代替B】
-2. MCP クライアントは説明が課題に合うスキルを `gkill_get_skill`（`path` 省略）で読む（`GetSkill`）。`SKILL.md` の本文と、`revision` つきのファイル一覧が返る 【例外A】
+2. MCP クライアントは説明が課題に合うスキルを `gkill_get_skill`（`path` 省略）で読む（`GetSkill`）【代替D】。`SKILL.md` の本文と、`revision` つきのファイル一覧が返る 【例外A】
 3. MCP クライアントは本文が指す付属ファイルを `path` 付きの `gkill_get_skill` で読む。テキストは `content`、画像は image ブロック（`structuredContent` には base64 を載せず `image_content_attached:true` の印だけ）、それ以外のバイナリ（PDF 等）は `structuredContent` の `file_content_base64` で届く【代替C】
 
 **代替フロー:**
 - A【一覧が取れない】: `gkill_status` は成功のまま `skills[]` の代わりに `skills_error` を載せる。MCP クライアントは「スキルが無い」と結論せず、`gkill_get_skill_list` で理由を見る
 - B【壊れたスキルがある】: `invalid_reason` が非空。MCP クライアントは推測で補わず、利用者に伝える
 - C【大きなファイル】: `max_file_bytes`（IDF と同じ設定。既定 8MiB）を超えるファイルは一覧には載るが中身は返らない（`content_omitted:true` と warning）。利用者に設定画面から zip で取る（UC-1203）よう案内する
+- D【Skills 拡張に対応したクライアント】: ツールを呼ばずに、接続したときの `skills/list`（`GetSkillList` に `include_manifest`）で全スキルの frontmatter とファイルの digest を受け取り、アプリのスキルとして並べる。使うときに `resources/read`（`GetSkill`）で中身を取り、digest と照合してから読む。読めないスキルや上限（1スキル 512 ファイル・16 MiB）を超えるスキルは並ばない（[ADR-0640](../adr/0640-serve-skills-over-mcp-skills-extension.md)）
 
 **例外フロー:**
 - A【スキルまたはファイルが無い】: 404（`ERR000430` / `ERR000431`）がエラーメッセージとして返る
@@ -612,7 +615,7 @@ astah モデルから抽出されたサーバ設定項目:
 - 手順1〜3は `gkill_get_mcp_help topic:skills` が案内する順序（説明が合うスキルは**行動の前に**読んで従う）
 - スキルの中のスクリプトを gkill は実行しない。動かすのはクライアント側のサンドボックスで、サンドボックスからは gkill に届かないので、データは MCP ツールで取って渡す
 
-**関連画面 / API:** なし（画面を持たない）/ `/api/get_skill_list`, `/api/get_skill`（`src/server/gkill/mcp/skill_handlers.go`）
+**関連画面 / API:** なし（画面を持たない）/ `/api/get_skill_list`, `/api/get_skill`（`src/server/gkill/mcp/skill_handlers.go`、Skills 拡張は `src/server/gkill/mcp/skill_resources.go`）
 
 ---
 

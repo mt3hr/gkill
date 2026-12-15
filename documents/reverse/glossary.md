@@ -135,7 +135,7 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 | **Repository 4層パターン** | 各データ型のデータアクセスを4層で実装するパターン: (1) `*_repository.go`（インタフェース定義） → (2) `*_repository_sqlite3_impl.go`（SQLite3 直接アクセス） → (3) `*_repository_cached_sqlite3_impl.go`（キャッシュ付きラッパー） → (4) `*_repository_temp_sqlite3_impl.go`（トランザクション用一時リポジトリ） |
 | **GkillRepositories** | ユーザ別の全リポジトリ集約構造体。読み取り用（`XxxReps` = 複数リポジトリの集約）と書き込み用（`WriteXxxRep` = 単一リポジトリ）を保持する |
 | **GkillDAOManager** | 全 DAO の中央管理。`GetRepositories()` でユーザ別リポジトリを取得し、`GetTempReps()` でトランザクション用一時リポジトリを管理する |
-| **GkillServerAPI** | HTTP API ハンドラ。gorilla/mux で全エンドポイント（101件）を提供する。`gkill_server_api/` パッケージ（handle_*.go 129ファイル）に分割実装 |
+| **GkillServerAPI** | HTTP API ハンドラ。gorilla/mux で全エンドポイント（101件）を提供する。`gkill_server_api/` パッケージ（handle_*.go 130ファイル）に分割実装 |
 | **TempReps** | KFTL パース時のトランザクション用一時リポジトリ。`CommitTX` で本リポジトリに反映、`DiscardTX` で破棄する |
 | **Rep / 記録保管場所** | データ保存先の SQLite3 ファイル。ユーザ・デバイス・データ型ごとに割り当てられる |
 | **RepType / 記録タイプ** | リポジトリの分類。メモ帳、打刻帳、支出、数値記録、タスク、気分、ブックマーク、リポスト等 |
@@ -226,7 +226,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | **PHC文字列** | Argon2id の保存形式。`$argon2id$v=19$m=65536,t=3,p=4$<ソルト>$<ハッシュ>` のようにアルゴリズム・パラメータ・ソルトを値自身に含む。パラメータが保存値側にあるので、後からコストを変えても既存の値をそのまま照合できる |
 | **パスワードリセットトークン** | パスワードを設定しなおすための単回使用の秘密（UUIDv4）。有効期限は72時間で `ACCOUNT.PASSWORD_RESET_TOKEN_EXPIRATION` に持つ。照合は constant-time。管理者の `/api/reset_password` か CLI の `reset_password` で発行する |
 | **MCP サーバ** | AI 統合用 MCP サーバ。3バリアントが存在する。**Read専用**（`gkill_server mcp --kind read`、14ツール）・**Write専用**（`gkill_server mcp --kind write`、41ツール）・**ReadWrite統合**（`gkill_server mcp --kind readwrite`、45ツール）。いずれも共通のプラグインツール1つ（`plugin_tools.go` の `PLUGIN_TOOLS`）を含む。各バリアントは stdio（ローカル）/ HTTP（OAuth 2.1付きリモート）の2モードをサポート |
-| **スキル（Skill）** | 利用者ごとに AI へ渡す手順書。Agent Skills と同じ形（フォルダ1つ = スキル1つ。frontmatter に `name` / `description` を持つ `SKILL.md` と、参考資料・スクリプト等の付属ファイル）で、`$GKILL_HOME/skills/<user_id>/<name>/` に置かれる。読み書きするのは gkill_server だけ（`dao/skills/`。API 6本）で、MCP は `gkill_get_skill_list` / `gkill_get_skill`（3サーバ）と `gkill_add_skill` / `gkill_update_skill`（write / readwrite）から、設定画面は一覧・表示・zip のダウンロード / アップロード（丸ごと置き換え）・スキル丸ごとの削除から使う。履歴は持たず、スクリプトはサーバで実行しない（ADR-0634） |
+| **スキル（Skill）** | 利用者ごとに AI へ渡す手順書。Agent Skills と同じ形（フォルダ1つ = スキル1つ。frontmatter に `name` / `description` を持つ `SKILL.md` と、参考資料・スクリプト等の付属ファイル）で、`$GKILL_HOME/skills/<user_id>/<name>/` に置かれる。読み書きするのは gkill_server だけ（`dao/skills/`。API 6本）で、MCP は `gkill_get_skill_list` / `gkill_get_skill`（3サーバ）と `gkill_add_skill` / `gkill_update_skill`（write / readwrite）から、設定画面は一覧・表示・zip のダウンロード / zip か md のアップロード・スキル丸ごとの削除から使う。MCP の Skills 拡張に対応したクライアントへは、ツールを呼ばなくてもアプリのスキルとして並ぶ形でも配る（ADR-0640）。履歴は持たず、スクリプトはサーバで実行しない（ADR-0634） |
 | **revision** | スキル内ファイルの版。中身の SHA-256 の先頭16桁で、`gkill_get_skill` がファイルごとに返す。`gkill_update_skill`（`/api/write_skill_file`）で既存のファイルを書き換えるときに必須で、省くと新規作成の意味になり、既にあるファイルなら 409（`ERR000436`）で断られる。渡した revision が今の中身と食い違う（読んだ後に誰かが書き換えた）ときも 409（`ERR000437`）で、応答に今の revision を添える。読み直して差分を取り込んでから出し直す楽観ロック |
 
 ### 凍結された綴り
@@ -251,7 +251,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | 概念 | ファイルパス | 説明 |
 |------|-----------|------|
 | APIエンドポイント定義 | `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` | 全101エンドポイントのパス・メソッド・認証区分・ハンドラを1行1ルートで持つルート表（100 POST + 1 GET）。`serve.go` とテストハーネスがそのまま登録する正本 |
-| APIハンドラ（個別） | `src/server/gkill/api/gkill_server_api/handle_*.go` | 個別エンドポイントのハンドラ（handle_*.go 129ファイル、実装102 + テスト27） |
+| APIハンドラ（個別） | `src/server/gkill/api/gkill_server_api/handle_*.go` | 個別エンドポイントのハンドラ（handle_*.go 130ファイル、実装102 + テスト28） |
 | アクセスログミドルウェア | `src/server/gkill/api/gkill_server_api/gkill_server_api_access_log.go` | gorilla/mux ミドルウェア。全HTTPリクエストのアクセスログを `ACCESS` レベルで記録 |
 | リクエスト/レスポンス型 | `src/server/gkill/api/req_res/` | 全エンドポイントの入出力構造体（210ファイル） |
 | エラーコード定義 | `src/server/gkill/api/message/error_codes.go` | ERR000001〜ERR000465 の定数定義（計424件。欠番41、うち37は存在しないエンドポイントのコードを削除した跡） |
@@ -297,7 +297,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | Service Worker | `src/client/serviceWorker.ts` | PWA・キャッシュ・Push通知・Web Share Target |
 | Vuetify 設定 | `src/client/plugins/vuetify.ts` | テーマカラー定義 |
 | i18n 設定 | `src/client/i18n.ts` | 7言語の設定・読み込み |
-| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1118キー/言語） |
+| ロケールファイル | `src/locales/*.json` | ja, en, zh, ko, es, fr, de（1119キー/言語） |
 
 ### その他
 
