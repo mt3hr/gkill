@@ -26,6 +26,7 @@ description: "rykv / mi / dashboard の列と検索の不変条件。列の同�
 - **`init()` は hot reload の ON/OFF で分岐せず、列の骨組み（`querys` / `querys_backup` / `match_kyous_list`）を検索より前に確定させる**。1本ずつ足すと「列が確定した瞬間」が定義できず、復元中にユーザが列を足したとき `search(i, ...)` の固定 index と衝突する。`querys_backup` を先に埋めるのは、機械的な残響が `search()` の `deep_equals` 早期returnで確実に落ちるようにするため
 - **`init()` で `skip_search_this_tick` を立てっぱなしにしない。** あれは「1tick分の残響を捨てる」短命フラグで、初期化全体の門番に流用すると機械的な emit が1つ届いただけで `onSidebarUpdatedQuery` が消費し、複数列のとき1列目の完了で抑止が途中で解ける。抑止は `run_with_sidebar_search_suppressed` だけを使う
 - **復元の検索は `preserve_scroll=true`** で呼ぶ。`inited` が早期に立つので、落とすと `search()` が `scroll_to(0)` を撃って保存済みの復元先を潰す
+- **復元の検索の後ろに、列のスピナーやスクロールを触る後始末をつながない。** それらは `search()` の世代照合が持つ。世代を見ない `set_loading(false)` をつないでいたころは、初期検索の途中で検索し直すと、中断されてすぐ戻った復元の検索が新しい検索のスピナーを消していた（`rykv-view-initial-load.test.ts` / `mi-view-initial-load.test.ts` の「新しい検索のスピナーを消さない」）
 - **`onSidebarUpdatedQuery` に「初期化が終わるまで捨てる」早期returnを置かない。** 初期検索の飛行中でもユーザの編集は通す。同じ `query_id` を共有するので `abort_controllers` が復元を中断し、`search_seqs` の世代照合が遅れて届いた復元結果を捨てる（＝ユーザが勝つ）
 - **`onColumnScrollList` は検索中の列の通知を捨てる。** リストを空にした副作用のスクロール通知を取り込むと `preserve_scroll` の復元先が0で潰れ、保存位置にも焼き付く
 - **E2E の準備完了信号はルート要素の `data-gkill-view-ready`**（`is_view_ready` = `inited && !is_restoring_columns && running_search_count === 0`）。全画面オーバーレイが初期検索を待たなくなったので、`.v-overlay .v-progress-circular` の `.first()` は列スピナーを掴み「出る前に `toBeHidden` が通る」窓ができる。`crud-helpers.ts` の `waitForColumnViewReady` がこの属性を待つ。**真偽値をそのまま bind してはいけない**（Vue は false のとき属性ごと消すので「属性の有無」で判定するセレクタが壊れる）

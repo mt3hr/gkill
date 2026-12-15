@@ -217,7 +217,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/mi-kyou-count-calendar.test.ts` | mi版の件数カレンダー（`is_active` ゲート・「件数 / カレンダー」の切替・日付キー。rykv版と対称） |
 | `src/client/__tests__/unit/composables/mi-sidebar-inited.test.ts` | mi サイドバーの節ごとの `inited` フラグ（子が「初回同期か再同期か」を判定する。消すと props 同期のたびにチェックが列をまたいで累積する） |
 | `src/client/__tests__/unit/composables/mi-view-initial-load.test.ts` | useMiColumns の初期化（画面を見せるまで）。`rykv-view-initial-load` と対で、修正が片側にしか入っていないと落ちる |
-| `src/client/__tests__/unit/composables/rykv-view-initial-load.test.ts` | useRykvColumns の初期化（列の骨組みを確定 → 可視化 → 検索の順。`inited` は初期検索の完了に依存しない） |
+| `src/client/__tests__/unit/composables/rykv-view-initial-load.test.ts` | useRykvColumns の初期化（列の骨組みを確定 → 可視化 → 検索の順。`inited` は初期検索の完了に依存しない。初期検索の途中で検索し直しても、追い越された初期検索が新しい検索のスピナーを消さない） |
 | `src/client/__tests__/unit/composables/password-reset-link-view.test.ts` | パスワードリセットリンク表示（72時間の期限表示と期限切れ判定・リンク再発行） |
 | `src/client/__tests__/unit/composables/registered-kyou-local-insert.test.ts` | 追加された記録を再検索せず列へ差し込む経路（rykv / mi の両方へ同じ表を流す。差し込めない列があっても再検索せず、再読込を促す知らせを1回の追加につき1件出す） |
 | `src/client/__tests__/unit/composables/rep-query-summary-detail.test.ts` | 「プロファイル×記録分類→記録先詳細」の算出（例外のあとも loading が復帰して算出が生き残ること） |

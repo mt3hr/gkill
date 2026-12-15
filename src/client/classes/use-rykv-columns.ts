@@ -533,15 +533,11 @@ export function useRykvColumns(options: {
                         await nextTick(() => {
                             // 復元は「位置を保つ再検索」。preserve_scrollを落とすと
                             // search()がscroll_to(0)を撃って保存済みの復元先を潰す
-                            wait_promises.push(search(i, saved_querys[i], true, false, true).then(async () => {
-                                return nextTick(() => {
-                                    // 検索がエラーで早期returnしたときの保険。
-                                    // 正常系ではsearch()側が同じ位置へ戻している
-                                    const kyou_list_view = get_kyou_list_view(saved_querys[i].query_id)
-                                    kyou_list_view?.scroll_to(match_kyous_list_top_list.value[i] ?? 0)
-                                    kyou_list_view?.set_loading(false)
-                                })
-                            }))
+                            // 列のスピナーとスクロールは search() の世代照合が持つ（成功・エラー・例外の
+                            // どれでも search() が自分で倒す）。ここで後始末を足してはいけない ——
+                            // 初期検索の途中で検索し直すと、中断されてすぐ戻った初期検索の後始末が
+                            // 新しい検索のスピナーを消してしまう（use-mi-columns.ts と対）
+                            wait_promises.push(search(i, saved_querys[i], true, false, true))
                         })
                     }
                 }

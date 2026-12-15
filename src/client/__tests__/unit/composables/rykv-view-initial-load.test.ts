@@ -140,6 +140,33 @@ describe('useRykvColumns 初期化', () => {
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['fresh'])
   })
 
+  test('初期検索の飛行中に検索し直しても、新しい検索のスピナーを消さない', async () => {
+    // 復元検索の後ろに「保険」として世代を見ない set_loading(false) と保存位置への scroll_to を
+    // つないでいたころは、追い越された復元検索が戻った瞬間（実機では中断されてすぐ戻る）に
+    // 新しい検索のスピナーが消え、まだ検索中なのに読み込み中に見えなくなっていた
+    const { api, pending_get_kyous, view, start_init } = createView(['col-a'])
+    api.get_saved_rykv_scroll_indexs.mockReturnValue([120])
+    start_init()
+    await flushAsync()
+    const fakes = attachFakeKyouListViews(view, ['col-a'])
+    const list_view = fakes.get('col-a')!
+
+    const edited = makeColumnQuery('col-a')
+    edited.keywords = 'user-edit'
+    view.onSidebarUpdatedQuery(edited)
+    await flushAsync()
+    expect(list_view.get_is_loading(), '検索し直したのにスピナーが出ていない').toBe(true)
+
+    pending_get_kyous[0].resolve({ kyous: kyous(['stale']), messages: [], errors: [] })
+    await flushAsync()
+    expect(list_view.get_is_loading(), '追い越された初期検索が新しい検索のスピナーを消した').toBe(true)
+    expect(list_view.scroll_to, '追い越された初期検索が保存位置へスクロールした').not.toHaveBeenCalledWith(120)
+
+    pending_get_kyous[1].resolve({ kyous: kyous(['fresh']), messages: [], errors: [] })
+    await flushAsync()
+    expect(list_view.get_is_loading(), '新しい検索が終わってもスピナーが消えない').toBe(false)
+  })
+
   test('1列目の完了で抑止が解けて2列目が誤検索されない', async () => {
     // 初期化の間じゅう skip_search_this_tick を立てっぱなしにしていたころは、
     // 機械的なemitが1つ届くだけで抑止が消費され、以降の残響が検索になっていた
