@@ -45,21 +45,25 @@ const LANGUAGES = {
   'javascript-typescript': { pack: 'javascript', buildMode: 'none' },
   'java-kotlin': { pack: 'java', buildMode: 'manual' },
 }
-// 既定は「ワークツリーを汚さず、Gradle も要らない」2言語だけ。
-// java-kotlin は追跡ファイルの書き換えと重い Gradle ビルドを伴うので明示指定させる。
+// 既定は Gradle の要らない2言語だけ。
+// java-kotlin は重い Gradle ビルドを伴うので明示指定させる。
 const DEFAULT_LANGUAGES = ['go', 'javascript-typescript']
-
-// java-kotlin の解析にだけ必要な Kotlin の固定（CI の "Pin Kotlin version for CodeQL" と同じ）。
-// CodeQL の Kotlin extractor は 2.4.10 未満にしか対応しておらず、
-// 2.4.10 のままだと compileDebugKotlin が KotlinVersionTooRecentError で落ちて解析が0件になる。
-const KOTLIN_PIN_VERSION = '2.4.0'
-const KOTLIN_PIN_FILES = ['src/android/gradle/libs.versions.toml', 'src/wear_os/gradle/libs.versions.toml']
 
 // --no-build-cache が要る理由は codeql.yml のコメントと同じ。
 // ビルドキャッシュが効くとコンパイルタスクが実際には走らず、CodeQL が何も観測できない。
+// ローカルには前回のビルド結果（build/）も残っていて、コンパイルが UP-TO-DATE で省略されると
+// 同じ理由で失敗する。CI は毎回まっさらなので要らないが、ここでは compile だけ --rerun で必ず走らせる。
 const GRADLE_BUILDS = [
-  { dir: 'src/android', tasks: [':app:assembleDebug'] },
-  { dir: 'src/wear_os', tasks: [':watch_app:assembleDebug', ':phone_companion:assembleDebug'] },
+  { dir: 'src/android', tasks: [':app:compileDebugKotlin --rerun', ':app:assembleDebug'] },
+  {
+    dir: 'src/wear_os',
+    tasks: [
+      ':watch_app:compileDebugKotlin --rerun',
+      ':phone_companion:compileDebugKotlin --rerun',
+      ':watch_app:assembleDebug',
+      ':phone_companion:assembleDebug',
+    ],
+  },
 ]
 const GRADLE_FLAGS = ['--no-build-cache', '--no-daemon', '--stacktrace']
 
@@ -153,71 +157,6 @@ function printInstallInstructions() {
   console.log('     2. 展開先を GKILL_CODEQL に設定するか、codeql を PATH に通す')
   console.log('     3. データベースは数GBになるので GKILL_CODEQL_WORK で空きのある場所を指定する')
   console.log('')
-}
-
-// ── Kotlin のバージョン固定（java-kotlin のときだけ） ──────────────────
-
-// CI は使い捨ての作業ツリーなので sed -i でよいが、ローカルでは追跡ファイルを書き換えることになる。
-// 元の内容を控えて finally で必ず戻す。git checkout は使わない（HEAD に戻ってしまい、
-// 関係のない未コミット変更まで消える）。
-function withKotlinPin(fn) {
-  const gitBin = IS_WIN ? 'git.exe' : 'git'
-  const status = spawnSync(gitBin, ['status', '--porcelain', '--', ...KOTLIN_PIN_FILES], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  })
-  if (status.status === 0 && status.stdout.trim() !== '') {
-    console.error('❌ Kotlin のバージョンファイルに未コミットの変更がある。')
-    console.error('   解析中に一時的に書き換えるので、巻き込まないようコミットするか退避すること:')
-    for (const rel of KOTLIN_PIN_FILES) console.error(`     ${rel}`)
-    return 1
-  }
-
-  const originals = new Map()
-  for (const rel of KOTLIN_PIN_FILES) {
-    const abs = path.join(ROOT, rel)
-    originals.set(abs, fs.readFileSync(abs, 'utf8'))
-  }
-
-  const restore = () => {
-    for (const [abs, body] of originals) {
-      try {
-        fs.writeFileSync(abs, body)
-      } catch (e) {
-        console.error(`⚠ 元に戻せなかった: ${abs} (${e.message})`)
-      }
-    }
-  }
-  const onSignal = () => {
-    restore()
-    process.exit(130)
-  }
-  process.on('SIGINT', onSignal)
-  process.on('SIGTERM', onSignal)
-
-  try {
-    for (const [abs, body] of originals) {
-      // 作業ツリーは CRLF なので、行末を当てにする置換は書かない（黙って0件になる）。
-      // 置換できたかを必ず数えて、当たらなければそこで止める。
-      let hits = 0
-      const pinned = body.replace(/^kotlin = "[^"]*"/gm, () => {
-        hits += 1
-        return `kotlin = "${KOTLIN_PIN_VERSION}"`
-      })
-      if (hits === 0) {
-        console.error(`❌ kotlin のバージョン行が見つからない: ${path.relative(ROOT, abs)}`)
-        console.error('   CI の "Pin Kotlin version for CodeQL" と同じ置換が当たらない。書式が変わった可能性がある。')
-        return 1
-      }
-      fs.writeFileSync(abs, pinned)
-    }
-    console.log(`ℹ Kotlin を ${KOTLIN_PIN_VERSION} に固定した（解析中のみ。終了時に元へ戻す）`)
-    return fn()
-  } finally {
-    restore()
-    process.off('SIGINT', onSignal)
-    process.off('SIGTERM', onSignal)
-  }
 }
 
 // ── データベース作成・解析 ─────────────────────────────────────────────
@@ -407,15 +346,10 @@ function main() {
     const dbDir = path.join(workDir, `db-${lang}`)
     const sarifPath = path.join(workDir, `${lang}.sarif`)
 
-    // Kotlin の固定はビルドするときだけ行う。データベースを再利用するときに
-    // 巻き込むと、追跡ファイルを無駄に書き換えるうえ、libs.versions.toml に
-    // 未コミットの変更があるだけで「クエリを回し直すだけ」まで止まってしまう。
     let created
     if (flags.has('--reuse-db') && fs.existsSync(dbDir)) {
       console.log(`\n=== データベースを再利用 (${lang}): ${dbDir}`)
       created = 0
-    } else if (LANGUAGES[lang].buildMode === 'manual') {
-      created = withKotlinPin(() => createDatabase(cli, lang, dbDir))
     } else {
       created = createDatabase(cli, lang, dbDir)
     }

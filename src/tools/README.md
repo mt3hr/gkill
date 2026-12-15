@@ -264,16 +264,14 @@ CI 側の意味は変わらず（実質 no-op）、設定を2箇所に分けず�
 なお `paths-ignore` が効くのは js-ts のようにビルドせず解析する言語だけで、
 autobuild の go / manual build の java-kotlin では無視される（config のコメントにも書いてある）。
 
-### java-kotlin は追跡ファイルを一時的に書き換える
+### java-kotlin は既定の対象に入れない
 
-CodeQL の Kotlin extractor は 2.4.10 未満にしか対応しておらず、CI にも
-「Pin Kotlin version for CodeQL」ステップがある。ローカルでも同じ固定が要るが、
-対象の `libs.versions.toml` 2つは**追跡ファイル**なので、CI のように使い捨てにはできない。
+重い Gradle ビルド（Android / Wear OS）を伴うので、`java-kotlin` か `--all` で明示したときだけ走らせる。
+手元に前回のビルド結果が残っているとコンパイルが `UP-TO-DATE` で省略され、CodeQL が何も観測できずに失敗するので、
+Kotlin のコンパイルだけは `--rerun` を付けて必ず走らせる（CI は毎回まっさらなので付けていない）。
 
-- 実行前に `git status --porcelain` で確認し、未コミットの変更があれば**何もせず失敗**する
-- 元の内容を控えて `finally` と SIGINT / SIGTERM で必ず書き戻す
-- 戻すのに `git checkout` は使わない（HEAD に戻ってしまい、関係のない未コミット変更まで消える）
-- 置換は行末に依存しない正規表現で行い、**当たった件数を数えて0なら失敗**する
-  （作業ツリーは CRLF なので、行末を当てにする置換は黙って0件になる）
-
-`go` と `javascript-typescript` はこの固定が要らないため、既定の対象はこの2つだけ。
+Kotlin は CI もローカルも `libs.versions.toml` の版をそのまま使う。Kotlin を上げて
+`KotlinVersionTooRecentError` で落ちるときは、CodeQL がまだその版に対応していない
+（ローカルだけ落ちるなら CodeQL CLI が古いので、新しいバンドルに入れ替える）。
+CI で解析用に別の版へ書き換えると、Nightly と共用の Gradle キャッシュに無い依存を
+毎回 Maven Central へ取りに行くことになり、429（Too Many Requests）で落ちやすくなる。
