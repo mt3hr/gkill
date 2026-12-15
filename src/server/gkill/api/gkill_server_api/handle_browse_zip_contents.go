@@ -231,9 +231,9 @@ func extractZipOnce(zipFilePath string, cacheDir string) error {
 
 // ZIP展開の上限（zip bomb / ディスク枯渇対策）。正当な大きい .cbz 漫画等を弾かない値にする。
 const (
-	maxZipEntries       = 65536                  // エントリ数
-	maxZipTotalBytes    = 2 * 1024 * 1024 * 1024 // 展開後の総バイト数（2GB）
-	maxZipCompressRatio = 200                    // 1エントリの (展開/圧縮) 比
+	maxZipEntries       = 65536                   // エントリ数
+	maxZipTotalBytes    = 10 * 1024 * 1024 * 1024 // 展開後の総バイト数（10GB）
+	maxZipCompressRatio = 200                     // 1エントリの (展開/圧縮) 比
 )
 
 func extractZip(zipFilePath string, cacheDir string) error {
