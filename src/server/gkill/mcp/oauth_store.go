@@ -296,6 +296,51 @@ func (s *OAuthStore) PutClient(clientID string, metadata *jsonobj.Object) {
 	s.saveLocked()
 }
 
+// MaxOAuthClients は動的登録（DCR）で持てるクライアントの数の上限。
+// 登録は認証なしで誰でも呼べ、クライアントはファイルへ書かれて消えないので、上限が無いと
+// 登録を繰り返すだけでファイルとメモリを際限なく膨らませられる。AI アプリは接続のたびに登録し直すことがあるので、
+// 上限に達したら、生きているトークンを1つも持たない古いクライアントから消して空ける（ADR-0716）
+const MaxOAuthClients = 500
+
+// PutClientWithinLimit は PutClient と同じだが、クライアントの数を max に収める。
+// 満杯なら、登録の古い順に、生きているアクセストークン・リフレッシュトークン・認可コードを1つも持たない
+// クライアントを消してから入れる。消せるものが無ければ入れずに false を返す（いま使われている接続を外さない）。
+func (s *OAuthStore) PutClientWithinLimit(clientID string, metadata *jsonobj.Object, max int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.clients.Len() >= max {
+		inUse := map[string]bool{}
+		now := epochMillis(timeNow())
+		for _, table := range []*jsonobj.Object{s.codes, s.accessTokens, s.refreshTokens} {
+			for _, key := range table.Keys() {
+				entry, ok := table.Object(key)
+				if !ok || now > entryExpiresAt(entry) {
+					continue
+				}
+				if value := entryValue(entry); value != nil {
+					if id, ok := value.String("clientId"); ok {
+						inUse[id] = true
+					}
+				}
+			}
+		}
+		for _, existingID := range s.clients.Keys() {
+			if s.clients.Len() < max {
+				break
+			}
+			if !inUse[existingID] {
+				s.clients.Delete(existingID)
+			}
+		}
+		if s.clients.Len() >= max {
+			return false
+		}
+	}
+	s.clients.Set(clientID, metadata)
+	s.saveLocked()
+	return true
+}
+
 // GetClient は登録済みクライアントのメタデータ。無ければ false。
 func (s *OAuthStore) GetClient(clientID string) (*jsonobj.Object, bool) {
 	s.mu.Lock()

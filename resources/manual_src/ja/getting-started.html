@@ -20,7 +20,7 @@
   <ul>
     <li><strong>Windows</strong>: <code>gkill_setup_…exe</code> を実行します（管理者の権限は要りません）。「クイックインストール」を選ぶと、Windows の利用者名でアカウントが作られ、この PC からはパスワードなしで入れるようになります（このときは次の「2.」は要りません）。アカウント名・パスワード・プラグインを自分で決めるときは「カスタム」を選びます。終わると gkill がブラウザで開きます。次からは Windows にサインインすると自動で起動し、スタートメニューの「gkill」から開けます。</li>
     <li><strong>Android</strong>: APK を入れてアプリを起動します。初めて起動したときに「すべてのファイルへのアクセス」を許可します（記録は <code>/sdcard/gkill</code> に保存されます）。</li>
-    <li><strong>そのほか</strong>: <code>gkill.exe</code>（専用の窓で開きます）か <code>gkill_server</code> を起動します。<code>gkill_server</code> のときは、ブラウザで <code>http://localhost:9999</code> を開きます。</li>
+    <li><strong>そのほか</strong>: <code>gkill.exe</code>（専用の窓で開きます）か <code>gkill_server</code> を起動します。<code>gkill_server</code> のときは、ブラウザで <code>http://localhost:9999</code> を開きます。<code>gkill.exe</code> は、初めて起動したときに窓の部品（古い版の Electron）をインターネットから取ってきて使います。とくに理由が無ければ <code>gkill_server</code> を起動してブラウザで開いてください。</li>
   </ul>
   <div class="tip">
     <strong>AI アプリを使っているとき:</strong> この PC に AI アプリ（Claude Desktop・Claude Code・ChatGPT・Codex・Antigravity）が入っていれば、インストーラーの「AI 連携（MCP）」のページで、gkill の記録を AI から探して読めるようにできます。詳しくは<a href="mcp.html">AI連携</a>を見てください。
@@ -35,7 +35,7 @@
     <li>「登録」を押します。「登録が完了しました。ログイン画面へ移ります」と出て、ログインの画面に変わります。ユーザIDは入った状態になっているので、作ったパスワードを入れてログインします。</li>
   </ol>
   <div class="tip">
-    <strong>同じPCならパスワード不要:</strong> gkill を動かしているパソコンのブラウザ（アドレスが <code>localhost</code> や <code>127.0.0.1</code>）で開いたときだけ、この欄が出ます。チェックを入れると、このパソコンからはパスワードなしで入れるようになり、パスワードの欄は空のまま登録できます。登録のあとは、ログインの画面で自動的にログインします。同じパソコンを使う人なら誰でも入れるので、ほかの人と共有しているパソコンでは使わないでください。
+    <strong>同じPCならパスワード不要:</strong> gkill を動かしているパソコンのブラウザ（アドレスが <code>localhost</code> や <code>127.0.0.1</code>）で開いたときだけ、この欄が出ます。チェックを入れると、このパソコンからはパスワードなしで入れるようになり、パスワードの欄は空のまま登録できます。登録のあとは、ログインの画面で自動的にログインします。同じパソコンを使う人なら誰でも入れるので、ほかの人と共有しているパソコンでは使わないでください。同じパソコンで動くほかのプログラムも、ブラウザと同じようにパスワードなしで入れます。
   </div>
   <div class="tip">
     <strong>管理アカウントパスワードは控えておく:</strong> 空のまま登録すると、<code>admin</code> には誰も知らないパスワードが付き、そのままではサーバ設定やアカウント管理を開けません。インストーラーの「クイックインストール」で入れたときも同じです。あとで必要になったら、<a href="manage-account.html">アカウント管理</a>の「管理者（admin）のパスワードを忘れた」の手順で設定し直せます。

@@ -47,7 +47,7 @@ type HttpTransportOptions struct {
 	// EnableFileLinks は /files/{token} の配信ルートを載せるか。
 	// ファイル系ツールを持たない書き込み専用サーバでは false。
 	EnableFileLinks bool
-	// BindAddr は待ち受けアドレス。空なら MCP_BIND_ADDR、それも無ければ 0.0.0.0。
+	// BindAddr は待ち受けアドレス。空なら MCP_BIND_ADDR、それも無ければ DefaultBindAddr（127.0.0.1）。
 	BindAddr string
 }
 
@@ -127,12 +127,11 @@ func (t *HttpTransport) BoundPort() int {
 func (t *HttpTransport) Start() error {
 	bindAddr := t.BindAddr
 	if bindAddr == "" {
-		// bind 先は MCP_BIND_ADDR で絞れる (例: リバースプロキシ/トンネル併用時は 127.0.0.1)。
-		// 既定は互換のため全インターフェース待受のまま。
+		// bind 先は MCP_BIND_ADDR で変えられる（LAN から直に使うときは 0.0.0.0 などを明示する）。
 		bindAddr = os.Getenv("MCP_BIND_ADDR")
 	}
 	if bindAddr == "" {
-		bindAddr = "0.0.0.0"
+		bindAddr = DefaultBindAddr
 	}
 	listener, err := net.Listen("tcp", net.JoinHostPort(bindAddr, strconv.Itoa(t.Port)))
 	if err != nil {

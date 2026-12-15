@@ -69,11 +69,16 @@ func isLoopbackRemoteAddr(remoteAddr string) bool {
 // forwardingHeaders はリバースプロキシが付ける転送ヘッダ。
 // これらが付いている時点で接続元はプロキシであり、r.RemoteAddr がループバックでも
 // 実際の要求元は別のどこかなので、ループバック限定の処理を通してはいけない。
+// Cloudflare（CF-Connecting-IP）・Akamai などの CDN（True-Client-IP）・RFC 9110 の経由の記録（Via）も
+// プロキシが付けるものなので、同じく見る。ブラウザも gkill のクライアント（MCP・CLI・Wear OS）も付けない。
 var forwardingHeaders = []string{
 	"X-Forwarded-For",
 	"X-Real-Ip",
 	"Forwarded",
 	"X-Forwarded-Host",
+	"Cf-Connecting-Ip",
+	"True-Client-Ip",
+	"Via",
 }
 
 // hasForwardingHeader はリクエストにリバースプロキシ由来の転送ヘッダが付いているかを返す。

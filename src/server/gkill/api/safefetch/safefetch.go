@@ -83,6 +83,12 @@ func newClient(timeout time.Duration, allowPrivate bool) *http.Client {
 	}
 }
 
+// NewClient は、接続の直前に実際の接続先 IP を検査する HTTP クライアントを返します（newClient と同じ）。
+// 取得ではなく送信（Web Push の宛先への POST など）で、宛先を利用者が決められる場合に使います。
+func NewClient(timeout time.Duration, allowPrivate bool) *http.Client {
+	return newClient(timeout, allowPrivate)
+}
+
 // GetCapped は http/https のURLを取得し、maxBytes で本文を打ち切ります。
 // スキーム検査・接続先IP検査・タイムアウトを適用します。
 func GetCapped(urlString string, timeout time.Duration, userAgent string, allowPrivate bool, maxBytes int64) ([]byte, error) {

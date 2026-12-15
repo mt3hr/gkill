@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
@@ -47,6 +48,14 @@ func (g *GkillServerAPI) HandleURLogBookmarkletAddress(w http.ResponseWriter, r 
 	if err != nil {
 		err = fmt.Errorf("error at parse urlog bookmarklet request to json: %w", err)
 		slog.Log(r.Context(), gkill_log.Debug, "error at parse urlog bookmarklet request to json", "error", fmt.Sprintf("%q", err))
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	// javascript: などの URL は保存しない（reps.IsAllowedURLogURL）。ブックマークレットは開いているページの
+	// location.href を送るので、ふつうは http / https しか来ない
+	if !reps.IsAllowedURLogURL(request.URL) {
+		slog.Log(r.Context(), gkill_log.Warn, "urlog bookmarklet url scheme not allowed", "error_code", message.URLogURLSchemeNotAllowedError)
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}

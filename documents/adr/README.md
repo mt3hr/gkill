@@ -299,6 +299,7 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [0713](0713-sidecar-file-names-are-content-hashes.md) | 同名フォルダの中のファイル名は内容ハッシュにし、元のファイル名を使わない | Accepted |
 | [0714](0714-plugin-config-is-admin-only.md) | プラグイン設定は管理者だけが開け、入口はアカウント管理画面の利用者の行 | Accepted |
 | [0715](0715-passwordless-login-from-the-same-pc.md) | 同じ PC からのアクセスは、印のあるアカウントに限りパスワードなしでログインできる（「同じ PC」は転送ヘッダ・Host・同一オリジンまで見る） | Accepted |
+| [0716](0716-close-local-trust-gaps-and-user-controlled-destinations.md) | 「この PC の利用者」の印は転送ヘッダも見て付け、利用者が決められる送り先・URL・待受は既定で閉じる | Accepted |
 | [0801](0801-perf-judge-by-allocs-not-ns-op.md) | 性能判断は ns/op ではなく allocs/op・B/op・EXPLAIN QUERY PLAN で行う | Accepted |
 | [0802](0802-freeze-plaing-spelling.md) | 綴りは「永続に乗るか」で決める — plaing は凍結、agregate は改名して読み込み互換を残す | Superseded |
 | [0803](0803-verify-docs-checks-filenames.md) | 資料は件数だけでなく「資料に載っているファイル名の実在」も機械検査する | Accepted |

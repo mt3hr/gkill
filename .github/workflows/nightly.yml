@@ -41,6 +41,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        # 後の手順は push しないので、トークンを .git/config に残さない（依存のスクリプトから読まれないように）
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -83,6 +86,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        # 後の手順は push しないので、トークンを .git/config に残さない（依存のスクリプトから読まれないように）
+        with:
+          persist-credentials: false
 
       # AGP を動かすため JDK 17 を使う。Gradleキャッシュもここで有効化する
       # (codeql.yml の Android / Kotlin 環境と同じ構成)。
@@ -124,6 +130,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        # 後の手順は push しないので、トークンを .git/config に残さない（依存のスクリプトから読まれないように）
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -152,6 +161,21 @@ jobs:
         working-directory: src/server
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
+      # プラグインは1つずつ独立した go.mod を持つので、上の ./... には入らない。
+      # Windows 版の配布物（プラグインの zip とインストーラー）に入るので、同じく既知の脆弱性を見る（ADR-0716）。
+      # モジュールの列挙は src/tools/test_plugins.mjs と同じ（go.mod を持つディレクトリを再帰で拾う）
+      - name: govulncheck (plugins)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck_bin="$(go env GOPATH)/bin/govulncheck"
+          status=0
+          for modfile in $(find src/plugins -name go.mod | sort); do
+            dir=$(dirname "$modfile")
+            echo "=== govulncheck ./... ($dir)"
+            (cd "$dir" && "$govulncheck_bin" ./...) || status=1
+          done
+          exit $status
+
   npm_audit:
     name: npm audit
     runs-on: ubuntu-latest
@@ -160,6 +184,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        # 後の手順は push しないので、トークンを .git/config に残さない（依存のスクリプトから読まれないように）
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7

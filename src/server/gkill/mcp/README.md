@@ -76,7 +76,7 @@ package `mcp`（`src/server/gkill/mcp/`）は旧実装の `lib/*.mjs` と 1:1 �
   "gkill": { "base_url": "http://127.0.0.1:9999", "insecure": false, "locale": "ja",
              "fetch_timeout_ms": 120000, "user": "", "password_sha256": "", "session_id": "" },
   "log_level": "access", "max_file_bytes": 8388608, "file_link_ttl_ms": 3600000,
-  "transport": "stdio", "bind_addr": "0.0.0.0",
+  "transport": "stdio", "bind_addr": "127.0.0.1",
   "servers": { "read": { "port": 8808, "oauth_issuer": "" },
                "write": { "port": 8809, "oauth_issuer": "" },
                "readwrite": { "port": 8810, "oauth_issuer": "" } }
@@ -210,7 +210,7 @@ curl -v -X POST http://localhost:8808/mcp \
 #### トランスポート
 - `MCP_TRANSPORT` (default: `stdio`) — `stdio` or `http`（`--transport` が最優先）
 - `MCP_PORT` (default: 種別ごとの既定ポート) — HTTPサーバのポート番号
-- `MCP_BIND_ADDR` (default: `0.0.0.0`) — 待ち受けアドレス。トンネル・リバースプロキシの背後では `127.0.0.1` を推奨
+- `MCP_BIND_ADDR` (default: `127.0.0.1`) — 待ち受けアドレス。LAN の他の端末から直に使うときだけ `0.0.0.0` などを明示する
 - `MCP_OAUTH_ISSUER` (default: `http://localhost:<MCP_PORT>`) — OAuthメタデータのissuer URL。**リモート接続時は必須**。クライアントがアクセス可能な公開URL（例: `https://example.com`）を設定。未設定だとClaude.ai/ChatGPTからOAuth認証が失敗する。HTTPモードのファイルURL（`file_url`）もこのURLを基点に組み立てられ、`GET /files/{token}` で配信される
 - `MCP_LOG` (default: `access`) — ログレベル（`none` / `error` / `warn` / `info` / `access` / `debug` / `trace` / `trace_sql`。gkill_server と同じ語彙）。未知の値は起動を止める
 - `GKILL_HOME` (default: `$HOME/gkill`) — `--gkill_home_dir` が明示されていないときの gkill ホーム

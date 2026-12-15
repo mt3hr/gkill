@@ -57,3 +57,16 @@ func TestRenderLoginPageEscapesClientProvidedValues(t *testing.T) {
 	}
 	expectEqual(t, escHtml(`&<>"`), `&amp;&lt;&gt;&quot;`)
 }
+
+// 同意画面にはログイン後の戻り先（認可コードを渡す先）のホストを出す。動的登録は誰でもでき、アプリ名は
+// 登録した側が名乗るので、名前だけでは偽のアプリを見分けられない（ADR-0716）。
+func TestRenderLoginPageShowsRedirectTarget(t *testing.T) {
+	html := RenderLoginPage(LoginPageParams{ClientName: "Claude", RedirectURI: "https://attacker.example:8443/cb?x=1", Scope: "gkill:read"})
+	expectTrue(t, strings.Contains(html, "ログイン後の戻り先</span><span>attacker.example:8443</span>"), "redirect host not shown: %s", html)
+
+	expectEqual(t, redirectTargetLabel("https://claude.ai/api/mcp/auth_callback"), "claude.ai")
+	expectEqual(t, redirectTargetLabel("http://127.0.0.1:33418/callback"), "127.0.0.1:33418")
+	expectEqual(t, redirectTargetLabel("cursor://anysphere.cursor-retrieval/oauth/callback"), "cursor://anysphere.cursor-retrieval")
+	expectEqual(t, redirectTargetLabel("com.example.app:/oauth"), "com.example.app:")
+	expectEqual(t, redirectTargetLabel("not a url"), "")
+}

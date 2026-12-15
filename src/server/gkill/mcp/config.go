@@ -20,6 +20,13 @@ import (
 // ConfigFileName は設定ファイルの既定の名前（$GKILL_HOME/configs/ 配下）。
 const ConfigFileName = "gkill_mcp.json"
 
+// DefaultBindAddr は HTTP モードの待ち受けアドレスの既定値（ループバックだけ）。
+// 2026-12-15 まで既定は 0.0.0.0 で、HTTP モードを有効にすると、トンネルの背後で使うつもりでも
+// LAN に OAuth のログイン画面と Bearer トークンが平文で出ていた。本体の待受の既定（ADR-0708）と揃える。
+// 既にある設定ファイルの値は書き換えない（そのファイルで LAN から使っている環境を締め出さない）。
+// LAN から直に使うときは設定ファイルの bind_addr か MCP_BIND_ADDR で明示する（ADR-0716）
+const DefaultBindAddr = "127.0.0.1"
+
 // GkillConfig は gkill 本体への接続。
 type GkillConfig struct {
 	BaseURL        string `json:"base_url"`
@@ -61,7 +68,7 @@ func DefaultConfig() Config {
 		MaxFileBytes:  defaultMaxIDFFileBytes,
 		FileLinkTTLMS: defaultFileLinkTTL.Milliseconds(),
 		Transport:     "stdio",
-		BindAddr:      "0.0.0.0",
+		BindAddr:      DefaultBindAddr,
 		Servers: map[string]ServerConfig{
 			"read":      {Port: ReadStartSpec.DefaultPort},
 			"write":     {Port: WriteStartSpec.DefaultPort},
@@ -224,7 +231,7 @@ func ResolveSettings(cfg Config, kind string, flags FlagOverrides, getenv Getenv
 	// HTTP
 	settings.BindAddr = pick("MCP_BIND_ADDR", cfg.BindAddr)
 	if settings.BindAddr == "" {
-		settings.BindAddr = "0.0.0.0"
+		settings.BindAddr = DefaultBindAddr
 	}
 	serverCfg := cfg.Servers[kind]
 	port := serverCfg.Port

@@ -95,11 +95,11 @@ func TestErrorKinds_Distribution(t *testing.T) {
 		got[KindOf(code)]++
 	}
 	want := map[string]int{
-		ErrorKindInput:      113,
+		ErrorKindInput:      115,
 		ErrorKindAuth:       4,
 		ErrorKindPermission: 6,
 		ErrorKindNotFound:   21,
-		ErrorKindConflict:   20,
+		ErrorKindConflict:   21,
 		ErrorKindTooLarge:   1,
 		ErrorKindRateLimit:  1,
 		ErrorKindConfig:     3,

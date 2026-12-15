@@ -406,7 +406,9 @@ func (s *OAuthServer) HandleRegister(body any) OAuthResult {
 		"token_endpoint_auth_method", "none",
 	)
 
-	s.Store.PutClient(clientID, metadata)
+	if !s.Store.PutClientWithinLimit(clientID, metadata, MaxOAuthClients) {
+		return OAuthResult{Status: 503, JSON: jsonobj.Obj("error", "temporarily_unavailable", "error_description", "too many registered clients")}
+	}
 
 	return OAuthResult{Status: 201, JSON: metadata}
 }

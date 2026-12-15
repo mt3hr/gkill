@@ -212,7 +212,11 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 func (g *GkillServerAPI) issueLoginSession(r *http.Request, userID string, localeName string) (string, *message.GkillError) {
 	// ログインセッション追加
 	remoteHost := extractIP(r.RemoteAddr)
-	isLocalAppUser := isLoopbackRemoteAddr(r.RemoteAddr)
+	// 「この PC の利用者」の印は open_file / open_directory（サーバの PC でファイルを開く）を許す。
+	// 接続元がループバックかだけで決めると、同じ PC の上のリバースプロキシやトンネル（cloudflared など）が
+	// 外からのログインを 127.0.0.1 から中継したときにも印が付き、外の利用者がサーバの PC でファイルを開ける。
+	// 転送ヘッダも見る isTrustedLocalRequest で決める（パスワードなしログインの前提と同じ判定）
+	isLocalAppUser := isTrustedLocalRequest(r)
 
 	device, err := g.GetDevice()
 	if err != nil {

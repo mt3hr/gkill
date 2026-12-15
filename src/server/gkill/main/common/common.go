@@ -392,7 +392,14 @@ func init() {
 	// 未設定なら何も起きないので本番構成への影響は無い。
 	//
 	//	GKILL_PPROF_ADDR=localhost:6060 gkill_server ...
-	if pprofAddr := os.Getenv("GKILL_PPROF_ADDR"); pprofAddr != "" {
+	//
+	// 待ち受けはループバックのときだけ許す（pprofReachableOnlyLocally）。pprof には認証が無く、
+	// ヒープの中身（セッション ID・記録の本文）を誰にでも出すので、":6060" や "0.0.0.0:6060" と書くと
+	// LAN からそれが読める。ループバックでなければ待ち受けず、ログに残す（ADR-0716）
+	if pprofAddr := os.Getenv("GKILL_PPROF_ADDR"); pprofAddr != "" && !pprofReachableOnlyLocally(pprofAddr) {
+		slog.Log(context.Background(), gkill_log.Error, "refuse to listen pprof on non-loopback address", "address", fmt.Sprintf("%q", pprofAddr))
+		fmt.Fprintf(os.Stderr, "GKILL_PPROF_ADDR=%q is not a loopback address; pprof is not started (use localhost:6060)\n", pprofAddr)
+	} else if pprofAddr != "" {
 		go func() {
 			if err := http.ListenAndServe(pprofAddr, nil); err != nil {
 				slog.Log(context.Background(), gkill_log.Error, "error at listen pprof", "address", pprofAddr, "error", fmt.Sprintf("%q", err))
@@ -401,6 +408,11 @@ func init() {
 	}
 
 	IDFCmd.PersistentFlags().StringArrayVarP(&gkill_options.IDFIgnore, "ignore", "i", gkill_options.IDFIgnore, "ignore files")
+}
+
+// pprofReachableOnlyLocally は pprof の待ち受けアドレスがループバックに限られているかを返す。
+func pprofReachableOnlyLocally(address string) bool {
+	return gkill_server_api.IsLoopbackOnlyBindAddress(address)
 }
 
 // LocalServerEndpoint は稼働中のgkill_serverへAPIを投げるための宛先とクライアント。

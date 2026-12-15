@@ -670,6 +670,7 @@ func ffmpegThumbArgs(srcPath, tmpPath string, w, h int, seekSec float64, singleT
 		args = append(args, "-threads", "1")
 	}
 	args = append(args,
+		"-protocol_whitelist", ffmpegInputProtocols,
 		"-i", srcPath,
 		"-frames:v", "1",
 		"-filter_threads", "1",
@@ -698,6 +699,12 @@ func ffmpegThumbFilter(w, h int, mode thumbMode) string {
 	return fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d", w, h, w, h)
 }
 
+// ffmpegInputProtocols は ffmpeg / ffprobe が入力を読むときに使ってよいプロトコル（-protocol_whitelist）。
+// 入力は利用者が置いたファイルで、中身が HLS のプレイリストや concat の一覧だと、ffmpeg はそこに書かれた
+// http(s) の URL や別の場所を読みに行く。サムネイルや互換動画を作るだけで外へ通信したり、サーバの PC の
+// 内側へ要求を出したりしないように、ローカルのファイルとパイプだけに絞る（ADR-0716）
+const ffmpegInputProtocols = "file,pipe"
+
 // ffmpegDecodeFullArgs は ffmpeg で1フレームを原寸のまま JPEG へ書き出す引数列を組み立てます。
 // 常に1スレッド。タイル分割された HEIF は ffmpeg がタイルを貼り合わせる filtergraph を
 // 内部で組むので、-filter_threads がここで効く。
@@ -705,6 +712,7 @@ func ffmpegDecodeFullArgs(srcPath, tmpPath string) []string {
 	args := append([]string{}, ffmpegBaseArgs...)
 	return append(args,
 		"-threads", "1",
+		"-protocol_whitelist", ffmpegInputProtocols,
 		"-i", srcPath,
 		"-frames:v", "1",
 		"-filter_threads", "1",
@@ -840,6 +848,7 @@ func ffprobeDurationSeconds(ctx context.Context, srcPath string) (float64, error
 		"-v", "error",
 		"-show_entries", "format=duration",
 		"-of", "default=noprint_wrappers=1:nokey=1",
+		"-protocol_whitelist", ffmpegInputProtocols,
 		srcPath,
 	)
 	var out bytes.Buffer

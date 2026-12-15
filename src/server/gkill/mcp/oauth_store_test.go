@@ -517,3 +517,24 @@ func TestOAuthStorePersistence(t *testing.T) {
 		expectEqual(t, readState(t, persistPath), parseObj(t, nodeState))
 	})
 }
+
+// 動的登録のクライアントは上限までしか持たない（ADR-0716）。満杯のときは、生きているトークンを持たない
+// 古い登録から消して入れ、いま使われている接続は外さない。全部使われていれば入れない。
+func TestPutClientWithinLimit(t *testing.T) {
+	store := NewOAuthStore("", nil)
+	expectTrue(t, store.PutClientWithinLimit("c1", obj("client_name", "one"), 2), "c1 not stored")
+	expectTrue(t, store.PutClientWithinLimit("c2", obj("client_name", "two"), 2), "c2 not stored")
+	store.PutRefreshToken("rt-c1", obj("clientId", "c1"))
+
+	// c1 はトークンを持つので残り、c2 が消える
+	expectTrue(t, store.PutClientWithinLimit("c3", obj("client_name", "three"), 2), "c3 not stored")
+	_, hasC1 := store.GetClient("c1")
+	_, hasC2 := store.GetClient("c2")
+	_, hasC3 := store.GetClient("c3")
+	expectTrue(t, hasC1 && !hasC2 && hasC3, "want c1 and c3 kept, c2 evicted: c1=%v c2=%v c3=%v", hasC1, hasC2, hasC3)
+
+	// 全部使われていれば入れない
+	store.PutRefreshToken("rt-c3", obj("clientId", "c3"))
+	expectTrue(t, !store.PutClientWithinLimit("c4", obj("client_name", "four"), 2), "c4 stored though every client is in use")
+	expectEqual(t, store.Stats().Clients, 2)
+}

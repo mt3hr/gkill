@@ -29,6 +29,30 @@ import (
 	"golang.org/x/image/draw"
 )
 
+// IsAllowedURLogURL は URLog の URL として保存してよいかを返す。
+//
+// 画面はこの URL をリンク（<a href>）にし、押すと window.open で開く。javascript: や data: の URL を
+// 保存できると、MCP・メモ帳・ブックマークレットから入った1行が、押した利用者のセッションでスクリプトを動かす。
+// そこで、スキームのある URL は http / https のときだけ通す。スキームの無いもの（example.com/page）は
+// リンクにならないので通す。空も通す（タイトルだけのブックマーク）。
+// 読み取れない URL（制御文字・先頭の空白のあとにスキームなど。ブラウザはこれを取り除いて解釈する）は拒む。
+// 既に保存されている URL は書き換えない（画面側が http / https 以外をリンクにしないことで塞ぐ）。
+func IsAllowedURLogURL(rawURL string) bool {
+	trimmed := strings.TrimSpace(rawURL)
+	if trimmed == "" {
+		return true
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(parsed.Scheme) {
+	case "", "http", "https":
+		return true
+	}
+	return false
+}
+
 type URLog struct {
 	IsDeleted bool `json:"is_deleted"`
 

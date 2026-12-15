@@ -26,6 +26,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account_state"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/gkill_notification"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/share_kyou_info"
@@ -1620,6 +1621,146 @@ func TestHandleAddNlog_AndGetNlog(t *testing.T) {
 	if getResp.NlogHistories[0].Title != "コーヒー" {
 		t.Errorf("Title = %q, want %q", getResp.NlogHistories[0].Title, "コーヒー")
 	}
+}
+
+// Web Push の送り先の登録（ADR-0716）。https の公開されたホストだけを受け付け、同じ送り先の登録し直しは
+// 置き換え（画面を開くたびに登録が来る）、異なる送り先は上限で止める。置き換えになる登録し直しは上限でも断らない。
+func TestHandleRegisterGkillNotification_EndpointRulesAndLimit(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+
+	passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
+
+	register := func(t *testing.T, endpoint string) []*message.GkillError {
+		t.Helper()
+		resp := postJSON(t, tsURL+"/api/register_gkill_notification", &req_res.RegisterGkillNotificationRequest{
+			SessionID:    sessionID,
+			LocaleName:   "en",
+			PublicKey:    "test-public-key",
+			Subscription: share_kyou_info.JSONString(`{"endpoint":"` + endpoint + `","keys":{"p256dh":"x","auth":"y"}}`),
+		})
+		defer resp.Body.Close()
+		var res req_res.RegisterGkillNotificationResponse
+		if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+			t.Fatalf("decode register response: %v", err)
+		}
+		return res.Errors
+	}
+	countRows := func(t *testing.T) int {
+		t.Helper()
+		targets, err := gkillAPI.GkillDAOManager.ConfigDAOs.GkillNotificationTargetDAO.GetAllGkillNotificationTargets(context.Background())
+		if err != nil {
+			t.Fatalf("GetAllGkillNotificationTargets: %v", err)
+		}
+		return len(targets)
+	}
+
+	for _, endpoint := range []string{"http://push.example.com/a", "https://127.0.0.1:9999/api/login", "https://192.168.1.1/admin"} {
+		if errs := register(t, endpoint); len(errs) != 1 || errs[0].ErrorCode != message.GkillNotificationEndpointNotAllowedError {
+			t.Fatalf("%s を受け付けた、または想定外のエラー: %+v", endpoint, errs)
+		}
+	}
+	if n := countRows(t); n != 0 {
+		t.Fatalf("拒んだ送り先が %d 行入っている", n)
+	}
+
+	// 同じ送り先を2回登録しても1行
+	if errs := register(t, "https://push.example.com/0"); len(errs) != 0 {
+		t.Fatalf("登録できない: %+v", errs)
+	}
+	if errs := register(t, "https://push.example.com/0"); len(errs) != 0 {
+		t.Fatalf("登録し直しができない: %+v", errs)
+	}
+	if n := countRows(t); n != 1 {
+		t.Fatalf("同じ送り先の登録し直しが置き換えにならない: %d 行", n)
+	}
+
+	for i := 1; i < gkill_notification.MaxTargetsPerUser; i++ {
+		if errs := register(t, fmt.Sprintf("https://push.example.com/%d", i)); len(errs) != 0 {
+			t.Fatalf("%d 件目が登録できない: %+v", i+1, errs)
+		}
+	}
+	if errs := register(t, "https://push.example.com/over"); len(errs) != 1 || errs[0].ErrorCode != message.TooManyGkillNotificationTargetsError {
+		t.Fatalf("上限を超えて登録できた、または想定外のエラー: %+v", errs)
+	}
+	if errs := register(t, "https://push.example.com/0"); len(errs) != 0 {
+		t.Fatalf("上限に達していると、既にある送り先の登録し直しまで断られる: %+v", errs)
+	}
+	if n := countRows(t); n != gkill_notification.MaxTargetsPerUser {
+		t.Fatalf("行数 = %d, want %d", n, gkill_notification.MaxTargetsPerUser)
+	}
+}
+
+// javascript: などの URL のブックマークは、追加も更新も入力エラーで止まり、保存されない（ADR-0716）。
+// 画面はこの URL をリンクにして開くので、通すと押した利用者のセッションでスクリプトが動く。
+func TestHandleAddURLog_RejectsNonHTTPScheme(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+
+	passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
+
+	now := time.Now().Truncate(time.Second)
+	newURLog := func(id string, url string) reps.URLog {
+		return reps.URLog{
+			ID: id, URL: url, Title: "テストブックマーク", RelatedTime: now, DataType: "urlog",
+			CreateTime: now, CreateApp: "test", CreateUser: "admin",
+			UpdateTime: now, UpdateApp: "test", UpdateUser: "admin",
+		}
+	}
+	expectSchemeError := func(t *testing.T, errors []*message.GkillError) {
+		t.Helper()
+		if len(errors) != 1 || errors[0].ErrorCode != message.URLogURLSchemeNotAllowedError {
+			t.Fatalf("want %s, got %+v", message.URLogURLSchemeNotAllowedError, errors)
+		}
+	}
+
+	rejectedID := GenerateNewID()
+	resp := postJSON(t, tsURL+"/api/add_urlog", &req_res.AddURLogRequest{
+		SessionID: sessionID, LocaleName: "en", SkipFetchMetadata: true, SkipFetchFavicon: true,
+		URLog: newURLog(rejectedID, "javascript:alert(1)"),
+	})
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", resp.StatusCode)
+	}
+	var addResp req_res.AddURLogResponse
+	if err := json.NewDecoder(resp.Body).Decode(&addResp); err != nil {
+		t.Fatalf("decode add urlog response: %v", err)
+	}
+	expectSchemeError(t, addResp.Errors)
+
+	getResp := postJSON(t, tsURL+"/api/get_urlog", &req_res.GetURLogRequest{SessionID: sessionID, ID: rejectedID, LocaleName: "en"})
+	defer getResp.Body.Close()
+	var got req_res.GetURLogResponse
+	if err := json.NewDecoder(getResp.Body).Decode(&got); err != nil {
+		t.Fatalf("decode get urlog response: %v", err)
+	}
+	if len(got.URLogHistories) != 0 {
+		t.Fatalf("拒んだブックマークが保存されている: %+v", got.URLogHistories)
+	}
+
+	// 正しく入れたものを javascript: へ書き換える更新も止まる
+	okID := GenerateNewID()
+	okResp := postJSON(t, tsURL+"/api/add_urlog", &req_res.AddURLogRequest{
+		SessionID: sessionID, LocaleName: "en", SkipFetchMetadata: true, SkipFetchFavicon: true,
+		URLog: newURLog(okID, "https://example.com"),
+	})
+	defer okResp.Body.Close()
+	var okAdd req_res.AddURLogResponse
+	if err := json.NewDecoder(okResp.Body).Decode(&okAdd); err != nil || len(okAdd.Errors) != 0 {
+		t.Fatalf("https の追加が通らない: %v %+v", err, okAdd.Errors)
+	}
+	updResp := postJSON(t, tsURL+"/api/update_urlog", &req_res.UpdateURLogRequest{
+		SessionID: sessionID, LocaleName: "en", URLog: newURLog(okID, "data:text/html,x"),
+	})
+	defer updResp.Body.Close()
+	var updated req_res.UpdateURLogResponse
+	if err := json.NewDecoder(updResp.Body).Decode(&updated); err != nil {
+		t.Fatalf("decode update urlog response: %v", err)
+	}
+	expectSchemeError(t, updated.Errors)
 }
 
 func TestHandleAddURLog_AndGetURLog(t *testing.T) {

@@ -89,3 +89,14 @@ src/client/__tests__/e2e/.auth/
 # 手元検証で作られる SQLite の残骸
 user_config_test.db
 
+# 秘密を入れがちなファイル（ADR-0716）。TLS の鍵・APK の署名鍵・資格情報はリポジトリの外に置く約束だが、
+# 作業ツリーに置いたまま git add しても入らないようにする。テストに要る鍵や証明書は実行時に作り、追跡しない
+.env
+.env.*
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+*.jks
+*.keystore

@@ -20,7 +20,7 @@
   <ul>
     <li><strong>Windows</strong>：运行 <code>gkill_setup_…exe</code>（不需要管理员权限）。选择“快速安装”后，会以 Windows 的用户名创建账户，并且从这台电脑无需密码即可进入（此时不需要下面的“2.”）。如果要自己决定账户名、密码和插件，请选择“自定义”。完成后 gkill 会在浏览器中打开。之后登录 Windows 时会自动启动，也可以从开始菜单的“gkill”打开。</li>
     <li><strong>Android</strong>：安装 APK 后启动应用。首次启动时，请允许“所有文件访问权限”（记录保存在 <code>/sdcard/gkill</code>）。</li>
-    <li><strong>其他</strong>：启动 <code>gkill.exe</code>（在专用窗口中打开）或 <code>gkill_server</code>。使用 <code>gkill_server</code> 时，请在浏览器中打开 <code>http://localhost:9999</code>。</li>
+    <li><strong>其他</strong>：启动 <code>gkill.exe</code>（在专用窗口中打开）或 <code>gkill_server</code>。使用 <code>gkill_server</code> 时，请在浏览器中打开 <code>http://localhost:9999</code>。<code>gkill.exe</code> 首次启动时会从互联网下载窗口组件（旧版 Electron）并使用它。如无特别理由，请启动 <code>gkill_server</code> 并在浏览器中打开。</li>
   </ul>
   <div class="tip">
     <strong>使用 AI 应用时：</strong>如果这台电脑上装有 AI 应用（Claude Desktop、Claude Code、ChatGPT、Codex、Antigravity），可以在安装程序的“AI 连接（MCP）”页面中设置，让 AI 能够查找并读取 gkill 的记录。详情请参阅<a href="mcp.html">AI 集成</a>。
@@ -35,7 +35,7 @@
     <li>按“注册”。显示“注册完成。即将转到登录界面”后会切换到登录界面。用户ID已经填好，请输入刚创建的密码登录。</li>
   </ol>
   <div class="tip">
-    <strong>在本机上无需密码：</strong>只有在运行 gkill 的电脑的浏览器（地址为 <code>localhost</code> 或 <code>127.0.0.1</code>）中打开时，才会出现这一栏。勾选后，从这台电脑无需密码即可进入，密码栏可以留空进行注册。注册后会在登录界面自动登录。使用同一台电脑的任何人都能进入，因此请不要在与他人共用的电脑上使用。
+    <strong>在本机上无需密码：</strong>只有在运行 gkill 的电脑的浏览器（地址为 <code>localhost</code> 或 <code>127.0.0.1</code>）中打开时，才会出现这一栏。勾选后，从这台电脑无需密码即可进入，密码栏可以留空进行注册。注册后会在登录界面自动登录。使用同一台电脑的任何人都能进入，因此请不要在与他人共用的电脑上使用。在同一台电脑上运行的其他程序也能像浏览器一样无需密码进入。
   </div>
   <div class="tip">
     <strong>请记下管理员密码：</strong>如果留空注册，<code>admin</code> 会被设置为一个谁都不知道的密码，这样就无法打开服务器设置和账户管理。用安装程序的“快速安装”安装时也是如此。之后需要时，可以按照<a href="manage-account.html">账户管理</a>中“忘记了管理员（admin）的密码”的步骤重新设置。

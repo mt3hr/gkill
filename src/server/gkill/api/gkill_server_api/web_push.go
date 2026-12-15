@@ -7,7 +7,11 @@ import (
 	"log/slog"
 	"net/http"
 
+	"time"
+
 	"github.com/SherClockHolmes/webpush-go"
+	"github.com/mt3hr/gkill/src/server/gkill/api/safefetch"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/gkill_notification"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 )
@@ -25,7 +29,14 @@ func (g *GkillServerAPI) sendWebPushToTarget(ctx context.Context, subscriptionJS
 		slog.Log(ctx, gkill_log.Debug, "error at unmarshal webpush subscription", "error", fmt.Sprintf("%q", err))
 		return false
 	}
+	// 登録時の検査より前に入った送り先も、ここで同じ検査を通す。接続は safefetch のクライアントで、
+	// 名前の解決先がループバック・プライベートなら接続しない（ADR-0716）
+	if err := gkill_notification.ValidateEndpoint(s.Endpoint); err != nil {
+		slog.Log(ctx, gkill_log.Warn, "skip web push to disallowed endpoint", "error", fmt.Sprintf("%q", err))
+		return false
+	}
 	resp, err := webpush.SendNotification(contentJSONb, s, &webpush.Options{
+		HTTPClient:      safefetch.NewClient(30*time.Second, false),
 		Subscriber:      "example@example.com",
 		VAPIDPublicKey:  serverConfig.GkillNotificationPublicKey,
 		VAPIDPrivateKey: serverConfig.GkillNotificationPrivateKey,

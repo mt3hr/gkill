@@ -565,7 +565,7 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
   "gkill": { "base_url": "http://127.0.0.1:9999", "insecure": false, "locale": "ja",
              "fetch_timeout_ms": 120000, "user": "", "password_sha256": "", "session_id": "" },
   "log_level": "access", "max_file_bytes": 8388608, "file_link_ttl_ms": 3600000,
-  "transport": "stdio", "bind_addr": "0.0.0.0",
+  "transport": "stdio", "bind_addr": "127.0.0.1",
   "servers": { "read": { "port": 8808, "oauth_issuer": "" },
                "write": { "port": 8809, "oauth_issuer": "" },
                "readwrite": { "port": 8810, "oauth_issuer": "" } }
@@ -586,7 +586,7 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
 | `MCP_TRANSPORT` | いいえ | `stdio` | `stdio` または `http` |
 | `MCP_PORT` | いいえ | サーバーごとに異なる（Read `8808` / Write `8809` / ReadWrite `8810`） | HTTPサーバーのポート番号 |
 | `MCP_OAUTH_ISSUER` | HTTP時はい | `http://localhost:<port>` | OAuthメタデータのissuer URL。リモート接続時はクライアントがアクセス可能な公開URLを指定 |
-| `MCP_BIND_ADDR` | いいえ | `0.0.0.0` | 待ち受けアドレス。トンネル・リバースプロキシの背後では `127.0.0.1` |
+| `MCP_BIND_ADDR` | いいえ | `127.0.0.1` | 待ち受けアドレス。LAN の他の端末から直に使うときだけ `0.0.0.0` などを明示する（2026-12-15 まで既定は `0.0.0.0`。既にある設定ファイルの `bind_addr` は書き換えない） |
 
 ### ログ
 

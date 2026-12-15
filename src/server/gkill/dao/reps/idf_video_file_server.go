@@ -461,6 +461,7 @@ func probeVideoStreams(ctx context.Context, srcPath string) (ffprobeResult, erro
 		"-v", "error",
 		"-print_format", "json",
 		"-show_streams",
+		"-protocol_whitelist", ffmpegInputProtocols,
 		srcPath,
 	)
 	var stdout bytes.Buffer
@@ -836,6 +837,7 @@ func hwaccelWorksForFile(ctx context.Context, hw string, extraArgs []string, src
 	}
 	args = append(args, extraArgs...)
 	args = append(args,
+		"-protocol_whitelist", ffmpegInputProtocols,
 		"-i", srcPath,
 		"-map", "0:v:0",
 		"-an",
@@ -1000,6 +1002,7 @@ func buildFFMPEGArgsPreferredVariants(ctx context.Context, srcPath, tmpOut strin
 			args = append(args, hw.extraArgs...)
 		}
 		args = append(args,
+			"-protocol_whitelist", ffmpegInputProtocols,
 			"-i", srcPath,
 			"-map", "0:v:0",
 			"-map", "0:a?",
@@ -1187,6 +1190,7 @@ func buildFFMPEGArgsFallback(srcPath, tmpOut string, maxHeight, crf int, preset 
 		"-fflags", "+genpts",
 		"-avoid_negative_ts", "make_zero",
 		"-vsync", "vfr",
+		"-protocol_whitelist", ffmpegInputProtocols,
 		"-i", srcPath,
 		"-map", "0:v:0",
 		"-map", "0:a?",

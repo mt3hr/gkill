@@ -74,7 +74,7 @@ type StartOptions struct {
 	LogLevelName string
 	// Port は HTTP の待ち受けポート。0 なら spec.DefaultPort。
 	Port int
-	// BindAddr は HTTP の待ち受けアドレス。空なら MCP_BIND_ADDR → 0.0.0.0。
+	// BindAddr は HTTP の待ち受けアドレス。空なら MCP_BIND_ADDR → DefaultBindAddr（127.0.0.1）。
 	BindAddr string
 	// OAuthIssuer は OAuth の公開 URL。空なら http://localhost:<port>。
 	OAuthIssuer string

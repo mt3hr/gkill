@@ -815,7 +815,7 @@ MCP_TRANSPORT=http MCP_PORT=8810 MCP_OAUTH_ISSUER="https://<公開ホスト名>"
 | `MCP_PORT` | `8808`/`8809`/`8810` | HTTPサーバーポート（サーバーごとにデフォルト異なる） |
 | `MCP_OAUTH_ISSUER` | `http://localhost:<port>` | OAuthメタデータのissuer URL。**リモートアクセス時は必須**（公開URL）|
 | `GKILL_INSECURE` | `false` | `true` でgkillバックエンドへのTLS証明書検証をスキップ |
-| `MCP_BIND_ADDR` | `0.0.0.0` | 待ち受けアドレス。トンネル・リバースプロキシの背後では `127.0.0.1` |
+| `MCP_BIND_ADDR` | `127.0.0.1` | 待ち受けアドレス。LAN の他の端末から直に使うときだけ `0.0.0.0` などを明示する |
 | `GKILL_HOME` | `$HOME/gkill` | MCPサーバがログ（`logs/`）・設定（`configs/gkill_mcp.json`）・トークン永続化ファイル（`configs/`）を置く場所の解決に使う（`--gkill_home_dir` が明示されていないときだけ） |
 | `MCP_LOG` | `access` | MCP のログレベル（`none`/`error`/`warn`/`info`/`access`/`debug`/`trace`/`trace_sql`。gkill_server の `--log` と同じ語彙。未知の値は起動を止める） |
 

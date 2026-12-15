@@ -52,6 +52,7 @@ Go `testing` パッケージ（インメモリ SQLite3 使用）
 | `share_kyou_info/share_kyou_info_dao_sqlite3_impl_test.go` | Kyou 共有設定 CRUD |
 | `share_kyou_info/share_kyou_info_schema_migration_test.go` | スキーマ 1.0.0 → 1.1.0 の移行（`MigrateShareKyouInfoSchemaToCurrent`）。DAO を開いただけでは移行せず `ErrMigrationRequired` で止まること。保存済み検索条件JSONを新形式へ書き換えること、再実行しても壊れないこと。共有URLは配布済みで再発行できないため、読み出し時の互換層ではなく保存データ自体を移行する |
 | `gkill_notification/gkill_notificate_target_dao_sqlite3_impl_test.go` | プッシュ通知ターゲット DAO |
+| `gkill_notification/web_push_endpoint_test.go` | Web Push の送り先の検査（`ValidateEndpoint`。https で、localhost・ループバック・プライベート・リンクローカル・未指定の IP でないものだけ通す）と、購読の JSON から送り先を取り出す `EndpointOf`（ADR-0716） |
 
 ### スキルのファイルストア
 

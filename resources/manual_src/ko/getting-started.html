@@ -20,7 +20,7 @@
   <ul>
     <li><strong>Windows</strong>: <code>gkill_setup_…exe</code>를 실행합니다(관리자 권한은 필요 없습니다). ‘빠른 설치’를 고르면 Windows 사용자 이름으로 계정이 만들어지고, 이 PC에서는 비밀번호 없이 들어갈 수 있게 됩니다(이때는 다음 ‘2.’가 필요 없습니다). 계정 이름·비밀번호·플러그인을 직접 정하려면 ‘사용자 지정’을 고릅니다. 설치가 끝나면 gkill이 브라우저에서 열립니다. 다음부터는 Windows에 로그인하면 자동으로 시작되고, 시작 메뉴의 ‘gkill’에서 열 수 있습니다.</li>
     <li><strong>Android</strong>: APK를 설치하고 앱을 실행합니다. 처음 실행할 때 ‘모든 파일에 대한 액세스’를 허용합니다(기록은 <code>/sdcard/gkill</code>에 저장됩니다).</li>
-    <li><strong>그 밖의 경우</strong>: <code>gkill.exe</code>(전용 창으로 열립니다)나 <code>gkill_server</code>를 실행합니다. <code>gkill_server</code>일 때는 브라우저에서 <code>http://localhost:9999</code>를 엽니다.</li>
+    <li><strong>그 밖의 경우</strong>: <code>gkill.exe</code>(전용 창으로 열립니다)나 <code>gkill_server</code>를 실행합니다. <code>gkill_server</code>일 때는 브라우저에서 <code>http://localhost:9999</code>를 엽니다. <code>gkill.exe</code>는 처음 실행할 때 창 부품(오래된 버전의 Electron)을 인터넷에서 받아 와서 사용합니다. 특별한 이유가 없다면 <code>gkill_server</code>를 실행하고 브라우저에서 여세요.</li>
   </ul>
   <div class="tip">
     <strong>AI 앱을 사용하고 있다면:</strong> 이 PC에 AI 앱(Claude Desktop·Claude Code·ChatGPT·Codex·Antigravity)이 설치되어 있으면, 설치 프로그램의 ‘AI 연결(MCP)’ 페이지에서 gkill의 기록을 AI가 찾아 읽을 수 있게 할 수 있습니다. 자세한 내용은 <a href="mcp.html">AI 연동</a>을 보세요.
@@ -35,7 +35,7 @@
     <li>‘등록’을 누릅니다. ‘등록이 완료되었습니다. 로그인 화면으로 이동합니다’가 표시되고 로그인 화면으로 바뀝니다. 사용자 ID는 이미 입력되어 있으니, 만든 비밀번호를 입력해 로그인합니다.</li>
   </ol>
   <div class="tip">
-    <strong>같은 PC에서는 비밀번호 불필요:</strong> gkill을 실행하고 있는 컴퓨터의 브라우저(주소가 <code>localhost</code>나 <code>127.0.0.1</code>)에서 열었을 때만 이 항목이 나옵니다. 체크하면 이 컴퓨터에서는 비밀번호 없이 들어갈 수 있게 되고, 비밀번호 칸은 비워 둔 채로 등록할 수 있습니다. 등록한 뒤에는 로그인 화면에서 자동으로 로그인합니다. 같은 컴퓨터를 쓰는 사람이라면 누구나 들어갈 수 있으므로, 다른 사람과 함께 쓰는 컴퓨터에서는 사용하지 마세요.
+    <strong>같은 PC에서는 비밀번호 불필요:</strong> gkill을 실행하고 있는 컴퓨터의 브라우저(주소가 <code>localhost</code>나 <code>127.0.0.1</code>)에서 열었을 때만 이 항목이 나옵니다. 체크하면 이 컴퓨터에서는 비밀번호 없이 들어갈 수 있게 되고, 비밀번호 칸은 비워 둔 채로 등록할 수 있습니다. 등록한 뒤에는 로그인 화면에서 자동으로 로그인합니다. 같은 컴퓨터를 쓰는 사람이라면 누구나 들어갈 수 있으므로, 다른 사람과 함께 쓰는 컴퓨터에서는 사용하지 마세요. 같은 컴퓨터에서 실행되는 다른 프로그램도 브라우저와 마찬가지로 비밀번호 없이 들어갈 수 있습니다.
   </div>
   <div class="tip">
     <strong>관리자 비밀번호는 적어 두세요:</strong> 비워 둔 채로 등록하면 <code>admin</code>에는 아무도 모르는 비밀번호가 붙어, 그대로는 서버 설정이나 계정 관리를 열 수 없습니다. 설치 프로그램의 ‘빠른 설치’로 설치했을 때도 마찬가지입니다. 나중에 필요해지면 <a href="manage-account.html">계정 관리</a>의 ‘관리자(admin)의 비밀번호를 잊어버렸다’의 순서로 다시 설정할 수 있습니다.

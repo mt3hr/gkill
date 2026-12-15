@@ -65,7 +65,7 @@ func TestResolveSettings(t *testing.T) {
 		expectEqual(t, settings.Transport, "stdio")
 		expectEqual(t, settings.LogLevelName, "access")
 		expectEqual(t, settings.Port, 8810)
-		expectEqual(t, settings.BindAddr, "0.0.0.0")
+		expectEqual(t, settings.BindAddr, "127.0.0.1")
 		expectEqual(t, settings.Client.BaseURL, DefaultGkillBaseURL)
 		expectEqual(t, settings.Client.Locale, "ja")
 		expectEqual(t, int64(settings.Client.FetchTimeout), int64(120*time.Second))

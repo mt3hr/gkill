@@ -125,7 +125,7 @@ func mustTransport(t *testing.T, server *Server, port int, oauth *OAuthServer, o
 // startTransport は実ポートで待ち受け、ポート番号を返す。
 //
 // 待ち受けは 127.0.0.1 に寄せる（BindAddr も MCP_BIND_ADDR も無いときだけ。どちらかを指定したテストはその値を確かめる）。
-// 既定の 0.0.0.0 のままだと、Windows ではテスト実行ファイルが毎回別の一時パスに作られるため、
+// 0.0.0.0 で待ち受けると、Windows ではテスト実行ファイルが毎回別の一時パスに作られるため、
 // 実行のたびにファイアウォールの許可を求める確認が出る。ループバックだけの待ち受けなら確認は出ない。
 func startTransport(t *testing.T, transport *HttpTransport) int {
 	t.Helper()

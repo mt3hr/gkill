@@ -153,6 +153,12 @@ func (g *GkillServerAPI) printInitialSetupURLs(ctx context.Context, protocol str
 	}
 }
 
+// IsLoopbackOnlyBindAddress は isLoopbackOnlyBindAddress の公開版。
+// pprof の待ち受け（GKILL_PPROF_ADDR）を、ループバックのときだけ許すのに使う（main/common/common.go）。
+func IsLoopbackOnlyBindAddress(address string) bool {
+	return isLoopbackOnlyBindAddress(address)
+}
+
 // isLoopbackOnlyBindAddress は待ち受けアドレスがループバックに限定されているかを返す。
 // ホスト部分が空 (":9999" など) の場合は全インターフェースなのでfalse。
 func isLoopbackOnlyBindAddress(address string) bool {

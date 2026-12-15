@@ -5,6 +5,7 @@ package mcp
 // クライアント側で SHA-256 にする（gkill 本体の慣習に合わせる）。
 
 import (
+	"net/url"
 	"strings"
 
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
@@ -41,6 +42,22 @@ var scopeDescriptions = map[string]scopeDescription{
 func escHtml(s string) string {
 	replacer := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
 	return replacer.Replace(s)
+}
+
+// redirectTargetLabel は同意画面に出す戻り先。http / https はホスト（ポート込み）、
+// それ以外（アプリの独自スキーム）はスキームとホスト。読めなければ空。
+func redirectTargetLabel(redirectURI string) string {
+	parsed, err := url.Parse(redirectURI)
+	if err != nil || parsed.Scheme == "" {
+		return ""
+	}
+	if parsed.Scheme == "http" || parsed.Scheme == "https" {
+		return parsed.Host
+	}
+	if parsed.Host == "" {
+		return parsed.Scheme + ":"
+	}
+	return parsed.Scheme + "://" + parsed.Host
 }
 
 // LoginPageParams はログインページの内容。
@@ -80,6 +97,12 @@ func RenderLoginPage(p LoginPageParams) string {
 	if scopeInfo.Detail != "" {
 		detailBlock = `<div class="consent-detail">` + escHtml(scopeInfo.Detail) + `</div>`
 	}
+	// ログインすると、認可コードはこの戻り先へ渡る。動的登録は誰でもでき、アプリ名は登録した側が名乗るので、
+	// 名前だけでは偽のアプリを見分けられない。戻り先のホストを見せて、知らない先なら止められるようにする（ADR-0716）
+	redirectBlock := ""
+	if target := redirectTargetLabel(p.RedirectURI); target != "" {
+		redirectBlock = `<div class="consent-row"><span class="consent-key">ログイン後の戻り先</span><span>` + escHtml(target) + `</span></div>`
+	}
 	issuerBlock := ""
 	if p.Issuer != "" {
 		issuerBlock = `<div class="consent-row"><span class="consent-key">接続先</span><span>` + escHtml(p.Issuer) + `</span></div>`
@@ -88,6 +111,7 @@ func RenderLoginPage(p LoginPageParams) string {
     <div class="consent-row"><span class="consent-key">アプリ</span><span>` + escHtml(clientName) + `</span></div>
     <div class="consent-row"><span class="consent-key">許可する操作</span><span class="` + writableClass + `">` + escHtml(scopeInfo.Label) + ` (` + escHtml(p.Scope) + `)</span></div>
     ` + detailBlock + `
+    ` + redirectBlock + `
     ` + issuerBlock + `
   </div>`
 

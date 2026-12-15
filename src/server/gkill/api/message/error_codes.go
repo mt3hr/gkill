@@ -528,4 +528,13 @@ const (
 	InvalidLocalAutoLoginResponseDataError = "ERR000461"
 	// LocalAutoLoginError は自動ログインの対象を探すためのアカウント一覧を読めなかったときのものです。500 です（ADR-0715）。
 	LocalAutoLoginError = "ERR000462"
+	// URLogURLSchemeNotAllowedError はブックマークの URL のスキームが http / https 以外（javascript: など）のときのものです。
+	// 画面がリンクにして開くので、保存させない（reps.IsAllowedURLogURL・ADR-0716）。400 です。
+	URLogURLSchemeNotAllowedError = "ERR000463"
+	// GkillNotificationEndpointNotAllowedError は Web Push の送り先が https の公開されたホストでないときのものです
+	// （http・localhost・プライベートアドレスなど。gkill_notification.ValidateEndpoint・ADR-0716）。400 です。
+	GkillNotificationEndpointNotAllowedError = "ERR000464"
+	// TooManyGkillNotificationTargetsError は1人の利用者の Web Push の送り先（ブラウザ）が上限
+	// （gkill_notification.MaxTargetsPerUser）に達しているときのものです。同じ送り先の登録し直しは置き換えるので出ません。409 です。
+	TooManyGkillNotificationTargetsError = "ERR000465"
 )

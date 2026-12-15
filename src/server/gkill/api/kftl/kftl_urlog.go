@@ -31,10 +31,16 @@ func newKFTLURLogRequest(requestID string, ctx *KFTLStatementLineContext) *kftlU
 // ValidateContent は URL もタイトルも無いブックマークを入力エラーにする（旧 Web の ERR900020 と同じ文言）。
 // 通常は start 行の requireNextLineText が先に止める。ここは保存マーカーの穴（ADR-0508）のような
 // 経路で空のまま届いたときの防御線。
+//
+// URL のスキームが http / https 以外（javascript: など）なら、それも入力エラーにする（reps.IsAllowedURLogURL）。
 func (r *kftlURLogRequest) ValidateContent() error {
 	if r.url == "" && r.title == "" {
 		return newKFTLInputError("KFTL_URLOG_BLANK_SKIP_SAVE_MESSAGE_TITLE",
 			fmt.Errorf("urlog url and title are empty: id=%s", r.RequestID))
+	}
+	if !reps.IsAllowedURLogURL(r.url) {
+		return newKFTLInputError("URLOG_URL_SCHEME_NOT_ALLOWED_MESSAGE",
+			fmt.Errorf("urlog url scheme not allowed: id=%s", r.RequestID))
 	}
 	return nil
 }

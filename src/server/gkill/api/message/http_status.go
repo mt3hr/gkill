@@ -133,6 +133,8 @@ var errorCodeHTTPStatus = map[string]int{
 	AccountInvalidGenerateTLSFileRequestDataError:                   http.StatusBadRequest, // ERR000217
 	InvalidUpdateApplicationConfigRequestDataError:                  http.StatusBadRequest, // ERR000225
 	InvalidUpdateServerConfigRequestDataError:                       http.StatusBadRequest, // ERR000233
+	URLogURLSchemeNotAllowedError:                                   http.StatusBadRequest, // ERR000463
+	GkillNotificationEndpointNotAllowedError:                        http.StatusBadRequest, // ERR000464
 	InvalidGetRepositoriesRequestDataError:                          http.StatusBadRequest, // ERR000241
 	InvalidGetAllRepNamesRequestDataError:                           http.StatusBadRequest, // ERR000244
 	InvalidPasswordResetTokenError:                                  http.StatusBadRequest, // ERR000247
@@ -256,6 +258,8 @@ var errorCodeHTTPStatus = map[string]int{
 	SkillRevisionConflictError:                http.StatusConflict, // ERR000437
 	// 連鎖削除の起点が既に削除済み（同じ削除の二重送信など）。
 	DeleteKyouCascadeAlreadyDeletedError: http.StatusConflict, // ERR000449
+	// Web Push の送り先（ブラウザ）が上限に達している。「今の状態と衝突する」ので 409（ADR-0716）。
+	TooManyGkillNotificationTargetsError: http.StatusConflict, // ERR000465
 
 	// ---- 413 Request Entity Too Large — リクエスト本文が大きすぎる ----
 	// 認証系ミドルウェアの先読み上限（maxAuthBodyBytes）超過。

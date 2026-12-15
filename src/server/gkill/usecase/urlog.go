@@ -14,9 +14,26 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
+// urlogURLSchemeError は、URL のスキームが http / https 以外のとき入力エラーを返す（reps.IsAllowedURLogURL）。
+// Web・MCP の追加と更新はどちらもここを通る。メモ帳（kftl_urlog.go）とブックマークレットは別に同じ判定を呼ぶ。
+func urlogURLSchemeError(localeName string, urlog reps.URLog) *message.GkillError {
+	if reps.IsAllowedURLogURL(urlog.URL) {
+		return nil
+	}
+	slog.Log(context.Background(), gkill_log.Warn, "urlog url scheme not allowed", "id", fmt.Sprintf("%q", urlog.ID))
+	return &message.GkillError{
+		ErrorCode:    message.URLogURLSchemeNotAllowedError,
+		ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "URLOG_URL_SCHEME_NOT_ALLOWED_MESSAGE"}),
+	}
+}
+
 // AddURLog はURLogを追加するユースケース（FillURLogFieldはハンドラ側で実行済みの前提）
 func (uc *UsecaseContext) AddURLog(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, urlog reps.URLog, txID *string) ([]*message.GkillError, error) {
 	var gkillErrors []*message.GkillError
+
+	if gkillError := urlogURLSchemeError(localeName, urlog); gkillError != nil {
+		return append(gkillErrors, gkillError), nil
+	}
 
 	existURLog, err := repositories.URLogReps.GetURLog(ctx, urlog.ID, nil)
 	if err != nil {
@@ -112,6 +129,10 @@ func (uc *UsecaseContext) AddURLog(ctx context.Context, repositories *reps.Gkill
 // UpdateURLog はURLogを更新するユースケース（FillURLogField/ReGetURLogContentはハンドラ側で実行済みの前提）
 func (uc *UsecaseContext) UpdateURLog(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, urlog reps.URLog, txID *string) ([]*message.GkillError, error) {
 	var gkillErrors []*message.GkillError
+
+	if gkillError := urlogURLSchemeError(localeName, urlog); gkillError != nil {
+		return append(gkillErrors, gkillError), nil
+	}
 
 	existURLog, err := repositories.URLogReps.GetURLog(ctx, urlog.ID, nil)
 	if err != nil {

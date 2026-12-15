@@ -228,3 +228,45 @@ func TestLocalAutoLoginTarget(t *testing.T) {
 		})
 	}
 }
+
+// ログインのセッションに付く「この PC の利用者」の印（open_file / open_directory を許す）は、
+// 転送ヘッダの付いた要求には付けない。同じ PC の上のトンネル越しに外からログインした利用者が、
+// サーバの PC でファイルを開けるようになるため。
+func TestIssueLoginSession_LocalAppUserRequiresTrustedLocalRequest(t *testing.T) {
+	_, gkillAPI, cleanup := setupTestRouter(t)
+	defer cleanup()
+	if err := addAccountForTest(gkillAPI, &account.Account{UserID: "testuser", IsEnable: true}); err != nil {
+		t.Fatalf("AddAccount failed: %v", err)
+	}
+	cases := []struct {
+		name       string
+		remoteAddr string
+		headers    map[string]string
+		want       bool
+	}{
+		{"ループバックから直接", "127.0.0.1:54321", nil, true},
+		{"ループバックからの中継（X-Forwarded-For）", "127.0.0.1:54321", map[string]string{"X-Forwarded-For": "192.0.2.10"}, false},
+		{"ループバックからの中継（Cloudflare）", "127.0.0.1:54321", map[string]string{"Cf-Connecting-Ip": "192.0.2.10"}, false},
+		{"LAN から", "192.0.2.10:54321", nil, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "http://localhost:9999/api/login", nil)
+			r.RemoteAddr = c.remoteAddr
+			for k, v := range c.headers {
+				r.Header.Set(k, v)
+			}
+			sessionID, gkillError := gkillAPI.issueLoginSession(r, "testuser", "en")
+			if gkillError != nil {
+				t.Fatalf("issueLoginSession failed: %+v", gkillError)
+			}
+			session, err := gkillAPI.GkillDAOManager.ConfigDAOs.LoginSessionDAO.GetLoginSession(context.Background(), sessionID)
+			if err != nil || session == nil {
+				t.Fatalf("GetLoginSession failed: %v", err)
+			}
+			if session.IsLocalAppUser != c.want {
+				t.Errorf("IsLocalAppUser = %v, want %v", session.IsLocalAppUser, c.want)
+			}
+		})
+	}
+}

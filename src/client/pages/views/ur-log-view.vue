@@ -16,9 +16,10 @@
                         <img v-if="kyou.typed_urlog" class="urlog_favicon" :src="favicon_src" />
                     </td>
                     <td>
-                        <a v-if="kyou.typed_urlog" :href="kyou.typed_urlog.url" target="_blank" @click="open_urlog_link"
+                        <a v-if="kyou.typed_urlog && openable_url" :href="openable_url" target="_blank" @click="open_urlog_link"
                             class="urlog_url">{{
                                 kyou.typed_urlog.url }}</a>
+                        <span v-else-if="kyou.typed_urlog" class="urlog_url">{{ kyou.typed_urlog.url }}</span>
                     </td>
                 </tr>
             </tbody>
@@ -57,6 +58,7 @@ const {
     favicon_src,
     thumbnail_src,
     has_thumbnail,
+    openable_url,
     show_context_menu,
     open_urlog_link,
     crudRelayHandlers,

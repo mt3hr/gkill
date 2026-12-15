@@ -72,6 +72,12 @@ func localeUnawareLocalizer() *i18n.Localizer {
 // isLocalRequest はリクエスト元が同一マシンかどうかを返す。
 // ファイル実パスなど、同一マシン上のクライアントにしか意味がなく、
 // かつ外部に漏らしたくない情報の公開可否判定に使う。
+//
+// 転送ヘッダは見ない（接続元だけで決める）。HTTP の MCP は OAuth のログインを 127.0.0.1 から
+// X-Forwarded-For 付きで中継するので（ADR-0715）、ここで転送ヘッダを拒むと既定の「ローカルアクセスのみ許可」で
+// HTTP の MCP にログインできなくなる。同じ PC にトンネルを置いて外へ開くのは利用者の明示の構成として扱い、
+// 外から来た利用者に与えてはいけない権限（open_file）は、ログイン時の isTrustedLocalRequest で別に塞ぐ
+// （ADR-0716）。
 func isLocalRequest(r *http.Request) bool {
 	spl := strings.Split(r.RemoteAddr, ":")
 	remoteHost := strings.Join(spl[:len(spl)-1], ":")

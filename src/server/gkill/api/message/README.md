@@ -19,7 +19,7 @@ gkill API のエラーコードとメッセージコードの定数定義、お�
 | `redact.go` | `RedactEnvironmentSpecific` — レスポンスへ載る自由文からホームのユーザー名・メールアドレスを伏せる（[ADR-0707](../../../../../documents/adr/0707-redact-environment-specific-strings.md)） |
 | `redact_test.go` | 伏せ方の表駆動テスト（形は残す・二重適用しない・`@example.` は残す） |
 | `gkill_message.go` | `GkillMessage` 構造体 — `MessageCode` + `Message` + `Level`（`info` 既定 / `warning`）。`GkillMessages`（nil を `[]` で出す） |
-| `error_codes.go` | エラーコード定数（421 定数: `ERR000001` 〜 `ERR000462`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
+| `error_codes.go` | エラーコード定数（424 定数: `ERR000001` 〜 `ERR000465`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
 | `message_codes.go` | メッセージコード定数（90 定数: `MSG000001` 〜 `MSG000097`、欠番 7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`errorCodeHTTPStatus`、`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることを `error_codes.go` のソース走査で固定するテスト |
@@ -80,7 +80,7 @@ type GkillMessage struct {
 
 語彙の一覧は `reasonTokens` / `errorKinds` の1スライスに固定してあり、Web 側の表（`src/client/classes/api/message/error-hints.ts`）と `error-hints.test.ts` が突き合わせる。
 
-## エラーコード体系（421 コード）
+## エラーコード体系（424 コード）
 
 | コード範囲 | カテゴリ |
 |-----------|---------|
@@ -102,6 +102,8 @@ type GkillMessage struct {
 | `ERR000452` 〜 `ERR000456` | 画面の HTML 出力（rykv / mi、`/api/export_kyou_html`）。リクエスト不正（400）・選べない組み合わせ（400）・応答の JSON 化の失敗（500）・出力用のガワが embed に無い（500）・組み立ての失敗（500） |
 | `ERR000457` 〜 `ERR000459` | 「同じ PC ならパスワード不要」の印の付け外し（`/api/update_account_passwordless_local_login`。ADR-0715）。リクエスト不正（400）・応答の JSON 化の失敗（500）・account.db へ書けない（500） |
 | `ERR000460` 〜 `ERR000462` | 同じ PC の自動ログイン（`/api/local_auto_login`。ADR-0715）。リクエスト不正（400）・応答の JSON 化の失敗（500）・アカウント一覧を読めない（500）。対象がいない・同じ PC でないときはエラーにせず、セッション無しで成功を返す |
+| `ERR000463` | ブックマークの URL のスキームが http / https 以外（`javascript:` など。400。追加・更新・メモ帳・ブックマークレットで止める。ADR-0716） |
+| `ERR000464` 〜 `ERR000465` | Web Push の送り先が https の公開されたホストでない（400）・1人の送り先が上限 20 に達している（409。同じ送り先の登録し直しは置き換えるので出ない。ADR-0716） |
 
 `ERR9000xx` 帯はフロントエンドだけで採番するコードで、Go 側の `error_codes.go` には存在しない（定義元は `src/client/classes/api/message/gkill_error.ts`、現在101定数）。番号が衝突しないよう帯を分けてあるので、Go 側でこの帯を使ってはならない。
 
