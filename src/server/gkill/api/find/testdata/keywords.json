@@ -1,0 +1,16 @@
+[
+  {"name": "語が1つ", "keywords": "散歩", "words": ["散歩"], "not_words": []},
+  {"name": "半角の空白で分ける", "keywords": "散歩 買い物", "words": ["散歩", "買い物"], "not_words": []},
+  {"name": "全角の空白で分ける", "keywords": "散歩　買い物", "words": ["散歩", "買い物"], "not_words": []},
+  {"name": "前後と連続した空白は語にしない", "keywords": "  散歩 　 買い物 ", "words": ["散歩", "買い物"], "not_words": []},
+  {"name": "先頭の - は除外語", "keywords": "散歩 -雨", "words": ["散歩"], "not_words": ["雨"]},
+  {"name": "除外語だけ", "keywords": "-雨", "words": [], "not_words": ["雨"]},
+  {"name": "除外の印は次の1語にだけ効く", "keywords": "-雨 散歩", "words": ["散歩"], "not_words": ["雨"]},
+  {"name": "- と語の間に空白があっても除外語", "keywords": "散歩 - 雨 買い物", "words": ["散歩", "買い物"], "not_words": ["雨"]},
+  {"name": "- と語の間が全角の空白でも除外語", "keywords": "散歩 -　雨", "words": ["散歩"], "not_words": ["雨"]},
+  {"name": "-- も次の語を除外語にする", "keywords": "-- 雨", "words": [], "not_words": ["雨"]},
+  {"name": "取り除く - は先頭の1つだけ", "keywords": "--雨", "words": [], "not_words": ["-雨"]},
+  {"name": "途中の - は語の一部", "keywords": "e-mail", "words": ["e-mail"], "not_words": []},
+  {"name": "最後の - だけでは何も除外しない", "keywords": "散歩 -", "words": ["散歩"], "not_words": []},
+  {"name": "タブでは分けない", "keywords": "散歩\t買い物", "words": ["散歩\t買い物"], "not_words": []}
+]

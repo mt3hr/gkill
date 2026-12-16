@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、55 specファイル276テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル278テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（55 specファイル, 276テスト宣言）
+### E2E テスト（56 specファイル, 278テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -143,6 +143,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/sample-data-smoke.spec.ts` | 配布サンプルデータの起動スモーク。run-e2e.mjs がサンプルデータのコピーを home にした gkill_server を別ポートで起動し（URL は `GKILL_E2E_SAMPLE_URL`）、embed 配信のフロントエンドを開いただけで（入力なしで）`gkill_sample_data` として自動ログインされ（同じ PC からの自動ログイン。ADR-0715）、rykv に記録が出ること |
 | `src/client/__tests__/e2e/semantic-search.spec.ts` | 意味検索（ADR-0118）の画面から作成コマンドまでのつながり。モデルの無い本体の環境では「意味」が出ず And / Or の2択だけなこと、サンプル用のサーバ（run-e2e.mjs が `GKILL_E2E_SAMPLE_HOME` に試験用の小さなモデルを置く）では3択になり、作る前は未作成の件数が出て0件、`generate_semantic_cache` の後は記録が日時順で出て、期間の条件が先に効くこと、And へ戻すとワード検索に戻ること、mi でも同じこと。**モデルの重みは乱数なので「近い記録が出ること」は見ない** |
 | `src/client/__tests__/e2e/search-logic-toggle.spec.ts` | And / Or の切り替え（rykv のキーワード・タグ・状況のワード・状況タグ、mi のキーワード・タグ）。選んだほうが検索条件に入って送られること、同じほうをもう一度押しても外れないこと |
+| `src/client/__tests__/e2e/stored-query-keywords.spec.ts` | 保存した検索条件のワードが効くこと（ADR-0119）。ダッシュボードのタスクと集計の両方に入ること、ワードで絞った一覧を共有すると、ログインしていない相手にも同じ範囲だけが出ること |
 | `src/client/__tests__/e2e/skills.spec.ts` | スキル（ADR-0634）の画面の一巡: 設定 → スキル → zip をアップロード（確認 → 適用）→ 一覧 → 表示 → ダウンロード → 同じ名前で上げ直すと「変わる・消える」が確認に出る → md 単体を上げると `SKILL.md` だけ差し替わり付属ファイルが残る → 削除。zip はテストの中で組み立てる（バイナリのフィクスチャをコミットしない） |
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
@@ -195,7 +196,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/upload-file-view-registered-kyou.test.ts` | ファイルのアップロード画面が、アップロードした記録ごとに `registered_kyou` を出すこと（出さないと一覧に出ず、再読込するまで見えない）。失敗したときは出さないこと |
 | `src/client/__tests__/unit/composables/dashboard-page-reload.test.ts` | useDashboardPage（設定の取得・テーマ・メッセージ・ツリー追随・ログアウトだけの薄いページ）。設定取得の失敗が永久スピナーにならないこと |
 | `src/client/__tests__/unit/composables/simple-record-view.test.ts` | 記録ビュー（ADR-0423）。条件の組み立て（タグ未選択は絞らない・期間を外す・強制的に隠すタグは効く・ワードは全部を含む）、設定を読み終えるまで検索しない、後発の検索の結果を先発が上書きしない、追加の局所挿入（ワードで絞っているときも引き直さず再読込を促す）、削除は in-place、詳細表示は rykv を開くだけ、サイドバーは初期チェックしない |
-| `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` は取り直さず Mi リストと Dnote の記録へ差し込み、Dnote の集計し直しはまとめること、差し込めないときは再読込を促すこと、日付変更と初回ロードの共通化）と、ダイアログを開いた直後に引き直さないこと（rykv / mi の initial-load テストにも同じ1本がある） |
+| `src/client/__tests__/unit/composables/dashboard-view-reload.test.ts` | useDashboardView の再読込（`registered_kyou` は取り直さず Mi リストと Dnote の記録へ差し込み、Dnote の集計し直しはまとめること、差し込めないときは再読込を促すこと、日付変更と初回ロードの共通化）と、ダイアログを開いた直後に引き直さないこと（rykv / mi の initial-load テストにも同じ1本がある）。設定した検索条件の欄が全部、集計の条件に入り、ワードは語へ分けて送ること（ADR-0119） |
 | `src/client/__tests__/unit/composables/dnote-correlation-graph-crud.test.ts` | 相関グラフの CRUD 導線がトレンドグラフと同じ形で端まで繋がっていること |
 | `src/client/__tests__/unit/composables/dnote-relay-chain.test.ts` | Dnote の中継チェーンが `requested_reload_kyou` を親まで通すこと（タグ/テキスト/通知の変更はこれしか信号を出さない） |
 | `src/client/__tests__/unit/composables/dnote-editable-and-trend-hover.test.ts` | 推移グラフは点が0個のとき v-sparkline を描かないこと（Vuetify は点が無くてもホバーで currentIndex=0 を立て `points[0].value` で落ちる。集計前・読み込み中・編集画面で起きていた）、編集画面（editable）の Dnote は読み込み中の幕を出さず reload でも集計を呼ばないこと（editable でなければ集計する対照つき） |
@@ -225,7 +226,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/rep-query-summary-detail.test.ts` | 「プロファイル×記録分類→記録先詳細」の算出（例外のあとも loading が復帰して算出が生き残ること） |
 | `src/client/__tests__/unit/composables/rykv-sidebar-mechanical-emission.test.ts` | サイドバーの機械的な `updated_query` の遮断（値比較ガード。破れると検索中の列をクリックしただけで飛行中の検索が abort される） |
 | `src/client/__tests__/unit/composables/query-sidebar-use-toggle.test.ts` | rykv / mi のサイドバーで見出しの「記録保管場所」「タグ」を外すと絞らない（`reps` / `tags` が null）。付け直して何も選んでいなければ既定へ戻す（0件にしない） |
-| `src/client/__tests__/unit/composables/ryuu-item-view.test.ts` | 流の1項目（中継束の override。手書きで3件だけ並べていた頃は残り15件を落としていた） |
+| `src/client/__tests__/unit/composables/ryuu-item-view.test.ts` | 流の1項目（中継束の override。手書きで3件だけ並べていた頃は残り15件を落としていた）。項目に設定したワードと状況を語へ分けて送り、「Titleが同じ」の条件を上書きしないこと（ADR-0119） |
 | `src/client/__tests__/unit/composables/ryuu-view-apply.test.ts` | 流の定義編集（`apply()` は編集結果を親へ渡すだけにする） |
 | `src/client/__tests__/unit/composables/server-config-view.test.ts` | サーバ設定画面（props の ServerConfig を複製してから編集する） |
 | `src/client/__tests__/unit/composables/sidebar-child-query-sync-emission.test.ts` | サイドバー子クエリビューの「props同期では emit しない」原則（TimeIs / Map / Calendar） |

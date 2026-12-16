@@ -390,6 +390,20 @@ func TestPlayingTimeIsQueryFromConfig(t *testing.T) {
 		}
 	})
 
+	t.Run("設定画面が保存した形（語は keywords にだけある）を語へ分けて写す", func(t *testing.T) {
+		config := &user_config.ApplicationConfig{
+			PlayingTimeIsJSONData: rawJSON(`{"playing_timeis_find_kyou_query": {
+				"keywords": "work　-lunch", "words": [], "words_and": true, "not_words": []}}`),
+		}
+		query := playingTimeIsQueryFromConfig(config, now)
+		if got := strings.Join(query.Words, ","); got != "work" || !query.WordsAnd {
+			t.Errorf("Words = %q WordsAnd = %v, want work / true（条件の外の打刻まで終えてしまう）", got, query.WordsAnd)
+		}
+		if got := strings.Join(query.NotWords, ","); got != "lunch" {
+			t.Errorf("NotWords = %q, want lunch", got)
+		}
+	})
+
 	t.Run("旧形式（use_*）の保存値も null 意味論へ揃えてから写す", func(t *testing.T) {
 		config := &user_config.ApplicationConfig{
 			PlayingTimeIsJSONData: rawJSON(`{"playing_timeis_find_kyou_query": {
@@ -501,6 +515,43 @@ func TestFindPlayingTimeIsEntries_NewestFirstAndSkipsDeleted(t *testing.T) {
 	}
 	if got, want := strings.Join(ids, ","), "newest,third,second-oldest,oldest"; got != want {
 		t.Errorf("候補の並び = %q, want %q（開始時刻の新しい順・削除済み除外）", got, want)
+	}
+}
+
+// 設定「実行中」のワードに合わない打刻は、終了の候補に入らない。
+// 条件を語へ分けないまま読むと候補に残り、`ーえ` が条件の外の打刻を終えてしまう。
+func TestFindPlayingTimeIsEntries_AppliesKeywordsOfSavedQuery(t *testing.T) {
+	ctx := context.Background()
+	timeIsRep, err := reps.NewTimeIsRepositorySQLite3Impl(ctx, filepath.Join(t.TempDir(), "timeis.db"), true)
+	if err != nil {
+		t.Fatalf("NewTimeIsRepositorySQLite3Impl: %v", err)
+	}
+	t.Cleanup(func() { _ = timeIsRep.Close(ctx) })
+
+	start := time.Date(2026, 3, 1, 9, 0, 0, 0, time.Local)
+	// 条件の外の打刻のほうを新しくする（候補に残っていれば、先頭＝終える対象になる）
+	for i, title := range []string{"work", "work lunch", "sleep"} {
+		startTime := start.Add(time.Duration(i) * time.Hour)
+		if err := timeIsRep.AddTimeIsInfo(ctx, reps.TimeIs{
+			ID: title, Title: title, StartTime: startTime, CreateTime: startTime, UpdateTime: startTime,
+			CreateApp: "test", CreateDevice: "test", CreateUser: "test",
+			UpdateApp: "test", UpdateDevice: "test", UpdateUser: "test",
+		}); err != nil {
+			t.Fatalf("AddTimeIsInfo(%s): %v", title, err)
+		}
+	}
+
+	entries, err := findPlayingTimeIsEntries(ctx, &KFTLRequestBase{Ctx: &KFTLStatementLineContext{
+		ApplicationConfig: &user_config.ApplicationConfig{
+			PlayingTimeIsJSONData: rawJSON(`{"playing_timeis_find_kyou_query": {"keywords": "work -lunch", "words": [], "not_words": []}}`),
+		},
+		Repositories: &reps.GkillRepositories{TimeIsReps: reps.TimeIsRepositories{timeIsRep}},
+	}})
+	if err != nil {
+		t.Fatalf("findPlayingTimeIsEntries: %v", err)
+	}
+	if len(entries) != 1 || entries[0].ID != "work" {
+		t.Errorf("候補 = %+v, want work の1件だけ", entries)
 	}
 }
 

@@ -89,10 +89,9 @@ func (g *GkillServerAPI) HandleGetSharedKyous(w http.ResponseWriter, r *http.Req
 	userID := sharedKyouInfo.UserID
 	device := sharedKyouInfo.Device
 
-	findQuery := &find.FindQuery{}
-	err = json.Unmarshal([]byte(sharedKyouInfo.FindQueryJSON), findQuery)
+	findQuery, err := find.ParseClientFindQueryJSON([]byte(sharedKyouInfo.FindQueryJSON))
 	if err != nil {
-		err = fmt.Errorf("error at parse query json at find kyous %#v: %w", findQuery, err)
+		err = fmt.Errorf("error at parse query json at find kyous shared id = %s: %w", request.SharedID, err)
 		slog.Log(r.Context(), gkill_log.Debug, "error at parse query json at find kyous %#v", "error", fmt.Sprintf("%q", err))
 		gkillError := &message.GkillError{
 			ErrorCode:    message.InvalidGetMiSharedTaskRequest,

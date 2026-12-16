@@ -19,7 +19,7 @@ import (
 // こうすると、収集の途中で Query を触っても焼き込みには影響しない
 // （焼いた条件がサイドバーの生成する条件と食い違うと、その列が空になる）。
 type ExportKyouHTMLColumn struct {
-	// Query は収集に使う検索条件。
+	// Query は収集に使う検索条件。列の条件は語へ分ける前のものなので、読むときに分ける。
 	Query find.FindQuery
 	// Raw はクライアントが送ってきた JSON そのまま。焼き込むのはこちら。
 	Raw json.RawMessage
@@ -28,9 +28,11 @@ type ExportKyouHTMLColumn struct {
 // UnmarshalJSON は生の JSON を控えてから型へ落とす。
 func (c *ExportKyouHTMLColumn) UnmarshalJSON(data []byte) error {
 	c.Raw = append(json.RawMessage(nil), data...)
-	if err := json.Unmarshal(data, &c.Query); err != nil {
+	query, err := find.ParseClientFindQueryJSON(data)
+	if err != nil {
 		return fmt.Errorf("error at parse export kyou html column: %w", err)
 	}
+	c.Query = *query
 	return nil
 }
 

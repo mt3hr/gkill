@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { MiCheckState } from '@/classes/api/find_query/mi-check-state'
 import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
@@ -179,6 +181,22 @@ describe('FindKyouQuery', () => {
 
       expect(query.timeis_words).toEqual(['作業'])
       expect(query.timeis_not_words).toEqual(['休憩'])
+    })
+
+    // 共有ページ・HTML 出力・メモ帳の終了では、サーバ（Go の find.ParseClientFindQueryJSON）が語へ分ける。
+    // 同じ表を Go のテストも読むので、片方だけ変えるとどちらかが落ちる
+    interface KeywordsCase { name: string, keywords: string, words: Array<string>, not_words: Array<string> }
+    const keywords_cases = JSON.parse(readFileSync(
+      join(process.cwd(), 'src/server/gkill/api/find/testdata/keywords.json'), 'utf8')) as Array<KeywordsCase>
+    test.each(keywords_cases)('サーバと同じ表: $name', ({ keywords, words, not_words }) => {
+      const query = makeKeywordEnabledQuery()
+      query.keywords = keywords
+      query.timeis_keywords = keywords
+      query.timeis_words = []
+      query.parse_words_and_not_words()
+
+      expect([query.words, query.not_words]).toEqual([words, not_words])
+      expect([query.timeis_words, query.timeis_not_words]).toEqual([words, not_words])
     })
 
     test('呼び直すと前回の結果が残らない', () => {

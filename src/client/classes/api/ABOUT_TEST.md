@@ -13,7 +13,7 @@ Vitest
 | ファイル | 内容 |
 |---------|------|
 | `src/client/__tests__/unit/api/gkill-api.test.ts` | GkillAPI の全メソッドテスト、Go とのエンドポイント整合 |
-| `src/client/__tests__/unit/api/find-kyou-query.test.ts` | `FindKyouQuery`（rykv / mi / playing の検索条件） |
+| `src/client/__tests__/unit/api/find-kyou-query.test.ts` | `FindKyouQuery`（rykv / mi / playing の検索条件）。入力した文字を語と除外語へ分ける処理は、サーバと同じ表（`src/server/gkill/api/find/testdata/keywords.json`）で検査する（ADR-0119） |
 | `src/client/__tests__/unit/api/exported-kyou-api.test.ts` | `GkillAPIForExportedKyou`（「HTML で出力」したファイルの中で使う、通信をしない API）。共有版から変えた点を1つずつ固定する: `query_id` で列を引くこと（共有版はクエリを見ずに全件返すので、そのままだと全列が同じ中身になる）、焼き込んだ設定を返すこと（集計の定義が入っている）、通知を焼き込みから引くこと、プラグイン本文が `fetch` へ落ちないこと、閲覧者が入れた地図の API キーをメモリだけに持ち、localStorage にも Cookie にも書かないこと（ADR-0422）、予算超過の `dropped_media` プレースホルダ判定、Mi 用の列条件復元（`get_saved_mi_find_kyou_querys`）と板名一覧（`get_mi_board_list`） |
 | `src/client/__tests__/unit/api/generate-playing-timeis-query.test.ts` | `generate_playing_timeis_query()`（playing検索クエリの共通生成。カスタム条件の6フィールドコピー・未設定時の既定動作・共有ページでの不適用・rep名絞り込みを常に切ること・記録タイプのTimeIs固定） |
 | `src/client/__tests__/unit/api/hydrate.test.ts` | `hydrate()` / `hydrate_all()` — 生JSONからクラスインスタンスへの詰め替え（`gkill-api.ts` / `datas/kyou.ts` のファイル全体 eslint-disable を解消したヘルパー） |

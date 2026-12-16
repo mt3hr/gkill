@@ -9,6 +9,8 @@
  * 3. キーワードグループは words / not_words の非nullが有効の印。
  *    片側だけ非nullにすると parse_words_and_not_words の扱いが崩れるので、
  *    words を入れるときは not_words = [] も必ず入れる。
+ * 4. 項目ごとに設定した検索条件のワードと状況。保存した条件の語は keywords にだけ入っているので、
+ *    送る前に分けないと、エラーも出ずに条件なしで検索される。
  */
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 
@@ -74,7 +76,7 @@ function make_model_value(): RelatedKyouQuery {
     return query
 }
 
-function create_view(options: { target_kyou?: Kyou | null, editable?: boolean } = {}) {
+function create_view(options: { target_kyou?: Kyou | null, editable?: boolean, find_kyou_query?: FindKyouQuery } = {}) {
     const emitted = new Array<EmittedEvent>()
     const emits = ((event: string, ...args: Array<unknown>) => {
         emitted.push({ event: event, args: args })
@@ -95,6 +97,7 @@ function create_view(options: { target_kyou?: Kyou | null, editable?: boolean } 
         editable: options.editable ?? false,
     } as unknown as RyuuItemViewProps
     const model_value = ref<RelatedKyouQuery | undefined>(make_model_value())
+    model_value.value!.find_kyou_query = options.find_kyou_query ?? null
     const view = useRyuuItemView({ props: props, emits: emits, model_value: model_value })
     return { view: view, props: props, emitted: emitted, get_kyous: get_kyous, model_value: model_value }
 }
@@ -274,6 +277,45 @@ describe('キーワードグループの null 規約', () => {
         const query = get_kyous.mock.calls[0][0].query as FindKyouQuery
         expect(query.words).toBeNull()
         expect(query.not_words).toBeNull()
+    })
+})
+
+describe('項目ごとに設定した検索条件', () => {
+    /** 設定画面が保存する形。語は keywords にだけ入り、words は仮の [] */
+    function make_saved_query(): FindKyouQuery {
+        const query = new FindKyouQuery()
+        query.keywords = '散歩 -雨'
+        query.words = []
+        query.not_words = []
+        query.timeis_keywords = '作業'
+        query.timeis_words = []
+        query.timeis_not_words = []
+        return query
+    }
+
+    test('ワードと状況を語に分けて送る。保存した条件は書き換えない', async () => {
+        const saved = make_saved_query()
+        const target = make_kyou({ id: 'lantana-1', data_type: 'lantana' })
+        const { view, get_kyous } = create_view({ target_kyou: target, find_kyou_query: saved })
+
+        await view.load_related_kyou()
+
+        const query = get_kyous.mock.calls[0][0].query as FindKyouQuery
+        expect(query.words, 'ワードを語に分けずに送っている（サーバは条件なしとして扱う）').toEqual(['散歩'])
+        expect(query.not_words).toEqual(['雨'])
+        expect(query.timeis_words).toEqual(['作業'])
+        expect(saved.words, '設定そのものを書き換えている').toEqual([])
+    })
+
+    test('「タイトルが同じ」は、設定したワードより後に入る', async () => {
+        const target = make_kyou({ id: 'mi-1', data_type: 'mi_create', typed_mi: { title: 'タスクの 題名' } })
+        const { view, get_kyous } = create_view({ target_kyou: target, find_kyou_query: make_saved_query() })
+
+        await view.load_related_kyou()
+
+        const query = get_kyous.mock.calls[0][0].query as FindKyouQuery
+        expect(query.words, 'タイトルの条件を keywords で上書きしている').toEqual(['タスクの 題名'])
+        expect(query.not_words).toEqual([])
     })
 })
 

@@ -404,8 +404,8 @@ func playingTimeIsQueryFromConfig(applicationConfig *user_config.ApplicationConf
 	if err != nil {
 		return query
 	}
-	var saved find.FindQuery
-	if err := json.Unmarshal(migrated, &saved); err != nil {
+	saved, err := find.ParseClientFindQueryJSON(migrated)
+	if err != nil {
 		return query
 	}
 	query.Words = saved.Words

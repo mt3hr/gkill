@@ -5,7 +5,6 @@ package gkill_server_api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -35,8 +34,8 @@ func (g *GkillServerAPI) collectSharedIDFFilePaths(ctx context.Context, sharedKy
 	userID := sharedKyouInfo.UserID
 	device := sharedKyouInfo.Device
 
-	findQuery := &find.FindQuery{}
-	err := json.Unmarshal([]byte(sharedKyouInfo.FindQueryJSON), findQuery)
+	// 一覧（handle_get_shared_kyous.go）と必ず同じ読み方をする。食い違うと、一覧に出ない記録のファイルまで配れてしまう
+	findQuery, err := find.ParseClientFindQueryJSON([]byte(sharedKyouInfo.FindQueryJSON))
 	if err != nil {
 		return nil, fmt.Errorf("error at parse shared find query json: %w", err)
 	}

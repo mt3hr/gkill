@@ -5,12 +5,13 @@
 Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 `FindQuery` は API のデータ取得系エンドポイントで検索条件を指定するために使用される。
 
-## ファイル一覧（11ファイル）
+## ファイル一覧（13ファイル）
 
 | ファイル | 説明 |
 |---------|------|
 | `find_query.go` | `FindQuery` 構造体 — 42 フィールドの検索条件とゲート判定ヘルパー |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
+| `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面の列や設定に保存された条件を読む。入力した文字（`keywords` / `timeis_keywords`）を語と除外語へ分けて入れる（ADR-0119） |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化（`NormalizeSecondOfDay` で 0..86399 の秒オブデイへ、`SecondOfDayToHHMMSS` 等） |
 | `rep_types.go` | `KyouRepTypes` — `RepTypes` が受理する正準値の一覧（`selectMatchRepsFromQuery` との集合一致をテストで固定） |
 | `data_types.go` | `EntityDataTypeProjections` — エンティティ名（timeis / mi / mirekyou）→ 検索結果の射影名の唯一の表と `DataTypesOfEntity`（MCP の data_types と rep の刈り込みが引く） |
@@ -19,6 +20,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 | `week_of_days.go` | `WeekOfDays` 列挙型 — 曜日フィルタ |
 | `find_query_test.go` | JSON シリアライズ・デシリアライズテスト |
 | `find_query_legacy_json_test.go` | 旧形式 JSON 移行（`MigrateLegacyFindQueryJSON`）のテスト |
+| `client_find_query_json_test.go` | `ParseClientFindQueryJSON` のテスト。分け方は `testdata/keywords.json` の表で、画面側のテストと共用する |
 | `period_of_time_test.go` | 時間帯フィルタの秒値正規化のテスト |
 
 ## FindQuery 構造体
@@ -72,6 +74,11 @@ MCP でも語彙から外してあるので、送ると未知キーとしてエ�
 `MigrateLegacyFindQueryJSON`（`find_query_legacy_json.go`）が旧形式 JSON を新形式へ書き換える
 （`use_X=false`→値をnull化、`use_X=true`→値維持・null/欠落配列は `[]` を物質化、最後に `use_*` キー除去。冪等）。
 `share_kyou_info.db` の共有クエリはDAOの起動時スキーマ移行（1.0.0→1.1.0）がこれを適用する。
+
+### 画面が保存した条件を読む
+
+画面の条件では、入力した文字は `keywords` / `timeis_keywords` にだけ入り、`Words` / `TimeIsWords` は「条件を使う」の印としての `[]` になっている。
+共有・HTML 出力・設定から読むときは、`json.Unmarshal` ではなく `ParseClientFindQueryJSON` を通す。そのまま読むと、ワードの条件がエラーも出ずに外れる（ADR-0119）。
 
 ## 列挙型
 

@@ -3,12 +3,17 @@ package gkill_server_api
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/share_kyou_info"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
 // HandleGetSharedKyous は wrapNoAuth で登録されている＝セッション無しで叩ける公開エンドポイント。
@@ -139,6 +144,103 @@ func TestHandleGetSharedKyous_ReturnsOnlySharedKyous(t *testing.T) {
 	}
 	if !foundShared {
 		t.Error("共有条件に一致するKyouが取得できていない")
+	}
+}
+
+// clientQueryJSON は画面が保存する形の検索条件。入力した語は keywords にだけ入っていて、
+// words / not_words は「ワードを使う」の印としての空配列になっている。
+const clientQueryJSON = `{"query_id":"column-1","keywords":"kyoyusuruwadai -jogai","words":[],"not_words":[],"words_and":false}`
+
+// TestHandleGetSharedKyous_AppliesKeywordsOfClientQuery は、画面でワードで絞った一覧を共有したとき、
+// 共有ページも同じワードで絞られることを確認する。
+// 画面の条件をそのまま読むと「ワードの条件なし」になり、見えていなかった記録まで公開される。
+func TestHandleGetSharedKyous_AppliesKeywordsOfClientQuery(t *testing.T) {
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+
+	passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
+
+	device, err := gkillAPI.GetDevice()
+	if err != nil {
+		t.Fatalf("GetDevice failed: %v", err)
+	}
+
+	sharedID := addTestKmemo(t, tsURL, sessionID, "kyoyusuruwadai の記録")
+	addTestKmemo(t, tsURL, sessionID, "himitsu の記録")
+	addTestKmemo(t, tsURL, sessionID, "kyoyusuruwadai だが jogai の記録")
+
+	shareInfo := addSharedKyouList(t, tsURL, sessionID, device, clientQueryJSON)
+	getResp := getSharedKyous(t, tsURL, shareInfo.ShareID)
+	if len(getResp.Errors) > 0 {
+		t.Fatalf("get shared kyous errors: %+v", getResp.Errors)
+	}
+	if len(getResp.Kyous) != 1 || getResp.Kyous[0].ID != sharedID {
+		t.Errorf("共有ページの記録が %d 件, want 条件に合う1件だけ（ワードの条件が外れている）", len(getResp.Kyous))
+	}
+	if len(getResp.Kmemos) != 1 {
+		t.Errorf("共有ページの本文が %d 件, want 1", len(getResp.Kmemos))
+	}
+}
+
+// TestCollectSharedIDFFilePaths_AppliesKeywordsOfClientQuery は、共有ページのファイル配信が
+// 一覧と同じワードで絞られることを確認する。一覧だけ直すと、一覧に出ない記録のファイルを取れてしまう。
+func TestCollectSharedIDFFilePaths_AppliesKeywordsOfClientQuery(t *testing.T) {
+	_, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+
+	device, err := gkillAPI.GetDevice()
+	if err != nil {
+		t.Fatalf("GetDevice failed: %v", err)
+	}
+	ctx := context.Background()
+	repositories, err := gkillAPI.GkillDAOManager.GetRepositories("admin", device)
+	if err != nil {
+		t.Fatalf("GetRepositories failed: %v", err)
+	}
+	contentDir := filepath.Join(gkill_options.GkillHomeDir, "datas", "directory_dir")
+	now := time.Date(2024, 1, 15, 10, 0, 0, 0, time.Local)
+	for _, fileName := range []string{"kyoyusuruwadai.txt", "himitsu.txt", "kyoyusuruwadai_jogai.txt"} {
+		if err := os.WriteFile(filepath.Join(contentDir, fileName), []byte("sample"), 0o644); err != nil {
+			t.Fatalf("WriteFile failed: %v", err)
+		}
+		if err := repositories.WriteIDFKyouRep.AddIDFKyouInfo(ctx, reps.IDFKyou{
+			ID: GenerateNewID(), TargetFile: fileName, RelatedTime: now,
+			CreateTime: now, CreateApp: "test", CreateDevice: device, CreateUser: "admin",
+			UpdateTime: now, UpdateApp: "test", UpdateDevice: device, UpdateUser: "admin",
+		}); err != nil {
+			t.Fatalf("AddIDFKyouInfo failed: %v", err)
+		}
+	}
+	if err := repositories.UpdateCache(ctx); err != nil {
+		t.Fatalf("UpdateCache failed: %v", err)
+	}
+
+	collect := func(findQueryJSON string) []string {
+		t.Helper()
+		allowed, err := gkillAPI.collectSharedIDFFilePaths(ctx, &share_kyou_info.ShareKyouInfo{
+			UserID: "admin", Device: device, ViewType: "kyou",
+			FindQueryJSON: share_kyou_info.JSONString(findQueryJSON),
+		}, repositories)
+		if err != nil {
+			t.Fatalf("collectSharedIDFFilePaths failed: %v", err)
+		}
+		files := []string{}
+		for _, paths := range allowed {
+			for relPath := range paths {
+				files = append(files, relPath)
+			}
+		}
+		slices.Sort(files)
+		return files
+	}
+
+	// 条件なしで3件とも見えていることを先に確かめる（記録が足せていないのに「絞れた」と見えるのを防ぐ）
+	if got := collect(`{}`); len(got) != 3 {
+		t.Fatalf("条件なしの共有で許可されるファイル = %v, want 3件", got)
+	}
+	if got, want := collect(clientQueryJSON), []string{"kyoyusuruwadai.txt"}; !slices.Equal(got, want) {
+		t.Errorf("許可されるファイル = %v, want %v（一覧に出ない記録のファイルまで配っている）", got, want)
 	}
 }
 

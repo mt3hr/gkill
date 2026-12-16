@@ -140,6 +140,9 @@ export function useRyuuItemView(options: {
         ])
         const matcher_for_after = new DnoteMatcher(predicate_for_after)
         const find_kyou_query = model_value.value?.find_kyou_query ? model_value.value.find_kyou_query.clone() : props.find_kyou_query_default.clone()
+        // 保存した条件の語は keywords にだけ入っている（words は仮の []）。送る前に必ず分ける。
+        // 下の「Titleが同じ」が words を直接入れるので、その前に呼ぶこと（後で呼ぶと keywords で上書きされる）
+        find_kyou_query.parse_words_and_not_words()
         // カレンダーフィルタの活性は下のswitchでのcalendar_*_date代入（全分岐で少なくとも片側非null）が担う
         find_kyou_query.apply_rep_summary_to_detaul(props.application_config)
 

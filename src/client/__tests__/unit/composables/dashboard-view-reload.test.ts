@@ -11,6 +11,9 @@
  * 4. dashboardKyouHandlers の結線。以前は RykvDialogHost に closed と
  *    received_* しか配線しておらず、何を編集しても画面が更新されなかった。
  *
+ * 5. 「検索条件」で保存した条件が、送る条件に全部入ること。写し忘れと語の分け忘れは、
+ *    エラーも出ずに「設定したのに効かない」になる。
+ *
  * ApplicationConfig の取得とメッセージ表示はページ側（dashboard-page-reload.test.ts）。
  */
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
@@ -51,7 +54,8 @@ import { GkillAPI } from '@/classes/api/gkill-api'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
 import type { Kyou } from '@/classes/datas/kyou'
-import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { DashboardConfig } from '@/classes/datas/config/dashboard-config'
 import type { OpenedRykvDialog } from '@/pages/views/rykv-dialog-kind'
 import type { DashboardViewProps } from '@/pages/views/dashboard-view-props'
 import type { DashboardViewEmits } from '@/pages/views/dashboard-view-emits'
@@ -178,13 +182,13 @@ function make_view_application_config(): ApplicationConfig {
 
 let mounted_apps = new Array<ReturnType<typeof createApp>>()
 
-function mount_view(options?: { reload_all?: () => Promise<void>, reaggregate_dnote?: () => Promise<void> }) {
+function mount_view(options?: { reload_all?: () => Promise<void>, reaggregate_dnote?: () => Promise<void>, application_config?: ApplicationConfig }) {
     let view: ReturnType<typeof useDashboardView> | null = null
     const emitted = new Array<{ event: string, args: Array<unknown> }>()
     const api = make_fake_api()
     const props = reactive({
         gkill_api: api as unknown as GkillAPI,
-        application_config: make_view_application_config(),
+        application_config: options?.application_config ?? make_view_application_config(),
         app_title_bar_height: 50,
         app_content_height: 900,
         app_content_width: 1200,
@@ -227,6 +231,110 @@ afterEach(() => {
     mounted_apps = []
     vi.useRealTimers()
     vi.restoreAllMocks()
+})
+
+describe('保存した検索条件', () => {
+    /** 設定画面が保存する形（語は keywords にだけ入り、words は仮の []）で、選べる欄を全部変えた条件 */
+    function make_saved_query(): FindKyouQuery {
+        const query = new FindKyouQuery()
+        query.query_id = 'saved-query'
+        query.keywords = '散歩 -雨'
+        query.words = []
+        query.not_words = []
+        query.words_and = true
+        query.timeis_keywords = '作業　-休憩'
+        query.timeis_words = []
+        query.timeis_not_words = []
+        query.timeis_words_and = true
+        query.timeis_tags = ['TagB']
+        query.timeis_tags_and = true
+        query.tags = ['TagA']
+        query.tags_and = true
+        query.reps = ['repo-alpha']
+        query.map_latitude = 35
+        query.map_longitude = 135
+        query.map_radius = 100
+        query.period_of_time_start_time_second = 3600
+        query.period_of_time_end_time_second = 7200
+        query.period_of_time_week_of_days = [1, 2]
+        query.is_image_only = true
+        return query
+    }
+
+    function make_config(saved: { mi?: FindKyouQuery, dnote?: FindKyouQuery }): ApplicationConfig {
+        const dashboard_config = new DashboardConfig()
+        dashboard_config.dashboard_mi_find_kyou_query = saved.mi ?? null
+        dashboard_config.dashboard_dnote_find_kyou_query = saved.dnote ?? null
+        const application_config = new ApplicationConfig()
+        application_config.is_loaded = true
+        application_config.dashboard_json_data = dashboard_config.to_json()
+        return application_config
+    }
+
+    test('集計: 設定した条件が全部、送る条件に入る', async () => {
+        const { view, api } = mount_view({ application_config: make_config({ dnote: make_saved_query() }) })
+        await view.fetch_dnote_kyous()
+        const sent = api.get_kyous.mock.calls[0][0].query as FindKyouQuery
+
+        expect(sent.words, 'ワードを語に分けずに送っている（サーバは条件なしとして扱う）').toEqual(['散歩'])
+        expect(sent.not_words).toEqual(['雨'])
+        expect(sent.timeis_words, '状況のワードを語に分けずに送っている').toEqual(['作業'])
+        expect(sent.timeis_not_words).toEqual(['休憩'])
+
+        // 残りは欄の名前を並べずに見る。検索条件の欄を足して写し忘れたら、ここで落ちる
+        const decided_by_dashboard = new Set([
+            'query_id', 'words', 'not_words', 'timeis_words', 'timeis_not_words',
+            'calendar_start_time', 'calendar_end_time', 'hide_tags',
+        ])
+        const expected = make_saved_query()
+        for (const key of Object.keys(expected) as Array<keyof FindKyouQuery>) {
+            if (!decided_by_dashboard.has(key)) {
+                expect(sent[key], `${key} が送る条件に入っていない`).toEqual(expected[key])
+            }
+        }
+        expect(sent.calendar_start_time, '表示中の日付で絞っていない').not.toBeNull()
+        expect(sent.calendar_end_time).not.toBeNull()
+    })
+
+    test('集計: この画面で選べない条件は、保存に残っていても使わない', async () => {
+        const saved = make_saved_query()
+        saved.semantic_text = '旅行の計画'
+        saved.for_mi = true
+        saved.mi_board_name = 'board_a'
+        saved.rep_types = ['mi']
+        saved.playing_time = new Date('2026-03-15T09:00:00+09:00')
+        saved.update_cache = true
+        const { view } = mount_view({ application_config: make_config({ dnote: saved }) })
+        const query = view.dnote_query.value
+        expect(query.semantic_text).toBeNull()
+        expect(query.for_mi).toBe(false)
+        expect(query.mi_board_name).toBeNull()
+        expect(query.rep_types).toBeNull()
+        expect(query.playing_time).toBeNull()
+        expect(query.update_cache).toBe(false)
+    })
+
+    test('集計: 条件を保存していなければ、記録先もタグも絞らない', () => {
+        const { view } = mount_view({ application_config: make_config({}) })
+        const query = view.dnote_query.value
+        expect(query.reps).toBeNull()
+        expect(query.tags).toBeNull()
+        expect(query.words).toBeNull()
+        expect(query.timeis_words).toBeNull()
+    })
+
+    test('タスク: ワードを語に分け、And も送る', async () => {
+        const { view, api } = mount_view({ application_config: make_config({ mi: make_saved_query() }) })
+        await view.fetch_mi_kyous()
+        const sent = api.get_kyous.mock.calls[0][0].query as FindKyouQuery
+        expect(sent.words).toEqual(['散歩'])
+        expect(sent.not_words).toEqual(['雨'])
+        expect(sent.words_and, 'And を選んでも Or のまま').toBe(true)
+        expect(sent.tags).toEqual(['TagA'])
+        expect(sent.reps, 'タスクは記録先で絞らない').toBeNull()
+        expect(sent.for_mi).toBe(true)
+        expect(sent.include_limit_mi, '期限のあるタスクを落としている').toBe(true)
+    })
 })
 
 describe('registered_kyou は取り直さない', () => {

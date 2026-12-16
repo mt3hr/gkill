@@ -13,8 +13,8 @@ Go `testing` パッケージ
 | ファイル | テスト内容 |
 |---------|-----------|
 | `gkill_server_api_test.go` | API ハンドラ統合テスト（全エンドポイント。ルート表 `apiRoutes` を本番と同じ `registerAPIRoutes` で登録するので、本番と同じ認証ラッパーを通る）。`TestAuthMiddleware_RejectsInvalidSession` は表から機械的に対象を組み、認証つき全経路とハンドラ内で自己認証する7経路が不正セッションを 401 で拒むこと。初回起動で自動生成されるサーバ設定が `127.0.0.1:9999` + ローカルアクセスのみ許可であること（`TestNewGkillServerAPI_FirstRunDefaultsAreLocalOnly`）を含む |
-| `handle_get_shared_kyous_test.go` | 共有ページ（認証なしの公開エンドポイント）の共有スコープ検証。共有条件に一致するKyouが0件のとき、実体データまで含めて1件も返さないこと（キーワード以外の条件で0件になった場合も含む。ID絞り込みを外すと実体取得は条件を解釈しないため全件返ってしまう） |
-| `handle_export_kyou_html_test.go` | rykv / mi の HTML 出力。**利用者の Google Maps の API キーが出力 HTML に一度も現れないこと**（落ちても画面は普通に出るので、ここだけが見張り）。列が1本も無い / null の列 / 未知の画面 / 未知のメディアの指定 / 未知の出力の形 / メディア無し＋同名フォルダの組み合わせを、収集を始める前に弾くこと。セッション無しでは出力できないこと。出力用のガワが embed に無いビルドでは、この API だけがガワ不在のエラーを返すこと。`screen` 印の焼き込み、Mi 出力時の `mi_board_struct` 刈り取り、付随データフラグの制御、同名フォルダの ZIP 出力 |
+| `handle_get_shared_kyous_test.go` | 共有ページ（認証なしの公開エンドポイント）の共有スコープ検証。共有条件に一致するKyouが0件のとき、実体データまで含めて1件も返さないこと（キーワード以外の条件で0件になった場合も含む。ID絞り込みを外すと実体取得は条件を解釈しないため全件返ってしまう）。画面が保存した形の条件（語は `keywords` にだけある）でも、一覧と共有ファイルの許可の両方がワードで絞られること（ADR-0119） |
+| `handle_export_kyou_html_test.go` | rykv / mi の HTML 出力。**利用者の Google Maps の API キーが出力 HTML に一度も現れないこと**（落ちても画面は普通に出るので、ここだけが見張り）。列が1本も無い / null の列 / 未知の画面 / 未知のメディアの指定 / 未知の出力の形 / メディア無し＋同名フォルダの組み合わせを、収集を始める前に弾くこと。セッション無しでは出力できないこと。出力用のガワが embed に無いビルドでは、この API だけがガワ不在のエラーを返すこと。`screen` 印の焼き込み、Mi 出力時の `mi_board_struct` 刈り取り、付随データフラグの制御、同名フォルダの ZIP 出力。ワードで絞った列を出力したとき、条件から外れた記録がファイルに入らないこと（ADR-0119） |
 | `export_bundle_merge_test.go` | 複数列の収集結果を和集合へまとめる `exportMerger`（同一 ID+UpdateTime の重複除去、更新時刻が違う複数版の保持、GPSLog の時刻＋座標による重複除去、空スライス維持） |
 | `export_rekyou_targets_test.go` | リポスト（ReKyou / MiReKyou）の参照先を多段（最大3段）まで焼き込み、循環参照で無限ループしないこと |
 | `export_plugin_html_test.go` | 出力 HTML へのプラグイン本文の焼き込み（`IncludePluginContent=false` で問い合わせないこと、通常 rep や焼き込み済み鍵のスキップ） |

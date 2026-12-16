@@ -1,6 +1,6 @@
 ---
 name: gkill-find-query
-description: "検索条件 FindQuery の null 判定セマンティクスとワード検索の照合規則。null=フィルタ未使用・非nullの空配列=0件指定、use_* フラグ全廃、ゲートヘルパ経由の判定、TypeScript 側の undefined 禁止、旧形式JSONの移行3実装（Go の find_query_legacy_json.go / client の normalize-legacy-find-kyou-query-json.ts / MCP の constants.go）、ワード検索の型別の対象列・ID は前方一致・除外語は ID を見ない・SQL と Go（find_word）とプラグイン SDK の3実装を揃えることを扱う。src/server/gkill/api/find/・find_word/・find_filter.go・src/client/classes/api/find_query/・src/server/gkill/mcp/constants.go を触るとき、「条件を足したら0件になった」「フィルタが効かない」「無関係な記録がランダムに出る」を調べるとき必読。"
+description: "検索条件 FindQuery の null 判定セマンティクスとワード検索の照合規則。null=フィルタ未使用・非nullの空配列=0件指定、use_* フラグ全廃、ゲートヘルパ経由の判定、TypeScript 側の undefined 禁止、旧形式JSONの移行3実装（Go の find_query_legacy_json.go / client の normalize-legacy-find-kyou-query-json.ts / MCP の constants.go）、ワード検索の型別の対象列・ID は前方一致・除外語は ID を見ない・SQL と Go（find_word）とプラグイン SDK の3実装を揃えること、画面が保存した条件をサーバで読むときは ParseClientFindQueryJSON を通すことを扱う。src/server/gkill/api/find/・find_word/・find_filter.go・src/client/classes/api/find_query/・src/server/gkill/mcp/constants.go を触るとき、「条件を足したら0件になった」「フィルタが効かない」「無関係な記録がランダムに出る」を調べるとき必読。"
 ---
 
 # FindQuery の null 判定セマンティクス（Go / TypeScript / MCP 共通）
@@ -27,6 +27,12 @@ description: "検索条件 FindQuery の null 判定セマンティクスとワ�
 - 検索条件を写して別の範囲を引き直す処理では `SemanticText` を nil にする（[gkill-go-backend](../gkill-go-backend/SKILL.md)「意味検索は」）
 - クライアントの `semantic_text` には、入力欄の文字列（`keywords`）と同じ値を入れる。`words` のような仮の値（`[]`）を置くと、保存した条件を読み戻したときに機械的な再検索が起きる
 
+**画面が作った検索条件をサーバで読むときは、`json.Unmarshal` ではなく必ず `find.ParseClientFindQueryJSON` を通す。** 画面の条件では、入力した文字は `keywords` / `timeis_keywords` にだけ入っていて、`words` / `timeis_words` は「この条件を使う」の印としての `[]` である。そのまま読むと、**ワードの条件がエラーも出ずに外れる**（共有ページでは、見えていなかった記録まで公開された。[ADR-0119](../../../documents/adr/0119-split-keywords-when-reading-client-query.md)）。
+- 画面の側で、保存した条件（列・設定・関連情報・ダッシュボード）を使って検索するときも同じ。検索を送る直前に `parse_words_and_not_words()` を呼ぶ
+- 保存した条件から検索条件を組むときは、欄を1つずつ写さず `clone()` してから、変える値だけを上書きする（写し忘れた欄は黙って効かない）
+- 分け方は Go（`splitKeywords`）と TypeScript（`parse_words_and_not_words`）の2実装。`src/server/gkill/api/find/testdata/keywords.json` の同じ表を両方のテストが読む。変えるときは表から変える
+- 共有は、一覧（`handle_get_shared_kyous.go`）とファイルの許可（`shared_file_authz.go`）の両方が同じ読み方をすること。片方だけ直すと、一覧に無い記録のファイルが配れる
+
 **ワード検索の照合規則は SQL（`GenerateFindSQLCommon`）と Go（`find_word.MatchLoweredWords`。プラグイン SDK も同じ関数）で揃える:** 片方だけを変えるとリポジトリ種別によって検索結果が食い違い、エラーにならない。規則は次のとおりで、変えるときは `dao/sqlite3impl/sqlite3impl_util_test.go` の実 SQLite 検査と `api/find_word/match_words_test.go` を同時に直すこと。
 - 型別の対象列: kmemo=CONTENT / urlog=URL,TITLE,DESCRIPTION / nlog=TITLE,SHOP,**AMOUNT** / timeis=TITLE / kc=TITLE,**NUM_VALUE** / mi=TITLE,**BOARD_NAME** / lantana=**MOOD**（気分値を文字列として。テキスト列が無いからといって0件や素通しにしない）/ idf=ファイル名＋rep内相対パス＋`.md/.txt` 本文 / git=コミットメッセージ / rekyou・mirekyou=参照先へ委譲。数値列は SQLite の暗黙変換で文字列として LIKE する（CAST 不要）
 - **肯定語は「対象列に含む OR ID が語で始まる」（ID は前方一致だけ、しかも語が7文字以上のときだけ）。除外語は「対象列に含まない」で ID は見ない。** 語長のしきい値は `find_word.MinIDPrefixMatchLength` の1か所で、SQL も `find_word.IsIDPrefixMatchWord` で判定する（別々に書くと rep 種別で結果が割れる）。前方一致でも短い語は先頭に当たり、気分の `8` で git のコミットが出ていた（[ADR-0114](../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)）。完全一致（`ID = ?`）は長さを問わない。 部分一致だったころは `1` / `a` / `cafe` のような hex だけの短い語が UUID に偶然含まれ、無関係な記録が「ランダムに」出て、`-1` が無関係な記録を消していた（1文字なら ~86% の UUID が当たる）。除外語を肯定語として再検索する内部クエリは `FindQuery.WordsSkipIDMatch`（JSON に出ない）を立て、Go 側は id に空文字を渡す
@@ -51,3 +57,4 @@ description: "検索条件 FindQuery の null 判定セマンティクスとワ�
 - [ADR-0413 期間フィルタのフィールドは CalendarStartTime / CalendarEndTime へ改名](../../../documents/adr/0413-rename-calendar-date-to-time.md)
 - [ADR-0414 サイドバーの「期間」で開始時刻・終了時刻を指定する](../../../documents/adr/0414-period-filter-time-of-day-in-sidebar.md)
 - [ADR-0118 意味検索は gkill の中で計算し、ベクトルは文ごとに持つ](../../../documents/adr/0118-semantic-search-runs-in-process.md)
+- [ADR-0119 画面が作った検索条件は、サーバが読むときに語へ分ける](../../../documents/adr/0119-split-keywords-when-reading-client-query.md)

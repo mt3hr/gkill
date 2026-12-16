@@ -103,25 +103,34 @@ export function useDashboardView(options: {
         },
     })
 
+    // 保存した条件は欄を1つずつ写さず、clone を土台にして「この画面が決める値」だけを上書きする。
+    // 写す欄を並べていたころは、編集画面（find-query-editor-view）で選べる欄が増えても写し忘れが見えず、
+    // 状況・時間帯・場所・画像のみ・ワードの And を設定しても黙って無視されていた
     const dnote_query = computed<FindKyouQuery>(() => {
-        const base_query = new FindKyouQuery()
-        // rep/tagフィルタは既定で未使用(null)。保存済み条件があればそちらを採用する
-        base_query.reps = null
-        base_query.tags = null
-        if (application_config.value.dashboard_json_data) {
-            const config = DashboardConfig.parse(application_config.value.dashboard_json_data)
-            if (config.dashboard_dnote_find_kyou_query) {
-                const saved = config.dashboard_dnote_find_kyou_query
-                base_query.tags = saved.tags === null ? null : saved.tags.concat()
-                base_query.tags_and = saved.tags_and
-                base_query.reps = saved.reps === null ? null : saved.reps.concat()
-                base_query.keywords = saved.keywords
-                base_query.words = saved.words === null ? null : saved.words.concat()
-                base_query.not_words = saved.not_words === null ? null : saved.not_words.concat()
-            }
+        const saved = application_config.value.dashboard_json_data
+            ? DashboardConfig.parse(application_config.value.dashboard_json_data).dashboard_dnote_find_kyou_query
+            : null
+        let base_query: FindKyouQuery
+        if (saved) {
+            base_query = saved.clone()
+        } else {
+            // rep/tagフィルタは既定で未使用(null)
+            base_query = new FindKyouQuery()
+            base_query.reps = null
+            base_query.tags = null
         }
+        // 編集画面で選べない欄は、保存に何が残っていても使わない
+        base_query.query_id = ''
+        base_query.update_cache = false
+        base_query.semantic_text = null
+        base_query.rep_types = null
+        base_query.playing_time = null
+        base_query.for_mi = false
+        base_query.mi_board_name = null
         base_query.calendar_start_time = target_date_start.value
         base_query.calendar_end_time = target_date_end.value
+        // 保存した条件の語は keywords にだけ入っている（words は仮の []）。送る前に必ず分ける
+        base_query.parse_words_and_not_words()
         base_query.apply_hide_tags(application_config.value)
         return base_query
     })
@@ -141,9 +150,12 @@ export function useDashboardView(options: {
                 query.tags = saved.tags === null ? null : saved.tags.concat()
                 query.tags_and = saved.tags_and
                 query.keywords = saved.keywords
+                query.words_and = saved.words_and
                 query.words = saved.words === null ? null : saved.words.concat()
                 query.not_words = saved.not_words === null ? null : saved.not_words.concat()
                 query.mi_check_state = saved.mi_check_state
+                // 保存した条件の語は keywords にだけ入っている（words は仮の []）。送る前に必ず分ける
+                query.parse_words_and_not_words()
             }
         }
         query.for_mi = true

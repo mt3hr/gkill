@@ -56,6 +56,7 @@ Go `testing` パッケージ
 |---------|-----------|
 | `find/find_query_test.go` | FindQuery ビルダー（ゲートヘルパ、`null` とキー欠落と `[]` の復元差、MiCheckState/MiSortType enum の JSON 往復、nil日付、データ型フィルタ） |
 | `find/find_query_legacy_json_test.go` | 旧形式（`use_*` フラグ入り）JSON の新形式への移行。無効化・有効化・打刻グループの従属、ネスト構造、冪等性、数値精度、壊れたJSON |
+| `find/client_find_query_json_test.go` | 画面が保存した条件を読む `ParseClientFindQueryJSON`。`testdata/keywords.json` の表のとおりに語と除外語へ分けること（画面側の `find-kyou-query.test.ts` と同じ表）、`keywords` の無い条件・空の条件・使っていない条件を変えないこと（ADR-0119） |
 | `find/period_of_time_test.go` | 時間帯フィルタの秒の二重解釈の境界（0..86399 は秒オブデイ、86400以上は絶対epoch秒としてローカル時分秒へ変換） |
 | `gpslogs/gpslogs_test.go` | GPS ログファイル解析 |
 | `message/message_test.go` | GkillMessage / GkillError フォーマット |

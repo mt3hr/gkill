@@ -133,6 +133,47 @@ func TestHandleExportKyouHTML_KeepsColumnQueryID(t *testing.T) {
 	}
 }
 
+// TestHandleExportKyouHTML_AppliesKeywordsOfColumn は、ワードで絞った列を出力したとき、
+// ほかの記録がファイルに入らないことを確認する。列の条件は語へ分ける前のもので、
+// そのまま読むと「ワードの条件なし」になり、画面に出ていなかった記録まで焼き込まれる。
+func TestHandleExportKyouHTML_AppliesKeywordsOfColumn(t *testing.T) {
+	if _, err := readExportTemplate(); err != nil {
+		t.Skip("出力用のガワが embed に無い（npm run prepare_install を通していないビルド）")
+	}
+
+	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
+	defer cleanup()
+
+	passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
+	addTestKmemo(t, tsURL, sessionID, "kyoyusuruwadai の記録")
+	addTestKmemo(t, tsURL, sessionID, "himitsu の記録")
+
+	exportResp := exportKyouHTML(t, tsURL, sessionID, func(req *req_res.ExportKyouHTMLRequest) {
+		column := req_res.ExportKyouHTMLColumn{}
+		if err := json.Unmarshal([]byte(clientQueryJSON), &column); err != nil {
+			t.Fatalf("unmarshal export column: %v", err)
+		}
+		req.Columns = []req_res.ExportKyouHTMLColumn{column}
+	})
+	if len(exportResp.Errors) != 0 {
+		t.Fatalf("出力に失敗した: %+v", exportResp.Errors)
+	}
+	if !strings.Contains(exportResp.HTML, "kyoyusuruwadai の記録") {
+		t.Error("条件に合う記録が入っていない")
+	}
+	if strings.Contains(exportResp.HTML, "himitsu の記録") {
+		t.Error("条件に合わない記録までファイルに入っている")
+	}
+
+	// 焼き込む条件は送られてきたまま（出力先の画面は keywords を入力欄に出す）
+	column := extractExportPayload(t, exportResp.HTML)["columns"].([]any)[0].(map[string]any)
+	baked := column["query"].(map[string]any)
+	if baked["keywords"] != "kyoyusuruwadai -jogai" || len(baked["words"].([]any)) != 0 {
+		t.Errorf("焼き込んだ条件が送ったものと違う: %+v", baked)
+	}
+}
+
 // hasErrorCode は応答に指定のエラーコードが入っているかを返す。
 func hasErrorCode(errors message.GkillErrors, code string) bool {
 	for _, gkillError := range errors {
