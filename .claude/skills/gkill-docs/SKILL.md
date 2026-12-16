@@ -12,7 +12,7 @@ description: "gkill の資料層の役割分担と保守手順。AGENTS.md / CLA
 ## Documentation
 
 - `resources/manual_src/` → `build/manual/` — HTML manuals (7 languages, 27 pages per language). Edit only `resources/manual_src/`; `npm run build_manuals` generates `build/manual/` (not tracked), which is embedded via `//go:embed` and served at `/resources/manual/`
-- `resources/manual_images/{lang}/` → `build/manual/{lang}/images/` — マニュアルのキャプチャ（png / webp。名前は英小文字・数字・ハイフン）。本文からは `<figure><img src="images/<名前>.png" alt="…"></figure>` で指す（`alt` 必須・同じ言語の `images/` だけ。`verify_docs` が実在・写しの鮮度・参照されない画像を検査する）。**画像は手で撮らず `npm run manual_capture` で撮り直す**（`--lang` を付けなければ全言語。場面は `src/tools/manual_capture/scenes/*.mjs`。サンプルデータとテスト用の exe で撮るので実データは写らないが、画像は個人情報の機械検査に掛からないので1枚ずつ開いて確かめる）。**画像は言語ごとにその言語の画面で撮る** —— 場面が押すボタンは `t('キー')` で言語ファイルから引き、入力する例は `scenes/examples.mjs` に言語ごとに書く（日本語の文字で探す場面を足すと、ほかの言語で止まる）。サンプルデータの記録の中身は日本語のままなので、本文がそれを指すときは画像と同じ日本語の文字を残す。腕時計の画面は `npm run manual_capture_wear`（スマートフォンと腕時計のエミュレータを起動しておく）
+- `resources/manual_images/{lang}/` → `build/manual/{lang}/images/` — マニュアルのキャプチャ（png / webp。名前は英小文字・数字・ハイフン）。本文からは `<figure><img src="images/<名前>.png" alt="…"></figure>` で指す（`alt` 必須・同じ言語の `images/` だけ。`verify_docs` が実在・写しの鮮度・参照されない画像を検査する）。**画像は手で撮らず `npm run manual_capture` で撮り直す**（`--lang` を付けなければ全言語。場面は `src/tools/manual_capture/scenes/*.mjs`。サンプルデータとテスト用の exe で撮るので実データは写らないが、画像は個人情報の機械検査に掛からないので1枚ずつ開いて確かめる）。**画像は言語ごとにその言語の画面で撮る** —— 場面が押すボタンは `t('キー')` で言語ファイルから引き、入力する例は `scenes/examples.mjs` に言語ごとに書く（日本語の文字で探す場面を足すと、ほかの言語で止まる）。サンプルデータの記録の中身は日本語のままなので、本文がそれを指すときは画像と同じ日本語の文字を残す。腕時計の画面は `npm run manual_capture_wear`（スマートフォンと腕時計のエミュレータを起動しておく）。**正式リリースのたびに、画面を変えていなくても、両方を全言語で撮り直す**（時期・撮った後の確かめ方は [gkill-release](../gkill-release/SKILL.md)）
 - `documents/adr/` — Architecture Decision Record（現在 187 件）。**なぜそうなっているか**、とくに**採らなかった案とその理由**を残す層。Reverse docs = What / ADR = Why。禁止文の正本は `.claude/skills/*/SKILL.md`・`AGENTS.md` とコードコメントのままで、ADR が持つのは却下案・実測値・事件譚だけ。索引と運用ルールは [documents/adr/README.md](../../../documents/adr/README.md)
 - `documents/reverse/` — Reverse-engineered design documents (25 files). See `documents/reverse/README.md` for index. Key files: glossary.md (103 terms), api-endpoints.md (103 endpoints), cross-boundary-map.md (every cross-language / cross-process hop — TS ↔ `/api` ↔ Go handler ↔ usecase, MCP, Android, Wear OS, CLI, plugin stdio, iframe postMessage — as hand-written tables that `checkCrossBoundaryDoc` compares with the code; when you add such a hop, add its row there)。**新しいエンドポイントで機械検査されるのは cross-boundary-map の対応表だけ**で、api-endpoints.md と program-spec.md のカテゴリ表は手で直す（実際にこの2本が「合計はルート表と一致する」と書いたまま2件ぶんずれていた）, usecase.md (95 use cases), sequence-diagrams.md (30 diagrams), scenario.md (cross-channel end-to-end usage scenarios with UML), testing-guide.md. `npm run verify_docs` (`src/tools/verify_docs.mjs`) machine-checks the counts, cross-links, referenced paths, Mermaid blocks, and manual freshness — it runs as part of `npm test`, so update the docs when a count changes.
 - `src/ABOUT_TEST.md` — Test specification index, links to 25 subdirectory `ABOUT_TEST.md` files
@@ -78,6 +78,7 @@ description: "gkill の資料層の役割分担と保守手順。AGENTS.md / CLA
 ## 関連スキル
 
 - [gkill-build-test](../gkill-build-test/SKILL.md) — `npm test`（verify_docs を含む）の実行
+- [gkill-release](../gkill-release/SKILL.md) — リリースのときに画像・原稿・リリースノートをいつ仕上げるか
 
 ## 詳しい設計と却下案（ADR）
 

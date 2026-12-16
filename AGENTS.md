@@ -30,6 +30,7 @@ gkill の不変条件の多くは「例外もエラーも出さずに静かに�
 | `src/server/gkill/mcp/**` | [gkill-mcp](.claude/skills/gkill-mcp/SKILL.md) | 並行リクエストで別ユーザーの session/user が混線し、他人のセッションに紐づく file-link URL を発行する |
 | `src/android/**`・`src/wear_os/**`・`handle_submit_kftl_text.go` | [gkill-mobile](.claude/skills/gkill-mobile/SKILL.md) | 起動引数や Kotlin に待受アドレスを書き戻すと、設定画面の待受アドレス・TLS が Android でだけ黙って効かなくなる／打刻が二重登録される |
 | `AGENTS.md`・`CLAUDE.md`・`.claude/skills/**`・`documents/**`・`resources/manual_src/**`・各 `ABOUT_TEST.md` | [gkill-docs](.claude/skills/gkill-docs/SKILL.md) | 件数・リンク・生成鮮度の機械検査（verify_docs）が落ちる／マニュアルの7言語セットが崩れる |
+| **リリースを頼まれたとき**（準備・実行・公開・公開後）・`documents/releasenote/**` | [gkill-release](.claude/skills/gkill-release/SKILL.md) | 公開前のマニュアル画像と、公開直後の導入動画の撮り直しが抜ける |
 
 <!-- ROUTING-TABLE:END -->
 
@@ -57,6 +58,7 @@ gkill の不変条件の多くは「例外もエラーも出さずに静かに�
 | 利用者のスキル（`$GKILL_HOME/skills`）が読めない・一覧に `invalid_reason` が付く／スキルの更新が 409（ERR000437、`revision` が古い） | gkill-mcp, gkill-go-backend |
 | 設定画面の待受アドレスや TLS が Android だけ効かない／打刻が二重登録される | gkill-mobile |
 | `npm run verify_docs` が落ちた | gkill-docs |
+| 公開したのにマニュアルの画像・導入動画が古い | gkill-release |
 
 ## Build & Development Commands
 
@@ -81,9 +83,9 @@ All commands are npm scripts defined in `package.json`. No CGO required (pure Go
 | `npm run test_client_e2e` | Playwright E2E tests (`build/test_bin` の gkill_server + Vite を空きポートで自動起動・停止、`$HOME/gkill_test`使用) |
 | `npm run test_mcp` | MCP server tests (Go, `go test ./gkill/mcp/...` in `src/server`。`test_server` にも含まれる) |
 | `npm run test_tools` | `src/tools/` のリリースゲート・attestation ランナーのテスト (Vitest) |
-| `npm run test_ai_clients_vm` | リリース前に VM で AI 連携を確かめる（インストーラー → 各 AI アプリの画面で質問 → 保守 → アンインストール。利用者が VM の窓で操作する）。`npm test` には入らないがリリースゲートが要る。VM の用意は `npm run intro_video_vm -- ai_apps` |
-| `npm run verify_release_gate` | リリースゲート。作業ツリーがクリーン・全スイートの attestation が HEAD の tree と一致・GitHub の CI / Nightly が緑でなければ止める（抜け道なし） |
-| `npm run release` | `verify_release_gate` → Cross-compile release for all platforms |
+| `npm run test_ai_clients_vm` | リリース前に VM で AI 連携を確かめる（利用者が VM の窓で操作する）。`npm test` には入らないがリリースゲートが要る。VM の用意は `npm run intro_video_vm -- ai_apps` |
+| `npm run verify_release_gate` | リリースゲート。クリーン・全スイートの attestation が HEAD の tree と一致・CI / Nightly が緑でなければ止める（抜け道なし） |
+| `npm run release` | `verify_release_gate` → Cross-compile release for all platforms（公開はしない。全体の順序は gkill-release） |
 | `npm run build_windows_installer` | Windows インストーラー（Inno Setup）を `build/installer/` に作る。単独ではゲートを通らないので配らない（配るのは `release` が作るもの。ADR-0904） |
 
 **Prerequisites:** Go 1.26.12+ (`src/server/go.mod` declares `go 1.26.12`), Node.js 20.19+ (24.x recommended — `package.json` has no `engines` field, so this is not enforced), `npm i`

@@ -46,7 +46,8 @@ gkill プロジェクト用のユーティリティスクリプト。
 
 「Nightly green + ローカル `npm test` green のコミットだけリリースする」を人の記憶ではなく機械で強制する
 （指摘 F-006 はリリース工程に検証ギャップがあった実例）。
-規約の正本は `.claude/skills/gkill-build-test/SKILL.md`「リリースゲート（テスト済み attestation）」、経緯と却下案は
+リリース全体の順序（マニュアルの画像の撮り直し・公開・導入動画の撮り直しを含む）は `.claude/skills/gkill-release/SKILL.md`、
+ゲートの規約の正本は `.claude/skills/gkill-build-test/SKILL.md`「リリースゲート（テスト済み attestation）」、経緯と却下案は
 `documents/adr/0901-release-requires-tested-attestation.md`。
 
 ```bash

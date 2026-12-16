@@ -38,7 +38,7 @@ gkill/
 ├── LICENSES_DEPENDENCE     # 依存パッケージのライセンス一覧
 ├── AGENTS.md               # AIエージェント共通の規約の核（触る場所→必読スキルのルーティング表つき）
 ├── CLAUDE.md               # Claude Code の入口（@AGENTS.md を展開するだけの薄いラッパ）
-├── .claude/skills/         # 領域別の不変条件の正本（規約スキル13本。git追跡対象）
+├── .claude/skills/         # 領域別の不変条件の正本（規約スキル14本。git追跡対象）
 └── README.md               # プロジェクト説明（日本語）
 ```
 

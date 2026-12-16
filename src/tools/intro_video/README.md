@@ -17,6 +17,10 @@ npm run intro_video_compose -- --all
 npm run intro_video_youtube
 ```
 
+**gkill を GitHub に公開するたびに、直後に全部を撮り直す**（画面を変えていなくても）。リリース全体の中の位置とチェックリストは
+[gkill-release](../../../.claude/skills/gkill-release/SKILL.md)、撮り方は下の「公開した版を撮る」。上の「撮り直さずに作り直せる」は、
+字幕や合成だけを直したときのためのもので、リリースの撮り直しの代わりにはならない。
+
 ## ファイル
 
 | ファイル | 中身 |
@@ -225,7 +229,76 @@ node src/tools/intro_video/compose.mjs --join v1 --lang ja
   ffmpeg は成功したまま途中から映像が崩れるので、つなぐ前に ffprobe の値（`extradata_hash` まで）を突き合わせ、違えば止める。字幕は各テイクの合成が残す
   `work/cues.json` を、前のテイクの実際の長さの分だけずらしてつなぐ
 
+## 公開した版を撮る
+
+GitHub に公開した後に、公開したものだけを使って撮る。撮るテイクは `compose.mjs` の `VIDEOS`、言語は `tts.mjs` の `TTS_LANGS` の全部。
+`<バージョン>` は公開したバージョン（`v` を付けない）。コマンドは PowerShell で、npm に引数を食われないように `node` で直接流す。
+
+**1. 公開したものを落とし、照合する。** リリース作業の中で落として照合してあれば、そのフォルダを使い、ここは飛ばす。`releases/latest` が今回のタグであることも見る（1本目の本編は VM の中でこの URL を開く）。
+
+```powershell
+gh api repos/mt3hr/gkill/releases/latest --jq .tag_name
+gh release download v<バージョン> --dir build/video/release_v<バージョン>
+```
+
+落としたフォルダで `sha256sum -c SHA256SUMS_<バージョン>.txt` を流し（Git Bash か WSL2）、全部 `OK` になることを確かめる。
+
+**2. 3本目が使うインストーラーを、公開したものに替える。** `v3_ai.mjs` は `build/installer/out/` の `gkill_setup_<数字と点>.exe` のうち
+更新日時がいちばん新しいものを使い、どれを使ったかを残さない。手元でビルドしたものが残っているので、ほかのバージョンを別の場所へ退けて、上書きする:
+
+```powershell
+Copy-Item build/video/release_v<バージョン>/gkill_setup_<バージョン>.exe build/installer/out/ -Force
+Get-FileHash build/installer/out/gkill_setup_*.exe   # 1つだけ出て、SHA256SUMS の値と同じこと
+```
+
+**3. VM と説明文を確かめる。**
+
+- VM の Windows の評価期間が残っている（VM の中で `slmgr /xpr`）。過ぎていたら、新しい ISO で VM を作り直す（下の「映る画面の約束」）
+- ホストのハイパーバイザーが止まっている（下の「Hyper-V の上では撮れない」。利用者が切り替える）
+- 説明文（`narration/`）と台本が、公開した画面と合っている。直したら読み上げの鍵が変わるので、そのテイクは両方とも作り直す
+- 読み上げを作る: `node src/tools/intro_video/tts.mjs --lang all`
+
+**4. 撮る。** 始める前に、時刻をリリースのチェックリストへ控える。`ja` と `en` のそれぞれで、次の4つ（`VIDEOS` に足したら、それも）:
+
+```powershell
+node src/tools/intro_video/capture_vm.mjs --script v1_setup --lang ja
+node src/tools/intro_video/capture_vm.mjs --script v1_hook --lang ja --sample_data build/video/release_v<バージョン>/gkill_sample_data_<バージョン>.zip
+node src/tools/intro_video/capture_vm.mjs --script v2_tour --lang ja --sample_data build/video/release_v<バージョン>/gkill_sample_data_<バージョン>.zip
+node src/tools/intro_video/capture_vm.mjs --script v3_ai --lang ja --sample_data build/video/release_v<バージョン>/gkill_sample_data_<バージョン>.zip
+```
+
+- **サンプルデータを映すテイクには、必ず `--sample_data` を付ける。** 付けないと、スナップショットを作ったときの古いサンプルデータと exe が映る。
+  `v1_setup` は何も入っていない `clean` から撮り、VM の中で公開したものを落とすので付けない
+- `sample_ready --replace` でのスナップショットの作り直しに頼らない。VirtualBox は子が2つ以上あるスナップショットを消せず（`sample_ready` には `claude_ready` や
+  英語用がぶら下がる）、作り直せたとしても英語の `sample_ready_en` は古いまま。`--sample_data` なら日英とも効き、入ったバージョンも残る
+- 戻した直後の Windows が更新の後始末を続けていて操作が間に合わないときは、落ち着かせてから取り直したスナップショットを `--snapshot <名前>` で渡す
+
+**5. 撮れたものを確かめる。** 前のバージョンのテイクが残っていても、説明文が同じなら合成は通ってしまう。
+
+```powershell
+Get-ChildItem build/video/takes/*/*/timeline.json | Where-Object LastWriteTime -lt ([datetime]'<撮り始めた時刻 yyyy-MM-dd HH:mm>')   # リリースの動画に使うテイクが出てはいけない
+Select-String -Path build/video/takes/*/*/timeline.json -Pattern '"sampleData"'            # バージョンが公開したものと同じこと
+```
+
+`v1_setup` の `timeline.json` にはバージョンが残らない。映った画面（落としたファイルの名前）で確かめる。
+
+**6. 合成して見る。**
+
+```powershell
+node src/tools/intro_video/compose.mjs --all
+node src/tools/intro_video/youtube.mjs
+```
+
+- `youtube.mjs` はアップロードをしない。テイクの間でバージョンがそろっているかの検査を兼ねるので流す。記録の無いテイク（`v1_setup`）は飛ばされ、
+  公開したバージョンとの比較もしないので、5 の確認の代わりにはならない
+- 合成した動画を全言語とも最初から最後まで再生し、音も聞く。見るところは gkill-release の「導入動画を撮り直す」
+
+**7. リポジトリに入れる。** 字幕を焼き込んだ `build/video/out/<v1|v2|v3>/<言語>/<v1|v2|v3>.<言語>.subbed.mp4` を、`documents/video/` の
+`gkill_intro_1_setup`・`gkill_intro_2_features`・`gkill_intro_3_ai`（`.<言語>.mp4`）に上書きし、次の `-dev` の準備コミットに載せる。リリースの資産には付けない。
+
 ## YouTube へ上げる
+
+**リリース作業では上げない。** ここは、利用者に YouTube へ上げることを別に頼まれたときの手順。撮り直しの依頼だけで、上げる・公開する・既存の動画を消すところまで頼まれたとは解釈しない。
 
 ```powershell
 npm run intro_video_youtube
@@ -302,7 +375,8 @@ npm run intro_video_vm -- snapshot clean
 ```
 
 1本目のつかみと2本目が使う `sample_ready` は、`clean` から起動して GitHub の最新リリースのサンプルデータを
-`C:\gkill_intro_video\sample\gkill_sample_data` へ展開したもの。リリースを出し直したら `--replace` で作り直す:
+`C:\gkill_intro_video\sample\gkill_sample_data` へ展開したもの。公開した版を撮るときは作り直さず、撮影に `--sample_data` を付ける
+（上の「公開した版を撮る」）。`--replace` での作り直しは、子のスナップショットが無いときだけ使える:
 
 ```powershell
 npm run intro_video_vm -- sample_ready

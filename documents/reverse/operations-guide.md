@@ -132,7 +132,19 @@ $HOME/gkill/
    ```
 4. ブラウザで `http://localhost:9999` にアクセス
 
-### 3.3 Linux（クロスコンパイル）
+### 3.3 配布物の一括ビルド（`npm run release`）
+
+`npm run release` が行うのは、一般公開用リリースのうち「配布物を作って検証する」ところだけ。前後の工程は人が進める。
+順序・チェックリスト・できないときの扱いの正本は [gkill-release スキル](../../.claude/skills/gkill-release/SKILL.md)。
+
+| 工程 | 誰が動かすか |
+|---|---|
+| バージョン・資料・マニュアルの画像の撮り直し（`npm run manual_capture` / `npm run manual_capture_wear`）・テスト・VM での AI 連携の検証 | 手動（公開前に必須） |
+| リリースゲート → ビルド → インストーラー → zip 化 → サンプルデータ → 成果物の検証と `SHA256SUMS` | `npm run release` |
+| タグ・GitHub Releases への公開・落とし直しての照合 | 手動 |
+| 導入動画の撮り直し（`src/tools/intro_video/`） | 手動（公開の直後に必須） |
+
+WSL2（Linux）で流す。
 
 ```bash
 npm run release
@@ -143,8 +155,9 @@ npm run release
 > 通し、次が全部そろわないと止まる。**抜け道のフラグは無い。**
 >
 > 1. 作業ツリーがクリーン（untracked も不可）
-> 2. 必須9スイート（`verify_docs` / `test_server` / `test_client_unit` / `test_client_e2e` /
->    `test_mcp` / `test_tools` / `test_plugins` / `test_android` / `test_wear_os`）が **今の HEAD の tree** に
+> 2. 必須10スイート（`verify_docs` / `test_server` / `test_client_unit` / `test_client_e2e` /
+>    `test_mcp` / `test_tools` / `test_plugins` / `test_android` / `test_wear_os` と、`npm test` に入らない
+>    `test_ai_clients_vm`。正本は `src/tools/attestation.mjs` の `REQUIRED_SUITES`）が **今の HEAD の tree** に
 >    対して `test_attestation.local.json` に記録済み。記録は `npm run test_*` の実体
 >    `src/tools/run_test_suite.mjs` が成功時にだけ書く（`npm test` 一発でも、段階ごとに回しても同じ）
 > 3. E2E が起動したテスト用の `gkill_server`（`build/test_bin/`。`npm run build_test_server` が作る）も同じ tree から作られている（`gkill_server version` の `tree:`）
@@ -154,14 +167,15 @@ npm run release
 > 通ると `release/RELEASE_ATTESTATION_<version>.json` が書かれ、`verify_release_artifacts` が SHA256SUMS に
 > 載せて、ビルド後にも HEAD が動いていないことを再検査する。
 >
-> **実際の流れ**: バージョンを上げてコミット → push → CI の完了を待つ → その最終ツリーで
-> `npm run test_*` を全部通す（`npm test` でも可。バージョン bump も tree を変えるので bump の後に回す）
+> **実際の流れ**: バージョンを上げ、マニュアルの画像を撮り直してコミット → push → CI の完了を待つ → その最終ツリーで
+> `npm run test_*` を全部通す（`npm test` と `npm run test_ai_clients_vm`。バージョンも画像も tree を変えるので、その後に回す）
 > → WSL で `npm run release`。段階ごとに回すときの並列度指定は `npm run test_client_e2e -- --workers=2` の
 > ように渡せる（並列度・レポータは記録される。`-run` / `--grep` / ファイル名の絞り込みは記録されない）。
 >
 > NG の読み方: 「記録なし / tree 不一致」→ そのスイートを今のツリーで回す。「gkill_server が別のツリー」→
 > `npm run put_version_info_embed` からビルドし直して E2E を回す。「CI run が無い」→ push していない。
-> 「Nightly 以後に依存の宣言が変わっている」→ GitHub Actions 画面で Nightly を手動実行して待つ。
+> 「Nightly 以後に依存の宣言が変わっている」→ GitHub Actions 画面で Nightly を手動実行して待つ
+> （`package.json` も対象なので、バージョンを上げたときは必ずこうなる。push したらすぐ流しておく）。
 > ネットワーク不通・API エラーもそのまま NG（fail-closed）。
 >
 > Nightly の run 単位の success が保証するのは govulncheck / npm audit（E2E と Android/Wear は
@@ -185,10 +199,11 @@ npm run release
 > APK 3本はリリース署名でビルドされる。署名鍵の受け渡しと未設定時の挙動は
 > `.claude/skills/gkill-build-test/SKILL.md` の「APK リリース署名」を参照。
 
-`release/` ディレクトリに各プラットフォーム向けバイナリが生成:
-- `linux_amd64_gkill_server_*.zip`
-- `linux_arm64_gkill_server_*.zip`
-- `linux_arm_gkill_server_*.zip`
+`release/` にできるもの（一覧の正本は `src/tools/verify_release_artifacts.mjs` の `expectedArtifacts`。前のバージョンのファイルも残る）:
+- Windows: `gkill_setup_*.exe`（インストーラー）・`windows_amd64_gkill_*.zip`・`windows_amd64_gkill_server_*.zip`・`windows_amd64_gkill_plugins_*.zip`
+- Linux: `linux_amd64_gkill_server_*.zip`・`linux_arm64_gkill_server_*.zip`・`linux_arm_gkill_server_*.zip`
+- Android / Wear OS: `gkill_*.apk`・`gkill_wear_companion_*.apk`・`gkill_wear_watch_*.apk`・`android_arm64_gkill_server_*.zip`・`android_arm_gkill_server_*.zip`
+- `gkill_sample_data_*.zip`（サンプルデータ）・`RELEASE_ATTESTATION_*.json`（ゲートの記録）・`SHA256SUMS_*.txt`（上の全部のハッシュ。検証が全部通ったときだけ書かれる）
 
 ### 3.4 Android
 
