@@ -75,6 +75,7 @@ func setupTestGkillServerAPI(t *testing.T) (*GkillServerAPI, func()) {
 	origConfig := gkill_options.ConfigDir
 	origData := gkill_options.DataDirectoryDefault
 	origSkills := gkill_options.SkillsDir
+	origTools := gkill_options.ToolsDir
 	origTLSCert := gkill_options.TLSCertFileDefault
 	origTLSKey := gkill_options.TLSKeyFileDefault
 	origCacheInMemory := gkill_options.IsCacheInMemory
@@ -87,6 +88,7 @@ func setupTestGkillServerAPI(t *testing.T) (*GkillServerAPI, func()) {
 	gkill_options.ConfigDir = tmpDir + "/configs"
 	gkill_options.DataDirectoryDefault = tmpDir + "/datas"
 	gkill_options.SkillsDir = tmpDir + "/skills"
+	gkill_options.ToolsDir = tmpDir + "/tools"
 	gkill_options.TLSCertFileDefault = tmpDir + "/tls/cert.cer"
 	gkill_options.TLSKeyFileDefault = tmpDir + "/tls/key.pem"
 	gkill_options.IsCacheInMemory = cacheInMemoryForTest
@@ -111,6 +113,7 @@ func setupTestGkillServerAPI(t *testing.T) (*GkillServerAPI, func()) {
 		gkill_options.ConfigDir = origConfig
 		gkill_options.DataDirectoryDefault = origData
 		gkill_options.SkillsDir = origSkills
+		gkill_options.ToolsDir = origTools
 		gkill_options.TLSCertFileDefault = origTLSCert
 		gkill_options.TLSKeyFileDefault = origTLSKey
 		gkill_options.IsCacheInMemory = origCacheInMemory
@@ -157,6 +160,7 @@ func setupTestGkillServerAPI(t *testing.T) (*GkillServerAPI, func()) {
 		gkill_options.ConfigDir = origConfig
 		gkill_options.DataDirectoryDefault = origData
 		gkill_options.SkillsDir = origSkills
+		gkill_options.ToolsDir = origTools
 		gkill_options.TLSCertFileDefault = origTLSCert
 		gkill_options.TLSKeyFileDefault = origTLSKey
 		gkill_options.IsCacheInMemory = origCacheInMemory

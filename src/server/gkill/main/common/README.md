@@ -23,6 +23,8 @@ common/
 ├── plugin_install_test.go        # plugin のテスト
 ├── generate_plugin_cache.go      # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
 ├── generate_plugin_cache_test.go # generate_plugin_cache のテスト（偽プラグインをヘルパープロセスで起動）
+├── install_tools.go              # install_tools サブコマンド（ffmpeg / ffprobe を入れる。中身は gkill/external_tools）
+├── install_tools_test.go         # install_tools のテスト（引数・ホームの決まり方。取得と展開のテストは external_tools 側）
 ├── password_admin.go      # reset_password サブコマンド／ローカル管理者セッションの発行
 ├── password_admin_test.go # password_admin.go のテスト
 ├── fix_timezone.go        # Android で libc（SQLite の localtime）へ端末のゾーンを教える（ADR-0220）
@@ -49,7 +51,7 @@ common/
     └── threads_test.go    # スレッド管理のテスト
 ```
 
-**合計: 29ファイル**（実装16 + テスト13）
+**合計: 31ファイル**（実装17 + テスト14）
 
 ## サブパッケージ
 
@@ -126,6 +128,7 @@ cobra のルートコマンドに登録されるサブコマンド群を定義�
 - `reset_password` — パスワードを無効化してリセットURLを再発行（定義は `password_admin.go`）
 - `mcp` — MCP サーバ（`--kind read|write|readwrite`、`--transport`、`--config`。子コマンド `schema-budget`。定義は `mcp.go`、実装は `gkill/mcp` パッケージ）
 - `add_tag` — 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（定義は `add_tag.go`。稼働中サーバの HTTP クライアント）
+- `install_tools` — ffmpeg / ffprobe を `$GKILL_HOME/tools` へ入れる（定義は `install_tools.go`、実装は `gkill/external_tools` パッケージ）。サーバには触らず、何度実行してもよい
 
 ## 関連ドキュメント
 

@@ -276,12 +276,13 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `plugin_repository.go` | プラグインリポジトリのインタフェース |
 | `plugin_repository_impl.go` | プラグインサブプロセスのライフサイクル管理実装（起動、容量1のチャネル `callSlot` によるスロット制御付き stdio 通信、クラッシュ時の自動再起動）。stdio の改行区切り JSON でプラグインバイナリと通信する。直列化は mutex ではなくチャネルで行い、**デッドラインはスロットを取ってから張る**。順番待ちの上限は別枠（`maxPluginQueueWait`、既定10秒）で、待ちきれなければ `ErrPluginBusy` を返すだけでプロセスには手を出さない |
 
-### ファイルサーバ — 2ファイル
+### ファイルサーバ — 3ファイル
 
 | ファイル | 説明 |
 |---------|------|
 | `idf_thumb_file_server.go` | サムネイル画像のファイルサーバ |
 | `idf_video_file_server.go` | 動画ファイルのファイルサーバ |
+| `idf_external_tools.go` | 上の2つが使う外部ツール（ffmpeg / ffprobe / vips）の入口。場所は `gkill/external_tools` が決める（`$GKILL_HOME/tools` → PATH）。ffmpeg を入れた日時より古い「失敗」の印を無効にするのもここ（ADR-1006） |
 
 ### 共通ユーティリティ・横断ヘルパ — 14ファイル
 

@@ -25,6 +25,9 @@
   <div class="tip">
     <strong>Si vous utilisez une application d'IA :</strong> si une application d'IA (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity) est installée sur ce PC, la page « Connexion à l'IA (MCP) » du programme d'installation permet à l'IA de chercher et de lire vos enregistrements gkill. Pour en savoir plus, voir <a href="mcp.html">Intégration IA</a>.
   </div>
+  <div class="tip">
+    <strong>Si vous enregistrez aussi des vidéos :</strong> choisissez <code>ffmpeg</code> sur la page « Outils supplémentaires » du programme d'installation pour afficher les miniatures des vidéos et voir celles que le navigateur ne sait pas lire (la page n'apparaît pas si ce PC en dispose déjà). Pour l'ajouter plus tard, voir <a href="troubleshooting.html#video">Quand une erreur s'affiche</a>.
+  </div>
 
   <h3>2. Créer le premier compte</h3>
   <p>À la première ouverture, l'écran « Inscription au compte gkill » s'affiche (il ne s'affiche automatiquement que si vous l'ouvrez dans le navigateur de l'ordinateur qui fait tourner gkill).</p>
@@ -86,6 +89,9 @@
   <div class="tip">
     <strong>Astuce :</strong> même installé comme une application, gkill ne s'ouvre pas si gkill_server n'est pas démarré (si vous l'avez installé avec le programme d'installation, il démarre automatiquement quand vous vous connectez à Windows). Les données d'exemple s'ouvrent à <code>http://127.0.0.1:8888</code> : vous pouvez donc les installer comme une application distincte du gkill installé (<code>http://localhost:9999</code>), et passer de l'une à l'autre ne vous oblige pas à vous reconnecter.
   </div>
+
+  <h3>Je veux voir les miniatures des vidéos, ou les vidéos qui ne se lisent pas</h3>
+  <p>Ajoutez à l'ordinateur qui fait tourner gkill un programme qui traite les vidéos (<code>ffmpeg</code>). Les étapes sont dans « Quand les miniatures des vidéos n'apparaissent pas, ou que des vidéos ne se lisent pas », sur la page <a href="troubleshooting.html#video">Quand une erreur s'affiche</a>.</p>
 
   <h3>Je veux passer à une nouvelle version</h3>
   <p>Une nouvelle version de gkill adapte d'abord la forme de vos données d'enregistrement à cette version (migration) avant de fonctionner. Avant la migration, elle copie les données de paramètres dans <code>gkill/backups</code> de votre dossier personnel. Une fois migrées, les données ne peuvent plus être ouvertes avec une ancienne version de gkill.</p>

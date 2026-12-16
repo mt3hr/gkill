@@ -25,6 +25,9 @@
   <div class="tip">
     <strong>If you use AI apps:</strong> If an AI app (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity) is installed on this PC, the installer's “AI connection (MCP)” page lets you make your gkill records searchable and readable from the AI. See <a href="mcp.html">AI Integration</a> for details.
   </div>
+  <div class="tip">
+    <strong>If you also record videos:</strong> Select <code>ffmpeg</code> on the installer's “Extra tools” page to show video thumbnails and to watch videos that browsers cannot play. (The page does not appear if this PC already has it.) To add it later, see <a href="troubleshooting.html#video">When an error appears</a>.
+  </div>
 
   <h3>2. Create your first account</h3>
   <p>The first time you open gkill, the “gkill Account Registration” screen appears (it appears automatically only when you open gkill in a browser on the same computer that runs gkill).</p>
@@ -86,6 +89,9 @@
   <div class="tip">
     <strong>Tip:</strong> gkill installed as an app also cannot be opened unless gkill_server is running (if you installed it with the installer, it starts automatically when you sign in to Windows). The sample data opens at <code>http://127.0.0.1:8888</code>, so it can be installed as a separate app from your installed gkill (<code>http://localhost:9999</code>), and switching between them does not make you log in again.
   </div>
+
+  <h3>Show video thumbnails, or watch videos that do not play</h3>
+  <p>Add a program for handling videos (<code>ffmpeg</code>) to the computer running gkill. The steps are under “When video thumbnails do not appear, or some videos do not play” in <a href="troubleshooting.html#video">When an error appears</a>.</p>
 
   <h3>Update to a new version</h3>
   <p>A new version of gkill first adapts the shape of your record data to that version (migrates it) and then runs. Before migrating, it copies your settings data to <code>gkill/backups</code> in your home folder. Once migrated, the data can no longer be opened by an older version of gkill.</p>

@@ -16,11 +16,13 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 )
 
 func requireVIPS(t *testing.T) {
 	t.Helper()
-	if !existVIPS {
+	if _, ok := lookupVIPS(); !ok {
 		t.Skip("vips が無い環境なのでスキップする")
 	}
 }
@@ -121,17 +123,15 @@ func TestGenerateThumbFailureIncludesVipsError(t *testing.T) {
 	}
 }
 
-// forceVipsFirst は画素数によらず vips を先に試す状態にする。bin が "" なら実行ファイル名は変えない。
+// forceVipsFirst は画素数によらず vips を先に試す状態にする。bin が "" なら見つかった vips をそのまま使う。
 func forceVipsFirst(t *testing.T, bin string) {
 	t.Helper()
-	origVIPS, origBin, origMax, origMaxJPEG := existVIPS, vipsBin, thumbNativeMaxPixels, thumbNativeMaxPixelsJPEG
-	existVIPS, thumbNativeMaxPixels, thumbNativeMaxPixelsJPEG = true, 0, 0
 	if bin != "" {
-		vipsBin = bin
+		withExternalTool(t, external_tools.Tool{Name: external_tools.VIPS, Path: bin, ID: bin})
 	}
-	t.Cleanup(func() {
-		existVIPS, vipsBin, thumbNativeMaxPixels, thumbNativeMaxPixelsJPEG = origVIPS, origBin, origMax, origMaxJPEG
-	})
+	origMax, origMaxJPEG := thumbNativeMaxPixels, thumbNativeMaxPixelsJPEG
+	thumbNativeMaxPixels, thumbNativeMaxPixelsJPEG = 0, 0
+	t.Cleanup(func() { thumbNativeMaxPixels, thumbNativeMaxPixelsJPEG = origMax, origMaxJPEG })
 }
 
 // generateThumbJpeg の入口から vips 経路を通しても、向きと寸法が Go 経路と同じになること

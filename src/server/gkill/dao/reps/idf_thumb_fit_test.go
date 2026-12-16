@@ -21,6 +21,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 )
 
 func TestParseThumbMode(t *testing.T) {
@@ -120,9 +122,7 @@ func TestScaleThumbImageFitKeepsAspect(t *testing.T) {
 
 // 配信経路: 既定は切り抜き、fit は縦横比を保つ、2つは別のキャッシュ、知らない値は原本。
 func TestThumbServeHTTPFitMode(t *testing.T) {
-	origVIPS := existVIPS
-	existVIPS = false // Go 経路で固定する（vips の有無で寸法の丸めが変わらないように）
-	t.Cleanup(func() { existVIPS = origVIPS })
+	withoutExternalTools(t, external_tools.VIPS) // Go 経路で固定する（vips の有無で寸法の丸めが変わらないように）
 
 	contentDir := t.TempDir()
 	img := image.NewRGBA(image.Rect(0, 0, 200, 100))

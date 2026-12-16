@@ -469,6 +469,18 @@ write_boot_script() {
   mv -f "$BOOT_SCRIPT.tmp" "$BOOT_SCRIPT"
 }
 
+# 動画のサムネイルと変換に使う ffmpeg の案内。もう入っているときと、install_tools の無い版を入れたときは出さない
+# （このスクリプトは main から配られるので、最新リリースの gkill_server がまだ install_tools を持たないことがある）。
+# データの置き場が gkill_server の既定と違うので --gkill_home_dir を付ける
+print_tools_hint() {
+  have ffmpeg && return 0
+  if [ "$TEST_MODE" = 0 ]; then
+    "$INSTALL_DIR/gkill_server" --gkill_home_dir "$GKILL_HOME_DIR" install_tools --list >/dev/null 2>&1 </dev/null || return 0
+  fi
+  say "・動画のサムネイルを出すには、次の1行で ffmpeg を入れてください" "To show video thumbnails, install ffmpeg with:"
+  say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools" ""
+}
+
 print_summary() {
   say "" ""
   say "──────── gkill のセットアップが終わりました / gkill is set up ────────" ""
@@ -491,6 +503,7 @@ print_summary() {
     say "・スマホの起動時に自動で起動するには、F-Droid から Termux:Boot を入れて一度開いてください" \
         "To start gkill when the phone boots, install Termux:Boot from F-Droid and open it once."
   fi
+  print_tools_hint
 }
 
 start_gkill() {

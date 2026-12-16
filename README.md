@@ -125,7 +125,7 @@ MCPで繋ぐと、AIがあなたの記録を直接検索して答えてくれま
 欲を言えば、もっともっといいライフログアプリケーションを作って世に放ってください。お待ちしております。
 （gkillはスタンドアロンで動きます。あなたの記録が勝手に外へ送られることはありません。
 外部と通信するのは、地図の表示・ブックマーク登録時のページ取得・自分で設定したときのMCP接続・
-通知(Web Push)を設定したときの配送に限られます）
+通知(Web Push)を設定したときの配送・`install_tools` を実行したときの ffmpeg の取得に限られます）
 
 </details>
 
@@ -190,6 +190,15 @@ curl -fsSL https://raw.githubusercontent.com/mt3hr/gkill/main/src/installer/term
 ④ブラウザからインストール（PWA）
 （環境のzipがリリースされていなかったら[自分でビルド](./documents/reverse/dev-setup.md)してください。）
 
+#### 🎞️動画のサムネイルと変換（ffmpeg）
+動画のサムネイル、ブラウザで再生できない動画の変換、iPhone などの写真（HEIC）のサムネイルには ffmpeg を使います。gkill には入っていないので、次のコマンドで入れてください。gkill が動いたままで構いません。
+```sh
+gkill_server install_tools
+```
+Windows のインストーラーで入れるときは、途中の「追加ツール」のページで選ぶだけです。あとからは、インストーラーをもう一度実行して「追加ツールを入れる・外す」を選びます。
+
+配布元（Windows は [GyanD/codexffmpeg](https://github.com/GyanD/codexffmpeg)、Linux は [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de)）から取り、ハッシュを照合して、ホームフォルダの `gkill/tools` に置きます。Termux では `pkg install ffmpeg` を代わりに実行します。すでに入っていれば、それを使います。Ubuntu 22.04・Debian 12 より古い Linux では動かないので、`sudo apt install ffmpeg` で入れてください。
+
 #### 🔌プラグイン
 gkill以外に残った記録を取り込んで、同じ一覧に並べるための仕組みです。同梱プラグインは以下です。
 
@@ -236,7 +245,7 @@ gkill以外に残った記録を取り込んで、同じ一覧に並べるため
 記録を貯め始めたら、まず以下に目を通してください。
 
 - **バックアップ・復旧**: 手順は [運用ガイド](documents/reverse/operations-guide.md) の「バックアップ・リストア」章にあります。スナップショット方式と停止方式の2通り、復元の検証手順まで載っています。
-- **外部との通信**: 上記のとおり、地図・ブックマーク登録時のページ取得・自分で設定したMCP接続・通知(Web Push)の配送に限られます。記録本文が勝手に外へ送られることはありません。
+- **外部との通信**: 上記のとおり、地図・ブックマーク登録時のページ取得・自分で設定したMCP接続・通知(Web Push)の配送・`install_tools` を実行したときの ffmpeg の取得に限られます。記録本文が勝手に外へ送られることはありません。
 - **スマホ・ウォッチの接続**: Wear OSコンパニオンからサーバへ繋ぐ場合、ローカル(localhost)以外へは HTTPS が必須です（平文HTTPでは資格情報が漏れるため保存時に拒否されます）。
 - **脆弱性の報告**: [SECURITY.md](SECURITY.md) を参照してください。公開Issueには書かないでください。
 

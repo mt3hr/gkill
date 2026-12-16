@@ -62,6 +62,7 @@ func init() {
 	AppCmd.AddCommand(common.ResetPasswordCmd)
 	AppCmd.AddCommand(common.AddTagCmd)
 	AppCmd.AddCommand(common.MigrateCmd)
+	AppCmd.AddCommand(common.InstallToolsCmd)
 }
 
 var (

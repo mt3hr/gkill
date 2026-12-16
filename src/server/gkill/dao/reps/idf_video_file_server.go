@@ -6,6 +6,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"mime"
@@ -21,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"golang.org/x/sync/singleflight"
 )
@@ -58,7 +60,7 @@ var (
 // cached MP4 (H.264 + AAC) capped at 720p and serves that instead.
 // Whether the original is playable is decided by videoNeedsCompat from an ffprobe
 // result; anything not provably playable is transcoded.
-// Requires both ffmpeg and ffprobe on PATH; other requests are delegated to base.
+// Requires both ffmpeg and ffprobe (see idf_external_tools.go); other requests are delegated to base.
 func NewVideoFileServer(userID string, dir string, base http.Handler) http.Handler {
 	dir = filepath.Clean(os.ExpandEnv(dir))
 	cacheDir := derivedCacheDirForUser("video_cache", userID, dir)
@@ -129,7 +131,7 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 	// 印が無いと、失敗する動画へアクセスするたびにハードウェアデコードの疎通確認
 	// （最大4種×15秒）と全ffmpegバリアントとフォールバックをやり直すことになる。
 	// 消したいときは clear_cache video <利用者ID>（キャッシュディレクトリごと消える）。
-	if cpErr == nil && fileExists(compatPath+compatFailedMarkerSuffix) {
+	if cpErr == nil && hasFailedMarker(compatPath+compatFailedMarkerSuffix) {
 		return ensuredVideo{servePath: abs}, true, nil
 	}
 
@@ -152,7 +154,7 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 	}
 
 	// キャッシュが無くffmpeg/ffprobeも無い場合は生成できないので原本へフォールバック。
-	if !existFFMPEG || !existFFPROBE {
+	if !hasFFTools() {
 		return ensuredVideo{servePath: abs}, true, nil
 	}
 
@@ -197,6 +199,7 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 		markCompatFailed(ctx, compatPath, genErr)
 		return ensuredVideo{servePath: abs}, true, nil
 	}
+	removeFailedMarker(compatPath + compatFailedMarkerSuffix)
 	return ensuredVideo{servePath: compatPath}, true, nil
 }
 
@@ -257,8 +260,9 @@ func markKnownNoCompatVideo(compatPath string) {
 //
 // ctx が切れているときは印を残しません。HTTP経由ではブラウザが待ちきれずに
 // 接続を切ると ffmpeg も一緒に落ちるので、それを恒久的な失敗として焼いてはいけません。
+// ffmpeg が無かったとき（変換の途中で消された・入れ替えられた）も同じです（errFFToolsNotAvailable を参照）。
 func markCompatFailed(ctx context.Context, compatPath string, cause error) {
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || errors.Is(cause, errFFToolsNotAvailable) {
 		return
 	}
 	markerPath := compatPath + compatFailedMarkerSuffix
@@ -315,9 +319,16 @@ func (v *IDFVideoFileServer) CachedCompatNames() (map[string]struct{}, error) {
 		}
 		return nil, err
 	}
+	failedValidSince := failedMarkerValidSince()
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
+		}
+		// ffmpeg を入れる前に付いた失敗の印は効かない（failedMarkerValidSince）。集合に入れず、もう一度挑ませる
+		if strings.HasSuffix(entry.Name(), compatFailedMarkerSuffix) {
+			if info, err := entry.Info(); err == nil && !isFailedMarkerInForce(info, failedValidSince) {
+				continue
+			}
 		}
 		names[entry.Name()] = struct{}{}
 	}
@@ -453,10 +464,14 @@ const videoProbeTimeout = 10 * time.Second
 // codec_name が codec_type より**前**に出るので、`"codec_type":"video"` を探してから
 // 後方の codec_name を拾う文字列検索だと、映像を読み飛ばして音声のコーデックを返します。
 func probeVideoStreams(ctx context.Context, srcPath string) (ffprobeResult, error) {
+	ffprobe, ok := lookupFFPROBE()
+	if !ok {
+		return ffprobeResult{}, errFFToolsNotAvailable
+	}
 	pctx, cancel := context.WithTimeout(ctx, videoProbeTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(pctx, "ffprobe",
+	cmd := exec.CommandContext(pctx, ffprobe.Path,
 		"-hide_banner",
 		"-v", "error",
 		"-print_format", "json",
@@ -529,30 +544,39 @@ type ffmpegCaps struct {
 	HasVPPQSV     bool // vpp_qsv (QSV resize)
 }
 
+// --- ffmpeg の能力の覚え込み ---
+// ここから下の3つ（ffCaps・encHealth・hwHealth）は、どれも「この ffmpeg で試した結果」。
+// 鍵に ffmpeg の実体（Tool.ID）を入れて、install_tools で入れ替わったら取り直す。
+// 鍵を外すと、前の ffmpeg に無かったエンコーダが、再起動するまで使われない。
 var (
-	ffCapsOnce      sync.Once
+	ffCapsMu        sync.Mutex
+	ffCapsToolID    string
 	ffCapsCached    ffmpegCaps
 	ffCapsCachedErr error
 )
 
-func getFFMPEGCaps(ctx context.Context) (ffmpegCaps, error) {
-	ffCapsOnce.Do(func() {
-		// 検出が重いので短めタイムアウト（初回だけ）。
+func getFFMPEGCaps(ctx context.Context, ffmpeg external_tools.Tool) (ffmpegCaps, error) {
+	// 検出が終わるまで、他の変換も待たせる（同じ検出を並べて走らせない）
+	ffCapsMu.Lock()
+	defer ffCapsMu.Unlock()
+	if ffCapsToolID != ffmpeg.ID {
+		// 検出が重いので短めタイムアウト（その ffmpeg で最初の1回だけ）。
 		//
-		// 呼び出し元のキャンセルからは切り離す。検出はプロセス生涯で1回しか走らないので、
+		// 呼び出し元のキャンセルからは切り離す。検出は同じ ffmpeg につき1回しか走らないので、
 		// たまたま最初に呼んだリクエストが打ち切られると、以降ずっと検出結果が
 		// ゼロ値のままになり、ハードウェアエンコーダが1つも使われなくなる。
 		dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		ffCapsCached, ffCapsCachedErr = detectFFMPEGCaps(dctx)
-	})
+		ffCapsCached, ffCapsCachedErr = detectFFMPEGCaps(dctx, ffmpeg)
+		ffCapsToolID = ffmpeg.ID
+	}
 	return ffCapsCached, ffCapsCachedErr
 }
 
-func detectFFMPEGCaps(ctx context.Context) (ffmpegCaps, error) {
+func detectFFMPEGCaps(ctx context.Context, ffmpeg external_tools.Tool) (ffmpegCaps, error) {
 	var caps ffmpegCaps
 
-	encOut, err := runFFMPEGText(ctx, "ffmpeg", "-hide_banner", "-encoders")
+	encOut, err := runFFMPEGText(ctx, ffmpeg, "-hide_banner", "-encoders")
 	if err != nil {
 		return caps, err
 	}
@@ -567,7 +591,7 @@ func detectFFMPEGCaps(ctx context.Context) (ffmpegCaps, error) {
 	caps.HasH264OMX = strings.Contains(encOut, "h264_omx")
 
 	// hwaccels are optional; if this fails we still can transcode (CPU).
-	hwOut, err := runFFMPEGText(ctx, "ffmpeg", "-hide_banner", "-hwaccels")
+	hwOut, err := runFFMPEGText(ctx, ffmpeg, "-hide_banner", "-hwaccels")
 	if err == nil {
 		h := strings.ToLower(hwOut)
 		// "auto" is not listed, but ffmpeg accepts it. If ffmpeg runs, we treat it as available.
@@ -583,7 +607,7 @@ func detectFFMPEGCaps(ctx context.Context) (ffmpegCaps, error) {
 		caps.HasHWAccelAuto = true
 	}
 
-	fOut, err := runFFMPEGText(ctx, "ffmpeg", "-hide_banner", "-filters")
+	fOut, err := runFFMPEGText(ctx, ffmpeg, "-hide_banner", "-filters")
 	if err != nil {
 		// filters は必須じゃないので失敗しても続行（安全寄り）
 		caps.HasScale = true
@@ -599,8 +623,8 @@ func detectFFMPEGCaps(ctx context.Context) (ffmpegCaps, error) {
 	return caps, nil
 }
 
-func runFFMPEGText(ctx context.Context, bin string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, bin, args...)
+func runFFMPEGText(ctx context.Context, ffmpeg external_tools.Tool, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, ffmpeg.Path, args...)
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -611,7 +635,7 @@ func runFFMPEGText(ctx context.Context, bin string, args ...string) (string, err
 		if msg == "" {
 			msg = strings.TrimSpace(stdout.String())
 		}
-		return "", fmt.Errorf("%s failed: %w: %s", bin, err, msg)
+		return "", fmt.Errorf("%s failed: %w: %s", ffmpeg.Name, err, msg)
 	}
 	// 念のためstderrも含めて返す（環境によりstdout/stderrが揺れるため）
 	return stdout.String() + stderr.String(), nil
@@ -628,9 +652,10 @@ var (
 	}{}
 )
 
-func encoderWorks(ctx context.Context, encoder string) (bool, error) {
+func encoderWorks(ctx context.Context, ffmpeg external_tools.Tool, encoder string) (bool, error) {
+	key := ffmpeg.ID + "|" + encoder
 	encHealthMu.Lock()
-	if v, ok := encHealth[encoder]; ok {
+	if v, ok := encHealth[key]; ok {
 		encHealthMu.Unlock()
 		return v.ok, v.err
 	}
@@ -651,17 +676,26 @@ func encoderWorks(ctx context.Context, encoder string) (bool, error) {
 		"-f", "null",
 		"-",
 	}
-	err := runFFMPEG(tctx, args)
+	err := runFFMPEG(tctx, ffmpeg, args)
 	ok := (err == nil)
+	if isUnrelatedToCapability(ctx, err) {
+		return ok, err
+	}
 
 	encHealthMu.Lock()
-	encHealth[encoder] = struct {
+	encHealth[key] = struct {
 		ok  bool
 		err error
 	}{ok: ok, err: err}
 	encHealthMu.Unlock()
 
 	return ok, err
+}
+
+// isUnrelatedToCapability は、試しに動かした失敗が「その ffmpeg でできない」ことを表していないかを返す。
+// 利用者が画面を閉じた・ffmpeg が消えた、の2つを「使えない」と覚えると、再起動するまで使われなくなる。
+func isUnrelatedToCapability(ctx context.Context, err error) bool {
+	return err != nil && (ctx.Err() != nil || errors.Is(err, errFFToolsNotAvailable))
 }
 
 func extractArgValue(args []string, key string) string {
@@ -737,13 +771,13 @@ func chooseCandidateEncoders(c ffmpegCaps) []string {
 // listHWDecodeChoicesForFile returns multiple working HW decode choices in priority order.
 // This is used for runtime fallback when a chosen HW decode works for "one frame" but fails
 // with the full filter/encode pipeline.
-func listHWDecodeChoicesForFile(ctx context.Context, c ffmpegCaps, srcPath string, videoCodec string) []hwDecodeChoice {
+func listHWDecodeChoicesForFile(ctx context.Context, ffmpeg external_tools.Tool, c ffmpegCaps, srcPath string, videoCodec string) []hwDecodeChoice {
 	choices := make([]hwDecodeChoice, 0, 4)
 	addIfWorks := func(hw string, extra []string) {
 		if hw == "" {
 			return
 		}
-		if ok, _ := hwaccelWorksForFile(ctx, hw, extra, srcPath, videoCodec); ok {
+		if ok, _ := hwaccelWorksForFile(ctx, ffmpeg, hw, extra, srcPath, videoCodec); ok {
 			choices = append(choices, hwDecodeChoice{hw: hw, extraArgs: extra})
 		}
 	}
@@ -807,7 +841,7 @@ var (
 	}{}
 )
 
-// key is "hw|extra|srcPath" so we can cache per file + variant.
+// key is "ffmpeg|hw|extra|codec" so we can cache per variant.
 // hwaccelWorksForFile は指定のハードウェアデコードで対象を1フレームだけデコードしてみます。
 //
 // 結果のキャッシュは映像コーデック単位にする。判定の実体は
@@ -815,12 +849,12 @@ var (
 // パスでキーにすると、動画1本ごとに最大4種×15秒の疎通確認が走るうえ、
 // 一括生成では表が動画の本数ぶん際限なく伸びる。
 // コーデックが分からないとき（probe失敗）だけは、従来どおりパスでキーにする。
-func hwaccelWorksForFile(ctx context.Context, hw string, extraArgs []string, srcPath string, videoCodec string) (bool, error) {
+func hwaccelWorksForFile(ctx context.Context, ffmpeg external_tools.Tool, hw string, extraArgs []string, srcPath string, videoCodec string) (bool, error) {
 	cacheTarget := videoCodec
 	if cacheTarget == "" {
 		cacheTarget = srcPath
 	}
-	key := hw + "|" + strings.Join(extraArgs, ",") + "|" + cacheTarget
+	key := ffmpeg.ID + "|" + hw + "|" + strings.Join(extraArgs, ",") + "|" + cacheTarget
 	hwHealthMu.Lock()
 	if v, ok := hwHealth[key]; ok {
 		hwHealthMu.Unlock()
@@ -848,8 +882,11 @@ func hwaccelWorksForFile(ctx context.Context, hw string, extraArgs []string, src
 		"-",
 	)
 
-	err := runFFMPEG(tctx, args)
+	err := runFFMPEG(tctx, ffmpeg, args)
 	ok := (err == nil)
+	if isUnrelatedToCapability(ctx, err) {
+		return ok, err
+	}
 
 	hwHealthMu.Lock()
 	hwHealth[key] = struct {
@@ -895,10 +932,10 @@ func cloneArgs(a []string) []string {
 // listVerifiedH264Encoders returns encoders in priority order that pass encoderWorks().
 // This improves robustness: some encoders may pass a synthetic test but still fail on
 // certain real inputs, and the reverse also happens. We therefore try multiple candidates.
-func listVerifiedH264Encoders(ctx context.Context, c ffmpegCaps) []string {
+func listVerifiedH264Encoders(ctx context.Context, ffmpeg external_tools.Tool, c ffmpegCaps) []string {
 	out := make([]string, 0, 4)
 	for _, enc := range chooseCandidateEncoders(c) {
-		ok, _ := encoderWorks(ctx, enc)
+		ok, _ := encoderWorks(ctx, ffmpeg, enc)
 		if ok {
 			out = append(out, enc)
 		}
@@ -963,7 +1000,7 @@ func defaultBitrateForHeight(maxHeight int) (b, max, buf string) {
 // NOTE:
 // We keep a conservative "all-GPU" path (GPU frames throughout) when it is known to be compatible.
 // Otherwise, we still may try HW decode but download to system memory before CPU filters/encode.
-func buildFFMPEGArgsPreferredVariants(ctx context.Context, srcPath, tmpOut string, maxHeight, crf int, preset string, caps ffmpegCaps, videoCodec string) [][]string {
+func buildFFMPEGArgsPreferredVariants(ctx context.Context, ffmpeg external_tools.Tool, srcPath, tmpOut string, maxHeight, crf int, preset string, caps ffmpegCaps, videoCodec string) [][]string {
 	if maxHeight <= 0 {
 		maxHeight = 720
 	}
@@ -975,11 +1012,11 @@ func buildFFMPEGArgsPreferredVariants(ctx context.Context, srcPath, tmpOut strin
 	}
 
 	// Encode / Decode are decided independently, but we keep multiple fallbacks.
-	encoders := listVerifiedH264Encoders(ctx, caps)
+	encoders := listVerifiedH264Encoders(ctx, ffmpeg, caps)
 	if len(encoders) == 0 {
 		encoders = []string{""}
 	}
-	decs := listHWDecodeChoicesForFile(ctx, caps, srcPath, videoCodec)
+	decs := listHWDecodeChoicesForFile(ctx, ffmpeg, caps, srcPath, videoCodec)
 	if len(decs) == 0 {
 		decs = []hwDecodeChoice{{}}
 	}
@@ -988,13 +1025,15 @@ func buildFFMPEGArgsPreferredVariants(ctx context.Context, srcPath, tmpOut strin
 	cpuScale := fmt.Sprintf("scale=-2:min(%d\\,ih)", maxHeight)
 
 	// Build base args (shared prefix)
+	//
+	// コマ間隔を可変のまま出す指定（-vsync vfr）は書かない。mp4 では何も書かなくても可変になり、
+	// -vsync は ffmpeg 9 で無くなったので、書くとどの変換も「Unrecognized option」で失敗する。
 	base := []string{
 		"-hide_banner",
 		"-loglevel", "error",
 		"-y",
 		"-fflags", "+genpts",
 		"-avoid_negative_ts", "make_zero",
-		"-vsync", "vfr",
 	}
 
 	buildOne := func(encName string, enableHW bool, hw hwDecodeChoice, vf string, usingGPUFrames bool) []string {
@@ -1192,7 +1231,6 @@ func buildFFMPEGArgsFallback(srcPath, tmpOut string, maxHeight, crf int, preset 
 		"-y",
 		"-fflags", "+genpts",
 		"-avoid_negative_ts", "make_zero",
-		"-vsync", "vfr",
 		"-protocol_whitelist", ffmpegInputProtocols,
 		"-format_whitelist", ffmpegInputFormats,
 		"-i", srcPath,
@@ -1212,6 +1250,13 @@ func buildFFMPEGArgsFallback(srcPath, tmpOut string, maxHeight, crf int, preset 
 }
 
 func transcodeToCompatMP4(ctx context.Context, srcPath, dstPath string, maxHeight, crf int, preset string, videoCodec string) error {
+	// 使う ffmpeg は最初に1回だけ決めて、最後まで同じものを使う。途中で install_tools が入れ替えても、
+	// 能力を調べた ffmpeg と変換する ffmpeg が食い違わない
+	ffmpeg, ok := lookupFFMPEG()
+	if !ok {
+		return errFFToolsNotAvailable
+	}
+
 	// NOTE: tmp は ".mp4" じゃないと -f mp4 指定してても失敗する環境があるので mp4 で統一
 	tmp := dstPath + ".tmp.mp4"
 	_ = os.Remove(tmp)
@@ -1220,10 +1265,10 @@ func transcodeToCompatMP4(ctx context.Context, srcPath, dstPath string, maxHeigh
 	defer cancel()
 
 	// ① capabilities（初回だけ）
-	caps, _ := getFFMPEGCaps(ffCtx) // err は無視してもOK：検出失敗なら prefer が弱くなるだけ
+	caps, _ := getFFMPEGCaps(ffCtx, ffmpeg) // err は無視してもOK：検出失敗なら prefer が弱くなるだけ
 
 	// ② args 構築（preferred variants）
-	variants := buildFFMPEGArgsPreferredVariants(ffCtx, srcPath, tmp, maxHeight, crf, preset, caps, videoCodec)
+	variants := buildFFMPEGArgsPreferredVariants(ffCtx, ffmpeg, srcPath, tmp, maxHeight, crf, preset, caps, videoCodec)
 
 	// ③ 実行：上から順に試す。失敗しても次へ（独立フォールバック）。
 	//    Also apply lightweight error-based skipping so we don't repeatedly try impossible paths.
@@ -1240,10 +1285,15 @@ func transcodeToCompatMP4(ctx context.Context, srcPath, dstPath string, maxHeigh
 			continue
 		}
 
-		err := runFFMPEG(ffCtx, a)
+		err := runFFMPEG(ffCtx, ffmpeg, a)
 		if err == nil {
 			lastErr = nil
 			break
+		}
+		if errors.Is(err, errFFToolsNotAvailable) {
+			// 残りの組み合わせを試しても同じ。ファイルの失敗として印を残さずに戻る
+			_ = os.Remove(tmp)
+			return err
 		}
 		lastErr = fmt.Errorf("variant[%d] failed: %w", i, err)
 
@@ -1269,7 +1319,7 @@ func transcodeToCompatMP4(ctx context.Context, srcPath, dstPath string, maxHeigh
 	if lastErr != nil {
 		// fallback（堅牢デフォルト）
 		fb := buildFFMPEGArgsFallback(srcPath, tmp, maxHeight, crf, preset)
-		if err2 := runFFMPEG(ffCtx, fb); err2 != nil {
+		if err2 := runFFMPEG(ffCtx, ffmpeg, fb); err2 != nil {
 			_ = os.Remove(tmp)
 			return fmt.Errorf("ffmpeg failed (preferred variants): %v; (fallback): %w", lastErr, err2)
 		}
@@ -1285,13 +1335,16 @@ func transcodeToCompatMP4(ctx context.Context, srcPath, dstPath string, maxHeigh
 
 // runFFMPEG executes ffmpeg and captures stdout/stderr separately.
 // FFmpeg typically logs important diagnostics to stderr.
-func runFFMPEG(ctx context.Context, args []string) error {
-	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
+func runFFMPEG(ctx context.Context, ffmpeg external_tools.Tool, args []string) error {
+	cmd := exec.CommandContext(ctx, ffmpeg.Path, args...)
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		if isToolMissingError(err) {
+			return fmt.Errorf("%w: %w", errFFToolsNotAvailable, err)
+		}
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
 			msg = strings.TrimSpace(stdout.String())

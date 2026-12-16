@@ -499,6 +499,7 @@ func InitGkillOptions() {
 	gkill_options.TLSKeyFileDefault = fmt.Sprintf("%s/tls/key.pem", gkill_options.GkillHomeDir)
 	gkill_options.DataDirectoryDefault = fmt.Sprintf("%s/datas", gkill_options.GkillHomeDir)
 	gkill_options.SkillsDir = fmt.Sprintf("%s/skills", gkill_options.GkillHomeDir)
+	gkill_options.ToolsDir = fmt.Sprintf("%s/tools", gkill_options.GkillHomeDir)
 
 	// Android では libc（SQLite の 'localtime'）にも端末のゾーンを教える。
 	// 最初の SQLite 接続（InitGkillServerAPI）より前でなければ効かない（fix_timezone.go）。

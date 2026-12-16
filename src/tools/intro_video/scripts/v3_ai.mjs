@@ -16,6 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { VM_DEFAULTS, sampleDataGuestHome } from '../vm_commands.mjs'
+import { passToolsPage } from '../setup_wizard.mjs'
 import { waitFor } from '../vbox.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -41,6 +42,7 @@ const LABELS = {
         setupNext: '次へ(N)',
         setupInstall: 'インストール(I)',
         setupAiPage: '^AI 連携（MCP）$',
+        setupToolsPage: '^追加ツール$',
         setupFinishPage: '^gkill セットアップウィザードの完了',
         setupFinish: '完了(F)',
     },
@@ -60,6 +62,7 @@ const LABELS = {
         setupNext: 'Next',
         setupInstall: 'Install',
         setupAiPage: '^AI connection \\(MCP\\)$',
+        setupToolsPage: '^Extra tools$',
         setupFinishPage: '^Completing the gkill Setup Wizard',
         setupFinish: 'Finish',
     },
@@ -425,14 +428,13 @@ export const take = {
             },
         },
         {
-            // インストールする。終わったら「gkill を開く」の印を外して「完了」を押し、エクスプローラーも閉じる
+            // 「追加ツール」のページは選ばずに通り、インストールする。終わったら「gkill を開く」の印を外して「完了」を押し、エクスプローラーも閉じる
             id: 'v3_setup_install',
             async act(ctx) {
                 const l = labels(ctx)
                 const sp = setupPoints(ctx)
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupNext } })
-                const install = { windowMatch: l.setupWindow, name: l.setupInstall }
-                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, install))
+                const install = await passToolsPage(ctx, l, { factor: FAST.wait })
                 await sleep(800)
                 await ctx.input.click({ uia: install })
                 const finish = await ctx.fastForward(FAST.install, () => waitForUia(ctx, { windowMatch: l.setupWindow, nameMatch: l.setupFinishPage }, { timeoutMs: 180000, what: 'インストールの完了' }))

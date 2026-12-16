@@ -192,6 +192,21 @@
     <li>服务器的 <code>gkill_error.log</code> 中有以“sqlite localtime differs”开头的行时，就是这个症状。</li>
   </ul>
 
+  <h2 id="video">视频缩略图不显示、有的视频无法播放时</h2>
+  <p>要生成视频的缩略图，或把浏览器无法播放的视频转换成可以播放的格式，运行 gkill 的电脑上需要另一个名为 <code>ffmpeg</code> 的程序。iPhone 等拍摄的照片（HEIC）的缩略图也用它生成。gkill 中不包含它，请按以下步骤安装。</p>
+  <ol>
+    <li>在运行 gkill 的电脑上打开命令提示符等，执行 <code>gkill_server install_tools</code>。用 Windows 安装程序安装时，<code>gkill_server.exe</code> 位于 <code>%LOCALAPPDATA%\Programs\gkill</code>。gkill 可以保持运行。</li>
+    <li>显示“installed”后，刷新 gkill 的页面。缩略图会按在列表中出现的顺序依次生成。</li>
+  </ol>
+  <ul>
+    <li>用 Windows 安装程序安装时，也可以再次运行安装程序，选择“添加或移除附加工具”，然后勾选 <code>ffmpeg</code>。这样就不需要上面的命令。</li>
+    <li>会从发布方的网站下载约120 MB（Linux 上约60～70 MB），放到 gkill 主文件夹的 <code>tools</code> 中。如果电脑上已经有 <code>ffmpeg</code>，就使用它，不会下载任何内容。</li>
+    <li>已经安装却仍不显示时（例如把 gkill 作为 Windows 服务运行时），执行 <code>gkill_server install_tools --ignore_path</code>，就会安装一份 gkill 专用的。</li>
+    <li>更改了 gkill 的主文件夹来运行时，像 <code>gkill_server --gkill_home_dir "〈主文件夹〉" install_tools</code> 这样指定。</li>
+    <li>在 Android 的 Termux 中运行 gkill_server 时也一样（内部会执行 <code>pkg install ffmpeg</code>）。智能手机（Android）应用中无法使用。在无法自动安装的环境中，会显示手动安装的方法。</li>
+    <li>安装后会保存转换好的视频，因此会占用相应的磁盘空间。要删除时，执行 <code>gkill_server install_tools --remove</code>。</li>
+  </ul>
+
   <h2>智能手机（Android）应用无法启动／停留在“許可する”界面</h2>
   <p>智能手机（Android）应用把记录保存在共享存储的 <code>/sdcard/gkill</code> 中。因此，在允许“所有文件访问权限”（Android 10 及以下为“存储空间访问权限”）之前，不会启动服务器。不允许就返回的话，会一直显示“ファイルへのアクセスを許可すると起動します”（允许访问文件后即会启动）的提示和“許可する”（允许）按钮。记录并没有消失。</p>
   <ul>

@@ -11,8 +11,10 @@
 ;   /GKILLHOME=<ホーム>  /GKILLADDRESS=<127.0.0.1:ポート>  /GKILLTASK=<タスク名>  /GKILLACCOUNTFILE=<無人でカスタムを試す入力>
 ;   /GKILLMAINT=plugins|ai（2回目以降の無人実行で「プラグインを足す・外す」「AI 連携の設定を変える」を選ぶ）
 ;   /GKILLAI=<AI アプリのカンマ区切り>（無人実行で AI 連携を選ぶ。画面を出さないときだけ効く）
+;   /GKILLTOOLS=ffmpeg|none（無人実行で追加ツールを入れる・外す。書かなければ追加ツールに触らない。画面を出さないときだけ効く）
 ;
 ; AI 連携（MCP）のページは、`gkill_server ai_clients detect` の結果（入っている AI アプリ）を並べるだけ。登録と解除は setup が行う（ADR-1005）。
+; 追加ツールのページは、`gkill_server install_tools --list` の結果を並べるだけ。入れる・外すは setup が終わった後の install_tools が行う（ADR-1006）。
 ; ほかに Inno 標準の /DIR= /TYPE=quick|custom /COMPONENTS= /VERYSILENT /SUPPRESSMSGBOXES /LOG=
 
 #ifndef AppVersion
@@ -222,6 +224,13 @@ ko.MaintAI=AI 연결 설정 변경
 es.MaintAI=Cambiar la conexión con IA
 fr.MaintAI=Modifier la connexion à l'IA
 de.MaintAI=KI-Verbindung ändern
+ja.MaintTools=追加ツールを入れる・外す（動画に使う ffmpeg）
+en.MaintTools=Add or remove extra tools (ffmpeg, used for videos)
+zh.MaintTools=添加或移除附加工具（用于视频的 ffmpeg）
+ko.MaintTools=추가 도구 설치·제거(동영상에 쓰는 ffmpeg)
+es.MaintTools=Añadir o quitar herramientas adicionales (ffmpeg, para los vídeos)
+fr.MaintTools=Ajouter ou retirer des outils supplémentaires (ffmpeg, pour les vidéos)
+de.MaintTools=Zusätzliche Werkzeuge hinzufügen oder entfernen (ffmpeg, für Videos)
 ja.AITitle=AI 連携（MCP）
 en.AITitle=AI connection (MCP)
 zh.AITitle=AI 连接（MCP）
@@ -285,6 +294,83 @@ ko.AIMemoNone=어떤 AI 앱과도 연결하지 않음
 es.AIMemoNone=No conectar ninguna aplicación de IA
 fr.AIMemoNone=Ne connecter aucune application d'IA
 de.AIMemoNone=Keine KI-App verbinden
+ja.ToolsTitle=追加ツール
+en.ToolsTitle=Extra tools
+zh.ToolsTitle=附加工具
+ko.ToolsTitle=추가 도구
+es.ToolsTitle=Herramientas adicionales
+fr.ToolsTitle=Outils supplémentaires
+de.ToolsTitle=Zusätzliche Werkzeuge
+ja.ToolsDescription=gkill が使うほかのプログラムを、いっしょに入れられます。あとからこのインストーラーで入れたり外したりできます。
+en.ToolsDescription=You can also install other programs that gkill uses. You can add or remove them later with this installer.
+zh.ToolsDescription=可以一并安装 gkill 使用的其他程序。之后可以用此安装程序添加或移除。
+ko.ToolsDescription=gkill이 사용하는 다른 프로그램을 함께 설치할 수 있습니다. 나중에 이 설치 프로그램으로 추가하거나 제거할 수 있습니다.
+es.ToolsDescription=También puede instalar otros programas que usa gkill. Puede añadirlos o quitarlos más tarde con este instalador.
+fr.ToolsDescription=Vous pouvez aussi installer d'autres programmes utilisés par gkill. Vous pourrez les ajouter ou les retirer plus tard avec ce programme d'installation.
+de.ToolsDescription=Sie können auch andere Programme installieren, die gkill verwendet. Sie können sie später mit diesem Installationsprogramm hinzufügen oder entfernen.
+ja.ToolsSubCaption=入れるものを選んでください。選んだものは、インストールのときに配布元のサイトからダウンロードします。選ばなくても gkill は使えます。
+en.ToolsSubCaption=Choose what to install. Anything you choose is downloaded from its distributor's site during installation. gkill also works without it.
+zh.ToolsSubCaption=请选择要安装的内容。所选内容会在安装时从其发布网站下载。不选择也可以使用 gkill。
+ko.ToolsSubCaption=설치할 항목을 선택하세요. 선택한 항목은 설치할 때 배포처 사이트에서 다운로드합니다. 선택하지 않아도 gkill을 사용할 수 있습니다.
+es.ToolsSubCaption=Elija lo que desea instalar. Lo que elija se descarga del sitio de su distribuidor durante la instalación. gkill también funciona sin ello.
+fr.ToolsSubCaption=Choisissez ce que vous voulez installer. Ce que vous choisissez est téléchargé depuis le site de son distributeur pendant l'installation. gkill fonctionne aussi sans cela.
+de.ToolsSubCaption=Wählen Sie aus, was installiert werden soll. Das Ausgewählte wird während der Installation von der Website des Anbieters heruntergeladen. gkill funktioniert auch ohne diese Programme.
+ja.ToolFFmpeg=ffmpeg（動画のサムネイルを出し、ブラウザで再生できない動画を見られるようにする。ダウンロードは約 %1 MB、配布元は GitHub の GyanD/codexffmpeg）
+en.ToolFFmpeg=ffmpeg (shows video thumbnails and lets you watch videos that browsers cannot play; about %1 MB to download, from GyanD/codexffmpeg on GitHub)
+zh.ToolFFmpeg=ffmpeg（显示视频缩略图，并让浏览器无法播放的视频可以观看；下载约 %1 MB，来自 GitHub 上的 GyanD/codexffmpeg）
+ko.ToolFFmpeg=ffmpeg(동영상의 썸네일을 표시하고, 브라우저에서 재생할 수 없는 동영상을 볼 수 있게 합니다. 다운로드 약 %1 MB, 배포처는 GitHub의 GyanD/codexffmpeg)
+es.ToolFFmpeg=ffmpeg (muestra miniaturas de los vídeos y permite ver los que el navegador no puede reproducir; descarga de unos %1 MB desde GyanD/codexffmpeg en GitHub)
+fr.ToolFFmpeg=ffmpeg (affiche les miniatures des vidéos et permet de voir celles que le navigateur ne peut pas lire ; environ %1 Mo à télécharger depuis GyanD/codexffmpeg sur GitHub)
+de.ToolFFmpeg=ffmpeg (zeigt Vorschaubilder von Videos und macht Videos sichtbar, die der Browser nicht abspielen kann; etwa %1 MB Download von GyanD/codexffmpeg auf GitHub)
+ja.ToolFFmpegInstalled=ffmpeg %1（入っています。チェックを外すと消します）
+en.ToolFFmpegInstalled=ffmpeg %1 (installed; uncheck to remove it)
+zh.ToolFFmpegInstalled=ffmpeg %1（已安装；取消勾选即移除）
+ko.ToolFFmpegInstalled=ffmpeg %1(설치되어 있습니다. 선택을 해제하면 제거합니다)
+es.ToolFFmpegInstalled=ffmpeg %1 (instalado; desmárquelo para quitarlo)
+fr.ToolFFmpegInstalled=ffmpeg %1 (installé ; décochez pour le retirer)
+de.ToolFFmpegInstalled=ffmpeg %1 (installiert; zum Entfernen abwählen)
+ja.ToolFFmpegSystem=ffmpeg（この PC に入っているものを使っています。選ぶと gkill 専用のものを別に入れます。ダウンロードは約 %1 MB）
+en.ToolFFmpegSystem=ffmpeg (gkill is using the one already on this PC; check to install a separate copy for gkill, about %1 MB to download)
+zh.ToolFFmpegSystem=ffmpeg（正在使用这台电脑上已有的版本；勾选后会另外安装 gkill 专用的版本，下载约 %1 MB）
+ko.ToolFFmpegSystem=ffmpeg(이 PC에 있는 것을 사용하고 있습니다. 선택하면 gkill 전용으로 따로 설치합니다. 다운로드 약 %1 MB)
+es.ToolFFmpegSystem=ffmpeg (gkill usa el que ya está en este PC; márquelo para instalar una copia aparte para gkill, descarga de unos %1 MB)
+fr.ToolFFmpegSystem=ffmpeg (gkill utilise celui qui est déjà sur ce PC ; cochez pour installer une copie séparée pour gkill, environ %1 Mo à télécharger)
+de.ToolFFmpegSystem=ffmpeg (gkill verwendet das bereits auf diesem PC vorhandene; auswählen, um eine eigene Kopie für gkill zu installieren, etwa %1 MB Download)
+ja.ToolsMemoTitle=追加ツール:
+en.ToolsMemoTitle=Extra tools:
+zh.ToolsMemoTitle=附加工具：
+ko.ToolsMemoTitle=추가 도구:
+es.ToolsMemoTitle=Herramientas adicionales:
+fr.ToolsMemoTitle=Outils supplémentaires :
+de.ToolsMemoTitle=Zusätzliche Werkzeuge:
+ja.ToolsMemoNone=なし
+en.ToolsMemoNone=None
+zh.ToolsMemoNone=无
+ko.ToolsMemoNone=없음
+es.ToolsMemoNone=Ninguna
+fr.ToolsMemoNone=Aucun
+de.ToolsMemoNone=Keine
+ja.InstallingTool=%1 を入れています（ダウンロードに時間がかかることがあります）...
+en.InstallingTool=Installing %1 (the download may take a while)...
+zh.InstallingTool=正在安装 %1（下载可能需要一些时间）...
+ko.InstallingTool=%1 설치 중(다운로드에 시간이 걸릴 수 있습니다)...
+es.InstallingTool=Instalando %1 (la descarga puede tardar)...
+fr.InstallingTool=Installation de %1 (le téléchargement peut prendre un certain temps)...
+de.InstallingTool=%1 wird installiert (der Download kann eine Weile dauern)...
+ja.RemovingTool=%1 を外しています...
+en.RemovingTool=Removing %1...
+zh.RemovingTool=正在移除 %1...
+ko.RemovingTool=%1 제거 중...
+es.RemovingTool=Quitando %1...
+fr.RemovingTool=Suppression de %1...
+de.RemovingTool=%1 wird entfernt...
+ja.ToolsFailed=gkill は使えます。追加ツールだけが失敗しました。やり直すには、このインストーラーをもう一度開いて「追加ツールを入れる・外す」を選んでください。%n%n%1
+en.ToolsFailed=gkill is ready to use. Only the extra tools failed. To try again, open this installer again and choose "Add or remove extra tools".%n%n%1
+zh.ToolsFailed=gkill 可以使用，只有附加工具失败了。要重试，请再次打开此安装程序并选择“添加或移除附加工具”。%n%n%1
+ko.ToolsFailed=gkill은 사용할 수 있습니다. 추가 도구만 실패했습니다. 다시 시도하려면 이 설치 프로그램을 다시 열고 「추가 도구 설치·제거」를 선택하세요.%n%n%1
+es.ToolsFailed=gkill ya se puede usar. Solo han fallado las herramientas adicionales. Para volver a intentarlo, abra de nuevo este instalador y elija «Añadir o quitar herramientas adicionales».%n%n%1
+fr.ToolsFailed=gkill est utilisable. Seuls les outils supplémentaires ont échoué. Pour réessayer, rouvrez ce programme d'installation et choisissez « Ajouter ou retirer des outils supplémentaires ».%n%n%1
+de.ToolsFailed=gkill ist einsatzbereit. Nur die zusätzlichen Werkzeuge sind fehlgeschlagen. Öffnen Sie zum Wiederholen dieses Installationsprogramm erneut und wählen Sie „Zusätzliche Werkzeuge hinzufügen oder entfernen“.%n%n%1
 ja.MaintUninstall=アンインストールする
 en.MaintUninstall=Uninstall
 zh.MaintUninstall=卸载
@@ -368,10 +454,12 @@ Filename: "{code:GetGkillURL}"; Description: "{cm:OpenGkill}"; Flags: postinstal
 
 [UninstallRun]
 ; AI アプリが動かしている gkill（MCP サーバ）を止める。開いたままだと exe を掴まれていて消せない
-Filename: "{app}\gkill_server.exe"; Parameters: "ai_clients stop{code:GetServerArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "StopAIClients"
+Filename: "{app}\gkill_server.exe"; Parameters: "ai_clients stop{code:GetHomeArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "StopAIClients"
 ; gkill が書いたままの AI 連携の項だけを外す（書き換えられた項は残す。ADR-1005）
-Filename: "{app}\gkill_server.exe"; Parameters: "ai_clients remove --managed{code:GetServerArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAIClients"
+Filename: "{app}\gkill_server.exe"; Parameters: "ai_clients remove --managed{code:GetHomeArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAIClients"
 Filename: "{app}\gkill_server.exe"; Parameters: "autostart unregister{code:GetServerArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAutostart"
+; install_tools が置いたもの（ffmpeg など）は、記録を残すときも消す。サーバを止めた後に行う（動いている間は変換の途中の ffmpeg を消せない）
+Filename: "{app}\gkill_server.exe"; Parameters: "install_tools all --remove{code:GetHomeArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveTools"
 
 [UninstallDelete]
 Type: files; Name: "{app}\gkill.url"
@@ -383,7 +471,8 @@ const
   // 保守ページの選択肢の並び
   MaintIndexPlugins = 1;
   MaintIndexAI = 2;
-  MaintIndexUninstall = 3;
+  MaintIndexTools = 3;
+  MaintIndexUninstall = 4;
 
 var
   AccountPage: TInputQueryWizardPage;
@@ -399,6 +488,14 @@ var
   AIReadWriteIndex: Integer;
   AIDetected: Boolean;
   AIPageShown: Boolean;
+  ToolsPage: TInputOptionWizardPage;
+  // ToolsPage の項目の並びと同じ順の、追加ツールの名前（install_tools に渡す名前）と、install_tools が入れたものが今あるか
+  ToolIDs: TArrayOfString;
+  ToolInstalled: array of Boolean;
+  ToolsDetected: Boolean;
+  ToolsPageShown: Boolean;
+  // install_tools が出した失敗の理由
+  ToolsError: String;
   // 「ログを保管する」のチェック（[Tasks] の archivesources。plugins.generated.iss）を利用者に見せたか
   ArchiveTaskShown: Boolean;
   // 上書きの前に、AI アプリが動かしていた gkill を止めたか（終わりの画面で AI アプリを開き直すよう案内する）
@@ -409,12 +506,19 @@ begin
   Result := ExpandConstant('{param:' + Name + '|}');
 end;
 
-// gkill_server へ渡す、試験用の引数（無ければ空）。本番のインストールでは何も付かない
-function GetServerArgs(Param: String): String;
+// gkill_server へ渡す、試験用の引数（無ければ空）。本番のインストールでは何も付かない。
+// ai_clients と install_tools にはこちらを渡す（--task_name を知らないので、GetServerArgs を渡すと失敗する）
+function GetHomeArgs(Param: String): String;
 begin
   Result := '';
   if TestParam('GKILLHOME') <> '' then
-    Result := Result + ' --gkill_home_dir ' + AddQuotes(TestParam('GKILLHOME'));
+    Result := ' --gkill_home_dir ' + AddQuotes(TestParam('GKILLHOME'));
+end;
+
+// setup と autostart へ渡す、試験用の引数（無ければ空）
+function GetServerArgs(Param: String): String;
+begin
+  Result := GetHomeArgs('');
   if TestParam('GKILLADDRESS') <> '' then
     Result := Result + ' --address ' + AddQuotes(TestParam('GKILLADDRESS'));
   if TestParam('GKILLTASK') <> '' then
@@ -455,6 +559,7 @@ begin
       MaintenancePage.Add(FmtMessage(CustomMessage('MaintUpdate'), ['{#AppVersion}']));
     MaintenancePage.Add(CustomMessage('MaintPlugins'));
     MaintenancePage.Add(CustomMessage('MaintAI'));
+    MaintenancePage.Add(CustomMessage('MaintTools'));
     MaintenancePage.Add(CustomMessage('MaintUninstall'));
     MaintenancePage.SelectedValueIndex := 0;
     // 無人の試験で「プラグインを足す・外す」「AI 連携の設定を変える」を選ぶため（/GKILLMAINT=plugins|ai）
@@ -481,6 +586,9 @@ begin
   // 中身（入っている AI アプリ）は、ページを出す直前に detect で埋める
   AIPage := CreateInputOptionPage(AccountPage.ID, CustomMessage('AITitle'), CustomMessage('AIDescription'),
     CustomMessage('AISubCaption'), False, False);
+  // 中身（入れられるもの）は、ページを出す直前に install_tools --list で埋める
+  ToolsPage := CreateInputOptionPage(AIPage.ID, CustomMessage('ToolsTitle'), CustomMessage('ToolsDescription'),
+    CustomMessage('ToolsSubCaption'), False, False);
 end;
 
 // detect の1行（client=… installed=1 … kind=…）から、名前の値を取り出す
@@ -511,6 +619,20 @@ begin
     Result := ID;
 end;
 
+// これから入れる版の gkill_server.exe を {tmp} に出す（調べるためだけに使う）
+function ExtractServer(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{tmp}\gkill_server.exe'));
+  if Result then
+    exit;
+  try
+    ExtractTemporaryFile('gkill_server.exe');
+    Result := True;
+  except
+    Log('gkill_server.exe を取り出せません: ' + GetExceptionMessage);
+  end;
+end;
+
 // 入っている AI アプリを、これから入れる版の gkill_server（{tmp} に出す）の detect で調べ、AIPage に並べる。
 // 判定（入っているか・gkill が書いたままか）は detect が持ち、ここは並べるだけ。1回だけ行う
 procedure DetectAIClients();
@@ -526,13 +648,9 @@ begin
     exit;
   AIDetected := True;
   SetArrayLength(AIClientIDs, 0);
-  try
-    ExtractTemporaryFile('gkill_server.exe');
-  except
-    Log('gkill_server.exe を取り出せません: ' + GetExceptionMessage);
+  if not ExtractServer() then
     exit;
-  end;
-  if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'ai_clients detect' + GetServerArgs(''),
+  if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'ai_clients detect' + GetHomeArgs(''),
       ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, Output)) or (ResultCode <> 0) then
   begin
     Log('ai_clients detect に失敗しました');
@@ -563,6 +681,67 @@ begin
   AIReadWriteIndex := AIPage.CheckListBox.AddRadioButton(CustomMessage('AIKindReadWrite'), '', 1, Kind = 'readwrite', True, nil);
 end;
 
+// 追加ツールのチェックの文言。大きさと版は install_tools --list の値を出す
+function ToolLabel(ID, Line: String): String;
+var
+  Megabytes: String;
+begin
+  Megabytes := IntToStr((StrToIntDef(DetectField(Line, 'download_bytes'), 0) + 500000) div 1000000);
+  if ID <> 'ffmpeg' then
+    Result := ID
+  else if (DetectField(Line, 'source') = 'gkill') and (DetectField(Line, 'update') <> '1') then
+    Result := FmtMessage(CustomMessage('ToolFFmpegInstalled'), [DetectField(Line, 'version')])
+  else if DetectField(Line, 'source') = 'system' then
+    Result := FmtMessage(CustomMessage('ToolFFmpegSystem'), [Megabytes])
+  else
+    Result := FmtMessage(CustomMessage('ToolFFmpeg'), [Megabytes]);
+end;
+
+// 追加ツールの状態を、これから入れる版の gkill_server（{tmp} に出す）の install_tools --list で調べ、ToolsPage に並べる。
+// 判定（入っているか・入れられるか）は install_tools が持ち、ここは並べるだけ。1回だけ行う
+procedure DetectTools();
+var
+  Output: TExecOutput;
+  ResultCode: Integer;
+  I: Integer;
+  Index: Integer;
+  Line: String;
+  Installed: Boolean;
+begin
+  if ToolsDetected then
+    exit;
+  ToolsDetected := True;
+  SetArrayLength(ToolIDs, 0);
+  if not ExtractServer() then
+    exit;
+  if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'install_tools --list' + GetHomeArgs(''),
+      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, Output)) or (ResultCode <> 0) then
+  begin
+    Log('install_tools --list に失敗しました');
+    exit;
+  end;
+  for I := 0 to GetArrayLength(Output.StdOut) - 1 do
+  begin
+    Line := Output.StdOut[I];
+    Log(Line);
+    if DetectField(Line, 'tool') = '' then
+      continue;
+    // install_tools が入れたものだけを「入っている」と見る（PATH にあるものは、ここからは外せない）
+    Installed := DetectField(Line, 'source') = 'gkill';
+    if (not Installed) and (DetectField(Line, 'installable') <> '1') then
+      continue;
+    // 初めて入れるときは、もうこの PC で使えるものを聞かない
+    if (not IsMaintenance) and (DetectField(Line, 'installed') = '1') then
+      continue;
+    Index := ToolsPage.Add(ToolLabel(DetectField(Line, 'tool'), Line));
+    ToolsPage.Values[Index] := Installed;
+    SetArrayLength(ToolIDs, Index + 1);
+    SetArrayLength(ToolInstalled, Index + 1);
+    ToolIDs[Index] := DetectField(Line, 'tool');
+    ToolInstalled[Index] := Installed;
+  end;
+end;
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
@@ -575,6 +754,17 @@ begin
     begin
       DetectAIClients();
       Result := GetArrayLength(AIClientIDs) = 0;
+    end;
+  end
+  else if PageID = ToolsPage.ID then
+  begin
+    // 保守では「追加ツールを入れる・外す」を選んだときだけ。更新・修復と無人実行では触らない。出すものが無ければ出さない
+    if WizardSilent or (IsMaintenance and (MaintenancePage.SelectedValueIndex <> MaintIndexTools)) then
+      Result := True
+    else
+    begin
+      DetectTools();
+      Result := GetArrayLength(ToolIDs) = 0;
     end;
   end
   else if IsMaintenance then
@@ -659,7 +849,7 @@ begin
     end;
     if not FileExists(ExpandConstant('{tmp}\gkill_server.exe')) then
       ExtractTemporaryFile('gkill_server.exe');
-    if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'ai_clients stop --exe ' + AddQuotes(ExpandConstant('{app}\gkill_server.exe')) + GetServerArgs(''),
+    if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'ai_clients stop --exe ' + AddQuotes(ExpandConstant('{app}\gkill_server.exe')) + GetHomeArgs(''),
         ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, Output)) or (ResultCode <> 0) then
     begin
       Result := CustomMessage('AIStopFailed');
@@ -678,6 +868,8 @@ procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = AIPage.ID then
     AIPageShown := True;
+  if CurPageID = ToolsPage.ID then
+    ToolsPageShown := True;
   // 無人実行（/VERYSILENT）でもページは通るので、画面を出したときだけ印を立てる（無人では config.json に触らない）
   if (CurPageID = wpSelectTasks) and (not WizardSilent) then
     ArchiveTaskShown := True;
@@ -715,13 +907,50 @@ begin
   end;
 end;
 
-// 「インストール準備完了」の一覧に、AI 連携のページで選んだもの（つなぐアプリと許す操作）を足す。
-// ページを出さなかったら（AI アプリが無い・保守で別のことを選んだ）何も足さない
-function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
-  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+// 「インストール準備完了」の一覧に出す、AI 連携のページで選んだもの（つなぐアプリと許す操作）。
+// ページを出さなかったら（AI アプリが無い・保守で別のことを選んだ）空
+function AIMemo(Space, NewLine: String): String;
 var
   I: Integer;
   AIInfo: String;
+begin
+  Result := '';
+  if not AIPageShown then
+    exit;
+  AIInfo := '';
+  for I := 0 to GetArrayLength(AIClientIDs) - 1 do
+    if AIPage.Values[I] then
+      AIInfo := AIInfo + Space + AIClientLabel(AIClientIDs[I]) + NewLine;
+  if AIInfo = '' then
+    AIInfo := Space + CustomMessage('AIMemoNone') + NewLine
+  else if AIPage.CheckListBox.Checked[AIReadWriteIndex] then
+    AIInfo := AIInfo + Space + CustomMessage('AIKindGroup') + ': ' + CustomMessage('AIKindReadWrite') + NewLine
+  else
+    AIInfo := AIInfo + Space + CustomMessage('AIKindGroup') + ': ' + CustomMessage('AIKindRead') + NewLine;
+  Result := CustomMessage('AIMemoTitle') + NewLine + AIInfo + NewLine;
+end;
+
+// 同じ一覧に出す、追加ツールのページで選んだもの。ページを出さなかったら空
+function ToolsMemo(Space, NewLine: String): String;
+var
+  I: Integer;
+  ToolsInfo: String;
+begin
+  Result := '';
+  if not ToolsPageShown then
+    exit;
+  ToolsInfo := '';
+  for I := 0 to GetArrayLength(ToolIDs) - 1 do
+    if ToolsPage.Values[I] then
+      ToolsInfo := ToolsInfo + Space + ToolIDs[I] + NewLine;
+  if ToolsInfo = '' then
+    ToolsInfo := Space + CustomMessage('ToolsMemoNone') + NewLine;
+  Result := CustomMessage('ToolsMemoTitle') + NewLine + ToolsInfo;
+end;
+
+// 「インストール準備完了」の一覧。既定の段に、AI 連携と追加ツールで選んだものを足す
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
   Result := '';
   if MemoUserInfoInfo <> '' then
@@ -736,19 +965,7 @@ begin
     Result := Result + MemoGroupInfo + NewLine + NewLine;
   if MemoTasksInfo <> '' then
     Result := Result + MemoTasksInfo + NewLine + NewLine;
-  if not AIPageShown then
-    exit;
-  AIInfo := '';
-  for I := 0 to GetArrayLength(AIClientIDs) - 1 do
-    if AIPage.Values[I] then
-      AIInfo := AIInfo + Space + AIClientLabel(AIClientIDs[I]) + NewLine;
-  if AIInfo = '' then
-    AIInfo := Space + CustomMessage('AIMemoNone') + NewLine
-  else if AIPage.CheckListBox.Checked[AIReadWriteIndex] then
-    AIInfo := AIInfo + Space + CustomMessage('AIKindGroup') + ': ' + CustomMessage('AIKindReadWrite') + NewLine
-  else
-    AIInfo := AIInfo + Space + CustomMessage('AIKindGroup') + ': ' + CustomMessage('AIKindRead') + NewLine;
-  Result := Result + CustomMessage('AIMemoTitle') + NewLine + AIInfo;
+  Result := Result + AIMemo(Space, NewLine) + ToolsMemo(Space, NewLine);
 end;
 
 // 「ログを保管する」のチェックを setup の引数にする（ADR-0324）。チェックを見せなかったら何も渡さない
@@ -809,7 +1026,7 @@ begin
   Result := Result + ' --components ' + AddQuotes(WizardSelectedComponents(False)) + AIClientsParams() + ArchiveSourcesParams();
 end;
 
-procedure RunGkillSetup();
+function RunGkillSetup(): Boolean;
 var
   Output: TExecOutput;
   ResultCode: Integer;
@@ -831,12 +1048,72 @@ begin
       Text := Text + Output.StdErr[I] + #13#10;
     SuppressibleMsgBox(FmtMessage(CustomMessage('SetupFailed'), [Text]), mbError, MB_OK, IDOK);
   end;
+  Result := ResultCode = 0;
 end;
 
+// install_tools の出力を1行ずつ受け取り、画面に流す（ダウンロードが長いので、止まって見えないようにする）。
+// 標準エラーの行も同じように届く（Error は、出力を読めなくなったときの印）。失敗の理由は「install_tools …」で始まる1行に出る
+procedure ShowToolOutput(const S: String; const Error, FirstLine: Boolean);
+begin
+  Log(S);
+  if Error or (Pos('install_tools ', S) = 1) then
+    ToolsError := Trim(S)
+  else if Trim(S) <> '' then
+    WizardForm.FilenameLabel.Caption := Trim(S);
+end;
+
+// 失敗しても gkill のインストールは成功のまま。入れ直し方を伝える
+procedure RunInstallTools(Name, Option, StatusMessage: String);
+var
+  ResultCode: Integer;
+begin
+  WizardForm.StatusLabel.Caption := FmtMessage(CustomMessage(StatusMessage), [Name]);
+  WizardForm.ProgressGauge.Style := npbstMarquee;
+  ToolsError := '';
+  try
+    if not ExecAndLogOutput(ExpandConstant('{app}\gkill_server.exe'), 'install_tools ' + Name + Option + GetHomeArgs(''),
+        ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, @ShowToolOutput) then
+      ResultCode := -1;
+  except
+    ToolsError := GetExceptionMessage;
+    ResultCode := -1;
+  end;
+  WizardForm.ProgressGauge.Style := npbstNormal;
+  WizardForm.FilenameLabel.Caption := '';
+  if ResultCode <> 0 then
+  begin
+    Log('install_tools に失敗しました');
+    SuppressibleMsgBox(FmtMessage(CustomMessage('ToolsFailed'), [ToolsError]), mbError, MB_OK, IDOK);
+  end;
+end;
+
+// 追加ツールのページで選ばれたとおりに入れる・外す。ページを出さなかったら何もしない。
+// 選んだときは --ignore_path を付ける（PATH のものを使っている PC で選んだら、gkill 専用のものを入れるという意味なので）
+procedure ApplyTools();
+var
+  I: Integer;
+begin
+  if WizardSilent then
+  begin
+    if TestParam('GKILLTOOLS') = 'none' then
+      RunInstallTools('all', ' --remove', 'RemovingTool')
+    else if TestParam('GKILLTOOLS') <> '' then
+      RunInstallTools(TestParam('GKILLTOOLS'), ' --ignore_path', 'InstallingTool');
+  end
+  else if ToolsPageShown then
+    for I := 0 to GetArrayLength(ToolIDs) - 1 do
+      if ToolsPage.Values[I] then
+        RunInstallTools(ToolIDs[I], ' --ignore_path', 'InstallingTool')
+      else if ToolInstalled[I] then
+        RunInstallTools(ToolIDs[I], ' --remove', 'RemovingTool');
+end;
+
+// 追加ツールは setup（gkill の起動まで）が終わってから入れる。先に入れると、ダウンロードの間 gkill が止まったままになる
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
-    RunGkillSetup();
+    if RunGkillSetup() then
+      ApplyTools();
 end;
 
 // 記録データを消すかは利用者に聞く（既定は残す。無人のアンインストールでも残す）

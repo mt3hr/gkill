@@ -33,7 +33,7 @@ sequenceDiagram
 
     Main->>Common: InitGkillOptions()
     Common->>Options: 各ディレクトリパス設定
-    Note over Options: LibDir, CacheDir, LogDir,<br/>ConfigDir, TLSファイルパス,<br/>DataDirectoryDefault, SkillsDir
+    Note over Options: LibDir, CacheDir, LogDir,<br/>ConfigDir, TLSファイルパス,<br/>DataDirectoryDefault, SkillsDir, ToolsDir
 
     Main->>Log: gkill_log.Init()
     Note over Log: slogハンドラ設定<br/>レベル別ファイル出力
@@ -63,12 +63,16 @@ func InitGkillOptions() {
     gkill_options.TLSKeyFileDefault  = "$GKILL_HOME/tls/key.pem"
     gkill_options.DataDirectoryDefault = "$GKILL_HOME/datas"
     gkill_options.SkillsDir   = "$GKILL_HOME/skills"   // 利用者ごとのスキル置き場（ADR-0634）
+    gkill_options.ToolsDir    = "$GKILL_HOME/tools"    // install_tools が入れた外部ツール（ADR-1006）
 }
 ```
 
 `SkillsDir` は `GkillDAOManager.SkillStore`（`dao/gkill_dao_manager.go`。`skills.NewStore` に展開済みパスを渡す）が
 読み書きする唯一のディレクトリで、配下は `<user_id>/<name>/` に分かれます。ファイルを触るのは gkill_server だけで、
 MCP も設定画面も HTTP API 経由で使います（[ADR-0634](../adr/0634-per-user-skills-for-mcp.md)）。
+
+`ToolsDir` は `external_tools` パッケージだけが読み書きします。`install_tools` サブコマンドが `tools/ffmpeg/` へ置き、
+サムネイルと互換動画（`dao/reps`）が、動画を扱うたびに「ここ → PATH」の順で探します（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。
 
 ### サーバー再起動メカニズム
 
@@ -656,6 +660,7 @@ Vuetifyで2つのテーマを定義しています。
 | `add_tag` | 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（`<user_id...> --rules_file <path>`。稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `reset_password` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示（`ユーザーID...`）。account.db を直接開く。管理者がパスワードを忘れたときの唯一の復帰経路 |
 | `migrate` | データの形をこのバイナリの版へ移行する（`--dry_run` でやることを並べるだけ）。**サーバを止めて実行する**（稼働中なら止まる）。先に `$GKILL_HOME/backups/` へ設定 DB を写し、終わったらデータの版を記録する。やることが無ければ何もしない。サーバは移行が済んでいないデータでは起動しない。デスクトップアプリ版（`gkill`）だけは、Android の APK と同じく起動の前に自分で流す（`MigrateBeforeAppStart`。[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)。`main/common/migrate.go`） |
+| `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe を `$GKILL_HOME/tools` へ入れる（`[all\|ffmpeg]`。`--list` で状態、`--remove` で消す、`--ignore_path` で PATH にあっても gkill 専用に入れる）。配布元から直接取り、大きさと SHA-256 を照合し、動くことを確かめてから切り替える。サーバは動いていてもよく、再起動は要らない（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)。`main/common/install_tools.go`） |
 | `mcp` | MCP サーバを起動（`--kind read\|write\|readwrite`、`--transport stdio\|http`、`--config <path>`。起動中の gkill_server への HTTP クライアント。`main/common/mcp.go`）。**`gkill_server` にのみ登録**されており、デスクトップアプリ `gkill` からは使えない |
 | `mcp schema-budget` | tools/list のバイト量を予算ファイルと突き合わせる（`--update` で書き直す）。`mcp` のサブコマンド |
 

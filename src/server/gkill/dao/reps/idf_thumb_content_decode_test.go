@@ -93,7 +93,7 @@ func writePNGPaddedTo(t *testing.T, filePath string, size int) {
 
 func requireFFMPEG(t *testing.T) {
 	t.Helper()
-	if !existFFMPEG {
+	if _, ok := lookupFFMPEG(); !ok {
 		t.Skip("ffmpeg が無い環境なのでスキップする")
 	}
 }

@@ -50,7 +50,7 @@ func TestAppCmdRegistersSubcommands(t *testing.T) {
 		"dvnf", "version",
 		"generate_thumb_cache", "generate_video_cache", "optimize",
 		"update_cache", "clear_cache", "generate_plugin_cache",
-		"reset_password", "add_tag", "migrate",
+		"reset_password", "add_tag", "migrate", "install_tools",
 	}
 	got := []string{}
 	for _, c := range AppCmd.Commands() {

@@ -192,6 +192,21 @@
     <li>Si en el <code>gkill_error.log</code> del servidor hay una línea que empieza por «sqlite localtime differs», se trata de este síntoma.</li>
   </ul>
 
+  <h2 id="video">No aparecen las miniaturas de los vídeos o algunos vídeos no se reproducen</h2>
+  <p>Para crear las miniaturas de los vídeos, y para convertir los vídeos que el navegador no puede reproducir, el ordenador donde funciona gkill necesita otro programa llamado <code>ffmpeg</code>. Las miniaturas de las fotos de iPhone y similares (HEIC) también se crean con él. No viene con gkill, así que instálelo de esta manera.</p>
+  <ol>
+    <li>En el ordenador donde funciona gkill, abra el símbolo del sistema u otra terminal y ejecute <code>gkill_server install_tools</code>. Si lo instaló con el instalador de Windows, <code>gkill_server.exe</code> está en <code>%LOCALAPPDATA%\Programs\gkill</code>. No hace falta detener gkill.</li>
+    <li>Cuando aparezca «installed», recargue la pantalla de gkill. Las miniaturas se crean una tras otra a medida que aparecen en la lista.</li>
+  </ol>
+  <ul>
+    <li>Si lo instaló con el instalador de Windows, también puede volver a ejecutarlo, elegir «Añadir o quitar herramientas adicionales» y marcar <code>ffmpeg</code>. En ese caso no hace falta la orden anterior.</li>
+    <li>Descarga unos 120 MB (unos 60-70 MB en Linux) del sitio del distribuidor y los guarda en <code>tools</code>, dentro de la carpeta de inicio de gkill. Si el ordenador ya tiene <code>ffmpeg</code>, se usa ese y no se descarga nada.</li>
+    <li>Si está instalado pero las miniaturas siguen sin aparecer (por ejemplo, cuando gkill funciona como servicio de Windows), ejecute <code>gkill_server install_tools --ignore_path</code> para instalar una copia solo para gkill.</li>
+    <li>Si gkill funciona con otra carpeta de inicio, indíquela así: <code>gkill_server --gkill_home_dir "〈carpeta de inicio〉" install_tools</code>.</li>
+    <li>También sirve cuando gkill_server funciona en Termux, en Android (por dentro ejecuta <code>pkg install ffmpeg</code>). No se puede usar con la aplicación del teléfono (Android). En los entornos donde no se puede instalar automáticamente, se muestra cómo instalarlo a mano.</li>
+    <li>Una vez instalado, se guardan copias convertidas de los vídeos, que ocupan espacio en el disco. Para quitarlo, ejecute <code>gkill_server install_tools --remove</code>.</li>
+  </ul>
+
   <h2>La aplicación del teléfono (Android) no se inicia o se queda en la pantalla «許可する»</h2>
   <p>La aplicación del teléfono (Android) guarda los registros en <code>/sdcard/gkill</code>, el almacenamiento compartido. Por eso no inicia el servidor hasta que se permite el «Acceso a todos los archivos» (en Android 10 o anterior, el «Acceso al almacenamiento»). Si vuelve atrás sin permitirlo, se quedan en pantalla el aviso «ファイルへのアクセスを許可すると起動します» («Se iniciará cuando permita el acceso a los archivos») y el botón «許可する» («Permitir»). Los registros no se han borrado.</p>
   <ul>

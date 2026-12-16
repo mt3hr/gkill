@@ -17,6 +17,7 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
 // プラグインリポジトリはプラグインバイナリをサブプロセスとして起動し、
@@ -77,7 +78,20 @@ func TestMain(m *testing.M) {
 		runFakePlugin()
 		return
 	}
-	os.Exit(m.Run())
+	os.Exit(runTestsWithoutInstalledTools(m))
+}
+
+// runTestsWithoutInstalledTools は、install_tools の置き場所を空の一時フォルダーへ向けてからテストを回す。
+// 既定は $HOME/gkill/tools なので、そのままだと、テストを回した PC の本番の gkill に入れた ffmpeg を使ってしまう。
+func runTestsWithoutInstalledTools(m *testing.M) int {
+	toolsDir, err := os.MkdirTemp("", "gkill-test-tools-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer func() { _ = os.RemoveAll(toolsDir) }()
+	gkill_options.ToolsDir = toolsDir
+	return m.Run()
 }
 
 // runFakePlugin は偽プラグインとして stdin/stdout でプロトコルを処理する。

@@ -27,6 +27,7 @@ func TestSubcommandsUseRunE(t *testing.T) {
 		"add_tag":               AddTagCmd,
 		"mcp":                   MCPCmd,
 		"migrate":               MigrateCmd,
+		"install_tools":         InstallToolsCmd,
 		"setup":                 SetupCmd,
 		"plugin install":        pluginInstallCmd,
 		"plugin uninstall":      pluginUninstallCmd,

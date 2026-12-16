@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+
+	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 )
 
 // playableProbeResultForTest は videoNeedsCompat が「変換不要」と答える .mp4 の probe 結果。
@@ -32,16 +34,15 @@ func useFakeVideoProbeForTest(t *testing.T) *atomic.Int64 {
 	calls := &atomic.Int64{}
 
 	origProbe := probeVideoStreamsForCompat
-	origFFMPEG, origFFPROBE := existFFMPEG, existFFPROBE
 	probeVideoStreamsForCompat = func(ctx context.Context, srcPath string) (ffprobeResult, error) {
 		calls.Add(1)
 		return playableProbeResultForTest, nil
 	}
-	existFFMPEG, existFFPROBE = true, true
+	withExternalTool(t, external_tools.Tool{Name: external_tools.FFMPEG, Path: "gkill-test-nonexistent-ffmpeg", ID: "fake ffmpeg"})
+	withExternalTool(t, external_tools.Tool{Name: external_tools.FFPROBE, Path: "gkill-test-nonexistent-ffprobe", ID: "fake ffprobe"})
 	forgetNoCompatVideosForTest()
 	t.Cleanup(func() {
 		probeVideoStreamsForCompat = origProbe
-		existFFMPEG, existFFPROBE = origFFMPEG, origFFPROBE
 		forgetNoCompatVideosForTest()
 	})
 	return calls

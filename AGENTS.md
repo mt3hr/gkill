@@ -19,7 +19,7 @@ gkill の不変条件の多くは「例外もエラーも出さずに静かに�
 |---|---|---|
 | `src/server/gkill/api/**`・`src/server/gkill/dao/**`・`src/server/gkill/usecase/**`・`req_res/**` | [gkill-go-backend](.claude/skills/gkill-go-backend/SKILL.md) | rep名絞り込みがキャッシュを丸ごとバイパスし検索が十数rep→数百rep・十数秒になる／`FindQuery.IDs` が6553件でエラーも立てず0件になる／追加したタグが最大1分消え PWA に焼き付く |
 | `src/server/gkill/api/find/**`・`find_word/**`・`find_filter.go`・`src/client/classes/api/find_query/**`・`src/server/gkill/mcp/constants.go` | [gkill-find-query](.claude/skills/gkill-find-query/SKILL.md) | null と `[]` の意味を取り違えて例外もエラーも出ずに全件 or 0件になる／TS 側の `undefined` が localStorage 往復で既定値を復活させる／ワード照合を SQL と Go の片方だけ変えて rep 種別ごとに結果が食い違う |
-| `src/server/gkill/main/**`・`gkill_options/**`・`local_rep_cache_path.go` | [gkill-cli-ops](.claude/skills/gkill-cli-ops/SKILL.md) | update_cache / add_tag をオフライン操作と誤解する（実体は起動中サーバの HTTP クライアント）／派生キャッシュの削除で他ユーザーの分を巻き込む |
+| `src/server/gkill/main/**`・`gkill_options/**`・`external_tools/**`・`local_rep_cache_path.go` | [gkill-cli-ops](.claude/skills/gkill-cli-ops/SKILL.md) | update_cache / add_tag をオフライン操作と誤解する（実体は起動中サーバの HTTP クライアント）／派生キャッシュの削除で他ユーザーの分を巻き込む |
 | `package.json`・`src/tools/**`・`src/installer/**`・`vite.config.ts`・`vite.export.config.ts`・`playwright.config.ts`・`src/client/__tests__/e2e/**` | [gkill-build-test](.claude/skills/gkill-build-test/SKILL.md) | embed 無しの裸 `go build` が「コンパイルは通るのに起動即死する」バイナリを作る／E2E がポート固定で本番サーバと衝突する／リリースゲートを外してテスト未実施のコミットが配布される |
 | `src/plugins/**`・`src/server/gkill/plugin/**`・`api/gkill_plugin/**`・`dao/reps/plugin_*.go`・`plugin-html-view.vue` | [gkill-plugin](.claude/skills/gkill-plugin/SKILL.md) | 1件ずつプラグインへ聞きに行き、一覧の行数ぶんの直列 stdio でプロセスが殺され続ける／Takeout の歩数が2倍になる |
 | `src/client/**`（どのファイルでも） | [gkill-client-foundation](.claude/skills/gkill-client-foundation/SKILL.md) | 中継束・再読込手順の手書きで「タグを足しても表示が変わらない」が再発する／成功時 `errors` は null をスプレッドして TypeError |
@@ -53,6 +53,7 @@ gkill の不変条件の多くは「例外もエラーも出さずに静かに�
 | Android 共有が2件保存される／ログイン失敗でエラー表示が消える | gkill-client-foundation |
 | プラグインの本文がときどき空白／プロセスが殺され続ける／歩数が2倍 | gkill-plugin |
 | MCP で他人のセッションの URL が発行される／`ErrPluginBusy` | gkill-mcp |
+| ffmpeg を入れたのに動画のサムネイルが出ない・HEIC だけ出ないまま | gkill-cli-ops, gkill-go-backend |
 | 利用者のスキル（`$GKILL_HOME/skills`）が読めない・一覧に `invalid_reason` が付く／スキルの更新が 409（ERR000437、`revision` が古い） | gkill-mcp, gkill-go-backend |
 | 設定画面の待受アドレスや TLS が Android だけ効かない／打刻が二重登録される | gkill-mobile |
 | `npm run verify_docs` が落ちた | gkill-docs |

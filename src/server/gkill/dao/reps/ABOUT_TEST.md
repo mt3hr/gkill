@@ -66,6 +66,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `idf_thumb_orientation_test.go` | EXIF Orientation 1/3/6/8 × 正方形・横長・縦長の要求サイズで、Go 経路のサムネイルが正しい向き・寸法になること（手組みの APP1 セグメント）。回転で軸が入れ替わる向きの寸法も固定 |
 | `idf_thumb_external_args_test.go` | ffmpeg / vips に渡す引数列。`-nostdin`、静止画の ffmpeg は復号・フィルタ・符号化とも1スレッドで動画は復号スレッドを絞らないこと、vips の出力が絶対パス・`.jpg` 終端・`[Q=<品質>,strip]` であること |
 | `idf_thumb_fit_test.go` | 縦横比を保つ `thumb_mode=fit`。箱に収めて拡大しない寸法（向き 5〜8 の入れ替えを含む）、ffmpeg / vips の引数に切り抜きが入らないこと、キャッシュ名が fit のときだけ `_fit.jpg` で既定（切り抜き）の名前が変わらないこと、配信で切り抜きと fit の寸法・ETag が分かれ、知らない `thumb_mode` は原本を返すこと（[ADR-0226](../../../../../documents/adr/0226-thumbnail-fit-mode-keeps-aspect-ratio.md)） |
+| `idf_external_tools_test.go` | ffmpeg が後から入ったときの振る舞い（[ADR-1006](../../../../../documents/adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。無い間は静止画にも失敗の印を付けず、入れたら再起動なしでサムネイルができること、入れた日時より古い印を無視して1回だけやり直すこと（互換動画の印も同じ）、探した直後に消えた ffmpeg で印を付けないこと、ffmpeg が入れ替わったら使えるエンコーダなどを調べ直すこと、変換の引数に ffmpeg 9 で無くなった `-vsync` が無いこと |
 | `idf_thumb_scale_bench_test.go` | ベンチマーク（テストは無い）。縮小カーネル（CatmullRom / BiLinear / ApproxBiLinear）・EXIF 回転の位置・vips と Go の端から端までの比率。`go test -run '^$' -bench Thumb -benchmem ./gkill/dao/reps/` |
 | `idf_kyou_repository_batch_test.go` | IDFKyou のバッチ処理 |
 | `ur_log_cache_thumbnail_test.go` | URLog サムネイルキャッシュ |
@@ -96,7 +97,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `ur_log_favicon_test.go` | favicon 取得の ur_log 側の配線。取れたバイト列が画像であることを確かめてから保存すること（エラーページを200で返すサイトのHTMLが混入した件の回帰）、復号前の寸法検査、空ホスト名では取得に行かないこと |
 | `ur_log_title_test.go` | ブックマークのタイトル取得（`getTitle`）。`<title>` が空・無いページでは `og:title`、次に `twitter:title` へ退くこと、前後の空白を落とすこと、どれも無ければ空文字（タイトルが空のまま保存されて一覧に URL しか出なかった件の回帰） |
 | `ur_log_fill_skip_test.go` | `FillURLogFieldSkipping` の抑止フラグ。両方 skip なら外向き取得が1回も走らず ID・RelatedTime だけ補完されること、favicon だけ skip してもメタデータ補完は動くこと（引数順の非対称呼び出しで入れ替わりを検出）、互換ラッパ `FillURLogField` は従来どおり両方取得すること |
-| `idf_ffmpeg_input_formats_test.go` | ffmpeg / ffprobe に読ませる形式の制限（`ffmpegInputFormats`）。動画と画像の拡張子ごとに実ファイルを作ってサムネイルが作れること、動画の名前を付けた HLS・DASH・concat の一覧から別のファイルの絵を取り出せないこと、入力のある呼び出しすべてにプロトコルと形式の制限が対で付くこと（ADR-0717。ffmpeg が無い環境では実ファイルの分をスキップ） |
+| `idf_ffmpeg_input_formats_test.go` | ffmpeg / ffprobe に読ませる形式の制限（`ffmpegInputFormats`）。動画と画像の拡張子ごとに実ファイルを作ってサムネイルが作れること、動画の名前を付けた HLS・DASH・concat の一覧から別のファイルの絵を取り出せないこと、入力のある呼び出しすべてにプロトコルと形式の制限が対で付くこと、外部ツールを名前ではなく `external_tools` の返した場所で起動していること（ADR-0717・ADR-1006。ffmpeg が無い環境では実ファイルの分をスキップ） |
 | `ur_log_url_scheme_test.go` | ブックマークの URL として保存してよいかの判定 `IsAllowedURLogURL`。空・スキーム無し・http / https は通し、`javascript:`（大文字小文字・先頭の空白・途中のタブ・制御文字を含む）・`data:`・`vbscript:`・`file:`・`ftp:` は拒むこと（ADR-0716） |
 | `attached_cached_unwrap_test.go` | 付随データ（タグ・テキスト）のキャッシュrepの `UnWrapTyped` が leaf まで降りること。1段しか剥がさないと集約自身が leaf として返り、`GetRepName()` が実在しない "TagReps" / "TextReps" を返して `get_rep_infos_mcp` の書き込み先案内が実際の書き込み先と食い違う（実利用レビューの回帰） |
 | `sql_column_order_scan_test.go` | ソース走査ガード。`reps/` と `reps/cache/` の SQL を go/ast で畳み、SELECT の射影と `rows.Scan`、INSERT の列と引数（構築関数でプリペアして別の関数で実行する文も欄名で辿る）の順が作成・更新の欄や ID などの位置で食い違えば落とす。照合件数の下限と、入れ替えた合成ソースを見つけることも固定する |

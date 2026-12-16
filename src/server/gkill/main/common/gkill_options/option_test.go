@@ -39,6 +39,12 @@ func TestDefaultSkillsDir(t *testing.T) {
 	}
 }
 
+func TestDefaultToolsDir(t *testing.T) {
+	if ToolsDir != "$HOME/gkill/tools" {
+		t.Errorf("ToolsDir = %q, want $HOME/gkill/tools", ToolsDir)
+	}
+}
+
 func TestDefaultIsCacheInMemory(t *testing.T) {
 	if !IsCacheInMemory {
 		t.Error("IsCacheInMemory should default to true")

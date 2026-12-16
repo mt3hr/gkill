@@ -42,11 +42,13 @@ func setupGitRepGlobTestOptions(t *testing.T) string {
 	origConfig := gkill_options.ConfigDir
 	origData := gkill_options.DataDirectoryDefault
 	origSkills := gkill_options.SkillsDir
+	origTools := gkill_options.ToolsDir
 	origCacheInMemory := gkill_options.IsCacheInMemory
 
 	t.Setenv("GKILL_HOME", tmpDir)
 	gkill_options.GkillHomeDir = tmpDir
 	gkill_options.SkillsDir = filepath.Join(tmpDir, "skills")
+	gkill_options.ToolsDir = filepath.Join(tmpDir, "tools")
 	gkill_options.LibDir = filepath.Join(tmpDir, "lib", "base_directory")
 	gkill_options.CacheDir = filepath.Join(tmpDir, "caches")
 	gkill_options.LogDir = filepath.Join(tmpDir, "logs")
@@ -64,6 +66,7 @@ func setupGitRepGlobTestOptions(t *testing.T) string {
 		gkill_options.ConfigDir = origConfig
 		gkill_options.DataDirectoryDefault = origData
 		gkill_options.SkillsDir = origSkills
+		gkill_options.ToolsDir = origTools
 		gkill_options.IsCacheInMemory = origCacheInMemory
 	})
 

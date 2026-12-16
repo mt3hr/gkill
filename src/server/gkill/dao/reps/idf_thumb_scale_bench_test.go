@@ -147,7 +147,8 @@ func BenchmarkThumbBackends(b *testing.B) {
 	png3mp := filepath.Join(base, "screen.png")
 	writeBenchPNG(b, png3mp, 2560, 1440)
 
-	if existVIPS {
+	_, hasVIPS := lookupVIPS()
+	if hasVIPS {
 		_ = runVipsThumb(context.Background(), png3mp, dst, benchDstW, benchDstH, 85, thumbModeCrop)
 	}
 
@@ -156,7 +157,7 @@ func BenchmarkThumbBackends(b *testing.B) {
 		path string
 	}{{"jpeg12mp", jpeg12mp}, {"png3mp", png3mp}} {
 		b.Run(src.name+"/vips", func(b *testing.B) {
-			if !existVIPS {
+			if !hasVIPS {
 				b.Skip("vips が無い")
 			}
 			b.ReportAllocs()

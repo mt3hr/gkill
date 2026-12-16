@@ -1,11 +1,11 @@
 ---
 name: gkill-cli-ops
-description: "gkill の CLI サブコマンドと運用（src/server/gkill/main/）の約束。gkill_server / gkill の2配布形態、Windows インストーラーが呼ぶ setup / autostart / plugin と窓なしの起動用 exe gkill_launcher（手順の順序・DB を書かない・作ったアカウントにだけ印・config.json を残す・ジョブオブジェクト）、AI アプリへ MCP を登録する ai_clients（gkill が書いたままの項だけ消す・起動中の Claude Desktop には書かない）、update_cache と add_tag が起動中サーバの HTTP クライアントであること、configs 直書きの自己発行セッションとその権限、add_tag のルール JSON（FindKyouQuery）と rep_types_in_sidebar の展開・拒否する指定・消したタグは付け直すこと、clear_cache のユーザー別派生キャッシュ（thumb/video/zip/plugin）、generate_plugin_cache がプラグインを --gkill-build-cache で単独起動して同期構築すること（結果行 built / no_cache の完全一致・旧バイナリの exit 2 と空 stdout は失敗・稼働中サーバの常駐ビルダと同じ cache.db に2つの書き手）、CLI フラグ一覧、RunE + SilenceUsage/SilenceErrors と errors.Join を扱う。src/server/gkill/main/・gkill_options/・local_rep_cache_path.go を編集するとき、サブコマンドを足すとき必読。「削除したタグが復活する」「キャッシュがディスクを埋める」の調査でも必読。"
+description: "gkill の CLI サブコマンドと運用（src/server/gkill/main/）の約束。gkill_server / gkill の2配布形態、Windows インストーラーが呼ぶ setup / autostart / plugin と窓なしの起動用 exe gkill_launcher（手順の順序・DB を書かない・作ったアカウントにだけ印・config.json を残す・ジョブオブジェクト）、AI アプリへ MCP を登録する ai_clients（gkill が書いたままの項だけ消す・起動中の Claude Desktop には書かない）、update_cache と add_tag が起動中サーバの HTTP クライアントであること、configs 直書きの自己発行セッションとその権限、add_tag のルール JSON（FindKyouQuery）と rep_types_in_sidebar の展開・拒否する指定・消したタグは付け直すこと、clear_cache のユーザー別派生キャッシュ（thumb/video/zip/plugin）、generate_plugin_cache がプラグインを --gkill-build-cache で単独起動して同期構築すること（結果行 built / no_cache の完全一致・旧バイナリの exit 2 と空 stdout は失敗・稼働中サーバの常駐ビルダと同じ cache.db に2つの書き手）、ffmpeg を $GKILL_HOME/tools へ入れる install_tools（探すのは使うたび・PATH より先・失敗の印の期限・--ignore_path）、CLI フラグ一覧、RunE + SilenceUsage/SilenceErrors と errors.Join を扱う。src/server/gkill/main/・gkill_options/・external_tools/・local_rep_cache_path.go を編集するとき、サブコマンドを足すとき必読。「削除したタグが復活する」「キャッシュがディスクを埋める」「ffmpeg を入れたのに使われない」の調査でも必読。"
 ---
 
 # CLI サブコマンドと運用の約束
 
-対象: `src/server/gkill/main/**` / `src/server/gkill/main/common/gkill_options/**` / `src/server/gkill/dao/reps/local_rep_cache_path.go`
+対象: `src/server/gkill/main/**` / `src/server/gkill/main/common/gkill_options/**` / `src/server/gkill/external_tools/**` / `src/server/gkill/dao/reps/local_rep_cache_path.go`
 
 **このファイルは全文が、実際に起きた事故の再発防止である。該当作業では飛ばさずに読むこと。**
 多くは「例外もエラーも出さずに静かに壊れる」種類で、破っても目の前ではエラーにならない。
@@ -15,7 +15,7 @@ description: "gkill の CLI サブコマンドと運用（src/server/gkill/main/
 - **`gkill_server`** (`src/server/gkill/main/gkill_server/main.go`): Headless HTTP server (browser/PWA)
 - **`gkill`** (`src/server/gkill/main/gkill/main.go`): Desktop app wrapping server with go-astilectron
 
-Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thumb_cache`, `generate_video_cache`, `optimize`, `update_cache`, `clear_cache`, `generate_plugin_cache`, `reset_password`, `add_tag`, `migrate`. `idf`, `mcp` and the Windows installer's `setup` / `plugin` / `autostart` / `ai_clients` are registered by `gkill_server` only (`main/gkill/main.go` does not register them). `mcp --kind read|write|readwrite [--transport stdio|http] [--config <path>]` is the MCP server (an HTTP client of the running gkill_server, like `update_cache` / `add_tag`; `main/common/mcp.go` is wiring only, the implementation is package `gkill/mcp` — see [gkill-mcp](../gkill-mcp/SKILL.md)). It replaces the parent's `PersistentPreRun` with its own so that `gkill_log.InitNamed("gkill_mcp_<kind>", "gkill_mcp", ...)` opens `logs/gkill_mcp_<kind>*.log` instead of `gkill*.log`, and never mirrors to stdout (stdout is the JSON-RPC channel in stdio mode). Default listen address: `127.0.0.1:9999` with "local access only" on (loopback-only; the constants live in `dao/server_config/server_config.go`, see [gkill-go-backend](../gkill-go-backend/SKILL.md)), TLS disabled, initial user `admin` with no password. Serving other machines on the LAN is an explicit change in the server settings screen (address + local-only), not a default.
+Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thumb_cache`, `generate_video_cache`, `optimize`, `update_cache`, `clear_cache`, `generate_plugin_cache`, `reset_password`, `add_tag`, `migrate`, `install_tools`. `idf`, `mcp` and the Windows installer's `setup` / `plugin` / `autostart` / `ai_clients` are registered by `gkill_server` only (`main/gkill/main.go` does not register them). `mcp --kind read|write|readwrite [--transport stdio|http] [--config <path>]` is the MCP server (an HTTP client of the running gkill_server, like `update_cache` / `add_tag`; `main/common/mcp.go` is wiring only, the implementation is package `gkill/mcp` — see [gkill-mcp](../gkill-mcp/SKILL.md)). It replaces the parent's `PersistentPreRun` with its own so that `gkill_log.InitNamed("gkill_mcp_<kind>", "gkill_mcp", ...)` opens `logs/gkill_mcp_<kind>*.log` instead of `gkill*.log`, and never mirrors to stdout (stdout is the JSON-RPC channel in stdio mode). Default listen address: `127.0.0.1:9999` with "local access only" on (loopback-only; the constants live in `dao/server_config/server_config.go`, see [gkill-go-backend](../gkill-go-backend/SKILL.md)), TLS disabled, initial user `admin` with no password. Serving other machines on the LAN is an explicit change in the server settings screen (address + local-only), not a default.
 
 `update_cache` and `add_tag` are **HTTP clients of the running server**, not offline operations — they need gkill_server to be up. Neither can log in with a password (Argon2id), so they mint a short-lived session by writing a row into `configs/account_state.db` directly (`main/common/password_admin.go`: `issueLocalSession` / `issueLocalAdminSession`); the trust basis is being able to write the config dir on the same machine. `update_cache` uses an admin session; `add_tag` uses **the target user's own session**, because `/api/get_kyous` and `/api/add_tag` act as the session's user and an admin session would see admin's repositories. Both resolve the endpoint through `common.ResolveLocalServerEndpoint` (reads `server_config.db`, skips TLS verification for the localhost self-signed cert).
 
@@ -32,7 +32,7 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 **`migrate [--dry_run]` はサーバを止めて実行する、データの形の移行。** 起動中サーバの HTTP クライアントではなく、設定 DB を直接扱う唯一のサブコマンド（`main/common/migrate.go` → `dao/migration`）。このホームの待受アドレス（`--address` があればそちら。全インターフェースならループバック）へ TCP で繋がれば、何もせずに止まる。`--dry_run` と「やることなし」は読むだけなので稼働中でも動く。移行の前に、手順が触る設定 DB を `VACUUM INTO` で `$GKILL_HOME/backups/migrate_<元>_to_<新>_<日時>/` へ写し、終わったら `server_config.db` に `DATA_VERSION` を記録する。やることが無ければ何もしないで成功する（Android や配置手順が毎回呼べるように）。**新規のホーム（`server_config.db` が無い）では何も作らない** —— 作ると以後「新規」と判定できず、新規作成時の版の記録が飛ぶ。サーバ側は `InitGkillServerAPI` が DAO を開く前に照合し、移行が済んでいなければ理由と打つコマンドを **stderr へ直接**出してから止まる（`gkill_log.Fatal` はログファイルにしか書かないので、それだけだと Android・E2E・黒い窓のどれにも理由が見えない）。照合は `PersistentPreRun` に置かない（`version` はツールが常用するので止めてはいけない）。**デスクトップアプリ版（`main/gkill/main.go`）だけは、Android の APK ラッパと同じく `InitGkillServerAPI` の前に自分で移行する**（`MigrateBeforeAppStart`。中身は `migrate` と同じ入力 `migrateRunOptionsForHome`）。gkill.exe は `-H windowsgui` のコンソールを持たないアプリで、stderr の案内が誰にも見えず、Windows 向け zip には gkill_server.exe も入っていないため。同じ理由で、デスクトップ版の `Run` の中で起動を止めるときは `gkill_log.Fatal` を直接呼ばず `exitWithStartupError`（Windows ではメッセージボックス）を通す（`main/gkill/main_test.go` がソース走査で固定）。サーバ版は起動時に移行しない。[ADR-0224](../../../documents/adr/0224-data-migration-runs-only-by-explicit-migrate.md)。
 
 **Windows インストーラー（Inno Setup）が呼ぶ `setup` / `autostart` / `plugin` と、起動用 exe `gkill_launcher`。**（ADR-1004、2026-11-30）
-インストーラーの Pascal は画面と呼び出し（写す前の `autostart stop`・写した後の `setup` 1回・アンインストール時の `autostart unregister`。AI 連携の `ai_clients detect` / `stop` / `remove --managed` は ADR-1005）だけを持ち、処理はここに置く。
+インストーラーの Pascal は画面と呼び出し（写す前の `autostart stop`・写した後の `setup` 1回・アンインストール時の `autostart unregister`。AI 連携の `ai_clients detect` / `stop` / `remove --managed` は ADR-1005、追加ツールの `install_tools` は ADR-1006）だけを持ち、処理はここに置く。
 - **`setup` は「止める → `migrate` → タスクの登録 → 同梱プラグインを揃える → 起動 → 応答を待つ → アカウント」をこの順で行う**（`main/common/setup.go`。順序は `setup_test.go` が固定）。
   - 移行より先に起動すると移行が止まり、起動より先にプラグインを写さないと Windows では exe を上書きできない
   - どれも冪等で、修復・更新はインストールと同じ手順をもう一度通す
@@ -67,6 +67,17 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
   - Claude Code は公式 CLI（`claude mcp add <名前> --scope user -e … -- …`。名前を `-e` より前に置く）。ほかはバックアップ → 一時ファイルから差し替え → 読み直し。JSON はキーの並びを保ち、TOML は目印で囲んだ塊を足すだけで、書く前に全体を解析して壊すなら書かない
   - `detect` はホームに何も作らない（親の `PersistentPreRun` のログ初期化を通さない）。インストーラーはインストールの前に呼ぶ
 
+**`install_tools [all|ffmpeg] [--list|--remove|--ignore_path]` は ffmpeg / ffprobe を `$GKILL_HOME/tools/ffmpeg/` へ入れる。**（ADR-1006、2026-12-16。`main/common/install_tools.go` は引数だけで、中身はパッケージ `external_tools`）サーバには触らず、DB もログも開かない。
+- **探す・入れるは `external_tools` の1か所だけ。** 探す順は「install_tools が入れたもの → PATH」で、使うたびに探す（2秒だけ使い回す）。`exec.Command("ffmpeg", …)` のように名前で起動したり、起動時に1回だけ探して覚えたりしないこと —— 入れたのに使われない、がエラーも警告も出ずに起きる（`dao/reps/idf_ffmpeg_input_formats_test.go` がソースを走査して落とす）
+- **配布物の表（`catalog.go`）は版を固定した https の URL・大きさ・SHA-256 の組。** 「最新版」の URL にしない（照合できない）。版を上げるときは3つ（Linux は要る glibc の版 `MinGlibc` も）を揃えて直し、実際に入れて**サムネイルと動画の変換の両方**を確かめる（ffmpeg 9 で `-vsync` が無くなり、変換だけが全部失敗した。手元の古い ffmpeg で回すテストでは気付けない）。GPL の ffmpeg なので gkill の配布物には入れない
+- **新しい版のフォルダーへ置く → `-version` が動くことを確かめる → `installed.json` を差し替える**の順を崩さない。逆にすると、途中で失敗したときに今まで使えていた ffmpeg まで失う。前の版のフォルダーはその場で消さない（動いている ffmpeg が掴んでいる。次の実行で24時間より古ければ消す）
+- **何度呼んでも成功する**（入っていれば通信しない）。配布スクリプトが毎回呼ぶので、冪等を崩さない。`--list` はホームに何も作らない（1行1件。空白を含みうる `path=` は必ず最後）
+- **インストーラーが出力を読んでいる。** `--list` の項目の名前、進み具合が改行つきの1行であること、失敗の理由が `install_tools` で始まる1行であることを変えない（`windows_installer.test.mjs` が両側を突き合わせる）。`setup` の中からは呼ばない（ダウンロードの間 gkill が止まったままになる）
+- **`--ignore_path`**: サーバをサービス（LocalSystem）で動かしていると、実行した人の PATH の ffmpeg がサーバから見えない。PATH のものを「入っている」と数えず、gkill 専用に入れる
+- **環境変数 `GKILL_HOME` は採らない**（`ai_clients` と違う）。サーバが採らないので、採るとサーバの見ない場所へ入れる
+- Termux では `pkg install -y ffmpeg` を代わりに実行し、日時だけ残す。表に無い環境（macOS・32 ビット ARM の Linux・glibc が 2.35 より古い Linux）は、何も取らずに手で入れる方法を出して exit 1
+- ffmpeg が無い間の失敗の印の扱いは [gkill-go-backend](../gkill-go-backend/SKILL.md)「派生キャッシュの「失敗の印」は」
+
 ### CLI Flags
 
 | Flag | Default | Description |
@@ -89,7 +100,7 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 
 **CLIサブコマンドは `RunE` + `SilenceUsage/SilenceErrors`**（指摘 M-8）。失敗で exit 1（main の `log.Fatal` が唯一のエラー出力）。ユーザごとのループは `errors.Join` で集約し、途中失敗でも成功分の結果（reset_password の URL 等）はその場で即出力してから続行する（`os.Exit` を足すと defer のセッション後始末が飛ぶので RunE 経由で返す）。**互換注意**: リポジトリ外の運用スクリプト（同期・配置）が update_cache の失敗を初めて exit code で観測する。`add_tag` は長時間実行向けに `issueLocalSession` の `refresh` でセッション期限を延長する（ルールごとの収集前と、付与の500件ごと。TTL は5分）。ルールの書式誤りは RunE のエラーに加えて stderr にも出す——`log.Fatal` はログファイルにしか書かず、端末には usage と exit 1 しか見えないため。
 
-**利用者が端末で読む文言は `cli_lang.Text(ja, en)` で日英の両方を書く**（`gkill/cli_lang`。いま対応しているのは `ai_clients`・`migrate` とデータ移行の表示。サンプルデータのバッチやインストーラーの窓に出るため）。OS の表示言語が日本語なら日本語、それ以外は英語。番兵エラーは `cli_lang.Error(ja, en)`（`errors.Is` で比べられる）、移行の手順は `Step.DescriptionEn` も書く（テストが空と非 ASCII を落とす）。文言を使うパッケージのテストは `TestMain` で `cli_lang.SetJapaneseForTest(true)` を呼んで日本語に固定する（テストを回す PC の言語で結果が変わらないように）。cobra の `Short` とフラグの説明、ログ（slog）は日本語のまま。画面の i18n（`src/locales/` の7言語）は使わない —— CLI の文言は `%w` やパスを含み画面と共有せず、クライアントの束にも載ってしまうため。
+**利用者が端末で読む文言は `cli_lang.Text(ja, en)` で日英の両方を書く**（`gkill/cli_lang`。いま対応しているのは `ai_clients`・`install_tools`・`migrate` とデータ移行の表示。サンプルデータのバッチやインストーラーの窓に出るため）。OS の表示言語が日本語なら日本語、それ以外は英語。番兵エラーは `cli_lang.Error(ja, en)`（`errors.Is` で比べられる）、移行の手順は `Step.DescriptionEn` も書く（テストが空と非 ASCII を落とす）。文言を使うパッケージのテストは `TestMain` で `cli_lang.SetJapaneseForTest(true)` を呼んで日本語に固定する（テストを回す PC の言語で結果が変わらないように）。cobra の `Short` とフラグの説明、ログ（slog）は日本語のまま。画面の i18n（`src/locales/` の7言語）は使わない —— CLI の文言は `%w` やパスを含み画面と共有せず、クライアントの束にも載ってしまうため。
 
 **ログは統合ファイルとレベル別ファイルへ同時に出し、両方へ同じ回転設定を適用する。**
 既定は32 MiB・5世代で、現在のファイルを `.1`、古いものを `.2` 以降へ送る。
@@ -124,3 +135,4 @@ Windowsでの世代回転、無効化時の非回転を固定する。
 - [ADR-1004 Windows インストーラーは Inno Setup の画面だけを持ち、処理はサブコマンドに置く](../../../documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md)
 - [ADR-0323 プラグインは config.json の language で7言語に訳し、記録の値も訳す](../../../documents/adr/0323-plugins-translate-by-config-language.md)
 - [ADR-1005 AI アプリへの MCP 登録は ai_clients が行い、gkill が書いたままの項だけを外す](../../../documents/adr/1005-installer-registers-gkill-to-ai-clients.md)
+- [ADR-1006 ffmpeg は install_tools が $GKILL_HOME/tools に置き、使うたびに探す](../../../documents/adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)

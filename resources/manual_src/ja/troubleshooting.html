@@ -192,6 +192,21 @@
     <li>サーバの <code>gkill_error.log</code> に「sqlite localtime differs」で始まる行があれば、この症状です。</li>
   </ul>
 
+  <h2 id="video">動画のサムネイルが出ない・再生できない動画があるとき</h2>
+  <p>動画のサムネイルを作ったり、ブラウザで再生できない形式の動画を再生できる形に変えたりするには、gkill を動かしているパソコンに <code>ffmpeg</code> という別のプログラムが要ります。iPhone などの写真（HEIC）のサムネイルも、これで作ります。gkill には入っていないので、次の手順で入れます。</p>
+  <ol>
+    <li>gkill を動かしているパソコンでコマンドプロンプトなどを開き、<code>gkill_server install_tools</code> を実行します。Windows のインストーラーで入れたときは、<code>gkill_server.exe</code> は <code>%LOCALAPPDATA%\Programs\gkill</code> にあります。gkill は動いたままで構いません。</li>
+    <li>「入りました」と出たら、gkill の画面を再読込します。サムネイルは、一覧に出たものから順に作られます。</li>
+  </ol>
+  <ul>
+    <li>Windows のインストーラーで入れたときは、インストーラーをもう一度実行して「追加ツールを入れる・外す」を選び、<code>ffmpeg</code> にチェックを入れても同じです。このとき上のコマンドは要りません。</li>
+    <li>配布元のサイトから約120 MB（Linux では約60〜70 MB）を取ってきて、gkill のホームフォルダの <code>tools</code> に置きます。すでにパソコンに <code>ffmpeg</code> が入っていれば、それを使うので何も取りません。</li>
+    <li>入っているのに出ないとき（gkill を Windows のサービスとして動かしているときなど）は、<code>gkill_server install_tools --ignore_path</code> を実行すると、gkill 専用に入れます。</li>
+    <li>gkill のホームフォルダを変えて動かしているときは、<code>gkill_server --gkill_home_dir "〈ホームフォルダ〉" install_tools</code> のように指定します。</li>
+    <li>Android の Termux で gkill_server を動かしているときも同じです（中では <code>pkg install ffmpeg</code> が実行されます）。スマートフォン（Android）のアプリでは使えません。自動で入れられない環境では、手で入れる方法が表示されます。</li>
+    <li>入れると、変換した動画の作り置きができる分だけ、空き容量を使います。消すときは <code>gkill_server install_tools --remove</code> を実行します。</li>
+  </ul>
+
   <h2>スマートフォン（Android）アプリが起動しない／「許可する」の画面のまま</h2>
   <p>スマートフォン（Android）のアプリは、記録を共有ストレージの <code>/sdcard/gkill</code> に保存します。そのため「すべてのファイルへのアクセス」（Android 10 以下では「ストレージへのアクセス」）を許可するまでサーバを起動しません。許可せずに戻ると、「ファイルへのアクセスを許可すると起動します」の案内と「許可する」ボタンが出たままになります。記録が消えたわけではありません。</p>
   <ul>

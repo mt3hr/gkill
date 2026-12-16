@@ -16,18 +16,31 @@ import (
 // 入力ファイルを読む呼び出しには、プロトコルと形式の制限が必ず対で付く。
 // 片方だけだと、外への通信か、記録保管場所の外のファイルの読み出しが残る。
 func TestFFmpegInputRestrictionsAreAlwaysPaired(t *testing.T) {
-	ffprobeCall := regexp.MustCompile(`CommandContext\(\w+, "ffprobe",`)
+	ffprobeCall := regexp.MustCompile(`CommandContext\(\w+, ffprobe\.Path,`)
+	// どこかが名前のまま起動していたり、ほかの書き方で起動していたりすると、下の数え方から漏れる
+	anyCall := regexp.MustCompile(`exec\.Command(?:Context)?\([^\n]*`)
+	knownCall := regexp.MustCompile(`^exec\.CommandContext\(\w+, (?:ffmpeg|ffprobe|vips)\.Path, ?`)
+	foundProbeCalls := 0
 	for _, name := range []string{"idf_thumb_file_server.go", "idf_video_file_server.go"} {
 		source, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatalf("ReadFile failed: %v", err)
 		}
+		for _, call := range anyCall.FindAllString(string(source), -1) {
+			if !knownCall.MatchString(call) {
+				t.Errorf("%s: 探した場所（Tool.Path）以外を起動している: %s", name, call)
+			}
+		}
+		foundProbeCalls += len(ffprobeCall.FindAllString(string(source), -1))
 		protocols := strings.Count(string(source), `"-protocol_whitelist", ffmpegInputProtocols,`)
 		formats := strings.Count(string(source), `"-format_whitelist", ffmpegInputFormats,`)
 		inputs := strings.Count(string(source), `"-i", srcPath`) + len(ffprobeCall.FindAllString(string(source), -1))
 		if protocols != inputs || formats != inputs {
 			t.Errorf("%s: 入力 %d 箇所に対して、プロトコルの制限 %d・形式の制限 %d", name, inputs, protocols, formats)
 		}
+	}
+	if foundProbeCalls == 0 {
+		t.Error("ffprobe の呼び出しが1つも見つからず、何も数えられていない（書き方が変わった）")
 	}
 	for _, format := range []string{"hls", "dash", "concat", "concatf", "imf", "avisynth", "vapoursynth", "vobsub", "lavfi", "rtsp", "sdp", "dvdvideo", "webm_dash_manifest", "image2pipe"} {
 		if slices.Contains(strings.Split(ffmpegInputFormats, ","), format) {
@@ -36,12 +49,21 @@ func TestFFmpegInputRestrictionsAreAlwaysPaired(t *testing.T) {
 	}
 }
 
+func ffmpegPathForTest(t *testing.T) string {
+	t.Helper()
+	ffmpeg, ok := lookupFFMPEG()
+	if !ok {
+		t.Fatal("ffmpeg が無い（先に requireFFMPEG を呼ぶこと）")
+	}
+	return ffmpeg.Path
+}
+
 // makeVideoForTest は ffmpeg で小さな動画を作る。その ffmpeg で作れない組み合わせなら false。
 func makeVideoForTest(t *testing.T, dstPath string, args ...string) bool {
 	t.Helper()
 	full := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y",
 		"-f", "lavfi", "-i", "testsrc=size=176x144:rate=25:duration=1"}, args...)
-	out, err := exec.Command("ffmpeg", append(full, dstPath)...).CombinedOutput()
+	out, err := exec.Command(ffmpegPathForTest(t), append(full, dstPath)...).CombinedOutput()
 	if err != nil {
 		t.Logf("%s を作れない: %s", filepath.Base(dstPath), strings.TrimSpace(string(out)))
 		return false
@@ -77,7 +99,7 @@ func TestFFmpegInputFormatsCoverVideoExtensions(t *testing.T) {
 			if err := generateVideoThumbJpeg(context.Background(), src, filepath.Join(dir, "thumb.jpg"), 64, 64, thumbModeCrop); err != nil {
 				t.Errorf("サムネイルが作れない: %v", err)
 			}
-			if existFFPROBE {
+			if _, ok := lookupFFPROBE(); ok {
 				if _, err := probeVideoStreams(context.Background(), src); err != nil {
 					t.Errorf("ストリームを読めない: %v", err)
 				}
@@ -151,7 +173,7 @@ func TestFFmpegDoesNotFollowPlaylistsToOtherFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 			dst := filepath.Join(t.TempDir(), "thumb.jpg")
-			if err := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", ffmpegInputProtocols,
+			if err := exec.Command(ffmpegPathForTest(t), "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", ffmpegInputProtocols,
 				"-i", src, "-frames:v", "1", "-f", "null", "-").Run(); err == nil {
 				readableWithoutFormatLimit++
 			}
@@ -161,7 +183,7 @@ func TestFFmpegDoesNotFollowPlaylistsToOtherFiles(t *testing.T) {
 			if _, err := os.Stat(dst); err == nil {
 				t.Error("サムネイルが残っている")
 			}
-			if existFFPROBE {
+			if _, ok := lookupFFPROBE(); ok {
 				if result, err := probeVideoStreams(context.Background(), src); err == nil && len(result.Streams) != 0 {
 					t.Errorf("プレイリストの指すファイルのストリームを読めた: %+v", result)
 				}

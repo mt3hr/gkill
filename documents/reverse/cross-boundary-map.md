@@ -419,15 +419,19 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 
 `generate_plugin_cache` は HTTP ではなく、プラグインを `--gkill-build-cache` 付きで直接起動する（§8）。
 
-**Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004・ADR-1005）。インストーラーは処理を持たず、次を呼ぶだけ。
+`install_tools` もサーバとは話さない。`$GKILL_HOME/tools/ffmpeg/installed.json`（今使う版を指す目印）を書き、サーバは動画を扱うときにそれを読む（external_tools.go。ファイル越し）。
+
+**Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004・ADR-1005・ADR-1006）。インストーラーは処理を持たず、次を呼ぶだけ。
 呼び出しの形は `src/tools/__tests__/windows_installer.test.mjs` が見張る（サブコマンドを改名すると、Inno のビルドは通るのにインストールの最中に初めて失敗するため）。
 
 | いつ | 呼ぶもの | 置き場所 |
 |---|---|---|
 | AI 連携のページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `ai_clients detect` | ai_clients.go |
+| 追加ツールのページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `install_tools --list` | install_tools.go |
 | ファイルを写す前（`PrepareToInstall`） | `autostart stop`、続けて `{tmp}` の exe で `ai_clients stop --exe <{app} の exe>` | autostart.go・ai_clients.go |
 | ファイルを写した後（`ssPostInstall`） | `setup --account quick\|custom\|keep --components ... [--ai_clients <列> --ai_kind read\|readwrite]` | setup.go |
-| アンインストール（`[UninstallRun]`） | `ai_clients stop`・`ai_clients remove --managed`・`autostart unregister` | ai_clients.go・autostart.go |
+| `setup` が成功した後（追加ツールのページで選んだとき・無人の `/GKILLTOOLS` だけ） | `install_tools <名前> --ignore_path` か `install_tools <名前> --remove` | install_tools.go |
+| アンインストール（`[UninstallRun]`） | `ai_clients stop`・`ai_clients remove --managed`・`autostart unregister`・`install_tools all --remove` | ai_clients.go・autostart.go・install_tools.go |
 
 `setup` はその中で、既存の `/api/set_new_password`・`/api/add_user`・`/api/get_server_configs`・`/api/update_account_passwordless_local_login` を、
 `issueLocalAdminSession` の自己発行セッションで叩く（初回登録画面と同じ API。DB は直接書かない）。
@@ -505,7 +509,7 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 
 - **デスクトップ版**（`src/server/gkill/main/gkill/main.go`）: astilectron のウィンドウで gkill を開き、注入したスクリプトが
   `open_in_default_browser: <URL>` を送ると、Go がそれを受けて既定のブラウザで開く（common.go の `Openbrowser`）。
-- **サーバが起動する外部コマンド**: サムネイルと動画は ffmpeg / ffprobe / vips（idf_thumb_file_server.go、idf_video_file_server.go）、
+- **サーバが起動する外部コマンド**: サムネイルと動画は ffmpeg / ffprobe / vips（idf_thumb_file_server.go、idf_video_file_server.go。場所は external_tools が決める: `$GKILL_HOME/tools/ffmpeg/` → PATH。vips は PATH だけ）、
   ファイル・フォルダを開くのはサーバ設定のコマンド（handle_open_file.go、handle_open_directory.go）、Android の `getprop`（§5）。
 
 ## 11. 両言語で揃え続ける契約

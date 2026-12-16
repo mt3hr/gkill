@@ -197,6 +197,11 @@ src/server/
     ├── dvnf/                       # DVNF（DeVice Name Folder Naming Framework）
     │   ├── dvnf.go                 # DVNFコア（タイムスタンプベース命名）
     │   └── cmd/                    # DVNFコマンド（get/copy/move）
+    ├── external_tools/             # 外部ツール（ffmpeg / ffprobe / vips）を探す・入れる（dao/reps と install_tools サブコマンドの両方が使う。ADR-1006）
+    │   ├── external_tools.go       # 探す（$HOME/gkill/tools/ → PATH）
+    │   ├── catalog.go              # 環境ごとの配布物の表（版を固定した URL・大きさ・SHA-256）
+    │   ├── download.go             # 取得・照合・展開
+    │   └── install.go              # 入れる・外す・状態
     └── main/                       # エントリーポイント
         ├── common/                 # 共通初期化・CLIコマンド
         │   ├── common.go           # 初期化フロー、サブコマンド定義
@@ -207,6 +212,7 @@ src/server/
         │   ├── autostart.go        # autostart サブコマンド（ログオン時タスク。Windows 専用）
         │   ├── plugin_install.go   # plugin サブコマンド（同梱プラグインを利用者のフォルダへ置く・外す）
         │   ├── ai_clients.go       # ai_clients サブコマンド（AI アプリに MCP を登録する・外す。_files.go が JSON/TOML の編集）
+        │   ├── install_tools.go    # install_tools サブコマンド（ffmpeg / ffprobe を $HOME/gkill/tools/ へ入れる。中身は external_tools）
         │   ├── gkill_options/      # CLIフラグ・ディレクトリ構造定義
         │   ├── gkill_log/          # ログ設定
         │   └── threads/            # ゴルーチンプール（セマフォ）
@@ -474,6 +480,7 @@ $HOME/gkill/
 │   ├── gkill_mcp_read.log             # Read MCPサーバの統合ログ（gkill_log の別名ファイル群。レベル別の gkill_mcp_read_{error,warn,info,access,debug,trace,trace_sql}.log も同じ接頭辞）
 │   ├── gkill_mcp_write.log            # Write MCPサーバ（同上）
 │   └── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
+├── tools/                  # install_tools が入れた外部ツール（ffmpeg/。ADR-1006）
 ├── lib/base_directory/     # ライブラリファイル
 └── tls/                    # TLS証明書（オプション）
     ├── cert.cer

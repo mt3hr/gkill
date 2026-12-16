@@ -38,17 +38,19 @@ describe('gkill.iss', () => {
   test('呼ぶサブコマンドがすべて gkill_server に登録されている', () => {
     // 'setup' + ... / "autostart unregister..." / 'autostart stop' / 'ai_clients detect' の形で書いてある先頭の語を拾う
     const invoked = new Set()
-    for (const match of ISS.matchAll(/['"](setup|autostart|plugin|migrate|ai_clients)\b/g)) {
+    for (const match of ISS.matchAll(/['"](setup|autostart|plugin|migrate|ai_clients|install_tools)\b/g)) {
       invoked.add(match[1])
     }
-    // ai_clients は AI 連携のページの検出（detect）とアンインストール時の解除（remove --managed）だけ（ADR-1005）
-    expect([...invoked].sort()).toEqual(['ai_clients', 'autostart', 'setup'])
+    // ai_clients は AI 連携のページの検出（detect）とアンインストール時の解除（remove --managed）だけ（ADR-1005）。
+    // install_tools は追加ツールのページの状態（--list）と、選ばれたものを入れる・外すとき（ADR-1006）
+    expect([...invoked].sort()).toEqual(['ai_clients', 'autostart', 'install_tools', 'setup'])
     const registered = {
       setup: 'common.SetupCmd',
       autostart: 'common.AutostartCmd',
       plugin: 'common.PluginCmd',
       migrate: 'common.MigrateCmd',
       ai_clients: 'common.AIClientsCmd',
+      install_tools: 'common.InstallToolsCmd',
     }
     for (const name of invoked) {
       expect(SERVER_MAIN).toContain(`ServerCmd.AddCommand(${registered[name]})`)
@@ -69,13 +71,15 @@ describe('gkill.iss', () => {
       expect(code).not.toContain(forbidden)
     }
     // 外部コマンドとして起動してよいのは gkill_server.exe と、アンインストーラー（保守の画面から）だけ。
-    // {tmp} に取り出した gkill_server.exe（これから入れる版）は、AI 連携のページの detect と、上書きの前に
+    // {tmp} に取り出した gkill_server.exe（これから入れる版）は、AI 連携のページの detect・追加ツールのページの --list と、上書きの前に
     // AI アプリが起こした gkill を止める ai_clients stop（--exe で {app} の exe を渡す）にだけ使う（設定は何も書かない）
-    const execs = [...codeSection(ISS).matchAll(/\b(Exec|ExecAndCaptureOutput|ShellExec)\(([^,]*),\s*([^,]*),/g)].map((m) => ({ target: m[2].trim(), params: m[3].trim() }))
-    expect(execs.length).toBeGreaterThan(0)
+    const execs = [...codeSection(ISS).matchAll(/\b(Exec|ExecAndCaptureOutput|ExecAndLogOutput|ShellExec)\(([^,]*),\s*([^,]*),/g)].map((m) => ({ name: m[1], target: m[2].trim(), params: m[3].trim() }))
+    // 起動の書き方が増えて、ここで拾えなくなっていないか
+    expect(execs.length).toBe([...codeSection(ISS).matchAll(/\b\w*Exec\w*\(/g)].length)
+    expect(execs.map((e) => e.name)).toContain('ExecAndLogOutput')
     for (const { target, params } of execs) {
       if (target === "ExpandConstant('{tmp}\\gkill_server.exe')") {
-        expect(params.startsWith("'ai_clients detect'") || params.startsWith("'ai_clients stop --exe '")).toBe(true)
+        expect(["'ai_clients detect'", "'ai_clients stop --exe '", "'install_tools --list'"].some((allowed) => params.startsWith(allowed)), params).toBe(true)
         continue
       }
       expect(target === "ExpandConstant('{app}\\gkill_server.exe')" || target === "''").toBe(true)
@@ -100,7 +104,7 @@ describe('gkill.iss', () => {
     // /VERYSILENT でも Inno は画面を出さずにページを通り CurPageChanged を呼ぶ。印を先に見ると、
     // 何もチェックしていない選択（＝全部外す）が setup に渡り、/GKILLAI で選んだアプリに何も入らない
     const code = codeSection(ISS)
-    const fn = code.slice(code.indexOf('function AIClientsParams('), code.indexOf('function UpdateReadyMemo('))
+    const fn = code.slice(code.indexOf('function AIClientsParams('), code.indexOf('function AIMemo('))
     const silent = fn.indexOf("if WizardSilent and (TestParam('GKILLAI') <> '') then")
     expect(silent).toBeGreaterThan(0)
     expect(silent).toBeLessThan(fn.indexOf('AIPageShown then'))
@@ -124,16 +128,81 @@ describe('gkill.iss', () => {
   test('「インストール準備完了」の一覧に、AI 連携で選んだアプリと許す操作が出る', () => {
     const code = codeSection(ISS)
     // UpdateReadyMemo を定義すると、Inno の既定の一覧は出なくなる。既定の段（場所・種類・コンポーネントなど）も自分で並べ直す
-    const memo = code.slice(code.indexOf('function UpdateReadyMemo('))
+    const memo = code.slice(code.indexOf('function UpdateReadyMemo('), code.indexOf('function ArchiveSourcesParams('))
+    expect(memo.length).toBeGreaterThan(0)
     expect(memo.length).toBeLessThan(code.length)
     for (const info of ['MemoDirInfo', 'MemoTypeInfo', 'MemoComponentsInfo', 'MemoGroupInfo', 'MemoTasksInfo']) {
       expect(memo).toContain(`if ${info} <> '' then`)
     }
+    expect(memo).toContain('AIMemo(Space, NewLine)')
+    expect(memo).toContain('ToolsMemo(Space, NewLine)')
+    const aiMemo = code.slice(code.indexOf('function AIMemo('), code.indexOf('function ToolsMemo('))
     for (const message of ['AIMemoTitle', 'AIMemoNone', 'AIKindRead', 'AIKindReadWrite']) {
-      expect(memo).toContain(`CustomMessage('${message}')`)
+      expect(aiMemo).toContain(`CustomMessage('${message}')`)
     }
-    // ページを出さなかったら（setup に --ai_clients を渡さないとき）AI 連携の段を出さない
-    expect(memo).toContain('if not AIPageShown then')
+    // ページを出さなかったら（setup に --ai_clients を渡さないとき）AI 連携の段を出さない。追加ツールも同じ
+    expect(aiMemo).toContain('if not AIPageShown then')
+    const toolsMemo = code.slice(code.indexOf('function ToolsMemo('), code.indexOf('function UpdateReadyMemo('))
+    expect(toolsMemo).toContain('if not ToolsPageShown then')
+  })
+
+  test('追加ツールは、ページで選ばれたときと無人実行の /GKILLTOOLS のときだけ、setup が終わった後に入れる・外す', () => {
+    const code = codeSection(ISS)
+    // 無人実行と、保守で別のことを選んだとき（更新・修復）はページを出さない。無人でもページは「通る」ので、出さないと決める所で止める
+    const skip = code.slice(code.indexOf('function ShouldSkipPage('), code.indexOf('function NextButtonClick('))
+    expect(skip).toContain('if WizardSilent or (IsMaintenance and (MaintenancePage.SelectedValueIndex <> MaintIndexTools)) then')
+    const apply = code.slice(code.indexOf('procedure ApplyTools('), code.indexOf('procedure CurStepChanged('))
+    expect(apply).toContain("TestParam('GKILLTOOLS') <> ''")
+    expect(apply).toContain('else if ToolsPageShown then')
+    // 外すのは install_tools が入れていたものだけ（初めから無いものに --remove を流さない）
+    expect(apply).toContain('else if ToolInstalled[I] then')
+    // setup の中から呼ぶと、ダウンロードの間 gkill が止まったままになる
+    const post = code.slice(code.indexOf('procedure CurStepChanged('), code.indexOf('procedure CurUninstallStepChanged('))
+    expect(post.indexOf('if RunGkillSetup() then')).toBeGreaterThan(0)
+    expect(post.indexOf('ApplyTools();')).toBeGreaterThan(post.indexOf('if RunGkillSetup() then'))
+    const setupParams = code.slice(code.indexOf('function SetupParams('), code.indexOf('function RunGkillSetup('))
+    expect(setupParams).not.toContain('install_tools')
+    // 失敗しても入れ直し方を伝えるだけ（インストールは失敗にしない）
+    expect(code).toContain("FmtMessage(CustomMessage('ToolsFailed'), [ToolsError])")
+    // 理由の行は「install_tools 」で始まる（標準出力と標準エラーは混ざって届くので、書き出しで見分ける）
+    expect(code).toContain("Pos('install_tools ', S) = 1")
+    // 使うフラグが install_tools にある
+    const installToolsGo = fs.readFileSync(path.join(COMMON_DIR, 'install_tools.go'), 'utf8')
+    for (const flag of ['list', 'remove', 'ignore_path']) {
+      expect(ISS).toContain(`--${flag}`)
+      expect(installToolsGo).toContain(`, "${flag}", false,`)
+    }
+    const failure = installToolsGo.match(/Fprintf\(os\.Stderr, cli_lang\.Text\("([^"]*)", "([^"]*)"\), err\)/)
+    expect(failure[1].startsWith('install_tools ')).toBe(true)
+    expect(failure[2].startsWith('install_tools ')).toBe(true)
+  })
+
+  test('install_tools --list の1行から読む名前が、Go の側の行にある', () => {
+    // 名前を変えても Inno のビルドは通り、ページが出なくなるだけで気付けない
+    const line = fs.readFileSync(path.join(ROOT, 'src', 'server', 'gkill', 'external_tools', 'install.go'), 'utf8').match(/Sprintf\("(tool=[^"]*)"/)[1]
+    const code = codeSection(ISS)
+    const detect = code.slice(code.indexOf('function ToolLabel('), code.indexOf('function ShouldSkipPage('))
+    const fields = new Set([...detect.matchAll(/DetectField\(Line, '(\w+)'\)/g)].map((m) => m[1]))
+    expect([...fields].sort()).toEqual(['download_bytes', 'installable', 'installed', 'source', 'tool', 'update', 'version'])
+    for (const field of fields) expect(line).toMatch(new RegExp(`(^| )${field}=`))
+    // 場所は空白を含みうるので、必ず行の最後
+    expect(line.endsWith(' path=%s')).toBe(true)
+  })
+
+  test('アンインストールでは、サーバを止めた後に、追加ツールを消す', () => {
+    const uninstallRun = ISS.split(/^\[UninstallRun\]$/m)[1].split(/^\[/m)[0]
+    const remove = uninstallRun.indexOf('Parameters: "install_tools all --remove')
+    expect(remove).toBeGreaterThan(uninstallRun.indexOf('Parameters: "autostart unregister'))
+  })
+
+  test('試験用のタスク名（--task_name）は、それを知っている setup と autostart にだけ渡す', () => {
+    // ai_clients と install_tools に渡すと「unknown flag」で失敗し、試験用の引数を付けたときだけインストーラーが止まる
+    for (const match of ISS.matchAll(/['"](ai_clients|install_tools)[^\n]*(GetServerArgs|GetHomeArgs)/g)) {
+      expect(match[2], match[0]).toBe('GetHomeArgs')
+    }
+    for (const file of ['setup.go', 'autostart.go']) {
+      expect(fs.readFileSync(path.join(COMMON_DIR, file), 'utf8')).toContain('"task_name"')
+    }
   })
 
   test('「ログを保管する」のチェックは、画面で見せたときだけ setup の --plugin_archive_sources で渡し、そのフラグが setup にある', () => {
@@ -146,7 +215,7 @@ describe('gkill.iss', () => {
     expect(fn).toContain("' --plugin_archive_sources on'")
     expect(fn).toContain("' --plugin_archive_sources off'")
     // 新規と保守の両方の引数に付く
-    const setupParams = code.slice(code.indexOf('function SetupParams('), code.indexOf('procedure RunGkillSetup('))
+    const setupParams = code.slice(code.indexOf('function SetupParams('), code.indexOf('function RunGkillSetup('))
     expect(setupParams.match(/ArchiveSourcesParams\(\)/g)).toHaveLength(2)
     // 保守では「プラグインを足す・外す」を選んだときだけチェックを出す
     expect(code).toContain('if (PageID = wpSelectComponents) or (PageID = wpSelectTasks) then')

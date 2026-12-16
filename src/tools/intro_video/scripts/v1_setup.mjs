@@ -7,6 +7,7 @@
 //   - Edge の枠・エクスプローラー・インストーラーは UI Automation の名前（言語ごとの文言は LABELS）
 //   - SmartScreen・添付ファイルの警告は UI Automation から見えない（権限の高い窓）ので、
 //     画面の座標で押す（VM の画面の大きさは仕様値で固定。窓は画面の中央に出る）
+import { passToolsPage } from '../setup_wizard.mjs'
 import { waitFor } from '../vbox.mjs'
 
 // どの版を入れるかは、リリースのページの最新版（latest）に任せる。名前は版を含むので正規表現で掴む（リンクの文字は前後に空白を含むので ^ $ を付けない）
@@ -28,6 +29,7 @@ const LABELS = {
         setupWindow: '^gkill [0-9.]+ セットアップ$',
         setupNext: '次へ(N)',
         setupInstall: 'インストール(I)',
+        setupToolsPage: '^追加ツール$',
         setupFinishPage: 'セットアップウィザードの完了',
         setupFinish: '完了(F)',
         edgeDownloadsOpenFile: 'ファイルを開く',
@@ -42,7 +44,7 @@ const LABELS = {
         // 記録ビューの下の帯。記録を読み終えると件数が出る（読み込み中は「取得中」）
         recordCount: /^[0-9]+件のアイテム$/,
     },
-    // インストーラーの文言は Inno Setup の Default.isl の値（& と「 >」を除いたもの。UI Automation の名前）、gkill の文言は src/locales/en.json の値
+    // インストーラーの文言は Inno Setup の Default.isl と gkill.iss の値（& と「 >」を除いたもの。UI Automation の名前）、gkill の文言は src/locales/en.json の値
     en: {
         explorerTaskbar: '^File Explorer',
         explorerWindow: ' - File Explorer$',
@@ -52,6 +54,7 @@ const LABELS = {
         setupWindow: '^Setup - gkill [0-9.]+$',
         setupNext: 'Next',
         setupInstall: 'Install',
+        setupToolsPage: '^Extra tools$',
         setupFinishPage: 'Completing the gkill Setup Wizard',
         setupFinish: 'Finish',
         edgeDownloadsOpenFile: 'Open file',
@@ -272,8 +275,9 @@ export const take = {
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupNext } }) // インストール先
                 await sleep(800)
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupNext } }) // 種類（クイックインストール）
-                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { windowMatch: l.setupWindow, name: l.setupInstall }))
-                await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupInstall } })
+                // 「追加ツール」のページ（ffmpeg）は見せるだけで、選ばずに進む
+                const install = await passToolsPage(ctx, l, { factor: FAST.wait })
+                await ctx.input.click({ uia: install })
                 // インストールの進みを待つ間は早送りにする
                 await ctx.fastForward(FAST.install, () => waitForUia(ctx, { windowMatch: l.setupWindow, nameMatch: l.setupFinishPage }, { timeoutMs: 180000, what: 'インストールの完了' }))
                 // 「完了」で既定のブラウザが gkill を開く。撮影中の Edge で開かせる関連付けは消されることがあるので書き直す

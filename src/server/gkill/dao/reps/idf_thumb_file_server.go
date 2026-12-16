@@ -22,7 +22,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -35,68 +34,6 @@ import (
 	_ "golang.org/x/image/webp" // webp decode
 	"golang.org/x/sync/singleflight"
 )
-
-var (
-	existFFMPEG  = false
-	existFFPROBE = false
-
-	// existVIPS は libvips の CLI（vips）が PATH にあるか。
-	// 静止画のサムネイルは、あればまず vips で作る（generateThumbJpeg。Go で読めて小さい画像は除く）。
-	// 無いのは失敗ではない（Go → ffmpeg の経路で作る）ので、印にも積まない。
-	existVIPS = false
-)
-
-// vipsBin は起動する libvips CLI の名前。
-// テストが存在しない名前へ差し替えて「vips が失敗したら Go → ffmpeg へ落ちる」経路を通す。
-var vipsBin = "vips"
-
-// errFFToolsNotAvailable は ffmpeg / ffprobe が PATH に無くて動画サムネイルを作れないこと。
-//
-// これは「そのファイルが変換できない」ではなく「この環境では今どの動画も変換できない」なので、
-// markThumbFailed の恒久マーカーからは外す（互換動画側が ffmpeg 不在でマーカーを残さず
-// 原本へフォールバックするのと同じ判断）。焼いてしまうと ffmpeg が使えるようになっても
-// 二度と生成されず、clear_cache thumb でキャッシュを丸ごと捨てるまで直らない。
-//
-// 本番で実際にそうなった。本番サービスは LocalSystem 起動でシステムのPATHしか見えず、
-// ffmpeg は利用者のPATHにしか入っていなかったので、ブラウザで一覧を開いた1回で
-// 動画1repぶん（百件規模）のマーカーが焼き付き、以後 generate_thumb_cache を何度回しても作られなくなった。
-var errFFToolsNotAvailable = errors.New("ffmpeg/ffprobe not available")
-
-func init() {
-	_, existFFMPEG = findInPath("ffmpeg")
-	_, existFFPROBE = findInPath("ffprobe")
-	_, existVIPS = findInPath(vipsBin)
-}
-
-// logThumbBackendsOnce は、最初のサムネイル生成のときに使える外部ツールを Info で1行残す。
-//
-// init() の時点では gkill_log がまだ開いていないので、ここまで遅らせる。
-// 本番サービスは LocalSystem 起動でシステムの PATH しか見えず、利用者の PATH に入れた
-// ffmpeg / vips は見えない（ffmpeg で実際にそうなった）。
-// 「見えていない」ことが失敗ではなく速度の差としてしか現れないので、ログで分かるようにする。
-var logThumbBackendsOnce sync.Once
-
-func logThumbBackends(ctx context.Context) {
-	logThumbBackendsOnce.Do(func() {
-		slog.Log(ctx, gkill_log.Info, "thumbnail backends detected", "vips", existVIPS, "ffmpeg", existFFMPEG, "ffprobe", existFFPROBE)
-	})
-}
-
-func findInPath(name string) (string, bool) {
-	exts := []string{""}
-	if runtime.GOOS == "windows" {
-		exts = []string{".exe", ".cmd", ".bat", ""}
-	}
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		for _, ext := range exts {
-			full := filepath.Join(dir, name+ext)
-			if info, err := os.Stat(full); err == nil && !info.IsDir() {
-				return full, true
-			}
-		}
-	}
-	return "", false
-}
 
 // thumbMode はサムネイルを指定の箱（w×h）へどう合わせるか。
 //
@@ -274,7 +211,7 @@ func (t *thumbFileServer) generateThumbCacheFor(ctx context.Context, rel string,
 	// 生成に失敗した印があれば、二度と挑まない。
 	// 印が無いと、デコードできないファイルは一括生成のたびに全件やり直しになる。
 	// 消したいときは clear_cache thumb <利用者ID>（キャッシュディレクトリごと消える）。
-	if fileExists(thumbPath + thumbFailedMarkerSuffix) {
+	if hasFailedMarker(thumbPath + thumbFailedMarkerSuffix) {
 		return nil
 	}
 
@@ -291,7 +228,7 @@ func (t *thumbFileServer) generateThumbCacheFor(ctx context.Context, rel string,
 		}
 		logThumbBackends(ctx)
 		if isVideo {
-			if !existFFMPEG || !existFFPROBE {
+			if !hasFFTools() {
 				return nil, errFFToolsNotAvailable
 			}
 			return nil, generateVideoThumbJpeg(ctx, abs, thumbPath, tw, th, mode)
@@ -303,6 +240,7 @@ func (t *thumbFileServer) generateThumbCacheFor(ctx context.Context, rel string,
 		markThumbFailed(ctx, thumbPath, genErr)
 		return genErr
 	}
+	removeFailedMarker(thumbPath + thumbFailedMarkerSuffix)
 	return nil
 }
 
@@ -319,6 +257,7 @@ func (t *thumbFileServer) CachedThumbNames() (map[string]struct{}, map[string]st
 		}
 		return nil, nil, err
 	}
+	failedValidSince := failedMarkerValidSince()
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -328,7 +267,10 @@ func (t *thumbFileServer) CachedThumbNames() (map[string]struct{}, map[string]st
 		// 別の集合で返し、一括生成側が印のある対象を投入前に外せるようにする。
 		// HTTP 経路は GenerateThumbCacheFor / ServeHTTP の入口で印を見る。
 		if name, ok := strings.CutSuffix(entry.Name(), thumbFailedMarkerSuffix); ok {
-			failed[name] = struct{}{}
+			// ffmpeg を入れる前に付いた印は効かない（failedMarkerValidSince）。どちらの集合にも入れず、もう一度挑ませる
+			if info, err := entry.Info(); err != nil || isFailedMarkerInForce(info, failedValidSince) {
+				failed[name] = struct{}{}
+			}
 			continue
 		}
 		generated[entry.Name()] = struct{}{}
@@ -401,7 +343,7 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// 生成に失敗した印があれば、二度と挑まない。
 	// 印が無いと、デコードできないファイルは表示のたびに
 	// EXIFパース + Decode + ffmpeg をやり直すことになる。
-	if fileExists(thumbPath + thumbFailedMarkerSuffix) {
+	if hasFailedMarker(thumbPath + thumbFailedMarkerSuffix) {
 		if isVideo {
 			// 動画posterは原本へフォールバックすると Content-Type が壊れる（下と同じ理由）。
 			http.Error(w, "thumb generation failed", http.StatusInternalServerError)
@@ -424,7 +366,7 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		logThumbBackends(r.Context())
 		if isVideo {
-			if !existFFMPEG || !existFFPROBE {
+			if !hasFFTools() {
 				return nil, errFFToolsNotAvailable
 			}
 			return nil, generateVideoThumbJpeg(r.Context(), abs, thumbPath, tw, th, mode)
@@ -443,6 +385,7 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		t.base.ServeHTTP(w, r)
 		return
 	}
+	removeFailedMarker(thumbPath + thumbFailedMarkerSuffix)
 
 	serveThumbFile(w, r, thumbPath, etag)
 }
@@ -746,15 +689,22 @@ func ffmpegDecodeFullArgs(srcPath, tmpPath string) []string {
 // seekSec が正のときだけ -ss を付けます（静止画には付けない）。
 // singleThread と mode の意味は ffmpegThumbArgs を参照。
 func runFFmpegThumb(ctx context.Context, srcPath, dstPath string, w, h int, seekSec float64, singleThread bool, mode thumbMode) error {
+	ffmpeg, ok := lookupFFMPEG()
+	if !ok {
+		return errFFToolsNotAvailable
+	}
 	tmp := thumbTmpPath(dstPath)
 	_ = os.Remove(tmp)
 
-	cmd := exec.CommandContext(ctx, "ffmpeg", ffmpegThumbArgs(srcPath, tmp, w, h, seekSec, singleThread, mode)...)
+	cmd := exec.CommandContext(ctx, ffmpeg.Path, ffmpegThumbArgs(srcPath, tmp, w, h, seekSec, singleThread, mode)...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
 	if err := cmd.Run(); err != nil {
 		_ = os.Remove(tmp)
+		if isToolMissingError(err) {
+			return fmt.Errorf("%w: %w", errFFToolsNotAvailable, err)
+		}
 		return fmt.Errorf("ffmpeg thumb failed: %w: %s", err, out.String())
 	}
 
@@ -764,15 +714,22 @@ func runFFmpegThumb(ctx context.Context, srcPath, dstPath string, w, h int, seek
 // runFFmpegDecodeFull は ffmpeg で1フレームを原寸のまま JPEG へ書き出します。
 // 縮小フィルタを付けられない入力（タイル分割された HEIF など）のための逃げ道です。
 func runFFmpegDecodeFull(ctx context.Context, srcPath, dstPath string) error {
+	ffmpeg, ok := lookupFFMPEG()
+	if !ok {
+		return errFFToolsNotAvailable
+	}
 	tmp := thumbTmpPath(dstPath)
 	_ = os.Remove(tmp)
 
-	cmd := exec.CommandContext(ctx, "ffmpeg", ffmpegDecodeFullArgs(srcPath, tmp)...)
+	cmd := exec.CommandContext(ctx, ffmpeg.Path, ffmpegDecodeFullArgs(srcPath, tmp)...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
 	if err := cmd.Run(); err != nil {
 		_ = os.Remove(tmp)
+		if isToolMissingError(err) {
+			return fmt.Errorf("%w: %w", errFFToolsNotAvailable, err)
+		}
 		return fmt.Errorf("ffmpeg decode failed: %w: %s", err, out.String())
 	}
 
@@ -813,10 +770,14 @@ func vipsThumbArgs(srcPath, tmpPath string, w, h int, quality int, mode thumbMod
 // 内部の並列度は VIPS_CONCURRENCY=1 で止める。thumbSem が NumCPU 個のプロセスを同時に
 // 走らせるので、各プロセスが NumCPU 本のワーカーを立てると NumCPU² に膨らむ。
 func runVipsThumb(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode) error {
+	vips, ok := lookupVIPS()
+	if !ok {
+		return errors.New("vips not available")
+	}
 	tmp := thumbTmpPathExt(dstPath, ".jpg")
 	_ = os.Remove(tmp)
 
-	cmd := exec.CommandContext(ctx, vipsBin, vipsThumbArgs(srcPath, tmp, w, h, quality, mode)...)
+	cmd := exec.CommandContext(ctx, vips.Path, vipsThumbArgs(srcPath, tmp, w, h, quality, mode)...)
 	cmd.Env = append(os.Environ(), "VIPS_CONCURRENCY=1")
 	var out bytes.Buffer
 	cmd.Stdout = &out
@@ -836,12 +797,10 @@ func runVipsThumb(ctx context.Context, srcPath, dstPath string, w, h int, qualit
 func generateVideoThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, mode thumbMode) error {
 	// Decide timestamp seconds: duration * 0.1
 	sec := 1.0
-	if existFFPROBE {
-		if d, err := ffprobeDurationSeconds(ctx, srcPath); err == nil && d > 0 {
-			sec = d * 0.10
-			if sec < 0 {
-				sec = 0
-			}
+	if d, err := ffprobeDurationSeconds(ctx, srcPath); err == nil && d > 0 {
+		sec = d * 0.10
+		if sec < 0 {
+			sec = 0
 		}
 	}
 
@@ -860,10 +819,14 @@ func generateVideoThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h i
 }
 
 func ffprobeDurationSeconds(ctx context.Context, srcPath string) (float64, error) {
+	ffprobe, ok := lookupFFPROBE()
+	if !ok {
+		return 0, errFFToolsNotAvailable
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(probeCtx, "ffprobe",
+	cmd := exec.CommandContext(probeCtx, ffprobe.Path,
 		"-v", "error",
 		"-show_entries", "format=duration",
 		"-of", "default=noprint_wrappers=1:nokey=1",
@@ -930,7 +893,7 @@ func preferNativeThumbDecode(srcPath string) bool {
 
 // generateThumbJpeg は静止画のサムネイルを作ります。経路は3段で、前の段が失敗したら次へ落ちる。
 //
-//  1. vips が PATH にあれば `vips thumbnail`（JPEG / HEIC の shrink-on-load で速い。HEIC も直接読む）
+//  1. vips があれば `vips thumbnail`（JPEG / HEIC の shrink-on-load で速い。HEIC も直接読む）
 //  2. Go の image.Decode → 中央切り抜き（収めるときは切らない）→ 縮小 → EXIF 回転 → JPEG（jpeg/png/gif/webp）
 //  3. ffmpeg（generateThumbViaFFmpeg）
 //
@@ -942,7 +905,7 @@ func preferNativeThumbDecode(srcPath string) bool {
 // そのとき vips のエラー文も包んで返す（印の中身から原因を追えるように）。
 func generateThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode) error {
 	var vipsErr error
-	if existVIPS && !preferNativeThumbDecode(srcPath) {
+	if _, hasVIPS := lookupVIPS(); hasVIPS && !preferNativeThumbDecode(srcPath) {
 		vipsErr = runVipsThumb(ctx, srcPath, dstPath, w, h, quality, mode)
 		if vipsErr == nil {
 			return nil
@@ -998,8 +961,9 @@ func generateThumbJpegNative(ctx context.Context, srcPath, dstPath string, w, h 
 
 	img, format, err := image.Decode(f)
 	if err != nil {
-		if !existFFMPEG {
-			return err
+		if _, hasFFMPEG := lookupFFMPEG(); !hasFFMPEG {
+			// ffmpeg があれば読めるかもしれない。「このファイルは作れない」と決めつけて印を残さない
+			return fmt.Errorf("%w: %w", errFFToolsNotAvailable, err)
 		}
 		return generateThumbViaFFmpeg(ctx, srcPath, dstPath, w, h, quality, mode, err)
 	}
@@ -1020,6 +984,9 @@ func generateThumbViaFFmpeg(ctx context.Context, srcPath, dstPath string, w, h i
 	if fastErr == nil {
 		return nil
 	}
+	if errors.Is(fastErr, errFFToolsNotAvailable) {
+		return fmt.Errorf("%w: %w", fastErr, decodeErr)
+	}
 
 	// タイルに分割された HEIF は、ffmpeg が内部で complex filtergraph を組んで
 	// タイルを貼り合わせてから1枚の画像にする。そこへこちらの簡易フィルタ（-vf）を足すと
@@ -1029,6 +996,9 @@ func generateThumbViaFFmpeg(ctx context.Context, srcPath, dstPath string, w, h i
 	full := thumbTmpPath(dstPath)
 	defer func() { _ = os.Remove(full) }()
 	if err := runFFmpegDecodeFull(ctx, srcPath, full); err != nil {
+		if errors.Is(err, errFFToolsNotAvailable) {
+			return fmt.Errorf("%w: %w", err, decodeErr)
+		}
 		return fmt.Errorf("%w (ffmpeg fallback: %v)", decodeErr, fastErr)
 	}
 

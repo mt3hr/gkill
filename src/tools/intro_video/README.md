@@ -39,6 +39,7 @@ npm run intro_video_youtube
 | `cursor.mjs` | マウスの記録から各コマのカーソルの位置とクリックの印を求め、ffmpeg の sendcmd の命令にする（純粋関数） |
 | `narration/` | 説明文（`ja.json` / `en.json`。場面 ID → 文。無音の場面は `""`）と読みの辞書（`reading.ja.json` / `reading.en.json`）、チャプターの見出し（`chapters.ja.json` / `chapters.en.json`）、YouTube のタイトル・概要欄・再生リストの文面（`youtube.ja.json` / `youtube.en.json`） |
 | `sample_data.mjs` | 台本の前処理から、VM の中でサンプルデータを起動して記録ビューまで開く `openSampleData` |
+| `setup_wizard.mjs` | インストーラーの「追加ツール」のページを、出ても出なくても通る `passToolsPage`（1本目と3本目の台本が使う） |
 | `timeline.mjs` | 場面の開始・終了時刻の記録・場面を順に流す `runScenes`・録画の最初のコマにそろえる `alignToRecording` |
 | `scripts/` | 台本。1ファイル1テイク（`smoke.mjs` は段1の試し撮り、`v1_setup.mjs` は1本目のセットアップ編、`v1_hook.mjs` は1本目のつかみ、`v2_tour.mjs` は2本目のできること編、`v3_ai.mjs` は3本目の AI 連携編） |
 | `vm/agent.ps1` | VM の中の入力係。サインインのたびに起動し、ホストから 1行1件の JSON を受けてマウス・キーボード・UI Automation・録画（ffmpeg）を扱う |
@@ -98,6 +99,9 @@ VBoxManage ── スナップショット・起動・電源断
   これらの窓は出るまでの時間が毎回違う（数秒〜十数秒）ので、決まった時間は待たない。出たかどうかは、前面の窓の名前
   （入力係の `foreground`）か、窓の中の1点の色（`pixel`。SmartScreen は前面の窓の名前が空になる）で確かめる。
   ファイアウォールの確認が開いている間は、VM の中の PowerShell がファイルの窓口へ送れない
+- インストーラーの「追加ツール」（ffmpeg）のページは、PC で使える ffmpeg がもうあれば出ない。`passToolsPage`（`setup_wizard.mjs`）が、
+  ページの見出しと「インストール」ボタンの先に出たほうを見て、ページなら少し見せてから何も選ばずに「次へ」を押す。
+  説明文（`narration/`）はこのページに触れていない。触れるように直すと読み上げの鍵が変わるので、1本目と3本目は撮り直しになる
 - 入力係は管理者の権限で動くので、そこから Edge を起こすと Edge も管理者になる（`--do-not-de-elevate`）。
   `start_edge` は小さな VBScript を書いて explorer.exe に開かせ、利用者の権限で起こす
 - Edge は既定のプロファイルではリモートデバッグを受け付けない（ポリシーの `UserDataDir` で既定を差し替えても同じ）。
@@ -370,6 +374,7 @@ clean から窓を出して起動し、AI アプリ（Claude Desktop・ChatGPT�
 
 ## 確かめていないこと
 
+- インストーラーの「追加ツール」のページを VM で通すところ（純粋関数のテストと、ホストで出した画面の見た目まで）
 - gdigrab の実際のコマの数は VM の設定値の 1920x1080 で1秒あたり 20 コマ台だった（指定は 30）。動きの速い場面で目立つかは段4以降の
   本番の台本で見る。カーソルは合成で重ねるので、カーソルの動きは指定のコマ数でなめらかに描ける
 - `setup`（`create_vm.mjs`）は今も `guestcontrol` で入力係を置く。Hyper-V の上では使えなかったが、ハイパーバイザーを

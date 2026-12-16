@@ -69,7 +69,8 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 - **印（ADR-0715）は、その実行で作ったアカウントにだけ付ける。** 修復で、管理者が後から外した印を戻さない
 - 管理者のセッションは、既存の自己発行セッション（`issueLocalAdminSession`。`update_cache` と同じ）で取る。クイックは admin のパスワードを乱数にして捨てるので、修復で入り直す手段はこれしかない
 - インストーラーの文言は gkill と同じ 7言語（ja・en・zh・ko・es・fr・de）。画面の部品の訳は Inno 同梱の公式訳を使い、同梱の無い中国語（簡体）だけは Inno の元リポジトリの非公式訳を `src/installer/windows/languages/` に写して使う（翻訳者の連絡先のメールアドレスだけ除く）。gkill が足した文言は、どの言語にも全部そろっていることをテストで見張る（欠けると Inno は黙って英語の既定で出す）
-- 試験用の隠し引数（`/GKILLHOME=` `/GKILLADDRESS=` `/GKILLTASK=` `/GKILLACCOUNTFILE=` `/GKILLMAINT=`）で、本番と衝突させずに同じ PC で試せる
+- 試験用の隠し引数（`/GKILLHOME=` `/GKILLADDRESS=` `/GKILLTASK=` `/GKILLACCOUNTFILE=` `/GKILLMAINT=` `/GKILLAI=` `/GKILLTOOLS=`）で、ホーム・ポート・タスクを分けて同じ PC で試せる。
+  ただしアンインストールの登録（AppId）とスタートメニューのショートカットは分かれない。gkill を使っている PC で通しを確かめるなら VM で行う
 
 ## Rejected alternatives
 
@@ -102,6 +103,13 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 **署名の無い exe には SmartScreen の警告が出る。** 方式によらない。コード署名は別途の判断。
 
 **ffmpeg は当面入れない。** 動画の変換と一部のサムネイルが効かないまま配る。
+2026-12-16 追記: 配布物に入れないのは変えずに、後から `install_tools` で入れられるようにした（[ADR-1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。
+
+**追加ツール（ffmpeg）で、呼び出しが3つ増えた（2026-12-16 追記、[ADR-1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。**
+- 「追加ツール」のページを出す直前の `install_tools --list`、`setup` が成功した後の `install_tools <名前> --ignore_path`（外すときは `--remove`）、アンインストールの最後の `install_tools all --remove`
+- `setup` の中では呼ばない。ダウンロードが長いので、その間 gkill が止まったままになるため。失敗しても gkill のインストールは成功のままにし、理由とやり直し方を画面に出す
+- 更新・修復と無人実行では触らない。保守では「追加ツールを入れる・外す」を選んだときだけ
+- 新しく入れるときのページは、PC で使える ffmpeg がもうあれば出さない
 
 **AI アプリへの MCP 登録で、呼び出しが3つ増えた（[ADR-1005](1005-installer-registers-gkill-to-ai-clients.md)）。** AI 連携のページを出す直前の `ai_clients detect`、上書きとアンインストールの前の `ai_clients stop`（AI アプリが起こした gkill を止める。2026-12-10 追記）、アンインストール時の `ai_clients remove --managed`。判定は Go 側に置き、この ADR の形を守っている。
 
@@ -126,4 +134,4 @@ Pascal に分岐が増えていたら、この ADR に反している。
 - `src/server/gkill/main/common/plugin_install_test.go` — 入れ替えで利用者の設定（config.json）を残すこと、選択に揃える・同梱でないものに触らない・keep は入っているものだけ、知らない名前では何も入れないこと、コンポーネントの並びから名前を拾うこと
 - `src/server/gkill/main/common/autostart_test.go` — タスクの XML の要点（ログオン時・対話トークン・最小権限・時間の上限なし・電池の条件なし）、UTF-16 の XML を書いて消すこと、無いタスクの解除が成功すること、止めてから消す順序、待ち受けたままなら失敗すること
 - `src/server/gkill/main/gkill_launcher/launcher_args_test.go` — ログの置き場をサーバと同じホームにすること
-- `src/tools/__tests__/windows_installer.test.mjs` — 言語が gkill と同じ 7言語で、どの言語にも全部の文言と同じ数の差し込みがあること、`gkill.iss` が呼ぶサブコマンドがすべて登録済みであること、`[Code]` に処理が無いこと、パスワードをコマンドラインに載せないこと、生成するプラグインの一覧
+- `src/tools/__tests__/windows_installer.test.mjs` — 言語が gkill と同じ 7言語で、どの言語にも全部の文言と同じ数の差し込みがあること、`gkill.iss` が呼ぶサブコマンドがすべて登録済みであること、`[Code]` に処理が無いこと、追加ツールを入れる・外すのは選んだときだけで `setup` が成功した後であること、`--task_name` をそれを知らないサブコマンドへ渡さないこと、パスワードをコマンドラインに載せないこと、生成するプラグインの一覧

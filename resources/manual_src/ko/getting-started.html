@@ -25,6 +25,9 @@
   <div class="tip">
     <strong>AI 앱을 사용하고 있다면:</strong> 이 PC에 AI 앱(Claude Desktop·Claude Code·ChatGPT·Codex·Antigravity)이 설치되어 있으면, 설치 프로그램의 ‘AI 연결(MCP)’ 페이지에서 gkill의 기록을 AI가 찾아 읽을 수 있게 할 수 있습니다. 자세한 내용은 <a href="mcp.html">AI 연동</a>을 보세요.
   </div>
+  <div class="tip">
+    <strong>동영상도 기록한다면:</strong> 설치 프로그램의 ‘추가 도구’ 페이지에서 <code>ffmpeg</code>을 선택하면 동영상 섬네일이 표시되고, 브라우저에서 재생할 수 없는 동영상도 볼 수 있습니다(이 PC에서 이미 쓸 수 있으면 이 페이지는 나오지 않습니다). 나중에 넣을 때는 <a href="troubleshooting.html#video">오류가 표시될 때</a>를 보세요.
+  </div>
 
   <h3>2. 첫 계정 만들기</h3>
   <p>처음 열면 ‘gkill 계정 등록’ 화면이 나옵니다(gkill을 실행하고 있는 컴퓨터와 같은 컴퓨터의 브라우저에서 열었을 때만 자동으로 나옵니다).</p>
@@ -86,6 +89,9 @@
   <div class="tip">
     <strong>팁:</strong> 앱으로 설치한 gkill도 gkill_server가 실행되고 있지 않으면 열 수 없습니다(설치 프로그램으로 설치했다면 Windows에 로그인할 때 자동으로 시작됩니다). 샘플 데이터는 <code>http://127.0.0.1:8888</code>에서 열리므로, 설치한 gkill(<code>http://localhost:9999</code>)과는 별개의 앱으로 설치할 수 있고, 서로 오가도 다시 로그인할 필요가 없습니다.
   </div>
+
+  <h3>동영상 섬네일을 표시하고 싶다／재생되지 않는 동영상을 보고 싶다</h3>
+  <p>gkill을 실행하고 있는 컴퓨터에 동영상을 다루는 프로그램(<code>ffmpeg</code>)을 추가합니다. 순서는 <a href="troubleshooting.html#video">오류가 표시될 때</a>의 ‘동영상 섬네일이 나오지 않거나 재생되지 않는 동영상이 있을 때’에 있습니다.</p>
 
   <h3>새 버전으로 업데이트하고 싶다</h3>
   <p>새 버전의 gkill은 기록 데이터의 형식을 그 버전에 맞춘 뒤(이전한 뒤) 동작합니다. 이전하기 전에 설정 데이터를 홈 폴더의 <code>gkill/backups</code>에 복사해 둡니다. 이전이 끝난 데이터는 예전 버전의 gkill에서는 열 수 없게 됩니다.</p>

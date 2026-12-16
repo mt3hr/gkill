@@ -25,6 +25,9 @@
   <div class="tip">
     <strong>AI アプリを使っているとき:</strong> この PC に AI アプリ（Claude Desktop・Claude Code・ChatGPT・Codex・Antigravity）が入っていれば、インストーラーの「AI 連携（MCP）」のページで、gkill の記録を AI から探して読めるようにできます。詳しくは<a href="mcp.html">AI連携</a>を見てください。
   </div>
+  <div class="tip">
+    <strong>動画も記録するとき:</strong> インストーラーの「追加ツール」のページで <code>ffmpeg</code> を選ぶと、動画のサムネイルが出て、ブラウザで再生できない動画も見られるようになります（この PC でもう使えるときは、このページは出ません）。あとから入れるときは<a href="troubleshooting.html#video">エラーが出たとき</a>を見てください。
+  </div>
 
   <h3>2. 最初のアカウントを作る</h3>
   <p>初めて開くと「gkill アカウント登録」の画面が出ます（gkill を動かしているのと同じパソコンのブラウザで開いたときだけ、自動で出ます）。</p>
@@ -86,6 +89,9 @@
   <div class="tip">
     <strong>ヒント:</strong> アプリとしてインストールした gkill も、gkill_server が起動していないと開けません（インストーラーで入れたなら、Windows にサインインすると自動で起動します）。サンプルデータは <code>http://127.0.0.1:8888</code> で開くので、インストールした gkill（<code>http://localhost:9999</code>）とは別のアプリとしてインストールでき、行き来してもログインはやり直しになりません。
   </div>
+
+  <h3>動画のサムネイルを出したい・再生できない動画を見たい</h3>
+  <p>gkill を動かしているパソコンに、動画を扱うためのプログラム（<code>ffmpeg</code>）を足します。手順は<a href="troubleshooting.html#video">エラーが出たとき</a>の「動画のサムネイルが出ない・再生できない動画があるとき」にあります。</p>
 
   <h3>新しい版へ更新したい</h3>
   <p>新しい版の gkill は、記録データの形をその版に合わせてから（移行してから）動きます。移行の前に、設定のデータをホームフォルダの <code>gkill/backups</code> へ写します。移行が済んだデータは、古い版の gkill では開けなくなります。</p>

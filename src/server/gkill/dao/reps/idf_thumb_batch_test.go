@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	gorilla_mux "github.com/gorilla/mux"
+	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
@@ -272,9 +273,7 @@ func TestGenerateThumbCacheDoesNotMarkFailedWhenFFToolsMissing(t *testing.T) {
 		t.Fatalf("IDF failed: %v", err)
 	}
 
-	origFFMPEG, origFFPROBE := existFFMPEG, existFFPROBE
-	existFFMPEG, existFFPROBE = false, false
-	t.Cleanup(func() { existFFMPEG, existFFPROBE = origFFMPEG, origFFPROBE })
+	withoutExternalTools(t, external_tools.FFMPEG, external_tools.FFPROBE)
 
 	if err := repo.GenerateThumbCache(ctx); err != nil {
 		t.Fatalf("GenerateThumbCache failed: %v", err)

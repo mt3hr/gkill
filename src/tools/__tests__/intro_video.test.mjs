@@ -28,6 +28,7 @@ import {
     applyReading, checkManifest, cueCacheKey, placeNarration, planNarration, sceneDigest, sceneHoldMs, tightenSpacing,
 } from '../intro_video/narration.mjs'
 import { parseTtsArgs } from '../intro_video/tts.mjs'
+import { passToolsPage } from '../intro_video/setup_wizard.mjs'
 import { stampNarrationDigests, withNarrationHolds } from '../intro_video/capture_vm.mjs'
 import { HYPERVISOR_SWITCHES, afterMessage, beforeMessage, createHypervisorNotice, parseHostState } from '../intro_video/host_hypervisor.mjs'
 
@@ -229,6 +230,63 @@ describe('vm_commands', () => {
     test('showvminfo --machinereadable の行を読む（引用符付きのキーと値）', () => {
         const parsed = parseMachineReadable('name="gkill_intro_video"\r\nVMState="poweroff"\r\nmemory=8192\r\n"CfgFile"="D:\\vms\\a.vbox"')
         expect(parsed).toEqual({ name: 'gkill_intro_video', VMState: 'poweroff', memory: '8192', CfgFile: 'D:\\vms\\a.vbox' })
+    })
+})
+
+describe('インストーラーの「追加ツール」のページ', () => {
+    const labels = { setupWindow: '^窓$', setupToolsPage: '^追加ツール$', setupNext: '次へ(N)', setupInstall: 'インストール(I)' }
+
+    // 画面の移り変わりの代わり。screens は、出ている要素の名前の集まりを順に並べたもの（「次へ」を押すと次へ進む）
+    function fakeWizard(screens) {
+        const clicks = []
+        let current = 0
+        return {
+            clicks,
+            ctx: {
+                fastForward: (factor, act) => act(),
+                agent: {
+                    async request(command, target) {
+                        expect(command).toBe('uia_find')
+                        expect(target.windowMatch).toBe(labels.setupWindow)
+                        const found = screens[current].some((name) => (target.name ? name === target.name : new RegExp(target.nameMatch).test(name)))
+                        if (!found) throw new Error('not found')
+                        return { left: 0, top: 0 }
+                    },
+                },
+                input: {
+                    async click({ uia }) {
+                        clicks.push(uia.name)
+                        current++
+                    },
+                },
+            },
+        }
+    }
+
+    test('ページが出たら、何も選ばずに「次へ」を1回押し、「インストール」のボタンが出たところで返す', async () => {
+        const { ctx, clicks } = fakeWizard([['追加ツール', '次へ(N)'], ['インストール準備完了', 'インストール(I)']])
+        const install = await passToolsPage(ctx, labels, { factor: 4, showMs: 0 })
+        expect(clicks).toEqual(['次へ(N)'])
+        expect(install).toEqual({ windowMatch: '^窓$', name: 'インストール(I)' })
+    })
+
+    test('ページの無い版・ffmpeg が入っている PC では、「次へ」を押さずに進む', async () => {
+        const { ctx, clicks } = fakeWizard([['インストール準備完了', 'インストール(I)']])
+        await passToolsPage(ctx, labels, { factor: 4, showMs: 0 })
+        expect(clicks).toEqual([])
+    })
+
+    test('台本が探すページの見出しは、gkill.iss の文言と同じ（文言だけ変えると、撮る日に初めて止まる）', () => {
+        const root = path.resolve(__dirname, '..', '..', '..')
+        const iss = fs.readFileSync(path.join(root, 'src', 'installer', 'windows', 'gkill.iss'), 'utf8')
+        const message = (lang, key) => iss.match(new RegExp(`^${lang}\\.${key}=(.*)$`, 'm'))[1].trim()
+        for (const [script, label, key] of [['v1_setup', 'setupToolsPage', 'ToolsTitle'], ['v3_ai', 'setupToolsPage', 'ToolsTitle'], ['v3_ai', 'setupAiPage', 'AITitle']]) {
+            const source = fs.readFileSync(path.join(root, 'src', 'tools', 'intro_video', 'scripts', `${script}.mjs`), 'utf8')
+            const patterns = [...source.matchAll(new RegExp(`^\\s+${label}: '(.*)',$`, 'gm'))].map((m) => new RegExp(m[1].replaceAll('\\\\', '\\')))
+            expect(patterns, script).toHaveLength(2)
+            expect(message('ja', key), script).toMatch(patterns[0])
+            expect(message('en', key), script).toMatch(patterns[1])
+        }
     })
 })
 

@@ -25,6 +25,9 @@
   <div class="tip">
     <strong>使用 AI 应用时：</strong>如果这台电脑上装有 AI 应用（Claude Desktop、Claude Code、ChatGPT、Codex、Antigravity），可以在安装程序的“AI 连接（MCP）”页面中设置，让 AI 能够查找并读取 gkill 的记录。详情请参阅<a href="mcp.html">AI 集成</a>。
   </div>
+  <div class="tip">
+    <strong>也要记录视频时：</strong>在安装程序的“附加工具”页面中选择 <code>ffmpeg</code>，就会显示视频缩略图，浏览器无法播放的视频也可以观看（这台电脑上已经可以使用时，不会出现该页面）。想以后再安装时，请参阅<a href="troubleshooting.html#video">出现错误时</a>。
+  </div>
 
   <h3>2. 创建第一个账户</h3>
   <p>首次打开时会出现“gkill 账户注册”界面（只有在运行 gkill 的同一台电脑的浏览器中打开时，才会自动出现）。</p>
@@ -86,6 +89,9 @@
   <div class="tip">
     <strong>提示：</strong>即使是作为应用安装的 gkill，如果 gkill_server 没有启动也无法打开（如果是用安装程序安装的，登录 Windows 时会自动启动）。示例数据在 <code>http://127.0.0.1:8888</code> 打开，因此可以和已安装的 gkill（<code>http://localhost:9999</code>）作为不同的应用分别安装，来回切换也不需要重新登录。
   </div>
+
+  <h3>想显示视频缩略图、想观看无法播放的视频</h3>
+  <p>在运行 gkill 的电脑上添加处理视频的程序（<code>ffmpeg</code>）。步骤见<a href="troubleshooting.html#video">出现错误时</a>中的“视频缩略图不显示、有的视频无法播放时”。</p>
 
   <h3>想更新到新版本</h3>
   <p>新版本的 gkill 会先把记录数据的格式调整为该版本的格式（迁移）后再运行。迁移之前，会把设置数据复制到主文件夹的 <code>gkill/backups</code>。迁移完成的数据，旧版本的 gkill 将无法打开。</p>

@@ -39,6 +39,7 @@ $HOME/gkill/
 │   ├── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
 │   └── gkill_plugin_<name>.log        # プラグイン <name> の統合ログ（レベル別の gkill_plugin_<name>_<level>.log も同じ接頭辞。プラグイン1本につき8ファイル）
 ├── backups/                         # migrate が移行の前に取る設定 DB の写し（migrate_<元の版>_to_<新しい版>_<日時>/。自動では消さない）
+├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<版>-<乱数>/ と、使う版を指す ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）
 ├── lib/base_directory/              # ライブラリファイル
 └── tls/                             # TLS証明書（オプション）
     ├── cert.cer
@@ -110,7 +111,8 @@ $HOME/gkill/
    - 自動起動: ログオン時タスク `gkill`（ログイン中の Windows 利用者で、窓なしの `gkill_launcher.exe` が `gkill_server.exe` を起動する）
    - ファイルを写したあとに、`gkill_server setup` が「止める → migrate → タスクの登録 → プラグイン → 起動 → アカウント → AI 連携」を行う
    - AI 連携: 入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）を選ぶと、その設定に gkill の MCP サーバを登録する（[ADR-1005](../adr/1005-installer-registers-gkill-to-ai-clients.md)）
-3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・AI 連携の設定の変更・アンインストールを選べる。更新でも `setup` が `migrate` を流す
+   - 追加ツール: ffmpeg を選ぶと、`setup` の後に `install_tools ffmpeg --ignore_path` を流す（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。この PC で使える ffmpeg がもうあれば、新規のインストールではページを出さない。失敗しても gkill は使える状態で終わる
+3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・AI 連携の設定の変更・追加ツールを入れる／外す・アンインストールを選べる。更新でも `setup` が `migrate` を流す。追加ツールは、それを選んだときだけ触る
 4. 起動に失敗したときの理由は `$GKILL_HOME/logs/gkill_server_console.log`（サーバの標準出力と標準エラー）に残る
 5. タスクの手動操作: `gkill_server autostart stop|start|register|unregister`（インストール先の exe で）
 6. AI 連携の手動操作: `gkill_server ai_clients detect` / `add --clients <列>|detected --kind read|readwrite` / `remove --clients <列>|--managed`・`stop [--exe <exe>]`（AI アプリが起こした gkill の MCP サーバを止める。インストーラーが上書き・削除の前に呼ぶ）（`--name` で項の名前を変えられる。既定は `gkill`）
@@ -368,6 +370,7 @@ gkill のデータは全て **ファイルベース**（SQLite3 + 通常ファ�
 | TLS証明書 | `$HOME/gkill/tls/` | TLS使用時のみ |
 | キャッシュ | `$HOME/gkill/caches/`（`zip_cache/` 含む） | 任意（再生成可能） |
 | ログ | `$HOME/gkill/logs/` | 任意 |
+| 外部ツール | `$HOME/gkill/tools/` | 不要（`install_tools` で入れ直せる。OS が違う端末へ写しても動かない） |
 
 ### 5.2 バックアップ手順（時点整合の取り方）
 
@@ -660,15 +663,29 @@ gkill_server generate_video_cache ユーザーID
 
 互換動画は「そのまま再生できる」と判定した動画にも、キャッシュと同じ場所へ空の印（`.nocompat-g1`）を残すので、2回目以降は新しい動画にしか ffprobe を起動しない（[ADR-0227](../adr/0227-persist-no-compat-video-verdict-on-disk.md)）。どちらのコマンドも索引（取り込み済みファイルの一覧）を新しくしないので、置いたばかりのファイルを対象にするには先に `gkill_server update_cache ユーザーID` を流す（[ADR-0228](../adr/0228-idf-only-cli-skips-update-cache.md)）。
 
-**任意の外部ツール（PATH にあれば使う）:**
+**任意の外部ツール（あれば使う）:**
 
 | ツール | 使われ方 | 無いとき |
 |---|---|---|
 | `ffmpeg` / `ffprobe` | 動画のサムネイル・互換動画の変換、Go で読めない静止画（HEIC / BMP / TIFF …）のサムネイル | 動画のサムネイルと互換動画は作られない（失敗の印は残らず、入れれば作られる）。静止画は Go で読める形式（JPEG / PNG / GIF / WebP）だけ |
 | `vips`（libvips 8.5 以降の CLI） | 静止画のサムネイル。12MP 級の JPEG と HEIC で Go より数倍速い（JPEG / HEIC は縮小しながら復号する）。Go で読めて小さい画像（スクリーンショット級）は vips があっても Go で作る | Go → ffmpeg の経路で作られる（遅くなるだけ） |
 
-どちらも**サービスから見える PATH** に入れること。Windows で LocalSystem 起動のサービスは利用者の PATH を見ない（システム環境変数の Path に入れる）。
-見えているかどうかは最初のサムネイル生成時に `gkill_info.log` へ1行出る `thumbnail backends detected`（`vips=true ffmpeg=true ffprobe=true`）で確かめる。
+**ffmpeg / ffprobe は `gkill_server install_tools` で入れる**（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。配布元から取って `$HOME/gkill/tools/ffmpeg/` に置くので、PATH を通す必要も、サーバを再起動する必要も無い。
+
+| 環境 | 入れ方 |
+|---|---|
+| Windows（64 ビット） | `install_tools` が GyanD/codexffmpeg の版を固定した zip を取る（約 119 MB。`catalog.go` の値） |
+| Linux（64 ビットの Intel・ARM。glibc 2.35 以降 = Ubuntu 22.04・Debian 12 以降） | `install_tools` が ffmpeg.martin-riedl.de の版を固定した zip を取る（約 58〜67 MB。`catalog.go` の値） |
+| Termux | `install_tools` が `pkg install -y ffmpeg` を実行する |
+| macOS・32 ビット ARM の Linux・それより古い Linux | 自動では入れられない。`brew install ffmpeg` / `sudo apt install ffmpeg` で PATH に入れる |
+
+- ホームを変えて動かしているときは、サーバと同じ `--gkill_home_dir` を付ける
+- すでに PATH にあれば、それを使うので何も取らない。サーバを別の利用者（Windows の LocalSystem のサービスなど）で動かしていて、その PATH がサーバから見えないときは `--ignore_path` を付けて gkill 専用に入れる
+- ffmpeg が無い間に付いた「作れない」の印（`.failed`）は、入れた日時より古ければ無視される。`clear_cache` は要らない（PATH に手で置いた場合は入れた日時が分からないので、`clear_cache thumb ユーザーID` が要る）
+- 入れると、それまで作られていなかった互換動画が作られ始め、`caches/video_cache/` の容量が増える
+
+`vips` は自動では入れない。**サービスから見える PATH** に入れること。Windows で LocalSystem 起動のサービスは利用者の PATH を見ない（システム環境変数の Path に入れる）。
+見えているかどうかは最初のサムネイル生成時に `gkill_info.log` へ1行出る `thumbnail backends detected`（`vips=true ffmpeg=true ffprobe=true ffmpeg_source=gkill`。`ffmpeg_source` は install_tools のものなら `gkill`、PATH のものなら `system`）で確かめる。使えるツールが変わると、もう1行出る。
 Windows の libvips は公式の配布物（`vips-dev-x64-all-<版>.zip`）を展開して `bin` を Path に入れる。Ubuntu は `apt-get install libvips-tools`。
 経緯と実測は [ADR-0222](../adr/0222-thumbnail-prefers-vips-cli-then-native-then-ffmpeg.md)。
 
@@ -768,6 +785,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server reset_password ユーザーID...` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示する。account.db を直接開くのでサーバー稼働中でも実行できる。パスワードはArgon2idで保存されておりDBから復元できないため、**管理者がパスワードを忘れたときやトークンが期限切れになったときの唯一の復帰経路**（`main/common/password_admin.go`） |
 | `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント。**`gkill_server` にのみ登録**）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |
 | `gkill_server mcp schema-budget [--update]` | tools/list のバイト量を予算ファイル `src/server/gkill/mcp/tool_schema_budget.json` と突き合わせる。`--update` で予算を書き直す（ソースツリー上でだけ意味を持つ） |
+| `gkill_server install_tools [all\|ffmpeg] [--list\|--remove\|--ignore_path]` | ffmpeg / ffprobe を `$HOME/gkill/tools/` へ入れる（`main/common/install_tools.go`）。何度実行してもよく、入っていれば通信しない。サーバは動いていてもよい。`--list` は1行1件で状態を出す（`tool=ffmpeg installed=1 source=gkill version=… path=…`）。失敗したら今までの状態のまま exit 1。詳細は §9.3 |
 
 ## 11. MCP HTTPサーバーのデプロイ
 

@@ -21,6 +21,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 )
 
 // writeTestJPEGWithOrientation は左半分が赤・右半分が青の 64×64 JPEG に、
@@ -135,9 +137,7 @@ func assertThumbOrientation(t *testing.T, img image.Image, w, h int, redSide str
 
 // Go 経路（vips 無し）で、Orientation 1/3/6/8 と正方形・横長・縦長の要求サイズの全組み合わせを固定する。
 func TestGenerateThumbNativeAppliesExifOrientation(t *testing.T) {
-	origVIPS := existVIPS
-	existVIPS = false
-	t.Cleanup(func() { existVIPS = origVIPS })
+	withoutExternalTools(t, external_tools.VIPS)
 
 	base := t.TempDir()
 	for orient, redSide := range orientationExpectation {
