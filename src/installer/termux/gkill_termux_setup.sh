@@ -469,16 +469,30 @@ write_boot_script() {
   mv -f "$BOOT_SCRIPT.tmp" "$BOOT_SCRIPT"
 }
 
-# 動画のサムネイルと変換に使う ffmpeg の案内。もう入っているときと、install_tools の無い版を入れたときは出さない
-# （このスクリプトは main から配られるので、最新リリースの gkill_server がまだ install_tools を持たないことがある）。
+# 後から足せるもの（動画のサムネイルと変換に使う ffmpeg・意味検索のモデル）の案内。もう入っているものと、
+# 入れた版の install_tools が知らないものは出さない（このスクリプトは main から配られるので、
+# 最新リリースの gkill_server がまだ持たないことがある）。
 # データの置き場が gkill_server の既定と違うので --gkill_home_dir を付ける
 print_tools_hint() {
-  have ffmpeg && return 0
+  local tools="tool=ffmpeg installed=0
+tool=semantic installed=0"
   if [ "$TEST_MODE" = 0 ]; then
-    "$INSTALL_DIR/gkill_server" --gkill_home_dir "$GKILL_HOME_DIR" install_tools --list >/dev/null 2>&1 </dev/null || return 0
+    tools="$("$INSTALL_DIR/gkill_server" --gkill_home_dir "$GKILL_HOME_DIR" install_tools --list 2>/dev/null </dev/null)" || return 0
   fi
-  say "・動画のサムネイルを出すには、次の1行で ffmpeg を入れてください" "To show video thumbnails, install ffmpeg with:"
-  say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools" ""
+  case "$tools" in
+    *"tool=ffmpeg installed=0"*)
+      say "・動画のサムネイルを出すには、次の1行で ffmpeg を入れてください" "To show video thumbnails, install ffmpeg with:"
+      say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools ffmpeg" "" ;;
+  esac
+  case "$tools" in
+    *"tool=semantic installed=0"*)
+      say "・言葉が一致しなくても意味の近い記録を探すには、次の1行でモデル（約 280 MB。日本語向け）を入れてください" \
+          "To find records by meaning, install the model (about 280 MB, made for Japanese) with:"
+      say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools semantic" ""
+      say "  入れた後、gkill を動かしたまま次の1行を実行します（記録が多いと数時間かかります。途中で止めても続きから作れます）" \
+          "  Then run this while gkill is running (it can take hours; you can stop it and continue later):"
+      say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" generate_semantic_cache all" "" ;;
+  esac
 }
 
 print_summary() {

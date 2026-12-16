@@ -26,7 +26,10 @@
     <strong>Si vous utilisez une application d'IA :</strong> si une application d'IA (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity) est installée sur ce PC, la page « Connexion à l'IA (MCP) » du programme d'installation permet à l'IA de chercher et de lire vos enregistrements gkill. Pour en savoir plus, voir <a href="mcp.html">Intégration IA</a>.
   </div>
   <div class="tip">
-    <strong>Si vous enregistrez aussi des vidéos :</strong> choisissez <code>ffmpeg</code> sur la page « Outils supplémentaires » du programme d'installation pour afficher les miniatures des vidéos et voir celles que le navigateur ne sait pas lire (la page n'apparaît pas si ce PC en dispose déjà). Pour l'ajouter plus tard, voir <a href="troubleshooting.html#video">Quand une erreur s'affiche</a>.
+    <strong>Si vous enregistrez aussi des vidéos :</strong> choisissez <code>ffmpeg</code> sur la page « Outils supplémentaires » du programme d'installation pour afficher les miniatures des vidéos et voir celles que le navigateur ne sait pas lire (<code>ffmpeg</code> ne figure pas dans la liste si ce PC en dispose déjà). Pour l'ajouter plus tard, voir <a href="troubleshooting.html#video">Quand une erreur s'affiche</a>.
+  </div>
+  <div class="tip">
+    <strong>Pour trouver aussi des enregistrements qui ne contiennent pas les mêmes mots :</strong> choisissez « Modèle de recherche par le sens » sur la même page. Vous pourrez trouver des enregistrements au contenu proche même si les mots diffèrent (il est conçu pour les enregistrements en japonais). La préparation et l'utilisation sont décrites dans <a href="rykv.html#meaning">Vue du journal de vie</a>.
   </div>
 
   <h3>2. Créer le premier compte</h3>
@@ -92,6 +95,9 @@
 
   <h3>Je veux voir les miniatures des vidéos, ou les vidéos qui ne se lisent pas</h3>
   <p>Ajoutez à l'ordinateur qui fait tourner gkill un programme qui traite les vidéos (<code>ffmpeg</code>). Les étapes sont dans « Quand les miniatures des vidéos n'apparaissent pas, ou que des vidéos ne se lisent pas », sur la page <a href="troubleshooting.html#video">Quand une erreur s'affiche</a>.</p>
+
+  <h3>Je veux trouver des enregistrements au contenu proche, même sans les mêmes mots</h3>
+  <p>Ajoutez le « Modèle de recherche par le sens » à l'ordinateur qui fait tourner gkill : vous pourrez choisir « Sens » dans « Mot-clé ». Les étapes sont dans « Je veux chercher des enregistrements de sens proche », sur la page <a href="rykv.html#meaning">Vue du journal de vie</a>.</p>
 
   <h3>Je veux passer à une nouvelle version</h3>
   <p>Une nouvelle version de gkill adapte d'abord la forme de vos données d'enregistrement à cette version (migration) avant de fonctionner. Avant la migration, elle copie les données de paramètres dans <code>gkill/backups</code> de votre dossier personnel. Une fois migrées, les données ne peuvent plus être ouvertes avec une ancienne version de gkill.</p>

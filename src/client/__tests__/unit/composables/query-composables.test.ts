@@ -180,15 +180,27 @@ describe('useKeywordQuery: And / Or / 意味 の3択', () => {
     expect(create_view(new FindKyouQuery(), { is_semantic_selectable: undefined }).view.is_show_semantic.value).toBe(false)
   })
 
-  test('「意味」の条件が来たら、モデルが無くても「意味」を出す（外せるように）', async () => {
-    const { props, view } = create_view(new FindKyouQuery(), { application_config: new ApplicationConfig() })
+  test('「意味」の条件が来たら「意味」を選ぶ。ワード検索とは同時に使わない', async () => {
+    const { props, view } = create_view(new FindKyouQuery())
     props.find_kyou_query = make_semantic_query('旅行の計画')
     await flush_watchers()
-    expect(view.is_show_semantic.value).toBe(true)
     expect(view.search_logic.value).toBe('semantic')
     expect(view.use_words.value, '見出しのチェックも付く').toBe(true)
     expect(view.get_semantic_text()).toBe('旅行の計画')
-    expect(view.get_use_words(), 'ワード検索とは同時に使わない').toBe(false)
+    expect(view.get_use_words()).toBe(false)
+  })
+
+  test('モデルが無ければ、「意味」の条件が来ても「意味」を出さず、同じ文のワード検索として扱う', async () => {
+    const { props, view } = create_view(new FindKyouQuery(), { application_config: new ApplicationConfig(), semantic_pending_count: 3 })
+    props.find_kyou_query = make_semantic_query('旅行の計画')
+    await flush_watchers()
+    expect(view.is_show_semantic.value, 'モデルが無いのに「意味」が出ている').toBe(false)
+    expect(view.search_logic.value).toBe('or')
+    expect(view.use_words.value, 'キーワードの見出しまで外れている').toBe(true)
+    expect(view.get_keywords()).toBe('旅行の計画')
+    expect(view.get_use_words()).toBe(true)
+    expect(view.get_semantic_text()).toBeNull()
+    expect(view.is_show_semantic_pending_count.value).toBe(false)
   })
 
   test('切り替えると、親が読み直すためのイベントを出す', async () => {

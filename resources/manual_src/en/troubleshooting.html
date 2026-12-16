@@ -195,16 +195,16 @@
   <h2 id="video">When video thumbnails do not appear, or some videos do not play</h2>
   <p>To make thumbnails for videos, and to convert videos that a browser cannot play into a form it can, the computer running gkill needs a separate program called <code>ffmpeg</code>. Thumbnails for photos from iPhones and similar devices (HEIC) are made with it too. It does not come with gkill, so install it as follows.</p>
   <ol>
-    <li>On the computer running gkill, open a command prompt or similar and run <code>gkill_server install_tools</code>. If you installed with the Windows installer, <code>gkill_server.exe</code> is in <code>%LOCALAPPDATA%\Programs\gkill</code>. You can leave gkill running.</li>
+    <li>On the computer running gkill, open a command prompt or similar and run <code>gkill_server install_tools ffmpeg</code>. If you installed with the Windows installer, <code>gkill_server.exe</code> is in <code>%LOCALAPPDATA%\Programs\gkill</code>. You can leave gkill running.</li>
     <li>When it says “installed”, reload the gkill screen. Thumbnails are made one after another as they appear in the list.</li>
   </ol>
   <ul>
     <li>If you installed with the Windows installer, you can run it again instead, choose “Add or remove extra tools”, and select <code>ffmpeg</code>. The command above is then not needed.</li>
     <li>It downloads about 120 MB (about 60–70 MB on Linux) from the distributor's site and puts it in <code>tools</code> in the gkill home folder. If <code>ffmpeg</code> is already on the computer, that one is used and nothing is downloaded.</li>
-    <li>If it is installed but thumbnails still do not appear (for example, when you run gkill as a Windows service), run <code>gkill_server install_tools --ignore_path</code> to install a copy just for gkill.</li>
-    <li>If you run gkill with its home folder changed, specify it, as in <code>gkill_server --gkill_home_dir "〈home folder〉" install_tools</code>.</li>
+    <li>If it is installed but thumbnails still do not appear (for example, when you run gkill as a Windows service), run <code>gkill_server install_tools ffmpeg --ignore_path</code> to install a copy just for gkill.</li>
+    <li>If you run gkill with its home folder changed, specify it, as in <code>gkill_server --gkill_home_dir "〈home folder〉" install_tools ffmpeg</code>.</li>
     <li>It works the same way when you run gkill_server in Termux on Android (it runs <code>pkg install ffmpeg</code> for you). It cannot be used with the smartphone (Android) app. In environments where it cannot be installed automatically, you are shown how to install it yourself.</li>
-    <li>Once it is installed, converted copies of videos are kept, and they take up disk space. To remove it, run <code>gkill_server install_tools --remove</code>.</li>
+    <li>Once it is installed, converted copies of videos are kept, and they take up disk space. To remove it, run <code>gkill_server install_tools ffmpeg --remove</code>.</li>
   </ul>
 
   <h2>The smartphone (Android) app does not start / stays on the “許可する” (“Allow”) screen</h2>

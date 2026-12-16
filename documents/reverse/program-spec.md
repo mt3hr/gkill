@@ -63,7 +63,7 @@ func InitGkillOptions() {
     gkill_options.TLSKeyFileDefault  = "$GKILL_HOME/tls/key.pem"
     gkill_options.DataDirectoryDefault = "$GKILL_HOME/datas"
     gkill_options.SkillsDir   = "$GKILL_HOME/skills"   // 利用者ごとのスキル置き場（ADR-0634）
-    gkill_options.ToolsDir    = "$GKILL_HOME/tools"    // install_tools が入れた外部ツール（ADR-1006）
+    gkill_options.ToolsDir    = "$GKILL_HOME/tools"    // install_tools が入れた外部ツールと意味検索のモデル（ADR-1006）
 }
 ```
 
@@ -73,6 +73,7 @@ MCP も設定画面も HTTP API 経由で使います（[ADR-0634](../adr/0634-p
 
 `ToolsDir` は `external_tools` パッケージだけが読み書きします。`install_tools` サブコマンドが `tools/ffmpeg/` へ置き、
 サムネイルと互換動画（`dao/reps`）が、動画を扱うたびに「ここ → PATH」の順で探します（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。
+意味検索のモデルは `tools/semantic/` に同じ仕組みで置き、意味検索（`api/semantic_search`）が使うたびに探します。
 
 ### サーバー再起動メカニズム
 
@@ -658,11 +659,13 @@ Vuetifyで2つのテーマを定義しています。
 | `update_cache` | キャッシュ更新（稼働中サーバーにHTTPリクエスト。認証情報の指定は不要で、管理者名義の短命セッションをローカルDBへ自己発行して使う） |
 | `clear_cache` | ディスク上の派生キャッシュ削除（`<thumb\|video\|zip\|plugin\|semantic\|all> <all\|user_id...>`。`all`で全体、user_id指定で該当ユーザー分のみ） |
 | `generate_plugin_cache` | プラグインのキャッシュを稼働中サーバ無しで同期構築（`<plugin_name\|all> <user_id...>`。各プラグインバイナリを `--gkill-build-cache` で単独起動して終わるまで待つ。stdout の結果行 `built` / `no_cache` 以外は失敗。`main/common/generate_plugin_cache.go`） |
-| `generate_semantic_cache` | 意味検索用のデータ（記録の文のベクトル）を作る（`<all\|user_id...>`。`--rules_file` で対象を絞り、`--max_minutes` で時間を区切る）。稼働中サーバの HTTP クライアントで、計算はこのプロセス、書くのはサーバ。途中で止めても次は続きから。モデルが `$GKILL_HOME/tools/semantic/` に無ければ失敗する（`main/common/generate_semantic_cache.go`。[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
+| `generate_semantic_cache` | 意味検索用のデータ（記録の文のベクトル）を作る（`<all\|user_id...>`。`--rules_file` で対象を絞り、`--max_minutes` で時間を区切る）。稼働中サーバの HTTP クライアントで、計算はこのプロセス、書くのはサーバ。途中で止めても次は続きから。モデル（`install_tools semantic` で入れる）が `$GKILL_HOME/tools/semantic/` に無ければ失敗する（`main/common/generate_semantic_cache.go`。[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | `add_tag` | 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（`<user_id...> --rules_file <path>`。稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `reset_password` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示（`ユーザーID...`）。account.db を直接開く。管理者がパスワードを忘れたときの唯一の復帰経路 |
 | `migrate` | データの形をこのバイナリの版へ移行する（`--dry_run` でやることを並べるだけ）。**サーバを止めて実行する**（稼働中なら止まる）。先に `$GKILL_HOME/backups/` へ設定 DB を写し、終わったらデータの版を記録する。やることが無ければ何もしない。サーバは移行が済んでいないデータでは起動しない。デスクトップアプリ版（`gkill`）だけは、Android の APK と同じく起動の前に自分で流す（`MigrateBeforeAppStart`。[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)。`main/common/migrate.go`） |
-| `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe を `$GKILL_HOME/tools` へ入れる（`[all\|ffmpeg]`。`--list` で状態、`--remove` で消す、`--ignore_path` で PATH にあっても gkill 専用に入れる）。配布元から直接取り、大きさと SHA-256 を照合し、動くことを確かめてから切り替える。サーバは動いていてもよく、再起動は要らない（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)。`main/common/install_tools.go`） |
+| `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe と、意味検索のモデルを `$GKILL_HOME/tools` へ入れる（`[all\|ffmpeg\|semantic]`。引数なしは両方。`--list` で状態、`--remove` で消す、`--ignore_path` で PATH にあっても gkill 専用に入れる）。配布元から直接取り、大きさと SHA-256 を照合し、動くことを確かめてから切り替える。サーバは動いていてもよく、再起動は要らない（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)。`main/common/install_tools.go`） |
+| `setup` | Windows インストーラーが、ファイルを写した後に呼ぶ（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント → AI 連携。[ADR-1004](../adr/1004-windows-installer-is-inno-setup-over-subcommands.md)。`main/common/setup.go`）。**`gkill_server` にのみ登録** |
+| `autostart` | Windows のタスクを扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`register` / `start` はログオン時に gkill を起動するタスク、`register_semantic_cache` / `unregister_semantic_cache` は意味検索用のデータを毎日作るタスク（午前3時・最大2時間・電池では動かさない）、`stop` / `unregister` は両方、`status` は登録の状態を1行ずつ出す。毎日のタスクは `gkill_launcher --background_job semantic_cache generate_semantic_cache all --max_minutes 120` を動かし、ログは `logs/gkill_semantic_cache_console.log`（[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)） |
 | `mcp` | MCP サーバを起動（`--kind read\|write\|readwrite`、`--transport stdio\|http`、`--config <path>`。起動中の gkill_server への HTTP クライアント。`main/common/mcp.go`）。**`gkill_server` にのみ登録**されており、デスクトップアプリ `gkill` からは使えない |
 | `mcp schema-budget` | tools/list のバイト量を予算ファイルと突き合わせる（`--update` で書き直す）。`mcp` のサブコマンド |
 

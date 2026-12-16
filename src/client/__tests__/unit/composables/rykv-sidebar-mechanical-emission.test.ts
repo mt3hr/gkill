@@ -238,12 +238,18 @@ describe.each([
     ['rykv', createRykvView],
     ['mi', createMiView],
 ] as Array<[string, () => ReturnType<typeof createRykvView>]>)('%sサイドバーの意味検索', (_name, create) => {
-    async function create_connected_view() {
+    function config_with_model(): ApplicationConfig {
+        const application_config = new ApplicationConfig()
+        application_config.is_semantic_search_available = true
+        return application_config
+    }
+
+    async function create_connected_view(application_config: ApplicationConfig = config_with_model()) {
         const { view, props, emitted } = create()
         const base = view.generate_query('column-1')
         base.semantic_text = '旅行に行きたかった頃'
         base.keywords = '旅行に行きたかった頃'
-        const keyword_props = reactive({ find_kyou_query: base, application_config: new ApplicationConfig(), inited: true })
+        const keyword_props = reactive({ find_kyou_query: base, application_config, inited: true })
         const keyword_view = useKeywordQuery({ props: keyword_props as never, emits: vi.fn() as never })
         view.keyword_query.value = keyword_view as unknown as typeof view.keyword_query.value
         props.find_kyou_query = base
@@ -255,6 +261,15 @@ describe.each([
 
     test('「意味」の列の条件を同期した直後は emit しない', async () => {
         const { view, emitted } = await create_connected_view()
+        view.emits_current_query()
+        expect(updated_query_events(emitted)).toHaveLength(0)
+    })
+
+    // 出力した画面の設定は「モデルが無い」で焼かれる。読み替えると焼いた条件と食い違い、焼いた記録が条件で絞り直されて欠ける
+    test('HTML 出力では、モデルが無くても「意味」の列の条件を読み替えない', async () => {
+        const application_config = new ApplicationConfig()
+        application_config.for_export_kyou = true
+        const { view, emitted } = await create_connected_view(application_config)
         view.emits_current_query()
         expect(updated_query_events(emitted)).toHaveLength(0)
     })

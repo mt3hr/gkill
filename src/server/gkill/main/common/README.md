@@ -17,7 +17,7 @@ common/
 ├── add_tag_test.go        # add_tag のテスト
 ├── setup.go                      # setup サブコマンド（Windows インストーラーが呼ぶ。移行・自動起動・プラグイン・アカウントをこの順で）
 ├── setup_test.go                 # setup のテスト（account.db を書き換える偽のサーバで順序と冪等性）
-├── autostart.go                  # autostart サブコマンド（ログオン時タスクの登録・解除・起動・停止。Windows 専用）
+├── autostart.go                  # autostart サブコマンド（ログオン時タスクと、意味検索用のデータを毎日作るタスクの登録・解除・起動・停止。Windows 専用）
 ├── autostart_test.go             # autostart のテスト（タスクの XML・schtasks の呼び方）
 ├── plugin_install.go             # plugin サブコマンド（同梱プラグインを利用者のフォルダへ置く・外す。config.json は残す）
 ├── plugin_install_test.go        # plugin のテスト
@@ -25,7 +25,7 @@ common/
 ├── generate_plugin_cache_test.go # generate_plugin_cache のテスト（偽プラグインをヘルパープロセスで起動）
 ├── generate_semantic_cache.go    # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
 ├── generate_semantic_cache_test.go # generate_semantic_cache のテスト（偽のサーバを相手にする）
-├── install_tools.go              # install_tools サブコマンド（ffmpeg / ffprobe を入れる。中身は gkill/external_tools）
+├── install_tools.go              # install_tools サブコマンド（ffmpeg / ffprobe と意味検索のモデルを入れる。中身は gkill/external_tools）
 ├── install_tools_test.go         # install_tools のテスト（引数・ホームの決まり方。取得と展開のテストは external_tools 側）
 ├── password_admin.go      # reset_password サブコマンド／ローカル管理者セッションの発行
 ├── password_admin_test.go # password_admin.go のテスト
@@ -125,13 +125,13 @@ cobra のルートコマンドに登録されるサブコマンド群を定義�
 - `optimize` — データベース最適化
 - `update_cache` — キャッシュ手動更新
 - `clear_cache` — ディスク上の派生キャッシュ削除
-- `setup` / `autostart` / `plugin` — Windows インストーラーが呼ぶ（ADR-1004。`gkill_server` にだけ登録）。`setup` はファイルを写したあとの手順（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント）をこの順で行い、アカウントは起動中のサーバの既存 API で作る
+- `setup` / `autostart` / `plugin` — Windows インストーラーが呼ぶ（ADR-1004。`gkill_server` にだけ登録）。`setup` はファイルを写したあとの手順（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント）をこの順で行い、アカウントは起動中のサーバの既存 API で作る。`autostart` は意味検索用のデータを毎日作るタスクも扱い、`stop` と `unregister` は両方のタスクに効く（ADR-1007）
 - `generate_plugin_cache` — プラグインのキャッシュを稼働中サーバ無しで同期構築（定義は `generate_plugin_cache.go`。各プラグインバイナリを `--gkill-build-cache` で単独起動し、stdout の結果行 `built` / `no_cache` で成否を判定）
 - `generate_semantic_cache` — 意味検索用のデータを作る（定義は `generate_semantic_cache.go`。稼働中サーバの HTTP クライアント。ルールの検証は `add_tag` と共有する。ADR-0118）
 - `reset_password` — パスワードを無効化してリセットURLを再発行（定義は `password_admin.go`）
 - `mcp` — MCP サーバ（`--kind read|write|readwrite`、`--transport`、`--config`。子コマンド `schema-budget`。定義は `mcp.go`、実装は `gkill/mcp` パッケージ）
 - `add_tag` — 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（定義は `add_tag.go`。稼働中サーバの HTTP クライアント）
-- `install_tools` — ffmpeg / ffprobe を `$GKILL_HOME/tools` へ入れる（定義は `install_tools.go`、実装は `gkill/external_tools` パッケージ）。サーバには触らず、何度実行してもよい
+- `install_tools` — ffmpeg / ffprobe と意味検索のモデルを `$GKILL_HOME/tools` へ入れる（定義は `install_tools.go`、実装は `gkill/external_tools` パッケージ）。サーバには触らず、何度実行してもよい
 
 ## 関連ドキュメント
 

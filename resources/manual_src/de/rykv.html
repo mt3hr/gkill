@@ -90,6 +90,23 @@
     <li>Jede Datei lässt sich auch herunterladen. Zu große Dateien lassen sich nicht öffnen; dann erscheint ein Hinweis.</li>
   </ul>
 
+  <h3 id="meaning">Einträge mit ähnlicher Bedeutung suchen</h3>
+  <p>Wenn Sie bei „Stichwort“ die Schaltfläche „Bedeutung“ wählen, finden Sie Einträge mit ähnlichem Inhalt, auch wenn darin nicht dieselben Wörter stehen. Alles wird auf dem Computer berechnet, auf dem gkill läuft; es werden keine Einträge verschickt. Die Suche ist für japanisch geschriebene Einträge gedacht. Bei Einträgen in anderen Sprachen findet sie unter Umständen nicht das Gesuchte.</p>
+  <p>Bereiten Sie die Suche zuerst auf dem Computer vor, auf dem gkill läuft. Bei einer Installation mit dem Windows-Installationsprogramm liegt <code>gkill_server.exe</code> unter <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <ol>
+    <li>Installieren Sie das „Modell für die Bedeutungssuche“ (etwa 280 MB). Öffnen Sie z. B. die Eingabeaufforderung und führen Sie <code>gkill_server install_tools semantic</code> aus. Sie können auch das Windows-Installationsprogramm erneut ausführen, „Zusätzliche Werkzeuge hinzufügen oder entfernen“ wählen und „Modell für die Bedeutungssuche“ ankreuzen.</li>
+    <li>Führen Sie bei laufendem gkill <code>gkill_server generate_semantic_cache all</code> aus, um die Daten für die Suche vorzubereiten. Bei vielen Einträgen dauert das beim ersten Mal lange. Wenn Sie zwischendurch abbrechen, geht es beim nächsten Mal dort weiter.</li>
+    <li>Laden Sie die Seite neu und wählen Sie in der Seitenleiste bei „Stichwort“ die Schaltfläche „Bedeutung“. Schreiben Sie als Satz, was Sie suchen, und drücken Sie die Enter-Taste.</li>
+  </ol>
+  <ul>
+    <li>Aus den Einträgen, die zu den übrigen Bedingungen wie Tags und Zeitraum passen, erscheinen die 30 mit dem ähnlichsten Inhalt nach Datum und Uhrzeit. Es werden immer 30 ausgewählt, daher können auch Einträge dabei sein, die wenig damit zu tun haben.</li>
+    <li>Neue Einträge findet „Bedeutung“ erst, wenn ihre Daten vorbereitet sind. Gibt es Einträge ohne Daten, steht ihre Anzahl unter dem Eingabefeld.</li>
+    <li>Wenn Sie auf der Seite „Zusätzliche Werkzeuge“ des Windows-Installationsprogramms „Die Daten für die Bedeutungssuche täglich vorbereiten“ ankreuzen, geschieht das jeden Tag um 3 Uhr von selbst. War der Computer aus, geschieht es bei der nächsten Nutzung.</li>
+    <li>Das funktioniert auch, wenn Sie gkill von einem anderen Gerät aus öffnen, z. B. vom Smartphone. Läuft gkill_server unter Android in Termux, bereiten Sie es mit denselben Befehlen vor. Wenn Sie nur die Smartphone-App (Android) verwenden, lässt es sich nicht nutzen.</li>
+    <li>Bedingungen mit „Bedeutung“ können nicht geteilt werden. Stellen Sie vor dem Teilen auf „And“ oder „Or“ um.</li>
+    <li>Wenn Sie gkill mit einem anderen Basisordner betreiben, geben Sie ihn bei beiden Befehlen an, wie in <code>gkill_server --gkill_home_dir "〈Basisordner〉" install_tools semantic</code>. Zum Entfernen des Modells führen Sie <code>gkill_server install_tools semantic --remove</code> aus. Danach wird „Bedeutung“ nicht mehr angeboten, und gespeicherte Bedingungen, die es verwendet haben, werden zu einer Stichwortsuche mit demselben Text.</li>
+  </ul>
+
   <h3>Gespeicherte Suchbedingungen aufrufen</h3>
   <p>Bedingungen, die Sie in den Einstellungen unter „Suchbedingungen“ mit einem Namen gespeichert haben, rufen Sie über die runde Schaltfläche unten rechts in der Seitenleiste („Gespeicherte Suchbedingungen“) auf. Wenn Sie einen Namen wählen, werden diese Bedingungen unverändert in die Seitenleiste übernommen. Solange Sie keine gespeichert haben, erscheint die Schaltfläche nicht.</p>
 
@@ -200,7 +217,7 @@
     </tr>
     <tr>
       <td>Stichwort</td>
-      <td>Geben Sie ein Wort ein und drücken Sie die Enter-Taste. Mehrere Wörter trennen Sie mit Leerzeichen. Einträge mit einem Wort, vor das Sie „-“ setzen, erscheinen nicht mehr. Mit der Schaltfläche links mit zwei überlappenden Kreisen wechseln Sie zwischen „enthält alle Wörter“ und „enthält eines der Wörter“.</td>
+      <td>Geben Sie ein Wort ein und drücken Sie die Enter-Taste. Mehrere Wörter trennen Sie mit Leerzeichen. Einträge mit einem Wort, vor das Sie „-“ setzen, erscheinen nicht mehr. Mit den Schaltflächen über dem Eingabefeld wählen Sie „And“ (enthält alle Wörter) oder „Or“ (enthält eines der Wörter). Die Schaltfläche „Bedeutung“ erscheint nach der Vorbereitung („<a href="#meaning">Einträge mit ähnlicher Bedeutung suchen</a>“ oben).</td>
     </tr>
     <tr>
       <td>Ablage</td>
@@ -208,11 +225,11 @@
     </tr>
     <tr>
       <td>Tag</td>
-      <td>Kreuzen Sie die Tags an, die Sie sehen möchten. Mit der Schaltfläche links wechseln Sie zwischen „Einträge mit allen Tags“ und „Einträge mit einem der Tags“. Wenn Sie das Häkchen der Überschrift entfernen, wird nicht nach Tags eingegrenzt (setzen Sie es wieder, wird erneut nach den gewählten Tags eingegrenzt).</td>
+      <td>Kreuzen Sie die Tags an, die Sie sehen möchten. Mit den Schaltflächen darüber wählen Sie „And“ (Einträge mit allen Tags) oder „Or“ (Einträge mit einem der Tags). Wenn Sie das Häkchen der Überschrift entfernen, wird nicht nach Tags eingegrenzt (setzen Sie es wieder, wird erneut nach den gewählten Tags eingegrenzt).</td>
     </tr>
     <tr>
       <td>Status</td>
-      <td>Zeigt nur Einträge, die angelegt wurden, während ein bestimmter Zeiteintrag lief. Geben Sie bei „Status-Schlüsselwort“ ein Wort aus dem Titel des Zeiteintrags ein oder kreuzen Sie bei „Status-Tag“ Tags an, um nach den Tags des Zeiteintrags zu wählen. Damit sehen Sie z. B. nur die Notizen, die während des Zeiteintrags „Lesen“ angelegt wurden.</td>
+      <td>Zeigt nur Einträge, die angelegt wurden, während ein bestimmter Zeiteintrag lief. Geben Sie bei „Status-Schlüsselwort“ ein Wort aus dem Titel des Zeiteintrags ein oder kreuzen Sie bei „Status-Tag“ Tags an, um nach den Tags des Zeiteintrags zu wählen. Bei mehreren Wörtern oder Tags legen Sie jeweils mit „And“ und „Or“ fest, ob alle passen müssen oder eines genügt. Damit sehen Sie z. B. nur die Notizen, die während des Zeiteintrags „Lesen“ angelegt wurden.</td>
     </tr>
     <tr>
       <td>Zeitraum (Tageszeit)</td>

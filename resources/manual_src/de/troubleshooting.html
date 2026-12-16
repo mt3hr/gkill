@@ -195,16 +195,16 @@
   <h2 id="video">Wenn Vorschaubilder von Videos fehlen oder manche Videos sich nicht abspielen lassen</h2>
   <p>Um Vorschaubilder von Videos zu erzeugen und Videos umzuwandeln, die der Browser nicht abspielen kann, braucht der Computer, auf dem gkill läuft, ein weiteres Programm namens <code>ffmpeg</code>. Auch die Vorschaubilder von Fotos vom iPhone und ähnlichen Geräten (HEIC) werden damit erzeugt. Es ist in gkill nicht enthalten. So installieren Sie es:</p>
   <ol>
-    <li>Öffnen Sie auf dem Computer, auf dem gkill läuft, z. B. die Eingabeaufforderung und führen Sie <code>gkill_server install_tools</code> aus. Bei einer Installation mit dem Windows-Installationsprogramm liegt <code>gkill_server.exe</code> unter <code>%LOCALAPPDATA%\Programs\gkill</code>. gkill kann dabei weiterlaufen.</li>
+    <li>Öffnen Sie auf dem Computer, auf dem gkill läuft, z. B. die Eingabeaufforderung und führen Sie <code>gkill_server install_tools ffmpeg</code> aus. Bei einer Installation mit dem Windows-Installationsprogramm liegt <code>gkill_server.exe</code> unter <code>%LOCALAPPDATA%\Programs\gkill</code>. gkill kann dabei weiterlaufen.</li>
     <li>Sobald „installed“ erscheint, laden Sie die Seite von gkill neu. Die Vorschaubilder werden nacheinander erzeugt, sobald sie in der Liste erscheinen.</li>
   </ol>
   <ul>
     <li>Bei einer Installation mit dem Windows-Installationsprogramm können Sie dieses auch erneut ausführen, „Zusätzliche Werkzeuge hinzufügen oder entfernen“ wählen und <code>ffmpeg</code> auswählen. Der Befehl oben ist dann nicht nötig.</li>
     <li>Es werden etwa 120 MB (unter Linux etwa 60–70 MB) von der Website des Anbieters geladen und im Basisordner von gkill unter <code>tools</code> abgelegt. Ist <code>ffmpeg</code> schon auf dem Computer, wird dieses verwendet und nichts geladen.</li>
-    <li>Ist es installiert und die Vorschaubilder fehlen trotzdem (z. B. wenn gkill als Windows-Dienst läuft), führen Sie <code>gkill_server install_tools --ignore_path</code> aus. Dann wird ein eigenes Exemplar nur für gkill installiert.</li>
-    <li>Wenn Sie gkill mit einem anderen Basisordner betreiben, geben Sie ihn wie in <code>gkill_server --gkill_home_dir "〈Basisordner〉" install_tools</code> an.</li>
+    <li>Ist es installiert und die Vorschaubilder fehlen trotzdem (z. B. wenn gkill als Windows-Dienst läuft), führen Sie <code>gkill_server install_tools ffmpeg --ignore_path</code> aus. Dann wird ein eigenes Exemplar nur für gkill installiert.</li>
+    <li>Wenn Sie gkill mit einem anderen Basisordner betreiben, geben Sie ihn wie in <code>gkill_server --gkill_home_dir "〈Basisordner〉" install_tools ffmpeg</code> an.</li>
     <li>Das gilt auch, wenn gkill_server unter Android in Termux läuft (dabei wird <code>pkg install ffmpeg</code> ausgeführt). Mit der Smartphone-App (Android) lässt es sich nicht nutzen. Wo die automatische Installation nicht möglich ist, wird angezeigt, wie Sie es selbst installieren.</li>
-    <li>Nach der Installation werden umgewandelte Videos vorgehalten, die Speicherplatz belegen. Zum Entfernen führen Sie <code>gkill_server install_tools --remove</code> aus.</li>
+    <li>Nach der Installation werden umgewandelte Videos vorgehalten, die Speicherplatz belegen. Zum Entfernen führen Sie <code>gkill_server install_tools ffmpeg --remove</code> aus.</li>
   </ul>
 
   <h2>Die Smartphone-App (Android) startet nicht oder bleibt beim Erlauben-Bildschirm</h2>

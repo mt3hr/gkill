@@ -40,7 +40,7 @@ $HOME/gkill/
 │   ├── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
 │   └── gkill_plugin_<name>.log        # プラグイン <name> の統合ログ（レベル別の gkill_plugin_<name>_<level>.log も同じ接頭辞。プラグイン1本につき8ファイル）
 ├── backups/                         # migrate が移行の前に取る設定 DB の写し（migrate_<元の版>_to_<新しい版>_<日時>/。自動では消さない）
-├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<版>-<乱数>/ と、使う版を指す ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）。意味検索のモデルも semantic/ に同じ形で置く（ADR-0118）
+├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<版>-<乱数>/ と、使う版を指す ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）。意味検索のモデルも semantic/ に同じ形で置く
 ├── lib/base_directory/              # ライブラリファイル
 └── tls/                             # TLS証明書（オプション）
     ├── cert.cer
@@ -112,10 +112,11 @@ $HOME/gkill/
    - 自動起動: ログオン時タスク `gkill`（ログイン中の Windows 利用者で、窓なしの `gkill_launcher.exe` が `gkill_server.exe` を起動する）
    - ファイルを写したあとに、`gkill_server setup` が「止める → migrate → タスクの登録 → プラグイン → 起動 → アカウント → AI 連携」を行う
    - AI 連携: 入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）を選ぶと、その設定に gkill の MCP サーバを登録する（[ADR-1005](../adr/1005-installer-registers-gkill-to-ai-clients.md)）
-   - 追加ツール: ffmpeg を選ぶと、`setup` の後に `install_tools ffmpeg --ignore_path` を流す（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。この PC で使える ffmpeg がもうあれば、新規のインストールではページを出さない。失敗しても gkill は使える状態で終わる
+   - 追加ツール: ffmpeg・意味検索のモデルを選ぶと、`setup` の後に `install_tools <名前> --ignore_path` を流す（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。この PC で使える ffmpeg がもうあれば、新規のインストールでは ffmpeg を並べない。失敗しても gkill は使える状態で終わる
+   - 意味検索用のデータを毎日作る: モデルを選んだときだけ選べて、最初からオン。`autostart register_semantic_cache` で毎日のタスクを登録する（[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)。§9.5）
 3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・AI 連携の設定の変更・追加ツールを入れる／外す・アンインストールを選べる。更新でも `setup` が `migrate` を流す。追加ツールは、それを選んだときだけ触る
 4. 起動に失敗したときの理由は `$GKILL_HOME/logs/gkill_server_console.log`（サーバの標準出力と標準エラー）に残る
-5. タスクの手動操作: `gkill_server autostart stop|start|register|unregister`（インストール先の exe で）
+5. タスクの手動操作: `gkill_server autostart stop|start|register|unregister`（インストール先の exe で）。意味検索用のデータを毎日作るタスクは `register_semantic_cache|unregister_semantic_cache`、2つの登録の状態は `status`。`stop` と `unregister` は両方のタスクに効く
 6. AI 連携の手動操作: `gkill_server ai_clients detect` / `add --clients <列>|detected --kind read|readwrite` / `remove --clients <列>|--managed`・`stop [--exe <exe>]`（AI アプリが起こした gkill の MCP サーバを止める。インストーラーが上書き・削除の前に呼ぶ）（`--name` で項の名前を変えられる。既定は `gkill`）
 
 ### 3.2 Windows/Linux（サーバーモード）
@@ -371,7 +372,7 @@ gkill のデータは全て **ファイルベース**（SQLite3 + 通常ファ�
 | TLS証明書 | `$HOME/gkill/tls/` | TLS使用時のみ |
 | キャッシュ | `$HOME/gkill/caches/`（`zip_cache/` 含む） | 任意（再生成可能） |
 | ログ | `$HOME/gkill/logs/` | 任意 |
-| 外部ツール | `$HOME/gkill/tools/` | 不要（`install_tools` で入れ直せる。OS が違う端末へ写しても動かない） |
+| 外部ツール・意味検索のモデル | `$HOME/gkill/tools/` | 不要（`install_tools` で入れ直せる。ffmpeg は OS が違う端末へ写しても動かない） |
 
 ### 5.2 バックアップ手順（時点整合の取り方）
 
@@ -671,7 +672,7 @@ gkill_server generate_video_cache ユーザーID
 | `ffmpeg` / `ffprobe` | 動画のサムネイル・互換動画の変換、Go で読めない静止画（HEIC / BMP / TIFF …）のサムネイル | 動画のサムネイルと互換動画は作られない（失敗の印は残らず、入れれば作られる）。静止画は Go で読める形式（JPEG / PNG / GIF / WebP）だけ |
 | `vips`（libvips 8.5 以降の CLI） | 静止画のサムネイル。12MP 級の JPEG と HEIC で Go より数倍速い（JPEG / HEIC は縮小しながら復号する）。Go で読めて小さい画像（スクリーンショット級）は vips があっても Go で作る | Go → ffmpeg の経路で作られる（遅くなるだけ） |
 
-**ffmpeg / ffprobe は `gkill_server install_tools` で入れる**（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。配布元から取って `$HOME/gkill/tools/ffmpeg/` に置くので、PATH を通す必要も、サーバを再起動する必要も無い。
+**ffmpeg / ffprobe は `gkill_server install_tools ffmpeg` で入れる**（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。配布元から取って `$HOME/gkill/tools/ffmpeg/` に置くので、PATH を通す必要も、サーバを再起動する必要も無い。
 
 | 環境 | 入れ方 |
 |---|---|
@@ -762,17 +763,26 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 
 キーワード欄の「意味」は、言葉が一致しなくても意味の近い記録を探す（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。計算は全部この端末の中で行い、記録を外へ送らない。
 
-- **モデルが要る。** `$HOME/gkill/tools/semantic/` に置いてあるときだけ、画面に「意味」が出る。使うたびに探すので、置いた後の再起動は要らない。入れるサブコマンドはまだ無い。手で置くときは、`semantic/<フォルダー名>/` に `config.json`・`model.safetensors`・`tokenizer.model` を入れ、`semantic/installed.json` に `{"source": "gkill", "version": "<モデルの名前と版>", "dir": "<フォルダー名>"}` を書く（`external_tools/semantic_model.go`）。対応しているのは ruri-v3 の系列だけ
+- **モデルが要る。** `$HOME/gkill/tools/semantic/` に置いてあるときだけ、画面に「意味」が出る。使うたびに探すので、入れた後の再起動は要らない
+  - `gkill_server install_tools semantic` で入れる（Hugging Face の `cl-nagoya/ruri-v3-70m` を、版を固定して取る。約 282 MB。`catalog.go` の値）。Windows のインストーラーの「追加ツール」のページでも選べる。どの環境でも同じものを使い、Termux・32 ビット ARM の Linux でも入る
+  - 日本語向けのモデルなので、ほかの言語の記録では当たりにくい
+  - 外すのは `install_tools semantic --remove`。動いている gkill が読み込んでいる間は消せないことがある（10 分使わなければ手放すので、その後でもう一度）。作ったデータは残る
 - **データは自分で作る。** `gkill_server generate_semantic_cache <all|ユーザーID...>` が、まだ作っていない文だけを計算する。サーバは勝手に作り始めない
   - サーバが動いている必要がある。計算はコマンドの側で CPU の半分まで使う
   - 途中で止めても（`Ctrl+C` でもよい）、次は続きから作る。`--max_minutes 120` のように時間を区切れる
   - `--rules_file` に `add_tag` と同じ形の検索条件（`tag` は無くてよい）を渡すと、一致する記録だけを対象にする
   - ホームを変えて動かしているときは、サーバと同じ `--gkill_home_dir` と `--address` を付ける
+- **毎日作るには、Windows では `gkill_server autostart register_semantic_cache` でタスクを登録する**（インストーラーの「追加ツール」のページでも選べる。[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)）
+  - 毎日午前3時に、最大2時間だけ作る。PC が動いていなかった日は、次に使い始めたときに動く。電池では動かない。残りは次の日に続きから作る
+  - gkill が動いていない日は何もせず終わる（窓は出ない）。結果と理由は `logs/gkill_semantic_cache_console.log`（前回の分は `.prev.log`）
+  - やめるのは `autostart unregister_semantic_cache`。`autostart stop` と `unregister` は、ログオン時のタスクと一緒にこれも止める・消す
+  - gkill の更新・修復では、登録したかどうかは変わらない
+  - Linux・Termux では、cron などから `generate_semantic_cache all --max_minutes 120` を呼ぶ（gkill には登録のしくみが無い）
 - **記録を足したら、もう一度動かす。** 作っていない文のある記録の数は、「意味」で検索したときにキーワード欄の下に出る
 - データは端末ごとに `caches/semantic_cache/` に持つ。端末の間では同期しない。モデルの版が変わると全部作り直しになる
 - モデルとデータは使ったときにメモリへ読み、10 分使わなければ手放す（合わせて数百 MB）
 
-**「意味」が出ない:** モデルが置かれていない。**「意味検索のモデルを読み込めないため、意味で探せませんでした」と出る:** 列の条件が「意味」のまま残っていて、モデルが無いか読めない（読めない理由は `gkill_error.log` の `error at load or run semantic model`）。**0件になる:** データをまだ作っていない（未作成の件数が出る）か、ほかの条件で記録が残っていない。
+**「意味」が出ない:** モデルが入っていない（`install_tools --list` の `tool=semantic` の行で分かる）。サービスなど別の利用者で動かしているなら、同じホームへ入れたかを確かめる。このとき、前に「意味」で保存した列や検索条件は、同じ文のワード検索として開く。**「意味検索のモデルを読み込めないため、意味で探せませんでした」と出る:** 画面を開いたままモデルを消した（再読込すれば直る）か、モデルのファイルを読めない（理由は `gkill_error.log` の `error at load or run semantic model`）。**0件になる:** データをまだ作っていない（未作成の件数が出る）か、ほかの条件で記録が残っていない。
 
 ---
 
@@ -805,7 +815,8 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server reset_password ユーザーID...` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示する。account.db を直接開くのでサーバー稼働中でも実行できる。パスワードはArgon2idで保存されておりDBから復元できないため、**管理者がパスワードを忘れたときやトークンが期限切れになったときの唯一の復帰経路**（`main/common/password_admin.go`） |
 | `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント。**`gkill_server` にのみ登録**）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |
 | `gkill_server mcp schema-budget [--update]` | tools/list のバイト量を予算ファイル `src/server/gkill/mcp/tool_schema_budget.json` と突き合わせる。`--update` で予算を書き直す（ソースツリー上でだけ意味を持つ） |
-| `gkill_server install_tools [all\|ffmpeg] [--list\|--remove\|--ignore_path]` | ffmpeg / ffprobe を `$HOME/gkill/tools/` へ入れる（`main/common/install_tools.go`）。何度実行してもよく、入っていれば通信しない。サーバは動いていてもよい。`--list` は1行1件で状態を出す（`tool=ffmpeg installed=1 source=gkill version=… path=…`）。失敗したら今までの状態のまま exit 1。詳細は §9.3 |
+| `gkill_server install_tools [all\|ffmpeg\|semantic] [--list\|--remove\|--ignore_path]` | ffmpeg / ffprobe と意味検索のモデルを `$HOME/gkill/tools/` へ入れる（`main/common/install_tools.go`。引数なしは両方）。何度実行してもよく、入っていれば通信しない。サーバは動いていてもよい。`--list` は1行1件で状態を出す（`tool=ffmpeg installed=1 source=gkill version=… path=…`）。失敗したら今までの状態のまま exit 1。詳細は §9.3・§9.5 |
+| `gkill_server autostart <register\|unregister\|start\|stop\|register_semantic_cache\|unregister_semantic_cache\|status>` | Windows のタスク（ログオン時に gkill を起動する・意味検索用のデータを毎日作る）を扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`stop` と `unregister` は両方のタスクに効く。`status` は何も変えない。詳細は §3.1a・§9.5 |
 
 ## 11. MCP HTTPサーバーのデプロイ
 

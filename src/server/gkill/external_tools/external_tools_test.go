@@ -156,7 +156,7 @@ func newTestInstaller(t *testing.T, site *fakeSite, dist distribution) (*install
 		toolsDir:      ToolsDir(),
 		platform:      "test/arch",
 		glibcVersion:  func() string { return "" },
-		distributions: map[string]distribution{"test/arch": dist},
+		distributions: map[string]map[string]distribution{PackageFFMPEG: {"test/arch": dist}},
 		client:        client,
 		stallTimeout:  10 * time.Second,
 		retryWait:     time.Millisecond,
@@ -256,7 +256,7 @@ func TestInstallRejectsUnexpectedContentAndKeepsCurrentVersion(t *testing.T) {
 
 	next := site.publish(t, "9.2")
 	next.Archives[0].SHA256 = strings.Repeat("0", 64)
-	i.distributions["test/arch"] = next
+	i.distributions[PackageFFMPEG]["test/arch"] = next
 	requests := site.requestCount()
 	err := i.install(t.Context(), PackageFFMPEG, InstallOptions{})
 	if err == nil || !strings.Contains(err.Error(), "確かめてある中身と違う") {
@@ -358,7 +358,7 @@ func TestInstallDoesNotRetryNotFound(t *testing.T) {
 	dist.Archives[0].URL = site.server.URL + "/missing.zip"
 	i, _ := newTestInstaller(t, site, dist)
 	i.platform = "linux/amd64"
-	i.distributions = map[string]distribution{"linux/amd64": dist}
+	i.distributions[PackageFFMPEG] = map[string]distribution{"linux/amd64": dist}
 	err := i.install(t.Context(), PackageFFMPEG, InstallOptions{})
 	if err == nil || !strings.Contains(err.Error(), "404") || !strings.Contains(err.Error(), "apt install ffmpeg") {
 		t.Fatalf("理由と案内が出ていない: %v", err)
@@ -502,7 +502,7 @@ func TestInstallSwitchesToNewVersionAndCleansUpLater(t *testing.T) {
 	}
 	oldTool := mustLookup(t, FFMPEG)
 
-	i.distributions["test/arch"] = site.publish(t, "9.2")
+	i.distributions[PackageFFMPEG]["test/arch"] = site.publish(t, "9.2")
 	if status := i.status(PackageFFMPEG); !status.UpdateAvailable {
 		t.Errorf("新しい版があると出ていない: %+v", status)
 	}
@@ -587,7 +587,7 @@ func TestInstallRefusesTooOldGlibcBeforeDownloading(t *testing.T) {
 			dist.MinGlibc = "2.35"
 			i, _ := newTestInstaller(t, site, dist)
 			i.platform = "linux/test"
-			i.distributions = map[string]distribution{"linux/test": dist}
+			i.distributions[PackageFFMPEG] = map[string]distribution{"linux/test": dist}
 			i.glibcVersion = func() string { return tt.glibc }
 
 			if status := i.status(PackageFFMPEG); status.Installable != tt.installable || (status.DownloadBytes > 0) != tt.installable {
@@ -713,7 +713,7 @@ func TestLookupNoticesInstallationByAnotherProcess(t *testing.T) {
 	if _, ok := Lookup(FFMPEG); ok {
 		t.Fatal("入れる前から見つかっている")
 	}
-	if err := i.installDistribution(t.Context(), PackageFFMPEG, i.distributions["test/arch"]); err != nil {
+	if err := i.installDistribution(t.Context(), PackageFFMPEG, i.distributions[PackageFFMPEG]["test/arch"]); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(lookupCacheTTL + 10*time.Second)
@@ -745,9 +745,13 @@ func TestLookupSkipsRelativePathEntries(t *testing.T) {
 }
 
 func TestParsePackageNames(t *testing.T) {
-	for _, args := range [][]string{nil, {"all"}, {"ffmpeg"}, {"ffmpeg", "ffmpeg"}, {"ffmpeg", "all"}} {
-		if names, err := ParsePackageNames(args); err != nil || !slices.Equal(names, []string{"ffmpeg"}) {
-			t.Errorf("ParsePackageNames(%v) = %v, %v", args, names, err)
+	all := []string{"ffmpeg", "semantic"}
+	for _, tt := range []struct{ args, want []string }{
+		{nil, all}, {[]string{"all"}, all}, {[]string{"semantic", "all"}, all},
+		{[]string{"ffmpeg"}, []string{"ffmpeg"}}, {[]string{"ffmpeg", "ffmpeg"}, []string{"ffmpeg"}}, {[]string{"semantic"}, []string{"semantic"}},
+	} {
+		if names, err := ParsePackageNames(tt.args); err != nil || !slices.Equal(names, tt.want) {
+			t.Errorf("ParsePackageNames(%v) = %v, %v", tt.args, names, err)
 		}
 	}
 	if _, err := ParsePackageNames([]string{"ffprobe"}); err == nil {

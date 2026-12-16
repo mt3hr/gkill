@@ -14,6 +14,7 @@ import type CalendarQuery from '@/pages/views/calendar-query.vue'
 import type MapQuery from '@/pages/views/map-query.vue'
 import type PeriodOfTimeQuery from '@/pages/views/period-of-time-query.vue'
 import { SavedFindQueryConfig, type SavedFindQueryItem } from '@/classes/datas/config/saved-find-query-config'
+import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 
 export function useRykvQueryEditorSideBar(options: {
     props: RykvQueryEditorSidebarProps,
@@ -308,6 +309,7 @@ export function useRykvQueryEditorSideBar(options: {
     // query_id は列の恒久IDなので、保存条件のものは使わず必ず現在の列のIDを維持する
     async function apply_saved_query(item: SavedFindQueryItem): Promise<void> {
         const find_query = item.find_kyou_query.clone()
+        replace_unusable_semantic_text(find_query, props.application_config)
         find_query.query_id = query.value.query_id
         query.value = find_query
         timeis_query.value?.update_check(find_query.timeis_tags ?? [], CheckState.checked, true, true)

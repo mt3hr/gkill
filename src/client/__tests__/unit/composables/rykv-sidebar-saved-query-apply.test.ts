@@ -100,6 +100,24 @@ describe('rykvサイドバーの保存済み検索条件適用', () => {
         expect(item.find_kyou_query.tags).toEqual(['旅行'])
     })
 
+    test('モデルの無い環境では、保存した「意味」の条件を同じ文のワード検索として適用する。保存した条件は書き換えない', async () => {
+        const saved_query = new FindKyouQuery()
+        saved_query.keywords = '旅行の計画'
+        saved_query.semantic_text = '旅行の計画'
+        const config = new SavedFindQueryConfig()
+        config.saved_rykv_find_kyou_querys = [{ id: 'item-1', title: '意味の条件', find_kyou_query: saved_query }]
+        const { view, emitted } = createView(config.to_json())
+
+        const item = view.saved_find_querys.value[0]
+        await view.apply_saved_query(item)
+
+        const applied = emitted[0].payload as FindKyouQuery
+        expect(applied.semantic_text, '使えない「意味」のまま適用している').toBeNull()
+        expect(applied.words, '非null=キーワードフィルタ有効').toEqual([])
+        expect(applied.keywords).toBe('旅行の計画')
+        expect(item.find_kyou_query.semantic_text).toBe('旅行の計画')
+    })
+
     test('saved_find_querys は設定が無ければ空（FAB非表示条件）、あれば件数分', () => {
         const empty = createView()
         expect(empty.view.saved_find_querys.value).toEqual([])

@@ -198,12 +198,12 @@ src/server/
     ├── dvnf/                       # DVNF（DeVice Name Folder Naming Framework）
     │   ├── dvnf.go                 # DVNFコア（タイムスタンプベース命名）
     │   └── cmd/                    # DVNFコマンド（get/copy/move）
-    ├── external_tools/             # 外部ツール（ffmpeg / ffprobe / vips）を探す・入れる（dao/reps と install_tools サブコマンドの両方が使う。ADR-1006）
+    ├── external_tools/             # 外部ツール（ffmpeg / ffprobe / vips）と意味検索のモデルを探す・入れる（dao/reps と install_tools サブコマンドの両方が使う。ADR-1006）
     │   ├── external_tools.go       # 探す（$HOME/gkill/tools/ → PATH）
     │   ├── catalog.go              # 環境ごとの配布物の表（版を固定した URL・大きさ・SHA-256）
     │   ├── download.go             # 取得・照合・展開
     │   ├── install.go              # 入れる・外す・状態
-    │   └── semantic_model.go       # 意味検索のモデルを探す（$HOME/gkill/tools/semantic/）
+    │   └── semantic_model.go       # 意味検索のモデルを探す・読めるかを確かめる（$HOME/gkill/tools/semantic/）
     ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
     └── main/                       # エントリーポイント
         ├── common/                 # 共通初期化・CLIコマンド
@@ -213,16 +213,16 @@ src/server/
         │   ├── generate_semantic_cache.go # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
         │   ├── password_admin.go   # reset_password サブコマンド、ローカル管理者セッションの発行
         │   ├── setup.go            # setup サブコマンド（Windows インストーラーが呼ぶ。移行・自動起動・プラグイン・アカウント）
-        │   ├── autostart.go        # autostart サブコマンド（ログオン時タスク。Windows 専用）
+        │   ├── autostart.go        # autostart サブコマンド（ログオン時タスクと、意味検索用のデータを毎日作るタスク。Windows 専用）
         │   ├── plugin_install.go   # plugin サブコマンド（同梱プラグインを利用者のフォルダへ置く・外す）
         │   ├── ai_clients.go       # ai_clients サブコマンド（AI アプリに MCP を登録する・外す。_files.go が JSON/TOML の編集）
-        │   ├── install_tools.go    # install_tools サブコマンド（ffmpeg / ffprobe を $HOME/gkill/tools/ へ入れる。中身は external_tools）
+        │   ├── install_tools.go    # install_tools サブコマンド（ffmpeg / ffprobe と意味検索のモデルを $HOME/gkill/tools/ へ入れる。中身は external_tools）
         │   ├── gkill_options/      # CLIフラグ・ディレクトリ構造定義
         │   ├── gkill_log/          # ログ設定
         │   └── threads/            # ゴルーチンプール（セマフォ）
         ├── gkill_server/
         │   └── main.go             # gkill_server エントリーポイント（ヘッドレスHTTP）
-        ├── gkill_launcher/         # 窓を持たない起動用 exe（ログオン時タスクが起動し、gkill_server.exe を窓なしで起動する。Windows 専用）
+        ├── gkill_launcher/         # 窓を持たない起動用 exe（2つのタスクが起動し、gkill_server.exe を窓なしで起動する。Windows 専用）
         └── gkill/
             └── main.go             # gkill エントリーポイント（デスクトップアプリ）
 ```

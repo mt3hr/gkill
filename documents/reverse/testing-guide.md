@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 1889 | 295 | Go `testing` |
-| フロントエンド ユニット | 2555 | 224 | Vitest |
-| フロントエンド E2E | 278 | 56（+auth.setup.ts） | Playwright |
+| Go バックエンド | 1901 | 296 | Go `testing` |
+| フロントエンド ユニット | 2563 | 224 | Vitest |
+| フロントエンド E2E | 279 | 56（+auth.setup.ts） | Playwright |
 | MCP サーバ | 1220 | 49 | Go `testing` |
-| ツール | 283 | 9 | Vitest |
+| ツール | 284 | 9 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 248 | 20 | JUnit 4 + MockK |
-| **合計** | **6,530** | **657** | |
+| **合計** | **6,552** | **658** | |
 
 数え直すコマンド:
 
@@ -273,7 +273,7 @@ src/server/gkill/
 │   ├── cached_rep_insert_alignment_test.go ← INSERT の列並びと引数の並びの一致
 │   └── source_conventions_scan_test.go ← 規約9件のソース走査（下記）
 ├── dvnf/                              ← DVNF ファイル管理（3ファイル。copyFile の実ファイル操作を含む）
-├── external_tools/external_tools_test.go ← ffmpeg を入れる・探す（偽の https の配布サーバ。ADR-1006）
+├── external_tools/external_tools_test.go ← ffmpeg を入れる・探す（偽の https の配布サーバ。ADR-1006。意味検索のモデルは semantic_model_test.go）
 ├── semantic/model_test.go             ← 意味検索のモデルの計算（PyTorch の出力と一致すること。保存は api/semantic_search/vector_store_test.go。ADR-0118）
 └── main/                              ← CLI・エントリポイント（30ファイル）
     ├── common/print_started_message_test.go ← 起動行 `Access your record space at : <URL>` が1行だけ・実際の待受と同じプロトコルで出ること（Android が標準出力から拾う。食い違っても Go 側にエラーは出ない）
@@ -386,7 +386,7 @@ src/client/__tests__/
 ### 3.3 フロントエンド E2E（`src/client/__tests__/e2e/`）
 
 コンポーネントを持つ13ルートすべてを Playwright で検証し、CRUD 操作フローもカバーします
-（56 specファイル + auth.setup.ts、278テスト宣言）。各テストでは以下を共通チェックします：
+（56 specファイル + auth.setup.ts、279テスト宣言）。各テストでは以下を共通チェックします：
 
 - **JS エラー検出**: ページ遷移時にコンソールエラーがないことを検証
 - **インタラクティブ操作**: ボタンクリック、フォーム入力、ダイアログ開閉

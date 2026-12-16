@@ -90,6 +90,23 @@
     <li>You can also download each file. Files that are too large cannot be opened, and a message says so.</li>
   </ul>
 
+  <h3 id="meaning">Find records that are close in meaning</h3>
+  <p>Choose “Meaning” in “Keyword” to find records whose content is close even if they do not contain the same words. Everything is computed on the computer running gkill, and no records are sent out. It is made for records written in Japanese; with records in other languages it may not find what you want.</p>
+  <p>Before using it, prepare it on the computer running gkill. If you installed with the Windows installer, <code>gkill_server.exe</code> is in <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <ol>
+    <li>Install the “Meaning search model” (about 280 MB). Open a command prompt or similar and run <code>gkill_server install_tools semantic</code>. You can also run the Windows installer again, choose “Add or remove extra tools”, and select “Meaning search model”.</li>
+    <li>With gkill running, run <code>gkill_server generate_semantic_cache all</code> to prepare the data for searching. If you have many records, the first time takes a long time. If you stop it partway, it continues from there next time.</li>
+    <li>Reload the screen and choose “Meaning” in “Keyword” in the sidebar. Type what you are looking for as a sentence and press Enter.</li>
+  </ol>
+  <ul>
+    <li>From the records that match your other conditions, such as tags and period, the 30 closest in content are listed in order of date and time. It always picks 30, so some records may have little to do with what you typed.</li>
+    <li>“Meaning” does not find newly added records until their data is prepared. If some records have no data yet, their number is shown below the field.</li>
+    <li>If you select “Prepare the data for meaning search every day” on the Windows installer's “Extra tools” page, it is done automatically at 3 a.m. every day. If the computer was off, it is done the next time you use it.</li>
+    <li>It also works when you open gkill from another device, such as a smartphone. If you run gkill_server in Termux on Android, the same commands prepare it. It cannot be used if you only use the smartphone (Android) app.</li>
+    <li>Conditions that use “Meaning” cannot be shared. Switch to “And” or “Or” before sharing.</li>
+    <li>If you run gkill with its home folder changed, specify it in both commands, as in <code>gkill_server --gkill_home_dir "〈home folder〉" install_tools semantic</code>. To remove the model, run <code>gkill_server install_tools semantic --remove</code>. Once it is removed, “Meaning” is no longer offered, and saved conditions that used it become a keyword search with the same text.</li>
+  </ul>
+
   <h3>Bring up saved search conditions</h3>
   <p>Conditions you have named and saved in “Search Conditions” in the settings can be brought up from the round button at the bottom right of the sidebar (“Saved Search Conditions”). Choose a name, and those conditions are put into the sidebar as they are. If you have not saved any, the button does not appear.</p>
 
@@ -200,7 +217,7 @@
     </tr>
     <tr>
       <td>Keyword</td>
-      <td>Type words and press Enter. You can enter several words separated by spaces. Records containing a word that starts with “-” are no longer shown. The button with two overlapping circles on the left switches between “contains all the words” and “contains any of the words”.</td>
+      <td>Type words and press Enter. You can enter several words separated by spaces. Records containing a word that starts with “-” are no longer shown. With the buttons above the field, choose “And” (contains all the words) or “Or” (contains any of the words). The “Meaning” button appears once you have prepared it (“<a href="#meaning">Find records that are close in meaning</a>” above).</td>
     </tr>
     <tr>
       <td>Repository</td>
@@ -208,11 +225,11 @@
     </tr>
     <tr>
       <td>Tag</td>
-      <td>Check the tags you want to see. The button on the left switches between “records with all the tags” and “records with any of the tags”. If you uncheck the heading, records are not narrowed down by tag (check it again to narrow down by the tags you had chosen again).</td>
+      <td>Check the tags you want to see. With the buttons above them, choose “And” (records with all the tags) or “Or” (records with any of the tags). If you uncheck the heading, records are not narrowed down by tag (check it again to narrow down by the tags you had chosen again).</td>
     </tr>
     <tr>
       <td>Status</td>
-      <td>Shows only records made while a certain time entry was running. Enter a word from the time entry's title in “Status Keyword”, or check “Status Tag” to choose by the tags on the time entry. Use it, for example, to see only the memos made during a “Reading” time entry.</td>
+      <td>Shows only records made while a certain time entry was running. Enter a word from the time entry's title in “Status Keyword”, or check “Status Tag” to choose by the tags on the time entry. When there are several words or tags, use the “And” and “Or” buttons for each to choose whether all of them or any of them must match. Use it, for example, to see only the memos made during a “Reading” time entry.</td>
     </tr>
     <tr>
       <td>Time Period</td>

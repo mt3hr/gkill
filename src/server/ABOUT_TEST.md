@@ -2,7 +2,7 @@
 
 ## 概要
 
-Go バックエンドのテスト。1889テスト関数、295テストファイル、41パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
+Go バックエンドのテスト。1901テスト関数、296テストファイル、41パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
 
 ## テストフレームワーク
 
@@ -41,7 +41,7 @@ src/server/gkill/
 │   └── reps/                     # リポジトリ実装 (81ファイル)
 ├── dvnf/                    # DVNF ファイル管理 (3ファイル)
 ├── cli_lang/                # CLI の文言を日本語か英語から選ぶ (1ファイル)
-├── external_tools/          # 外部ツール（ffmpeg / ffprobe / vips）を探す・入れる (1ファイル)
+├── external_tools/          # 外部ツール（ffmpeg / ffprobe / vips）と意味検索のモデルを探す・入れる (2ファイル)
 ├── semantic/                # 意味検索のモデルの計算 (1ファイル)
 └── main/                    # CLI エントリポイント (30ファイル)
     ├── common/                   # 共有ロジック・オプション・ログ・スレッド
@@ -73,12 +73,12 @@ src/server/gkill/
 | リポジトリ | 83 | `reps/` 直下81（13データ型の SQLite3 実装 + キャッシュ + 一時 + 作成・更新の欄の全層往復と SQL 列順のソース走査 + プラグイン + プラグイン診断 + プラグインの GitCommitLog 型別アダプタ + デッドロック/ネスト並列回帰 + gitキャッシュUNIQUE + gitキャッシュが構築済みなら外れた ID で下層へ落ちないこと + extensions.worktreeConfig の立った git リポジトリを開けること + GPS集約dedup + 最新版アドレスのrep名走査 + URLog取得抑止フラグ + URLog の URL のスキーム（ADR-0716） + URLog のタイトル取得が og:title・twitter:title へ退くこと + get_kyou の版履歴がキャッシュrepを回ること + 検索中の rep 別所要時間 + gitの永続キャッシュの期間索引 + GPX のパース結果の表 + サムネイルの vips 経路・EXIF 回転・外部ツール引数・ベンチ + 互換動画の「変換不要」の印 + ffmpeg が後から入ったときの振る舞い（ADR-1006） + 利用者 ID を含む表名の引用）+ `reps/cache/`・`reps/rep_cache_updater/` の2 |
 | DVNF | 3 | ファイル管理、CLI コマンドの引数解析、copy/move 共用 `copyFile` の実ファイル操作（内容一致・copyLastMod の mtime 保存） |
 | CLI の表示言語 | 1 | `cli_lang`。表示言語の判定（いちばん好む言語だけを見る・`ja-JP` / `ja_JP.UTF-8` は日本語・`ja` で始まるだけの別の名前は日本語にしない）、判定は最初の1回だけ、番兵エラーが `Error()` のときの言語で出て `errors.Is` で比べられること |
-| 外部ツール | 1 | `external_tools`（`external_tools_test.go`。ADR-1006）。偽の https の配布サーバを相手に ffmpeg / ffprobe を入れる: 照合・やり直し・打ち切り・切り替えと後片付け・PATH との優先順・Termux・入れられない環境（glibc の古い Linux を含む）・削除・別のプロセスが入れたことに気付くこと・配布物の表の形 |
+| 外部ツール | 2 | `external_tools`（`external_tools_test.go`・`semantic_model_test.go`。ADR-1006）。偽の https の配布サーバを相手に ffmpeg / ffprobe を入れる: 照合・やり直し・打ち切り・切り替えと後片付け・PATH との優先順・Termux・入れられない環境（glibc の古い Linux を含む）・削除・別のプロセスが入れたことに気付くこと・配布物の表の形。意味検索のモデルも同じ仕組みで入れる（どの環境でも同じもの・読めないモデルでは今までの版が残る） |
 | 意味検索 | 2 | モデルの計算 `semantic`（`model_test.go`。PyTorch の出力と一致すること・並行に使えること・壊れたモデルを読まないこと）と、データの保存 `api/semantic_search`（`vector_store_test.go`。追記・壊れたファイルからの回復・使わなくなった分の片付け）。検索としての動きは `gkill_server_api/semantic_search_test.go`（API 統合に数える）。ADR-0118 |
-| CLI/Main | 30 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の照合を含む）、Windows インストーラーが呼ぶ `setup`（手順の順序と冪等性）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（タスクの XML）と窓なしの起動用 exe、オプション、ログ（子プロセスへ継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソース走査を含む）、スレッド、エントリポイント（登録するサブコマンドの集合。`mcp` / `idf` はサーバ版だけ）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（偽プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドの配線（OAuth 状態ファイルの置き場所を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの項だけ消す・AI アプリが起こした gkill を止める。ADR-1005） |
+| CLI/Main | 30 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の照合を含む）、Windows インストーラーが呼ぶ `setup`（手順の順序と冪等性）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（ログオン時と、意味検索用のデータを毎日作るタスクの XML・両方を止める順序。ADR-1007）と窓なしの起動用 exe、オプション、ログ（子プロセスへ継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソース走査を含む）、スレッド、エントリポイント（登録するサブコマンドの集合。`mcp` / `idf` はサーバ版だけ）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（偽プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドの配線（OAuth 状態ファイルの置き場所を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの項だけ消す・AI アプリが起こした gkill を止める。ADR-1005） |
 | プラグイン SDK | 19 | `Run()` の stdio ループ（22本）+ `--gkill-build-cache` の単独モードと同梱プラグインの配線走査（5本）+ `EnsureConfig`（4本）+ ZIP走査（18本）+ 取り込み元のログの保管（9本。ADR-0324）+ キャッシュDBパス（5本）+ ワード判定 `Query.MatchText`（3本）+ 検索条件の全体 `find_query` の受け取りと `MatchID` / `IDMatcher` / `MatchRep`（5本）+ Android で `time.Local` を端末のゾーンへ直すこと（2本。ADR-0319）+ gkill_log へのログ（8本。`LogDebug` がファイルだけへ出ること・`closeLogging` が何度呼んでも安全なことを含む）+ `chatview/` の本文 HTML（15本。head の契約と postMessage キー集合・エスケープ・チップ・作業の経過・コードフェンス）+ `configview/` の設定画面 HTML（25本。head の契約と CSS 変数の定義・postMessage キー集合・エスケープ・進捗の出し分け・フォームと保存スクリプト・Prose 記法） |
 
-**合計 295 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
+**合計 296 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
 ずれたら `checkCounts` が落とす）。
 
 ## 規約のソース走査（`usecase/source_conventions_scan_test.go`）

@@ -26,7 +26,10 @@
     <strong>If you use AI apps:</strong> If an AI app (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity) is installed on this PC, the installer's “AI connection (MCP)” page lets you make your gkill records searchable and readable from the AI. See <a href="mcp.html">AI Integration</a> for details.
   </div>
   <div class="tip">
-    <strong>If you also record videos:</strong> Select <code>ffmpeg</code> on the installer's “Extra tools” page to show video thumbnails and to watch videos that browsers cannot play. (The page does not appear if this PC already has it.) To add it later, see <a href="troubleshooting.html#video">When an error appears</a>.
+    <strong>If you also record videos:</strong> Select <code>ffmpeg</code> on the installer's “Extra tools” page to show video thumbnails and to watch videos that browsers cannot play. (<code>ffmpeg</code> is not listed if this PC already has it.) To add it later, see <a href="troubleshooting.html#video">When an error appears</a>.
+  </div>
+  <div class="tip">
+    <strong>If you want to find records that do not contain the same words:</strong> Select the “Meaning search model” on the same page. You can then find records whose content is close even when the words differ (it is made for records written in Japanese). How to prepare and use it is in <a href="rykv.html#meaning">Life Log View</a>.
   </div>
 
   <h3>2. Create your first account</h3>
@@ -92,6 +95,9 @@
 
   <h3>Show video thumbnails, or watch videos that do not play</h3>
   <p>Add a program for handling videos (<code>ffmpeg</code>) to the computer running gkill. The steps are under “When video thumbnails do not appear, or some videos do not play” in <a href="troubleshooting.html#video">When an error appears</a>.</p>
+
+  <h3>Find records with similar content, even without the same words</h3>
+  <p>Add the “Meaning search model” to the computer running gkill, and you can choose “Meaning” in “Keyword”. The steps are under “Find records that are close in meaning” in <a href="rykv.html#meaning">Life Log View</a>.</p>
 
   <h3>Update to a new version</h3>
   <p>A new version of gkill first adapts the shape of your record data to that version (migrates it) and then runs. Before migrating, it copies your settings data to <code>gkill/backups</code> in your home folder. Once migrated, the data can no longer be opened by an older version of gkill.</p>

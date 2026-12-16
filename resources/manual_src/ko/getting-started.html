@@ -26,7 +26,10 @@
     <strong>AI 앱을 사용하고 있다면:</strong> 이 PC에 AI 앱(Claude Desktop·Claude Code·ChatGPT·Codex·Antigravity)이 설치되어 있으면, 설치 프로그램의 ‘AI 연결(MCP)’ 페이지에서 gkill의 기록을 AI가 찾아 읽을 수 있게 할 수 있습니다. 자세한 내용은 <a href="mcp.html">AI 연동</a>을 보세요.
   </div>
   <div class="tip">
-    <strong>동영상도 기록한다면:</strong> 설치 프로그램의 ‘추가 도구’ 페이지에서 <code>ffmpeg</code>을 선택하면 동영상 섬네일이 표시되고, 브라우저에서 재생할 수 없는 동영상도 볼 수 있습니다(이 PC에서 이미 쓸 수 있으면 이 페이지는 나오지 않습니다). 나중에 넣을 때는 <a href="troubleshooting.html#video">오류가 표시될 때</a>를 보세요.
+    <strong>동영상도 기록한다면:</strong> 설치 프로그램의 ‘추가 도구’ 페이지에서 <code>ffmpeg</code>을 선택하면 동영상 섬네일이 표시되고, 브라우저에서 재생할 수 없는 동영상도 볼 수 있습니다(이 PC에서 이미 쓸 수 있으면 <code>ffmpeg</code>은 목록에 나오지 않습니다). 나중에 넣을 때는 <a href="troubleshooting.html#video">오류가 표시될 때</a>를 보세요.
+  </div>
+  <div class="tip">
+    <strong>같은 말이 들어 있지 않은 기록도 찾고 싶다면:</strong> 같은 페이지에서 ‘의미 검색 모델’을 선택하면, 말이 일치하지 않아도 내용이 가까운 기록을 찾을 수 있습니다(일본어 기록용입니다). 준비와 사용 방법은 <a href="rykv.html#meaning">라이프로그 뷰</a>에 있습니다.
   </div>
 
   <h3>2. 첫 계정 만들기</h3>
@@ -92,6 +95,9 @@
 
   <h3>동영상 섬네일을 표시하고 싶다／재생되지 않는 동영상을 보고 싶다</h3>
   <p>gkill을 실행하고 있는 컴퓨터에 동영상을 다루는 프로그램(<code>ffmpeg</code>)을 추가합니다. 순서는 <a href="troubleshooting.html#video">오류가 표시될 때</a>의 ‘동영상 섬네일이 나오지 않거나 재생되지 않는 동영상이 있을 때’에 있습니다.</p>
+
+  <h3>같은 말이 없어도 내용이 가까운 기록을 찾고 싶다</h3>
+  <p>gkill을 실행하고 있는 컴퓨터에 ‘의미 검색 모델’을 추가하면 ‘키워드’에서 ‘의미’를 고를 수 있습니다. 순서는 <a href="rykv.html#meaning">라이프로그 뷰</a>의 ‘의미가 가까운 기록을 찾고 싶다’에 있습니다.</p>
 
   <h3>새 버전으로 업데이트하고 싶다</h3>
   <p>새 버전의 gkill은 기록 데이터의 형식을 그 버전에 맞춘 뒤(이전한 뒤) 동작합니다. 이전하기 전에 설정 데이터를 홈 폴더의 <code>gkill/backups</code>에 복사해 둡니다. 이전이 끝난 데이터는 예전 버전의 gkill에서는 열 수 없게 됩니다.</p>

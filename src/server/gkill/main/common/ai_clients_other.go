@@ -16,3 +16,8 @@ func installedPackages() []string {
 func stopMCPProcesses(_ string) ([]uint32, error) {
 	return nil, nil
 }
+
+// semanticCacheProcessRunning は Windows 以外では調べない（タスクを止めるのは Windows だけ）。
+func semanticCacheProcessRunning(_ string) (bool, error) {
+	return false, nil
+}

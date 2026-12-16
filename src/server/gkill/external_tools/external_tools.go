@@ -1,9 +1,10 @@
-// Package external_tools は、gkill が別プロセスとして起動する外部ツール（ffmpeg / ffprobe / vips）を探し、入れる。
+// Package external_tools は、gkill が別プロセスとして起動する外部ツール（ffmpeg / ffprobe / vips）と、
+// 意味検索のモデルを探し、入れる。
 //
-// 探すのは dao/reps（サムネイルと互換動画）、入れるのは install_tools サブコマンド（main/common）で、
+// 探すのは dao/reps（サムネイルと互換動画）と api/semantic_search、入れるのは install_tools サブコマンド（main/common）で、
 // 両方がこの1つの実装を見る。片方だけが場所を知っていると「入れたのに使われない」が起きる。
 //
-//   - 探す順: $GKILL_HOME/tools/ffmpeg/ に install_tools が入れたもの → PATH
+//   - 探す順: $GKILL_HOME/tools/ffmpeg/ に install_tools が入れたもの → PATH（モデルは $GKILL_HOME/tools/semantic/ だけ）
 //   - 探すのは使うたび。起動時に1回だけ見て覚える形にしない（入れた後にサーバの再起動が要るようになる）
 //
 // 経緯と却下案: documents/adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md

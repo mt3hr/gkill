@@ -38,8 +38,8 @@ func TestSubcommandsUseRunE(t *testing.T) {
 	for _, sub := range AutostartCmd.Commands() {
 		cmds["autostart "+sub.Name()] = sub
 	}
-	if len(AutostartCmd.Commands()) != 4 {
-		t.Errorf("autostart のサブコマンドは register / unregister / start / stop の4本: %d", len(AutostartCmd.Commands()))
+	if len(AutostartCmd.Commands()) != 7 {
+		t.Errorf("autostart のサブコマンドは register / unregister / start / stop / register_semantic_cache / unregister_semantic_cache / status の7本: %d", len(AutostartCmd.Commands()))
 	}
 	for name, cmd := range cmds {
 		if cmd == nil {

@@ -26,7 +26,10 @@
     <strong>Si usa aplicaciones de IA:</strong> si en este PC tiene instaladas aplicaciones de IA (Claude Desktop, Claude Code, ChatGPT, Codex, Antigravity), en la página «Conexión con IA (MCP)» del instalador puede hacer que la IA busque y lea sus registros de gkill. Para más detalles, consulte <a href="mcp.html">Integración con IA</a>.
   </div>
   <div class="tip">
-    <strong>Si también registra vídeos:</strong> elija <code>ffmpeg</code> en la página «Herramientas adicionales» del instalador para ver las miniaturas de los vídeos y los vídeos que el navegador no puede reproducir (la página no aparece si este PC ya lo tiene). Para añadirlo más adelante, consulte <a href="troubleshooting.html#video">Cuando aparece un error</a>.
+    <strong>Si también registra vídeos:</strong> elija <code>ffmpeg</code> en la página «Herramientas adicionales» del instalador para ver las miniaturas de los vídeos y los vídeos que el navegador no puede reproducir (<code>ffmpeg</code> no aparece en la lista si este PC ya lo tiene). Para añadirlo más adelante, consulte <a href="troubleshooting.html#video">Cuando aparece un error</a>.
+  </div>
+  <div class="tip">
+    <strong>Si quiere encontrar también registros que no contienen las mismas palabras:</strong> elija «Modelo de búsqueda por significado» en la misma página. Así podrá encontrar registros de contenido parecido aunque no coincidan las palabras (está pensado para registros en japonés). Cómo prepararlo y usarlo se explica en <a href="rykv.html#meaning">Vista del registro de vida</a>.
   </div>
 
   <h3>2. Crear la primera cuenta</h3>
@@ -92,6 +95,9 @@
 
   <h3>Quiero ver las miniaturas de los vídeos o los vídeos que no se reproducen</h3>
   <p>Añada al ordenador donde funciona gkill un programa para tratar vídeos (<code>ffmpeg</code>). Los pasos están en «No aparecen las miniaturas de los vídeos o algunos vídeos no se reproducen», en <a href="troubleshooting.html#video">Cuando aparece un error</a>.</p>
+
+  <h3>Quiero encontrar registros de contenido parecido aunque no tengan las mismas palabras</h3>
+  <p>Añada el «Modelo de búsqueda por significado» al ordenador donde funciona gkill y podrá elegir «Significado» en «Palabra clave». Los pasos están en «Quiero buscar registros de significado parecido», en <a href="rykv.html#meaning">Vista del registro de vida</a>.</p>
 
   <h3>Quiero actualizar a una versión nueva</h3>
   <p>Las versiones nuevas de gkill adaptan (migran) los datos de los registros a su formato antes de funcionar. Antes de migrar, copian los datos de configuración a <code>gkill/backups</code> en la carpeta personal. Los datos ya migrados no se pueden abrir con versiones antiguas de gkill.</p>

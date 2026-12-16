@@ -16,6 +16,7 @@ import type miExtractCheckStateQuery from '@/pages/views/mi-extract-check-state-
 import type miSortTypeQuery from '@/pages/views/mi-sort-type-query.vue'
 import type MiBoardQuery from '@/pages/views/mi-board-query.vue'
 import { SavedFindQueryConfig, type SavedFindQueryItem } from '@/classes/datas/config/saved-find-query-config'
+import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
 
 export function useMiQueryEditorSidebar(options: {
@@ -258,6 +259,7 @@ export function useMiQueryEditorSidebar(options: {
     // 板名はクリアと違って保持しない（保存された条件の板名も条件の一部として勝つ）
     async function apply_saved_query(item: SavedFindQueryItem): Promise<void> {
         const find_query = item.find_kyou_query.clone()
+        replace_unusable_semantic_text(find_query, props.application_config)
         find_query.query_id = query.value.query_id
         query.value = find_query
         tag_query.value?.update_check(find_query.tags ?? [], CheckState.checked, true, true)

@@ -11,7 +11,8 @@ import { navigateToMi, navigateToRykv, searchFromSidebar } from './crud-helpers'
  *
  * モデルは run-e2e.mjs がサンプル用のホームにだけ置く（試験用の小さなもので、近さに意味は無い）。
  * ここで見るのは「近い記録が出るか」ではなく、画面 → サーバ → 作成コマンドのつながり:
- * - モデルが無い環境では「意味」を出さず、And / Or の2択だけ（切り替えそのものは search-logic-toggle.spec.ts）
+ * - モデルが無い環境では「意味」を出さず、And / Or の2択だけ（切り替えそのものは search-logic-toggle.spec.ts）。
+ *   モデルを外した後に「意味」の列が残っていても同じで、同じ文のワード検索になる
  * - データを作る前は「未作成」の件数が出て、generate_semantic_cache の後は消えて記録が出る
  * - 期間の絞り込みは「意味」でも効く
  *
@@ -59,6 +60,32 @@ test.describe('モデルが無い環境', () => {
     const logic = page.locator('.rykv_query_editor_sidebar').locator(SEARCH_LOGIC)
     await expect(logic, 'And / Or の切り替えが無い').toBeVisible()
     await expect(logic.locator('button'), 'モデルが無いのに「意味」を選べる').toHaveText([/And/, /Or/])
+  })
+
+  test('「意味」の列が残っていても「意味」を出さず、同じ文のワード検索にする', async ({ page }) => {
+    test.setTimeout(120000)
+    await loginAsAdmin(page)
+    await navigateToRykv(page)
+    // モデルを外した後の状態にする（「意味」を選んだまま保存された列）
+    await page.evaluate(() => {
+      const querys = JSON.parse(window.localStorage.getItem('rykv_find_kyou_querys') ?? '[]') as Record<string, unknown>[]
+      if (querys.length === 0) {
+        throw new Error('列の条件が保存されていない')
+      }
+      Object.assign(querys[0], { semantic_text: '旅行の計画', keywords: '旅行の計画', words: null, not_words: null })
+      window.localStorage.setItem('rykv_find_kyou_querys', JSON.stringify(querys))
+    })
+    await page.reload({ waitUntil: 'domcontentloaded' })
+
+    const sidebar = page.locator('.rykv_query_editor_sidebar')
+    const logic = sidebar.locator(SEARCH_LOGIC)
+    await expect(logic, 'キーワードの見出しが外れている').toBeVisible({ timeout: 60000 })
+    await expect(logic.locator('button'), 'モデルが無いのに「意味」が残っている').toHaveText([/And/, /Or/])
+    await expect(sidebar.locator('input[type="text"]').first()).toHaveValue('旅行の計画')
+
+    const result = await searchFromSidebar(page)
+    expect(result.query.semantic_text, 'モデルが無いのに「意味」で検索している').toBeNull()
+    expect(result.query.words).toEqual(['旅行の計画'])
   })
 })
 

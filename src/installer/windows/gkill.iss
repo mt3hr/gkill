@@ -11,10 +11,12 @@
 ;   /GKILLHOME=<ホーム>  /GKILLADDRESS=<127.0.0.1:ポート>  /GKILLTASK=<タスク名>  /GKILLACCOUNTFILE=<無人でカスタムを試す入力>
 ;   /GKILLMAINT=plugins|ai（2回目以降の無人実行で「プラグインを足す・外す」「AI 連携の設定を変える」を選ぶ）
 ;   /GKILLAI=<AI アプリのカンマ区切り>（無人実行で AI 連携を選ぶ。画面を出さないときだけ効く）
-;   /GKILLTOOLS=ffmpeg|none（無人実行で追加ツールを入れる・外す。書かなければ追加ツールに触らない。画面を出さないときだけ効く）
+;   /GKILLTOOLS=ffmpeg|semantic|all|none（無人実行で追加ツールを入れる・外す。書かなければ追加ツールに触らない。画面を出さないときだけ効く）
+;   /GKILLSEMANTICTASK=on|off（無人実行で、意味検索用のデータを毎日作るタスクを登録する・消す。書かなければ触らない。画面を出さないときだけ効く）
 ;
 ; AI 連携（MCP）のページは、`gkill_server ai_clients detect` の結果（入っている AI アプリ）を並べるだけ。登録と解除は setup が行う（ADR-1005）。
 ; 追加ツールのページは、`gkill_server install_tools --list` の結果を並べるだけ。入れる・外すは setup が終わった後の install_tools が行う（ADR-1006）。
+; 意味検索用のデータを毎日作るタスクも同じページに出し、登録と解除は `gkill_server autostart` が行う（ADR-1007）。
 ; ほかに Inno 標準の /DIR= /TYPE=quick|custom /COMPONENTS= /VERYSILENT /SUPPRESSMSGBOXES /LOG=
 
 #ifndef AppVersion
@@ -224,13 +226,13 @@ ko.MaintAI=AI 연결 설정 변경
 es.MaintAI=Cambiar la conexión con IA
 fr.MaintAI=Modifier la connexion à l'IA
 de.MaintAI=KI-Verbindung ändern
-ja.MaintTools=追加ツールを入れる・外す（動画に使う ffmpeg）
-en.MaintTools=Add or remove extra tools (ffmpeg, used for videos)
-zh.MaintTools=添加或移除附加工具（用于视频的 ffmpeg）
-ko.MaintTools=추가 도구 설치·제거(동영상에 쓰는 ffmpeg)
-es.MaintTools=Añadir o quitar herramientas adicionales (ffmpeg, para los vídeos)
-fr.MaintTools=Ajouter ou retirer des outils supplémentaires (ffmpeg, pour les vidéos)
-de.MaintTools=Zusätzliche Werkzeuge hinzufügen oder entfernen (ffmpeg, für Videos)
+ja.MaintTools=追加ツールを入れる・外す（動画に使う ffmpeg、意味検索のモデル）
+en.MaintTools=Add or remove extra tools (ffmpeg for videos, the meaning search model)
+zh.MaintTools=添加或移除附加工具（用于视频的 ffmpeg、语义搜索模型）
+ko.MaintTools=추가 도구 설치·제거(동영상에 쓰는 ffmpeg, 의미 검색 모델)
+es.MaintTools=Añadir o quitar herramientas adicionales (ffmpeg para los vídeos, el modelo de búsqueda por significado)
+fr.MaintTools=Ajouter ou retirer des outils supplémentaires (ffmpeg pour les vidéos, le modèle de recherche par le sens)
+de.MaintTools=Zusätzliche Werkzeuge hinzufügen oder entfernen (ffmpeg für Videos, das Modell für die Bedeutungssuche)
 ja.AITitle=AI 連携（MCP）
 en.AITitle=AI connection (MCP)
 zh.AITitle=AI 连接（MCP）
@@ -301,13 +303,13 @@ ko.ToolsTitle=추가 도구
 es.ToolsTitle=Herramientas adicionales
 fr.ToolsTitle=Outils supplémentaires
 de.ToolsTitle=Zusätzliche Werkzeuge
-ja.ToolsDescription=gkill が使うほかのプログラムを、いっしょに入れられます。あとからこのインストーラーで入れたり外したりできます。
-en.ToolsDescription=You can also install other programs that gkill uses. You can add or remove them later with this installer.
-zh.ToolsDescription=可以一并安装 gkill 使用的其他程序。之后可以用此安装程序添加或移除。
-ko.ToolsDescription=gkill이 사용하는 다른 프로그램을 함께 설치할 수 있습니다. 나중에 이 설치 프로그램으로 추가하거나 제거할 수 있습니다.
-es.ToolsDescription=También puede instalar otros programas que usa gkill. Puede añadirlos o quitarlos más tarde con este instalador.
-fr.ToolsDescription=Vous pouvez aussi installer d'autres programmes utilisés par gkill. Vous pourrez les ajouter ou les retirer plus tard avec ce programme d'installation.
-de.ToolsDescription=Sie können auch andere Programme installieren, die gkill verwendet. Sie können sie später mit diesem Installationsprogramm hinzufügen oder entfernen.
+ja.ToolsDescription=gkill が使うほかのプログラムやデータを、いっしょに入れられます。あとからこのインストーラーで入れたり外したりできます。
+en.ToolsDescription=You can also install other programs and data that gkill uses. You can add or remove them later with this installer.
+zh.ToolsDescription=可以一并安装 gkill 使用的其他程序和数据。之后可以用此安装程序添加或移除。
+ko.ToolsDescription=gkill이 사용하는 다른 프로그램과 데이터를 함께 설치할 수 있습니다. 나중에 이 설치 프로그램으로 추가하거나 제거할 수 있습니다.
+es.ToolsDescription=También puede instalar otros programas y datos que usa gkill. Puede añadirlos o quitarlos más tarde con este instalador.
+fr.ToolsDescription=Vous pouvez aussi installer d'autres programmes et données utilisés par gkill. Vous pourrez les ajouter ou les retirer plus tard avec ce programme d'installation.
+de.ToolsDescription=Sie können auch andere Programme und Daten installieren, die gkill verwendet. Sie können sie später mit diesem Installationsprogramm hinzufügen oder entfernen.
 ja.ToolsSubCaption=入れるものを選んでください。選んだものは、インストールのときに配布元のサイトからダウンロードします。選ばなくても gkill は使えます。
 en.ToolsSubCaption=Choose what to install. Anything you choose is downloaded from its distributor's site during installation. gkill also works without it.
 zh.ToolsSubCaption=请选择要安装的内容。所选内容会在安装时从其发布网站下载。不选择也可以使用 gkill。
@@ -336,6 +338,48 @@ ko.ToolFFmpegSystem=ffmpeg(이 PC에 있는 것을 사용하고 있습니다. �
 es.ToolFFmpegSystem=ffmpeg (gkill usa el que ya está en este PC; márquelo para instalar una copia aparte para gkill, descarga de unos %1 MB)
 fr.ToolFFmpegSystem=ffmpeg (gkill utilise celui qui est déjà sur ce PC ; cochez pour installer une copie séparée pour gkill, environ %1 Mo à télécharger)
 de.ToolFFmpegSystem=ffmpeg (gkill verwendet das bereits auf diesem PC vorhandene; auswählen, um eine eigene Kopie für gkill zu installieren, etwa %1 MB Download)
+ja.ToolSemantic=意味検索のモデル（言葉が一致しなくても、意味の近い記録を探せるようにする。日本語の記録向け。計算はこの PC の中だけで行い、記録を外へ送らない。ダウンロードは約 %1 MB、配布元は Hugging Face の cl-nagoya/ruri-v3-70m）
+en.ToolSemantic=Meaning search model (finds records that are close in meaning even when the words differ; made for records written in Japanese; everything is computed on this PC and no records are sent out; about %1 MB to download, from cl-nagoya/ruri-v3-70m on Hugging Face)
+zh.ToolSemantic=语义搜索模型（即使词语不一致，也能找到意思相近的记录；适用于日语记录；计算只在这台电脑上进行，不会向外发送记录；下载约 %1 MB，来自 Hugging Face 上的 cl-nagoya/ruri-v3-70m）
+ko.ToolSemantic=의미 검색 모델(단어가 일치하지 않아도 의미가 가까운 기록을 찾을 수 있게 합니다. 일본어 기록용. 계산은 이 PC 안에서만 하고 기록을 밖으로 보내지 않습니다. 다운로드 약 %1 MB, 배포처는 Hugging Face의 cl-nagoya/ruri-v3-70m)
+es.ToolSemantic=Modelo de búsqueda por significado (encuentra registros de significado parecido aunque no coincidan las palabras; pensado para registros en japonés; todo se calcula en este PC y no se envía ningún registro; descarga de unos %1 MB desde cl-nagoya/ruri-v3-70m en Hugging Face)
+fr.ToolSemantic=Modèle de recherche par le sens (trouve les enregistrements de sens proche même si les mots diffèrent ; conçu pour les enregistrements en japonais ; tout est calculé sur ce PC et aucun enregistrement n'est envoyé ; environ %1 Mo à télécharger depuis cl-nagoya/ruri-v3-70m sur Hugging Face)
+de.ToolSemantic=Modell für die Bedeutungssuche (findet Einträge mit ähnlicher Bedeutung, auch wenn die Wörter nicht übereinstimmen; für japanische Einträge gedacht; alles wird auf diesem PC berechnet, es werden keine Einträge verschickt; etwa %1 MB Download von cl-nagoya/ruri-v3-70m auf Hugging Face)
+ja.ToolSemanticInstalled=意味検索のモデル %1（入っています。チェックを外すと消します）
+en.ToolSemanticInstalled=Meaning search model %1 (installed; uncheck to remove it)
+zh.ToolSemanticInstalled=语义搜索模型 %1（已安装；取消勾选即移除）
+ko.ToolSemanticInstalled=의미 검색 모델 %1(설치되어 있습니다. 선택을 해제하면 제거합니다)
+es.ToolSemanticInstalled=Modelo de búsqueda por significado %1 (instalado; desmárquelo para quitarlo)
+fr.ToolSemanticInstalled=Modèle de recherche par le sens %1 (installé ; décochez pour le retirer)
+de.ToolSemanticInstalled=Modell für die Bedeutungssuche %1 (installiert; zum Entfernen abwählen)
+ja.ToolSemanticName=意味検索のモデル
+en.ToolSemanticName=the meaning search model
+zh.ToolSemanticName=语义搜索模型
+ko.ToolSemanticName=의미 검색 모델
+es.ToolSemanticName=el modelo de búsqueda por significado
+fr.ToolSemanticName=le modèle de recherche par le sens
+de.ToolSemanticName=Das Modell für die Bedeutungssuche
+ja.SemanticTask=意味検索用のデータを毎日作る（午前3時。PC が動いていなければ、次に使い始めたとき。電池で動いているときは作らない）
+en.SemanticTask=Prepare the data for meaning search every day (at 3 a.m., or the next time you use the PC if it was off; not while running on battery)
+zh.SemanticTask=每天准备语义搜索用的数据（凌晨 3 点；如果当时电脑没有开机，则在下次使用时；使用电池时不进行）
+ko.SemanticTask=의미 검색용 데이터를 매일 만들기(오전 3시. PC가 꺼져 있었으면 다음에 사용할 때. 배터리로 동작할 때는 만들지 않음)
+es.SemanticTask=Preparar cada día los datos para la búsqueda por significado (a las 3:00, o la próxima vez que use el PC si estaba apagado; no mientras funcione con batería)
+fr.SemanticTask=Préparer chaque jour les données pour la recherche par le sens (à 3 h, ou à la prochaine utilisation du PC s'il était éteint ; pas sur batterie)
+de.SemanticTask=Die Daten für die Bedeutungssuche täglich vorbereiten (um 3 Uhr, oder bei der nächsten Nutzung, wenn der PC aus war; nicht im Akkubetrieb)
+ja.SemanticTaskName=意味検索用のデータを毎日作る
+en.SemanticTaskName=Prepare the data for meaning search every day
+zh.SemanticTaskName=每天准备语义搜索用的数据
+ko.SemanticTaskName=의미 검색용 데이터를 매일 만들기
+es.SemanticTaskName=Preparar cada día los datos para la búsqueda por significado
+fr.SemanticTaskName=Préparer chaque jour les données pour la recherche par le sens
+de.SemanticTaskName=Die Daten für die Bedeutungssuche täglich vorbereiten
+ja.SettingSemanticTask=毎日のタスクを設定しています...
+en.SettingSemanticTask=Setting up the daily task...
+zh.SettingSemanticTask=正在设置每日任务...
+ko.SettingSemanticTask=매일 실행할 작업을 설정하는 중...
+es.SettingSemanticTask=Configurando la tarea diaria...
+fr.SettingSemanticTask=Configuration de la tâche quotidienne...
+de.SettingSemanticTask=Die tägliche Aufgabe wird eingerichtet...
 ja.ToolsMemoTitle=追加ツール:
 en.ToolsMemoTitle=Extra tools:
 zh.ToolsMemoTitle=附加工具：
@@ -494,7 +538,11 @@ var
   ToolInstalled: array of Boolean;
   ToolsDetected: Boolean;
   ToolsPageShown: Boolean;
-  // install_tools が出した失敗の理由
+  // 「意味検索用のデータを毎日作る」のチェックの位置（出していなければ -1）と、そのタスクが今登録されているか。
+  // 位置は ToolIDs と同じ並びに入れ、そこの名前は空にする（install_tools に渡さない）
+  SemanticTaskIndex: Integer;
+  SemanticTaskRegistered: Boolean;
+  // install_tools・autostart が出した失敗の理由
   ToolsError: String;
   // 「ログを保管する」のチェック（[Tasks] の archivesources。plugins.generated.iss）を利用者に見せたか
   ArchiveTaskShown: Boolean;
@@ -687,7 +735,14 @@ var
   Megabytes: String;
 begin
   Megabytes := IntToStr((StrToIntDef(DetectField(Line, 'download_bytes'), 0) + 500000) div 1000000);
-  if ID <> 'ffmpeg' then
+  if ID = 'semantic' then
+  begin
+    if (DetectField(Line, 'source') = 'gkill') and (DetectField(Line, 'update') <> '1') then
+      Result := FmtMessage(CustomMessage('ToolSemanticInstalled'), [DetectField(Line, 'version')])
+    else
+      Result := FmtMessage(CustomMessage('ToolSemantic'), [Megabytes]);
+  end
+  else if ID <> 'ffmpeg' then
     Result := ID
   else if (DetectField(Line, 'source') = 'gkill') and (DetectField(Line, 'update') <> '1') then
     Result := FmtMessage(CustomMessage('ToolFFmpegInstalled'), [DetectField(Line, 'version')])
@@ -695,6 +750,37 @@ begin
     Result := FmtMessage(CustomMessage('ToolFFmpegSystem'), [Megabytes])
   else
     Result := FmtMessage(CustomMessage('ToolFFmpeg'), [Megabytes]);
+end;
+
+// 追加ツールの短い名前（「インストール準備完了」の一覧と、進み具合の表示に使う）
+function ToolName(ID: String): String;
+begin
+  if ID = 'semantic' then
+    Result := CustomMessage('ToolSemanticName')
+  else
+    Result := ID;
+end;
+
+// 意味検索用のデータを毎日作るタスクが、今登録されているかを調べる
+procedure DetectSemanticTask();
+var
+  Output: TExecOutput;
+  ResultCode: Integer;
+  I: Integer;
+begin
+  SemanticTaskRegistered := False;
+  if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'autostart status' + GetServerArgs(''),
+      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, Output)) or (ResultCode <> 0) then
+  begin
+    Log('autostart status に失敗しました');
+    exit;
+  end;
+  for I := 0 to GetArrayLength(Output.StdOut) - 1 do
+  begin
+    Log(Output.StdOut[I]);
+    if DetectField(Output.StdOut[I], 'task') = 'semantic_cache' then
+      SemanticTaskRegistered := DetectField(Output.StdOut[I], 'registered') = '1';
+  end;
 end;
 
 // 追加ツールの状態を、これから入れる版の gkill_server（{tmp} に出す）の install_tools --list で調べ、ToolsPage に並べる。
@@ -712,6 +798,7 @@ begin
     exit;
   ToolsDetected := True;
   SetArrayLength(ToolIDs, 0);
+  SemanticTaskIndex := -1;
   if not ExtractServer() then
     exit;
   if (not ExecAndCaptureOutput(ExpandConstant('{tmp}\gkill_server.exe'), 'install_tools --list' + GetHomeArgs(''),
@@ -730,15 +817,25 @@ begin
     Installed := DetectField(Line, 'source') = 'gkill';
     if (not Installed) and (DetectField(Line, 'installable') <> '1') then
       continue;
-    // 初めて入れるときは、もうこの PC で使えるものを聞かない
-    if (not IsMaintenance) and (DetectField(Line, 'installed') = '1') then
+    // 初めて入れるときは、もうこの PC で使えるものを聞かない（モデルは、下の「毎日作る」を選べるように出す）
+    if (not IsMaintenance) and (DetectField(Line, 'installed') = '1') and (DetectField(Line, 'tool') <> 'semantic') then
       continue;
-    Index := ToolsPage.Add(ToolLabel(DetectField(Line, 'tool'), Line));
-    ToolsPage.Values[Index] := Installed;
+    // AHasInternalChildren（後ろから3つ目）を True にすると、子（毎日作る）のチェックを外しても親のチェックが残る
+    Index := ToolsPage.CheckListBox.AddCheckBox(ToolLabel(DetectField(Line, 'tool'), Line), '', 0, Installed, True, True, True, nil);
     SetArrayLength(ToolIDs, Index + 1);
     SetArrayLength(ToolInstalled, Index + 1);
     ToolIDs[Index] := DetectField(Line, 'tool');
     ToolInstalled[Index] := Installed;
+    if ToolIDs[Index] <> 'semantic' then
+      continue;
+    // モデルの子として置く。モデルを選ぶと一緒にオンになり、モデルを外すと一緒に外れる（モデルだけを選ぶこともできる）
+    DetectSemanticTask();
+    SemanticTaskIndex := ToolsPage.CheckListBox.AddCheckBox(CustomMessage('SemanticTask'), '', 1,
+      Installed and SemanticTaskRegistered, True, False, True, nil);
+    SetArrayLength(ToolIDs, SemanticTaskIndex + 1);
+    SetArrayLength(ToolInstalled, SemanticTaskIndex + 1);
+    ToolIDs[SemanticTaskIndex] := '';
+    ToolInstalled[SemanticTaskIndex] := False;
   end;
 end;
 
@@ -942,7 +1039,12 @@ begin
   ToolsInfo := '';
   for I := 0 to GetArrayLength(ToolIDs) - 1 do
     if ToolsPage.Values[I] then
-      ToolsInfo := ToolsInfo + Space + ToolIDs[I] + NewLine;
+    begin
+      if I = SemanticTaskIndex then
+        ToolsInfo := ToolsInfo + Space + CustomMessage('SemanticTaskName') + NewLine
+      else
+        ToolsInfo := ToolsInfo + Space + ToolName(ToolIDs[I]) + NewLine;
+    end;
   if ToolsInfo = '' then
     ToolsInfo := Space + CustomMessage('ToolsMemoNone') + NewLine;
   Result := CustomMessage('ToolsMemoTitle') + NewLine + ToolsInfo;
@@ -1051,27 +1153,27 @@ begin
   Result := ResultCode = 0;
 end;
 
-// install_tools の出力を1行ずつ受け取り、画面に流す（ダウンロードが長いので、止まって見えないようにする）。
-// 標準エラーの行も同じように届く（Error は、出力を読めなくなったときの印）。失敗の理由は「install_tools …」で始まる1行に出る
+// install_tools・autostart の出力を1行ずつ受け取り、画面に流す（ダウンロードが長いので、止まって見えないようにする）。
+// 標準エラーの行も同じように届く（Error は、出力を読めなくなったときの印）。失敗の理由は「install_tools …」「autostart …」で始まる1行に出る
 procedure ShowToolOutput(const S: String; const Error, FirstLine: Boolean);
 begin
   Log(S);
-  if Error or (Pos('install_tools ', S) = 1) then
+  if Error or (Pos('install_tools ', S) = 1) or (Pos('autostart ', S) = 1) then
     ToolsError := Trim(S)
   else if Trim(S) <> '' then
     WizardForm.FilenameLabel.Caption := Trim(S);
 end;
 
-// 失敗しても gkill のインストールは成功のまま。入れ直し方を伝える
-procedure RunInstallTools(Name, Option, StatusMessage: String);
+// 追加ツールのためのサブコマンドを1つ動かす。失敗しても gkill のインストールは成功のまま。入れ直し方を伝える
+function RunToolCommand(Params, StatusText: String): Boolean;
 var
   ResultCode: Integer;
 begin
-  WizardForm.StatusLabel.Caption := FmtMessage(CustomMessage(StatusMessage), [Name]);
+  WizardForm.StatusLabel.Caption := StatusText;
   WizardForm.ProgressGauge.Style := npbstMarquee;
   ToolsError := '';
   try
-    if not ExecAndLogOutput(ExpandConstant('{app}\gkill_server.exe'), 'install_tools ' + Name + Option + GetHomeArgs(''),
+    if not ExecAndLogOutput(ExpandConstant('{app}\gkill_server.exe'), Params,
         ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, @ShowToolOutput) then
       ResultCode := -1;
   except
@@ -1080,32 +1182,61 @@ begin
   end;
   WizardForm.ProgressGauge.Style := npbstNormal;
   WizardForm.FilenameLabel.Caption := '';
-  if ResultCode <> 0 then
+  Result := ResultCode = 0;
+  if not Result then
   begin
-    Log('install_tools に失敗しました');
+    Log('追加ツールの処理に失敗しました: ' + Params);
     SuppressibleMsgBox(FmtMessage(CustomMessage('ToolsFailed'), [ToolsError]), mbError, MB_OK, IDOK);
   end;
 end;
 
+function RunInstallTools(Name, Option, StatusMessage: String): Boolean;
+begin
+  Result := RunToolCommand('install_tools ' + Name + Option + GetHomeArgs(''), FmtMessage(CustomMessage(StatusMessage), [ToolName(Name)]));
+end;
+
+// 意味検索用のデータを毎日作るタスクを登録する（Action = register）・消す（unregister）
+procedure RunSemanticTask(Action: String);
+begin
+  RunToolCommand('autostart ' + Action + '_semantic_cache' + GetServerArgs(''), CustomMessage('SettingSemanticTask'));
+end;
+
 // 追加ツールのページで選ばれたとおりに入れる・外す。ページを出さなかったら何もしない。
-// 選んだときは --ignore_path を付ける（PATH のものを使っている PC で選んだら、gkill 専用のものを入れるという意味なので）
+// 選んだときは --ignore_path を付ける（PATH のものを使っている PC で選んだら、gkill 専用のものを入れるという意味なので）。
+// 毎日作るタスクは、消すならモデルを消す前に（動いている間はモデルのファイルを掴んでいる）、登録するならモデルが入った後に行う
 procedure ApplyTools();
 var
   I: Integer;
+  ModelReady: Boolean;
 begin
   if WizardSilent then
   begin
+    if TestParam('GKILLSEMANTICTASK') = 'off' then
+      RunSemanticTask('unregister');
+    ModelReady := True;
     if TestParam('GKILLTOOLS') = 'none' then
       RunInstallTools('all', ' --remove', 'RemovingTool')
     else if TestParam('GKILLTOOLS') <> '' then
-      RunInstallTools(TestParam('GKILLTOOLS'), ' --ignore_path', 'InstallingTool');
+      ModelReady := RunInstallTools(TestParam('GKILLTOOLS'), ' --ignore_path', 'InstallingTool');
+    if ModelReady and (TestParam('GKILLSEMANTICTASK') = 'on') then
+      RunSemanticTask('register');
   end
   else if ToolsPageShown then
+  begin
+    if SemanticTaskRegistered and ((SemanticTaskIndex < 0) or (not ToolsPage.Values[SemanticTaskIndex])) then
+      RunSemanticTask('unregister');
+    ModelReady := False;
     for I := 0 to GetArrayLength(ToolIDs) - 1 do
-      if ToolsPage.Values[I] then
-        RunInstallTools(ToolIDs[I], ' --ignore_path', 'InstallingTool')
+      if I = SemanticTaskIndex then
+      begin
+        if ModelReady and ToolsPage.Values[I] then
+          RunSemanticTask('register');
+      end
+      else if ToolsPage.Values[I] then
+        ModelReady := RunInstallTools(ToolIDs[I], ' --ignore_path', 'InstallingTool')
       else if ToolInstalled[I] then
         RunInstallTools(ToolIDs[I], ' --remove', 'RemovingTool');
+  end;
 end;
 
 // 追加ツールは setup（gkill の起動まで）が終わってから入れる。先に入れると、ダウンロードの間 gkill が止まったままになる

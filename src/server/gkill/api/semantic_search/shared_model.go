@@ -31,7 +31,7 @@ type modelHolder struct {
 
 // embedQuery は検索文のベクトルと、計算したモデルの版を返す。モデルが無ければ errNoModel。
 func (h *modelHolder) embedQuery(ctx context.Context, text string) ([]float32, string, error) {
-	installed, ok := external_tools.LookupSemanticModel(semantic.FileNames)
+	installed, ok := external_tools.LookupSemanticModel()
 	if !ok {
 		return nil, "", errors.Join(errNoModel, h.release())
 	}

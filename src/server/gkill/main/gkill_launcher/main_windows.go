@@ -24,16 +24,25 @@ func main() {
 }
 
 func run() int {
+	jobName, args, ok := splitBackgroundJob(os.Args[1:])
+	if !ok {
+		return 1
+	}
+	// 毎日の仕事は、gkill が止まっている日には失敗するのが普通なので、窓で知らせない（理由はログに残る）
+	showError := showErrorBox
+	if jobName != "" {
+		showError = func(string) {}
+	}
+
 	exe, err := os.Executable()
 	if err != nil {
 		showError(fmt.Sprintf("gkill_launcher の場所が分かりません: %v", err))
 		return 1
 	}
 	serverPath := filepath.Join(filepath.Dir(exe), "gkill_server.exe")
-	args := os.Args[1:]
 
 	gkillHomeDir := gkillHomeDirFromArgs(args, userHomeDir(os.Getenv))
-	logPath, prevLogPath := consoleLogPaths(gkillHomeDir)
+	logPath, prevLogPath := consoleLogPaths(gkillHomeDir, jobName)
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
 		showError(fmt.Sprintf("ログの置き場 %s を作れません: %v", filepath.Dir(logPath), err))
 		return 1
@@ -119,8 +128,8 @@ func assignToJob(job windows.Handle, pid int) error {
 	return windows.AssignProcessToJobObject(job, process)
 }
 
-// showError は窓を持たないランチャから、利用者に失敗を知らせる唯一の手段（メッセージボックス）。
-func showError(text string) {
+// showErrorBox は窓を持たないランチャから、利用者に失敗を知らせる唯一の手段（メッセージボックス）。
+func showErrorBox(text string) {
 	textPtr, err := windows.UTF16PtrFromString(text)
 	if err != nil {
 		return

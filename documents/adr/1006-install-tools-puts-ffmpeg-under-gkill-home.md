@@ -4,10 +4,10 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-12-16 |
-| Sources | [ADR-1004](1004-windows-installer-is-inno-setup-over-subcommands.md) / [ADR-0213](0213-transcode-only-what-the-browser-cannot-play.md) / [ADR-0214](0214-thumbnail-decodes-by-content-not-extension.md) / [ADR-0222](0222-thumbnail-prefers-vips-cli-then-native-then-ffmpeg.md) / [ADR-0717](0717-local-only-rejects-relayed-requests-except-login.md) / `.claude/skills/gkill-cli-ops/SKILL.md` / `.claude/skills/gkill-go-backend/SKILL.md` |
+| Sources | [ADR-1004](1004-windows-installer-is-inno-setup-over-subcommands.md) / [ADR-0213](0213-transcode-only-what-the-browser-cannot-play.md) / [ADR-0214](0214-thumbnail-decodes-by-content-not-extension.md) / [ADR-0222](0222-thumbnail-prefers-vips-cli-then-native-then-ffmpeg.md) / [ADR-0717](0717-local-only-rejects-relayed-requests-except-login.md) / [ADR-0118](0118-semantic-search-runs-in-process.md) / [ADR-1007](1007-daily-task-prepares-semantic-cache.md) / `.claude/skills/gkill-cli-ops/SKILL.md` / `.claude/skills/gkill-go-backend/SKILL.md` |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | `src/server/gkill/external_tools/external_tools.go`（探す）/ `src/server/gkill/external_tools/install.go`（入れる・外す・状態）/ `src/server/gkill/external_tools/download.go`（取得と照合）/ `src/server/gkill/external_tools/catalog.go`（配布物の表）/ `src/server/gkill/main/common/install_tools.go`（サブコマンド）/ `src/server/gkill/dao/reps/idf_external_tools.go`（サムネイルと互換動画の側の入口・失敗の印の期限）/ `src/installer/windows/gkill.iss`（「追加ツール」のページと保守） |
+| Anchors | `src/server/gkill/external_tools/external_tools.go`（探す）/ `src/server/gkill/external_tools/install.go`（入れる・外す・状態）/ `src/server/gkill/external_tools/download.go`（取得と照合）/ `src/server/gkill/external_tools/catalog.go`（配布物の表）/ `src/server/gkill/external_tools/semantic_model.go`（意味検索のモデル）/ `src/server/gkill/main/common/install_tools.go`（サブコマンド）/ `src/server/gkill/dao/reps/idf_external_tools.go`（サムネイルと互換動画の側の入口・失敗の印の期限）/ `src/installer/windows/gkill.iss`（「追加ツール」のページと保守） |
 
 ## Context
 
@@ -19,7 +19,7 @@
 - サーバをサービス（LocalSystem）で動かすと、利用者の PATH に入れた ffmpeg が見えない
 - ffmpeg が無い間に一覧を開くと、HEIC・BMP・TIFF に「作れない」の印（`.failed`）が付いていた。後から ffmpeg を入れても、その画像だけサムネイルが作られないまま残る
 
-この後に足す意味検索のモデルも「本体には同梱せず、後から1つのコマンドで入れる」形にするので、入れる仕組みを先に1つ作る。
+この後に足す意味検索のモデルも「本体には同梱せず、後から1つのコマンドで入れる」形にするので、入れる仕組みを先に1つ作る（モデルの分は、下の「意味検索のモデル」に追記した）。
 
 ## Decision
 
@@ -51,6 +51,18 @@
   - 消すのはアンインストールのとき（記録を残すときも）と、保守でチェックを外したとき
 - vips は対象にしない。無くても遅くなるだけで、作れないものは増えない
 
+### 意味検索のモデル（2026-12-16 追記）
+
+`install_tools semantic` で、意味検索のモデル（[ADR-0118](0118-semantic-search-runs-in-process.md)）を `$GKILL_HOME/tools/semantic/` に置く。照合・置き方・失敗したときの扱い・`--list`・`--remove` は ffmpeg と同じ。違うのは次だけ。
+
+- **配布元は Hugging Face の `cl-nagoya/ruri-v3-70m`**（Apache-2.0）。URL はコミットで固定する。ファイル3つを zip ではなくそのまま取る（合わせて約 282 MB。コード由来: `catalog.go` の表）
+- **どの環境でも同じものを使う。** 実行ファイルではなく gkill が自分で読むデータなので、OS・CPU・glibc の条件が無い。Termux でも `pkg` ではなく同じものを取る
+- **動くことの確かめは、モデルを読み、短い文を1つ計算すること。** `-version` にあたるものが無いため
+- PATH にあたるものが無いので、`--ignore_path` を付けても付けなくても同じ
+- **`all`（引数を付けないとき）に含める。** 配布スクリプトが1つの行で両方を揃えられる。ffmpeg だけでよい人のために、案内には `install_tools ffmpeg` と名前を付けて書く
+- 入れた後に、データの作成（`generate_semantic_cache`）が要ることを出す。モデルだけでは検索結果が出ない
+- 版の名前（`SemanticModelVersion`）は、作ったデータと一緒に保存される。変えると全員のデータが作り直しになるので、モデルを本当に替えるときだけ変える
+
 ## Rejected alternatives
 
 - **gkill の配布物に ffmpeg を同梱する** — libx264 入りの ffmpeg は GPL で、同梱すると gkill の配布物に GPL の条件（対応するソースの提供など）が付く。
@@ -79,6 +91,10 @@
 
 - **古い Linux でも動く静的リンクの配布物（johnvansickle.com など）を使う** — 公開しているのは MD5 だけで、版を固定した https の URL と SHA-256 の組にできない
 
+- **意味検索のモデルを、別のサブコマンドで入れる** — 配布スクリプト・インストーラー・Termux の案内の全部で、呼ぶものが2つになる。取得・照合・切り替えは同じなので、表に1つ足すほうが小さい
+
+- **モデルを配布元の main ブランチの URL から取る** — 配布元が差し替えた日から照合に落ち、誰も入れられなくなる。コミットを指す URL なら変わらない
+
 - **PATH にあるものより install_tools のものを後に見る** — PATH に古い ffmpeg があると、入れても使われない。「入れたのに変わらない」になる
 
 ## Consequences
@@ -99,6 +115,10 @@
 
 **入れると、互換動画のキャッシュでディスクを使う。** これまで作られていなかった変換が動き出すため。入れたときに知らせる。
 
+**動いている gkill が読み込んでいるモデルは、すぐには消せない（Windows）。** gkill は 10 分使わなければ手放す。`--remove` は「使うのはやめた」状態にしてから、消せなかったことと、もう一度実行する時期を出す。
+
+**`install_tools` を引数なしで実行すると、モデルの約 282 MB（コード由来）も取る。** ffmpeg だけを案内する資料・画面では、必ず `ffmpeg` と名前を付ける。
+
 ## Evidence
 
 配布物の大きさ（コード由来: `catalog.go` の表。配布元が公開している値）:
@@ -111,6 +131,8 @@
 
 表の URL から取った zip 5本で、大きさ・SHA-256・zip の中の名前が表と一致することを確かめた（`catalog.go` の値との突き合わせ）。
 
+モデルは、配布元から実際に入れて意味検索が使えること、2回目の実行が通信しないことを確かめた（Windows）。
+
 Windows では、ffmpeg も vips も無い状態で起動したサーバに合成の素材（BMP・TIFF・mp4・AVI）を置き、`install_tools` の後に再起動なしでサムネイルと変換ができることを通しで確かめた。
 Linux は glibc が古い環境で、取る前に止まって案内が出ることを確かめた。glibc 2.35 以降の Linux での通しは、まだ確かめていない。
 
@@ -119,6 +141,7 @@ Linux は glibc が古い環境で、取る前に止まって案内が出るこ�
 ## Related tests
 
 - `src/server/gkill/external_tools/external_tools_test.go` — 偽の https の配布サーバを相手に、入れた後はその場で使われ2回目は通信しないこと、中身の違い・大きすぎる・途中で切れる・止まる・404・https でない・動かない版ではどれも今までの版が残ること、壊れた版を入れ直すこと、PATH にあれば入れないこと（`--ignore_path` で変わること）、ffmpeg か ffprobe の片方だけでは足りないと見ること、版上げと前の版の後片付け、中止したら何も残らないこと、Termux では pkg を使うこと、glibc の古い Linux では取る前にやめること、目印のファイルが壊れていても置き場所の外を起動しないこと、別のプロセスが入れたことに気付くこと、配布物の表の形
+- `src/server/gkill/external_tools/semantic_model_test.go` — モデルを入れたらその場で見つかり2回目は通信しないこと、読めないモデルでは今までの版が残ること、どの環境でも同じものを入れること（Termux でも `pkg` を使わない）、`--remove` と `--list`、表が版を固定した URL と読み込みに要るファイルの組になっていること
 - `src/server/gkill/main/common/install_tools_test.go` — ホームがサーバと同じ決まり方をすること、`--list` がホームに何も作らないこと、知らない名前を拒むこと、`--list` / `--remove` / `--ignore_path` を同時に指定できないこと
 - `src/server/gkill/dao/reps/idf_external_tools_test.go` — ffmpeg が無い間に印を付けず、入れたら再起動なしでサムネイルができること、入れた日時より古い印を無視して1回だけやり直すこと、互換動画の印も同じであること、探した直後に消えた ffmpeg で印を付けないこと、ffmpeg が入れ替わったら能力を調べ直すこと、変換の引数に ffmpeg 9 で無くなったオプションが無いこと
 - `src/tools/__tests__/windows_installer.test.mjs` — インストーラーが読む `--list` の項目の名前と、失敗の行の書き出しが Go の側と合っていること、入れる・外すのは選んだときだけで `setup` が成功した後であること、アンインストールではサーバを止めた後に消すこと

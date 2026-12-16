@@ -24,7 +24,6 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
-	"github.com/mt3hr/gkill/src/server/gkill/semantic"
 )
 
 // CacheDirName はベクトルの置き場所（$GKILL_HOME/caches の下）。
@@ -43,13 +42,13 @@ var ErrModelVersionMismatch = errors.New("semantic model version mismatch")
 
 // IsAvailable は意味検索を使えるか（モデルが置いてあるか）を返す。
 func IsAvailable() bool {
-	_, ok := external_tools.LookupSemanticModel(semantic.FileNames)
+	_, ok := external_tools.LookupSemanticModel()
 	return ok
 }
 
 // ModelVersion は今置いてあるモデルの版を返す。無ければ false。
 func ModelVersion() (string, bool) {
-	model, ok := external_tools.LookupSemanticModel(semantic.FileNames)
+	model, ok := external_tools.LookupSemanticModel()
 	return model.Version, ok
 }
 

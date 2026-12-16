@@ -216,7 +216,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | **オレオレTLS** | 自己署名 TLS 証明書の生成機能。サーバ設定画面から生成できる |
 | **ホットリロード** | データの自動再読み込み機能 |
 | **FindQuery** | 検索クエリ。キーワード・日時範囲・タグ・データ型・デバイス等の複合条件で Kyou を検索する |
-| **意味検索** | キーワード欄の「意味」（`FindQuery.SemanticText`）。言葉が一致しなくても、意味の近い記録を探す。文を数の並び（ベクトル）に変えるモデルを端末の中で動かし、ほかの条件で残った記録を近い 30 件へ絞る。モデルは `$GKILL_HOME/tools/semantic/`、ベクトルは `$GKILL_HOME/caches/semantic_cache/{user_id}/` に置き、`generate_semantic_cache` だけが作る（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
+| **意味検索** | キーワード欄の「意味」（`FindQuery.SemanticText`）。言葉が一致しなくても、意味の近い記録を探す。文を数の並び（ベクトル）に変えるモデルを端末の中で動かし、ほかの条件で残った記録を近い 30 件へ絞る。モデルは `$GKILL_HOME/tools/semantic/`（`install_tools semantic` で入れる）、ベクトルは `$GKILL_HOME/caches/semantic_cache/{user_id}/` に置き、`generate_semantic_cache` だけが作る（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | **サムネイルキャッシュ / 互換動画キャッシュ** | IDFリポジトリ配下の画像・動画から作る派生ファイル。`$HOME/gkill/caches/{thumb,video}_cache/{user_id}/{rep_name}/` に `{sha1(相対パス)}_{ファイルサイズ}_{W}x{H}.jpg`（縦横比を保つ `thumb_mode=fit` のときは `_fit.jpg` で終わる。動画は `_compat_720p.mp4`）の名前で保存される。専用の配信ルートは無く、`/files/{rep_name}/...?thumb=` 経由でのみ生成・配信される。rep名は利用者間で一意でないため、利用者IDを1階層挟んで混ざらないようにしている |
 | **ZIPキャッシュ** | IDFKyouのZIPファイルを展開したキャッシュ。`$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}/` に保存される。利用者ID・リポジトリ名・**ZIPファイルの絶対パス文字列**のSHA1をキーとし、同一ファイルの再展開を回避する。配信時は利用者のディレクトリを起点に固定するので、他人のキャッシュは読めない |
 | **ZipEntry** | ZIP内のファイルエントリ情報。ファイル名・サイズ・パス等を含む。`/api/browse_zip_contents` のレスポンスとして返却される |

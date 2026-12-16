@@ -96,9 +96,9 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 	if len(semanticCacheRulesFileArgs) != 0 && len(rules) == 0 {
 		return errors.New(cli_lang.Text("ルールが0件です", "no rules"))
 	}
-	installed, ok := external_tools.LookupSemanticModel(semantic.FileNames)
+	installed, ok := external_tools.LookupSemanticModel()
 	if !ok {
-		return fmt.Errorf(cli_lang.Text("意味検索のモデルが入っていません（%s）", "the meaning search model is not installed (%s)"),
+		return fmt.Errorf(cli_lang.Text("意味検索のモデルが入っていません（%s）。gkill_server install_tools semantic で入れられます", "the meaning search model is not installed (%s). To install it, run: gkill_server install_tools semantic"),
 			filepath.Join(external_tools.ToolsDir(), external_tools.PackageSemantic))
 	}
 	model, err := semantic.Load(installed.Dir)

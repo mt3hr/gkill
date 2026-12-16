@@ -3,6 +3,7 @@ import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { KeywordQueryEmits } from '@/pages/views/keyword-query-emits'
 import type { KeywordQueryProps } from '@/pages/views/keyword-query-props'
 import type { SearchLogic } from '@/pages/views/search-logic-toggle-props'
+import { is_semantic_text_usable } from '@/classes/semantic-text-fallback'
 
 export function useKeywordQuery(options: {
     props: KeywordQueryProps,
@@ -16,11 +17,13 @@ export function useKeywordQuery(options: {
     // ローカルrefに分離してprops片方向同期する（use-period-of-time-queryと同じパターン）
     const use_words: Ref<boolean> = ref(props.find_kyou_query ? is_keyword_group_used(props.find_kyou_query) : false)
     // 「意味」を選んでいるか。And / Or は words_and が持つ
-    const is_semantic: Ref<boolean> = ref(props.find_kyou_query ? props.find_kyou_query.semantic_text !== null : false)
+    const is_semantic_selected: Ref<boolean> = ref(props.find_kyou_query ? props.find_kyou_query.semantic_text !== null : false)
 
     // ── Computed ──
-    // 「意味」も選べるようにするか。モデルが無い環境では And / Or の2択だけにする。
-    // ただし「意味」の条件が保存されている列では、モデルが無くても出す（選ばれているのに見えないと、外しようがない）
+    // モデルが無い環境では「意味」を使わない。「意味」の条件が来ても、同じ文のワード検索として扱う
+    // （semantic-text-fallback.ts。列と保存した検索条件の側も、読むときに同じ読み替えをする）
+    const is_semantic = computed(() => is_semantic_selected.value && is_semantic_text_usable(props.application_config))
+    // 「意味」も選べるようにするか。モデルが無い環境では And / Or の2択だけにする
     const is_show_semantic = computed(() =>
         is_semantic.value
         || (props.is_semantic_selectable === true && props.application_config.is_semantic_search_available))
@@ -48,7 +51,7 @@ export function useKeywordQuery(options: {
             && old_query.query_id === new_query.query_id
             && old_query.keywords === new_query.keywords
         if (!is_only_unchecked) {
-            is_semantic.value = new_query.semantic_text !== null
+            is_semantic_selected.value = new_query.semantic_text !== null
         }
         emits('inited')
     })
@@ -74,7 +77,7 @@ export function useKeywordQuery(options: {
 
     // ── Template event handlers ──
     function onChangedSearchLogic(logic: SearchLogic): void {
-        is_semantic.value = logic === 'semantic'
+        is_semantic_selected.value = logic === 'semantic'
         if (logic !== 'semantic') {
             cloned_find_query.value.words_and = logic === 'and'
         }

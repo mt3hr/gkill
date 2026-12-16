@@ -26,6 +26,8 @@ const (
 	maxRedirects = 5
 	// progressStepPercent は、進み具合を何％ごとに1行出すか
 	progressStepPercent = 10
+	// progressMinBytes より小さいファイルは一瞬で終わるので、進み具合を出さない
+	progressMinBytes = 10_000_000
 	// maxExtractedFileBytes は、zip から取り出す1ファイルの上限
 	maxExtractedFileBytes = 1 << 30
 )
@@ -165,7 +167,7 @@ type progressPrinter struct {
 
 func (p *progressPrinter) add(n int) {
 	p.read += int64(n)
-	if p.total <= 0 {
+	if p.total < progressMinBytes {
 		return
 	}
 	percent := min(p.read*100/p.total, 100)

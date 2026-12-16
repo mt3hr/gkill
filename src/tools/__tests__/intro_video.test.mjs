@@ -270,7 +270,7 @@ describe('インストーラーの「追加ツール」のページ', () => {
         expect(install).toEqual({ windowMatch: '^窓$', name: 'インストール(I)' })
     })
 
-    test('ページの無い版・ffmpeg が入っている PC では、「次へ」を押さずに進む', async () => {
+    test('ページの無い版では、「次へ」を押さずに進む', async () => {
         const { ctx, clicks } = fakeWizard([['インストール準備完了', 'インストール(I)']])
         await passToolsPage(ctx, labels, { factor: 4, showMs: 0 })
         expect(clicks).toEqual([])

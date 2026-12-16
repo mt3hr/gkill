@@ -26,6 +26,7 @@ description: "検索条件 FindQuery の null 判定セマンティクスとワ�
 - `words` / `not_words` とは別の条件で、同時に指定すると両方が効く。画面は片方しか送らない（「意味」のとき `words` は null）。検索文は**入力のまま**送り、`-` を除外語として分けない
 - 検索条件を写して別の範囲を引き直す処理では `SemanticText` を nil にする（[gkill-go-backend](../gkill-go-backend/SKILL.md)「意味検索は」）
 - クライアントの `semantic_text` には、入力欄の文字列（`keywords`）と同じ値を入れる。`words` のような仮の値（`[]`）を置くと、保存した条件を読み戻したときに機械的な再検索が起きる
+- モデルが無い環境（`is_semantic_search_available` が false）では、画面は「意味」を出さず、残っている「意味」の条件をワード検索に読み替える。**保存した条件を画面の列へ入れる所では `replace_unusable_semantic_text()` を通す**（`semantic-text-fallback.ts`）。通さないと、外しようのない0件の列になる。HTML 出力では読み替えない
 
 **画面が作った検索条件をサーバで読むときは、`json.Unmarshal` ではなく必ず `find.ParseClientFindQueryJSON` を通す。** 画面の条件では、入力した文字は `keywords` / `timeis_keywords` にだけ入っていて、`words` / `timeis_words` は「この条件を使う」の印としての `[]` である。そのまま読むと、**ワードの条件がエラーも出ずに外れる**（共有ページでは、見えていなかった記録まで公開された。[ADR-0119](../../../documents/adr/0119-split-keywords-when-reading-client-query.md)）。
 - 画面の側で、保存した条件（列・設定・関連情報・ダッシュボード）を使って検索するときも同じ。検索を送る直前に `parse_words_and_not_words()` を呼ぶ

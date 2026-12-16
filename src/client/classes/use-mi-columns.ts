@@ -33,6 +33,7 @@ import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/page
 import type { ComponentRef } from '@/classes/component-ref'
 import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
 import { collect_all_tag_names, reconcile_saved_column_tags } from '@/classes/saved-column-tag-reconcile'
+import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 import type { Text } from '@/classes/datas/text'
 import type { Notification } from '@/classes/datas/notification'
 
@@ -540,6 +541,8 @@ export function useMiColumns(options: {
 
                 // 前回開いていた列があれば復元する
                 const saved_querys = props.gkill_api.get_saved_mi_find_kyou_querys(props.column_state_instance_key)
+                // 意味検索のモデルを外した後に残った「意味」の条件は、ワード検索に読み替える（use-rykv-columns.ts と対）
+                saved_querys.forEach(query => replace_unusable_semantic_text(query, props.application_config))
                 // 保存した後に増えたタグ（他の端末・MCP・メモ帳で作ったもの）を列の条件へ足す。
                 // 足さないと、タグが無い時期に作った列が ["no tags"] のまま凍り、タグの付いた記録が出ない
                 // （saved-column-tag-reconcile.ts。use-rykv-columns.ts と対）

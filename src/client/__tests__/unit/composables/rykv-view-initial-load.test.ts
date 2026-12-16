@@ -393,3 +393,37 @@ describe('useRykvColumns 保存済みの列のタグの補正', () => {
     expect(view.querys.value[0].tags, '保存後に増えた TagB だけが足される').toEqual(['TagA', 'TagB'])
   })
 })
+
+// 意味検索のモデルを外した後の、保存済みの「意味」の列（semantic-text-fallback.ts。use-mi-columns.ts と対）。
+// 画面は使えない「意味」を出さないので、読み替えないと、外しようのない0件の列が残る
+describe('useRykvColumns モデルの無い環境での「意味」の列', () => {
+  function createSemanticColumnView(config_overrides: Record<string, unknown>) {
+    const created = createView(['col-a', 'col-b'], config_overrides)
+    for (const query of created.saved_querys) {
+      query.keywords = '旅行の計画'
+      query.semantic_text = '旅行の計画'
+    }
+    return created
+  }
+
+  test('同じ文のワード検索に読み替えて検索する。見ていない列も同じ', async () => {
+    const { pending_get_kyous, view, start_init } = createSemanticColumnView({ is_semantic_search_available: false })
+    start_init()
+    await flushAsync()
+
+    expect(view.querys.value.map((query) => query.semantic_text)).toEqual([null, null])
+    expect(pending_get_kyous.map(({ req }) => req.query.semantic_text), 'サーバへ「意味」を送っている').toEqual([null, null])
+    expect(pending_get_kyous.map(({ req }) => req.query.words)).toEqual([['旅行の計画'], ['旅行の計画']])
+  })
+
+  test('モデルがあるとき・HTML 出力のときは読み替えない', async () => {
+    for (const config_overrides of [{ is_semantic_search_available: true }, { is_semantic_search_available: false, for_export_kyou: true }]) {
+      const { view, start_init } = createSemanticColumnView(config_overrides)
+      start_init()
+      await flushAsync()
+
+      expect(view.querys.value[0].semantic_text, JSON.stringify(config_overrides)).toBe('旅行の計画')
+      expect(view.querys.value[0].words).toBeNull()
+    }
+  })
+})

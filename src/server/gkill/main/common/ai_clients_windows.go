@@ -75,8 +75,32 @@ func installedPackages() []string {
 // stopMCPProcesses は、image と同じ実行ファイルで MCP サーバ（`mcp` サブコマンド）を動かしているプロセスを止め、止めた PID を返す。
 // AI アプリが起こした gkill の MCP サーバは、アプリを閉じるまで exe を掴み続けるので、インストーラーが exe を上書き・削除できない。
 // 待ち受けるサーバ（ログオン時タスク）は止めない（autostart stop が待ち受けを閉じるまで待って止める）。
-// 自分自身と、場所やコマンドラインを読めないプロセスは数えない。
 func stopMCPProcesses(image string) ([]uint32, error) {
+	targets, err := findProcesses(image, isMCPCommandLine)
+	if err != nil {
+		return nil, err
+	}
+	stopped := []uint32{}
+	errs := []error{}
+	for _, pid := range targets {
+		if err := terminateAndWait(pid); err != nil {
+			errs = append(errs, fmt.Errorf("pid %d: %w", pid, err))
+			continue
+		}
+		stopped = append(stopped, pid)
+	}
+	return stopped, errors.Join(errs...)
+}
+
+// semanticCacheProcessRunning は、image と同じ実行ファイルで generate_semantic_cache を動かしているプロセスがあるかを返す。
+func semanticCacheProcessRunning(image string) (bool, error) {
+	pids, err := findProcesses(image, isSemanticCacheCommandLine)
+	return len(pids) != 0, err
+}
+
+// findProcesses は、image と同じ実行ファイルで、コマンドラインが match に当てはまるプロセスの PID を返す。
+// 自分自身と、場所やコマンドラインを読めないプロセスは数えない。
+func findProcesses(image string, match func(args []string) bool) ([]uint32, error) {
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil, fmt.Errorf("error at list processes: %w", err)
@@ -92,7 +116,7 @@ func stopMCPProcesses(image string) ([]uint32, error) {
 	for err == nil {
 		pid := entry.ProcessID
 		if pid != self && strings.EqualFold(windows.UTF16ToString(entry.ExeFile[:]), base) &&
-			sameExecutable(processImagePath(pid), image) && isMCPCommandLine(processArgs(pid)) {
+			sameExecutable(processImagePath(pid), image) && match(processArgs(pid)) {
 			targets = append(targets, pid)
 		}
 		err = windows.Process32Next(snapshot, &entry)
@@ -100,17 +124,7 @@ func stopMCPProcesses(image string) ([]uint32, error) {
 	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
 		return nil, fmt.Errorf("error at list processes: %w", err)
 	}
-
-	stopped := []uint32{}
-	errs := []error{}
-	for _, pid := range targets {
-		if err := terminateAndWait(pid); err != nil {
-			errs = append(errs, fmt.Errorf("pid %d: %w", pid, err))
-			continue
-		}
-		stopped = append(stopped, pid)
-	}
-	return stopped, errors.Join(errs...)
+	return targets, nil
 }
 
 // sameExecutable は2つの実行ファイルの場所が同じかを返す（大文字小文字と区切りの違いは同じと見る）。

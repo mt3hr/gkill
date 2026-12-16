@@ -90,6 +90,23 @@
     <li>También puede descargar cada archivo. Los archivos demasiado grandes no se pueden abrir, y se le indica.</li>
   </ul>
 
+  <h3 id="meaning">Quiero buscar registros de significado parecido</h3>
+  <p>Si elige «Significado» en «Palabra clave», puede encontrar registros de contenido parecido aunque no contengan las mismas palabras. Todo se calcula en el ordenador donde funciona gkill y no se envía ningún registro. Está pensado para registros escritos en japonés; con registros en otros idiomas puede que no encuentre lo que busca.</p>
+  <p>Antes de usarlo, prepárelo en el ordenador donde funciona gkill. Si lo instaló con el instalador de Windows, <code>gkill_server.exe</code> está en <code>%LOCALAPPDATA%\Programs\gkill</code>.</p>
+  <ol>
+    <li>Instale el «Modelo de búsqueda por significado» (unos 280 MB). Abra el símbolo del sistema u otra terminal y ejecute <code>gkill_server install_tools semantic</code>. También puede volver a ejecutar el instalador de Windows, elegir «Añadir o quitar herramientas adicionales» y marcar «Modelo de búsqueda por significado».</li>
+    <li>Con gkill en marcha, ejecute <code>gkill_server generate_semantic_cache all</code> para preparar los datos de búsqueda. Si tiene muchos registros, la primera vez tarda bastante. Si lo detiene a medias, la próxima vez continúa desde ahí.</li>
+    <li>Recargue la pantalla y elija «Significado» en «Palabra clave», en la barra lateral. Escriba lo que busca como una frase y pulse la tecla Enter.</li>
+  </ol>
+  <ul>
+    <li>De los registros que cumplen las demás condiciones, como las etiquetas y el periodo, se muestran por fecha y hora los 30 de contenido más parecido. Siempre se eligen 30, así que pueden mezclarse registros con poca relación.</li>
+    <li>Los registros nuevos no se encuentran con «Significado» hasta que se preparan sus datos. Si hay registros sin datos, su número aparece debajo del campo.</li>
+    <li>Si marca «Preparar cada día los datos para la búsqueda por significado» en la página «Herramientas adicionales» del instalador de Windows, se preparan solos cada día a las 3:00. Si el ordenador estaba apagado, se preparan la próxima vez que lo use.</li>
+    <li>También funciona al abrir gkill desde otro dispositivo, como un teléfono. Si gkill_server funciona en Termux, en Android, se prepara con las mismas órdenes. No se puede usar si solo utiliza la aplicación del teléfono (Android).</li>
+    <li>Las condiciones que usan «Significado» no se pueden compartir. Cambie a «And» u «Or» antes de compartir.</li>
+    <li>Si gkill funciona con otra carpeta de inicio, indíquela en las dos órdenes, así: <code>gkill_server --gkill_home_dir "〈carpeta de inicio〉" install_tools semantic</code>. Para quitar el modelo, ejecute <code>gkill_server install_tools semantic --remove</code>. Una vez quitado, «Significado» deja de aparecer y las condiciones guardadas que lo usaban pasan a ser una búsqueda por palabras clave con el mismo texto.</li>
+  </ul>
+
   <h3>Quiero usar unas condiciones de búsqueda guardadas</h3>
   <p>Las condiciones que haya guardado con nombre en «Condiciones de búsqueda» de la configuración se recuperan con el botón redondo de abajo a la derecha de la barra lateral («Condiciones de búsqueda guardadas»). Al elegir un nombre, esas condiciones se ponen tal cual en la barra lateral. Si no ha guardado ninguna, el botón no aparece.</p>
 
@@ -200,7 +217,7 @@
     </tr>
     <tr>
       <td>Palabra clave</td>
-      <td>Escriba palabras y pulse la tecla Enter. Puede escribir varias palabras separadas por espacios. Los registros que contienen una palabra precedida de «-» dejan de aparecer. Con el botón de dos círculos superpuestos de la izquierda, cambia entre «contiene todas las palabras» y «contiene alguna de las palabras».</td>
+      <td>Escriba palabras y pulse la tecla Enter. Puede escribir varias palabras separadas por espacios. Los registros que contienen una palabra precedida de «-» dejan de aparecer. Con los botones de encima del campo, elija «And» (contiene todas las palabras) u «Or» (contiene alguna de las palabras). El botón «Significado» aparece cuando lo haya preparado («<a href="#meaning">Quiero buscar registros de significado parecido</a>», más arriba).</td>
     </tr>
     <tr>
       <td>Repositorio</td>
@@ -208,11 +225,11 @@
     </tr>
     <tr>
       <td>Etiqueta</td>
-      <td>Marque las etiquetas que quiera ver. Con el botón de la izquierda, cambia entre «registros con todas las etiquetas» y «registros con alguna de las etiquetas». Si desmarca el encabezado, no se filtra por etiqueta (si lo vuelve a marcar, se filtra otra vez por las etiquetas que tenía elegidas).</td>
+      <td>Marque las etiquetas que quiera ver. Con los botones de encima, elija «And» (registros con todas las etiquetas) u «Or» (registros con alguna de las etiquetas). Si desmarca el encabezado, no se filtra por etiqueta (si lo vuelve a marcar, se filtra otra vez por las etiquetas que tenía elegidas).</td>
     </tr>
     <tr>
       <td>Estado</td>
-      <td>Muestra solo los registros hechos mientras una entrada de tiempo estaba en curso. Escriba una palabra del título de la entrada de tiempo en «Palabra clave de estado», o marque «Etiqueta de estado» para elegir por las etiquetas de la entrada de tiempo. Sirve, por ejemplo, para ver solo las notas escritas durante la entrada de tiempo «Lectura».</td>
+      <td>Muestra solo los registros hechos mientras una entrada de tiempo estaba en curso. Escriba una palabra del título de la entrada de tiempo en «Palabra clave de estado», o marque «Etiqueta de estado» para elegir por las etiquetas de la entrada de tiempo. Si hay varias palabras o etiquetas, elija con los botones «And» y «Or» de cada una si deben coincidir todas o basta con alguna. Sirve, por ejemplo, para ver solo las notas escritas durante la entrada de tiempo «Lectura».</td>
     </tr>
     <tr>
       <td>Período de tiempo</td>

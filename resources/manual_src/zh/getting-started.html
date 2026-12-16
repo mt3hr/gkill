@@ -26,7 +26,10 @@
     <strong>使用 AI 应用时：</strong>如果这台电脑上装有 AI 应用（Claude Desktop、Claude Code、ChatGPT、Codex、Antigravity），可以在安装程序的“AI 连接（MCP）”页面中设置，让 AI 能够查找并读取 gkill 的记录。详情请参阅<a href="mcp.html">AI 集成</a>。
   </div>
   <div class="tip">
-    <strong>也要记录视频时：</strong>在安装程序的“附加工具”页面中选择 <code>ffmpeg</code>，就会显示视频缩略图，浏览器无法播放的视频也可以观看（这台电脑上已经可以使用时，不会出现该页面）。想以后再安装时，请参阅<a href="troubleshooting.html#video">出现错误时</a>。
+    <strong>也要记录视频时：</strong>在安装程序的“附加工具”页面中选择 <code>ffmpeg</code>，就会显示视频缩略图，浏览器无法播放的视频也可以观看（这台电脑上已经可以使用时，不会列出 <code>ffmpeg</code>）。想以后再安装时，请参阅<a href="troubleshooting.html#video">出现错误时</a>。
+  </div>
+  <div class="tip">
+    <strong>也想找到不含相同词语的记录时：</strong>在同一页面中选择“语义搜索模型”，即使词语不一致，也能找到内容相近的记录（适用于日语记录）。准备和使用方法见<a href="rykv.html#meaning">生活日志视图</a>。
   </div>
 
   <h3>2. 创建第一个账户</h3>
@@ -92,6 +95,9 @@
 
   <h3>想显示视频缩略图、想观看无法播放的视频</h3>
   <p>在运行 gkill 的电脑上添加处理视频的程序（<code>ffmpeg</code>）。步骤见<a href="troubleshooting.html#video">出现错误时</a>中的“视频缩略图不显示、有的视频无法播放时”。</p>
+
+  <h3>即使不含相同词语，也想找到内容相近的记录</h3>
+  <p>在运行 gkill 的电脑上添加“语义搜索模型”后，就可以在“关键词”中选择“语义”。步骤见<a href="rykv.html#meaning">生活日志视图</a>中的“想查找意思相近的记录”。</p>
 
   <h3>想更新到新版本</h3>
   <p>新版本的 gkill 会先把记录数据的格式调整为该版本的格式（迁移）后再运行。迁移之前，会把设置数据复制到主文件夹的 <code>gkill/backups</code>。迁移完成的数据，旧版本的 gkill 将无法打开。</p>

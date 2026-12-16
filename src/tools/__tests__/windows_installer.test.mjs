@@ -71,7 +71,7 @@ describe('gkill.iss', () => {
       expect(code).not.toContain(forbidden)
     }
     // 外部コマンドとして起動してよいのは gkill_server.exe と、アンインストーラー（保守の画面から）だけ。
-    // {tmp} に取り出した gkill_server.exe（これから入れる版）は、AI 連携のページの detect・追加ツールのページの --list と、上書きの前に
+    // {tmp} に取り出した gkill_server.exe（これから入れる版）は、AI 連携のページの detect・追加ツールのページの --list・autostart status と、上書きの前に
     // AI アプリが起こした gkill を止める ai_clients stop（--exe で {app} の exe を渡す）にだけ使う（設定は何も書かない）
     const execs = [...codeSection(ISS).matchAll(/\b(Exec|ExecAndCaptureOutput|ExecAndLogOutput|ShellExec)\(([^,]*),\s*([^,]*),/g)].map((m) => ({ name: m[1], target: m[2].trim(), params: m[3].trim() }))
     // 起動の書き方が増えて、ここで拾えなくなっていないか
@@ -79,7 +79,7 @@ describe('gkill.iss', () => {
     expect(execs.map((e) => e.name)).toContain('ExecAndLogOutput')
     for (const { target, params } of execs) {
       if (target === "ExpandConstant('{tmp}\\gkill_server.exe')") {
-        expect(["'ai_clients detect'", "'ai_clients stop --exe '", "'install_tools --list'"].some((allowed) => params.startsWith(allowed)), params).toBe(true)
+        expect(["'ai_clients detect'", "'ai_clients stop --exe '", "'install_tools --list'", "'autostart status'"].some((allowed) => params.startsWith(allowed)), params).toBe(true)
         continue
       }
       expect(target === "ExpandConstant('{app}\\gkill_server.exe')" || target === "''").toBe(true)
@@ -144,6 +144,8 @@ describe('gkill.iss', () => {
     expect(aiMemo).toContain('if not AIPageShown then')
     const toolsMemo = code.slice(code.indexOf('function ToolsMemo('), code.indexOf('function UpdateReadyMemo('))
     expect(toolsMemo).toContain('if not ToolsPageShown then')
+    // 意味検索用のデータを毎日作るタスクも、登録する前の一覧に出す
+    expect(toolsMemo).toContain("CustomMessage('SemanticTaskName')")
   })
 
   test('追加ツールは、ページで選ばれたときと無人実行の /GKILLTOOLS のときだけ、setup が終わった後に入れる・外す', () => {
@@ -166,6 +168,7 @@ describe('gkill.iss', () => {
     expect(code).toContain("FmtMessage(CustomMessage('ToolsFailed'), [ToolsError])")
     // 理由の行は「install_tools 」で始まる（標準出力と標準エラーは混ざって届くので、書き出しで見分ける）
     expect(code).toContain("Pos('install_tools ', S) = 1")
+    expect(code).toContain("Pos('autostart ', S) = 1")
     // 使うフラグが install_tools にある
     const installToolsGo = fs.readFileSync(path.join(COMMON_DIR, 'install_tools.go'), 'utf8')
     for (const flag of ['list', 'remove', 'ignore_path']) {
@@ -175,6 +178,40 @@ describe('gkill.iss', () => {
     const failure = installToolsGo.match(/Fprintf\(os\.Stderr, cli_lang\.Text\("([^"]*)", "([^"]*)"\), err\)/)
     expect(failure[1].startsWith('install_tools ')).toBe(true)
     expect(failure[2].startsWith('install_tools ')).toBe(true)
+  })
+
+  test('意味検索用のデータを毎日作るタスクは、モデルが入ったときだけ登録し、モデルを消す前に消す', () => {
+    const code = codeSection(ISS)
+    const autostartGo = fs.readFileSync(path.join(COMMON_DIR, 'autostart.go'), 'utf8')
+    for (const action of ['register', 'unregister']) {
+      expect(code).toContain(`RunSemanticTask('${action}')`)
+      expect(autostartGo).toContain(`newAutostartSubcommand("${action}_semantic_cache",`)
+    }
+    expect(code).toContain("RunToolCommand('autostart ' + Action + '_semantic_cache' + GetServerArgs('')")
+    // 作っている間は gkill_server がモデルのファイルを開いているので、消すのはモデルより先。登録はモデルが入った後
+    const apply = code.slice(code.indexOf('procedure ApplyTools('), code.indexOf('procedure CurStepChanged('))
+    const silent = apply.slice(0, apply.indexOf('else if ToolsPageShown then'))
+    const page = apply.slice(apply.indexOf('else if ToolsPageShown then'))
+    expect(silent).toContain("TestParam('GKILLSEMANTICTASK') = 'off'")
+    expect(silent).toContain("if ModelReady and (TestParam('GKILLSEMANTICTASK') = 'on') then")
+    expect(page).toContain('if ModelReady and ToolsPage.Values[I] then')
+    for (const branch of [silent, page]) {
+      expect(branch.indexOf("RunSemanticTask('unregister')")).toBeGreaterThan(0)
+      expect(branch.indexOf("RunSemanticTask('unregister')")).toBeLessThan(branch.indexOf('RunInstallTools('))
+    }
+    expect(silent.indexOf("RunSemanticTask('register')")).toBeGreaterThan(silent.lastIndexOf('RunInstallTools('))
+    // ページのほうは並び順に処理するので、「毎日作る」はモデルのすぐ後に並べる
+    const detectTools = code.slice(code.indexOf('procedure DetectTools('), code.indexOf('function ShouldSkipPage('))
+    expect(detectTools.indexOf("if ToolIDs[Index] <> 'semantic' then")).toBeGreaterThan(0)
+    expect(detectTools.indexOf('SemanticTaskIndex := ToolsPage')).toBeGreaterThan(detectTools.indexOf("if ToolIDs[Index] <> 'semantic' then"))
+    // チェックはモデルの子（レベル 1）で、モデルを選ぶと一緒に入る（AddCheckBox の最後から2つ目が True）
+    expect(code).toMatch(/AddCheckBox\(CustomMessage\('SemanticTask'\), '', 1,\s+Installed and SemanticTaskRegistered, True, False, True, nil\)/)
+    // 今の状態は autostart status の1行から読む。名前が変わると、登録済みでもチェックが外れて見え、そのまま進むと消してしまう
+    const detect = code.slice(code.indexOf('procedure DetectSemanticTask('), code.indexOf('procedure DetectTools('))
+    expect(detect).toContain("DetectField(Output.StdOut[I], 'task') = 'semantic_cache'")
+    expect(detect).toContain("DetectField(Output.StdOut[I], 'registered') = '1'")
+    expect(autostartGo).toContain('"task=%s registered=%d name=%s\\n"')
+    expect(autostartGo).toMatch(/semanticCacheJobName = "semantic_cache"/)
   })
 
   test('install_tools --list の1行から読む名前が、Go の側の行にある', () => {

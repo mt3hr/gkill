@@ -424,17 +424,25 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 `generate_plugin_cache` は HTTP ではなく、プラグインを `--gkill-build-cache` 付きで直接起動する（§8）。
 
 `install_tools` もサーバとは話さない。`$GKILL_HOME/tools/ffmpeg/installed.json`（今使う版を指す目印）を書き、サーバは動画を扱うときにそれを読む（external_tools.go。ファイル越し）。
+意味検索のモデルも同じで、`tools/semantic/installed.json` を書き、サーバは意味で検索するときに、`generate_semantic_cache` は始めるときに読む（semantic_model.go）。
 
-**Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004・ADR-1005・ADR-1006）。インストーラーは処理を持たず、次を呼ぶだけ。
+**Windows のタスク → `gkill_launcher.exe` → `gkill_server.exe`**（autostart.go が登録する。ADR-1004・ADR-1007）。どちらも登録した後は gkill の外（タスクスケジューラ）が起動するので、呼び出しグラフには出ない。
+
+| タスク（既定の名前） | いつ | 動かすもの | ログ |
+|---|---|---|---|
+| `gkill` | ログオン時 | `gkill_launcher [--gkill_home_dir …] [--address …]` → gkill_server（待ち受け） | `logs/gkill_server_console.log` |
+| `gkill_semantic_cache` | 毎日午前3時 | `gkill_launcher --background_job semantic_cache generate_semantic_cache all --max_minutes 120 …` → gkill_server（計算して、上の表の2本の API で送る） | `logs/gkill_semantic_cache_console.log` |
+
+**Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004・ADR-1005・ADR-1006・ADR-1007）。インストーラーは処理を持たず、次を呼ぶだけ。
 呼び出しの形は `src/tools/__tests__/windows_installer.test.mjs` が見張る（サブコマンドを改名すると、Inno のビルドは通るのにインストールの最中に初めて失敗するため）。
 
 | いつ | 呼ぶもの | 置き場所 |
 |---|---|---|
 | AI 連携のページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `ai_clients detect` | ai_clients.go |
-| 追加ツールのページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `install_tools --list` | install_tools.go |
+| 追加ツールのページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `install_tools --list`・`autostart status` | install_tools.go・autostart.go |
 | ファイルを写す前（`PrepareToInstall`） | `autostart stop`、続けて `{tmp}` の exe で `ai_clients stop --exe <{app} の exe>` | autostart.go・ai_clients.go |
 | ファイルを写した後（`ssPostInstall`） | `setup --account quick\|custom\|keep --components ... [--ai_clients <列> --ai_kind read\|readwrite]` | setup.go |
-| `setup` が成功した後（追加ツールのページで選んだとき・無人の `/GKILLTOOLS` だけ） | `install_tools <名前> --ignore_path` か `install_tools <名前> --remove` | install_tools.go |
+| `setup` が成功した後（追加ツールのページで選んだとき・無人の `/GKILLTOOLS` と `/GKILLSEMANTICTASK` だけ） | `install_tools <名前> --ignore_path` か `install_tools <名前> --remove`、`autostart register_semantic_cache` か `unregister_semantic_cache` | install_tools.go・autostart.go |
 | アンインストール（`[UninstallRun]`） | `ai_clients stop`・`ai_clients remove --managed`・`autostart unregister`・`install_tools all --remove` | ai_clients.go・autostart.go・install_tools.go |
 
 `setup` はその中で、既存の `/api/set_new_password`・`/api/add_user`・`/api/get_server_configs`・`/api/update_account_passwordless_local_login` を、

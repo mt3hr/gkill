@@ -1,11 +1,16 @@
 package external_tools
 
+import "github.com/mt3hr/gkill/src/server/gkill/semantic"
+
 // PackageFFMPEG は install_tools で入れるものの名前。ffmpeg と ffprobe は必ず組で入れる
 // （動画のサムネイルも互換動画も、両方が揃わないと作れない）。
 const PackageFFMPEG = "ffmpeg"
 
+// PackageSemantic は意味検索のモデルの名前。実行ファイルではなく、gkill が自分で読むファイルの組。
+const PackageSemantic = "semantic"
+
 // PackageNames は install_tools が扱うものの並び（all はこの順に全部）。
-var PackageNames = []string{PackageFFMPEG}
+var PackageNames = []string{PackageFFMPEG, PackageSemantic}
 
 // packageOfTool はツール名 → それを含むもの。載っていないツール（vips）は PATH だけを見る。
 var packageOfTool = map[string]string{
@@ -18,13 +23,15 @@ var toolsOfPackage = map[string][]string{
 	PackageFFMPEG: {FFMPEG, FFPROBE},
 }
 
-// archive は配布元の zip 1本。
+// archive は配布元から取るファイル1本。zip なら Files を取り出し、そうでなければ SaveAs の名前でそのまま置く。
 type archive struct {
 	URL string
 	// Size と SHA256 は配布元が公開している値。取った後に必ず照合する（合わなければ使わない）
 	Size   int64
 	SHA256 string
 	Files  []archiveFile
+	// SaveAs は、zip でないファイルを置く名前（zip なら空）
+	SaveAs string
 }
 
 // archiveFile は zip の中の1ファイルと、置くときの名前。
@@ -54,6 +61,46 @@ func (d distribution) downloadBytes() int64 {
 		total += a.Size
 	}
 	return total
+}
+
+// anyPlatform は、どの環境でも同じものを使う配布物の鍵。
+const anyPlatform = "any"
+
+// distributionsOfPackages は、ものの名前 → GOOS/GOARCH（か anyPlatform）→ 配布物。
+var distributionsOfPackages = map[string]map[string]distribution{
+	PackageFFMPEG:   ffmpegDistributions,
+	PackageSemantic: {anyPlatform: semanticDistribution},
+}
+
+// SemanticModelVersion は install_tools が入れるモデルの版。作ったベクトルと一緒に保存される（SemanticModel.Version）。
+// 変えると、利用者が作ったデータが全部作り直しになるので、モデルを本当に替えるときだけ変える。
+const SemanticModelVersion = "ruri-v3-70m@07a8b0ab"
+
+// semanticDistribution は意味検索のモデル（ruri-v3-70m。Apache-2.0。日本語向け）。
+// URL はコミットで固定する（main を指すと、差し替わった日から照合に落ちる）。
+var semanticDistribution = distribution{
+	Version: SemanticModelVersion,
+	Origin:  "https://huggingface.co/cl-nagoya/ruri-v3-70m",
+	Archives: []archive{
+		{
+			URL:    "https://huggingface.co/cl-nagoya/ruri-v3-70m/resolve/07a8b0aba47d29d2ca21f89b915c1efe2c23d1cc/config.json",
+			Size:   1323,
+			SHA256: "f03b934538e46fc12a36067c17cb9e214c8ef0d89375293aa68c81bdc1f937ae",
+			SaveAs: semantic.ConfigFileName,
+		},
+		{
+			URL:    "https://huggingface.co/cl-nagoya/ruri-v3-70m/resolve/07a8b0aba47d29d2ca21f89b915c1efe2c23d1cc/tokenizer.model",
+			Size:   1831879,
+			SHA256: "008293028e1a9d9a1038d9b63d989a2319797dfeaa03f171093a57b33a3a8277",
+			SaveAs: semantic.TokenizerFileName,
+		},
+		{
+			URL:    "https://huggingface.co/cl-nagoya/ruri-v3-70m/resolve/07a8b0aba47d29d2ca21f89b915c1efe2c23d1cc/model.safetensors",
+			Size:   280019040,
+			SHA256: "c959b76a535eee838b1f1e6b8999ba513ef8d87a6f8c3534c50dcda1eb5f6a62",
+			SaveAs: semantic.WeightsFileName,
+		},
+	},
 }
 
 // ffmpegDistributions は GOOS/GOARCH → ffmpeg の配布物。

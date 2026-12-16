@@ -69,7 +69,7 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 - **印（ADR-0715）は、その実行で作ったアカウントにだけ付ける。** 修復で、管理者が後から外した印を戻さない
 - 管理者のセッションは、既存の自己発行セッション（`issueLocalAdminSession`。`update_cache` と同じ）で取る。クイックは admin のパスワードを乱数にして捨てるので、修復で入り直す手段はこれしかない
 - インストーラーの文言は gkill と同じ 7言語（ja・en・zh・ko・es・fr・de）。画面の部品の訳は Inno 同梱の公式訳を使い、同梱の無い中国語（簡体）だけは Inno の元リポジトリの非公式訳を `src/installer/windows/languages/` に写して使う（翻訳者の連絡先のメールアドレスだけ除く）。gkill が足した文言は、どの言語にも全部そろっていることをテストで見張る（欠けると Inno は黙って英語の既定で出す）
-- 試験用の隠し引数（`/GKILLHOME=` `/GKILLADDRESS=` `/GKILLTASK=` `/GKILLACCOUNTFILE=` `/GKILLMAINT=` `/GKILLAI=` `/GKILLTOOLS=`）で、ホーム・ポート・タスクを分けて同じ PC で試せる。
+- 試験用の隠し引数（`/GKILLHOME=` `/GKILLADDRESS=` `/GKILLTASK=` `/GKILLACCOUNTFILE=` `/GKILLMAINT=` `/GKILLAI=` `/GKILLTOOLS=` `/GKILLSEMANTICTASK=`）で、ホーム・ポート・タスクを分けて同じ PC で試せる。
   ただしアンインストールの登録（AppId）とスタートメニューのショートカットは分かれない。gkill を使っている PC で通しを確かめるなら VM で行う
 
 ## Rejected alternatives
@@ -109,7 +109,13 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 - 「追加ツール」のページを出す直前の `install_tools --list`、`setup` が成功した後の `install_tools <名前> --ignore_path`（外すときは `--remove`）、アンインストールの最後の `install_tools all --remove`
 - `setup` の中では呼ばない。ダウンロードが長いので、その間 gkill が止まったままになるため。失敗しても gkill のインストールは成功のままにし、理由とやり直し方を画面に出す
 - 更新・修復と無人実行では触らない。保守では「追加ツールを入れる・外す」を選んだときだけ
-- 新しく入れるときのページは、PC で使える ffmpeg がもうあれば出さない
+- 新しく入れるときのページには、PC で使える ffmpeg がもうあれば ffmpeg を出さない
+
+**意味検索のモデルと、そのデータを毎日作るタスクも同じページで選ぶ（2026-12-16 追記、[ADR-1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md)・[ADR-1007](1007-daily-task-prepares-semantic-cache.md)）。** 呼び出しが2つ増えた。
+- ページを出す直前の `autostart status`（毎日のタスクが登録済みかを見る）と、モデルを入れた後の `autostart register_semantic_cache`（外すときは、モデルを外す前に `unregister_semantic_cache`）
+- 「毎日作る」はモデルの下の子のチェック。モデルを選ぶと一緒にオンになり、子だけを外せる。モデルを外すと子も外れる（Inno のチェックの親子関係だけで、Pascal に条件を書かない）
+- 無人実行は `/GKILLTOOLS=ffmpeg|semantic|all|none` と `/GKILLSEMANTICTASK=on|off`。どちらも渡さなければ触らない
+- 止める・消すのは増やしていない。`autostart stop` と `autostart unregister` が両方のタスクに効く
 
 **AI アプリへの MCP 登録で、呼び出しが3つ増えた（[ADR-1005](1005-installer-registers-gkill-to-ai-clients.md)）。** AI 連携のページを出す直前の `ai_clients detect`、上書きとアンインストールの前の `ai_clients stop`（AI アプリが起こした gkill を止める。2026-12-10 追記）、アンインストール時の `ai_clients remove --managed`。判定は Go 側に置き、この ADR の形を守っている。
 

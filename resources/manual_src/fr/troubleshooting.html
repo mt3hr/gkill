@@ -195,16 +195,16 @@
   <h2 id="video">Quand les miniatures des vidéos n'apparaissent pas, ou que des vidéos ne se lisent pas</h2>
   <p>Pour créer les miniatures des vidéos, et pour convertir les vidéos que le navigateur ne sait pas lire, l'ordinateur qui fait tourner gkill a besoin d'un autre programme, <code>ffmpeg</code>. Les miniatures des photos d'iPhone et d'appareils similaires (HEIC) sont aussi créées avec lui. Il n'est pas fourni avec gkill : installez-le comme suit.</p>
   <ol>
-    <li>Sur l'ordinateur qui fait tourner gkill, ouvrez par exemple l'invite de commandes et exécutez <code>gkill_server install_tools</code>. Avec le programme d'installation Windows, <code>gkill_server.exe</code> se trouve dans <code>%LOCALAPPDATA%\Programs\gkill</code>. Vous pouvez laisser gkill en marche.</li>
+    <li>Sur l'ordinateur qui fait tourner gkill, ouvrez par exemple l'invite de commandes et exécutez <code>gkill_server install_tools ffmpeg</code>. Avec le programme d'installation Windows, <code>gkill_server.exe</code> se trouve dans <code>%LOCALAPPDATA%\Programs\gkill</code>. Vous pouvez laisser gkill en marche.</li>
     <li>Quand « installed » s'affiche, rechargez l'écran de gkill. Les miniatures sont créées l'une après l'autre, à mesure qu'elles apparaissent dans la liste.</li>
   </ol>
   <ul>
     <li>Avec le programme d'installation Windows, vous pouvez aussi le relancer, choisir « Ajouter ou retirer des outils supplémentaires » et cocher <code>ffmpeg</code>. La commande ci-dessus n'est alors pas nécessaire.</li>
     <li>Environ 120 Mo (environ 60 à 70 Mo sous Linux) sont téléchargés depuis le site du distributeur et placés dans <code>tools</code> du dossier de base de gkill. Si <code>ffmpeg</code> est déjà sur l'ordinateur, c'est lui qui est utilisé et rien n'est téléchargé.</li>
-    <li>S'il est installé mais que les miniatures n'apparaissent toujours pas (par exemple quand gkill tourne comme service Windows), exécutez <code>gkill_server install_tools --ignore_path</code> pour en installer un exemplaire réservé à gkill.</li>
-    <li>Si gkill tourne avec un autre dossier de base, indiquez-le ainsi : <code>gkill_server --gkill_home_dir "〈dossier de base〉" install_tools</code>.</li>
+    <li>S'il est installé mais que les miniatures n'apparaissent toujours pas (par exemple quand gkill tourne comme service Windows), exécutez <code>gkill_server install_tools ffmpeg --ignore_path</code> pour en installer un exemplaire réservé à gkill.</li>
+    <li>Si gkill tourne avec un autre dossier de base, indiquez-le ainsi : <code>gkill_server --gkill_home_dir "〈dossier de base〉" install_tools ffmpeg</code>.</li>
     <li>C'est la même chose quand gkill_server tourne dans Termux, sous Android (la commande <code>pkg install ffmpeg</code> est alors exécutée). Ce n'est pas utilisable avec l'application pour smartphone (Android). Là où l'installation automatique n'est pas possible, la façon de l'installer vous-même s'affiche.</li>
-    <li>Une fois installé, des copies converties des vidéos sont conservées et occupent de l'espace disque. Pour le supprimer, exécutez <code>gkill_server install_tools --remove</code>.</li>
+    <li>Une fois installé, des copies converties des vidéos sont conservées et occupent de l'espace disque. Pour le supprimer, exécutez <code>gkill_server install_tools ffmpeg --remove</code>.</li>
   </ul>
 
   <h2>L'application pour smartphone (Android) ne démarre pas, ou reste sur l'écran « 許可する »</h2>

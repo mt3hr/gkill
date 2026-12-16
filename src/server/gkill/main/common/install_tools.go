@@ -2,14 +2,15 @@ package common
 
 // 編集前に読む: .claude/skills/gkill-cli-ops/SKILL.md
 //
-// gkill_server install_tools [all|ffmpeg] [--list] [--remove] [--ignore_path]
+// gkill_server install_tools [all|ffmpeg|semantic] [--list] [--remove] [--ignore_path]
 //
-// gkill が別プロセスとして起動する外部ツール（ffmpeg / ffprobe）を $GKILL_HOME/tools へ入れる。
+// gkill が別プロセスとして起動する外部ツール（ffmpeg / ffprobe）と、意味検索のモデルを $GKILL_HOME/tools へ入れる。
 //   - 何度実行してもよい。入っていれば通信せずに成功する（配布スクリプトやインストーラーから毎回呼べるように）
 //   - 動いているサーバの再起動は要らない。サーバは使うたびに探す（external_tools.Lookup）
 //   - サーバには触らない。動いていてもいなくてもよく、DB もログも開かない
 //
 // documents/adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md
+// documents/adr/0118-semantic-search-runs-in-process.md（モデル）
 
 import (
 	"context"
@@ -32,17 +33,18 @@ var (
 
 // InstallToolsCmd は `gkill_server install_tools`。
 var InstallToolsCmd = &cobra.Command{
-	Use: "install_tools [all|ffmpeg]",
+	Use: "install_tools [all|ffmpeg|semantic]",
 	// 親の PersistentPreRun は logs/gkill.log を開き、ホームにフォルダーを作る。インストーラーは状態を見るだけのために --list を
 	// 呼ぶので、ホームを決めるだけにする（ai_clients.go と同じ形）。
 	// ai_clients と違って環境変数 GKILL_HOME は採らない。サーバが採らないので、サーバの見ない場所へ入れてしまう
 	PersistentPreRun: func(_ *cobra.Command, _ []string) {
 		InitGkillOptions()
 	},
-	Short: "動画のサムネイルと変換に使う ffmpeg / ffprobe を $GKILL_HOME/tools へ入れる（--list で状態、--remove で消す）",
+	Short: "動画のサムネイルと変換に使う ffmpeg / ffprobe と、意味検索のモデルを $GKILL_HOME/tools へ入れる（--list で状態、--remove で消す）",
 	Example: `  gkill_server install_tools
   gkill_server install_tools --list
   gkill_server install_tools ffmpeg --ignore_path
+  gkill_server install_tools semantic
   gkill_server install_tools ffmpeg --remove`,
 	SilenceUsage:  true,
 	SilenceErrors: true,

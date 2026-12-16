@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-12-16 |
-| Sources | [ADR-0106](0106-find-query-null-semantics.md) / [ADR-0113](0113-word-filter-columns-and-id-prefix.md) / [ADR-1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md) / `.claude/skills/gkill-find-query/SKILL.md` / `.claude/skills/gkill-go-backend/SKILL.md` / `.claude/skills/gkill-cli-ops/SKILL.md` / `.claude/skills/gkill-client-columns/SKILL.md` / `.claude/skills/gkill-mcp/SKILL.md` |
+| Sources | [ADR-0106](0106-find-query-null-semantics.md) / [ADR-0113](0113-word-filter-columns-and-id-prefix.md) / [ADR-1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md) / [ADR-1007](1007-daily-task-prepares-semantic-cache.md) / `.claude/skills/gkill-find-query/SKILL.md` / `.claude/skills/gkill-go-backend/SKILL.md` / `.claude/skills/gkill-cli-ops/SKILL.md` / `.claude/skills/gkill-client-columns/SKILL.md` / `.claude/skills/gkill-mcp/SKILL.md` |
 | Supersedes | なし |
 | Superseded-by | なし |
 | Anchors | `src/server/gkill/semantic/`（文 → ベクトル）/ `src/server/gkill/api/semantic_search/`（絞り込み・作成・保存）/ `src/server/gkill/api/find_filter.go`（差し込む場所）/ `src/server/gkill/main/common/generate_semantic_cache.go`（作成コマンド）/ `src/server/gkill/external_tools/semantic_model.go`（モデルを探す）/ `src/client/classes/use-keyword-query.ts`（And / Or / 意味） |
@@ -27,7 +27,7 @@
 - モデルは日本語向けの `cl-nagoya/ruri-v3-70m`（取得量は約 280 MB。配布元が公開している値）。`src/server/gkill/semantic/` が重みのファイルを読み、文の分割から推論までを Go だけで行う
 - 時間のほとんどは行列の掛け算なので、その中の一番内側だけ、CPU のまとめ計算の命令を使う（`matrix_amd64.s` の AVX2・`matrix_arm64.s` の NEON）。
   命令の無い CPU と、32 ビットの ARM では、同じ結果になる Go の計算へ落ちる。重みは CPU のキャッシュに入らない大きさなので、文を何十語かずつまとめて掛け、読み直しを減らす
-- **gkill に同梱しない。** `$GKILL_HOME/tools/semantic/` に置いてあれば使う（ADR-1006 の ffmpeg と同じ探し方。使うたびに探すので、入れた後の再起動は要らない）。無ければ、画面に「意味」を出さない
+- **gkill に同梱しない。** `$GKILL_HOME/tools/semantic/` に置いてあれば使う（ADR-1006 の ffmpeg と同じ探し方。使うたびに探すので、入れた後の再起動は要らない）。入れるのは `install_tools semantic`（ADR-1006）。無ければ、画面に「意味」を出さない
 - モデルとベクトルは、使ったときに読み込み、10 分使わなければ手放す
 
 ### ベクトルは「文」に付ける
@@ -41,6 +41,7 @@
 - `gkill_server generate_semantic_cache <all|利用者…>` が、動いているサーバから未作成の文を受け取り、自分のプロセスで計算して返す。サーバが勝手に作り始めることはない
 - 小分けに送るので、途中で止めても次は続きから作る。`--max_minutes` で時間を区切れる。`--rules_file` に `add_tag` と同じ検索条件を渡せば、対象を絞れる。CPU は半分まで使う
 - 検索文のベクトルだけは、検索のたびにサーバが計算する
+- 毎日作りたいときは、Windows ではタスクスケジューラに登録する（[ADR-1007](1007-daily-task-prepares-semantic-cache.md)。インストーラーで選べる）。登録した人のところでだけ動く
 
 ### 検索条件は `semantic_text`（null = 使わない）
 
@@ -55,6 +56,7 @@
 ### 画面とMCP
 
 - キーワード欄を And / Or / 意味 の3択にする。出すのは記録の一覧とタスクのサイドバー、保存する検索条件の編集だけ。集計・関連情報・実行中の打刻には出さない
+- モデルが無い環境では「意味」を出さない。モデルを外した後に残った「意味」の条件（開いていた列・保存した検索条件）は、同じ文のワード検索（And / Or）に読み替える（`src/client/classes/semantic-text-fallback.ts`）。HTML 出力の列だけは読み替えない。焼いた条件と食い違うと、焼いた記録を条件で絞り直して一覧が欠ける
 - 「意味」の列には、画面で追加した記録をその場で差し込まない（近い 30 件に入るかは、画面だけでは分からない）
 - MCP の `gkill_get_kyous` にも `semantic_text` を足す。続きを取るときは `cursor` を期間に変えない。変えると、続きの頁で「古い側だけの近い 30 件」を選び直してしまう
 
@@ -85,6 +87,10 @@
 - **近さの値に下限を設けて、関係の薄いものを出さない** — 値の散らばりは検索文によって違う。当たりを残せる1つの下限は見つからなかった
 
 - **上位 100 件を残す** — 計画ではこうしていた。目当ての記録が 31 位より後ろにあることは少なく、日時順に並べると、関係の薄い記録に埋もれて見つけにくくなる
+
+- **「意味」の列が残っている間は、モデルが無くても「意味」を出しておく** — 最初の形。外せるようにするためだったが、使えないものが選ばれて見える。隠すだけにすると、外しようのない0件の列が残る
+
+- **サンプルデータで意味検索を試せるようにする** — ベクトルを同梱しても、モデルは大きくて入れられず、試すときにダウンロードが要る。サンプルデータは通信せずに試せるものにしておきたいので、どちらも入れない
 
 - **多言語のモデル（multilingual-e5-small）** — 日本語の記録では、目当ての記録が上位 10 件に入る割合が日本語向けの半分に届かなかった。gkill は7言語に対応しているが、まず日本語で使えるものを選んだ
 
@@ -124,5 +130,5 @@
 - `src/server/gkill/api/semantic_search/vector_store_test.go` — 書いて読み直せること、版が違うもの・途中で切れたもの・別のプロセスが消したものの扱い、使われなくなったベクトルの後始末
 - `src/server/gkill/api/gkill_server_api/semantic_search_test.go` — 期間・タグ・付随テキスト・リポストとの組み合わせ、上位 30 件と同じ文 5 件、未作成の件数、モデルが無いときの警告、共有での拒否
 - `src/server/gkill/main/common/generate_semantic_cache_test.go` — 続きから作ること、時間切れ・中止・失敗でもそこまでの分を送ること
-- `src/client/__tests__/unit/composables/query-composables.test.ts` — And / Or / 意味 の切り替え
+- `src/client/__tests__/unit/composables/query-composables.test.ts` — And / Or / 意味 の切り替えと、モデルが無いときの読み替え（列は `rykv-view-initial-load.test.ts`・`mi-view-initial-load.test.ts`、保存した条件は `rykv-sidebar-saved-query-apply.test.ts`・`mi-sidebar-saved-query-apply.test.ts`）
 - `src/client/__tests__/e2e/semantic-search.spec.ts` — 作る前 → 作成コマンド → 検索の通し、モデルが無い環境では出さないこと

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,8 +15,9 @@ import (
 // TestBuildAutostartTaskXML はタスクの要点を固定する。どれかが崩れると、管理者権限を求められる・
 // 72 時間で止められる・電池駆動で起動しない・利用者以外で動く、のどれかが黙って起きる。
 func TestBuildAutostartTaskXML(t *testing.T) {
-	xmlText, err := buildAutostartTaskXML(`TESTPC\test&user`, `C:\Program Files\gkill\gkill_launcher.exe`,
-		[]string{"--gkill_home_dir", `C:\Users\testuser\gkill test`, "--address", "127.0.0.1:19997"})
+	userID := `TESTPC\test&user`
+	xmlText, err := buildTaskXML(userID, `C:\Program Files\gkill\gkill_launcher.exe`,
+		autostartTaskDefinition(userID, []string{"--gkill_home_dir", `C:\Users\testuser\gkill test`, "--address", "127.0.0.1:19997"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,16 +36,67 @@ func TestBuildAutostartTaskXML(t *testing.T) {
 			t.Errorf("タスクの XML に %s が無い:\n%s", want, xmlText)
 		}
 	}
-	if _, err := buildAutostartTaskXML("", `C:\gkill_launcher.exe`, nil); err == nil {
+	if _, err := buildTaskXML("", `C:\gkill_launcher.exe`, autostartTaskDefinition("", nil)); err == nil {
 		t.Error("利用者が空でも組めてしまう")
 	}
-	noArgs, _ := buildAutostartTaskXML("u", `C:\gkill\gkill_launcher.exe`, nil)
+	noArgs, _ := buildTaskXML("u", `C:\gkill\gkill_launcher.exe`, autostartTaskDefinition("u", nil))
 	if strings.Contains(noArgs, "<Arguments>") {
 		t.Error("引数が無いのに Arguments を書いた")
 	}
-	driveRoot, _ := buildAutostartTaskXML("u", `C:\gkill_launcher.exe`, nil)
+	driveRoot, _ := buildTaskXML("u", `C:\gkill_launcher.exe`, autostartTaskDefinition("u", nil))
 	if !strings.Contains(driveRoot, `<WorkingDirectory>C:\</WorkingDirectory>`) {
 		t.Errorf("ドライブ直下の作業ディレクトリが C:\\ にならない:\n%s", driveRoot)
+	}
+}
+
+// TestSemanticCacheTaskDefinition は、毎日のタスクの要点を固定する。電池では動かさない・PC が動いていなかった日の分を
+// 後で動かす・登録した直後に動き出さない（最初の日時が先にある）・サーバと別のログに書く（--background_job）。
+func TestSemanticCacheTaskDefinition(t *testing.T) {
+	for now, want := range map[time.Time]string{
+		time.Date(2026, 1, 31, 2, 59, 0, 0, time.Local): "2026-01-31T03:00:00",
+		time.Date(2026, 1, 31, 3, 0, 0, 0, time.Local):  "2026-02-01T03:00:00",
+		time.Date(2026, 1, 31, 15, 0, 0, 0, time.Local): "2026-02-01T03:00:00",
+	} {
+		xmlText, err := buildTaskXML(`TESTPC\testuser`, `C:\gkill\gkill_launcher.exe`, semanticCacheTaskDefinition(now, []string{"--address", "127.0.0.1:19997"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{
+			"<CalendarTrigger><StartBoundary>" + want + "</StartBoundary><Enabled>true</Enabled><ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger>",
+			"<LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>",
+			"<DisallowStartIfOnBatteries>true</DisallowStartIfOnBatteries>",
+			"<StopIfGoingOnBatteries>true</StopIfGoingOnBatteries>",
+			"<StartWhenAvailable>true</StartWhenAvailable>",
+			"<ExecutionTimeLimit>PT3H</ExecutionTimeLimit>",
+			"<Arguments>--background_job semantic_cache generate_semantic_cache all --max_minutes 120 --address 127.0.0.1:19997</Arguments>",
+		} {
+			if !strings.Contains(xmlText, want) {
+				t.Errorf("%s: タスクの XML に %s が無い:\n%s", now, want, xmlText)
+			}
+		}
+	}
+	// タスクに書く引数を、コマンドが実際に受け取れる
+	if err := GenerateSemanticCacheCmd.Flags().Lookup("max_minutes").Value.Set(semanticCacheTaskMaxMinutes); err != nil {
+		t.Error(err)
+	}
+	semanticCacheMaxMinutes = 0
+}
+
+func TestIsSemanticCacheCommandLine(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		want bool
+	}{
+		{[]string{"gkill_server.exe", "generate_semantic_cache", "all"}, true},
+		{[]string{"gkill_server.exe", "--gkill_home_dir", "x", "generate_semantic_cache", "all"}, true},
+		{[]string{"gkill_server.exe"}, false},
+		{[]string{"generate_semantic_cache"}, false},
+		{[]string{"gkill_server.exe", "mcp"}, false},
+		{nil, false},
+	} {
+		if got := isSemanticCacheCommandLine(tt.args); got != tt.want {
+			t.Errorf("isSemanticCacheCommandLine(%v) = %v", tt.args, got)
+		}
 	}
 }
 
@@ -156,8 +209,10 @@ func TestAutostartUnregisterMissingTaskSucceeds(t *testing.T) {
 	if err := c.Unregister(context.Background(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if len(runner.calls) != 1 {
-		t.Errorf("無いタスクに /Query 以外を投げた: %v", runner.calls)
+	for _, call := range runner.calls {
+		if !strings.HasPrefix(call, "schtasks /Query ") {
+			t.Errorf("無いタスクに /Query 以外を投げた: %v", runner.calls)
+		}
 	}
 }
 
@@ -172,7 +227,11 @@ func TestAutostartUnregisterStopsThenDeletes(t *testing.T) {
 	if err := c.Unregister(context.Background(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
+	// データを作る側が先（動いているサーバに計算結果を送っているので）。片方でも残すと exe を掴んだままになる
 	want := []string{
+		"schtasks /Query /TN gkill_test_task_semantic_cache",
+		"schtasks /End /TN gkill_test_task_semantic_cache",
+		"schtasks /Delete /TN gkill_test_task_semantic_cache /F",
 		"schtasks /Query /TN gkill_test_task",
 		"schtasks /Query /TN gkill_test_task",
 		"schtasks /End /TN gkill_test_task",
@@ -194,5 +253,68 @@ func TestAutostartStopTimesOutWhenServerKeepsListening(t *testing.T) {
 	c.StopTimeout = 0
 	if err := c.Stop(context.Background(), io.Discard); err == nil {
 		t.Error("待ち受けたままなのに成功した")
+	}
+}
+
+// TestAutostartStopAlsoStopsSemanticCache は、stop がデータを作るタスクも止め、その gkill_server が終わるまで待つことを固定する。
+// 待たずに戻ると、続けて exe を上書きする更新が失敗する。
+func TestAutostartStopAlsoStopsSemanticCache(t *testing.T) {
+	runner := &fakeCommandRunner{}
+	c := newTestAutostartController(runner, func(context.Context) (bool, error) { return false, nil })
+	polls := 0
+	c.SemanticCacheRunning = func() (bool, error) {
+		polls++
+		return polls < 3, nil
+	}
+	if err := c.Stop(context.Background(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if polls != 3 {
+		t.Errorf("終わるまで待っていない: polls = %d", polls)
+	}
+	ends := slices.DeleteFunc(slices.Clone(runner.calls), func(call string) bool { return !strings.HasPrefix(call, "schtasks /End ") })
+	if want := []string{"schtasks /End /TN gkill_test_task_semantic_cache", "schtasks /End /TN gkill_test_task"}; !slices.Equal(ends, want) {
+		t.Errorf("止めた順 = %v, want %v", ends, want)
+	}
+
+	c.StopTimeout = 0
+	c.SemanticCacheRunning = func() (bool, error) { return true, nil }
+	if err := c.Stop(context.Background(), io.Discard); err == nil || !strings.Contains(err.Error(), "意味検索用のデータを作っている") {
+		t.Errorf("動いたままなのに理由を出していない: %v", err)
+	}
+}
+
+// TestAutostartStatus は、インストーラーが読む1行の形を固定する。
+func TestAutostartStatus(t *testing.T) {
+	runner := &fakeCommandRunner{}
+	c := newTestAutostartController(runner, nil)
+	out := &strings.Builder{}
+	if err := c.Status(context.Background(), out); err != nil {
+		t.Fatal(err)
+	}
+	if want := "task=server registered=1 name=gkill_test_task\ntask=semantic_cache registered=1 name=gkill_test_task_semantic_cache\n"; out.String() != want {
+		t.Errorf("status =\n%s", out)
+	}
+	runner.failFor = map[string]bool{"/Query": true}
+	out.Reset()
+	if err := c.Status(context.Background(), out); err != nil || strings.Count(out.String(), "registered=0") != 2 {
+		t.Errorf("status =\n%s %v", out, err)
+	}
+}
+
+// TestAutostartRegisterSemanticCache は、毎日のタスクを別の名前で登録し、ログオン時タスクに触らないことを固定する。
+func TestAutostartRegisterSemanticCache(t *testing.T) {
+	runner := &fakeCommandRunner{}
+	c := newTestAutostartController(runner, nil)
+	if err := c.RegisterSemanticCache(context.Background(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.UnregisterSemanticCache(context.Background(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range runner.calls {
+		if !strings.Contains(call, "/TN gkill_test_task_semantic_cache") {
+			t.Errorf("ログオン時タスクに触っている: %s", call)
+		}
 	}
 }

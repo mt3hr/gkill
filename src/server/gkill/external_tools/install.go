@@ -76,8 +76,9 @@ type installer struct {
 	// termuxPkg は Termux の pkg の場所。Termux でなければ空
 	termuxPkg string
 	// glibcVersion は、この端末の glibc の版（"2.31" など）。glibc でない・分からないときは空
-	glibcVersion  func() string
-	distributions map[string]distribution
+	glibcVersion func() string
+	// distributions は distributionsOfPackages と同じ形
+	distributions map[string]map[string]distribution
 	client        *http.Client
 	stallTimeout  time.Duration
 	retryWait     time.Duration
@@ -92,7 +93,7 @@ func newInstaller(out io.Writer) *installer {
 		platform:      runtime.GOOS + "/" + runtime.GOARCH,
 		termuxPkg:     findTermuxPkg(),
 		glibcVersion:  glibcVersion,
-		distributions: ffmpegDistributions,
+		distributions: distributionsOfPackages,
 		client:        newDownloadClient(),
 		stallTimeout:  defaultStallTimeout,
 		retryWait:     defaultRetryWait,
@@ -150,9 +151,17 @@ func isOlderVersion(version string, required string) bool {
 	return major < requiredMajor || (major == requiredMajor && minor < requiredMinor)
 }
 
+// usesTermuxPkg は、Termux のパッケージとして入れるものかを返す（モデルは実行ファイルではないので、ほかの環境と同じに取る）。
+func (i *installer) usesTermuxPkg(name string) bool {
+	return i.termuxPkg != "" && name == PackageFFMPEG
+}
+
 // distribution は、この環境で使える配布物を返す。無ければ、その理由を返す。
-func (i *installer) distribution() (dist distribution, unsupported error) {
-	dist, ok := i.distributions[i.platform]
+func (i *installer) distribution(name string) (dist distribution, unsupported error) {
+	dist, ok := i.distributions[name][anyPlatform]
+	if !ok {
+		dist, ok = i.distributions[name][i.platform]
+	}
 	if !ok {
 		return distribution{}, fmt.Errorf(cli_lang.Text("この環境（%s）には、自動で入れられる配布物がありません", "there is no build that can be installed automatically for this environment (%s)"), i.platform)
 	}
@@ -220,7 +229,12 @@ func (i *installer) each(names []string, do func(name string) error) error {
 }
 
 // findAll は、ものに含まれるツールが全部揃っていれば、それらを返す。
+// モデルは、入っているフォルダーを1つのツールとして返す。
 func (i *installer) findAll(name string) ([]Tool, bool) {
+	if name == PackageSemantic {
+		model, ok := findSemanticModel(i.toolsDir)
+		return []Tool{{Name: name, Path: model.Dir, Source: SourceGkill}}, ok
+	}
 	tools := []Tool{}
 	for _, toolName := range toolsOfPackage[name] {
 		tool, ok := find(i.toolsDir, toolName)
@@ -238,10 +252,10 @@ func allFromGkill(tools []Tool) bool {
 
 func (i *installer) status(name string) Status {
 	status := Status{Name: name, Source: SourceNone}
-	dist, unsupported := i.distribution()
+	dist, unsupported := i.distribution(name)
 	supported := unsupported == nil
-	status.Installable = supported || i.termuxPkg != ""
-	if supported && i.termuxPkg == "" {
+	status.Installable = supported || i.usesTermuxPkg(name)
+	if supported && !i.usesTermuxPkg(name) {
 		status.DownloadBytes = dist.downloadBytes()
 	}
 	tools, ok := i.findAll(name)
@@ -266,7 +280,7 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 	defer forgetLookups()
 	i.removeUnusedDirs(name)
 
-	dist, unsupported := i.distribution()
+	dist, unsupported := i.distribution(name)
 	supported := unsupported == nil
 	if tools, ok := i.findAll(name); ok {
 		if allFromGkill(tools) {
@@ -280,9 +294,9 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 				}
 				// 入っているのに動かない（途中で壊れた・消された）ときは、入れ直す
 			}
-		} else if !options.IgnorePath || i.termuxPkg != "" {
+		} else if !options.IgnorePath || i.usesTermuxPkg(name) {
 			i.printf(cli_lang.Text("%s: この端末に入っているものを使います（%s）\n", "%s: using the one already on this device (%s)\n"), name, tools[0].Path)
-			if i.termuxPkg == "" {
+			if !i.usesTermuxPkg(name) {
 				i.printf("%s", cli_lang.Text(
 					"  gkill をサービスなど別の利用者で動かしていて見つけられないときは、--ignore_path を付けると gkill 専用に入れます\n",
 					"  If gkill runs as another user (for example as a service) and cannot find it, add --ignore_path to install a copy for gkill only\n"))
@@ -291,17 +305,17 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 		}
 	}
 
-	if i.termuxPkg != "" {
+	if i.usesTermuxPkg(name) {
 		return i.installByTermuxPkg(ctx, name)
 	}
 	if !supported {
-		return fmt.Errorf(cli_lang.Text("%w。%s", "%w. %s"), unsupported, i.manualGuide())
+		return fmt.Errorf(cli_lang.Text("%w。%s", "%w. %s"), unsupported, i.manualGuide(name))
 	}
 	if err := i.installDistribution(ctx, name, dist); err != nil {
 		if ctx.Err() != nil {
 			return errors.New(cli_lang.Text("中止しました。途中まで取ったファイルは消しました", "cancelled; the partly downloaded files were removed"))
 		}
-		return fmt.Errorf(cli_lang.Text("入れられませんでした。今までの状態のままです: %w。%s", "could not be installed; nothing was changed: %w. %s"), err, i.manualGuide())
+		return fmt.Errorf(cli_lang.Text("入れられませんでした。今までの状態のままです: %w。%s", "could not be installed; nothing was changed: %w. %s"), err, i.manualGuide(name))
 	}
 	return nil
 }
@@ -335,6 +349,21 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 	record := installRecord{Version: dist.Version, Source: SourceGkill, Dir: filepath.Base(versionDir), Files: map[string]string{}}
 	tools := []Tool{}
 	for _, a := range dist.Archives {
+		record.URLs = append(record.URLs, a.URL)
+		if a.SaveAs != "" {
+			if !isPlainFileName(a.SaveAs) {
+				return fmt.Errorf("invalid file name in the catalog: %q", a.SaveAs)
+			}
+			path := filepath.Join(versionDir, a.SaveAs)
+			if err := i.download(ctx, a, path); err != nil {
+				return err
+			}
+			// download は 0600 で作る。サーバを別の利用者で動かしていても読めるようにする
+			if err := os.Chmod(path, 0o644); err != nil {
+				return err
+			}
+			continue
+		}
 		zipPath := filepath.Join(versionDir, "download.zip")
 		if err := i.download(ctx, a, zipPath); err != nil {
 			return err
@@ -345,13 +374,15 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 		if err := os.Remove(zipPath); err != nil {
 			return err
 		}
-		record.URLs = append(record.URLs, a.URL)
 		for _, file := range a.Files {
 			if file.Tool != "" {
 				record.Files[file.Tool] = file.Name
 				tools = append(tools, Tool{Name: file.Tool, Path: filepath.Join(versionDir, file.Name)})
 			}
 		}
+	}
+	if name == PackageSemantic {
+		tools = append(tools, Tool{Name: name, Path: versionDir})
 	}
 	if err := i.verifyAll(ctx, tools); err != nil {
 		return err
@@ -361,6 +392,12 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 		return err
 	}
 	i.printf(cli_lang.Text("%s: 入りました（%s）。gkill の再起動は要りません\n", "%s: installed (%s). gkill does not need to be restarted\n"), name, versionDir)
+	if name == PackageSemantic {
+		i.printf("%s", cli_lang.Text(
+			"  意味で探すには、記録を調べたデータも要ります。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（記録が多いと数時間かかります。途中で止めても続きから作れます）\n",
+			"  Searching by meaning also needs data prepared from your records. While gkill is running, run: gkill_server generate_semantic_cache all (this can take hours if you have many records; you can stop it and continue later)\n"))
+		return nil
+	}
 	i.printf("%s", cli_lang.Text(
 		"  これからは動画のサムネイルと、ブラウザで再生できない動画を変換したものが作られます。動画が多いと、その分の容量を使います\n",
 		"  From now on, video thumbnails and converted copies of videos that browsers cannot play are created. They take up space if you have many videos\n"))
@@ -409,6 +446,9 @@ func (i *installer) remove(name string) error {
 		return err
 	}
 	if err := retryForWindows(func() error { return os.RemoveAll(packageDir) }); err != nil {
+		if name == PackageSemantic {
+			return fmt.Errorf(cli_lang.Text("使うのはやめましたが、ファイルを消せません（動いている gkill が開いています。10 分ほど後にもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (the running gkill still has them open; try again in about 10 minutes): %w"), err)
+		}
 		return fmt.Errorf(cli_lang.Text("使うのはやめましたが、ファイルを消せません（変換の途中なら、終わってからもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (if a conversion is running, try again after it finishes): %w"), err)
 	}
 	_ = os.Remove(i.toolsDir) // 空なら消える
@@ -451,7 +491,10 @@ func (i *installer) verifyAll(ctx context.Context, tools []Tool) error {
 }
 
 // manualGuide は、手で入れるときの案内。
-func (i *installer) manualGuide() string {
+func (i *installer) manualGuide(name string) string {
+	if name == PackageSemantic {
+		return cli_lang.Text("通信できる状態で、もう一度実行してください", "Try again when the network is available")
+	}
 	goos, _, _ := strings.Cut(i.platform, "/")
 	command := ""
 	switch goos {
@@ -467,7 +510,11 @@ func (i *installer) manualGuide() string {
 	return fmt.Sprintf(cli_lang.Text("手で入れるなら: %s", "To install it yourself: %s"), command)
 }
 
+// verifyTool は、置いたものがこの端末で動くかを確かめる。path は実行ファイル（モデルはフォルダー）。
 func verifyTool(ctx context.Context, tool string, path string) error {
+	if tool == PackageSemantic {
+		return verifySemanticModel(ctx, path)
+	}
 	verifyCtx, cancel := context.WithTimeout(ctx, verifyTimeout)
 	defer cancel()
 	output, err := exec.CommandContext(verifyCtx, path, "-version").CombinedOutput()

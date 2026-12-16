@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル278テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル279テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（56 specファイル, 278テスト宣言）
+### E2E テスト（56 specファイル, 279テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -141,7 +141,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/kftl-multi-dialog.spec.ts` | メモ帳ウィンドウを複数枚開く。タブの一覧と中身は共有シングルトン、「いま映しているタブ」だけがウィンドウごと |
 | `src/client/__tests__/e2e/dialog-autofocus.spec.ts` | ダイアログを開いたら最初のテキスト入力欄にカーソルが載ること（選び方の判定そのものは `unit/classes/dialog-autofocus.test.ts`） |
 | `src/client/__tests__/e2e/sample-data-smoke.spec.ts` | 配布サンプルデータの起動スモーク。run-e2e.mjs がサンプルデータのコピーを home にした gkill_server を別ポートで起動し（URL は `GKILL_E2E_SAMPLE_URL`）、embed 配信のフロントエンドを開いただけで（入力なしで）`gkill_sample_data` として自動ログインされ（同じ PC からの自動ログイン。ADR-0715）、rykv に記録が出ること |
-| `src/client/__tests__/e2e/semantic-search.spec.ts` | 意味検索（ADR-0118）の画面から作成コマンドまでのつながり。モデルの無い本体の環境では「意味」が出ず And / Or の2択だけなこと、サンプル用のサーバ（run-e2e.mjs が `GKILL_E2E_SAMPLE_HOME` に試験用の小さなモデルを置く）では3択になり、作る前は未作成の件数が出て0件、`generate_semantic_cache` の後は記録が日時順で出て、期間の条件が先に効くこと、And へ戻すとワード検索に戻ること、mi でも同じこと。**モデルの重みは乱数なので「近い記録が出ること」は見ない** |
+| `src/client/__tests__/e2e/semantic-search.spec.ts` | 意味検索（ADR-0118）の画面から作成コマンドまでのつながり。モデルの無い本体の環境では「意味」が出ず And / Or の2択だけなこと（「意味」の列が残っていても同じで、同じ文のワード検索になる）、サンプル用のサーバ（run-e2e.mjs が `GKILL_E2E_SAMPLE_HOME` に試験用の小さなモデルを置く）では3択になり、作る前は未作成の件数が出て0件、`generate_semantic_cache` の後は記録が日時順で出て、期間の条件が先に効くこと、And へ戻すとワード検索に戻ること、mi でも同じこと。**モデルの重みは乱数なので「近い記録が出ること」は見ない** |
 | `src/client/__tests__/e2e/search-logic-toggle.spec.ts` | And / Or の切り替え（rykv のキーワード・タグ・状況のワード・状況タグ、mi のキーワード・タグ）。選んだほうが検索条件に入って送られること、同じほうをもう一度押しても外れないこと |
 | `src/client/__tests__/e2e/stored-query-keywords.spec.ts` | 保存した検索条件のワードが効くこと（ADR-0119）。ダッシュボードのタスクと集計の両方に入ること、ワードで絞った一覧を共有すると、ログインしていない相手にも同じ範囲だけが出ること |
 | `src/client/__tests__/e2e/skills.spec.ts` | スキル（ADR-0634）の画面の一巡: 設定 → スキル → zip をアップロード（確認 → 適用）→ 一覧 → 表示 → ダウンロード → 同じ名前で上げ直すと「変わる・消える」が確認に出る → md 単体を上げると `SKILL.md` だけ差し替わり付属ファイルが残る → 削除。zip はテストの中で組み立てる（バイナリのフィクスチャをコミットしない） |
@@ -220,11 +220,11 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/mi-kyou-count-calendar.test.ts` | mi版の件数カレンダー（`is_active` ゲート・「件数 / カレンダー」の切替・日付キー。rykv版と対称） |
 | `src/client/__tests__/unit/composables/mi-sidebar-inited.test.ts` | mi サイドバーの節ごとの `inited` フラグ（子が「初回同期か再同期か」を判定する。消すと props 同期のたびにチェックが列をまたいで累積する） |
 | `src/client/__tests__/unit/composables/mi-view-initial-load.test.ts` | useMiColumns の初期化（画面を見せるまで）。`rykv-view-initial-load` と対で、修正が片側にしか入っていないと落ちる |
-| `src/client/__tests__/unit/composables/rykv-view-initial-load.test.ts` | useRykvColumns の初期化（列の骨組みを確定 → 可視化 → 検索の順。`inited` は初期検索の完了に依存しない。初期検索の途中で検索し直しても、追い越された初期検索が新しい検索のスピナーを消さない） |
+| `src/client/__tests__/unit/composables/rykv-view-initial-load.test.ts` | useRykvColumns の初期化（列の骨組みを確定 → 可視化 → 検索の順。`inited` は初期検索の完了に依存しない。初期検索の途中で検索し直しても、追い越された初期検索が新しい検索のスピナーを消さない）。モデルの無い環境では、保存済みの「意味」の列を同じ文のワード検索に読み替えること（ADR-0118） |
 | `src/client/__tests__/unit/composables/password-reset-link-view.test.ts` | パスワードリセットリンク表示（72時間の期限表示と期限切れ判定・リンク再発行） |
 | `src/client/__tests__/unit/composables/registered-kyou-local-insert.test.ts` | 追加された記録を再検索せず列へ差し込む経路（rykv / mi の両方へ同じ表を流す。差し込めない列があっても再検索せず、再読込を促す知らせを1回の追加につき1件出す） |
 | `src/client/__tests__/unit/composables/rep-query-summary-detail.test.ts` | 「プロファイル×記録分類→記録先詳細」の算出（例外のあとも loading が復帰して算出が生き残ること） |
-| `src/client/__tests__/unit/composables/rykv-sidebar-mechanical-emission.test.ts` | サイドバーの機械的な `updated_query` の遮断（値比較ガード。破れると検索中の列をクリックしただけで飛行中の検索が abort される） |
+| `src/client/__tests__/unit/composables/rykv-sidebar-mechanical-emission.test.ts` | サイドバーの機械的な `updated_query` の遮断（値比較ガード。破れると検索中の列をクリックしただけで飛行中の検索が abort される）。HTML 出力では、モデルが無くても「意味」の列の条件を読み替えないこと |
 | `src/client/__tests__/unit/composables/query-sidebar-use-toggle.test.ts` | rykv / mi のサイドバーで見出しの「記録保管場所」「タグ」を外すと絞らない（`reps` / `tags` が null）。付け直して何も選んでいなければ既定へ戻す（0件にしない） |
 | `src/client/__tests__/unit/composables/ryuu-item-view.test.ts` | 流の1項目（中継束の override。手書きで3件だけ並べていた頃は残り15件を落としていた）。項目に設定したワードと状況を語へ分けて送り、「Titleが同じ」の条件を上書きしないこと（ADR-0119） |
 | `src/client/__tests__/unit/composables/ryuu-view-apply.test.ts` | 流の定義編集（`apply()` は編集結果を親へ渡すだけにする） |

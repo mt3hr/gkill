@@ -3,7 +3,11 @@
 // 同じフォルダの gkill_server.exe を、受け取った引数のまま窓なしで起動し、終わるまで待つ。
 // 標準出力と標準エラーは $GKILL_HOME/logs/gkill_server_console.log へ書く（移行が済んでいないときの起動拒否の理由などが残る）。
 // サーバはジョブオブジェクトに入れるので、タスクの停止（schtasks /End）でランチャが止まると、サーバとプラグインもまとめて止まる。
+//
+// 先頭に --background_job <名前> を付けると、サーバではなく、終わったら終わりの仕事（毎日のタスク）として動かす。
+// 違うのは、ログを別のファイル（logs/gkill_<名前>_console.log）に書くことと、失敗しても窓を出さないことだけ。
 // documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md
+// documents/adr/1007-daily-task-prepares-semantic-cache.md
 package main
 
 import (
@@ -11,11 +15,23 @@ import (
 	"strings"
 )
 
-// consoleLogFileName はサーバの標準出力・標準エラーを書くファイル。前回の分は consolePrevLogFileName へ回す。
-const (
-	consoleLogFileName     = "gkill_server_console.log"
-	consolePrevLogFileName = "gkill_server_console.prev.log"
-)
+// serverLogName は、--background_job を付けないとき（サーバの起動）のログの名前。
+const serverLogName = "server"
+
+// backgroundJobFlag は、毎日のタスクなどの「終わったら終わりの仕事」として動かす印。
+const backgroundJobFlag = "--background_job"
+
+// splitBackgroundJob は、先頭の --background_job <名前> を取り除き、名前と gkill_server へ渡す引数を返す。付いていなければ名前は空。
+// 名前はログのファイル名になるので、英小文字と _ だけを受け取る（違えば、付いていないものとして扱わずに ok を false にする）。
+func splitBackgroundJob(args []string) (jobName string, serverArgs []string, ok bool) {
+	if len(args) == 0 || args[0] != backgroundJobFlag {
+		return "", args, true
+	}
+	if len(args) < 2 || args[1] == "" || strings.Trim(args[1], "abcdefghijklmnopqrstuvwxyz_") != "" {
+		return "", nil, false
+	}
+	return args[1], args[2:], true
+}
 
 // gkillHomeDirFromArgs は gkill_server へ渡す引数から --gkill_home_dir を読む。無ければ既定（<ホーム>/gkill）。
 // userHome は gkill_server と同じ求め方（HOME、無ければ HOMEDRIVE+HOMEPATH）で呼び出し側が渡す。
@@ -45,10 +61,14 @@ func userHomeDir(getenv func(string) string) string {
 	return getenv("USERPROFILE")
 }
 
-// consoleLogPaths はログの場所（今回と前回）を返す。
-func consoleLogPaths(gkillHomeDir string) (current string, previous string) {
-	logDir := filepath.Join(gkillHomeDir, "logs")
-	return filepath.Join(logDir, consoleLogFileName), filepath.Join(logDir, consolePrevLogFileName)
+// consoleLogPaths は、gkill_server の標準出力・標準エラーを書くログの場所（今回と前回）を返す。
+// 仕事ごとに分けるのは、毎日の仕事が、動いているサーバのログを前回の分へ回して消さないため。
+func consoleLogPaths(gkillHomeDir string, jobName string) (current string, previous string) {
+	if jobName == "" {
+		jobName = serverLogName
+	}
+	base := filepath.Join(gkillHomeDir, "logs", "gkill_"+jobName+"_console")
+	return base + ".log", base + ".prev.log"
 }
 
 // lastLines は s の末尾 n 行を返す（起動に失敗したときに見せる分）。
