@@ -108,17 +108,30 @@ func TestExpandRepFilePatternDoesNotRecurse(t *testing.T) {
 }
 
 // TestExpandRepFilePatternTreatsBracketAsLiteral は
-// [ をメタ文字にしないことを固定する（? は Windows でファイル名に使えないので matchRepFileSegment 側で見る）。go-zglob は "*{" だけを glob と見なすので、
-// filepath.Match へ渡すと意味論が変わり、実在しないファイルにマッチしたことになる。
+// [ と !( をメタ文字にしないことを固定する（? は Windows でファイル名に使えないので matchRepFileSegment 側で見る）。
+// filepath.Match や go-zglob 0.0.9 へ渡すと文字の範囲として解釈され、
+// 実在する rep が0件になったり、隣の無関係な rep にマッチしたりする。
 func TestExpandRepFilePatternTreatsBracketAsLiteral(t *testing.T) {
 	root := filepath.ToSlash(setupRepFilePatternTree(t))
 	ctx := context.Background()
+	for _, dir := range []string{"Box[1]/inner", "Box1/inner", "Box2", "!(Box2)/inner"} {
+		if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(dir)), os.ModePerm); err != nil {
+			t.Fatalf("error at make directory %s: %v", dir, err)
+		}
+	}
 
 	cases := []struct {
 		pattern string
 		want    []string
 	}{
 		{root + "/literal[a].db", []string{root + "/literal[a].db"}},
+		{root + "/Box[1]", []string{root + "/Box[1]"}},
+		{root + "/Box[1]/inner", []string{root + "/Box[1]/inner"}},
+		{root + "/Box[1]/in*", []string{root + "/Box[1]/inner"}},
+		{root + "/Box[2]", []string{}},
+		{root + "/!(Box2)", []string{root + "/!(Box2)"}},
+		{root + "/!(Box2)/inner", []string{root + "/!(Box2)/inner"}},
+		{root + "/!(other)", []string{}},
 	}
 	for _, c := range cases {
 		got := toSlashSorted(expandRepFilePattern(ctx, c.pattern))
@@ -156,6 +169,34 @@ func TestExpandRepFilePatternMissingParent(t *testing.T) {
 	root := filepath.ToSlash(t.TempDir())
 	if got := expandRepFilePattern(context.Background(), root+"/not_exist_dir/KC_*.db"); len(got) != 0 {
 		t.Errorf("expandRepFilePattern = %v, want empty", got)
+	}
+}
+
+// TestMatchDisabledRepFile は、無効にした定義の照合が展開と同じ判定でワイルドカードを見分けることを固定する。
+// [ を文字の範囲と見なすと、無効にした Box[1] がほかの定義の * に拾われて読み込まれ、
+// 代わりに無関係な Box1 が外れる（どちらもエラーにならない）。
+func TestMatchDisabledRepFile(t *testing.T) {
+	path := func(names ...string) string {
+		return filepath.Join(append([]string{filepath.FromSlash("/data/reps")}, names...)...)
+	}
+	cases := []struct {
+		pattern  string
+		filename string
+		want     bool
+	}{
+		{path("Kmemo.db"), path("Kmemo.db"), true},
+		{path("Kmemo.db"), path("Kmemo.db2"), false},
+		{path("Box[1]"), path("Box[1]"), true},
+		{path("Box[1]"), path("Box1"), false},
+		{path("!(Box2)"), path("!(Box2)"), true},
+		{path("!(Box2)"), path("other"), false},
+		{path("Archive_*"), path("Archive_All_20200101"), true},
+		{path("Archive_*"), path("Photo_All_20200101"), false},
+	}
+	for _, c := range cases {
+		if got := matchDisabledRepFile(c.pattern, c.filename); got != c.want {
+			t.Errorf("matchDisabledRepFile(%q, %q) = %v, want %v", c.pattern, c.filename, got, c.want)
+		}
 	}
 }
 
@@ -226,7 +267,7 @@ func TestMatchRepFileSegment(t *testing.T) {
 		{"a*b*c", "axxbyyc", true},
 		{"a*b*c", "axxc", false},
 		{"*.db", ".db", true},
-		// ? と [ はメタ文字ではない（go-zglob の glob 判定が "*{" だけを見るため）
+		// ? と [ はメタ文字ではない（ファイル名に使える文字なので、名前として照合する）
 		{"literal?name.db", "literal?name.db", true},
 		{"literal?name.db", "literalXname.db", false},
 		{"lit[a].db", "lit[a].db", true},

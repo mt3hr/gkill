@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mattn/go-zglob"
 	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
@@ -114,75 +113,19 @@ func expandHome(path string) string {
 	return filepath.Join(home, path[2:])
 }
 
-// hasGlobMeta はパターンにワイルドカードが含まれるかを判定する。
-func hasGlobMeta(pattern string) bool {
-	return strings.ContainsAny(pattern, "*?[")
-}
-
 // expandedSource はパターンを展開した結果（Dirs は再帰的に走査するディレクトリ、Files は直接対象にするファイル、
 // Missing は実在しなかった、あるいは何にもマッチしなかったパターン）。
 // SDK の型そのもの。ログの保管（sdk.PrepareSources。ADR-0324）へそのまま渡すため。
 type expandedSource = sdk.ExpandedSource
 
-// expandSourcePatterns はパターンを実在するパスへ展開する。
-// ワイルドカード(*, **, ?, [])を含むパターンはグロブ展開し、
-// マッチしたものがディレクトリなら再帰走査の対象、ファイルならそのまま対象にする。
+// expandSourcePatterns はパターンを実在するパスへ展開する（規則は sdk.ExpandSourcePatterns）。
 // 例:
 //
 //	C:\Users\user\.claude\projects        → そのディレクトリを再帰走査
 //	C:\Users\user\PC\ClaudeCode_*     → マッチした各ディレクトリを再帰走査
 //	C:\logs\**\*.jsonl                     → マッチした各ファイルを対象
 func expandSourcePatterns(patterns []string) expandedSource {
-	var result expandedSource
-	seen := map[string]bool{}
-
-	classify := func(path string) bool {
-		abs, err := filepath.Abs(path)
-		if err != nil {
-			abs = path
-		}
-		if seen[abs] {
-			return true
-		}
-		info, err := os.Stat(abs)
-		if err != nil {
-			return false
-		}
-		seen[abs] = true
-		if info.IsDir() {
-			result.Dirs = append(result.Dirs, abs)
-		} else {
-			result.Files = append(result.Files, abs)
-		}
-		return true
-	}
-
-	for _, pattern := range patterns {
-		if pattern == "" {
-			continue
-		}
-		if !hasGlobMeta(pattern) {
-			if !classify(pattern) {
-				result.Missing = append(result.Missing, pattern)
-			}
-			continue
-		}
-		matches, err := zglob.Glob(pattern)
-		if err != nil || len(matches) == 0 {
-			result.Missing = append(result.Missing, pattern)
-			continue
-		}
-		matched := false
-		for _, m := range matches {
-			if classify(m) {
-				matched = true
-			}
-		}
-		if !matched {
-			result.Missing = append(result.Missing, pattern)
-		}
-	}
-	return result
+	return sdk.ExpandSourcePatterns(patterns)
 }
 
 // scanSources は展開済みのディレクトリとファイルから対象ファイルの一覧を返す。

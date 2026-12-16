@@ -550,21 +550,6 @@ func TestExpandHome(t *testing.T) {
 	}
 }
 
-func TestHasGlobMeta(t *testing.T) {
-	cases := map[string]bool{
-		`C:\Users\user\.claude\projects`: false,
-		`C:\Users\user\PC\Claude*`:       true,
-		`C:\logs\**\*.jsonl`:             true,
-		`C:\logs\file?.jsonl`:            true,
-		`C:\logs\[ab].jsonl`:             true,
-	}
-	for pattern, want := range cases {
-		if got := hasGlobMeta(pattern); got != want {
-			t.Errorf("hasGlobMeta(%q) = %v, want %v", pattern, got, want)
-		}
-	}
-}
-
 func TestBuildMessagesCarriesModel(t *testing.T) {
 	// モデル名は assistant レコードの message.model から拾い、返事の Kyou に載せる。人間の発言には無い
 	messages := loadFixtureMessages(t)

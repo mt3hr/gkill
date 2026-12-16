@@ -47,6 +47,15 @@ func expandRepFilePattern(ctx context.Context, pattern string) []string {
 		return nil
 	}
 
+	// * も { も無いならリテラル。実在するかだけ見る。
+	// go-zglob は 0.0.9 から [ と !( だけでもワイルドカードと見なすので、渡す前に分ける。
+	if !repFilePatternHasWildcard(normalized) {
+		if _, err := os.Stat(filepath.FromSlash(normalized)); err != nil {
+			return nil
+		}
+		return []string{normalized}
+	}
+
 	if repFilePatternNeedsWalk(normalized) {
 		matchFiles, err := zglob.Glob(normalized)
 		if err != nil {
@@ -55,15 +64,8 @@ func expandRepFilePattern(ctx context.Context, pattern string) []string {
 		return matchFiles
 	}
 
+	// ここへ来るのは * が最終セグメントにだけあるパターン。
 	dir, base := splitRepFilePattern(normalized)
-
-	// ワイルドカードが無いならリテラル。実在するかだけ見る。
-	if !strings.Contains(base, "*") {
-		if _, err := os.Stat(filepath.FromSlash(normalized)); err != nil {
-			return nil
-		}
-		return []string{normalized}
-	}
 
 	// 環境変数が未設定だと $UNSET/Archive_* が /Archive_* へ展開され、
 	// go-zglob ならドライブ全体を walk していた。ここで塞ぐ。
@@ -119,10 +121,32 @@ func normalizeRepFilePattern(pattern string) string {
 	return normalized
 }
 
-// repFilePatternNeedsWalk は go-zglob へ渡さないと展開できないパターンかを返す。
+// repFilePatternHasWildcard はパターンをワイルドカードとして扱うかを返す。
+// false なら名前そのもので、go-zglob には渡さない。
 //
-// ? と [ は go-zglob がメタ文字と見なさない（glob 判定が "*{" だけを見る）ので、
-// ここでもリテラルとして扱う。filepath.Match へ渡すと意味論が変わるため使わない。
+// 見るのは * と { だけ。[ と ? と !( はファイル名に使える文字なので、それだけでは名前として扱う。
+// go-zglob 0.0.8 と同じ判定で、0.0.9 は [ と !( も見るようになった（そのまま渡すと、
+// 実在する「Box[1]」がエラーも出さずに0件になる）。
+func repFilePatternHasWildcard(pattern string) bool {
+	return strings.ContainsAny(pattern, "*{")
+}
+
+// matchDisabledRepFile は無効にした定義のパターンが、展開後のファイルを指すかを返す。
+// ワイルドカードかどうかの判定は expandRepFilePattern と同じにする。
+// ずれると、無効にしたはずの rep がほかの定義の * に拾われて読み込まれる。
+func matchDisabledRepFile(disabledPattern string, filename string) bool {
+	if !repFilePatternHasWildcard(disabledPattern) {
+		return disabledPattern == filename
+	}
+	matched, _ := zglob.Match(disabledPattern, filename)
+	return matched
+}
+
+// repFilePatternNeedsWalk は go-zglob へ渡さないと展開できないパターンかを返す。
+// 呼ぶのは repFilePatternHasWildcard が true のパターンだけ。
+//
+// ? と [ は * と一緒に書かれていてもリテラルとして扱う（matchRepFileSegment）。
+// filepath.Match へ渡すと意味論が変わるため使わない。
 func repFilePatternNeedsWalk(pattern string) bool {
 	if strings.Contains(pattern, "**") {
 		return true

@@ -716,6 +716,10 @@ func HasGlobMeta(pattern string) bool {
 //
 // ワイルドカード(* ** ? [])を含むパターンはグロブ展開し、
 // マッチしたものがディレクトリなら再帰走査の対象、ファイルならそのまま対象にする。
+//
+// ただし * を含まないパターンは、書いたとおりの名前が実在すればそれを使う。
+// [ ] はフォルダ名にも使える文字で、go-zglob は 0.0.9 から [ だけでも文字の範囲と見なすため、
+// 先に見ないと実在する「logs[old]」が0件になる。
 func ExpandSourcePatterns(patterns []string) ExpandedSource {
 	var result ExpandedSource
 	seen := map[string]bool{}
@@ -745,10 +749,11 @@ func ExpandSourcePatterns(patterns []string) ExpandedSource {
 		if pattern == "" {
 			continue
 		}
+		if !strings.Contains(pattern, "*") && classify(pattern) {
+			continue
+		}
 		if !HasGlobMeta(pattern) {
-			if !classify(pattern) {
-				result.Missing = append(result.Missing, pattern)
-			}
+			result.Missing = append(result.Missing, pattern)
 			continue
 		}
 		matches, err := zglob.Glob(pattern)

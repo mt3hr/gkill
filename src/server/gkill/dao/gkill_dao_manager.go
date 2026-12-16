@@ -14,7 +14,6 @@ import (
 	"sync/atomic"
 
 	"github.com/gorilla/mux"
-	"github.com/mattn/go-zglob"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account_state"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/gkill_notification"
@@ -298,7 +297,7 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 				filename = filepath.Clean(filename)
 				isSkipLoop := false
 				for _, disableRep := range disableReps {
-					if match, _ := zglob.Match(disableRep, filename); match {
+					if matchDisabledRepFile(disableRep, filename) {
 						isSkipLoop = true
 						break
 					}

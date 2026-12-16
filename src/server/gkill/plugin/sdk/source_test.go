@@ -450,6 +450,50 @@ func TestExpandSourcePatterns(t *testing.T) {
 	}
 }
 
+// TestExpandSourcePatterns_BracketInName は、[ ] を含む実在の名前をそのまま使うことを固定する。
+// 文字の範囲として展開すると logs[1] が0件になり、代わりに隣の logs1 を読む。
+func TestExpandSourcePatterns_BracketInName(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"logs[1]", "logs1", "box1", "box2"} {
+		if err := os.Mkdir(filepath.Join(dir, name), 0o700); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+	}
+
+	expanded := ExpandSourcePatterns([]string{filepath.Join(dir, "logs[1]")})
+	if want := []string{filepath.Join(dir, "logs[1]")}; !slices.Equal(expanded.Dirs, want) || len(expanded.Missing) != 0 {
+		t.Errorf("logs[1]: Dirs = %v, Missing = %v, want %v だけ", expanded.Dirs, expanded.Missing, want)
+	}
+
+	// 同じ名前が無ければ、文字の範囲として展開する（説明に書いてある書き方）
+	expanded = ExpandSourcePatterns([]string{filepath.Join(dir, "box[12]")})
+	if len(expanded.Dirs) != 2 {
+		t.Errorf("box[12]: Dirs = %v, want 2件", expanded.Dirs)
+	}
+
+	// どちらでも当たらなければ Missing に出す
+	missing := filepath.Join(dir, "none[1]")
+	expanded = ExpandSourcePatterns([]string{missing})
+	if !slices.Equal(expanded.Missing, []string{missing}) || len(expanded.Dirs) != 0 {
+		t.Errorf("none[1]: Dirs = %v, Missing = %v, want Missing だけ", expanded.Dirs, expanded.Missing)
+	}
+}
+
+func TestHasGlobMeta(t *testing.T) {
+	cases := map[string]bool{
+		`C:\logs\projects`:    false,
+		`C:\logs\Claude*`:     true,
+		`C:\logs\**\*.jsonl`:  true,
+		`C:\logs\file?.jsonl`: true,
+		`C:\logs\[ab].jsonl`:  true,
+	}
+	for pattern, want := range cases {
+		if got := HasGlobMeta(pattern); got != want {
+			t.Errorf("HasGlobMeta(%q) = %v, want %v", pattern, got, want)
+		}
+	}
+}
+
 func TestParseSourcePatterns(t *testing.T) {
 	if got := ParseSourcePatterns([]any{"/a", "/b"}, ""); len(got) != 2 {
 		t.Errorf("配列 = %v, want 2件", got)

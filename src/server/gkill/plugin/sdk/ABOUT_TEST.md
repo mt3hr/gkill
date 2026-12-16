@@ -2,7 +2,7 @@
 
 ## 概要
 
-プラグイン作者向け Go SDK のテスト。**135テスト（19ファイル）**（サブパッケージ `chatview/` の3ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
+プラグイン作者向け Go SDK のテスト。**137テスト（19ファイル）**（サブパッケージ `chatview/` の3ファイルと `configview/` の4ファイルを含む。`i18n_testmain_test.go` の3ファイルは `TestMain` だけでテスト数に入らない）。
 
 `sdk.Run()` の stdin/stdout ループ、`--gkill-build-cache` の単独モード、`sdk.EnsureConfig()` の `config.json` 自動生成、
 `sdk.OpenSources()` の ZIP 走査、`sdk.CacheDBPath()` のキャッシュDB配置、`sdk.Query.MatchText()` のワード判定、
@@ -131,6 +131,8 @@ Google Takeout の ZIP を展開せずに読むための走査。fitbit / 位置
 | `TestReadAllLimited` | 上限を超えるエントリはエラーにする |
 | `TestSplitZipEntryPath` | `<ZIP>!/<エントリ>` を分解する |
 | `TestExpandSourcePatterns` | ワイルドカード・`~`・環境変数を展開する |
+| `TestExpandSourcePatterns_BracketInName` | `[ ]` を含む名前のフォルダが実在すれば、文字の範囲として展開せずにそのまま使う。無ければ展開し、どちらでも当たらなければ Missing に出す |
+| `TestHasGlobMeta` | ワイルドカード（`*` `?` `[`）を含むかの判定 |
 | `TestParseSourcePatterns` | 配列でも改行区切りでも読める。空なら既定値 |
 
 ## source_archive_test.go — 取り込み元のログの保管

@@ -1,6 +1,10 @@
 package dvnf_cmd
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -131,5 +135,44 @@ func TestSubcommands(t *testing.T) {
 		if !names[want] {
 			t.Errorf("subcommand %q not found", want)
 		}
+	}
+}
+
+// TestGlobTreatsBracketAsFileName は、* も { も無いパターンを名前そのものとして扱うことを固定する。
+//
+// go-zglob 0.0.9 へそのまま渡すと [1] が文字の範囲になり、実在する photo[1].txt が0件になるうえ、
+// 隣の photo1.txt に当たる（copy / move が別のファイルを運んでしまう）。
+func TestGlobTreatsBracketAsFileName(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"photo[1].txt", "photo1.txt", "memo1.txt", "a!(b).txt", "a.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
+			t.Fatalf("error at write file %s: %v", name, err)
+		}
+	}
+
+	for _, name := range []string{"photo[1].txt", "a!(b).txt", "a.txt"} {
+		pattern := filepath.Join(dir, name)
+		got, err := Glob(pattern)
+		if err != nil {
+			t.Errorf("Glob(%q) returned error: %v", name, err)
+			continue
+		}
+		if !slices.Equal(got, []string{pattern}) {
+			t.Errorf("Glob(%q) = %v, want only itself", name, got)
+		}
+	}
+
+	// 実在しない名前は、似た名前のファイルを返さずにエラーにする
+	if got, err := Glob(filepath.Join(dir, "memo[1].txt")); !errors.Is(err, os.ErrNotExist) || len(got) != 0 {
+		t.Errorf("Glob(memo[1].txt) = %v, %v; want os.ErrNotExist", got, err)
+	}
+
+	// * を含むパターンは今までどおり展開する
+	got, err := Glob(filepath.Join(dir, "photo*.txt"))
+	if err != nil {
+		t.Fatalf("Glob(photo*.txt) returned error: %v", err)
+	}
+	if len(got) != 2 {
+		t.Errorf("Glob(photo*.txt) = %v, want 2 files", got)
 	}
 }

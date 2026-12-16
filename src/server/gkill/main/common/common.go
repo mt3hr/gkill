@@ -23,7 +23,6 @@ import (
 	_ "net/http/pprof"
 
 	"github.com/gorilla/mux"
-	"github.com/mattn/go-zglob"
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_server_api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
@@ -62,7 +61,7 @@ var (
 			var errs []error
 			for _, filenamePattern := range targetDirs {
 				filenamePattern = os.ExpandEnv(filenamePattern)
-				matchFiles, err := zglob.Glob(filenamePattern)
+				matchFiles, err := dvnf_cmd.Glob(filenamePattern)
 				if err != nil {
 					err = fmt.Errorf("error at glob %s: %w", filenamePattern, err)
 					slog.Log(cmd.Context(), gkill_log.Error, "error at glob idf target dir", "pattern", fmt.Sprintf("%q", filenamePattern), "error", fmt.Sprintf("%q", err))

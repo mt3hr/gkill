@@ -84,7 +84,7 @@ func runMove(_ *cobra.Command, _ []string) error {
 
 	// srcにマッチするものをすべて取得する。globなど
 	src := os.ExpandEnv(moveOpt.src)
-	matches, err := glob(src)
+	matches, err := Glob(src)
 	if err != nil && moveOpt.robo {
 		err = fmt.Errorf("error at glob %s: %w", src, err)
 		return err

@@ -24,15 +24,19 @@ updates:
 
   # Goは本体とプラグインを「1つのPRにまとめて」上げる。
   #
-  # src/plugins配下の4モジュールは replace で ../../server を参照しているので、
+  # src/plugins配下のモジュールは replace で src/server を参照しているので、
   # src/server の依存が動くとプラグイン側のgo.modに載っている indirect が古くなり、
   # go mod tidy を打つまで `go: updates to go.mod needed` でビルドが落ちる。
   # 本体だけを対象にすると、立つPRが必ず「Plugins (go test)」ジョブを落とす。
   # directories(複数形) + groups で全モジュールを同じPRに入れて足並みを揃える。
+  #
+  # * は1階層しか見ないので、雛形を置いた examples の下は別の行で挙げる。
+  # 抜けると雛形の go.mod だけが古いまま残り、同じジョブが落ちる。
   - package-ecosystem: gomod
     directories:
       - /src/server
       - /src/plugins/*
+      - /src/plugins/examples/*
     schedule:
       interval: weekly
     open-pull-requests-limit: 3

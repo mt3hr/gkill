@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	zglob "github.com/mattn/go-zglob"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
@@ -150,8 +151,21 @@ var (
 	}
 )
 
-// Globパターンを展開し、マッチするpathを取得します。
-func glob(pattern string) ([]string, error) {
+// Glob はGlobパターンを展開し、マッチするpathを取得します。
+//
+// ワイルドカードとして扱うのは * と { を含むパターンだけで、それ以外は名前そのものとして扱います
+// （無ければ os.ErrNotExist）。
+//
+// go-zglob は 0.0.9 から [ と !( だけを含むパターンもワイルドカードとして扱います。
+// そのまま渡すと、実在する「写真[1].jpg」がエラーも出さずに0件になり、
+// 代わりに「写真1.jpg」という別のファイルへ当たります（move なら別のファイルを運んでしまう）。
+func Glob(pattern string) ([]string, error) {
+	if !strings.ContainsAny(pattern, "*{") {
+		if _, err := os.Stat(pattern); err != nil {
+			return nil, os.ErrNotExist
+		}
+		return []string{pattern}, nil
+	}
 	return zglob.Glob(pattern)
 }
 
