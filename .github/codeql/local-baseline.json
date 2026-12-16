@@ -625,6 +625,13 @@
       "message": "This network call does not implement certificate pinning. (no explicitly trusted domains)"
     },
     {
+      "fingerprint": "java/android/missing-certificate-pinning|src/wear_os/phone_companion/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/wear/companion/GkillApiClient.kt|604fb2eee51286a3:1",
+      "lang": "java-kotlin",
+      "rule": "java/android/missing-certificate-pinning",
+      "file": "src/wear_os/phone_companion/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/wear/companion/GkillApiClient.kt",
+      "message": "This network call does not implement certificate pinning. (no explicitly trusted domains)"
+    },
+    {
       "fingerprint": "java/android/missing-certificate-pinning|src/wear_os/phone_companion/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/wear/companion/GkillApiClient.kt|7ecee88b7f60280:1",
       "lang": "java-kotlin",
       "rule": "java/android/missing-certificate-pinning",
@@ -651,6 +658,13 @@
       "rule": "java/android/websettings-javascript-enabled",
       "file": "src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt",
       "message": "JavaScript execution enabled in WebView."
+    },
+    {
+      "fingerprint": "java/android/webview-addjavascriptinterface|src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt|c2c980915d835f10:1",
+      "lang": "java-kotlin",
+      "rule": "java/android/webview-addjavascriptinterface",
+      "file": "src/android/app/src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt",
+      "message": "JavaScript interface to Java object added in Android WebView."
     },
     {
       "fingerprint": "js/clear-text-storage-of-sensitive-data|src/client/classes/api/gkill-api.ts|3b69bff77e043f47:1",
