@@ -13,12 +13,13 @@
                 <v-progress-circular indeterminate color="primary" />
             </v-overlay>
         </div>
+        <!-- タイトルは空でも共有できるので、真偽値で見ない（空だと真っ白になる） -->
         <SharedMiPage
-            v-if="!is_loading && view_type === 'mi' && application_config && gkill_api_for_share && share_title"
+            v-if="!is_loading && view_type === 'mi' && application_config && gkill_api_for_share && share_title !== null"
             :gkill_api="gkill_api_for_share" :application_config="application_config" :share_title="share_title"
             :share_id="share_id" />
         <SharedRYKVPage
-            v-if="!is_loading && view_type === 'rykv' && application_config && gkill_api_for_share && share_title"
+            v-if="!is_loading && view_type === 'rykv' && application_config && gkill_api_for_share && share_title !== null"
             :gkill_api="gkill_api_for_share" :application_config="application_config" :share_title="share_title"
             :share_id="share_id" />
         <GkillMessageFeedView />

@@ -73,7 +73,7 @@ test.describe('保存した検索条件のワード', () => {
     await page.locator('.rykv_query_editor_sidebar button').filter({ hasText: /^\s*共有\s*$/ }).click()
     const dialog = page.locator('.gkill-floating-dialog').last()
     await dialog.locator('.share_screen_button').click()
-    await dialog.getByLabel('タイトル').fill('E2E の共有')
+    // タイトルは空のまま共有する。以前は、空だと共有ページが真っ白になった
     await dialog.locator('button').filter({ hasText: /^\s*OK\s*$/ }).click()
     const share_id = (JSON.parse((await added).postData() ?? '{}') as {
       share_kyou_list_info: { share_id: string }
