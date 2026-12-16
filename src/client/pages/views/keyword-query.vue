@@ -12,27 +12,14 @@
         </v-col>
     </v-row>
 
-    <v-row v-if="is_show_search_modes" v-show="use_words" class="pa-0 ma-0 pb-2">
+    <v-row v-show="use_words" class="pa-0 ma-0 pb-2">
         <v-col cols="12" class="pa-0 ma-0">
-            <v-btn-toggle :model-value="search_mode" @update:model-value="onChangedSearchMode" mandatory
-                density="compact" variant="outlined" divided color="primary" class="keyword_query_search_modes">
-                <v-btn size="small" class="text-none" value="and" :title="i18n.global.t('DNOTE_LOGIC_AND_TITLE')"
-                    :aria-pressed="search_mode === 'and'" prepend-icon="mdi-set-center">And</v-btn>
-                <v-btn size="small" class="text-none" value="or" :title="i18n.global.t('DNOTE_LOGIC_OR_TITLE')"
-                    :aria-pressed="search_mode === 'or'" prepend-icon="mdi-set-all">Or</v-btn>
-                <v-btn size="small" class="text-none" value="semantic"
-                    :aria-pressed="search_mode === 'semantic'" prepend-icon="mdi-lightbulb-outline">{{ i18n.global.t('SEMANTIC_QUERY_TITLE') }}</v-btn>
-            </v-btn-toggle>
+            <SearchLogicToggle :model_value="search_logic" :is_show_semantic="is_show_semantic"
+                class="keyword_query_search_logic" @changed_search_logic="onChangedSearchLogic" />
         </v-col>
     </v-row>
     <v-row v-show="use_words" class="pa-0 ma-0">
-        <v-col v-if="!is_show_search_modes" cols="2" class="pa-0 ma-0">
-            <v-btn v-if="cloned_find_query.words_and" icon="mdi-set-center"
-                @click="cloned_find_query.words_and = !cloned_find_query.words_and; emits('request_update_and_search', cloned_find_query.words_and)" />
-            <v-btn v-if="!cloned_find_query.words_and" icon="mdi-set-all"
-                @click="cloned_find_query.words_and = !cloned_find_query.words_and; emits('request_update_and_search', cloned_find_query.words_and)" />
-        </v-col>
-        <v-col :cols="is_show_search_modes ? 12 : 10" class="pa-0 ma-0">
+        <v-col cols="12" class="pa-0 ma-0">
             <v-text-field v-model="cloned_find_query.keywords" :label="i18n.global.t('WORD_QUERY_TITLE')" hide-details
                 @change="emits('request_update_keywords', cloned_find_query.keywords)" />
         </v-col>
@@ -46,6 +33,7 @@
 import { i18n } from '@/i18n'
 import type { KeywordQueryEmits } from './keyword-query-emits'
 import type { KeywordQueryProps } from './keyword-query-props'
+import SearchLogicToggle from './search-logic-toggle.vue'
 import { useKeywordQuery } from '@/classes/use-keyword-query'
 
 const props = defineProps<KeywordQueryProps>()
@@ -54,14 +42,14 @@ const emits = defineEmits<KeywordQueryEmits>()
 const {
     cloned_find_query,
     use_words,
-    is_show_search_modes,
-    search_mode,
+    is_show_semantic,
+    search_logic,
     is_show_semantic_pending_count,
     get_keywords,
     get_use_words,
     get_use_word_and_search,
     get_semantic_text,
-    onChangedSearchMode,
+    onChangedSearchLogic,
 } = useKeywordQuery({ props, emits })
 
 defineExpose({ get_keywords, get_use_words, get_use_word_and_search, get_semantic_text })

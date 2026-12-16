@@ -12,12 +12,10 @@
             </v-col>
         </v-row>
         <!-- AND / OR の切替も、見出しを外したらツリーと一緒に隠す -->
-        <v-row v-show="use_tag" class="pa-0 ma-0 tag_query_and_or_row">
+        <v-row v-show="use_tag" class="pa-0 ma-0 pb-2 tag_query_and_or_row">
             <v-col cols="auto" class="pa-0 ma-0">
-                <v-btn v-if="is_and_search" icon="mdi-set-center"
-                    @click="is_and_search = !is_and_search; emits('request_update_and_search_tags', is_and_search)" />
-                <v-btn v-if="!is_and_search" icon="mdi-set-all"
-                    @click="is_and_search = !is_and_search; emits('request_update_and_search_tags', is_and_search)" />
+                <SearchLogicToggle :model_value="is_and_search ? 'and' : 'or'"
+                    class="tag_query_search_logic" @changed_search_logic="onChangedSearchLogic" />
             </v-col>
         </v-row>
         <table v-show="use_tag" class="taglist">
@@ -35,6 +33,7 @@ import { i18n } from '@/i18n'
 import type { TagQueryEmits } from './tag-query-emits'
 import type { TagQueryProps } from './tag-query-props'
 import FoldableStruct from './foldable-struct.vue'
+import SearchLogicToggle from './search-logic-toggle.vue'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import { useTagQuery } from '@/classes/use-tag-query'
@@ -55,6 +54,7 @@ const {
     clicked_items,
     update_check_state,
     onChangedUseTag,
+    onChangedSearchLogic,
 
     // Exposed methods
     get_use_tag,

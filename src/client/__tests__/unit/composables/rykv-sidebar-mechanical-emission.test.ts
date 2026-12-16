@@ -262,7 +262,7 @@ describe.each([
     test('And に切り替えると words に、「意味」へ戻すと semantic_text になる', async () => {
         const { view, emitted, keyword_view } = await create_connected_view()
 
-        keyword_view.onChangedSearchMode('and')
+        keyword_view.onChangedSearchLogic('and')
         view.emits_current_query()
         const to_words = updated_query_events(emitted)[0].payload as FindKyouQuery
         expect(to_words.words).toEqual([])
@@ -271,7 +271,7 @@ describe.each([
         expect(to_words.semantic_text).toBeNull()
         expect(to_words.keywords, '入れた文は残る').toBe('旅行に行きたかった頃')
 
-        keyword_view.onChangedSearchMode('semantic')
+        keyword_view.onChangedSearchLogic('semantic')
         keyword_view.cloned_find_query.value.keywords = '別の文'
         view.emits_current_query()
         const to_semantic = updated_query_events(emitted)[1].payload as FindKyouQuery

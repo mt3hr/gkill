@@ -12,30 +12,31 @@
                     i18n.global.t("CLEAR_TITLE") }}</v-btn>
             </v-col>
         </v-row>
-        <v-row v-show="use_timeis" class="pa-0 ma-0">
-            <v-col cols="2" class="pa-0 ma-0">
-                <v-btn v-if="cloned_query.timeis_words_and" icon="mdi-set-center"
-                    @click="onToggleTimeisWordsAnd" />
-                <v-btn v-if="!cloned_query.timeis_words_and" icon="mdi-set-all"
-                    @click="onToggleTimeisWordsAnd" />
+        <v-row v-show="use_timeis" class="pa-0 ma-0 pb-2">
+            <v-col cols="12" class="pa-0 ma-0">
+                <SearchLogicToggle :model_value="cloned_query.timeis_words_and ? 'and' : 'or'"
+                    class="timeis_query_words_search_logic" @changed_search_logic="onChangedTimeisWordsSearchLogic" />
             </v-col>
-            <v-col cols="10" class="pa-0 ma-0">
+        </v-row>
+        <v-row v-show="use_timeis" class="pa-0 ma-0">
+            <v-col cols="12" class="pa-0 ma-0">
                 <v-text-field v-model="cloned_query.timeis_keywords"
                     :label="i18n.global.t('PLAYING_TIMEIS_QUERY_KEYWORD_TITLE')" hide-details
                     @change="onChangeTimeisKeywords" />
             </v-col>
         </v-row>
         <v-row v-show="use_timeis" class="pa-0 ma-0">
-            <v-col cols="2" class="pa-0 ma-0">
-                <v-btn v-if="cloned_query.timeis_tags_and" icon="mdi-set-center"
-                    @click="onToggleTimeisTagsAnd" />
-                <v-btn v-if="!cloned_query.timeis_tags_and" icon="mdi-set-all"
-                    @click="onToggleTimeisTagsAnd" />
-            </v-col>
-            <v-col cols="10" class="pa-0 ma-0">
+            <v-col cols="12" class="pa-0 ma-0">
                 <v-checkbox v-model="use_timeis_tags"
                     @click="onClickUseTimeisTags"
                     :label="i18n.global.t('PLAYING_TIMEIS_TAG_TITLE')" hide-details class="pa-0 ma-0" />
+            </v-col>
+        </v-row>
+        <!-- 状況タグの And / Or も、見出しを外したらツリーと一緒に隠す（タグと同じ） -->
+        <v-row v-show="use_timeis && use_timeis_tags" class="pa-0 ma-0 pb-2">
+            <v-col cols="12" class="pa-0 ma-0">
+                <SearchLogicToggle :model_value="cloned_query.timeis_tags_and ? 'and' : 'or'"
+                    class="timeis_query_tags_search_logic" @changed_search_logic="onChangedTimeisTagsSearchLogic" />
             </v-col>
         </v-row>
     </div>
@@ -53,6 +54,7 @@ import type { TimeIsQueryEmits } from './time-is-query-emits'
 import type { TimeIsQueryProps } from './time-is-query-props'
 
 import FoldableStruct from './foldable-struct.vue'
+import SearchLogicToggle from './search-logic-toggle.vue'
 import { useTimeIsQuery } from '@/classes/use-time-is-query'
 
 const props = defineProps<TimeIsQueryProps>()
@@ -75,9 +77,9 @@ const {
     update_check_state,
     onChangeUseTimeis,
     onClickClear,
-    onToggleTimeisWordsAnd,
+    onChangedTimeisWordsSearchLogic,
     onChangeTimeisKeywords,
-    onToggleTimeisTagsAnd,
+    onChangedTimeisTagsSearchLogic,
     onClickUseTimeisTags,
     foldableStructHandlers,
 } = useTimeIsQuery({ props, emits })

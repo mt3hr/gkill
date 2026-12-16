@@ -2,9 +2,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { KeywordQueryEmits } from '@/pages/views/keyword-query-emits'
 import type { KeywordQueryProps } from '@/pages/views/keyword-query-props'
-
-// キーワード欄の探し方。and / or はワード検索、semantic は意味検索（近いほうから何件かに絞る）
-export type KeywordSearchMode = 'and' | 'or' | 'semantic'
+import type { SearchLogic } from '@/pages/views/search-logic-toggle-props'
 
 export function useKeywordQuery(options: {
     props: KeywordQueryProps,
@@ -21,12 +19,12 @@ export function useKeywordQuery(options: {
     const is_semantic: Ref<boolean> = ref(props.find_kyou_query ? props.find_kyou_query.semantic_text !== null : false)
 
     // ── Computed ──
-    // 3択を出すか。モデルが無い環境では今までどおり And / Or の切り替えだけにする。
+    // 「意味」も選べるようにするか。モデルが無い環境では And / Or の2択だけにする。
     // ただし「意味」の条件が保存されている列では、モデルが無くても出す（選ばれているのに見えないと、外しようがない）
-    const is_show_search_modes = computed(() =>
+    const is_show_semantic = computed(() =>
         is_semantic.value
         || (props.is_semantic_selectable === true && props.application_config.is_semantic_search_available))
-    const search_mode = computed<KeywordSearchMode>(() => {
+    const search_logic = computed<SearchLogic>(() => {
         if (is_semantic.value) {
             return 'semantic'
         }
@@ -75,10 +73,10 @@ export function useKeywordQuery(options: {
     }
 
     // ── Template event handlers ──
-    function onChangedSearchMode(mode: KeywordSearchMode): void {
-        is_semantic.value = mode === 'semantic'
-        if (mode !== 'semantic') {
-            cloned_find_query.value.words_and = mode === 'and'
+    function onChangedSearchLogic(logic: SearchLogic): void {
+        is_semantic.value = logic === 'semantic'
+        if (logic !== 'semantic') {
+            cloned_find_query.value.words_and = logic === 'and'
         }
         // 親はどのイベントでも欄の状態を読み直すだけなので、「意味」への切り替えも同じイベントで知らせる
         emits('request_update_and_search', cloned_find_query.value.words_and)
@@ -91,8 +89,8 @@ export function useKeywordQuery(options: {
         use_words,
 
         // Computed
-        is_show_search_modes,
-        search_mode,
+        is_show_semantic,
+        search_logic,
         is_show_semantic_pending_count,
 
         // Business logic
@@ -102,6 +100,6 @@ export function useKeywordQuery(options: {
         get_semantic_text,
 
         // Template event handlers
-        onChangedSearchMode,
+        onChangedSearchLogic,
     }
 }

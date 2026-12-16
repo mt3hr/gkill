@@ -10,7 +10,7 @@ Vue Router のルートページ、データ操作用 View コンポーネント
 ```
 pages/
 ├── (ルートページ 16 .vue + 2 .ts)  # Vue Router ルートページ
-├── views/                          # View コンポーネント（218 .vue）
+├── views/                          # View コンポーネント（219 .vue）
 └── dialogs/                        # Dialog コンポーネント（122 .vue）
 ```
 
@@ -70,7 +70,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `shared-mi-page-props.ts` | — | 共有 Mi Props |
 | `shared-rykv-page-props.ts` | — | 共有 Rykv Props |
 
-## views/ — 全 View コンポーネント一覧（218 .vue）
+## views/ — 全 View コンポーネント一覧（219 .vue）
 
 ### データ追加系（23コンポーネント）
 
@@ -224,6 +224,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `mi-find-query-editor-view.vue` | Mi 検索クエリエディタ |
 | `find-time-is-query-editor-view.vue` | 実行中検索条件エディタ（playing検索カスタム条件用。キーワードとタグのみ。記録タイプはTimeIs固定） |
 | `keyword-query.vue` / `period-of-time-query.vue` | キーワード/期間 |
+| `search-logic-toggle.vue` | And / Or（/ 意味）の切り替え。キーワード・タグ・状況のワード・状況タグが使う |
 | `tag-query.vue` / `rep-query.vue` | タグ/リポジトリ |
 | `time-is-query.vue` / `calendar-query.vue` / `map-query.vue` | TimeIs/カレンダー/地図 |
 | `mi-board-query.vue` / `mi-sort-type-query.vue` / `mi-extract-check-state-query.vue` | Mi クエリ |

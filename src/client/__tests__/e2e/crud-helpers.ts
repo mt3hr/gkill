@@ -525,6 +525,46 @@ export async function clickSidebarSearchButton(page: Page): Promise<void> {
   await waitForColumnViewReady(page)
 }
 
+export interface SidebarSearchResult {
+  /** 送った検索条件 */
+  query: Record<string, unknown>
+  kyous: { related_time: string }[]
+  semantic_pending_count: number
+}
+
+/**
+ * サイドバーの「検索」を押し、その検索で送った条件と応答を返す。
+ * 条件が正しく送られたかを見るテスト用（結果が一覧に出ればよいだけなら clickSidebarSearchButton）。
+ */
+export async function searchFromSidebar(page: Page): Promise<SidebarSearchResult> {
+  const results: (SidebarSearchResult & { errors: unknown[] })[] = []
+  const searched = page.waitForResponse(async (response) => {
+    if (!response.url().includes('/api/get_kyous')) {
+      return false
+    }
+    // Enter や切り替えで始まった検索は、ボタンの検索に中断されて本文を読めないことがある。そのときは次を待つ
+    const body = await response.json().catch(() => null) as {
+      kyous: SidebarSearchResult['kyous'] | null, errors: unknown[] | null, semantic_pending_count: number
+    } | null
+    if (body === null) {
+      return false
+    }
+    const request = JSON.parse(response.request().postData() ?? '{}') as { query: Record<string, unknown> }
+    results.push({
+      query: request.query,
+      kyous: body.kyous ?? [],
+      errors: body.errors ?? [],
+      semantic_pending_count: body.semantic_pending_count,
+    })
+    return true
+  }, { timeout: 60000 })
+  await page.locator('.v-navigation-drawer').first().locator('button').filter({ hasText: /^\s*検索\s*$/ }).first().click()
+  await searched
+  expect(results[0].errors, '検索がエラーを返した').toEqual([])
+  await waitForColumnViewReady(page)
+  return results[0]
+}
+
 /**
  * リポジトリ名（Kmemo / ReKyou / Mi など）で一覧の行を特定し、
  * コンテキストメニューを開くのに使える要素を返す。

@@ -174,18 +174,18 @@ describe('useKeywordQuery: And / Or / 意味 の3択', () => {
     return query
   }
 
-  test('モデルが無ければ3択を出さない。使えない場所（集計など）でも出さない', () => {
-    expect(create_view(new FindKyouQuery()).view.is_show_search_modes.value).toBe(true)
-    expect(create_view(new FindKyouQuery(), { application_config: new ApplicationConfig() }).view.is_show_search_modes.value).toBe(false)
-    expect(create_view(new FindKyouQuery(), { is_semantic_selectable: undefined }).view.is_show_search_modes.value).toBe(false)
+  test('モデルが無ければ「意味」を出さず And / Or の2択にする。使えない場所（集計など）でも同じ', () => {
+    expect(create_view(new FindKyouQuery()).view.is_show_semantic.value).toBe(true)
+    expect(create_view(new FindKyouQuery(), { application_config: new ApplicationConfig() }).view.is_show_semantic.value).toBe(false)
+    expect(create_view(new FindKyouQuery(), { is_semantic_selectable: undefined }).view.is_show_semantic.value).toBe(false)
   })
 
-  test('「意味」の条件が来たら、モデルが無くても3択を出す（外せるように）', async () => {
+  test('「意味」の条件が来たら、モデルが無くても「意味」を出す（外せるように）', async () => {
     const { props, view } = create_view(new FindKyouQuery(), { application_config: new ApplicationConfig() })
     props.find_kyou_query = make_semantic_query('旅行の計画')
     await flush_watchers()
-    expect(view.is_show_search_modes.value).toBe(true)
-    expect(view.search_mode.value).toBe('semantic')
+    expect(view.is_show_semantic.value).toBe(true)
+    expect(view.search_logic.value).toBe('semantic')
     expect(view.use_words.value, '見出しのチェックも付く').toBe(true)
     expect(view.get_semantic_text()).toBe('旅行の計画')
     expect(view.get_use_words(), 'ワード検索とは同時に使わない').toBe(false)
@@ -200,16 +200,16 @@ describe('useKeywordQuery: And / Or / 意味 の3択', () => {
     query.keywords = '写真'
     props.find_kyou_query = query
     await flush_watchers()
-    expect(view.search_mode.value).toBe('or')
+    expect(view.search_logic.value).toBe('or')
     emits.mockClear()
 
-    view.onChangedSearchMode('semantic')
+    view.onChangedSearchLogic('semantic')
     expect(emits).toHaveBeenCalledWith('request_update_and_search', false)
     expect(view.get_semantic_text()).toBe('写真')
     expect(view.get_use_words()).toBe(false)
 
-    view.onChangedSearchMode('and')
-    expect(view.search_mode.value).toBe('and')
+    view.onChangedSearchLogic('and')
+    expect(view.search_logic.value).toBe('and')
     expect(view.get_semantic_text()).toBeNull()
     expect(view.get_use_words()).toBe(true)
     expect(view.get_use_word_and_search()).toBe(true)
@@ -227,13 +227,13 @@ describe('useKeywordQuery: And / Or / 意味 の3択', () => {
     await flush_watchers()
     expect(view.use_words.value).toBe(false)
     expect(view.get_semantic_text(), '外している間は送らない').toBeNull()
-    expect(view.search_mode.value).toBe('semantic')
+    expect(view.search_logic.value).toBe('semantic')
 
     const cleared = unchecked.clone()
     cleared.keywords = ''
     props.find_kyou_query = cleared
     await flush_watchers()
-    expect(view.search_mode.value, 'クリアしたのに「意味」が残っている').toBe('or')
+    expect(view.search_logic.value, 'クリアしたのに「意味」が残っている').toBe('or')
 
     props.find_kyou_query = semantic.clone()
     await flush_watchers()
@@ -241,7 +241,7 @@ describe('useKeywordQuery: And / Or / 意味 の3択', () => {
     other_column.query_id = 'q2'
     props.find_kyou_query = other_column
     await flush_watchers()
-    expect(view.search_mode.value, '別の列へ「意味」を持ち越している').toBe('or')
+    expect(view.search_logic.value, '別の列へ「意味」を持ち越している').toBe('or')
   })
 
   test('未作成の件数は「意味」を選んでいて1件以上のときだけ出す', async () => {
@@ -309,6 +309,75 @@ describe('useTimeIsQuery: timeis_words / timeis_tags の null 判定とローカ
     props.find_kyou_query = q2
     await flush_watchers()
     expect(view.get_timeis_keywords()).toBe('')
+  })
+})
+
+// 切り替えは「押すたびに反転」ではなく「選んだほうを入れる」。反転に戻すと、
+// 表示とずれた一瞬に押したとき、選んだのと逆が入る
+describe('And / Or の切り替え: タグ・状況・状況タグ', () => {
+  function create_timeis_view() {
+    const emits = vi.fn()
+    const props = reactive({
+      application_config: make_fake_application_config(),
+      find_kyou_query: new FindKyouQuery(),
+      inited: true,
+    })
+    return { view: useTimeIsQuery({ props: props as never, emits: emits as never }), props, emits }
+  }
+
+  function create_tag_view() {
+    const emits = vi.fn()
+    const props = reactive({
+      application_config: make_fake_application_config(),
+      find_kyou_query: new FindKyouQuery(),
+      is_use_toggleable: true,
+      inited: true,
+    })
+    return { view: useTagQuery({ props: props as never, emits: emits as never }), props, emits }
+  }
+
+  test('タグ: 選んだほうが入り、親へ知らせる', () => {
+    const { view, emits } = create_tag_view()
+    view.onChangedSearchLogic('and')
+    expect(view.get_is_and_search()).toBe(true)
+    expect(emits).toHaveBeenLastCalledWith('request_update_and_search_tags', true)
+    view.onChangedSearchLogic('and')
+    expect(view.get_is_and_search(), '同じほうを選んだら反転した').toBe(true)
+    view.onChangedSearchLogic('or')
+    expect(view.get_is_and_search()).toBe(false)
+    expect(emits).toHaveBeenLastCalledWith('request_update_and_search_tags', false)
+  })
+
+  test('状況のワードと状況タグ: 別々に選べる', () => {
+    const { view, emits } = create_timeis_view()
+    view.onChangedTimeisWordsSearchLogic('and')
+    expect(view.get_use_and_search_timeis_words()).toBe(true)
+    expect(view.get_use_and_search_timeis_tags(), '状況タグまで変わった').toBe(false)
+    expect(emits).toHaveBeenLastCalledWith('request_update_and_search_timeis_word', true)
+
+    view.onChangedTimeisTagsSearchLogic('and')
+    view.onChangedTimeisWordsSearchLogic('or')
+    expect(view.get_use_and_search_timeis_words()).toBe(false)
+    expect(view.get_use_and_search_timeis_tags(), '状況のワードまで変わった').toBe(true)
+    expect(emits).toHaveBeenCalledWith('request_update_and_search_timeis_tags', true)
+  })
+
+  test('列を切り替えると、その列の条件の And / Or になる', async () => {
+    const tag = create_tag_view()
+    const timeis = create_timeis_view()
+    const query = new FindKyouQuery()
+    query.query_id = 'q-and'
+    query.tags_and = true
+    query.timeis_words = []
+    query.timeis_words_and = true
+    query.timeis_tags = []
+    query.timeis_tags_and = true
+    tag.props.find_kyou_query = query
+    timeis.props.find_kyou_query = query.clone()
+    await flush_watchers()
+    expect(tag.view.is_and_search.value).toBe(true)
+    expect(timeis.view.cloned_query.value.timeis_words_and).toBe(true)
+    expect(timeis.view.cloned_query.value.timeis_tags_and).toBe(true)
   })
 })
 

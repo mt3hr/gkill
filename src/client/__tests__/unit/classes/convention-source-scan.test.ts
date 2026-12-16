@@ -14,6 +14,8 @@
  *     行の余白を押すとメニューが閉じるだけで遷移しなかった）
  *   - 参照先を埋め込むビュー（ReKyou / MiReKyou）が参照先へ「一覧ではない」を固定で渡す
  *     （一覧の行の中なのに、参照先の画像を原寸で読み、動画のメタデータも読みに行っていた）
+ *   - And / Or の切り替えを、アイコンだけのボタンで作る（4か所が別々に作っていて、キーワードだけが
+ *     文字つきの2択になり、同じ切り替えに見えなかった）
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
@@ -273,6 +275,16 @@ describe('クライアントの規約のソース走査', () => {
             }
         }
         expect(violations).toEqual([])
+    })
+
+    // And / Or の切り替えは search-logic-toggle.vue に1つだけ。アイコンを直に置くと、
+    // どちらを選んでいるのか・押すとどうなるのかが読めないボタンがまた増える。
+    it('And / Or の切り替えを手書きしていない', () => {
+        const toggle = 'src/client/pages/views/search-logic-toggle.vue'
+        const users = [...vue_files, ...ts_files]
+            .filter(path => /mdi-set-(center|all)\b/.test(readFileSync(path, 'utf8')))
+            .map(to_repo_path)
+        expect(users, `And / Or の切り替えは ${toggle} を使うこと`).toEqual([toggle])
     })
 
     // 中断（AbortController）の判定は classes/abort-error.ts に1つだけ。

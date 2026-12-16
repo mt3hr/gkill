@@ -6,6 +6,7 @@ import type { ApplicationConfig } from '@/classes/datas/config/application-confi
 import { apply_check_state_to_struct } from '@/classes/foldable-struct-check'
 import type { TimeIsQueryEmits } from '@/pages/views/time-is-query-emits'
 import type { TimeIsQueryProps } from '@/pages/views/time-is-query-props'
+import type { SearchLogic } from '@/pages/views/search-logic-toggle-props'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { ComponentRef } from '@/classes/component-ref'
@@ -139,8 +140,8 @@ export function useTimeIsQuery(options: {
         emits('request_clear_timeis_query')
     }
 
-    function onToggleTimeisWordsAnd(): void {
-        cloned_query.value.timeis_words_and = !cloned_query.value.timeis_words_and
+    function onChangedTimeisWordsSearchLogic(logic: SearchLogic): void {
+        cloned_query.value.timeis_words_and = logic === 'and'
         emits('request_update_and_search_timeis_word', cloned_query.value.timeis_words_and)
     }
 
@@ -148,8 +149,8 @@ export function useTimeIsQuery(options: {
         emits('request_update_timeis_keywords', cloned_query.value.timeis_keywords)
     }
 
-    function onToggleTimeisTagsAnd(): void {
-        cloned_query.value.timeis_tags_and = !cloned_query.value.timeis_tags_and
+    function onChangedTimeisTagsSearchLogic(logic: SearchLogic): void {
+        cloned_query.value.timeis_tags_and = logic === 'and'
         emits('request_update_and_search_timeis_tags', cloned_query.value.timeis_tags_and)
     }
 
@@ -188,9 +189,9 @@ export function useTimeIsQuery(options: {
         // Template event handlers
         onChangeUseTimeis,
         onClickClear,
-        onToggleTimeisWordsAnd,
+        onChangedTimeisWordsSearchLogic,
         onChangeTimeisKeywords,
-        onToggleTimeisTagsAnd,
+        onChangedTimeisTagsSearchLogic,
         onClickUseTimeisTags,
 
         // Event relay objects

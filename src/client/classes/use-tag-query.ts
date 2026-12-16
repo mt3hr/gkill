@@ -1,6 +1,7 @@
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import type { TagQueryEmits } from '@/pages/views/tag-query-emits'
 import type { TagQueryProps } from '@/pages/views/tag-query-props'
+import type { SearchLogic } from '@/pages/views/search-logic-toggle-props'
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { CheckState } from '@/pages/views/check-state'
@@ -100,6 +101,11 @@ export function useTagQuery(options: {
         emits('request_update_use_tag', use_tag.value)
     }
 
+    function onChangedSearchLogic(logic: SearchLogic): void {
+        is_and_search.value = logic === 'and'
+        emits('request_update_and_search_tags', is_and_search.value)
+    }
+
     function get_tags(): Array<string> | null {
         const tags = foldable_struct.value?.get_selected_items()
         if (!tags) {
@@ -126,6 +132,7 @@ export function useTagQuery(options: {
         clicked_items,
         update_check_state,
         onChangedUseTag,
+        onChangedSearchLogic,
 
         // Exposed methods
         get_use_tag,
