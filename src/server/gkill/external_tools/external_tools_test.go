@@ -677,8 +677,8 @@ func TestLookupIgnoresUntrustworthyRecord(t *testing.T) {
 	site := newFakeSite(t)
 	for name, content := range map[string]string{
 		"壊れた JSON":   `{"version":`,
-		"上のフォルダー":    `{"source":"gkill","dir":"..","files":{"ffmpeg":"` + exeName("ffmpeg") + `"}}`,
-		"区切りを含むファイル": `{"source":"gkill","dir":"v","files":{"ffmpeg":"../../` + exeName("ffmpeg") + `"}}`,
+		"上のフォルダー":    `{"source":"gkill","dir":"..","files":{"ffmpeg":"outside.exe"}}`,
+		"区切りを含むファイル": `{"source":"gkill","dir":"v","files":{"ffmpeg":"../../outside.exe"}}`,
 		"実体が無い":      `{"source":"gkill","dir":"v","files":{"ffmpeg":"missing.exe"}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -687,7 +687,8 @@ func TestLookupIgnoresUntrustworthyRecord(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(packageDir, "v"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(i.toolsDir, exeName("ffmpeg")), []byte("outside"), 0o755); err != nil {
+			// 名前を ffmpeg にすると、拡張子の付かない Linux では置き場所のフォルダー（tools/ffmpeg）とぶつかる
+			if err := os.WriteFile(filepath.Join(i.toolsDir, "outside.exe"), []byte("outside"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(packageDir, installRecordFileName), []byte(content), 0o644); err != nil {
