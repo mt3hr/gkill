@@ -18,6 +18,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 )
@@ -804,6 +805,10 @@ func collectMCPUnmatchedIDWarnings(query *find.FindQuery, kyous []reps.Kyou) []s
 	if query == nil || len(query.IDs) == 0 {
 		return nil
 	}
+	// 意味検索で近い上位に入らなかっただけの ID を「一致なし」と言わない
+	if query.HasSemanticFilter() {
+		return nil
+	}
 	found := make(map[string]struct{}, len(kyous))
 	for _, kyou := range kyous {
 		found[kyou.ID] = struct{}{}
@@ -831,6 +836,20 @@ func collectMCPUnmatchedIDWarnings(query *find.FindQuery, kyous []reps.Kyou) []s
 			"(query.include_deleted_data opens those), or when the other query conditions exclude it — "+
 			"the search cannot tell these apart",
 		len(missing), len(requested), strings.Join(listed, ", "), suffix)}
+}
+
+// semanticSearchWarnings は、意味検索で探せなかった・探し切れなかったことを知らせる文を返す。
+// どちらも結果だけでは「近い記録が無い」と区別が付かない。
+func semanticSearchWarnings(report semantic_search.Report) []string {
+	if report.IsUnavailable {
+		return []string{"query.semantic_text: nothing was searched because the model for searching by meaning is not installed " +
+			"on this gkill server or could not be loaded. Use query.words instead"}
+	}
+	if report.PendingRecords != 0 {
+		return []string{fmt.Sprintf("query.semantic_text: %d record(s) that match the other conditions are not prepared for searching by meaning yet, "+
+			"so part or all of their text was not searched. The user can prepare them with the gkill_server generate_semantic_cache command", report.PendingRecords)}
+	}
+	return nil
 }
 
 // uniqueStringsInOrder は順序を保って重複を除く。

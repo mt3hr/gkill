@@ -101,4 +101,11 @@ const (
 	ExportKyouHTMLPartialWarningMessage = "MSG000096"
 	// UpdateAccountPasswordlessLocalLoginSuccessMessage は「同じ PC ならパスワード不要」の印を付け外しできたときのものです（ADR-0715）。
 	UpdateAccountPasswordlessLocalLoginSuccessMessage = "MSG000097"
+	// GetSemanticPendingTextsSuccessMessage は意味検索用のデータが未作成の文を返せたときのものです。
+	GetSemanticPendingTextsSuccessMessage = "MSG000098"
+	// AddSemanticVectorsSuccessMessage は計算したベクトルを受け取れたときのものです。
+	AddSemanticVectorsSuccessMessage = "MSG000099"
+	// FindKyousSemanticUnavailableWarningMessage は、意味検索のモデルが無い・読めないので探せなかったことの警告です。
+	// errors に載せるとクライアントが検索結果ごと捨てるので messages に載せます。
+	FindKyousSemanticUnavailableWarningMessage = "MSG000100"
 )

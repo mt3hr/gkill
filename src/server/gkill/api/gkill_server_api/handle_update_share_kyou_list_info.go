@@ -70,6 +70,14 @@ func (g *GkillServerAPI) HandleUpdateShareKyouListInfo(w http.ResponseWriter, r 
 	userID := auth.UserID
 	device := auth.Device
 
+	if hasSemanticFilter(string(request.ShareKyouListInfo.FindQueryJSON)) {
+		response.Errors = append(response.Errors, &message.GkillError{
+			ErrorCode:    message.ShareSemanticQueryNotSupportedError,
+			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "SHARE_SEMANTIC_QUERY_NOT_SUPPORTED_MESSAGE"}),
+		})
+		return
+	}
+
 	// 対象が存在しない
 	existShareKyouListInfo, err := g.GkillDAOManager.ConfigDAOs.ShareKyouInfoDAO.GetKyouShareInfo(r.Context(), request.ShareKyouListInfo.ShareID)
 	if err != nil {

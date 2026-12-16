@@ -5,9 +5,9 @@
 gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エンドポイントは **POST メソッド**（一部 GET あり）で、`/api/` プレフィックス配下に配置される。
 
 - **エンドポイント定義:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go`（パス・メソッド定義）
-- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、130ファイル。テスト24ファイルを含み、実装は100ファイル）
+- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、132ファイル。テスト24ファイルを含み、実装は100ファイル）
 - **認証ミドルウェア:** `src/server/gkill/api/gkill_server_api/auth_middleware.go`（`wrapNoAuth`/`wrapAuth`/`wrapAuthRepos`でハンドラ登録）
-- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/`（210ファイル）
+- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/`（214ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/`（HTTP非依存のユースケース関数、19ファイル）
 
 ## 共通仕様
@@ -20,7 +20,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 |---|---|---|---|
 | `wrapNoAuth` | 15 | `filterLocalOnly` のみ | `login`, `logout`, `reset_password`, `set_new_password`, `get_shared_kyous`, `urlog_bookmarklet`, `urlog_bookmarklet_page`, `get_kyous_mcp`, `get_rep_infos_mcp`, `upload_files`, `upload_gpslog_files`, `upload_skill`, `browse_zip_contents`, `get_idf_kyou_by_relative_path` |
 | `wrapAuth` | 26 | セッション検証 → Account / UserID / Device を `AuthContext` に設定 | `get_application_config`, `update_server_configs`, `add_user`, `generate_tls_file`, `update_cache`, `parse_kftl_text`, プラグイン4本, スキル5本（`upload_skill` 以外） 等 |
-| `wrapAuthRepos` | 60 | 上記に加えて `GkillRepositories` を解決 | データCRUD系（追加12 + 更新13 + 取得24 + 共有4 + 削除1 + 出力1 + リポジトリ/TX 5） |
+| `wrapAuthRepos` | 62 | 上記に加えて `GkillRepositories` を解決 | データCRUD系（追加12 + 更新13 + 取得24 + 共有4 + 削除1 + 出力1 + リポジトリ/TX 5 + 意味検索2） |
 
 > **`wrapNoAuth` = 認証なし、ではない。** 上表の `wrapNoAuth` のうち
 > `upload_files` / `upload_gpslog_files` / `upload_skill` / `browse_zip_contents` /
@@ -79,6 +79,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 | `words` | []string \| null | 検索キーワード（`words`/`not_words` のどちらかが非nullでテキスト検索有効。`[]` は「語なし」で素通し。照合規則は下記の「`words` / `not_words` の照合規則」） |
 | `words_and` | bool | `words` をAND条件にするか（false=OR） |
 | `not_words` | []string \| null | 除外キーワード（対象列と付随テキストに含む記録を落とす。ID は見ない） |
+| `semantic_text` | string \| null | 意味検索の検索文（null=使わない。空文字は「条件なし」と同じ）。ほかの条件で残った記録を、意味の近い 30 件へ絞る。返る順は日時順のまま。`words` と同時に指定すると両方が効く。`add_tag` と共有では受け付けない（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | `tags` | []string \| null | タグ名一覧（非nullでタグフィルタ有効） |
 | `tags_and` | bool | `tags` をAND条件にするか |
 | `reps` | []string \| null | リポジトリ名一覧（非nullでリポジトリフィルタ有効。下記の注を参照） |
@@ -146,7 +147,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
   "locale_name": "ja"
 }
 
-// レスポンス例（GetKyousResponse。messages / errors / kyous のみ）
+// レスポンス例（GetKyousResponse。messages / errors / kyous と semantic_pending_count のみ）
 {
   "kyous": [
     {
@@ -164,10 +165,13 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
   "messages": [
     { "message_code": "MSG000025", "message": "検索完了" }
   ],
-  "errors": []
+  "errors": [],
+  "semantic_pending_count": 0
 }
 ```
 
+> `semantic_pending_count` は、`semantic_text` で検索したときに、まだ意味検索用のデータが作られていない文を持つ記録の数（それ以外の検索では 0）。作るのは CLI の `generate_semantic_cache` だけ。
+>
 > `Kyou` の実体（`typed_kmemo` など `typed_*` フィールド）はサーバーの `get_kyous` レスポンスには含まれない。クライアントが必要に応じて後から個別ロードする値。
 
 #### `/api/submit_kftl_text` — KFTLテキスト送信
@@ -505,6 +509,15 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 |---|---|
 | `/api/get_gps_log` | GPSログ取得（日付範囲指定） |
 
+## 意味検索（2件）
+
+CLI の `generate_semantic_cache` だけが使う。ベクトルの計算は CLI の側で行い、サーバは渡すことと保存することだけをする（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。
+
+| パス | 説明 |
+|---|---|
+| `/api/get_semantic_pending_texts` | まだベクトルの無い文を、新しい記録のものから返す（1回に既定 2000 件・最大 5000 件。コード由来。`total_count` は全部の数）。`query` を渡すと、その検索条件に一致する記録の文だけ。`model_version` がサーバのモデルの版と違う・サーバにモデルが無いときは 409（ERR000472）。`query` 無しで `remove_unused` を立てると、使われなくなって 30 日過ぎたベクトルを先に消す |
+| `/api/add_semantic_vectors` | 計算したベクトルを保存する（`key` は上の応答のもの、`vector` は float32 のリトルエンディアンを base64 にしたもの）。版が違えば 409（ERR000472）、長さや値がおかしければ 400（ERR000469）で、1件も保存しない |
+
 ## MCP連携（2件 + MCPツール14個）
 
 | パス | 説明 |
@@ -630,9 +643,9 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 
 ## 補足
 
-- **合計:** `/api/` エンドポイント 101件（100 POST + 1 GET）+ 非APIルート 21件（PathPrefix 20 + Path 1）
+- **合計:** `/api/` エンドポイント 103件（102 POST + 1 GET）+ 非APIルート 21件（PathPrefix 20 + Path 1）
 - **ルート表（正本）:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()`。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルートで持ち、本番（`serve.go`）とテストハーネスがそのまま登録する。表に載っている = 実行時に応答する（「定義はあるが未登録」は構造的に起きない。[ADR-0709](../adr/0709-api-route-table-single-source.md)）
 - **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル）
-- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/` 配下に各エンドポイント対応の構造体（210ファイル）
+- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/` 配下に各エンドポイント対応の構造体（214ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/` 配下にHTTP非依存のユースケース関数（19ファイル）
 - かつて `get_kftl_template` と `get_gkill_info` はアドレス定義だけがあり（ハンドラ未登録で実行時404）、Web クライアントにも同じ残骸が揃っていた。2026-09-14 にルート表を正本化した際に削除した。Web クライアント（`gkill-api.ts`）の `xxx_address` / `xxx_method` は `gkill-api.test.ts` が表と突き合わせる

@@ -330,6 +330,16 @@ func TestNormalizeKyouQuery(t *testing.T) {
 		mustFail(t)(NormalizeKyouQuery(obj("period_of_time_week_of_days", arr(7))))
 	})
 
+	t.Run("validates semantic_text", func(t *testing.T) {
+		result := mustNormalize(t)(NormalizeKyouQuery(obj("semantic_text", " going to see the sea ")))
+		expectEqual(t, result.Value("semantic_text"), "going to see the sea")
+		// 空の検索文は gkill では「未使用」なので、通すと絞り込まれない全件が返る
+		for _, invalid := range []any{"", "  ", true} {
+			_, err := NormalizeKyouQuery(obj("semantic_text", invalid))
+			expectTrue(t, err != nil, "%v accepted", invalid)
+		}
+		expectTrue(t, !mustNormalize(t)(NormalizeKyouQuery(obj("semantic_text", nil))).Has("semantic_text"), "null kept")
+	})
 	t.Run("validates mi_board_name", func(t *testing.T) {
 		result := mustNormalize(t)(NormalizeKyouQuery(obj("mi_board_name", " board1 ")))
 		expectEqual(t, result.Value("mi_board_name"), "board1")

@@ -91,6 +91,7 @@ function attach_child_stubs(view: ReturnType<typeof useFindTimeIsQueryEditorView
         get_use_words: () => true,
         get_use_word_and_search: () => true,
         get_keywords: () => '写真 -除外',
+        get_semantic_text: () => null,
     }
     const tag_ref = view.tag_query as unknown as Ref<unknown>
     tag_ref.value = {

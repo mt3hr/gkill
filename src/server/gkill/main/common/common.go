@@ -26,6 +26,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_server_api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/hide_files"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
@@ -187,7 +188,7 @@ var (
 
 	ClearCacheCmd = &cobra.Command{
 		Use:           "clear_cache",
-		Short:         `clear_cache <thumb|video|zip|plugin|all> <all|user_id...>`,
+		Short:         `clear_cache <thumb|video|zip|plugin|semantic|all> <all|user_id...>`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -199,7 +200,7 @@ var (
 
 			mode := args[0]
 			switch mode {
-			case "thumb", "video", "zip", "plugin", "all":
+			case "thumb", "video", "zip", "plugin", "semantic", "all":
 				// ok
 			default:
 				return cmd.Usage()
@@ -228,22 +229,25 @@ var (
 					clearCacheDir("zip_cache")
 				case "plugin":
 					clearCacheDir(pluginCacheDirName)
+				case "semantic":
+					clearCacheDir(semantic_search.CacheDirName)
 				case "all":
 					clearCacheDir("thumb_cache")
 					clearCacheDir("video_cache")
 					clearCacheDir("zip_cache")
 					clearCacheDir(pluginCacheDirName)
+					clearCacheDir(semantic_search.CacheDirName)
 				}
 				return errors.Join(errs...)
 			}
 
-			// プラグインのキャッシュはディスク上のディレクトリを消すだけでよく、
+			// プラグインと意味検索のキャッシュはディスク上のディレクトリを消すだけでよく、
 			// リポジトリを読み込む必要がない。重い初期化の前に済ませる
-			if mode == "plugin" {
+			if mode == "plugin" || mode == "semantic" {
 				var errs []error
 				for _, targetUserID := range targets {
-					if err := ClearPluginCache(targetUserID); err != nil {
-						errs = append(errs, fmt.Errorf("error at clear plugin cache user id = %s: %w", targetUserID, err))
+					if err := ClearCache(cmd.Context(), targetUserID, mode); err != nil {
+						errs = append(errs, fmt.Errorf("error at clear %s cache user id = %s: %w", mode, targetUserID, err))
 						continue
 					}
 					fmt.Printf("cleared cache: user id = %s mode = %s\n", targetUserID, mode)
@@ -681,11 +685,14 @@ func ClearPluginCache(userID string) error {
 	return nil
 }
 
-// ClearCache は指定ユーザーの派生キャッシュ(thumb/video/zip/plugin)を削除する。
-// mode は thumb|video|zip|plugin|all のいずれか。
+// ClearCache は指定ユーザーの派生キャッシュ(thumb/video/zip/plugin/semantic)を削除する。
+// mode は thumb|video|zip|plugin|semantic|all のいずれか。
 func ClearCache(ctx context.Context, userID string, mode string) error {
-	if mode == "plugin" {
+	switch mode {
+	case "plugin":
 		return ClearPluginCache(userID)
+	case "semantic":
+		return ClearSemanticCache(userID)
 	}
 
 	gkillServerAPI := GetGkillServerAPI()
@@ -710,7 +717,21 @@ func ClearCache(ctx context.Context, userID string, mode string) error {
 			repositories.IDFKyouReps.ClearVideoCache(userID),
 			repositories.IDFKyouReps.ClearZipCache(userID),
 			ClearPluginCache(userID),
+			ClearSemanticCache(userID),
 		)
+	}
+	return nil
+}
+
+// ClearSemanticCache は意味検索用のデータ(caches/semantic_cache/{userID})を消す。
+// 起動中のサーバはファイルを開きっぱなしにしないので、動いたままで消せる(次の検索で、無くなったことに気付く)。
+func ClearSemanticCache(userID string) error {
+	cacheDir, err := semantic_search.CacheDir(userID)
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(cacheDir); err != nil {
+		return fmt.Errorf("error at clear semantic cache: %w", err)
 	}
 	return nil
 }

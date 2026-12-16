@@ -17,7 +17,7 @@ api/
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
 ├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（19ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（200ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（203ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全99ルートを登録
@@ -30,7 +30,7 @@ api/
 │   ├── web_push.go              # Web Push 通知
 │   ├── gkill_server_api_access_log.go # アクセスログ
 │   ├── gkill_server_api_rate_limit.go # レートリミット
-│   └── handle_*.go              # 各エンドポイントのハンドラ（130ファイル。うちテスト28）
+│   └── handle_*.go              # 各エンドポイントのハンドラ（132ファイル。うちテスト28）
 ├── find/                        # 検索クエリ型定義
 ├── find_word/                   # ワード検索の Go 側判定（本体とプラグイン SDK が共用。標準ライブラリのみ）
 ├── gkill_plugin/                # プラグイン通信プロトコル型
@@ -39,6 +39,7 @@ api/
 ├── message/                     # エラー/メッセージコード
 ├── req_res/                     # Request/Response 構造体 → req_res/README.md 参照
 ├── safefetch/                   # SSRF 対策付き HTTP 取得ヘルパ
+├── semantic_search/             # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存。ADR-0118）
 └── embed/                       # ビルド生成物（.gitignore 対象）
 ```
 
@@ -58,12 +59,12 @@ api/
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（200ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（203ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 
-`GkillServerAPI` 構造体に全ハンドラメソッドを集約。gorilla/mux で全101エンドポイントを登録する。
-handle_*.go は130ファイル（実装102 + テスト28）で、1ハンドラ1ファイルとして分割されている。
+`GkillServerAPI` 構造体に全ハンドラメソッドを集約。gorilla/mux で全103エンドポイントを登録する。
+handle_*.go は132ファイル（実装104 + テスト28）で、1ハンドラ1ファイルとして分割されている。
 ビジネスロジックは `usecase/` 層に委譲し、ハンドラは HTTP リクエスト/レスポンスの変換に専念する。
 
 ### `find/`（11ファイル）— 検索クエリ型定義
@@ -72,7 +73,7 @@ handle_*.go は130ファイル（実装102 + テスト28）で、1ハンドラ1�
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 検索条件（41フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
+| `find_query.go` | `FindQuery` 構造体 — 検索条件（42フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化ヘルパー |
 | `rep_types.go` | `KyouRepTypes` — `RepTypes` が受理する正準値の一覧 |
@@ -115,8 +116,8 @@ handle_*.go は130ファイル（実装102 + テスト28）で、1ハンドラ1�
 | `gkill_error.go` | `GkillError` 構造体 — API エラーレスポンス用。`EnsureNotEmpty`（エラー無し失敗の受け皿）もここ |
 | `gkill_error_test.go` | `EnsureNotEmpty` のテスト |
 | `gkill_message.go` | `GkillMessage` 構造体 — API メッセージレスポンス用 |
-| `error_codes.go` | エラーコード定数（424定数、ERR000001〜ERR000465・欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの。ADR-0709） |
-| `message_codes.go` | メッセージコード定数（90定数、MSG000001〜MSG000093・欠番7） |
+| `error_codes.go` | エラーコード定数（432定数、ERR000001〜ERR000473・欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの。ADR-0709） |
+| `message_codes.go` | メッセージコード定数（93定数、MSG000001〜MSG000100・欠番7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることのソース走査テスト |
 | `message_test.go` | コード形式テスト |
@@ -131,7 +132,7 @@ handle_*.go は130ファイル（実装102 + テスト28）で、1ハンドラ1�
 
 詳細は [kftl/README.md](kftl/README.md) を参照。
 
-### `req_res/`（210ファイル）— Request/Response 構造体
+### `req_res/`（214ファイル）— Request/Response 構造体
 
 詳細は [req_res/README.md](req_res/README.md) を参照。
 
@@ -142,7 +143,20 @@ handle_*.go は130ファイル（実装102 + テスト28）で、1ハンドラ1�
 | `safefetch.go` | `GetCapped`（scheme 検査・接続先 IP 検証・サイズ上限）、`LooksLikeSupportedImage` / `CheckImageDimensions`。利用者入力由来の URL 取得はここを通す |
 | `safefetch_test.go` | SSRF 防御・サイズ上限・画像判定のテスト |
 
-## 全エンドポイント一覧（101エンドポイント）
+### `semantic_search/`（6ファイル）— 意味検索
+
+| ファイル | 説明 |
+|---------|------|
+| `semantic_search.go` | `Filter`（残った記録を近い 30 件へ絞る。`find_filter.go` から1か所だけ呼ぶ）、`PendingTexts` / `AddVectors`（作成コマンド用の API の中身）、使わないときにメモリから手放す処理 |
+| `record_texts.go` | 記録ごとの対象の文（型ごとの欄・付随テキスト・リポストの元）。ベクトルの鍵は文のハッシュ |
+| `shared_model.go` | モデルを使うときに読み込み、10 分使わなければ手放す |
+| `report.go` | 検索1回ぶんの報告（未作成の記録の数・モデルを使えなかったか）を context で応答まで運ぶ |
+| `vector_store.go` | `caches/semantic_cache/{user_id}/vectors.bin` の読み書き（追記・片付け・壊れたときの作り直し） |
+| `vector_store_test.go` | 上のテスト |
+
+モデルの計算は [`gkill/semantic/`](../semantic/)、モデルの場所は `gkill/external_tools`。設計は [ADR-0118](../../../../documents/adr/0118-semantic-search-runs-in-process.md)。
+
+## 全エンドポイント一覧（103エンドポイント）
 
 全エンドポイントは `/api/` 配下に配置（POST 中心、一部 GET）。正本は `gkill_server_api/gkill_server_api_address.go` のルート表 `apiRoutes()` で、`serve.go` の `registerAPIRoutes` が gorilla/mux へそのまま登録する（テストハーネスも同じ表を使う。ADR-0709）。Service Worker（`/serviceWorker.js`、GET）だけは API ではなく、`router.PathPrefix` で別途配信している。
 
@@ -240,6 +254,13 @@ handle_*.go は130ファイル（実装102 + テスト28）で、1ハンドラ1�
 | `GetRepositories` | リポジトリ一覧取得 |
 | `ReloadRepositories` | リポジトリ再読み込み |
 | `UpdateCache` | キャッシュ更新 |
+
+### 意味検索系（2エンドポイント）
+
+| エンドポイント | 説明 |
+|---------------|------|
+| `GetSemanticPendingTexts` | 意味検索用のデータが未作成の文の一覧（CLI の `generate_semantic_cache` 専用。ADR-0118） |
+| `AddSemanticVectors` | 計算したベクトルの登録（同上） |
 
 ### ファイル操作系（6エンドポイント）
 

@@ -108,6 +108,8 @@ export function useMiFindQueryEditorView(options: {
             find_query.not_words = use_words ? [] : null
             find_query.words_and = keyword_query.value.get_use_word_and_search()
             find_query.keywords = keyword_query.value.get_keywords().concat()
+            // 「意味」のときだけ非null（そのとき words / not_words は null）
+            find_query.semantic_text = keyword_query.value.get_semantic_text()
         }
 
         if (check_state_query.value) {
@@ -173,6 +175,7 @@ export function useMiFindQueryEditorView(options: {
         const d = get_default_query()
         find_query.words = d.words === null ? null : d.words.concat()
         find_query.not_words = d.not_words === null ? null : d.not_words.concat()
+        find_query.semantic_text = d.semantic_text
         find_query.keywords = d.keywords.concat()
         find_query.words_and = d.words_and
         query.value = find_query

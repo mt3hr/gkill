@@ -79,6 +79,8 @@ export class ApplicationConfig {
     show_tags_in_list: boolean
     show_tutorial_on_startup!: boolean
     session_is_local: boolean
+    // 意味検索のモデルがサーバに置いてあるか（サーバが応答のたびに調べる。保存しない）
+    is_semantic_search_available: boolean
     urlog_bookmarklet_session: string
 
     for_share_kyou: boolean
@@ -113,6 +115,7 @@ export class ApplicationConfig {
         application_config.saved_find_query_json_data = this.saved_find_query_json_data
         application_config.account_is_admin = this.account_is_admin
         application_config.session_is_local = this.session_is_local
+        application_config.is_semantic_search_available = this.is_semantic_search_available
         application_config.urlog_bookmarklet_session = this.urlog_bookmarklet_session
         application_config.for_share_kyou = this.for_share_kyou
         application_config.for_export_kyou = this.for_export_kyou
@@ -546,6 +549,7 @@ export class ApplicationConfig {
         this.rep_type_struct = new RepTypeStructElementData()
         this.mi_board_struct = new MiBoardStructElementData()
         this.session_is_local = false
+        this.is_semantic_search_available = false
         this.urlog_bookmarklet_session = ""
         this.for_share_kyou = false
         this.for_export_kyou = false

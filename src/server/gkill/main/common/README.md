@@ -23,6 +23,8 @@ common/
 ├── plugin_install_test.go        # plugin のテスト
 ├── generate_plugin_cache.go      # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
 ├── generate_plugin_cache_test.go # generate_plugin_cache のテスト（偽プラグインをヘルパープロセスで起動）
+├── generate_semantic_cache.go    # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
+├── generate_semantic_cache_test.go # generate_semantic_cache のテスト（偽のサーバを相手にする）
 ├── install_tools.go              # install_tools サブコマンド（ffmpeg / ffprobe を入れる。中身は gkill/external_tools）
 ├── install_tools_test.go         # install_tools のテスト（引数・ホームの決まり方。取得と展開のテストは external_tools 側）
 ├── password_admin.go      # reset_password サブコマンド／ローカル管理者セッションの発行
@@ -125,6 +127,7 @@ cobra のルートコマンドに登録されるサブコマンド群を定義�
 - `clear_cache` — ディスク上の派生キャッシュ削除
 - `setup` / `autostart` / `plugin` — Windows インストーラーが呼ぶ（ADR-1004。`gkill_server` にだけ登録）。`setup` はファイルを写したあとの手順（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント）をこの順で行い、アカウントは起動中のサーバの既存 API で作る
 - `generate_plugin_cache` — プラグインのキャッシュを稼働中サーバ無しで同期構築（定義は `generate_plugin_cache.go`。各プラグインバイナリを `--gkill-build-cache` で単独起動し、stdout の結果行 `built` / `no_cache` で成否を判定）
+- `generate_semantic_cache` — 意味検索用のデータを作る（定義は `generate_semantic_cache.go`。稼働中サーバの HTTP クライアント。ルールの検証は `add_tag` と共有する。ADR-0118）
 - `reset_password` — パスワードを無効化してリセットURLを再発行（定義は `password_admin.go`）
 - `mcp` — MCP サーバ（`--kind read|write|readwrite`、`--transport`、`--config`。子コマンド `schema-budget`。定義は `mcp.go`、実装は `gkill/mcp` パッケージ）
 - `add_tag` — 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（定義は `add_tag.go`。稼働中サーバの HTTP クライアント）

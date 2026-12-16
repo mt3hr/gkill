@@ -8,12 +8,22 @@ import (
 	"net/http"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api"
+	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/share_kyou_info"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
+
+// hasSemanticFilter は、共有の検索条件に意味検索が入っているかを返す。
+//
+// 共有ページは開くたびに検索し直すので、意味検索を許すと、記録が増えるたびに出るものが変わり、
+// 公開するつもりのない記録が「近いから」で出る。読めない JSON は、ここでは断らない（今までどおり保存される）。
+func hasSemanticFilter(findQueryJSON string) bool {
+	query := &find.FindQuery{}
+	return json.Unmarshal([]byte(findQueryJSON), query) == nil && query.HasSemanticFilter()
+}
 
 // HandleAddShareKyouListInfo は検索条件を共有リンクとして公開する設定を1件追加します。
 //
@@ -73,6 +83,14 @@ func (g *GkillServerAPI) HandleAddShareKyouListInfo(w http.ResponseWriter, r *ht
 	auth := AuthFromContext(r.Context())
 	userID := auth.UserID
 	device := auth.Device
+
+	if hasSemanticFilter(string(request.ShareKyouListInfo.FindQueryJSON)) {
+		response.Errors = append(response.Errors, &message.GkillError{
+			ErrorCode:    message.ShareSemanticQueryNotSupportedError,
+			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "SHARE_SEMANTIC_QUERY_NOT_SUPPORTED_MESSAGE"}),
+		})
+		return
+	}
 
 	// 対象が存在する場合はエラー
 	existShareKyouListInfo, err := g.GkillDAOManager.ConfigDAOs.ShareKyouInfoDAO.GetKyouShareInfo(r.Context(), request.ShareKyouListInfo.ShareID)

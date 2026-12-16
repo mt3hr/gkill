@@ -1123,5 +1123,11 @@
     "DNOTE_EMPTY_EDIT_MESSAGE": "Todavía no hay nada. Use el botón + de la parte inferior derecha para añadir elementos, listas y gráficos.",
     "DNOTE_ADD_MENU_TITLE": "Añadir elementos, listas y gráficos",
     "SKILL_MANIFEST_FORMAT_MESSAGE": "Empiece SKILL.md con el nombre y la descripción en este formato (nombre: minúsculas, números y guiones, hasta 64 caracteres).",
-    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "No se pudo cargar el mapa. Compruebe la conexión a Internet y vuelva a cargar la página. Si no se soluciona, revise «Clave API de Google Map» en Configuración."
+    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "No se pudo cargar el mapa. Compruebe la conexión a Internet y vuelva a cargar la página. Si no se soluciona, revise «Clave API de Google Map» en Configuración.",
+    "SEMANTIC_QUERY_TITLE": "Significado",
+    "SEMANTIC_PENDING_COUNT_MESSAGE": "Registros aún sin preparar para la búsqueda por significado: {count}",
+    "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE": "No se pudo buscar por significado porque no se pudo cargar el modelo de búsqueda por significado",
+    "SHARE_SEMANTIC_QUERY_NOT_SUPPORTED_MESSAGE": "Las condiciones que usan la búsqueda por significado no se pueden compartir. Cambie el campo de palabras clave a And u Or",
+    "SUCCESS_UPDATE_SEMANTIC_CACHE_MESSAGE": "Se actualizaron los datos de búsqueda por significado",
+    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "No se pudieron actualizar los datos de búsqueda por significado"
 }

@@ -160,24 +160,9 @@ func init() {
 
 // loadAddTagRules は --rules_file と --rule を読み、検証済みのルールをその順に返す。
 func loadAddTagRules(ruleArgs []string, fileArgs []string) ([]addTagRule, error) {
-	rules := []addTagRule{}
-	for _, path := range fileArgs {
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("error at read rules file %s: %w", path, err)
-		}
-		parsed, err := parseAddTagRulesJSON(raw, path)
-		if err != nil {
-			return nil, err
-		}
-		rules = append(rules, parsed...)
-	}
-	for i, arg := range ruleArgs {
-		parsed, err := parseAddTagRulesJSON([]byte(arg), fmt.Sprintf("--rule #%d", i+1))
-		if err != nil {
-			return nil, err
-		}
-		rules = append(rules, parsed...)
+	rules, err := loadQueryRules(ruleArgs, fileArgs, buildAddTagRule)
+	if err != nil {
+		return nil, err
 	}
 	if len(rules) == 0 {
 		return nil, errors.New("--rule か --rules_file でルールを1つ以上指定してください")
@@ -185,9 +170,37 @@ func loadAddTagRules(ruleArgs []string, fileArgs []string) ([]addTagRule, error)
 	return rules, nil
 }
 
-// parseAddTagRulesJSON はルールのJSON(配列または単一オブジェクト)を復号して検証する。
+// queryRuleBuilder は復号したルール1件を検証して addTagRule にする処理。
+type queryRuleBuilder func(wire addTagRuleJSON, source string) (addTagRule, error)
+
+// loadQueryRules はルールのファイルと引数を読み、build で検証したものをその順に返す。
+// add_tag と generate_semantic_cache が同じ形のルールを読むための共通部分。
+func loadQueryRules(ruleArgs []string, fileArgs []string, build queryRuleBuilder) ([]addTagRule, error) {
+	rules := []addTagRule{}
+	for _, path := range fileArgs {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("error at read rules file %s: %w", path, err)
+		}
+		parsed, err := parseQueryRulesJSON(raw, path, build)
+		if err != nil {
+			return nil, err
+		}
+		rules = append(rules, parsed...)
+	}
+	for i, arg := range ruleArgs {
+		parsed, err := parseQueryRulesJSON([]byte(arg), fmt.Sprintf("--rule #%d", i+1), build)
+		if err != nil {
+			return nil, err
+		}
+		rules = append(rules, parsed...)
+	}
+	return rules, nil
+}
+
+// parseQueryRulesJSON はルールのJSON(配列または単一オブジェクト)を復号して検証する。
 // source はエラー表示に使う出どころ。
-func parseAddTagRulesJSON(raw []byte, source string) ([]addTagRule, error) {
+func parseQueryRulesJSON(raw []byte, source string, build queryRuleBuilder) ([]addTagRule, error) {
 	wires, err := decodeAddTagRulesStrict(raw)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", source, err)
@@ -199,7 +212,7 @@ func parseAddTagRulesJSON(raw []byte, source string) ([]addTagRule, error) {
 		if len(wires) > 1 {
 			ruleSource = fmt.Sprintf("%s #%d", source, i+1)
 		}
-		rule, err := buildAddTagRule(wire, ruleSource)
+		rule, err := build(wire, ruleSource)
 		if err != nil {
 			return nil, err
 		}
@@ -267,18 +280,31 @@ func ensureSingleJSONValue(raw []byte) error {
 }
 
 // buildAddTagRule は復号したルールを検証して addTagRule にする。
+// タグ名が要ることと、絞り込みの無い検索条件(全件が対象になる)を断ることは、タグを付けるときだけの約束。
+func buildAddTagRule(wire addTagRuleJSON, source string) (addTagRule, error) {
+	tag := strings.TrimSpace(wire.Tag)
+	if tag == "" {
+		return addTagRule{}, fmt.Errorf("%s: tag が空です", source)
+	}
+	rule, err := buildQueryRule(wire, source)
+	if err != nil {
+		return addTagRule{}, err
+	}
+	if rule.RepTypesInSidebar == nil && isFilterlessFindQuery(&rule.Query) {
+		return addTagRule{}, fmt.Errorf("%s: 検索条件が空です(全件が対象になります)。絞り込みを1つ以上書いてください", source)
+	}
+	rule.Tag = tag
+	return rule, nil
+}
+
+// buildQueryRule はルールの検索条件を検証する(add_tag と generate_semantic_cache で共通)。
 //
 // ここで弾くのは「エラーにならず、意図と違う範囲に静かに当たる」書き方。
-// 全件に当たる側(絞り込み無し)も、0件になる側(空配列)も、黙って通すと気付けない。
-func buildAddTagRule(wire addTagRuleJSON, source string) (addTagRule, error) {
+func buildQueryRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 	fail := func(format string, args ...any) (addTagRule, error) {
 		return addTagRule{}, fmt.Errorf("%s: %s", source, fmt.Sprintf(format, args...))
 	}
 
-	tag := strings.TrimSpace(wire.Tag)
-	if tag == "" {
-		return fail("tag が空です")
-	}
 	q := wire.Query
 	if q == nil {
 		return fail("query がありません")
@@ -295,6 +321,11 @@ func buildAddTagRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 	// update_cache は検索のたびにサーバのキャッシュを丸ごと作り直す副作用
 	if q.UpdateCache {
 		return fail("update_cache は指定できません(検索のたびにキャッシュを作り直します)。キャッシュは先に update_cache サブコマンドで更新してください")
+	}
+
+	// 意味検索は「だいたい近いもの」を必ず何件か返す。記録が増えるたびに当たるものも変わるので、自動の処理には使わない
+	if q.HasSemanticFilter() {
+		return fail("semantic_text は使えません(意味検索は近いものを必ず返すので、自動の処理では意図しない記録に当たります)。words を書いてください")
 	}
 
 	// 常に0件になる指定(非nilの空配列)。フィルタを使わないなら null かキー省略
@@ -321,12 +352,7 @@ func buildAddTagRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 		return fail("timeis_tags は timeis_words (空配列でよい) と一緒に指定してください")
 	}
 
-	if q.RepTypesInSidebar == nil && isFilterlessFindQuery(&q.FindQuery) {
-		return fail("検索条件が空です(全件が対象になります)。絞り込みを1つ以上書いてください")
-	}
-
 	return addTagRule{
-		Tag:               tag,
 		Query:             q.FindQuery,
 		RepTypesInSidebar: q.RepTypesInSidebar,
 		DevicesInSidebar:  q.DevicesInSidebar,

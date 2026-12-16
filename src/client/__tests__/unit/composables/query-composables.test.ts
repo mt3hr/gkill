@@ -36,6 +36,8 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
   delete_gkill_config_cache: vi.fn().mockResolvedValue(undefined),
 }))
 
+import '@/classes/api/gkill-api'
+import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { deep_equals } from '@/classes/deep-equals'
 import { useKeywordQuery } from '@/classes/use-keyword-query'
@@ -145,6 +147,111 @@ describe('useKeywordQuery: words の null 判定', () => {
     await flush_watchers()
     expect(view.get_use_words()).toBe(true)
     expect(view.get_keywords()).toBe('写真')
+  })
+})
+
+describe('useKeywordQuery: And / Or / 意味 の3択', () => {
+  function create_view(initial: FindKyouQuery, overrides: Record<string, unknown> = {}) {
+    const application_config = new ApplicationConfig()
+    application_config.is_semantic_search_available = true
+    const props = reactive({
+      find_kyou_query: initial,
+      application_config,
+      is_semantic_selectable: true,
+      semantic_pending_count: 0,
+      ...overrides,
+    })
+    const emits = vi.fn()
+    const view = useKeywordQuery({ props: props as never, emits: emits as never })
+    return { props, view, emits }
+  }
+
+  function make_semantic_query(text: string): FindKyouQuery {
+    const query = new FindKyouQuery()
+    query.query_id = 'q1'
+    query.semantic_text = text
+    query.keywords = text
+    return query
+  }
+
+  test('モデルが無ければ3択を出さない。使えない場所（集計など）でも出さない', () => {
+    expect(create_view(new FindKyouQuery()).view.is_show_search_modes.value).toBe(true)
+    expect(create_view(new FindKyouQuery(), { application_config: new ApplicationConfig() }).view.is_show_search_modes.value).toBe(false)
+    expect(create_view(new FindKyouQuery(), { is_semantic_selectable: undefined }).view.is_show_search_modes.value).toBe(false)
+  })
+
+  test('「意味」の条件が来たら、モデルが無くても3択を出す（外せるように）', async () => {
+    const { props, view } = create_view(new FindKyouQuery(), { application_config: new ApplicationConfig() })
+    props.find_kyou_query = make_semantic_query('旅行の計画')
+    await flush_watchers()
+    expect(view.is_show_search_modes.value).toBe(true)
+    expect(view.search_mode.value).toBe('semantic')
+    expect(view.use_words.value, '見出しのチェックも付く').toBe(true)
+    expect(view.get_semantic_text()).toBe('旅行の計画')
+    expect(view.get_use_words(), 'ワード検索とは同時に使わない').toBe(false)
+  })
+
+  test('切り替えると、親が読み直すためのイベントを出す', async () => {
+    const { props, view, emits } = create_view(new FindKyouQuery())
+    const query = new FindKyouQuery()
+    query.query_id = 'q1'
+    query.words = []
+    query.not_words = []
+    query.keywords = '写真'
+    props.find_kyou_query = query
+    await flush_watchers()
+    expect(view.search_mode.value).toBe('or')
+    emits.mockClear()
+
+    view.onChangedSearchMode('semantic')
+    expect(emits).toHaveBeenCalledWith('request_update_and_search', false)
+    expect(view.get_semantic_text()).toBe('写真')
+    expect(view.get_use_words()).toBe(false)
+
+    view.onChangedSearchMode('and')
+    expect(view.search_mode.value).toBe('and')
+    expect(view.get_semantic_text()).toBeNull()
+    expect(view.get_use_words()).toBe(true)
+    expect(view.get_use_word_and_search()).toBe(true)
+  })
+
+  test('見出しのチェックを外して付け直しても「意味」のまま。クリアと別の列では戻る', async () => {
+    const { props, view } = create_view(new FindKyouQuery())
+    const semantic = make_semantic_query('旅行の計画')
+    props.find_kyou_query = semantic
+    await flush_watchers()
+
+    const unchecked = semantic.clone()
+    unchecked.semantic_text = null
+    props.find_kyou_query = unchecked
+    await flush_watchers()
+    expect(view.use_words.value).toBe(false)
+    expect(view.get_semantic_text(), '外している間は送らない').toBeNull()
+    expect(view.search_mode.value).toBe('semantic')
+
+    const cleared = unchecked.clone()
+    cleared.keywords = ''
+    props.find_kyou_query = cleared
+    await flush_watchers()
+    expect(view.search_mode.value, 'クリアしたのに「意味」が残っている').toBe('or')
+
+    props.find_kyou_query = semantic.clone()
+    await flush_watchers()
+    const other_column = unchecked.clone()
+    other_column.query_id = 'q2'
+    props.find_kyou_query = other_column
+    await flush_watchers()
+    expect(view.search_mode.value, '別の列へ「意味」を持ち越している').toBe('or')
+  })
+
+  test('未作成の件数は「意味」を選んでいて1件以上のときだけ出す', async () => {
+    const { props, view } = create_view(new FindKyouQuery(), { semantic_pending_count: 3 })
+    expect(view.is_show_semantic_pending_count.value, 'ワード検索では出さない').toBe(false)
+    props.find_kyou_query = make_semantic_query('旅行の計画')
+    await flush_watchers()
+    expect(view.is_show_semantic_pending_count.value).toBe(true)
+    props.semantic_pending_count = 0
+    expect(view.is_show_semantic_pending_count.value).toBe(false)
   })
 })
 

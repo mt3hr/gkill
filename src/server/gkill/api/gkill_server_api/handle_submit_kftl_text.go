@@ -279,8 +279,11 @@ func kftlSubmissionFingerprint(kftlText, createApp, createDevice string) string 
 // 2026-09-15 まで Web だけが設定条件を適用していて、Wear / MCP 経由の `/end` は全 rep から探していた。
 func (g *GkillServerAPI) kftlFindKyousFunc(userID, device string) kftl.FindKyousFunc {
 	return func(ctx context.Context, query *find.FindQuery) ([]reps.Kyou, error) {
+		// 設定の検索条件に意味検索が入っていても使わない。「だいたい近い」で打刻を終了させない
+		queryWithoutSemantic := *query
+		queryWithoutSemantic.SemanticText = nil
 		findFilter := &api.FindFilter{}
-		kyous, _, err := findFilter.FindKyous(ctx, userID, device, g.GkillDAOManager, query)
+		kyous, _, err := findFilter.FindKyous(ctx, userID, device, g.GkillDAOManager, &queryWithoutSemantic)
 		if err != nil {
 			return nil, fmt.Errorf("error at find kyous for kftl user id = %s device = %s: %w", userID, device, err)
 		}

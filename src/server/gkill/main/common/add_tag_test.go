@@ -47,7 +47,7 @@ func TestAddTagCmdNotNil(t *testing.T) {
 // parseRuleJSON はテスト用に1件のルール JSON を復号・検証する。
 func parseRuleJSON(t *testing.T, raw string) (addTagRule, error) {
 	t.Helper()
-	rules, err := parseAddTagRulesJSON([]byte(raw), "test")
+	rules, err := parseQueryRulesJSON([]byte(raw), "test", buildAddTagRule)
 	if err != nil {
 		return addTagRule{}, err
 	}
@@ -86,7 +86,7 @@ func TestParseAddTagRulesJSON_ArrayAndSingleObject(t *testing.T) {
 		{"tag": "a", "query": {"rep_types_in_sidebar": ["A"]}},
 		{"tag": "b", "query": {"reps": ["B_dev_20260101"]}}
 	]`
-	rules, err := parseAddTagRulesJSON([]byte(array), "rules.json")
+	rules, err := parseQueryRulesJSON([]byte(array), "rules.json", buildAddTagRule)
 	if err != nil {
 		t.Fatalf("array: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestParseAddTagRulesJSON_ArrayAndSingleObject(t *testing.T) {
 		t.Errorf("Source = %q, want rules.json #2", rules[1].Source)
 	}
 
-	single, err := parseAddTagRulesJSON([]byte(`{"tag": "a", "query": {"rep_types_in_sidebar": ["A"]}}`), "--rule #1")
+	single, err := parseQueryRulesJSON([]byte(`{"tag": "a", "query": {"rep_types_in_sidebar": ["A"]}}`), "--rule #1", buildAddTagRule)
 	if err != nil {
 		t.Fatalf("single: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestParseAddTagRulesJSON_ArrayAndSingleObject(t *testing.T) {
 	}
 
 	for _, raw := range []string{`[]`, `"tag"`, `123`, ``, `   `} {
-		if _, err := parseAddTagRulesJSON([]byte(raw), "x"); err == nil {
+		if _, err := parseQueryRulesJSON([]byte(raw), "x", buildAddTagRule); err == nil {
 			t.Errorf("%q should fail", raw)
 		}
 	}
@@ -129,13 +129,23 @@ func TestParseAddTagRulesJSON_RejectsUnknownKey(t *testing.T) {
 	}
 }
 
+// 意味検索は「近いもの」を必ず返すので、ルールには使えない。空文字は未使用と同じなので通る
+func TestParseAddTagRulesJSON_RejectsSemanticText(t *testing.T) {
+	if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "semantic_text": "検索文"}}`); err == nil || !strings.Contains(err.Error(), "semantic_text") {
+		t.Errorf("semantic_text should fail: %v", err)
+	}
+	if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "semantic_text": ""}}`); err != nil {
+		t.Errorf("empty semantic_text: %v", err)
+	}
+}
+
 func TestParseAddTagRulesJSON_RejectsTrailingGarbage(t *testing.T) {
 	for _, raw := range []string{
 		`{"tag": "a", "query": {"reps": ["x"]}}{"tag": "b", "query": {"reps": ["y"]}}`,
 		`[{"tag": "a", "query": {"reps": ["x"]}}] x`,
 		`{"tag": "a", "query": {"reps": ["x"]}} ,`,
 	} {
-		if _, err := parseAddTagRulesJSON([]byte(raw), "x"); err == nil {
+		if _, err := parseQueryRulesJSON([]byte(raw), "x", buildAddTagRule); err == nil {
 			t.Errorf("%q should fail (trailing content)", raw)
 		}
 	}

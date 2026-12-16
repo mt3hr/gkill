@@ -158,6 +158,7 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [0115](0115-narrow-repost-word-delegation-to-target-ids.md) | リポストのワード委譲は参照先IDに絞って引く（ReKyou → MiReKyou の脚は絞らない） | Accepted |
 | [0116](0116-prune-reps-by-mcp-data-types.md) | MCP の data_types は、その値を出しえない rep を検索の前に外すのにも使う | Accepted |
 | [0117](0117-narrow-reads-without-changing-results.md) | 検索の後段とプラグインの読み取りを、返る記録を変えずに減らす（付随テキストの引き直しに期間・地図の GPS を並行に・GPX の表・AI 会話プラグインの SQL） | Accepted |
+| [0118](0118-semantic-search-runs-in-process.md) | 意味検索は gkill の中で計算し、ベクトルは記録ではなく文ごとに持つ（モデルは後から置く・作るのは専用コマンドだけ・ほかの条件で絞った後の近い 30 件を日時順に出す・add_tag と共有では使わせない） | Accepted |
 | [0201](0201-append-only-dao.md) | Append-Only DAO — ID 列に主キー制約を置かず、更新も削除も INSERT で表現する | Accepted |
 | [0202](0202-rebuild-cache-only-on-db-change.md) | キャッシュのフルリビルドは実DBが変わったときだけ | Accepted |
 | [0203](0203-write-through-cache-not-reps-count.md) | 書き込み後のキャッシュ反映は要素数ではなく構築時に控えた CachedReps で判定する | Accepted |

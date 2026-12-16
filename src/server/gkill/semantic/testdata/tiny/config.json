@@ -1,0 +1,20 @@
+{
+  "model_type": "modernbert",
+  "hidden_size": 16,
+  "num_attention_heads": 2,
+  "num_hidden_layers": 4,
+  "intermediate_size": 32,
+  "max_position_embeddings": 1024,
+  "local_attention": 16,
+  "global_attn_every_n_layers": 3,
+  "global_rope_theta": 160000.0,
+  "local_rope_theta": 10000.0,
+  "norm_eps": 1e-05,
+  "bos_token_id": 1,
+  "eos_token_id": 2,
+  "hidden_activation": "gelu",
+  "attention_bias": false,
+  "mlp_bias": false,
+  "norm_bias": false,
+  "vocab_size": 308
+}

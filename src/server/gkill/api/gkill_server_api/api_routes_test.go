@@ -306,6 +306,8 @@ func TestAPIRoutes_AuthKindGolden(t *testing.T) {
 		"/api/get_text_histories_by_text_id":           {authSessionRepos, bodyNone},
 		"/api/get_gkill_notification_histories_by_notification_id": {authSessionRepos, bodyNone},
 		"/api/get_gps_log":                  {authSessionRepos, bodyNone},
+		"/api/get_semantic_pending_texts":   {authSessionRepos, bodyNone},
+		"/api/add_semantic_vectors":         {authSessionRepos, bodyNone},
 		"/api/add_share_kyou_list_info":     {authSessionRepos, bodyNone},
 		"/api/update_share_kyou_list_info":  {authSessionRepos, bodyNone},
 		"/api/get_share_kyou_list_infos":    {authSessionRepos, bodyNone},

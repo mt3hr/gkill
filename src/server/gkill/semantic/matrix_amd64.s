@@ -1,0 +1,61 @@
+#include "textflag.h"
+
+// func dots2x4SIMD(sums *[8]float32, xa, xb, w *float32, stride, n int)
+//
+// Y0〜Y3 が xa と w の4行、Y4〜Y7 が xb と w の4行の途中の合計。
+TEXT ·dots2x4SIMD(SB), NOSPLIT, $0-48
+	MOVQ sums+0(FP), DI
+	MOVQ xa+8(FP), SI
+	MOVQ xb+16(FP), DX
+	MOVQ w+24(FP), R8
+	MOVQ stride+32(FP), AX
+	MOVQ n+40(FP), CX
+	SHLQ $2, AX
+	SHLQ $2, CX
+	LEAQ (R8)(AX*1), R9
+	LEAQ (R9)(AX*1), R10
+	LEAQ (R10)(AX*1), R11
+	VXORPS Y0, Y0, Y0
+	VXORPS Y1, Y1, Y1
+	VXORPS Y2, Y2, Y2
+	VXORPS Y3, Y3, Y3
+	VXORPS Y4, Y4, Y4
+	VXORPS Y5, Y5, Y5
+	VXORPS Y6, Y6, Y6
+	VXORPS Y7, Y7, Y7
+	XORQ BX, BX
+
+loop:
+	VMOVUPS (SI)(BX*1), Y8
+	VMOVUPS (DX)(BX*1), Y9
+	VMOVUPS (R8)(BX*1), Y10
+	VMOVUPS (R9)(BX*1), Y11
+	VMOVUPS (R10)(BX*1), Y12
+	VMOVUPS (R11)(BX*1), Y13
+	VFMADD231PS Y8, Y10, Y0
+	VFMADD231PS Y8, Y11, Y1
+	VFMADD231PS Y8, Y12, Y2
+	VFMADD231PS Y8, Y13, Y3
+	VFMADD231PS Y9, Y10, Y4
+	VFMADD231PS Y9, Y11, Y5
+	VFMADD231PS Y9, Y12, Y6
+	VFMADD231PS Y9, Y13, Y7
+	ADDQ $32, BX
+	CMPQ BX, CX
+	JLT  loop
+
+	// 4つの合計を、それぞれ1つの数にまとめて並べる
+	VHADDPS      Y1, Y0, Y0
+	VHADDPS      Y3, Y2, Y2
+	VHADDPS      Y2, Y0, Y0
+	VEXTRACTF128 $1, Y0, X1
+	VADDPS       X1, X0, X0
+	VMOVUPS      X0, (DI)
+	VHADDPS      Y5, Y4, Y4
+	VHADDPS      Y7, Y6, Y6
+	VHADDPS      Y6, Y4, Y4
+	VEXTRACTF128 $1, Y4, X5
+	VADDPS       X5, X4, X4
+	VMOVUPS      X4, 16(DI)
+	VZEROUPPER
+	RET

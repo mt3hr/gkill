@@ -528,4 +528,12 @@ var errorCodeHTTPStatus = map[string]int{
 	InvalidLocalAutoLoginRequestDataError:                            http.StatusBadRequest,          // ERR000460
 	InvalidLocalAutoLoginResponseDataError:                           http.StatusInternalServerError, // ERR000461
 	LocalAutoLoginError:                                              http.StatusInternalServerError, // ERR000462
+	InvalidGetSemanticPendingTextsRequestDataError:                   http.StatusBadRequest,          // ERR000466
+	InvalidGetSemanticPendingTextsResponseDataError:                  http.StatusInternalServerError, // ERR000467
+	GetSemanticPendingTextsError:                                     http.StatusInternalServerError, // ERR000468
+	InvalidAddSemanticVectorsRequestDataError:                        http.StatusBadRequest,          // ERR000469
+	InvalidAddSemanticVectorsResponseDataError:                       http.StatusInternalServerError, // ERR000470
+	AddSemanticVectorsError:                                          http.StatusInternalServerError, // ERR000471
+	SemanticModelMismatchError:                                       http.StatusConflict,            // ERR000472
+	ShareSemanticQueryNotSupportedError:                              http.StatusBadRequest,          // ERR000473
 }

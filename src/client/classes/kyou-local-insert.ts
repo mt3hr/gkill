@@ -84,6 +84,10 @@ export function can_decide_query_locally(query: FindKyouQuery): LocalDecidabilit
     if (query.words !== null || query.not_words !== null) {
         return { ok: false, reason: 'words' }
     }
+    // 意味検索は「近いほうから何件」で切るので、1件だけを見ても入るかどうか決まらない
+    if (query.semantic_text !== null) {
+        return { ok: false, reason: 'semantic_text' }
+    }
     // TimeIs絞り込みはDB全体のTimeIs区間集合が要る。
     // attached_timeis_kyou は別条件(playing)で引いたものなので代用にならない。
     // timeis_words は空配列でも「任意のTimeIsに覆われたKyou」という有効な指定

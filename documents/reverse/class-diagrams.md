@@ -384,7 +384,7 @@ classDiagram
         +HandleAddKmemo(w, r)
         +HandleUpdateKmemo(w, r)
         +HandleGetKyous(w, r)
-        %% 残り97エンドポイント省略（合計101登録）
+        %% 残り99エンドポイント省略（合計103登録）
     }
 
     GkillServerAPI --> GkillDAOManager : uses

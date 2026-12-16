@@ -60,6 +60,11 @@ export class FindKyouQuery {
     words: Array<string> | null
     not_words: Array<string> | null
 
+    // 意味検索（null=使わない）。キーワード欄の「意味」で、words / not_words とは同時に使わない。
+    // 中身は keywords と同じ文字列（文を単語に分けないので、words のような送信直前の組み立ては要らない）。
+    // 「意味」を選んで欄が空のときは "" で、サーバは絞り込みなしとして扱う
+    semantic_text: string | null
+
     // TimeIs検索（活性の担い手は timeis_words / timeis_not_words の非null。
     // timeis_tags は timeis グループ有効時のみ意味を持つ）
     timeis_keywords: string
@@ -131,6 +136,12 @@ export class FindKyouQuery {
         cloned.words_and = n.words_and as boolean ?? cloned.words_and
         cloned.words = nullable_array_from_json(n.words, cloned.words)
         cloned.not_words = nullable_array_from_json(n.not_words, cloned.not_words)
+        cloned.semantic_text = typeof n.semantic_text === 'string' ? n.semantic_text : null
+        if (cloned.semantic_text !== null) {
+            // 欄に出すのは keywords なので、必ずそろえる。ずれたままだと、サイドバーが作り直した条件が
+            // 受け取った条件と一致せず、触っていないのに検索し直す
+            cloned.keywords = cloned.semantic_text
+        }
         cloned.timeis_keywords = n.timeis_keywords as string ?? cloned.timeis_keywords
         cloned.timeis_words_and = n.timeis_words_and as boolean ?? cloned.timeis_words_and
         cloned.timeis_words = nullable_array_from_json(n.timeis_words, cloned.timeis_words)
@@ -181,6 +192,7 @@ export class FindKyouQuery {
         cloned.words_and = this.words_and
         cloned.words = this.words === null ? null : this.words.concat()
         cloned.not_words = this.not_words === null ? null : this.not_words.concat()
+        cloned.semantic_text = this.semantic_text
         cloned.timeis_keywords = this.timeis_keywords
         cloned.timeis_words_and = this.timeis_words_and
         cloned.timeis_words = this.timeis_words === null ? null : this.timeis_words.concat()
@@ -226,6 +238,7 @@ export class FindKyouQuery {
         this.words_and = false
         this.words = null
         this.not_words = null
+        this.semantic_text = null
         this.timeis_keywords = ""
         this.timeis_words_and = false
         this.timeis_words = null

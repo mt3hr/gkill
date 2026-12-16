@@ -22,6 +22,7 @@ $HOME/gkill/
 │   ├── local_rep_cache/            # ローカルリポジトリキャッシュDB
 │   ├── git_commit_log_cache/       # Gitコミットログキャッシュ DB
 │   ├── plugin_cache/{userID}/{pluginName}/ # プラグインのキャッシュDB（ユーザー＋プラグイン単位）
+│   ├── semantic_cache/{user_id}/   # 意味検索用のデータ（vectors.bin。generate_semantic_cache が作る。ADR-0118）
 │   ├── temp_cache/                 # 一時キャッシュDB（非メモリモード時のみ）
 │   └── latest_data_repository_address_cache/ # 最新データリポジトリアドレスキャッシュDB（非メモリモード時のみ）
 ├── logs/                            # ログファイル（JSON形式）
@@ -39,7 +40,7 @@ $HOME/gkill/
 │   ├── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
 │   └── gkill_plugin_<name>.log        # プラグイン <name> の統合ログ（レベル別の gkill_plugin_<name>_<level>.log も同じ接頭辞。プラグイン1本につき8ファイル）
 ├── backups/                         # migrate が移行の前に取る設定 DB の写し（migrate_<元の版>_to_<新しい版>_<日時>/。自動では消さない）
-├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<版>-<乱数>/ と、使う版を指す ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）
+├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<版>-<乱数>/ と、使う版を指す ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）。意味検索のモデルも semantic/ に同じ形で置く（ADR-0118）
 ├── lib/base_directory/              # ライブラリファイル
 └── tls/                             # TLS証明書（オプション）
     ├── cert.cer
@@ -748,12 +749,30 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 
 #### キャッシュ削除
 
-ディスク上の派生キャッシュ（サムネイル・互換動画・ZIP展開・プラグイン）を削除する手段は2つある：
+ディスク上の派生キャッシュ（サムネイル・互換動画・ZIP展開・プラグイン・意味検索）を削除する手段は2つある：
 
-- **CLI**: `gkill_server clear_cache <thumb|video|zip|plugin|all> <all|user_id...>` — 対象は必須指定（他サブコマンドと同様）。`all` を渡すとユーザーコンテキスト不要で `caches/thumb_cache` / `caches/video_cache` / `caches/zip_cache` / `caches/plugin_cache` ディレクトリを丸ごと削除する（全ユーザー対象。管理者メンテ向け）。user_id を1つ以上指定すると、各ユーザーのリポジトリを読み込み（`LoadIDFRepOnly`）、そのユーザーのIDFリポジトリ分のキャッシュのみ `IDFKyouReps.Clear{Thumb,Video,Zip}Cache(userID)` で削除する（3種とも `caches/{種別}/{user_id}/{rep_name}` を消す）。例: `clear_cache all 〈ユーザーID〉`（そのユーザーの全種）、`clear_cache zip all`（全ユーザーのZIP）。`plugin` はディレクトリ（`caches/plugin_cache/{userID}`）を消すだけなのでリポジトリの読み込みを行わない。プラグインは次回起動時にキャッシュを作り直す。
+- **CLI**: `gkill_server clear_cache <thumb|video|zip|plugin|semantic|all> <all|user_id...>` — 対象は必須指定（他サブコマンドと同様）。`all` を渡すとユーザーコンテキスト不要で `caches/thumb_cache` / `caches/video_cache` / `caches/zip_cache` / `caches/plugin_cache` / `caches/semantic_cache` ディレクトリを丸ごと削除する（全ユーザー対象。管理者メンテ向け）。user_id を1つ以上指定すると、各ユーザーのリポジトリを読み込み（`LoadIDFRepOnly`）、そのユーザーのIDFリポジトリ分のキャッシュのみ `IDFKyouReps.Clear{Thumb,Video,Zip}Cache(userID)` で削除する（3種とも `caches/{種別}/{user_id}/{rep_name}` を消す）。例: `clear_cache all 〈ユーザーID〉`（そのユーザーの全種）、`clear_cache zip all`（全ユーザーのZIP）。`plugin` はディレクトリ（`caches/plugin_cache/{userID}`）を消すだけなのでリポジトリの読み込みを行わない。プラグインは次回起動時にキャッシュを作り直す。`semantic`（`caches/semantic_cache/{user_id}`）も同じくディレクトリを消すだけで、サーバを動かしたままでよい。
 - **画面のリロード（再読込）ボタン長押し**: `POST /api/reload_repositories` に `clear_thumb_cache` / `clear_video_cache` / `clear_zip_cache` フラグを立てて送信し、**ログイン中ユーザーのリポジトリ分のみ** サムネ・動画・ZIPキャッシュを削除してからリポジトリを再構築する（クリックはこれらフラグを立てず、キャッシュ削除は行わない）。
 
-いずれも消したキャッシュは次回アクセス時に遅延再生成される。
+消したキャッシュは次回アクセス時に遅延再生成される。**意味検索のデータだけは自動では作られない** —— `generate_semantic_cache` で作り直す（数万件なら PC で1時間前後かかる）。
+
+---
+
+### 9.5 意味検索
+
+キーワード欄の「意味」は、言葉が一致しなくても意味の近い記録を探す（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。計算は全部この端末の中で行い、記録を外へ送らない。
+
+- **モデルが要る。** `$HOME/gkill/tools/semantic/` に置いてあるときだけ、画面に「意味」が出る。使うたびに探すので、置いた後の再起動は要らない。入れるサブコマンドはまだ無い。手で置くときは、`semantic/<フォルダー名>/` に `config.json`・`model.safetensors`・`tokenizer.model` を入れ、`semantic/installed.json` に `{"source": "gkill", "version": "<モデルの名前と版>", "dir": "<フォルダー名>"}` を書く（`external_tools/semantic_model.go`）。対応しているのは ruri-v3 の系列だけ
+- **データは自分で作る。** `gkill_server generate_semantic_cache <all|ユーザーID...>` が、まだ作っていない文だけを計算する。サーバは勝手に作り始めない
+  - サーバが動いている必要がある。計算はコマンドの側で CPU の半分まで使う
+  - 途中で止めても（`Ctrl+C` でもよい）、次は続きから作る。`--max_minutes 120` のように時間を区切れる
+  - `--rules_file` に `add_tag` と同じ形の検索条件（`tag` は無くてよい）を渡すと、一致する記録だけを対象にする
+  - ホームを変えて動かしているときは、サーバと同じ `--gkill_home_dir` と `--address` を付ける
+- **記録を足したら、もう一度動かす。** 作っていない文のある記録の数は、「意味」で検索したときにキーワード欄の下に出る
+- データは端末ごとに `caches/semantic_cache/` に持つ。端末の間では同期しない。モデルの版が変わると全部作り直しになる
+- モデルとデータは使ったときにメモリへ読み、10 分使わなければ手放す（合わせて数百 MB）
+
+**「意味」が出ない:** モデルが置かれていない。**「意味検索のモデルを読み込めないため、意味で探せませんでした」と出る:** 列の条件が「意味」のまま残っていて、モデルが無いか読めない（読めない理由は `gkill_error.log` の `error at load or run semantic model`）。**0件になる:** データをまだ作っていない（未作成の件数が出る）か、ほかの条件で記録が残っていない。
 
 ---
 
@@ -779,8 +798,9 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server generate_video_cache ユーザーID` | 動画キャッシュ生成 |
 | `gkill_server optimize ユーザーID` | データベース最適化（VACUUM） |
 | `gkill_server update_cache ユーザーID...` | HTTP API経由でキャッシュ更新（対象ユーザーIDの文字列配列。認証情報の指定は不要。管理者名義の短命セッションをローカルDBへ自己発行して使う） |
-| `gkill_server clear_cache <thumb\|video\|zip\|plugin\|all> <all\|user_id...>` | ディスク上の派生キャッシュを削除。対象は必須で、`all`で全体、user_id指定で該当ユーザーのリポジトリ分のみ |
+| `gkill_server clear_cache <thumb\|video\|zip\|plugin\|semantic\|all> <all\|user_id...>` | ディスク上の派生キャッシュを削除。対象は必須で、`all`で全体、user_id指定で該当ユーザーのリポジトリ分のみ |
 | `gkill_server generate_plugin_cache <plugin_name\|all> ユーザーID...` | プラグインのキャッシュ（`caches/plugin_cache/`）を同期構築する。稼働中サーバは不要で、各プラグインバイナリを `--gkill-build-cache` 付きで単独起動して終わるまで待つ（逐次・タイムアウト無し）。`plugin_name` は manifest.json の `name`（＝フォルダ名）。同期スクリプトでは新しいデータを置いた直後・`update_cache` の前に置く |
+| `gkill_server generate_semantic_cache <all\|ユーザーID...> [--rules_file <path>] [--max_minutes <分>]` | 意味検索用のデータ（`caches/semantic_cache/`）を作る（稼働中サーバの HTTP クライアント。`main/common/generate_semantic_cache.go`）。詳細は §9.5 |
 | `gkill_server add_tag ユーザーID... --rules_file <path>` | 検索条件 JSON に一致する記録へタグを付ける（稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `gkill_server reset_password ユーザーID...` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示する。account.db を直接開くのでサーバー稼働中でも実行できる。パスワードはArgon2idで保存されておりDBから復元できないため、**管理者がパスワードを忘れたときやトークンが期限切れになったときの唯一の復帰経路**（`main/common/password_admin.go`） |
 | `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント。**`gkill_server` にのみ登録**）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |

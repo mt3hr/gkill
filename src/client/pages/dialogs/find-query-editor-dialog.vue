@@ -19,6 +19,7 @@
         <v-card variant="flat">
           <FindQueryEditorView v-if="model_value" :application_config="received_application_config"
             :gkill_api="gkill_api" :find_kyou_query="model_value" :inited="inited"
+            :is_semantic_selectable="is_semantic_selectable"
             @updated_query="(query: FindKyouQuery) => model_value = (query)" @inited="inited = true"
             @received_errors="(errors: Array<GkillError>) => emits('received_errors', errors)"
             @received_messages="(messages: Array<GkillMessage>) => emits('received_messages', messages)"

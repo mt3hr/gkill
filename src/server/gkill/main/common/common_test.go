@@ -15,23 +15,24 @@ import (
 // あわせて、usageの二重印字(SilenceUsage)とエラーの二重印字(SilenceErrors)を止めていることも確認する。
 func TestSubcommandsUseRunE(t *testing.T) {
 	cmds := map[string]*cobra.Command{
-		"idf":                   IDFCmd,
-		"version":               VersionCommand,
-		"generate_thumb_cache":  GenerateThumbCacheCmd,
-		"generate_video_cache":  GenerateVideoCacheCmd,
-		"clear_cache":           ClearCacheCmd,
-		"generate_plugin_cache": GeneratePluginCacheCmd,
-		"optimize":              OptimizeCmd,
-		"update_cache":          UpdateCacheCmd,
-		"reset_password":        ResetPasswordCmd,
-		"add_tag":               AddTagCmd,
-		"mcp":                   MCPCmd,
-		"migrate":               MigrateCmd,
-		"install_tools":         InstallToolsCmd,
-		"setup":                 SetupCmd,
-		"plugin install":        pluginInstallCmd,
-		"plugin uninstall":      pluginUninstallCmd,
-		"plugin list":           pluginListCmd,
+		"idf":                     IDFCmd,
+		"version":                 VersionCommand,
+		"generate_thumb_cache":    GenerateThumbCacheCmd,
+		"generate_video_cache":    GenerateVideoCacheCmd,
+		"clear_cache":             ClearCacheCmd,
+		"generate_plugin_cache":   GeneratePluginCacheCmd,
+		"generate_semantic_cache": GenerateSemanticCacheCmd,
+		"optimize":                OptimizeCmd,
+		"update_cache":            UpdateCacheCmd,
+		"reset_password":          ResetPasswordCmd,
+		"add_tag":                 AddTagCmd,
+		"mcp":                     MCPCmd,
+		"migrate":                 MigrateCmd,
+		"install_tools":           InstallToolsCmd,
+		"setup":                   SetupCmd,
+		"plugin install":          pluginInstallCmd,
+		"plugin uninstall":        pluginUninstallCmd,
+		"plugin list":             pluginListCmd,
 	}
 	// autostart は葉のサブコマンドを newAutostartSubcommand で作るので、登録されたものを全部見る（親は束ねるだけで RunE を持たない）
 	for _, sub := range AutostartCmd.Commands() {
@@ -241,6 +242,40 @@ func TestClearPluginCache_RemovesOnlyTargetUser(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(otherUserDir, "cache.db")); err != nil {
 		t.Errorf("expected user2 plugin cache to remain, stat err = %v", err)
+	}
+}
+
+// clear_cache semantic <user_id> も、指定ユーザーのディレクトリだけを消す
+func TestClearSemanticCache_RemovesOnlyTargetUser(t *testing.T) {
+	origCacheDir := gkill_options.CacheDir
+	t.Cleanup(func() { gkill_options.CacheDir = origCacheDir })
+	gkill_options.CacheDir = t.TempDir()
+
+	vectorsFile := func(userID string) string {
+		return filepath.Join(gkill_options.CacheDir, "semantic_cache", userID, "vectors.bin")
+	}
+	for _, userID := range []string{"testuser1", "testuser2"} {
+		if err := os.MkdirAll(filepath.Dir(vectorsFile(userID)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(vectorsFile(userID), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// DB を読まずに消せること（リポジトリの初期化をしていないので、読もうとすれば落ちる）
+	if err := ClearCache(t.Context(), "testuser1", "semantic"); err != nil {
+		t.Fatalf("ClearCache: %v", err)
+	}
+	if _, err := os.Stat(vectorsFile("testuser1")); !os.IsNotExist(err) {
+		t.Errorf("testuser1 のキャッシュが残っている: %v", err)
+	}
+	if _, err := os.Stat(vectorsFile("testuser2")); err != nil {
+		t.Errorf("testuser2 のキャッシュまで消えた: %v", err)
+	}
+	for _, userID := range []string{"", ".", "..", "../other", `a\b`, "a/b"} {
+		if err := ClearSemanticCache(userID); err == nil {
+			t.Errorf("ClearSemanticCache(%q) = nil, want error", userID)
+		}
 	}
 }
 

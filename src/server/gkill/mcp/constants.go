@@ -304,6 +304,7 @@ func buildKyousQueryAllFields() *StringSet {
 	}
 	// 上の集合に属さない、個別に検証しているキー
 	s.Add("period_of_time_week_of_days")
+	s.Add("semantic_text")
 	s.Add("mi_board_name")
 	s.Add("mi_check_state")
 	s.Add("mi_sort_type")

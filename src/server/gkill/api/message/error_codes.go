@@ -537,4 +537,22 @@ const (
 	// TooManyGkillNotificationTargetsError は1人の利用者の Web Push の送り先（ブラウザ）が上限
 	// （gkill_notification.MaxTargetsPerUser）に達しているときのものです。同じ送り先の登録し直しは置き換えるので出ません。409 です。
 	TooManyGkillNotificationTargetsError = "ERR000465"
+	// InvalidGetSemanticPendingTextsRequestDataError は、意味検索用のデータが未作成の文の問い合わせが読めないときのものです。400 です。
+	InvalidGetSemanticPendingTextsRequestDataError = "ERR000466"
+	// InvalidGetSemanticPendingTextsResponseDataError は未作成の文の応答を JSON にできなかったときのものです。500 です。
+	InvalidGetSemanticPendingTextsResponseDataError = "ERR000467"
+	// GetSemanticPendingTextsError は未作成の文を集められなかったときのものです。500 です（ADR-0118）。
+	GetSemanticPendingTextsError = "ERR000468"
+	// InvalidAddSemanticVectorsRequestDataError は計算したベクトルの登録要求が読めない・形が違うときのものです。400 です。
+	InvalidAddSemanticVectorsRequestDataError = "ERR000469"
+	// InvalidAddSemanticVectorsResponseDataError はベクトルの登録の応答を JSON にできなかったときのものです。500 です。
+	InvalidAddSemanticVectorsResponseDataError = "ERR000470"
+	// AddSemanticVectorsError はベクトルをキャッシュへ書けなかったときのものです。500 です（ADR-0118）。
+	AddSemanticVectorsError = "ERR000471"
+	// SemanticModelMismatchError は、計算に使ったモデルがサーバに置いてあるモデルと違う（または置いていない）ときのものです。
+	// 違うモデルのベクトルは比べられないので受け取りません。409 です。
+	SemanticModelMismatchError = "ERR000472"
+	// ShareSemanticQueryNotSupportedError は意味検索の入った検索条件を共有しようとしたときのものです。
+	// 何が出るかが記録の増減で変わるので、意図しない記録を公開しないよう断ります。400 です（ADR-0118）。
+	ShareSemanticQueryNotSupportedError = "ERR000473"
 )

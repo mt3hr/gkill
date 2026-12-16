@@ -22,6 +22,33 @@ function asConfig(overrides: Record<string, unknown> = {}): ApplicationConfig {
 }
 
 describe('FindKyouQuery', () => {
+  describe('semantic_text', () => {
+    test('既定は null で、保存・複製しても消えない', () => {
+      expect(new FindKyouQuery().semantic_text).toBeNull()
+      const query = new FindKyouQuery()
+      query.semantic_text = '旅行の計画'
+      query.keywords = '旅行の計画'
+      expect(query.clone()).toEqual(query)
+      expect(FindKyouQuery.parse_find_kyou_query(JSON.parse(JSON.stringify(query)))).toEqual(query)
+    })
+
+    test('「意味」を選んで空欄のときの空文字を、null と区別して復元する', () => {
+      const query = new FindKyouQuery()
+      query.semantic_text = ''
+      expect(FindKyouQuery.parse_find_kyou_query(JSON.parse(JSON.stringify(query))).semantic_text).toBe('')
+    })
+
+    test('欄の無い古いJSONと、文字列でない値は null になる', () => {
+      expect(FindKyouQuery.parse_find_kyou_query({ keywords: 'a' }).semantic_text).toBeNull()
+      expect(FindKyouQuery.parse_find_kyou_query({ keywords: 'a', semantic_text: 1 }).semantic_text).toBeNull()
+    })
+
+    test('欄に出す keywords とずれていたら、semantic_text にそろえる', () => {
+      const restored = FindKyouQuery.parse_find_kyou_query({ semantic_text: '旅行の計画', keywords: '' })
+      expect(restored.keywords).toBe('旅行の計画')
+    })
+  })
+
   describe('parse_words_and_not_words', () => {
     // キーワードグループの活性は words / not_words の非null が担う。
     // null（未使用）のまま呼んでも何もしないため、パース検証では有効化してから使う
@@ -565,7 +592,7 @@ describe('FindKyouQuery', () => {
   })
 
   describe('clone / parse_find_kyou_query のフィールド網羅', () => {
-    // 全41フィールドに既定値と違う値を入れた個体を作る
+    // 全42フィールドに既定値と違う値を入れた個体を作る
     // （nullable フィールドには非null のプローブ値を入れる）。
     // 新しいフィールドを FindKyouQuery に足したらここにも足すこと
     // （足し忘れは下の「未設定フィールドが無いこと」テストで落ちる）。
@@ -577,6 +604,8 @@ describe('FindKyouQuery', () => {
       query.words_and = true
       query.words = ['alpha']
       query.not_words = ['beta']
+      // 意味検索の文は欄の文字列（keywords）とそろっているのが正しい形
+      query.semantic_text = 'alpha -beta'
       query.timeis_keywords = '作業'
       query.timeis_words_and = true
       query.timeis_words = ['作業']
@@ -622,10 +651,10 @@ describe('FindKyouQuery', () => {
       return Object.keys(query)
     }
 
-    test('フィールド集合は新形式の41個で、use_* / update_time が存在しない', () => {
+    test('フィールド集合は新形式の42個で、use_* / update_time が存在しない', () => {
       const keys = fieldNames(new FindKyouQuery())
 
-      expect(keys).toHaveLength(41)
+      expect(keys).toHaveLength(42)
       expect(keys.filter((key) => key.startsWith('use_'))).toEqual([])
       expect(keys).not.toContain('update_time')
     })

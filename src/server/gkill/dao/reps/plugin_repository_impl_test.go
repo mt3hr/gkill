@@ -1215,6 +1215,16 @@ func TestPluginRepository_FindQueryReachesPlugin(t *testing.T) {
 		t.Errorf("呼び出し元の FindQuery.UpdateCache が書き換えられた")
 	}
 
+	// 意味検索は検索の最後に gkill が掛けるので、プラグインには渡さない。
+	semanticText := "検索文"
+	query.SemanticText = &semanticText
+	if got := findQueryToPluginQuery(query).FindQuery.SemanticText; got != nil {
+		t.Errorf("プラグインに semantic_text が渡る: %q", *got)
+	}
+	if query.SemanticText == nil {
+		t.Errorf("呼び出し元の FindQuery.SemanticText が書き換えられた")
+	}
+
 	// IDs・Reps が nil（指定なし）なら nil のまま届く（[] と取り違えない）。
 	kyous, err = impl.findPluginKyous(context.Background(), findQueryToPluginQuery(&find.FindQuery{}))
 	if err != nil {

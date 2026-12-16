@@ -39,6 +39,8 @@ description: "gkill のビルド・テスト・E2E 実行・リリースゲー�
 
 **サンプル用のホームは起動の前に `migrate` を流す。** `run-e2e.mjs` はサンプルデータの写しに `gkill_server migrate` を同期で流してから2台目を起動する（ADR-0224）。コミット済みのサンプルが古い版のまま残っていると、2台目は起動を拒否し、待ち合わせは「時間内に起動しなかった」としか言えず、理由が分からないため。本体（空のホーム）は新規なので要らない。移行の手順を足した直後は `npm run build_test_server` で exe を作り直してから回す（古い exe は新しいサンプルを「新しすぎる」と拒否する）。
 
+**意味検索の試験用モデルは、サンプル用のホームにだけ置く。** `run-e2e.mjs` が `src/server/gkill/semantic/testdata/tiny`（乱数の重みを持つ小さなモデル）を `gkill_test_sample/tools/semantic/` へ写す。本体のホームには置かない —— モデルが無い環境の画面（「意味」を出さない）で他の spec を流すため。近さに意味は無いので、E2E で「近い記録が出ること」を確かめない（そこは Go のテスト）。
+
 **Windows インストーラーは `npm run build_windows_installer`**（`src/tools/build_windows_installer.mjs`。ADR-1004）。
 - 中身: `prepare_install`（`--skip-prepare` で省く）→ `gkill_server.exe`（`build_windows_amd64` と同じフラグとアイコン）・`gkill_launcher.exe`（`-H windowsgui`）・`src/plugins/gkill_plugin_*` を1本ずつ → `plugins.generated.iss` を生成 → `ISCC.exe`
 - 出力は `build/installer/`（追跡しない）。**単独で流したものはテスト済みゲートを通らないので配らない。** 配るのは `npm run release` の中の `--skip-prepare --release`（ADR-0904）が `release/` に置く `gkill_setup_<版>.exe` と `windows_amd64_gkill_plugins_<版>.zip` だけ

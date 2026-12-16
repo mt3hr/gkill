@@ -37,6 +37,7 @@
             -->
             <div v-show="!application_config.for_export_kyou">
                 <KeywordQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
+                    :is_semantic_selectable="true" :semantic_pending_count="semantic_pending_count"
                     @request_update_and_search="emits_current_query()" @request_update_keywords="emits_current_query()"
                     @request_update_use_keyword_query="emits_current_query()"
                     @request_clear_keyword_query="emits_cleard_keyword_query()"

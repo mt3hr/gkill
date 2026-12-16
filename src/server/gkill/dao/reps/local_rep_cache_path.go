@@ -53,6 +53,18 @@ func derivedCacheDirForUser(cacheName string, userID string, contentDir string) 
 	return os.ExpandEnv(filepath.Join(gkill_options.CacheDir, cacheName, dirName, repName))
 }
 
+// UserCacheDir は caches/{cacheName}/{userID} を返す（利用者ごとのキャッシュで、rep に分けないもの）。
+// userID がパスの1要素として使えなければエラーにする（キャッシュの置き場所の外を読み書き・削除しない）。
+func UserCacheDir(cacheName string, userID string) (string, error) {
+	if !isSingleSafePathElement(userID) {
+		return "", fmt.Errorf("invalid user id for %s path: %q", cacheName, userID)
+	}
+	// ".." 除去。直前の検証で弾いているため実行時には常にno-opだが、
+	// CodeQL の path-injection はこの形しか値サニタイザとして認識しない。
+	safeUserID := strings.ReplaceAll(userID, "..", "")
+	return filepath.Join(os.ExpandEnv(gkill_options.CacheDir), cacheName, safeUserID), nil
+}
+
 // localRepCacheDBFileName は元DBファイルに対応するローカルキャッシュDBのパスを返す。
 //
 // 複数のユーザが同じファイルをリポジトリとして共有していることがある

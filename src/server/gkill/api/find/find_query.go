@@ -7,6 +7,7 @@ package find
 // 編集前に読む: .claude/skills/gkill-find-query/SKILL.md（この領域の不変条件の正本）
 
 import (
+	"strings"
 	"time"
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find_word"
@@ -27,6 +28,7 @@ type FindQuery struct {
 	Words                       []string     `json:"words"`
 	WordsAnd                    bool         `json:"words_and"`
 	NotWords                    []string     `json:"not_words"`
+	SemanticText                *string      `json:"semantic_text"`
 	Reps                        []string     `json:"reps"`
 	Tags                        []string     `json:"tags"`
 	HideTags                    []string     `json:"hide_tags"`
@@ -112,7 +114,22 @@ func (q *FindQuery) WithNormalizedWords() *FindQuery {
 	copied.NotWords = find_word.NormalizeWords(q.NotWords)
 	copied.TimeIsWords = find_word.NormalizeWords(q.TimeIsWords)
 	copied.TimeIsNotWords = find_word.NormalizeWords(q.TimeIsNotWords)
+	copied.SemanticText = nil
+	if q.HasSemanticFilter() {
+		semanticText := strings.TrimSpace(*q.SemanticText)
+		copied.SemanticText = &semanticText
+	}
 	return &copied
+}
+
+// HasSemanticFilter は意味検索が有効かを返す。空白だけの検索文は「まだ何も書いていない」で、未使用と同じ
+// （画面は「意味」を選んだだけの列を "" で保存する）。
+//
+// 意味検索は、ほかの条件で残った記録を近い順に上位だけへ絞る（api/semantic_search）。rep の検索には掛からない。
+// **検索条件を内部で使い回すところでは SemanticText を nil にすること。** 上位何件かは一緒に検索した範囲で
+// 変わるので、別の範囲で掛け直すと、残るはずの記録が落ちる。
+func (q *FindQuery) HasSemanticFilter() bool {
+	return q.SemanticText != nil && strings.TrimSpace(*q.SemanticText) != ""
 }
 
 // HasWordFilter はキーワード検索グループが有効かを返す。

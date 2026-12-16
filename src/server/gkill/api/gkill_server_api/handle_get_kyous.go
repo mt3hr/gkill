@@ -10,6 +10,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
@@ -68,7 +69,8 @@ func (g *GkillServerAPI) HandleGetKyous(w http.ResponseWriter, r *http.Request) 
 	userID := auth.UserID
 	device := auth.Device
 
-	kyous, warningMessages, gkillErrors, err := g.UsecaseCtx.GetKyous(r.Context(), userID, device, request.LocaleName, request.Query)
+	ctx := semantic_search.WithReport(r.Context())
+	kyous, warningMessages, gkillErrors, err := g.UsecaseCtx.GetKyous(ctx, userID, device, request.LocaleName, request.Query)
 	if err != nil {
 		slog.Log(r.Context(), gkill_log.Debug, "error at get kyous", "error", fmt.Sprintf("%q", err))
 		// 失敗したのにGkillErrorが1つも無いことがある(repのSQLエラーなど)。
@@ -85,6 +87,7 @@ func (g *GkillServerAPI) HandleGetKyous(w http.ResponseWriter, r *http.Request) 
 	}
 
 	response.Kyous = kyous
+	response.SemanticPendingCount = semantic_search.ReportOf(ctx).PendingRecords
 	// プラグイン検索失敗などの警告(検索自体は成功)
 	response.Messages = append(response.Messages, warningMessages...)
 	response.Messages = append(response.Messages, &message.GkillMessage{

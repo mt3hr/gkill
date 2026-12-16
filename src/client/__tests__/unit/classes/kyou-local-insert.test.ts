@@ -93,6 +93,8 @@ describe('can_decide_query_locally', () => {
     it('本文検索が指定されていたら判定できない', () => {
         expect(can_decide_query_locally(make_query({ words: [] })).ok).toBe(false)
         expect(can_decide_query_locally(make_query({ not_words: ['x'] })).ok).toBe(false)
+        // 意味検索は「近いほうから何件」で切る。1件だけを見て差し込むと、無関係な記録が列に出る
+        expect(can_decide_query_locally(make_query({ semantic_text: '旅行の計画' })).ok).toBe(false)
     })
 
     it('timeis_words は空配列でも判定できない(「任意のTimeIsに覆われたKyou」という有効な指定)', () => {

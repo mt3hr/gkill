@@ -222,12 +222,12 @@ graph LR
 
 ### GkillServerAPI
 
-`gkill/api/gkill_server_api/`パッケージ（handle_*.go 130ファイル、1ハンドラ1ファイル）がAPIの中心です。旧`gkill/api/gkill_server_api.go`（約3,500行）から分割・移動されました。
+`gkill/api/gkill_server_api/`パッケージ（handle_*.go 132ファイル、1ハンドラ1ファイル）がAPIの中心です。旧`gkill/api/gkill_server_api.go`（約3,500行）から分割・移動されました。
 
 #### 主な責務
 
 - HTTPサーバーの起動・停止（`serve.go`, `close.go`）
-- 全101エンドポイント（100 POST + 1 GET）のハンドリング（`handle_*.go`）。GETは `urlog_bookmarklet_page` のみ。ルート表（`gkill_server_api_address.go` の `apiRoutes()`）が正本で、`serve.go` とテストハーネスがそのまま登録する
+- 全103エンドポイント（102 POST + 1 GET）のハンドリング（`handle_*.go`）。GETは `urlog_bookmarklet_page` のみ。ルート表（`gkill_server_api_address.go` の `apiRoutes()`）が正本で、`serve.go` とテストハーネスがそのまま登録する
 - GkillDAOManagerの保持・提供
 - 認証ミドルウェアによるセッション検証（`auth_middleware.go`）
 - レスポンス構築
@@ -242,7 +242,7 @@ graph LR
 |---|---|---|---|---|
 | `wrapNoAuth` | 15 | ミドルウェアでの認証なし（`filterLocalOnly` は通る）。ボディを読む13本は `wrapNoAuthCapped` で経路別のボディ上限つき | — | `login`, `logout`, `reset_password`, `set_new_password`, `get_shared_kyous`, `urlog_bookmarklet` 等 |
 | `wrapAuth` | 26 | セッション認証 | Account, UserID, Device | `get_application_config`, `update_server_configs`, `add_user`, `generate_tls_file`, `update_cache`, プラグイン4本 等 |
-| `wrapAuthRepos` | 60 | セッション＋リポジトリ | Account, UserID, Device, Repositories | データCRUD系ハンドラ |
+| `wrapAuthRepos` | 62 | セッション＋リポジトリ | Account, UserID, Device, Repositories | データCRUD系ハンドラ |
 
 > **`logout` / `reset_password` / `set_new_password` は `wrapAuth` ではなく `wrapNoAuth`** です
 > （ルート表では `Auth: authNone`）。セッションの検証はハンドラ内で行います。
@@ -292,7 +292,7 @@ DeviceDAO というDAOは存在せず、両ミドルウェアとも `g.GetDevice
 - HTTPリクエスト/レスポンスに依存しない
 - ハンドラとMCPサーバーの両方から再利用可能
 
-### エンドポイント分類（101件 = 100 POST + 1 GET。カテゴリは排他で、合計がルート表の行数と一致する）
+### エンドポイント分類（103件 = 102 POST + 1 GET。カテゴリは排他で、合計がルート表の行数と一致する）
 
 | カテゴリ | エンドポイント数 | 内訳 |
 |---|---|---|
@@ -308,6 +308,7 @@ DeviceDAO というDAOは存在せず、両ミドルウェアとも `g.GetDevice
 | KFTL | 2 | submit_kftl_text, parse_kftl_text |
 | トランザクション | 2 | commit_tx, discard_tx |
 | キャッシュ | 1 | update_cache |
+| 意味検索 | 2 | get_semantic_pending_texts, add_semantic_vectors（CLI の `generate_semantic_cache` だけが使う） |
 | ファイル | 4 | upload_files, upload_gpslog_files, get_gps_log, browse_zip_contents |
 | プラグイン | 4 | get_plugin_list, get_plugin_content_html, get_plugin_config_html, post_plugin_config |
 | スキル | 6 | get_skill_list, get_skill, download_skill, upload_skill, write_skill_file, delete_skill |
@@ -315,7 +316,7 @@ DeviceDAO というDAOは存在せず、両ミドルウェアとも `g.GetDevice
 
 ### ルーティング定義
 
-`gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()` が返すルート表で定義されます（101件。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルート）。大半は`POST /api/{endpoint}`形式ですが、`urlog_bookmarklet_page` のみ `GET` です。`serve.go` の `registerAPIRoutes` が表の認証区分（`authNone` / `authSession` / `authSessionRepos`）から `wrapNoAuth`（capped 含む）/ `wrapAuth` / `wrapAuthRepos` を選んで登録し、テストハーネス（`gkill_server_api_test.go` の `setupTestRouter`）も同じ関数を呼びます。表・ハンドラ・doc コメント・認証区分の整合は `api_routes_test.go` が、Web クライアント（`gkill-api.ts`）との整合は `gkill-api.test.ts` が機械検査します（[ADR-0709](../adr/0709-api-route-table-single-source.md)）。
+`gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()` が返すルート表で定義されます（103件。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルート）。大半は`POST /api/{endpoint}`形式ですが、`urlog_bookmarklet_page` のみ `GET` です。`serve.go` の `registerAPIRoutes` が表の認証区分（`authNone` / `authSession` / `authSessionRepos`）から `wrapNoAuth`（capped 含む）/ `wrapAuth` / `wrapAuthRepos` を選んで登録し、テストハーネス（`gkill_server_api_test.go` の `setupTestRouter`）も同じ関数を呼びます。表・ハンドラ・doc コメント・認証区分の整合は `api_routes_test.go` が、Web クライアント（`gkill-api.ts`）との整合は `gkill-api.test.ts` が機械検査します（[ADR-0709](../adr/0709-api-route-table-single-source.md)）。
 
 API 以外のルートは21件（`PathPrefix` 20 + `Path` 1）で、SPA 配信・`/files/`・`/zip_cache/`・
 `/resources/manual/` 等がここに含まれます。
@@ -655,8 +656,9 @@ Vuetifyで2つのテーマを定義しています。
 | `generate_video_cache` | 動画キャッシュ生成 |
 | `optimize` | リポジトリ最適化 |
 | `update_cache` | キャッシュ更新（稼働中サーバーにHTTPリクエスト。認証情報の指定は不要で、管理者名義の短命セッションをローカルDBへ自己発行して使う） |
-| `clear_cache` | ディスク上の派生キャッシュ削除（`<thumb\|video\|zip\|plugin\|all> <all\|user_id...>`。`all`で全体、user_id指定で該当ユーザー分のみ） |
+| `clear_cache` | ディスク上の派生キャッシュ削除（`<thumb\|video\|zip\|plugin\|semantic\|all> <all\|user_id...>`。`all`で全体、user_id指定で該当ユーザー分のみ） |
 | `generate_plugin_cache` | プラグインのキャッシュを稼働中サーバ無しで同期構築（`<plugin_name\|all> <user_id...>`。各プラグインバイナリを `--gkill-build-cache` で単独起動して終わるまで待つ。stdout の結果行 `built` / `no_cache` 以外は失敗。`main/common/generate_plugin_cache.go`） |
+| `generate_semantic_cache` | 意味検索用のデータ（記録の文のベクトル）を作る（`<all\|user_id...>`。`--rules_file` で対象を絞り、`--max_minutes` で時間を区切る）。稼働中サーバの HTTP クライアントで、計算はこのプロセス、書くのはサーバ。途中で止めても次は続きから。モデルが `$GKILL_HOME/tools/semantic/` に無ければ失敗する（`main/common/generate_semantic_cache.go`。[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | `add_tag` | 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（`<user_id...> --rules_file <path>`。稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `reset_password` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示（`ユーザーID...`）。account.db を直接開く。管理者がパスワードを忘れたときの唯一の復帰経路 |
 | `migrate` | データの形をこのバイナリの版へ移行する（`--dry_run` でやることを並べるだけ）。**サーバを止めて実行する**（稼働中なら止まる）。先に `$GKILL_HOME/backups/` へ設定 DB を写し、終わったらデータの版を記録する。やることが無ければ何もしない。サーバは移行が済んでいないデータでは起動しない。デスクトップアプリ版（`gkill`）だけは、Android の APK と同じく起動の前に自分で流す（`MigrateBeforeAppStart`。[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)。`main/common/migrate.go`） |

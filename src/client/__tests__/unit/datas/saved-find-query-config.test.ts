@@ -2,7 +2,7 @@ import { describe, test, expect } from 'vitest'
 import { SavedFindQueryConfig } from '@/classes/datas/config/saved-find-query-config'
 
 /**
- * FindKyouQuery の新形式(null判定)全41フィールドを持つJSON。
+ * FindKyouQuery の新形式(null判定)全42フィールドを持つJSON。
  * null=フィルタ未使用 / 非nullの空配列=有効だが空指定。use_* フラグは存在しない
  */
 function makeMinimalFindKyouQueryJson(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -13,6 +13,7 @@ function makeMinimalFindKyouQueryJson(overrides: Record<string, unknown> = {}): 
     words_and: false,
     words: null,
     not_words: null,
+    semantic_text: null,
     timeis_keywords: '',
     timeis_words_and: false,
     timeis_words: null,

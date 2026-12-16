@@ -10,6 +10,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
@@ -107,6 +108,14 @@ func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeNa
 			MessageCode: message.FindKyousRepLoadWarningMessage,
 			Level:       message.MessageLevelWarning,
 			Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_LOAD_REP_MESSAGE"}) + " (" + message.RedactEnvironmentSpecific(repName) + ")",
+		})
+	}
+
+	if semantic_search.ReportOf(ctx).IsUnavailable {
+		warningMessages = append(warningMessages, &message.GkillMessage{
+			MessageCode: message.FindKyousSemanticUnavailableWarningMessage,
+			Level:       message.MessageLevelWarning,
+			Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE"}),
 		})
 	}
 

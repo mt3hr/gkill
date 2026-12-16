@@ -22,6 +22,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/gkill_plugin"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
@@ -121,6 +122,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	request.Query.OnlyLatestData = true
 	// data_types を1件も出しえない rep を、検索の前に外させる（api/find_filter_data_types.go。ADR-0116）。
 	// 返る記録を決めるのは後段の applyMCPDataTypesFilter のままなので、結果は変わらない。
+	// 例外は意味検索で、外した rep の記録が近い30件の枠を使わなくなる（指定した種類の中で近いものが残るので、このほうがよい）。
 	// 下の originalQuery（cursor 頁の再検証）にも同じ指定が写る。
 	//
 	// query.ids があるときは外さない。collectMCPUnmatchedIDWarnings は data_types で絞る**前**の結果と
@@ -167,6 +169,11 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		}
 		cursor = parsedCursor
 		hasCursor = true
+	}
+	// 意味検索は、検索した範囲の中で近い順に上位だけを残すので、範囲を狭めると選ばれる記録が変わる。
+	// 1頁目と同じ集合の続きを返せるよう、押し下げない（結果は多くて百数十件なので、頁も数枚で終わる）
+	isPushedDown := hasCursor && !request.Query.HasSemanticFilter()
+	if isPushedDown {
 		if request.Query.CalendarEndTime == nil || request.Query.CalendarEndTime.After(cursor.time) {
 			request.Query.CalendarEndTime = &cursor.time
 		}
@@ -223,7 +230,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	// 何も伝わらなかった**。実利用のレビューで「is_alive:true なのに0件」のプラグインを
 	// 前に足止めされている。エラーではなく警告なのは、
 	// errors へ載せると呼び出し側が検索全体を失敗扱いにして結果を捨てるため。
-	findCtx := reps.WithFindWarnings(r.Context())
+	findCtx := semantic_search.WithReport(reps.WithFindWarnings(r.Context()))
 
 	// Kyou一覧を取得
 	allKyous, gkillErrors, err := g.FindFilter.FindKyous(findCtx, userID, device, g.GkillDAOManager, request.Query)
@@ -294,6 +301,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 			fmt.Sprintf("repository %q could not be loaded, so its records are missing from the result. "+
 				"Do not pass this name in query.reps; it would silently match nothing", repName))
 	}
+	response.Warnings = append(response.Warnings, semanticSearchWarnings(semantic_search.ReportOf(findCtx))...)
 	response.Warnings = append(response.Warnings, collectMCPUnknownValueWarnings(r.Context(), repositories, request.Query, request.DataTypes)...)
 
 	// (RelatedTime降順, ID昇順) の全順序ソート。
@@ -371,7 +379,8 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	//   CREATE_TIME の mi_create が代表になる）、1頁目に返した記録がカーソルより後ろに
 	//   別の射影名で再出現していた。remaining_count が2頁目で減らないのはその副作用で、
 	//   実害は同じ記録がページをまたいで重複すること（実利用報告。ADR-0621）。
-	if hasCursor {
+	//   押し下げていないときは、窓が元のままなので要らない。
+	if isPushedDown {
 		revalidated, revalidateWarnings := g.revalidateMiEntriesAgainstOriginalWindow(r.Context(), userID, device, &originalQuery, batch)
 		response.Warnings = append(response.Warnings, revalidateWarnings...)
 		batch = revalidated

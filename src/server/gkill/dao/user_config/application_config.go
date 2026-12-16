@@ -59,6 +59,9 @@ type ApplicationConfig struct {
 
 	SessionIsLocal bool `json:"session_is_local"`
 
+	// IsSemanticSearchAvailable は意味検索のモデルが置いてあるか。応答のたびに調べて入れる（保存しない）
+	IsSemanticSearchAvailable bool `json:"is_semantic_search_available"`
+
 	URLogBookmarkletSession string `json:"urlog_bookmarklet_session"`
 
 	UserIsAdmin bool `json:"user_is_admin"`

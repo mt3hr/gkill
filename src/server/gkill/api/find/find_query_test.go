@@ -778,6 +778,34 @@ func TestFindQuery_WithNormalizedWords(t *testing.T) {
 	}
 }
 
+// 検索文は前後の空白を落とす。空白だけなら「まだ書いていない」なので nil（未使用）に揃える。
+func TestFindQuery_SemanticText(t *testing.T) {
+	for _, c := range []struct {
+		text string
+		want string
+		ok   bool
+	}{
+		{text: "", ok: false},
+		{text: " \n　", ok: false},
+		{text: " 海を見に行った\n", want: "海を見に行った", ok: true},
+	} {
+		original := &FindQuery{SemanticText: &c.text}
+		normalized := original.WithNormalizedWords()
+		if original.HasSemanticFilter() != c.ok || normalized.HasSemanticFilter() != c.ok {
+			t.Errorf("%q: HasSemanticFilter = %v / %v, want %v", c.text, original.HasSemanticFilter(), normalized.HasSemanticFilter(), c.ok)
+		}
+		switch {
+		case !c.ok && normalized.SemanticText != nil:
+			t.Errorf("%q: SemanticText = %q, want nil", c.text, *normalized.SemanticText)
+		case c.ok && (normalized.SemanticText == nil || *normalized.SemanticText != c.want):
+			t.Errorf("%q: SemanticText = %v, want %q", c.text, normalized.SemanticText, c.want)
+		}
+	}
+	if (&FindQuery{}).HasSemanticFilter() {
+		t.Error("nil なのに有効になっている")
+	}
+}
+
 // 語がすべて空になっても、フィルタ有効（非nil）のまま「語なし=素通し」になる。
 func TestFindQuery_WithNormalizedWords_AllEmptyStaysEnabled(t *testing.T) {
 	q := &FindQuery{Words: []string{"", " "}, NotWords: []string{"　"}}

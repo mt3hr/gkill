@@ -72,13 +72,13 @@
             :title="i18n.global.t('ADD_SAVED_FIND_QUERY_TITLE')" />
         </v-avatar>
         <FindQueryEditorDialog v-if="props.query_type === 'rykv'" v-model="current_editing_query"
-          :application_config="props.application_config" :gkill_api="props.gkill_api"
+          :application_config="props.application_config" :gkill_api="props.gkill_api" :is_semantic_selectable="true"
           @requested_apply="(query) => onAppliedQuery(query)"
           @received_errors="(errors) => emits('received_errors', errors)"
           @received_messages="(messages) => emits('received_messages', messages)"
           ref="find_query_editor_dialog" />
         <MiFindQueryEditorDialog v-if="props.query_type === 'mi'" v-model="current_editing_query"
-          :application_config="props.application_config" :gkill_api="props.gkill_api"
+          :application_config="props.application_config" :gkill_api="props.gkill_api" :is_semantic_selectable="true"
           @requested_apply="(query) => onAppliedQuery(query)"
           @received_errors="(errors) => emits('received_errors', errors)"
           @received_messages="(messages) => emits('received_messages', messages)"

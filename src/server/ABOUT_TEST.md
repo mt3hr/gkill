@@ -2,7 +2,7 @@
 
 ## 概要
 
-Go バックエンドのテスト。1848テスト関数、290テストファイル、39パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
+Go バックエンドのテスト。1883テスト関数、294テストファイル、41パッケージで構成される。API ハンドラ統合テスト、DAO 層テスト、プラグインのサブプロセス管理テスト、プラグインSDKテスト、KFTL パーサテスト、CLI テストを網羅する。
 
 ## テストフレームワーク
 
@@ -21,9 +21,10 @@ src/server/gkill/
 │   ├── message/                  # メッセージフォーマット・HTTPステータス表
 │   ├── kftl/                     # KFTL パーサ (10ファイル)
 │   ├── req_res/                  # ワイヤ契約（JSONタグ名 / omitempty）
-│   └── safefetch/                # SSRF 対策の共有フェッチ
+│   ├── safefetch/                # SSRF 対策の共有フェッチ
+│   └── semantic_search/          # 意味検索のデータの保存 (1ファイル)
 ├── usecase/                 # ユースケース層 (3ファイル。write-through 反映・INSERT列ずれ・規約のソース走査)
-├── mcp/                     # MCP サーバ（gkill_server mcp。48ファイル / 1219 の t.Run。別枠で数える → mcp/ABOUT_TEST.md）
+├── mcp/                     # MCP サーバ（gkill_server mcp。49ファイル / 1220 の t.Run。別枠で数える → mcp/ABOUT_TEST.md）
 ├── plugin/                  # プラグイン作者向け SDK
 │   └── sdk/                      # Run() の stdio ループ + 単独モード + EnsureConfig + ZIP走査 + キャッシュDBパス + ワード判定 + ログ + chatview + configview (14ファイル / 111テスト)
 ├── dao/                     # データアクセス層
@@ -41,7 +42,8 @@ src/server/gkill/
 ├── dvnf/                    # DVNF ファイル管理 (3ファイル)
 ├── cli_lang/                # CLI の文言を日本語か英語から選ぶ (1ファイル)
 ├── external_tools/          # 外部ツール（ffmpeg / ffprobe / vips）を探す・入れる (1ファイル)
-└── main/                    # CLI エントリポイント (17ファイル)
+├── semantic/                # 意味検索のモデルの計算 (1ファイル)
+└── main/                    # CLI エントリポイント (30ファイル)
     ├── common/                   # 共有ロジック・オプション・ログ・スレッド
     ├── gkill/                    # デスクトップアプリ
     ├── gkill_server/             # HTTP サーバ
@@ -51,7 +53,7 @@ src/server/gkill/
 
 | カテゴリ | テストファイル数 | 内容 |
 |---------|----------------|------|
-| API 統合 | 68 | 全データ型 CRUD、セッション管理、複合クエリ、特殊エンドポイント、HTML 出力（マージ・リポスト参照先・メディア・プラグイン本文・設定木刈り取り・レンダリング・同名フォルダ）、SSRF・レート制限、デバイス名キャッシュ、プラグイン本文HTMLキャッシュ、rep名絞り込み（キャッシュON/OFF・tx確定後）、タグ絞り込み、時間帯フィルタ、MCP用取得（cursor 頁の Mi 再検証が失敗しても頁を落とさず warnings を足すこと）、壊れたrepのWeb/MCP警告、rep を閉じる2経路（reload_repositories・close_database 付きログアウト）がキャッシュONでも通ること、付随テキストに当たった記録の引き直しが期間を守ること・地図条件の結果（キャッシュON/OFF）、認証時rep取得失敗のHTTP 500とErrorログ、無認証経路のボディ上限・読み取り期限（wrapNoAuthCapped）、ルート表（apiRoutes）とハンドラ・doc コメント・認証区分の突き合わせ、URLog登録の取得抑止フラグ配線のソース走査、`if err != nil` の中の `GkillError` に `Cause` が付いていることのソース走査（usecase も対象。reason とログの cause の源）、失敗応答の1行に `reasons` / `causes` が載り中断だけの 5xx は Debug になること |
+| API 統合 | 69 | 全データ型 CRUD、セッション管理、複合クエリ、特殊エンドポイント、HTML 出力（マージ・リポスト参照先・メディア・プラグイン本文・設定木刈り取り・レンダリング・同名フォルダ）、SSRF・レート制限、デバイス名キャッシュ、プラグイン本文HTMLキャッシュ、rep名絞り込み（キャッシュON/OFF・tx確定後）、タグ絞り込み、時間帯フィルタ、MCP用取得（cursor 頁の Mi 再検証が失敗しても頁を落とさず warnings を足すこと）、壊れたrepのWeb/MCP警告、rep を閉じる2経路（reload_repositories・close_database 付きログアウト）がキャッシュONでも通ること、付随テキストに当たった記録の引き直しが期間を守ること・地図条件の結果（キャッシュON/OFF）、認証時rep取得失敗のHTTP 500とErrorログ、無認証経路のボディ上限・読み取り期限（wrapNoAuthCapped）、ルート表（apiRoutes）とハンドラ・doc コメント・認証区分の突き合わせ、URLog登録の取得抑止フラグ配線のソース走査、`if err != nil` の中の `GkillError` に `Cause` が付いていることのソース走査（usecase も対象。reason とログの cause の源）、失敗応答の1行に `reasons` / `causes` が載り中断だけの 5xx は Debug になること |
 | 検索フィルタ・クエリ | 21 | `api/` 直下の検索フィルタ・タグ絞り込み・対象リポジトリ選択キャッシュ・rep名での結果絞り込み・MCP の data_types による rep の刈り込み・付随テキストの ID 引き直しに写す期間・地図条件の GPS を本検索と並行に読むこと・段ごとの所要時間・並び替え・rep種別語彙の網羅 + `api/find/` のクエリビルダー・時間帯の秒解釈・検索語の正規化 + `api/find_word/` のワード判定（SQL とプラグイン SDK と揃える規則） |
 | 埋め込み配信 | 1 | `embed.go` の `init()` が登録する `.webmanifest` のMIME型（登録を落とすと `http.FileServer` が中身を見て `text/plain` で配ってしまい、PWAのmanifestが仕様どおりのMIMEでなくなる。ビルドもvetも通るのでここでしか気付けない） |
 | サンプルデータ | 1 | 配布サンプル `resources/gkill_sample_data` の現行コード互換性（アカウント認証・自動ログインの対象が gkill_sample_data の1人だけ・rep定義14件のパス実在と種別・全件検索で主要repから記録が返る・秘密鍵が空で配布されている） |
@@ -72,10 +74,11 @@ src/server/gkill/
 | DVNF | 3 | ファイル管理、CLI コマンドの引数解析、copy/move 共用 `copyFile` の実ファイル操作（内容一致・copyLastMod の mtime 保存） |
 | CLI の表示言語 | 1 | `cli_lang`。表示言語の判定（いちばん好む言語だけを見る・`ja-JP` / `ja_JP.UTF-8` は日本語・`ja` で始まるだけの別の名前は日本語にしない）、判定は最初の1回だけ、番兵エラーが `Error()` のときの言語で出て `errors.Is` で比べられること |
 | 外部ツール | 1 | `external_tools`（`external_tools_test.go`。ADR-1006）。偽の https の配布サーバを相手に ffmpeg / ffprobe を入れる: 照合・やり直し・打ち切り・切り替えと後片付け・PATH との優先順・Termux・入れられない環境（glibc の古い Linux を含む）・削除・別のプロセスが入れたことに気付くこと・配布物の表の形 |
-| CLI/Main | 29 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の照合を含む）、Windows インストーラーが呼ぶ `setup`（手順の順序と冪等性）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（タスクの XML）と窓なしの起動用 exe、オプション、ログ（子プロセスへ継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソース走査を含む）、スレッド、エントリポイント（登録するサブコマンドの集合。`mcp` / `idf` はサーバ版だけ）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（偽プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドの配線（OAuth 状態ファイルの置き場所を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの項だけ消す・AI アプリが起こした gkill を止める。ADR-1005） |
+| 意味検索 | 2 | モデルの計算 `semantic`（`model_test.go`。PyTorch の出力と一致すること・並行に使えること・壊れたモデルを読まないこと）と、データの保存 `api/semantic_search`（`vector_store_test.go`。追記・壊れたファイルからの回復・使わなくなった分の片付け）。検索としての動きは `gkill_server_api/semantic_search_test.go`（API 統合に数える）。ADR-0118 |
+| CLI/Main | 30 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の照合を含む）、Windows インストーラーが呼ぶ `setup`（手順の順序と冪等性）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（タスクの XML）と窓なしの起動用 exe、オプション、ログ（子プロセスへ継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソース走査を含む）、スレッド、エントリポイント（登録するサブコマンドの集合。`mcp` / `idf` はサーバ版だけ）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（偽プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドの配線（OAuth 状態ファイルの置き場所を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの項だけ消す・AI アプリが起こした gkill を止める。ADR-1005） |
 | プラグイン SDK | 19 | `Run()` の stdio ループ（22本）+ `--gkill-build-cache` の単独モードと同梱プラグインの配線走査（5本）+ `EnsureConfig`（4本）+ ZIP走査（18本）+ 取り込み元のログの保管（9本。ADR-0324）+ キャッシュDBパス（5本）+ ワード判定 `Query.MatchText`（3本）+ 検索条件の全体 `find_query` の受け取りと `MatchID` / `IDMatcher` / `MatchRep`（5本）+ Android で `time.Local` を端末のゾーンへ直すこと（2本。ADR-0319）+ gkill_log へのログ（8本。`LogDebug` がファイルだけへ出ること・`closeLogging` が何度呼んでも安全なことを含む）+ `chatview/` の本文 HTML（15本。head の契約と postMessage キー集合・エスケープ・チップ・作業の経過・コードフェンス）+ `configview/` の設定画面 HTML（25本。head の契約と CSS 変数の定義・postMessage キー集合・エスケープ・進捗の出し分け・フォームと保存スクリプト・Prose 記法） |
 
-**合計 290 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
+**合計 294 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
 ずれたら `checkCounts` が落とす）。
 
 ## 規約のソース走査（`usecase/source_conventions_scan_test.go`）
@@ -130,5 +133,6 @@ TimeIs・位置情報の区間判定を総当たりから二分探索へ変え�
 | `gkill/dvnf/` | [gkill/dvnf/ABOUT_TEST.md](gkill/dvnf/ABOUT_TEST.md) |
 | `gkill/cli_lang/` | [gkill/cli_lang/ABOUT_TEST.md](gkill/cli_lang/ABOUT_TEST.md) |
 | `gkill/external_tools/` | [gkill/external_tools/ABOUT_TEST.md](gkill/external_tools/ABOUT_TEST.md) |
+| `gkill/semantic/` | [gkill/semantic/ABOUT_TEST.md](gkill/semantic/ABOUT_TEST.md)（`api/semantic_search` も） |
 | `gkill/main/` | [gkill/main/ABOUT_TEST.md](gkill/main/ABOUT_TEST.md) |
 | `gkill/mcp/` | [gkill/mcp/ABOUT_TEST.md](gkill/mcp/ABOUT_TEST.md)（この表の件数には含めない。`verify_docs` が別枠で数える） |

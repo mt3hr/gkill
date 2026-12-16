@@ -43,6 +43,7 @@ func init() {
 	ServerCmd.AddCommand(common.UpdateCacheCmd)
 	ServerCmd.AddCommand(common.ClearCacheCmd)
 	ServerCmd.AddCommand(common.GeneratePluginCacheCmd)
+	ServerCmd.AddCommand(common.GenerateSemanticCacheCmd)
 	ServerCmd.AddCommand(common.ResetPasswordCmd)
 	ServerCmd.AddCommand(common.AddTagCmd)
 	ServerCmd.AddCommand(common.MigrateCmd)

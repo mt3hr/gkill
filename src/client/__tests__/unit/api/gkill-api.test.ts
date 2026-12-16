@@ -58,6 +58,8 @@ describe('GkillAPI', () => {
       '/api/get_kyous_mcp', // MCPサーバ専用
       '/api/get_rep_infos_mcp', // MCPサーバ専用
       '/api/update_cache', // CLI の update_cache サブコマンド専用（main/common/common.go）
+      '/api/get_semantic_pending_texts', // CLI の generate_semantic_cache サブコマンド専用（main/common/generate_semantic_cache.go）
+      '/api/add_semantic_vectors', // 同上
       '/api/write_skill_file', // MCPサーバ専用（画面は upload_skill の丸ごと置き換えだけ。ADR-0634）
     ]
 

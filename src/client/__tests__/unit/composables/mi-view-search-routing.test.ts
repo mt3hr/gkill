@@ -96,6 +96,39 @@ describe('useMiColumns 列(板)×検索ルーティング', () => {
     expect(view.focused_query.value.query_id).toBe('col-a')
   })
 
+  test('意味検索の「未作成」の件数は列ごとに持ち、検索し直すと入れ替わり、閉じると消える', async () => {
+    const { pending_get_kyous, view } = createView()
+    setupColumns(view, [makeColumnQuery('col-a'), makeColumnQuery('col-b')], [[], []])
+    expect(view.focused_semantic_pending_count.value).toBe(0)
+
+    view.reload_list(0)
+    await flushAsync()
+    view.reload_list(1)
+    await flushAsync()
+    pending_get_kyous[0].resolve({ kyous: kyous(['a1']), messages: [], errors: [], semantic_pending_count: 5 })
+    // この欄を返さない古いサーバの応答
+    pending_get_kyous[1].resolve({ kyous: kyous(['b1']), messages: [], errors: [] })
+    await flushAsync()
+    expect(view.focused_semantic_pending_count.value, 'フォーカス列の件数').toBe(5)
+
+    view.onColumnClickedListView(1)
+    await flushAsync()
+    expect(view.focused_semantic_pending_count.value, '別の列の件数を出している').toBe(0)
+    view.onColumnClickedListView(0)
+    await flushAsync()
+
+    view.reload_list(0)
+    await flushAsync()
+    expect(view.focused_semantic_pending_count.value, '前の検索の件数が残っている').toBe(0)
+    pending_get_kyous[2].resolve({ kyous: kyous(['a1']), messages: [], errors: [], semantic_pending_count: 2 })
+    await flushAsync()
+    expect(view.focused_semantic_pending_count.value).toBe(2)
+
+    await view.close_list_view(0)
+    await flushAsync()
+    expect(view.focused_semantic_pending_count.value, '閉じた列の件数が残っている').toBe(0)
+  })
+
   test('同じ列の連続検索は、応答が逆順に届いても最後の検索が勝つ', async () => {
     const { pending_get_kyous, view } = createView()
     const query_a = makeColumnQuery('col-a')

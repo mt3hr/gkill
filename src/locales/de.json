@@ -1123,5 +1123,11 @@
     "DNOTE_EMPTY_EDIT_MESSAGE": "Noch nichts vorhanden. Über die +-Schaltfläche unten rechts können Sie Elemente, Listen und Diagramme hinzufügen.",
     "DNOTE_ADD_MENU_TITLE": "Elemente, Listen und Diagramme hinzufügen",
     "SKILL_MANIFEST_FORMAT_MESSAGE": "Beginnen Sie SKILL.md mit Name und Beschreibung in dieser Form (Name: Kleinbuchstaben, Ziffern und Bindestriche, höchstens 64 Zeichen).",
-    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "Die Karte konnte nicht geladen werden. Prüfen Sie die Internetverbindung und laden Sie die Seite neu. Hilft das nicht, prüfen Sie in den Einstellungen den „Google Map API-Schlüssel“."
+    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "Die Karte konnte nicht geladen werden. Prüfen Sie die Internetverbindung und laden Sie die Seite neu. Hilft das nicht, prüfen Sie in den Einstellungen den „Google Map API-Schlüssel“.",
+    "SEMANTIC_QUERY_TITLE": "Bedeutung",
+    "SEMANTIC_PENDING_COUNT_MESSAGE": "Noch nicht für die Bedeutungssuche vorbereitete Einträge: {count}",
+    "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE": "Die Suche nach Bedeutung war nicht möglich, weil das Modell für die Bedeutungssuche nicht geladen werden konnte",
+    "SHARE_SEMANTIC_QUERY_NOT_SUPPORTED_MESSAGE": "Bedingungen mit Bedeutungssuche können nicht geteilt werden. Stellen Sie das Schlüsselwortfeld auf And oder Or um",
+    "SUCCESS_UPDATE_SEMANTIC_CACHE_MESSAGE": "Die Daten für die Bedeutungssuche wurden aktualisiert",
+    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "Die Daten für die Bedeutungssuche konnten nicht aktualisiert werden"
 }

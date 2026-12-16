@@ -139,9 +139,15 @@ export function useMiColumns(options: {
     const skip_search_this_tick = ref(false)
     const abort_controllers = new Map<string, AbortController>() // 列ごとの検索中断用。キーは列のquery_id
     const search_seqs = new Map<string, number>() // 列ごとの検索の世代番号。キーは列のquery_id。最後の検索だけが結果を書き戻せるようにする
+    // 意味検索用のデータが未作成で探せなかった記録の数。キーは列のquery_id。検索し直すたびに入れ替える
+    const semantic_pending_counts: Ref<Map<string, number>> = ref(new Map<string, number>())
 
     // ── Computed ──
     const kyou_list_view_height = computed(() => props.app_content_height)
+
+    // サイドバーのキーワード欄に出す、フォーカス列の未作成の件数
+    const focused_semantic_pending_count = computed(() =>
+        semantic_pending_counts.value.get(querys.value[focused_column_index.value]?.query_id) ?? 0)
 
     // 「操作してよい状態」をE2Eが決定論的に待つための信号。
     // 画面の表示/非表示には一切使わない(使うと初期検索を待たなくした意味がなくなる)
@@ -639,6 +645,7 @@ export function useMiColumns(options: {
 
             // 前の検索処理を中断する
             abort_controllers.get(query_id)?.abort()
+            semantic_pending_counts.value.delete(query_id)
 
             if (match_kyous_list.value[column_index]) {
                 match_kyous_list.value[column_index] = []
@@ -706,6 +713,7 @@ export function useMiColumns(options: {
             }
 
             match_kyous_list.value[column_index] = res.kyous
+            semantic_pending_counts.value.set(query_id, res.semantic_pending_count ?? 0)
             // フォーカス列以外の検索完了でfocused_kyous_list(カレンダー)を汚染しない
             if (column_index === focused_column_index.value && is_show_kyou_count_calendar.value) {
                 update_focused_kyous_list(column_index)
@@ -762,6 +770,7 @@ export function useMiColumns(options: {
                 abort_controllers.get(closed_query.query_id)?.abort()
                 abort_controllers.delete(closed_query.query_id)
                 search_seqs.delete(closed_query.query_id)
+                semantic_pending_counts.value.delete(closed_query.query_id)
             }
 
             match_kyous_list.value.splice(column_index, 1)
@@ -1292,6 +1301,7 @@ export function useMiColumns(options: {
         // Computed
         kyou_list_view_height,
         is_view_ready,
+        focused_semantic_pending_count,
 
         // Template event handlers
         toggle_drawer,

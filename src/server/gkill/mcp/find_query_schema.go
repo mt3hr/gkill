@@ -62,6 +62,12 @@ func buildFindQuerySchema() *jsonobj.Object {
 		"Keywords to exclude: drops entries whose text fields (same fields as words) or attached texts contain any of them. IDs are never matched. With words omitted or empty, the result is everything minus these matches.",
 		"items", jsonobj.Obj("type", "string"),
 	))
+	props.Set("semantic_text", jsonobj.Obj(
+		"type", "string",
+		"description",
+		"Find records by MEANING instead of by keyword: a short phrase or sentence in the user's language. Every other condition applies first, then only the closest records are kept (about 30 different texts). "+
+			"There is always a closest record, so judge each result yourself. Returned in date order, not by closeness. Use words when you know the exact wording. Details: gkill_get_mcp_help topic:search.",
+	))
 	props.Set("reps", jsonobj.Obj(
 		"type", "array",
 		"description",
@@ -129,7 +135,7 @@ func buildFindQuerySchema() *jsonobj.Object {
 	))
 	props.Set("update_time", jsonobj.Obj(
 		"type", "string",
-		"description", "Filter by last update time (records updated after this time); set to activate. "+ISODateTimeDesc+" or "+DateOnlyDesc,
+		"description", "Only records whose last update is this exact time (same second); it does NOT mean 'updated since'. The calendar range is ignored when it is set. "+ISODateTimeDesc+" or "+DateOnlyDesc,
 	))
 	props.Set("is_image_only", jsonobj.Obj("type", "boolean", "description", "Return only entries that have images attached."))
 	props.Set("for_mi", jsonobj.Obj("type", "boolean", "description", "Restrict the search to task entries — BOTH Mi and MiReKyou. Pair it with the include_*_mi flags that choose the timestamp projection (include_create_mi is assumed when none is given, with a note in warnings[]). Also decides which projection you see (with for_mi: mi_sort_type; without it: one collapsed representative per task). Details: gkill_get_mcp_help topic:mi."))

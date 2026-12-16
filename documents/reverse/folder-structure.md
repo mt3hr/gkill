@@ -138,18 +138,19 @@ src/server/
     │   ├── find_filter_helpers.go  # 検索フィルタヘルパー
     │   ├── find_kyou_context.go    # 検索コンテキスト
     │   ├── find/                   # 検索クエリ構造体
+    │   ├── semantic_search/        # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存。ADR-0118）
     │   ├── message/                # メッセージ/エラー構造体
-    │   ├── req_res/                # リクエスト/レスポンス構造体（210ファイル）
+    │   ├── req_res/                # リクエスト/レスポンス構造体（214ファイル）
     │   ├── kftl/                   # KFTLパーサー（バックエンド側、50ステートメント型）
     │   │   ├── kftl_factory.go     # ファクトリ（ステートメント生成、日本語/ASCII両プレフィックス）
     │   │   └── *.go                # 各ステートメント型実装
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（200ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（203ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
-    │       ├── gkill_server_api_address.go  # ルート表（101エンドポイント: 100 POST + 1 GET。パス・メソッド・認証区分・ハンドラの正本）
+    │       ├── gkill_server_api_address.go  # ルート表（103エンドポイント: 102 POST + 1 GET。パス・メソッド・認証区分・ハンドラの正本）
     │       ├── auth.go             # セッション認証ヘルパー
     │       ├── auth_context.go     # AuthContext構造体（認証済みコンテキスト）
     │       ├── auth_middleware.go  # authMiddleware / authWithReposMiddleware
@@ -157,7 +158,7 @@ src/server/
     │       ├── utils.go            # ユーティリティ関数
     │       ├── web_push.go         # WebPush通知
     │       ├── gkill_server_api_access_log.go  # アクセスログミドルウェア
-    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、130ファイル）
+    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、132ファイル）
     ├── plugin/                     # プラグイン作者向けSDK
     │   └── sdk/                    # sdk.Run / sdk.Handler / sdk.EnsureConfig
     │       ├── chatview/           # AI チャット系プラグインの本文 HTML（chatview.Message → HTML。head・チップ・折りたたみを1か所に。ADR-0315）
@@ -201,12 +202,15 @@ src/server/
     │   ├── external_tools.go       # 探す（$HOME/gkill/tools/ → PATH）
     │   ├── catalog.go              # 環境ごとの配布物の表（版を固定した URL・大きさ・SHA-256）
     │   ├── download.go             # 取得・照合・展開
-    │   └── install.go              # 入れる・外す・状態
+    │   ├── install.go              # 入れる・外す・状態
+    │   └── semantic_model.go       # 意味検索のモデルを探す（$HOME/gkill/tools/semantic/）
+    ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
     └── main/                       # エントリーポイント
         ├── common/                 # 共通初期化・CLIコマンド
         │   ├── common.go           # 初期化フロー、サブコマンド定義
         │   ├── add_tag.go          # add_tag サブコマンド（稼働中サーバの HTTP クライアント）
         │   ├── generate_plugin_cache.go # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
+        │   ├── generate_semantic_cache.go # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
         │   ├── password_admin.go   # reset_password サブコマンド、ローカル管理者セッションの発行
         │   ├── setup.go            # setup サブコマンド（Windows インストーラーが呼ぶ。移行・自動起動・プラグイン・アカウント）
         │   ├── autostart.go        # autostart サブコマンド（ログオン時タスク。Windows 専用）
@@ -365,7 +369,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1125キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1131キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 
@@ -410,7 +414,7 @@ src/tools/
 documents/
 ├── reverse/                          # リバースエンジニアリング設計資料集
 │   ├── README.md                     # 資料集の目次・推奨読み順
-│   ├── glossary.md                   # 用語集（102項目）
+│   ├── glossary.md                   # 用語集（103項目）
 │   ├── design-philosophy.md          # 設計思想
 │   ├── usecase.md                    # ユースケース一覧（95件）
 │   ├── er-diagram.md                 # ER図（Mermaid）
@@ -421,7 +425,7 @@ documents/
 │   ├── screen-transition.md          # 画面遷移図
 │   ├── screen-specs.md               # 画面仕様（項目定義）
 │   ├── frontend-architecture.md      # フロントエンド設計ガイド
-│   ├── api-endpoints.md              # APIエンドポイント一覧（101件）
+│   ├── api-endpoints.md              # APIエンドポイント一覧（103件）
 │   ├── cross-boundary-map.md         # 言語・プロセス境界の対応表（verify_docs が突き合わせる）
 │   ├── error-handling-and-security.md # エラー処理・セキュリティ
 │   ├── operations-guide.md           # 運用ガイド
@@ -464,7 +468,7 @@ $HOME/gkill/
 │   ├── share_kyou_info.db  # 共有設定
 │   └── gkill_notification_target.db  # プッシュ通知ターゲット
 ├── datas/                  # ユーザーデータ（デフォルトデータディレクトリ）
-├── caches/                 # キャッシュファイル（thumb_cache/, video_cache/, zip_cache/, local_rep_cache/, git_commit_log_cache/, plugin_cache/ 等）
+├── caches/                 # キャッシュファイル（thumb_cache/, video_cache/, zip_cache/, local_rep_cache/, git_commit_log_cache/, plugin_cache/, semantic_cache/ 等）
 ├── skills/                 # スキル（利用者が AI 向けに書く手順書。ADR-0634）
 │   └── <user_id>/          # 利用者ごと
 │       └── <name>/         # スキル1つ = ディレクトリ1つ（SKILL.md と付属ファイル。読み書きは gkill_server だけで、MCP と設定画面は HTTP API 経由）
@@ -480,7 +484,7 @@ $HOME/gkill/
 │   ├── gkill_mcp_read.log             # Read MCPサーバの統合ログ（gkill_log の別名ファイル群。レベル別の gkill_mcp_read_{error,warn,info,access,debug,trace,trace_sql}.log も同じ接頭辞）
 │   ├── gkill_mcp_write.log            # Write MCPサーバ（同上）
 │   └── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
-├── tools/                  # install_tools が入れた外部ツール（ffmpeg/。ADR-1006）
+├── tools/                  # install_tools が入れた外部ツール（ffmpeg/。ADR-1006）と意味検索のモデル（semantic/。ADR-0118）
 ├── lib/base_directory/     # ライブラリファイル
 └── tls/                    # TLS証明書（オプション）
     ├── cert.cer

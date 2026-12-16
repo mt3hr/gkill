@@ -1123,5 +1123,11 @@
     "DNOTE_EMPTY_EDIT_MESSAGE": "아직 아무것도 없습니다. 오른쪽 아래의 + 버튼에서 집계 항목, 집계 목록, 그래프를 추가할 수 있습니다.",
     "DNOTE_ADD_MENU_TITLE": "집계 항목, 집계 목록, 그래프 추가",
     "SKILL_MANIFEST_FORMAT_MESSAGE": "SKILL.md의 맨 앞에 다음 형식으로 이름과 설명을 적습니다(이름은 영문 소문자, 숫자, 하이픈, 최대 64자).",
-    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "지도를 불러오지 못했습니다. 인터넷에 연결되어 있는지 확인하고 페이지를 새로 고쳐 주세요. 그래도 안 되면 설정의 「Google Map API 키」도 확인해 주세요."
+    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "지도를 불러오지 못했습니다. 인터넷에 연결되어 있는지 확인하고 페이지를 새로 고쳐 주세요. 그래도 안 되면 설정의 「Google Map API 키」도 확인해 주세요.",
+    "SEMANTIC_QUERY_TITLE": "의미",
+    "SEMANTIC_PENDING_COUNT_MESSAGE": "의미 검색용 데이터가 아직 없는 기록: {count}건",
+    "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE": "의미 검색 모델을 불러올 수 없어 의미로 검색하지 못했습니다",
+    "SHARE_SEMANTIC_QUERY_NOT_SUPPORTED_MESSAGE": "의미 검색을 사용한 조건은 공유할 수 없습니다. 키워드 입력란을 And 또는 Or로 전환해 주세요",
+    "SUCCESS_UPDATE_SEMANTIC_CACHE_MESSAGE": "의미 검색용 데이터를 업데이트했습니다",
+    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "의미 검색용 데이터를 업데이트하지 못했습니다"
 }

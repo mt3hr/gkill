@@ -220,7 +220,7 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 			normalized.Set(key, int64sToAny(items))
 			continue
 		}
-		if key == "mi_board_name" {
+		if key == "mi_board_name" || key == "semantic_text" {
 			s, err := AssertTrimmedString(value, field)
 			if err != nil {
 				return nil, err

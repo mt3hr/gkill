@@ -72,6 +72,19 @@ try {
   // ignore — may have locked files from previous run
 }
 fs.cpSync(sampleDataDir, sampleTestHome, { recursive: true })
+// 意味検索のモデル（試験用の小さなもの）は、サンプル用のホームにだけ置く。
+// 本体のホームには置かない —— モデルが無い環境の画面（「意味」を出さない）で他の spec を流すため。
+const semanticModelVersion = 'e2e-tiny'
+const semanticDir = path.join(sampleTestHome, 'tools', 'semantic')
+fs.cpSync(
+  path.join(process.cwd(), 'src', 'server', 'gkill', 'semantic', 'testdata', 'tiny'),
+  path.join(semanticDir, semanticModelVersion),
+  { recursive: true },
+)
+fs.writeFileSync(
+  path.join(semanticDir, 'installed.json'),
+  JSON.stringify({ version: semanticModelVersion, source: 'gkill', dir: semanticModelVersion }),
+)
 
 // 2. Allocate free ports and start gkill_server with test home
 const [gkillPort, vitePort, samplePort] = await getFreePorts(3)
@@ -252,6 +265,7 @@ try {
         GKILL_E2E_BASE_URL: gkillBaseUrl,
         GKILL_E2E_VITE_URL: viteBaseUrl,
         GKILL_E2E_SAMPLE_URL: sampleBaseUrl,
+        GKILL_E2E_SAMPLE_HOME: sampleTestHome,
       },
     })
   } catch (e) {

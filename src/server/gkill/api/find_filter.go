@@ -14,6 +14,7 @@ import (
 
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -345,6 +346,17 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish refilterOverriddenKyousForMi", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
 
+	// 意味検索は最後に掛ける。「近いほうから何件」で切るので、先に掛けると、後の絞り込み（タグ・非表示タグ・
+	// 地図など）で落ちる記録が枠を使ってしまう。
+	if findQuery.HasSemanticFilter() {
+		phaseTimer.Mark("post_filters")
+		findKyouContext.MatchKyousCurrent, err = semantic_search.Filter(ctx, userID, findKyouContext.Repositories, *findQuery.SemanticText, findKyouContext.MatchKyousCurrent)
+		if err != nil {
+			return nil, nil, fmt.Errorf("error at filter kyous by semantic text: %w", err)
+		}
+		phaseTimer.Mark("semantic")
+	}
+
 	// 先に総数を数えてから確保する。事前確保しないと数十万件で二十回近い再確保が起き、
 	// そのたびに確保済みぶん(最終的に百MB級)をコピーし直すことになる。
 	// マップをもう1周するほうが遥かに安い。
@@ -371,6 +383,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		"match_reps", len(findKyouContext.MatchReps),
 		"pruned_reps", prunedReps,
 		"has_words", findQuery.HasWordFilter(),
+		"has_semantic", findQuery.HasSemanticFilter(),
 		"text_hits", len(findKyouContext.MatchTexts),
 		"results", len(findKyouContext.ResultKyous),
 		"slow_reps", repStat.SlowRepsSummary())

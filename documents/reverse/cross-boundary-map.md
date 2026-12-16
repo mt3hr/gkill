@@ -48,7 +48,7 @@ flowchart LR
   API -- "§10 子プロセス" --> FF["ffmpeg / ffprobe / vips"]
 ```
 
-## 2. Web クライアント → Go（HTTP /api、全101ルート）
+## 2. Web クライアント → Go（HTTP /api、全103ルート）
 
 ### 2.1 対応表
 
@@ -150,6 +150,8 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/get_text_histories_by_text_id` | POST | authSessionRepos | `get_text_history_by_text_id()` ※ `get_text_histories_by_text_id_address` | MCP | `HandleGetTextHistoriesByTextID` | handle_get_text_histories_by_text_id.go | `UsecaseCtx.GetTextHistoriesByTextID` | GetTextHistoryByTextIDRequest / GetTextHistoryByTextIDResponse ※ | = |
 | `/api/get_gkill_notification_histories_by_notification_id` | POST | authSessionRepos | `get_notification_history_by_notification_id()` ※ `get_notification_histories_by_notification_id_address` | MCP | `HandleGetNotificationHistoriesByNotificationID` | handle_get_notification_histories_by_notification_id.go ※ | `UsecaseCtx.GetNotificationHistoriesByNotificationID` | GetNotificationHistoryByNotificationIDRequest / GetNotificationHistoryByNotificationIDResponse ※ | = |
 | `/api/get_gps_log` | POST | authSessionRepos | `get_gps_log()` | MCP | `HandleGetGPSLog` | handle_get_gps_log.go | 直接: `repositories.GPSLogReps` | GetGPSLogRequest / GetGPSLogResponse | = |
+| `/api/get_semantic_pending_texts` | POST | authSessionRepos | — 非Web | CLI | `HandleGetSemanticPendingTexts` | handle_get_semantic_pending_texts.go | 直接: `semantic_search.PendingTexts` | GetSemanticPendingTextsRequest / GetSemanticPendingTextsResponse | — |
+| `/api/add_semantic_vectors` | POST | authSessionRepos | — 非Web | CLI | `HandleAddSemanticVectors` | handle_add_semantic_vectors.go | 直接: `semantic_search.AddVectors` | AddSemanticVectorsRequest / AddSemanticVectorsResponse | — |
 | `/api/add_share_kyou_list_info` | POST | authSessionRepos | `add_share_kyou_list_info()` | — | `HandleAddShareKyouListInfo` | handle_add_share_kyou_list_info.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | AddShareKyouListInfoRequest / AddShareKyouListInfoResponse | = |
 | `/api/update_share_kyou_list_info` | POST | authSessionRepos | `update_share_kyou_list_info()` | — | `HandleUpdateShareKyouListInfo` | handle_update_share_kyou_list_info.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | UpdateShareKyouListInfoRequest / UpdateShareKyouListInfoResponse | = |
 | `/api/get_share_kyou_list_infos` | POST | authSessionRepos | `get_share_kyou_list_infos()` | — | `HandleGetShareKyouListInfos` | handle_get_share_kyou_list_infos.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | GetShareKyouListInfosRequest / GetShareKyouListInfosResponse | = |
@@ -408,6 +410,8 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | パス | サブコマンド | 置き場所 |
 |---|---|---|
 | `/api/update_cache` | `update_cache` | common.go |
+| `/api/get_semantic_pending_texts` | `generate_semantic_cache` | generate_semantic_cache.go |
+| `/api/add_semantic_vectors` | `generate_semantic_cache` | generate_semantic_cache.go |
 | `/api/get_all_rep_names` | `add_tag` | add_tag.go |
 | `/api/get_kyous` | `add_tag`（ルールの検索条件で2回） | add_tag.go |
 | `/api/add_tag` | `add_tag` | add_tag.go |
@@ -555,6 +559,8 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | `account.go` | Go だけ | 他の要求に埋め込む構造体 |
 | `add_kyou_info_request.go` | Go だけ | どのハンドラも使っていない（エラーコードの定数名にだけ名前が残る） |
 | `add_kyou_info_response.go` | Go だけ | 同上 |
+| `add_semantic_vectors_request.go` | Go だけ | CLI 専用 |
+| `add_semantic_vectors_response.go` | Go だけ | CLI 専用 |
 | `add_share_kyou_list_info_request.go` | Go だけ | TS は add-share-kyou-list-infos-request.ts（複数形） |
 | `add_time_is_request.go` | Go だけ | TS は add-timeis-request.ts（型名も `AddTimeis` と `AddTimeIs` で違う） |
 | `add_time_is_response.go` | Go だけ | TS は add-timeis-response.ts |
@@ -564,6 +570,8 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | `get_notifications_history_by_text_id_request.go` | Go だけ | 中の型は `GetNotificationHistoryByNotificationIDRequest`。TS は get-notification-history-by-notification-id-request.ts |
 | `get_rep_infos_mcp_request.go` | Go だけ | MCP 専用 |
 | `get_rep_infos_mcp_response.go` | Go だけ | MCP 専用 |
+| `get_semantic_pending_texts_request.go` | Go だけ | CLI 専用 |
+| `get_semantic_pending_texts_response.go` | Go だけ | CLI 専用 |
 | `reload_repositoriers_request.go` | Go だけ | ファイル名の綴り誤り。TS は reload-repositories-request.ts |
 | `share_kyou_list_info.go` | Go だけ | 共有リストの要求に埋め込む構造体 |
 | `skill_types.go` | Go だけ | スキルの部品の型をまとめたもの（TS は各応答のファイルに持つ） |

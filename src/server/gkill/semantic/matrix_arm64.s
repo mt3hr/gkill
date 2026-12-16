@@ -1,0 +1,54 @@
+#include "textflag.h"
+
+// func dots2x4SIMD(sums *[8]float32, xa, xb, w *float32, stride, n int)
+//
+// V0〜V3 が xa と w の4行、V4〜V7 が xb と w の4行の途中の合計。
+TEXT ·dots2x4SIMD(SB), NOSPLIT, $0-48
+	MOVD sums+0(FP), R0
+	MOVD xa+8(FP), R1
+	MOVD xb+16(FP), R2
+	MOVD w+24(FP), R3
+	MOVD stride+32(FP), R7
+	MOVD n+40(FP), R8
+	LSL  $2, R7, R7
+	ADD  R7, R3, R4
+	ADD  R7, R4, R5
+	ADD  R7, R5, R6
+	VEOR V0.B16, V0.B16, V0.B16
+	VEOR V1.B16, V1.B16, V1.B16
+	VEOR V2.B16, V2.B16, V2.B16
+	VEOR V3.B16, V3.B16, V3.B16
+	VEOR V4.B16, V4.B16, V4.B16
+	VEOR V5.B16, V5.B16, V5.B16
+	VEOR V6.B16, V6.B16, V6.B16
+	VEOR V7.B16, V7.B16, V7.B16
+
+loop:
+	VLD1.P 16(R1), [V8.S4]
+	VLD1.P 16(R2), [V9.S4]
+	VLD1.P 16(R3), [V10.S4]
+	VLD1.P 16(R4), [V11.S4]
+	VLD1.P 16(R5), [V12.S4]
+	VLD1.P 16(R6), [V13.S4]
+	VFMLA  V8.S4, V10.S4, V0.S4
+	VFMLA  V8.S4, V11.S4, V1.S4
+	VFMLA  V8.S4, V12.S4, V2.S4
+	VFMLA  V8.S4, V13.S4, V3.S4
+	VFMLA  V9.S4, V10.S4, V4.S4
+	VFMLA  V9.S4, V11.S4, V5.S4
+	VFMLA  V9.S4, V12.S4, V6.S4
+	VFMLA  V9.S4, V13.S4, V7.S4
+	SUBS   $4, R8, R8
+	BNE    loop
+
+	// 4つの合計を、それぞれ1つの数にまとめて並べる。
+	// 隣どうしを足す命令（FADDP）は Go のアセンブラに無いので、命令の値を直接書く
+	WORD   $0x6E21D400 // FADDP V0.4S, V0.4S, V1.4S
+	WORD   $0x6E23D442 // FADDP V2.4S, V2.4S, V3.4S
+	WORD   $0x6E22D400 // FADDP V0.4S, V0.4S, V2.4S
+	WORD   $0x6E25D484 // FADDP V4.4S, V4.4S, V5.4S
+	WORD   $0x6E27D4C6 // FADDP V6.4S, V6.4S, V7.4S
+	WORD   $0x6E26D484 // FADDP V4.4S, V4.4S, V6.4S
+	VST1.P [V0.S4], 16(R0)
+	VST1   [V4.S4], (R0)
+	RET

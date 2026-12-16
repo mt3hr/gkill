@@ -18,7 +18,7 @@
  * 子ビューはテンプレートrefがnullのままなので、generate_query の子由来ブロックはスキップされる。
  * 実編集の再現はrefへfakeを差して行う。
  */
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 // req_res は GkillAPIRequest を継承する。GkillAPIRequest→GkillAPI→ApplicationConfig→req_res の
 // 循環importがあるため、本番同様に gkill-api を先に評価させないと class extends が undefined になる
@@ -28,6 +28,7 @@ import { nextTick, reactive } from 'vue'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { deep_equals } from '@/classes/deep-equals'
+import { useKeywordQuery } from '@/classes/use-keyword-query'
 import { useRykvQueryEditorSideBar } from '@/classes/use-rykv-query-editor-side-bar'
 import { useMiQueryEditorSidebar } from '@/classes/use-mi-query-editor-sidebar'
 import type { RykvQueryEditorSidebarProps } from '@/pages/views/rykv-query-editor-sidebar-props'
@@ -178,6 +179,7 @@ describe('rykvサイドバーの機械的updated_query遮断', () => {
             get_use_words: () => true,
             get_use_word_and_search: () => false,
             get_keywords: () => '写真',
+            get_semantic_text: () => null,
         } as unknown as typeof view.keyword_query.value
 
         view.emits_current_query()
@@ -215,6 +217,7 @@ describe('miサイドバーの機械的updated_query遮断', () => {
             get_use_words: () => true,
             get_use_word_and_search: () => true,
             get_keywords: () => '牛乳',
+            get_semantic_text: () => null,
         } as unknown as typeof view.keyword_query.value
 
         view.emits_current_query()
@@ -226,5 +229,63 @@ describe('miサイドバーの機械的updated_query遮断', () => {
         expect(payload.words_and).toBe(true)
         expect(payload.keywords).toBe('牛乳')
         expect(payload.query_id).toBe('mi-column-1')
+    })
+})
+
+// キーワード欄は本物（useKeywordQuery）をつなぐ。欄と条件のどちらかだけが「意味」になると、
+// 触っていないのに検索し直すか、選んだのに送られないかのどちらかになる
+describe.each([
+    ['rykv', createRykvView],
+    ['mi', createMiView],
+] as Array<[string, () => ReturnType<typeof createRykvView>]>)('%sサイドバーの意味検索', (_name, create) => {
+    async function create_connected_view() {
+        const { view, props, emitted } = create()
+        const base = view.generate_query('column-1')
+        base.semantic_text = '旅行に行きたかった頃'
+        base.keywords = '旅行に行きたかった頃'
+        const keyword_props = reactive({ find_kyou_query: base, application_config: new ApplicationConfig(), inited: true })
+        const keyword_view = useKeywordQuery({ props: keyword_props as never, emits: vi.fn() as never })
+        view.keyword_query.value = keyword_view as unknown as typeof view.keyword_query.value
+        props.find_kyou_query = base
+        keyword_props.find_kyou_query = base.clone()
+        await nextTick()
+        await nextTick()
+        return { view, emitted, keyword_view }
+    }
+
+    test('「意味」の列の条件を同期した直後は emit しない', async () => {
+        const { view, emitted } = await create_connected_view()
+        view.emits_current_query()
+        expect(updated_query_events(emitted)).toHaveLength(0)
+    })
+
+    test('And に切り替えると words に、「意味」へ戻すと semantic_text になる', async () => {
+        const { view, emitted, keyword_view } = await create_connected_view()
+
+        keyword_view.onChangedSearchMode('and')
+        view.emits_current_query()
+        const to_words = updated_query_events(emitted)[0].payload as FindKyouQuery
+        expect(to_words.words).toEqual([])
+        expect(to_words.not_words).toEqual([])
+        expect(to_words.words_and).toBe(true)
+        expect(to_words.semantic_text).toBeNull()
+        expect(to_words.keywords, '入れた文は残る').toBe('旅行に行きたかった頃')
+
+        keyword_view.onChangedSearchMode('semantic')
+        keyword_view.cloned_find_query.value.keywords = '別の文'
+        view.emits_current_query()
+        const to_semantic = updated_query_events(emitted)[1].payload as FindKyouQuery
+        expect(to_semantic.semantic_text).toBe('別の文')
+        expect(to_semantic.words, 'ワード検索と同時に掛けない').toBeNull()
+        expect(to_semantic.not_words).toBeNull()
+    })
+
+    test('クリアで意味検索も外れる', async () => {
+        const { view, emitted } = await create_connected_view()
+        view.emits_cleard_keyword_query()
+        const cleared = updated_query_events(emitted)[0].payload as FindKyouQuery
+        expect(cleared.semantic_text).toBeNull()
+        expect(cleared.words).toBeNull()
+        expect(cleared.keywords).toBe('')
     })
 })

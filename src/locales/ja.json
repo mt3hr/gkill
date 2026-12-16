@@ -1123,5 +1123,11 @@
     "DNOTE_EMPTY_EDIT_MESSAGE": "まだ何もありません。右下の＋ボタンから、集計項目・集計リスト・グラフを追加できます。",
     "DNOTE_ADD_MENU_TITLE": "集計項目・集計リスト・グラフを追加",
     "SKILL_MANIFEST_FORMAT_MESSAGE": "SKILL.md の先頭には、次の形で名前と説明を書きます（名前は英小文字・数字・ハイフン、64文字まで）。",
-    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "地図を読み込めませんでした。インターネットにつながっているかを確かめて、ページを再読み込みしてください。直らないときは、設定の「GoogleMapAPIキー」も確かめてください。"
+    "GOOGLE_MAP_LOAD_FAILED_MESSAGE": "地図を読み込めませんでした。インターネットにつながっているかを確かめて、ページを再読み込みしてください。直らないときは、設定の「GoogleMapAPIキー」も確かめてください。",
+    "SEMANTIC_QUERY_TITLE": "意味",
+    "SEMANTIC_PENDING_COUNT_MESSAGE": "意味検索用のデータが未作成の記録: {count}件",
+    "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE": "意味検索のモデルを読み込めないため、意味で探せませんでした",
+    "SHARE_SEMANTIC_QUERY_NOT_SUPPORTED_MESSAGE": "意味検索を使った条件は共有できません。キーワード欄を And か Or に切り替えてください",
+    "SUCCESS_UPDATE_SEMANTIC_CACHE_MESSAGE": "意味検索用のデータを更新しました",
+    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "意味検索用のデータを更新できませんでした"
 }

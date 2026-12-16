@@ -28,7 +28,7 @@
 
 > どちらも名前付きスライス型で、**成功時（nil）でも `"errors": []` / `"messages": []` として出る**（`message.GkillErrors` / `GkillMessages` の `MarshalJSON`。2026-09-15 までは `null` だった）。TypeScript 側の `res.errors ?? []` のガードは古い応答のために残してある。
 
-## 全ファイル一覧（210ファイル: 型定義208 + テスト 2）
+## 全ファイル一覧（214ファイル: 型定義212 + テスト 2）
 
 ### 認証系（10ファイル）
 
@@ -153,6 +153,15 @@
 | `open_file_request.go` / `open_file_response.go` | ファイルを開く |
 | `browse_zip_contents_request.go` / `browse_zip_contents_response.go` | ZIP ファイル内容閲覧 |
 | `get_idf_kyou_by_relative_path_request.go` / `get_idf_kyou_by_relative_path_response.go` | 相対パスによる IDFKyou 解決（Markdown 内相対リンク用） |
+
+### 意味検索系（4ファイル）
+
+CLI の `generate_semantic_cache` だけが使う（ADR-0118）。
+
+| ファイル | 説明 |
+|---------|------|
+| `get_semantic_pending_texts_request.go` / `get_semantic_pending_texts_response.go` | ベクトルが未作成の文の一覧 |
+| `add_semantic_vectors_request.go` / `add_semantic_vectors_response.go` | 計算したベクトルの登録 |
 
 ### プラグイン系（8ファイル）
 

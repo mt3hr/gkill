@@ -10,6 +10,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
@@ -158,6 +159,7 @@ func (g *GkillServerAPI) HandleGetApplicationConfig(w http.ResponseWriter, r *ht
 
 	applicationConfig.AccountIsAdmin = auth.Account.IsAdmin
 	applicationConfig.SessionIsLocal = isLocalAppRequest(session, r)
+	applicationConfig.IsSemanticSearchAvailable = semantic_search.IsAvailable()
 	response.ApplicationConfig = applicationConfig
 
 	response.ApplicationConfig.UserID = userID

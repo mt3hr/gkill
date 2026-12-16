@@ -45,6 +45,7 @@
                 :application_config="application_config" :gkill_api="gkill_api"
                 :app_title_bar_height="app_title_bar_height" :app_content_height="app_content_height"
                 :app_content_width="app_content_width" :find_kyou_query="focused_query"
+                :semantic_pending_count="focused_semantic_pending_count"
                 :inited="false /* これは見られないのでfalseのままでOK */"
                 @requested_search="onSidebarRequestedSearch"
                 @requested_export_kyou_html="emits('requested_export_kyou_html')"
@@ -206,6 +207,7 @@ const {
     // Computed
     kyou_list_view_height,
     is_view_ready,
+    focused_semantic_pending_count,
 
     // Template event handlers
     toggle_drawer,

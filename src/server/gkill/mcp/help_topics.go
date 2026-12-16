@@ -46,6 +46,16 @@ const searchTopic = "gkill_get_kyous searches life-log entries (kyou) and return
 	"because gkill would otherwise silently drop the location condition), playing_time, period_of_time_*, update_time. " +
 	"The server always applies only_latest_data=true. Results come back newest first by related_time, ties by id " +
 	"ascending.\n\n" +
+	"Searching by meaning: query.semantic_text takes a short phrase or sentence and finds records that are close in " +
+	"meaning even when they share no word with it. All other query conditions (dates, tags, rep_types, words ...) are " +
+	"applied first, and the closest of what remains are kept: up to 30 different texts, and up to 5 newest records for " +
+	"each identical text. Top-level create_apps / update_apps / num_min / num_max / idf_kinds are applied " +
+	"AFTER that, so they can only shrink the result — narrow with query fields or data_types instead. Something is always the closest, " +
+	"so a result does not mean a match: read the texts and judge. Results are in date order, not by closeness, so read " +
+	"all pages before answering. It searches memos, attached texts, task / TimeIs / numeric / expense titles, bookmark " +
+	"titles and descriptions and git commit messages — not plugin content, file contents or mood values. It is weak on " +
+	"proper nouns and very short phrases; use query.words for those. warnings[] says when the model is not installed or " +
+	"when some records are not prepared for it yet.\n\n" +
 	"Common query patterns: date range {calendar_start_time:\"2026-03-01\", calendar_end_time:\"2026-03-07\"}; " +
 	"keyword {words:[\"keyword\"]}; tag {tags:[\"tagname\"]}; tasks {for_mi:true, mi_check_state:\"uncheck\", " +
 	"include_create_mi:true} (for_mi needs at least one include_*_mi flag or it returns nothing — see topic mi).\n\n" +
