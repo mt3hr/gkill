@@ -1,20 +1,20 @@
-// 1本目（セットアップ編）の本編。clean の VM で、GitHub のリリースからインストーラーを落として入れ、
+// 1本目（セットアップ編）の本編。clean の VM で、GitHub のリリースからインストーラーをダウンロードして入れ、
 // 初めて開き、アプリ（PWA）として入れ、サンプルデータを開くまでを、本物のマウスとキーボードで操作する。
-// つかみ（sample_ready で撮る集計の画面）は別のテイクにする。
+// 冒頭部分（sample_ready で撮る集計の画面）は別のテイクにする。
 //
-// 要素の掴み方:
+// 要素の指定のしかた:
 //   - Web のページ（GitHub・gkill）は Playwright の要素（CDP）
 //   - Edge の枠・エクスプローラー・インストーラーは UI Automation の名前（言語ごとの文言は LABELS）
-//   - SmartScreen・添付ファイルの警告は UI Automation から見えない（権限の高い窓）ので、
-//     画面の座標で押す（VM の画面の大きさは仕様値で固定。窓は画面の中央に出る）
+//   - SmartScreen・添付ファイルの警告は UI Automation から見えない（権限の高いウィンドウ）ので、
+//     画面の座標で押す（VM の画面の大きさは仕様値で固定。ウィンドウは画面の中央に出る）
 import { passToolsPage } from '../setup_wizard.mjs'
 import { waitFor } from '../vbox.mjs'
 
-// どの版を入れるかは、リリースのページの最新版（latest）に任せる。名前は版を含むので正規表現で掴む（リンクの文字は前後に空白を含むので ^ $ を付けない）
+// どのバージョンを入れるかは、リリースのページの最新版（latest）に任せる。名前はバージョンを含むので正規表現で指定する（リンクの文字は前後に空白を含むので ^ $ を付けない）
 const RELEASE_URL = 'https://github.com/mt3hr/gkill/releases/latest'
 const SETUP_ASSET = /gkill_setup_[0-9.]+\.exe/
 const SAMPLE_ASSET = /gkill_sample_data_[0-9.]+\.zip/
-// 待つだけの区間の早送りの倍率（仕様値）。インストールの進みは長いので強めに詰める。
+// 待つだけの区間の早送りの倍率（仕様値）。インストールの進みは長いので大きめにする。
 // 画面が出るのを待つところはすべて早送りで囲む（すぐ済んだ待ちは capture_vm が区間に残さない）
 const FAST = { install: 8, wait: 4 }
 
@@ -39,9 +39,9 @@ const LABELS = {
         extractAll: 'すべて展開...',
         extractWindow: '圧縮 (ZIP 形式) フォルダーの展開',
         extractButton: '展開(E)',
-        // UI Automation から見えない窓は、前面の窓の名前で出たのを確かめる
+        // UI Automation から見えないウィンドウは、前面のウィンドウの名前で出たのを確かめる
         attachmentWarningTitle: 'セキュリティの警告$',
-        // 記録ビューの下の帯。記録を読み終えると件数が出る（読み込み中は「取得中」）
+        // 記録ビューの下のバー。記録を読み終えると件数が出る（読み込み中は「取得中」）
         recordCount: /^[0-9]+件のアイテム$/,
     },
     // インストーラーの文言は Inno Setup の Default.isl と gkill.iss の値（& と「 >」を除いたもの。UI Automation の名前）、gkill の文言は src/locales/en.json の値
@@ -69,11 +69,11 @@ const LABELS = {
     },
 }
 
-// 画面の座標で押す窓（VM の画面の大きさ（仕様値 1920x1080、vm_commands.mjs の VM_DEFAULTS）で測った位置。
-// 窓は画面の中央に出るので、言語が同じなら位置は変わらない）
+// 画面の座標で押すウィンドウ（VM の画面の大きさ（仕様値 1920x1080、vm_commands.mjs の VM_DEFAULTS）で測った位置。
+// ウィンドウは画面の中央に出るので、言語が同じなら位置は変わらない）
 const FIXED_POINTS = {
     ja: {
-        // SmartScreen の窓の青い背景の1点と、その色（仕様値。窓が出たかを色で確かめる）
+        // SmartScreen のウィンドウの青い背景の1点と、その色（仕様値。ウィンドウが出たかを色で確かめる）
         smartScreenProbe: { x: 960, y: 600, rgb: [0, 103, 192] },
         smartScreenMoreInfo: { x: 745, y: 456 },
         smartScreenRun: { x: 1046, y: 706 },
@@ -103,7 +103,7 @@ function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-// UI Automation から見えない窓が出るまで、窓の中の1点の色で待つ
+// UI Automation から見えないウィンドウが出るまで、ウィンドウの中の1点の色で待つ
 async function waitForColor(ctx, probe, { timeoutMs = 30000, what } = {}) {
     return waitFor(async () => {
         const c = await ctx.agent.request('pixel', { x: probe.x, y: probe.y })
@@ -111,11 +111,11 @@ async function waitForColor(ctx, probe, { timeoutMs = 30000, what } = {}) {
     }, { timeoutMs, intervalMs: 300, what: what ?? `(${probe.x}, ${probe.y}) の色が ${probe.rgb.join(',')} になる` })
 }
 
-// 前面の窓の名前が合うまで待つ（UI Automation から見えない窓でも名前は取れる）
+// 前面のウィンドウの名前が合うまで待つ（UI Automation から見えないウィンドウでも名前は取れる）
 async function waitForForeground(ctx, pattern, { timeoutMs = 30000, what } = {}) {
     const re = new RegExp(pattern)
     return waitFor(async () => re.test((await ctx.agent.request('foreground')).title ?? ''),
-        { timeoutMs, intervalMs: 300, what: what ?? `前面の窓 ${pattern}` })
+        { timeoutMs, intervalMs: 300, what: what ?? `前面のウィンドウ ${pattern}` })
 }
 
 // UI Automation の要素が現れるまで待つ（見つからない間は uia_find が投げる）
@@ -129,7 +129,7 @@ async function waitForUia(ctx, target, { timeoutMs = 30000, what } = {}) {
     }, { timeoutMs, intervalMs: 500, what: what ?? JSON.stringify(target) })
 }
 
-// URL が合うタブ（PWA の窓も含む）が現れるまで待ち、入力の基準のタブにする
+// URL が合うタブ（PWA のウィンドウも含む）が現れるまで待ち、入力の基準になるタブにする
 async function usePage(ctx, pattern, { timeoutMs = 60000 } = {}) {
     const page = await waitFor(() => ctx.browser.contexts().flatMap((c) => c.pages()).find((p) => pattern.test(p.url())),
         { timeoutMs, intervalMs: 500, what: `${pattern} を開いたタブ` })
@@ -137,7 +137,7 @@ async function usePage(ctx, pattern, { timeoutMs = 60000 } = {}) {
     return page
 }
 
-// ページの上にマウスを置き、要素が画面に入るまでホイールで送る
+// ページの上にマウスを置き、要素が画面に入るまでホイールでスクロールする
 async function wheelUntilVisible(ctx, locator, { maxTicks = 40 } = {}) {
     const viewport = await ctx.agent.request('edge_viewport')
     await ctx.input.hover({ x: Math.round((viewport.left + viewport.right) / 2), y: Math.round((viewport.top + viewport.bottom) * 0.6) })
@@ -175,7 +175,7 @@ async function waitUntilStill(locator, { timeoutMs = 5000 } = {}) {
 }
 
 // マウスを要素に合わせ、ブラウザから見て本当にその要素の上にある（:hover）ことを確かめてから押す。
-// 押す位置は前面の Edge の窓の描画領域から求めるが、PWA の窓と行き来した後はその基準がずれて、隣の行を押すことがある。
+// 押す位置は前面の Edge のウィンドウの描画領域から求めるが、PWA のウィンドウと行き来した後はその基準がずれて、隣の行を押すことがある。
 // ずれていれば、カーソルの下にある要素と狙う要素の縦の差だけ動かし直す
 async function clickHovered(ctx, page, locator, { attempts = 4 } = {}) {
     await ctx.input.hover(locator)
@@ -201,7 +201,7 @@ async function clickHovered(ctx, page, locator, { attempts = 4 } = {}) {
     throw new Error('マウスを要素に合わせられませんでした')
 }
 
-// Edge のダウンロードの吹き出しに、ファイルを開くリンクが出る（落とし終わる）まで待つ
+// Edge のダウンロードの吹き出しに、ファイルを開くリンクが出る（ダウンロードし終わる）まで待つ
 async function waitForDownload(ctx, { timeoutMs = 180000 } = {}) {
     const l = labels(ctx)
     await waitForUia(ctx, { windowMatch: 'Edge$', name: l.edgeDownloadsOpenFile, controlType: 'Hyperlink' }, { timeoutMs, what: 'ダウンロードの完了' })
@@ -220,7 +220,7 @@ export const take = {
     },
     scenes: [
         {
-            // GitHub のリリースのページで、数多く並ぶ Assets からインストーラーを選んで落とす
+            // GitHub のリリースのページで、数多く並ぶ Assets からインストーラーを選んでダウンロードする
             id: 'v1_download',
             async act(ctx) {
                 const link = ctx.page.locator('a', { hasText: SETUP_ASSET })
@@ -244,12 +244,12 @@ export const take = {
                 await ctx.input.click({ uia: setupItem }, { count: 2 })
             },
             async settle(ctx) {
-                // SmartScreen の窓は UI Automation から見えないので、窓の色で出たのを確かめる（出るまでの時間は毎回違う）
-                await ctx.fastForward(FAST.wait, () => waitForColor(ctx, points(ctx).smartScreenProbe, { timeoutMs: 60000, what: 'SmartScreen の窓' }))
+                // SmartScreen のウィンドウは UI Automation から見えないので、ウィンドウの色で出たのを確かめる（出るまでの時間は毎回違う）
+                await ctx.fastForward(FAST.wait, () => waitForColor(ctx, points(ctx).smartScreenProbe, { timeoutMs: 60000, what: 'SmartScreen のウィンドウ' }))
             },
         },
         {
-            // SmartScreen →「詳細情報」→「実行」。説明の1文目（確認が出る）の間は窓を見せてから押す。
+            // SmartScreen →「詳細情報」→「実行」。説明の1文目（確認が出る）の間はウィンドウを見せてから押す。
             // インストーラーが出るまでの待ちは、説明を読み終えてから（settle）
             id: 'v1_smartscreen',
             async act(ctx) {
@@ -265,7 +265,7 @@ export const take = {
             },
         },
         {
-            // クイックインストール（既定）で入れる。終わると「gkill を開く」に印が付いたまま「完了」を押す。
+            // クイックインストール（デフォルト）で入れる。終わると「gkill を開く」にチェックが付いたまま「完了」を押す。
             // ブラウザで gkill が開くまでの待ちは、説明を読み終えてから（settle）
             id: 'v1_install',
             async act(ctx) {
@@ -280,7 +280,7 @@ export const take = {
                 await ctx.input.click({ uia: install })
                 // インストールの進みを待つ間は早送りにする
                 await ctx.fastForward(FAST.install, () => waitForUia(ctx, { windowMatch: l.setupWindow, nameMatch: l.setupFinishPage }, { timeoutMs: 180000, what: 'インストールの完了' }))
-                // 「完了」で既定のブラウザが gkill を開く。撮影中の Edge で開かせる関連付けは消されることがあるので書き直す
+                // 「完了」でデフォルトのブラウザが gkill を開く。撮影中の Edge で開かせる関連付けは消されることがあるので書き直す
                 await ctx.agent.request('edge_url_handler')
                 await ctx.input.click({ uia: { windowMatch: l.setupWindow, name: l.setupFinish } })
             },
@@ -297,11 +297,11 @@ export const take = {
             },
         },
         {
-            // アドレスバーの「アプリをインストール」→「インストール」→ PWA の窓が開く →「許可」
+            // アドレスバーの「アプリをインストール」→「インストール」→ PWA のウィンドウが開く →「許可」
             id: 'v1_pwa',
             async act(ctx) {
                 const l = labels(ctx)
-                // アイコンは表示の直後に「gkill アプリをインストール」の札へ広がることがあり、広がる途中に押すと確認が開かない。
+                // アイコンは表示の直後に「gkill アプリをインストール」のラベルへ広がることがあり、広がる途中に押すと確認が開かない。
                 // 確認が出なければ、広がり終えたアイコンをもう一度押す
                 const icon = { uia: { windowMatch: 'Edge$', nameMatch: l.pwaInstallIcon, controlType: 'Button' } }
                 const confirm = { nameMatch: l.pwaInstallConfirm, controlType: 'Button' }
@@ -324,7 +324,7 @@ export const take = {
             },
         },
         {
-            // リリースのページへ戻ってサンプルデータの zip を落とし、展開して LAUNCH のバッチを開く
+            // リリースのページへ戻ってサンプルデータの zip をダウンロードし、展開して LAUNCH のバッチを開く
             id: 'v1_sample_data',
             async act(ctx) {
                 const l = labels(ctx)
@@ -332,12 +332,12 @@ export const take = {
                 const release = await usePage(ctx, /github\.com\/mt3hr\/gkill\/releases\/tag\//)
                 await release.bringToFront()
                 await sleep(1000)
-                // bringToFront はタブを選ぶだけで、PWA の窓が前面のまま残ることがある。要素を押す位置は前面の Edge の窓から
-                // 求めるので、そのままだと PWA の窓の上端を基準に押して、上の行を押してしまう。リリースの窓のタブを押して前に出す
+                // bringToFront はタブを選ぶだけで、PWA のウィンドウが前面のまま残ることがある。要素を押す位置は前面の Edge のウィンドウから
+                // 求めるので、そのままだと PWA のウィンドウの上端を基準に押して、上の行を押してしまう。リリースのウィンドウのタブを押して前に出す
                 const releaseTitle = '^Release v[0-9.]+'
                 if (!new RegExp(releaseTitle).test((await ctx.agent.request('foreground')).title ?? '')) {
                     await ctx.input.click({ uia: { windowMatch: `${releaseTitle}.*Edge$`, nameMatch: releaseTitle, controlType: 'TabItem' } })
-                    await waitForForeground(ctx, releaseTitle, { what: 'リリースのページの窓が前面に来る' })
+                    await waitForForeground(ctx, releaseTitle, { what: 'リリースのページのウィンドウが前面に来る' })
                     await sleep(500)
                 }
                 const link = release.locator('a', { hasText: SAMPLE_ASSET })
@@ -358,7 +358,7 @@ export const take = {
                 await ctx.input.click({ uia: extracted }, { count: 2 })
                 const launch = { windowMatch: `^gkill_sample_data${l.explorerWindow}`, name: 'LAUNCH_GKILL_SAMPLE_DATA', controlType: 'ListItem' }
                 await ctx.fastForward(FAST.wait, () => waitForUia(ctx, launch))
-                await ctx.agent.request('edge_url_handler') // バッチも既定のブラウザで開く
+                await ctx.agent.request('edge_url_handler') // バッチもデフォルトのブラウザで開く
                 await ctx.input.click({ uia: launch }, { count: 2 })
                 // zip から出したバッチなので「開いているファイル - セキュリティの警告」が出る
                 await ctx.fastForward(FAST.wait, () => waitForForeground(ctx, l.attachmentWarningTitle, { what: 'セキュリティの警告' }))

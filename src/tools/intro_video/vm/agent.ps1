@@ -1,14 +1,14 @@
-﻿# 入力係。VM の中で撮影用の利用者のサインインのたびに起動し（タスク gkill_intro_video_agent。boot.ps1 が登録）、
-# ホストの指揮役（capture_vm.mjs）から TCP で 1行1件の JSON を受けて、本物のマウスとキーボードで操作する。
+﻿# 入力エージェント。VM の中で撮影用の利用者のサインインのたびに起動し（タスク gkill_intro_video_agent。boot.ps1 が登録）、
+# ホストの capture_vm.mjs から TCP で 1行1件の JSON を受けて、本物のマウスとキーボードで操作する。
 # 受けるのは NAT のゲートウェイ（= ホストの 127.0.0.1 からのポート転送）からだけ（boot.ps1 のファイアウォール規則）。
 # 応答も 1行1件の JSON で、成功は {"ok":true,...}、失敗は {"ok":false,"error":"..."}。
 # 録画（record_start / record_stop）もここで行う。VM の中の ffmpeg で画面をカーソルごと録り、ホストの
-# ファイルの窓口（file_desk.mjs）へ送る。命令を足したり変えたりしたら、ping の version とホストの AGENT_VERSION を上げる。
+# ファイル受け渡しサーバー（file_desk.mjs）へ送る。命令を足したり変えたりしたら、ping の version とホストの AGENT_VERSION を上げる。
 $ErrorActionPreference = 'Stop'
 $script:recorder = $null
 # 録画中のマウスの記録（位置・押下・文字入力と、その時刻 us）。録画にはカーソルを描かないので
-# （ffmpeg の gdigrab は Windows 11 のカーソルを崩して描き、ddagrab は VM の中で動かなかった）、合成の段でこの記録から重ねる。
-# 時刻 us は録画のコマの時刻と同じ時計（NowUs）で、ホストが録画の最初のコマの時刻を引いて 0 起点にする
+# （ffmpeg の gdigrab は Windows 11 のカーソルを崩して描き、ddagrab は VM の中で動かなかった）、合成のときにこの記録から重ねる。
+# 時刻 us は録画のコマの時刻と同じ時計（NowUs）で、ホストが録画の最初のコマの時刻を引いて 0 始まりにする
 $script:track = $null
 function Add-Track([hashtable]$entry) {
     if ($null -eq $script:track) { return }
@@ -42,7 +42,7 @@ public static class GkillInput {
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
     [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr hdc, int x, int y);
 
-    // 画面の1点の色（r, g, b）。UI Automation から見えない窓が出たかを、窓の色で確かめるのに使う
+    // 画面の1点の色（r, g, b）。UI Automation から見えないウィンドウが出たかを、ウィンドウの色で確かめるのに使う
     public static int[] Pixel(int x, int y) {
         IntPtr dc = GetDC(IntPtr.Zero);
         try {
@@ -73,7 +73,7 @@ public static class GkillInput {
     }
     public static int[] ScreenSize() { return new int[] { GetSystemMetrics(0), GetSystemMetrics(1) }; }
     // マウスの移動は SendInput の絶対座標で送る（利用者の操作と同じ入力にする）。SetCursorPos は入力として数えられず、
-    // 窓なしで起動した VM では Windows がポインターを隠したままになった
+    // ウィンドウなしで起動した VM では Windows がポインターを隠したままになった
     public static void MoveTo(int x, int y) {
         int w = GetSystemMetrics(0), h = GetSystemMetrics(1);
         INPUT input = new INPUT(); input.type = INPUT_MOUSE;
@@ -83,7 +83,7 @@ public static class GkillInput {
         Send(input);
     }
     public static int[] Cursor() { POINT p; GetCursorPos(out p); return new int[] { p.X, p.Y }; }
-    // VM の中の壁時計（1970 年からの µs）。ffmpeg の gdigrab がコマに付ける時刻と同じ時計
+    // VM の中の時計（1970 年からの µs）。ffmpeg の gdigrab がコマに付ける時刻と同じ時計
     // （試し撮りで、録画の最初のコマの時刻が単調な時計ではなくこの形だった）。差だけを使うので、撮影の日付に
     // 合わせて VM の時計をずらしてあっても困らない（VM の時計は boot.ps1 で外と合わせないようにしてある）
     public static long NowUs() { return (DateTime.UtcNow.Ticks - 621355968000000000L) / 10L; }
@@ -111,7 +111,7 @@ public static class GkillInput {
     }
     static long Area(RECT r) { return (long)(r.Right - r.Left) * (r.Bottom - r.Top); }
 
-    // Edge の描画領域（Chrome_RenderWidgetHostHWND）の画面上の矩形。手前の Edge の窓を優先し、無ければ一番大きい窓
+    // Edge の描画領域（Chrome_RenderWidgetHostHWND）の画面上の矩形。手前の Edge のウィンドウを優先し、無ければ一番大きいウィンドウ
     public static int[] EdgeViewport() {
         IntPtr target = IntPtr.Zero;
         IntPtr fg = GetForegroundWindow();
@@ -177,7 +177,7 @@ function Send-Click([string]$button, [int]$count) {
     }
 }
 
-# ホストのファイルの窓口（file_desk.mjs）へ PUT で送る。録画は大きいので、メモリに溜めずに流す
+# ホストのファイル受け渡しサーバー（file_desk.mjs）へ PUT で送る。録画は大きいので、メモリに溜めずに送る
 function Send-File([string]$file, [string]$url) {
     $request = [System.Net.HttpWebRequest]::Create($url)
     $request.Method = 'PUT'
@@ -205,7 +205,7 @@ function ConvertTo-ArgumentString($list) {
     return (@($list) | ForEach-Object { $s = [string]$_; if ($s -match '[\s"]') { '"' + ($s -replace '"', '\"') + '"' } else { $s } }) -join ' '
 }
 
-# 最上位の窓を名前で探す。window は名前の完全一致、windowMatch は正規表現（Edge の窓の名前はページの題名で変わる）
+# 最上位のウィンドウを名前で探す。window は名前の完全一致、windowMatch は正規表現（Edge のウィンドウの名前はページの題名で変わる）
 function Find-UiaWindow($req) {
     $ae = [System.Windows.Automation.AutomationElement]
     if ($req.window) {
@@ -223,8 +223,8 @@ function Find-UiaWindow($req) {
     return $null
 }
 
-# 台本を書くときの下調べ用。最上位の窓（window / windowMatch を渡せばその窓の中）の要素を、名前・種類・位置で並べる。
-# 名前の無い要素は数が多いので省く。数は max（既定 300）で切る
+# 台本を書くときの下調べ用。最上位のウィンドウ（window / windowMatch を渡せばそのウィンドウの中）の要素を、名前・種類・位置で並べる。
+# 名前の無い要素は数が多いので省く。数は max（デフォルト 300）で切る
 function Get-UiaList($req) {
     $ae = [System.Windows.Automation.AutomationElement]
     $scope = Find-UiaWindow $req
@@ -249,7 +249,7 @@ function Get-UiaList($req) {
     return @{ items = @($items) }
 }
 
-# 要素を探して画面の箱を返す。name は名前の完全一致、nameMatch は正規表現。controlType で種類も絞れる
+# 要素を探して画面上の矩形を返す。name は名前の完全一致、nameMatch は正規表現。controlType で種類も絞れる
 function Find-Uia($req) {
     $ae = [System.Windows.Automation.AutomationElement]
     $scope = Find-UiaWindow $req
@@ -275,10 +275,10 @@ function Find-Uia($req) {
     return @{ left = [int]$r.Left; top = [int]$r.Top; right = [int]$r.Right; bottom = [int]$r.Bottom }
 }
 
-# 既定のブラウザで URL を開く操作（インストーラーの「gkill を開く」・バッチの start など）も、
+# デフォルトのブラウザで URL を開く操作（インストーラーの「gkill を開く」・バッチの start など）も、
 # 撮影用のプロファイル（リモートデバッグ付きで起動中の Edge）で開かせる。
-# Edge は既定のプロファイルではリモートデバッグを受け付けず（ポリシーの UserDataDir で既定を差し替えても同じ）、
-# 既定のプロファイルで開くと台本から見えない別の Edge になる。利用者の関連付けのコマンドにだけ手を入れる。
+# Edge はデフォルトのプロファイルではリモートデバッグを受け付けず（ポリシーの UserDataDir でデフォルトを差し替えても同じ）、
+# デフォルトのプロファイルで開くと台本から見えない別の Edge になる。利用者の関連付けのコマンドにだけ手を入れる。
 # このキーは起動から数分のうちに消される（Edge の更新の処理とみられる）ので、台本が URL を開かせる直前にも書き直す（edge_url_handler）
 function Set-EdgeUrlHandler {
     $edgeExe = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
@@ -346,7 +346,7 @@ function Invoke-Op($req) {
                 '--no-first-run', '--no-default-browser-check', '--start-maximized'
             )
             if ($req.url) { $edgeArgs += [string]$req.url }
-            # 入力係は管理者の権限で動いている。そのまま起動すると Edge も昇格したまま動き（--do-not-de-elevate が付く）、
+            # 入力エージェントは管理者の権限で動いている。そのまま起動すると Edge も昇格したまま動き（--do-not-de-elevate が付く）、
             # ダウンロードの「ファイルを開く」「フォルダーを開く」が何もしなくなる。
             # エクスプローラーに VBScript を開かせて、ふつうの権限で起動する
             $commandLine = '"' + $edgeExe + '" ' + ($edgeArgs -join ' ')
@@ -372,13 +372,13 @@ function Invoke-Op($req) {
             $startArgs = @{ FilePath = [string]$req.file; PassThru = $true }
             if ($req.args) { $startArgs.ArgumentList = @($req.args) }
             if ($req.cwd) { $startArgs.WorkingDirectory = [string]$req.cwd }
-            # Normal / Minimized / Hidden / Maximized。サーバの黒窓を映さないときに Minimized を渡す
+            # Normal / Minimized / Hidden / Maximized。サーバのコンソールウィンドウを映さないときに Minimized を渡す
             if ($req.windowStyle) { $startArgs.WindowStyle = [string]$req.windowStyle }
             $process = Start-Process @startArgs
             return @{ pid = $process.Id }
         }
         'fetch' {
-            # ホストのファイルの窓口から置き場の下の subdir へ落とす。同じ大きさのファイルがもうあれば落とさない。
+            # ホストのファイル受け渡しサーバーから作業フォルダの下の subdir へダウンロードする。同じ大きさのファイルがもうあればダウンロードしない。
             # known が 'downloads' なら利用者の「ダウンロード」へ置く（台本がエクスプローラーから開くファイル）
             if ([string]$req.known -eq 'downloads') {
                 $target = Join-Path $env:USERPROFILE 'Downloads'
@@ -413,7 +413,7 @@ function Invoke-Op($req) {
             $p = [GkillInput]::Cursor()
             Add-Track @{ kind = 'move'; x = $p[0]; y = $p[1] }
             $script:recorder = [System.Diagnostics.Process]::Start($psi)
-            # 最初のコマを待つ秒数。既定は 60。慣らし（ホストの warmUpRecorder）は長く待つ
+            # 最初のコマを待つ秒数。デフォルトは 60。事前の空起動（ホストの warmUpRecorder）は長く待つ
             $waitSec = if ($req.timeoutSec) { [int]$req.timeoutSec } else { 60 }
             $deadline = (Get-Date).AddSeconds($waitSec)
             while ((Get-Date) -lt $deadline) {
@@ -430,7 +430,7 @@ function Invoke-Op($req) {
             throw 'ffmpeg did not start recording'
         }
         'record_stop' {
-            # 録画を止め、upload があればホストのファイルの窓口へ送る
+            # 録画を止め、upload があればホストのファイル受け渡しサーバーへ送る
             $recorder = $script:recorder
             if ($null -eq $recorder) { throw 'not recording' }
             $script:recorder = $null
@@ -452,7 +452,7 @@ function Invoke-Op($req) {
         'uia_list' { return Get-UiaList $req }
         'pixel' { $c = [GkillInput]::Pixel([int]$req.x, [int]$req.y); return @{ r = $c[0]; g = $c[1]; b = $c[2] } }
         'pixels' {
-            # 縦や横の線の色をまとめて読む（1点ずつ問い合わせると、往復の分だけ遅い）
+            # 縦や横の線の色をまとめて読む（1点ずつ問い合わせると、通信の回数の分だけ遅い）
             $out = New-Object System.Collections.ArrayList
             foreach ($pt in $req.points) {
                 $c = [GkillInput]::Pixel([int]$pt[0], [int]$pt[1])

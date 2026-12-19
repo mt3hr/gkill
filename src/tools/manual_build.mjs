@@ -1,5 +1,5 @@
 // マニュアル生成の共有ロジック。
-// build_manuals.mjs（書き出し）と verify_docs.mjs（生成鮮度の検証）が共用する。
+// build_manuals.mjs（書き出し）と verify_docs.mjs（生成物が最新かどうかの検証）が共用する。
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,11 +9,11 @@ import { applyA11y } from './manual_a11y.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.resolve(__dirname, '..', '..')
 export const SRC_DIR = path.join(ROOT, 'resources', 'manual_src')
-// 本文に載せるキャプチャの置き場（1次格納先。追跡する）。言語ごとのフォルダに置き、
-// 生成で build/manual/{lang}/images/ へ写す。本文からは `images/<ファイル名>` で指す。
+// 本文に載せるキャプチャの保存先（1次格納先。追跡する）。言語ごとのフォルダに置き、
+// 生成で build/manual/{lang}/images/ へコピーする。本文からは `images/<ファイル名>` で指す。
 // 撮り直しは src/tools/manual_capture/（npm run manual_capture）。
 export const IMAGES_DIR = path.join(ROOT, 'resources', 'manual_images')
-// 生成物は build/ の下へ出す（追跡しない。prepare_install が embed/manual へ写す）
+// 生成物は build/ の下へ出す（追跡しない。prepare_install が embed/manual へコピーする）
 export const OUT_DIR = path.join(ROOT, 'build', 'manual')
 // 本文に載せてよい画像の形式。バイナリに埋め込まれるので、写真向けの重い形式は足さない。
 export const IMAGE_FILE_RE = /^[a-z0-9][a-z0-9-]*\.(png|webp)$/
@@ -62,9 +62,9 @@ export function renderAll() {
 
 const isDir = (p) => fs.existsSync(p) && fs.statSync(p).isDirectory()
 
-// 画像の写しの一覧 [{ lang, file, srcPath, outPath, relPath }]（書き出しはしない）。
-// resources/manual_images/{lang}/ の直下のファイルだけを見る。形式・名前の約束（IMAGE_FILE_RE）に
-// 合わないファイルは写さない（verify_docs がエラーにする）。
+// 画像のコピーの一覧 [{ lang, file, srcPath, outPath, relPath }]（書き出しはしない）。
+// resources/manual_images/{lang}/ の直下のファイルだけを見る。形式・名前の決まり（IMAGE_FILE_RE）に
+// 合わないファイルはコピーしない（verify_docs がエラーにする）。
 export function listImageCopies(imagesDir = IMAGES_DIR, outDir = OUT_DIR) {
   if (!isDir(imagesDir)) return []
   const copies = []
@@ -83,7 +83,7 @@ export function listImageCopies(imagesDir = IMAGES_DIR, outDir = OUT_DIR) {
   return copies
 }
 
-// 本文の <img> を拾う。属性の順は問わず、src と alt の値（無ければ null）を返す。
+// 本文の <img> を取り出す。属性の順は問わず、src と alt の値（無ければ null）を返す。
 export function extractImageRefs(html) {
   const refs = []
   for (const m of html.matchAll(/<img\b([^>]*)>/gi)) {
@@ -96,7 +96,7 @@ export function extractImageRefs(html) {
   return refs
 }
 
-// 本文の <img> 1つの約束を確かめ、問題の説明の配列を返す（無ければ空）。
+// 本文の <img> 1つの決まりを確かめ、問題の説明の配列を返す（無ければ空）。
 //   - src は `images/<ファイル名>` だけ（外部 URL・絶対パス・サブフォルダ・別の言語のフォルダを指さない）
 //   - そのファイルがその言語の resources/manual_images/{lang}/ にある（available はファイル名の集合）
 //   - alt が空でない（読み上げと、画像が出ないときの代わりの文。用語検査も alt を読む）

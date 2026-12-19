@@ -7,7 +7,7 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 ## テスト統計
 
 数値は **トップレベルのテスト宣言数**（静的カウント）であり、実行時のケース数とは一致しない。`t.Run` のサブテストや `it.each` / `test.each` のパラメタライズド展開により、実行時のケース数はこれより多くなる。MCP サーバだけは旧 vitest の `test` を `t.Run` に 1:1 で移してあるので `t.Run` を数える（Go バックエンドの表には含めない）。
-この表の値は `npm run verify_docs -- --list` が算出するメトリクスと同じ定義で、`verify_docs` が実測と突合している。
+この表の値は `npm run verify_docs -- --list` が算出するメトリクスと同じ定義で、`verify_docs` が実測と比較している。
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
@@ -26,10 +26,10 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 宣言数は指標ではない。次の方針で「数を稼ぐだけのテスト」を実効あるテストに置き換えている。
 
-- **型やコンパイラが保証済みのものは書かない** — `typeof api.foo === 'function'`、コンストラクタで代入した既定値、`instanceof` の確認など。`vue-tsc --build` と Go のコンパイラが既に保証している
-- **同じ経路の繰り返しはテーブル駆動に畳む** — 例: エンドポイントごとに書かれていた認証エラーテスト48本は、フィクスチャを1回だけ作る `TestAuthMiddleware_RejectsInvalidSession` の96サブテストになった（粒度は `t.Run` で維持、実行時間は約40秒短縮）
+- **型やコンパイラが保証済みのものは書かない** — `typeof api.foo === 'function'`、コンストラクタで代入したデフォルト値、`instanceof` の確認など。`vue-tsc --build` と Go のコンパイラが既に保証している
+- **同じ経路の繰り返しはテーブル駆動にまとめる** — 例: エンドポイントごとに書かれていた認証エラーテスト48本は、フィクスチャを1回だけ作る `TestAuthMiddleware_RejectsInvalidSession` の96サブテストになった（粒度は `t.Run` で維持、実行時間は約40秒短縮）
 - **手書きの一覧はソースから機械的に導出する** — 例: エラーコードの重複チェックは、手書きした29個だけでなく `go/parser` で読み取った全定数（導入時406個。定数を足せば対象も自動で増える）が対象になった
-- **条件で包んで「静かに成功する」テストを作らない** — E2E の `if (await x.count() > 0) { ...本体... }` は、要素が見つからないと何も検証せずパスする。移行は完了しており、`eslint.config.js` の `playwright/no-conditional-in-test` / `no-wait-for-timeout` は**全 spec に error** で効く（免除リストは無い）
+- **条件で包んで「気づかないうちに成功する」テストを作らない** — E2E の `if (await x.count() > 0) { ...本体... }` は、要素が見つからないと何も検証せずパスする。移行は完了しており、`eslint.config.js` の `playwright/no-conditional-in-test` / `no-wait-for-timeout` は**全 spec に error** で適用される（免除リストは無い）
 
 <details>
 <summary>カウント方法（再現手順）</summary>
@@ -45,7 +45,7 @@ grep -rhE '^\s*t\.Run\(' src/server/gkill/mcp --include=*_test.go | wc -l
 grep -rhE '^\s*(it|test)(\.each)?\(' src/tools/__tests__ --include=*.test.mjs | wc -l
 grep -rhE '^\s*test\(' src/client/__tests__/e2e --include=*.spec.ts | wc -l
 
-# 上と同じ定義を機械的に出す（doc の数値はこれと突合される）
+# 上と同じ定義を機械的に出す（doc の数値はこれと比較される）
 npm run verify_docs -- --list
 ```
 
@@ -83,7 +83,7 @@ npm run verify_docs -- --list
 | `server/gkill/api/` | [server/gkill/api/ABOUT_TEST.md](server/gkill/api/ABOUT_TEST.md) | API 共通基盤（FindFilter等） |
 | `server/gkill/api/gkill_server_api/` | [server/gkill/api/gkill_server_api/ABOUT_TEST.md](server/gkill/api/gkill_server_api/ABOUT_TEST.md) | API ハンドラ統合テスト（handle_*.go 実装104ファイル） |
 | `server/gkill/api/kftl/` | [server/gkill/api/kftl/ABOUT_TEST.md](server/gkill/api/kftl/ABOUT_TEST.md) | KFTL パーサ (Go) |
-| `server/gkill/api/req_res/` | [server/gkill/api/req_res/ABOUT_TEST.md](server/gkill/api/req_res/ABOUT_TEST.md) | ワイヤ契約（JSONタグ名 / omitempty） |
+| `server/gkill/api/req_res/` | [server/gkill/api/req_res/ABOUT_TEST.md](server/gkill/api/req_res/ABOUT_TEST.md) | 通信データの形式（JSONタグ名 / omitempty） |
 | `server/gkill/dao/` | [server/gkill/dao/ABOUT_TEST.md](server/gkill/dao/ABOUT_TEST.md) | DAO 層全体 |
 | `server/gkill/dao/reps/` | [server/gkill/dao/reps/ABOUT_TEST.md](server/gkill/dao/reps/ABOUT_TEST.md) | 13リポジトリ実装（IDFKyou・MiReKyou含む）+ プラグインのサブプロセス管理 |
 | `server/gkill/usecase/` | [server/gkill/usecase/ABOUT_TEST.md](server/gkill/usecase/ABOUT_TEST.md) | ビジネスロジック層（ハンドラ経由で33〜50%到達） |
@@ -92,6 +92,6 @@ npm run verify_docs -- --list
 | `server/gkill/mcp/` | [server/gkill/mcp/ABOUT_TEST.md](server/gkill/mcp/ABOUT_TEST.md) | MCP サーバ（1220テスト）。コミット済みゴールデンとのバイト一致（採取時は旧 Node 実装の出力）を含む |
 | `android/` | [android/ABOUT_TEST.md](android/ABOUT_TEST.md) | Android APK テスト |
 | `wear_os/` | [wear_os/ABOUT_TEST.md](wear_os/ABOUT_TEST.md) | Wear OS テスト（248テスト） |
-| `server/gkill/plugin/sdk/` | [server/gkill/plugin/sdk/ABOUT_TEST.md](server/gkill/plugin/sdk/ABOUT_TEST.md) | プラグイン SDK（stdio ループ + 単独モード --gkill-build-cache + EnsureConfig + ZIP走査 + キャッシュDBパス + ワード判定 + rep_names + gkill_log へのログ + chatview の本文 HTML + configview の設定画面 HTML + 検索条件の全体（find_query）の受け取り、137テスト） |
+| `server/gkill/plugin/sdk/` | [server/gkill/plugin/sdk/ABOUT_TEST.md](server/gkill/plugin/sdk/ABOUT_TEST.md) | プラグイン SDK（stdio ループ + 単独モード --gkill-build-cache + EnsureConfig + ZIPスキャン + キャッシュDBパス + ワード判定 + rep_names + gkill_log へのログ + chatview の本文 HTML + configview の設定画面 HTML + 検索条件の全体（find_query）の受け取り、137テスト） |
 | `plugins/` | [plugins/ABOUT_TEST.md](plugins/ABOUT_TEST.md) | 同梱プラグイン（独立モジュール。`npm run test_plugins` で実行） |
 | `tools/` | [tools/ABOUT_TEST.md](tools/ABOUT_TEST.md) | リリースゲート・attestation ランナーとリリース工程の書く側・Nightly の npm audit の判定・導入動画の撮影・読み上げ・合成のパイプラインとマニュアルのキャプチャ撮影の純粋関数・Termux のセットアップスクリプトの静的検査（284テスト、9ファイル） |

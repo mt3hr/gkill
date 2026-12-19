@@ -1,12 +1,12 @@
 // 字幕（純粋関数）。説明文（narration/<lang>.json）を字幕の区切りに分け、YouTube へ別に上げる SRT と、
-// 焼き込み用の ASS に書き出す。区切りの時刻は、区切りごとに作った読み上げの音声で決まる（narration.mjs の placeNarration）。
-// 焼き込みは ffmpeg の ass フィルター（libass）で行う。SRT をそのまま焼くと libass の既定の画面（高さ 288）で
-// 大きさが決まって扱いにくいので、焼き込みは VM の画面と同じ大きさを基準にした ASS で書く。
+// 埋め込み用の ASS に書き出す。区切りの時刻は、区切りごとに作った読み上げの音声で決まる（narration.mjs の placeNarration）。
+// 字幕の埋め込みは ffmpeg の ass フィルター（libass）で行う。SRT をそのまま使って埋め込むと libass のデフォルトの画面（高さ 288）で
+// 大きさが決まって扱いにくいので、字幕の埋め込みは VM の画面と同じ大きさを基準にした ASS で書く。
 
 // 1つの字幕に入れる文字数の上限（言語別）。超える説明文は句点 → 読点 → 空白の順で分ける
 export const SUBTITLE_LIMITS = { ja: 34, en: 84 }
 
-// 焼き込みの見た目（言語別のフォント。ホストの Windows の標準のフォント）
+// 埋め込む字幕の見た目（言語別のフォント。ホストの Windows の標準のフォント）
 export const SUBTITLE_FONTS = { ja: 'Yu Gothic UI', en: 'Segoe UI' }
 
 // 説明文を、上限の文字数以下の字幕に分ける。文の終わり（。！？.!?）で区切り、足りなければ読点（、，,;）、
@@ -139,8 +139,8 @@ export function toSrt(cues) {
     return cues.map((cue, i) => `${i + 1}\r\n${formatSrtTime(cue.startMs)} --> ${formatSrtTime(cue.endMs)}\r\n${cue.text}\r\n`).join('\r\n')
 }
 
-// 焼き込み用の ASS。画面の大きさ（PlayRes）を動画と同じにして、文字の大きさと余白を画素で決める。
-// 字幕は半透明の黒い帯（BorderStyle 3）の上に白で、画面の下（タスクバーの少し上）に置く
+// 埋め込み用の ASS。画面の大きさ（PlayRes）を動画と同じにして、文字の大きさと余白を画素で決める。
+// 字幕は半透明の黒い背景（BorderStyle 3）の上に白で、画面の下（タスクバーの少し上）に置く
 export function toAss(cues, { width, height, font, fontSize = 52, marginV = 96 }) {
     const header = [
         '[Script Info]',
@@ -152,7 +152,7 @@ export function toAss(cues, { width, height, font, fontSize = 52, marginV = 96 }
         '',
         '[V4+ Styles]',
         'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-        // 色は &HAABBGGRR（AA は透明度。00 が不透明）。BorderStyle 3 では OutlineColour が帯の色、Outline が帯の余白
+        // 色は &HAABBGGRR（AA は透明度。00 が不透明）。BorderStyle 3 では OutlineColour が背景の色、Outline が背景の余白
         `Style: Default,${font},${fontSize},&H00FFFFFF,&H00FFFFFF,&H50000000,&H00000000,-1,0,0,0,100,100,0,0,3,14,0,2,160,160,${marginV},1`,
         '',
         '[Events]',
@@ -162,8 +162,8 @@ export function toAss(cues, { width, height, font, fontSize = 52, marginV = 96 }
     return [...header, ...events, ''].join('\r\n')
 }
 
-// 早送りの印（「早送り ×8」）の ASS。字幕とは別のファイルにし、字幕を焼き込まない版にも重ねる（印は映像の一部）。
-// 右上に小さく出す。spans は早送りを詰めた後の時刻（timeline.mjs の applyFastForward）
+// 早送りの表示（「早送り ×8」）の ASS。字幕とは別のファイルにし、字幕を埋め込まない動画にも重ねる（この表示は映像の一部）。
+// 右上に小さく出す。spans は早送りを反映した後の時刻（timeline.mjs の applyFastForward）
 export function toBadgeAss(spans, { width, height, font, label, fontSize = 40, margin = 40 }) {
     const header = [
         '[Script Info]',
@@ -175,13 +175,13 @@ export function toBadgeAss(spans, { width, height, font, label, fontSize = 40, m
         '',
         '[V4+ Styles]',
         'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-        // Alignment 9 が右上。帯の色は字幕と同じ半透明の黒
+        // Alignment 9 が右上。背景の色は字幕と同じ半透明の黒
         `Style: Badge,${font},${fontSize},&H00FFFFFF,&H00FFFFFF,&H50000000,&H00000000,-1,0,0,0,100,100,0,0,3,10,0,9,${margin},${margin},${margin},1`,
         '',
         '[Events]',
         'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
     ]
-    // 印を出さない区間（切る区間。timeline の badge: false）は除く
+    // 表示を出さない区間（切る区間。timeline の badge: false）は除く
     const events = spans.filter((span) => span.endMs > span.startMs && span.badge !== false)
         .map((span) => `Dialogue: 0,${formatAssTime(span.startMs)},${formatAssTime(span.endMs)},Badge,,0,0,0,,${escapeAss(`${label} ×${span.factor}`)}`)
     return [...header, ...events, ''].join('\r\n')

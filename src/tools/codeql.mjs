@@ -16,11 +16,11 @@
 //   npm run codeql -- --reuse-db         … 既存のデータベースを作り直さない（クエリだけ回し直す）
 //   npm run codeql -- --required         … CodeQL CLI が無いときスキップではなく失敗にする
 //
-// CodeQL CLI が無い環境では**スキップして正常終了する**ので、npm test に混ぜても壊れない。
+// CodeQL CLI が無い環境では**スキップして正常終了する**ので、npm test に混ぜても失敗しない。
 //
 // 環境変数:
 //   GKILL_CODEQL       … CodeQL CLI の実行ファイル、またはバンドルを展開したディレクトリ
-//   GKILL_CODEQL_WORK  … データベース・SARIF の置き場所（既定は OS のテンポラリ配下）
+//   GKILL_CODEQL_WORK  … データベース・SARIF の置き場所（デフォルトは OS のテンポラリ配下）
 //
 // 成果物はリポジトリの外に置く。言語ごとに数GBになるので、
 // 空きのあるドライブを GKILL_CODEQL_WORK で指定すること。
@@ -45,14 +45,14 @@ const LANGUAGES = {
   'javascript-typescript': { pack: 'javascript', buildMode: 'none' },
   'java-kotlin': { pack: 'java', buildMode: 'manual' },
 }
-// 既定は Gradle の要らない2言語だけ。
+// デフォルトは Gradle の要らない2言語だけ。
 // java-kotlin は重い Gradle ビルドを伴うので明示指定させる。
 const DEFAULT_LANGUAGES = ['go', 'javascript-typescript']
 
 // --no-build-cache が要る理由は codeql.yml のコメントと同じ。
-// ビルドキャッシュが効くとコンパイルタスクが実際には走らず、CodeQL が何も観測できない。
+// ビルドキャッシュが有効だとコンパイルタスクが実際には実行されず、CodeQL が何も観測できない。
 // ローカルには前回のビルド結果（build/）も残っていて、コンパイルが UP-TO-DATE で省略されると
-// 同じ理由で失敗する。CI は毎回まっさらなので要らないが、ここでは compile だけ --rerun で必ず走らせる。
+// 同じ理由で失敗する。CI は毎回まっさらなので要らないが、ここでは compile だけ --rerun で必ず実行する。
 const GRADLE_BUILDS = [
   { dir: 'src/android', tasks: [':app:compileDebugKotlin --rerun', ':app:assembleDebug'] },
   {
@@ -118,8 +118,8 @@ function findCodeqlCli() {
   const exe = IS_WIN ? 'codeql.exe' : 'codeql'
 
   // 1. 明示指定。実行ファイルそのものでも、バンドルを展開したディレクトリでもよい。
-  //    外れているときに PATH へ落とさないのは、指定したつもりの版と違うものを
-  //    黙って使ってしまうのを防ぐため。
+  //    外れているときに PATH のものを代わりに使わないのは、指定したつもりのバージョンと違うものを
+  //    エラーを出さずに使ってしまうのを防ぐため。
   const specified = process.env.GKILL_CODEQL
   if (specified) {
     for (const candidate of [specified, path.join(specified, exe), path.join(specified, 'codeql', exe)]) {
@@ -150,7 +150,7 @@ function findCodeqlCli() {
 function printInstallInstructions() {
   const bundle = IS_WIN ? 'codeql-bundle-win64.tar.gz' : 'codeql-bundle-linux64.tar.gz'
   console.log('')
-  console.log('   導入する場合（gkill は public リポジトリなので CodeQL CLI のライセンス制約に当たらない）:')
+  console.log('   導入する場合（gkill は public リポジトリなので CodeQL CLI のライセンス制約に該当しない）:')
   console.log('     1. https://github.com/github/codeql-action/releases から')
   console.log(`        ${bundle} を取得して展開する`)
   console.log('        （クエリ同梱版。CLI 単体だとクエリパックを別途取りに行くことになる）')
@@ -165,8 +165,8 @@ function gradleCommandFor(build) {
   const dir = path.join(ROOT, build.dir)
   const tasks = [...build.tasks, ...GRADLE_FLAGS].join(' ')
   // --command は CodeQL 側でシェルに渡されるので、作業ディレクトリの移動もここに書く。
-  // ラッパーは絶対パスで呼ぶ（裸の名前だと NoDefaultCurrentDirectoryInExePath=1 の環境で
-  // カレントディレクトリを探索せず「認識されていません」で落ちる）。
+  // ラッパーは絶対パスで呼ぶ（パスなしの名前だと NoDefaultCurrentDirectoryInExePath=1 の環境で
+  // カレントディレクトリを探索せず「認識されていません」で失敗する）。
   return IS_WIN
     ? `cd /d "${dir}" && "${path.join(dir, 'gradlew.bat')}" ${tasks}`
     : `cd "${dir}" && "${path.join(dir, 'gradlew')}" ${tasks}`
@@ -212,7 +212,7 @@ function analyzeDatabase(cli, lang, dbDir, sarifPath) {
 // ── SARIF の読み取り ───────────────────────────────────────────────────
 
 // 行番号は無関係な編集でも動くので、指標には CodeQL が出す primaryLocationLineHash を使う。
-// 無い場合だけ行番号へ落とす。
+// 無い場合だけ行番号を代わりに使う。
 function fingerprintOf(result, ruleId, file) {
   const lineHash = result.partialFingerprints?.primaryLocationLineHash
   if (lineHash) return `${ruleId}|${file}|${lineHash}`
@@ -252,11 +252,11 @@ function loadBaseline() {
   return parsed.findings ?? []
 }
 
-// 実行するたびに diff が出ないよう、時刻のような揺れる値は入れず指標順に並べて書く。
+// 実行するたびに diff が出ないよう、時刻のような毎回変わる値は入れず指標順に並べて書く。
 //
-// **今回走らせた言語ぶんだけを差し替える。** `npm run codeql -- go --update-baseline` で
-// 全体を書き直すと、走らせていない javascript-typescript / java-kotlin の記録が
-// 黙って消え、次に全言語で回したとき「新しい指摘」として一斉に赤くなる。
+// **今回実行した言語ぶんだけを差し替える。** `npm run codeql -- go --update-baseline` で
+// 全体を書き直すと、実行していない javascript-typescript / java-kotlin の記録が
+// 気づかないうちに消え、次に全言語で実行したとき「新しい指摘」として一斉に失敗になる。
 // 言語が判別できない古い記録（lang 無し）は残す。全言語を回したときだけ全面的に作り直す。
 function saveBaseline(findings, ranLanguages) {
   const ran = new Set(ranLanguages)
@@ -384,8 +384,8 @@ function main() {
   const known = new Set(baselineEntries.map((f) => f.fingerprint))
   const fresh = all.filter((f) => !known.has(f.fingerprint))
   const seen = new Set(all.map((f) => f.fingerprint))
-  // 「今回出なかった」は走らせた言語ぶんだけ数える。
-  // 走らせていない言語の記録まで数えると、単一言語で回すたびに必ず出て意味を失う。
+  // 「今回出なかった」は実行した言語ぶんだけ数える。
+  // 実行していない言語の記録まで数えると、単一言語で実行するたびに必ず出て意味を失う。
   const ran = new Set(languages)
   const gone = baselineEntries.filter((f) => ran.has(f.lang) && !seen.has(f.fingerprint))
 

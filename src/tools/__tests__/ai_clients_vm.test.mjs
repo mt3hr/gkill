@@ -58,7 +58,7 @@ describe('ai_clients_vm', () => {
         expect(surfaces.map((s) => s.id)).toEqual(['claude_desktop', 'chatgpt', 'codex_cli', 'claude_code'])
     })
 
-    test('合言葉: 質問には目印だけを書き、答えはメモにだけ書く', () => {
+    test('合言葉: 質問にはメモを探すための語だけを書き、答えはメモにだけ書く', () => {
         const c = makeChallenge('0123456789abcdef')
         expect(c.marker).toBe('vmcheck01234567')
         expect(c.secret).toBe('kiwi89abcdef')
@@ -118,7 +118,7 @@ describe('ai_clients_vm', () => {
         expect(SAMPLE_DATA_URL).toBe('http://127.0.0.1:8888/')
     })
 
-    test('サンプルデータのバッチを流す .cmd は call で呼び、標準入力を nul にして終了コードを書く', () => {
+    test('サンプルデータのバッチを実行する .cmd は call で呼び、標準入力を nul にして終了コードを書く', () => {
         expect(batchRunnerCmd({ bat: 'C:\\w\\s d\\CONNECT.bat', doneFile: 'C:\\w\\c.done' }))
             .toBe('@echo off\r\ndel /q "C:\\w\\c.done" 2>nul\r\ncall "C:\\w\\s d\\CONNECT.bat" < nul\r\n>"C:\\w\\c.done" echo %ERRORLEVEL%\r\n')
     })
@@ -141,7 +141,7 @@ describe('ai_clients_vm', () => {
         expect(mcpCallScript({ exe: 'a', args: [], lines: [] })).not.toContain('EnvironmentVariables')
     })
 
-    test('記録は、段と画面の1つでも NG なら ok=false で、合言葉を含まない', () => {
+    test('記録は、ステップと画面の1つでも NG なら ok=false で、合言葉を含まない', () => {
         const base = { tree: 'a'.repeat(40), version: '0.0.0', finishedAt: '2024-01-01T00:00:00.000Z' }
         const ok = resultRecord({ ...base, steps: [{ name: 'x', ok: true, detail: '' }], surfaces: [{ id: 'claude_code', label: 'Claude Code', ok: true, screenshot: 'a.png', note: '', secret: 'kiwi' }] })
         expect(ok.ok).toBe(true)

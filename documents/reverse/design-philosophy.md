@@ -76,7 +76,7 @@ gkill は「速攻の記録」を重視する:
 
 MiReKyou はタイトルを持たず、`TARGET_ID` が指す Kyou を描画することで表示が成立する。
 Mi と同じスケジュール項目を持つが、`DATA_TYPE` は `mirekyou_create` / `_check` / `_limit` /
-`_start` / `_end` の5種に射影される（いずれも `mi` で始まるので前方一致判定の順序に注意）。
+`_start` / `_end` の5種の行に分かれて返る（いずれも `mi` で始まるので前方一致判定の順序に注意）。
 
 ### メタ情報の設計
 
@@ -186,7 +186,7 @@ Vue 3 SPA (フロントエンド)
 
 ### 改修後の設計
 
-- **アカウント機能**: ユーザ ID + パスワード SHA256 でログイン（サーバ側はArgon2idで保存・照合）
+- **アカウント機能**: ユーザ ID + パスワード SHA256 でログイン（サーバ側はArgon2idで保存・検証）
 - **セッション管理**: UUID セッション ID、30日有効期限、有効期限チェック（ERR000373で期限切れセッションを拒否）
 - **ユーザ別設定**: 同一サーバで異なるアカウントが異なるリポジトリ・設定を利用
 - **管理者権限**: `IS_ADMIN` フラグでサーバ設定変更権限を制御
@@ -194,7 +194,7 @@ Vue 3 SPA (フロントエンド)
 
 ### パスワードを Argon2id で保存する判断
 
-当初はクライアントが計算した無塩 SHA-256 をそのまま保存し、文字列比較で照合していた。
+当初はクライアントが計算した無塩 SHA-256 をそのまま保存し、文字列比較で確かめていた。
 これは **DB に入っている値がそのままログイン資格情報になる**設計で、実際に
 `update_cache` サブコマンドが「保存値を読んで `/api/login` に投げ直す」形で成立していた。
 つまり `account.db` を読めた者は全アカウントになりすませた。バックアップ・同期フォルダ・
@@ -204,7 +204,7 @@ Vue 3 SPA (フロントエンド)
 かけるようにした。判断の要点は3つある。
 
 - **ワイヤ形式は変えなかった。** クライアントは今も `password_sha256`（64桁hex）を送る。
-  これを「資格情報」として扱い、その上に Argon2id をかける。前段の SHA-256 は Argon2id の
+  これを「資格情報」として扱い、その上に Argon2id をかける。先に計算する SHA-256 は Argon2id の
   強度を下げない（攻撃者は候補ごとに SHA-256→Argon2id を計算する必要があり、コストは
   Argon2id が支配する）一方、変えれば Web・MCP・Wear OS・gkill_autolog の全実装に波及する。
   副次的に、Argon2id への入力が64桁hex固定になるので長大入力による DoS も塞がる。
@@ -219,13 +219,13 @@ Vue 3 SPA (フロントエンド)
 ### 派生キャッシュを利用者ごとに分ける判断
 
 `/zip_cache/` は認証済みなら誰でも全利用者の展開済み ZIP を読めていた。
-同じファイル内の `/files/` は「URL 中の rep 名がその利用者の rep か」を照合して防いでいるが、
+同じファイル内の `/files/` は「URL 中の rep 名がその利用者の rep か」を確認して防いでいるが、
 **rep 名は利用者間で重複しうる**ため、ZIP キャッシュにはその方式が使えない
 （同名 rep を持つ利用者が他人のファイルのハッシュを含む URL を要求すると通ってしまう）。
 
 そこでキャッシュのパスに利用者IDを挟み、**配信の起点をセッション由来のディレクトリに固定**した。
 利用者IDは URL に現れないので、他人のディレクトリを指名すること自体ができない。
-境界を「名前の照合」ではなく「ディレクトリそのもの」に置いたのがこの判断の要点。
+境界を「名前の確認」ではなく「ディレクトリそのもの」に置いたのがこの判断の要点。
 
 ## 7. KFTL テキストベース記録
 
@@ -251,7 +251,7 @@ Repository への保存
 ### i18n 対応のプレフィックス
 
 プレフィックス文字は i18n キーとして定義されており、ロケールによって変更可能。
-サーバ側パーサ（`kftl_factory.go`）とクライアント側パーサ（`src/client/classes/kftl/`、ASCII 定数は `kftl-prefixes.ts` に集約）は、日本語プレフィックスと ASCII プレフィックスの**両方**を常に受理する。
+サーバ側パーサ（`kftl_factory.go`）とクライアント側パーサ（`src/client/classes/kftl/`、ASCII 定数は `kftl-prefixes.ts` に集約）は、日本語プレフィックスと ASCII プレフィックスの**両方**を常に受け付ける。
 
 | 機能 | 日本語 | ASCII |
 |------|--------|-------|
@@ -302,9 +302,9 @@ Page（ルートページ、Vue Router で遷移）
 
 ### イベント中継の網羅性をコンパイル時に保証する判断
 
-Kyou 系のビュー/ダイアログは入れ子になっており、子の CRUD 系イベント（`registered_kyou`、`deleted_tag`、`requested_open_rykv_dialog` 等）を親へそのまま中継する必要がある。かつては各 `use-*-view.ts` / `*-dialog.vue` が中継束（`crudRelayHandlers`）を手書きしており、約63箇所のうち多くで新規イベントの中継漏れが起きていた（大半が `requested_open_rykv_dialog`）。
+Kyou 系のビュー/ダイアログは入れ子になっており、子の CRUD 系イベント（`registered_kyou`、`deleted_tag`、`requested_open_rykv_dialog` 等）を親へそのまま中継する必要がある。かつては各 `use-*-view.ts` / `*-dialog.vue` が中継用のハンドラ一式（`crudRelayHandlers`）を手書きしており、約63箇所のうち多くで新規イベントの中継漏れが起きていた（大半が `requested_open_rykv_dialog`）。
 
-そこで生成を `src/client/classes/kyou-view-relay.ts` に一本化し、**網羅性を型で強制する**方針にした。中継束はマップ型（`{ [K in KyouViewRelayEventName]: … }`）なので1件でも実装を落とすとコンパイルエラーになり、イベント名配列は `as const satisfies ReadonlyArray<…>` に加えて `Exclude<…>` を空配列へ代入する検査を置いているので、型に足して配列に足し忘れる（＝実行時に中継されない）とビルドが落ちる。`.vue` 側は `@deleted_kyou="…"` の羅列をやめ `v-on="crudRelayHandlers"` の1行にした。
+そこで生成を `src/client/classes/kyou-view-relay.ts` に一本化し、**網羅性を型で必須にする**方針にした。中継用のハンドラ一式はマップ型（`{ [K in KyouViewRelayEventName]: … }`）なので1件でも実装が抜けるとコンパイルエラーになり、イベント名配列は `as const satisfies ReadonlyArray<…>` に加えて `Exclude<…>` を空配列へ代入する検査を置いているので、型に足して配列に足し忘れる（＝実行時に中継されない）とビルドが失敗する。`.vue` 側は `@deleted_kyou="…"` の羅列をやめ `v-on="crudRelayHandlers"` の1行にした。
 
 中継しないものも明示的に決めている。`requested_close_dialog` はダイアログが `@requested_close_dialog="hide()"` に自分で繋ぐので中継しない。`focused_kyou` / `clicked_kyou` はビュー層が発火源なので中継せず、ダイアログ層だけが中継する（入れ子のビューまで持ち上げると外側と内側で二重発火するため）。結果、ビュー層18件・ダイアログ層20件になる。
 
@@ -343,7 +343,7 @@ Kyou 系のビュー/ダイアログは入れ子になっており、子の CRUD
 
 - **Android**: gkill_server バイナリを APK に同梱、WebView で表示
 - **Wear OS**: Pixel Watch から KFTL テンプレートベースの記録と気分（Lantana）の記録
-  （Wearable Data Layer 経由）。気分も専用 API ではなく KFTL テキストに組み立てて同じ経路へ流す
+  （Wearable Data Layer 経由）。気分も専用 API ではなく KFTL テキストに組み立てて同じ経路で送る
 - **MCP Server**: AI エージェントからのアクセス。Read（14ツール、読み取りのみ）に加え、
   Write（41ツール）と ReadWrite（45ツール）があり、追加・更新・削除も行える
 - **プラグイン**: 外部データ源を独立バイナリとして後付けする拡張機構（stdio の改行区切り JSON）。

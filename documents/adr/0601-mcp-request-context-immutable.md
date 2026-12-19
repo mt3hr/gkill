@@ -1,10 +1,10 @@
-# ADR-0601: MCP HTTPモードの1リクエスト文脈は不変オブジェクトを引数で流す
+# ADR-0601: MCP HTTPモードのリクエストごとの情報は、変更できないオブジェクトにして引数で渡す
 
 | | |
 |---|---|
 | Status | Accepted |
 | Date | 2026-08-21 |
-| Sources | `bb364253`（指摘 C-02） / `.claude/skills/gkill-mcp/SKILL.md`「HTTPモードの1リクエスト文脈は `Server.Current*` 共有フィールドに書かず」節 |
+| Sources | `bb364253`（指摘 C-02） / `.claude/skills/gkill-mcp/SKILL.md`「HTTPモードの1リクエスト分の情報は `Server.Current*` 共有フィールドに書かず」節 |
 | Supersedes | なし |
 | Superseded-by | なし |
 | Anchors | `src/server/gkill/mcp/server_base.go` |
@@ -22,17 +22,17 @@ stdio モードは1リクエストずつなので露見しない。**HTTPモー�
 
 ## Decision
 
-不変の `requestContext = {sessionId, userId, remoteAddr}` を作り、`handlePayload` → `handleMessage` → `handleToolCall` / `buildToolResult` へ**引数で流す**。
+変更できない `requestContext = {sessionId, userId, remoteAddr}` を作り、`handlePayload` → `handleMessage` → `handleToolCall` / `buildToolResult` へ**引数で渡す**。
 
 `server_base.go` の入口で `requestContext ?? Object.freeze({...this.current*})` にフォールバックするので、stdio と既存の直接呼び出しテストは無改修。
 
 ## Rejected alternatives
 
-- **共有フィールドに書いたまま、`await` をまたがないように書き換える** — `await` をまたがない保証を人間が維持することになる。1箇所でも `await` が入れば同じ混線が戻り、しかも**テストでは（並行しないので）緑のまま**。
+- **共有フィールドに書いたまま、`await` をまたがないように書き換える** — `await` をまたがない保証を人間が維持することになる。1箇所でも `await` が入れば同じ取り違えが再発し、しかも**テストでは（並行しないので）成功したまま**。
 
 - **リクエストごとにサーバインスタンスを作る** — OAuth のトークンストアや file-link ストアがインスタンスに載っている。作り直すと状態が失われる。
 
-- **AsyncLocalStorage を使う** — 引数で流すのと効果は同じだが、渡し忘れが**実行時まで分からない**。引数にすると渡し忘れは `sessionId=null` → gkill 側401 で顕在化する（静かな混線には戻らない）。
+- **AsyncLocalStorage を使う** — 引数で渡すのと効果は同じだが、渡し忘れが**実行時まで分からない**。引数にすると渡し忘れは `sessionId=null` → gkill 側401 で表に出る（気づかれない取り違えには戻らない）。
 
 ## Consequences
 

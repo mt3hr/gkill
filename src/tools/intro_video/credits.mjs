@@ -1,13 +1,13 @@
-// 動画の末尾に付けるクレジットの画面（純粋関数）。作者・置き場所・読み上げの声の表記を、数秒の静止画（無音）で出す。
+// 動画の末尾に付けるクレジットの画面（純粋関数）。作者・リポジトリの URL・読み上げの声の表記を、数秒の静止画（無音）で出す。
 // 声の表記は利用規約が求めるもの（README の「読み上げ」の表）なので、文面はここに書かず narration.mjs の VOICES から引く
 // （声を替えたときに、動画の中の表記だけが古いまま残らないように）。
-// compose.mjs の --join が、つないだ動画の最後（焼き込みあり・なしの両方）に付ける。
+// compose.mjs の --join が、つないだ動画の最後（字幕の埋め込みあり・なしの両方）に付ける。
 import { SUBTITLE_FONTS } from './subtitles.mjs'
 import { VOICES } from './narration.mjs'
 
 // 出しておく長さ（仕様値）。YouTube のチャプターの下限（10 秒）より短いので、クレジットだけのチャプターは作らない
 export const CREDITS_MS = 4000
-// gkill の作者（GitHub のアカウント名）と置き場所
+// gkill の作者（GitHub のアカウント名）とリポジトリの URL
 export const PROJECT = { name: 'gkill', author: 'mt3hr', url: 'github.com/mt3hr/gkill' }
 
 const LABELS = {
@@ -15,9 +15,9 @@ const LABELS = {
     en: { author: 'Created by', voice: 'Narration' },
 }
 
-// 画面に出す行（見出しと中身）。声の表記が無い言語は、黙って表記なしの動画を作らずに止める
+// 画面に出す行（見出しと中身）。声の表記が無い言語は、そのまま表記なしの動画を作ったりせず止める
 export function creditRows(lang) {
-    if (!Object.hasOwn(LABELS, lang)) throw new Error(`知らない言語です: ${lang}`)
+    if (!Object.hasOwn(LABELS, lang)) throw new Error(`未対応の言語です: ${lang}`)
     const credit = VOICES[lang].credit
     if (!Array.isArray(credit) || credit.length === 0) throw new Error(`読み上げの声の表記がありません（narration.mjs の VOICES.${lang}.credit）`)
     return [
@@ -61,13 +61,13 @@ export function creditsFfmpegArgs({ pngFile, fps, encode, out }) {
     ]
 }
 
-// つなぐ部品が同じ設定で符号化されているかを確かめる。-c copy のつなぎは、デコーダーの設定（extradata）を最初の部品の分しか
+// つなぐ部品が同じ設定でエンコードされているかを確かめる。-c copy のつなぎは、デコーダーの設定（extradata）を最初の部品の分しか
 // 残さないので、違うものを混ぜると ffmpeg は成功したのに途中から映像が崩れる
 export function checkSameStreams(parts) {
     const [first, ...rest] = parts
     for (const part of rest) {
         const a = JSON.stringify(first.streams)
         const b = JSON.stringify(part.streams)
-        if (a !== b) throw new Error(`符号化の設定が違う部品はつなげません（--all で全部作り直してください）\n  ${first.file}: ${a}\n  ${part.file}: ${b}`)
+        if (a !== b) throw new Error(`エンコードの設定が違う部品はつなげません（--all で全部作り直してください）\n  ${first.file}: ${a}\n  ${part.file}: ${b}`)
     }
 }

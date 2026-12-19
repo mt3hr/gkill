@@ -266,7 +266,7 @@ erDiagram
 - **ID は主キーではない**（Append-Only 方式のため、同一 ID が複数行存在）
 - TAG, TEXT, NOTIFICATION は `TARGET_ID` で任意の Kyou に紐づく
 - REKYOU は `TARGET_ID` で他の Kyou をリポスト
-- MIREKYOU は `TARGET_ID` で他の Kyou をタスク化する。MI と同じ板名・期限・開始/終了予定・チェック状態を持ち、タイトルは持たない
+- MIREKYOU は `TARGET_ID` で他の Kyou をタスク化する。MI と同じボード名・期限・開始/終了予定・チェック状態を持ち、タイトルは持たない
 
 ## 2. アカウント・設定系 ER 図
 
@@ -369,7 +369,7 @@ erDiagram
 
 ### 説明
 
-- **ACCOUNT**: ユーザ認証。USER_ID が主キー。`PASSWORD_HASH` は Argon2id の PHC 文字列（`$argon2id$v=19$m=65536,t=3,p=4$<ソルト>$<ハッシュ>`）で、nullable。NULL はパスワード未設定＝ログイン不可を意味する。`PASSWORD_RESET_TOKEN_EXPIRATION` はリセットトークンの期限（既定72時間）で、トークンが NULL のときは NULL
+- **ACCOUNT**: ユーザ認証。USER_ID が主キー。`PASSWORD_HASH` は Argon2id の PHC 文字列（`$argon2id$v=19$m=65536,t=3,p=4$<ソルト>$<ハッシュ>`）で、nullable。NULL はパスワード未設定＝ログイン不可を意味する。`PASSWORD_RESET_TOKEN_EXPIRATION` はリセットトークンの期限（デフォルト72時間）で、トークンが NULL のときは NULL
 - **LOGIN_SESSION**: セッション管理。30日有効期限。パスワードを設定しなおすと、そのユーザの行はすべて削除される
 - **FILE_UPLOAD_HISTORY**: ファイルアップロード履歴（月間容量制限のため）
 - **SERVER_CONFIG**: サーバ設定。DEVICE + KEY の複合主キー（Key-Value 形式）
@@ -385,12 +385,12 @@ erDiagram
 - **SHARE_KYOU_INFO**: Kyou 共有リンク設定
 - **NOTIFICATION_PUSH_TARGET**: Web Push 通知購読情報。**実際のテーブル名は `NOTIFICATION`**（`dao/gkill_notification/gkill_notificate_target_dao_sqlite3_impl.go`）で、Kyou のメタ情報である `NOTIFICATION` テーブル（`dao/reps/notification_repository_sqlite3_impl.go`）と同名だが**別DBファイル**。本図では区別のため `NOTIFICATION_PUSH_TARGET` と表記している
 - **GKILL_META_INFO**: スキーマバージョン等のメタ情報。DBファイルごとに存在し、キーは `SCHEMA_VERSION_<DAO名>`。**`account.db` は `1.2.0`、`share_kyou_info.db` は `1.1.0`** で、他はいずれも `1.0.0`。
-  - `account.db` の 1.2.0: `ALLOW_PASSWORDLESS_LOCAL_LOGIN`（同じ PC からならパスワードなしでログインできる印。既定 0。付け外しは管理者だけ。[ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)）を追加した。移行は `migrate` の手順 1→2
+  - `account.db` の 1.2.0: `ALLOW_PASSWORDLESS_LOCAL_LOGIN`（同じ PC からならパスワードなしでログインできるかどうかのフラグ。デフォルト 0。付け外しは管理者だけ。[ADR-0715](../adr/0715-passwordless-login-from-the-same-pc.md)）を追加した。移行は `migrate` の手順 1→2
   - `account.db` の 1.1.0: `PASSWORD_SHA256` を `PASSWORD_HASH` にリネームし `PASSWORD_RESET_TOKEN_EXPIRATION` を追加した
   - `share_kyou_info.db` の 1.1.0: 検索条件から `use_*` フラグが全廃されたのに伴い、保存済みの `FIND_QUERY_JSON` を null 判定の新形式へ書き換える（`migrateShareKyouInfoSchemaFrom100`）。**共有URLは配布済みで再発行できないため、読み出し時の互換層ではなく保存データ自体を移行する**方式を採っている。移行は `LIKE '%"use_%'` で候補行を絞ってトランザクション内で実施し、パース不能な行は警告ログを出して飛ばす（起動は止めない）
   - **1.1.0 のDBを 1.0.0 のバイナリで開くと `invalid db schema version` で起動を拒否する**（ダウングレード不可）
-  - **DAO は開いた瞬間に移行しない。** 古い版を開くと `sqlite3impl.ErrMigrationRequired` で止まる。移行は `migrate` サブコマンド（`dao/migration`）だけが、バックアップを取ってから行う（[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)）
-  - `server_config.db` の `GKILL_META_INFO` にはキー `DATA_VERSION`（データの版。整数）もある。書くのは `migrate` と新規のホームの作成だけで、サーバは起動時にこれと残りの手順を照らし合わせ、移行が済んでいなければ起動を拒否する
+  - **DAO は開いた瞬間に移行しない。** 古いバージョンを開くと `sqlite3impl.ErrMigrationRequired` で止まる。移行は `migrate` サブコマンド（`dao/migration`）だけが、バックアップを取ってから行う（[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)）
+  - `server_config.db` の `GKILL_META_INFO` にはキー `DATA_VERSION`（データのバージョン。整数）もある。書くのは `migrate` と新規のホームの作成だけで、サーバは起動時にこれと残りの手順を比べ、移行が済んでいなければ起動を拒否する
   - なお Mi / MiReKyou の SQLite3 実装だけこの機構が欠けていたが、2026-08 に他11種と同型の `checkAndResolveDataSchema*`（`SCHEMA_VERSION_MI` / `SCHEMA_VERSION_MIREKYOU` = `1.0.0`）を追加済み
 
 ## 3. Git コミットログ（キャッシュテーブル）
@@ -482,13 +482,13 @@ API レスポンスでは `DataType` フィールドとしてコード側で付�
 | **Mi** | `CREATE_TIME`, `UPDATE_TIME`, `LIMIT_TIME`, `ESTIMATE_START_TIME`, `ESTIMATE_END_TIME` | 5つのカラムからそれぞれ `AS RELATED_TIME` でエイリアスし、UNION で結合。作成日時・チェック日時・期限・開始予定・終了予定の各観点で検索・表示される |
 | **TimeIs** | `START_TIME`, `END_TIME` | 2つのカラムからそれぞれ `AS RELATED_TIME` でエイリアスし、UNION で結合。開始時刻と終了時刻の両方でタイムライン上に表示される |
 | **Notification** | `UPDATE_TIME`（通常検索）, `NOTIFICATION_TIME`（日時範囲検索） | コンテキストに応じて使い分け。通常のfindでは `UPDATE_TIME`、通知日時の範囲指定では `NOTIFICATION_TIME` を使用 |
-| **MiReKyou** | `CREATE_TIME`, `UPDATE_TIME`, `LIMIT_TIME`, `ESTIMATE_START_TIME`, `ESTIMATE_END_TIME` | Mi と同じ5観点。`mi_re_kyou_sql.go` の射影ごとに `mirekyou_create` / `mirekyou_check` / `mirekyou_limit` / `mirekyou_start` / `mirekyou_end` の `DATA_TYPE` が付く |
+| **MiReKyou** | `CREATE_TIME`, `UPDATE_TIME`, `LIMIT_TIME`, `ESTIMATE_START_TIME`, `ESTIMATE_END_TIME` | Mi と同じ5観点。`mi_re_kyou_sql.go` の SELECT ごとに `mirekyou_create` / `mirekyou_check` / `mirekyou_limit` / `mirekyou_start` / `mirekyou_end` の `DATA_TYPE` が付く |
 
 ## 6. 派生テーブル（キャッシュ層・一時層）
 
 前節までは各データ型の**元テーブル**の定義。実際には同じデータに対して、用途別に別スキーマのテーブルが生成される。
 
-### キャッシュ版テーブル
+### キャッシュ用テーブル
 
 `*_repository_cached_sqlite3_impl.go` が生成する。元テーブルとの差分:
 

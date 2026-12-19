@@ -11,7 +11,7 @@
 //                 E2E の attestation はこれを `gkill_server version` から読み取り、
 //                 「E2E が起動したテスト用のバイナリ（build/test_bin/）が今のツリーから作られている」ことの証拠にする。
 //
-// ビルドを止めない: git が無い・壊れている環境でも 'unknown' を書いて正常終了する。
+// ビルドを止めない: git が無い・正しく動かない環境でも 'unknown' を書いて正常終了する。
 // 検証は release ゲート側が行う（unknown のバイナリで E2E を通しても記録が不一致になる）。
 //
 // 依存なし（Node 標準のみ）。
@@ -74,7 +74,7 @@ function main() {
   console.log(`version.json: ${info.version} commit=${info.commit_hash.slice(0, 7)} tree=${info.tree_hash.slice(0, 7)}`)
 }
 
-// テストから import できるよう、直接実行されたときだけ走らせる（Windows はドライブ文字の大小が揺れる）
+// テストから import できるよう、直接実行されたときだけ動かす（Windows はドライブ文字が大文字のことも小文字のこともある）
 function isDirectRun() {
   if (!process.argv[1]) return false
   const a = path.resolve(process.argv[1])

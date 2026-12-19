@@ -1,8 +1,8 @@
 // 合成（`npm run intro_video_compose -- --take <名前> --lang ja|en`）。
 // 撮影の出力（build/video/takes/<名前>/<lang>/ の take.mkv・timeline.json・cursor.json）と読み上げの結果
 // （build/video/tts/<lang>/。intro_video_tts が作る）から、build/video/out/<名前>/<lang>/ に次を作る:
-//   <名前>.<lang>.mp4         字幕を焼き込まない版（YouTube には SRT を別に上げる）
-//   <名前>.<lang>.subbed.mp4  字幕を焼き込んだ版
+//   <名前>.<lang>.mp4         字幕を埋め込まない動画（YouTube には SRT を別に上げる）
+//   <名前>.<lang>.subbed.mp4  字幕を埋め込んだ動画
 //   <名前>.<lang>.srt         字幕（YouTube へ別に上げる用）
 //   contact_sheet.png         数秒おきのサムネイル一覧（公開の前に、映ってはいけないものが無いかを目で見る）
 // 録画はコマの間隔が一定でない（gdigrab が指定のコマ数に届かない）ので、ここで一定のコマ数（OUTPUT_FPS）に直す。
@@ -33,20 +33,20 @@ export const OUTPUT_FPS = 30
 export const LANGS = TTS_LANGS
 // 読み上げの音量（いちばん大きいところの dBFS。仕様値）。言語ごとのエンジンの音量の違いをここでそろえる
 export const NARRATION_PEAK_DB = -1.5
-// 早送りの区間に出す印の文言（「早送り ×8」）
+// 早送りの区間に出す表示の文言（「早送り ×8」）
 export const FAST_LABELS = { ja: '早送り', en: 'Fast-forward' }
 
-// カーソルとクリックの印の画像（HTML を Playwright で透過 PNG に描く）。hotspot は矢印の先の画素
+// カーソルとクリックのマークの画像（HTML を Playwright で透過 PNG に描く）。hotspot は矢印の先の画素
 const CURSOR_SCALE = 1.5
 const CURSOR_SVG_SIZE = { width: 24, height: 34 }
 export const CURSOR_HOTSPOT = { x: Math.round(2 * CURSOR_SCALE), y: Math.round(2 * CURSOR_SCALE) }
 export const RING_SIZE = 64
 
-// YouTube のチャプターの約束（仕様値）: 最初は 0:00、3つ以上、どれも 10 秒以上。守らないと YouTube は黙ってチャプターを付けない
+// YouTube のチャプターの条件（仕様値）: 最初は 0:00、3つ以上、どれも 10 秒以上。守らないと YouTube は警告を出さずにチャプターを付けない
 export const CHAPTER_RULES = { minCount: 3, minMs: 10000 }
 
 // チャプターの時刻表を作る。titles（narration/chapters.<lang>.json）に見出しがある場面が、その場面の最初の字幕の時刻から始まる。
-// 最初のチャプターは 0:00 から。YouTube の約束を守れない区切りは、黙って捨てずに止める（説明文の長さで場面の尺が変わるため）
+// 最初のチャプターは 0:00 から。YouTube の条件を守れない区切りは、そのまま捨てずに止める（説明文の長さで場面の長さが変わるため）
 export function chaptersFromCues(cues, titles, durationMs) {
     const chapters = []
     const seen = new Set()
@@ -79,7 +79,7 @@ export function formatChapters(chapters) {
 
 // 動画ごとのテイクの並び。VM の状態が違う場面は別のテイクに撮り、--join <動画> で合成済みのテイクを順につなぐ
 export const VIDEOS = {
-    // つかみ（sample_ready）→ 本編（clean）
+    // 冒頭部分（sample_ready）→ 本編（clean）
     v1: ['v1_hook', 'v1_setup'],
     // 1テイク（sample_ready）
     v2: ['v2_tour'],
@@ -99,7 +99,7 @@ export function parseComposeArgs(argv) {
             case '--join': options.join = value(); break
             case '--all': options.all = true; break
             case '--lang': lang = value(); break
-            default: throw new Error(`知らない引数です: ${argv[i]}`)
+            default: throw new Error(`不明な引数です: ${argv[i]}`)
         }
     }
     if ([options.take !== null, options.join !== null, options.all].filter(Boolean).length > 1) throw new Error('--take と --join と --all は一緒に指定できません')
@@ -129,8 +129,8 @@ export function concatList(files) {
     return files.map((file) => `file '${String(file).replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n') + '\n'
 }
 
-// 早送りの setpts の式。録画の最初のコマを 0 とした時刻 t（秒）から、区間ごとに詰まる分を引く。
-// timeline.mjs の compressTime と同じ式（場面・字幕・カーソルの時刻はあちらで詰める）。
+// 早送りの setpts の式。録画の最初のコマを 0 とした時刻 t（秒）から、区間ごとに短くなる分を引く。
+// timeline.mjs の compressTime と同じ式（場面・字幕・カーソルの時刻はあちらで短縮する）。
 // 式の中の , はフィルターの区切りと読まれないよう、呼ぶ側で '…' に入れる
 export function fastSetptsExpr(fast) {
     const t = '(PTS-STARTPTS)*TB'
@@ -142,15 +142,15 @@ export function fastSetptsExpr(fast) {
     return `(${t}${terms.join('')})/TB`
 }
 
-// 符号化の設定（仕様値）。テイクの合成とクレジットの画面は、作り直さずにつなぐ（-c copy）ために同じ設定でなければならない
+// エンコードの設定（仕様値）。テイクの合成とクレジットの画面は、作り直さずにつなぐ（-c copy）ために同じ設定でなければならない
 export function encodeArgs({ fps, durationMs }) {
     return ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', String(fps),
         '-c:a', 'aac', '-b:a', '192k', '-t', (durationMs / 1000).toFixed(3), '-movflags', '+faststart']
 }
 
 // ffmpeg の引数。ファイルは作業フォルダ（cwd）からの相対で渡す（フィルターの引数の中では、Windows のパスの
-// ドライブの「:」や「\」をエスケープしなければならず、間違えると黙って別のファイル名になる）
-// 早送り（fast）があれば、コマ数を直す前に setpts で詰め、印の ASS（badgeAssFile）を両方の版に重ねる
+// ドライブの「:」や「\」をエスケープしなければならず、間違えるとエラーを出さずに別のファイル名になる）
+// 早送り（fast）があれば、コマ数を直す前に setpts で短縮し、表示の ASS（badgeAssFile）を両方の動画に重ねる
 export function composeFfmpegArgs({ takeFile, cursorPng, ringPng, commandsFile, assFile, audioFile, initial, fps, durationMs, plainOut, subbedOut, fast = [], badgeAssFile = null }) {
     const filter = [
         // 読み上げ（モノラル）を 48 kHz のステレオにそろえ、2本の出力へ分ける
@@ -236,7 +236,7 @@ function probeDurationMs(file) {
     return ms
 }
 
-// つなぐ部品の符号化の設定（checkSameStreams で比べる）
+// つなぐ部品のエンコードの設定（checkSameStreams で比べる）
 function probeStreams(file) {
     const entries = 'stream=codec_name,profile,level,width,height,pix_fmt,r_frame_rate,sample_rate,channels,time_base,extradata_hash'
     return JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_data_hash', 'sha256', '-show_entries', entries, '-of', 'json', file], { encoding: 'utf8' })).streams
@@ -270,13 +270,13 @@ async function composeTake(options) {
     fs.rmSync(outDir, { recursive: true, force: true })
     fs.mkdirSync(workDir, { recursive: true })
     const base = `${options.take}.${options.lang}`
-    // 早送りの区間を詰めた後の時刻で、読み上げ・字幕・カーソルを置く
+    // 早送りの区間を短縮した後の時刻で、読み上げ・字幕・カーソルを置く
     const { scenes, track, durationMs, spans } = applyFastForward({ scenes: takenScenes, track: takenTrack, durationMs: probeDurationMs(takeFile), fast })
 
     const { clips, cues } = placeNarration(scenes, manifest.scenes)
     const audio = clips.length > 0
         ? normalizePeak(placeClips(clips.map((clip) => ({ atMs: clip.atMs, wav: parseWav(fs.readFileSync(path.join(ttsDir(options.lang), clip.file))) })), durationMs), NARRATION_PEAK_DB)
-        // 読み上げの無いテイクは無音にする（形式は VOICEVOX の既定にそろえておく）
+        // 読み上げの無いテイクは無音にする（形式は VOICEVOX のデフォルトにそろえておく）
         : { sampleRate: 24000, channels: 1, data: Buffer.alloc(Math.round(durationMs * 24) * 2) }
     fs.writeFileSync(path.join(workDir, 'narration.wav'), encodeWav(audio))
     fs.writeFileSync(path.join(outDir, `${base}.srt`), toSrt(cues))
@@ -307,7 +307,7 @@ async function composeTake(options) {
     console.log(`合成しました: ${outDir}（字幕 ${cues.length} 件、${formatClock(durationMs)}）`)
 }
 
-// 公開の前の目視用に、字幕を焼き込んだ版から数秒おきにコマを取り出して並べる
+// 公開の前の目視用に、字幕を埋め込んだ動画から数秒おきにコマを取り出して並べる
 async function writeContactSheet(browser, { subbedOut, durationMs, workDir, file, title }) {
     const frames = contactSheetTimes(durationMs).map((tMs, i) => {
         const frame = path.join(workDir, `sheet_${String(i).padStart(4, '0')}.jpg`)
@@ -319,7 +319,7 @@ async function writeContactSheet(browser, { subbedOut, durationMs, workDir, file
 }
 
 // 合成済みのテイク（build/video/out/<テイク>/<lang>/）を VIDEOS の順につなぎ、build/video/out/<動画>/<lang>/ に置く。
-// 最後にクレジットの画面（credits.mjs）を付ける。どの部品も同じ設定で符号化しているので、作り直さずにつなぐ（-c copy）
+// 最後にクレジットの画面（credits.mjs）を付ける。どの部品も同じ設定でエンコードしているので、作り直さずにつなぐ（-c copy）
 async function joinTakes(options) {
     const parts = VIDEOS[options.join].map((take) => {
         const dir = path.join(repoRoot, 'build', 'video', 'out', take, options.lang)
@@ -330,7 +330,7 @@ async function joinTakes(options) {
             plain,
             subbed: path.join(dir, `${take}.${options.lang}.subbed.mp4`),
             cues: JSON.parse(fs.readFileSync(cuesFile, 'utf8')).cues,
-            // 字幕は実際の動画の長さでずらす（cues.json の長さと符号化後の長さは数十 ms ずれうる）
+            // 字幕は実際の動画の長さでずらす（cues.json の長さとエンコード後の長さは数十 ms ずれうる）
             durationMs: probeDurationMs(plain),
         }
     })

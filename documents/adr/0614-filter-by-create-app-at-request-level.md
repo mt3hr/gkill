@@ -23,10 +23,10 @@
 
 **`FindQuery` には足さず、`GetKyousMCPRequest` に `create_apps` / `update_apps` を置く。**
 絞り込みは `applyMCPDataTypesFilter` の隣に並べた Go 側のポストフィルタで行う。
-`nil`=未使用 / 非nil空=0件という `FindQuery` の null 意味論に揃える。
+`nil`=未使用 / 非nil空=0件という `FindQuery` の null の意味に揃える。
 
 **同時に `KyouMCPDTO` へ `create_app` / `update_app` を出す。**
-絞れるのに結果から読めないと、呼び出し側は絞り込みが効いたのかを検証できない。
+絞れるのに結果から読めないと、呼び出し側は絞り込みが働いたのかを検証できない。
 
 ## Rejected alternatives
 
@@ -36,20 +36,20 @@
   ワード委譲で**利用者のクエリをそのまま下位検索へ渡す**。ここに作成アプリの条件が乗ると
   **「MCP で作ったリポストだが、リポスト先の記録はブラウザで作った」がエラーも警告も無く消える**。
   ADR-0101 / ADR-0102 が rep 名について否決したのとまったく同じ失敗クラス
-- **同上（コスト面）** — フィールド数が動くと `verify_docs` の機械検査が連鎖して
+- **同上（コスト面）** — フィールド数が動くと `verify_docs` の自動チェックが連鎖して
   資料8〜10本・クライアント TS・プラグインプロトコル・SDK まで波及する。
   実績として、フィールドを2つ削った `a95648a7` は52ファイルに触れている
-- **プラグイン索引側にも実装する** — プラグイン索引のインメモリ照合は元から
+- **プラグイン索引側にも実装する** — プラグイン索引のメモリ内での比較は元から
   `FindQuery` の一部条件しか実装していない。足しても rep 種別によって
-  効いたり効かなかったりする状態が増えるだけ
+  働いたり働かなかったりする状態が増えるだけ
 - **`create_app` を DTO に出すだけで絞り込みは付けない** — 呼び出し側が全件取って
-  自分で数えることになり、件数もページングも壊れる
+  自分で数えることになり、件数もページングも正しくなくなる
 - **`update_app` は付けない** — 「編集したクライアント」で引きたい場面は
   「作成したクライアント」と同じくらいあり、実装コストはほぼゼロ
 
 ## Consequences
 
-- 絞り込みは MCP 経由の検索でだけ効く。Web の検索には出ない（Web は自分が何で書いたか知っている）
+- 絞り込みは MCP 経由の検索でだけ働く。Web の検索には出ない（Web は自分が何で書いたか知っている）
 - ポストフィルタなので、`limit` や `max_size_mb` の適用より前に絞られる位置に置く必要がある
   （`applyMCPDataTypesFilter` の直後に並べてある）
 - `KyouMCPDTO` に2フィールド増えるが `omitempty` は付けない
@@ -63,10 +63,10 @@
   KFTL は `"gkill_kftl"`、MCP は `"gkill_mcp_write"` / `"gkill_mcp_readwrite"`）
 - 先例と明文の理由: `get_kyous_mcp_helpers.go` の `applyMCPDataTypesFilter` に
   「FindQuery に足さずリクエストレベルなのは、和集合仕様の rep_types（Web の Mi 画面が依存）を
-  触らずに Mi/MiReKyou/プラグインを直接絞る口を作るため（指摘 S5/A2）」とある
+  触らずに Mi/MiReKyou/プラグインを直接絞る手段を作るため（指摘 S5/A2）」とある
 
 ## Related tests
 
 - `src/server/gkill/api/gkill_server_api/handle_get_kyous_mcp_v2_test.go`
   - `TestApplyMCPCreateAppsFilter` / `TestApplyMCPUpdateAppsFilter`
-- `src/server/gkill/mcp/normalization_test.go`（null 意味論と旧スキーマ救済）
+- `src/server/gkill/mcp/normalization_test.go`（null の意味と古いスキーマへの対応）

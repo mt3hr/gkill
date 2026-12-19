@@ -1,5 +1,5 @@
 // 導入動画の撮影パイプライン（src/tools/intro_video/）の純粋関数のテスト。
-// VM・VBoxManage・入力係は使わない（それらは段ごとに実機で確かめる）。
+// VM・VBoxManage・入力エージェントは使わない（それらはステップごとに実機で確かめる）。
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,7 +34,7 @@ import { HYPERVISOR_SWITCHES, afterMessage, beforeMessage, createHypervisorNotic
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-describe('ホストのハイパーバイザーの知らせ', () => {
+describe('ホストのハイパーバイザーの案内', () => {
     test('状態の読み取り: レジストリの値が無ければ null、数は数にする', () => {
         expect(parseHostState('{"hypervisorPresent":true,"vbs":1,"hvci":null}\r\n')).toEqual({ hypervisorPresent: true, vbs: 1, hvci: null })
         expect(parseHostState('{"hypervisorPresent":false,"vbs":0,"hvci":0}')).toEqual({ hypervisorPresent: false, vbs: 0, hvci: 0 })
@@ -54,7 +54,7 @@ describe('ホストのハイパーバイザーの知らせ', () => {
         for (const s of HYPERVISOR_SWITCHES) expect(afterMessage().some((line) => line.includes(s.on))).toBe(true)
     })
 
-    test('前で止めたときは後の知らせを出さない。Windows 以外では何もしない', () => {
+    test('前で止めたときは後の案内を出さない。Windows 以外では何もしない', () => {
         const logs = []
         const stopped = createHypervisorNotice({ platform: 'win32', readState: () => ({ hypervisorPresent: false, vbs: 0, hvci: 0 }), log: (text) => logs.push(text) })
         stopped.before()
@@ -75,7 +75,7 @@ describe('ホストのハイパーバイザーの知らせ', () => {
 })
 
 describe('vm_commands', () => {
-    test('VBoxManage は環境変数 → 既定の場所の順に探し、無ければ null', () => {
+    test('VBoxManage は環境変数 → デフォルトの場所の順に探し、無ければ null', () => {
         const exists = (p) => p === 'D:\\vbox\\VBoxManage.exe' || p === 'C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe'
         expect(findVBoxManage({ VBOX_MSI_INSTALL_PATH: 'D:\\vbox\\' }, exists, 'win32')).toBe('D:\\vbox\\VBoxManage.exe')
         expect(findVBoxManage({ ProgramFiles: 'C:\\Program Files' }, exists, 'win32')).toBe('C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe')
@@ -102,7 +102,7 @@ describe('vm_commands', () => {
         expect(findOsTypeId(combined, 'Windows Z (64-bit)')).toBeNull()
     })
 
-    test('VM の設定: 入力係と CDP はホストの 127.0.0.1 だけで受け、クリップボードとファイルは流さない', () => {
+    test('VM の設定: 入力エージェントと CDP はホストの 127.0.0.1 だけで受け、クリップボードとファイルは渡さない', () => {
         const commands = createVmCommands(VM_DEFAULTS, { diskPath: 'D:\\vms\\gkill_intro_video.vdi' })
         const modify = commands.find((args) => args[0] === 'modifyvm')
         expect(modify).toContain('--natpf1=agent,tcp,127.0.0.1,47011,,47011')
@@ -126,7 +126,7 @@ describe('vm_commands', () => {
 
     test('VM の中の録画: カーソルは描かずに取り、可逆で mkv に書き、録り始めを -progress で確かめられる', () => {
         const args = guestRecordArgs(VM_DEFAULTS, { output: 'C:\\v\\take.mkv', progress: 'C:\\v\\progress.txt' })
-        // カーソルは入力係の記録から合成の段で重ねる（gdigrab が描くカーソルは崩れる）
+        // カーソルは入力エージェントの記録から合成のときに重ねる（gdigrab が描くカーソルは崩れる）
         expect(args.slice(args.indexOf('-f'), args.indexOf('-i') + 2)).toEqual(['-f', 'gdigrab', '-framerate', '30', '-draw_mouse', '0', '-i', 'desktop'])
         expect(args).toContain('-qp')
         expect(args[args.indexOf('-qp') + 1]).toBe('0')
@@ -136,7 +136,7 @@ describe('vm_commands', () => {
         expect(args).not.toContain('-nostdin')
     })
 
-    test('入力係の入れ替え: 窓口から落として古い入力係だけを止め、タスクから起動し直す', () => {
+    test('入力エージェントの入れ替え: ファイル受け渡しサーバーからダウンロードして古い入力エージェントだけを止め、タスクから起動し直す', () => {
         const script = agentUpdateScript(VM_DEFAULTS, [{ name: 'agent.ps1', url: 'http://10.0.2.2:47013/abc/get/agent.ps1' }])
         const lines = script.split('\n')
         const download = lines.findIndex((line) => line.includes("DownloadFile('http://10.0.2.2:47013/abc/get/agent.ps1'"))
@@ -145,14 +145,14 @@ describe('vm_commands', () => {
         expect(download).toBeGreaterThanOrEqual(0)
         expect(stop).toBeGreaterThan(download)
         expect(restart).toBeGreaterThan(stop)
-        // 入れ替えを流している自分（同じく powershell.exe）は止めない
+        // 入れ替えを実行している自分（同じく powershell.exe）は止めない
         expect(lines[stop]).toContain('$_.ProcessId -ne $PID')
         expect(() => agentUpdateScript(VM_DEFAULTS, [{ name: "a'.ps1", url: 'http://x/' }])).toThrow()
         expect(Buffer.from(encodePowerShell('Write-Output 1'), 'base64').toString('utf16le')).toBe('Write-Output 1')
         expect(AGENT_VERSION).toBeGreaterThanOrEqual(2)
     })
 
-    test('ファイルの窓口: 合言葉と登録名の形だけを通し、パスを組み立てさせない', () => {
+    test('ファイル受け渡しサーバー: トークンと登録名の形だけを通し、パスを組み立てさせない', () => {
         expect(parseDeskPath('/tok/get/agent.ps1', 'tok')).toEqual({ kind: 'get', name: 'agent.ps1' })
         expect(parseDeskPath('/tok/put/take.mkv', 'tok')).toEqual({ kind: 'put', name: 'take.mkv' })
         expect(parseDeskPath('/other/get/agent.ps1', 'tok')).toBeNull()
@@ -163,7 +163,7 @@ describe('vm_commands', () => {
         expect(parseDeskPath('/tok/get/%E0%A4%A', 'tok')).toBeNull()
     })
 
-    test('無人インストール: パスワードはファイルで渡し、後処理で boot.ps1 を SYSTEM で流すタスクを登録する', () => {
+    test('無人インストール: パスワードはファイルで渡し、後処理で boot.ps1 を SYSTEM で実行するタスクを登録する', () => {
         const args = unattendedArgs(VM_DEFAULTS, { iso: 'D:\\iso\\win.iso', passwordFile: 'D:\\pw.txt' })
         expect(args.slice(0, 3)).toEqual(['unattended', 'install', 'gkill_intro_video'])
         expect(args).toContain('--password-file=D:\\pw.txt')
@@ -179,8 +179,8 @@ describe('vm_commands', () => {
         expect(guestAuthArgs(VM_DEFAULTS, 'D:\\pw.txt')).toEqual(['--username=gkill-demo', '--passwordfile=D:\\pw.txt'])
     })
 
-    test('応答ファイルのひな形: 後処理を初回サインインから specialize の段（SYSTEM）へ移す。目印が無ければ投げる', () => {
-        // VirtualBox 付属のひな形（win_nt6_unattended.xml）の骨組みだけを写した合成のひな形
+    test('応答ファイルのひな形: 後処理を初回サインインから specialize フェーズ（SYSTEM）へ移す。書き換える箇所が無ければ投げる', () => {
+        // VirtualBox 付属のひな形（win_nt6_unattended.xml）の骨組みだけをコピーした合成のひな形
         const template = [
             '<unattend xmlns:wcm="x">',
             '    <settings pass="specialize">',
@@ -234,7 +234,7 @@ describe('vm_commands', () => {
 })
 
 describe('インストーラーの「追加ツール」のページ', () => {
-    const labels = { setupWindow: '^窓$', setupToolsPage: '^追加ツール$', setupNext: '次へ(N)', setupInstall: 'インストール(I)' }
+    const labels = { setupWindow: '^ウィンドウ$', setupToolsPage: '^追加ツール$', setupNext: '次へ(N)', setupInstall: 'インストール(I)' }
 
     // 画面の移り変わりの代わり。screens は、出ている要素の名前の集まりを順に並べたもの（「次へ」を押すと次へ進む）
     function fakeWizard(screens) {
@@ -267,10 +267,10 @@ describe('インストーラーの「追加ツール」のページ', () => {
         const { ctx, clicks } = fakeWizard([['追加ツール', '次へ(N)'], ['インストール準備完了', 'インストール(I)']])
         const install = await passToolsPage(ctx, labels, { factor: 4, showMs: 0 })
         expect(clicks).toEqual(['次へ(N)'])
-        expect(install).toEqual({ windowMatch: '^窓$', name: 'インストール(I)' })
+        expect(install).toEqual({ windowMatch: '^ウィンドウ$', name: 'インストール(I)' })
     })
 
-    test('ページの無い版では、「次へ」を押さずに進む', async () => {
+    test('ページの無いバージョンでは、「次へ」を押さずに進む', async () => {
         const { ctx, clicks } = fakeWizard([['インストール準備完了', 'インストール(I)']])
         await passToolsPage(ctx, labels, { factor: 4, showMs: 0 })
         expect(clicks).toEqual([])
@@ -291,7 +291,7 @@ describe('インストーラーの「追加ツール」のページ', () => {
 })
 
 describe('sample_ready', () => {
-    // 版とリリースの名前はテスト用の合成値
+    // バージョンとリリースの名前はテスト用の合成値
     const zip = { name: 'gkill_sample_data_9.9.9.zip', browser_download_url: 'https://github.com/mt3hr/gkill/releases/download/v9.9.9/gkill_sample_data_9.9.9.zip' }
 
     test('リリースの資産からサンプルデータの zip を1つだけ選び、形の違う URL・名前は投げる', () => {
@@ -303,18 +303,18 @@ describe('sample_ready', () => {
         expect(() => pickSampleDataAsset({ assets: [{ ...zip, browser_download_url: `${zip.browser_download_url}'; Remove-Item x` }] })).toThrow('URL')
     })
 
-    test('VM の中で落として展開する PowerShell: 置き場を作り直し、展開後に gkill_server.exe を確かめ、ディスクへ書き出してから目印を出す', () => {
+    test('VM の中でダウンロードして展開する PowerShell: 作業フォルダを作り直し、展開後に gkill_server.exe を確かめ、ディスクへ書き出してから完了を示す行を出す', () => {
         const script = sampleDataInstallScript(VM_DEFAULTS, { name: zip.name, url: zip.browser_download_url })
         expect(script).toContain(`Invoke-WebRequest -UseBasicParsing -Uri '${zip.browser_download_url}'`)
         expect(script).toContain("$ProgressPreference = 'SilentlyContinue'")
         expect(script.indexOf('Expand-Archive')).toBeLessThan(script.indexOf('gkill_server.exe'))
         expect(script).toContain(`'${sampleDataGuestHome(VM_DEFAULTS)}\\gkill_server.exe'`)
-        // 止め方が電源断になっても展開したものが残るよう、目印の前にディスクへ書き出す
+        // 止め方が電源断になっても展開したものが残るよう、完了を示す行を出す前にディスクへ書き出す
         expect(script.trim().split('\n').slice(-2)).toEqual(['Write-VolumeCache -DriveLetter C', "'sample_ready_ok'"])
         expect(() => sampleDataInstallScript(VM_DEFAULTS, { name: "x'.zip", url: zip.browser_download_url })).toThrow('想定と違います')
     })
 
-    test('撮る直前にサンプルデータを入れ替える PowerShell: 置き場を作り直して置いた zip を展開し、gkill_server.exe と版を確かめて目印を出す', () => {
+    test('撮る直前にサンプルデータを入れ替える PowerShell: 作業フォルダを作り直して置いた zip を展開し、gkill_server.exe とバージョンを確かめて完了を示す行を出す', () => {
         const zipPath = `${VM_DEFAULTS.guestDir}\\sample_zip\\gkill_sample_data_9.9.9.zip`
         const script = sampleDataReplaceScript(VM_DEFAULTS, zipPath)
         expect(script).toContain(`Expand-Archive -Path '${zipPath}' -DestinationPath $dir`)
@@ -344,7 +344,7 @@ describe('sample_ready', () => {
         expect(snapshotForLang('none', 'en')).toBe('none')
     })
 
-    test('AI アプリ（スナップショット ai_apps）は公式の入手元から入れ、落とす exe は署名の発行先を確かめる', () => {
+    test('AI アプリ（スナップショット ai_apps）は公式の入手元から入れ、ダウンロードする exe は署名の発行先を確かめる', () => {
         expect(AI_APPS.map((a) => a.id)).toEqual(['claude_desktop', 'chatgpt', 'antigravity', 'antigravity_ide', 'claude_code', 'codex_cli'])
         for (const app of AI_APPS) {
             expect([app.winget, app.script, app.download].filter(Boolean)).toHaveLength(1)
@@ -420,7 +420,7 @@ describe('timeline', () => {
             track: [{ kind: 'move', x: 1, y: 1, us: 60000000 }, { kind: 'move', x: 5, y: 6, us: 90000000 }, { kind: 'move', x: 7, y: 8, us: 100100000 }],
         })
         expect(early.track).toEqual([{ t: 0, kind: 'move', x: 5, y: 6 }, { t: 100, kind: 'move', x: 7, y: 8 }])
-        // 時計が食い違う（差が負・大きすぎる）ときは黙ってずらさない
+        // 時計が食い違う（差が負・大きすぎる）ときは、そのままずらさずに例外を投げる
         expect(() => alignToRecording({ firstFrameUs: 100500000, startedUs: 100000000, scenes: [], track: [] })).toThrow()
         expect(() => alignToRecording({ firstFrameUs: 0, startedUs: 100000000, scenes: [], track: [] })).toThrow()
     })
@@ -528,7 +528,7 @@ describe('wav', () => {
         const bytes = encodeWav(wav)
         expect(bytes.length).toBe(44 + 6)
         expect(samples(parseWav(bytes))).toEqual([1, -2, 3])
-        // fmt の後に LIST チャンク（奇数の大きさ + 詰め物）が挟まっていても data を見つける
+        // fmt の後に LIST チャンク（奇数の大きさ + パディング）が挟まっていても data を見つける
         const list = Buffer.concat([Buffer.from('LIST'), Buffer.from([3, 0, 0, 0]), Buffer.from('abc'), Buffer.from([0])])
         const withList = Buffer.concat([bytes.subarray(0, 36), list, bytes.subarray(36)])
         withList.writeUInt32LE(withList.length - 8, 4)
@@ -565,11 +565,11 @@ describe('wav', () => {
 })
 
 describe('narration', () => {
-    test('読みの辞書は長い語から当て、英数字の語は大文字小文字を問わず語の境目だけに当てる', () => {
+    test('読みの辞書は長い語から適用し、英数字の語は大文字小文字を問わず語の境目だけに適用する', () => {
         const reading = { gkill: 'ジーキル', gkill_server: 'ジーキル・サーバー', 'KFTL': 'ケーエフティーエル' }
         expect(applyReading('gkill と GKill を使う', reading)).toBe('ジーキル と ジーキル を使う')
         expect(applyReading('gkill_server を起動', reading)).toBe('ジーキル・サーバー を起動')
-        // 英数字に挟まれたところには当てない。置き換えた後の文面にもう一度は当てない
+        // 英数字に挟まれたところには適用しない。置き換えた後の文面にもう一度は適用しない
         expect(applyReading('gkillx xgkill', reading)).toBe('gkillx xgkill')
         expect(applyReading('ジーキルとgkill', { gkill: 'gkill gkill' })).toBe('ジーキルとgkill gkill')
         expect(applyReading('a.b', { '.': '点' })).toBe('a点b')
@@ -580,7 +580,7 @@ describe('narration', () => {
         expect(planNarration('gkill を開きます。', { lang: 'ja', reading: { gkill: 'ジーキル' } }))
             .toEqual([{ text: 'gkill を開きます。', spoken: 'ジーキルを開きます。' }])
         expect(planNarration('', { lang: 'en', reading: {} })).toEqual([])
-        expect(() => planNarration('a', { lang: 'fr', reading: {} })).toThrow('知らない言語')
+        expect(() => planNarration('a', { lang: 'fr', reading: {} })).toThrow('未対応の言語')
     })
 
     test('日本語の読み上げは、英数字と日本語の境目の空白だけを抜く（英数字どうしと英語は残す）', () => {
@@ -590,7 +590,7 @@ describe('narration', () => {
         expect(planNarration('gkill を開きます。', { lang: 'en', reading: {} })[0].spoken).toBe('gkill を開きます。')
     })
 
-    test('鍵は声と文面で決まり、声の表記（name・credit）では変わらない', () => {
+    test('キーは声と文面で決まり、声の表記（name・credit）では変わらない', () => {
         const plan = planNarration('あいう。', { lang: 'ja', reading: {} })
         const relabeled = { ...VOICES.ja, name: '別の表記', credit: '別のクレジット' }
         expect(cueCacheKey(relabeled, 'あ')).toBe(cueCacheKey(VOICES.ja, 'あ'))
@@ -633,7 +633,7 @@ describe('narration', () => {
             { sceneId: 'a', startMs: at, endMs: at + 1000 + CUE_GAP_MS, text: 'あ、' },
             { sceneId: 'a', startMs: at + 1000 + CUE_GAP_MS, endMs: at + 2300 + NARRATION_TAIL_MS / 2, text: 'い。' },
         ])
-        // 撮った後に読み上げを作り直した（鍵が違う）なら、長さが足りていても投げる
+        // 撮った後に読み上げを作り直した（キーが違う）なら、長さが足りていても投げる
         expect(() => placeNarration([{ ...scenes[0], narrationDigest: 'old' }], manifestScenes)).toThrow('撮ったときと読み上げが違います（a）')
         // 場面が読み上げより短いなら投げる
         expect(() => placeNarration([{ id: 'a', narrationDigest: 'da', startMs: 0, endMs: 2000 }], manifestScenes)).toThrow('撮り直してください')
@@ -669,7 +669,7 @@ describe('cursor', () => {
         expect(lines.filter((line) => line.includes('overlay@cursor'))).toHaveLength(1)
     })
 
-    test('クリックの印は押した位置を中心に出し、続けて押したら消さずに移す', () => {
+    test('クリックのマークは押した位置を中心に出し、続けて押したら消さずに移す', () => {
         const { commands } = cursorCommands(track, { fps: 10, durationMs: 1000, hotspot: { x: 0, y: 0 }, ringSize: 64, ringMs: 350 })
         const ring = commands.trim().split('\n').filter((line) => line.includes('overlay@ring'))
         expect(ring).toEqual([
@@ -692,7 +692,7 @@ describe('早送り', () => {
         return { now: () => t, advance: (ms) => { t += ms } }
     }
 
-    test('早送りの区間を記録し、詰まる長さを数える（始まっている区間は今までの分）', async () => {
+    test('早送りの区間を記録し、短くなる長さを数える（始まっている区間は今までの分）', async () => {
         const clock = fakeClock()
         const timeline = createTimeline(clock.now)
         timeline.start()
@@ -724,21 +724,21 @@ describe('早送り', () => {
         timeline.end()
     })
 
-    test('runScenes の holdMs は合成した後の長さで数える（早送りで詰まる分も待つ）', async () => {
+    test('runScenes の holdMs は合成した後の長さで数える（早送りで短くなる分も待つ）', async () => {
         const clock = fakeClock()
         const timeline = createTimeline(clock.now)
         const slept = []
         const sleep = async (ms) => { slept.push(ms); clock.advance(ms) }
         timeline.start()
         await runScenes([
-            // 300 ms の操作と、4 倍で詰める 800 ms の待ち → 合成後は 500 ms なので、残り 500 ms 待つ
+            // 300 ms の操作と、4 倍で短縮する 800 ms の待ち → 合成後は 500 ms なので、残り 500 ms 待つ
             { id: 'a', holdMs: 1000, act: async () => { clock.advance(300); await fastForward(timeline, 4, async () => clock.advance(800)) } },
         ], {}, timeline, { now: clock.now, sleep })
         expect(slept).toEqual([500])
         expect(compressTime(timeline.toJSON().fast, timeline.toJSON().scenes[0].endMs)).toBe(1000)
     })
 
-    test('runScenes の settle は holdMs まで待った後に場面の中で流す（次の画面を待つのは説明を読み終えてから）', async () => {
+    test('runScenes の settle は holdMs まで待った後に場面の中で実行する（次の画面を待つのは説明を読み終えてから）', async () => {
         const clock = fakeClock()
         const timeline = createTimeline(clock.now)
         const order = []
@@ -765,7 +765,7 @@ describe('早送り', () => {
         expect(timeline.savedMs()).toBe(1125)
     })
 
-    test('時刻を詰める: 区間の前はそのまま、中は倍率分の 1、後は詰まった分だけ前へ', () => {
+    test('時刻を短縮する: 区間の前はそのまま、中は倍率分の 1、後は短くなった分だけ前へ', () => {
         const fast = [{ startMs: 1000, endMs: 5000, factor: 4 }, { startMs: 6000, endMs: 8000, factor: 2 }]
         expect(compressTime(fast, 500)).toBe(500)
         expect(compressTime(fast, 3000)).toBe(1500)
@@ -799,12 +799,12 @@ describe('早送り', () => {
         expect(aligned.fast).toEqual([{ startMs: 1500, endMs: 2500, factor: 4 }])
     })
 
-    test('setpts の式は compressTime と同じ詰め方を、録画の最初のコマを 0 とした秒で書く', () => {
+    test('setpts の式は compressTime と同じ短縮のしかたを、録画の最初のコマを 0 とした秒で書く', () => {
         const fast = [{ startMs: 1000, endMs: 5000, factor: 4 }, { startMs: 6000, endMs: 8000, factor: 2 }]
         expect(fastSetptsExpr(fast)).toBe('((PTS-STARTPTS)*TB-clip((PTS-STARTPTS)*TB-1.000,0,4.000)*0.750000-clip((PTS-STARTPTS)*TB-6.000,0,2.000)*0.500000)/TB')
     })
 
-    test('早送りの印は詰めた後の区間に右上へ出し、長さ 0 の区間は出さない', () => {
+    test('早送りの表示は短縮した後の区間に右上へ出し、長さ 0 の区間は出さない', () => {
         const ass = toBadgeAss([{ startMs: 1000, endMs: 2000, factor: 8 }, { startMs: 3000, endMs: 3000, factor: 4 }], { width: 1920, height: 1080, font: 'Meiryo', label: '早送り' })
         expect(ass).toContain('Style: Badge,Meiryo,40,')
         expect(ass).toContain(',9,40,40,40,1')
@@ -812,7 +812,7 @@ describe('早送り', () => {
         expect(events).toEqual(['Dialogue: 0,0:00:01.00,0:00:02.00,Badge,,0,0,0,,早送り ×8'])
     })
 
-    test('切る区間（badge: false）は大きな倍率で詰めて、印を出さない', async () => {
+    test('切る区間（badge: false）は大きな倍率で短縮して、表示を出さない', async () => {
         const clock = fakeClock()
         const timeline = createTimeline(clock.now)
         timeline.start()
@@ -831,7 +831,7 @@ describe('早送り', () => {
 })
 
 describe('compose', () => {
-    test('ffmpeg の引数: 一定のコマ数に直してから印とカーソルを重ね、焼き込みあり・なしの2本を同じ長さで出す', () => {
+    test('ffmpeg の引数: 一定のコマ数に直してから早送りの表示とカーソルを重ね、埋め込みあり・なしの2本を同じ長さで出す', () => {
         const args = composeFfmpegArgs({
             takeFile: 'D:\\takes\\take.mkv', cursorPng: 'cursor.png', ringPng: 'ring.png', commandsFile: 'cursor.cmd', assFile: 'subtitles.ass',
             audioFile: 'narration.wav', initial: { x: 10, y: 20 }, fps: 30, durationMs: 4500, plainOut: 'D:\\out\\a.mp4', subbedOut: 'D:\\out\\a.subbed.mp4',
@@ -850,12 +850,12 @@ describe('compose', () => {
         expect(args.filter((a) => a === '-t').length).toBe(2)
         expect(args[args.indexOf('-t') + 1]).toBe('4.500')
         expect(args.at(-1)).toBe('D:\\out\\a.subbed.mp4')
-        // 早送りが無ければ setpts も印も入れない
+        // 早送りが無ければ setpts も表示も入れない
         expect(filter).not.toContain('setpts')
         expect(filter).toContain('[cursored]split[forplain][forsubbed]')
     })
 
-    test('ffmpeg の引数: 早送りはコマ数を直す前に setpts で詰め、印は焼き込みあり・なしの両方に重ねる', () => {
+    test('ffmpeg の引数: 早送りはコマ数を直す前に setpts で短縮し、表示は埋め込みあり・なしの両方に重ねる', () => {
         const fast = [{ startMs: 1000, endMs: 5000, factor: 4 }]
         const args = composeFfmpegArgs({
             takeFile: 'take.mkv', cursorPng: 'cursor.png', ringPng: 'ring.png', commandsFile: 'cursor.cmd', assFile: 'subtitles.ass',
@@ -899,7 +899,7 @@ describe('compose', () => {
         expect(formatChapters([{ startMs: 3_725_000, title: '長い' }])).toBe('1:02:05 長い\n')
     })
 
-    test('チャプター: YouTube の約束（3つ以上・どれも 10 秒以上）を守れなければ止める', () => {
+    test('チャプター: YouTube の条件（3つ以上・どれも 10 秒以上）を守れなければ止める', () => {
         const cues = [{ sceneId: 'a', startMs: 0, endMs: 1, text: '' }, { sceneId: 'b', startMs: 15000, endMs: 1, text: '' }, { sceneId: 'c', startMs: 30000, endMs: 1, text: '' }]
         expect(() => chaptersFromCues(cues, { a: 'A', b: 'B' }, 60000)).toThrow('3 つ以上')
         expect(() => chaptersFromCues(cues, { a: 'A', b: 'B', c: 'C' }, 35000)).toThrow('「C」')
@@ -920,7 +920,7 @@ describe('compose', () => {
         }
     })
 
-    test('concat に渡す並び: Windows のパスは / にし、引用符は concat の書式で逃がす', () => {
+    test('concat に渡す並び: Windows のパスは / にし、引用符は concat の書式でエスケープする', () => {
         expect(concatList(['D:\\out\\a.mp4', "D:/out/it's.mp4"])).toBe("file 'D:/out/a.mp4'\nfile 'D:/out/it'\\''s.mp4'\n")
     })
 
@@ -947,7 +947,7 @@ describe('末尾のクレジット', () => {
         expect(() => creditRows('constructor')).toThrow('言語')
     })
 
-    test('テイクと同じ符号化の設定で、無音の音声を付けて作る。長さはチャプターの下限より短い', () => {
+    test('テイクと同じエンコードの設定で、無音の音声を付けて作る。長さはチャプターの下限より短い', () => {
         const encode = encodeArgs({ fps: 30, durationMs: CREDITS_MS })
         const args = creditsFfmpegArgs({ pngFile: 'credits.png', fps: 30, encode, out: 'credits.mp4' })
         expect(args.join(' ')).toContain(encode.join(' '))
@@ -962,7 +962,7 @@ describe('末尾のクレジット', () => {
         expect(CREDITS_MS).toBeLessThan(CHAPTER_RULES.minMs)
     })
 
-    test('符号化の設定が違う部品は、つなぐ前に止める', () => {
+    test('エンコードの設定が違う部品は、つなぐ前に止める', () => {
         const streams = [{ codec_name: 'h264', extradata_hash: 'SHA256:a' }]
         expect(() => checkSameStreams([{ file: 'a.mp4', streams }, { file: 'b.mp4', streams: [{ ...streams[0] }] }])).not.toThrow()
         expect(() => checkSameStreams([{ file: 'a.mp4', streams }, { file: 'b.mp4', streams: [{ ...streams[0], extradata_hash: 'SHA256:b' }] }])).toThrow('b.mp4')
@@ -972,7 +972,7 @@ describe('末尾のクレジット', () => {
 describe('YouTube 用の一式', () => {
     const read = (lang) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'intro_video', 'narration', `youtube.${lang}.json`), 'utf8'))
 
-    test('文面: ja / en とも全部の動画にあり、リンク・チャプター・版・声の表記が入り、YouTube の上限に収まる', () => {
+    test('文面: ja / en とも全部の動画にあり、リンク・チャプター・バージョン・声の表記が入り、YouTube の上限に収まる', () => {
         expect(Object.keys(VIDEO_FILES)).toEqual(Object.keys(VIDEOS))
         for (const lang of ['ja', 'en']) {
             const texts = read(lang)
@@ -980,7 +980,7 @@ describe('YouTube 用の一式', () => {
             // 概要欄から案内する再生リストの名前は、実際の名前と同じ
             expect(texts.notes.some((note) => note.includes(texts.playlist.title)), lang).toBe(true)
             for (const video of Object.keys(VIDEOS)) {
-                // 版の値はテスト用の合成値
+                // バージョンの値はテスト用の合成値
                 const description = buildDescription({ lang, video, texts, version: '9.9.9', chapters: '0:00 はじめに\n0:12 本編\n' })
                 expect(() => checkYoutubeText({ title: texts.videos[video].title, description })).not.toThrow()
                 for (const text of ['https://github.com/mt3hr/gkill/releases/latest', '\n0:00 はじめに\n0:12 本編\n', 'v9.9.9', 'mt3hr', ...VOICES[lang].credit]) {
@@ -990,7 +990,7 @@ describe('YouTube 用の一式', () => {
         }
     })
 
-    test('YouTube が受け取らない文面は止める（長さ・< >・置き換え忘れの印）', () => {
+    test('YouTube が受け取らない文面は止める（長さ・< >・置き換え忘れのプレースホルダー）', () => {
         const ok = { title: 'gkill', description: 'x' }
         expect(() => checkYoutubeText({ ...ok, title: 'あ'.repeat(YOUTUBE_LIMITS.titleChars) })).not.toThrow()
         expect(() => checkYoutubeText({ ...ok, title: 'あ'.repeat(YOUTUBE_LIMITS.titleChars + 1) })).toThrow('タイトルが長すぎます')
@@ -1001,8 +1001,8 @@ describe('YouTube 用の一式', () => {
         expect(() => checkYoutubeText({ ...ok, description: 'gkill {version}' })).toThrow('{version}')
     })
 
-    test('撮影の版は timeline.json から読み、記録の無いテイクは飛ばし、そろっていなければ止める', () => {
-        // 版の値はテスト用の合成値。区切りのタブは gkill_server version の出力の形
+    test('撮影のバージョンは timeline.json から読み、記録の無いテイクは飛ばし、そろっていなければ止める', () => {
+        // バージョンの値はテスト用の合成値。区切りのタブは gkill_server version の出力の形
         const of = (take, version) => ({ take, sampleData: `gkill_server:\t${version}` })
         expect(captureVersion([of('v1_hook', '9.9.9'), { take: 'v1_setup' }, of('v2_tour', '9.9.9')])).toBe('9.9.9')
         expect(() => captureVersion([of('v1_hook', '9.9.9'), of('v2_tour', '9.9.8')])).toThrow('そろっていません')
@@ -1018,7 +1018,7 @@ describe('引数', () => {
         expect(parseArgs(['snapshot', 'clean']).positional).toEqual(['clean'])
         expect(parseArgs(['sample_ready']).replace).toBe(false)
         expect(parseArgs(['sample_ready', '--replace']).replace).toBe(true)
-        expect(() => parseArgs(['create', '--isoo', 'x'])).toThrow('知らない引数')
+        expect(() => parseArgs(['create', '--isoo', 'x'])).toThrow('不明な引数')
         expect(() => parseArgs(['create', '--image-index', 'x'])).toThrow('整数')
     })
 
@@ -1026,7 +1026,7 @@ describe('引数', () => {
         expect(parseCaptureArgs(['--script', 'smoke', '--snapshot=none', '--keep-running'])).toMatchObject({ script: 'smoke', lang: 'ja', snapshot: 'none', keepRunning: true })
         expect(parseCaptureArgs(['--script', 'smoke', '--lang', 'en']).lang).toBe('en')
         expect(() => parseCaptureArgs(['--script', 'smoke', '--lang', 'all'])).toThrow('--lang')
-        // 既定は VM の窓を出さない（窓の大きさが画面の大きさの指示を上書きするため）。--gui のときだけ出す
+        // デフォルトは VM のウィンドウを出さない（ウィンドウの大きさが画面の大きさの指示を上書きするため）。--gui のときだけ出す
         expect(parseCaptureArgs(['--script', 'smoke']).gui).toBe(false)
         expect(parseCaptureArgs(['--script', 'smoke', '--gui']).gui).toBe(true)
         expect(parseCaptureArgs(['--script=smoke', '--date', '2024-01-01T10:00:00+09:00']).date).toBe('2024-01-01T10:00:00+09:00')
@@ -1037,10 +1037,10 @@ describe('引数', () => {
         expect(parseCaptureArgs(['--script', 'v2_tour', '--sample_data', zipArg]).sampleData).toBe(zipArg)
         expect(() => parseCaptureArgs(['--script', 'v2_tour', '--sample_data', 'other.zip'])).toThrow('--sample_data')
         expect(() => parseCaptureArgs(['--script', '../x'])).toThrow('--script')
-        expect(() => parseCaptureArgs(['--script', 'smoke', '--fps', '60'])).toThrow('知らない引数')
+        expect(() => parseCaptureArgs(['--script', 'smoke', '--fps', '60'])).toThrow('不明な引数')
     })
 
-    test('compose: --take か --join か --all のどれか1つ。--lang は ja / en / all（既定は --take と --join が ja、--all が両方）', () => {
+    test('compose: --take か --join か --all のどれか1つ。--lang は ja / en / all（デフォルトは --take と --join が ja、--all が両方）', () => {
         expect(parseComposeArgs(['--take', 'smoke'])).toEqual({ take: 'smoke', join: null, all: false, langs: ['ja'] })
         expect(parseComposeArgs(['--join', 'v1', '--lang', 'en'])).toEqual({ take: null, join: 'v1', all: false, langs: ['en'] })
         expect(parseComposeArgs(['--join', 'v1', '--lang', 'all']).langs).toEqual(['ja', 'en'])
@@ -1056,18 +1056,18 @@ describe('引数', () => {
         expect(() => parseComposeArgs(['--take', 'smoke', '--lang', 'fr'])).toThrow('--lang')
     })
 
-    test('youtube: --lang は ja / en / all（既定は両方）', () => {
+    test('youtube: --lang は ja / en / all（デフォルトは両方）', () => {
         expect(parseYoutubeArgs([])).toEqual({ langs: ['ja', 'en'] })
         expect(parseYoutubeArgs(['--lang=en'])).toEqual({ langs: ['en'] })
         expect(() => parseYoutubeArgs(['--lang', 'fr'])).toThrow('--lang')
-        expect(() => parseYoutubeArgs(['--upload'])).toThrow('知らない引数')
+        expect(() => parseYoutubeArgs(['--upload'])).toThrow('不明な引数')
     })
 
-    test('tts: --lang は ja / en / all（既定は両方）、--fresh でキャッシュを使わない', () => {
+    test('tts: --lang は ja / en / all（デフォルトは両方）、--fresh でキャッシュを使わない', () => {
         expect(parseTtsArgs([])).toEqual({ langs: ['ja', 'en'], fresh: false })
         expect(parseTtsArgs(['--lang=en', '--fresh'])).toEqual({ langs: ['en'], fresh: true })
         expect(parseTtsArgs(['--lang', 'all']).langs).toEqual(['ja', 'en'])
         expect(() => parseTtsArgs(['--lang', 'fr'])).toThrow('--lang')
-        expect(() => parseTtsArgs(['--voice', 'x'])).toThrow('知らない引数')
+        expect(() => parseTtsArgs(['--voice', 'x'])).toThrow('不明な引数')
     })
 })

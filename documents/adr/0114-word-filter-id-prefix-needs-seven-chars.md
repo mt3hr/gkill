@@ -4,20 +4,20 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-09-23 |
-| Sources | `.claude/skills/gkill-find-query/SKILL.md`「ワード検索の照合規則は SQL（`GenerateFindSQLCommon`）と Go（`find_word.MatchLoweredWords`。プラグイン SDK も同じ関数）で揃える」節 |
+| Sources | `.claude/skills/gkill-find-query/SKILL.md`「ワード検索の一致判定の規則は SQL（`GenerateFindSQLCommon`）と Go（`find_word.MatchLoweredWords`。プラグイン SDK も同じ関数）でそろえる」節 |
 | Supersedes | なし |
 | Superseded-by | なし |
 | Anchors | `src/server/gkill/api/find_word/match_words.go`（`MinIDPrefixMatchLength` / `IsIDPrefixMatchWord`）/ `src/server/gkill/dao/sqlite3impl/sqlite3impl_util.go`（ワード検索の SQL 追記の直前） |
 
 ## Context
 
-[ADR-0113](0113-word-filter-columns-and-id-prefix.md) で ID の照合を部分一致から前方一致へ狭めた。
+[ADR-0113](0113-word-filter-columns-and-id-prefix.md) で ID の比較を部分一致から前方一致へ狭めた。
 部分一致なら1文字の hex 語が UUID の約 86% に当たっていたのが、前方一致では 1/16 になった。
 それでも短い語は当たる。利用者から「気分の `8` を検索すると git のコミットが出てくる」と報告があった。
 git のコミットハッシュも ID として前方一致に掛かるので、`8` で始まるハッシュのコミットが本文と無関係に混ざる。
 UUID の記録も同じで、`8` なら 1/16、`8a` なら 1/256 が本文に関係なく当たる。
 
-ID の前方一致を残しているのは、UUID を丸ごと貼る検索と、git の短縮ハッシュで引く検索のためだけである。
+ID の前方一致を残しているのは、UUID を丸ごと貼り付ける検索と、git の短縮ハッシュで引く検索のためだけである。
 どちらも短い語は使わない。
 
 ## Decision
@@ -29,11 +29,11 @@ ID の前方一致を残しているのは、UUID を丸ごと貼る検索と、
 
 ## Rejected alternatives
 
-- **ID の照合をやめる** — UUID を貼っての検索と git の短縮ハッシュでの検索ができなくなる。
+- **ID での検索をやめる** — UUID を貼り付けての検索と git の短縮ハッシュでの検索ができなくなる。
   どちらも Web のキーワード欄から実際に使われている。
-- **ID の完全一致だけにする** — UUID 丸ごとは引けるが、git の短縮ハッシュ（既定7文字）が引けなくなる。
-- **しきい値を 8（UUID の最初の区切りまで）にする** — git の短縮ハッシュの既定長は7文字（`git log --oneline` の表示）で、
-  それをそのまま貼ると外れる。
+- **ID の完全一致だけにする** — UUID 丸ごとは引けるが、git の短縮ハッシュ（デフォルト7文字）が引けなくなる。
+- **しきい値を 8（UUID の最初の区切りまで）にする** — git の短縮ハッシュのデフォルト長は7文字（`git log --oneline` の表示）で、
+  それをそのまま貼り付けると見つからない。
 - **しきい値を 4〜6 にする** — 4文字の hex 語でも 1/65,536 の確率で当たり、数十万件の記録では数件が本文と無関係に混ざる。
   7文字なら 1/2.7億で、実用上は当たらない。7文字未満の ID 断片で引きたい用途も無い。
 - **hex だけの語（`[0-9a-f]+`）のときだけ切る** — `8` や `cafe` のような語はまさに hex だけで、切りたいのはそれそのもの。
@@ -50,7 +50,7 @@ ID の前方一致を残しているのは、UUID を丸ごと貼る検索と、
   揃わないと、エラーにならず常に0件になる。
 - プラグインは SDK の `find_word` を使うので規則は自動で揃う。ただし、各プラグインのバイナリを作り直して配り直すまでは
   旧規則（長さを問わない前方一致）のまま動く。
-- テストの記録に素の UUID を使っていても、1文字の語で「16回に1回落ちる」ことはもう起きない（7文字の語では起きうる）。
+- テストの記録にUUID をそのまま 使っていても、1文字の語で「16回に1回失敗する」ことはもう起きない（7文字の語では起きうる）。
 
 ## Evidence
 

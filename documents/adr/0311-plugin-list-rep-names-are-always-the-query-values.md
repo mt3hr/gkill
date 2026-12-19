@@ -11,23 +11,23 @@
 
 ## Context
 
-manifest の `rep_name` はプラグインの名札で、zip の Git リポジトリを束ねるプラグインの Kyou はリポジトリ名を
-名乗る（ADR-0308）。`get_plugin_list` の `rep_names` は「申告があるときだけ」載せる `omitempty` で、索引が
+manifest の `rep_name` はプラグインの表示名で、zip の Git リポジトリをまとめるプラグインの Kyou はリポジトリ名を
+rep 名にする（ADR-0308）。`get_plugin_list` の `rep_names` は「申告があるときだけ」載せる `omitempty` で、索引が
 未構築で申告が空だとキーごと消え、応答には検索に使えない `"ArchivedGit"` しか見えなかった。
 `query.reps` にそれを渡しても Go は「未知の rep」としか言わず、綴りは合っているので直しようが無かった。
 
 ## Decision
 
-`rep_names` は Kyou を出すプラグインでは**常に**載せ、値は「そのプラグインの記録が名乗る rep 名」＝
+`rep_names` は Kyou を出すプラグインでは**常に**載せ、値は「そのプラグインの記録に付く rep 名」＝
 `query.reps` に渡せる値にする（申告があればその値、索引未構築なら `[]`、申告しない・取得に失敗したプラグインは
 `[manifest の rep_name]`）。Kyou を出さないプラグインは `null`。Go の rep 未知警告は、値が emits_kyou な
-プラグインの manifest 名に一致したとき「それは名札で、使う値は `rep_names` にある」と名指しする。
+プラグインの manifest 名に一致したとき「それは表示名で、使う値は `rep_names` にある」と具体的に伝える。
 
 ## Rejected alternatives
 
 - **manifest の `rep_name` も申告値に含めて検索できるようにする** — Kyou の `rep_name` を書き換えることになり、
   名前で rep を選ぶ Web の設定と食い違う（ADR-0308 で否決済みの向き）。
-- **`rep_names` は据え置き、説明文だけ直す** — 索引未構築のときに応答から値が消える構造が残る。
+- **`rep_names` は変えず、説明文だけ直す** — 索引未構築のときに応答から値が消える構造が残る。
 - **`rep_name_searchable` のような3つ目の語彙を足す** — manifest の語彙（`emits_kyou` / `provides`）に
   無い語を増やさない（ADR-0608）。
 

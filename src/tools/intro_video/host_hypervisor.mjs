@@ -1,7 +1,7 @@
 // ホストの Windows のハイパーバイザーの状態を、VM を動かすコマンドの前後で実行者に知らせる。
 // VirtualBox は Windows のハイパーバイザーの上だと VM が固まる（README の「Hyper-V の上では撮れない」）。止めるのも戻すのも
 // セキュリティと WSL2 に関わる設定なので、コマンドは切り替えず、実行者が自分で切り替えられるように手順を出すだけにする:
-//   前: 動いていれば止め方を出して VM を起こさずに止める。止まっていればそのことと、最後に戻し方を出すことを知らせる
+//   前: 動いていれば止め方を出して VM を起動せずに止める。止まっていればそのことと、最後に戻し方を出すことを知らせる
 //   後: 成功でも失敗でも、撮影をすべて終えたら戻す手順を出す（止まっていたときだけ）
 import { execFileSync } from 'node:child_process'
 import { encodePowerShell } from './vm_commands.mjs'
@@ -40,7 +40,7 @@ export const HOST_STATE_SCRIPT = [
     '[pscustomobject]@{ hypervisorPresent = $present; vbs = $vbs; hvci = $hvci } | ConvertTo-Json -Compress',
 ].join('\n')
 
-// HOST_STATE_SCRIPT の出力を読む。レジストリの値が無いときは null（既定の動きで、値からは分からない）
+// HOST_STATE_SCRIPT の出力を読む。レジストリの値が無いときは null（デフォルトの動きで、値からは分からない）
 export function parseHostState(text) {
     const raw = JSON.parse(String(text).trim())
     const flag = (value) => (value === null || value === undefined ? null : Number(value))
@@ -54,7 +54,7 @@ function settingNote(state, key) {
     return value === 0 ? '（いまは止まっている）' : '（いまは有効）'
 }
 
-// VM を起こす前の知らせ。ok が false なら VM を起こさずに止める
+// VM を起動する前の案内。ok が false なら VM を起動せずに止める
 export function beforeMessage(state) {
     if (state.error) {
         return {
@@ -68,8 +68,8 @@ export function beforeMessage(state) {
         return {
             ok: false,
             lines: [
-                'ホストの Windows のハイパーバイザーが動いています。この上では VM が途中で固まるので、VM を起こさずに止めました。',
-                '次の3つを止めて再起動してから、もう一度流してください（セキュリティと WSL2 に関わる設定なので、実行者が自分で切り替える）:',
+                'ホストの Windows のハイパーバイザーが動いています。この上では VM が途中で固まるので、VM を起動せずに止めました。',
+                '次の3つを止めて再起動してから、もう一度実行してください（セキュリティと WSL2 に関わる設定なので、実行者が自分で切り替える）:',
                 ...HYPERVISOR_SWITCHES.map((s, i) => `  ${i + 1}. ${s.off}${settingNote(state, s.key)}`),
                 CHECK_HINT,
                 '撮影をすべて終えたら、同じ3つを戻してください（戻し方は VM を動かすコマンドの最後に出ます）',
@@ -82,7 +82,7 @@ export function beforeMessage(state) {
     }
 }
 
-// VM を動かすコマンドの最後の知らせ（成功でも失敗でも出す）
+// VM を動かすコマンドの最後の案内（成功でも失敗でも出す）
 export function afterMessage() {
     return [
         '── 撮影をすべて終えたら ──',
@@ -102,7 +102,7 @@ export function readHostHypervisorState() {
     }
 }
 
-// 前と後の知らせを1組にする。前で止めたとき（ハイパーバイザーが動いていた）は、後の知らせを出さない（止めていないので戻すものが無い）
+// 前と後の案内を1組にする。前で止めたとき（ハイパーバイザーが動いていた）は、後の案内を出さない（止めていないので戻すものが無い）
 export function createHypervisorNotice({ platform = process.platform, readState = readHostHypervisorState, log = console.log } = {}) {
     let checked = false
     return {

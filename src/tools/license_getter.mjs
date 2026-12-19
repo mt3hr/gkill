@@ -420,7 +420,7 @@ function runGradleReport(projectDir, taskPaths, outDir, initScript) {
   ]
   console.log(`  gradlew ${taskPaths.join(' ')}  (${rel})`)
   // Windows の .bat は shell 経由でしか起動できない。args 配列 + shell だと DEP0190 が出るため、
-  // 自前で引用符を付けたコマンド文字列1本にして渡す（パスに空白があっても壊れない）。
+  // 自前で引用符を付けたコマンド文字列1本にして渡す（パスに空白があっても正しく動く）。
   const res = process.platform === 'win32'
     ? spawnSync(`${gradlew} ${args.join(' ')}`, { cwd: projectDir, shell: true, encoding: 'utf8', maxBuffer: MAX_BUFFER })
     : spawnSync(gradlew, args.map((a) => a.replace(/^"|"$/g, '')), { cwd: projectDir, encoding: 'utf8', maxBuffer: MAX_BUFFER })
@@ -496,7 +496,7 @@ const android = collectGradleLicenses('Android (Gradle) Modules', path.join(ROOT
 console.log('Wear OS (Gradle) 依存ライセンスを取得中...')
 const wearOs = collectGradleLicenses('Wear OS (Gradle) Modules', path.join(ROOT, 'src', 'wear_os'), [':phone_companion:gkillLicenseReport', ':watch_app:gkillLicenseReport'])
 
-// 全セクション成功後に一括書き出し（途中失敗時に既存ファイルを壊さない）
+// 全セクション成功後に一括書き出し（途中失敗時に既存ファイルを中途半端に書き換えない）
 const output = ['=== 依存ライセンス一覧 ===', go.text, npm.text, android.text, wearOs.text].join('\n') + '\n'
 fs.writeFileSync(OUTPUT_FILE, output) // UTF-8 / BOM なし / LF
 

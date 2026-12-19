@@ -1,6 +1,6 @@
 // 導入動画の撮影用の VM を作る・整える（`npm run intro_video_vm -- <サブコマンド>`）。
-//   create --iso <path> [--image-index <n>]  VM を作り、Windows を無人インストールする（数十分かかる。窓が開く）
-//   setup                                    インストールが済んだ VM に入力係と設定を入れ、再起動して入力係の応答を確かめる
+//   create --iso <path> [--image-index <n>]  VM を作り、Windows を無人インストールする（数十分かかる。ウィンドウが開く）
+//   setup                                    インストールが済んだ VM に入力エージェントと設定を入れ、再起動して入力エージェントの応答を確かめる
 //   snapshot <name>                          VM を止めてスナップショットを取る（clean・sample_ready・claude_ready・claude_max）
 //   sample_ready [--replace]                 clean から起動し、GitHub の最新リリースのサンプルデータを入れて sample_ready を取る
 //   ai_apps [--replace]                      clean から起動し、AI アプリを入れ、利用者のサインインを待って ai_apps を取る
@@ -53,7 +53,7 @@ function stageGuestFiles(cfg, password) {
 
 async function create(vbox, cfg, { iso, imageIndex }) {
     if (!iso || !fs.existsSync(iso)) throw new Error(`ISO が見つかりません: ${iso ?? '（--iso で指定してください）'}`)
-    if (vbox.exists(cfg.name)) throw new Error(`VM ${cfg.name} はもうあります。作り直すときは VirtualBox で消してから流してください`)
+    if (vbox.exists(cfg.name)) throw new Error(`VM ${cfg.name} はもうあります。作り直すときは VirtualBox で消してから実行してください`)
     const osType = findOsTypeId(vbox.run(['list', 'ostypes'], { quiet: true }), cfg.osTypeDescription)
     if (osType === null) throw new Error(`この VirtualBox は「${cfg.osTypeDescription}」の OS 種別を知りません。VirtualBox を上げてください`)
     ensurePassword()
@@ -64,7 +64,7 @@ async function create(vbox, cfg, { iso, imageIndex }) {
     vbox.run(unattendedArgs(cfg, { iso: path.resolve(iso), passwordFile, imageIndex, scriptTemplate }))
     await pressKeyForDvdBoot(vbox, cfg)
     console.log('\nWindows の無人インストールを始めました（数十分かかります）。')
-    console.log('デスクトップが出て落ち着いたら、次を流してください:  npm run intro_video_vm -- setup')
+    console.log('デスクトップが出て落ち着いたら、次を実行してください:  npm run intro_video_vm -- setup')
 }
 
 // VirtualBox 付属の応答ファイルのひな形を書き換えて build/video/vm/ に置く（理由は customizeUnattendedTemplate）
@@ -77,7 +77,7 @@ function writeUnattendedTemplate(vbox) {
 }
 
 // EFI の VM は ISO から起動するときに「Press any key to boot from CD or DVD」で数秒だけ待ち、
-// 押されなければブートマネージャーへ落ちる（VirtualBox 7.0 で見た。7.2 は待たない起動ファイルを使うので、送っても害は無い）。
+// 押されなければブートマネージャーの画面になる（VirtualBox 7.0 で見た。7.2 は待たない起動ファイルを使うので、送っても害は無い）。
 // 起動直後にしばらく Space を送り続ける
 async function pressKeyForDvdBoot(vbox, cfg, { durationMs = 20000, intervalMs = 700 } = {}) {
     const deadline = Date.now() + durationMs
@@ -127,21 +127,21 @@ async function setup(vbox, cfg) {
         `--target-directory=${cfg.guestDir}\\`, ...files])
     console.log(guestRun(vbox, cfg, ['-File', `${cfg.guestDir}\\setup_user.ps1`]))
 
-    // boot.ps1（SYSTEM）は起動のたびに流れ、入力係のタスクを登録する。登録より先にサインインが済むと
-    // その回は入力係が立たないので、応答が無ければもう1回再起動する
+    // boot.ps1（SYSTEM）は起動のたびに実行され、入力エージェントのタスクを登録する。登録より先にサインインが済むと
+    // その回は入力エージェントが起動しないので、応答が無ければもう1回再起動する
     let info
     try {
         info = await rebootAndWaitAgent(vbox, cfg)
     } catch {
-        console.log('入力係が応答しないので、もう一度再起動します')
+        console.log('入力エージェントが応答しないので、もう一度再起動します')
         info = await rebootAndWaitAgent(vbox, cfg)
     }
-    console.log(`入力係が応答しました: 利用者 ${info.user}、画面 ${info.screen.width}x${info.screen.height}`)
+    console.log(`入力エージェントが応答しました: 利用者 ${info.user}、画面 ${info.screen.width}x${info.screen.height}`)
     if (info.screen.width !== cfg.width || info.screen.height !== cfg.height) {
         vbox.run(['controlvm', cfg.name, 'setvideomodehint', String(cfg.width), String(cfg.height), '32'])
         console.log(`画面を ${cfg.width}x${cfg.height} にしました。スナップショットの前に VM の画面で確かめてください`)
     }
-    console.log('問題が無ければ、次を流してスナップショットを取ってください:  npm run intro_video_vm -- snapshot clean')
+    console.log('問題が無ければ、次を実行してスナップショットを取ってください:  npm run intro_video_vm -- snapshot clean')
 }
 
 async function snapshot(vbox, cfg, name) {
@@ -151,8 +151,8 @@ async function snapshot(vbox, cfg, name) {
     console.log(`スナップショット ${name} を取りました`)
 }
 
-// clean にサンプルデータを足したスナップショット sample_ready を作る（1本目のつかみ・2本目が使う）。
-// サンプルデータは撮影で見せるものと同じく GitHub の最新リリースから取る（手元の resources/ は版がずれうる）。
+// clean にサンプルデータを足したスナップショット sample_ready を作る（1本目の冒頭部分・2本目が使う）。
+// サンプルデータは撮影で見せるものと同じく GitHub の最新リリースから取る（手元の resources/ はバージョンがずれうる）。
 // サーバの起動は台本の前処理で行うので、ここでは展開までにする
 async function sampleReady(vbox, cfg, options) {
     ensurePassword()
@@ -187,8 +187,8 @@ async function sampleReady(vbox, cfg, options) {
 }
 
 // clean に AI アプリを入れたスナップショット ai_apps を作る（リリース前の AI 連携の検証が使う。src/tools/ai_clients_vm/）。
-// 入れるのは VM のデスクトップから（ふつうの権限で。入力係は管理者で動いているのでエクスプローラーを挟む）。
-// サインインは自動にしない: 窓を出して起動し、利用者が各アプリにサインインし終えたら Enter で続ける
+// 入れるのは VM のデスクトップから（ふつうの権限で。入力エージェントは管理者で動いているのでエクスプローラーを挟む）。
+// サインインは自動にしない: ウィンドウを出して起動し、利用者が各アプリにサインインし終えたら Enter で続ける
 async function aiApps(vbox, cfg, options) {
     ensurePassword()
     const existing = snapshotNames(vbox.run(['snapshot', cfg.name, 'list', '--machinereadable'], { quiet: true }))
@@ -214,7 +214,7 @@ async function aiApps(vbox, cfg, options) {
         put(script, '\uFEFF' + aiAppsInstallScript())
         const cmd = `${work}\\install_ai_apps.cmd`
         put(cmd, launcherCmd({ exe: 'powershell.exe', args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `& '${script}' *> '${log}'`], doneFile: done }))
-        console.log(`AI アプリを入れています（${AI_APPS.map((a) => a.label).join('・')}）。インストーラーの画面が出たら VM の窓で進めてください…`)
+        console.log(`AI アプリを入れています（${AI_APPS.map((a) => a.label).join('・')}）。インストーラーの画面が出たら VM のウィンドウで進めてください…`)
         await agent.request('start_process', { file: 'C:\\Windows\\explorer.exe', args: [cmd], cwd: 'C:\\' })
         await waitFor(() => guestRun(vbox, cfg, ['-EncodedCommand', encodePowerShell(`if (Test-Path '${done}') { 'finished' }`)], { quiet: true }).includes('finished'),
             { timeoutMs: 3600000, intervalMs: 10000, what: 'AI アプリのインストール' })
@@ -227,7 +227,7 @@ async function aiApps(vbox, cfg, options) {
         if (!finished || results.length !== AI_APPS.length || results.some((r) => !r.ok)) {
             throw new Error(`入らなかった AI アプリがあります。VM の ${log} を見てください（スナップショットは取りません）`)
         }
-        console.log('\nVM の窓で、次のアプリにサインインしてください（アカウントは撮影・検証の外で用意したもの）:')
+        console.log('\nVM のウィンドウで、次のアプリにサインインしてください（アカウントは撮影・検証の外で用意したもの）:')
         console.log('  Claude Desktop / ChatGPT / Antigravity / Antigravity IDE / ターミナルで claude / ターミナルで codex')
         console.log('ほかのアプリの設定は変えないでください。gkill はまだ入れません（検証のたびにいまのインストーラーで入れる）。')
         const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
@@ -255,7 +255,7 @@ export function parseArgs(argv) {
         else if (arg === '--image-index') options.imageIndex = Number(rest[++i])
         else if (arg.startsWith('--image-index=')) options.imageIndex = Number(arg.slice('--image-index='.length))
         else if (arg === '--replace') options.replace = true
-        else if (arg.startsWith('--')) throw new Error(`知らない引数です: ${arg}`)
+        else if (arg.startsWith('--')) throw new Error(`不明な引数です: ${arg}`)
         else options.positional.push(arg)
     }
     if (options.imageIndex !== null && !Number.isInteger(options.imageIndex)) throw new Error('--image-index は整数で指定してください')

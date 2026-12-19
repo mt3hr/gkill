@@ -4,14 +4,14 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-08-11 |
-| Sources | `de0f330c` / `397d5100` / `.claude/skills/gkill-find-query/SKILL.md`「検索条件（FindQuery）の null 判定セマンティクス」節 |
+| Sources | `de0f330c` / `397d5100` / `.claude/skills/gkill-find-query/SKILL.md`「検索条件（FindQuery）の null の判定の決まり」節 |
 | Supersedes | なし |
 | Superseded-by | なし |
 | Anchors | `src/server/gkill/api/find/find_query.go` |
 
 ## Context
 
-`FindQuery` には値フィールドとは別に `use_*` 有効化フラグが14個あった。「フィルタを使うか」と「フィルタの値」を二重に持つ形で、どちらかを書き忘れると**例外もエラーも出ずに静かに0件になる**。
+`FindQuery` には値フィールドとは別に `use_*` 有効化フラグが14個あった。「フィルタを使うか」と「フィルタの値」を別々に持つ形で、どちらかを書き忘れると**例外もエラーも出ずに0件になる**。
 
 とくに危険だったのは「フラグは true なのに値が空」「値は入っているのにフラグが false」の2状態で、どちらも呼び出し側からは「該当0件」と見分けが付かない。
 
@@ -22,28 +22,28 @@
 - `null` / `nil` ＝ フィルタ未使用
 - **非nullの空配列 `[]` ＝ フィルタ有効かつ0件指定**
 
-判定は生の nil 比較を書き散らさず、`HasWordFilter()` / `HasTimeIsFilter()` / `HasCalendarFilter()` / `HasMapFilter()` / `HasPeriodOfTimeFilter()` の**ゲートヘルパ経由**で行う。
+判定はnil との比較を直接書き散らさず、`HasWordFilter()` / `HasTimeIsFilter()` / `HasCalendarFilter()` / `HasMapFilter()` / `HasPeriodOfTimeFilter()` の**判定用のヘルパー関数経由**で行う。
 
 ## Rejected alternatives
 
 - **フラグを残して「値が空ならフラグを無視する」ルールにする** — 「フィルタ有効かつ0件指定」が表現できなくなる。これは実在する状態で、rykv がタグを1つもチェックしていない列でまさにこれを送る。
 
-- **フラグ側を正として値を無視する** — 二重管理が残るので、書き忘れの静かな0件も残る。
+- **フラグ側を優先して値を無視する** — 二重管理が残るので、書き忘れるとエラーなしで0件になる問題も残る。
 
-- **TypeScript 側で `undefined` を「未使用」に使う** — **禁止。** `JSON.stringify` でキーが落ち、localStorage 往復でコンストラクタ既定値が復活し、`deep_equals` のキー数比較が壊れてサイドバーの機械的 re-emit ガードが死ぬ。未使用は必ず `null` で表現する。
+- **TypeScript 側で `undefined` を「未使用」に使う** — **禁止。** `JSON.stringify` でキーが消え、localStorage への保存と読み込みを経てコンストラクタデフォルト値が復活し、`deep_equals` のキー数の比較が合わなくなり、サイドバーが自動で emit し直すのを防ぐガードが働かなくなる。未使用は必ず `null` で表現する。
 
 - **旧形式JSONの移行を実装1つに任せる** — 移行は Go・client・MCP の**3実装が同じ16キー**を扱う必要がある（`find_query_legacy_json.go` / `normalize-legacy-find-kyou-query-json.ts` / `constants.go` の `LEGACY_USE_FLAG_KEYS`）。どれかが欠けると、そのフラグを送る古いクライアントの保存クエリが移行されない（MCP では未知キー扱いで throw する）。
 
 ## Consequences
 
-意味論の例外が2つ残る。どちらも「揃えるほうが壊れる」ので意図的。
+規則の例外が2つ残る。どちらも「揃えると正しく動かなくなる」ので意図的。
 
 - `timeis_words: []` は「任意の TimeIs に覆われた Kyou」を意味する（空配列＝0件指定ではない）
-- `FindKyouQuery` のコンストラクタ既定は `tags` / `reps` だけ **`null` ではなく `[]`**（旧 `use_tags=true` ＋ 空配列と厳密等価にするため）
+- `FindKyouQuery` のコンストラクタデフォルトは `tags` / `reps` だけ **`null` ではなく `[]`**（旧 `use_tags=true` ＋ 空配列と完全に同じ意味にするため）
 
 3値そろって初めて有効になるグループがある（地図の `map_latitude` / `map_longitude` / `map_radius`）。
 
-`PeriodOfTimeWeekOfDays` は **nil を先行ガードで弾く**こと。`len==0` / `len!=7` の分岐へ落とすと全件が消える（`find_filter.go` の `sortAndTrimKyousMap` と `sqlite3impl_util.go` の両方に同じ罠がある）。
+`PeriodOfTimeWeekOfDays` は **nil を最初のガードで除く**こと。`len==0` / `len!=7` の分岐に入ると全件が消える（`find_filter.go` の `sortAndTrimKyousMap` と `sqlite3impl_util.go` の両方に同じ落とし穴がある）。
 
 共有URL用の `share_kyou_info.db` は起動時にスキーマ 1.0.0→1.1.0 で**保存済みJSONそのものを書き換える**（共有URLは配布済みで再発行できないため）。
 

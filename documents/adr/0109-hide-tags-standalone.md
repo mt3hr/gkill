@@ -26,39 +26,39 @@ Webクライアントは `hide_tags` を ApplicationConfig の強制非表示タ
 
 - `hide_tags` の収集ゲートを `len(HideTags) != 0` だけにする（`tags` 非依存）
 - 適用を `filterTagsKyous` の中から独立ステップ **`filterHideTagsKyous`** へ切り出し、
-  `Tags == nil` でも走らせる。「同名が `tags` にあれば消さない」意味論は
+  `Tags == nil` でも実行する。「同名が `tags` にあれば消さない」規則は
   集合を作る `getMatchHideTagsWhenUnchecked` 側がそのまま担う
   （`checkedTagNames` が nil なら「チェック済みタグ無し」＝全 hide_tags 有効）
 - TimeIs 側も対称に、`TimeIsTags == nil` の分岐で非表示集合を適用する
-  （以前ここにあった delete は集合が常に空で発火しない死にコードだった）
-- クライアントの局所挿入ミラー（`kyou-local-insert.ts` の `is_hidden_by_hide_tags`）も
+  （以前ここにあった delete は集合が常に空で実行されない、使われていないコードだった）
+- クライアントのその場での追加処理にある同じ判定（`kyou-local-insert.ts` の `is_hidden_by_hide_tags`）も
   対で変更する（`query.tags === null` ゲートを外す）。放置すると
-  「追加直後は見えるが再検索で消える」静かなズレになる
+  「追加直後は見えるが再検索で消える」という、エラーの出ない食い違いになる
 
 ## Rejected alternatives
 
 - **現状維持（tags 併用時のみ有効）** — MCPスキーマの宣言と実装が食い違ったまま、
-  AIクライアントの hide_tags 単独指定が黙って無視され続ける。「効かないフィルタ」は
-  0件系の静かな壊れ方の中でも最悪の形（結果が*減らない*ので検算でも気付きにくい）。
+  AIクライアントの hide_tags 単独指定がエラーを出さずに無視され続ける。「働かないフィルタ」は
+  0件系のエラーの出ない不具合の中でも最悪の形（結果が*減らない*ので検算でも気付きにくい）。
 - **Node(MCP)側で hide_tags を可視タグ全列挙の tags へ変換する** — タグ数依存で
   巨大クエリになり、「タグ無し」記録の扱い（NoTags 仮想タグ）と衝突する。
-- **単独指定をエラーにする** — 宣言済みの契約を後から拒否に変える理由が無い。
+- **単独指定をエラーにする** — 宣言済みの仕様を後から拒否に変える理由が無い。
   有効化のほうが意図に合致し、Webへの影響も実質無い（常に tags と併送のため）。
 
 ## Consequences
 
 - Web の挙動は実質不変（`hide_tags` は常に `tags` と併送されるため、従来から適用されていた
   経路がそのまま通る）。変わるのは `tags` 未指定の検索＝MCP経由と、
-  playing の既定クエリのような hide_tags 空のケース（空なら no-op で不変）
+  playing のデフォルトクエリのような hide_tags 空のケース（空なら no-op で不変）
 - 旧挙動を明示的に固定していた `TestFilterTagsTimeIs_NoTagFilter_DoesNotApplyHideTags` は
-  期待を反転して `_AppliesHideTags` に改名した
+  期待を反転して `_AppliesHideTags` にリネームした
 
 ## Evidence
 
 - 点検での実測: `{calendar 〈期間〉, rep_types:["timeis"]}` の total_count（数千件）に
   `hide_tags:["Memo"]` を足しても同じ値のまま、kyous[0] は
   `tags:["Memo"]` だった（エラー・メッセージ無し）
-- 改修後: tags 無し × SQL経路/Go照合経路（名前33個で閾値超え）の両方で除外が効くことを
+- 改修後: tags 無し × SQL経路/Go で比較する経路（名前33個で閾値超え）の両方で除外が働くことを
   E2E で固定
 
 ## Related tests

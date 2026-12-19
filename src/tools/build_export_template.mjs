@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 // 編集前に読む: documents/adr/0903-export-shell-is-a-second-vite-build.md
 //
-// vite.export.config.ts が出した build/export_shell/ を1枚の自己完結した HTML へ畳み、
+// vite.export.config.ts が出した build/export_shell/ を1枚の自己完結した HTML へまとめ、
 // build/export/template.html へ書く。これがサーバ（export_html_render.go）が
-// データを差し込むガワになる。
+// データを差し込む入れ物の HTML になる。
 //
-// 畳むもの:
+// まとめるもの:
 //   - <script type="module" src="/assets/*.js">  → <script type="module"> …中身… </script>
 //   - <link rel="stylesheet" href="/assets/*.css"> → <style> …中身… </style>
 //   - CSS 内の url(/assets/*)（@mdi/font の woff2 など） → data: URI
 //   - <link rel="icon"> など、残った外部参照の <link> は捨てる
 //
-// 最後に**外部参照が1つでも残っていないか検査し、残っていればビルドを落とす**。
-// ここが唯一の機械的な安全網で、落とすと「出力した HTML が通信する」が静かに通る
-// （開いた本人には何も起きず、オフラインの相手の手元でだけ画面が壊れる）。
+// 最後に**外部参照が1つでも残っていないか検査し、残っていればビルドを失敗させる**。
+// ここが唯一の自動チェックで、外すと「出力した HTML が通信する」が気づかないうちに通る
+// （開いた本人には何も起きず、オフラインの相手の手元でだけ画面が正しく表示されない）。
 //
 // 依存なし（Node 標準のみ）。
 
@@ -27,7 +27,7 @@ const DIST = path.join(ROOT, 'build', 'export_shell')
 const OUT_DIR = path.join(ROOT, 'build', 'export')
 const OUT_FILE = path.join(OUT_DIR, 'template.html')
 
-/** 拡張子 → data: URI の MIME。ここに無い拡張子が出てきたら落とす（黙って壊れた参照を残さない） */
+/** 拡張子 → data: URI の MIME。ここに無い拡張子が出てきたら失敗とする（使えない参照をそのまま残さない） */
 const ASSET_MIME = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
@@ -73,17 +73,17 @@ function escape_for_script_element(code) {
     .replace(/<!--/g, '<\\!--')
 }
 
-/** CSS 内の url(/assets/...) を data: URI へ畳む */
+/** CSS 内の url(/assets/...) を data: URI へまとめる */
 function inline_css_urls(css) {
   return css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (whole, _quote, url) => {
     if (/^(data:|https?:|\/\/)/i.test(url)) {
-      // data: はそのまま。http(s) は検査で落ちる（ここで消すと見逃しになる）
+      // data: はそのまま。http(s) は検査で失敗する（ここで消すと見逃しになる）
       return whole
     }
     const ext = path.extname(url.split('?')[0]).toLowerCase()
     const mime = ASSET_MIME[ext]
     if (!mime) {
-      fail(`CSS の url() に data: URI へ畳めない拡張子がある: ${url}`)
+      fail(`CSS の url() に data: URI にできない拡張子がある: ${url}`)
     }
     const base64 = read_asset(url).toString('base64')
     return `url(data:${mime};base64,${base64})`
@@ -97,12 +97,12 @@ function main() {
   }
   let html = fs.readFileSync(entry, 'utf8')
 
-  // 1) <script src> を畳む
+  // 1) <script src> をまとめる
   html = html.replace(
     /<script\b([^>]*?)\bsrc=(["'])([^"']+)\2([^>]*)><\/script>/gi,
     (_whole, before, _quote, src, after) => {
       if (/^(https?:|\/\/)/i.test(src)) {
-        // 外部スクリプトは畳めない。検査で落とす
+        // 外部スクリプトは埋め込めない。検査で失敗とする
         return _whole
       }
       const attrs = `${before} ${after}`
@@ -112,7 +112,7 @@ function main() {
     },
   )
 
-  // 2) <link rel="stylesheet"> を畳む
+  // 2) <link rel="stylesheet"> をまとめる
   html = html.replace(
     /<link\b[^>]*\brel=(["'])stylesheet\1[^>]*>/gi,
     (whole) => {
@@ -142,11 +142,11 @@ function main() {
     return ''
   })
 
-  // 4) 自己完結の検査。ここが落ちたら、残った参照を畳むか捨てるかを決めること。
+  // 4) 自己完結の検査。ここが失敗したら、残った参照を埋め込むか取り除くかを決めること。
   //
-  //    **HTML の骨格と、畳んだ中身で見る規則を分ける。** 畳んだ JS には
+  //    **HTML の骨格と、まとめた中身で見る規則を分ける。** まとめた JS には
   //    href="`+e+`" のような文字列テンプレートが普通に入っているので、
-  //    HTML 用の正規表現をそのまま当てると必ず誤検知する。
+  //    HTML 用の正規表現をそのまま使うと必ず誤検知する。
   const violations = []
   const check = (target, re, description) => {
     const found = target.match(re)
@@ -155,7 +155,7 @@ function main() {
     }
   }
 
-  // 畳んだ中身を取り出し、骨格側はプレースホルダへ置き換える
+  // まとめた中身を取り出し、骨格側はプレースホルダへ置き換える
   const inlined_bodies = []
   const skeleton = html.replace(
     /<(script|style)\b[^>]*>([\s\S]*?)<\/\1>/gi,
@@ -177,16 +177,16 @@ function main() {
     // JS: 別チャンクを読みに行く形が残っていないこと。
     // /api/... のような文字列は gkill-api.ts がパス表を持っているので必ず現れる。
     // 「呼ばれないこと」は静的には言えないので、通信ゼロは E2E
-    // （全通信を abort して開く）が見張る
+    // （全通信を abort して開く）が確かめる
     check(body, /\bfrom\s*["']\/assets\//g, 'JS に /assets/ への import が残っている')
     check(body, /\bimport\s*\(\s*["']\/[^"']*["']\s*\)/g, 'JS に絶対パスの動的 import が残っている')
     // **ビルド時アセットの URL が文字列リテラルのまま残っていないこと。**
     // `import icon from '@/assets/x.webp'` は import 文ではなく
-    // `` `/assets/x-hash.webp` `` という**裸の文字列**に畳まれるので、上の import 系の
-    // 検査には一切当たらない。file:// で開くとドライブ直下を指して読めず、
+    // `` `/assets/x-hash.webp` `` という**パスだけの文字列**にまとめられるので、上の import 系の
+    // 検査では一切検出されない。file:// で開くとドライブ直下を指して読めず、
     // <img> の読み込み失敗は例外も警告も出さないので**画像が出ないだけ**になる
-    // （実例: lantana_icon.webp が落ちて気分記録の花が全滅した）。
-    // 畳ませるのは vite.export.config.ts の build.assetsInlineLimit
+    // （実例: lantana_icon.webp が読み込めず、気分記録の花が1つも表示されなかった）。
+    // 埋め込ませるのは vite.export.config.ts の build.assetsInlineLimit
     check(body, /["'`]\/assets\/[^"'`]*["'`]/g, 'JS にビルド時アセットの URL が残っている')
     check(body, /__VITE_PRELOAD__|__vitePreload/g, 'JS にチャンクのプリロードが残っている')
     // Service Worker の**登録**だけを見る。navigator.serviceWorker.ready は

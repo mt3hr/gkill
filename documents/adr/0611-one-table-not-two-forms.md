@@ -24,10 +24,10 @@
    read 側が `Entity not found: {id}` を、write の削除経路だけが
    「型を取り違えると ID 違いと見分けが付かない」と説明する完成版を返していた
 3. **OAuth の `authenticateUser` が3サーバへ逐語コピー**（md5 一致の18行）
-4. **`wrapNoAuth` の自前認証3段**（アカウント→端末→リポジトリ）が、
-   `authWithReposMiddleware` と同じ処理の3度目の複製として各ハンドラに散っていた
+4. **`wrapNoAuth` の自前認証の3段階**（アカウント→端末→リポジトリ）が、
+   `authWithReposMiddleware` と同じ処理の3度目のコピーとして各ハンドラに散っていた
 
-いずれも「片方だけ直すと静かにずれる」形で、実際に (2) は
+いずれも「片方だけ直すと気づかないうちにずれる」形で、実際に (2) は
 **同じ状況で受け取る説明が呼んだツールによって違う**という形で表に出ていた。
 
 ## Decision
@@ -48,16 +48,16 @@
 ## Rejected alternatives
 
 - **9本を残したまま文言だけ揃える** — 表と直書きの併存が残る。
-  次に欄を1つ足すとき9箇所を触ることになり、1つ落としても**テストは緑のまま**
+  次に欄を1つ足すとき9箇所を触ることになり、1つ落としても**テストは成功したまま**
   （各ツールのテストは自分の欄しか見ない）
 - **`ENTITY_TARGETS` に正規化関数と patch 欄も持たせて表を1つにする** —
-  `constants.go` は「定数」の置き場で、関数参照を入れると
+  `constants.go` は「定数」を置くファイルで、関数参照を入れると
   write 専用の関心事が read からも見える。表は用途ごとに分け、
   **エンドポイントの対応だけを共有**する形にした
 - **`/api/get_kyous` を廃して `get_kyous_mcp` へ一本化** — 依頼の文字どおりだが、
-  Web クライアントの列（rykv / mi / dashboard）は**件数無制限の生 Kyou 行**を前提に
+  Web クライアントの列（rykv / mi / dashboard）は**件数無制限の加工していない Kyou の行**を前提に
   仮想スクロールしており、Wear OS companion も同じ形を使う。
-  `get_kyous_mcp` は `limit` 1..1000 の厳密上限が契約（ADR-0604）なので、寄せると両方壊れる。
+  `get_kyous_mcp` は `limit` 1..1000 の厳密上限が仕様（ADR-0604）なので、一本化すると両方とも正しく動かなくなる。
   代わりに**`/api/get_kyous` にしか無かった機能（プラグイン検索失敗の警告）を MCP 側へ移した**
 - **`handle_get_shared_kyous.go` の11型ファンアウトを共有** — `IsShareWith*` の出し分けと
   `ViewType=="mi"` 分岐があり、認証も SessionID ではなく SharedID。共有側の設計が別
@@ -72,7 +72,7 @@
   （別アカウントに書いた記録を探して詰まる、が実際に起きていた）
 - `wrapNoAuth` の MCP 2本のボディ上限は、最終的に `wrapNoAuthCapped`（2026-08-30、
   経路別上限＋読み取り期限）として実装された（アップロード系のための免除が MCP にも及んでいた）
-- **9型すべてが表の口を使うことをテストで固定した**。1本だけ直書きへ戻しても落ちる
+- **9型すべてが表を通る関数を使うことをテストで固定した**。1本だけ直書きへ戻してもテストが失敗する
 
 ## Evidence
 
@@ -83,6 +83,6 @@
 ## Related tests
 
 - `src/server/gkill/mcp/write_handlers_test.go`
-  - `update tools are table-driven`（9型すべてが `ENTITY_TARGETS` の口を使う）
+  - `update tools are table-driven`（9型すべてが `ENTITY_TARGETS` を通る関数を使う）
   - `not-found says the lookup is per-type instead of blaming the id`
   - `handleWriteToolCall — stale tool schema warning`

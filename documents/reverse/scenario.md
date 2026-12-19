@@ -69,7 +69,7 @@ graph LR
 
 ## S0-2. 共通リクエスト・ライフサイクル（全シナリオの前提）
 
-以降の全シナリオは、この共通の「リクエストが認証を通ってハンドラに届くまで」の土台の上に成り立ちます。フロントエンドは `gkill-api.ts` の `gkill_fetch` で送信し、応答を `check_auth` で検査します。サーバは 3 種のラッパ（`wrapNoAuth` / `wrapAuth` / `wrapAuthRepos`）でハンドラを包みます。
+以降の全シナリオは、この共通の「リクエストが認証を通ってハンドラに届くまで」の流れの上に成り立ちます。フロントエンドは `gkill-api.ts` の `gkill_fetch` で送信し、応答を `check_auth` で検査します。サーバは 3 種のラッパ（`wrapNoAuth` / `wrapAuth` / `wrapAuthRepos`）でハンドラを包みます。
 
 ```mermaid
 sequenceDiagram
@@ -172,7 +172,7 @@ sequenceDiagram
     API->>AccDAO: GetAccount(user_id)
     AccDAO-->>API: Account
     API->>API: IsEnable / PasswordResetToken==nil 検査
-    API->>API: password_sha256 を Argon2id で照合
+    API->>API: password_sha256 を Argon2id で検証
     API->>API: localhost 判定 (127.0.0.1/::1)
     API->>SesDAO: AddLoginSession<br>(SessionID=UUID, ApplicationName="gkill", 30日)
     API->>SesDAO: urlog_bookmarklet 用セッションも確保
@@ -186,7 +186,7 @@ sequenceDiagram
 
 **物語：** 出勤前、ユーザは KFTL 画面に「起きた」「今日のタスク3つ」「気分7」などを一気に打ち込み、保存する。1 回の入力から複数種類の Kyou（kmemo / mi / lantana …）がまとめて生成される。
 
-**重要な差別化点：** 対話 UI の KFTL も **サーバ側の1実装**（`POST /api/submit_kftl_text` → `kftl.KFTLStatement.GenerateAndExecuteRequests`）で解釈・記録します（2026-09-15、[ADR-0507](../adr/0507-kftl-single-implementation-on-server.md)）。ブラウザの TypeScript（`classes/kftl/`）は**行ラベルの分類器だけ**で、「おかしな行」のピンク表示と未知タグ・未知板名の確認は書かない解析 `POST /api/parse_kftl_text` の応答から作ります。以前はブラウザ側でパースして `add_*` を tx で fan-out していましたが、Go だけに入った修正が Web に届かない事故が繰り返されたので廃止しました。MCP / モバイルのサーバ側一括パス（シナリオ7・11）と同じ入口です。種別だけ書いて「！」で保存したような**内容の無い記録は書く前に行別エラー**になり、200 で何も書かれない「静かな空振り」は起きません（[ADR-0508](../adr/0508-kftl-blank-records-are-input-errors.md)）。
+**重要な差別化点：** 対話 UI の KFTL も **サーバ側の1実装**（`POST /api/submit_kftl_text` → `kftl.KFTLStatement.GenerateAndExecuteRequests`）で解釈・記録します（2026-09-15、[ADR-0507](../adr/0507-kftl-single-implementation-on-server.md)）。ブラウザの TypeScript（`classes/kftl/`）は**行ラベルの分類器だけ**で、誤りのある行のピンク表示と未知タグ・未知ボード名の確認は書かない解析 `POST /api/parse_kftl_text` の応答から作ります。以前はブラウザ側でパースして `add_*` を tx で fan-out していましたが、Go だけに入った修正が Web に届かない問題が繰り返されたので廃止しました。MCP / モバイルのサーバ側一括パス（シナリオ7・11）と同じ入口です。種別だけ書いて「！」で保存したような**内容の無い記録は書く前に行別エラー**になり、200 で何も書かれない「成功したように見えて保存されていない」ことは起きません（[ADR-0508](../adr/0508-kftl-blank-records-are-input-errors.md)）。
 
 ```mermaid
 sequenceDiagram
@@ -198,16 +198,16 @@ sequenceDiagram
     participant KFTL as kftl.KFTLStatement (Go)
     participant Reps as TempReps → CommitTx
 
-    User->>View: 打鍵
+    User->>View: 文字を入力
     View->>Stmt: generate_line_label_data()（即時）
-    View->>GkillAPI: parse_kftl_text（打鍵が止まって300ms後）
+    View->>GkillAPI: parse_kftl_text（入力が止まって300ms後）
     GkillAPI->>API: POST /api/parse_kftl_text (wrapAuth)
     API->>KFTL: Analyze（prepareRequests。書かない）
     API-->>View: {invalid_lines, tags, tag_groups, mi_board_names, record_count}
-    View-->>User: おかしな行をピンクに
+    View-->>User: 誤りのある行をピンクに
     User->>View: 保存<br>(末尾保存文字で自動発火も)
     View->>GkillAPI: parse_kftl_text（送信対象タブの本文で改めて）
-    GkillAPI-->>View: invalid_lines が空・未知タグ/板名の確認
+    GkillAPI-->>View: invalid_lines が空・未知タグ/ボード名の確認
     View->>GkillAPI: submit_kftl_text {kftl_text, idempotency_key}
     GkillAPI->>API: POST /api/submit_kftl_text (wrapAuthRepos)
     API->>KFTL: GenerateAndExecuteRequests（同じ prepareRequests）
@@ -221,7 +221,7 @@ sequenceDiagram
     View-->>User: 記録完了・タブを閉じる
 ```
 
-サーバ側の解釈（各行がどの記録になるか）を補足します。TS の行分類器も同じ接頭辞規則で行の種別を決めますが、
+サーバ側の解釈（各行がどの記録になるか）を補足します。TS の行分類器も同じプレフィックス規則で行の種別を決めますが、
 それは行ラベルのためだけです。
 
 ```mermaid
@@ -236,7 +236,7 @@ flowchart TD
     Prefix -->|/expense| Nlog[kftlNlogRequest]
     Prefix -->|/start /end /timeis| TimeIs[kftlTimeIs*Request]
     Prefix -->|/url| Urlog[kftlURLogRequest]
-    Kmemo --> Apply[全行を適用して行別エラーを束ねる<br/>→ 繰り返し「？？」の展開]
+    Kmemo --> Apply[全行を適用して行別エラーをまとめる<br/>→ 繰り返し「？？」の展開]
     Mi --> Apply
     MiReKyou --> Apply
     Lantana --> Apply
@@ -292,7 +292,7 @@ sequenceDiagram
 
     User->>OS: ページを「gkill へ共有」
     OS->>SW: POST /share-target<br>(url / text / title)
-    SW->>SW: 重複台帳を照会<br>(gkill-share-dedup-cache)
+    SW->>SW: 重複確認用の記録を確認<br>(gkill-share-dedup-cache)
     alt 24時間以内に同じ内容を保存済み
         SW-->>Saihate: /saihate?share_result=duplicate へリダイレクト
         Saihate-->>User: 「それでも保存する」か確認
@@ -303,13 +303,13 @@ sequenceDiagram
             SW->>API: POST /api/add_kmemo
         end
         API-->>SW: {AddedKyou, messages}
-        SW->>SW: 保存成功なら台帳へ追記
+        SW->>SW: 保存成功なら重複確認用の記録へ追記
         SW-->>User: /saihate?is_saved=... へリダイレクト
     end
 ```
 
 > Android はタスク（アプリ履歴）から復帰すると同じ共有インテントを再配送し、初回とまったく同じ POST が
-> もう一度届く。台帳が無いと素直に2件目を保存してしまうため、内容の完全一致で照会してから保存する。
+> もう一度届く。この記録が無いとそのまま2件目を保存してしまうため、内容の完全一致で確認してから保存する。
 > 詳細は `frontend-architecture.md` の「Web Share Target」を参照。
 
 ## シナリオ4. 検索・振り返り（rykv）
@@ -405,13 +405,13 @@ sequenceDiagram
     User->>View: 状態を「完了」に変更
     View->>GkillAPI: update_mi(req)
     GkillAPI->>API: POST /api/update_mi
-    API->>UC: UpdateMi(...)（append-only で新版追記）
+    API->>UC: UpdateMi(...)（append-only で新バージョン追記）
     API-->>View: {UpdatedMi, UpdatedKyou}
 ```
 
 ### 5b. mi（タスク）のライフサイクル
 
-mi は append-only で更新され、状態は各版のフィールドで表現されます。
+mi は append-only で更新され、状態は各バージョンのフィールドで表現されます。
 
 ```mermaid
 stateDiagram-v2
@@ -486,7 +486,7 @@ flowchart TD
     Exists -->|No| Lock[zipExtractGroup で排他<br/>singleflight]
     Lock --> Extract[.tmp へ展開<br/>名前を UTF-8/Shift_JIS デコード<br/>SecureJoin で traversal 防御]
     Extract --> Rename[アトミックに rename]
-    Rename --> Build[buildZipEntries<br/>ディレクトリを走査]
+    Rename --> Build[buildZipEntries<br/>ディレクトリをスキャン]
     Build --> Entry["ZipEntry[] を生成<br/>FileURL=/zip_cache/..."]
     Entry --> Done([Entries を返す])
 ```
@@ -499,7 +499,7 @@ flowchart TD
 
 ## シナリオ7. Wear OS / Android からの記録
 
-**物語：** ユーザは外出先で、Pixel Watch から定型テンプレートや星5個の気分評価で素早く記録する。ウォッチは単独ではサーバに繋がらず、ペアのスマホ（Phone Companion）が橋渡しして、スマホ内 or 家の gkill_server の HTTP API を叩く。
+**物語：** ユーザは外出先で、Pixel Watch から定型テンプレートや星5個の気分評価で素早く記録する。ウォッチは単独ではサーバに繋がらず、ペアのスマホ（Phone Companion）が橋渡しして、スマホ内 or 家の gkill_server の HTTP API を呼び出す。
 
 **差別化点：** ここでも**サーバ側 KFTL 一括パス** `POST /api/submit_kftl_text`（`HandleSubmitKFTLText` → `kftl.KFTLStatement.GenerateAndExecuteRequests`）を使います。ブラウザ（シナリオ2）と同じ入口で、テキストをサーバへ丸ごと渡し、サーバ側でパース＆書き込みします（2026-09-15 までブラウザだけは `add_*` へ fan-out していました）。
 
@@ -534,9 +534,9 @@ sequenceDiagram
     Watch-->>User: 記録完了表示
 ```
 
-**補足（気分記録）：** 星5個の気分（Lantana）も専用のメッセージパスや API を持たず、`?<yyyy-MM-dd HH:mm:ss>` / `/mood` / `<0-10 の値>` の3行の KFTL テキストへ組み立てて同じ `/gkill/submit` へ流します（`LantanaKftl.kt` の `buildLantanaKftlText`）。こうすると送信経路が1本に保たれ、サーバ側の冪等キーとスマホ側の重複台帳（`WearSubmitLedger`）がそのまま効きます。関連時刻の行を必ず添えるのは、台帳がテキストの完全一致で重複を見るためと、圏外からの遅延送信でもタップした時刻が残るようにするためです。理由と却下案は[ADR-1101](../adr/1101-wear-mood-goes-through-kftl-text.md)。
+**補足（気分記録）：** 星5個の気分（Lantana）も専用のメッセージパスや API を持たず、`?<yyyy-MM-dd HH:mm:ss>` / `/mood` / `<0-10 の値>` の3行の KFTL テキストへ組み立てて同じ `/gkill/submit` へ送ります（`LantanaKftl.kt` の `buildLantanaKftlText`）。こうすると送信経路が1本に保たれ、サーバ側の再送の重複を防ぐキーとスマホ側の送信済みの記録（`WearSubmitLedger`）がそのまま使えます。関連時刻の行を必ず添えるのは、送信済みの記録がテキストの完全一致で重複を見るためと、圏外からの遅延送信でもタップした時刻が残るようにするためです。理由と却下案は[ADR-1101](../adr/1101-wear-mood-goes-through-kftl-text.md)。
 
-**補足（playing TimeIs）：** 進行中の TimeIs（作業中タイマー）は `/gkill/get_playing_timeis`（→ `POST /api/get_kyous` + `POST /api/get_timeis`）で取得、終了は `/gkill/end_timeis`（→ `POST /api/get_timeis` + `POST /api/update_timeis`）で行います。Android APK 版は WebView + 内蔵 `libgkill_server.so` を exec して、同じ HTTP API をローカルで利用します。`POST /api/get_timeis` の `timeis_histories` は `update_time` の新しい順で返り（`time_is_repositories.go` の `SortFunc`）、**先頭が最新版**です。スマホ側 companion の `GkillApiClient.kt` は、実行中一覧のタイトルも `/gkill/end_timeis` の書き戻しも先頭を使います（Web の `gkill-api.ts`・MCP の `write_handlers.go` も同じ）。末尾は最古の版なので、そちらに `end_time` を付けて `update_timeis` すると、作成後に入れたタイトル変更などがエラーも警告も出ないまま巻き戻ります。
+**補足（playing TimeIs）：** 進行中の TimeIs（作業中タイマー）は `/gkill/get_playing_timeis`（→ `POST /api/get_kyous` + `POST /api/get_timeis`）で取得、終了は `/gkill/end_timeis`（→ `POST /api/get_timeis` + `POST /api/update_timeis`）で行います。Android APK 版は WebView + 内蔵 `libgkill_server.so` を exec して、同じ HTTP API をローカルで利用します。`POST /api/get_timeis` の `timeis_histories` は `update_time` の新しい順で返り（`time_is_repositories.go` の `SortFunc`）、**先頭が最新版**です。スマホ側 companion の `GkillApiClient.kt` は、実行中一覧のタイトルも `/gkill/end_timeis` の書き戻しも先頭を使います（Web の `gkill-api.ts`・MCP の `write_handlers.go` も同じ）。末尾は最古のバージョンなので、そちらに `end_time` を付けて `update_timeis` すると、作成後に入れたタイトル変更などがエラーも警告も出ないまま巻き戻ります。
 
 **関連：** モバイル構成は [folder-structure.md](folder-structure.md)、KFTL 文法は [glossary.md](glossary.md)。
 
@@ -667,9 +667,9 @@ sequenceDiagram
 含めるもの（タグ・テキスト・通知・打刻・位置・プラグインの本文）とメディアの扱いを選ぶと、1枚の HTML が保存される。
 相手はファイルをブラウザで開くだけで、同じ列・同じ見た目で記録を読める（編集はできない）。
 
-**守っていること：** ファイルの中には選んだ列の記録と、選んだ付随データだけが入る（チェックしていないタグ名・保管場所名も設定の木から刈る）。
-地図の API キーは焼き込まず、開いた人が入れたキーもそのページのメモリにだけ持つ。予算に収まらなかったメディアは
-「含まれていません」と出て、何を落としたかは出力した本人の画面にだけ警告で出る（ADR-0422）。
+**必ず守る条件：** ファイルの中には選んだ列の記録と、選んだ付随データだけが入る（チェックしていないタグ名・保管場所名も設定のツリーから取り除く）。
+地図の API キーは埋め込まず、開いた人が入れたキーもそのページのメモリにだけ持つ。容量の上限に収まらなかったメディアは
+「含まれていません」と出て、何を除外したかは出力した本人の画面にだけ警告で出る（ADR-0422）。
 
 流れは [sequence-diagrams.md](sequence-diagrams.md) の「24. 「HTML で出力」」。
 
@@ -677,7 +677,7 @@ sequenceDiagram
 
 **物語：** ユーザが Claude / ChatGPT に「先月の外食の傾向を教えて」と尋ねる。AI は MCP ツール経由で gkill のライフログを読み、添付画像も参照して回答する。
 
-MCP サーバは stdio（同一マシン・ローカル）と HTTP（OAuth 2.1 リモート）の 2 モードで、いずれも内部的に gkill の HTTP API を叩きます。
+MCP サーバは stdio（同一マシン・ローカル）と HTTP（OAuth 2.1 リモート）の 2 モードで、いずれも内部的に gkill の HTTP API を呼び出します。
 
 ```mermaid
 sequenceDiagram
@@ -742,7 +742,7 @@ sequenceDiagram
     Note over FF,Proc: ② 検索時に子プロセスへ問い合わせ
     FF->>PRep: FindKyous(query)
     PRep->>PRep: ensureStarted（初回のみ子プロセス起動）
-    PRep->>Proc: {command:"find_kyous", query}\n（callSlot 直列化, 30s timeout）
+    PRep->>Proc: {command:"find_kyous", query}\n（callSlot で1件ずつ, 30s timeout）
     alt プロセスクラッシュ
         PRep->>Proc: 1回だけ自動再起動して再送
     end
@@ -764,8 +764,8 @@ stateDiagram-v2
     起動中 --> 終了: Close（close コマンド→Wait→kill）
     終了 --> [*]
     note right of 応答待ち
-        全コマンドは callSlot（容量1チャネル）で直列化
-        既定 30s タイムアウト
+        全コマンドは callSlot（容量1チャネル）で1件ずつ順に実行
+        デフォルト 30s タイムアウト
         buffer 上限 32MB
     end note
 ```
@@ -776,9 +776,9 @@ stateDiagram-v2
 
 ## シナリオ13. 見返していた記録をそのままタスクにする（MiReKyou）
 
-**物語：** 振り返り中に「この店、今度もう一度行こう」と思った記録が出てくる。内容を書き写して新しいタスクを作るのは面倒なので、その記録を右クリックして「タスクにする」を選び、期限だけ決めて保存する。以後その記録はタスク画面の板にも並び、普通のタスクと同じようにチェックを付けられる。
+**物語：** 振り返り中に「この店、今度もう一度行こう」と思った記録が出てくる。内容を書き直して新しいタスクを作るのは面倒なので、その記録を右クリックして「タスクにする」を選び、期限だけ決めて保存する。以後その記録はタスク画面のボードにも並び、普通のタスクと同じようにチェックを付けられる。
 
-**裏で何が起きるか：** MiReKyou は **タイトルを持たない Mi** です。`target_id` で元の Kyou を指すだけで、表示内容は常に元の Kyou から引いてきます。`data_type` は `mirekyou_create` / `_check` / `_limit` / `_start` / `_end` の5射影に分かれるため、前方一致で判定するコードは **`mirekyou` を `mi` より先に**評価しなければなりません。元の Kyou を画面から削除すると、その MiReKyou も**連鎖して論理削除されます**（`classes/cascade-delete-kyou.ts`。付随する Tag / Text / Notification と参照元の ReKyou / MiReKyou を先に消し、元の Kyou 自身を最後に消す。サーバの `FindKyous` が参照先の消えた ReKyou を結果から外すため、先に元を消すと参照元を辿れなくなる）。連鎖削除が途中で失敗した場合や、MCP・他クライアントから元の Kyou だけを消した場合には、タイトルを持たない MiReKyou が表示する内容を失った状態で残ります。
+**裏で何が起きるか：** MiReKyou は **タイトルを持たない Mi** です。`target_id` で元の Kyou を指すだけで、表示内容は常に元の Kyou から引いてきます。`data_type` は `mirekyou_create` / `_check` / `_limit` / `_start` / `_end` の5種の行に分かれるため、前方一致で判定するコードは **`mirekyou` を `mi` より先に**評価しなければなりません。元の Kyou を画面から削除すると、その MiReKyou も**連鎖して論理削除されます**（`classes/cascade-delete-kyou.ts`。付随する Tag / Text / Notification と参照元の ReKyou / MiReKyou を先に消し、元の Kyou 自身を最後に消す。サーバの `FindKyous` が参照先の消えた ReKyou を結果から外すため、先に元を消すと参照元を探せなくなる）。連鎖削除が途中で失敗した場合や、MCP・他クライアントから元の Kyou だけを消した場合には、タイトルを持たない MiReKyou が表示する内容を失った状態で残ります。
 
 ```mermaid
 sequenceDiagram
@@ -792,7 +792,7 @@ sequenceDiagram
 
     User->>Menu: 記録を長押し / 右クリック
     Menu-->>User: 「タスクにする」を表示
-    User->>Dlg: 板名・期限・開始予定・終了予定を入力
+    User->>Dlg: ボード名・期限・開始予定・終了予定を入力
     Dlg->>GkillAPI: add_mirekyou(req)
     GkillAPI->>API: POST /api/add_mirekyou
     API->>API: AuthFromContext (wrapAuthRepos)
@@ -814,7 +814,7 @@ sequenceDiagram
 
 **物語：** 月末に「今月いくら使ったか」「気分の平均はどうだったか」を確認したい。ユーザは rykv の集計ビューを開き、集計項目を並べる。さらに「体重の推移を折れ線で見たい」と思い、トレンドグラフを追加して粒度を「日」にする。そのうち「歩数が多い日は気分も良いのだろうか」「昨日よく寝ると今日の集中は上がるのか」が気になり、相関グラフを追加して指標を2つ以上並べ、時間ずれ（lag）を1にしてみる。
 
-**裏で何が起きるか：** **集計はすべてクライアント側で行われます。** 専用の集計 API はありません。`get_kyous` で取得済みの Kyou 配列に対して、`Predicate`（条件）→ `KeyGetter`（グルーピングキー）→ `AggregateTarget`（集計対象）の順にクラス群が適用されます。トレンドグラフも同じ配列を `DnoteTrendAggregator` が時系列にまとめ直すだけで、追加のリクエストは発生しません。相関グラフは指標ごとにその時系列集計を回したうえで、`DnoteCorrelationAggregator` が総当たりで相関係数・p値・95%信頼区間を求めます（統計計算も自前で、外部サービスへは出ません）。定義そのものは `ApplicationConfig` の `dnote_json_data` に JSON で保存され、`update_application_config` で永続化されます。
+**裏で何が起きるか：** **集計はすべてクライアント側で行われます。** 専用の集計 API はありません。`get_kyous` で取得済みの Kyou 配列に対して、`Predicate`（条件）→ `KeyGetter`（グルーピングキー）→ `AggregateTarget`（集計対象）の順にクラス群が適用されます。トレンドグラフも同じ配列を `DnoteTrendAggregator` が時系列にまとめ直すだけで、追加のリクエストは発生しません。相関グラフは指標ごとにその時系列集計を回したうえで、`DnoteCorrelationAggregator` が総当たりで相関係数・p値・95%信頼区間を求めます（統計計算も自前で、外部サービスへは出ません）。定義そのものは `ApplicationConfig` の `dnote_json_data` に JSON で保存され、`update_application_config` でサーバに書き込まれます。
 
 ```mermaid
 sequenceDiagram

@@ -67,8 +67,8 @@ flowchart TD
     ExecStart -->|No| Success([成功返却])
 ```
 
-> **未知タグ・未知板名の確認はクライアント側の分岐。** `classes/use-kftl-view.ts` の `do_submit()` が
-> `parse_kftl_text` の応答（`tags` / `mi_board_names`）を既存のタグ構造・板構造と突き合わせて判定し、
+> **未知タグ・未知ボード名の確認はクライアント側の分岐。** `classes/use-kftl-view.ts` の `do_submit()` が
+> `parse_kftl_text` の応答（`tags` / `mi_board_names`）を既存のタグ構造・ボード構造と比べて判定し、
 > 未知なら確認を出して中断、承認されたら `submit_kftl_text` へ進む。タイプミスによるタグの乱立を防ぐためのもので、
 > サーバ側 `/api/submit_kftl_text` には該当する処理は無い。解釈そのもの（行の適用・行別エラー・展開）は
 > `parse` と `submit` で同じ `prepareRequests` を通る（[ADR-0507](../adr/0507-kftl-single-implementation-on-server.md)）。
@@ -301,7 +301,7 @@ flowchart TD
     IsEnabled -->|Yes| ResetPending{パスワード<br>リセット中?}
 
     ResetPending -->|Yes| Error403b([リセット中エラー])
-    ResetPending -->|No| PasswordMatch{パスワード<br>Argon2id照合OK?}
+    ResetPending -->|No| PasswordMatch{パスワード<br>Argon2id検証OK?}
 
     PasswordMatch -->|No| Error401b([認証エラー])
     PasswordMatch -->|Yes| CheckLocal{ローカルアクセス?<br>localhost/127.0.0.1/::1}
@@ -355,7 +355,7 @@ flowchart TD
     SW -->|No| Server[GkillServerAPI]
 
     Server --> FindRep[rep_name で PluginRepository を検索]
-    FindRep --> Lock[callCommand: acquireCallSlot で直列化<br>期限が無ければ既定30秒を注入]
+    FindRep --> Lock[callCommand: acquireCallSlot で1件ずつ実行<br>期限が無ければデフォルトの30秒を設定]
     Lock --> Ensure[ensureStarted: 未起動なら subprocess 起動]
     Ensure --> Send[stdin に get_content_html を書き込み]
     Send --> Recv{応答あり?}
@@ -392,7 +392,7 @@ postMessage を使うのはこのため。
 flowchart TD
     Start([設定を変更したい]) --> Which{変更手段}
 
-    Which -->|直接編集| EditFile[config.json を手で編集]
+    Which -->|直接編集| EditFile[config.json を手動で編集]
     EditFile --> Reload([次回の検索時に読み直される])
 
     Which -->|管理者画面| Api["POST /api/post_plugin_config (管理者専用)"]
@@ -440,16 +440,16 @@ MiReKyou はタイトルを持たないため、対象 Kyou が削除される�
 ただし**画面から対象 Kyou を削除した場合は、その MiReKyou も連鎖して論理削除される**ので、
 この状態は通常見えない（サーバの `usecase.DeleteKyouCascade`。→ 本資料「Kyou 連鎖削除フロー」）。
 見えるのは MCP の `gkill_delete_kyou` に `cascade:false` を渡して対象 Kyou だけを消した場合（連鎖削除は1つのトランザクションなので途中で失敗しても部分確定しない）。
-また `DATA_TYPE` は `mirekyou_create` / `_check` / `_limit` / `_start` / `_end` の5種に射影され、
+また `DATA_TYPE` は `mirekyou_create` / `_check` / `_limit` / `_start` / `_end` の5種の行に分かれて返り、
 いずれも `mi` で始まるので前方一致判定では `mirekyou` を先に評価する必要がある。
 
 ## 13. Kyou 連鎖削除フロー
 
 Kyou を削除すると、付随する Tag / Text / Notification と、それを参照している ReKyou / MiReKyou も
 まとめて論理削除する。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、画面の削除確認ダイアログ
-（`classes/cascade-delete-kyou.ts` は API を1回呼ぶだけ）と MCP の `gkill_delete_kyou`（既定で連鎖）が同じものを使う
+（`classes/cascade-delete-kyou.ts` は API を1回呼ぶだけ）と MCP の `gkill_delete_kyou`（デフォルトで連鎖）が同じものを使う
 （[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)。以前は画面の TypeScript だけが連鎖させ、MCP は対象1件だけを消していた）。
-**探索（read）と削除（write）を完全に分ける**のが要点で、検索は参照先が削除済みの ReKyou を結果から外すため、先に消してしまうと参照元を辿れなくなる。
+**探索（read）と削除（write）を完全に分ける**のが要点で、検索は参照先が削除済みの ReKyou を結果から外すため、先に消してしまうと参照元を探せなくなる。
 
 ```mermaid
 flowchart TD
@@ -469,7 +469,7 @@ flowchart TD
     Fetch --> Dedupe[idごとにupdate_time最新だけ残す<br>is_deleted と訪問済みは除外]
     Dedupe --> More{次のfrontierが空?}
     More -->|No| DepthCheck
-    More -->|Yes| Mutate[削除フェーズ開始<br>update_time は全件同じ値<br>現在の版と同じ秒なら1秒進める]
+    More -->|Yes| Mutate[削除フェーズ開始<br>update_time は全件同じ値<br>現在のバージョンと同じ秒なら1秒進める]
 
     Mutate --> Attached[Tag / Text / Notification を<br>1つの tx_id で IS_DELETED=true に積む]
     Attached --> ReKyou[ReKyou を深い方から逆順に更新]
@@ -483,7 +483,7 @@ flowchart TD
 ```
 
 **逆引きはサーバの中で行う**ので、以前の TypeScript 実装が気にしていた Service Worker のキャッシュ（`force_reget`）は関係しない。
-画面は成功後に `deleted` の全 id のキャッシュを落とす。
+画面は成功後に `deleted` の全 id のキャッシュを破棄する。
 
 **全件を1つの tx_id で積み、commit_tx で確定する**（2026-09-15、[ADR-0410](../adr/0410-bundle-multi-write-operations-in-tx.md)）。
 commit_tx は1つの SQLite トランザクション（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)）なので、

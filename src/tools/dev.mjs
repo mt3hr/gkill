@@ -45,7 +45,7 @@ function normalizeTarget(value) {
   }
 }
 
-// --api=<value> / --api <value> を取り除きつつ値を拾う。最後に指定されたものを採用する
+// --api=<value> / --api <value> を取り除きつつ値を取り出す。最後に指定されたものを採用する
 const argv = process.argv.slice(2)
 const viteArgs = []
 let apiArg = null

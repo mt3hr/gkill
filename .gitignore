@@ -1,7 +1,7 @@
 .DS_Store
 /node_modules
-# 生成物の置き場（Vite の出力 build/web・build/export_shell、HTML 出力のテンプレート build/export、
-# マニュアル build/manual、Playwright の出力 build/playwright、Windows インストーラーの作業場 build/installer）。配布物は release/
+# 生成物の出力先（Vite の出力 build/web・build/export_shell、HTML 出力のテンプレート build/export、
+# マニュアル build/manual、Playwright の出力 build/playwright、Windows インストーラーの作業フォルダ build/installer）。配布物は release/
 /build/
 /release/*
 /**/embed/**/*
@@ -20,8 +20,8 @@ m_plus.conf
 
 # Logs
 logs
-# gkill_plugin_antigravity の testdata は Antigravity の実際の置き場(brain/<会話ID>/.system_generated/logs/)を写したフィクスチャで、
-# 上の logs の規則に飲まれる。テストがこの階層から会話IDを採るので追跡する。
+# gkill_plugin_antigravity の testdata は Antigravity の実際の保存先(brain/<会話ID>/.system_generated/logs/)をコピーしたフィクスチャで、
+# 上の logs の規則で無視されてしまう。テストがこの階層から会話IDを取り出すので追跡する。
 !/src/plugins/gkill_plugin_antigravity/testdata/**/logs/
 !/src/plugins/gkill_plugin_antigravity/testdata/**/logs/**
 *.log
@@ -54,18 +54,18 @@ coverage
 *.tsbuildinfo
 
 # .claude 直下は無視するが、リポジトリで共有する規約スキルだけ追跡する。
-# （/.claude のままではネガティブパターンが効かない。skills を追跡しないと CI に存在せず、
-#   verify_docs の checkSkills が「1つも見つからない」で落ちる。settings.local.json は無視のまま）
+# （/.claude のままではネガティブパターンが無効になる。skills を追跡しないと CI に存在せず、
+#   verify_docs の checkSkills が「1つも見つからない」で失敗する。settings.local.json は無視のまま）
 /.claude/*
 !/.claude/skills/
 # 個人情報検査のローカル NG 語リスト（コミットしない。checkPersonalInfo が読む）
 verify_docs_personal_ngwords.local.txt
 # ローカル専用の資料と道具（独立した git リポジトリ。実環境固有の事実を置く。AGENTS.md の Documentation 節）と、
-# それを Claude Code に読ませる個人設定。*.local は「.local で終わる名前」にしか当たらないので明示する
+# それを Claude Code に読ませる個人設定。*.local は「.local で終わる名前」にしか一致しないので明示する
 /local/
 /CLAUDE.local.md
-# テスト済み attestation（run_test_suite.mjs が書き、verify_release_gate.mjs が読む。環境固有・コミットしない）
-# *.local は「.local で終わる名前」にしか当たらないので明示する
+# テスト済みの証明ファイル（attestation。run_test_suite.mjs が書き、verify_release_gate.mjs が読む。環境固有・コミットしない）
+# *.local は「.local で終わる名前」にしか一致しないので明示する
 test_attestation.local.json
 
 # Wear OS (Gradle project)
@@ -83,13 +83,13 @@ src/client/__tests__/e2e/.auth/
 # ビルド後に消す一時ファイル。中断すると残る
 *.syso
 
-# Git Bash のクラッシュダンプ（作業と無関係な事故ファイル）
+# Git Bash のクラッシュダンプ（作業と無関係に作られるファイル）
 *.stackdump
 
-# 手元検証で作られる SQLite の残骸
+# 手元検証で作られる SQLite の残りファイル
 user_config_test.db
 
-# 秘密を入れがちなファイル（ADR-0716）。TLS の鍵・APK の署名鍵・資格情報はリポジトリの外に置く約束だが、
+# 秘密を入れがちなファイル（ADR-0716）。TLS の鍵・APK の署名鍵・資格情報はリポジトリの外に置く決まりだが、
 # 作業ツリーに置いたまま git add しても入らないようにする。テストに要る鍵や証明書は実行時に作り、追跡しない
 .env
 .env.*

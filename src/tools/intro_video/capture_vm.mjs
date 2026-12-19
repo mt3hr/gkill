@@ -1,13 +1,13 @@
-// 撮影の指揮役（`npm run intro_video_capture -- --script <名前> --lang ja|en`）。
+// 撮影全体を進めるスクリプト（`npm run intro_video_capture -- --script <名前> --lang ja|en`）。
 // 台本（scripts/<名前>.mjs）の1テイクを、VM の中で本物のマウスとキーボードで操作しながら、VM の中の ffmpeg で録画する。
 //   0. 読み上げの結果（intro_video_tts が作る build/video/tts/<lang>/manifest.json）が今の説明文と合うかを確かめ、
 //      場面ごとに「読み上げの長さ」と台本の holdMs の長いほうまで待つようにする
 //   1. スナップショットを戻し（--snapshot none で戻さない）、撮影の日付（--date）を VM の時計に入れて起動する
-//   2. 入力係の応答を待つ。入力係が古ければ入れ替え、VM の中に ffmpeg を置き、テイクの前処理（映さない準備）を済ませる
-//   3. 録画を始め、場面を順に流して開始・終了の時刻を記録する（時刻はホストだけで測る）
+//   2. 入力エージェントの応答を待つ。入力エージェントが古ければ入れ替え、VM の中に ffmpeg を置き、テイクの前処理（映さない準備）を済ませる
+//   3. 録画を始め、場面を順に実行して開始・終了の時刻を記録する（時刻はホストだけで測る）
 //   4. 録画を止めて VM から受け取り、build/video/takes/<名前>/<lang>/ に take.mkv・timeline.json・cursor.json を置く
-//      （録画にはカーソルを描かない。cursor.json のマウスの記録から合成の段で重ねる。理由は guestRecordArgs）
-// VM とのファイルのやり取りはファイルの窓口（file_desk.mjs）で行う（guestcontrol は Hyper-V の上で使えなかった）。
+//      （録画にはカーソルを描かない。cursor.json のマウスの記録から合成のときに重ねる。理由は guestRecordArgs）
+// VM とのファイルのやり取りはファイル受け渡しサーバー（file_desk.mjs）で行う（guestcontrol は Hyper-V の上で使えなかった）。
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -27,12 +27,12 @@ const repoRoot = path.resolve(here, '..', '..', '..')
 const POWERSHELL = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
 const GUEST_SCRIPTS = ['agent.ps1', 'boot.ps1', 'setup_user.ps1']
 const TAKE_FILE = 'take.mkv'
-// VM から届いたままの録画（コマの時刻が VM の中の時計の値）。0 起点に詰め直して TAKE_FILE にしたら消す
+// VM から届いたままの録画（コマの時刻が VM の中の時計の値）。0 始まりに直して TAKE_FILE にしたら消す
 const RAW_TAKE_FILE = 'take_raw.mkv'
 const CURSOR_FILE = 'cursor.json'
-// これより短く済んだ早送りの区間は残さない（仕様値。一瞬だけ「早送り」の印が出てちらつくのを避ける）
+// これより短く済んだ早送りの区間は残さない（仕様値。一瞬だけ「早送り」の表示が出てちらつくのを避ける）
 export const FAST_MIN_MS = 1500
-// 映さずに切る区間の倍率（仕様値）。早送りの仕組みで 1000 倍に詰め、印を出さない（1 秒の操作が 1 ms になる）
+// 映さずに切る区間の倍率（仕様値）。早送りの仕組みで 1000 倍に短縮し、表示を出さない（1 秒の操作が 1 ms になる）
 export const CUT_FACTOR = 1000
 
 export function parseCaptureArgs(argv) {
@@ -46,19 +46,19 @@ export function parseCaptureArgs(argv) {
             case '--snapshot': options.snapshot = value(); break
             case '--date': options.date = value(); break
             case '--keep-running': options.keepRunning = true; break
-            // VM の窓を出す（既定は出さない。窓を出すと窓の大きさが VM の画面の大きさとして送られ、
-            // 仕様値の大きさの指示が効かなくなる。窓は様子を見たいときだけ）
+            // VM のウィンドウを出す（デフォルトは出さない。ウィンドウを出すとウィンドウの大きさが VM の画面の大きさとして送られ、
+            // 仕様値の大きさの指示が効かなくなる。ウィンドウは様子を見たいときだけ）
             case '--gui': options.gui = true; break
-            // 撮る直前に VM の中のサンプルデータをこの zip（gkill_sample_data_<版>.zip）で入れ替える。
-            // スナップショットのサンプルデータは作ったときの版のままなので、公開した版を映すときに付ける
+            // 撮る直前に VM の中のサンプルデータをこの zip（gkill_sample_data_<バージョン>.zip）で入れ替える。
+            // スナップショットのサンプルデータは作ったときのバージョンのままなので、公開したバージョンを映すときに付ける
             case '--sample_data': options.sampleData = value(); break
-            default: throw new Error(`知らない引数です: ${argv[i]}`)
+            default: throw new Error(`不明な引数です: ${argv[i]}`)
         }
     }
     if (!options.script || !/^[a-z0-9_]+$/.test(options.script)) throw new Error('--script <名前>（scripts/ の下のファイル名。英小文字・数字・_）を指定してください')
     if (!TTS_LANGS.includes(options.lang)) throw new Error(`--lang は ${TTS_LANGS.join(' / ')} のどれかです: ${options.lang}`)
     if (options.sampleData !== null && !SAMPLE_DATA_ASSET.test(path.basename(options.sampleData ?? ''))) {
-        throw new Error(`--sample_data は gkill_sample_data_<版>.zip を指定してください: ${options.sampleData}`)
+        throw new Error(`--sample_data は gkill_sample_data_<バージョン>.zip を指定してください: ${options.sampleData}`)
     }
     return options
 }
@@ -68,13 +68,13 @@ export function withNarrationHolds(scenes, manifestScenes) {
     return scenes.map((scene) => ({ ...scene, holdMs: sceneHoldMs(manifestScenes[scene.id]?.durationMs ?? 0, scene.holdMs) }))
 }
 
-// timeline.json の場面に、撮ったときの読み上げの鍵を残す（合成で、撮った後に読み上げを作り直していないかを見る）
+// timeline.json の場面に、撮ったときの読み上げのキーを残す（合成で、撮った後に読み上げを作り直していないかを見る）
 export function stampNarrationDigests(timelineScenes, manifestScenes) {
     return timelineScenes.map((scene) => ({ ...scene, narrationDigest: manifestScenes[scene.id].digest }))
 }
 
 // VM へ渡す ffmpeg（ホストにあるもの）。環境変数 INTRO_VIDEO_FFMPEG_DIR → PATH の ffmpeg の順に探す。
-// DLL を分けた版でも動くように、同じフォルダの DLL も一緒に渡す
+// DLL を分けたバージョンでも動くように、同じフォルダの DLL も一緒に渡す
 function findFfmpegFiles() {
     let dir = process.env.INTRO_VIDEO_FFMPEG_DIR
     if (!dir) {
@@ -91,16 +91,16 @@ function findFfmpegFiles() {
     if (!names.some((name) => /^ffmpeg\.exe$/i.test(name))) throw new Error(`ffmpeg.exe がありません: ${dir}`)
     return {
         files: names.map((name) => ({ name, file: path.join(dir, name), size: fs.statSync(path.join(dir, name)).size })),
-        // ホストでも同じ版で録画を読み直す（コマの時刻を読む・0 起点に詰め直す）
+        // ホストでも同じバージョンで録画を読み直す（コマの時刻を読む・0 始まりに直す）
         ffmpeg: path.join(dir, 'ffmpeg.exe'),
         ffprobe: fs.existsSync(path.join(dir, 'ffprobe.exe')) ? path.join(dir, 'ffprobe.exe') : 'ffprobe',
     }
 }
 
-// 入力係が古ければ、ファイルの窓口から入れ替えて応答を待ち直す（スナップショットの入力係は作ったときの版のまま）
+// 入力エージェントが古ければ、ファイル受け渡しサーバーから入れ替えて応答を待ち直す（スナップショットの入力エージェントは作ったときのバージョンのまま）
 async function ensureCurrentAgent(cfg, desk, agent, info) {
     if ((info.version ?? 1) >= AGENT_VERSION) return { agent, info }
-    console.log(`入力係が古い（版 ${info.version ?? 1}）ので、版 ${AGENT_VERSION} に入れ替えます`)
+    console.log(`入力エージェントが古い（バージョン ${info.version ?? 1}）ので、バージョン ${AGENT_VERSION} に入れ替えます`)
     const files = GUEST_SCRIPTS.map((name) => {
         desk.offer(name, path.join(here, 'vm', name))
         return { name, url: desk.guestUrl(cfg.natGateway, 'get', name) }
@@ -116,15 +116,15 @@ async function ensureCurrentAgent(cfg, desk, agent, info) {
             const res = await next.request('ping', {}, { timeoutMs: 10000 })
             if ((res.version ?? 1) >= AGENT_VERSION) return { agent: next, info: res }
         } catch {
-            // 入れ替えの途中（古い入力係が止まる前後）は応答しないことがある
+            // 入れ替えの途中（古い入力エージェントが止まる前後）は応答しないことがある
         }
         next.close()
         return null
-    }, { timeoutMs: 120000, intervalMs: 2000, what: `入力係（版 ${AGENT_VERSION}）の応答` })
+    }, { timeoutMs: 120000, intervalMs: 2000, what: `入力エージェント（バージョン ${AGENT_VERSION}）の応答` })
 }
 
-// VM の中のサンプルデータを zip で入れ替える（--sample_data）。zip はファイルの窓口から入力係が落とし、
-// 展開は guestcontrol の PowerShell で行う（入力係の start_process は終わりを待たない）
+// VM の中のサンプルデータを zip で入れ替える（--sample_data）。zip はファイル受け渡しサーバーから入力エージェントがダウンロードし、
+// 展開は guestcontrol の PowerShell で行う（入力エージェントの start_process は終わりを待たない）
 async function replaceSampleData(vbox, cfg, desk, agent, zipFile) {
     const name = path.basename(zipFile)
     desk.offer(name, zipFile)
@@ -137,7 +137,7 @@ async function replaceSampleData(vbox, cfg, desk, agent, zipFile) {
         '--profile', `--exe=${POWERSHELL}`, '--wait-stdout', '--wait-stderr', '--',
         'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodePowerShell(sampleDataReplaceScript(cfg, `${res.dir}\\${name}`))], { quiet: true })
     if (!out.includes('sample_data_ok')) throw new Error(`サンプルデータを入れ替えられませんでした:\n${out}`)
-    const version = out.split(/\r?\n/).find((line) => /version|\d+\.\d+\.\d+/.test(line))?.trim() ?? '（版の行なし）'
+    const version = out.split(/\r?\n/).find((line) => /version|\d+\.\d+\.\d+/.test(line))?.trim() ?? '（バージョンの行なし）'
     console.log(`サンプルデータを ${name} で入れ替えました（${version}）`)
     return version
 }
@@ -146,8 +146,8 @@ async function connectBrowser(cfg) {
     const browser = await waitFor(() => chromium.connectOverCDP(`http://127.0.0.1:${cfg.cdpHostPort}`),
         { timeoutMs: 60000, intervalMs: 1000, what: 'VM の Edge（リモートデバッグ）への接続' })
     const page = await waitFor(() => browser.contexts()[0]?.pages()[0], { timeoutMs: 30000, intervalMs: 500, what: 'Edge のタブ' })
-    // Playwright はつないだときにダウンロードを横取りする（名前を GUID にして自分の一時フォルダーへ落とし、
-    // Edge の画面には「ダウンロード エラー」と出る）。台本はふつうのダウンロードを映すので、Edge の既定の動きへ戻す
+    // Playwright はつないだときにダウンロードを横取りする（名前を GUID にして自分の一時フォルダーへ保存し、
+    // Edge の画面には「ダウンロード エラー」と出る）。台本はふつうのダウンロードを映すので、Edge のデフォルトの動きへ戻す
     const session = await browser.newBrowserCDPSession()
     await session.send('Browser.setDownloadBehavior', { behavior: 'default' })
     await session.detach()
@@ -156,7 +156,7 @@ async function connectBrowser(cfg) {
 
 // Edge の「日本語から翻訳しますか」の吹き出しを出さないポリシーを入れる（英語版の撮影で映り込む）。
 // VM を作るときの boot.ps1 にもあるが、それより前に取ったスナップショット（*_en）には入っていないので、撮るたびに入れる。
-// 入力係は管理者で動くので HKLM に書ける。Edge は台本が後で起こすので、起こす前に入れれば効く
+// 入力エージェントは管理者で動くので HKLM に書ける。Edge は台本が後で起動するので、起動する前に入れれば有効になる
 async function disableEdgeTranslate(agent) {
     await agent.request('start_process', {
         file: 'C:\\Windows\\System32\\reg.exe',
@@ -166,8 +166,8 @@ async function disableEdgeTranslate(agent) {
     await new Promise((resolve) => setTimeout(resolve, 1500))
 }
 
-// 撮る前に録画の ffmpeg を一度だけ空で起こす。コールドブートで起こしたスナップショット（sample_ready）では、
-// 落としたばかりの ffmpeg の DLL を Windows Defender が初めて調べる間、最初のコマが出るまで record_start の待ち（60 秒）を
+// 撮る前に録画の ffmpeg を一度だけ空で起動する。コールドブートで起動したスナップショット（sample_ready）では、
+// ダウンロードしたばかりの ffmpeg の DLL を Windows Defender が初めて調べる間、最初のコマが出るまで record_start の待ち（60 秒）を
 // 超えることがあり、台本の前処理を済ませた後で毎回止まった。ここで長めに待って調べ終えさせておく（撮影には使わない）
 async function warmUpRecorder(agent, cfg) {
     const output = `${cfg.guestDir}\\warmup.mkv`
@@ -182,7 +182,7 @@ async function warmUpRecorder(agent, cfg) {
     }, { timeoutMs: 330000 })
     await agent.request('record_stop', { output, progress }, { timeoutMs: 120000 })
     const ms = Date.now() - startedAt
-    if (ms > 10000) console.log(`録画の ffmpeg を慣らしました（最初のコマまで ${Math.round(ms / 1000)} 秒）`)
+    if (ms > 10000) console.log(`録画の ffmpeg の初回起動を済ませました（最初のコマまで ${Math.round(ms / 1000)} 秒）`)
 }
 
 async function main() {
@@ -190,7 +190,7 @@ async function main() {
     const cfg = VM_DEFAULTS
     const { take } = await import(pathToFileURL(path.join(here, 'scripts', `${options.script}.mjs`)).href)
     const snapshotName = options.snapshot === undefined ? snapshotForLang(take.snapshot, options.lang) : options.snapshot
-    // 読み上げが古いまま撮ると、場面の長さが音声と合わず撮り直しになるので、VM を起こす前に止める
+    // 読み上げが古いまま撮ると、場面の長さが音声と合わず撮り直しになるので、VM を起動する前に止める
     const manifest = readManifest(options.lang)
     checkManifest(manifest, { sceneIds: take.scenes.map((scene) => scene.id), ...readNarrationFiles(options.lang), lang: options.lang })
     const scenes = withNarrationHolds(take.scenes, manifest.scenes)
@@ -199,7 +199,7 @@ async function main() {
     fs.mkdirSync(outDir, { recursive: true })
     const { files: ffmpegFiles, ffmpeg, ffprobe } = findFfmpegFiles()
 
-    // VM を起こす前に、ホストのハイパーバイザーが止まっているかを確かめる（動いていれば止め方を出して止める）
+    // VM を起動する前に、ホストのハイパーバイザーが止まっているかを確かめる（動いていれば止め方を出して止める）
     hypervisor.before()
     const vbox = createVBox()
     if (snapshotName !== 'none') {
@@ -233,7 +233,7 @@ async function main() {
             }, { timeoutMs: 480000, intervalMs: 2000, what: `画面が ${cfg.width}x${cfg.height} になること` })
         }
 
-        // VM の中に ffmpeg を置く（同じ大きさのファイルがあれば入力係が落とさない）
+        // VM の中に ffmpeg を置く（同じ大きさのファイルがあれば入力エージェントがダウンロードしない）
         for (const f of ffmpegFiles) desk.offer(f.name, f.file)
         const fetched = await agent.request('fetch', {
             subdir: 'ffmpeg',
@@ -244,7 +244,7 @@ async function main() {
         await disableEdgeTranslate(agent)
         const sampleDataVersion = options.sampleData === null ? null : await replaceSampleData(vbox, cfg, desk, agent, path.resolve(options.sampleData))
 
-        // 台本へ渡す道具。page は入力（input）が要素の位置を画面の座標へ直すときに使うタブで、台本が開いているタブ・窓に合わせて差し替える
+        // 台本へ渡す道具。page は入力（input）が要素の位置を画面の座標へ直すときに使うタブで、台本が開いているタブ・ウィンドウに合わせて差し替える
         const ctx = {
             agent,
             lang: options.lang,
@@ -277,7 +277,7 @@ async function main() {
         // 台本の待つだけの処理を早送りの区間で囲む（ctx.fastForward(倍率, () => 待つ処理)）。合成でその区間を倍率の速さにする。
         // すぐ済んだ待ちは区間に残さない（FAST_MIN_MS）
         ctx.fastForward = (factor, fn) => fastForward(timeline, factor, fn, { minMs: FAST_MIN_MS })
-        // 見せたくない操作（地図の読み込みのエラーの窓を閉じるなど）を ctx.cut(() => 操作) で囲むと、合成で切る
+        // 見せたくない操作（地図の読み込みのエラーのウィンドウを閉じるなど）を ctx.cut(() => 操作) で囲むと、合成で切る
         ctx.cut = (fn) => fastForward(timeline, CUT_FACTOR, fn, { badge: false })
         const started = await agent.request('record_start', {
             exe: `${cfg.guestDir}\\ffmpeg\\ffmpeg.exe`,
@@ -285,7 +285,7 @@ async function main() {
             output: guestTake,
             progress: guestProgress,
         })
-        // 入力係が録り始めに気づいてから時計を動かす（最初のコマとの差は後で alignToRecording がそろえる）
+        // 入力エージェントが録り始めに気づいてから時計を動かす（最初のコマとの差は後で alignToRecording がそろえる）
         timeline.start()
         let stopped
         try {
@@ -298,7 +298,7 @@ async function main() {
             }, { timeoutMs: 600000 })
             console.log(`録画: ${stopped.frames} コマ（取りこぼし ${stopped.dropped}）、${stopped.bytes} バイト、ffmpeg の終了コード ${stopped.exitCode}`)
         }
-        // 届いた録画のコマの時刻は VM の中の壁時計の値（-copyts）。最初のコマの時刻を読み、0 起点に詰め直す。
+        // 届いた録画のコマの時刻は VM の中の時計の値（-copyts）。最初のコマの時刻を読み、0 始まりに直す。
         // start_time は秒の小数（6 桁）で、1970 年からの秒だと Number の桁に収まる
         const firstFrameUs = Math.round(Number(execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'format=start_time',
             '-of', 'default=nw=1:nk=1', rawFile], { encoding: 'utf8' }).trim()) * 1e6)
@@ -312,7 +312,7 @@ async function main() {
         })
         console.log(`録り始めに気づくまでの遅れ: ${aligned.offsetMs} ms（タイムラインとマウスの記録をこの分そろえました）`)
         fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ take: take.id, lang: options.lang, ...(sampleDataVersion === null ? {} : { sampleData: sampleDataVersion }), scenes: stampNarrationDigests(aligned.scenes, manifest.scenes), fast: aligned.fast }, null, 2))
-        // 録画にはカーソルを描かないので、合成の段で重ねるためのマウスの記録を残す（t は録画の最初のコマからの ms）
+        // 録画にはカーソルを描かないので、合成のときに重ねるためのマウスの記録を残す（t は録画の最初のコマからの ms）
         fs.writeFileSync(path.join(outDir, CURSOR_FILE), JSON.stringify({ take: take.id, track: aligned.track }, null, 2))
         // そろえられなかったときに調べられるよう、届いたままの録画はそろえ終わってから消す
         fs.rmSync(rawFile)

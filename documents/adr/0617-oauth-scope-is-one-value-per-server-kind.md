@@ -4,20 +4,20 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-08-30 |
-| Sources | MCP レビュー P0（scope の矛盾広告と非照合受理）。[gkill-mcp](../../.claude/skills/gkill-mcp/SKILL.md) の節「OAuth の scope はサーバ種別ごとに1値で、正本は各エントリスクリプトの `START_SPEC` 1箇所。」 |
+| Sources | MCP レビュー P0（scope の矛盾広告と確認しないままの受け付け）。[gkill-mcp](../../.claude/skills/gkill-mcp/SKILL.md) の節「OAuth の scope はサーバ種別ごとに1値で、定義元は各エントリスクリプトの `START_SPEC` 1箇所。」 |
 | Supersedes | なし |
 | Superseded-by | なし |
-| Anchors | `src/server/gkill/mcp/server_read.go` / `src/server/gkill/mcp/server_write.go` / `src/server/gkill/mcp/server_readwrite.go`（`START_SPEC`）/ `src/server/gkill/mcp/bootstrap.go`（`startMcpServer`）/ `src/server/gkill/mcp/oauth_server.go`（`_validateAuthorizeParams` / `_handleAuthorizationCodeGrant` / `_handleRefreshTokenGrant`）/ `src/server/gkill/mcp/http_transport.go`（Bearer 受理の scope 照合） |
+| Anchors | `src/server/gkill/mcp/server_read.go` / `src/server/gkill/mcp/server_write.go` / `src/server/gkill/mcp/server_readwrite.go`（`START_SPEC`）/ `src/server/gkill/mcp/bootstrap.go`（`startMcpServer`）/ `src/server/gkill/mcp/oauth_server.go`（`_validateAuthorizeParams` / `_handleAuthorizationCodeGrant` / `_handleRefreshTokenGrant`）/ `src/server/gkill/mcp/http_transport.go`（Bearer 受け付け時の scope の確認） |
 
 ## Context
 
 MCP の HTTP モードは read / write / readwrite の3サーバが別ポート・別 OAuth 状態で動く。
-scope の値は3箇所（protected-resource metadata・authorization-server metadata・受理側）に
+scope の値は3箇所（protected-resource metadata・authorization-server metadata・受け付け側）に
 現れるが、それぞれが別の場所で決まっていた。
 
 レビューの実測では ReadWrite サーバで
 protected-resource が `gkill:readwrite`、authorization-server が `gkill:read` を広告する
-**矛盾広告**になっており、さらに Bearer 受理は**トークンの存在しか見ていなかった**。
+**互いに矛盾する案内**になっており、さらに Bearer 受け付けは**トークンの存在しか見ていなかった**。
 つまり scope 修正前の ReadWrite サーバが発行した `gkill:read` のトークンでも
 書き込みツールが呼べた。利用者が「読み取りを許可した」つもりのトークンが
 書き込み可能というのは、同意画面が何を表示していても同意の意味を失う。
@@ -25,17 +25,17 @@ protected-resource が `gkill:readwrite`、authorization-server が `gkill:read`
 ## Decision
 
 **scope はサーバ種別ごとに1値**（read=`gkill:read` / write=`gkill:write` /
-readwrite=`gkill:readwrite`）とし、**正本は各エントリスクリプトの `START_SPEC` 1箇所**に置く。
+readwrite=`gkill:readwrite`）とし、**定義元は各エントリスクリプトの `START_SPEC` 1箇所**に置く。
 bootstrap（`startMcpServer`）がその1値を `OAuthServer` へ渡し、
-metadata の `scopes_supported`・authorize の既定値と不一致拒否（400）・
-発行するコード / トークンへ刻む値・refresh の照合・Bearer 受理の照合が
+metadata の `scopes_supported`・authorize のデフォルト値と不一致拒否（400）・
+発行するコード / トークンへ記録する値・refresh での確認・Bearer を受け付けるときの確認が
 すべて同じ1値から生成される。
 
-- 認可要求の scope はこの1値との**厳密一致のみ**通す（省略は既定=この1値。
-  空白区切りの複数要求も全要素一致のみ）
+- 認可リクエストの scope はこの1値との**厳密一致のみ**通す（省略はデフォルト=この1値。
+  空白区切りの複数指定も全要素一致のみ）
 - 旧 scope が刻まれた認可コード / refresh token は `invalid_scope` で拒否し、
   refresh token は**失効させる**（再試行しても同じ失敗を繰り返すだけ）
-- Bearer 受理の不一致は 401 ではなく **403 `insufficient_scope`**
+- Bearer 受け付けの不一致は 401 ではなく **403 `insufficient_scope`**
   （トークンは本物だが権限が足りない = 再認可が要る、をクライアントへ伝える）
 - `HttpTransport` は `oauthServer.scope` を読む。二重指定の不一致は起動時に throw
 
@@ -43,10 +43,10 @@ metadata の `scopes_supported`・authorize の既定値と不一致拒否（400
 
 - **`scopes_supported` に3値を載せてクライアントに選ばせる** — サーバは自分の種別しか
   発行できないので、選べるように見せるだけ不正確。選ばれた「別の scope」を拒否するなら、
-  最初から1値だけ広告するほうが正直で、コネクタ実装の分岐も減る
-- **metadata の矛盾だけ直し、受理は従来どおりトークンの存在だけ見る** — 事故の本体は
-  「read トークンで書き込めた」側。広告を直しても受理が照合しなければ何も守られない
-- **既存トークンを移行救済で通す（旧 scope を暗黙に昇格）** — 「読み取りで認可した
+  最初から1値だけ案内するほうが実態に合い、コネクタ実装の分岐も減る
+- **metadata の矛盾だけ直し、受け付けは従来どおりトークンの存在だけ見る** — 問題の中心は
+  「read トークンで書き込めた」側。案内を直しても、受け付けるときに確認しなければ何も守られない
+- **既存トークンを移行用の特例で通す（旧 scope を暗黙に昇格）** — 「読み取りで認可した
   トークンが書き込める」状態を意図的に延命することになり、修正の目的と正面衝突する。
   失うものは1回の再認可の手間だけ
 - **scope をテストごとに自前定義し続ける** — 修正そのものは正しくても、エントリスクリプトの
@@ -68,18 +68,18 @@ metadata の `scopes_supported`・authorize の既定値と不一致拒否（400
 
 - レビュー実測: ReadWrite サーバの protected-resource metadata が
   `gkill:readwrite`、authorization-server metadata が `gkill:read` を返す矛盾広告。
-  Bearer 受理は scope 非照合で、`gkill:read` トークンから書き込みツールが呼べた
-- 修正コミット 63bf8c2b（認可と受理の両方で不一致拒否）、d8c052c8 後の
+  Bearer を受け付けるときに scope を確認しておらず、`gkill:read` トークンから書き込みツールが呼べた
+- 修正コミット 63bf8c2b（認可と受け付けの両方で不一致拒否）、d8c052c8 後の
   テスト補強で「3サーバの宣言値が1本も検証されていない」ことが判明し `START_SPEC` を導入
 
 ## Related tests
 
 - `src/server/gkill/mcp/start_spec_test.go`
-  - 3サーバの `START_SPEC` 宣言値（scope / 既定ポート / file-link 可否）と相互の重複禁止、
-    bootstrap が `spec.scope` を OAuthServer へ渡す配線
+  - 3サーバの `START_SPEC` 宣言値（scope / デフォルトポート / file-link 可否）と互いに重複しないこと、
+    bootstrap が `spec.scope` を OAuthServer へ渡す処理
 - `src/server/gkill/mcp/oauth_server_test.go`
   - `OAuthServer — scope enforcement (P0)`（authorize GET / POST の不一致 400 と code 非発行、
-    旧 scope の code / refresh token の `invalid_scope` 拒否と失効、省略時の既定）
+    旧 scope の code / refresh token の `invalid_scope` 拒否と失効、省略時のデフォルト）
   - `OAuthServer — consent display on the login page`（3 scope の表示・書き込み強調・エスケープ）
 - `src/server/gkill/mcp/http_transport_test.go`
   - `OAuth scope boundary (P0)`（両 metadata の一致広告、不一致トークンの 403 と

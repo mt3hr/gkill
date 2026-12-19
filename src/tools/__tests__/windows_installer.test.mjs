@@ -1,8 +1,8 @@
 // Windows インストーラー（ADR-1004）のテスト。
 //
 //   - gkill.iss が呼ぶ gkill_server.exe のサブコマンドが、すべて gkill_server に登録されていること
-//     （サブコマンドを改名・削除しても Inno のビルドは通り、インストールの最中に初めて失敗する）
-//   - gkill.iss の [Code] に処理（DB・HTTP・schtasks・ファイルの直接操作）が無いこと（処理は Go のサブコマンドに置く約束）
+//     （サブコマンドをリネーム・削除しても Inno のビルドは通り、インストールの最中に初めて失敗する）
+//   - gkill.iss の [Code] に処理（DB・HTTP・schtasks・ファイルの直接操作）が無いこと（処理は Go のサブコマンドに置く決まり）
 //   - build_windows_installer.mjs が生成するプラグインの一覧と、ISCC の探し方（WSL からも）
 //   - npm run release がゲートの後ろでインストーラーを作ること（ADR-0904）
 import fs from 'node:fs'
@@ -36,7 +36,7 @@ function codeSection(iss) {
 
 describe('gkill.iss', () => {
   test('呼ぶサブコマンドがすべて gkill_server に登録されている', () => {
-    // 'setup' + ... / "autostart unregister..." / 'autostart stop' / 'ai_clients detect' の形で書いてある先頭の語を拾う
+    // 'setup' + ... / "autostart unregister..." / 'autostart stop' / 'ai_clients detect' の形で書いてある先頭の語を取り出す
     const invoked = new Set()
     for (const match of ISS.matchAll(/['"](setup|autostart|plugin|migrate|ai_clients|install_tools)\b/g)) {
       invoked.add(match[1])
@@ -57,8 +57,8 @@ describe('gkill.iss', () => {
     }
   })
 
-  test('言語の選択の既定は Windows の表示言語で、7言語に無い言語のときは英語', () => {
-    // 画面の choose-ui-locale.ts と同じ決め方。Inno は当たらないとき [Languages] の先頭を選ぶ
+  test('言語の選択のデフォルトは Windows の表示言語で、7言語に無い言語のときは英語', () => {
+    // 画面の choose-ui-locale.ts と同じ決め方。Inno は一致する言語が無いとき [Languages] の先頭を選ぶ
     expect(ISS).toMatch(/^LanguageDetectionMethod=uilanguage$/m)
     const languages = ISS.split(/^\[Languages\]$/m)[1].split(/^\[/m)[0]
     const names = [...languages.matchAll(/^Name: "([a-z]+)"/gm)].map((m) => m[1])
@@ -71,10 +71,10 @@ describe('gkill.iss', () => {
       expect(code).not.toContain(forbidden)
     }
     // 外部コマンドとして起動してよいのは gkill_server.exe と、アンインストーラー（保守の画面から）だけ。
-    // {tmp} に取り出した gkill_server.exe（これから入れる版）は、AI 連携のページの detect・追加ツールのページの --list・autostart status と、上書きの前に
-    // AI アプリが起こした gkill を止める ai_clients stop（--exe で {app} の exe を渡す）にだけ使う（設定は何も書かない）
+    // {tmp} に取り出した gkill_server.exe（これから入れるバージョン）は、AI 連携のページの detect・追加ツールのページの --list・autostart status と、上書きの前に
+    // AI アプリが起動した gkill を止める ai_clients stop（--exe で {app} の exe を渡す）にだけ使う（設定は何も書かない）
     const execs = [...codeSection(ISS).matchAll(/\b(Exec|ExecAndCaptureOutput|ExecAndLogOutput|ShellExec)\(([^,]*),\s*([^,]*),/g)].map((m) => ({ name: m[1], target: m[2].trim(), params: m[3].trim() }))
-    // 起動の書き方が増えて、ここで拾えなくなっていないか
+    // 起動の書き方が増えて、ここで読み取れなくなっていないか
     expect(execs.length).toBe([...codeSection(ISS).matchAll(/\b\w*Exec\w*\(/g)].length)
     expect(execs.map((e) => e.name)).toContain('ExecAndLogOutput')
     for (const { target, params } of execs) {
@@ -88,7 +88,7 @@ describe('gkill.iss', () => {
 
   test('AI 連携の選択は setup の --ai_clients / --ai_kind で渡し、そのフラグが setup にある', () => {
     const code = codeSection(ISS)
-    // 空の選択（全部外す）でも値として渡す。AddQuotes は空文字を引用符で囲まないので、次の --ai_kind が値として食われる
+    // 空の選択（全部外す）でも値として渡す。AddQuotes は空文字を引用符で囲まないので、次の --ai_kind が値として読まれてしまう
     expect(code).toContain(`' --ai_clients "' + List + '"'`)
     expect(code).not.toMatch(/--ai_clients ' \+ AddQuotes/)
     const setupGo = fs.readFileSync(path.join(COMMON_DIR, 'setup.go'), 'utf8')
@@ -100,8 +100,8 @@ describe('gkill.iss', () => {
     expect(aiClientsGo).toContain('BoolVar(&aiClientsManaged, "managed"')
   })
 
-  test('無人実行の /GKILLAI は、ページを通った印（AIPageShown）より先に見る', () => {
-    // /VERYSILENT でも Inno は画面を出さずにページを通り CurPageChanged を呼ぶ。印を先に見ると、
+  test('無人実行の /GKILLAI は、ページを通ったことを示すフラグ（AIPageShown）より先に見る', () => {
+    // /VERYSILENT でも Inno は画面を出さずにページを通り CurPageChanged を呼ぶ。フラグを先に見ると、
     // 何もチェックしていない選択（＝全部外す）が setup に渡り、/GKILLAI で選んだアプリに何も入らない
     const code = codeSection(ISS)
     const fn = code.slice(code.indexOf('function AIClientsParams('), code.indexOf('function AIMemo('))
@@ -110,8 +110,8 @@ describe('gkill.iss', () => {
     expect(silent).toBeLessThan(fn.indexOf('AIPageShown then'))
   })
 
-  test('上書きとアンインストールの前に、AI アプリが起こした gkill（MCP サーバ）を止める', () => {
-    // AI アプリを開いたままだと、それが起こした gkill_server.exe mcp が exe を掴み、上書きもアンインストールも「使用中」で止まる
+  test('上書きとアンインストールの前に、AI アプリが起動した gkill（MCP サーバ）を止める', () => {
+    // AI アプリを開いたままだと、それが起動した gkill_server.exe mcp が exe を使用中にし、上書きもアンインストールも「使用中」で止まる
     const code = codeSection(ISS)
     const prepare = code.slice(code.indexOf('function PrepareToInstall('), code.indexOf('procedure CurPageChanged('))
     expect(prepare.indexOf("'autostart stop'")).toBeGreaterThan(0)
@@ -127,7 +127,7 @@ describe('gkill.iss', () => {
 
   test('「インストール準備完了」の一覧に、AI 連携で選んだアプリと許す操作が出る', () => {
     const code = codeSection(ISS)
-    // UpdateReadyMemo を定義すると、Inno の既定の一覧は出なくなる。既定の段（場所・種類・コンポーネントなど）も自分で並べ直す
+    // UpdateReadyMemo を定義すると、Inno のデフォルトの一覧は出なくなる。デフォルトの項目（場所・種類・コンポーネントなど）も自分で並べ直す
     const memo = code.slice(code.indexOf('function UpdateReadyMemo('), code.indexOf('function ArchiveSourcesParams('))
     expect(memo.length).toBeGreaterThan(0)
     expect(memo.length).toBeLessThan(code.length)
@@ -140,7 +140,7 @@ describe('gkill.iss', () => {
     for (const message of ['AIMemoTitle', 'AIMemoNone', 'AIKindRead', 'AIKindReadWrite']) {
       expect(aiMemo).toContain(`CustomMessage('${message}')`)
     }
-    // ページを出さなかったら（setup に --ai_clients を渡さないとき）AI 連携の段を出さない。追加ツールも同じ
+    // ページを出さなかったら（setup に --ai_clients を渡さないとき）AI 連携の項目を出さない。追加ツールも同じ
     expect(aiMemo).toContain('if not AIPageShown then')
     const toolsMemo = code.slice(code.indexOf('function ToolsMemo('), code.indexOf('function UpdateReadyMemo('))
     expect(toolsMemo).toContain('if not ToolsPageShown then')
@@ -156,7 +156,7 @@ describe('gkill.iss', () => {
     const apply = code.slice(code.indexOf('procedure ApplyTools('), code.indexOf('procedure CurStepChanged('))
     expect(apply).toContain("TestParam('GKILLTOOLS') <> ''")
     expect(apply).toContain('else if ToolsPageShown then')
-    // 外すのは install_tools が入れていたものだけ（初めから無いものに --remove を流さない）
+    // 外すのは install_tools が入れていたものだけ（初めから無いものに --remove を実行しない）
     expect(apply).toContain('else if ToolInstalled[I] then')
     // setup の中から呼ぶと、ダウンロードの間 gkill が止まったままになる
     const post = code.slice(code.indexOf('procedure CurStepChanged('), code.indexOf('procedure CurUninstallStepChanged('))
@@ -243,7 +243,7 @@ describe('gkill.iss', () => {
   })
 
   test('「ログを保管する」のチェックは、画面で見せたときだけ setup の --plugin_archive_sources で渡し、そのフラグが setup にある', () => {
-    // 無人実行（/VERYSILENT）でもページは通るので、WizardSilent のときは印を立てない（本番の更新で config.json を上書きしない）
+    // 無人実行（/VERYSILENT）でもページは通るので、WizardSilent のときはフラグを立てない（本番の更新で config.json を上書きしない）
     const code = codeSection(ISS)
     expect(code).toContain('if (CurPageID = wpSelectTasks) and (not WizardSilent) then')
     const fn = code.slice(code.indexOf('function ArchiveSourcesParams('), code.indexOf('function SetupParams('))
@@ -254,7 +254,7 @@ describe('gkill.iss', () => {
     // 新規と保守の両方の引数に付く
     const setupParams = code.slice(code.indexOf('function SetupParams('), code.indexOf('function RunGkillSetup('))
     expect(setupParams.match(/ArchiveSourcesParams\(\)/g)).toHaveLength(2)
-    // 保守では「プラグインを足す・外す」を選んだときだけチェックを出す
+    // 保守では「プラグインを追加・削除する」を選んだときだけチェックを出す
     expect(code).toContain('if (PageID = wpSelectComponents) or (PageID = wpSelectTasks) then')
     const setupGo = fs.readFileSync(path.join(COMMON_DIR, 'setup.go'), 'utf8')
     expect(setupGo).toContain('SetupCmd.Flags().StringVar(&setupPluginArchive, "plugin_archive_sources"')
@@ -266,11 +266,11 @@ describe('gkill.iss', () => {
     expect(code).not.toMatch(/--password|--admin_password/)
   })
 
-  test('言語は gkill と同じ 7言語で、どの言語にもすべての文言がある（欠けると Inno は黙って英語の既定で出す）', () => {
+  test('言語は gkill と同じ 7言語で、どの言語にもすべての文言がある（欠けると Inno はエラーを出さずに英語のデフォルトで出す）', () => {
     const languages = [...ISS.matchAll(/^Name: "(\w+)"; MessagesFile: "([^"]+)"/gm)].map((m) => ({ name: m[1], file: m[2] }))
     const gkillLocales = fs.readdirSync(path.join(ROOT, 'src', 'locales')).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''))
     expect(languages.map((l) => l.name).sort()).toEqual(gkillLocales.sort())
-    // 先頭は Windows の表示言語が7言語のどれにも当たらないときに選ばれる（下の「言語の選択の既定」）
+    // 先頭は Windows の表示言語が7言語のどれにも一致しないときに選ばれる（下の「言語の選択のデフォルト」）
     expect(languages[0].name).toBe('en')
 
     const messages = [...ISS.matchAll(/^(\w+)\.(\w+)=(.*)$/gm)].map((m) => ({ lang: m[1], key: m[2], text: m[3].trim() }))
@@ -296,7 +296,7 @@ describe('gkill.iss', () => {
     }
   })
 
-  test('利用者単位のインストール（UAC なし）で、本番と同じ既定の置き場', () => {
+  test('利用者単位のインストール（UAC なし）で、本番と同じデフォルトのインストール先', () => {
     expect(ISS).toMatch(/^PrivilegesRequired=lowest$/m)
     expect(ISS).toMatch(/^DefaultDirName=\{localappdata\}\\Programs\\gkill$/m)
   })
@@ -312,7 +312,7 @@ describe('build_windows_installer', () => {
     }
   })
 
-  test('プラグインの一覧は、選択肢と写すファイルを1本ずつ並べる（既定では選ばない）', () => {
+  test('プラグインの一覧は、選択肢とコピーするファイルを1本ずつ並べる（デフォルトでは選ばない）', () => {
     const iss = generatePluginsIss([
       { name: 'gkill_plugin_alpha', repName: 'Alpha', executable: 'gkill_plugin_alpha' },
       { name: 'gkill_plugin_beta', repName: '', executable: 'gkill_plugin_beta' },
@@ -330,7 +330,7 @@ describe('build_windows_installer', () => {
       { name: 'gkill_plugin_gamma', repName: '', executable: 'gkill_plugin_gamma', archivesSources: true },
     ])
     expect(iss).toContain('[Tasks]\r\nName: "archivesources"; Description: "{cm:TaskArchiveSources}"; Components: plugins\\gkill_plugin_alpha plugins\\gkill_plugin_gamma\r\n')
-    // 既定でオン（unchecked を付けない）
+    // デフォルトでオン（unchecked を付けない）
     expect(iss).not.toContain('unchecked')
     expect(generatePluginsIss([{ name: 'gkill_plugin_beta', repName: '', executable: 'gkill_plugin_beta', archivesSources: false }])).not.toContain('[Tasks]')
   })
@@ -348,7 +348,7 @@ describe('build_windows_installer', () => {
     expect(referencesArchiveSources(dir)).toBe(true)
   })
 
-  test('ISCC は PATH → 既定のインストール先の順に探し、無ければ null（黙って飛ばさない）', () => {
+  test('ISCC は PATH → デフォルトのインストール先の順に探し、無ければ null（そのまま飛ばさない）', () => {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'iscc-'))
     const userInstall = path.join(base, 'Programs', 'Inno Setup 6', 'ISCC.exe')
     const env = { PATH: path.join(base, 'nothing'), LOCALAPPDATA: base }
@@ -389,7 +389,7 @@ describe('build_windows_installer', () => {
 })
 
 describe('package.json の release', () => {
-  test('インストーラーの段はゲートと prepare_install の後、出力物の検査の前にある', () => {
+  test('インストーラーを作るステップはゲートと prepare_install の後、出力物の検査の前にある', () => {
     const release = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts.release
     const gate = release.indexOf('npm run verify_release_gate')
     const prepare = release.indexOf('npm run prepare_install')

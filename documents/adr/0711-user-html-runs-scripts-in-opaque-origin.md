@@ -28,7 +28,7 @@ Chrome のコンソールには sandbox がスクリプトを止めた旨（`all
 
 **`.html` / `.htm` / `.xhtml` にだけ `sandbox allow-scripts allow-downloads allow-modals` を付ける。`allow-same-origin` は付けない。**
 それ以外の拡張子（`.svg` を含む）は従来どおり `sandbox`、`.pdf` は従来どおり CSP 無し、`nosniff` は全経路で付ける。
-判定は `/files/` と `/zip_cache/` の両方に効く1つの純関数（`userContentSecurityPolicy`）で、`r.URL.Path` を小文字化した拡張子で行う。
+判定は `/files/` と `/zip_cache/` の両方に使う1つの純関数（`userContentSecurityPolicy`）で、`r.URL.Path` を小文字化した拡張子で行う。
 
 **MCP の file-link 配信（`mcp/http_transport.go`）は HTML も `sandbox` のまま。** AI がファイルを取るための経路で、
 人が開いてスクリプトを動かす用途が無いので、本体と意図して揃えない。
@@ -39,7 +39,7 @@ Chrome のコンソールには sandbox がスクリプトを止めた旨（`all
   Service Worker の登録もできない。セッションIDを文書から読む手段が無い。
 - **`/api` の認証は Cookie ではなく本文の `session_id`**（`auth_middleware.go` の `sessionPeek`）。
   文書はセッションIDを知り得ないので、`/api` へ POST を投げても認証が通らない。
-- **Cookie は `SameSite=Lax`**（`gkill-api.ts` が明示している）。opaque origin からのサブリソース要求・fetch・POST は
+- **Cookie は `SameSite=Lax`**（`gkill-api.ts` が明示している）。opaque origin からのサブリソースのリクエスト・fetch・POST は
   クロスサイト扱いで Cookie が付かない。Cookie で認証する `/files/` / `/zip_cache/` も、文書の中からは 403 になる。
 - **`/api` は CORS を返さないので応答を読めない。** 例外の2本（ブックマークレット・`get_updated_datas_by_time` の
   `Access-Control-Allow-Origin: *`）は、もともと任意のサイトから届くように作ってある経路で、この文書だけが得る力ではない。
@@ -55,14 +55,14 @@ Chrome のコンソールには sandbox がスクリプトを止めた旨（`all
 - **自分自身のトップレベル遷移はできる。** `location` で gkill の URL へ GET 遷移すると Lax の Cookie が付くが、
   これは任意のサイトに貼られたリンクと同じ力で、遷移先は gkill 自身の画面になる。
 - ダウンロードとダイアログ（`alert` / `prompt`）の乱発、CPU の消費。
-- **同じ rep の別ファイル（外部の `.js`・画像）は読めない。** 文書からの要求に Cookie が付かず 403 になるので、
+- **同じ rep の別ファイル（外部の `.js`・画像）は読めない。** 文書からのリクエストに Cookie が付かず 403 になるので、
   動くのは自己完結した単一ファイルの HTML だけ。
 - Android の WebView でのダウンロード・`prompt()` が動くかは WebView 側の実装次第（未検証）。
 
 ## Rejected alternatives
 
 - **`allow-same-origin` も付ける（普通のページとして動かす）** — スクリプトが gkill のオリジンで動き、
-  `document.cookie` からセッションIDを読めて外へ送れる。sandbox を張った理由そのものを捨てることになる。
+  `document.cookie` からセッションIDを読めて外へ送れる。sandbox を付けた理由そのものを捨てることになる。
   ビューアが `localStorage` に設定を残せない、といった不便はこの代償に見合わない。
 
 - **別ポートで配信して別オリジンにする** — Cookie はポートで分かれない（同じホストなら別ポートにも送られ、
@@ -78,7 +78,7 @@ Chrome のコンソールには sandbox がスクリプトを止めた旨（`all
 
 - **SPA の中に sandbox iframe（`srcdoc` や blob URL）を作って表示する** — 安全性は同じ（`allow-same-origin` 無しの
   sandbox）だが、数十 MB の HTML を JS のメモリに読み込んで iframe へ渡すことになり、新しいタブでの直開きや
-  Android からの直開きには効かない。HTTP ヘッダの CSP なら配信経路1箇所で全部の開き方に効く。
+  Android からの直接開いたときには働かない。HTTP ヘッダの CSP なら配信経路1箇所で全部の開き方で働く。
 
 - **セッションクッキーを HttpOnly にする** — 根本策ではあるが、今は JS が `document.cookie` から読んで
   `/api` の本文の `session_id` に載せている。ログイン応答で `Set-Cookie` を返し、全 API の認証を Cookie 読みに替える大改修になる。
@@ -86,14 +86,14 @@ Chrome のコンソールには sandbox がスクリプトを止めた旨（`all
 
 ## Consequences
 
-**`allow-same-origin` を足す変更は、テストを1つ落とさない限り入らない。** `handle_file_serve_test.go` /
+**`allow-same-origin` を足す変更は、テストを1つ失敗させない限り入らない。** `handle_file_serve_test.go` /
 `handle_zip_cache_file_serve_test.go` が HTML の CSP を文字列の完全一致で固定し、さらに `allow-same-origin` を
 含まないことを別に検査する。期待値は `utils.go` の定数を参照せず文字列で書いてある（定数を書き換えると期待値も動くのを防ぐ）。
-足したときの壊れ方は**静か**で、画面は普段どおり動き、HTML を開いた瞬間にセッションIDが読めるようになるだけである。
+足したときの問題は**気づきにくく**、画面は普段どおり動き、HTML を開いた瞬間にセッションIDが読めるようになるだけである。
 
 **拡張子の一覧を広げるときは、この ADR を読み直すこと。** `.svg` は `<img>` で表示する画像でもあり、
 文書として開いたときにスクリプトを動かす理由が無いので入れていない。Content-Type が HTML になる別の拡張子
-（環境の MIME 表次第で `.shtml` など）は `sandbox` のままで、スクリプトは動かない側に倒れている。
+（環境の MIME 表次第で `.shtml` など）は `sandbox` のままで、スクリプトは動かない（安全な側の扱いになっている）。
 
 **MCP の配信経路は本体と値が違う。** `http_transport.go` の `// Mirrors:` コメントに意図して違うことを書いてある。
 片方だけ直す変更を「ずれの修正」と誤読しないこと。
@@ -102,7 +102,7 @@ Chrome のコンソールには sandbox がスクリプトを止めた旨（`all
 
 実測なし — 脅威モデルからの判断。
 
-実ブラウザでの効き方は E2E（`user-content-sandbox.spec.ts`、Playwright の Chromium）で確かめる。合成の HTML
+実ブラウザでの動きは E2E（`user-content-sandbox.spec.ts`、Playwright の Chromium）で確かめる。合成の HTML
 （インラインの `<script>` が DOM に文字を書き、`document.cookie` と `localStorage` を触るだけのもの）を
 `/api/upload_files` で `Files` rep へ上げて `/files/` で開き、スクリプトが動くこと・両方が例外になることを見る。
 

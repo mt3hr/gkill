@@ -20,7 +20,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..') // src/tools/ → リポジトリルート
 const PLUGINS_DIR = path.join(ROOT, 'src', 'plugins')
 
-// go.mod を持つディレクトリ = 独立モジュール。examples/ 配下も拾えるよう再帰する。
+// go.mod を持つディレクトリ = 独立モジュール。examples/ 配下も見つかるよう再帰する。
 function findModules(dir) {
   const out = []
   if (!fs.existsSync(dir)) return out
@@ -29,7 +29,7 @@ function findModules(dir) {
     const child = path.join(dir, entry.name)
     if (fs.existsSync(path.join(child, 'go.mod'))) {
       out.push(child)
-      continue // モジュール内はそのモジュールの go test ./... が面倒を見る
+      continue // モジュール内はそのモジュールの go test ./... が受け持つ
     }
     out.push(...findModules(child))
   }
@@ -42,7 +42,7 @@ if (modules.length === 0) {
   process.exit(1)
 }
 
-// 既定は test。CI は vet も別ステップで回す
+// デフォルトは test。CI は vet も別ステップで回す
 const SUBCOMMAND = process.argv[2] || 'test'
 if (!['test', 'vet', 'build'].includes(SUBCOMMAND)) {
   console.error(`未対応のサブコマンド: ${SUBCOMMAND}（test / vet / build のみ）`)

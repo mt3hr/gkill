@@ -67,8 +67,8 @@ $GKILL_HOME/plugins/admin/gkill_plugin_claudeai/
 | `name` | プラグインの識別名。**ディレクトリ名と一致させること**（`rep_name` とは別物） |
 | `version` | プラグインのバージョン（例: `"1.0.0"`） |
 | `description` | プラグインの説明文 |
-| `data_type` | このプラグインが生成する Kyou の `data_type` 値。`provides` を使わないなら既存の `data_type`（kmemo, kc 等）と衝突しない一意な名前にする。**`provides` に型別データを書く場合は逆に、その種別と同じ値（`kc` 等）にしなければならない**（クライアントは `data_type` の接頭辞で型別ビューを出し分けるため）。振り分けは Kyou ごとの `data_type` で行われるので、1本で複数の種類を返すプラグインは各 Kyou にその種類の値を付け、manifest には代表の1つを書く（[ADR-0317](../adr/0317-plugin-mixed-typed-kinds-and-playing-time.md)） |
-| `rep_name` | タイムライン上でのリポジトリ表示名。`GetRepName()` が返す値。`get_rep_name` で `rep_names` を申告するプラグインでは、記録が名乗るのは申告した名前で、こちらは設定画面の引き当てに使う識別子になる |
+| `data_type` | このプラグインが生成する Kyou の `data_type` 値。`provides` を使わないなら既存の `data_type`（kmemo, kc 等）と衝突しない一意な名前にする。**`provides` に型別データを書く場合は逆に、その種別と同じ値（`kc` 等）にしなければならない**（クライアントは `data_type` のプレフィックスで型別ビューを出し分けるため）。振り分けは Kyou ごとの `data_type` で行われるので、1本で複数の種類を返すプラグインは各 Kyou にその種類の値を付け、manifest には代表の1つを書く（[ADR-0317](../adr/0317-plugin-mixed-typed-kinds-and-playing-time.md)） |
+| `rep_name` | タイムライン上でのリポジトリ表示名。`GetRepName()` が返す値。`get_rep_name` で `rep_names` を申告するプラグインでは、記録に付くのは申告した名前で、こちらは設定画面が対象を探すのに使う識別子になる |
 | `executable` | 実行ファイル名（拡張子なし、OS に応じて `.exe` 等を自動付与） |
 | `min_gkill_version` | このプラグインが動作する最低 gkill バージョン |
 | `provides` | このプラグインが Kyou のメタ情報以外に提供するデータ種別（省略可）。詳細は「14. 型別データ・付随データの提供」参照 |
@@ -82,12 +82,12 @@ $GKILL_HOME/plugins/admin/gkill_plugin_claudeai/
 | フラグ | 出力 |
 |---|---|
 | `--gkill-print-manifest` | 埋め込み済みの `manifest.json` |
-| `--gkill-print-config` | 既定の `config.json` |
+| `--gkill-print-config` | デフォルトの `config.json` |
 | `--gkill-build-cache` | （SDK 共通）stdio ループに入らず `Handler.BuildCache` を同期で1回実行し、stdout に結果行 `built` / `no_cache` を1行だけ書いて終了する。`gkill_server generate_plugin_cache` が使う（下記「単独モード」） |
 
 また初回起動時に `sdk.EnsureConfig`（`plugin/sdk/config.go:37-54`）が
 `Handler.DefaultConfig` の内容で manifest.json の隣に `config.json` を作成する。
-**既存ファイルは決して上書きしない**（既に存在する場合・既定値が nil の場合・プラグインディレクトリが空文字の場合は何もしない）。
+**既存ファイルは決して上書きしない**（既に存在する場合・デフォルト値が nil の場合・プラグインディレクトリが空文字の場合は何もしない）。
 
 ---
 
@@ -115,12 +115,12 @@ cmd := exec.CommandContext(context.Background(),
 稼働中サーバに頼らず、上と同じ引数に `--gkill-build-cache` を足してプラグインを直接起動し、終わるまで待つ。
 `sdk.Run` はこのフラグを見ると stdio ループに入らず `Handler.BuildCache(ctx, cfg)` を同期で1回呼び、
 stdout に結果行（`built`、`BuildCache` が nil なら `no_cache`）を1行だけ書いて exit 0、エラーなら stderr（と `logs/gkill_plugin_<name>_error.log`）に出して exit 1 で終わる。
-同梱11本は既存の同期構築関数（`build` / `refresh`）を `BuildCache` から呼ぶだけで、常駐ビルダは起こさない
-（`plugin/sdk/build_cache_test.go` の `TestBundledPluginsWireBuildCache` が配線をソース走査で固定する）。
+同梱11本は既存の同期構築関数（`build` / `refresh`）を `BuildCache` から呼ぶだけで、常駐ビルダは起動しない
+（`plugin/sdk/build_cache_test.go` の `TestBundledPluginsWireBuildCache` がつなぎ込みをソーススキャンで確かめる）。
 
 gkill 側は子プロセスの stdin を繋がず（フラグを知らない旧バイナリが stdio ループへ入っても EOF で終わる）、
 stdout 全体が結果行と完全一致するときだけ成功にする。exit 0 で stdout が空（旧 SDK・SDK を使わない独自実装）や
-exit 2（Go の `flag` が未知フラグで落ちた旧 SDK）は失敗として報告する。プラグインは逐次に起動し、タイムアウトは無い。
+exit 2（Go の `flag` が未知のフラグで異常終了した旧 SDK）は失敗として報告する。プラグインは逐次に起動し、タイムアウトは無い。
 実行ファイルの解決は常駐起動と同じ `reps.PluginExecutablePath`。経緯と却下案は
 [ADR-1003](../adr/1003-generate-plugin-cache-runs-plugin-standalone.md)。
 
@@ -143,7 +143,7 @@ exit 2（Go の `flag` が未知フラグで落ちた旧 SDK）は失敗とし�
 
 親側が 32MB なのは大きな HTML レスポンスで `bufio.Scanner: token too long` を防ぐため。
 SDK 側はリクエストの上限で、`find_query` の `ids`（本体が4000件ずつに分けて送る。数百KB）より十分大きくしてある
-（1.1.11 までは 1MB。[ADR-0318](../adr/0318-pass-find-query-to-plugins.md)）。超えるとメッセージループが終わりプロセスが落ちる。
+（1.1.11 までは 1MB。[ADR-0318](../adr/0318-pass-find-query-to-plugins.md)）。超えるとメッセージループが終わりプロセスが終了する。
 
 ### タイムアウトと打ち切り
 
@@ -152,38 +152,38 @@ SDK 側はリクエストの上限で、`find_query` の `ids`（本体が4000�
 | 契機 | 意味 | 挙動 |
 |---|---|---|
 | 呼び出し元のキャンセル | HTTPクライアントの切断・サーバ終了。誰も結果を必要としていない | 待つのをやめて即 return。**プロセスには触らない** |
-| 順番待ちの打ち切り | 実行スロットが空かない（既定10秒 `maxPluginQueueWait`）。混んでいるだけ | `ErrPluginBusy` を返す。**プロセスには触らない** |
-| gkill自身のデッドライン | 既定30秒（`IsAlive` は5秒）。応答が返らない＝詰まっている | プロセスを**回収**（`Process.Kill()` して `started=false`） |
+| 順番待ちの打ち切り | 実行スロットが空かない（デフォルト10秒 `maxPluginQueueWait`）。混んでいるだけ | `ErrPluginBusy` を返す。**プロセスには触らない** |
+| gkill自身のデッドライン | デフォルト30秒（`IsAlive` は5秒）。応答が返らない＝詰まっている | プロセスを**回収**（`Process.Kill()` して `started=false`） |
 
-順序が要点で、**まず順番待ちをして、スロットを取ってから期限を張る**。
-期限をスロット取得より前に張ると、行列に並んでいるだけで期限を食い潰し、
-正常に応答しているプラグインを期限切れとして殺してしまう
+順序が要点で、**まず順番待ちをして、スロットを取ってから期限を設定する**。
+期限をスロット取得より前に設定すると、順番待ちをしているだけで期限を使い切り、
+正常に応答しているプラグインを期限切れとして強制終了してしまう
 （2026-08-06以前はこうなっていて、一覧の行数ぶんの本文取得が同時に来ると
-プロセスの回収と再起動が延々と繰り返され、待ち行列がまったく消化されなくなった）。
+プロセスの回収と再起動が延々と繰り返され、順番待ちがまったく減らなくなった）。
 呼び出し元が Deadline を持つ場合は、その絶対時刻ではなく**残り時間の長さ**を
-実行予算として引き継ぐ。こうすると `IsAlive` の「5秒だけ待つ」という意図を保ったまま、
-行列で予算を食い潰すことがなくなる。
+実行に使える時間として引き継ぐ。こうすると `IsAlive` の「5秒だけ待つ」という意図を保ったまま、
+順番待ちで時間を使い切ることがなくなる。
 
 `callCommand` は呼び出し元の `context` からキャンセルを切り離し（`context.WithoutCancel`）、
-実行予算ぶんの `timeoutCtx` をスロット取得後に作る。Deadline が無い場合は既定30秒。
+実行に使える時間ぶんの `timeoutCtx` をスロット取得後に作る。Deadline が無い場合はデフォルト30秒。
 判定はタイミングではなくエラーの種類で行う（`context.DeadlineExceeded` なら回収、
 `context.Canceled` なら放置）。呼び出し元が Deadline 付きだと両者がほぼ同時に Done になり、
 `select` がどちらを選ぶか決まらないため。
 
 この切り分けが無いと、フロントが `AbortController` で前のリクエストを打ち切るたび
-（ダッシュボードの再取得など）にユーザーのプラグインプロセスが落ちる。
+（ダッシュボードの再取得など）にユーザーのプラグインプロセスが終了させられる。
 
 打ち切った呼び出しの応答は遅れて届くので、`sendRequest` はレスポンスIDを
-`req.ID` と突き合わせ、一致しないものを読み捨てる。ID が空のものは SDK の
+`req.ID` と比べ、一致しないものを読み捨てる。ID が空のものは SDK の
 パースエラー応答なので自分宛てとして扱う。
 
 ### コマンド一覧
 
 | コマンド（`PluginRequest.Command`） | 説明 |
 |---|---|
-| `find_kyous` | 検索クエリに合致する Kyou 一覧を返す。`query` には旧来の欄（words〜limit）に加えて、gkill が受けた検索条件の全体 `find_query` と `words_skip_id_match` が入る（1.1.12 から。[ADR-0318](../adr/0318-pass-find-query-to-plugins.md)）。型別索引を作る問い合わせ（`indexFetchAll`）だけは `include_end_timeis` だけを立てた絞り込みなしの `find_query` を送る。**ワード条件（`words` / `not_words` / `words_and`）の判定はプラグインの責任** — gkill 側は本文を持たないので再判定しない（`plugin_repository_impl.go` の `pluginKyouMatchesQuery` は Calendar・IDs・IncludeEndTimeIs だけ。`timeis_end` の Kyou は IncludeEndTimeIs のときだけ残す）。判定は SDK の `sdk.Query.MatchText`（本体と同じ規則: 大小無視の部分一致、ID は前方一致、しかも 7 文字以上の語だけ、除外語は ID を見ない）を使う。型別リポジトリ経由（`rep_types` 指定・Mi 画面）では索引の型別データを本体と同じ列で判定するので、プラグインが独自に照合対象へ足した語はそこでは当たらない |
+| `find_kyous` | 検索クエリに合致する Kyou 一覧を返す。`query` には旧来の欄（words〜limit）に加えて、gkill が受けた検索条件の全体 `find_query` と `words_skip_id_match` が入る（1.1.12 から。[ADR-0318](../adr/0318-pass-find-query-to-plugins.md)）。型別索引を作る問い合わせ（`indexFetchAll`）だけは `include_end_timeis` だけを true にした絞り込みなしの `find_query` を送る。**ワード条件（`words` / `not_words` / `words_and`）の判定はプラグインの責任** — gkill 側は本文を持たないので再判定しない（`plugin_repository_impl.go` の `pluginKyouMatchesQuery` は Calendar・IDs・IncludeEndTimeIs だけ。`timeis_end` の Kyou は IncludeEndTimeIs のときだけ残す）。判定は SDK の `sdk.Query.MatchText`（本体と同じ規則: 大小無視の部分一致、ID は前方一致、しかも 7 文字以上の語だけ、除外語は ID を見ない）を使う。型別リポジトリ経由（`rep_types` 指定・Mi 画面）では索引の型別データを本体と同じ列で判定するので、プラグインが独自に検索対象へ足した語はそこでは一致しない |
 | `get_kyou` | 指定 ID の Kyou 1 件を返す |
-| `get_rep_name` | gkill 上のリポジトリ表示名を返す。応答の `rep_name` は manifest と同じ代表名。**`rep_names[]` を載せると、1本のプラグインが複数の rep 名（zip に固めた Git リポジトリごとの名前など）を名乗れる**（SDK は `Handler.RepNames`）。gkill はその名前を `get_all_rep_names`・`query.reps` の絞り込み・本文取得の引き当て・MCP の `get_rep_infos.plugins[]` / `get_plugin_list.rep_names` に使い、**TTL 60 秒**でキャッシュする（rep 名の列挙のたびに送る）。null（欄なし）は「未対応 → manifest の1つ」、`[]` は「いまは0個」で意味が違う。失敗しても前回値か manifest 名にフォールバックしてエラーにしない（[ADR-0308](../adr/0308-plugin-multiple-rep-names.md)） |
+| `get_rep_name` | gkill 上のリポジトリ表示名を返す。応答の `rep_name` は manifest と同じ代表名。**`rep_names[]` を載せると、1本のプラグインが複数の rep 名（zip にまとめた Git リポジトリごとの名前など）を持てる**（SDK は `Handler.RepNames`）。gkill はその名前を `get_all_rep_names`・`query.reps` の絞り込み・本文取得の対象探し・MCP の `get_rep_infos.plugins[]` / `get_plugin_list.rep_names` に使い、**TTL 60 秒**でキャッシュする（rep 名の列挙のたびに送る）。null（欄なし）は「未対応 → manifest の1つ」、`[]` は「いまは0個」で意味が違う。失敗しても前回値か manifest 名にフォールバックしてエラーにしない（[ADR-0308](../adr/0308-plugin-multiple-rep-names.md)） |
 | `get_content_html` | 指定 ID の Kyou のコンテンツ HTML を返す |
 | `get_config_html` | プラグイン設定画面の HTML を返す |
 | `post_config` | 設定フォームの送信データを受け取る |
@@ -204,7 +204,7 @@ SDK 側はリクエストの上限で、`find_query` の `ids`（本体が4000�
 `$GKILL_HOME/plugins/{userID}/{プラグイン名}/`）の `config.json` に置く。
 
 `sdk.Run()` は起動時に `sdk.EnsureConfig()` を呼び、`Handler.DefaultConfig` が設定されていて
-`config.json` が無ければ既定値で生成する。**既存ファイルは決して上書きしない**。
+`config.json` が無ければデフォルト値で生成する。**既存ファイルは決して上書きしない**。
 `DefaultConfig` が nil（`gkill_example` など）なら何も生成しない。
 
 **設定は アカウント管理画面の利用者の行「プラグイン設定」から編集できる（管理者だけ。ADR-0714）。**
@@ -215,7 +215,7 @@ SDK 側はリクエストの上限で、`find_query` の `ids`（本体が4000�
 
 設定の中身は `source_dirs`＝gkill のプロセスが読めるフォルダの指定なので、
 `get_plugin_config_html` と `post_plugin_config` は**サーバ側でも管理者でなければ弾く**
-（`resolvePluginTargetUser`。画面を隠すだけでは API を直接叩けば通る）。
+（`resolvePluginTargetUser`。画面を隠すだけでは API を直接呼び出せば通る）。
 `get_plugin_list` は一般利用者も呼ぶ（プラグイン記録の編集・削除メニューの抑止）ので、
 `target_user_id` が空なら通し、他人を指したときだけ弾く。
 2026-11-24 まではプラグイン Kyou のコンテキストメニュー「プラグイン設定」が唯一の入口で、
@@ -223,7 +223,7 @@ SDK 側はリクエストの上限で、`find_query` の `ids`（本体が4000�
 0件になったときこそ直したいのに、そのときだけ入口が消える）。
 
 iframe は `sandbox="allow-scripts allow-forms"`（`allow-same-origin` なし）なので、
-**iframe 自身は gkill の API を叩けない**。保存は親（ダイアログ）が postMessage で肩代わりする。
+**iframe 自身は gkill の API を呼び出せない**。保存は親（ダイアログ）が postMessage を受けて代わりに行う。
 
 | 向き | メッセージ |
 |---|---|
@@ -232,19 +232,19 @@ iframe は `sandbox="allow-scripts allow-forms"`（`allow-same-origin` なし）
 | 親 → iframe | `{ gkill_theme: "dark" | "light" }`（テーマ通知） |
 
 親は受け取ったフォームを `post_plugin_config` に送り、成功したら設定 HTML を取り直して
-読み込み件数などの表示を更新する。生成された `config.json` を手で編集する経路も従来どおり使える。
+読み込み件数などの表示を更新する。生成された `config.json` を手動で編集する経路も従来どおり使える。
 
 **同梱プラグイン11本の設定画面 HTML は SDK の `plugin/sdk/configview` が1か所で描く**（[ADR-0316](../adr/0316-plugin-config-screens-render-through-sdk-configview.md)）。
-各プラグインの `html.go` は自分の文言と統計を `configview.Page` へ写すだけで、次の体裁は SDK 側にある。
+各プラグインの `html.go` は自分の文言と統計を `configview.Page` へ入れるだけで、次の体裁は SDK 側にある。
 
 | 欄 | 描くもの |
 |---|---|
-| head | CSS 変数（明暗の2組）と規則。明暗は OS の配色（`prefers-color-scheme`）に追従し、親からの `gkill_theme` が届けば `data-theme` が勝つ |
-| `Status` | 読み込み状況の帯（読み込み済みなら緑に ✓、未読み込みなら橙に手順の番号付き一覧） |
+| head | CSS 変数（明暗の2組）と規則。明暗は OS の配色（`prefers-color-scheme`）に追従し、親からの `gkill_theme` が届けば `data-theme` が優先される |
+| `Status` | 読み込み状況のバー（読み込み済みなら緑に ✓、未読み込みなら橙に手順の番号付き一覧） |
 | `Progress` | 取り込みの進捗。状態（scanning / ingesting / folding）ごとの文言と、件数があれば割合と棒 |
 | `Stats` | 統計表（ラベル・値）。件数は3桁区切り（`Count`）、時刻は `FormatUnix` / `FormatTime`、未実行は `-`、空は `—` |
-| `Notices` | 警告の帯。`MissingPatterns` / `ErrorNotice` が条件付きの警告を空で返し、空は飛ばす |
-| `Patterns` / `Expanded` | 「設定されている指定」（ワイルドカードに「パターン」の札）と「展開結果」（既定 20 件で「ほか N 件」） |
+| `Notices` | 警告のバー。`MissingPatterns` / `ErrorNotice` が条件付きの警告を空で返し、空は飛ばす |
+| `Patterns` / `Expanded` | 「設定されている指定」（ワイルドカードに「パターン」のラベル）と「展開結果」（デフォルト 20 件で「ほか N 件」） |
 | `Sections` | 追加の節（箇条書きか表。折りたたみ可） |
 | `Form` | 編集フォーム。`Field{Key, Kind, Label, Value}` から要素 id `gkill_<Key>`・postMessage のキー・保存スクリプトを生成する。チェックボックスは `'1'` / `''` |
 | `ConfigFile` | config.json を直接編集する案内（折りたたみ）。source_dirs の説明文は `SourceDirsNote` が組む |
@@ -263,7 +263,7 @@ iframe は `sandbox="allow-scripts allow-forms"`（`allow-same-origin` なし）
 
 ### 解決策
 
-`pluginRepositoryImpl` が容量1のチャネル `callSlot chan struct{}` を保持し、`callCommand()` 全体を直列化する（`sync.Mutex` と違い、コンテキストや待ち時間上限で待つのをやめられる）。
+`pluginRepositoryImpl` が容量1のチャネル `callSlot chan struct{}` を保持し、`callCommand()` 全体を1件ずつ順に実行する（`sync.Mutex` と違い、コンテキストや待ち時間上限で待つのをやめられる）。
 
 ```go
 type pluginRepositoryImpl struct {
@@ -276,10 +276,10 @@ type pluginRepositoryImpl struct {
 }
 
 func (p *pluginRepositoryImpl) callCommand(ctx context.Context, req gkill_plugin.PluginRequest) (*gkill_plugin.PluginResponse, error) {
-    // 1. 行列に並ぶ（待ちきれなければ ErrPluginBusy。プロセスには手を出さない）
+    // 1. 順番を待つ（待ちきれなければ ErrPluginBusy。プロセスには手を出さない）
     release, err := p.acquireCallSlot(ctx, queueWait)
     defer release()
-    // 2. スロットを取ってから期限を張る
+    // 2. スロットを取ってから期限を設定する
     // 3. ensureStarted → sendRequest（クラッシュ時のみ1回リトライ）
 }
 ```
@@ -297,9 +297,9 @@ stdout の読み取りは**プロセスごとに常駐する1本の goroutine**�
 |---|---|---|
 | 排他スロットの位置 | `pluginRepositoryImpl` struct（`callSlot chan struct{}`） | プロセス再起動後も同じスロットを使い続けられ、待ち時間上限やキャンセルで待つのをやめられる |
 | プロセス起動 | `context.Background()` を使用 | HTTP リクエストキャンセルでプロセスが終了するのを防ぐ |
-| 呼び出し元のキャンセル | 待つのをやめるだけで、プロセスには触らない | フロントは全リクエストに `AbortController` を張っている。切断でプロセスを落とすと、画面を操作しただけでプラグインが死ぬ |
-| 呼び出しタイムアウト | 期限が無ければ既定 30 秒を注入し、超過時は `Process.Kill()` | 応答しないプラグインが gkill 全体を止めるのを防ぐ。回収しないと以降の呼び出しも詰まったままになる |
-| レスポンスの突き合わせ | `resp.ID` と `req.ID` を照合し、不一致なら読み捨てる | 打ち切った呼び出しの応答が遅れて届いても、別の記録の中身を返さないようにする |
+| 呼び出し元のキャンセル | 待つのをやめるだけで、プロセスには触らない | フロントは全リクエストに `AbortController` を付けている。切断でプロセスを終了させると、画面を操作しただけでプラグインが止まる |
+| 呼び出しタイムアウト | 期限が無ければデフォルトの 30 秒を設定し、超過時は `Process.Kill()` | 応答しないプラグインが gkill 全体を止めるのを防ぐ。回収しないと以降の呼び出しも詰まったままになる |
+| レスポンスの確認 | `resp.ID` と `req.ID` を比べ、不一致なら読み捨てる | 打ち切った呼び出しの応答が遅れて届いても、別の記録の中身を返さないようにする |
 | stdout の読み取り | プロセスごとに常駐リーダー1本 | `bufio.Scanner` を複数 goroutine で共有しない。打ち切りのたびに goroutine が増えない |
 | クラッシュ復旧 | 失敗時に回収 → `ensureStarted()` → 再送信を1回リトライ。ただし**打ち切り時はリトライしない** | プロセスが予期せず終了した場合の自動復旧。打ち切りの再試行で待ち時間が倍増するのを避ける |
 | Scanner バッファ | 親 32MB / SDK 16MB | 親は大きなHTMLレスポンスで `bufio.Scanner: token too long` を防ぐ。SDK は `find_query` の `ids` に備える |
@@ -340,7 +340,7 @@ gkill 本体は起動時に環境変数 `GKILL_HOME` を設定し（`common.Init
 
 | カラム | 型 | 説明 |
 |---|---|---|
-| `key` | TEXT PRIMARY KEY | メタ情報のキー（`schema_version`・`source_signature`（ZIP エントリの `Path:CRC32:Size` を並べたもの）・`source_problems`（走査の問題。JSON）・`file_count`・構築状態） |
+| `key` | TEXT PRIMARY KEY | メタ情報のキー（`schema_version`・`source_signature`（ZIP エントリの `Path:CRC32:Size` を並べたもの）・`source_problems`（スキャンの問題。JSON）・`file_count`・構築状態） |
 | `value` | TEXT NOT NULL | 値 |
 
 **conv_cache（会話テーブル）**
@@ -400,15 +400,15 @@ gkill 本体は起動時に環境変数 `GKILL_HOME` を設定し（`common.Init
 
 #### Codex（`gkill_plugin_codex/cache.go`）
 
-Claude Code と似ているが**2段構成**になっている点が違う。
+Claude Code と似ているが**2段階の構成**になっている点が違う。
 
 | テーブル | 役割 |
 |---|---|
-| `file_cache` | 走査結果。差分判定は `(mtime_unix, size)`。素性（スレッドID・親・cwd・ブランチ）もここ |
-| `thread_item` | 第1段。1ファイルを正規化した要素列。`(thread_id, seq)` が主キーで、ファイル単位で丸ごと差し替える |
-| `dirty_thread` | 畳み直しが要るスレッド。ルートの解決は畳み直しのときに行う |
+| `file_cache` | スキャン結果。差分判定は `(mtime_unix, size)`。素性（スレッドID・親・cwd・ブランチ）もここ |
+| `thread_item` | 1段階目。1ファイルを正規化した要素列。`(thread_id, seq)` が主キーで、ファイル単位で丸ごと差し替える |
+| `dirty_thread` | まとめ直しが要るスレッド。ルートの解決はまとめ直しのときに行う |
 | `thread_title` | `session_index.jsonl` 由来のスレッド名。ロールアウトとは独立した無効化単位 |
-| `kyou_cache` | 第2段。Kyou 1件。`body_json` に詳細ビュー用の本体が入る |
+| `kyou_cache` | 2段階目。Kyou 1件。`body_json` に詳細ビュー用の本体が入る |
 
 **スレッドIDは `session_meta.session_id` ではなくファイル名の uuid。** 実データ数十ファイルのうち
 半数近くに `session_id` が無く、あってもサブエージェントでは親のIDが入っているため
@@ -418,27 +418,27 @@ Claude Code と似ているが**2段構成**になっている点が違う。
 
 | テーブル | 役割 |
 |---|---|
-| `file_cache` | 走査結果。差分判定は `(mtime_unix, size)`。`session_key`（起動キー）と、長すぎて読み捨てた行の数もここ |
-| `record` | 記録1件（`kind` は world_timeis / world_urlog / player / event）。TimeIs の開始・終了、URLog の URL と説明、Kmemo の本文、タグ、照合テキストを持つ |
+| `file_cache` | スキャン結果。差分判定は `(mtime_unix, size)`。`session_key`（起動キー）と、長すぎて読み捨てた行の数もここ |
+| `record` | 記録1件（`kind` は world_timeis / world_urlog / player / event）。TimeIs の開始・終了、URLog の URL と説明、Kmemo の本文、タグ、検索対象のテキストを持つ |
 
 **起動キーはファイルの最初の時刻付きの行の時刻。** ファイル名や置き場所が変わっても同じ起動なら同じ値になるので、
-元のログと同期で運んだコピーが両方あっても1回の起動として数える。記録は起動キーごとに、その起動のファイルのうち
+元のログと同期で転送したコピーが両方あっても1回の起動として数える。記録は起動キーごとに、その起動のファイルのうち
 **一番大きいもの**から作る（ログは追記しかされないので大きいほうが新しい）。
 
 #### ヘルスコネクト（`gkill_plugin_healthconnect/cache.go`）
 
 | テーブル | 役割 |
 |---|---|
-| `snapshot` | 書き出し1つ（主キーは DB エントリの `CRC32:Size`）。新しさの順位・状態（未処理 / 取り込み済み / エラー）・剪定済みの印・注記 |
+| `snapshot` | 書き出し1つ（主キーは DB エントリの `CRC32:Size`）。新しさの順位・状態（未処理 / 取り込み済み / エラー）・古い行を消したかどうかのフラグ・注記 |
 | `snapshot_source` | 書き出しが見つかった場所（同じ ZIP が何か所にあっても書き出しは1つ） |
 | `day_value` | (書き出し, 系列, 日) ごとの値。ヘルスコネクトの単位のまま持つ |
 | `item` | (書き出し, 種類, 日) ごとの測定とセッション |
 | `day_offset` | (書き出し, 日) ごとの最頻のオフセット（日別の記録を置く正午を決める） |
-| `dirty_key` | 畳み直しが要る (系列か種類, 日) |
-| `record` | 畳んだ結果。検索はここだけを読み、ZIP を開かない |
+| `dirty_key` | まとめ直しが要る (系列か種類, 日) |
+| `record` | まとめた結果。検索はここだけを読み、ZIP を開かない |
 
-**(系列, 日) ごとに一番新しい書き出しの値だけを `record` に出し、負けた行は消す**（毎週全量が増えるので、消さないと行数が書き出しの数の2乗で増える）。
-書き出しが1つでも消えたら剪定済みの書き出しを全部読み直す。DB は ZIP の中で開けないので、
+**(系列, 日) ごとに一番新しい書き出しの値だけを `record` に出し、古いほうの行は消す**（毎週全量が増えるので、消さないと行数が書き出しの数の2乗で増える）。
+書き出しが1つでも消えたら古い行を消した書き出しを全部読み直す。DB は ZIP の中で開けないので、
 読むときだけキャッシュフォルダの `extract/<pid>/` へ展開してすぐ消す（[ADR-0322](../adr/0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md)）。
 
 ### キャッシュ無効化
@@ -446,15 +446,15 @@ Claude Code と似ているが**2段構成**になっている点が違う。
 プラグインによって以下の方式がある。
 
 - **ChatGPT / Claude.ai / Gemini（全体再構築）** — `build(pluginDir, patterns)` が `sdk.OpenSources` でエクスポート ZIP を開き、対象エントリの `Path:CRC32:Size` を並べた**署名**を `cache_meta` の前回値と
-  突き合わせ、変化していれば全件を読み直して gen 付きでバッチ upsert し、`finalizeBuild` が古い gen を掃除する（**キャッシュ全体を作り直す**）。同じ会話 ID が複数の ZIP にあれば update_time が新しい版だけを採る（ADR-0310 / ADR-0321）。
+  比べ、変化していれば全件を読み直して gen 付きでバッチ upsert し、`finalizeBuild` が古い gen を掃除する（**キャッシュ全体を作り直す**）。同じ会話 ID が複数の ZIP にあれば update_time が新しいバージョンだけを採る（ADR-0310 / ADR-0321）。
 - **Claude Code（セッション単位の差分更新）** — `refresh`（`cache.go:209`）が `file_cache` の
-  `MtimeUnix` / `Size` を突き合わせて（`:236-243`）変化のあったファイルだけを `dirtySessions` として拾い、
+  `MtimeUnix` / `Size` を比べて（`:236-243`）変化のあったファイルだけを `dirtySessions` として選び、
   そのセッションだけ作り直す。変化が無ければ早期リターンする（`:255-257`）。
-- **Codex（ファイル単位の取り込み + スレッド木単位の畳み直し）** — 変わったファイルだけ
-  `thread_item` を差し替え、そのスレッドが属する木だけ `kyou_cache` を作り直す。
+- **Codex（ファイル単位の取り込み + スレッドのツリー単位のまとめ直し）** — 変わったファイルだけ
+  `thread_item` を差し替え、そのスレッドが属するツリーだけ `kyou_cache` を作り直す。
   セッション単位にしないのは、サブエージェントを含むグループでは1行の追記のために
   十数ファイル・百MB超を読み直すことになるため。子が新しく現れたときも親が消えたときも
-  **両方のルート**を畳み直し対象にする。スレッド名の更新はロールアウトを1バイトも読み直さない。
+  **両方のルート**をまとめ直し対象にする。スレッド名の更新はロールアウトを1バイトも読み直さない。
 - **Antigravity（会話単位の取り込み）** — 1ファイル=1会話なので、変わった `transcript_full.jsonl` の
   会話だけ `kyou_cache` を全部消して入れ直す。`conversation_summaries.db`（会話タイトルとプロジェクト名）は
   差分を見ずに毎回読み、値が変わった会話だけ `kyou_cache` の別カラムを1文で更新する（SQLite はページ単位で
@@ -475,11 +475,11 @@ Claude Code のメソッドは第2引数に展開済みソース（`expandedSour
 
 ### source_dirs 設定
 
-同梱プラグイン11本すべてが `config.json` の `source_dirs` キーで取り込み元を指定する（ZIP を読む7本: ChatGPT / Claude.ai / Fitbit / 位置情報 / Gemini / ヘルスコネクト / ArchivedGit はエクスポート ZIP を置いたフォルダか ZIP そのもの。展開済み JSON は読まない。Claude Code の既定は `["~/.claude/projects"]`）。
+同梱プラグイン11本すべてが `config.json` の `source_dirs` キーで取り込み元を指定する（ZIP を読む7本: ChatGPT / Claude.ai / Fitbit / 位置情報 / Gemini / ヘルスコネクト / ArchivedGit はエクスポート ZIP を置いたフォルダか ZIP そのもの。展開済み JSON は読まない。Claude Code のデフォルトは `["~/.claude/projects"]`）。
 
 - `*` `**` `?` `[]` のグロブ、`~`、環境変数を展開する
 - **検索のたびに読み直される**（起動時に一度読むだけではないので、gkill の再起動なしに反映される）
-- 既定の `config.json` には `_comment` と `_example_source_dirs` の説明キーも書き出される
+- デフォルトの `config.json` には `_comment` と `_example_source_dirs` の説明キーも書き出される
 
 ---
 
@@ -490,13 +490,13 @@ Claude Code のメソッドは第2引数に展開済みソース（`expandedSour
 ### 処理フロー
 
 AI チャット系の6本（ChatGPT / Claude.ai / Claude Code / Codex / Antigravity / Gemini）は同じ形。描画は SDK の `plugin/sdk/chatview` が1か所で行い、
-各プラグインの `render.go` は自分のログの形を `chatview.Message` へ写すだけ
+各プラグインの `render.go` は自分のログの形を `chatview.Message` へ変換するだけ
 （[ADR-0315](../adr/0315-chat-plugins-render-through-sdk-chatview.md)）。
 
 ```
 GetContentHTML(kyouID)
   → キャッシュから1件取得（GetMsgByID / GetMessage / QueryBody）
-  → renderMessageHTML(...)        // render.go: 共通モデルへ写す → chatview.Render
+  → renderMessageHTML(...)        // render.go: 共通モデルへ変換する → chatview.Render
   → chatview.RenderNotFound()     // 見つからない場合（head を共有するのでテーマにも追従する）
 ```
 
@@ -515,9 +515,9 @@ GetContentHTML(kyouID)
   - 前置き（Codex の IDE / ブラウザのコンテキスト、Antigravity の設定の変更）は本文の直後に折りたたみで置く。
     Antigravity は人間の入力を `<USER_REQUEST>` などのブロックで必ず包むので、依頼だけを本文にし、
     現在時刻だけの `<ADDITIONAL_METADATA>` は捨て、`<USER_SETTINGS_CHANGE>` をこの折りたたみへ回す
-    （知らない形はそのまま本文にする。[ADR-0320](../adr/0320-antigravity-read-brain-transcript-and-id-from-uuid-dir.md)）
+    （未対応の形はそのまま本文にする。[ADR-0320](../adr/0320-antigravity-read-brain-transcript-and-id-from-uuid-dir.md)）
   - 返事は最終回答（Codex は `phase=final_answer`、Claude Code と Antigravity は最後のテキスト）と質問を本文に、途中報告・thinking・ツール・変更ファイル・計画・通知・
-    サブエージェントは `<details class="process">`「🛠 作業の経過 — 途中報告 ×n · ツール名 ×n · thinking ×n · 変更 nファイル」1つに時系列で畳む
+    サブエージェントは `<details class="process">`「🛠 作業の経過 — 途中報告 ×n · ツール名 ×n · thinking ×n · 変更 nファイル」1つに時系列でまとめる
     （[ADR-0314](../adr/0314-codex-conversation-from-item-completed.md)）
   - `.ts` — 関連時刻（`2006-01-02 15:04`、ローカル時刻。Android では SDK の `timezone.go` が `time.Local` を端末のゾーンへ補正する。[ADR-0319](../adr/0319-plugin-sdk-fixes-android-local-timezone.md)）
 - 1件の HTML は 4MiB（`chatview.MaxHTMLBytes`）で打ち切り、「(以降は長いため省略しました)」を出す
@@ -528,7 +528,7 @@ GetContentHTML(kyouID)
 |---|---|---|---|
 | `--bg` | `#ffffff` | `#212121` | 背景色 |
 | `--text` | `#333333` | `#e0e0e0` | テキスト色 |
-| `--msg-human-bg` | `#dbeafe` | `#1a3557` | 人間の発言の背景（AI チャット系6本とも同じ変数名。ChatGPT の `user` も `human` クラスへ写す） |
+| `--msg-human-bg` | `#dbeafe` | `#1a3557` | 人間の発言の背景（AI チャット系6本とも同じ変数名。ChatGPT の `user` も `human` クラスに対応付ける） |
 | `--msg-assistant-bg` | `#f3f4f6` | `#2d2d2d` | 応答の背景 |
 | `--chip-bg` / `--chip-color` | `#e5e7eb` / `#4b5563` | `#3a3a3a` / `#cccccc` | チップ |
 | `--details-bg` / `--details-color` | `#e9eaec` / `#4b5563` | `#383838` / `#cccccc` | 折りたたみ |
@@ -549,43 +549,43 @@ GetContentHTML(kyouID)
 | 経路 | 使う画面 | 渡し方 |
 |---|---|---|
 | srcdoc 直書き | 一覧（`kyou-list-view` は数値の height を渡す） | `:srcdoc="html"` |
-| ローダー + postMessage 注入 | Ryuu（`'fit-content'`）／rykv 詳細ペイン（`'auto'`）／KyouDialog（`'unset'`） | srcdoc は定数ローダー。本文は `{ gkill_plugin_html }` で送り、ローダーが `document.open()`+`write()`+`close()` で差し替える |
+| ローダー + postMessage での挿入 | Ryuu（`'fit-content'`）／rykv 詳細ペイン（`'auto'`）／KyouDialog（`'unset'`） | srcdoc は定数ローダー。本文は `{ gkill_plugin_html }` で送り、ローダーが `document.open()`+`write()`+`close()` で差し替える |
 
 ローダー方式は**ダイアログのブラウザバック対策**。srcdoc を直接書き換えると
 iframe のナビゲーションがダイアログの `pushState` より後になり、閉じるのに戻る操作が2回要る。
 定数ローダーなら iframe のナビゲーションは最初の1回で終わり、以後の差し替えは
 replacement ナビゲーション（joint history エントリを増やさない）になる。
 
-**注入は必ずローダーの合図を待つ。**
+**挿入は必ずローダーの合図を待つ。**
 
 ```
 iframe（ローダー）→ 親:  { gkill_plugin_loader_ready: true }   // リスナー登録の直後
 親 → iframe:            { gkill_plugin_html: "<html>…" }
 ```
 
-`iframe.contentWindow` はローダーが読み込まれる前（about:blank の時点）から真なので、
-それを見て先に送るとリスナー未登録の iframe にメッセージが届いて**黙って消える**。
-親は同じ HTML を送り直さない（`sent_html` で重複注入と注入ループを防いでいる）ため、
+`iframe.contentWindow` はローダーが読み込まれる前（about:blank の時点）から null ではないので、
+それを見て先に送るとリスナー未登録の iframe にメッセージが届いて**エラーも出ずに失われる**。
+親は同じ HTML を送り直さない（`sent_html` で重複した挿入と挿入の無限ループを防いでいる）ため、
 一度取りこぼすと本文が二度と入らず、80px の空箱になる。
 どちらが先に着くかは `/api/get_plugin_content_html` の応答速度次第で、
 ServiceWorker がこのエンドポイントをキャッシュ優先で返すぶん
 **2回目以降の表示ほど取りこぼしやすい**（＝「ときどき本文が出ない」）。
 
-ready を受けたら `sent_html` を落として送り直す。`document.open()` はローダーが
-`window` に張ったリスナーごと捨てるので、ローダーが読み込み直されたときは
+ready を受けたら `sent_html` を空に戻して送り直す。`document.open()` はローダーが
+`window` に登録したリスナーごと捨てるので、ローダーが読み込み直されたときは
 前に送ったぶんが失われているため。
 表示する Kyou が変わったときは iframe 自体を作り直す（`:key`）—— 同じ iframe を
 使い回すと、本文で上書き済みのローダーには2件目が永久に入らない。
 
-**`@load` では `sent_html` を落としてはいけない。** 注入後の `document.close()` でも
-iframe の `load` は発火しうるので、注入 → load → 注入…の無限ループになる。
+**`@load` では `sent_html` を空に戻してはいけない。** 挿入後の `document.close()` でも
+iframe の `load` は発火しうるので、挿入 → load → 挿入…の無限ループになる。
 
 ### iframe 内のダブルクリックを親へ返す
 
 プラグイン本文は iframe の中なので、中で起きたダブルクリックは親のDOMへ伝播しない。
 gkill の Kyou はどこでもダブルクリックで KyouDialog が開くのに、
 プラグイン本文だけ開かない状態になっていた（Ryuu・rykv 詳細ペイン・KyouDialog のすべて。
-一覧だけは `pointer-events: none` で iframe が受け取らないため素通しされて動いていた）。
+一覧だけは `pointer-events: none` で iframe が受け取らないため親にそのまま届いて動いていた）。
 
 対策は**クライアント側で本文 HTML の末尾に転送スクリプトを足す**こと。
 プラグインは各自で HTML を組み立てる（サードパーティ製もありうる）ので、
@@ -593,7 +593,7 @@ gkill の Kyou はどこでもダブルクリックで KyouDialog が開くの�
 
 ```
 iframe → 親:  { gkill_iframe_dblclick: true }
-親:           iframe 要素の上で MouseEvent('dblclick', { bubbles: true }) を撃ち直す
+親:           iframe 要素の上で MouseEvent('dblclick', { bubbles: true }) を発火し直す
 ```
 
 新しい emit 経路は作らない。本物のDOMイベントとして撃ち直すことで、
@@ -602,7 +602,7 @@ iframe → 親:  { gkill_iframe_dblclick: true }
 ネイティブの記録種別と完全に同じ経路で KyouDialog が開く。
 
 右クリックは転送しない。iframe 内リンクのブラウザ標準メニュー
-（「新しいタブで開く」等）を潰してしまうため。
+（「新しいタブで開く」等）を使えなくしてしまうため。
 
 ---
 
@@ -622,7 +622,7 @@ iframe は `sandbox="allow-scripts allow-forms"` で動作するため、`allow-
   3. iframe から最初の gkill_iframe_size を受け取ったとき（＝本文が描かれた合図）
 ```
 
-3 が要るのはローダー注入経路のため。ローダーは `gkill_theme` を無視する（本文を差し替えるだけ）ので、
+3 が要るのはローダーで本文を挿入する経路のため。ローダーは `gkill_theme` を無視する（本文を差し替えるだけ）ので、
 1 の onload だけに頼ると `document.close()` が2度目の `load` を焚かないブラウザで
 本文がライトテーマのまま残る。
 
@@ -670,7 +670,7 @@ function onWindowMessage(e: MessageEvent): void {
     // 自分の iframe 以外からのメッセージは無視
     if (!iframe_ref.value || e.source !== iframe_ref.value.contentWindow) return
     if (!e.data) return
-    // 他に gkill_plugin_loader_ready（本文注入の合図）と
+    // 他に gkill_plugin_loader_ready（本文を挿入してよい合図）と
     // gkill_iframe_dblclick（ダブルクリック転送）を同じ入口で捌く
     if (e.data.gkill_iframe_size) {
         const h = e.data.gkill_iframe_size.height
@@ -680,8 +680,8 @@ function onWindowMessage(e: MessageEvent): void {
 }
 ```
 
-リスナーは `onMounted` ではなくセットアップ時に張る。
-ローダーが名乗る `gkill_plugin_loader_ready` を取りこぼすと本文を一度も送れなくなるため。
+リスナーは `onMounted` ではなくセットアップ時に登録する。
+ローダーが送る `gkill_plugin_loader_ready` を取りこぼすと本文を一度も送れなくなるため。
 
 `iframe_content_height` が 0 の間は 80px をフォールバック高さとして使用する。`scrolling="no"` で iframe 自身のスクロールバーを非表示にし、スクロールは親コンポーネントに委譲する。
 
@@ -719,10 +719,10 @@ GitCommitLogContextMenu と同じ項目を持つ。**「プラグイン設定」
 | `src/client/pages/views/plugin-html-context-menu-emits.ts` | `PluginHtmlContextMenuEmits`（`= KyouViewEmits`。固有イベントは撤去済み） |
 | `src/client/classes/use-plugin-html-context-menu.ts` | コンテキストメニュー Composable |
 | `src/client/pages/dialogs/manage-plugin-list-dialog.vue` | 対象アカウントのプラグイン一覧（アカウント管理の行から開く） |
-| `src/client/pages/views/manage-plugin-list-view.vue` | 一覧の表（名前・版・説明・状態と行ごとの「設定」） |
+| `src/client/pages/views/manage-plugin-list-view.vue` | 一覧の表（名前・バージョン・説明・状態と行ごとの「設定」） |
 | `src/client/classes/use-manage-plugin-list-dialog.ts` | 一覧ダイアログ Composable（`target_user_id` を載せて `get_plugin_list`） |
 | `src/client/pages/dialogs/plugin-config-dialog.vue` | プラグイン1件の設定（`show(target_user_id, rep_name)`） |
-| `src/client/classes/use-plugin-config-dialog.ts` | 設定ダイアログ Composable（iframe への注入と保存の肩代わり） |
+| `src/client/classes/use-plugin-config-dialog.ts` | 設定ダイアログ Composable（iframe への本文の挿入と、iframe の代わりに行う保存） |
 
 ---
 
@@ -761,7 +761,7 @@ GitCommitLogContextMenu と同じ項目を持つ。**「プラグイン設定」
 | gkill_plugin_google_locationhistory | GoogleLocation | `google_location_visit` | `src/plugins/gkill_plugin_google_locationhistory/` |
 | gkill_plugin_healthconnect | HealthConnect | `kc`（代表。各 Kyou は `kc` / `timeis_start`。`provides: ["kc","timeis","tag"]`） | `src/plugins/gkill_plugin_healthconnect/` |
 | gkill_plugin_vrchat | VRChat | `timeis_start`（代表。各 Kyou は `timeis_start` / `urlog` / `kmemo`。`provides: ["timeis","urlog","kmemo","tag"]`） | `src/plugins/gkill_plugin_vrchat/` |
-| gkill_plugin_archived_git_commit_log | ArchivedGit（manifest）。記録はリポジトリ名を名乗る（`rep_names`） | `git_commit_log`（`provides: ["git_commit_log"]`） | `src/plugins/gkill_plugin_archived_git_commit_log/` |
+| gkill_plugin_archived_git_commit_log | ArchivedGit（manifest）。記録にはリポジトリ名が付く（`rep_names`） | `git_commit_log`（`provides: ["git_commit_log"]`） | `src/plugins/gkill_plugin_archived_git_commit_log/` |
 | gkill_example | （サンプル） | `example_kyou` | `src/plugins/examples/gkill_example/` |
 
 `gkill_example` は固定の Kyou を返すだけのサンプル実装で、`DefaultConfig` を持たない
@@ -810,7 +810,7 @@ GOOS=windows GOARCH=amd64 go build -o gkill_plugin_vrchat.exe .
 
 ## 13. MCP からのプラグイン内容取得
 
-AIクライアント（MCP）からもプラグインの記録を読める。プラグインKyouの本文はgkill本体に保存されていない（`convertPluginKyouToKyou` は `Kyou` の形に収まらない Texts / Tags / Typed / Notifications を落とし、メタデータだけをKyouにする。落とされたぶんは `provides` を宣言していれば `PluginTypedIndex` が別途組み立てて型別リポジトリのアダプタから配る）ので、AIに本文を届けるには画面と同じく `GetContentHTML` を経由するしかない。
+AIクライアント（MCP）からもプラグインの記録を読める。プラグインKyouの本文はgkill本体に保存されていない（`convertPluginKyouToKyou` は `Kyou` の形に収まらない Texts / Tags / Typed / Notifications を除き、メタデータだけをKyouにする。除かれたぶんは `provides` を宣言していれば `PluginTypedIndex` が別途組み立てて型別リポジトリのアダプタから返す）ので、AIに本文を届けるには画面と同じく `GetContentHTML` を経由するしかない。
 
 ### 提供ツール（read / write / readwrite の3サーバ共通）
 
@@ -818,7 +818,7 @@ AIクライアント（MCP）からもプラグインの記録を読める。プ
 |---|---|---|
 | `gkill_get_plugin_list` | `/api/get_plugin_list` | プラグイン一覧（name / version / description / data_type / rep_name / rep_names（複数の rep 名を申告するプラグインだけ）/ emits_kyou / provides / is_alive / process_running / has_last_error / typed_index / gps_index。診断用は has_last_error 以降 — 実装は `req_res/get_plugin_list_response.go`） |
 
-APIの `last_error` と `typed_index.last_build_error` は、**MCP では中身を返さない**。どちらもプラグインが動いている端末のディレクトリ構成を含み、AIの文脈へ入れば資料やコミットメッセージへ引き写される経路ができるため、`plugin_tools.go` の `handlePluginToolCall` が落として `has_last_error` / `has_last_build_error` だけを立てる（落としたときだけ `warnings` に1行）。Go 側も出口で端末固有の情報を伏せる（[ADR-0707](../adr/0707-redact-environment-specific-strings.md)）。
+APIの `last_error` と `typed_index.last_build_error` は、**MCP では中身を返さない**。どちらもプラグインが動いている端末のディレクトリ構成を含み、AIの文脈へ入れば資料やコミットメッセージへ書き写される経路ができるため、`plugin_tools.go` の `handlePluginToolCall` が取り除いて `has_last_error` / `has_last_build_error` だけを返す（取り除いたときだけ `warnings` に1行）。Go 側も出口で端末固有の情報を伏せる（[ADR-0707](../adr/0707-redact-environment-specific-strings.md)）。
 
 読み取り専用。設定書き換え（`/api/post_plugin_config`）はMCPに公開していない。
 
@@ -839,29 +839,29 @@ gkill_get_kyous              … include_plugin_content:true を付けて検索�
                                  + content_status / content_text）
 ```
 
-インライン化は MCP 層（`src/server/gkill/mcp/plugin_tools.go` の `inlinePluginContents`）が担当する。`/api/get_kyous_mcp` のレスポンスから `kind:"plugin"` のペイロードを集め、`rep_name` ごとにグループ化して `/api/get_plugin_content_html` を叩き、HTML→テキスト変換した結果をペイロードに書き戻す。gkill側には一括取得エンドポイントもプラグインプロトコルの一括コマンドも無く、追加していない。
+インライン化は MCP 層（`src/server/gkill/mcp/plugin_tools.go` の `inlinePluginContents`）が担当する。`/api/get_kyous_mcp` のレスポンスから `kind:"plugin"` のペイロードを集め、`rep_name` ごとにグループ化して `/api/get_plugin_content_html` を呼び出し、HTML→テキスト変換した結果をペイロードに書き戻す。gkill側には一括取得エンドポイントもプラグインプロトコルの一括コマンドも無く、追加していない。
 
 ### 並列度と安全弁
 
-**同一プラグインへ並列に投げてはいけない。** プラグインの stdio は1本しかなく呼び出しは直列化されるので、同時発行しても速くならず順番待ちが伸びるだけで、待ちきれなかったぶんは `ErrPluginBusy` になる。したがってインライン取得は **rep内は必ず直列・rep間は並列（既定4）** にしてある。（2026-08-06以前は期限を排他ロックの**前**に張っていたため、ロック待ちで期限を食い潰して `Process.Kill()` が走り、MCPの読み取りが原因でユーザーのプラグインが落ちていた。）
+**同一プラグインへ並列に送ってはいけない。** プラグインの stdio は1本しかなく呼び出しは1件ずつ順に実行されるので、同時発行しても速くならず順番待ちが伸びるだけで、待ちきれなかったぶんは `ErrPluginBusy` になる。したがってインライン取得は **rep内は必ず直列・rep間は並列（デフォルト4）** にしてある。（2026-08-06以前は期限を排他ロックの**前**に設定していたため、ロック待ちで期限を使い切って `Process.Kill()` が走り、MCPの読み取りが原因でユーザーのプラグインが終了させられていた。）
 
 実行中のリクエストを abort しても、いまはプロセスには影響しない（呼び出し元のキャンセルではプロセスを回収しない）。それでも MCP 側は abort せず「新しいリクエストを始めない」だけでデッドラインを実現している。MCPサーバは古い gkill にも接続しうるためである。
 
-そのほかの上限: 1回あたり20件・1件4000文字（`plugin_content_max_text_length` で最大200000）・合計200000文字。あるrepで1件失敗したらそのrepの残りは投げず `content_skipped_reason: "rep_error"` にする（タイムアウトでプロセスが死んでいる可能性が高く、投げ続けてもコールドスタートで待たされるだけのため）。個別の失敗は `content_status` に落ち、`gkill_get_kyous` 全体は失敗しない。
+そのほかの上限: 1回あたり20件・1件4000文字（`plugin_content_max_text_length` で最大200000）・合計200000文字。あるrepで1件失敗したらそのrepの残りは送らず `content_skipped_reason: "rep_error"` にする（タイムアウトでプロセスが終了している可能性が高く、送り続けてもコールドスタートで待たされるだけのため）。個別の失敗は `content_status` に入り、`gkill_get_kyous` 全体は失敗しない。
 
-`handle_get_kyous_mcp.go` のペイロード構築は、`data_type` そのものではなく `payloadKindOfDataType` で寄せた**ペイロード種別**の switch で分岐する。Mi / MiReKyou / TimeIs の `data_type` はリポジトリのSQLが射影名を焼き込むため（`mi_create` / `mi_check` / `mi_limit` / `mi_start` / `mi_end`、`mirekyou_*`、`timeis_start` / `timeis_end`）、素の型名との完全一致では拾えないからである。接頭辞判定は `mirekyou_` を `mi_` より先に見ること。そこにも当たらないKyouは `repositories.PluginReps` から `rep_name` で manifest を引き当てて `PluginPayloadMCPDTO`（`kind: "plugin"`）にする。`kyou_id` をペイロードに載せているのは、`include_id` 指定なしでもコンテンツ取得ができるようにするため（idfペイロードが `rep_name` / `file_name` を常に載せているのと同じ考え方）。
+`handle_get_kyous_mcp.go` のペイロード構築は、`data_type` そのものではなく `payloadKindOfDataType` でまとめた**ペイロード種別**の switch で分岐する。Mi / MiReKyou / TimeIs の `data_type` はリポジトリのSQLが SELECT ごとの名前を付けるため（`mi_create` / `mi_check` / `mi_limit` / `mi_start` / `mi_end`、`mirekyou_*`、`timeis_start` / `timeis_end`）、型名そのものとの完全一致では判定できないからである。プレフィックス判定は `mirekyou_` を `mi_` より先に見ること。そこにも当てはまらないKyouは `repositories.PluginReps` から `rep_name` で manifest を探して `PluginPayloadMCPDTO`（`kind: "plugin"`）にする。`kyou_id` をペイロードに載せているのは、`include_id` 指定なしでもコンテンツ取得ができるようにするため（idfペイロードが `rep_name` / `file_name` を常に載せているのと同じ考え方）。
 
-> 完全一致の switch で書いていた期間は Mi / TimeIs / MiReKyou / ReKyou の4型が丸ごと `default` へ落ち、`Payload` が `omitempty` なのでキーごと消えていた（Miの板名もタイトルもMCPに届かなかった）。加えて、ペイロードの元データを引く `FindMi` / `FindMiReKyou` は5つの `IncludeXxxMi` がSQL射影を選ぶスイッチになっており、**全falseだと必ず空を返す**ので、ID指定の一括取得でも作成射影を明示的に立てる必要がある。回帰は `handle_get_kyous_mcp_test.go` が押さえる。
+> 完全一致の switch で書いていた期間は Mi / TimeIs / MiReKyou / ReKyou の4型が丸ごと `default` の扱いになり、`Payload` が `omitempty` なのでキーごと消えていた（Miのボード名もタイトルもMCPに届かなかった）。加えて、ペイロードの元データを引く `FindMi` / `FindMiReKyou` は5つの `IncludeXxxMi` が実行する SELECT を選ぶスイッチになっており、**全falseだと必ず空を返す**ので、ID指定の一括取得でも作成時刻の SELECT を明示的に有効にする必要がある。回帰は `handle_get_kyous_mcp_test.go` が確かめる。
 
 ### HTML → テキスト変換
 
-`plugin_content_format` は既定 `text`。プラグインのコンテンツHTMLは `<style>` と `<script>` を含む完結したHTML文書で、バイト数の大半が表示用のボイラープレートになるため、そのまま返すとAIのトークンを浪費するだけになる。MCPサーバ側（`src/server/gkill/mcp/html_text.go`）で正規表現ベースの軽量変換をかける:
+`plugin_content_format` はデフォルト `text`。プラグインのコンテンツHTMLは `<style>` と `<script>` を含む完結したHTML文書で、バイト数の大半が表示用のボイラープレートになるため、そのまま返すとAIのトークンを浪費するだけになる。MCPサーバ側（`src/server/gkill/mcp/html_text.go`）で正規表現ベースの軽量変換をかける:
 
 - `<script>` / `<style>` / コメントは中身ごと破棄
-- `<br>` とブロック要素の境界を改行に変換（タグ隣接だけで空行ができないよう、内部マーカー経由で連続をまとめる）
+- `<br>` とブロック要素の境界を改行に変換（タグ隣接だけで空行ができないよう、内部マーカーを使って連続をまとめる）
 - `<details>` / `<summary>`（ツール実行・thinkingの折りたたみ）の中身は残す
 - HTMLエンティティをデコード（`&amp;` は最後に処理し、エスケープ済みマークアップが復活しないようにする）
-- `plugin_content_max_text_length`（既定4000文字）を超えたら切り詰め、`content_status: "truncated"` にする
+- `plugin_content_max_text_length`（デフォルト4000文字）を超えたら切り詰め、`content_status: "truncated"` にする
 
 `plugin_content_format: "html"` で生HTMLを `content_html` に、`"both"` で両方返す。長い記録1件の全文が欲しいときは `query.ids`（非null）でその1件に絞り、`plugin_content_max_text_length` を上げる。
 
@@ -890,7 +890,7 @@ gkill_get_kyous              … include_plugin_content:true を付けて検索�
 | `tag` / `text` / `notification` | Kyou の付随データ | `TagReps` / `TextReps` / `NotificationReps` |
 | `gpslog` | GPS ログ（Kyou ではない） | `GPSLogReps` |
 
-**未指定（省略・空配列）が既定で、このとき gkill はアダプタを一切登録しない。**
+**未指定（省略・空配列）がデフォルトで、このとき gkill はアダプタを一切登録しない。**
 既存プラグイン（antigravity / chatgpt / claudeai / claudecode / codex / gemini / example）は manifest.json を書き換えなくても従来どおり動く。
 
 未知の値は警告して読み飛ばす（`dao/plugin_manager.go` の `loadManifest`）。
@@ -909,42 +909,42 @@ gkill_get_kyous              … include_plugin_content:true を付けて検索�
 ```
 
 `typed` に非nilにしてよいのは高々1つ。2つ以上あるときは
-Kmemo→KC→URLog→Nlog→Lantana→TimeIs→Mi→GitCommitLog の順で最初の1つだけを採用し、残りは警告ログに落とす。
+Kmemo→KC→URLog→Nlog→Lantana→TimeIs→Mi→GitCommitLog の順で最初の1つだけを採用し、残りは警告ログに出す。
 `git_commit_log` は `typed.git_commit_log{commit_message, addition, deletion}` で、ID をコミットハッシュ・時刻をコミッタ日時にすると native の git rep と同じ形になり、
-稼働中リポジトリと同じハッシュのコミットは検索結果の重複除去（`(ID, data_type, related_time)`）で1件に畳まれる（[ADR-0309](../adr/0309-plugin-provides-git-commit-log.md)）。
+稼働中リポジトリと同じハッシュのコミットは検索結果の重複除去（`(ID, data_type, related_time)`）で1件にまとめられる（[ADR-0309](../adr/0309-plugin-provides-git-commit-log.md)）。
 
 型別データは **ID も時刻も持たない**。親の `PluginKyou` からコピーされる。
-クライアントは「Kyou の `update_time` と型別データの `update_time` が**秒精度で一致する版**」を選んで表示するので
+クライアントは「Kyou の `update_time` と型別データの `update_time` が**秒精度で一致するバージョン**」を選んで表示するので
 （`client/classes/datas/kyou.ts`）、別々の更新時刻を持たせられるようにすると
-1秒ずれただけで型別ビューが空になる罠をプラグイン作者に押し付けることになる。
+1秒ずれただけで型別ビューが空になる問題を、プラグイン作者が避けなければならなくなる。
 
-タグ・テキスト・通知の ID はサーバ側で**値から決定的に導出**する（`pluginDerivedID`、UUIDv5）。
+タグ・テキスト・通知の ID はサーバ側で**値から計算**し、同じ値なら必ず同じ ID になる（`pluginDerivedID`、UUIDv5）。
 添字ではなく値を種にしているので、プラグインが返す並び順が変わっても ID が変わらず、
-一度消したタグを付け直すと同じ ID に戻る（gkill 側の削除版が効き続ける）。
+一度消したタグを付け直すと同じ ID に戻る（gkill 側の削除の記録が有効なままになる）。
 
 ### インメモリ索引 — `PluginTypedIndex`
 
 実装: `src/server/gkill/dao/reps/plugin_typed_index.go`
 
-アダプタの読み取りメソッドは**決してプラグインへ往復しない**。1件ずつ聞きに行くと破綻するため。
+アダプタの読み取りメソッドは**決してプラグインに問い合わせない**。1件ずつ問い合わせると処理が追いつかなくなるため。
 
 - `find_filter` の `getAllTags` は検索1回につき全 `TagReps` の `FindTags` を呼ぶ
 - MCP の `handle_get_kyous_mcp` は Kyou 1件ごとに `GetTagsByTargetID` 等を呼ぶ
 - ブラウザは画面上の Kyou ごとに `get_kc` / `get_tags_by_target_id` を8並列で投げる
 
-一方プラグインへの呼び出しは容量1のスロットで完全に直列化される（「5. 並行制御」参照）。
-万件規模の一覧を Dnote で舐めると件数ぶんの直列 stdio 呼び出しになり、プロセスが殺され続ける。
+一方プラグインへの呼び出しは容量1のスロットで完全に1件ずつ順に実行される（「5. 並行制御」参照）。
+万件規模の一覧を Dnote で全件読むと件数ぶんの直列 stdio 呼び出しになり、プロセスが強制終了され続ける。
 
 | 項目 | 動き |
 |---|---|
 | 索引を埋めるのは | `pluginRepositoryImpl.FindKyous` の副作用と、`UpdateCache` からの明示的な再構築 |
-| 読み取りは | 不変スナップショット（`atomic.Pointer`）から即答。冷たければ空を返し、バックグラウンドで温め直しを予約する |
+| 読み取りは | 書き換えないスナップショット（`atomic.Pointer`）から即答。キャッシュが未準備の場合は空の結果を返し、バックグラウンドでキャッシュを再構築するよう予約する |
 | 再構築の最短間隔 | 30秒。`UpdateCache` は `Reps` / `TagReps` / `TextReps` / `NotificationReps` から立て続けに呼ばれるため |
-| 失敗時 | 既存のスナップショットを**空で潰さない**。`AppendPluginFindWarning` に記録してメッセージに出す |
+| 失敗時 | 既存のスナップショットを**空で上書きしない**。`AppendPluginFindWarning` に記録してメッセージに出す |
 
 **索引の状態は `get_plugin_list` の `typed_index` から観測できる。** `state` は
 `never_built`（一度も構築していない）/ `failed`（直近の構築が失敗）/ `ok` の3値 ——
-`ok` フラグの false だけでは「未構築」と「構築失敗」が潰れており、呼び出し側は
+`ok` フラグの false だけでは「未構築」と「構築失敗」の区別が付かず、呼び出し側は
 直しようが無かった（2巡目の指摘で分離）。`last_build_error` は直近の構築失敗の
 理由（タイムアウト・`ErrPluginBusy`・JSON不正など gkill 側で起きるもの）で、
 **プラグインプロセスの stderr 末尾である `last_error` とは別物** —— 索引構築の失敗要因は
@@ -955,12 +955,12 @@ stderr には出ない（プラグイン側の全文は `$GKILL_HOME/logs/gkill_
 **`typed_index` は Kyou の索引**であり、`record_count` はプラグインが返した Kyou の
 ユニークID数。`provides` が `gpslog` だけのプラグインには**そもそも作らない**
 （`PluginManifest.NeedsTypedIndex()`）—— GPSログはKyouではないので索引の材料が1件も無く、
-作ると `never_built` / `0` のまま永久に固定されて「索引が壊れている＝位置情報が使えない」と
+作ると `never_built` / `0` のまま永久に変わらず「索引が使えない状態＝位置情報が使えない」と
 誤読される（実利用報告。→ [ADR-0608](../adr/0608-plugin-role-is-emits-kyou-and-provides.md)）。
 GPSの取り込み状況は別枠の `gps_index`（`point_count` / `oldest` / `newest` / `fetched_at`）で、
-統計は `gpsLogRepositoryPluginImpl` が取得のたびにプラグインリポジトリへ預ける
-（一覧APIは `wrapAuth` でリポジトリ解決を通らないため、アダプタ側から預ける形にしてある）。
-GPSが一度も要求されていなければキーごと省略される —— 「壊れている」ではなく「まだ読んでいない」。
+統計は `gpsLogRepositoryPluginImpl` が取得のたびにプラグインリポジトリへ渡す
+（一覧APIは `wrapAuth` でリポジトリ解決を通らないため、アダプタ側から渡す形にしてある）。
+GPSが一度も要求されていなければキーごと省略される —— 「故障している」ではなく「まだ読んでいない」。
 
 `FindKyous` で索引を埋めるのは、`Reps` 経由の検索が `goForRep`（`dao/reps/repositories.go`）で
 スレッドプールを迂回するので、そこでブロックしても安全なため。
@@ -982,15 +982,15 @@ GPSが一度も要求されていなければキーごと省略される —— 
 含まれないのでそもそも呼ばれないが、仮に返すと `replaceLatestKyouInfos` の対象になり、
 プラグインが `UpdateTime` をわずかに揺らしただけでレコードごと検索結果から消える。
 逆に付随データ（Tag/Text/Notification）は `getAddrTargets` に含まれ、
-`find_filter` が `isLatestData` でふるうので、返さないと `--cache_in_memory=false` で全部落ちる。
+`find_filter` が `isLatestData` で絞り込むので、返さないと `--cache_in_memory=false` で全部除外される。
 
 `FindKyous` も索引から答える。`KCRepositories.FindKyous` は `threads.Go` でファンアウトするので
 （`goForRep` の迂回は `Repositories` にしかない）、ここで委譲すると rep 種別指定の検索が
-プールのスロットを握ったままプラグインのロックを待つことになる。
+プールのスロットを使ったままプラグインのロックを待つことになる。
 
 **プラグインが `rep_name` を返さないときは manifest の `rep_name` で埋める**
-（`convertPluginKyouToKyou`）。プロトコル上は `manifest.json` の `rep_name` と一致させる約束だが、
-申告をそのまま写しているだけなので空で返ってくることがある。rep 名での絞り込みは
+（`convertPluginKyouToKyou`）。プロトコル上は `manifest.json` の `rep_name` と一致させる決まりだが、
+申告をそのままコピーしているだけなので空で返ってくることがある。rep 名での絞り込みは
 検索結果の `Kyou.RepName` で行う（GUI は常に `reps` を送る）ので、
 ここが空だと**そのプラグインの記録が通常検索から丸ごと消える**。エラーも警告も出ない。
 空でない不一致は上書きしない（`Kyou.rep_name` は API 応答にも出ていて、
@@ -1005,7 +1005,7 @@ GPSが一度も要求されていなければキーごと省略される —— 
 **1本のプラグインが複数の型別の種類を返してよい**（[ADR-0317](../adr/0317-plugin-mixed-typed-kinds-and-playing-time.md)）。
 振り分けは Kyou ごとの `data_type` と `typed.*` で行われ（索引の `applyTypedData`・クライアントの `kyou.ts`・MCP の payload）、
 manifest の `data_type` は見ない。各 Kyou にはその種類の値（`timeis_start` / `urlog` / `kmemo` 等）を付け、manifest には代表の1つを書く。
-読み込み時の警告は「manifest の `data_type` が provides のどの種類の接頭辞とも合わない」ときだけ1回出る（`plugin_manager.go`）。
+読み込み時の警告は「manifest の `data_type` が provides のどの種類のプレフィックスとも合わない」ときだけ1回出る（`plugin_manager.go`）。
 **種類をまたいで ID を重ねてはいけない**（索引は同じ ID の Kyou を1レコードにまとめるので、両方の型別データが1レコードに入る）。
 同梱では `gkill_plugin_vrchat` が TimeIs・URLog・Kmemo を返し、ID の材料に記録の種類を混ぜている。
 
@@ -1031,32 +1031,32 @@ native が SQL で掛ける `START_TIME <= t AND (t <= END_TIME OR END_TIME IS N
 **タグと数値記録の書き込みがキャッシュ rep へ反映されなくなっていた**。
 読み取りはキャッシュ rep しか見ない（下層 rep へフォールバックしない）ので、
 付けたタグが次の `UpdateCache` まで最大1分間見えず、その間に PWA が古い応答を
-キャッシュし直すと更新 ID の再通知が来ないぶん恒久的に古いまま焼き付く。
+キャッシュし直すと更新 ID の再通知が来ないので、ずっと古いままキャッシュに残る。
 
-キャッシュ rep の実体は構築時に `GkillRepositories.CachedReps` へ控えてあり、
+キャッシュ rep の実体は構築時に `GkillRepositories.CachedReps` へ保存してあり、
 書き込み後の反映は `repositories.WriteThroughXxxCache(ctx, ...)` を使う。
 個数判定の再発は `usecase/write_through_cache_test.go` の `TestNoRepsCountCacheGuard`
-（ソース走査）が落とす。
+（ソーススキャン）が検出する。
 
 ### `emits_kyou` — 記録を返さないプラグイン
 
 `manifest.json` の `emits_kyou` を `false` にすると、そのプラグインは `Reps` に登録されない。
 省略時は `true` なので、既存プラグインは書き換えなくても従来どおり動く。
 
-GPS ログだけを提供するプラグインがこれにあたる。記録を1件も返さないのに `Reps` に居ると
+GPS ログだけを提供するプラグインがこれにあたる。記録を1件も返さないのに `Reps` に入っていると
 `GetAllRepNames`（`Reps.UnWrap()`）に載り、rykv の「記録保管場所」の絞り込みツリーに
-選んでも0件の項目が並ぶ。検索のたびに空振りの往復も1回発生する。
+選んでも0件の項目が並ぶ。検索のたびに、何も返らない問い合わせも1回発生する。
 
 | 登録先 | `emits_kyou: false` のとき |
 |---|---|
 | `Repositories.Reps` | **入れない** |
-| `Repositories.PluginReps` | 入れる（設定画面・死活確認・`get_plugin_list` に要る） |
+| `Repositories.PluginReps` | 入れる（設定画面・動作確認・`get_plugin_list` に要る） |
 | `Repositories.GPSLogReps` | 入れる |
 
-**GPS ログは rep の選択状態と無関係に常に効く。** 消費側（`handle_get_gps_log.go` と
-`find_filter.go` の地図フィルタ）は `GPSLogReps` を素通しで舐めており、`FindQuery.Reps` を見ない。
+**GPS ログは rep の選択状態と関係なく常に使われる。** 消費側（`handle_get_gps_log.go` と
+`find_filter.go` の地図フィルタ）は `GPSLogReps` を絞り込まずに全部読んでおり、`FindQuery.Reps` を見ない。
 
-`provides` の内容から推測はしない（`provides: ["kc"]` と書いた作者の記録が黙って消えると
+`provides` の内容から推測はしない（`provides: ["kc"]` と書いた作者の記録がエラーを出さずに消えると
 原因の分からない不具合になるため、明示的に切ってもらう）。
 
 ### GPS ログ
@@ -1068,14 +1068,14 @@ GPS ログは Kyou ではない（ID も更新時刻も持たない）ので、K
   フル `Records.json` は数百万点になる。`offset` を進めて `has_more_gps_logs` が false になるまで繋ぐ
 - **アダプタは全件を1回取ってメモリに持つ**（TTL 5分・singleflight）。
   GPS ログは地図の描画1回ごと・地図フィルタの評価1回ごとに引かれるので、
-  窓を素通しすると列の数だけ行列が伸びて `ErrPluginBusy` になる
-- **エラーを飲む**。`GPSLogRepositories.GetGPSLogs` も `find_filter.collectFromRepos` も
+  期間ごとにそのまま問い合わせると、列の数だけ順番待ちが増えて `ErrPluginBusy` になる
+- **エラーを返さない**。`GPSLogRepositories.GetGPSLogs` も `find_filter.collectFromRepos` も
   「1つでも rep がエラーを返したら全体を失敗にする」作りなので、
-  ここでエラーを返すとプラグインが混んでいるだけで地図も検索も丸ごと落ちる。
+  ここでエラーを返すとプラグインが混んでいるだけで地図も検索も丸ごと失敗する。
   失敗時は空を返して `AppendPluginFindWarning` に記録する
-- **アップロード先には選べない**。`ReadOnlyGPSLogRepository` の目印を付けてあり、
+- **アップロード先には選べない**。`ReadOnlyGPSLogRepository` というインターフェースを実装してあり、
   `handle_upload_gps_log_files` が候補から外す（画面の選択肢は端末の rep 設定から作られるので
-  元々出てこないが、リクエストを手で組めば rep 名で当ててしまえるためサーバ側でも弾く）
+  元々出てこないが、リクエストを手動で組めば rep 名で指定できてしまうためサーバ側でも拒否する）
 
 ### 記録の読み取り専用をどう守るか
 
@@ -1086,14 +1086,14 @@ GPS ログは Kyou ではない（ID も更新時刻も持たない）ので、K
 （`client/classes/use-plugin-rep-names.ts`）、`kyou.rep_name` がそこに含まれる記録では
 編集・削除の項目を出さない。対象は kc / kmemo / ur-log / nlog / lantana / time-is / mi の7つのメニュー。
 
-なお仮に編集されても破綻はしない。`WriteXxxRep` に同一 ID の新しい版が積まれ、
-追記式の「`UpdateTime` が新しい版が勝つ」で上書きされ、
-`find_filter` の最終段にある ID 単位の重複排除で表示は1件になる。
+なお仮に編集されても問題は起きない。`WriteXxxRep` に同一 ID の新しいバージョンが追加され、
+追記式の「`UpdateTime` が新しいバージョンを優先する」で上書きされ、
+`find_filter` の最後にある ID 単位の重複排除で表示は1件になる。
 
 ### 取り込み元の ZIP — `sdk.OpenSources`
 
 Google Takeout を取り込む3つのプラグイン（fitbit / 位置情報 / Gemini）、zip の Git リポジトリ（archived_git_commit_log）、ChatGPT / Claude.ai の会話履歴（ADR-0310 / ADR-0321）は、**ZIP を展開せずそのまま読む**。
-走査は `plugin/sdk/source.go` に置いてあり、ヘルスコネクトを含む7本で共通。
+スキャンは `plugin/sdk/source.go` に置いてあり、ヘルスコネクトを含む7本で共通。
 **ヘルスコネクトだけは例外で、見つけた DB を一時ファイルへ展開して読む**（中身が SQLite で、ZIP の中では開けないため。
 書き出しの識別子は DB エントリの `CRC32:Size` で、同じ ZIP が2か所にあっても1回だけ読む。[ADR-0322](../adr/0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md)）。
 
@@ -1112,22 +1112,22 @@ Google Takeout を取り込む3つのプラグイン（fitbit / 位置情報 / G
 - **並行読み取りは安全。** `zip.File.Open()` は共有の `*os.File` に対する `SectionReader` を作るだけで、
   `os.File.ReadAt` は並行安全。fitbit の取り込みは4並列で回している
 - 入れ子の ZIP には潜らない。分割アーカイブ（`.z01` + `.zip`。Go の `archive/zip` では読めない）は
-  黙って壊れるのではなく検出して報告する。壊れた ZIP 1本で走査全体を止めない
+  エラーを出さずに間違った結果になるのではなく、検出して報告する。破損した ZIP 1本でスキャン全体を止めない
 - エントリ名のデコードは本体の `decodeZipEntryName` と同じ3段階
   （汎用フラグ bit 11 → `utf8.ValidString` → Shift_JIS）
 
-**世代をまたいで合算しないのは fitbit だけの問題。** ChatGPT / Claude.ai は会話 ID ごとに update_time が新しい版だけを採る（ADR-0310）。位置情報は読み出し時に
-`SELECT DISTINCT (時刻, 緯度, 経度)` で重複を除くので、別の書き出しの同じ点は自動的に1つに畳まれる。
+**世代をまたいで合算しないのは fitbit だけの問題。** ChatGPT / Claude.ai は会話 ID ごとに update_time が新しいバージョンだけを採る（ADR-0310）。位置情報は読み出し時に
+`SELECT DISTINCT (時刻, 緯度, 経度)` で重複を除くので、別の書き出しの同じ点は自動的に1つにまとめられる。
 むしろ Google は古いデータを間引くので、古い書き出しを残しておくと消えた期間が保たれる。
 fitbit 側は `export` 表に順位を持ち、日が重なったときは rank が最小の世代の行だけを合算する。
 
 **同じ CSV の中のデータソースもまたいで合算しない（fitbit）。** 歩数の CSV にはある日から
 スマホ（`Phone Health Connect`）の行が時計（`Pixel Watch 2`）の行と同じ日に並び、Fitbit アプリ自身の
 日計は時計の値だけを採る。部分集計 `sample_daily` は (ファイル, 日, データソース) 単位で持ち、
-畳み直し（`chooseDataSources`）で時計の行が1つでもあればそれだけ、無ければ設定
+まとめ直し（`chooseDataSources`）で時計の行が1つでもあればそれだけ、無ければ設定
 `secondary_data_sources` を書いた順に1つだけ採る（ADR-0312）。
 
-**ヘルスコネクトは1系統に絞らず、時間区間ごとに畳む。** 歩数・距離・消費カロリーはスマホ本体の歩数計・Fitbit・Google Fit などが
+**ヘルスコネクトは1系統に絞らず、時間区間ごとにまとめる。** 歩数・距離・消費カロリーはスマホ本体の歩数計・Fitbit・Google Fit などが
 同じ時間帯に重ねて書いているので、ヘルスコネクト自身の集計と同じく、全記録の境界で時間を区切って区間ごとに優先順位の
 最も高い記録を1つだけ採り、重なった長さで按分して足す。優先順位の表に無いアプリの値は数えない（ADR-0322）。
 書き出しをまたいでは合算せず、(系列, 日) ごとに一番新しい書き出しの値を採る。

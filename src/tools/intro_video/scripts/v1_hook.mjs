@@ -1,7 +1,7 @@
-// 1本目のつかみ。sample_ready の VM でサンプルデータを起動し、旅行の数日間に絞ったライフログビューと Dnote（集計）を
+// 1本目の冒頭部分。sample_ready の VM でサンプルデータを起動し、旅行の数日間に絞ったライフログビューと Dnote（集計）を
 // 数秒見せる。本編（v1_setup）とは VM の状態が違うので別のテイクにし、合成でつなぐ。
-// 集計の画面にダッシュボードを使わないのは、サンプルデータに Google マップの鍵が無く、地図に「For development purposes only」と
-// 読み込みのエラーの窓が出るため
+// 集計の画面にダッシュボードを使わないのは、サンプルデータに Google マップの API キーが無く、地図に「For development purposes only」と
+// 読み込みのエラーのウィンドウが出るため
 import { SAMPLE_URL, openSampleData } from '../sample_data.mjs'
 import { waitFor } from '../vbox.mjs'
 
@@ -60,12 +60,12 @@ export const take = {
     },
     scenes: [
         {
-            // 集計の支出の一覧へマウスを持っていき、少し送って見せる
+            // 集計の支出の一覧へマウスを持っていき、少しスクロールして見せる
             id: 'v1_hook',
             async act(ctx) {
                 const l = labels(ctx)
                 await sleep(800)
-                // 「支出」は左の絞り込み（記録の種類）にもあるので、Dnote の中で探す。見出しの少し下（一覧の上）に置いて送る
+                // 「支出」は左の絞り込み（記録の種類）にもあるので、Dnote の中で探す。見出しの少し下（一覧の上）に置いてスクロールする
                 const heading = await ctx.input.pointOf(ctx.page.locator('.dnote_view').getByText(l.expense, { exact: true }).first())
                 await ctx.input.hover({ x: heading.x, y: heading.y + 160 })
                 await sleep(600)

@@ -1,6 +1,6 @@
 // 集計ビューの場面（設定画面の「集計ビュー」から開く編集の画面）。
 // マニュアル: resources/manual_src/{lang}/dnote.html
-// 印の番号はマニュアルの「編集の画面」の表の番号と揃える（変えたら本文も直す）。
+// マークの番号はマニュアルの「編集の画面」の表の番号と揃える（変えたら本文も直す）。
 // サンプルデータには集計の組が3つ（ふりかえり・内訳とグラフ・相関）入っている。編集の画面は先頭の組を開いた状態で撮る。
 
 import { examplesFor } from './examples.mjs'
@@ -24,7 +24,7 @@ async function openConfig(page, t) {
   return button
 }
 
-// 編集の画面を開き、窓を右へ広げて列がすべて見えるようにする（右下の角をつまんで広げる。利用者と同じ操作）
+// 編集の画面を開き、ウィンドウを右へ広げて列がすべて見えるようにする（右下の角をつまんで広げる。利用者と同じ操作）
 async function openEditor(page, t) {
   await (await openConfig(page, t)).click()
   const editor = page.locator(LAST_DIALOG)
@@ -49,8 +49,8 @@ async function selectInDialog(page, dialog, label, value) {
   await page.waitForTimeout(300)
 }
 
-// 後ろの画面の文字が切り抜きの縁に写り込まないよう、窓の外を見えなくする
-// （編集の画面の後ろにある設定画面の窓も隠す）
+// 後ろの画面の文字が切り抜きの端に写り込まないよう、ウィンドウの外を見えなくする
+// （編集の画面の後ろにある設定画面のウィンドウも隠す）
 async function hideBackground(page) {
   await page.addStyleTag({ content: '.v-main, .v-navigation-drawer, .app_bar { visibility: hidden !important; }' })
   await page.evaluate(() => {
@@ -59,7 +59,7 @@ async function hideBackground(page) {
   })
 }
 
-// 場面は言語ごとに作る（ボタンや欄の文字を言語ファイルから引くため）
+// 場面は言語ごとに作る（ボタンや欄の文字を言語ファイルから取得するため）
 export default function scenes({ t }) {
   return [
     {
@@ -70,7 +70,7 @@ export default function scenes({ t }) {
       prepare: async ({ page }) => {
         await openConfig(page, t)
         await page.mouse.move(640, 5)
-        // 版とコミットの表示は撮るたびに変わるので消す（ボタンの並びのすぐ下にあり、切り抜きの縁に入る）
+        // バージョンとコミットの表示は撮るたびに変わるので消す（ボタンの並びのすぐ下にあり、切り抜きの端に入る）
         await page.addStyleTag({ content: '.gkill_version_info { visibility: hidden !important; }' })
       },
       // 構造の設定のボタンの並び（タグ構造〜スキル）だけを切り抜く

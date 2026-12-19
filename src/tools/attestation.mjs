@@ -3,15 +3,15 @@
 // テスト済み attestation の共有ライブラリ。
 //   - run_test_suite.mjs      … 各テストスイートが成功したときに記録する側
 //   - verify_release_gate.mjs … npm run release の先頭で記録を検査する側
-//   - put_version_info.mjs    … version.json に tree hash を焼き込む側
+//   - put_version_info.mjs    … version.json に tree hash を埋め込む側
 //
-// attestation は「commit SHA」ではなく「作業ツリーの tree hash」に束縛する。
+// attestation は「commit SHA」ではなく「作業ツリーの tree hash」に結び付ける。
 // dirty なツリーでテストを通し、そのまま全部コミットすれば HEAD^{tree} が一致するので
 // 再テスト無しでリリースできる。release 側は「作業ツリーがクリーン」を別に要求するので、
 // 結局 HEAD^{tree} == attested tree ＝「テスト済みコミット」と同値になる。
 //
-// git の呼び出しはすべて `-c core.autocrlf=true` を付ける。WSL 側（release が走る側）は
-// autocrlf 未設定で、Windows が CRLF で checkout した追跡ファイル百数十件が偽 dirty に見える
+// git の呼び出しはすべて `-c core.autocrlf=true` を付ける。WSL 側（release が動く側）は
+// autocrlf 未設定で、Windows が CRLF で checkout した追跡ファイル百数十件が誤って dirty と判定される
 // （実測。`-c core.autocrlf=true` を付けると両方 0 件）。
 //
 // 依存なし（Node 標準のみ）。
@@ -26,11 +26,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.resolve(__dirname, '..', '..') // src/tools/ → リポジトリルート
 
 // 記録先。`.gitignore` の明示行で ignore されている（`*.local` は「.local で終わる名前」にしか
-// 当たらない）。ignore されていないと自分自身が作業ツリーを汚し、tree hash も clean 判定も壊れる。
+// 一致しない）。ignore されていないと自分自身が作業ツリーを汚し、tree hash も clean 判定も正しくなくなる。
 export const ATTESTATION_FILE = 'test_attestation.local.json'
 export const ATTESTATION_SCHEMA = 1
 
-// `npm test` が流すスイート（先頭の build_test_server を除いた並び）。
+// `npm test` が実行するスイート（先頭の build_test_server を除いた並び）。
 export const NPM_TEST_SUITES = [
   'verify_docs',
   'test_server',
@@ -44,8 +44,8 @@ export const NPM_TEST_SUITES = [
 ]
 
 // `npm test` に入れないが release が要求するスイート。VM（VirtualBox。ホストのハイパーバイザーを止めて動かす）で
-// インストーラーを入れ、各 AI アプリの画面で質問して答えを確かめる（利用者が VM の窓で操作する）ので、
-// リリースの前に1回だけ流す（src/tools/ai_clients_vm/）
+// インストーラーを入れ、各 AI アプリの画面で質問して答えを確かめる（利用者が VM のウィンドウで操作する）ので、
+// リリースの前に1回だけ実行する（src/tools/ai_clients_vm/）
 export const RELEASE_ONLY_SUITES = ['test_ai_clients_vm']
 
 // release が要求するスイート
@@ -53,7 +53,7 @@ export const REQUIRED_SUITES = [...NPM_TEST_SUITES, ...RELEASE_ONLY_SUITES]
 
 // Nightly（govulncheck / npm audit）の結果が「この HEAD にも当てはまる」と言える条件:
 // Nightly が見た SHA から HEAD までの間に依存の宣言が変わっていないこと。
-// npm audit の例外リストも Nightly の結果を左右する（例外を消すと Nightly が赤くなりうる）ので同じ扱いにする。
+// npm audit の例外リストも Nightly の結果を左右する（例外を消すと Nightly が失敗しうる）ので同じ扱いにする。
 export const DEPENDENCY_MANIFESTS = [
   'package.json',
   'package-lock.json',
@@ -71,7 +71,7 @@ export const NIGHTLY_MAX_AGE_HOURS = 48
 // ─────────────────────────────────────────────────────────────
 
 // GIT_INDEX_FILE は pre-commit フックの中で export されている（commit -a なら index.lock を指す）。
-// このライブラリは実 index を触らないので、環境から外して git の既定へ戻す。
+// このライブラリは実 index を触らないので、環境から外して git のデフォルトへ戻す。
 function gitEnv(extra = {}) {
   const env = { ...process.env, ...extra }
   if (!('GIT_INDEX_FILE' in extra)) delete env.GIT_INDEX_FILE
@@ -79,7 +79,7 @@ function gitEnv(extra = {}) {
 }
 
 // 成功時は stdout（trim 済み）を返し、失敗時は投げる。stderr は捕捉する
-// （autocrlf の「LF will be replaced by CRLF」警告を垂れ流さないため）。
+// （autocrlf の「LF will be replaced by CRLF」警告を大量に出さないため）。
 export function git(args, { cwd = ROOT, env = {}, allowStatus = [0] } = {}) {
   const res = spawnSync('git', ['-c', 'core.autocrlf=true', ...args], {
     cwd,
@@ -106,7 +106,7 @@ export function headTree(cwd = ROOT) {
 //
 // `git status` は使わない。status は index の stat cache と「サイズが違う」だけで内容を
 // 読まずに modified と言う（ie_modified の DATA_CHANGED 短絡）ので、CRLF/LF の差だけで
-// サイズが変わったファイルが autocrlf=true でも偽 dirty になる。`git diff HEAD` は
+// サイズが変わったファイルが autocrlf=true でも誤って dirty と判定される。`git diff HEAD` は
 // 内容を改行変換のうえで比べる（diffcore_skip_stat_unmatch）ので、こちらを使う。
 export function dirtyEntries(cwd = ROOT) {
   const modified = git(['diff', '--name-only', 'HEAD', '--'], { cwd }).stdout
@@ -121,14 +121,14 @@ export function isClean(cwd = ROOT) {
   return dirtyEntries(cwd).length === 0
 }
 
-// attestation ファイルが ignore されていることの確認。されていないと自己参照で壊れるので、
+// attestation ファイルが ignore されていることの確認。されていないと自分自身を参照して正しく判定できなくなるので、
 // 記録・検査の前に必ず呼ぶ。
 export function assertAttestationIgnored(cwd = ROOT) {
   const res = git(['check-ignore', '-q', ATTESTATION_FILE], { cwd, allowStatus: [0, 1] })
   if (res.status !== 0) {
     throw new Error(
       `${ATTESTATION_FILE} が .gitignore で無視されていない。` +
-      '明示行（*.local では当たらない）を .gitignore に足すこと')
+      '明示行（*.local では一致しない）を .gitignore に足すこと')
   }
 }
 
@@ -207,7 +207,7 @@ export function readAttestation(root = ROOT) {
   try {
     parsed = JSON.parse(fs.readFileSync(p, 'utf8'))
   } catch {
-    // 壊れたファイルは「記録なし」として扱う（ゲートが不足として列挙する）
+    // 読めないファイルは「記録なし」として扱う（ゲートが不足として列挙する）
     return { schema: ATTESTATION_SCHEMA, suites: {} }
   }
   if (!parsed || typeof parsed !== 'object' || parsed.schema !== ATTESTATION_SCHEMA ||
@@ -217,7 +217,7 @@ export function readAttestation(root = ROOT) {
   return parsed
 }
 
-// 1 スイート分を追記する。並走する別のターミナルの記録を消さないよう、
+// 1 スイート分を追記する。同時に動いている別のターミナルの記録を消さないよう、
 // rename 直前に読み直してからマージし、temp+rename で原子的に置き換える。
 export function recordSuite(suite, entry, root = ROOT) {
   const p = attestationPath(root)
@@ -230,7 +230,7 @@ export function recordSuite(suite, entry, root = ROOT) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 評価（純粋関数。テストはここを直接叩く）
+// 評価（純粋関数。テストはここを直接呼び出す）
 // ─────────────────────────────────────────────────────────────
 
 // 各必須スイートが tree に対して記録済みかを判定する。

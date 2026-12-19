@@ -1,8 +1,8 @@
 // 録画に重ねるカーソル（純粋関数）。録画にはカーソルを描かない（理由は vm_commands.mjs の guestRecordArgs）ので、
-// 入力係が残したマウスの記録（cursor.json の track。t は録画の最初のコマからの ms）から、合成の各コマでの
+// 入力エージェントが残したマウスの記録（cursor.json の track。t は録画の最初のコマからの ms）から、合成の各コマでの
 // カーソルの位置を求め、ffmpeg の sendcmd に渡す命令の列にする。
-// 位置は overlay フィルター（名前 overlay@cursor）の x / y を書き換えて動かす。クリックの印（overlay@ring）は
-// 押した位置に一定の時間だけ出し、それ以外は画面の外へ逃がしておく。
+// 位置は overlay フィルター（名前 overlay@cursor）の x / y を書き換えて動かす。クリックのマーク（overlay@ring）は
+// 押した位置に一定の時間だけ出し、それ以外は画面の外に置いておく。
 
 export const CURSOR_FILTER = 'overlay@cursor'
 export const RING_FILTER = 'overlay@ring'
@@ -39,9 +39,9 @@ export function movesOf(track) {
 
 // sendcmd の命令の列と、overlay の最初の位置を作る。
 //   hotspot:  カーソルの画像の中で、指す先（矢印の先）の画素の位置
-//   ringSize: クリックの印の画像の一辺（印の中心を押した位置に置く）
-//   ringMs:   クリックの印を出しておく時間
-// 命令はコマの時刻（fps で刻んだ時刻）ごとに、位置が変わったときだけ出す
+//   ringSize: クリックのマークの画像の一辺（マークの中心を押した位置に置く）
+//   ringMs:   クリックのマークを出しておく時間
+// 命令はコマの時刻（fps で区切った時刻）ごとに、位置が変わったときだけ出す
 export function cursorCommands(track, { fps, durationMs, hotspot, ringSize, ringMs = 350 }) {
     if (!(fps > 0) || !(durationMs > 0)) throw new Error(`fps と長さが不正です（fps=${fps}, durationMs=${durationMs}）`)
     const moves = movesOf(track)
@@ -65,7 +65,7 @@ export function cursorCommands(track, { fps, durationMs, hotspot, ringSize, ring
         const pos = cursorPositionAt(moves, click.t)
         if (pos === null) continue
         events.push({ tMs: click.t, line: `${RING_FILTER} x ${pos.x - half}, ${RING_FILTER} y ${pos.y - half}` })
-        // 印を出している間に次のクリックがあれば、消さずに次の位置へ移す（ダブルクリックで印が瞬かない）
+        // マークを出している間に次のクリックがあれば、消さずに次の位置へ移す（ダブルクリックでマークがちらつかない）
         const hideAt = click.t + ringMs
         if (!(clicks[i + 1]?.t <= hideAt)) events.push({ tMs: hideAt, line: `${RING_FILTER} x ${OFFSCREEN}` })
     }

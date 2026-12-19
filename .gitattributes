@@ -5,9 +5,9 @@ src/wear_os/gradlew text eol=lf
 *.bat text eol=crlf
 
 # マニュアルの原稿フラグメント・docs ツールは LF 固定。
-# 生成鮮度チェック（verify_docs）が Windows/Linux で一致するようにするため（生成物の build/manual は追跡しない）。
+# 生成物が最新かどうかのチェック（verify_docs）が Windows/Linux で一致するようにするため（生成物の build/manual は追跡しない）。
 resources/manual_src/** text eol=lf
 src/tools/*.mjs text eol=lf
 
-# Termux 用のセットアップなど、Linux / Android の bash で流すスクリプトは LF 固定（CRLF だと bash が壊れる）。
+# Termux 用のセットアップなど、Linux / Android の bash で実行するスクリプトは LF 固定（CRLF だと bash が構文エラーになる）。
 *.sh text eol=lf

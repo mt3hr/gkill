@@ -8,7 +8,7 @@
 //   wear-companion-settings.png  スマートフォンの「gkill wear 設定」の画面（入力欄から「保存 & 接続テスト」まで）
 //   wear-home.png                時計のアプリの最初の画面（入口3つ）
 //   wear-mood-confirm.png        時計の気分記録で星3つ半を押した後の確認画面（✕ で取り消すので記録は送らない）
-// 置き場は resources/manual_images/{lang}/（--out を付けたら <out>/{lang}/）。サーバは要らない（どの画面も送信しない）。
+// 保存先は resources/manual_images/{lang}/（--out を付けたら <out>/{lang}/）。サーバは要らない（どの画面も送信しない）。
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -29,7 +29,7 @@ const APKS = {
 const UI_DUMP = '/sdcard/gkill_manual_capture_ui.xml'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// adb の場所。ANDROID_SDK_ROOT / ANDROID_HOME / Windows の既定の置き場の順に探し、無ければ PATH の adb
+// adb の場所。ANDROID_SDK_ROOT / ANDROID_HOME / Windows のデフォルトのインストール先の順に探し、無ければ PATH の adb
 function findAdb() {
   const exe = process.platform === 'win32' ? 'adb.exe' : 'adb'
   const roots = [process.env.ANDROID_SDK_ROOT, process.env.ANDROID_HOME,
@@ -57,7 +57,7 @@ function findDevices() {
 function install(serial, apk) {
   if (!fs.existsSync(apk)) throw new Error(`APK が無い: ${path.relative(ROOT, apk)}（npm run build_wear_os で作る）`)
   const out = adb(serial, ['install', '-r', apk]).toString()
-  if (!out.includes('Success')) throw new Error(`APK を入れられなかった（署名の違う版が入っていたら、エミュレータから消してから流し直す）: ${out.trim()}`)
+  if (!out.includes('Success')) throw new Error(`APK を入れられなかった（署名の違うバージョンが入っていたら、エミュレータから消してから実行し直す）: ${out.trim()}`)
 }
 
 async function dumpNodes(serial) {

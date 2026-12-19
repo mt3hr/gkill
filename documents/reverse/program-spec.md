@@ -62,7 +62,7 @@ func InitGkillOptions() {
     gkill_options.TLSCertFileDefault = "$GKILL_HOME/tls/cert.cer"
     gkill_options.TLSKeyFileDefault  = "$GKILL_HOME/tls/key.pem"
     gkill_options.DataDirectoryDefault = "$GKILL_HOME/datas"
-    gkill_options.SkillsDir   = "$GKILL_HOME/skills"   // 利用者ごとのスキル置き場（ADR-0634）
+    gkill_options.SkillsDir   = "$GKILL_HOME/skills"   // 利用者ごとのスキルの保存先（ADR-0634）
     gkill_options.ToolsDir    = "$GKILL_HOME/tools"    // install_tools が入れた外部ツールと意味検索のモデル（ADR-1006）
 }
 ```
@@ -211,11 +211,11 @@ graph LR
 各RepTypeに対して、読み取り用は複数のリポジトリを保持可能ですが、書き込み先（`Write*Rep`）は1つだけです。同じRepTypeで複数の`UseToWrite=true`があるとエラーになります。
 
 `PluginReps` だけは他と性質が異なります。`RepType` の switch 文では生成されず、
-`PluginManager.DiscoverPlugins()` が `$GKILL_HOME/plugins/{userID}/` を走査して登録し、
+`PluginManager.DiscoverPlugins()` が `$GKILL_HOME/plugins/{userID}/` をスキャンして登録し、
 `PluginReps` に追加されます（`gkill_dao_manager.go` の `DiscoverPlugins` 後の登録ループ）。書き込み先はありません。
 
 **`Reps`（Kyou 検索の対象）へ入るかは `manifest.json` の `emits_kyou` 次第です。**
-`emits_kyou: false`（位置情報履歴プラグインのような GPSLog 専用のもの）は `PluginReps`（設定・死活確認）と
+`emits_kyou: false`（位置情報履歴プラグインのような GPSLog 専用のもの）は `PluginReps`（設定・動作確認）と
 `GPSLogReps` にだけ入り、`Reps` には入りません。Kyou を1件も返さないプラグインを
 記録保管場所の一覧に出さないためです。
 
@@ -228,12 +228,12 @@ graph LR
 #### 主な責務
 
 - HTTPサーバーの起動・停止（`serve.go`, `close.go`）
-- 全103エンドポイント（102 POST + 1 GET）のハンドリング（`handle_*.go`）。GETは `urlog_bookmarklet_page` のみ。ルート表（`gkill_server_api_address.go` の `apiRoutes()`）が正本で、`serve.go` とテストハーネスがそのまま登録する
+- 全103エンドポイント（102 POST + 1 GET）のハンドリング（`handle_*.go`）。GETは `urlog_bookmarklet_page` のみ。ルート表（`gkill_server_api_address.go` の `apiRoutes()`）が定義元で、`serve.go` とテストハーネスがそのまま登録する
 - GkillDAOManagerの保持・提供
 - 認証ミドルウェアによるセッション検証（`auth_middleware.go`）
 - レスポンス構築
 - アクセスログミドルウェア（gorilla/mux `Use()` で全ルートに適用。リモートIP・メソッド・パス・ステータス・所要時間・ユーザIDを `ACCESS` レベルで記録。実装: `gkill_server_api_access_log.go`）
-- gzip圧縮ミドルウェア（`gzip_middleware.go`。recover・アクセスログの次に `Use()` で登録。**`/api/` 前方一致かつリクエストの `Accept-Encoding` に gzip があるときだけ**圧縮する。Range配信する `/files/` `/zip_cache/`（既に圧縮済みのメディアが主）と静的アセットは対象外。`Content-Length` は付けず、`Flush()` は gzip バッファを掃いてから下位の Flusher へ委譲するのでストリーミング応答も壊れない）
+- gzip圧縮ミドルウェア（`gzip_middleware.go`。recover・アクセスログの次に `Use()` で登録。**`/api/` 前方一致かつリクエストの `Accept-Encoding` に gzip があるときだけ**圧縮する。Range配信する `/files/` `/zip_cache/`（既に圧縮済みのメディアが主）と静的アセットは対象外。`Content-Length` は付けず、`Flush()` は gzip バッファを書き出してから下位の Flusher へ委譲するのでストリーミング応答も正しく届く）
 
 ### 認証ミドルウェアパターン
 
@@ -302,7 +302,7 @@ DeviceDAO というDAOは存在せず、両ミドルウェアとも `g.GetDevice
 | データ追加 | 12 | add_kmemo, add_kc, add_urlog, add_nlog, add_timeis, add_mi, add_lantana, add_tag, add_text, add_gkill_notification, add_rekyou, add_mirekyou |
 | データ更新 | 13 | update_kmemo, update_kc, update_urlog, update_nlog, update_timeis, update_mi, update_lantana, update_tag, update_text, update_gkill_notification, update_rekyou, update_mirekyou, update_idf_kyou |
 | 共有 | 5 | get_share_kyou_list_infos, add_share_kyou_list_info, update_share_kyou_list_info, delete_share_kyou_list_infos, get_shared_kyous |
-| 出力 | 1 | export_kyou_html（rykv / mi の検索結果を単一 HTML または HTML＋同名フォルダへ焼き込んで返す。収集は共有と同じ1実装） |
+| 出力 | 1 | export_kyou_html（rykv / mi の検索結果を単一 HTML または HTML＋同名フォルダへ埋め込んで返す。収集は共有と同じ1実装） |
 | データ削除 | 1 | delete_kyou_cascade（本体と付随データをまとめて消す） |
 | 通知 | 2 | get_gkill_notification_public_key, register_gkill_notification |
 | 設定 | 7 | get_application_config, update_application_config, get_server_configs, update_server_configs, get_repositories, update_user_reps, reload_repositories |
@@ -317,7 +317,7 @@ DeviceDAO というDAOは存在せず、両ミドルウェアとも `g.GetDevice
 
 ### ルーティング定義
 
-`gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()` が返すルート表で定義されます（103件。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルート）。大半は`POST /api/{endpoint}`形式ですが、`urlog_bookmarklet_page` のみ `GET` です。`serve.go` の `registerAPIRoutes` が表の認証区分（`authNone` / `authSession` / `authSessionRepos`）から `wrapNoAuth`（capped 含む）/ `wrapAuth` / `wrapAuthRepos` を選んで登録し、テストハーネス（`gkill_server_api_test.go` の `setupTestRouter`）も同じ関数を呼びます。表・ハンドラ・doc コメント・認証区分の整合は `api_routes_test.go` が、Web クライアント（`gkill-api.ts`）との整合は `gkill-api.test.ts` が機械検査します（[ADR-0709](../adr/0709-api-route-table-single-source.md)）。
+`gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()` が返すルート表で定義されます（103件。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルート）。大半は`POST /api/{endpoint}`形式ですが、`urlog_bookmarklet_page` のみ `GET` です。`serve.go` の `registerAPIRoutes` が表の認証区分（`authNone` / `authSession` / `authSessionRepos`）から `wrapNoAuth`（capped 含む）/ `wrapAuth` / `wrapAuthRepos` を選んで登録し、テストハーネス（`gkill_server_api_test.go` の `setupTestRouter`）も同じ関数を呼びます。表・ハンドラ・doc コメント・認証区分の整合は `api_routes_test.go` が、Web クライアント（`gkill-api.ts`）との整合は `gkill-api.test.ts` が自動で検査します（[ADR-0709](../adr/0709-api-route-table-single-source.md)）。
 
 API 以外のルートは21件（`PathPrefix` 20 + `Path` 1）で、SPA 配信・`/files/`・`/zip_cache/`・
 `/resources/manual/` 等がここに含まれます。
@@ -341,7 +341,7 @@ type GkillError struct {
 
 - HTTP 200: 正常応答（`errors` は `[]`。2026-09-15 までは `null` だったので、クライアントの `?? []` ガードは残す）
 - HTTP 400/401/403/404/409/413/429/500: 失敗。`error_code` から決まる
-  （正本は `src/server/gkill/api/message/http_status.go`、経緯は ADR-0706）
+  （定義元は `src/server/gkill/api/message/http_status.go`、経緯は ADR-0706）
 - ボディの形はステータスによらず同じで、`error_code` は本文にしか入っていない
 
 ## 5. リポジトリパターン（4層実装）
@@ -424,8 +424,8 @@ KFTLは以下のステートメント型をサポートしています。
 | 数値 | `kftlStartKC` / `kftlKCTitle` / `kftlKCNumValue` | 開始 → タイトル → 数値 |
 | 気分 | `kftlStartLantana` / `kftlLantanaMood` | 開始 → 気分値 |
 | タスク | `kftlStartMi` / `kftlMiTitle` / `kftlMiBoardName` / `kftlMiEstimateStartTime` / `kftlMiEstimateEndTime` / `kftlMiLimitTime` | 開始 → タイトル → ボード名 → 見積開始 → 見積終了 → 期限 |
-| 既存の記録をタスク化 | `kftlStartMiReKyou` / `kftlMiReKyouBoardName` / `kftlMiReKyouEstimateStartTime` / `kftlMiReKyouEstimateEndTime` / `kftlMiReKyouLimitTime` / `kftlMiReKyouTag` / `kftlEndMiReKyou` | 開始 → ボード名 → 見積開始 → 見積終了 → 期限 → タグ → 終了（タイトル行は無い。タグは板名の前にも書ける） |
-| 支出 | `kftlStartNlog` / `kftlNlogShopName` / `kftlNlogTitle` / `kftlNlogAmount` / `kftlNlogRelatedTime` | 開始 → 店名 →（タイトル → 金額 →（タグ / テキスト））の繰り返し。**支払い1組ごとに1リクエスト**で、金額の行のあとのタグ・テキストはその支払いに付く。関連時刻だけはブロック全体に効く（`ーん` より前のタグ・テキストはエラー） |
+| 既存の記録をタスク化 | `kftlStartMiReKyou` / `kftlMiReKyouBoardName` / `kftlMiReKyouEstimateStartTime` / `kftlMiReKyouEstimateEndTime` / `kftlMiReKyouLimitTime` / `kftlMiReKyouTag` / `kftlEndMiReKyou` | 開始 → ボード名 → 見積開始 → 見積終了 → 期限 → タグ → 終了（タイトル行は無い。タグはボード名の前にも書ける） |
+| 支出 | `kftlStartNlog` / `kftlNlogShopName` / `kftlNlogTitle` / `kftlNlogAmount` / `kftlNlogRelatedTime` | 開始 → 店名 →（タイトル → 金額 →（タグ / テキスト））の繰り返し。**支払い1組ごとに1リクエスト**で、金額の行のあとのタグ・テキストはその支払いに付く。関連時刻だけはブロック全体に適用される（`ーん` より前のタグ・テキストはエラー） |
 | ブックマーク | `kftlStartURLog` / `kftlURLogURL` / `kftlURLogTitle` | 開始 → URL → タイトル |
 | 打刻 | `kftlStartTimeIs` / `kftlTimeIsTitle` / `kftlTimeIsStartTime` / `kftlTimeIsEndTime` | 開始+終了を同時指定 |
 | 打刻（開始のみ） | `kftlStartTimeIsStart` / `kftlTimeIsStartTitle` | |
@@ -437,21 +437,21 @@ KFTLは以下のステートメント型をサポートしています。
 | 区切り | `kftlSplit` / `kftlSplitAndNextSecond` | ステートメント区切り（`、` / `、、`） |
 | その他 | `kftlNoneStatementLine` | 該当なし |
 
-> クライアント側（`src/client/classes/kftl/kftl_*/`）は同じ構成で 53 クラス（Go が旗で共用する「存在時のみ終了」のタイトル行などを別クラスにしている）。
+> クライアント側（`src/client/classes/kftl/kftl_*/`）は同じ構成で 53 クラス（Go がフラグで共用する「存在時のみ終了」のタイトル行などを別クラスにしている）。
 > ただしクライアント側は**行ラベルの分類器だけ**で、解釈（行別エラー・繰り返しの展開）と書き込みはサーバの1実装が担う
 > （[ADR-0507](../adr/0507-kftl-single-implementation-on-server.md)）。Web も `POST /api/submit_kftl_text` で送り、
-> 「おかしな行」は `POST /api/parse_kftl_text`（`KFTLStatement.Analyze`。submit と同じ `prepareRequests`）の応答で塗る。
-> 保存マーカー「！」の行は値の行に数えず、内容の無い記録（種別だけ・店名だけの支出・空の数値）、付け先の無いタグ・関連時刻、
+> 誤りのある行は `POST /api/parse_kftl_text`（`KFTLStatement.Analyze`。submit と同じ `prepareRequests`）の応答を使って色を付ける。
+> 保存マーカー「！」の行は値の行に数えず、内容の無い記録（種別だけ・店名だけの支出・空の数値）、付ける相手の無いタグ・関連時刻、
 > 読めない予定日時は**書く前に行別エラー**にする（[ADR-0508](../adr/0508-kftl-blank-records-are-input-errors.md)）。
 > `notification` / `template` / `time_set` というステートメント型は**存在しません**。
 
 ### プレフィックスの二重対応
 
-サーバ側パーサ（`kftl_factory.go`）とクライアント側パーサ（`src/client/classes/kftl/`）は、日本語プレフィックスと ASCII プレフィックスの**両方**を常に受理する。例: タグは `。tag` でも `#tag` でも受理される。セーブ文字は `！` でも `!` でも受理される。これにより非日本語ロケールのユーザも問題なく KFTL を使用できる。クライアント側の ASCII プレフィックス定数と判定・除去ヘルパーは `src/client/classes/kftl/kftl-prefixes.ts` に集約されている。
+サーバ側パーサ（`kftl_factory.go`）とクライアント側パーサ（`src/client/classes/kftl/`）は、日本語プレフィックスと ASCII プレフィックスの**両方**を常に受け付ける。例: タグは `。tag` でも `#tag` でも受け付けられる。セーブ文字は `！` でも `!` でも受け付けられる。これにより非日本語ロケールのユーザも問題なく KFTL を使用できる。クライアント側の ASCII プレフィックス定数と判定・除去ヘルパーは `src/client/classes/kftl/kftl-prefixes.ts` に集約されている。
 
-タグ行の複数タグ区切りは全角 `、` と半角 `,` の両方を受理する（例: `#tag1,tag2`、`。tag1、tag2`）。タグで打刻終了（`ーたえ`/`/endt`、`ーいたえ`/`/endt?`）のタグ名行も同様。
+タグ行の複数タグ区切りは全角 `、` と半角 `,` の両方を受け付ける（例: `#tag1,tag2`、`。tag1、tag2`）。タグで打刻終了（`ーたえ`/`/endt`、`ーいたえ`/`/endt?`）のタグ名行も同様。
 
-Mi の時間フィールド（limitTime, estimateStartTime, estimateEndTime）と TimeIs（`ーち`/`/timeis`）の開始・終了時刻行でも、全角 `？` と ASCII `?` の両方を関連時刻プレフィックスとして受理する。
+Mi の時間フィールド（limitTime, estimateStartTime, estimateEndTime）と TimeIs（`ーち`/`/timeis`）の開始・終了時刻行でも、全角 `？` と ASCII `?` の両方を関連時刻プレフィックスとして受け付ける。
 
 ### nowFromCtx
 
@@ -493,15 +493,15 @@ graph LR
 
 複数のリポジトリファイルのデータを1つのインメモリSQLite3データベースに集約し、検索パフォーマンスを向上させます。
 集約後のテーブルは行ごとに実リポジトリ名（`REP_NAME`）を持つので、「どのリポジトリの記録か」は
-キャッシュを剥がさなくても判別できます。
+キャッシュを取り除かなくても判別できます。
 
-> **`UnWrap()` するとキャッシュ層を丸ごと飛び越える。**
-> キャッシュrepの `UnWrap()` は配下の生ディスクrepを返します。返ってきたrepをそのまま検索に使うと、
-> インメモリキャッシュも `--cache_reps_local` のローカルコピー層も外れ、元のDBファイルを直接舐めることになります。
-> 実データの一例では十数個のキャッシュrepが数百個の生rep（大半が端末別の重複登録）に展開され、
-> git リポジトリだけで1窓あたり十数秒（実質CPUの過半）を使っていました。
+> **`UnWrap()` するとキャッシュ層をまったく通らない。**
+> キャッシュrepの `UnWrap()` は配下のディスク上の元のrepを返します。返ってきたrepをそのまま検索に使うと、
+> インメモリキャッシュも `--cache_reps_local` のローカルコピー層も外れ、元のDBファイルを直接読むことになります。
+> 実データの一例では十数個のキャッシュrepが数百個の元のrep（大半が端末別の重複登録）に展開され、
+> git リポジトリだけで1つの検索期間あたり十数秒（実質CPUの過半）を使っていました。
 >
-> `UnWrap()` を使ってよいのは「そのラッパに該当する実repが1つでもあるか」を判定する**枝刈り**と、
+> `UnWrap()` を使ってよいのは「そのラッパに該当する実repが1つでもあるか」を判定する**事前の絞り込み**と、
 > rep名の一覧（`GetAllRepNames`）だけです。検索対象には**ラッパのまま**入れ、
 > 絞り込みは結果側（`Kyou.RepName`）で行います。詳細は
 > [sequence-diagrams.md](sequence-diagrams.md) の「7. Kyou 検索」を参照。
@@ -529,7 +529,7 @@ sequenceDiagram
     participant Session as LoginSessionDAO
 
     Client->>API: POST /api/login<br/>{user_id, password_sha256}
-    API->>DAO: パスワード照合（Argon2id）
+    API->>DAO: パスワード検証（Argon2id）
     DAO-->>API: OK
     API->>Session: セッション作成（30日有効）
     Session-->>API: session_id
@@ -549,7 +549,7 @@ sequenceDiagram
 |---|---|
 | パスワードハッシュ | Argon2id（クライアントが送るSHA256 hexに対して適用） |
 | セッション有効期限 | 30日 |
-| セッションのその他の失効契機 | パスワードを設定しなおすと、そのユーザの全セッションを削除する（`DeleteLoginSessionsByUserID`）。他端末のログインも落ちる |
+| セッションのその他の失効契機 | パスワードを設定しなおすと、そのユーザの全セッションを削除する（`DeleteLoginSessionsByUserID`）。他端末のログインも切れる |
 | リセットトークン有効期限 | 72時間（`account.PasswordResetTokenTTL`）。単回使用 |
 | 初期ユーザー | `admin`（パスワードなし） |
 | セッションストレージ | account_state.db（SQLite3） |
@@ -568,7 +568,7 @@ sequenceDiagram
 | TypeScript 6 | ~6.0.0 | 型安全性 |
 | vite-plugin-pwa | ^2.0.0 | PWA対応 |
 
-バージョンは `package.json` を正とする。詳細な依存一覧は [frontend-architecture.md](frontend-architecture.md) を参照。
+バージョンは `package.json` を基準とする。詳細な依存一覧は [frontend-architecture.md](frontend-architecture.md) を参照。
 
 ### ルート構成（14ルート）
 
@@ -583,9 +583,9 @@ sequenceDiagram
 | `/regist_first_account` | `/register_first_account` | `reset_token` クエリを引き継ぐ |
 | `/shared_mi` | `/shared_page` | `share_id` クエリを引き継ぐ |
 
-サーバ側（`serve.go`）も旧パスの PathPrefix を残しており、SPA を配信して vue-router に寄せる。
+サーバ側（`serve.go`）も旧パスの PathPrefix を残しており、SPA を配信して vue-router に任せる。
 
-> **旧パスの吸収はルータの `redirect` で行うこと。** 空のページを置いて setup から
+> **旧パスの転送はルータの `redirect` で行うこと。** 空のページを置いて setup から
 > `router.replace` してはいけない。共有ページは `<script setup>` に top-level await のある
 > 非同期コンポーネントで、初回ナビゲーションの解決中にその中から新しいナビゲーションを始めると
 > **遷移が完了しなくなる**（`page.goto` が60秒待っても返らない）。
@@ -611,11 +611,11 @@ gkillはPiniaやVuexを使用せず、**Props/Emit**パターンのみで状態�
 
 ### Kyou削除の連鎖削除
 
-Kyou の削除は Kyou 単体の論理削除ではなく連鎖削除です。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、`src/client/classes/cascade-delete-kyou.ts` はそれを1回呼ぶだけです。MCP の `gkill_delete_kyou`（既定で連鎖）も同じ実装を使います（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)。以前はこのファイルが探索と tx の組み立てを持っていて、MCP は対象1件だけを消していた）。
+Kyou の削除は Kyou 単体の論理削除ではなく連鎖削除です。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、`src/client/classes/cascade-delete-kyou.ts` はそれを1回呼ぶだけです。MCP の `gkill_delete_kyou`（デフォルトで連鎖）も同じ実装を使います（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)。以前はこのファイルが探索と tx の組み立てを持っていて、MCP は対象1件だけを消していた）。
 
-1. **探索（readのみ）** — 幅優先で辿ります。1件のidにつき付随する Tag / Text / Notification と、そのidを参照する ReKyou / MiReKyou を逆引きし、見つかった ReKyou / MiReKyou をさらに辿ります。訪問済みid集合で循環参照を止め、深さ上限は32（`usecase.MaxCascadeDeleteDepth`）。探索が1つでも失敗したら何も書きません。
-2. **削除（write）** — Tag/Text/Notification → ReKyou（深い方から）→ MiReKyou → **最後に Kyou 自身**の順で、全件に同じ `update_time`（現在の版と同じ秒なら1秒進める）と `is_deleted=true` を付けて積みます。
-3. **全件を1つの tx で積み、`CommitTx` で確定します**（[ADR-0410](../adr/0410-bundle-multi-write-operations-in-tx.md)）。1つの SQLite トランザクション（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)）なので、全部消えるか何も消えないかのどちらかです。応答の `deleted` に消した全件の `{id, data_type}` が返り、画面はそのぶんの Service Worker キャッシュを落として、行になる種別のぶんだけ一覧から取り除きます。
+1. **探索（readのみ）** — 幅優先でたどります。1件のidにつき付随する Tag / Text / Notification と、そのidを参照する ReKyou / MiReKyou を逆引きし、見つかった ReKyou / MiReKyou をさらにたどります。訪問済みid集合で循環参照を止め、深さ上限は32（`usecase.MaxCascadeDeleteDepth`）。探索が1つでも失敗したら何も書きません。
+2. **削除（write）** — Tag/Text/Notification → ReKyou（深い方から）→ MiReKyou → **最後に Kyou 自身**の順で、全件に同じ `update_time`（現在のバージョンと同じ秒なら1秒進める）と `is_deleted=true` を付けて追加します。
+3. **全件を1つの tx に追加し、`CommitTx` で確定します**（[ADR-0410](../adr/0410-bundle-multi-write-operations-in-tx.md)）。1つの SQLite トランザクション（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)）なので、全部消えるか何も消えないかのどちらかです。応答の `deleted` に消した全件の `{id, data_type}` が返り、画面はそのぶんの Service Worker キャッシュを破棄して、行になる種別のぶんだけ一覧から取り除きます。
 4. 共有画面（`application_config.for_share_kyou`）では削除自体を行いません。
 
 サーバのエラーコードは `ERR000445`〜`ERR000451`（起点が無い 448・削除済み 449・起点にできない種別 450・深さ超過 451・積み込みや確定の失敗 447）、画面側の想定外の失敗は `ERR900094`（`cascade_delete_failed`）です。文言は `FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE` / `CASCADE_DELETE_DEPTH_EXCEEDED_MESSAGE` です。呼び出し元の `use-confirm-delete-kyou-view.ts` はダイアログのクローズを `finally` に置き、例外が出ても「消えているのに閉じない」状態にならないようにしています。
@@ -662,18 +662,18 @@ Vuetifyで2つのテーマを定義しています。
 | `generate_semantic_cache` | 意味検索用のデータ（記録の文のベクトル）を作る（`<all\|user_id...>`。`--rules_file` で対象を絞り、`--max_minutes` で時間を区切る）。稼働中サーバの HTTP クライアントで、計算はこのプロセス、書くのはサーバ。途中で止めても次は続きから。モデル（`install_tools semantic` で入れる）が `$GKILL_HOME/tools/semantic/` に無ければ失敗する（`main/common/generate_semantic_cache.go`。[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | `add_tag` | 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（`<user_id...> --rules_file <path>`。稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `reset_password` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示（`ユーザーID...`）。account.db を直接開く。管理者がパスワードを忘れたときの唯一の復帰経路 |
-| `migrate` | データの形をこのバイナリの版へ移行する（`--dry_run` でやることを並べるだけ）。**サーバを止めて実行する**（稼働中なら止まる）。先に `$GKILL_HOME/backups/` へ設定 DB を写し、終わったらデータの版を記録する。やることが無ければ何もしない。サーバは移行が済んでいないデータでは起動しない。デスクトップアプリ版（`gkill`）だけは、Android の APK と同じく起動の前に自分で流す（`MigrateBeforeAppStart`。[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)。`main/common/migrate.go`） |
-| `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe と、意味検索のモデルを `$GKILL_HOME/tools` へ入れる（`[all\|ffmpeg\|semantic]`。引数なしは両方。`--list` で状態、`--remove` で消す、`--ignore_path` で PATH にあっても gkill 専用に入れる）。配布元から直接取り、大きさと SHA-256 を照合し、動くことを確かめてから切り替える。サーバは動いていてもよく、再起動は要らない（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)。`main/common/install_tools.go`） |
-| `setup` | Windows インストーラーが、ファイルを写した後に呼ぶ（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント → AI 連携。[ADR-1004](../adr/1004-windows-installer-is-inno-setup-over-subcommands.md)。`main/common/setup.go`）。**`gkill_server` にのみ登録** |
+| `migrate` | データの形をこのバイナリのバージョンへ移行する（`--dry_run` でやることを並べるだけ）。**サーバを止めて実行する**（稼働中なら止まる）。先に `$GKILL_HOME/backups/` へ設定 DB をコピー、終わったらデータのバージョンを記録する。やることが無ければ何もしない。サーバは移行が済んでいないデータでは起動しない。デスクトップアプリ版（`gkill`）だけは、Android の APK と同じく起動の前に自分で実行する（`MigrateBeforeAppStart`。[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)。`main/common/migrate.go`） |
+| `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe と、意味検索のモデルを `$GKILL_HOME/tools` へ入れる（`[all\|ffmpeg\|semantic]`。引数なしは両方。`--list` で状態、`--remove` で消す、`--ignore_path` で PATH にあっても gkill 専用に入れる）。配布元から直接取り、大きさと SHA-256 を確認し、動くことを確かめてから切り替える。サーバは動いていてもよく、再起動は要らない（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)。`main/common/install_tools.go`） |
+| `setup` | Windows インストーラーが、ファイルをコピーした後に呼ぶ（止める → 移行 → タスクの登録 → 同梱プラグイン → 起動 → 待つ → アカウント → AI 連携。[ADR-1004](../adr/1004-windows-installer-is-inno-setup-over-subcommands.md)。`main/common/setup.go`）。**`gkill_server` にのみ登録** |
 | `autostart` | Windows のタスクを扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`register` / `start` はログオン時に gkill を起動するタスク、`register_semantic_cache` / `unregister_semantic_cache` は意味検索用のデータを毎日作るタスク（午前3時・最大2時間・電池では動かさない）、`stop` / `unregister` は両方、`status` は登録の状態を1行ずつ出す。毎日のタスクは `gkill_launcher --background_job semantic_cache generate_semantic_cache all --max_minutes 120` を動かし、ログは `logs/gkill_semantic_cache_console.log`（[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)） |
 | `mcp` | MCP サーバを起動（`--kind read\|write\|readwrite`、`--transport stdio\|http`、`--config <path>`。起動中の gkill_server への HTTP クライアント。`main/common/mcp.go`）。**`gkill_server` にのみ登録**されており、デスクトップアプリ `gkill` からは使えない |
-| `mcp schema-budget` | tools/list のバイト量を予算ファイルと突き合わせる（`--update` で書き直す）。`mcp` のサブコマンド |
+| `mcp schema-budget` | tools/list のバイト量を上限のファイルと比べる（`--update` で書き直す）。`mcp` のサブコマンド |
 
 ### パーシステントフラグ
 
 `gkill_server` / `gkill` の両方に定義されるフラグです（`main/gkill_server/main.go:25-36`、`main/gkill/main.go`）。
 
-| フラグ | 既定値 | 説明 |
+| フラグ | デフォルト値 | 説明 |
 |---|---|---|
 | `--gkill_home_dir` | `$HOME/gkill` | データ/設定/ログのホームディレクトリ |
 | `--address` | （なし） | リッスンアドレスを上書き（例: `:19999`）。設定DBの `ADDRESS` は書き換えない実行時オーバーライド |
@@ -697,20 +697,20 @@ Vuetifyで2つのテーマを定義しています。
 | 設計判断 | 内容 |
 |---|---|
 | 排他スロットの位置 | `pluginRepositoryImpl` struct に容量1チャネル `callSlot chan struct{}` を保持（待つのをやめられる排他制御）。`pluginProcess` struct には置かない |
-| 直列化範囲 | `callCommand()` が `acquireCallSlot()` → `ensureStarted()` → `sendRequest()` → `release()` を直列化 |
+| 1件ずつ順に実行する範囲 | `callCommand()` が `acquireCallSlot()` → `ensureStarted()` → `sendRequest()` → `release()` を1件ずつ順に実行 |
 | プロセス起動 | `exec.CommandContext(context.Background(), ...)` — HTTP リクエストキャンセルによる強制終了を防ぐ |
-| 呼び出しタイムアウト | `callCommand()` は呼び出し側 ctx からキャンセルを切り離し（`context.WithoutCancel`）、Deadline だけを引き継ぐ。期限が無ければ**既定 30 秒**を注入する。超過時は `Process.Kill()` でサブプロセスを回収し `started=false` にする |
+| 呼び出しタイムアウト | `callCommand()` は呼び出し側 ctx からキャンセルを切り離し（`context.WithoutCancel`）、Deadline だけを引き継ぐ。期限が無ければ**デフォルトの 30 秒**を設定する。超過時は `Process.Kill()` でサブプロセスを回収し `started=false` にする |
 | 呼び出し元のキャンセル | HTTP クライアントの切断などでは待つのをやめるだけで、**プロセスには触らない**。遅れて届く応答は `resp.ID` の不一致で読み捨てる |
 | stdout の読み取り | プロセスごとに常駐リーダー goroutine 1本。`bufio.Scanner` を触るのはリーダーだけ |
 | クラッシュ復旧 | `sendRequest()` 失敗時に回収 → `ensureStarted()` → `sendRequest()` を1回リトライ。ただし **打ち切りが原因のときはリトライしない** |
 
-プロセス起動自体は `context.Background()` なので HTTP リクエストのキャンセルでは死にません。
+プロセス起動自体は `context.Background()` なので HTTP リクエストのキャンセルでは終了しません。
 個々の呼び出しも、呼び出し元のキャンセルではプロセスに手を出しません。
-順番待ち（実行スロット待ち、既定10秒 `maxPluginQueueWait`）を打ち切った場合も同様で、
+順番待ち（実行スロット待ち、デフォルト10秒 `maxPluginQueueWait`）を打ち切った場合も同様で、
 `ErrPluginBusy` を返すだけです。
-プロセスごと落とされるのは gkill 自身のデッドライン（既定30秒 / `IsAlive` の5秒）を
-超えたときだけです。このデッドラインは**実行スロットを取ってから**張ります。
-先に張ると行列に並んでいるだけで期限を食い潰し、正常なプラグインを殺してしまいます。
+プロセスごと終了させられるのは gkill 自身のデッドライン（デフォルト30秒 / `IsAlive` の5秒）を
+超えたときだけです。このデッドラインは**実行スロットを取ってから**設定します。
+先に設定すると順番待ちをしているだけで期限を使い切り、正常なプラグインを強制終了してしまいます。
 
 ### bufio.Scanner バッファ
 

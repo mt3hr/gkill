@@ -125,7 +125,7 @@ graph LR
 > **件数について:** ユースケースは **95件（ユニークな UC-ID 数）**。以下のカテゴリ別表の行数は 100 行で、ダッシュボードの UC-09xxd 系がユニーク数では設定管理の UC-09xx と同一視されるため行数のほうが多くなる。件数を引用する際はユニーク ID 数（95）を使うこと。
 >
 > 数え直すときは **4桁に限定**すること。`UC-[0-9]+` だと本文中の「UC-04xx」「UC-05xx」という
-> 記述（後述の欠番の説明）まで拾ってしまい、2件多く数えられる。
+> 記述（後述の欠番の説明）まで数えてしまい、2件多く数えられる。
 >
 > ```bash
 > grep -oE 'UC-[0-9]{4}' documents/reverse/usecase.md | sort -u | wc -l   # 95
@@ -186,7 +186,7 @@ Kmemo, KC, Lantana, Mi, Nlog, TimeIs, URLog + Tag, Text
 削除は編集エンドポイントで `IS_DELETED=true` を設定することで実現。
 専用の Delete エンドポイントは存在しない（Append-Only 方式）。
 
-ただし Kyou の削除は**単独の update 1本では終わらない**。画面から Kyou を削除すると、付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou も同じ操作で連鎖して論理削除される。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、画面（`classes/cascade-delete-kyou.ts`）と MCP の `gkill_delete_kyou`（既定で連鎖）が同じものを使う（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)）。消す順序は「付随データ → 参照元（深い方から）→ Kyou 自身」で、**Kyou 自身が最後**。検索は参照先が削除済みの ReKyou を結果から外すため、探索を全部終えてから書く。全件を1つの tx で積み CommitTx で確定する（1つの SQLite トランザクション。[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md) / [ADR-0410](../adr/0410-bundle-multi-write-operations-in-tx.md)）ので、全部消えるか何も消えないかのどちらか。関連エラーコードはサーバの `ERR000445`〜`ERR000451`（深さ超過は `ERR000451`）と、画面側の想定外の失敗 `ERR900094 cascade_delete_failed`。
+ただし Kyou の削除は**単独の update 1本では終わらない**。画面から Kyou を削除すると、付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou も同じ操作で連鎖して論理削除される。処理はサーバの1実装（`/api/delete_kyou_cascade` → `usecase.DeleteKyouCascade`）で、画面（`classes/cascade-delete-kyou.ts`）と MCP の `gkill_delete_kyou`（デフォルトで連鎖）が同じものを使う（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)）。消す順序は「付随データ → 参照元（深い方から）→ Kyou 自身」で、**Kyou 自身が最後**。検索は参照先が削除済みの ReKyou を結果から外すため、探索を全部終えてから書く。全件を1つの tx に追加し CommitTx で確定する（1つの SQLite トランザクション。[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md) / [ADR-0410](../adr/0410-bundle-multi-write-operations-in-tx.md)）ので、全部消えるか何も消えないかのどちらか。関連エラーコードはサーバの `ERR000445`〜`ERR000451`（深さ超過は `ERR000451`）と、画面側の想定外の失敗 `ERR900094 cascade_delete_failed`。
 
 詳細は [sequence-diagrams.md](sequence-diagrams.md) の「Kyou データ削除（論理削除・連鎖削除）」と [activity-diagrams.md](activity-diagrams.md) の「Kyou 連鎖削除フロー」を参照。
 
@@ -214,7 +214,7 @@ Kmemo, KC, Lantana, Mi, Nlog, TimeIs, URLog + Tag, Text
 | UC-0705 | テキスト履歴を取得する | `GetTextsByTargetID`, `GetTextHistoriesByTextID` |
 | UC-0706 | 通知履歴を取得する | `GetNotificationsByTargetID`, `GetNotificationHistoriesByNotificationID` |
 | UC-0707 | Mi ボード一覧を取得する | `GetMiBoardList` |
-| UC-0708 | 全タグ名を取得する | `GetAllTagNames`（対象の記録が削除済みのタグは語彙に出ない） |
+| UC-0708 | 全タグ名を取得する | `GetAllTagNames`（対象の記録が削除済みのタグは一覧に出ない） |
 | UC-0709 | GPS ログを取得する | `GetGPSLog` |
 | UC-0710 | 更新データを時刻指定取得する | `GetUpdatedDatasByTime` |
 | UC-0711 | 集計ビューで記録を集計・分析する（集計項目・集計リスト） | `GetKyous`（集計はクライアント側）+ `UpdateApplicationConfig`（定義を `dnote_json_data` に保存） |
@@ -301,9 +301,9 @@ UC-1201〜UC-1205 の主アクターは**ユーザ**（設定画面の「スキ�
 
 | UC-ID | ユースケース名 | API エンドポイント |
 |-------|---------------|------------------|
-| UC-1201 | スキルの一覧を見る | `GetSkillList`（名前・説明・更新日時・ファイル数。`SKILL.md` が無い・frontmatter が壊れているスキルも `invalid_reason` つきで並ぶ） |
-| UC-1202 | スキルの中身を閲覧する | `GetSkill`（`path` 省略で `SKILL.md` の全文とファイル一覧、指定でそのファイル。素のテキストとして表示し、Markdown / HTML としては描かない） |
-| UC-1203 | スキルを zip でダウンロードする | `DownloadSkill`（スキル名のフォルダ1段で包んだ zip。そのまま UC-1204 で上げ直せる） |
+| UC-1201 | スキルの一覧を見る | `GetSkillList`（名前・説明・更新日時・ファイル数。`SKILL.md` が無い・frontmatter が正しく読めないスキルも `invalid_reason` つきで並ぶ） |
+| UC-1202 | スキルの中身を閲覧する | `GetSkill`（`path` 省略で `SKILL.md` の全文とファイル一覧、指定でそのファイル。加工しないテキストとして表示し、Markdown / HTML としては描かない） |
+| UC-1203 | スキルを zip でダウンロードする | `DownloadSkill`（中身がスキル名のフォルダ1つに入った zip。そのまま UC-1204 でアップロードし直せる） |
 | UC-1204 | zip か md をアップロードしてスキルを置き換える（新規作成を含む） | `UploadSkill`（`dry_run:true` で計画を見せる → 確認 → 同じ zip を `dry_run:false` で送る。2段階） |
 | UC-1205 | スキルを丸ごと削除する | `DeleteSkill`（`path` 空。ファイル単位の削除は API にはあるが画面は使わない） |
 | UC-1206 | MCP 経由でスキルを読む | `GetSkillList`, `GetSkill`（MCP の `gkill_get_skill_list` / `gkill_get_skill`。read / write / readwrite の3サーバ。`gkill_status` にも名前と説明が載る） |
@@ -427,7 +427,7 @@ astah モデルから抽出されたサーバ設定項目:
 - 月間ファイルアップロード容量上限
 - ユーザデータを入れるディレクトリ
 
-### スキル（UC-1201〜UC-1208。astah モデルには無く、コードから起こした）
+### スキル（UC-1201〜UC-1208。astah モデルには無く、コードから書き起こした）
 
 出典は `src/client/classes/use-manage-skill-list-dialog.ts` / `use-browse-skill-files-dialog.ts`（画面）、`src/server/gkill/mcp/skill_handlers.go`（MCP）、`src/server/gkill/dao/skills/`（保存層）と、E2E `src/client/__tests__/e2e/skills.spec.ts` の一巡。
 
@@ -442,12 +442,12 @@ astah モデルから抽出されたサーバ設定項目:
 **事後条件:** 自分のスキルの一覧が表示されている
 
 **基本フロー:**
-1. アクターは設定画面の設定ボタン2段目の末尾「スキル」を押下する
+1. アクターは設定画面の設定ボタン2行目の末尾「スキル」を押下する
 2. アプリケーションはスキル管理ダイアログを開き、スキル一覧を取得する（`GetSkillList`）【例外A】
 3. アプリケーションは名前・説明・更新日時・ファイル数を行として表示する 【代替B】
 
 **代替フロー:**
-- B【壊れたスキルがある】: `SKILL.md` が無い、または frontmatter が壊れているスキルは `invalid_reason` が非空で返る。アプリケーションはその行の説明欄に理由を出す（一覧から隠さない。削除（UC-1205）や上げ直し（UC-1204）で直せるようにするため）
+- B【正しく読めないスキルがある】: `SKILL.md` が無い、または frontmatter が正しく読めないスキルは `invalid_reason` が非空で返る。アプリケーションはその行の説明欄に理由を出す（一覧から隠さない。削除（UC-1205）やアップロードし直し（UC-1204）で直せるようにするため）
 
 **例外フロー:**
 - A【取得失敗】: アプリケーションはエラーメッセージを表示する（一覧は空のまま）
@@ -466,7 +466,7 @@ astah モデルから抽出されたサーバ設定項目:
 
 **事前条件:** アクターがスキル管理ダイアログ（UC-1201）を開いている
 
-**事後条件:** 選んだファイルの中身が素のテキストとして表示されている（編集はできない）
+**事後条件:** 選んだファイルの中身が加工しないテキストとして表示されている（編集はできない）
 
 **基本フロー:**
 1. アクターは一覧の行の「表示」を押下する
@@ -476,7 +476,7 @@ astah モデルから抽出されたサーバ設定項目:
 5. アプリケーションは `path` を付けて `GetSkill` を呼び、テキスト（`content`）を右に出す 【例外A】
 
 **代替フロー:**
-- B【バイナリファイルを選んだ】: `is_text` が偽のファイルは中身を取りに行かず、バイナリである旨だけを表示する
+- B【バイナリファイルを選んだ】: `is_text` が false のファイルは中身を取りに行かず、バイナリである旨だけを表示する
 - C【`SKILL.md` を選び直した】: 手順2の応答に入っている本文をそのまま出す（再取得しない）
 
 **例外フロー:**
@@ -508,7 +508,7 @@ astah モデルから抽出されたサーバ設定項目:
 - A【取得失敗】: アプリケーションはエラーメッセージを表示する（スキルが無い `ERR000430` など）
 
 **備考:**
-- zip はスキル名のフォルダ1段で包んであり、そのまま UC-1204 で上げ直せる（手元のエディタで直す往復の経路）
+- zip はスキル名のフォルダ1つに入れてあり、そのまま UC-1204 でアップロードし直せる（手元のエディタで直して戻すための手順）
 - 保存量に上限を設けていないので、付属ファイル次第で zip は大きくなりうる（応答は JSON の `zip_base64` 1本で、分割はしない）
 
 **関連画面 / API:** `manage-skill-list-dialog.vue` / `/api/download_skill`
@@ -543,14 +543,14 @@ astah モデルから抽出されたサーバ設定項目:
 - D【md を選んだ】: 以降は zip と同じ流れ（送る欄も `zip_base64` のまま。サーバが中身で見分ける）。既存のスキルなら計画の `manifest_only` が立ち、確認の文言が「既存のスキルの SKILL.md だけを差し替えます。ほかのファイルは残ります。」に変わる
 
 **例外フロー:**
-- A【zip・md が不正】: アプリケーションはエラーメッセージを表示し、確認ダイアログは開かない（`ERR000435` zip でもテキストでもない・ファイルが1つも無い・絶対パス・`..`・シンボリックリンクを含む・ファイル名が規則に合わない・大文字小文字だけ違う重複・同名のファイルとフォルダの衝突・最上位に `SKILL.md` が無い・`SKILL.md` とみなせる md が2つ以上ある / `ERR000434` `SKILL.md` の frontmatter が不正（`name` が規則に合わない・`description` が空を含む） / `ERR000432` 既存のスキルや利用者のフォルダと大文字小文字だけ違う / `ERR000427` base64 が復号できない。いずれも 400。zip 内のパスの規則違反は `ERR000433` ではなく `ERR000435` にまとまる）
+- A【zip・md が不正】: アプリケーションはエラーメッセージを表示し、確認ダイアログは開かない（`ERR000435` zip でもテキストでもない・ファイルが1つも無い・絶対パス・`..`・シンボリックリンクを含む・ファイル名が規則に合わない・大文字小文字だけ違う重複・同名のファイルとフォルダの衝突・最上位に `SKILL.md` が無い・`SKILL.md` とみなせる md が2つ以上ある / `ERR000434` `SKILL.md` の frontmatter が不正（`name` が規則に合わない・`description` が空を含む） / `ERR000432` 既存のスキルや利用者のフォルダと大文字小文字だけ違う / `ERR000427` base64 がデコードできない。いずれも 400。zip 内のパスの規則違反は `ERR000433` ではなく `ERR000435` にまとまる）
 - C【置き換え失敗】: アプリケーションはエラーメッセージを表示する（`ERR000442`。500）。**既存のスキルは元のまま残る**（入れ替え前に一時ディレクトリで組み立てるため。Windows で誰かがファイルを開いていると rename が失敗する）
 
 **備考:**
-- 確認の1段目と2段目は同じ zip を送る（`pending_zip_base64`）。ファイルを選び直しても `change` が起きるよう、選択のたびに `input[type=file]` の値を空に戻す。処理中の再押下は `is_uploading` で弾く
-- 無視されるのは OS の管理ファイル、`__MACOSX`、ドットで始まる項目。zip の中身がフォルダ1段で包まれていれば剥がす。包まずに直接詰めた zip もそのまま読む。`Skill.md` のような綴りの違いは `SKILL.md` に揃え、`SKILL.md` が無くても直下の md のうち frontmatter が正しいものがちょうど1つなら、それを `SKILL.md` とみなす
+- 確認の1段階目と2段階目は同じ zip を送る（`pending_zip_base64`）。ファイルを選び直しても `change` が起きるよう、選択のたびに `input[type=file]` の値を空に戻す。処理中の再押下は `is_uploading` で無視する
+- 無視されるのは OS の管理ファイル、`__MACOSX`、ドットで始まる項目。zip の中身がフォルダ1つに入っていればそのフォルダを取り除く。フォルダに入れずに直接詰めた zip もそのまま読む。`Skill.md` のような綴りの違いは `SKILL.md` に揃え、`SKILL.md` が無くても直下の md のうち frontmatter が正しいものがちょうど1つなら、それを `SKILL.md` とみなす
 - 置き換えはフォルダ丸ごとなので、利用者がスキルのフォルダに置いたドットファイル（`.git` 等）も消える。git で管理するなら `skills/<user_id>/` の単位で置く
-- **衝突は検出しない**: ダウンロード（UC-1203）後に MCP（UC-1208）が書き換えた分は、上げ直しで黙って上書きされる（利用者単位で管理しているため。利用者が増えたら見直す）
+- **衝突は検出しない**: ダウンロード（UC-1203）後に MCP（UC-1208）が書き換えた分は、アップロードし直すとエラーを出さずに上書きされる（利用者単位で管理しているため。利用者が増えたら見直す）
 - `upload_skill` だけ `wrapNoAuth` + アップロード用の本文上限（1GB。`upload_files` と同じ枠）で、ハンドラ内でセッションを検証する。保存量の上限は設けていない
 
 **関連画面 / API:** `manage-skill-list-dialog.vue` → `confirm-upload-skill-dialog.vue` / `/api/upload_skill`
@@ -600,13 +600,13 @@ astah モデルから抽出されたサーバ設定項目:
 **基本フロー:**
 1. MCP クライアントは `gkill_status` または `gkill_get_skill_list` でスキルの名前と説明を得る（`GetSkillList`）【代替A】【代替B】
 2. MCP クライアントは説明が課題に合うスキルを `gkill_get_skill`（`path` 省略）で読む（`GetSkill`）【代替D】。`SKILL.md` の本文と、`revision` つきのファイル一覧が返る 【例外A】
-3. MCP クライアントは本文が指す付属ファイルを `path` 付きの `gkill_get_skill` で読む。テキストは `content`、画像は image ブロック（`structuredContent` には base64 を載せず `image_content_attached:true` の印だけ）、それ以外のバイナリ（PDF 等）は `structuredContent` の `file_content_base64` で届く【代替C】
+3. MCP クライアントは本文が指す付属ファイルを `path` 付きの `gkill_get_skill` で読む。テキストは `content`、画像は image ブロック（`structuredContent` には base64 を載せず `image_content_attached:true` だけ）、それ以外のバイナリ（PDF 等）は `structuredContent` の `file_content_base64` で届く【代替C】
 
 **代替フロー:**
 - A【一覧が取れない】: `gkill_status` は成功のまま `skills[]` の代わりに `skills_error` を載せる。MCP クライアントは「スキルが無い」と結論せず、`gkill_get_skill_list` で理由を見る
-- B【壊れたスキルがある】: `invalid_reason` が非空。MCP クライアントは推測で補わず、利用者に伝える
-- C【大きなファイル】: `max_file_bytes`（IDF と同じ設定。既定 8MiB）を超えるファイルは一覧には載るが中身は返らない（`content_omitted:true` と warning）。利用者に設定画面から zip で取る（UC-1203）よう案内する
-- D【Skills 拡張に対応したクライアント】: ツールを呼ばずに、接続したときの `skills/list`（`GetSkillList` に `include_manifest`）で全スキルの frontmatter とファイルの digest を受け取り、アプリのスキルとして並べる。使うときに `resources/read`（`GetSkill`）で中身を取り、digest と照合してから読む。読めないスキルや上限（1スキル 512 ファイル・16 MiB）を超えるスキルは並ばない（[ADR-0640](../adr/0640-serve-skills-over-mcp-skills-extension.md)）
+- B【正しく読めないスキルがある】: `invalid_reason` が非空。MCP クライアントは推測で補わず、利用者に伝える
+- C【大きなファイル】: `max_file_bytes`（IDF と同じ設定。デフォルト 8MiB）を超えるファイルは一覧には載るが中身は返らない（`content_omitted:true` と warning）。利用者に設定画面から zip で取る（UC-1203）よう案内する
+- D【Skills 拡張に対応したクライアント】: ツールを呼ばずに、接続したときの `skills/list`（`GetSkillList` に `include_manifest`）で全スキルの frontmatter とファイルの digest を受け取り、アプリのスキルとして並べる。使うときに `resources/read`（`GetSkill`）で中身を取り、digest と比べて確かめてから読む。読めないスキルや上限（1スキル 512 ファイル・16 MiB）を超えるスキルは並ばない（[ADR-0640](../adr/0640-serve-skills-over-mcp-skills-extension.md)）
 
 **例外フロー:**
 - A【スキルまたはファイルが無い】: 404（`ERR000430` / `ERR000431`）がエラーメッセージとして返る
@@ -660,7 +660,7 @@ astah モデルから抽出されたサーバ設定項目:
 **事後条件:** 対象ファイルが新しい中身に置き換わり、新しい `revision` を MCP クライアントが持っている
 
 **基本フロー:**
-1. MCP クライアントは `gkill_get_skill` で対象ファイルを読み、`revision` を控える
+1. MCP クライアントは `gkill_get_skill` で対象ファイルを読み、`revision` を覚えておく
 2. MCP クライアントは `gkill_update_skill` に `name` / `path` / `content`（ファイルの全文）/ `revision` を渡す 【代替A】【代替B】
 3. MCP は `WriteSkillFile` を呼ぶ
 4. サーバは `revision` が今の中身と一致するときだけ上書きし、新しい `revision` を返す 【例外A】【例外B】【例外C】
@@ -682,7 +682,7 @@ astah モデルから抽出されたサーバ設定項目:
 
 ## 4. 画面別 CRUD マトリックス（改修後・コード実装ベース）
 
-Excel の「現状・改修案」シートの改修後 CRUD + コードの実装を照合:
+Excel の「現状・改修案」シートの改修後 CRUD + コードの実装を比較:
 
 | 画面 | Tag | Text | Kmemo | URLog | Mi | Lantana | Nlog | TimeIs |
 |------|-----|------|-------|-------|-----|---------|------|--------|

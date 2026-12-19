@@ -1,14 +1,14 @@
-// 3本目（AI 連携編）。claude_max の VM（sample_ready + Claude Desktop にサインイン済み。窓は最大化し、左の一覧は閉じてある）で、
+// 3本目（AI 連携編）。claude_max の VM（sample_ready + Claude Desktop にサインイン済み。ウィンドウは最大化し、左の一覧は閉じてある）で、
 //   1. サンプルデータを Claude Desktop につなぎ（同梱の CONNECT_AI_SAMPLE_DATA.bat）、旅行のことを聞いて、gkill の記録をもとに答えが返るまで
 //   2. インストーラーで gkill を入れながら、「AI 連携」のページで Claude Desktop を選んでつなぎ、Claude Desktop のコネクタに並ぶまで
 // を撮る。インストーラーは作業ツリーからビルドしたもの（build/installer/out/。npm run build_windows_installer で作る）を、
 // 撮影の前に VM の利用者の「ダウンロード」へ置く。
 //
-// 要素の掴み方:
+// 要素の指定のしかた:
 //   - エクスプローラー・スタートメニュー・インストーラーのボタンは UI Automation の名前とキー入力
 //   - インストーラーのチェックの一覧（AI アプリ・「gkill を開く」）は UI Automation から見えないので、ページの見出しからの位置で押す
-//   - Claude Desktop（Electron）の中身は UI Automation から見えない（見えるのは窓の枠のボタンだけ）。窓の位置と大きさは
-//     スナップショットのまま毎回同じなので、窓の左上からの位置で押し、許可のボタンと答えている最中かは画面の色で見分ける
+//   - Claude Desktop（Electron）の中身は UI Automation から見えない（見えるのはウィンドウの枠のボタンだけ）。ウィンドウの位置と大きさは
+//     スナップショットのまま毎回同じなので、ウィンドウの左上からの位置で押し、許可のボタンと答えている最中かは画面の色で見分ける
 //   - 左の一覧（会話の履歴）は閉じたまま撮る。開くと下の端にサインインしたアカウントの名前が出る。
 //     最大化と一覧を閉じた状態は Claude Desktop が覚えていて、終了して起動し直しても戻らない
 //   - 答えの中身は毎回変わるので、説明文は中身に触れない
@@ -22,7 +22,7 @@ import { waitFor } from '../vbox.mjs'
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const INSTALLER_DIR = path.join(REPO_ROOT, 'build', 'installer', 'out')
 
-// 待つだけの区間の早送りの倍率（仕様値）。答えを待つ間とインストールの進みは長いので強めに詰める
+// 待つだけの区間の早送りの倍率（仕様値）。答えを待つ間とインストールの進みは長いので大きめにする
 const FAST = { wait: 4, answer: 8, install: 8 }
 
 // 言語ごとの文言（Windows・エクスプローラー・Inno Setup の表示と、Claude に聞く文。聞く文はサンプルデータの旅行の年月に合わせる）
@@ -68,7 +68,7 @@ const LABELS = {
     },
 }
 
-// Claude Desktop の窓の左上からの位置（仕様値。VM の画面の大きさ 1920x1080 で、claude_max の最大化した窓・左の一覧を閉じた状態で測った位置）
+// Claude Desktop のウィンドウの左上からの位置（仕様値。VM の画面の大きさ 1920x1080 で、claude_max の最大化したウィンドウ・左の一覧を閉じた状態で測った位置）
 const CLAUDE_POINTS = {
     ja: {
         menu: { x: 26, y: 21 },
@@ -76,19 +76,19 @@ const CLAUDE_POINTS = {
         // 「終了」は、会話を開いている間は「チャットを閉じる」の行が増える分だけ下にある
         menuQuit: { x: 164, y: 283 },
         menuQuitInChat: { x: 164, y: 311 },
-        // 許可の窓を探す縦の線と、ボタンの中ほど・左右の端（黒い横長のボタンを、文字と見分けるため3点で見る）
+        // 許可のウィンドウを探す縦の線と、ボタンの中ほど・左右の端（黒い横長のボタンを、文字と見分けるため3点で見る）
         allowScanX: 700,
         allowScanFrom: 150,
         allowScanTo: 1000,
         allowCenterX: 830,
         allowLeftX: 684,
         allowRightX: 976,
-        // 下の入力欄の右端のボタン。答えている間は黒い四角（止める）になる（許可の窓が出ている間も黒い）
+        // 下の入力欄の右端のボタン。答えている間は黒い四角（止める）になる（許可のウィンドウが出ている間も黒い）
         stopButton: { x: 1322, y: 970 },
         // 答えを見せるときにマウスを置く場所（答えの右の余白）
         rest: { x: 1600, y: 500 },
         // 起動した直後の画面の入力欄の「+」→「プラグイン」→「コネクタ」→ 一覧の1行目。
-        // 「プラグイン」から右の小窓へは横にまっすぐ動かす（斜めに動かすと、ほかの行に触れて小窓が閉じる）
+        // 「プラグイン」から右のサブメニューへは横にまっすぐ動かす（斜めに動かすと、ほかの行に触れてサブメニューが閉じる）
         plus: { x: 654, y: 570 },
         plugins: { x: 720, y: 701 },
         pluginsToSub: [{ x: 860, y: 701 }, { x: 1000, y: 701 }],
@@ -156,7 +156,7 @@ function at(origin, point) {
     return { x: origin.x + point.x, y: origin.y + point.y }
 }
 
-// 撮る版のインストーラー（いちばん新しいもの）
+// 撮るバージョンのインストーラー（いちばん新しいもの）
 function installerFile() {
     const found = fs.existsSync(INSTALLER_DIR)
         ? fs.readdirSync(INSTALLER_DIR).filter((name) => /^gkill_setup_[0-9.]+\.exe$/.test(name))
@@ -191,13 +191,13 @@ async function waitForGone(ctx, target, { timeoutMs = 30000, what } = {}) {
 
 const claudePane = (ctx) => ({ windowMatch: labels(ctx).claudeWindow, name: 'Claude', controlType: 'Pane' })
 
-// Claude Desktop の窓の左上（画面の座標）
+// Claude Desktop のウィンドウの左上（画面の座標）
 async function claudeOrigin(ctx) {
-    const box = await waitForUia(ctx, claudePane(ctx), { timeoutMs: 120000, what: 'Claude Desktop の窓' })
+    const box = await waitForUia(ctx, claudePane(ctx), { timeoutMs: 120000, what: 'Claude Desktop のウィンドウ' })
     return { x: box.left, y: box.top }
 }
 
-// 許可の窓の「今回のみ許可」（黒い横長のボタン）を探す。無ければ null。縦の線の色は1回の問い合わせでまとめて読む
+// 許可のウィンドウの「今回のみ許可」（黒い横長のボタン）を探す。無ければ null。縦の線の色は1回の問い合わせでまとめて読む
 async function findAllowButton(ctx, origin) {
     const p = points(ctx)
     const ys = []
@@ -237,7 +237,7 @@ async function waitForNextStep(ctx, origin) {
     }, { timeoutMs: 300000, intervalMs: 500, what: 'Claude の答え' })
 }
 
-// ≡ →「ファイル」→「終了」。窓が消えるまでの待ちは早送り
+// ≡ →「ファイル」→「終了」。ウィンドウが消えるまでの待ちは早送り
 async function quitClaude(ctx, { inChat = false } = {}) {
     const p = points(ctx)
     const origin = await claudeOrigin(ctx)
@@ -258,22 +258,22 @@ async function launchClaude(ctx) {
     await ctx.agent.request('key', { keys: ['enter'] })
 }
 
-// 窓が出てから中身（入力欄）を描き終えるまで少しかかる
+// ウィンドウが出てから中身（入力欄）を描き終えるまで少しかかる
 async function waitClaudeReady(ctx) {
     await claudeOrigin(ctx)
     await sleep(15000)
 }
 
-// 前面の窓が合うときだけ Alt+F4 で閉じる（前面がデスクトップだと、Windows の終了の窓が出てしまう）。
-// 前面に来ていなければ、窓の中の要素（focus。ファイルの行なら選ぶだけで開かない）を押して前面にする
+// 前面のウィンドウが合うときだけ Alt+F4 で閉じる（前面がデスクトップだと、Windows の終了のウィンドウが出てしまう）。
+// 前面に来ていなければ、ウィンドウの中の要素（focus。ファイルの行なら選ぶだけで開かない）を押して前面にする
 async function closeForeground(ctx, pattern, focus) {
     const re = new RegExp(pattern)
     const isFront = async () => re.test((await ctx.agent.request('foreground')).title ?? '')
     try {
-        await waitFor(isFront, { timeoutMs: 3000, intervalMs: 300, what: `前面の窓 ${pattern}` })
+        await waitFor(isFront, { timeoutMs: 3000, intervalMs: 300, what: `前面のウィンドウ ${pattern}` })
     } catch {
         await ctx.input.click({ uia: focus })
-        await waitFor(isFront, { timeoutMs: 5000, intervalMs: 300, what: `前面の窓 ${pattern}` })
+        await waitFor(isFront, { timeoutMs: 5000, intervalMs: 300, what: `前面のウィンドウ ${pattern}` })
     }
     await ctx.agent.request('key', { keys: ['alt', 'f4'] })
 }
@@ -286,7 +286,7 @@ export const take = {
         setupPoints(ctx)
         // インストーラーを「ダウンロード」へ置く（後半で開く）
         await ctx.provideDownload(installerFile())
-        // サンプルデータの gkill を起動しておく（AI はこれに問い合わせる）。黒窓は映さないので最小化で起動する
+        // サンプルデータの gkill を起動しておく（AI はこれに問い合わせる）。コンソールウィンドウは映さないので最小化で起動する
         const home = sampleDataGuestHome(VM_DEFAULTS)
         await ctx.agent.request('start_process', {
             file: `${home}\\gkill_server.exe`,
@@ -323,7 +323,7 @@ export const take = {
             },
         },
         {
-            // サンプルデータのフォルダーで CONNECT_AI_SAMPLE_DATA.bat を開く。黒窓に登録の結果が出る
+            // サンプルデータのフォルダーで CONNECT_AI_SAMPLE_DATA.bat を開く。コンソールウィンドウに登録の結果が出る
             id: 'v3_connect',
             async act(ctx) {
                 const l = labels(ctx)
@@ -332,10 +332,10 @@ export const take = {
                 await ctx.fastForward(FAST.wait, () => waitForUia(ctx, connect, { what: 'CONNECT_AI_SAMPLE_DATA.bat' }))
                 await sleep(1200)
                 await ctx.input.click({ uia: connect }, { count: 2 })
-                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { windowMatch: l.consoleWindow }, { what: 'バッチの黒窓' }))
+                await ctx.fastForward(FAST.wait, () => waitForUia(ctx, { windowMatch: l.consoleWindow }, { what: 'バッチのコンソールウィンドウ' }))
                 await sleep(3000)
             },
-            // 説明を読み終えたら黒窓を閉じ（何かキーを押す）、エクスプローラーも閉じる
+            // 説明を読み終えたらコンソールウィンドウを閉じ（何かキーを押す）、エクスプローラーも閉じる
             async settle(ctx) {
                 await ctx.agent.request('key', { keys: ['space'] })
                 await sleep(1200)
@@ -369,7 +369,7 @@ export const take = {
                 for (let i = 0; i < 10; i++) {
                     const next = await ctx.fastForward(FAST.answer, () => waitForNextStep(ctx, origin))
                     if (next.done) break
-                    // 1回目は許可の窓を見せてから押す
+                    // 1回目は許可のウィンドウを見せてから押す
                     await ctx.input.hover(next.allow)
                     await sleep(i === 0 ? 2500 : 800)
                     await ctx.input.click(next.allow)
@@ -428,7 +428,7 @@ export const take = {
             },
         },
         {
-            // 「追加ツール」のページは選ばずに通り、インストールする。終わったら「gkill を開く」の印を外して「完了」を押し、エクスプローラーも閉じる
+            // 「追加ツール」のページは選ばずに通り、インストールする。終わったら「gkill を開く」のチェックを外して「完了」を押し、エクスプローラーも閉じる
             id: 'v3_setup_install',
             async act(ctx) {
                 const l = labels(ctx)

@@ -34,7 +34,7 @@ GoogleLocation が `plugins[]`（「`query.reps` / `data_types` で引ける」�
 型別索引も誤読を生んでいた。`typedIndex` は `len(manifest.Provides) != 0` で作られるが、
 `gpslog` に対応するアダプタは存在しない（`plugin_typed_adapters.go` が全 nil を返す）。
 索引の材料が1件も無いので `state:"never_built"` / `record_count:0` のまま永久に固定され、
-GPS は普通に取れているのに「索引が壊れている＝位置情報は使えない」と読まれた。
+GPS は普通に取れているのに「索引が使えない＝位置情報は使えない」と読まれた。
 
 ## Decision
 
@@ -43,7 +43,7 @@ GPS は普通に取れているのに「索引が壊れている＝位置情報�
   GPS の供給元としては `attached_data_reps[]` の `data_kind:"gpslog"` にだけ残す
 - `knownMCPDataTypes` から `emits_kyou:false` のプラグインの `DataType` を外し、
   rep名 / data_type がそれに一致したときは汎用文ではなく
-  「そのプラグインは Kyou を出さない（provides: …）。`get_gps_log` で読め」と**名指しする**
+  「そのプラグインは Kyou を出さない（provides: …）。`get_gps_log` で読む」と**具体的に案内する**
 - `PluginManifest.NeedsTypedIndex()`（`gpslog` 以外の provides が1つでもあるか）を新設し、
   **GPS専用プラグインには型別索引を作らない**。`typed_index` はキーごと消える
 - 代わりに `gps_index`（`point_count` / `oldest` / `newest` / `fetched_at`）を別枠で足す。
@@ -53,20 +53,20 @@ GPS は普通に取れているのに「索引が壊れている＝位置情報�
 
 - **`capabilities:["kyou","gps_log"]` / `kyou_searchable` / `gps_searchable` を新設する** —
   フィードバックの提案はこれだったが、**同じ意味の語彙が既に manifest 側に2つある**
-  （`provides` の11値と `emits_kyou`）。3つ目を作ると「どれが正本か」と
+  （`provides` の11値と `emits_kyou`）。3つ目を作ると「どれが基準か」と
   「どれとどれが同期していなければならないか」が増えるだけで、
-  静かにズレる面がもう1つ生まれる。`provides` は `FindQuery.RepTypes` と
+  気づかないうちに食い違う箇所がもう1つ生まれる。`provides` は `FindQuery.RepTypes` と
   語彙を揃えてあるという既存の資産も捨てることになる
 - **`plugins[]` に残して説明文で「これは検索できない」と注意書きする** —
   ADR-0607 が `rep_type:"tag"` で却下したのと同じ形。
   「渡せる値の表」に渡せない値が載っていれば、呼び出し側は素直に渡す。
   エラーも警告も出ずに0件になるのが最悪の帰結で、注意書きは防御にならない
 - **`data_type` から役割を推測する** — ADR-0304 が既に否決している。
-  推測を誤ると作者の記録が黙って消えるので、明示的に宣言してもらう
-- **GPS専用プラグインを `PluginReps` からも外す** — 設定画面・死活確認・
+  推測を誤ると作者の記録がエラーも出ずに消えるので、明示的に宣言してもらう
+- **GPS専用プラグインを `PluginReps` からも外す** — 設定画面・動作確認・
   GPSログの受け渡しが全部そこを通っているので、外すとプラグインが使えなくなる
 - **`typed_index` を残したまま「GPSには使わない」と説明文で書く** —
-  `never_built` は「壊れている」としか読めない。
+  `never_built` は「正しく動いていない」としか読めない。
   出さないことでしか「そもそも索引を持たない」は伝わらない
 - **`gps_index` のために `get_plugin_list` を `wrapAuthRepos` へ変える** —
   統計を持つ GPSLog アダプタは `GkillRepositories` 側に居るが、
@@ -81,8 +81,8 @@ GPS は普通に取れているのに「索引が壊れている＝位置情報�
 - `emits_kyou:false` のプラグインの `data_type` / `rep_name` は
   「渡せる値」を並べたどの一覧にも出なくなった（一覧は `get_plugin_list` が引き受ける）
 - `gps_index` は GPS が一度も要求されていなければ出ない。
-  「壊れている」ではなく「まだ読んでいない」なので、`get_gps_log` の `count_only` を案内する
-- MCP 側は出力を素通ししているので、新フィールドはコード変更なしで流れる。直したのは説明文だけ
+  「正しく動いていない」ではなく「まだ読んでいない」なので、`get_gps_log` の `count_only` を案内する
+- MCP 側は出力をそのまま通しているので、新フィールドはコード変更なしで届く。直したのは説明文だけ
 
 ## Evidence
 

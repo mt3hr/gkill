@@ -1,6 +1,6 @@
 // 記録ビュー（新しいアカウントが最初に開く画面）の場面。
 // マニュアル: resources/manual_src/{lang}/simple-record-view.html・tutorial.html
-// 印の番号はマニュアルの「画面の見かた」の表の番号と揃える（変えたら本文も直す）。
+// マークの番号はマニュアルの「画面の見かた」の表の番号と揃える（変えたら本文も直す）。
 
 // サイドバー（318px）と一覧（最大 720px）が横に並んで収まる幅（use-simple-record-view.ts）。
 // カレンダーまで並べると PC でも横にはみ出すので、全体図ではカレンダーを閉じておく
@@ -89,10 +89,10 @@ export default [
     path: '/simple_record_view',
     viewport: { width: 1100, height: 900 },
     prepare: async ({ page }) => {
-      // メニューは押した位置から下へ開く。項目が多い（削除まで12項目）ので、記録の上のほう（タグの札を避けた日時の行）を押して画面に収める
+      // メニューは押した位置から下へ開く。項目が多い（削除まで12項目）ので、記録の上のほう（タグのラベルを避けた日時の行）を押して画面に収める
       await page.locator(FIRST_RECORD).first().click({ button: 'right', position: { x: 400, y: 40 } })
       await page.locator('.v-overlay--active .v-list').waitFor({ state: 'visible' })
-      // 押した位置の項目が強調されて写らないよう、マウスをサイドバーの空いた所へ逃がす
+      // 押した位置の項目が強調されて写らないよう、マウスをサイドバーの空いた所へ動かす
       await page.mouse.move(150, 450)
       await hideBackground(page)
     },

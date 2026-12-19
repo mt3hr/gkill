@@ -33,10 +33,10 @@ export default [
     },
   },
   {
-    // ログの深刻度を機械で固定する。src/client には console.log / console.info が
-    // 1件も無く、エラーは console.error、想定内の劣化は console.warn、開発用の
+    // ログの深刻度の使い分けを自動チェックで守る。src/client には console.log / console.info が
+    // 1件も無く、エラーは console.error、想定内の機能低下は console.warn、開発用の
     // 詳細は console.debug という使い分けになっている。規約がどこにも無いので
-    // 慣習だけで支えられていて、次の1行で崩れる。allow に入っていない console.log は
+    // 慣習だけで保たれていて、次に足した1行で崩れうる。allow に入っていない console.log は
     // 「消し忘れた print デバッグ」なので、CI で止める。
     // 対象は src/client 本体のみ（__tests__ と src/tools は CLI 出力として log を使う）。
     name: 'app/no-console-log',
@@ -47,10 +47,10 @@ export default [
     },
   },
   {
-    // AGENTS.md「Naming convention (identifiers)」の機械化。
+    // AGENTS.md「Naming convention (identifiers)」の自動チェック。
     // 対象は src/client 本体のみ:
-    //  - .js/.mjs に当てるとルールがパーササービス要求でクラッシュするため files 必須
-    //  - __tests__ は camelCase 流儀なので対象外
+    //  - .js/.mjs に適用するとルールがパーササービス要求でクラッシュするため files 必須
+    //  - __tests__ は camelCase を使うので対象外
     //  - *.d.ts は外部API(CookieStore等)のミラーなので対象外
     name: 'app/naming-convention',
     files: ['src/client/**/*.{ts,mts,tsx,vue}'],
@@ -65,13 +65,13 @@ export default [
         // (3) enumメンバー = snake_case(GkillErrorCodes 等の実態)
         { selector: 'enumMember', format: ['snake_case'] },
         // (4) コンポーザブル useXxx / イベントコールバック onXxx = camelCase
-        //     ^use|on の直後が大文字のときだけ適用。use_reps 等の snake は既定則へ落ちる
+        //     ^use|on の直後が大文字のときだけ適用。use_reps 等の snake はデフォルトの規則が適用される
         {
           selector: ['variable', 'function', 'parameter', 'classProperty', 'classMethod'],
           filter: { regex: '^(use|on)[A-Z0-9]', match: true },
           format: ['camelCase'],
         },
-        // (5) CRUDリレーハンドラ束 xxxHandlers = camelCase
+        // (5) CRUDリレーハンドラをまとめたもの xxxHandlers = camelCase
         {
           selector: ['variable', 'parameter', 'classProperty'],
           filter: { regex: '[a-z0-9]Handlers$', match: true },
@@ -84,9 +84,9 @@ export default [
           selector: ['objectLiteralProperty', 'objectLiteralMethod', 'typeProperty', 'typeMethod'],
           format: null,
         },
-        // (7) 分割代入は元の名前を写すだけなので対象外
+        // (7) 分割代入は元の名前をコピーするだけなので対象外
         { selector: 'variable', modifiers: ['destructured'], format: null },
-        // (8) on_xxx(snake)は禁止 → onXxx(camelCase)へ寄せる
+        // (8) on_xxx(snake)は禁止 → onXxx(camelCase)に統一する
         {
           selector: ['variable', 'function', 'parameter', 'classProperty', 'classMethod'],
           filter: { regex: '^on_', match: true },
@@ -100,7 +100,7 @@ export default [
           format: ['snake_case', 'UPPER_CASE'],
           leadingUnderscore: 'allow',
         },
-        // (10) 既定: snake_case(データクラスのプロパティ/メソッド・ローカル変数・通常関数)
+        // (10) デフォルト: snake_case(データクラスのプロパティ/メソッド・ローカル変数・通常関数)
         {
           selector: 'default',
           format: ['snake_case'],
@@ -111,16 +111,16 @@ export default [
     },
   },
   {
-    // E2Eテストで「静かに成功するテスト」が再発しないようにする。
+    // E2Eテストで「気づかないうちに成功するテスト」が再発しないようにする。
     //
     // no-conditional-in-test:
     //   `if (await x.count() > 0) { ...本体... }` のように条件で包むと、
     //   要素が見つからないときに何も検証せずパスしてしまう。
-    //   対象が見つかることを前提にする（見つからなければ失敗する）書き方に寄せる。
-    //   待ってから掴みたい場合は crud-helpers の waitForKyouByText 等を使う。
+    //   対象が見つかることを前提にする（見つからなければ失敗する）書き方にする。
+    //   待ってから要素を取得したい場合は crud-helpers の waitForKyouByText 等を使う。
     //
     // no-wait-for-timeout:
-    //   固定時間のsleepは遅いマシンで足りずにフレークし、
+    //   固定時間のsleepは遅いマシンで足りずに不安定になり、
     //   速いマシンでは無駄に待つ。expect(...).toBeVisible() 等の
     //   自動リトライする待機に置き換える。
     //

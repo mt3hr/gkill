@@ -1,4 +1,4 @@
-# ADR-0410: 複数書き込みになる画面の操作は tx_id で束ねて commit_tx で確定する
+# ADR-0410: 複数書き込みになる画面の操作は tx_id でまとめて commit_tx で確定する
 
 | | |
 |---|---|
@@ -18,9 +18,9 @@ Web の追加画面（kc / lantana / nlog / timeis / urlog / mi / mirekyou の7�
 （追記: 連鎖削除の探索と tx の組み立ては [ADR-0636](0636-cascade-delete-on-the-server.md) でサーバの1実装へ移した。
 1つのトランザクションで確定するという判断はそのまま。）
 
-`tx_id` で束ねる仕組み（temp rep + `commit_tx`）は KFTL のために最初からあったが、ADR-0403 は
+`tx_id` でまとめる仕組み（temp rep + `commit_tx`）は KFTL のために最初からあったが、ADR-0403 は
 「TXID 指定時の `add_tag` は `added_tag` を返せず `registered_tag` を上げられない。しかも `commit_tx` は
-DB トランザクションではなく部分確定しうるので、束ねても原子性は買えない」として却下していた。
+DB トランザクションではなく部分確定しうるので、まとめても原子性は得られない」として却下していた。
 2026-09-15 に `commit_tx` が1つの SQLite トランザクションになり（ADR-0219）、後者の理由が消えた。
 ユーザーの指示は「フロント側の Add や Delete に tx 考慮を追加できるならそれがいい」。
 
@@ -40,9 +40,9 @@ registered_kyou」は「commit が終わってから」に読み替える。
 ## Rejected alternatives
 
 - **サーバに `/api/delete_kyou`（連鎖削除）を新設する** — 削除だけ別の原子性機構になる。`update_*` は
-  すでに `tx_id` を受けるので、クライアントで束ねれば同じ仕組みで足りる。
+  すでに `tx_id` を受けるので、クライアントでまとめれば同じ仕組みで足りる。
 - **書き込みが1件だけのときは tx を通さない分岐を残す** — 「1件なら直接、2件なら tx」の2経路になり、
-  テストと約束が倍になる。往復は commit と引き直しの分だけ増えるが、保存操作なので許容。
+  テストと決まりが倍になる。通信は commit と引き直しの分だけ増えるが、保存操作なので許容。
 - **tx 中の `add_tag` の応答から `added_tag` を取る** — 一時リポジトリにしか無いので取れない（`handle_add_tag.go`）。
   サーバは渡した内容をそのまま書くので、クライアントの Tag で足りる。`registered_tag` の消費側は `tag.tag`（名前）と id しか見ない。
 - **タグ履歴（前回のタグ・履歴チップ）を `add_tag` の成功時に積む** — tx 中はまだ付いていない。commit 後に
@@ -54,14 +54,14 @@ registered_kyou」は「commit が終わってから」に読み替える。
 
 ## Consequences
 
-- 保存の往復が commit と引き直しの分だけ増える（追加: `add_*` + `add_tag`×N + `commit_tx` + `get_kyou`）。
+- 保存の通信が commit と引き直しの分だけ増える（追加: `add_*` + `add_tag`×N + `commit_tx` + `get_kyou`）。
 - `commit_tx` の失敗は `FAILED_SAVE_NOTHING_SAVED_MESSAGE`（何も保存されていない）、連鎖削除の失敗は
   `FAILED_DELETE_KYOU_NOTHING_DELETED_MESSAGE`（何も削除されていない）で、文言が事実と一致する。
 - KFTL の `do_submit` も commit 失敗時に `discard_tx` する（以前は呼んでおらず temp に残っていた。commit が
   temp を消費するようになったので、成功時の discard は要らない）。
 - 単体テストの gkill_api モックには `generate_uuid` / `commit_tx` / `discard_tx` / `get_kyou`（`kyou_histories`）が要る。
-  無いと `run_in_tx` が throw し、画面は「保存に失敗」の経路に落ちる（テストは静かに通らない）。
-- `want_response_kyou` は tx 中は送らない（実 rep を読み直すだけで tx の内容は載らない。往復の無駄）。
+  無いと `run_in_tx` が throw し、画面は「保存に失敗」の経路に入る（テストは気づかないうちに通らない）。
+- `want_response_kyou` は tx 中は送らない（実 rep を読み直すだけで tx の内容は載らない。通信の無駄）。
 
 ## Evidence
 

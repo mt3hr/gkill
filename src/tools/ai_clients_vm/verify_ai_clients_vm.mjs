@@ -2,20 +2,20 @@
 // 編集前に読む: .claude/skills/gkill-build-test/SKILL.md「リリース前の AI 連携の検証（VM）」
 //
 // リリース前に、VM（導入動画の VM の ai_apps スナップショット。AI アプリが入っている）で
-// インストーラーの AI 連携が実際に動くことを確かめる。`npm run test_ai_clients_vm`（run_test_suite.mjs 経由）で走らせ、
+// インストーラーの AI 連携が実際に動くことを確かめる。`npm run test_ai_clients_vm`（run_test_suite.mjs 経由）で実行し、
 // 通ればリリースゲートが要る記録（test_ai_clients_vm）が付く。
 //
 //   1. いまのツリーで作ったインストーラー（npm run build_windows_installer）を VM に入れる。AI アプリは全部選ぶ（無人）
 //   2. 入った gkill_server の tree hash がいまのツリーと同じか（古いインストーラーで通しても意味がない）
-//   3. ai_clients detect で、全アプリに gkill の項が「gkill が書いたまま」（managed・read）で入ったか
+//   3. ai_clients detect で、全アプリに gkill の項目が「gkill が書いたまま」（managed・read）で入ったか
 //   4. 合言葉のメモを gkill に入れる（stdio の MCP。読み書きで起動して gkill_add_kmemo）
-//   5. 各 AI アプリの画面で質問し、合言葉を答えるか（利用者が VM の窓で聞き、ツールの使用を許可し、答えた合言葉を打ち込む。
+//   5. 各 AI アプリの画面で質問し、合言葉を答えるか（利用者が VM のウィンドウで聞き、ツールの使用を許可し、答えた合言葉を打ち込む。
 //      画面はスクリーンショットで残す）
-//   6. 保守モード（無人）で一部のアプリを外し、外したものだけ項が消えるか
-//   7. 残したアプリの項を利用者が書き換えたことにし（Antigravity の項に env を足す）、アンインストール（無人）で
-//      gkill が書いたままの項だけ消え、書き換えた項は残るか
+//   6. 保守モード（無人）で一部のアプリを外し、外したものだけ項目が消えるか
+//   7. 残したアプリの項目を利用者が書き換えたことにし（Antigravity の項目に env を足す）、アンインストール（無人）で
+//      gkill が書いたままの項目だけ消え、書き換えた項目は残るか
 //   8. サンプルデータ（ツリーの resources/gkill_sample_data/ にいまの gkill_server.exe を入れたもの。sample_data_vm.mjs）の
-//      LAUNCH・CONNECT・その項での MCP・DISCONNECT が通るか
+//      LAUNCH・CONNECT・その項目での MCP・DISCONNECT が通るか
 //
 // VM は導入動画と同じもの（src/tools/intro_video/。VirtualBox。ホストのハイパーバイザーを止めて動かす）。
 // 記録は build/ai_clients_vm/<tree の先頭7桁>/（result.json とスクリーンショット）。合言葉そのものは残さない。
@@ -41,7 +41,7 @@ const require = createRequire(import.meta.url)
 // インストーラーが入れる場所・クイックインストールのホーム
 const GUEST_APP = `C:\\Users\\${cfg.guestUser}\\AppData\\Local\\Programs\\gkill`
 const GUEST_HOME = `C:\\Users\\${cfg.guestUser}\\gkill`
-// アンインストールの後で detect を流すための gkill_server の写し（アンインストールで本体が消えるため）。サンプルデータの検証もこれを使う
+// アンインストールの後で detect を実行するための gkill_server のコピー（アンインストールで本体が消えるため）。サンプルデータの検証もこれを使う
 const GUEST_DETECT_EXE = `${GUEST_WORK}\\gkill_server_detect.exe`
 
 function detect(guest, exe) {
@@ -52,7 +52,7 @@ async function main() {
     const version = require(path.join(ROOT, 'package.json')).version
     const installer = path.join(ROOT, 'build', 'installer', 'out', `gkill_setup_${version}.exe`)
     if (!fs.existsSync(installer)) {
-        throw new Error(`インストーラーがありません: ${installer}\n  → いまのツリーで npm run build_windows_installer を流してから回す`)
+        throw new Error(`インストーラーがありません: ${installer}\n  → いまのツリーで npm run build_windows_installer を実行してから、もう一度実行する`)
     }
     if (!fs.existsSync(passwordFile)) {
         throw new Error(`VM の利用者のパスワードのファイルがありません: ${passwordFile}（導入動画の VM を npm run intro_video_vm -- create で作る）`)
@@ -74,7 +74,7 @@ async function main() {
     const vbox = createVBox()
     let finished = false
     try {
-        console.log(`AI 連携の検証: tree ${tree.slice(0, 7)} version ${version}。VM の窓を開いて起動します（スナップショット ${AI_APPS_SNAPSHOT}）`)
+        console.log(`AI 連携の検証: tree ${tree.slice(0, 7)} version ${version}。VM のウィンドウを開いて起動します（スナップショット ${AI_APPS_SNAPSHOT}）`)
         await powerOffVm(vbox, cfg.name)
         await runWhenUnlocked(vbox, ['snapshot', cfg.name, 'restore', AI_APPS_SNAPSHOT])
         await runWhenUnlocked(vbox, ['startvm', cfg.name, '--type=gui'])
@@ -107,14 +107,14 @@ async function main() {
             // 2. いまのツリーのインストーラーか
             const installedTree = parseServerTreeHash(guest.ps(`& ${psQuote(exe)} --gkill_home_dir ${psQuote(`${GUEST_WORK}\\version_home`)} --log none version`))
             if (!step('入った gkill_server がいまのツリーのもの', installedTree === tree,
-                installedTree === tree ? '' : `入ったのは ${installedTree ? installedTree.slice(0, 7) : '不明'}（npm run build_windows_installer を流し直す）`)) return
+                installedTree === tree ? '' : `入ったのは ${installedTree ? installedTree.slice(0, 7) : '不明'}（npm run build_windows_installer を実行し直す）`)) return
 
             // 3. 全アプリに managed・read で入ったか
             const statuses = detect(guest, exe)
             const { surfaces, missing } = surfacesFor(statuses)
             if (!step('スナップショットに AI アプリが全部入っている', missing.length === 0, missing.join(', '))) return
             const afterInstall = compareRegistrations(statuses, Object.fromEntries(AI_CLIENT_IDS.map((id) => [id, 'managed'])), { kind: 'read' })
-            step('インストールで全アプリに gkill の項が入った（gkill が書いたまま・読み取り）', afterInstall.length === 0, afterInstall.join(' / '))
+            step('インストールで全アプリに gkill の項目が入った（gkill が書いたまま・読み取り）', afterInstall.length === 0, afterInstall.join(' / '))
 
             // 4. 合言葉のメモを入れる
             const challenge = makeChallenge(crypto.randomBytes(8).toString('hex'))
@@ -149,13 +149,13 @@ async function main() {
             }
 
             // 6. 保守モードで一部を外す。
-            // Claude Desktop だけ先に閉じる（起動中の Claude Desktop には書かない約束。利用者も閉じてから行う）。
-            // ほかの AI アプリは開いたままにし、それらが起こした gkill（MCP サーバ）が exe を掴んでいても、
+            // Claude Desktop だけ先に閉じる（起動中の Claude Desktop には書かない決まり。利用者も閉じてから行う）。
+            // ほかの AI アプリは開いたままにし、それらが起動した gkill（MCP サーバ）が exe を使用中にしていても、
             // インストーラーが止めて上書きできることを確かめる（止めないと「使用中」で中止になる）
             guest.ps("Get-Process claude -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\WindowsApps\\Claude_*' -or $_.Path -like '*\\AnthropicClaude\\*' } | Stop-Process -Force")
             await sleep(5000)
-            // 保守モードの前の AI アプリの設定を持ち帰る（アプリを使った後に gkill の項が「書き換えられた」と見えたとき、何が足されたかを見るため）。
-            // 中身を読んで手元に書く（Copy-Item は、アプリが開いたままのファイルを黙って写せないことがある）
+            // 保守モードの前の AI アプリの設定を持ち帰る（アプリを使った後に gkill の項目が「書き換えられた」と見えたとき、何が足されたかを見るため）。
+            // 中身を読んで手元に書く（Copy-Item は、アプリが開いたままのファイルをコピーできないのにエラーも出ないことがある）
             for (const [relative, saveAs] of [['.codex\\config.toml', 'codex_config_before_maintenance.toml'], ['.gemini\\config\\mcp_config.json', 'antigravity_mcp_config_before_maintenance.json']]) {
                 try {
                     const content = guest.ps(`$file = Join-Path $env:USERPROFILE ${psQuote(relative)}\nif (Test-Path $file) { Get-Content -Raw -Encoding UTF8 $file }`)
@@ -173,9 +173,9 @@ async function main() {
             step('保守モード（AI 連携の設定を変える）', maintCode === 0, `終了コード ${maintCode}（始める前に AI アプリの gkill が ${mcpBefore} 個動いていた）`)
             const afterMaint = compareRegistrations(detect(guest, exe),
                 Object.fromEntries(AI_CLIENT_IDS.map((id) => [id, MAINTENANCE_KEEP.includes(id) ? 'managed' : 'none'])))
-            step(`保守モードで外したアプリだけ項が消えた（残す: ${MAINTENANCE_KEEP.join(', ')}）`, afterMaint.length === 0, afterMaint.join(' / '))
+            step(`保守モードで外したアプリだけ項目が消えた（残す: ${MAINTENANCE_KEEP.join(', ')}）`, afterMaint.length === 0, afterMaint.join(' / '))
 
-            // 7. 利用者が書き換えた項はアンインストールで残る
+            // 7. 利用者が書き換えた項目はアンインストールで残る
             guest.ps(`Copy-Item -Force ${psQuote(exe)} ${psQuote(GUEST_DETECT_EXE)}`)
             guest.ps([
                 `$file = Join-Path $env:USERPROFILE '.gemini\\config\\mcp_config.json'`,
@@ -184,19 +184,19 @@ async function main() {
                 '[System.IO.File]::WriteAllText($file, ($json | ConvertTo-Json -Depth 20), (New-Object System.Text.UTF8Encoding($false)))',
             ].join('\n'))
             const edited = compareRegistrations(detect(guest, GUEST_DETECT_EXE), { antigravity: 'modified' })
-            step('利用者が書き換えた項を detect が modified と見る', edited.length === 0, edited.join(' / '))
+            step('利用者が書き換えた項目を detect が modified と見る', edited.length === 0, edited.join(' / '))
             const uninstallCode = await runFromDesktop(agent, guest, {
                 name: 'uninstall', exe: `${GUEST_APP}\\unins000.exe`, timeoutMs: 600000,
                 args: ['/VERYSILENT', '/SUPPRESSMSGBOXES', `/LOG=${GUEST_WORK}\\uninstall.log`],
             })
             pullLog('uninstall.log')
             step('アンインストール', uninstallCode === 0, `終了コード ${uninstallCode}`)
-            // アンインストーラーは自分を消すために子を起こして先に戻るので、本体が消えるまで待つ
+            // アンインストーラーは自分を消すために子プロセスを起動して先に戻るので、本体が消えるまで待つ
             await waitFor(() => guest.ps(`Test-Path ${psQuote(exe)}`).trim() === 'False', { timeoutMs: 300000, intervalMs: 5000, what: 'gkill_server.exe が消えること' })
             await sleep(3000)
-            // 書き換えた項は残し、gkill の記録からは外す（もう gkill の項ではないので、detect は other と見る）
+            // 書き換えた項目は残し、gkill の記録からは外す（もう gkill の項目ではないので、detect は other と見る）
             const afterUninstall = compareRegistrations(detect(guest, GUEST_DETECT_EXE), { claude_code: 'none', antigravity: 'other' })
-            step('アンインストールで gkill が書いたままの項だけ消え、書き換えた項は残った', afterUninstall.length === 0, afterUninstall.join(' / '))
+            step('アンインストールで gkill が書いたままの項目だけ消え、書き換えた項目は残った', afterUninstall.length === 0, afterUninstall.join(' / '))
 
             // 8. サンプルデータ（いまのツリーのサンプルデータといまの exe。リリースの zip と同じ組み合わせ）
             await verifySampleDataInVm({ vbox, agent, guest, guestExe: GUEST_DETECT_EXE, outDir, step })

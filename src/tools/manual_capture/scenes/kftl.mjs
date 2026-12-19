@@ -1,6 +1,6 @@
 // メモ帳の場面。
 // マニュアル: resources/manual_src/{lang}/kftl.html・kftl-syntax.html
-// メモ帳の画面（/kftl）は準備ができた印を出さないので、記録ビューの「＋」→「メモ帳」で開くダイアログを撮る（同じメモ帳）。
+// メモ帳の画面（/kftl）は準備ができたことを示す属性を付けないので、記録ビューの「＋」→「メモ帳」で開くダイアログを撮る（同じメモ帳）。
 
 import { examplesFor } from './examples.mjs'
 

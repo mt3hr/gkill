@@ -1,5 +1,5 @@
-// ホストから VM の中の入力係（vm/agent.ps1）へ話す口と、台本から使う入力の道具（input）。
-// 入力係とは TCP で 1行1件の JSON をやり取りする（要求1つに応答1つ、順番どおり）。
+// ホストから VM の中の入力エージェント（vm/agent.ps1）との通信と、台本から使う入力の道具（input）。
+// 入力エージェントとは TCP で 1行1件の JSON をやり取りする（要求1つに応答1つ、順番どおり）。
 import net from 'node:net'
 import { elementCenterOnScreen, mousePath, rectCenter } from './motion.mjs'
 import { waitFor } from './vbox.mjs'
@@ -10,7 +10,7 @@ export async function connectAgent({ host = '127.0.0.1', port, timeoutMs = 30000
         s.setTimeout(timeoutMs)
         s.once('connect', () => resolve(s))
         s.once('error', reject)
-        s.once('timeout', () => reject(new Error('入力係への接続が時間切れになりました')))
+        s.once('timeout', () => reject(new Error('入力エージェントへの接続が時間切れになりました')))
     })
     socket.setEncoding('utf8')
     let buffer = ''
@@ -27,7 +27,7 @@ export async function connectAgent({ host = '127.0.0.1', port, timeoutMs = 30000
         }
     })
     socket.on('error', (e) => { for (const w of waiting.splice(0)) w.reject(e) })
-    socket.on('close', () => { for (const w of waiting.splice(0)) w.reject(new Error('入力係との接続が切れました')) })
+    socket.on('close', () => { for (const w of waiting.splice(0)) w.reject(new Error('入力エージェントとの接続が切れました')) })
     return {
         // timeoutMs を過ぎても応答が無ければ接続を切って投げる。VM の中の Windows が固まると応答は二度と来ないので、
         // 待ち続けない（Hyper-V の上の VirtualBox で、撮影の途中に固まって何十分も待ち続けたことがあった）。
@@ -35,7 +35,7 @@ export async function connectAgent({ host = '127.0.0.1', port, timeoutMs = 30000
         async request(op, args = {}, { timeoutMs = 120000 } = {}) {
             const line = await new Promise((resolve, reject) => {
                 const timer = setTimeout(() => {
-                    reject(new Error(`入力係の ${op} が ${Math.round(timeoutMs / 1000)} 秒たっても応答しません（VM の中の Windows が固まっていないか確かめてください）`))
+                    reject(new Error(`入力エージェントの ${op} が ${Math.round(timeoutMs / 1000)} 秒たっても応答しません（VM の中の Windows が固まっていないか確かめてください）`))
                     socket.destroy()
                 }, timeoutMs)
                 waiting.push({
@@ -45,7 +45,7 @@ export async function connectAgent({ host = '127.0.0.1', port, timeoutMs = 30000
                 socket.write(JSON.stringify({ op, ...args }) + '\n')
             })
             const res = JSON.parse(line)
-            if (!res.ok) throw new Error(`入力係の ${op} が失敗しました: ${res.error}`)
+            if (!res.ok) throw new Error(`入力エージェントの ${op} が失敗しました: ${res.error}`)
             return res
         },
         close() {
@@ -54,7 +54,7 @@ export async function connectAgent({ host = '127.0.0.1', port, timeoutMs = 30000
     }
 }
 
-// 入力係が応答するまで待つ（VM の起動とサインインを含む）
+// 入力エージェントが応答するまで待つ（VM の起動とサインインを含む）
 export async function waitForAgent({ port, timeoutMs = 600000 }) {
     return waitFor(async () => {
         const agent = await connectAgent({ port, timeoutMs: 5000 })
@@ -65,7 +65,7 @@ export async function waitForAgent({ port, timeoutMs = 600000 }) {
             agent.close()
             throw e
         }
-    }, { timeoutMs, intervalMs: 3000, what: '入力係（agent.ps1）の応答' })
+    }, { timeoutMs, intervalMs: 3000, what: '入力エージェント（agent.ps1）の応答' })
 }
 
 // 台本から使う入力の道具。位置は Playwright の要素・UI Automation の名前・画面座標のどれでも渡せる

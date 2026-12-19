@@ -1,6 +1,6 @@
-﻿# VM の起動のたびに SYSTEM で流れる（unattended install の後処理が登録したタスク gkill_intro_video_boot）。
-# 管理者の権限が要る設定だけをここに置く（guestcontrol の手続きは UAC で権限を落とされるため）。
-# 何度流しても同じ結果になるように書く。設定値は guest_config.json（ホストの create_vm.mjs が置く）から読む。
+﻿# VM の起動のたびに SYSTEM で実行される（unattended install の後処理が登録したタスク gkill_intro_video_boot）。
+# 管理者の権限が要る設定だけをここに置く（guestcontrol で実行する処理は UAC で権限を下げられるため）。
+# 何度実行しても同じ結果になるように書く。設定値は guest_config.json（ホストの create_vm.mjs が置く）から読む。
 $ErrorActionPreference = 'Continue'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Start-Transcript -Path (Join-Path $dir 'boot.log') -Append | Out-Null
@@ -11,7 +11,7 @@ function Set-Reg([string]$Path, [string]$Name, $Value, [string]$Type = 'DWord') 
     New-ItemProperty -Path $Path -Name $Name -Value $Value -PropertyType $Type -Force | Out-Null
 }
 
-# 1. 入力係と CDP の口。NAT のゲートウェイ（= ホストの 127.0.0.1 からのポート転送）からだけ受ける
+# 1. 入力エージェントと CDP の受信ポート。NAT のゲートウェイ（= ホストの 127.0.0.1 からのポート転送）からだけ受ける
 $rules = @(
     @{ Name = 'gkill_intro_video_agent'; Port = [int]$config.agentGuestPort },
     @{ Name = 'gkill_intro_video_cdp'; Port = [int]$config.cdpGuestPort }
@@ -21,7 +21,7 @@ foreach ($rule in $rules) {
     New-NetFirewallRule -Name $rule.Name -DisplayName $rule.Name -Direction Inbound -Protocol TCP `
         -LocalPort $rule.Port -RemoteAddress $config.natGateway -Action Allow -Profile Any | Out-Null
 }
-# Edge のリモートデバッグはループバックでしか受けないので、外向きの口から中継する
+# Edge のリモートデバッグはループバックでしか受けないので、外向きのポートから中継する
 netsh interface portproxy delete v4tov4 listenaddress=0.0.0.0 listenport=$($config.cdpGuestPort) 2>$null | Out-Null
 netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=$($config.cdpGuestPort) connectaddress=127.0.0.1 connectport=$($config.edgeDebugPort) | Out-Null
 
@@ -29,7 +29,7 @@ netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=$($config.
 Set-Service -Name w32time -StartupType Disabled -ErrorAction SilentlyContinue
 Stop-Service -Name w32time -Force -ErrorAction SilentlyContinue
 
-# 3. 撮影用の利用者を管理者にする。無人インストールの応答ファイルのグループ指定が、Windows 11 の新しい版では
+# 3. 撮影用の利用者を管理者にする。無人インストールの応答ファイルのグループ指定が、Windows 11 の新しいバージョンでは
 #    効かないことがあった（利用者が Users だけになり、この VM に使える管理者がいなくなる）。
 #    S-1-5-32-544 = BUILTIN\Administrators（表示名は言語で変わるので SID で引く）。反映は次のサインインから。
 #    利用者は名前ではなく Get-LocalUser のオブジェクト（SID）で渡す。コンピューター名と同じ名前だと
@@ -48,7 +48,7 @@ Set-Reg $winlogon 'DefaultPassword' $config.password 'String'
 Set-Reg $winlogon 'DefaultDomainName' $env:COMPUTERNAME 'String'
 Remove-ItemProperty -Path $winlogon -Name 'AutoLogonCount' -ErrorAction SilentlyContinue
 
-# 4. 入力係をサインインのたびに起動する（対話のセッションで。管理者の窓にも入力を届けるため最上位の権限）
+# 4. 入力エージェントをサインインのたびに起動する（対話のセッションで。管理者のウィンドウにも入力を届けるため最上位の権限）
 $agentPath = Join-Path $dir 'agent.ps1'
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$agentPath`""
 # 利用者は「コンピューター名\利用者名」で指定する。名前だけ（SID を渡しても内部で名前に戻る）だと、
@@ -72,7 +72,7 @@ powercfg /change standby-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
 
 # 6. Edge の初回の案内・サインイン・おすすめを出さない。
-#    ポリシーを置くと Edge の設定メニューに「組織が管理」と出る。映る場面ができたら段4で見直す
+#    ポリシーを置くと Edge の設定メニューに「組織が管理」と出る。映る場面ができたらステップ4で見直す
 $edge = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'
 foreach ($pair in @(
         @('HideFirstRunExperience', 1), @('BrowserSignin', 0), @('SyncDisabled', 1),

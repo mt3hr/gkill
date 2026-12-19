@@ -1,12 +1,12 @@
 // 読み上げ（`npm run intro_video_tts -- --lang ja|en|all`）。説明文（narration/<lang>.json）を字幕と同じ区切りに分け、
 // 読みの辞書（narration/reading.<lang>.json）を通して、区切りごとに音声を作り、間を挟んで場面ごとの WAV にする。
-// build/video/tts/<lang>/ に <場面>.wav と manifest.json（場面ごとの音声の長さ・字幕の区切りの時刻・作り直しの鍵）を置く。
+// build/video/tts/<lang>/ に <場面>.wav と manifest.json（場面ごとの音声の長さ・字幕の区切りの時刻・作り直しを判定するキー）を置く。
 // 撮影（capture_vm）は manifest の音声の長さで場面を待ち、合成（compose）は同じ manifest で音声と字幕を置く。
-//   ja: VOICEVOX エンジン（HTTP）。INTRO_VIDEO_VOICEVOX_URL（既定 http://127.0.0.1:50021）。応答が無く、
+//   ja: VOICEVOX エンジン（HTTP）。INTRO_VIDEO_VOICEVOX_URL（デフォルト http://127.0.0.1:50021）。応答が無く、
 //       INTRO_VIDEO_VOICEVOX_RUN にエンジンの run.exe があれば、ここで起動して終わったら止める
 //   en: Piper（piper-tts の CLI）。INTRO_VIDEO_PIPER_PYTHON に piper-tts を入れた Python、
 //       INTRO_VIDEO_PIPER_VOICES に声のモデル（<名前>.onnx と .onnx.json）を置いたフォルダ
-// 区切りごとの音声は build/video/cache/tts/ にキャッシュする（鍵は声と読み上げの文面）。--fresh で作り直す。
+// 区切りごとの音声は build/video/cache/tts/ にキャッシュする（キーは声と読み上げの文面）。--fresh で作り直す。
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
@@ -31,7 +31,7 @@ export function parseTtsArgs(argv) {
                 break
             }
             case '--fresh': options.fresh = true; break
-            default: throw new Error(`知らない引数です: ${argv[i]}`)
+            default: throw new Error(`不明な引数です: ${argv[i]}`)
         }
     }
     return options
@@ -153,7 +153,7 @@ async function makeLang(lang, { fresh }) {
                 if (fresh || !fs.existsSync(cacheFile)) {
                     engine ??= voice.engine === 'voicevox' ? await openVoicevox() : openPiper()
                     const bytes = await engine.synthesize(voice, cue.spoken, path.join(outDir, '_piper.wav'))
-                    parseWav(bytes) // 壊れた音声をキャッシュに残さない
+                    parseWav(bytes) // 正しく読めない音声をキャッシュに残さない
                     fs.writeFileSync(cacheFile, bytes)
                     made++
                 } else {

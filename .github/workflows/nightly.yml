@@ -1,21 +1,21 @@
 name: Nightly
 
-# 夜間に回す重いチェック。
-# CI (ci.yml) は push / PR 用の「速い層」で、E2E / Android / Wear OS / 脆弱性検査を
+# 夜間に実行する、時間のかかるチェック。
+# CI (ci.yml) は push / PR 用の、短時間で終わるもので、E2E / Android / Wear OS / 脆弱性検査を
 # 外している (ローカルの `npm test` は build_test_server から始まり30分近くかかるため)。
-# それらをまとめてここで毎日回す。
+# それらをまとめてここで毎日実行する。
 #
-# 各ジョブは独立。E2E と Android/Wear は既知フレーク (mi-operations 2本 /
-# add-dialog-crud / delete-crud。全体負荷依存で Mi 板変更・MiReKyou ダイアログ系も
-# 揺れることが 点検ランで観測された) があるため continue-on-error のままにし、
-# 安定したら外していく。govulncheck / npm_audit にはフレーク要因が無いので
-# fail-closed (指摘 F-009)。外部 advisory の増減で赤くなるのは
-# 「新しい既知脆弱性が届いた」という本物の信号で、握りつぶすと次の配布物へ入る。
+# 各ジョブは独立。E2E と Android/Wear は成功したり失敗したりすると分かっているテスト (mi-operations 2本 /
+# add-dialog-crud / delete-crud。全体の負荷によって Mi ボード変更・MiReKyou ダイアログ系も
+# 不安定になることが点検の実行で分かった) があるため continue-on-error のままにし、
+# 安定したら外していく。govulncheck / npm_audit には結果が不安定になる原因が無いので
+# fail-closed (指摘 F-009)。外部 advisory の増減で失敗するのは
+# 「新しい既知脆弱性が届いた」という本当の知らせで、無視すると次の配布物へ入る。
 # 例外は npm audit の「修正版の無い開発用依存」だけで、src/tools/npm_audit_allowlist.json に
-# advisory を名指しして書く（本番依存・対象範囲の変化・見直し期限切れは落とす。ADR-0902）。
+# advisory を1つずつ書く（本番依存・対象範囲の変化・見直し期限切れは失敗にする。ADR-0902）。
 #
-# すべて ubuntu-latest で回す。Windows は並列プロセス過多で 0xC0000142 の
-# 偽失敗が出るため、夜間の自動実行には向かない。
+# すべて ubuntu-latest で実行する。Windows は並列プロセスが多すぎて 0xC0000142 が
+# 出て、処理に問題がなくてもテストが失敗することがあるため、夜間の自動実行には向かない。
 on:
   schedule:
     # 毎日 15:17 UTC。分をずらして GitHub 側のスケジュール混雑ピークを避ける
@@ -32,7 +32,7 @@ jobs:
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
-    # 既知フレークがあるので、E2Eの flake で夜間全体を赤にしない
+    # 結果が不安定なテストがあるので、E2E テストの不安定さで夜間テスト全体を失敗扱いにしない
     continue-on-error: true
     # テスト本体だけで35分前後かかり、準備を含めたジョブ全体は40分前後になる。
     # 45分だと、playwright install --with-deps の apt 取得が遅い回に上限を超えて結果ごと失われた
@@ -62,7 +62,7 @@ jobs:
 
       # run-e2e.mjs は build/test_bin/ の gkill_server だけを起動する（PATH は探さない）。
       # gkill_server は embed/i18n/locales が無いと起動時に panic するので、
-      # build_test_server が prepare_install で埋め込み資産一式
+      # build_test_server が prepare_install で埋め込みファイル一式
       # (locales / version.json / フロントビルド) を用意してから go build -o で作る。
       # 開発機の npm test と同じ手順。
       - name: Build test gkill_server (frontend build + embed assets + go build)
@@ -73,7 +73,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       # run-e2e.mjs が gkill_server と Vite を空きポートで自動起動・停止し、
-      # Playwright を回す。
+      # Playwright を実行する。
       - name: Run E2E tests
         run: node src/client/__tests__/e2e/run-e2e.mjs
 
@@ -106,7 +106,7 @@ jobs:
             src/wear_os/gradle/libs.versions.toml
             src/wear_os/gradle/wrapper/gradle-wrapper.properties
 
-      # test_android / test_wear_os は node 製ラッパー (gradle_test.mjs) 経由で走る
+      # test_android / test_wear_os は node 製ラッパー (gradle_test.mjs) 経由で実行される
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -150,7 +150,7 @@ jobs:
         run: npm ci
 
       # api パッケージの init() は embed/i18n/locales を読み、無いと panic する。
-      # govulncheck は解析のためにビルドを通すので、埋め込み資産が要る。
+      # govulncheck は解析のためにビルドを行うので、埋め込みファイルが要る。
       # Vite のビルドは不要なので locales と version.json だけ用意する。
       - name: Prepare embedded assets
         run: |
@@ -163,16 +163,16 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@latest
           "$(go env GOPATH)/bin/govulncheck" ./...
 
-      # govulncheck は GOOS に合うファイルだけを見る。配布物の主役は Windows 版なので、
+      # govulncheck は GOOS に合うファイルだけを見る。主な配布物は Windows 版なので、
       # Windows でだけ組み込まれるコード（サービス・タスク・レジストリなど）と依存も見る（ADR-0717）。
       # `go run` に GOOS を渡すと govulncheck 自身が Windows 用にビルドされて動かないので、入れたものを呼ぶ
       - name: govulncheck (GOOS=windows)
         working-directory: src/server
         run: GOOS=windows "$(go env GOPATH)/bin/govulncheck" ./...
 
-      # プラグインは1つずつ独立した go.mod を持つので、上の ./... には入らない。
+      # プラグインは1つずつ独立した go.mod を持つので、上の ./... には含まれない。
       # Windows 版の配布物（プラグインの zip とインストーラー）に入るので、同じく既知の脆弱性を見る（ADR-0716）。
-      # モジュールの列挙は src/tools/test_plugins.mjs と同じ（go.mod を持つディレクトリを再帰で拾う）
+      # モジュールの列挙は src/tools/test_plugins.mjs と同じ（go.mod を持つディレクトリを再帰で探す）
       - name: govulncheck (plugins)
         run: |
           govulncheck_bin="$(go env GOPATH)/bin/govulncheck"
@@ -213,8 +213,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # high 以上の脆弱性がある依存を検出する。閾値未満は落とさない。
-      # 判定は npm audit --audit-level=high と同じで、例外リストに名指しした開発用依存の advisory だけ
-      # 条件付きで通す（src/tools/npm_audit_gate.mjs。全依存と --omit=dev の2回 npm audit を回す）
+      # high 以上の脆弱性がある依存を検出する。それより低いものは失敗にしない。
+      # 判定は npm audit --audit-level=high と同じで、例外リストに1つずつ書いた開発用依存の advisory だけ
+      # 条件付きで許可する（src/tools/npm_audit_gate.mjs。全依存と --omit=dev の2回 npm audit を実行する）
       - name: npm audit
         run: node src/tools/npm_audit_gate.mjs

@@ -26,7 +26,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 > `upload_files` / `upload_gpslog_files` / `upload_skill` / `browse_zip_contents` /
 > `get_idf_kyou_by_relative_path` / `get_kyous_mcp` / `get_rep_infos_mcp` の7本は、
 > **ハンドラ内部で `getAccountFromSessionID` を呼んでセッションを検証**する
-> （MCP 用の2本は、アカウント→端末→リポジトリの3段をまとめた `resolveSelfAuthContext` 経由）。
+> （MCP 用の2本は、アカウント→端末→リポジトリの3段階をまとめた `resolveSelfAuthContext` 経由）。
 > ミドルウェアを通さないのは、これらがマルチパート相当の大きなボディや
 > 独自のリクエスト形式を扱うため。無認証経路の本文上限はルート表の `Body` 列で経路別に掛ける
 > （`bodyAuth` = 認証付き経路と同じ 32MB・読み取り5分、`bodyUpload` = 1GB・読み取り30分。
@@ -60,7 +60,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 
 - **正常:** HTTP 200 + `errors` が `[]`（要素なし）
 - **失敗:** `error_code` に応じた 400/401/403/404/409/413/429/500 + `errors` に詳細あり
-- 対応表の正本は `src/server/gkill/api/message/http_status.go`
+- 対応表の定義元は `src/server/gkill/api/message/http_status.go`
 - **ボディの形はステータスによらず同じ。** `error_code` は本文にしか入っていないので、
   ステータスで打ち切らずに本文を読むこと
 
@@ -76,10 +76,10 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 
 | フィールド | 型 | 説明 |
 |---|---|---|
-| `words` | []string \| null | 検索キーワード（`words`/`not_words` のどちらかが非nullでテキスト検索有効。`[]` は「語なし」で素通し。照合規則は下記の「`words` / `not_words` の照合規則」） |
+| `words` | []string \| null | 検索キーワード（`words`/`not_words` のどちらかが非nullでテキスト検索有効。`[]` は「語なし」で絞り込まない。一致判定の規則は下記の「`words` / `not_words` の一致判定の規則」） |
 | `words_and` | bool | `words` をAND条件にするか（false=OR） |
-| `not_words` | []string \| null | 除外キーワード（対象列と付随テキストに含む記録を落とす。ID は見ない） |
-| `semantic_text` | string \| null | 意味検索の検索文（null=使わない。空文字は「条件なし」と同じ）。ほかの条件で残った記録を、意味の近い 30 件へ絞る。返る順は日時順のまま。`words` と同時に指定すると両方が効く。`add_tag` と共有では受け付けない（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
+| `not_words` | []string \| null | 除外キーワード（対象列と付随テキストに含む記録を除外する。ID は見ない） |
+| `semantic_text` | string \| null | 意味検索の検索文（null=使わない。空文字は「条件なし」と同じ）。ほかの条件で残った記録を、意味の近い 30 件へ絞る。返る順は日時順のまま。`words` と同時に指定すると両方で絞り込む。`add_tag` と共有では受け付けない（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | `tags` | []string \| null | タグ名一覧（非nullでタグフィルタ有効） |
 | `tags_and` | bool | `tags` をAND条件にするか |
 | `reps` | []string \| null | リポジトリ名一覧（非nullでリポジトリフィルタ有効。下記の注を参照） |
@@ -88,16 +88,16 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 | `calendar_start_time` | string \| null | 検索開始日時（RFC3339。開始/終了のどちらかが非nullで日付範囲フィルタ有効） |
 | `calendar_end_time` | string \| null | 検索終了日時（RFC3339） |
 | `playing_time` | string \| null | 非nullならその時刻に実行中のTimeIsを検索 |
-| `mi_board_name` | string \| null | 非nullならそのMi板だけに絞る（null=すべて） |
+| `mi_board_name` | string \| null | 非nullならそのMiボードだけに絞る（null=すべて） |
 | `only_latest_data` | bool | 最新データのみ取得するか |
 | `include_deleted_data` | bool | 削除済みデータを含めるか |
 
 > ページング用の `page` / `page_size` フィールドは存在しない。`FindQuery` にページング機構はない。
 > かつての `use_*` 有効化フラグ群は全廃された（値のnull判定に一本化）。
 
-**`words` / `not_words` の照合規則**（部分一致・大小無視。SQL の `GenerateFindSQLCommon`、Go の `find_word.MatchLoweredWords`、プラグイン SDK の `Query.MatchText` が同じ規則。正本は [ADR-0113](../adr/0113-word-filter-columns-and-id-prefix.md)、ID の語長は [ADR-0114](../adr/0114-word-filter-id-prefix-needs-seven-chars.md)）:
+**`words` / `not_words` の一致判定の規則**（部分一致・大小無視。SQL の `GenerateFindSQLCommon`、Go の `find_word.MatchLoweredWords`、プラグイン SDK の `Query.MatchText` が同じ規則。定義元は [ADR-0113](../adr/0113-word-filter-columns-and-id-prefix.md)、ID の語の長さは [ADR-0114](../adr/0114-word-filter-id-prefix-needs-seven-chars.md)）:
 
-| 型 | 語を照合する列 |
+| 型 | 語を探す列 |
 |---|---|
 | kmemo | CONTENT |
 | urlog | URL / TITLE / DESCRIPTION |
@@ -110,14 +110,14 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 | rekyou / mirekyou | 参照先の記録で判定 |
 | git_commit_log | コミットメッセージ（コミットハッシュは ID として前方一致。語が7文字以上のとき） |
 | プラグイン | プラグインが決める（gkill 側は再判定しない）。型別リポジトリ経由（`rep_types` 指定）では上表と同じ列 |
-| 付随テキスト | TEXT（当たった記録を結果に合流させる） |
+| 付随テキスト | TEXT（一致した記録を結果に加える） |
 
-- 肯定語（`words`）は「対象列に含む **OR** ID が語で**始まる**」。ID は前方一致だけで、しかも語が **7文字以上**のときだけ見る。UUID 丸ごとの貼り付けや git の短縮ハッシュ（既定7文字）は引けるが、`8` / `a` のような短い語が ID の先頭に偶然当たって無関係な記録（git のコミットなど）が出ることはない（前方一致だけのころは1文字の語が 1/16 の ID に当たっていた）
+- 肯定語（`words`）は「対象列に含む **OR** ID が語で**始まる**」。ID は前方一致だけで、しかも語が **7文字以上**のときだけ見る。UUID 丸ごとの貼り付けや git の短縮ハッシュ（デフォルト7文字）は引けるが、`8` / `a` のような短い語が ID の先頭に偶然一致して無関係な記録（git のコミットなど）が出ることはない（前方一致だけのころは1文字の語が 1/16 の ID に一致していた）
 - 除外語（`not_words`）は「対象列と付随テキストに含まない」。**ID は見ない**
-- `words` が空で `not_words` だけのときは「素通しした全体から除外語のヒットを引く」（参照先に除外語がある rekyou も消える）
+- `words` が空で `not_words` だけのときは「絞り込まない全体から、除外語に一致した記録を除く」（参照先に除外語がある rekyou も消える）
 - 空文字・空白だけの語はサーバ入口で捨てられる（`[""]` は `[]` と同じ）
 
-**`reps` の意味論**（ここを取り違えると、エラーも警告も出ないまま結果だけが変わる）:
+**`reps` の意味**（ここを取り違えると、エラーも警告も出ないまま結果だけが変わる）:
 
 | 送った値 | 意味 |
 |---|---|
@@ -127,11 +127,11 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 
 絞り込みは「どのリポジトリを検索するか」ではなく「どの結果を残すか」で行う
 （サーバ内部で `Kyou.rep_name` を見る）。**`rep_name` が空の記録は残る** —— 追加直後の記録は
-キャッシュ表の `REP_NAME` がまだ空で、落とすと最大1分間その記録が一覧から消えるため。
+キャッシュ表の `REP_NAME` がまだ空で、除外すると最大1分間その記録が一覧から消えるため。
 仕組みの詳細は [sequence-diagrams.md](sequence-diagrams.md) の「7. Kyou 検索」を参照。
 
-なお **GUI（ライフログビュー / タスク）は常に非nullの `reps` を送る**（既定クエリが
-記録保管場所のチェック状態を配列として物質化するため）。「絞っていないつもり」でも
+なお **GUI（ライフログビュー / タスク）は常に非nullの `reps` を送る**（デフォルトクエリが
+記録保管場所のチェック状態を具体的な配列にして持つため）。「絞っていないつもり」でも
 この経路を通っている。
 
 ```json
@@ -176,7 +176,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 
 #### `/api/submit_kftl_text` — KFTLテキスト送信
 
-プレフィックスは**日本語と ASCII の2系統**があり、どちらも常に受理される（`kftl_factory.go:8-45`）。
+プレフィックスは**日本語と ASCII の2系統**があり、どちらも常に受け付けられる（`kftl_factory.go:8-45`）。
 
 | 用途 | 日本語 | ASCII |
 |---|---|---|
@@ -224,20 +224,20 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 }
 ```
 
-`create_app` は任意で、生成される記録の `create_app` / `update_app` に載る（省略時は `gkill_kftl` = メモ帳と同じ）。Wear companion は `gkill_wear` を送り、MCP の `gkill_submit_kftl` は送らない。`idempotency_key` も任意（同じキーの再送を1回の登録に畳む。Wear のワーカー再送と MCP が使う）。サーバは成功した送信の本文の指紋（本文と `create_app` の SHA-256）と `created[]` を利用者ごとに10分間控え、同じキー・同じ本文なら元の `created[]` を `replayed: true` で返し、同じキーで別の本文なら `ERR000423`（409）で何も書かない（[ADR-0510](../adr/0510-kftl-idempotency-key-carries-fingerprint-and-result.md)。2026-09-19 まで本文を見ず「成功・`created` 空」で返していた）。
+`create_app` は任意で、生成される記録の `create_app` / `update_app` に載る（省略時は `gkill_kftl` = メモ帳と同じ）。Wear companion は `gkill_wear` を送り、MCP の `gkill_submit_kftl` は送らない。`idempotency_key` も任意（同じキーの再送を1回の登録にまとめる。Wear のワーカー再送と MCP が使う）。サーバは成功した送信の本文のハッシュ値（本文と `create_app` の SHA-256）と `created[]` を利用者ごとに10分間保持し、同じキー・同じ本文なら元の `created[]` を `replayed: true` で返し、同じキーで別の本文なら `ERR000423`（409）で何も書かない（[ADR-0510](../adr/0510-kftl-idempotency-key-carries-fingerprint-and-result.md)。2026-09-19 まで本文を見ず「成功・`created` 空」で返していた）。
 
-`created[]` の要素は `{id, data_type, updated, related_time}`。記録本体（kmemo / mi / timeis 等）だけが載り、行から作られたタグ・テキストは載らない。`related_time` は書いた記録の関連時刻（打刻の終了は終了時刻。Web が実行中画面の引き直し基準に使う。2026-09-15 追加）。`updated: true` は新規作成ではなく既存レコードの更新（`/end` 系の打刻終了）を表す。確定は temp rep → `CommitTx` の1つの SQLite トランザクション（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)）なので、**途中で失敗すると何も残らず `created` は `[]`**になる（`null` ではない。2026-09-15 までは実 rep へ直書きで、そこまでに書けたぶんが載っていた）。冪等キーで畳まれた再送は実行されないが、`created` には元の送信の控えが `replayed: true` とともに載る（2026-09-19 まで空だった）。`related_time` は保存層と同じ秒精度。
+`created[]` の要素は `{id, data_type, updated, related_time}`。記録本体（kmemo / mi / timeis 等）だけが載り、行から作られたタグ・テキストは載らない。`related_time` は書いた記録の関連時刻（打刻の終了は終了時刻。Web が実行中画面の再取得の基準に使う。2026-09-15 追加）。`updated: true` は新規作成ではなく既存レコードの更新（`/end` 系の打刻終了）を表す。確定は temp rep → `CommitTx` の1つの SQLite トランザクション（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)）なので、**途中で失敗すると何も残らず `created` は `[]`**になる（`null` ではない。2026-09-15 までは実 rep へ直書きで、そこまでに書けたぶんが載っていた）。同じキーで1回にまとめられた再送は実行されないが、`created` には元の送信の結果が `replayed: true` とともに載る（2026-09-19 まで空だった）。`related_time` は保存層と同じ秒精度。
 
 失敗の返し方は2系統に分かれる（経緯は `documents/adr/0502-kftl-errors-are-per-line.md`）:
 
 | 失敗 | 応答 |
 |---|---|
-| 入力ミス（気分値が0-10の範囲外、終了対象の打刻が無い等） | **行ごとに** `ERR000416` を1件ずつ立て、行番号・行テキスト付きで HTTP 400。書き込み前の検査は全行を評価してから返すので、不正行が複数あっても1往復で全部分かる |
+| 入力ミス（気分値が0-10の範囲外、終了対象の打刻が無い等） | **行ごとに** `ERR000416` を1件ずつ作り、行番号・行テキスト付きで HTTP 400。書き込み前の検査は全行を評価してから返すので、不正行が複数あっても1回の送信で全部分かる |
 | サーバ側の失敗 | 従来どおり `ERR000351` 1件で HTTP 500 |
 
 #### `/api/parse_kftl_text` — KFTLテキストの解析だけ（書かない）
 
-Web のメモ帳が打鍵のたび（止まって300ms後）に投げて「おかしな行」をピンクにし、保存の直前にも投げて未知タグ・未知板名の確認に使う（`documents/adr/0507-kftl-single-implementation-on-server.md`）。解析は `submit_kftl_text` と同じ `kftl.KFTLStatement.prepareRequests`（行の解釈 → 全行の適用 → 繰り返しの展開）を通るので、ここで通った入力が送信で弾かれることは無い。内容の無い記録（種別だけ・空の本文・店名だけの支出）、付け先の無いタグ・関連時刻、読めない予定日時も `invalid_lines` に載る（[ADR-0508](../adr/0508-kftl-blank-records-are-input-errors.md)。保存マーカー「！」の行は値の行に数えない）。DB を読まないので `wrapAuth`（repositories 不要）。
+Web のメモ帳が文字を入力するたび（入力が止まって300ms後）に呼び出して誤りのある行をピンクにし、保存の直前にも呼び出して未知タグ・未知ボード名の確認に使う（`documents/adr/0507-kftl-single-implementation-on-server.md`）。解析は `submit_kftl_text` と同じ `kftl.KFTLStatement.prepareRequests`（行の解釈 → 全行の適用 → 繰り返しの展開）を通るので、ここで通った入力が送信で拒否されることは無い。内容の無い記録（種別だけ・空の本文・店名だけの支出）、付ける相手の無いタグ・関連時刻、読めない予定日時も `invalid_lines` に載る（[ADR-0508](../adr/0508-kftl-blank-records-are-input-errors.md)。保存マーカー「！」の行は値の行に数えない）。DB を読まないので `wrapAuth`（repositories 不要）。
 
 ```json
 // リクエスト例（\n は改行）
@@ -263,7 +263,7 @@ Web のメモ帳が打鍵のたび（止まって300ms後）に投げて「お�
   "messages": [],
   "errors": [],
   "invalid_lines": [
-    { "line_number": 3, "line_text": "/mood 8", "message": "おかしな行があります (line 3: \"/mood 8\"): 記号は行に単独で書き、値は次の行に書いてください" }
+    { "line_number": 3, "line_text": "/mood 8", "message": "書き方に誤りのある行があります (line 3: \"/mood 8\"): 記号は行に単独で書き、値は次の行に書いてください" }
   ],
   "tags": [],
   "tag_groups": [],
@@ -277,7 +277,7 @@ Web のメモ帳が打鍵のたび（止まって300ms後）に投げて「お�
 | `invalid_lines[]` | `{line_number（1始まり。0は行不明）, line_text, message（ローカライズ済。submit の `errors[].error_message` と同じ文面）}`。空なら送信してよい（null ではなく `[]`） |
 | `tags[]` | 送信すると付くタグ名（重複なし・出現順）。ブロックの中のタグも含む |
 | `tag_groups[]` | 記録ごとのタグの組（`[["食事", "朝"], ["昼"]]` の形の二重配列。組の中は重複なし・出現順、組は記録の登録順。タグの無い記録は入れず、繰り返し（`？？`）の展開で同じ組が続くときは1つにまとめる）。Web のメモ帳が**保存に成功したあと**に組ごとにタグ履歴（追加画面のタグ欄の候補）へ積む。1件も無ければ `[]` |
-| `mi_board_names[]` | Mi / MiReKyou に書かれた板名（空欄は含めない。既定板へは解決しない） |
+| `mi_board_names[]` | Mi / MiReKyou に書かれたボード名（空欄は含めない。デフォルトボードへは解決しない） |
 | `record_count` | 繰り返しを展開したあとの、書き込みの候補になる件数 |
 
 書き間違いが1行でもあると `tags` / `tag_groups` / `mi_board_names` は `[]`、`record_count` は 0 になる（行の適用で止まり、候補が確定しないため）。
@@ -348,10 +348,10 @@ Web のメモ帳が打鍵のたび（止まって300ms後）に投げて「お�
 
 | パス | 説明 |
 |---|---|
-| `/api/login` | ログイン（user_id + password_sha256 → session_id）。サーバは受け取った64桁hexを資格情報としてArgon2idで照合する。パスワード未設定のアカウントは常に不一致（fail-closed） |
+| `/api/login` | ログイン（user_id + password_sha256 → session_id）。サーバは受け取った64桁hexを資格情報としてArgon2idで検証する。パスワード未設定のアカウントは常に不一致（fail-closed） |
 | `/api/logout` | ログアウト。**セッションを解決できたときだけ削除**する（未認証で任意の session_id を投げても他人のセッションは消えない）。解決できなくても応答は成功のまま返す（べき等性を保ち、session_id が有効だったかを応答から読み取れないようにするため） |
 | `/api/reset_password` | パスワードリセット要求（管理者のみ）。対象アカウントのパスワードを無効化し、有効期限72時間のリセットトークンを発行する |
-| `/api/set_new_password` | 新パスワード設定（リセットトークン使用）。①IP単位のレート制限（ログインとは**別カウンタ**で15分10回）②`new_password_sha256` は64桁小文字hexでなければ拒否 ③トークンは constant-time 照合し期限も検証 ④成功時に**当該ユーザーの全ログインセッションを削除**する |
+| `/api/set_new_password` | 新パスワード設定（リセットトークン使用）。①IP単位のレート制限（ログインとは**別カウンタ**で15分10回）②`new_password_sha256` は64桁小文字hexでなければ拒否 ③トークンは constant-time で比較し期限も検証 ④成功時に**当該ユーザーの全ログインセッションを削除**する |
 | `/api/add_user` | アカウント追加。`user_id` は `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$` かつ `..` を含まないことを検証する（利用者IDがキャッシュディレクトリ名になるため）。応答の Account にパスワードは含まれない |
 | `/api/update_account_status` | アカウント状態更新（有効/無効） |
 
@@ -363,7 +363,7 @@ Web のメモ帳が打鍵のたび（止まって300ms後）に投げて「お�
 |---|---|---|
 | `/api/add_kmemo` | Kmemo | テキストメモ追加 |
 | `/api/add_kc` | KC | 数値記録追加 |
-| `/api/add_urlog` | URLog | ブックマーク追加。サーバが対象URLと favicon サービスへ外向き取得して空欄を補完する（`skip_fetch_metadata` / `skip_fetch_favicon`、いずれも既定 false = 取得する、で項目別に抑止可能。ID・関連時刻は抑止と無関係に必ず補完される） |
+| `/api/add_urlog` | URLog | ブックマーク追加。サーバが対象URLと favicon サービスへ外向き取得して空欄を補完する（`skip_fetch_metadata` / `skip_fetch_favicon`、いずれもデフォルト false = 取得する、で項目別に抑止可能。ID・関連時刻は抑止と無関係に必ず補完される） |
 | `/api/add_nlog` | Nlog | 支出記録追加 |
 | `/api/add_timeis` | TimeIs | 打刻（タイムスタンプ）追加 |
 | `/api/add_mi` | Mi | タスク追加 |
@@ -428,7 +428,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 
 | パス | 説明 |
 |---|---|
-| `/api/get_all_tag_names` | 全タグ名一覧取得。**対象の記録が削除済みのタグは語彙から落とす**（記録を削除してもタグ自体は追記型のため残る。素直に列挙すると0件しか返さない候補が溜まるので、カスケード削除ではなく列挙側で落とす。判定は最新版アドレス表で行い、表に載らない対象＝プラグイン・git などのタグは落とさない。「タグ名が実在するか」の検証には対象の生死を問わない `GetAllTagNamesIncludingDeletedTargets` が別にある。実装は `gkill_repositories.go`、経緯は `documents/adr/0112-tag-vocabulary-drops-dead-targets.md`） |
+| `/api/get_all_tag_names` | 全タグ名一覧取得。**対象の記録が削除済みのタグは一覧から除外する**（記録を削除してもタグ自体は追記型のため残る。そのまま列挙すると0件しか返さない候補が溜まるので、カスケード削除ではなく列挙する側で除外する。判定は最新版アドレス表で行い、表に載らない対象＝プラグイン・git などのタグは除外しない。「タグ名が実在するか」の検証には対象が削除済みかどうかを問わない `GetAllTagNamesIncludingDeletedTargets` が別にある。実装は `gkill_repositories.go`、経緯は `documents/adr/0112-tag-vocabulary-drops-dead-targets.md`） |
 | `/api/get_all_rep_names` | 全リポジトリ名一覧取得 |
 | `/api/get_tags_by_id` | 対象KyouのIDに紐づくタグ一覧取得 |
 | `/api/get_tag_histories_by_tag_id` | タグIDの履歴取得（Append-Only全バージョン） |
@@ -470,7 +470,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 
 | パス | 説明 |
 |---|---|
-| `/api/parse_kftl_text` | KFTLテキストの解析だけ。書き間違いを `invalid_lines`（行番号つき）で、付くタグを `tags`（記録ごとの組は `tag_groups`。保存成功後にタグ履歴へ積む単位）、板名を `mi_board_names` で返す。何も書かない（`wrapAuth`）。Web のメモ帳のピンク表示と未知タグ・板名の確認が使う |
+| `/api/parse_kftl_text` | KFTLテキストの解析だけ。書き間違いを `invalid_lines`（行番号つき）で、付くタグを `tags`（記録ごとの組は `tag_groups`。保存成功後にタグ履歴へ積む単位）、ボード名を `mi_board_names` で返す。何も書かない（`wrapAuth`）。Web のメモ帳のピンク表示と未知タグ・ボード名の確認が使う |
 | `/api/submit_kftl_text` | KFTLテキスト送信・パース・保存。応答の `created[]` に確定した記録が載る（失敗時は何も残らず空）。入力ミスは行ごとの `ERR000416`（HTTP 400）、サーバ障害は `ERR000351`（500）で返る。詳細は上の代表例と `documents/adr/0502-kftl-errors-are-per-line.md` |
 
 ## トランザクション（2件）
@@ -494,7 +494,7 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 
 | パス | 説明 |
 |---|---|
-| `/api/export_kyou_html` | いまの検索結果（`screen: "rykv"` または `"mi"`）を単一 HTML（または HTML ＋ 同名フォルダ）へ焼き込んで返す。記録の収集は共有（`get_shared_kyous`）と同じ1実装を通り、焼き込む設定は API キーを空へ潰し、チェックされていないタグ名・記録保管場所名（`mi` のときは出力対象外の板名 `mi_board_struct` も）を刈り取ってから載せる。ファイルそのものは body で返さず JSON に載せる（[ADR-0712](../adr/0712-export-delivery-is-base64-json.md)）。列に出ていないリポストは焼き込まない（型別データを列の記録の ID で絞る。[ADR-0422](../adr/0422-exported-html-keeps-only-what-was-chosen.md)）。予算に収まらないメディア・読めなかったファイル・プラグインの本文を落としたときは `partial: true` にし、何を落としたかを `messages` に warning の `MSG000096` で成功の `MSG000095` と並べて返す（焼き込みには入れない）。ガワ（出力テンプレート）が埋め込まれていないときだけ `ERR000455` で落ちる。エラーは `ERR000452`〜`ERR000456` |
+| `/api/export_kyou_html` | いまの検索結果（`screen: "rykv"` または `"mi"`）を単一 HTML（または HTML ＋ 同名フォルダ）へ埋め込んで返す。記録の収集は共有（`get_shared_kyous`）と同じ1実装を通り、埋め込む設定は API キーを空文字にし、チェックされていないタグ名・記録保管場所名（`mi` のときは出力対象外のボード名 `mi_board_struct` も）を取り除いてから載せる。ファイルそのものは body で返さず JSON に載せる（[ADR-0712](../adr/0712-export-delivery-is-base64-json.md)）。列に出ていないリポストは埋め込まない（型別データを列の記録の ID で絞る。[ADR-0422](../adr/0422-exported-html-keeps-only-what-was-chosen.md)）。容量の上限に収まらないメディア・読めなかったファイル・プラグインの本文を除外したときは `partial: true` にし、何を除外したかを `messages` に warning の `MSG000096` で成功の `MSG000095` と並べて返す（埋め込みには入れない）。出力テンプレートが埋め込まれていないときだけ `ERR000455` で失敗する。エラーは `ERR000452`〜`ERR000456` |
 
 ## 通知・プッシュ（2件）
 
@@ -515,17 +515,17 @@ CLI の `generate_semantic_cache` だけが使う。ベクトルの計算は CLI
 
 | パス | 説明 |
 |---|---|
-| `/api/get_semantic_pending_texts` | まだベクトルの無い文を、新しい記録のものから返す（1回に既定 2000 件・最大 5000 件。コード由来。`total_count` は全部の数）。`query` を渡すと、その検索条件に一致する記録の文だけ。`model_version` がサーバのモデルの版と違う・サーバにモデルが無いときは 409（ERR000472）。`query` 無しで `remove_unused` を立てると、使われなくなって 30 日過ぎたベクトルを先に消す |
-| `/api/add_semantic_vectors` | 計算したベクトルを保存する（`key` は上の応答のもの、`vector` は float32 のリトルエンディアンを base64 にしたもの）。版が違えば 409（ERR000472）、長さや値がおかしければ 400（ERR000469）で、1件も保存しない |
+| `/api/get_semantic_pending_texts` | まだベクトルの無い文を、新しい記録のものから返す（1回にデフォルト 2000 件・最大 5000 件。コード由来。`total_count` は全部の数）。`query` を渡すと、その検索条件に一致する記録の文だけ。`model_version` がサーバのモデルのバージョンと違う・サーバにモデルが無いときは 409（ERR000472）。`query` 無しで `remove_unused` を true にすると、使われなくなって 30 日過ぎたベクトルを先に消す |
+| `/api/add_semantic_vectors` | 計算したベクトルを保存する（`key` は上の応答のもの、`vector` は float32 のリトルエンディアンを base64 にしたもの）。バージョンが違えば 409（ERR000472）、長さや値が不正なら 400（ERR000469）で、1件も保存しない |
 
 ## MCP連携（2件 + MCPツール14個）
 
 | パス | 説明 |
 |---|---|
 | `/api/get_kyous_mcp` | MCP経由でのKyouデータ取得（IDFペイロードに`rep_name`/`is_image`等含む）。リクエストの `create_apps` / `update_apps` は「どのアプリが書いたか / 最後に更新したか」の許可リスト（`gkill_kftl` / `gkill_wear` / `gkill_mcp_readwrite` / `urlog_bookmarklet` など。null=フィルタ未使用、非nullの空配列=0件）。応答の各 `kyous[]` には `create_app` / `update_app` が常時載り、絞り込みの結果を応答から検証できる |
-| `/api/get_rep_infos_mcp` | rep名・rep種別・canonical_rep_types・プラグイン一覧の取得。`rep_infos[].indexed_at` はその rep の索引の最終更新時刻（RFC3339。索引を持つ rep のみ＝現状は IDF）で、**索引が止まっていることを検知できる**（rep に置いただけのファイルは update_cache を通すまで検索に出ず、警告も出ないため）。`attached_data_reps[]`（`{rep_name, data_kind}`。data_kind は tag / text / notification / gpslog）はタグ・テキスト・通知・GPSログの書き込み先 rep の一覧で、「add_tag / add_text がどこへ書かれるか」を書く前に知るためのもの。**`rep_infos` と混ぜてはいけない別リスト** —— `query.reps` へ渡すと Kyou の `rep_name` と一致せず静かに0件になる |
+| `/api/get_rep_infos_mcp` | rep名・rep種別・canonical_rep_types・プラグイン一覧の取得。`rep_infos[].indexed_at` はその rep の索引の最終更新時刻（RFC3339。索引を持つ rep のみ＝現状は IDF）で、**索引が止まっていることを検知できる**（rep に置いただけのファイルは update_cache を通すまで検索に出ず、警告も出ないため）。`attached_data_reps[]`（`{rep_name, data_kind}`。data_kind は tag / text / notification / gpslog）はタグ・テキスト・通知・GPSログの書き込み先 rep の一覧で、「add_tag / add_text がどこへ書かれるか」を書く前に知るためのもの。**`rep_infos` と混ぜてはいけない別リスト** —— `query.reps` へ渡すと Kyou の `rep_name` と一致せず、エラーも出ずに0件になる |
 
-MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_kyous`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_all_rep_names`, `gkill_get_gps_log`, `gkill_get_application_config`, `gkill_get_rep_infos`, `gkill_get_idf_file`, `gkill_get_kyou_history`, `gkill_get_skill_list`, `gkill_get_skill`）と、3サーバ共通のプラグインツール1つ（`gkill_get_plugin_list`。`src/server/gkill/mcp/plugin_tools.go` の `PLUGIN_TOOLS` を各サーバの `TOOLS` 配列に展開している）。`gkill_get_idf_file` はバックエンドの `/files/{repName}/{filePath}` エンドポイントをプロキシしてIDFファイルの実データを返す。`gkill_get_kyou_history` は型別の `/api/get_*`（`/api/get_kmemo` 等）が返す histories をそのまま返す ―― 削除済みの版も含むので、`gkill_get_kyous` からは見えなくなった記録を読み返す唯一の経路になる。`gkill_status` はバックエンドを叩かずに答えられる部分（サーバ種別・ツール一覧の世代 `schema_revision`・起動時刻）と、`/api/get_application_config` から取る接続先アカウントとビルド情報を返す（届かないときは `gkill_reachable:false`）。スキルの2本（と write / readwrite の `gkill_add_skill` / `gkill_update_skill`）は `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶ（ADR-0634。削除ツールは実装だけで公開していない）。
+MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_kyous`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_all_rep_names`, `gkill_get_gps_log`, `gkill_get_application_config`, `gkill_get_rep_infos`, `gkill_get_idf_file`, `gkill_get_kyou_history`, `gkill_get_skill_list`, `gkill_get_skill`）と、3サーバ共通のプラグインツール1つ（`gkill_get_plugin_list`。`src/server/gkill/mcp/plugin_tools.go` の `PLUGIN_TOOLS` を各サーバの `TOOLS` 配列に展開している）。`gkill_get_idf_file` はバックエンドの `/files/{repName}/{filePath}` エンドポイントをプロキシしてIDFファイルの実データを返す。`gkill_get_kyou_history` は型別の `/api/get_*`（`/api/get_kmemo` 等）が返す histories をそのまま返す ―― 削除済みのバージョンも含むので、`gkill_get_kyous` からは見えなくなった記録を読み返す唯一の経路になる。`gkill_status` はバックエンドを呼び出さずに答えられる部分（サーバ種別・ツール一覧の世代 `schema_revision`・起動時刻）と、`/api/get_application_config` から取る接続先アカウントとビルド情報を返す（届かないときは `gkill_reachable:false`）。スキルの2本（と write / readwrite の `gkill_add_skill` / `gkill_update_skill`）は `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶ（ADR-0634。削除ツールは実装だけで公開していない）。
 
 ## TLS・セキュリティ（1件）
 
@@ -561,8 +561,8 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 | 備考 | MCP の `gkill_get_plugin_list` に加え、Web UI のプラグイン一覧管理（`manage-plugin-list-dialog.vue`）および読み取り専用ガード（`use-plugin-rep-names.ts`）がこのエンドポイントを使う |
 | 備考 | `is_alive` は「プロセスが起動できて ping に応答したか」。**判定は必要ならプロセスを起動する**。データが取り込めているかは表さない。現に起動済みかを副作用なしで見るのは `process_running` |
 | 備考 | `last_error` はプラグイン stderr の末尾（直近約4KB。何も出ていなければ省略）。**索引構築の失敗はここには出ない**（タイムアウトやJSON不正は gkill 側で起きるため）—— そちらは `typed_index.last_build_error` を見る |
-| 備考 | `last_error` と `typed_index.last_build_error` は、返す直前に `message.RedactEnvironmentSpecific` を通してホームのユーザー名・メールアドレスをプレースホルダへ置き換える（プラグインは診断のために実パスを書いてよい前提で、伏せるのは gkill 側の責務。パスの形は残るので LocalSystem 起動でホームが化ける事故は診断できる）。MCP はこの2つを**中身ごと返さず** `has_last_error` / `has_last_build_error` だけを返す（[ADR-0707](../adr/0707-redact-environment-specific-strings.md)） |
-| 備考 | `typed_index` は provides を宣言した Kyou 提供プラグインの索引統計（宣言が無い・または `gpslog` のみなら省略）。`ok` / `state`（`never_built` / `failed` / `ok`。未構築と構築失敗を区別する）/ `last_build_error` / `last_attempt_at`（直近に構築を試みた時刻。バックオフ中はエラーすら出ないため要る）/ `record_count` / `oldest` / `newest`（related_time の範囲。0件なら省略）/ `truncated`（true なら `record_count` は実数より小さい）/ `built_at`（この統計の鮮度）。GPS の取り込み統計は別枠の `gps_index` |
+| 備考 | `last_error` と `typed_index.last_build_error` は、返す直前に `message.RedactEnvironmentSpecific` を通してホームのユーザー名・メールアドレスをプレースホルダへ置き換える（プラグインは診断のために実パスを書いてよい前提で、伏せるのは gkill 側の責務。パスの形は残るので LocalSystem 起動でホームが別のフォルダになった問題は診断できる）。MCP はこの2つを**中身ごと返さず** `has_last_error` / `has_last_build_error` だけを返す（[ADR-0707](../adr/0707-redact-environment-specific-strings.md)） |
+| 備考 | `typed_index` は provides を宣言した Kyou 提供プラグインの索引統計（宣言が無い・または `gpslog` のみなら省略）。`ok` / `state`（`never_built` / `failed` / `ok`。未構築と構築失敗を区別する）/ `last_build_error` / `last_attempt_at`（直近に構築を試みた時刻。バックオフ中はエラーすら出ないため要る）/ `record_count` / `oldest` / `newest`（related_time の範囲。0件なら省略）/ `truncated`（true なら `record_count` は実数より小さい）/ `built_at`（この統計を作った時刻）。GPS の取り込み統計は別枠の `gps_index` |
 
 ### get_plugin_content_html 詳細
 
@@ -573,7 +573,7 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 | レスポンス型 | `GetPluginContentHTMLResponse` |
 | レスポンスフィールド | `html` — iframe srcdoc に直接セット |
 | PWAキャッシュキー | `/cache/api/plugin_content_html/{kyou_id}` |
-| 備考 | キャッシュ識別子に `kyou_id` を使用（他エンドポイントの `id` / `target_id` とは命名が異なる）。MCPも `gkill_get_kyous` に `include_plugin_content:true` が渡されたときにこのエンドポイントを叩き、既定でHTMLをプレーンテキストに変換して各プラグインペイロードの `content_text` に埋め込む |
+| 備考 | キャッシュ識別子に `kyou_id` を使用（他エンドポイントの `id` / `target_id` とは命名が異なる）。MCPも `gkill_get_kyous` に `include_plugin_content:true` が渡されたときにこのエンドポイントを呼び出し、デフォルトでHTMLをプレーンテキストに変換して各プラグインペイロードの `content_text` に埋め込む |
 
 ### get_plugin_config_html / post_plugin_config 詳細
 
@@ -593,10 +593,10 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 
 | パス | 説明 |
 |---|---|
-| `/api/get_skill_list` | スキル一覧（`name` / `description` / `updated_time` / `file_count` / `invalid_reason`）。SKILL.md が無い・frontmatter が壊れているスキルも理由つきで返す。`include_manifest:true` なら各スキルの `frontmatter`（全項目）と `files[]`（`digest` つき）も載せる（MCP の Skills 拡張用。ADR-0640） |
+| `/api/get_skill_list` | スキル一覧（`name` / `description` / `updated_time` / `file_count` / `invalid_reason`）。SKILL.md が無い・frontmatter が正しく読めないスキルも理由つきで返す。`include_manifest:true` なら各スキルの `frontmatter`（全項目）と `files[]`（`digest` つき）も載せる（MCP の Skills 拡張用。ADR-0640） |
 | `/api/get_skill` | `path` を省くと SKILL.md の全文とファイル一覧（`path` / `size` / `is_text` / `revision` / `updated_time`）、指定するとそのファイル（テキストは `content`、バイナリは `content_base64`。`max_bytes` を超えたら `content_omitted`）。`include_manifest:true` なら `frontmatter` と各ファイルの `digest` も載せる |
-| `/api/download_skill` | スキルを zip にして `zip_base64` で返す（スキル名のフォルダ1段で包む。そのまま上げ直せる） |
-| `/api/upload_skill` | zip でスキルを丸ごと置き換える（新規なら作る）。`SKILL.md` 単体（md）も受け、既存のスキルなら `SKILL.md` だけを差し替えて付属ファイルを残す。`dry_run:true` は書かずに追加・削除・変更・無視されるファイルだけを返す（画面の確認の1段目）。`wrapNoAuth` + アップロード用の本文上限で、ハンドラ内でセッションを検証する |
+| `/api/download_skill` | スキルを zip にして `zip_base64` で返す（中身はスキル名のフォルダ1つに入れる。そのままアップロードし直せる） |
+| `/api/upload_skill` | zip でスキルを丸ごと置き換える（新規なら作る）。`SKILL.md` 単体（md）も受け付け、既存のスキルなら `SKILL.md` だけを差し替えて付属ファイルを残す。`dry_run:true` は書かずに追加・削除・変更・無視されるファイルだけを返す（画面の確認の1段階目）。`wrapNoAuth` + アップロード用の本文上限で、ハンドラ内でセッションを検証する |
 | `/api/write_skill_file` | スキル内の1ファイル（テキスト）を書く。`revision` を省くと新規作成だけ、渡すと一致したときだけ上書き（食い違いは 409）。MCP 専用（画面からは呼ばない） |
 | `/api/delete_skill` | `path` を省くとスキルを丸ごと削除（画面）、指定するとそのファイルだけ（`revision` を渡せば一致したときだけ。SKILL.md 単独は不可） |
 
@@ -606,7 +606,7 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 |---|---|
 | 認証 | `get_skill_list` / `get_skill` / `download_skill` / `write_skill_file` / `delete_skill` は `wrapAuth`（ファイルなので repositories は要らない。本文上限は認証付き経路の 32MB）。`upload_skill` だけ `wrapNoAuth` + `bodyUpload`（1GB・読み取り30分。`upload_files` と同じ枠）で、ハンドラ内で `getAccountFromSessionID` を呼ぶ |
 | 対象 | 常にログイン中の利用者自身の `$GKILL_HOME/skills/<user_id>/` 配下。利用者IDはセッションから決まり、リクエストで他の利用者を指名する項目は無い |
-| リクエスト型 | `GetSkillListRequest`（`session_id`, `locale_name`, `include_manifest`）/ `GetSkillRequest`（+ `name`, `path`, `max_bytes`）/ `DownloadSkillRequest`（+ `name`）/ `UploadSkillRequest`（+ `zip_base64`（data URI の接頭辞付きでもよい）, `dry_run`）/ `WriteSkillFileRequest`（+ `name`, `path`, `content`, `revision`）/ `DeleteSkillRequest`（+ `name`, `path`, `revision`）。「+」は共通の2項目（`session_id`, `locale_name`）に足す項目。`include_manifest` を持つのは `GetSkillListRequest` と `GetSkillRequest` だけ。`zip_base64` には md も入る（名前は互換のため据え置き） |
+| リクエスト型 | `GetSkillListRequest`（`session_id`, `locale_name`, `include_manifest`）/ `GetSkillRequest`（+ `name`, `path`, `max_bytes`）/ `DownloadSkillRequest`（+ `name`）/ `UploadSkillRequest`（+ `zip_base64`（data URI のプレフィックス付きでもよい）, `dry_run`）/ `WriteSkillFileRequest`（+ `name`, `path`, `content`, `revision`）/ `DeleteSkillRequest`（+ `name`, `path`, `revision`）。「+」は共通の2項目（`session_id`, `locale_name`）に足す項目。`include_manifest` を持つのは `GetSkillListRequest` と `GetSkillRequest` だけ。`zip_base64` には md も入る（名前は互換のため変えていない） |
 | レスポンス型 | `GetSkillListResponse`（`skills[]: SkillInfo`）/ `GetSkillResponse`（`path` 省略時は `skill: SkillDetail`、指定時は `file: SkillFileContent`）/ `DownloadSkillResponse`（`file_name`, `zip_base64`）/ `UploadSkillResponse`（`plan: SkillReplacePlan` = `name`, `is_new`, `added[]`, `removed[]`, `changed[]`, `ignored[]`, `manifest_only`、`applied`（`dry_run` なら false））/ `WriteSkillFileResponse`（`path`, `revision`）/ `DeleteSkillResponse`（messages / errors のみ） |
 | `revision` | ファイル中身の SHA-256 の hex 先頭16桁。`get_skill` の `skill.revision`（SKILL.md）・`files[].revision`・`file.revision` で受け取り、`write_skill_file` / `delete_skill` の楽観ロックに渡す |
 | `is_text` | 拡張子ではなく中身（UTF-8 で NUL を含まない）で判定。`get_skill` はテキストを `content`、バイナリを `content_base64` に入れ、`max_bytes` を超えたらどちらも空で `content_omitted: true` |
@@ -614,8 +614,8 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 | 404 | `ERR000430`（スキルが無い）、`ERR000431`（ファイルが無い） |
 | 409 | `ERR000436`（`revision` を省いた新規作成だが既にある）、`ERR000437`（`revision` が今の中身と食い違う。文言に今の `revision` を添える） |
 | 500 | `ERR000439`〜`ERR000444`（ディスクの失敗など。list / get / download / upload / write / delete の順。補足文は添えない） |
-| 備考 | 4xx の文言には `dao/skills` の補足（どのパスが悪いか・今の revision 等）が括弧で付く。写像は `skill_errors.go` の `skillStoreGkillError` に一元化されている |
-| 備考 | `upload_skill` の置き換えは一時ディレクトリへ展開してから入れ替えるので、途中で失敗しても既存のスキルは元のまま残る。スキル名は SKILL.md の frontmatter の `name` で決まる。zip はルート直下の SKILL.md（綴りの大文字小文字は問わない）を使い、無ければフォルダ1段を剥がして探し、それでも無ければ直下の md のうち frontmatter が正しいものがちょうど1つのときだけそれを SKILL.md とみなす。別の書き手の変更を上書きする衝突は検出しない（利用者単位で管理しているため） |
+| 備考 | 4xx の文言には `dao/skills` の補足（どのパスが悪いか・今の revision 等）が括弧で付く。エラーコードへの対応付けは `skill_errors.go` の `skillStoreGkillError` に一元化されている |
+| 備考 | `upload_skill` の置き換えは一時ディレクトリへ展開してから入れ替えるので、途中で失敗しても既存のスキルは元のまま残る。スキル名は SKILL.md の frontmatter の `name` で決まる。zip はルート直下の SKILL.md（綴りの大文字小文字は問わない）を使い、無ければフォルダ1階層を取り除いて探し、それでも無ければ直下の md のうち frontmatter が正しいものがちょうど1つのときだけそれを SKILL.md とみなす。別の書き手の変更を上書きする衝突は検出しない（利用者単位で管理しているため） |
 | 備考 | MCP の `gkill_get_skill_list` / `gkill_get_skill` は `get_skill_list` / `get_skill` を、write / readwrite の `gkill_add_skill` / `gkill_update_skill` は `write_skill_file` を呼ぶ。削除ツールは実装だけで公開していない（`src/server/gkill/mcp/skill_delete_tool.go`。履歴を持たず戻せないため） |
 
 ---
@@ -627,7 +627,7 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 | パス | メソッド | 説明 |
 |---|---|---|
 | `/files/*` | GET | アップロードファイル配信。**cookie**（`gkill_session_id`）で認証する |
-| `/zip_cache/*` | GET | ZIP展開済みファイル配信。`/api/browse_zip_contents` で展開されたファイルを配信する。ルータ上は `wrapNoAuth` で、認証はハンドラ内の cookie で行う。**配信の起点はセッションから引いた利用者のディレクトリ `$HOME/gkill/caches/zip_cache/{user_id}/` に固定**され、利用者IDはURLに現れないため他人のディレクトリを指名できない。rep名は利用者間で重複しうるので、rep名の照合ではなくディレクトリの分離で担保している |
+| `/zip_cache/*` | GET | ZIP展開済みファイル配信。`/api/browse_zip_contents` で展開されたファイルを配信する。ルータ上は `wrapNoAuth` で、認証はハンドラ内の cookie で行う。**配信の起点はセッションから引いた利用者のディレクトリ `$HOME/gkill/caches/zip_cache/{user_id}/` に固定**され、利用者IDはURLに現れないため他人のディレクトリを指定できない。rep名は利用者間で重複しうるので、rep名の確認ではなくディレクトリの分離で防いでいる |
 | `/serviceWorker.js` | GET | PWA Service Worker 配信 |
 | `/resources/manual/*` | GET | HTMLマニュアル配信（7言語）。`filterLocalOnly` によるアクセス制御付き |
 | `/` | GET | Vue SPA（embed された index.html）。`router.Path("/")` として個別登録 |
@@ -644,8 +644,8 @@ MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gk
 ## 補足
 
 - **合計:** `/api/` エンドポイント 103件（102 POST + 1 GET）+ 非APIルート 21件（PathPrefix 20 + Path 1）
-- **ルート表（正本）:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()`。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルートで持ち、本番（`serve.go`）とテストハーネスがそのまま登録する。表に載っている = 実行時に応答する（「定義はあるが未登録」は構造的に起きない。[ADR-0709](../adr/0709-api-route-table-single-source.md)）
+- **ルート表（定義元）:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()`。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルートで持ち、本番（`serve.go`）とテストハーネスがそのまま登録する。表に載っている = 実行時に応答する（「定義はあるが未登録」は構造的に起きない。[ADR-0709](../adr/0709-api-route-table-single-source.md)）
 - **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル）
 - **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/` 配下に各エンドポイント対応の構造体（214ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/` 配下にHTTP非依存のユースケース関数（19ファイル）
-- かつて `get_kftl_template` と `get_gkill_info` はアドレス定義だけがあり（ハンドラ未登録で実行時404）、Web クライアントにも同じ残骸が揃っていた。2026-09-14 にルート表を正本化した際に削除した。Web クライアント（`gkill-api.ts`）の `xxx_address` / `xxx_method` は `gkill-api.test.ts` が表と突き合わせる
+- かつて `get_kftl_template` と `get_gkill_info` はアドレス定義だけがあり（ハンドラ未登録で実行時404）、Web クライアントにも使われていない同じ定義が残っていた。2026-09-14 にルート表を唯一の定義元にした際に削除した。Web クライアント（`gkill-api.ts`）の `xxx_address` / `xxx_method` は `gkill-api.test.ts` が表と比較する

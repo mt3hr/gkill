@@ -41,7 +41,7 @@ export function mdiWoff2Only(): Plugin {
  * PWA の precache から除外するチャンク。
  *
  * mermaid は classes/mermaid-render.ts で動的 import しており、mermaid記法を含む記録を
- * 開いたときだけ必要。precache に入れると全ユーザがインストール時に3.3MB落とすことになる。
+ * 開いたときだけ必要。precache に入れると全ユーザがインストール時に3.3MBダウンロードすることになる。
  */
 const precacheGlobIgnores = [
   '**/node_modules/**/*',
@@ -72,21 +72,21 @@ const precacheGlobIgnores = [
 
 // https://vitejs.dev/config/
 export default defineConfig(({ command }) => {
-  // minifyは既定で有効。デバッグで読めるJSが欲しいときだけ MINIFY=false を指定する。
-  // 既定offだと install_server / install_app (= prepare_install -> build) が
+  // minifyはデフォルトで有効。デバッグで読めるJSが欲しいときだけ MINIFY=false を指定する。
+  // デフォルトoffだと install_server / install_app (= prepare_install -> build) が
   // 未minifyの5MB近いJSをそのままGoバイナリに埋め込んでしまう。
   const minify = (process.env.MINIFY ?? 'true') === 'true'
   // GKILL_API_PROXY_TARGET でproxy先を上書きできる
-  // (`npm run dev -- --api=<url>` がこれを設定する。E2Eが空きポートで立てたサーバ向けにも使う)
+  // (`npm run dev -- --api=<url>` がこれを設定する。E2Eが空きポートで起動したサーバ向けにも使う)
   const api_target = process.env.GKILL_API_PROXY_TARGET ?? 'http://localhost:9999'
-  // gkillのTLS証明書は自己署名なので、https宛のproxyは既定 (secure: true) だと
-  // 「self-signed certificate」で全リクエストが落ちる。devサーバのproxy限定の設定で、
+  // gkillのTLS証明書は自己署名なので、https宛のproxyはデフォルト (secure: true) だと
+  // 「self-signed certificate」で全リクエストが失敗する。devサーバのproxy限定の設定で、
   // ビルド成果物には影響しない (targetがhttpのときは無視される)
   const api_proxy = { target: api_target, secure: false }
   return {
     build: {
       minify: minify,
-      // 生成物は build/ の下へ集める（prepare_install が embed/html へ写す。追跡しない）
+      // 生成物は build/ の下へ集める（prepare_install が embed/html へコピーする。追跡しない）
       outDir: 'build/web',
     },
     plugins: [
@@ -101,7 +101,7 @@ export default defineConfig(({ command }) => {
       vuetify({ autoImport: true }),
       // devサーバのときだけ入れる。判定はViteが渡す command で行う
       // (process.env.NODE_ENV はViteがいつ設定するかに依存するので、
-      // 「本番ビルドにdev用プラグインが混ざる」形で静かに壊れうる)
+      // 「本番ビルドにdev用プラグインが混ざる」形の不具合に気づけないことがある)
       ...(command === 'serve' ? [vueDevTools()] : []),
       VitePWA({
         registerType: 'autoUpdate',
@@ -111,17 +111,17 @@ export default defineConfig(({ command }) => {
         filename: 'serviceWorker.ts',
         manifest: {
           version: package_json.version,
-          // 以下3つは vite-plugin-pwa の既定値 ('#42b883' / '#ffffff' / 'en') と
-          // マージされる。既定のまま放置すると「ビルドは通るが表示だけ違う」形で出るので、
-          // 既定と同じ値になるものも含めて明示的に固定すること。
+          // 以下3つは vite-plugin-pwa のデフォルト値 ('#42b883' / '#ffffff' / 'en') と
+          // マージされる。デフォルトのまま放置すると「ビルドは通るが表示だけ違う」形の不具合になるので、
+          // デフォルトと同じ値になるものも含めて明示的に固定すること。
           //
           // Android Chrome のPWAはステータスバー色をここから取る (index.htmlの
           // <meta name="theme-color"> はstandalone起動では見られない)。
-          // 未指定だと既定の '#42b883' (Vueのブランド色) が入り、
+          // 未指定だとデフォルトの '#42b883' (Vueのブランド色) が入り、
           // 画面最上部だけがアプリバー (color="primary") と違う緑になる
           theme_color: '#2672ed',
           // 起動スプラッシュの背景。manifestはテーマ切り替えに追従できないので、
-          // 既定テーマ (gkill_theme) の background に合わせた固定値にする。
+          // デフォルトテーマ (gkill_theme) の background に合わせた固定値にする。
           // ダークテーマ利用時は起動時だけ白くなるが、これは避けられない
           background_color: '#ffffff',
           // i18n.ts の locale / fallbackLocale と index.html の <html lang> に合わせる
@@ -157,11 +157,11 @@ export default defineConfig(({ command }) => {
     server: {
       // **E2E の成果物を監視対象から外すこと。** Playwright は実行中に build/playwright/ へ
       // トレース・スクリーンショット・HTML レポートを書く。
-      // dev サーバの監視はこれらを拾って開いているページを再読み込みさせるので、
-      // 別のワーカーが遷移中だと page.goto が net::ERR_ABORTED で落ちる。
+      // dev サーバの監視はこれらの変更を検出して開いているページを再読み込みさせるので、
+      // 別のワーカーが遷移中だと page.goto が net::ERR_ABORTED で失敗する。
       // しかも失敗が成果物を増やす → 再読み込みが増える → さらに失敗、と連鎖する。
       // .gitignore には入っているが、dev サーバの監視は .gitignore を見ない。
-      // build/ は生成物の置き場（Playwright の出力・ビルド結果・インストーラーの作業場）なので丸ごと外す
+      // build/ は生成物の出力先（Playwright の出力・ビルド結果・インストーラーの作業フォルダ）なので丸ごと外す
       watch: {
         ignored: ['**/build/**', '**/release/**'],
       },
@@ -178,7 +178,7 @@ export default defineConfig(({ command }) => {
     // 図を含む Markdown を開いたときだけ読む（mermaid-render.ts の await import）。
     // 事前バンドルから漏れると、最初にその画面を開いた瞬間に dev サーバが
     // 依存を検出し直して再バンドルし、開いている全ページを強制再読み込みする。
-    // E2E だと遷移中のワーカーが巻き添えで落ちる。
+    // E2E だと遷移中のワーカーが一緒に失敗する。
     optimizeDeps: {
       include: ['mermaid', 'dompurify'],
     },

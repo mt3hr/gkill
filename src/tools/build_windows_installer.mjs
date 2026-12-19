@@ -1,23 +1,23 @@
 #!/usr/bin/env node
-// Windows インストーラー gkill_setup_<版>.exe を作る（ADR-1004）。
+// Windows インストーラー gkill_setup_<バージョン>.exe を作る（ADR-1004）。
 //
 // 作るもの（build/installer/ の下。追跡しない）:
 //   gkill_server.exe   … build_windows_amd64 と同じフラグとアイコン（embed 込み）
-//   gkill_launcher.exe … ログオン時タスクが起動する、窓を持たない起動用 exe（-H windowsgui）
+//   gkill_launcher.exe … ログオン時タスクが起動する、ウィンドウを持たない起動用 exe（-H windowsgui）
 //   plugins/<名前>/    … src/plugins/gkill_plugin_* を1本ずつビルドしたもの（exe と manifest.json）
 //   plugins.generated.iss … インストーラーの「コンポーネントの選択」に並べるプラグインの一覧
-//   out/gkill_setup_<版>.exe
+//   out/gkill_setup_<バージョン>.exe
 //
 // 使い方:
 //   npm run build_windows_installer                 … prepare_install（embed の作り直し）から全部
-//   npm run build_windows_installer -- --skip-prepare … embed が作業ツリーの版で揃っているときの作り直し
+//   npm run build_windows_installer -- --skip-prepare … embed が作業ツリーのバージョンで揃っているときの作り直し
 //   node src/tools/build_windows_installer.mjs --skip-prepare --release
 //                                                   … npm run release だけが使う（ADR-0904）。テスト済みゲートと prepare_install の後に呼ばれ、
-//                                                     release/ に gkill_setup_<版>.exe と windows_amd64_gkill_plugins_<版>.zip を置く
+//                                                     release/ に gkill_setup_<バージョン>.exe と windows_amd64_gkill_plugins_<バージョン>.zip を置く
 //
 // --release を付けない実行は、テスト済みゲートを通らないので、作ったものを配らない。
 //
-// Windows（または WSL から Windows の連携）で動かす。ISCC.exe（Inno Setup 6）が見つからなければ止める（黙って飛ばさない）。
+// Windows（または WSL から Windows の連携）で動かす。ISCC.exe（Inno Setup 6）が見つからなければ止める（そのまま飛ばさない）。
 // WSL では Windows 側の環境変数（ProgramFiles・LOCALAPPDATA）が見えないので、cmd.exe に聞いて /mnt/c の形へ直してから探す。
 
 import fs from 'node:fs'
@@ -33,7 +33,7 @@ const BUILD_DIR = path.join(ROOT, 'build', 'installer')
 const ISS_PATH = path.join(ROOT, 'src', 'installer', 'windows', 'gkill.iss')
 const EMBED_LOCALES_DIR = path.join(SERVER_DIR, 'gkill', 'api', 'embed', 'i18n', 'locales')
 
-// Inno はコンポーネント名を小文字で返すので、同梱プラグインの名前は小文字・数字・_ に限る（setup の --components が拾う形）
+// Inno はコンポーネント名を小文字で返すので、同梱プラグインの名前は小文字・数字・_ に限る（setup の --components が受け取る形）
 export const PLUGIN_NAME_PATTERN = /^[a-z0-9_]+$/
 
 function run(command, args, options = {}) {
@@ -49,13 +49,13 @@ function run(command, args, options = {}) {
 const isWindows = process.platform === 'win32'
 const exe = (name) => (isWindows ? `${name}.exe` : name)
 
-// installBasesFromEnv は Inno Setup 6 の既定のインストール先の親（全利用者 / 利用者単位。winget --scope user は後者）を返す
+// installBasesFromEnv は Inno Setup 6 のデフォルトのインストール先の親（全利用者 / 利用者単位。winget --scope user は後者）を返す
 export function installBasesFromEnv(windowsEnv) {
   return [windowsEnv['ProgramFiles(x86)'], windowsEnv.ProgramFiles, windowsEnv.LOCALAPPDATA && path.join(windowsEnv.LOCALAPPDATA, 'Programs')].filter(Boolean)
 }
 
-// findISCC は ISCC.exe を探す。PATH → 既定のインストール先の順。
-// installBases は既定で env から作る。WSL では Windows 側の環境変数を /mnt/c の形へ直したもの（windowsEnvFromWSL）を渡す
+// findISCC は ISCC.exe を探す。PATH → デフォルトのインストール先の順。
+// installBases はデフォルトで env から作る。WSL では Windows 側の環境変数を /mnt/c の形へ直したもの（windowsEnvFromWSL）を渡す
 export function findISCC(env = process.env, exists = fs.existsSync, installBases = installBasesFromEnv(env)) {
   const candidates = []
   for (const dir of (env.PATH || env.Path || '').split(path.delimiter)) {
@@ -112,12 +112,12 @@ export function pluginZipEntries(plugins) {
   return plugins.flatMap((plugin) => [`plugins/${plugin.name}/${plugin.executable}.exe`, `plugins/${plugin.name}/manifest.json`])
 }
 
-// generatePluginsIss は同梱プラグインを「コンポーネントの選択」と「写すファイル」に並べる。
-// どれも既定では選ばない（クイックはプラグインなし。カスタムで選ぶ）。写すのは全部（保守で後から足せるように）。
+// generatePluginsIss は同梱プラグインを「コンポーネントの選択」と「コピーするファイル」に並べる。
+// どれもデフォルトでは選ばない（クイックはプラグインなし。カスタムで選ぶ）。コピーするのは全部（保守で後から足せるように）。
 // 取り込み元のログの保管（ADR-0324）に対応するプラグインがあれば、そのどれかを選んだときだけ出す
-// チェック（[Tasks] の archivesources。既定でオン）も並べる。gkill.iss の ArchiveSourcesParams が setup へ渡す
+// チェック（[Tasks] の archivesources。デフォルトでオン）も並べる。gkill.iss の ArchiveSourcesParams が setup へ渡す
 export function generatePluginsIss(plugins) {
-  const lines = ['; build_windows_installer.mjs が生成する。手で直さない', '']
+  const lines = ['; build_windows_installer.mjs が生成する。手動で直さない', '']
   lines.push('[Components]')
   lines.push('Name: "plugins"; Description: "{cm:ComponentPlugins}"')
   for (const plugin of plugins) {
@@ -201,9 +201,9 @@ function main() {
       throw new Error(`npm run prepare_install が失敗しました（終了コード ${res.status}）`)
     }
   }
-  // embed が空のまま go build すると、コンパイルは通るのに起動即死する exe ができる（gkill-build-test スキル）
+  // embed が空のまま go build すると、コンパイルは通るのに起動直後に終了する exe ができる（gkill-build-test スキル）
   if (!fs.existsSync(EMBED_LOCALES_DIR) || fs.readdirSync(EMBED_LOCALES_DIR).length === 0) {
-    throw new Error('embed が空です。--skip-prepare を外すか、先に npm run prepare_install を流してください')
+    throw new Error('embed が空です。--skip-prepare を外すか、先に npm run prepare_install を実行してください')
   }
 
   fs.rmSync(BUILD_DIR, { recursive: true, force: true })
@@ -219,7 +219,7 @@ function main() {
     fs.rmSync(syso, { force: true })
   }
 
-  // gkill_launcher.exe（窓なし）
+  // gkill_launcher.exe（ウィンドウなし）
   goBuildWindows(path.join(SERVER_DIR, 'gkill', 'main', 'gkill_launcher'), path.join(BUILD_DIR, 'gkill_launcher.exe'), '-s -w -H windowsgui')
 
   // 同梱プラグイン

@@ -1,4 +1,4 @@
-# ADR-0104: 全タグ走査（RelatedTagIDs）は「タグ無し」仮想タグを使う検索のときだけ走らせる
+# ADR-0104: 全タグスキャン（RelatedTagIDs）は「タグ無し」仮想タグを使う検索のときだけ実行する
 
 | | |
 |---|---|
@@ -13,9 +13,9 @@
 
 `find_filter.go` の `getAllTags` は**全repの全タグ**を集めて `RelatedTagIDs`（タグが1つでも付いているIDの集合）を作る。実データでは1検索あたり数十万行になる。
 
-ところが `RelatedTagIDs` の読み手は `filterTagsKyous` / `filterTagsTimeIs` の **`NoTags`（"no tags" 仮想タグ）分岐しか無い**（OR・ANDそれぞれ2箇所）。つまり `NoTags` が条件に入っていなければ、この全走査は結果に一切影響しない。
+ところが `RelatedTagIDs` の読み手は `filterTagsKyous` / `filterTagsTimeIs` の **`NoTags`（"no tags" 仮想タグ）分岐しか無い**（OR・ANDそれぞれ2箇所）。つまり `NoTags` が条件に入っていなければ、この全件スキャンは結果に一切影響しない。
 
-起動条件が `Tags != nil || (HasTimeIsFilter() && TimeIsTags != nil)` だったので、rykv の既定クエリは `tags` が常に非null（コンストラクタ既定が `[]`）なぶん、**タグを明示的に選んだだけの検索でも毎回まるごと無駄に走っていた**。
+起動条件が `Tags != nil || (HasTimeIsFilter() && TimeIsTags != nil)` だったので、rykv のデフォルトクエリは `tags` が常に非null（コンストラクタデフォルトが `[]`）なので、**タグを明示的に選んだだけの検索でも毎回まるごと無駄に実行されていた**。
 
 ## Decision
 
@@ -25,19 +25,19 @@
 
 ## Rejected alternatives
 
-- **条件はそのままにして `getAllTags` を速くする** — 消しているのは「**結果に影響しないと確認できた仕事**」なので、速くするより走らせないほうが正しい。量に関係なく消してよい。
+- **条件はそのままにして `getAllTags` を速くする** — 消しているのは「**結果に影響しないと確認できた仕事**」なので、速くするより実行しないほうが正しい。量に関係なく消してよい。
 
-- **`RelatedTagIDs` を遅延生成にして、読み手が必要になったときに作る** — 読み手は `NoTags` 分岐の4箇所だけで、そこに到達するかどうかは検索の頭で分かる。遅延にすると「作られたかどうか」の状態が増えるだけで、判定の場所が読み手側へ移るぶん見通しが悪くなる。
+- **`RelatedTagIDs` を遅延生成にして、読み手が必要になったときに作る** — 読み手は `NoTags` 分岐の4箇所だけで、そこに到達するかどうかは検索の最初で分かる。遅延にすると「作られたかどうか」の状態が増えるだけで、判定の場所が読み手側へ移るぶん見通しが悪くなる。
 
-- **強制非表示タグの取得も同じ条件に載せる** — 別物。`AllHideTagsWhenUnchecked` は `RelatedTagIDs` に依存していないので、載せると `NoTags` を使わない検索で強制非表示タグが効かなくなる。
+- **強制非表示タグの取得も同じ条件で取得する** — 別物。`AllHideTagsWhenUnchecked` は `RelatedTagIDs` に依存していないので、そうすると `NoTags` を使わない検索で強制非表示タグが働かなくなる。
 
 ## Consequences
 
-**走らせ忘れると壊れ方が静か。** `RelatedTagIDs` が空になると**全件が「タグなし」扱い**になり、タグの付いた記録まで返る。エラーも警告も出ない。
+**実行し忘れてもエラーが出ない。** `RelatedTagIDs` が空になると**全件が「タグなし」扱い**になり、タグの付いた記録まで返る。警告も出ない。
 
-そのため両方向を固定してある。実装を `if false` にすると「タグ無しで絞ると、タグの付いていない記録だけが返る」と、既存の `TestHandleGetKyous_TimeIsTagsFilterWorksWithoutKyouTagFilter` が落ちることを確認済み。
+そのため両方向をテストで固定してある。実装を `if false` にすると「タグ無しで絞ると、タグの付いていない記録だけが返る」と、既存の `TestHandleGetKyous_TimeIsTagsFilterWorksWithoutKyouTagFilter` が失敗することを確認済み。
 
-タグ条件が空配列（＝フィルタ有効かつ0件指定）のケースも走らなくなる。これは `NoTags` を含まないので正しい。
+タグ条件が空配列（＝フィルタ有効かつ0件指定）のケースも実行されなくなる。これは `NoTags` を含まないので正しい。
 
 ## Evidence
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Android / Wear OS の Gradle テストを走らせる。
+// Android / Wear OS の Gradle テストを実行する。
 //
 // `bash gradlew test` を直接書いていたが、Windows では `bash` が WSL の bash に解決され、
-// WSL 側から Windows の JDK / Android SDK が見えずに落ちる。
+// WSL 側から Windows の JDK / Android SDK が見えずに失敗する。
 // ラッパーの呼び方は APK のビルド（build_mobile.mjs）と共有する（gradle_wrapper.mjs）。
 //
 // 使い方:

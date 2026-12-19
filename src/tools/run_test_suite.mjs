@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // 編集前に読む: .claude/skills/gkill-build-test/SKILL.md「リリースゲート（テスト済み attestation）」
 //
-// テストスイートを 1 本走らせ、成功したら「このツリーでこのスイートが通った」を
+// テストスイートを 1 本実行し、成功したら「このツリーでこのスイートが通った」を
 // test_attestation.local.json へ記録する。npm run release はこの記録が全スイート分
 // 揃っていないと動かない（verify_release_gate.mjs）。
 //
 // 使い方（package.json の test_* はすべてこれを経由する）:
 //   node src/tools/run_test_suite.mjs test_server
-//   npm run test_client_e2e -- --workers=2       … 余剰引数は各スイートの実体へ素通しする
+//   npm run test_client_e2e -- --workers=2       … 余剰引数は各スイートの実体へそのまま渡す
 //
 // 記録するのは次の全部が満たされたときだけ:
 //   - スイートが exit 0 で終わった
@@ -24,7 +24,7 @@
 // PATH の gkill_server は見ない（開発機では本番サービスの実体であることがある）。
 //
 // スイートには環境変数 GKILL_HOME を消して渡す（suiteEnv）。gkill の本体とプラグインは GKILL_HOME を
-// --gkill_home_dir や既定の $HOME/gkill より先に見る箇所があり、開発機で設定されたままだと、
+// --gkill_home_dir やデフォルトの $HOME/gkill より先に見る箇所があり、開発機で設定されたままだと、
 // テストが本物のホームの下（プラグイン・キャッシュ・スキル）を読み書きしてしまう。
 //
 // 依存なし（Node 標準のみ）。
@@ -191,7 +191,7 @@ export function suiteEnv(env = process.env) {
 // 記録するかの判定。スイートの結果と環境と引数から決まり、ここ以外で記録の可否を決めない。
 //   { record: true }                      … 記録する
 //   { record: false, reason: '...' }      … 記録しない理由（exit には影響しない）
-// 「失敗したのに記録する」変更は attestation の前提を壊すので、この関数を単体テストで固定する。
+// 「失敗したのに記録する」変更は attestation の前提を崩すので、この関数を単体テストで固定する。
 export function decideRecording({ status, signal, ci, args, allowed }) {
   if (signal) return { record: false, reason: `${signal} で中断` }
   if (status !== 0) return { record: false, reason: `exit ${status}` }
@@ -252,7 +252,7 @@ function main() {
   }
 }
 
-// テストから import できるよう、直接実行されたときだけ走らせる（Windows はドライブ文字の大小が揺れる）
+// テストから import できるよう、直接実行されたときだけ動かす（Windows はドライブ文字が大文字のことも小文字のこともある）
 function isDirectRun() {
   if (!process.argv[1]) return false
   const a = path.resolve(process.argv[1])

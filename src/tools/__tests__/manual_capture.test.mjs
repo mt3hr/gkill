@@ -1,8 +1,8 @@
 // マニュアルのキャプチャ撮影（manual_capture/）の純粋な部品のテスト。
 //
 // 撮影そのもの（ブラウザと exe・エミュレータ）は npm test では回さない。ここでは、場面の定義の誤りが撮影の前に止まること、
-// 場面が全言語で組み立てられ、引く表示文字列が全言語の言語ファイルにあること、
-// 出力先が resources/manual_images/{lang}/ か --out の下に限られること、番号の印と切り抜きが画面の内側に収まること、
+// 場面が全言語で組み立てられ、使う表示文字列が全言語の言語ファイルにあること、
+// 出力先が resources/manual_images/{lang}/ か --out の下に限られること、番号マークと切り抜きが画面の内側に収まること、
 // サーバへ本物のホーム（GKILL_HOME）が渡らないこと、腕時計の道具が実機を使わず押す場所を部品の並びから出すことを固定する。
 import fs from 'node:fs'
 import path from 'node:path'
@@ -44,18 +44,18 @@ describe('parseCaptureArgs', () => {
 
   test('受け付ける引数を絞れる（腕時計の道具は --page / --check を取らない）', () => {
     expect(parseCaptureArgs(['--out', 'build/x'], LANGS, ['--lang', '--out'])).toEqual({ langs: LANGS, page: null, out: 'build/x', check: false })
-    expect(() => parseCaptureArgs(['--page', 'page-a'], LANGS, ['--lang', '--out'])).toThrow('知らない引数')
-    expect(() => parseCaptureArgs(['--check'], LANGS, ['--lang', '--out'])).toThrow('知らない引数')
+    expect(() => parseCaptureArgs(['--page', 'page-a'], LANGS, ['--lang', '--out'])).toThrow('不明な引数')
+    expect(() => parseCaptureArgs(['--check'], LANGS, ['--lang', '--out'])).toThrow('不明な引数')
   })
 
-  test('マニュアルに無い言語・値の欠け・知らない引数・形の違うページ名で投げる', () => {
+  test('マニュアルに無い言語・値の欠け・不明な引数・形の違うページ名で投げる', () => {
     expect(() => parseCaptureArgs(['--lang', 'xx'], LANGS)).toThrow('de / en / ja')
     expect(() => parseCaptureArgs(['--lang', 'ja,xx'], LANGS)).toThrow('xx は無い')
     expect(() => parseCaptureArgs(['--lang'], LANGS)).toThrow('--lang に値が無い')
     expect(() => parseCaptureArgs(['--lang', '--check'], LANGS)).toThrow('--lang に値が無い')
     expect(() => parseCaptureArgs(['--lang=', 'ja'], LANGS)).toThrow('--lang に値が無い')
     expect(() => parseCaptureArgs(['--lang', 'ja', '--check=1'], LANGS)).toThrow('値を取らない')
-    expect(() => parseCaptureArgs(['--lang', 'ja', '--force'], LANGS)).toThrow('知らない引数')
+    expect(() => parseCaptureArgs(['--lang', 'ja', '--force'], LANGS)).toThrow('不明な引数')
     expect(() => parseCaptureArgs(['--lang', 'ja', '--page', '../x'], LANGS)).toThrow('--page の形が違う')
   })
 })
@@ -113,8 +113,8 @@ describe('validateScene / selectScenes', () => {
     for (const lang of MANUAL_LANGS) expect(names(lang)).toEqual(names('ja'))
   })
 
-  test('場面が撮る前の操作で引く表示文字列のキーは、全言語の言語ファイルにある', () => {
-    // prepare の中で引くキーは場面を組み立てるだけでは引かれないので、場面のファイルの t('…') を読んで確かめる
+  test('場面が撮る前の操作で使う表示文字列のキーは、全言語の言語ファイルにある', () => {
+    // prepare の中で取得するキーは場面を組み立てるだけでは取得されないので、場面のファイルの t('…') を読んで確かめる
     const dir = path.join(ROOT, 'src', 'tools', 'manual_capture', 'scenes')
     const keys = new Set()
     for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.mjs'))) {
@@ -164,7 +164,7 @@ describe('translator', () => {
 
 describe('outputPath', () => {
   const root = path.resolve('/repo')
-  test('既定は resources/manual_images/{lang}/、--out はリポジトリからの相対で {lang} を足す', () => {
+  test('デフォルトは resources/manual_images/{lang}/、--out はリポジトリからの相対で {lang} を足す', () => {
     expect(outputPath({ root, out: null, lang: 'ja', name: 'a-b' })).toBe(path.join(root, 'resources', 'manual_images', 'ja', 'a-b.png'))
     expect(outputPath({ root, out: 'build/manual_capture/check', lang: 'en', name: 'c' }))
       .toBe(path.join(root, 'build', 'manual_capture', 'check', 'en', 'c.png'))
@@ -173,7 +173,7 @@ describe('outputPath', () => {
 
 describe('markerPosition', () => {
   const box = { x: 100, y: 50, width: 40, height: 20 }
-  test('印の中心を anchor の位置に置く', () => {
+  test('マークの中心を anchor の位置に置く', () => {
     const half = MARKER_SIZE / 2
     expect(markerPosition(box, 'center', VIEWPORT)).toEqual({ left: 120 - half, top: 60 - half })
     expect(markerPosition(box, 'top-left', VIEWPORT)).toEqual({ left: 100 - half, top: 50 - half })
@@ -181,24 +181,24 @@ describe('markerPosition', () => {
     expect(markerPosition(box, 'right', VIEWPORT)).toEqual({ left: 140 - half, top: 60 - half })
   })
 
-  test('画面の端からはみ出さないよう内側へ寄せ、整数にする', () => {
+  test('画面の端からはみ出さないよう内側へずらし、整数にする', () => {
     expect(markerPosition({ x: 0, y: 0, width: 10, height: 10 }, 'top-left', VIEWPORT)).toEqual({ left: 0, top: 0 })
     expect(markerPosition({ x: 990, y: 590, width: 10, height: 10 }, 'bottom-right', VIEWPORT))
       .toEqual({ left: VIEWPORT.width - MARKER_SIZE, top: VIEWPORT.height - MARKER_SIZE })
     const p = markerPosition({ x: 10.3, y: 20.7, width: 5.1, height: 5.1 }, 'center', VIEWPORT)
     expect(Number.isInteger(p.left) && Number.isInteger(p.top)).toBe(true)
-    expect(() => markerPosition(box, 'middle', VIEWPORT)).toThrow('知らない anchor')
+    expect(() => markerPosition(box, 'middle', VIEWPORT)).toThrow('未対応の anchor')
   })
 })
 
 describe('clipRect', () => {
-  test('すべての箱を包む範囲に余白を足し、画面の内側に収めて整数にする', () => {
+  test('すべての矩形を囲む範囲に余白を足し、画面の内側に収めて整数にする', () => {
     expect(clipRect([{ x: 100, y: 100, width: 50, height: 50 }, { x: 200.5, y: 120, width: 10, height: 10 }], 8, VIEWPORT))
       .toEqual({ x: 92, y: 92, width: 127, height: 66 })
     expect(clipRect([{ x: 2, y: 3, width: 996, height: 595 }], 10, VIEWPORT)).toEqual({ x: 0, y: 0, width: 1000, height: 600 })
   })
 
-  test('箱が無い・画面の外なら投げる', () => {
+  test('矩形が無い・画面の外なら投げる', () => {
     expect(() => clipRect([], 8, VIEWPORT)).toThrow('切り抜く要素が見つからない')
     expect(() => clipRect([{ x: 2000, y: 0, width: 10, height: 10 }], 0, VIEWPORT)).toThrow('画面の外')
   })

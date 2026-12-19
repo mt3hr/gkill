@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // npm run release の後半で、ビルド済みの実行ファイルと APK を配布名にまとめる（以前は package.json の node -e の1行）。
 //
-//   node src/tools/package_release.mjs binaries     … release/<OS_アーキ>/ の実行ファイルを版名つきの zip に、APK 3本を版名つきで複製
+//   node src/tools/package_release.mjs binaries     … release/<OS_アーキ>/ の実行ファイルをバージョン名つきの zip に、APK 3本をバージョン名つきで複製
 //   node src/tools/package_release.mjs sample_data  … npm run prepare_gkill_sample_data の実体。サンプルデータに Windows の
 //                                                     gkill_server.exe を同梱して zip にする
 //
 // ここで作る名前は verify_release_artifacts.mjs の expectedArtifacts と同じでなければならない
-// （release_scripts.test.mjs が突き合わせる）。zip は 7za で作る（中身の検査も 7za で一覧を取る）。
+// （release_scripts.test.mjs が一致を確かめる）。zip は 7za で作る（中身の検査も 7za で一覧を取る）。
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -17,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..', '..')
 const RELEASE_DIR = path.join(ROOT, 'release')
 
-// binaryZipPlan は release/<dir>/<file> を release/<zip> へ固める一覧
+// binaryZipPlan は release/<dir>/<file> を release/<zip> へまとめる一覧
 export function binaryZipPlan(version) {
   return [
     { dir: 'windows_amd64', file: 'gkill.exe', zip: `windows_amd64_gkill_${version}.zip` },
@@ -30,7 +30,7 @@ export function binaryZipPlan(version) {
   ]
 }
 
-// apkCopyPlan は build_mobile.mjs が release/ の下に置いた APK を、版名つきの配布名へ写す一覧
+// apkCopyPlan は build_mobile.mjs が release/ の下に置いた APK を、バージョン名つきの配布名へコピーする一覧
 export function apkCopyPlan(version) {
   return [
     { from: 'android_apk/gkill.apk', to: `gkill_${version}.apk` },
@@ -71,7 +71,7 @@ function packageSampleData(version) {
   const work = path.join(RELEASE_DIR, 'gkill_sample_data')
   const server = path.join(RELEASE_DIR, 'windows_amd64', 'gkill_server.exe')
   if (!fs.existsSync(server)) {
-    throw new Error('release/windows_amd64/gkill_server.exe が無い。先に npm run build_windows_amd64 を流すこと')
+    throw new Error('release/windows_amd64/gkill_server.exe が無い。先に npm run build_windows_amd64 を実行すること')
   }
   fs.rmSync(work, { recursive: true, force: true })
   fs.cpSync(path.join(ROOT, 'resources', 'gkill_sample_data'), work, { recursive: true })

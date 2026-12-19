@@ -25,7 +25,7 @@ function shellAssignment(name) {
 // スクリプトの ${VAR} を値で置き換える
 function expand(template, vars) {
   return template.replace(/\$\{(\w+)\}/g, (_, v) => {
-    if (!(v in vars)) throw new Error(`知らない変数 ${v}`)
+    if (!(v in vars)) throw new Error(`不明な変数 ${v}`)
     return vars[v]
   })
 }
@@ -45,7 +45,7 @@ describe('Termux のセットアップスクリプト', () => {
     expect(fromScript).toEqual(fromRelease)
   })
 
-  test('照合に使う SHA256SUMS の名前が、verify_release_artifacts.mjs が書く名前と一致する', () => {
+  test('確認に使う SHA256SUMS の名前が、verify_release_artifacts.mjs が書く名前と一致する', () => {
     const sumsTemplate = shellAssignment('SUMS_NAME')
     expect(sumsTemplate).toBe('SHA256SUMS_${VERSION}.txt')
     const writer = fs.readFileSync(path.join(ROOT, 'src', 'tools', 'verify_release_artifacts.mjs'), 'utf8')
@@ -91,8 +91,8 @@ describe('Termux のセットアップスクリプト', () => {
   })
 
   test.skipIf(!hasBash())('bash -n で構文が通る', () => {
-    // パスではなく中身を標準入力で渡す。Windows では PATH の順で bash が WSL のものに当たることがあり、
-    // WSL の bash には C:/… のパスが見えず「No such file or directory」で落ちる（Linux の CI では通る）
+    // パスではなく中身を標準入力で渡す。Windows では PATH の順で bash が WSL のものになることがあり、
+    // WSL の bash には C:/… のパスが見えず「No such file or directory」で失敗する（Linux の CI では通る）
     const res = spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' })
     expect(res.stderr).toBe('')
     expect(res.status).toBe(0)

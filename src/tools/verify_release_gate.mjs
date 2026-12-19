@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // 編集前に読む: .claude/skills/gkill-build-test/SKILL.md「リリースゲート（テスト済み attestation）」
 //
-// リリースゲート。npm run release の先頭で走り、「テスト済みのコミットしかリリースしない」を
-// 人の記憶ではなく機械で強制する（指摘 F-006 は
+// リリースゲート。npm run release の先頭で実行され、「テスト済みのコミットしかリリースしない」を
+// 人の記憶に頼らず自動チェックで守らせる（指摘 F-006 は
 // リリース工程に検証ギャップがあった実例）。1 つでも欠ければ非 0 で止まり、抜け道フラグは無い。
 //
 // 検査（すべて fail-closed。ネットワーク不通・API エラーも NG）:
 //   1. 作業ツリーがクリーン（untracked も不可）。dirty なら何がビルドに入るか分からない
 //   2. 必須スイート全部が HEAD^{tree} に対して記録済み（run_test_suite.mjs が書く）
-//      （npm test の9本と、リリースの前に1回だけ流す VM の AI 連携の検証 test_ai_clients_vm）
+//      （npm test の9本と、リリースの前に1回だけ実行する VM の AI 連携の検証 test_ai_clients_vm）
 //   3. E2E が起動したテスト用の gkill_server（build/test_bin/）も同じツリーから作られている
 //   4. GitHub Actions: CI ワークフローがこの HEAD で success。直近の Nightly が success で、
 //      HEAD の祖先・48 時間以内・以後に依存の宣言が変わっていない
@@ -88,7 +88,7 @@ export async function runGate({
     }
     if (missing.includes('test_ai_clients_vm')) {
       error('       → AI 連携は VM で確かめる（npm test には入らない）: npm run build_windows_installer → npm run test_ai_clients_vm。' +
-        'VM の窓で各 AI アプリに質問する。VM の用意は npm run intro_video_vm -- ai_apps')
+        'VM のウィンドウで各 AI アプリに質問する。VM の用意は npm run intro_video_vm -- ai_apps')
     }
   }
 
@@ -151,7 +151,7 @@ export async function runGate({
   return { ok: true, failed: 0, outFile }
 }
 
-// テストから import できるよう、直接実行されたときだけ走らせる（Windows はドライブ文字の大小が揺れる）
+// テストから import できるよう、直接実行されたときだけ動かす（Windows はドライブ文字が大文字のことも小文字のこともある）
 function isDirectRun() {
   if (!process.argv[1]) return false
   const a = path.resolve(process.argv[1])

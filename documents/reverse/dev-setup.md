@@ -85,10 +85,10 @@ gkill_server version
 | `npm run copy_i18n_to_app_embed` | `src/locales/`をembedディレクトリにコピー |
 | `npm run build_manuals` | `resources/manual_src/` の原稿から `build/manual/`（7言語HTMLマニュアル）を生成 |
 | `npm run copy_manual_to_app_embed` | `build/manual/`（7言語HTMLマニュアル）をembedディレクトリにコピー |
-| `npm run build_export_shell` / `npm run build_export_template` | `vite.export.config.ts` で HTML 出力用ガワをビルドし単一テンプレート（`build/export/template.html`）へ畳む |
+| `npm run build_export_shell` / `npm run build_export_template` | `vite.export.config.ts` で HTML 出力用の画面部分をビルドし単一テンプレート（`build/export/template.html`）へまとめる |
 | `npm run copy_export_template_to_app_embed` | `build/export/template.html` を embed ディレクトリ（`embed/export/`）にコピー |
 | `npm run clean_web` | `build/web/`をクリーン |
-| `npm run clean_export_shell` | `build/export_shell/`（HTML 出力用ガワのビルド結果）をクリーン |
+| `npm run clean_export_shell` | `build/export_shell/`（HTML 出力用の画面部分のビルド結果）をクリーン |
 | `npm run prepare_install` | 上記を順次実行（clean_web → clean_app_embed → version生成 → build → copy html / i18n → build_manuals → copy manual → export template ビルド・copy の4系統コピー） |
 
 ### リリース
@@ -99,7 +99,7 @@ gkill_server version
 | `npm run verify_release_gate` | リリースゲート（`src/tools/verify_release_gate.mjs`）。作業ツリーがクリーン・必須10スイートの attestation が HEAD の tree と一致・E2E のテスト用 `gkill_server`（`build/test_bin/`）も同じ tree・GitHub の CI が HEAD で success・直近 Nightly が success（48時間以内・祖先・依存未変更）を fail-closed で検査し、通れば `release/RELEASE_ATTESTATION_<version>.json` を書く。`release` の先頭で実行される（抜け道フラグ無し。詳細は `operations-guide.md` 3.3） |
 | `npm run build_x_compile` | 全ターゲットのクロスコンパイル |
 | `npm run build_go_all` | Go ビルドの並列実行（Windows・Linux・Android の各 `gkill_server` / `gkill`） |
-| `npm run copy_android_release` | Android 向け `gkill_server` を APK の `jniLibs` へ写す（`src/tools/build_mobile.mjs`。`build_android_apk` も先に行う） |
+| `npm run copy_android_release` | Android 向け `gkill_server` を APK の `jniLibs` へコピーする（`src/tools/build_mobile.mjs`。`build_android_apk` も先に行う） |
 | `npm run prepare_gkill_sample_data` | サンプルデータ入り配布物の生成（`src/tools/package_release.mjs`） |
 | `npm run clean_release_zip_src` | zip 化後の中間ディレクトリを削除 |
 | `npm run verify_release_artifacts` | リリース成果物の検証 |
@@ -111,20 +111,20 @@ gkill_server version
 | コマンド / スクリプト | 説明 |
 |---|---|
 | `npm run vet_plugins` | `src/plugins/` の各 Go モジュールへ `go vet`（CI の `plugins` ジョブが `test_plugins` の前に回す。`npm test` には入っていない） |
-| `npm run verify_docs` | ドキュメント検証（`src/tools/verify_docs.mjs`）。件数（handler/req_res/view/dialog/endpoint/i18nキー）をコードから突合、reverse資料の相互リンク・参照パス・Mermaid、マニュアルの生成鮮度・アクセシビリティ（`<main>`/`<caption>`/`th scope`）・言語構成一致・リンクを検査。**`npm test` に組み込まれている**（`build_test_server` の直後） |
+| `npm run verify_docs` | ドキュメント検証（`src/tools/verify_docs.mjs`）。件数（handler/req_res/view/dialog/endpoint/i18nキー）をコードの実数と比較、reverse資料の相互リンク・参照パス・Mermaid、マニュアルの生成が最新か・アクセシビリティ（`<main>`/`<caption>`/`th scope`）・言語構成一致・リンクを検査。**`npm test` に組み込まれている**（`build_test_server` の直後） |
 | `node src/tools/verify_docs.mjs --list` | 実測メトリクスを表示して終了（件数を更新するときの参照元） |
-| `node src/tools/verify_docs.mjs --parity` | 構造パリティ・レポート（日本語=正本に対する各言語マニュアルの見出し/表構造のズレを表示） |
+| `node src/tools/verify_docs.mjs --parity` | 構造パリティ・レポート（基準の日本語に対する各言語マニュアルの見出し/表構造のズレを表示） |
 | `npm run build_manuals` | `resources/manual_src/{lang}/{page}.html`（原稿フラグメント）＋ `_layout.html`（共有レイアウト）から 189 マニュアル（7言語 × 27ページ）を生成。`<main>`/表 `<caption>`/`th scope` を自動付与 |
 | `src/tools/manual_build.mjs` | マニュアル生成の実体。`build_manuals.mjs` と `verify_docs.mjs` の両方から import される |
 | `node src/tools/manual_a11y.mjs` | マニュアルのアクセシビリティ検査 |
 | `node src/tools/manual_ascii_fix.mjs` | fr/es マニュアルの ASCII 代替表記（アクセント欠落）を辞書ベースで是正（コード/pre/href は保護。要ネイティブレビューの初回パス） |
 | `npm run verify_release_artifacts` | リリース成果物（zip/apk/インストーラー/RELEASE_ATTESTATION）の検証。`npm run release` の最後に実行され、ゲート通過後に HEAD が動いていないことも再検査する |
-| `src/tools/run_test_suite.mjs` | `npm run test_*` / `verify_docs` の実体。スイートを 1 本走らせ、成功したら `test_attestation.local.json` に作業ツリーの tree hash を記録する（`-- --workers=2` のような余剰引数は素通し。絞り込み引数のときは記録しない） |
+| `src/tools/run_test_suite.mjs` | `npm run test_*` / `verify_docs` の実体。スイートを 1 本実行し、成功したら `test_attestation.local.json` に作業ツリーの tree hash を記録する（`-- --workers=2` のような余剰引数はそのまま渡す。絞り込み引数のときは記録しない） |
 | `src/tools/attestation.mjs` | attestation の共有ライブラリ（git ヘルパ・記録の読み書き・ゲートの評価関数・GitHub API）。`run_test_suite.mjs` / `verify_release_gate.mjs` / `put_version_info.mjs` / `verify_release_artifacts.mjs` から import される |
 | `src/tools/put_version_info.mjs` | `npm run put_version_info_embed` の実体（`version.json` に `tree_hash` を含めて書く） |
 | `src/tools/license_getter.mjs` | 依存パッケージのライセンス情報収集（`npm run license_getter` で `LICENSES_DEPENDENCE` を生成。Go 13モジュール（`src/server` + `src/plugins` の各プラグイン。自動発見）+ npm 本番依存 + Android / Wear OS の Gradle 依存。Gradle 環境が無ければ `--skip-gradle`） |
 
-**マニュアル編集の流儀:** マニュアルは手書きHTMLではなく `resources/manual_src/` の原稿（HTMLフラグメント）を編集し、`npm run build_manuals` で `build/manual/` を再生成する。`build/manual/` を直接編集しても `verify_docs` の生成鮮度チェックで検出される。共通の head/style/テーマスクリプトは `_layout.html` に集約されている。
+**マニュアルの編集方法:** マニュアルは手書きHTMLではなく `resources/manual_src/` の原稿（HTMLフラグメント）を編集し、`npm run build_manuals` で `build/manual/` を再生成する。`build/manual/` を直接編集しても `verify_docs` の「生成が最新か」のチェックで検出される。共通の head/style/テーマスクリプトは `_layout.html` に集約されている。
 
 > **注意:** `src/tools/extract_manual_src.mjs` は「元の手書きマニュアル」から原稿を切り出す**一度きりの移行専用**ツール。生成済み（`<main>` を含む）マニュアルに対しては安全ガードで実行を拒否する。
 
@@ -136,18 +136,18 @@ GitHub の Code scanning アラートをローカルで再現するためのコ�
 |---|---|
 | `npm run codeql` | `go` + `javascript-typescript` を解析し、ベースラインに無い指摘が出たら失敗する |
 | `npm run codeql -- go` | 言語を指定（`go` / `javascript-typescript` / `java-kotlin`） |
-| `npm run codeql -- --all` | `java-kotlin` も含める（Gradle ビルドを伴うため既定の対象外） |
+| `npm run codeql -- --all` | `java-kotlin` も含める（Gradle ビルドを伴うためデフォルトの対象外） |
 | `npm run codeql -- --update-baseline` | 既知の指摘一覧（`.github/codeql/local-baseline.json`）を今回の結果で作り直す |
 | `npm run codeql -- --reuse-db` | データベースを作り直さず、クエリだけ回し直す |
 | `npm run codeql -- --required` | CodeQL CLI が無いときスキップではなく失敗にする |
 
-**CodeQL CLI が無い環境ではスキップして正常終了する**ので、`npm test` に混ぜても壊れない
+**CodeQL CLI が無い環境ではスキップして正常終了する**ので、`npm test` に入れても失敗しない
 （現状 `npm test` には入れていない。CodeQL の解析は言語ごとに10〜30分かかるため）。
 
 | 環境変数 | 説明 |
 |---|---|
-| `GKILL_CODEQL` | CodeQL CLI の実行ファイル、またはバンドルを展開したディレクトリ。未設定なら PATH と既定の展開先を探す |
-| `GKILL_CODEQL_WORK` | データベース・SARIF の置き場所。既定は OS のテンポラリ配下。言語ごとに数GBになる |
+| `GKILL_CODEQL` | CodeQL CLI の実行ファイル、またはバンドルを展開したディレクトリ。未設定なら PATH とデフォルトの展開先を探す |
+| `GKILL_CODEQL_WORK` | データベース・SARIF の保存先。デフォルトは OS のテンポラリ配下。言語ごとに数GBになる |
 
 解析設定は CI（`.github/workflows/codeql.yml`）と同じ `.github/codeql/codeql-config.yml` を共用する。
 ローカル専用の設定を別に置くと CI とドリフトするため。詳細な設計判断は `src/tools/README.md` を参照。
@@ -190,7 +190,7 @@ GitHub の Code scanning アラートをローカルで再現するためのコ�
 | `gkill_server mcp --kind readwrite --transport http` | 同上（HTTPモード。`MCP_TRANSPORT=http MCP_PORT=8810`） |
 
 > `npm run mcp_*`（`mcp_read` / `mcp_write` / `mcp_readwrite`）は `gkill_server mcp --kind …` の別名（`gkill_server` が PATH に要る）。`_http` 付きは
-> `--transport http` で起動し、ポートは種別の既定（Read 8808 / Write 8809 / ReadWrite 8810）か `MCP_PORT`。
+> `--transport http` で起動し、ポートは種別のデフォルト（Read 8808 / Write 8809 / ReadWrite 8810）か `MCP_PORT`。
 > 接続先や OAuth 発行者は下記の環境変数か `$GKILL_HOME/configs/gkill_mcp.json`（初回起動時に生成）で指定する。
 
 ### MCP HTTPモード開発用環境変数
@@ -202,7 +202,7 @@ export GKILL_PASSWORD_SHA256="<sha256 hex>"  # or GKILL_PASSWORD
 export MCP_TRANSPORT=http
 export MCP_PORT=8808   # Read: 8808, Write: 8809, ReadWrite: 8810
 export MCP_OAUTH_ISSUER=http://localhost:8808  # リモート時は公開URL
-# export MCP_LOG=access        # MCP のログレベル（デフォルト: access。gkill_server と同じ語彙）
+# export MCP_LOG=access        # MCP のログレベル（デフォルト: access。指定できる値は gkill_server と同じ）
 # export GKILL_INSECURE=true  # 自己署名証明書使用時
 ```
 
@@ -221,7 +221,7 @@ graph TD
     E --> F["6. copy_i18n_to_app_embed<br/>locales/をembed/i18n/にコピー"]
     F --> M["7. build_manuals<br/>manual_src/からmanual/を生成"]
     M --> H["8. copy_manual_to_app_embed<br/>manual/をembed/manual/にコピー"]
-    H --> X["9. build_export_shell + build_export_template<br/>HTML出力用ガワを単一HTMLへ畳む"]
+    H --> X["9. build_export_shell + build_export_template<br/>HTML出力用の画面部分を単一HTMLへまとめる"]
     X --> Y["10. copy_export_template_to_app_embed<br/>template.htmlをembed/export/にコピー"]
     Y --> G["11. go install<br/>Goバイナリをビルド・インストール"]
 
@@ -293,7 +293,7 @@ npm run dev
 
 Viteの開発サーバーが起動し、HMR（Hot Module Replacement）が有効になります。フロントエンドのみの開発時に使用します。
 
-接続先のgkill_serverは`--api`で指定できます（既定は`http://localhost:9999`）。
+接続先のgkill_serverは`--api`で指定できます（デフォルトは`http://localhost:9999`）。
 
 ```bash
 npm run dev -- --api=http://127.0.0.1:19999
@@ -329,7 +329,7 @@ go run .
 
 ### フロント＋バック同時開発
 
-フロントエンド開発サーバー（`npm run dev`）とバックエンド（`go run`）を同時に起動して開発できます。バックエンドを既定以外のポートで立てた場合は`npm run dev -- --api=<url>`で向き先を合わせてください。プロキシ設定の実体は`vite.config.ts`の`server.proxy`です。
+フロントエンド開発サーバー（`npm run dev`）とバックエンド（`go run`）を同時に起動して開発できます。バックエンドをデフォルト以外のポートで起動した場合は`npm run dev -- --api=<url>`で向き先を合わせてください。プロキシ設定の実体は`vite.config.ts`の`server.proxy`です。
 
 ## 7. Android NDK/SDK設定
 
@@ -395,7 +395,7 @@ npm run setup_gkill_develop_env
 |---|---|---|
 | `vue-tsc`でメモリ不足 | Node.jsのヒープメモリ制限 | `npm run type_check`は`--max-old-space-size=8192`付きで実行されます |
 | `go.mod`のエラー | モジュール定義の不整合 | `npm run go_mod`で再生成 |
-| Wear OSビルドで`gradlew not found` | ラッパーが壊れている/消えている（通常はコミット済み） | `npm run setup_wear_os_gradle`で`src/android/`から入れ直す |
+| Wear OSビルドで`gradlew not found` | ラッパーが破損している/消えている（通常はコミット済み） | `npm run setup_wear_os_gradle`で`src/android/`から入れ直す |
 
 ## 関連資料
 

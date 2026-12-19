@@ -1,6 +1,6 @@
 // タスク画面の場面。
 // マニュアル: resources/manual_src/{lang}/mi.html
-// 印の番号はマニュアルの「画面の見かた」の表の番号と揃える（変えたら本文も直す）。
+// マークの番号はマニュアルの「画面の見かた」の表の番号と揃える（変えたら本文も直す）。
 
 const VIEWPORT = { width: 1280, height: 760 }
 
@@ -14,7 +14,7 @@ const SETTINGS_BUTTON = '.app_bar button:has(.mdi-cog)'
 const COLUMN_TITLE = '.mi_board_column_title'
 const FAB = '.v-avatar.position-fixed'
 
-// 列の読み込み中の覆い（灰色の覆いと回る印）が消えるまで待つ。時計を止めているため、列を足したあとの検索は
+// 列の読み込み中を示す表示（灰色の幕と回転するマーク）が消えるまで待つ。時計を止めているため、列を足したあとの検索は
 // 始まるまで数十秒近くかかることがある（scenes/rykv.mjs の同名の関数を参照）。待ちきれなかったら止める
 async function waitColumnsLoaded(page) {
   await page.waitForTimeout(300)
@@ -26,7 +26,7 @@ async function openSidebar(page) {
   await page.locator(SIDEBAR).first().waitFor({ state: 'visible' })
 }
 
-// サイドバーの「チェック状態」を選ぶ（いま選んでいる列に効く）
+// サイドバーの「チェック状態」を選ぶ（いま選んでいる列に適用される）
 async function setCheckState(page, label) {
   await page.locator(`${SIDEBAR} .v-select`).first().click()
   await page.locator('.v-overlay--active .v-list-item', { hasText: label }).first().click()
@@ -43,7 +43,7 @@ export default [
       await openSidebar(page)
       await waitColumnsLoaded(page)
       // サンプルデータは済んだタスクがほとんどなので、「チェック状態」を「すべて」にしてチェックの付いたタスクを並べる。
-      // 条件はいま選んでいる列に効き、板を開いた列は既定の条件（未チェック）から始まるので、列ごとに選ぶ
+      // 条件はいま選んでいる列に適用され、ボードを開いた列はデフォルトの条件（未チェック）から始まるので、列ごとに選ぶ
       await setCheckState(page, t('MI_CHECK_STATE_ALL_TITLE'))
       await page.locator(SIDEBAR).getByText('Inbox', { exact: true }).first().click()
       await waitColumnsLoaded(page)

@@ -35,12 +35,12 @@ $HOME/gkill/
 │   ├── gkill_trace_sql.log
 │   ├── gkill.log                   # 全レベル統合
 │   ├── gkill.log.1 ... .5          # サイズ上限で回転した統合ログ（レベル別ログも同様）
-│   ├── gkill_mcp_read.log             # Read MCPサーバの統合ログ（レベル別の gkill_mcp_read_<level>.log も同じ接頭辞。回転も本体と同じ）
+│   ├── gkill_mcp_read.log             # Read MCPサーバの統合ログ（レベル別の gkill_mcp_read_<level>.log も同じプレフィックス。ローテーションも本体と同じ）
 │   ├── gkill_mcp_write.log            # Write MCPサーバ（同上）
 │   ├── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
-│   └── gkill_plugin_<name>.log        # プラグイン <name> の統合ログ（レベル別の gkill_plugin_<name>_<level>.log も同じ接頭辞。プラグイン1本につき8ファイル）
-├── backups/                         # migrate が移行の前に取る設定 DB の写し（migrate_<元の版>_to_<新しい版>_<日時>/。自動では消さない）
-├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<版>-<乱数>/ と、使う版を指す ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）。意味検索のモデルも semantic/ に同じ形で置く
+│   └── gkill_plugin_<name>.log        # プラグイン <name> の統合ログ（レベル別の gkill_plugin_<name>_<level>.log も同じプレフィックス。プラグイン1本につき8ファイル）
+├── backups/                         # migrate が移行の前に取る設定 DB のコピー（migrate_<元のバージョン>_to_<新しいバージョン>_<日時>/。自動では消さない）
+├── tools/                           # install_tools が入れた外部ツール（ffmpeg/<バージョン>-<乱数>/ と、使うバージョンを記録する ffmpeg/installed.json。消しても install_tools で入れ直せる。ADR-1006）。意味検索のモデルも semantic/ に同じ形で置く
 ├── lib/base_directory/              # ライブラリファイル
 └── tls/                             # TLS証明書（オプション）
     ├── cert.cer
@@ -79,9 +79,9 @@ $HOME/gkill/
 | OpenDirectoryCommand | `explorer /select,$filename` | ディレクトリを開くコマンド（Windows） |
 | OpenFileCommand | `rundll32 url.dll,FileProtocolHandler $filename` | ファイルを開くコマンド（Windows） |
 
-既定の2値（Address / IsLocalOnlyAccess）の正本は `src/server/gkill/dao/server_config/server_config.go` の
-`DefaultListenAddress` / `DefaultIsLocalOnlyAccess` で、初回起動ブロックと DAO の既定マップが両方これを引く
-（[ADR-0708](../adr/0708-local-only-listen-by-default.md)）。**既存の `server_config.db` はこの既定へ移行されない。**
+デフォルトの2値（Address / IsLocalOnlyAccess）の定義元は `src/server/gkill/dao/server_config/server_config.go` の
+`DefaultListenAddress` / `DefaultIsLocalOnlyAccess` で、初回起動ブロックと DAO のデフォルトマップが両方これを参照する
+（[ADR-0708](../adr/0708-local-only-listen-by-default.md)）。**既存の `server_config.db` はこのデフォルトへ移行されない。**
 2026-09-14 より前に作られた設定は `:9999` / `false` のままなので、LAN 公開をやめたい場合は設定画面で変える。
 
 ---
@@ -105,19 +105,19 @@ $HOME/gkill/
 
 友人など、ソースからビルドしない人に配る形（[ADR-1004](../adr/1004-windows-installer-is-inno-setup-over-subcommands.md)）。
 
-1. ビルド: `npm run release` が `release/gkill_setup_<版>.exe` と、同じビルド物の同梱プラグイン `release/windows_amd64_gkill_plugins_<版>.zip` を作る（[ADR-0904](../adr/0904-release-builds-plugins-and-installer.md)。リリースする PC の Windows 側に Inno Setup 6 が要る）。
+1. ビルド: `npm run release` が `release/gkill_setup_<バージョン>.exe` と、同じビルド物の同梱プラグイン `release/windows_amd64_gkill_plugins_<バージョン>.zip` を作る（[ADR-0904](../adr/0904-release-builds-plugins-and-installer.md)。リリースする PC の Windows 側に Inno Setup 6 が要る）。
    試しに作るだけなら `npm run build_windows_installer`（`build/installer/out/` にできる。テスト済みゲートを通らないので配らない）
 2. インストーラーが行うこと
-   - 置き場: `%LOCALAPPDATA%\Programs\gkill`（利用者単位。UAC なし）
-   - 自動起動: ログオン時タスク `gkill`（ログイン中の Windows 利用者で、窓なしの `gkill_launcher.exe` が `gkill_server.exe` を起動する）
-   - ファイルを写したあとに、`gkill_server setup` が「止める → migrate → タスクの登録 → プラグイン → 起動 → アカウント → AI 連携」を行う
+   - 保存先: `%LOCALAPPDATA%\Programs\gkill`（利用者単位。UAC なし）
+   - 自動起動: ログオン時タスク `gkill`（ログイン中の Windows 利用者で、ウィンドウを出さない `gkill_launcher.exe` が `gkill_server.exe` を起動する）
+   - ファイルをコピーしたあとに、`gkill_server setup` が「止める → migrate → タスクの登録 → プラグイン → 起動 → アカウント → AI 連携」を行う
    - AI 連携: 入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT/Codex・Antigravity）を選ぶと、その設定に gkill の MCP サーバを登録する（[ADR-1005](../adr/1005-installer-registers-gkill-to-ai-clients.md)）
-   - 追加ツール: ffmpeg・意味検索のモデルを選ぶと、`setup` の後に `install_tools <名前> --ignore_path` を流す（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。この PC で使える ffmpeg がもうあれば、新規のインストールでは ffmpeg を並べない。失敗しても gkill は使える状態で終わる
+   - 追加ツール: ffmpeg・意味検索のモデルを選ぶと、`setup` の後に `install_tools <名前> --ignore_path` を実行する（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。この PC で使える ffmpeg がもうあれば、新規のインストールでは ffmpeg を並べない。失敗しても gkill は使える状態で終わる
    - 意味検索用のデータを毎日作る: モデルを選んだときだけ選べて、最初からオン。`autostart register_semantic_cache` で毎日のタスクを登録する（[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)。§9.5）
-3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・AI 連携の設定の変更・追加ツールを入れる／外す・アンインストールを選べる。更新でも `setup` が `migrate` を流す。追加ツールは、それを選んだときだけ触る
+3. 2回目以降の実行で、修復・更新・プラグインの追加と削除・AI 連携の設定の変更・追加ツールを入れる／外す・アンインストールを選べる。更新でも `setup` が `migrate` を実行する。追加ツールは、それを選んだときだけ触る
 4. 起動に失敗したときの理由は `$GKILL_HOME/logs/gkill_server_console.log`（サーバの標準出力と標準エラー）に残る
-5. タスクの手動操作: `gkill_server autostart stop|start|register|unregister`（インストール先の exe で）。意味検索用のデータを毎日作るタスクは `register_semantic_cache|unregister_semantic_cache`、2つの登録の状態は `status`。`stop` と `unregister` は両方のタスクに効く
-6. AI 連携の手動操作: `gkill_server ai_clients detect` / `add --clients <列>|detected --kind read|readwrite` / `remove --clients <列>|--managed`・`stop [--exe <exe>]`（AI アプリが起こした gkill の MCP サーバを止める。インストーラーが上書き・削除の前に呼ぶ）（`--name` で項の名前を変えられる。既定は `gkill`）
+5. タスクの手動操作: `gkill_server autostart stop|start|register|unregister`（インストール先の exe で）。意味検索用のデータを毎日作るタスクは `register_semantic_cache|unregister_semantic_cache`、2つの登録の状態は `status`。`stop` と `unregister` は両方のタスクに働く
+6. AI 連携の手動操作: `gkill_server ai_clients detect` / `add --clients <列>|detected --kind read|readwrite` / `remove --clients <列>|--managed`・`stop [--exe <exe>]`（AI アプリが起動した gkill の MCP サーバを止める。インストーラーが上書き・削除の前に呼ぶ）（`--name` で設定項目の名前を変えられる。デフォルトは `gkill`）
 
 ### 3.2 Windows/Linux（サーバーモード）
 
@@ -135,29 +135,29 @@ $HOME/gkill/
 ### 3.3 配布物の一括ビルド（`npm run release`）
 
 `npm run release` が行うのは、一般公開用リリースのうち「配布物を作って検証する」ところだけ。前後の工程は人が進める。
-順序・チェックリスト・できないときの扱いの正本は [gkill-release スキル](../../.claude/skills/gkill-release/SKILL.md)。
+順序・チェックリスト・できないときの扱いの基準になる資料は [gkill-release スキル](../../.claude/skills/gkill-release/SKILL.md)。
 
 | 工程 | 誰が動かすか |
 |---|---|
 | バージョン・資料・マニュアルの画像の撮り直し（`npm run manual_capture` / `npm run manual_capture_wear`）・テスト・VM での AI 連携の検証 | 手動（公開前に必須） |
 | リリースゲート → ビルド → インストーラー → zip 化 → サンプルデータ → 成果物の検証と `SHA256SUMS` | `npm run release` |
-| タグ・GitHub Releases への公開・落とし直しての照合 | 手動 |
+| タグ・GitHub Releases への公開・ダウンロードし直しての確認 | 手動 |
 | 導入動画の撮り直し（`src/tools/intro_video/`） | 手動（公開の直後に必須） |
 
-WSL2（Linux）で流す。
+WSL2（Linux）で実行する。
 
 ```bash
 npm run release
 ```
 
-> **リリースゲート（指摘 F-009 の運用規約を機械強制に置き換え）**:
+> **リリースゲート（指摘 F-009 の運用規約を自動チェックに置き換え）**:
 > `npm run release` は先頭で `npm run verify_release_gate`（`src/tools/verify_release_gate.mjs`）を
 > 通し、次が全部そろわないと止まる。**抜け道のフラグは無い。**
 >
 > 1. 作業ツリーがクリーン（untracked も不可）
 > 2. 必須10スイート（`verify_docs` / `test_server` / `test_client_unit` / `test_client_e2e` /
 >    `test_mcp` / `test_tools` / `test_plugins` / `test_android` / `test_wear_os` と、`npm test` に入らない
->    `test_ai_clients_vm`。正本は `src/tools/attestation.mjs` の `REQUIRED_SUITES`）が **今の HEAD の tree** に
+>    `test_ai_clients_vm`。定義元は `src/tools/attestation.mjs` の `REQUIRED_SUITES`）が **今の HEAD の tree** に
 >    対して `test_attestation.local.json` に記録済み。記録は `npm run test_*` の実体
 >    `src/tools/run_test_suite.mjs` が成功時にだけ書く（`npm test` 一発でも、段階ごとに回しても同じ）
 > 3. E2E が起動したテスト用の `gkill_server`（`build/test_bin/`。`npm run build_test_server` が作る）も同じ tree から作られている（`gkill_server version` の `tree:`）
@@ -175,31 +175,31 @@ npm run release
 > NG の読み方: 「記録なし / tree 不一致」→ そのスイートを今のツリーで回す。「gkill_server が別のツリー」→
 > `npm run put_version_info_embed` からビルドし直して E2E を回す。「CI run が無い」→ push していない。
 > 「Nightly 以後に依存の宣言が変わっている」→ GitHub Actions 画面で Nightly を手動実行して待つ
-> （`package.json` も対象なので、バージョンを上げたときは必ずこうなる。push したらすぐ流しておく）。
+> （`package.json` も対象なので、バージョンを上げたときは必ずこうなる。push したらすぐ実行しておく）。
 > ネットワーク不通・API エラーもそのまま NG（fail-closed）。
 >
 > Nightly の run 単位の success が保証するのは govulncheck / npm audit（E2E と Android/Wear は
 > continue-on-error）。E2E・Android/Wear の実証はローカルの attestation（2.）が担う。
 >
-> Nightly の npm audit は high 以上で落ちる。修正版の無い開発用依存の advisory だけは
-> `src/tools/npm_audit_allowlist.json` に名指しして通せるが、本番依存に入った・対象範囲が変わった・見直し期限を
-> 過ぎたときは赤くなる。そのときは修正版の有無を確かめ、依存を上げるか例外を消す・期限を延ばす
+> Nightly の npm audit は high 以上で失敗する。修正されたバージョンの無い開発用依存の advisory だけは
+> `src/tools/npm_audit_allowlist.json` に名前を書けば通せるが、本番依存に入った・対象範囲が変わった・見直し期限を
+> 過ぎたときは失敗する。そのときは修正されたバージョンの有無を確かめ、依存を上げるか例外を消す・期限を延ばす
 > （条件の詳細は `src/tools/README.md`「npm_audit_gate.mjs」）。
 >
 > リポジトリ外の配置スクリプトは
 > `npm run release` を経由せずビルドスクリプトを直接呼ぶため**このゲートを通らない**。そちらからも
 > 先頭で `npm run verify_release_gate` を呼ぶこと。
 
-> MCP のツール説明を変えたら `gkill_server mcp schema-budget` で tools/list のバイト量が予算内かを見る。
-> 意図した変更なら `gkill_server mcp schema-budget --update` で予算ファイル（`src/server/gkill/mcp/tool_schema_budget.json`）を
-> 書き直してから同じコミットに入れる（`test_mcp` の予算テストが照合する）。応答の形を変えたら
+> MCP のツール説明を変えたら `gkill_server mcp schema-budget` で tools/list のバイト量が上限内かを見る。
+> 意図した変更なら `gkill_server mcp schema-budget --update` で上限を書いたファイル（`src/server/gkill/mcp/tool_schema_budget.json`）を
+> 書き直してから同じコミットに入れる（`test_mcp` の上限のテストが比較する）。応答の形を変えたら
 > `GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden` でゴールデンを書き直し、差分を読んでからコミットする
-> （手で当該行を直さない）。MCP は gkill_server の一部なので、配置先へは本体と同じ exe を配り直す（停止窓が要る）。
+> （手動で当該行を直さない）。MCP は gkill_server の一部なので、配置先へは本体と同じ exe を配り直す（その間は停止する時間が要る）。
 >
 > APK 3本はリリース署名でビルドされる。署名鍵の受け渡しと未設定時の挙動は
 > `.claude/skills/gkill-build-test/SKILL.md` の「APK リリース署名」を参照。
 
-`release/` にできるもの（一覧の正本は `src/tools/verify_release_artifacts.mjs` の `expectedArtifacts`。前のバージョンのファイルも残る）:
+`release/` にできるもの（一覧の定義元は `src/tools/verify_release_artifacts.mjs` の `expectedArtifacts`。前のバージョンのファイルも残る）:
 - Windows: `gkill_setup_*.exe`（インストーラー）・`windows_amd64_gkill_*.zip`・`windows_amd64_gkill_server_*.zip`・`windows_amd64_gkill_plugins_*.zip`
 - Linux: `linux_amd64_gkill_server_*.zip`・`linux_arm64_gkill_server_*.zip`・`linux_arm_gkill_server_*.zip`
 - Android / Wear OS: `gkill_*.apk`・`gkill_wear_companion_*.apk`・`gkill_wear_watch_*.apk`・`android_arm64_gkill_server_*.zip`・`android_arm_gkill_server_*.zip`
@@ -220,17 +220,17 @@ npm run release
    ./gradlew assembleDebug
    ```
 4. APKをインストール。起動時の流れは次のとおり（`MainActivity.kt`）
-   - **権限の起動ゲート:** データ置き場が共有ストレージなので、共有ストレージへ書ける権限（Android 11 以上は
+   - **権限の起動ゲート:** データの保存先が共有ストレージなので、共有ストレージへ書ける権限（Android 11 以上は
      「すべてのファイルへのアクセス」、10 以下は `WRITE_EXTERNAL_STORAGE`）が許可されるまで同梱サーバを起動しない
      （`decideStorageGate`）。権限の要求画面を自動で出すのは Activity ごとに1回だけで、以後は権限待ち画面のボタンから出し直す
      （onResume のたびに出すと設定画面から抜けられなくなる。[ADR-1105](../adr/1105-android-home-back-to-sdcard-and-gate-on-storage-access.md)）
-   - **データ置き場（`--gkill_home_dir`）は `/sdcard/gkill`。** アプリ専用領域にデータを置いていた版から更新した端末では、
-     `/sdcard/gkill` が無いか空のときだけ `copyAppPrivateHomeIfNeeded` が専用領域の中身を一時ディレクトリへ複製してから改名する
+   - **データの保存先（`--gkill_home_dir`）は `/sdcard/gkill`。** アプリ専用領域にデータを置いていたバージョンから更新した端末では、
+     `/sdcard/gkill` が無いか空のときだけ `copyAppPrivateHomeIfNeeded` が専用領域の中身を一時ディレクトリへコピーしてからリネームする
      （中身があれば `/sdcard/gkill` を正とし、専用領域は消さない）。複製に失敗したらサーバを起動しない
      （[ADR-1105](../adr/1105-android-home-back-to-sdcard-and-gate-on-storage-access.md)）
    - **WebView が開く URL は、同梱サーバが標準出力に出す起動行から取る。** 行は `close.go` の `PrintStartedMessage` が
      ServerConfig（ENABLE_THIS_DEVICE の行の ADDRESS / ENABLE_TLS）から `Access your record space at : <http|https>://localhost:<ポート>`
-     の形で組み立てる（既定は `127.0.0.1:9999`・TLS なしなので `http://localhost:9999`）。Kotlin 側にポートもスキームも持たず、
+     の形で組み立てる（デフォルトは `127.0.0.1:9999`・TLS なしなので `http://localhost:9999`）。Kotlin 側にポートもスキームも持たず、
      `--address` / `--disable_tls` も渡さない。サーバ設定を保存すると行が出直し、オリジンが変わったときだけ開き直す
      （[ADR-1104](../adr/1104-android-server-follows-server-config.md)）
 
@@ -269,14 +269,14 @@ cd src/wear_os
 
 ### 4.2 初回アカウント登録とパスワード設定
 
-初回起動時の `admin` アカウントには `PasswordResetToken` が設定されているため、**パスワードなしではログインできない**。`PasswordResetToken` が非nilのアカウントは、ログイン処理でパスワード照合より前に `ERR000004`（`AccountPasswordResetTokenIsNotNilError`）で拒否される（`handle_login.go`）。
+初回起動時の `admin` アカウントには `PasswordResetToken` が設定されているため、**パスワードなしではログインできない**。`PasswordResetToken` が非nilのアカウントは、ログイン処理でパスワード検証より前に `ERR000004`（`AccountPasswordResetTokenIsNotNilError`）で拒否される（`handle_login.go`）。
 
 **正しい初期導線：**
 1. **サーバーと同じマシンの**ブラウザで `http://localhost:9999` にアクセスすると初回アカウント登録画面（`/register_first_account`）に誘導される
 2. ここで `admin` のパスワードを設定して初回登録を完了する
-3. 以降は SHA256(パスワード) を送って認証する（サーバ側はその値をArgon2idで保存・照合する）
+3. 以降は SHA256(パスワード) を送って認証する（サーバ側はその値をArgon2idで保存・検証する）
 
-**既定ではそもそも LAN の別マシンから届かない**（待受が `127.0.0.1:9999` で、届いても
+**デフォルトではそもそも LAN の別マシンから届かない**（待受が `127.0.0.1:9999` で、届いても
 「ローカルアクセスのみ許可」が 403 にする）。他の端末から使うには、同じ端末で初回登録を済ませてから
 下の 4.3 の手順でサーバ設定を開く。
 
@@ -306,12 +306,12 @@ Windows サービスなどで標準出力が見えない場合は、
 
 ### 4.3 LAN の他端末から使う（LAN 公開）
 
-既定ではサーバと同じ端末からしか使えない。スマートフォンや別の PC から使うには、
+デフォルトではサーバと同じ端末からしか使えない。スマートフォンや別の PC から使うには、
 管理者がサーバ設定画面（設定 → サーバ設定）で次の2つを**明示的に**開く。
 
 1. **アドレス** を `:9999`（全インターフェース）または LAN 側の IP（例: `192.168.0.10:9999`）にする
 2. **ローカルアクセスのみ許可** をオフにする
-3. 適用するとサーバが再起動する（`HandleUpdateServerConfigs` → `LaunchGkillServerAPI` のループが張り直す）
+3. 適用するとサーバが再起動する（`HandleUpdateServerConfigs` → `LaunchGkillServerAPI` のループが待ち受けをやり直す）
 
 TLS を有効にすることを推奨する（「オレオレTLSファイル生成」→「TLS有効」→ 証明書・鍵のパスを確認）。
 TLS 無しで非ループバック待受にすると、起動時に標準出力へ警告が出る（`printInsecureBindWarning`）が、
@@ -323,7 +323,7 @@ Android 同梱サーバはこのフラグも `--disable_tls` も付けずに起�
 
 ### 4.4 データの移行（更新時の `migrate`）
 
-**gkill を新しい版へ差し替えたら、起動する前に `migrate` を実行する。** 移行が済んでいないデータでは、サーバは起動を拒否し、
+**gkill を新しいバージョンへ差し替えたら、起動する前に `migrate` を実行する。** 移行が済んでいないデータでは、サーバは起動を拒否し、
 打つコマンドを標準エラーへ出す（[ADR-0224](../adr/0224-data-migration-runs-only-by-explicit-migrate.md)）。
 
 ```bash
@@ -332,34 +332,34 @@ gkill_server --gkill_home_dir <ホーム> migrate             # サーバを止�
 ```
 
 - サーバが動いていると何もせずに止まる。`--dry_run` は読むだけなので動いていても使える
-- 移行の前に、触る設定 DB を `$GKILL_HOME/backups/migrate_<元の版>_to_<新しい版>_<日時>/` へ写す。戻すときはここから書き戻す
-- やることが無ければ何もしない（何度実行してもよい）。データの版の記録が無い古いホームでも、やることが無ければそのまま起動できる
-- Android の APK は起動のたびに自分で `migrate` を流す（失敗したらサーバを起動せず、その旨を表示する）。配布サンプルの `LAUNCH_GKILL_SAMPLE_DATA.bat` も起動前に流す
-- デスクトップアプリ版（`gkill.exe`）も、起動のたびにサーバを組み立てる前に自分で `migrate` を流す（中身は `migrate` サブコマンドと同じで、先にバックアップを取り、同じホームのサーバが動いていれば何もせずに止まる）。失敗したときや起動を拒否したときは、理由をメッセージボックスで見せる（コンソールを持たないので、標準エラーに出しても見えない）。Windows インストーラーの更新は `setup` が流す
-- 手でサーバを起動している環境（サービス・Termux・Raspberry Pi など）は、起動の手順に `migrate` を足すこと。足していないと更新後に起動しなくなる
-  （Termux のセットアップスクリプト `src/installer/termux/gkill_termux_setup.sh` が置く `gkill-start` は、起動のたびに `migrate` を流す）
+- 移行の前に、触る設定 DB を `$GKILL_HOME/backups/migrate_<元のバージョン>_to_<新しいバージョン>_<日時>/` へコピーする。戻すときはここから書き戻す
+- やることが無ければ何もしない（何度実行してもよい）。データのバージョンの記録が無い古いホームでも、やることが無ければそのまま起動できる
+- Android の APK は起動のたびに自分で `migrate` を実行する（失敗したらサーバを起動せず、その旨を表示する）。配布サンプルの `LAUNCH_GKILL_SAMPLE_DATA.bat` も起動前に実行する
+- デスクトップアプリ版（`gkill.exe`）も、起動のたびにサーバを組み立てる前に自分で `migrate` を実行する（中身は `migrate` サブコマンドと同じで、先にバックアップを取り、同じホームのサーバが動いていれば何もせずに止まる）。失敗したときや起動を拒否したときは、理由をメッセージボックスで見せる（コンソールを持たないので、標準エラーに出しても見えない）。Windows インストーラーの更新は `setup` が実行する
+- 手動でサーバを起動している環境（サービス・Termux・Raspberry Pi など）は、起動の手順に `migrate` を足すこと。足していないと更新後に起動しなくなる
+  （Termux のセットアップスクリプト `src/installer/termux/gkill_termux_setup.sh` が置く `gkill-start` は、起動のたびに `migrate` を実行する）
 
 #### スキーマ 1.1.0 への移行（account.db が 1.0.0 のとき）
 
-`account.db` のスキーマが `1.0.0` の状態で新しいバイナリを起動すると、起動を拒否する。`migrate` を実行すると移行が走る。
+`account.db` のスキーマが `1.0.0` の状態で新しいバイナリを起動すると、起動を拒否する。`migrate` を実行すると移行される。
 
 移行の内容は次のとおり（単一トランザクション）。
 
 1. `PASSWORD_SHA256` を `PASSWORD_HASH` にリネーム
 2. `PASSWORD_RESET_TOKEN_EXPIRATION` を追加
 3. **全アカウントのパスワードを無効化し、リセットトークンを発行しなおす**
-4. スキーマ版を `1.1.0` に更新
+4. スキーマのバージョンを `1.1.0` に更新
 
 旧方式では保存値（無塩SHA-256）がそのままログインに使えたため、Argon2id で包み直すだけでは
 「DBを読めた者がログインできる」状態が続いてしまう。そのため包み直しではなく全員に再設定してもらう。
 
-発行したリセットURLは、移行のあとサーバを起動したときに標準出力へ出るので、**全アカウントぶんを控えてからパスワードを設定しなおす**。
+発行したリセットURLは、移行のあとサーバを起動したときに標準出力へ出るので、**全アカウントぶんをメモしてからパスワードを設定しなおす**。
 
 | 注意点 | 内容 |
 |---|---|
 | **ダウングレード不可** | `1.1.0` の `account.db` を旧バイナリで開くと `invalid db schema version` で**起動を拒否する**。戻す場合は移行前の `account.db` をバックアップから書き戻す |
-| **バックアップ** | `migrate` が移行の前に `$GKILL_HOME/backups/` へ写す。戻すときはそこから書き戻す |
-| **設定ディレクトリを端末間で同期している場合** | 移行済みの `account.db` が旧バイナリの端末へ届くと、その端末が起動できなくなる。**同期を止めて全端末のバイナリを入れ替えてから**移行を走らせる |
+| **バックアップ** | `migrate` が移行の前に `$GKILL_HOME/backups/` へコピーする。戻すときはそこから書き戻す |
+| **設定ディレクトリを端末間で同期している場合** | 移行済みの `account.db` が旧バイナリの端末へ届くと、その端末が起動できなくなる。**同期を止めて全端末のバイナリを入れ替えてから**移行を実行する |
 | **セッションが全部切れる** | パスワード設定のたびにそのユーザの全セッションが失効する。ブラウザ・Wear OS・MCP は再ログインが必要（Wear OS は保存済みパスワードで自動復帰する） |
 | **URLog ブックマークレット** | ブックマークレットにはセッションIDが埋め込まれているため、再ログイン後に設定画面から取り直す |
 
@@ -376,7 +376,7 @@ gkill_server --gkill_home_dir <ホーム> migrate             # サーバを止�
 
 ### 5.1 バックアップ対象
 
-gkill のデータは全て **ファイルベース**（SQLite3 + 通常ファイル）である。ただし SQLite3 は `journal_mode=DELETE`（ロールバックジャーナル方式）で動作するため、**サーバー稼働中に単純ファイルコピーすると書き込み途中の不整合な状態が写る**。しかも設定・データが複数の DB ファイルと外部リポジトリに分かれているため、稼働中コピーでは各ファイルの「時点」が揃わず、**復元して起動するまで不整合に気づけない**。整合したバックアップを取るには「サーバー停止」か「スナップショット」のどちらかで時点を揃える必要がある（→ 5.2）。
+gkill のデータは全て **ファイルベース**（SQLite3 + 通常ファイル）である。ただし SQLite3 は `journal_mode=DELETE`（ロールバックジャーナル方式）で動作するため、**サーバー稼働中に単純ファイルコピーすると書き込み途中の不整合な状態のままコピーされる**。しかも設定・データが複数の DB ファイルと外部リポジトリに分かれているため、稼働中コピーでは各ファイルの「時点」が揃わず、**復元して起動するまで不整合に気づけない**。整合したバックアップを取るには「サーバー停止」か「スナップショット」のどちらかで時点を揃える必要がある（→ 5.2）。
 
 | 対象 | パス | 優先度 |
 |---|---|---|
@@ -387,7 +387,7 @@ gkill のデータは全て **ファイルベース**（SQLite3 + 通常ファ�
 | TLS証明書 | `$HOME/gkill/tls/` | TLS使用時のみ |
 | キャッシュ | `$HOME/gkill/caches/`（`zip_cache/` 含む） | 任意（再生成可能） |
 | ログ | `$HOME/gkill/logs/` | 任意 |
-| 外部ツール・意味検索のモデル | `$HOME/gkill/tools/` | 不要（`install_tools` で入れ直せる。ffmpeg は OS が違う端末へ写しても動かない） |
+| 外部ツール・意味検索のモデル | `$HOME/gkill/tools/` | 不要（`install_tools` で入れ直せる。ffmpeg は OS が違う端末へコピーしても動かない） |
 
 ### 5.2 バックアップ手順（時点整合の取り方）
 
@@ -409,9 +409,9 @@ cp -r $HOME/gkill/tls/     /backup/gkill_tls_$(date +%Y%m%d)/   # TLS使用時�
 
 #### 方法B: ファイルシステムのスナップショット（無停止）
 
-サーバーを止められない場合は、全ファイルを一瞬で写すファイルシステムスナップショット（LVM / ZFS / btrfs / Windows VSS 等）を使う。スナップショットは複数 DB と外部リポジトリを**同一時点**で捉えるため、稼働中でも整合したバックアップになる。スナップショットを取ってから、そのスナップショットに対して 5.1 の対象をコピーする。
+サーバーを止められない場合は、全ファイルを一瞬でコピーするファイルシステムスナップショット（LVM / ZFS / btrfs / Windows VSS 等）を使う。スナップショットは複数 DB と外部リポジトリを**同一時点**の状態でコピーするため、稼働中でも整合したバックアップになる。スナップショットを取ってから、そのスナップショットに対して 5.1 の対象をコピーする。
 
-> **SQLite online backup（`.backup` / バックアップAPI）について:** `sqlite3 src.db ".backup dst.db"` は稼働中の**単一 DB** を安全に写せるが、gkill は複数 DB と外部リポジトリにまたがるため、**各ファイルを個別に online backup しても相互の時点は揃わない**。全体整合が要るバックアップでは方法A（停止）か方法B（スナップショット）を用いること。online backup は「特定の1 DB だけを稼働中に取り出したい」用途に限る。
+> **SQLite online backup（`.backup` / バックアップAPI）について:** `sqlite3 src.db ".backup dst.db"` は稼働中の**単一 DB** を安全にコピーできるが、gkill は複数 DB と外部リポジトリにまたがるため、**各ファイルを個別に online backup しても相互の時点は揃わない**。全体整合が要るバックアップでは方法A（停止）か方法B（スナップショット）を用いること。online backup は「特定の1 DB だけを稼働中に取り出したい」用途に限る。
 
 #### 外部リポジトリを取りこぼさないこと
 
@@ -440,21 +440,21 @@ find /backup/gkill_configs_$(date +%Y%m%d) /backup/gkill_datas_$(date +%Y%m%d) \
     echo "$db: $(sqlite3 "$db" 'PRAGMA integrity_check;')"
   done
 
-# (2) ハッシュマニフェストを作成（後日の破損検知・復元前照合に使う）
+# (2) ハッシュマニフェストを作成（後日の破損検知・復元前の確認に使う）
 ( cd /backup && find gkill_configs_$(date +%Y%m%d) gkill_datas_$(date +%Y%m%d) \
     -type f -exec sha256sum {} + ) > /backup/manifest_$(date +%Y%m%d).sha256
 ```
 
 - `PRAGMA integrity_check` が全 DB で `ok` を返すこと（`ok` 以外は破損。稼働中コピーで時点がずれると出やすい）。
-- 外部リポジトリを含む全リポジトリパスがバックアップに含まれているか、上のパス一覧と突き合わせる。
-- ハッシュマニフェストは復元前の照合（`sha256sum -c manifest_YYYYMMDD.sha256`）に使う。
+- 外部リポジトリを含む全リポジトリパスがバックアップに含まれているか、上のパス一覧と比べる。
+- ハッシュマニフェストは復元前の確認（`sha256sum -c manifest_YYYYMMDD.sha256`）に使う。
 
 ### 5.3 リストア手順と復元訓練
 
 **リストア:**
 
 1. gkill_server を停止
-2. 復元前にハッシュマニフェストで破損がないか照合（`( cd /backup && sha256sum -c manifest_YYYYMMDD.sha256 )`）
+2. 復元前にハッシュマニフェストで破損がないか確認（`( cd /backup && sha256sum -c manifest_YYYYMMDD.sha256 )`）
 3. バックアップファイルを元のパスに上書きコピー（**外部リポジトリのパスも忘れずに**）
 4. gkill_server を再起動し、ログにエラーが無いこと・記録が検索できることを確認
 
@@ -485,7 +485,7 @@ gkill_server --log trace_sql # SQL文も含め全出力
 
 | レベル | 内容 | ファイル |
 |---|---|---|
-| `error` | エラーのみ（**既定値**） | `gkill_error.log` |
+| `error` | エラーのみ（**デフォルト値**） | `gkill_error.log` |
 | `warn` | 警告以上 | `gkill_warn.log` |
 | `info` | 情報以上 | `gkill_info.log` |
 | `access` | アクセスログ以上（INFO含む） | `gkill_access.log` |
@@ -496,7 +496,7 @@ gkill_server --log trace_sql # SQL文も含め全出力
 
 `--log access` を指定すると、全HTTPリクエストのアクセスログ（リモートIP、メソッド、パス、ステータスコード、所要時間、ユーザID）が `gkill_access.log` に記録されます。
 
-**既定が `error` なのは、「`gkill_error.log` に出ていなければ起きていない」と言えるようにするためです。**
+**デフォルトが `error` なのは、「`gkill_error.log` に出ていなければ起きていない」と言えるようにするためです。**
 どの事象をどのレベルで出すかの判断基準は [ADR-1001](../adr/1001-log-level-by-severity.md) にあります。
 要点は「呼び出し元へ返らないエラーは Debug に置かない」「利用者の入力・認証・認可の失敗は Warn 以下」の2つです。
 失敗したリクエストは応答を書く1箇所（`writeErrorStatus`）が、ステータスから決まるレベルで1行残します
@@ -508,7 +508,7 @@ gkill_server --log trace_sql # SQL文も含め全出力
 環境変数 `GKILL_LOG_LEVEL` / `GKILL_LOG_ROTATE_MAX_BYTES` / `GKILL_LOG_ROTATE_KEEP` で継ぎます（本体が起動時に書き出し、
 子プロセスは環境継承で受ける。`GKILL_HOME` と同じ経路）。`WARN:` / `ERROR:` の行は従来どおり stderr にも出るので、
 `get_plugin_list` の `last_error`（stderr 末尾 4KB）はこれまでどおり読めます。`--log access` にすると1コマンド1行
-（コマンド名・所要ミリ秒・件数・エラー）が `gkill_plugin_<name>_access.log` に残り、「プロセスが殺され続ける」（期限超過）の
+（コマンド名・所要ミリ秒・件数・エラー）が `gkill_plugin_<name>_access.log` に残り、「プロセスが強制終了され続ける」（期限超過）の
 調査に使えます（[ADR-0313](../adr/0313-plugin-logs-through-gkill-log.md)）。
 
 ### 6.2 ログフォーマット
@@ -526,10 +526,10 @@ JSON形式。各行に以下のフィールド:
 
 ### 6.4 ログローテーション
 
-統合ログと各レベル別ログは、1ファイルが既定の 32 MiB を超える直前に回転する。
-現在のファイルを `.1`、それ以前を `.2` 以降へ送り、既定では5世代まで保持する。
+統合ログと各レベル別ログは、1ファイルがデフォルトの 32 MiB を超える直前にローテーションする。
+現在のファイルを `.1`、それ以前を `.2` 以降へ送り、デフォルトでは5世代まで保持する。
 
-| フラグ | 既定値 | 意味 |
+| フラグ | デフォルト値 | 意味 |
 |---|---:|---|
 | `--log_rotate_max_bytes` | `33554432` | 1ファイルの上限バイト数。0以下は回転を無効化する |
 | `--log_rotate_keep` | `5` | 保持する旧世代数。0以下は旧ファイルを保持せず破棄する |
@@ -605,11 +605,11 @@ JSON形式。各行に以下のフィールド:
 1. 画面に「記録保管場所を読み込めない」旨が出ても、まず他の場所の記録が表示されているか確認する。書き込み先でない1本だけが読めない場合、利用可能な場所で処理は継続する
 2. 外部ストレージやネットワーク共有の接続、読み取り権限を確認し、再接続後に画面の再読み込みまたは記録保管場所の再読み込みを行う
 3. 継続する場合は `gkill_error.log` を確認する。`detach broken repository` が個別の場所、`repositories loaded with detached reps` が同一構築処理の集約を示す。正常な構築では集約行は出ない
-4. 書き込み先が読めない場合や設定データベース自体が壊れた場合は処理を継続せず HTTP 500 になる。サーバーを停止し、ログから対象DBを特定する
-5. バックアップからリストアする。バックアップがない場合は、原本を退避したうえで `sqlite3 broken.db ".recover" | sqlite3 repaired.db` による救出を別ファイルへ試す
+4. 書き込み先が読めない場合や設定データベース自体が破損した場合は処理を継続せず HTTP 500 になる。サーバーを停止し、ログから対象DBを特定する
+5. バックアップからリストアする。バックアップがない場合は、元のファイルを退避したうえで `sqlite3 broken.db ".recover" | sqlite3 repaired.db` による救出を別ファイルへ試す
 6. 復旧後に `PRAGMA integrity_check;` が `ok` を返すこと、記録保管場所を再読み込みして警告が消えること、読み書きできることを確認する
 
-`optimize` は健全なDBの最適化であり、破損DBの修復手段ではない。破損した原本へ直接書き込まず、
+`optimize` は健全なDBの最適化であり、破損DBの修復手段ではない。破損した元のファイルへ直接書き込まず、
 バックアップまたはコピーに対して復旧作業を行うこと。
 
 ---
@@ -618,13 +618,13 @@ JSON形式。各行に以下のフィールド:
 
 SQLite の `'localtime'` は libc（Android の同梱サーバと Termux では musl）が `TZ` 環境変数 → `/etc/localtime` の順で決め、
 どちらも無ければ UTC になる。Go の `time.Local` はそれとは別に決まるので、両者が食い違う環境では
-SQL 側と Go 側が別の壁時計で判定し、時間帯フィルタ（9時間より狭い窓）だけがエラーも警告も出ずに常に0件になる
+SQL 側と Go 側が別の壁時計で判定し、時間帯フィルタ（9時間より狭い範囲）だけがエラーも警告も出ずに常に0件になる
 （[ADR-0220](../adr/0220-sqlite-localtime-follows-libc-zone.md)）。
 
 - **見分け方:** 起動直後の `gkill_error.log` に `sqlite localtime differs from go time.Local: period-of-time search returns nothing` の1行が出る
   （両方の壁時計の値と `hint` を載せる）。一致していれば `gkill_debug.log` に `agrees` の行が出る
 - **Android の APK:** 同梱サーバが端末のゾーンを libc にも教える（`TZ=:<絶対パス>` の TZif）ので通常は起きない。`--gkill_home_dir` を未展開の
-  `$HOME/...` のまま渡すと相対名になり、musl が zoneinfo ディレクトリで探して無ければ黙って UTC にする（Termux で発生）
+  `$HOME/...` のまま渡すと相対名になり、musl が zoneinfo ディレクトリで探して無ければエラーを出さずに UTC にする（Termux で発生）
 - **Termux などで手起動するとき:** 起動前に `TZ=:/絶対パス/の/TZif` か POSIX 文字列（例: `TZ=JST-9`）を環境変数で渡す。`$HOME/gkill` を指定するなら展開してから渡す。
   Termux のセットアップスクリプトの `gkill-start` は展開済みの絶対パスを `--gkill_home_dir` に渡すので、サーバが自分で TZif を置いて直す
 
@@ -678,35 +678,35 @@ gkill_server generate_video_cache ユーザーID
 
 どちらも生成済みのものは作り直さない。判定は、生成対象の親ディレクトリとキャッシュディレクトリをそれぞれ1回ずつ列挙して行う（1件ずつ `os.Stat` はしない。[ADR-0212](../adr/0212-derived-cache-scan-lists-directories.md)）。
 
-互換動画は「そのまま再生できる」と判定した動画にも、キャッシュと同じ場所へ空の印（`.nocompat-g1`）を残すので、2回目以降は新しい動画にしか ffprobe を起動しない（[ADR-0227](../adr/0227-persist-no-compat-video-verdict-on-disk.md)）。どちらのコマンドも索引（取り込み済みファイルの一覧）を新しくしないので、置いたばかりのファイルを対象にするには先に `gkill_server update_cache ユーザーID` を流す（[ADR-0228](../adr/0228-idf-only-cli-skips-update-cache.md)）。
+互換動画は「そのまま再生できる」と判定した動画にも、キャッシュと同じ場所へ空のファイル（`.nocompat-g1`）を変換不要のマークとして残すので、2回目以降は新しい動画にしか ffprobe を起動しない（[ADR-0227](../adr/0227-persist-no-compat-video-verdict-on-disk.md)）。どちらのコマンドも索引（取り込み済みファイルの一覧）を新しくしないので、置いたばかりのファイルを対象にするには先に `gkill_server update_cache ユーザーID` を実行する（[ADR-0228](../adr/0228-idf-only-cli-skips-update-cache.md)）。
 
 **任意の外部ツール（あれば使う）:**
 
 | ツール | 使われ方 | 無いとき |
 |---|---|---|
-| `ffmpeg` / `ffprobe` | 動画のサムネイル・互換動画の変換、Go で読めない静止画（HEIC / BMP / TIFF …）のサムネイル | 動画のサムネイルと互換動画は作られない（失敗の印は残らず、入れれば作られる）。静止画は Go で読める形式（JPEG / PNG / GIF / WebP）だけ |
-| `vips`（libvips 8.5 以降の CLI） | 静止画のサムネイル。12MP 級の JPEG と HEIC で Go より数倍速い（JPEG / HEIC は縮小しながら復号する）。Go で読めて小さい画像（スクリーンショット級）は vips があっても Go で作る | Go → ffmpeg の経路で作られる（遅くなるだけ） |
+| `ffmpeg` / `ffprobe` | 動画のサムネイル・互換動画の変換、Go で読めない静止画（HEIC / BMP / TIFF …）のサムネイル | 動画のサムネイルと互換動画は作られない（失敗のマークは残らず、入れれば作られる）。静止画は Go で読める形式（JPEG / PNG / GIF / WebP）だけ |
+| `vips`（libvips 8.5 以降の CLI） | 静止画のサムネイル。12MP 級の JPEG と HEIC で Go より数倍速い（JPEG / HEIC は縮小しながらデコードする）。Go で読めて小さい画像（スクリーンショット級）は vips があっても Go で作る | Go → ffmpeg の経路で作られる（遅くなるだけ） |
 
 **ffmpeg / ffprobe は `gkill_server install_tools ffmpeg` で入れる**（[ADR-1006](../adr/1006-install-tools-puts-ffmpeg-under-gkill-home.md)）。配布元から取って `$HOME/gkill/tools/ffmpeg/` に置くので、PATH を通す必要も、サーバを再起動する必要も無い。
 
 | 環境 | 入れ方 |
 |---|---|
-| Windows（64 ビット） | `install_tools` が GyanD/codexffmpeg の版を固定した zip を取る（約 119 MB。`catalog.go` の値） |
-| Linux（64 ビットの Intel・ARM。glibc 2.35 以降 = Ubuntu 22.04・Debian 12 以降） | `install_tools` が ffmpeg.martin-riedl.de の版を固定した zip を取る（約 58〜67 MB。`catalog.go` の値） |
+| Windows（64 ビット） | `install_tools` が GyanD/codexffmpeg のバージョンを固定した zip を取る（約 119 MB。`catalog.go` の値） |
+| Linux（64 ビットの Intel・ARM。glibc 2.35 以降 = Ubuntu 22.04・Debian 12 以降） | `install_tools` が ffmpeg.martin-riedl.de のバージョンを固定した zip を取る（約 58〜67 MB。`catalog.go` の値） |
 | Termux | `install_tools` が `pkg install -y ffmpeg` を実行する |
 | macOS・32 ビット ARM の Linux・それより古い Linux | 自動では入れられない。`brew install ffmpeg` / `sudo apt install ffmpeg` で PATH に入れる |
 
 - ホームを変えて動かしているときは、サーバと同じ `--gkill_home_dir` を付ける
 - すでに PATH にあれば、それを使うので何も取らない。サーバを別の利用者（Windows の LocalSystem のサービスなど）で動かしていて、その PATH がサーバから見えないときは `--ignore_path` を付けて gkill 専用に入れる
-- ffmpeg が無い間に付いた「作れない」の印（`.failed`）は、入れた日時より古ければ無視される。`clear_cache` は要らない（PATH に手で置いた場合は入れた日時が分からないので、`clear_cache thumb ユーザーID` が要る）
+- ffmpeg が無い間に付いた「作れない」のマーク（`.failed`）は、入れた日時より古ければ無視される。`clear_cache` は要らない（PATH に手動で置いた場合は入れた日時が分からないので、`clear_cache thumb ユーザーID` が要る）
 - 入れると、それまで作られていなかった互換動画が作られ始め、`caches/video_cache/` の容量が増える
 
 `vips` は自動では入れない。**サービスから見える PATH** に入れること。Windows で LocalSystem 起動のサービスは利用者の PATH を見ない（システム環境変数の Path に入れる）。
 見えているかどうかは最初のサムネイル生成時に `gkill_info.log` へ1行出る `thumbnail backends detected`（`vips=true ffmpeg=true ffprobe=true ffmpeg_source=gkill`。`ffmpeg_source` は install_tools のものなら `gkill`、PATH のものなら `system`）で確かめる。使えるツールが変わると、もう1行出る。
-Windows の libvips は公式の配布物（`vips-dev-x64-all-<版>.zip`）を展開して `bin` を Path に入れる。Ubuntu は `apt-get install libvips-tools`。
+Windows の libvips は公式の配布物（`vips-dev-x64-all-<バージョン>.zip`）を展開して `bin` を Path に入れる。Ubuntu は `apt-get install libvips-tools`。
 経緯と実測は [ADR-0222](../adr/0222-thumbnail-prefers-vips-cli-then-native-then-ffmpeg.md)。
 
-互換動画は全件を変換するわけではない。ffprobe でコンテナ・映像コーデック・画素形式・プロファイル・音声コーデックを見て、**原本のままブラウザで再生できると言い切れるものは変換せずそのまま配信する**（[ADR-0213](../adr/0213-transcode-only-what-the-browser-cannot-play.md)）。変換に失敗した動画には `<キャッシュ名>.failed` という印が残り、次回以降はやり直さずに原本へフォールバックする。印を消すには `gkill_server clear_cache video ユーザーID` でキャッシュごと削除する。
+互換動画は全件を変換するわけではない。ffprobe でコンテナ・映像コーデック・画素形式・プロファイル・音声コーデックを見て、**元のファイルのままブラウザで再生できると言い切れるものは変換せずそのまま配信する**（[ADR-0213](../adr/0213-transcode-only-what-the-browser-cannot-play.md)）。変換に失敗した動画には `<キャッシュ名>.failed` というマークのファイルが残り、次回以降はやり直さずに元のファイルをそのまま配信する。マークを消すには `gkill_server clear_cache video ユーザーID` でキャッシュごと削除する。
 
 ### 9.4 キャッシュアーキテクチャ詳細
 
@@ -720,7 +720,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 - `CachedSQLite3Impl`は内部にSQLite3の検索結果をメモリ上のキャッシュ（`[]KyouInterface`スライス）として保持する
 - キャッシュの有効期間は`--cache_update_duration`（デフォルト: 1分）。期限切れ後は次回アクセス時に再取得
 - キャッシュアイテム数が`--cache_clear_count_limit`（デフォルト: 3000）を超えるとキャッシュをクリアして再構築
-- 書き込み（ADD/UPDATE）後はキャッシュを即時無効化し、次回読み取り時に再構築する（キャッシュ汚染防止）
+- 書き込み（ADD/UPDATE）後はキャッシュを即時無効化し、次回読み取り時に再構築する（古い内容がキャッシュに残るのを防ぐ）
 - `--cache_in_memory=false`にするとキャッシュなしで毎回SQLite3に直接クエリ（メモリ不足時の代替手段）
 
 #### ローカルキャッシュ（SQLite3ImplLocalCached）
@@ -730,7 +730,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 **コピーするかどうかは元DBとキャッシュDBの mtime + サイズ で決める**（`localRepCacheNeedsCopy`）。判定は必ず「閉じる・消す」より**前**に行うこと。`os.Remove`のあとに`os.Stat`すると、消した直後なので必ず「要コピー」と判定され、
 
 - 変更のないrepまで毎回まるごとコピーし直す
-- `LastUpdateCacheChanged()`が常に`true`になり、上位のキャッシュrep（`CachedSQLite3Impl`）のフルリビルド抑止が丸ごと効かなくなる
+- `LastUpdateCacheChanged()`が常に`true`になり、上位のキャッシュrep（`CachedSQLite3Impl`）のフルリビルド抑止がまったく働かなくなる
 
 の2つが同時に起きる。実データ（rep 数百・数十万行・外付けディスク上の DB 数百本・GB 級）では、これで`update_cache`1回のphase1が **1秒未満から数分** へ悪化していた。回帰は`local_rep_cache_granular_test.go`が検出する。
 
@@ -738,7 +738,7 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 
 ただし**ReKyou / MiReKyouのローカルキャッシュrepは常に「変更あり」を返す**。この2つのキャッシュ内容は自分のDBファイルだけでなく他repのターゲット解決結果にも依存し、`GkillRepositories.UpdateCache`がアドレス確定後にもう一度更新するため、mtimeで判定するとその2回目が飛んでターゲット未解決の中身が残る（`db_file_change_detector.go`の説明と同じ理由）。コピーの省略だけは行う。
 
-**上の判定が効いていれば、この層の定常コストはほぼゼロ**（実データの反復`update_cache`で、有効・無効の差は1割程度で、むしろ有効なほうが速い。再構築の読み出し元が外付けディスクではなく内蔵ディスクになるため）。逆に**元ファイルのmtimeがまとめて動く運用（同期直後など）では毎回GB級のコピーが上乗せされる**ので、その場合だけは`--cache_reps_local`を外したほうが速くなる。効かせたいなら同期側でmtimeを保存させるのが本筋。
+**上の判定が働いていれば、この層の定常コストはほぼゼロ**（実データの反復`update_cache`で、有効・無効の差は1割程度で、むしろ有効なほうが速い。再構築の読み出し元が外付けディスクではなく内蔵ディスクになるため）。逆に**元ファイルのmtimeがまとめて動く運用（同期直後など）では毎回GB級のコピーが上乗せされる**ので、その場合だけは`--cache_reps_local`を外したほうが速くなる。判定を働かせたいなら同期側でmtimeを保存させるのが本筋。
 
 #### サムネイル・動画キャッシュ（ファイルキャッシュ）
 
@@ -779,9 +779,9 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 キーワード欄の「意味」は、言葉が一致しなくても意味の近い記録を探す（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。計算は全部この端末の中で行い、記録を外へ送らない。
 
 - **モデルが要る。** `$HOME/gkill/tools/semantic/` に置いてあるときだけ、画面に「意味」が出る。使うたびに探すので、入れた後の再起動は要らない
-  - `gkill_server install_tools semantic` で入れる（Hugging Face の `cl-nagoya/ruri-v3-70m` を、版を固定して取る。約 282 MB。`catalog.go` の値）。Windows のインストーラーの「追加ツール」のページでも選べる。どの環境でも同じものを使い、Termux・32 ビット ARM の Linux でも入る
+  - `gkill_server install_tools semantic` で入れる（Hugging Face の `cl-nagoya/ruri-v3-70m` を、バージョンを固定して取る。約 282 MB。`catalog.go` の値）。Windows のインストーラーの「追加ツール」のページでも選べる。どの環境でも同じものを使い、Termux・32 ビット ARM の Linux でも入る
   - 日本語向けのモデルなので、ほかの言語の記録では当たりにくい
-  - 外すのは `install_tools semantic --remove`。動いている gkill が読み込んでいる間は消せないことがある（10 分使わなければ手放すので、その後でもう一度）。作ったデータは残る
+  - 外すのは `install_tools semantic --remove`。動いている gkill が読み込んでいる間は消せないことがある（10 分使わなければ解放するので、その後でもう一度）。作ったデータは残る
 - **データは自分で作る。** `gkill_server generate_semantic_cache <all|ユーザーID...>` が、まだ作っていない文だけを計算する。サーバは勝手に作り始めない
   - サーバが動いている必要がある。計算はコマンドの側で CPU の半分まで使う
   - 途中で止めても（`Ctrl+C` でもよい）、次は続きから作る。`--max_minutes 120` のように時間を区切れる
@@ -789,13 +789,13 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
   - ホームを変えて動かしているときは、サーバと同じ `--gkill_home_dir` と `--address` を付ける
 - **毎日作るには、Windows では `gkill_server autostart register_semantic_cache` でタスクを登録する**（インストーラーの「追加ツール」のページでも選べる。[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)）
   - 毎日午前3時に、最大2時間だけ作る。PC が動いていなかった日は、次に使い始めたときに動く。電池では動かない。残りは次の日に続きから作る
-  - gkill が動いていない日は何もせず終わる（窓は出ない）。結果と理由は `logs/gkill_semantic_cache_console.log`（前回の分は `.prev.log`）
+  - gkill が動いていない日は何もせず終わる（ウィンドウは出ない）。結果と理由は `logs/gkill_semantic_cache_console.log`（前回の分は `.prev.log`）
   - やめるのは `autostart unregister_semantic_cache`。`autostart stop` と `unregister` は、ログオン時のタスクと一緒にこれも止める・消す
   - gkill の更新・修復では、登録したかどうかは変わらない
   - Linux・Termux では、cron などから `generate_semantic_cache all --max_minutes 120` を呼ぶ（gkill には登録のしくみが無い）
 - **記録を足したら、もう一度動かす。** 作っていない文のある記録の数は、「意味」で検索したときにキーワード欄の下に出る
-- データは端末ごとに `caches/semantic_cache/` に持つ。端末の間では同期しない。モデルの版が変わると全部作り直しになる
-- モデルとデータは使ったときにメモリへ読み、10 分使わなければ手放す（合わせて数百 MB）
+- データは端末ごとに `caches/semantic_cache/` に持つ。端末の間では同期しない。モデルのバージョンが変わると全部作り直しになる
+- モデルとデータは使ったときにメモリへ読み、10 分使わなければ解放する（合わせて数百 MB）
 
 **「意味」が出ない:** モデルが入っていない（`install_tools --list` の `tool=semantic` の行で分かる）。サービスなど別の利用者で動かしているなら、同じホームへ入れたかを確かめる。このとき、前に「意味」で保存した列や検索条件は、同じ文のワード検索として開く。**「意味検索のモデルを読み込めないため、意味で探せませんでした」と出る:** 画面を開いたままモデルを消した（再読込すれば直る）か、モデルのファイルを読めない（理由は `gkill_error.log` の `error at load or run semantic model`）。**0件になる:** データをまだ作っていない（未作成の件数が出る）か、ほかの条件で記録が残っていない。
 
@@ -829,9 +829,9 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server add_tag ユーザーID... --rules_file <path>` | 検索条件 JSON に一致する記録へタグを付ける（稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `gkill_server reset_password ユーザーID...` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示する。account.db を直接開くのでサーバー稼働中でも実行できる。パスワードはArgon2idで保存されておりDBから復元できないため、**管理者がパスワードを忘れたときやトークンが期限切れになったときの唯一の復帰経路**（`main/common/password_admin.go`） |
 | `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント。**`gkill_server` にのみ登録**）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |
-| `gkill_server mcp schema-budget [--update]` | tools/list のバイト量を予算ファイル `src/server/gkill/mcp/tool_schema_budget.json` と突き合わせる。`--update` で予算を書き直す（ソースツリー上でだけ意味を持つ） |
+| `gkill_server mcp schema-budget [--update]` | tools/list のバイト量を上限のファイル `src/server/gkill/mcp/tool_schema_budget.json` と比べる。`--update` で上限を書き直す（ソースツリー上でだけ意味を持つ） |
 | `gkill_server install_tools [all\|ffmpeg\|semantic] [--list\|--remove\|--ignore_path]` | ffmpeg / ffprobe と意味検索のモデルを `$HOME/gkill/tools/` へ入れる（`main/common/install_tools.go`。引数なしは両方）。何度実行してもよく、入っていれば通信しない。サーバは動いていてもよい。`--list` は1行1件で状態を出す（`tool=ffmpeg installed=1 source=gkill version=… path=…`）。失敗したら今までの状態のまま exit 1。詳細は §9.3・§9.5 |
-| `gkill_server autostart <register\|unregister\|start\|stop\|register_semantic_cache\|unregister_semantic_cache\|status>` | Windows のタスク（ログオン時に gkill を起動する・意味検索用のデータを毎日作る）を扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`stop` と `unregister` は両方のタスクに効く。`status` は何も変えない。詳細は §3.1a・§9.5 |
+| `gkill_server autostart <register\|unregister\|start\|stop\|register_semantic_cache\|unregister_semantic_cache\|status>` | Windows のタスク（ログオン時に gkill を起動する・意味検索用のデータを毎日作る）を扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`stop` と `unregister` は両方のタスクに働く。`status` は何も変えない。詳細は §3.1a・§9.5 |
 
 ## 11. MCP HTTPサーバーのデプロイ
 
@@ -846,7 +846,7 @@ gkill MCP サーバーは3種類提供されている。いずれもOAuth 2.1認
 プラグインツール `gkill_get_plugin_list` は `src/server/gkill/mcp/plugin_tools.go` の `PluginTools` を
 各サーバの `composeTools(...)` に連結したもので、3サーバ共通・読み取り専用（`post_plugin_config` は公開しない）。
 MCP は `gkill_server mcp` サブコマンド（stdio / http）で、起動中の gkill_server への HTTP クライアント。設定は
-`$GKILL_HOME/configs/gkill_mcp.json`（初回起動時に生成）と環境変数（フラグ > 環境変数 > ファイル > 既定値）。
+`$GKILL_HOME/configs/gkill_mcp.json`（初回起動時に生成）と環境変数（フラグ > 環境変数 > ファイル > デフォルト値）。
 プラグインKyouの本文は `gkill_get_kyous` に `include_plugin_content:true` を渡すと
 レスポンスへ直接埋め込まれる（Write専用サーバには `gkill_get_kyous` が無いため本文は読めない）。
 
@@ -880,14 +880,14 @@ MCP_TRANSPORT=http MCP_PORT=8810 MCP_OAUTH_ISSUER="https://<公開ホスト名>"
 | `MCP_OAUTH_ISSUER` | `http://localhost:<port>` | OAuthメタデータのissuer URL。**リモートアクセス時は必須**（公開URL）|
 | `GKILL_INSECURE` | `false` | `true` でgkillバックエンドへのTLS証明書検証をスキップ |
 | `MCP_BIND_ADDR` | `127.0.0.1` | 待ち受けアドレス。LAN の他の端末から直に使うときだけ `0.0.0.0` などを明示する |
-| `GKILL_HOME` | `$HOME/gkill` | MCPサーバがログ（`logs/`）・設定（`configs/gkill_mcp.json`）・トークン永続化ファイル（`configs/`）を置く場所の解決に使う（`--gkill_home_dir` が明示されていないときだけ） |
-| `MCP_LOG` | `access` | MCP のログレベル（`none`/`error`/`warn`/`info`/`access`/`debug`/`trace`/`trace_sql`。gkill_server の `--log` と同じ語彙。未知の値は起動を止める） |
+| `GKILL_HOME` | `$HOME/gkill` | MCPサーバがログ（`logs/`）・設定（`configs/gkill_mcp.json`）・トークンの保存ファイル（`configs/`）を置く場所の解決に使う（`--gkill_home_dir` が明示されていないときだけ） |
+| `MCP_LOG` | `access` | MCP のログレベル（`none`/`error`/`warn`/`info`/`access`/`debug`/`trace`/`trace_sql`。gkill_server の `--log` と同じ値。未知の値は起動を止める） |
 
-#### ログファイルとトークン永続化ファイル
+#### ログファイルとトークンの保存ファイル
 
 ログは gkill_log の別名ファイル群（`logs/gkill_mcp_<kind>.log` = 全レベル統合、`gkill_mcp_<kind>_{error,warn,info,access,debug,trace,trace_sql}.log` = レベル別。形式・回転は本体と同じで、静的フィールドは `app=gkill_mcp` と `kind`）。
 
-| サーバー | 統合ログ | トークン永続化ファイル |
+| サーバー | 統合ログ | トークンの保存ファイル |
 |---|---|---|
 | Read | `gkill_mcp_read.log` | `mcp_oauth_read_state.json` |
 | Write | `gkill_mcp_write.log` | `mcp_oauth_write_state.json` |
@@ -899,7 +899,7 @@ MCP_TRANSPORT=http MCP_PORT=8810 MCP_OAUTH_ISSUER="https://<公開ホスト名>"
 
 | msg | レベル | 記録内容 | 発生タイミング |
 |---|---|---|---|
-| `http_request` | ACCESS/WARN | remote_addr, method, path（クエリは落とす）, status, reason, response_bytes | 全HTTPリクエスト（400以上はWARN） |
+| `http_request` | ACCESS/WARN | remote_addr, method, path（クエリは除く）, status, reason, response_bytes | 全HTTPリクエスト（400以上はWARN） |
 | `tool_call` | ACCESS | tool, user_id, remote_addr, duration | MCP ツールコール成功 |
 | `tool_call_error` | WARN/ERROR | tool, user_id, remote_addr, duration, error | MCP ツールコール失敗（引数の誤り = 呼び出し側の問題は WARN、内部エラーは ERROR） |
 | `auth_success` | INFO | user_id | OAuth 認証成功 |
@@ -912,7 +912,7 @@ MCP_TRANSPORT=http MCP_PORT=8810 MCP_OAUTH_ISSUER="https://<公開ホスト名>"
 | `status_gkill_unreachable` | WARN | error | `gkill_status` が gkill へ届かなかった |
 | `file_fetch_error` / `http_handler_error` / `oauth_state_save_error` | ERROR | error ほか | 内部障害 |
 
-どのサーバーからの出力かはファイル名（接頭辞 `gkill_mcp_<kind>`）と静的フィールド `kind` で識別できる。
+どのサーバーからの出力かはファイル名（プレフィックス `gkill_mcp_<kind>`）と静的フィールド `kind` で識別できる。
 
 > **注:** `POST /mcp` でツールが呼ばれた場合、`http_request`（HTTPレベル）と `tool_call`（ツールレベル）の2行が出力されます。
 
@@ -935,7 +935,7 @@ ingress:
 
 **重要**: Claude.ai等からのMCP接続URLは末尾に `/mcp` を付けること（例: `https://example.com/mcp`）。
 
-### 11.4 トークン永続化
+### 11.4 トークンの保存
 
 リフレッシュトークン（30日TTL）とDCRクライアント登録は `$GKILL_HOME/configs/` 配下の各サーバーのOAuth状態ファイルに自動保存される。サーバー再起動後も再認証不要。
 
@@ -944,7 +944,7 @@ ingress:
 HTTPモードのMCPサーバは `GET /files/{token}` を公開し、`gkill_get_kyous` のIDFペイロードに入る `file_url` / `file_url_full`（画像はサムネ＋原寸）のバイトを配信する。リモートのAIクライアント（ChatGPT等）が実パスを読めない代わりに、base64を経由せず任意サイズのファイルを取得できる。
 
 - URLは `MCP_OAUTH_ISSUER`（公開URL）を基点に組み立てられる。Cloudflare Tunnelは hostname 単位で全パスをプロキシするため、`/mcp` と同じトンネルで `/files/…` も到達する。**追加のトンネル設定は不要**。
-- トークンは特定1ファイルに束縛・期限付き（`GKILL_MCP_FILE_LINK_TTL_MS`、既定1時間）・推測不能で、メモリ保持（サーバ再起動で失効）。URLにセッションは載らない。gkill本体を公開する必要はない。
+- トークンは特定1ファイル専用・期限付き（`GKILL_MCP_FILE_LINK_TTL_MS`、デフォルト1時間）・推測不能で、メモリ保持（サーバ再起動で失効）。URLにセッションは載らない。gkill本体を公開する必要はない。
 - 配信ルートはBearer不要（画像取得は認証ヘッダを付けられないため）。防御はトークン自体が担う。
 
 ### 11.5 既知の制限

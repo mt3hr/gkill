@@ -144,7 +144,7 @@ classDiagram
         +*time.Time EstimateStartTime
         +*time.Time EstimateEndTime
         %% タイトルは持たない。表示は対象Kyouを描画する
-        %% RelatedTime も持たない。射影ごとに mi_re_kyou_sql.go で導出する
+        %% RelatedTime も持たない。SELECT ごとに mi_re_kyou_sql.go で導出する
         %% 共通メタフィールド省略
     }
 
@@ -176,7 +176,7 @@ classDiagram
 | `IsDeleted` | bool | 論理削除フラグ |
 | `ID` | string | UUID（主キーではない） |
 | `RepName` | string | 所属リポジトリ名 |
-| `RelatedTime` | time.Time | 関連日時（時系列表示用）。Mi/TimeIs/Notification/MiReKyou ではDBカラムとして存在せず動的導出（MiReKyou は `mi_re_kyou_sql.go` の射影ごとに導出） |
+| `RelatedTime` | time.Time | 関連日時（時系列表示用）。Mi/TimeIs/Notification/MiReKyou ではDBカラムとして存在せず動的導出（MiReKyou は `mi_re_kyou_sql.go` の SELECT ごとに導出） |
 | `CreateTime` | time.Time | 作成日時 |
 | `CreateApp` | string | 作成アプリケーション名 |
 | `CreateDevice` | string | 作成デバイス名 |
@@ -270,7 +270,7 @@ classDiagram
 
     note for Repository "全データ型の基底インタフェース\nKyou としてのアクセスを提供"
     note for KmemoRepository "Kmemo 固有のメソッドを追加\n他データ型も同一パターン"
-    note for KmemoRepositoryCachedSqlite3Impl "複数リポジトリを束ねて\nキャッシュ付きで検索"
+    note for KmemoRepositoryCachedSqlite3Impl "複数リポジトリをまとめて\nキャッシュ付きで検索"
 ```
 
 ### 他データ型のリポジトリ（同一パターン）
@@ -296,7 +296,7 @@ classDiagram
 > **注意:** GitCommitLog / GPSLog / Plugin は他のデータ型と異なるパターンです。
 > - **GitCommitLog**: SQLite3ではなくローカルGitリポジトリから直接読み取る実装（`LocalDirImpl`）。キャッシュ層あり、Tempリポジトリなし（KFTL経由の追加がないため）。
 > - **GPSLog**: GPXファイルから直接読み取る実装（`GpxDirImpl`）。キャッシュ層・Tempリポジトリともになし（読み取り専用）。
-> - **Plugin**: 4層パターンを持ちません。外部プロセスと stdio の JSON でやりとりする `PluginRepositoryImpl`（`dao/reps/plugin_repository_impl.go`）のみで構成されます。`RepType` の switch 文（`gkill_dao_manager.go`）では生成されず、`PluginManager.DiscoverPlugins()` が `$GKILL_HOME/plugins/{userID}/` を走査して登録します。詳細は [plugin-system.md](plugin-system.md) を参照。
+> - **Plugin**: 4層パターンを持ちません。外部プロセスと stdio の JSON でやりとりする `PluginRepositoryImpl`（`dao/reps/plugin_repository_impl.go`）のみで構成されます。`RepType` の switch 文（`gkill_dao_manager.go`）では生成されず、`PluginManager.DiscoverPlugins()` が `$GKILL_HOME/plugins/{userID}/` をスキャンして登録します。詳細は [plugin-system.md](plugin-system.md) を参照。
 
 ## 3. GkillRepositories 集約構造
 
@@ -396,7 +396,7 @@ classDiagram
 
     note for GkillRepositories "XxxReps: 読み取り用（複数リポジトリ集約）\nWriteXxxRep: 書き込み用（単一リポジトリ）\nPluginReps: プラグイン（Reps にも含まれる）"
     note for TempReps "KFTL パース時のトランザクション用\nCommitTX で本リポジトリに反映"
-    note for SkillStore "利用者が AI 向けに書くスキルの置き場\n$GKILL_HOME/skills/〈ユーザID〉/〈スキル名〉/\nファイルを触るのは gkill_server だけ（ADR-0634）"
+    note for SkillStore "利用者が AI 向けに書くスキルの保存先\n$GKILL_HOME/skills/〈ユーザID〉/〈スキル名〉/\nファイルを触るのは gkill_server だけ（ADR-0634）"
 ```
 
 ## 4. KFTL パーサ クラス構造
@@ -740,7 +740,7 @@ classDiagram
 ## 6. Dnote 集計システム（TypeScript フロントエンド）
 
 > **綴りについて:** かつては `Agregate*`（`DnoteAgregateTarget` 等）という誤綴りだったが、現在は `Aggregate*` に統一済み（`DnoteAggregateTarget`, `AggregateAverageKCNumValue` 等）。
-> 型判別文字列は `ApplicationConfig.dnote_json_data` に永続化されるため、改名時は保存済みデータの移行が必須
+> 型判別文字列は `ApplicationConfig.dnote_json_data` に保存されるため、リネーム時は保存済みデータの移行が必須
 > （辞書に無い `type` は例外になり Dnote 画面が描画不能になる）。旧綴りのデータは移行済み。
 > 詳細は [`src/client/classes/dnote/README.md`](../../src/client/classes/dnote/README.md)。
 
@@ -915,7 +915,7 @@ Kyou にも Vue にも依存しない。`dnote-correlation-graph-view.vue` が�
 日・週・月のどの粒度でも「行の指標が lag だけ先」という同じ意味になる。
 記録が1件も無いバケットの0は観測値ではないので、相関には混ぜない。
 ただし指標が `missing_as_zero` を選んでいれば（件数・合計の集計対象のみ）、今日までのバケットに限って 0 の観測として残す。
-購入や打刻のような疎なイベントを「あった日」と「無かった日」で比べるための逃げ道で、既定の除外だと「あった日どうし」しか比べられない。
+購入や打刻のような疎なイベントを「あった日」と「無かった日」で比べるための例外的な設定で、デフォルトの除外だと「あった日どうし」しか比べられない。
 `timeis_span_policy` は日をまたぐ TimeIs の計上先（分割／開始日／終了日）で、`DnoteTrendAggregator` のオプションとして渡す。
 時刻平均（開始時刻・終了時刻）は `dnote-trend/time-of-day-deviation.ts` が系列全体の平均時刻からのずれに直すので、0 時をまたいでも値が跳ばない。
 

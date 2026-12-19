@@ -1,13 +1,13 @@
-// ファイルの窓口。VM の中から NAT のゲートウェイ（VM_DEFAULTS.natGateway = ホストの 127.0.0.1）越しに HTTP で使う。
-//   GET /<合言葉>/get/<名前>  ホストが offer したファイルを渡す（入力係の入れ替え・VM の中の ffmpeg）
-//   PUT /<合言葉>/put/<名前>  VM が録った動画を受け取り、ホストが accept した置き場に書く
-// 受けるのは 127.0.0.1 だけ。通すのは登録した名前だけで、要求からパスを組み立てない。合言葉は起動ごとの使い捨て。
+// ファイル受け渡しサーバー。VM の中から NAT のゲートウェイ（VM_DEFAULTS.natGateway = ホストの 127.0.0.1）越しに HTTP で使う。
+//   GET /<トークン>/get/<名前>  ホストが offer したファイルを渡す（入力エージェントの入れ替え・VM の中の ffmpeg）
+//   PUT /<トークン>/put/<名前>  VM が録った動画を受け取り、ホストが accept した保存先に書く
+// 受けるのは 127.0.0.1 だけ。通すのは登録した名前だけで、要求からパスを組み立てない。トークンは起動ごとの使い捨て。
 import http from 'node:http'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import { pipeline } from 'node:stream/promises'
 
-// 要求のパスを読む（純粋関数）。合言葉が違う・形が違う・名前に使えない文字があるときは null
+// 要求のパスを読む（純粋関数）。トークンが違う・形が違う・名前に使えない文字があるときは null
 export function parseDeskPath(url, token) {
     const match = /^\/([^/]+)\/(get|put)\/([^/?#]+)$/.exec(String(url))
     if (!match || match[1] !== token) return null
@@ -43,7 +43,7 @@ export async function startFileDesk({ port, log = console.log }) {
             }
             res.writeHead(404).end()
         } catch (e) {
-            log(`  ファイルの窓口でエラー: ${e.message}`)
+            log(`  ファイル受け渡しサーバーでエラー: ${e.message}`)
             if (!res.headersSent) res.writeHead(500)
             res.end()
         }

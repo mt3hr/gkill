@@ -1,9 +1,9 @@
-// 段1の試し撮り。VM の Edge に試しのページを出し、本物のマウスでボタンを押し、文字を打つ。
-// 座標の換算（Edge の描画領域 + 要素の箱）と入力係が正しく動くかを、ページの中の状態で確かめる。
+// ステップ1の試し撮り。VM の Edge に試しのページを出し、本物のマウスでボタンを押し、文字を打つ。
+// 座標の換算（Edge の描画領域 + 要素の矩形）と入力エージェントが正しく動くかを、ページの中の状態で確かめる。
 const PAGE = `<!doctype html>
 <html lang="ja"><meta charset="utf-8"><title>gkill intro video smoke</title>
 <body style="font: 32px sans-serif; padding: 120px">
-  <p>試し撮り（段1）</p>
+  <p>試し撮り（ステップ1）</p>
   <button id="record" style="font-size: 32px; padding: 16px 32px" onclick="window.clicked = (window.clicked ?? 0) + 1">記録する</button>
   <p><input id="memo" style="font-size: 32px; width: 640px" aria-label="メモ"></p>
 </body></html>`

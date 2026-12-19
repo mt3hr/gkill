@@ -37,14 +37,14 @@ git clone https://github.com/mt3hr/gkill.git
 cd gkill
 ```
 
-2. gkill_server がビルド済みで、`gkill_server` が PATH に通っていること（まだの場合。`go install` の既定の出力先は `$HOME/go/bin`）
+2. gkill_server がビルド済みで、`gkill_server` が PATH に通っていること（まだの場合。`go install` のデフォルトの出力先は `$HOME/go/bin`）
 
 ```bash
 npm install
 npm run install_server
 ```
 
-3. MCP サーバーの設定ファイル `$GKILL_HOME/configs/gkill_mcp.json` は**初回起動時に既定値で自動生成**されます。環境変数で指定した値はファイルより優先されるので、この資料の例はそのまま動きます（フラグ > 環境変数 > ファイル > 既定値）
+3. MCP サーバーの設定ファイル `$GKILL_HOME/configs/gkill_mcp.json` は**初回起動時にデフォルト値で自動生成**されます。環境変数で指定した値はファイルより優先されるので、この資料の例はそのまま動きます（フラグ > 環境変数 > ファイル > デフォルト値）
 
 4. gkill_server を少なくとも1回起動し、**初回アカウント登録（`/register_first_account`）まで完了していること**。初回起動で `admin` ユーザーは作成されますが、`PasswordResetToken` が設定された状態のため、パスワードを設定するまで MCP サーバーからの認証は失敗します
 
@@ -346,7 +346,7 @@ cloudflared tunnel login
 cloudflared tunnel create gkill-mcp
 ```
 
-トンネルIDが表示されるので控えておきます。
+トンネルIDが表示されるのでメモしておきます。
 
 #### 7.2.4 DNSレコードの追加
 
@@ -487,8 +487,8 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
 | タスク作成 | 「gkillに『資料作成』というタスクを追加して」 |
 | プラグイン一覧 | 「gkillに入っているプラグインを教えて」 |
 | プラグインの内容取得 | 「gkillのClaude Codeの記録を検索して、内容を読んで要約して」 |
-| ヘルプの参照 | 「gkillの検索の使い方をヘルプで調べてから、今週のタスクを一覧して」（AI が `gkill_get_mcp_help` で topic の本文を読む。gkill へは往復しない） |
-| 接続先の確認 | 「gkillのステータスを見せて」（`gkill_status` が接続先アカウント・版・ツール一覧の世代を返す） |
+| ヘルプの参照 | 「gkillの検索の使い方をヘルプで調べてから、今週のタスクを一覧して」（AI が `gkill_get_mcp_help` で topic の本文を読む。gkill とは通信しない） |
+| 接続先の確認 | 「gkillのステータスを見せて」（`gkill_status` が接続先アカウント・バージョン・ツール一覧の世代を返す） |
 | スキルの一覧 | 「gkillに保存したスキルの一覧を見せて」（`gkill_get_skill_list` が name / description / file_count / invalid_reason を返す。`gkill_status` の `skills[]` にも name / description だけ載る） |
 | スキルが自動で並ぶか | 対応クライアント（下の「スキルの自動配信」）で、スキルの一覧に gkill のスキルが出ているか |
 | スキルに従った作業 | 「gkillの『週次まとめ』のスキルを読んで作業して」（AI が `gkill_get_skill` で SKILL.md を読み、そこが指す付属ファイルを `path` で読んでから作業する。手順は `gkill_get_mcp_help` の `skills` topic） |
@@ -503,7 +503,7 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
 | 症状 | 原因 | 対処 |
 |---|---|---|
 | `gkill_server` が見つからない / `--kind is required` | PATH に無い、または種別未指定 | `npm run install_server` を実行して `$HOME/go/bin` を PATH に通す。`--kind read\|write\|readwrite` を付ける |
-| 設定ファイルのエラーで起動しない | `$GKILL_HOME/configs/gkill_mcp.json` が壊れている（黙って既定へは落ちない） | ファイルを直すか消す（消せば次回起動で既定値が再生成される） |
+| 設定ファイルのエラーで起動しない | `$GKILL_HOME/configs/gkill_mcp.json` の書き方が正しくない（エラーを出さずにデフォルト値で起動することはない） | ファイルを直すか消す（消せば次回起動でデフォルト値が再生成される） |
 | `ECONNREFUSED` エラー | gkill_server が起動していない | gkill_server を起動してから再試行 |
 | `ERR000002` / 認証エラー | ユーザー名またはパスワードが間違っている | `GKILL_USER` / `GKILL_PASSWORD_SHA256` を確認 |
 | `ERR000004`（パスワードリセット中） | gkill を新しいバージョンへ上げた直後で、全アカウントのパスワードが無効化されている | gkill 側でパスワードを設定しなおす（[operations-guide.md](operations-guide.md) の「スキーマ 1.1.0 への移行」を参照）。ワイヤ形式は変わっていないので、同じパスワードを設定すれば `GKILL_PASSWORD_SHA256` はそのまま使える |
@@ -553,13 +553,13 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
 | `GKILL_LOCALE` | いいえ | `ja` | ロケール（ja, en, zh, ko, es, fr, de） |
 | `GKILL_INSECURE` | いいえ | `false` | `true` でTLS証明書検証をスキップ |
 | `GKILL_FETCH_TIMEOUT_MS` | いいえ | `120000` | gkill_serverへのHTTPリクエストのタイムアウト（ミリ秒） |
-| `GKILL_HOME` | いいえ | `$HOME/gkill` | ログ・設定・トークン永続化ファイルの置き場所（`--gkill_home_dir` が明示されていないときだけ効く） |
+| `GKILL_HOME` | いいえ | `$HOME/gkill` | ログ・設定・トークンファイルの保存先（`--gkill_home_dir` が明示されていないときだけ有効） |
 
 ※ `GKILL_PASSWORD_SHA256` と `GKILL_PASSWORD` はどちらか一方を指定。SHA256版を推奨。平文の `GKILL_PASSWORD` は環境変数からだけ受け、設定ファイルには置かない。
 
 ### 設定ファイル
 
-環境変数の代わりに `$GKILL_HOME/configs/gkill_mcp.json` にも書ける（初回起動時に既定値で自動生成。既存のファイルは書き換えない）。優先順位はフラグ（`--transport`、親の `--log`）> 環境変数 > ファイル > 既定値。`--config <path>` で場所を変えられる。
+環境変数の代わりに `$GKILL_HOME/configs/gkill_mcp.json` にも書ける（初回起動時にデフォルト値で自動生成。既存のファイルは書き換えない）。優先順位はフラグ（`--transport`、親の `--log`）> 環境変数 > ファイル > デフォルト値。`--config <path>` で場所を変えられる。
 
 ```jsonc
 {
@@ -577,7 +577,7 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
 
 | 変数名 | 必須 | デフォルト | 説明 |
 |---|---|---|---|
-| `GKILL_MCP_MAX_FILE_BYTES` | いいえ | `8388608`（8MB） | `get_idf_file` がbase64で返すファイルサイズの上限（`constants.go`）。`gkill_get_skill` に `path` を渡してスキルのファイルを読むときも同じ上限が効き、超えたファイルは中身を省いて返す（`content_omitted:true`。`skill_handlers.go`） |
+| `GKILL_MCP_MAX_FILE_BYTES` | いいえ | `8388608`（8MB） | `get_idf_file` がbase64で返すファイルサイズの上限（`constants.go`）。`gkill_get_skill` に `path` を渡してスキルのファイルを読むときも同じ上限が適用され、超えたファイルは中身を省いて返す（`content_omitted:true`。`skill_handlers.go`） |
 | `GKILL_MCP_FILE_LINK_TTL_MS` | いいえ | `3600000`（1時間） | HTTPモードで発行するファイルURLトークンの有効期限（`file_link_store.go`） |
 
 ### トランスポート（HTTP モード用）
@@ -587,13 +587,13 @@ Claude Code では `/mcp` コマンドでMCPサーバーの接続状態を確認
 | `MCP_TRANSPORT` | いいえ | `stdio` | `stdio` または `http` |
 | `MCP_PORT` | いいえ | サーバーごとに異なる（Read `8808` / Write `8809` / ReadWrite `8810`） | HTTPサーバーのポート番号 |
 | `MCP_OAUTH_ISSUER` | HTTP時はい | `http://localhost:<port>` | OAuthメタデータのissuer URL。リモート接続時はクライアントがアクセス可能な公開URLを指定 |
-| `MCP_BIND_ADDR` | いいえ | `127.0.0.1` | 待ち受けアドレス。LAN の他の端末から直に使うときだけ `0.0.0.0` などを明示する（2026-12-15 まで既定は `0.0.0.0`。既にある設定ファイルの `bind_addr` は書き換えない。ループバック以外で待ち受けると、起動時に警告が1行出る） |
+| `MCP_BIND_ADDR` | いいえ | `127.0.0.1` | 待ち受けアドレス。LAN の他の端末から直に使うときだけ `0.0.0.0` などを明示する（2026-12-15 までデフォルトは `0.0.0.0`。既にある設定ファイルの `bind_addr` は書き換えない。ループバック以外で待ち受けると、起動時に警告が1行出る） |
 
 ### ログ
 
 | 変数名 | デフォルト | 説明 |
 |---|---|---|
-| `MCP_LOG` | `access` | ログレベル（`none`, `error`, `warn`, `info`, `access`, `debug`, `trace`, `trace_sql`。gkill_server の `--log` と同じ語彙で、`--log` を明示するとそちらが優先。未知の値は起動を止める） |
+| `MCP_LOG` | `access` | ログレベル（`none`, `error`, `warn`, `info`, `access`, `debug`, `trace`, `trace_sql`。gkill_server の `--log` と同じ値で、`--log` を明示するとそちらが優先。未知の値は起動を止める） |
 
 ログは `$GKILL_HOME/logs/gkill_mcp_<kind>.log`（全レベル統合）と `gkill_mcp_<kind>_{error,warn,info,access,debug,trace,trace_sql}.log`（レベル別）に出る。stdio モードでは stdout が JSON-RPC の専用チャネルなので、ログが stdout に出ることは無い。
 
@@ -609,7 +609,7 @@ gkillは3種類のMCPサーバーを提供しています。用途に応じて�
 | **Write専用** | `gkill_server mcp --kind write` | 41 | `mcp_write` / `mcp_write_http` | 書き込み中心。Read便利ツール9つ付属 |
 | **Read/Write統合** | `gkill_server mcp --kind readwrite` | 45 | `mcp_readwrite` / `mcp_readwrite_http` | 全機能。迷ったらこれ |
 
-使い方の詳細（検索条件の意味・ページング・タスクの射影・ファイルの読み方・設定ツリーの説明欄・スキルの書式と書き方など）は
+使い方の詳細（検索条件の意味・ページング・タスクが何行に分かれて返るか・ファイルの読み方・設定ツリーの説明欄・スキルの書式と書き方など）は
 どのサーバーにもある `gkill_get_mcp_help` が topic ごとに返します（スキルは `skills` topic）。ツール一覧の説明文は要約なので、
 AI が迷ったらまずこれを読ませてください。利用者が AI 向けに書いたスキル（手順書。`$GKILL_HOME/skills/<user_id>/<name>/` の SKILL.md と付属ファイル）は、一覧と読み取り（`gkill_get_skill_list` / `gkill_get_skill`）がどのサーバーにも入っており、作成と更新（`gkill_add_skill` / `gkill_update_skill`）は Write専用と Read/Write統合にあります。スキルの削除とバイナリファイルの追加は利用者が設定画面から行います（AI から消す手段は無く、反映はすぐで履歴も残らないので、AI には内容を合意してから書かせてください）。プラグイン一覧を返す `gkill_get_plugin_list` はどのサーバーにも入っています（読み取り専用）。プラグインが入れてくれた記録（Claude Code / Claude.ai / ChatGPT の会話ログ等）の本文は、`gkill_get_kyous` に `include_plugin_content:true` を渡すと検索結果にそのまま埋め込まれます（Write専用サーバーには `gkill_get_kyous` が無いので本文は読めません）。詳細は [`src/server/gkill/mcp/README.md`](../../src/server/gkill/mcp/README.md) を参照。
 
@@ -622,12 +622,12 @@ gkill のスキルがアプリのスキルとして並びます。gkill の側�
 |---|---|
 | Claude（claude.ai のコネクタ） | 公開ベータ。組織のプランでは管理者の有効化が要る |
 | Claude Code | 公開ベータ（v2.1.331 以降） |
-| VS Code（GitHub Copilot） | 1.147 以降で既定で有効 |
+| VS Code（GitHub Copilot） | 1.147 以降でデフォルトで有効 |
 | ChatGPT / Codex | 未対応。今までどおり `gkill_get_skill_list` / `gkill_get_skill` で読む |
 
 - 2種類のサーバー（Read専用と Read/Write統合など）を両方つなぐと、同じスキルがサーバーの名前違いで2つ並びます。
 - 並ばないスキルがあるときは、MCP のログの `skill_not_served` に理由が出ます（`SKILL.md` が読めない、`name` がフォルダ名と違う、512 ファイルか 16 MiB を超えている、など）。
-- 対応クライアントは新しい版のプロトコル（`2026-07-28`）で話し、ほかのクライアントは今までの版（`2024-11-05`）のまま同じ口につながります（[ADR-0640](../adr/0640-serve-skills-over-mcp-skills-extension.md)）。
+- 対応クライアントは新しいバージョンのプロトコル（`2026-07-28`）で話し、ほかのクライアントは今までのバージョン（`2024-11-05`）のまま同じ接続先につながります（[ADR-0640](../adr/0640-serve-skills-over-mcp-skills-extension.md)）。
 
 ### デフォルトポート
 

@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // マニュアルのキャプチャを撮る。npm run manual_capture -- [--lang ja[,en…]] [--page <ページ>] [--out <フォルダ>] [--check]
-//   （npm が引数を食うときは node src/tools/manual_capture/capture.mjs --lang ja ...）
+//   （npm が引数を受け取ってしまうときは node src/tools/manual_capture/capture.mjs --lang ja ...）
 //   --lang を付けなければ、マニュアルにあるすべての言語で撮る（画面の文字は各言語の src/locales/<lang>.json から引く）
 //
-//   1. resources/gkill_sample_data を build/manual_capture/home/ へ写す（毎回作り直す。サンプルデータ本体は書き換えない）
-//   2. テスト用の gkill_server（build/test_bin/。PATH の exe は使わない）で migrate を流し、空きポートで起動する
+//   1. resources/gkill_sample_data を build/manual_capture/home/ へコピーする（毎回作り直す。サンプルデータ本体は書き換えない）
+//   2. テスト用の gkill_server（build/test_bin/。PATH の exe は使わない）で migrate を実行し、空きポートで起動する
 //   3. Playwright の Chromium を言語を指定して開く。サンプルのアカウントは同じ PC からならパスワードなしで入れる
-//   4. 場面（scenes/*.mjs）ごとに、撮る前の操作 → 番号の印を重ねる → 撮る
-//      既定の置き場は resources/manual_images/{lang}/（マニュアルの画像の1次格納先）。--out で別のフォルダへ
+//   4. 場面（scenes/*.mjs）ごとに、撮る前の操作 → 番号マークを重ねる → 撮る
+//      デフォルトの保存先は resources/manual_images/{lang}/（マニュアルの画像の1次格納先）。--out で別のフォルダへ
 //   5. 必ずブラウザとサーバを止める
 //
-// 撮り直しても同じ絵になるよう、ブラウザの時計とタイムゾーンを固定し、知らせの表示とアニメーションを止める。
+// 撮り直しても同じ画像になるよう、ブラウザの時計とタイムゾーンを固定し、通知の表示とアニメーションを止める。
 // `npm test` には入れない（ブラウザと exe が要る）。純粋な部品は capture_lib.mjs（テストは manual_capture.test.mjs）。
 
 import { execFileSync, spawn } from 'node:child_process'
@@ -35,8 +35,8 @@ const CAPTURE_HOME = path.join(ROOT, 'build', 'manual_capture', 'home')
 // ブラウザの時計。サンプルデータの記録は 2025-08 で終わるので、カレンダーにその月が出る日にする（サンプルデータ由来）
 const CAPTURE_CLOCK = '2025-08-15T12:00:00+09:00'
 const CAPTURE_TIMEZONE = 'Asia/Tokyo'
-// 撮る絵に関係しない画面の部品は隠す。出る・消えるの時刻やマウスの位置、乱数で絵が変わるため:
-// 右上の知らせ・ボタンの吹き出し・押したボタンの波紋・ライトテーマの背景に降る雪（snow-fall-overlay.vue。位置が乱数）
+// 撮る画像に関係しない画面の部品は隠す。出る・消えるの時刻やマウスの位置、乱数で画像が変わるため:
+// 右上の通知・ボタンの吹き出し・押したボタンの波紋・ライトテーマの背景に降る雪（snow-fall-overlay.vue。位置が乱数）
 const HIDE_CSS = '.alert_container, .v-tooltip > .v-overlay__content, .v-ripple__container, .snowflake { display: none !important; }'
 
 async function waitForServer(url, timeoutMs = 60000) {
@@ -53,7 +53,7 @@ async function waitForServer(url, timeoutMs = 60000) {
   throw new Error(`gkill_server が ${timeoutMs / 1000} 秒で起動しなかった: ${url}`)
 }
 
-// 起動時のチュートリアルを出すかを、写したホームの設定に書いて決める（サンプルデータの設定に左右されないように）。
+// 起動時のチュートリアルを出すかを、コピーしたホームの設定に書いて決める（サンプルデータの設定に左右されないように）。
 // 画面には一度止めたチュートリアルを出し直す設定が無いので、ここで書く
 async function setStartupTutorial(home, show) {
   let DatabaseSync
@@ -66,7 +66,7 @@ async function setStartupTutorial(home, show) {
   try {
     const { changes } = db.prepare("UPDATE APPLICATION_CONFIG SET VALUE = ? WHERE KEY = 'SHOW_TUTORIAL_ON_STARTUP'").run(show ? 1n : 0n)
     // 値は BigInt で INTEGER として書く（JS の数値は REAL になり、サーバが真偽値として読めず起動しない）。
-    // 行が無いとサーバは既定値（出す）を使うので、止めたつもりでも出てしまう
+    // 行が無いとサーバはデフォルト値（出す）を使うので、止めたつもりでも出てしまう
     if (Number(changes) === 0) throw new Error('サンプルデータの設定に SHOW_TUTORIAL_ON_STARTUP の行が無い')
   } finally {
     db.close()
@@ -87,7 +87,7 @@ async function openScene(context, baseUrl, scene, tutorialOn) {
     if (document.head) put()
     else document.addEventListener('DOMContentLoaded', put)
   }, HIDE_CSS)
-  // 最初はログイン画面を経る。同じ PC からのパスワードなしのアカウントなので、そのまま既定の画面へ移る
+  // 最初はログイン画面を経る。同じ PC からのパスワードなしのアカウントなので、そのままデフォルトの画面へ移る
   await page.goto(`${baseUrl}/`)
   await page.waitForURL((u) => !['/', '/login'].includes(u.pathname), { timeout: 60000 })
   if (new URL(page.url()).pathname !== scene.path) {
@@ -110,7 +110,7 @@ async function boxOf(page, selector, sceneName) {
   return box
 }
 
-// 番号の印をページに重ねる（撮ったあとはページごと捨てるので外さない）
+// 番号マークをページに重ねる（撮ったあとはページごと捨てるので外さない）
 async function putMarkers(page, scene) {
   const marks = []
   for (const m of scene.markers ?? []) {
@@ -147,7 +147,7 @@ function trackNetwork(context) {
       const deadline = Date.now() + timeoutMs
       while (pending.size > 0 || Date.now() - lastActivity < idleMs) {
         if (Date.now() > deadline) {
-          throw new Error(`通信が ${timeoutMs / 1000} 秒で落ち着かない: ${[...pending].map((r) => r.url()).join(' ')}`)
+          throw new Error(`通信が ${timeoutMs / 1000} 秒たっても終わらない: ${[...pending].map((r) => r.url()).join(' ')}`)
         }
         await new Promise((r) => setTimeout(r, 100))
       }
@@ -155,8 +155,8 @@ function trackNetwork(context) {
   }
 }
 
-// 記録に付いたタグの札を名前順に並べ直す。サーバはタグを並べ替えずに返すので、
-// 同じ記録でも読み込むたびに札の順が入れ替わり、撮り直すと絵が変わってしまう
+// 記録に付いたタグのラベルを名前順に並べ直す。サーバはタグを並べ替えずに返すので、
+// 同じ記録でも読み込むたびにラベルの順が入れ替わり、撮り直すと画像が変わってしまう
 async function sortTagChips(page) {
   await page.evaluate(() => {
     for (const box of document.querySelectorAll('.kyou_attached_tags')) {
@@ -167,8 +167,8 @@ async function sortTagChips(page) {
   })
 }
 
-// 一覧の後ろの記録やタグは遅れて読み込まれるので、通信が落ち着いてから、続けて撮った2枚が同じになるまで撮り直す
-// （撮り直しても同じ絵になるように。同じにならなければ場面の待ち方が足りないので止める）
+// 一覧の後ろの記録やタグは遅れて読み込まれるので、通信が終わってから、続けて撮った2枚が同じになるまで撮り直す
+// （撮り直しても同じ画像になるように。同じにならなければ場面の待ち方が足りないので止める）
 async function stableScreenshot(page, scene, clip, network) {
   const shot = () => page.screenshot({ clip, fullPage: scene.fullPage ?? false, animations: 'disabled', caret: 'hide' })
   let previous = null
@@ -181,7 +181,7 @@ async function stableScreenshot(page, scene, clip, network) {
     previous = current
     await page.waitForTimeout(300)
   }
-  throw new Error(`場面 ${scene.name}: 画面が落ち着かない（続けて撮った2枚が10回とも違った）`)
+  throw new Error(`場面 ${scene.name}: 画面の変化が止まらない（続けて撮った2枚が10回とも違った）`)
 }
 
 async function captureScene(browser, baseUrl, lang, t, scene, options) {
@@ -226,7 +226,7 @@ async function captureScene(browser, baseUrl, lang, t, scene, options) {
 async function main() {
   const langs = fs.readdirSync(SRC_DIR).filter((d) => fs.statSync(path.join(SRC_DIR, d)).isDirectory())
   const options = parseCaptureArgs(process.argv.slice(2), langs)
-  // 言語ごとの場面（画面の文字を各言語の言語ファイルから引く）。撮る前に全言語ぶん確かめて、定義の誤りで途中から止まらないようにする
+  // 言語ごとの場面（画面の文字を各言語の言語ファイルから取得する）。撮る前に全言語ぶん確かめて、定義の誤りで途中から止まらないようにする
   const plans = options.langs.map((lang) => {
     const messages = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, `${lang}.json`), 'utf8'))
     const t = translator(messages, lang)
@@ -235,8 +235,8 @@ async function main() {
   const bin = requireTestServerBin()
   const browser = await chromium.launch()
   try {
-    // 言語ごとにサンプルデータを写し直し、サーバも立て直す。場面は打刻を始めたり記録を足したりするので、
-    // 1つのホームで続けて撮ると、前の言語で足した記録が次の言語の画面に写り込む（1言語だけ撮ったときと絵が変わる）
+    // 言語ごとにサンプルデータをコピーし直し、サーバも起動し直す。場面は打刻を始めたり記録を足したりするので、
+    // 1つのホームで続けて撮ると、前の言語で足した記録が次の言語の画面に写り込む（1言語だけ撮ったときと画像が変わる）
     for (const plan of plans) await captureLanguage(bin, browser, plan, options)
   } finally {
     await browser.close()
@@ -274,7 +274,7 @@ async function captureLanguage(bin, browser, { lang, t, scenes }, options) {
     if (server.exitCode !== null) console.error(`gkill_server が終了していた（終了コード ${server.exitCode}）:\n${serverOutput}`)
     throw e
   } finally {
-    // 次の言語でホームを消して写し直すので、ファイルを掴んだままにならないよう終わるまで待つ
+    // 次の言語でホームを消してコピーし直すので、ファイルを使用中のままにならないよう終わるまで待つ
     if (server.exitCode === null && server.signalCode === null) server.kill()
     await exited
   }

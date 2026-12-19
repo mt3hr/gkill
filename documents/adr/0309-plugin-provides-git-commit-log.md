@@ -16,9 +16,9 @@
 
 プラグインとして読む設計で、data_type をどうするかが分かれ目だった。zip の中身を調べると:
 
-- **数千コミット、ハッシュの重複除去で1割弱減る**。同じリポジトリを別の時期に固めた zip が複数組あり、改名前後で履歴を共有する組もある
+- **数千コミット、ハッシュの重複除去で1割弱減る**。同じリポジトリを別の時期に固めた zip が複数組あり、リネーム前後で履歴を共有する組もある
 - **数百コミットは稼働中のリポジトリにも同じハッシュがある**
-- 検索結果の重複除去は `find_filter.go` の `dedupAdjacentResultKyous` で、キーは **`(ID, data_type, related_time)`**（TimeIs の start / end を残すため素の ID 重複除去はできない）
+- 検索結果の重複除去は `find_filter.go` の `dedupAdjacentResultKyous` で、キーは **`(ID, data_type, related_time)`**（TimeIs の start / end を残すためID だけでの重複除去はできない）
 
 つまり ID をコミットハッシュにしても、data_type が native と違えば **数百件が2件ずつ並ぶ**。
 
@@ -26,38 +26,38 @@
 
 - `provides` に **`git_commit_log`** を足す（`PluginProvidesGitCommitLog`）。`PluginTypedData.GitCommitLog{commit_message, addition, deletion}`・SDK の `TypedData.GitCommitLog`・型別索引の `pluginTypedRecord.GitCommitLog`・アダプタ `pluginGitCommitLogRepositoryImpl`（`GitCommitLogRepository` を満たす）・`gkill_dao_manager.go` での `GitCommitLogReps` への登録、の一式
 - プラグインは **data_type を native と同じ `git_commit_log`** にし、ID = コミットハッシュ・rep 名 = リポジトリのディレクトリ名・RelatedTime / CreateTime / UpdateTime = コミッタ日時（コミット固有のゾーン）・CreateUser / UpdateUser = author 名・CreateApp / UpdateApp = `git`、と **native の `git_commit_log_repository_local_dir_impl.go` と同じ列**で返す
-- アダプタのワード検索の対象列は **コミットメッセージだけ**（native の `findWordTextOfGitCommit` と同じ）。プラグイン側の `find_kyous` はメッセージ + リポジトリ名 + author 名で照合する（rep 名で引けるのはプラグイン経路だけ、という差は KC の fitbit と同じ扱い）
-- zip は展開しない。`sdk.OpenSources` で中央ディレクトリを列挙し、`.git/**` のうち go-git が読むエントリ（HEAD / config / packed-refs / shallow / refs / objects）だけを **go-billy の memfs** へ流し込み、`filesystem.NewStorage` + `git.Open(storer, nil)` で開く。行数は `commit.StatsContext` の合計
+- アダプタのワード検索の対象列は **コミットメッセージだけ**（native の `findWordTextOfGitCommit` と同じ）。プラグイン側の `find_kyous` はメッセージ + リポジトリ名 + author 名で検索する（rep 名で引けるのはプラグイン経路だけ、という差は KC の fitbit と同じ扱い）
+- zip は展開しない。`sdk.OpenSources` で中央ディレクトリを列挙し、`.git/**` のうち go-git が読むエントリ（HEAD / config / packed-refs / shallow / refs / objects）だけを **go-billy の memfs** へ読み込み、`filesystem.NewStorage` + `git.Open(storer, nil)` で開く。行数は `commit.StatsContext` の合計
 
 ## Rejected alternatives
 
 - **別 data_type（`archived_git_commit_log`）のまま iframe HTML で native 風に描く** — 本体の変更は「複数 rep 名」だけで済むが、稼働中 rep と重なる数百件が2件ずつ並ぶ。Dnote のコミット集計・`rep_types=git_commit_log` の絞り込み・MCP の `git_commit_log` payload にも載らない。「同じコミットは1件」を満たせないので不採用。
 
-- **Kyou ID を UUIDv5(ハッシュ) にして native と衝突させない** — 衝突しない代わりに、重なる数百件が確実に2件並ぶ。ハッシュをそのまま ID にすれば、同じ data_type との組で畳まれる。
+- **Kyou ID を UUIDv5(ハッシュ) にして native と衝突させない** — 衝突しない代わりに、重なる数百件が確実に2件並ぶ。ハッシュをそのまま ID にすれば、同じ data_type との組でまとめられる。
 
-- **`data_type` を `git` で始まる別名にする** — クライアントは data_type の接頭辞 `git` で `/api/get_git_commit_log` を叩く（`kyou.ts` の `load_typed_git_commit_log`）ので、型別アダプタが無ければ `not_found_git_commit_log` になって何も描かれない。接頭辞だけ合わせても解決しない。
+- **`data_type` を `git` で始まる別名にする** — クライアントは data_type のプレフィックス `git` で `/api/get_git_commit_log` を呼び出す（`kyou.ts` の `load_typed_git_commit_log`）ので、型別アダプタが無ければ `not_found_git_commit_log` になって何も描かれない。プレフィックスだけ合わせても解決しない。
 
-- **zip を一時ディレクトリへ展開して `git.PlainOpen` する** — 本体の `handle_browse_zip_contents.go` と同じ問題（派生キャッシュが zip と二重にディスクを食い、キーがパスなので中身を差し替えても古い展開が残る）。実データの `.git` は大きくても数 MB なので memfs で足りる。`.git` の合計に上限（`max_git_dir_mb`、既定 256）を置く。
+- **zip を一時ディレクトリへ展開して `git.PlainOpen` する** — 本体の `handle_browse_zip_contents.go` と同じ問題（派生キャッシュが zip と二重にディスクを使い、キーがパスなので中身を差し替えても古い展開が残る）。実データの `.git` は大きくても数 MB なので memfs で足りる。`.git` の合計に上限（`max_git_dir_mb`、デフォルト 256）を置く。
 
 - **`git` コマンドで読む** — 本番の gkill は LocalSystem のサービスで動き、PATH 上の `ffmpeg` が見えない前例がある。go-git は純 Go なので Android/arm64 のクロスビルドもそのまま通る。
 
-- **共通のコミットの rep 名を「最初に見た zip」で決める** — zip のパス順（=設定の並びと Box rep 名）で決まり、改名前後の組で古い名前が勝ったり（`repo-iota` / `repo-kappa`）新しい名前が勝ったり（`repo-eta` / `repo-epsilon`）とばらつく。アーカイブの mtime は同期で動くので使えず、リポジトリの最新コミット日時なら中身だけで決まり、後から固めた zip に古いコミットしか無いことは無いので「新しい方」と一致する。
+- **共通のコミットの rep 名を「最初に見た zip」で決める** — zip のパス順（=設定の並びと Box rep 名）で決まり、リネーム前後の組で古い名前が選ばれたり（`repo-iota` / `repo-kappa`）新しい名前が選ばれたり（`repo-eta` / `repo-epsilon`）とばらつく。アーカイブの mtime は同期で動くので使えず、リポジトリの最新コミット日時なら中身だけで決まり、後から固めた zip に古いコミットしか無いことは無いので「新しい方」と一致する。
 
 - **行数集計の失敗で構築全体を止める（native と同じ）** — native は検索のたびに読むので失敗を返すしかないが、こちらは常駐ビルダ。1コミットの失敗で他の数千件を出さないのは損なので、そのコミットだけ行数 0・理由を `stats_error` に残して続ける。
 
 ## Consequences
 
-- 稼働中 rep と重なるコミットは検索結果で1件になるが、**`get_kyou_histories` は native とアダプタの両方から1件ずつ返す**（同じ ID・同じ data_type・同じ時刻の2版）。履歴の表示が2行になるが、内容は同じ
-- 同じハッシュが複数の zip にあれば1行で、rep 名は**そのコミットを含むリポジトリのうち最新のコミットを持つもの**（同着なら zip のパス順。構築のたびに `assignRepNames` が決め直す）。改名前後の組（`repo-epsilon` → `repo-eta`）の共通の履歴は新しい名前に付く。zip を config から外すと、他の zip にも無いコミットだけが消え、名前も残った zip から決め直される
-- native の rep 名と同じ名前を名乗るので、サイドバーでは1つのチェックボックスに両方がぶら下がる（[ADR-0308](0308-plugin-multiple-rep-names.md)）
+- 稼働中 rep と重なるコミットは検索結果で1件になるが、**`get_kyou_histories` は native とアダプタの両方から1件ずつ返す**（同じ ID・同じ data_type・同じ時刻の2つのバージョン）。履歴の表示が2行になるが、内容は同じ
+- 同じハッシュが複数の zip にあれば1行で、rep 名は**そのコミットを含むリポジトリのうち最新のコミットを持つもの**（同着なら zip のパス順。構築のたびに `assignRepNames` が決め直す）。リネーム前後の組（`repo-epsilon` → `repo-eta`）の共通の履歴は新しい名前に付く。zip を config から外すと、他の zip にも無いコミットだけが消え、名前も残った zip から決め直される
+- native の rep 名と同じ名前を宣言するので、サイドバーでは1つのチェックボックスに両方がまとまる（[ADR-0308](0308-plugin-multiple-rep-names.md)）
 - 型別アダプタは読み取り専用（`AddXxxInfo` はエラー、`WriteXxxRep` に入らない）。GitCommitLog は native にも編集経路が無いので、画面の変更は要らない
 
 ## Evidence
 
 - `rep` タグ百件余りのうち `.git/HEAD` 入りが 8 割弱。`.git` の位置は `name/.git/`（大半）・ルート直下 `.git/`・1 zip に複数・入れ子
 - loose のみ / pack のみ / 両方が混在。`git init` 直後（コミット 0 件）が十数個
-- 数千コミット → 1割弱が重複（同じリポジトリの zip と改名前後の組）。数百件は最近の zip を足す前の時点で稼働中 rep にもあった
-- 初回構築 約 1 分（数十 zip・数千コミット・go-git の行数集計込み。最大の zip は数十MB）。2回目以降は指紋（sha256 of (エントリ名, CRC32, サイズ)）の比較だけ
+- 数千コミット → 1割弱が重複（同じリポジトリの zip とリネーム前後の組）。数百件は最近の zip を足す前の時点で稼働中 rep にもあった
+- 初回構築 約 1 分（数十 zip・数千コミット・go-git の行数集計込み。最大の zip は数十MB）。2回目以降はハッシュ値（sha256 of (エントリ名, CRC32, サイズ)）の比較だけ
 
 ## Related tests
 

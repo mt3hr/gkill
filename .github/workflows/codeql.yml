@@ -85,7 +85,7 @@ jobs:
       # CodeQL初期化
       #
       # Java/Kotlinの場合、この処理より後に実行されたコンパイルを
-      # CodeQLが追跡して解析データベースを作る。
+      # CodeQLが監視して解析データベースを作る。
       # ------------------------------------------------------------
       - name: Initialize CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4
@@ -124,17 +124,17 @@ jobs:
       #   src/android/app
       #
       # Kotlinのバージョンはリポジトリのもの(libs.versions.toml)をそのまま使う。
-      # ここで別の版に書き換えると、Nightlyと共用のGradleキャッシュに無い依存を
-      # 毎回Maven Centralへ取りに行き、429 (Too Many Requests) で落ちやすくなる。
-      # Kotlinを上げてKotlinVersionTooRecentErrorで落ちるときは、CodeQLがまだ
-      # その版に対応していない。
+      # ここで別のバージョンに書き換えると、Nightlyと共用のGradleキャッシュに無い依存を
+      # 毎回Maven Centralへ取りに行き、429 (Too Many Requests) で失敗しやすくなる。
+      # Kotlinを上げてKotlinVersionTooRecentErrorで失敗するときは、CodeQLがまだ
+      # そのバージョンに対応していない。
       # ------------------------------------------------------------
       # --no-build-cache が要る理由:
-      #   CodeQLはinit以降に走ったコンパイルを追跡して解析データベースを作る。
-      #   ビルドキャッシュ(org.gradle.caching=true)が効くとコンパイルタスクが
-      #   キャッシュから復元されて実際には走らないため、CodeQLは何も観測できず
-      #   「didn't build any of it」で解析ごと失敗する。
-      #   キャッシュが温まった2回目以降に必ず起きるので、ここでは無効にする。
+      #   CodeQLはinit以降に実行されたコンパイルを監視して解析データベースを作る。
+      #   ビルドキャッシュ(org.gradle.caching=true)が有効だとコンパイルタスクが
+      #   キャッシュから復元されて実際には実行されないため、CodeQLは何も記録できず
+      #   「didn't build any of it」で解析全体が失敗する。
+      #   キャッシュがたまった2回目以降に必ず起きるので、ここでは無効にする。
       - name: Build Android application
         if: matrix.language == 'java-kotlin'
         working-directory: src/android

@@ -4,14 +4,14 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-08-25 |
-| Sources | 「MCP層に同じ機能が複数実装されていたら良い方に一本化してほしい」という依頼と、その調査で見つかった `assertUrlWithScheme` の片落ち |
+| Sources | 「MCP層に同じ機能が複数実装されていたら良い方に一本化してほしい」という依頼と、その調査で見つかった `assertUrlWithScheme` が片方にだけ抜けていた件 |
 | Supersedes | なし |
 | Superseded-by | なし |
 | Anchors | `src/server/gkill/mcp/write_normalization.go`（`ENTITY_FIELD_SPECS` / `normalizeEntityArgs`）/ `src/server/gkill/mcp/write_handlers.go`（`ENTITY_SUMMARIZERS`）/ `src/server/gkill/mcp/server_base.go`（`handleToolCall`）/ `src/server/gkill/mcp/bootstrap.go` |
 
 ## Context
 
-[ADR-0611](0611-one-table-not-two-forms.md) で `gkill_update_*` 9本の取得→patch→更新の手順を表へ寄せたが、
+[ADR-0611](0611-one-table-not-two-forms.md) で `gkill_update_*` 9本の取得→patch→更新の手順を表に集約したが、
 **引数の正規化はまだ型ごとに add / update の2関数を手書き**していた（計18本）。
 違うのはフィールド名・種別・追加時に必須かどうかだけで、手順は同じ。
 
@@ -30,7 +30,7 @@
 1. **`handleToolCall` が3サーバへ逐語コピー** — plugin → read → write の同じ順で、
    違うのは「write を持つか」と「read の選抜集合を持つか」の2値だけ
 2. **起動ブロックが3ファイル** — diff は7行の**値**だけ
-   （client クラス / ログ名 / スクリプト名 / 既定ポート / OAuth 状態ファイル名 / scope / file-link の可否）
+   （client クラス / ログ名 / スクリプト名 / デフォルトポート / OAuth 状態ファイル名 / scope / file-link の可否）
 3. **`summarizeWriteToolPayload` の 42 case のうち18本**が
    `` `Created ${型}: ${payload.added_${型}?.id}` `` / `Updated …` の一行
 
@@ -43,7 +43,7 @@
 **手順が同じで型ごとに違うのが「データ」だけなら、そのデータを表にする。**（ADR-0611 の適用範囲を広げる）
 
 - 引数の正規化は `ENTITY_FIELD_SPECS`（1型1行。`{name, kind, requiredOnAdd, defaultOnAdd, addOnly, nullClears}`）
-  ＋ `normalizeEntityArgs(dataType, args, mode)` へ。18本の `normalizeXxxArgs` は表を呼ぶだけの口として残す
+  ＋ `normalizeEntityArgs(dataType, args, mode)` へ。18本の `normalizeXxxArgs` は表を呼ぶだけの関数として残す
   （呼び出し側とテストの名前を変えないため）
 - `handleToolCall` は `McpServerBase` へ。`options` に `readToolNames`（null なら全部）と
   `writeAppName`（null なら書き込みを持たない）を足す
@@ -57,16 +57,16 @@
 
 - **18本を残したまま `assertUrlWithScheme` を更新側にも足す** — 直るのはこの1件だけ。
   `limit_time` の「日付のみ→23:59:59」や `mood` の範囲も同じ構造で二重に書かれており、
-  次に欄を1つ足すとき18箇所を触ることになる。1つ落としても**テストは緑のまま**
+  次に欄を1つ足すとき18箇所を触ることになる。1つ落としても**テストは成功したまま**
   （各ツールのテストは自分の欄しか見ない）
 - **`ENTITY_TARGETS`（`constants.go`）にフィールド表も持たせて表を1つにする** — ADR-0611 と同じ理由で却下。
-  `constants.go` は定数の置き場で、正規化関数の関心事を入れると read からも見える。
+  `constants.go` は定数を置くファイルで、正規化関数の関心事を入れると read からも見える。
   表は用途ごとに分け、**エンドポイントの対応だけを共有**する
 - **`readwrite ⊇ read` を assert するテストを足す** — 依頼者の判断で見送り。
-  `handleToolCall` を基底へ畳めば、readwrite が read の上位集合であることは**構造で担保される**
+  `handleToolCall` を基底の型へまとめれば、readwrite が read の上位集合であることは**構造で保証される**
   （同じ `READ_TOOLS` 配列を spread し、同じディスパッチを通る）ので、テストは二重の網になる
 - **3サーバを1ファイルに統合する** — MCP クライアントの設定ファイルがコマンドラインで
-  `server_read.go` / `server_readwrite.go` を名指ししており、
+  `server_read.go` / `server_readwrite.go` を名前で指定しており、
   統合するとポート・scope・ログの分離を引数で表すことになる。**分かれているのは入口だけでよい**
 - **`normalizeEntityArgs` を write-handlers 側へ置く** — 正規化は write-tools のスキーマと対で読むものなので、
   `write_normalization.go` に残す
@@ -75,10 +75,10 @@
 
 - `write_normalization.go` が 566行 → 456行。`write_handlers.go` が 297行 →（前回194行）→ 652行
   （バッチ削除と表の追加を含む）。3つのサーバファイルは合計388行 → 176行
-- **`gkill_update_urlog` の挙動が変わる。** スキームの無い URL は受理されなくなる（従来は静かに保存）
-- 古スキーマの補足（「ツールスキーマが古い」の印）が read の要約にしか無かった非対称も、
+- **`gkill_update_urlog` の挙動が変わる。** スキームの無い URL は受け付けられなくなる（従来は気づかないうちに保存）
+- 古いスキーマの補足（「ツールスキーマが古い」の目印）が read の要約にしか無かった食い違いも、
   `appendStaleSchemaNoteToSummary`（`payload.go`）1本にして解消した
-- 表に無い kind を書くと `unknown field kind` で即死する。黙って素通しにはしない
+- 表に無い kind を書くと `unknown field kind` ですぐに失敗する。何も知らせずに通すことはしない
 
 ## Evidence
 
@@ -86,11 +86,11 @@
 - `handleToolCall` の3実装は、plugin 分岐と read 分岐が逐語一致
 - 起動ブロックの read と readwrite の diff は7行、すべて値の違い
 - 実利用レビューが挙げた「read と readwrite のスキーマ差」6件は、
-  **6件すべてが `git show HEAD:` 版の文言と一字一句一致**した（コードの差ではなくプロセスの世代差）
+  **6件すべてが `git show HEAD:` の文言と一字一句一致**した（コードの差ではなくプロセスの世代差）
 
 修正の検証: `ENTITY_FIELD_SPECS` の `url` の kind を `string` へ戻すと
 `update_urlog もスキームの無いURLを弾く` / `add_urlog も同じ文言で弾く` /
-`rejects a URL without a scheme` の3本が落ちる（実施済み）。
+`rejects a URL without a scheme` の3本が失敗する（実施済み）。
 
 ## Related tests
 

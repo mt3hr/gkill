@@ -18,11 +18,11 @@ SQLite キャッシュ（`caches/plugin_cache/{user}/{plugin}/cache.db`）は、
 常駐ビルダが非同期に作る（[ADR-0305](0305-plugin-background-builder-wal.md)）。新しいデータ
 （Google Takeout の zip・ChatGPT のエクスポート等）が同期スクリプトで降りてきても、誰かが画面を開いて検索するまで
 取り込みは始まらず、`update_cache` が作るサーバ側の型別索引（fitbit の KC 等）も古い cache.db を読む。
-fitbit の初回構築は実測で数分なので、最初に開いた画面は数分のあいだ結果が痩せる。
+fitbit の初回構築は実測で数分なので、最初に開いた画面は数分のあいだ結果が足りない。
 
 サムネイル（`generate_thumb_cache`）と互換動画（`generate_video_cache`）には「同期の後に CLI で作っておく」
-道具があり、運用スクリプトはそれを `update_cache` と並べて回している。
-プラグインのキャッシュにも同列の道具が要る。
+コマンドがあり、運用スクリプトはそれを `update_cache` と並べて実行している。
+プラグインのキャッシュにも同じようなコマンドが要る。
 
 ## Decision
 
@@ -32,7 +32,7 @@ fitbit の初回構築は実測で数分なので、最初に開いた画面は�
 稼働中サーバには頼らず、HTTP API も stdio プロトコルのコマンドも足さない。
 
 成否は子プロセスの stdout 全体が結果行に完全一致するときだけ成功とし、exit 0 で stdout が空・exit 2 は
-「`--gkill-build-cache` を知らない旧バイナリ」として失敗に数える。利用者の実在確認はプラグインの走査より前に置く。
+「`--gkill-build-cache` を知らない旧バイナリ」として失敗に数える。利用者の実在確認はプラグインのスキャンより前に置く。
 プラグインは逐次に起動し、タイムアウトは設けず、1本失敗しても残りを続けて `errors.Join` で返す。
 
 ## Rejected alternatives
@@ -40,54 +40,54 @@ fitbit の初回構築は実測で数分なので、最初に開いた画面は�
 - **稼働中サーバへの HTTP API を足し、サーバのプラグインプロセスに作らせる（`update_cache` と同じ型）** —
   書き手が1本で済むのは魅力だが、サーバが止まっていると使えない。プラグインの stdio ハンドラは
   「数十ミリ秒で返れ」（IsAlive 5 秒で kill、順番待ち 10 秒で `ErrPluginBusy`）なので、同期の `build_cache`
-  コマンドは必ず殺され、非同期の kick + `get_build_status` のポーリングにするしかない。すると
+  コマンドは必ず強制終了され、非同期の kick + `get_build_status` のポーリングにするしかない。すると
   プロトコルに2コマンド、SDK に2フィールド、7プラグインに状態応答（locationhistory は `build_state` すら持たない）、
   HTTP ルート（ルート表・golden・TS の対・http_status）の追随が要る。`--gkill-print-manifest` と同じ
   「stdio ループに入らない起動」の型が既にあり、そちらは SDK 1箇所と7プラグイン各1フィールドで済む。
 - **stdio プロトコルに `build_cache` コマンドを足して常駐プロセスに同期で作らせる** — 上と同じ理由で
-  ハンドラ期限に殺される。期限をこのコマンドだけ延ばすと、構築中はスロットが塞がって同じプラグインの
+  ハンドラの期限で強制終了される。期限をこのコマンドだけ延ばすと、構築中はスロットが塞がって同じプラグインの
   `find_kyous` が `ErrPluginBusy` になり、常駐ビルダが「構築中も現キャッシュを即答する」ために
   存在している意味が消える。
 - **常駐ビルダを kick して `cache_meta.build_state` をポーリングする** — `build_state` の語彙も有無も
   プラグインごとに違い（fitbit は `error` あり、chatgpt は `source_signature` 一致で即 `idle`、
-  locationhistory は `last_scan_unix` のみ）、判定を gkill 側に持つとプラグインを足すたびに壊れる。
+  locationhistory は `last_scan_unix` のみ）、判定を gkill 側に持つとプラグインを足すたびに正しく動かなくなる。
 - **gkill 本体が cache.db を直接作る** — スキーマはプラグインごとに別物で、SDK を使わない
   第三者プラグイン（`gkill_plugin_uguisu`）には手が届かない。取り込みの知識をプラグインの外へ出さない。
 - **プラグインを並列に起動する** — stderr の進捗が混ざって読めなくなり、fitbit の並列パーサ（`ScanWorkers`）が
   数 GB の Takeout zip を同時に開く。実測でも fitbit の数分が支配的で、他は数秒〜数十秒なので並列化の
   利得は小さい。
-- **子プロセスにタイムアウトを張る** — fitbit の初回は実測で数分だが、環境（Termux / HDD）で数倍ぶれる。
+- **子プロセスにタイムアウトを設定する** — fitbit の初回は実測で数分だが、環境（Termux / HDD）で数倍ぶれる。
   切ると「途中まで取り込んだ状態で exit 1」になり、完了を待つという目的に反する。
-  Ctrl+C（ctx のキャンセル）で殺せれば十分。
+  Ctrl+C（ctx のキャンセル）で終了できれば十分。
 - **exit 0 で結果行が無いバイナリを成功扱いにする** — SDK を使わない独自実装や旧 SDK のバイナリは
   フラグを無視して stdio ループに入り、stdin を繋がない CLI からは EOF で即 exit 0 する。これを成功に
-  数えると「キャッシュができていないのに緑」になる。エラー1行の煩さより、静かに緑になる方が高くつく。
+  数えると「キャッシュができていないのに成功」になる。エラー1行の煩さより、気づかないうちに成功扱いになる方が害が大きい。
 - **`Handler.BuildCache` が nil のプラグインを失敗扱いにする** — 雛形の `gkill_example` や
-  キャッシュを持たないプラグインが `all` 指定のたびに赤くなり、本当の失敗が埋もれる。
+  キャッシュを持たないプラグインが `all` 指定のたびに失敗し、本当の失敗が埋もれる。
   「キャッシュを持たない」は `no_cache` として区別して成功に数える。
-- **SDK の単独モードで `signal.NotifyContext` を張る** — 張ると SIGINT の既定動作（即終了）が抑止され、
+- **SDK の単独モードで `signal.NotifyContext` を使う** — 使うと SIGINT のデフォルト動作（即終了）が抑止され、
   ctx を見ない構築関数（fitbit / codex / chatgpt 系の `build`）が Ctrl+C の後も走り続ける。
   ctx は `newCtx(userID)`（Background 派生）だけにする。
 - **利用者の実在確認を省く** — `PluginManager.DiscoverPlugins` は `plugins/{user}/` を MkdirAll するので、
-  user_id を打ち間違えるたびにディレクトリが増える。account.db を引いてから走査する。
+  user_id を打ち間違えるたびにディレクトリが増える。account.db を引いてからスキャンする。
 
 ## Consequences
 
 - **サーバ稼働中に同じプラグインの常駐ビルダが走っていれば、同じ WAL の cache.db に2プロセスが書く。**
   各プラグインは `busy_timeout(6000)` の自前 DSN と短いバッチ tx で開くので破損はしないが、相手の tx が
   6 秒を超えると `database is locked` で、衝突した側はその周回だけ失敗する（CLI なら exit 1 → 再実行で回復。
-  常駐側は次の kick か 5 分ティックでやり直す）。運用スクリプトは新しいデータを置いた直後にまとめて流すので、
+  常駐側は次の kick か 5 分ティックでやり直す）。運用スクリプトは新しいデータを置いた直後にまとめて実行するので、
   常駐ビルダと重なるのはその瞬間に画面を開いている場合だけ。
 - **サーバ側の型別索引は次の `update_cache`（か TTL 5 分の自動再構築）まで新しい cache.db を読まない。**
   同期スクリプトでは `generate_plugin_cache all <user>` を `update_cache` の**前**に置く。
 - **SDK を使わないプラグインは自前で `--gkill-build-cache` に結果行を返す必要がある。** 返さないと
-  `all` に含まれるたびに「結果行が無い」エラー行と exit 1 になる（静かではないので意図どおり）。
+  `all` に含まれるたびに「結果行が無い」エラー行と exit 1 になる（エラーが見えるので意図どおり）。
   `gkill_plugin_uguisu` は同日に対応し、キャッシュを持たないので `no_cache` を1行返す。
   対応前のバイナリが配置されている間はその1本だけ失敗行が出る。
-- **旧 SDK でビルドしたプラグインバイナリは exit 2 で失敗に数える。** 配布で7本を同時に入れ替えるまで、運用スクリプトの新しい行は失敗を印字する
+- **旧 SDK でビルドしたプラグインバイナリは exit 2 で失敗に数える。** 配布で7本を同時に入れ替えるまで、運用スクリプトの新しい行は失敗を表示する
   （exit code は見ていないので同期は止まらない）。
-- `BuildCache` の配線が欠けたプラグインは `all` でも `no_cache` として通り、キャッシュが作られないのに
-  エラーが出ない。同梱7本は `plugin/sdk/build_cache_test.go` のソース走査が固定する。第三者プラグインは守れない。
+- `BuildCache` の接続処理が欠けたプラグインは `all` でも `no_cache` として通り、キャッシュが作られないのに
+  エラーが出ない。同梱7本は `plugin/sdk/build_cache_test.go` のソーススキャンが固定する。第三者プラグインは守れない。
 - `PluginRepository` に `GetPluginDir()`、`reps` に `PluginExecutablePath` を足した。CLI で `.exe` の付与を
   再実装しないための共有点で、常駐起動（`ensureStarted`）も同じ関数を通る。
 
@@ -98,7 +98,7 @@ fitbit の初回構築は実測で数分なので、最初に開いた画面は�
 - 旧 SDK のバイナリに `--gkill-build-cache` を渡すと Go の `flag`（`ExitOnError`）が usage を stderr に出して exit 2 する。
   stdin を繋がずに起動した SDK バイナリは `runLoop` が `scanner.Scan()` の EOF で false を返し、`Run` は何も出さず exit 0 する
   （`plugin/sdk/sdk_test.go` の `TestRunLoop_StdinCloseReturnsFalse`）。
-- 並列化の利得は未計測 — fitbit 1本が支配的なので、並列にしても壁時計は fitbit の所要時間に張り付く。
+- 並列化の利得は未計測 — fitbit 1本が支配的なので、並列にしても全体の所要時間は fitbit の所要時間とほぼ同じになる。
 
 ## Related tests
 

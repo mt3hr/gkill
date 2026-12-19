@@ -2,7 +2,7 @@
 // 編集前に読む: .claude/skills/gkill-build-test/SKILL.md「リリース前の AI 連携の検証（VM）」
 //
 // サンプルデータだけを VM で先に確かめる（node src/tools/ai_clients_vm/verify_sample_data_vm.mjs）。
-// リリースゲートの記録は付かない —— リリースの前には npm run test_ai_clients_vm が同じ確認（sample_data_vm.mjs）を最後に流す。
+// リリースゲートの記録は付かない —— リリースの前には npm run test_ai_clients_vm が同じ確認（sample_data_vm.mjs）を最後に実行する。
 // 利用者の操作は要らない（AI アプリの画面で質問しない）ので、サンプルデータやバッチを直した直後に回す。
 //
 //   gkill_server.exe は npm run build_test_server が作る build/test_bin/gkill_server.exe を使う（先に作っておく）。
@@ -22,7 +22,7 @@ import { verifySampleDataInVm } from './sample_data_vm.mjs'
 const hostExe = path.join(ROOT, 'build', 'test_bin', 'gkill_server.exe')
 
 async function main() {
-    if (!fs.existsSync(hostExe)) throw new Error(`${hostExe} がありません。先に npm run build_test_server を流す`)
+    if (!fs.existsSync(hostExe)) throw new Error(`${hostExe} がありません。先に npm run build_test_server を実行する`)
     if (!fs.existsSync(passwordFile)) throw new Error(`VM の利用者のパスワードのファイルがありません: ${passwordFile}`)
     const tree = workingTree()
     const built = serverTreeHash(hostExe)

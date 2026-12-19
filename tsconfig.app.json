@@ -11,7 +11,7 @@
     // (vite.config.ts の srcDir / filename)。public/sw.js は存在しない
     "lib": ["ESNext", "DOM", "DOM.Iterable", "WebWorker"],
     // 地図ビューが使う Google Maps と、PWA プラグインが注入する仮想モジュールの型。
-    // 以前はルートの tsconfig.json に書いてあったが "files": [] のせいで効いておらず、
+    // 以前はルートの tsconfig.json に書いてあったが "files": [] のせいで適用されておらず、
     // しかも "vite-pluginb-pwa/client" と綴りを間違えていた
     "types": ["google.maps", "vite-plugin-pwa/client"],
 

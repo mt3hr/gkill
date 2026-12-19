@@ -20,7 +20,7 @@ type GkillError struct {
 type GkillMessage struct {
     MessageCode string `json:"message_code"`
     Message     string `json:"message"`
-    Level       string `json:"level"` // "info"（既定）/ "warning"（成功したが対処が要る）
+    Level       string `json:"level"` // "info"（デフォルト）/ "warning"（成功したが対処が要る）
 }
 ```
 
@@ -36,10 +36,10 @@ type GkillMessage struct {
 
 利用者向け文言（`error_message`）は操作単位（「メモ追加に失敗しました」）で、何をすれば直るかは書いていない。代わりに **機械語のトークン**を2つ付け、ヒント文は消費者側（Web: `src/client/classes/api/message/error-hints.ts` + i18n の `ERROR_HINT_*`、MCP: そのままモデルへ）が引く。
 
-- `error_kind`（必ず載る。9種）: `input`(400) / `auth`(401) / `permission`(403) / `not_found`(404) / `conflict`(409) / `too_large`(413) / `rate_limit`(429) / `config`(500 のうち設定で直せる不備: TLS ファイル無し・書き込み rep 未設定) / `server`(500)。正本は `error_kind.go` の `KindOf`（既定は HTTP ステータス、`errorCodeKindOverride` で上書き）
-- `reason`（分類できたときだけ。14種）: `write_rep_missing` / `storage_unavailable` / `storage_corrupted` / `storage_readonly` / `storage_full` / `storage_io_error` / `db_busy` / `timeout` / `canceled` / `plugin_busy` / `plugin_error` / `external_fetch_failed` / `local_only_access` / `tls_files_missing`。正本は `error_reason.go` の `ReasonOf` —— `GkillError.Cause` を `errors.Is` / `errors.As` で分類する（`message.Reasoner` を実装した dao の番兵 → `context` → `*sqlite.Error` の結果コード → `fs.ErrNotExist` 等 → `net`）。**文字列照合はしない。** Cause から決まらないときは `errorCodeReason`（コード → reason）へ落ちる
+- `error_kind`（必ず載る。9種）: `input`(400) / `auth`(401) / `permission`(403) / `not_found`(404) / `conflict`(409) / `too_large`(413) / `rate_limit`(429) / `config`(500 のうち設定で直せる不備: TLS ファイル無し・書き込み rep 未設定) / `server`(500)。定義元は `error_kind.go` の `KindOf`（デフォルトは HTTP ステータス、`errorCodeKindOverride` で上書き）
+- `reason`（分類できたときだけ。14種）: `write_rep_missing` / `storage_unavailable` / `storage_corrupted` / `storage_readonly` / `storage_full` / `storage_io_error` / `db_busy` / `timeout` / `canceled` / `plugin_busy` / `plugin_error` / `external_fetch_failed` / `local_only_access` / `tls_files_missing`。定義元は `error_reason.go` の `ReasonOf` —— `GkillError.Cause` を `errors.Is` / `errors.As` で分類する（`message.Reasoner` を実装した dao の判定用のエラー → `context` → `*sqlite.Error` の結果コード → `fs.ErrNotExist` 等 → `net`）。**文字列での一致判定はしない。** Cause から決まらないときは `errorCodeReason`（コード → reason）を代わりに使う
 
-`if err != nil` の中で `GkillError` を組み立てる箇所（521箇所）には `Cause: err` が付いており、`gkill_error_cause_scan_test.go` が付け忘れを落とす。`writeErrorStatus` が出す `request failed` の1行にも `reasons` / `causes` が載る（呼び出し側の中断 `canceled` だけの 5xx は Debug）。
+`if err != nil` の中で `GkillError` を組み立てる箇所（521箇所）には `Cause: err` が付いており、`gkill_error_cause_scan_test.go` が付け忘れを検出する。`writeErrorStatus` が出す `request failed` の1行にも `reasons` / `causes` が載る（呼び出し側の中断 `canceled` だけの 5xx は Debug）。
 
 ### 1.2 エラーコード体系
 
@@ -82,7 +82,7 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | `ERR000377`〜`ERR000384` | Invalid〜/GetPluginListError, GetPluginContentHTMLError, GetPluginConfigHTMLError, PostPluginConfigError | プラグイン系エンドポイント（一覧取得・コンテンツHTML・設定HTML・設定保存）のパース/処理エラー |
 | `ERR000385`〜`ERR000386` | InvalidGetIDFKyouByRelativePathRequestDataError / GetIDFKyouByRelativePathError | Markdown相対リンク解決（IDFKyou相対パス解決）のパース/処理エラー |
 | `ERR000390`〜`ERR000401` | InvalidAddMiReKyouRequestDataError 〜 CommitTxGetMiReKyouError | MiReKyou（既存記録のタスク化）系の追加・取得・更新・トランザクションのパース/処理エラー（12件） |
-| `ERR000402`〜`ERR000407` | InvalidGetReKyousByTargetIDRequestDataError 〜 GetMiReKyousByTargetIDError | 逆引き取得（`get_rekyous_by_target_id` / `get_mirekyous_by_target_id`）のパース/処理エラー（6件）。クライアントの連鎖削除が参照元を辿るのに使う |
+| `ERR000402`〜`ERR000407` | InvalidGetReKyousByTargetIDRequestDataError 〜 GetMiReKyousByTargetIDError | 逆引き取得（`get_rekyous_by_target_id` / `get_mirekyous_by_target_id`）のパース/処理エラー（6件）。クライアントの連鎖削除が参照元を探すのに使う |
 | `ERR000408` | ExpiredPasswordResetTokenError | パスワードリセットトークンが一致したが期限切れ（72時間）。汎用の失敗と区別して「再発行してもらえばよい」と伝えるためのコード |
 | `ERR000409` | CannotDisableOwnAccountError | ログイン中のアカウント自身を無効化しようとした。管理者が自分を締め出す事故を防ぐ |
 | `ERR000410` | FindKyousError | Kyou検索が失敗したのに GkillError が1つも積まれていないとき（repのSQLエラー等）に `message.EnsureNotEmpty` で詰める汎用コード。そのまま返すと `errors: null` + 0件で「成功・該当0件」と区別が付かなくなる |
@@ -96,17 +96,17 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | `ERR000419` | CommitTxRolledBackError | `/api/commit_tx` の確定（temp rep → 実 rep の1つの SQLite トランザクション）が失敗して ROLLBACK した（500）。**実 rep には何も書かれておらず**、temp rep の行は残るので再 commit / discard できる（[ADR-0219](../adr/0219-commit-tx-is-one-sqlite-transaction.md)） |
 | `ERR000420`〜`ERR000421` | InvalidParseKFTLTextRequestDataError / ParseKFTLTextError | `/api/parse_kftl_text` のリクエスト JSON が読めない（400）/ 解析がサーバ側の理由で失敗した（500）。利用者の書き間違いはエラーではなく応答の `invalid_lines` に載る |
 | `ERR000422` | WriteRepMissingError | その種別の書き込み先 rep が未設定のまま追加・更新した。500 だが `error_kind` は `config`、`reason` は `write_rep_missing`（設定→保存先で直せる）。2026-09-15 まで tx を使わない `add_*` は nil ポインタ参照で panic し「内部エラーが発生しました」だけが出ていた |
-| `ERR000423` | SubmitKFTLTextIdempotencyKeyConflictError | `/api/submit_kftl_text` の再送キー（`idempotency_key`）を別の本文で使い回した（409）。同じキー・同じ本文なら元の `created[]` を `replayed:true` で返し、本文の指紋が違えば何も書かずにこのコードで返す |
-| `ERR000424`〜`ERR000429` | InvalidGetSkillListRequestDataError 〜 InvalidDeleteSkillRequestDataError | スキル API 6本（`get_skill_list` / `get_skill` / `download_skill` / `upload_skill` / `write_skill_file` / `delete_skill`）のリクエスト JSON が読めない（400）。`upload_skill` は `zip_base64` が復号できない場合もこれ |
-| `ERR000430`〜`ERR000431` | SkillNotFoundError / SkillFileNotFoundError | 指定の名前のスキルが無い / スキルの中に指定のファイルが無い（404）。保存層は `fs.ErrNotExist` を包まず番兵（`skills.ErrSkillNotFound` / `skills.ErrFileNotFound`）で返す —— 包むと `reason` が `storage_unavailable` になり、404 に誤った理由が付く |
+| `ERR000423` | SubmitKFTLTextIdempotencyKeyConflictError | `/api/submit_kftl_text` の再送キー（`idempotency_key`）を別の本文で使い回した（409）。同じキー・同じ本文なら元の `created[]` を `replayed:true` で返し、本文のハッシュ値が違えば何も書かずにこのコードで返す |
+| `ERR000424`〜`ERR000429` | InvalidGetSkillListRequestDataError 〜 InvalidDeleteSkillRequestDataError | スキル API 6本（`get_skill_list` / `get_skill` / `download_skill` / `upload_skill` / `write_skill_file` / `delete_skill`）のリクエスト JSON が読めない（400）。`upload_skill` は `zip_base64` がデコードできない場合もこれ |
+| `ERR000430`〜`ERR000431` | SkillNotFoundError / SkillFileNotFoundError | 指定の名前のスキルが無い / スキルの中に指定のファイルが無い（404）。保存層は `fs.ErrNotExist` を包まず判定用のエラー（`skills.ErrSkillNotFound` / `skills.ErrFileNotFound`）で返す —— 包むと `reason` が `storage_unavailable` になり、404 に誤った理由が付く |
 | `ERR000432`〜`ERR000435` | InvalidSkillNameError / InvalidSkillFilePathError / InvalidSkillManifestError / InvalidSkillZipError | スキル名が規則（英小文字・数字・ハイフン、1〜64文字）に合わない / スキル内のパスが規則に合わない・既存のファイルと大文字小文字だけ違う / `SKILL.md` の frontmatter（`name`・`description`）が読めない・不正 / アップロードされたものがスキルとして取り込めない（zip でもテキストでもない、`SKILL.md` が無い・候補が2つ以上ある、`..`・絶対パス・シンボリックリンクがある等）。いずれも 400 で、文言に保存層の補足（どのパスが悪いか）を括弧で添える |
 | `ERR000436`〜`ERR000437` | SkillFileAlreadyExistsError / SkillRevisionConflictError | `revision` を渡さず（新規作成のつもりで）既にあるファイルへ書いた / 渡した `revision` が今の中身と食い違う（読んだ後に他で書き換えられた）。どちらも 409（楽観ロック）。後者は文言に今の revision と「読み直してから書く」旨を添える |
 | `ERR000438` | SkillManifestDeleteError | `SKILL.md` だけを消そうとした（400）。消すならスキルごと消す |
 | `ERR000439`〜`ERR000444` | GetSkillListError / GetSkillError / DownloadSkillError / UploadSkillError / WriteSkillFileError / DeleteSkillError | スキル API がサーバ側の理由（ディスクの失敗、利用者IDがパス要素に使えない等）で失敗した（500）。補足は添えない。`UploadSkillError` でも既存のスキルは元のまま残る（一時ディレクトリへ展開してから入れ替えるため） |
 | `ERR000445`〜`ERR000451` | InvalidDeleteKyouCascadeRequestData 〜 DeleteKyouCascadeDepthExceeded | 連鎖削除（`/api/delete_kyou_cascade`）の失敗。リクエスト不正（400）・起点不在（404）・削除済み（409）・起点不可種別（400）・深さ上限32超過（400）・探索/積み込み/確定失敗（500） |
-| `ERR000452`〜`ERR000456` | InvalidExportKyouHTMLRequestData / InvalidExportKyouHTMLResponseData / InvalidExportKyouHTMLOption / ExportKyouHTMLTemplateNotFound / ExportKyouHTMLRender | HTML 出力の失敗。`InvalidExportKyouHTMLOption` は収集を始める前に弾く（列が0本、列に null、メディアを埋め込まないのに同名フォルダ、知らない `screen` / `media_mode` / `output_format`）。`ExportKyouHTMLTemplateNotFound` はガワが埋め込まれていないビルドでだけ出る（500） |
+| `ERR000452`〜`ERR000456` | InvalidExportKyouHTMLRequestData / InvalidExportKyouHTMLResponseData / InvalidExportKyouHTMLOption / ExportKyouHTMLTemplateNotFound / ExportKyouHTMLRender | HTML 出力の失敗。`InvalidExportKyouHTMLOption` は収集を始める前に拒否する（列が0本、列に null、メディアを埋め込まないのに同名フォルダ、未対応の `screen` / `media_mode` / `output_format`）。`ExportKyouHTMLTemplateNotFound` は出力テンプレートが埋め込まれていないビルドでだけ出る（500） |
 
-スキル系（`ERR000430`〜`ERR000438`）への写像は `gkill_server_api/skill_errors.go` の `skillStoreGkillError` 1つで、`dao/skills/errors.go` の番兵を `errors.Is` で見分ける（`DetailError` が番兵に「どこが悪いか」を添え、4xx のときだけ文言へ写す）。番兵に当たらない失敗は操作ごとの 500（`ERR000439`〜`ERR000444`）に落ちる。
+スキル系（`ERR000430`〜`ERR000438`）への対応付けは `gkill_server_api/skill_errors.go` の `skillStoreGkillError` 1つで、`dao/skills/errors.go` の判定用のエラーを `errors.Is` で見分ける（`DetailError` が判定用のエラーに「どこが悪いか」を添え、4xx のときだけ文言に含める）。判定用のエラーに一致しない失敗は操作ごとの 500（`ERR000439`〜`ERR000444`）になる。
 
 ### 1.3 HTTPステータスコードの使い分け
 
@@ -122,7 +122,7 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | 429 | ログインのレート制限（IP毎15分10回） |
 | 500 | サーバ内部の失敗（取得・追加・更新・削除の失敗、panic）。書き込み rep 未設定（`ERR000422`）も 500 だが `error_kind` は `config` |
 
-**ステータスはエラーコードから決まる。** 対応表の正本は
+**ステータスはエラーコードから決まる。** 対応表の定義元は
 `src/server/gkill/api/message/http_status.go` の `errorCodeHTTPStatus`。
 `documents/adr/0706-http-status-from-error-code.md` に経緯と却下案がある。
 
@@ -163,24 +163,24 @@ grep -oE 'ERR[0-9]{6}' src/server/gkill/api/message/error_codes.go | sort -u | w
 | `gkill_trace.log` | TRACEレベル |
 | `gkill_trace_sql.log` | SQL文トレース |
 | `gkill.log` | 全レベル統合 |
-| `gkill_mcp_read.log` | Read MCPサーバの統合ログ（レベル別の `gkill_mcp_read_<level>.log` も同じ接頭辞。`MCP_LOG` / 設定 / `--log` で制御） |
+| `gkill_mcp_read.log` | Read MCPサーバの統合ログ（レベル別の `gkill_mcp_read_<level>.log` も同じプレフィックス。`MCP_LOG` / 設定 / `--log` で制御） |
 | `gkill_mcp_write.log` | Write MCPサーバ（同上） |
 | `gkill_mcp_readwrite.log` | Read/Write統合MCPサーバ（同上） |
 
 **ログフォーマット:** JSON形式、ソース位置追跡有効、静的フィールド `{"app": "gkill"}`
 
-統合ログとレベル別ログは同時に書かれる。各ファイルは既定で 32 MiB を超える直前に回転し、
+統合ログとレベル別ログは同時に書かれる。各ファイルはデフォルトで 32 MiB を超える直前にローテーションし、
 `.1` から `.5` までを保持する。`--log_rotate_max_bytes` で上限を、`--log_rotate_keep` で世代数を変更できる。
-前者を0以下にすると回転を無効化し、後者を0以下にすると旧ファイルを保持せず破棄する。
+前者を0以下にするとローテーションを無効化し、後者を0以下にすると旧ファイルを保持せず破棄する。
 
 **記録保管場所の構築失敗:** 書き込み先でない場所は1本だけ切り離して処理を継続するが、
 検索結果が欠ける重大な状態なので、切り離した場所ごとの行と構築完了時の集約行をどちらも Error レベルで残す。
 正常時には集約行を出さない。書き込み先の失敗など処理を続けられない場合は、認証ミドルウェアから
 `ERR000018` と HTTP 500 を返し、同じ原因を Error レベルで記録する。
 
-**タイムゾーンの不一致:** 起動時に SQLite の `'localtime'` と Go の `time.Local` を同じ瞬間で突き合わせ、
+**タイムゾーンの不一致:** 起動時に SQLite の `'localtime'` と Go の `time.Local` を同じ瞬間で比較し、
 食い違っていれば `gkill_error.log` へ両方の壁時計の値と直し方（`hint`）を1行だけ残す（起動は止めない）。
-食い違う環境では時間帯フィルタだけがエラーも警告も出さずに常に0件になるので、ここが唯一の痕跡
+食い違う環境では時間帯フィルタだけがエラーも警告も出さずに常に0件になるので、このログが唯一の手がかり
 （[運用ガイド 7.7](operations-guide.md#77-時間帯で絞ると常に0件になるandroid--termux)、ADR-0220）。
 
 **プラグインのログ:** プラグインは SDK 経由で `logs/gkill_plugin_<プラグイン名>*.log`（統合 + レベル別）へ書く。
@@ -215,7 +215,7 @@ sequenceDiagram
     alt リセット中
         S-->>C: ERR000004
     end
-    S->>S: パスワード照合<br/>(account.PasswordHash に対して Argon2id で検証)
+    S->>S: パスワード検証<br/>(account.PasswordHash に対して Argon2id で検証)
     alt 不一致 / パスワード未設定
         S-->>C: ERR000005 (AccountInvalidPasswordError)
     end
@@ -239,10 +239,10 @@ sequenceDiagram
 | 新パスワードの検証 | 64桁小文字hexでなければ拒否 |
 
 実装は `src/server/gkill/dao/account/password_hash.go`。パラメータはPHC文字列自身に埋め込むので、
-後からコストを変えても既存の保存値はそのまま照合できる。
+後からコストを変えても既存の保存値はそのまま検証できる。
 
 > **クライアント側SHA256の位置づけ:** サーバは受け取った64桁hexを「資格情報」として扱い、
-> その上にArgon2idをかける。前段のSHA256はArgon2idの強度を下げない（攻撃者はオフライン総当たりでも
+> その上にArgon2idをかける。先に計算するSHA256はArgon2idの強度を下げない（攻撃者はオフライン総当たりでも
 > 候補ごとに SHA256（安価）→ Argon2id（高価）を計算する必要があり、コストはArgon2idが支配する）。
 > 副次的に、Argon2idへの入力が64桁hex固定になるため長大入力によるDoSも塞がる。
 > またサーバが平文パスワードを一切見ないので、他サービスとのパスワード使い回しがgkillに露出しない。
@@ -275,9 +275,9 @@ DBの値がそのままログインに使える状態で、`update_cache` サブ
 1. `PASSWORD_SHA256` を `PASSWORD_HASH` にリネーム
 2. `PASSWORD_RESET_TOKEN_EXPIRATION` を追加
 3. 全アカウントのパスワードを無効化し、リセットトークンを発行しなおす
-4. スキーマ版を更新
+4. スキーマのバージョンを更新
 
-を行い、発行したリセットURLを標準出力に印字する。既存ハッシュをArgon2idで包み直すのではなく
+を行い、発行したリセットURLを標準出力に表示する。既存ハッシュをArgon2idで包み直すのではなく
 全員に再設定してもらうのは、包み直しても「DBを読めた者がログインできる」状態が続くため。
 移行後のDBを1.0.0のバイナリで開くと `invalid db schema version` で起動を拒否する。
 
@@ -322,8 +322,8 @@ DBの値がそのままログインに使える状態で、`update_cache` サブ
 **見分けられないもの:** 転送ヘッダを付けない TCP のトンネル（`ssh -R` など）は、この PC のプログラムと区別がつかない
 （[ADR-0717](../adr/0717-local-only-rejects-relayed-requests-except-login.md)）。
 
-**既定で有効。** 初回起動で作られるサーバ設定は `IsLocalOnlyAccess = true`、待受アドレスも
-`127.0.0.1:9999`（ループバック限定）で、bind とアプリ層の2枚で閉じている。既定値の正本は
+**デフォルトで有効。** 初回起動で作られるサーバ設定は `IsLocalOnlyAccess = true`、待受アドレスも
+`127.0.0.1:9999`（ループバック限定）で、bind とアプリ層の2か所で制限している。デフォルト値の定義元は
 `src/server/gkill/dao/server_config/server_config.go` の `DefaultListenAddress` / `DefaultIsLocalOnlyAccess`。
 LAN の他端末から使うのはサーバ設定画面で両方を開く明示操作（手順は `operations-guide.md` 4.3）。
 2026-09-14 より前に作られた既存の設定は移行されない（[ADR-0708](../adr/0708-local-only-listen-by-default.md)）。
@@ -344,7 +344,7 @@ LAN の他端末から使うのはサーバ設定画面で両方を開く明示�
 | その他全エンドポイント | `session_id` 必須（`/api/get_plugin_list` の `target_user_id` 指定時も管理者権限必須） | ServerConfig依存 |
 | `/api/open_directory`, `/api/open_file` | `session_id` 必須。加えて、セッションがこの PC から直接のログインで作られ（`IsLocalAppUser`）、そのリクエスト自身もこの PC から直接のとき（`isLocalAppRequest`）でなければ拒否 | ServerConfig依存 |
 
-「ServerConfig依存」は `IsLocalOnlyAccess` が有効なときだけ `filterLocalOnly` が効くという意味で、`wrapNoAuth` / `wrapNoAuthCapped` / `wrapAuth` / `wrapAuthRepos` の全ラッパと `/files/` 等の静的配信が同じ検査を通る（`auth_middleware.go` / `serve.go`）。認証の有無とは独立。
+「ServerConfig依存」は `IsLocalOnlyAccess` が有効なときだけ `filterLocalOnly` が働くという意味で、`wrapNoAuth` / `wrapNoAuthCapped` / `wrapAuth` / `wrapAuthRepos` の全ラッパと `/files/` 等の静的配信が同じ検査を通る（`auth_middleware.go` / `serve.go`）。認証の有無とは独立。
 
 #### 派生キャッシュの配信
 
@@ -352,12 +352,12 @@ LAN の他端末から使うのはサーバ設定画面で両方を開く明示�
 |---|---|---|
 | `/files/` | Cookie `gkill_session_id`（共有ページは `gkill_shared_id`） | セッションの利用者のリポジトリを読み込み、URL中のrep名がその利用者のIDF repに無ければ404（`handle_file_serve.go`） |
 | `/zip_cache/` | Cookie `gkill_session_id` | 配信の起点をセッションから引いた利用者のディレクトリ（`caches/zip_cache/{userID}/`）に固定する。利用者IDはURLに現れないので他人のディレクトリを指名できない（`handle_browse_zip_contents.go`） |
-| サムネイル / 互換動画 | `/files/` と同じ（**専用ルートは無い**） | `/files/{rep_name}/...?thumb=` 経由でのみ到達する。上記の rep 名照合に加えて、`idf_thumb_file_server.go` が**自分の contentDir に同じ相対パスの実ファイルが存在すること**を要求する。保存先も `caches/{thumb,video}_cache/{userID}/{rep_name}/` と利用者ごとに分けている |
+| サムネイル / 互換動画 | `/files/` と同じ（**専用ルートは無い**） | `/files/{rep_name}/...?thumb=` 経由でのみ到達する。上記の rep 名の確認に加えて、`idf_thumb_file_server.go` が**自分の contentDir に同じ相対パスの実ファイルが存在すること**を要求する。保存先も `caches/{thumb,video}_cache/{userID}/{rep_name}/` と利用者ごとに分けている |
 
 **rep名は利用者間で一意ではない。** `REPOSITORY` に UNIQUE 制約は無く、rep名は
 `filepath.Base(contentDir)` で決まるため、別のディレクトリを指す同名 rep が複数の利用者に存在しうる。
-そのため `/zip_cache/` は rep名の照合ではなくディレクトリの分離で担保している。
-rep名だけを照合すると、同名repを持つ利用者が他人のファイルのハッシュを含むURLを要求したときに通ってしまう。
+そのため `/zip_cache/` は rep名の確認ではなくディレクトリの分離で防いでいる。
+rep名だけを確認すると、同名repを持つ利用者が他人のファイルのハッシュを含むURLを要求したときに通ってしまう。
 
 サムネイル・互換動画も同じ理由で `caches/{thumb,video}_cache/{userID}/` と利用者ごとに分けている。
 キャッシュ名は `{sha1(相対パス)}_{ファイルサイズ}_{W}x{H}.jpg`（動画は `_compat_720p.mp4`）で、
@@ -411,12 +411,12 @@ Android 版は `$GKILL_HOME` が共有ストレージの `/sdcard/gkill` なの�
 **CSRF トークンは実装していない**（コードベースに `csrf` の語は1つも無い）。
 gkill には認証経路が2系統あり、CSRF に対する強さが異なる。
 
-| 経路 | 認証情報の運び方 | CSRF 耐性 |
+| 経路 | 認証情報の送り方 | CSRF 耐性 |
 |---|---|---|
 | JSON API（`/api/*`） | `session_id` を**リクエストボディ**に入れる（`auth_middleware.go`） | 高い。クロスサイトから `Content-Type: application/json` の任意ボディを送るにはプリフライトが必要で、ブラウザが遮る |
 | ファイル配信（`/files/*`, `/zip_cache/*`） | **cookie**（`gkill_session_id`） | cookie 依存のため相対的に弱い |
 
-JSON API 側がボディで `session_id` を運ぶ設計になっているため、CSRF トークンが無くても
+JSON API 側がボディで `session_id` を送る設計になっているため、CSRF トークンが無くても
 主要な書き込み操作は保護される。一方 cookie 側には以下の性質がある
 （`gkill-api.ts` の `set_session_id()` が `document.cookie` で設定している）。
 
@@ -444,7 +444,7 @@ JSON API 側がボディで `session_id` を運ぶ設計になっているため
 
 初回起動時：
 1. `admin` アカウントが自動作成される（`PasswordHash = nil`、かつ `PasswordResetToken` が設定される）
-2. **`PasswordResetToken` が非nilのため、パスワードなしではログインできない**。ログイン処理はパスワード照合の前に `ERR000004`（`AccountPasswordResetTokenIsNotNilError`）で拒否する（`handle_login.go`）
+2. **`PasswordResetToken` が非nilのため、パスワードなしではログインできない**。ログイン処理はパスワード検証の前に `ERR000004`（`AccountPasswordResetTokenIsNotNilError`）で拒否する（`handle_login.go`）
 3. VAPID鍵ペアが自動生成される
 4. デフォルトデバイス `"gkill"` が作成される
 
@@ -452,7 +452,7 @@ JSON API 側がボディで `session_id` を運ぶ設計になっているため
 
 ### 2.10 外部URL取得のSSRF対策
 
-外部URLの取得は `api/safefetch` パッケージ（`GetCapped` / `CheckImageDimensions`）が正本で、URLog の本体取得（`ur_log.go` の getBody / getFavicon / getImageOG / getAmazonImage）はすべてここを通る（ADR-0704。テスト: `safefetch_test.go`）。ブックマークレット専用の `httpGetBase64Data`（`gkill_server_api/utils.go`）はその薄いラッパ（テスト: `utils_ssrf_test.go`）:
+外部URLの取得は `api/safefetch` パッケージ（`GetCapped` / `CheckImageDimensions`）が共通の実装で、URLog の本体取得（`ur_log.go` の getBody / getFavicon / getImageOG / getAmazonImage）はすべてここを通る（ADR-0704。テスト: `safefetch_test.go`）。ブックマークレット専用の `httpGetBase64Data`（`gkill_server_api/utils.go`）はその薄いラッパ（テスト: `utils_ssrf_test.go`）:
 
 | 対策 | 内容 |
 |------|------|
@@ -461,7 +461,7 @@ JSON API 側がボディで `session_id` を運ぶ設計になっているため
 | **サイズ上限** | レスポンスボディの読み取りサイズに上限を設定 |
 | **タイムアウト** | リクエスト全体にタイムアウトを設定 |
 
-外向き取得そのものの抑止は経路ごとに異なる: `/api/add_urlog` は `skip_fetch_metadata` / `skip_fetch_favicon` で項目別に抑止できる（既定は取得する。MCP の `gkill_add_urlog` の `fetch_metadata:false` / `fetch_favicon:false` がここへ写る）。`/api/update_urlog` はリクエストで `re_get_urlog_content:true` を明示したときだけ再取得し（MCP は送らない）、`/api/urlog_bookmarklet` は常に取得する（URLしか送られてこないため）。KFTL 経由の URL 記録は元から一切取得しない。
+外向き取得そのものの抑止は経路ごとに異なる: `/api/add_urlog` は `skip_fetch_metadata` / `skip_fetch_favicon` で項目別に抑止できる（デフォルトは取得する。MCP の `gkill_add_urlog` の `fetch_metadata:false` / `fetch_favicon:false` がこの2項目に変換される）。`/api/update_urlog` はリクエストで `re_get_urlog_content:true` を明示したときだけ再取得し（MCP は送らない）、`/api/urlog_bookmarklet` は常に取得する（URLしか送られてこないため）。KFTL 経由の URL 記録は元から一切取得しない。
 
 ### 2.11 パストラバーサル対策の集約（SecureJoin）と、スキル保存層の独自防御
 
@@ -473,10 +473,10 @@ JSON API 側がボディで `session_id` を運ぶ設計になっているため
 |---|---|---|
 | スキル名 | 英小文字・数字・ハイフン、1〜64文字、先頭と末尾は英数字。先頭が英数字なので、予約名（`_global`、作業用の `_tmp-*` / `_old-*`）やドットで始まるディレクトリ（利用者が置く `.git` 等）と構造的に衝突しない | `path.go` の `ValidateSkillName` |
 | スキル内のパス | 区切りは `/` だけ（`\` を含めば拒否）。各要素は英数字で始まり英数字と `._-` だけ（ASCII 限定。先頭が英数字なので `..`・ドットファイル・空要素は構造的に作れない）。要素の末尾の `.` は拒否。Windows の予約名（`CON` / `PRN` / `AUX` / `NUL` / `COM1`〜`COM9` / `LPT1`〜`LPT9`。拡張子の有無を問わない）は拒否。ルートの `SKILL.md` は大文字小文字まで綴りを固定する（小文字の綴りを許すと Windows で同じファイルになる） | `path.go` の `NormalizeFilePath` |
-| 実パスへの結合 | 先に `filepath.IsLocal`（CodeQL の path-injection / zipslip が認識するバリア）、次に `filepath.Join` の結果を `filepath.Rel` で root 配下か確かめる。`..` を `ReplaceAll` で除く形（`local_rep_cache_path.go` の流儀）は使わない —— `a..b.txt` は正しいファイル名で、黙って別名に書かれる | `path.go` の `joinWithin` |
-| 利用者ID | 空・`.`・`..`、`/` `\` `:` NUL を含むもの、`filepath.Clean` で変わるものを拒否。利用者IDはアカウント作成時にしか形式を検査していないので、パス要素にする前に毎回ここを通す。Windows では大文字小文字だけ違うIDが同じディレクトリを指すので、親を列挙して完全一致で照合し、大小だけ違う既存ディレクトリがあれば拒否する（`os.Stat` は Windows で大小違いでも通ってしまう）。検証の直後に `..` を `ReplaceAll` で除く行が残っているが、これは CodeQL が値サニタイザとして認識する形を残すためで、実行時は常に no-op | `path.go` の `isSingleSafePathElement`、`store.go` の `resolveUserDir` / `exactChildDir` |
-| アップロードされた zip | `..`・絶対パス（`/` 始まり）・ドライブ文字（2文字目が `:`）・シンボリックリンクの項目が1つでもあれば zip ごと拒否（`ERR000435`）。ドットで始まる要素・`__MACOSX`・`Thumbs.db`・`desktop.ini` は取り込まず「無視」として応答に載せる。同じスキルの中で大文字小文字だけ違う重複（`findCaseConflict`）と、ファイル／フォルダの衝突（`findFileDirConflict`。`a` がファイルなのに `a/b` もある）は拒否。フォルダ1段で包まれていれば剥がす（ルートに `SKILL.md` があれば剥がさない）。どの md を `SKILL.md` とみなすか決めたあとも、同じパスの検査を全部通す。展開後のサイズに上限は設けない。md 単体は frontmatter だけを検査し、ファイル名は使わない | `zip.go` の `parseUpload` / `parseUploadedZip` |
-| 書き込み | ファイルは同じディレクトリの一時ファイル（`.tmp-*`。ドット始まりなので走査に出ない）へ書いてから rename。zip での置き換えは利用者ごとの RWMutex の下で `_tmp-*` へ展開してから既存を `_old-*` へ退避して入れ替え、失敗したら戻す（既存のスキルは元のまま残る）。前回の中断で残った `_tmp-*` / `_old-*` は次の置き換えの冒頭で掃除する。走査（一覧・zip 作成）はドット始まりとシンボリックリンクを飛ばすので、書き込み途中の一時ファイルや利用者が置いた `.git` は外へ出ない | `store.go` の `writeFileAtomic` / `Replace` / `cleanupLeftovers` / `walkSkill` |
+| 実パスへの結合 | 先に `filepath.IsLocal`（CodeQL の path-injection / zipslip が認識するバリア）、次に `filepath.Join` の結果を `filepath.Rel` で root 配下か確かめる。`..` を `ReplaceAll` で除く形（`local_rep_cache_path.go` のやり方）は使わない —— `a..b.txt` は正しいファイル名で、エラーを出さずに別名に書かれる | `path.go` の `joinWithin` |
+| 利用者ID | 空・`.`・`..`、`/` `\` `:` NUL を含むもの、`filepath.Clean` で変わるものを拒否。利用者IDはアカウント作成時にしか形式を検査していないので、パス要素にする前に毎回ここを通す。Windows では大文字小文字だけ違うIDが同じディレクトリを指すので、親を列挙して完全一致で確認し、大小だけ違う既存ディレクトリがあれば拒否する（`os.Stat` は Windows で大小違いでも通ってしまう）。検証の直後に `..` を `ReplaceAll` で除く行が残っているが、これは CodeQL が値サニタイザとして認識する形を残すためで、実行時は常に no-op | `path.go` の `isSingleSafePathElement`、`store.go` の `resolveUserDir` / `exactChildDir` |
+| アップロードされた zip | `..`・絶対パス（`/` 始まり）・ドライブ文字（2文字目が `:`）・シンボリックリンクの項目が1つでもあれば zip ごと拒否（`ERR000435`）。ドットで始まる要素・`__MACOSX`・`Thumbs.db`・`desktop.ini` は取り込まず「無視」として応答に載せる。同じスキルの中で大文字小文字だけ違う重複（`findCaseConflict`）と、ファイル／フォルダの衝突（`findFileDirConflict`。`a` がファイルなのに `a/b` もある）は拒否。フォルダ1つの中に全部入っていればそのフォルダを取り除く（ルートに `SKILL.md` があれば取り除かない）。どの md を `SKILL.md` とみなすか決めたあとも、同じパスの検査を全部通す。展開後のサイズに上限は設けない。md 単体は frontmatter だけを検査し、ファイル名は使わない | `zip.go` の `parseUpload` / `parseUploadedZip` |
+| 書き込み | ファイルは同じディレクトリの一時ファイル（`.tmp-*`。ドット始まりなのでスキャンに出ない）へ書いてから rename。zip での置き換えは利用者ごとの RWMutex の下で `_tmp-*` へ展開してから既存を `_old-*` へ退避して入れ替え、失敗したら戻す（既存のスキルは元のまま残る）。前回の中断で残った `_tmp-*` / `_old-*` は次の置き換えの冒頭で掃除する。スキャン（一覧・zip 作成）はドット始まりとシンボリックリンクを飛ばすので、書き込み途中の一時ファイルや利用者が置いた `.git` は外へ出ない | `store.go` の `writeFileAtomic` / `Replace` / `cleanupLeftovers` / `walkSkill` |
 
 ### 2.12 Wear OS 通信の証明書検証
 
@@ -485,12 +485,12 @@ Wear OS companion アプリの gkill サーバー接続は、デフォルトで�
 ### 2.13 HTML 出力に含めないもの
 
 出力したファイルは**そのまま他人へ渡るもの**なので、画面に出ていない情報まで一緒に渡らないようにする。
-いずれも漏れても画面は普通に出るので、テストだけが見張りになる。
+いずれも漏れても画面は普通に出るので、気づけるのはテストだけになる。
 
 | 含めないもの | 理由 |
 |---|---|
-| Google Maps の API キー | 焼き込む `ApplicationConfig` から空へ潰す。渡した相手が自分のキーを入れる導線を別に持たせてある |
-| チェックしていないタグ名・記録保管場所名（Mi の出力では出力対象外の板名も） | 設定ツリーは利用者が並べたもので、出力に含めなかった名前まで入っている。**表示を止めるだけでは足りない**（ファイルの中に残っていれば読まれる）ので、焼き込む前に木を刈る（`mi_board_struct` も出力対象板だけ残す）。子が全部外れた親も消す |
+| Google Maps の API キー | 埋め込む `ApplicationConfig` の中で空文字にする。渡した相手が自分のキーを入れる導線を別に持たせてある |
+| チェックしていないタグ名・記録保管場所名（Mi の出力では出力対象外のボード名も） | 設定ツリーは利用者が並べたもので、出力に含めなかった名前まで入っている。**表示を止めるだけでは足りない**（ファイルの中に残っていれば読まれる）ので、埋め込む前にツリーから取り除く（`mi_board_struct` も出力対象ボードだけ残す）。子が全部外れた親も消す |
 | 元のファイル名 | 同名フォルダの中のファイル名は内容ハッシュにする（[ADR-0713](../adr/0713-sidecar-file-names-are-content-hashes.md)） |
 | セッション・認証情報 | 出力用の API は通信そのものを `gkill_fetch` の1点で塞いでいる（[ADR-0415](../adr/0415-exported-view-is-a-separate-flag.md)） |
 
@@ -498,21 +498,21 @@ Wear OS companion アプリの gkill サーバー接続は、デフォルトで�
 
 スキルは利用者だけでなく AI（MCP の `gkill_add_skill` / `gkill_update_skill`）も書くので、中身は信用できない入力として扱う（脅威モデルは [ADR-0634](../adr/0634-per-user-skills-for-mcp.md)）。
 
-- **画面の表示は素のテキスト。** 設定画面のスキル閲覧（`browse-skill-files-dialog.vue` / `use-browse-skill-files-dialog.ts`）はテキストを `<pre>` に `{{ text }}` で出し、Markdown や HTML として描画しない（`v-html` を使わない）。描画すると AI が書いた HTML の中のスクリプトが、ログイン中のセッションで gkill のオリジンで動く（保存型 XSS）。スクリプトはサーバでも実行せず、本文を返すだけ。
+- **画面の表示は加工しないテキスト。** 設定画面のスキル閲覧（`browse-skill-files-dialog.vue` / `use-browse-skill-files-dialog.ts`）はテキストを `<pre>` に `{{ text }}` で出し、Markdown や HTML として描画しない（`v-html` を使わない）。描画すると AI が書いた HTML の中のスクリプトが、ログイン中のセッションで gkill のオリジンで動く（保存型 XSS）。スクリプトはサーバでも実行せず、本文を返すだけ。
 - **`/api/upload_skill` はルーティング上 `wrapNoAuth` + `bodyUpload`。** 保存量に上限を設けない方針なので、認証付き経路の 32MB 枠（`maxAuthBodyBytes`）ではなく `/api/upload_files` と同じ 1GB 枠（`maxUploadBodyBytes`、読み取り期限 30 分）に載せている。認証ミドルウェアを通らないぶん、ハンドラ（`handle_upload_skill.go`）が `getAccountFromSessionID` で `session_id` からアカウントを解決し、解決できなければそのエラー（`ERR000013` 等）で返して何も書かない。利用者IDはリクエストではなくセッションから決まるので、他人のスキルは指名できない。無認証で POST を受ける経路に `bodyAuth` / `bodyUpload` の上限が付いていることは `validateAPIRoutes` が起動時に検査する。
 - **AI にスキルの削除を公開しない。** スキルは履歴を持たないので、AI が消したファイルは戻せない —— AI の誤操作だけでなく、読み込んだ記録や Web ページに紛れ込んだ指示（プロンプトインジェクション）に従った削除を、利用者が後から戻す手段が無い。`/api/delete_skill` は `path` を省くとスキル丸ごと（画面だけが使う）、指定するとそのファイルだけを消す（`SKILL.md` 単独は `ERR000438`）。MCP 側の `gkill_delete_skill`（`skill_delete_tool.go`。`path` と `revision` を必須にして丸ごと削除を送れない形）は実装だけで、ツール一覧にも `dispatchWriteToolCall` にも載せていない（`readwrite_server_test.go` が「公開ツールに無い」ことを固定）。公開するなら履歴か削除前の利用者確認とセットにし、ADR-0634 を見直す。
 
-### 2.15 Android 版のデータ置き場（共有ストレージ）
+### 2.15 Android 版のデータの保存先（共有ストレージ）
 
-Android APK 同梱の gkill_server はデータ置き場（`--gkill_home_dir`）を共有ストレージの `/sdcard/gkill` に置く（`MainActivity.kt` の `GKILL_HOME`。2026-08-03 にアプリ専用領域 `filesDir/gkill` へ移したが、2026-09-24 に戻した）。ここには全記録のデータベースに加えて、パスワードハッシュとリセットトークンを持つアカウント DB、ログ、TLS の証明書と秘密鍵（`/sdcard/gkill/tls/`）が入る。**共有ストレージなので、全ファイルアクセス権を持つ他のアプリ・USB/MTP 接続・ファイラーアプリのいずれからも中身が読める。** マニフェスト（`AndroidManifest.xml`）の `allowBackup="false"` はこの置き場には効かない。
+Android APK 同梱の gkill_server はデータの保存先（`--gkill_home_dir`）を共有ストレージの `/sdcard/gkill` に置く（`MainActivity.kt` の `GKILL_HOME`。2026-08-03 にアプリ専用領域 `filesDir/gkill` へ移したが、2026-09-24 に戻した）。ここには全記録のデータベースに加えて、パスワードハッシュとリセットトークンを持つアカウント DB、ログ、TLS の証明書と秘密鍵（`/sdcard/gkill/tls/`）が入る。**共有ストレージなので、全ファイルアクセス権を持つ他のアプリ・USB/MTP 接続・ファイラーアプリのいずれからも中身が読める。** マニフェスト（`AndroidManifest.xml`）の `allowBackup="false"` はこの保存先には働かない。
 
 承知のうえで戻しており、そのときに受け入れた条件は次のとおり（却下案と経緯は [ADR-1105](../adr/1105-android-home-back-to-sdcard-and-gate-on-storage-access.md)）。
 
 - Go サーバは SAF の `content://` を扱えず、実パスでしか読み書きできない。写真などを取り込むファイルリポジトリが共有ストレージ上のフォルダを参照するのにも同じ権限（Android 11+ は `MANAGE_EXTERNAL_STORAGE`＝全ファイルアクセス、10 以下は `WRITE_EXTERNAL_STORAGE`）が要る。Android 10 は Scoped Storage のため、マニフェストの `requestLegacyExternalStorage="true"` が無いと許可されても `/sdcard/gkill` へ実パスで書けない（11+ では無視される）
-- **権限が許可されるまでサーバを起動しない**（起動ゲート）。権限なしで起動すると gkill_server がデータ置き場を作れずに落ちる。権限の要求画面を自動で出すのは Activity ごとに1回だけで、以後は起動画面の「許可する」ボタンから出す（毎回出すと、許可せずに戻るたびに設定画面へ送り返されて抜けられない）
-- 専用領域にデータを置いていた版からの更新では、`/sdcard/gkill` が無いか空のときだけ専用領域の中身を複製する（中身があれば `/sdcard/gkill` を正とし、専用領域はどの場合も消さない）。一時ディレクトリへ複製してから改名し、**複製に失敗したらサーバを起動しない** —— 起動すると空の置き場が作られ、次回から「中身あり」と見なされて専用領域のデータへ二度と戻れない
+- **権限が許可されるまでサーバを起動しない**（起動ゲート）。権限なしで起動すると gkill_server がデータの保存先を作れずに異常終了する。権限の要求画面を自動で出すのは Activity ごとに1回だけで、以後は起動画面の「許可する」ボタンから出す（毎回出すと、許可せずに戻るたびに設定画面へ送り返されて抜けられない）
+- 専用領域にデータを置いていたバージョンからの更新では、`/sdcard/gkill` が無いか空のときだけ専用領域の中身をコピーする（中身があれば `/sdcard/gkill` を優先し、専用領域はどの場合も消さない）。一時ディレクトリへコピーしてからリネームし、**コピーに失敗したらサーバを起動しない** —— 起動すると空の保存先が作られ、次回から「中身あり」と見なされて専用領域のデータへ二度と戻れない
 
-利用者向けの説明は [user-guide.md](user-guide.md) の Android 節、Kotlin 側の不変条件は `.claude/skills/gkill-mobile/SKILL.md` にある。
+利用者向けの説明は [user-guide.md](user-guide.md) の Android 節、Kotlin 側で必ず守る条件は `.claude/skills/gkill-mobile/SKILL.md` にある。
 
 ---
 
@@ -525,7 +525,7 @@ Android APK 同梱の gkill_server はデータ置き場（`--gkill_home_dir`）
 1. `fetch()` でPOSTリクエスト送信（`gkill_fetch`。ネットワーク失敗と JSON 以外の応答はここで `GkillError` の合成応答にする）
 2. レスポンスJSON をパース
 3. `response.errors` 配列を確認
-4. エラーあり → `received_errors` でページまで上げ、ページが `useGkillMessageFeed().push_errors` へ流す
+4. エラーあり → `received_errors` でページまで上げ、ページが `useGkillMessageFeed().push_errors` へ渡す
 5. 正常 → データをコンポーネントに返却
 
 #### 3.1.1 エラー / メッセージの表示（フィード）
@@ -536,8 +536,8 @@ Android APK 同梱の gkill_server はデータ置き場（`--gkill_home_dir`）
 - 同じ code + 本文の連続は1枚にまとめて `×N`
 - 1枚に本文・ヒント（`reason` → クライアント生成コード → `error_kind` の順で `error-hints.ts` が i18n キーを選ぶ）・`コード · reason` のフッター・「詳細をコピー」（コード・reason・kind・本文・ヒント・時刻・パス）
 - 中断（`reason: canceled`）は出さない
-- 握られなかった例外（`main.ts` の `unhandledrejection`・`window.onerror`・`app.config.errorHandler`。配線は `classes/global-exception-feed.ts`）も `push_client_exception` で同じフィードへ出る（`ERR900101`）。中断（`is_abort_error`）は3つの入口すべてで出さない（2026-09-16。async な watcher の reject は `unhandledrejection` ではなく Vue の `errorHandler` へ落ちるので、片方だけで握ると一覧の速いスクロールで積み上がる）
-- E2E は `.v-alert[role="alert"]` でエラーを掴む（エラーだけ `role="alert"`）
+- どこでも処理されなかった例外（`main.ts` の `unhandledrejection`・`window.onerror`・`app.config.errorHandler`。登録処理は `classes/global-exception-feed.ts`）も `push_client_exception` で同じフィードへ出る（`ERR900101`）。中断（`is_abort_error`）は3つの入口すべてで出さない（2026-09-16。async な watcher の reject は `unhandledrejection` ではなく Vue の `errorHandler` へ届くので、片方だけで除外すると一覧の速いスクロールで積み上がる）
+- E2E は `.v-alert[role="alert"]` でエラーを取得する（エラーだけ `role="alert"`）
 
 ### 3.2 ネットワークエラーハンドリング
 
@@ -552,8 +552,8 @@ Android APK 同梱の gkill_server はデータ置き場（`--gkill_home_dir`）
 
 `serviceWorker.ts` の share-target POST ハンドラを try-catch で囲み、例外発生時は `is_saved=false` でリダイレクト。
 保存 API の応答も `is_successful_gkill_response`（HTTP ok かつ `errors` 空）で検査し、失敗した共有は
-重複台帳へ載せない（載せると保存できていないのに次の共有が24時間弾かれる）。最果ては `is_saved=false` を
-`ERR900099 failed_save_shared_data` として `show_keep` 付きで表示し、画面を閉じない（黙って閉じると
+重複確認用の記録へ載せない（載せると保存できていないのに次の共有が24時間拒否される）。最果ては `is_saved=false` を
+`ERR900099 failed_save_shared_data` として `show_keep` 付きで表示し、画面を閉じない（エラーを出さずに閉じると
 共有が失われたことに気づけないため）。
 
 ### 3.4 Service Worker のキャッシュエラー処理
@@ -567,11 +567,11 @@ Android APK 同梱の gkill_server はデータ置き場（`--gkill_home_dir`）
 
 - **セッション有効期限**: API呼び出し時にセッションの `ExpirationTime` を検証。期限切れの場合は `ERR000373`（`AccountSessionExpiredError`）を返し、クライアント側でログイン画面にリダイレクトする（`gkill-api.ts` の `check_auth`）。
   **ただしログイン画面にいるときは飛ばさない**（`is_on_login_page(window.location.pathname)`）。
-  ログイン失敗は `check_auth` が見るのと**同じコード帯**を通る（存在しないユーザIDは `ERR000002` `AccountNotFoundError`、
-  無効化されたアカウントは `ERR000238`）。素直に飛ばすと `location.replace("/")` でページごと作り直され、
+  ログイン失敗は `check_auth` が見るのと**同じ範囲のコード**を通る（存在しないユーザIDは `ERR000002` `AccountNotFoundError`、
+  無効化されたアカウントは `ERR000238`）。そのまま移動すると `location.replace("/")` でページごと作り直され、
   ログイン画面がいま出したばかりのエラー表示が消えてしまう。利用者からは「画面が一瞬光って、理由も出ないまま元のまま」に見える。
   行き先は同じ `/` なので、飛ばさないことで失うものは無い（セッションIDのクリアだけは行う）
-- **ログインレート制限**: IP単位で15分間に10回までのログイン試行を許可。超過時は `ERR000374`（`LoginRateLimitError`）を返却。`loginRateLimiter` 構造体でスライディングウィンドウ方式を実装。インメモリのみで永続化されないため、サーバー再起動でリセットされる
+- **ログインレート制限**: IP単位で15分間に10回までのログイン試行を許可。超過時は `ERR000374`（`LoginRateLimitError`）を返却。`loginRateLimiter` 構造体でスライディングウィンドウ方式を実装。インメモリのみで保存されないため、サーバー再起動でリセットされる
 
 ### 3.6 クライアント側エラーコード（ERR9xxxxx）
 
@@ -581,13 +581,13 @@ Android APK 同梱の gkill_server はデータ置き場（`--gkill_home_dir`）
 |---|---|---|
 | `ERR900088` | network_error | `gkill_fetch()` がオフライン/fetch 失敗を検出したときに合成する |
 | `ERR900100` | bad_response | `gkill_fetch()` が JSON 以外の応答（プロキシの HTML エラーページ等）を受けたときに合成する。本文に HTTP ステータスを含む |
-| `ERR900101` | unexpected_client_error | 握られなかった例外（`unhandledrejection` / `window.onerror` / `app.config.errorHandler`）をフィードへ出すときのコード |
+| `ERR900101` | unexpected_client_error | どこでも処理されなかった例外（`unhandledrejection` / `window.onerror` / `app.config.errorHandler`）をフィードへ出すときのコード |
 | `ERR900102` | nlog_amount_is_not_integer | 支出の追加・編集画面で金額が整数でない（`1.5` など）。送らずに止める。サーバも小数を `ERR000035` / `ERR000074`（400）で返す |
 | `ERR900093` | （欠番） | 連鎖削除の深さ超過。連鎖削除をサーバへ移した（ADR-0636）ので、今はサーバの `ERR000451` が返る |
 | `ERR900094` | cascade_delete_failed | 連鎖削除が想定外の例外で失敗した |
-| `ERR900095` | failed_delete_tag | タグ削除の確認ダイアログが例外で落ちた |
-| `ERR900096` | failed_delete_text | テキスト削除の確認ダイアログが例外で落ちた |
-| `ERR900097` | failed_delete_notification | 通知削除の確認ダイアログが例外で落ちた |
-| `ERR900098` | failed_add_rekyou | リポスト追加の確認ダイアログが例外で落ちた |
+| `ERR900095` | failed_delete_tag | タグ削除の確認ダイアログが例外で失敗した |
+| `ERR900096` | failed_delete_text | テキスト削除の確認ダイアログが例外で失敗した |
+| `ERR900097` | failed_delete_notification | 通知削除の確認ダイアログが例外で失敗した |
+| `ERR900098` | failed_add_rekyou | リポスト追加の確認ダイアログが例外で失敗した |
 
-`ERR900095`〜`ERR900098` は確認ダイアログの `catch` 専用で、表示文言は既存の `FAILED_UPDATE_*_MESSAGE` を流用する（論理削除は実際には update なので嘘にならない）。
+`ERR900095`〜`ERR900098` は確認ダイアログの `catch` 専用で、表示文言は既存の `FAILED_UPDATE_*_MESSAGE` を流用する（論理削除は実際には update なので実際と食い違わない）。

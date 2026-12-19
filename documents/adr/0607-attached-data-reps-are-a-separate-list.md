@@ -24,7 +24,7 @@
 `Reps` は「Kyou 検索の対象 ＝ 利用者が選べる記録保管場所」という一本の意味に固定されている。
 `gkill_dao_manager.go` に明示のコメントがあり、**Kyou を1件も返さないプラグインを
 `Reps` に入れない**理由として「一覧に並び、選んでも0件の項目になる。検索のたびに
-空振りの往復も1回発生する」と書かれている。
+何も得られない通信も1回発生する」と書かれている。
 
 ## Decision
 
@@ -40,11 +40,11 @@ ADR-0101 が許容する「名前を列挙するためだけの `UnWrap`」に�
 
 - **`find.KyouRepTypes` に tag / text / notification / gpslog を足す** —
   `api/rep_types_coverage_test.go` が
-  「`RepsOfKyouRepType("tag"/"text"/"notification"/"gpslog")` は0件」を要求しており即座に落ちる。
+  「`RepsOfKyouRepType("tag"/"text"/"notification"/"gpslog")` は0件」を要求しており即座に失敗する。
   この設計は明示的に固定されている
 - **`Reps` へアダプタ経由で入れて `get_all_rep_names` に出す** —
   Web の `application-config.ts` が `get_all_rep_names` の結果から
-  `rep_struct` と `rep_type_struct` を組み立て、**「適用」で DB へ永続化する**。
+  `rep_struct` と `rep_type_struct` を組み立て、**「適用」で DB へ保存する**。
   `"Tag"` が入り込むと `query.rep_types` に載り、以後の検索で毎回
   「未知の rep_type」警告が出続け、**自動では消えない**。
   さらに「選んでも0件」の項目が rykv のツリーに並ぶ ——
@@ -58,7 +58,7 @@ ADR-0101 が許容する「名前を列挙するためだけの `UnWrap`」に�
   `get_application_config` は `wrapAuth` で登録されており rep 一覧を持たない。
   `wrapAuthRepos` へ変えると、設定取得のたびにリポジトリ解決が走る
   （「読み込みが一生終わらない」の原因になった経路）。
-  発見の口は本 ADR の別枠フィールドで開くので、そちらは説明文で
+  一覧を見つける手段は本 ADR の別枠のフィールドで用意するので、そちらは説明文で
   「null は設定画面で一度も適用していないだけ」と書くに留める
 
 ## Consequences
@@ -70,11 +70,11 @@ ADR-0101 が許容する「名前を列挙するためだけの `UnWrap`」に�
 
 ## Evidence
 
-- `GetAllRepNames` は `g.Reps.UnWrap()` だけを歩く。Tag / Text / Notification / GPSLog は
+- `GetAllRepNames` は `g.Reps.UnWrap()` だけを順に調べる。Tag / Text / Notification / GPSLog は
   `TagReps` / `TextReps` / `NotificationReps` / `GPSLogReps` という別のフィールドに居り、
   インタフェース型も別系統（`TagRepository` は `FindTags` / `UnWrapTyped` を持つ）
 - `handle_get_rep_infos_mcp.go` は `find.KyouRepTypes` を回して
-  `api.RepsOfKyouRepType()` が返す rep だけを歩くので、原理的に付随データは出てこない
+  `api.RepsOfKyouRepType()` が返す rep だけを順に調べるので、原理的に付随データは出てこない
 - `add_tag` の応答には `rep_name:"Tag"` が入る（`WriteTagRep.GetRepName()` 由来）
 
 ## Related tests

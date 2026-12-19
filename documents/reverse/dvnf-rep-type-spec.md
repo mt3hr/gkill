@@ -90,9 +90,9 @@ backup_server_2026
 
 > 3コマンドとも「dvnfディレクトリを起点に」動く。ファイルを検索して一覧するコマンドではない点に注意。
 
-#### 共通（永続）フラグ
+#### 共通（全サブコマンドで使える）フラグ
 
-| フラグ | 短縮 | 既定 | 説明 |
+| フラグ | 短縮 | デフォルト | 説明 |
 |---|---|---|---|
 | `--new` | `-n` | `false` | 新たに dvnf を作成する |
 | `--auto_create` | — | `true` | 1つも存在しなかったときに自動で作成する |
@@ -107,8 +107,8 @@ backup_server_2026
 
 | コマンド | フラグ |
 |---|---|
-| `get` | `--all`/`-a`（最新だけでなくマッチする全 dvnf を取得）、`--create_sub_directory`/`-s`、`--ext`/`-e`（既定 `true`） |
-| `copy` | `--ignore`/`-i`、`--ignore_pattern`（ファイル名パターンでの除外。`--ignore` とは別枠で、既定の除外リストを消さない）、`--override`/`-w`（既定 `true`）、`--fast`（既定 `true`）、`--file`/`-f`、`--ext`/`-e`、`--copy_lastmod`（既定 `true`）、`--robo` |
+| `get` | `--all`/`-a`（最新だけでなくマッチする全 dvnf を取得）、`--create_sub_directory`/`-s`、`--ext`/`-e`（デフォルト `true`） |
+| `copy` | `--ignore`/`-i`、`--ignore_pattern`（ファイル名パターンでの除外。`--ignore` とは別枠で、デフォルトの除外リストを消さない）、`--override`/`-w`（デフォルト `true`）、`--fast`（デフォルト `true`）、`--file`/`-f`、`--ext`/`-e`、`--copy_lastmod`（デフォルト `true`）、`--robo` |
 | `move` | `--ignore`/`-i`、`--ignore_pattern`（同上）、`--delete_directory`/`-d`、`--override`/`-w`、`--file`/`-f`、`--ext`/`-e`、`--robo` |
 
 ## 4. RepType（リポジトリ種別）
@@ -161,7 +161,7 @@ type Repository struct {
 
 `GkillDAOManager.GetRepositories()`内のswitch文により、RepTypeに応じた適切なリポジトリ実装が生成されます。
 
-> **プラグインリポジトリは switch 文の外で生成されます。** `RepType` を持たず、リポジトリ定義（`user_config.Repository`）の行も持ちません。`PluginManager.DiscoverPlugins()` が `$GKILL_HOME/plugins/{userID}/` を走査し、`manifest.json` を持つディレクトリを `PluginRepository` として登録して `repositories.PluginReps` と `repositories.Reps` の両方に追加します（`gkill_dao_manager.go:1081-1087`）。詳細は [plugin-system.md](plugin-system.md) を参照。
+> **プラグインリポジトリは switch 文の外で生成されます。** `RepType` を持たず、リポジトリ定義（`user_config.Repository`）の行も持ちません。`PluginManager.DiscoverPlugins()` が `$GKILL_HOME/plugins/{userID}/` をスキャンし、`manifest.json` を持つディレクトリを `PluginRepository` として登録して `repositories.PluginReps` と `repositories.Reps` の両方に追加します（`gkill_dao_manager.go:1081-1087`）。詳細は [plugin-system.md](plugin-system.md) を参照。
 
 ```mermaid
 graph LR
@@ -223,7 +223,7 @@ RepTypeごとに以下の4層でリポジトリが実装されています（`di
 | キャッシュ付き実装 | `*_repository_cached_sqlite3_impl.go` | インメモリキャッシュ付き（複数リポジトリを1つに集約） |
 | テンポラリ実装 | `*_repository_temp_sqlite3_impl.go` | トランザクション用一時リポジトリ |
 
-加えて、ローカルキャッシュ版（`*_sqlite3_impl_local_cached.go`）が存在するRepTypeもあります。
+加えて、ローカルキャッシュの実装（`*_sqlite3_impl_local_cached.go`）が存在するRepTypeもあります。
 
 ## 6. FindQueryでのRepTypeフィルタリング
 
@@ -242,7 +242,7 @@ sequenceDiagram
     FindFilter->>DAOManager: GetRepositories(userID, device)
     DAOManager-->>FindFilter: GkillRepositories
     FindFilter->>FindFilter: selectMatchRepsFromQuery()
-    Note over FindFilter: RepType / mi板 / 画像のみ で<br/>対象リポジトリを絞り込み<br/>（rep名は結果側で絞る）
+    Note over FindFilter: RepType / miボード / 画像のみ で<br/>対象リポジトリを絞り込み<br/>（rep名は結果側で絞る）
     FindFilter->>Repositories: 各リポジトリから検索
     Repositories-->>FindFilter: []Kyou
     FindFilter-->>Client: 結果（全件。ページングは無い）
@@ -253,9 +253,9 @@ sequenceDiagram
 `FindFilter.selectMatchRepsFromQuery()`で、FindQuery に指定された **RepType 条件**に一致するリポジトリのみが検索対象となります。
 
 **rep 名（`FindQuery.Reps`）はここでは絞り込みません。** rep 名は「1つでも選ばれた実rep を含むラッパを
-残す」枝刈りにだけ使い、実際にどの記録を残すかは検索**結果**の `Kyou.RepName` で決めます
+残す」事前の絞り込みにだけ使い、実際にどの記録を残すかは検索**結果**の `Kyou.RepName` で決めます
 （`find_filter.go` の `filterKyousByRepName`）。インメモリキャッシュでは型ごとに1個のキャッシュrepへ
-畳まれているので、rep 名でラッパを剥がすとキャッシュを丸ごとバイパスしてしまうためです。
+まとめられているので、rep 名でラッパーを外すとキャッシュをまったく使わなくなってしまうためです。
 詳細は [sequence-diagrams.md](sequence-diagrams.md) の「7. Kyou 検索」を参照。
 
 ```go
@@ -323,7 +323,7 @@ Kyouの長押し/右クリックで表示されるコンテキストメニュー
 
 全データ型に共通の項目として、**内容コピー**、**IDコピー** がある。
 **タスク化（MiReKyou追加）** も `mirekyou_*` を除く全データ型にある（MiReKyou 自身をさらにタスク化する導線は無い）。
-また `application_config.session_is_local` が真のときのみ **フォルダを開く / ファイルを開く** が表示される。
+また `application_config.session_is_local` が true のときのみ **フォルダを開く / ファイルを開く** が表示される。
 下表は、それらに加えてデータ型ごとに変わる部分を示す。
 
 | data_type | 表示される操作 |
@@ -407,7 +407,7 @@ gkill_server dvnf get
 # dvnf配下の photos ディレクトリのパスを取得する（無ければ自動作成）
 gkill_server dvnf get photos
 
-# マッチするすべてのdvnfを取得する（既定は最新のみ）
+# マッチするすべてのdvnfを取得する（デフォルトは最新のみ）
 gkill_server dvnf get photos --all
 
 # ファイルをdvnfディレクトリへコピーする

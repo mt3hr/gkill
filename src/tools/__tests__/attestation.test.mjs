@@ -130,7 +130,7 @@ describe('evaluateSuites', () => {
     expect(fine[0].ok).toBe(true)
   })
 
-  test('attestation が null でも落ちない', () => {
+  test('attestation が null でも例外を投げない', () => {
     expect(evaluateSuites(null, T, ['test_mcp'])[0].ok).toBe(false)
   })
 })
@@ -269,7 +269,7 @@ describe('SUITES', () => {
 
   // MCP は 2026-09-20 に Node から Go へ移った（7090a3c6）。スイート名は attestation の互換で残し、
   // 中身は src/server での go test。旧 vitest.config.mcp.ts を指したままだと「存在しない設定で
-  // 0 件実行」になり、ゲートは緑のまま MCP を1本も検査しない。
+  // 0 件実行」になり、ゲートは成功のまま MCP を1本も検査しない。
   test('test_mcp は src/server で Go の MCP パッケージを go test する', () => {
     const mcp = SUITES.test_mcp
     expect(mcp.command.slice(1)).toEqual(['test', './gkill/mcp/...'])
@@ -282,11 +282,11 @@ describe('SUITES', () => {
 
 // ---------------------------------------------------------------------------
 // テスト用の gkill_server（build/test_bin/）と、スイートへ渡す環境変数
-// 開発機では PATH の gkill_server が本番サービスの実体（go install の置き場）であることがある。
-// テストがそれを起動したり上書きしたりする形へ戻ると、エラーも出ずに本番を巻き込む。
+// 開発機では PATH の gkill_server が本番サービスの実体（go install の出力先）であることがある。
+// テストがそれを起動したり上書きしたりする形へ戻ると、エラーも出ずに本番のサービスに影響する。
 // ---------------------------------------------------------------------------
 describe('テスト用の gkill_server（build/test_bin/）', () => {
-  test('置き場はリポジトリ直下の build/test_bin で、Windows だけ .exe を付ける', () => {
+  test('場所はリポジトリ直下の build/test_bin で、Windows だけ .exe を付ける', () => {
     expect(TEST_BIN_DIR).toBe('build/test_bin')
     expect(testServerBinPath('C:\\r', 'win32')).toBe('C:\\r\\build\\test_bin\\gkill_server.exe')
     expect(testServerBinPath('/r', 'linux')).toBe('/r/build/test_bin/gkill_server')
@@ -305,7 +305,7 @@ describe('テスト用の gkill_server（build/test_bin/）', () => {
     }
   })
 
-  test('E2E の tree hash は指定した exe だけを見る（無ければ PATH へ落ちずに null）', () => {
+  test('E2E の tree hash は指定した exe だけを見る（無ければ PATH のものを使わずに null）', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gkill-test-bin-'))
     try {
       expect(serverTreeHash(testServerBinPath(root))).toBeNull()
@@ -322,7 +322,7 @@ describe('テスト用の gkill_server（build/test_bin/）', () => {
     expect(pkg.scripts.build_test_server).toMatch(/test_server_bin\.mjs build/)
   })
 
-  test('npm test は NPM_TEST_SUITES を並びどおりに流し、リリースだけのスイート（VM の AI 連携）は流さない', () => {
+  test('npm test は NPM_TEST_SUITES を並びどおりに実行し、リリースだけのスイート（VM の AI 連携）は実行しない', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
     // test_client のように npm run だけを並べたスクリプトは中身へ開く
     const runs = (script) => script.split('&&').map((part) => part.trim())
@@ -381,13 +381,13 @@ describe('workingTree / isClean（使い捨て git リポジトリ）', () => {
     expect(workingTree(dir)).not.toBe(headTree(dir))
   })
 
-  test('CRLF で書き換えても tree は変わらない（WSL の偽 dirty を autocrlf=true で吸収する）', () => {
+  test('CRLF で書き換えても tree は変わらない（WSL で誤って dirty と判定されるのを autocrlf=true で吸収する）', () => {
     const dir = makeRepo()
     fs.writeFileSync(path.join(dir, 'a.txt'), 'hello\r\n')
-    // このリポジトリは core.autocrlf=false なので素の git は dirty と言う
+    // このリポジトリは core.autocrlf=false なので何も指定しない git は dirty と言う
     expect(sh(dir, ['status', '--porcelain'])).not.toBe('')
     // ライブラリは -c core.autocrlf=true の diff で内容を比べるのでクリーン
-    // （status はサイズ差だけで modified と言うので、autocrlf=true を付けても偽 dirty のまま）
+    // （status はサイズ差だけで modified と言うので、autocrlf=true を付けても誤って dirty と判定されたまま）
     expect(isClean(dir)).toBe(true)
     expect(workingTree(dir)).toBe(headTree(dir))
   })
@@ -436,7 +436,7 @@ describe('readAttestation / recordSuite', () => {
     expect(fs.readdirSync(dir).filter((f) => f.endsWith('.tmp'))).toEqual([])
   })
 
-  test('壊れた JSON・違うスキーマは「記録なし」扱い', () => {
+  test('読めない JSON・違うスキーマは「記録なし」扱い', () => {
     const dir = makeRepo()
     fs.writeFileSync(path.join(dir, ATTESTATION_FILE), '{ broken')
     expect(readAttestation(dir)).toEqual({ schema: 1, suites: {} })

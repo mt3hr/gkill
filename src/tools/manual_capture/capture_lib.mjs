@@ -8,8 +8,8 @@
 //     path: '/simple_record_view',           // 開く画面（ログインの後に移る先）
 //     viewport: { width: 1100, height: 680 },
 //     showTutorial: false,                   // true なら起動時のチュートリアルを出したまま撮る（チュートリアルそのものを撮るとき）
-//     prepare: async ({ page, lang, baseUrl, t }) => {}, // 撮る前の操作（任意。t は言語ファイルの表示文字列を引く）
-//     markers: [{ n: 1, selector: '...', anchor: 'center' }], // 番号の印（任意）。n はマニュアルの表の番号と揃える
+//     prepare: async ({ page, lang, baseUrl, t }) => {}, // 撮る前の操作（任意。t は言語ファイルの表示文字列を取得する）
+//     markers: [{ n: 1, selector: '...', anchor: 'center' }], // 番号マーク（任意）。n はマニュアルの表の番号と揃える
 //     clip: { selectors: ['...'], padding: 8 }, // 切り抜き（任意。無ければ画面全体）
 //     fullPage: false,                       // true ならページ全体を縦に長く撮る（clip とは併用しない）
 //   }
@@ -18,7 +18,7 @@ import path from 'node:path'
 
 export const SCENE_NAME_RE = /^[a-z0-9][a-z0-9-]*$/
 export const MARKER_ANCHORS = ['center', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'left', 'right']
-// 番号の印の直径（CSS px）。マニュアル本文の .mark（_layout.html）と同じ赤い丸に白い数字
+// 番号マークの直径（CSS px）。マニュアル本文の .mark（_layout.html）と同じ赤い丸に白い数字
 export const MARKER_SIZE = 26
 
 // 引数を読む。langs はマニュアルにある言語（resources/manual_src の言語フォルダ）。
@@ -29,7 +29,7 @@ export function parseCaptureArgs(argv, langs, allowed = ['--lang', '--page', '--
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     const [key, inline] = arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, null]
-    if (!allowed.includes(key)) throw new Error(`知らない引数: ${arg}`)
+    if (!allowed.includes(key)) throw new Error(`不明な引数: ${arg}`)
     const value = () => {
       const v = inline ?? argv[++i]
       if (v === undefined || v === '' || (inline === null && v.startsWith('--'))) throw new Error(`${key} に値が無い`)
@@ -50,14 +50,14 @@ export function parseCaptureArgs(argv, langs, allowed = ['--lang', '--page', '--
         if (inline !== null) throw new Error('--check は値を取らない')
         options.check = true
         break
-      default: throw new Error(`知らない引数: ${arg}`)
+      default: throw new Error(`不明な引数: ${arg}`)
     }
   }
   if (options.page !== null && !SCENE_NAME_RE.test(options.page)) throw new Error(`--page の形が違う: ${options.page}`)
   return options
 }
 
-// 言語ファイル（src/locales/<lang>.json の中身）から表示文字列を引く関数を作る。
+// 言語ファイル（src/locales/<lang>.json の中身）から表示文字列を取得する関数を作る。
 // 無いキーは投げる（キーの名前を間違えたまま、別の要素を探して撮ることがないように）
 export function translator(messages, lang) {
   return (key) => {
@@ -85,11 +85,11 @@ export function validateScene(scene) {
   if (scene.fullPage && scene.clip !== undefined) throw new Error(`${where}: fullPage と clip は併用しない`)
   const seen = new Set()
   for (const m of scene.markers ?? []) {
-    if (!Number.isInteger(m.n) || m.n < 1) throw new Error(`${where}: 印の n は 1 以上の整数`)
-    if (seen.has(m.n)) throw new Error(`${where}: 印の n=${m.n} が重複`)
+    if (!Number.isInteger(m.n) || m.n < 1) throw new Error(`${where}: マークの n は 1 以上の整数`)
+    if (seen.has(m.n)) throw new Error(`${where}: マークの n=${m.n} が重複`)
     seen.add(m.n)
-    if (typeof m.selector !== 'string' || !m.selector) throw new Error(`${where}: 印 ${m.n} に selector が無い`)
-    if (m.anchor !== undefined && !MARKER_ANCHORS.includes(m.anchor)) throw new Error(`${where}: 印 ${m.n} の anchor が違う: ${m.anchor}`)
+    if (typeof m.selector !== 'string' || !m.selector) throw new Error(`${where}: マーク ${m.n} に selector が無い`)
+    if (m.anchor !== undefined && !MARKER_ANCHORS.includes(m.anchor)) throw new Error(`${where}: マーク ${m.n} の anchor が違う: ${m.anchor}`)
   }
   if (scene.clip !== undefined) {
     const c = scene.clip
@@ -112,15 +112,15 @@ export function selectScenes(scenes, { page = null, check = false } = {}) {
   return picked
 }
 
-// 出力先のファイル。既定は resources/manual_images/{lang}/<name>.png（マニュアルの画像の1次格納先）。
+// 出力先のファイル。デフォルトは resources/manual_images/{lang}/<name>.png（マニュアルの画像の1次格納先）。
 // --out を付けたら <out>/<lang>/<name>.png（確かめる用など。resources を汚さない）
 export function outputPath({ root, out, lang, name }) {
   const dir = out ? path.resolve(root, out, lang) : path.join(root, 'resources', 'manual_images', lang)
   return path.join(dir, `${name}.png`)
 }
 
-// 番号の印の左上の位置（CSS px）。box は要素の箱 {x, y, width, height}。
-// 印は箱の anchor の位置に中心を置き、画面（viewport）からはみ出さないよう内側へ寄せる
+// 番号マークの左上の位置（CSS px）。box は要素の矩形 {x, y, width, height}。
+// マークは矩形の anchor の位置に中心を置き、画面（viewport）からはみ出さないよう内側へずらす
 export function markerPosition(box, anchor = 'center', viewport, size = MARKER_SIZE) {
   const cx = {
     'center': box.x + box.width / 2,
@@ -132,7 +132,7 @@ export function markerPosition(box, anchor = 'center', viewport, size = MARKER_S
     'top-left': box.y, 'top-right': box.y,
     'bottom-left': box.y + box.height, 'bottom-right': box.y + box.height,
   }[anchor]
-  if (cx === undefined || cy === undefined) throw new Error(`知らない anchor: ${anchor}`)
+  if (cx === undefined || cy === undefined) throw new Error(`未対応の anchor: ${anchor}`)
   const clamp = (v, max) => Math.min(Math.max(v, 0), Math.max(max - size, 0))
   return {
     left: Math.round(clamp(cx - size / 2, viewport.width)),
@@ -140,7 +140,7 @@ export function markerPosition(box, anchor = 'center', viewport, size = MARKER_S
   }
 }
 
-// 切り抜く範囲。boxes をすべて包む箱に padding を足し、画面の内側に収めて整数にする
+// 切り抜く範囲。boxes をすべて囲む矩形に padding を足し、画面の内側に収めて整数にする
 export function clipRect(boxes, padding, viewport) {
   if (boxes.length === 0) throw new Error('切り抜く要素が見つからない')
   const left = Math.max(Math.floor(Math.min(...boxes.map((b) => b.x)) - padding), 0)
@@ -163,7 +163,7 @@ export function serverArgs(home, port) {
   return ['--gkill_home_dir', home, '--address', `127.0.0.1:${port}`, '--disable_tls', '--log', 'none']
 }
 
-// 起動の前に流す移行（ADR-0224）。コミット済みのサンプルが古い版のままだと、サーバは起動を拒否する
+// 起動の前に実行する移行（ADR-0224）。コミット済みのサンプルが古いバージョンのままだと、サーバは起動を拒否する
 export function migrateArgs(home, port) {
   return ['--gkill_home_dir', home, '--address', `127.0.0.1:${port}`, '--log', 'none', 'migrate']
 }

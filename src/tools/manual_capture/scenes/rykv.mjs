@@ -1,6 +1,6 @@
 // ライフログビューの場面。
 // マニュアル: resources/manual_src/{lang}/rykv.html
-// 印の番号はマニュアルの「画面の見かた」の表の番号と揃える（変えたら本文も直す）。
+// マークの番号はマニュアルの「画面の見かた」の表の番号と揃える（変えたら本文も直す）。
 
 const VIEWPORT = { width: 1280, height: 760 }
 
@@ -13,9 +13,9 @@ const ADD_COLUMN_BUTTON = '.rykv_add_column_button'
 const FOCUSED_FOOTER = '.focused_list'
 const FAB = '.v-avatar.position-fixed'
 
-// 列の読み込み中の覆い（灰色の覆いと回る印）が消えるまで待つ。
+// 列の読み込み中を示す表示（灰色の幕と回転するマーク）が消えるまで待つ。
 // 撮影はブラウザの時計を 2025 年に止めるので、検索の前のキャッシュ掃除（delete_updated_gkill_caches）が
-// 「止めた時刻以降に更新された記録」としてサーバの実時刻までの更新を毎回引き、列の検索が始まるまで数十秒近くかかる（サンプルデータで測った値）。
+// 「止めた時刻以降に更新された記録」としてサーバの実時刻までの更新を毎回検索し、列の検索が始まるまで数十秒近くかかる（サンプルデータで測った値）。
 // 待ちきれなかったら止める（覆いの付いたまま撮らない）
 async function waitColumnsLoaded(page) {
   await page.waitForTimeout(300)
@@ -31,7 +31,7 @@ export default [
     prepare: async ({ page, t }) => {
       if (!await page.locator(SIDEBAR).first().isVisible()) await page.locator(SIDEBAR_BUTTON).click()
       await waitColumnsLoaded(page)
-      // 列を1本足し、キーワード「駅」で絞り込む（違う切り口の列を並べたところを見せる）
+      // 列を1本足し、キーワード「駅」で絞り込む（違う条件の列を並べたところを見せる）
       await page.locator(ADD_COLUMN_BUTTON).click()
       await waitColumnsLoaded(page)
       await page.locator(SIDEBAR).getByText(t('WORD_QUERY_TITLE'), { exact: true }).first().click()

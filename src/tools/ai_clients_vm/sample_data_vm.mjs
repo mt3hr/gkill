@@ -3,9 +3,9 @@
 // サンプルデータ（resources/gkill_sample_data/）を、いまのツリーの gkill_server.exe と組にして VM で動かす。
 // リリースの zip（package_release.mjs sample_data）と同じ組み合わせ（バッチ・DB はツリーのもの、exe はいまのビルド）で、
 //   1. LAUNCH_GKILL_SAMPLE_DATA.bat をダブルクリックして、migrate を通ってサーバが 127.0.0.1:8888 で応えるか
-//   2. CONNECT_AI_SAMPLE_DATA.bat で、入っている AI アプリ全部に gkill_sample_data の項が「gkill が書いたまま」（read）で入るか
+//   2. CONNECT_AI_SAMPLE_DATA.bat で、入っている AI アプリ全部に gkill_sample_data の項目が「gkill が書いたまま」（read）で入るか
 //   3. AI アプリの設定に書かれた項（Antigravity の設定ファイル）のとおりに MCP を起動して、サンプルデータの rep を読めるか
-//   4. DISCONNECT_AI_SAMPLE_DATA.bat で、その項が全部消えるか
+//   4. DISCONNECT_AI_SAMPLE_DATA.bat で、その項目が全部消えるか
 // を確かめる。verify_ai_clients_vm.mjs（リリースゲートの test_ai_clients_vm）の最後と、
 // verify_sample_data_vm.mjs（サンプルデータだけを先に確かめる。記録は付かない）から呼ぶ。
 import fs from 'node:fs'
@@ -21,7 +21,7 @@ import { GUEST_WORK, cfg, detect, runFromDesktop, sleep } from './vm_guest.mjs'
 const SAMPLE_SOURCE = path.join(ROOT, 'resources', 'gkill_sample_data')
 export const GUEST_SAMPLE = `${GUEST_WORK}\\gkill_sample_data`
 
-// サンプルデータのサーバと、それが開いた Edge を止める（LAUNCH の窓はサーバが終わると閉じる）
+// サンプルデータのサーバと、それが開いた Edge を止める（LAUNCH のウィンドウはサーバが終わると閉じる）
 function stopSampleServer(guest) {
     guest.ps([
         `Get-Process gkill_server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ${psQuote(GUEST_SAMPLE + '\\*')} } | Stop-Process -Force -ErrorAction SilentlyContinue`,
@@ -31,7 +31,7 @@ function stopSampleServer(guest) {
 }
 
 // guestExe は VM の中にある、いまのツリーの gkill_server.exe（呼ぶ側が tree を確かめておく）。
-// step(name, ok, detail) は段の記録（verify_ai_clients_vm.mjs と同じ形）。戻り値は全段が通ったか
+// step(name, ok, detail) は各ステップの記録（verify_ai_clients_vm.mjs と同じ形）。戻り値は全ステップが通ったか
 export async function verifySampleDataInVm({ vbox, agent, guest, guestExe, outDir, step: record }) {
     let failed = false
     const step = (name, ok, detail) => {
@@ -66,7 +66,7 @@ export async function verifySampleDataInVm({ vbox, agent, guest, guestExe, outDi
             up ? '' : `応えない（migrate が止めたか、起動できない。画面: ${path.relative(ROOT, launchShot)}）`)) return false
 
         // 3. CONNECT（起動中の Claude Desktop には書かないので、先に終わらせる）
-        // 止められないもの（権限の違うプロセス）があっても検証は続け、残ったものを記録に出す。CONNECT が止まれば次の段が NG になる
+        // 止められないもの（権限の違うプロセス）があっても検証は続け、残ったものを記録に出す。CONNECT が止まれば次のステップが NG になる
         const leftClaude = guest.ps([
             'foreach ($p in @(Get-Process claude -ErrorAction SilentlyContinue)) { try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { } }',
             'Start-Sleep -Seconds 3',
@@ -81,9 +81,9 @@ export async function verifySampleDataInVm({ vbox, agent, guest, guestExe, outDi
         step('CONNECT_AI_SAMPLE_DATA.bat', connectCode === 0, `終了コード ${connectCode}`)
         const afterConnect = compareRegistrations(detect(guest, exe, { home: GUEST_SAMPLE, name: SAMPLE_DATA_ENTRY_NAME }),
             Object.fromEntries(AI_CLIENT_IDS.map((id) => [id, 'managed'])), { kind: 'read' })
-        step(`CONNECT で全アプリに ${SAMPLE_DATA_ENTRY_NAME} の項が入った（gkill が書いたまま・読み取り）`, afterConnect.length === 0, afterConnect.join(' / '))
+        step(`CONNECT で全アプリに ${SAMPLE_DATA_ENTRY_NAME} の項目が入った（gkill が書いたまま・読み取り）`, afterConnect.length === 0, afterConnect.join(' / '))
 
-        // 4. AI アプリに書かれた項のとおりに MCP を起動して、サンプルデータを読む
+        // 4. AI アプリに書かれた項目のとおりに MCP を起動して、サンプルデータを読む
         const entryJson = guest.ps([
             `$file = Join-Path $env:USERPROFILE '.gemini\\config\\mcp_config.json'`,
             `if (Test-Path $file) { (Get-Content -Raw -Encoding UTF8 $file | ConvertFrom-Json).mcpServers.${SAMPLE_DATA_ENTRY_NAME} | ConvertTo-Json -Depth 10 -Compress }`,
@@ -94,7 +94,7 @@ export async function verifySampleDataInVm({ vbox, agent, guest, guestExe, outDi
         } catch {
             entry = null
         }
-        if (step('AI アプリの設定に書かれた項を読めた（Antigravity の mcp_config.json）', Boolean(entry?.command), entry ? '' : entryJson.slice(0, 200))) {
+        if (step('AI アプリの設定に書かれた項目を読めた（Antigravity の mcp_config.json）', Boolean(entry?.command), entry ? '' : entryJson.slice(0, 200))) {
             const stdout = guest.ps(mcpCallScript({
                 exe: entry.command,
                 args: entry.args ?? [],
@@ -103,7 +103,7 @@ export async function verifySampleDataInVm({ vbox, agent, guest, guestExe, outDi
             }))
             const called = mcpCallResult(stdout)
             const count = repNameCount(mcpCallText(stdout))
-            step('その項のとおりに MCP を起動して、サンプルデータの rep を読めた（gkill_get_all_rep_names）',
+            step('その項目のとおりに MCP を起動して、サンプルデータの rep を読めた（gkill_get_all_rep_names）',
                 called.ok && count !== null && count > 0, called.ok ? `rep ${count ?? '読めない'} 件` : called.reason)
         }
 
@@ -115,7 +115,7 @@ export async function verifySampleDataInVm({ vbox, agent, guest, guestExe, outDi
         step('DISCONNECT_AI_SAMPLE_DATA.bat', disconnectCode === 0, `終了コード ${disconnectCode}`)
         const afterDisconnect = compareRegistrations(detect(guest, exe, { home: GUEST_SAMPLE, name: SAMPLE_DATA_ENTRY_NAME }),
             Object.fromEntries(AI_CLIENT_IDS.map((id) => [id, 'none'])))
-        step(`DISCONNECT で ${SAMPLE_DATA_ENTRY_NAME} の項が全部消えた`, afterDisconnect.length === 0, afterDisconnect.join(' / '))
+        step(`DISCONNECT で ${SAMPLE_DATA_ENTRY_NAME} の項目が全部消えた`, afterDisconnect.length === 0, afterDisconnect.join(' / '))
         return !failed
     } catch (e) {
         // VM の操作そのものが失敗したときも、どこで止まったかを記録に残す（呼ぶ側の記録を NG にする）

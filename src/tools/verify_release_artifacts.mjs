@@ -1,9 +1,9 @@
 // リリース成果物がすべて揃っているかを検証する。
-// npm run release の最後に走り、1つでも欠けていれば非0で終了する。
+// npm run release の最後に実行され、1つでも欠けていれば非0で終了する。
 //
 // 判定（成果物の一覧・7za の一覧の読み方・必須エントリ・debug 署名の判定・apksigner の探索）は
 // 関数に切り出してあり、src/tools/__tests__/release_scripts.test.mjs が固定する。
-// main() は直接実行されたときだけ走る（テストから import しても何もしない）。
+// main() は直接実行されたときだけ動く（テストから import しても何もしない）。
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
@@ -68,7 +68,7 @@ export function missingSampleEntries(paths, required = REQUIRED_SAMPLE_ENTRIES) 
 }
 
 // 同梱プラグインの zip に入っているべきパス。src/plugins/gkill_plugin_* の全モジュールの exe と manifest.json。
-// プラグインが1本でもビルドから漏れると、インストーラーの選択肢からも黙って消える（インストーラーの exe は 7za で一覧できないので、同じビルド物の zip で確かめる）
+// プラグインが1本でもビルドから漏れると、インストーラーの選択肢からも気づかないうちに消える（インストーラーの exe は 7za で一覧できないので、同じビルド物の zip で確かめる）
 export function requiredPluginZipEntries(plugins = listPluginSources()) {
     return pluginZipEntries(plugins)
 }
@@ -114,7 +114,7 @@ function main() {
     const expected = expectedArtifacts(version)
 
     const missing = []
-    // SHA256SUMS 用の行を積む (`<hash>  <filename>` = sha256sum -c 互換形式)。
+    // SHA256SUMS 用の行を追加する (`<hash>  <filename>` = sha256sum -c 互換形式)。
     const sha256Lines = []
     for (const name of expected) {
         const file = path.join(releaseDir, name)
@@ -131,8 +131,8 @@ function main() {
             console.error(`  NG   ${name} (サイズ0)`)
             continue
         }
-        // SHA-256 を計算して指紋を残す。
-        // 配布物のハッシュ一覧があれば改竄検知・再配布時の照合に使える。
+        // SHA-256 のハッシュ値を計算して残す。
+        // 配布物のハッシュ一覧があれば改竄検知・再配布時の確認に使える。
         const sum = createHash('sha256').update(fs.readFileSync(file)).digest('hex')
         sha256Lines.push(`${sum}  ${name}`)
         console.log(`  OK   ${name}  ${(size / 1024 / 1024).toFixed(1)}MB`)
@@ -147,7 +147,7 @@ function main() {
     const sampleZip = path.join(releaseDir, `gkill_sample_data_${version}.zip`)
     let sampleZipListing = ''
     try {
-        // -slt: 1エントリ = 「Path = <パス>」行になる機械可読形式
+        // -slt: 1エントリ = 「Path = <パス>」行になるプログラムで読みやすい形式
         sampleZipListing = execFileSync('7za', ['l', '-slt', sampleZip], { encoding: 'utf8' })
     } catch (e) {
         console.error(`\ngkill_sample_data zip の一覧取得に失敗しました (7za l): ${e.message}`)
@@ -178,7 +178,7 @@ function main() {
 
     // APK 3件の署名検証。apksigner verify が通り、かつ署名者が Android の debug 証明書
     // (CN=Android Debug) でないことを確認する。apksigner が見つからない場合は fail-closed で止める
-    // (黙って未検証のまま配布物を作らない)。
+    // (未検証のまま配布物を作らない)。
     const apkNames = expected.filter((name) => name.endsWith('.apk'))
     const apksigner = findApksigner()
     if (apksigner === null) {
@@ -205,7 +205,7 @@ function main() {
 
     // リリースゲートの記録が「今ビルドしたもの」を指しているかを検査する。
     // ゲートは release の先頭で通るが、prepare_install 〜 APK ビルドの 30 分の間に
-    // コミットや編集が入っても Go / Gradle は黙ってそれを取り込む。ゲート時の HEAD と
+    // コミットや編集が入っても Go / Gradle はエラーを出さずにそれを取り込む。ゲート時の HEAD と
     // tree に一致し、かつ今も作業ツリーがクリーンでなければ成果物とは認めない。
     const attestation = JSON.parse(fs.readFileSync(path.join(releaseDir, releaseAttestationName(version)), 'utf8'))
     const nowHead = head()
@@ -231,7 +231,7 @@ function main() {
     console.log(`SHA-256 一覧を書き出しました: ${sumsFile}`)
 }
 
-// テストから import できるよう、直接実行されたときだけ走らせる（Windows はドライブ文字の大小が揺れる）
+// テストから import できるよう、直接実行されたときだけ動かす（Windows はドライブ文字が大文字のことも小文字のこともある）
 function isDirectRun() {
     if (!process.argv[1]) return false
     const a = path.resolve(process.argv[1])

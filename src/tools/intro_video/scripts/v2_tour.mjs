@@ -1,7 +1,7 @@
 // 2本目（できること編）。sample_ready の VM でサンプルデータを開き、記録ビュー → ライフログビューへの切り替え →
 // 画面の切り替えメニュー → 打刻で絞り込む（カラオケにいた間）→ 場所で絞り込む（熱海のあたりにいた間）→ 期間を選ぶ →
 // 集計（Dnote）→ 集計の項目を変える画面 → カレンダー → 地図までを、本物のマウスで操作する。
-// サンプルデータには Google マップのキーが無く、地図を出すと読み込みのエラーの窓が出るので、窓を閉じるまでは合成で切る（ctx.cut）。
+// サンプルデータには Google マップのキーが無く、地図を出すと読み込みのエラーのウィンドウが出るので、ウィンドウを閉じるまでは合成で切る（ctx.cut）。
 // 地図の開発用の表示はそのまま映し、説明文で断る
 import { openSampleData } from '../sample_data.mjs'
 import { waitFor } from '../vbox.mjs'
@@ -116,7 +116,7 @@ async function pickDate(ctx, scope, { year, month, day }) {
     await ctx.input.click(scope.getByRole('button', { name: l.day(year, month, day) }))
 }
 
-// 一覧の上にマウスを置き、ゆっくり送って見せる
+// 一覧の上にマウスを置き、ゆっくりスクロールして見せる
 async function scrollList(ctx, ticks) {
     const count = await ctx.input.pointOf(ctx.page.getByText(labels(ctx).recordCount).first())
     await ctx.input.hover({ x: count.x, y: count.y - 420 })
@@ -151,7 +151,7 @@ async function waitForSettledResults(ctx, what) {
     }, { timeoutMs: 180000, intervalMs: 300, what })
 }
 
-// 地図の読み込みのエラーの窓を閉じる。窓は地図ごとに出て、2枚目が遅れて出ることもあるので、見えている窓が無くなるまで閉じる
+// 地図の読み込みのエラーのウィンドウを閉じる。ウィンドウは地図ごとに出て、2枚目が遅れて出ることもあるので、見えているウィンドウが無くなるまで閉じる
 async function dismissMapErrors(ctx) {
     const ok = ctx.page.locator('button.dismissButton:visible')
     await ok.first().waitFor({ timeout: 60000 })
@@ -160,7 +160,7 @@ async function dismissMapErrors(ctx) {
         if ((await ok.count()) === 0) break
         await ctx.input.click(ok.first())
     }
-    if ((await ok.count()) !== 0) throw new Error('地図のエラーの窓を閉じきれませんでした')
+    if ((await ok.count()) !== 0) throw new Error('地図のエラーのウィンドウを閉じきれませんでした')
     await sleep(500)
 }
 
@@ -174,14 +174,14 @@ async function mapView(map) {
     return { lat, lng, zoom }
 }
 
-// 緯度経度を、縮尺 zoom の世界座標（Web メルカトル。CSS ピクセル）へ写す
+// 緯度経度を、縮尺 zoom の世界座標（Web メルカトル。CSS ピクセル）へ変換する
 function worldPixel(lat, lng, zoom) {
     const size = 256 * 2 ** zoom
     const s = Math.sin((lat * Math.PI) / 180)
     return { x: ((lng + 180) / 360) * size, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * size }
 }
 
-// 地図の上で、緯度経度 target が映っている画面の位置（入力係の座標）
+// 地図の上で、緯度経度 target が映っている画面の位置（入力エージェントの座標）
 async function pointOnMap(ctx, map, target) {
     const view = await mapView(map)
     const center = worldPixel(view.lat, view.lng, view.zoom)
@@ -210,7 +210,7 @@ export const take = {
     },
     scenes: [
         {
-            // 最初に開く記録ビュー。一覧を少し送って見せる
+            // 最初に開く記録ビュー。一覧を少しスクロールして見せる
             id: 'v2_hook',
             async act(ctx) {
                 await sleep(1500)
@@ -263,8 +263,8 @@ export const take = {
                 await ctx.fastForward(FAST.wait, () => waitFor(async () => (await recordCount(ctx)) !== before, { timeoutMs: 120000, intervalMs: 300, what: '「状況」を入れた検索の結果' }))
                 const checked = await recordCount(ctx)
                 await sleep(600)
-                // 語の欄は左の絞り込みの下端にあり、下に固定された検索ボタンの帯に隠れる（Playwright は隠れていても見えていると扱う）。
-                // 帯の上まで送ってから押す
+                // 語の欄は左の絞り込みの下端にあり、下に固定された検索ボタンのバーに隠れる（Playwright は隠れていても見えていると扱う）。
+                // バーの上までスクロールしてから押す
                 const field = page.getByLabel(l.situationKeyword, { exact: true })
                 await field.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }))
                 await sleep(800)
@@ -289,7 +289,7 @@ export const take = {
                 await ctx.input.click(page.getByRole('checkbox', { name: l.situation, exact: true }))
                 await ctx.fastForward(FAST.wait, () => waitFor(async () => !['', before].includes(await listState(ctx)), { timeoutMs: 120000, intervalMs: 300, what: '「状況」を外した検索の結果' }))
                 await sleep(600)
-                // 「場所」を入れると地図が出て、既定の地点（東京タワー）で検索が走る。地図のエラーの窓は切る
+                // 「場所」を入れると地図が出て、デフォルトの地点（東京タワー）で検索が走る。地図のエラーのウィンドウは切る
                 await ctx.input.click(page.getByRole('checkbox', { name: l.place, exact: true }))
                 await ctx.cut(() => dismissMapErrors(ctx))
                 const map = sidebar.locator('.search_google_map')
@@ -344,7 +344,7 @@ export const take = {
                 await ctx.input.click(sidebar.getByRole('button', { name: l.day(PERIOD.year, PERIOD.month, PERIOD.endDay) }))
                 await sleep(800)
                 // 日付を選ぶと検索は走るが、終わるのを確かめるために検索し直す
-                // 検索ボタンは左の絞り込みの外（下に固定された帯）にある
+                // 検索ボタンは左の絞り込みの外（下に固定されたバー）にある
                 await ctx.input.click(page.getByRole('button', { name: l.search, exact: true }))
                 await ctx.input.click(page.locator('header button:has(i.mdi-file-chart-outline)'))
             },
@@ -360,13 +360,13 @@ export const take = {
             },
         },
         {
-            // 読み終えた集計の支出の一覧を少し送って見せる
+            // 読み終えた集計の支出の一覧を少しスクロールして見せる
             id: 'v2_dnote',
             async act(ctx) {
                 const l = labels(ctx)
                 const page = ctx.page
                 await sleep(1500)
-                // 「支出」は左の絞り込み（記録の種類）にもあるので、Dnote の中で探す。見出しの少し下（一覧の上）に置いて送る
+                // 「支出」は左の絞り込み（記録の種類）にもあるので、Dnote の中で探す。見出しの少し下（一覧の上）に置いてスクロールする
                 const heading = await ctx.input.pointOf(page.locator('.dnote_view').getByText(l.expense, { exact: true }).first())
                 await ctx.input.hover({ x: heading.x, y: heading.y + 160 })
                 await sleep(600)
@@ -404,7 +404,7 @@ export const take = {
             },
             // 説明を読み終えたら、Esc で「＋」のメニューと集計ビューの編集をまとめて閉じ、設定を見出しの × で閉じて
             // （下端のキャンセルは画面の外で押せない）、集計を閉じてカレンダーを開き、
-            // 「カレンダー」のタブで旅行の週まで送っておく（次の説明が旅行の週から始まるように）。黙って操作するだけの区間なので早送りする
+            // 「カレンダー」のタブで旅行の週まで移動しておく（次の説明が旅行の週から始まるように）。説明なしで操作するだけの区間なので早送りする
             async settle(ctx) {
                 const l = labels(ctx)
                 const page = ctx.page
@@ -452,7 +452,7 @@ export const take = {
                 await ctx.input.click(page.getByRole('option', { name: l.dayView, exact: true }))
                 await sleep(3000)
             },
-            // 説明を読み終えたらカレンダーを閉じて地図を開く。開いてからエラーの窓を閉じるまでは切る
+            // 説明を読み終えたらカレンダーを閉じて地図を開く。開いてからエラーのウィンドウを閉じるまでは切る
             async settle(ctx) {
                 const page = ctx.page
                 await ctx.input.click(page.locator('header button:has(i.mdi-calendar)'))
@@ -467,7 +467,7 @@ export const take = {
             async act(ctx) {
                 const page = ctx.page
                 await sleep(1500)
-                // つまみの線の上を左 → 中ほど → 右寄りの順に押し、その時刻にいた場所へ印を動かす
+                // つまみの線の上を左 → 中ほど → 右寄りの順に押し、その時刻にいた場所へマーカーを動かす
                 const track = page.locator('.gps_log_map_wrap .v-slider-track')
                 const center = await ctx.input.pointOf(track)
                 const box = await track.boundingBox()

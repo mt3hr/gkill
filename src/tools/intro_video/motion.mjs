@@ -1,12 +1,12 @@
-// 入力係（VM の中の agent.ps1）へ送るマウスの動きと、画面座標の計算（純粋関数）。
+// 入力エージェント（VM の中の agent.ps1）へ送るマウスの動きと、画面座標の計算（純粋関数）。
 // マウスの軌跡はホストで計算して点の列で送る（VM の中の PowerShell には点を順に置くことだけをさせる）。
 
-// 速度を始めと終わりで落とす（人の手の動きに近づける）
+// 速度を始めと終わりで遅くする（人の手の動きに近づける）
 export function easeInOut(t) {
     return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
 }
 
-// from から to へ動く点の列。動く時間は距離に比例させ、短すぎ・長すぎを切る（値は見た目で決めた既定値）
+// from から to へ動く点の列。動く時間は距離に比例させ、短すぎ・長すぎを切る（値は見た目で決めたデフォルト値）
 export function mousePath(from, to, { pixelsPerSecond = 900, minMs = 250, maxMs = 1200, stepMs = 10 } = {}) {
     const distance = Math.hypot(to.x - from.x, to.y - from.y)
     if (distance === 0) return { points: [[Math.round(to.x), Math.round(to.y)]], stepMs, durationMs: 0 }
@@ -20,7 +20,7 @@ export function mousePath(from, to, { pixelsPerSecond = 900, minMs = 250, maxMs 
     return { points, stepMs, durationMs }
 }
 
-// ページの中の要素の箱（CSS px。Playwright の boundingBox）を画面座標の中心点にする。
+// ページの中の要素の矩形（CSS px。Playwright の boundingBox）を画面座標の中心点にする。
 // viewport は Edge の描画領域の画面上の矩形（物理 px。agent.ps1 の edge_viewport）、dpr は devicePixelRatio
 export function elementCenterOnScreen(box, viewport, dpr = 1) {
     if (!box || box.width <= 0 || box.height <= 0) throw new Error('要素が画面に出ていません（大きさが 0）')

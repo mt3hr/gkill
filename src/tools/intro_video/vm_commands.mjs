@@ -3,7 +3,7 @@
 // src/tools/__tests__/intro_video.test.mjs が引数の形を固定する。
 import path from 'node:path'
 
-// VM の既定値。値は撮影の要件（1080p・30fps）と VirtualBox の NAT の仕様値から決めた
+// VM のデフォルト値。値は撮影の要件（1080p・30fps）と VirtualBox の NAT の仕様値から決めた
 export const VM_DEFAULTS = Object.freeze({
     name: 'gkill_intro_video',
     // OS 種別は ID を書かず、`VBoxManage list ostypes` の説明文から引く（findOsTypeId）
@@ -25,7 +25,7 @@ export const VM_DEFAULTS = Object.freeze({
     // 日本語版の ISO を土台にする。英語の撮影は言語パックを足したスナップショットで行う
     locale: 'ja_JP',
     country: 'JP',
-    // 入力係（agent.ps1）。ホスト側は 127.0.0.1 だけで受ける
+    // 入力エージェント（agent.ps1）。ホスト側は 127.0.0.1 だけで受ける
     agentHostPort: 47011,
     agentGuestPort: 47011,
     // Edge のリモートデバッグ。Edge は VM の中のループバックでしか受けないので、
@@ -33,16 +33,16 @@ export const VM_DEFAULTS = Object.freeze({
     cdpHostPort: 47012,
     cdpGuestPort: 9223,
     edgeDebugPort: 9222,
-    // ファイルの窓口（file_desk.mjs）。ホストの 127.0.0.1 で受け、VM からは NAT のゲートウェイ越しに使う
+    // ファイル受け渡しサーバー（file_desk.mjs）。ホストの 127.0.0.1 で受け、VM からは NAT のゲートウェイ越しに使う
     // （NAT のゲートウェイへの接続はホストのループバックへ届く。ポート転送は要らない）
     fileDeskPort: 47013,
-    // VM の中の置き場（boot.ps1・agent.ps1・Edge のプロファイル）
+    // VM の中の作業フォルダ（boot.ps1・agent.ps1・Edge のプロファイル）
     guestDir: 'C:\\gkill_intro_video',
     // NAT のゲートウェイ。VM の中のファイアウォールはここからの接続だけを通す（VirtualBox の NAT の仕様値）
     natGateway: '10.0.2.2',
 })
 
-// VBoxManage の場所。VirtualBox のインストーラーが設定する環境変数 → 既定の場所 → 見つからなければ null
+// VBoxManage の場所。VirtualBox のインストーラーが設定する環境変数 → デフォルトの場所 → 見つからなければ null
 export function findVBoxManage(env = process.env, exists = () => false, platform = process.platform) {
     const exe = platform === 'win32' ? 'VBoxManage.exe' : 'VBoxManage'
     // つなぎ方は動いている OS ではなく platform で選ぶ（path.join は Linux では Windows のパスも `/` でつなぐ）
@@ -59,7 +59,7 @@ export function findVBoxManage(env = process.env, exists = () => false, platform
     return candidates.find((candidate) => exists(candidate)) ?? null
 }
 
-// `VBoxManage list ostypes` の出力から、説明文が一致する ID を返す。形は版で違う:
+// `VBoxManage list ostypes` の出力から、説明文が一致する ID を返す。形はバージョンで違う:
 //   7.0 まで: 「ID:」と「Description:」の2行の組が空行で区切られて並ぶ
 //   7.1 から: 「ID / Description: <ID> -- <説明文>」の1行
 export function findOsTypeId(listing, description) {
@@ -91,33 +91,33 @@ export function createVmCommands(cfg, { diskPath }) {
             '--nic1=nat',
             `--natpf1=agent,tcp,127.0.0.1,${cfg.agentHostPort},,${cfg.agentGuestPort}`,
             `--natpf1=cdp,tcp,127.0.0.1,${cfg.cdpHostPort},,${cfg.cdpGuestPort}`,
-            // ホストのクリップボードとファイルを VM へ流さない（ホストの個人情報が映らないように）
+            // ホストのクリップボードとファイルを VM へ渡さない（ホストの個人情報が映らないように）
             '--clipboard-mode=disabled', '--drag-and-drop=disabled',
             '--audio-enabled=off',
             // 録画は VM の中の ffmpeg で行う（guestRecordArgs）。VirtualBox の録画は使わない
             '--recording=off',
         ],
-        // Windows のセットアップはセキュアブート対応を求めるので、Microsoft の鍵を入れておく
+        // Windows のセットアップはセキュアブート対応を求めるので、Microsoft の署名鍵を入れておく
         ['modifynvram', vm, 'inituefivarstore'],
         ['modifynvram', vm, 'enrollmssignatures'],
         ['modifynvram', vm, 'enrollorclpk'],
         // VM の時計をホストに合わせない（撮影の日付を固定するため）
         ['setextradata', vm, 'VBoxInternal/Devices/VMMDev/0/Config/GetHostTimeDisabled', '1'],
         ['setextradata', vm, 'GUI/LastGuestSizeHint', `${cfg.width},${cfg.height}`],
-        // VM の窓の大きさに合わせて画面の大きさを変えない（撮影は width x height の仕様値に固定する）
+        // VM のウィンドウの大きさに合わせて画面の大きさを変えない（撮影は width x height の仕様値に固定する）
         ['setextradata', vm, 'GUI/AutoresizeGuest', 'false'],
         // ホストの I/O キャッシュを使う。切ったままだと、Hyper-V の上で動く VirtualBox（WSL2 が入った PC）では
-        // ディスクの入出力が詰まって AHCI のポートがリセットされ、Windows のセットアップが黙って止まった。
-        // --hostiocache は「=」の形だと「Too few parameters」で弾かれるので、値を別の引数で渡す
+        // ディスクの入出力が滞って AHCI のポートがリセットされ、Windows のセットアップがエラーを出さずに止まった。
+        // --hostiocache は「=」の形だと「Too few parameters」でエラーになるので、値を別の引数で渡す
         ['storagectl', vm, '--name=SATA', '--add=sata', '--controller=IntelAhci', '--portcount=2', '--hostiocache', 'on'],
         ['createmedium', 'disk', `--filename=${diskPath}`, `--size=${cfg.diskMb}`, '--format=VDI'],
         ['storageattach', vm, '--storagectl=SATA', '--port=0', '--device=0', '--type=hdd', `--medium=${diskPath}`],
     ]
 }
 
-// unattended install が SYSTEM で最後に流すコマンド。置き場を作って利用者に書けるようにし、
-// 起動のたびに boot.ps1（管理者の設定。後から guestcontrol で置く）を SYSTEM で流すタスクを登録する。
-// guestcontrol の手続きは UAC で権限を落とされるので、管理者の設定はこのタスクに任せる
+// unattended install が SYSTEM で最後に実行するコマンド。作業フォルダを作って利用者に書けるようにし、
+// 起動のたびに boot.ps1（管理者の設定。後から guestcontrol で置く）を SYSTEM で実行するタスクを登録する。
+// guestcontrol で実行する処理は UAC で権限を下げられるので、管理者の設定はこのタスクに任せる
 export function postInstallCommand(cfg) {
     const dir = cfg.guestDir
     return [
@@ -130,10 +130,10 @@ export function postInstallCommand(cfg) {
 
 // VirtualBox 付属の応答ファイルのひな形（UnattendedTemplates/win_nt6_unattended.xml）を撮影用に書き換える。
 // ひな形は後処理（VBOXPOST.CMD: Guest Additions の導入と --post-install-command）を初回サインインの
-// FirstLogonCommands で流すが、Windows 11 の新しい版ではこれが流れず、利用者も管理者グループに入らないことがあった。
-// 後処理は specialize の段（SYSTEM・サインインの前）の RunSynchronous へ移す。管理者への追加は boot.ps1 が毎回確かめる。
-// 補助の ISO のドライブ文字は DVD の台数で変わるので、VBOXPOST.CMD のある文字を探して流す。
-// 目印が見つからない（VirtualBox の版でひな形が変わった）ときは黙って進めずに投げる
+// FirstLogonCommands で実行するが、Windows 11 の新しいバージョンではこれが実行されず、利用者も管理者グループに入らないことがあった。
+// 後処理は specialize フェーズ（SYSTEM・サインインの前）の RunSynchronous へ移す。管理者への追加は boot.ps1 が毎回確かめる。
+// 補助の ISO のドライブ文字は DVD の台数で変わるので、VBOXPOST.CMD のある文字を探して実行する。
+// 書き換える箇所が見つからない（VirtualBox のバージョンでひな形が変わった）ときはそのまま進めずに例外を投げる
 export function customizeUnattendedTemplate(xml) {
     const eol = xml.includes('\r\n') ? '\r\n' : '\n'
     const firstLogonPost = /[ \t]*<SynchronousCommand wcm:action="add">(?:(?!<\/SynchronousCommand>)[\s\S])*?VBOXPOST\.CMD(?:(?!<\/SynchronousCommand>)[\s\S])*?<\/SynchronousCommand>\r?\n/g
@@ -146,7 +146,7 @@ export function customizeUnattendedTemplate(xml) {
     const specializeEnd = specialize < 0 ? -1 : out.indexOf('</settings>', specialize)
     const componentEnd = deployment < 0 ? -1 : out.indexOf('</component>', deployment)
     if (deployment < 0 || componentEnd < 0 || componentEnd > specializeEnd) {
-        throw new Error('ひな形の specialize の段に Microsoft-Windows-Deployment の component が見つかりません')
+        throw new Error('ひな形の specialize フェーズに Microsoft-Windows-Deployment の component が見つかりません')
     }
     const indent = '            '
     const block = [
@@ -181,18 +181,18 @@ export function unattendedArgs(cfg, { iso, passwordFile, imageIndex = null, scri
     return args
 }
 
-// 入力係（vm/agent.ps1）の版。ping の version がこれより古ければ、撮影の前にファイルの窓口から入れ替える。
+// 入力エージェント（vm/agent.ps1）のバージョン。ping の version がこれより古ければ、撮影の前にファイル受け渡しサーバーから入れ替える。
 // agent.ps1 の命令を足したり変えたりしたら、agent.ps1 の ping の version と一緒に上げる
 export const AGENT_VERSION = 14
 
 // VM の中で録る ffmpeg の引数。VirtualBox の録画は、ホストが描くマウスカーソルを映さず、Hyper-V の上では
 // 画面の更新も届かなかった（最初の1コマのまま）。gdigrab で VM の中の画面を取る。
 // カーソルは描かない（gdigrab は Windows 11 のカーソルを細い線のかけらに崩して描き、カーソルを別に受け取れる ddagrab は
-// 3D の無い VM で起動しなかった）。入力係が録画中のマウスの位置と押下を記録し（record_stop の track）、合成の段で重ねる。
+// 3D の無い VM で起動しなかった）。入力エージェントが録画中のマウスの位置と押下を記録し（record_stop の track）、合成のときに重ねる。
 // 文字をにじませないよう可逆（-qp 0）で色を間引かずに（yuv444p）録り、圧縮は後の合成でやり直す。
-// 途中で止まっても読める mkv に書く。録り始めは入力係が -progress のファイルの frame= で確かめる。
-// コマの時刻は gdigrab が付けた VM の中の壁時計の値のまま残す（-copyts）。入力係のマウスの記録も同じ時計で測るので、
-// ホストが最初のコマの時刻を読んで両方を 0 起点にそろえる（timeline.mjs の alignToRecording）
+// 途中で止まっても読める mkv に書く。録り始めは入力エージェントが -progress のファイルの frame= で確かめる。
+// コマの時刻は gdigrab が付けた VM の中の時計の値のまま残す（-copyts）。入力エージェントのマウスの記録も同じ時計で測るので、
+// ホストが最初のコマの時刻を読んで両方を 0 始まりにそろえる（timeline.mjs の alignToRecording）
 export function guestRecordArgs(cfg, { output, progress }) {
     return ['-hide_banner', '-loglevel', 'error',
         '-f', 'gdigrab', '-framerate', String(cfg.fps), '-draw_mouse', '0', '-i', 'desktop',
@@ -200,13 +200,13 @@ export function guestRecordArgs(cfg, { output, progress }) {
         '-copyts', '-stats_period', '0.05', '-progress', progress, '-y', output]
 }
 
-// 入力係を入れ替える PowerShell。古い入力係の start_process で流す。スナップショットに入っている入力係は
-// 撮り直しのたびに作ったときの版へ戻り、guestcontrol（VM の中でコマンドを流す VirtualBox の仕組み）は
-// Hyper-V の上で使えなかったため、ファイルの窓口から取り直す。
-// files の URL から置き場へ落とし、走っている入力係を止めて、サインイン時のタスクから起動し直す
+// 入力エージェントを入れ替える PowerShell。古い入力エージェントの start_process で実行する。スナップショットに入っている入力エージェントは
+// 撮り直しのたびに作ったときのバージョンへ戻り、guestcontrol（VM の中でコマンドを実行する VirtualBox の仕組み）は
+// Hyper-V の上で使えなかったため、ファイル受け渡しサーバーから取り直す。
+// files の URL から作業フォルダへダウンロードし、走っている入力エージェントを止めて、サインイン時のタスクから起動し直す
 export function agentUpdateScript(cfg, files) {
     for (const { name, url } of files) {
-        if (/['\r\n]/.test(name + url)) throw new Error(`入力係の入れ替えに渡せない文字があります: ${name}`)
+        if (/['\r\n]/.test(name + url)) throw new Error(`入力エージェントの入れ替えに渡せない文字があります: ${name}`)
     }
     return [
         "$ErrorActionPreference = 'Stop'",
@@ -219,7 +219,7 @@ export function agentUpdateScript(cfg, files) {
     ].join('\n')
 }
 
-// サンプルデータの zip（GitHub のリリースの資産。名前に版が入る）
+// サンプルデータの zip（GitHub のリリースの資産。名前にバージョンが入る）
 export const SAMPLE_DATA_ASSET = /^gkill_sample_data_[0-9.]+\.zip$/
 const SAMPLE_DATA_URL = /^https:\/\/github\.com\/mt3hr\/gkill\/releases\/download\/[A-Za-z0-9._-]+\/gkill_sample_data_[0-9.]+\.zip$/
 
@@ -241,8 +241,8 @@ export function sampleDataGuestHome(cfg) {
     return `${sampleDataGuestDir(cfg)}\\gkill_sample_data`
 }
 
-// サンプルデータを落として展開する PowerShell（スナップショット sample_ready を作るときに VM の中で流す）。
-// 終わりに目印の行（sample_ready_ok）を出す
+// サンプルデータをダウンロードして展開する PowerShell（スナップショット sample_ready を作るときに VM の中で実行する）。
+// 終わりに完了を示す行（sample_ready_ok）を出す
 export function sampleDataInstallScript(cfg, { name, url }) {
     if (!SAMPLE_DATA_ASSET.test(name) || !SAMPLE_DATA_URL.test(url)) throw new Error(`サンプルデータの zip の名前か URL が想定と違います: ${name} ${url}`)
     return [
@@ -268,8 +268,8 @@ function sampleDataCheckLines(cfg) {
 }
 
 // 撮る直前に、VM の中のサンプルデータを置いた zip で入れ替える PowerShell（capture_vm.mjs の --sample_data）。
-// スナップショットのサンプルデータは作ったときの版のままなので、公開した版を映すときに使う。
-// zip は入力係が置き場へ落としたもの。終わりに入った gkill_server の版の行と目印の行（sample_data_ok）を出す
+// スナップショットのサンプルデータは作ったときのバージョンのままなので、公開したバージョンを映すときに使う。
+// zip は入力エージェントが作業フォルダへダウンロードしたもの。終わりに入った gkill_server のバージョンの行と完了を示す行（sample_data_ok）を出す
 export function sampleDataReplaceScript(cfg, zipGuestPath) {
     const name = zipGuestPath.split('\\').pop()
     if (!SAMPLE_DATA_ASSET.test(name) || zipGuestPath.includes("'")) throw new Error(`サンプルデータの zip の名前が想定と違います: ${zipGuestPath}`)
@@ -290,20 +290,20 @@ export function sampleDataReplaceScript(cfg, zipGuestPath) {
 // どれも公式の入手元（各社の配布ページ・Microsoft Store・winget の公式パッケージ）から取る。
 //   winget: winget のパッケージ ID（source が msstore なら Store のアプリ）
 //   script: 各社が配っている PowerShell のインストーラー（Claude Code・Codex CLI。利用者のホームの .local\bin へ入る）
-//   download: 配布元の exe を落とし、署名の発行先（signer）を確かめてから起動する（画面が出るものは VM の窓で利用者が進める）
+//   download: 配布元の exe をダウンロードし、署名の発行先（signer）を確かめてから起動する（画面が出るものは VM のウィンドウで利用者が進める）
 export const AI_APPS = [
     { id: 'claude_desktop', label: 'Claude Desktop', download: { url: 'https://claude.ai/api/desktop/win32/x64/exe/latest/redirect', file: 'ClaudeSetup.exe', signer: 'Anthropic' } },
     { id: 'chatgpt', label: 'ChatGPT（Codex）', winget: { id: '9PLM9XGG6VKS', source: 'msstore' } },
-    // Antigravity は最新版を指す URL が無く、配布ページ（antigravity.google の Download）のリンクは版ごとに変わる。
-    // 落とせなくなったら配布ページの Windows x64 のリンクに差し替える（winget の Google.Antigravity は Google の公式ではない）
+    // Antigravity は最新版を指す URL が無く、配布ページ（antigravity.google の Download）のリンクはバージョンごとに変わる。
+    // ダウンロードできなくなったら配布ページの Windows x64 のリンクに差し替える（winget の Google.Antigravity は Google の公式ではない）
     { id: 'antigravity', label: 'Antigravity', download: { url: 'https://storage.googleapis.com/antigravity-public/antigravity-hub/2.39.0-6460267027103744/windows-x64/Antigravity-x64.exe', file: 'Antigravity-x64.exe', signer: 'Google LLC' } },
     { id: 'antigravity_ide', label: 'Antigravity IDE', download: { url: 'https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.10.0-5643617398816768/windows-x64/Antigravity%20IDE.exe', file: 'Antigravity IDE.exe', signer: 'Google LLC' } },
     { id: 'claude_code', label: 'Claude Code', script: 'https://claude.ai/install.ps1' },
     { id: 'codex_cli', label: 'Codex CLI', script: 'https://chatgpt.com/codex/install.ps1' },
 ]
 
-// AI アプリを入れる PowerShell（スナップショット ai_apps を作るときに、VM のデスクトップから ふつうの権限で流す）。
-// 1つ失敗しても残りは入れ、終わりにアプリごとの結果の行（ai_app <id> ok|ng <理由>）と目印の行（ai_apps_done）を出す
+// AI アプリを入れる PowerShell（スナップショット ai_apps を作るときに、VM のデスクトップから ふつうの権限で実行する）。
+// 1つ失敗しても残りは入れ、終わりにアプリごとの結果の行（ai_app <id> ok|ng <理由>）と完了を示す行（ai_apps_done）を出す
 export function aiAppsInstallScript(apps = AI_APPS) {
     const lines = [
         "$ProgressPreference = 'SilentlyContinue'",

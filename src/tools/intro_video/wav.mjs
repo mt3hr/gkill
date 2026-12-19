@@ -1,6 +1,6 @@
 // WAV（16 ビット PCM）を読み書きする純粋関数。読み上げの音声を、字幕の区切りごとに作ってから間を挟んでつなぎ、
 // 場面の開始時刻に置いて1本の音声にする。ffmpeg のフィルターでつなぐより、ここで組んだほうが時刻を確かめやすい。
-// 扱うのは同じ形式（サンプリング周波数・チャンネル数）どうしだけ。違う形式が混ざったら黙って変換せずに投げる。
+// 扱うのは同じ形式（サンプリング周波数・チャンネル数）どうしだけ。違う形式が混ざったらそのまま変換せずに例外を投げる。
 
 // WAV を読む。fmt と data 以外のチャンク（LIST など）は読み飛ばす
 export function parseWav(buffer) {
@@ -103,7 +103,7 @@ export function normalizePeak(wav, peakDb) {
 }
 
 // 長さ totalMs の無音の上に、各音声を atMs の位置に置く。重なったり、はみ出したりしたら投げる
-// （場面の長さが読み上げより短い = 撮り直しが要る状態を、黙って切らない）
+// （場面の長さが読み上げより短い = 撮り直しが要る状態を、警告なしで切り詰めない）
 export function placeClips(clips, totalMs) {
     if (clips.length === 0) throw new Error('置く音声がありません')
     assertSameFormat(clips.map((clip) => clip.wav))

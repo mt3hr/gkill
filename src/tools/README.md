@@ -8,73 +8,73 @@ gkill プロジェクト用のユーティリティスクリプト。
 |---|---|
 | `dev.mjs` | `npm run dev` の実体。`--api=<url>` で接続先gkill_serverを指定してViteを起動する |
 | `license_getter.mjs` | `npm run license_getter` の実体。依存ライブラリのライセンス一覧を `LICENSES_DEPENDENCE` に出力する |
-| `verify_docs.mjs` | `npm run verify_docs` の実体。資料の件数・リンク・Mermaid・マニュアル鮮度・境界対応表（`documents/reverse/cross-boundary-map.md` の表とコードの突き合わせ）・ADR の番号帯・reverse 資料の索引網羅・個人情報パターン・ユーザー向け資料の用語（開発コード名の大文字形・小文字形と内部識別子。`<code>` / `<pre>` の中は除く）・テストファイルの索引網羅（`src/plugins/` の独立モジュールを除く全テストファイルについて、それを指す記述がいずれかの `ABOUT_TEST.md` にあること。名前は前後の区切り付きで照合し、同名のテストが複数あるときはパス付きの記述か、そのファイルだけを配下に持つ `ABOUT_TEST.md` の記述だけを数える）・`src/server/ABOUT_TEST.md` の分類表の和と合計行の一致 等の機械検査 |
-| `build_manuals.mjs` | `resources/manual_src/` から `build/manual/` を生成し、`resources/manual_images/{lang}/` の画像を `build/manual/{lang}/images/` へ写す |
-| `build_export_template.mjs` | `vite.export.config.ts` が出した `build/export_shell/` を、外部参照のない1枚の `build/export/template.html` へ畳む（`embed/export/` へは `copy_export_template_to_app_embed` が写す） |
+| `verify_docs.mjs` | `npm run verify_docs` の実体。資料の件数・リンク・Mermaid・マニュアルが最新か・境界対応表（`documents/reverse/cross-boundary-map.md` の表とコードが一致するかの確認）・ADR の番号の範囲・reverse 資料の索引の漏れ・個人情報パターン・ユーザー向け資料の用語（開発コード名の大文字形・小文字形と内部識別子。`<code>` / `<pre>` の中は除く）・テストファイルの索引の漏れ（`src/plugins/` の独立モジュールを除く全テストファイルについて、それを指す記述がいずれかの `ABOUT_TEST.md` にあること。名前は前後の区切り付きで調べ、同名のテストが複数あるときはパス付きの記述か、そのファイルだけを配下に持つ `ABOUT_TEST.md` の記述だけを数える）・`src/server/ABOUT_TEST.md` の分類表の和と合計行の一致 等の自動チェック |
+| `build_manuals.mjs` | `resources/manual_src/` から `build/manual/` を生成し、`resources/manual_images/{lang}/` の画像を `build/manual/{lang}/images/` へコピーする |
+| `build_export_template.mjs` | `vite.export.config.ts` が出した `build/export_shell/` を、外部参照のない1枚の `build/export/template.html` へまとめる（`embed/export/` へは `copy_export_template_to_app_embed` がコピーする） |
 | `manual_build.mjs` | マニュアル生成の共通ロジック（`build_manuals.mjs` / `verify_docs.mjs` から利用） |
 | `manual_a11y.mjs` | マニュアルのアクセシビリティ検査ヘルパー |
 | `manual_ascii_fix.mjs` | マニュアル内の文字化け・ASCII 修正ユーティリティ |
-| `extract_manual_src.mjs` | 手書きだったころのマニュアル（当時の置き場は resources/manual。いまは無い）から `manual_src/` を抽出した一度きりの移行ツール |
+| `extract_manual_src.mjs` | 手書きだったころのマニュアル（当時の保存先は resources/manual。いまは無い）から `manual_src/` を抽出した一度きりの移行ツール |
 | `verify_release_artifacts.mjs` | `npm run release` 成果物の検証（存在・SHA-256・同梱プラグインの zip の中身・APK 署名・リリースゲート記録との一致） |
 | `verify_release_gate.mjs` | `npm run verify_release_gate` の実体。`npm run release` の先頭で、テスト済み attestation・GitHub の CI / Nightly を検査して通らなければ止める |
-| `run_test_suite.mjs` | `npm run test_*` / `npm run verify_docs` の実体。スイートを 1 本走らせ、成功時に `test_attestation.local.json` へ作業ツリーの tree hash を記録する。スイートへは環境変数 `GKILL_HOME` を消して渡す（テストが本物のホームを読み書きしないように） |
-| `test_server_bin.mjs` | テスト用の `gkill_server` の置き場（`build/test_bin/`）。`build` で `go build -o` する（`npm run build_test_server` が `prepare_install` のあとに呼ぶ。`go install` しない）。E2E と E2E の記録はここの exe だけを使う |
+| `run_test_suite.mjs` | `npm run test_*` / `npm run verify_docs` の実体。スイートを 1 本実行し、成功時に `test_attestation.local.json` へ作業ツリーの tree hash を記録する。スイートへは環境変数 `GKILL_HOME` を消して渡す（テストが本物のホームを読み書きしないように） |
+| `test_server_bin.mjs` | テスト用の `gkill_server` の場所（`build/test_bin/`）。`build` で `go build -o` する（`npm run build_test_server` が `prepare_install` のあとに呼ぶ。`go install` しない）。E2E と E2E の記録はここの exe だけを使う |
 | `attestation.mjs` | 上 2 つと `put_version_info.mjs` / `verify_release_artifacts.mjs` の共有ライブラリ（git ヘルパ・記録の読み書き・評価関数・GitHub API） |
 | `put_version_info.mjs` | `npm run put_version_info_embed` の実体。`embed/version.json`（commit / build_time / version / tree_hash）を書く |
 | `__tests__/attestation.test.mjs` | 上記のうち attestation / run_test_suite（引数許可リスト）/ verify_release_gate のテスト（`npm run test_tools`、`vitest.config.tools.ts`） |
 | `build_windows_installer.mjs` | Windows インストーラー（Inno Setup）を `build/installer/` に作る（`npm run build_windows_installer`。ADR-1004）。`--release` で `release/` へインストーラーと同梱プラグインの zip を置く（`npm run release` が使う。ADR-0904） |
 | `__tests__/windows_installer.test.mjs` | `gkill.iss` が呼ぶサブコマンドと `[Code]` の中身、プラグインの一覧の生成のテスト |
 | `__tests__/release_scripts.test.mjs` | run_test_suite の記録条件・put_version_info・verify_release_artifacts の判定関数、package_release の配布名・build_mobile の versionCode・gradle_wrapper の呼び方のテスト |
-| `npm_audit_gate.mjs` | Nightly の npm audit の判定。high 以上を落とし、`npm_audit_allowlist.json` に名指しした開発用依存の advisory だけ条件付きで通す |
+| `npm_audit_gate.mjs` | Nightly の npm audit の判定。high 以上を失敗とし、`npm_audit_allowlist.json` に名指しした開発用依存の advisory だけ条件付きで通す |
 | `npm_audit_allowlist.json` | 上の例外リスト（修正版の無い開発用依存の advisory だけ。GHSA ID・パッケージ名・対象範囲・理由・見直し期限） |
 | `__tests__/npm_audit_gate.test.mjs` | npm_audit_gate の出力の読み方・例外リストの検証・判定条件のテスト |
-| `__tests__/verify_docs.test.mjs` | `verify_docs.mjs` のルール判定・件数照合・用語検査のテスト |
-| `test_plugins.mjs` | `npm run test_plugins` / `npm run vet_plugins` の実体。`src/plugins/` 配下の各 Go モジュールに `go test` / `go vet` を回す |
+| `__tests__/verify_docs.test.mjs` | `verify_docs.mjs` のルール判定・件数の一致確認・用語検査のテスト |
+| `test_plugins.mjs` | `npm run test_plugins` / `npm run vet_plugins` の実体。`src/plugins/` 配下の各 Go モジュールに `go test` / `go vet` を実行する |
 | `gradle_test.mjs` | `npm run test_android` / `npm run test_wear_os` の実体。gradlew は `gradle_wrapper.mjs` 経由で呼ぶ |
-| `gradle_wrapper.mjs` | gradlew を絶対パスで呼ぶ共有部品。Windows では `cmd /d /s /c <絶対パス>gradlew.bat`、それ以外は `<絶対パス>gradlew`。裸の `gradlew.bat` は `NoDefaultCurrentDirectoryInExePath` が設定された環境で見つからない |
-| `build_mobile.mjs` | Android 向け `gkill_server`（`server arm` / `server arm64`。環境変数 `NDK` と embed 済みのフロントエンドが要る）、APK への同梱（`copy_server`）、APK のビルド（`apk android` / `apk wear_companion` / `apk wear_watch`。`versionCode` は package.json の版から計算し、未署名の出力なら止める）。`npm run build_android_*` / `build_wear_os_*` / `copy_android_release` の実体 |
-| `package_release.mjs` | `release/` の zip 化（`binaries`）とサンプルデータの zip（`sample_data`）。7za を使う。作る名前は `verify_release_artifacts.mjs` の一覧と同じ（テストが突き合わせる）。`npm run release` / `prepare_gkill_sample_data` の実体 |
+| `gradle_wrapper.mjs` | gradlew を絶対パスで呼ぶ共有部品。Windows では `cmd /d /s /c <絶対パス>gradlew.bat`、それ以外は `<絶対パス>gradlew`。パスなしの `gradlew.bat` は `NoDefaultCurrentDirectoryInExePath` が設定された環境で見つからない |
+| `build_mobile.mjs` | Android 向け `gkill_server`（`server arm` / `server arm64`。環境変数 `NDK` と embed 済みのフロントエンドが要る）、APK への同梱（`copy_server`）、APK のビルド（`apk android` / `apk wear_companion` / `apk wear_watch`。`versionCode` は package.json のバージョンから計算し、未署名の出力なら止める）。`npm run build_android_*` / `build_wear_os_*` / `copy_android_release` の実体 |
+| `package_release.mjs` | `release/` の zip 化（`binaries`）とサンプルデータの zip（`sample_data`）。7za を使う。作る名前は `verify_release_artifacts.mjs` の一覧と同じ（一致をテストで確かめる）。`npm run release` / `prepare_gkill_sample_data` の実体 |
 | `setup_gkill_develop_env.mjs` | `npm run setup_gkill_develop_env` の実体。Ubuntu / WSL に p7zip-full・default-jdk・rsrc を入れ、Android SDK / NDK の環境変数が無ければ警告する |
 | `codeql.mjs` | `npm run codeql` の実体。CI と同じ設定で CodeQL をローカル実行し、ベースラインに無い指摘が出たら失敗する。CodeQL CLI が無ければスキップして正常終了する |
 | `intro_video/` | 導入動画の撮影パイプライン（`npm run intro_video_vm` / `intro_video_tts` / `intro_video_capture` / `intro_video_compose` / `intro_video_youtube`）。説明文を VOICEVOX / Piper で読み上げ、VirtualBox の VM の中で Edge と Windows を本物のマウスとキーボードで操作して読み上げの長さに合わせて録画し、カーソルと字幕と読み上げを重ねて mp4 にする。`npm test` には入れない。詳細は [intro_video/README.md](intro_video/README.md) |
-| `__tests__/intro_video.test.mjs` | 上の純粋関数（VM の設定と VBoxManage の引数・マウスの軌跡と座標の換算・場面の時刻・字幕・重ねるカーソル・WAV の連結と配置・読みの辞書と読み上げの段取り・合成の引数）のテスト |
-| `manual_capture/` | マニュアルのキャプチャを撮る（`npm run manual_capture -- [--lang ja,en] [--page <ページ>] [--out <フォルダ>] [--check]`。`--lang` を付けなければマニュアルにある全言語を撮る）。言語ごとにサンプルデータを `build/manual_capture/home/` へ写し直し、テスト用の gkill_server（`build/test_bin/`）を空きポートで起動し直して（場面が足した記録が次の言語の画面に写り込まないように）、Playwright の Chromium で `scenes/*.mjs` に書いた場面を、その言語の画面で撮る（場面が押すボタンは `src/locales/<言語>.json` の表示文字列で探し、入力する例は `scenes/examples.mjs` の言語ごとの文字列を使う）。既定の置き場は `resources/manual_images/{lang}/`（マニュアルの画像の1次格納先）。`--check` は書いたマニュアルを実際のヘルプ・チュートリアルのダイアログで確かめる用の場面（`--out build/manual_capture/check` などへ）。ブラウザの時計とタイムゾーンを固定するので撮り直しても同じ絵になる（時計を止めているので、ライフログビュー・タスクの列を足したあとの検索は始まるまで数十秒近くかかる（サンプルデータで測った値））。場面が止まったときの画面は `build/manual_capture/failed/<言語>/` に残る。`npm test` には入れない |
+| `__tests__/intro_video.test.mjs` | 上の純粋関数（VM の設定と VBoxManage の引数・マウスの軌跡と座標の換算・場面の時刻・字幕・重ねるカーソル・WAV の連結と配置・読みの辞書と読み上げの準備・合成の引数）のテスト |
+| `manual_capture/` | マニュアルのキャプチャを撮る（`npm run manual_capture -- [--lang ja,en] [--page <ページ>] [--out <フォルダ>] [--check]`。`--lang` を付けなければマニュアルにある全言語を撮る）。言語ごとにサンプルデータを `build/manual_capture/home/` へコピーし直し、テスト用の gkill_server（`build/test_bin/`）を空きポートで起動し直して（場面が足した記録が次の言語の画面に写り込まないように）、Playwright の Chromium で `scenes/*.mjs` に書いた場面を、その言語の画面で撮る（場面が押すボタンは `src/locales/<言語>.json` の表示文字列で探し、入力する例は `scenes/examples.mjs` の言語ごとの文字列を使う）。デフォルトの保存先は `resources/manual_images/{lang}/`（マニュアルの画像の1次格納先）。`--check` は書いたマニュアルを実際のヘルプ・チュートリアルのダイアログで確かめる用の場面（`--out build/manual_capture/check` などへ）。ブラウザの時計とタイムゾーンを固定するので撮り直しても同じ画像になる（時計を止めているので、ライフログビュー・タスクの列を足したあとの検索は始まるまで数十秒近くかかる（サンプルデータで測った値））。場面が止まったときの画面は `build/manual_capture/failed/<言語>/` に残る。`npm test` には入れない |
 | `manual_capture/wear_capture.mjs` | 腕時計（Wear OS）とスマートフォンの連携アプリの画面を、エミュレータで撮る（`npm run manual_capture_wear -- [--lang ja,en] [--out <フォルダ>]`。`--lang` を付けなければ全言語）。起動済みのスマートフォンと腕時計のエミュレータが1台ずつ要り、`src/wear_os/` のリリース版 APK を入れてアプリの言語を切り替え、連携アプリの設定画面・時計の最初の画面・気分の星を押した確認画面を撮る。押す場所は uiautomator の部品の並びから `wear_lib.mjs` が出す。`npm test` には入れない |
-| `__tests__/manual_capture.test.mjs` | 上の純粋な部品（`capture_lib.mjs` の引数・場面の定義の検査・出力先・番号の印と切り抜きの位置・サーバへ渡す環境と引数・表示文字列の引き方、`wear_lib.mjs` の端末の見分けと押す場所）と、リポジトリの場面の定義が全言語で検査を通ることのテスト |
+| `__tests__/manual_capture.test.mjs` | 上の純粋な部品（`capture_lib.mjs` の引数・場面の定義の検査・出力先・番号マークと切り抜きの位置・サーバへ渡す環境と引数・表示文字列の取得のしかた、`wear_lib.mjs` の端末の見分けと押す場所）と、リポジトリの場面の定義が全言語で検査を通ることのテスト |
 
 ## リリースゲート（run_test_suite.mjs / attestation.mjs / verify_release_gate.mjs）
 
-「Nightly green + ローカル `npm test` green のコミットだけリリースする」を人の記憶ではなく機械で強制する
+「Nightly とローカルの `npm test` が成功したコミットだけリリースする」を人の記憶に頼らず自動チェックで守らせる
 （指摘 F-006 はリリース工程に検証ギャップがあった実例）。
 リリース全体の順序（マニュアルの画像の撮り直し・公開・導入動画の撮り直しを含む）は `.claude/skills/gkill-release/SKILL.md`、
-ゲートの規約の正本は `.claude/skills/gkill-build-test/SKILL.md`「リリースゲート（テスト済み attestation）」、経緯と却下案は
+ゲートの規約の基準は `.claude/skills/gkill-build-test/SKILL.md`「リリースゲート（テスト済み attestation）」、経緯と却下案は
 `documents/adr/0901-release-requires-tested-attestation.md`。
 
 ```bash
 npm run test_server                       # 通れば test_attestation.local.json に test_server を記録
-npm run test_client_e2e -- --workers=2    # 余剰引数は素通し。並列度は記録される
+npm run test_client_e2e -- --workers=2    # 余剰引数はそのまま渡す。並列度は記録される
 npm run test_client_unit -- xxx.test.ts   # 絞り込みなので記録されない（警告だけ出る）
 npm run verify_release_gate               # release の先頭で自動実行。単体でも使える
 ```
 
-### なぜ commit SHA ではなく tree hash に束縛するか
+### なぜ commit SHA ではなく tree hash に結び付けるか
 
-attestation は「作業ツリーの tree hash」に束縛する。dirty なツリーでテストを通し、そのまま全部コミットすれば
+attestation は「作業ツリーの tree hash」に結び付ける。dirty なツリーでテストを通し、そのまま全部コミットすれば
 `HEAD^{tree}` が一致するので再テスト無しでリリースできる。ゲート側は「作業ツリーがクリーン」を別に要求するので、
-結局「`HEAD^{tree}` == attested tree」＝テスト済みコミット、と同値になる。commit SHA に束縛すると
+結局「`HEAD^{tree}` == attested tree」＝テスト済みコミット、と同値になる。commit SHA に結び付けると
 「テスト → コミット」の順序が全部再テストになる。
 
 ### なぜ git を `-c core.autocrlf=true` で呼び、クリーン判定に `git status` を使わないか
 
-release は WSL で走るが、WSL 側の git は autocrlf 未設定で、Windows が CRLF で checkout した追跡ファイル
-百数十件が偽 dirty に見える（実測）。さらに `git status` は index の stat cache と**サイズが違うだけ**で
+release は WSL で動くが、WSL 側の git は autocrlf 未設定で、Windows が CRLF で checkout した追跡ファイル
+百数十件が誤って dirty と判定される（実測）。さらに `git status` は index の stat cache と**サイズが違うだけ**で
 内容を読まずに modified と言う（`ie_modified` の `DATA_CHANGED` 短絡）ので、`-c core.autocrlf=true` を付けても
-CRLF でサイズが変わったファイルは偽 dirty のまま。`git diff --name-only HEAD` は内容を改行変換のうえで比べる
+CRLF でサイズが変わったファイルは誤って dirty と判定されたまま。`git diff --name-only HEAD` は内容を改行変換のうえで比べる
 （`diffcore_skip_stat_unmatch`）ので、クリーン判定はこれと `git ls-files --others --exclude-standard` で行う。
 
 ### 記録しない引数
 
-余剰引数はスイートへ素通しする。並列度・レポータ形式（go `-p` / `-count` / `-v` / `-timeout`、vitest `--pool` /
+余剰引数はスイートへそのまま渡す。並列度・レポータ形式（go `-p` / `-count` / `-v` / `-timeout`、vitest `--pool` /
 `--maxWorkers` / `--no-file-parallelism` / `--reporter`、playwright `--workers` / `--retries` / `--reporter`）は
 網羅性を変えないので記録する。それ以外（`-run`、`--grep`、ファイル名）は「全件通った」と言えないので記録しない。
 `verify_docs` / `test_plugins` / `test_android` / `test_wear_os` は引数が検査内容そのものを置き換える
@@ -85,26 +85,26 @@ CRLF でサイズが変わったファイルは偽 dirty のまま。`git diff -
 
 E2E は `build/test_bin/` の `gkill_server`（`npm run build_test_server` が `test_server_bin.mjs` で作る）を起動するので、
 古いバイナリで通しても現在のツリーを検証したことにならない。PATH の `gkill_server` は見ない（開発機では本番サービスの実体であることがある）。
-`put_version_info.mjs` が `version.json` に `tree_hash` を焼き込み、`gkill_server version` が `tree:` 行で出す。
+`put_version_info.mjs` が `version.json` に `tree_hash` を埋め込み、`gkill_server version` が `tree:` 行で出す。
 ランナーはそれを `server_tree` として記録し、ゲートは attested tree との一致を要求する。
 `version` サブコマンドも `PersistentPreRun` でログを初期化するので、run-e2e.mjs と同じ
 `--gkill_home_dir <home>/gkill_test --log none` を付けて呼ぶ（本番の `~/gkill/logs` を触らない）。
 
 ### 記録ファイルは .gitignore の明示行で無視する
 
-`test_attestation.local.json` は `*.local`（`.local` で終わる名前にしか当たらない）では無視されない。
-無視されていないと自分自身が作業ツリーを汚し、tree hash も clean 判定も壊れるので、
+`test_attestation.local.json` は `*.local`（`.local` で終わる名前にしか一致しない）では無視されない。
+無視されていないと自分自身が作業ツリーを汚し、tree hash も clean 判定も正しくなくなるので、
 `assertAttestationIgnored` が `git check-ignore` で確かめてから記録・検査する。
 
 ### gradle_test.mjs — ラッパーは絶対パスで呼ぶ
 
-Windows で `gradlew.bat` と**裸の名前**を cmd へ渡してはいけない。
+Windows で `gradlew.bat` と**パスなしの名前**を cmd へ渡してはいけない。
 `NoDefaultCurrentDirectoryInExePath=1` が設定された環境ではカレントディレクトリを探索しないので、
-`cwd` を渡していても「gradlew.bat は、内部コマンドまたは外部コマンド… として認識されていません」で落ちる。
+`cwd` を渡していても「gradlew.bat は、内部コマンドまたは外部コマンド… として認識されていません」で失敗する。
 探索順の問題であって作業ディレクトリの問題ではないため、`cwd` を直しても解決しない。
 
 `shell: true` も使わない。引数がエスケープされずに連結されるだけで（Node が DEP0190 で警告する）、
-`.\gradlew.bat` のようなパスはバックスラッシュが落ちて `.gradlew.bat` に化ける。
+`.\gradlew.bat` のようなパスはバックスラッシュが消えて `.gradlew.bat` になってしまう。
 `cmd.exe /d /s /c <絶対パス> <タスク>` を `shell: false` で起動するのが一番素直で、エスケープの余地も無い。
 
 ## npm_audit_gate.mjs
@@ -116,10 +116,10 @@ Nightly の `npm_audit` ジョブの実体（`node src/tools/npm_audit_gate.mjs`
 | 条件 | 外れたら |
 |---|---|
 | 本番依存（`--omit=dev`）の監査に出てこない | 例外リストに関係なく NG（本番依存は例外にできない） |
-| `package` と `range` が advisory の今の内容と一致する | NG。対象範囲の変化は修正版が出た合図なので、上げられるか確かめる |
+| `package` と `range` が advisory の今の内容と一致する | NG。対象範囲の変化は修正版が出たしるしなので、上げられるか確かめる |
 | `review_by`（UTC の日付）を過ぎていない | NG。修正版の有無を確かめ、例外を消すか期限を延ばす |
 
-例外の書き方（`range` は `npm audit --json` の `via[].range` の字面を写す。GitHub の advisory ページの表記とは空白が違う）:
+例外の書き方（`range` は `npm audit --json` の `via[].range` の文字列をコピーする。GitHub の advisory ページの表記とは空白が違う）:
 
 ```json
 {
@@ -136,27 +136,27 @@ Nightly の `npm_audit` ジョブの実体（`node src/tools/npm_audit_gate.mjs`
 ```
 
 - **例外に入れてよいのは「修正版が公開されていない・開発用依存だけ」の advisory に限る。** 修正版があるなら依存を上げるか
-  `package.json` の `overrides` で下限を張る
-- どの advisory にも当たらない例外は警告だけ出す（落とさない）。不要になったら消す
+  `package.json` の `overrides` で下限を指定する
+- どの advisory にも該当しない例外は警告だけ出す（失敗にはしない）。不要になったら消す
 - `npm audit` の出力が読めない・例外リストの形が違うときも NG（fail-closed）
-- 例外リストは `attestation.mjs` の `DEPENDENCY_MANIFESTS` に入っているので、触ったら Nightly を回し直すまでリリースゲートは通らない
-- `npm run` 経由でなく直接叩いたときは、Windows では `cmd.exe /d /s /c npm` で npm を呼ぶ（`npm.cmd` を `shell: true` 無しで解決するため。
+- 例外リストは `attestation.mjs` の `DEPENDENCY_MANIFESTS` に入っているので、触ったら Nightly を実行し直すまでリリースゲートは通らない
+- `npm run` 経由でなく直接呼び出したときは、Windows では `cmd.exe /d /s /c npm` で npm を呼ぶ（`npm.cmd` を `shell: true` 無しで解決するため。
   `gradle_test.mjs` と同じ理由）
 
 経緯と却下案は `documents/adr/0902-npm-audit-allowlist-for-unfixed-dev-dependencies.md`。
 
 ## dev.mjs
 
-Vite開発サーバーを起動するラッパー。Viteは未知のCLIオプションをエラーにするため、`--api` / `--api-target` をここで取り除き、`GKILL_API_PROXY_TARGET` 環境変数に変換してViteへ渡す（`vite.config.ts` の `server.proxy` がこれを読む）。`--api` 以外の引数はそのままViteへ素通しする。
+Vite開発サーバーを起動するラッパー。Viteは未知のCLIオプションをエラーにするため、`--api` / `--api-target` をここで取り除き、`GKILL_API_PROXY_TARGET` 環境変数に変換してViteへ渡す（`vite.config.ts` の `server.proxy` がこれを読む）。`--api` 以外の引数はそのままViteへ渡す。
 
 ```bash
-npm run dev                                  # http://localhost:9999 (既定)
+npm run dev                                  # http://localhost:9999 (デフォルト)
 npm run dev -- --api=http://127.0.0.1:19999
 npm run dev -- --api=19999                   # ポート番号だけなら 127.0.0.1 を補完
 npm run dev -- --api=19999 --port 5180
 ```
 
-優先順位は `--api` > 環境変数 `GKILL_API_PROXY_TARGET` > 既定値。
+優先順位は `--api` > 環境変数 `GKILL_API_PROXY_TARGET` > デフォルト値。
 
 ## license_getter.mjs
 
@@ -179,7 +179,7 @@ npm run license_getter -- --skip-gradle  # Gradle 環境が無い環境用（該
 - `npm ci`（または `npm i`）済み
 - Gradle 部のみ JDK + Android SDK（無ければ `--skip-gradle`）
 
-出力は全セクション成功後に一括書き出し（途中失敗で既存ファイルを壊さない）、エントリはソート済みで2回実行しても diff が出ない。
+出力は全セクション成功後に一括書き出し（途中失敗で既存ファイルを中途半端に書き換えない）、エントリはソート済みで2回実行しても diff が出ない。
 
 ## codeql.mjs
 
@@ -194,8 +194,8 @@ npm run codeql -- --reuse-db         # データベースを作り直さず、�
 npm run codeql -- --required         # CodeQL CLI が無いとき失敗にする
 ```
 
-**CodeQL CLI が無ければスキップして正常終了する。** 環境が揃っている開発機だけで効き、
-揃っていない環境（CI の他ジョブや他の開発機）では素通りするので、`npm test` に混ぜても壊れない。
+**CodeQL CLI が無ければスキップして正常終了する。** 環境が揃っている開発機だけで検査が働き、
+揃っていない環境（CI の他ジョブや他の開発機）では検査せずに通るので、`npm test` に混ぜても失敗しない。
 無いことを失敗として扱いたいときだけ `--required` を付ける。
 
 ### 設定ファイルは新しく作らない
@@ -209,32 +209,32 @@ config の `queries:` を解決するのは codeql-action であって CLI で�
 
 ### 成果物はリポジトリの外に置く
 
-データベースと SARIF は `GKILL_CODEQL_WORK`（既定は OS のテンポラリ配下）へ書く。
+データベースと SARIF は `GKILL_CODEQL_WORK`（デフォルトは OS のテンポラリ配下）へ書く。
 言語ごとに数GBになるので、空きのあるドライブを指定すること。
 リポジトリ配下に置くと `.gitignore` の管理対象が増えるうえ、数GBが居座る。
 
 CodeQL CLI 自体の場所は `GKILL_CODEQL`（実行ファイルでもバンドルの展開先でもよい）か PATH。
-`GKILL_CODEQL` を指定していて外れているときは PATH へ**落とさない** —— 指定したつもりの版と
-違うものを黙って使うのを防ぐため。
+`GKILL_CODEQL` を指定していて外れているときは PATH のものを**代わりに使わない** —— 指定したつもりのバージョンと
+違うものを気づかずに使うのを防ぐため。
 
 ### 合否はベースライン差分で決める
 
 いま open なアラートには「修正しない」と判断したものが含まれるので、
-「指摘が1件でもあれば失敗」では永久に赤いままになり、テストとして機能しない。
+「指摘が1件でもあれば失敗」では永久に失敗したままになり、テストとして機能しない。
 `.github/codeql/local-baseline.json` に既知の指摘を記録し、**そこに無い指摘が出たときだけ失敗**する。
 
 指標には CodeQL が出す `partialFingerprints.primaryLocationLineHash` を使う。
-行番号だと無関係な編集で全件が「新しい指摘」に化ける。
+行番号だと無関係な編集で全件が「新しい指摘」になってしまう。
 ベースラインは指標順に並べて書き出すので、同じ結果なら2回実行しても diff が出ない。
 
 ベースラインが存在しない間は全件を表示して合否を判定しない（正常終了する）。
 最初の1回だけ `--update-baseline` で作る。
 
-**`--update-baseline` は「今回走らせた言語ぶん」だけを差し替える。** 各エントリは `lang` を持つ。
-`npm run codeql -- go --update-baseline` で全体を書き直すと、走らせていない
-javascript-typescript / java-kotlin の記録が黙って消え、次に全言語で回したとき
-**それらが一斉に「新しい指摘」として赤くなる**（しかも消えたことに気付く手がかりが無い）。
-同じ理由で「ベースラインにあって今回出なかった指摘」の集計も走らせた言語だけを数える。
+**`--update-baseline` は「今回実行した言語ぶん」だけを差し替える。** 各エントリは `lang` を持つ。
+`npm run codeql -- go --update-baseline` で全体を書き直すと、実行していない
+javascript-typescript / java-kotlin の記録が気づかないうちに消え、次に全言語で実行したとき
+**それらが一斉に「新しい指摘」として失敗になる**（しかも消えたことに気付く手がかりが無い）。
+同じ理由で「ベースラインにあって今回出なかった指摘」の集計も実行した言語だけを数える。
 全言語を回したときは全面的に作り直す。
 
 ### ローカルは「汚れた作業ツリー」を見る
@@ -262,17 +262,17 @@ CodeQL の JS/TS 解析はビルドを伴わず**そこにあるファイルを�
 CI 側の意味は変わらず（実質 no-op）、設定を2箇所に分けずに済む。
 `git ls-files` で確認したとおり `build/` 配下に追跡ファイルは1つも無い。
 
-なお `paths-ignore` が効くのは js-ts のようにビルドせず解析する言語だけで、
+なお `paths-ignore` が有効なのは js-ts のようにビルドせず解析する言語だけで、
 autobuild の go / manual build の java-kotlin では無視される（config のコメントにも書いてある）。
 
-### java-kotlin は既定の対象に入れない
+### java-kotlin はデフォルトの対象に入れない
 
-重い Gradle ビルド（Android / Wear OS）を伴うので、`java-kotlin` か `--all` で明示したときだけ走らせる。
+重い Gradle ビルド（Android / Wear OS）を伴うので、`java-kotlin` か `--all` で明示したときだけ実行する。
 手元に前回のビルド結果が残っているとコンパイルが `UP-TO-DATE` で省略され、CodeQL が何も観測できずに失敗するので、
-Kotlin のコンパイルだけは `--rerun` を付けて必ず走らせる（CI は毎回まっさらなので付けていない）。
+Kotlin のコンパイルだけは `--rerun` を付けて必ず実行する（CI は毎回まっさらなので付けていない）。
 
-Kotlin は CI もローカルも `libs.versions.toml` の版をそのまま使う。Kotlin を上げて
-`KotlinVersionTooRecentError` で落ちるときは、CodeQL がまだその版に対応していない
-（ローカルだけ落ちるなら CodeQL CLI が古いので、新しいバンドルに入れ替える）。
-CI で解析用に別の版へ書き換えると、Nightly と共用の Gradle キャッシュに無い依存を
-毎回 Maven Central へ取りに行くことになり、429（Too Many Requests）で落ちやすくなる。
+Kotlin は CI もローカルも `libs.versions.toml` のバージョンをそのまま使う。Kotlin を上げて
+`KotlinVersionTooRecentError` で失敗するときは、CodeQL がまだそのバージョンに対応していない
+（ローカルだけ失敗するなら CodeQL CLI が古いので、新しいバンドルに入れ替える）。
+CI で解析用に別のバージョンへ書き換えると、Nightly と共用の Gradle キャッシュに無い依存を
+毎回 Maven Central へ取りに行くことになり、429（Too Many Requests）で失敗しやすくなる。

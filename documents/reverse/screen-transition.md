@@ -48,13 +48,13 @@ stateDiagram-v2
 
 **メイン画面群（認証必要）:** KFTLPage, RykvPage, MiPage, KyouPage, MkflPage, PlayingPage, DashboardPage, RudbeckiaPage, SaihatePage
 
-**共有ページ（認証不要）:** SharedPage (`/shared_page`)。旧URL `/shared_mi` はルータの redirect で `/shared_page` へ吸収する
+**共有ページ（認証不要）:** SharedPage (`/shared_page`)。旧URL `/shared_mi` はルータの redirect で `/shared_page` へ転送する
 
 ## 2. 各画面の役割と遷移条件
 
 ### ルートページ一覧（14ルート）
 
-コンポーネントを持つルートは13。これとは別に、旧パスを吸収する **リダイレクト専用ルートが2つ**ある
+コンポーネントを持つルートは13。これとは別に、旧パスを転送する **リダイレクト専用ルートが2つ**ある
 （`/regist_first_account` → `/register_first_account`、`/shared_mi` → `/shared_page`。どちらもクエリを引き継ぐ）。
 
 | パス | ページ | 認証要否 | 役割 |
@@ -88,7 +88,7 @@ stateDiagram-v2
 
 #### LoginPage（ログイン画面）`/`
 
-ユーザーIDとパスワード（SHA256ハッシュ化して送信、サーバ側はArgon2idで照合）でログインする起点画面。パスワードリセットリンク経由でSetNewPasswordPageへ、初回起動時はRegisterFirstAccountPageへ自動遷移する。ログイン成功後のリダイレクト先は最後にアクセスした画面（Vue Routerの履歴から復元）。
+ユーザーIDとパスワード（SHA256ハッシュ化して送信、サーバ側はArgon2idで検証）でログインする起点画面。パスワードリセットリンク経由でSetNewPasswordPageへ、初回起動時はRegisterFirstAccountPageへ自動遷移する。ログイン成功後のリダイレクト先は最後にアクセスした画面（Vue Routerの履歴から復元）。
 
 #### KFTLPage（KFTL入力画面）`/kftl`
 
@@ -137,7 +137,7 @@ gkillの中心的な閲覧・操作画面。左サイドバーで検索条件（
 | `mi` | `shared-mi-page.vue` | Miタスクリストの読み取り専用表示 |
 | `rykv` | `shared-rykv-page.vue` | Kyouリストの読み取り専用表示 |
 
-#### 旧URL `/shared_mi` の吸収
+#### 旧URL `/shared_mi` の転送
 
 過去に配布した共有リンクを生かすため、`/shared_mi` は `/shared_page` へクエリごと
 引き継がれる。**実体はルータの `redirect` で、コンポーネントは無い。**
@@ -146,10 +146,10 @@ gkillの中心的な閲覧・操作画面。左サイドバーで検索条件（
 これは動かない書き方だった。共有ページは `<script setup>` に top-level await のある
 非同期コンポーネントで、**初回ナビゲーションの解決中にその中から新しいナビゲーションを始めると
 遷移が完了しない**（`page.goto` が60秒待っても返らない）。
-当時は `share_id` が無いと `query.share_id!.toString()` が throw して setup ごと落ちていたため、
-**リダイレクト自体が一度も走っておらず**この問題が露見していなかった。
+当時は `share_id` が無いと `query.share_id!.toString()` が throw して setup ごと失敗していたため、
+**リダイレクト自体が一度も実行されておらず**この問題が表に出ていなかった。
 
-> **旧パスの吸収はルータの `redirect` でやること。** コンポーネントの setup から
+> **旧パスの転送はルータの `redirect` でやること。** コンポーネントの setup から
 > `router.replace` してはいけない（同じ理由で `/regist_first_account` も redirect にしてある）。
 
 > サーバ側（`serve.go`）は `/shared_rykv` にも SPA を配信するが、
@@ -359,9 +359,9 @@ stateDiagram-v2
 
 **アプリケーション設定（AppConfig）:** TagStruct, RepStruct, KFTLTemplate, DeviceStruct, RepTypeStruct の各構造を編集
 
-**スキル一覧（ManageSkillList、`manage-skill-list-dialog.vue`）:** MCP 向けスキル（サーバ側のユーザー別スキル置き場にある本文 Markdown と付属ファイル）の一覧・閲覧・zip ダウンロード・アップロード（zip は丸ごと置き換え、md は本文だけ差し替え）・削除。ファイル単位の編集は持たない。設定の「適用」とは独立したエンティティで、ServerConfig と同じくダイアログ自身が API を呼ぶ（`use-manage-skill-list-dialog.ts`）
+**スキル一覧（ManageSkillList、`manage-skill-list-dialog.vue`）:** MCP 向けスキル（サーバ側のユーザー別スキルの保存先にある本文 Markdown と付属ファイル）の一覧・閲覧・zip ダウンロード・アップロード（zip は丸ごと置き換え、md は本文だけ差し替え）・削除。ファイル単位の編集は持たない。設定の「適用」とは独立したエンティティで、ServerConfig と同じくダイアログ自身が API を呼ぶ（`use-manage-skill-list-dialog.ts`）
 
-- BrowseSkillFiles（`browse-skill-files-dialog.vue`）: 一覧の「表示」から。ファイル一覧と選んだファイルの中身を素のテキストで出す（Markdown / HTML として描画しない）
+- BrowseSkillFiles（`browse-skill-files-dialog.vue`）: 一覧の「表示」から。ファイル一覧と選んだファイルの中身を加工しないテキストで出す（Markdown / HTML として描画しない）
 - ConfirmUploadSkill（`confirm-upload-skill-dialog.vue`）: 「zip・mdをアップロード」でファイルを選ぶと、まず `dry_run` でサーバへ送り、返ってきた計画（新規か置き換えか、追加・変更・削除・無視されるファイル）をこのダイアログに出す。「適用」で同じファイルをもう一度送って置き換える。エラーが無ければ必ずこの確認を挟む
 - ConfirmDeleteSkill（`confirm-delete-skill-dialog.vue`）: 一覧の「削除」から。スキルを丸ごと消す
 - zip ダウンロードはダイアログを開かず、その場で保存する

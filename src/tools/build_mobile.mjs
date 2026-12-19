@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Android と Wear OS のビルド。次の npm スクリプトの実体（以前は package.json の node -e の1行で、APK の3本はほぼ同じコードの写しだった）。
+// Android と Wear OS のビルド。次の npm スクリプトの実体（以前は package.json の node -e の1行で、APK の3本はほぼ同じコードのコピーだった）。
 //
 //   npm run build_android_arm        … node src/tools/build_mobile.mjs server arm
 //   npm run build_android_arm64      … node src/tools/build_mobile.mjs server arm64
@@ -10,11 +10,11 @@
 //
 // server: Android 用 gkill_server を release/android_<arch>/gkill_server へ。CGO が要る（CGO_ENABLED=0 だと起動はするのに
 //         名前解決だけできない）ので、環境変数 NDK の Linux 版ツールチェーンを使う。リリースは WSL で作る
-// copy_server: release/android_arm64/gkill_server を APK の jniLibs へ libgkill_server.so として写す
+// copy_server: release/android_arm64/gkill_server を APK の jniLibs へ libgkill_server.so としてコピーする
 // apk: Gradle の assembleRelease（リリース署名。鍵は ~/.gradle/gradle.properties か環境変数の GKILL_RELEASE_*）で作り、
-//      配布名で release/ の下へ写す。android は先に copy_server を行う
+//      配布名で release/ の下へコピーする。android は先に copy_server を行う
 //
-// 版は package.json の version、versionCode は major*10000+minor*100+patch（androidVersionCode）。
+// バージョンは package.json の version、versionCode は major*10000+minor*100+patch（androidVersionCode）。
 // リポジトリ外の配置スクリプトも同じ決め方をしているので、変えるときはそちらも直すこと。
 
 import fs from 'node:fs'
@@ -57,11 +57,11 @@ export const APK_TARGETS = {
   },
 }
 
-// androidVersionCode は版（1.2.3 / 1.2.3-dev）から versionCode を作る。major*10000+minor*100+patch。接尾辞は捨てる
+// androidVersionCode はバージョン（1.2.3 / 1.2.3-dev）から versionCode を作る。major*10000+minor*100+patch。サフィックスは捨てる
 export function androidVersionCode(version) {
   const [major, minor, patch] = String(version).replace(/-.*$/, '').split('.').map(Number)
   if (!Number.isInteger(major)) {
-    throw new Error(`版 ${version} から versionCode を作れない`)
+    throw new Error(`バージョン ${version} から versionCode を作れない`)
   }
   return major * 10000 + (minor || 0) * 100 + (patch || 0)
 }
@@ -83,9 +83,9 @@ function buildServer(arch) {
   if (!process.env.NDK) {
     throw new Error('環境変数 NDK（Android NDK の場所）が無い。Android 用 gkill_server は CGO が要るので NDK の clang で作る')
   }
-  // embed が空のまま go build すると、コンパイルは通るのに起動即死する exe ができる（gkill-build-test スキル）
+  // embed が空のまま go build すると、コンパイルは通るのに起動直後に終了する exe ができる（gkill-build-test スキル）
   if (!fs.existsSync(EMBED_LOCALES_DIR) || fs.readdirSync(EMBED_LOCALES_DIR).length === 0) {
-    throw new Error('embed が空。先に npm run prepare_install を流すこと')
+    throw new Error('embed が空。先に npm run prepare_install を実行すること')
   }
   const outDir = path.join(RELEASE_DIR, `android_${arch}`)
   fs.mkdirSync(outDir, { recursive: true })
@@ -101,7 +101,7 @@ function buildServer(arch) {
 function copyServerToApk() {
   const from = path.join(RELEASE_DIR, 'android_arm64', 'gkill_server')
   if (!fs.existsSync(from)) {
-    throw new Error(`${path.relative(ROOT, from)} が無い。先に npm run build_android_arm64 を流すこと`)
+    throw new Error(`${path.relative(ROOT, from)} が無い。先に npm run build_android_arm64 を実行すること`)
   }
   const jniDir = path.join(ROOT, 'src', 'android', 'app', 'src', 'main', 'jniLibs', 'arm64-v8a')
   fs.mkdirSync(jniDir, { recursive: true })
@@ -118,7 +118,7 @@ function buildApk(name) {
   const projectDir = path.join(ROOT, target.projectDir)
   const status = runGradlew(projectDir, [target.task, `-PversionName=${version}`, `-PversionCode=${androidVersionCode(version)}`])
   if (status !== 0) throw new Error(`Gradle の ${target.task} が失敗した（終了コード ${status}）`)
-  // 署名鍵が無いと app-release-unsigned.apk になり、ここで見つからずに止まる（debug 署名へ黙って戻らない）
+  // 署名鍵が無いと app-release-unsigned.apk になり、ここで見つからずに止まる（気づかないうちに debug 署名へ戻ることはない）
   const output = path.join(projectDir, target.output)
   if (!fs.existsSync(output)) {
     throw new Error(`${path.relative(ROOT, output)} が無い。リリース署名の鍵（GKILL_RELEASE_*）が渡っていないと未署名の APK になる`)

@@ -17,7 +17,7 @@
 
 ## Decision
 
-`sharedID != ""` の経路では、**共有 `FindQuery` を再評価して許可パス集合を作り**（`shared_file_authz.go` の `collectSharedIDFFilePaths`）、要求パスが集合に無ければ403にする。
+`sharedID != ""` の経路では、**共有 `FindQuery` を再評価して許可パス集合を作り**（`shared_file_authz.go` の `collectSharedIDFFilePaths`）、リクエストされたパスが集合に無ければ403にする。
 
 判定手順は `handle_get_shared_kyous.go` と**同一のものを共有する**。
 
@@ -33,9 +33,9 @@
 
 ## Consequences
 
-パス正規化は `idf_file_url.go` の `cleanRelativeURLPath` と**同一**でなければならない。ずれると、正規化前と後で別のパスとして扱われて**ゲートをすり抜ける**。
+パス正規化は `idf_file_url.go` の `cleanRelativeURLPath` と**同一**でなければならない。ずれると、正規化前と後で別のパスとして扱われて**認可の検査を通り抜ける**。
 
-共有クエリの再評価が配信のたびに走るので、共有ファイルの取得は素の配信より重い。頻度が低い経路なので許容する。
+共有クエリの再評価が配信のたびに走るので、共有ファイルの取得は通常の配信より重い。頻度が低い経路なので許容する。
 
 ## Evidence
 

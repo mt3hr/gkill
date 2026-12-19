@@ -1,6 +1,6 @@
 # 言語・プロセス境界の対応表
 
-gkill では、制御やデータが**言語やプロセスの境目を越えるところ**を、呼び出しグラフでは辿れない。
+gkill では、制御やデータが**言語やプロセスの境目を越えるところ**を、呼び出しグラフではたどれない。
 画面の TypeScript が Go のハンドラを呼ぶとき、両者をつないでいるのは `"/api/add_kmemo"` という**文字列だけ**で、
 CodeGraph や Graphify のような「関数から関数への呼び出し」を集めた道具には、その先が見えない
 （`graphify path "GkillAPI" "HandleGetKyous()"` は「経路なし」になる）。
@@ -8,26 +8,26 @@ CodeGraph や Graphify のような「関数から関数への呼び出し」を
 この資料は、そういう**文字列だけでつながっている箇所を1か所に集めた対応表**である。
 
 - **深さは境目まで。** 境目の手前と向こう（どの画面がそのメソッドを呼ぶか、ハンドラの中で何が起きるか）は、同じ言語の中なので
-  CodeGraph（`codegraph explore "<名前>"`）で辿れる。ここには境目をまたぐ1歩だけを書く。
-- **表は手書きで、`npm run verify_docs` がコードと突き合わせる**（`src/tools/verify_docs.mjs` の `checkCrossBoundaryDoc`）。
+  CodeGraph（`codegraph explore "<名前>"`）でたどれる。ここには境目をまたぐ1歩だけを書く。
+- **表は手書きで、`npm run verify_docs` がコードと比較する**（`src/tools/verify_docs.mjs` の `checkCrossBoundaryDoc`）。
   ルートや呼び出し先が増減すると、どの表のどの行が足りないかをエラーで教える（Web → Go の表は貼ればそのまま通る1行を出す）。
-  表をコードから生成しない理由は [ADR-0709](../adr/0709-api-route-table-single-source.md) と同じ（生成は却下し、ソース走査の突き合わせを採った）。
+  表をコードから生成しない理由は [ADR-0709](../adr/0709-api-route-table-single-source.md) と同じ（生成は却下し、ソースをスキャンして比較する方法を採った）。
 - 各項目の意味や流れの詳細は既存の資料が持つ。API の各フィールドは [api-endpoints.md](api-endpoints.md)、処理の流れは
   [sequence-diagrams.md](sequence-diagrams.md) と [scenario.md](scenario.md)、プラグインの詳細は [plugin-system.md](plugin-system.md)。
 
 ## 0. 読み方と凡例
 
-- 表は `<!-- BOUNDARY-TABLE:<名前>:BEGIN -->` 〜 `END` の目印で囲んである（検査がこの範囲を読む）。1列目のバッククォート内がキー。
+- 表は `<!-- BOUNDARY-TABLE:<名前>:BEGIN -->` 〜 `END` のコメントで囲んである（検査がこの範囲を読む）。1列目のバッククォート内がキー。
   表の直後の `|` で始まらない行は注記。
 - **※** … 命名規則から外れている箇所。規則は「`/api/xxx` ↔ `handle_xxx.go` ↔ `HandleXxx` ↔ TS の `xxx()` ↔ `UsecaseCtx.Xxx` ↔
-  `XxxRequest` / `XxxResponse`」。**※ は外れているときだけ付く**（付け忘れも付けすぎも検査が落とす）ので、※ を追えば名前のずれを全部拾える。
-- **— 非Web** … Web クライアントにアドレスが無いルート（MCP か CLI だけが叩く）。
-- **— アドレスのみ** … GkillAPI にアドレスはあるが、`gkill_fetch` で叩くメソッドが無いもの（括弧内に使い道）。
-- **直接** … ハンドラが usecase を通らず、DAO・リポジトリ・パッケージを直接使う。バッククォート内の字面はハンドラ本体に実在する（検査される）。
-- **他経路** … Web の GkillAPI 以外にそのパスを叩く（または横取りする）もの。`SW`＝Service Worker、`MCP`、`CLI`、`Wear`＝スマホ側 companion、
+  `XxxRequest` / `XxxResponse`」。**※ は外れているときだけ付く**（付け忘れも付けすぎも検査がエラーにする）ので、※ を追えば名前のずれを全部見つけられる。
+- **— 非Web** … Web クライアントにアドレスが無いルート（MCP か CLI だけが呼び出す）。
+- **— アドレスのみ** … GkillAPI にアドレスはあるが、`gkill_fetch` で呼び出すメソッドが無いもの（括弧内に使い道）。
+- **直接** … ハンドラが usecase を通らず、DAO・リポジトリ・パッケージを直接使う。バッククォート内の文字列はハンドラ本体に実在する（検査される）。
+- **他経路** … Web の GkillAPI 以外にそのパスを呼び出す（または横取りする）もの。`SW`＝Service Worker、`MCP`、`CLI`、`Wear`＝スマホ側 companion、
   `配信HTML`＝Go が配る HTML の中のスクリプト。
 - **TS 型** … Go と同じ型名なら `=`。
-- MCP の表（§4）は、ツール全体と「MCP が叩く /api の全体」の一致を検査する。**ツール1つ1つとパスの対応までは検査しない**（呼び出しグラフが要るため）。
+- MCP の表（§4）は、ツール全体と「MCP が呼び出す /api の全体」の一致を検査する。**ツール1つ1つとパスの対応までは検査しない**（呼び出しグラフが要るため）。
 
 ## 1. 境界の全体図
 
@@ -60,12 +60,12 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | パス | M | 認証 | TS（GkillAPI） | 他経路 | Go ハンドラ | 実装ファイル | 委譲先 | Go 型（req / res） | TS 型 |
 |---|---|---|---|---|---|---|---|---|---|
 | `/api/login` | POST | authNone | `login()` | MCP Wear | `HandleLogin` | handle_login.go | 直接: `ConfigDAOs.AccountDAO` / `issueLoginSession`（セッションの発行。自動ログインと共有） | LoginRequest / LoginResponse | = |
-| `/api/local_auto_login` | POST | authNone | `local_auto_login()` | — | `HandleLocalAutoLogin` | handle_local_auto_login.go | 直接: `ConfigDAOs.AccountDAO` / `issueLoginSession`（同じ PC からだけ。印のある一般の利用者がちょうど1人のとき。ADR-0715） | LocalAutoLoginRequest / LocalAutoLoginResponse | = |
+| `/api/local_auto_login` | POST | authNone | `local_auto_login()` | — | `HandleLocalAutoLogin` | handle_local_auto_login.go | 直接: `ConfigDAOs.AccountDAO` / `issueLoginSession`（同じ PC からだけ。許可のフラグが付いた一般の利用者がちょうど1人のとき。ADR-0715） | LocalAutoLoginRequest / LocalAutoLoginResponse | = |
 | `/api/logout` | POST | authNone | `logout()` | — | `HandleLogout` | handle_logout.go | 直接: `getAccountFromSessionID` / `ConfigDAOs.LoginSessionDAO` / `GkillDAOManager.CloseUserRepositories` | LogoutRequest / LogoutResponse | = |
 | `/api/reset_password` | POST | authNone | `reset_password()` | — | `HandleResetPassword` | handle_reset_password.go | 直接: `ConfigDAOs.AccountDAO`（リセット用トークンの発行） | ResetPasswordRequest / ResetPasswordResponse | = |
 | `/api/set_new_password` | POST | authNone | `set_new_password()` | CLI | `HandleSetNewPassword` | handle_set_new_password.go | 直接: `ConfigDAOs.AccountDAO` / `ConfigDAOs.LoginSessionDAO`（全セッション失効） | SetNewPasswordRequest / SetNewPasswordResponse | = |
 | `/api/get_shared_kyous` | POST | authNone | `get_shared_kyous()` | — | `HandleGetSharedKyous` | handle_get_shared_kyous.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` / `collectKyouBundle`（共有者の rep を型別に読む。「HTML で出力」と同じ収集） | GetSharedKyousRequest / GetSharedKyousResponse | = |
-| `/api/urlog_bookmarklet` | POST | authNone | — アドレスのみ（Go が配る HTML の inline script が叩く） | 配信HTML | `HandleURLogBookmarkletAddress` | handle_urlog_bookmarklet_address.go ※ | 直接: `repositories.WriteURLogRep` / `repositories.WriteThroughURLogCache` / `g.sendWebPushToTarget` | URLogBookmarkletRequest / — ※ | — |
+| `/api/urlog_bookmarklet` | POST | authNone | — アドレスのみ（Go が配る HTML の inline script が呼び出す） | 配信HTML | `HandleURLogBookmarkletAddress` | handle_urlog_bookmarklet_address.go ※ | 直接: `repositories.WriteURLogRep` / `repositories.WriteThroughURLogCache` / `g.sendWebPushToTarget` | URLogBookmarkletRequest / — ※ | — |
 | `/api/urlog_bookmarklet_page` | GET | authNone | — アドレスのみ（`use-application-config-view.ts` がブックマークレットの URL に使う） | — | `HandleURLogBookmarkletPage` | handle_urlog_bookmarklet_page.go | 直接: `urlogBookmarkletPageHTML`（HTML を返すだけ） | — / — ※ | — |
 | `/api/get_kyous_mcp` | POST | authNone | `get_kyous_mcp()` | MCP | `HandleGetKyousMCP` | handle_get_kyous_mcp.go | 直接: `g.FindFilter.FindKyous`（usecase の GetKyous は通らない）。Web は rykv の件数カレンダーの「カレンダー表示」が型別ペイロードをまとめて引くのに使う | GetKyousMCPRequest / GetKyousMCPResponse | = |
 | `/api/get_rep_infos_mcp` | POST | authNone | — 非Web | MCP | `HandleGetRepInfosMCP` | handle_get_rep_infos_mcp.go | 直接: `repositories.WriteTargetRepNames` と各 rep 群 | GetRepInfosMCPRequest / GetRepInfosMCPResponse | — |
@@ -78,7 +78,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/get_server_configs` | POST | authSession | `get_server_configs()` | CLI | `HandleGetServerConfigs` | handle_get_server_configs.go | 直接: `ConfigDAOs.ServerConfigDAO` / `ConfigDAOs.AccountDAO` / `ConfigDAOs.RepositoryDAO` | GetServerConfigsRequest / GetServerConfigsResponse | = |
 | `/api/update_application_config` | POST | authSession | `update_application_config()` | — | `HandleUpdateApplicationConfig` | handle_update_application_config.go | 直接: `ConfigDAOs.ApplicationConfigDAO` | UpdateApplicationConfigRequest / UpdateApplicationConfigResponse | = |
 | `/api/update_account_status` | POST | authSession | `update_account_status()` | — | `HandleUpdateAccountStatus` | handle_update_account_status.go | 直接: `ConfigDAOs.AccountDAO` | UpdateAccountStatusRequest / UpdateAccountStatusResponse | = |
-| `/api/update_account_passwordless_local_login` | POST | authSession | `update_account_passwordless_local_login()` | CLI | `HandleUpdateAccountPasswordlessLocalLogin` | handle_update_account_passwordless_local_login.go | 直接: `ConfigDAOs.AccountDAO`（印だけを書き換える。管理者だけ） | UpdateAccountPasswordlessLocalLoginRequest / UpdateAccountPasswordlessLocalLoginResponse | = |
+| `/api/update_account_passwordless_local_login` | POST | authSession | `update_account_passwordless_local_login()` | CLI | `HandleUpdateAccountPasswordlessLocalLogin` | handle_update_account_passwordless_local_login.go | 直接: `ConfigDAOs.AccountDAO`（許可のフラグだけを書き換える。管理者だけ） | UpdateAccountPasswordlessLocalLoginRequest / UpdateAccountPasswordlessLocalLoginResponse | = |
 | `/api/update_user_reps` | POST | authSession | `update_user_reps()` | — | `HandleUpdateUserReps` | handle_update_user_reps.go | 直接: `ConfigDAOs.RepositoryDAO` | UpdateUserRepsRequest / UpdateUserRepsResponse | = |
 | `/api/update_server_configs` | POST | authSession | `update_server_config()` ※ `update_server_configs_address` | — | `HandleUpdateServerConfigs` | handle_update_server_configs.go | 直接: `ConfigDAOs.ServerConfigDAO` / `g.ShutdownHTTPServer`（保存後にサーバを作り直す） | UpdateServerConfigsRequest / UpdateServerConfigsResponse | = |
 | `/api/add_user` | POST | authSession | `add_account()` ※ | CLI | `HandleAddAccount` | handle_add_account.go ※ | 直接: `ConfigDAOs.AccountDAO` / `g.initializeNewUserReps` | AddAccountRequest / AddAccountResponse | = |
@@ -160,8 +160,8 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/commit_tx` | POST | authSessionRepos | `commit_tx()` | — | `HandleCommitTx` | handle_commit_tx.go | 直接: `repositories.CommitTx`（1つの SQLite トランザクション） | CommitTxRequest / CommitTxResponse | CommitTXRequest / CommitTXResponse |
 | `/api/discard_tx` | POST | authSessionRepos | `discard_tx()` | — | `HandleDiscardTX` | handle_discard_tx.go | 直接: `repositories.DiscardTx` | DiscardTxRequest / DiscardTxResponse ※ | DiscardTXRequest / DiscardTXResponse |
 | `/api/delete_kyou_cascade` | POST | authSessionRepos | `delete_kyou_cascade()` | MCP | `HandleDeleteKyouCascade` | handle_delete_kyou_cascade.go | `UsecaseCtx.DeleteKyouCascade` | DeleteKyouCascadeRequest / DeleteKyouCascadeResponse | = |
-| `/api/submit_kftl_text` | POST | authSessionRepos | `submit_kftl_text()` | MCP Wear | `HandleSubmitKFTLText` | handle_submit_kftl_text.go | 直接: `kftl.KFTLStatement` / `kftlIdempotencyStore`（冪等キー） | SubmitKFTLTextRequest / SubmitKFTLTextResponse | = |
-| `/api/export_kyou_html` | POST | authSessionRepos | `export_kyou_html()` | — | `HandleExportKyouHTML` | handle_export_kyou_html.go | 直接: `buildExportPayload`（列ごとに共有ページと同じ収集を通る） / `ConfigDAOs.ApplicationConfigDAO`（焼き込む設定。API キーは空へ潰す） | ExportKyouHTMLRequest / ExportKyouHTMLResponse | = |
+| `/api/submit_kftl_text` | POST | authSessionRepos | `submit_kftl_text()` | MCP Wear | `HandleSubmitKFTLText` | handle_submit_kftl_text.go | 直接: `kftl.KFTLStatement` / `kftlIdempotencyStore`（再送の重複を防ぐキー） | SubmitKFTLTextRequest / SubmitKFTLTextResponse | = |
+| `/api/export_kyou_html` | POST | authSessionRepos | `export_kyou_html()` | — | `HandleExportKyouHTML` | handle_export_kyou_html.go | 直接: `buildExportPayload`（列ごとに共有ページと同じ収集を通る） / `ConfigDAOs.ApplicationConfigDAO`（埋め込む設定。API キーは空文字にする） | ExportKyouHTMLRequest / ExportKyouHTMLResponse | = |
 <!-- BOUNDARY-TABLE:web-routes:END -->
 
 ### 2.2 共有ページ（GkillAPIForSharedKyou）の振る舞い
@@ -180,17 +180,17 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 共有との違いは次のとおり。
 
 - **通信は `gkill_fetch` の1点で止める。** `GkillAPI` の `gkill_fetch` を `protected` にして、出力用の派生が例外にする。
-  メソッドを1本ずつ塞ぐ形に戻してはいけない —— 本体に API が増えたときに黙って漏れ、
-  **オフラインの相手の手元でだけ壊れる**（[ADR-0415](../adr/0415-exported-view-is-a-separate-flag.md)）。
-- **読み取りは焼き込んだ JSON から返す。** 列は `query_id` で引く（サーバを1往復しないので、
-  列の条件は焼いたときの字面のまま持ち回る）。
-- **メディアは `resolve_media_url` が焼き込みの `data:` URI か同名フォルダの相対パスへ差し替える。**
-  原寸の鍵が焼かれていなければサムネイルの鍵へ落ちる（詳細とダイアログが原寸を引くため）。
+  メソッドを1本ずつ止める形に戻してはいけない —— 本体に API が増えたときに気づかないうちに止め忘れ、
+  **オフラインの相手の手元でだけ正しく動かなくなる**（[ADR-0415](../adr/0415-exported-view-is-a-separate-flag.md)）。
+- **読み取りは埋め込んだ JSON から返す。** 列は `query_id` で引く（サーバと通信しないので、
+  列の条件は出力したときの文字列のまま使う）。
+- **メディアは `resolve_media_url` が埋め込みの `data:` URI か同名フォルダの相対パスへ差し替える。**
+  原寸のキーが埋め込まれていなければサムネイルのキーを代わりに使う（詳細とダイアログが原寸を引くため）。
 - 唯一外へ出るのは地図で、地図そのものは Google から読み込む（閲覧者が自分の API キーを入れる導線がある）。
 
 ### 2.4 名前がずれる種類
 
-表の ※ が正本。ここでは種類ごとに例を1つ2つだけ挙げる（全件の一覧は作らない。表とずれるので）。
+表の ※ が基準。ここでは種類ごとに例を1つ2つだけ挙げる（全件の一覧は作らない。表とずれるので）。
 
 - **パスとハンドラ・ファイル名**: `/api/add_user` → `HandleAddAccount`（handle_add_account.go）、`/api/get_tags_by_id` → `HandleGetTagsByTargetID`。
 - **TS のメソッド名とフィールド名**: `get_text_history_by_text_id()` が `get_text_histories_by_text_id_address` を使う。`/api/add_user` の TS は `add_account()`。
@@ -202,7 +202,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 
 ### 3.1 Service Worker
 
-`src/client/serviceWorker.ts` は、画面の `fetch` を横取りしてキャッシュから返すほか、Web Share Target の受け口として自分で `/api` を叩く。
+`src/client/serviceWorker.ts` は、画面の `fetch` を横取りしてキャッシュから返すほか、Web Share Target の受け取り先として自分で `/api` を呼び出す。
 キャッシュのキーは Service Worker と画面側（delete-gkill-cache.ts）がそれぞれ文字列で組むので、片方だけ変えると古いキャッシュが返り続ける。
 
 <!-- BOUNDARY-TABLE:service-worker:BEGIN -->
@@ -210,8 +210,8 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 |---|---|---|
 | `/api/get_kyou` `/api/get_kmemo` `/api/get_kc` `/api/get_urlog` `/api/get_nlog` `/api/get_timeis` `/api/get_mi` `/api/get_lantana` `/api/get_rekyou` `/api/get_mirekyou` `/api/get_git_commit_log` `/api/get_idf_kyou` `/api/get_tags_by_id` `/api/get_texts_by_id` `/api/get_gkill_notifications_by_id` | キャッシュ `gkill-post-kyou-cache`、キー `/cache/api/<型>/<id>`。`force_reget` ならキャッシュを見ずに取り直して入れ替える | 増やしたら delete-gkill-cache.ts の種類の一覧にも足す |
 | `/api/get_plugin_content_html` | 同じキャッシュ、キー `/cache/api/plugin_content_html/<kyou_id>` | |
-| `/api/get_all_rep_names` `/api/get_all_tag_names` `/api/get_mi_board_list` `/api/get_application_config` | キャッシュ `gkill-post-config-cache` | `/api/get_application_config` は share-target の保存でも自分で叩く |
-| `/api/add_urlog` `/api/add_kmemo` | share-target（`/share-target` への POST）を受けて自分で `fetch` する。セッションは Cookie `gkill_session_id` | 保存後に `/saihate?...` へ 303。二重保存は share-target-dedup.ts の台帳で確認へ回す |
+| `/api/get_all_rep_names` `/api/get_all_tag_names` `/api/get_mi_board_list` `/api/get_application_config` | キャッシュ `gkill-post-config-cache` | `/api/get_application_config` は share-target の保存でも自分で呼び出す |
+| `/api/add_urlog` `/api/add_kmemo` | share-target（`/share-target` への POST）を受けて自分で `fetch` する。セッションは Cookie `gkill_session_id` | 保存後に `/saihate?...` へ 303。二重保存は share-target-dedup.ts の重複確認用の記録を見て、利用者への確認に切り替える |
 <!-- BOUNDARY-TABLE:service-worker:END -->
 
 ### 3.2 /api 以外のサーバの経路
@@ -219,7 +219,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 `src/server/gkill/api/gkill_server_api/serve.go` が `/api` の表とは別に登録する経路。画面のパスは vue-router（`src/client/router/index.ts`）と対になる。
 
 <!-- BOUNDARY-TABLE:server-prefix:BEGIN -->
-| 接頭辞 | serve.go での登録 | 対になるもの |
+| プレフィックス | serve.go での登録 | 対になるもの |
 |---|---|---|
 | `/files/` | `HandleFileServe`（handle_file_serve.go。認証は Cookie `gkill_session_id` か共有 ID） | URL を組むのは Go の idf_file_url.go。画面の idf-kyou-view.vue の img / video / audio / a、MCP の `gkill_get_idf_file` |
 | `/zip_cache/` | `HandleZipCacheFileServe`（handle_browse_zip_contents.go） | URL は `/api/browse_zip_contents` の応答に入る。browse-zip-contents-dialog.vue が使う |
@@ -235,15 +235,15 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 
 - **マニュアル**: use-help-dialog.ts と use-tutorial-dialog.ts が `/resources/manual/<言語>/<ページ>.html` を組み、help-dialog.vue / tutorial-dialog.vue の iframe で開く。
 - **ブックマークレット**: 設定画面（use-application-config-view.ts）が作るブックマークレットは GET `/api/urlog_bookmarklet_page` を開き、
-  Go が返す HTML（handle_urlog_bookmarklet_page.go の定数）の中のスクリプトが `/api/urlog_bookmarklet` を叩く。どちらも TS のメソッドは無い。
+  Go が返す HTML（handle_urlog_bookmarklet_page.go の定数）の中のスクリプトが `/api/urlog_bookmarklet` を呼び出す。どちらも TS のメソッドは無い。
 - **Web Push の購読**: 各画面（use-kftl-page.ts・use-rykv-page.ts など6画面）が `pushManager.subscribe` の前後で
   `get_gkill_notification_public_key()` と `register_gkill_notification()` を呼ぶ。届いた通知は serviceWorker.ts の `push` が表示する
   （中身の形は §11 の Web Push の行）。
 
 ## 4. MCP サーバ → /api
 
-`gkill_server mcp`（`src/server/gkill/mcp/`）は gkill_server の**外から** HTTP で `/api` を叩くクライアントで、`gkill/api` を import しない
-（import_graph_test.go が禁止している）。パスも JSON のキーも文字列だけでつながる。叩く入口は gkill_client.go の `GkillClient.CallApi`
+`gkill_server mcp`（`src/server/gkill/mcp/`）は gkill_server の**外から** HTTP で `/api` を呼び出すクライアントで、`gkill/api` を import しない
+（import_graph_test.go が禁止している）。パスも JSON のキーも文字列だけでつながる。呼び出す入口は gkill_client.go の `GkillClient.CallApi`
 （`session_id` と `locale_name` を本文に足し、認証切れなら1回だけログインし直す）。
 
 ### 4.1 ツール
@@ -251,7 +251,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 公開ツール45本。「載るサーバ」は `server_read.go` / `server_write.go` / `server_readwrite.go` の `composeTools(...)` から決まる。
 
 <!-- BOUNDARY-TABLE:mcp-tools:BEGIN -->
-| ツール | 載るサーバ | 叩く /api | 入口 |
+| ツール | 載るサーバ | 呼び出す /api | 入口 |
 |---|---|---|---|
 | `gkill_status` | read write readwrite | `/api/get_application_config` `/api/get_skill_list` | read_handlers.go の `buildStatusPayload` |
 | `gkill_get_mcp_help` | read write readwrite | —（help_topics.go の固定の文面を返す） | read_handlers.go |
@@ -272,12 +272,12 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `gkill_add_nlog` | write readwrite | `/api/add_nlog` | write_handlers.go |
 | `gkill_add_lantana` | write readwrite | `/api/add_lantana` | write_handlers.go |
 | `gkill_add_timeis` | write readwrite | `/api/add_timeis` | write_handlers.go |
-| `gkill_add_mi` | write readwrite | `/api/add_mi`（先に `/api/get_mi_board_list` か `/api/get_application_config` で板を確かめる） | write_handlers.go |
+| `gkill_add_mi` | write readwrite | `/api/add_mi`（先に `/api/get_mi_board_list` か `/api/get_application_config` でボードを確かめる） | write_handlers.go |
 | `gkill_add_kc` | write readwrite | `/api/add_kc` | write_handlers.go |
 | `gkill_add_tag` | write readwrite | `/api/add_tag` | write_handlers.go |
 | `gkill_add_text` | write readwrite | `/api/add_text` | write_handlers.go |
-| `gkill_submit_kftl` | write readwrite | `/api/submit_kftl_text`（冪等キー付き） | write_handlers.go |
-| `gkill_delete_kyou` | write readwrite | 記録は `/api/delete_kyou_cascade`（既定の連鎖削除。画面と同じ1実装）。`cascade:false` と付随データ（tag / text / notification）は §4.2 の取得 → 更新（`is_deleted` を立てる） | write_handlers.go |
+| `gkill_submit_kftl` | write readwrite | `/api/submit_kftl_text`（再送の重複を防ぐキー付き） | write_handlers.go |
+| `gkill_delete_kyou` | write readwrite | 記録は `/api/delete_kyou_cascade`（デフォルトの連鎖削除。画面と同じ1実装）。`cascade:false` と付随データ（tag / text / notification）は §4.2 の取得 → 更新（`is_deleted` を true にする） | write_handlers.go |
 | `gkill_update_kmemo` | write readwrite | §4.2 の取得 → 更新 | write_handlers.go の `runUpdate` |
 | `gkill_update_urlog` | write readwrite | §4.2 の取得 → 更新 | write_handlers.go の `runUpdate` |
 | `gkill_update_nlog` | write readwrite | §4.2 の取得 → 更新 | write_handlers.go の `runUpdate` |
@@ -291,19 +291,19 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `gkill_upload_files` | write readwrite | `/api/upload_files`（`target_rep_name` を省くと先に `/api/get_rep_infos_mcp` で書き込み先の file rep を選ぶ） | upload_files.go |
 | `gkill_add_rekyou` | write readwrite | `/api/get_kyous_mcp`（`target_id` の実在を `count_only` で確かめる）→ `/api/add_rekyou` | write_handlers.go |
 | `gkill_update_rekyou` | write readwrite | §4.2 の取得 → 更新 | write_handlers.go の `runUpdate` |
-| `gkill_add_mirekyou` | write readwrite | `/api/get_kyous_mcp`（`target_id` の実在）→ `/api/add_mirekyou`（板は `gkill_add_mi` と同じく `/api/get_mi_board_list` か `/api/get_application_config`） | write_handlers.go |
+| `gkill_add_mirekyou` | write readwrite | `/api/get_kyous_mcp`（`target_id` の実在）→ `/api/add_mirekyou`（ボードは `gkill_add_mi` と同じく `/api/get_mi_board_list` か `/api/get_application_config`） | write_handlers.go |
 | `gkill_update_mirekyou` | write readwrite | §4.2 の取得 → 更新（先に `/api/get_mi_board_list`） | write_handlers.go の `runUpdate` |
 | `gkill_add_notification` | write readwrite | `/api/get_kyous_mcp`（`target_id` の実在）→ `/api/add_gkill_notification` | write_handlers.go |
 | `gkill_update_notification` | write readwrite | §4.2 の取得 → 更新 | write_handlers.go の `runUpdate` |
 | `gkill_update_idf` | write readwrite | §4.2 の取得 → 更新 | write_handlers.go の `runUpdate` |
 | `gkill_add_skill` | write readwrite | `/api/write_skill_file` | skill_handlers.go |
 | `gkill_update_skill` | write readwrite | `/api/write_skill_file` | skill_handlers.go |
-非公開の `gkill_delete_skill`（skill_delete_tool.go）は `/api/delete_skill` を叩く実装があるが、どのサーバにも載っていない（write_handlers.go でコメントアウト）。
+非公開の `gkill_delete_skill`（skill_delete_tool.go）は `/api/delete_skill` を呼び出す実装があるが、どのサーバにも載っていない（write_handlers.go でコメントアウト）。
 <!-- BOUNDARY-TABLE:mcp-tools:END -->
 
 ### 4.2 data_type と取得・更新の対応
 
-履歴の取得・削除・復元・更新のツールは、data_type からこの表（constants.go の `EntityTargets`）で叩く先を選ぶ。
+履歴の取得・削除・復元・更新のツールは、data_type からこの表（constants.go の `EntityTargets`）で呼び出す先を選ぶ。
 
 <!-- BOUNDARY-TABLE:mcp-entities:BEGIN -->
 | data_type | 取得（get） | 更新（update） |
@@ -332,23 +332,23 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 |---|---|
 | `/.well-known/oauth-protected-resource` `/.well-known/oauth-protected-resource/mcp` | 保護リソースのメタデータ |
 | `/.well-known/oauth-authorization-server` | 認可サーバのメタデータ（oauth_server.go の `GetMetadata`） |
-| `/oauth/authorize` `/authorize` | 認可画面。パスワードはブラウザで SHA-256 にしてから送り、MCP サーバが gkill の `/api/login` を叩いて確かめる |
+| `/oauth/authorize` `/authorize` | 認可画面。パスワードはブラウザで SHA-256 にしてから送り、MCP サーバが gkill の `/api/login` を呼び出して確かめる |
 | `/oauth/token` `/token` | トークン発行（認可コードとリフレッシュトークン） |
 | `/oauth/register` `/register` | 動的クライアント登録 |
-| `/mcp` | JSON-RPC（POST）と SSE（GET）。旧版（`initialize` から始まる）と新しい版（要求ごとに `_meta` で版を名乗る）の両方をここで受ける |
+| `/mcp` | JSON-RPC（POST）と SSE（GET）。旧バージョン（`initialize` から始まる）と新しいバージョン（要求ごとに `_meta` でバージョンを伝える）の両方をここで受ける |
 | `/files/` | ファイルリンク `/files/{token}` を解いて gkill の `/files/` を GET する（read と readwrite だけ） |
-MCP 自身のログイン（stdio でも HTTP でも。gkill_client.go の `GkillClient.Login`）も `/api/login` を叩く。
+MCP 自身のログイン（stdio でも HTTP でも。gkill_client.go の `GkillClient.Login`）も `/api/login` を呼び出す。
 <!-- BOUNDARY-TABLE:mcp-http:END -->
 
-新しい版（modern_protocol.go の `HandleModernMessage`。stdio でも同じ）では、ツールのほかに次のメソッドが `/api` を叩く（ADR-0640）。
+新しいバージョン（modern_protocol.go の `HandleModernMessage`。stdio でも同じ）では、ツールのほかに次のメソッドが `/api` を呼び出す（ADR-0640）。
 
-| メソッド | 叩く /api | 入口 |
+| メソッド | 呼び出す /api | 入口 |
 |---|---|---|
 | `skills/list` `resources/list` | `/api/get_skill_list`（`include_manifest:true`） | skill_resources.go の `listServedSkills` |
 | `skills/get` | `/api/get_skill`（`include_manifest:true`） | skill_resources.go の `getServedSkill` |
 | `resources/read` | `/api/get_skill`（`path` と `max_bytes`） | skill_resources.go の `readSkillResource` |
 
-URI は `skill://<スキル名>/<スキル内のパス>`。digest・size・frontmatter は gkill_server が返した値をそのまま写す。
+URI は `skill://<スキル名>/<スキル内のパス>`。digest・size・frontmatter は gkill_server が返した値をそのままコピーする。
 
 ### 4.4 IDF（ファイル）の3つの渡し方
 
@@ -362,8 +362,8 @@ URI は `skill://<スキル名>/<スキル内のパス>`。digest・size・front
 - APK（`src/android/`）は gkill_server を `jniLibs/arm64-v8a/libgkill_server.so` として同梱し、MainActivity.kt が子プロセスとして起動する。
   渡す引数は `--gkill_home_dir /sdcard/gkill --log debug` だけ（待受アドレスと TLS はサーバ設定に従う）。
 - **URL は標準出力の1行から取る。** Go の close.go の `PrintStartedMessage` が出す `Access your record space at : ...` を、
-  MainActivity.kt の `parseServerUrlLine` が拾って WebView で開く（字面の契約は §11）。
-- Kotlin から `/api` を直接叩く箇所も、WebView と JavaScript の橋渡し（`addJavascriptInterface`）も無い。画面はすべて §2 の経路。
+  MainActivity.kt の `parseServerUrlLine` が読み取って WebView で開く（文字列の取り決めは §11）。
+- Kotlin から `/api` を直接呼び出す箇所も、WebView と JavaScript の橋渡し（`addJavascriptInterface`）も無い。画面はすべて §2 の経路。
 - 逆向き: Go 側が端末のタイムゾーンを `getprop persist.sys.timezone` で読む（fix_timezone.go）。
 
 ## 6. Wear OS
@@ -372,13 +372,13 @@ URI は `skill://<スキル名>/<スキル内のパス>`。digest・size・front
 
 パスは時計（watch_app の GkillWearClient.kt）とスマホ（phone_companion の WearRequestHandler.kt）に**同じ定数が2回**書いてある。
 スマホ側は GkillWearableListenerService.kt が受け、WorkManager（WearRequestWorker.kt）経由で WearRequestHandler.kt が処理する。
-KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
+KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UUID）が付く。
 
 <!-- BOUNDARY-TABLE:wear-datalayer:BEGIN -->
 | パス | 向き | 時計側 | スマホ側 |
 |---|---|---|---|
 | `/gkill/get_templates` | 時計 → スマホ（本文なし） | `sendGetTemplatesRequest()` | `handleGetTemplates()` → `/gkill/templates` |
-| `/gkill/templates` | スマホ → 時計（テンプレート木の JSON） | 受信 | |
+| `/gkill/templates` | スマホ → 時計（テンプレートのツリーの JSON） | 受信 | |
 | `/gkill/submit` | 時計 → スマホ（KFTL テキスト） | `sendSubmitRequest(kftlText, force = false)` | `handleSubmit(force = false)` → `/gkill/submit_result` |
 | `/gkill/submit_force` | 時計 → スマホ（重複確認のあとの明示的な再送） | `sendSubmitRequest(kftlText, force = true)` | `handleSubmit(force = true)` |
 | `/gkill/submit_result` | スマホ → 時計（`OK` / `DUPLICATE` / `ERROR:` + コード） | 受信 | |
@@ -394,7 +394,7 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | パス | GkillApiClient.kt の関数 | 備考 |
 |---|---|---|
 | `/api/login` | `loginWithError()` `login()` | パスワードは SHA-256 の 64 桁 hex（§11） |
-| `/api/get_application_config` | `getKftlTemplateStructJson()` | テンプレート木を取り出す。セッションの生存確認にも使う |
+| `/api/get_application_config` | `getKftlTemplateStructJson()` | テンプレートのツリーを取り出す。セッションの生存確認にも使う |
 | `/api/get_kyous` | `getPlayingTimeis()` | 検索条件は `playing_time` だけ |
 | `/api/get_timeis` | `getPlayingTimeis()` `endTimeis()` | 履歴はサーバが新しい順に返すので先頭が最新版 |
 | `/api/update_timeis` | `endTimeis()` | 最新版に `end_time` を付けて書き戻す |
@@ -416,51 +416,51 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | `/api/get_kyous` | `add_tag`（ルールの検索条件で2回） | add_tag.go |
 | `/api/add_tag` | `add_tag` | add_tag.go |
 | `/api/set_new_password` | `setup`（初期状態の admin と、作った利用者のパスワード） | setup.go |
-| `/api/add_user` | `setup`（利用者が居なければ作る） | setup.go |
+| `/api/add_user` | `setup`（利用者がいなければ作る） | setup.go |
 | `/api/get_server_configs` | `setup`（作った利用者のリセットトークンを取る） | setup.go |
-| `/api/update_account_passwordless_local_login` | `setup`（この実行で作ったアカウントに印を付ける） | setup.go |
+| `/api/update_account_passwordless_local_login` | `setup`（この実行で作ったアカウントに許可のフラグを付ける） | setup.go |
 <!-- BOUNDARY-TABLE:cli-api:END -->
 
 `generate_plugin_cache` は HTTP ではなく、プラグインを `--gkill-build-cache` 付きで直接起動する（§8）。
 
-`install_tools` もサーバとは話さない。`$GKILL_HOME/tools/ffmpeg/installed.json`（今使う版を指す目印）を書き、サーバは動画を扱うときにそれを読む（external_tools.go。ファイル越し）。
+`install_tools` もサーバとは話さない。`$GKILL_HOME/tools/ffmpeg/installed.json`（今使うバージョンを記録したファイル）を書き、サーバは動画を扱うときにそれを読む（external_tools.go。ファイル越し）。
 意味検索のモデルも同じで、`tools/semantic/installed.json` を書き、サーバは意味で検索するときに、`generate_semantic_cache` は始めるときに読む（semantic_model.go）。
 
 **Windows のタスク → `gkill_launcher.exe` → `gkill_server.exe`**（autostart.go が登録する。ADR-1004・ADR-1007）。どちらも登録した後は gkill の外（タスクスケジューラ）が起動するので、呼び出しグラフには出ない。
 
-| タスク（既定の名前） | いつ | 動かすもの | ログ |
+| タスク（デフォルトの名前） | いつ | 動かすもの | ログ |
 |---|---|---|---|
 | `gkill` | ログオン時 | `gkill_launcher [--gkill_home_dir …] [--address …]` → gkill_server（待ち受け） | `logs/gkill_server_console.log` |
 | `gkill_semantic_cache` | 毎日午前3時 | `gkill_launcher --background_job semantic_cache generate_semantic_cache all --max_minutes 120 …` → gkill_server（計算して、上の表の2本の API で送る） | `logs/gkill_semantic_cache_console.log` |
 
 **Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004・ADR-1005・ADR-1006・ADR-1007）。インストーラーは処理を持たず、次を呼ぶだけ。
-呼び出しの形は `src/tools/__tests__/windows_installer.test.mjs` が見張る（サブコマンドを改名すると、Inno のビルドは通るのにインストールの最中に初めて失敗するため）。
+呼び出しの形は `src/tools/__tests__/windows_installer.test.mjs` が検査する（サブコマンドをリネームすると、Inno のビルドは通るのにインストールの最中に初めて失敗するため）。
 
 | いつ | 呼ぶもの | 置き場所 |
 |---|---|---|
 | AI 連携のページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `ai_clients detect` | ai_clients.go |
 | 追加ツールのページを出す直前（`ShouldSkipPage`。`{tmp}` に取り出した exe） | `install_tools --list`・`autostart status` | install_tools.go・autostart.go |
-| ファイルを写す前（`PrepareToInstall`） | `autostart stop`、続けて `{tmp}` の exe で `ai_clients stop --exe <{app} の exe>` | autostart.go・ai_clients.go |
-| ファイルを写した後（`ssPostInstall`） | `setup --account quick\|custom\|keep --components ... [--ai_clients <列> --ai_kind read\|readwrite]` | setup.go |
+| ファイルをコピーする前（`PrepareToInstall`） | `autostart stop`、続けて `{tmp}` の exe で `ai_clients stop --exe <{app} の exe>` | autostart.go・ai_clients.go |
+| ファイルをコピーした後（`ssPostInstall`） | `setup --account quick\|custom\|keep --components ... [--ai_clients <列> --ai_kind read\|readwrite]` | setup.go |
 | `setup` が成功した後（追加ツールのページで選んだとき・無人の `/GKILLTOOLS` と `/GKILLSEMANTICTASK` だけ） | `install_tools <名前> --ignore_path` か `install_tools <名前> --remove`、`autostart register_semantic_cache` か `unregister_semantic_cache` | install_tools.go・autostart.go |
 | アンインストール（`[UninstallRun]`） | `ai_clients stop`・`ai_clients remove --managed`・`autostart unregister`・`install_tools all --remove` | ai_clients.go・autostart.go・install_tools.go |
 
 `setup` はその中で、既存の `/api/set_new_password`・`/api/add_user`・`/api/get_server_configs`・`/api/update_account_passwordless_local_login` を、
-`issueLocalAdminSession` の自己発行セッションで叩く（初回登録画面と同じ API。DB は直接書かない）。
-ログオン時タスクは `gkill_launcher.exe`（`main/gkill_launcher/`）を起動し、ランチャが同じフォルダの `gkill_server.exe` を窓なしで起動する（引数はそのまま渡す）。
+`issueLocalAdminSession` の自己発行セッションで呼び出す（初回登録画面と同じ API。DB は直接書かない）。
+ログオン時タスクは `gkill_launcher.exe`（`main/gkill_launcher/`）を起動し、ランチャが同じフォルダの `gkill_server.exe` をウィンドウなしで起動する（引数はそのまま渡す）。
 
 **`ai_clients` → AI アプリの設定ファイル**（ADR-1005）。プロセスをまたぐつながりで、呼び出しグラフには出ない。AI アプリは書かれた項から `gkill_server.exe --gkill_home_dir <ホーム> mcp --kind <種別>` を stdio で起動する。
 
 | AI アプリ | 書く先 | 書き方 |
 |---|---|---|
-| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json`（MSIX 版は `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\` と、新しい版の `%LOCALAPPDATA%\Claude-Data\claude_*\` も） | JSON の `mcpServers.<名前>` を直接。起動中は書かない |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json`（MSIX 版は `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\` と、新しいバージョンの `%LOCALAPPDATA%\Claude-Data\claude_*\` も） | JSON の `mcpServers.<名前>` を直接。起動中は書かない |
 | Claude Code | `~/.claude.json`（利用者のスコープ） | `claude mcp add/remove --scope user` |
-| ChatGPT・Codex | `~/.codex/config.toml`（`CODEX_HOME` があればそちら） | 目印で囲んだ `[mcp_servers.<名前>]` の塊を直接 |
+| ChatGPT・Codex | `~/.codex/config.toml`（`CODEX_HOME` があればそちら） | 目印のコメントで囲んだ `[mcp_servers.<名前>]` のブロックを直接 |
 | Antigravity | `~/.gemini/config/mcp_config.json` | JSON の `mcpServers.<名前>` を直接 |
 
 ## 8. Go 本体 ↔ プラグイン（stdio の NDJSON）
 
-本体（`src/server/gkill/dao/reps/plugin_repository_impl.go`）がプラグインのバイナリを子プロセスとして起動し、標準入出力に1行1つの JSON を流す。
+本体（`src/server/gkill/dao/reps/plugin_repository_impl.go`）がプラグインのバイナリを子プロセスとして起動し、標準入出力に1行1つの JSON を送る。
 プラグインは SDK（`src/server/gkill/plugin/sdk/`）の `Run` で受ける。**SDK は本体の型を import しない**ので、要求・応答は JSON のキーだけでつながる。
 
 ### 8.1 コマンド
@@ -486,9 +486,9 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 <!-- BOUNDARY-TABLE:plugin-flags:BEGIN -->
 | フラグ | 意味 | 渡す側 |
 |---|---|---|
-| `--gkill-plugin-dir` | プラグインの置き場所（manifest.json と config.json がある） | 本体・generate_plugin_cache |
+| `--gkill-plugin-dir` | プラグインのフォルダ（manifest.json と config.json がある） | 本体・generate_plugin_cache |
 | `--gkill-user-id` | 利用者 ID | 本体・generate_plugin_cache |
-| `--gkill-protocol-version` | プロトコルの版 | 本体・generate_plugin_cache |
+| `--gkill-protocol-version` | プロトコルのバージョン | 本体・generate_plugin_cache |
 | `--gkill-build-cache` | キャッシュを同期で作って終了する（stdio のループに入らない） | generate_plugin_cache だけ |
 | `--gkill-init-config` | config.json が無ければ雛形を作って終了する（stdio のループに入らない） | setup だけ（`--plugin_language` を渡されたとき） |
 | `--gkill-language` | `--gkill-init-config` で作る雛形の説明（`_comment` など）を書く言語。無ければ OS の言語 | setup だけ（`--gkill-init-config` に添える） |
@@ -496,7 +496,7 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 
 - 結果行: `--gkill-build-cache` のときプラグインは標準出力に `built` か `no_cache` を1行出し、generate_plugin_cache.go がそれで成否を決める（§11）。`--gkill-init-config` のときは `config_ready` を1行出し、setup_plugin_language.go がそれで成否を決める（ADR-0323）。
 - 個別のプラグインは `--gkill-print-manifest` / `--gkill-print-config` を自分で見る（SDK の外）。setup は `--plugin_archive_sources` を渡されたとき、`--gkill-print-config` の出力に `archive_sources` があるプラグインにだけ書く（setup_plugin_archive.go。ADR-0324）。
-- 環境変数: `GKILL_HOME`（キャッシュの置き場所を決める。cache_path.go）、`GKILL_LOG_LEVEL`・`GKILL_LOG_ROTATE_MAX_BYTES`・`GKILL_LOG_ROTATE_KEEP`（ログ）。
+- 環境変数: `GKILL_HOME`（キャッシュの保存先を決める。cache_path.go）、`GKILL_LOG_LEVEL`・`GKILL_LOG_ROTATE_MAX_BYTES`・`GKILL_LOG_ROTATE_KEEP`（ログ）。
 - ファイル: `$GKILL_HOME/plugins/<利用者>/<プラグイン>/manifest.json`（項目は plugin_manifest.go）と `config.json`、
   `$GKILL_HOME/caches/plugin_cache/<利用者>/<プラグイン>/cache.db`（本体の `clear_cache` も同じ場所を組む）。
 
@@ -509,52 +509,52 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | キー | 向き | 送る側 → 受ける側 |
 |---|---|---|
 | `gkill_plugin_loader_ready` | iframe → 親 | 読み込み用の小さな HTML → plugin-html-view.vue |
-| `gkill_plugin_html` | 親 → iframe | plugin-html-view.vue → 読み込み用 HTML（本文を差し込む） |
-| `gkill_iframe_dblclick` | iframe → 親 | 差し込んだスクリプト → plugin-html-view.vue |
+| `gkill_plugin_html` | 親 → iframe | plugin-html-view.vue → 読み込み用 HTML（本文を挿入する） |
+| `gkill_iframe_dblclick` | iframe → 親 | 挿入したスクリプト → plugin-html-view.vue |
 | `gkill_iframe_size` | iframe → 親 | プラグインの HTML → plugin-html-view.vue（高さの調整） |
 | `gkill_theme` | 親 → iframe | plugin-html-view.vue / use-plugin-config-dialog.ts → プラグインの HTML |
-| `gkill_plugin_config` | iframe → 親 | 設定画面の HTML → use-plugin-config-dialog.ts（親が `/api/post_plugin_config` を叩く） |
+| `gkill_plugin_config` | iframe → 親 | 設定画面の HTML → use-plugin-config-dialog.ts（親が `/api/post_plugin_config` を呼び出す） |
 | `gkill_plugin_config_result` | 親 → iframe | use-plugin-config-dialog.ts → 設定画面の HTML |
 <!-- BOUNDARY-TABLE:post-message:END -->
 
 ## 10. デスクトップ版と子プロセス
 
-- **デスクトップ版**（`src/server/gkill/main/gkill/main.go`）: astilectron のウィンドウで gkill を開き、注入したスクリプトが
-  `open_in_default_browser: <URL>` を送ると、Go がそれを受けて既定のブラウザで開く（common.go の `Openbrowser`）。
+- **デスクトップ版**（`src/server/gkill/main/gkill/main.go`）: astilectron のウィンドウで gkill を開き、画面に挿入したスクリプトが
+  `open_in_default_browser: <URL>` を送ると、Go がそれを受けてデフォルトのブラウザで開く（common.go の `Openbrowser`）。
 - **サーバが起動する外部コマンド**: サムネイルと動画は ffmpeg / ffprobe / vips（idf_thumb_file_server.go、idf_video_file_server.go。場所は external_tools が決める: `$GKILL_HOME/tools/ffmpeg/` → PATH。vips は PATH だけ）、
   ファイル・フォルダを開くのはサーバ設定のコマンド（handle_open_file.go、handle_open_directory.go）、Android の `getprop`（§5）。
 
-## 11. 両言語で揃え続ける契約
+## 11. 両言語で同じ内容に保つ取り決め
 
-呼び出しではないが、両側が同じ値を持っていないと黙って壊れるもの。**1列目に字面がある行は、検査が置き場所の全ファイルにその字面があるかを見る**
-（置き場所はパスの末尾）。字面で見られない契約は `—` にし、守っているテストがあれば4列目に書く。
+呼び出しではないが、両側が同じ値を持っていないとエラーも出ずに正しく動かなくなるもの。**1列目に文字列がある行は、検査が置き場所の全ファイルにその文字列があるかを見る**
+（置き場所はパスの末尾）。文字列で確認できない取り決めは `—` にし、確かめているテストがあれば4列目に書く。
 
 <!-- BOUNDARY-TABLE:contracts:BEGIN -->
-| 字面 | 契約 | 置き場所 | 守るもの |
+| 文字列 | 取り決め | 置き場所 | 確かめるもの |
 |---|---|---|---|
-| `Access your record space at :` | Android が WebView で開く URL を拾う起動行 | `gkill_server_api/close.go` `mt3hr/gkill/MainActivity.kt` | MainActivityUnitTest.kt（Kotlin 側）・print_started_message_test.go（Go 側） |
+| `Access your record space at :` | Android が WebView で開く URL を読み取る起動時の行 | `gkill_server_api/close.go` `mt3hr/gkill/MainActivity.kt` | MainActivityUnitTest.kt（Kotlin 側）・print_started_message_test.go（Go 側） |
 | `ERR000002` `ERR000013` `ERR000238` `ERR000373` | 認証切れのエラーコード（再ログインの合図） | `message/error_codes.go` `api/gkill-api.ts` `mcp/gkill_client.go` | — |
 | `gkill_session_id` | `/files/` の認証に使う Cookie 名 | `gkill_server_api/handle_file_serve.go` `api/gkill-api.ts` `client/serviceWorker.ts` `mcp/gkill_client.go` | — |
 | `password_sha256` | ログイン要求のキー（パスワードの SHA-256、64 桁 hex） | `req_res/login_request.go` `req_res/login-request.ts` `companion/GkillApiClient.kt` `mcp/gkill_client.go` | — |
-| `idempotency_key` `create_app` | KFTL 送信の任意項目（冪等キーと記録元アプリ） | `req_res/submit_kftl_text_request.go` `companion/GkillApiClient.kt` | handle_submit_kftl_text_test.go |
-| `/mood` | 気分記録の ASCII 接頭辞（時計が組む KFTL テキスト） | `kftl/kftl_factory.go` `kftl/kftl-prefixes.ts` `data/LantanaKftl.kt` | kftl_statement_test.go（Go が同じ文字列を読めること） |
-| `/share-target` | Web Share Target の受け口 | `vite.config.ts` `classes/share-target-dedup.ts` | — |
-| `thumb=400x400` | HTML 出力が焼き込むメディアの鍵（画面がサムネイルを引くときの問い合わせと同じ形）。外れると鍵が食い違い、**出力したファイルがその画像を取りに通信する** | `gkill_server_api/export_media.go` `classes/use-idf-kyou-view.ts` | export_media_test.go |
-| `/gkill/` | スマホ側が受ける Data Layer の接頭辞 | `phone_companion/src/main/AndroidManifest.xml` `companion/WearRequestHandler.kt` | — |
+| `idempotency_key` `create_app` | KFTL 送信の任意項目（再送の重複を防ぐキーと記録元アプリ） | `req_res/submit_kftl_text_request.go` `companion/GkillApiClient.kt` | handle_submit_kftl_text_test.go |
+| `/mood` | 気分記録の ASCII プレフィックス（時計が組む KFTL テキスト） | `kftl/kftl_factory.go` `kftl/kftl-prefixes.ts` `data/LantanaKftl.kt` | kftl_statement_test.go（Go が同じ文字列を読めること） |
+| `/share-target` | Web Share Target の受け取り先 | `vite.config.ts` `classes/share-target-dedup.ts` | — |
+| `thumb=400x400` | HTML 出力が埋め込むメディアのキー（画面がサムネイルを引くときの問い合わせと同じ形）。外れるとキーが食い違い、**出力したファイルがその画像を取りに通信する** | `gkill_server_api/export_media.go` `classes/use-idf-kyou-view.ts` | export_media_test.go |
+| `/gkill/` | スマホ側が受ける Data Layer のプレフィックス | `phone_companion/src/main/AndroidManifest.xml` `companion/WearRequestHandler.kt` | — |
 | `built` `no_cache` | generate_plugin_cache の結果行 | `plugin/sdk/sdk.go` `common/generate_plugin_cache.go` | — |
-| — | i18n の文言。`src/locales/*.json` を TS は import し、Go は `copy_i18n_to_app_embed` で埋め込みへ複写して読む（embed.go） | i18n.ts / embed.go | i18n-completeness.test.ts（ロケール間のキーの一致だけ。Go が使う ID の実在は未検査） |
-| — | エラーコードの帯。サーバは `ERR000xxx`、クライアント専用は `ERR9xxxxx` | error_codes.go / gkill_error.ts | — |
-| — | error_kind（誰の問題か）と reason（何が起きたか）の語彙 | error_kind.go・error_reason.go / error-hints.ts | error-hints.test.ts（Go の定数を読んで突き合わせる） |
-| — | 検索条件 FindQuery の JSON（null は未使用、`[]` は0件指定） | find_query.go / find-kyou-query.ts / MCP の constants.go / CLI の add_tag.go / companion は `playing_time` だけ | 突き合わせのテストは無い |
+| — | i18n の文言。`src/locales/*.json` を TS は import し、Go は `copy_i18n_to_app_embed` で埋め込みへコピーして読む（embed.go） | i18n.ts / embed.go | i18n-completeness.test.ts（ロケール間のキーの一致だけ。Go が使う ID の実在は未検査） |
+| — | エラーコードの番号の範囲。サーバは `ERR000xxx`、クライアント専用は `ERR9xxxxx` | error_codes.go / gkill_error.ts | — |
+| — | error_kind（誰の問題か）と reason（何が起きたか）に使う値の一覧 | error_kind.go・error_reason.go / error-hints.ts | error-hints.test.ts（Go の定数を読んで比較する） |
+| — | 検索条件 FindQuery の JSON（null は未使用、`[]` は0件指定） | find_query.go / find-kyou-query.ts / MCP の constants.go / CLI の add_tag.go / companion は `playing_time` だけ | 比較するテストは無い |
 | — | 旧形式（`use_*`）の検索条件の移行を3実装で揃える | find_query_legacy_json.go / normalize-legacy-find-kyou-query-json.ts / MCP の constants.go | 各テストが自前のキー一覧を持つ（互いには読まない） |
-| — | KFTL の日本語の接頭辞（`ーー` など）は i18n の `KFTL_*` と同じ値を Go が持つ | kftl_factory.go / src/locales | — |
-| — | data_type の文字列（`kmemo`、`mirekyou_create` など） | Go の各 rep・MCP の constants.go / kyou.ts ほか | 突き合わせのテストは無い |
+| — | KFTL の日本語のプレフィックス（`ーー` など）は i18n の `KFTL_*` と同じ値を Go が持つ | kftl_factory.go / src/locales | — |
+| — | data_type の文字列（`kmemo`、`mirekyou_create` など） | Go の各 rep・MCP の constants.go / kyou.ts ほか | 比較するテストは無い |
 | — | `create_app` の値（`gkill_kftl`・`gkill_wear`・`gkill_share`・`gkill_add_tag`・`gkill_mcp_*`） | handle_submit_kftl_text.go / GkillApiClient.kt / serviceWorker.ts / add_tag.go / MCP | — |
-| — | KFTL テンプレートの木。Go は中身を解釈せず保存し、形の正本は TS | application_config.go / kftl-template-element-data.ts / TemplateNode.kt | — |
+| — | KFTL テンプレートの木。Go は中身を解釈せず保存し、形の定義元は TS | application_config.go / kftl-template-element-data.ts / TemplateNode.kt | — |
 | — | パスワードを SHA-256 の 64 桁 hex にする処理（3実装） | use-login-view.ts / companion の MainActivity.kt / oauth_html.go | — |
 | — | Web Push の中身（通知と更新通知の2つの形） | gkill_notificater.go・web_push.go / serviceWorker.ts の `push` | — |
 | — | サーバ設定の JSON のキー | server_config.go / server-config.ts | gkill-api.test.ts |
-| — | デスクトップ版の `open_in_default_browser:`（注入スクリプトと受け手が同じ main.go にある） | main.go | — |
+| — | デスクトップ版の `open_in_default_browser:`（挿入するスクリプトと受け取る側が同じ main.go にある） | main.go | — |
 <!-- BOUNDARY-TABLE:contracts:END -->
 
 ## 12. 要求/応答のファイル名が対にならない組

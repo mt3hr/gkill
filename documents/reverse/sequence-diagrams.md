@@ -17,7 +17,7 @@ sequenceDiagram
     API->>AccDAO: GetAccount(user_id)
     AccDAO-->>API: Account
     API->>API: アカウント有効性チェック<br>(IsEnable, パスワードリセット中でないか)
-    API->>API: パスワード照合<br>(Argon2id, constant-time)
+    API->>API: パスワード検証<br>(Argon2id, constant-time)
     API->>API: ローカルユーザ判定<br>(localhost/127.0.0.1/[::1])
     API->>SesDAO: AddLoginSession<br>(UUID, user_id, device, 30日期限)
     SesDAO-->>API: OK
@@ -55,7 +55,7 @@ sequenceDiagram
 > **応答をどちらも成功にしている理由**: ログアウトはべき等であってほしいこと、
 > 与えた `session_id` が有効だったかどうかを応答から読み取れるようにしたくないこと、
 > 期限切れのセッションでログアウトを押した利用者がエラーで手詰まりにならないこと。
-> `/api/logout` は `wrapNoAuth` なので誰でも叩ける。`session_id` は122ビットの UUIDv4 で
+> `/api/logout` は `wrapNoAuth` なので誰でも呼び出せる。`session_id` は122ビットの UUIDv4 で
 > 当てられるものではないが、未認証で届く書き込み操作をなくしておく。
 
 ## 3. パスワード設定（リセットトークン使用）
@@ -84,7 +84,7 @@ sequenceDiagram
     API->>AccDAO: GetAccount(user_id)
     AccDAO-->>API: Account
 
-    API->>API: リセットトークン照合<br>（constant-time + 期限72h）
+    API->>API: リセットトークンを確認<br>（constant-time + 期限72h）
     alt 不一致
         API-->>UI: ERR000247
     else 一致したが期限切れ
@@ -96,7 +96,7 @@ sequenceDiagram
     AccDAO-->>API: OK
 
     API->>SesDAO: DeleteLoginSessionsByUserID(user_id)
-    Note over SesDAO: そのユーザの全セッションを削除<br>他端末のログインも落ちる
+    Note over SesDAO: そのユーザの全セッションを削除<br>他端末のログインも切れる
     SesDAO-->>API: OK
 
     API-->>UI: {messages}
@@ -108,7 +108,7 @@ sequenceDiagram
 - **クライアントは平文パスワードを送らない**。送るのは SHA256 の64桁hex で、サーバはそれを資格情報として Argon2id にかける。ワイヤ形式は旧方式から変えていないので、MCP・Wear OS・gkill_autolog が保存している値はそのまま使える
 - **トークンは単回使用**。設定に成功すると `PASSWORD_RESET_TOKEN` と `PASSWORD_RESET_TOKEN_EXPIRATION` を NULL にする
 - **全セッションを失効させる**ので、パスワードを変えていなくても設定しなおした時点で全端末がログアウトされる。セッションだけを保存していて再ログインの材料を持たないもの（HTTP/OAuth モードの MCP サーバ）は再認可が必要になる
-- このエンドポイントは `wrapNoAuth`。認可はリセットトークンだけが担うので、レート制限と constant-time 照合が効いている
+- このエンドポイントは `wrapNoAuth`。認可はリセットトークンだけが担うので、レート制限と constant-time の比較が必要になる
 
 ## 4. Kyou データ追加（例: Kmemo）
 
@@ -173,7 +173,7 @@ sequenceDiagram
 
 ## 6. Kyou データ削除（論理削除・連鎖削除）
 
-連鎖削除の探索と書き込みはサーバの1実装（`usecase.DeleteKyouCascade`）で、画面と MCP の `gkill_delete_kyou`（既定で連鎖）が
+連鎖削除の探索と書き込みはサーバの1実装（`usecase.DeleteKyouCascade`）で、画面と MCP の `gkill_delete_kyou`（デフォルトで連鎖）が
 同じ `/api/delete_kyou_cascade` を呼ぶ（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)）。
 
 ```mermaid
@@ -199,7 +199,7 @@ sequenceDiagram
     loop 幅優先・訪問済みidで循環を止める・最大深さ32
         UC->>Rep: GetTags / GetTexts / GetNotifications ByTargetID
         UC->>Rep: GetReKyous / GetMiReKyous ByTargetID
-        Rep-->>UC: 付随データ / 参照元（id ごとに最新版、削除済みは辿らない）
+        Rep-->>UC: 付随データ / 参照元（id ごとに最新版、削除済みはたどらない）
     end
 
     Note over UC: ② 削除フェーズ（1つの txID。update_time は全件同じ値）
@@ -241,7 +241,7 @@ sequenceDiagram
     API->>API: usecase 層で query.OnlyLatestData = true (強制)
     API->>Filter: FindKyous(query, repos)
     Filter->>Filter: selectMatchRepsFromQuery<br>(検索対象リポジトリの選定)
-    Note right of Filter: RepType / mi板 / 画像のみ で候補を絞る。<br>rep名(FindQuery.Reps)は「1つでも選ばれたラッパを<br>残す」枝刈りにだけ使い、**キャッシュrepのまま**登録する
+    Note right of Filter: RepType / miボード / 画像のみ で候補を絞る。<br>rep名(FindQuery.Reps)は「1つでも選ばれたラッパを<br>残す」事前の絞り込みにだけ使い、**キャッシュrepのまま**登録する
     Filter->>Repos: 選ばれたリポジトリから取得
     Note right of Repos: KmemoReps, KCReps,<br>LantanaReps, MiReps,<br>NlogReps, URLogReps,<br>TimeIsReps, IDFKyouReps,<br>ReKyouReps, MiReKyouReps,<br>GitCommitLogReps, GPSLogReps,<br>PluginReps
     Repos-->>Filter: Kyou候補
@@ -258,35 +258,35 @@ sequenceDiagram
 
 > **rep名での絞り込みは「どのリポジトリを検索するか」ではなく「どの結果を残すか」で行う。**
 >
-> インメモリキャッシュ（既定 `--cache_in_memory=true`）では、型ごとに1個のキャッシュrepへ畳まれ、
-> その配下に端末別の重複登録を含む数百個の生repがぶら下がる。かつては rep名が指定されると
-> `UnWrap()` でラッパを剥がして**生のディスクrepを検索対象に登録**していたため、
-> **rep名を必ず送るGUIの検索が毎回キャッシュを丸ごとバイパス**していた
-> （実データで十数個のキャッシュrepが数百個の生repに展開され、git だけで1窓あたり十数秒）。
-> `--cache_reps_local` のローカルコピー層も同時に剥がれ、クエリが外付けドライブ上の元DBへ戻っていた。
+> インメモリキャッシュ（デフォルト `--cache_in_memory=true`）では、型ごとに1個のキャッシュrepへまとめられ、
+> その配下に端末別の重複登録を含む数百個の元のrepが入る。かつては rep名が指定されると
+> `UnWrap()` でラッパを取り除いて**ディスク上の元のrepを検索対象に登録**していたため、
+> **rep名を必ず送るGUIの検索が毎回キャッシュをまったく使わない**状態だった
+> （実データで十数個のキャッシュrepが数百個の元のrepに展開され、git だけで1つの検索期間あたり十数秒）。
+> `--cache_reps_local` のローカルコピー層も同時に外れ、クエリが外付けドライブ上の元DBへ戻っていた。
 >
-> いまは `UnWrap()` を「そのラッパに選ばれた実repが1つでもあるか」の**枝刈り判定にだけ**使い、
+> いまは `UnWrap()` を「そのラッパに選ばれた実repが1つでもあるか」の**事前の絞り込みの判定にだけ**使い、
 > `MatchReps` にはキャッシュrepをそのまま入れる。実際にどの行を残すかは
 > `filterKyousByRepName` が `Kyou.RepName` で決める（キャッシュ表は行ごとに実rep名を持つ）。
 >
-> 枝刈りは省けない。省くと「キャッシュOFF」「1種別だけチェック」「一致0件」が
-> いまの0コストから全rep検索（プラグインへのプロセス間通信を含む）に化ける。
+> 事前の絞り込みは省けない。省くと「キャッシュOFF」「1種別だけチェック」「一致0件」が
+> いまの「ほとんど何もしない」状態から全rep検索（プラグインへのプロセス間通信を含む）に変わる。
 >
-> **落とし穴**（コメントとテストで固定してある）:
+> **落とし穴**（コメントとテストで確かめてある）:
 >
 > | # | 決まりごと | 破ったときの症状 |
 > |---|---|---|
-> | 1 | 本文ヒット由来の2本目の検索にも絞り込みをかける | 語句がテキストに当たった記録だけ絞り込みをすり抜ける |
-> | 2 | 全部落ちたIDはキーごと消す（空スライスを残さない） | 後段が `kyous[0]` を見て panic |
-> | 3 | `Reps == nil` は「未指定」。`len()` で判定しない | 非nil空との区別が消え、全件が落ちる |
-> | 4 | `RepName` が空の行は残す | キャッシュへの write-through は呼び出し側の値をそのまま INSERT するので追加直後の行は空。落とすと**いま追加した記録が最大1分間一覧から消える** |
-> | 5 | `dao/reps` 側には置かない | ReKyou / MiReKyou のワード委譲が利用者のクエリをそのまま `FindKyousSequential` へ渡すため、チェックしていないrepに参照先を持つリポストが黙って語句検索に当たらなくなる |
+> | 1 | 本文ヒット由来の2本目の検索にも絞り込みをかける | 語句がテキストに一致した記録だけ絞り込まれずに残る |
+> | 2 | 全部除外されたIDはキーごと消す（空スライスを残さない） | 後の処理が `kyous[0]` を見て panic |
+> | 3 | `Reps == nil` は「未指定」。`len()` で判定しない | 非nil空との区別が消え、全件が除外される |
+> | 4 | `RepName` が空の行は残す | キャッシュへの write-through は呼び出し側の値をそのまま INSERT するので追加直後の行は空。除外すると**いま追加した記録が最大1分間一覧から消える** |
+> | 5 | `dao/reps` 側には置かない | ReKyou / MiReKyou のワード委譲が利用者のクエリをそのまま `FindKyousSequential` へ渡すため、チェックしていないrepに参照先を持つリポストが、エラーも出ずに語句検索に一致しなくなる |
 >
-> 4 の裏返しとして、**書き込み側が実在しないrep名を入れてはいけない**。
-> この関数は非空のrep名を「実在するが選ばれていないrep」とみなして落とすので、
-> 合成した名前を渡されると記録が黙って消える。実例: `commit_tx` は一時リポジトリから
+> 4 とは逆に、**書き込み側が実在しないrep名を入れてはいけない**。
+> この関数は非空のrep名を「実在するが選ばれていないrep」とみなして除外するので、
+> 合成した名前を渡されると記録がエラーを出さずに消える。実例: `commit_tx` は一時リポジトリから
 > 読み直した記録を write-through していたが、`GetXxxByTXID` は `? AS REP_NAME` に
-> 一時repの名前（`"KmemoTemp"` / `"KC_TEMP"` …）を差し込んで返すため、
+> 一時repの名前（`"KmemoTemp"` / `"KC_TEMP"` …）を入れて返すため、
 > **メモ帳構文で書いた記録だけが一覧から丸ごと消えていた**。
 > 直すのは常に書き込み側で、ここに `*Temp` の例外を足さない。
 
@@ -304,7 +304,7 @@ sequenceDiagram
     participant Repos as GkillRepositories
 
     User->>UI: KFTLテキスト入力<br>(プレフィックス付き複数行)
-    Note over UI: 行ラベルは TS の分類器で即時。<br>打鍵が止まって300ms後に parse_kftl_text で<br>おかしな行をピンクに（書かない解析）
+    Note over UI: 行ラベルは TS の分類器で即時。<br>入力が止まって300ms後に parse_kftl_text で<br>誤りのある行をピンクに（書かない解析）
     User->>UI: 保存ボタン or 「！」入力
     UI->>API: POST /api/parse_kftl_text<br>{session_id, kftl_text}（送信対象タブの本文）
     API-->>UI: {invalid_lines, tags, tag_groups, mi_board_names, record_count}
@@ -312,7 +312,7 @@ sequenceDiagram
         UI-->>User: 行番号つきのエラー（送らない）
     end
     UI->>UI: collect_unknown_tags(tags) / collect_unknown_mi_boards(mi_board_names)<br>(use-kftl-view.ts)
-    alt 未使用のタグ・板名が含まれる
+    alt 未使用のタグ・ボード名が含まれる
         UI-->>User: 「新しいタグです。追加しますか？」と確認
         User->>UI: 承認（do_submit(skip_unknown_tag_check=true) で再送）
     end
@@ -342,7 +342,7 @@ sequenceDiagram
     API-->>UI: {messages, created: [{id, data_type, updated}]}
     UI->>UI: parse_kftl_text の tag_groups を組ごとにタグ履歴へ積む<br>（保存が確定してから。record_added_tag_history）
     loop created[]
-        UI->>API: POST /api/get_kyou（引き直し）
+        UI->>API: POST /api/get_kyou（再取得）
         UI->>UI: registered_kyou / updated_kyou を emit
     end
     UI-->>User: 保存成功メッセージ・タブを閉じる
@@ -350,20 +350,20 @@ sequenceDiagram
 
 > **解釈と書き込みはサーバの1実装**（[ADR-0507](../adr/0507-kftl-single-implementation-on-server.md)）。内容の無い記録は書く前に行別エラー（[ADR-0508](../adr/0508-kftl-blank-records-are-input-errors.md)）。
 > 2026-09-15 までブラウザは TS でパースして `add_*` を1つの TXID で fan-out していたが、Go だけに入った修正が
-> Web に届かない事故が繰り返されたので、Wear / MCP と同じ `submit_kftl_text` に寄せた。TS の `classes/kftl/` は
-> 行ラベルの分類器だけで、「おかしな行」は `parse_kftl_text`（`kftl.KFTLStatement.Analyze`。`submit` と同じ
+> Web に届かない問題が繰り返されたので、Wear / MCP と同じ `submit_kftl_text` に統一した。TS の `classes/kftl/` は
+> 行ラベルの分類器だけで、誤りのある行は `parse_kftl_text`（`kftl.KFTLStatement.Analyze`。`submit` と同じ
 > `prepareRequests` を通る）の `invalid_lines` で塗る。
-> **新規タグ・板名の確認ゲート**はクライアント側の処理。`do_submit(skip_unknown_tag_check, skip_unknown_mi_board_check)`
-> （`use-kftl-view.ts` の `do_submit()`）が `parse_kftl_text` の `tags` / `mi_board_names` を既存の構造と突き合わせ、
+> **新規タグ・ボード名の確認ゲート**はクライアント側の処理。`do_submit(skip_unknown_tag_check, skip_unknown_mi_board_check)`
+> （`use-kftl-view.ts` の `do_submit()`）が `parse_kftl_text` の `tags` / `mi_board_names` を既存の構造と比べ、
 > 打ち間違いで似たタグが増えるのを防ぐ。サーバ側は確認の有無を関知しない。
 > 同じ応答の `tag_groups`（記録ごとのタグの組。タグの無い記録は入れない）は、保存が確定してから組ごとに
 > タグ履歴（追加画面のタグ欄の候補）へ積む。`record_count` は繰り返しを展開したあとの書き込み候補数
-> （応答の正本は `req_res/parse_kftl_text_response.go`）。
+> （応答の定義元は `req_res/parse_kftl_text_response.go`）。
 > なお `do_submit()` の先頭には `is_requested_submit` の二重送信ガードがある
 > （同 `do_submit()` の先頭）。サーバが1回の送信で全部書くため、二重送信すると Kyou が丸ごと重複登録される。
 >
 > 確認ダイアログを挟むと `do_submit()` は1回の保存操作で2〜3回呼ばれる。**送信対象のタブは
-> `do_submit(target_tab_id, ...)` の引数で渡す**（持ち越し用の `submit_target_tab_id` を
+> `do_submit(target_tab_id, ...)` の引数で渡す**（確認のあいだ送信先を覚えておく `submit_target_tab_id` を
 > 読むのは確認からの続行だけ）。gkill のフローティングダイアログは非モーダルなので、
 > 確認中でも背後のタブバーは押せてしまう。
 > 保存に成功すると、そのタブは閉じる（0枚になるなら空のタブが1枚できる）。
@@ -445,7 +445,7 @@ sequenceDiagram
     User->>UI: 編集ダイアログで終了日時を空欄にして保存
     UI->>API: POST /api/update_timeis<br>{timeis: {ID, END_TIME=null}}
     API->>TimeIsRep: AddTimeIsInfo(timeis)
-    Note right of TimeIsRep: END_TIME=null の版が最新になり<br>稼働中状態へ戻る<br>(MCP の gkill_update_timeis<br>end_time:null も同じ経路)
+    Note right of TimeIsRep: END_TIME=null のバージョンが最新になり<br>稼働中状態へ戻る<br>(MCP の gkill_update_timeis<br>end_time:null も同じ経路)
     TimeIsRep-->>API: OK
     API-->>UI: {updated_timeis}
 ```
@@ -600,7 +600,7 @@ sequenceDiagram
     Note over Client,MCP: 2. 動的クライアント登録（RFC 7591）
 
     Client->>MCP: POST /oauth/register<br>{client_name, redirect_uris}
-    MCP->>MCP: client_id生成・永続化<br>(mcp_oauth_read_state.json)
+    MCP->>MCP: client_id生成・保存<br>(mcp_oauth_read_state.json)
     MCP-->>Client: {client_id, client_id_issued_at}
 
     Note over Client,MCP: 3. 認可コード取得（PKCE + RFC 8707）
@@ -619,7 +619,7 @@ sequenceDiagram
 
     Client->>MCP: POST /oauth/token<br>{grant_type=authorization_code,<br>code, code_verifier, client_id,<br>redirect_uri, resource}
     MCP->>MCP: 認可コード消費（ワンタイム）<br>PKCE検証: SHA256(verifier)==challenge<br>resource/redirect_uri/client_id一致確認
-    MCP->>MCP: アクセストークン生成（TTL=1時間）<br>リフレッシュトークン生成（TTL=30日）<br>session_idをトークンに紐づけ・永続化
+    MCP->>MCP: アクセストークン生成（TTL=1時間）<br>リフレッシュトークン生成（TTL=30日）<br>session_idをトークンに紐づけ・保存
     MCP-->>Client: {access_token, refresh_token,<br>token_type: "Bearer", expires_in: 3600}
 
     Note over Client,MCP: 5. データアクセス
@@ -633,17 +633,17 @@ sequenceDiagram
     Note over Client,MCP: 6. トークンリフレッシュ（ローテーション）
 
     Client->>MCP: POST /oauth/token<br>{grant_type=refresh_token,<br>refresh_token, client_id}
-    MCP->>MCP: 旧リフレッシュトークン削除<br>新アクセストークン + 新リフレッシュトークン発行<br>永続化(mcp_oauth_read_state.json)
+    MCP->>MCP: 旧リフレッシュトークン削除<br>新アクセストークン + 新リフレッシュトークン発行<br>保存(mcp_oauth_read_state.json)
     MCP-->>Client: {access_token: "new",<br>refresh_token: "new", expires_in: 3600}
 ```
 
 ### 補足
 
-- **トークン永続化:** リフレッシュトークンとDCRクライアント登録は `$GKILL_HOME/configs/` 配下に保存（Read: `mcp_oauth_read_state.json`、Write: `mcp_oauth_write_state.json`、ReadWrite: `mcp_oauth_readwrite_state.json`）。サーバ再起動後も再認証不要
+- **トークンの保存:** リフレッシュトークンとDCRクライアント登録は `$GKILL_HOME/configs/` 配下に保存（Read: `mcp_oauth_read_state.json`、Write: `mcp_oauth_write_state.json`、ReadWrite: `mcp_oauth_readwrite_state.json`）。サーバ再起動後も再認証不要
 - **アクセストークン:** インメモリのみ（サーバ再起動で失効、リフレッシュトークンで再発行可能）
-- **PKCE:** S256（SHA-256）のみ。plain は verifier==challenge のため受理しない（メタデータの広告も S256 のみ）
+- **PKCE:** S256（SHA-256）のみ。plain は verifier==challenge のため受け付けない（メタデータに載せるのも S256 のみ）
 - **RFC 8707（Resource Indicators）:** 認可〜トークン交換で `resource` パラメータを引き回し、一致を検証
-- **scope はサーバ種別ごとに1値**（read=`gkill:read` / write=`gkill:write` / readwrite=`gkill:readwrite`。正本はエントリスクリプトの `START_SPEC` 1箇所）。metadata・authorize の既定値・トークン発行・Bearer 受理検証がすべて同じ1値から生成され、不一致な scope は認可時 400、コード交換・refresh 時 `invalid_scope`（旧 scope の code / refresh token は失効）、Bearer 受理時 403 `insufficient_scope` で拒否される。**2026-08-30 より前に発行されたトークンや別種サーバのトークンは再認可が必要**
+- **scope はサーバ種別ごとに1値**（read=`gkill:read` / write=`gkill:write` / readwrite=`gkill:readwrite`。定義元はエントリスクリプトの `START_SPEC` 1箇所）。metadata・authorize のデフォルト値・トークン発行・Bearer の検証がすべて同じ1値から生成され、不一致な scope は認可時 400、コード交換・refresh 時 `invalid_scope`（旧 scope の code / refresh token は失効）、Bearer の検証時 403 `insufficient_scope` で拒否される。**2026-08-30 より前に発行されたトークンや別種サーバのトークンは再認可が必要**
 - **認可ログイン画面の同意表示:** アプリ名（DCR の `client_name`）・許可する操作（scope の意味と書き込み可否の強調）・接続先（issuer）を表示する
 - **既知の制限:** ChatGPT はOAuth認証・初回データ取得は成功するが、cursorベースのページング継続時にプラットフォーム側で問題が発生する
 
@@ -694,7 +694,7 @@ sequenceDiagram
 ### 補足
 
 - **MSG000080**: ZIP内容の閲覧成功時に返されるメッセージコード
-- **キャッシュ**: 展開済みZIPは利用者ID・リポジトリ名・ZIPの絶対パスのSHA1をキーに `$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}/` へ永続化される。同一ZIPファイルの再アクセス時は展開をスキップしてキャッシュから直接返却する
+- **キャッシュ**: 展開済みZIPは利用者ID・リポジトリ名・ZIPの絶対パスのSHA1をキーに `$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}/` へ保存される。同一ZIPファイルの再アクセス時は展開をスキップしてキャッシュから直接返却する
 - **利用者の分離**: `/zip_cache/` の配信はセッションから引いた利用者のディレクトリを起点に固定される。URLには利用者IDが現れないため、他人のキャッシュを指名できない
 - **Service Worker**: `/zip_cache/.*` は Service Worker の denylist に追加されており、キャッシュされない
 
@@ -755,7 +755,7 @@ sequenceDiagram
     PluginMgr-->>API: []PluginRepository
     API->>API: last_error / last_build_error を<br>RedactEnvironmentSpecific で伏せる
     API-->>Caller: {plugins: [{name, version, description, data_type, rep_name, rep_names,<br>emits_kyou, provides, is_alive, process_running, last_error,<br>typed_index, gps_index}, ...]}
-    Note right of Caller: MCP のみ last_error / last_build_error を落とし<br>has_last_error / has_last_build_error にする
+    Note right of Caller: MCP のみ last_error / last_build_error を除き<br>has_last_error / has_last_build_error にする
     Caller-->>Client: プラグイン一覧
 ```
 
@@ -763,7 +763,7 @@ sequenceDiagram
 `last_error` はプラグインプロセスの stderr 末尾で、索引構築の失敗理由はそこには出ない
 （そちらは `typed_index.last_build_error`。詳細は [plugin-system.md](plugin-system.md) の
 「インメモリ索引」節）。どちらも端末のディレクトリ構成を含むため、Go 側は返す直前に伏せ、
-MCP はさらに中身ごと落として有無だけを返す（[ADR-0707](../adr/0707-redact-environment-specific-strings.md)）。
+MCP はさらに中身ごと取り除いて有無だけを返す（[ADR-0707](../adr/0707-redact-environment-specific-strings.md)）。
 
 ---
 
@@ -802,7 +802,7 @@ sequenceDiagram
 ## 22. プラグイン設定保存（post_plugin_config）
 
 > **管理者専用**（[ADR-0714](../adr/0714-plugin-config-is-admin-only.md)）。
-> iframe には `allow-same-origin` を与えていないので、設定フォームは自力で API を叩けない。
+> iframe には `allow-same-origin` を与えていないので、設定フォームは自力で API を呼び出せない。
 > iframe が `postMessage({ gkill_plugin_config: {...} })` で親に依頼し、親（ダイアログ）が
 > このエンドポイントを呼ぶ。結果は `{ gkill_plugin_config_result: { ok, error } }` で iframe へ返す。
 > MCP は `post_plugin_config` を公開していない（プラグインツールは読み取り専用）。
@@ -888,15 +888,15 @@ sequenceDiagram
 `get_plugin_content_html` を経由する。かつては1件ずつ取る専用ツールがあったが、N件読むのに
 ツール呼び出しが N+1 回必要で LLM のターンを浪費していたため、いまは `gkill_get_kyous` の
 `include_plugin_content` で同じレスポンスへ埋め込む。表示用の CSS/JS がバイト数の大半を占めるため、
-MCP 側は既定で HTML をプレーンテキストへ変換する。
+MCP 側はデフォルトで HTML をプレーンテキストへ変換する。
 
-同一プラグインへは必ず1件ずつ直列に投げる。gkill 側は1プラグイン1並列なので
+同一プラグインへは必ず1件ずつ順に送る。gkill 側は1プラグイン1並列なので
 同時発行しても順番待ちが伸びるだけで、待ちきれなかったぶんは `ErrPluginBusy` になる。
-呼び出し元のキャンセルではプロセスは落ちない。回収するのは gkill 自身のデッドラインだけ。
+呼び出し元のキャンセルではプロセスは終了しない。回収するのは gkill 自身のデッドラインだけ。
 
-（2026-08-06以前は期限を排他ロックの前に張っていたため、ロック待ちで期限を食い潰し、
+（2026-08-06以前は期限を排他ロックの前に設定していたため、ロック待ちで期限を使い切り、
 期限切れ時の `Process.Kill()` でプラグインプロセスが回収されていた。
-MCPの読み取りが原因でユーザーのプラグインが落ちるのはこれが理由だった。）
+MCPの読み取りが原因でユーザーのプラグインが終了させられるのはこれが理由だった。）
 
 ```mermaid
 sequenceDiagram
@@ -919,7 +919,7 @@ sequenceDiagram
         API-->>IN: {html, messages, errors}
         alt 成功
             IN->>HT: htmlToText(html)
-            HT-->>IN: text（既定 4000 文字で打ち切り）
+            HT-->>IN: text（デフォルト 4000 文字で打ち切り）
             IN->>IN: payload.content_text / content_status="ok"|"truncated"
         else 失敗
             IN->>IN: payload.content_status="error"<br>そのrepの残りは投げず "rep_error" で skip
@@ -934,7 +934,7 @@ sequenceDiagram
 ## 24. 「HTML で出力」（export_kyou_html）
 
 共有ページと同じ収集（`kyou_bundle_collector.go`）を列ごとに通し、記録と付随データを和集合で1回だけ持って
-1枚の HTML（またはそれと同名フォルダを入れた ZIP）に焼き込む。出力したファイルは通信をしない（地図だけ例外）。
+1枚の HTML（またはそれと同名フォルダを入れた ZIP）に埋め込む。出力したファイルは通信をしない（地図だけ例外）。
 決定と却下案は ADR-0415 / ADR-0421 / ADR-0422 / ADR-0712 / ADR-0713 / ADR-0903。
 
 ```mermaid
@@ -950,23 +950,23 @@ sequenceDiagram
     User->>Share: サイドバーの共有フッター →「HTML エクスポート」
     Share-->>Dialog: requested_export_kyou_html（ラッパが開く）
     User->>Dialog: 対象（全部の列 / フォーカス中の列）・含めるもの・メディア・出力の形を選ぶ
-    Dialog->>API: POST /api/export_kyou_html<br>{screen, columns[], include_*, media_mode, output_format, 予算}
+    Dialog->>API: POST /api/export_kyou_html<br>{screen, columns[], include_*, media_mode, output_format, 容量の上限}
     API->>API: 選べない組み合わせを収集の前に弾く（ERR000454）
-    API->>API: ガワ（embed の template.html）を読む（無ければ ERR000455）
-    API->>API: 設定を焼く前に地図のキーを空へ潰し、<br>チェックされていない名前を木から刈る
+    API->>API: 出力テンプレート（embed の template.html）を読む（無ければ ERR000455）
+    API->>API: 設定を埋め込む前に地図のキーを空文字にし、<br>チェックされていない名前をツリーから取り除く
     loop 列ごと
         API->>Collector: 列の検索条件で記録・型別データ・付随データ
         Note right of Collector: リポストの型別データは<br>列に出た記録の ID で絞る（ADR-0422）
         Collector-->>API: bundle（和集合へ足す）
     end
-    API->>Collector: リポストの参照先を ID で引く（最大3段）
-    API->>Media: 画像・動画・添付・IDF の本文（予算の範囲で）
-    Media-->>API: 焼いたもの + 落とした件数の警告
+    API->>Collector: リポストの参照先を ID で引く（最大3階層）
+    API->>Media: 画像・動画・添付・IDF の本文（容量の上限の範囲で）
+    Media-->>API: 埋め込むデータ + 除外した件数の警告
     opt プラグインの本文を含める
         API->>Plugin: プラグイン固有の記録だけ本文を問い合わせる（最大200件・直列）
         Plugin-->>API: 本文 + 失敗・上限の警告
     end
-    API->>API: JSON を焼き込み、単一 HTML か HTML ＋同名フォルダの ZIP にする
+    API->>API: JSON を埋め込み、単一 HTML か HTML ＋同名フォルダの ZIP にする
     API-->>Dialog: {file_name, html | zip_base64, partial,<br>messages: [警告 MSG000096..., 成功 MSG000095]}
     Dialog-->>User: ファイルを保存し、警告はフィードに残す
 ```
@@ -1006,7 +1006,7 @@ sequenceDiagram
         API-->>UI: {errors: [{error_code: "ERR000004"}]}
         UI-->>User: パスワードリセット中エラー表示
     else パスワード不一致
-        API->>API: Argon2id照合 → 不一致
+        API->>API: Argon2id検証 → 不一致
         API-->>UI: {errors: [{error_code: "ERR000005"}]}
         UI-->>User: パスワード不正エラー表示
     end

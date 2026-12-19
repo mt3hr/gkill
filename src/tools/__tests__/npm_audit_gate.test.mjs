@@ -1,8 +1,8 @@
 // Nightly の npm audit の判定（npm_audit_gate.mjs）のテスト。
 //
 // 例外リストは「修正版の無い開発用依存の advisory だけを、条件付きで通す」ためのもの。条件が1つ緩むと
-// 例外もエラーも出ないまま本番依存の脆弱性や修正版の出た advisory が Nightly を素通りし、リリースゲートまで
-// 緑になる（ゲートは Nightly の run 単位の success しか見ない）。どの条件で落ちるかをここで固定する。
+// 例外もエラーも出ないまま本番依存の脆弱性や修正版の出た advisory が Nightly で検出されずに通り、リリースゲートまで
+// 成功になる（ゲートは Nightly の run 単位の success しか見ない）。どの条件で失敗になるかをここで固定する。
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,7 +48,7 @@ const BRACES_EXCEPTION = {
 const NOW = new Date('2024-01-01T00:00:00Z')
 
 describe('npm_audit_gate: npm audit の出力を読む', () => {
-  test('via のオブジェクトだけを advisory として拾い、連鎖（文字列の via）は数えない', () => {
+  test('via のオブジェクトだけを advisory として取り込み、連鎖（文字列の via）は数えない', () => {
     const advisories = parseAuditReport(report(CHAINED))
     expect(advisories).toEqual([
       {
@@ -84,11 +84,11 @@ describe('npm_audit_gate: npm audit の出力を読む', () => {
     expect(() => parseAuditReport(JSON.stringify({ auditReportVersion: 2 }))).toThrow('形が想定と違う')
   })
 
-  test('high 以上のエントリがあるのに advisory を拾えなければ投げる（via の形が変わっても黙って 0 件にしない）', () => {
+  test('high 以上のエントリがあるのに advisory を読み取れなければ投げる（via の形が変わってもそのまま 0 件として通さない）', () => {
     const onlyChains = { micromatch: CHAINED.micromatch, 'fast-glob': CHAINED['fast-glob'] }
-    expect(() => parseAuditReport(report(onlyChains))).toThrow('advisory を拾えない')
+    expect(() => parseAuditReport(report(onlyChains))).toThrow('advisory を読み取れない')
     const asString = { braces: { ...CHAINED.braces, via: ['GHSA-aaaa-bbbb-cccc'] } }
-    expect(() => parseAuditReport(report(asString))).toThrow('advisory を拾えない')
+    expect(() => parseAuditReport(report(asString))).toThrow('advisory を読み取れない')
   })
 
   test('advisory の ID は URL の GHSA、無ければ npm の source 番号', () => {
@@ -96,7 +96,7 @@ describe('npm_audit_gate: npm audit の出力を読む', () => {
     expect(advisoryId({ url: '', source: 1000002 })).toBe('npm:1000002')
   })
 
-  test('high 以上を落とす。知らない severity も落とす側に倒す', () => {
+  test('high 以上を失敗とする。不明な severity も失敗として扱う', () => {
     expect(['info', 'low', 'moderate'].map((s) => isAtLeast(s))).toEqual([false, false, false])
     expect(['high', 'critical', 'unknown'].map((s) => isAtLeast(s))).toEqual([true, true, true])
   })
@@ -105,7 +105,7 @@ describe('npm_audit_gate: npm audit の出力を読む', () => {
 describe('npm_audit_gate: 例外リストを読む', () => {
   const text = (exceptions) => JSON.stringify({ exceptions })
 
-  test('5項目そろった例外を読む（余計な項目は落とす）', () => {
+  test('5項目そろった例外を読む（余計な項目は無視する）', () => {
     expect(parseAllowlist(text([{ ...BRACES_EXCEPTION, extra: 'x' }]))).toEqual([BRACES_EXCEPTION])
   })
 
@@ -149,18 +149,18 @@ describe('npm_audit_gate: 判定', () => {
     expect(r.warnings).toEqual([])
   })
 
-  test('例外リストに無い high 以上は落とす', () => {
+  test('例外リストに無い high 以上は失敗とする', () => {
     const r = evaluateAudit({ full, prod: [], allowlist: [], now: NOW })
     expect(r.ok).toBe(false)
     expect(r.failures.map((f) => f.reason)).toEqual(['例外リストに無い'])
   })
 
-  test('moderate 以下は例外リストに無くても落とさない', () => {
+  test('moderate 以下は例外リストに無くても失敗にしない', () => {
     const moderate = full.map((a) => ({ ...a, severity: 'moderate' }))
     expect(evaluateAudit({ full: moderate, prod: moderate, allowlist: [], now: NOW }).ok).toBe(true)
   })
 
-  test('本番依存に出たら例外リストにあっても落とす（例外は開発用依存にしか効かない）', () => {
+  test('本番依存に出たら例外リストにあっても失敗とする（例外は開発用依存にだけ適用する）', () => {
     const r = evaluateAudit({ full, prod: full, allowlist: [BRACES_EXCEPTION], now: NOW })
     expect(r.ok).toBe(false)
     expect(r.failures).toHaveLength(1)
@@ -169,19 +169,19 @@ describe('npm_audit_gate: 判定', () => {
     expect(r.warnings).toEqual([])
   })
 
-  test('advisory の対象範囲が変わったら落とす（修正版が出た可能性）', () => {
+  test('advisory の対象範囲が変わったら失敗とする（修正版が出た可能性）', () => {
     const r = evaluateAudit({ full, prod: [], allowlist: [{ ...BRACES_EXCEPTION, range: '<=3.0.2' }], now: NOW })
     expect(r.ok).toBe(false)
     expect(r.failures[0].reason).toContain('対象範囲')
   })
 
-  test('パッケージ名が違えば落とす', () => {
+  test('パッケージ名が違えば失敗とする', () => {
     const r = evaluateAudit({ full, prod: [], allowlist: [{ ...BRACES_EXCEPTION, package: 'micromatch' }], now: NOW })
     expect(r.ok).toBe(false)
     expect(r.failures[0].reason).toContain('パッケージ名')
   })
 
-  test('見直し期限の当日までは通し、翌日（UTC）から落とす', () => {
+  test('見直し期限の当日までは通し、翌日（UTC）から失敗とする', () => {
     const allowlist = [BRACES_EXCEPTION]
     expect(evaluateAudit({ full, prod: [], allowlist, now: new Date('2024-03-01T23:00:00Z') }).ok).toBe(true)
     const r = evaluateAudit({ full, prod: [], allowlist, now: new Date('2024-03-02T00:00:00Z') })
@@ -189,7 +189,7 @@ describe('npm_audit_gate: 判定', () => {
     expect(r.failures[0].reason).toContain('見直し期限')
   })
 
-  test('当たる advisory が無い例外は警告だけ出し、落とさない', () => {
+  test('該当する advisory が無い例外は警告だけ出し、失敗にしない', () => {
     const r = evaluateAudit({ full: [], prod: [], allowlist: [BRACES_EXCEPTION], now: NOW })
     expect(r.ok).toBe(true)
     expect(r.warnings).toHaveLength(1)
@@ -198,7 +198,7 @@ describe('npm_audit_gate: 判定', () => {
 })
 
 describe('npm_audit_gate: npm の呼び方', () => {
-  test('npm run 経由なら npm-cli.js を node で直接叩く', () => {
+  test('npm run 経由なら npm-cli.js を node で直接呼び出す', () => {
     const inv = npmInvocation({ env: { npm_execpath: '/x/npm-cli.js' }, platform: 'win32', execPath: '/node' })
     expect(inv).toEqual({ command: '/node', prefix: ['/x/npm-cli.js'] })
   })

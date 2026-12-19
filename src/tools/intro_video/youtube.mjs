@@ -1,11 +1,11 @@
 // YouTube へ上げる一式（`npm run intro_video_youtube -- --lang ja|en|all`）。
 // つないだ動画（build/video/out/<動画>/<lang>/。intro_video_compose の --join か --all が作る）から、build/video/youtube/<lang>/ に次を置く:
-//   <名前>.<lang>.mp4              字幕を焼き込まない版（字幕は SRT を別に上げる。焼き込むと YouTube の字幕と二重になる）
+//   <名前>.<lang>.mp4              字幕を埋め込まない動画（字幕は SRT を別に上げる。埋め込むと YouTube の字幕と二重になる）
 //   <名前>.<lang>.srt              字幕
 //   <名前>.<lang>.title.txt        タイトル
 //   <名前>.<lang>.description.txt  概要欄（紹介・リンク・チャプター・注意書き・クレジット）
 //   playlist.txt                   再生リストの名前と説明
-// 文面は narration/youtube.<lang>.json。撮影の版とチャプターの時刻と声の表記は、撮影と合成の結果から入れる（手で写さない）。
+// 文面は narration/youtube.<lang>.json。撮影のバージョンとチャプターの時刻と声の表記は、撮影と合成の結果から入れる（手動で書き写さない）。
 // 上げるところまではしない（利用者がブラウザで上げる。設定の一覧は README の「YouTube へ上げる」）。
 import fs from 'node:fs'
 import path from 'node:path'
@@ -27,24 +27,24 @@ export function parseYoutubeArgs(argv) {
     let lang = 'all'
     for (let i = 0; i < argv.length; i++) {
         const [key, inlineValue] = argv[i].split(/=(.*)/s, 2)
-        if (key !== '--lang') throw new Error(`知らない引数です: ${argv[i]}`)
+        if (key !== '--lang') throw new Error(`不明な引数です: ${argv[i]}`)
         lang = inlineValue ?? argv[++i]
     }
     if (lang !== 'all' && !TTS_LANGS.includes(lang)) throw new Error(`--lang は ${TTS_LANGS.join(' / ')} / all のどれかです: ${lang}`)
     return { langs: lang === 'all' ? [...TTS_LANGS] : [lang] }
 }
 
-// 撮影に使った gkill の版。撮影が timeline.json に残した `gkill_server: <版>` から読む。
-// 残っていないテイク（何も入っていない VM にリリースのインストーラーを入れるところから撮る v1_setup）は飛ばし、版がばらばらなら止める
+// 撮影に使った gkill のバージョン。撮影が timeline.json に残した `gkill_server: <バージョン>` から読む。
+// 残っていないテイク（何も入っていない VM にリリースのインストーラーを入れるところから撮る v1_setup）は飛ばし、バージョンがばらばらなら止める
 export function captureVersion(timelines) {
     const versions = new Set()
     for (const { take, sampleData } of timelines) {
         if (sampleData === undefined || sampleData === null) continue
         const match = /^gkill_server:\s*v?(\d+\.\d+\.\d+)\b/m.exec(sampleData)
-        if (!match) throw new Error(`${take} の timeline.json の sampleData から版を読めません: ${sampleData}`)
+        if (!match) throw new Error(`${take} の timeline.json の sampleData からバージョンを読めません: ${sampleData}`)
         versions.add(match[1])
     }
-    if (versions.size !== 1) throw new Error(versions.size === 0 ? '撮影に使った版の記録がありません' : `撮影に使った版がそろっていません: ${[...versions].join(' / ')}`)
+    if (versions.size !== 1) throw new Error(versions.size === 0 ? '撮影に使ったバージョンの記録がありません' : `撮影に使ったバージョンがそろっていません: ${[...versions].join(' / ')}`)
     return [...versions][0]
 }
 
@@ -70,7 +70,7 @@ export function checkYoutubeText({ title, description }) {
     if (bytes > YOUTUBE_LIMITS.descriptionBytes) throw new Error(`概要欄が長すぎます（${bytes} バイト。上限 ${YOUTUBE_LIMITS.descriptionBytes}）: ${title}`)
     if (/[<>]/.test(title + description)) throw new Error(`タイトルと概要欄に < と > は使えません: ${title}`)
     const left = /\{[a-z]+\}/i.exec(title + description)
-    if (left) throw new Error(`置き換えられていない印が残っています: ${left[0]}（${title}）`)
+    if (left) throw new Error(`置き換えられていないプレースホルダーが残っています: ${left[0]}（${title}）`)
 }
 
 function writeLang(lang) {

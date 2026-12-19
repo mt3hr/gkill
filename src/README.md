@@ -138,7 +138,7 @@ npm run go_install
 5. `locales/` → `server/gkill/api/embed/i18n/locales/` にコピー
 6. `build_manuals`（`resources/manual_src/` → `build/manual/`）
 7. `build/manual/` → `server/gkill/api/embed/manual/` にコピー
-8. `build_export_template`（`vite.export.config.ts` で単一ファイル HTML ガワを `build/export/template.html` に生成 → `server/gkill/api/embed/export/` にコピー）
+8. `build_export_template`（`vite.export.config.ts` で単一ファイルの HTML 出力テンプレートを `build/export/template.html` に生成 → `server/gkill/api/embed/export/` にコピー）
 9. `go install`
 
 **前提条件:**
@@ -152,18 +152,18 @@ npm run go_install
 | `dev.mjs` | `npm run dev` のラッパー。`--api` を `GKILL_API_PROXY_TARGET` に変換して Vite に渡す |
 | `manual_build.mjs` | マニュアル生成の共有ロジック（`manual_src` のフラグメント + `_layout.html`） |
 | `build_manuals.mjs` | `resources/manual_src/` → `build/manual/` の書き出し |
-| `build_export_template.mjs` | HTML 出力用の単一ファイルガワをビルドし `embed/export/` へ配置する |
+| `build_export_template.mjs` | HTML 出力用の単一ファイルのテンプレートをビルドし `embed/export/` へ配置する |
 | `manual_a11y.mjs` | マニュアル HTML のアクセシビリティ補正（`<caption>` 付与・`th` の `scope` 等） |
 | `manual_ascii_fix.mjs` | マニュアル原稿の記号正規化 |
 | `extract_manual_src.mjs` | 生成済みマニュアルから `manual_src` フラグメントを抽出（移行用） |
 | `verify_docs.mjs` | docs CI。件数・リンク・参照パス・Mermaid・マニュアルを検証 |
 | `verify_release_artifacts.mjs` | リリース成果物の存在確認・同梱プラグインの zip の中身・APK 署名検証・リリースゲート記録との一致 |
-| `verify_release_gate.mjs` | リリースゲート（`npm run verify_release_gate`。`release` の先頭）。作業ツリーがクリーン・必須10スイートの attestation が HEAD の tree と一致・GitHub の CI / Nightly が緑でなければ止める |
+| `verify_release_gate.mjs` | リリースゲート（`npm run verify_release_gate`。`release` の先頭）。作業ツリーがクリーン・必須10スイートの attestation が HEAD の tree と一致・GitHub の CI / Nightly が成功していなければ止める |
 | `run_test_suite.mjs` | `npm run test_*` / `verify_docs` の実体。スイート成功時に `test_attestation.local.json` へ作業ツリーの tree hash を記録する |
 | `attestation.mjs` | attestation の共有ライブラリ（git ヘルパ・記録・評価関数・GitHub API） |
 | `put_version_info.mjs` | `npm run put_version_info_embed` の実体（`version.json`。`tree_hash` を含む） |
 | `test_plugins.mjs` | `npm run test_plugins` / `npm run vet_plugins` の実体。`src/plugins/` 配下の各 Go モジュール（独立プラグイン）へ `go test` / `go vet` を回す |
-| `gradle_test.mjs` | `npm run test_android` / `npm run test_wear_os` の実体（Gradle ラッパーの OS 吸収） |
+| `gradle_test.mjs` | `npm run test_android` / `npm run test_wear_os` の実体（Gradle ラッパーを OS ごとに使い分ける） |
 | `npm_audit_gate.mjs` | Nightly の npm audit 判定ゲート（`npm_audit_allowlist.json` の例外適用） |
 | `codeql.mjs` | `npm run codeql` の実体（CI 相当設定でのローカル CodeQL 実行） |
 | `license_getter.mjs` | 依存ライブラリのライセンス一覧を生成する（`npm run license_getter`） |

@@ -13,18 +13,18 @@
 
 MCP から IDF（ファイル・画像・動画）の実体へ届く経路は4つあった。
 
-| 経路 | 効く条件 |
+| 経路 | 使える条件 |
 |---|---|
 | `file_url` / `file_url_full` | HTTP 接続。`gkill_get_kyous` の IDF ペイロードへ自動注入 |
 | `file_path` | stdio 接続 **かつ** gkill への接続元が loopback |
-| `gkill_get_idf_file`（base64） | どこでも。`GKILL_MCP_MAX_FILE_BYTES`（既定8MB）で打ち切り |
+| `gkill_get_idf_file`（base64） | どこでも。`GKILL_MCP_MAX_FILE_BYTES`（デフォルト8MB）で打ち切り |
 | `gkill_get_idf_file_path` | rep 名とファイル名から絶対パスを引く |
 
 最後の1つが**固有の到達性を1つも持っていなかった**。
 動く条件は `isLocalTransport`（MCP 側）と `isLocalRequest`（Go 側）の AND だが、
 `gkill_get_kyous` のペイロードに `file_path` が載る条件も同じ2つの AND
 （`handle_get_kyous_mcp.go` が同じ `isLocalRequest` を見る）。
-片方だけ真になる組み合わせが存在しないので、**`file_path` の真部分集合**でしかない。
+片方だけ true になる組み合わせが存在しないので、**`file_path` の一部**でしかない。
 
 さらに悪いことに、2本の IDF ツールは互いを指していた。
 `get_idf_file` はサイズ超過時に「`get_idf_file_path` を使え」と案内するが、
@@ -70,21 +70,21 @@ README は「AIはこのURLを **Bearer無しでGET** すればバイトを取�
   ログ上 `/files/` は0件で「URL 経路が本命」と読めたが、そのログは `http_request` 記録が
   `a510fbc2`（2026-08-19）で入った直後の2日ぶんしかなく、中身はほぼ点検のトラフィックだった。
   利用者に実際の操作を1回してもらったところ、増えたのは `gkill_get_idf_file` の3回で
-  `/files/` は0件のまま。**消していたら画像生成の参照が丸ごと壊れていた。**
+  `/files/` は0件のまま。**消していたら画像生成の参照が全部使えなくなっていた。**
   0件を「使われていない」と読まなかったのが分かれ目
-- **`file_url` を消して base64 に一本化する** — 8MB を超える実体の受け渡し口が無くなり、
-  人間にリンクを渡す用途も潰れる。用途が違うのでどちらも要る
+- **`file_url` を消して base64 に一本化する** — 8MB を超える実体の受け渡し手段が無くなり、
+  人間にリンクを渡す用途にも使えなくなる。用途が違うのでどちらも要る
 - **`/api/get_idf_file_path`（Go）だけ残す** — 呼び出し元は削除した MCP ツールだけだった。
   Vue クライアントも Wear OS も使っていない（`gkill-api.test.ts` の
   `NON_WEB_CLIENT_ADDRESSES` に「MCPサーバ専用」として明示的に載っていた）
 - **`/files/{repName}/{filePath}`（Go）も整理する** — こちらは Vue 本体の画像・動画・Markdown 表示の
-  中核で、共有ページの認可もここ。MCP の `file_url` 配信も内部でこれを叩く。触ってはいけない
+  中核で、共有ページの認可もここ。MCP の `file_url` 配信も内部でこれを呼び出す。触ってはいけない
 
 ## Consequences
 
 - **`gkill_get_idf_file` は消せない。** HTTP 接続の AI が画像を見る唯一の経路であり、
   8MB 上限は事実上「見られる画像の上限」でもある。`GKILL_MCP_MAX_FILE_BYTES` を下げると
-  画像生成の参照に使える絵が静かに減る
+  画像生成の参照に使える絵が気づかないうちに減る
 - **説明文を「URL を優先しろ」へ書き戻さないこと。** 実使用の ChatGPT はこの誤誘導を
   無視して正しく base64 を呼んでいたが、素直に従う AI がいれば画像は届かない
 - `file_url` のトークンは1時間で失効する（`GKILL_MCP_FILE_LINK_TTL_MS`）。
@@ -92,12 +92,12 @@ README は「AIはこのURLを **Bearer無しでGET** すればバイトを取�
 - `file_url` は Bearer 不要で配信する（画像取得は認証ヘッダを付けられないため、
   トークンが唯一の防御線）。この設計は変えていない
 - **エラーコードが3つ消える**（`ERR000387` / `ERR000388` / `ERR000389`）。
-  採番に穴が空くが連番性を要求する検査は無く、`errCodeMax` は変わらない。
+  番号に欠番ができるが連番性を要求する検査は無く、`errCodeMax` は変わらない。
   消すときは `http_status.go` の表・`http_status_test.go` の分布期待値
-  （400/403/500 の3つ）・`verify_docs` の件数を同時に直さないと落ちる
+  （400/403/500 の3つ）・`verify_docs` の件数を同時に直さないと検査やテストが失敗する
 - ツール数は Read 11→10 / ReadWrite 32→31。Write は元から非搭載で 26 のまま。
   `resources/manual_src/` の7言語のうち `verify_docs` が見るのは ja だけなので、
-  残り6言語のハードコード値は手で直す（`checkManualParity` は h2/h3/table の個数しか比べない）
+  残り6言語のハードコード値は手動で直す（`checkManualParity` は h2/h3/table の個数しか比べない）
 - **削除しても `payload.go` の関数は1つも減らない。** `file_url` 経路が使い続けるため
 
 ## Evidence
@@ -112,9 +112,9 @@ README は「AIはこのURLを **Bearer無しでGET** すればバイトを取�
 - `$GKILL_HOME/logs/gkill_mcp_read_access.log`（数百行）で
   read サーバの `server_start` はすべて `transport: http`。
   `gkill_get_kyous` は数百回呼ばれているのにこのツールは1回だけ
-- Go 側の全参照を走査して、削除後に残る `GetIDFFilePath` / `get_idf_file_path` は0件
+- Go 側の全参照を調べて、削除後に残る `GetIDFFilePath` / `get_idf_file_path` は0件
 - `b68d6bb7` の跡地が示すとおり、このツールは readwrite サーバ（stdio）で
-  廃止済み `client.callRead` を呼び続けて**長期間 TypeError で静かに壊れていたのに誰も気付かなかった**
+  廃止済み `client.callRead` を呼び続けて**長期間 TypeError で動いていなかったのに誰も気付かなかった**
 
 **base64 を消さなかった判断の根拠（1操作で決着させた実測）:**
 

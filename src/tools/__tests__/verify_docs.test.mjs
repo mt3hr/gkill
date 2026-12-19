@@ -1,8 +1,8 @@
 // verify_docs.mjs の解析部の検証。
 //
-// 件数の突き合わせは実ツリーを読むので、ここでは「正規表現と composeTools の読み方」だけを
+// 件数の一致の確認は実ツリーを読むので、ここでは「正規表現と composeTools の読み方」だけを
 // 合成のソースで固定する。ここが空振りしても verify_docs は「件数 0 が資料と合わない」でしか
-// 落ちず、資料側を 0 に直されると気付けない。
+// 失敗せず、資料側を 0 に直されると気付けない。
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -80,7 +80,7 @@ describe('countComposedToolNames', () => {
     expect(countComposedToolNames(src, namesInModule)).toBe(5)
   })
 
-  test('知らないモジュール名は無視し、composeTools の定義行は読まない', () => {
+  test('不明なモジュール名は無視し、composeTools の定義行は読まない', () => {
     const definition = 'func composeTools(lists ...[]*jsonobj.Object) []*jsonobj.Object {\n\treturn nil\n}\n'
     expect(countComposedToolNames(definition, namesInModule)).toBe(0)
     expect(countComposedToolNames('\treturn composeTools(Unknown, WriteTools)\n', namesInModule)).toBe(2)
@@ -93,7 +93,7 @@ describe('countComposedToolNames', () => {
 })
 
 // ─── 境界対応表（cross-boundary-map.md） ───────────────────────────────
-// 合成のコードと資料で固定する。実ツリーとの突き合わせは verify_docs 本体が走らせる。
+// 合成のコードと資料で固定する。実ツリーとの一致の確認は verify_docs 本体が行う。
 
 const ROUTE_SRC = [
   'func (g *GkillServerAPI) apiRoutes() []apiRoute {',
@@ -190,7 +190,7 @@ function boundaryFacts(overrides = {}) {
     servePrefixes: new Set(['/files/', '/rykv', '/']),
     routerPaths: new Set(['/', '/rykv']),
     mcpTools: new Map([['gkill_add_kmemo', new Set(['write', 'readwrite'])]]),
-    // 合成のルート表に載っているパスで組む（MCP が叩くパスはルート表にあることも検査されるので）
+    // 合成のルート表に載っているパスで組む（MCP が呼び出すパスはルート表にあることも検査されるので）
     mcpEntities: [{ dataType: 'kmemo', get: '/api/get_kyous_mcp', update: '/api/add_kmemo' }],
     mcpHttpRoutes: new Set(['/mcp']),
     wearWatchPaths: new Set(['/gkill/submit']),
@@ -212,7 +212,7 @@ const GOOD_WEB_ROWS = [
   '| `/api/add_kmemo` | POST | authSessionRepos | `add_kmemo()` | SW MCP | `HandleAddKmemo` | handle_add_kmemo.go | `UsecaseCtx.AddKmemo` | AddKmemoRequest / AddKmemoResponse | = |',
   '| `/api/add_user` | POST | authSession | `add_user_legacy()` ※ `add_account_address` | — | `HandleAddAccount` | handle_add_account.go ※ | 直接: `ConfigDAOs.AccountDAO` | AddAccountRequest / AddAccountResponse | = |',
   '| `/api/get_kyous_mcp` | POST | authNone | — 非Web | MCP | `HandleGetKyousMCP` | handle_get_kyous_mcp.go | 直接: `FindFilter` | GetKyousMCPRequest / GetKyousMCPResponse | — |',
-  '| `/api/urlog_bookmarklet` | POST | authNone | — アドレスのみ（Go が配る HTML が叩く） | 配信HTML | `HandleURLogBookmarklet` | handle_urlog_bookmarklet.go | 直接: `request` | URLogBookmarkletRequest / URLogBookmarkletResponse | — |',
+  '| `/api/urlog_bookmarklet` | POST | authNone | — アドレスのみ（Go が配る HTML が呼び出す） | 配信HTML | `HandleURLogBookmarklet` | handle_urlog_bookmarklet.go | 直接: `request` | URLogBookmarkletRequest / URLogBookmarkletResponse | — |',
 ]
 
 function table(id, header, rows) {
@@ -272,7 +272,7 @@ describe('extractBoundaryBlock / cellKeys', () => {
     expect(block.text).toContain('注記')
   })
 
-  test('目印が無ければ null。1列目のバッククォートは全部キーになる', () => {
+  test('表の開始・終了のコメントが無ければ null。1列目のバッククォートは全部キーになる', () => {
     expect(extractBoundaryBlock('| a | b |', 'cli-api')).toBeNull()
     expect(cellKeys('`/oauth/token` `/token`')).toEqual(['/oauth/token', '/token'])
     expect(cellKeys('—')).toEqual([])
@@ -307,7 +307,7 @@ describe('checkWebRouteRows', () => {
     ])
   })
 
-  test('※ の付け忘れも付けすぎも落とす', () => {
+  test('※ の付け忘れも付けすぎもエラーにする', () => {
     const forgot = GOOD_WEB_ROWS[1].replace('handle_add_account.go ※', 'handle_add_account.go')
     const extra = GOOD_WEB_ROWS[0].replace('handle_add_kmemo.go', 'handle_add_kmemo.go ※')
     const errors = checkWebRouteRows(webRows([extra, forgot, GOOD_WEB_ROWS[2], GOOD_WEB_ROWS[3]]), boundaryFacts())
@@ -321,20 +321,20 @@ describe('checkWebRouteRows', () => {
     const routes = facts.routes
     expect(expectedWebRouteCells(routes[2], facts)[3]).toBe('— 非Web')
     expect(expectedWebRouteCells(routes[3], facts)[3]).toBe('— アドレスのみ')
-    const wrong = GOOD_WEB_ROWS[3].replace('— アドレスのみ（Go が配る HTML が叩く）', '— 非Web')
+    const wrong = GOOD_WEB_ROWS[3].replace('— アドレスのみ（Go が配る HTML が呼び出す）', '— 非Web')
     expect(checkWebRouteRows(webRows([GOOD_WEB_ROWS[0], GOOD_WEB_ROWS[1], GOOD_WEB_ROWS[2], wrong]), facts))
       .toEqual([expect.stringContaining('/api/urlog_bookmarklet のTS（GkillAPI）列')])
   })
 
-  test('委譲先: usecase は正規形と一致、直接はバッククォートの字面がハンドラ本体にあること', () => {
+  test('委譲先: usecase は正規形と一致、直接はバッククォートの文字列がハンドラ本体にあること', () => {
     const wrongUsecase = GOOD_WEB_ROWS[0].replace('`UsecaseCtx.AddKmemo`', '`UsecaseCtx.AddKmemo2`')
     const ghost = GOOD_WEB_ROWS[1].replace('`ConfigDAOs.AccountDAO`', '`ConfigDAOs.GhostDAO`')
     const noKey = GOOD_WEB_ROWS[2].replace('直接: `FindFilter`', '直接: 検索')
     const errors = checkWebRouteRows(webRows([wrongUsecase, ghost, noKey, GOOD_WEB_ROWS[3]]), boundaryFacts())
     expect(errors).toHaveLength(3)
     expect(errors[0]).toContain('/api/add_kmemo の委譲先列')
-    expect(errors[1]).toContain('字面「ConfigDAOs.GhostDAO」が HandleAddAccount の本体に無い')
-    expect(errors[2]).toContain('バッククォートの字面が無い')
+    expect(errors[1]).toContain('文字列「ConfigDAOs.GhostDAO」が HandleAddAccount の本体に無い')
+    expect(errors[2]).toContain('バッククォートの文字列が無い')
   })
 
   test('他経路は SW MCP CLI Wear 配信HTML の順で、無ければ —', () => {
@@ -349,13 +349,13 @@ describe('compareKeySets / checkContractRows / checkReverseDocIndex', () => {
     const errors = compareKeySets('plugin-commands', ['ping', 'ping', 'gone'], new Set(['ping', 'close']), 'sdk.go')
     expect(errors).toEqual([
       '境界対応表: plugin-commands: ping が重複',
-      '境界対応表: plugin-commands: 資料にだけある gone（sdk.go に無い。消えたか改名された）',
+      '境界対応表: plugin-commands: 資料にだけある gone（sdk.go に無い。消えたかリネームされた）',
       '境界対応表: plugin-commands: 資料に無い close（sdk.go にある。表へ1行足すこと）',
     ])
   })
 
-  test('契約の字面が欠けたファイルを名指しし、字面の無い行（—）は飛ばす', () => {
-    const doc = table('contracts', '| 字面 | 契約 | 置き場所 | テスト |', [
+  test('取り決めの文字列が欠けたファイルを名指しし、文字列の無い行（—）は飛ばす', () => {
+    const doc = table('contracts', '| 文字列 | 取り決め | 置き場所 | テスト |', [
       '| `Access your record space at :` | 起動行 | `a/close.go` `b/Main.kt` | x |',
       '| `ERR000002` | 認証切れ | `a/close.go` `b/Main.kt` | x |',
       '| — | i18n | 何か | x |',
@@ -368,12 +368,12 @@ describe('compareKeySets / checkContractRows / checkReverseDocIndex', () => {
     expect(errors[1]).toContain('「ERR000002」が src/b/Main.kt に無い')
   })
 
-  test('契約の置き場所が0件・複数件に当たる、または片側しか書いていなければ落とす', () => {
-    const doc = table('contracts', '| 字面 | 契約 | 置き場所 | テスト |', ['| `x` | y | `nowhere.go` | z |'])
+  test('取り決めの置き場所が0件・複数件に一致する、または片側しか書いていなければエラーにする', () => {
+    const doc = table('contracts', '| 文字列 | 取り決め | 置き場所 | テスト |', ['| `x` | y | `nowhere.go` | z |'])
     const rows = extractBoundaryBlock(doc, 'contracts').rows
     const errors = checkContractRows(rows, () => [], () => '')
     expect(errors[0]).toContain('置き場所が1件')
-    expect(errors[1]).toContain('「nowhere.go」が0件のファイルに当たる')
+    expect(errors[1]).toContain('「nowhere.go」が0件のファイルに一致する')
   })
 
   test('reverse 資料は README の2リンク・依存図のノード・folder-structure のツリーに載っていること', () => {
@@ -386,7 +386,7 @@ describe('compareKeySets / checkContractRows / checkReverseDocIndex', () => {
   })
 })
 
-// ─── テストファイルの索引網羅 / server ABOUT_TEST の分類表の和 ───────────────
+// ─── テストファイルの索引の漏れ / server ABOUT_TEST の分類表の和 ───────────────
 // どちらも合成の文字列で固定する。実ツリーの列挙は verify_docs 本体（listTestFiles）が担う。
 
 describe('checkTestFileCoverage', () => {
@@ -463,7 +463,7 @@ describe('checkServerAboutTestCategorySum', () => {
     '',
     `**合計 ${total} ファイル**（上表の合計。\`goTestFiles\` と一致する）`,
     '',
-    '| テスト | 見張っている規約 |',
+    '| テスト | 確かめている規約 |',
     '|---|---|',
     '| `TestX` | 10 |',
   ].join('\r\n')
@@ -500,7 +500,7 @@ describe('manualLinkProblem', () => {
     expect(manualLinkProblem('records.html?x=1#menu', read)).toBeNull()
   })
 
-  test('行き先のページに無い id はリンク先の見出しが無いとして落とし、ページが無ければリンク切れ', () => {
+  test('行き先のページに無い id はリンク先の見出しが無いとしてエラーにし、ページが無ければリンク切れ', () => {
     expect(manualLinkProblem('records.html#nothing', read)).toBe('マニュアル内リンク先の見出しが無い')
     expect(manualLinkProblem('missing.html#menu', read)).toBe('マニュアル内リンク切れ')
     expect(manualLinkProblem('missing.html', read)).toBe('マニュアル内リンク切れ')
@@ -515,7 +515,7 @@ describe('manualLinkProblem', () => {
 
 // ─── ユーザー向け資料の用語検査 ───────────────
 describe('userDocTermHits / manualProseForTermCheck', () => {
-  test('小文字の開発コード名と内部識別子も拾い、<code>・<pre>・コメント・タグの属性（alt / title / aria-label 以外）は見ない', () => {
+  test('小文字の開発コード名と内部識別子も検出し、<code>・<pre>・コメント・タグの属性（alt / title / aria-label 以外）は見ない', () => {
     expect(userDocTermHits(manualProseForTermCheck([
       '<p class="kftl-box">メモ帳で <code class="x">/timeis</code> と書く</p>',
       '<pre>/timeis\n開始</pre><!-- rykv -->',
@@ -529,7 +529,7 @@ describe('userDocTermHits / manualProseForTermCheck', () => {
 
 // ─── マニュアルの画像 ───────────────
 describe('extractImageRefs / imageRefProblems / listImageCopies（manual_build.mjs）', () => {
-  test('<img> の src と alt を属性の順・引用符を問わず拾い、無い属性は null', () => {
+  test('<img> の src と alt を属性の順・引用符を問わず取り出し、無い属性は null', () => {
     expect(extractImageRefs([
       '<figure><img src="images/a.png" alt="記録ビューの画面"></figure>',
       "<IMG alt='花' class=\"x\" src='images/b.webp'>",
@@ -554,7 +554,7 @@ describe('extractImageRefs / imageRefProblems / listImageCopies（manual_build.m
     expect(imageRefProblems({ src: 'images/simple-record-view-overview.png', alt: '  ' }, available)[0]).toMatch(/alt/)
   })
 
-  test('言語フォルダ直下の約束どおりの画像だけを build/manual/{lang}/images/ へ写す一覧にする', () => {
+  test('言語フォルダ直下の決まりどおりの画像だけを build/manual/{lang}/images/ へコピーする一覧にする', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gkill-manual-images-'))
     try {
       const imagesDir = path.join(dir, 'manual_images')
@@ -579,9 +579,9 @@ describe('extractImageRefs / imageRefProblems / listImageCopies（manual_build.m
 
 // ─── 個人情報検査の対象 ───────────────
 describe('personalInfoScanFiles / readPersonalInfoTarget', () => {
-  // 作業ツリーから消しただけで git rm していないファイルは、index の版がそのままコミットに載る。
-  // 列挙から外すと、消したつもりの実データ入りファイルが検査を素通りしてコミットされる。
-  test('作業ツリーから消したが index に残っているファイルも列挙し、中身は index の版を読む', () => {
+  // 作業ツリーから消しただけで git rm していないファイルは、index のバージョンがそのままコミットに載る。
+  // 列挙から外すと、消したつもりの実データ入りファイルが検査されないままコミットされる。
+  test('作業ツリーから消したが index に残っているファイルも列挙し、中身は index のバージョンを読む', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-docs-index-'))
     try {
       const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
@@ -596,7 +596,7 @@ describe('personalInfoScanFiles / readPersonalInfoTarget', () => {
 
       const removed = readPersonalInfoTarget('src/testdata/old.csv', root)
       expect(removed.buf.toString('utf8')).toBe('index-version\n')
-      expect(removed.where).toContain('index に残っている版')
+      expect(removed.where).toContain('index に残っているバージョン')
       const present = readPersonalInfoTarget('src/testdata/new.csv', root)
       expect(present.buf.toString('utf8')).toBe('worktree-version\n')
       expect(present.where).toBe('src/testdata/new.csv')
@@ -622,9 +622,9 @@ describe('personalInfoScanFiles / readPersonalInfoTarget', () => {
   })
 })
 
-// ─── 件数字句の出力（コミット時の「実データの形」の検査が、コード由来の件数を免除するのに使う） ───
+// ─── 件数の語句の出力（コミット時の「実データの形」の検査が、コード由来の件数を免除するのに使う） ───
 describe('verify_docs --count-phrases', () => {
-  test('件数検査が資料に要求する字句を JSON で出し、検査は走らせない', () => {
+  test('件数検査が資料に要求する語句を JSON で出し、検査は実行しない', () => {
     const script = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', 'verify_docs.mjs')
     const out = execFileSync(process.execPath, [script, '--count-phrases'], { encoding: 'utf8' })
     const json = JSON.parse(out)
@@ -641,7 +641,7 @@ describe('checkBoundaryDoc', () => {
   const tables = {
     'web-routes': ['| パス | M | 認証 | TS | 他経路 | Go | ファイル | 委譲先 | Go 型 | TS 型 |', GOOD_WEB_ROWS],
     'service-worker': ['| パス | 扱い |', ['| `/api/add_kmemo` | share-target |']],
-    'server-prefix': ['| 接頭辞 | 登録 |', ['| `/files/` | a |', '| `/rykv` | b |', '| `/` | c |']],
+    'server-prefix': ['| プレフィックス | 登録 |', ['| `/files/` | a |', '| `/rykv` | b |', '| `/` | c |']],
     'mcp-tools': ['| ツール | サーバ | /api |', ['| `gkill_add_kmemo` | write readwrite | `/api/add_kmemo` |']],
     'mcp-entities': ['| data_type | get | update |', ['| `kmemo` | `/api/get_kyous_mcp` | `/api/add_kmemo` |']],
     'mcp-http': ['| 経路 | 役割 |', ['| `/mcp` | JSON-RPC。`/api/get_kyous_mcp` |']],
@@ -651,7 +651,7 @@ describe('checkBoundaryDoc', () => {
     'plugin-commands': ['| コマンド | 向き |', ['| `ping` | 本体→プラグイン |']],
     'plugin-flags': ['| フラグ | 意味 |', ['| `--gkill-plugin-dir` | 置き場所 |']],
     'post-message': ['| キー | 向き |', ['| `gkill_theme` | 親→iframe |']],
-    contracts: ['| 字面 | 契約 | 置き場所 | テスト |', ['| — | i18n | x | y |']],
+    contracts: ['| 文字列 | 取り決め | 置き場所 | テスト |', ['| — | i18n | x | y |']],
     'req-res-files': ['| ファイル | 側 |', ['| `account.go` | Go だけ |']],
   }
   const buildDoc = (skip) => BOUNDARY_TABLE_IDS.filter((id) => id !== skip)
@@ -661,14 +661,14 @@ describe('checkBoundaryDoc', () => {
     expect(checkBoundaryDoc(buildDoc(), boundaryFacts())).toEqual([])
   })
 
-  test('目印の欠けた表・ルート表に無い呼び出し先・vue-router の path の載せ忘れを報告する', () => {
+  test('開始・終了のコメントが欠けた表・ルート表に無い呼び出し先・vue-router の path の載せ忘れを報告する', () => {
     const facts = boundaryFacts({
       routerPaths: new Set(['/', '/rykv', '/kftl']),
       otherCallers: { ...boundaryFacts().otherCallers, CLI: new Set(['/api/removed']) },
     })
     const errors = checkBoundaryDoc(buildDoc('post-message'), facts)
     expect(errors).toContain('境界対応表: documents/reverse/cross-boundary-map.md に <!-- BOUNDARY-TABLE:post-message:BEGIN --> 〜 END の表が無い')
-    expect(errors).toContain('境界対応表: CLI が叩く /api/removed はルート表に無い（叩く側だけ残っている）')
+    expect(errors).toContain('境界対応表: CLI が呼び出す /api/removed はルート表に無い（呼び出す側だけ残っている）')
     expect(errors.some((e) => e.includes('vue-router の /kftl が表に無い'))).toBe(true)
   })
 
@@ -682,7 +682,7 @@ describe('checkBoundaryDoc', () => {
     expect(errors.some((e) => e.includes('資料にだけある /api/get_kyous_mcp'))).toBe(true)
   })
 
-  test('時計とスマホの Data Layer パスは資料と両側の3者で照合する', () => {
+  test('時計とスマホの Data Layer パスは資料と両側の3者で比べる', () => {
     const facts = boundaryFacts({ wearCompanionPaths: new Set(['/gkill/submit', '/gkill/extra']) })
     expect(checkBoundaryDoc(buildDoc(), facts)).toEqual([
       '境界対応表: wear-datalayer（スマホ）: 資料に無い /gkill/extra（phone_companion の WearRequestHandler.kt にある。表へ1行足すこと）',

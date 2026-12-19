@@ -1,7 +1,7 @@
 // 編集前に読む: .claude/skills/gkill-build-test/SKILL.md「リリース前の AI 連携の検証（VM）」
 //
 // リリース前に VM で AI 連携を確かめる（verify_ai_clients_vm.mjs）ときの、純粋な部品。
-// VM を動かす側（VBoxManage・入力係・利用者への問いかけ）は verify_ai_clients_vm.mjs にだけ置き、
+// VM を動かす側（VBoxManage・入力エージェント・利用者への問いかけ）は verify_ai_clients_vm.mjs にだけ置き、
 // ここは文字列の組み立てと判定だけにする（src/tools/__tests__/ai_clients_vm.test.mjs が固定する）。
 
 // AI アプリが入っているスナップショット（導入動画の VM の ai_apps。README「リリース前の AI 連携の検証」）
@@ -70,7 +70,7 @@ export function surfacesFor(statuses) {
 }
 
 // 合言葉。gkill の中にしか無い値を答えさせて、AI が gkill のツールを通ったことを確かめる。
-// 探す目印（marker）と答え（secret）を分け、質問には目印だけを書く（質問に答えを書くと、ツールを通らずに答えられる）
+// メモを探すための語（marker）と答え（secret）を分け、質問にはその語だけを書く（質問に答えを書くと、ツールを通らずに答えられる）
 export function makeChallenge(randomHex) {
     const hex = String(randomHex).toLowerCase()
     if (!/^[0-9a-f]{16}$/.test(hex)) throw new Error('makeChallenge には 16 桁の16進を渡す')
@@ -96,7 +96,7 @@ export function parseSkipAnswer(answer) {
     return match ? match[1].trim() : null
 }
 
-// stdio の MCP（`gkill_server mcp`）へ流す1行ずつの JSON-RPC。初期化 → 初期化済みの通知 → ツールを1つ呼ぶ
+// stdio の MCP（`gkill_server mcp`）へ送る1行ずつの JSON-RPC。初期化 → 初期化済みの通知 → ツールを1つ呼ぶ
 export function mcpCallLines(tool, args) {
     return [
         { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'gkill-ai-clients-vm', version: '1' } } },
@@ -146,7 +146,7 @@ export function psQuote(value) {
     return `'${String(value).replace(/'/g, "''")}'`
 }
 
-// VM の中で gkill_server を stdio の MCP として起動し、行を流して応答を出す PowerShell。
+// VM の中で gkill_server を stdio の MCP として起動し、行を送って応答を出す PowerShell。
 // env は AI アプリの設定に書かれた環境変数（サンプルデータなら GKILL_BASE_URL）
 export function mcpCallScript({ exe, args, lines, env = {} }) {
     return [
@@ -178,8 +178,8 @@ export function mcpCallScript({ exe, args, lines, env = {} }) {
     ].join('\n')
 }
 
-// エクスプローラーから開く .cmd（入力係は管理者で動いているので、インストーラーとその子の gkill を
-// ふつうの権限で起こすためにエクスプローラーを挟む）。終わったら終了コードを doneFile へ書く
+// エクスプローラーから開く .cmd（入力エージェントは管理者で動いているので、インストーラーとその子の gkill を
+// ふつうの権限で起動するためにエクスプローラーを挟む）。終わったら終了コードを doneFile へ書く
 // （リダイレクトを先に書く。`echo %ERRORLEVEL%> f` は終了コードが 0〜9 だと `echo 0> f` になり、cmd が「ハンドル 0 の
 // リダイレクト」と読んで、空のファイルしかできない。待つ側は中身が出るまで待つので、成功したときほど永久に待つ）
 export function launcherCmd({ exe, args, doneFile }) {
@@ -192,8 +192,8 @@ export function launcherCmd({ exe, args, doneFile }) {
     ].join('\r\n') + '\r\n'
 }
 
-// サンプルデータ（resources/gkill_sample_data/）の検証に使う名前。バッチが書く項の名前・開く URL と同じでなければならない
-// （ai_clients_vm.test.mjs がバッチの中身と突き合わせる）
+// サンプルデータ（resources/gkill_sample_data/）の検証に使う名前。バッチが書く項目の名前・開く URL と同じでなければならない
+// （ai_clients_vm.test.mjs がバッチの中身と一致するか確かめる）
 export const SAMPLE_DATA_ENTRY_NAME = 'gkill_sample_data'
 export const SAMPLE_DATA_URL = 'http://127.0.0.1:8888/'
 export const SAMPLE_DATA_BATS = Object.freeze({
@@ -202,7 +202,7 @@ export const SAMPLE_DATA_BATS = Object.freeze({
     disconnect: 'DISCONNECT_AI_SAMPLE_DATA.bat',
 })
 
-// サンプルデータのバッチを利用者がダブルクリックしたのと同じように流す .cmd。最後の pause で止まらないよう標準入力を nul にし、
+// サンプルデータのバッチを利用者がダブルクリックしたのと同じように実行する .cmd。最後の pause で止まらないよう標準入力を nul にし、
 // バッチの終了コードを doneFile へ書く（call で呼ばないと、バッチへ制御が移ったまま戻らず、終了コードを書けない）
 export function batchRunnerCmd({ bat, doneFile }) {
     return [

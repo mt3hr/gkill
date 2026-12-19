@@ -2,13 +2,13 @@
 // ドキュメント検証ツール（docs CI）
 //
 // 目的: 手書きの件数・相互リンク・参照パス・Mermaid をコードから検証し、
-//       ドリフト（コード変更で docs の記載が陳腐化する事故）を防ぐ。
+//       ドリフト（コード変更で docs の記載が古くなること）を防ぐ。
 //
 // 使い方:
 //   node src/tools/verify_docs.mjs         検証（不整合があれば exit 1）
 //   node src/tools/verify_docs.mjs --list  実測メトリクスを表示して終了
 //   node src/tools/verify_docs.mjs --count-phrases
-//       件数検査（buildCountAssertions）が資料に要求する字句を {"phrases":[…]} で出して終了。
+//       件数検査（buildCountAssertions）が資料に要求する語句を {"phrases":[…]} で出して終了。
 //       コミット時の「実データの形」の検査（この PC の利用者設定側 check_personal_info.mjs --shapes）が、
 //       コード由来の件数を免除するために呼ぶ。npm script を経由しない直接起動なので attestation は記録されない。
 //
@@ -51,7 +51,7 @@ function countIn(dir, suffix, { excludeTest = false, prefix = '' } = {}) {
   ).length
 }
 
-// dir 以下を再帰的に走査してフルパス配列を返す。
+// dir 以下を再帰的にスキャンしてフルパス配列を返す。
 function listFilesRec(dir, filter) {
   const full = abs(dir)
   if (!fs.existsSync(full)) return []
@@ -101,11 +101,11 @@ function computeMetrics() {
   const pages = listFiles('src/client/pages', (f) => f.endsWith('.vue')).length
 
   // エンドポイント数 = gkill_server_api_address.go のルート表（apiRoutes）の行数。
-  //   表は serve.go とテストハーネスがそのまま登録する正本なので「定義数」と「登録数」は同じ数。
+  //   表は serve.go とテストハーネスがそのまま登録する定義元なので「定義数」と「登録数」は同じ数。
   //   かつては定義（アドレス定数）と登録（serve.go の HandleFunc）が別で、「92件定義・90件登録」
   //   という二重の数を資料に書かせていた（ADR-0709）。
   //   行の書式 `{Path: "...", Method: "...", Auth: ..., Body: ..., Handler: g.HandleXxx},` は
-  //   表の冒頭コメントで契約している（TS 側の gkill-api.test.ts も同じ正規表現で読む）。
+  //   表の冒頭コメントで決めている（TS 側の gkill-api.test.ts も同じ正規表現で読む）。
   const addressGo = readText('src/server/gkill/api/gkill_server_api/gkill_server_api_address.go')
   const routeRows = [...addressGo.matchAll(/\{Path:\s*"([^"]+)",\s*Method:\s*"(GET|POST)",\s*Auth:\s*(\w+),/g)]
   const endpoints = routeRows.length
@@ -214,7 +214,7 @@ function computeDirMetrics() {
     classesRoot: countIn('src/client/classes', '.ts'),
     classesUse: countIn('src/client/classes', '.ts', { prefix: 'use-' }),
     // gkill-api.ts は編集のたびに数行動くので、100の位に丸めた「約N,N00行」を検査する。
-    // 素の行数で検査すると1行足すたびに docs CI が落ちて、かえって形骸化する。
+    // 丸めない行数で検査すると1行足すたびに docs CI が失敗して、かえって形骸化する。
     gkillApiLinesApprox: Math.round(lineCount('src/client/classes/api/gkill-api.ts') / 100) * 100,
     classesApiRoot: countIn('src/client/classes/api', '.ts'),
     classesApiReqRes: countIn('src/client/classes/api/req_res', '.ts'),
@@ -225,7 +225,7 @@ function computeDirMetrics() {
     dnotePredicate: countIn(`${DN}/dnote-predicate`, '.ts'),
     dnoteTargetKyouPredicate: countIn(`${DN}/dnote-predicate/target-kyou-predicate`, '.ts'),
     dnoteKeyGetter: countIn(`${DN}/dnote-key-getter`, '.ts'),
-    // ビュー / ダイアログの接頭辞別
+    // ビュー / ダイアログのプレフィックス別
     viewsAdd: countIn('src/client/pages/views', '.vue', { prefix: 'add-' }),
     viewsEdit: countIn('src/client/pages/views', '.vue', { prefix: 'edit-' }),
     viewsConfirm: countIn('src/client/pages/views', '.vue', { prefix: 'confirm-' }),
@@ -252,13 +252,13 @@ const MCP_DIR = 'src/server/gkill/mcp'
 
 // composeTools(...) の1行を読んで、そのサーバが載せるツール名の個数を返す。
 // namesInModule(modName) はモジュール（ReadTools / WriteTools / PluginTools）の定義名一覧、
-// 知らないモジュール名なら null。filterTools(Mod, set) は同じソース内の `set = newNameSet(...)` の
+// 不明なモジュール名なら null。filterTools(Mod, set) は同じソース内の `set = newNameSet(...)` の
 // 名前集合で絞る。定義 `func composeTools(lists ...)` ではなく `return composeTools(...)` を読む。
 export function countComposedToolNames(src, namesInModule) {
   return composedToolNames(src, namesInModule).size
 }
 
-// countComposedToolNames の集合版。境界対応表（どのツールがどのサーバに載るか）も同じ読み方を使う。
+// countComposedToolNames と同じ読み方で、個数ではなくツール名の集合を返す。境界対応表（どのツールがどのサーバに載るか）も同じ読み方を使う。
 export function composedToolNames(src, namesInModule) {
   const names = new Set()
   const compose = src.match(/return composeTools\(([^\n]*)\)\s*$/m)
@@ -298,7 +298,7 @@ function mcpServerToolNames(rel) {
     : new Set()
 }
 
-// テストファイルの列挙（フルパス）。件数（computeTestMetrics）と ABOUT_TEST.md への索引網羅
+// テストファイルの列挙（フルパス）。件数（computeTestMetrics）と ABOUT_TEST.md への記載漏れの検査
 // （checkTestFileCoverageFiles）が同じ集合を見るよう、ここ1箇所で列挙する。
 // プラグイン（src/plugins/）の _test.go は独立モジュールで plugins/ABOUT_TEST.md がモジュール単位に
 // 書くので、ここには含めない（件数は pluginGoTests が別に数える）。
@@ -360,7 +360,7 @@ function computeTestMetrics() {
     serverApiTestFiles: listFiles('src/server/gkill/api/gkill_server_api',
       (f) => f.endsWith('_test.go')).length,
     serverMainTestFiles: listFilesRec('src/server/gkill/main', (f) => f.endsWith('_test.go')).length,
-    // 旧 Node 実装から採ったゴールデンの要求コーパス件数（golden_test.go が再生する）
+    // 旧 Node 実装から採ったゴールデンの要求の一覧の件数（golden_test.go が再生する）
     mcpGoldenCases: exists(`${MCP_DIR}/testdata/golden/requests.json`)
       ? JSON.parse(readText(`${MCP_DIR}/testdata/golden/requests.json`)).length
       : 0,
@@ -417,8 +417,8 @@ function computeMiscMetrics() {
   const errCodes = codeCount('src/server/gkill/api/message/error_codes.go', /ERR000\d+/g)
   const msgCodes = codeCount('src/server/gkill/api/message/message_codes.go', /MSG000\d+/g)
 
-  // 採番の上端。件数だけ検査していると「406定数、ERR000001〜ERR000401」のように
-  // 件数は合っているのに範囲が古い、という書き方が通り抜けるので別途検査する。
+  // 割り当て済みの番号の上限。件数だけ検査していると「406定数、ERR000001〜ERR000401」のように
+  // 件数は合っているのに範囲が古い、という書き方が検査を通ってしまうので別途検査する。
   const codeMax = (rel, re) => {
     if (!exists(rel)) return ''
     const all = [...new Set(readText(rel).match(re) || [])].sort()
@@ -427,8 +427,8 @@ function computeMiscMetrics() {
   const errCodeMax = codeMax('src/server/gkill/api/message/error_codes.go', /ERR000\d+/g)
   const msgCodeMax = codeMax('src/server/gkill/api/message/message_codes.go', /MSG000\d+/g)
 
-  // クライアント専用のエラーコード（ERR9xxxxx）。Go 側の error_codes.go には存在しない帯。
-  // error_kind / reason の語彙数（Go の定数が正本。Web の error-hints.ts は error-hints.test.ts が突き合わせる）
+  // クライアント専用のエラーコード（ERR9xxxxx）。Go 側の error_codes.go には存在しない番号の範囲。
+  // error_kind / reason の種類の数（Go の定数が定義元。Web の error-hints.ts は error-hints.test.ts が一致を確かめる）
   const errorKinds = codeCount('src/server/gkill/api/message/error_kind.go', /ErrorKind\w+\s*=\s*"[a-z_]+"/g)
   const reasonTokens = codeCount('src/server/gkill/api/message/error_reason.go', /^\s*Reason\w+\s*=\s*"[a-z_]+"/gm)
   const clientErrCodes = codeCount('src/client/classes/api/message/gkill_error.ts', /ERR9\d{5}/g)
@@ -473,12 +473,12 @@ function computeMiscMetrics() {
 
   // 書き込み後のキャッシュ反映（WriteThroughXxxCache）の呼び出し件数。
   //   CLAUDE.md が「N箇所」と書いているのはこの数。定義側（GkillRepositories のメソッド）と
-  //   テストは除く。反映を飛ばすと最大1分だけ古い応答が見え、PWA が焼き付ける事故につながるので、
-  //   件数が動いたら CLAUDE.md も見直す、を機械で促す。
+  //   テストは除く。反映を飛ばすと最大1分だけ古い応答が見え、PWA がその応答を保存したままになることがあるので、
+  //   件数が動いたら CLAUDE.md も見直す、を自動チェックで促す。
   const writeThroughCalls = listFilesRec('src/server/gkill', (f) => f.endsWith('.go') && !f.endsWith('_test.go'))
     .reduce((sum, f) => {
       // 定義側（`func (r *GkillRepositories) WriteThroughXxxCache(`）とインターフェース宣言には
-      // 先行する `.` が無いので、この正規表現には最初から掛からない。
+      // 先行する `.` が無いので、この正規表現には最初から一致しない。
       const src = fs.readFileSync(f, 'utf8')
       return sum + (src.match(/\.WriteThrough\w*Cache\(/g) || []).length
     }, 0)
@@ -501,7 +501,7 @@ function computeMiscMetrics() {
   // ルータのルート数。
   //   コンポーネントを持つルートと、旧パス吸収の redirect 専用ルートは別物。
   //   `/shared_mi` がコンポーネントから redirect に変わったとき、
-  //   「13ルート」「14ルート」「表14行」が資料の中で三重に食い違った。
+  //   「13ルート」「14ルート」「表14行」が資料の中で3通りに食い違った。
   const routerSource = exists('src/client/router/index.ts') ? readText('src/client/router/index.ts') : ''
   const routeEntries = routerSource.split(/\n\s*\{\s*\n/).slice(1)
   const routeComponents = routeEntries.filter((e) => /^\s*component:/m.test(e)).length
@@ -512,7 +512,7 @@ function computeMiscMetrics() {
   // 依存を上げるときは全モジュールで tidy が要るので、資料の数が古いと取りこぼす。
   const goModModules = listFilesRec('src', (f) => f === 'go.mod').length
 
-  // Web クライアント（GkillAPI）が持つ /api アドレス数と、それを gkill_fetch で叩くメソッド数。
+  // Web クライアント（GkillAPI）が持つ /api アドレス数と、それを gkill_fetch で呼び出すメソッド数。
   // 差はアドレスだけ持ってメソッドの無いもの（ブックマークレットの2本）。境界対応表と同じ読み方。
   const gkillApi = exists(GKILL_API_TS) ? parseGkillApi(readText(GKILL_API_TS)) : null
 
@@ -573,7 +573,7 @@ function computeMiscMetrics() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 2. 件数の突合（各 doc に「正しい件数を含む語句」が存在するか）
+// 2. 件数の一致確認（各 doc に「正しい件数を含む語句」が存在するか）
 //    ドリフト時: コードが変わると期待語句が変化し、doc に無いので FAIL。
 // ─────────────────────────────────────────────────────────────
 function buildCountAssertions(m) {
@@ -670,7 +670,7 @@ function buildCountAssertions(m) {
   add('src/server/ABOUT_TEST.md', `${m.goTests}テスト関数、${m.goTestFiles}テストファイル、${m.goTestPkgs}パッケージ`)
   add('src/server/gkill/plugin/sdk/ABOUT_TEST.md', `**${m.sdkTests}テスト（${m.sdkTestFiles}ファイル）**`)
   add('src/server/gkill/mcp/ABOUT_TEST.md', `${m.mcpTests}テスト（${m.mcpTestFiles}ファイル）`)
-  add('src/server/gkill/mcp/ABOUT_TEST.md', `要求コーパス ${m.mcpGoldenCases} 件`)
+  add('src/server/gkill/mcp/ABOUT_TEST.md', `要求の一覧 ${m.mcpGoldenCases} 件`)
   add('documents/adr/0631-mcp-lives-in-gkill-server.md', `${m.mcpGoldenCases} 件`)
   add('src/wear_os/ABOUT_TEST.md', `合計${m.wearCompanionTests + m.wearWatchTests}テスト`)
 
@@ -739,7 +739,7 @@ function buildCountAssertions(m) {
   add('.claude/skills/gkill-client-kftl/SKILL.md', `行ラベルのための行分類器 (${m.kftlStatementTs} statement types; the Go side has ${m.kftlStatementGo})`)
   add('documents/reverse/folder-structure.md', `KFTLパーサー（${m.kftlStatementTs}ステートメント型）`)
   // frontend-architecture / glossary にも同じ数がある。folder-structure だけ検査していたため
-  // 48/50 の割れが残っていた（点検）。
+  // 48/50 の食い違いが残っていた（点検）。
   add('documents/reverse/frontend-architecture.md', `KFTLパーサー (${m.kftlStatementTs} ステートメント型`)
   add('documents/reverse/glossary.md', `（${m.kftlStatementTs}ステートメント型。\`kftl_*/\` 配下の具象クラス数）`)
   add('documents/reverse/folder-structure.md', `バックエンド側、${m.kftlStatementGo}ステートメント型`)
@@ -748,8 +748,8 @@ function buildCountAssertions(m) {
   add('documents/reverse/folder-structure.md', `用語集（${m.glossaryTerms}項目）`)
 
   // ── docコメント網羅率。
-  //    reps のインターフェース契約と HandleXxx は 100% 維持する方針なので、
-  //    ここが落ちたら「docを書かずにメソッド/ハンドラを足した」ことを意味する。
+  //    reps のインターフェースと HandleXxx は 100% 維持する方針なので、
+  //    ここが失敗したら「docを書かずにメソッド/ハンドラを足した」ことを意味する。
   add('.claude/skills/gkill-go-backend/SKILL.md', `${m.repsIfaceDocumented}/${m.repsIfaceMethods} documented`)
   add('.claude/skills/gkill-go-backend/SKILL.md', `${m.handlerDocumented}/${m.handlerMethods} handlers documented`)
 
@@ -777,7 +777,7 @@ function buildCountAssertions(m) {
   add('src/server/gkill/api/message/README.md', `（${m.errCodes} 定数:`)
   add('src/server/gkill/api/message/README.md', `（${m.msgCodes} 定数:`)
   add('src/server/gkill/api/message/README.md', `## エラーコード体系（${m.errCodes} コード）`)
-  // error_kind / reason の語彙数。Go の定数を足したら資料の表と Web の error-hints.ts も揃える
+  // error_kind / reason の種類の数。Go の定数を足したら資料の表と Web の error-hints.ts も揃える
   add('src/server/gkill/api/message/README.md', `### error_kind（誰の問題か）— ${m.errorKinds} 種`)
   add('src/server/gkill/api/message/README.md', `### reason（何が起きたか）— ${m.reasonTokens} 種`)
   add('documents/reverse/error-handling-and-security.md', `\`error_kind\`（必ず載る。${m.errorKinds}種）`)
@@ -810,9 +810,9 @@ function buildCountAssertions(m) {
 
   // ── 2026-08 追加分。
   //   ここから下は「同じ数字が複数の資料に散っているのに、検査は1〜2ファイルしか
-  //   見ていなかった」ために静かにドリフトしていた箇所。実例:
+  //   見ていなかった」ために気づかないうちにドリフトしていた箇所。実例:
   //     - req_res が api-endpoints.md だけ 182 のまま（他は186）
-  //     - gkill-api.ts の行数が 3,330 と 3,660 の2説に割れていた
+  //     - gkill-api.ts の行数が 3,330 と 3,660 の2通りに分かれていた
   //     - エラーコードが「406定数」なのに範囲は「〜ERR000401」のまま
   //   数字を書いた資料は漏れなくここに登録すること。
 
@@ -821,7 +821,7 @@ function buildCountAssertions(m) {
   //     - folder-structure.md のダイアログ数だけ 103 のまま（他は110）
   //     - pages/ABOUT_TEST.md が冒頭「41 specファイル218テスト宣言」・
   //       見出し「38 specファイル, 212テスト宣言」と同一ファイル内で食い違い
-  //     - pages/ABOUT_TEST.md の Composable ファイル数が 18 のまま（実測と乖離）
+  //     - pages/ABOUT_TEST.md の Composable ファイル数が 18 のまま（実測と違う）
   add('documents/reverse/folder-structure.md', `ダイアログコンポーネント（${m.dialogs}ファイル`)
   add('src/client/pages/ABOUT_TEST.md', `${m.e2eTestFiles} specファイル${m.e2eTests}テスト宣言`)
   add('src/client/pages/ABOUT_TEST.md', `### E2E テスト（${m.e2eTestFiles} specファイル, ${m.e2eTests}テスト宣言）`)
@@ -838,7 +838,7 @@ function buildCountAssertions(m) {
   //     - testing-guide.md の本文だけ「40 specファイル・215テスト宣言」のまま
   //     - src/ABOUT_TEST.md の索引表だけ 894 / 719 / 18 / 1342 のまま
   //     - マニュアルのページ数が 21 のまま（ポート画面の追加で 22）
-  //     - ルート数が「13」「14」「表14行」で三重に食い違い
+  //     - ルート数が「13」「14」「表14行」で3通りに食い違い
 
   // ビュー数（ダイアログ数は上で検査済み。CLAUDE.md はビューだけ漏れていた）
   add('.claude/skills/gkill-client-foundation/SKILL.md', `${m.views} view components`)
@@ -931,7 +931,7 @@ function buildCountAssertions(m) {
   add('documents/reverse/program-spec.md', `| \`wrapAuth\` | ${m.wrapAuth} |`)
   add('documents/reverse/program-spec.md', `| \`wrapAuthRepos\` | ${m.wrapAuthRepos} |`)
 
-  // エラー/メッセージコードは件数だけでなく採番の上端も見る。
+  // エラー/メッセージコードは件数だけでなく割り当て済みの番号の上限も見る。
   // 「406定数、ERR000001〜ERR000401」のように件数だけ直された状態を弾くため。
   add('documents/reverse/error-handling-and-security.md',
     `合計 **${m.errCodes}件** のエラーコードが存在する（ERR000001〜${m.errCodeMax}`)
@@ -971,10 +971,10 @@ function buildCountAssertions(m) {
   add('documents/adr/README.md', `\`documents/reverse/\` に${m.reverseDocs}本ある`)
   // Web クライアントの /api アドレス数とメソッド数（差はブックマークレットの2本、ルート表との差は MCP / CLI 専用）
   add('documents/reverse/frontend-architecture.md',
-    `Web クライアントが叩く${m.tsApiAddresses}エンドポイントのアドレスを持ち、そのうち${m.tsApiMethods}本にメソッドがある`)
+    `Web クライアントが呼び出す${m.tsApiAddresses}エンドポイントのアドレスを持ち、そのうち${m.tsApiMethods}本にメソッドがある`)
   add('documents/reverse/frontend-architecture.md',
     `\`/api/\` アドレスは${m.tsApiAddresses}件。MCP / CLI 専用の${m.endpoints - m.tsApiAddresses}件`)
-  // 境界対応表の見出しの件数（表の行そのものは checkCrossBoundaryDoc が突き合わせる）
+  // 境界対応表の見出しの件数（表の行そのものは checkCrossBoundaryDoc が一致を確かめる）
   add(BOUNDARY_DOC, `（HTTP /api、全${m.endpoints}ルート）`)
   add(BOUNDARY_DOC, `公開ツール${m.mcpReadWriteTools}本`)
 
@@ -983,7 +983,7 @@ function buildCountAssertions(m) {
   //     - api-endpoints.md の認証区分の表（program-spec.md の同じ表だけ検査していた）
   //     - screen-specs.md の「ダイアログは全部で N 件」と frontend-architecture.md の
   //       「N ダイアログ中 M 件が useFloatingDialog()」（M は実測が無かった → dialogsFloating）
-  //     - 要求コーパスの件数が testing-guide.md（331）と gkill-mcp スキル（345）で割れていた
+  //     - 要求の一覧の件数が testing-guide.md（331）と gkill-mcp スキル（345）で食い違っていた
   //     - mcp/README.md の見出し「Readツール（N」「Writeツール（N」（表の行だけ検査していた）
   //     - api/README.md と gkill_server_api/README.md のディレクトリ別ファイル数
   //     - src/ABOUT_TEST.md の索引行（handle_*.go 実装数・Wear OS・tools）
@@ -993,8 +993,8 @@ function buildCountAssertions(m) {
   add('documents/reverse/screen-specs.md', `ダイアログは全部で${m.dialogs}件ある`)
   add('documents/reverse/frontend-architecture.md',
     `${m.dialogs}ダイアログ中${m.dialogsFloating}件が \`useFloatingDialog()\``)
-  add('documents/reverse/testing-guide.md', `要求コーパス ${m.mcpGoldenCases} 件`)
-  add('.claude/skills/gkill-mcp/SKILL.md', `要求コーパス（\`requests.json\`、${m.mcpGoldenCases} 件）`)
+  add('documents/reverse/testing-guide.md', `要求の一覧 ${m.mcpGoldenCases} 件`)
+  add('.claude/skills/gkill-mcp/SKILL.md', `要求の一覧（\`requests.json\`、${m.mcpGoldenCases} 件）`)
   add('src/server/gkill/mcp/README.md', `#### Readツール（${mcpReadOnly} — `)
   add('src/server/gkill/mcp/README.md', `#### Writeツール（${mcpWriteOnly} — `)
   add('src/server/gkill/api/README.md', `などのテスト（${m.apiRootTestGo}ファイル）`)
@@ -1018,8 +1018,8 @@ function buildCountAssertions(m) {
   add('src/ABOUT_TEST.md', `${m.toolsTests}テスト、${m.toolsTestFiles}ファイル）`)
 
   //   続き（同じ点検の2周目で見つかった、件数ずれが実際に起きていた箇所）:
-  //     - usecase/ のファイル数（17→18 が資料ごとにばらばらに直っていた。照合は usecase/README.md だけだった）
-  //     - api/README.md の gkill_server_api/ の見出し（ツリー行の「HTTP ハンドラ（N」だけ照合していた）
+  //     - usecase/ のファイル数（17→18 が資料ごとにばらばらに直っていた。確認していたのは usecase/README.md だけだった）
+  //     - api/README.md の gkill_server_api/ の見出し（ツリー行の「HTTP ハンドラ（N」だけ確認していた）
   //     - gkill_server_api/README.md の HandleXxx の本数（ルート表 + PathPrefix 配信の2本）
   //     - glossary.md のルート表の内訳、class-diagrams.md の「残り N エンドポイント省略」
   //     - folder-structure.md の help topic の列挙と件数
@@ -1035,7 +1035,7 @@ function buildCountAssertions(m) {
     `\`HandleXxx\` は **${m.handlerDocumented}/${m.handlerMethods} で doc コメント`)
   add('documents/reverse/glossary.md', `ルート表（${m.endpointsPost} POST + ${m.endpointsGet} GET）`)
   // class 図に書き出した HandleXxx の行数を資料側から数え、「残り」はルート表の行数との差で出す
-  // （図の行を足し引きしたときも、ルートが増えたときも、どちらでも数がずれたら落ちる）
+  // （図の行を足し引きしたときも、ルートが増えたときも、どちらでも数がずれたら失敗する）
   const classDiagrams = 'documents/reverse/class-diagrams.md'
   const apiClassBlock = exists(classDiagrams)
     ? readText(classDiagrams).match(/class GkillServerAPI \{([\s\S]*?)\}/)
@@ -1069,10 +1069,10 @@ function checkCounts(m) {
 // ─────────────────────────────────────────────────────────────
 // 3. 相互リンク（reverse docs の .md リンクが実在するか）
 // ─────────────────────────────────────────────────────────────
-// コードフェンスの中を落とす。
+// コードフェンスの中を取り除く。
 //
-// **バッククォート対の走査は必ずこれを通すこと。** フェンスは3連バッククォートなので、
-// 生のテキストへ「` ... `」の正規表現を当てると
+// **バッククォート対のスキャンは必ずこれを通すこと。** フェンスは3連バッククォートなので、
+// 生のテキストへ「` ... `」の正規表現を使うと
 // 「開きフェンスの3本目」と「閉じフェンスの1本目」が対になり、以降の対応が全部ずれる。
 // 実測では223個のパス記述のうち78個しか見えていなかった
 // （frontend-architecture.md は528スパン中0個）。
@@ -1084,10 +1084,10 @@ function stripFencedBlocks(text) {
 // 検査対象の Markdown（リポジトリルートからの相対パス）。
 //   documents/reverse/*.md に加え、README.md 群と ABOUT_TEST.md 群も対象にする。
 //   src/README.md の「各サブディレクトリの README / ABOUT_TEST」表がリンク切れのまま
-//   放置される事故を防ぐのが主目的。
+//   放置されるのを防ぐのが主目的。
 //
 //   **検査対象の資料ジャンルを増やすときは、必ずこの関数へ足すこと。**
-//   ここが唯一の入口なので、足し忘れるとリンク切れもゴーストファイル名も素通りする
+//   ここが唯一の入口なので、足し忘れるとリンク切れも存在しないファイル名も検出されない
 //   （実例: documents/releasenote/ の27ファイルは今も対象外）。
 //   AGENTS.md と .claude/skills/**/SKILL.md も対象（AI 資料再編。ADR-0804）。
 function docMarkdownFiles() {
@@ -1102,7 +1102,7 @@ function docMarkdownFiles() {
   if (exists('README.md')) out.push('README.md')
   if (exists('CLAUDE.md')) out.push('CLAUDE.md')
   if (exists('AGENTS.md')) out.push('AGENTS.md')
-  // 規約スキル（領域別の不変条件の正本）。SKILL.md すべてを検査対象にする。
+  // 規約スキル（領域別の必ず守る条件の基準）。SKILL.md すべてを検査対象にする。
   // .gitignore が /.claude/* + !/.claude/skills/ である前提（checkSkills が0件を error にする）。
   for (const p of listFilesRec('.claude/skills', (f) => f.endsWith('.md'))) {
     out.push(path.relative(ROOT, p).split(path.sep).join('/'))
@@ -1170,20 +1170,20 @@ function checkPaths() {
 //   件数だけを検査していると「数は合っているのに一覧は古い」が通り抜ける。
 //   実例: classes/dnote/README.md は `dnote-predicate/（31ファイル）` の
 //   件数検査を通ったまま、削除済みの述語2件を表に載せ続けていた。
-//   ASCII ツリーや表セルに書かれた**素のファイル名**（バッククォートの有無を問わない）を
-//   拾い、同名のファイルがリポジトリのどこにも無ければ落とす。
+//   ASCII ツリーや表セルに書かれた**ファイル名だけの記述**（バッククォートの有無を問わない）を
+//   見つけ、同名のファイルがリポジトリのどこにも無ければ失敗とする。
 //
-//   パスではなくファイル名で照合するのは、資料の多くがツリー図で
+//   パスではなくファイル名で確認するのは、資料の多くがツリー図で
 //   「置き場所は図の形で示し、行にはファイル名だけ書く」形式だから。
-//   同名別ディレクトリを見逃す代わりに、削除・改名の取り残しを確実に捕まえる。
+//   同名別ディレクトリを見逃す代わりに、削除・リネームの取り残しを確実に見つける。
 // ─────────────────────────────────────────────────────────────
 const DOC_FILENAME_EXTENSIONS = ['go', 'ts', 'vue', 'mjs', 'kt']
-// 走査から外すディレクトリ（生成物・依存・IDE）
+// スキャンから外すディレクトリ（生成物・依存・IDE）
 const DOC_FILENAME_SKIP_DIRS = new Set([
   'node_modules', '.git', 'release', 'build', '.gradle', '.idea',
 ])
 // 実在を求めない書き方。
-//   - `_repository.go` のような**接尾辞パターン**（先頭が `_`）
+//   - `_repository.go` のような**サフィックスパターン**（先頭が `_`）
 //   - `xxx_dao.go` / `use-xxx-view.ts` のような**プレースホルダ**
 // どちらも資料が意図して使っている記法なので、実ファイルを探しに行かない。
 const DOC_FILENAME_PLACEHOLDER = /^_|xxx|yyy|zzz/
@@ -1215,7 +1215,7 @@ function checkDocFilenames() {
     // ADR は本質的に歴史を語るので、削除済みファイルの名前が本文に出てくる。
     // 「かつて存在した名前はコードフェンスで囲む」を規約にして、フェンス内だけ免除する
     // （documents/adr/README.md「削除済みファイルの名前を書くとき」）。
-    // フェンスの外は従来どおり実在を要求するので、現役ファイルの改名取り残しは捕まる。
+    // フェンスの外は従来どおり実在を要求するので、現役ファイルのリネーム取り残しは捕まる。
     const text = rel.startsWith('documents/adr/') ? stripFencedBlocks(readText(rel)) : readText(rel)
     for (const mt of text.matchAll(fileRe)) {
       const name = mt[1]
@@ -1261,8 +1261,8 @@ function checkMermaid() {
 
 // ─────────────────────────────────────────────────────────────
 // 6. マニュアル（build/manual。resources/manual_src から生成）の検証
-//    - 生成鮮度: manual_src から生成した内容が on-disk と一致するか
-//    - a11y 不変条件: <main> 有り / 全 <table> に <caption> / 素の <th> 無し
+//    - 生成物が最新か: manual_src から生成した内容が on-disk と一致するか
+//    - a11y の必須条件: <main> 有り / 全 <table> に <caption> / 属性なしの <th> 無し
 //    - 言語構成一致: 全言語のページ集合が同一
 //    - マニュアル内リンク: 相対リンクが解決するか
 // ─────────────────────────────────────────────────────────────
@@ -1288,7 +1288,7 @@ export function manualLinkProblem(href, readTarget) {
 }
 
 function checkManuals() {
-  // 生成鮮度
+  // 生成物が最新か
   let rendered
   try {
     rendered = renderAll()
@@ -1300,7 +1300,7 @@ function checkManuals() {
     if (!fs.existsSync(outPath)) { err(`マニュアル未生成: ${relPath}（npm run build_manuals）`); continue }
     // 改行差（CRLF/LF）は無視して比較（LFは .gitattributes で固定）
     if (fs.readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') !== content.replace(/\r\n/g, '\n')) {
-      err(`マニュアル生成鮮度NG: ${relPath} が manual_src と不一致（npm run build_manuals で再生成）`)
+      err(`マニュアルの生成物が古い: ${relPath} が manual_src と不一致（npm run build_manuals で再生成）`)
     }
   }
   checkManualImages()
@@ -1320,7 +1320,7 @@ function checkManuals() {
     }
   }
 
-  // a11y 不変条件 + マニュアル内リンク
+  // a11y の必須条件 + マニュアル内リンク
   for (const lang of langs) {
     const langDir = path.join(OUT_DIR, lang)
     for (const page of fs.readdirSync(langDir).filter((f) => f.endsWith('.html'))) {
@@ -1350,8 +1350,8 @@ function checkManuals() {
 // ─────────────────────────────────────────────────────────────
 // 6-a. マニュアルの画像（resources/manual_images/{lang}/ → build/manual/{lang}/images/）
 //   - 本文の <img> は images/<ファイル名> でその言語の画像を指し、alt を持つ
-//   - 置き場の言語フォルダはマニュアルの言語にある・ファイル名と形式の約束を守る
-//   - build/manual への写しが元と同じバイトで、元に無い画像が残っていない
+//   - 保存先の言語フォルダはマニュアルの言語にある・ファイル名と形式の決まりを守る
+//   - build/manual へのコピーが元と同じバイトで、元に無い画像が残っていない
 //   - どのページからも指されない画像は警告（バイナリに埋め込まれるだけになる）
 // ─────────────────────────────────────────────────────────────
 function checkManualImages() {
@@ -1366,13 +1366,13 @@ function checkManualImages() {
     for (const lang of fs.readdirSync(IMAGES_DIR)) {
       const langDir = path.join(IMAGES_DIR, lang)
       if (!fs.statSync(langDir).isDirectory()) {
-        err(`マニュアル画像の置き場に言語フォルダ以外がある: resources/manual_images/${lang}`)
+        err(`マニュアル画像の保存先に言語フォルダ以外がある: resources/manual_images/${lang}`)
         continue
       }
       if (!srcLangs.includes(lang)) err(`マニュアル画像の言語フォルダにマニュアルの言語が無い: resources/manual_images/${lang}`)
       for (const f of fs.readdirSync(langDir)) {
         if (!IMAGE_FILE_RE.test(f)) {
-          err(`マニュアル画像の名前か形式が約束と違う（英小文字・数字・ハイフンの .png / .webp）: resources/manual_images/${lang}/${f}`)
+          err(`マニュアル画像の名前か形式が決まりと違う（英小文字・数字・ハイフンの .png / .webp）: resources/manual_images/${lang}/${f}`)
         }
       }
     }
@@ -1396,7 +1396,7 @@ function checkManualImages() {
       warn(`どのページからも指されないマニュアル画像: resources/manual_images/${lang}/${file}`)
     }
     if (!fs.existsSync(outPath) || !fs.readFileSync(outPath).equals(fs.readFileSync(srcPath))) {
-      err(`マニュアル画像の写しが古い: ${relPath}（npm run build_manuals で再生成）`)
+      err(`マニュアル画像のコピーが古い: ${relPath}（npm run build_manuals で再生成）`)
     }
   }
   if (fs.existsSync(OUT_DIR)) {
@@ -1417,14 +1417,14 @@ function checkManualImages() {
 //   方針: ユーザー向け資料は開発コード名を出さず、UI（i18n）に出てくる語だけを使う。
 //   ここでは「UI ラベルとして使われていない開発コード名」を明示的に列挙して禁止する。
 //   ロケール値に出るかどうかで自動判定はしない —— NOT_FOUND_*_ERROR_MESSAGE が
-//   Kmemo / URLog / ReKyou 等をそのまま出しており、それを根拠にすると素通りしてしまうため。
+//   Kmemo / URLog / ReKyou 等をそのまま出しており、それを根拠にすると検出できないため。
 // ─────────────────────────────────────────────────────────────
 const USER_DOC_FORBIDDEN_TERMS = [
   'IDFKyou', 'IDF', 'WAN', 'MiReKyou', 'ReKyou', 'Kyou', 'KFTL',
   'Rykv', 'Mkfl', 'Dnote', 'Ryuu', 'Playing', 'Lantana', 'Nlog',
   'URLog', 'TimeIs', 'Kmemo', 'DVNF', 'RepType',
   // ポート画面の開発コード名。URL（/rudbeckia）・ファイル名・保存キーには出るが、
-  // 利用者に見せる呼び名は「ポート」だけ。現状マニュアル本文に漏れは無く、
+  // 利用者に見せる呼び名は「ポート」だけ。現状マニュアル本文への混入は無く、
   // 止め金がこれしか無いので入れておく
   'Rudbeckia', 'rudbeckia',
   // 小文字形。URL・保存キー・ファイル名・KFTL の型指定（`/timeis`）に出る形で、
@@ -1438,7 +1438,7 @@ const USER_DOC_FORBIDDEN_TERMS = [
 const USER_DOC_FORBIDDEN_IDENTIFIERS = ['/api/', 'ERR000', 'GKILL_HOME', 'FindQuery', 'tx_id']
 // 例外: Saihate は ja 以外の SAIHATE_APP_NAME がそのまま "Saihate" なので UI ラベル。
 // `<code>` / `<pre>` の中（server-config.html の rep type 一覧、kftl-syntax.html の入力例など、
-// 利用者が生値をそのまま読む・打つ箇所）は対象外。
+// 利用者が加工前の値をそのまま読む・打つ箇所）は対象外。
 
 // body に現れた禁止語（USER_DOC_FORBIDDEN_TERMS → USER_DOC_FORBIDDEN_IDENTIFIERS の並び）
 export function userDocTermHits(body) {
@@ -1449,12 +1449,12 @@ export function userDocTermHits(body) {
 }
 
 // マニュアル原稿（HTML）から、利用者の目に入る文字だけを残す。
-// `<code>` / `<pre>` は属性付き（`<code class="...">`）も剥がす。`<code>` 完全一致で書いていると、
-// 属性を1つ足しただけで**遮蔽が外れて用語が露出する**のに検査は素通りする。
-// タグは属性ごと落とし、`alt` / `title` / `aria-label` の値だけを残す（読み上げやツールチップとして見える）。
-// `href` / `src` を落とすのは、ページのファイル名は開発コード名のままでよく（`rudbeckia.html`）、
-// 利用者の目に入るのはリンクの**文字**のほうだから。`class` / `id` も見えないので落とす
-// （小文字形を禁止語に入れたので、`class="kftl-box"` のような名前で落ちないようにする）。
+// `<code>` / `<pre>` は属性付き（`<code class="...">`）も取り除く。`<code>` 完全一致で書いていると、
+// 属性を1つ足しただけで**除外の対象から外れて用語が見えるようになる**のに検査では検出されない。
+// タグは属性ごと取り除き、`alt` / `title` / `aria-label` の値だけを残す（読み上げやツールチップとして見える）。
+// `href` / `src` を取り除くのは、ページのファイル名は開発コード名のままでよく（`rudbeckia.html`）、
+// 利用者の目に入るのはリンクの**文字**のほうだから。`class` / `id` も見えないので取り除く
+// （小文字形を禁止語に入れたので、`class="kftl-box"` のような名前で失敗しないようにする）。
 export function manualProseForTermCheck(html) {
   return html
     .replace(/<(code|pre|script|style)(?:\s[^>]*)?>[\s\S]*?<\/\1>/g, ' ')
@@ -1468,7 +1468,7 @@ export function manualProseForTermCheck(html) {
 function checkUserDocTerms(body, rel) {
   for (const term of userDocTermHits(body)) {
     err(`ユーザー向け資料用語NG: ${rel} に開発コード名・内部識別子「${term}」`
-      + '（i18n の UI 用語に置き換えること。生値を見せる必要があるなら <code> / <pre> で包む）')
+      + '（i18n の UI 用語に置き換えること。加工前の値を見せる必要があるなら <code> / <pre> で包む）')
   }
 }
 
@@ -1519,7 +1519,7 @@ function checkManualHelpPages() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 7. 構造パリティ（日本語=正本 に対する各言語の見出し/表構造のズレ）
+// 7. 構造パリティ（日本語=基準 に対する各言語の見出し/表構造のズレ）
 //    翻訳・構造同期（Phase 5）の指針。通常は警告、--parity で詳細マトリクス。
 // ─────────────────────────────────────────────────────────────
 const CANONICAL_LANG = 'ja'
@@ -1563,7 +1563,7 @@ function checkManualParity(detailed) {
   }
 
   if (detailed) {
-    console.log(`\n構造パリティ（正本=${CANONICAL_LANG}、差異のあるページのみ）:`)
+    console.log(`\n構造パリティ（基準=${CANONICAL_LANG}、差異のあるページのみ）:`)
     if (!rows.length) { console.log('  （全ページ一致）'); return }
     for (const { page, ja, diffs } of rows) {
       console.log(`  ${page.padEnd(28)} ja[h2=${ja.h2} h3=${ja.h3} 表=${ja.table}]  → ${diffs.join('  ')}`)
@@ -1574,13 +1574,13 @@ function checkManualParity(detailed) {
 // ─────────────────────────────────────────────────────────────
 // 4-d. ADR（documents/adr/）の構造検査
 //
-//   ADR が持つのは「却下案・実測値・事件譚」で、禁止文の正本ではない
-//   （層ごとの持ち分は documents/adr/README.md の「正本の分割規約」）。
+//   ADR が持つのは「却下案・実測値・問題が起きたときの経緯」で、禁止文の定義元ではない
+//   （層ごとの持ち分は documents/adr/README.md の「資料ごとの分担の規約」）。
 //   ここで検査するのは、その役割を果たせる形になっているかどうか。
 //
 //   Related tests の実在検査に Status: Superseded の免除があるのは、
 //   **決定を覆す実体が「ガードテストを消すこと」**だから。免除が無いと
-//   Superseded にした瞬間に CI が赤くなり、逃げ道が「歴史であるはずの
+//   Superseded にした瞬間に CI が失敗し、回避する方法が「歴史であるはずの
 //   ADR を書き換える」ことしか無くなる。
 // ─────────────────────────────────────────────────────────────
 const ADR_REQUIRED_HEADINGS = [
@@ -1693,25 +1693,25 @@ function checkADR() {
 
 
 // ─────────────────────────────────────────────────────────────
-// 4-e. ADR の番号帯（documents/adr/README.md「番号の付け方」の表）
+// 4-e. ADR の番号の範囲（documents/adr/README.md「番号の付け方」の表）
 //
-//   帯は「壊れたときに同じ場所を読み直すことになる範囲」で切ってある。
-//   刻みが10番幅だった頃、4つの帯が満杯になり、中身が MCP の ADR 3本が
-//   空いていた「開発規約と資料」帯へ逃げた。番号は採番後不変なので、
-//   逃がした瞬間に気づかなければ恒久的にずれたまま残る（経緯は ADR-0805）。
+//   番号の範囲は「問題が起きたときに同じ場所を読み直すことになる範囲」で分けてある。
+//   10番ごとに分けていた頃、4つの範囲が満杯になり、中身が MCP の ADR 3本が
+//   空いていた「開発規約と資料」の範囲へ入れられた。番号は割り当て後は変えないので、
+//   入れた時点で気づかなければ恒久的にずれたまま残る（経緯は ADR-0805）。
 //
 //   だから「満杯になってから」ではなく **空きが ADR_BAND_MIN_FREE を切った時点で**
-//   落とす。落ちたときの正しい対応は帯を広げるか新しい帯を切ることで、
-//   別の帯へ逃がすことではない。
+//   失敗とする。失敗したときの正しい対応は範囲を広げるか新しい範囲を作ることで、
+//   別の範囲へ入れることではない。
 // ─────────────────────────────────────────────────────────────
 const ADR_BAND_MIN_FREE = 10
 
-// README の「## 番号の付け方」節から `| NNNN-NNNN | サブシステム |` を拾う。
+// README の「## 番号の付け方」節から `| NNNN-NNNN | サブシステム |` を取り出す。
 function adrBands() {
   const rel = 'documents/adr/README.md'
   const text = readText(rel)
   const head = text.match(/^## 番号の付け方\s*$/m)
-  if (!head) { err(`${rel} に「## 番号の付け方」節が無い（番号帯の正本）`); return [] }
+  if (!head) { err(`${rel} に「## 番号の付け方」節が無い（番号の範囲の定義元）`); return [] }
   const rest = text.slice(head.index + head[0].length)
   const next = rest.search(/^## /m)
   const section = next < 0 ? rest : rest.slice(0, next)
@@ -1725,19 +1725,19 @@ function adrBands() {
 function checkADRBands() {
   const bands = adrBands()
   if (!bands.length) {
-    err('documents/adr/README.md の「番号の付け方」に番号帯の表が無い')
+    err('documents/adr/README.md の「番号の付け方」に番号の範囲の表が無い')
     return
   }
 
   for (const b of bands) {
-    if (b.from > b.to) err(`ADR の番号帯の範囲が逆: ${b.from}-${b.to}（${b.name}）`)
+    if (b.from > b.to) err(`ADR の番号の範囲が逆: ${b.from}-${b.to}（${b.name}）`)
   }
 
-  // 帯の重なり。重なると「どちらの帯に属するか」が読み手ごとに変わる。
+  // 範囲の重なり。重なると「どちらの範囲に属するか」が読み手ごとに変わる。
   const sorted = [...bands].sort((a, b) => a.from - b.from)
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i].from <= sorted[i - 1].to) {
-      err('ADR の番号帯が重なっている: ' +
+      err('ADR の番号の範囲が重なっている: ' +
         `${sorted[i - 1].from}-${sorted[i - 1].to}（${sorted[i - 1].name}）と ` +
         `${sorted[i].from}-${sorted[i].to}（${sorted[i].name}）`)
     }
@@ -1746,18 +1746,18 @@ function checkADRBands() {
   const nums = adrFiles().map((f) => Number(f.slice(0, 4)))
   for (const n of nums) {
     if (!bands.some((b) => n >= b.from && n <= b.to)) {
-      err(`ADR-${String(n).padStart(4, '0')} がどの番号帯にも入っていない` +
-        '（documents/adr/README.md「番号の付け方」の表に帯を足すこと）')
+      err(`ADR-${String(n).padStart(4, '0')} がどの番号の範囲にも入っていない` +
+        '（documents/adr/README.md「番号の付け方」の表に範囲を足すこと）')
     }
   }
 
-  // 空き枯渇。予約帯（0件）は正常なので、使用数ではなく残り空きだけを見る。
+  // 空きの不足。予約用の範囲（0件）は正常なので、使用数ではなく残り空きだけを見る。
   for (const b of bands) {
     const used = nums.filter((n) => n >= b.from && n <= b.to).length
     const free = (b.to - b.from + 1) - used
     if (free < ADR_BAND_MIN_FREE) {
-      err(`ADR の番号帯の空きが足りない: ${b.from}-${b.to}（${b.name}）は残り ${free}。` +
-        '帯を広げるか新しい帯を切ること。別の帯へ逃がすと恒久的にずれる（ADR-0805）')
+      err(`ADR の番号の範囲の空きが足りない: ${b.from}-${b.to}（${b.name}）は残り ${free}。` +
+        '範囲を広げるか新しい範囲を作ること。別の範囲へ入れると恒久的にずれる（ADR-0805）')
     }
   }
 }
@@ -1767,9 +1767,9 @@ function checkADRBands() {
 // 8. AI エージェント向け資料（AGENTS.md / CLAUDE.md / .claude/skills）
 //    分割の設計と却下案: documents/adr/0804-split-claude-md-into-skills.md
 //
-//    AGENTS.md と CLAUDE.md は毎セッション全文が読み込まれる入口なので、
-//    太るとすべてのタスクの常時コンテキストを食う。上限を機械で固定する。
-//    **上限に当たったら上限を上げず、中身を .claude/skills/ へ落とすこと。**
+//    AGENTS.md と CLAUDE.md は毎セッション全文が読み込まれるファイルなので、
+//    大きくなるとすべてのタスクで常にコンテキストを消費する。上限を自動チェックで固定する。
+//    **上限を超えたら上限を上げず、中身を .claude/skills/ へ移すこと。**
 // ─────────────────────────────────────────────────────────────
 const SKILLS_DIR = '.claude/skills'
 const AGENTS_MD_MAX_BYTES = 24000   // LF 正規化後の実測 約17.5KB + 余裕。上げる前に分割を検討する
@@ -1800,17 +1800,17 @@ function checkAgentEntrypoints() {
   const claudeLines = claude.split('\n').length
   if (claudeLines > CLAUDE_MD_MAX_LINES) {
     err(`CLAUDE.md が ${claudeLines} 行（上限 ${CLAUDE_MD_MAX_LINES}）。` +
-      '規約の正本は AGENTS.md と .claude/skills/。CLAUDE.md は入口だけを持つこと')
+      '規約の基準は AGENTS.md と .claude/skills/。CLAUDE.md は入口だけを持つこと')
   }
 
-  // 他AIツールの入口は導線だけを持つ。規約本文の複製は必ずドリフトする
+  // 他AIツールの入口ファイルは案内だけを持つ。規約本文の複製は必ずドリフトする
   for (const rel of ['.github/copilot-instructions.md', '.cursor/rules/gkill.mdc']) {
     if (!exists(rel)) { err(`AI 入口ファイルが無い: ${rel}`); continue }
     const pointer = normalizeLF(readText(rel))
     if (!pointer.includes('AGENTS.md')) err(`AI 入口が AGENTS.md を指していない: ${rel}`)
-    if (Buffer.byteLength(pointer, 'utf8') > 4096) err(`AI 入口が大きすぎる: ${rel}（導線だけにする）`)
+    if (Buffer.byteLength(pointer, 'utf8') > 4096) err(`AI 入口が大きすぎる: ${rel}（案内だけにする）`)
     if (/してはいけない|してはならない/.test(pointer)) {
-      err(`AI 入口に規約本文が書かれている: ${rel}（正本は AGENTS.md と .claude/skills/）`)
+      err(`AI 入口に規約本文が書かれている: ${rel}（基準は AGENTS.md と .claude/skills/）`)
     }
   }
   if (!exists('.gemini/settings.json')) err('AI 入口ファイルが無い: .gemini/settings.json')
@@ -1821,7 +1821,7 @@ function checkSkills() {
   if (!names.length) {
     err(`規約スキルが1つも見つからない: ${SKILLS_DIR}/*/SKILL.md` +
       '（.gitignore が /.claude/* + !/.claude/skills/ になっているか確認。' +
-      'ディレクトリごと無視すると CI の checkout に存在せず、検査が静かにゼロ件になる）')
+      'ディレクトリごと無視すると CI の checkout に存在せず、検査が気づかないうちにゼロ件になる）')
     return
   }
   const agents = exists('AGENTS.md') ? normalizeLF(readText('AGENTS.md')) : ''
@@ -1846,7 +1846,7 @@ function checkSkills() {
     } else {
       const d = descLine[1]
       if (d.length < 80) err(`description が短すぎて発動精度が出ない: ${rel}（${d.length}字）`)
-      if (d.length > 1024) err(`description が長すぎる（常時コンテキストを食う）: ${rel}（${d.length}字）`)
+      if (d.length > 1024) err(`description が長すぎる（常にコンテキストを消費する）: ${rel}（${d.length}字）`)
       if (!/(src\/|\.claude\/|documents\/|resources\/|package\.json|AGENTS\.md|CLAUDE\.md|\.(ts|go|vue|mjs)\b)/.test(d)) {
         err(`description に発動の手がかり（パスやファイル名）が無い: ${rel}`)
       }
@@ -1867,9 +1867,9 @@ function checkSkills() {
 }
 
 // ADR の | Sources | が指す資料ファイルと節名の実在。
-// 節が別ファイルへ移った・改名されたのに出典が旧位置を指し続ける事故は、
+// 節が別ファイルへ移った・リネームされたのに出典が旧位置を指し続ける問題は、
 // これまでどの検査にも掛かっていなかった（今回の分割で 20 ADR の出典が動いた）。
-// 節名の照合はバッククォートと『』/「」の揺れを吸収した部分文字列一致。
+// 節名の比較はバッククォートと『』/「」の違いを吸収した部分文字列一致。
 function checkADRSources() {
   const norm = (s) => s.replace(/`/g, '').replace(/『/g, '「').replace(/』/g, '」')
   for (const f of adrFiles()) {
@@ -1881,15 +1881,15 @@ function checkADRSources() {
       if (!exists(file)) { err(`ADR の Sources が実在しないファイルを指している: ${rel} → ${file}`); continue }
       if (!norm(normalizeLF(readText(file))).includes(norm(section))) {
         err(`ADR の Sources の節が見つからない: ${rel} → ${file}「${section}」` +
-          '（節の移動・改名。出典のファイルパスを追随させること）')
+          '（節の移動・リネーム。出典のファイルパスを追随させること）')
       }
     }
   }
 }
 
-// 個人情報・実環境情報の混入検査（AGENTS.md「AI エージェントへの約束」の機械化）。
+// 個人情報・実環境情報の混入検査（AGENTS.md「AI エージェントへの約束」の自動チェック）。
 // 公開リポジトリなので、実在の利用者ID・端末のローカル絶対パス・メールアドレスを資料に書かない。
-// パターンで表せない固有の NG 語（実在の名前など）は、それ自体をコミットすると本末転倒なので、
+// パターンで表せない固有の NG 語（実在の名前など）は、それ自体をコミットすると意味がなくなるので、
 // gitignore 済みの verify_docs_personal_ngwords.local.txt（1行1語）に置くとその環境でだけ検査に加わる。
 // 個人情報検査の対象ファイル列挙（資料 Markdown に加えて src/ のコード・テストと
 // resources/manual_src/ の原稿）。点検で、資料層だけの検査では
@@ -1897,41 +1897,41 @@ function checkADRSources() {
 // gitignore 済みのビルド生成物（.gradle / build 等）は DOC_FILENAME_SKIP_DIRS で外れる。
 // 依存 OSS のライセンス原文（ルート直下の LICENSES_DEPENDENCE）は原著者のメールを含むが、
 // 対象パスに入っていないので誤検出しない。
-// index には残っているが作業ツリーから消したファイル（git rm でステージしていない削除・改名の旧パス）も
-// 列挙に残す。コミットに載るのは index の版なので、飛ばすと「消したつもりの実データ入りファイルが
-// ステージ漏れのままコミットされる」のを検査が素通りする。中身は readPersonalInfoTarget が index から読む。
+// index には残っているが作業ツリーから消したファイル（git rm でステージしていない削除・リネームの旧パス）も
+// 列挙に残す。コミットに載るのは index のバージョンなので、飛ばすと「消したつもりの実データ入りファイルが
+// ステージ漏れのままコミットされる」のを検査で検出できない。中身は readPersonalInfoTarget が index から読む。
 export function personalInfoScanFiles(root = ROOT) {
   const exts = /\.(go|ts|vue|mjs|js|kt|java|json|html|md|mdc|css|ps1|sh|kts|gradle|ya?ml|xml|properties|txt|csv|svg|db)$/
   // 対象: src・resources・documents・.github 配下、ルート直下の設定と資料（package.json・vite.config.ts・README.md など）、
-  // エージェント設定と git フック（.githooks・.cursor・.gemini・.vscode）。.githooks の中は拡張子が無いので名前で拾う。
+  // エージェント設定と git フック（.githooks・.cursor・.gemini・.vscode）。.githooks の中は拡張子が無いので名前で見つける。
   // 第三者の文字列（依存の lock・ライセンス一覧）は利用者の情報ではなく、NG 語が偶発一致するので見ない。
   const inScope = (rel) =>
     /^(src|resources|documents|\.github)\//.test(rel) || !rel.includes('/') || /^\.(githooks|cursor|gemini|vscode)\//.test(rel)
   const thirdParty = /^(package-lock\.json|LICENSE[^/]*|LICENSES_DEPENDENCE[^/]*|DEPENDENCE_LICENSES[^/]*)$/
   // 「追跡済み + 未追跡だが ignore されていない」= リポジトリに入り得るファイルだけを見る。
-  // ファイルシステム走査だと gitignore 済みのローカル設定（Android の local.properties や
-  // ビルド生成物）まで拾って偽陽性になるし、逆に ignore されていない置き忘れは拾いたい。
+  // ファイルシステムスキャンだと gitignore 済みのローカル設定（Android の local.properties や
+  // ビルド生成物）まで対象にして誤検出になるし、逆に ignore されていない置き忘れは検出したい。
   const out = execSync('git ls-files -z --cached --others --exclude-standard', { cwd: root })
   return [...new Set(out.toString('utf8').split('\0').filter(Boolean))]
     .filter((rel) => (exts.test(rel) || /^\.githooks\/[^/]+$/.test(rel)) && inScope(rel) && !thirdParty.test(rel))
     // サンプルデータは実データ由来を許容する運用（2026-08-24 の判断）。検査対象外。
     // 3文字級の短い NG 語は DB 内の base64 や複合語の一部に偶発一致するため、
-    // ここを対象に戻すなら語側を前後にアンダースコア等の区切りを付けた形へ寄せること。
+    // ここを対象に戻すなら語側を前後にアンダースコア等の区切りを付けた形へ変えること。
     .filter((rel) => !rel.startsWith('resources/gkill_sample_data/'))
 }
 
-// 個人情報検査で読む中身。作業ツリーにあればそれを、無ければ index の版（`git show :<path>`）を返す。
-// where は指摘に出す場所の名前で、index の版なら「git rm でステージすれば消える」ことが分かる書き方にする。
+// 個人情報検査で読む中身。作業ツリーにあればそれを、無ければ index のバージョン（`git show :<path>`）を返す。
+// where は指摘に出す場所の名前で、index のバージョンなら「git rm でステージすれば消える」ことが分かる書き方にする。
 export function readPersonalInfoTarget(rel, root = ROOT) {
   const full = path.join(root, rel)
   if (fs.existsSync(full)) return { buf: fs.readFileSync(full), where: rel }
   const buf = execFileSync('git', ['show', `:${rel}`], { cwd: root, maxBuffer: 1024 * 1024 * 1024 })
-  return { buf, where: `${rel}（作業ツリーでは削除済みだが index に残っている版。git rm でステージしないとこの中身がコミットされる）` }
+  return { buf, where: `${rel}（作業ツリーでは削除済みだが index に残っているバージョン。git rm でステージしないとこの中身がコミットされる）` }
 }
 
 // ZIP コンテナ文書（xlsx / docx / zip）の列挙。Office 文書は ZIP+deflate なので、
-// 生バイトの UTF-8 走査では内部 XML の文字列が原理的に見えない（点検で、
-// 公開 xlsx の内部 XML に環境固有語が残っていたのに checkPersonalInfo が素通りしていた）。
+// 生バイトの UTF-8 スキャンでは内部 XML の文字列が原理的に見えない（点検で、
+// 公開 xlsx の内部 XML に環境固有語が残っていたのに checkPersonalInfo が検出していなかった）。
 // そのため ZIP は展開してテキスト系エントリだけを同じ検査に通す。
 const PERSONAL_INFO_ZIP_EXEMPT = new Set([
   // 既存の巨大証跡3件は実データ由来を許容する運用で対象外（gkill_sample_data と同じ判断。
@@ -1953,9 +1953,9 @@ function personalInfoZipFiles() {
 
 // ZIP の central directory を直接読み、テキスト系エントリを { name, text } で返す。
 // 依存を増やさないための最小実装（deflate は zlib、無圧縮はそのまま）。
-// ZIP64・未知の圧縮方式・壊れたヘッダは「読めないので検査できない」を err にする
-// （黙って素通りすると、この検査を足した理由がそのまま再発する）。
-// rel は指摘に出す場所の名前、buf は ZIP の中身（作業ツリーか index の版）。
+// ZIP64・未知の圧縮方式・読めないヘッダは「読めないので検査できない」を err にする
+// （エラーを出さずに通すと、この検査を足した理由がそのまま再発する）。
+// rel は指摘に出す場所の名前、buf は ZIP の中身（作業ツリーか index のバージョン）。
 function readZipTextEntries(rel, buf) {
   // End of Central Directory (0x06054b50) を末尾から探す（ZIP コメントは最大 64KB）
   let eocd = -1
@@ -1977,7 +1977,7 @@ function readZipTextEntries(rel, buf) {
   let p = cdOffset
   for (let i = 0; i < count; i++) {
     if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) {
-      err(`ZIP の central directory が壊れているため個人情報検査ができない: ${rel}`)
+      err(`ZIP の central directory が破損しているため個人情報検査ができない: ${rel}`)
       break
     }
     const method = buf.readUInt16LE(p + 10)
@@ -1988,7 +1988,7 @@ function readZipTextEntries(rel, buf) {
     const localOffset = buf.readUInt32LE(p + 42)
     const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8')
     p += 46 + nameLen + extraLen + commentLen
-    // 画像等のバイナリは対象外（UTF-8 に無理やり載せると偶発一致の偽陽性だけが増える）
+    // 画像等のバイナリは対象外（UTF-8 に無理やり載せると偶発一致の誤検出だけが増える）
     if (!/\.(xml|rels|txt|csv|json|html)$/i.test(name)) continue
     if (compSize === 0) continue
     const lNameLen = buf.readUInt16LE(localOffset + 26)
@@ -2003,12 +2003,12 @@ function readZipTextEntries(rel, buf) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 6-e. 改名済みの綴りが復活していないか（ADR-0806）
+// 6-e. リネーム済みの綴りが復活していないか（ADR-0806）
 //
 //   ADR-0802 は plaing の綴りを凍結していたが、その決定は「文書だけが防御線で、
-//   一括置換で壊せる状態にある」と ADR 自身が書いていたとおり機械検査を持たなかった。
-//   ADR-0806 で playing へ全面改名したので、今度は逆向きに固定する。
-//   pre-commit が npm run verify_docs を機械強制するので、ここが一番強い止め金になる。
+//   一括置換で壊せる状態にある」と ADR 自身が書いていたとおり自動チェックを持たなかった。
+//   ADR-0806 で playing へ全面リネームしたので、今度は逆向きに固定する。
+//   pre-commit が npm run verify_docs を必ず実行するので、ここで止めるのが一番確実になる。
 //
 //   除外は「過去にそう書かれた事実」を記録するものだけ。増やすときは ADR-0806 の
 //   Consequences に理由を1行足すこと（allowlist が育つと防御線がまた文書へ戻る）。
@@ -2020,10 +2020,10 @@ const RETIRED_SPELLINGS = [
     adr: 'ADR-0806',
     re: /plaing/i,
     exemptFiles: new Set([
-      // 凍結を決めた ADR そのもの。documents/adr/README.md「ファイル名の slug は改名しない」
+      // 凍結を決めた ADR そのもの。documents/adr/README.md「ファイル名の slug はリネームしない」
       // に従い、ファイル名も本文もそのまま残す
       'documents/adr/0802-freeze-plaing-spelling.md',
-      // 改名を決めた ADR。旧綴りを名指しできないと、何を直したのか書けない
+      // リネームを決めた ADR。旧綴りを名指しできないと、何を直したのか書けない
       'documents/adr/0806-fix-spellings-instead-of-freezing.md',
       // この検査自身。旧綴りは検出パターンとして書く必要がある
       'src/tools/verify_docs.mjs',
@@ -2032,7 +2032,7 @@ const RETIRED_SPELLINGS = [
     exemptPrefixes: ['documents/releasenote/'],
     // 行に含まれていれば見逃す語。
     //   0802-freeze-plaing-… — 上の ADR へのリンク先ファイル名
-    //   retired-spelling-ok  — 旧綴りを名指しする必要がある1行だけの明示的な逃げ道。
+    //   retired-spelling-ok  — 旧綴りを名指しする必要がある1行だけの明示的な例外の指定。
     //                          用語集の「凍結された綴り」表のように、記録することが目的の行に付ける
     exemptLine: /0802-freeze-plaing-spelling|retired-spelling-ok/,
   },
@@ -2042,14 +2042,14 @@ const RETIRED_SPELLINGS = [
     adr: 'ADR-0413',
     re: /calendar_(start|end)_date|Calendar(Start|End)Date/,
     exemptFiles: new Set([
-      // 改名を決めた ADR。旧キー名を名指しできないと、何を直したのか書けない
+      // リネームを決めた ADR。旧キー名を名指しできないと、何を直したのか書けない
       'documents/adr/0413-rename-calendar-date-to-time.md',
       // この検査自身。旧キー名は検出パターンとして書く必要がある
       'src/tools/verify_docs.mjs',
-      // 一度きりの変換の実装。旧キー名を知っていないと改名できない
+      // 一度きりの変換の実装。旧キー名を知っていないとリネームできない
       'src/server/gkill/api/find/find_query_legacy_json.go',
       'src/client/classes/api/find_query/normalize-legacy-find-kyou-query-json.ts',
-      // 変換の試験。旧キー入りの JSON を食わせるのが目的
+      // 変換の試験。旧キー入りの JSON を読ませるのが目的
       'src/server/gkill/api/find/find_query_legacy_json_test.go',
       'src/server/gkill/dao/share_kyou_info/share_kyou_info_schema_migration_test.go',
       'src/client/__tests__/unit/api/normalize-legacy-find-kyou-query-json.test.ts',
@@ -2060,14 +2060,14 @@ const RETIRED_SPELLINGS = [
   },
 ]
 
-// 中身の綴りを直せない・直す意味がないもの。バイナリは NUL 判定でも落とすが、
-// 拡張子で先に弾いて数十MBの読み込みを避ける。
+// 中身の綴りを直せない・直す意味がないもの。バイナリは NUL 判定でも除外するが、
+// 拡張子で先に除外して数十MBの読み込みを避ける。
 const RETIRED_SPELLING_SKIP_EXT =
   /\.(png|jpe?g|gif|webp|ico|pdf|zip|xlsx|docx|db|jar|so|dll|exe|keystore|jks|woff2?|ttf|mp4|webm)$/i
 
 function checkRetiredSpellings() {
   // 追跡済み + 未追跡だが ignore されていない = リポジトリに入り得るファイルだけを見る
-  // （checkPersonalInfo と同じ列挙。生成物やローカル設定で偽陽性を出さないため）。
+  // （checkPersonalInfo と同じ列挙。生成物やローカル設定で誤検出を出さないため）。
   const out = execSync('git ls-files -z --cached --others --exclude-standard', { cwd: ROOT })
   const files = out.toString('utf8').split('\0').filter(Boolean)
   for (const spell of RETIRED_SPELLINGS) {
@@ -2083,8 +2083,8 @@ function checkRetiredSpellings() {
       normalizeLF(text).split('\n').forEach((line, i) => {
         if (!spell.re.test(line)) return
         if (spell.exemptLine.test(line)) return
-        err(`改名済みの綴りが復活している: ${rel}:${i + 1} → 「${spell.label}」は`
-          + `「${spell.correct}」へ改名済み（${spell.adr}）`)
+        err(`リネーム済みの綴りが復活している: ${rel}:${i + 1} → 「${spell.label}」は`
+          + `「${spell.correct}」へリネーム済み（${spell.adr}）`)
       })
     }
   }
@@ -2096,13 +2096,13 @@ function checkPersonalInfo() {
     [/\/(?:home|Users)\/(?!(?:user|me|testuser|someone)\/|〈|<)[a-z0-9_-]{2,}\//, 'ホームディレクトリの実パス'],
     [/[A-Za-z0-9._%+-]+@(?!example\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/, 'メールアドレス'],
   ]
-  // NG 語の照合は大文字小文字を無視する（小文字で書いた1行が大文字混じりの出現も拾う）。
+  // NG 語の比較は大文字小文字を無視する（小文字で書いた1行が大文字混じりの出現も検出する）。
   // 1行1語・部分一致。語そのものをコミットしないための gitignore 済みローカルファイル。
   const ngWords = exists('verify_docs_personal_ngwords.local.txt')
     ? normalizeLF(readText('verify_docs_personal_ngwords.local.txt')).split('\n')
       .map((w) => w.trim().toLowerCase()).filter(Boolean)
     : []
-  // 作業ツリーにも index にも無い（列挙と読み取りの間に消えた等）ものは、黙って飛ばさず読めなかったと言う
+  // 作業ツリーにも index にも無い（列挙と読み取りの間に消えた等）ものは、そのまま飛ばさず、読めなかったと報告する
   const readTarget = (rel) => {
     try {
       return readPersonalInfoTarget(rel)
@@ -2160,7 +2160,7 @@ function checkPersonalInfo() {
 
 
 // ソース内アンカーコメント（規約スキルへの参照）の実在検査。
-// コメント内の参照は checkLinks に載らないので、スキルの改名・削除で静かに古びる。
+// コメント内の参照は checkLinks に載らないので、スキルのリネーム・削除で気づかないうちに古びる。
 // 高リスクファイルの先頭に「編集前に読む: .claude/skills/<name>/SKILL.md」を置く運用（ADR-0804）。
 function checkSkillAnchors() {
   const re = /\.claude\/skills\/[\w-]+\/SKILL\.md/g
@@ -2192,16 +2192,16 @@ function checkSkillAnchors() {
 //   言語・プロセスをまたぐ呼び出し（TS → HTTP → Go、MCP / Kotlin / CLI → /api、時計 ↔ スマホの
 //   Data Layer、Go 本体 ↔ プラグインの stdio、iframe の postMessage）は**文字列だけ**でつながっていて、
 //   CodeGraph / Graphify のような呼び出しグラフには見えない。その対応を手書きの表で持ち、ここでコードと
-//   突き合わせる。表を生成しないのは ADR-0709（ルート情報の生成は却下し、ソース走査の突き合わせを採った）と同じ理由。
+//   照らし合わせて一致を確かめる。表を生成しないのは ADR-0709（ルート情報の生成は却下し、ソーススキャンで一致を確かめる方法を採った）と同じ理由。
 //
 //   表は `<!-- BOUNDARY-TABLE:<id>:BEGIN -->` 〜 `<!-- BOUNDARY-TABLE:<id>:END -->` で囲む。
 //   範囲内の最初の `|` 行が見出し、2行目が区切り、以降がデータ行（`|` で始まらない行は注記）。
-//   1列目のバッククォート内の字面がキー。セルの中に `|` を書かない。
+//   1列目のバッククォート内の文字列がキー。セルの中に `|` を書かない。
 //
 //   解析は純粋関数（export して src/tools/__tests__/verify_docs.test.mjs で固定する）、
 //   ファイルを読むのは gatherBoundaryFacts / checkCrossBoundaryDoc だけ。
-//   コードから読んだ件数が最小値を下回ったら落とす（書式が変わって正規表現が空振りしたとき、
-//   資料側を0件に直して通してしまう事故を防ぐ）。
+//   コードから読んだ件数が最小値を下回ったら失敗とする（書式が変わって正規表現が何にも一致しなくなったとき、
+//   資料側を0件に直して通してしまうのを防ぐ）。
 // ─────────────────────────────────────────────────────────────
 export const BOUNDARY_DOC = 'documents/reverse/cross-boundary-map.md'
 export const BOUNDARY_TABLE_IDS = [
@@ -2212,7 +2212,7 @@ export const BOUNDARY_TABLE_IDS = [
 // web-routes の「他経路」列に書く呼び出し元（この順で空白区切り）
 export const OTHER_CALLERS = ['SW', 'MCP', 'CLI', 'Wear', '配信HTML']
 export const WEB_ROUTE_COLUMNS = ['パス', 'M', '認証', 'TS（GkillAPI）', '他経路', 'Go ハンドラ', '実装ファイル', '委譲先', 'Go 型', 'TS 型']
-// 命名規則（/api/xxx ↔ handle_xxx.go ↔ HandleXxx ↔ xxx() ↔ UsecaseCtx.Xxx ↔ XxxRequest/Response）から外れる印
+// 命名規則（/api/xxx ↔ handle_xxx.go ↔ HandleXxx ↔ xxx() ↔ UsecaseCtx.Xxx ↔ XxxRequest/Response）から外れることを示すマーク
 const IRREGULAR_MARK = ' ※'
 const TS_NON_WEB = '— 非Web'
 const TS_ADDRESS_ONLY = '— アドレスのみ'
@@ -2248,9 +2248,9 @@ export function parseGoHandlers(files) {
 }
 
 // gkill-api.ts の GkillAPI クラス（共有ページ用の子クラス GkillAPIForSharedKyou は含めない）から、
-// /api アドレスのフィールドと、それを gkill_fetch で叩くメソッドを読む。
-//   addressByPath: '/api/xxx' → フィールド名の接頭辞（`xxx_address` の xxx）
-//   methodByField: フィールド名の接頭辞 → { name, req, res }
+// /api アドレスのフィールドと、それを gkill_fetch で呼び出すメソッドを読む。
+//   addressByPath: '/api/xxx' → フィールド名のプレフィックス（`xxx_address` の xxx）
+//   methodByField: フィールド名のプレフィックス → { name, req, res }
 // メンバーの見出しはクラス直下の字下げ（空白8つ）で探す。メソッド本体の中は12以上なので混ざらない。
 export function parseGkillApi(src) {
   const text = normalizeLF(src)
@@ -2294,7 +2294,7 @@ export function extractBoundaryBlock(doc, id) {
   return { text: blockText, rows }
 }
 
-// セルのバッククォート内の字面（キー・識別子）
+// セルのバッククォート内の文字列（キー・識別子）
 export function cellKeys(cell) {
   return [...(cell ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1])
 }
@@ -2365,7 +2365,7 @@ export function checkWebRouteRows(rows, facts) {
     if (seen.has(path)) { out.push(`境界対応表: ${at(row)} web-routes に ${path} が重複（${seen.get(path)}行目にもある）`); continue }
     seen.set(path, row.line)
     const route = routeByPath.get(path)
-    if (!route) { out.push(`境界対応表: ${at(row)} の ${path} はルート表に無い（ルートが消えたか改名された）`); continue }
+    if (!route) { out.push(`境界対応表: ${at(row)} の ${path} はルート表に無い（ルートが消えたかリネームされた）`); continue }
     docOrder.push(path)
 
     const expected = expectedWebRouteCells(route, facts)
@@ -2384,11 +2384,11 @@ export function checkWebRouteRows(rows, facts) {
         }
         const keys = cellKeys(actual)
         if (keys.length === 0) {
-          out.push(`境界対応表: ${at(row)} ${path} の委譲先「${actual}」にバッククォートの字面が無い（${route.handler} が直接使う DAO や関数を書く）`)
+          out.push(`境界対応表: ${at(row)} ${path} の委譲先「${actual}」にバッククォートの文字列が無い（${route.handler} が直接使う DAO や関数を書く）`)
         }
         for (const key of keys) {
           if (!handler || !handler.body.includes(key)) {
-            out.push(`境界対応表: ${at(row)} ${path} の委譲先の字面「${key}」が ${route.handler} の本体に無い`)
+            out.push(`境界対応表: ${at(row)} ${path} の委譲先の文字列「${key}」が ${route.handler} の本体に無い`)
           }
         }
         return
@@ -2412,7 +2412,7 @@ export function checkWebRouteRows(rows, facts) {
   return out
 }
 
-// 資料のキー集合とコードの集合の双方向照合（資料側の重複も落とす）
+// 資料のキー集合とコードの集合を両方向から比べる（資料側の重複もエラーにする）
 export function compareKeySets(label, docKeys, codeKeys, codeWhere) {
   const out = []
   const docSet = new Set()
@@ -2422,7 +2422,7 @@ export function compareKeySets(label, docKeys, codeKeys, codeWhere) {
   }
   const code = new Set(codeKeys)
   for (const k of [...docSet].sort()) {
-    if (!code.has(k)) out.push(`境界対応表: ${label}: 資料にだけある ${k}（${codeWhere} に無い。消えたか改名された）`)
+    if (!code.has(k)) out.push(`境界対応表: ${label}: 資料にだけある ${k}（${codeWhere} に無い。消えたかリネームされた）`)
   }
   for (const k of [...code].sort()) {
     if (!docSet.has(k)) out.push(`境界対応表: ${label}: 資料に無い ${k}（${codeWhere} にある。表へ1行足すこと）`)
@@ -2430,8 +2430,8 @@ export function compareKeySets(label, docKeys, codeKeys, codeWhere) {
   return out
 }
 
-// contracts: 1列目に字面（バッククォート。複数可）がある行は、置き場所（3列目。パスの末尾）の
-// 全ファイルにその字面があること。字面の無い契約（—）は飛ばす。
+// contracts: 1列目に文字列（バッククォート。複数可）がある行は、置き場所（3列目。パスの末尾）の
+// 全ファイルにその文字列があること。文字列の無い取り決め（—）は飛ばす。
 export function checkContractRows(rows, resolveSuffix, readFile) {
   const out = []
   for (const row of rows) {
@@ -2439,18 +2439,18 @@ export function checkContractRows(rows, resolveSuffix, readFile) {
     if (literals.length === 0) continue
     const places = cellKeys(row.cells[2])
     if (places.length < 2) {
-      out.push(`境界対応表: ${BOUNDARY_DOC}:${row.line} 契約「${literals[0]}」の置き場所が${places.length}件（字面で検査する契約は境界の両側を書く）`)
+      out.push(`境界対応表: ${BOUNDARY_DOC}:${row.line} 取り決め「${literals[0]}」の置き場所が${places.length}件（文字列で検査する取り決めは境界の両側を書く）`)
     }
     for (const place of places) {
       const hits = resolveSuffix(place)
       if (hits.length !== 1) {
-        out.push(`境界対応表: ${BOUNDARY_DOC}:${row.line} 置き場所「${place}」が${hits.length}件のファイルに当たる（一意になるまでパスの末尾を伸ばすこと）`)
+        out.push(`境界対応表: ${BOUNDARY_DOC}:${row.line} 置き場所「${place}」が${hits.length}件のファイルに一致する（一意になるまでパスの末尾を伸ばすこと）`)
         continue
       }
       const text = readFile(hits[0])
       for (const literal of literals) {
         if (!text.includes(literal)) {
-          out.push(`境界対応表: ${BOUNDARY_DOC}:${row.line} 契約の字面「${literal}」が ${hits[0]} に無い（片側だけ直すと境界の向こうが黙って壊れる）`)
+          out.push(`境界対応表: ${BOUNDARY_DOC}:${row.line} 取り決めの文字列「${literal}」が ${hits[0]} に無い（片側だけ直すと境界の反対側がエラーも出ずに正しく動かなくなる）`)
         }
       }
     }
@@ -2470,10 +2470,10 @@ export function checkBoundaryDoc(doc, facts) {
   const col0 = (id) => (blocks[id] ? blocks[id].rows.flatMap((r) => cellKeys(r.cells[0])) : [])
   const routePaths = new Set(facts.routes.map((r) => r.path))
 
-  // /api を叩く他の呼び出し元のパスは、どれもルート表にあること（資料と無関係にコード同士で見る）
+  // /api を呼び出す他の呼び出し元のパスは、どれもルート表にあること（資料と無関係にコード同士で見る）
   for (const caller of OTHER_CALLERS) {
     for (const p of [...(facts.otherCallers[caller] ?? [])].sort()) {
-      if (!routePaths.has(p)) out.push(`境界対応表: ${caller} が叩く ${p} はルート表に無い（叩く側だけ残っている）`)
+      if (!routePaths.has(p)) out.push(`境界対応表: ${caller} が呼び出す ${p} はルート表に無い（呼び出す側だけ残っている）`)
     }
   }
 
@@ -2504,7 +2504,7 @@ export function checkBoundaryDoc(doc, facts) {
   }
   if (blocks['mcp-tools'] && blocks['mcp-entities'] && blocks['mcp-http']) {
     const mentioned = apiPathMentions(blocks['mcp-tools'].text + blocks['mcp-entities'].text + blocks['mcp-http'].text)
-    out.push(...compareKeySets('MCP が叩く /api（mcp-tools・mcp-entities・mcp-http の表と注記）', mentioned,
+    out.push(...compareKeySets('MCP が呼び出す /api（mcp-tools・mcp-entities・mcp-http の表と注記）', mentioned,
       facts.otherCallers.MCP, 'src/server/gkill/mcp/*.go'))
   }
   if (blocks['mcp-entities']) {
@@ -2587,7 +2587,7 @@ export function gatherBoundaryFacts() {
   const serveGo = normalizeLF(readText(`${GKILL_SERVER_API_DIR}/serve.go`))
   const servePrefixes = new Set([...serveGo.matchAll(/router\.(?:PathPrefix|Path)\((?:"([^"]+)"|(serviceWorkerJSPath))\)/g)]
     .map((m) => m[1] ?? swConst).filter(Boolean))
-  atLeast('配信の接頭辞', servePrefixes.size, 10, 'serve.go')
+  atLeast('配信のプレフィックス', servePrefixes.size, 10, 'serve.go')
   const routerPaths = setOf([readText('src/client/router/index.ts')], /\bpath:\s*'(\/[^']*)'/g)
   atLeast('vue-router の path', routerPaths.size, 5, 'router/index.ts')
 
@@ -2653,9 +2653,9 @@ export function gatherBoundaryFacts() {
 
   const trackedFiles = execSync('git ls-files -z --cached --others --exclude-standard', { cwd: ROOT })
     .toString('utf8').split('\0').filter(Boolean)
-    // index には残っているが作業ツリーから消したファイル（git rm 前の改名・削除）は置き場所に数えない。
-    // 数えると、その1件に当たった契約の readFile が ENOENT で検査全体を止める。境界対応表は作業ツリーの
-    // コードとの突き合わせなので、index の版まで読む個人情報検査（readPersonalInfoTarget）とは扱いを分ける。
+    // index には残っているが作業ツリーから消したファイル（git rm 前のリネーム・削除）は置き場所に数えない。
+    // 数えると、その1件に一致した取り決めの readFile が ENOENT で検査全体を止める。境界対応表は作業ツリーの
+    // コードとの一致の確認なので、index のバージョンまで読む個人情報検査（readPersonalInfoTarget）とは扱いを分ける。
     .filter((rel) => exists(rel))
   const resolveSuffix = (suffix) => trackedFiles.filter((rel) => rel === suffix || rel.endsWith('/' + suffix))
   const readFile = (rel) => readText(rel)
@@ -2678,7 +2678,7 @@ function checkCrossBoundaryDoc() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 4-g. reverse 資料の索引網羅
+// 4-g. reverse 資料の索引の漏れ
 //   documents/reverse/ に資料を足したのに README.md（読む順・要約表・依存図）と
 //   folder-structure.md のツリーへ載せ忘れると、索引から辿れない資料になる（ADR は checkADR が見ている）。
 // ─────────────────────────────────────────────────────────────
@@ -2701,22 +2701,22 @@ function checkReverseDocIndexFiles() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 4-h. テストファイルの索引網羅
+// 4-h. テストファイルの索引の漏れ
 //   テストを足したのに ABOUT_TEST.md のどこにも名前が無いと、仕様書から辿れないテストになる。
 //   listTestFiles() が数える種類（Go の _test.go、vitest の .test.ts / .test.mjs、Playwright の .spec.ts、
 //   Android / Wear OS の @Test を含む .kt。src/plugins/ の独立モジュールは含まない）の1本ずつについて、
 //   それを指す記述がいずれかの ABOUT_TEST.md にあることを見る（どの ABOUT_TEST.md に書くかは問わない）。
 //
-//   「指す記述」は次の条件で数える。素の部分文字列で照合していたときは、2つの載せ漏れを見逃した:
+//   「指す記述」は次の条件で数える。単純な部分文字列で比較していたときは、2つの載せ漏れを見逃した:
 //   - 名前の前後が区切られていること。前が英数字・`_`・`.`・`-`、後ろが英数字・`_` なら名前の一部。
 //     （`oauth_store_test.go` の中の `store_test.go` を「載っている」としていた）
-//   - パス付きの記述（`api/find_word/x_test.go`、`phone_companion/.../X.kt`）はそのファイルに当たること。
+//   - パス付きの記述（`api/find_word/x_test.go`、`phone_companion/.../X.kt`）はそのファイルに一致すること。
 //     リポジトリ相対パスの末尾一致で見る。`...`（`…`）は途中のディレクトリの省略、`{a,b}` は候補、
-//     `*` は1段の中の任意の文字列。`./` / `../` で始まる記述（Markdown リンクの宛先）は
+//     `*` は1階層の中の任意の文字列。`./` / `../` で始まる記述（Markdown リンクの宛先）は
 //     ABOUT_TEST.md の場所から解決する。
 //   - 同じ名前のテストが別の場所にもあるときは、どれを指すか区別できること。区別できるのは、
-//     パス付きの記述が同名のうち1本だけに当たる場合と、名前だけの記述が、同名のうち1本だけを配下に持つ
-//     ABOUT_TEST.md にある場合。（basename で重複を除いて照合していたので、同名の1本が載っていれば
+//     パス付きの記述が同名のうち1本だけに一致する場合と、名前だけの記述が、同名のうち1本だけを配下に持つ
+//     ABOUT_TEST.md にある場合。（basename で重複を除いて比較していたので、同名の1本が載っていれば
 //     残りも全部「載っている」になっていた。main_test.go・config_test.go・match_words_test.go・
 //     Wear OS の MainActivityTest.kt / StringsParityTest.kt が該当）
 //   名前が一意なテストは、名前だけの記述ならどこにあっても数える。
@@ -2739,7 +2739,7 @@ function testFileRefsIn(text, name) {
   return refs
 }
 
-// パス付きの記述を「リポジトリ相対パスの末尾に当たる」正規表現にする。組み立てられなければ null
+// パス付きの記述を「リポジトリ相対パスの末尾に一致する」正規表現にする。組み立てられなければ null
 function testFileRefPattern(ref) {
   const segs = ref.replace(/^\/+/, '').split('/')
   let re = ''
@@ -2830,7 +2830,7 @@ function checkServerAboutTestCategorySumFiles() {
 // ─────────────────────────────────────────────────────────────
 // メイン
 // ─────────────────────────────────────────────────────────────
-// 件数検査が資料に要求する字句（重複除去）。コミット時の形の検査が「コード由来の件数」を免除するのに使う
+// 件数検査が資料に要求する語句（重複除去）。コミット時の形の検査が「コード由来の件数」を免除するのに使う
 export function countPhrases(m) {
   return [...new Set(buildCountAssertions(m).map((a) => a.phrase))]
 }
@@ -2892,8 +2892,8 @@ function main() {
   console.log(`✅ docs 検証OK（handlers=${m.handlers} reqRes=${m.reqRes} views=${m.views} dialogs=${m.dialogs} pages=${m.pages} endpoints=${m.endpoints} i18nKeys=${m.i18nKeys} total=${m.componentTotal}${warnings.length ? `, 警告${warnings.length}件` : ''}）`)
 }
 
-// スクリプトとして起動されたときだけ検証を走らせる。解析の純粋関数（countComposedToolNames 等）を
-// テストが import できるようにするため（import しただけで検証が走って exit すると vitest が落ちる）。
+// スクリプトとして起動されたときだけ検証を実行する。解析の純粋関数（countComposedToolNames 等）を
+// テストが import できるようにするため（import しただけで検証が実行されて exit すると vitest が失敗する）。
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main()
 }

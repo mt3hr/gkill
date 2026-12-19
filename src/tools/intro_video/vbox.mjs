@@ -1,11 +1,11 @@
-// VBoxManage を呼ぶ薄い層（副作用はここだけ）。引数の組み立ては vm_commands.mjs の純粋関数に任せる。
+// VBoxManage を呼ぶ処理（副作用はここだけ）。引数の組み立ては vm_commands.mjs の純粋関数に任せる。
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { findVBoxManage, parseMachineReadable } from './vm_commands.mjs'
 
 export function createVBox({ exe = findVBoxManage(process.env, fs.existsSync), log = console.log } = {}) {
     if (exe === null) {
-        throw new Error('VBoxManage が見つかりません。VirtualBox を入れてください（環境変数 VBOX_MSI_INSTALL_PATH か既定の場所を探します）')
+        throw new Error('VBoxManage が見つかりません。VirtualBox を入れてください（環境変数 VBOX_MSI_INSTALL_PATH かデフォルトの場所を探します）')
     }
     function run(args, { quiet = false } = {}) {
         if (!quiet) log(`  VBoxManage ${args.map(maskSecret).join(' ')}`)
@@ -36,7 +36,7 @@ function maskSecret(arg) {
     return /^--password=/.test(arg) ? '--password=***' : arg
 }
 
-// 条件が真になるまで待つ（固定の秒数では待たない。間隔は条件を見に行く頻度）
+// 条件を満たすまで待つ（固定の秒数では待たない。間隔は条件を見に行く頻度）
 export async function waitFor(check, { timeoutMs, intervalMs = 2000, what }) {
     const deadline = Date.now() + timeoutMs
     let lastError = null
@@ -74,7 +74,7 @@ export async function powerOffVm(vbox, vm) {
     }
 }
 
-// 止まった直後は VM の窓のプロセスがまだセッションを握っていて、続けて restore や startvm を流すと
+// 止まった直後は VM のウィンドウのプロセスがまだセッションを使用中で、続けて restore や startvm を実行すると
 // 「already locked by a session」で失敗する（showvminfo には出ない）。その失敗のときだけ間を置いてやり直す
 export async function runWhenUnlocked(vbox, args, { timeoutMs = 60000, intervalMs = 2000 } = {}) {
     const deadline = Date.now() + timeoutMs

@@ -4,7 +4,7 @@
 //   - run_test_suite.mjs が「どのときだけ記録するか」（失敗・CI・絞り込み引数では記録しない）
 //   - put_version_info.mjs が version.json に何を書くか（tree_hash・git が無いときの unknown）
 //   - verify_release_artifacts.mjs の成果物一覧・7za 一覧の読み方・debug 署名判定・apksigner 探索
-// を固定する。どれも壊れてもビルドは通り、ゲートが黙って緩む種類の変更なので機械検査する。
+// を固定する。どれも誤った状態になってもビルドは通り、気づかないうちにゲートの検査が弱くなる種類の変更なので自動チェックする。
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -74,7 +74,7 @@ describe('put_version_info: version.json の中身', () => {
     expect(formatted).toMatch(/^2026-03-19T10:30:00[+-]\d{2}:\d{2}$/)
   })
 
-  test('git から HEAD と作業ツリーの tree hash を写す', () => {
+  test('git から HEAD と作業ツリーの tree hash をコピーする', () => {
     const info = buildVersionInfo({
       version: '1.2.3',
       now: new Date(2026, 0, 2, 3, 4, 5),
@@ -123,7 +123,7 @@ describe('verify_release_artifacts: 判定', () => {
     expect(new Set(names).size).toBe(names.length)
   })
 
-  test('同梱プラグインの zip は src/plugins/gkill_plugin_* の全モジュールの exe と manifest.json を要求し、1本の欠けでも落ちる', () => {
+  test('同梱プラグインの zip は src/plugins/gkill_plugin_* の全モジュールの exe と manifest.json を要求し、1本でも欠けたら失敗する', () => {
     const plugins = listPluginSources()
     const required = requiredPluginZipEntries()
     expect(plugins.length).toBeGreaterThan(0)
@@ -142,7 +142,7 @@ describe('verify_release_artifacts: 判定', () => {
     expect(missingSampleEntries(complete, required)).toEqual([dropped])
   })
 
-  test('7za -slt の一覧から Path 行だけを拾い、区切りを / に揃える', () => {
+  test('7za -slt の一覧から Path 行だけを取り出し、区切りを / に揃える', () => {
     const listing = [
       '7-Zip (a) 23.01',
       '',
@@ -165,7 +165,7 @@ describe('verify_release_artifacts: 判定', () => {
   })
 
   test('サンプルデータのバッチは BOM なしの UTF-8 で、日本語は UTF-8 で始めた別の cmd が表示する :message_ の節にだけ置く', () => {
-    // CP932 で書くと、日本語以外の Windows（コンソールが CP437 など）で日本語が化ける。BOM を付けると1行目の @echo off が壊れる。
+    // CP932 で書くと、日本語以外の Windows（コンソールが CP437 など）で日本語が化ける。BOM を付けると1行目の @echo off が実行できなくなる。
     // 日本語版 Windows で始めた cmd は、途中で chcp 65001 にしても以降の UTF-8 の行を読み違える（行の途中から実行する）ので、
     // ダブルクリックで動く cmd が通る行は ASCII だけにし、日本語は末尾の :message_<名前> の節を :show で別の cmd に表示させる
     const resources = fileURLToPath(new URL('../../../resources', import.meta.url))
@@ -192,7 +192,7 @@ describe('verify_release_artifacts: 判定', () => {
     }
   })
 
-  test('debug 証明書で署名された APK を見分け、指紋の行を拾う', () => {
+  test('debug 証明書で署名された APK を見分け、フィンガープリントの行を取り出す', () => {
     const debugOut = 'Signer #1 certificate DN: CN=Android Debug, O=Android, C=US\nSigner #1 certificate SHA-256 digest: 00aa\n'
     const releaseOut = 'Signer #1 certificate DN: CN=gkill\nSigner #1 certificate SHA-256 digest: 11bb\n'
     expect(isDebugSigned(debugOut)).toBe(true)
@@ -212,7 +212,7 @@ describe('verify_release_artifacts: 判定', () => {
     expect([...produced, ...others].sort()).toEqual([...expectedArtifacts(version)].sort())
   })
 
-  test('package_release が写す APK の元は、build_mobile が release/ の下に置く場所と同じ', () => {
+  test('package_release がコピーする APK の元は、build_mobile が release/ の下に置く場所と同じ', () => {
     const placed = Object.values(APK_TARGETS).map((target) => target.release.replaceAll('\\', '/')).sort()
     expect(apkCopyPlan('1.2.3').map((entry) => entry.from).sort()).toEqual(placed)
   })
@@ -235,14 +235,14 @@ describe('verify_release_artifacts: 判定', () => {
 })
 
 describe('build_mobile / gradle_wrapper: APK のビルド', () => {
-  test('versionCode は major*10000+minor*100+patch で、-dev などの接尾辞は捨てる', () => {
+  test('versionCode は major*10000+minor*100+patch で、-dev などのサフィックスは捨てる', () => {
     expect(androidVersionCode('1.1.12')).toBe(10112)
     expect(androidVersionCode('1.1.12-dev')).toBe(10112)
     expect(androidVersionCode('2.0')).toBe(20000)
     expect(() => androidVersionCode('dev')).toThrow()
   })
 
-  test('Gradle ラッパーは絶対パスで呼ぶ（Windows は cmd 経由の gradlew.bat。裸の名前だとカレントを探さない環境で落ちる）', () => {
+  test('Gradle ラッパーは絶対パスで呼ぶ（Windows は cmd 経由の gradlew.bat。パスなしの名前だとカレントを探さない環境で失敗する）', () => {
     const projectDir = path.join(os.tmpdir(), 'gkill-gradle-test')
     const windows = gradlewInvocation(projectDir, ['assembleRelease'], 'win32', { ComSpec: 'C:\Windows\system32\cmd.exe' })
     expect(windows.command).toBe('C:\Windows\system32\cmd.exe')

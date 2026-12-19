@@ -15,36 +15,36 @@
 
 ## Decision
 
-追加系ビューは `registered_kyou` だけを出し、受け口（`use-registered-kyou-local-insert.ts`）が**その1件を列の条件に照らして in-place で差し込む**。`requested_reload_list` は「サーバが Kyou を返さなかった」ときのフォールバックへ退く。
+追加系ビューは `registered_kyou` だけを出し、受け取る側（`use-registered-kyou-local-insert.ts`）が**その1件を列の条件に照らしてその場で差し込む**。`requested_reload_list` は「サーバが Kyou を返さなかった」ときの場合だけ使う。
 
-判定と整列は純関数 `classes/kyou-local-insert.ts` にあり、意味論は `server/gkill/api/find_filter.go` の写し。
+判定と整列は純関数 `classes/kyou-local-insert.ts` にあり、判定の規則は `server/gkill/api/find_filter.go` のコピー。
 
 ## Rejected alternatives
 
 - **追加のたびに再検索する（改修前）** — 数十万件規模の検索が列の数ぶん飛ぶ。
 
-- **サーバに「この Kyou はこのクエリに一致するか」を問い合わせる** — 往復が増えるうえ、`/api/get_kyou` は `FindQuery` を受けない。エンドポイントを足すと、判定の実装がサーバ・クライアントの2箇所になる。
+- **サーバに「この Kyou はこのクエリに一致するか」を問い合わせる** — 通信が増えるうえ、`/api/get_kyou` は `FindQuery` を受けない。エンドポイントを足すと、判定の実装がサーバ・クライアントの2箇所になる。
 
-- **クライアントで全条件を判定できることにする** — **できない条件がある。** 本文検索・TimeIs・地図・playing・画像のみ・`rep_types`（rep_name→rep_type の写像がクライアントに無い）。**これらを使う列だけ従来どおり再検索する。** 判定を足すときは「判定できないものを判定できると誤って宣言しない」ことがすべてで、誤ると例外もエラーも出ずに黙って一致しない行が出る。
+- **クライアントで全条件を判定できることにする** — **できない条件がある。** 本文検索・TimeIs・地図・playing・画像のみ・`rep_types`（rep_name→rep_type の対応表がクライアントに無い）。**これらを使う列だけ従来どおり再検索する。** 判定を足すときは「判定できないものを判定できると誤って宣言しない」ことがすべてで、誤ると例外もエラーも出ずに、一致しない行が出る。
 
-- **差し込み先の配列を作り直す（copy-on-write）** — `focused_kyous_list` は `match_kyous_list[focused_column_index]` への**エイリアス**なので、参照ごと差し替えると件数カレンダーや Dnote と縁が切れる。数十万件のコピーも避けられる。**in-place `splice`** にする。
+- **差し込み先の配列を作り直す（copy-on-write）** — `focused_kyous_list` は `match_kyous_list[focused_column_index]` への**エイリアス**なので、参照ごと差し替えると件数カレンダーや Dnote とつながりが切れる。数十万件のコピーも避けられる。**in-place `splice`** にする。
 
-- **`add_*` の応答をそのまま列へ入れる** — 応答は **hydrate を通っていない生 JSON**（`related_time` が文字列、`clone()` も無い）。受け口で必ず実体化する。
+- **`add_*` の応答をそのまま列へ入れる** — 応答は **クラスのインスタンスに変換していない JSON**（`related_time` が文字列、`clone()` も無い）。受け取る側で必ずインスタンスに変換する。
 
 ## Consequences
 
 並び順の規則が2つ要る。非mi は `RelatedTime` 降順（**`.Unix()` 相当に秒へ切り捨ててから**比較。ミリ秒のままだと同一秒の隣接行で位置がずれる）、mi はソート基準の時刻の昇順で未設定は末尾。
 
-mi の「未設定」は `typed_mi` ではなく **`data_type` の接尾辞**で判定する。一覧の既存行は `typed_mi` が未ロードなので、`typed_mi` を要求する比較子は既存行に対して動かない。
+mi の「未設定」は `typed_mi` ではなく **`data_type` のサフィックス**で判定する。一覧の既存行は `typed_mi` が未ロードなので、`typed_mi` を要求する比較子は既存行に対して正しく働かない。
 
 Dnote は命令的 reload なので配列を触るだけでは追随しない。明示的に呼び直すこと。
 
 KFTL は送信全体を tx で包むが、**tx 中の `add_*` は `added_kyou` を返せない**。リクエストクラスが id だけ積み（`get_result_kyou_ids()`）、`commit_tx` の**あと**に `get_kyou` で引いてから emit する。
 
-判定の意味論が Go 側と**2箇所**になるので、`kyou-local-insert-mi-parity.test.ts` を `find_filter_mi_test.go` と対にしてある。
+判定の規則が Go 側と**2箇所**になるので、`kyou-local-insert-mi-parity.test.ts` を `find_filter_mi_test.go` と対にしてある。
 
 **2026-12-13 追記:** 判定できない列と、引き直せなかったとき（`requested_reload_list`）の再検索は、[ADR-0424](0424-do-not-research-columns-on-added-kyou.md) でやめた。
-いまは再検索せず、再読込を促す知らせを出す。局所挿入そのものはこの ADR のまま。
+いまは再検索せず、再読込を促す通知を出す。その場で差し込む処理そのものはこの ADR のまま。
 
 ## Evidence
 

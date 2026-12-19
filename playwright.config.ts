@@ -15,7 +15,7 @@ export default defineConfig({
   // リトライで通ったテストはpassedではなくflakyとして別集計されるので、
   // フレークを隠さずに件数を可視化したまま実行できる
   retries: process.env.CI ? 2 : 1,
-  // 全ワーカーが1台のSQLiteバックエンドに集中するため、既定 (CPU数の半分) だと
+  // 全ワーカーが1台のSQLiteバックエンドに集中するため、デフォルト (CPU数の半分) だと
   // 負荷でタイムアウトする。4に絞る
   workers: process.env.CI ? 1 : 4,
   // open: 'never' にしないと失敗時にレポートサーバ(:9323)が立ち上がってrun-e2e.mjsがブロックされる
@@ -25,7 +25,7 @@ export default defineConfig({
   globalTeardown: './src/client/__tests__/e2e/global-teardown.ts',
   use: {
     // run-e2e.mjs が空きポートで立てたサーバを GKILL_E2E_BASE_URL で渡す。
-    // 既定値（e2e-urls.ts）は本番・dev 検証環境と重ならないポート
+    // デフォルト値（e2e-urls.ts）は本番・dev 検証環境と重ならないポート
     baseURL: process.env.GKILL_E2E_BASE_URL ?? E2E_DEFAULT_GKILL_URL,
     // 画面の表示言語はブラウザの言語に従う（choose-ui-locale.ts）。spec は日本語の文言で要素を探すので、
     // ブラウザの言語を日本語に固定する（CI の Linux では指定しないと en-US になり、画面が英語で出る）

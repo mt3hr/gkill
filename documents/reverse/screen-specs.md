@@ -17,7 +17,7 @@
 ## 1. ルート定義
 
 `src/client/router/index.ts` で定義される16ルート（コンポーネント14 + リダイレクト専用2）です。
-旧パスの吸収はコンポーネントではなく**ルータの `redirect`** で行います（`<script setup>` に
+旧パスの転送はコンポーネントではなく**ルータの `redirect`** で行います（`<script setup>` に
 top-level await のあるページの setup から `router.replace` すると、初回ナビゲーションが完了しなくなるため）。
 
 | パス | コンポーネント | 画面名 | 説明 |
@@ -76,40 +76,40 @@ gkill独自のテキスト形式（KFTL）で複数種類の記録を一括入�
 同じ仕組みは `add-tag-view.vue` にもある（i18n キー `CONFIRM_UNKNOWN_TAG_MESSAGE`）。
 
 **タブ:** タブの一覧と中身は共有シングルトンの `classes/use-kftl-tabs.ts` が持ち、localStorage の
-`kftl_tabs` に永続化される。KFTLView は `/kftl` ページ・メモ帳ダイアログ・打刻メモ帳の3系統から
+`kftl_tabs` に保存される。KFTLView は `/kftl` ページ・メモ帳ダイアログ・打刻メモ帳の3系統から
 使われ、メモ帳ダイアログは複数枚開けるため、インスタンスごとに配列を持つと片方が
 もう片方のタブを消してしまう。タブは常に1枚以上で、最後の1枚を閉じると空のタブが1枚できる。
 
-**「いま映しているタブ」はウィンドウごと**（`classes/use-kftl-view.ts` が自前で持つ）。
+**「いま表示しているタブ」はウィンドウごと**（`classes/use-kftl-view.ts` が自前で持つ）。
 ストアが持つのは `last_active_tab_id`（次に開くウィンドウの初期表示）だけで、
 これによりウィンドウを並べて別々の下書きを見比べられる。共有しているのは中身なので、
-2枚が同じタブを映していれば片方の入力がもう片方にも即出る。
+2枚が同じタブを表示していれば片方の入力がもう片方にも即出る。
 別のウィンドウがタブを閉じたときは、`tabs` の新旧 id を比べて隣のタブへ移る。
 
 タブ列は `v-card-title` に同居させる。別の行にするとテキストエリアの縦がタブバーのぶん削られる。
 `title_height` は `tab_bar_height + 4` で、実寸は `.kftl_title` の CSS で固定する
-（`v-card-title` に `height` prop は無いので、渡すだけでは効かない）。
+（`v-card-title` に `height` prop は無いので、渡すだけでは何も起きない）。
 
 `v-window` は使わず、**アクティブなタブ1枚だけ**を描画する。非表示の textarea は
 `clientWidth` が0になり、`kftl-statement-line.ts` の行数計算が `parseInt("Infinity")` = `NaN`
-に落ちて行ラベルが消えるため。
+になって行ラベルが消えるため。
 
-送信対象のタブは `do_submit(target_tab_id, ...)` の引数で渡す。未知タグ確認・未知板名確認では
+送信対象のタブは `do_submit(target_tab_id, ...)` の引数で渡す。未知タグ確認・未知ボード名確認では
 `do_submit()` をいったん抜けて応答を待つが、gkill のフローティングダイアログは非モーダル
 （`App.vue` の `.gkill-float-scrim` が `pointer-events: none`）なので、確認中でも背後の
-タブバーは押せてしまう。持ち越し用の `submit_target_tab_id` を読むのは確認からの続行だけで、
+タブバーは押せてしまう。確認のあいだ送信先を覚えておく `submit_target_tab_id` を読むのは確認からの続行だけで、
 新しい送信は必ずアクティブなタブを対象にする（確認を Escape / ブラウザバックで閉じられて
-古い値が残っても、次の保存が別のタブへ誤配送されない）。
+古い値が残っても、次の保存が誤って別のタブへ送られない）。
 
 タブ操作のロックは `is_submitting || show_confirm_unknown_tag_dialog`。`is_requested_submit`
-は設定の読み込みが終わるまで真なので鍵に使えず、板名確認は閉じ方によっては
+は設定の読み込みが終わるまで true なので判定に使えず、ボード名確認は閉じ方によっては
 `unknown_mi_boards` が空にならないのでロック条件に入れていない。
 
 **タブの見出し:** `derive_kftl_tab_label()`（`classes/kftl-tabs.ts`）が、テンプレート名 → 本文の最初の非空行 → 空文字
 の順で決める。テンプレートから開いたタブはテンプレート名を本文を書き換えても持ち続ける（テンプレートの1行目は
 プレフィックス行のことが多く、本文から取ると見分けがつかない）。中身が空のタブは見出しも空で、
 以前の通し番号は廃止した（並びの添字なので前のタブを閉じると振り直され、名前として役に立たなかった。
-潰れないのは `.kftl_tab` の `min-width` による）。見出しは `KFTL_TAB_LABEL_MAX_LENGTH`（12文字）で切って「…」を付ける。
+見出しの幅が無くならないのは `.kftl_tab` の `min-width` による）。見出しは `KFTL_TAB_LABEL_MAX_LENGTH`（12文字）で切って「…」を付ける。
 
 **保存後のタグ履歴:** 保存に成功すると、`/api/parse_kftl_text` の応答にある `tag_groups`（記録ごとのタグの組）を
 1組ずつ `record_added_tag_history()`（`classes/kyou-tags.ts`）でタグ履歴（追加画面のタグ欄の候補）へ積む
@@ -119,7 +119,7 @@ gkill独自のテキスト形式（KFTL）で複数種類の記録を一括入�
 ### 2.3 タスクボード画面（`/mi`）
 
 **コンポーネント:** `mi-page.vue` → `mi-view.vue` → `mi-columns-view.vue`
-（`mi-view.vue` はアプリバーの中身・編集系ダイアログ群・FAB・ヘルプだけを持つラッパ。板の列・検索は `mi-columns-view.vue` にあり、HTML 出力は同じ子を `exported-mi-view.vue` がホストする。共有ページは `shared-mi-view.vue` が別実装。経緯は [ADR-0420](../adr/0420-split-mi-views-by-mode.md)）
+（`mi-view.vue` はアプリバーの中身・編集系ダイアログ群・FAB・ヘルプだけを持つラッパ。ボードの列・検索は `mi-columns-view.vue` にあり、HTML 出力は同じ子を `exported-mi-view.vue` がホストする。共有ページは `shared-mi-view.vue` が別実装。経緯は [ADR-0420](../adr/0420-split-mi-views-by-mode.md)）
 
 タスク（Mi）をカンバンボード形式で管理する画面です。
 
@@ -131,11 +131,11 @@ gkill独自のテキスト形式（KFTL）で複数種類の記録を一括入�
 | タスクリスト | 表示 | タスク一覧（mi-kyou-view） |
 | タスク追加ボタン | 操作 | 新規タスク作成ダイアログ表示 |
 | クエリエディタサイドバー | 操作 | 高度な検索条件設定 |
-| HTML で出力 | 操作 | サイドバーの共有フッター →「共有」→「HTML エクスポート」で開くダイアログ（`export-kyou-html-dialog.vue`、`screen="mi"`）。現在開いている板の検索結果を単一 HTML（または HTML ＋ 同名フォルダ）へ焼き込む（[ADR-0421](../adr/0421-exported-page-picks-view-by-screen-mark.md)） |
+| HTML で出力 | 操作 | サイドバーの共有フッター →「共有」→「HTML エクスポート」で開くダイアログ（`export-kyou-html-dialog.vue`、`screen="mi"`）。現在開いているボードの検索結果を単一 HTML（または HTML ＋ 同名フォルダ）へ埋め込む（[ADR-0421](../adr/0421-exported-page-picks-view-by-screen-mark.md)） |
 | 保存済み検索条件FAB | 操作 | サイドバー右下の呼び出しボタン。設定画面で登録したタスク検索条件を選択してサイドバーへ適用（0件時は非表示） |
 | アラート通知 | 表示 | 期限アラート等の通知表示 |
 | クリップボードを保存 | 操作 | クリップボード内容をファイルとして保存するダイアログ（`save-clipboard-to-file-dialog.vue`） |
-| 記録件数カレンダー | 表示/操作 | 表示中の列のタスクを日ごとの件数で見るカレンダー（`mi-kyou-count-calendar.vue`）。日付セルのクリックで一覧をその日へ寄せる（`requested_focus_time`）。年月表示のクリックで日付ピッカーが開き、選んだ日は日付セルをクリックしたのと同じ扱い（‹ › は1回で1か月しか動かず、遠い年月へ行くのに何十回も押していたため。rykv 版と対称） |
+| 記録件数カレンダー | 表示/操作 | 表示中の列のタスクを日ごとの件数で見るカレンダー（`mi-kyou-count-calendar.vue`）。日付セルのクリックで一覧をその日へスクロールする（`requested_focus_time`）。年月表示のクリックで日付ピッカーが開き、選んだ日は日付セルをクリックしたのと同じ扱い（‹ › は1回で1か月しか動かず、遠い年月へ行くのに何十回も押していたため。rykv と同じ動き） |
 
 ### 2.4 履歴閲覧画面（`/rykv`）
 
@@ -148,18 +148,18 @@ gkill独自のテキスト形式（KFTL）で複数種類の記録を一括入�
 |---|---|---|
 | キーワード検索 | 入力 | 全文検索（keyword-query）。入力欄の上で And / Or を選ぶ。意味検索のモデルがある環境では「意味」が増えて3択になる（ADR-0118） |
 | 期間指定 | 入力 | 日付の範囲をカレンダーで選び、開始時刻・終了時刻を足せる（calendar-query）。時刻は欄内の `×` で個別に空にでき、空なら日の境界。期間ごと外すのは節の「クリア」（ADR-0414） |
-| タグフィルタ | 入力 | タグでの絞り込み（tag-query）。見出しの「タグ」のチェックは外せ、外すとタグで絞らない（`tags: null`。ツリーの選択は残す）。外している間はツリーと And / Or の切り替えを隠す。付け直したとき何も選んでいなければ既定のチェックへ戻す（mi のサイドバーも同じ。検索条件エディタでは外せない） |
+| タグフィルタ | 入力 | タグでの絞り込み（tag-query）。見出しの「タグ」のチェックは外せ、外すとタグで絞らない（`tags: null`。ツリーの選択は残す）。外している間はツリーと And / Or の切り替えを隠す。付け直したとき何も選んでいなければデフォルトのチェックへ戻す（mi のサイドバーも同じ。検索条件エディタでは外せない） |
 | 打刻フィルタ | 入力 | 打刻期間での絞り込み（time-is-query）。状況のワードと状況タグが、それぞれ And / Or の切り替えを持つ（状況タグの切り替えは、チェックを付けている間だけ出す） |
-| リポジトリフィルタ | 入力 | リポジトリでの絞り込み（rep-query）。見出しの「記録保管場所」のチェックは外せ、外すと記録保管場所で絞らない（`reps: null`。プロファイル・記録分類のチェックは表示用に残す）。外している間はタブ（記録先・記録先詳細）ごと隠す（`v-tabs` の根は1要素でなく `v-show` が効かないので、`div.rep_query_body` で包んで隠す）。付け直したとき何も選んでいなければ既定へ戻す |
+| リポジトリフィルタ | 入力 | リポジトリでの絞り込み（rep-query）。見出しの「記録保管場所」のチェックは外せ、外すと記録保管場所で絞らない（`reps: null`。プロファイル・記録分類のチェックは表示用に残す）。外している間はタブ（記録先・記録先詳細）ごと隠す（`v-tabs` の根は1要素でなく `v-show` が使えないので、`div.rep_query_body` で包んで隠す）。付け直したとき何も選んでいなければデフォルトへ戻す |
 | 地図フィルタ | 入力 | GPS位置での絞り込み（map-query） |
 | Kyouリスト | 表示 | 記録一覧（kyou-list-view） |
 | ファイルアップロード | 操作 | ファイル追加ダイアログ |
 | クリップボードを保存 | 操作 | クリップボード内容をファイルとして保存するダイアログ（`save-clipboard-to-file-dialog.vue`） |
 | クエリエディタサイドバー | 操作 | 高度な検索条件設定 |
-| HTML で出力 | 操作 | サイドバーの共有フッター →「共有」→「HTML エクスポート」で開くダイアログ（`export-kyou-html-dialog.vue`）。いまの列の検索結果を単一 HTML（または HTML ＋ 同名フォルダ）へ焼き込む。**列の条件はサイドバーが生成したまま渡す** —— 作り直すと出力先のサイドバーが初めに生成する条件と食い違い、その列が空になる |
+| HTML で出力 | 操作 | サイドバーの共有フッター →「共有」→「HTML エクスポート」で開くダイアログ（`export-kyou-html-dialog.vue`）。いまの列の検索結果を単一 HTML（または HTML ＋ 同名フォルダ）へ埋め込む。**列の条件はサイドバーが生成したまま渡す** —— 作り直すと出力先のサイドバーが初めに生成する条件と食い違い、その列が空になる |
 | 保存済み検索条件FAB | 操作 | サイドバー右下の呼び出しボタン。設定画面で登録したライフログ検索条件を選択してサイドバーへ適用（0件時は非表示） |
-| 記録件数カレンダー | 表示/操作 | 表示中の列の記録を日ごとの件数で見るカレンダー（`kyou-count-calendar.vue`）。日付セルのクリックで一覧をその日へ寄せる（`requested_focus_time`）。年月表示のクリックで日付ピッカーが開き、選んだ日は日付セルをクリックしたのと同じ扱い（‹ › は1回で1か月しか動かず、遠い年月へ行くのに何十回も押していたため） |
-| GPS地図 | 表示/操作 | 表示日のGPS移動軌跡（`gps-log-map.vue`）。日付表示のクリックで日付ピッカーが開き、選んだ日は**地図だけ**に映す（`onGpsLogMapRequestedChangeDate`。検索条件と一覧は動かさない。地図だけ別の日を見たいときのため） |
+| 記録件数カレンダー | 表示/操作 | 表示中の列の記録を日ごとの件数で見るカレンダー（`kyou-count-calendar.vue`）。日付セルのクリックで一覧をその日へスクロールする（`requested_focus_time`）。年月表示のクリックで日付ピッカーが開き、選んだ日は日付セルをクリックしたのと同じ扱い（‹ › は1回で1か月しか動かず、遠い年月へ行くのに何十回も押していたため） |
+| GPS地図 | 表示/操作 | 表示日のGPS移動軌跡（`gps-log-map.vue`）。日付表示のクリックで日付ピッカーが開き、選んだ日は**地図だけ**に表示する（`onGpsLogMapRequestedChangeDate`。検索条件と一覧は動かさない。地図だけ別の日を見たいときのため） |
 
 ### 2.5 記録詳細画面（`/kyou`）
 
@@ -252,8 +252,8 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 
 > 相関グラフも他の集計要素と同じ3点セット（追加・編集・削除確認）に揃えてある。
 > 追加ダイアログは `dnote-view.vue` が直接持ち、編集・削除ダイアログとコンテキストメニューは
-> 各グラフのビューが持つ。以前は1つのダイアログでモードを切り替え、表ビューが抱えていたため、
-> 「＋」メニューから2段のテンプレート ref を辿る必要があり、途中が null だと無言で失敗していた。
+> 各グラフのビューが持つ。以前は1つのダイアログでモードを切り替え、表ビューが持っていたため、
+> 「＋」メニューから2階層のテンプレート ref をたどる必要があり、途中が null だと警告を出さずに失敗していた。
 
 **集計項目の表の列:** `dnote-item-table-view.vue` は集計項目を縦に並べる箱（列）を横に並べる。編集画面
 （`edit-dnote-dialog.vue`、`editable`）だけ、各列の上に「列を削除」ボタンの行と右端に「列を追加」ボタンが出る
@@ -353,7 +353,7 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 | 項目 | 種別 | 説明 |
 |---|---|---|
 | タイトルメニュー | メニュー | 他画面へのページ遷移（さいはてには無い） |
-| 設定 / ヘルプ | ボタン | アプリバー右側。再読込とログアウトは置かない（操作はウィンドウとFABに寄せる） |
+| 設定 / ヘルプ | ボタン | アプリバー右側。再読込とログアウトは置かない（操作はウィンドウとFABにまとめる） |
 | 「+」→「画面」 | メニュー | ライフログビュー / タスク / 実行中 / ダッシュボードをウィンドウとして開く。同じ画面を上限まで並べられ、上限では最前面へフォーカスするだけ |
 | 「+」→「記録」 | メニュー | メモ帳・打刻メモ帳・数値記録・ブックマーク・打刻帳・タスク・支出・気分・アップロード・クリップボードを保存 |
 
@@ -361,16 +361,16 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 
 **ホスト時のビューの差分:** 自前のFABを出さない（ポートのFABが唯一）、Enter/Ctrl+V のショートカットを登録しない（`window` レベルなので枚数ぶん多重登録される）、画面切替メニューはページ遷移せず `requested_navigate_page` を上げる（`reset_dialog_history()` はモジュール共有なので、呼ぶと並べている他のウィンドウまで一斉に閉じる）。
 
-**ウィンドウの中身が縦に潰れないようにする:** ウィンドウの `v-card` は「中身の高さに合わせる」既定のままだと、
-中の `display: flex` なビュー（集計ビュー等）が高さ0に潰れます。ホスト側で
+**ウィンドウの中身が高さ0にならないようにする:** ウィンドウの `v-card` は「中身の高さに合わせる」デフォルトのままだと、
+中の `display: flex` なビュー（集計ビュー等）が高さ0になります。ホスト側で
 `.v-card.fill_height_mode` の例外を置き、ホストされる側は
 `.fill_height_mode :deep(...)` で最低高さを持たせます。
 
-- **セレクタの詳細度を落とさないこと。** ホストの `v-card` に効いている既定が詳細度3なので、
-  例外側も同じ詳細度で書かないと勝てない
+- **セレクタの詳細度を下げないこと。** ホストの `v-card` に適用されているデフォルトが詳細度3なので、
+  例外側も同じ詳細度で書かないと優先されない
 - **一覧の区画には `:has()` を付けて、中身があるときだけ最低高さを与える。**
-  無条件に与えると、一覧を出していないときに空白の帯が残る
-- この壊れ方は CSS のカスケードなのでユニットテストでは捕まらない。
+  無条件に与えると、一覧を出していないときに細長い空白が残る
+- この表示の崩れは CSS のカスケードなのでユニットテストでは検出できない。
   回帰は E2E（`rudbeckia.spec.ts`）が `getComputedStyle` と `getBoundingClientRect` で見る
 ### 2.14 HTML 出力画面（出力したファイルの中）
 
@@ -378,7 +378,7 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 
 「HTML で出力」で書き出したファイルを開いたときに動く画面です。ルータを持たず
 （`export-router-stub.ts`。本体の `@/router` は module 評価時に `history.replaceState` を URL 付きで呼び、
-`file://` では `file:///C:/C:/…` に化けて開けなくなる）、`v-app` で包んだ骨格の中へ焼き込みの `screen` 印に応じたビュー（`exported-rykv-view` または `exported-mi-view`）を置きます（[ADR-0421](../adr/0421-exported-page-picks-view-by-screen-mark.md)）。
+`file://` では `file:///C:/C:/…` に変わって開けなくなる）、`v-app` で包んだ外枠の中へ埋め込みの `screen` の値に応じたビュー（`exported-rykv-view` または `exported-mi-view`）を置きます（[ADR-0421](../adr/0421-exported-page-picks-view-by-screen-mark.md)）。
 
 列の中身は通常の rykv / mi と**同じ子**（`rykv-columns-view.vue` / `mi-columns-view.vue`）で、編集系の持ち物を1つも置かないラッパが
 ホストします（[ADR-0418](../adr/0418-split-rykv-views-by-mode.md) / [ADR-0420](../adr/0420-split-mi-views-by-mode.md)）。
@@ -386,14 +386,14 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 | 項目 | 種別 | 説明 |
 |---|---|---|
 | 題名 | 表示 | 出力時に付けた名前。アプリバーの左端 |
-| 列 | 表示 | 焼き込んだ検索結果。追加・編集・タグ付けはできない（コンテキストメニューを出さない） |
+| 列 | 表示 | 埋め込んだ検索結果。追加・編集・タグ付けはできない（コンテキストメニューを出さない） |
 | 詳細 | 操作 | 記録のダブルクリックで開く。**出力でも開ける** —— 読むために渡すファイルなので、開けないと用途を果たさない |
-| 集計 / マップ / 検索条件サイドバー | 表示 | 出力時に「含めるもの」で選ばれたときだけ出る。サイドバーは焼いた記録の中だけを絞り込む（[ADR-0417](../adr/0417-exported-sidebar-narrows-only.md)） |
-| メディア | 表示 | 焼き込んだ画像・動画。上限を超えて入らなかったものは「含まれていません」と出る |
+| 集計 / マップ / 検索条件サイドバー | 表示 | 出力時に「含めるもの」で選ばれたときだけ出る。サイドバーは出力時に埋め込んだ記録の中だけを絞り込む（[ADR-0417](../adr/0417-exported-sidebar-narrows-only.md)） |
+| メディア | 表示 | 埋め込んだ画像・動画。上限を超えて入らなかったものは「含まれていません」と出る |
 
 **通信をしない:** API は `GkillAPIForExportedKyou`（`GkillAPIForSharedKyou` を継承）で、
-`gkill_fetch` の1点を上書きして例外にします。メソッドを1本ずつ塞ぐ形には戻さないこと ——
-本体に API が増えたときに黙って漏れ、**オフラインの相手の手元でだけ壊れます**（[ADR-0415](../adr/0415-exported-view-is-a-separate-flag.md)）。
+`gkill_fetch` の1点を上書きして例外にします。メソッドを1本ずつ止める形には戻さないこと ——
+本体に API が増えたときに気づかないうちに止め忘れ、**オフラインの相手の手元でだけ正しく動かなくなります**（[ADR-0415](../adr/0415-exported-view-is-a-separate-flag.md)）。
 唯一の例外は地図で、地図そのものは外から読み込まれます（閲覧者が自分の API キーを入れる導線がある）。
 
 ## 3. データ型別CRUD画面仕様
@@ -431,7 +431,7 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 
 `confirm-delete-kyou-view`（`classes/use-confirm-delete-kyou-view.ts`）の削除は `classes/cascade-delete-kyou.ts` の `cascade_delete_kyou()` に委譲され、対象 Kyou 単体では終わらない。探索と削除はサーバの1実装（`/api/delete_kyou_cascade`）が行い、MCP の `gkill_delete_kyou` も同じものを使う（[ADR-0636](../adr/0636-cascade-delete-on-the-server.md)）。
 
-1. 探索（read のみ）: 対象 Kyou に付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou を幅優先で収集する。参照元をさらに辿るため入れ子のリポストも対象になる。循環参照は訪問済みIDで止め、深さ上限は32（超過時はサーバが `ERR000451` を返し、何も消さない）。
+1. 探索（read のみ）: 対象 Kyou に付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou を幅優先で収集する。参照元をさらにたどるため入れ子のリポストも対象になる。循環参照は訪問済みIDで止め、深さ上限は32（超過時はサーバが `ERR000451` を返し、何も消さない）。
 2. 削除（write）: 集めたものを全件 `is_deleted=true` で論理削除する。Kyou 自身は**最後**に積む。
 3. 画面からは応答の `deleted` のうち行になる種別（起点・ReKyou・MiReKyou）だけ `deleted_kyou` を発行して取り除く（全件再検索はしない）。
 
@@ -488,7 +488,7 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 
 #### リポストタスク（MiReKyou）
 
-既存のKyouをタスク化したもの。mi画面ではMiと同じ板に並び、同じ並び替え・チェック操作・板間ドラッグ移動ができる。
+既存のKyouをタスク化したもの。mi画面ではMiと同じボードに並び、同じ並び替え・チェック操作・ボード間ドラッグ移動ができる。
 タイトルは持たず、カード内には対象Kyouがそのまま描画される。
 
 **追加:** `add-mi-re-kyou-view.vue` / `add-mi-re-kyou-dialog.vue`
@@ -496,7 +496,7 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 
 | 項目 | 種別 | 説明 |
 |---|---|---|
-| ボード | 入力 | 所属ボードの選択（新規板名の追加も可） |
+| ボード | 入力 | 所属ボードの選択（新規ボード名の追加も可） |
 | 見積開始/終了 | 入力 | 日付・時刻ピッカー（欄の中の × で欄ごとに空へ戻す。横は「現在日時」ボタンのみ。ADR-0419） |
 | 期限 | 入力 | 日付・時刻ピッカー（欄の中の × で欄ごとに空へ戻す。横は「現在日時」ボタンのみ。ADR-0419） |
 | 通知設定 | 入力 | 期限通知の追加 |
@@ -563,7 +563,7 @@ Dnote 関連のコンポーネントは他に以下がある（追加・編集�
 | タイトル | 入力 | 支出の内容（Title）。行ごと |
 | 金額 | 入力 | 金額入力（Amount）。行ごと |
 | 行の削除 | 操作 | その行を消す（最後の1行は消せない） |
-| 追加 | 操作 | タイトルと金額の行を1つ足す（既定は1行） |
+| 追加 | 操作 | タイトルと金額の行を1つ足す（デフォルトは1行） |
 | 日時 | 入力 | 記録日時。全行で共有 |
 
 並びはメモ帳（KFTL）の支出と同じく、店名 → タイトルと金額の行。1回の保存で行の数だけ支出の記録ができ、
@@ -772,14 +772,14 @@ gkillの検索機能は複数のクエリコンポーネントを組み合わせ
 | `edit-kftl-template-struct-view.vue` | テンプレート構造編集 |
 | `edit-kftl-template-struct-element-view.vue` | テンプレート要素編集 |
 
-### 板構造管理
+### ボード構造管理
 
 | コンポーネント | 説明 |
 |---|---|
-| `edit-mi-board-struct-view.vue` | 板の並び順と一覧の編集。行のダブルクリックとコンテキストメニューの「編集」で要素編集を開く |
-| `edit-mi-board-struct-element-view.vue` / `edit-mi-board-struct-element-dialog.vue` | 板要素の編集。板名は実データ由来なので読み取り表示で、編集できるのは説明だけ。ルート行は開かない |
+| `edit-mi-board-struct-view.vue` | ボードの並び順と一覧の編集。行のダブルクリックとコンテキストメニューの「編集」で要素編集を開く |
+| `edit-mi-board-struct-element-view.vue` / `edit-mi-board-struct-element-dialog.vue` | ボード要素の編集。ボード名は実データ由来なので読み取り表示で、編集できるのは説明だけ。ルート行は開かない |
 
-**構造要素の「説明」欄:** タグ / 記録保管場所 / 記録種別 / プロファイル / 板 / メモ帳テンプレートの各要素追加・編集画面には
+**構造要素の「説明」欄:** タグ / 記録保管場所 / 記録種別 / プロファイル / ボード / メモ帳テンプレートの各要素追加・編集画面には
 利用者の運用メモを書く「説明」欄がある。設定ツリーの JSON（`ApplicationConfig`）に `description` として保存され、
 MCP の `gkill_get_application_config` が `fields:["descriptions"]` で先に読む（ADR-0632）。
 
@@ -793,9 +793,9 @@ MCP の `gkill_get_application_config` が `fields:["descriptions"]` で先に�
 
 | コンポーネント | 説明 |
 |---|---|
-| `manage-skill-list-view.vue` / `manage-skill-list-dialog.vue` | 一覧（名前・説明・更新日時・ファイル数。`SKILL.md` が壊れているスキルは説明欄に理由）。行ごとに「表示」「ダウンロード」「削除」、上に「zip・mdをアップロード」（`label` で包んだ隠し `input[type=file]`。選べるのは `.zip` / `.skill` / `.md`。同じファイルを選び直しても `change` が起きるよう選択は毎回空に戻す） |
-| `browse-skill-files-dialog.vue` | 閲覧。左にファイル一覧（初期選択は `SKILL.md`）、右に中身を**素のテキスト**（`<pre>`）で出す。Markdown / HTML として描かない（AI が書いた HTML のスクリプトがログイン中のセッションで動く穴になるため）。ヘッダのタイトル欄は空で、スキル名は本文の先頭に出す。ファイルを続けて押したときの応答の追い越しは `load_seq` で捨てる |
-| `confirm-upload-skill-view.vue` / `confirm-upload-skill-dialog.vue` | アップロードの確認。**2段階**: 1段目は選んだ zip を `dry_run: true` で送り、応答の `plan`（新規か置き換えか・追加/変更/削除/無視されるファイル）を出す。2段目は「適用」で同じ zip を `dry_run: false` で送って丸ごと置き換える。md のときは `plan.manifest_only` が立ち、「`SKILL.md` だけを差し替えます。ほかのファイルは残ります」の文言になる（確認を通した zip は `pending_zip_base64` に持ち、適用で空に戻す） |
+| `manage-skill-list-view.vue` / `manage-skill-list-dialog.vue` | 一覧（名前・説明・更新日時・ファイル数。`SKILL.md` が正しく読めないスキルは説明欄に理由）。行ごとに「表示」「ダウンロード」「削除」、上に「zip・mdをアップロード」（`label` で包んだ隠し `input[type=file]`。選べるのは `.zip` / `.skill` / `.md`。同じファイルを選び直しても `change` が起きるよう選択は毎回空に戻す） |
+| `browse-skill-files-dialog.vue` | 閲覧。左にファイル一覧（初期選択は `SKILL.md`）、右に中身を**加工しないテキスト**（`<pre>`）で出す。Markdown / HTML として描かない（AI が書いた HTML のスクリプトがログイン中のセッションで動いてしまうため）。ヘッダのタイトル欄は空で、スキル名は本文の先頭に出す。ファイルを続けて押したときの応答の順番の入れ替わりは、`load_seq` で古い応答を捨てて防ぐ |
+| `confirm-upload-skill-view.vue` / `confirm-upload-skill-dialog.vue` | アップロードの確認。**2段階**: 1段階目は選んだ zip を `dry_run: true` で送り、応答の `plan`（新規か置き換えか・追加/変更/削除/無視されるファイル）を出す。2段階目は「適用」で同じ zip を `dry_run: false` で送って丸ごと置き換える。md のときは `plan.manifest_only` が true になり、「`SKILL.md` だけを差し替えます。ほかのファイルは残ります」の文言になる（確認を通した zip は `pending_zip_base64` に持ち、適用で空に戻す） |
 | `confirm-delete-skill-view.vue` / `confirm-delete-skill-dialog.vue` | 削除確認。`path` を空にして送り、スキルを丸ごと消す（ファイル単位の削除は API にはあるが画面は使わない） |
 
 ## 6. ダイアログシステム
@@ -854,7 +854,7 @@ Teleport to body
 | `edit-notification-dialog.vue` | 通知 |
 | `edit-idf-kyou-dialog.vue` | ファイル |
 | `edit-re-kyou-dialog.vue` | リポスト |
-| `edit-mi-re-kyou-dialog.vue` | リポストタスク（板名・開始/終了/期限。タイトル欄なし） |
+| `edit-mi-re-kyou-dialog.vue` | リポストタスク（ボード名・開始/終了/期限。タイトル欄なし） |
 
 #### 削除確認ダイアログ
 
@@ -897,7 +897,7 @@ Teleport to body
 | `manage-plugin-list-dialog.vue` | 対象アカウントのプラグイン一覧（管理者専用。「アカウント管理」→「プラグイン設定」から開く。ADR-0714） |
 | `plugin-config-dialog.vue` | プラグイン設定（管理者専用。`manage-plugin-list-dialog.vue` から `show(target_user_id, rep_name)` で開く。ADR-0714） |
 | `manage-skill-list-dialog.vue` | スキル管理（一覧・zip か md のアップロード。設定画面の「スキル」ボタンから開く。§5「スキル管理」） |
-| `browse-skill-files-dialog.vue` | スキルの中身の閲覧（素のテキスト表示） |
+| `browse-skill-files-dialog.vue` | スキルの中身の閲覧（加工しないテキストで表示） |
 | `confirm-upload-skill-dialog.vue` | スキルのアップロードの確認（dry_run の結果を見せて「適用」で置き換える） |
 | `confirm-delete-skill-dialog.vue` | スキルの削除確認（スキル丸ごと） |
 
@@ -917,8 +917,8 @@ Teleport to body
 テーマは親から `gkill_theme` を postMessage して CSS 変数を切り替える。
 
 本文の渡し方は表示先で変わる。一覧（height が数値）は `srcdoc` 直書き、
-Ryuu・rykv 詳細ペイン・KyouDialog（height が文字列）は定数ローダーへの postMessage 注入で、
-後者はローダーが `gkill_plugin_loader_ready` を名乗ってから送る。
+Ryuu・rykv 詳細ペイン・KyouDialog（height が文字列）は定数ローダーへの postMessage での挿入で、
+後者はローダーが `gkill_plugin_loader_ready` を送ってきたあとに本文を送る。
 iframe 内のダブルクリックは `gkill_iframe_dblclick` で親へ返し、
 親が本物の `dblclick` を撃ち直して KyouDialog を開く。
 詳細は [plugin-system.md](plugin-system.md) の7章。
@@ -963,7 +963,7 @@ Rykv 配下のダイアログは個別に配置されるのではなく、`rykv-
 | `share-kyou-list-link-dialog.vue` | 共有リンク表示 |
 | `confirm-delete-share-kyou-list-dialog.vue` | 共有削除確認 |
 | `manage-share-task-list-dialog.vue` | 共有リンク管理 |
-| `export-kyou-html-dialog.vue` | HTML で出力（`screen="rykv"` または `"mi"`。対象・含めるもの・画面・メディア・出力形式を選ぶ。`mi` では画面選択はサイドバーのみ・対象は開いている板）。出力中は閉じられない（ブラウザバックも含む。キャンセル後は閉じられる） |
+| `export-kyou-html-dialog.vue` | HTML で出力（`screen="rykv"` または `"mi"`。対象・含めるもの・画面・メディア・出力形式を選ぶ。`mi` では画面選択はサイドバーのみ・対象は開いているボード）。出力中は閉じられない（ブラウザバックも含む。キャンセル後は閉じられる） |
 
 #### ファイル操作ダイアログ
 
@@ -1027,9 +1027,9 @@ CRUDリレーイベント（ビュー層 18件）:
 | `*-props.ts` | 入力プロパティのインターフェース定義 |
 | `*-emits.ts` | イベント発信のシグネチャ定義 |
 
-### 中継束の共通化（`classes/kyou-view-relay.ts`）
+### 中継ハンドラの共通化（`classes/kyou-view-relay.ts`）
 
-中継ハンドラは各コンポーザブルで手書きせず、`build_kyou_view_relay(emits)` / `build_kyou_dialog_relay(emits)` が返すハンドラ束（慣例名 `crudRelayHandlers`）を使う。テンプレート側は `v-on="crudRelayHandlers"` の1行で受け渡す。挙動を変えたいイベントだけ第2引数 `overrides` で差し替える。
+中継ハンドラは各コンポーザブルで手書きせず、`build_kyou_view_relay(emits)` / `build_kyou_dialog_relay(emits)` が返すハンドラ一式（慣例名 `crudRelayHandlers`）を使う。テンプレート側は `v-on="crudRelayHandlers"` の1行で受け渡す。挙動を変えたいイベントだけ第2引数 `overrides` で差し替える。
 
 中継対象は `kyou_view_relay_event_names`（18件）と `kyou_focus_relay_event_names`（2件）が唯一の情報源で、型（`KyouViewRelayArgs`）と配列の両方に足さないとコンパイルエラーになる（`Exclude` による網羅チェック）。イベントを増やすときは両方を更新すること。
 
@@ -1049,7 +1049,7 @@ CRUDリレーイベント（ビュー層 18件）:
 | 通知追加 | `ADD_NOTIFICATION_TITLE` | 付帯通知を追加 |
 | 内容コピー | `COPY_CONTENT_TITLE` | Kyou の内容をクリップボードへコピー（`classes/kyou-content-text.ts`） |
 | IDコピー | `COPY_ID_TITLE` | Kyou の ID をクリップボードへコピー |
-| フォルダを開く / ファイルを開く | — | `application_config.session_is_local` が真のときのみ表示 |
+| フォルダを開く / ファイルを開く | — | `application_config.session_is_local` が true のときのみ表示 |
 
 | コンテキストメニュー | 対象 |
 |---|---|
@@ -1075,7 +1075,7 @@ CRUDリレーイベント（ビュー層 18件）:
 | `dnote-item-list-context-menu.vue` | Dnote項目リスト |
 | `dnote-list-query-context-menu.vue` | Dnoteクエリ |
 | `kftl-template-struct-context-menu.vue` | KFTLテンプレート構造（設定画面） |
-| `mi-board-struct-context-menu.vue` | 板構造（設定画面）。編集（説明のみ）・上へ・下へ・削除の4項目 |
+| `mi-board-struct-context-menu.vue` | ボード構造（設定画面）。編集（説明のみ）・上へ・下へ・削除の4項目 |
 | `rep-struct-context-menu.vue` | リポジトリ構造（設定画面） |
 | `rep-type-struct-context-menu.vue` | RepType構造（設定画面） |
 | `ryuu-item-context-menu.vue` | Ryuu項目 |

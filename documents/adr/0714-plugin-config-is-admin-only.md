@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-11-24 |
-| Sources | `.claude/skills/gkill-plugin/SKILL.md`「プラグイン設定の読み書きは管理者だけ。入口はアカウント管理画面の利用者の行」節 |
+| Sources | `.claude/skills/gkill-plugin/SKILL.md`「プラグイン設定の読み書きは管理者だけ。開く場所はアカウント管理画面の利用者の行」節 |
 | Supersedes | なし |
 | Superseded-by | なし |
 | Anchors | `src/server/gkill/api/gkill_server_api/plugin_target_user.go` / `src/client/pages/dialogs/manage-plugin-list-dialog.vue` / `src/client/pages/views/manage-account-view.vue` |
@@ -21,7 +21,7 @@
 **1. 記録が1件も検索に出ていないと開けない。** 設定画面で変えるものの中心は `source_dirs`、
 つまり取り込み元のフォルダの指定である。その指定を間違えていれば取り込みは0件で、記録は1件も出ない。
 **直したいときだけ入口が消える。** `source_dirs` が空の初期状態がまさにこれで、
-プラグインを置いた直後の利用者は設定画面に辿り着けない。
+プラグインを置いた直後の利用者は設定画面にたどり着けない。
 
 **2. エラーの案内が実在しない導線を指していた。** `ERROR_HINT_REASON_PLUGIN_BUSY` /
 `ERROR_HINT_REASON_PLUGIN_ERROR`（7言語）は「設定 → プラグイン設定 で状態を確認してください」と
@@ -38,18 +38,18 @@
 **入口をアカウント管理画面（サーバ設定 → アカウント管理。`account_is_admin` で出し分けられている）の
 利用者の行へ移し、サーバ側にも管理者判定を置く。** 記録のコンテキストメニューからは撤去する。
 
-**1. 置き場所は「アカウント1行ごと」。** `manage-account-view.vue` の行の「保存先割当」と
+**1. ボタンを置く場所は「アカウント1行ごと」。** `manage-account-view.vue` の行の「保存先割当」と
 「パスワードリセット」の間に「プラグイン設定」を置く。押すと `manage-plugin-list-dialog.vue` が開き、
-その利用者のプラグインが名前・版・説明・状態（稼働中／停止）の表で並ぶ。行の「設定」で
+その利用者のプラグインが名前・バージョン・説明・状態（稼働中／停止）の表で並ぶ。行の「設定」で
 `plugin-config-dialog.vue` が `show(target_user_id, rep_name)` で開く。
 プラグインは利用者ごとの実体なので、入口も利用者ごとにあるのが素直で、
 **管理者が利用者に代わって直す**（本番でいちばん多い場面）がそのまま画面になる。
 
-**2. 対象利用者は `target_user_id` で運ぶ。** `reset_password` / `update_account_status` /
+**2. 対象利用者は `target_user_id` で渡す。** `reset_password` / `update_account_status` /
 `update_user_reps` が既に同名の欄で「管理者が他人のアカウントに対して操作する」形を持っているので、
 それに倣う。判定は3ハンドラ共通の `resolvePluginTargetUser` 1か所で、
 `AccountDAO.GetAccount` で**対象アカウントの実在を必ず確かめる**（飛ばすと `GetPluginManager` が
-存在しない利用者名でマネージャを作って居座る）。
+存在しない利用者名でマネージャを作ったまま残す）。
 
 **3. 管理者判定はエンドポイントごとに強さを変える。**
 
@@ -61,8 +61,8 @@
 | `/api/get_plugin_content_html` | 変更なし | プラグイン記録の本文。全利用者が必要 |
 
 **4. 設定ダイアログは gkill 標準のフローティングダイアログにした。** 唯一 `v-dialog` のままだった
-1枚で、ヘッダ・透過・Escape・履歴スタックの作法が他のダイアログと違っていた。
-中身（iframe・postMessage・保存の肩代わり）は触っていない。
+1枚で、ヘッダ・透過・Escape・履歴スタックの動きが他のダイアログと違っていた。
+中身（iframe・postMessage・保存の代行）は触っていない。
 
 ## Rejected alternatives
 
@@ -70,7 +70,7 @@
   最初に考えたが、`use-plugin-rep-names.ts` がモジュール単位のシングルトンとして全利用者向けに
   これを呼び、プラグイン記録のコンテキストメニューから「編集」「削除」を隠すのに使っている
   （プラグインの記録は読み取り専用なので、出すと押せるのに何も起きない）。塞ぐと一覧が空で返り、
-  `is_plugin_rep()` が常に false になって**エラーも警告も出ないまま**一般利用者のメニューが壊れる。
+  `is_plugin_rep()` が常に false になって**エラーも警告も出ないまま**一般利用者のメニューが正しく表示されなくなる。
   MCP の `gkill_get_plugin_list` も同じ API を使う
 - **アプリケーション設定（設定画面）の「検索条件」と「スキル」の間に置く。** 当初の案。
   ボタン1つで済み、エラーヒント文の「設定 →」もほぼそのまま使えた。採らなかったのは、
@@ -79,7 +79,7 @@
   **対象の利用者を選べない。** サーバ設定は端末プロファイル別の設定で、
   開いた管理者自身のプラグインしか見えないことになる。他人のプラグインを直したい場面で使えない
 - **画面を隠すだけにして、サーバ側は `authSession` のままにする。** 画面を消すのは防御ではない。
-  `/api/post_plugin_config` を直接叩けば通る
+  `/api/post_plugin_config` を直接呼び出せば通る
 
 ## Consequences
 
@@ -105,7 +105,7 @@
 ## Related tests
 
 - `src/server/gkill/api/gkill_server_api/handle_plugin_config_target_user_test.go` —
-  非管理者が設定の取得・保存を叩くと 403 + `AccountNotHasAdminError`、`get_plugin_list` は
+  非管理者が設定の取得・保存を呼び出すと 403 + `AccountNotHasAdminError`、`get_plugin_list` は
   `target_user_id` が空なら通して他人を指したときだけ弾く、実在しない `target_user_id` はエラー
 - `src/client/__tests__/unit/composables/manage-plugin-list-dialog.test.ts` —
   開いた行の `target_user_id` で一覧を取り、設定画面へ `target_user_id` と rep 名の両方を渡す

@@ -42,7 +42,7 @@ stateDiagram-v2
 ```
 
 **「終了済み → 実行中」の差し戻しは正規の遷移。** 編集ダイアログで終了日時を空欄にして
-保存するか、MCP の `gkill_update_timeis` に `end_time: null` を渡すと、END_TIME=null の版が
+保存するか、MCP の `gkill_update_timeis` に `end_time: null` を渡すと、END_TIME=null のバージョンが
 最新になり進行中へ戻る（`src/server/gkill/mcp/write_normalization.go` — `end_time` だけは
 「未指定=触らない / null=消す / 値=その時刻」の3値。Go 側 `TimeIs.EndTime` は `*time.Time`）。
 
@@ -222,7 +222,7 @@ stateDiagram-v2
 | KC | `ーか` / `/num` → タイトル → 数値 |
 | Lantana | `ーら` / `/mood` → 気分値(0-10) |
 | Mi | `ーみ` / `/mi` → タイトル → [ボード名] → [開始予定] → [終了予定] → [期限] |
-| MiReKyou | `～～` / `~~` → [ボード名] → [開始予定] → [終了予定] → [期限] → [タグ] → `～～`（タイトル行なし。タグは板名の前にも書ける） |
+| MiReKyou | `～～` / `~~` → [ボード名] → [開始予定] → [終了予定] → [期限] → [タグ] → `～～`（タイトル行なし。タグはボード名の前にも書ける） |
 | Nlog | `ーん` / `/expense` → 店名 → タイトル → 金額 |
 | URLog | `ーう` / `/url` → タイトル → URL |
 | TimeIs | `ーち` / `/timeis` → タイトル → [開始時刻] → [終了時刻] |
@@ -372,11 +372,11 @@ stateDiagram-v2
     end note
 ```
 
-**画面・MCP から対象 Kyou を削除したときは「対象Kyou欠損」にはならない。** サーバの連鎖削除（`/api/delete_kyou_cascade`）が1つの SQLite トランザクション（`CommitTx`、ADR-0219 / ADR-0636）で MiReKyou と対象 Kyou をまとめて論理削除するため、途中で失敗しても何も消えない。「対象Kyou欠損」に落ちるのは、MCP の単体削除（`cascade:false`）や他クライアントから対象 Kyou だけを直接消した場合。
+**画面・MCP から対象 Kyou を削除したときは「対象Kyou欠損」にはならない。** サーバの連鎖削除（`/api/delete_kyou_cascade`）が1つの SQLite トランザクション（`CommitTx`、ADR-0219 / ADR-0636）で MiReKyou と対象 Kyou をまとめて論理削除するため、途中で失敗しても何も消えない。「対象Kyou欠損」になるのは、MCP の単体削除（`cascade:false`）や他クライアントから対象 Kyou だけを直接消した場合。
 
-### DATA_TYPE の射影
+### DATA_TYPE の分かれ方
 
-MiReKyou は Mi と同様、1レコードから複数の時刻観点で射影される。
+MiReKyou は Mi と同様、1レコードから複数の時刻観点の行に分かれて返る。
 `DATA_TYPE` はその観点を表す。
 
 | DATA_TYPE | RELATED_TIME の導出元 |
@@ -401,10 +401,10 @@ stateDiagram-v2
 
     未起動 --> 起動中: ensureStarted()<br>(exec.CommandContext(context.Background()))
 
-    起動中 --> 起動中: callCommand()<br>callSlot（容量1）で直列化
+    起動中 --> 起動中: callCommand()<br>callSlot（容量1）で1件ずつ順に実行
 
     起動中 --> 未起動: stdin/stdout 失敗<br>(started=false)
-    起動中 --> 未起動: 既定30秒のデッドライン超過<br>→ Process.Kill()（回収）
+    起動中 --> 未起動: デフォルト30秒のデッドライン超過<br>→ Process.Kill()（回収）
     起動中 --> 未起動: close コマンド
 
     未起動 --> 起動中: クラッシュ後の自動再起動<br>(1回だけリトライ)
@@ -428,14 +428,14 @@ stateDiagram-v2
 
 **呼び出し元のキャンセルでは状態が遷移しない:** HTTPクライアントの切断でリクエストを
 打ち切っても、プロセスは「起動中」のまま維持される。回収するのは gkill 自身が定めた
-デッドライン（既定30秒 / `IsAlive` の5秒）を超えたときだけ。
-フロントは全リクエストに `AbortController` を張っているので、ここを混同すると
-画面を操作するだけでプラグインが落ちる。
+デッドライン（デフォルト30秒 / `IsAlive` の5秒）を超えたときだけ。
+フロントは全リクエストに `AbortController` を付けているので、ここを混同すると
+画面を操作するだけでプラグインが終了させられる。
 
 **順番待ちの打ち切りでも状態が遷移しない:** 実行スロットが空くのを待ちきれなかった
-（既定10秒 `maxPluginQueueWait`）呼び出しは `ErrPluginBusy` を返すだけで、
-プロセスは「起動中」のまま。混んでいることとプラグインが壊れていることは別である。
-期限をスロット取得より前に張ると両者を区別できなくなり、
+（デフォルト10秒 `maxPluginQueueWait`）呼び出しは `ErrPluginBusy` を返すだけで、
+プロセスは「起動中」のまま。混んでいることとプラグインが故障していることは別である。
+期限をスロット取得より前に設定すると両者を区別できなくなり、
 一覧の行数ぶんの本文取得が同時に来ただけで回収と再起動が繰り返される
 （2026-08-06以前はこうなっていた）。
 
@@ -452,7 +452,7 @@ stateDiagram-v2
     開 --> 開: 子ダイアログを開く<br>depth+1 で push
 
     開 --> 閉: ブラウザバック<br>(depth比較で back と判定)
-    開 --> 閉: close_dialog_via_history()<br>(履歴を巻き戻してから閉じる)
+    開 --> 閉: close_dialog_via_history()<br>(履歴を戻してから閉じる)
     開 --> 閉: close_top_dialog()<br>(最上位のみ)
 
     開 --> 開: ブラウザフォワード<br>(閉じない)
@@ -496,22 +496,22 @@ stateDiagram-v2
 **従来はエラー時に early return して開いたままだった確認ダイアログ（`use-confirm-delete-tag-view.ts` など）も、
 いまはエラー時・例外時を問わず必ず閉じる**（`use-confirm-delete-kyou-view.ts` は元からエラー時も閉じていた）。
 
-**KFTL の事情:** KFTL は複数リクエストを1つの TXID で束ねて送るため、二重送信すると Kyou が丸ごと
+**KFTL の事情:** KFTL は複数リクエストを1つの TXID でまとめて送るため、二重送信すると Kyou が丸ごと
 重複登録される。以前は保存マーカー（「！」）検出経路でしかフラグを立てておらず、保存ボタン経由では
 実質ノーガードだった（`use-kftl-view.ts` の `do_submit`）。なお KFTL だけは初期値が `true` で、
 `application_config` の読み込みが終わるまで送信できない。
 
 さらに KFTL は**メモ帳ダイアログを複数枚開ける**ので、`is_requested_submit` がビューごとであることが
-そのまま穴になる ―― 2枚が同じタブを映していると、両方が別々の TXID で commit して同じ記録が
+そのまま抜け穴になる ―― 2枚が同じタブを表示していると、両方が別々の TXID で commit して同じ記録が
 2セット登録されうる。そこで送信中のタブ id は共有ストア（`use-kftl-tabs.ts`）が持ち、`do_submit` は
-`try_begin_submit(target_tab_id)` で掴めたときだけ進み、`finally` で `end_submit` する。
-掴む位置には制約があり、**`is_requested_submit` のガードより後、かつ `try` の外**でなければならない
-（前だとガードの return が `finally` を通らず永久ロック、`try` の中だと掴めなかった側の `finally` が
-勝った側の分を解放してしまう）。タグ確認・板名確認で抜けるときは手放し、確認からの再入で取り直す
-（持ち越すと再入で自己デッドロックする）。
+`try_begin_submit(target_tab_id)` でロックを取れたときだけ進み、`finally` で `end_submit` する。
+ロックを取る位置には制約があり、**`is_requested_submit` のガードより後、かつ `try` の外**でなければならない
+（前だとガードの return が `finally` を通らず永久ロック、`try` の中だとロックを取れなかった側の `finally` が
+取れた側の分を解放してしまう）。タグ確認・ボード名確認で抜けるときは解放し、確認からの再入で取り直す
+（保持したままだと再入で自己デッドロックする）。
 
 タブのロックは `is_requested_submit` **ではなく** `is_submitting || show_confirm_unknown_tag_dialog`
-で判定する。`is_requested_submit` は設定の読み込みが終わるまで `true` なので、これを鍵にすると
-起動直後にタブを追加できない。板名確認（`unknown_mi_boards`）はブラウザバックで閉じても空に
+で判定する。`is_requested_submit` は設定の読み込みが終わるまで `true` なので、これで判定すると
+起動直後にタブを追加できない。ボード名確認（`unknown_mi_boards`）はブラウザバックで閉じても空に
 ならないため、ロック条件に入れると永久ロックになる。送信対象タブは `do_submit()` の引数で渡し、
 確認からの続行だけが `submit_target_tab_id` を読む。

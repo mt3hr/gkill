@@ -10,10 +10,10 @@
 gkill/
 ├── src/                    # ソースコード（詳細は後述）
 ├── documents/              # ドキュメント類（詳細は後述）
-├── build/                  # 生成物の置き場（gitignore済み。丸ごと消してよい）
-│   ├── web/                # フロントエンドビルド成果物（vite build 出力先。prepare_install が embed/html へ写す）
-│   ├── export_shell/       # HTML 出力のガワのビルド成果物（第2の vite build 出力先）
-│   ├── export/             # HTML 出力のガワ（template.html。build_export_template.mjs が export_shell を1枚に畳む。go:embed に載る）
+├── build/                  # 生成物の保存先（gitignore済み。丸ごと消してよい）
+│   ├── web/                # フロントエンドビルド成果物（vite build 出力先。prepare_install が embed/html へコピーする）
+│   ├── export_shell/       # HTML 出力用の画面部分のビルド成果物（第2の vite build 出力先）
+│   ├── export/             # HTML 出力用の画面テンプレート（template.html。build_export_template.mjs が export_shell を1枚にまとめる。go:embed に載る）
 │   ├── manual/             # 生成済みHTMLマニュアル（7言語×27ページ、go:embed対象。build_manuals が manual_src から生成する）
 │   ├── test_bin/           # テスト用の gkill_server（build_test_server が go build -o で作る。E2E はこれだけを起動する）
 │   ├── playwright/         # Playwright の実行結果（results/）と HTML レポート（report/）
@@ -21,7 +21,7 @@ gkill/
 ├── public/                 # 静的アセット（favicon.ico等）
 ├── release/                # リリースビルド成果物（クロスコンパイル時に生成）
 ├── resources/              # リソースファイル
-│   ├── manual_src/         # マニュアルの原本（7言語 + _layout.html）。build_manuals.mjs の入力（生成先は build/manual/）
+│   ├── manual_src/         # マニュアルの原稿（7言語 + _layout.html）。build_manuals.mjs の入力（生成先は build/manual/）
 │   └── gkill_sample_data/  # サンプルデータ
 ├── .github/                # GitHub Actions ワークフロー
 ├── node_modules/           # npm依存パッケージ（git管理外）
@@ -29,7 +29,7 @@ gkill/
 ├── package.json            # npm設定・ビルドスクリプト定義
 ├── tsconfig*.json          # TypeScript設定
 ├── vite.config.ts          # Viteビルド設定
-├── vite.export.config.ts   # HTML 出力のガワのビルド設定（自己完結の単一HTMLを作る第2のビルド）
+├── vite.export.config.ts   # HTML 出力用の画面部分のビルド設定（自己完結の単一HTMLを作る第2のビルド）
 ├── vitest.config.ts        # Vitest（クライアント）設定
 ├── playwright.config.ts    # Playwright E2E設定
 ├── eslint.config.js        # ESLint flat config
@@ -38,7 +38,7 @@ gkill/
 ├── LICENSES_DEPENDENCE     # 依存パッケージのライセンス一覧
 ├── AGENTS.md               # AIエージェント共通の規約の核（触る場所→必読スキルのルーティング表つき）
 ├── CLAUDE.md               # Claude Code の入口（@AGENTS.md を展開するだけの薄いラッパ）
-├── .claude/skills/         # 領域別の不変条件の正本（規約スキル14本。git追跡対象）
+├── .claude/skills/         # 領域別に必ず守る条件を書いた基準の資料（規約スキル14本。git追跡対象）
 └── README.md               # プロジェクト説明（日本語）
 ```
 
@@ -67,7 +67,7 @@ src/client/
 ├── App.vue                 # ルートコンポーネント
 ├── main.ts                 # エントリーポイント（Vuetify, Router, i18n登録）
 ├── export-main.ts          # HTML 出力の中で動く第2のエントリ（ルータ無し・1言語のみ）
-├── export-i18n.ts          # 出力用の i18n（焼き込んだ1言語だけを持つ）
+├── export-i18n.ts          # 出力用の i18n（埋め込んだ1言語だけを持つ）
 ├── export-router-stub.ts   # 出力用の router の代わり（本体の router は file:// で開けなくする）
 ├── serviceWorker.ts        # PWAサービスワーカー（Workbox, Push通知, Web Share Target）
 ├── router/
@@ -96,7 +96,7 @@ src/client/
 ├── classes/
 │   ├── api/
 │   │   ├── gkill-api.ts    # GkillAPI シングルトン（~4,300行、全API呼び出しを集約）
-│   │   ├── hydrate.ts      # JSON→クラスインスタンスの詰め替え（any を使わない共通ヘルパー）
+│   │   ├── hydrate.ts      # JSON→クラスインスタンスへの変換（any を使わない共通ヘルパー）
 │   │   ├── find_query/     # 検索クエリビルダー
 │   │   └── req_res/        # リクエスト/レスポンス型（194ファイル）
 │   ├── datas/              # TypeScriptデータモデル（Go構造体のミラー）
@@ -104,7 +104,7 @@ src/client/
 │   ├── dto/                # データ転送オブジェクト
 │   ├── lantana/            # 気分値関連クラス
 │   ├── kftl/               # KFTLパーサー（53ステートメント型）。行ラベル専用の分類器、解釈と書き込みはサーバ（ADR-0507）
-│   ├── component-ref.ts    # ComponentRef 型（any をここに封じ込める）
+│   ├── component-ref.ts    # ComponentRef 型（any を使うのはここだけにする）
 │   ├── kyou-content-text.ts # Kyou の内容/IDのクリップボードコピー
 │   └── use-*.ts            # Composition関数群（350ファイル）
 ├── __tests__/              # テスト
@@ -150,7 +150,7 @@ src/server/
     │   └── gkill_server_api/       # HTTPハンドラ層（203ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
-    │       ├── gkill_server_api_address.go  # ルート表（103エンドポイント: 102 POST + 1 GET。パス・メソッド・認証区分・ハンドラの正本）
+    │       ├── gkill_server_api_address.go  # ルート表（103エンドポイント: 102 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
     │       ├── auth.go             # セッション認証ヘルパー
     │       ├── auth_context.go     # AuthContext構造体（認証済みコンテキスト）
     │       ├── auth_middleware.go  # authMiddleware / authWithReposMiddleware
@@ -165,7 +165,7 @@ src/server/
     │       └── configview/         # 同梱プラグイン11本の設定画面 HTML（configview.Page → HTML。head・保存スクリプト・進捗・フォームを1か所に。ADR-0316）
     ├── dao/                        # データアクセス層
     │   ├── gkill_dao_manager.go    # DAOマネージャ（ConfigDAOs + GkillRepositories管理）
-    │   ├── plugin_manager.go       # プラグインディレクトリを走査してPluginRepositoryを登録
+    │   ├── plugin_manager.go       # プラグインディレクトリをスキャンしてPluginRepositoryを登録
     │   ├── config_da_os.go          # ConfigDAOs構造体（8つの設定DAO）
     │   ├── reps/                   # リポジトリインターフェース・実装
     │   │   ├── *_repository.go             # インターフェース定義
@@ -181,9 +181,9 @@ src/server/
     │   │   ├── store.go            # Store（スキルの一覧・読み取り・ファイル書き込み・zip での置き換え・削除）
     │   │   ├── path.go             # スキル名とスキル内パスの規則（先頭は英数字、Windows の予約名を拒否、ルートの外へ出ない joinWithin）
     │   │   ├── frontmatter.go      # SKILL.md の frontmatter（name / description）の解釈
-    │   │   ├── inspect.go          # ファイルの revision（内容の SHA-256 の先頭16桁。楽観ロックの照合用）と UTF-8 判定
+    │   │   ├── inspect.go          # ファイルの revision（内容の SHA-256 の先頭16桁。楽観ロックの比較用）と UTF-8 判定
     │   │   ├── zip.go              # zip 取り込み（Thumbs.db 等 OS の管理ファイルは取り込まず ignored として返す）
-    │   │   ├── errors.go           # 保存層の番兵エラー（ハンドラが errors.Is でエラーコードへ写す）
+    │   │   ├── errors.go           # 保存層の判定用のエラー（ハンドラが errors.Is でエラーコードへ変換する）
     │   │   └── store_test.go
     │   ├── sqlite3impl/            # SQLite3 接続と SQL 組み立ての共通ユーティリティ（sqlite3impl_util.go）と、SQLite の 'localtime' と Go の time.Local が一致するかの検査（localtime_check.go）
     │   ├── account/                # アカウントDAO
@@ -200,8 +200,8 @@ src/server/
     │   └── cmd/                    # DVNFコマンド（get/copy/move）
     ├── external_tools/             # 外部ツール（ffmpeg / ffprobe / vips）と意味検索のモデルを探す・入れる（dao/reps と install_tools サブコマンドの両方が使う。ADR-1006）
     │   ├── external_tools.go       # 探す（$HOME/gkill/tools/ → PATH）
-    │   ├── catalog.go              # 環境ごとの配布物の表（版を固定した URL・大きさ・SHA-256）
-    │   ├── download.go             # 取得・照合・展開
+    │   ├── catalog.go              # 環境ごとの配布物の表（バージョンを固定した URL・大きさ・SHA-256）
+    │   ├── download.go             # 取得・検証・展開
     │   ├── install.go              # 入れる・外す・状態
     │   └── semantic_model.go       # 意味検索のモデルを探す・読めるかを確かめる（$HOME/gkill/tools/semantic/）
     ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
@@ -222,7 +222,7 @@ src/server/
         │   └── threads/            # ゴルーチンプール（セマフォ）
         ├── gkill_server/
         │   └── main.go             # gkill_server エントリーポイント（ヘッドレスHTTP）
-        ├── gkill_launcher/         # 窓を持たない起動用 exe（2つのタスクが起動し、gkill_server.exe を窓なしで起動する。Windows 専用）
+        ├── gkill_launcher/         # ウィンドウを持たない起動用 exe（2つのタスクが起動し、gkill_server.exe をウィンドウなしで起動する。Windows 専用）
         └── gkill/
             └── main.go             # gkill エントリーポイント（デスクトップアプリ）
 ```
@@ -245,7 +245,7 @@ src/android/
     └── gradle-wrapper.jar
 ```
 
-- compileSdk=37, targetSdk=36, minSdk=26（compileSdk だけ 37 なのは androidx 1.19.0 系の要求。targetSdk は実行時挙動が変わるため 36 据え置き）
+- compileSdk=37, targetSdk=36, minSdk=26（compileSdk だけ 37 なのは androidx 1.19.0 系の要求。targetSdk は実行時挙動が変わるため 36 のまま）
 
 ### src/wear_os/ — Wear OSアプリ
 
@@ -261,13 +261,13 @@ src/wear_os/
 └── build.gradle.kts
 ```
 
-**補足:** ウォッチアプリの表示名は`gkill wear`、コンパニオンは`gkill wear Companion`です（`res/values/strings.xml`、`translatable="false"`）。UI の文言は両モジュールの`res/values/strings.xml`（既定 = 日本語）と`values-{en,zh,ko,es,fr,de}/strings.xml`の7言語セットにあり、既定言語はコンパニオンの`res/resources.properties`（`unqualifiedResLocale=ja`）が機械可読に持っています。記録の`create_app`/`update_app`に載る`gkill_wear`（`GkillApiClient.APP_NAME`）・通知チャンネルID`gkill_wear_sync`・SharedPreferences名`gkill_wear_prefs`・Keystoreエイリアス`gkill_wear_credential_key`は表示名ではなく機械的な識別子なので、改名に追随させてはいけません。
+**補足:** ウォッチアプリの表示名は`gkill wear`、コンパニオンは`gkill wear Companion`です（`res/values/strings.xml`、`translatable="false"`）。UI の文言は両モジュールの`res/values/strings.xml`（デフォルト = 日本語）と`values-{en,zh,ko,es,fr,de}/strings.xml`の7言語セットにあり、デフォルト言語はコンパニオンの`res/resources.properties`（`unqualifiedResLocale=ja`）が機械可読に持っています。記録の`create_app`/`update_app`に載る`gkill_wear`（`GkillApiClient.APP_NAME`）・通知チャンネルID`gkill_wear_sync`・SharedPreferences名`gkill_wear_prefs`・Keystoreエイリアス`gkill_wear_credential_key`は表示名ではなく機械的な識別子なので、表示名を変えても一緒に変えてはいけません。
 
 **補足:** Gradleラッパー（`gradlew` / `gradlew.bat` / `gradle-wrapper.jar` / `gradle-wrapper.properties`）は`src/wear_os/`にコミット済みなので、コピーは通常不要です。`src/android/`側と揃え直したいときだけ`npm run setup_wear_os_gradle`を実行してください。
 
 ### src/server/gkill/mcp/ — MCPサーバー
 
-AI連携用のMCP（Model Context Protocol）サーバーです。`gkill_server mcp --kind <kind>` サブコマンド（`src/server/gkill/main/common/mcp.go` が配線）で起動し、起動中の gkill_server への HTTP クライアントとして動きます。2026-09-20 に Node.js 実装から Go へ移しました（[ADR-0631](../adr/0631-mcp-lives-in-gkill-server.md)）。
+AI連携用のMCP（Model Context Protocol）サーバーです。`gkill_server mcp --kind <kind>` サブコマンド（`src/server/gkill/main/common/mcp.go` が登録）で起動し、起動中の gkill_server への HTTP クライアントとして動きます。2026-09-20 に Node.js 実装から Go へ移しました（[ADR-0631](../adr/0631-mcp-lives-in-gkill-server.md)）。
 
 ```
 src/server/gkill/mcp/
@@ -276,23 +276,23 @@ src/server/gkill/mcp/
 ├── server_readwrite.go        # Read/Write統合MCPサーバー（45ツール = 固有44 + プラグイン1、port 8810）
 ├── bootstrap.go               # 起動ブロック（Start。stdio / http の選択、server_start ログ）
 ├── config.go                  # 設定ファイル gkill_mcp.json の生成・読み込み・優先順位
-├── jsonobj/                   # 順序つき JSON（JSON.stringify 互換の直列化。応答のバイト一致のため）
-├── internal/fakegkill/        # 偽 gkill（ゴールデンの採取と再生が共用）
+├── jsonobj/                   # 順序つき JSON（JSON.stringify 互換のシリアライズ。応答のバイト一致のため）
+├── internal/fakegkill/        # テスト用のモック gkill（ゴールデンの採取と再生が共用）
 ├── testdata/golden/           # 旧 Node 実装から採ったゴールデン（tools/list・応答・上流要求）
-├── tool_schema_budget.go/json # tools/list のバイト量の計測と予算
+├── tool_schema_budget.go/json # tools/list のバイト量の計測と上限
 ├── README.md / ABOUT_TEST.md
 └── （旧 lib/ 相当。ファイル名は旧 *.mjs と 1:1）
-    ├── server_base.go    # 3サーバ共通の JSON-RPC 受け口
-    ├── modern_protocol.go # 新しい版（2026-07-28 以降）の受け口。版の判定・封筒とヘッダの検査・メソッドの振り分け（ADR-0640）
+    ├── server_base.go    # 3サーバ共通の JSON-RPC 受信処理
+    ├── modern_protocol.go # 新しいバージョン（2026-07-28 以降）の受信処理。バージョンの判定・リクエストの外枠とヘッダの検査・メソッドの振り分け（ADR-0640）
     ├── skill_resources.go # スキルを MCP の Skills 拡張（skills/list・skills/get・resources/read）で配る（ADR-0640）
     ├── stdio_transport.go    # stdio トランスポート
     ├── http_transport.go     # Streamable HTTP トランスポート
-    ├── gkill_client.go       # gkill 本体を叩く HTTP クライアント（ログイン・認証リトライ・ファイル取得）
+    ├── gkill_client.go       # gkill 本体を呼び出す HTTP クライアント（ログイン・認証リトライ・ファイル取得）
     ├── payload.go            # レスポンスのペイロード加工
     ├── read_tools.go         # 読み取りツール定義（read / readwrite が共有。write も選抜した9つだけ取る。選抜集合は server_write.go の WriteServerReadToolNames）
-    ├── read_handlers.go      # 読み取りツールのディスパッチと要約（3サーバ共有の正本）
+    ├── read_handlers.go      # 読み取りツールのディスパッチと要約（3サーバ共通の実装）
     ├── write_tools.go        # 書き込みツール定義（write / readwrite が共有）
-    ├── write_handlers.go     # 書き込みツールのディスパッチと要約（write / readwrite 共有の正本）
+    ├── write_handlers.go     # 書き込みツールのディスパッチと要約（write / readwrite 共通の実装）
     ├── skill_handlers.go     # スキルのツール（gkill_get_skill_list / gkill_get_skill / gkill_add_skill / gkill_update_skill）。/api/get_skill_list・/api/get_skill・/api/write_skill_file を呼ぶ HTTP クライアントで、定義は read_tools.go / write_tools.go 側（ADR-0634）
     ├── skill_delete_tool.go  # gkill_delete_skill（スキル内のファイルを1つ消す）。実装だけして公開していない — スキルは履歴を持たず AI の削除を利用者が戻せないため。公開手順はファイル先頭のコメント
     ├── find_query_schema.go  # gkill_get_kyous の検索条件スキーマ
@@ -300,7 +300,7 @@ src/server/gkill/mcp/
     ├── plugin_tools.go       # 3サーバ共通のプラグインツール（gkill_get_plugin_list）とプラグイン本文のインライン埋め込み
     ├── help_topics.go        # gkill_get_mcp_help の topic 本文（search / pagination / mi / data_types / plugin / idf / deleted / reference_types / rep / kftl / config / skills の12件）
     ├── status_tool.go        # gkill_status とツール一覧の世代 schema_revision
-    ├── gps_cursor.go         # GPS ログのページングカーソル（発行側と検証側の唯一の正本）
+    ├── gps_cursor.go         # GPS ログのページングカーソル（発行と検証の両方が使う唯一の実装）
     ├── js_date.go / js_util.go # JS の Date・文字列変換と同じ結果を出す互換ヘルパ（応答のバイト一致のため）
     ├── html_text.go          # プラグインコンテンツHTML→プレーンテキスト変換
     ├── file_link_store.go    # HTTPモード用ファイルリンクストア（期限付きトークンで /files/{token} 配信）
@@ -310,7 +310,7 @@ src/server/gkill/mcp/
     ├── constants.go          # 共通定数
     ├── errors.go             # エラークラス
     ├── oauth_server.go       # OAuth 2.1サーバー
-    ├── oauth_store.go        # トークン/コード永続化
+    ├── oauth_store.go        # トークン/コードの保存
     ├── oauth_html.go         # OAuth ログインページテンプレート
     └── pkce.go               # PKCE検証
 ```
@@ -378,7 +378,7 @@ src/tools/
 ├── dev.mjs                      # npm run dev のラッパー（--api / --api-target を GKILL_API_PROXY_TARGET に変換）
 ├── verify_docs.mjs              # docs CI。件数・リンク・参照パス・Mermaid・マニュアルを検証（npm run verify_docs）
 ├── build_manuals.mjs            # resources/manual_src/ → build/manual/ を生成（npm run build_manuals）
-├── build_export_template.mjs    # build/export_shell → build/export/template.html。外部参照ゼロを機械検査する
+├── build_export_template.mjs    # build/export_shell → build/export/template.html。外部参照ゼロを自動で検査する
 ├── manual_build.mjs             # マニュアル生成の実体（verify_docs からも import される）
 ├── manual_a11y.mjs              # マニュアルのアクセシビリティ検査
 ├── manual_ascii_fix.mjs         # マニュアルのASCII正規化
@@ -406,7 +406,7 @@ src/tools/
 `put_version_info.mjs` / `codeql.mjs` / `license_getter.mjs` / `build_mobile.mjs` / `package_release.mjs` /
 `setup_gkill_develop_env.mjs` / `test_server_bin.mjs` は `package.json` の npm スクリプトから直接呼ばれる（`package.json` に `node -e` の1行スクリプトは置かない）。
 `verify_docs.mjs` / `test_plugins.mjs` / `gradle_test.mjs` は `run_test_suite.mjs` 経由で呼ばれる（成功時に attestation を記録するため）。
-`gradle_wrapper.mjs` は `gradle_test.mjs` と `build_mobile.mjs` が import する部品。`test_server_bin.mjs` は `run-e2e.mjs` と `run_test_suite.mjs` も import する（exe の置き場を1か所で決める）。
+`gradle_wrapper.mjs` は `gradle_test.mjs` と `build_mobile.mjs` が import する部品。`test_server_bin.mjs` は `run-e2e.mjs` と `run_test_suite.mjs` も import する（exe の保存先を1か所で決める）。
 
 ## documents/ — ドキュメント
 
@@ -426,7 +426,7 @@ documents/
 │   ├── screen-specs.md               # 画面仕様（項目定義）
 │   ├── frontend-architecture.md      # フロントエンド設計ガイド
 │   ├── api-endpoints.md              # APIエンドポイント一覧（103件）
-│   ├── cross-boundary-map.md         # 言語・プロセス境界の対応表（verify_docs が突き合わせる）
+│   ├── cross-boundary-map.md         # 言語・プロセス境界の対応表（verify_docs がコードと比較する）
 │   ├── error-handling-and-security.md # エラー処理・セキュリティ
 │   ├── operations-guide.md           # 運用ガイド
 │   ├── dvnf-rep-type-spec.md         # DVNF/RepType仕様
@@ -448,7 +448,7 @@ documents/
 ├── gkill_model.asta                  # astah モデル
 ├── gkill_model_latest.asta           # astah モデル（最新）
 ├── gkill_user_document.pdf           # ユーザ利用説明書
-├── gkill_user_document.xlsx          # ユーザ利用説明書（原本）
+├── gkill_user_document.xlsx          # ユーザ利用説明書（編集元）
 └── gkill_develop_document.xlsx       # 開発者向け起点要件書・設計書
 ```
 
@@ -472,7 +472,7 @@ $HOME/gkill/
 ├── skills/                 # スキル（利用者が AI 向けに書く手順書。ADR-0634）
 │   └── <user_id>/          # 利用者ごと
 │       └── <name>/         # スキル1つ = ディレクトリ1つ（SKILL.md と付属ファイル。読み書きは gkill_server だけで、MCP と設定画面は HTTP API 経由）
-├── logs/                   # ログファイル（JSON形式、レベル別分割。gkill_mcp_<kind>*.log と gkill_plugin_<name>*.log も同じ置き場）
+├── logs/                   # ログファイル（JSON形式、レベル別分割。gkill_mcp_<kind>*.log と gkill_plugin_<name>*.log も同じ場所）
 │   ├── gkill_error.log
 │   ├── gkill_warn.log
 │   ├── gkill_info.log
@@ -481,7 +481,7 @@ $HOME/gkill/
 │   ├── gkill_trace.log
 │   ├── gkill_trace_sql.log
 │   ├── gkill.log           # 統合ログ
-│   ├── gkill_mcp_read.log             # Read MCPサーバの統合ログ（gkill_log の別名ファイル群。レベル別の gkill_mcp_read_{error,warn,info,access,debug,trace,trace_sql}.log も同じ接頭辞）
+│   ├── gkill_mcp_read.log             # Read MCPサーバの統合ログ（gkill_log の別名ファイル群。レベル別の gkill_mcp_read_{error,warn,info,access,debug,trace,trace_sql}.log も同じプレフィックス）
 │   ├── gkill_mcp_write.log            # Write MCPサーバ（同上）
 │   └── gkill_mcp_readwrite.log        # Read/Write MCPサーバ（同上）
 ├── tools/                  # install_tools が入れた外部ツール（ffmpeg/。ADR-1006）と意味検索のモデル（semantic/。ADR-0118）

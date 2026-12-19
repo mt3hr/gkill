@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // 編集前に読む: .claude/skills/gkill-build-test/SKILL.md「Nightly の npm audit と例外リスト」
 //
-// Nightly の npm audit の判定。`npm audit --audit-level=high` と同じく high 以上の advisory があれば落とすが、
+// Nightly の npm audit の判定。`npm audit --audit-level=high` と同じく high 以上の advisory があれば失敗とするが、
 // src/tools/npm_audit_allowlist.json で名指しした advisory だけは、次をすべて満たす間に限って通す。
-//   - 本番依存（--omit=dev）の監査に出てこない。本番依存の high 以上は例外リストに関係なく落とす
+//   - 本番依存（--omit=dev）の監査に出てこない。本番依存の high 以上は例外リストに関係なく失敗とする
 //   - 例外に書いたパッケージ名・対象範囲が advisory の今の内容と一致する
-//     （対象範囲が変わった＝修正版が出た可能性があるので、人が見直すまで落とす）
+//     （対象範囲が変わった＝修正版が出た可能性があるので、人が見直すまで失敗とする）
 //   - 見直し期限（review_by、UTC の日付）を過ぎていない
-// npm audit の出力が読めない・例外リストの形が違うときも落とす（fail-closed）。
-// どの advisory にも当たらなかった例外は「使われていない例外」として警告だけ出す。
+// npm audit の出力が読めない・例外リストの形が違うときも失敗とする（fail-closed）。
+// どの advisory にも該当しなかった例外は「使われていない例外」として警告だけ出す。
 //
 // 依存なし（Node 標準のみ）。
 
@@ -20,11 +20,11 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const ALLOWLIST_PATH = path.join(ROOT, 'src', 'tools', 'npm_audit_allowlist.json')
 
-// npm audit の severity の並び。--audit-level=high と同じく high 以上を落とす
+// npm audit の severity の並び。--audit-level=high と同じく high 以上を失敗とする
 const SEVERITY_ORDER = ['info', 'low', 'moderate', 'high', 'critical']
 export const FAIL_LEVEL = 'high'
 
-// 知らない severity は重いものとして扱う（fail-closed）
+// 不明な severity は重いものとして扱う（fail-closed）
 export function isAtLeast(severity, level = FAIL_LEVEL) {
   const s = SEVERITY_ORDER.indexOf(severity)
   return s === -1 || s >= SEVERITY_ORDER.indexOf(level)
@@ -72,18 +72,18 @@ export function parseAuditReport(text) {
   }
   const advisories = [...seen.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   // エントリの severity は連鎖の最大値なので、high 以上のエントリがあれば high 以上の advisory も必ずある。
-  // 無いなら via の形が変わって advisory を拾えていない。黙って 0 件で通さずに止める
+  // 無いなら via の形が変わって advisory を読み取れていない。そのまま 0 件として通さずに止める
   const highEntry = Object.values(report.vulnerabilities).some((e) => isAtLeast(e?.severity))
   if (highEntry && !advisories.some((a) => isAtLeast(a.severity))) {
-    throw new Error('npm audit の出力に high 以上のエントリがあるのに advisory を拾えない（via の形が変わった？）')
+    throw new Error('npm audit の出力に high 以上のエントリがあるのに advisory を読み取れない（via の形が変わった？）')
   }
   return advisories
 }
 
 const EXCEPTION_KEYS = ['id', 'package', 'range', 'reason', 'review_by']
 
-// 例外リストを読む。欠けた項目・日付でない review_by・同じ ID の重複は投げる（黙って無視すると例外が効かなくなるか、
-// 逆に効きすぎる）
+// 例外リストを読む。欠けた項目・日付でない review_by・同じ ID の重複は投げる（エラーを出さずに無視すると例外が適用されなくなるか、
+// 逆に広く適用されすぎる）
 export function parseAllowlist(text) {
   let data
   try {
@@ -122,12 +122,12 @@ export function evaluateAudit({ full, prod, allowlist, now = new Date() }) {
   const accepted = []
   const used = new Set()
 
-  // 例外は開発用依存にしか効かない。本番依存の high 以上は無条件で落とす
+  // 例外は開発用依存にだけ適用する。本番依存の high 以上は無条件で失敗とする
   const prodHigh = prod.filter((a) => isAtLeast(a.severity))
   const prodHighIds = new Set(prodHigh.map((a) => a.id))
   for (const a of prodHigh) {
     if (allowlist.some((e) => e.id === a.id)) used.add(a.id)
-    failures.push({ advisory: a, reason: '本番依存に入っている（例外リストは開発用依存にしか効かない）' })
+    failures.push({ advisory: a, reason: '本番依存に入っている（例外リストは開発用依存にだけ適用する）' })
   }
 
   for (const a of full.filter((x) => isAtLeast(x.severity))) {
@@ -157,13 +157,13 @@ export function evaluateAudit({ full, prod, allowlist, now = new Date() }) {
 
   const warnings = allowlist
     .filter((ex) => !used.has(ex.id))
-    .map((ex) => `例外 ${ex.id}（${ex.package}）に当たる advisory が無い。不要になったなら例外リストから消すこと`)
+    .map((ex) => `例外 ${ex.id}（${ex.package}）に該当する advisory が無い。不要になったなら例外リストから消すこと`)
 
   return { ok: failures.length === 0, failures, accepted, warnings }
 }
 
-// npm を子プロセスで呼ぶ形。npm run 経由なら npm_execpath に npm-cli.js が入っているので node で直接叩く。
-// Windows の素の npm は npm.cmd なので cmd 経由で呼ぶ（shell: true は使わない。gradle_test.mjs と同じ理由）
+// npm を子プロセスで呼ぶ形。npm run 経由なら npm_execpath に npm-cli.js が入っているので node で直接呼び出す。
+// Windows の npm コマンドは npm.cmd なので cmd 経由で呼ぶ（shell: true は使わない。gradle_test.mjs と同じ理由）
 export function npmInvocation({ env = process.env, platform = process.platform, execPath = process.execPath } = {}) {
   const npmCli = env.npm_execpath
   if (npmCli && /\.c?js$/i.test(npmCli)) return { command: execPath, prefix: [npmCli] }
@@ -210,7 +210,7 @@ export function runGate({ cwd = ROOT, allowlistPath = ALLOWLIST_PATH, now = new 
   return result
 }
 
-// テストから import できるよう、直接実行されたときだけ走らせる（Windows はドライブ文字の大小が揺れる）
+// テストから import できるよう、直接実行されたときだけ動かす（Windows はドライブ文字が大文字のことも小文字のこともある）
 function isDirectRun() {
   if (!process.argv[1]) return false
   const a = path.resolve(process.argv[1])

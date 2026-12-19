@@ -1,10 +1,10 @@
-# ADR-0221: Git コミットログのキャッシュ包装は、構築済みなら外れた ID で生リポジトリへ落ちない
+# ADR-0221: Git コミットログのキャッシュは、構築済みなら、見つからない ID で元のリポジトリを探しに行かない
 
 | | |
 |---|---|
 | Status | Accepted |
 | Date | 2026-09-16 |
-| Sources | `.claude/skills/gkill-go-backend/SKILL.md`「Git コミットログのキャッシュ包装は」/ [ADR-0218](0218-get-kyou-histories-via-cached-reps.md) / [ADR-0309](0309-plugin-provides-git-commit-log.md) / [ADR-0101](0101-filter-rep-after-cache.md) |
+| Sources | `.claude/skills/gkill-go-backend/SKILL.md`「Git コミットログのキャッシュは」/ [ADR-0218](0218-get-kyou-histories-via-cached-reps.md) / [ADR-0309](0309-plugin-provides-git-commit-log.md) / [ADR-0101](0101-filter-rep-after-cache.md) |
 | Supersedes | なし |
 | Superseded-by | なし |
 | Anchors | `src/server/gkill/dao/reps/git_commit_log_repository_cached_sqlite3_impl.go`（`shouldFallbackOnMiss` / `cacheBuilt`）・`src/server/gkill/dao/reps/git_commit_log_repository_local_dir_impl.go`（`hasCommit`） |
@@ -24,18 +24,18 @@ rykv を「記録分類 = Git」だけで開くと数千行（過半が archived
 **archived プラグインのハッシュで約 1 秒、存在しないハッシュでも約 1 秒**。Git 限定の `get_kyous` は
 数千件で 100 ms 弱、`get_tags_by_id` は十数 ms 以下。つまり「キャッシュに無い ID」のときだけ約 1 秒の実処理が走る。
 
-原因は2段。
+原因は2つ重なっていた。
 
 1. `gitCommitLogRepositoryCachedSQLite3Impl` の `GetGitCommitLog` / `GetKyou` / `GetKyouHistories` は、
    SQL の結果が 0 件だと「キャッシュ未構築など」のつもりで下層の集約 `GitCommitLogRepositories` へ逐次
-   フォールバックしていた。`isCacheBuilding` とは別に、**構築済みでも**無条件に落ちる。
+   フォールバックしていた。`isCacheBuilding` とは別に、**構築済みでも**無条件に下層を読みに行く。
 2. 下層の `gitCommitLogRepositoryLocalImpl` は `Log(From: hash)` が失敗（そのリポジトリにそのハッシュが無い）すると
-   `Log(All: true)` で**全履歴を走査**して切り分けていた。外れた ID 1 件につき十数リポジトリ×数千コミットを復号する。
+   `Log(All: true)` で**全履歴をスキャン**して切り分けていた。見つからない ID 1 件につき十数リポジトリ×数千コミットを読み解く。
 
 `GitCommitLogReps` は [キャッシュ包装, プラグインアダプタ] の集約で（ADR-0309）、プラグインのコミットは
-アダプタが即答する一方、キャッシュ包装側は必ず外れて毎回この走査を踏む。`provides: ["git_commit_log"]` を持つ
+アダプタが即答する一方、キャッシュ層では必ず見つからず、毎回このスキャンが走る。`provides: ["git_commit_log"]` を持つ
 プラグインが入って初めて「キャッシュに無い ID が大量に引かれる」状況が生まれた。ADR-0218 が `/api/get_kyou` の
-版履歴について直した「git 数十本は ID がコミットハッシュに当たらず `Log(All:true)` で全走査」が、
+バージョン履歴について直した「git 数十本は ID がコミットハッシュに当たらず `Log(All:true)` で全件スキャン」が、
 `/api/get_git_commit_log` と、アドレス表に無い ID の `GkillRepositories.GetKyou`（全 leaf を `UnWrap()`）に残っていた。
 
 ## Decision
@@ -43,7 +43,7 @@ rykv を「記録分類 = Git」だけで開くと数千行（過半が archived
 1. **キャッシュ包装は `UpdateCache` を1回でも完走したら（`cacheBuilt`）、SQL の 0 件をそのまま「無い」で返す。**
    下層へのフォールバックが許されるのは `isCacheBuilding` 中と、まだ構築していない（バックグラウンド構築の失敗後を含む）
    あいだだけ（`shouldFallbackOnMiss`）。`cacheBuilt` が立つのは ref 一致・差分なし・差分適用・バックグラウンド構築の完了のどれか。
-   失敗した回は立てない（部分的なキャッシュなので、読み取りは下層へ落ちる従来の形を保つ）。
+   失敗した回はこのフラグを立てない（部分的なキャッシュなので、読み取りは下層を代わりに読む従来の形を保つ）。
 2. **生実装は `CommitObject(hash)` で存在を引いてから `Log` する（`hasCommit`）。** packfile の索引を引くだけでコミット数に比例しない。
    `ErrObjectNotFound` のときだけ nil を即返し、それ以外の失敗は従来の `Log(From)` → `Log(All: true)` に任せる
    （Android 環境などで `Log(From)` が別の理由で失敗する想定を残す）。これで `GkillRepositories.GetKyou` の全 leaf 配布でも
@@ -55,15 +55,15 @@ rykv を「記録分類 = Git」だけで開くと数千行（過半が archived
   キャッシュ表が空か部分的なので、外れ＝無いとは言えない。`TestGitCommitLogCachedBuildingFallbackReturnsUnderlyingData`
   が「構築中に存在しない扱いにしない」を固定しているのはそのため。構築済みかどうかで分けるのが最小の変更。
 - **キャッシュ表の行数で「構築済み」を判定する** — 永続 DB は前回の run の内容で行数があり、`UpdateCache` 前は古い可能性がある。
-  行数を見るとその間に外れた ID を「無い」と答える。「この process で `UpdateCache` が完走した」を立てるほうが意味が正確で、
+  行数を見るとその間に見つからなかった ID を「無い」と答える。「この process で `UpdateCache` が完走した」をフラグで持つほうが意味が正確で、
   `GetRepositories` の末尾で `UpdateCache` が走るので実運用では最初の要求より前に立つ。
-- **`GkillRepositories.GetKyou` の `UnWrap()` 先から git の leaf を外す** — 意味論の変更で、アドレス表に載らない ID
+- **`GkillRepositories.GetKyou` の `UnWrap()` 先から git の leaf を外す** — 動作の変更で、アドレス表に載らない ID
   （プラグイン Kyou・追加直後の記録）の解決順に触る。ERR000092 事故（ADR-0210）と同じ場所なので、
   生実装側を安くするだけで足りる今回は触らない。
 - **集約 `getGitCommitLog` でプラグインアダプタを先に聞き、当たればキャッシュ包装を飛ばす** — 順序依存を持ち込むうえ、
   存在しないハッシュ（削除済み・別ユーザーの ID）では結局キャッシュ包装まで来る。外れを安くするほうが根本。
 - **`Log(From)` の失敗をエラー文字列で「無い」と判定する** — go-git のエラー型（`plumbing.ErrObjectNotFound`）で
-  `errors.Is` する。文字列照合は ADR-0208 と同じ罠。
+  `errors.Is` する。文字列での比較は ADR-0208 と同じ問題になる。
 
 ## Consequences
 
@@ -71,13 +71,13 @@ rykv を「記録分類 = Git」だけで開くと数千行（過半が archived
   存在しないハッシュも同じ。native のハッシュは変わらず十数 ms。
 - 構築済みのキャッシュにまだ載っていない新しいコミット（次の `UpdateCache` まで）は `GetGitCommitLog` で nil になる。
   検索（`FindKyous`）も同じキャッシュから返すので、一覧に出ない行を引かれることはない。
-- 守るテスト: `git_commit_log_cached_miss_test.go`（構築前は落ちる・構築済みは落ちない・構築中は落ちる、を下層の呼び出し回数で固定）、
+- 守るテスト: `git_commit_log_cached_miss_test.go`（構築前は下層を読む・構築済みは読まない・構築中は読む、を下層の呼び出し回数で固定）、
   `git_commit_log_repository_local_dir_impl_test.go` の `TestGitCommitLogLocalDirMissingHashReturnsNil`。
 
 ## Evidence
 
 - 実環境（修正前のバイナリ `5b0b0135`）: native の Git rep は内蔵と外付けの2か所で
-  十数リポジトリ（ユニーク数千コミット、走査対象は複製込みでその倍）、archived プラグインは数十 zip /
+  十数リポジトリ（ユニーク数千コミット、スキャン対象は重複込みでその倍）、archived プラグインは数十 zip /
   数千コミット / 数十 rep 名。`threads` のプールは `NumCPU()`
 - 画面（同一プロファイルの別タブで `performance.getEntriesByType('resource')` を集計。rykv「記録分類 = Git」数千行）:
   `get_kyous` 十数秒、`get_git_commit_log` 十数回で平均数秒・最大 20 秒程度、`get_tags_by_id` 十数回で平均数秒

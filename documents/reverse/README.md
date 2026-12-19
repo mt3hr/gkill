@@ -36,7 +36,7 @@ gkillは長期にわたって開発されてきたライフログアプリケー
 13. **[screen-specs.md](screen-specs.md)** — 画面仕様。各画面の項目定義・コンポーネント構成の詳細です。
 14. **[frontend-architecture.md](frontend-architecture.md)** — フロントエンド設計ガイド。Vue 3 + TypeScript実装の詳細です。
 15. **[api-endpoints.md](api-endpoints.md)** — APIエンドポイント一覧。全103エンドポイントのリファレンスです。
-15.1. **[cross-boundary-map.md](cross-boundary-map.md)** — 言語・プロセス境界の対応表。TS のメソッド → `/api` のパス → Go のハンドラ → usecase のように、文字列だけでつながっていて CodeGraph / Graphify では辿れない呼び出し（MCP・Android・Wear OS・CLI・プラグイン・iframe を含む）を網羅します。表は verify_docs がコードと突き合わせます。
+15.1. **[cross-boundary-map.md](cross-boundary-map.md)** — 言語・プロセス境界の対応表。TS のメソッド → `/api` のパス → Go のハンドラ → usecase のように、文字列だけでつながっていて CodeGraph / Graphify ではたどれない呼び出し（MCP・Android・Wear OS・CLI・プラグイン・iframe を含む）を網羅します。表がコードと合っているかは verify_docs が確認します。
 16. **[error-handling-and-security.md](error-handling-and-security.md)** — エラーハンドリング・セキュリティ設計。エラーコード体系とセキュリティポリシーです。
 17. **[operations-guide.md](operations-guide.md)** — 運用ガイド。デプロイ、バックアップ、トラブルシューティング手順です。
 18. **[dev-setup.md](dev-setup.md)** — 環境構築資料。開発環境のセットアップ手順です。
