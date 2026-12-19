@@ -1,11 +1,11 @@
 package reps
 
-// GetKyou(id, nil) が「最新版」を返すことを固定する回帰テスト。
+// GetKyou(id, nil) が「最新版」を返すことを確かめる回帰テスト。
 //
 // GenerateFindSQLCommon は query.OnlyLatestData を読まず、引数の onlyLatestData しか見ない。
 // 各実装はここを false で固定したまま `return &kyous[0], nil` していたため、
 // updateTime 未指定のとき **そのIDの全バージョンを無順序に読んで格納順の先頭**
-// (多くの場合いちばん古い版)を返していた。
+// (多くの場合いちばん古いバージョン)を返していた。
 // handle_add_* / handle_update_* はこの戻り値で added_kyou / updated_kyou を組み立てる。
 
 import (
@@ -56,16 +56,16 @@ func TestGetKyouReturnsLatestVersion(t *testing.T) {
 				t.Errorf("最新版が返っていない: got UpdateTime=%v, want %v", kyou.UpdateTime, newVersion.UpdateTime)
 			}
 
-			// updateTime を指定したときは、その版が返る(こちらは従来どおり)
+			// updateTime を指定したときは、そのバージョンが返る(こちらは従来どおり)
 			specified, err := repo.GetKyou(ctx, "kmemo-latest-1", &oldVersion.UpdateTime)
 			if err != nil {
 				t.Fatalf("failed to get kyou by update time: %v", err)
 			}
 			if specified == nil {
-				t.Fatalf("版を指定したのに見つからない")
+				t.Fatalf("バージョンを指定したのに見つからない")
 			}
 			if !specified.UpdateTime.Equal(oldVersion.UpdateTime) {
-				t.Errorf("指定した版が返っていない: got UpdateTime=%v, want %v", specified.UpdateTime, oldVersion.UpdateTime)
+				t.Errorf("指定したバージョンが返っていない: got UpdateTime=%v, want %v", specified.UpdateTime, oldVersion.UpdateTime)
 			}
 		})
 	}

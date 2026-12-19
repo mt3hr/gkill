@@ -23,9 +23,9 @@ type kftlNlogBlock struct {
 	blockTargetID string
 	// 全支払いで共有する店名
 	shop string
-	// `？`行で指定された関連時刻。ブロックの中のどこに書いてもブロック全体に効く
+	// `？`行で指定された関連時刻。ブロックの中のどこに書いてもブロック全体に適用される
 	relatedTime *time.Time
-	// `？？`ブロックの繰り返し指定。関連時刻と同じくブロック全体に効き、
+	// `？？`ブロックの繰り返し指定。関連時刻と同じくブロック全体に適用され、
 	// このブロックの全支払いが1つの繰り返しグループになる
 	repeat *repeatSpec
 }
@@ -33,7 +33,7 @@ type kftlNlogBlock struct {
 // generateNlogBlockNextConstructor は支出ブロックの中の「次の行」を決める先読み。
 //
 // タグ行・テキスト開始行は汎用の行をそのまま使い、「ブロックへ復帰する次行の決め方」だけを渡す。
-// 渡さないとブロックの途中にタグを書いた時点でブロックが切れて、以降の品名行が拾われなくなる。
+// 渡さないとブロックの途中にタグを書いた時点でブロックが切れて、以降の品名行が読まれなくなる。
 // 関連時刻だけは付け先が支払いではなくブロックなので専用の行にする。
 // Mirrors: generate_nlog_block_next_constructor (kftl-nlog-block.ts)
 func generateNlogBlockNextConstructor(nextLineText string, block *kftlNlogBlock, factory *kftlFactory) StatementLineConstructorFunc {
@@ -52,8 +52,8 @@ func generateNlogBlockNextConstructor(nextLineText string, block *kftlNlogBlock,
 		}
 	case isRepeatSplitter(nextLineText):
 		// **関連時刻（`？`）の前方一致より前に置くこと。** 後ろだと `？？` が
-		// そちらに食われて到達しない。繰り返しの指定はブロック共有なので、
-		// 付け先はブロック（kftlNlogRequest.SetRepeatSpec がブロックへ流す）
+		// そちらで処理されてしまい到達しない。繰り返しの指定はブロック共有なので、
+		// 付け先はブロック（kftlNlogRequest.SetRepeatSpec がブロックへ渡す）
 		return func(lineText string, ctx *KFTLStatementLineContext) KFTLStatementLine {
 			return newKFTLStartRepeatStatementLine(lineText, ctx, false, resume, nil)
 		}
@@ -125,7 +125,7 @@ func (r *kftlNlogRequest) GetRelatedTime() time.Time {
 // DoRequest が既存のとおり弾く。
 //
 // 品名が空白だけで金額がある支払いは、書き込み（insertNlogRow）が「品名が空」で断るので、ここで
-// 弾かないと確定の段で行番号の無い 500 になる。書く前に行別の入力エラーにする（ADR-0508 と同じ考え）。
+// 弾かないと確定の時点で行番号の無い 500 になる。書く前に行別の入力エラーにする（ADR-0508 と同じ考え）。
 func (r *kftlNlogRequest) ValidateContent() error {
 	if r.hasAmount && strings.TrimSpace(r.title) == "" {
 		return newKFTLInputError("KFTL_NLOG_INVALID_RECORD_COUNT_MESSAGE_TITLE",
@@ -139,7 +139,7 @@ func (r *kftlNlogRequest) DoRequest(ctx context.Context) error {
 	if r.title == "" && !r.hasAmount {
 		return nil
 	}
-	// 品名だけ書いて金額行が無い。取りこぼしになるので黙って切り詰めずエラーにする
+	// 品名だけ書いて金額行が無い。取りこぼしになるので、切り詰めずにエラーにする
 	if !r.hasAmount {
 		return newKFTLInputError("KFTL_NLOG_INVALID_RECORD_COUNT_MESSAGE_TITLE",
 			fmt.Errorf("nlog title has no amount: %q", r.title))
@@ -239,10 +239,10 @@ func newKFTLStartNlogStatementLine(lineText string, ctx *KFTLStatementLineContex
 // ApplyThisLineToRequestMap は開始行ではリクエストを作らない。支払いは品名行が1組ずつ作る。
 //
 // ここでやるのは「`ーん` より前に書かれたメタ情報行」の検査だけ。支出のタグとテキストは
-// 直前の支払いに付ける仕様なので、ブロックの前に書かれていたら黙って捨てずにエラーにする。
-// 関連時刻だけはブロック全体に効くので取り込む。
+// 直前の支払いに付ける仕様なので、ブロックの前に書かれていたら捨てずにエラーにする。
+// 関連時刻だけはブロック全体に適用されるので取り込む。
 func (l *kftlStartNlogStatementLine) ApplyThisLineToRequestMap(_ context.Context, requestMap *KFTLRequestMap) error {
-	// 店名の行が無いと品名も金額も生成されず、無言で0件になっていた。
+	// 店名の行が無いと品名も金額も生成されず、警告も出ずに0件になっていた。
 	if err := requireNextLineText(l.ctx); err != nil {
 		return err
 	}
@@ -293,7 +293,7 @@ func (l *kftlNlogShopNameStatementLine) ApplyThisLineToRequestMap(_ context.Cont
 		return err
 	}
 	// 店名の次は品名の行。店名だけでブロックが終わると支払いが1件も作られず、
-	// 2026-09-15 まで 200「保存しました」で黙って0件だった（ADR-0508）。
+	// 2026-09-15 まで 200「保存しました」と返りながら0件だった（ADR-0508）。
 	if err := requireNextLineText(l.ctx); err != nil {
 		return err
 	}
@@ -305,7 +305,7 @@ func (l *kftlNlogShopNameStatementLine) GetContext() *KFTLStatementLineContext {
 func (l *kftlNlogShopNameStatementLine) GetStatementLineText() string          { return l.lineText }
 
 // kftlNlogTitleStatementLine reads a title for one Nlog item.
-// ここが1件の支払いの始まりで、支払いごとに target_id を採番し直す。
+// ここが1件の支払いの始まりで、支払いごとに target_id を発行し直す。
 // Mirrors: kftl-nlog-title-statement-line.ts
 type kftlNlogTitleStatementLine struct {
 	lineText string
@@ -360,7 +360,7 @@ func (l *kftlNlogAmountStatementLine) ApplyThisLineToRequestMap(_ context.Contex
 			fmt.Errorf("nlog amount is empty"))
 	}
 	// 書き込み（nlog_repository_sqlite3_impl.go の insertNlogRow）と同じく整数だけを通す。
-	// Float64 で見ていたころは `1.5` が解析もピンクも素通りし、確定の段で行番号の無い 500 になっていた。
+	// Float64 で見ていたころは `1.5` が解析でもピンク表示でも見つからず、確定の時点で行番号の無い 500 になっていた。
 	num := json.Number(l.lineText)
 	if _, err := num.Int64(); err != nil {
 		return newKFTLInputError("KFTL_NLOG_INVALID_AMOUNT_MESSAGE_TITLE",
@@ -384,8 +384,8 @@ func (l *kftlNlogAmountStatementLine) GetStatementLineText() string          { r
 
 // kftlNlogRelatedTimeStatementLine は支出ブロックの中の関連時刻行。
 //
-// 付け先は直前の支払いではなくブロックで、ブロックの中のどこに書いても全支払いに効く。
-// リクエストの実行は行の解釈が全部終わったあとなので、自分より前に作られた支払いにも効く。
+// 付け先は直前の支払いではなくブロックで、ブロックの中のどこに書いても全支払いに適用される。
+// リクエストの実行は行の解釈が全部終わったあとなので、自分より前に作られた支払いにも適用される。
 // Mirrors: kftl-nlog-related-time-statement-line.ts
 type kftlNlogRelatedTimeStatementLine struct {
 	lineText string

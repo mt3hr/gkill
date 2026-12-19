@@ -27,14 +27,14 @@ type Handler struct {
 	// manifest.jsonのprovidesに"gpslog"を書いたプラグインでは必須。
 	// nilのままだと get_gps_logs は「未実装」エラーを返す。
 	//
-	// q.Limit を必ず尊重すること。無視して全件返すと、
+	// q.Limit を必ず守ること。無視して全件返すと、
 	// gkill側の bufio.Scanner（32MB）が token too long で読めなくなる。
 	GetGPSLogs func(ctx context.Context, q GPSLogQuery, cfg Config) (GPSLogPage, error)
 
 	// RepName はリポジトリ表示名（manifest.jsonのrep_nameと一致させること）。
 	RepName string
 
-	// RepNames はこのプラグインの記録が名乗る rep 名の全集合を返す。
+	// RepNames はこのプラグインの記録に付く rep 名の全部を返す。
 	// 1本のプラグインが複数のリポジトリを代表し、Kyou.RepName ごとに別の名前を出すときに実装する。
 	// nil のままなら gkill は manifest の rep_name 1つだけとみなす（従来どおり）。
 	//
@@ -44,24 +44,24 @@ type Handler struct {
 	// FindKyous が返す Kyou.RepName はこの集合のどれかに一致させること。
 	RepNames func(ctx context.Context, cfg Config) ([]string, error)
 
-	// DefaultConfig はconfig.jsonが無いときに書き出す既定設定。
+	// DefaultConfig はconfig.jsonが無いときに書き出すデフォルト設定。
 	// nilなら生成しない。既存のconfig.jsonは上書きされない。
 	// 説明（`_comment` など）を訳すプラグインは、こちらではなく NewDefaultConfig を使うこと
 	// （この値は Run がフラグを読む前に作られるので、--gkill-language の言語で書けない）。
 	DefaultConfig Config
 
-	// NewDefaultConfig は config.json が無いときに書き出す既定設定を作る。Run がフラグを読んだ後に呼ぶので、
+	// NewDefaultConfig は config.json が無いときに書き出すデフォルト設定を作る。Run がフラグを読んだ後に呼ぶので、
 	// 中で TemplateLanguage() を使えば、インストーラーが --gkill-language で渡した言語で説明を書ける。
 	// nil でなければ DefaultConfig より優先する。同梱プラグインは全部こちら（TestBundledPluginsBuildDefaultConfigAfterFlags）。
 	NewDefaultConfig func() Config
 
 	// BuildCache は `--gkill-build-cache` 付きで起動されたとき、stdio ループに入らずに
 	// 同期で1回だけ呼ばれる（gkill_server generate_plugin_cache の実体）。
-	// キャッシュを最新にしてから返ること。常駐ビルダ（EnsureStarted / Kick）は起こさず、
+	// キャッシュを最新にしてから返ること。常駐ビルダ（EnsureStarted / Kick）は起動せず、
 	// 構築関数（build / refresh）を直接呼ぶ。stdio のハンドラ期限（数十ミリ秒）はここには無い。
 	//
 	// nil のプラグインは「キャッシュを持たない」とみなされ、SDK が stdout に no_cache を出して
-	// exit 0 で終わる（generate_plugin_cache の all 指定でそのプラグインが赤くならない）。
+	// exit 0 で終わる（generate_plugin_cache の all 指定でそのプラグインが失敗にならない）。
 	// os.Stdout には書かないこと。結果行（built / no_cache）は SDK が書き、gkill 側はその行だけで
 	// 成否を判定する。診断は LogWarn / LogError（stderr）。
 	// エラーを返すと SDK は stderr にそれを出して exit 1 で終わる。

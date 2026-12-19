@@ -3,7 +3,7 @@ package api
 // sortResultKyous の並び順が、素直に本体を並べ替えたときと同一であることを固定する。
 //
 // 本体(232バイト)を直接 slices.SortFunc すると、比較のたびの Unix() 計算と
-// 232バイトの memmove で数十万件では効く。キー配列を並べてから巡回置換で
+// 232バイトの memmove で数十万件では時間がかかる。キー配列を並べてから要素を順に入れ替えて
 // 本体を動かす形にしてあるが、**並び順は1件も変わってはいけない**。
 
 import (
@@ -51,8 +51,8 @@ func TestSortResultKyousMatchesReferenceOrder(t *testing.T) {
 		relatedTime := base.Add(time.Duration(random.Intn(distinctSeconds)) * time.Second)
 		source = append(source, reps.Kyou{
 			// IDは添字で一意にする。ランダムにすると (ID, DataType, RelatedTime) の
-			// 完全重複が偶然できて dedupAdjacentResultKyous に畳まれ、
-			// このテストの狙い（並び順の一致）と無関係な件数差で落ちる。
+			// 完全重複が偶然できて dedupAdjacentResultKyous にまとめられ、
+			// このテストの狙い（並び順の一致）と無関係な件数差で失敗する。
 			// dedup 自体は TestSortResultKyous_Dedup* が固定している。
 			ID:          fmt.Sprintf("kyou-%08d", i),
 			DataType:    "kmemo",
@@ -84,8 +84,8 @@ func TestSortResultKyousMatchesReferenceOrder(t *testing.T) {
 	}
 }
 
-// 巡回置換は「各要素をちょうど1回だけ動かす」ので、要素の集合が保たれることも確かめる。
-// 添字の付け替えを間違えると、静かに同じ要素が2つになる。
+// この入れ替えは「各要素をちょうど1回だけ動かす」ので、要素の集合が保たれることも確かめる。
+// 添字の付け替えを間違えると、気づかないうちに同じ要素が2つになる。
 func TestSortResultKyousKeepsEveryElement(t *testing.T) {
 	const kyouCount = 5000
 	random := rand.New(rand.NewSource(1))

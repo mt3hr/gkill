@@ -18,7 +18,7 @@ type GkillError struct {
 	//
 	// **`if err != nil` の中で GkillError を組み立てるときは必ず `Cause: err` を付けること。**
 	// ここから ReasonOf が理由(reason)を分類し、writeErrorStatus が gkill_error.log の
-	// 1行に cause を載せる。付け忘れは gkill_error_cause_scan_test.go（ソース走査）が落とす。
+	// 1行に cause を載せる。付け忘れは gkill_error_cause_scan_test.go（ソーススキャン）で失敗する。
 	// 利用者向けの文言に err.Error() を混ぜる代わりにここへ入れる（文言は伏せ処理を通るが、
 	// 端末固有のパスは形が残るので、自由文には載せないほうがよい）。
 	Cause error `json:"-"`
@@ -65,7 +65,7 @@ func (e GkillError) MarshalJSON() ([]byte, error) {
 // `null` になっていた。消費者（Web 約180箇所・MCP・CLI・Wear）がそれぞれ null を吸収する
 // 状態は「サーバの偶然の実装詳細を全クライアントが防御している」形なので、境界で `[]` に揃える。
 // Web 側の `res.errors ?? []` / `&& length` のガードは**残す**（古い PWA が新旧どちらのサーバと
-// 話しても壊れないため。書き換える理由は無い）。
+// 通信しても動くようにするため。書き換える理由は無い）。
 type GkillErrors []*GkillError
 
 // MarshalJSON は nil を `[]` として出します。要素の伏せ処理は各 GkillError の MarshalJSON が行います。
@@ -76,15 +76,15 @@ func (errs GkillErrors) MarshalJSON() ([]byte, error) {
 	return json.Marshal([]*GkillError(errs))
 }
 
-// EnsureNotEmpty は「失敗したのにGkillErrorが1つも無い」状態を潰します。
+// EnsureNotEmpty は「失敗したのにGkillErrorが1つも無い」状態を無くします。
 //
 // gkillErrorsが空でなければそのまま返し、空のときだけ指定のエラーを1件足します。
 //
 // 内部のerrorだけがあってGkillErrorが無いまま返すと、レスポンスは
 // HTTP 200 + errors:[] + 結果0件になり、**呼び出し側からは
 // 「成功・該当0件」と区別が付きません**。内部のerrorはDebugログにしか出ないので、
-// 通常の運用ログにも残らず、静かに検索結果が消えます。
-// /api/get_kyous_mcp と /api/get_kyous で実際に踏みました
+// 通常の運用ログにも残らず、気づかないうちに検索結果が消えます。
+// /api/get_kyous_mcp と /api/get_kyous で実際に起きました
 // (query.idsを6553件以上渡すとMi検索のバインド変数がSQLiteの上限を超えて失敗し、
 // エラーではなく空の結果に見えていた)。
 //

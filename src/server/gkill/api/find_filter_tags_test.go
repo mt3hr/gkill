@@ -5,15 +5,15 @@ package api
 // 修正対象のバグ:
 //   - TimeIsタグAND + "no tags" で tagNameMap[NoTags] が nil のまま代入され panic
 //   - KyouタグAND + "no tags" で内側mapを毎ループ作り直し、最後の1件しか残らない
-//   - AND検索でヒット0件のタグ名が交差から脱落し、ANDが緩む
-//   - AND分岐だけタグ名照合が大文字小文字を区別する（OR分岐のSQLは大小無視）
+//   - AND検索でヒット0件のタグ名がAND の計算から抜け、ANDの条件が甘くなる
+//   - AND分岐だけタグ名の比較が大文字小文字を区別する（OR分岐のSQLは大小無視）
 //   - use_tags=true + tags空 の挙動がOR/ANDで割れる（タグ付き全件 vs 0件）
 //
 // あわせて、もともと正しいOR分岐の挙動（タグ一致∪タグ無し、非表示タグ削除）を固定する。
 //
 // 同じ filterTagsKyous を別観点で見るテストが filter_tags_kyous_test.go にある。
-// あちらはAND交差を二重ループからmap参照へ置き換えた性能改修に対する結果不変の担保で、
-// こちらはAND/ORの意味論のエッジケース担当。
+// あちらはAND交差を二重ループからmap参照へ置き換えた性能改善で結果が変わらないことの確認で、
+// こちらはAND/ORの動作のエッジケース担当。
 // 共用ヘルパ（kyouForTagFilter / tagMapOf / tagFor / keysOfKyouMap）はあちらで定義している。
 
 import (
@@ -83,7 +83,7 @@ func TestFilterTagsKyous_And_NoTags_KeepsAllUntagged(t *testing.T) {
 }
 
 // AND検索でクエリ中のタグ名が1件もヒットしなければ結果は空になること
-// （存在しないタグ名が黙って無視されてANDが緩まないこと）
+// （存在しないタグ名が、エラーも出ずに無視され、ANDの条件が甘くならないこと）
 func TestFilterTagsKyous_And_MissingTagNameYieldsEmpty(t *testing.T) {
 	ctx := context.Background()
 
@@ -113,7 +113,7 @@ func TestFilterTagsKyous_And_MissingTagNameYieldsEmpty(t *testing.T) {
 	}
 }
 
-// AND分岐のタグ名照合が大文字小文字を無視すること（OR分岐のSQL LOWER()= と同じ意味論）
+// AND分岐のタグ名の比較が大文字小文字を無視すること（OR分岐のSQL LOWER()= と同じ動作）
 func TestFilterTagsKyous_And_TagNameCaseInsensitive(t *testing.T) {
 	ctx := context.Background()
 
@@ -139,7 +139,7 @@ func TestFilterTagsKyous_And_TagNameCaseInsensitive(t *testing.T) {
 	}
 
 	if _, exist := findCtx.MatchKyousCurrent["kyou-a"]; !exist {
-		t.Errorf("タグ名照合は大文字小文字を無視するはず: got %v", keysOfKyouMap(findCtx.MatchKyousCurrent))
+		t.Errorf("タグ名の比較は大文字小文字を無視するはず: got %v", keysOfKyouMap(findCtx.MatchKyousCurrent))
 	}
 }
 
@@ -178,7 +178,7 @@ func TestFilterTagsKyous_EmptyTags_YieldsEmpty(t *testing.T) {
 }
 
 // OR分岐の基本挙動: クエリ中のタグにマッチしたKyou ∪ タグ無しKyou（"no tags"指定時）が残り、
-// クエリに無いタグしか持たないKyouは落ちること
+// クエリに無いタグしか持たないKyouは除外されること
 func TestFilterTagsKyous_Or_TagOrNoTagsUnion(t *testing.T) {
 	ctx := context.Background()
 
@@ -220,7 +220,7 @@ func TestFilterTagsKyous_Or_TagOrNoTagsUnion(t *testing.T) {
 
 // 非表示タグ: 非表示タグの対象Kyouが結果から消えること。
 // 適用は filterTagsKyous 本体ではなく独立ステップ filterHideTagsKyous が行う
-// （Tags==nil でも hide_tags 単独で効かせるため。ADR-0109）。
+// （Tags==nil でも hide_tags 単独で働かせるため。ADR-0109）。
 // 本番の FindKyous と同じく filterTagsKyous → filterHideTagsKyous の順で呼ぶ。
 func TestFilterTagsKyous_Or_HideTagRemoves(t *testing.T) {
 	ctx := context.Background()
@@ -264,7 +264,7 @@ func TestFilterTagsKyous_Or_HideTagRemoves(t *testing.T) {
 }
 
 // hide_tags の単独有効化: タグ絞り込み(Tags)が nil でも、hide_tags の対象は消える。
-// 「同じ名前が tags にも入っていれば消さない」意味論は集合を作る側
+// 「同じ名前が tags にも入っていれば消さない」動作は集合を作る側
 // (getMatchHideTagsWhenUnchecked)が担うので、ここでは集合の適用だけを固定する。
 // 経緯: documents/adr/0109-hide-tags-standalone.md
 func TestFilterHideTagsKyous_WorksWithoutTagsFilter(t *testing.T) {
@@ -302,7 +302,7 @@ func TestFilterHideTagsKyous_WorksWithoutTagsFilter(t *testing.T) {
 	}
 }
 
-// hide_tags と同じ名前が tags にも入っていれば消さない（既存意味論の再固定）。
+// hide_tags と同じ名前が tags にも入っていれば消さない（既存の動作の確認）。
 // 「非表示タグを意図的に選んで検索する」経路で、集合を作る側がその名前を除外する。
 func TestFilterHideTagsKyous_CheckedNameSuppressesHide(t *testing.T) {
 	ctx := context.Background()

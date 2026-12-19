@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS "TIMEIS" (
 
 	// 時刻範囲検索と並び替えのための式インデックス。
 	// GenerateFindSQLCommon が unixepoch(列) で比較・整列するので、
-	// 式そのものに索引を張らないと全走査になる。
+	// 式そのものに索引を付けないと全件スキャンになる。
 	if err := sqlite3impl.EnsureUnixepochIndex(ctx, db, "TIMEIS", "START_TIME", "END_TIME"); err != nil {
 		return nil, err
 	}
@@ -290,10 +290,10 @@ FROM TIMEIS
 		whereCounter++
 	}
 
-	// 各射影は DATA_TYPE に異なる文字列リテラルを出すので、腕をまたいで同一行になることが原理的に無い。
-	// UNIONの重複排除は必ず空振りするのに、SQLiteは結果全体ぶんの一時Btreeを作る
-	// (modernc.org/sqlite は SQLITE_TEMP_STORE=1 なので、それがディスクの一時ファイルに落ちる)。
-	// 腕の中の完全重複も、消費側が必ずIDキーのマップへ入れる(find_filter の kyouEntryKey / filterMiForMi)ので
+	// 種類ごとの SELECT は DATA_TYPE に異なる文字列リテラルを出すので、別の SELECT どうしで同一行になることが原理的に無い。
+	// UNIONの重複排除は何も取り除かないのに、SQLiteは結果全体ぶんの一時Btreeを作る
+	// (modernc.org/sqlite は SQLITE_TEMP_STORE=1 なので、それがディスクの一時ファイルになる)。
+	// 1つの SELECT の中の完全重複も、消費側が必ずIDキーのマップへ入れる(find_filter の kyouEntryKey / filterMiForMi)ので
 	// 観測可能な差は出ない。
 	sql := fmt.Sprintf("%s WHERE %s %s UNION ALL %s WHERE %s %s AND %s", sqlStartTimeIs, sqlWhereForStart, sqlWhereFilterPlayingTimeisStart, sqlEndTimeIs, sqlWhereForEnd, sqlWhereFilterPlayingTimeisEnd, sqlWhereFilterEndTimeIs)
 
@@ -445,8 +445,8 @@ WHERE
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
-	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古い版)を返してしまう。
-	// 版の数だけ走査するので遅くもある。Tag / Text では既に同じ修正が入っている。
+	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古いバージョン)を返してしまう。
+	// バージョンの数だけスキャンするので遅くもある。Tag / Text では既に同じ修正が入っている。
 	onlyLatestData := updateTime == nil
 	relatedTimeColumnName := "RELATED_TIME"
 	findWordTargetColumns := []string{"TITLE"}
@@ -544,7 +544,7 @@ WHERE
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -899,10 +899,10 @@ FROM TIMEIS
 		whereCounter++
 	}
 
-	// 各射影は DATA_TYPE に異なる文字列リテラルを出すので、腕をまたいで同一行になることが原理的に無い。
-	// UNIONの重複排除は必ず空振りするのに、SQLiteは結果全体ぶんの一時Btreeを作る
-	// (modernc.org/sqlite は SQLITE_TEMP_STORE=1 なので、それがディスクの一時ファイルに落ちる)。
-	// 腕の中の完全重複も、消費側が必ずIDキーのマップへ入れる(find_filter の kyouEntryKey / filterMiForMi)ので
+	// 種類ごとの SELECT は DATA_TYPE に異なる文字列リテラルを出すので、別の SELECT どうしで同一行になることが原理的に無い。
+	// UNIONの重複排除は何も取り除かないのに、SQLiteは結果全体ぶんの一時Btreeを作る
+	// (modernc.org/sqlite は SQLITE_TEMP_STORE=1 なので、それがディスクの一時ファイルになる)。
+	// 1つの SELECT の中の完全重複も、消費側が必ずIDキーのマップへ入れる(find_filter の kyouEntryKey / filterMiForMi)ので
 	// 観測可能な差は出ない。
 	sql := fmt.Sprintf("%s WHERE %s %s UNION ALL %s WHERE %s %s AND %s", sqlStartTimeIs, sqlWhereForStart, sqlWhereFilterPlayingTimeisStart, sqlEndTimeIs, sqlWhereForEnd, sqlWhereFilterPlayingTimeisEnd, sqlWhereFilterEndTimeIs)
 
@@ -1060,7 +1060,7 @@ WHERE
 		dataType,
 	}
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "RELATED_TIME"
 	findWordTargetColumns := []string{"TITLE"}
@@ -1175,7 +1175,7 @@ WHERE
 	if len(timeiss) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestTimeIs := slices.MaxFunc(timeiss, func(a TimeIs, b TimeIs) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -1380,11 +1380,11 @@ func (t *timeIsRepositorySQLite3Impl) AddTimeIsInfo(ctx context.Context, timeis 
 	return insertTimeIsRow(ctx, db, timeis)
 }
 
-// insertTimeIsRow は TimeIs を1行 INSERT する。契約は AddTimeIsInfo と同じで、書き込み先だけを引数で受ける。
+// insertTimeIsRow は TimeIs を1行 INSERT する。仕様は AddTimeIsInfo と同じで、書き込み先だけを引数で受ける。
 //
 // rep 自身の接続（AddTimeIsInfo）にも、commit_tx が書き込み rep のファイルを ATTACH した1接続の
 // トランザクション（commit_tx.go）にも同じ SQL を打てるようにするための切り出し。
-// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ壊れる）。
+// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ正しく動かなくなる）。
 func insertTimeIsRow(ctx context.Context, db sqlite3impl.Preparer, timeis TimeIs) error {
 
 	if strings.TrimSpace(timeis.Title) == "" {
@@ -1642,7 +1642,7 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sqllib.ErrNoRows) {
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)

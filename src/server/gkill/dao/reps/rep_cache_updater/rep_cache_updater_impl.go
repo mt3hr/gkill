@@ -40,9 +40,9 @@ type targetState struct {
 	updating bool
 	dirty    bool
 
-	// skippedWhilePaused は、skip(一時停止)中にファイル変更イベントを握りつぶしたことを覚えておくフラグ。
-	// 再開時(SetSkipIDFのカウント0復帰)のcatch-upでこのターゲットだけ更新走査をキックするために使う。
-	// 停止中でない全ターゲットを毎回作り直す不要なフルリビルドを避けるための印。
+	// skippedWhilePaused は、skip(一時停止)中にファイル変更イベントを無視したことを覚えておくフラグ。
+	// 再開時(SetSkipIDFのカウント0復帰)のcatch-upでこのターゲットだけ更新スキャンをキックするために使う。
+	// 停止中でない全ターゲットを毎回作り直す不要なフルリビルドを避けるためのフラグ。
 	skippedWhilePaused bool
 }
 
@@ -143,7 +143,7 @@ func (f *fileRepCacheUpdaterImpl) RemoveWatchFileRep(filename string, userID str
 	return f.hub.unregister(f.ownerKey(userID), filename)
 }
 
-// KickAllPendingUpdates は、skip中に握りつぶした変更を持つターゲットだけ更新走査を1回キックする。
+// KickAllPendingUpdates は、skip中に無視した変更を持つターゲットだけ更新スキャンを1回キックする。
 // SetSkipIDFがカウント0へ戻ったときの取りこぼし防止catch-upから呼ばれる。
 func (f *fileRepCacheUpdaterImpl) KickAllPendingUpdates() {
 	f.hub.kickAllPendingUpdates()
@@ -269,7 +269,7 @@ func (h *watcherHub) runEventLoop() {
 			}
 
 			// if all active owners are skipping, do nothing
-			// ただし「握りつぶした」ことは覚えておき、再開時のcatch-upで拾えるようにする
+			// ただし「無視した」ことは覚えておき、再開時のcatch-upで反映できるようにする
 			if target.shouldSkipAll() {
 				h.markSkippedWhilePaused(evKey)
 				continue
@@ -286,7 +286,7 @@ func (h *watcherHub) runEventLoop() {
 	}
 }
 
-// markSkippedWhilePaused は、skip中に握りつぶしたイベントのターゲットへ印を付ける。
+// markSkippedWhilePaused は、skip中に無視したイベントのターゲットにフラグを付ける。
 func (h *watcherHub) markSkippedWhilePaused(key string) {
 	h.m.Lock()
 	defer h.m.Unlock()
@@ -303,8 +303,8 @@ func (h *watcherHub) markSkippedWhilePaused(key string) {
 	st.skippedWhilePaused = true
 }
 
-// kickAllPendingUpdates は、skip中に握りつぶした変更を持つターゲットだけ更新走査をキックする。
-// 印の付いていないターゲットは触らないので、変わっていないrepまでフルリビルドすることはない。
+// kickAllPendingUpdates は、skip中に無視した変更を持つターゲットだけ更新スキャンをキックする。
+// フラグの付いていないターゲットは触らないので、変わっていないrepまでフルリビルドすることはない。
 func (h *watcherHub) kickAllPendingUpdates() {
 	h.m.Lock()
 	keys := []string{}

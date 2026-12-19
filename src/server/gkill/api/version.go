@@ -15,8 +15,8 @@ func GetVersion() (*GkillVersionData, error) {
 	versionJSONFile, err := EmbedFS.Open(assetsFileName)
 	if err != nil {
 		// ログするだけで進むと、この下の defer が nil に対して Close() を呼んで
-		// nil pointer dereference で落ちる。version.json は prepare_install が
-		// 生成するもので、それを踏まないビルドでは存在しない。
+		// nil pointer dereference で異常終了する。version.json は prepare_install が
+		// 生成するもので、それを実行しないビルドでは存在しない。
 		// 実際 CI で /api/get_application_config がこれで panic した。
 		err = fmt.Errorf("error at open %s: %w", assetsFileName, err)
 		slog.Log(ctx, gkill_log.Error, "error at open", "error", fmt.Sprintf("%q", err))

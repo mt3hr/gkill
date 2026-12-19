@@ -1,8 +1,8 @@
 package mcp
 
-// gkill_upload_files（ADR-0635）。golden（偽 gkill 経由）は data_base64 の経路と入口の検査を固定する。
-// ここはファイルシステムとトランスポートに依る経路（file_path・stdio だけの受理・上限）と、
-// rep の既定解決・「見つからない」の包み直しを mock で固定する。
+// gkill_upload_files（ADR-0635）。golden（モックの gkill 経由）は data_base64 の経路と入口の検査を固定する。
+// ここはファイルシステムとトランスポートで変わる経路（file_path・stdio だけの受け付け・上限）と、
+// rep のデフォルト解決・「見つからない」を分かりやすいエラーに作り直す処理を mock で固定する。
 
 import (
 	"encoding/base64"
@@ -27,7 +27,7 @@ func uploadCtx(client *mockClient, local bool) *CallContext {
 	return &CallContext{Client: client, SID: "sid", UserID: "testuser", AppName: "gkill_mcp_write", IsLocalTransport: local}
 }
 
-// uploadMock は rep_infos と upload_files に答え、upload_files へ送った本文を控える。
+// uploadMock は rep_infos と upload_files に答え、upload_files へ送った本文を記録する。
 func uploadMock(sent **jsonobj.Object) *mockClient {
 	return &mockClient{callApi: func(pathname string, body *jsonobj.Object, _ bool, _ string) (*jsonobj.Object, error) {
 		switch pathname {
@@ -55,7 +55,7 @@ func TestUploadFiles_DefaultRepAndCreateApp(t *testing.T) {
 	// 画面からのアップロード（"gkill"）と区別できるよう、MCP のアプリ名を刻ませる
 	expectEqual(t, sent.Value("create_app"), "gkill_mcp_write")
 	file := objAt(t, arrAt(t, sent, "files")[0])
-	expectEqual(t, file.Value("data_base64"), "YWJj") // 改行は落とす
+	expectEqual(t, file.Value("data_base64"), "YWJj") // 改行は取り除く
 	expectEqual(t, file.Value("last_modified"), "2026-01-01T00:00:00+09:00")
 	expectEqual(t, payload.Value("target_rep_name"), "Files_testpc")
 	expectEqual(t, len(arrAt(t, payload, "uploaded_kyous")), 1)
@@ -111,7 +111,7 @@ func TestUploadFiles_FilePathOverStdio(t *testing.T) {
 	if err := os.WriteFile(filePath, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// テストの固定時刻（切りのよい値）。画面の lastModified と同じく、関連時刻の既定はファイルの更新日時
+	// テストの固定時刻（切りのよい値）。画面の lastModified と同じく、関連時刻のデフォルトはファイルの更新日時
 	modTime := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if err := os.Chtimes(filePath, modTime, modTime); err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func TestUploadFiles_FilePathOverStdio(t *testing.T) {
 	expectEqual(t, file.Value("data_base64"), base64.StdEncoding.EncodeToString(content))
 	expectEqual(t, file.Value("last_modified"), "2026-01-01T00:00:00.000Z")
 	expectEqual(t, sent.Value("conflict_behavior"), "override")
-	// target_rep_name を渡したら rep の解決で往復しない
+	// target_rep_name を渡したら rep を決めるための通信をしない
 	expectEqual(t, client.pathsCalled(), []string{"/api/upload_files"})
 }
 
@@ -149,10 +149,10 @@ func TestUploadFiles_FilePathIsRefusedOverHTTP(t *testing.T) {
 	expectEqual(t, len(client.calls), 0)
 }
 
-// TestUploadFiles_FilePathFollowsTheServersTransport は、手で組んだ CallContext ではなく Server.HandleMessage
+// TestUploadFiles_FilePathFollowsTheServersTransport は、手動で作った CallContext ではなく Server.HandleMessage
 // （実際の接続と同じ入口）を通して、file_path の可否がサーバのトランスポートで決まることを固定する。
 // 書き込み側の CallContext に IsLocalTransport を渡し忘れていて、本物の stdio でも HTTP 扱いで断っていた
-// （手で組んだ ctx のテストは通っていた）。
+// （手動で作った ctx のテストは通っていた）。
 func TestUploadFiles_FilePathFollowsTheServersTransport(t *testing.T) {
 	filePath := filepath.Join(t.TempDir(), "note.txt")
 	if err := os.WriteFile(filePath, []byte("x"), 0o600); err != nil {

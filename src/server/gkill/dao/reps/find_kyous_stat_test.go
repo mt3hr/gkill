@@ -44,9 +44,9 @@ func TestSlowRepsSummaryEmptyAndNil(t *testing.T) {
 	}
 }
 
-// コレクタが無い context（rep 直叩き・単体テスト）では何もしないこと（rep 名も引かない）。
+// コレクタが無い context（rep を直接呼ぶ場合・単体テスト）では何もしないこと（rep 名も引かない）。
 func TestRecordRepFindKyousWithoutCollectorIsNoop(t *testing.T) {
-	// rep が nil でも落ちない＝rep 名を引きに行っていない
+	// rep が nil でも異常終了しない＝rep 名を引きに行っていない
 	recordRepFindKyous(context.Background(), nil, time.Hour, false)
 }
 
@@ -55,6 +55,6 @@ func TestRecordRepFindKyousBelowThresholdIsNoop(t *testing.T) {
 	ctx, stat := WithFindKyousStat(context.Background())
 	recordRepFindKyous(ctx, nil, findKyousSlowRepThreshold-time.Millisecond, false)
 	if len(stat.slow) != 0 {
-		t.Fatalf("しきい値未満が控えられた: %v", stat.slow)
+		t.Fatalf("しきい値未満が記録された: %v", stat.slow)
 	}
 }

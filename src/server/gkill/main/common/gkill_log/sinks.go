@@ -11,7 +11,7 @@ import (
 //
 // 自身が io.Writer なのは、書き込みの直前にサイズを見て世代を回すため。
 // SwitchWriter を直に leaf handler へ渡していた頃は回転する隙が無く、
-// ログファイルが上限なく育った（既定レベルが none で誰も気付かなかった）。
+// ログファイルが上限なく大きくなった（デフォルトレベルが none で誰も気付かなかった）。
 type FileSink struct {
 	sw   *SwitchWriter
 	mu   sync.Mutex
@@ -32,7 +32,7 @@ func NewFileSink(initial io.Writer) *FileSink {
 }
 
 // Writer は leaf handler が書き込む先を返す。
-// **fs.sw ではなく fs 自身を返すこと。** sw を直接渡すと Write を素通りして回転が効かない。
+// **fs.sw ではなく fs 自身を返すこと。** sw を直接渡すと fs の Write を通らず、ローテーションが働かない。
 func (fs *FileSink) Writer() io.Writer { return fs }
 
 // SetRotation は回転の条件を決める。SetFile より前に呼ぶこと。

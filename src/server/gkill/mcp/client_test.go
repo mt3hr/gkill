@@ -163,7 +163,7 @@ func TestLogin(t *testing.T) {
 		expectErrorContains(t, err, "Missing login credentials")
 	})
 
-	// ADR-0638: パスワードが無く発行口が差し込まれていれば、/api/login を叩かずに発行口のセッションを使う
+	// ADR-0638: パスワードが無くセッションの発行関数が設定されていれば、/api/login を呼び出さずに、その関数のセッションを使う
 	t.Run("uses LocalSessionIssuer without calling /api/login when no password is set", func(t *testing.T) {
 		clearGkillEnv(t)
 		client := NewGkillClientFromEnv()
@@ -234,7 +234,7 @@ func TestLogin(t *testing.T) {
 		_, err := client.CallApi(context.Background(), "/api/get_application_config", nil, true, "")
 		expectNoError(t, err)
 		expectTrue(t, calls == 2, "issuer called %d times", calls)
-		// /api/login は叩かず、API 呼び出しの2回だけ
+		// /api/login は呼び出さず、API 呼び出しの2回だけ
 		expectTrue(t, len(fetch.calls) == 2, "fetch called %d times", len(fetch.calls))
 		mustContain(t, fetch.calls[0].Body, "local-session-1")
 		mustContain(t, fetch.calls[1].Body, "local-session-2")
@@ -331,7 +331,7 @@ func TestPost(t *testing.T) {
 func TestFetchFile(t *testing.T) {
 	// /files/ はエンベロープ(errors配列)を返さないので、セッション切れは HTTP 401 でしか
 	// 分からない。CallApi と同じく、401 なら1回だけログインし直して再試行する。
-	// MCP は長寿命プロセスなので、これが無いと期限切れ以降ファイル取得が復旧不能になる。
+	// MCP は長時間動き続けるプロセスなので、これが無いと期限切れ以降ファイル取得がずっと失敗する。
 	t.Run("re-logins once and retries when the file request returns HTTP 401", func(t *testing.T) {
 		clearGkillEnv(t)
 		t.Setenv("GKILL_USER", "admin")
@@ -384,7 +384,7 @@ func TestFetchFile(t *testing.T) {
 		mustContain(t, fetch.calls[1].Header.Get("Cookie"), "login-sess")
 	})
 
-	// 呼び出し側のセッション（HTTP モードの利用者のセッション・file-link に束ねたセッション）は、
+	// 呼び出し側のセッション（HTTP モードの利用者のセッション・file-link にまとめたセッション）は、
 	// 401 でもログインし直さない。ログインし直すと設定の資格情報（GKILL_USER）のアカウントで入り、
 	// その利用者が別のアカウントのファイルを読めてしまう。
 	t.Run("does not re-login with the configured account when the caller's session returns HTTP 401", func(t *testing.T) {
@@ -422,8 +422,8 @@ func TestFetchFile(t *testing.T) {
 		expectTrue(t, len(fetch.calls) == 3, "fetch called %d times", len(fetch.calls))
 	})
 
-	// 401 以外は再ログインしない。read_handlers の 404→原因名指しの変換は
-	// 生の「HTTP 404 fetching file」がそのまま1回で返ることに依存している。
+	// 401 以外は再ログインしない。read_handlers の 404 を原因の分かるエラーに変える処理は
+	// 変換前の「HTTP 404 fetching file」がそのまま1回で返ることに依存している。
 	t.Run("throws immediately without re-login on non-401 errors", func(t *testing.T) {
 		clearGkillEnv(t)
 		client := NewGkillClientFromEnv()

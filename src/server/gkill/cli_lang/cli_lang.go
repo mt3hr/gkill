@@ -2,7 +2,7 @@
 //
 // 選ぶのは日本語と英語の2つだけ。表示言語が日本語なら日本語、それ以外（画面が対応する残りの5言語を含む）は英語にする。
 // 画面（Web）の文言は src/locales の7言語だが、CLI の文言は %w やパスを書式に含み、画面と共有しないので locales へは載せない
-// （載せるとクライアントの束にも入り、7言語の訳を揃える必要が出る）。
+// （載せるとクライアントのバンドルにも入り、7言語の翻訳を揃える必要が出る）。
 // 文言を選ぶのは出すときで、判定は最初に1回だけ行う（Windows は OS の表示言語、それ以外は LC_ALL / LC_MESSAGES / LANG）。
 package cli_lang
 
@@ -51,7 +51,7 @@ func isJapaneseLanguages(languages []string) bool {
 	return false
 }
 
-// Error は、文言を Error() のときに選ぶエラーを作る。パッケージ変数の番兵エラー（errors.Is で比べるもの）に使う。
+// Error は、文言を Error() のときに選ぶエラーを作る。パッケージ変数の判定用のエラー（errors.Is で比べるもの）に使う。
 // errors.New(Text(...)) をパッケージ変数に置くと、表示言語を調べるのがパッケージの初期化の時点になるため。
 func Error(ja string, en string) error {
 	return &textError{ja: ja, en: en}

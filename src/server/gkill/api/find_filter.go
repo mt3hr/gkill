@@ -1,6 +1,6 @@
 package api
 
-// 編集前に読む: .claude/skills/gkill-go-backend/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-go-backend/SKILL.md（この領域で必ず守る条件をまとめたもの）
 
 import (
 	"context"
@@ -27,7 +27,7 @@ const (
 
 // containsNoTags はタグ条件に「タグ無し」仮想タグ(NoTags)が含まれるかを返します。
 //
-// 照合は完全一致。NoTags の判定は filterTagsKyous / filterTagsTimeIs でも
+// 比較は完全一致。NoTags の判定は filterTagsKyous / filterTagsTimeIs でも
 // `tag == NoTags` の完全一致で行っているので、ここだけ大小無視にしてはいけません
 // (片方だけ当たると「タグなし集合を作らないのに NoTags 分岐へ入る」= 常に0件になります)。
 func containsNoTags(tags []string) bool {
@@ -38,19 +38,19 @@ type FindFilter struct {
 }
 
 func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, findQuery *find.FindQuery) ([]reps.Kyou, []*message.GkillError, error) {
-	// 検索語の正規化（前後の空白を落とし、空になった語を捨てる）は Kyou 検索の入口であるここで1回だけ行う。
+	// 検索語の正規化（前後の空白を取り除き、空になった語を捨てる）は Kyou 検索の入口であるここで1回だけ行う。
 	// 空文字の語を通すと SQL の LIKE '%%' が全件に一致し、除外語なら全件が消える。
-	// 画面のパーサは空語を作らないが、MCP や API の直叩きでは届く。
+	// 画面のパーサは空語を作らないが、MCP や API を直接呼び出すと届く。
 	// 呼び出し元の query は書き換えず、浅いコピーを以後の全処理で使う。
 	findQuery = findQuery.WithNormalizedWords()
 
 	// ReKyou/MiReKyouのターゲット解決を1検索の中で使い回すためのメモ。
 	// 委譲が入れ子になっていて、同じqueryでの解決が何度も走る。
 	// メモが無くても各repは今までどおり自前で解決するので、
-	// ここを通らない経路(単体テスト・repの直叩き)も動く。
+	// ここを通らない経路(単体テスト・repを直接呼び出す処理)も動く。
 	ctx = reps.WithTargetResolutionMemo(ctx)
 
-	// 段ごとの所要時間（find_kyous_stat.go）と、遅かったrep（reps/find_kyous_stat.go）。
+	// 処理ごとの所要時間（find_kyous_stat.go）と、遅かったrep（reps/find_kyous_stat.go）。
 	// 最後に1行へまとめて出す。遅い検索の切り分けは実データでしかできないので、普段のログで見えるようにする
 	ctx, repStat := reps.WithFindKyousStat(ctx)
 	phaseTimer := NewSearchPhaseTimer()
@@ -138,12 +138,12 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	//   - AllHideTagsWhenUnchecked … 強制非表示タグ(チェックが外れているときに対象を消す)
 	//
 	// **タグ名の絞り込みをSQLへ降ろすかどうかは名前の個数で決める。**
-	// tag rep のワード検索は `LOWER(TAG) = LOWER(?)` を出すので列に関数がかかって索引が効かず、
+	// tag rep のワード検索は `LOWER(TAG) = LOWER(?)` を出すので列に関数がかかって索引が使われず、
 	// **全行に LOWER() を適用**したうえで名前の数だけ繰り返す。
 	// 詳細と実測は collectTagsForFilter と maxTagNamesForSQLFilter のコメントを参照。
 	needMatchTags := findQuery.Tags != nil
 	needRelatedTagIDs := containsNoTags(findQuery.Tags) || (findQuery.HasTimeIsFilter() && containsNoTags(findQuery.TimeIsTags))
-	// hide_tags はタグ絞り込み(tags/timeis_tags)の有無と独立に効く。
+	// hide_tags はタグ絞り込み(tags/timeis_tags)の有無と独立に働く。
 	// 以前は「タグ絞り込みを使うときだけ」収集しており、hide_tags 単独指定が
 	// エラーも警告も出さずに無視されていた（指摘 S4）。
 	// 経緯と却下案: documents/adr/0109-hide-tags-standalone.md
@@ -179,7 +179,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		}()
 	}
 
-	// 除外語を含む付随テキストの取得（findKyous でその対象を落とす）
+	// 除外語を含む付随テキストの取得（findKyous でその対象を除外する）
 	if len(findQuery.NotWords) != 0 {
 		wg.Add(1)
 		go func() {
@@ -229,7 +229,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		return nil, gkillErr, err
 	}
 	// 並列取得で回収したGkillErrorは後続ステップのgkillErr代入で上書きされるため、
-	// 別変数に持ち回って成功時にも返す(以前は最終returnで常にnilに潰されていた)
+	// 別の変数に保持して成功時にも返す(以前は最後のreturnが常にnilを返し、エラーが失われていた)
 	parallelGkillErrs := gkillErr
 	phaseTimer.Mark("prefetch")
 
@@ -244,8 +244,8 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 
 		// 非表示タグ集合はfilterTagsTimeIsが適用する。
 		// 以前は条件が「TimeIsタグを使わないとき」と逆になっており、
-		// 適用側と噛み合わずTimeIsの非表示タグが一度も機能していなかった。
-		// hide_tags はタグ絞り込みの有無と独立に効く（単独有効化。ADR-0109）ので、
+		// 適用する側と条件が合わずTimeIsの非表示タグが一度も機能していなかった。
+		// hide_tags はタグ絞り込みの有無と独立に働く（単独有効化。ADR-0109）ので、
 		// TimeIsTags が未指定でも HideTags があれば集合を作る
 		if findQuery.TimeIsTags != nil || len(findQuery.HideTags) != 0 {
 			gkillErr, err = f.getMatchHideTagsWhenUnckedTimeIs(ctx, findKyouContext)
@@ -283,7 +283,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		return nil, gkillErr, err
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish filterMiForMi", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
-	// hide_tags はタグ絞り込みの有無と独立に効く（単独有効化。ADR-0109）
+	// hide_tags はタグ絞り込みの有無と独立に働く（単独有効化。ADR-0109）
 	if findQuery.Tags != nil || len(findQuery.HideTags) != 0 {
 		gkillErr, err = f.getMatchHideTagsWhenUnckedKyou(ctx, findKyouContext)
 		if err != nil {
@@ -347,7 +347,7 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	slog.Log(ctx, gkill_log.Trace, "finish refilterOverriddenKyousForMi", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
 
 	// 意味検索は最後に掛ける。「近いほうから何件」で切るので、先に掛けると、後の絞り込み（タグ・非表示タグ・
-	// 地図など）で落ちる記録が枠を使ってしまう。
+	// 地図など）で除外される記録が件数の枠を使ってしまう。
 	if findQuery.HasSemanticFilter() {
 		phaseTimer.Mark("post_filters")
 		findKyouContext.MatchKyousCurrent, err = semantic_search.Filter(ctx, userID, findKyouContext.Repositories, *findQuery.SemanticText, findKyouContext.MatchKyousCurrent)
@@ -405,7 +405,7 @@ func (f *FindFilter) getRepositories(ctx context.Context, userID string, device 
 	// ここは /api/get_kyous と /api/get_kyous_mcp の唯一の合流点なので、
 	// 両方の経路にまとめて載る。回収して GkillMessage にするのは usecase 側。
 	//
-	// 切り離したrepを黙らせないための経路。黙ると、保存済みの検索条件(列のReps)に
+	// 切り離したrepを利用者へ知らせるための経路。知らせないと、保存済みの検索条件(列のReps)に
 	// 残った名前が filterKyousByRepName に「実在するが選ばれていない」と扱われ、
 	// エラーも警告も無いまま0件になる。GetAllRepNamesからも消えるのでUIの候補にも出ない。
 	for _, failure := range repositories.LoadFailures() {
@@ -415,15 +415,15 @@ func (f *FindFilter) getRepositories(ctx context.Context, userID string, device 
 	return nil, nil
 }
 
-// RepsOfKyouRepType は rep_types の正準値1つに対応するrep群を返す。
+// RepsOfKyouRepType は rep_types に指定できる値1つに対応するrep群を返す。
 //
-// 受理する値の一覧は find.KyouRepTypes が正本で、この関数との集合一致を
+// 受け付ける値の一覧は find.KyouRepTypes が定義元で、この関数との集合一致を
 // TestKyouRepTypesCoversRepsOfKyouRepType が固定する（switchに値を足したら
 // find/rep_types.go にも足すこと。逆も同じ）。
-// 未知の値には空を返す（エラーにしない。「綴り違いが黙って0件」への防御は
+// 未知の値には空を返す（エラーにしない。「綴り違いが、エラーも出ずに0件」への防御は
 // get_kyous_mcp の未知値警告が担う）。
-// 表示ラベル（ApplicationConfig の rep_type_struct）とは別語彙で、
-// とくにファイル系repは "directory"（REPOSITORY.TYPE 列の値）が正準。
+// 表示ラベル（ApplicationConfig の rep_type_struct）とは別の値で、
+// とくにファイル系repは "directory"（REPOSITORY.TYPE 列の値）が正しい値。
 func RepsOfKyouRepType(repositories *reps.GkillRepositories, repType string) []reps.Repository {
 	matchReps := []reps.Repository{}
 	switch repType {
@@ -539,20 +539,20 @@ func (f *FindFilter) selectMatchRepsFromQuery(ctx context.Context, findCtx *Find
 
 	// Step3: 候補repを MatchReps へ入れる。
 	//
-	// **キャッシュrepを UnWrap() で生のディスクrepに差し替えてはいけない。**
+	// **キャッシュrepを UnWrap() でディスク上のrepに差し替えてはいけない。**
 	// typeMatchReps の要素は repositories.Reps などから採っており、
-	// --cache_in_memory（既定true）ではインメモリキャッシュのrepが入っている。
-	// UnWrap() するとその中の生のディスクrepに戻ってしまい、
-	// **キャッシュを丸ごとバイパスして**重複rep（同一ファイルの端末別登録）ぶんディスクを舐める。
-	// --cache_reps_local のローカルコピー層も同時に剥がれ、外付けの元DBへ戻る。
-	// 実データでは十数個のキャッシュrepが数百個の生repに化け、
-	// gitだけでプロファイル1窓あたり十数秒を使っていた（ある日の本番での実測）。
+	// --cache_in_memory（デフォルトtrue）ではインメモリキャッシュのrepが入っている。
+	// UnWrap() するとその中のディスク上のrepに戻ってしまい、
+	// **キャッシュを丸ごとバイパスして**重複rep（同一ファイルの端末別登録）の数だけディスクを読むことになる。
+	// --cache_reps_local のローカルコピーも同時に使われなくなり、外付けの元DBを読むことになる。
+	// 実データでは十数個のキャッシュrepが数百個のディスク上のrepに置き換わり、
+	// gitだけでプロファイル1回の計測時間あたり十数秒を使っていた（ある日の本番での実測）。
 	//
 	// rep名での絞り込みは**検索対象repではなく検索結果**で行う（findKyous の filterKyousByRepName）。
 	// キャッシュ表は行ごとに実rep名の REP_NAME を持ち、それが Kyou.RepName に入るので絞れる。
 	// ここで UnWrap() を使うのは「そのラッパに選ばれた実repが1つでもあるか」の判定だけ。
 	//
-	// 却下案（SQLへ押し込む／dao/reps へ降ろす／枝刈りも省く）と実測:
+	// 却下案（SQLで絞り込む／dao/reps で絞り込む／対象外のrepを除く判定も省く）と実測:
 	// documents/adr/0101-filter-rep-after-cache.md
 	if findCtx.ParsedFindQuery.Reps == nil {
 		for _, matchRep := range typeMatchReps {
@@ -587,9 +587,9 @@ func (f *FindFilter) selectMatchRepsFromQuery(ctx context.Context, findCtx *Find
 		}
 		selected := false
 		for _, repImpl := range repImpls {
-			// 1つの leaf が複数の名前を名乗ることがある（RepNamesProvider。zip の Git リポジトリを
-			// 束ねるプラグインは manifest の名前ではなくリポジトリ名を名乗る）。
-			// GetRepName だけを見ると、その名前を選んでもプラグインが検索対象に入らず静かに0件になる。
+			// 1つの leaf が複数の名前を返すことがある（RepNamesProvider。zip の Git リポジトリを
+			// まとめるプラグインは manifest の名前ではなくリポジトリ名を返す）。
+			// GetRepName だけを見ると、その名前を選んでもプラグインが検索対象に入らず、エラーも出ないまま0件になる。
 			repNames, err := reps.RepNamesOf(ctx, repImpl)
 			if err != nil {
 				return nil, err
@@ -605,7 +605,7 @@ func (f *FindFilter) selectMatchRepsFromQuery(ctx context.Context, findCtx *Find
 			}
 		}
 		// 1つも選ばれていないrepは検索しない。
-		// これを省くと「kmemoだけチェック」でもgitキャッシュとプラグイン全部を叩くことになる
+		// これを省くと「kmemoだけチェック」でもgitキャッシュとプラグイン全部を呼び出すことになる
 		if !selected {
 			continue
 		}
@@ -636,16 +636,16 @@ func (f *FindFilter) updateCache(ctx context.Context, findCtx *FindKyouContext) 
 // documents/adr/0103-tag-filter-threshold-32.md
 //
 // tag rep のワード検索は `LOWER(TAG) = LOWER(?) OR LOWER(ID) = LOWER(?)` を出す。
-// 列に関数がかかるので索引が効かず、**全行に LOWER() を適用**したうえで、
+// 列に関数がかかるので索引が使われず、**全行に LOWER() を適用**したうえで、
 // それをクエリのタグ名の数だけ繰り返す ―― つまり O(行数 × 名前の数)。
-// 一方「全部取ってGoで照合」は名前の数によらず O(行数) だが、
-// reps.Tag(240バイト + 文字列10本)を行数ぶん実体化する確保を毎回払う。
+// 一方「全部取ってGoで比較」は名前の数によらず O(行数) だが、
+// reps.Tag(240バイト + 文字列10本)を行数ぶんメモリ上に作るコストが毎回かかる。
 //
 // どちらが安いかは名前の個数で逆転する(dao/reps/tag_find_bench_test.go の実測)。
 // 2万タグで交差点はおよそ30。SQL側もGo側も行数に比例するので、
 // 交差する「名前の個数」は行数によらずほぼ一定。
-// 確保の少ないSQL側に寄せたいので、閾値は交差点よりやや上に置く。
-// 全タグ走査を「タグ無し」検索のときだけ走らせる理由:
+// メモリ確保の少ないSQL側を優先したいので、しきい値は交差点よりやや上にする。
+// 全タグスキャンを「タグ無し」検索のときだけ行う理由:
 // documents/adr/0104-related-tag-ids-only-for-no-tags.md
 const maxTagNamesForSQLFilter = 32
 
@@ -655,15 +655,15 @@ const maxTagNamesForSQLFilter = 32
 //   - RelatedTagIDs            … タグが1つでも付いているIDの集合(needRelatedTagIDs のとき)
 //   - AllHideTagsWhenUnchecked … 強制非表示タグ(needHideTags のとき)
 //
-// **「タグ無し」仮想タグを使う検索では、名前の照合もGo側でやる。**
-// RelatedTagIDs のために結局は全タグを取るので、そこから名前を拾うぶんはタダになる。
+// **「タグ無し」仮想タグを使う検索では、名前の比較もGo側でやる。**
+// RelatedTagIDs のために結局は全タグを取るので、そこから名前を探しても追加の取得は要らない。
 // 以前は「全タグの取得」「クエリのタグ名で絞る検索」「非表示タグ名で絞る検索」を
 // 別々に投げていて、ある日の本番のプロファイルではタグ名の絞り込みだけで
 // 実質CPUの半分近く（数十秒）、非表示タグの取得でさらに十数秒を使っていた。
 //
-// 照合は `strings.EqualFold` の完全一致・大小無視。filterTagsKyous のAND分岐と同じ意味論で、
+// 比較は `strings.EqualFold` の完全一致・大小無視。filterTagsKyous のAND分岐と同じ動作で、
 // SQLが出していた `LOWER(TAG) = LOWER(?)` と等価。SQL は TAG 列だけでなく
-// ID 列とも突き合わせていたので、そこも写してある。
+// ID 列とも比較していたので、そこも同じにしてある。
 func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyouContext, needMatchTags bool, needRelatedTagIDs bool, needHideTags bool) ([]*message.GkillError, error) {
 	var queryTagNames []string
 	if needMatchTags {
@@ -675,7 +675,7 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 		hideTagNames = uniqueStrings(findCtx.ParsedFindQuery.HideTags)
 	}
 
-	// 全タグを取るなら、名前の照合もそこからやったほうが安い。
+	// 全タグを取るなら、名前の比較もそこからやったほうが安い。
 	// 全タグを取らないなら、引く名前が少ないうちはSQLに絞らせたほうが安い
 	if !needRelatedTagIDs && len(queryTagNames)+len(hideTagNames) <= maxTagNamesForSQLFilter {
 		if needMatchTags {
@@ -710,7 +710,7 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 		return false
 	}
 
-	// rep跨ぎでIDごとの最新版を決める。保持するのは判定に要る3つだけ。
+	// rep跨ぎでIDごとの最新バージョンを決める。保持するのは判定に必要な3つだけ。
 	// ここで reps.Tag(240バイト)をそのまま持つと実データで百MB超になる
 	type latestTagRef struct {
 		updateTime time.Time
@@ -721,7 +721,7 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 	// 名前が一致したタグだけは実体で持つ(件数が少ないので安い)
 	matchTagCandidates := map[string]reps.Tag{}
 	hideTagCandidates := map[string]reps.Tag{}
-	// 新しい版で名前が変わって一致しなくなったなら、古い版の分を取り消す
+	// 新しいバージョンで名前が変わって一致しなくなったなら、古いバージョンの分を取り消す
 	collectByName := func(names []string, candidates map[string]reps.Tag, tag reps.Tag) {
 		if matchesAnyName(names, tag) {
 			candidates[tag.ID] = tag
@@ -773,7 +773,7 @@ func (f *FindFilter) collectTagsForFilter(ctx context.Context, findCtx *FindKyou
 }
 
 // findTagsByNameInSQL はクエリのタグ名の絞り込みをSQLへ降ろします。
-// 名前が少ないうちは全タグの実体化を避けられるぶんこちらが安い(上の閾値を参照)。
+// 名前が少ないうちは全タグをメモリ上に作らずに済むぶんこちらが安い(上のしきい値を参照)。
 func (f *FindFilter) findTagsByNameInSQL(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
 	query := &find.FindQuery{
 		Words:    findCtx.ParsedFindQuery.Tags,
@@ -798,7 +798,7 @@ func (f *FindFilter) findTagsByNameInSQL(ctx context.Context, findCtx *FindKyouC
 }
 
 // findHideTagsByNameInSQL は強制非表示タグの取得をSQLへ降ろします。
-// GetTagsByTagName は1つの名前につき全行へ LOWER() をかけるので、名前の数だけ全表を舐めます。
+// GetTagsByTagName は1つの名前につき全行へ LOWER() をかけるので、名前の数だけ全行を調べます。
 func (f *FindFilter) findHideTagsByNameInSQL(ctx context.Context, findCtx *FindKyouContext, hideTagNames []string) ([]*message.GkillError, error) {
 	for _, hideTagName := range hideTagNames {
 		hideTagsInReps, err := findCtx.Repositories.TagReps.GetTagsByTagName(ctx, hideTagName)
@@ -852,8 +852,8 @@ func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContex
 
 	// 名前が少ないうちは SQL に絞らせる。名前1つにつき全行へ LOWER() を適用する
 	// (GetTagsByTagName の LOWER(TAG)=LOWER(?) OR LOWER(ID)=LOWER(?)) ので、
-	// 名前が多いと O(行数 × 名前数) になる。多いときは全タグを1回取って Go で照合する
-	// (O(行数))。閾値と意味論は collectTagsForFilter と同じ(maxTagNamesForSQLFilter)。
+	// 名前が多いと O(行数 × 名前数) になる。多いときは全タグを1回取って Go で比較する
+	// (O(行数))。しきい値と動作は collectTagsForFilter と同じ(maxTagNamesForSQLFilter)。
 	if len(names) <= maxTagNamesForSQLFilter {
 		for _, tagName := range names {
 			matchTags, err := findCtx.Repositories.TagReps.GetTagsByTagName(ctx, tagName)
@@ -874,8 +874,8 @@ func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContex
 		return nil, nil
 	}
 
-	// 全タグ取得 → Go 照合。collectTagsForFilter の Go 経路と同じ意味論
-	// (rep跨ぎで UpdateTime 最大の版を選び、strings.EqualFold で Tag/ID を完全一致・大小無視)。
+	// 全タグ取得 → Go で比較。collectTagsForFilter の Go 経路と同じ動作
+	// (rep跨ぎで UpdateTime 最大のバージョンを選び、strings.EqualFold で Tag/ID を完全一致・大小無視)。
 	findTagsQuery := &find.FindQuery{OnlyLatestData: true}
 	allTagsList, err := collectFromRepos([]reps.TagRepository(findCtx.Repositories.TagReps), func(tagRep reps.TagRepository) ([]reps.Tag, error) {
 		return tagRep.FindTags(ctx, findTagsQuery)
@@ -897,7 +897,7 @@ func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContex
 				break
 			}
 		}
-		// 新しい版で名前が変わって一致しなくなったら古い版の分を取り消す
+		// 新しいバージョンで名前が変わって一致しなくなったら古いバージョンの分を取り消す
 		if matched {
 			candidates[tag.ID] = tag
 		} else {
@@ -921,23 +921,23 @@ func (f *FindFilter) findTimeIsTags(ctx context.Context, findCtx *FindKyouContex
 // 数十万件の結果に対して新しいマップを作らないこと(このファイルは確保数を数えて削ってある)。
 // スライスは Repositories.findKyous が呼び出しごとに新しく作るので、他所から参照されていません。
 //
-// **全部落ちたIDはキーごと消すこと。** 空スライスを残すと、後段の
+// **全部除外されたIDはキーごと消すこと。** 空スライスを残すと、あとの
 // filterLocationKyous / filterMiForMi / overrideKyous が kyous[0] を見て panic します。
 //
 // **RepName が空の行は残すこと。** キャッシュrepへの write-through は
 // 呼び出し側が渡した Kmemo などをそのまま INSERT するので、REP_NAME 列が空のまま入る
 // (実rep名が入るのは次の UpdateCache で leaf から取り直したとき)。
-// ここで落とすと、**いま追加したばかりの記録が最大1分間ずっと一覧から消える**。
+// ここで除外すると、**いま追加したばかりの記録が最大1分間ずっと一覧から消える**。
 // 逆に残しすぎても「チェックを外したrepの、たった今書いた記録が1分だけ残る」で済む。
 // 消えるほうが明らかに重いので、判断できない行は残す。
 //
 // **書き込み側に「実在しないrep名」を入れさせないこと。** この関数は非空のrep名を
-// 「実在するが選ばれていないrep」とみなして落とすので、合成した名前を渡されると
-// 記録が黙って消える。実例: commit_tx(KFTLの送信経路)は一時リポジトリから読み直した記録を
+// 「実在するが選ばれていないrep」とみなして除外するので、合成した名前を渡されると
+// 記録が、エラーも出ずに消える。実例: commit_tx(KFTLの送信経路)は一時リポジトリから読み直した記録を
 // write-through していたが、GetXxxByTXID は `? AS REP_NAME` に temp rep の名前
 // ("KmemoTemp" / "KC_TEMP" / "lantana_temp" …)を差し込んで返すため、
 // **KFTLで書いた記録だけが一覧から丸ごと消えていた**(2026-08-19 修正)。
-// ここに `*Temp` を通す例外を足してはいけない ―― temp rep の名前は流儀がばらばらで、
+// ここに `*Temp` を通す例外を足してはいけない ―― temp rep の名前は付け方がばらばらで、
 // 名前の一覧を2箇所で維持することになる。直すのは常に書き込み側。
 // 回帰は get_kyous_tx_rep_filter_test.go が**キャッシュON/OFFの両方**で守る。
 // 落とし穴5件がなぜ生まれたか（結果側で絞ることの代償）:
@@ -967,16 +967,16 @@ func filterKyousByRepName(kyousMap map[string][]reps.Kyou, allowedRepNames map[s
 //
 // 引き直しは期間なしだと全 rep を全期間で引き、AI 会話プラグインなどはチャンクごとに全件を読み直す。
 // 期間を掛けても結果は変わらない:
-//   - SQL の期間判定は秒切り捨て同士で、後段の Go の判定（newKyouTimeFilter）の上位集合。
-//     期間外の版はどのみち sortAndTrimKyousMap が1件ずつ落とす。
-//   - 最新版を選ぶ副問い合わせには期間が掛からないので、期間外に新しい版がある記録で古い版に入れ替わらない。
+//   - SQL の期間判定は秒切り捨て同士で、あとの Go の判定（newKyouTimeFilter）を必ず含む。
+//     期間外のバージョンはどのみち sortAndTrimKyousMap が1件ずつ除外する。
+//   - 最新バージョンを選ぶ副問い合わせには期間が掛からないので、期間外に新しいバージョンがある記録で古いバージョンに入れ替わらない。
 //   - 本検索（mainQuery）は最初から同じ期間で引いている。
 //
-// 写さないもの:
+// 引き継がないもの:
 //   - PeriodOfTime（時間帯・曜日）。SQL は SQLite の 'localtime'、Go は time.Local で判定し、
-//     Android でだけ両者がずれる（main/common/fix_timezone.go）。上位集合にならないので写さない。
+//     Android でだけ両者がずれる（main/common/fix_timezone.go）。SQL の結果が Go の判定結果を必ず含むとは言えないので引き継がない。
 //   - ForMi と playing_time の検索。Mi の代表の選び方と期間の判定が本検索と別の経路（filterMiForMi・
-//     filterPlayingTimeIsKyous）で、引き直しで全射影を持ち帰る今の形に頼っているので、今までどおり期間なしで引く。
+//     filterPlayingTimeIsKyous）で、引き直しで全 data_type の行を返す今の形に頼っているので、今までどおり期間なしで引く。
 func textIDSearchCalendar(query *find.FindQuery) (*time.Time, *time.Time) {
 	if query == nil || query.ForMi || query.PlayingTime != nil {
 		return nil, nil
@@ -993,7 +993,7 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 		targetIDs = append(targetIDs, text.TargetID)
 	}
 
-	// 付随テキストに当たった記録の引き直しにも、利用者の期間を写す（textIDSearchCalendar のコメント）。
+	// 付随テキストに当たった記録の引き直しにも、利用者が指定した期間を引き継ぐ（textIDSearchCalendar のコメント）。
 	textIDCalendarStart, textIDCalendarEnd := textIDSearchCalendar(findCtx.ParsedFindQuery)
 	matchTextFindByIDQuery := &find.FindQuery{
 		IDs:               targetIDs,
@@ -1009,7 +1009,7 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 
 	// rep名の絞り込みは**検索結果**に対して行う。
 	// 検索対象repのほうで絞ろうとするとキャッシュrepを UnWrap() することになり、
-	// 生のディスクrepへ戻ってキャッシュを丸ごとバイパスする
+	// ディスク上のrepへ戻ってキャッシュを一切使わなくなる
 	// (理由は selectMatchRepsFromQuery のコメント)。
 	// nil は「未使用」。len() で判定すると全件消えるので、必ず nil で見ること
 	allowedRepNames := map[string]struct{}{}
@@ -1020,16 +1020,16 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 	}
 	filterByRepName := findCtx.ParsedFindQuery.Reps != nil
 
-	// 除外語（NotWords）の意味は「本体か付随テキストに除外語を含む記録を落とす」。実装は語の有無で2経路。
+	// 除外語（NotWords）の意味は「本体か付随テキストに除外語を含む記録を除外する」。実装は語の有無で2経路。
 	//
-	//   (A) 語なし・除外語あり: 「素通しした全体から除外語のヒットを引く」。
-	//       本検索は除外語を外した素通しで全体 S を取り、除外語を**肯定語として**検索した集合 E と、
-	//       除外語を含む付随テキストの対象を S から引く。ReKyou は E の中で委譲が働くので参照先の除外語も効く。
+	//   (A) 語なし・除外語あり: 「絞り込まない全体から除外語のヒットを引く」。
+	//       本検索は除外語を外して絞り込まずに全体 S を取り、除外語を**肯定語として**検索した集合 E と、
+	//       除外語を含む付随テキストの対象を S から引く。ReKyou は E の検索で参照先も調べるので、参照先の除外語も反映される。
 	//       E は IDs で絞らない（S は全件なので、絞ると 4000 件チャンク × rep 数の無駄になる）。
 	//   (B) 語あり・除外語あり: 本検索は従来どおり SQL の NOT LIKE（本体）＋ ReKyou 委譲で除外し、
 	//       付随テキストで合流した記録だけ本体側を再検査する（IDs で絞った肯定検索）。
-	//       (B) も (A) に統一しない理由: `foo -の` のような頻出除外語で E が巨大になり、本検索と同規模の走査と
-	//       実体化が2回になる。SQL の NOT LIKE は同じ走査の中で済む。
+	//       (B) も (A) に統一しない理由: `foo -の` のような頻出除外語で E が巨大になり、本検索と同規模のスキャンと
+	//       メモリ上への読み込みが2回になる。SQL の NOT LIKE は同じスキャンの中で済む。
 	//
 	// 除外語を肯定語として再検索する内部クエリは必ず WordsSkipIDMatch を立てる。
 	// 立てないと「ID が除外語で始まる記録」まで除外され、「除外語は ID を見ない」が破れる。
@@ -1059,7 +1059,7 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 		if err != nil {
 			return nil, err
 		}
-		// **こちらにも同じ絞り込みが要る。** 落とすと、本文がヒットした記録だけ
+		// **こちらにも同じ絞り込みが要る。** 省くと、本文がヒットした記録だけ
 		// チェックしていないrepのぶんが混ざる
 		if filterByRepName {
 			filterKyousByRepName(textMatchKyousMap, allowedRepNames)
@@ -1077,7 +1077,7 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 	if len(notWords) != 0 {
 		var excludeQuery *find.FindQuery
 		if notWordsOnly {
-			// (A) 素通しした全体から引くための集合 E。Calendar / IDs 等はコピー元のまま（S の部分集合になり安い）
+			// (A) 絞り込まない全体から引くための集合 E。Calendar / IDs 等はコピー元のまま（S の一部になるので軽い）
 			copied := *findCtx.ParsedFindQuery
 			copied.Words = notWords
 			copied.NotWords = nil
@@ -1087,7 +1087,7 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 		} else if len(targetIDs) != 0 {
 			// (B) 付随テキストで合流した記録の本体側を再検査する。
 			// ID 再検索に NotWords を直接足す案は不採用: ReKyou の委譲が IDs 付きで走り、
-			// 付随テキストが当たった ReKyou が全部落ちる。肯定検索なら ReKyou は保守的に残る
+			// 付随テキストが当たった ReKyou が全部除外される。肯定検索なら ReKyou は保守的に残る
 			excludeQuery = &find.FindQuery{
 				IDs:               targetIDs,
 				Words:             notWords,
@@ -1107,7 +1107,7 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 				delete(kyousMap, id)
 			}
 		}
-		// 付随テキストに除外語を含む記録は、本体がどうであれ落とす
+		// 付随テキストに除外語を含む記録は、本体がどうであれ除外する
 		for _, text := range findCtx.NotWordMatchTexts {
 			delete(kyousMap, text.TargetID)
 		}
@@ -1116,19 +1116,19 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 
 	// 削除済みのものは消す。
 	//
-	// IncludeDeletedData が立っているときだけ残す。既定(false)は従来どおり除外。
+	// IncludeDeletedData が立っているときだけ残す。デフォルト(false)は従来どおり除外。
 	// **IsDeleted は使わないこと。** 唯一の読み手である
 	// git_commit_log_repository_local_dir_impl.go は IsDeleted=true を
-	// 「削除済みのみを探す」という逆の意味で読んでおり、意味論が衝突する。
+	// 「削除済みのみを探す」という逆の意味で読んでおり、意味が食い違う。
 	// IncludeDeletedData は tag / text / notification の集約で既に
-	// 「削除済みも含める」の意味を持っているので、1つの旗が全層で1つの意味を保てる。
+	// 「削除済みも含める」の意味を持っているので、1つのフラグがどの層でも同じ意味になる。
 	//
 	// 利用者のクエリが TagReps.FindTags / TextReps.FindTexts へ渡ることは無い
 	// （それらは呼び出しごとに新しい FindQuery を組む）ので、
-	// ここで旗を立てても隠しタグや削除済みタグが漏れることはない。
+	// ここでフラグを立てても隠しタグや削除済みタグが漏れることはない。
 	//
 	// なお rekyou / mirekyou は rep の内部で削除済みを弾いており、
-	// git_commit_log には削除の概念そのものが無いので、この旗の対象外。
+	// git_commit_log には削除の概念そのものが無いので、このフラグの対象外。
 	if !findCtx.ParsedFindQuery.IncludeDeletedData {
 		deleteTargetIDs := []string{}
 		for id, kyous := range kyousMap {
@@ -1152,12 +1152,12 @@ func (f *FindFilter) findKyous(ctx context.Context, findCtx *FindKyouContext) ([
 
 // newKyouTimeFilter は「カレンダー期間 + 時間帯 + 曜日」の判定関数を作る。
 //
-// 検索中に変わらない値（窓の秒・許可曜日）を最初に一度だけ計算しておき、返す関数は
-// 比較だけを行う。時刻への変換と曜日スライスの走査は、検索結果が多いほど
+// 検索中に変わらない値（期間の秒・許可曜日）を最初に一度だけ計算しておき、返す関数は
+// 比較だけを行う。時刻への変換と曜日スライスのスキャンは、検索結果が多いほど
 // 無視できない負荷になるため。
 //
-// sortAndTrimKyousMap の本判定と、ForMi で RelatedTime を射影時刻へ上書きした後の
-// 再判定（refilterOverriddenKyousForMi）が同じ意味論を共有するために切り出してある。
+// sortAndTrimKyousMap の本判定と、ForMi で RelatedTime をdata_type ごとの時刻へ上書きした後の
+// 再判定（refilterOverriddenKyousForMi）が同じ動作を共有するために切り出してある。
 func newKyouTimeFilter(query *find.FindQuery) func(kyou reps.Kyou) bool {
 	filterPeriodOfTime := query.HasPeriodOfTimeFilter()
 	var filterWeekdays bool
@@ -1166,7 +1166,7 @@ func newKyouTimeFilter(query *find.FindQuery) func(kyou reps.Kyou) bool {
 	var periodStartSecond, periodEndSecond int64
 	if filterPeriodOfTime {
 		// 曜日フィルタ（nil=曜日制限なし / 非nil空=0件 / 全7曜日=制限なし）
-		// nil を len==0 や len!=7 の分岐へ落とすと全件が消えるので、必ず nil を先に外すこと
+		// nil を len==0 や len!=7 の分岐で扱うと全件が消えるので、必ず nil を先に外すこと
 		filterWeekdays = query.PeriodOfTimeWeekOfDays != nil && len(query.PeriodOfTimeWeekOfDays) != 7
 		if filterWeekdays {
 			for _, weekday := range query.PeriodOfTimeWeekOfDays {
@@ -1176,7 +1176,7 @@ func newKyouTimeFilter(query *find.FindQuery) func(kyou reps.Kyou) bool {
 			}
 		}
 
-		// 秒の解釈（epoch / 秒オブデイの二重解釈）は find パッケージのアクセサが正本:
+		// 秒の解釈（epoch か、その日の何秒目か）は find パッケージのアクセサで決める:
 		// documents/adr/0108-period-of-time-second-of-day.md
 		if sec, ok := query.PeriodStartSecondOfDay(); ok {
 			hasPeriodStart = true
@@ -1207,7 +1207,7 @@ func newKyouTimeFilter(query *find.FindQuery) func(kyou reps.Kyou) bool {
 		timeSec := int64(localTime.Hour()*3600 + localTime.Minute()*60 + localTime.Second())
 		if hasPeriodStart && hasPeriodEnd {
 			if periodStartSecond > periodEndSecond {
-				// 夜跨ぎ: timeSec >= start OR timeSec <= end
+				// 日付をまたぐ場合: timeSec >= start OR timeSec <= end
 				if timeSec < periodStartSecond && timeSec > periodEndSecond {
 					return false
 				}
@@ -1232,7 +1232,7 @@ func newKyouTimeFilter(query *find.FindQuery) func(kyou reps.Kyou) bool {
 
 func (f *FindFilter) sortAndTrimKyousMap(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
 	query := findCtx.ParsedFindQuery
-	// 数十万件規模ではマップの伸長ごとの再ハッシュが効くので、入力と同じ容量で確保しておく。
+	// 数十万件規模ではマップが大きくなるたびの再ハッシュが無視できないので、入力と同じ容量で確保しておく。
 	resultKyous := make(map[string][]reps.Kyou, len(findCtx.MatchKyousCurrent))
 
 	// Kyou1件ぶんの期間判定。検索中に変わらない値は newKyouTimeFilter が1回だけ計算済みで、
@@ -1246,13 +1246,13 @@ func (f *FindFilter) sortAndTrimKyousMap(ctx context.Context, findCtx *FindKyouC
 
 		// 単一entryの高速路。
 		//
-		// usecase.GetKyous が OnlyLatestData=true を固定し、--cache_in_memory(既定true)では
-		// 型ごとにrepが1つへ畳まれるので、実データではIDの大半がここを通る。
+		// usecase.GetKyous が OnlyLatestData=true を固定し、--cache_in_memory(デフォルトtrue)では
+		// 型ごとにrepが1つへまとめられるので、実データではIDの大半がここを通る。
 		// 1件しかないバケツに重複排除も並び替えも要らないのに、従来はIDごとに一時マップを作り、
 		// slices.Collectでスライスへ集め直してからno-opのソートをかけていた。
 		// 集め直したスライスはID 1件につき1確保で、実データ(数十万件)では無視できない。
 		//
-		// 入力スライスをそのまま持ち回るが、後段でこれを書き換えるのは overrideKyous だけで、
+		// 入力スライスをそのまま使い続けるが、あとの処理でこれを書き換えるのは overrideKyous だけで、
 		// そこは ForMi のときに他が保持していないスライスに対して行われる
 		// (Repositories.FindKyous も各リポジトリ実装も、呼び出しごとに新しいスライスを作る)。
 		if len(kyous) == 1 {
@@ -1263,10 +1263,10 @@ func (f *FindFilter) sortAndTrimKyousMap(ctx context.Context, findCtx *FindKyouC
 			continue
 		}
 
-		// 重複排除キーは「版(UpdateTime) × 射影(DataType) × 表示時刻(RelatedTime)」。
-		// 同一版の同一射影がrep間で重複したものだけを1件に潰す。
-		// 以前はRelatedTime.Unix()だけをキーにしていたため、同一IDの新旧版が同秒に衝突して
-		// スライス順(チャネル回収順=非決定的)で片方だけが残り、旧版が残った検索では
+		// 重複排除キーは「バージョン(UpdateTime) × DataType × 表示時刻(RelatedTime)」。
+		// 同じバージョン・同じDataTypeがrep間で重複したものだけを1件にまとめる。
+		// 以前はRelatedTime.Unix()だけをキーにしていたため、同一IDの新旧バージョンが同秒に衝突して
+		// スライス順(チャネルの回収順なので毎回変わりうる)で片方だけが残り、旧バージョンが残った検索では
 		// replaceLatestKyouInfosがレコードごと除外して「出たり消えたり」していた。
 		trimedKyousMap := map[kyouEntryKey]reps.Kyou{}
 		for _, kyou := range kyous {
@@ -1285,7 +1285,7 @@ func (f *FindFilter) sortAndTrimKyousMap(ctx context.Context, findCtx *FindKyouC
 			continue
 		}
 		// RelatedTime降順。同時刻はUpdateTime降順→DataTypeで決定化し、
-		// 後段のkyous[0]参照が常に最新版を見るようにする
+		// あとのkyous[0]参照が常に最新バージョンを見るようにする
 		slices.SortFunc(sortedKyous, func(a, b reps.Kyou) int {
 			if c := b.RelatedTime.Compare(a.RelatedTime); c != 0 {
 				return c
@@ -1301,8 +1301,8 @@ func (f *FindFilter) sortAndTrimKyousMap(ctx context.Context, findCtx *FindKyouC
 
 	if query.PlayingTime != nil || query.ForMi {
 		for id, kyousInID := range resultKyous {
-			// 最新版の代表射影1件に決定的に絞る(以前は不安定ソートで
-			// 開始/終了射影のどちらが残るかが実行毎に変わり、playingの表示時刻が揺れていた)。
+			// 最新バージョンの代表の1件に、毎回同じ結果になるように絞る(以前は不安定ソートで
+			// 開始/終了の行のどちらが残るかが実行毎に変わり、playingの表示時刻が毎回違っていた)。
 			// 既に1件なら選び直す余地が無いので、スライスを作り直さない。
 			if len(kyousInID) == 1 {
 				continue
@@ -1343,7 +1343,7 @@ func (f *FindFilter) filterMiForMi(ctx context.Context, findCtx *FindKyouContext
 	// IncludeCreateMi が既に false なら withoutCreatedMiFindQuery と ParsedFindQuery は
 	// 同じ内容の構造体なので、この2回目は1回目とまったく同じ行を返す。
 	// 受け側のループは `if !exist` しか見ないので何も足さない ―― 丸ごと無駄な集約検索。
-	// mi板の追加検索が4回から2回になる。
+	// miボードの追加検索が4回から2回になる。
 	if findCtx.ParsedFindQuery.IncludeCreateMi {
 		withCreatedMis, err := findCtx.Repositories.MiReps.FindMi(ctx, findCtx.ParsedFindQuery)
 		if err != nil {
@@ -1357,7 +1357,7 @@ func (f *FindFilter) filterMiForMi(ctx context.Context, findCtx *FindKyouContext
 		}
 	}
 
-	// MiReKyouもMiと同じ扱いで板に並べる。Miへ変換してから同じパイプラインに乗せる
+	// MiReKyouもMiと同じ扱いでボードに並べる。Miへ変換してから同じパイプラインに乗せる
 	mireKyouIDs := map[string]struct{}{}
 	withoutCreatedMiReKyous, err := findCtx.Repositories.MiReKyouReps.FindMiReKyou(ctx, &withoutCreatedMiFindQuery)
 	if err != nil {
@@ -1379,7 +1379,7 @@ func (f *FindFilter) filterMiForMi(ctx context.Context, findCtx *FindKyouContext
 	// IncludeCreateMi が既に false なら withoutCreatedMiFindQuery と ParsedFindQuery は
 	// 同じ内容の構造体なので、この2回目は1回目とまったく同じ行を返す。
 	// 受け側のループは `if !exist` しか見ないので何も足さない ―― 丸ごと無駄な集約検索。
-	// mi板の追加検索が4回から2回になる。
+	// miボードの追加検索が4回から2回になる。
 	if findCtx.ParsedFindQuery.IncludeCreateMi {
 		withCreatedMiReKyous, err := findCtx.Repositories.MiReKyouReps.FindMiReKyou(ctx, findCtx.ParsedFindQuery)
 		if err != nil {
@@ -1418,10 +1418,10 @@ func (f *FindFilter) filterMiForMi(ctx context.Context, findCtx *FindKyouContext
 	// 対象MiのKyouのみを抽出する
 	// 主経路(get_kyous)はOnlyLatestData=true固定でMatchKyousCurrentのキーはkyou.IDそのものだが、
 	// OnlyLatestData=falseの場合はID+UpdateTime.Unix()形式になりmi.IDで直接引けない。
-	// どちらでも動くよう、値の kyous[0].ID と照合してキーをmi.IDに正規化して格納する。
+	// どちらでも動くよう、値の kyous[0].ID を見てキーをmi.IDにそろえて格納する。
 	//
-	// Mi 1件ごとに MatchKyousCurrent を舐めると O(Mi数 × Kyou数) になる。
-	// mi板は Mi数 ≒ Kyou数 なので実質 O(K^2)。
+	// Mi 1件ごとに MatchKyousCurrent を全部調べると O(Mi数 × Kyou数) になる。
+	// miボードは Mi数 ≒ Kyou数 なので実質 O(K^2)。
 	// kyous[0].ID を引ける索引を1回だけ作って引く。
 	kyousByKyouID := make(map[string][]reps.Kyou, len(findCtx.MatchKyousCurrent))
 	for _, kyous := range findCtx.MatchKyousCurrent {
@@ -1457,9 +1457,9 @@ func (f *FindFilter) filterTagsKyous(ctx context.Context, findCtx *FindKyouConte
 		// ORの場合のフィルタリング処理。
 		//
 		// 以前は「タグ一致」「タグ無し」「合成」の3つのマップを結果件数ぶん作っていた。
-		// 求める集合は同じなので、MatchKyousCurrentを1周して残さないキーをdeleteする形に寄せてある
+		// 求める集合は同じなので、MatchKyousCurrentを1周して残さないキーをdeleteする形にしてある
 		// (Goはrange中の自キーのdeleteを許す)。数十万件ではマップ3つぶんの確保がまるごと消える。
-		// MatchKyousCurrentはsortAndTrimKyousMapが作ったばかりで他に持ち主がいないので、
+		// MatchKyousCurrentはsortAndTrimKyousMapが作ったばかりでほかから使われていないので、
 		// その場で削って問題ない。
 
 		// クエリのタグが付いているKyouのID集合
@@ -1492,15 +1492,15 @@ func (f *FindFilter) filterTagsKyous(ctx context.Context, findCtx *FindKyouConte
 	} else {
 		// ANDの場合のフィルタリング処理
 		// クエリのタグ名を基準に交差する。
-		//  - クエリ中のタグ名が1件もヒットしなければ結果は空(ANDの意味論。
-		//    以前は実在タグだけを回っていたため、存在しないタグ名が黙って無視されANDが緩んでいた)
-		//  - タグ名の照合は大文字小文字を無視(OR分岐が頼るSQLの LOWER()= と同じ意味論。
+		//  - クエリ中のタグ名が1件もヒットしなければ結果は空(ANDの動作。
+		//    以前は実在タグだけを回っていたため、存在しないタグ名が、エラーも出ずに無視され、ANDの条件が甘くなっていた)
+		//  - タグ名の比較は大文字小文字を無視(OR分岐が使うSQLの LOWER()= と同じ動作。
 		//    以前はGoの==で大小を区別しており、OR/ANDで結果が非対称だった)
 		//  - NoTags("no tags")は「タグが1つも付いていない」という仮想タグとして交差に参加する
 		queryTagNames := uniqueStrings(findCtx.ParsedFindQuery.Tags)
 
 		// クエリタグ名ごとに、そのタグを持つKyouをkyou.IDで引けるmapを作る。
-		// 突き合わせはmap参照で行うこと。
+		// 比較はmap参照で行うこと。
 		// 以前は交差の内側もループして文字列比較しており、
 		// タグAND5個 × Kyou 5,000件で約1.25億回の比較になっていた。
 		kyousByQueryTagName := make(map[string]map[string][]reps.Kyou, len(queryTagNames))
@@ -1563,8 +1563,8 @@ func (f *FindFilter) filterTagsKyous(ctx context.Context, findCtx *FindKyouConte
 // filterHideTagsKyous は非表示タグ(hide_tags)の対象を結果から消す。
 //
 // filterTagsKyous から独立したステップなのは、Tags==nil(タグ絞り込みなし)でも
-// hide_tags を単独で効かせるため。「同じ名前が tags にも入っていれば消さない」
-// 意味論は集合を作る getMatchHideTagsWhenUnchecked 側が担っており、ここは
+// hide_tags を単独で働かせるため。「同じ名前が tags にも入っていれば消さない」
+// 動作は集合を作る getMatchHideTagsWhenUnchecked 側が担っており、ここは
 // 出来上がった集合の対象を消すだけ。集合が空なら実質no-op。
 // 経緯と却下案: documents/adr/0109-hide-tags-standalone.md
 func (f *FindFilter) filterHideTagsKyous(_ context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
@@ -1649,8 +1649,8 @@ func (f *FindFilter) filterTagsTimeIs(ctx context.Context, findCtx *FindKyouCont
 	} else {
 		// ANDの場合のフィルタリング処理
 		// Kyou側(filterTagsKyous)と同じく、クエリのタグ名を基準に交差する。
-		//  - クエリ中のタグ名が1件もヒットしなければ結果は空(ANDの意味論)
-		//  - タグ名の照合は大文字小文字を無視(SQLの LOWER()= と同じ意味論)
+		//  - クエリ中のタグ名が1件もヒットしなければ結果は空(ANDの動作)
+		//  - タグ名の比較は大文字小文字を無視(SQLの LOWER()= と同じ動作)
 		//  - NoTags("no tags")は仮想タグとして交差に参加する。
 		//    以前はNoTags用の内側mapを初期化しないままnil mapへ代入しており、
 		//    タグ無しTimeIsが1件でもあるとpanicしていた
@@ -1755,7 +1755,7 @@ func (f *FindFilter) findTimeIs(ctx context.Context, findCtx *FindKyouContext) (
 		CalendarStartTime: findCtx.ParsedFindQuery.CalendarStartTime,
 		CalendarEndTime:   findCtx.ParsedFindQuery.CalendarEndTime,
 		IncludeEndTimeIs:  true,
-		// 編集前のタイトルでヒットしたり、旧版の期間で絞り込んだりしないよう、
+		// 編集前のタイトルでヒットしたり、旧バージョンの期間で絞り込んだりしないよう、
 		// IDごとの最新版のみを対象にする(findTags/findTextsGenericと同じ考慮)
 		OnlyLatestData: true,
 	}
@@ -1777,9 +1777,9 @@ func (f *FindFilter) findTimeIs(ctx context.Context, findCtx *FindKyouContext) (
 		return nil, fmt.Errorf("error at find timeiss: %w", err)
 	}
 
-	// 本文ヒット由来のID検索は、leaf rep を直叩きせず集約入口を通す。
+	// 本文ヒット由来のID検索は、leaf rep を直接呼び出さず、まとめ役の repositories を通す。
 	// IDリストはヒット数ぶん膨らみ、leaf の FindTimeIs はIDを分割しないので、
-	// TimeIs の2射影ぶんバインド変数が上限(SQLITE_MAX_VARIABLE_NUMBER)を超えると
+	// TimeIs の2つの data_type（開始・終了）ぶんのバインド変数が上限(SQLITE_MAX_VARIABLE_NUMBER)を超えると
 	// 検索が丸ごとエラーになる。集約の TimeIsReps.FindTimeIs は findChunkedByIDs で分割する。
 	// findTimeIs はリクエスト本流(find_filter.go:195)から呼ばれ threads.Go の入れ子にならない。
 	if len(targetIDs) != 0 {
@@ -1811,7 +1811,7 @@ func (f *FindFilter) findTimeIs(ctx context.Context, findCtx *FindKyouContext) (
 	return nil, nil
 }
 
-// mapFilterGPSWindow は地図条件の判定で GPS の点を読む窓を決める。isAllDays なら全日を読む。
+// mapFilterGPSWindow は地図条件の判定で GPS の点を読む期間を決める。isAllDays なら全日を読む。
 //   - 開始だけ: 開始日の 0:00:00 から 23:59:59 まで
 //   - 開始と終了: 開始から、終了日の 23:59:59 まで
 //   - それ以外（終了だけを含む）: 全日
@@ -1845,8 +1845,8 @@ func loadGPSLogsForMapFilter(ctx context.Context, gpsLogReps []reps.GPSLogReposi
 
 // startGPSLogLoadForMapFilter は、地図条件（半径が正）があれば GPS の点の読み込みを goroutine で始める。
 //
-// 以前は本検索・後段の絞り込みが終わってから直列に読んでいた。GPS の点は検索結果に依らず、
-// 読む窓も同じ ParsedFindQuery から同じ規則（mapFilterGPSWindow）で決まるので、先に読み始めても点の集合は同じ。
+// 以前は本検索・あとの絞り込みが終わってから直列に読んでいた。GPS の点は検索結果に依らず、
+// 読む期間も同じ ParsedFindQuery から同じ規則（mapFilterGPSWindow）で決まるので、先に読み始めても点の集合は同じ。
 // 期間の無い地図条件は GPX を全部読むので、本検索の裏に隠せるかどうかで時間が大きく変わる。
 //
 // 結果はバッファ1のチャネルに1つだけ置く。検索が途中のエラーで戻って誰も受け取らなくても goroutine は詰まらない。
@@ -1867,7 +1867,7 @@ func startGPSLogLoadForMapFilter(ctx context.Context, findCtx *FindKyouContext) 
 
 // receiveGPSLogsForMapFilter は地図条件の GPS の点を返す。startGPSLogLoadForMapFilter が読み始めていれば
 // その結果を待って受け取り、読み始めていなければ（FindKyouContext を直に組むテストなど）ここで読む。
-// 待った時間は段 gps_wait、裏で読むのにかかった時間は gps_load として計測の行に載せる。
+// 待った時間は処理 gps_wait、裏で読むのにかかった時間は gps_load として計測の行に載せる。
 func receiveGPSLogsForMapFilter(ctx context.Context, findCtx *FindKyouContext) ([]reps.GPSLog, error) {
 	if findCtx.gpsLogsForMapFilter == nil {
 		return loadGPSLogsForMapFilter(ctx, []reps.GPSLogRepository(findCtx.Repositories.GPSLogReps), findCtx.ParsedFindQuery)
@@ -1888,8 +1888,8 @@ func (f *FindFilter) filterLocationKyous(ctx context.Context, findCtx *FindKyouC
 	matchKyous := map[string][]reps.Kyou{}
 
 	// radius, latitude, longitudeを取得
-	// 半径が未指定(0以下)の場合は絞り込まずに素通しする。
-	// 以前はradius=0のまま距離判定に使われ、全Kyouが黙って消えていた
+	// 半径が未指定(0以下)の場合は絞り込まない。
+	// 以前はradius=0のまま距離判定に使われ、全Kyouが、エラーも出ずに消えていた
 	if *findCtx.ParsedFindQuery.MapRadius <= 0 {
 		return nil, nil
 	}
@@ -1910,7 +1910,7 @@ func (f *FindFilter) filterLocationKyous(ctx context.Context, findCtx *FindKyouC
 	matchGPSLogSetList := [][]reps.GPSLog{}
 
 	// 圏内の点の前後両方の区間を滞在区間とする。
-	// 以前は「圏内点→次点」しか追加されず、圏外→圏内の入りの区間が落ち、
+	// 以前は「圏内点→次点」しか追加されず、圏外→圏内の入りの区間が抜け、
 	// 最後の点だけが圏内の場合は区間が1つも作られず全Kyouが消えていた
 	preTrue := false // 一つ前の点が圏内だった
 	for i := range matchGPSLogs {
@@ -1954,7 +1954,7 @@ func (f *FindFilter) overrideKyous(_ context.Context, findCtx *FindKyouContext) 
 	for _, mi := range findCtx.MatchMisAtFilterMi {
 		kyous, exist := findCtx.MatchKyousCurrent[mi.ID]
 		if exist {
-			// MiReKyou由来のものはクライアントがtyped_mirekyouを引けるよう接頭辞を変える
+			// MiReKyou由来のものはクライアントがtyped_mirekyouを引けるようプレフィックスを変える
 			dataTypePrefix := "mi"
 			if _, isMiReKyou := findCtx.MiReKyouIDs[mi.ID]; isMiReKyou {
 				dataTypePrefix = "mirekyou"
@@ -1974,7 +1974,7 @@ func (f *FindFilter) overrideKyous(_ context.Context, findCtx *FindKyouContext) 
 				kyous[0].RelatedTime = *mi.LimitTime
 			} else {
 				// ソート基準の時刻(見積開始等)が未設定のMiは作成日時にフォールバックする。
-				// 以前は_createを名乗りながらUpdateTimeを入れており、表示時刻が作成日時とずれていた
+				// 以前は_createとしながらUpdateTimeを入れており、表示時刻が作成日時とずれていた
 				kyous[0].DataType = dataTypePrefix + "_create"
 				kyous[0].RelatedTime = mi.CreateTime
 			}
@@ -1985,15 +1985,15 @@ func (f *FindFilter) overrideKyous(_ context.Context, findCtx *FindKyouContext) 
 }
 
 // refilterOverriddenKyousForMi は、overrideKyous が RelatedTime を mi_sort_type の
-// 射影時刻（期限・見積開始など）へ上書きした後に、カレンダー期間・時間帯・曜日の
+// data_type ごとの時刻（期限・見積開始など）へ上書きした後に、カレンダー期間・時間帯・曜日の
 // フィルタを上書き後の時刻でもう一度適用する。
 //
 // sortAndTrimKyousMap の判定は上書き前の時刻に対して行われるため、ここで再判定
 // しないと「判定した時刻」と「表示される時刻」が別物になり、for_mi + 期間/時間帯
-// 指定の検索で窓の外の時刻を持つ行が返る（指摘 S1'）。
-// 「for_mi の期間・時間帯・曜日フィルタは mi_sort_type の射影時刻に対して掛かる」が仕様。
+// 指定の検索で期間の外の時刻を持つ行が返る（指摘 S1'）。
+// 「for_mi の期間・時間帯・曜日フィルタは mi_sort_type に対応する時刻に対して掛かる」が仕様。
 //
-// 落ちた ID はキーごと削除する（空スライスを残すと後段の kyous[0] 参照が panic する）。
+// 除外した ID はキーごと削除する（空スライスを残すとあとの kyous[0] 参照が panic する）。
 func (f *FindFilter) refilterOverriddenKyousForMi(_ context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
 	query := findCtx.ParsedFindQuery
 	if !query.ForMi {
@@ -2118,9 +2118,9 @@ func sortResultKyousByKey(kyous []reps.Kyou) {
 	// 巡回置換で本体を並べ替える。keys[i].index は「位置 i に来るべき元の位置」。
 	//
 	// **単純な swap ループにしてはいけない** ―― `swap(kyous[i], kyous[keys[i].index])` を
-	// 回す書き方は逆順列を適用してしまい、並びが静かに変わる
-	// (sort_result_kyous_test.go の参照実装との突き合わせで落ちる)。
-	// 巡回をたどって「次に来るべき要素」を引き寄せる形にすると、
+	// 回す書き方は逆順列を適用してしまい、エラーも出ずに並びが変わる
+	// (sort_result_kyous_test.go の参照実装との比較で失敗する)。
+	// 巡回をたどって「次に来るべき要素」を持ってくる形にすると、
 	// 各要素はちょうど1回だけ動き、一時領域も1件ぶんで済む。
 	for i := range keys {
 		if keys[i].index == int32(i) {
@@ -2142,15 +2142,15 @@ func sortResultKyousByKey(kyous []reps.Kyou) {
 }
 
 // dedupAdjacentResultKyous は並べ替え済み(RelatedTime秒降順・同着ID昇順)の結果から、
-// (ID, DataType, RelatedTimeナノ秒) が完全一致する重複行を畳む。
+// (ID, DataType, RelatedTimeナノ秒) が完全一致する重複行をまとめる。
 //
-// 同一IDから複数entryが正当に出るケースがあるため、**素のID重複排除は不可**:
+// 同一IDから複数entryが正当に出るケースがあるため、**IDだけでの重複排除は不可**:
 // TimeIs は同じIDから timeis_start / timeis_end の2行が出る(DataTypeが違う)。
 // そのため複合キーで、かつソート順により同一(秒,ID)のランは連続することを利用して
 // ラン内だけを線形に見る(ラン長は実データで高々数件)。in-placeで詰めるので追加確保ゼロ。
 //
 // 上流の kyouEntryKey(sortAndTrimKyousMap) は (UpdateTime, DataType, RelatedTime) で
-// IDバケツ内の重複を畳むが、経路の合流(本文ヒットの2本目検索など)でIDバケツを
+// IDバケツ内の重複をまとめるが、経路の合流(本文ヒットの2本目検索など)でIDバケツを
 // またいだ完全重複が残ることがあり、ここが最終防衛線になる（指摘 C2 の一部）。
 func dedupAdjacentResultKyous(kyous []reps.Kyou) []reps.Kyou {
 	if len(kyous) < 2 {
@@ -2185,7 +2185,7 @@ func (f *FindFilter) findTexts(ctx context.Context, findCtx *FindKyouContext) ([
 }
 
 // findNotWordTexts は除外語を**含む**付随テキストを集める（除外語を肯定語として検索する）。
-// findKyous がその TargetID を結果から落とす。ID が除外語で始まるテキストまで拾わないよう ID 照合は切る。
+// findKyous がその TargetID を結果から除外する。ID が除外語で始まるテキストまで当たらないよう、ID は見ない。
 func (f *FindFilter) findNotWordTexts(ctx context.Context, findCtx *FindKyouContext) ([]*message.GkillError, error) {
 	return f.findTextsGeneric(ctx, findCtx,
 		findCtx.ParsedFindQuery.NotWords, nil, false, true,
@@ -2193,7 +2193,7 @@ func (f *FindFilter) findNotWordTexts(ctx context.Context, findCtx *FindKyouCont
 }
 
 // findTextsGeneric は付随テキスト(Text rep)を語で検索して targetMap に最新版だけ集める。
-// skipIDMatch は肯定語で ID を照合しない指示（find.FindQuery.WordsSkipIDMatch）。
+// skipIDMatch は肯定語で ID を見ない指示（find.FindQuery.WordsSkipIDMatch）。
 func (f *FindFilter) findTextsGeneric(
 	ctx context.Context, findCtx *FindKyouContext,
 	words, notWords []string, wordsAnd bool, skipIDMatch bool,
@@ -2276,7 +2276,7 @@ func (f *FindFilter) replaceLatestKyouInfos(ctx context.Context, findCtx *FindKy
 
 	// キャッシュ設定(DisableLatestDataRepositoryCache)によらず同じ規則で判定する。
 	// 以前は2ブランチに分かれており、Playing判定の粒度(Equal=ナノ秒 vs Unix=秒)、
-	// アドレス未登録時の扱い(素通し vs 全除外)、保持件数(1件 vs 同UpdateTime全件)が
+	// アドレス未登録時の扱い(そのまま残す vs 全除外)、保持件数(1件 vs 同UpdateTime全件)が
 	// 食い違っていて、キャッシュ設定で検索結果が変わっていた。
 	for id, currentKyou := range findCtx.MatchKyousCurrent {
 		if len(currentKyou) == 0 {
@@ -2292,9 +2292,9 @@ func (f *FindFilter) replaceLatestKyouInfos(ctx context.Context, findCtx *FindKy
 		}
 
 		// マッチした中の最新がグローバル最新(LatestDataRepositoryAddress)でなければ、
-		// 最新版は別rep(非表示/未同期rep)にあり検索には古い版しか載っていない。
+		// 最新バージョンは別rep(非表示/未同期rep)にあり検索には古いバージョンしか載っていない。
 		// 検索条件に合う最新版が存在しないのでレコードごと除外する。
-		// アドレス表に載らないrep種(plugin/git/gpsなど)は hasLatestData=false のまま素通しする
+		// アドレス表に載らないrep種(plugin/git/gpsなど)は hasLatestData=false のままそのまま残す
 		// (以前はキャッシュ無効時に無条件で除外され、プラグイン由来のKyouが全滅していた)。
 		// 判定粒度はアドレス表の格納精度(Unix秒)に合わせる。
 		latestData, hasLatestData := latestDataAddressReader.Get(id)
@@ -2308,12 +2308,12 @@ func (f *FindFilter) replaceLatestKyouInfos(ctx context.Context, findCtx *FindKy
 			}
 		}
 
-		// 最新版(newestUpdateTime)のentryのみ残す。TimeIsのstart/end・ForMi時のMiの各射影は
-		// 同一UpdateTimeなので全部残り、他repの古い版entryだけが落ちる。
+		// 最新バージョン(newestUpdateTime)のentryのみ残す。TimeIsのstart/end・ForMi時のMiのdata_typeごとの行は
+		// 同一UpdateTimeなので全部残り、他repの古いバージョンentryだけが除外される。
 		isMiData := strings.HasPrefix(currentKyou[0].DataType, "mi") && findCtx.ParsedFindQuery.ForMi
 		isTimeIsData := strings.HasPrefix(currentKyou[0].DataType, "timeis")
 		if isTimeIsData || isMiData {
-			// 全部が最新版(古い版entryが1件も無い)なら、選び直す必要が無いのでそのまま使う。
+			// 全部が最新バージョン(古いバージョンentryが1件も無い)なら、選び直す必要が無いのでそのまま使う。
 			// 実データではこちらが普通で、作り直すとID 1件につき1確保になる。
 			allLatest := true
 			for _, kyou := range currentKyou {
@@ -2335,11 +2335,11 @@ func (f *FindFilter) replaceLatestKyouInfos(ctx context.Context, findCtx *FindKy
 			latestKyousMap[id] = latestVersionKyous
 		} else if len(currentKyou) == 1 {
 			// 候補が1件なら newestKyouEntry の戻り値はその1件そのものなので、
-			// 1要素スライスを作り直さずに入力をそのまま持ち回る。
+			// 1要素スライスを作り直さずに入力をそのまま使う。
 			// 実データではIDの大半がここを通る。
 			latestKyousMap[id] = currentKyou
 		} else {
-			// 射影を持たない型は最新版の代表1件に決定的に絞る
+			// 1件が1行でしか出ない型は、最新バージョンの代表1件に、毎回同じ結果になるように絞る
 			latestKyousMap[id] = []reps.Kyou{newestKyouEntry(currentKyou)}
 		}
 	}

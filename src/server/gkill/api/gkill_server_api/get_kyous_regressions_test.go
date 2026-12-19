@@ -1,9 +1,9 @@
 package gkill_server_api
 
-// FindQuery の Use* フラグ全廃（値が非nilならそのフィルタが有効、という意味論への移行）に
+// FindQuery の Use* フラグ全廃（値が非nilならそのフィルタが有効、という動作への変更）に
 // ともなう /api/get_kyous の回帰テスト。
 //
-// ファイル名を handle_ で始めていないのは、資料の機械検査（verify_docs）が
+// ファイル名を handle_ で始めていないのは、資料の自動チェック（verify_docs）が
 // handle_*.go の本数を「ハンドラ数」として数えているため。
 // get_device_cache_test.go が同じ理由で handle_ を外している。
 
@@ -25,7 +25,7 @@ import (
 // regressionTestPasswordHash は空文字列のSHA-256。既存のハンドラテストと同じ値。
 const regressionTestPasswordHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
-// getKyousWithQuery は検索条件を渡して /api/get_kyous を叩く。
+// getKyousWithQuery は検索条件を渡して /api/get_kyous を呼び出す。
 func getKyousWithQuery(t *testing.T, tsURL string, sessionID string, query *find.FindQuery) req_res.GetKyousResponse {
 	t.Helper()
 
@@ -155,7 +155,7 @@ func attachTestTagToTarget(t *testing.T, tsURL string, sessionID string, targetI
 
 // writeUnstartablePluginManifest は、存在しない実行ファイルを指す manifest.json を
 // {gkillHomeDir}/plugins/{userID}/{pluginName}/ へ置く。
-// PluginManager はこのディレクトリを走査してプラグインを発見するので、
+// PluginManager はこのディレクトリをスキャンしてプラグインを発見するので、
 // 検索時に必ず起動失敗するプラグインを1つ用意できる。
 func writeUnstartablePluginManifest(t *testing.T, gkillHomeDir string, userID string, pluginName string) {
 	t.Helper()
@@ -187,14 +187,14 @@ func writeUnstartablePluginManifest(t *testing.T, gkillHomeDir string, userID st
 //
 // errors に載せるとハンドラもクライアントも検索全体を失敗扱いにして結果を捨てるため、
 // プラグイン1つの障害で他のrepの検索結果まで消えてしまう。
-// 一方で黙って落とすと「静かな欠落」になるので、MSG000088 の警告は必ず付く。
+// 一方で何も知らせずに外すと欠けていることに気づけないので、MSG000088 の警告は必ず付く。
 func TestHandleGetKyous_PluginFindFailureIsWarningNotError(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
 
-	// PluginManager はユーザ初回の GetRepositories で走査して結果をキャッシュするので、
+	// PluginManager はユーザ初回の GetRepositories でスキャンして結果をキャッシュするので、
 	// manifest.json は最初のリクエストより前に置く必要がある。
-	// 置き場は setupTestGkillServerAPI が GKILL_HOME ごと向けた一時ホーム（実運用の $HOME/gkill は走査しない）
+	// 置く場所は setupTestGkillServerAPI が GKILL_HOME ごと向けた一時ホーム（実運用の $HOME/gkill はスキャンしない）
 	writeUnstartablePluginManifest(t, gkill_options.GkillHomeDir, "admin", "unstartable_test_plugin")
 
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", regressionTestPasswordHash)
@@ -228,7 +228,7 @@ func TestHandleGetKyous_PluginFindFailureIsWarningNotError(t *testing.T) {
 }
 
 // playing_time は *time.Time。null（未指定）なら実行中フィルタを掛けず、
-// 非nilならその時刻を跨いでいる計測だけに絞る。
+// 非nilならその時刻をまたいでいる計測だけに絞る。
 //
 // Use* フラグ廃止前は use_playing の真偽で切り替えていたため、
 // 「playing_time は送るがフィルタは使わない」という組み合わせがありえた。
@@ -263,7 +263,7 @@ func TestHandleGetKyous_PlayingTimeNullMeansNoPlayingFilter(t *testing.T) {
 		t.Error("playing_time=null では実行中フィルタを掛けてはいけない（終了済みのTimeIsも返るべき）")
 	}
 
-	// playing_time 指定（非nil）→ その時刻を跨いでいる計測だけ
+	// playing_time 指定（非nil）→ その時刻をまたいでいる計測だけ
 	playingTime := now.Add(-30 * time.Minute)
 	withPlaying := getKyousWithQuery(t, tsURL, sessionID, &find.FindQuery{
 		CalendarStartTime: &calendarStart,
@@ -275,10 +275,10 @@ func TestHandleGetKyous_PlayingTimeNullMeansNoPlayingFilter(t *testing.T) {
 	}
 	idsWithPlaying := kyouIDSet(withPlaying.Kyous)
 	if !idsWithPlaying[runningTimeIsID] {
-		t.Error("playing_time を跨いでいる計測中のTimeIsが返っていない")
+		t.Error("playing_time をまたいでいる計測中のTimeIsが返っていない")
 	}
 	if idsWithPlaying[endedTimeIsID] {
-		t.Error("playing_time を跨いでいない終了済みのTimeIsが返っている")
+		t.Error("playing_time をまたいでいない終了済みのTimeIsが返っている")
 	}
 }
 
@@ -286,7 +286,7 @@ func TestHandleGetKyous_PlayingTimeNullMeansNoPlayingFilter(t *testing.T) {
 //
 // タグ取得（getAllTags）の起動条件は
 // `containsNoTags(Tags) || (HasTimeIsFilter() && containsNoTags(TimeIsTags))` になっている
-// （RelatedTagIDs の読み手は NoTags 分岐しか無いので、それ以外では走らせない）。
+// （RelatedTagIDs の読み手は NoTags 分岐しか無いので、それ以外では取得しない）。
 // 以前は Kyouタグ側の条件だけを見ていたため、tags 未使用 + TimeIsタグ検索のとき
 // 「どのTimeIsにタグが付いているか」の集合（RelatedTagIDs）が空のままになり、
 // 全TimeIsが「タグなし」と判定されていた。

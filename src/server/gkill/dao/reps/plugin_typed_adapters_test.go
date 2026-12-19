@@ -21,7 +21,7 @@ var allTypedProvides = []gkill_plugin.PluginProvidedKind{
 	gkill_plugin.PluginProvidesNotification,
 }
 
-// countPluginCommands は偽プラグインが受け取ったコマンドの回数を返す。
+// countPluginCommands はテスト用プラグインが受け取ったコマンドの回数を返す。
 func countPluginCommands(t *testing.T, statePath string, command string) int {
 	t.Helper()
 	b, err := os.ReadFile(statePath + ".commands")
@@ -40,11 +40,11 @@ func countPluginCommands(t *testing.T, statePath string, command string) int {
 	return count
 }
 
-// TestPluginTypedIndex_BuildsFromSingleFindKyous は本機能の中核不変条件を守る。
+// TestPluginTypedIndex_BuildsFromSingleFindKyous はこの機能で必ず守る条件を確かめる。
 //
-// 全アダプタの読み取りメソッドを何度叩いても、プラグインへの find_kyous は
-// 索引の構築ぶんしか飛ばない。ここが壊れると、Dnoteで万件規模の一覧を舐めた瞬間に
-// 直列stdio呼び出しが件数ぶん発生し、プラグインプロセスが殺され続ける。
+// 全アダプタの読み取りメソッドを何度呼び出しても、プラグインへの find_kyous は
+// 索引の構築ぶんしか発生しない。ここが守られないと、Dnoteで万件規模の一覧を読んだ瞬間に
+// stdio呼び出しが件数ぶん1件ずつ順に発生し、プラグインプロセスが強制終了され続ける。
 func TestPluginTypedIndex_BuildsFromSingleFindKyous(t *testing.T) {
 	fake := newFakePluginRepositoryWithProvides(t, behaviorTyped, allTypedProvides)
 	ctx := context.Background()
@@ -63,7 +63,7 @@ func TestPluginTypedIndex_BuildsFromSingleFindKyous(t *testing.T) {
 		t.Fatalf("索引構築の find_kyous = %d回, want 1", buildCount)
 	}
 
-	// 読み取りを大量に叩く
+	// 読み取りを大量に呼び出す
 	for i := range 200 {
 		id := fmt.Sprintf("typed-%d", i%fakeTypedKyouCount)
 		if _, err := adapters.KC.GetKC(ctx, id, nil); err != nil {
@@ -91,14 +91,14 @@ func TestPluginTypedIndex_BuildsFromSingleFindKyous(t *testing.T) {
 
 	afterCount := countPluginCommands(t, fake.statePath, "find_kyous")
 	if afterCount != buildCount {
-		t.Errorf("読み取り1400回で find_kyous が %d回 → %d回 に増えた。アダプタがプラグインへ往復している", buildCount, afterCount)
+		t.Errorf("読み取り1400回で find_kyous が %d回 → %d回 に増えた。アダプタがプラグインへ問い合わせている", buildCount, afterCount)
 	}
 }
 
 // TestPluginTypedIndex_MissDoesNotCallPlugin は、索引に無いIDを大量に引いても
-// プラグインへの往復が増えないことを確認する。
+// プラグインへの問い合わせが増えないことを確認する。
 // 1件ずつ聞きに行く実装にすると、プラグインを入れ替えた直後に
-// 画面の行数ぶんの直列stdio呼び出しが発生する。
+// 画面の行数ぶんのstdio呼び出しが1件ずつ順に発生する。
 func TestPluginTypedIndex_MissDoesNotCallPlugin(t *testing.T) {
 	fake := newFakePluginRepositoryWithProvides(t, behaviorTyped, allTypedProvides)
 	ctx := context.Background()
@@ -119,7 +119,7 @@ func TestPluginTypedIndex_MissDoesNotCallPlugin(t *testing.T) {
 		}
 	}
 
-	// 非同期の温め直しが走りうるので、最短間隔(30秒)に守られて増えないことを見る
+	// 非同期の再構築が走りうるので、最短間隔(30秒)に守られて増えないことを見る
 	time.Sleep(50 * time.Millisecond)
 	after := countPluginCommands(t, fake.statePath, "find_kyous")
 	if after != before {
@@ -128,7 +128,7 @@ func TestPluginTypedIndex_MissDoesNotCallPlugin(t *testing.T) {
 }
 
 // TestPluginTypedIndex_RefreshRateLimited は、UpdateCacheが
-// Reps/Tag/Text/Notification相当で4連発してもプラグインを1回しか叩かないことを確認する。
+// Reps/Tag/Text/Notification相当で4連発してもプラグインを1回しか呼び出さないことを確認する。
 func TestPluginTypedIndex_RefreshRateLimited(t *testing.T) {
 	fake := newFakePluginRepositoryWithProvides(t, behaviorTyped, allTypedProvides)
 	ctx := context.Background()
@@ -148,15 +148,15 @@ func TestPluginTypedIndex_RefreshRateLimited(t *testing.T) {
 
 	count := countPluginCommands(t, fake.statePath, "find_kyous")
 	if count != 1 {
-		t.Errorf("UpdateCache 6回で find_kyous = %d回, want 1（最短間隔が効いていない）", count)
+		t.Errorf("UpdateCache 6回で find_kyous = %d回, want 1（最短間隔が守られていない）", count)
 	}
 }
 
 // TestPluginTypedAdapters_TypedUpdateTimeMatchesKyou は、
 // 型別データとKyouの更新時刻が完全に一致することを確認する。
 //
-// クライアントは「KyouのUpdateTimeと秒精度で一致する版」を選んで表示するので、
-// ここがずれると typed_kc が null のままになり、Dnoteが黙って0になる。
+// クライアントは「KyouのUpdateTimeと秒精度で一致するバージョン」を選んで表示するので、
+// ここがずれると typed_kc が null のままになり、Dnoteの集計がエラーも出ずに0になる。
 func TestPluginTypedAdapters_TypedUpdateTimeMatchesKyou(t *testing.T) {
 	fake := newFakePluginRepositoryWithProvides(t, behaviorTyped, allTypedProvides)
 	ctx := context.Background()
@@ -180,7 +180,7 @@ func TestPluginTypedAdapters_TypedUpdateTimeMatchesKyou(t *testing.T) {
 		t.Fatalf("GetKCHistories = %d件, want 1", len(kcs))
 	}
 	if !kcs[0].UpdateTime.Equal(kyou.UpdateTime) {
-		t.Errorf("KC.UpdateTime = %v, Kyou.UpdateTime = %v（一致していないとクライアントが型別データを拾えない）", kcs[0].UpdateTime, kyou.UpdateTime)
+		t.Errorf("KC.UpdateTime = %v, Kyou.UpdateTime = %v（一致していないとクライアントが型別データを見つけられない）", kcs[0].UpdateTime, kyou.UpdateTime)
 	}
 	if kcs[0].Title != "歩数0" || kcs[0].NumValue.String() != "1000" {
 		t.Errorf("KC = %+v, want 歩数0/1000", kcs[0])
@@ -229,7 +229,7 @@ func TestPluginAttachedAdapters_DerivedIDsAreStable(t *testing.T) {
 
 // TestPluginAttachedAdapters_TagNamesAreListed は、プラグインのタグが
 // タグ一覧に載ることを確認する。
-// これが載らないと、rykvの既定の絞り込み「タグ無し」から漏れて何も表示されなくなる。
+// これが載らないと、rykvのデフォルトの絞り込み「タグ無し」から漏れて何も表示されなくなる。
 func TestPluginAttachedAdapters_TagNamesAreListed(t *testing.T) {
 	fake := newFakePluginRepositoryWithProvides(t, behaviorTyped, allTypedProvides)
 	ctx := context.Background()
@@ -258,7 +258,7 @@ func TestPluginAttachedAdapters_TagNamesAreListed(t *testing.T) {
 //
 // 型別が返すと replaceLatestKyouInfos の対象になり、
 // UpdateTimeが揺れた瞬間にレコードごと検索結果から消える。
-// 付随が返さないと、--cache_in_memory=false でタグ・テキストが全部落ちる。
+// 付随が返さないと、--cache_in_memory=false でタグ・テキストが全部失われる。
 func TestPluginTypedAdapters_LatestDataAddress(t *testing.T) {
 	fake := newFakePluginRepositoryWithProvides(t, behaviorTyped, allTypedProvides)
 	ctx := context.Background()
@@ -280,7 +280,7 @@ func TestPluginTypedAdapters_LatestDataAddress(t *testing.T) {
 		t.Fatalf("Tag.GetLatestDataRepositoryAddress: %v", err)
 	}
 	if len(tagAddresses) == 0 {
-		t.Error("付随アダプタのアドレスが0件。--cache_in_memory=false でタグが全部落ちる")
+		t.Error("付随アダプタのアドレスが0件。--cache_in_memory=false でタグが全部失われる")
 	}
 	for _, address := range tagAddresses {
 		if address.TargetIDInData == nil || *address.TargetIDInData == "" {
@@ -333,7 +333,7 @@ func TestPluginTypedAdapters_CloseIsNoop(t *testing.T) {
 
 // TestPluginTypedRepositories_NoProvidesRegistersNothing は、
 // providesを書いていないプラグインではアダプタが1つも作られず、
-// UpdateCacheがプラグインを叩かないことを確認する（既存プラグインの後方互換）。
+// UpdateCacheがプラグインを呼び出さないことを確認する（既存プラグインの後方互換）。
 func TestPluginTypedRepositories_NoProvidesRegistersNothing(t *testing.T) {
 	fake := newFakePluginRepository(t, behaviorTyped)
 	ctx := context.Background()
@@ -427,9 +427,9 @@ func TestPluginTypedAdapter_FindKyousFiltersByWord(t *testing.T) {
 		t.Errorf("FindKyous(typed-2) = %v, want ID 前方一致で typed-2 だけ", ids)
 	}
 	if ids := count(&find.FindQuery{Words: []string{"ped-2"}}); len(ids) != 0 {
-		t.Errorf("FindKyous(ped-2) = %v, want ID の途中の部分一致では当たらない", ids)
+		t.Errorf("FindKyous(ped-2) = %v, want ID の途中の部分一致では一致しない", ids)
 	}
-	// 語なし（非nil空）は素通し
+	// 語なし（非nil空）はそのまま通す
 	if ids := count(&find.FindQuery{Words: []string{}, NotWords: []string{}}); len(ids) != fakeTypedKyouCount {
 		t.Errorf("FindKyous(語なし) = %v, want 全件", ids)
 	}
@@ -525,7 +525,7 @@ func TestPluginTimeIsAdapter_FindKyousFiltersByPlayingTime(t *testing.T) {
 			}
 		}
 		// FindTimeIs（メモ帳の打刻終了・共有・HTML 出力が直に呼ぶ経路）も同じ条件で絞る。
-		// 絞らないと終了済みのプラグインの打刻が終了の対象に選ばれ、プラグインの ID へ native の版が書かれる。
+		// 絞らないと終了済みのプラグインの打刻が終了の対象に選ばれ、プラグインの ID へ native のバージョンが書かれる。
 		timeiss, err := adapters.TimeIs.FindTimeIs(context.Background(), &find.FindQuery{PlayingTime: &at})
 		if err != nil {
 			t.Fatalf("%s: FindTimeIs: %v", c.name, err)
@@ -577,7 +577,7 @@ func TestPluginTimeIsAdapter_FindKyousIncludesEndOnlyWhenAsked(t *testing.T) {
 	}
 }
 
-// Lantana は native と同じく気分値（MOOD）を文字列として照合する。
+// Lantana は native と同じく気分値（MOOD）を文字列として比べる。
 // 以前は「ワード条件が有効なら0件」で、除外語だけの検索でも消えていた（native は残る）。
 func TestPluginTypedFindWordText_Lantana(t *testing.T) {
 	record := &pluginTypedRecord{ID: "lantana-1", Lantana: &Lantana{ID: "lantana-1", Mood: 7}}

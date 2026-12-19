@@ -108,14 +108,14 @@ func accountColumns(t *testing.T, filename string) map[string]bool {
 	return columns
 }
 
-// TestOldSchemaRefusesToOpenWithoutMigrate は、DAO が古い版を開いた瞬間に移行せず、
+// TestOldSchemaRefusesToOpenWithoutMigrate は、DAO が古いバージョンを開いた瞬間に移行せず、
 // ErrMigrationRequired で止まって DB を書き換えないことを確認する。
 // 開いた瞬間に移行すると、バックアップの無いまま全員のパスワードが無効化される（ADR-0224）。
 func TestOldSchemaRefusesToOpenWithoutMigrate(t *testing.T) {
 	oldHash := testCredential
 	cases := map[string]string{
-		"版の行が 1.0.0":      newSchema100AccountDB(t, map[string]*string{"admin": &oldHash}),
-		"版の行が無い 1.0.0 の形": newSchema100AccountDBWithoutVersionRow(t, map[string]*string{"admin": &oldHash}),
+		"バージョンの行が 1.0.0":      newSchema100AccountDB(t, map[string]*string{"admin": &oldHash}),
+		"バージョンの行が無い 1.0.0 の形": newSchema100AccountDBWithoutVersionRow(t, map[string]*string{"admin": &oldHash}),
 	}
 	for name, filename := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -149,8 +149,8 @@ func TestAccountSchemaMigrationNeeded(t *testing.T) {
 		filename string
 		want     bool
 	}{
-		{"版の行が 1.0.0", newSchema100AccountDB(t, map[string]*string{"admin": &oldHash}), true},
-		{"版の行が無い 1.0.0 の形", newSchema100AccountDBWithoutVersionRow(t, map[string]*string{"admin": &oldHash}), true},
+		{"バージョンの行が 1.0.0", newSchema100AccountDB(t, map[string]*string{"admin": &oldHash}), true},
+		{"バージョンの行が無い 1.0.0 の形", newSchema100AccountDBWithoutVersionRow(t, map[string]*string{"admin": &oldHash}), true},
 		{"現行", current, false},
 	}
 	for _, c := range cases {
@@ -235,8 +235,8 @@ func TestMigrateFrom100ResetsAllPasswords(t *testing.T) {
 // TestMigrateFrom100WithoutVersionRow は、バージョン行が無いだけの旧DBを
 // 「新規DB」と誤認せずに移行することを確認する。
 //
-// 誤認すると、旧スキーマのまま現行版として記録してしまい、以降
-// PASSWORD_HASH を参照する全クエリが「no such column」で落ち続ける。
+// 誤認すると、旧スキーマのまま現行バージョンとして記録してしまい、以降
+// PASSWORD_HASH を参照する全クエリが「no such column」で失敗し続ける。
 // しかもバージョンは現行値なので移行も二度と走らない（同梱のサンプルデータが
 // まさにこの状態で、ログインどころかアカウント一覧の取得すらできなかった）。
 func TestMigrateFrom100WithoutVersionRow(t *testing.T) {
@@ -340,7 +340,7 @@ func TestMigrateFrom100RenamesColumnAndBumpsVersion(t *testing.T) {
 }
 
 // TestMigrateFrom100IsIdempotent は、移行をもう一度走らせても何も起きない（リセットトークンを発行し直さない）
-// ことを確認する。migrate は何度呼んでもよい作りで、途中で失敗した移行はもう一度走らせて直す。
+// ことを確認する。migrate は何度呼んでもよい作りで、途中で失敗した移行はもう一度実行して直す。
 func TestMigrateFrom100IsIdempotent(t *testing.T) {
 	oldHash := testCredential
 	filename := newSchema100AccountDB(t, map[string]*string{"admin": &oldHash})
@@ -374,7 +374,7 @@ func TestMigrateFrom100IsIdempotent(t *testing.T) {
 		t.Fatalf("len(first) = %d, len(second) = %d, want 1 and 1", len(first), len(second))
 	}
 	if *first[0].PasswordResetToken != *second[0].PasswordResetToken {
-		t.Error("2回目の移行でリセットトークンが再発行された。移行が冪等でない")
+		t.Error("2回目の移行でリセットトークンが再発行された。移行をもう一度実行すると結果が変わっている")
 	}
 }
 
@@ -467,7 +467,7 @@ func TestMigrateAccount100To110WritesOnly110(t *testing.T) {
 }
 
 // 1.1.0 の DB は DAO が開いた瞬間に移行せず止まる。手順 0→1 は「やることなし」と答え、エラーにしない
-// （エラーにすると、版の記録が無い 1.1.0 のホームがすべて起動できなくなる）。
+// （エラーにすると、バージョンの記録が無い 1.1.0 のホームがすべて起動できなくなる）。
 func TestSchema110IsRefusedByDAOAndSkippedByStep0001(t *testing.T) {
 	filename := newSchema110AccountDB(t)
 	ctx := context.Background()
@@ -487,7 +487,7 @@ func TestSchema110IsRefusedByDAOAndSkippedByStep0001(t *testing.T) {
 	}
 }
 
-// 1.1.0→1.2.0 は印の列を「印なし」で足し、ほかの欄（リセットトークンなど）を保つ。2回目は何もしない。
+// 1.1.0→1.2.0 はフラグの列を「フラグなし」で足し、ほかの欄（リセットトークンなど）を保つ。2回目は何もしない。
 func TestMigrateAccount110To120AddsColumnWithoutFlags(t *testing.T) {
 	filename := newSchema110AccountDB(t)
 	ctx := context.Background()
@@ -519,7 +519,7 @@ func TestMigrateAccount110To120AddsColumnWithoutFlags(t *testing.T) {
 	}
 	for _, target := range accounts {
 		if target.AllowPasswordlessLocalLogin {
-			t.Errorf("%s: 移行で印が付いた（既定は印なし）", target.UserID)
+			t.Errorf("%s: 移行でフラグが付いた（デフォルトはフラグなし）", target.UserID)
 		}
 		if target.PasswordResetToken == nil {
 			t.Errorf("%s: 1.1.0 で発行したリセットトークンが消えた", target.UserID)
@@ -527,7 +527,7 @@ func TestMigrateAccount110To120AddsColumnWithoutFlags(t *testing.T) {
 	}
 }
 
-// 印は DAO の追加・更新・取得で往復する。
+// フラグは DAO で追加・更新しても、取得すると同じ値で返る。
 func TestAllowPasswordlessLocalLoginRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	dao, err := NewAccountDAOSQLite3Impl(ctx, filepath.Join(t.TempDir(), "account.db"))
@@ -540,7 +540,7 @@ func TestAllowPasswordlessLocalLoginRoundTrip(t *testing.T) {
 	}
 	got, err := dao.GetAccount(ctx, "testuser")
 	if err != nil || got == nil || !got.AllowPasswordlessLocalLogin {
-		t.Fatalf("GetAccount = %+v, %v; want 印あり", got, err)
+		t.Fatalf("GetAccount = %+v, %v; want フラグあり", got, err)
 	}
 	got.AllowPasswordlessLocalLogin = false
 	if _, err := dao.UpdateAccount(ctx, got); err != nil {
@@ -548,6 +548,6 @@ func TestAllowPasswordlessLocalLoginRoundTrip(t *testing.T) {
 	}
 	all, err := dao.GetAllAccounts(ctx)
 	if err != nil || len(all) != 1 || all[0].AllowPasswordlessLocalLogin {
-		t.Fatalf("GetAllAccounts = %+v, %v; want 印なしの1件", all, err)
+		t.Fatalf("GetAllAccounts = %+v, %v; want フラグなしの1件", all, err)
 	}
 }

@@ -1,6 +1,6 @@
 package common
 
-// 編集前に読む: .claude/skills/gkill-mcp/SKILL.md（MCP の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-mcp/SKILL.md（MCP で必ず守る条件）
 //
 // gkill_server mcp --kind read|write|readwrite [--transport stdio|http] [--config <path>]
 //
@@ -9,7 +9,7 @@ package common
 // stdio モードでは **stdout が JSON-RPC の専用チャネル** なので、ログは gkill_log の別名ファイル
 // （logs/gkill_mcp_<kind>*.log）へだけ出し、stdout へは1バイトも書かない。
 // 設定は $GKILL_HOME/configs/gkill_mcp.json（無ければ初回起動時に生成）。優先順位は
-// フラグ > 環境変数 > ファイル > 既定値（mcp/config.go）。経緯: documents/adr/0631-mcp-lives-in-gkill-server.md
+// フラグ > 環境変数 > ファイル > デフォルト値（mcp/config.go）。経緯: documents/adr/0631-mcp-lives-in-gkill-server.md
 
 import (
 	"context"
@@ -54,7 +54,7 @@ var MCPCmd = &cobra.Command{
 }
 
 // MCPSchemaBudgetCmd は `gkill_server mcp schema-budget [--update]`（npm run mcp_schema_budget も同じ）。
-// tools/list のバイト量を計測し、予算ファイル（mcp/tool_schema_budget.json）と突き合わせる。
+// tools/list のバイト量を計測し、上限のファイル（mcp/tool_schema_budget.json）と比べる。
 var MCPSchemaBudgetCmd = &cobra.Command{
 	Use:           "schema-budget",
 	Short:         "schema-budget [--update]",
@@ -127,7 +127,7 @@ func resolveMCPSettings(cmd *cobra.Command, kind, transportFlag, configPath stri
 		return mcp.StartSpec{}, mcp.Settings{}, configPath, false, err
 	}
 	flags := mcp.FlagOverrides{Transport: transportFlag}
-	// 親の --log は「明示されたときだけ」最優先（既定値 error を MCP の既定 access より優先しない）。
+	// 親の --log は「明示されたときだけ」最優先（デフォルト値 error を MCP のデフォルト access より優先しない）。
 	if cmd != nil && cmd.Flags().Changed("log") {
 		flags.LogLevel = gkill_log.LogLevelFromCmd
 	}
@@ -153,7 +153,7 @@ func runMCP(cmd *cobra.Command, _ []string) error {
 		logger.Info("config_created", "path", configPath)
 	}
 
-	// サーバが名乗る版は本体と同じ出所（embed の version.json）。
+	// サーバが返すバージョンは本体と同じ定義元（embed の version.json）。
 	if version, err := api.GetVersion(); err == nil && version != nil && version.Version != "" {
 		mcp.ServerVersion = version.Version
 	} else {
@@ -163,7 +163,7 @@ func runMCP(cmd *cobra.Command, _ []string) error {
 	mcp.ApplySettings(settings)
 
 	// パスワードを与えられていない stdio は、手元の configs にセッションを自分で書いて入る（ADR-0638）。
-	// 利用者も省略されていれば、自動ログインと同じ規則で選んだ利用者を、書き込みに刻む名前にも使う。
+	// 利用者も省略されていれば、自動ログインと同じ規則で選んだ利用者を、書き込みに記録する名前にも使う。
 	localSession := newMCPLocalSession(cmd.Context(), settings, os.ExpandEnv(gkill_options.ConfigDir))
 	if localSession != nil && settings.Client.UserID == "" {
 		settings.Client.UserID = localSession.UserID()
@@ -196,7 +196,7 @@ func runMCP(cmd *cobra.Command, _ []string) error {
 	})
 }
 
-// mcpOAuthStatePath は OAuth の状態ファイル（DCR クライアント・refresh token）の置き場所。
+// mcpOAuthStatePath は OAuth の状態ファイル（DCR クライアント・refresh token）の保存先。
 // $GKILL_HOME/configs/ 配下、名前は種別ごと（spec.OAuthStateFileName）。ConfigDir は未展開の
 // "$HOME/gkill/configs" なので、ここで環境変数を展開する。
 func mcpOAuthStatePath(spec mcp.StartSpec) string {

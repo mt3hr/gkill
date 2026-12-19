@@ -8,13 +8,13 @@ import (
 )
 
 // TestRepositoriesFindKyousSplitsHugeIDList は、IDを大量に渡された検索が
-// 分割されて成立することを固定します。
+// 分割されて成立することを確かめます。
 //
-// Miの検索は5射影のUNIONで、5本それぞれに ID IN (?, ?, ...) を丸ごと展開するため、
-// バインド変数は 5N+5 になり、SQLiteの上限(32766)をN=6553で超えてPrepareが落ちます。
+// Miの検索は5種類の SELECT の UNIONで、5本それぞれに ID IN (?, ?, ...) をすべて展開するため、
+// バインド変数は 5N+5 になり、SQLiteの上限(32766)をN=6553で超えてPrepareが失敗します。
 // 分割していないと、この検索は「too many SQL variables」で丸ごと失敗します。
 //
-// 実データでは、確認待ちの記録 数千件のIDを一度に渡して踏みました。
+// 実データでは、確認待ちの記録 数千件のIDを一度に渡したときに実際に起きました。
 // そのときは失敗がGkillErrorにならず「成功・0件」に見えるため、
 // 原因の分からない「検索結果が空」として表面化します。
 func TestRepositoriesFindKyousSplitsHugeIDList(t *testing.T) {
@@ -63,7 +63,7 @@ func TestRepositoriesFindKyousSplitsHugeIDList(t *testing.T) {
 }
 
 // TestRepositoriesFindKyousChunkedIDsMatchesUnchunked は、分割しても分割しなくても
-// 同じ結果になることを固定します。IDリストはORの羅列なので、分割は結果を変えません。
+// 同じ結果になることを確かめます。IDリストはORの羅列なので、分割は結果を変えません。
 func TestRepositoriesFindKyousChunkedIDsMatchesUnchunked(t *testing.T) {
 	ctx := context.Background()
 

@@ -1,13 +1,13 @@
 package dao
 
-// 利用者 ID に `-`・空白・`.`・日本語が入っていても、キャッシュ ON（本番の既定）の GetRepositories が通り、
-// 追加した記録が検索・板名一覧に出ること。
+// 利用者 ID に `-`・空白・`.`・日本語が入っていても、キャッシュ ON（本番のデフォルト）の GetRepositories が通り、
+// 追加した記録が検索・ボード名一覧に出ること。
 //
 // キャッシュ rep の表名は "<利用者ID>_KMEMO" のように利用者 ID を含む。Windows インストーラーのクイックインストールは
 // Windows のユーザー名をそのまま利用者 ID にするので、ユーザー名に `-` がある PC ではインストール直後の最初の画面から
 // 「error at new cached mi rep: error at get board names sql: SQL logic error: near "-": syntax error」で
 // 認証ミドルウェアの GetRepositories が失敗し、全 API が ERR000018（500）になっていた。
-// 表名の引用そのものは dao/reps の table_name_quote_test.go が型ごとに固定する。ここは組み立ての入口から見る。
+// 表名の引用そのものは dao/reps の table_name_quote_test.go が型ごとに確かめる。ここでは rep を組み立てる入口の GetRepositories から確かめる。
 
 import (
 	"context"
@@ -28,7 +28,7 @@ func TestGetRepositoriesAcceptsUserIDsThatNeedQuoting(t *testing.T) {
 	for _, userID := range userIDs {
 		t.Run(userID, func(t *testing.T) {
 			tmpDir := setupGitRepGlobTestOptions(t)
-			// setupGitRepGlobTestOptions はキャッシュを切るので、本番の既定（ON）へ戻す（元の値はそちらの Cleanup が戻す）
+			// setupGitRepGlobTestOptions はキャッシュを切るので、本番のデフォルト（ON）へ戻す（元の値はそちらの Cleanup が戻す）
 			gkill_options.IsCacheInMemory = true
 			ctx := context.Background()
 
@@ -88,7 +88,7 @@ func TestGetRepositoriesAcceptsUserIDsThatNeedQuoting(t *testing.T) {
 				t.Fatalf("WriteThroughMiCache failed: %v", err)
 			}
 
-			// 最新版だけを引く既定の検索（GenerateFindSQLCommon の相関サブクエリに表名が入る）
+			// 最新版だけを引くデフォルトの検索（GenerateFindSQLCommon の相関サブクエリに表名が入る）
 			query := &find.FindQuery{OnlyLatestData: true,
 				IncludeCreateMi: true, IncludeCheckMi: true, IncludeLimitMi: true, IncludeStartMi: true, IncludeEndMi: true}
 			kyous, err := repositories.Reps.FindKyous(ctx, query)

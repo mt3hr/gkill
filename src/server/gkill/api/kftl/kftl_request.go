@@ -16,8 +16,8 @@ type KFTLRequest interface {
 	// ValidateContent は「書く前に分かる、内容の欠け」を入力エラーで返す
 	// （本文の無いメモ・タイトルの無い打刻やタスク・値の行を通っていない気分・付け先の無いプロトタイプ）。
 	// prepareRequests が全行を適用した後に呼ぶので、Analyze（ピンク）と送信の両方で同じ結果になる。
-	// **基底に既定実装を置かない** —— 置くと新しい型で書き忘れても通り、空の記録が黙って書かれるか
-	// 黙って0件になる。DoRequest はこれをもう一度呼んで、書き込みフェーズまで来た経路でも書かない（ADR-0508）。
+	// **基底にデフォルト実装を置かない** —— 置くと新しい型で書き忘れても通り、空の記録がエラーも出ずに書かれるか
+	// エラーも出ずに0件になる。DoRequest はこれをもう一度呼んで、書き込みフェーズまで来た経路でも書かない（ADR-0508）。
 	ValidateContent() error
 	GetRequestID() string
 	GetTags() []string
@@ -38,8 +38,8 @@ type KFTLRequest interface {
 	GetRepeatSpec() *repeatSpec
 	SetRepeatSpec(spec *repeatSpec) error
 	AnchorTimeForRepeat() (time.Time, bool)
-	// CloneForRepeat は繰り返しの1回ぶんを作る。**基底に既定実装を置かない** ――
-	// 置くと新しい型で override を忘れても通ってしまい、日時のずれない複製が黙って書かれる。
+	// CloneForRepeat は繰り返しの1回ぶんを作る。**基底にデフォルト実装を置かない** ――
+	// 置くと新しい型で override を忘れても通ってしまい、日時のずれない複製がエラーも出ずに書かれる。
 	// 型を足したらコンパイルエラーで気づけるようにしてある。
 	CloneForRepeat(newRequestID string, dayShift int) KFTLRequest
 	// FindExistingForRepeat は「もう同じ記録があるか」を調べる（3行目が no のときだけ呼ばれる）。
@@ -54,7 +54,7 @@ type KFTLRequest interface {
 // 件数も種別もIDも返していなかった（2巡目の指摘）。IDそのものは
 // リクエストIDと同じ値で最初から手元にあったが、**支払いの後ろの空行が作る空の Nlog は
 // 何も書かずに成功し、打刻の終了は既存レコードの更新**なので、リクエストを
-// 事前に並べるだけでは「作られたもの」にならない。書いた側が控える
+// 事前に並べるだけでは「作られたもの」にならない。書いた側が記録する
 // （本文が空の kmemo / Mi / 打刻は 2026-09-15 から書く前に行別エラーになる。ADR-0508）。
 type KFTLCreatedRecord struct {
 	ID       string
@@ -84,13 +84,13 @@ type KFTLRequestBase struct {
 	repeat *repeatSpec
 }
 
-// recordCreated は新規作成した1件を控える。**書き込みが成功した直後にだけ呼ぶこと。**
+// recordCreated は新規作成した1件を記録する。**書き込みが成功した直後にだけ呼ぶこと。**
 // 関連時刻は呼び出し側が引数で渡す（基底の中で b.GetRelatedTime() を引くと支出ブロックの override が効かない）。
 func (b *KFTLRequestBase) recordCreated(dataType, id string, relatedTime time.Time) {
 	b.created = append(b.created, KFTLCreatedRecord{ID: id, DataType: dataType, RelatedTime: relatedTime})
 }
 
-// recordUpdated は既存レコードを更新した1件を控える（打刻の終了）。
+// recordUpdated は既存レコードを更新した1件を記録する（打刻の終了）。
 func (b *KFTLRequestBase) recordUpdated(dataType, id string, relatedTime time.Time) {
 	b.created = append(b.created, KFTLCreatedRecord{ID: id, DataType: dataType, Updated: true, RelatedTime: relatedTime})
 }
@@ -138,7 +138,7 @@ func (b *KFTLRequestBase) AddTextLine(textID, line string) {
 
 func (b *KFTLRequestBase) GetRepeatSpec() *repeatSpec { return b.repeat }
 
-// SetRepeatSpec は既定で受け入れる。繰り返しても意味が無い型
+// SetRepeatSpec はデフォルトで受け入れる。繰り返しても意味が無い型
 // （打刻開始のみ・打刻終了の4種・プロトタイプ）だけが override して弾く。
 func (b *KFTLRequestBase) SetRepeatSpec(spec *repeatSpec) error {
 	b.repeat = spec
@@ -148,7 +148,7 @@ func (b *KFTLRequestBase) SetRepeatSpec(spec *repeatSpec) error {
 // AnchorTimeForRepeat は繰り返しの基準になる日時を返す。
 //
 // **呼ぶと確定させる。** related_time が未設定なら CreateTime を書き込む。
-// 確定させないと GetRelatedTime() が time.Now() へ落ちるので、
+// 確定させないと GetRelatedTime() が time.Now() になってしまうので、
 // 複製した側が DoRequest の時点でそれぞれ現在時刻を引き、全回が同じ日時になる。
 //
 // 日時欄を複数持つ型（Mi / MiReKyou）と、開始時刻が主軸の型（TimeIs）は override する。
@@ -160,7 +160,7 @@ func (b *KFTLRequestBase) AnchorTimeForRepeat() (time.Time, bool) {
 	return *b.relatedTime, true
 }
 
-// cloneBase は繰り返し複製の土台。**ここで採り直すものを1つでも落とすと静かに壊れる。**
+// cloneBase は繰り返し複製の元になる部分。**ここで新しく取り直すものを1つでも忘れると、エラーも出ずに誤った記録になる。**
 func (b *KFTLRequestBase) cloneBase(newRequestID string, dayShift int) KFTLRequestBase {
 	c := KFTLRequestBase{
 		RequestID:  newRequestID,

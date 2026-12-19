@@ -28,7 +28,7 @@ import (
 // 収集は共有ページと同じ collectKyouBundle を通ります。
 //
 // 出力 HTML は通信をしません（地図だけ例外）。
-// **google_map_api_key は焼き込みません。** 落とすと利用者のキーが共有先へ漏れます。
+// **google_map_api_key は埋め込みません。** 忘れると利用者のキーが共有先へ漏れます。
 func (g *GkillServerAPI) HandleExportKyouHTML(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
@@ -75,7 +75,7 @@ func (g *GkillServerAPI) HandleExportKyouHTML(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// ガワは先に読む。無ければ（裸の go build）収集を始める前に落とす
+	// ひな形は先に読む。無ければ（単独の go build）収集を始める前にエラーにする
 	template, err := readExportTemplate()
 	if err != nil {
 		slog.Log(r.Context(), gkill_log.Debug, "error at read export template", "error", fmt.Sprintf("%q", err))
@@ -104,7 +104,7 @@ func (g *GkillServerAPI) HandleExportKyouHTML(w http.ResponseWriter, r *http.Req
 		response.Errors = append(response.Errors, gkillError)
 		return
 	}
-	// **焼き込む前に必ず空へ潰す。** 落とすと利用者のキーが共有先へ漏れる
+	// **埋め込む前に必ず空にする。** 忘れると利用者のキーが共有先へ漏れる
 	applicationConfig.GoogleMapAPIKey = ""
 
 	// サイドバーの木から、チェックされていなかったノードを取り除く。
@@ -116,8 +116,8 @@ func (g *GkillServerAPI) HandleExportKyouHTML(w http.ResponseWriter, r *http.Req
 	}
 	allowedNames := collectExportAllowedNames(columnQueries)
 	if request.Screen == req_res.ExportScreenMi {
-		// 板ツリーは mi の出力だけ刈る。rykv は板ツリーを使わないので、
-		// 刈る根拠（どの板を出したか）が無い
+		// ボードツリーは mi の出力だけ絞り込む。rykv はボードツリーを使わないので、
+		// 絞り込む基準（どのボードを出したか）が無い
 		allowedNames.MiBoards = collectExportAllowedMiBoards(columnQueries)
 	}
 	if err := pruneExportApplicationConfigStructs(applicationConfig, allowedNames); err != nil {
@@ -175,8 +175,8 @@ func (g *GkillServerAPI) HandleExportKyouHTML(w http.ResponseWriter, r *http.Req
 		response.FileName = fileNameBase + ".html"
 		response.HTML = rendered
 	}
-	// 予算や読み込みの失敗で落としたものがあれば、そのぶん欠けている。
-	// 警告は成功の知らせと並べて messages へ（errors に載せると保存されない）
+	// 容量の上限や読み込みの失敗で含めなかったものがあれば、そのぶん欠けている。
+	// 警告は成功の通知と並べて messages へ（errors に載せると保存されない）
 	response.Partial = len(payload.Warnings) != 0
 	response.Messages = append(response.Messages, payload.Warnings...)
 	response.Messages = append(response.Messages, &message.GkillMessage{
@@ -193,9 +193,9 @@ func validateExportKyouHTMLRequest(ctx context.Context, request *req_res.ExportK
 			"FAILED_EXPORT_KYOU_HTML_MESSAGE", "error at validate export kyou html request", err)
 	}
 
-	// 空文字は rykv として扱う（印を足す前のクライアントが送ってこない）。
-	// 知らない値は弾く —— 出力先のページは知らない印を rykv へ寄せるので、
-	// 通してしまうと「mi を出したのに rykv として開く」が静かに起きる
+	// 空文字は rykv として扱う（この欄を足す前のクライアントは送ってこない）。
+	// 未対応の値は拒否する —— 出力先のページは未対応の値を rykv として扱うので、
+	// 通してしまうと「mi を出したのに rykv として開く」がエラーも出ずに起きる
 	switch request.Screen {
 	case "", req_res.ExportScreenRykv:
 		request.Screen = req_res.ExportScreenRykv
@@ -222,7 +222,7 @@ func validateExportKyouHTMLRequest(ctx context.Context, request *req_res.ExportK
 	switch request.OutputFormat {
 	case req_res.ExportOutputFormatSingle:
 	case req_res.ExportOutputFormatSidecar:
-		// 同名フォルダはメディアの入れ物。メディアを埋め込まないなら空になるので意味が無い
+		// 同名フォルダはメディアを入れるフォルダ。メディアを埋め込まないなら空になるので意味が無い
 		if request.MediaMode == req_res.ExportMediaModeNone {
 			return invalid("output_format sidecar with media_mode none")
 		}
@@ -233,7 +233,7 @@ func validateExportKyouHTMLRequest(ctx context.Context, request *req_res.ExportK
 	return nil
 }
 
-// buildExportPayload は列ごとに収集して、焼き込む JSON を組み立てる。
+// buildExportPayload は列ごとに収集して、埋め込む JSON を組み立てる。
 //
 // 記録と付随データは和集合で1回だけ持ち、列は ID の参照で持つ。
 func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_res.ExportKyouHTMLRequest, userID string, device string, applicationConfig *user_config.ApplicationConfig, sidecar *exportSidecar) (*exportedKyouPayload, *message.GkillError) {
@@ -294,7 +294,7 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 		for _, kyou := range bundle.Kyous {
 			kyouIDs = append(kyouIDs, kyou.ID)
 		}
-		// 焼き込むのは**送られてきた JSON そのまま**。型に落とすと query_id が消える
+		// 埋め込むのは**送られてきた JSON そのまま**。型に変換すると query_id が消える
 		bakedQuery, err := column.BakedQueryJSON()
 		if err != nil {
 			return nil, bundleError(ctx, request.LocaleName, message.ExportKyouHTMLRenderError,
@@ -307,7 +307,7 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 
 	// リポスト（ReKyou / MiReKyou）が指している記録そのものを足す。
 	// **これが無いと出力先でリポストの行が空で出る**（画面は参照先を get_kyou で引くが、
-	// 出力 HTML の API は焼き込んだ配列しか見ない）。列の検索条件には引っかからないので、
+	// 出力 HTML の API は埋め込んだ配列しか見ない）。列の検索条件には当たらないので、
 	// 検索とは別に ID で引く
 	if gkillErr := g.collectExportReKyouTargets(ctx, &kyouBundleOptions{
 		UserID:               userID,
@@ -323,7 +323,7 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 		return nil, gkillErr
 	}
 
-	// メディアと IDF の本文。記録を集め終えてから、焼いた記録のぶんだけ読む
+	// メディアと IDF の本文。記録を集め終えてから、埋め込んだ記録のぶんだけ読む
 	repositories, err := g.GkillDAOManager.GetRepositories(userID, device)
 	if err != nil {
 		err = fmt.Errorf("error at get repositories user id = %s device = %s: %w", userID, device, err)
@@ -339,7 +339,7 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 	payload.Warnings = append(payload.Warnings, mediaWarnings...)
 
 	// プラグインの本文（出力時に選んだときだけ）。
-	// 同じプラグインへの問い合わせは直列化されるので、ここは最後に回す
+	// 同じプラグインへの問い合わせは1件ずつ処理されるので、これは最後に行う
 	payload.Warnings = append(payload.Warnings,
 		g.collectExportPluginHTML(ctx, request, userID, payload)...)
 

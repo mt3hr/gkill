@@ -39,7 +39,7 @@ func (uc *UsecaseContext) AddMi(ctx context.Context, repositories *reps.GkillRep
 		return gkillErrors, nil
 	}
 
-	// 書き込み先 rep が未設定なら nil ポインタ参照で落ちる前に、設定不備として返す（reason: write_rep_missing）。
+	// 書き込み先 rep が未設定なら nil ポインタ参照で異常終了する前に、設定不備として返す（reason: write_rep_missing）。
 	if txID == nil && repositories.WriteMiRep == nil {
 		gkillErrors = append(gkillErrors, writeRepMissingError(localeName, "FAILED_ADD_MI_MESSAGE", "mi"))
 		return gkillErrors, nil
@@ -77,7 +77,7 @@ func (uc *UsecaseContext) AddMi(ctx context.Context, repositories *reps.GkillRep
 
 	// **tx 中は最新版アドレス表を進めない。** 実体は temp rep にしか無く、表は commit_tx が確定時に書く。
 	// ここで進めると、失敗 → discard_tx のあとに表だけが新しい時刻で残り、find_filter.go の
-	// 「表より古い版は除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
+	// 「表より古いバージョンは除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
 	if txID == nil {
 		repName, err := repositories.WriteMiRep.GetRepName(ctx)
 		if err != nil {
@@ -135,7 +135,7 @@ func (uc *UsecaseContext) UpdateMi(ctx context.Context, repositories *reps.Gkill
 		return gkillErrors, nil
 	}
 
-	// 書き込み先 rep が未設定なら nil ポインタ参照で落ちる前に、設定不備として返す（reason: write_rep_missing）。
+	// 書き込み先 rep が未設定なら nil ポインタ参照で異常終了する前に、設定不備として返す（reason: write_rep_missing）。
 	if txID == nil && repositories.WriteMiRep == nil {
 		gkillErrors = append(gkillErrors, writeRepMissingError(localeName, "FAILED_UPDATE_MI_MESSAGE", "mi"))
 		return gkillErrors, nil
@@ -155,7 +155,7 @@ func (uc *UsecaseContext) UpdateMi(ctx context.Context, repositories *reps.Gkill
 		// **クライアントがエコーした rep_name をそのままキャッシュへ入れない。**
 		// 実体は WriteMiRep（書き込み先rep）へ足したので、キャッシュ表の REP_NAME もそこに合わせる。
 		// 取得元repの名前のまま入れると、端末別にrepを分けている環境で他端末由来の記録を編集したとき、
-		// find_filter.go の filterKyousByRepName が「非空で、指定repに無い名前」として落とし、
+		// find_filter.go の filterKyousByRepName が「非空で、指定repに無い名前」として除外し、
 		// **更新直後だけ一覧から消えて次の UpdateCache（最大1分）で戻る**。
 		// 取れなければ空にする ―― 空は filterKyousByRepName が残すので安全側。
 		if writeRepName, repNameErr := repositories.WriteMiRep.GetRepName(ctx); repNameErr == nil {
@@ -184,7 +184,7 @@ func (uc *UsecaseContext) UpdateMi(ctx context.Context, repositories *reps.Gkill
 
 	// **tx 中は最新版アドレス表を進めない。** 実体は temp rep にしか無く、表は commit_tx が確定時に書く。
 	// ここで進めると、失敗 → discard_tx のあとに表だけが新しい時刻で残り、find_filter.go の
-	// 「表より古い版は除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
+	// 「表より古いバージョンは除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
 	if txID == nil {
 		repName, err := repositories.WriteMiRep.GetRepName(ctx)
 		if err != nil {
@@ -251,7 +251,7 @@ func (uc *UsecaseContext) GetMiBoardList(ctx context.Context, repositories *reps
 		return nil, gkillErrors, nil
 	}
 
-	// MiReKyouだけが存在する板も一覧に出す
+	// MiReKyouだけが存在するボードも一覧に出す
 	miReKyouBoardNames, err := repositories.MiReKyouReps.GetBoardNames(ctx)
 	if err != nil {
 		err = fmt.Errorf("error at get mirekyou board names user id = %s device = %s: %w", userID, device, err)

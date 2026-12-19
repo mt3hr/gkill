@@ -3,13 +3,13 @@ package reps
 // FillURLogFieldSkipping の抑止フラグの回帰テスト。
 //
 // MCP の gkill_add_urlog は fetch_metadata:false / fetch_favicon:false を
-// SkipFetchMetadata / SkipFetchFavicon へ写して「外向き通信なしのブックマーク登録」を
-// 約束する（MCPレビュー）。配線が外れても目の前ではエラーにならず、
+// SkipFetchMetadata / SkipFetchFavicon へコピーして「外向き通信なしのブックマーク登録」を
+// 約束する（MCPレビュー）。呼び出しが抜けてもその場ではエラーにならず、
 // 「抑止したはずなのに対象サイトと favicon サービスへ通信が飛ぶ」という
-// 静かな約束破りになるので、取得口ごと差し替えて「呼ばれないこと」を固定する。
+// 気づかないうちに約束を破ることになるので、取得する関数ごと差し替えて「呼ばれないこと」を確かめる。
 //
-// 取得口は2つとも差し替え可能なパッケージ変数（fetchFaviconBytes / fetchPageBody。
-// ur_log_favicon_test.go と同じ流儀）。パッケージ変数を書き換えるので t.Parallel() は使わない。
+// 取得する関数は2つとも差し替え可能なパッケージ変数（fetchFaviconBytes / fetchPageBody。
+// ur_log_favicon_test.go と同じやり方）。パッケージ変数を書き換えるので t.Parallel() は使わない。
 
 import (
 	"fmt"
@@ -26,7 +26,7 @@ func fillSkipTestServerConfig() *server_config.ServerConfig {
 	}
 }
 
-// overridePageBodyFetch はページ本文の取得口を差し替える。
+// overridePageBodyFetch はページ本文の取得する関数を差し替える。
 func overridePageBodyFetch(t *testing.T, impl func(targeturl string, timeout time.Duration, useragent string, enableProxy bool, proxyURL string) ([]byte, error)) {
 	t.Helper()
 	orig := fetchPageBody
@@ -34,7 +34,7 @@ func overridePageBodyFetch(t *testing.T, impl func(targeturl string, timeout tim
 	t.Cleanup(func() { fetchPageBody = orig })
 }
 
-// overrideFaviconFetchFunc は favicon の取得口をホスト名ベースのまま差し替える。
+// overrideFaviconFetchFunc は favicon の取得する関数をホスト名ベースのまま差し替える。
 func overrideFaviconFetchFunc(t *testing.T, impl func(hostname string) ([]byte, error)) {
 	t.Helper()
 	orig := fetchFaviconBytes
@@ -92,7 +92,7 @@ func TestURLogFillSkipping_SkipsAllOutboundFetches(t *testing.T) {
 }
 
 // favicon だけ skip してもページ本文由来の補完（Title・Description）は従来どおり動く。
-// フラグ2つが独立であることの固定。
+// フラグ2つが独立であることの確認。
 func TestURLogFillSkipping_FaviconOnlySkipStillFillsMetadata(t *testing.T) {
 	overridePageBodyFetch(t, func(_ string, _ time.Duration, _ string, _ bool, _ string) ([]byte, error) {
 		return []byte(`<html><head><title>Example Title</title><meta name="description" content="Example Description"></head><body></body></html>`), nil
@@ -115,7 +115,7 @@ func TestURLogFillSkipping_FaviconOnlySkipStillFillsMetadata(t *testing.T) {
 	}
 }
 
-// 互換ラッパ FillURLogField は従来どおり両方の取得を行う（skip の既定が false であること）。
+// 互換ラッパ FillURLogField は従来どおり両方の取得を行う（skip のデフォルトが false であること）。
 func TestURLogFillField_CompatWrapperStillFetchesBoth(t *testing.T) {
 	pageBodyCalls := 0
 	faviconCalls := 0

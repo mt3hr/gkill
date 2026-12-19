@@ -1,10 +1,10 @@
 package gkill_server_api
 
-// 「HTML で出力」したファイルへ焼き込む ApplicationConfig の木（タグ・記録保管場所・
+// 「HTML で出力」したファイルへ埋め込む ApplicationConfig の木（タグ・記録保管場所・
 // 端末・記録種別）から、**チェックされていなかったノードを取り除く**。
 //
 // 木は利用者が設定画面で並べたもので、出力に含めなかったタグ名・rep 名まで入っている。
-// そのまま焼くと、渡した相手に「ほかにこういうタグがある」と伝わってしまう。
+// そのまま埋め込むと、渡した相手に「ほかにこういうタグがある」と伝わってしまう。
 // **表示を止めるだけでは足りない** —— ファイルの中に残っていれば読まれる。
 
 import (
@@ -26,23 +26,23 @@ const (
 	exportStructMiBoardNameKey = "board_name"
 )
 
-// exportMiAllBoardKey は板ツリーの「すべて」の番兵。
+// exportMiAllBoardKey はボードツリーの「すべて」の判定用の特別な値。
 // クライアントの MI_ALL_BOARD_KEY（mi-board-names.ts）と同じ値であること ——
 // ずれると、出力した mi のサイドバーから「すべて」の列を選べなくなる。
 // ロケール非依存の固定値で、表示名（name）だけが訳語になる。
 const exportMiAllBoardKey = "すべて"
 
-// exportAllowedNames は焼き込んでよい名前の集合。
+// exportAllowedNames は埋め込んでよい名前の一覧。
 // nil は「絞らない」（その列は全部を出すと決めた列なので、ここで削ると本人の意図より狭くなる）。
 type exportAllowedNames struct {
 	Tags     map[string]bool
 	Reps     map[string]bool
 	RepTypes map[string]bool
 	Devices  map[string]bool
-	// MiBoards は mi の板名。列の MiBoardName から集める（1列1板）。
+	// MiBoards は mi のボード名。列の MiBoardName から集める（1列1ボード）。
 	// **nil のときは絞らない** —— mi_board_name が nil の列（「すべて」）が
-	// 1本でもあれば、その列は板をまたいで全部を出すと決めた列なので、
-	// 木を刈ると本人の意図より狭くなる。rykv の出力では常に nil（板ツリーを使わない）。
+	// 1本でもあれば、その列はボードをまたいで全部を出すと決めた列なので、
+	// 木から取り除くと本人の意図より狭くなる。rykv の出力では常に nil（ボードツリーを使わない）。
 	MiBoards map[string]bool
 }
 
@@ -89,7 +89,7 @@ func collectExportAllowedNames(columns []find.FindQuery) *exportAllowedNames {
 	// 端末と記録種別は rep 名から導く。
 	//
 	// **端末には検索条件の欄が無く、記録種別の欄（RepTypes）はサイドバーが使っていない**
-	// （チェックはクライアント専用の rep_types_in_sidebar に入り、実際の絞り込みは reps で効く）。
+	// （チェックはクライアント専用の rep_types_in_sidebar に入り、実際の絞り込みは reps で行われる）。
 	// そのため、どちらも許された rep 名から導く。規則はクライアントと同じ
 	// （application-config.ts の get_device_from_rep_name / get_rep_type_from_rep_name。
 	// rep 名は `<種別>_<端末>_<日付>`）。ずれるとその木だけ空になるか、外したはずの名前が残る。
@@ -100,7 +100,7 @@ func collectExportAllowedNames(columns []find.FindQuery) *exportAllowedNames {
 			if device := exportDeviceFromRepName(repName); device != "" {
 				allowed.Devices[device] = true
 			} else {
-				// 3つに割れない rep 名は端末を名乗れない。その受け皿が「なし」
+				// 3つに割れない rep 名からは端末名が分からない。その場合に使うのが「なし」
 				allowed.Devices["なし"] = true
 			}
 		}
@@ -120,13 +120,13 @@ func collectExportAllowedNames(columns []find.FindQuery) *exportAllowedNames {
 	return allowed
 }
 
-// collectExportAllowedMiBoards は列の検索条件から、焼き込んでよい板名を集める。
+// collectExportAllowedMiBoards は列の検索条件から、埋め込んでよいボード名を集める。
 //
-// mi の列は1本につき板1つ（`mi_board_name`）で、nil が「すべて」を意味する。
+// mi の列は1本につきボード1つ（`mi_board_name`）で、nil が「すべて」を意味する。
 // nil の列が1本でもあれば絞らない（nil を返す）。
-// 「すべて」の番兵ノードは実在の板ではないので、常に残す。
+// 「すべて」の判定用の特別な値ノードは実在のボードではないので、常に残す。
 //
-// rykv の出力ではこの関数を呼ばない（板ツリーは使わないので刈る必要が無い）。
+// rykv の出力ではこの関数を呼ばない（ボードツリーは使わないので取り除く必要が無い）。
 func collectExportAllowedMiBoards(columns []find.FindQuery) map[string]bool {
 	boards := map[string]bool{}
 	for i := range columns {
@@ -135,7 +135,7 @@ func collectExportAllowedMiBoards(columns []find.FindQuery) map[string]bool {
 		}
 		boards[*columns[i].MiBoardName] = true
 	}
-	// 番兵は実在の板ではないので、刈られないように入れておく
+	// 判定用の特別な値は実在のボードではないので、取り除かれないように入れておく
 	boards[exportMiAllBoardKey] = true
 	return boards
 }
@@ -161,11 +161,11 @@ func exportRepTypeFromRepName(repName string) string {
 	return splited[0]
 }
 
-// pruneExportApplicationConfigStructs は焼き込む前に木を刈る。
+// pruneExportApplicationConfigStructs は埋め込む前に木から不要なノードを取り除く。
 //
 // 木は *json.RawMessage（設定 DB に入っていた JSON そのまま）なので、
-// 一般的な map として辿る。葉は名前が許されているものだけ、
-// 入れ物（is_dir）は中身が残ったものだけを残す。根は必ず残す。
+// 一般的な map としてたどる。末端のノードは名前が許されているものだけ、
+// フォルダ（is_dir）は中身が残ったものだけを残す。ルートは必ず残す。
 func pruneExportApplicationConfigStructs(config *user_config.ApplicationConfig, allowed *exportAllowedNames) error {
 	targets := []struct {
 		raw     **json.RawMessage
@@ -176,8 +176,8 @@ func pruneExportApplicationConfigStructs(config *user_config.ApplicationConfig, 
 		{&config.RepStruct, exportStructRepNameKey, allowed.Reps},
 		{&config.DeviceStruct, exportStructDeviceNameKey, allowed.Devices},
 		{&config.RepTypeStruct, exportStructRepTypeNameKey, allowed.RepTypes},
-		// 板ツリー。mi の出力だけ非 nil になる（rykv は板ツリーを使わない）。
-		// 刈らないと、出力に含めなかった板名が渡した相手に読まれる
+		// ボードツリー。mi の出力だけ非 nil になる（rykv はボードツリーを使わない）。
+		// 取り除かないと、出力に含めなかったボード名が渡した相手に読まれる
 		{&config.MiBoardStruct, exportStructMiBoardNameKey, allowed.MiBoards},
 	}
 	for _, target := range targets {
@@ -194,7 +194,7 @@ func pruneExportApplicationConfigStructs(config *user_config.ApplicationConfig, 
 	return nil
 }
 
-// pruneExportStructJSON は木1本を刈って JSON へ戻す。
+// pruneExportStructJSON は木1つから不要なノードを取り除いて JSON へ戻す。
 func pruneExportStructJSON(raw json.RawMessage, nameKey string, names map[string]bool) (json.RawMessage, error) {
 	var root any
 	if err := json.Unmarshal(raw, &root); err != nil {
@@ -205,7 +205,7 @@ func pruneExportStructJSON(raw json.RawMessage, nameKey string, names map[string
 		// 木として読めない（null など）。触らずそのまま返す
 		return raw, nil
 	}
-	// 根は必ず残す。中身だけ刈る
+	// ルートは必ず残す。中身だけ取り除く
 	node["children"] = pruneExportStructChildren(node["children"], nameKey, names)
 	pruned, err := json.Marshal(node)
 	if err != nil {
@@ -214,7 +214,7 @@ func pruneExportStructJSON(raw json.RawMessage, nameKey string, names map[string
 	return json.RawMessage(pruned), nil
 }
 
-// pruneExportStructChildren は子の並びを刈る。残るものが無ければ空の配列を返す
+// pruneExportStructChildren は子の一覧から不要なノードを取り除く。残るものが無ければ空の配列を返す
 // （null にすると、クライアントが「まだ読み込んでいない」と見分けられない）。
 func pruneExportStructChildren(children any, nameKey string, names map[string]bool) []any {
 	list, ok := children.([]any)
@@ -233,9 +233,9 @@ func pruneExportStructChildren(children any, nameKey string, names map[string]bo
 		isDir, _ := node["is_dir"].(bool)
 
 		// **子を持つノードは、残る子が1つも無ければ親ごと消す。**
-		// 親自身がチェックされていても消す（中身が空の入れ物だけが残っても意味が無く、
-		// 入れ物の名前そのものが出力に含めなかった区分を伝えてしまう）。
-		// 入れ物の名前はタグ名の欄に入ることがある（木の編集画面が folder_name を写す）ので、
+		// 親自身がチェックされていても消す（中身が空のフォルダだけが残っても意味が無く、
+		// フォルダの名前そのものが出力に含めなかった区分を伝えてしまう）。
+		// フォルダの名前はタグ名の欄に入ることがある（木の編集画面が folder_name をコピーする）ので、
 		// 「名前が許されているか」だけで判断すると空の親が残る
 		if hasChildren && len(originalChildren) != 0 {
 			if len(survivors) == 0 {

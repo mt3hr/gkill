@@ -24,13 +24,13 @@ func makeReKyouWithDistinctAuditFields(id, targetID string) ReKyou {
 	return rk
 }
 
-// assertReKyouAuditFieldsRoundTripOnAllReads はリポストを1件足し、読み取り口7つすべてで
-// 作成・更新の欄6つが入れ替わらずに戻ることを確かめる（assertAuditFieldsRoundTrip のリポスト版）。
+// assertReKyouAuditFieldsRoundTripOnAllReads はリポストを1件足し、読み取り関数7つすべてで
+// 作成・更新の欄6つが入れ替わらずに戻ることを確かめる（assertAuditFieldsRoundTrip のリポスト用）。
 //
-// ReKyou の実 rep とキャッシュ版は GetReKyou / GetReKyouHistories / GetReKyousAllLatest の SELECT が
+// ReKyou の実 rep とキャッシュ実装は GetReKyou / GetReKyouHistories / GetReKyousAllLatest の SELECT が
 // CREATE_USER, CREATE_DEVICE の順なのに rows.Scan が (CreateDevice, CreateUser) の順で、読むたびに作成者と
 // 作成端末が入れ替わっていた（FindReKyou・FindKyous は GetReKyousAllLatest を通るので同じく入れ替わる。
-// GetKyou / GetKyouHistories は揃っていた）。読んだ値をそのまま新しい版として書き戻す経路
+// GetKyou / GetKyouHistories は揃っていた）。読んだ値をそのまま新しいバージョンとして書き戻す経路
 // （画面のリポストの編集・連鎖削除・MCP の更新/削除/復元）では入れ替わりが保存される。
 func assertReKyouAuditFieldsRoundTripOnAllReads(t *testing.T, repo ReKyouRepository) {
 	t.Helper()

@@ -1,7 +1,7 @@
 package gkill_server_api
 
 // rep を閉じる2つの経路（reload_repositories と、close_database 付きのログアウト）が
-// キャッシュON（本番の既定）でも通ることの固定。
+// キャッシュON（本番のデフォルト）でも通ることの確認。
 //
 // どちらも GkillDAOManager.CloseUserRepositories を通る。以前はファイル監視を外すために
 // Reps を UnWrap して leaf ごとに GetPath(ctx, "") を呼び直していたが、キャッシュONの MiReKyou は

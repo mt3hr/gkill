@@ -1,17 +1,17 @@
 package reps
 
-// プラグインが返した型別データを、既存のリポジトリ契約に見せかける薄いアダプタ。
+// プラグインが返した型別データを、既存のリポジトリのインターフェースに合わせる薄いアダプタ。
 //
 // 実体は pluginTypedIndex の中にしかない。したがって全アダプタで共通に、
-//   - 読み取りは索引から即答し、決してプラグインへ往復しない（理由は plugin_typed_index.go 冒頭）
+//   - 読み取りは索引から即答し、決してプラグインへ問い合わせない（理由は plugin_typed_index.go 冒頭）
 //   - 書き込み（AddXxxInfo）は必ずエラー
-//   - Close は何もしない（プロセスの寿命は pluginRepositoryImpl と PluginManager が握っている）
+//   - Close は何もしない（プロセスの生存期間は pluginRepositoryImpl と PluginManager が管理している）
 //   - GetLatestDataRepositoryAddress は空
 //
 // 最後の1つは意図的な選択。型別repは UpdateCache の getAddrTargets に含まれないので
 // そもそも呼ばれないが、仮に実データを返すと replaceLatestKyouInfos の対象になり、
 // プラグインが UpdateTime をわずかに揺らしただけでレコードごと検索結果から消える
-// （find_filter.go の「アドレス表に載らない rep 種は素通し」を意図的に使っている）。
+// （find_filter.go の「アドレス表に載らない rep 種はそのまま通す」を意図的に使っている）。
 // 付随データ（Tag/Text/Notification）はこれと逆で、実データを返す必要がある。
 // plugin_attached_adapters.go を参照。
 
@@ -53,12 +53,12 @@ func (b *pluginAdapterBase) GetRepName(_ context.Context) (string, error) {
 }
 
 // GetRepNames はプラグイン本体が申告した rep 名の全集合を返す（RepNamesProvider）。
-// 型別リポジトリ側の rep 名照合（rep_types 指定の検索）でも、Kyou ごとの rep 名で選ばれるようにする。
+// 型別リポジトリ側の rep 名の一致判定（rep_types 指定の検索）でも、Kyou ごとの rep 名で選ばれるようにする。
 func (b *pluginAdapterBase) GetRepNames(ctx context.Context) ([]string, error) {
 	return b.plugin.GetRepNames(ctx)
 }
 
-// UpdateCache は索引を作り直す。実際にプラグインを叩くかは索引側の最短間隔が決める。
+// UpdateCache は索引を作り直す。実際にプラグインを呼び出すかは索引側の最短間隔が決める。
 func (b *pluginAdapterBase) UpdateCache(ctx context.Context) error {
 	return b.index.Refresh(ctx)
 }
@@ -108,7 +108,7 @@ func (b *pluginAdapterBase) findKinds(query *find.FindQuery) map[gkill_plugin.Pl
 	return kinds
 }
 
-// findKyous は索引から Kyou を集める。プラグインへは往復しない。
+// findKyous は索引から Kyou を集める。プラグインへは問い合わせない。
 //
 // ワード条件は、レコードが持つ種別（kinds のうち実データがあるもの）の検索対象テキストを
 // まとめて判定する（列は native と同じ。pluginTypedFindWordText を参照）。
@@ -185,7 +185,7 @@ func (b *pluginAdapterBase) getKyouHistories(ctx context.Context, id string) ([]
 	return []Kyou{*kyou}, nil
 }
 
-// lookup は索引からレコードを引く。無ければ非同期の温め直しを予約してnilを返す。
+// lookup は索引からレコードを引く。無ければ非同期の再構築を予約してnilを返す。
 func (b *pluginAdapterBase) lookup(ctx context.Context, id string) *pluginTypedRecord {
 	snapshot := b.index.Ensure(ctx)
 	record, exist := snapshot.byID[id]
@@ -243,14 +243,14 @@ func recordHasAnyKind(record *pluginTypedRecord, kinds map[gkill_plugin.PluginPr
 }
 
 // sameSecond は2つの時刻が秒単位で一致するかを返す。
-// クライアントの型別データ突き合わせと同じ精度にそろえてある。
+// クライアントの型別データの対応付けと同じ精度にそろえてある。
 func sameSecond(a time.Time, b time.Time) bool {
 	return a.Unix() == b.Unix()
 }
 
 // pluginMatchWords はワード検索の共通判定。規則は api/find_word（native の Go 判定・SDK と同じ）。
 // 対象列は大小無視の部分一致、ID は前方一致（除外語は ID を見ない）。
-// 空文字の語は入口（FindQuery.WithNormalizedWords）で落ちている前提で、ここでは特別扱いしない。
+// 空文字の語は入口（FindQuery.WithNormalizedWords）で除かれている前提で、ここでは特別扱いしない。
 func pluginMatchWords(target string, id string, query *find.FindQuery) bool {
 	if query == nil || !query.HasWordFilter() {
 		return true
@@ -261,7 +261,7 @@ func pluginMatchWords(target string, id string, query *find.FindQuery) bool {
 }
 
 // pluginTypedFindWordText は種別ごとのワード検索対象テキストを返す。
-// 列は native の各 rep が SQL で見る列と同じ（NUL 区切りで連結し、境界をまたいだ語が当たらないようにする）:
+// 列は native の各 rep が SQL で見る列と同じ（NUL 区切りで連結し、境界をまたいだ語が一致しないようにする）:
 //
 //	Kmemo=CONTENT / KC=TITLE+NUM_VALUE / URLog=URL+TITLE+DESCRIPTION / Nlog=TITLE+SHOP+AMOUNT /
 //	Lantana=MOOD / TimeIs=TITLE / Mi=TITLE+BOARD_NAME / GitCommitLog=COMMIT_MESSAGE
@@ -322,7 +322,7 @@ func pluginTypedFindWordTextForKinds(record *pluginTypedRecord, kinds map[gkill_
 	return strings.Join(texts, "\x00")
 }
 
-// pluginMatchIDs は query.IDs による絞り込み。nilなら素通し。
+// pluginMatchIDs は query.IDs による絞り込み。nilならそのまま通す。
 func pluginMatchIDs(id string, query *find.FindQuery) bool {
 	if query == nil || query.IDs == nil {
 		return true
@@ -612,7 +612,7 @@ func (p *pluginLantanaRepositoryImpl) FindLantana(ctx context.Context, query *fi
 		if !pluginMatchIDs(record.ID, query) || !pluginMatchCalendar(record.Lantana.RelatedTime, query) {
 			continue
 		}
-		// Lantana は native と同じく気分値（MOOD）を文字列として照合する
+		// Lantana は native と同じく気分値（MOOD）を文字列として比べる
 		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesLantana), record.ID, query) {
 			continue
 		}
@@ -674,13 +674,13 @@ func (p *pluginTimeIsRepositoryImpl) FindTimeIs(ctx context.Context, query *find
 		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesTimeIs), record.ID, query) {
 			continue
 		}
-		// 期間は開始時刻で判定する。終了時刻が無い（計測中）ものも拾う。
+		// 期間は開始時刻で判定する。終了時刻が無い（計測中）ものも含める。
 		if !pluginMatchCalendar(record.TimeIs.StartTime, query) {
 			continue
 		}
 		// playing_time は findKyous と同じ条件で絞る。ここで絞らないと、メモ帳の打刻終了
 		// （kftl_timeis.go の findPlayingTimeIsEntries）・共有・HTML 出力が終了済みの
-		// プラグインの打刻を「実行中」として拾い、終了ではプラグインの ID へ native の版を書いてしまう。
+		// プラグインの打刻を「実行中」として扱い、終了ではプラグインの ID へ native のバージョンを書いてしまう。
 		if query != nil && query.PlayingTime != nil && !pluginTimeIsPlayingAt(record.TimeIs, *query.PlayingTime) {
 			continue
 		}
@@ -742,7 +742,7 @@ func (p *pluginMiRepositoryImpl) FindMi(ctx context.Context, query *find.FindQue
 		if !pluginMatchWords(pluginTypedFindWordText(record, gkill_plugin.PluginProvidesMi), record.ID, query) {
 			continue
 		}
-		// 板名はnilが「すべて」。
+		// ボード名はnilが「すべて」。
 		if query != nil && query.MiBoardName != nil && *query.MiBoardName != record.Mi.BoardName {
 			continue
 		}
@@ -784,7 +784,7 @@ func (p *pluginMiRepositoryImpl) UnWrap() ([]Repository, error) { return []Repos
 
 // pluginGitCommitLogRepositoryImpl は provides に git_commit_log を書いたプラグインの GitCommitLogRepository アダプタ。
 // zip に固めた Git リポジトリを読むプラグインが、native の git rep と同じ経路
-// （クライアントの get_git_commit_log・Dnote の集計・MCP の git_commit_log payload）に載るための口。
+// （クライアントの get_git_commit_log・Dnote の集計・MCP の git_commit_log payload）に載るためのメソッド。
 type pluginGitCommitLogRepositoryImpl struct{ pluginAdapterBase }
 
 var _ GitCommitLogRepository = (*pluginGitCommitLogRepositoryImpl)(nil)

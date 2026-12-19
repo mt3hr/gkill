@@ -19,7 +19,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 )
 
-// fakeSemanticServer は、未作成の文を渡してベクトルを受け取る偽のサーバ。
+// fakeSemanticServer は、未作成の文を渡してベクトルを受け取るモックのサーバ。
 type fakeSemanticServer struct {
 	mu       sync.Mutex
 	texts    []string // 全部の文

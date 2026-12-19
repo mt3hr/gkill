@@ -19,9 +19,9 @@ import (
 // POST /api/get_gkill_notification_histories_by_notification_id（wrapAuthRepos）
 // req_res.GetNotificationHistoryByNotificationIDRequest / req_res.GetNotificationHistoryByNotificationIDResponse
 //
-// UpdateTimeが非nilならその版だけを1件の配列で返し、nilならID一致の全版を返します。
+// UpdateTimeが非nilならそのバージョンだけを1件の配列で返し、nilならID一致の全バージョンを返します。
 // タグ・テキストの同種APIと違い、リクエストにRepNameがないのでrepでの絞り込みはできません。
-// 削除済み（IsDeleted）の版も履歴として含まれます。
+// 削除済み（IsDeleted）のバージョンも履歴として含まれます。
 func (g *GkillServerAPI) HandleGetNotificationHistoriesByNotificationID(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")

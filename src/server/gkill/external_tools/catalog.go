@@ -26,7 +26,7 @@ var toolsOfPackage = map[string][]string{
 // archive は配布元から取るファイル1本。zip なら Files を取り出し、そうでなければ SaveAs の名前でそのまま置く。
 type archive struct {
 	URL string
-	// Size と SHA256 は配布元が公開している値。取った後に必ず照合する（合わなければ使わない）
+	// Size と SHA256 は配布元が公開している値。ダウンロード後に必ず比較する（一致しなければ使わない）
 	Size   int64
 	SHA256 string
 	Files  []archiveFile
@@ -36,7 +36,7 @@ type archive struct {
 
 // archiveFile は zip の中の1ファイルと、置くときの名前。
 type archiveFile struct {
-	// Entry は zip の中の名前（完全一致）。置く場所には使わないので、zip の中身で置き場所の外へは書けない
+	// Entry は zip の中の名前（完全一致）。置く場所には使わないので、zip の中身で保存先の外に書き込まれることはない
 	Entry string
 	Name  string
 	// Tool はこのファイルがどのツールか（ライセンス文などは空）
@@ -50,7 +50,7 @@ type distribution struct {
 	Version string
 	// Origin は配布元（画面に出す）
 	Origin string
-	// MinGlibc は、動かすのに要る glibc の版（Linux の配布物だけ）。足りない端末では、取る前にやめる
+	// MinGlibc は、動かすのに要る glibc のバージョン（Linux の配布物だけ）。足りない端末では、ダウンロードする前にやめる
 	MinGlibc string
 	Archives []archive
 }
@@ -63,7 +63,7 @@ func (d distribution) downloadBytes() int64 {
 	return total
 }
 
-// anyPlatform は、どの環境でも同じものを使う配布物の鍵。
+// anyPlatform は、どの環境でも同じものを使う配布物のキー。
 const anyPlatform = "any"
 
 // distributionsOfPackages は、ものの名前 → GOOS/GOARCH（か anyPlatform）→ 配布物。
@@ -72,12 +72,12 @@ var distributionsOfPackages = map[string]map[string]distribution{
 	PackageSemantic: {anyPlatform: semanticDistribution},
 }
 
-// SemanticModelVersion は install_tools が入れるモデルの版。作ったベクトルと一緒に保存される（SemanticModel.Version）。
+// SemanticModelVersion は install_tools が入れるモデルのバージョン。作ったベクトルと一緒に保存される（SemanticModel.Version）。
 // 変えると、利用者が作ったデータが全部作り直しになるので、モデルを本当に替えるときだけ変える。
 const SemanticModelVersion = "ruri-v3-70m@07a8b0ab"
 
 // semanticDistribution は意味検索のモデル（ruri-v3-70m。Apache-2.0。日本語向け）。
-// URL はコミットで固定する（main を指すと、差し替わった日から照合に落ちる）。
+// URL はコミットで固定する（main を指すと、ファイルが差し替わった日からハッシュが一致しなくなる）。
 var semanticDistribution = distribution{
 	Version: SemanticModelVersion,
 	Origin:  "https://huggingface.co/cl-nagoya/ruri-v3-70m",
@@ -105,14 +105,14 @@ var semanticDistribution = distribution{
 
 // ffmpegDistributions は GOOS/GOARCH → ffmpeg の配布物。
 //
-// 版を固定した URL と SHA-256 が公開されていて、zip なので標準ライブラリだけで開ける配布元を選んである。
-// 「最新版」の URL は使わない（中身が変わると照合できず、ある日から入らなくなる）。
-// 版を上げるときは URL・Size・SHA256（Linux は MinGlibc も）を揃えて直し、実際に install_tools で入れて、
+// バージョンを固定した URL と SHA-256 が公開されていて、zip なので標準ライブラリだけで開ける配布元を選んである。
+// 「最新版」の URL は使わない（中身が変わるとハッシュが一致せず、ある日からインストールできなくなる）。
+// バージョンを上げるときは URL・Size・SHA256（Linux は MinGlibc も）を揃えて直し、実際に install_tools で入れて、
 // サムネイルだけでなく動画の変換まで確かめること（ffmpeg 9 では -vsync が無くなり、変換だけが全部失敗した）。
 //
 // どれも libx264 入り（GPL）。gkill の配布物には入れず、利用者の端末が配布元から直接取る。
-// 表に無い環境（macOS・Linux の 32 ビット ARM など）は、版を固定して取れる配布元が見つからないので、
-// 手で入れる方法を案内する。
+// 表に無い環境（macOS・Linux の 32 ビット ARM など）は、バージョンを固定してダウンロードできる配布元が見つからないので、
+// 手動でインストールする方法を案内する。
 var ffmpegDistributions = map[string]distribution{
 	"windows/amd64": {
 		Version: "9.1",

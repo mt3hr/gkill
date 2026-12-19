@@ -15,10 +15,10 @@ import (
 //
 // targetUserID が空なら自分自身（ログイン中の利用者）を対象にします。
 // 空でなければ管理者権限を要求し、そのアカウントが実在することを確かめてから返します。
-// requireAdmin が真のときは、自分自身を対象にする場合でも管理者でなければ弾きます。
+// requireAdmin が true のときは、自分自身を対象にする場合でも管理者でなければ弾きます。
 //
 // 実在確認を飛ばしてはいけません。GetPluginManager は与えた利用者IDでプラグインマネージャを
-// 作ってキャッシュに載せるので、存在しない利用者名を通すとマネージャが居座ります。
+// 作ってキャッシュに載せるので、存在しない利用者名を通すとマネージャが残り続けます。
 //
 // 戻り値の2つめが空でなければ、呼び出し元はそれを response.Errors に足して戻ること。
 func (g *GkillServerAPI) resolvePluginTargetUser(ctx context.Context, targetUserID string, localeName string, requireAdmin bool) (string, message.GkillErrors) {

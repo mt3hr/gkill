@@ -1,17 +1,17 @@
 package gkill_log
 
-// ログのレベルが内容と合っていることを機械で確かめるソース走査テスト。
+// ログのレベルが内容と合っていることを自動で確かめるソーススキャンテスト。
 //
 // レベルの規約は ADR-1001。要点は2つだけ:
 //
 //  1. そのエラーが呼び出し元へ返るなら Debug でよい（応答の errors に載り、
-//     writeErrorStatus が境界で1行出す）。返らない＝握り潰すなら Debug 禁止。
+//     writeErrorStatus がいちばん外側で1行出す）。返らない＝無視するなら Debug 禁止。
 //  2. 原因が利用者側（入力・認証・認可）なら Warn 以下、サーバ側なら Error。
 //
-// 破っても目の前ではエラーにならない。既定のログレベルは error なので、
+// 守らなくてもその場ではエラーにならない。デフォルトのログレベルは error なので、
 // 深部の Debug は1行も出ない ——「500 が返るのに理由がどこにも出ない」に戻る。
 //
-// 作法は no_eager_sql_format_test.go / response_status_guard_test.go に合わせてある。
+// 書き方は no_eager_sql_format_test.go / response_status_guard_test.go に合わせてある。
 
 import (
 	"fmt"
@@ -50,13 +50,13 @@ func scanGkillGoFiles(t *testing.T, visit func(path string, lines []string)) {
 		t.Fatalf("failed to walk %s: %v", root, err)
 	}
 	if scanned == 0 {
-		t.Fatalf("走査対象が1ファイルも無い。rootの指定(%s)が間違っている", root)
+		t.Fatalf("スキャン対象が1ファイルも無い。rootの指定(%s)が間違っている", root)
 	}
 }
 
 // TestNoBareErrorLogMessage は、メッセージが "error" だけの呼び出しが増えていないことを見る。
 //
-// **落ちたら、ログのメッセージに操作名が入っていない。**
+// **失敗したら、ログのメッセージに操作名が入っていない。**
 // 以前は703件がこの形で、実際の情報は fmt.Errorf で包んだ文字列側にしか無く、
 // メッセージでの集計もアラートも作れなかった。直前の
 // err = fmt.Errorf("error at XXX ...: %w", err) の "error at XXX" をメッセージへ移すこと。
@@ -89,7 +89,7 @@ func TestNoBareErrorLogMessage(t *testing.T) {
 //
 // 解放に失敗しても実害が無いもの(statement / rows / リクエストボディ / 読み取り用ファイル)は
 // Debug、リークやデータの欠けにつながるもの(データベース / 書き込み用に開いたファイル)は Warn。
-// メッセージに対象を書いてあるのは、あとからレベルと突き合わせられるようにするため。
+// メッセージに対象を書いてあるのは、あとからレベルと見比べられるようにするため。
 var deferCloseLevelByMessage = map[string]string{
 	"error at defer close statement":             "Debug",
 	"error at defer close rows":                  "Debug",
@@ -102,9 +102,9 @@ var deferCloseLevelByMessage = map[string]string{
 
 // TestDeferCloseLogLevel は defer の Close 失敗のメッセージとレベルの対応を固定する。
 //
-// **落ちたら、Close の対象とレベルが合っていない。**
+// **失敗したら、Close の対象とレベルが合っていない。**
 // 941箇所すべてが同じ "error at defer close" だった頃は、レベルを上げ下げしても
-// どの対象に効いているのか誰にも分からなかった。
+// どの対象に影響するのか誰にも分からなかった。
 func TestDeferCloseLogLevel(t *testing.T) {
 	violations := []string{}
 	seen := map[string]int{}
@@ -136,7 +136,7 @@ func TestDeferCloseLogLevel(t *testing.T) {
 		t.Errorf("defer の Close ログのレベルが表と合っていない(%d件):\n  %s",
 			len(violations), strings.Join(violations, "\n  "))
 	}
-	// 走査が空振りしていないことの確認(メッセージの書き方を変えたときに気づく)
+	// スキャンの対象が0件になっていないことの確認(メッセージの書き方を変えたときに気づく)
 	if seen["error at defer close statement"] < 100 {
 		t.Errorf("statement の defer close が %d 件しか見つからない。メッセージの書き方が変わった可能性がある",
 			seen["error at defer close statement"])
@@ -146,7 +146,7 @@ func TestDeferCloseLogLevel(t *testing.T) {
 // swallowedDebugAllowlist は「呼び出し元へ返さないが Debug のままでよい」ログ。
 //
 // いずれも常態化しうるか、失敗しても次の機会に取り直せるもの。
-// **ここへ足すときは理由を書くこと。** 足せば検査を素通りできてしまうので、
+// **ここへ足すときは理由を書くこと。** 足せば検査の対象から外れてしまうので、
 // 「返らないエラーは Debug 禁止」の防御線がここの運用だけになる。
 var swallowedDebugAllowlist = map[string]string{
 	"error at defer close statement":                                 "解放失敗に実害なし(deferCloseLevelByMessage が別に見ている)",
@@ -158,23 +158,23 @@ var swallowedDebugAllowlist = map[string]string{
 	"error at fetch attached data for mcp":                           "件数を数えて別途まとめて返している",
 	"error at get private ipv4 addresses":                            "画面表示用の best effort。取れなくても動く",
 	"error at write thumb failed marker":                             "次回の生成で取り直せる",
-	"error at generate thumb by vips, falling back to native decode": "vips が読めない形式は常態。Go → ffmpeg で取り直し、3経路とも失敗したときは vips のエラーも包んで返す（印と応答に載る）",
+	"error at generate thumb by vips, falling back to native decode": "vips が読めない形式は常態。Go → ffmpeg で取り直し、3経路とも失敗したときは vips のエラーも包んで返す（失敗の記録と応答に載る）",
 	"error at write video compat failed marker":                      "同上",
-	"failed to fill favicon":                                         "外部サイトの取得。落ちるのが常態",
+	"failed to fill favicon":                                         "外部サイトの取得。失敗するのは普通のこと",
 	"failed to fill title to urlog":                                  "同上",
 	"failed to fill description to urlog":                            "同上",
 	"failed to fill image to urlog":                                  "同上",
 	"plugin exited with error":                                       "正常な停止でも出る",
 }
 
-// TestSwallowedErrorsAreNotDebug は、握り潰すエラーが Debug のまま増えていないことを見る。
+// TestSwallowedErrorsAreNotDebug は、無視するエラーが Debug のまま増えていないことを見る。
 //
 // 判定は「そのログが if ブロックの最後の文か」。最後なら return が無い＝
 // 呼び出し元へ返らないので、そのログが唯一の記録になる。
 //
-// **落ちたら、返らないエラーを Debug で出している。**
-// 既定のログレベルでは1行も残らないので、失敗したことが誰にも見えない。
-// Warn(結果が痩せる)か Error(データが壊れる・機能が止まる)へ上げること。
+// **失敗したら、返らないエラーを Debug で出している。**
+// デフォルトのログレベルでは1行も残らないので、失敗したことが誰にも見えない。
+// Warn(結果の一部が欠ける)か Error(データが破損する・機能が止まる)へ上げること。
 // 常態化しうるものだけ、理由を添えて swallowedDebugAllowlist へ足す。
 func TestSwallowedErrorsAreNotDebug(t *testing.T) {
 	violations := []string{}

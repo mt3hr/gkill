@@ -57,7 +57,7 @@ func TestMiFindKyousParityCachedVsNonCached(t *testing.T) {
 			q.Words = []string{"buy"}
 			return q
 		}(),
-		// 全版検索(以前は非cachedのcheck/limit等の分岐だけ最新版に絞られていた)
+		// 全バージョン検索(以前は非cachedのcheck/limit等の分岐だけ最新版に絞られていた)
 		"all versions": func() *find.FindQuery {
 			q := makeDefaultFindQuery()
 			q.OnlyLatestData = false

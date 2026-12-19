@@ -117,16 +117,16 @@ CREATE TABLE IF NOT EXISTS "MI" (
 
 	// 時刻範囲検索と並び替えのための式インデックス。
 	// GenerateFindSQLCommon が unixepoch(列) で比較・整列するので、
-	// 式そのものに索引を張らないと全走査になる。
+	// 式そのものに索引を付けないと全件スキャンになる。
 	//
-	// MIの検索は5射影のUNIONで、射影ごとに別の時刻列を
-	// relatedTimeColumnName として使う。CREATE_TIME だけ張っていたので
-	// 残り3本のUNIONが全走査になっていた。
+	// MIの検索は5種類の SELECT の UNION で、種類ごとに別の時刻列を
+	// relatedTimeColumnName として使う。CREATE_TIME だけに索引を付けていたので
+	// 残り3本のUNIONが全件スキャンになっていた。
 	if err := sqlite3impl.EnsureUnixepochIndex(ctx, db, "MI", "CREATE_TIME", "LIMIT_TIME", "ESTIMATE_START_TIME", "ESTIMATE_END_TIME"); err != nil {
 		return nil, err
 	}
 
-	// mi板の絞り込みで使う。
+	// miボードの絞り込みで使う。
 	// IS_CHECKED は NOT NULL 列に対する IS NOT NULL としてしか使われず
 	// 常に真＝選択性ゼロなので、単独索引は張らない。
 	boardNameIndexSQL := `CREATE INDEX IF NOT EXISTS INDEX_MI_BOARD_NAME ON MI (BOARD_NAME);`
@@ -406,10 +406,10 @@ func (m *miRepositorySQLite3Impl) FindKyous(ctx context.Context, query *find.Fin
 	}
 
 	// ここは UNION のままにすること。
-	// 射影ごとに DATA_TYPE のリテラルが違うので「腕をまたぐ重複は無い」のは正しいが、
-	// **腕の中で**同一射影が複数行になることが実際にある。キャッシュ表の最新版判定は
-	// UPDATE_TIME_UNIX(秒)なので、同じ秒に複数版があると全部が最新版として当たるため。
-	// UNION ALL にすると cached だけ行数が増え、mi_find_kyous_parity_test.go が落ちる。
+	// 種類ごとに DATA_TYPE のリテラルが違うので「別の SELECT どうしの重複は無い」のは正しいが、
+	// **1つの SELECT の中で**同じ種類が複数行になることが実際にある。キャッシュ表の最新版判定は
+	// UPDATE_TIME_UNIX(秒)なので、同じ秒に複数のバージョンがあると全部が最新版と判定されるため。
+	// UNION ALL にすると cached だけ行数が増え、mi_find_kyous_parity_test.go が失敗する。
 	sql := fmt.Sprintf("%s WHERE %s UNION %s WHERE %s UNION %s WHERE %s UNION %s WHERE %s UNION %s WHERE %s",
 		sqlCreateMi, sqlWhereForCreate,
 		sqlCheckMi, sqlWhereForCheck,
@@ -650,8 +650,8 @@ func (m *miRepositorySQLite3Impl) GetKyou(ctx context.Context, id string, update
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
-	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古い版)を返してしまう。
-	// 版の数だけ走査するので遅くもある。Tag / Text では既に同じ修正が入っている。
+	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古いバージョン)を返してしまう。
+	// バージョンの数だけスキャンするので遅くもある。Tag / Text では既に同じ修正が入っている。
 	onlyLatestData := updateTime == nil
 	relatedTimeColumnName := "CREATE_TIME"
 	findWordTargetColumns := []string{"TITLE", "BOARD_NAME"}
@@ -857,13 +857,13 @@ func (m *miRepositorySQLite3Impl) GetKyou(ctx context.Context, id string, update
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		if c := a.UpdateTime.Compare(b.UpdateTime); c != 0 {
 			return c
 		}
-		// 5射影は同着なので、どれを名乗るかを UNION の出力順に決めさせない
+		// 5種類は同着なので、どの種類を返すかを UNION の出力順に決めさせない
 		return compareMiProjectionPreference(a.DataType, b.DataType)
 	})
 	return &latestKyou, nil
@@ -1553,10 +1553,10 @@ func (m *miRepositorySQLite3Impl) FindMi(ctx context.Context, query *find.FindQu
 		return []Mi{}, nil
 	}
 	// ここは UNION のままにすること。
-	// 射影ごとに DATA_TYPE のリテラルが違うので「腕をまたぐ重複は無い」のは正しいが、
-	// **腕の中で**同一射影が複数行になることが実際にある。キャッシュ表の最新版判定は
-	// UPDATE_TIME_UNIX(秒)なので、同じ秒に複数版があると全部が最新版として当たるため。
-	// UNION ALL にすると cached だけ行数が増え、mi_find_kyous_parity_test.go が落ちる。
+	// 種類ごとに DATA_TYPE のリテラルが違うので「別の SELECT どうしの重複は無い」のは正しいが、
+	// **1つの SELECT の中で**同じ種類が複数行になることが実際にある。キャッシュ表の最新版判定は
+	// UPDATE_TIME_UNIX(秒)なので、同じ秒に複数のバージョンがあると全部が最新版と判定されるため。
+	// UNION ALL にすると cached だけ行数が増え、mi_find_kyous_parity_test.go が失敗する。
 	sql := strings.Join(sqlSegments, " UNION ")
 
 	gkill_log.LogSQL(ctx, sql)
@@ -1809,7 +1809,7 @@ func (m *miRepositorySQLite3Impl) GetMi(ctx context.Context, id string, updateTi
 		repName,
 	}
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "CREATE_TIME"
 	findWordTargetColumns := []string{"TITLE", "BOARD_NAME"}
@@ -2042,13 +2042,13 @@ func (m *miRepositorySQLite3Impl) GetMi(ctx context.Context, id string, updateTi
 	if len(mis) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestMi := slices.MaxFunc(mis, func(a Mi, b Mi) int {
 		if c := a.UpdateTime.Compare(b.UpdateTime); c != 0 {
 			return c
 		}
-		// 5射影は同着なので、どれを名乗るかを UNION の出力順に決めさせない
+		// 5種類は同着なので、どの種類を返すかを UNION の出力順に決めさせない
 		return compareMiProjectionPreference(a.DataType, b.DataType)
 	})
 	return &latestMi, nil
@@ -2464,11 +2464,11 @@ func (m *miRepositorySQLite3Impl) AddMiInfo(ctx context.Context, mi Mi) error {
 	return insertMiRow(ctx, db, mi)
 }
 
-// insertMiRow は Mi を1行 INSERT する。契約は AddMiInfo と同じで、書き込み先だけを引数で受ける。
+// insertMiRow は Mi を1行 INSERT する。仕様は AddMiInfo と同じで、書き込み先だけを引数で受ける。
 //
 // rep 自身の接続（AddMiInfo）にも、commit_tx が書き込み rep のファイルを ATTACH した1接続の
 // トランザクション（commit_tx.go）にも同じ SQL を打てるようにするための切り出し。
-// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ壊れる）。
+// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ正しく動かなくなる）。
 func insertMiRow(ctx context.Context, db sqlite3impl.Preparer, mi Mi) error {
 
 	if strings.TrimSpace(mi.Title) == "" {
@@ -2590,8 +2590,8 @@ func (m *miRepositorySQLite3Impl) GetBoardNames(ctx context.Context) ([]string, 
 		}()
 	}
 
-	// 板名は「最新版かつ未削除」のレコードからだけ集める。
-	// 全履歴を見ると、板名を打ち間違えて直したあとも旧バージョンの名前が板一覧に出続ける。
+	// ボード名は「最新版かつ未削除」のレコードからだけ集める。
+	// 全履歴を見ると、ボード名を打ち間違えて直したあとも旧バージョンの名前がボード一覧に出続ける。
 	// whereCounterを1から始めているのは、下のIS_DELETED条件を自分で書いたぶんを数えているため
 	// （0のままだとGenerateFindSQLCommonが区切りなしで " 0 = 0 " を続けて構文エラーになる）。
 	sql := `
@@ -2844,7 +2844,7 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sqllib.ErrNoRows) {
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)

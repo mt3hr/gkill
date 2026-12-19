@@ -1,6 +1,6 @@
 package common
 
-// 編集前に読む: .claude/skills/gkill-cli-ops/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-cli-ops/SKILL.md（この領域で必ず守る条件）
 
 import (
 	"bytes"
@@ -21,7 +21,7 @@ const (
 	pluginArchiveSourcesOff = "off"
 )
 
-// printPluginConfigFunc はプラグイン1本の既定の config.json を返させる（--gkill-print-config）。
+// printPluginConfigFunc はプラグイン1つのデフォルトの config.json を返させる（--gkill-print-config）。
 type printPluginConfigFunc func(ctx context.Context, execPath string) (sdk.Config, error)
 
 // parsePluginArchiveSources は --plugin_archive_sources を読む。"" は「触らない」。対応外の値は何かを変える前に止める。
@@ -40,12 +40,12 @@ func parsePluginArchiveSources(value string) (string, error) {
 // setPluginArchiveSources は、setup が置いた同梱プラグインのうち、取り込み元のログの保管（ADR-0324）に
 // 対応するものの config.json に archive_sources を書く。
 //
-//   - 対応しているかは、プラグインの既定の config.json（--gkill-print-config）にキーがあるかで決める。
+//   - 対応しているかは、プラグインのデフォルトの config.json（--gkill-print-config）にキーがあるかで決める。
 //     名前の表を持たないので、対応するプラグインが増えてもここは直さなくてよい
 //   - **渡された値で上書きする**。インストーラーはチェックボックスの画面を見せたときだけ渡す
 //     （サイレントのインストール・保守では渡さない）ので、利用者がその画面で選んだ値をそのまま書く
 //   - config.json が無ければ、先にプラグイン自身に雛形を作らせる（setPluginLanguages と同じ理由。
-//     キーだけの config.json を先に書くと、説明と既定値の入った雛形が二度と作られない）
+//     キーだけの config.json を先に書くと、説明とデフォルト値の入った雛形が二度と作られない）
 //   - 失敗しても setup は止めない（そのプラグインは雛形か今の設定のまま）。理由は out に出す
 func setPluginArchiveSources(ctx context.Context, userDir string, userID string, bundled []bundledPlugin, names []string, enabled bool, lang string, initConfig initPluginConfigFunc, printConfig printPluginConfigFunc, out io.Writer) {
 	value := pluginArchiveSourcesOff
@@ -107,7 +107,7 @@ func bundledPluginNamed(bundled []bundledPlugin, name string) (bundledPlugin, bo
 	return bundledPlugin{}, false
 }
 
-// runPluginPrintConfig はプラグインを --gkill-print-config 付きで単独起動し、既定の config.json を読む。
+// runPluginPrintConfig はプラグインを --gkill-print-config 付きで単独起動し、デフォルトの config.json を読む。
 // このフラグを持たないプラグインは sdk.Run の flag.Parse で exit 2 になるので、失敗として返す（書かない）。
 func runPluginPrintConfig(ctx context.Context, execPath string) (sdk.Config, error) {
 	cmd := exec.CommandContext(ctx, execPath, "--gkill-print-config")
@@ -115,11 +115,11 @@ func runPluginPrintConfig(ctx context.Context, execPath string) (sdk.Config, err
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("既定の config.json を読めませんでした（%w）: %s", err, strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("デフォルトの config.json を読めませんでした（%w）: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	var cfg sdk.Config
 	if err := json.Unmarshal(stdout.Bytes(), &cfg); err != nil {
-		return nil, fmt.Errorf("既定の config.json を読めませんでした（--gkill-print-config の出力が JSON でない）: %w", err)
+		return nil, fmt.Errorf("デフォルトの config.json を読めませんでした（--gkill-print-config の出力が JSON でない）: %w", err)
 	}
 	return cfg, nil
 }

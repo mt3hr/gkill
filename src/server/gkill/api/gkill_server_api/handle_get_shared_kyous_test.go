@@ -16,9 +16,9 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
-// HandleGetSharedKyous は wrapNoAuth で登録されている＝セッション無しで叩ける公開エンドポイント。
+// HandleGetSharedKyous は wrapNoAuth で登録されている＝セッション無しで呼び出せる公開エンドポイント。
 // 共有IDさえ知っていれば誰でも取得できるので、「共有対象として保存した検索条件に
-// 一致するKyouだけが返る」ことが唯一の防壁になる。ここが崩れると共有していない
+// 一致するKyouだけが返る」ことが唯一の防御になる。これが守られないと共有していない
 // ライフログが第三者に漏れるため、漏洩側（余計に返っていないか）を重点的に確認する。
 
 // addSharedKyouList は共有情報を1件登録し、登録した内容を返す。
@@ -29,7 +29,7 @@ func addSharedKyouList(t *testing.T, tsURL, sessionID, device, findQueryJSON str
 }
 
 // addSharedKyouListWith は共有情報を1件登録する。customize で共有範囲のフラグや
-// ViewType を変えられる（nil なら addSharedKyouList と同じ既定）。
+// ViewType を変えられる（nil なら addSharedKyouList と同じデフォルト）。
 func addSharedKyouListWith(t *testing.T, tsURL, sessionID, device, findQueryJSON string, customize func(*req_res.ShareKyouListInfo)) *req_res.ShareKyouListInfo {
 	t.Helper()
 
@@ -69,7 +69,7 @@ func addSharedKyouListWith(t *testing.T, tsURL, sessionID, device, findQueryJSON
 
 // addSecondAccount は共有の所有者検証テスト用に、adminとは別の一般アカウントを1つ作る。
 // prepareLoginReadyAccount は既存アカウントにパスワードを設定するだけなので、
-// その前段としてDAOへ直接登録する。
+// その準備としてDAOへ直接登録する。
 func addSecondAccount(t *testing.T, gkillAPI *GkillServerAPI, userID string) {
 	t.Helper()
 
@@ -86,7 +86,7 @@ func addSecondAccount(t *testing.T, gkillAPI *GkillServerAPI, userID string) {
 	}
 }
 
-// getSharedKyous は共有エンドポイントを「セッションを一切送らずに」叩く。
+// getSharedKyous は共有エンドポイントを「セッションを一切送らずに」呼び出す。
 func getSharedKyous(t *testing.T, tsURL, sharedID string) req_res.GetSharedKyousResponse {
 	t.Helper()
 
@@ -148,7 +148,7 @@ func TestHandleGetSharedKyous_ReturnsOnlySharedKyous(t *testing.T) {
 }
 
 // clientQueryJSON は画面が保存する形の検索条件。入力した語は keywords にだけ入っていて、
-// words / not_words は「ワードを使う」の印としての空配列になっている。
+// words / not_words は「ワードを使う」ことを表す空配列になっている。
 const clientQueryJSON = `{"query_id":"column-1","keywords":"kyoyusuruwadai -jogai","words":[],"not_words":[],"words_and":false}`
 
 // TestHandleGetSharedKyous_AppliesKeywordsOfClientQuery は、画面でワードで絞った一覧を共有したとき、
@@ -322,8 +322,8 @@ func TestHandleGetSharedKyous_RevokedShareIsNotAccessible(t *testing.T) {
 // ハンドラは Kyou 本体を検索したあと、型ごとの実体（Kmemo/TimeIs/…）を引き直すために
 // 検索結果のIDでもう一度絞り込む。0件のときは IDs に nil（＝ID絞り込みなし）を入れており、
 // 非nilの空スライス [] を入れた場合の「明示的に0件」とは意味が違う。
-// つまり0件時の実体取得は共有条件そのもの（ここではキーワード）だけが防壁になるので、
-// 公開エンドポイントから記録が溢れないことをここで固定する。
+// つまり0件時の実体取得は共有条件そのもの（ここではキーワード）だけが防御になるので、
+// 公開エンドポイントから記録が漏れないことをここで固定する。
 func TestHandleGetSharedKyous_ZeroMatchDoesNotReturnEverything(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -380,7 +380,7 @@ func TestHandleGetSharedKyous_ZeroMatchDoesNotReturnEverything(t *testing.T) {
 // 実体取得（FindKmemo 等）はタグ・打刻・実行中といった条件を解釈しないため、
 // Kyou の検索が0件でも「ID絞り込みが無い」状態で実体を引くと全件返ってしまう。
 // キーワード条件のときは実体取得側も同じ語で絞られるので偶然0件になり、
-// この穴は露見しない。/api/get_shared_kyous は認証不要なので、
+// この問題は表に出ない。/api/get_shared_kyous は認証不要なので、
 // 共有IDを知っているだけの第三者に共有していない記録の本文が渡ることになる。
 func TestHandleGetSharedKyous_ZeroMatchByTagDoesNotLeakEntities(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -403,12 +403,12 @@ func TestHandleGetSharedKyous_ZeroMatchByTagDoesNotLeakEntities(t *testing.T) {
 	}{
 		{
 			// どの記録にも付いていないタグ。Kyou検索は0件になるが、
-			// 実体取得はタグ条件を解釈しないので絞り込みが効かない
+			// 実体取得はタグ条件を解釈しないので絞り込めない
 			name:          "存在しないタグ",
 			findQueryJSON: `{"tags":["zettainitsuitenaitag"],"tags_and":true}`,
 		},
 		{
-			// 非nilの空配列は「明示的に0件指定」。ID絞り込みで潰されてはいけない
+			// 非nilの空配列は「明示的に0件指定」。ID絞り込みで上書きされてはいけない
 			name:          "IDを空配列で明示指定",
 			findQueryJSON: `{"ids":[]}`,
 		},
@@ -435,7 +435,7 @@ func TestHandleGetSharedKyous_ZeroMatchByTagDoesNotLeakEntities(t *testing.T) {
 // 共有の閲覧側 /api/get_shared_kyous は認証不要で、保存されたレコードの user_id を
 // そのまま使って対象ユーザーのリポジトリを開く。つまり誰の共有として保存されるかが
 // そのままアクセス範囲になるため、作成・更新・削除の3経路すべてで
-// 「セッションの持ち主以外の共有には触れない」ことを担保する必要がある。
+// 「セッションの利用者以外の共有には触れない」ことを担保する必要がある。
 
 // TestHandleAddShareKyouListInfo_IgnoresRequestUserID は、リクエスト本文で
 // 他人のuser_idを指定しても、その人のライフログを共有できないことを確認する。
@@ -603,11 +603,11 @@ func TestHandleDeleteShareKyouListInfos_OtherUsersShareIsRejected(t *testing.T) 
 }
 
 // ここから下は、共有の収集を kyou_bundle_collector.go へ切り出して
-// 「HTML で出力」と共用するための土台。切り出しで写し漏らすと静かに壊れるもの
+// 「HTML で出力」と共用するための準備。切り出すときに書き漏らしてもエラーが出ないもの
 // （共有範囲のフラグ・ViewType の分岐）を、切り出す前に固定しておく。
 
 // TestHandleGetSharedKyous_AttachedDatasFollowShareFlags は、付随データが
-// 共有範囲のフラグに従うことを確認する。偽にしたのに返ると、共有していない
+// 共有範囲のフラグに従うことを確認する。false にしたのに返ると、共有していない
 // タグ名や本文がそのまま第三者へ出る。
 func TestHandleGetSharedKyous_AttachedDatasFollowShareFlags(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)

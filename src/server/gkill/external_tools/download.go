@@ -41,7 +41,7 @@ func (e errNotRetryable) Unwrap() error { return e.err }
 // newDownloadClient は、配布物を取るための HTTP クライアント。
 //
 // api/safefetch を使わないのは、あちらが「利用者が渡した URL から小さな応答をメモリへ取る」ためのもので、
-// ここは「表に書いた URL から百 MB 級をファイルへ流す」ため。応答全体の時間制限は置かない（遅い回線で必ず落ちる）。
+// ここは「表に書いた URL から百 MB 級をファイルへ書き出す」ため。応答全体の時間制限は置かない（遅い回線で必ず失敗する）。
 // 代わりに、届かなくなったら stallTimeout で打ち切る（downloadOnce）。
 func newDownloadClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -59,7 +59,7 @@ func checkDownloadRedirect(request *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// download は、配布物1本を destPath へ取り、大きさと SHA-256 を照合する。
+// download は、配布物1本を destPath へダウンロードし、大きさと SHA-256 を確認する。
 func (i *installer) download(ctx context.Context, a archive, destPath string) error {
 	var err error
 	for attempt := 1; attempt <= downloadAttempts; attempt++ {
@@ -136,7 +136,7 @@ func (i *installer) downloadOnce(ctx context.Context, a archive, destPath string
 		return fmt.Errorf(cli_lang.Text("途中で切れました（%d / %d バイト）", "the download was cut off (%d of %d bytes)"), written, a.Size)
 	}
 	if got := hex.EncodeToString(digest.Sum(nil)); written > a.Size || !strings.EqualFold(got, a.SHA256) {
-		return errNotRetryable{fmt.Errorf(cli_lang.Text("届いたファイルが、確かめてある中身と違うので使いません: %s", "the downloaded file does not match the one that was checked, so it is not used: %s"), a.URL)}
+		return errNotRetryable{fmt.Errorf(cli_lang.Text("ダウンロードしたファイルのハッシュが一致しないので使いません: %s", "the downloaded file does not match the one that was checked, so it is not used: %s"), a.URL)}
 	}
 	return nil
 }

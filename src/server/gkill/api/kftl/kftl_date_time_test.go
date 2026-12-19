@@ -17,7 +17,7 @@ func TestParseDateTime(t *testing.T) {
 	}{
 		{"時刻のみ HH:MM は base の年月日に載る", "15:04", time.Date(2026, 8, 20, 15, 4, 0, 0, time.Local)},
 		{"時刻のみ HH:MM:SS", "15:04:05", time.Date(2026, 8, 20, 15, 4, 5, 0, time.Local)},
-		{"年省略 M/D HH:MM は月日を尊重し年だけ補完", "1/2 15:04", time.Date(2026, 1, 2, 15, 4, 0, 0, time.Local)},
+		{"年省略 M/D HH:MM は月日はそのままで年だけ補完", "1/2 15:04", time.Date(2026, 1, 2, 15, 4, 0, 0, time.Local)},
 		{"年省略 MM/DD HH:MM", "01/02 15:04", time.Date(2026, 1, 2, 15, 4, 0, 0, time.Local)},
 		{"完全日時はそのまま", "2026-03-15 10:20:30", time.Date(2026, 3, 15, 10, 20, 30, 0, time.Local)},
 		{"日付のみは 00:00", "2026-03-15", time.Date(2026, 3, 15, 0, 0, 0, 0, time.Local)},

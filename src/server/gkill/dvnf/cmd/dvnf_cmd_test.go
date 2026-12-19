@@ -73,9 +73,9 @@ func TestPlaneFileName(t *testing.T) {
 }
 
 func TestIsIgnored(t *testing.T) {
-	// 既定の除外リストを模したもの。完全一致で当たる。
+	// デフォルトの除外リストを模したもの。完全一致で判定する。
 	ignores := []string{".gkill", "Thumbs.db"}
-	// 書きかけのファイルを落とすためのパターン。
+	// 書きかけのファイルを除外するためのパターン。
 	patterns := []string{"*.tmp", "*.crdownload", "*.part"}
 
 	tests := []struct {
@@ -89,11 +89,11 @@ func TestIsIgnored(t *testing.T) {
 		{"Phone_2026-08-23_12-00-00.webp.tmp", true, "書きかけのスクリーンショット"},
 		{"setup.exe.crdownload", true, "ダウンロード中"},
 		{"movie.mp4.part", true, "ダウンロード中"},
-		{"20260806.gpx", false, "出来上がったGPXは運ぶ"},
-		{"Phone_2026-08-23_12-00-00.webp", false, "出来上がった画像は運ぶ"},
-		{"tmp", false, "拡張子が.tmpでないものまで落とさない"},
-		{"notes.tmpx", false, "前方一致で巻き込まない"},
-		{"gkill_id.db", false, "渡していない名前は落とさない"},
+		{"20260806.gpx", false, "出来上がったGPXは対象にする"},
+		{"Phone_2026-08-23_12-00-00.webp", false, "出来上がった画像は対象にする"},
+		{"tmp", false, "拡張子が.tmpでないものまで除外しない"},
+		{"notes.tmpx", false, "前方一致で除外しない"},
+		{"gkill_id.db", false, "渡していない名前は除外しない"},
 	}
 
 	for _, tt := range tests {
@@ -117,10 +117,10 @@ func TestValidateIgnorePatterns(t *testing.T) {
 		t.Errorf("パターン無しで失敗した: %v", err)
 	}
 
-	// 壊れたパターンは黙って「何にも当たらない」になる。
-	// 除外し損ねたまま運んでしまうので、動き出す前に気づけないといけない。
+	// 書き方が正しくないパターンは、エラーも出ずに「何にも一致しない」扱いになる。
+	// 除外されないままコピー・移動してしまうので、動き出す前に気づけないといけない。
 	if err := validateIgnorePatterns([]string{"*.tmp", "[", "*.part"}); err == nil {
-		t.Error("壊れたパターンを通してしまった")
+		t.Error("書き方が正しくないパターンを通してしまった")
 	}
 }
 
@@ -141,7 +141,7 @@ func TestSubcommands(t *testing.T) {
 // TestGlobTreatsBracketAsFileName は、* も { も無いパターンを名前そのものとして扱うことを固定する。
 //
 // go-zglob 0.0.9 へそのまま渡すと [1] が文字の範囲になり、実在する photo[1].txt が0件になるうえ、
-// 隣の photo1.txt に当たる（copy / move が別のファイルを運んでしまう）。
+// 隣の photo1.txt に一致する（copy / move が別のファイルを対象にしてしまう）。
 func TestGlobTreatsBracketAsFileName(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"photo[1].txt", "photo1.txt", "memo1.txt", "a!(b).txt", "a.txt"} {

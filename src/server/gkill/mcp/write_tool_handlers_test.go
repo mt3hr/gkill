@@ -4,7 +4,7 @@ package mcp
 //
 // C1 から summarize / ディスパッチ / 削除の対応表は write_handlers.go に一本化され
 // 公開されたので、ここは再実装のミラーではなく**実物を直接使って**検証する
-// （ミラーは実装が変わっても緑のまま古び、二重管理の温床だった。
+// （テスト側に書いたコピーは、実装が変わっても成功したまま古くなり、二重管理の原因だった。
 //  実際このファイルと readwrite-tool-handlers.test.mjs は
 //  「統合サーバは29ツール」「read は8件」という実測と違う値を
 //  自分のハードコード配列に対して検証し続けていた）。
@@ -75,7 +75,7 @@ func TestWriteToolDefinitions(t *testing.T) {
 	})
 
 	t.Run("every tool has an object inputSchema with additionalProperties: false", func(t *testing.T) {
-		// 未知キーを黙って捨てないための不変条件。read 側は tool_handlers_test.go が同じ検査をしている
+		// 未定義のキーを何も言わずに捨てないために必ず守る条件。read 側は tool_handlers_test.go が同じ検査をしている
 		for _, tool := range WriteTools {
 			schema := objAt(t, tool, "inputSchema")
 			expectEqual(t, schema.Value("type"), "object")
@@ -86,7 +86,7 @@ func TestWriteToolDefinitions(t *testing.T) {
 	t.Run("update tools require only id (patch semantics)", func(t *testing.T) {
 		// 正規化層は id 以外すべて optional の patch なのに、スキーマの required だけが
 		// title などを強制していた。スキーマに忠実な AI は
-		// (a) title を取りに1往復増やすか (b) 推測して送って既存値を静かに上書きする。
+		// (a) title を取りに1回通信を増やすか (b) 推測して送って既存値を意図せず上書きする。
 		// update_mi の説明文の例 {id, is_checked:true} も自分の required に違反していた
 		// 対象は記録（id で指す）の更新だけ。gkill_update_skill はスキル名とファイルで指し、中身は全体を書く
 		// （patch ではない）ので name / content が必須になる。
@@ -113,7 +113,7 @@ func TestWriteToolDefinitions(t *testing.T) {
 		// フラグ追加で field 側だけが再び無条件形へ取り残された実績がある)。
 		addTool := findTool(WriteTools, "gkill_add_urlog")
 		mustContain(t, strAt(t, objAt(t, addTool, "inputSchema", "properties", "title"), "description"), "fetch_metadata")
-		// update 側: 逆に「外向き通信を起こさない」を明言する (add では選べたフラグが
+		// update 側: 逆に「外部への通信をしない」とはっきり書く (add では選べたフラグが
 		// update に無い理由。実挙動は write_handlers_test.go の re_get_urlog_content
 		// 非送信テストが固定している)。
 		updateTool := findTool(WriteTools, "gkill_update_urlog")
@@ -134,11 +134,11 @@ func TestWriteToolDefinitions(t *testing.T) {
 // ---------------------------------------------------------------------------
 func TestDeleteKyouDataTypeVocabulary(t *testing.T) {
 	t.Run("schema enum accepts projections while DELETE_DATA_TYPES stays the folded vocabulary", func(t *testing.T) {
-		// 語彙が食い違うと「スキーマは受理するのにディスパッチで落ちる」
-		// （あるいはその逆）になる。畳んだ後の正本は constants.go の EntityTargets。
-		// ただし入口は ToEntityDataType を通すので、スキーマ側は射影名も許さないと
+		// 名前が食い違うと「スキーマは受け付けるのに振り分けで失敗する」
+		// （あるいはその逆）になる。統一した後の名前は constants.go の EntityTargets で決めている。
+		// ただし入口は ToEntityDataType を通すので、スキーマ側は検索結果の種別名も許さないと
 		// 「応答の data_type をそのまま次のツールへ渡せる」という説明と食い違う
-		// （enum を畳んだ後の語彙だけにすると、送信前に検証するクライアントが
+		// （enum を統一した後の名前だけにすると、送信前に検証するクライアントが
 		// mi_start をサーバへ届く前に弾く。実利用レビュー）。
 		deleteTool := findTool(WriteTools, "gkill_delete_kyou")
 		canonical := []string{}
@@ -155,9 +155,9 @@ func TestDeleteKyouDataTypeVocabulary(t *testing.T) {
 		}
 		sort.Strings(enumValues)
 		expectEqual(t, enumValues, accepted)
-		// 畳んだ後の語彙は従来どおり EntityTargets と一致する
+		// 統一した後の名前は従来どおり EntityTargets と一致する
 		expectEqual(t, DeleteDataTypes.Sorted(), canonical)
-		// スキーマが受理する射影名は、すべて畳んだ先が語彙にあること
+		// スキーマが受け付ける検索結果の種別名は、すべて変換先の名前が一覧にあること
 		for _, pair := range ProjectionToEntityDataType {
 			expectTrue(t, DeleteDataTypes.Has(ToEntityDataType(pair.Projection)), "%s folds outside the vocabulary", pair.Projection)
 		}
@@ -229,7 +229,7 @@ func TestSummarizeWriteToolPayload(t *testing.T) {
 	})
 
 	t.Run("gkill_submit_kftl says a replay returned the original created[]", func(t *testing.T) {
-		// 冪等キーで畳んだ再送は元の created[] を replayed:true で返し、今回は何も書かない（ADR-0510）
+		// 再送の重複を防ぐキーでまとめた再送は元の created[] を replayed:true で返し、今回は何も書かない（ADR-0510）
 		expectEqual(t, summarize(t, "gkill_submit_kftl", obj("messages", arr(obj()), "replayed", true, "created", arr(obj("id", "a", "data_type", "kmemo")))),
 			"KFTL replay folded: 1 record(s) of the original submission returned again (replayed:true, nothing written this time).")
 	})
@@ -241,7 +241,7 @@ func TestSummarizeWriteToolPayload(t *testing.T) {
 	})
 
 	t.Run("returns null for tools it does not own (server falls through to read/plugin)", func(t *testing.T) {
-		// 無しを返さないと、基底の3段フォールバックが read の要約を上書きしてしまう
+		// 無しを返さないと、基底の3段階のフォールバックが read の要約を上書きしてしまう
 		for _, name := range []string{"gkill_get_kyous", "gkill_get_plugin_list", "unknown_tool"} {
 			_, ok := SummarizeWriteToolPayload(name, obj())
 			expectTrue(t, !ok, "%s was summarized by the write summarizer", name)
@@ -249,7 +249,7 @@ func TestSummarizeWriteToolPayload(t *testing.T) {
 	})
 
 	t.Run("covers every tool in WRITE_TOOLS", func(t *testing.T) {
-		// ツールを足して要約の case を忘れると "Tool call completed." に落ちて静かに劣化する
+		// ツールを足して要約の case を忘れると "Tool call completed." になり、要約が不親切になったことに気づけない
 		for _, tool := range WriteTools {
 			_, ok := SummarizeWriteToolPayload(strAt(t, tool, "name"), obj())
 			expectTrue(t, ok, "%s has no summary", strAt(t, tool, "name"))
@@ -261,13 +261,13 @@ func TestSummarizeWriteToolPayload(t *testing.T) {
 // 後付け boolean 引数の2表整合 (メタテスト)
 // ---------------------------------------------------------------------------
 func TestLateBooleanArgsAreInBothTables(t *testing.T) {
-	// ツールスキーマはクライアントのセッション寿命で固定されるので、後から足した
+	// ツールスキーマはクライアントのセッションが続くあいだ固定されるので、後から足した
 	// boolean 引数は既存セッションから正規 JSON 文字列 ("false") で届く。
 	// 復元 (write_normalization の revivesStaleBoolean) と検出 (normalization の
 	// StaleSchemaArgKindsByTool) のどちらか片方を忘れると、その引数は
 	// 「新しいセッションでだけ動く」状態で出荷される (read 側の is_video で実際に起きた)。
 	// 両ファイルの注意書きコメントだけが頼りだったので、スキーマの boolean プロパティ
-	// 全件を回して機械強制する。
+	// 全件を調べて自動チェックで必須にする。
 
 	// スキーマ導入時から boolean だった引数。最初のセッションから型付きで届くので
 	// 救済表には載せない (ここへ足す行為自体が「後付けではない」という意思表示になる)。
@@ -276,8 +276,8 @@ func TestLateBooleanArgsAreInBothTables(t *testing.T) {
 		"gkill_add_mirekyou.allow_create_board", "gkill_add_mirekyou.is_checked",
 		"gkill_update_mirekyou.allow_create_board", "gkill_update_mirekyou.is_checked")
 
-	// 後付け boolean を持つツールの実物の正規化器と最小引数。
-	// 新しいツール名でこのテストが落ちたら、ここへ1行足す。
+	// 後付け boolean を持つツールの実際の正規化処理と最小引数。
+	// 新しいツール名でこのテストが失敗したら、ここへ1行足す。
 	normalizerByTool := map[string]func(extra *jsonobj.Object) (*jsonobj.Object, error){
 		"gkill_delete_kyou": func(extra *jsonobj.Object) (*jsonobj.Object, error) {
 			return NormalizeDeleteArgs(obj("id", "k1", "data_type", "kmemo").Merge(extra))
@@ -309,7 +309,7 @@ func TestLateBooleanArgsAreInBothTables(t *testing.T) {
 		}
 	}
 
-	t.Run("スキーマに後付け boolean が実在する (この検査自体の空振り防止)", func(t *testing.T) {
+	t.Run("スキーマに後付け boolean が実在する (この検査の対象が0件になるのを防ぐ)", func(t *testing.T) {
 		expectTrue(t, len(booleanProps) >= 4, "only %d late booleans", len(booleanProps))
 	})
 
@@ -322,7 +322,7 @@ func TestLateBooleanArgsAreInBothTables(t *testing.T) {
 				revived = signals.Revived
 			}
 			expectTrue(t, NewStringSet(revived...).Has(bp.prop), "%s.%s が StaleSchemaArgKindsByTool に無い", bp.toolName, bp.prop)
-			// (b) 復元: 実物の正規化器が boolean へ戻す (revivesStaleBoolean の付け忘れ検出)
+			// (b) 復元: 実際の正規化処理が boolean へ戻す (revivesStaleBoolean の付け忘れ検出)
 			normalize, ok := normalizerByTool[bp.toolName]
 			expectTrue(t, ok, "normalizerByTool に %s の行が無い — 後付け boolean を足したらここへも1行", bp.toolName)
 			normalized, err := normalize(obj(bp.prop, "false"))

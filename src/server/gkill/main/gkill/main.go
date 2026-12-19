@@ -28,9 +28,9 @@ func main() {
 
 // exitWithStartupError は、起動の途中で止まるときに理由を利用者へ見せてから終わる。
 //
-// gkill.exe は -H windowsgui でビルドする、コンソールを持たない窓だけのアプリで、stderr はどこにも出ず、
+// gkill.exe は -H windowsgui でビルドする、コンソールを持たないウィンドウだけのアプリで、stderr はどこにも出ず、
 // gkill_log.Fatal はログファイルにしか書かない。それだけだと「ダブルクリックしても何も起きない」になるので、
-// Windows ではメッセージボックスで見せる（窓なしの起動用 exe gkill_launcher と同じ手段）。
+// Windows ではメッセージボックスで見せる（ウィンドウを表示しない起動用 exe gkill_launcher と同じ方法）。
 func exitWithStartupError(text string, logMessage string, err error) {
 	showStartupError(text)
 	gkill_log.Fatal(logMessage, err)
@@ -38,7 +38,7 @@ func exitWithStartupError(text string, logMessage string, err error) {
 
 func init() {
 	common.AppName = "gkill"
-	cobra.MousetrapHelpText = "" // Windowsでマウスから起動しても怒られないようにする
+	cobra.MousetrapHelpText = "" // Windowsでマウスから起動しても警告されないようにする
 	AppCmd.PersistentFlags().StringVar(&gkill_options.GkillHomeDir, "gkill_home_dir", gkill_options.GkillHomeDir, "")
 	AppCmd.PersistentFlags().StringVar(&gkill_options.ServerAddress, "address", gkill_options.ServerAddress, "")
 	AppCmd.PersistentFlags().BoolVar(&gkill_options.DisableTLSForce, "disable_tls", gkill_options.DisableTLSForce, "")
@@ -82,7 +82,7 @@ var (
 		Run: func(cmd *cobra.Command, _ []string) {
 			var err error
 
-			// 移行はサーバを組み立てる前（DAO を開く前）に流す。Android の APK ラッパと同じ扱い（ADR-0224）。
+			// 移行はサーバを組み立てる前（DAO を開く前）に実行する。Android の APK ラッパと同じ扱い（ADR-0224）。
 			// 逆にすると InitGkillServerAPI が未移行のデータで起動を拒否し、exe を差し替えただけの更新で必ず止まる。
 			if err := common.MigrateBeforeAppStart(cmd.Context(), os.Stdout); err != nil {
 				exitWithStartupError("gkill を起動できません。データの移行（migrate）に失敗しました:\n"+err.Error(), "error at migrate before start", err)
@@ -154,7 +154,7 @@ var (
 				err := os.MkdirAll(dir, fs.ModePerm)
 				if err != nil {
 					err = fmt.Errorf("error at create directory %s: %w", dir, err)
-					exitWithStartupError("gkill を起動できません（画面の部品の置き場を作れません）: "+err.Error(), "error at create directory for electron", err)
+					exitWithStartupError("gkill を起動できません（画面表示用ファイルの保存先を作成できません）: "+err.Error(), "error at create directory for electron", err)
 				}
 			}
 
@@ -169,7 +169,7 @@ var (
 				SkipSetup:          false,
 			})
 			if err != nil {
-				exitWithStartupError("Electronが動かない環境であるかもしれません。その場合gkillは動きませんので変わりにgkill_serverを起動し、ブラウザからのアクセスを試みてください。\n"+err.Error(), "error at new astilectron", err)
+				exitWithStartupError("この環境では Electron が動かない可能性があります。その場合 gkill は使えないので、代わりに gkill_server を起動し、ブラウザからアクセスしてください。\n"+err.Error(), "error at new astilectron", err)
 			}
 			defer func() { a.Close() }()
 
@@ -187,7 +187,7 @@ var (
 			})
 			if err != nil {
 				err = fmt.Errorf("error at new window: %w", err)
-				exitWithStartupError("gkill を起動できません（窓を作れません）: "+err.Error(), "error at new window", err)
+				exitWithStartupError("gkill を起動できません（ウィンドウを作成できません）: "+err.Error(), "error at new window", err)
 			}
 
 			openInDefaultBrowserMessagePrefix := "open_in_default_browser:"

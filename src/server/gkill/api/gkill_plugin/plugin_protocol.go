@@ -45,7 +45,7 @@ type PluginGPSLogQuery struct {
 	// Offset は返し始める位置（0起点）。ページングに使う。
 	Offset int `json:"offset"`
 
-	// Limit は1レスポンスで返す最大点数。0のときはプラグイン側の既定に任せる。
+	// Limit は1レスポンスで返す最大点数。0のときはプラグイン側のデフォルトに任せる。
 	// 親の bufio.Scanner が1レスポンス32MBまでなので、必ず有限にすること。
 	Limit int `json:"limit"`
 }
@@ -53,8 +53,8 @@ type PluginGPSLogQuery struct {
 // PluginQuery はプラグインへの検索条件。
 //
 // Words〜Limit の欄は FindQuery のサブセットで、古い SDK で作ったプラグインのために残してある。
-// ただし期間の欄は 1.1.12 で calendar_start_time / calendar_end_time へ改名し（それまでは「時刻」ではなく
-// 「日付」を名乗るキーだった）、旧キーは送らない（互換を残さない。ADR-0413）。古い SDK のバイナリは
+// ただし期間の欄は 1.1.12 で calendar_start_time / calendar_end_time へリネームし（それまでは「時刻」ではなく
+// 「日付」を表すキー名だった）、旧キーは送らない（互換を残さない。ADR-0413）。古い SDK のバイナリは
 // 期間で絞れず全件を返すが、本体が返ってきた Kyou を期間で絞り直すので結果は変わらない（読む量が増えるだけ）。
 // gkill が受けた検索条件の全体は FindQuery で渡す（ADR-0318）。プラグインはそれを見て
 // IncludeEndTimeIs（TimeIs の終了の Kyou）や IDs・Reps（読む量を減らす）を判断してよい。
@@ -68,7 +68,7 @@ type PluginQuery struct {
 	// 大小無視の部分一致。Kyou の ID が語で始まる場合も一致（ID は前方一致だけ）。
 	Words []string `json:"words"`
 
-	// NotWords は除外キーワード。対象テキストに含む Kyou を落とす（ID は見ない）。
+	// NotWords は除外キーワード。対象テキストに含む Kyou を除外する（ID は見ない）。
 	NotWords []string `json:"not_words"`
 
 	// WordsAnd は true のとき全Words AND 検索、false のとき OR。
@@ -101,7 +101,7 @@ type PluginQuery struct {
 
 	// WordsSkipIDMatch は true のとき、肯定語（Words）で Kyou の ID の前方一致を見ない。
 	// gkill が除外語を肯定語として引き直すとき（find_filter.go の excludeQuery）に立つ。
-	// FindQuery では json:"-" の内部用の欄なので、ここで明示的に運ぶ。
+	// FindQuery では json:"-" の内部用の欄なので、ここで明示的に渡す。
 	WordsSkipIDMatch bool `json:"words_skip_id_match,omitempty"`
 
 	// FindQuery は gkill が受けた検索条件の全体（ADR-0318）。読むだけにすること。
@@ -129,13 +129,13 @@ type PluginResponse struct {
 	// RepName は get_rep_name コマンドのレスポンス。
 	RepName string `json:"rep_name,omitempty"`
 
-	// RepNames は get_rep_name コマンドで、このプラグインの記録が名乗る rep 名の全集合。
+	// RepNames は get_rep_name コマンドで、このプラグインの記録が使う rep 名の全部。
 	// 1本のプラグインが複数のリポジトリ（zip に固めた Git リポジトリなど）を代表するとき、
 	// Kyou.RepName ごとに別の名前を出すために使う。
 	//
 	// **nil（JSON の null / 欠落）と空配列は意味が違う。** nil は「この応答に対応していない」
 	// （古いプラグイン・Handler.RepNames 未設定）で、gkill は manifest の rep_name 1つとみなす。
-	// 空配列は「いまは名乗る名前が無い」（まだ1件も取り込んでいない）で、gkill は 0 個とみなす。
+	// 空配列は「いまは使う名前が無い」（まだ1件も取り込んでいない）で、gkill は 0 個とみなす。
 	// そのため omitempty を付けない。ここに並べた名前は get_all_rep_names に載り、
 	// query.reps の絞り込みと本文取得（get_plugin_content_html）の引き当てに使われる。
 	RepNames []string `json:"rep_names"`
@@ -242,11 +242,11 @@ type PluginKyou struct {
 //
 // 非nilにしてよいのは高々1つ。2つ以上が非nilのときgkillは
 // Kmemo→KC→URLog→Nlog→Lantana→TimeIs→Mi→GitCommitLog の順で最初の1つだけを採用し、
-// 残りは警告ログに落とす（プラグイン側の実装ミスを静かに握り潰さないため）。
+// 残りは警告ログに出す（プラグイン側の実装ミスを見逃さないため）。
 //
 // 各構造体が持つのはその型固有の列だけで、ID・各種時刻・RepName・DataTypeは持たない。
 // これらは親のPluginKyouからそのままコピーする。
-// クライアントは「KyouのUpdateTimeと型別データのUpdateTimeが秒精度で一致する版」を
+// クライアントは「KyouのUpdateTimeと型別データのUpdateTimeが秒精度で一致するバージョン」を
 // 選んで表示するため、別々の更新時刻を持たせられるようにすると
 // 1秒ずれただけで型別ビューが空になる罠をプラグイン作者に押し付けることになる。
 type PluginTypedData struct {
@@ -268,7 +268,7 @@ type PluginTypedData struct {
 	// TimeIs は時間計測。data_typeは"timeis_start"にすること。
 	// 終了した TimeIs は、FindQuery.IncludeEndTimeIs が true のときだけ、同じ ID・同じ TimeIs で
 	// data_type "timeis_end"・related_time を終了時刻にした Kyou も返す（native の TimeIs と同じ。ADR-0318）。
-	// 頼まれていない timeis_end は gkill 側で落とす。
+	// 頼まれていない timeis_end は gkill 側で除外する。
 	TimeIs *PluginTimeIs `json:"timeis,omitempty"`
 
 	// Mi はタスク。data_typeは"mi_create"/"mi_check"/"mi_limit"/"mi_start"/"mi_end"のいずれかにすること。

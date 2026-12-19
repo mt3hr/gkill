@@ -47,25 +47,25 @@ type Tool struct {
 	Name string
 	// Path は実行ファイルの絶対パス。起動するときは名前ではなくこれを渡す
 	Path string
-	// ID は実体の見分け（場所・大きさ・更新時刻）。「このツールで試した結果」を覚えるときの鍵に使う。
+	// ID はどのファイルかを見分ける値（場所・大きさ・更新時刻）。「このツールで試した結果」を覚えるときのキーに使う。
 	// 入れ替わると変わるので、古いツールの結果を新しいツールに使い回さずに済む
 	ID string
 	// Source は SourceGkill か SourceSystem
 	Source string
-	// InstalledAt は install_tools が入れた日時。手で PATH に置いたものは分からないのでゼロ
+	// InstalledAt は install_tools が入れた日時。手動で PATH に置いたものは分からないのでゼロ
 	InstalledAt time.Time
 }
 
-// installRecordFileName は、今使う版を指す目印のファイル。
-// 版ごとのフォルダーへ置き終えて、動くことを確かめた後の最後に書く（書きかけの版が使われない）。
+// installRecordFileName は、今使うバージョンを示すインストール記録のファイル名。
+// バージョンごとのフォルダーへ置き終えて、動くことを確かめた後の最後に書く（書きかけのバージョンが使われない）。
 const installRecordFileName = "installed.json"
 
-// installRecord は目印のファイルの中身。
+// installRecord はインストール記録の中身。
 type installRecord struct {
 	Version string `json:"version"`
 	// Source は SourceGkill（Dir の下にある）か SourceSystem（OS のパッケージで入れた。実体は PATH）
 	Source string `json:"source"`
-	// Dir は目印のファイルの隣にある、版ごとのフォルダーの名前
+	// Dir はインストール記録の隣にある、バージョンごとのフォルダーの名前
 	Dir string `json:"dir,omitempty"`
 	// Files はツール名 → Dir の中のファイル名
 	Files       map[string]string `json:"files,omitempty"`
@@ -95,7 +95,7 @@ var (
 // Lookup は外部ツールを探す。無ければ false。
 func Lookup(name string) (Tool, bool) {
 	toolsDir := ToolsDir()
-	// 鍵に PATH と置き場所を入れるので、どちらかが変わればその場で探し直す
+	// キーに PATH と保存先を入れるので、どちらかが変わればその場で探し直す
 	key := toolsDir + "\x00" + os.Getenv("PATH")
 
 	lookupCacheMu.Lock()
@@ -119,7 +119,7 @@ func forgetLookups() {
 	lookupCache = map[string]lookupCacheEntry{}
 }
 
-// ToolsDir は install_tools の置き場所（展開済みの $GKILL_HOME/tools）。
+// ToolsDir は install_tools の保存先（展開済みの $GKILL_HOME/tools）。
 func ToolsDir() string {
 	return filepath.Clean(os.ExpandEnv(gkill_options.ToolsDir))
 }
@@ -128,7 +128,7 @@ func find(toolsDir string, name string) (Tool, bool) {
 	record := installRecord{}
 	if packageName, installable := packageOfTool[name]; installable {
 		packageDir := filepath.Join(toolsDir, packageName)
-		// 目印が読めないのは「入れていない」と同じ扱い（PATH へ進む）
+		// インストール記録が読めないのは「入れていない」と同じ扱い（PATH へ進む）
 		record, _ = readInstallRecord(packageDir)
 		if path, ok := record.toolPath(packageDir, name); ok {
 			if tool, ok := newTool(name, path, SourceGkill, record.InstalledAt); ok {
@@ -161,7 +161,7 @@ func newTool(name string, path string, source string, installedAt time.Time) (To
 	}, true
 }
 
-// toolPath は、目印の指すフォルダーの中の実行ファイルの場所を返す（実在するかは見ない）。
+// toolPath は、インストール記録が示すフォルダーの中の実行ファイルの場所を返す（実在するかは見ない）。
 func (r installRecord) toolPath(packageDir string, name string) (string, bool) {
 	fileName := r.Files[name]
 	if r.Source != SourceGkill || !isPlainFileName(r.Dir) || !isPlainFileName(fileName) {
@@ -171,7 +171,7 @@ func (r installRecord) toolPath(packageDir string, name string) (string, bool) {
 }
 
 // isPlainFileName は、フォルダーの区切りも「上へ」も含まない、ただの名前かを返す。
-// 目印のファイルが壊れていたり書き換えられていても、置き場所の外を起動しないため。
+// インストール記録が破損していたり書き換えられていても、保存先の外にあるファイルを起動しないため。
 func isPlainFileName(name string) bool {
 	return name != "" && name != "." && name != ".." && filepath.Base(name) == name && filepath.IsLocal(name)
 }

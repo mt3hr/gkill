@@ -7,7 +7,7 @@ package gkill_plugin
 import "slices"
 
 // PluginProvidedKind はプラグインがKyouのメタ情報以外に提供できるデータ種別。
-// manifest.jsonのprovidesに書く。値はFindQuery.RepTypesと同じ語彙にそろえてある。
+// manifest.jsonのprovidesに書く。値はFindQuery.RepTypesと同じ値にそろえてある。
 type PluginProvidedKind string
 
 const (
@@ -28,7 +28,7 @@ const (
 	// PluginProvidesGitCommitLog は Git のコミットログを提供することを表す。
 	// native の git rep と同じ data_type "git_commit_log" で返すと、クライアントは
 	// native と同じ GitCommitLogView で描き、稼働中リポジトリと重なるコミットは
-	// (ID, data_type, related_time) の重複除去で1件に畳まれる。
+	// (ID, data_type, related_time) の重複除去で1件にまとめられる。
 	PluginProvidesGitCommitLog PluginProvidedKind = "git_commit_log"
 	// PluginProvidesTag はタグを提供することを表す。
 	PluginProvidesTag PluginProvidedKind = "tag"
@@ -91,13 +91,13 @@ type PluginManifest struct {
 
 	// Provides はこのプラグインがKyouのメタ情報以外に提供するデータ種別。
 	//
-	// 未指定（省略・null・空配列）が既定で、このときgkillはアダプタを一切登録しない。
+	// 未指定（省略・null・空配列）がデフォルトで、このときgkillはアダプタを一切登録しない。
 	// 既存プラグインはmanifest.jsonを書き換えなくても従来どおり動く。
 	// 書ける値は AllPluginProvidedKinds を参照。未知の値は警告して読み飛ばす。
 	//
 	// 型別データ（kc等）を宣言する場合、各Kyouのdata_typeはその種別の値にすること
 	// （kmemo / kc / urlog / timeis_start 等。PluginTypedData の各欄の説明を参照）。
-	// クライアントはKyouごとのdata_typeの接頭辞で型別ビューを出し分けるため、
+	// クライアントはKyouごとのdata_typeのプレフィックスで型別ビューを出し分けるため、
 	// 食い違うと型別データが永久に読み込まれない。
 	//
 	// 1本のプラグインが複数の型別の種類を返してよい（例: timeis と urlog と kmemo。ADR-0317）。
@@ -111,11 +111,11 @@ type PluginManifest struct {
 	//
 	// GPSログだけを提供するプラグインのように、Kyouを1件も返さないものはfalseにする。
 	// falseのプラグインはRepositoriesに登録されないので、
-	// 「記録保管場所」の一覧に出ず、検索のたびに空振りの往復も発生しない。
+	// 「記録保管場所」の一覧に出ず、検索のたびに結果0件の問い合わせをすることもない。
 	// PluginRepsとGPSLogRepsには従来どおり登録されるので、
-	// 設定画面・死活確認・GPSログの受け渡しはそのまま効く。
+	// 設定画面・動作確認・GPSログの受け渡しは今までどおり使える。
 	//
-	// Providesから推測はしない。provides:["kc"]と書いた作者のKyouが黙って消えると
+	// Providesから推測はしない。provides:["kc"]と書いた作者のKyouが、エラーも出ずに消えると
 	// 原因の分からない不具合になるので、明示的に切ってもらう。
 	EmitsKyou *bool `json:"emits_kyou,omitempty"`
 }
@@ -131,7 +131,7 @@ func (m PluginManifest) EmitsKyouOrDefault() bool {
 // GPSLogはKyouではないため索引の対象外(専用コマンドget_gps_logsで受け渡す)。
 // providesがgpslogだけのプラグインに索引を作ると、材料が1件も無いので
 // **state="never_built"・record_count=0のまま永久に固定**され、
-// APIから見ると「索引が壊れている」ようにしか見えなくなる。
+// APIから見ると「索引が破損している」ようにしか見えなくなる。
 func (m PluginManifest) NeedsTypedIndex() bool {
 	for _, kind := range m.Provides {
 		if kind != PluginProvidesGPSLog {

@@ -6,11 +6,11 @@ import (
 	"testing"
 )
 
-// EnsureNotEmpty は「失敗したのにGkillErrorが1つも無い」状態を潰すためのもの。
+// EnsureNotEmpty は「失敗したのにGkillErrorが1つも無い」状態を無くすためのもの。
 //
 // 内部のerrorだけを持って返すと、レスポンスは HTTP 200 + errors:null + 0件になり、
 // 呼び出し側からは「成功・該当0件」と区別が付かない。
-// /api/get_kyous_mcp で実際に踏んだ（IDを6553件以上渡すと
+// /api/get_kyous_mcp で実際に起きた（IDを6553件以上渡すと
 // Mi検索のバインド変数がSQLiteの上限を超えて失敗し、空の結果に見えていた）。
 func TestEnsureNotEmptyAddsErrorWhenNone(t *testing.T) {
 	got := EnsureNotEmpty(nil, "ERR000410", "検索に失敗しました", nil)
@@ -42,7 +42,7 @@ func TestEnsureNotEmptyKeepsExistingErrors(t *testing.T) {
 
 // ErrorMessage に err.Error() を埋めているハンドラが4箇所ある。
 // そこには起動に失敗したプラグインの実行ファイルの絶対パスが乗るので、
-// レスポンスへ出る時点で伏せられていないと、AIの文脈へ端末固有のパスが流れ込む。
+// レスポンスへ出る時点で伏せられていないと、AIに端末固有のパスが渡ってしまう。
 // 生成側ではなく marshal 側で伏せるのは、将来のハンドラが同じ書き方をしても
 // 自動で載るようにするため。
 func TestGkillErrorMarshalJSONRedactsEnvironmentSpecific(t *testing.T) {
@@ -65,7 +65,7 @@ func TestGkillErrorMarshalJSONRedactsEnvironmentSpecific(t *testing.T) {
 	}
 	// error_code は伏せない。ステータス判定に使う値なので変えてはいけない。
 	if !strings.Contains(got, `"error_code":"ERR000401"`) {
-		t.Errorf("error_code が壊れている: %s", got)
+		t.Errorf("error_code が正しくない: %s", got)
 	}
 }
 
@@ -121,7 +121,7 @@ func TestGkillErrorsAndMessagesMarshalNilAsEmptyArray(t *testing.T) {
 		t.Errorf("成功時の形 = %s, want {\"messages\":[],\"errors\":[]}", got)
 	}
 
-	// 要素があるときは各要素の MarshalJSON（伏せ処理・kind）が効く
+	// 要素があるときは各要素の MarshalJSON（伏せ処理・kind）が使われる
 	withErrors := &response{
 		Errors:   GkillErrors{{ErrorCode: NotFoundKmemoError, ErrorMessage: `C:\Users\username\x`}},
 		Messages: GkillMessages{{MessageCode: AddKmemoSuccessMessage, Message: "ok"}},
@@ -132,10 +132,10 @@ func TestGkillErrorsAndMessagesMarshalNilAsEmptyArray(t *testing.T) {
 	}
 	got := string(encoded)
 	if strings.Contains(got, "username") || !strings.Contains(got, `"error_kind":"not_found"`) {
-		t.Errorf("要素の MarshalJSON が効いていない: %s", got)
+		t.Errorf("要素の MarshalJSON が使われていない: %s", got)
 	}
 	if !strings.Contains(got, `"level":"info"`) {
-		t.Errorf("GkillMessage の level 既定が info になっていない: %s", got)
+		t.Errorf("GkillMessage の level デフォルトが info になっていない: %s", got)
 	}
 
 	// 受け取る側（CLI の HTTP クライアント）は従来どおり読める
@@ -144,7 +144,7 @@ func TestGkillErrorsAndMessagesMarshalNilAsEmptyArray(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(decoded.Errors) != 1 || decoded.Errors[0].ErrorCode != NotFoundKmemoError {
-		t.Errorf("復号結果が違う: %+v", decoded.Errors)
+		t.Errorf("デコード結果が違う: %+v", decoded.Errors)
 	}
 }
 
@@ -154,6 +154,6 @@ func TestGkillMessageMarshalJSONKeepsWarningLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(encoded), `"level":"warning"`) {
-		t.Errorf("warning が info に潰れている: %s", encoded)
+		t.Errorf("warning が info になっている: %s", encoded)
 	}
 }

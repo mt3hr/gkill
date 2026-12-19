@@ -60,8 +60,8 @@ func (t *StdioTransport) Start() error {
 	return nil
 }
 
-// **重さで呼び分けること。** stdin が壊れた（プロセスが続けられない）のと、
-// 相手が壊れた1行を送ってきた（こちらは動き続ける）のを同じ見た目で出すと、
+// **重さで呼び分けること。** stdin が読めなくなった（プロセスが続けられない）のと、
+// 相手が不正な1行を送ってきた（こちらは動き続ける）のを同じ見た目で出すと、
 // ログから深刻度が読めない。
 func (t *StdioTransport) logError(message string, err any) { t.log("error", message, err) }
 
@@ -117,7 +117,7 @@ func (t *StdioTransport) dispatchSafely(message any) (response any) {
 //
 // **枠組みはバッファの先頭1行で決めること。** 先に "\r\n\r\n" を探す書き方だと、
 // NDJSON の行のうしろに Content-Length 枠が続き、両方が1回の Read にまとまって届いたときに、
-// 行の中身ごと1つのヘッダ塊と見なしてしまう。ヘッダ名を切り出す ":" が JSON の中の
+// 行の中身ごと1つのヘッダのまとまりと見なしてしまう。ヘッダ名を切り出す ":" が JSON の中の
 // `"jsonrpc":` に当たるので content-length が見つからず、「invalid content-length header」で
 // バッファを丸ごと捨てる。行と枠が別々の Read で届けば通るので、**届き方で結果が変わる**。
 func (t *StdioTransport) onData(chunk []byte) {
@@ -142,7 +142,7 @@ func (t *StdioTransport) onData(chunk []byte) {
 			}
 			message, err := jsonobj.Unmarshal([]byte(line))
 			if err != nil {
-				// 不正な行を黙って捨てると、クライアント側の枠組みの不具合を追えない
+				// 不正な行を何も言わずに捨てると、クライアント側の区切り方の不具合を追えない
 				t.logWarn("invalid json line", err)
 				continue
 			}
@@ -206,7 +206,7 @@ func (t *StdioTransport) onData(chunk []byte) {
 	}
 }
 
-// trimLeadingBlanks はバッファ先頭の空白・空行を落とす（枠組みの判定を先頭1バイトで行うため）。
+// trimLeadingBlanks はバッファ先頭の空白・空行を取り除く（区切り方の判定を先頭1バイトで行うため）。
 func (t *StdioTransport) trimLeadingBlanks() {
 	i := 0
 	for i < len(t.buffer) {

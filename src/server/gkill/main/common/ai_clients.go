@@ -6,9 +6,9 @@ package common
 //
 // AI アプリ（Claude Desktop・Claude Code・ChatGPT と Codex・Antigravity）の設定に、この gkill の MCP サーバ（stdio）を登録する・外す。
 // Windows インストーラーの「AI 連携」とサンプルデータのバッチが呼ぶ。
-//   - 書く項は「この exe のフルパス + --gkill_home_dir <絶対パス> mcp --kind <種別>」。資格情報は書かない
-//     （パスワードなしの印がある利用者なら、stdio の MCP が手元でセッションを発行する。ADR-0638）
-//   - gkill が書いた項は $GKILL_HOME/configs/ai_clients.json に指紋ごと記録し、消すのは「書いたまま」の項だけ
+//   - 書く項目は「この exe のフルパス + --gkill_home_dir <絶対パス> mcp --kind <種別>」。資格情報は書かない
+//     （パスワードなしのフラグがある利用者なら、stdio の MCP が手元でセッションを発行する。ADR-0638）
+//   - gkill が書いた項目は $GKILL_HOME/configs/ai_clients.json にハッシュ値と一緒に記録し、消すのは「書いたまま」の項目だけ
 //   - 書き方: Claude Code は公式 CLI（claude mcp）。ほかは設定ファイルを直接（バックアップ・一時ファイルから差し替え・読み直し）
 //
 // documents/adr/1005-installer-registers-gkill-to-ai-clients.md
@@ -48,18 +48,18 @@ var aiClientIDs = []string{aiClientClaudeDesktop, aiClientClaudeCode, aiClientCo
 // aiClientsDetected は --clients に渡すと「インストールされているもの全部」を表す。
 const aiClientsDetected = "detected"
 
-// defaultAIClientEntryName は項の名前の既定（インストーラーは gkill、サンプルデータは gkill_sample_data）。
+// defaultAIClientEntryName は項目の名前のデフォルト（インストーラーは gkill、サンプルデータは gkill_sample_data）。
 const defaultAIClientEntryName = "gkill"
 
-// aiClientsRecordFileName は gkill が書いた項の記録（$GKILL_HOME/configs/ の下）。
+// aiClientsRecordFileName は gkill が書いた項目の記録（$GKILL_HOME/configs/ の下）。
 const aiClientsRecordFileName = "ai_clients.json"
 
 // 登録の状態（detect の registered=）。
 const (
-	aiClientRegisteredNone     = "none"     // 項が無い
+	aiClientRegisteredNone     = "none"     // 項目が無い
 	aiClientRegisteredManaged  = "managed"  // gkill が書いたまま
 	aiClientRegisteredModified = "modified" // gkill が書いた後に書き換えられた（消さない）
-	aiClientRegisteredOther    = "other"    // 同じ名前の項を gkill 以外が書いた（触らない）
+	aiClientRegisteredOther    = "other"    // 同じ名前の項目を gkill 以外が書いた（触らない）
 )
 
 // 設定ファイルの形式。
@@ -110,7 +110,7 @@ var aiClientsDetectCmd = &cobra.Command{
 
 var aiClientsAddCmd = &cobra.Command{
 	Use:           "add",
-	Short:         "選んだ AI アプリに gkill の項を足す（同じ内容なら何もしない）",
+	Short:         "選んだ AI アプリに gkill の設定項目を追加する（同じ内容なら何もしない）",
 	Args:          cobra.NoArgs,
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -125,7 +125,7 @@ var aiClientsAddCmd = &cobra.Command{
 
 var aiClientsRemoveCmd = &cobra.Command{
 	Use:           "remove",
-	Short:         "gkill が書いたままの項だけを消す（書き換えられた項は残す）",
+	Short:         "gkill が書いた内容のままの設定項目だけを消す（書き換えられた項目は残す）",
 	Args:          cobra.NoArgs,
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -152,13 +152,13 @@ var aiClientsRemoveCmd = &cobra.Command{
 	},
 }
 
-// aiClientsStopCmd は、AI アプリが起こした gkill（この exe の MCP サーバ）を止める。
-// インストーラーが exe を上書き・削除する前に呼ぶ（AI アプリを開いたままだと exe を掴まれていて、更新もアンインストールも止まる）。
+// aiClientsStopCmd は、AI アプリが起動した gkill（この exe の MCP サーバ）を止める。
+// インストーラーが exe を上書き・削除する前に呼ぶ（AI アプリを開いたままだと exe が使用中になり、更新もアンインストールも止まる）。
 // 止めたら1つにつき「stopped <PID>」を1行出す。インストーラーはこの行を見て、終わりに AI アプリを開き直すよう案内する。
-// インストーラーは、これから入れる版（{tmp} に出したもの）から --exe でインストール済みの exe を渡す（前の版には stop が無い）。
+// インストーラーは、これから入れるバージョン（{tmp} に出したもの）から --exe でインストール済みの exe を渡す（古いバージョンには stop が無い）。
 var aiClientsStopCmd = &cobra.Command{
 	Use:           "stop",
-	Short:         "AI アプリが起こした gkill（この exe の MCP サーバ）を止める（インストーラーが exe を上書き・削除する前に呼ぶ）",
+	Short:         "AI アプリが起動した gkill（この exe の MCP サーバ）を止める（インストーラーが exe を上書き・削除する前に呼ぶ）",
 	Args:          cobra.NoArgs,
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -195,12 +195,12 @@ func isMCPCommandLine(args []string) bool {
 }
 
 func init() {
-	AIClientsCmd.PersistentFlags().StringVar(&aiClientsName, "name", defaultAIClientEntryName, "AI アプリの設定に書く項の名前")
-	aiClientsAddCmd.Flags().StringVar(&aiClientsList, "clients", "", "足す先（claude_desktop,claude_code,codex,antigravity のカンマ区切り。detected で入っているもの全部）")
+	AIClientsCmd.PersistentFlags().StringVar(&aiClientsName, "name", defaultAIClientEntryName, "AI アプリの設定に書く項目の名前（MCP サーバの名前）")
+	aiClientsAddCmd.Flags().StringVar(&aiClientsList, "clients", "", "登録するアプリ（claude_desktop,claude_code,codex,antigravity のカンマ区切り。detected で入っているもの全部）")
 	aiClientsAddCmd.Flags().StringVar(&aiClientsKind, "kind", "read", "AI に許す操作: read（読み取りだけ） / readwrite（読み書き） / write")
-	aiClientsRemoveCmd.Flags().StringVar(&aiClientsList, "clients", "", "消す先（カンマ区切り。detected で入っているもの全部）")
-	aiClientsRemoveCmd.Flags().BoolVar(&aiClientsManaged, "managed", false, "gkill が書いた記録のあるアプリ全部から消す")
-	aiClientsStopCmd.Flags().StringVar(&aiClientsStopExe, "exe", "", "止める MCP サーバの実行ファイル（既定はこの exe）")
+	aiClientsRemoveCmd.Flags().StringVar(&aiClientsList, "clients", "", "登録を外すアプリ（カンマ区切り。detected で入っているもの全部）")
+	aiClientsRemoveCmd.Flags().BoolVar(&aiClientsManaged, "managed", false, "gkill が登録した記録のあるアプリすべてから外す")
+	aiClientsStopCmd.Flags().StringVar(&aiClientsStopExe, "exe", "", "止める MCP サーバの実行ファイル（デフォルトはこの exe）")
 	AIClientsCmd.AddCommand(aiClientsDetectCmd, aiClientsAddCmd, aiClientsRemoveCmd, aiClientsStopCmd)
 }
 
@@ -232,7 +232,7 @@ func runAIClientsAdd(ctx context.Context) error {
 	return manager.Add(ctx, clients, entry)
 }
 
-// aiClientEntryForThisGkill は、この exe とこのホームで MCP サーバを起動する項を作る。
+// aiClientEntryForThisGkill は、この exe とこのホームで MCP サーバを起動する項目を作る。
 func aiClientEntryForThisGkill(name string, kind string, endpoint *LocalServerEndpoint) (aiClientEntry, error) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -248,7 +248,7 @@ func aiClientEntryForThisGkill(name string, kind string, endpoint *LocalServerEn
 	return buildAIClientEntry(name, kind, exe, homeDir, endpoint)
 }
 
-// buildAIClientEntry は項の中身を決める。接続先は既定（127.0.0.1:9999 の http）と違うときだけ環境変数で渡す。
+// buildAIClientEntry は項目の中身を決める。接続先はデフォルト（127.0.0.1:9999 の http）と違うときだけ環境変数で渡す。
 func buildAIClientEntry(name string, kind string, exe string, homeDir string, endpoint *LocalServerEndpoint) (aiClientEntry, error) {
 	if mcp.StartSpecFor(kind).Kind == "" {
 		return aiClientEntry{}, fmt.Errorf(cli_lang.Text("--kind は read / write / readwrite のどれかです（%q）", "--kind must be read, write or readwrite (%q)"), kind)
@@ -282,7 +282,7 @@ func buildAIClientEntry(name string, kind string, exe string, homeDir string, en
 	return entry, nil
 }
 
-// loopbackBaseURL は "http://localhost:9999" を "http://127.0.0.1:9999" にする（MCP の既定と同じ書き方に揃える）。
+// loopbackBaseURL は "http://localhost:9999" を "http://127.0.0.1:9999" にする（MCP のデフォルトと同じ書き方に揃える）。
 func loopbackBaseURL(baseURL string) (string, error) {
 	parsed, err := url.Parse(baseURL)
 	if err != nil {
@@ -385,7 +385,7 @@ func globDirs(pattern string) []string {
 
 // ── AI アプリごとの定義 ──────────────────────────────────────────────
 
-// aiClientTarget は項を置く1つの設定ファイル。
+// aiClientTarget は項目を置く1つの設定ファイル。
 type aiClientTarget struct {
 	File   string
 	Format string
@@ -398,7 +398,7 @@ type aiClientDef struct {
 	Label string
 	// Installed は入っているかを返す
 	Installed func(env aiClientsEnv) bool
-	// Targets は項を置く設定ファイル（Claude Desktop は複数ありうる）
+	// Targets は項目を置く設定ファイル（Claude Desktop は複数ありうる）
 	Targets func(env aiClientsEnv) []aiClientTarget
 	// TargetForFile は記録にあるファイルを、今の環境で扱う形にする
 	TargetForFile func(env aiClientsEnv, file string) aiClientTarget
@@ -407,9 +407,9 @@ type aiClientDef struct {
 }
 
 // claudeDesktopConfigDirs は Claude Desktop が設定を読む場所の候補。MSIX 版は %APPDATA% への書き込みが
-// パッケージの LocalCache へ振り替えられ、どちらを読むかが版によって違うため、存在する候補には全部書く。
+// パッケージの LocalCache へ転送され、どちらを読むかがバージョンによって違うため、存在する候補には全部書く。
 // 新しい MSIX 版はさらに %LOCALAPPDATA%\Claude-Data\claude_<パッケージの発行元 ID>\ へ移り、LocalCache には
-// 移ったことを示す目印のファイルだけが残る（VM の実機で確かめた）。
+// 移ったことを示す印のファイルだけが残る（VM の実機で確かめた）。
 func claudeDesktopConfigDirs(env aiClientsEnv) []string {
 	dirs := []string{}
 	if env.AppData != "" {
@@ -536,7 +536,7 @@ var aiClientDefs = map[string]aiClientDef{
 	},
 }
 
-// ── gkill が書いた項の記録 ──────────────────────────────────────────
+// ── gkill が書いた項目の記録 ──────────────────────────────────────────
 
 type aiClientsRecord struct {
 	Entries []aiClientsRecordEntry `json:"entries"`
@@ -546,7 +546,7 @@ type aiClientsRecordEntry struct {
 	Client string `json:"client"`
 	Name   string `json:"name"`
 	File   string `json:"file"`
-	// Hash は書いた直後の項の指紋（aiClientEntryHash）
+	// Hash は書いた直後の項目のハッシュ値（aiClientEntryHash）
 	Hash string `json:"hash"`
 }
 
@@ -631,7 +631,7 @@ type aiClientStatus struct {
 	Installed  bool
 	Running    bool
 	Registered string
-	// Kind は gkill が書いたままの項の種別（read / readwrite / write。分からなければ空）。インストーラーの保守で今の選択を出すのに使う
+	// Kind は gkill が書いたままの項目の種別（read / readwrite / write。分からなければ空）。インストーラーの保守で今の選択を出すのに使う
 	Kind string
 }
 
@@ -643,7 +643,7 @@ func (s aiClientStatus) line() string {
 	return line
 }
 
-// aiClientEntryKind は項の args から --kind の値を拾う。
+// aiClientEntryKind は項目の args から --kind の値を取り出す。
 func aiClientEntryKind(entry map[string]any) string {
 	args, _ := entry["args"].([]any)
 	for index := 0; index+1 < len(args); index++ {
@@ -681,13 +681,13 @@ func (m *aiClientsManager) parseClients(list string) ([]string, error) {
 				clients = append(clients, item)
 			}
 		default:
-			return nil, fmt.Errorf(cli_lang.Text("知らない AI アプリです: %q（%s・%s のどれか）", "unknown AI app: %q (one of %s, %s)"), item, strings.Join(aiClientIDs, ","), aiClientsDetected)
+			return nil, fmt.Errorf(cli_lang.Text("未対応の AI アプリです: %q（%s・%s のどれか）", "unknown AI app: %q (one of %s, %s)"), item, strings.Join(aiClientIDs, ","), aiClientsDetected)
 		}
 	}
 	return clients, nil
 }
 
-// managedClients は、この名前の項を gkill が書いた記録のあるアプリ。
+// managedClients は、この名前の項目を gkill が書いた記録のあるアプリ。
 func (m *aiClientsManager) managedClients(name string) []string {
 	record, err := readAIClientsRecord(m.RecordPath)
 	if err != nil {
@@ -705,11 +705,11 @@ func (m *aiClientsManager) managedClients(name string) []string {
 	return clients
 }
 
-// aiClientTargetState は設定ファイルの今の項。
+// aiClientTargetState は設定ファイルの今の項目。
 type aiClientTargetState struct {
 	Entry map[string]any
 	Hash  string
-	// Removable は gkill が消せる形で置かれているか（TOML は gkill の塊の中にあること）
+	// Removable は gkill が消せる状態か（TOML は gkill のブロックの中にあること）
 	Removable bool
 }
 
@@ -733,7 +733,7 @@ func readAIClientTarget(target aiClientTarget, name string) (aiClientTargetState
 	return aiClientTargetState{Entry: entry, Hash: hash, Removable: removable}, nil
 }
 
-// writeAIClientTarget は項を置く（entry が nil なら消す）。
+// writeAIClientTarget は項目を置く（entry が nil なら消す）。
 func (m *aiClientsManager) writeAIClientTarget(ctx context.Context, target aiClientTarget, name string, entry *aiClientEntry, exists bool) error {
 	if target.ClaudeCLI != "" {
 		if exists {
@@ -744,7 +744,7 @@ func (m *aiClientsManager) writeAIClientTarget(ctx context.Context, target aiCli
 		if entry == nil {
 			return nil
 		}
-		// 名前を先に置く（-e は値を複数とる指定なので、後ろに名前を置くと値として食われる）
+		// 名前を先に置く（-e は値を複数とる指定なので、後ろに名前を置くと -e の値として扱われる）
 		args := []string{"mcp", "add", name, "--scope", "user"}
 		for _, key := range sortedKeys(entry.Env) {
 			args = append(args, "-e", key+"="+entry.Env[key])
@@ -789,8 +789,8 @@ func (m *aiClientsManager) Detect(name string) ([]aiClientStatus, error) {
 	return statuses, nil
 }
 
-// registeredState は、項のあるファイルを全部見て状態をまとめる（gkill 以外の項 > 書き換え > gkill が書いたまま の順に強い）。
-// あわせて、gkill が書いたままの項の種別を返す。
+// registeredState は、項目のあるファイルを全部見て状態をまとめる（gkill 以外の項目 > 書き換え > gkill が書いたまま の順に優先する）。
+// あわせて、gkill が書いたままの項目の種別を返す。
 func (m *aiClientsManager) registeredState(def aiClientDef, record *aiClientsRecord, name string) (string, string) {
 	state, kind := aiClientRegisteredNone, ""
 	rank := map[string]int{aiClientRegisteredNone: 0, aiClientRegisteredManaged: 1, aiClientRegisteredModified: 2, aiClientRegisteredOther: 3}
@@ -820,7 +820,7 @@ func (m *aiClientsManager) registeredState(def aiClientDef, record *aiClientsRec
 	return state, kind
 }
 
-// Add は選んだアプリに項を足す。1つのアプリで失敗しても残りは続け、失敗をまとめて返す。
+// Add は選んだアプリに項目を足す。1つのアプリで失敗しても残りは続け、失敗をまとめて返す。
 func (m *aiClientsManager) Add(ctx context.Context, clients []string, entry aiClientEntry) error {
 	record, err := readAIClientsRecord(m.RecordPath)
 	if err != nil {
@@ -867,7 +867,7 @@ func (m *aiClientsManager) addToClient(ctx context.Context, def aiClientDef, rec
 		case recorded != nil && recorded.Hash == state.Hash && state.Removable:
 			needWrite = true
 		default:
-			return fmt.Errorf(cli_lang.Text("%s には既に %s という項があります。gkill が書いたものではないので書き換えません（名前を変えるか、その項を消してからもう一度）", "%s already has an entry named %s that gkill did not write, so it is left as is (use another name, or remove that entry and try again)"), target.File, entry.Name)
+			return fmt.Errorf(cli_lang.Text("%s には既に %s という設定項目があります。gkill が書いたものではないので書き換えません（--name で別の名前にするか、その項目を削除してから、もう一度実行してください）", "%s already has an entry named %s that gkill did not write, so it is left as is (use another name, or remove that entry and try again)"), target.File, entry.Name)
 		}
 	}
 	if needWrite && def.Running != nil {
@@ -893,10 +893,10 @@ func (m *aiClientsManager) addToClient(ctx context.Context, def aiClientDef, rec
 		}
 		written, err := readAIClientTarget(target, entry.Name)
 		if err != nil {
-			return fmt.Errorf(cli_lang.Text("書いた後に読み直せません: %w", "cannot read it again after writing: %w"), err)
+			return fmt.Errorf(cli_lang.Text("書き込んだ後に読み直せません: %w", "cannot read it again after writing: %w"), err)
 		}
 		if written.Entry == nil || written.Hash != desiredHash {
-			return fmt.Errorf(cli_lang.Text("書いた後に読み直すと、%s の %s が書いた内容と違います", "after writing, %s has %s different from what was written"), target.File, entry.Name)
+			return fmt.Errorf(cli_lang.Text("書き込んだ後に読み直すと、%s の %s が書いた内容と違います", "after writing, %s has %s different from what was written"), target.File, entry.Name)
 		}
 		record.upsert(def.ID, entry.Name, target.File, written.Hash)
 		fmt.Fprintf(m.Out, cli_lang.Text("%s: 登録しました（%s）\n", "%s: registered (%s)\n"), def.Label, target.File)
@@ -904,7 +904,7 @@ func (m *aiClientsManager) addToClient(ctx context.Context, def aiClientDef, rec
 	return nil
 }
 
-// Remove は選んだアプリから、gkill が書いたままの項だけを消す。書き換えられた項・gkill 以外の項は残して、その旨を出す。
+// Remove は選んだアプリから、gkill が書いたままの項目だけを消す。書き換えられた項目・gkill 以外の項目は残して、その旨を出す。
 func (m *aiClientsManager) Remove(ctx context.Context, clients []string, name string) error {
 	record, err := readAIClientsRecord(m.RecordPath)
 	if err != nil {
@@ -980,10 +980,10 @@ func (m *aiClientsManager) removeFromClient(ctx context.Context, def aiClientDef
 		}
 		after, err := readAIClientTarget(target, name)
 		if err != nil {
-			return fmt.Errorf(cli_lang.Text("消した後に読み直せません: %w", "cannot read it again after removing: %w"), err)
+			return fmt.Errorf(cli_lang.Text("削除した後に読み直せません: %w", "cannot read it again after removing: %w"), err)
 		}
 		if after.Entry != nil {
-			return fmt.Errorf(cli_lang.Text("消した後も %s に %s が残っています", "after removing, %s still has %s"), target.File, name)
+			return fmt.Errorf(cli_lang.Text("削除した後も %s に %s が残っています", "after removing, %s still has %s"), target.File, name)
 		}
 		record.drop(def.ID, name, target.File)
 		fmt.Fprintf(m.Out, cli_lang.Text("%s: 登録を外しました（%s）\n", "%s: unregistered (%s)\n"), def.Label, target.File)
@@ -991,7 +991,7 @@ func (m *aiClientsManager) removeFromClient(ctx context.Context, def aiClientDef
 	return nil
 }
 
-// Sync は setup（インストーラー）用。選んだアプリには足し、選ばれなかったアプリからは gkill が書いたままの項を消す。
+// Sync は setup（インストーラー）用。選んだアプリには足し、選ばれなかったアプリからは gkill が書いたままの項目を消す。
 func (m *aiClientsManager) Sync(ctx context.Context, selected []string, entry aiClientEntry) error {
 	errs := []error{}
 	if len(selected) != 0 {

@@ -4,9 +4,9 @@ package dao
 // 設定 DB・rep の DB・キャッシュ DB をちょうどそのパスに作って開き、組み立てから検索まで通ること。
 //
 // DB は "file:" で始まる DSN（SQLite の URI）で開く。"file:" + パスの連結のままだと、`#` から先が捨てられて
-// エラーを出さずに切り詰めた別のパスの DB を開き（無ければ作り）、`%41` は文字に復号されて開けなかった。
+// 切り詰めた別のパスの DB を開き（無ければ作り）、`%41` は文字にデコードされて開けなかった。
 // ホームは Windows では C:\Users\〈ユーザー名〉で、Windows のユーザー名には `#` と `%` が使える。
-// パスの逃がし方そのものは dao/sqlite3impl の sqlite_file_uri_test.go が固定する。ここは組み立ての入口から見る。
+// パスのエスケープの仕方そのものは dao/sqlite3impl の sqlite_file_uri_test.go が確かめる。ここでは rep を組み立てる入口の GetRepositories から確かめる。
 
 import (
 	"context"
@@ -52,7 +52,7 @@ func TestGetRepositoriesUnderHomeAndUserIDWithURISpecialChars(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root, home := setupHomeWithURISpecialChars(t)
 			gkill_options.IsCacheInMemory = cacheInMemory
-			// 準備（setupGitRepGlobTestOptions）が根に作ったものを控えておき、後で増えたものだけを見る
+			// 準備（setupGitRepGlobTestOptions）がルートに作ったものを記録しておき、後で増えたものだけを見る
 			entriesBefore := map[string]bool{}
 			if entries, err := os.ReadDir(root); err == nil {
 				for _, entry := range entries {
@@ -96,7 +96,7 @@ func TestGetRepositoriesUnderHomeAndUserIDWithURISpecialChars(t *testing.T) {
 			}
 
 			now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.Local)
-			kmemo := reps.Kmemo{ID: "uri-special-kmemo", Content: "パスの逃がし", RelatedTime: now, DataType: "kmemo",
+			kmemo := reps.Kmemo{ID: "uri-special-kmemo", Content: "パスのエスケープ", RelatedTime: now, DataType: "kmemo",
 				CreateTime: now, CreateApp: "test_app", CreateDevice: device, CreateUser: userID,
 				UpdateTime: now, UpdateApp: "test_app", UpdateDevice: device, UpdateUser: userID}
 			if err := repositories.WriteKmemoRep.AddKmemoInfo(ctx, kmemo); err != nil {

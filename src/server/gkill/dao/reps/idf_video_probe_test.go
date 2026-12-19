@@ -2,8 +2,8 @@ package reps
 
 // 互換動画へ変換するかどうかの判定のテスト。
 //
-// クライアントには再生失敗の受け皿が無く、再生できなければエラーも出ずに
-// 無音の黒枠になる。したがって判定は「原本のまま確実に再生できる」と
+// クライアントには再生失敗に対応する処理が無く、再生できなければエラーも出ずに
+// 音も出ない黒い枠になる。したがって判定は「原本のまま確実に再生できる」と
 // 言い切れるときだけ変換を省く、という一方向の非対称でなければならない。
 //
 // ffprobe を実行せずに回せるよう、判定は純粋関数に切り出してある。
@@ -173,7 +173,7 @@ func TestFFProbeResultReadsVideoCodecNotAudio(t *testing.T) {
 	}
 
 	if got := result.primaryVideoCodec(); got != "h264" {
-		t.Errorf("primaryVideoCodec = %q, want %q（音声のコーデックを拾っている）", got, "h264")
+		t.Errorf("primaryVideoCodec = %q, want %q（音声のコーデックを取り出している）", got, "h264")
 	}
 	if videoNeedsCompat(result, ".mp4") {
 		t.Error("H.264 + AAC の mp4 を変換しようとしている")

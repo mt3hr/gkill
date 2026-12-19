@@ -14,11 +14,11 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
 )
 
-// git の永続キャッシュ（本番が使うコンストラクタ）にも期間の単独索引があることを固定する。
+// git の永続キャッシュ（本番が使うコンストラクタ）にも期間の単独索引があることを確かめる。
 //
-// 非永続版にだけ EnsureUnixColumnIndex を足して永続版が抜けたままだったので、
-// 期間付きの git 検索が「ID 先頭の複合索引しか無い表」を全走査して COMMIT_MESSAGE に LOWER() LIKE を掛けていた。
-// 2つのコンストラクタの索引の集合を突き合わせ、片方にだけ足す形の再発を止める。
+// ディスクに保存しない実装にだけ EnsureUnixColumnIndex を足してディスクに保存する実装が抜けたままだったので、
+// 期間付きの git 検索が「ID 先頭の複合索引しか無い表」を全件スキャンして COMMIT_MESSAGE に LOWER() LIKE を掛けていた。
+// 2つのコンストラクタの索引の集合を比較し、片方にだけ足す形の再発を止める。
 func TestGitPersistentCacheHasSameIndexesAsSharedCache(t *testing.T) {
 	ctx := context.Background()
 	dbName := "TESTUSER_GIT_COMMIT_LOG"
@@ -26,7 +26,7 @@ func TestGitPersistentCacheHasSameIndexesAsSharedCache(t *testing.T) {
 	persistentPath := filepath.Join(t.TempDir(), "git_cache.db")
 	persistentRep, err := NewGitRepCachedSQLite3ImplPersistent(ctx, &stubGitCommitLogRep{}, persistentPath, dbName, false)
 	if err != nil {
-		t.Fatalf("永続版を開けない: %v", err)
+		t.Fatalf("ディスクに保存する実装を開けない: %v", err)
 	}
 	t.Cleanup(func() { persistentRep.Close(ctx) })
 
@@ -36,7 +36,7 @@ func TestGitPersistentCacheHasSameIndexesAsSharedCache(t *testing.T) {
 	}
 	t.Cleanup(func() { sharedDB.Close() })
 	if _, err := NewGitRepCachedSQLite3Impl(ctx, &stubGitCommitLogRep{}, sharedDB, &sync.RWMutex{}, dbName); err != nil {
-		t.Fatalf("共有DB版を開けない: %v", err)
+		t.Fatalf("共有DBの実装を開けない: %v", err)
 	}
 
 	persistentDB, err := sqllib.Open("sqlite", persistentPath)
@@ -48,11 +48,11 @@ func TestGitPersistentCacheHasSameIndexesAsSharedCache(t *testing.T) {
 	persistentIndexes := listIndexNames(t, persistentDB, dbName)
 	sharedIndexes := listIndexNames(t, sharedDB, dbName)
 	if !slices.Equal(persistentIndexes, sharedIndexes) {
-		t.Fatalf("索引の集合が食い違う\n 永続版: %v\n共有DB版: %v", persistentIndexes, sharedIndexes)
+		t.Fatalf("索引の集合が食い違う\n ディスクに保存する実装: %v\n共有DBの実装: %v", persistentIndexes, sharedIndexes)
 	}
 	periodIndex := "INDEX_" + dbName + "_RELATED_TIME_UNIX_ONLY"
 	if !slices.Contains(persistentIndexes, periodIndex) {
-		t.Fatalf("永続版に期間の索引 %s が無い: %v", periodIndex, persistentIndexes)
+		t.Fatalf("ディスクに保存する実装に期間の索引 %s が無い: %v", periodIndex, persistentIndexes)
 	}
 
 	// FindKyous と同じ組み立てで、期間 + 語の検索が期間の索引を使うこと

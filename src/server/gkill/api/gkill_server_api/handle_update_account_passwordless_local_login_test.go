@@ -27,7 +27,7 @@ func updateAccountPasswordlessLocalLogin(t *testing.T, tsURL string, sessionID s
 	return updateResp
 }
 
-// 管理者は印を付け外しでき、付けた印は有効・無効の切り替え（update_account_status）でも消えない（ADR-0715）。
+// 管理者はフラグを付け外しでき、付けたフラグは有効・無効の切り替え（update_account_status）でも消えない（ADR-0715）。
 func TestHandleUpdateAccountPasswordlessLocalLogin_SetsFlagAndStatusUpdateKeepsIt(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -36,11 +36,11 @@ func TestHandleUpdateAccountPasswordlessLocalLogin_SetsFlagAndStatusUpdateKeepsI
 	ctx := context.Background()
 
 	if resp := updateAccountPasswordlessLocalLogin(t, ts.URL, adminSession, "admin", true); len(resp.Errors) != 0 {
-		t.Fatalf("印を付けられない: %+v", resp.Errors)
+		t.Fatalf("フラグを付けられない: %+v", resp.Errors)
 	}
 	got, err := gkillAPI.GkillDAOManager.ConfigDAOs.AccountDAO.GetAccount(ctx, "admin")
 	if err != nil || got == nil || !got.AllowPasswordlessLocalLogin {
-		t.Fatalf("GetAccount = %+v, %v; want 印あり", got, err)
+		t.Fatalf("GetAccount = %+v, %v; want フラグあり", got, err)
 	}
 
 	if resp := updateAccountStatus(t, ts.URL, adminSession, "admin", true); len(resp.Errors) != 0 {
@@ -48,19 +48,19 @@ func TestHandleUpdateAccountPasswordlessLocalLogin_SetsFlagAndStatusUpdateKeepsI
 	}
 	got, err = gkillAPI.GkillDAOManager.ConfigDAOs.AccountDAO.GetAccount(ctx, "admin")
 	if err != nil || got == nil || !got.AllowPasswordlessLocalLogin {
-		t.Fatalf("有効・無効の切り替えで印が消えた: %+v, %v", got, err)
+		t.Fatalf("有効・無効の切り替えでフラグが消えた: %+v, %v", got, err)
 	}
 
 	if resp := updateAccountPasswordlessLocalLogin(t, ts.URL, adminSession, "admin", false); len(resp.Errors) != 0 {
-		t.Fatalf("印を外せない: %+v", resp.Errors)
+		t.Fatalf("フラグを外せない: %+v", resp.Errors)
 	}
 	got, err = gkillAPI.GkillDAOManager.ConfigDAOs.AccountDAO.GetAccount(ctx, "admin")
 	if err != nil || got == nil || got.AllowPasswordlessLocalLogin {
-		t.Fatalf("GetAccount = %+v, %v; want 印なし", got, err)
+		t.Fatalf("GetAccount = %+v, %v; want フラグなし", got, err)
 	}
 }
 
-// 管理者でなければ印を変えられない。
+// 管理者でなければフラグを変えられない。
 func TestHandleUpdateAccountPasswordlessLocalLogin_RejectsNonAdmin(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -81,7 +81,7 @@ func TestHandleUpdateAccountPasswordlessLocalLogin_RejectsNonAdmin(t *testing.T)
 	}
 	got, err := gkillAPI.GkillDAOManager.ConfigDAOs.AccountDAO.GetAccount(ctx, "testuser")
 	if err != nil || got == nil || got.AllowPasswordlessLocalLogin {
-		t.Fatalf("管理者でないのに印が付いた: %+v, %v", got, err)
+		t.Fatalf("管理者でないのにフラグが付いた: %+v, %v", got, err)
 	}
 }
 

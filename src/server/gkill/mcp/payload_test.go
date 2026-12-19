@@ -6,7 +6,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// StripFilePaths は応答から file_path を再帰的に落とす（server_base.go の唯一の実装。
+// StripFilePaths は応答から file_path を再帰的に取り除く（server_base.go の唯一の実装。
 // リモートクライアントにこのマシンの絶対パスを渡さないための出口）。
 func TestStripFilePathsRemovesEveryNestedFilePath(t *testing.T) {
 	t.Run("removes file_path at every depth and keeps the other keys", func(t *testing.T) {
@@ -39,7 +39,7 @@ func TestStripFilePathsRemovesEveryNestedFilePath(t *testing.T) {
 	})
 }
 
-// NormalizeMimeType は Content-Type からパラメータ（charset 等）と前後の空白を落とした media type だけを返す。
+// NormalizeMimeType は Content-Type からパラメータ（charset 等）と前後の空白を取り除いた media type だけを返す。
 // http_transport.go の配信 MIME に使う。
 func TestNormalizeMimeType(t *testing.T) {
 	cases := map[any]string{

@@ -25,7 +25,7 @@ import (
 // 個別削除ではなくキャッシュ全消しに切り替えられるようにするためです。
 // 参照先を持つデータでは、そのデータ自身のIDと参照先のIDの両方を返すので、
 // UpdatedIDsの件数は取得したデータの件数と一致しません。
-// ブラウザのキャッシュ掃除から叩かれるため、CORSを許可しています。
+// ブラウザのキャッシュ削除処理から呼び出されるため、CORSを許可しています。
 func (g *GkillServerAPI) HandleGetUpdatedDatasByTime(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Access-Control-Allow-Origin", "*")

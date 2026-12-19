@@ -36,9 +36,9 @@ func newNotificator(ctx context.Context, gkillDAOManager *GkillDAOManager, gkill
 	return newNotificator
 }
 
-// notifiedVersion は配信を済ませた通知の新しい版を作る。作成の欄は元の版のまま、更新の欄は
-// 「アプリ gkill_notificator・利用者と端末はこのサーバの値・時刻 now」を刻む。
-// 以前は更新者の欄に gkill_notificator（アプリ名）を入れ、更新アプリ・更新端末は前の版のまま残していた。
+// notifiedVersion は配信を済ませた通知の新しいバージョンを作る。作成の欄は元のバージョンのまま、更新の欄は
+// 「アプリ gkill_notificator・利用者と端末はこのサーバの値・時刻 now」を記録する。
+// 以前は更新者の欄に gkill_notificator（アプリ名）を入れ、更新アプリ・更新端末は前のバージョンのまま残していた。
 func notifiedVersion(notification reps.Notification, now time.Time, userID string, device string) reps.Notification {
 	notification.IsNotificated = true
 	notification.UpdateTime = now
@@ -83,7 +83,7 @@ func (n *notificator) waitAndNotify() {
 
 	notificationCtx := context.Background()
 
-	// 配信済みの版に刻む利用者と端末。送信先の引き当てにも使うので、書き込みより前に取る。
+	// 配信済みのバージョンに記録する利用者と端末。送信先の検索にも使うので、書き込みより前に取る。
 	// 取れなくても配信済みにはする（未配信のまま残すと配信をやり直し続ける）。送信は従来どおり止める。
 	currentServerConfig, serverConfigErr := n.getCurrentServerConfig(notificationCtx)
 	userID, userIDErr := n.gkillReps.GetUserID(notificationCtx)
@@ -103,7 +103,7 @@ func (n *notificator) waitAndNotify() {
 	// キャッシュへ入れる RepName は**書き込み先rep**に合わせる。
 	// updatedNotification は GetNotificationsBetweenNotificationTime で読んだ
 	// 取得元repの名前を持ったままなので、そのまま入れるとキャッシュ表の REP_NAME が
-	// 実体（WriteNotificationRep）と食い違う。取れなければ空にする（空は安全側）
+	// 実体（WriteNotificationRep）と食い違う。取れなければ空にする（空なら害が無い）
 	if writeRepName, repNameErr := n.gkillReps.WriteNotificationRep.GetRepName(notificationCtx); repNameErr == nil {
 		updatedNotification.RepName = writeRepName
 	} else {
@@ -112,8 +112,8 @@ func (n *notificator) waitAndNotify() {
 
 	// 読み取りはキャッシュrepしか見ないので、ここを飛ばすと次のUpdateCache(最大1分)まで
 	// IsNotificated=false のまま読まれる。その間にPWAが古い応答をキャッシュし直すと、
-	// 更新IDの再通知が来ないぶん「未通知」が恒久的に焼き付く。
-	// 書き込み経路の作法は usecase/notification.go の AddNotification と同じ
+	// 更新IDの再通知が来ないぶん「未通知」の状態がずっと残る。
+	// 書き込みの手順は usecase/notification.go の AddNotification と同じ
 	err = n.gkillReps.WriteThroughNotificationCache(notificationCtx, updatedNotification)
 	if err != nil {
 		err = fmt.Errorf("error at write through notification cache id = %s: %w", updatedNotification.ID, err)
@@ -231,7 +231,7 @@ type GkillNotificator struct {
 	updateLoopDone         chan struct{}
 
 	// targetsMutex は通知対象の作り直し（1時間ごとの定期更新と、通知を追加・更新したハンドラからの呼び出し）と
-	// Close を直列にする。並走すると cancelFunc を上書きし合い、取り消されない通知が残って二重に送る。
+	// Close を1つずつ順に実行する。並走すると cancelFunc を上書きし合い、取り消されない通知が残って二重に送る。
 	targetsMutex    sync.Mutex
 	notificators    map[string]*notificator
 	notificationCtx context.Context
@@ -327,7 +327,7 @@ func (g *GkillNotificator) UpdateNotificationTargets(ctx context.Context) error 
 
 // Close は定期更新を止め、その goroutine が抜けるまで待ってから返る。
 // 待たずに返ると、GkillDAOManager.Close が設定 DAO を nil にしたあとで定期更新が
-// それを参照して nil ポインタ参照で落ちる（goroutine 内なので recover できずプロセスごと落ちる）。
+// それを参照して nil ポインタ参照になる（goroutine 内なので recover できずプロセスごと異常終了する）。
 // 配信待ちの通知は ctx の取り消しで止まるが、配信を始めたものは待たない。
 func (g *GkillNotificator) Close(ctx context.Context) error {
 	g.cancelService()

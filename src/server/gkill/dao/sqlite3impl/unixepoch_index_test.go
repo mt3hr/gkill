@@ -4,10 +4,10 @@ package sqlite3impl
 //
 // 列に関数を適用した条件（datetime(列,'localtime') >= ...）では
 // どんな索引を足しても SEARCH にならないため、
-// GenerateFindSQLCommon 側の式と EnsureUnixepochIndex が張る式は
+// GenerateFindSQLCommon 側の式と EnsureUnixepochIndex が付ける索引の式は
 // 完全に一致していなければならない。
 // CAST を挟む・'auto' を足す・strftime('%s',...) で書くといった些細な違いでも
-// エラーにならず黙って全走査に戻るので、プランを直接検査して固定する。
+// エラーにならず全件スキャンに戻るので、プランを直接検査する。
 
 import (
 	"context"
@@ -91,7 +91,7 @@ func TestCalendarRangeUsesUnixepochIndex(t *testing.T) {
 
 // オフセットが混在していても正しい範囲が返ること。
 // 実データの TAG.RELATED_TIME は +00:00 と +09:00 が混在しており、
-// 素朴な文字列比較にすると結果が変わってしまう。
+// 単純な文字列比較にすると結果が変わってしまう。
 func TestCalendarRangeHandlesMixedTimezoneOffsets(t *testing.T) {
 	db := newUnixepochTestDB(t)
 

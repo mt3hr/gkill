@@ -137,7 +137,7 @@ func (g *GkillServerAPI) HandleResetPassword(w http.ResponseWriter, r *http.Requ
 		PasswordHash:                 nil,
 		PasswordResetToken:           &passwordResetToken,
 		PasswordResetTokenExpiration: &passwordResetTokenExpiration,
-		// 写し忘れると、パスワードの再発行で印が黙って消える（account.Account の欄のコメント）
+		// コピーし忘れると、パスワードの再発行で、エラーも出ずにフラグが消える（account.Account の欄のコメント）
 		AllowPasswordlessLocalLogin: targetAccount.AllowPasswordlessLocalLogin,
 	}
 	ok, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.UpdateAccount(r.Context(), updateTargetAccount)

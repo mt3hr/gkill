@@ -166,7 +166,7 @@ func TestKyousQueryBooleanFields(t *testing.T) {
 	})
 
 	// 実装されたことが一度も無く、送っているクライアントも実在しなかった検索条件。
-	// 受理して黙って無視するより、未知キーとして弾いて「そのフィルタは無い」と伝えるほうがよい。
+	// 受け付けておいて何も言わずに無視するより、未定義のキーとして拒否して「そのフィルタは無い」と伝えるほうがよい。
 	t.Run("no longer contains the never-implemented is_deleted", func(t *testing.T) {
 		expectTrue(t, !KyousQueryBooleanFields.Has("is_deleted"), "is_deleted is present")
 	})
@@ -184,7 +184,7 @@ func TestKyousQueryBooleanFields(t *testing.T) {
 func TestLegacyUseFlagKeys(t *testing.T) {
 	// Go (find/find_query_legacy_json.go) と client
 	// (classes/api/find_query/normalize-legacy-find-kyou-query-json.ts) と同じ16キー。
-	// ここが欠けると、その旧フラグを送ってきたクライアントが未知キー扱いで弾かれる
+	// ここが欠けると、その旧フラグを送ってきたクライアントが未定義のキー扱いで弾かれる
 	t.Run("contains exactly the 16 removed use_X flags", func(t *testing.T) {
 		want := []string{
 			"use_tags",
@@ -343,10 +343,10 @@ func TestMiSortTypes(t *testing.T) {
 //
 // group_by の有効値は Go(get_kyous_mcp_helpers.go の mcpGroupByValues)、
 // MCP の正規化(KyousGroupByValues)、スキーマの enum(read_tools.go) の3箇所にある。
-// 「サーバ側と揃えること」とコメントされているだけで機械検査が無く、
+// 「サーバ側と揃えること」とコメントされているだけで自動チェックが無く、
 // MCP 側に足し忘れると **Go に届く前に MCP が弾く**、Go 側に足し忘れると
-// 「スキーマは受理するのにサーバがエラーを返す」になる。
-// ここで実ファイルを読んで突き合わせ、ズレたら落とす。
+// 「スキーマは受け付けるのにサーバがエラーを返す」になる。
+// ここで実ファイルを読んで比べ、違っていたら失敗させる。
 // ---------------------------------------------------------------------------
 
 func readSourceFile(t testing.TB, relPath string) string {

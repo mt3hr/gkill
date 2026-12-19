@@ -1,6 +1,6 @@
 package common
 
-// 編集前に読む: .claude/skills/gkill-cli-ops/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-cli-ops/SKILL.md（この領域で必ず守る条件）
 
 import (
 	"bytes"
@@ -22,7 +22,7 @@ type initPluginConfigFunc func(ctx context.Context, execPath string, pluginDir s
 //   - **language が既にあれば触らない**（再インストール・修復で、利用者が設定画面で選んだ言語を戻さない）。
 //     空文字（OS の言語に合わせる）も「選んだ」とみなして残す
 //   - config.json が無ければ、先にプラグイン自身に雛形を作らせてから書き足す（--gkill-init-config）。
-//     language だけの config.json を先に書くと、説明と既定値の入った雛形が二度と作られない。
+//     language だけの config.json を先に書くと、説明とデフォルト値の入った雛形が二度と作られない。
 //     雛形の説明も同じ言語で書かせる（--gkill-language）。設定画面は config.json をそのまま見せるので、
 //     OS の言語で書かせると、日本語の Windows に英語で入れたとき英語の画面に日本語の説明が混ざる
 //   - 失敗しても setup は止めない（そのプラグインは OS の言語で表示されるだけ）。理由は out に出す

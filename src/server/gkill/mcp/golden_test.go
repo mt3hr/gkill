@@ -3,12 +3,12 @@ package mcp
 // 旧 Node 実装から採ったゴールデン（testdata/golden/）との一致検査。新旧の結果一致の機械証明。
 //
 //   - tools/list の JSON（3サーバ）と schema_revision がバイト単位で一致する
-//   - 要求コーパス（requests.json、331 件）に対する tools/call の応答が、stdio / http の両モードで
+//   - 要求の一覧（requests.json、331 件）に対する tools/call の応答が、stdio / http の両モードで
 //     バイト単位で一致する（時刻・UUID・トークンは採取時と同じ固定列）
-//   - 同じコーパスで gkill へ送った要求（パス・クエリ・Cookie・本文）がバイト単位で一致する
+//   - 同じ一覧で gkill へ送った要求（パス・クエリ・Cookie・本文）がバイト単位で一致する
 //
-// 採取の手順（Node 実装が消える前に1回だけ行った）: 偽 gkill（internal/fakegkill）を別プロセスで立て、
-// 時刻と乱数を固定したプリロード付きで 3 つの stdio サーバへ NDJSON を流し、応答と偽 gkill の記録を保存した。
+// 記録の手順（Node 実装が消える前に1回だけ行った）: モックの gkill（internal/fakegkill）を別プロセスで起動し、
+// 時刻と乱数を固定したプリロード付きで 3 つの stdio サーバへ NDJSON を送り、応答とモックの gkill の記録を保存した。
 // http モードはサーバモジュールを直接 import して handlePayload(message, requestContext) を呼んだ。
 // 唯一マスクするのは JSON でない応答本文のパーサ文言（detail.cause。V8 と Go で違う）だけ。
 //
@@ -17,7 +17,7 @@ package mcp
 //	GKILL_MCP_UPDATE_GOLDEN=1 go test ./gkill/mcp/ -run Golden
 //
 // でゴールデンを Go の出力で書き直し、`git diff testdata/golden` を読んで意図した差分だけであることを
-// 確かめてからコミットする（そのあと環境変数なしで走らせて緑を確認する）。以後のゴールデンは
+// 確かめてからコミットする（そのあと環境変数なしで実行して成功を確認する）。以後のゴールデンは
 // 「旧 Node との一致」ではなく「前回コミットした Go の出力との一致」を固定する回帰検査になる。
 
 import (
@@ -49,7 +49,7 @@ type goldenCase struct {
 	Message     any
 }
 
-// goldenDir はゴールデンの置き場所。更新経路の自己検査（TestGoldenUpdatePathRewritesAndThenMatches）が
+// goldenDir はゴールデンの保存先。更新経路の自己検査（TestGoldenUpdatePathRewritesAndThenMatches）が
 // 一時ディレクトリへ差し替える。
 var goldenDir = filepath.Join("testdata", "golden")
 
@@ -200,7 +200,7 @@ func (g *goldenClock) install(t *testing.T) {
 	})
 }
 
-// maskCause は JSON でない応答本文を読んだときのパーサ文言（detail.cause）を潰す。
+// maskCause は JSON でない応答本文を読んだときのパーサ文言（detail.cause）を固定の文字列に置き換える。
 // V8（"Unexpected token '<' ..."）と Go（"invalid character '<' ..."）で違う、唯一の意図した不一致。
 var causeInTextRegex = regexp.MustCompile(`"cause": "(?:[^"\\]|\\.)*"`)
 
@@ -242,7 +242,7 @@ func goldenClient(baseURL string) *GkillClient {
 }
 
 // sortConcurrentUpstream は rep をまたいで並列に投げるプラグイン本文の取得だけ、要求の並びを本文順に揃える。
-// 並列の着順は Node でも Go でも決まっていない（同じ rep 内は直列で順序が決まる）。それ以外の要求の順序は触らない。
+// 並列の要求が届く順は Node でも Go でも決まっていない（同じ rep 内は1件ずつなので順序が決まる）。それ以外の要求の順序は変えない。
 func sortConcurrentUpstream(items []any) []any {
 	out := append([]any{}, items...)
 	isPluginContent := func(item any) bool {
@@ -315,8 +315,8 @@ func checkGoldenToolsList(t *testing.T, kind string) {
 
 // 更新経路の自己検査。GKILL_MCP_UPDATE_GOLDEN=1 で一時ディレクトリへ書き直したゴールデンが、
 // 環境変数なしの比較で通り、かつコミット済みのゴールデンと同じバイト列であること
-// （＝ 更新経路と比較経路が同じ出力を扱っている。壊れていると「更新したのに赤い」か
-// 「更新で黙ってコミット済みと違う内容になる」のどちらかが起きる）。
+// （＝ 更新経路と比較経路が同じ出力を扱っている。ここが正しくないと「更新したのに失敗する」か
+// 「更新すると、エラーも出ずにコミット済みと違う内容になる」のどちらかが起きる）。
 func TestGoldenUpdatePathRewritesAndThenMatches(t *testing.T) {
 	committedDir := goldenDir
 	goldenDir = t.TempDir()
@@ -478,7 +478,7 @@ func TestGoldenReplayHTTP(t *testing.T) {
 }
 
 // TestGoldenFilesRoundTripThroughJsonobj は採取した応答が jsonobj で読み書きしてもバイト単位で変わらないことを固定する
-// （JSON.stringify 互換の直列化の実証。ここが崩れると再生の比較が「直列化の差」で落ちる）。
+// （JSON.stringify 互換のシリアライズになっていることの確認。ここが違うと再生の比較が「シリアライズの差」で失敗する）。
 func TestGoldenFilesRoundTripThroughJsonobj(t *testing.T) {
 	for _, kind := range ServerKinds {
 		for _, mode := range []string{"stdio", "http"} {

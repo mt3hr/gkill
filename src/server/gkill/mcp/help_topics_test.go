@@ -5,8 +5,8 @@ package mcp
 // ツール一覧の説明文は要約にとどめ、本文はここへ移した（ADR-0622）。守るのは
 //   - 全 topic に本文があり、index が全 topic を列挙すること
 //   - 説明文から移した知識が本文に実在すること（移した瞬間に消えたら要約化は劣化）
-//   - 本文が名指しするツール名が実在すること（本文は tool_handlers_test.go の走査対象外）
-//   - 3サーバ全部に載り、gkill へ往復せずに応答すること
+//   - 本文に出てくるツール名が実在すること（本文は tool_handlers_test.go のスキャン対象外）
+//   - 3サーバ全部に載り、gkill へ問い合わせずに応答すること
 
 import (
 	"regexp"
@@ -114,7 +114,7 @@ func TestHelpTopics(t *testing.T) {
 			"also respond to those rep_types", "playing_time", "admin-only", "$GKILL_HOME/logs/"} {
 			mustContain(t, plugin, phrase)
 		}
-		// 設定ツリーの description（利用者の運用メモ）と一覧射影、識別欄の実データ語彙（ADR-0632）
+		// 設定ツリーの description（利用者の運用メモ）と一覧だけを返す指定、識別欄の実際の名前（ADR-0632）
 		config := mustHelpTopic(t, "config").Text
 		for _, phrase := range []string{"description", "fields:[\"descriptions\"]", "tag_name", "rep_type_name", "device_name", "board_name", "check_when_inited=true", "do not infer"} {
 			mustContain(t, config, phrase)
@@ -129,13 +129,13 @@ func TestHelpTopics(t *testing.T) {
 		}
 	})
 
-	// 本文は説明文の走査（tool_handlers_test.go）の対象外なので、綴り違いのツール名はここで落とす。
+	// 本文は説明文のスキャン（tool_handlers_test.go）の対象外なので、綴り違いのツール名はここで失敗させる。
 	t.Run("tool names mentioned in the bodies exist on some server", func(t *testing.T) {
 		names := allToolNames()
 		toolNameRe := regexp.MustCompile(`gkill_[a-z_]+`)
 		for _, entry := range HelpTopics {
 			for _, name := range toolNameRe.FindAllString(entry.Text, -1) {
-				// create_app の値（gkill_kftl / gkill_mcp_readwrite / gkill_mcp_write / gkill_wear / gkill_autolog）は素通し
+				// create_app の値（gkill_kftl / gkill_mcp_readwrite / gkill_mcp_write / gkill_wear / gkill_autolog）は対象外
 				switch name {
 				case "gkill_kftl", "gkill_mcp_readwrite", "gkill_mcp_write", "gkill_wear", "gkill_autolog":
 					continue

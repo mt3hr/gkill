@@ -71,7 +71,7 @@ func TestGetDevice_QueriesOnlyOnce(t *testing.T) {
 }
 
 // 全HTTPハンドラのgoroutineから同時に呼ばれる。
-// 以前は g.device へ排他無しで書いており go test -race で落ちるデータ競合だった。
+// 以前は g.device へ排他無しで書いており go test -race で検出されるデータ競合だった。
 func TestGetDevice_ConcurrentCallsAreSafe(t *testing.T) {
 	stub := &countingServerConfigDAO{}
 	g := newServerAPIWithCountingDAO(stub)

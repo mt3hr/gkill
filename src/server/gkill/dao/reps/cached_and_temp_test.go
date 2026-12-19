@@ -42,17 +42,17 @@ func auditFieldsOf(entity any) auditFields {
 	}
 }
 
-// assertAuditFieldsRoundTrip は temp rep の Add → GetXxxByTXID で作成・更新の欄6つが同じ向きで戻ることを固定する
-// （通知とリポストは実 rep・キャッシュ版の読み取り口も assertNotificationAuditFieldsRoundTripOnAllReads /
+// assertAuditFieldsRoundTrip は temp rep の Add → GetXxxByTXID で作成・更新の欄6つが入れ替わらずに戻ることを確かめる
+// （通知とリポストは実 rep・キャッシュ実装の読み取り関数も assertNotificationAuditFieldsRoundTripOnAllReads /
 // assertReKyouAuditFieldsRoundTripOnAllReads から使う）。
 //
 // SELECT の列順と rows.Scan の順がずれても SQLite はエラーを出さない。Mi の temp rep は
 // 2026-03-05〜2026-09-19 の間 CREATE_DEVICE と CREATE_USER が入れ替わって実 rep へ確定していた
-// （KFTL の `ーみ` だけが踏む経路。フィクスチャの device と user は値が違うので入れ替わりを検出できる）。
+// （KFTL の `ーみ` だけが通る経路。フィクスチャの device と user は値が違うので入れ替わりを検出できる）。
 func assertAuditFieldsRoundTrip(t *testing.T, want, got auditFields) {
 	t.Helper()
 	if want != got {
-		t.Errorf("作成・更新の欄が往復で変わった（SELECT の列順と Scan の順がずれていないか）: got %+v want %+v", got, want)
+		t.Errorf("作成・更新の欄が書いて読み戻すと変わった（SELECT の列順と Scan の順がずれていないか）: got %+v want %+v", got, want)
 	}
 }
 
@@ -723,11 +723,11 @@ func TestCachedNotification_AddAndGet(t *testing.T) {
 		t.Fatalf("AddNotificationInfo failed: %v", err)
 	}
 
-	// 以前ここは「キャッシュ実装は直接のAdd+Getでは往復しない」と書いて
-	// GetRepName が空でないことだけを見ていたが、往復しなかったのは仕様ではなく
+	// 以前ここは「キャッシュ実装は直接のAdd+Getでは書いた記録を返さない」と書いて
+	// GetRepName が空でないことだけを見ていたが、返らなかったのは仕様ではなく
 	// GetNotification のバインドずれ（queryArgs に repName を積んでいて
 	// WHERE の ID に "notification" が入っていた）が原因だった。
-	// 他のキャッシュ実装（TestCachedReKyou_AddAndGet 等）と同じく往復を確認する。
+	// 他のキャッシュ実装（TestCachedReKyou_AddAndGet 等）と同じく書いた記録が返ることを確認する。
 	got, err := repo.GetNotification(ctx, "cached-notif-001", nil)
 	if err != nil {
 		t.Fatalf("GetNotification failed: %v", err)
@@ -744,7 +744,7 @@ func TestCachedNotification_AddAndGet(t *testing.T) {
 }
 
 // 通知を更新すると、GetNotification は最新版を返し、
-// GetNotificationHistories は両方の版を返す。
+// GetNotificationHistories は両方のバージョンを返す。
 func TestCachedNotification_UpdateReturnsLatest(t *testing.T) {
 	repo := newCachedNotificationRepo(t)
 	ctx := context.Background()
@@ -769,7 +769,7 @@ func TestCachedNotification_UpdateReturnsLatest(t *testing.T) {
 		t.Fatal("GetNotification returned nil")
 	}
 	if got.Content != "更新後" {
-		t.Errorf("Content = %q, want %q（更新前の版が返っている）", got.Content, "更新後")
+		t.Errorf("Content = %q, want %q（更新前のバージョンが返っている）", got.Content, "更新後")
 	}
 
 	histories, err := repo.GetNotificationHistories(ctx, "cached-notif-002")
@@ -781,13 +781,13 @@ func TestCachedNotification_UpdateReturnsLatest(t *testing.T) {
 	}
 }
 
-// キャッシュ版の読み取り口5つでも作成・更新の欄6つが入れ替わらない（実 rep と同じ入れ替わりがあった）。
+// キャッシュ実装の読み取り関数5つでも作成・更新の欄6つが入れ替わらない（実 rep と同じ入れ替わりがあった）。
 func TestCachedNotification_AuditFieldsRoundTrip(t *testing.T) {
 	assertNotificationAuditFieldsRoundTripOnAllReads(t, newCachedNotificationRepo(t))
 }
 
-// 再構築（UpdateCache が実 rep から全版を読んでキャッシュへ入れ直す）経路でも作成・更新の欄が入れ替わらない。
-// 実 rep とキャッシュ版の読み取りが両方入れ替わっていた間は、この経路だけ入れ替わりが打ち消し合って正しく見えていた。
+// 再構築（UpdateCache が実 rep から全バージョンを読んでキャッシュへ入れ直す）経路でも作成・更新の欄が入れ替わらない。
+// 実 rep とキャッシュ実装の読み取りが両方入れ替わっていた間は、この経路だけ入れ替わりが打ち消し合って正しく見えていた。
 // 片方だけ直す・再構築側の INSERT の列順を崩すと、ここで入れ替わる。
 func TestCachedNotification_AuditFieldsRoundTripThroughRebuild(t *testing.T) {
 	ctx := context.Background()
@@ -844,13 +844,13 @@ func TestCachedReKyou_AddAndGet(t *testing.T) {
 	}
 }
 
-// キャッシュ版の読み取り口7つでも作成・更新の欄6つが入れ替わらない（実 rep と同じ入れ替わりがあった）。
+// キャッシュ実装の読み取り関数7つでも作成・更新の欄6つが入れ替わらない（実 rep と同じ入れ替わりがあった）。
 func TestCachedReKyou_AuditFieldsRoundTrip(t *testing.T) {
 	assertReKyouAuditFieldsRoundTripOnAllReads(t, newCachedReKyouRepo(t))
 }
 
 // 再構築（UpdateCache が実 rep から全件を読んでキャッシュへ入れ直す）経路でも作成・更新の欄が入れ替わらない。
-// 実 rep とキャッシュ版の読み取りが両方入れ替わっていた間は、この経路だけ入れ替わりが打ち消し合って正しく見えていた。
+// 実 rep とキャッシュ実装の読み取りが両方入れ替わっていた間は、この経路だけ入れ替わりが打ち消し合って正しく見えていた。
 // 片方だけ直す・再構築側の INSERT の列順を崩すと、ここで入れ替わる。
 func TestCachedReKyou_AuditFieldsRoundTripThroughRebuild(t *testing.T) {
 	ctx := context.Background()
@@ -1447,10 +1447,10 @@ func TestTempReKyou_DeleteByTXID(t *testing.T) {
 	}
 }
 
-// TestCachedTag_OnlyLatestVersionIsVisible は、--cache_in_memory=true (既定) で実際に使われる
-// キャッシュ版リポジトリでも、IDごとの最新版だけが見えることを確認する。
+// TestCachedTag_OnlyLatestVersionIsVisible は、--cache_in_memory=true (デフォルト) で実際に使われる
+// キャッシュ実装のリポジトリでも、IDごとの最新版だけが見えることを確認する。
 // この構成では全タグrepが1つのキャッシュDBにまとめられるので、
-// 別repに新しい版があるケースもここで解決される
+// 別repに新しいバージョンがあるケースもここで解決される
 func TestCachedTag_OnlyLatestVersionIsVisible(t *testing.T) {
 	repo := newCachedTagRepo(t)
 	ctx := context.Background()
@@ -1526,7 +1526,7 @@ func TestCachedTag_OnlyLatestVersionIsVisible(t *testing.T) {
 		t.Errorf("Tag = %q, want %q (specified version)", gotOld.Tag, "なきさ")
 	}
 
-	// IDごとの最新版のみ。IS_DELETEDはrep跨ぎで最新版を決めたあとに判定する設計なので
+	// IDごとの最新版のみ。IS_DELETEDは全repを通して最新版を決めたあとに判定する設計なので
 	// ここでは削除済みも返る
 	allTags, err := repo.GetAllTags(ctx)
 	if err != nil {
@@ -1621,7 +1621,7 @@ func TestCachedMiReKyou_OnlyLatestVersionIsVisible(t *testing.T) {
 		t.Fatalf("AddMiReKyouInfo failed: %v", err)
 	}
 
-	// FindMiReKyouはMiのFindMiと同じく射影ごとに行を返すので、
+	// FindMiReKyouはMiのFindMiと同じく種類（作成・期限など）ごとに行を返すので、
 	// 同一IDで複数行返ること自体は正しい。すべてが最新版であることを確認する
 	mirekyous, err := repo.FindMiReKyou(ctx, makeDefaultFindQuery())
 	if err != nil {
@@ -1634,7 +1634,7 @@ func TestCachedMiReKyou_OnlyLatestVersionIsVisible(t *testing.T) {
 			continue
 		}
 		if m.BoardName != "new" {
-			t.Errorf("BoardName = %q, want %q (古い版がキャッシュに残っている)", m.BoardName, "new")
+			t.Errorf("BoardName = %q, want %q (古いバージョンがキャッシュに残っている)", m.BoardName, "new")
 		}
 	}
 	if len(ids) != 1 {

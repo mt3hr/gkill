@@ -43,7 +43,7 @@ func (uc *UsecaseContext) AddMiReKyou(ctx context.Context, repositories *reps.Gk
 	// tx中でも「commitできない予約」を積ませないため、txIDの有無によらずここで先に弾く。
 	// commit_txはDBトランザクションではなく決まった順の逐次書き込みで、MiReKyouはKyou本体より後・
 	// タグ/テキストより前に書かれる。ここを通してしまうとcommitがその位置で止まり、
-	// Kyou本体だけ書かれてタグと本文が落ちる
+	// Kyou本体だけ書かれてタグと本文が書かれずに終わる
 	if repositories.WriteMiReKyouRep == nil {
 		gkillErrors = append(gkillErrors, writeRepMissingError(localeName, "FAILED_ADD_MI_REKYOU_MESSAGE", "mirekyou"))
 		return gkillErrors, nil
@@ -136,7 +136,7 @@ func (uc *UsecaseContext) UpdateMiReKyou(ctx context.Context, repositories *reps
 		// **クライアントがエコーした rep_name をそのままキャッシュへ入れない。**
 		// 実体は WriteMiReKyouRep（書き込み先rep）へ足したので、キャッシュ表の REP_NAME もそこに合わせる。
 		// 取得元repの名前のまま入れると、端末別にrepを分けている環境で他端末由来の記録を編集したとき、
-		// find_filter.go の filterKyousByRepName が「非空で、指定repに無い名前」として落とし、
+		// find_filter.go の filterKyousByRepName が「非空で、指定repに無い名前」として除外し、
 		// **更新直後だけ一覧から消えて次の UpdateCache（最大1分）で戻る**。
 		// 取れなければ空にする ―― 空は filterKyousByRepName が残すので安全側。
 		if writeRepName, repNameErr := repositories.WriteMiReKyouRep.GetRepName(ctx); repNameErr == nil {
@@ -226,7 +226,7 @@ func (uc *UsecaseContext) GetMiReKyouHistories(ctx context.Context, repositories
 }
 
 // GetMiReKyousByTargetID は対象Kyouをタスク化している未削除MiReKyouを取得するユースケース。
-// 参照先Kyouが削除済みかどうかは見ません（契約は reps.MiReKyouRepositories.GetMiReKyousByTargetID を参照）。
+// 参照先Kyouが削除済みかどうかは見ません（仕様は reps.MiReKyouRepositories.GetMiReKyousByTargetID を参照）。
 func (uc *UsecaseContext) GetMiReKyousByTargetID(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, targetID string) ([]reps.MiReKyou, []*message.GkillError, error) {
 	var gkillErrors []*message.GkillError
 

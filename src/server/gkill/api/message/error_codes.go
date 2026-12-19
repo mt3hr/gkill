@@ -392,14 +392,14 @@ const (
 	// SubmitKFTLTextInvalidInputError はメモ帳のテキスト自体が正しくないときのものです。
 	// SubmitKFTLTextError(ERR000351) がサーバ側の失敗で 500 なのに対し、これは
 	// 利用者の書き間違い（気分値が範囲外、終了する打刻が無い等）なので 400 です。
-	// 2026-08-24 まで両者が同じ 500 に畳まれており、ステータスを見る層からは
+	// 2026-08-24 まで両者が同じ 500 にまとめられており、ステータスを見る側からは
 	// 打ち間違いとサーバ障害が区別できませんでした。行ごとに1件ずつ立てます。
 	SubmitKFTLTextInvalidInputError = "ERR000416"
 
 	// RequestBodyTooLargeError は認証前のボディ先読み(readAuthBody、および
 	// wrapNoAuthCapped の readBodyCapped)でリクエストボディが経路別上限を
 	// 超えたときのものです。413 です。
-	// 2026-08-24 まで本文なしの素の WriteHeader(413) を返しており、ステータスを見ずに
+	// 2026-08-24 まで本文なしで WriteHeader(413) だけを返しており、ステータスを見ずに
 	// res.json() するクライアント(gkill-api.ts)側では本文が空のまま例外になっていました。
 	RequestBodyTooLargeError = "ERR000417"
 
@@ -427,9 +427,9 @@ const (
 	WriteRepMissingError = "ERR000422"
 
 	// SubmitKFTLTextIdempotencyKeyConflictError は /api/submit_kftl_text の再送キー（idempotency_key）が
-	// 別の本文で使い回されたときのものです。再送キーは「成功した送信の再配送を1回に畳む」ためのもので、
-	// サーバは成功した送信の本文の指紋（本文と create_app の SHA-256）と created[] を10分間控えています。
-	// 同じキー・同じ本文なら元の created[] を replayed:true で返し、指紋が違えば何も書かずにこのコードで
+	// 別の本文で使い回されたときのものです。再送キーは「成功した送信の再配送を1回にまとめる」ためのもので、
+	// サーバは成功した送信の本文のハッシュ値（本文と create_app の SHA-256）と created[] を10分間覚えています。
+	// 同じキー・同じ本文なら元の created[] を replayed:true で返し、ハッシュ値が違えば何も書かずにこのコードで
 	// 409 を返します。2026-09-19 までは本文を見ずに「成功・created は空」で返しており、保存されていない
 	// 本文にも成功メッセージが返っていました（ADR-0510）。
 	SubmitKFTLTextIdempotencyKeyConflictError = "ERR000423"
@@ -498,7 +498,7 @@ const (
 	// 付随データの tag / text / notification）のときのものです。400 です。
 	DeleteKyouCascadeUnsupportedDataTypeError = "ERR000450"
 	// DeleteKyouCascadeDepthExceededError は参照の連鎖が深さの上限（usecase.MaxCascadeDeleteDepth）を超えたときのものです。
-	// サーバの逆引きが壊れていない限り届かない保険です。500 です。
+	// サーバの逆引きに不具合が無い限り使われない、念のためのコードです。500 です。
 	DeleteKyouCascadeDepthExceededError = "ERR000451"
 
 	// 画面（rykv・タスク）の HTML 出力（/api/export_kyou_html）。
@@ -510,17 +510,17 @@ const (
 	// （列が1本も無い・メディアを埋め込まないのに同名フォルダを選んだ・未知の media_mode や
 	// output_format）。400 です。
 	InvalidExportKyouHTMLOptionError = "ERR000454"
-	// ExportKyouHTMLTemplateNotFoundError は出力用のガワが embed に無いときのものです。
-	// npm run prepare_install を通さない裸の go build で起きます。この API だけが落ち、
+	// ExportKyouHTMLTemplateNotFoundError は出力用のひな形が embed に無いときのものです。
+	// npm run prepare_install を通さない単独の go build で起きます。この API だけが失敗し、
 	// ほかの機能は動きます。500 です。
 	ExportKyouHTMLTemplateNotFoundError = "ERR000455"
-	// ExportKyouHTMLRenderError は焼き込みの組み立て（JSON 化・ZIP 化）に失敗したときのものです。500 です。
+	// ExportKyouHTMLRenderError は埋め込みの組み立て（JSON 化・ZIP 化）に失敗したときのものです。500 です。
 	ExportKyouHTMLRenderError = "ERR000456"
-	// InvalidUpdateAccountPasswordlessLocalLoginRequestDataError は「同じ PC ならパスワード不要」の印の付け外し要求が読めないときのものです。400 です。
+	// InvalidUpdateAccountPasswordlessLocalLoginRequestDataError は「同じ PC ならパスワード不要」のフラグの付け外し要求が読めないときのものです。400 です。
 	InvalidUpdateAccountPasswordlessLocalLoginRequestDataError = "ERR000457"
-	// InvalidUpdateAccountPasswordlessLocalLoginResponseDataError は印の付け外しの応答を JSON にできなかったときのものです。500 です。
+	// InvalidUpdateAccountPasswordlessLocalLoginResponseDataError はフラグの付け外しの応答を JSON にできなかったときのものです。500 です。
 	InvalidUpdateAccountPasswordlessLocalLoginResponseDataError = "ERR000458"
-	// UpdateAccountPasswordlessLocalLoginError は印を account.db へ書けなかったときのものです。500 です（ADR-0715）。
+	// UpdateAccountPasswordlessLocalLoginError はフラグを account.db へ書けなかったときのものです。500 です（ADR-0715）。
 	UpdateAccountPasswordlessLocalLoginError = "ERR000459"
 	// InvalidLocalAutoLoginRequestDataError は同じ PC の自動ログインの問い合わせが読めないときのものです。400 です。
 	InvalidLocalAutoLoginRequestDataError = "ERR000460"

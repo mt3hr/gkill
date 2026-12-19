@@ -5,8 +5,8 @@ package gkill_server_api
 // 列をまたいで同じ記録が出るのは普通で、列ごとに本体を持つと素直に膨らむので、
 // 本体は1回だけ持ち、列は ID の参照で持つ。
 //
-// 型別データ・付随データは版を絞らずに引くので、**ID だけで潰さない**
-// （同じ ID の複数版が正しく来る）。鍵は ID と更新時刻の対にする。
+// 型別データ・付随データはバージョンを絞らずに取得するので、**ID だけで重複と判断しない**
+// （同じ ID の複数バージョンが来るのは正しい）。キーは ID と更新時刻の組にする。
 
 import (
 	"strconv"
@@ -44,7 +44,7 @@ func newExportMerger() *exportMerger {
 	return &exportMerger{seen: map[string]map[string]struct{}{}}
 }
 
-// isNew は kind の中で key が初めてなら真を返し、覚える。
+// isNew は kind の中で key が初めてなら true を返し、記録しておく。
 func (m *exportMerger) isNew(kind string, key string) bool {
 	set, exist := m.seen[kind]
 	if !exist {
@@ -58,13 +58,13 @@ func (m *exportMerger) isNew(kind string, key string) bool {
 	return true
 }
 
-// formatCoordinate は緯度経度を鍵に使える形にする。
-// 丸めると別の地点が同じ鍵になるので、桁を落とさない。
+// formatCoordinate は緯度経度をキーに使える形にする。
+// 丸めると別の地点が同じキーになるので、桁を減らさない。
 func formatCoordinate(value float64) string {
 	return strconv.FormatFloat(value, 'f', -1, 64)
 }
 
-// versionKey は ID と更新時刻の対。版を落とさないための鍵。
+// versionKey は ID と更新時刻の組。別のバージョンを重複とみなさないためのキー。
 func versionKey(id string, updateTime time.Time) string {
 	return id + "\x00" + updateTime.Format(time.RFC3339Nano)
 }
@@ -105,7 +105,7 @@ func (m *exportMerger) add(bundle *kyouBundle) {
 	m.gitCommitLogs = mergeInto(m, "git_commit_log", m.gitCommitLogs, bundle.GitCommitLogs,
 		func(v reps.GitCommitLog) string { return versionKey(v.ID, v.UpdateTime) })
 
-	// GPSLog には ID が無い。時刻と座標の対で潰す
+	// GPSLog には ID が無い。時刻と座標の組で重複を除く
 	m.gpsLogs = mergeInto(m, "gps_log", m.gpsLogs, bundle.GPSLogs, func(v reps.GPSLog) string {
 		return v.RelatedTime.Format(time.RFC3339Nano) + "\x00" +
 			formatCoordinate(v.Latitude) + "\x00" + formatCoordinate(v.Longitude)
@@ -123,7 +123,7 @@ func (m *exportMerger) add(bundle *kyouBundle) {
 		func(v reps.Kyou) string { return versionKey(v.ID, v.UpdateTime) })
 }
 
-// writeTo は集めたものを焼き込みへ移す。空のままの種別は空配列を保つ。
+// writeTo は集めたものを埋め込みデータへ移す。空のままの種別は空配列を保つ。
 func (m *exportMerger) writeTo(payload *exportedKyouPayload) {
 	if len(m.kyous) != 0 {
 		payload.Kyous = m.kyous

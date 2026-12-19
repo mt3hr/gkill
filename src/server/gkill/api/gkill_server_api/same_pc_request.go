@@ -13,7 +13,7 @@ import (
 //     トンネルは外からの要求を 127.0.0.1 から中継するので、転送ヘッダが付いていたら同じ PC とみなさない
 //   - Host がループバックの名前（localhost / 127.0.0.1 / [::1]）。DNS リバインディングで外のページが
 //     自分のドメイン名のまま 127.0.0.1 へ届いたときを弾く
-//   - Sec-Fetch-Site が same-origin。ブラウザが gkill の画面から送ったときだけ付く。無ければ落とす ——
+//   - Sec-Fetch-Site が same-origin。ブラウザが gkill の画面から送ったときだけ付く。無ければ対象外にする ——
 //     MCP の HTTP OAuth は 127.0.0.1 から Go の HTTP クライアントで /api/login を中継するが、これを付けない
 //   - Origin が付いていれば Host と一致する（別のサイトから送られた要求を弾く）
 //
@@ -40,7 +40,7 @@ func isSamePCRequest(r *http.Request) bool {
 }
 
 // newLocalAutoLoginRateLimiter は自動ログインの問い合わせ用の枠。ログイン画面を開くたびに1回走るので、
-// ログインと同じ枠（15分に10回）に入れると、ログイン画面を何度か開くだけで手でのログインまで止まる。
+// ログインと同じ枠（15分に10回）に入れると、ログイン画面を何度か開くだけで手動のログインまで止まる。
 func newLocalAutoLoginRateLimiter() *loginRateLimiter {
 	return &loginRateLimiter{
 		attempts: make(map[string][]time.Time),

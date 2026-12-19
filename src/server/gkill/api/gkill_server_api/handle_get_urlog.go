@@ -19,8 +19,8 @@ import (
 // POST /api/get_urlog（wrapAuthRepos）
 // req_res.GetURLogRequest / req_res.GetURLogResponse
 //
-// RepNameが非nilならそのrepの版だけに絞ります。
-// リクエストにUpdateTimeフィールドはありますが参照しないので、版の指定はできません。
+// RepNameが非nilならそのrepのバージョンだけに絞ります。
+// リクエストにUpdateTimeフィールドはありますが参照しないので、バージョンの指定はできません。
 // 該当IDがなくてもエラーにはならず、URLogHistoriesが空のまま成功メッセージを返します。
 func (g *GkillServerAPI) HandleGetURLog(w http.ResponseWriter, r *http.Request) {
 

@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// デスクトップ版はサーバを組み立てる前に migrate を流す（Android の APK ラッパと同じ。ADR-0224）。
+// デスクトップ版はサーバを組み立てる前に migrate を実行する（Android の APK ラッパと同じ。ADR-0224）。
 // 順序が逆だと、未移行のデータで InitGkillServerAPI が起動を拒否し、exe を差し替えただけの更新で必ず止まる。
-// 起動の途中で止まるときは、すべて exitWithStartupError を通して理由を窓で見せる。
+// 起動の途中で止まるときは、すべて exitWithStartupError を通して理由をウィンドウで見せる。
 // gkill.exe はコンソールを持たないので、gkill_log.Fatal を直接呼ぶと「何も起きない」に見える。
 func TestRunMigratesBeforeInitAndShowsStartupErrors(t *testing.T) {
 	data, err := os.ReadFile("main.go")
@@ -44,7 +44,7 @@ func TestAppCmdNotNil(t *testing.T) {
 }
 
 // TestAppCmdRegistersSubcommands はデスクトップ版に登録するサブコマンドの集合を固定する。
-// idf と mcp はサーバ版（gkill_server）だけの意図的な非対称。generate_plugin_cache は両方にある。
+// idf と mcp はサーバ版（gkill_server）だけの意図的な違い。generate_plugin_cache は両方にある。
 func TestAppCmdRegistersSubcommands(t *testing.T) {
 	want := []string{
 		"dvnf", "version",

@@ -114,7 +114,7 @@ func isTrustedLocalRequest(r *http.Request) bool {
 
 // isLocalAppRequest は「この PC の利用者」にだけ許す操作（open_file / open_directory）を通してよいかを返す。
 //
-// セッションの印だけで決めない。印はログインしたときの経路で付くので、同じ PC で取ったセッションを
+// セッションのフラグだけで決めない。フラグはログインしたときの経路で付くので、同じ PC で取ったセッションを
 // トンネル越しに使うと、外からサーバの PC のファイルを開けてしまう。操作のたびに、その要求の経路も見る。
 func isLocalAppRequest(session *account_state.LoginSession, r *http.Request) bool {
 	return session.IsLocalAppUser && isTrustedLocalRequest(r)

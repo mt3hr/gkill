@@ -13,7 +13,7 @@ import (
 )
 
 // setupPluginLogTest は GKILL_HOME を一時ディレクトリに向け、stderr 側をバッファへ差し替え、
-// 終了時にログを閉じて既定ロガーを戻す。戻り値は (gkill home, stderr バッファ)。
+// 終了時にログを閉じてデフォルトロガーを戻す。戻り値は (gkill home, stderr バッファ)。
 func setupPluginLogTest(t *testing.T) (string, *bytes.Buffer) {
 	t.Helper()
 	home := t.TempDir()
@@ -44,7 +44,7 @@ func readLog(t *testing.T, home, name string) string {
 // TestInitLoggingWritesUnderGkillHome は initLogging が $GKILL_HOME/logs/gkill_plugin_<name>*.log を開き、
 // LogWarn が stderr とファイルの両方へ、LogInfo がファイルにだけ出ることを固定する。
 //
-// stderr 側の接頭辞行は gkill 本体の last_error リング（4KB）が読むので、Info で押し出さない。
+// stderr 側のプレフィックス行は gkill 本体の last_error リング（4KB）が読むので、Info で押し出さない。
 func TestInitLoggingWritesUnderGkillHome(t *testing.T) {
 	home, stderr := setupPluginLogTest(t)
 	t.Setenv(gkill_log.EnvLogLevel, "info")
@@ -80,7 +80,7 @@ func TestInitLoggingWritesUnderGkillHome(t *testing.T) {
 	}
 
 	if !strings.Contains(stderr.String(), "WARN: hello 1") {
-		t.Errorf("stderr に接頭辞行が無い: %q", stderr.String())
+		t.Errorf("stderr にプレフィックス行が無い: %q", stderr.String())
 	}
 	if strings.Contains(stderr.String(), "milestone") {
 		t.Errorf("Info が stderr に漏れている: %q", stderr.String())
@@ -107,7 +107,7 @@ func TestInitLoggingPrefixDoesNotDouble(t *testing.T) {
 		t.Errorf("gkill_plugin_uguisu.log が無い: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(home, "logs", "gkill_plugin_gkill_plugin_uguisu.log")); err == nil {
-		t.Error("接頭辞が二重になったファイルが作られている")
+		t.Error("プレフィックスが二重になったファイルが作られている")
 	}
 }
 
@@ -137,7 +137,7 @@ func TestInitLoggingWithoutHomeIsStderrOnly(t *testing.T) {
 
 // TestInitLoggingInfersHomeFromPluginDir は GKILL_HOME が無くても
 // $GKILL_HOME/plugins/{user}/{name} の形から home を推定してファイルを開くことを固定する
-// （PluginCacheDir と同じ解決。片方だけ推定するとキャッシュとログの置き場が食い違う）。
+// （PluginCacheDir と同じ解決。片方だけ推定するとキャッシュとログの保存先が食い違う）。
 func TestInitLoggingInfersHomeFromPluginDir(t *testing.T) {
 	home, _ := setupPluginLogTest(t)
 	t.Setenv("GKILL_HOME", "")
@@ -150,7 +150,7 @@ func TestInitLoggingInfersHomeFromPluginDir(t *testing.T) {
 	}
 }
 
-// TestInitLoggingBadLevelFallsBackToError は壊れた GKILL_LOG_LEVEL で止まらず、
+// TestInitLoggingBadLevelFallsBackToError は不正な GKILL_LOG_LEVEL で止まらず、
 // stderr に1行警告して error レベルで続行することを固定する。
 func TestInitLoggingBadLevelFallsBackToError(t *testing.T) {
 	home, stderr := setupPluginLogTest(t)
@@ -158,7 +158,7 @@ func TestInitLoggingBadLevelFallsBackToError(t *testing.T) {
 
 	initLogging(filepath.Join(home, "plugins", "testuser", "gkill_plugin_x"), "testuser")
 	if fileLogger == nil {
-		t.Fatalf("壊れたレベルでファイルを開けていない。stderr: %s", stderr.String())
+		t.Fatalf("不正なレベルでファイルを開けていない。stderr: %s", stderr.String())
 	}
 	LogInfo("not at error level")
 	LogError("kept")
@@ -169,7 +169,7 @@ func TestInitLoggingBadLevelFallsBackToError(t *testing.T) {
 	}
 	merged := readLog(t, home, "gkill_plugin_x.log")
 	if strings.Contains(merged, "not at error level") {
-		t.Errorf("error へ倒れていない: %s", merged)
+		t.Errorf("error として扱われていない: %s", merged)
 	}
 	if !strings.Contains(merged, `"msg":"kept"`) {
 		t.Errorf("Error が出ていない: %s", merged)
@@ -214,7 +214,7 @@ func TestRunLoopWritesAccessLineAndKeepsStdoutClean(t *testing.T) {
 }
 
 // LogDebug はログファイルにだけ出る（--log debug 以上で残る）。stderr には出さない
-// （stderr の接頭辞行は gkill 本体の last_error リングが読む。Debug で押し出さない）。
+// （stderr のプレフィックス行は gkill 本体の last_error リングが読む。Debug で押し出さない）。
 func TestLogDebugGoesToFileOnly(t *testing.T) {
 	home, stderr := setupPluginLogTest(t)
 	t.Setenv(gkill_log.EnvLogLevel, "debug")
@@ -237,7 +237,7 @@ func TestLogDebugGoesToFileOnly(t *testing.T) {
 	}
 }
 
-// closeLogging は何度呼んでも安全で、閉じたあとの LogWarn / LogInfo も落ちない（stderr 側だけに出る）。
+// closeLogging は何度呼んでも安全で、閉じたあとの LogWarn / LogInfo も異常終了しない（stderr 側だけに出る）。
 // sdk.Run の終了処理と、テストの後始末（setupPluginLogTest）の両方から呼ばれる。
 func TestCloseLoggingIsIdempotent(t *testing.T) {
 	home, stderr := setupPluginLogTest(t)

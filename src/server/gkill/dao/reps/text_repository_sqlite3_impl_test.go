@@ -111,8 +111,8 @@ func TestTextGetHistories(t *testing.T) {
 	}
 }
 
-// TestTextRepositoriesGetTextPicksLatestAcrossReps は、同一本文IDの新しい版が
-// 別のrepにあるとき、rep跨ぎ集約が最新版を選ぶことを確認する。
+// TestTextRepositoriesGetTextPicksLatestAcrossReps は、同一本文IDの新しいバージョンが
+// 別のrepにあるとき、repをまたぐ集約が最新版を選ぶことを確認する。
 // repの並び順に依らず最新版が選ばれること
 func TestTextRepositoriesGetTextPicksLatestAcrossReps(t *testing.T) {
 	ctx := context.Background()
@@ -152,7 +152,7 @@ func TestTextRepositoriesGetTextPicksLatestAcrossReps(t *testing.T) {
 }
 
 // TestTextOnlyLatestVersionIsVisible は、TEXTテーブルがappend-onlyであることを踏まえ、
-// IDごとにUPDATE_TIMEが最大の版だけが見えることを確認する。
+// IDごとにUPDATE_TIMEが最大のバージョンだけが見えることを確認する。
 // 編集前の本文で検索にヒットしてはいけない
 func TestTextOnlyLatestVersionIsVisible(t *testing.T) {
 	repo := newTempTextRepo(t)
@@ -196,7 +196,7 @@ func TestTextOnlyLatestVersionIsVisible(t *testing.T) {
 			t.Errorf("UpdateTime = %v, want %v (latest version)", got.UpdateTime, edited.UpdateTime)
 		}
 
-		// UpdateTimeを指定した場合は履歴表示用にその版が取れる
+		// UpdateTimeを指定した場合は履歴表示用にそのバージョンが取れる
 		oldUpdateTime := old.UpdateTime
 		gotOld, err := repo.GetText(ctx, "text-edited", &oldUpdateTime)
 		if err != nil {

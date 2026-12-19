@@ -106,7 +106,7 @@ var discardTxErrorCodes = map[string]string{
 	"urlog":        message.CommitTxDeleteURLogError,
 }
 
-// discardTxErrorCode は reps.DiscardTx の束ねたエラーから、最初に失敗した種別のコードを引く。
+// discardTxErrorCode は reps.DiscardTx のまとめたエラーから、最初に失敗した種別のコードを取り出す。
 func discardTxErrorCode(err error) string {
 	var discardErr *reps.DiscardTxError
 	if errors.As(err, &discardErr) {

@@ -36,7 +36,7 @@ import (
 // そこで、スキームのある URL は http / https のときだけ通す。スキームの無いもの（example.com/page）は
 // リンクにならないので通す。空も通す（タイトルだけのブックマーク）。
 // 読み取れない URL（制御文字・先頭の空白のあとにスキームなど。ブラウザはこれを取り除いて解釈する）は拒む。
-// 既に保存されている URL は書き換えない（画面側が http / https 以外をリンクにしないことで塞ぐ）。
+// 既に保存されている URL は書き換えない（画面側が http / https 以外をリンクにしないことで防ぐ）。
 func IsAllowedURLogURL(rawURL string) bool {
 	trimmed := strings.TrimSpace(rawURL)
 	if trimmed == "" {
@@ -97,16 +97,16 @@ func (u *URLog) FillURLogField(serverConfig *server_config.ServerConfig, applica
 	return u.FillURLogFieldSkipping(serverConfig, applicationConfig, false, false)
 }
 
-// ページ本文の取得口。ur_log_fill_skip_test.go が「呼ばれないこと」を確かめるために
-// 差し替える（fetchFaviconBytes と同じ流儀）。本体コードから書き換える経路は無い。
+// ページ本文を取得する関数。ur_log_fill_skip_test.go が「呼ばれないこと」を確かめるために
+// 差し替える（fetchFaviconBytes と同じやり方）。本体コードから書き換える経路は無い。
 var fetchPageBody = getBody
 
 // FillURLogFieldSkipping は FillURLogField の本体。外向き取得を項目別に抑止できる。
 // skipFetchMetadata=true でページ本文の取得（空の Title・Description・ThumbnailImage の補完）を、
 // skipFetchFavicon=true で favicon の取得を行わない。
 // ID・RelatedTime の補完は抑止と無関係に必ず行う（IDが無いと登録できない）。
-// MCP の gkill_add_urlog が fetch_metadata:false / fetch_favicon:false をこの2つへ写す
-// （MCPレビュー）。既定は両方 false = 従来どおり全部取得。
+// MCP の gkill_add_urlog が fetch_metadata:false / fetch_favicon:false をこの2つへコピーする
+// （MCPレビュー）。デフォルトは両方 false = 従来どおり全部取得。
 func (u *URLog) FillURLogFieldSkipping(serverConfig *server_config.ServerConfig, applicationConfig *user_config.ApplicationConfig, skipFetchMetadata bool, skipFetchFavicon bool) error {
 	ctx := context.Background()
 	u.URL = strings.TrimSpace(u.URL)
@@ -257,7 +257,7 @@ func getFavicon(urlstr string) (image io.ReadCloser, err error) {
 	// **ホスト名が取れないURLでリクエストを出さない。**
 	// スキーム無しのURL("example.com/foo")は url.Parse を通るが Hostname() が空になり、
 	// "?domain=" だけのURLになる。Googleはそれに対して汎用アイコンを **200** で返すので、
-	// ステータス検査だけでは弾けない。無関係のアイコンがfaviconとして保存される。
+	// ステータス検査だけでは見分けられない。無関係のアイコンがfaviconとして保存される。
 	if u.Hostname() == "" {
 		return nil, fmt.Errorf("failed to get favicon: url has no hostname: %s", urlstr)
 	}
@@ -332,7 +332,7 @@ func (u *URLog) fillImage(body []byte) error {
 		}
 	}()
 	// imgSrc は safefetch で上限バイトまでに絞った画像なので全読みしても安全。
-	// 復号前に DecodeConfig で寸法を検査し、画像爆弾（巨大寸法）を弾く。
+	// デコード前に DecodeConfig で寸法を検査し、寸法が巨大な画像（展開するとメモリを使い切るもの）を拒否する。
 	imgBytes, err := io.ReadAll(imgSrc)
 	if err != nil {
 		err = fmt.Errorf("failed to read image bytes: %w", err)

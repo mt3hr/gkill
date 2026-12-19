@@ -30,7 +30,7 @@ func newKFTLURLogRequest(requestID string, ctx *KFTLStatementLineContext) *kftlU
 }
 
 // ValidateContent は URL もタイトルも無いブックマークを入力エラーにする（旧 Web の ERR900020 と同じ文言）。
-// 通常は start 行の requireNextLineText が先に止める。ここは保存マーカーの穴（ADR-0508）のような
+// 通常は start 行の requireNextLineText が先に止める。ここは保存マーカーの不具合（ADR-0508）のような
 // 経路で空のまま届いたときの防御線。
 //
 // URL のスキームが http / https 以外（javascript: など）なら、それも入力エラーにする（reps.IsAllowedURLogURL）。
@@ -114,7 +114,7 @@ func newKFTLStartURLogStatementLine(lineText string, ctx *KFTLStatementLineConte
 }
 
 func (l *kftlStartURLogStatementLine) ApplyThisLineToRequestMap(_ context.Context, requestMap *KFTLRequestMap) error {
-	// URLの行が無いと無言で0件になり、なぜ作られなかったのか分からない。
+	// URLの行が無いと警告も出ずに0件になり、なぜ作られなかったのか分からない。
 	if err := requireNextLineText(l.ctx); err != nil {
 		return err
 	}

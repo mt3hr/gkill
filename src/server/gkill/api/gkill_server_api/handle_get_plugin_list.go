@@ -75,7 +75,7 @@ func (g *GkillServerAPI) HandleGetPluginList(w http.ResponseWriter, r *http.Requ
 			RepName:     manifest.RepName,
 			// emits_kyou=false のとき DataType / RepName は検索に使える値ではない。
 			// 役割（Kyouを出すのか、GPSログだけなのか）を呼び出し側が判別できるよう
-			// manifest の宣言をそのまま返す（新しい語彙は作らない）。
+			// manifest の宣言をそのまま返す（新しい値は作らない）。
 			EmitsKyou: manifest.EmitsKyouOrDefault(),
 			Provides:  providedKindStrings(manifest),
 			IsAlive:   pluginRepo.IsAlive(r.Context()),
@@ -83,7 +83,7 @@ func (g *GkillServerAPI) HandleGetPluginList(w http.ResponseWriter, r *http.Requ
 			ProcessRunning: pluginRepo.ProcessRunning(),
 			// stderr末尾。「is_alive=trueなのに0件」の診断用（指摘 D2）。
 			// プラグインは別リポジトリの成果物で、診断のためにホームディレクトリや
-			// 読み取り元の絶対パスを書く（書いてよい）。出口で伏せるのはこちらの責務。
+			// 読み取り元の絶対パスを書く（書いてよい）。応答に載せる直前に伏せるのはこちらの責務。
 			LastError: message.RedactEnvironmentSpecific(pluginRepo.LastStderr()),
 		}
 		// rep_names は「query.reps に渡せる値」として常に載せる（申告があればその値、無ければ manifest の
@@ -96,7 +96,7 @@ func (g *GkillServerAPI) HandleGetPluginList(w http.ResponseWriter, r *http.Requ
 				info.RepNames = append([]string{}, repNames...)
 			}
 		}
-		// provides宣言のあるプラグインは索引統計（鮮度・件数・時刻範囲）も返す（指摘 D1）
+		// provides宣言のあるプラグインは索引統計（最終更新・件数・時刻範囲）も返す（指摘 D1）
 		if typedIndex := pluginRepo.TypedIndex(); typedIndex != nil {
 			stats := typedIndex.Stats()
 			statsDTO := &req_res.PluginTypedIndexStatsMCPDTO{

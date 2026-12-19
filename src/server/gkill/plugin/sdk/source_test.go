@@ -250,7 +250,7 @@ func TestOpenSources_MixedExportsInOneDirIsReported(t *testing.T) {
 // 分割アーカイブ(.z01)を検出しても他のZIPは読めることを確認する。
 //
 // Goの archive/zip は分割アーカイブを読めない。最後の .zip だけ開けてしまうことがあり、
-// そのまま読むと壊れた値が返るので、開く前に見分けて拒否する。
+// そのまま読むと不正な値が返るので、開く前に見分けて拒否する。
 func TestOpenSources_SpannedArchiveIsReportedNotFatal(t *testing.T) {
 	dir := t.TempDir()
 	// 分割アーカイブの体裁を作る（.z01 の中身は問わない）
@@ -295,7 +295,7 @@ func TestOpenSources_NestedZipIsReported(t *testing.T) {
 }
 
 // TestOpenSources_BrokenArchiveIsReportedNotFatal は、
-// 壊れたZIPが1本あっても他は読めることを確認する。
+// 破損したZIPが1本あっても他は読めることを確認する。
 func TestOpenSources_BrokenArchiveIsReportedNotFatal(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "broken.zip"), []byte("not a zip at all"), 0o600); err != nil {
@@ -307,14 +307,14 @@ func TestOpenSources_BrokenArchiveIsReportedNotFatal(t *testing.T) {
 
 	set := mustOpenSources(t, []string{dir}, nil)
 	if !slices.Contains(problemKinds(set), ProblemBrokenArchive) {
-		t.Errorf("壊れたZIPが報告されていない: %+v", set.Problems())
+		t.Errorf("破損したZIPが報告されていない: %+v", set.Problems())
 	}
 	if len(set.Entries()) != 1 {
 		t.Errorf("エントリ = %d件, want 1（正常なZIPのぶん）", len(set.Entries()))
 	}
 }
 
-// TestOpenSources_AcceptFiltersEntries は絞り込みが効くことを確認する。
+// TestOpenSources_AcceptFiltersEntries は絞り込みが働くことを確認する。
 func TestOpenSources_AcceptFiltersEntries(t *testing.T) {
 	dir := t.TempDir()
 	buildTestZip(t, filepath.Join(dir, "takeout-20260601T000000Z-1-001.zip"),
@@ -329,7 +329,7 @@ func TestOpenSources_AcceptFiltersEntries(t *testing.T) {
 		return strings.HasSuffix(entryName, ".csv")
 	})
 	if len(set.Entries()) != 1 || set.Entries()[0].Name != "steps_2024-04-01.csv" {
-		t.Errorf("絞り込みが効いていない: %+v", set.Entries())
+		t.Errorf("絞り込みが働いていない: %+v", set.Entries())
 	}
 }
 
@@ -367,7 +367,7 @@ func TestSourceEntry_ReadHead(t *testing.T) {
 }
 
 // TestSourceEntry_ConcurrentOpen は同じZIPの別エントリを並行に開けることを確認する。
-// 取り込みを並列で回すのでここが壊れると読み違える。
+// 取り込みを並列で回すのでここが正しくないと違う内容を読む。
 func TestSourceEntry_ConcurrentOpen(t *testing.T) {
 	dir := t.TempDir()
 	entries := map[string]string{}
@@ -400,7 +400,7 @@ func TestSourceEntry_ConcurrentOpen(t *testing.T) {
 	for i, entry := range set.Entries() {
 		want := entries[entry.EntryName]
 		if results[i] != want {
-			t.Fatalf("%s の中身が並行読みで壊れた（先頭 %q）", entry.EntryName, truncate(results[i], 8))
+			t.Fatalf("%s の中身が並行読みで違う内容になった（先頭 %q）", entry.EntryName, truncate(results[i], 8))
 		}
 	}
 }
@@ -502,9 +502,9 @@ func TestParseSourcePatterns(t *testing.T) {
 		t.Errorf("改行区切り = %v, want 2件", got)
 	}
 	if got := ParseSourcePatterns(nil, "/fallback"); len(got) != 1 || got[0] != "/fallback" {
-		t.Errorf("既定値へのフォールバック = %v", got)
+		t.Errorf("デフォルト値へのフォールバック = %v", got)
 	}
 	if got := ParseSourcePatterns(nil, ""); len(got) != 0 {
-		t.Errorf("既定値が空 = %v, want 0件", got)
+		t.Errorf("デフォルト値が空 = %v, want 0件", got)
 	}
 }

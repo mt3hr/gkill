@@ -1,10 +1,10 @@
 package gkill_server_api
 
-// ルート表（gkill_server_api_address.go の apiRoutes）が唯一の正本であることを守るテスト群。
+// ルート表（gkill_server_api_address.go の apiRoutes）が唯一の定義元であることを確かめるテスト群。
 //
 // 表・ハンドラ・doc コメント・認証区分のどれか1つだけを直すと、コンパイルは通るのに
-// 「ハンドラはあるのに 404」「認証区分が黙って変わる」という形で壊れる。
-// どれも目の前ではエラーにならないので、ここで全数を機械的に突き合わせる（ADR-0709）。
+// 「ハンドラはあるのに 404」「認証区分が、エラーも出ずに変わる」という不具合になる。
+// どれも目の前ではエラーにならないので、ここで全部を自動で比較する（ADR-0709）。
 
 import (
 	"net/http"
@@ -55,7 +55,7 @@ func declaredHandlerNames(t *testing.T) map[string]bool {
 	return names
 }
 
-// TestAPIRoutes_Validate は起動時検査（validateAPIRoutes）が表の壊れ方を拒否することを固定する。
+// TestAPIRoutes_Validate は起動時検査（validateAPIRoutes）が表の誤りを拒否することを確かめる。
 func TestAPIRoutes_Validate(t *testing.T) {
 	g := &GkillServerAPI{}
 	if err := validateAPIRoutes(g.apiRoutes()); err != nil {
@@ -84,9 +84,9 @@ func TestAPIRoutes_Validate(t *testing.T) {
 	}
 }
 
-// TestAPIRoutes_EveryHandlerIsRouted は HandleXxx と表の行を双方向に突き合わせる。
+// TestAPIRoutes_EveryHandlerIsRouted は HandleXxx と表の行を双方向に比較する。
 //
-// **落ちたら、ハンドラを書いたのに表へ足していない（実行時 404）か、
+// **失敗したら、ハンドラを書いたのに表へ足していない（実行時 404）か、
 // 表の行を消したのにハンドラが残っている。** 表に載せないハンドラは
 // PathPrefix 配信の2本だけ（免除リスト）。
 func TestAPIRoutes_EveryHandlerIsRouted(t *testing.T) {
@@ -139,7 +139,7 @@ func TestAPIRoutes_EveryHandlerIsRouted(t *testing.T) {
 // 「// POST /api/xxx（wrapAuthRepos）」が表の Path / Method / 認証区分と一致することを固定する。
 //
 // doc コメントは資料（verify_docs の網羅率検査）が頼りにしている唯一の
-// 「ハンドラ → パス・認証区分」の記述で、表とずれると読む人だけが騙される。
+// 「ハンドラ → パス・認証区分」の記述で、表とずれると読む人に誤った情報を伝える。
 func TestAPIRoutes_DocCommentMatchesTable(t *testing.T) {
 	wrapLabel := map[apiAuthKind]string{
 		authNone:         "wrapNoAuth",
@@ -200,15 +200,15 @@ func TestAPIRoutes_DocCommentMatchesTable(t *testing.T) {
 		}
 	}
 	if checked != len(byHandler) {
-		t.Errorf("doc コメントを突き合わせたハンドラ %d 本 ≠ 表の行 %d 本。書式「// POST /api/xxx（wrapXxx）」から外れた doc コメントがある", checked, len(byHandler))
+		t.Errorf("doc コメントを比較したハンドラ %d 本 ≠ 表の行 %d 本。書式「// POST /api/xxx（wrapXxx）」から外れた doc コメントがある", checked, len(byHandler))
 	}
 }
 
-// TestAPIRoutes_AuthKindGolden は全ルートの認証区分とボディ上限を名指しで固定する。
+// TestAPIRoutes_AuthKindGolden は全ルートの認証区分とボディ上限を1件ずつ書いて確かめる。
 //
 // 認証区分の変更は「表と、ここの golden の2箇所を意図して直す」作業にする。
 // 表だけ直して通ると、wrapAuthRepos → wrapNoAuth のような退行が
-// テストを1本も落とさずに本番へ届く。
+// テストが1本も失敗しないまま本番へ届く。
 func TestAPIRoutes_AuthKindGolden(t *testing.T) {
 	type kind struct {
 		auth apiAuthKind

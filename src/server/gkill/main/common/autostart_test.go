@@ -13,7 +13,7 @@ import (
 )
 
 // TestBuildAutostartTaskXML はタスクの要点を固定する。どれかが崩れると、管理者権限を求められる・
-// 72 時間で止められる・電池駆動で起動しない・利用者以外で動く、のどれかが黙って起きる。
+// 72 時間で止められる・バッテリー駆動で起動しない・利用者以外で動く、のどれかがエラーも出ずに起きる。
 func TestBuildAutostartTaskXML(t *testing.T) {
 	userID := `TESTPC\test&user`
 	xmlText, err := buildTaskXML(userID, `C:\Program Files\gkill\gkill_launcher.exe`,
@@ -227,7 +227,7 @@ func TestAutostartUnregisterStopsThenDeletes(t *testing.T) {
 	if err := c.Unregister(context.Background(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	// データを作る側が先（動いているサーバに計算結果を送っているので）。片方でも残すと exe を掴んだままになる
+	// データを作る側が先（動いているサーバに計算結果を送っているので）。片方でも残すと exe が使用中のままになる
 	want := []string{
 		"schtasks /Query /TN gkill_test_task_semantic_cache",
 		"schtasks /End /TN gkill_test_task_semantic_cache",
@@ -246,7 +246,7 @@ func TestAutostartUnregisterStopsThenDeletes(t *testing.T) {
 }
 
 // TestAutostartStopTimesOutWhenServerKeepsListening は、タスク以外から起動したサーバが待ち受けたままなら、
-// 黙って戻らずに失敗することを固定する（続けて exe を上書きすると失敗するので、ここで理由を出す）。
+// 成功扱いにせず失敗することを固定する（続けて exe を上書きすると失敗するので、ここで理由を出す）。
 func TestAutostartStopTimesOutWhenServerKeepsListening(t *testing.T) {
 	runner := &fakeCommandRunner{}
 	c := newTestAutostartController(runner, func(context.Context) (bool, error) { return true, nil })

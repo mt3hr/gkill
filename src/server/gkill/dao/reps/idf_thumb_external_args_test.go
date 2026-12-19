@@ -2,11 +2,11 @@ package reps
 
 // 外部ツール（ffmpeg / vips）に渡す引数列の回帰テスト。実行ファイルは要らない。
 //
-// 固定したいのは次の3つ。どれも破っても目の前ではエラーにならない。
-//   - ffmpeg は -nostdin を付けて非対話で起こす。
-//   - 静止画の ffmpeg は復号・フィルタ・符号化とも1スレッド。thumbSem が NumCPU 個の
-//     プロセスを同時に走らせるので、中で NumCPU 本ずつ立てると NumCPU² に膨らむ。
-//     動画は -ss の先読みで数十〜数百フレームを復号するので復号スレッドは既定のまま。
+// 確かめたいのは次の3つ。どれも守られなくても、その場ではエラーにならない。
+//   - ffmpeg は -nostdin を付けて非対話で起動する。
+//   - 静止画の ffmpeg はデコード・フィルタ・エンコードとも1スレッド。thumbSem が NumCPU 個の
+//     プロセスを同時に走らせるので、中でスレッドを NumCPU 本ずつ使うと合計が NumCPU² に増える。
+//     動画は -ss の先読みで数十〜数百フレームをデコードするのでデコードスレッドはデフォルトのまま。
 //   - vips の出力は絶対パス・.jpg 終端・[Q=<品質>,strip] 付き。相対パスだと入力の隣へ書き、
 //     .tmp 終端だとセーバが選べず、strip が無いと回転済みの画素に Orientation が残る。
 
@@ -50,12 +50,12 @@ func TestFFmpegThumbArgsStillImageIsSingleThreaded(t *testing.T) {
 	if input < 0 {
 		t.Fatalf("-i が無い: %v", args)
 	}
-	// 復号側（-i より前）と符号化側（-i より後）の両方に -threads 1
+	// デコード側（-i より前）とエンコード側（-i より後）の両方に -threads 1
 	if n := countArgPair(args, "-threads", "1"); n != 2 {
-		t.Errorf("-threads 1 が復号側と符号化側の2箇所に無い（%d箇所）: %v", n, args)
+		t.Errorf("-threads 1 がデコード側とエンコード側の2箇所に無い（%d箇所）: %v", n, args)
 	}
 	if idx := indexOfArgPair(args, "-threads", "1"); idx > input {
-		t.Errorf("復号側の -threads 1 が -i より後ろにある: %v", args)
+		t.Errorf("デコード側の -threads 1 が -i より後ろにある: %v", args)
 	}
 	if indexOfArgPair(args, "-filter_threads", "1") < 0 {
 		t.Errorf("-filter_threads 1 が無い: %v", args)
@@ -78,7 +78,7 @@ func TestFFmpegThumbArgsVideoKeepsDecoderThreads(t *testing.T) {
 		t.Errorf("-ss が無い: %v", args)
 	}
 	if slices.Contains(args, "-threads") {
-		t.Errorf("動画の復号スレッドを絞っている（HTTP 経路の待ち時間が伸びる）: %v", args)
+		t.Errorf("動画のデコードスレッドを絞っている（HTTP 経路の待ち時間が伸びる）: %v", args)
 	}
 	if indexOfArgPair(args, "-filter_threads", "1") < 0 {
 		t.Errorf("-filter_threads 1 が無い: %v", args)

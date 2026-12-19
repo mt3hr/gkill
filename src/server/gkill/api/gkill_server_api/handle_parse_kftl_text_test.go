@@ -10,7 +10,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 )
 
-// parseKFTL は /api/parse_kftl_text を叩き、HTTPステータスと応答を返す。
+// parseKFTL は /api/parse_kftl_text を呼び出し、HTTPステータスと応答を返す。
 func parseKFTL(t *testing.T, tsURL, sessionID, kftlText string) (int, req_res.ParseKFTLTextResponse) {
 	t.Helper()
 	resp := postJSON(t, tsURL+"/api/parse_kftl_text", &req_res.ParseKFTLTextRequest{
@@ -29,9 +29,9 @@ func parseKFTL(t *testing.T, tsURL, sessionID, kftlText string) (int, req_res.Pa
 
 // /api/parse_kftl_text（ADR-0507）のハンドラ層テスト。
 //
-// Web のメモ帳は「おかしな行」のピンク表示と未知タグ・未知板名の確認をこの応答に頼るので、
+// Web のメモ帳は「誤りのある行」のピンク表示と未知タグ・未知ボード名の確認をこの応答に頼るので、
 // (1) 書き間違いは 200 のまま invalid_lines に行番号つきで載る、(2) 何も書かれない、
-// (3) タグ・板名が列挙される、(4) 空は null ではなく [] で返る、を固定する。
+// (3) タグ・ボード名が列挙される、(4) 空は null ではなく [] で返る、を固定する。
 func TestHandleParseKFTLText(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -66,9 +66,9 @@ func TestHandleParseKFTLText(t *testing.T) {
 		}
 	})
 
-	t.Run("正しい本文ではタグと板名が列挙され、何も書かれない", func(t *testing.T) {
+	t.Run("正しい本文ではタグとボード名が列挙され、何も書かれない", func(t *testing.T) {
 		const word = "parseKftlValidWord"
-		// Mi のブロックは「/mi・タイトル・板名・見積開始・見積終了・期限」の6行固定（空行で欄を飛ばす）
+		// Mi のブロックは「/mi・タイトル・ボード名・見積開始・見積終了・期限」の6行固定（空行で欄を飛ばす）
 		text := strings.Join([]string{
 			word,
 			"。parseTagA",
@@ -100,7 +100,7 @@ func TestHandleParseKFTLText(t *testing.T) {
 		if got, want := fmt.Sprint(res.TagGroups), "[[parseTagA parseTagB] [parseTagA]]"; got != want {
 			t.Errorf("tag_groups = %s, want %s", got, want)
 		}
-		// 板名は利用者が書いたとおり。2つ目の Mi は板名を書いていないので既定板へ解決せず、列挙もしない
+		// ボード名は利用者が書いたとおり。2つ目の Mi はボード名を書いていないのでデフォルトボードへ解決せず、列挙もしない
 		if want := []string{"parseBoardX"}; strings.Join(res.MiBoardNames, ",") != strings.Join(want, ",") {
 			t.Errorf("mi_board_names = %v, want %v", res.MiBoardNames, want)
 		}

@@ -86,7 +86,7 @@ func joinWithin(root string, rel string) (string, error) {
 	native := filepath.FromSlash(rel)
 	// CodeQL の path-injection / zipslip は filepath.IsLocal の真分岐をバリアとして認識する（Rel の結果の検査は認識しない）。
 	// NormalizeFilePath と zip の検証を通ったパスは常にここを通るので、実行時の防御は下の Rel 検査が担う。
-	// ".." を ReplaceAll で除く形（dao/reps/local_rep_cache_path.go）はここでは使えない。"a..b.txt" は正しいファイル名で、黙って別名に書かれる。
+	// ".." を ReplaceAll で除く形（dao/reps/local_rep_cache_path.go）はここでは使えない。"a..b.txt" は正しいファイル名で、除くとエラーも出ずに別名で書かれる。
 	if !filepath.IsLocal(native) {
 		return "", detailError(ErrInvalidPath, "path escapes the skill directory", rel)
 	}

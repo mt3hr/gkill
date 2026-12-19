@@ -61,7 +61,7 @@ func TestRenderFormInvalidKeyIsReportedNotDropped(t *testing.T) {
 		t.Error("不正なキーが HTML か スクリプトに漏れている")
 	}
 	if !strings.Contains(out, `id="gkill_source_dirs"`) {
-		t.Error("正しい欄まで落としている")
+		t.Error("正しい欄まで除外している")
 	}
 	// 全部不正なら保存ボタンも出さない（押しても何も送れない）
 	if out := Render(Page{Form: &Form{Fields: []Field{{Key: "BAD"}}}}); strings.Contains(out, `id="gkill_save"`) {
@@ -76,7 +76,7 @@ func TestJSVar(t *testing.T) {
 		"timezone":               "timezone",
 		"scan_workers":           "scanWorkers",
 		"include_fitbit_gps":     "includeFitbitGps",
-		// 予約語とスクリプト内の名前は衝突させない（衝突するとスクリプト全体が構文エラーで死ぬ）
+		// 予約語とスクリプト内の名前は衝突させない（衝突するとスクリプト全体が構文エラーで動かなくなる）
 		"default": "defaultField",
 		"class":   "classField",
 		"btn":     "btnField",
@@ -132,7 +132,7 @@ func TestArchiveSourcesFieldAndRows(t *testing.T) {
 		"このプラグインのフォルダ（<code>source_archive</code>）にも保管する",
 		"ログの保管先",
 		"1,234",
-		"元が消えて、保管から読んでいるファイル",
+		"元のファイルが消えて、保管したコピーから読んでいるファイル",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q が無い:\n%s", want, got)

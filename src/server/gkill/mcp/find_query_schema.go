@@ -4,15 +4,15 @@ package mcp
 //
 // read / readwrite の2サーバで同一定義を使う。フィルタの活性化は
 // 「値フィールドが非nullで存在すること」で決まり、旧 use_X フラグは廃止済み
-// (後方互換の受理変換は normalization.go の NormalizeKyouQuery が行う)。
+// (後方互換の変換は normalization.go の NormalizeKyouQuery が行う)。
 // 廃止済みのキー（only_latest_data / use_X）はこのスキーマには載せない。
-// **properties のキー集合は NormalizeKyouQuery の受理集合（KyousQueryAllFields）から
+// **properties のキー集合は NormalizeKyouQuery の受け付けるキーの集合（KyousQueryAllFields）から
 // 廃止済みを引いたものと一致させること** —— schema_contract_test.go が固定する。
-// 片方だけ改名すると「tools/list どおりに呼ぶと未知キーで拒否される」になる。
+// 片方だけリネームすると「tools/list どおりに呼ぶと未定義のキーで拒否される」になる。
 
 import "github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 
-// FindQuerySchema は gkill_get_kyous の query のスキーマ。キーの順序は tools/list のバイト列に効く。
+// FindQuerySchema は gkill_get_kyous の query のスキーマ。キーの順序は tools/list のバイト列に影響する。
 var FindQuerySchema = buildFindQuerySchema()
 
 func buildFindQuerySchema() *jsonobj.Object {
@@ -118,7 +118,7 @@ func buildFindQuerySchema() *jsonobj.Object {
 	))
 	props.Set("map_latitude", jsonobj.Obj("type", "number", "description", "Center latitude in degrees (-90..90). Requires map_longitude and map_radius too — see map_radius."))
 	props.Set("map_longitude", jsonobj.Obj("type", "number", "description", "Center longitude in degrees (-180..180). Requires map_latitude and map_radius too — see map_radius."))
-	// 5つのinclude_*_miはMiのSQL射影そのものを選ぶスイッチで、既定(全false)では
+	// 5つのinclude_*_miはMiのSQLで取得する種別を選ぶスイッチで、デフォルト(全false)では
 	// 検索が0件になる。「絞り込み」ではなく「行の供給源」なので、
 	// for_mi=trueのときは最低1つtrueにしないと何も返らないことを明記する。
 	props.Set("include_create_mi", jsonobj.Obj("type", "boolean", "description", "Include the created-time projection of Mi tasks (data_type mi_create). Effective only when for_mi=true. The five include_*_mi flags select which projections supply rows; when for_mi is set with none of them, this one is assumed (and warnings[] says so) — set the others explicitly to look at check / deadline / estimate timestamps."))
@@ -168,10 +168,10 @@ func buildFindQuerySchema() *jsonobj.Object {
 		"enum", jsonobj.Strings("create_time", "estimate_start_time", "estimate_end_time", "limit_time"),
 	))
 	// only_latest_data（MCP 層が常に true へ強制する）と旧 use_X フラグはここに載せない。
-	// NormalizeKyouQuery は今までどおり受理し、届いたら古いスキーマの証拠として警告する（ADR-0620）。
+	// NormalizeKyouQuery は今までどおり受け付け、届いたら古いスキーマを使っている証拠として警告する（ADR-0620）。
 	o.Set("properties", props)
-	// 未知キーは NormalizeKyouQuery が拒否する。true のままだと「スキーマ上は何でも通る」と読めて
-	// 実際は拒否される不一致になっていた（実利用報告）。廃止済みキーは公開しないが受理は続く。
+	// 未定義のキーは NormalizeKyouQuery が拒否する。true のままだと「スキーマ上は何でも通る」と読めて
+	// 実際は拒否される不一致になっていた（実利用報告）。廃止済みキーは公開しないが受け付けは続く。
 	o.Set("additionalProperties", false)
 	return o
 }

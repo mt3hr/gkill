@@ -17,12 +17,12 @@ import (
 // GetXxxByTXID は `? AS REP_NAME` に **temp rep の名前**("KmemoTemp" 等)を差し込んで返すので、
 // そのまま write-through するとキャッシュ表の REP_NAME 列に実在しないrep名が入る。
 // find_filter.go の filterKyousByRepName は「空なら残す / 非空なら指定repに含まれるものだけ残す」
-// なので、この合成名は必ず落ちる ―― **KFTLで書いた記録が一覧から丸ごと消える**。
+// なので、この合成名は必ず除外される ―― **KFTLで書いた記録が一覧から丸ごと消える**。
 // GUIは常に reps を送るので、通常の検索が毎回この経路になる。
 //
 // 既存の TestHandleGetKyous_RepFilter_CacheInMemory は add_kmemo(非tx)しか見ておらず、
-// 非tx経路はリクエスト由来の記録をそのまま書くので RepName が空 ＝ 落ちない。
-// tx経路だけが踏む壊れ方なので、テストも tx で書く必要がある。
+// 非tx経路はリクエスト由来の記録をそのまま書くので RepName が空  ＝ 除外されない。
+// tx経路だけで起きる不具合なので、テストも tx で書く必要がある。
 func TestHandleGetKyous_TxAddedKyouSurvivesRepFilter(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
 		name := "cache_in_memory=false"

@@ -27,9 +27,9 @@ import (
 // アカウントを解決するので未認証では使えません。保存量に上限を設けない方針（ADR-0634）なので、
 // 認証付き経路の 32MB 枠ではなく /api/upload_files と同じ枠に載せています。
 //
-// dry_run が true なら書き込まずに「追加・削除・変更・無視されるファイル」を返します（画面の確認の1段目）。
+// dry_run が true なら書き込まずに「追加・削除・変更・無視されるファイル」を返します（画面で最初に出す確認）。
 // false なら置き換えます。スキル名は SKILL.md の frontmatter の name で決まります。
-// zip は丸ごと置き換え（DELETE_WRITE）で、中身がフォルダ1段で包まれていれば剥がし、包まずに詰めたものもそのまま読みます。
+// zip は丸ごと置き換え（DELETE_WRITE）で、中身がフォルダ1つに入っていれば取り除き、フォルダに入れずに固めたものもそのまま読みます。
 // SKILL.md 単体は、既存のスキルなら SKILL.md だけを差し替えて付属ファイルを残します（ADR-0640）。
 // 置き換えは一時ディレクトリへ展開してから入れ替えるので、
 // 途中で失敗しても既存のスキルは元のまま残ります。アップロードの衝突（別の書き手の変更を上書きする）は
@@ -127,7 +127,7 @@ func (g *GkillServerAPI) HandleUploadSkill(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// decodeUploadedBase64 は base64（data URI の接頭辞付きでもよい）を復号する。
+// decodeUploadedBase64 は base64（data URI のプレフィックス付きでもよい）をデコードする。
 // 画面は FileReader.readAsDataURL の結果をそのまま送るので、"," より前を捨てる（handle_upload_files.go と同じ）。
 func decodeUploadedBase64(value string) ([]byte, error) {
 	parts := strings.SplitN(value, ",", 2)

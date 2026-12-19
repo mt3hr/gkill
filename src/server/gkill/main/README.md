@@ -33,8 +33,8 @@ main/
 │   └── main.go                # デスクトップアプリエントリポイント
 ├── gkill_server/
 │   └── main.go                # HTTP サーバエントリポイント
-├── gkill_launcher/            # 窓なしの起動用 exe（Windows のログオン時タスクが起動する。ADR-1004）
-│   ├── main_windows.go        # gkill_server.exe を窓なしで起動し、ジョブオブジェクトに入れて待つ
+├── gkill_launcher/            # ウィンドウを表示しない起動用 exe（Windows のログオン時タスクが起動する。ADR-1004）
+│   ├── main_windows.go        # gkill_server.exe をウィンドウを表示せずに起動し、ジョブオブジェクトに入れて待つ
 │   ├── main_other.go          # Windows 以外では「Windows 専用」と出して終わる
 │   ├── launcher_args.go       # ホーム・ログの場所を引数と環境変数から決める純粋関数
 │   └── launcher_args_test.go  # launcher_args.go のテスト
@@ -72,7 +72,7 @@ go-astilectron を使用して Electron ライクなデスクトップウィン�
 | `reset_password` | パスワードを無効化してリセットURLを再発行（`common/password_admin.go`） |
 | `add_tag` | 検索条件 JSON（FindKyouQuery）に一致する Kyou へタグを付与（`common/add_tag.go`。稼働中サーバの HTTP クライアント） |
 | `install_tools` | 動画のサムネイルと変換に使う ffmpeg / ffprobe と、意味検索のモデルを `$GKILL_HOME/tools` へ入れる（`common/install_tools.go`。探す・入れるの実装は `gkill/external_tools`） |
-| `mcp` | MCP サーバ（`mcp --kind read\|write\|readwrite [--transport stdio\|http] [--config <path>]`、`mcp schema-budget [--update]`）。稼働中サーバの HTTP クライアントで、実装は `gkill/mcp` パッケージ（`common/mcp.go` は配線だけ。gkill_server のみ） |
+| `mcp` | MCP サーバ（`mcp --kind read\|write\|readwrite [--transport stdio\|http] [--config <path>]`、`mcp schema-budget [--update]`）。稼働中サーバの HTTP クライアントで、実装は `gkill/mcp` パッケージ（`common/mcp.go` はコマンドの登録と設定の受け渡しだけ。gkill_server のみ） |
 
 ## common/ 配下
 
@@ -90,7 +90,7 @@ go-astilectron を使用して Electron ライクなデスクトップウィン�
 
 `log/slog` ベースのカスタムマルチレベルログ（TraceSQL, Trace, Debug, Access, Info, Warn, Error, None の8レベル）。
 レベル別ファイル分割、統合ログ、stdout ミラーリング、ホットスワップ、サイズ上限による世代回転に対応。
-統合ログとレベル別ログは同時に書かれ、既定では各32 MiB、旧ログ5世代を保持する。
+統合ログとレベル別ログは同時に書かれ、デフォルトでは各32 MiB、旧ログ5世代を保持する。
 `--log_rotate_max_bytes` と `--log_rotate_keep` はデスクトップ版・サーバー版の両方に共通である。
 
 | ファイル | 役割 |

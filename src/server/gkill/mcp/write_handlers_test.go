@@ -2,11 +2,11 @@ package mcp
 
 // write_handlers.go のディスパッチのテスト。
 //
-// write / readwrite の2サーバが共有する1本の実装なので、ここが唯一の正本。
+// write / readwrite の2サーバが共有する1本の実装なので、動作を確かめるのはここだけ。
 // サーバ経由の統合は write_server_test.go / readwrite_server_test.go が見る。
 // 読み取り側の同じ形は read_handlers_test.go。
 //
-// 見張っているもの:
+// 確かめていること:
 //   - add はサーバへ1回、update / delete は「現在値を取ってから送る」2回
 //   - create_app / update_app が ctx.AppName（サーバ種別）で埋まる
 //   - update は patch セマンティクス（送っていない項目が現在値のまま残る）
@@ -135,7 +135,7 @@ func TestHandleWriteToolCallAddTools(t *testing.T) {
 	})
 
 	t.Run("gkill_add_mi still creates the task when the config lookup fails", func(t *testing.T) {
-		// 既定板が引けないことを理由にタスク作成そのものを失敗させない
+		// デフォルトボードが引けないことを理由にタスク作成そのものを失敗させない
 		ctx := makeWriteCtx(nil)
 		clientOf(ctx).
 			mockRejectedValueOnce(Errorf("config unavailable")).
@@ -199,8 +199,8 @@ func TestHandleWriteToolCallAddTools(t *testing.T) {
 		expectEqual(t, call.Body.Value("kftl_text"), "memo")
 	})
 
-	// 冪等キーで畳んだ再送は gkill が元の created[] を replayed:true で返す（ADR-0510）。
-	// 落とすと「今回書いた」のか「元の控え」なのかが呼び出し側から区別できない。
+	// 再送の重複を防ぐキーでまとめた再送は gkill が元の created[] を replayed:true で返す（ADR-0510）。
+	// これが無いと「今回書いた」のか「元の送信の記録」なのかが呼び出し側から区別できない。
 	t.Run("gkill_submit_kftl passes replayed and the original created[] through", func(t *testing.T) {
 		created := func() []any {
 			return arr(obj("id", "k1", "data_type", "kmemo", "updated", false, "related_time", "2026-09-19T10:00:00+09:00"))
@@ -343,7 +343,7 @@ func TestHandleWriteToolCallRestore(t *testing.T) {
 func TestUpdateTimeAlwaysMovesForward(t *testing.T) {
 	t.Run("restore in the same second as the delete still gets a later update_time", func(t *testing.T) {
 		// UPDATE_TIME は秒までしか保存されず、最新版の判定は厳密な After なので、
-		// 同じ秒のまま送ると復活が黙って無視される
+		// 同じ秒のまま送ると復活がエラーも出ずに無視される
 		sameSecond := jsISOString(time.Now())
 		ctx := makeWriteCtx(nil)
 		clientOf(ctx).
@@ -357,7 +357,7 @@ func TestUpdateTimeAlwaysMovesForward(t *testing.T) {
 		expectTrue(t, epochSeconds(t, sent) > epochSeconds(t, sameSecond), "update_time did not move forward: %s vs %s", sent, sameSecond)
 	})
 
-	// 更新も同じ保証を持つ。runUpdate だけ素の new Date() を使っていたため、
+	// 更新も同じ保証を持つ。runUpdate だけ補正していない new Date() を使っていたため、
 	// 同じ秒の中で2回更新すると2回目が最新版と見なされずに消えていた。
 	t.Run("update in the same second as the current version still moves update_time forward", func(t *testing.T) {
 		sameSecond := jsISOString(time.Now())
@@ -391,7 +391,7 @@ func TestUpdateTimeAlwaysMovesForward(t *testing.T) {
 func TestDeleteIdempotencyAndErrorQuality(t *testing.T) {
 	t.Run("refuses to delete an already-deleted entity instead of stacking another version", func(t *testing.T) {
 		// 2回目も成功を返していたので「消えたのか、元から無かったのか、既に消えていたのか」が
-		// 区別できず、しかも履歴に無意味な版が積まれていた
+		// 区別できず、しかも履歴に無意味なバージョンが増えていた
 		ctx := makeWriteCtx(resolving(func() *jsonobj.Object { return obj("kmemo_histories", arr(obj("id", "k1", "is_deleted", true))) }))
 		_, err := HandleWriteToolCall(ctx, "gkill_delete_kyou", obj("cascade", false, "id", "k1", "data_type", "kmemo"))
 		expectErrorMatches(t, err, `already deleted`)
@@ -421,7 +421,7 @@ func TestDeleteIdempotencyAndErrorQuality(t *testing.T) {
 	})
 
 	t.Run("a removed tool name comes back with what to use instead", func(t *testing.T) {
-		// ツール一覧はクライアントのセッション寿命で固定されるので、消しても呼ばれ続ける
+		// ツール一覧はクライアントのセッションが続くあいだ固定されるので、消しても呼ばれ続ける
 		ctx := makeWriteCtx(nil)
 		_, err := HandleWriteToolCall(ctx, "gkill_get_idf_file_path", obj())
 		expectErrorMatches(t, err, `gkill_get_idf_file`)
@@ -437,7 +437,7 @@ func TestDeleteIdempotencyAndErrorQuality(t *testing.T) {
 func TestResponseCarriesTheServerSavedVersion(t *testing.T) {
 	// 以前はローカルで組んだ current をそのまま返していたので、update_time が
 	// JS の UTC・ミリ秒つきのままになり、同じ応答の updated_kyou (JST・秒) と
-	// 日付表記まで食い違っていた。保存は1秒解像度なのでミリ秒は存在しない精度でもある。
+	// 日付表記まで食い違っていた。保存は1秒単位なのでミリ秒は存在しない精度でもある。
 	t.Run("update takes update_time from the server, not from the locally built object", func(t *testing.T) {
 		ctx := makeWriteCtx(byPath("/api/get_kmemo",
 			obj("kmemo_histories", arr(obj("id", "k1", "content", "before", "update_time", "2024-03-10T09:00:00+09:00"))),
@@ -472,7 +472,7 @@ func TestResponseCarriesTheServerSavedVersion(t *testing.T) {
 	})
 
 	t.Run("a partial server response does not drop fields we already had", func(t *testing.T) {
-		// 実サーバは完全なエンティティを返すが、部分応答でも手元の値を落とさない
+		// 実サーバは完全なエンティティを返すが、部分応答でも手元の値を失わない
 		ctx := makeWriteCtx(byPath("/api/get_kmemo",
 			obj("kmemo_histories", arr(obj("id", "k1", "content", "keepme", "is_deleted", false))),
 			obj("updated_kmemo", obj("id", "k1", "is_deleted", true))))
@@ -578,7 +578,7 @@ func TestHandleWriteToolCallBatchDeleteRestore(t *testing.T) {
 		expectEqual(t, objAt(t, results[1]).Value("ok"), true)
 	})
 
-	// 単件の応答の形は変えない（既存の呼び出し側を壊さない）。
+	// 単件の応答の形は変えない（既存の呼び出し側に影響させない）。
 	t.Run("the single-entry form still returns the entity, not a results list", func(t *testing.T) {
 		ctx := makeWriteCtx(nil)
 		clientOf(ctx).
@@ -637,7 +637,7 @@ func TestSummarizeWriteToolPayloadBatchSoftDelete(t *testing.T) {
 		mustContain(t, summary, "FAILED")
 	})
 
-	// 単件の応答は従来の文言のまま（既存の読み手を壊さない）
+	// 単件の応答は従来の文言のまま（既存の読み取り側に影響させない）
 	t.Run("the single-entry form names the type and id", func(t *testing.T) {
 		expectEqual(t, writeSummary(t, "gkill_delete_kyou", obj("updated_kmemo", obj("id", "k1"))), "Deleted (soft): kmemo k1")
 	})
@@ -694,7 +694,7 @@ func TestUpdateToolsAreTableDriven(t *testing.T) {
 		mustNotMatch(t, err.Error(), `^Urlog not found`)
 	})
 
-	// id だけの更新は「内容の同じ版」を積むだけになる。追記型なので黙って通すと
+	// id だけの更新は「内容の同じバージョン」を増やすだけになる。追記型なので何も言わずに受け付けると
 	// 履歴が1つ増え、あとから読む側には何が変わったのか区別が付かない。
 	// delete/restore が already deleted / already active を弾くのと同じ理由。
 	t.Run("update with no patchable field is rejected instead of appending a no-op version", func(t *testing.T) {
@@ -752,7 +752,7 @@ func TestHandleWriteToolCallStaleToolSchemaWarning(t *testing.T) {
 
 func TestSummarizeWriteToolPayloadTableDriven(t *testing.T) {
 	// 18本の case を並べると、欄を1つ足すとき18箇所を触ることになり、
-	// 1つ落としてもテストは緑のまま（各ツールのテストは自分の case しか見ない）。
+	// 1つ消してもテストは成功したまま（各ツールのテストは自分の case しか見ない）。
 	t.Run("9型すべての add / update が要約を返す", func(t *testing.T) {
 		for _, dataType := range []string{"kmemo", "urlog", "nlog", "lantana", "timeis", "mi", "kc", "tag", "text"} {
 			added := writeSummary(t, "gkill_add_"+dataType, obj("added_"+dataType, obj("id", "x1")))
@@ -775,9 +775,9 @@ func TestSummarizeWriteToolPayloadTableDriven(t *testing.T) {
 		expectTrue(t, !ok, "summarized gkill_get_kyous")
 	})
 
-	// 古スキーマの印は読み取りの要約にしか無かった。delete/restore の targets が
-	// まさに古スキーマで壊れる側なので、片側だけだと読み取りでしか知らされない。
-	t.Run("古スキーマの印が書き込みの要約にも付く", func(t *testing.T) {
+	// 古いスキーマの警告の印は読み取りの要約にしか無かった。delete/restore の targets が
+	// まさに古いスキーマで正しく動かない側なので、片側だけだと読み取りでしか知らされない。
+	t.Run("古いスキーマの警告の印が書き込みの要約にも付く", func(t *testing.T) {
 		summary := writeSummary(t, "gkill_add_kmemo", obj(
 			"added_kmemo", obj("id", "k1"),
 			"warnings", strs("this client's tool schema snapshot looks stale"),
@@ -809,7 +809,7 @@ func TestHandleWriteToolCallUrlogFetchSuppressionFlags(t *testing.T) {
 		return false
 	}
 
-	t.Run("既定では skip_fetch_* = false (従来どおり取得する)", func(t *testing.T) {
+	t.Run("デフォルトでは skip_fetch_* = false (従来どおり取得する)", func(t *testing.T) {
 		ctx := makeWriteCtx(addedUrlog)
 		_, err := HandleWriteToolCall(ctx, "gkill_add_urlog", obj("url", "https://example.com"))
 		expectNoError(t, err)
@@ -817,14 +817,14 @@ func TestHandleWriteToolCallUrlogFetchSuppressionFlags(t *testing.T) {
 		body := clientOf(ctx).calls[0].Body
 		expectEqual(t, body.Value("skip_fetch_metadata"), false)
 		expectEqual(t, body.Value("skip_fetch_favicon"), false)
-		// フラグはリクエストの兄弟フィールドであってエンティティの列ではない。
+		// フラグはリクエストの並んで置かれるフィールドであってエンティティの列ではない。
 		urlog := objAt(t, body, "urlog")
 		expectTrue(t, !urlog.Defined("fetch_metadata"), "fetch_metadata leaked into the entity")
 		expectTrue(t, !urlog.Defined("fetch_favicon"), "fetch_favicon leaked into the entity")
 		expectTrue(t, !urlog.Defined("skip_fetch_metadata"), "skip_fetch_metadata leaked into the entity")
 	})
 
-	t.Run("fetch_metadata:false / fetch_favicon:false は反転して skip_fetch_* へ写る", func(t *testing.T) {
+	t.Run("fetch_metadata:false / fetch_favicon:false は反転して skip_fetch_* へ変換される", func(t *testing.T) {
 		ctx := makeWriteCtx(addedUrlog)
 		_, err := HandleWriteToolCall(ctx, "gkill_add_urlog", obj(
 			"url", "https://example.com",
@@ -850,7 +850,7 @@ func TestHandleWriteToolCallUrlogFetchSuppressionFlags(t *testing.T) {
 	})
 
 	t.Run(`古いスキーマからの文字列 "false" も型が復元され、古さの警告が付く`, func(t *testing.T) {
-		// 後付け引数は古いツールスキーマを掴んだクライアントから正規JSON文字列で届く
+		// 後付け引数は古いツールスキーマを持ったクライアントから正規JSON文字列で届く
 		ctx := makeWriteCtx(addedUrlog)
 		payload, err := HandleWriteToolCall(ctx, "gkill_add_urlog", obj("url", "https://example.com", "fetch_metadata", "false"))
 		expectNoError(t, err)
@@ -879,7 +879,7 @@ func TestHandleWriteToolCallUrlogFetchSuppressionFlags(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// allow_create_board — 板名の typo ガード (MCP レビュー、フラグ追加)
+// allow_create_board — ボード名の打ち間違いを防ぐ引数 (MCP レビュー、フラグ追加)
 // ---------------------------------------------------------------------------
 func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 	hasStaleWarning := func(payload *jsonobj.Object) bool {
@@ -895,7 +895,7 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		return false
 	}
 
-	t.Run("add: false で未知の板名は登録前に弾かれる (/api/add_mi へ行かない)", func(t *testing.T) {
+	t.Run("add: false で未知のボード名は登録前に拒否される (/api/add_mi へ行かない)", func(t *testing.T) {
 		ctx := makeWriteCtx(resolving(func() *jsonobj.Object { return obj("boards", strs("Inbox", "errands")) }))
 		_, err := HandleWriteToolCall(ctx, "gkill_add_mi", obj("title", "x", "board_name", "erands", "allow_create_board", false))
 		expectErrorMatches(t, err, `unknown board`)
@@ -904,8 +904,8 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		expectEqual(t, clientOf(ctx).calls[0].Pathname, "/api/get_mi_board_list")
 	})
 
-	t.Run("板名エラーの文言が名指しするツールは書き込み専用サーバにも実在する", func(t *testing.T) {
-		// 「説明文が名指しするツールはそのサーバに載っていること」の機械検査は
+	t.Run("ボード名エラーの文言に名前が出てくるツールは書き込み専用サーバにも実在する", func(t *testing.T) {
+		// 「説明文に名前が出てくるツールはそのサーバに載っていること」の自動チェックは
 		// tool_handlers_test.go にあるが、対象はスキーマと EntityNotFoundMessage だけで、
 		// assertBoardExists のランタイム文言は誰も見ていなかった。実際に投げさせて検査する。
 		ctx := makeWriteCtx(resolving(func() *jsonobj.Object { return obj("boards", strs("Inbox")) }))
@@ -921,7 +921,7 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		}
 	})
 
-	t.Run("add: false でも実在の板名なら登録される", func(t *testing.T) {
+	t.Run("add: false でも実在のボード名なら登録される", func(t *testing.T) {
 		ctx := makeWriteCtx(nil)
 		clientOf(ctx).
 			mockResolvedValueOnce(obj("boards", strs("Inbox", "errands"))).
@@ -935,7 +935,7 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		expectEqual(t, objAt(t, clientOf(ctx).calls[1].Body, "mi").Value("board_name"), "errands")
 	})
 
-	t.Run("add: 既定(true)では板一覧を照合しない (従来どおり未知の板名は新しい板になる)", func(t *testing.T) {
+	t.Run("add: デフォルト(true)ではボード一覧を確認しない (従来どおり未知のボード名は新しいボードになる)", func(t *testing.T) {
 		ctx := makeWriteCtx(resolving(func() *jsonobj.Object { return obj("added_mi", obj("id", "m1")) }))
 		_, err := HandleWriteToolCall(ctx, "gkill_add_mi", obj("title", "x", "board_name", "brand-new-board"))
 		expectNoError(t, err)
@@ -946,9 +946,9 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		expectTrue(t, !objAt(t, clientOf(ctx).calls[0].Body, "mi").Defined("allow_create_board"), "allow_create_board leaked into the entity")
 	})
 
-	t.Run("add: false + board_name 未指定なら、既定板への補完値は照合しない", func(t *testing.T) {
-		// 板が1つも無い新規アカウントでは get_mi_board_list が [] を返すので、
-		// 補完値まで照合すると既定板すら弾いてタスクが1件も作れなくなる。
+	t.Run("add: false + board_name 未指定なら、デフォルトボードへの補完値は確認しない", func(t *testing.T) {
+		// ボードが1つも無い新規アカウントでは get_mi_board_list が [] を返すので、
+		// 補完値まで確認するとデフォルトボードすら拒否してタスクが1件も作れなくなる。
 		// この設計判断はコメントにしか無かったのでここで固定する。
 		ctx := makeWriteCtx(nil)
 		clientOf(ctx).
@@ -962,7 +962,7 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		expectEqual(t, objAt(t, clientOf(ctx).calls[1].Body, "mi").Value("board_name"), "Inbox")
 	})
 
-	t.Run("update: false で未知の板名は現在値の取得より前に弾かれる", func(t *testing.T) {
+	t.Run("update: false で未知のボード名は現在値の取得より前に拒否される", func(t *testing.T) {
 		ctx := makeWriteCtx(resolving(func() *jsonobj.Object { return obj("boards", strs("Inbox")) }))
 		_, err := HandleWriteToolCall(ctx, "gkill_update_mi", obj("id", "m1", "board_name", "no-such-board", "allow_create_board", false))
 		expectErrorMatches(t, err, `unknown board`)
@@ -971,7 +971,7 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		expectEqual(t, clientOf(ctx).calls[0].Pathname, "/api/get_mi_board_list")
 	})
 
-	t.Run("update: false でも実在の板名なら移動できる", func(t *testing.T) {
+	t.Run("update: false でも実在のボード名なら移動できる", func(t *testing.T) {
 		ctx := makeWriteCtx(nil)
 		clientOf(ctx).
 			mockResolvedValueOnce(obj("boards", strs("Inbox", "errands"))).
@@ -994,7 +994,7 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		expectErrorMatches(t, err, `No fields to update`)
 	})
 
-	t.Run("update: 既定では照合の往復が1つも増えない (1本目は現在値の取得)", func(t *testing.T) {
+	t.Run("update: デフォルトでは確認のための通信が1回も増えない (1本目は現在値の取得)", func(t *testing.T) {
 		ctx := makeWriteCtx(nil)
 		clientOf(ctx).
 			mockResolvedValueOnce(obj("mi_histories", arr(obj("id", "m1", "title", "x", "board_name", "Inbox", "update_time", "2026-08-30T10:00:00+09:00")))).
@@ -1008,8 +1008,8 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		expectTrue(t, !objAt(t, clientOf(ctx).calls[1].Body, "mi").Defined("allow_create_board"), "allow_create_board leaked into the entity")
 	})
 
-	t.Run(`add: 古いスキーマからの文字列 "false" も照合を発火させ、古さの警告が付く`, func(t *testing.T) {
-		// 文字列のまま比較 (=== false) されると照合が静かにスキップされる。
+	t.Run(`add: 古いスキーマからの文字列 "false" も確認を実行させ、古い一覧だという警告が付く`, func(t *testing.T) {
+		// 文字列のまま比較 (=== false) されると確認がエラーも出ずにスキップされる。
 		ctx := makeWriteCtx(nil)
 		clientOf(ctx).
 			mockResolvedValueOnce(obj("boards", strs("Inbox", "errands"))).
@@ -1022,7 +1022,7 @@ func TestHandleWriteToolCallAllowCreateBoard(t *testing.T) {
 		expectTrue(t, hasStaleWarning(payload), "no stale warning")
 	})
 
-	t.Run(`update: 古いスキーマからの文字列 "false" も照合を発火させ、古さの警告が付く`, func(t *testing.T) {
+	t.Run(`update: 古いスキーマからの文字列 "false" も確認を実行させ、古い一覧だという警告が付く`, func(t *testing.T) {
 		ctx := makeWriteCtx(nil)
 		clientOf(ctx).
 			mockResolvedValueOnce(obj("boards", strs("Inbox", "errands"))).
@@ -1107,7 +1107,7 @@ func TestHandleWriteToolCallCascadeDelete(t *testing.T) {
 		return obj("errors", arr(), "messages", arr(), "deleted", items)
 	}
 
-	t.Run("既定は連鎖: delete_kyou_cascade を1回だけ呼び、エンティティ名とアプリ名を送り、deleted[] を返す", func(t *testing.T) {
+	t.Run("デフォルトは連鎖: delete_kyou_cascade を1回だけ呼び、エンティティ名とアプリ名を送り、deleted[] を返す", func(t *testing.T) {
 		ctx := makeWriteCtx(resolving(func() *jsonobj.Object {
 			return cascadeResponse(obj("id", "m1", "data_type", "mi"), obj("id", "t1", "data_type", "tag"), obj("id", "t2", "data_type", "tag"), obj("id", "r1", "data_type", "rekyou"))
 		}))
@@ -1117,7 +1117,7 @@ func TestHandleWriteToolCallCascadeDelete(t *testing.T) {
 		expectEqual(t, clientOf(ctx).pathsCalled(), []string{"/api/delete_kyou_cascade"})
 		body := clientOf(ctx).calls[0].Body
 		expectEqual(t, body.Value("target_id"), "m1")
-		expectEqual(t, body.Value("data_type"), "mi") // 射影名はエンティティ名へ畳んで送る
+		expectEqual(t, body.Value("data_type"), "mi") // 検索結果の種別名はエンティティ名に変換して送る
 		expectEqual(t, body.Value("update_app"), "gkill_mcp_readwrite")
 		expectEqual(t, len(arrAt(t, result, "deleted")), 4)
 		expectEqual(t, result.Value("deleted_count"), int64(4))
@@ -1133,7 +1133,7 @@ func TestHandleWriteToolCallCascadeDelete(t *testing.T) {
 		expectEqual(t, writeSummary(t, "gkill_delete_kyou", result), "Deleted (soft, cascade): idf f1 (nothing else was attached or referencing it).")
 	})
 
-	t.Run("タグ・テキスト・通知は既定のままでも1件だけ消す（連鎖の意味が無い）", func(t *testing.T) {
+	t.Run("タグ・テキスト・通知はデフォルトのままでも1件だけ消す（連鎖の意味が無い）", func(t *testing.T) {
 		ctx := makeWriteCtx(byPath("/api/get_tag_histories_by_tag_id",
 			obj("tag_histories", arr(obj("id", "t1", "tag", "TagA", "is_deleted", false))),
 			obj("updated_tag", obj("id", "t1"))))
@@ -1227,7 +1227,7 @@ func TestHandleWriteToolCallReferenceTypes(t *testing.T) {
 		}
 	})
 
-	t.Run("gkill_add_mirekyou は板を省くと既定板へ入れ、未完了で作る", func(t *testing.T) {
+	t.Run("gkill_add_mirekyou はボードを省くとデフォルトボードへ入れ、未完了で作る", func(t *testing.T) {
 		ctx := makeWriteCtx(func(pathname string, _ *jsonobj.Object) (*jsonobj.Object, error) {
 			switch pathname {
 			case "/api/get_kyous_mcp":
@@ -1269,11 +1269,11 @@ func TestHandleWriteToolCallReferenceTypes(t *testing.T) {
 		expectEqual(t, clientOf(ctx).pathsCalled(), []string{"/api/get_idf_kyou", "/api/update_idf_kyou"})
 		sent := objAt(t, clientOf(ctx).calls[1].Body, "idf_kyou")
 		expectEqual(t, sent.Value("related_time"), "2026-01-02T00:00:00+09:00")
-		expectEqual(t, sent.Value("file_name"), "a.png") // 他の欄は落とさない
+		expectEqual(t, sent.Value("file_name"), "a.png") // 他の欄は失わない
 		expectEqual(t, writeSummary(t, "gkill_update_idf", result), "Updated idf: f1")
 	})
 
-	t.Run("gkill_update_mirekyou は null で予定を消せ、allow_create_board:false で板を照合する", func(t *testing.T) {
+	t.Run("gkill_update_mirekyou は null で予定を消せ、allow_create_board:false でボードを確認する", func(t *testing.T) {
 		ctx := makeWriteCtx(func(pathname string, _ *jsonobj.Object) (*jsonobj.Object, error) {
 			switch pathname {
 			case "/api/get_mi_board_list":

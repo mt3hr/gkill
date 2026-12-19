@@ -23,15 +23,15 @@ import (
 // migrateDryRun は --dry_run。やることを並べるだけで何も書かない。
 var migrateDryRun bool
 
-// MigrateCmd はデータの形を現行の版へ移行する。
+// MigrateCmd はデータの形を現行のバージョンへ移行する。
 //
 // サーバを止めた状態で実行する（稼働中なら何もせずに止まる）。移行の前に、手順が触る設定 DB を
-// $GKILL_HOME/backups/ へ写す。やることが無ければ何もせず成功する（何度呼んでもよい）。
+// $GKILL_HOME/backups/ へコピーする。やることが無ければ何もせず成功する（何度呼んでもよい）。
 // サーバは移行が済んでいないデータでは起動しない（InitGkillServerAPI の checkDataVersionBeforeStart）。
 // documents/adr/0224-data-migration-runs-only-by-explicit-migrate.md
 var MigrateCmd = &cobra.Command{
 	Use:           "migrate",
-	Short:         "データの形を、この gkill の版へ移行する（先にバックアップを取る。サーバを止めて実行する）",
+	Short:         "データの形式を、この gkill のバージョンへ移行する（先にバックアップを取る。サーバを止めて実行する）",
 	Args:          cobra.NoArgs,
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -74,10 +74,10 @@ func migrateRunOptionsForHome(dryRun bool) migrateRunOptions {
 	}
 }
 
-// MigrateBeforeAppStart は、デスクトップアプリ版（gkill）がサーバを組み立てる前に migrate を流す。
+// MigrateBeforeAppStart は、デスクトップアプリ版（gkill）がサーバを組み立てる前に migrate を実行する。
 //
 // Android の APK ラッパが同梱サーバの起動前に migrate を呼ぶのと同じ扱い（ADR-0224）。gkill.exe は
-// コンソールを持たない窓だけのアプリで、起動を拒否しても理由と打つコマンドを見せる場所が無い。
+// コンソールを持たないウィンドウだけのアプリで、起動を拒否しても理由と実行するコマンドを見せる場所が無い。
 // zip の exe を差し替えるだけの更新で「ダブルクリックしても何も起きない」にしないため、ラッパである
 // アプリ自身が移行する。中身は migrate サブコマンドと同じで、移行の前に設定 DB をバックアップし、
 // このホームのサーバが動いていれば何もせずに止まり、やることが無ければ何もしない。
@@ -87,7 +87,7 @@ func MigrateBeforeAppStart(ctx context.Context, out io.Writer) error {
 }
 
 // StartupFailureMessage は、InitGkillServerAPI の失敗を利用者に見せる文にする。
-// データの版で起動を拒否したときは、打つコマンドまで言う（RefusalMessage と同じ文）。
+// データのバージョンで起動を拒否したときは、実行するコマンドまで示す（RefusalMessage と同じ文）。
 func StartupFailureMessage(err error) string {
 	if errors.Is(err, migration.ErrMigrationPending) || errors.Is(err, migration.ErrDowngrade) || errors.Is(err, sqlite3impl.ErrMigrationRequired) {
 		return migration.RefusalMessage(err, AppName, filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir)))
@@ -110,7 +110,7 @@ func runMigrate(ctx context.Context, opts migrateRunOptions, out io.Writer) erro
 	if !opts.DryRun && !status.Fresh && !status.UpToDate() && !status.Downgrade() && opts.ServerRunning != nil {
 		running, address, err := opts.ServerRunning(ctx, opts.ConfigDir)
 		if err != nil {
-			return fmt.Errorf(cli_lang.Text("サーバが動いているかを確かめられなかったので、移行しません: %w", "could not check whether the server is running, so nothing is migrated: %w"), err)
+			return fmt.Errorf(cli_lang.Text("サーバが動いているかを確認できなかったので、移行しません: %w", "could not check whether the server is running, so nothing is migrated: %w"), err)
 		}
 		if running {
 			return fmt.Errorf(cli_lang.Text("サーバが動いています（%s）。サーバを止めてから migrate を実行してください", "the server is running (%s). Stop the server, then run migrate"), address)
@@ -178,8 +178,8 @@ func dialableAddress(listenAddress string) string {
 // checkDataVersionBeforeStart は、データの移行が済んでいるかをサーバを組み立てる前に確かめる。
 //
 // 拒否するときは理由と打つコマンドを stderr へ直接出す。gkill_log.Fatal はログファイルにしか書かないので、
-// そのままでは Android・E2E・黒い窓のどれにも理由が見えない。
-// fresh（新規のホーム）なら、呼び出し側が組み立てのあとで現行のデータの版を記録する。
+// そのままでは Android・E2E・コンソールのどれにも理由が見えない。
+// fresh（新規のホーム）なら、呼び出し側が組み立てのあとで現行のデータのバージョンを記録する。
 func checkDataVersionBeforeStart(ctx context.Context, stderr io.Writer) (fresh bool, err error) {
 	configDir := filepath.Clean(os.ExpandEnv(gkill_options.ConfigDir))
 	fresh, err = migration.CheckBeforeStart(ctx, configDir)
@@ -191,11 +191,11 @@ func checkDataVersionBeforeStart(ctx context.Context, stderr io.Writer) (fresh b
 	return fresh, nil
 }
 
-// recordDataVersionForFreshHome は新規のホームに現行のデータの版を書く。
+// recordDataVersionForFreshHome は新規のホームに現行のデータのバージョンを書く。
 // 失敗しても起動は止めない（次の migrate で記録される。記録が無くても、やることが無ければ起動はできる）。
 func recordDataVersionForFreshHome(ctx context.Context) {
 	configDir := filepath.Clean(os.ExpandEnv(gkill_options.ConfigDir))
 	if err := migration.RecordCurrentDataVersion(ctx, configDir); err != nil && !errors.Is(err, os.ErrNotExist) {
-		slog.Log(ctx, gkill_log.Warn, "新規のホームにデータの版を記録できませんでした", "error", fmt.Sprintf("%q", err))
+		slog.Log(ctx, gkill_log.Warn, "新規のホームにデータのバージョンを記録できませんでした", "error", fmt.Sprintf("%q", err))
 	}
 }

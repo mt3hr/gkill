@@ -11,22 +11,22 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// 受理するのは RFC 3339（オフセット必須）。ISO-8601 の他の形（秒なし・基本形式・オフセットなし）は弾くので、
-// 説明も「ISO-8601」ではなく受理する形を言う（実利用報告: オフセット無しを弾いた文言が「ISO-8601で」だけだった）。
+// 受け付けるのは RFC 3339（オフセット必須）。ISO-8601 の他の形（秒なし・基本形式・オフセットなし）は拒否するので、
+// 説明も「ISO-8601」ではなく受け付ける形を書く（実利用報告: オフセット無しを拒否した文言が「ISO-8601で」だけだった）。
 const ISODateTimeDesc = "RFC 3339 datetime WITH a timezone offset, e.g. 2026-02-25T10:30:00+09:00 (Z is accepted; a value without an offset is rejected)"
 const DateOnlyDesc = "YYYY-MM-DD date string"
 const DefaultKyousLimit = 20
 const DefaultKyousMaxSizeMB = 0.25
 const DefaultKyousIncludeTimeIs = false
 
-// MaxIDFFileBytes は gkill_get_idf_file が返すファイルの上限。base64はJSON-RPCレスポンスに素で載るため、
+// MaxIDFFileBytes は gkill_get_idf_file が返すファイルの上限。base64はJSON-RPCレスポンスにそのまま載るため、
 // 上限がないと大きな動画などで応答が破裂する。超えた場合はローカルパス経由の取得を案内する。
 // 起動時の環境変数 GKILL_MCP_MAX_FILE_BYTES（設定ファイルは bootstrap が上書きする）。
 var MaxIDFFileBytes = maxIDFFileBytesFromEnv()
 
 const defaultMaxIDFFileBytes = 8 * 1024 * 1024
 
-// maxIDFFileBytesFromEnv は Math.max(1, Number(env) || 8MiB) を写す。
+// maxIDFFileBytesFromEnv は Math.max(1, Number(env) || 8MiB) と同じ計算をする。
 func maxIDFFileBytesFromEnv() int64 {
 	return ParseByteLimit(os.Getenv("GKILL_MCP_MAX_FILE_BYTES"), defaultMaxIDFFileBytes, 1)
 }
@@ -54,7 +54,7 @@ var KyousTopLevelFields = NewStringSet(
 	"max_size_mb",
 	"is_include_timeis",
 	// include_id / include_rep_name は公開スキーマ（read_tools.go）には無い。
-	// v2 で廃止したが、古い一覧を握ったセッションが送り続けるので受理だけ残す
+	// v2 で廃止したが、古い一覧を持ったセッションが送り続けるので受け付けだけ残す
 	// （届いたら DetectStaleSchemaSignals が古さの証拠として警告する。ADR-0620）。
 	"include_id",
 	"include_rep_name",
@@ -70,12 +70,12 @@ var KyousTopLevelFields = NewStringSet(
 	"num_max",
 	"idf_kinds",
 	"include_file_size",
-	// 2026-09-19（ADR-0629 / ADR-0630）。どちらも既定 false のオプトイン。
+	// 2026-09-19（ADR-0629 / ADR-0630）。どちらもデフォルト false の指定したときだけ有効。
 	"include_attached_ids",
 	"include_file_urls",
 )
 
-// MiProjectionFlagFields は for_mi の射影を選ぶ5フラグ。for_mi:true で1つも立っていない検索は必ず0件なので、
+// MiProjectionFlagFields は for_mi で検索結果に出す種別を選ぶ5つのフラグ。for_mi:true で1つも立っていない検索は必ず0件なので、
 // MCP の入口で include_create_mi を補う（NormalizeKyouArgs。ADR-0627）。
 var MiProjectionFlagFields = []string{
 	"include_create_mi",
@@ -101,11 +101,11 @@ var KyousGroupByValues = NewStringSet(
 
 var KyousIdfKindValues = NewStringSet("image", "video", "audio", "zip", "other")
 
-// MaxCursorLength: カーソルは v2 から不透明文字列（複合形式 {RFC3339Nano}::{ID}）。
-// MCP 側は解釈せず素通しする。長さだけ制限して事故を防ぐ。
+// MaxCursorLength: カーソルは v2 から、中身を解釈しない文字列（複合形式 {RFC3339Nano}::{ID}）。
+// MCP 側は解釈せずそのまま渡す。長さだけ制限して異常に長い値を防ぐ。
 const MaxCursorLength = 512
 
-// AppConfigFields は gkill_get_application_config の fields 射影の許可値。
+// AppConfigFields は gkill_get_application_config の fields による項目の絞り込みの許可値。
 var AppConfigFields = NewStringSet(
 	// 接続先の識別。gkill が返す user_id / device をそのまま通す。
 	// read サーバと readwrite サーバが別アカウントを向いていても、AI からは
@@ -122,18 +122,18 @@ var AppConfigFields = NewStringSet(
 	"kftl_template_struct",
 	"mi_default_board",
 	"show_tags_in_list",
-	// 6 ツリーの description（利用者が設定画面で書く運用メモ）だけを平坦な一覧で返す仮想欄。
-	// 応答には fields で明示したときだけ載る（既定の全量には含めない。ツリー側に同じ文が載るため）。
+	// 6 ツリーの description（利用者が設定画面で書く運用メモ）だけを階層のない一覧で返す、実際の設定には無い欄。
+	// 応答には fields で明示したときだけ載る（デフォルトの全量には含めない。ツリー側に同じ文が載るため）。
 	"descriptions",
 )
 
 // MaxDeleteTargets は gkill_delete_kyou / gkill_restore_kyou の一括指定の上限。
-// 1件につき取得+更新の2往復なので、上限が無いと1リクエストで数百往復になりうる。
+// 1件につき取得+更新の2回の通信になるので、上限が無いと1リクエストで数百回の通信になりうる。
 const MaxDeleteTargets = 100
 
-// RepInfosFields は gkill_get_rep_infos の fields 射影の許可値。
+// RepInfosFields は gkill_get_rep_infos の fields による項目の絞り込みの許可値。
 // 本番では rep_infos[] だけで数百件になる（rep は rep_type ごとに重複して載るので
-// rep 数より膨らむ）。一方「正準値と対応表だけ欲しい」呼び出しが多く、
+// rep 数より膨らむ）。一方「指定できる値と対応表だけ欲しい」呼び出しが多く、
 // 一番よく使う形が一番大きい応答になっていた（実利用レビュー）。
 var RepInfosFields = NewStringSet(
 	"rep_infos",
@@ -143,14 +143,14 @@ var RepInfosFields = NewStringSet(
 )
 
 // AttachedDataKinds は attached_data_reps の data_kind。歴代端末ぶんの Tag_ / Text_ / Notification_ / GPSLogs_ が
-// 並ぶので本番では百件規模になり、fields で丸ごと落とすか丸ごと取るかの2択だった
+// 並ぶので本番では百件規模になり、fields で丸ごと省くか丸ごと取るかの2択だった
 // （実利用レビュー）。生成側は handle_get_rep_infos_mcp.go の
 // appendAttachedDataRep が渡す4値。
 var AttachedDataKinds = NewStringSet("tag", "text", "notification", "gpslog")
 
-// AppConfigUIStateKeys は struct ツリーから既定で剥がす UI 状態キー（ツリーエディタの一時状態。
+// AppConfigUIStateKeys は struct ツリーからデフォルトで取り除く UI 状態キー（ツリーエディタの一時状態。
 // 実測で応答がおよそ半分に減る）。check_when_inited / is_force_hide は
-// 可視タグ判定に必要なので**絶対に剥がさない**。
+// 可視タグ判定に必要なので**絶対に取り除かない**。
 var AppConfigUIStateKeys = NewStringSet(
 	"is_checked",
 	"indeterminate",
@@ -199,7 +199,7 @@ var KyousQueryBooleanFields = NewStringSet(
 )
 
 // LegacyUseFlagKeys は廃止された旧 use_X フラグ (フィルタの活性化は値フィールドの非null存在で決まる)。
-// 後方互換のために受理だけする: use_X:false は対応グループの値キーを落とし、
+// 後方互換のために受け付けだけする: use_X:false は対応グループの値キーを取り除き、
 // use_X:true は捨てる。normalized クエリには決して積まれない。
 var LegacyUseFlagKeys = NewStringSet(
 	"use_tags",
@@ -216,8 +216,8 @@ var LegacyUseFlagKeys = NewStringSet(
 	"use_update_time",
 	"use_mi_board_name",
 	"use_period_of_time",
-	// 値キーを束ねない (フラグだけ落とす) が、受理しないと未知キーとして throw してしまい
-	// 「後方互換で受け付ける」という約束が破れるので、Go の移行実装と同じ16キーを揃える
+	// 値キーをまとめない (フラグだけ取り除く) が、受け付けないと未定義のキーとしてエラーになり
+	// 「後方互換で受け付ける」という仕様を守れないので、Go の移行実装と同じ16キーを揃える
 	"use_mi_sort_type",
 	"use_mi_check_state",
 )
@@ -311,9 +311,9 @@ func buildKyousQueryAllFields() *StringSet {
 	return s
 }
 
-// gkill_get_kyous の plugin_content_format 引数。既定は text。
+// gkill_get_kyous の plugin_content_format 引数。デフォルトは text。
 // プラグインのコンテンツHTMLは表示用のCSS/JSでほとんどが埋まっているため、
-// 生HTMLを既定で返すとトークンを浪費するだけになる。
+// 生HTMLをデフォルトで返すとトークンを浪費するだけになる。
 var PluginContentFormats = NewStringSet("text", "html", "both")
 
 const DefaultPluginContentFormat = "text"
@@ -324,7 +324,7 @@ const DefaultPluginContentFormat = "text"
 // 上限を小さく取り、さらに合計・件数・時間にも上限を設ける。
 const DefaultIncludePluginContent = false
 
-// 1件あたりのテキスト上限。既定値は「20件並べても常識的なサイズに収まる」値。
+// 1件あたりのテキスト上限。デフォルト値は「20件並べても常識的なサイズに収まる」値。
 const DefaultInlinePluginContentMaxTextLength = 4000
 
 // 1件だけを対象にして全文を取りたいケースがあるので、上限は大きめに許す。
@@ -334,10 +334,10 @@ const MaxPluginContentMaxTextLength = 200000
 const MaxInlinePluginContentKyous = 20
 
 // 埋め込むテキストの合計上限。1件を最大長で取っても収まる値にしてある。
-// buildToolResultがペイロードを2回直列化するため、実際の転送量はこの約2倍になる。
+// buildToolResultがペイロードを2回シリアライズするため、実際の転送量はこの約2倍になる。
 const InlinePluginContentTotalTextLength = 200000
 
-// 並列に叩くプラグイン (rep_name) の数。同一プラグイン内は必ず直列にする。
+// 並列に呼び出すプラグイン (rep_name) の数。同一プラグイン内は必ず1件ずつ順に呼び出す。
 const InlinePluginContentRepConcurrency = 4
 
 // 本文取得全体の打ち切り時間（ミリ秒）。これを過ぎたら新しいリクエストを「始めない」だけで、
@@ -345,8 +345,8 @@ const InlinePluginContentRepConcurrency = 4
 // 回収しないが、MCPサーバは古いgkillにも接続しうる (古い実装ではabortがプロセスkillになる)。
 const InlinePluginContentDeadlineMS = 30000
 
-// htmlToTextに渡す前にHTMLを切り詰める上限。stripTagsが1文字ずつ走査するため、
-// 巨大なHTMLをそのまま流すと変換だけで時間を食う。
+// htmlToTextに渡す前にHTMLを切り詰める上限。stripTagsが1文字ずつスキャンするため、
+// 巨大なHTMLをそのまま渡すと変換だけで時間がかかる。
 const MaxInlinePluginContentHTMLLength = 400000
 
 var MiCheckStates = NewStringSet("all", "checked", "uncheck")
@@ -360,12 +360,12 @@ var MiSortTypes = NewStringSet("create_time", "estimate_start_time", "estimate_e
 // 以前は gkill_delete_kyou の enum (write_tools.go)、DeleteDataTypes
 // (write_normalization.go)、DELETE_ENDPOINT_MAP、GET_ENDPOINT_MAP の4箇所に
 // 同じ9値が別々に書かれており、しかもサーバ2本ぶんに複製されていた。
-// 1つ足し忘れると「スキーマは受理するのにディスパッチで落ちる」
-// (あるいはその逆で、正規化を素通りしてエンドポイント未定義で落ちる) になる。
+// 1つ足し忘れると「スキーマは受け付けるのに振り分けで失敗する」
+// (あるいはその逆で、正規化は通るのにエンドポイントが未定義で失敗する) になる。
 //
 // gkill に専用の削除APIは無い。現在値を取って is_deleted を立て、
 // 同じ型の更新APIへ送り直す patch 方式なので、種別ごとに取得と更新の対が要る。
-// 削除・復活・版履歴の3ツールが同じ対応表を使う。
+// 削除・復活・変更履歴の3ツールが同じ対応表を使う。
 //
 // **型非依存の /api/get_kyou を使ってはいけない。**
 // Repositories.GetKyouHistoriesByRepName は冒頭で UnWrap() を呼び、
@@ -383,7 +383,7 @@ type EntityTarget struct {
 }
 
 // PayloadKey は MCP の応答で実体を載せるキー（updated_<data_type>）。gkill の応答のキー（ResponseKey）は
-// 型によって名前が違う（idf は updated_idf_kyou）ので、AI へ返す側だけはこの口の語彙に揃える。
+// 型によって名前が違う（idf は updated_idf_kyou）ので、AI へ返す側だけはこの API で使う名前に揃える。
 func (t EntityTarget) PayloadKey() string {
 	return "updated_" + t.DataType
 }
@@ -418,12 +418,12 @@ func EntityTargetOf(dataType string) (EntityTarget, bool) {
 	return EntityTarget{}, false
 }
 
-// gkill_get_kyou_history が1回に返す版の既定件数。
+// gkill_get_kyou_history が1回に返すバージョンのデフォルト件数。
 // 履歴は編集のたびに1件伸びるので必ず上限を掛ける。
 const DefaultKyouHistoryLimit = 20
 const MaxKyouHistoryLimit = 200
 
-// EntityDataTypeValues は data_type として受理する値。削除・復活・版履歴のスキーマ enum と正規化がこれを見る。
+// EntityDataTypeValues は data_type として受け付ける値。削除・復活・変更履歴のスキーマ enum と正規化がこれを見る。
 var EntityDataTypeValues = func() []string {
 	out := make([]string, 0, len(EntityTargets))
 	for _, target := range EntityTargets {
@@ -432,15 +432,15 @@ var EntityDataTypeValues = func() []string {
 	return out
 }()
 
-// ProjectionToEntityDataType は射影名 → エンティティ種別の対応。**語彙が2つある**ことへの唯一の橋。
+// ProjectionToEntityDataType は検索結果の種別名 → エンティティ種別の対応。**名前の付け方が2通りある**のを変換する唯一の表。
 //
-// gkill_get_kyous の DTO が返す data_type は「射影名」（mi_create / timeis_start …）で、
-// delete / restore / history が受理するのは EntityTargets のキー＝「エンティティ種別」
+// gkill_get_kyous の DTO が返す data_type は「検索結果の種別名」（mi_create / timeis_start …）で、
+// delete / restore / history が受け付けるのは EntityTargets のキー＝「エンティティ種別」
 // （mi / timeis …）。この違いはどこにも書かれておらず、
-// **gkill_add_mi の応答 data_type:"mi_create" をそのまま gkill_delete_kyou へ渡すと落ちる**
+// **gkill_add_mi の応答 data_type:"mi_create" をそのまま gkill_delete_kyou へ渡すとエラーになる**
 // （KFTL の created[] だけはエンティティ語彙なので通る、という三者三様だった。
 // 実利用レビュー）。
-// 応答をそのまま次のツールへ渡せるよう、射影名も受理して正規化する。
+// 応答をそのまま次のツールへ渡せるよう、検索結果の種別名も受け付けて正規化する。
 var ProjectionToEntityDataType = []struct{ Projection, Entity string }{
 	{"mi_create", "mi"},
 	{"mi_check", "mi"},
@@ -454,7 +454,7 @@ var ProjectionToEntityDataType = []struct{ Projection, Entity string }{
 	{"mirekyou_end", "mirekyou"},
 	{"timeis_start", "timeis"},
 	{"timeis_end", "timeis"},
-	// idf は射影を持たず、Kyou 側の data_type とエンティティ名が同じ（"idf"）なので写す必要が無い。
+	// idf は検索結果での種別が1つだけで、Kyou 側の data_type とエンティティ名が同じ（"idf"）なのでコピーする必要が無い。
 }
 
 // ProjectionDataTypeNames は ProjectionToEntityDataType のキー一覧。
@@ -489,11 +489,11 @@ var CrossServerToolMentions = NewStringSet(
 
 // EntityAndProjectionDataTypeValues は data_type を受け取る口の enum。
 //
-// 入口は ToEntityDataType を通すので射影名(mi_start / timeis_start …)でも動くのに、
-// enum を畳んだ後の語彙だけにしていると、JSON Schema を送信前に検証する
+// 入口は ToEntityDataType を通すので検索結果の種別名(mi_start / timeis_start …)でも動くのに、
+// enum を統一した後の名前だけにしていると、JSON Schema を送信前に検証する
 // クライアントが mi_start をサーバへ届く前に弾く。説明文が「応答の data_type を
-// そのまま渡せる」と約束しているので正面から食い違っていた(実利用レビュー)。
-// 畳んだ後の語彙(EntityDataTypeValues)は検証側で使うので、両方を残す。
+// そのまま渡せる」と説明しているのに、それと矛盾していた(実利用レビュー)。
+// 統一した後の名前(EntityDataTypeValues)は検証側で使うので、両方を残す。
 var EntityAndProjectionDataTypeValues = func() []string {
 	out := make([]string, 0, len(EntityDataTypeValues)+len(ProjectionDataTypeNames))
 	out = append(out, EntityDataTypeValues...)
@@ -501,7 +501,7 @@ var EntityAndProjectionDataTypeValues = func() []string {
 	return out
 }()
 
-// ToEntityDataType は射影名を受け取ったらエンティティ種別へ寄せる。
+// ToEntityDataType は検索結果の種別名を受け取ったらエンティティ種別へ変換する。
 // エンティティ種別・未知の値はそのまま返す（判定は呼び出し側の許可リストに任せる）。
 func ToEntityDataType(dataType string) string {
 	for _, pair := range ProjectionToEntityDataType {
@@ -512,9 +512,9 @@ func ToEntityDataType(dataType string) string {
 	return dataType
 }
 
-// removedToolHints は消したツールの案内。MCP のツール一覧は**クライアントのセッション寿命で固定**されるので、
+// removedToolHints は消したツールの案内。MCP のツール一覧は**クライアントのセッションが続くあいだ固定**されるので、
 // サーバから消しても既存セッションは呼び続ける (2巡目の指摘で live コネクタから再現)。
-// しかもそのクライアントが握っている古い説明文は「パスを優先しろ」と、
+// しかもそのクライアントが持っている古い説明文は「パスを優先しろ」と、
 // まさにこの消えたツールへ誘導している。名前だけ返すと行き止まりになる。
 var removedToolHints = map[string]string{
 	"gkill_get_idf_file_path": "removed on 2026-08-24: it could never be reached from an HTTP client, and on stdio it was a strict " +

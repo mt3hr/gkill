@@ -1,10 +1,10 @@
 package mcp
 
-// プラグインが返すコンテンツHTMLをAIが読めるプレーンテキストに落とすための変換（旧 html-text.mjs）。
+// プラグインが返すコンテンツHTMLをAIが読めるプレーンテキストにするための変換（旧 html-text.mjs）。
 //
 // プラグインのコンテンツHTMLは <style> と <script> を含む完結したHTML文書で、
 // バイト数の大半が表示用のボイラープレートになる。生HTMLをそのままMCPで返すと
-// トークンを浪費するだけなので、既定ではここでテキストに変換して返す。
+// トークンを浪費するだけなので、デフォルトではここでテキストに変換して返す。
 // 外部依存を増やしたくないので、正規表現ベースの軽量な変換にとどめる。
 
 import (
@@ -24,7 +24,7 @@ var blockTagSet = NewStringSet(
 // boundary はタグ由来の改行位置を表す内部マーカー。入力に含まれていたものは先に消す。
 const boundary = "\x00"
 
-// tagStartRegex はタグ開始の判定（走査位置から直接マッチさせる）。
+// tagStartRegex はタグ開始の判定（スキャン位置から直接マッチさせる）。
 var tagStartRegex = regexp.MustCompile(`^<(/?)([a-zA-Z][a-zA-Z0-9-]*)`)
 
 var namedEntities = map[string]string{
@@ -70,7 +70,7 @@ func DecodeHtmlEntities(text string) string {
 	return strings.ReplaceAll(out, "&amp;", "&")
 }
 
-// safeFromCodePoint は String.fromCodePoint の安全版。範囲外は空文字列。
+// safeFromCodePoint は String.fromCodePoint の安全な実装。範囲外は空文字列。
 func safeFromCodePoint(digits string, base int) string {
 	n, err := strconv.ParseInt(digits, base, 64)
 	if err != nil || n < 0 || n > 0x10ffff {
@@ -84,13 +84,13 @@ func safeFromCodePoint(digits string, base int) string {
 }
 
 // stripTags はHTMLからタグを取り除き、タグ由来の改行位置を boundary マーカーで
-// 表したテキストを返す。コメント・script・style は中身ごと落とす。
+// 表したテキストを返す。コメント・script・style は中身ごと取り除く。
 //
 // 正規表現replaceの繰り返しだと未閉鎖の <!-- や <script>、"</script foo>" 形式の
-// 終了タグが取りこぼされて中身が本文に漏れるため、1パスの文字走査で処理する。
-// タグ由来の改行に素の "\n" を使わないのは、</div><div> のような隣接だけで
+// 終了タグが見逃されて中身が本文に漏れるため、1パスの文字スキャンで処理する。
+// タグ由来の改行にただの "\n" を使わないのは、</div><div> のような隣接だけで
 // 空行ができて入れ子の深いHTMLが空行だらけになるため。マーカーの連続は
-// 後段でまとめて1つの改行に落とす。
+// 後の処理で1つの改行にまとめる。
 func stripTags(html string) string {
 	var out strings.Builder
 	i := 0
@@ -193,7 +193,7 @@ type HtmlToTextResult struct {
 	Truncated bool
 }
 
-// HtmlToText はHTMLをプレーンテキストに変換する。maxLength が正なら超えた分を切り落として末尾に印を付ける。
+// HtmlToText はHTMLをプレーンテキストに変換する。maxLength が正なら超えた分を切り捨てて末尾に省略の表示を付ける。
 // html が文字列でなければ空の結果（旧実装が null / undefined を受けていたのと同じ）。
 func HtmlToText(html any, maxLength int) HtmlToTextResult {
 	s, ok := html.(string)
@@ -205,7 +205,7 @@ func HtmlToText(html any, maxLength int) HtmlToTextResult {
 
 	// マーカーで区切り、区切りごとにエンティティを戻す。
 	// デコードを分割より後にするのは、&#0; がマーカーと誤認されないようにするため。
-	// セグメント内の素の改行は元テキスト由来なので保持し、空行の連続だけまとめる。
+	// セグメント内の改行は元テキスト由来なので保持し、空行の連続だけまとめる。
 	lines := []string{}
 	for _, segment := range strings.Split(work, boundary) {
 		if segment == "" {

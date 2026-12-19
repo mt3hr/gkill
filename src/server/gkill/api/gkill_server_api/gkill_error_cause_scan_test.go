@@ -13,7 +13,7 @@ import (
 // GkillError の reason（何が起きたか）は Cause から分類する。
 // `if err != nil { ... }` の中で GkillError を組み立てるときに `Cause: err` を付け忘れると、
 // そのエラーだけ reason が出ず、gkill_error.log の request failed 行にも cause が載らない。
-// 応答は従来どおり返るので目の前ではエラーにならない —— だからソース走査で機械的に検査する。
+// 応答は従来どおり返るので目の前ではエラーにならない —— だからソーススキャンで自動でチェックする。
 //
 // 2026-09-15 に codemod で 521 箇所へ一斉に付けた。新しいハンドラ・ユースケースも同じ形で書くこと。
 // 経緯は documents/adr/0710-error-kind-and-reason-on-the-wire.md。
@@ -37,7 +37,7 @@ func isErrLikeIdent(e ast.Expr) (string, bool) {
 // `err != nil || !ok` / `!ok && err != nil` / `(err != nil)` のような複合条件も対象。
 // 2026-09-16 まで単体の `err != nil` しか見ておらず、`||` で他の条件と繋いだ 27 箇所が
 // 検査から漏れて Cause 無しのまま残っていた。`||` の枝では err が nil のまま入ることも
-// あるが、`Cause: err` は nil なら何も付かないだけで無害（非 nil のときだけ reason とログに効く）。
+// あるが、`Cause: err` は nil なら何も付かないだけで無害（非 nil のときだけ reason とログに載る）。
 func errNotNilInCond(cond ast.Expr) (string, bool) {
 	switch v := cond.(type) {
 	case *ast.ParenExpr:
@@ -99,7 +99,7 @@ type causeMissing struct {
 }
 
 // findGkillErrorLitsWithoutCause は「err 系の if ブロック内にあるのに Cause が無い GkillError リテラル」を集める。
-// errIdent（"" なら err ブロックの外）を持ち回り、外側の if の識別子を内側へ引き継ぐ。
+// errIdent（"" なら err ブロックの外）を渡していき、外側の if の識別子を内側へ引き継ぐ。
 func findGkillErrorLitsWithoutCause(fset *token.FileSet, file *ast.File) []causeMissing {
 	var missing []causeMissing
 	var visit func(n ast.Node, errIdent string)
@@ -148,7 +148,7 @@ func findGkillErrorLitsWithoutCause(fset *token.FileSet, file *ast.File) []cause
 // TestGkillErrorInErrBlockHasCause は、`if err != nil` の中で組み立てる GkillError に
 // Cause が付いていることを確認する。
 //
-// **落ちたら、GkillError リテラルに `Cause: err,` を1行足すこと。**
+// **失敗したら、GkillError リテラルに `Cause: err,` を1行足すこと。**
 // err 以外の名前（decodeErr 等）で受けているなら、その識別子を渡す。
 func TestGkillErrorInErrBlockHasCause(t *testing.T) {
 	checked := 0
@@ -175,6 +175,6 @@ func TestGkillErrorInErrBlockHasCause(t *testing.T) {
 		}
 	}
 	if checked < 100 {
-		t.Fatalf("検査したファイルが %d 本しか無い（テストの置き場所か対象ディレクトリが変わった可能性がある）", checked)
+		t.Fatalf("検査したファイルが %d 本しか無い（テストの場所か対象ディレクトリが変わった可能性がある）", checked)
 	}
 }

@@ -25,7 +25,7 @@ import (
 // 拡張子ではなく中身で判定）は content、バイナリは content_base64 です。
 // max_bytes が正でファイルがそれより大きいときは中身を返さず content_omitted を立てます
 // （保存量に上限は無いが、MCP が AI へ渡す量だけを抑えるため。ADR-0634）。
-// 大文字小文字だけ違うパスやシンボリックリンクは辿りません。
+// 大文字小文字だけ違うパスやシンボリックリンクはたどりません。
 // include_manifest を立てると frontmatter の全項目と digest も返します（MCP の Skills 拡張用。ADR-0640）。
 func (g *GkillServerAPI) HandleGetSkill(w http.ResponseWriter, r *http.Request) {
 

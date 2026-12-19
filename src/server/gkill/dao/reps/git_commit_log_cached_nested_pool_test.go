@@ -66,7 +66,7 @@ func (s *stubGitCommitLogRep) UnWrap() ([]Repository, error) { return nil, nil }
 // キャッシュビルド中フォールバックがthreads.Goスロットを保持したまま
 // 集約リポジトリの並列FindKyousをネスト呼び出しし、プールが枯渇して
 // 恒久ハングしていたバグの回帰テスト。
-// 修正後は逐次版(FindKyousSequential等)へ逃がすため、プールに空きが
+// 修正後は逐次処理の実装(FindKyousSequential等)を使うため、プールに空きが
 // 1つも残っていなくても完了する。
 func TestGitCommitLogCachedBuildingFallbackDoesNotExhaustPool(t *testing.T) {
 	ctx := context.Background()
@@ -189,7 +189,7 @@ func (s *stubGitCommitLogRepWithData) FindGitCommitLogByIDs(ctx context.Context,
 
 // バックグラウンドキャッシュビルド中でも GetKyou / GetKyouHistories が
 // 「データなし」ではなく下層リポジトリのデータを返すことの回帰テスト。
-// かつてはキャッシュ表(空)をそのまま読んで nil / 空配列を黙って返していた
+// かつてはキャッシュ表(空)をそのまま読んで nil / 空配列をエラーにせず返していた
 func TestGitCommitLogCachedBuildingFallbackReturnsUnderlyingData(t *testing.T) {
 	ctx := context.Background()
 
@@ -234,7 +234,7 @@ func TestGitCommitLogCachedBuildingFallbackReturnsUnderlyingData(t *testing.T) {
 }
 
 // isCacheBuildingの読み書きが検索と並行しても-raceで検出されないことの回帰テスト
-// (かつては素のboolで無同期に読み書きされていた)
+// (かつてはただのboolを同期なしで読み書きされていた)
 func TestGitCommitLogCachedIsCacheBuildingNoDataRace(t *testing.T) {
 	ctx := context.Background()
 

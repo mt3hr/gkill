@@ -14,11 +14,11 @@ import (
 
 // 失敗した応答の1行は writeErrorStatus が出す。
 //
-// 深部のエラーログは Debug に置いてあり、既定のログレベル（error）では1行も出ない。
+// 深部のエラーログは Debug に置いてあり、デフォルトのログレベル（error）では1行も出ない。
 // そのままだと「500 が返るが理由がどこにも出ない」に戻るので、ここが唯一の防御線になる。
 // レベルはステータスから機械的に決まる。**呼び出し側の善意で決めない。**
 
-// levelCapturingHandler は流れてきたレコードのレベルとメッセージを控えるだけの slog.Handler。
+// levelCapturingHandler は流れてきたレコードのレベルとメッセージを記録するだけの slog.Handler。
 type levelCapturingHandler struct {
 	records []slog.Record
 }
@@ -45,8 +45,8 @@ func captureWriteErrorStatusLog(t *testing.T, errs []*message.GkillError) *level
 
 // TestWriteErrorStatusLogLevel はステータスとログレベルの対応を固定する。
 //
-// **落ちたら、失敗した応答のレベルが内容と合っていない。**
-// 5xx を Warn 以下にすると `--log`（既定 error）で障害の痕跡が残らず、
+// **失敗したら、失敗した応答のレベルが内容と合っていない。**
+// 5xx を Warn 以下にすると `--log`（デフォルト error）で障害の痕跡が残らず、
 // 401/403 を Error にすると未ログインのアクセスで gkill_error.log が埋まる。
 func TestWriteErrorStatusLogLevel(t *testing.T) {
 	tests := []struct {
@@ -86,7 +86,7 @@ func TestWriteErrorStatusDoesNotLogOnSuccess(t *testing.T) {
 
 // TestWriteErrorStatusLogCarriesErrorCodes は、出す1行にエラーコードが載ることを確認する。
 //
-// これが「どのAPIがどの理由で落ちたか」を示す唯一の行になるので、
+// これが「どのAPIがどの理由で失敗したか」を示す唯一の行になるので、
 // コードが載っていないと 500 だったことしか分からない。
 func TestWriteErrorStatusLogCarriesErrorCodes(t *testing.T) {
 	captured := captureWriteErrorStatusLog(t, []*message.GkillError{{ErrorCode: message.RepositoriesGetError}})
@@ -137,7 +137,7 @@ func TestWriteErrorStatusLogCarriesRequestInfo(t *testing.T) {
 	})
 	for _, key := range []string{"method", "path", "user_id"} {
 		if _, ok := got[key]; !ok {
-			t.Errorf("%s 属性が無い。どのAPIで誰が落ちたかが分からない", key)
+			t.Errorf("%s 属性が無い。どのAPIで誰の操作が失敗したかが分からない", key)
 		}
 	}
 }
@@ -145,8 +145,8 @@ func TestWriteErrorStatusLogCarriesRequestInfo(t *testing.T) {
 // TestWriteErrorStatusLogCarriesReasonAndCause は、GkillError.Cause があるときに
 // 分類（reasons）と原因の文面（causes）が同じ1行に載ることを確認する。
 //
-// 2026-09-15 までこの行はコードしか持たず、原因は Debug ログ（既定では出ない）にしか無かった。
-// **落ちたら、「500 が返るが理由がどこにも出ない」に戻っている。**
+// 2026-09-15 までこの行はコードしか持たず、原因は Debug ログ（デフォルトでは出ない）にしか無かった。
+// **失敗したら、「500 が返るが理由がどこにも出ない」に戻っている。**
 func TestWriteErrorStatusLogCarriesReasonAndCause(t *testing.T) {
 	cause := &message.ReasonError{Msg: "write repository for kmemo is not configured", Reason: message.ReasonWriteRepMissing}
 	captured := captureWriteErrorStatusLog(t, []*message.GkillError{{ErrorCode: message.AddKmemoError, Cause: cause}})
@@ -166,7 +166,7 @@ func TestWriteErrorStatusLogCarriesReasonAndCause(t *testing.T) {
 		t.Errorf("causes に原因の文面が無い: %q", got)
 	}
 
-	// Cause が無ければ属性自体を出さない（値の無いキーでログを太らせない）
+	// Cause が無ければ属性自体を出さない（値の無いキーでログを長くしない）
 	captured = captureWriteErrorStatusLog(t, []*message.GkillError{{ErrorCode: message.AddKmemoError}})
 	captured.records[0].Attrs(func(a slog.Attr) bool {
 		if a.Key == "reasons" || a.Key == "causes" {

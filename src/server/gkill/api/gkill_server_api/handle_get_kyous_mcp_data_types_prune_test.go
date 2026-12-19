@@ -1,12 +1,12 @@
 package gkill_server_api
 
-// data_types による rep の刈り込み（api/find_filter_data_types.go。ADR-0116）で
+// data_types による rep の絞り込み（api/find_filter_data_types.go。ADR-0116）で
 // 返る記録が変わらないことの固定。
 //
-// 刈り込む前は「全 rep を検索 → data_types で後から絞る」だった。同じ条件を data_types 無しで引き、
+// この絞り込みを入れる前は「全 rep を検索 → data_types で後から絞る」だった。同じ条件を data_types 無しで引き、
 // 手元で同じ絞り込み（expandMCPDataTypes + applyMCPDataTypesFilter と同じ規則）を掛けた並びと、
 // data_types 付きで引いた並びが（順序込みで）一致することを、種類・語・キャッシュの有無ごとに確かめる。
-// 刈り込みの判定そのもの（何を外し何を残すか）は api/find_filter_data_types_test.go。
+// 絞り込みの判定そのもの（何を外し何を残すか）は api/find_filter_data_types_test.go。
 
 import (
 	"fmt"
@@ -94,7 +94,7 @@ func TestHandleGetKyousMCP_DataTypesPruningKeepsResults(t *testing.T) {
 					})
 					got, total := entries(newQuery(), map[string]any{"data_types": dataTypes})
 					if !slices.Equal(got, want) {
-						t.Errorf("%s / data_types=%v: 刈り込みで結果が変わった\n got = %v\nwant = %v", queryName, dataTypes, got, want)
+						t.Errorf("%s / data_types=%v: 絞り込みで結果が変わった\n got = %v\nwant = %v", queryName, dataTypes, got, want)
 					}
 					if total != -1 && total != len(want) {
 						t.Errorf("%s / data_types=%v: total_count = %d, want %d", queryName, dataTypes, total, len(want))
@@ -105,15 +105,15 @@ func TestHandleGetKyousMCP_DataTypesPruningKeepsResults(t *testing.T) {
 	}
 }
 
-// query.ids を指定したときは刈り込まない。ID の不一致の警告は data_types で絞る前の結果と
-// 突き合わせるので、刈り込むと「存在するのに一致なし」と誤って警告する。
+// query.ids を指定したときは rep を絞り込まない。ID の不一致の警告は data_types で絞る前の結果と
+// 比較するので、絞り込むと「存在するのに一致なし」と誤って警告する。
 func TestHandleGetKyousMCP_DataTypesWithIDsDoesNotWarnUnmatched(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", mcpTestPasswordHash)
 
 	kmemoID := addTestKmemo(t, tsURL, sessionID, "ID 指定用のメモ")
-	// テスト環境に rep がある種類を指定する（どの rep も出さない値だと刈り込み自体が起きない）
+	// テスト環境に rep がある種類を指定する（どの rep も出さない値だと絞り込み自体が起きない）
 	res := getKyousMCP(t, tsURL, sessionID, map[string]any{"ids": []string{kmemoID}},
 		map[string]any{"data_types": []string{"timeis"}})
 	if len(res.Kyous) != 0 {

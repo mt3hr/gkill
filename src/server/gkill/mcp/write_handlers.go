@@ -3,7 +3,7 @@ package mcp
 // 編集前に読む: .claude/skills/gkill-mcp/SKILL.md
 //
 // 書き込みツールのディスパッチと要約（旧 write-handlers.mjs）。write / readwrite の2サーバが共有する。
-// 実装はこの1箇所が正本で、サーバ側は IsWriteToolName / HandleWriteToolCall / SummarizeWriteToolPayload へ委譲するだけ。
+// 実装はここだけにあり、サーバ側は IsWriteToolName / HandleWriteToolCall / SummarizeWriteToolPayload へ委譲するだけ。
 
 import (
 	"regexp"
@@ -18,7 +18,7 @@ import (
 
 // WriteDevice は書き込み時に記録する端末名。サーバ種別によらず共通で、経路（追加・更新・削除・復元・
 // 連鎖削除・ファイルのアップロード・KFTL 送信）によらず記録の作成・更新の端末欄はこの値になる。
-// 連鎖削除・アップロード・KFTL 送信は gkill 側で版を作るので、要求の update_device / create_device で渡す
+// 連鎖削除・アップロード・KFTL 送信は gkill 側でバージョンを作るので、要求の update_device / create_device で渡す
 // （渡さないと gkill がサーバの端末名を入れる）。
 // アプリ名 (create_app / update_app) はサーバごとに違うので ctx.AppName で受け取る。
 const WriteDevice = "mcp"
@@ -32,7 +32,7 @@ func IsWriteToolName(name string) bool {
 }
 
 // HandleWriteToolCall は書き込みツール1件を処理する。
-// ディスパッチ本体を包んで、古いツールスキーマを掴んだクライアントへの警告を**1箇所で**足す（読み取り側と同じ形）。
+// ディスパッチ本体を包んで、古いツールスキーマを持ったクライアントへの警告を**1箇所で**足す（読み取り側と同じ形）。
 func HandleWriteToolCall(ctx *CallContext, name string, args any) (*jsonobj.Object, error) {
 	payload, err := dispatchWriteToolCall(ctx, name, args)
 	if err != nil {
@@ -41,8 +41,8 @@ func HandleWriteToolCall(ctx *CallContext, name string, args any) (*jsonobj.Obje
 	return AppendStaleSchemaWarning(payload, name, args), nil
 }
 
-// resolveDefaultBoardName は gkill_add_mi の board_name 未指定時に使う既定板名を返す。
-// ApplicationConfig の mi_default_board が取れなければ "Inbox" へ落とす。
+// resolveDefaultBoardName は gkill_add_mi の board_name 未指定時に使うデフォルトボード名を返す。
+// ApplicationConfig の mi_default_board が取れなければ "Inbox" を使う。
 func resolveDefaultBoardName(ctx *CallContext, localeName any) string {
 	body := jsonobj.New()
 	if !jsonobj.IsUndefined(localeName) {
@@ -56,11 +56,11 @@ func resolveDefaultBoardName(ctx *CallContext, localeName any) string {
 			}
 		}
 	}
-	// 既定板が引けないことを理由にタスク作成そのものを失敗させない
+	// デフォルトボードが引けないことを理由にタスク作成そのものを失敗させない
 	return "Inbox"
 }
 
-// assertBoardExists は board_name が実在の板名か照合し、無ければ呼び出し側エラーで弾く（完全一致）。
+// assertBoardExists は board_name が実在のボード名か確かめ、無ければ呼び出し側のエラーとして拒否する（完全一致）。
 func assertBoardExists(ctx *CallContext, boardName string, localeName any) error {
 	body := jsonobj.New()
 	if !jsonobj.IsUndefined(localeName) {
@@ -83,7 +83,7 @@ func assertBoardExists(ctx *CallContext, boardName string, localeName any) error
 	)
 }
 
-// stripUrlogImages は URLog の応答から画像の base64 を落とす（読み返し側には元から載っていない）。
+// stripUrlogImages は URLog の応答から画像の base64 を取り除く（読み返し側には元から載っていない）。
 func stripUrlogImages(urlog any) any {
 	if !jsTruthy(urlog) {
 		return nil
@@ -98,7 +98,7 @@ func stripUrlogImages(urlog any) any {
 	return rest
 }
 
-// mergeStored は「サーバが保存した版」を手元の値に重ねる。応答が部分的でも手元のフィールドを落とさない。
+// mergeStored は「サーバが保存したバージョン」を手元の値に重ねる。応答が部分的でも手元のフィールドを失わない。
 func mergeStored(current *jsonobj.Object, stored any) *jsonobj.Object {
 	if !jsTruthy(stored) {
 		return current
@@ -111,7 +111,7 @@ func mergeStored(current *jsonobj.Object, stored any) *jsonobj.Object {
 }
 
 // nextUpdateTime は「現在値より必ず後」になる更新時刻を返す。
-// UPDATE_TIME は1秒解像度で保存されるので、実時刻が現在値と同じ秒に落ちるときだけ1秒進める。
+// UPDATE_TIME は1秒単位で保存されるので、実時刻が現在値と同じ秒になるときだけ1秒進める。
 func nextUpdateTime(current *jsonobj.Object) string {
 	now := timeNow()
 	updateTime := ""
@@ -148,7 +148,7 @@ var updateTargets = map[string]updateTarget{
 	"mi": {
 		Normalize:   NormalizeUpdateMiArgs,
 		PatchFields: []string{"title", "board_name", "is_checked", "limit_time", "estimate_start_time", "estimate_end_time"},
-		// allow_create_board:false のときだけ、移動先の板名を実在の板と照合する（patchFields ではない）。
+		// allow_create_board:false のときだけ、移動先のボード名を実在のボードか確かめる（patchFields ではない）。
 		PreUpdate: func(ctx *CallContext, normalized *jsonobj.Object) error {
 			if normalized.Value("allow_create_board") == false && normalized.Defined("board_name") {
 				return assertBoardExists(ctx, jsString(normalized.Value("board_name")), normalized.Value("locale_name"))
@@ -164,7 +164,7 @@ var updateTargets = map[string]updateTarget{
 	"mirekyou": {
 		Normalize:   NormalizeUpdateMiReKyouArgs,
 		PatchFields: []string{"board_name", "is_checked", "limit_time", "estimate_start_time", "estimate_end_time"},
-		// 板名の照合は mi と同じ（allow_create_board:false のときだけ）。
+		// ボード名の確認は mi と同じ（allow_create_board:false のときだけ）。
 		PreUpdate: func(ctx *CallContext, normalized *jsonobj.Object) error {
 			if normalized.Value("allow_create_board") == false && normalized.Defined("board_name") {
 				return assertBoardExists(ctx, jsString(normalized.Value("board_name")), normalized.Value("locale_name"))
@@ -191,7 +191,7 @@ func runUpdate(ctx *CallContext, dataType string, args any) (*jsonobj.Object, er
 	if err != nil {
 		return nil, err
 	}
-	// 型固有の事前検証（現状は mi の板名照合だけ）。取得より前に置いて fail-fast にする。
+	// 型固有の事前検証（現状は mi のボード名の確認だけ）。取得より前に置いて、早く失敗させる。
 	if spec.PreUpdate != nil {
 		if err := spec.PreUpdate(ctx, normalized); err != nil {
 			return nil, err
@@ -335,7 +335,7 @@ func jsNumberCoerceEqual(current, next any) bool {
 	return okA && okB && a == b
 }
 
-// withEntityDataType は応答の実体の data_type をこの口の語彙（エンティティ名）に揃える。
+// withEntityDataType は応答の実体の data_type をこの API で使う名前（エンティティ名）に揃える。
 func withEntityDataType(entity any, dataType string) any {
 	o, ok := entity.(*jsonobj.Object)
 	if !ok || o == nil {
@@ -348,7 +348,7 @@ func withEntityDataType(entity any, dataType string) any {
 
 // assertTargetKyouExists は target_id が実在する（削除されていない）記録かを確かめる。
 // gkill の add_rekyou / add_mirekyou / add_gkill_notification は対象の実在を確かめない（画面は実在する記録からしか
-// 呼ばないため）ので、MCP の入口で確かめないと、どこにも繋がらないリポスト・タスク・通知が黙ってできる。
+// 呼ばないため）ので、MCP の入口で確かめないと、どの記録にもつながらないリポスト・タスク・通知がエラーも出ずにできる。
 func assertTargetKyouExists(ctx *CallContext, targetID string, kind string, localeName any) error {
 	body := jsonobj.Obj("query", jsonobj.Obj("ids", jsonobj.Strings(targetID)), "count_only", true)
 	if !jsonobj.IsUndefined(localeName) {
@@ -370,7 +370,7 @@ func assertTargetKyouExists(ctx *CallContext, targetID string, kind string, loca
 }
 
 // describeTargetNotFound は add_tag / add_text の「対象の記録が無い」（error_kind not_found）を、
-// target_id を名指しした文言で包み直す。それ以外はそのまま返す。
+// target_id が原因だと分かる文言のエラーに作り直す。それ以外はそのまま返す。
 func describeTargetNotFound(err error, targetID string, kind string) error {
 	apiErr, ok := AsGkillApiError(err)
 	if !ok {
@@ -411,7 +411,7 @@ func softDeleteOne(ctx *CallContext, entry *jsonobj.Object, deleting bool, local
 		}
 		return nil, Errorf("Unsupported data_type for %s: %s", verb, dataType)
 	}
-	// 1. 現在値を取る（データ欄を落とさずに patch するため）
+	// 1. 現在値を取る（データ欄を失わずに patch するため）
 	getResponse, err := ctx.callApi(target.GetEndpoint, jsonobj.Obj("id", id))
 	if err != nil {
 		return nil, err
@@ -424,7 +424,7 @@ func softDeleteOne(ctx *CallContext, entry *jsonobj.Object, deleting bool, local
 	if current == nil {
 		current = jsonobj.New()
 	}
-	// 無意味な版を積まない。
+	// 無意味なバージョンを増やさない。
 	if deleting && jsTruthy(current.Value("is_deleted")) {
 		return nil, Errorf("Entity is already deleted: %s (nothing changed; read it with gkill_get_kyou_history or undo with gkill_restore_kyou)", id)
 	}
@@ -460,7 +460,7 @@ func softDeleteOne(ctx *CallContext, entry *jsonobj.Object, deleting bool, local
 }
 
 // CascadeDeleteDataTypes は連鎖削除の起点にできる種別（gkill の usecase.CascadeDeleteEntityOf と同じ集合）。
-// 付随データ（tag / text / notification）は連鎖の意味が無いので、cascade の既定のまま1件だけ消す。
+// 付随データ（tag / text / notification）は連鎖の意味が無いので、cascade のデフォルトのまま1件だけ消す。
 var CascadeDeleteDataTypes = NewStringSet("kmemo", "urlog", "nlog", "lantana", "timeis", "mi", "kc", "idf", "rekyou", "mirekyou")
 
 // cascadeDeleteOne は記録1件を、付いているタグ・テキスト・通知と、参照しているリポスト・タスク化ごと消す。
@@ -503,8 +503,8 @@ func describeCascadeDeleteError(err error, id string, dataType string) error {
 	return NewGkillApiError(apiErr.Message+" Nothing was deleted: the cascade is one transaction, so either everything goes or nothing does.", apiErr.Detail)
 }
 
-// runSoftDeleteTargets は単件と一括の両方を捌く。一括は直列に回し、途中で失敗しても止めない。
-// 削除は既定で連鎖する（cascade）。一括の中で、先の連鎖が既に消した id は消し直さず ok と deleted_by_cascade_of で返す。
+// runSoftDeleteTargets は単件と一括の両方を処理する。一括は1件ずつ順に実行し、途中で失敗しても止めない。
+// 削除はデフォルトで連鎖する（cascade）。一括の中で、先の連鎖が既に消した id は消し直さず ok と deleted_by_cascade_of で返す。
 func runSoftDeleteTargets(ctx *CallContext, normalized *jsonobj.Object, deleting bool) (*jsonobj.Object, error) {
 	targets := arrayOrEmpty(normalized.Value("targets"))
 	localeName := normalized.Value("locale_name")
@@ -635,7 +635,7 @@ func dispatchWriteToolCall(ctx *CallContext, name string, args any) (*jsonobj.Ob
 			"urlog", urlog,
 			"want_response_kyou", true,
 			"locale_name", normalized.Value("locale_name"),
-			// fetch_metadata / fetch_favicon (既定 true) を Go 側の抑止フラグへ反転して写す。
+			// fetch_metadata / fetch_favicon (デフォルト true) を Go 側の抑止フラグへ、値を逆にして渡す。
 			"skip_fetch_metadata", normalized.Value("fetch_metadata") == false,
 			"skip_fetch_favicon", normalized.Value("fetch_favicon") == false,
 		))
@@ -709,13 +709,13 @@ func dispatchWriteToolCall(ctx *CallContext, name string, args any) (*jsonobj.Ob
 		if err != nil {
 			return nil, err
 		}
-		// allow_create_board:false のときだけ、指定された板名を実在の板と照合する。
+		// allow_create_board:false のときだけ、指定されたボード名を実在のボードか確かめる。
 		if normalized.Value("allow_create_board") == false && normalized.Defined("board_name") {
 			if err := assertBoardExists(ctx, jsString(normalized.Value("board_name")), normalized.Value("locale_name")); err != nil {
 				return nil, err
 			}
 		}
-		// board_name 未指定ならアカウントの既定板へ入れる（空文字のまま送ると名前の無い板に積まれる）。
+		// board_name 未指定ならアカウントのデフォルトボードへ入れる（空文字のまま送ると名前の無いボードにたまる）。
 		var boardName any
 		if normalized.Defined("board_name") {
 			boardName = normalized.Value("board_name")
@@ -811,13 +811,13 @@ func dispatchWriteToolCall(ctx *CallContext, name string, args any) (*jsonobj.Ob
 			"kftl_text", normalized.Value("kftl_text"),
 			"locale_name", normalized.Value("locale_name"),
 			"idempotency_key", normalized.Value("idempotency_key"),
-			// create_app は送らない（gkill の既定 gkill_kftl = 手打ちのメモ帳と同じ）。端末欄だけ MCP の値にする。
+			// create_app は送らない（gkill のデフォルト gkill_kftl = 手で入力したメモ帳と同じ）。端末欄だけ MCP の値にする。
 			"create_device", WriteDevice,
 		))
 		if err != nil {
 			return nil, err
 		}
-		// created は「実際に書かれたもの」。replayed:true は冪等キーで畳んだ再送（ADR-0510）。
+		// created は「実際に書かれたもの」。replayed:true は再送の重複を防ぐキーでまとめた再送（ADR-0510）。
 		messages := response.Value("messages")
 		if !jsTruthy(messages) {
 			messages = []any{}
@@ -867,7 +867,7 @@ func dispatchWriteToolCall(ctx *CallContext, name string, args any) (*jsonobj.Ob
 		if err != nil {
 			return nil, err
 		}
-		// gkill の応答のキーは added_re_kyou（更新は updated_rekyou）なので、この口の語彙（added_<data_type>）に揃える
+		// gkill の応答のキーは added_re_kyou（更新は updated_rekyou）なので、この API で使う名前（added_<data_type>）に揃える
 		return jsonobj.Obj("added_rekyou", nullValue(response.Value("added_re_kyou")), "added_kyou", nullValue(response.Value("added_kyou"))), nil
 
 	case "gkill_add_mirekyou":
@@ -878,7 +878,7 @@ func dispatchWriteToolCall(ctx *CallContext, name string, args any) (*jsonobj.Ob
 		if err := assertTargetKyouExists(ctx, jsString(normalized.Value("target_id")), "mirekyou", normalized.Value("locale_name")); err != nil {
 			return nil, err
 		}
-		// 板の扱いは gkill_add_mi と同じ（allow_create_board:false のときだけ照合、未指定なら既定板）
+		// ボードの扱いは gkill_add_mi と同じ（allow_create_board:false のときだけ確認、未指定ならデフォルトボード）
 		if normalized.Value("allow_create_board") == false && normalized.Defined("board_name") {
 			if err := assertBoardExists(ctx, jsString(normalized.Value("board_name")), normalized.Value("locale_name")); err != nil {
 				return nil, err
@@ -1016,7 +1016,7 @@ func summarizeWriteToolPayloadBody(name string, payload *jsonobj.Object) (string
 	case "gkill_submit_kftl":
 		created := arrayOrEmpty(payload.Value("created"))
 		if jsTruthy(payload.Value("replayed")) {
-			// 畳んだ再送。created は元の送信の控えで、今回は1件も書いていない。
+			// まとめた再送。created は元の送信の結果の記録で、今回は1件も書いていない。
 			return "KFTL replay folded: " + itoa(len(created)) + " record(s) of the original submission returned again (replayed:true, nothing written this time).", true
 		}
 		if len(created) == 0 {

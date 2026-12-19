@@ -1,6 +1,6 @@
 package gkill_server_api
 
-// 出力 HTML へメディア（画像・動画・添付ファイル）と IDF のテキスト本文を焼き込む。
+// 出力 HTML へメディア（画像・動画・添付ファイル）と IDF のテキスト本文を埋め込む。
 //
 // **新しい読み出し経路を書かないこと。** サムネイルの生成・動画のポスター・原寸の配信は
 // どれも rep の HandleFileServe が持っている1実装で、同じ判定をもう一度書くと
@@ -26,15 +26,15 @@ import (
 
 const (
 	// exportThumbQuery はクライアントの build_media_url と同じ形。
-	// ここを変えると焼き込みの鍵が画面の引き方と食い違い、**出力 HTML が通信してしまう**。
+	// ここを変えると埋め込みデータのキーが画面側の探し方と食い違い、**出力 HTML が通信してしまう**。
 	exportThumbQuery      = "thumb=400x400"
 	exportVideoThumbQuery = "is_video=true&thumb=400x400"
 
 	// exportTextBudgetBytes は IDF のテキスト / Markdown 本文に使える生バイトの上限。
-	// テキストは軽いので、メディアとは別枠にする（埋め込まないを選んでも本文は焼く）。
+	// テキストは軽いので、メディアとは別枠にする（埋め込まないを選んでも本文は埋め込む）。
 	exportTextBudgetBytes = 8 * 1024 * 1024
 
-	// exportMediaKindDropped は予算に収まらず中身を入れなかった印。
+	// exportMediaKindDropped は容量の上限を超えて中身を入れなかったことを表す値。
 	// 出力先はこれを見て「含まれていません」の代わりを出す。
 	exportMediaKindDropped = "dropped"
 )
@@ -106,7 +106,7 @@ func idfRepsByName(ctx context.Context, repositories *reps.GkillRepositories) (m
 	return byName, nil
 }
 
-// isExportTextFile は本文を焼き込む対象かを返す。
+// isExportTextFile は本文を埋め込む対象かを返す。
 //
 // **クライアントの判定と同じにすること**（use-idf-kyou-view.ts の is_text / is_markdown、
 // markdown-to-html.ts の MARKDOWN_EXTENSIONS）。ずれると「画面には出るのに本文だけ空」になる。
@@ -121,9 +121,9 @@ func isExportTextFile(idf reps.IDFKyou) bool {
 	return false
 }
 
-// collectExportMedia はメディアと IDF のテキスト本文を焼き込む。
+// collectExportMedia はメディアと IDF のテキスト本文を埋め込む。
 //
-// 予算に収まらなかったものは焼かずに警告へ回す（画面は出る。その記録のメディアが出ないだけ）。
+// 容量の上限を超えたものは埋め込まずに警告を出す（画面は出る。その記録のメディアが出ないだけ）。
 // 関連時刻の新しい順に詰めるので、payload.IDFKyous は検索の並び（新しい順）のままで渡すこと。
 // sidecar が nil でなければ、メディアは data: URI ではなく同名フォルダの相対パスで参照する。
 func (g *GkillServerAPI) collectExportMedia(ctx context.Context, request *req_res.ExportKyouHTMLRequest, repositories *reps.GkillRepositories, payload *exportedKyouPayload, sidecar *exportSidecar) ([]*message.GkillMessage, error) {
@@ -132,7 +132,7 @@ func (g *GkillServerAPI) collectExportMedia(ctx context.Context, request *req_re
 		return warnings, nil
 	}
 
-	// 予算は利用者がダイアログで決める。0 や負なら既定にする
+	// 上限は利用者がダイアログで決める。0 や負ならデフォルトにする
 	mediaBudget := int(request.MediaBudgetBytes)
 	if request.MediaBudgetBytes <= 0 {
 		mediaBudget = int(req_res.ExportDefaultMediaBudgetBytes)
@@ -142,8 +142,8 @@ func (g *GkillServerAPI) collectExportMedia(ctx context.Context, request *req_re
 		itemLimit = int(req_res.ExportDefaultMediaItemLimitBytes)
 	}
 
-	// 予算に収まらなかった鍵を「落とした」として焼き込む。
-	// 鍵ごと落とすと出力先で「焼き込まれていない」と区別がつかない
+	// 容量の上限を超えたもののキーを「含めなかった」として埋め込む。
+	// キーごと消すと出力先で「埋め込まれていない」と区別がつかない
 	markDropped := func(key string) {
 		if _, already := payload.Media[key]; already {
 			return
@@ -172,9 +172,9 @@ func (g *GkillServerAPI) collectExportMedia(ctx context.Context, request *req_re
 			continue
 		}
 
-		// テキスト / Markdown の本文。**バイト列のまま焼く**（文字コードの判定は
+		// テキスト / Markdown の本文。**バイト列のまま埋め込む**（文字コードの判定は
 		// クライアントの detect_and_decode_text が唯一の判定者。ADR-0416）。
-		// メディアを埋め込まない指定でも焼く（これが無いと本文が空になる）
+		// メディアを埋め込まない指定でも埋め込む（これが無いと本文が空になる）
 		if isExportTextFile(idf) {
 			if _, already := payload.IDFTextContents[idf.ID]; already {
 				continue
@@ -202,10 +202,10 @@ func (g *GkillServerAPI) collectExportMedia(ctx context.Context, request *req_re
 		}
 
 		// 添付ファイル（画像でも動画でもないもの。音声・PDF・ZIP など）。
-		// **本体を焼かないと、出力先でリンクを踏んでもブラウザの
+		// **本体を埋め込まないと、出力先でリンクを開いてもブラウザの
 		// 「ファイルが見つかりません」になる**（/files/ は渡した相手には存在しない）。
-		// サムネイルという概念が無いので、MediaMode がサムネイルのみでも本体を焼く。
-		// 1件が予算を食い潰さないよう、上限を超えるものは丸ごと落として警告へ回す。
+		// サムネイルという概念が無いので、MediaMode がサムネイルのみでも本体を埋め込む。
+		// 1件が全体の上限を使い切らないよう、1件の上限を超えるものは含めずに警告を出す。
 		if !idf.IsImage && !idf.IsVideo {
 			if _, already := payload.Media[idf.FileURL]; already {
 				continue
@@ -229,7 +229,7 @@ func (g *GkillServerAPI) collectExportMedia(ctx context.Context, request *req_re
 			continue
 		}
 
-		// サムネイル。鍵はクライアントの build_media_url と同じ形にする
+		// サムネイル。キーはクライアントの build_media_url と同じ形にする
 		thumbQuery := exportThumbQuery
 		if idf.IsVideo {
 			thumbQuery = exportVideoThumbQuery
@@ -239,7 +239,7 @@ func (g *GkillServerAPI) collectExportMedia(ctx context.Context, request *req_re
 			body, err := readRepFileBytes(ctx, idfRep, escapedRel, thumbQuery)
 			if err != nil {
 				// サムネイルは作れないことがある（ffmpeg が無い・デコードできない）。
-				// 画面は出るので、落として警告に回す
+				// 画面は出るので、含めずに警告を出す
 				logExportMediaReadFailure(ctx, idf, err)
 				failedMedia++
 			} else if len(body) > itemLimit || mediaUsed+len(body) > mediaBudget {
@@ -258,7 +258,7 @@ func (g *GkillServerAPI) collectExportMedia(ctx context.Context, request *req_re
 			continue
 		}
 
-		// 原寸。件数しだいで容易に巨大になるので、予算に当たったらそこで止める
+		// 原寸。件数しだいで容易に巨大になるので、容量の上限に達したらそこで止める
 		if _, already := payload.Media[idf.FileURL]; already {
 			continue
 		}

@@ -8,7 +8,7 @@ import (
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 )
 
-// TimeIsTempRepository はTX確定前のTimeIsを置く一時リポジトリが満たす契約です。
+// TimeIsTempRepository はTX確定前のTimeIsを置く一時リポジトリが実装するインターフェースです。
 //
 // 実体は利用者ごとの一時DB（--cache_in_memory=true ならインメモリ、falseなら
 // caches/temp_cache/{userID}_temp_.db）のTIMEIS表で、通常の列に加えて
@@ -20,32 +20,32 @@ import (
 // TX_ID で絞り込まないうえ、現状のSQLite3実装は共有の一時DBハンドルではなく
 // "time_is_temp" という名前のDBを開くため、no such table エラーになります。
 type TimeIsTempRepository interface {
-	// FindKyous の契約は Repository.FindKyous を参照。
+	// FindKyous の仕様は Repository.FindKyous を参照。
 	FindKyous(ctx context.Context, query *find.FindQuery) (map[string][]Kyou, error)
 
-	// GetKyou の契約は Repository.GetKyou を参照。
+	// GetKyou の仕様は Repository.GetKyou を参照。
 	GetKyou(ctx context.Context, id string, updateTime *time.Time) (*Kyou, error)
 
-	// GetKyouHistories の契約は Repository.GetKyouHistories を参照。
+	// GetKyouHistories の仕様は Repository.GetKyouHistories を参照。
 	GetKyouHistories(ctx context.Context, id string) ([]Kyou, error)
 
-	// GetPath の契約は Repository.GetPath を参照。
+	// GetPath の仕様は Repository.GetPath を参照。
 	// DBハンドルを外から渡される作りで自分のファイルを持たないため、sqlite3実装は常にエラーを返します。
 	GetPath(ctx context.Context, id string) (string, error)
 
 	// UpdateCache は一時リポジトリではキャッシュを持たないため何も作り直しません。
-	// 契約は Repository.UpdateCache を参照。
+	// 仕様は Repository.UpdateCache を参照。
 	UpdateCache(ctx context.Context) error
 
-	// GetLatestDataRepositoryAddress の契約は Repository.GetLatestDataRepositoryAddress を参照。
+	// GetLatestDataRepositoryAddress の仕様は Repository.GetLatestDataRepositoryAddress を参照。
 	// 未確定データは最新版の所在に含めないため、sqlite3実装は常にエラーを返します。
 	GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error)
 
-	// GetRepName の契約は Repository.GetRepName を参照。
+	// GetRepName の仕様は Repository.GetRepName を参照。
 	// sqlite3実装は固定値 "timeis_temp" を返します。
 	GetRepName(ctx context.Context) (string, error)
 
-	// Close の契約は Repository.Close を参照。
+	// Close の仕様は Repository.Close を参照。
 	// 一時DBは全一時リポジトリで共有しているため、通常のライフサイクルでは呼ばれません。
 	Close(ctx context.Context) error
 
@@ -61,7 +61,7 @@ type TimeIsTempRepository interface {
 	GetTimeIsHistories(ctx context.Context, id string) ([]TimeIs, error)
 
 	// AddTimeIsInfo は timeis を (txID, userID, device) 付きで一時DBに追記します。
-	// 追記専用なので、同一IDの更新は新しい UPDATE_TIME の版を足すことで表します。
+	// 追記専用なので、同一IDの更新は新しい UPDATE_TIME のバージョンを足すことで表します。
 	// 計測中で EndTime が nil のTimeIsはそのままNULLとして格納します。
 	AddTimeIsInfo(ctx context.Context, timeis TimeIs, txID string, userID string, device string) error
 
@@ -71,7 +71,7 @@ type TimeIsTempRepository interface {
 	GetKyousByTXID(ctx context.Context, txID string, userID string, device string) ([]Kyou, error)
 
 	// GetTimeIssByTXID は (txID, userID, device) が一致する一時データをすべて返します。
-	// バージョンの絞り込みはしないので、同一IDに複数版があればすべて含みます。
+	// バージョンの絞り込みはしないので、同一IDに複数のバージョンがあればすべて含みます。
 	// 該当0件はエラーではなく空スライスです。
 	GetTimeIssByTXID(ctx context.Context, txID string, userID string, device string) ([]TimeIs, error)
 
@@ -79,10 +79,10 @@ type TimeIsTempRepository interface {
 	// 本リポジトリの論理削除と違って物理削除で、該当0件でもエラーになりません。
 	DeleteByTXID(ctx context.Context, txID string, userID string, device string) error
 
-	// UnWrapTyped は TimeIsTempRepository 型のままリーフ実装へ平坦化します。
-	// 契約は Repository.UnWrap を参照。
+	// UnWrapTyped は TimeIsTempRepository 型のままリーフ実装まで展開します。
+	// 仕様は Repository.UnWrap を参照。
 	UnWrapTyped() ([]TimeIsTempRepository, error)
 
-	// UnWrap の契約は Repository.UnWrap を参照。
+	// UnWrap の仕様は Repository.UnWrap を参照。
 	UnWrap() ([]Repository, error)
 }

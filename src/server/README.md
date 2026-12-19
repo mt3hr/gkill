@@ -49,7 +49,7 @@ server/
         ├── common/            # 共有初期化・ログ・オプション
         ├── gkill/             # デスクトップアプリ (go-astilectron)
         ├── gkill_server/      # HTTP サーバ
-        ├── gkill_launcher/    # 窓なしの起動用 exe（Windows のログオン時タスク用）
+        ├── gkill_launcher/    # ウィンドウなしの起動用 exe（Windows のログオン時タスク用）
 ```
 
 ## 設計思想

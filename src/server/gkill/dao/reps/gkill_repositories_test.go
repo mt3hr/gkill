@@ -15,16 +15,16 @@ import (
 
 // GkillRepositoriesはユーザ+デバイス単位で共有され、
 // 検索(FindKyous)と追加/更新(usecase, handle_commit_tx)の両方から同時に触られる。
-// 最新版アドレスのmapを素のまま公開していたころは
+// 最新版アドレスのmapをロックなしでそのまま公開していたころは
 // 「rykvの自動更新中にKFTLで投稿する」「タブを2枚開く」だけで
-// concurrent map read and map write に当たり、
-// recoverできないfatal errorでサーバプロセスごと落ちていた。
+// concurrent map read and map write が起き、
+// recoverできないfatal errorでサーバプロセスごと異常終了していた。
 //
 // 以下のテストは -race で検出させることを狙っている。
-// 通常実行でも運が悪ければfatal errorで落ちるので、素通りしたことが即OKではない。
+// 通常実行でも運が悪ければfatal errorで異常終了するので、問題なく通っただけでOKではない。
 
 // TestGkillRepositories_LatestDataAddressesConcurrentReadWrite は
-// 1件ずつの読み書きが並行しても壊れないことを確認する。
+// 1件ずつの読み書きが並行しても異常終了しないことを確認する。
 func TestGkillRepositories_LatestDataAddressesConcurrentReadWrite(t *testing.T) {
 	repositories := &GkillRepositories{}
 
@@ -67,9 +67,9 @@ func TestGkillRepositories_LatestDataAddressesConcurrentReadWrite(t *testing.T) 
 
 // TestGkillRepositories_LatestDataAddressesConcurrentReplace は
 // map全体の差し替え(検索開始時のキャッシュ再取得)と個別の読み書きが
-// 並行しても壊れないことを確認する。
+// 並行しても異常終了しないことを確認する。
 // 差し替えはmapのヘッダごと入れ替わるので、読み手が旧mapを見ている最中に
-// 書き手が新mapへ切り替えると特に壊れやすい。
+// 書き手が新mapへ切り替えると特に問題が起きやすい。
 func TestGkillRepositories_LatestDataAddressesConcurrentReplace(t *testing.T) {
 	repositories := &GkillRepositories{}
 	repositories.SetLatestDataRepositoryAddresses(map[string]gkill_cache.LatestDataRepositoryAddress{
@@ -108,7 +108,7 @@ func TestGkillRepositories_LatestDataAddressesConcurrentReplace(t *testing.T) {
 // TestGkillRepositories_SetLatestDataAddressInitializesNilMap は、
 // 検索を一度も通していない状態(mapがnil)で追加操作が来ても
 // nil mapへの代入でpanicしないことを確認する。
-// 実際に「初回検索前にKFTLで投稿する」経路でこれを踏む。
+// 実際に「初回検索前にKFTLで投稿する」経路でこれが起きる。
 func TestGkillRepositories_SetLatestDataAddressInitializesNilMap(t *testing.T) {
 	repositories := &GkillRepositories{}
 
@@ -125,12 +125,12 @@ func TestGkillRepositories_SetLatestDataAddressInitializesNilMap(t *testing.T) {
 
 // GkillRepositories.FindTags / FindTexts は「IDs未指定なら最新版のIDで補完する」。
 // この補完条件は len(IDs)==0 も含んでいたが、FindQueryのUse*フラグ全廃で
-// 「nil=未使用 / 非nil空=明示的に0件指定」の意味論になったため IDs==nil のみになった。
-// 非nil空で補完してしまうと「0件指定」が「全件」に化けるので、
-// nil と 非nil空 の両方を固定する。
+// 「nil=未使用 / 非nil空=明示的に0件指定」の意味になったため IDs==nil のみになった。
+// 非nil空で補完してしまうと「0件指定」が「全件」に変わってしまうので、
+// nil と 非nil空 の両方を確かめる。
 //
-// nilで補完が効いていることも一緒に見ないと、
-// 「補完が丸ごと壊れていて常に0件」でも空スライス側のテストだけは通ってしまう。
+// nilで補完が働いていることも一緒に見ないと、
+// 「補完がまったく働かず常に0件」でも空スライス側のテストだけは通ってしまう。
 
 // newIDsSemanticsRepositories は Tag rep / Text rep と最新版アドレスDAOを1本ずつ持つ
 // 最小構成の GkillRepositories を返す。repNameはファイル名から決まるので tag / text になる。
@@ -233,7 +233,7 @@ func TestGkillRepositoriesFindTexts_EmptyIDsIsExplicitZeroHit(t *testing.T) {
 // 検索候補に0件しか返さない項目が溜まっていた。
 //
 // フィルタは GkillRepositories（rep の集約）の層にあるので、
-// キャッシュrepか素のrepかでは挙動が変わらない。判定に使う最新版アドレス表は
+// キャッシュrepかキャッシュしないrepかでは挙動が変わらない。判定に使う最新版アドレス表は
 // UpdateCache の Phase2 が IS_DELETED を行から読み直して埋めるので、
 // キャッシュONでも同じ値になる。
 // ---------------------------------------------------------------------------
@@ -272,7 +272,7 @@ func TestGkillRepositoriesGetAllTagNames_DropsTagsWhoseTargetIsDeleted(t *testin
 		t.Fatalf("GetAllTagNames failed: %v", err)
 	}
 	if len(names) != 1 || names[0] != "生きているタグ" {
-		t.Errorf("対象が削除済みのタグは語彙から落ちるはず: got %v", names)
+		t.Errorf("対象が削除済みのタグは候補から除外されるはず: got %v", names)
 	}
 }
 
@@ -281,7 +281,7 @@ func TestGkillRepositoriesGetAllTagNames_KeepsTagsWhoseTargetIsNotInTheAddressTa
 	repositories := newIDsSemanticsRepositories(t)
 
 	// プラグインや git の記録は最新版アドレス表に載らない。
-	// 載っていないことを「削除済み」と読むと語彙が黙って痩せる
+	// 載っていないことを「削除済み」と読むと候補の語がエラーも出ずに欠ける
 	orphanTag := makeTag("tag-orphan-001", "target-not-in-address-table", "表に載らない対象のタグ")
 	if err := repositories.TagReps[0].AddTagInfo(ctx, orphanTag); err != nil {
 		t.Fatalf("AddTagInfo failed: %v", err)
@@ -326,10 +326,10 @@ func TestGkillRepositoriesGetAllTagNamesIncludingDeletedTargets_KeepsEverything(
 
 // 2巡目の指摘 事象10: 1つの応答の中で種別名が食い違っていた
 // （updated_mi は mi_check、updated_kyou は mi_create）。
-// Mi の5射影は同じ1行から SQL が合成するラベルで、MI テーブルに DATA_TYPE 列は無い。
-// 5つとも UPDATE_TIME が同着なので、素の MaxFunc は SQLite の UNION 出力順に従っていた。
+// Mi の5種類の行は同じ1行から SQL が合成するラベルで、MI テーブルに DATA_TYPE 列は無い。
+// 5つとも UPDATE_TIME が同着なので、MaxFunc をそのまま使うと SQLite の UNION 出力順に従っていた。
 func TestCompareMiProjectionPreference(t *testing.T) {
-	// 正準（作成時刻の射影）が勝つ。検索の既定 mi_sort_type=create_time と揃える
+	// 代表（作成時刻の行）が選ばれる。検索のデフォルト mi_sort_type=create_time と揃える
 	if compareMiProjectionPreference("mi_create", "mi_check") <= 0 {
 		t.Error("mi_create が mi_check に勝たない")
 	}
@@ -338,11 +338,11 @@ func TestCompareMiProjectionPreference(t *testing.T) {
 	}
 	// 同じなら差は無い
 	if compareMiProjectionPreference("mi_check", "mi_check") != 0 {
-		t.Error("同じ射影に差が出ている")
+		t.Error("同じ種類に差が出ている")
 	}
-	// どちらも正準でないなら順序を作らない（UpdateTime 側の判断に委ねる）
+	// どちらも代表の種類でないなら順序を作らない（UpdateTime 側の判断に委ねる）
 	if compareMiProjectionPreference("mi_check", "mi_limit") != 0 {
-		t.Error("正準でない射影同士に順序を作っている")
+		t.Error("代表でない種類同士に順序を作っている")
 	}
 }
 
@@ -350,13 +350,13 @@ func TestCompareMiProjectionPreference(t *testing.T) {
 type repNamesStubRep struct {
 	Repository
 	repName  string
-	repNames []string // nil なら RepNamesProvider を名乗らない
+	repNames []string // nil なら RepNamesProvider を実装しない
 }
 
 func (s *repNamesStubRep) GetRepName(_ context.Context) (string, error) { return s.repName, nil }
 func (s *repNamesStubRep) UnWrap() ([]Repository, error)                { return []Repository{s}, nil }
 
-// repNamesProviderStubRep は複数の rep 名を名乗るリーフ。
+// repNamesProviderStubRep は複数の rep 名を返すリーフ。
 type repNamesProviderStubRep struct{ repNamesStubRep }
 
 func (s *repNamesProviderStubRep) GetRepNames(_ context.Context) ([]string, error) {
@@ -364,11 +364,11 @@ func (s *repNamesProviderStubRep) GetRepNames(_ context.Context) ([]string, erro
 }
 
 // UnWrap は自分自身（外側の型）を返す。埋め込み側の UnWrap に任せると内側の型が返り、
-// RepNamesProvider を名乗らないリーフとして数えられてしまう。
+// RepNamesProvider を実装しないリーフとして数えられてしまう。
 func (s *repNamesProviderStubRep) UnWrap() ([]Repository, error) { return []Repository{s}, nil }
 
-// GetAllRepNames が RepNamesProvider の申告名を全部並べ、名乗らないリーフは GetRepName の1つになること。
-// プラグインが名乗った名前がここに載らないと、サイドバーの rep 一覧に出ず利用者が選べない。
+// GetAllRepNames が RepNamesProvider の申告名を全部並べ、申告しないリーフは GetRepName の1つになること。
+// プラグインが申告した名前がここに載らないと、サイドバーの rep 一覧に出ず利用者が選べない。
 // 1つのリーフが複数の名前を返しても集約が詰まらない（チャネル容量）ことも兼ねる。
 func TestGkillRepositoriesGetAllRepNames_IncludesDeclaredRepNames(t *testing.T) {
 	plugin := &repNamesProviderStubRep{repNamesStubRep{repName: "ArchivedGit", repNames: []string{"repo-beta", "repo-alpha", "repo-eta"}}}

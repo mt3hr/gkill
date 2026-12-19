@@ -43,7 +43,7 @@ func TestGzipMiddlewareCompressesAPIResponse(t *testing.T) {
 	}
 }
 
-// Accept-Encoding に gzip が無ければ素通しすること
+// Accept-Encoding に gzip が無ければ圧縮せずそのまま返すこと
 func TestGzipMiddlewareSkipsWhenNotAccepted(t *testing.T) {
 	handler := gzipMiddleware()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"messages":null}`))
@@ -62,7 +62,7 @@ func TestGzipMiddlewareSkipsWhenNotAccepted(t *testing.T) {
 }
 
 // /api/ 以外(ファイル配信・ZIP展開物)は圧縮しないこと。
-// 動画のRange配信や既圧縮メディアを壊さないための不変条件
+// 動画のRange配信や既圧縮メディアに影響しないために必ず守る条件
 func TestGzipMiddlewareSkipsNonAPIPaths(t *testing.T) {
 	for _, path := range []string{"/files/rep/movie.mp4", "/zip_cache/rep/x/1.png", "/rykv"} {
 		handler := gzipMiddleware()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

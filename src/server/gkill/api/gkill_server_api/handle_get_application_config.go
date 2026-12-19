@@ -22,7 +22,7 @@ import (
 // POST /api/get_application_config（wrapAuth）
 // req_res.GetApplicationConfigRequest / req_res.GetApplicationConfigResponse
 //
-// 設定がまだ無い利用者・端末の組み合わせでは、既定の設定を作成してから返します。
+// 設定がまだ無い利用者・端末の組み合わせでは、デフォルトの設定を作成してから返します。
 // 応答にはDBに保存された設定だけでなく、実行時にしか決まらない値
 // （管理者かどうか、ローカルアプリのセッションかどうか、バージョン情報、
 // プライベートIP、ホスト名、ブックマークレット用セッションID）も詰めて返します。

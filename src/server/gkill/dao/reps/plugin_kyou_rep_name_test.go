@@ -59,7 +59,7 @@ func (h *countingLogHandler) WithGroup(_ string) slog.Handler      { return h }
 // 不一致は「そのプラグインが返す全レコード」で起きるので、素直に出すと
 // 実データで数十万行のログになる（それ自体が検索を遅くする）。
 // 一度きりにしているのが warnedPluginRepNameMismatches の存在理由なので、
-// sync.Map を外しても他のテストは全部緑のまま通ってしまう。ここで固定する。
+// sync.Map を外しても他のテストは全部成功したまま通ってしまう。ここで確かめる。
 func TestWarnPluginRepNameMismatchOnce_WarnsOncePerPair(t *testing.T) {
 	const manifestRepName = "gkill_plugin_warn_once_test"
 	const actualRepName = "declared_by_plugin"
@@ -100,7 +100,7 @@ func TestWarnPluginRepNameMismatchOnce_WarnsOncePerPair(t *testing.T) {
 }
 
 // get_rep_name で申告済みの rep 名（rep_names）は不一致ではないので、警告しないこと。
-// zip の Git リポジトリを束ねるプラグインは manifest 名と違う名前を数十個名乗るのが正常で、
+// zip の Git リポジトリをまとめるプラグインは manifest 名と違う名前を数十個返すのが正常で、
 // そのたびに「不一致」と出すとログが誤報で埋まる。
 func TestConvertPluginKyouToKyouWith_DeclaredRepNameDoesNotWarn(t *testing.T) {
 	const manifestRepName = "gkill_plugin_declared_test"

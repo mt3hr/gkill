@@ -4,7 +4,7 @@ package mcp
 //
 // MCP は起動中の gkill_server への HTTP クライアントであって、本体の API・DAO を直接は使わない
 // （gkill-cli-ops スキル）。gkill/api を import すると embed 無しの go test が動かなくなり、
-// 循環 import の温床にもなる。ここでソースを走査して固定する。
+// 循環 import の原因にもなる。ここでソースをスキャンして固定する。
 
 import (
 	"go/parser"

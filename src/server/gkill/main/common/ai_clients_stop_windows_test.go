@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// TestStopMCPProcessesHelper は下のテストが起こす子プロセス（環境変数がある時だけ眠る。ふだんは飛ばす）。
+// TestStopMCPProcessesHelper は下のテストが起動する子プロセス（環境変数がある時だけ待ち続ける。ふだんはスキップする）。
 func TestStopMCPProcessesHelper(t *testing.T) {
 	if os.Getenv("GKILL_TEST_STOP_MCP_HELPER") != "1" {
 		t.Skip("TestStopMCPProcessesStopsOnlyMCPOfSameExe の子プロセス用")
@@ -19,7 +19,7 @@ func TestStopMCPProcessesHelper(t *testing.T) {
 }
 
 // 同じ exe で `mcp` を動かしているプロセスだけを止め、待ち受けるサーバ（mcp の無いコマンドライン）と自分は止めない。
-// AI アプリが起こした MCP サーバが exe を掴んでいると、インストーラーが exe を上書きもアンインストールもできない。
+// AI アプリが起動した MCP サーバが exe を使用中だと、インストーラーが exe を上書きもアンインストールもできない。
 func TestStopMCPProcessesStopsOnlyMCPOfSameExe(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -27,7 +27,7 @@ func TestStopMCPProcessesStopsOnlyMCPOfSameExe(t *testing.T) {
 	}
 	start := func(args ...string) *exec.Cmd {
 		cmd := exec.Command(exe, append([]string{"-test.run=^TestStopMCPProcessesHelper$", "--"}, args...)...)
-		// gkill_server の引数は "--" の後ろに置く（テストの実行ファイルが知らない引数で止まらないように）
+		// gkill_server の引数は "--" の後ろに置く（テストの実行ファイルが未対応の引数で止まらないように）
 		cmd.Env = append(os.Environ(), "GKILL_TEST_STOP_MCP_HELPER=1")
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)

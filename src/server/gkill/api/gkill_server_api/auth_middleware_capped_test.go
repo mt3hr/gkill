@@ -4,7 +4,7 @@ package gkill_server_api
 // ルート表（apiRoutes）のボディ付き無認証経路がすべて上限つきで登録されていることの検査。
 //
 // 指摘 F-002: wrapNoAuth の経路は認証ミドルウェアを通らないため
-// readAuthBody の 32MB 上限が効かず、未認証の無制限ボディがそのままヒープへ載っていた。
+// readAuthBody の 32MB 上限が適用されず、未認証の無制限ボディがそのままメモリに読み込まれていた。
 
 import (
 	"bufio"
@@ -125,8 +125,8 @@ func TestWrapNoAuthCapped_SlowBodyIsCutByReadDeadline(t *testing.T) {
 
 // 本番の応答経路は accessLog の responseRecorder と gzip の gzipResponseWriter が
 // ResponseWriter を包む。どちらかが Unwrap を欠くと http.ResponseController が
-// SetReadDeadline を底の *http.response まで辿れず、wrapNoAuthCapped の
-// スローボディ打ち切りが本番でだけ静かに無効になる（素の httptest では検出できない）。
+// SetReadDeadline が元の *http.response まで届かず、wrapNoAuthCapped の
+// スローボディ打ち切りが本番でだけ、エラーも出ずに無効になる（単純な httptest では検出できない）。
 func TestResponseWriterWrappersUnwrapForResponseController(t *testing.T) {
 	deadlineErr := make(chan error, 1)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -144,16 +144,16 @@ func TestResponseWriterWrappersUnwrapForResponseController(t *testing.T) {
 	}
 	_ = res.Body.Close()
 	if err := <-deadlineErr; err != nil {
-		t.Errorf("SetReadDeadline がラッパ越しに効かない（Unwrap の欠落）: %v", err)
+		t.Errorf("SetReadDeadline がラッパ越しに働かない（Unwrap の欠落）: %v", err)
 	}
 }
 
 // ルート表（apiRoutes）の無認証経路がすべてボディ上限つきで登録されていることを固定する。
-// 素の wrapNoAuth（bodyNone）に残ってよいのはボディを読まない経路だけ。
+// 上限の無い wrapNoAuth（bodyNone）に残ってよいのはボディを読まない経路だけ。
 // ボディ付きの経路を bodyNone で足すと、未認証の無制限ボディがそのままヒープへ載る
 // （目の前ではエラーにならない）。validateAPIRoutes が起動時にも同じ検査をするが、
 // アップロード3本が大容量側の上限であること・それ以外が 32MB 側であることは表の意図なので
-// ここで名指しで固定する。
+// ここで名前を挙げて確かめる。
 func TestAPIRoutesNoAuthBodyRoutesAreCapped(t *testing.T) {
 	gkillAPI := &GkillServerAPI{}
 	routes := gkillAPI.apiRoutes()
@@ -186,7 +186,7 @@ func TestAPIRoutesNoAuthBodyRoutesAreCapped(t *testing.T) {
 			}
 		default:
 			if rt.Body != bodyAuth {
-				t.Errorf("%s が素の wrapNoAuth 相当で登録されている。ボディを読む無認証経路は bodyAuth を使うこと（指摘 F-002）", rt.Path)
+				t.Errorf("%s が上限の無い wrapNoAuth 相当で登録されている。ボディを読む無認証経路は bodyAuth を使うこと（指摘 F-002）", rt.Path)
 			}
 		}
 	}

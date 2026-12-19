@@ -38,9 +38,9 @@ import (
 var apiTestMu sync.Mutex
 
 // cacheInMemoryForTest は次に立てるテストサーバの --cache_in_memory を決める。
-// 既定は false。本番の既定は true で、その場合 Reps がキャッシュ実装に差し替わり
+// デフォルトは false。本番のデフォルトは true で、その場合 Reps がキャッシュ実装に差し替わり
 // 書き込み経路も変わるため、そこでしか出ない不具合がある。
-// 本番既定を再現したいテストは setup より前に useCacheInMemory(t) を呼ぶこと。
+// 本番デフォルトを再現したいテストは setup より前に useCacheInMemory(t) を呼ぶこと。
 var cacheInMemoryForTest = false
 
 func useCacheInMemory(t *testing.T) {
@@ -721,7 +721,7 @@ func TestAuthMiddleware_RejectsInvalidSession(t *testing.T) {
 						t.Fatalf("%s: 不正なセッションを受け入れてしまっている", ep.path)
 					}
 					if result.Errors[0].ErrorCode != message.AccountSessionNotFoundError {
-						t.Errorf("error code = %s, want %s (認証以外の理由で落ちている可能性がある: %s)",
+						t.Errorf("error code = %s, want %s (認証以外の理由で失敗している可能性がある: %s)",
 							result.Errors[0].ErrorCode, message.AccountSessionNotFoundError, result.Errors[0].ErrorMessage)
 					}
 				})
@@ -1917,7 +1917,7 @@ func TestHandleUpdateURLog_AllowsEditingLegacyNonHTTPRecord(t *testing.T) {
 	}
 }
 
-// 前後の空白は保存の前に落とす。残すと、見た目が同じ URL が別の URL として残る。
+// 前後の空白は保存の前に取り除く。残すと、見た目が同じ URL が別の URL として残る。
 func TestHandleAddURLog_TrimsURL(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -2210,7 +2210,7 @@ func TestHandleAddNotification_AndGetNotificationsByTargetID(t *testing.T) {
 	}
 }
 
-// addTestNotification はKmemoを1件作り、そこに通知を1件ぶら下げる。
+// addTestNotification はKmemoを1件作り、そこに通知を1件付ける。
 // 作った通知（サーバに送ったままの値）を返す。
 func addTestNotification(t *testing.T, tsURL, sessionID, content string) reps.Notification {
 	t.Helper()
@@ -2248,7 +2248,7 @@ func addTestNotification(t *testing.T, tsURL, sessionID, content string) reps.No
 	return notification
 }
 
-// getNotificationsByTargetID は対象IDにぶら下がる通知を取り直す。
+// getNotificationsByTargetID は対象IDに付いた通知を取り直す。
 func getNotificationsByTargetID(t *testing.T, tsURL, sessionID, targetID string) []reps.Notification {
 	t.Helper()
 
@@ -2289,7 +2289,7 @@ func updateNotification(t *testing.T, tsURL, sessionID string, notification reps
 
 // 通知の更新。GUIの「通知編集」がこの経路を通る。
 //
-// キャッシュ有無の両方で回す。本番の既定は --cache_in_memory=true で、
+// キャッシュ有無の両方で回す。本番のデフォルトは --cache_in_memory=true で、
 // Reps がキャッシュ実装に差し替わると読み書きの経路が変わるため、
 // 片方だけ通ることがある。
 func TestHandleUpdateNotification_ChangesContent(t *testing.T) {
@@ -2324,7 +2324,7 @@ func TestHandleUpdateNotification_ChangesContent(t *testing.T) {
 				t.Errorf("updated_notification.content = %q, want %q", updateResp.UpdatedNotification.Content, "更新後の通知")
 			}
 
-			// 取り直しても更新後の内容だけが見えること（古い版が残らないこと）
+			// 取り直しても更新後の内容だけが見えること（古いバージョンが残らないこと）
 			notifications := getNotificationsByTargetID(t, tsURL, sessionID, notification.TargetID)
 			if len(notifications) != 1 {
 				t.Fatalf("通知の件数 = %d, want 1: %+v", len(notifications), notifications)
@@ -2538,11 +2538,11 @@ func addTestMiReKyou(t *testing.T, tsURL, sessionID, targetID, board string) str
 
 // findKyousForMiBoard はMi画面と同じ条件（for_mi + ボード名）でKyouを検索する。
 //
-// クエリを find.FindQuery 構造体ではなく生のmapで組んでいるのは意図的。
+// クエリを find.FindQuery 構造体ではなくmapで組んでいるのは意図的。
 // MiCheckState / MiSortType の MarshalJSON が json.Marshal([]byte(s)) になっており
 // Goから送るとbase64（"all" → "YWxs"）になってしまうため、構造体経由だと
 // filterMiForMi のチェック状態判定に一致せず常に0件になる。
-// 実際のクライアント（TypeScript）は素の文字列を送るので、ここでも同じ形にする。
+// 実際のクライアント（TypeScript）はただの文字列を送るので、ここでも同じ形にする。
 func findKyousForMiBoard(t *testing.T, tsURL, sessionID, board string) []reps.Kyou {
 	t.Helper()
 
@@ -2730,8 +2730,8 @@ func TestHandleUpdateMiReKyou_Nonexistent_ReturnsError(t *testing.T) {
 
 // TestHandleGetKyous_MiReKyouResolvesTarget はMiReKyouの中核ロジックを確認する。
 //   - タスク化するとMi画面（for_mi）の検索結果に出ること
-//   - data_typeが mirekyou_ 接頭辞になること（クライアントが typed_mirekyou を引くのに使う）
-//   - ターゲットのKyouが論理削除されたら検索結果から落ちること
+//   - data_typeが mirekyou_ プレフィックスになること（クライアントが typed_mirekyou を取り出すのに使う）
+//   - ターゲットのKyouが論理削除されたら検索結果から除外されること
 func TestHandleGetKyous_MiReKyouResolvesTarget(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -2755,9 +2755,9 @@ func TestHandleGetKyous_MiReKyouResolvesTarget(t *testing.T) {
 	if found == nil {
 		t.Fatalf("MiReKyou %s がMi画面の検索結果にない", mireKyouID)
 	}
-	// data_type の接頭辞判定は "mi" より先に "mirekyou" を見る規約になっている
+	// data_type のプレフィックス判定は "mi" より先に "mirekyou" を見る決まりになっている
 	if !strings.HasPrefix(found.DataType, "mirekyou") {
-		t.Errorf("DataType = %q, want mirekyou 接頭辞", found.DataType)
+		t.Errorf("DataType = %q, want mirekyou プレフィックス", found.DataType)
 	}
 
 	// ターゲットのKmemoを論理削除する
@@ -3299,15 +3299,15 @@ func TestHandleAddAccount_Success(t *testing.T) {
 		t.Error("testuser should not be admin")
 	}
 
-	// 新しいアカウントは記録ビューから始まる（ADR-0423）。サーバ全体の既定値は rykv のまま
-	// （既定値は今いる利用者の新しい端末にも使われるので、変えると今いる利用者まで切り替わる）
+	// 新しいアカウントは記録ビューから始まる（ADR-0423）。サーバ全体のデフォルト値は rykv のまま
+	// （デフォルト値は今いる利用者の新しい端末にも使われるので、変えると今いる利用者まで切り替わる）
 	configs, err := gkillAPI.GkillDAOManager.ConfigDAOs.ApplicationConfigDAO.GetAllApplicationConfigs(ctx)
 	if err != nil {
 		t.Fatalf("GetAllApplicationConfigs failed: %v", err)
 	}
 	foundConfig := false
 	for _, config := range configs {
-		// DEVICE = "ALL" の組は端末をまたぐ欄（構造ツリー等）の入れ物で、DEFAULT_PAGE の行を持たず既定値で埋まる
+		// DEVICE = "ALL" の組は端末をまたぐ欄（構造ツリー等）を保存するためのもので、DEFAULT_PAGE の行を持たずデフォルト値で埋まる
 		if config.UserID != "testuser" || config.Device == "ALL" {
 			continue
 		}
@@ -3320,7 +3320,7 @@ func TestHandleAddAccount_Success(t *testing.T) {
 		t.Fatal("testuser の ApplicationConfig が作られていない")
 	}
 	if page := user_config.GetDefaultApplicationConfig("testuser", "testdevice").DefaultPage; page != "rykv" {
-		t.Errorf("既定値の DefaultPage = %q, want %q（今いる利用者の新しい端末が切り替わる）", page, "rykv")
+		t.Errorf("デフォルト値の DefaultPage = %q, want %q（今いる利用者の新しい端末が切り替わる）", page, "rykv")
 	}
 }
 
@@ -4990,7 +4990,7 @@ func TestHandleGetTextHistoriesByTextID(t *testing.T) {
 		Text: reps.Text{
 			ID:          textID,
 			TargetID:    kmemoID,
-			Text:        "テキスト履歴初版",
+			Text:        "テキスト履歴最初のバージョン",
 			RelatedTime: now,
 			CreateTime:  now,
 			CreateApp:   "test",
@@ -5011,7 +5011,7 @@ func TestHandleGetTextHistoriesByTextID(t *testing.T) {
 		Text: reps.Text{
 			ID:          textID,
 			TargetID:    kmemoID,
-			Text:        "テキスト履歴更新版",
+			Text:        "テキスト履歴更新バージョン",
 			RelatedTime: now,
 			CreateTime:  now,
 			CreateApp:   "test",
@@ -5087,7 +5087,7 @@ func TestHandleGetNotificationHistoriesByNotificationID(t *testing.T) {
 		Notification: reps.Notification{
 			ID:               notifID,
 			TargetID:         kmemoID,
-			Content:          "通知履歴初版",
+			Content:          "通知履歴最初のバージョン",
 			IsNotificated:    false,
 			NotificationTime: notifTime,
 			CreateTime:       now,
@@ -5109,7 +5109,7 @@ func TestHandleGetNotificationHistoriesByNotificationID(t *testing.T) {
 		Notification: reps.Notification{
 			ID:               notifID,
 			TargetID:         kmemoID,
-			Content:          "通知履歴更新版",
+			Content:          "通知履歴更新バージョン",
 			IsNotificated:    true,
 			NotificationTime: notifTime,
 			CreateTime:       now,
@@ -7090,7 +7090,7 @@ func TestHandleGetKyous_OnlyLatestData(t *testing.T) {
 		LocaleName: "en",
 		Kmemo: reps.Kmemo{
 			ID:          kmemoID,
-			Content:     "最新データテスト初版",
+			Content:     "最新データテスト最初のバージョン",
 			RelatedTime: now,
 			DataType:    "kmemo",
 			CreateTime:  now,
@@ -7111,7 +7111,7 @@ func TestHandleGetKyous_OnlyLatestData(t *testing.T) {
 		LocaleName: "en",
 		Kmemo: reps.Kmemo{
 			ID:          kmemoID,
-			Content:     "最新データテスト更新版",
+			Content:     "最新データテスト更新バージョン",
 			RelatedTime: now,
 			DataType:    "kmemo",
 			CreateTime:  now,
@@ -7697,7 +7697,7 @@ func TestHandleSubmitKFTLText_Nlog(t *testing.T) {
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
 
 	// 支出は「ーん → 店名 → 品名 → 金額」の順。以前このテストは店名と金額が逆で、
-	// 品名と金額の数が合わないぶんを黙って切り詰める挙動のせいで
+	// 品名と金額の数が合わないぶんを、エラーも出さずに切り詰める挙動のせいで
 	// 1件も書かないまま成功していた。いまは数が合わなければエラーになる
 	marker := fmt.Sprintf("kftl_nlog_test_%d", time.Now().UnixNano())
 	helperSubmitKFTLAndVerify(t, tsURL, sessionID, "ーん\nテスト店\n"+marker+"\n500")
@@ -7799,8 +7799,8 @@ func TestHandleSubmitKFTLText_TimeIsEnd(t *testing.T) {
 	passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
 
-	// 打刻を始めて、題名で終える。送信が通るだけでなく、終了時刻の入った版が実際に書かれたことを見る
-	// （終了処理が黙って何もしなくても submit は成功で返るので、応答だけでは検出できない）。
+	// 打刻を始めて、題名で終える。送信が通るだけでなく、終了時刻の入ったバージョンが実際に書かれたことを見る
+	// （終了処理が、エラーも出ずに何もしなくても submit は成功で返るので、応答だけでは検出できない）。
 	marker := fmt.Sprintf("kftl_timeis_end_test_%d", time.Now().UnixNano())
 	started := submitKFTL(t, tsURL, sessionID, "ーた\n"+marker, "")
 	if len(started.Errors) != 0 || len(started.Created) != 1 {
@@ -7829,7 +7829,7 @@ func TestHandleSubmitKFTLText_TimeIsEnd(t *testing.T) {
 		}
 	}
 	if endedVersions == 0 {
-		t.Errorf("ーえ の後も終了時刻の入った版が無い: %+v", res.TimeisHistories)
+		t.Errorf("ーえ の後も終了時刻の入ったバージョンが無い: %+v", res.TimeisHistories)
 	}
 }
 
@@ -8155,7 +8155,7 @@ func TestHandleNotification_HistoryAfterEdit(t *testing.T) {
 	addNotifReq := &req_res.AddNotificationRequest{
 		SessionID: sessionID, LocaleName: "en",
 		Notification: reps.Notification{
-			ID: notifID, TargetID: kmemoID, Content: "履歴テスト初版",
+			ID: notifID, TargetID: kmemoID, Content: "履歴テスト最初のバージョン",
 			IsNotificated: false, NotificationTime: notifTime,
 			CreateTime: now, CreateApp: "test", CreateUser: "admin",
 			UpdateTime: now, UpdateApp: "test", UpdateUser: "admin",
@@ -8169,7 +8169,7 @@ func TestHandleNotification_HistoryAfterEdit(t *testing.T) {
 	updateReq := &req_res.UpdateNotificationRequest{
 		SessionID: sessionID, LocaleName: "en",
 		Notification: reps.Notification{
-			ID: notifID, TargetID: kmemoID, Content: "履歴テスト第2版",
+			ID: notifID, TargetID: kmemoID, Content: "履歴テスト2つ目のバージョン",
 			IsNotificated: false, NotificationTime: notifTime,
 			CreateTime: now, CreateApp: "test", CreateUser: "admin",
 			UpdateTime: updateTime, UpdateApp: "test", UpdateUser: "admin",
@@ -8204,7 +8204,7 @@ func TestHandleNotification_HistoryAfterEdit(t *testing.T) {
 //
 // 「エラーが出ない」だけでなく**終わったこと**を見る。ーいたえ は対象が無くても成功で返るので、
 // 応答だけ見ていると「何も終えていない」を見逃す（2026-09-16 まではそうなっていて、
-// 終了対象の選び方が不定順だった不具合を素通しした。ADR-0509）。
+// 終了対象の選び方が不定順だった不具合を見逃した。ADR-0509）。
 func TestHandleSubmitKFTLText_TimeIsEndByTagIfExist_WithMatch(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -8243,7 +8243,7 @@ func TestHandleSubmitKFTLText_TimeIsEndByTagIfExist_WithMatch(t *testing.T) {
 		}
 	}
 	if endedVersions == 0 {
-		t.Errorf("ーいたえ の後も終了時刻の入った版が無い: %+v", res.TimeisHistories)
+		t.Errorf("ーいたえ の後も終了時刻の入ったバージョンが無い: %+v", res.TimeisHistories)
 	}
 }
 
@@ -8464,7 +8464,7 @@ func TestLocalOnlyAccess_AcceptsLocalhost(t *testing.T) {
 
 // 初回起動で自動生成されるサーバ設定はループバック限定 + ローカルアクセスのみ許可であること。
 // 初回起動ブロック（gkill_server_api.go）はリテラルではなく server_config の定数を引くので、
-// ここが落ちるのは定数を変えたか、ブロックが定数を引かなくなったかのどちらか（ADR-0708）。
+// ここが失敗するのは定数を変えたか、ブロックが定数を使わなくなったかのどちらか（ADR-0708）。
 func TestNewGkillServerAPI_FirstRunDefaultsAreLocalOnly(t *testing.T) {
 	gkillAPI, cleanup := setupTestGkillServerAPI(t)
 	defer cleanup()
@@ -8487,7 +8487,7 @@ func TestNewGkillServerAPI_FirstRunDefaultsAreLocalOnly(t *testing.T) {
 		t.Errorf("Address = %q はループバック限定ではない。初回起動しただけで LAN から届く", serverConfig.Address)
 	}
 	if !serverConfig.IsLocalOnlyAccess {
-		t.Error("IsLocalOnlyAccess = false。既定は「ローカルアクセスのみ許可」であること")
+		t.Error("IsLocalOnlyAccess = false。デフォルトは「ローカルアクセスのみ許可」であること")
 	}
 	if serverConfig.EnableTLS {
 		t.Error("EnableTLS = true。初回起動時に証明書は無いので TLS は無効で始まること")
@@ -8707,12 +8707,12 @@ func TestHandleLogout_UnknownSessionSucceedsSilently(t *testing.T) {
 	}
 }
 
-// TestHandleLogout_DeletesOnlyResolvableSessions は、/api/logout がDELETEを撃つのを
+// TestHandleLogout_DeletesOnlyResolvableSessions は、/api/logout がDELETEを実行するのを
 // 「解決できたセッション」に限っていることを確認する。
 //
-// /api/logout は wrapNoAuth なので誰でも叩ける。以前はリクエストのsession_idを
+// /api/logout は wrapNoAuth なので誰でも呼び出せる。以前はリクエストのsession_idを
 // 一切検証せずにDELETEしていた。session_idは122ビットのUUIDv4なので当てられはせず、
-// 実際に悪用できる穴ではなかったが、未認証で届く書き込み操作をなくしておく。
+// 実際に悪用できる問題ではなかったが、未認証で届く書き込み操作をなくしておく。
 // 応答は成功のまま返す (ログアウトはべき等であってほしいし、
 // session_idが有効だったかを応答から読み取れるようにもしたくない)。
 func TestHandleLogout_DeletesOnlyResolvableSessions(t *testing.T) {
@@ -8752,16 +8752,16 @@ func TestHandleLogout_DeletesOnlyResolvableSessions(t *testing.T) {
 	if len(logoutResp.Errors) > 0 {
 		t.Errorf("expected no errors, got: %+v", logoutResp.Errors)
 	}
-	// DELETEは撃たれていないこと
+	// DELETEは実行されていないこと
 	stillThere, err := gkillAPI.GkillDAOManager.ConfigDAOs.LoginSessionDAO.GetLoginSession(ctx, expiredSession.SessionID)
 	if err != nil {
 		t.Fatalf("GetLoginSession failed: %v", err)
 	}
 	if stillThere == nil {
-		t.Error("解決できないセッションに対してDELETEが撃たれた")
+		t.Error("解決できないセッションに対してDELETEが実行された")
 	}
 
-	// 有効なセッションのログアウトはこれまでどおり効くこと
+	// 有効なセッションのログアウトはこれまでどおりできること
 	passwordHash := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	validSession := loginAndGetSession(t, tsURL, gkillAPI, "admin", passwordHash)
 	resp2 := postJSON(t, tsURL+"/api/logout", &req_res.LogoutRequest{SessionID: validSession, LocaleName: "en"})
@@ -8833,7 +8833,7 @@ func writableDirectoryRepName(t *testing.T, tsURL, sessionID string) string {
 }
 
 // TestHandleUploadFiles_CreateApp は、create_app を送ればそのアプリ名が、送らなければ
-// 従来どおり "gkill" が IDFKyou の create_app / update_app に刻まれることを固定する。
+// 従来どおり "gkill" が IDFKyou の create_app / update_app に記録されることを確かめる。
 // MCP の gkill_upload_files が画面からのアップロードと区別できるようにするための欄。
 func TestHandleUploadFiles_CreateApp(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -8893,7 +8893,7 @@ func TestHandleUploadFiles_CreateApp(t *testing.T) {
 }
 
 // TestHandleUploadFiles_CreateDevice は、create_device を送ればその端末名が、送らなければ従来どおり
-// サーバの端末名が IDFKyou の create_device / update_device に刻まれることを固定する。
+// サーバの端末名が IDFKyou の create_device / update_device に記録されることを確かめる。
 // MCP の gkill_upload_files は "mcp" を送る（MCP の書き込みの端末欄は経路によらず "mcp"）。
 func TestHandleUploadFiles_CreateDevice(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -8940,7 +8940,7 @@ func TestHandleUploadFiles_CreateDevice(t *testing.T) {
 
 // TestHandleUploadFiles_UploadedEntryIsSearchableRightAway は、上げたファイルの記録が次の UpdateCache を
 // 待たずに検索（/api/get_kyous）に出ることを固定する。キャッシュ rep の検索は CONTENT_PATH が空の行を
-// 読み飛ばすので、書き戻しで ContentPath を落とすとキャッシュ ON のときだけ黙って出なくなる（OFF では再現しない）。
+// 読み飛ばすので、書き戻しで ContentPath を消すとキャッシュ ON のときだけ、エラーも無く検索に出なくなる（OFF では再現しない）。
 func TestHandleUploadFiles_UploadedEntryIsSearchableRightAway(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
 		t.Run(fmt.Sprintf("cache_in_memory=%v", cacheInMemory), func(t *testing.T) {
@@ -8997,7 +8997,7 @@ func TestHandleUploadFiles_UploadedEntryIsSearchableRightAway(t *testing.T) {
 
 // TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore は、ファイルの記録の関連時刻を直したあとも、
 // 消して戻したあとも、次の UpdateCache を待たずに検索に出ることを固定する。要求の IDFKyou は ContentPath
-// （json:"-"）が空なので、そのままキャッシュへ書き戻すとキャッシュ ON のときだけ黙って検索から消える。
+// （json:"-"）が空なので、そのままキャッシュへ書き戻すとキャッシュ ON のときだけ、エラーも無く検索から消える。
 func TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
 		t.Run(fmt.Sprintf("cache_in_memory=%v", cacheInMemory), func(t *testing.T) {
@@ -9028,7 +9028,7 @@ func TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore(t *testing.T) {
 			uploadResp.Body.Close()
 			id := uploaded.UploadedKyous[0].ID
 
-			// 画面・MCP と同じく、最新版を取って欄を書き換えて送り直す（JSON の往復で ContentPath は落ちる）
+			// 画面・MCP と同じく、最新バージョンを取って欄を書き換えて送り直す（JSON にして読み戻すと ContentPath は失われる）
 			update := func(step string, edit func(*reps.IDFKyou), updateTime time.Time) {
 				t.Helper()
 				getResp := postJSON(t, tsURL+"/api/get_idf_kyou", map[string]any{"session_id": sessionID, "id": id, "locale_name": "en"})
@@ -9059,7 +9059,7 @@ func TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore(t *testing.T) {
 				return len(found.Kyous) == 1
 			}
 
-			// 更新時刻は版ごとに秒を進める（1秒解像度なので同じ秒だと新しい版が最新にならない）
+			// 更新時刻はバージョンごとに秒を進める（1秒解像度なので同じ秒だと新しいバージョンが最新にならない）
 			base := time.Now().Truncate(time.Second)
 			update("関連時刻の変更", func(x *reps.IDFKyou) { x.RelatedTime = time.Date(2026, 1, 2, 0, 0, 0, 0, time.Local) }, base.Add(1*time.Second))
 			if !searchable() {
@@ -9074,15 +9074,15 @@ func TestHandleUpdateIDFKyou_StaysSearchableAfterEditAndRestore(t *testing.T) {
 				t.Fatal("the entry did not come back to search after it was restored")
 			}
 
-			// 連鎖削除（commit_tx を通る）で消した版は、キャッシュ上の ContentPath が空になる。
-			// そこから戻しても検索に出ること（最新版からは拾えないので古い版から拾う）
+			// 連鎖削除（commit_tx を通る）で消したバージョンは、キャッシュ上の ContentPath が空になる。
+			// そこから戻しても検索に出ること（最新バージョンからは取れないので古いバージョンから取る）
 			if result := postDeleteKyouCascade(t, tsURL, sessionID, id, "idf", ""); len(result.Errors) > 0 {
 				t.Fatalf("cascade delete: %+v", result.Errors)
 			}
 			if searchable() {
 				t.Fatal("a cascade-deleted entry is still searchable")
 			}
-			// 連鎖削除の版は直前の版（base+3秒）の次の秒に刻まれるので、それより後にする
+			// 連鎖削除のバージョンは直前のバージョン（base+3秒）の次の秒で記録されるので、それより後にする
 			update("連鎖削除のあとの復元", func(x *reps.IDFKyou) { x.IsDeleted = false }, base.Add(10*time.Second))
 			if !searchable() {
 				t.Fatal("the entry did not come back to search after a cascade delete and a restore")
@@ -9241,7 +9241,7 @@ func TestGetAccountFromSessionID_Expired(t *testing.T) {
 }
 
 // addTestKmemoAtTime はRelatedTime付きでKmemoを足します。
-// addTestKmemoはRelatedTimeを設定しないので、カレンダー条件付きの検索では拾えません。
+// addTestKmemoはRelatedTimeを設定しないので、カレンダー条件付きの検索では見つかりません。
 func addTestKmemoAtTime(t *testing.T, tsURL, sessionID, content string, relatedTime time.Time) string {
 	t.Helper()
 	kmemoID := GenerateNewID()
@@ -9305,9 +9305,9 @@ func findKyouIDs(t *testing.T, tsURL, sessionID string, query *find.FindQuery) m
 // ReKyouはタイトルを持たずワード検索をターゲットへ委譲するので、
 // 委譲先のリポジトリ群にMiReKyouが含まれていないとこのReKyouがワード検索から漏れる。
 //
-// 委譲は参照先IDに絞って引く（dao/reps/target_resolution_memo.go）。ReKyou → MiReKyou の段まで
-// 参照先IDで絞ると、MiReKyou が実データrepへ委譲するときにその IDs が積で掛かって Kmemo が落ちる。
-// 入れ子の両段と除外語を、キャッシュOFF（素の実装）とON（キャッシュ実装）の両方で固定する。
+// 参照先の検索は参照先IDに絞る（dao/reps/target_resolution_memo.go）。ReKyou → MiReKyou の検索まで
+// 参照先IDで絞ると、MiReKyou が実データrepを検索するときにもその IDs で絞られて Kmemo が除外される。
+// 入れ子の両方の段階と除外語を、キャッシュOFF（キャッシュを使わない実装）とON（キャッシュ実装）の両方で確かめる。
 func TestHandleGetKyous_WordFilter_ReKyouTargetingMiReKyou(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
 		t.Run(fmt.Sprintf("cacheInMemory=%v", cacheInMemory), func(t *testing.T) {
@@ -9338,9 +9338,9 @@ func TestHandleGetKyous_WordFilter_ReKyouTargetingMiReKyou(t *testing.T) {
 				CalendarEndTime:   &endDate,
 			})
 
-			// 検索そのものが機能していることをまず確かめる（空振りでpassしないように）
+			// 検索そのものが機能していることをまず確かめる（何も検証せずにpassしないように）
 			if !foundIDs[kmemoID] {
-				t.Fatalf("元のKmemo (ID=%s) すらワード検索に出ない。テストの前提が壊れている", kmemoID)
+				t.Fatalf("元のKmemo (ID=%s) すらワード検索に出ない。テストの前提が崩れている", kmemoID)
 			}
 			if !foundIDs[mireKyouID] {
 				t.Errorf("MiReKyou (ID=%s) 自体がワード検索に出ない", mireKyouID)
@@ -9352,7 +9352,7 @@ func TestHandleGetKyous_WordFilter_ReKyouTargetingMiReKyou(t *testing.T) {
 				t.Errorf("語に当たらないKmemoを指すReKyou (ID=%s) が出た", otherReKyouID)
 			}
 
-			// 除外語も参照先で判定する（参照先の本文に当たるものは、入れ子の両段とも消える）
+			// 除外語も参照先で判定する（参照先の本文に当たるものは、入れ子の両方の段階とも消える）
 			notWordIDs := findKyouIDs(t, tsURL, sessionID, &find.FindQuery{
 				NotWords:          []string{"rekyou_over_mirekyou_word"},
 				CalendarStartTime: &startDate,
@@ -9445,9 +9445,9 @@ func TestHandleGetKyous_ReKyouWithDeletedTarget(t *testing.T) {
 		}
 	}
 
-	// 削除前は出ることを確かめる（空振りでpassしないように）
+	// 削除前は出ることを確かめる（何も検証せずにpassしないように）
 	if !findKyouIDs(t, tsURL, sessionID, query())[rekyouID] {
-		t.Fatalf("削除前のReKyou (ID=%s) が検索に出ない。テストの前提が壊れている", rekyouID)
+		t.Fatalf("削除前のReKyou (ID=%s) が検索に出ない。テストの前提が崩れている", rekyouID)
 	}
 
 	// ターゲットのKmemoを論理削除する
@@ -9477,7 +9477,7 @@ func TestHandleGetKyous_ReKyouWithDeletedTarget(t *testing.T) {
 	}
 }
 
-// findURLogBookmarkletSession は利用者の URLog ブックマークレット用セッションを返す。無ければテストを落とす。
+// findURLogBookmarkletSession は利用者の URLog ブックマークレット用セッションを返す。無ければテストを失敗させる。
 func findURLogBookmarkletSession(t *testing.T, gkillAPI *GkillServerAPI, userID string) *account_state.LoginSession {
 	t.Helper()
 	sessions, err := gkillAPI.GkillDAOManager.ConfigDAOs.LoginSessionDAO.GetAllLoginSessions(context.Background())

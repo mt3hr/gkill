@@ -70,12 +70,12 @@ func TestHandleFileServe_GetRepositoriesFailureReturns500(t *testing.T) {
 	// (GkillDAOManager.GetRepositories → ConfigDAOs.RepositoryDAO.GetRepositories)を
 	// 失敗させる。認証に使う LoginSessionDAO / AccountDAO は開いたままなので、
 	// クッキーの検証は成功し、失敗するのは GetRepositories だけになる。
-	// cleanup がもう一度呼ぶ Close は database/sql では無害(冪等)。
+	// cleanup がもう一度呼ぶ Close は database/sql では無害(何度呼んでも同じ)。
 	if err := gkillAPI.GkillDAOManager.ConfigDAOs.RepositoryDAO.Close(context.Background()); err != nil {
 		t.Fatalf("RepositoryDAO.Close failed: %v", err)
 	}
 
-	// 注入の前提確認: この仕込みで GetRepositories が実際にエラーになること。
+	// エラーを起こす準備の確認: この準備で GetRepositories が実際にエラーになること。
 	// (成功して返るなら、このテストは何も検証せずに通ってしまう)
 	device, err := gkillAPI.GetDevice()
 	if err != nil {

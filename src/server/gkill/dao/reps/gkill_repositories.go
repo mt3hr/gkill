@@ -104,7 +104,7 @@ type GkillRepositories struct {
 
 	WriteGPSLogRep GPSLogRepository
 
-	// CachedReps はキャッシュrepが有効なときの、その実体を型別に控えたもの。
+	// CachedReps はキャッシュrepが有効なときの、その実体を型別に保持したもの。
 	// 書き込み後にキャッシュへ反映する経路は、必ずここを見ること
 	// (WriteThroughXxxCacheを使う)。
 	CachedReps CachedReps
@@ -119,7 +119,7 @@ type GkillRepositories struct {
 
 	// latestDataRepositoryAddressesはユーザ+デバイス単位で共有されるGkillRepositoriesが持つ。
 	// 検索(FindKyous)と追加/更新(usecase, handle_commit_tx)の両方から触られるので、
-	// 素のmapのまま公開すると concurrent map read and map write でプロセスごと落ちる
+	// ロックなしのmapのまま公開すると concurrent map read and map write でプロセスごと異常終了する
 	// (この種のfatal errorはrecoverできない)。
 	// 直接触らず、syncStateのlatestDataAddressesMutexで保護したアクセサ経由で読み書きすること。
 	// 非公開にしているのは、新しいアクセス箇所が増えたときにコンパイルエラーで気づけるようにするため。
@@ -142,7 +142,7 @@ type GkillRepositories struct {
 	SkipUpdateCache *atomic.Int64 // fsnotifyによるUpdateCacheの再帰トリガーを防止するための参照カウンタ。GkillDAOManagerのskipUpdateCacheと同じポインタを共有する。カウント>0のあいだ監視側はキャッシュ更新を止める。
 }
 
-// CachedRepsはキャッシュrepが有効なときの、その実体を型別に控えたもの。
+// CachedRepsはキャッシュrepが有効なときの、その実体を型別に保持したもの。
 // キャッシュ無効時(--cache_xxx_reps=false)はnilのままになる。
 //
 // 「XxxRepsの長さが1ならそれがキャッシュrepである」という個数判定をしてはいけない。
@@ -175,12 +175,12 @@ type CachedReps struct {
 // MCPの更新経路は取得元repの名前をそのまま返してくるし、追加経路は空文字を送ってくる。
 // leaf repはREP_NAME列を持たず読むときにGo側が自分の名前を入れるので実害が出ないが、
 // キャッシュrepはREP_NAME列を持ちここで渡した値をそのままINSERTする。
-// --cache_in_memory(既定true)では検索がキャッシュrepしか見ないため、
+// --cache_in_memory(デフォルトtrue)では検索がキャッシュrepしか見ないため、
 // 空文字や取得元repの名前がそのまま検索結果に出て、
-// **次のUpdateCache(既定1分)まで rep絞り込みが効かない**。
+// **次のUpdateCache(デフォルト1分)まで rep絞り込みが働かない**。
 //
 // 取れなければ空にする ―― 空はfilterKyousByRepNameが残すので安全側。
-// 実在しないrep名を入れるほうが重い壊れ方(記録が黙って消える)になる。
+// 実在しないrep名を入れるほうが重大な不具合(記録がエラーも出ずに検索結果から消える)になる。
 //
 // Write*Repは必ずleaf rep(gkill_dao_managerのUseToWrite分岐がSQLite3Implを代入する)なので、
 // 返る名前は必ずGetAllRepNamesに載る。集約repの合成名は返らない。
@@ -376,7 +376,7 @@ type gkillRepositoriesSync struct {
 
 	// loadFailuresMutexはloadFailuresを保護する。
 	// 書くのは構築中(GetRepositories)だけだが、読むのは検索のたびなので、
-	// 素のスライスのまま公開しない。latestDataRepositoryAddressesと同じ理由。
+	// ロックなしのスライスのまま公開しない。latestDataRepositoryAddressesと同じ理由。
 	loadFailuresMutex sync.RWMutex
 
 	// isClosedとisUpdateCacheNextTickはCloseや各ハンドラと
@@ -423,12 +423,12 @@ func (g *GkillRepositories) GetLatestDataRepositoryAddress(id string) (gkill_cac
 	return addr, exist
 }
 
-// LatestDataRepositoryAddressReader は最新版アドレス表をロックを取り直さずに引くための参照器。
+// LatestDataRepositoryAddressReader は最新版アドレス表をロックを取り直さずに引くための読み取り用オブジェクト。
 //
 // GetLatestDataRepositoryAddress は1件ごとに syncState()(遅延初期化を守る**プロセス共有の**
 // sync.Mutex)と latestDataAddressesMutex.RLock を取る。結果Kyou 1件ごとに呼ばれる経路
 // (find_filter の replaceLatestKyouInfos、ReKyou/MiReKyou のターゲット解決)では、
-// それが最内ループの頻度で全ユーザ・全リクエストを直列化する。
+// それが最内ループの頻度で全ユーザ・全リクエストを1件ずつ順に待たせる。
 // まとめて引くときは必ずこちらを使うこと。
 //
 // 戻り値の release を必ず呼ぶこと(deferでよい)。release するまで読み取りロックを保持するので、
@@ -445,7 +445,7 @@ func (r LatestDataRepositoryAddressReader) Get(id string) (gkill_cache.LatestDat
 	return addr, exist
 }
 
-// BeginLatestDataRepositoryAddressRead は読み取りロックを1回だけ取り、参照器と解放関数を返す。
+// BeginLatestDataRepositoryAddressRead は読み取りロックを1回だけ取り、読み取り用オブジェクトと解放関数を返す。
 func (g *GkillRepositories) BeginLatestDataRepositoryAddressRead() (LatestDataRepositoryAddressReader, func()) {
 	sync := g.syncState()
 	sync.latestDataAddressesMutex.RLock()
@@ -595,8 +595,8 @@ func NewGkillRepositories(userID string) (*GkillRepositories, error) {
 	if gkill_options.IsCacheInMemory {
 		CacheMemoryDB, err = sql.Open("sqlite", sqlite3impl.SQLiteFileURI("gkill_memory_db_"+userID)+"?mode=memory&cache=shared&_txlock=immediate&_pragma=busy_timeout(6000)&_pragma=journal_mode(MEMORY)&_pragma=synchronous(OFF)")
 		if err != nil {
-			// **return を落とさないこと。** 失敗時 CacheMemoryDB は nil で、
-			// 直後の SetMaxOpenConns が nil ポインタ参照で落ちる。
+			// **return を書き忘れないこと。** 失敗時 CacheMemoryDB は nil で、
+			// 直後の SetMaxOpenConns が nil ポインタ参照で異常終了する。
 			// ログだけ出して続けていたので、原因の行より後ろの panic として現れていた。
 			err = fmt.Errorf("error at open cache memory database: %w", err)
 			slog.Log(ctx, gkill_log.Error, "error at open cache memory database", "user_id", fmt.Sprintf("%q", userID), "error", fmt.Sprintf("%q", err))
@@ -613,7 +613,7 @@ func NewGkillRepositories(userID string) (*GkillRepositories, error) {
 
 		TempMemoryDB, err = sql.Open("sqlite", sqlite3impl.SQLiteFileURI("gkill_temp_db_"+userID)+"?mode=memory&cache=shared&_txlock=immediate&_pragma=busy_timeout(6000)&_pragma=journal_mode(MEMORY)&_pragma=synchronous(OFF)")
 		if err != nil {
-			// 上の CacheMemoryDB と同じ。nil のまま SetMaxOpenConns を呼ぶと落ちる。
+			// 上の CacheMemoryDB と同じ。nil のまま SetMaxOpenConns を呼ぶと異常終了する。
 			err = fmt.Errorf("error at open temp memory database: %w", err)
 			slog.Log(ctx, gkill_log.Error, "error at open temp memory database", "user_id", fmt.Sprintf("%q", userID), "error", fmt.Sprintf("%q", err))
 			return nil, err
@@ -793,8 +793,8 @@ func (g *GkillRepositories) GetKyou(ctx context.Context, id string, updateTime *
 
 	// アドレス表にこのIDの行が無いと GetLatestDataRepositoryAddress は (nil, nil) を返す。
 	// プラグインKyouのIDは表に載らないし、追加直後～次回UpdateCacheまでのネイティブ記録も載らない。
-	// そのときは絞り込まず全repに問い合わせる（アドレス表を使わない GetKyouHistories と同じ意味論）。
-	// nil を素で参照すると panic して update_time 付き取得が 500 になっていた。
+	// そのときは絞り込まず全repに問い合わせる（アドレス表を使わない GetKyouHistories と同じ扱い）。
+	// nil を確認せずに参照すると panic して update_time 付き取得が 500 になっていた。
 	//
 	// 空のrep名でも絞り込まない。ライトスルーは GetRepName に失敗した行を空名で書くので、
 	// 空を「一致しない名前」として扱うとその記録が丸ごと引けなくなる
@@ -820,7 +820,7 @@ func (g *GkillRepositories) GetKyou(ctx context.Context, id string, updateTime *
 		if err != nil {
 			continue
 		}
-		// repository.go:44-45 の契約どおり、rep.GetKyou は見つからないとき (nil, nil) を返す。
+		// repository.go:44-45 の仕様どおり、rep.GetKyou は見つからないとき (nil, nil) を返す。
 		if matchKyouInRep == nil {
 			continue
 		}
@@ -834,8 +834,8 @@ func (g *GkillRepositories) GetKyou(ctx context.Context, id string, updateTime *
 	// 実在検査）は「対象が存在しない」と読むので、実在する記録へのタグ/テキスト追加が
 	// ERR000092 で全滅する。実際にそうなった（ADR-0210）。
 	//
-	// 名前が揃っていればここは発火しないので、全rep走査が常態になることはない。
-	// 発火したら名前の食い違いが戻ってきた印なので warn を1行残す。
+	// 名前が揃っていればここは発火しないので、全repスキャンが常態になることはない。
+	// 発火したら名前の食い違いがまた起きたしるしなので warn を1行残す。
 	if addressRepName != "" && !matchedAddressRepName {
 		slog.Log(ctx, gkill_log.Warn, "latest data repository address points at a rep name that does not exist",
 			"id", fmt.Sprintf("%q", id),
@@ -863,19 +863,19 @@ func (g *GkillRepositories) GetKyou(ctx context.Context, id string, updateTime *
 	return matchKyou, nil
 }
 
-// GetKyouHistoriesByRepName はIDが一致するKyouの全版を UpdateTime 降順で返します。
-// `/api/get_kyou`（update_time 指定なし）の実体で、`Repositories.GetKyouHistoriesByRepName` の前段。
+// GetKyouHistoriesByRepName はIDが一致するKyouの全バージョンを UpdateTime 降順で返します。
+// `/api/get_kyou`（update_time 指定なし）の実体で、`Repositories.GetKyouHistoriesByRepName` の前に呼ばれる。
 //
 // 最新版アドレス表にそのIDが載っていれば、プラグインrepを問い合わせ先から外す。
 // プラグインKyouのIDは表に載らない（GetKyou のコメント参照）ので、載っている＝ネイティブの記録で、
-// プラグインへ聞いても必ず空で返る。プラグインへの問い合わせは1プラグインずつ直列のIPCで、
-// 実データでは引き直しのたびにプラグイン数本ぶんのサブプロセス往復が積み上がり、キュー待ちの上限（10秒）を
-// 超えると `/api/get_kyou` 全体が ERR000101 で落ちていた（数秒に数十件のバーストとして
+// プラグインへ聞いても必ず空で返る。プラグインへの問い合わせは1プラグインずつ順に呼び出すIPCで、
+// 実データでは取り直しのたびにプラグイン数本ぶんのサブプロセスとのやり取りが積み上がり、キュー待ちの上限（10秒）を
+// 超えると `/api/get_kyou` 全体が ERR000101 で失敗していた（数秒に数十件のバーストとして
 // `gkill_error.log` に残っていた）。表に無いID（プラグインKyou・追加直後の記録）は従来どおり全repへ聞く。
 // rep名の指定があるときは絞り込まない（一致する leaf だけを回る経路なので元から1本）。
 func (g *GkillRepositories) GetKyouHistoriesByRepName(ctx context.Context, id string, repName *string) ([]Kyou, error) {
 	targetReps := g.Reps
-	// アドレス表を持たない組み立て（テストの素の構造体など）では絞り込まず全repへ聞く
+	// アドレス表を持たない組み立て（テストの直接作った構造体など）では絞り込まず全repへ聞く
 	if repName == nil && g.LatestDataRepositoryAddressDAO != nil {
 		latestDataRepositoryAddress, err := g.LatestDataRepositoryAddressDAO.GetLatestDataRepositoryAddress(ctx, id)
 		if err != nil {
@@ -937,7 +937,7 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 	//
 	// そのため g.latestDataRepositoryAddresses でこのスナップショットを代用してはいけない。
 	// あちらには「まだこの表に無いAPI書き込み由来のエントリ」が入っているので、
-	// 突き合わせに使うとその永続化を「更新不要」と判断して飛ばしてしまう。
+	// 比較に使うとその保存を「更新不要」と判断して飛ばしてしまう。
 	var existingLatestDataRepositoryAddresses map[string]gkill_cache.LatestDataRepositoryAddress
 	existingLatestDataRepositoryAddressesLoaded := false
 	persistLatestDataRepositoryAddresses := func(addrs []gkill_cache.LatestDataRepositoryAddress, now time.Time) error {
@@ -981,7 +981,7 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 
 		// メモリ側を先に更新する。読み取り(GetLatestDataRepositoryAddress)が見るのは
 		// こちらなので、この後のDB書き込みが失敗しても検索は最新のアドレスを見られる。
-		// 書けなかったぶんは次回のUpdateCacheがrepから計算し直して永続化する。
+		// 書けなかったぶんは次回のUpdateCacheがrepから計算し直して保存する。
 		func() {
 			sync := g.syncState()
 			sync.latestDataAddressesMutex.Lock()
@@ -1100,18 +1100,18 @@ func (g *GkillRepositories) UpdateCache(ctx context.Context) error {
 	}
 	timer.mark("mirekyou")
 
-	// 素のANALYZEは、変更のない定期更新でもキャッシュ全体を走査するので重い。
-	// analysis_limitを付けると1インデックスあたりの走査行数が打ち切られ、
-	// 統計の精度をほぼ落とさずに定数時間で終わる。
+	// オプションなしのANALYZEは、変更のない定期更新でもキャッシュ全体をスキャンするので重い。
+	// analysis_limitを付けると1インデックスあたりのスキャン行数が打ち切られ、
+	// 統計の精度をほぼ下げずに定数時間で終わる。
 	//
 	// PRAGMA optimize だけに置き換えてはいけない。optimize が解析するのは
 	// 「その接続で実際に参照された表」に限られるが、CacheMemoryDBはコネクションプールで、
 	// 再構築直後の接続は書き込みしかしていないことがある。その場合は1表も解析されず
 	// 統計ゼロのままになり、狙いと逆にプランナが劣化する。
-	// ANALYZEで土台を作ったうえで、optimizeに追加ぶんを任せる（sqlite3impl_util.goと同じ形）。
+	// ANALYZEで基本の統計を作ったうえで、optimizeに追加ぶんを任せる（sqlite3impl_util.goと同じ形）。
 	//
 	// analysis_limit も optimize も接続ごとの設定なので、
-	// プールから3回取り直すと効かない。1本の接続に固定して続けて流す。
+	// プールから3回取り直すと効果がない。1本の接続に固定して続けて実行する。
 	if err := func() error {
 		conn, err := g.CacheMemoryDB.Conn(ctx)
 		if err != nil {
@@ -1286,7 +1286,7 @@ func (g *GkillRepositories) FindTags(ctx context.Context, query *find.FindQuery)
 			}
 
 			// 最新版アドレスから作ったIDリストはrepの件数ぶんになるので、
-			// SQLのバインド変数の上限に当たりうる。理由はmaxIDsPerFindQueryを参照。
+			// SQLのバインド変数の上限を超えうる。理由はmaxIDsPerFindQueryを参照。
 			matchTagsInRep, err := findChunkedByIDs(ctx, queryLatest, rep.FindTags)
 			if err != nil {
 				errch <- err
@@ -1604,13 +1604,13 @@ loop:
 // 失われないようにするため）。そのため素直に列挙すると、対象がもう見えない
 // タグが語彙に残り続け、検索候補に0件しか返さない項目が溜まっていきます
 // （2巡目の指摘で実測。削除は日常操作なので、使うほど汚れる）。
-// カスケード削除は復活を壊すので、**列挙する側で落とします**。
+// カスケード削除だと削除した記録の復活が正しくできなくなるので、**列挙する側で除外します**。
 //
 // 生存判定には最新版アドレス表を使います。タグ行は対象KyouのIDを TargetID に持ち、
 // Kyou 行はそのIDをキーに IsDeleted を持っているので、**追加の問い合わせは要りません**
 // （GetAllTags は今も内部で呼んでおり TargetID は取得済み）。
-// アドレス表に載っていない対象（プラグイン・git など）は落としません
-// ―― 落とすと語彙が黙って痩せます。
+// アドレス表に載っていない対象（プラグイン・git など）は除外しません
+// ―― 除外すると、候補の語がエラーも出ずに欠けます。
 //
 // 「そのタグ名が存在するか」の検証には対象の生死を問わない一覧が要るので、
 // そちらは GetAllTagNamesIncludingDeletedTargets を使ってください。
@@ -1661,8 +1661,8 @@ func (g *GkillRepositories) GetAllRepNames(ctx context.Context) ([]string, error
 	repNames := map[string]struct{}{}
 	existErr := false
 	wg := &sync.WaitGroup{}
-	// 1つの rep が複数の名前を名乗ることがある（RepNamesProvider。zip の Git リポジトリを
-	// 束ねるプラグインなど）ので、rep ごとに名前の束を1つ送る。容量は rep 数で足りる。
+	// 1つの rep が複数の名前を返すことがある（RepNamesProvider。zip の Git リポジトリを
+	// まとめるプラグインなど）ので、rep ごとに名前の一覧を1つ送る。容量は rep 数で足りる。
 	ch := make(chan []string, len(repImpls))
 	errch := make(chan error, len(repImpls))
 	defer close(ch)
@@ -1770,7 +1770,7 @@ func (g *GkillRepositories) FindTexts(ctx context.Context, query *find.FindQuery
 			}
 
 			// 最新版アドレスから作ったIDリストはrepの件数ぶんになるので、
-			// SQLのバインド変数の上限に当たりうる。理由はmaxIDsPerFindQueryを参照。
+			// SQLのバインド変数の上限を超えうる。理由はmaxIDsPerFindQueryを参照。
 			matchTextsInRep, err := findChunkedByIDs(ctx, queryLatest, rep.FindTexts)
 			if err != nil {
 				errch <- err
@@ -2022,9 +2022,9 @@ loop:
 						matchTexts[text.ID] = text
 					}
 				} else {
-					// キーはIDだけにする。ID+UpdateTimeにすると版ごとに別エントリになり、
+					// キーはIDだけにする。ID+UpdateTimeにするとバージョンごとに別エントリになり、
 					// 上の「UpdateTimeが新しい方で上書き」がいつまでも成立しないため、
-					// 編集すると新旧が両方出て、削除しても削除前の版が残っていた。
+					// 編集すると新旧が両方出て、削除しても削除前のバージョンが残っていた。
 					matchTexts[text.ID] = text
 				}
 			}
@@ -2128,13 +2128,13 @@ loop:
 }
 
 // GetReKyousByTargetID は target_id のKyouをリポストしている未削除ReKyouを返します。
-// 契約は ReKyouRepositories.GetReKyousByTargetID を参照。
+// 仕様は ReKyouRepositories.GetReKyousByTargetID を参照。
 func (g *GkillRepositories) GetReKyousByTargetID(ctx context.Context, target_id string) ([]ReKyou, error) {
 	return g.ReKyouReps.GetReKyousByTargetID(ctx, target_id)
 }
 
 // GetMiReKyousByTargetID は target_id のKyouをタスク化している未削除MiReKyouを返します。
-// 契約は MiReKyouRepositories.GetMiReKyousByTargetID を参照。
+// 仕様は MiReKyouRepositories.GetMiReKyousByTargetID を参照。
 func (g *GkillRepositories) GetMiReKyousByTargetID(ctx context.Context, target_id string) ([]MiReKyou, error) {
 	return g.MiReKyouReps.GetMiReKyousByTargetID(ctx, target_id)
 }

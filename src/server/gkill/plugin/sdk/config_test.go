@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestEnsureConfig_CreatesWhenMissing は config.json が無いとき既定設定で生成されることを確認する。
+// TestEnsureConfig_CreatesWhenMissing は config.json が無いときデフォルト設定で生成されることを確認する。
 func TestEnsureConfig_CreatesWhenMissing(t *testing.T) {
 	pluginDir := t.TempDir()
 	defaults := Config{
@@ -43,7 +43,7 @@ func TestEnsureConfig_CreatesWhenMissing(t *testing.T) {
 }
 
 // TestEnsureConfig_KeepsExisting は既存の config.json を上書きしないことを確認する。
-// ユーザが手で書いた設定を起動のたびに壊さないための、いちばん大事な性質。
+// ユーザが手動で書いた設定を起動のたびに上書きしないための、いちばん大事な性質。
 func TestEnsureConfig_KeepsExisting(t *testing.T) {
 	pluginDir := t.TempDir()
 	existing := `{"source_dirs":["D:/my/logs/**/*.jsonl"]}`
@@ -73,7 +73,7 @@ func TestEnsureConfig_KeepsExisting(t *testing.T) {
 }
 
 // TestEnsureConfig_NoDefaults は DefaultConfig が nil のときファイルを作らないことを確認する。
-// 既定設定を持たない既存プラグインの挙動を変えないため。
+// デフォルト設定を持たない既存プラグインの動作を変えないため。
 func TestEnsureConfig_NoDefaults(t *testing.T) {
 	pluginDir := t.TempDir()
 

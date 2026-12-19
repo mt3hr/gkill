@@ -1,14 +1,14 @@
 package mcp
 
-// 「tools/list どおりに呼ぶと失敗しない」の契約（レビュー P0）。
+// 「tools/list どおりに呼ぶと失敗しない」という仕様（レビュー P0）。
 //
 // ChatGPT から「公開スキーマに載っている検索条件名で呼ぶと未知の引数として拒否される」が
-// 実測された。あの件はクライアントが古い一覧を握っていただけで、ソースは両側とも直っていたが、
-// 同じ症状は「スキーマと正規化器の片方だけを改名する」だけで再現できる。
+// 実測された。あの件はクライアントが古い一覧を持っていただけで、ソースは両側とも直っていたが、
+// 同じ症状は「スキーマと正規化処理の片方だけをリネームする」だけで再現できる。
 // ここではその事故を構造的に防ぐ:
 //
-//  1. スキーマのキー集合と正規化器の受理集合が一致する（廃止済みだけが受理側に多い）
-//  2. 各ツールを「スキーマの全プロパティを指定して」呼んでも未知キーで拒否されない
+//  1. スキーマのキー集合と正規化処理が受け付けるキーの集合が一致する（廃止済みだけが受け付ける側に多い）
+//  2. 各ツールを「スキーマの全プロパティを指定して」呼んでも未定義のキーで拒否されない
 //  3. read / write / readwrite の tools/list に載る同名ツールは同じ JSON
 //     （gkill_status だけ description 末尾の schema_revision が違う。それが唯一の例外）
 //  4. initialize の version・gkill_status の description・gkill_status の応答が同じ世代を指す
@@ -39,7 +39,7 @@ func TestAdvertisedKeysAndAcceptedKeysAgree(t *testing.T) {
 			}
 		}
 		expectEqual(t, advertised.Sorted(), accepted.Sorted())
-		// 廃止済みは受理側にだけある（公開しない・受理はする）
+		// 廃止済みは受け付ける側にだけある（公開しない・受け付けはする）
 		for _, key := range DeprecatedQueryFields.Values() {
 			expectTrue(t, KyousQueryAllFields.Has(key), "%s is not accepted", key)
 			expectTrue(t, !advertised.Has(key), "%s is advertised", key)
@@ -106,7 +106,7 @@ func sampleString(key string, schema *jsonobj.Object) string {
 	case "kftl_text":
 		return "sample"
 	case "data_base64":
-		return "c2FtcGxl" // "sample" の標準 base64（gkill_upload_files が Strict で復号して検査する）
+		return "c2FtcGxl" // "sample" の標準 base64（gkill_upload_files が Strict でデコードして検査する）
 	}
 	return "sample"
 }
@@ -158,7 +158,7 @@ func sampleObject(t *testing.T, schema *jsonobj.Object) *jsonobj.Object {
 			out.Set(key, sampleValue(t, key, objAt(t, properties, key)))
 		}
 	}
-	// 時間帯の窓・数値レンジは「始 <= 終」でないと意味検証で落ちるので、同じ値にする
+	// 時間帯・数値の範囲は「始 <= 終」でないと値の検証で失敗するので、同じ値にする
 	if out.Has("period_of_time_start_time_second") {
 		out.Set("period_of_time_start_time_second", 0)
 	}
@@ -214,8 +214,8 @@ func smokeCtx(deleted bool) *CallContext {
 	}
 }
 
-// isUnknownKeyError: 未知キーの拒否だけを事故とみなす。意味検証（cursor と count_only の併用など）で落ちたら、
-// その引数を除いて呼び直す —— 「スキーマにある名前を正規化器が知らない」だけを検出したい。
+// isUnknownKeyError: 未定義のキーの拒否だけを問題とみなす。値の検証（cursor と count_only の併用など）で失敗したら、
+// その引数を除いて呼び直す —— 「スキーマにある名前を正規化処理が知らない」だけを検出したい。
 func isUnknownKeyError(err error) bool {
 	apiErr, ok := AsGkillApiError(err)
 	return ok && regexp.MustCompile(`is not supported`).MatchString(apiErr.Message)
@@ -394,7 +394,7 @@ func TestSchemaRevisionIsConsistentPerServer(t *testing.T) {
 			expectTrue(t, fromDescription != nil, "description carries no schema revision")
 			expectEqual(t, fromDescription[1], fromVersion[1])
 			expectEqual(t, fromResponse, fromVersion[1])
-			// 配られた一覧から計算し直しても同じ（焼き込みは計算対象に入らない）
+			// 返された一覧から計算し直しても同じ（埋め込みは計算対象に入らない）
 			expectEqual(t, ComputeSchemaRevision(tools), fromVersion[1])
 			expectEqual(t, structured.Value("server_kind"), tc.kind)
 			expectEqual(t, structured.Value("tool_count"), len(tools))

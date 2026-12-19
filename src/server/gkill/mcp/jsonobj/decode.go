@@ -130,7 +130,7 @@ func DeepClone(v any) any {
 	}
 }
 
-// FromGo は Go の値（struct / map / slice）を順序つきの値へ変換する（encoding/json の写像を経由）。
+// FromGo は Go の値（struct / map / slice）を順序つきの値へ変換する（encoding/json の変換を経由）。
 func FromGo(v any) (any, error) {
 	switch v.(type) {
 	case nil, *Object, []any, string, bool, json.Number, float64, int, int64:

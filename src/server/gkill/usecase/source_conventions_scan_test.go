@@ -13,12 +13,12 @@ import (
 	"testing"
 )
 
-// このファイルは「規約から外れた書き方が再び現れていないか」をソース走査で見張る。
+// このファイルは「規約から外れた書き方が再び現れていないか」をソーススキャンで確認する。
 // どれも、外れても go build も go vet も通り、実行時にエラーも出ずに
-// 静かに間違った結果を返す種類のズレなので、機械検査でしか気付けない。
+// 気づかないうちに間違った結果を返す種類のズレなので、自動チェックでしか気付けない。
 
 const (
-	// 走査の根。usecase パッケージから見た gkill ディレクトリ
+	// スキャンの起点。usecase パッケージから見た gkill ディレクトリ
 	sourceScanGkillRoot = ".."
 	// go.mod のある src/server
 	sourceScanModuleRoot = "../.."
@@ -29,7 +29,7 @@ const (
 //
 // Windows の作業ツリー（core.autocrlf=true）では .go が CRLF で展開されるので、"\n" だけで分けると
 // 各行の末尾に "\r" が残る。すると行末を `$` で固定した正規表現も、字下げの無い "}" との一致も
-// 黙って外れ、LF で展開する CI では通るのに手元でだけ落ちる（または検査の範囲が広がって素通りする）。
+// エラーも出ずに外れ、LF で展開する CI では通るのに手元でだけ失敗する（または検査の範囲が広がって見逃す）。
 // 行に分けるときは必ずここを通し、行ごとに "\r" を削る手当てを散らさないこと。
 func splitSourceLines(content string) []string {
 	return strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
@@ -37,7 +37,7 @@ func splitSourceLines(content string) []string {
 
 // walkGoFiles は root 配下の .go ファイルを1つずつ fn へ渡す。
 // includeTest=false ならテストファイルは渡さない。
-// 「走査対象が0件でも違反なしで通る」のを防ぐため、読めたファイル数を返す。
+// 「スキャン対象が0件でも違反なしで通る」のを防ぐため、読めたファイル数を返す。
 func walkGoFiles(t *testing.T, root string, includeTest bool, fn func(path string, content string)) int {
 	t.Helper()
 	scanned := 0
@@ -60,18 +60,18 @@ func walkGoFiles(t *testing.T, root string, includeTest bool, fn func(path strin
 		return nil
 	})
 	if err != nil {
-		t.Fatalf("%s の走査に失敗した: %v", root, err)
+		t.Fatalf("%s のスキャンに失敗した: %v", root, err)
 	}
 	if scanned < 100 {
-		t.Fatalf("走査できたGoファイルが %d 件しかない。rootの指定(%s)が間違っている可能性がある", scanned, root)
+		t.Fatalf("スキャンできたGoファイルが %d 件しかない。rootの指定(%s)が間違っている可能性がある", scanned, root)
 	}
 	return scanned
 }
 
 // 書き込み後のキャッシュ反映のエラーを `_ =` で捨てている箇所。
-// 反映が落ちても呼び出し元には何も伝わらず、次の UpdateCache まで最大1分
-// 古い応答が見え続ける（その間にPWAが焼き付けると恒久的に古いまま）。
-// KFTL の13箇所がこの形だったので、wrap + slog へ揃えたうえで見張る。
+// 反映が失敗しても呼び出し元には何も伝わらず、次の UpdateCache まで最大1分
+// 古い応答が見え続ける（その間にPWAがキャッシュするとずっと古いまま）。
+// KFTL の13箇所がこの形だったので、wrap + slog へ揃えたうえで確認する。
 var discardedWriteThroughPattern = regexp.MustCompile(`_\s*=\s*[\w.]*\.WriteThrough\w*Cache\(`)
 
 func TestWriteThroughCacheErrorIsNotDiscarded(t *testing.T) {
@@ -84,7 +84,7 @@ func TestWriteThroughCacheErrorIsNotDiscarded(t *testing.T) {
 		}
 	})
 	if len(violations) != 0 {
-		t.Fatalf("write-through のエラーを握り潰している。wrap して slog へ出すこと:\n%s", strings.Join(violations, "\n"))
+		t.Fatalf("write-through のエラーを無視している。wrap して slog へ出すこと:\n%s", strings.Join(violations, "\n"))
 	}
 }
 
@@ -95,7 +95,7 @@ func TestWriteThroughCacheErrorIsNotDiscarded(t *testing.T) {
 // そこで `len(...) == 7` だけを見ると nil が「7曜日ではない」と判定され、
 // 許可曜日が1つも立たずに全件が消える。エラーは出ない。
 // find_filter.go / sqlite3impl_util.go / git_commit_log_repository_local_dir_impl.go の
-// 3実装すべてで踏んだ罠なので、4箇所目が生まれないよう見張る。
+// 3実装すべてで起きた間違いなので、4箇所目が生まれないよう確認する。
 var weekOfDaysLenPattern = regexp.MustCompile(`len\([\w.]*PeriodOfTimeWeekOfDays\)`)
 
 func TestPeriodOfTimeWeekOfDaysHasNilGuard(t *testing.T) {
@@ -248,17 +248,17 @@ func TestAggregateFindChunksIDs(t *testing.T) {
 // ReKyou / MiReKyou は参照先を解決するために target_resolution_memo.go:120 で
 // **利用者のクエリをそのまま** FindKyousSequential へ渡す。ここで rep名で絞ると、
 // チェックしていないrepに参照先を持つリポストが「参照先が見つからない」扱いになり、
-// **語句検索に黙って当たらなくなる**（エラーも0件表示も出ず、ヒット数が減るだけ）。
+// **語句検索にエラーも出ずに当たらなくなる**（エラーも0件表示も出ず、ヒット数が減るだけ）。
 //
 // GkillRepositories.Reps（リポジトリの一覧そのもの）とは別物なので、
 // クエリ側の受け手名でだけ引っかける。
 var queryRepsFilterPattern = regexp.MustCompile(`\b(query|findQuery|parsedFindQuery|q)\.Reps\b`)
 
 func TestNoRepNameFilterInDaoReps(t *testing.T) {
-	// SQL を組み立てる層（dao/sqlite3impl）も走査する。
+	// SQL を組み立てる処理（dao/sqlite3impl）もスキャンする。
 	// rep名の絞り込みを「速そうだから」と降ろすとしたら行き先はここで、
 	// いま dao/sqlite3impl には query.Reps が1件も無い ＝ 規約が守られている状態。
-	// 走査対象から外れていると、降ろされた瞬間を誰も見張っていないことになる。
+	// スキャン対象から外れていると、そこへ移されたことに誰も気付けないことになる。
 	scanDirs := []string{
 		filepath.Join(sourceScanGkillRoot, "dao", "reps"),
 		filepath.Join(sourceScanGkillRoot, "dao", "sqlite3impl"),
@@ -291,7 +291,7 @@ func TestNoRepNameFilterInDaoReps(t *testing.T) {
 			return nil
 		})
 		if err != nil {
-			t.Fatalf("%s の走査に失敗した: %v", scanDir, err)
+			t.Fatalf("%s のスキャンに失敗した: %v", scanDir, err)
 		}
 	}
 	if scanned < 140 {
@@ -387,9 +387,9 @@ func TestCommitTxSetsRealRepNameBeforeWriteThrough(t *testing.T) {
 	}
 }
 
-// IDF だけは「キャッシュ用の rep名」とは別に、**実DBへ永続化される** TARGET_REP_NAME の
+// IDF だけは「キャッシュ用の rep名」とは別に、**実DBへ保存される** TARGET_REP_NAME の
 // 復元が要る。leaf の insertIDFKyouRow が idfKyou.RepName を TARGET_REP_NAME 列として書くので、
-// temp rep の合成名 "IDF_TEMP" のまま渡すと **ファイルの所在が実データごと壊れ、
+// temp rep の合成名 "IDF_TEMP" のまま渡すと **ファイルの場所が実データごと失われ、
 // UpdateCache でも直らない**（キャッシュではないため）。この範囲で唯一の不可逆な失敗モード。
 func TestCommitTxRestoresIDFTargetRepNameBeforeRealWrite(t *testing.T) {
 	lines := commitTxSourceLines(t)
@@ -406,7 +406,7 @@ func TestCommitTxRestoresIDFTargetRepNameBeforeRealWrite(t *testing.T) {
 	}
 	if restoreIndex < 0 {
 		t.Fatal("commit_tx.go に TargetRepName の復元（staged.idfKyous[i].RepName = staged.idfKyous[i].TargetRepName）が無い。" +
-			"temp rep の合成名のまま書くと TARGET_REP_NAME が実DBへ入り、ファイルの所在が壊れる（UpdateCache でも直らない）")
+			"temp rep の合成名のまま書くと TARGET_REP_NAME が実DBへ入り、ファイルの場所が失われる（UpdateCache でも直らない）")
 	}
 	if writeIndex < 0 {
 		t.Fatal("commit_tx.go に writeStagedTxAtomically の呼び出しが無い。実装が変わった可能性がある")
@@ -422,9 +422,9 @@ func TestCommitTxRestoresIDFTargetRepNameBeforeRealWrite(t *testing.T) {
 // MCP の追加経路は空文字を、更新経路は取得元repの名前をそのまま送ってくる。
 // leaf rep は REP_NAME 列を持たず読むときにGo側が自分の名前を入れるので実害が出ないが、
 // **キャッシュrepは REP_NAME 列を持ち、ここで渡した値をそのまま INSERT する**。
-// --cache_in_memory(既定true) では検索がキャッシュrepしか見ないため、
-// 1型でも抜けると「追加直後だけ rep絞り込みから漏れ、次のUpdateCache(既定1分)で戻る」
-// という時限付きの壊れ方になる。しかも他の型のテストは緑のまま通る。
+// --cache_in_memory(デフォルトtrue) では検索がキャッシュrepしか見ないため、
+// 1型でも抜けると「追加直後だけ rep絞り込みから漏れ、次のUpdateCache(デフォルト1分)で戻る」
+// という一時的な不具合になる。しかも他の型のテストは成功したまま通る。
 //
 // IDFKyou だけは例外。handle_upload_files.go が request.TargetRepName で
 // リクエストごとに書き込み先repを選ぶので、g.WriteIDFKyouRep とは別のrepになりうる。
@@ -471,7 +471,7 @@ func TestWriteThroughSetsWriteRepName(t *testing.T) {
 		}
 		want := fmt.Sprintf(writeThroughRepNameAssign, varName, cachedType)
 		// メソッドの終端は字下げの無い "}" だけ。
-		// TrimSpace で見ると nil ガードの閉じ括弧で止まり、本体を素通りしてしまう
+		// TrimSpace で見ると nil ガードの閉じ括弧で止まり、本体を見ずに終わってしまう
 		bodyEnd := len(lines)
 		for j := i + 1; j < len(lines); j++ {
 			if lines[j] == "}" {
@@ -502,7 +502,7 @@ func TestWriteThroughSetsWriteRepName(t *testing.T) {
 // nil ポインタ参照で panic し、利用者には「内部エラーが発生しました」しか出なかった。
 // 「設定→保存先で直せる」と伝わるのはこのガードがあるときだけで、新しい種別を足すときに
 // 忘れてもコンパイルも既存テストも通る（ハンドラ経由のテストは書き込み先がある前提）。
-// UsecaseContext の Add*/Update* が本体でこの関数を呼んでいることを走査で見張る。
+// UsecaseContext の Add*/Update* が本体でこの関数を呼んでいることをスキャンで確認する。
 func TestUsecaseAddUpdateGuardsWriteRepMissing(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {

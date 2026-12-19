@@ -21,17 +21,17 @@ func TestNoTagsConstant(t *testing.T) {
 	}
 }
 
-// replaceLatestKyouInfos は、マッチした版がグローバル最新(LatestDataRepositoryAddress)で
-// なければレコードを除外し、最新版が含まれていればその版のentryのみ残す。
+// replaceLatestKyouInfos は、マッチしたバージョンがグローバル最新(LatestDataRepositoryAddress)で
+// なければレコードを除外し、最新バージョンが含まれていればそのバージョンのentryのみ残す。
 //
-// DisableLatestDataRepositoryCache では分岐しない、が不変条件。
+// DisableLatestDataRepositoryCache では分岐しない、が必ず守る条件。
 // 以前はキャッシュ有無で2ブランチに分かれており、Playing判定の粒度・アドレス未登録時の扱い・
 // 保持件数が食い違っていた。統合済みなので両方の値で回す意味は無くなり、1回だけ実行する
 // (キャッシュ設定を読む分岐を復活させたらここは意味を持たなくなるので、そのときは再度2値で回すこと)。
 func TestReplaceLatestKyouInfos_ExcludeStaleKeepLatest(t *testing.T) {
 	const targetID = "timeis-1"
 	const latestRepName = "TimeIs_TestPhoneA_20240101"
-	staleUpdateTime := time.Date(2024, 3, 10, 9, 0, 0, 0, time.Local)   // 古い版(可視rep)
+	staleUpdateTime := time.Date(2024, 3, 10, 9, 0, 0, 0, time.Local)   // 古いバージョン(可視rep)
 	latestUpdateTime := time.Date(2024, 3, 11, 10, 0, 0, 0, time.Local) // グローバル最新
 
 	latestDataAddresses := map[string]gkill_cache.LatestDataRepositoryAddress{
@@ -54,7 +54,7 @@ func TestReplaceLatestKyouInfos_ExcludeStaleKeepLatest(t *testing.T) {
 
 	f := &FindFilter{}
 
-	// 可視repのマッチが古い版だけ → グローバル最新は別repなので除外される
+	// 可視repのマッチが古いバージョンだけ → グローバル最新は別repなので除外される
 	staleOnly := newContext(map[string][]reps.Kyou{
 		targetID: {
 			timeIsKyou("timeis_start", "TimeIs", staleUpdateTime),
@@ -65,10 +65,10 @@ func TestReplaceLatestKyouInfos_ExcludeStaleKeepLatest(t *testing.T) {
 		t.Fatalf("replaceLatestKyouInfos error: %v", err)
 	}
 	if _, ok := staleOnly.MatchKyousCurrent[targetID]; ok {
-		t.Errorf("古い版だけのレコードは除外されるべき")
+		t.Errorf("古いバージョンだけのレコードは除外されるべき")
 	}
 
-	// 古い版と最新版が混在 → 最新版のstart/end 2件のみ残る
+	// 新旧のバージョンが混在 → 最新バージョンのstart/end 2件のみ残る
 	staleAndLatest := newContext(map[string][]reps.Kyou{
 		targetID: {
 			timeIsKyou("timeis_start", "TimeIs", staleUpdateTime),
@@ -85,13 +85,13 @@ func TestReplaceLatestKyouInfos_ExcludeStaleKeepLatest(t *testing.T) {
 	}
 	for _, kyou := range kept {
 		if !kyou.UpdateTime.Equal(latestUpdateTime) {
-			t.Errorf("古い版が残っている: %#v", kyou)
+			t.Errorf("古いバージョンが残っている: %#v", kyou)
 		}
 	}
 
-	// 最新版アドレス表に載っていないID(plugin/git/gps由来) は hasLatestData=false で素通しする。
+	// 最新バージョンのアドレス表に載っていないID(plugin/git/gps由来) は hasLatestData=false でそのまま残す。
 	// 以前はここで無条件に除外され、プラグイン由来のKyouが検索結果から全滅していた。
-	// 素通しした上で、射影を持たない型なので最新版1件に絞られる。
+	// 残した上で、1件が1行でしか出ない型なので最新バージョンの1件に絞られる。
 	const pluginID = "plugin-kyou-1"
 	pluginKyou := func(updateTime time.Time) reps.Kyou {
 		return reps.Kyou{ID: pluginID, DataType: "claude_conversation", RepName: "gkill_plugin_claudeai", UpdateTime: updateTime}
@@ -107,10 +107,10 @@ func TestReplaceLatestKyouInfos_ExcludeStaleKeepLatest(t *testing.T) {
 	}
 	keptPlugin, ok := notInAddressTable.MatchKyousCurrent[pluginID]
 	if !ok {
-		t.Fatalf("最新版アドレス表に載っていないIDは素通しされるべき: %v", notInAddressTable.MatchKyousCurrent)
+		t.Fatalf("最新バージョンのアドレス表に載っていないIDはそのまま残るべき: %v", notInAddressTable.MatchKyousCurrent)
 	}
 	if len(keptPlugin) != 1 {
-		t.Fatalf("射影を持たない型は最新版1件に絞られるべき, got %d", len(keptPlugin))
+		t.Fatalf("1件が1行でしか出ない型は最新バージョンの1件に絞られるべき, got %d", len(keptPlugin))
 	}
 	if !keptPlugin[0].UpdateTime.Equal(latestUpdateTime) {
 		t.Errorf("残ったのが最新版ではない: %#v", keptPlugin[0])
@@ -178,8 +178,8 @@ func TestDrainFindErrors_NoErrorReturnsNil(t *testing.T) {
 }
 
 // findTags はタグ名でタグを引く。TAGテーブルはappend-onlyなので、
-// リネームされたタグの旧版が残っており、旧名で検索するとヒットしてしまっていた。
-// isLatestData は --cache_in_memory=true (既定) だと常にtrueを返すno-opなので、
+// リネームされたタグの旧バージョンが残っており、旧名で検索するとヒットしてしまっていた。
+// isLatestData は --cache_in_memory=true (デフォルト) だと常にtrueを返すno-opなので、
 // DisableLatestDataRepositoryCache の両ブランチで旧名がヒットしないことを確認する。
 func TestFindTags_ExcludeRenamedAwayVersion(t *testing.T) {
 	ctx := context.Background()
@@ -237,11 +237,11 @@ func TestFindTags_ExcludeRenamedAwayVersion(t *testing.T) {
 				t.Errorf("disableCache=%v tag=%q: MatchTags = %d, want %d", disableCache, c.tagName, len(findCtx.MatchTags), c.wantCount)
 			}
 
-			// collectTagsForFilter は「SQLで名前を絞る」と「全部取ってGoで照合する」の
+			// collectTagsForFilter は「SQLで名前を絞る」と「全部取ってGoで比較する」の
 			// 2経路を名前の個数で切り替える(maxTagNamesForSQLFilter)。
 			// **どちらを通っても結果が同じ**でなければ、タグの個数によって
-			// 検索結果が変わるという静かな壊れ方になる。
-			// needRelatedTagIDs=true はGo側で照合する経路
+			// 検索結果が変わり、しかもエラーが出ないので気づけない。
+			// needRelatedTagIDs=true はGo側で比較する経路
 			goPathCtx := &FindKyouContext{
 				DisableLatestDataRepositoryCache: disableCache,
 				ParsedFindQuery:                  &find.FindQuery{Tags: []string{c.tagName}},
@@ -250,10 +250,10 @@ func TestFindTags_ExcludeRenamedAwayVersion(t *testing.T) {
 				RelatedTagIDs:                    map[string]struct{}{},
 			}
 			if _, err := f.collectTagsForFilter(ctx, goPathCtx, true, true, false); err != nil {
-				t.Fatalf("collectTagsForFilter (Go側で照合する経路) failed: %v", err)
+				t.Fatalf("collectTagsForFilter (Go側で比較する経路) failed: %v", err)
 			}
 			if len(goPathCtx.MatchTags) != c.wantCount {
-				t.Errorf("disableCache=%v tag=%q: Go側で照合する経路の MatchTags = %d, want %d", disableCache, c.tagName, len(goPathCtx.MatchTags), c.wantCount)
+				t.Errorf("disableCache=%v tag=%q: Go側で比較する経路の MatchTags = %d, want %d", disableCache, c.tagName, len(goPathCtx.MatchTags), c.wantCount)
 			}
 			for id := range findCtx.MatchTags {
 				if _, exist := goPathCtx.MatchTags[id]; !exist {
@@ -264,17 +264,17 @@ func TestFindTags_ExcludeRenamedAwayVersion(t *testing.T) {
 	}
 }
 
-// sortAndTrimKyousMap の曜日フィルタ(PeriodOfTimeWeekOfDays)の意味論を固定する。
+// sortAndTrimKyousMap の曜日フィルタ(PeriodOfTimeWeekOfDays)の動作を確かめる。
 //
 //	nil     = 曜日で絞らない（全件残る）
 //	非nil空 = 0件指定（全部消える）
 //	全7曜日 = 曜日で絞らない（全件残る）
 //	部分指定 = 該当曜日のKyouだけ残る
 //
-// nil を len==0 や len!=7 の分岐へ落とすと「時間帯だけ指定した検索で全件消える」ので、
+// nil を len==0 や len!=7 の分岐で扱うと「時間帯だけ指定した検索で全件消える」ので、
 // nil の先行ガードが要る。
-// 時間帯(start/end)は1日全体を覆う値にして曜日フィルタだけが効く状態にする。
-// start/endのどちらかが非nilでないと HasPeriodOfTimeFilter() が偽になって
+// 時間帯(start/end)は1日全体を覆う値にして曜日フィルタだけが働く状態にする。
+// start/endのどちらかが非nilでないと HasPeriodOfTimeFilter() が false になって
 // 曜日フィルタのブロックへ入らず、nilケースの検査にならないため。
 func TestSortAndTrimKyousMap_PeriodOfTimeWeekOfDays(t *testing.T) {
 	ctx := context.Background()
@@ -343,23 +343,23 @@ func TestSortAndTrimKyousMap_PeriodOfTimeWeekOfDays(t *testing.T) {
 	}
 }
 
-// 時間帯フィルタの狭い窓（09:00〜10:00）の境界を、秒オブデイ表現とepoch表現の両方で固定する。
+// 時間帯フィルタの狭い範囲（09:00〜10:00）の境界を、「その日の何秒目か」の指定とepochの指定の両方で確かめる。
 //
-// 既存の時間帯テストは「1日全体を覆う窓」しか使っておらず、秒の解釈（epoch/秒オブデイ）が
-// 変わっても赤くならなかった。この検査が無かったせいで、MCP経路の時間帯検索は
-// 1年間ずっと+9時間ずれた窓で動いていた（指摘で発覚）。
-// 解釈の正本は find.NormalizeSecondOfDay: documents/adr/0108-period-of-time-second-of-day.md
+// 既存の時間帯テストは「1日全体を覆う範囲」しか使っておらず、秒の解釈（epochか、その日の何秒目か）が
+// 変わっても失敗しなかった。この検査が無かったせいで、MCP経路の時間帯検索は
+// 1年間ずっと+9時間ずれた範囲で動いていた（指摘で発覚）。
+// 解釈の定義元は find.NormalizeSecondOfDay: documents/adr/0108-period-of-time-second-of-day.md
 func TestSortAndTrimKyousMap_PeriodOfTimeNarrowWindow(t *testing.T) {
 	ctx := context.Background()
 
 	// 境界の内外を1秒差で並べる（両端含む）
 	day := time.Date(2026, 8, 19, 0, 0, 0, 0, time.Local)
 	rows := map[string]time.Time{
-		"before":    day.Add(8*time.Hour + 59*time.Minute + 59*time.Second), // 08:59:59 → 落ちる
+		"before":    day.Add(8*time.Hour + 59*time.Minute + 59*time.Second), // 08:59:59 → 除外
 		"at-start":  day.Add(9 * time.Hour),                                 // 09:00:00 → 残る
 		"inside":    day.Add(9*time.Hour + 30*time.Minute),                  // 09:30:00 → 残る
 		"at-end":    day.Add(10 * time.Hour),                                // 10:00:00 → 残る
-		"after-end": day.Add(10*time.Hour + 1*time.Second),                  // 10:00:01 → 落ちる
+		"after-end": day.Add(10*time.Hour + 1*time.Second),                  // 10:00:01 → 除外
 	}
 	newMatchKyous := func() map[string][]reps.Kyou {
 		matchKyous := map[string][]reps.Kyou{}
@@ -379,8 +379,8 @@ func TestSortAndTrimKyousMap_PeriodOfTimeNarrowWindow(t *testing.T) {
 		name       string
 		start, end int64
 	}{
-		{name: "秒オブデイ表現(MCP契約)", start: secOfDayStart, end: secOfDayEnd},
-		{name: "epoch表現(Web契約)", start: epochStart, end: epochEnd},
+		{name: "その日の何秒目かの指定(MCPの仕様)", start: secOfDayStart, end: secOfDayEnd},
+		{name: "epochの指定(Webの仕様)", start: epochStart, end: epochEnd},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			findCtx := &FindKyouContext{
@@ -399,26 +399,26 @@ func TestSortAndTrimKyousMap_PeriodOfTimeNarrowWindow(t *testing.T) {
 			}
 			for id := range wantIDs {
 				if _, exist := findCtx.MatchKyousCurrent[id]; !exist {
-					t.Errorf("%q が窓の内側なのに消えている", id)
+					t.Errorf("%q が範囲の内側なのに消えている", id)
 				}
 			}
 		})
 	}
 }
 
-// 夜跨ぎの窓（23:00〜01:00）も両表現で固定する。start > end のとき OR 判定に切り替わる分岐。
+// 日付をまたぐ範囲（23:00〜01:00）も両方の指定で確かめる。start > end のとき OR 判定に切り替わる分岐。
 func TestSortAndTrimKyousMap_PeriodOfTimeOvernightWindow(t *testing.T) {
 	ctx := context.Background()
 
 	day := time.Date(2026, 8, 19, 0, 0, 0, 0, time.Local)
 	rows := map[string]time.Time{
-		"evening-out": day.Add(22*time.Hour + 59*time.Minute + 59*time.Second), // 22:59:59 → 落ちる
+		"evening-out": day.Add(22*time.Hour + 59*time.Minute + 59*time.Second), // 22:59:59 → 除外
 		"at-start":    day.Add(23 * time.Hour),                                 // 23:00:00 → 残る
 		"midnight":    day.Add(24 * time.Hour),                                 // 翌00:00:00 → 残る
 		"early":       day.Add(24*time.Hour + 30*time.Minute),                  // 翌00:30:00 → 残る
 		"at-end":      day.Add(25 * time.Hour),                                 // 翌01:00:00 → 残る
-		"after-end":   day.Add(25*time.Hour + 1*time.Second),                   // 翌01:00:01 → 落ちる
-		"midday-out":  day.Add(12 * time.Hour),                                 // 12:00:00 → 落ちる
+		"after-end":   day.Add(25*time.Hour + 1*time.Second),                   // 翌01:00:01 → 除外
+		"midday-out":  day.Add(12 * time.Hour),                                 // 12:00:00 → 除外
 	}
 	newMatchKyous := func() map[string][]reps.Kyou {
 		matchKyous := map[string][]reps.Kyou{}
@@ -438,8 +438,8 @@ func TestSortAndTrimKyousMap_PeriodOfTimeOvernightWindow(t *testing.T) {
 		name       string
 		start, end int64
 	}{
-		{name: "秒オブデイ表現(MCP契約)", start: secOfDayStart, end: secOfDayEnd},
-		{name: "epoch表現(Web契約)", start: epochStart, end: epochEnd},
+		{name: "その日の何秒目かの指定(MCPの仕様)", start: secOfDayStart, end: secOfDayEnd},
+		{name: "epochの指定(Webの仕様)", start: epochStart, end: epochEnd},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			findCtx := &FindKyouContext{
@@ -458,7 +458,7 @@ func TestSortAndTrimKyousMap_PeriodOfTimeOvernightWindow(t *testing.T) {
 			}
 			for id := range wantIDs {
 				if _, exist := findCtx.MatchKyousCurrent[id]; !exist {
-					t.Errorf("%q が夜跨ぎ窓の内側なのに消えている", id)
+					t.Errorf("%q が日付をまたぐ範囲の内側なのに消えている", id)
 				}
 			}
 		})

@@ -16,7 +16,7 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
-// HandleRegisterGkillNotification はブラウザのプッシュ購読情報を、
+// HandleRegisterGkillNotification はブラウザのプッシュ通知の登録情報を、
 // ログイン中の利用者宛ての通知先として登録します。
 //
 // POST /api/register_gkill_notification（wrapAuth）

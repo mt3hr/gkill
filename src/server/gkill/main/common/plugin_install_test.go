@@ -11,7 +11,7 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// writeBundledPlugin は同梱プラグインの置き場の形（<名前>/manifest.json と実行ファイル）を作る。中身は偽物。
+// writeBundledPlugin は同梱プラグインのフォルダの形（<名前>/manifest.json と実行ファイル）を作る。中身はダミー。
 func writeBundledPlugin(t *testing.T, fromDir string, name string) {
 	t.Helper()
 	dir := filepath.Join(fromDir, name)
@@ -37,7 +37,7 @@ func readFileString(t *testing.T, path string) string {
 }
 
 // TestInstallBundledPluginKeepsUserConfig は、入れ替えで exe と manifest だけを書き換え、利用者の設定（config.json）を残すことを固定する。
-// 設定はプラグインのフォルダの中にしか無いので、フォルダごと置き換えると読み込み元の指定などが黙って消える。
+// 設定はプラグインのフォルダの中にしか無いので、フォルダごと置き換えると読み込み元の指定などがエラーも出ずに消える。
 func TestInstallBundledPluginKeepsUserConfig(t *testing.T) {
 	fromDir := t.TempDir()
 	writeBundledPlugin(t, fromDir, "gkill_plugin_alpha")
@@ -133,7 +133,7 @@ func TestSyncBundledPluginsKeepOnlyRefreshesInstalled(t *testing.T) {
 	}
 }
 
-// TestSelectBundledPluginsUnknownNameInstallsNothing は、知らない名前が1つでもあれば何も入れず、使える名前を並べることを固定する。
+// TestSelectBundledPluginsUnknownNameInstallsNothing は、同梱に無い名前が1つでもあれば何も入れず、使える名前を並べることを固定する。
 func TestSelectBundledPluginsUnknownNameInstallsNothing(t *testing.T) {
 	fromDir := t.TempDir()
 	writeBundledPlugin(t, fromDir, "gkill_plugin_alpha")
@@ -158,7 +158,7 @@ func TestListBundledPluginsRejectsBrokenLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := listBundledPlugins(fromDir); err == nil {
-		t.Error("manifest の name とフォルダ名が違う置き場が通った")
+		t.Error("manifest の name とフォルダ名が違うのにエラーにならなかった")
 	}
 
 	fromDir2 := t.TempDir()
@@ -168,7 +168,7 @@ func TestListBundledPluginsRejectsBrokenLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := listBundledPlugins(fromDir2); err == nil {
-		t.Error("実行ファイルの無い置き場が通った")
+		t.Error("実行ファイルが無いのにエラーにならなかった")
 	}
 }
 
@@ -225,7 +225,7 @@ func TestUninstallPluginKeepsSourceArchive(t *testing.T) {
 	}
 }
 
-// TestPluginSelectionFromComponents は、インストーラーの選択の並びから plugins\<名前> だけを拾うことを固定する。
+// TestPluginSelectionFromComponents は、インストーラーの選択の一覧から plugins\<名前> だけを取り出すことを固定する。
 // 何も選ばれていない（main だけ）なら、同梱のものを全部外す（keep にしない）。
 func TestPluginSelectionFromComponents(t *testing.T) {
 	s := pluginSelectionFromComponents(`main,plugins,plugins\gkill_plugin_codex,plugins\gkill_plugin_vrchat,plugins\gkill_plugin_codex`)

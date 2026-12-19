@@ -38,29 +38,29 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 全リポジトリの集約アクセスポイントとして機能する。
 ユースケース層（`usecase/`）からはこの構造体を経由して各リポジトリにアクセスする。
 
-### 集約の並列版と逐次版
+### 集約の並列処理の実装と逐次処理の実装
 
 集約型（`Repositories` / `XxxRepositories`）は各リポジトリを `threads.Go` で**並列**に呼ぶ。
 `threads.Go` は `runtime.NumCPU()` 個の有界セマフォを**呼び出し元goroutine上で同期取得**するため、
 スロットを保持したまま内側でもスロットを取ろうとすると枯渇して恒久ハングする。
 
-そのため「リポジトリ実装の中から集約を呼ぶ」経路には**逐次版**を用意してある。
+そのため「リポジトリ実装の中から集約を呼ぶ」経路には**逐次処理の実装**を用意してある。
 
-| 集約 | 逐次版 | 使う場面 |
+| 集約 | 逐次処理の実装 | 使う場面 |
 |---|---|---|
 | `Repositories` | `FindKyousSequential` | ReKyou / MiReKyou がワード検索をターゲットへ委譲するとき |
 | `GitCommitLogRepositories` | `FindKyousSequential` / `FindGitCommitLogSequential` / `GetGitCommitLogSequential` / `GetKyouSequential` / `GetKyouHistoriesSequential` / `FindGitCommitLogByIDsSequential` / `GetLatestDataRepositoryAddressSequential` | キャッシュのバックグラウンド初回ビルド中に下層へフォールバックするとき |
 
-逐次版はインターフェースには載せず具象型のみに持たせ、呼ぶ側は型アサーションで分岐する。
+逐次処理の実装はインターフェースには載せず具象型のみに持たせ、呼ぶ側は型アサーションで分岐する。
 新しく「rep の中から全rep横断」を足すときも同じ形にすること。
 回帰テストは `re_kyou_cached_deadlock_test.go` と `git_commit_log_cached_nested_pool_test.go`。
 
 ### doc コメントの方針
 
 `*_repository.go` のインターフェースメソッド（461件）と `gkill_server_api` の `HandleXxx`（101件）は
-**doc コメント 100% を維持**する（`verify_docs` が網羅率を機械検査する）。
-共通契約の完全文は基底 `repository.go` に1回だけ書き、型別ファイルは
-「契約は `Repository.Xxx` を参照。」の1行参照＋型固有の差分のみにする。
+**doc コメント 100% を維持**する（`verify_docs` が網羅率を自動でチェックする）。
+共通仕様の全文は基底 `repository.go` に1回だけ書き、型別ファイルは
+「仕様は `Repository.Xxx` を参照。」の1行参照＋型固有の差分のみにする。
 
 ## データ型別ファイル一覧
 
@@ -221,13 +221,13 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 ### MiReKyou（既存記録のタスク化）— 9ファイル
 
 タイトルを持たず `target_id` で元の Kyou を指す Mi。表示内容は常に元の Kyou から解決する。
-`data_type` は `mirekyou_create` / `_check` / `_limit` / `_start` / `_end` の5射影に分かれるため、
+`data_type` は `mirekyou_create` / `_check` / `_limit` / `_start` / `_end` の5種類の行に分かれるため、
 前方一致で判定するコードは **`mirekyou` を `mi` より先に**評価すること。
 
 | ファイル | 層 |
 |---------|---|
 | `mi_re_kyou.go` | エンティティ定義 |
-| `mi_re_kyou_sql.go` | SQL 定義（5射影の生成を含む） |
+| `mi_re_kyou_sql.go` | SQL 定義（5種類の行の生成を含む） |
 | `mi_re_kyou_repository.go` | インタフェース |
 | `mi_re_kyou_repositories.go` | 集約インタフェース |
 | `mi_re_kyou_repository_sqlite3_impl.go` | SQLite3 実装 |
@@ -274,7 +274,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | ファイル | 説明 |
 |---------|------|
 | `plugin_repository.go` | プラグインリポジトリのインタフェース |
-| `plugin_repository_impl.go` | プラグインサブプロセスのライフサイクル管理実装（起動、容量1のチャネル `callSlot` によるスロット制御付き stdio 通信、クラッシュ時の自動再起動）。stdio の改行区切り JSON でプラグインバイナリと通信する。直列化は mutex ではなくチャネルで行い、**デッドラインはスロットを取ってから張る**。順番待ちの上限は別枠（`maxPluginQueueWait`、既定10秒）で、待ちきれなければ `ErrPluginBusy` を返すだけでプロセスには手を出さない |
+| `plugin_repository_impl.go` | プラグインサブプロセスのライフサイクル管理実装（起動、容量1のチャネル `callSlot` によるスロット制御付き stdio 通信、クラッシュ時の自動再起動）。stdio の改行区切り JSON でプラグインバイナリと通信する。1件ずつ順に処理するための制御は mutex ではなくチャネルで行い、**デッドラインはスロットを取ってから設定する**。順番待ちの上限は別枠（`maxPluginQueueWait`、デフォルト10秒）で、待ちきれなければ `ErrPluginBusy` を返すだけでプロセスには手を出さない |
 
 ### ファイルサーバ — 3ファイル
 
@@ -282,7 +282,7 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 |---------|------|
 | `idf_thumb_file_server.go` | サムネイル画像のファイルサーバ |
 | `idf_video_file_server.go` | 動画ファイルのファイルサーバ |
-| `idf_external_tools.go` | 上の2つが使う外部ツール（ffmpeg / ffprobe / vips）の入口。場所は `gkill/external_tools` が決める（`$GKILL_HOME/tools` → PATH）。ffmpeg を入れた日時より古い「失敗」の印を無効にするのもここ（ADR-1006） |
+| `idf_external_tools.go` | 上の2つが使う外部ツール（ffmpeg / ffprobe / vips）の入口。場所は `gkill/external_tools` が決める（`$GKILL_HOME/tools` → PATH）。ffmpeg を入れた日時より古い「失敗」のマークを無効にするのもここ（ADR-1006） |
 
 ### 共通ユーティリティ・横断ヘルパ — 14ファイル
 
@@ -299,8 +299,8 @@ SQLite3 をバックエンドとし、4層のアーキテクチャで構成さ�
 | `gps_log_period.go` | `GetGPSLogs` の期間指定の正規化 |
 | `gps_log_repository_plugin_impl.go` | GPS ログを提供するプラグインを `GPSLogRepository` として見せるアダプタ |
 | `plugin_typed_index.go` | プラグインが返した型別データ・付随データのインメモリ索引（provides の実体。常駐ビルダ + WAL） |
-| `plugin_typed_adapters.go` | 型別データ（Kmemo / KC / Nlog / … / GitCommitLog）を既存のリポジトリ契約に見せかけるアダプタ。索引から即答し、プラグインへは往復しない |
-| `plugin_attached_adapters.go` | 付随データ（タグ・テキスト・通知）を既存のリポジトリ契約に見せかけるアダプタ |
+| `plugin_typed_adapters.go` | 型別データ（Kmemo / KC / Nlog / … / GitCommitLog）を既存のリポジトリのインターフェースに合わせるアダプタ。索引から即答し、プラグインへは問い合わせない |
+| `plugin_attached_adapters.go` | 付随データ（タグ・テキスト・通知）を既存のリポジトリのインターフェースに合わせるアダプタ |
 | `plugin_stderr_ring.go` | プラグインの stderr の直近分を保持するリングバッファ（`last_error` の材料） |
 
 ## サブディレクトリ

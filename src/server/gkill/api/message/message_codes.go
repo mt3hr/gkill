@@ -96,10 +96,10 @@ const (
 	DeleteKyouCascadeSuccessMessage = "MSG000094"
 	// ExportKyouHTMLSuccessMessage は画面（rykv・タスク）を HTML へ出力できたときのものです。
 	ExportKyouHTMLSuccessMessage = "MSG000095"
-	// ExportKyouHTMLPartialWarningMessage は出力できたが一部（予算に収まらないメディア・読めなかったファイル・
+	// ExportKyouHTMLPartialWarningMessage は出力できたが一部（合計サイズの上限を超えるメディア・読めなかったファイル・
 	// プラグインの本文）を含められなかったときの警告です。Level は warning。
 	ExportKyouHTMLPartialWarningMessage = "MSG000096"
-	// UpdateAccountPasswordlessLocalLoginSuccessMessage は「同じ PC ならパスワード不要」の印を付け外しできたときのものです（ADR-0715）。
+	// UpdateAccountPasswordlessLocalLoginSuccessMessage は「同じ PC ならパスワード不要」のフラグを付け外しできたときのものです（ADR-0715）。
 	UpdateAccountPasswordlessLocalLoginSuccessMessage = "MSG000097"
 	// GetSemanticPendingTextsSuccessMessage は意味検索用のデータが未作成の文を返せたときのものです。
 	GetSemanticPendingTextsSuccessMessage = "MSG000098"

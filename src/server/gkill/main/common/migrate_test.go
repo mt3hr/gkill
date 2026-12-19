@@ -127,7 +127,7 @@ func TestDialableAddress(t *testing.T) {
 		"0.0.0.0:9999":    "127.0.0.1:9999",
 		"[::]:9999":       "127.0.0.1:9999",
 		"127.0.0.1:9998":  "127.0.0.1:9998",
-		"192.0.2.10:9999": "192.0.2.10:9999", // ドキュメント用のアドレス帯（RFC 5737）
+		"192.0.2.10:9999": "192.0.2.10:9999", // ドキュメント用のアドレス範囲（RFC 5737）
 		"":                "",
 		"9999":            "",
 	}
@@ -167,7 +167,7 @@ func TestMigrateRunOptionsForHome(t *testing.T) {
 	}
 }
 
-// デスクトップ版の起動前の移行は、未移行のホームを移行して、そのまま起動できる形にする。
+// デスクトップ版の起動前の移行は、未移行のホームを移行して、そのまま起動できる状態にする。
 func TestMigrateForHomeMakesPendingHomeStartable(t *testing.T) {
 	configDir := newHomeNeedingMigration(t)
 	savedConfigDir, savedHomeDir := gkill_options.ConfigDir, gkill_options.GkillHomeDir
@@ -189,7 +189,7 @@ func TestMigrateForHomeMakesPendingHomeStartable(t *testing.T) {
 	}
 }
 
-// 起動を拒否した理由を窓で見せるときも、データの版での拒否なら打つコマンドまで言う。
+// 起動を拒否した理由をウィンドウで見せるときも、データのバージョンでの拒否なら実行するコマンドまで示す。
 func TestStartupFailureMessage(t *testing.T) {
 	savedHomeDir := gkill_options.GkillHomeDir
 	t.Cleanup(func() { gkill_options.GkillHomeDir = savedHomeDir })
@@ -204,7 +204,7 @@ func TestStartupFailureMessage(t *testing.T) {
 		t.Errorf("元のエラーが文に無い: %s", other)
 	}
 	if strings.Contains(other, " migrate") {
-		t.Errorf("データの版と関係ない失敗で migrate を案内した: %s", other)
+		t.Errorf("データのバージョンと関係ない失敗で migrate を案内した: %s", other)
 	}
 }
 

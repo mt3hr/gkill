@@ -34,7 +34,7 @@ func TestAddTagCmdNotNil(t *testing.T) {
 			t.Errorf("flag --%s should be defined", flagName)
 		}
 	}
-	// 旧 auto_tag のフラグは残さない(残すと「指定したのに効かない」が静かに起きる)
+	// 旧 auto_tag のフラグは残さない(残すと「指定したのに無視される」ことに気づけない)
 	for _, flagName := range []string{"tag_by_rep_prefix", "tag_by_rep_name"} {
 		if AddTagCmd.Flags().Lookup(flagName) != nil {
 			t.Errorf("flag --%s should be removed", flagName)
@@ -42,9 +42,9 @@ func TestAddTagCmdNotNil(t *testing.T) {
 	}
 }
 
-// ── ルール JSON の復号 ──
+// ── ルール JSON のデコード ──
 
-// parseRuleJSON はテスト用に1件のルール JSON を復号・検証する。
+// parseRuleJSON はテスト用に1件のルール JSON をデコード・検証する。
 func parseRuleJSON(t *testing.T, raw string) (addTagRule, error) {
 	t.Helper()
 	rules, err := parseQueryRulesJSON([]byte(raw), "test", buildAddTagRule)
@@ -113,7 +113,7 @@ func TestParseAddTagRulesJSON_ArrayAndSingleObject(t *testing.T) {
 }
 
 func TestParseAddTagRulesJSON_RejectsUnknownKey(t *testing.T) {
-	// "rep" の綴り誤りを黙って落とすと、reps が未使用になって全件が対象になる。
+	// "rep" の綴り誤りをエラーにせず捨てると、reps が未使用になって全件が対象になる。
 	// どのキーが悪いかがエラー文で分かること
 	_, err := parseRuleJSON(t, `{"tag": "a", "query": {"rep": ["x"]}}`)
 	if err == nil {
@@ -158,8 +158,8 @@ func TestParseAddTagRulesJSON_StripsBOMAndMigratesLegacyUseFlags(t *testing.T) {
 		t.Errorf("BOM 付きでも読めるべき: %v", err)
 	}
 
-	// 旧形式 use_* は現行形式へ直してから復号する(use_reps=false → reps は未使用)。
-	// 復号後の形は decodeAddTagRulesStrict で確かめる(検証まで通すと reps:[] が0件で弾かれる)
+	// 旧形式 use_* は現行形式へ直してからデコードする(use_reps=false → reps は未使用)。
+	// デコード後の形は decodeAddTagRulesStrict で確かめる(検証まで通すと reps:[] が0件として拒否される)
 	wires, err := decodeAddTagRulesStrict([]byte(`{"tag": "a", "query": {"use_reps": false, "reps": ["x"], "use_tags": true, "tags": null}}`))
 	if err != nil {
 		t.Fatalf("legacy: %v", err)
@@ -211,7 +211,7 @@ func TestBuildAddTagRule_RejectsFilterlessQuery(t *testing.T) {
 }
 
 func TestBuildAddTagRule_EachFilterMakesQueryNonEmpty(t *testing.T) {
-	// 絞り込みになるフィールドは単独で通る(全件拒否に巻き込まれない)
+	// 絞り込みになるフィールドは単独で通る(全件対象の拒否に引っかからない)
 	for _, query := range []string{
 		`{"reps": ["x"]}`,
 		`{"tags": ["x"]}`,
@@ -263,7 +263,7 @@ func TestBuildAddTagRule_RejectsAlwaysEmptySpecs(t *testing.T) {
 }
 
 func TestBuildAddTagRule_RejectsPartialMapAndOrphanTimeIsTags(t *testing.T) {
-	// 揃っていないと HasMapFilter / HasTimeIsFilter が偽になり、書いたのに黙って無視される
+	// 揃っていないと HasMapFilter / HasTimeIsFilter が false になり、書いたのにエラーも出ずに無視される
 	for _, query := range []string{
 		`{"reps": ["x"], "map_radius": 1.0}`,
 		`{"reps": ["x"], "map_latitude": 35.0, "map_longitude": 135.0}`,
@@ -276,7 +276,7 @@ func TestBuildAddTagRule_RejectsPartialMapAndOrphanTimeIsTags(t *testing.T) {
 }
 
 func TestBuildAddTagRule_RejectsKeywords(t *testing.T) {
-	// keywords は入力欄の生文字列。CLI では解析しないので、非空なら words を書くよう促す
+	// keywords は入力欄に書かれたままの文字列。CLI では解析しないので、非空なら words を書くよう促す
 	for _, query := range []string{
 		`{"reps": ["x"], "keywords": "foo"}`,
 		`{"reps": ["x"], "keywords": "foo", "words": ["foo"]}`,
@@ -289,7 +289,7 @@ func TestBuildAddTagRule_RejectsKeywords(t *testing.T) {
 			t.Errorf("query %s: unexpected error: %v", query, err)
 		}
 	}
-	// 空文字列(コンストラクタ既定)は通る
+	// 空文字列(コンストラクタのデフォルト値)は通る
 	if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "keywords": "", "timeis_keywords": ""}}`); err != nil {
 		t.Errorf("empty keywords should pass: %v", err)
 	}
@@ -316,9 +316,9 @@ func TestBuildAddTagRule_RejectsUpdateCache(t *testing.T) {
 
 // クライアントの FindKyouQuery が持つ全キーを CLI が既知として受けること(ドリフト防止)。
 //
-// 復号は DisallowUnknownFields なので、クライアント側にキーが1つ増えるだけで
+// デコードは DisallowUnknownFields なので、クライアント側にキーが1つ増えるだけで
 // 画面からコピーした検索条件が「未知のキー」で読めなくなる。TS のソースから
-// `this.<key> =` を集めて、それぞれを含む JSON が復号できることを確かめる。
+// `this.<key> =` を集めて、それぞれを含む JSON がデコードできることを確かめる。
 func TestAddTagQueryJSONAcceptsEveryClientFindKyouQueryKey(t *testing.T) {
 	// このファイルは src/server/gkill/main/common/ にあるので、4つ上が src/
 	tsPath := filepath.Join("..", "..", "..", "..", "client", "classes", "api", "find_query", "find-kyou-query.ts")
@@ -332,7 +332,7 @@ func TestAddTagQueryJSONAcceptsEveryClientFindKyouQueryKey(t *testing.T) {
 		keys[mt[1]] = struct{}{}
 	}
 	if len(keys) < 30 {
-		t.Fatalf("キーの抽出が少なすぎる(走査の壊れ): %d", len(keys))
+		t.Fatalf("キーの抽出が少なすぎる(スキャンが正しく動いていない): %d", len(keys))
 	}
 
 	for key := range keys {
@@ -487,9 +487,9 @@ func TestPutAddTagTargetDoesNotDuplicateSameTag(t *testing.T) {
 
 // タグ行のIDは呼ぶたびに違うランダムなUUID(画面から付けるときと同じ)。
 //
-// かつては(対象ID, タグ名)から決まるUUIDv5で「手で消したタグは付け直さない」を
+// かつては(対象ID, タグ名)から常に同じ値になるUUIDv5で「手動で消したタグは付け直さない」を
 // 実現していたが、要件は「付いていなければ付ける」なので2026-09-11にやめた。
-// 決定的なIDへ戻すと、画面から消したタグが二度と付かなくなる。
+// 同じ入力から常に同じIDを作る方式へ戻すと、画面から消したタグが二度と付かなくなる。
 func TestNewAddTagRowUsesFreshUUIDAndAppName(t *testing.T) {
 	kyou := reps.Kyou{ID: "kyou1", RepName: "AutoScreenshot_dev1_20260101", RelatedTime: queryTime(t, "2026-09-01T00:00:00+09:00")}
 	runAt := queryTime(t, "2026-09-11T12:00:00+09:00")
@@ -497,7 +497,7 @@ func TestNewAddTagRowUsesFreshUUIDAndAppName(t *testing.T) {
 	first := newAddTagRow("kyou1", "autolog_screenshot", kyou, "testuser", "test_device", runAt)
 	second := newAddTagRow("kyou1", "autolog_screenshot", kyou, "testuser", "test_device", runAt)
 	if first.ID == second.ID {
-		t.Errorf("同じ(対象, タグ名)でもIDは毎回変わるべき(決定的IDへ戻すと消したタグが付け直されない): %q", first.ID)
+		t.Errorf("同じ(対象, タグ名)でもIDは毎回変わるべき(同じ入力から常に同じIDを作る方式へ戻すと消したタグが付け直されない): %q", first.ID)
 	}
 	if _, err := uuid.Parse(first.ID); err != nil {
 		t.Errorf("tag id should be a uuid: %v", err)
@@ -517,7 +517,7 @@ func TestNewAddTagRowUsesFreshUUIDAndAppName(t *testing.T) {
 }
 
 func TestShouldRefreshAddTagSession(t *testing.T) {
-	// 500件ごと(進捗印字と同じ区切り)でだけ true。0件では延長しない。
+	// 500件ごと(進捗の表示と同じ区切り)でだけ true。0件では延長しない。
 	cases := []struct {
 		added int
 		want  bool
@@ -540,7 +540,7 @@ func TestShouldRefreshAddTagSession(t *testing.T) {
 
 func TestFindTaggedKyouIDsQueryUsesTagsAnd(t *testing.T) {
 	// 単一タグの「付いているものだけ」をANDで表現していることを固定する
-	// (現在のfind_filterはOR/ANDとも完全一致照合なので結果は同じだが、意図の直接表現)
+	// (現在のfind_filterはOR/ANDとも完全一致で比べるので結果は同じだが、意図の直接表現)
 	start := queryTime(t, "2026-09-01T00:00:00+09:00")
 	base := &find.FindQuery{
 		RepTypes:          []string{"git_commit_log"},
@@ -599,8 +599,8 @@ func newAddTagTestClient(server *httptest.Server) *addTagAPIClient {
 // post は応答本文の読み取りに失敗したら、ステータス付きの「読み取り失敗」エラーを返す。
 //
 // サーバがContent-Lengthぶんの本文を送りきらずに接続を切ると、
-// クライアント側の io.ReadAll が途中で unexpected EOF になる(実装が実際に踏む形)。
-// デコード失敗とは別のエラー文で、どの段階で壊れたかが分かることを固定する。
+// クライアント側の io.ReadAll が途中で unexpected EOF になる(実際に起きる失敗の形)。
+// デコード失敗とは別のエラー文で、どの段階で失敗したかが分かることを固定する。
 func TestAddTagPost_ReadBodyFailureReturnsReadError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// 宣言した長さより短い本文を書いてハンドラを終える。
@@ -626,11 +626,11 @@ func TestAddTagPost_ReadBodyFailureReturnsReadError(t *testing.T) {
 
 // 上限(MaxResponseBodyBytes)を超える本文は上限で切り詰められ、デコード失敗として現れる。
 //
-// io.LimitReader は上限超過をエラーにせず黙って打ち切るので、
+// io.LimitReader は上限を超えてもエラーにせず打ち切るので、
 // 「本文が大きすぎる」はこの実装では読み取り失敗ではなく、
 // 途中で切れたJSONのデコード失敗になる。巨大応答でも読むのは上限まで、
 // エラー文へ入る断片は1024バイトまでで、どちらも際限なく膨らまないことを固定する。
-// 既定の1GiBをテストで送るわけにいかないので、上限を小さくして確かめる。
+// デフォルトの1GiBをテストで送るわけにいかないので、上限を小さくして確かめる。
 func TestAddTagPost_HugeBodyIsCappedAndFailsDecode(t *testing.T) {
 	const cap = 64 * 1024
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -654,11 +654,11 @@ func TestAddTagPost_HugeBodyIsCappedAndFailsDecode(t *testing.T) {
 		t.Errorf("エラー文が長すぎる(断片が1024バイトで切られていない): %d bytes", len(err.Error()))
 	}
 
-	// 上限未設定(0)なら既定値が使われ、同じ本文が読める
+	// 上限未設定(0)ならデフォルト値が使われ、同じ本文が読める
 	client.MaxResponseBodyBytes = 0
 	response = &req_res.GetAllRepNamesResponse{}
 	if err := client.post(context.Background(), "/api/get_all_rep_names", &req_res.GetAllRepNamesRequest{SessionID: client.SessionID, LocaleName: addTagLocaleName}, response); err != nil {
-		t.Errorf("既定の上限では読めるべき: %v", err)
+		t.Errorf("デフォルトの上限では読めるべき: %v", err)
 	}
 }
 
@@ -696,7 +696,7 @@ func TestAddTagPost_NonJSONBodyReturnsSnippetError(t *testing.T) {
 // HTTP 200でも本文のerrorsに中身があれば失敗として扱う。
 //
 // gkillは2026-08より前は異常時も常に200を返していたし、今もエラーの中身は
-// 本文のerrors配列が正なので、ステータスだけを見て成功と判定してはいけない。
+// 成否は本文のerrors配列で決まるので、ステータスだけを見て成功と判定してはいけない。
 func TestAddTagGetAllRepNames_ErrorsWithHTTP200IsFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -792,7 +792,7 @@ func TestAddTagAddTag_Success(t *testing.T) {
 
 // 非2xxで本文にエラーの中身が無いなら、ステータスを唯一の手掛かりとしてエラーにする。
 //
-// ここでnilを返すと「4xxなのに成功・0件」になり、静かに壊れる。
+// ここでnilを返すと「4xxなのに成功・0件」になり、失敗に気づけない。
 // errors:[null](中身なしの要素だけ)も同じ扱い。
 func TestAddTagPost_Non2xxWithoutErrorContentFailsWithStatus(t *testing.T) {
 	for _, body := range []string{
@@ -850,7 +850,7 @@ func TestAddTagGetAllRepNames_Success(t *testing.T) {
 
 // GetKyous は送った検索条件をそのまま /api/get_kyous へ届け、応答の messages
 // (読み込めなかった rep の警告)を成功扱いのまま標準出力へ出す。
-// 黙って捨てると、その rep の記録が対象から消えていることに気付けない。
+// 表示せずに捨てると、その rep の記録が対象から消えていることに気付けない。
 func TestAddTagGetKyous_PassesQueryAndPrintsWarningMessages(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/get_kyous" {
@@ -883,7 +883,7 @@ func TestAddTagGetKyous_PassesQueryAndPrintsWarningMessages(t *testing.T) {
 	}
 	// 成功メッセージ(検索完了)は毎回載るので出さない
 	if strings.Contains(stdout, "検索完了") {
-		t.Errorf("成功メッセージまで印字している: %q", stdout)
+		t.Errorf("成功メッセージまで表示している: %q", stdout)
 	}
 }
 

@@ -1,11 +1,11 @@
 package mcp
 
-// status_tool.go — ツール一覧の世代（schema_revision）と gkill_status への焼き込み。
+// status_tool.go — ツール一覧の世代（schema_revision）と gkill_status への埋め込み。
 //
-// - 同じ一覧なら同じ値、1文字でも違えば別の値（手書きの版番号ではない）
-// - gkill_status 自身は計算対象に入らない（description に自分の値を焼き込むため）
-// - 焼き込みは静的な配列を書き換えず、gkill_status だけ差し替えた新しい配列を返す
-// - 焼き込みは冪等（二重に付かない）
+// - 同じ一覧なら同じ値、1文字でも違えば別の値（手書きのバージョン番号ではない）
+// - gkill_status 自身は計算対象に入らない（description に自分の値を埋め込むため）
+// - 埋め込みは静的な配列を書き換えず、gkill_status だけ差し替えた新しい配列を返す
+// - 何度埋め込んでも同じ結果になる（二重に付かない）
 // - 3サーバはツール集合が違うので世代も違う
 
 import (
@@ -94,7 +94,7 @@ func TestStampSchemaRevision(t *testing.T) {
 		expectTrue(t, status != nil, "gkill_status is not defined")
 		mustNotMatch(t, strAt(t, status, "description"), SchemaRevisionMarkRegex.String())
 		// 引数を取らない（引数を足すと古いスキーマの救済表の対象になり、
-		// 「古さを確かめるツール自身が古いスキーマで壊れる」）
+		// 「古さを確かめるツール自身が古いスキーマで正しく動かない」）
 		properties := objAt(t, status, "inputSchema", "properties")
 		expectEqual(t, properties.Keys(), []string{})
 		additional, _ := objAt(t, status, "inputSchema").Bool("additionalProperties")

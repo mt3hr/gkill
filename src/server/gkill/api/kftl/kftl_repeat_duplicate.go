@@ -8,11 +8,11 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 )
 
-// 繰り返しブロック「？？」の3行目が no（既定）のときの既存判定。
+// 繰り返しブロック「？？」の3行目が no（デフォルト）のときの既存判定。
 //
 // **型ごとの「同じ記録」の定義をここに集める。** 複製（CloneForRepeat）は
 // フィールドの隣に置いてあるが、こちらは型をまたいだ抜けのほうが問題になる
-// ―― 1つ実装し忘れると、その型だけ既定の冪等性が黙って効かなくなる。
+// ―― 1つ実装し忘れると、その型だけ「何度送っても増えない」というデフォルトの動作が、エラーも出ずに働かなくなる。
 //
 // 返すのは「既にある記録のアンカー時刻」の集合（Unix秒）で、展開はその時刻の回を飛ばす。
 // 絞るのは候補全体を覆う期間だけで、同一性の判定はメモリ上で行う
@@ -30,8 +30,8 @@ func newRepeatDuplicateQuery(from, to time.Time) *find.FindQuery {
 }
 
 // newRepeatDuplicateScheduleQuery は Mi / MiReKyou のための検索条件。
-// 予定日時のどれかが期間に入るものを拾うので、**射影を全部有効にする**
-// （1つでも落とすと、その日時軸を持つ記録を取りこぼして重複を作る）。
+// 予定日時のどれかが期間に入るものを探すので、**5つの data_type を全部有効にする**
+// （1つでも外すと、その日時だけを持つ記録を取りこぼして重複を作る）。
 func newRepeatDuplicateScheduleQuery(from, to time.Time) *find.FindQuery {
 	query := newRepeatDuplicateQuery(from, to)
 	query.ForMi = true
@@ -44,7 +44,7 @@ func newRepeatDuplicateScheduleQuery(from, to time.Time) *find.FindQuery {
 }
 
 // scheduleAnchorOf は Mi / MiReKyou のアンカー（最初に埋まっている予定日時）。
-// **AnchorTimeForRepeat と同じ順序で見ること。** ずれると既存判定が噛み合わなくなる。
+// **AnchorTimeForRepeat と同じ順序で見ること。** ずれると既存の記録かどうかを正しく判定できなくなる。
 func scheduleAnchorOf(estimateStart, estimateEnd, limit *time.Time) (time.Time, bool) {
 	for _, t := range []*time.Time{estimateStart, estimateEnd, limit} {
 		if t != nil {
@@ -200,7 +200,7 @@ func (r *kftlMiRequest) FindExistingForRepeat(ctx context.Context, from, to time
 	return existing, nil
 }
 
-// リポストタスクはタイトルを持たないので、対象の記録と板名で見る。
+// リポストタスクはタイトルを持たないので、対象の記録とボード名で見る。
 func (r *kftlMiReKyouRequest) FindExistingForRepeat(ctx context.Context, from, to time.Time) (map[int64]struct{}, error) {
 	if !repositoriesOf(&r.KFTLRequestBase) {
 		return nil, nil
@@ -225,7 +225,7 @@ func (r *kftlMiReKyouRequest) FindExistingForRepeat(ctx context.Context, from, t
 // ─── 繰り返せない型 ───────────────────────────────────────────────────────────
 //
 // SetRepeatSpec が断るのでここへは来ないが、インタフェースの実装は要る
-// （基底に既定を置くと、実装を忘れた型が黙って「既存なし」になる）。
+// （基底にデフォルトを置くと、実装を忘れた型が、エラーも出ずに「既存なし」になる）。
 
 func (r *kftlTimeIsStartRequest) FindExistingForRepeat(_ context.Context, _, _ time.Time) (map[int64]struct{}, error) {
 	return nil, nil

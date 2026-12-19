@@ -35,7 +35,7 @@ func hasSemanticFilter(findQueryJSON string) bool {
 // 共有の所有者UserID/Deviceはセッションから決め、リクエスト本文の値は使わない。
 // リクエスト側を信じると他人のuser_idを指定した共有を作れてしまい、認証不要の
 // /api/get_shared_kyousでその人のライフログを読み出せてしまうため。
-// IDはサーバ側で採番する。ShareIDが既に使われている場合は上書きせず、
+// IDはサーバ側で発行する。ShareIDが既に使われている場合は上書きせず、
 // AlreadyExistShareKyouListInfoErrorをerrorsに積んで返す。
 // 成功時は設定DBから読み直したものをShareKyouListInfoに入れる。
 func (g *GkillServerAPI) HandleAddShareKyouListInfo(w http.ResponseWriter, r *http.Request) {

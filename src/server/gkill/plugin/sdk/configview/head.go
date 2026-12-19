@@ -43,7 +43,7 @@ const darkVars = `  --bg: #212121;
 
 // headHTML は設定画面の共通ヘッダ。
 //
-// 明暗は2段で決める。設定ダイアログ（use-plugin-config-dialog.ts）は iframe の load で gkill_theme を1回送るので、
+// 明暗は2段階で決める。設定ダイアログ（use-plugin-config-dialog.ts）は iframe の load で gkill_theme を1回送るので、
 // 届いたら data-theme が勝つ。届く前・届かない古い本体では OS の配色（prefers-color-scheme）に追従する。
 // data-theme="light" が付いたら OS が暗くても明るい配色にする（gkill の見た目に合わせる）。
 //
@@ -103,7 +103,7 @@ window.addEventListener('message', function (e) {
 </script>
 </head><body>`
 
-// headHTMLFor は headHTML の lang 属性を埋める（読み上げ・字形の選択に効く）。
+// headHTMLFor は headHTML の lang 属性を埋める（読み上げ・字形の選択に使われる）。
 func headHTMLFor(lang string) string {
 	return strings.Replace(headHTML, "__LANG__", html.EscapeString(lang), 1)
 }

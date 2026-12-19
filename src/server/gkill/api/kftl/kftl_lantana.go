@@ -17,7 +17,7 @@ type kftlLantanaRequest struct {
 	KFTLRequestBase
 	mood int
 	// hasMood は値の行を通ったか。0 は正当な気分値なので mood の値では「未入力」を判定できない。
-	// 立っていないまま DoRequest に届くと**気分値0（最低）の記録が黙って書かれる**（ADR-0503 の事故）。
+	// 立っていないまま DoRequest に届くと**気分値0（最低）の記録が、エラーも出ずに書かれる**（ADR-0503 の事故）。
 	hasMood bool
 }
 
@@ -32,7 +32,7 @@ func newKFTLLantanaRequest(requestID string, ctx *KFTLStatementLineContext) *kft
 }
 
 // ValidateContent は値の行を通っていない気分記録を入力エラーにする。
-// 通常は start 行の requireNextLineText が先に止める。ここは保存マーカーの穴（ADR-0508）のような
+// 通常は start 行の requireNextLineText が先に止める。ここは保存マーカーの不具合（ADR-0508）のような
 // 経路で値の行を通らずに届いたときの防御線 —— 通すと気分値0が書かれる。
 func (r *kftlLantanaRequest) ValidateContent() error {
 	if !r.hasMood {
@@ -108,7 +108,7 @@ func newKFTLStartLantanaStatementLine(lineText string, ctx *KFTLStatementLineCon
 
 func (l *kftlStartLantanaStatementLine) ApplyThisLineToRequestMap(_ context.Context, requestMap *KFTLRequestMap) error {
 	// 値の行が無いと mood はゼロ値のまま DoRequest まで届き、
-	// **気分値0(最低)の記録が黙って1件書かれていた**。
+	// **気分値0(最低)の記録が、エラーも出ずに1件書かれていた**。
 	if err := requireNextLineText(l.ctx); err != nil {
 		return err
 	}

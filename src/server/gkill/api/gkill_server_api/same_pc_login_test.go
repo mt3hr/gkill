@@ -110,7 +110,7 @@ func passwordlessLogin(t *testing.T, tsURL string, userID string, extraHeaders m
 	return loginResp
 }
 
-// 印のある利用者は、同じ PC のブラウザからパスワード欄を空にしてログインできる。条件が1つ欠ければ入れない。
+// パスワード不要のフラグがある利用者は、同じ PC のブラウザからパスワード欄を空にしてログインできる。条件が1つ欠ければ入れない。
 func TestHandleLogin_PasswordlessFromSamePC(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -120,7 +120,7 @@ func TestHandleLogin_PasswordlessFromSamePC(t *testing.T) {
 	}
 
 	if resp := passwordlessLogin(t, ts.URL, "testuser", nil); len(resp.Errors) != 0 || resp.SessionID == "" {
-		t.Fatalf("印のある利用者が同じ PC から入れない: %+v", resp)
+		t.Fatalf("フラグがある利用者が同じ PC から入れない: %+v", resp)
 	}
 
 	cases := []struct {
@@ -128,7 +128,7 @@ func TestHandleLogin_PasswordlessFromSamePC(t *testing.T) {
 		userID  string
 		headers map[string]string
 	}{
-		{"印が無い", "testuser_noflag", nil},
+		{"フラグが無い", "testuser_noflag", nil},
 		{"Sec-Fetch-Site が無い（MCP の中継と同じ形）", "testuser", map[string]string{"Sec-Fetch-Site": ""}},
 		{"転送ヘッダ付き", "testuser", map[string]string{"X-Forwarded-For": "192.0.2.10"}},
 		{"Origin が別のサイト", "testuser", map[string]string{"Origin": "http://attacker.example"}},
@@ -143,7 +143,7 @@ func TestHandleLogin_PasswordlessFromSamePC(t *testing.T) {
 	}
 }
 
-// リセット待ちの利用者は、印があってもパスワードなしで入れない（ログインの不変条件を崩さない）。
+// リセット待ちの利用者は、フラグがあってもパスワードなしで入れない（ログインで必ず守る条件を保つ）。
 func TestHandleLogin_PasswordlessKeepsResetPendingRefusal(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -168,12 +168,12 @@ func localAutoLogin(t *testing.T, tsURL string, extraHeaders map[string]string) 
 	return autoResp
 }
 
-// 自動ログインは、印のある管理者でない利用者がちょうど1人のときだけ、その人のセッションを発行する。
+// 自動ログインは、フラグがあって管理者でない利用者がちょうど1人のときだけ、その人のセッションを発行する。
 func TestHandleLocalAutoLogin_OnlyWhenExactlyOneNonAdminCandidate(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
 
-	// 0人（admin に印があっても管理者は対象外）
+	// 0人（admin にフラグがあっても管理者は対象外）
 	addPasswordlessAccount(t, gkillAPI, "testadmin", true)
 	if resp := localAutoLogin(t, ts.URL, nil); resp.SessionID != "" || len(resp.Errors) != 0 {
 		t.Fatalf("対象が0人なのにセッションが出た、またはエラー: %+v", resp)
@@ -186,7 +186,7 @@ func TestHandleLocalAutoLogin_OnlyWhenExactlyOneNonAdminCandidate(t *testing.T) 
 		t.Fatalf("対象が1人なのに自動ログインしない: %+v", resp)
 	}
 
-	// 既定の「ローカルアクセスのみ許可」では、転送ヘッダ付きの要求はハンドラに届く前に拒まれる（ADR-0717）
+	// デフォルトの「ローカルアクセスのみ許可」では、転送ヘッダ付きの要求はハンドラに届く前に拒まれる（ADR-0717）
 	resp = localAutoLogin(t, ts.URL, map[string]string{"X-Forwarded-For": "192.0.2.10"})
 	if resp.SessionID != "" || len(resp.Errors) != 1 || resp.Errors[0].ErrorCode != message.LocalOnlyAccessDeniedError {
 		t.Fatalf("転送ヘッダ付きの要求が拒まれない、または想定外のエラー: %+v", resp)
@@ -218,7 +218,7 @@ func TestLocalAutoLoginTarget(t *testing.T) {
 		{"無効は除く", []*account.Account{{UserID: "testuser", AllowPasswordlessLocalLogin: true}}, ""},
 		{"リセット待ちは除く", []*account.Account{{UserID: "testuser", AllowPasswordlessLocalLogin: true, IsEnable: true, PasswordResetToken: &token}}, ""},
 		{"管理者は除く", []*account.Account{{UserID: "testuser", AllowPasswordlessLocalLogin: true, IsEnable: true, IsAdmin: true}}, ""},
-		{"印が無ければ除く", []*account.Account{{UserID: "testuser", IsEnable: true}}, ""},
+		{"フラグが無ければ除く", []*account.Account{{UserID: "testuser", IsEnable: true}}, ""},
 		{"1人", []*account.Account{{UserID: "testadmin", AllowPasswordlessLocalLogin: true, IsEnable: true, IsAdmin: true}, {UserID: "testuser", AllowPasswordlessLocalLogin: true, IsEnable: true}}, "testuser"},
 		{"2人", []*account.Account{{UserID: "testuser", AllowPasswordlessLocalLogin: true, IsEnable: true}, {UserID: "testuser2", AllowPasswordlessLocalLogin: true, IsEnable: true}}, ""},
 	}
@@ -236,7 +236,7 @@ func TestLocalAutoLoginTarget(t *testing.T) {
 	}
 }
 
-// ログインのセッションに付く「この PC の利用者」の印（open_file / open_directory を許す）は、
+// ログインのセッションに付く「この PC の利用者」のフラグ（open_file / open_directory を許す）は、
 // 転送ヘッダの付いた要求には付けない。同じ PC の上のトンネル越しに外からログインした利用者が、
 // サーバの PC でファイルを開けるようになるため。
 func TestIssueLoginSession_LocalAppUserRequiresTrustedLocalRequest(t *testing.T) {

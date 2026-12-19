@@ -248,7 +248,7 @@ func extractZip(zipFilePath string, cacheDir string) error {
 		return fmt.Errorf("zip has too many entries: %d (limit %d)", len(reader.File), maxZipEntries)
 	}
 
-	// 一時ディレクトリに展開してからリネーム（原子的展開）
+	// 一時ディレクトリに展開してからリネーム（展開途中の状態を見せないため）
 	tmpDir := cacheDir + ".tmp"
 	os.RemoveAll(tmpDir)
 	if err := os.MkdirAll(tmpDir, os.ModePerm); err != nil {
@@ -306,7 +306,7 @@ func extractZip(zipFilePath string, cacheDir string) error {
 		}
 	}
 
-	// 原子的にリネーム
+	// リネームで一度に切り替える
 	os.RemoveAll(cacheDir)
 	if err := os.Rename(tmpDir, cacheDir); err != nil {
 		return fmt.Errorf("error at rename tmp dir to cache dir: %w", err)
@@ -453,7 +453,7 @@ func (g *GkillServerAPI) HandleZipCacheFileServe(w http.ResponseWriter, r *http.
 	// 起点をセッションから引いたユーザのディレクトリに固定することで、他人のキャッシュを
 	// 読めないようにしている。URLは /zip_cache/<repName>/<hash>/... のままで、
 	// ユーザIDはURLに現れない。つまりクライアントは他人のディレクトリを指名できない。
-	// (rep名の照合で済ませないのは、rep名が利用者間で重複しうるため。
+	// (rep名の比較で済ませないのは、rep名が利用者間で重複しうるため。
 	//  ハッシュはrepに紐づいていないので、rep名だけ合っていれば通ってしまう)
 	// http.Dir は path.Clean("/"+name) でルート化してからjoinするので ".." では抜けられない。
 	cacheRootDir := os.ExpandEnv(filepath.Join(gkill_options.CacheDir, zipCacheSubDir, account.UserID))

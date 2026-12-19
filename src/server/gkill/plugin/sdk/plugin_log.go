@@ -1,6 +1,6 @@
 package sdk
 
-// 編集前に読む: .claude/skills/gkill-plugin/SKILL.md（プラグインのログの置き場と stdout 禁止の正本）
+// 編集前に読む: .claude/skills/gkill-plugin/SKILL.md（プラグインのログの保存先と stdout 禁止の説明）
 
 import (
 	"context"
@@ -22,12 +22,12 @@ var fileLogger *slog.Logger
 const (
 	// logAppName は静的フィールド app の値。本体は gkill、MCP は gkill_mcp。
 	logAppName = "gkill_plugin"
-	// logPrefixBase はファイル名の接頭辞。<prefix>.log と <prefix>_<level>.log が
-	// $GKILL_HOME/logs に並ぶ（本体の gkill*.log、MCP の gkill_mcp_<kind>*.log と同じ置き場）。
+	// logPrefixBase はファイル名のプレフィックス。<prefix>.log と <prefix>_<level>.log が
+	// $GKILL_HOME/logs に並ぶ（本体の gkill*.log、MCP の gkill_mcp_<kind>*.log と同じ保存先）。
 	logPrefixBase = "gkill_plugin_"
 )
 
-// pluginLogPrefix はプラグイン名からファイル名の接頭辞を作る。
+// pluginLogPrefix はプラグイン名からファイル名のプレフィックスを作る。
 // 同梱プラグインは名前が既に gkill_plugin_ で始まるので二重にしない
 // （gkill_plugin_fitbit → gkill_plugin_fitbit*.log、gkill_example → gkill_plugin_gkill_example*.log）。
 func pluginLogPrefix(pluginName string) string {
@@ -50,7 +50,7 @@ func pluginNameOf(pluginDir string) string {
 // initLogging は $GKILL_HOME/logs/gkill_plugin_<name>*.log を開く。Run が flag の解析直後に呼ぶ。
 //
 // レベルと回転は gkill 本体が --log / --log_rotate_* から環境変数（gkill_log.EnvLog*）へ書き出した値。
-// 壊れていれば既定（error）へ倒して stderr に1行残す。GKILL_HOME が無く plugins/{user}/{name} の
+// 不正ならデフォルト（error）を使い stderr に1行残す。GKILL_HOME が無く plugins/{user}/{name} の
 // 形からも home を推定できないとき、またはログ dir を作れないときは、**stderr だけで続行する**
 // （ログの都合でプラグインを止めると「rep は候補に出るのに0件」になる）。
 // panic も os.Exit もしない。
@@ -97,15 +97,15 @@ func closeLogging() {
 
 // logToFile は LogWarn / LogError / LogInfo / LogDebug のファイル側。
 // source をプラグイン側の呼び出し行にするため Record を自分で組む
-// （slog.Logger.Log を経由すると source が log.go になる。MCP の access_log.go と同じ作法）。
+// （slog.Logger.Log を経由すると source が log.go になる。MCP の access_log.go と同じ書き方）。
 func logToFile(level slog.Level, msg string) {
-	// runtime.Callers, emit, logToFile, LogXxx の4段を飛ばして呼び出し元
+	// runtime.Callers, emit, logToFile, LogXxx の4階層を飛ばして呼び出し元
 	emit(level, 4, msg)
 }
 
 // logEvent は SDK 自身の節目（起動・停止・構築結果・1コマンド1行）用。
 func logEvent(level slog.Level, msg string, kv ...any) {
-	// runtime.Callers, emit, logEvent の3段を飛ばして呼び出し元（Run / runLoop）
+	// runtime.Callers, emit, logEvent の3階層を飛ばして呼び出し元（Run / runLoop）
 	emit(level, 3, msg, kv...)
 }
 

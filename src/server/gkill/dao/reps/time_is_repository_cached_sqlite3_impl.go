@@ -96,14 +96,14 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 	// FindKyous はこの2列に RELATED_TIME_UNIX という**別名**を付けてから
 	// GenerateFindSQLCommon に `RELATED_TIME_UNIX >= ?` を出させるので、
 	// 列名だけ見ていると索引が要ることに気づけない。
-	// この索引は2つの経路に逆向きに効くので、判断の根拠は
-	// dao/sqlite3impl/timeis_range_index_test.go にクエリプランとして固定してある。
+	// この索引は2つの経路に逆の影響を与えるので、判断の根拠は
+	// dao/sqlite3impl/timeis_range_index_test.go にクエリプランの確認として残してある。
 	//   期間絞り込み(検索のたび)       SCAN T -> SEARCH T USING INDEX (START>? AND START<?)  改善
 	//   playing判定(ダイアログを開く時)  SCAN T -> SEARCH T USING INDEX (START<?)              悪化
 	// playing判定の `? >= START_TIME_UNIX` は開いた範囲(表の半分に当たる)なので、
-	// 索引を辿ってから表を引く形になり全表走査より不利になる。
+	// 索引をたどってから表を引く形になり全表スキャンより不利になる。
 	// それでも索引を採るのは、期間絞り込みが**すべての検索**で走るのに対し、
-	// playing判定は show_attached_timeis が真の面でしか飛ばないため(一覧の行では飛ばない)。
+	// playing判定は show_attached_timeis が true の画面でしか実行されないため(一覧の行では実行されない)。
 	// 覆すときはベンチ(dao/reps/cache_find_bench_test.go)ではなくプランを見ること
 	// ―― 計測環境によってはns/opが同一コードで10〜17msまでぶれて判断にならない。
 	if err := sqlite3impl.EnsureUnixColumnIndex(ctx, cacheDB, dbName, "START_TIME_UNIX", "END_TIME_UNIX"); err != nil {
@@ -275,14 +275,14 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 		whereCounter++
 	}
 
-	// 開始射影と終了射影は DATA_TYPE に異なるリテラル(timeis_start / timeis_end)を出すので、
-	// 腕をまたいで同一行になることが原理的に無い。UNIONの重複排除は必ず空振りするのに、
+	// 開始の SELECT と終了の SELECT は DATA_TYPE に異なるリテラル(timeis_start / timeis_end)を出すので、
+	// 2つの SELECT の間で同一行になることが原理的に無い。UNIONの重複排除は何も取り除かないのに、
 	// SQLiteは結果全体ぶんの一時Btreeを作る(しかもmodernc.org/sqliteは SQLITE_TEMP_STORE=1 なので
-	// それがディスクの一時ファイルに落ちる)。UNION ALL にして落とす。
+	// それがディスクの一時ファイルになる)。UNION ALL にして重複排除をなくす。
 	//
-	// ORDER BY も落とした。両腕とも appendOrderBy=false なのにここで手で足していたが、
+	// ORDER BY も外した。両方の SELECT とも appendOrderBy=false なのにここで手動で足していたが、
 	// 戻り値は map[string][]Kyou なので順序は捨てられる。
-	// インターフェースの契約(time_is_repository.go)も「単一リポジトリはUNIONで組み立てるため
+	// インターフェースの仕様(time_is_repository.go)も「単一リポジトリはUNIONで組み立てるため
 	// 順序を保証しません」と明記しており、最終的な並びは find_filter が決める。
 	sql := fmt.Sprintf("%s WHERE %s %s UNION ALL %s WHERE %s %s AND %s", sqlStartTimeIs, sqlWhereForStart, sqlWhereFilterPlayingTimeisStart, sqlEndTimeIs, sqlWhereForEnd, sqlWhereFilterPlayingTimeisEnd, sqlWhereFilterEndTimeIs)
 
@@ -402,8 +402,8 @@ WHERE
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
-	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古い版)を返してしまう。
-	// 版の数だけ走査するので遅くもある。Tag / Text では既に同じ修正が入っている。
+	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古いバージョン)を返してしまう。
+	// バージョンの数だけスキャンするので遅くもある。Tag / Text では既に同じ修正が入っている。
 	onlyLatestData := updateTime == nil
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{"TITLE"}
@@ -488,7 +488,7 @@ WHERE
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -937,7 +937,7 @@ FROM ` + sqlite3impl.QuoteIdent(t.dbName) + `
 		whereCounter++
 	}
 
-	// 開始射影と終了射影は DATA_TYPE のリテラルが異なるので、UNIONの重複排除は必ず空振りする。
+	// 開始の SELECT と終了の SELECT は DATA_TYPE のリテラルが異なるので、UNIONの重複排除は何も取り除かない。
 	// 一時Btreeぶんだけ損なので UNION ALL にする。
 	sql := fmt.Sprintf("%s WHERE %s %s UNION ALL %s WHERE %s %s AND %s", sqlStartTimeIs, sqlWhereForStart, sqlWhereFilterPlayingTimeisStart, sqlEndTimeIs, sqlWhereForEnd, sqlWhereFilterPlayingTimeisEnd, sqlWhereFilterEndTimeIs)
 
@@ -1062,7 +1062,7 @@ WHERE
 	tableName := sqlite3impl.QuoteIdent(t.dbName)
 	tableNameAlias := sqlite3impl.QuoteIdent(t.dbName)
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{"TITLE"}
@@ -1164,7 +1164,7 @@ WHERE
 	if len(timeiss) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestTimeIs := slices.MaxFunc(timeiss, func(a TimeIs, b TimeIs) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -1360,7 +1360,7 @@ func (t *timeIsRepositoryCachedSQLite3Impl) UnWrap() ([]Repository, error) {
 }
 
 func (t *timeIsRepositoryCachedSQLite3Impl) GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error) {
-	// rep名は行の REP_NAME 列から読む。GetRepName() を焼いてはいけない
+	// rep名は行の REP_NAME 列から読む。GetRepName() の値を埋め込んではいけない
 	// （包んでいるのは集約なので "TimeIsReps" という実在しない名前が返る）。ADR-0210。
 	sql := `
 SELECT IS_DELETED, ID AS TARGET_ID, NULL AS TARGET_ID_IN_DATA,

@@ -1,9 +1,9 @@
 package reps
 
-// キャッシュrepの行スキャン(検索の実処理)の割り当てを固定するベンチマーク。
+// キャッシュrepの行スキャン(検索の実処理)の割り当て回数を測るベンチマーク。
 //
-// --cache_in_memory(既定true)では型ごとに cached rep が1つへ畳まれるので、
-// 実データの検索が触るのはこの経路。find_filter の後段(api/find_filter_pipeline_bench_test.go)を
+// --cache_in_memory(デフォルトtrue)では型ごとに cached rep が1つへまとめられるので、
+// 実データの検索が触るのはこの経路。find_filter のあとの処理(api/find_filter_pipeline_bench_test.go)を
 // 削ったあと、1行あたりのコストはここに残る。
 //
 // 実測(2万行, go test -run '^$' -bench 'BenchmarkCached' -benchmem ./gkill/dao/reps/)
@@ -11,7 +11,7 @@ package reps
 //	ベンチ                           B/op        allocs/op   備考
 //	-------------------------------  ----------  ----------  --------------------------------
 //	CachedKmemoFindKyous             18,830,218     500,209  1行あたり25確保。ほぼ全部が行スキャン
-//	CachedKmemoFindKyousCalendar        982,437      25,087  返る1000行ぶん。索引は効いている
+//	CachedKmemoFindKyousCalendar        982,437      25,087  返る1000行ぶん。索引は使われている
 //	CachedTimeIsFindKyous             2,046,781      50,144  UNION ALL 化で一時Btreeが消えた
 //	CachedTimeIsFindKyousPlaying          15,906         152  返るのは数行
 //
@@ -19,7 +19,7 @@ package reps
 // 索引を足す/外すの判断は dao/sqlite3impl/timeis_range_index_test.go のクエリプランで行う。
 //
 // 1行25確保の内訳は database/sql の列変換(13列)とスキャン先の文字列。
-// ここを削るには射影から定数列(? AS DATA_TYPE)を落とすか、
+// ここを削るには取得する列から定数列(? AS DATA_TYPE)を除くか、
 // 低カーディナリティ列をインターンするしかない(どちらも未着手)。
 
 import (
@@ -49,7 +49,7 @@ func openBenchMemoryDB(tb testing.TB) *sql.DB {
 	return db
 }
 
-// analyzeBenchDB は本番の UpdateCache 末尾と同じ統計収集を流す。
+// analyzeBenchDB は本番の UpdateCache 末尾と同じ統計収集を実行する。
 // これをやらないとSQLiteに統計が無く、選択率の低い述語にまで索引を選んでしまうため、
 // 索引を足したベンチが本番と逆の結論を出す。
 func analyzeBenchDB(tb testing.TB, db *sql.DB) {
@@ -131,7 +131,7 @@ func newBenchCachedTimeIsRepo(tb testing.TB, count int) TimeIsRepository {
 	return repo
 }
 
-// BenchmarkCachedKmemoFindKyous は素の全件検索(既定のrykv相当の形)。
+// BenchmarkCachedKmemoFindKyous は絞り込みのない全件検索(デフォルトのrykv相当の形)。
 func BenchmarkCachedKmemoFindKyous(b *testing.B) {
 	repo := newBenchCachedKmemoRepo(b, benchRowCount)
 	query := &find.FindQuery{OnlyLatestData: true}
@@ -149,7 +149,7 @@ func BenchmarkCachedKmemoFindKyous(b *testing.B) {
 	}
 }
 
-// BenchmarkCachedKmemoFindKyousCalendar は期間で絞る形。索引が効くかがここに出る。
+// BenchmarkCachedKmemoFindKyousCalendar は期間で絞る形。索引が使われるかがここに出る。
 func BenchmarkCachedKmemoFindKyousCalendar(b *testing.B) {
 	repo := newBenchCachedKmemoRepo(b, benchRowCount)
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local)
@@ -166,7 +166,7 @@ func BenchmarkCachedKmemoFindKyousCalendar(b *testing.B) {
 	}
 }
 
-// BenchmarkCachedTimeIsFindKyous は2射影のUNIONと、START/END_TIME_UNIX への絞り込み。
+// BenchmarkCachedTimeIsFindKyous は2つの SELECT の UNIONと、START/END_TIME_UNIX への絞り込み。
 func BenchmarkCachedTimeIsFindKyous(b *testing.B) {
 	repo := newBenchCachedTimeIsRepo(b, benchRowCount)
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local)

@@ -2,7 +2,7 @@ package mcp
 
 import "context"
 
-// forwardedForKey は「この要求は外から来たものを MCP が gkill へ中継している」ことを ctx に載せる鍵。
+// forwardedForKey は「この要求は外から来たものを MCP が gkill へ中継している」ことを ctx に載せるキー。
 type forwardedForKey struct{}
 
 // WithForwardedFor は、中継元の接続元アドレスを ctx に載せる。GkillClient.Post はこれを見て

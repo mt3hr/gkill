@@ -25,7 +25,7 @@ import (
 // 読み取りはキャッシュrepしか見ない(下層repへフォールバックしない)ので、
 // 追加したタグが次のUpdateCacheまで最大1分間見えなくなる。
 // さらにその間にPWAが古い応答をキャッシュし直すと、
-// 更新IDの再通知が来ないぶん恒久的に古いまま焼き付く。
+// 更新IDの再通知が来ないぶんずっと古いまま残る。
 
 func newWriteThroughTagRep(t *testing.T, name string) reps.TagRepository {
 	t.Helper()
@@ -196,12 +196,12 @@ func TestUpdateTagWritesThroughToCacheWithPluginTypedAdapter(t *testing.T) {
 		t.Fatal("UpdateTagが更新後のタグを返していない")
 	}
 	if updatedTag.Tag != "日誌" {
-		t.Errorf("Tag = %q, want %q。キャッシュrepに反映されていないと改名前の値が返る", updatedTag.Tag, "日誌")
+		t.Errorf("Tag = %q, want %q。キャッシュrepに反映されていないとリネーム前の値が返る", updatedTag.Tag, "日誌")
 	}
 }
 
 // TestAddTagWithoutCachedRep はキャッシュ無効時(CachedRepsがnil)に
-// 書き込み自体が壊れないことを確認する。
+// 書き込み自体に影響しないことを確認する。
 func TestAddTagWithoutCachedRep(t *testing.T) {
 	ctx := context.Background()
 	uc := &UsecaseContext{}
@@ -232,7 +232,7 @@ func TestAddTagWithoutCachedRep(t *testing.T) {
 var repsCountGuardPattern = regexp.MustCompile(`len\([\w.]*Rep(?:s|ositories)\)\s*==\s*1\s*&&\s*\*gkill_options\.Cache\w+Reps`)
 
 // TestNoRepsCountCacheGuard は「XxxRepsの長さが1ならキャッシュrep」という
-// 個数判定がソースへ再び現れたら落とす。
+// 個数判定がソースへ再び現れたら失敗する。
 // GkillDAOManagerはキャッシュrepでXxxRepsを差し替えたあとにプラグインの型別アダプタを
 // appendするので、この判定はプラグイン1つで崩れる。
 // 書き込み後の反映はrepositories.WriteThroughXxxCacheを使うこと。
@@ -265,9 +265,9 @@ func TestNoRepsCountCacheGuard(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to walk %s: %v", root, err)
 	}
-	// 走査対象が0件でも「違反なし」で通ってしまうので、実際に読めたことを確かめる
+	// スキャン対象が0件でも「違反なし」で通ってしまうので、実際に読めたことを確かめる
 	if scanned < 100 {
-		t.Fatalf("走査できたGoファイルが %d 件しかない。rootの指定(%s)が間違っている可能性がある", scanned, root)
+		t.Fatalf("スキャンできたGoファイルが %d 件しかない。rootの指定(%s)が間違っている可能性がある", scanned, root)
 	}
 	if len(violations) != 0 {
 		t.Fatalf("個数によるキャッシュrep判定が復活している。repositories.WriteThroughXxxCacheを使うこと:\n%s", strings.Join(violations, "\n"))
@@ -294,9 +294,9 @@ func newWriteThroughTagTempRep(t *testing.T) reps.TagTempRepository {
 // TestAddTagRejectsMissingTarget は存在しない対象IDへのタグ追加が弾かれることを固定する。
 //
 // 以前は成功が返り、どこにも付いていない宙吊りのタグができていた。
-// そのタグ名は get_all_tag_names の語彙に載るので、
+// そのタグ名は get_all_tag_names の一覧に載るので、
 // 0件しかヒットしない候補が検索の選択肢に混ざり続ける（指摘で実測）。
-// IDの取り違えはAIが最も起こしやすい事故で、そのとき静かに失敗していた。
+// IDの取り違えはAIが最も起こしやすい事故で、そのとき気づかないうちに失敗していた。
 func TestAddTagRejectsMissingTarget(t *testing.T) {
 	ctx := context.Background()
 	uc := &UsecaseContext{}
@@ -325,7 +325,7 @@ func TestAddTagRejectsMissingTarget(t *testing.T) {
 //
 // **これを検査してしまうとメモ帳(KFTL)からのタグ付き投入が全滅する。**
 // KFTL は1つのトランザクションで「対象のKyouを作る」→「それにタグを付ける」を
-// 挿入順に流すので、タグを付ける時点で対象はまだ一時リポジトリの中にいて確定していない。
+// 挿入順に実行するので、タグを付ける時点で対象はまだ一時リポジトリの中にいて確定していない。
 func TestAddTagSkipsTargetCheckInTransaction(t *testing.T) {
 	ctx := context.Background()
 	uc := &UsecaseContext{}

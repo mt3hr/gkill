@@ -197,7 +197,7 @@ func toSlashAnyOS(p string) string {
 // Linux上では `C:\windows\system32` が相対パス扱いになり拒否されなかった。
 // gkillはlinux_amd64/arm64やAndroidでも動くため、実行OSに依存しない判定にする。
 // toSlashAnyOS を通したあとに呼ぶ前提で、UNCパス(`\\server\share`)は
-// `//server/share` になるので先頭 / の判定で拾える。
+// `//server/share` になるので先頭 / の判定で検出できる。
 func isAbsAnyOS(p string) bool {
 	if p == "" {
 		return false

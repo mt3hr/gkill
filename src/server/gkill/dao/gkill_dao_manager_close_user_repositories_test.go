@@ -1,16 +1,16 @@
 package dao
 
 // rep を閉じるとき（CloseUserRepositories）と、構築に失敗したとき（GetRepositories の後始末）に、
-// 構築中に登録したファイル監視が登録したとおりに外れることの固定。
+// 構築中に登録したファイル監視が登録したとおりに外れることの確認。
 //
 // 外し漏れると、監視は閉じた（または閉じ損ねた）古い GkillRepositories のキャッシュ更新を指したまま残る。
-// 監視の登録は「同じファイル・同じ利用者」で重複を無視するので、次に組み直した rep の登録は黙って
-// 素通りし、**組み直した後の rep はファイルの変更でキャッシュが更新されなくなる**（エラーも警告も出ない）。
+// 監視の登録は「同じファイル・同じ利用者」で重複を無視するので、次に組み直した rep の登録は
+// エラーも出ずに無視され、**組み直した後の rep はファイルの変更でキャッシュが更新されなくなる**（警告も出ない）。
 //
 // 以前の CloseUserRepositories は Reps を UnWrap して leaf ごとに GetPath(ctx, "") を呼び直して外していたが、
 // キャッシュONの MiReKyou は UnWrap が集約を包むキャッシュrep自身を返し（ADR-0210 の例外）、その
 // GetPath("") は ID 検索になって必ず失敗した。エラーで戻るのはマップから外した後・Close の前だったので、
-// rep は開いたまま・監視も付いたまま残っていた。ハンドラ層の症状の固定は
+// rep は開いたまま・監視も付いたまま残っていた。ハンドラ層の症状の確認は
 // api/gkill_server_api/close_user_repositories_test.go。
 
 import (
@@ -87,7 +87,7 @@ func (r *recordingFileRepWatcher) counts() (registered int, stray []string) {
 
 // setupWatchTargetRepsTest は全 rep を監視対象にした rep 定義一式（MiReKyou 込み）で
 // GkillDAOManager を作り、ファイル監視を記録用に差し替える。
-// brokenWriteDirectory が true なら書き込み先の directory rep の索引DBを壊す（構築が失敗する）。
+// brokenWriteDirectory が true なら書き込み先の directory rep の索引DBを破損させる（構築が失敗する）。
 func setupWatchTargetRepsTest(t *testing.T, cacheInMemory bool, brokenWriteDirectory bool) (*GkillDAOManager, *recordingFileRepWatcher, string, string, string) {
 	t.Helper()
 
@@ -138,7 +138,7 @@ func setupWatchTargetRepsTest(t *testing.T, cacheInMemory bool, brokenWriteDirec
 		}
 	}
 	if brokenWriteDirectory {
-		// writeRepositoriesForTest が作る書き込み先の directory rep(dataDir/Files)を壊す。
+		// writeRepositoriesForTest が作る書き込み先の directory rep(dataDir/Files)を破損させる。
 		// directory rep は定義の後ろのほうなので、それより前の rep は監視を登録してから失敗する。
 		writeCorruptSQLiteFile(t, filepath.Join(dataDir, "Files", ".gkill", "gkill_id.db"))
 	}
@@ -213,7 +213,7 @@ func TestGetRepositoriesFailureRemovesRegisteredWatches(t *testing.T) {
 			manager, watcher, userID, device, _ := setupWatchTargetRepsTest(t, cacheInMemory, true)
 
 			if _, err := manager.GetRepositories(userID, device); err == nil {
-				t.Fatal("書き込み先の rep が壊れているのに GetRepositories が成功した")
+				t.Fatal("書き込み先の rep が破損しているのに GetRepositories が成功した")
 			}
 			registered, stray := watcher.counts()
 			if registered == 0 {

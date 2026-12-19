@@ -20,7 +20,7 @@ import (
 // req_res.GetMiBoardRequest / req_res.GetMiBoardResponse
 //
 // MiとMiReKyouの双方からボード名を集めて重複を除きます
-// （MiReKyouしか存在しない板も一覧に出すため）。
+// （MiReKyouしか存在しないボードも一覧に出すため）。
 func (g *GkillServerAPI) HandleGetMiBoardList(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")

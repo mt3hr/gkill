@@ -1,4 +1,4 @@
-// fakegkillcmd は偽 gkill を単独プロセスで立てる（Node 実装からのゴールデン採取用）。
+// fakegkillcmd はモックの gkill を単独プロセスで起動する（Node 実装からのゴールデン採取用）。
 //
 //	go run ./gkill/mcp/internal/fakegkill/fakegkillcmd -addr 127.0.0.1:19999
 //

@@ -28,7 +28,7 @@ func (s *repNamesStubPlugin) GetRepNames(_ context.Context) ([]string, error) {
 
 // GetPluginByRepName が manifest の rep_name でも、get_rep_name で申告した rep 名でも引けること。
 //
-// zip の Git リポジトリを束ねるプラグインの Kyou はリポジトリ名を rep_name に持ち、
+// zip の Git リポジトリをまとめるプラグインの Kyou はリポジトリ名を rep_name に持ち、
 // クライアントはその rep_name で本文（get_plugin_content_html）を取りに来る。
 // manifest 名だけで引くと「プラグインが見つかりません」になる。
 func TestPluginManagerGetPluginByRepName_ResolvesDeclaredRepNames(t *testing.T) {
@@ -47,7 +47,7 @@ func TestPluginManagerGetPluginByRepName_ResolvesDeclaredRepNames(t *testing.T) 
 	pm := &PluginManager{plugins: []reps.PluginRepository{plain, archived, broken}, discovered: true}
 	ctx := context.Background()
 
-	// manifest 名は1段目で引け、申告名を取りに行かない
+	// manifest 名は1段階目で見つかり、申告名を取りに行かない
 	if got := pm.GetPluginByRepName(ctx, "Codex"); got != reps.PluginRepository(plain) {
 		t.Errorf("manifest 名で引けない: %v", got)
 	}
@@ -55,7 +55,7 @@ func TestPluginManagerGetPluginByRepName_ResolvesDeclaredRepNames(t *testing.T) 
 		t.Errorf("manifest 名で引けるのに申告名を取りに行った: plain=%d archived=%d", plain.calls, archived.calls)
 	}
 
-	// 申告名は2段目で引ける（失敗するプラグインが混ざっていても止まらない）
+	// 申告名は2段階目で見つかる（失敗するプラグインが混ざっていても止まらない）
 	if got := pm.GetPluginByRepName(ctx, "repo-alpha"); got != reps.PluginRepository(archived) {
 		t.Errorf("申告名で引けない: %v", got)
 	}

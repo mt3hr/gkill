@@ -60,7 +60,7 @@ dao/
 呼び出し側が利用者向け警告へ変換できるよう `BrokenReps` を保持する。書き込み先の失敗は切り離さず全体を失敗させる。
 
 `SkillStore`（`skills.Store`）も `GkillDAOManager` が持つ。利用者が AI 向けに書くスキル（`SKILL.md` と付属ファイル）を
-`$GKILL_HOME/skills/<user_id>/<skill-name>/` に置く素のファイルストアで、記録（rep）ではないので 4 層構成にも `GkillRepositories` にも乗らない。
+`$GKILL_HOME/skills/<user_id>/<skill-name>/` に置く、ただのファイルの保存先で、記録（rep）ではないので 4 層構成にも `GkillRepositories` にも含まれない。
 `NewGkillDAOManager` が `gkill_options.SkillsDir` を環境変数展開して `skills.NewStore` へ渡す。ファイルを触るのは gkill_server だけで、
 MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr/0634-per-user-skills-for-mcp.md)）。
 
@@ -70,15 +70,15 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 |---------|------|
 | `config_da_os.go` | OS 別の設定ファイルパス定義。Windows / macOS / Linux で異なるパスを返す |
 | `gkill_dao_manager.go` | `GkillDAOManager` 本体。全リポジトリの初期化・接続管理・ライフサイクル統括 |
-| `gkill_dao_manager_broken_rep_test.go` | 読めないリポジトリの部分的切り離し、書き込み先のfail-closed、設定不変、個別/集約ログのテスト |
+| `gkill_dao_manager_broken_rep_test.go` | 読めないリポジトリの部分的切り離し、書き込み先が読めないときは全体を失敗させること、設定を書き換えないこと、個別/集約ログのテスト |
 | `gkill_dao_manager_test.go` | `GkillDAOManager` のテスト |
-| `gkill_dao_manager_git_rep_test.go` | git_commit_log の rep 定義（glob）に git リポジトリでないエントリが混ざっても `GetRepositories` 全体が落ちないことのテスト |
+| `gkill_dao_manager_git_rep_test.go` | git_commit_log の rep 定義（glob）に git リポジトリでないエントリが混ざっても `GetRepositories` 全体が失敗しないことのテスト |
 | `gkill_dao_manager_load_idf_rep_only_test.go` | IDFだけを必要とする経路で不要なリポジトリを組み立てないことのテスト |
 | `gkill_notificater.go` | Web Push 通知の送信ロジック。VAPID 鍵を使用したブラウザ通知 |
 | `plugin_manager.go` | プラグインバイナリの検出・起動管理。userID をパス要素として使用する前に検証する |
 | `plugin_manager_rep_names_test.go` | `PluginManager.GetPluginByRepName` が manifest の `rep_name` でも `get_rep_name` で申告した `rep_names` でも引けることのテスト |
-| `rep_file_glob.go` | リポジトリ定義のファイルパターンを、不要なツリー走査を避けて展開する |
-| `rep_file_glob_test.go` | パターン展開の互換性とルート走査防止のテスト |
+| `rep_file_glob.go` | リポジトリ定義のファイルパターンを、不要なツリースキャンを避けて展開する |
+| `rep_file_glob_test.go` | パターン展開の互換性とルートスキャン防止のテスト |
 
 ## サブディレクトリ一覧
 
@@ -86,7 +86,7 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 
 | ファイル | 説明 |
 |---------|------|
-| `account.go` | `Account` エンティティ（user_id, password_hash 等）。パスワード照合とリセットトークン検証のメソッドを持つ |
+| `account.go` | `Account` エンティティ（user_id, password_hash 等）。パスワードの確認とリセットトークン検証のメソッドを持つ |
 | `password_hash.go` | Argon2id によるパスワードのハッシュ化・検証（PHC文字列）、資格情報とユーザIDの形式検証 |
 | `account_dao.go` | `AccountDAO` インタフェース |
 | `account_dao_sqlite3_impl.go` | SQLite3 実装。スキーマ 1.0.0 → 1.1.0 の移行もここ |
@@ -143,10 +143,10 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 
 | ファイル | 説明 |
 |---------|------|
-| `store.go` | `Store` 本体（一覧・取得・読み出し・書き込み・削除・zip の組み立てと置き換え）。書き込みは一時ファイルへ書いてから rename で置く。置き換えは `_tmp-*` へ展開 → 既存を `_old-*` へ退避 → rename の順で、途中で失敗したら元へ戻して既存のスキルに手を付けない（前回の中断で残った `_tmp-*` / `_old-*` は次の置き換えで掃除する）。利用者ごとの `RWMutex` で書き込み・置き換えと読み取りを直列化する。利用者ディレクトリは大文字小文字まで一致で引き、大小だけ違う利用者 ID は `ErrInvalidName` で拒否する（Windows では別の大小の名前が同じディレクトリ = 他人のスキルへ届くため） |
-| `path.go` | スキル名（英小文字・数字・ハイフン、先頭と末尾は英数字）とスキル内パス（ASCII のみ、各要素の先頭は英数字、Windows の予約名は拒否）の規則、`joinWithin`（根の下だけを許す結合。`..` を含む正しい名前は別名にしない）、大小衝突とファイル/フォルダ衝突の検出 |
+| `store.go` | `Store` 本体（一覧・取得・読み出し・書き込み・削除・zip の組み立てと置き換え）。書き込みは一時ファイルへ書いてから rename で置く。置き換えは `_tmp-*` へ展開 → 既存を `_old-*` へ移動 → rename の順で、途中で失敗したら元へ戻して既存のスキルに手を付けない（前回の中断で残った `_tmp-*` / `_old-*` は次の置き換えで掃除する）。利用者ごとの `RWMutex` で書き込み・置き換えと読み取りを1件ずつ順に処理する。利用者ディレクトリは大文字小文字まで一致で引き、大小だけ違う利用者 ID は `ErrInvalidName` で拒否する（Windows では別の大小の名前が同じディレクトリ = 他人のスキルへ届くため） |
+| `path.go` | スキル名（英小文字・数字・ハイフン、先頭と末尾は英数字）とスキル内パス（ASCII のみ、各要素の先頭は英数字、Windows の予約名は拒否）の規則、`joinWithin`（ルートの下だけを許す結合。`..` を含む正しい名前は別名にしない）、大小衝突とファイル/フォルダ衝突の検出 |
 | `frontmatter.go` | `SKILL.md` の frontmatter（`name` / `description`）の解釈。両方必須で、`name` はディレクトリ名と一致していること |
-| `zip.go` | アップロードされた zip の検査（1 段の包みフォルダの除去、OS の管理ファイルとドット始まりの無視、規則外の名前・絶対パス・`..`・シンボリックリンクの拒否、CRC の食い違いの拒否）と、ダウンロード用 zip の組み立て |
+| `zip.go` | アップロードされた zip の検査（1 階層の包みフォルダの除去、OS の管理ファイルとドット始まりの無視、規則外の名前・絶対パス・`..`・シンボリックリンクの拒否、CRC の食い違いの拒否）と、ダウンロード用 zip の組み立て |
 | `inspect.go` | ファイルの revision（内容のハッシュ）とテキスト判定。チャンク境界で UTF-8 の多バイト文字を割らない |
 | `errors.go` | 種別エラー（`ErrSkillNotFound` / `ErrInvalidUserID` / `ErrInvalidName` / `ErrInvalidPath` / `ErrInvalidZip` / `ErrRevisionConflict` 等）と、詳細を添える `DetailError` |
 | `store_test.go` | テスト。内容は [ABOUT_TEST.md](ABOUT_TEST.md) の「スキルのファイルストア」 |
@@ -155,7 +155,7 @@ MCP も画面も HTTP API 経由で使う（[ADR-0634](../../../../documents/adr
 
 | ファイル | 説明 |
 |---------|------|
-| `localtime_check.go` | SQLite の `'localtime'` と Go の `time.Local` が同じ壁時計かの自己検査（`LocaltimeAgreement`）。食い違うと時間帯フィルタの SQL 段と Go 段が別の壁時計で判定し、検索が黙って0件になる |
+| `localtime_check.go` | SQLite の `'localtime'` と Go の `time.Local` が同じ現地時刻を返すかの自己検査（`LocaltimeAgreement`）。食い違うと時間帯フィルタの SQL の絞り込みと Go の絞り込みが別の現地時刻で判定し、検索がエラーを出さずに0件になる |
 | `sqlite3impl_util.go` | SQLite3 共通ユーティリティ関数（DB 接続、テーブル作成、検索 SQL の組み立て等） |
 
 ### `user_config/`（6ファイル）— ユーザ設定

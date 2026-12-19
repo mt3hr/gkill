@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS "REKYOU" (
 	}
 
 	// 一時表への問い合わせは WHERE TX_ID = ? AND USER_ID = ? AND DEVICE = ? の形なので、
-	// ID先頭の既存索引では効かない。
+	// ID先頭の既存索引は使われない。
 	if err := sqlite3impl.EnsureTxIDIndex(ctx, db, "REKYOU"); err != nil {
 		return nil, err
 	}
@@ -390,7 +390,7 @@ func (r *reKyouTempRepositorySQLite3Impl) GetReKyousByTXID(ctx context.Context, 
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
 	// 合わせて書くと、エラーも警告も出ずに利用者名が端末名として実 rep へ確定する（2026-09-19 まで実際にそうだった。
-	// cached_and_temp_test.go の assertAuditFieldsRoundTrip が固定する）。
+	// cached_and_temp_test.go の assertAuditFieldsRoundTrip が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,

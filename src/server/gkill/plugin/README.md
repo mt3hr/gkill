@@ -7,35 +7,35 @@ gkill プラグインシステムのサーバー側実装。プラグインプ�
 ```
 plugin/
 └── sdk/                # プラグイン作者向け Go SDK（27ファイルが直下、サブパッケージ含め32ファイル。うちテスト14）
-    ├── types.go        # 公開型定義（Query, Kyou, Config）。Query は gkill の検索条件の全体（FindQuery）と写し（IDs / Reps / IncludeEndTimeIs）も持つ。MatchID / IDMatcher / MatchRep
+    ├── types.go        # 公開型定義（Query, Kyou, Config）。Query は gkill の検索条件の全体（FindQuery）と、よく使う項目のコピー（IDs / Reps / IncludeEndTimeIs）も持つ。MatchID / IDMatcher / MatchRep
     ├── match_words.go  # Query.MatchText / Matcher — ワード判定（gkill 本体と同じ規則。本体は再判定しないので FindKyous で必ず通す）
     ├── handler.go      # Handler struct（プラグイン作者が実装するインターフェース）
     ├── sdk.go          # Run() — メインループ（stdin/stdout 改行区切りJSONループ）と --gkill-build-cache の単独モード
     ├── config.go       # LoadConfig / SaveConfig / EnsureConfig（config.json 読み書き）
     ├── source.go       # ParseSourceDirs / ExpandSourceDirs（source_dirs のグロブ・`~`・環境変数展開の共通実装）
     ├── cache_path.go   # CacheDBPath（$GKILL_HOME/caches/plugin_cache/<user>/<plugin>/cache.db の解決）
-    ├── sqlite_uri.go   # SQLiteFileURI（DB のパスを SQLite の file: URI にする。`#`・`%`・`?` を逃がす。本体と同じ sqliteuri の規則）
-    ├── log.go          # LogWarn / LogError（stderr の接頭辞行 + gkill_log）と LogInfo / LogDebug（gkill_log だけ）
+    ├── sqlite_uri.go   # SQLiteFileURI（DB のパスを SQLite の file: URI にする。`#`・`%`・`?` をエスケープする。本体と同じ sqliteuri の規則）
+    ├── log.go          # LogWarn / LogError（stderr のプレフィックス行 + gkill_log）と LogInfo / LogDebug（gkill_log だけ）
     ├── plugin_log.go   # Run() が開く $GKILL_HOME/logs/gkill_plugin_<name>*.log（レベル・回転は本体から環境変数で継ぐ。ADR-0313）
-    ├── sdk_test.go     # Run() ループのテスト（TestRunLoop_* 21本 + 型別データの往復）
-    ├── build_cache_test.go # 単独モード（runBuildCache）と同梱プラグインの BuildCache 配線の走査
+    ├── sdk_test.go     # Run() ループのテスト（TestRunLoop_* 21本 + 型別データの受け渡し）
+    ├── build_cache_test.go # 単独モード（runBuildCache）と同梱プラグインが BuildCache を設定しているかのスキャン
     ├── match_words_test.go # Query.MatchText のテスト
     ├── find_query_test.go # find_query・words_skip_id_match の受け取りと MatchID / IDMatcher / MatchRep（ADR-0318）
     ├── source_test.go  # ParseSourceDirs / ExpandSourceDirs のテスト
     ├── cache_path_test.go # CacheDBPath のテスト
     ├── timezone.go     # Android で time.Local を端末のゾーンへ直す（Run の最初。ADR-0319）
     ├── timezone_test.go # その差し替えと、直せないときに UTC のまま続けること
-    ├── plugin_log_test.go # gkill_log へのログ（置き場・静的フィールド・stderr だけへの退避・stdout の清浄）
+    ├── plugin_log_test.go # gkill_log へのログ（保存先・静的フィールド・stderr だけへの退避・stdout に余計な出力が無いこと）
     ├── config_test.go  # EnsureConfig のテスト（4本）
     ├── chatview/       # 会話形式の Kyou 本文 HTML（AI チャット系6本が使う。ADR-0315）
     │   ├── chatview.go # Message / Block の共通モデルと Render / RenderNotFound / FormatDuration / SummaryLine
-    │   ├── head.go     # head（CSS 変数・テーマ追従・gkill_iframe_size のサイズ通知）の唯一の写し
+    │   ├── head.go     # head（CSS 変数・テーマ追従・gkill_iframe_size のサイズ通知）の唯一の実装
     │   ├── text.go     # RenderText — コードフェンスとインラインコードだけを描き、他はエスケープ
     │   ├── chatview_test.go
     │   └── text_test.go
     └── configview/     # 設定画面 HTML（同梱プラグイン11本が使う。ADR-0316）
         ├── configview.go # Page / Status / Progress / Row / Notice / Item / Section / Table / ConfigFile のモデルと Render / MissingPatterns / ErrorNotice
-        ├── head.go     # head（CSS 変数の明暗2組・OS 配色への追従・gkill_theme の受信）の唯一の写し
+        ├── head.go     # head（CSS 変数の明暗2組・OS 配色への追従・gkill_theme の受信）の唯一の実装
         ├── form.go     # Form / Field と保存スクリプト（gkill_plugin_config / gkill_plugin_config_result）の生成
         ├── text.go     # Prose（`code` と **強調** だけ描く）/ Count / FormatUnix / FormatTime / SampleJSON / SourceDirsNote
         ├── configview_test.go
@@ -72,7 +72,7 @@ func main() {
 
         GetGPSLogs: func(ctx context.Context, q sdk.GPSLogQuery, cfg sdk.Config) (sdk.GPSLogPage, error) {
             // 期間内の GPS ログを返す（manifest.json の provides に "gpslog" を書いたときのみ必須）
-            // q.Limit を必ず尊重すること。無視するとgkill側の受信バッファ(32MB)を超える
+            // q.Limit を必ず守ること。無視するとgkill側の受信バッファ(32MB)を超える
         },
     })
 }
@@ -84,7 +84,7 @@ gkill サーバーとプラグインプロセスは **stdin/stdout 改行区切�
 
 | コマンド | 方向 | 説明 |
 |---|---|---|
-| `ping` | gkill → plugin | 死活確認 |
+| `ping` | gkill → plugin | 動作確認 |
 | `close` | gkill → plugin | プロセス終了 |
 | `get_rep_name` | gkill → plugin | Rep 表示名取得 |
 | `find_kyous` | gkill → plugin | Kyou 検索（クエリ付き） |

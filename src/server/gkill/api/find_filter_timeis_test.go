@@ -5,11 +5,11 @@ package api
 // 修正対象のバグ:
 //   - TimeIsの非表示タグが TimeIsTags!=nil のとき適用されていなかった(計算条件が適用側と逆)。
 //     タグ絞りなし(TimeIsTags==nil)では Kyou 側と対称に適用しない(旧コードの nil 分岐 delete は
-//     集合が常に空で発火しない死にコードだった＝指摘 M-5(d))
+//     集合が常に空で一度も実行されないコードだった＝指摘 M-5(d))
 //   - use_timeis_tags=true + timeis_tags=nil でどの分岐にも入らず検索全体が0件になっていた
-//   - AND分岐で存在しないタグ名が黙って無視され、タグ名照合が大小を区別していた
-//   - findTimeIs のクエリに OnlyLatestData が無く、編集前タイトルの旧版がヒットしていた
-//   - findTimeIs の本文ヒットID検索が leaf rep 直叩きで findChunkedByIDs を回避していた(M-5(a))
+//   - AND分岐で存在しないタグ名が、エラーも出ずに無視され、タグ名の比較が大小を区別していた
+//   - findTimeIs のクエリに OnlyLatestData が無く、編集前タイトルの旧バージョンがヒットしていた
+//   - findTimeIs の本文ヒットID検索が leaf rep を直接呼び出していて findChunkedByIDs を回避していた(M-5(a))
 
 import (
 	"context"
@@ -32,7 +32,7 @@ func timeIsMapOf(ids ...string) map[string]reps.TimeIs {
 
 // タグ絞りなし(TimeIsTags=nil)でも非表示タグ(hide_tags)は適用されること（Kyou 側と対称）。
 //
-// 以前は「タグ絞り込みを使うときだけ」集合が埋まり、hide_tags 単独指定が黙って
+// 以前は「タグ絞り込みを使うときだけ」集合が埋まり、hide_tags 単独指定が、エラーも出ずに
 // 無視されていた（このテストもその挙動を固定していた）。単独有効化に伴い期待を反転。
 // 経緯と却下案: documents/adr/0109-hide-tags-standalone.md
 func TestFilterTagsTimeIs_NoTagFilter_AppliesHideTags(t *testing.T) {
@@ -65,9 +65,9 @@ func TestFilterTagsTimeIs_NoTagFilter_AppliesHideTags(t *testing.T) {
 	}
 }
 
-// M-5(b): findTimeIsTags は名前の個数で SQL経路(≤32)と Go照合経路(>32)を切り替える。
+// M-5(b): findTimeIsTags は名前の個数で SQL経路(≤32)と Goで比較する経路(>32)を切り替える。
 // **どちらを通っても MatchTimeIsTags が同じ**でなければ、タグの個数で検索結果が変わる
-// 静かな壊れ方になる。以前は名前ごとに GetTagsByTagName を投げて O(行数×名前数) だった。
+// が、エラーが出ないので気づけない。以前は名前ごとに GetTagsByTagName を投げて O(行数×名前数) だった。
 func TestFindTimeIsTags_BothPathsAgree(t *testing.T) {
 	ctx := context.Background()
 
@@ -92,7 +92,7 @@ func TestFindTimeIsTags_BothPathsAgree(t *testing.T) {
 		"tag-hit": {TargetID: "timeis-1", DataUpdateTime: baseTime},
 	}
 
-	// 33名前(>32) は Go照合経路、["会議"] 単独は SQL経路。ダミー名はどのタグにも一致しない。
+	// 33名前(>32) は Goで比較する経路、["会議"] 単独は SQL経路。ダミー名はどのタグにも一致しない。
 	manyNames := []string{"会議"}
 	for i := 0; i < 33; i++ {
 		manyNames = append(manyNames, "dummy-"+string(rune('a'+i%26))+string(rune('0'+i/26)))
@@ -116,7 +116,7 @@ func TestFindTimeIsTags_BothPathsAgree(t *testing.T) {
 		}
 
 		sqlPath := run([]string{"会議"}) // 1名前 → SQL経路
-		goPath := run(manyNames)       // 33名前 → Go照合経路
+		goPath := run(manyNames)       // 33名前 → Goで比較する経路
 
 		if len(sqlPath) != 1 || len(goPath) != 1 {
 			t.Fatalf("disableCache=%v: SQL経路=%d件 Go経路=%d件, どちらも1件のはず", disableCache, len(sqlPath), len(goPath))
@@ -249,7 +249,7 @@ func TestFilterTagsTimeIs_And_MissingTagNameYieldsEmpty(t *testing.T) {
 	}
 }
 
-// AND分岐: タグ名照合が大文字小文字を無視すること
+// AND分岐: タグ名の比較が大文字小文字を無視すること
 func TestFilterTagsTimeIs_And_TagNameCaseInsensitive(t *testing.T) {
 	ctx := context.Background()
 
@@ -275,11 +275,11 @@ func TestFilterTagsTimeIs_And_TagNameCaseInsensitive(t *testing.T) {
 	}
 
 	if _, exist := findCtx.MatchTimeIssAtFilterTags["timeis-a"]; !exist {
-		t.Errorf("タグ名照合は大文字小文字を無視するはず")
+		t.Errorf("タグ名の比較は大文字小文字を無視するはず")
 	}
 }
 
-// findTimeIs は編集前タイトルの旧版でヒットしないこと(OnlyLatestData必須)。
+// findTimeIs は編集前タイトルの旧バージョンでヒットしないこと(OnlyLatestData必須)。
 // findTags/findTextsGenericと同型のバグの回帰テスト。
 func TestFindTimeIs_ExcludeRenamedAwayVersion(t *testing.T) {
 	ctx := context.Background()

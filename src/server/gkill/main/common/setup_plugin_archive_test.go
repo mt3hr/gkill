@@ -11,7 +11,7 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// fakePrintPluginConfig は --gkill-print-config の代わり。alpha だけが保管に対応している（既定の config.json にキーがある）。
+// fakePrintPluginConfig は --gkill-print-config の代わり。alpha だけが保管に対応している（デフォルトの config.json にキーがある）。
 func fakePrintPluginConfig(calls *[]string) printPluginConfigFunc {
 	return func(_ context.Context, execPath string) (sdk.Config, error) {
 		name := filepath.Base(filepath.Dir(execPath))
@@ -23,7 +23,7 @@ func fakePrintPluginConfig(calls *[]string) printPluginConfigFunc {
 	}
 }
 
-// インストーラーで選んだ値を、対応するプラグイン（既定の config.json にキーがあるもの）にだけ上書きで書く
+// インストーラーで選んだ値を、対応するプラグイン（デフォルトの config.json にキーがあるもの）にだけ上書きで書く
 func TestRunSetupWritesPluginArchiveSourcesToSupportedPlugins(t *testing.T) {
 	h := newSetupTestHome(t)
 	userDir := pluginUserDirIn(h.homeDir, "testuser")
@@ -78,7 +78,7 @@ func TestRunSetupWithoutPluginArchiveSourcesDoesNotTouchConfig(t *testing.T) {
 	}
 }
 
-// 既定の config.json を読めない（古いバイナリ）ときは書かず、setup も止めない
+// デフォルトの config.json を読めない（古いバイナリ）ときは書かず、setup も止めない
 func TestRunSetupPluginArchiveSourcesProbeFailureDoesNotStopSetup(t *testing.T) {
 	h := newSetupTestHome(t)
 	initCalls := []string{}

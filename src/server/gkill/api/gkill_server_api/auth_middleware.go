@@ -51,10 +51,10 @@ func readAuthBody(w http.ResponseWriter, r *http.Request, ctx context.Context) (
 // readBodyCapped は認証前のボディ読み取りを指定の上限付きで行う本体。
 // 上限超過なら 413、その他の読み取り失敗なら 500 を返し、読めたかどうかを ok で返す。
 //
-// どちらの失敗も writeGkillErrorResponse で JSON の errors 本文ごと返す。素の
+// どちらの失敗も writeGkillErrorResponse で JSON の errors 本文ごと返す。単純な
 // WriteHeader だけだと本文が空になり、ステータスを見ずに res.json() する
 // クライアント(gkill-api.ts)側で例外になる(writeGkillErrorResponse の doc コメント)。
-// ボディが読めていないので locale_name も分からず、文言は既定言語で返す。
+// ボディが読めていないので locale_name も分からず、文言はデフォルト言語で返す。
 func readBodyCapped(w http.ResponseWriter, r *http.Request, ctx context.Context, limitBytes int64) ([]byte, bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, limitBytes)
 	rawBody, err := io.ReadAll(r.Body)
@@ -84,8 +84,8 @@ func readBodyCapped(w http.ResponseWriter, r *http.Request, ctx context.Context,
 // wrapNoAuth wraps handler with filterLocalOnly only
 //
 // ボディを読む経路には使わないこと。認証ミドルウェアを通らないため readAuthBody の
-// 32MB上限が効かず、未認証の無制限ボディがそのままヒープへ載る。ボディ付きの
-// 無認証経路は wrapNoAuthCapped を使う（auth_middleware_capped_test.go が機械検査する）。
+// 32MB上限が適用されず、未認証の無制限ボディがそのままメモリに読み込まれる。ボディ付きの
+// 無認証経路は wrapNoAuthCapped を使う（auth_middleware_capped_test.go が自動でチェックする）。
 func (g *GkillServerAPI) wrapNoAuth(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !g.filterLocalOnly(w, r) {
@@ -95,11 +95,11 @@ func (g *GkillServerAPI) wrapNoAuth(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// wrapNoAuthCapped は wrapNoAuth にボディ上限とリクエスト単位の読み取り期限を付けた版。
-// wrapNoAuth のボディ付き経路は認証ミドルウェアを通らず 32MB 上限が効かないため、
+// wrapNoAuthCapped は wrapNoAuth にボディ上限とリクエスト単位の読み取り期限を付けたもの。
+// wrapNoAuth のボディ付き経路は認証ミドルウェアを通らず 32MB 上限が適用されないため、
 // ここで経路別の上限を掛ける（指摘 F-002）。上限超過は 413 の JSON、
 // 期限超過は読み取りエラーとして打ち切られる。期限はこのリクエストの読み取りに
-// だけ効き、次のリクエストでは net/http がヘッダ読み取り時に張り直す。
+// だけ適用され、次のリクエストでは net/http がヘッダ読み取り時に設定し直す。
 func (g *GkillServerAPI) wrapNoAuthCapped(h http.HandlerFunc, limitBytes int64, readTimeout time.Duration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !g.filterLocalOnly(w, r) {
@@ -107,7 +107,7 @@ func (g *GkillServerAPI) wrapNoAuthCapped(h http.HandlerFunc, limitBytes int64, 
 		}
 		rc := http.NewResponseController(w)
 		if err := rc.SetReadDeadline(time.Now().Add(readTimeout)); err != nil {
-			// 期限を張れないとスローボディ対策が1段消える(上限だけで守る状態になる)ので Warn。
+			// 期限を設定できないとスローボディ対策が1つ減る(上限だけで守る状態になる)ので Warn。
 			// 本番経路のラッパ(responseRecorder / gzipResponseWriter)は Unwrap を実装しており
 			// ここへは来ない。来るのは httptest.ResponseRecorder 等、期限を持てない実装だけ。
 			slog.Log(r.Context(), gkill_log.Warn, "error at set read deadline for no-auth capped route", "error", fmt.Sprintf("%q", err))
@@ -253,7 +253,7 @@ func (g *GkillServerAPI) authWithReposMiddleware(next http.Handler) http.Handler
 			// この失敗はそのユーザの**全API**を500にするのに、Debugだと通常のログレベルでは
 			// 1行も残らず、「全部エラーになるが理由がどこにも出ない」状態になる。
 			// 実際の障害では、--log debug で動いていた回のログが偶然残っていた
-			// おかげでしか原因に辿り着けなかった。
+			// おかげでしか原因にたどり着けなかった。
 			slog.Log(ctx, gkill_log.Error, "error at get repositories in auth middleware", "error", fmt.Sprintf("%q", err))
 			writeGkillErrorResponse(ctx, w, &message.GkillError{
 				ErrorCode:    message.RepositoriesGetError,

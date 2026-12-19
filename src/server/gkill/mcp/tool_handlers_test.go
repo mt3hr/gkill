@@ -4,7 +4,7 @@ package mcp
 //
 // v2 から summarize / ディスパッチは read_handlers.go に一本化され公開されたので、
 // ここは再実装のミラーではなく**実物を直接使って**検証する
-// （ミラーは実装が変わっても緑のまま古び、二重管理の温床だった）。
+// （テスト側に書いたコピーは、実装が変わっても成功したまま古くなり、二重管理の原因だった）。
 
 import (
 	"regexp"
@@ -66,7 +66,7 @@ func TestReadToolDefinitions(t *testing.T) {
 		mustContain(t, description, "do not put a repository named by that warning back into query.reps")
 	})
 
-	// 説明文は要約で、本文は gkill_get_mcp_help（ADR-0622）。要約が本文の在処を案内していなければ、
+	// 説明文は要約で、本文は gkill_get_mcp_help（ADR-0622）。要約が本文のある場所を案内していなければ、
 	// 移した知識は誰にも読まれない。
 	t.Run("summarized descriptions point at gkill_get_mcp_help", func(t *testing.T) {
 		for _, name := range []string{"gkill_get_kyous", "gkill_get_rep_infos", "gkill_get_idf_file", "gkill_get_application_config"} {
@@ -104,7 +104,7 @@ func TestSummarizeReadToolPayload(t *testing.T) {
 
 	t.Run("gkill_get_kyous — cursor page has no total_count and must not claim completion", func(t *testing.T) {
 		// 旧実装は total_count ?? returned_count で「all results returned」と
-		// 嘘の完了報告をしていた（v2 では total_count は cursor 無し応答のみ）
+		// 実際と違う完了報告をしていた（v2 では total_count は cursor 無し応答のみ）
 		result := summarize(t, "gkill_get_kyous", obj(
 			"kyous", arr(obj()),
 			"returned_count", 20,
@@ -216,15 +216,15 @@ func TestSummarizeToolErrorRead(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// 説明文が名指しするツールは、そのサーバに実在すること
+// 説明文に名前が出てくるツールは、そのサーバに実在すること
 // ---------------------------------------------------------------------------
 //
 // 読み取り専用サーバの説明が gkill_restore_kyou を案内し、書き込み専用サーバの
 // 「見つからない」が gkill_get_application_config / gkill_get_kyous を案内していた。
 // どちらも「案内されたツールがそのサーバに無い」で、AI は存在しないツールを探す。
-// 同じ穴なので、説明文とエラーメッセージをまとめて機械検査する。
+// 同じ問題が起きるので、説明文とエラーメッセージをまとめて自動チェックする。
 
-// collectMentions は説明文の中の gkill_* を全部拾う。inputSchema の中の description も見る
+// collectMentions は説明文の中の gkill_* を全部集める。inputSchema の中の description も見る
 // （restore の案内は find_query_schema.go 側、つまりスキーマの奥にあった）。
 func collectMentions(node any, found *StringSet) *StringSet {
 	if found == nil {
@@ -252,7 +252,7 @@ func collectMentions(node any, found *StringSet) *StringSet {
 func TestToolNamesInDescriptionsExistOnTheSameServer(t *testing.T) {
 	writeServerReadTools := filterTools(ReadTools, WriteServerReadToolNames)
 	// 書き込み専用サーバは read を数本に絞る設計なので、3サーバで共有している
-	// 説明文が検索の口(gkill_get_kyous)に触れるのは避けられない。ここで検査すると
+	// 説明文が検索のツール(gkill_get_kyous)に触れるのは避けられない。ここで検査すると
 	// 説明を全部書き換えることになり、read / readwrite 側の案内が劣化する。
 	// 代わりに、実害の出たランタイム文言（「見つからない」）を下の別テストで固定する。
 	servers := []struct {
@@ -270,7 +270,7 @@ func TestToolNamesInDescriptionsExistOnTheSameServer(t *testing.T) {
 			missing := []string{}
 			for _, tool := range server.tools {
 				for _, mentioned := range collectMentions(tool, nil).Values() {
-					// gkill_kftl / gkill_mcp_readwrite のような create_app 値は素通しする。
+					// gkill_kftl / gkill_mcp_readwrite のような create_app 値は対象外にする。
 					// 判定したいのは「どこかのサーバに実在するツール名なのに、ここには無い」だけ。
 					if !allNames.Has(mentioned) {
 						continue
@@ -287,7 +287,7 @@ func TestToolNamesInDescriptionsExistOnTheSameServer(t *testing.T) {
 		})
 	}
 
-	// 「見つからない」はランタイムの文言なので、スキーマ検査では拾えない。
+	// 「見つからない」はランタイムの文言なので、スキーマの検査では見つけられない。
 	// 書き込み専用サーバはここで案内されるツールを持っている必要がある。
 	t.Run("entityNotFoundMessage names only tools the write-only server has", func(t *testing.T) {
 		available := NewStringSet()

@@ -10,11 +10,11 @@ import (
 )
 
 // TestRowsNextLoopsCheckRowsErr は、dao/reps 配下で rows.Next() を回す関数が
-// rows.Err() を確認しない状態が復活したら落とす。
+// rows.Err() を確認しない状態がまた現れたら失敗させる。
 //
 // database/sql の rows.Next() は反復が途中でエラーになったときも false を返すので、
 // ループ後に rows.Err() を見ないと「部分的な結果」を成功として返してしまう。
-// GetLatestDataRepositoryAddress ではそれが最新版アドレス一覧の静かな欠落につながる。
+// GetLatestDataRepositoryAddress ではそのせいで最新版アドレス一覧が気づかないうちに欠ける。
 func TestRowsNextLoopsCheckRowsErr(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
@@ -51,11 +51,11 @@ func TestRowsNextLoopsCheckRowsErr(t *testing.T) {
 			return true
 		})
 	}
-	// 走査対象が0件でも「違反なし」で通ってしまうので、実際に読めたことを確かめる。
+	// スキャン対象が0件でも「違反なし」で通ってしまうので、実際に読めたことを確かめる。
 	if scanned < 20 {
-		t.Fatalf("走査できたGoファイルが %d 件しかない。カレントディレクトリの指定が間違っている可能性がある", scanned)
+		t.Fatalf("スキャンできたGoファイルが %d 件しかない。カレントディレクトリの指定が間違っている可能性がある", scanned)
 	}
 	if len(violations) != 0 {
-		t.Fatalf("rows.Next() を回す関数が rows.Err() を確認していない（反復途中の失敗を握り潰す）:\n  %s", strings.Join(violations, "\n  "))
+		t.Fatalf("rows.Next() のループを持つ関数が rows.Err() を確認していない（反復途中の失敗を無視する）:\n  %s", strings.Join(violations, "\n  "))
 	}
 }

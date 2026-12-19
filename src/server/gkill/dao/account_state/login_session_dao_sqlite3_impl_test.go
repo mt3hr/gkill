@@ -151,7 +151,7 @@ func TestLoginSessionDelete(t *testing.T) {
 func TestLoginSessionDAO_DoesNotLogSessionID(t *testing.T) {
 	const secretSessionID = "SESSIONID-MUST-NOT-BE-LOGGED"
 
-	// trace_sqlまで拾えるよう十分低いレベルでデフォルトロガーを差し替える
+	// trace_sqlまで記録されるよう十分低いレベルでデフォルトロガーを差し替える
 	logBuffer := &bytes.Buffer{}
 	originalLogger := slog.Default()
 	slog.SetDefault(slog.New(slog.NewJSONHandler(logBuffer, &slog.HandlerOptions{Level: slog.Level(-128)})))
@@ -180,7 +180,7 @@ func TestLoginSessionDAO_DoesNotLogSessionID(t *testing.T) {
 		t.Error("セッションIDがログに出力されている")
 	}
 
-	// ログ自体は出ていること（差し替えに失敗して素通りしただけ、を防ぐ）
+	// ログ自体は出ていること（差し替えに失敗して何も確かめずに通っただけ、を防ぐ）
 	if !strings.Contains(logBuffer.String(), "user1") {
 		t.Error("trace_sqlログが取得できていない。テストが実質何も検証していない")
 	}

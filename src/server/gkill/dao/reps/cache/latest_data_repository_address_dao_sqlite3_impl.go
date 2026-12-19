@@ -85,10 +85,10 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(latestDataRepositoryAddres
 		return nil, err
 	}
 
-	// TARGET_ID には索引を張らない。
+	// TARGET_ID には索引を付けない。
 	// この表は rowid表 で PRIMARY KEY(TARGET_ID) を持つため、
 	// SQLiteが sqlite_autoindex_..._1 を自動生成しており完全に重複する。
-	// 以前はここで (TARGET_ID) を張っており、書き込み時のB-tree更新を二重に払っていた。
+	// 以前はここで (TARGET_ID) の索引を付けており、書き込み時のB-tree更新が二重にかかっていた。
 
 	// LATEST_DATA_REPOSITORY_NAME はrep単位の取得・削除で引く。
 	// GetLatestDataRepositoryAddressesByRepName は検索のたびにrep数ぶんループで呼ばれる。
@@ -812,7 +812,7 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sql.ErrNoRows) {
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)

@@ -2,8 +2,8 @@ package mcp
 
 // 3つの MCP サーバの StartSpec 宣言の検査。
 //
-// scope の正本は各サーバの StartSpec 1箇所で、bootstrap がそこから
-// OAuth の metadata・認可既定値・トークン発行・受理検証まで全部を生成する
+// scope を決めるのは各サーバの StartSpec だけで、bootstrap がそこから
+// OAuth の metadata・認可のデフォルト値・トークン発行・受け付け時の検証まで全部を生成する
 // （bootstrap.go）。ReadWrite サーバが gkill:read を広告していた事故
 // （2026-08-30 修正）は、テストが自前の値で OAuthServer を組み立てていて
 // エントリスクリプトの宣言値を誰も読んでいなかったために出荷まで漏れた。
@@ -40,7 +40,7 @@ func TestServerStartSpecDeclarations(t *testing.T) {
 			spec := expected.spec
 			expectEqual(t, spec.Scope, expected.scope)
 			expectEqual(t, spec.DefaultPort, expected.defaultPort)
-			// 書き込み専用サーバだけ file-link URL を発行しない、という宣言もここが正本。
+			// 書き込み専用サーバだけ file-link URL を発行しない、という宣言もここだけにある。
 			expectEqual(t, spec.EnableFileLinks, expected.enableFileLinks)
 			// 起動後にどこかが書き換える形へ戻さない（宣言は不変）。
 			// Go では StartSpecFor が値のコピーを返すので、戻り値を書き換えても宣言は動かない。
@@ -72,7 +72,7 @@ func TestServerStartSpecDeclarations(t *testing.T) {
 		// Start はポートを開きログファイルを作るため直接は呼ばない。
 		// かわりに「OAuthServer へ spec.Scope を渡す」行の存在をソースで固定する
 		// —— この行が消えると3サーバ全部の scope が宣言と無関係になり、
-		// 宣言値のテスト（上）が緑のまま実挙動だけずれる。
+		// 宣言値のテスト（上）が成功したまま、実際の動作だけが食い違う。
 		bootstrapSource := readSourceFile(t, "bootstrap.go")
 		mustMatch(t, bootstrapSource, `Scope:\s+spec\.Scope`)
 	})

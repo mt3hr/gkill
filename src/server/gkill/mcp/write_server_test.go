@@ -435,13 +435,13 @@ func TestWriteHandlePayload(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// warnings の1行要約昇格は書き込み側にも掛かる (server_base の1箇所配線)
+// warnings の1行要約昇格は書き込み側にも掛かる (server_base の1箇所で処理)
 // ---------------------------------------------------------------------------
 func TestSummaryElevationAppliesToWriteToolsToo(t *testing.T) {
 	// 昇格の実装は server_base の summarizeToolPayload 1箇所だが、
 	// 検証は read サーバ側 (server_test.go) にしか無かった。書き込みの要約は
 	// SummarizeWriteToolPayload が先に stale 専用文言を付け、その後
-	// AppendWarningsToSummary が同じ warning をフィルタする二段構えなので、
+	// AppendWarningsToSummary が同じ warning をフィルタする2段階の仕組みなので、
 	// 崩れると「同じ指摘が1行に2回」が書き込み側だけで再発する。
 	summaryLine := func(t *testing.T, result *jsonobj.Object) string {
 		t.Helper()

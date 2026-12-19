@@ -9,7 +9,7 @@ import (
 )
 
 func TestRenderHeadContract(t *testing.T) {
-	// plugin-html-view.vue との契約。テーマ追従と iframe の自動リサイズの仕掛けが入っていること。
+	// plugin-html-view.vue との取り決め。テーマ追従と iframe の自動リサイズの仕組みが入っていること。
 	out := Render(Message{Role: RoleAssistant, Sender: "Codex", Text: "x"})
 	for _, want := range []string{
 		`<!DOCTYPE html>`, `<meta charset="utf-8">`, `[data-theme="dark"]`,

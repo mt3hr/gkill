@@ -26,7 +26,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 )
 
-// CacheDirName はベクトルの置き場所（$GKILL_HOME/caches の下）。
+// CacheDirName はベクトルの保存場所（$GKILL_HOME/caches の下）。
 const CacheDirName = "semantic_cache"
 
 const (
@@ -46,7 +46,7 @@ func IsAvailable() bool {
 	return ok
 }
 
-// ModelVersion は今置いてあるモデルの版を返す。無ければ false。
+// ModelVersion は今置いてあるモデルのバージョンを返す。無ければ false。
 func ModelVersion() (string, bool) {
 	model, ok := external_tools.LookupSemanticModel()
 	return model.Version, ok
@@ -116,7 +116,7 @@ func Filter(ctx context.Context, userID string, repositories *reps.GkillReposito
 
 	selected := map[string][]reps.Kyou{}
 	for _, id := range selectNearest(matches) {
-		// 選んだ記録の射影（打刻の開始と終了など）は全部残す
+		// 選んだ記録の data_type ごとの行（打刻の開始と終了など）は全部残す
 		selected[id] = kyous[id]
 	}
 	return selected, nil
@@ -235,7 +235,7 @@ func readAllTexts(ctx context.Context, repositories *reps.GkillRepositories, kyo
 	return texts, nil
 }
 
-// AddVectors は計算されたベクトルを保存する。鍵は PendingText.Key。
+// AddVectors は計算されたベクトルを保存する。キーは PendingText.Key。
 func AddVectors(userID string, modelVersion string, vectors map[string][]float32) error {
 	if current, ok := ModelVersion(); !ok || current != modelVersion {
 		return ErrModelVersionMismatch
@@ -284,7 +284,7 @@ func RemoveUnusedVectors(ctx context.Context, userID string, repositories *reps.
 	return store.sweep(used, time.Now())
 }
 
-// CacheDir は利用者のベクトルの置き場所を返す。
+// CacheDir は利用者のベクトルの保存場所を返す。
 func CacheDir(userID string) (string, error) {
 	return reps.UserCacheDir(CacheDirName, userID)
 }
@@ -325,13 +325,13 @@ func stateOfUser(userID string) (*userState, error) {
 	return state, nil
 }
 
-// idleReleaseDuration のあいだ意味検索が使われなければ、モデルとベクトルをメモリから手放す
+// idleReleaseDuration のあいだ意味検索が使われなければ、モデルとベクトルをメモリから解放する
 // （合わせて数百 MB になるので、持ったままにしない。次に使うときに読み直しても1秒ほど）。
 const idleReleaseDuration = 10 * time.Minute
 
 var idleTimer *time.Timer
 
-// releaseWhenIdle は手放す時刻を先へ延ばす。statesMu を持った状態で呼ぶ。
+// releaseWhenIdle は解放する時刻を先へ延ばす。statesMu を持った状態で呼ぶ。
 func releaseWhenIdle() {
 	if idleTimer == nil {
 		idleTimer = time.AfterFunc(idleReleaseDuration, ReleaseMemory)
@@ -340,7 +340,7 @@ func releaseWhenIdle() {
 	idleTimer.Reset(idleReleaseDuration)
 }
 
-// ReleaseMemory は、メモリに持っているものを全部手放す。使っている最中の検索はそのまま終わる。
+// ReleaseMemory は、メモリに持っているものを全部解放する。使っている最中の検索はそのまま終わる。
 func ReleaseMemory() {
 	statesMu.Lock()
 	clear(states)

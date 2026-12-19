@@ -10,15 +10,15 @@ import (
 //
 // gkill 本体はプラグインが返した Kyou のワードを再判定しない（本文は gkill に無い）ので、
 // FindKyous ハンドラの中でこの判定を通したものだけを返すこと。**自前のループを書かない。**
-// 規則は本体の各リポジトリ（SQL の LIKE / Go の判定）と同じで、正本は api/find_word:
+// 規則は本体の各リポジトリ（SQL の LIKE / Go の判定）と同じで、基準は api/find_word:
 //   - 部分一致・大小無視
 //   - 肯定語は「text に含む OR id が語で始まる」（ID は前方一致だけ、しかも語が
 //     find_word.MinIDPrefixMatchLength（7）文字以上のときだけ。UUID 丸ごとの貼り付けと git の短縮ハッシュが
 //     引ける。短い語は text にしか当たらない。ADR-0114）
 //   - 除外語は「text に含まない」だけ（ID は見ない）
-//   - Query.WordsSkipIDMatch が真なら、肯定語でも ID を見ない（gkill が除外語を肯定語として引き直すとき）
-//   - WordsAnd が真なら全語、偽ならいずれか1語。Words / NotWords とも空なら常に真
-//   - 前後の空白を落として空になった語は無視する（古い gkill は入口で捨てないので SDK 側でも捨てる）
+//   - Query.WordsSkipIDMatch が true なら、肯定語でも ID を見ない（gkill が除外語を肯定語として引き直すとき）
+//   - WordsAnd が true なら全語、false ならいずれか1語。Words / NotWords とも空なら常に true
+//   - 前後の空白を取り除いて空になった語は無視する（古い gkill は入口で捨てないので SDK 側でも捨てる）
 //
 // text はそのプラグインが「検索対象にしたい文字列」を連結したもの（本文・タイトル・数値など）。
 // 複数フィールドをつなぐときは "\n" や "\x00" で区切り、境界をまたいだ語が当たらないようにする。
@@ -44,13 +44,13 @@ func (q Query) Matcher() Matcher {
 		words:    find_word.LowerWords(find_word.NormalizeWords(q.Words)),
 		notWords: find_word.LowerWords(find_word.NormalizeWords(q.NotWords)),
 		wordsAnd: q.WordsAnd,
-		// 本体の findWordIDOf（dao/reps/find_word_match.go）と同じく、ID を空にして前方一致を効かせない。
+		// 本体の findWordIDOf（dao/reps/find_word_match.go）と同じく、ID を空にして前方一致を働かせない。
 		skipIDMatch: q.WordsSkipIDMatch,
 	}
 }
 
 // HasWords は肯定語か除外語が1語でもあるか（＝判定が結果を変えうるか）を返す。
-// 語が無ければ MatchText は常に真なので、本文を読み出す前の枝刈りに使える。
+// 語が無ければ MatchText は常に trueなので、本文を読み出す前に、読まなくてよい記録を省くのに使える。
 func (m Matcher) HasWords() bool {
 	return len(m.words) != 0 || len(m.notWords) != 0
 }

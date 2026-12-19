@@ -24,7 +24,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// addTagAppName はタグのCREATE_APP/UPDATE_APPへ刻む名前。出所の表示用で、判定には使わない。
+// addTagAppName はタグのCREATE_APP/UPDATE_APPへ書き込む名前。どこから書いたかの表示用で、判定には使わない。
 // 旧 auto_tag が付けたぶんは "gkill_auto_tag" のまま残っている。
 const addTagAppName = "gkill_add_tag"
 
@@ -47,7 +47,7 @@ type addTagRuleJSON struct {
 //
 // find.FindQuery を無タグで埋め込むことで、サーバが受ける全キーが既知のフィールドになる。
 // それに加えてクライアント専用のキー(サーバへは送られない、サイドバーの状態など)を並べる。
-// 復号は DisallowUnknownFields で行うので、クライアント側にキーが増えたらここにも足すこと
+// デコードは DisallowUnknownFields で行うので、クライアント側にキーが増えたらここにも足すこと
 // (add_tag_test.go の TestAddTagQueryJSONAcceptsEveryClientFindKyouQueryKey が検出する)。
 type addTagQueryJSON struct {
 	find.FindQuery
@@ -170,7 +170,7 @@ func loadAddTagRules(ruleArgs []string, fileArgs []string) ([]addTagRule, error)
 	return rules, nil
 }
 
-// queryRuleBuilder は復号したルール1件を検証して addTagRule にする処理。
+// queryRuleBuilder はデコードしたルール1件を検証して addTagRule にする処理。
 type queryRuleBuilder func(wire addTagRuleJSON, source string) (addTagRule, error)
 
 // loadQueryRules はルールのファイルと引数を読み、build で検証したものをその順に返す。
@@ -198,7 +198,7 @@ func loadQueryRules(ruleArgs []string, fileArgs []string, build queryRuleBuilder
 	return rules, nil
 }
 
-// parseQueryRulesJSON はルールのJSON(配列または単一オブジェクト)を復号して検証する。
+// parseQueryRulesJSON はルールのJSON(配列または単一オブジェクト)をデコードして検証する。
 // source はエラー表示に使う出どころ。
 func parseQueryRulesJSON(raw []byte, source string, build queryRuleBuilder) ([]addTagRule, error) {
 	wires, err := decodeAddTagRulesStrict(raw)
@@ -221,11 +221,11 @@ func parseQueryRulesJSON(raw []byte, source string, build queryRuleBuilder) ([]a
 	return rules, nil
 }
 
-// decodeAddTagRulesStrict はルールのJSONを厳格に復号する。
+// decodeAddTagRulesStrict はルールのJSONを未定義のキーを許さずにデコードする。
 //
-//   - 先頭のBOMは剥がす(Windows のエディタが付けがち。Go のデコーダはBOMを読めない)
+//   - 先頭のBOMは取り除く(Windows のエディタが付けがち。Go のデコーダはBOMを読めない)
 //   - 旧形式(use_* フラグ)の検索条件は find.MigrateLegacyFindQueryJSON で現行形式へ直す
-//   - 未知のキーはエラーにする。"rep" のような綴り誤りを黙って落とすと、
+//   - 未定義のキーはエラーにする。"rep" のような綴り誤りをエラーにせず捨てると、
 //     そのフィルタが「未使用」になって全件が対象になる
 //   - JSON 値の後ろに余分な内容があればエラー(`{...}{...}` を先頭の1件として通さない)
 func decodeAddTagRulesStrict(raw []byte) ([]addTagRuleJSON, error) {
@@ -279,8 +279,8 @@ func ensureSingleJSONValue(raw []byte) error {
 	return nil
 }
 
-// buildAddTagRule は復号したルールを検証して addTagRule にする。
-// タグ名が要ることと、絞り込みの無い検索条件(全件が対象になる)を断ることは、タグを付けるときだけの約束。
+// buildAddTagRule はデコードしたルールを検証して addTagRule にする。
+// タグ名が要ることと、絞り込みの無い検索条件(全件が対象になる)を拒否することは、タグを付けるときだけの決まり。
 func buildAddTagRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 	tag := strings.TrimSpace(wire.Tag)
 	if tag == "" {
@@ -299,7 +299,7 @@ func buildAddTagRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 
 // buildQueryRule はルールの検索条件を検証する(add_tag と generate_semantic_cache で共通)。
 //
-// ここで弾くのは「エラーにならず、意図と違う範囲に静かに当たる」書き方。
+// ここで拒否するのは「エラーにならず、意図と違う範囲が対象になる」書き方。
 func buildQueryRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 	fail := func(format string, args ...any) (addTagRule, error) {
 		return addTagRule{}, fmt.Errorf("%s: %s", source, fmt.Sprintf(format, args...))
@@ -310,8 +310,8 @@ func buildQueryRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 		return fail("query がありません")
 	}
 
-	// keywords はクライアントの入力欄の生文字列で、送信直前に words / not_words へ解析される。
-	// CLI では解析しないので、非空のまま受けると黙って無視されて広く当たる
+	// keywords はクライアントの入力欄に書かれたままの文字列で、送信直前に words / not_words へ解析される。
+	// CLI では解析しないので、非空のまま受け付けるとエラーも出ずに無視され、広い範囲が対象になる
 	if q.Keywords != "" || q.TimeIsKeywords != "" {
 		return fail("keywords / timeis_keywords は使えません。words / not_words (timeis_words / timeis_not_words) を書いてください")
 	}
@@ -325,7 +325,7 @@ func buildQueryRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 
 	// 意味検索は「だいたい近いもの」を必ず何件か返す。記録が増えるたびに当たるものも変わるので、自動の処理には使わない
 	if q.HasSemanticFilter() {
-		return fail("semantic_text は使えません(意味検索は近いものを必ず返すので、自動の処理では意図しない記録に当たります)。words を書いてください")
+		return fail("semantic_text は使えません(意味検索は近いものを必ず返すので、自動の処理では意図しない記録まで対象になります)。words を書いてください")
 	}
 
 	// 常に0件になる指定(非nilの空配列)。フィルタを使わないなら null かキー省略
@@ -340,11 +340,11 @@ func buildQueryRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 		{"reps", q.Reps != nil && len(q.Reps) == 0 && q.RepTypesInSidebar == nil},
 	} {
 		if spec.empty {
-			return fail("%s: [] は常に0件です(絞らないなら null かキー省略)", spec.key)
+			return fail("%s: [] は常に0件です(絞り込まないなら null にするかキーを省略してください)", spec.key)
 		}
 	}
 
-	// 揃っていないと黙って無視される組み合わせ
+	// 揃っていないとエラーを出さずに無視される組み合わせ
 	if (q.MapRadius != nil || q.MapLatitude != nil || q.MapLongitude != nil) && !q.HasMapFilter() {
 		return fail("map_latitude / map_longitude / map_radius は3つ揃えて指定してください")
 	}
@@ -364,7 +364,7 @@ func buildQueryRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 //
 // 数えるのは対象を狭めるフィールドだけ。*_and / include_* / mi_sort_type / only_latest_data /
 // include_deleted_data は修飾子、mi_board_name / mi_check_state / timeis_tags は
-// 別のフィルタの配下でしか効かないので数えない。
+// 別のフィルタの中でしか働かないので数えない。
 func isFilterlessFindQuery(q *find.FindQuery) bool {
 	return q.RepTypes == nil && q.IDs == nil && q.Reps == nil && q.Tags == nil &&
 		len(q.HideTags) == 0 &&
@@ -435,7 +435,7 @@ func (r *addTagRule) effectiveQuery(allRepNames []string) *find.FindQuery {
 }
 
 // formatEffectiveQuery は検索条件を確認用の1行JSONにする。
-// null / false / "" のフィールドは落として、指定したものだけが見えるようにする
+// null / false / "" のフィールドは省いて、指定したものだけが見えるようにする
 // (空配列と 0 は意味を持つので残す)。
 func formatEffectiveQuery(query *find.FindQuery) string {
 	full, err := json.Marshal(query)
@@ -489,7 +489,7 @@ func addTagForUser(ctx context.Context, endpoint *LocalServerEndpoint, configDBR
 
 	for i := range rules {
 		rule := &rules[i]
-		// 収集は1ルールにつき検索2回で、条件によっては長い。セッションのTTL(5分)を跨がないよう、
+		// 収集は1ルールにつき検索2回で、条件によっては長い。セッションのTTL(5分)を越えないよう、
 		// ルールごとに延長する。失敗しても続ける(次の区切りで挽回できる)
 		if i > 0 && refreshSession != nil {
 			if err := refreshSession(); err != nil {
@@ -517,7 +517,7 @@ func addTagForUser(ctx context.Context, endpoint *LocalServerEndpoint, configDBR
 }
 
 // addTagRefreshInterval は、この件数タグを付けるごとにセッションのTTLを延長する間隔。
-// 進捗印字と同じ区切り。大量付与でセッションが期限切れになるのを防ぐ。
+// 進捗の表示と同じ区切り。大量付与でセッションが期限切れになるのを防ぐ。
 const addTagRefreshInterval = 500
 
 // shouldRefreshAddTagSession は、これまでに付けた件数addedがrefresh間隔の区切りかを返す。
@@ -572,7 +572,7 @@ func putAddTagTarget(targets map[string]*addTagTarget, kyou reps.Kyou, tagName s
 // newAddTagRow は1件ぶんのタグ行を組み立てる。
 //
 // IDは画面から付けるときと同じランダムなUUID。かつて(旧 auto_tag)は(対象ID, タグ名)から
-// 決まるUUIDv5にして、消したタグの行が同じIDで残ることを使って「手で消したタグは
+// 決まるUUIDv5にして、消したタグの行が同じIDで残ることを使って「手動で消したタグは
 // 付け直さない」を実現していたが、要件は「付いていなければ付ける」なので2026-09-11にやめた。
 // 「付いているか」はタグ名の差分(collectByQuery)で決まり、IDは判定に関わらない。
 func newAddTagRow(targetID string, tagName string, kyou reps.Kyou, userID string, device string, runAt time.Time) reps.Tag {
@@ -595,7 +595,7 @@ func newAddTagRow(targetID string, tagName string, kyou reps.Kyou, userID string
 }
 
 // addTags は集めた対象へタグを付ける。
-// refresh は500件ごとの進捗印字に相乗りしてセッションのTTLを延ばす(長時間実行での期限切れ防止)。
+// refresh は500件ごとの進捗の表示と同じタイミングでセッションのTTLを延ばす(長時間実行での期限切れ防止)。
 func addTags(ctx context.Context, client *addTagAPIClient, userID string, targets map[string]*addTagTarget, refresh func() error) error {
 	runAt := time.Now()
 
@@ -638,19 +638,19 @@ func addTags(ctx context.Context, client *addTagAPIClient, userID string, target
 	return nil
 }
 
-// addTagAPIClient は稼働中のgkill_serverのAPIを叩く。
+// addTagAPIClient は稼働中のgkill_serverのAPIを呼び出す。
 type addTagAPIClient struct {
 	Endpoint  *LocalServerEndpoint
 	SessionID string
 	// MaxResponseBodyBytes は応答本文を読む上限。0 なら defaultMaxResponseBodyBytes。
-	// テストが小さな値で上限超過の壊れ方を確かめるために持たせている。
+	// テストが小さな値で上限を超えたときの動きを確かめるために持たせている。
 	MaxResponseBodyBytes int64
 }
 
-// defaultMaxResponseBodyBytes は応答本文を読む上限の既定値。
+// defaultMaxResponseBodyBytes は応答本文を読む上限のデフォルト値。
 // /api/get_kyous は検索条件に一致した Kyou を全件返すので、任意の検索条件を受ける以上
 // 実用的な上限は張れない(数十万件で百 MB 級)。暴走を止める意味で1GiBにしてある。
-// io.LimitReader は上限超過をエラーにせず黙って打ち切るので、超えると途中で切れたJSONの
+// io.LimitReader は上限を超えてもエラーにせず打ち切るので、超えると途中で切れたJSONの
 // デコード失敗として現れる。
 const defaultMaxResponseBodyBytes = 1 << 30
 
@@ -731,7 +731,7 @@ func (c *addTagAPIClient) GetAllRepNames(ctx context.Context) ([]string, error) 
 	return response.RepNames, nil
 }
 
-// addTagGetKyousWarningCodes は /api/get_kyous の messages のうち印字する警告のコード。
+// addTagGetKyousWarningCodes は /api/get_kyous の messages のうち表示する警告のコード。
 // 成功メッセージ(GetKyousSuccessMessage「検索完了」)は毎回載るので出さない。
 var addTagGetKyousWarningCodes = []string{
 	message.FindKyousPluginWarningMessage,
@@ -739,8 +739,8 @@ var addTagGetKyousWarningCodes = []string{
 }
 
 // GetKyous は検索条件に一致するKyouを取る。
-// 応答の messages のうち警告(読み込めなかった rep・失敗したプラグイン)は成功扱いのまま印字する。
-// 黙って捨てると、その rep の記録が対象から消えていることに気付けない。
+// 応答の messages のうち警告(読み込めなかった rep・失敗したプラグイン)は成功扱いのまま表示する。
+// 表示せずに捨てると、その rep の記録が対象から消えていることに気付けない。
 func (c *addTagAPIClient) GetKyous(ctx context.Context, query *find.FindQuery) ([]reps.Kyou, error) {
 	response := &req_res.GetKyousResponse{}
 	err := c.post(ctx, "/api/get_kyous", &req_res.GetKyousRequest{
@@ -766,7 +766,7 @@ func (c *addTagAPIClient) GetKyous(ctx context.Context, query *find.FindQuery) (
 // buildTaggedQuery は「tagNameが付いているものだけ」に絞った検索条件を組み立てる。
 //
 // TagsAndを立てる。現在のfind_filterはOR/ANDどちらの分岐もタグ名を完全一致
-// (大文字小文字無視)で照合するためどちらでも同じ結果になるが、
+// (大文字小文字無視)で比べるためどちらでも同じ結果になるが、
 // 単一タグの「付いているものだけ」という意図はANDの方が直接表現になるためこちらを使う。
 // (かつてはOR側が部分一致で"gkill"に"gkill_autolog"まで誤ヒットしたと記録されていたが、
 // 現行コードでは両分岐とも完全一致であることを確認済み)

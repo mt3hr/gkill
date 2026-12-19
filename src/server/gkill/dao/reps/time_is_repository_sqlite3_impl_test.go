@@ -106,7 +106,7 @@ func TestTimeIsGetHistories(t *testing.T) {
 // TimeIsの検索は「開始時刻の行」と「終了時刻の行」をUNIONで作る。
 // このend分岐は以前 onlyLatestData を true に固定しており、
 // start分岐だけが query.OnlyLatestData を見るという非対称になっていた。
-// そのため履歴表示(OnlyLatestData=false)で終了時刻だけ旧版が消えていた。
+// そのため履歴表示(OnlyLatestData=false)で終了時刻だけ旧バージョンが消えていた。
 // 「Playing検索(PlayingTime非nil)のときだけ最新版に固定する」のは仕様なのでそのまま。
 //
 // endTimesOfTimeIsDataType は指定DataTypeの行の終了時刻を集める。
@@ -131,7 +131,7 @@ func containsTimeIsTime(times []time.Time, want time.Time) bool {
 	return false
 }
 
-// addTwoVersionTimeIs は終了時刻だけ違う2版のTimeIsを追加し、(旧版, 新版)を返す。
+// addTwoVersionTimeIs は終了時刻だけ違う2つのバージョンのTimeIsを追加し、(旧バージョン, 新バージョン)を返す。
 func addTwoVersionTimeIs(t *testing.T, repo TimeIsRepository, id string) (TimeIs, TimeIs) {
 	t.Helper()
 	ctx := context.Background()
@@ -171,27 +171,27 @@ func assertTimeIsEndBranchHonorsOnlyLatestData(t *testing.T, repo TimeIsReposito
 	}
 	for _, timeis := range latestTimeIss {
 		if !timeis.UpdateTime.Equal(v2.UpdateTime) {
-			t.Errorf("OnlyLatestData=true に旧版(%s)が混ざっている: DataType=%s", timeis.UpdateTime, timeis.DataType)
+			t.Errorf("OnlyLatestData=true に旧バージョン(%s)が混ざっている: DataType=%s", timeis.UpdateTime, timeis.DataType)
 		}
 	}
 
-	// OnlyLatestData=false: 旧版の終了時刻の射影も返る
+	// OnlyLatestData=false: 旧バージョンの終了時刻の行も返る
 	allTimeIss, err := repo.FindTimeIs(ctx, &find.FindQuery{OnlyLatestData: false, IncludeEndTimeIs: true})
 	if err != nil {
 		t.Fatalf("FindTimeIs(OnlyLatestData=false) failed: %v", err)
 	}
 	endTimes := endTimesOfTimeIsDataType(allTimeIss, "timeis_end")
 	if len(endTimes) != 2 {
-		t.Errorf("OnlyLatestData=false では終了行も全版返るはず: got %d件 (%v)", len(endTimes), endTimes)
+		t.Errorf("OnlyLatestData=false では終了行も全バージョン返るはず: got %d件 (%v)", len(endTimes), endTimes)
 	}
 	if !containsTimeIsTime(endTimes, *v1.EndTime) {
-		t.Errorf("旧版の終了時刻 %s が返っていない: got %v", v1.EndTime, endTimes)
+		t.Errorf("旧バージョンの終了時刻 %s が返っていない: got %v", v1.EndTime, endTimes)
 	}
 	if !containsTimeIsTime(endTimes, *v2.EndTime) {
-		t.Errorf("新版の終了時刻 %s が返っていない: got %v", v2.EndTime, endTimes)
+		t.Errorf("新バージョンの終了時刻 %s が返っていない: got %v", v2.EndTime, endTimes)
 	}
 
-	// Kyou射影でも同じ。end分岐のKyouはRELATED_TIMEが終了時刻になる
+	// Kyouで取得しても同じ。end分岐のKyouはRELATED_TIMEが終了時刻になる
 	allKyous, err := repo.FindKyous(ctx, &find.FindQuery{OnlyLatestData: false, IncludeEndTimeIs: true})
 	if err != nil {
 		t.Fatalf("FindKyous(OnlyLatestData=false) failed: %v", err)
@@ -203,7 +203,7 @@ func assertTimeIsEndBranchHonorsOnlyLatestData(t *testing.T, repo TimeIsReposito
 		}
 	}
 	if !containsTimeIsTime(endRelatedTimes, *v1.EndTime) {
-		t.Errorf("旧版の終了Kyou %s が返っていない: got %v", v1.EndTime, endRelatedTimes)
+		t.Errorf("旧バージョンの終了Kyou %s が返っていない: got %v", v1.EndTime, endRelatedTimes)
 	}
 
 	latestKyous, err := repo.FindKyous(ctx, &find.FindQuery{OnlyLatestData: true, IncludeEndTimeIs: true})
@@ -215,7 +215,7 @@ func assertTimeIsEndBranchHonorsOnlyLatestData(t *testing.T, repo TimeIsReposito
 	}
 	for _, kyou := range latestKyous[id] {
 		if !kyou.UpdateTime.Equal(v2.UpdateTime) {
-			t.Errorf("OnlyLatestData=true に旧版のKyou(%s)が混ざっている: DataType=%s", kyou.UpdateTime, kyou.DataType)
+			t.Errorf("OnlyLatestData=true に旧バージョンのKyou(%s)が混ざっている: DataType=%s", kyou.UpdateTime, kyou.DataType)
 		}
 	}
 }

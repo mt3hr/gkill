@@ -166,7 +166,7 @@ CREATE TABLE IF NOT EXISTS "TEXT" (
 
 	// 時刻範囲検索と並び替えのための式インデックス。
 	// GenerateFindSQLCommon が unixepoch(列) で比較・整列するので、
-	// 式そのものに索引を張らないと全走査になる。
+	// 式そのものに索引を付けないと全件スキャンになる。
 	if err := sqlite3impl.EnsureUnixepochIndex(ctx, db, "TEXT", "RELATED_TIME"); err != nil {
 		return nil, err
 	}
@@ -602,7 +602,7 @@ WHERE
 	tableName := "TEXT"
 	tableNameAlias := "TEXT"
 	whereCounter := 0
-	// キャッシュ版(NOT EXISTSアンチジョイン)と揃えて、IDごとの最新版のみを対象にする
+	// キャッシュ実装(NOT EXISTSアンチジョイン)と揃えて、IDごとの最新版のみを対象にする
 	onlyLatestData := true
 	relatedTimeColumnName := "UPDATE_TIME"
 	findWordTargetColumns := []string{"TARGET_ID"}
@@ -914,11 +914,11 @@ func (t *textRepositorySQLite3Impl) AddTextInfo(ctx context.Context, text Text) 
 	return insertTextRow(ctx, db, text)
 }
 
-// insertTextRow は Text を1行 INSERT する。契約は AddTextInfo と同じで、書き込み先だけを引数で受ける。
+// insertTextRow は Text を1行 INSERT する。仕様は AddTextInfo と同じで、書き込み先だけを引数で受ける。
 //
 // rep 自身の接続（AddTextInfo）にも、commit_tx が書き込み rep のファイルを ATTACH した1接続の
 // トランザクション（commit_tx.go）にも同じ SQL を打てるようにするための切り出し。
-// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ壊れる）。
+// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ正しく動かなくなる）。
 func insertTextRow(ctx context.Context, db sqlite3impl.Preparer, text Text) error {
 	if strings.TrimSpace(text.Text) == "" {
 		return fmt.Errorf("text must not be empty")
@@ -1167,7 +1167,7 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sql.ErrNoRows) {
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)

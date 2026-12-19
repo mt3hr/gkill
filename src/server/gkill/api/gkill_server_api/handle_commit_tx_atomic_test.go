@@ -16,7 +16,7 @@ import (
 //
 // 2026-09-15 まで commit_tx は種別ごとの逐次追記で、途中の種別で失敗すると書けた種別だけが残っていた
 // （部分確定。外部レビュー #4）。今は書き込み rep のファイルを ATTACH した1つの SQLite トランザクションで
-// 確定する（dao/reps/commit_tx.go）。単体は commit_tx_test.go が守り、ここではハンドラの配線
+// 確定する（dao/reps/commit_tx.go）。単体は commit_tx_test.go が確かめ、ここではハンドラの接続
 // （エラーコード ERR000419・committed[]・temp の消費・失敗時の discard 経路）を見る。
 // documents/adr/0219-commit-tx-is-one-sqlite-transaction.md
 
@@ -52,7 +52,7 @@ func kyouIDsInRange(t *testing.T, tsURL, sessionID string, start, end time.Time)
 	return found
 }
 
-// kc（書ける）と本文が空の kmemo（leaf の INSERT 前検査で落ちる）を同じ tx に積んで commit すると、
+// kc（書ける）と本文が空の kmemo（leaf の INSERT 前の検査で失敗する）を同じ tx に積んで commit すると、
 // ERR000419 で返り、**kc も残らない**。以前は kc だけが残っていた。
 func TestHandleCommitTx_RollsBackWholeTxOnFailure(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
@@ -123,7 +123,7 @@ func TestHandleCommitTx_RollsBackWholeTxOnFailure(t *testing.T) {
 }
 
 // 成功した commit は committed[] に全件を返し、temp を消費する。同じ txID をもう一度 commit しても
-// 何も書かれない（版が増えない）。
+// 何も書かれない（バージョンが増えない）。
 func TestHandleCommitTx_ReturnsCommittedAndConsumesTemp(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -190,14 +190,14 @@ func TestHandleCommitTx_ReturnsCommittedAndConsumesTemp(t *testing.T) {
 	}
 	histories.Body.Close()
 	if len(historiesRes.KyouHistories) != 1 {
-		t.Errorf("kmemo の版が %d 件（同じ tx の再 commit で二重登録された疑い）", len(historiesRes.KyouHistories))
+		t.Errorf("kmemo のバージョンが %d 件（同じ tx の再 commit で二重登録された疑い）", len(historiesRes.KyouHistories))
 	}
 }
 
 // 既存の TimeIs を tx で更新して discard すると、元の TimeIs はそのまま検索に出る。
 //
-// 2026-09-15 まで usecase の Update* は tx 中でも最新版アドレス表を新しい版の時刻で進めていたので、
-// discard のあと表だけが未来を指し、find_filter.go の「表より古い版は除外」で
+// 2026-09-15 まで usecase の Update* は tx 中でも最新バージョンのアドレス表を新しいバージョンの時刻で進めていたので、
+// discard のあと表だけが未来を指し、find_filter.go の「表より古いバージョンは除外」で
 // **既存の記録が検索から消えていた**（保存に失敗したのに副作用が残る実例）。
 func TestHandleUpdateTimeIsInTx_DiscardKeepsExistingTimeIsVisible(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
@@ -255,7 +255,7 @@ func TestHandleUpdateTimeIsInTx_DiscardKeepsExistingTimeIsVisible(t *testing.T) 
 				t.Fatal("tx を discard したのに既存の TimeIs が検索から消えた（アドレス表だけが進んでいる）")
 			}
 			if !kyou.UpdateTime.Equal(now) {
-				t.Errorf("既存の TimeIs の版が変わっている: update_time = %v, want %v", kyou.UpdateTime, now)
+				t.Errorf("既存の TimeIs のバージョンが変わっている: update_time = %v, want %v", kyou.UpdateTime, now)
 			}
 		})
 	}

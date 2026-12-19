@@ -2,7 +2,7 @@ package dao
 
 // git_commit_logのrep定義はglob (`$HOME/Git/*`) で書かれるため、
 // 展開先にgitリポジトリでないエントリが混ざりうる。
-// それでGetRepositories全体が落ちないことのテスト。
+// それでGetRepositories全体が失敗しないことのテスト。
 
 import (
 	"context"
@@ -27,7 +27,7 @@ import (
 func setupGitRepGlobTestOptions(t *testing.T) string {
 	t.Helper()
 
-	// SQLiteがファイルハンドルを掴んだままだとWindowsでt.TempDir()の
+	// SQLiteがファイルハンドルを開いたままだとWindowsでt.TempDir()の
 	// 自動削除が失敗するので、自前で作って後片付けはbest-effortにする
 	tmpDir, err := os.MkdirTemp("", "gkill_dao_git_rep_glob_test_*")
 	if err != nil {

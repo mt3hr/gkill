@@ -16,10 +16,10 @@ import (
 )
 
 // 出力 HTML は gkill を持っていない相手へ渡すもの。
-// **google_map_api_key を焼き込むと、利用者のキーがそのまま共有先の手に渡る。**
-// 落ちても画面は普通に出るので、テストだけが見張りになる。
+// **google_map_api_key を埋め込むと、利用者のキーがそのまま共有先の手に渡る。**
+// 漏れても画面は普通に出るので、気づけるのはこのテストだけ。
 
-// exportKyouHTML は出力エンドポイントを叩く。
+// exportKyouHTML は出力エンドポイントを呼び出す。
 func exportKyouHTML(t *testing.T, tsURL string, sessionID string, customize func(*req_res.ExportKyouHTMLRequest)) req_res.ExportKyouHTMLResponse {
 	t.Helper()
 
@@ -48,7 +48,7 @@ func exportKyouHTML(t *testing.T, tsURL string, sessionID string, customize func
 // exportColumn は列1本を、クライアントが送るのと同じ形（query_id 付きの平らな JSON）で組む。
 //
 // **query_id は find.FindQuery に無い。** クライアントは列をこれで引くので、
-// 焼き込みで落ちると2列以上の出力で全列が先頭列に一致する。
+// 埋め込みで消えると2列以上の出力で全列が先頭列に一致する。
 func exportColumn(t *testing.T, queryID string) req_res.ExportKyouHTMLColumn {
 	t.Helper()
 	raw, err := json.Marshal(map[string]any{"query_id": queryID})
@@ -62,36 +62,36 @@ func exportColumn(t *testing.T, queryID string) req_res.ExportKyouHTMLColumn {
 	return column
 }
 
-// extractExportPayload は出力 HTML へ差し込まれた焼き込みの JSON を読み出す。
+// extractExportPayload は出力 HTML へ差し込まれた埋め込みの JSON を読み出す。
 func extractExportPayload(t *testing.T, rendered string) map[string]any {
 	t.Helper()
 	const marker = `id="gkill-export-data">`
 	start := strings.Index(rendered, marker)
 	if start < 0 {
-		t.Fatal("焼き込みの差し込み先が見つからない")
+		t.Fatal("埋め込みの差し込み先が見つからない")
 	}
 	start += len(marker)
 	end := strings.Index(rendered[start:], "</script>")
 	if end < 0 {
-		t.Fatal("焼き込みの終わりが見つからない")
+		t.Fatal("埋め込みの終わりが見つからない")
 	}
 	var payload map[string]any
 	if err := json.Unmarshal([]byte(rendered[start:start+end]), &payload); err != nil {
-		t.Fatalf("焼き込みが JSON として読めない: %v", err)
+		t.Fatalf("埋め込みが JSON として読めない: %v", err)
 	}
 	return payload
 }
 
-// TestHandleExportKyouHTML_KeepsColumnQueryID は、焼き込んだ列の条件に query_id が残ることを
-// 確認する。find.FindQuery に query_id が無いので、型に落として再 marshal すると消える。
+// TestHandleExportKyouHTML_KeepsColumnQueryID は、埋め込んだ列の条件に query_id が残ることを
+// 確認する。find.FindQuery に query_id が無いので、型に変換して再 marshal すると消える。
 // 消えるとクライアントは列を引けず、**2列以上の出力で全列が先頭列に一致する**
 // （例外もエラーも出ないので、1列で試しているうちは露見しない）。
 func TestHandleExportKyouHTML_KeepsColumnQueryID(t *testing.T) {
-	// 出力用のガワ（embed/export/template.html）は npm run prepare_install が作る。
-	// 裸の go build / go test のビルドではこの API だけが 500 を返すので、そのときは飛ばす
-	// （CI の Go ジョブはフロントをビルドしないので、ここが無いとこのテストだけ落ちる）
+	// 出力用のひな形（embed/export/template.html）は npm run prepare_install が作る。
+	// 単独の go build / go test のビルドではこの API だけが 500 を返すので、そのときは飛ばす
+	// （CI の Go ジョブはフロントをビルドしないので、ここが無いとこのテストだけ失敗する）
 	if _, err := readExportTemplate(); err != nil {
-		t.Skip("出力用のガワが embed に無い（npm run prepare_install を通していないビルド）")
+		t.Skip("出力用のひな形が embed に無い（npm run prepare_install を通していないビルド）")
 	}
 
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -128,17 +128,17 @@ func TestHandleExportKyouHTML_KeepsColumnQueryID(t *testing.T) {
 			t.Fatalf("列 %d の query が object ではない: %T", i, column["query"])
 		}
 		if got := query["query_id"]; got != want {
-			t.Errorf("列 %d の query_id が落ちている: want %q, got %v", i, want, got)
+			t.Errorf("列 %d の query_id が消えている: want %q, got %v", i, want, got)
 		}
 	}
 }
 
 // TestHandleExportKyouHTML_AppliesKeywordsOfColumn は、ワードで絞った列を出力したとき、
 // ほかの記録がファイルに入らないことを確認する。列の条件は語へ分ける前のもので、
-// そのまま読むと「ワードの条件なし」になり、画面に出ていなかった記録まで焼き込まれる。
+// そのまま読むと「ワードの条件なし」になり、画面に出ていなかった記録まで埋め込まれる。
 func TestHandleExportKyouHTML_AppliesKeywordsOfColumn(t *testing.T) {
 	if _, err := readExportTemplate(); err != nil {
-		t.Skip("出力用のガワが embed に無い（npm run prepare_install を通していないビルド）")
+		t.Skip("出力用のひな形が embed に無い（npm run prepare_install を通していないビルド）")
 	}
 
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -166,11 +166,11 @@ func TestHandleExportKyouHTML_AppliesKeywordsOfColumn(t *testing.T) {
 		t.Error("条件に合わない記録までファイルに入っている")
 	}
 
-	// 焼き込む条件は送られてきたまま（出力先の画面は keywords を入力欄に出す）
+	// 埋め込む条件は送られてきたまま（出力先の画面は keywords を入力欄に出す）
 	column := extractExportPayload(t, exportResp.HTML)["columns"].([]any)[0].(map[string]any)
 	baked := column["query"].(map[string]any)
 	if baked["keywords"] != "kyoyusuruwadai -jogai" || len(baked["words"].([]any)) != 0 {
-		t.Errorf("焼き込んだ条件が送ったものと違う: %+v", baked)
+		t.Errorf("埋め込んだ条件が送ったものと違う: %+v", baked)
 	}
 }
 
@@ -187,8 +187,8 @@ func hasErrorCode(errors message.GkillErrors, code string) bool {
 // TestHandleExportKyouHTML_DoesNotLeakGoogleMapAPIKey は、利用者の Google Maps の
 // API キーが出力 HTML に一度も現れないことを確認する。
 //
-// 出力用のガワ（embed/export/template.html）は npm run prepare_install が作る。
-// 裸の go build のビルドではこの API だけが 500 を返す（ほかの機能は動く）ので、
+// 出力用のひな形（embed/export/template.html）は npm run prepare_install が作る。
+// 単独の go build のビルドではこの API だけが 500 を返す（ほかの機能は動く）ので、
 // そのときは 500 とエラーコードを確認する。
 func TestHandleExportKyouHTML_DoesNotLeakGoogleMapAPIKey(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -218,10 +218,10 @@ func TestHandleExportKyouHTML_DoesNotLeakGoogleMapAPIKey(t *testing.T) {
 
 	if _, err := readExportTemplate(); err != nil {
 		if !hasErrorCode(exportResp.Errors, message.ExportKyouHTMLTemplateNotFoundError) {
-			t.Errorf("ガワが無いのにガワ不在のエラーを返していない: %+v", exportResp.Errors)
+			t.Errorf("ひな形が無いのに、その旨のエラーを返していない: %+v", exportResp.Errors)
 		}
 		if exportResp.HTML != "" {
-			t.Error("ガワが無いのに HTML を返している")
+			t.Error("ひな形が無いのに HTML を返している")
 		}
 		return
 	}
@@ -230,7 +230,7 @@ func TestHandleExportKyouHTML_DoesNotLeakGoogleMapAPIKey(t *testing.T) {
 		t.Fatalf("export rykv html errors: %+v", exportResp.Errors)
 	}
 	if strings.Contains(exportResp.HTML, apiKey) {
-		t.Error("Google Maps の API キーが出力 HTML に焼き込まれている（共有先へ漏れる）")
+		t.Error("Google Maps の API キーが出力 HTML に埋め込まれている（共有先へ漏れる）")
 	}
 	if !strings.Contains(exportResp.HTML, "出力に含まれる記録") {
 		t.Error("出力した記録が HTML に入っていない")
@@ -281,7 +281,7 @@ func TestHandleExportKyouHTML_RejectsUnsupportedOptions(t *testing.T) {
 }
 
 // TestHandleExportKyouHTML_RequiresSession は、セッション無しでは出力できないことを確認する。
-// 出力は利用者の記録を丸ごと1枚に焼くので、ここが抜けると誰でも持ち出せる。
+// 出力は利用者の記録を丸ごと1つのファイルに埋め込むので、ここが抜けると誰でも持ち出せる。
 func TestHandleExportKyouHTML_RequiresSession(t *testing.T) {
 	tsURL, _, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -299,7 +299,7 @@ func TestHandleExportKyouHTML_RequiresSession(t *testing.T) {
 // 返ることを確認する。ファイルそのものを body で返す形にはできない（ADR-0712）。
 func TestHandleExportKyouHTML_SidecarReturnsZip(t *testing.T) {
 	if _, err := readExportTemplate(); err != nil {
-		t.Skip("出力用のガワが embed に無い（npm run prepare_install を通していないビルド）")
+		t.Skip("出力用のひな形が embed に無い（npm run prepare_install を通していないビルド）")
 	}
 
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -344,15 +344,15 @@ func TestHandleExportKyouHTML_SidecarReturnsZip(t *testing.T) {
 	}
 }
 
-// TestHandleExportKyouHTML_BakesScreen は、画面種別の印が焼き込みに乗ることを確かめる。
+// TestHandleExportKyouHTML_BakesScreen は、画面種別の値が埋め込みデータに入ることを確かめる。
 //
-// 出力先のページはこの印だけを見てマウント先を選ぶ（ADR-0420）ので、
-// 落ちると mi を出力したのに rykv として開く（例外もエラーも出ない）。
-// 空文字を rykv として扱うのは、印を足す前のクライアントが送ってこないため。
+// 出力先のページはこの値だけを見てマウント先を選ぶ（ADR-0420）ので、
+// 消えると mi を出力したのに rykv として開く（例外もエラーも出ない）。
+// 空文字を rykv として扱うのは、この欄を足す前のクライアントが送ってこないため。
 func TestHandleExportKyouHTML_BakesScreen(t *testing.T) {
-	// 出力用のガワが embed に無いビルド（CI の Go ジョブ）では飛ばす
+	// 出力用のひな形が embed に無いビルド（CI の Go ジョブ）では飛ばす
 	if _, err := readExportTemplate(); err != nil {
-		t.Skip("出力用のガワが embed に無い（npm run prepare_install を通していないビルド）")
+		t.Skip("出力用のひな形が embed に無い（npm run prepare_install を通していないビルド）")
 	}
 
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -379,17 +379,17 @@ func TestHandleExportKyouHTML_BakesScreen(t *testing.T) {
 			}
 			payload := extractExportPayload(t, exportResp.HTML)
 			if got, _ := payload["screen"].(string); got != testCase.want {
-				t.Errorf("焼き込みの screen = %q, want %q", got, testCase.want)
+				t.Errorf("埋め込みの screen = %q, want %q", got, testCase.want)
 			}
 		})
 	}
 }
 
 // TestHandleExportKyouHTML_MiPrunesMiBoardStruct は、Mi 画面の HTML 出力で
-// 出力列に含まれない板名が application_config.mi_board_struct から刈られることを確認する。
+// 出力列に含まれないボード名が application_config.mi_board_struct から取り除かれることを確認する。
 func TestHandleExportKyouHTML_MiPrunesMiBoardStruct(t *testing.T) {
 	if _, err := readExportTemplate(); err != nil {
-		t.Skip("出力用のガワが embed に無い（npm run prepare_install を通していないビルド）")
+		t.Skip("出力用のひな形が embed に無い（npm run prepare_install を通していないビルド）")
 	}
 
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -444,18 +444,18 @@ func TestHandleExportKyouHTML_MiPrunesMiBoardStruct(t *testing.T) {
 		t.Fatalf("出力に失敗した: %+v", exportResp.Errors)
 	}
 	if !strings.Contains(exportResp.HTML, "BoardPublic") {
-		t.Error("出力対象の板 BoardPublic が HTML に含まれていない")
+		t.Error("出力対象のボード BoardPublic が HTML に含まれていない")
 	}
 	if strings.Contains(exportResp.HTML, "BoardSecret") {
-		t.Error("出力対象外の板 BoardSecret が mi_board_struct から刈られずに露出している")
+		t.Error("出力対象外のボード BoardSecret が mi_board_struct から取り除かれずに見えている")
 	}
 }
 
 // TestHandleExportKyouHTML_IncludeFlagsControlAttachedData は、付随データを含めるフラグ
-// （IncludeAttachedTags / Texts / Notifications）の ON/OFF に応じて焼き込み結果が変わることを確認する。
+// （IncludeAttachedTags / Texts / Notifications）の ON/OFF に応じて埋め込み結果が変わることを確認する。
 func TestHandleExportKyouHTML_IncludeFlagsControlAttachedData(t *testing.T) {
 	if _, err := readExportTemplate(); err != nil {
-		t.Skip("出力用のガワが embed に無い（npm run prepare_install を通していないビルド）")
+		t.Skip("出力用のひな形が embed に無い（npm run prepare_install を通していないビルド）")
 	}
 
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -499,7 +499,7 @@ func TestHandleExportKyouHTML_IncludeFlagsControlAttachedData(t *testing.T) {
 		t.Fatalf("UpdateCache failed: %v", err)
 	}
 
-	// 「含めるもの」の付随データは、選んだものだけが焼かれる（選ばなかったものはファイルの中に残らない）
+	// 「含めるもの」の付随データは、選んだものだけが埋め込まれる（選ばなかったものはファイルの中に残らない）
 	cases := []struct {
 		name string
 		key  string

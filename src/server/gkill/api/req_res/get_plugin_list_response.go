@@ -11,7 +11,7 @@ type PluginInfo struct {
 	Description string `json:"description"`
 	DataType    string `json:"data_type"`
 	RepName     string `json:"rep_name"`
-	// RepNames は「このプラグインの記録が名乗る rep 名」＝ query.reps に渡せる値。**常に載せる。**
+	// RepNames は「このプラグインの記録に付く rep 名」＝ query.reps に渡せる値。**常に載せる。**
 	// 1本のプラグインが複数のリポジトリを代表する（zip に固めた Git リポジトリなど）ときは
 	// get_rep_name の申告値（索引未構築なら空 `[]`）、申告しないプラグインは `[manifest の rep_name]`。
 	// 以前は申告があるときだけ載せ（omitempty）、索引未構築で申告が空だとキーごと消えて、
@@ -39,11 +39,11 @@ type PluginInfo struct {
 	// 「is_alive=true なのに0件」の理由（ビルドエラー等）をAPIから診断できるようにする
 	// （指摘 D2。以前はサーバのコンソールにしか出なかった）。
 	LastError string `json:"last_error,omitempty"`
-	// TypedIndex は型別/付随データを提供するプラグインの索引統計（鮮度・件数・時刻範囲）。
+	// TypedIndex は型別/付随データを提供するプラグインの索引統計（取得時刻・件数・時刻範囲）。
 	// **これはKyouの索引**で、record_countはプラグインが返したKyouのユニーク数。
 	// provides の無いプラグインと、provides が gpslog だけのプラグインでは省略
 	// （後者は索引の材料が1件も無く、出すと never_built / 0 に固定されて
-	// 「索引が壊れている」と誤読される。指摘 D1 と実利用報告）。
+	// 「索引が破損している」と誤解される。指摘 D1 と実利用報告）。
 	TypedIndex *PluginTypedIndexStatsMCPDTO `json:"typed_index,omitempty"`
 	// GPSIndex は provides に gpslog を含むプラグインのGPSスナップショット統計。
 	// TypedIndex とは別物（GPSログはKyouではない）。一度も取得していなければ省略。
@@ -61,7 +61,7 @@ type PluginGPSIndexStatsMCPDTO struct {
 	// Oldest / Newest は点の時刻範囲（RFC3339）。0件なら省略。
 	Oldest string `json:"oldest,omitempty"`
 	Newest string `json:"newest,omitempty"`
-	// FetchedAt はスナップショットの取得時刻（＝この統計の鮮度）。
+	// FetchedAt はスナップショットの取得時刻（＝この統計がいつのものか）。
 	FetchedAt string `json:"fetched_at"`
 }
 
@@ -70,7 +70,7 @@ type PluginTypedIndexStatsMCPDTO struct {
 	// OK は索引が構築済みか。falseなら他フィールドは未確定（未構築と0件を区別するため）。
 	OK bool `json:"ok"`
 	// State は never_built / failed / ok。ok=false の内訳を分ける
-	// （以前は「一度も構築していない」と「構築に失敗した」が潰れていた）。
+	// （以前は「一度も構築していない」と「構築に失敗した」の区別が付かなかった）。
 	State string `json:"state"`
 	// LastBuildError は直近の索引構築の失敗理由。成功していれば省略。
 	// last_error（プラグインプロセスのstderr）とは別物で、
@@ -86,7 +86,7 @@ type PluginTypedIndexStatsMCPDTO struct {
 	Newest string `json:"newest,omitempty"`
 	// Truncated は索引の上限による切り捨てが起きたか（trueならrecord_countは実数より小さい）。
 	Truncated bool `json:"truncated"`
-	// BuiltAt は索引の構築時刻（＝この統計の鮮度）。
+	// BuiltAt は索引の構築時刻（＝この統計がいつのものか）。
 	BuiltAt string `json:"built_at"`
 }
 

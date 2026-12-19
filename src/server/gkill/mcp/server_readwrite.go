@@ -3,8 +3,8 @@ package mcp
 // 読み書き両用の gkill MCP サーバ（旧 gkill-readwrite-server.mjs）。
 //
 // ディスパッチ（plugin → read → write）と起動処理は3サーバ共通で、
-// このファイルが持つのは「どのツールを載せ、どの名前とポートで名乗るか」という表の1行だけ。
-// 正本: server_base.go（handleToolCall）と bootstrap.go（起動）。
+// このファイルが持つのは「どのツールを載せ、どの名前とポートで動かすか」という表の1行だけ。
+// 本体: server_base.go（handleToolCall）と bootstrap.go（起動）。
 
 import "github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 

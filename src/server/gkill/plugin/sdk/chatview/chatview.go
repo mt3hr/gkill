@@ -1,13 +1,13 @@
 // Package chatview は AI チャット系プラグイン（ChatGPT / Claude.ai / Claude Code / Codex）の
 // Kyou 本文 HTML を1か所で描く。
 //
-// プラグインは自分のログの形を Message へ写すだけにし、head（CSS 変数・テーマ追従・iframe の
+// プラグインは自分のログの形を Message へ変換するだけにし、head（CSS 変数・テーマ追従・iframe の
 // サイズ通知）・吹き出し・チップ・折りたたみ・「見つかりません」の体裁はここで揃える。
 // 4本が別々に head をコピーして育った結果、チップの区切り空白の有無や未スタイルの not-found ページ、
 // 送信者ラベルの違いといった差が積もっていた（ADR-0315）。
 //
 // 返事の組み方は ADR-0314（Codex）に揃える: 最終回答と質問を Body に、途中報告・thinking・ツール・
-// 変更ファイル・計画は Process に入れると「🛠 作業の経過」1つに時系列で畳まれる。
+// 変更ファイル・計画は Process に入れると「🛠 作業の経過」1つの中に時系列で折りたたまれる。
 // rykv は一覧の行にこの HTML をそのまま描くので、経過を開いたまま並べると会話が読めなくなる。
 //
 // 守ること:
@@ -48,7 +48,7 @@ const (
 	RoleAssistant Role = "assistant"
 )
 
-// Message は1Kyou ぶんの描画モデル。プラグインは自分のログの形をこれへ写す。
+// Message は1Kyou ぶんの描画モデル。プラグインは自分のログの形をこれへ変換する。
 type Message struct {
 	// Lang は表示の言語（sdk.LanguageOf(cfg)）。SDK が描く固定の文言（作業の経過・質問の見出しなど）をこの言語で出す。
 	// 空なら OS の言語。Sender・Chips・Title などプラグインが渡す文言はプラグインが訳してから入れる。
@@ -56,7 +56,7 @@ type Message struct {
 	// Title は会話 / セッション名。空なら出さない。
 	Title string
 	// Chips は本文の上に並ぶ短い札（project・branch・model・所要時間の順が目安）。
-	// 空は飛ばし、重複は落とし、空白1つで区切る（MCP の HTML→テキスト変換は <span> を改行にしないので、
+	// 空は飛ばし、重複は除き、空白1つで区切る（MCP の HTML→テキスト変換は <span> を改行にしないので、
 	// 詰めて並べるとプロジェクト名とブランチ名が1語に連結される）。
 	Chips []string
 	// Role は吹き出しの主。
@@ -66,12 +66,12 @@ type Message struct {
 	Sender string
 	// Text は本文。RenderText を通す（コードフェンスとインラインコードだけ描き、他はエスケープ）。
 	Text string
-	// Context は本文の直後・Body の前に畳む前置き（Codex の IDE / ブラウザのコンテキストなど）。
+	// Context は本文の直後・Body の前に折りたたんで出す前置き（Codex の IDE / ブラウザのコンテキストなど）。
 	// 本文の前に出すと、一覧のどの行も前置きで埋まって読めなくなる。
 	Context []Block
 	// Body は返事の本文ブロック（最終回答・質問）。人間の発言では空。
 	Body []Block
-	// Process は「🛠 作業の経過」1つに時系列で畳むブロック（途中報告・thinking・ツール・変更ファイル・計画）。
+	// Process は「🛠 作業の経過」1つの中に時系列で折りたたむブロック（途中報告・thinking・ツール・変更ファイル・計画）。
 	Process []Block
 	// RelatedTime は吹き出しの末尾に出す時刻。ゼロなら出さない。
 	RelatedTime time.Time
@@ -87,15 +87,15 @@ const (
 	KindQuestion Kind = "question"
 	// KindNotice は1行の注記（システム通知・中断・圧縮など）。
 	KindNotice Kind = "notice"
-	// KindThinking は思考。「💭 thinking (n)」に畳む。
+	// KindThinking は思考。「💭 thinking (n)」に折りたたむ。
 	KindThinking Kind = "thinking"
-	// KindTools は連続したツール呼び出し。「🔧 Name ×n」に畳む。サブエージェントを起こした呼び出しはその中にさらに畳む。
+	// KindTools は連続したツール呼び出し。「🔧 Name ×n」に折りたたむ。サブエージェントを起動した呼び出しはその中にさらに折りたたむ。
 	KindTools Kind = "tools"
-	// KindPlan は計画。「📋 計画」に畳む。
+	// KindPlan は計画。「📋 計画」に折りたたむ。
 	KindPlan Kind = "plan"
-	// KindFiles は変更したファイルの一覧。「📝 変更したファイル (n)」に畳む。
+	// KindFiles は変更したファイルの一覧。「📝 変更したファイル (n)」に折りたたむ。
 	KindFiles Kind = "files"
-	// KindAgent はツール呼び出しに紐づかないサブエージェントの会話。「🤖 Label」に畳む。
+	// KindAgent はツール呼び出しに紐づかないサブエージェントの会話。「🤖 Label」に折りたたむ。
 	KindAgent Kind = "agent"
 	// KindFold は汎用の折りたたみ。見出し（Summary）はプラグインが絵文字込みで決める。本文（Text）と箇条書き（Items）を持てる。
 	KindFold Kind = "fold"
@@ -139,7 +139,7 @@ type File struct {
 	Removed int
 }
 
-// SubAgent はサブエージェントの会話。親の返事の中に畳む。
+// SubAgent はサブエージェントの会話。親の返事の中に折りたたむ。
 type SubAgent struct {
 	// Label は見出し。空なら「Agent」。
 	Label string
@@ -263,7 +263,7 @@ type renderer struct {
 	lang   string
 }
 
-// overflowed は上限を超えていれば断りを書いて真を返す。ブロックを描く直前に呼ぶ。
+// overflowed は上限を超えていれば省略したことを書いて true を返す。ブロックを描く直前に呼ぶ。
 func (r *renderer) overflowed() bool {
 	if r.sb.Len() <= MaxHTMLBytes {
 		return false
@@ -280,7 +280,7 @@ func (r *renderer) div(class string, inner string) {
 	r.sb.WriteString(`</div>`)
 }
 
-// chips はチップを空白1つで区切って並べる。空は飛ばし、重複は落とす。
+// chips はチップを空白1つで区切って並べる。空は飛ばし、重複は除く。
 func (r *renderer) chips(chips []string) {
 	var shown []string
 	for _, c := range chips {
@@ -396,7 +396,7 @@ func (r *renderer) block(b Block, inProcess bool) {
 }
 
 // tools は連続したツール呼び出しを1つの折りたたみにまとめる。
-// サブエージェントを起こした呼び出しだけは、その中にさらに会話を畳んで入れる。
+// サブエージェントを起動した呼び出しだけは、その中にさらに会話を折りたたんで入れる。
 func (r *renderer) tools(tools []ToolCall) {
 	if len(tools) == 0 {
 		return

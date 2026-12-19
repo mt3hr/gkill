@@ -15,7 +15,7 @@ import (
 
 func newTempServerConfigDAO(t *testing.T) ServerConfigDAO {
 	t.Helper()
-	// t.TempDir() は後始末でファイルを消せないとテストを落とすので、接続の閉じ忘れ（ファイルを掴んだまま）もここで見つかる
+	// t.TempDir() は後始末でファイルを消せないとテストを失敗させるので、接続の閉じ忘れ（ファイルを開いたまま）もここで見つかる
 	dao, err := NewServerConfigDAOSQLite3Impl(context.Background(), filepath.Join(t.TempDir(), "server_config.db"))
 	if err != nil {
 		t.Fatalf("failed to create server config dao: %v", err)
@@ -142,7 +142,7 @@ func TestServerConfigDelete(t *testing.T) {
 }
 
 // GetDefaultServerConfig（行が無い端末のフォールバック）と定数が一致すること。
-// 初回起動ブロックも同じ定数を引くので、既定の待受が2系統に分かれて食い違う事故を防ぐ（ADR-0708）。
+// 初回起動ブロックも同じ定数を引くので、デフォルトの待受が2通りに分かれて食い違う事故を防ぐ（ADR-0708）。
 func TestGetDefaultServerConfigUsesListenDefaults(t *testing.T) {
 	got := GetDefaultServerConfig("any-device")
 	if got.Address != DefaultListenAddress {
@@ -152,12 +152,12 @@ func TestGetDefaultServerConfigUsesListenDefaults(t *testing.T) {
 		t.Errorf("IsLocalOnlyAccess = %v, want %v", got.IsLocalOnlyAccess, DefaultIsLocalOnlyAccess)
 	}
 	if got.EnableTLS {
-		t.Error("EnableTLS = true。既定では証明書が無いので TLS は無効であること")
+		t.Error("EnableTLS = true。デフォルトでは証明書が無いので TLS は無効であること")
 	}
 }
 
 // 行が無い端末を GetServerConfig すると、SQL のフォールバックではなく GetDefaultServerConfig が返ること。
-// どちらの経路でも既定はループバック限定になる。
+// どちらの経路でもデフォルトはループバック限定になる。
 func TestGetServerConfigUnknownDeviceReturnsListenDefaults(t *testing.T) {
 	dao := newTempServerConfigDAO(t)
 	got, err := dao.GetServerConfig(context.Background(), "unknown-device")
@@ -175,10 +175,10 @@ func TestGetServerConfigUnknownDeviceReturnsListenDefaults(t *testing.T) {
 	}
 }
 
-// TestNewServerConfigDAOToleratesSchemaVersionRowWrittenConcurrently は、版の行を「読んだら無かった」直後に
-// 別の接続が同じ行を書いても、コンストラクタが UNIQUE 違反で失敗しないことを固定する。
+// TestNewServerConfigDAOToleratesSchemaVersionRowWrittenConcurrently は、バージョンの行を「読んだら無かった」直後に
+// 別の接続が同じ行を書いても、コンストラクタが UNIQUE 違反で失敗しないことを確かめる。
 // 新規のホームで、起動中のサーバと起動を待つ setup が同じ server_config.db を同時に開くとこの順になり、
-// サーバのほうが落ちて起動しなかった（ADR-0225）。割り込みは、INSERT の直前に同じ行を書くトリガーで決定的に起こす。
+// サーバのほうが失敗して起動しなかった（ADR-0225）。割り込みは、INSERT の直前に同じ行を書くトリガーで毎回確実に起こす。
 func TestNewServerConfigDAOToleratesSchemaVersionRowWrittenConcurrently(t *testing.T) {
 	ctx := context.Background()
 	filename := filepath.Join(t.TempDir(), "server_config.db")
@@ -190,7 +190,7 @@ func TestNewServerConfigDAOToleratesSchemaVersionRowWrittenConcurrently(t *testi
 	for _, statement := range []string{
 		`CREATE TABLE GKILL_META_INFO (KEY NOT NULL, VALUE, PRIMARY KEY(KEY));`,
 		`CREATE TABLE CONCURRENT_WRITER_FIRED (N);`,
-		// 再帰トリガーは既定で無効なので、トリガーの中の INSERT はこのトリガーをもう一度起こさない
+		// 再帰トリガーはデフォルトで無効なので、トリガーの中の INSERT はこのトリガーをもう一度動かさない
 		`CREATE TRIGGER SIMULATE_CONCURRENT_WRITER BEFORE INSERT ON GKILL_META_INFO
 BEGIN
   INSERT INTO GKILL_META_INFO(KEY, VALUE) VALUES(NEW.KEY, NEW.VALUE);
@@ -207,7 +207,7 @@ END;`,
 
 	dao, err := NewServerConfigDAOSQLite3Impl(ctx, filename)
 	if err != nil {
-		t.Fatalf("別の接続が版の行を先に書いたら開けなかった: %v", err)
+		t.Fatalf("別の接続がバージョンの行を先に書いたら開けなかった: %v", err)
 	}
 	if err := dao.Close(ctx); err != nil {
 		t.Fatalf("failed to close dao: %v", err)
@@ -231,12 +231,12 @@ END;`,
 		t.Fatalf("failed to read schema version: %v", err)
 	}
 	if rows != 1 || version != CURRENT_SCHEMA_VERSION_SERVER_CONFIG_DAO {
-		t.Fatalf("版の行 = %d 行 / %q（1行 / %q のはず）", rows, version, CURRENT_SCHEMA_VERSION_SERVER_CONFIG_DAO)
+		t.Fatalf("バージョンの行 = %d 行 / %q（1行 / %q のはず）", rows, version, CURRENT_SCHEMA_VERSION_SERVER_CONFIG_DAO)
 	}
 }
 
-// TestOpenServerConfigDAOReadOnlyWritesNothing は、setup の起動待ちが使う読み取り専用の口が
-// server_config.db を作らず、何も書かないことを固定する（ADR-0225）。
+// TestOpenServerConfigDAOReadOnlyWritesNothing は、setup の起動待ちが使う読み取り専用の関数が
+// server_config.db を作らず、何も書かないことを確かめる（ADR-0225）。
 func TestOpenServerConfigDAOReadOnlyWritesNothing(t *testing.T) {
 	ctx := context.Background()
 
@@ -303,7 +303,7 @@ func TestOpenServerConfigDAOReadOnlyWritesNothing(t *testing.T) {
 			t.Fatalf("読めた設定が違う: %d 件", len(configs))
 		}
 		if _, err := reader.AddServerConfig(ctx, makeTestServerConfig("other-device")); err == nil {
-			t.Error("読み取り専用の口で書き込みが成功した")
+			t.Error("読み取り専用の接続で書き込みが成功した")
 		}
 		if err := reader.Close(ctx); err != nil {
 			t.Fatalf("failed to close reader dao: %v", err)
@@ -313,15 +313,15 @@ func TestOpenServerConfigDAOReadOnlyWritesNothing(t *testing.T) {
 			t.Fatalf("failed to read db file: %v", err)
 		}
 		if !bytes.Equal(before, after) {
-			t.Fatal("読み取り専用の口で開いたあと、DB の中身が変わった")
+			t.Fatal("読み取り専用の関数で開いたあと、DB の中身が変わった")
 		}
 	})
 }
 
 // TestAddServerConfigReleasesConnectionAndIsAtomic は、AddServerConfig が始めたトランザクションを確定して接続を返すこと、
-// 途中で失敗したら1行も残さないことを固定する。以前はトランザクションを始めたまま使わず、確定も取り消しもせずに戻っていた。
-// その接続は DAO を閉じても残ってファイルを掴み続け（Windows では消せない）、途中で失敗すると書きかけの行が残った。
-// 新規のホームの初回起動（既定のサーバ設定を書く）で毎回通る経路。
+// 途中で失敗したら1行も残さないことを確かめる。以前はトランザクションを始めたまま使わず、確定も取り消しもせずに戻っていた。
+// その接続は DAO を閉じても残ってファイルを開き続け（Windows では消せない）、途中で失敗すると書きかけの行が残った。
+// 新規のホームの初回起動（デフォルトのサーバ設定を書く）で毎回通る経路。
 func TestAddServerConfigReleasesConnectionAndIsAtomic(t *testing.T) {
 	ctx := context.Background()
 

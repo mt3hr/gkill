@@ -17,9 +17,9 @@ import (
 // 「セッションIDがDBに存在するか」しか見ておらず、他エンドポイントが
 // getAccountFromSessionID で行っている
 //   - 有効期限切れの拒否
-//   - ApplicationName の照合
+//   - ApplicationName の確認
 //   - 無効化済みアカウントの拒否
-// をすべて素通りしていた。管理者権限さえあれば任意アカウントの
+// を一切していなかった。管理者権限さえあれば任意アカウントの
 // リセットトークンを発行できるエンドポイントなので、ここが緩いと
 // 失効済みセッションやブックマークレット用セッションから全アカウントを奪える。
 
@@ -38,7 +38,7 @@ func insertLoginSession(t *testing.T, gkillAPI *GkillServerAPI, session *account
 	}
 }
 
-// resetPassword は /api/reset_password を叩いてレスポンスを返す。
+// resetPassword は /api/reset_password を呼び出してレスポンスを返す。
 func resetPassword(t *testing.T, tsURL, sessionID, targetUserID string) req_res.ResetPasswordResponse {
 	t.Helper()
 

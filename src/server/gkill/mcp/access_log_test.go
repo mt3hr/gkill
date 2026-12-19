@@ -3,11 +3,11 @@ package mcp
 // access_log.go（Logger / ParseMcpLogLevel）の検査。
 //
 // Node 版（McpAccessLog）は自前でファイルを開いて JSON 行を書いていたので、
-// テストもファイルの生成・close・再オープンまで見ていた。Go 版はファイルの寿命を
+// テストもファイルの生成・close・再オープンまで見ていた。Go 版はファイルの開閉を
 // gkill_log（Router）が持ち、ここは slog への薄い包みなので、
 //   - 「lazy open がディレクトリを作る」「close で fd を離す・多重 close」は
 //     gkill_log_test.go（InitNamed / Router.Close）側の検査に移した
-//   - 「未知のレベルは info へ落ちる」は「未知のレベルは拒否する」に変えた（gkill_server と同じ）
+//   - 「未知のレベルは info として扱う」は「未知のレベルは拒否する」に変えた（gkill_server と同じ）
 //   - 「none ならファイルを作らない」は「none なら1行も書かない」に変えた
 // それ以外の観点（JSON 行の欄・レベル名・レベルの絞り込み・文脈欄）は同じ。
 
@@ -103,8 +103,8 @@ func TestParseMcpLogLevel(t *testing.T) {
 		expectTrue(t, got == gkill_log.Warn, "WARN -> %v", got)
 	})
 
-	// Node は未知の値を黙って info へ落としていた。Go は gkill_server の --log と同じく起動を止める。
-	// 空（未指定）だけが既定（access）になる。
+	// Node は未知の値をエラーを出さずに info として扱っていた。Go は gkill_server の --log と同じく起動を止める。
+	// 空（未指定）だけがデフォルト（access）になる。
 	t.Run("rejects unknown values instead of falling back, and treats empty as the default access", func(t *testing.T) {
 		_, err := ParseMcpLogLevel("unknown")
 		expectErrorContains(t, err, "invalid MCP log level")

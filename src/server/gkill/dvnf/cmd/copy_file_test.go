@@ -11,10 +11,10 @@ import (
 // 書き込み側を明示的に Close してから Chtimes する順序がこの関数の存在理由で
 // （Close 前に Chtimes すると、Close 時のフラッシュで mtime が上書きされて
 // 反映されないケースがあった。copy.go の明示 Close の行コメント参照）、
-// ここでは実ファイルを使って「内容が写ること」と「mtime が写ること」の両方を確認する。
+// ここでは実ファイルを使って「内容がコピーされること」と「mtime がコピーされること」の両方を確認する。
 
 // setCopyLastMod は copyOpt.copyLastMod を書き換え、テスト終了時に元へ戻す。
-// copyOpt はパッケージ変数（CLIフラグの入れ物）なので、戻さないと他のテストへ漏れる。
+// copyOpt はパッケージ変数（CLIフラグの値を入れる）なので、戻さないと他のテストに影響する。
 func setCopyLastMod(t *testing.T, v bool) {
 	t.Helper()
 	prev := copyOpt.copyLastMod
@@ -60,7 +60,7 @@ func TestCopyFile_CopiesLastModWhenEnabled(t *testing.T) {
 	if err := os.WriteFile(src, []byte("mtime確認用"), 0o600); err != nil {
 		t.Fatalf("コピー元の作成に失敗: %v", err)
 	}
-	// 「今」から十分離れた決定的な時刻にする。コピーした時刻のままでも偶然一致しないように。
+	// 「今」から十分離れた固定の時刻にする。コピーした時刻のままでも偶然一致しないように。
 	srcModTime := time.Date(2020, 1, 2, 3, 4, 5, 0, time.Local)
 	if err := os.Chtimes(src, srcModTime, srcModTime); err != nil {
 		t.Fatalf("コピー元のmtime設定に失敗: %v", err)

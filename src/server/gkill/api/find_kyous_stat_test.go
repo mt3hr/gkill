@@ -5,17 +5,17 @@ import (
 	"testing"
 )
 
-// 同じ名前の段を2か所から閉じたときは足し合わせ、段の数は増やさないこと。
+// 同じ名前の処理を2か所で記録したときは足し合わせ、処理の数は増やさないこと。
 func TestSearchPhaseTimerMarkSumsSameName(t *testing.T) {
 	timer := NewSearchPhaseTimer()
 	timer.Mark("a")
 	timer.Mark("b")
 	timer.Mark("a")
 	if len(timer.phases) != 2 {
-		t.Fatalf("段の数 = %d, want 2 (%v)", len(timer.phases), timer.phases)
+		t.Fatalf("処理の数 = %d, want 2 (%v)", len(timer.phases), timer.phases)
 	}
 	if timer.phases[0].name != "a" || timer.phases[1].name != "b" {
-		t.Fatalf("段の順序が崩れた: %v", timer.phases)
+		t.Fatalf("処理の順序が変わった: %v", timer.phases)
 	}
 }
 

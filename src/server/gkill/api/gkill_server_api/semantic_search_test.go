@@ -67,7 +67,7 @@ func newSemanticTestServer(t *testing.T, isModelInstalled bool) semanticTestServ
 	t.Helper()
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	t.Cleanup(func() {
-		// 先にモデルを手放す。開いたままだと Windows で一時フォルダーを消せない
+		// 先にモデルを解放する。開いたままだと Windows で一時フォルダーを消せない
 		semantic_search.ReleaseMemory()
 		cleanup()
 	})
@@ -230,7 +230,7 @@ func TestSemanticSearchKeepsNearestTexts(t *testing.T) {
 	}
 }
 
-// TestSemanticSearchAppliesOtherConditionsFirst は、タグや期間で落ちる記録が30件の枠を使わないことを見る。
+// TestSemanticSearchAppliesOtherConditionsFirst は、タグや期間で除外される記録が30件の枠を使わないことを見る。
 func TestSemanticSearchAppliesOtherConditionsFirst(t *testing.T) {
 	s := newSemanticTestServer(t, true)
 	const query = "検索文"
@@ -264,10 +264,10 @@ func TestSemanticSearchUsesTextsOfEachKind(t *testing.T) {
 	addTestTextTo(t, s.tsURL, s.sessionID, memo, "付随テキスト")
 	addTestNlog(t, s.tsURL, s.sessionID, "昼食", "店の名前", "1000")
 	addTestKC(t, s.tsURL, s.sessionID, "歩いた距離", "3")
-	mi := addTestMi(t, s.tsURL, s.sessionID, "買い物", "板の名前")
+	mi := addTestMi(t, s.tsURL, s.sessionID, "買い物", "ボードの名前")
 	mood := addTestLantana(t, s.tsURL, s.sessionID, 5)
 	rekyou := addTestReKyouTo(t, s.tsURL, s.sessionID, memo, semanticTestNow)
-	miReKyou := addTestMiReKyou(t, s.tsURL, s.sessionID, memo, "板の名前")
+	miReKyou := addTestMiReKyou(t, s.tsURL, s.sessionID, memo, "ボードの名前")
 
 	got := map[string]bool{}
 	for _, text := range s.pending(nil, 0).Texts {
@@ -432,7 +432,7 @@ func TestSemanticSearchWithoutModel(t *testing.T) {
 		t.Errorf("モデルを置いた後: pending = %d messages = %+v", got.SemanticPendingCount, got.Messages)
 	}
 
-	// 壊れたモデルでも検索全体は失敗にしない
+	// 破損したモデルでも検索全体は失敗にしない
 	weights := filepath.Join(gkill_options.ToolsDir, "semantic", "broken", semantic.WeightsFileName)
 	installTinySemanticModel(t, "broken")
 	if err := os.WriteFile(weights, []byte("broken"), 0o644); err != nil {
@@ -497,7 +497,7 @@ func TestAddSemanticVectorsRejectsInvalidVectors(t *testing.T) {
 }
 
 // TestSemanticTextIsNotUsedForFindingTimeIs は、記録の時刻に実行中だった打刻を集める処理と、KFTL で終了させる打刻を
-// 探す処理が、意味検索の条件を引き継がないことを見る。引き継ぐと、近くない打刻が黙って抜ける。
+// 探す処理が、意味検索の条件を引き継がないことを見る。引き継ぐと、近くない打刻が、エラーも出ずに抜ける。
 func TestSemanticTextIsNotUsedForFindingTimeIs(t *testing.T) {
 	s := newSemanticTestServer(t, true)
 	memo := addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "メモ", semanticTestNow)
@@ -573,7 +573,7 @@ func TestGetKyousMCPWithSemanticText(t *testing.T) {
 	}
 	assertKyouIDs(t, got, want)
 
-	// data_types は先に効く。後から落とすだけだと、近い30件がメモで埋まっていて、数値の記録は1件も残らない
+	// data_types は先に適用される。後から除外するだけだと、近い30件がメモで埋まっていて、数値の記録は1件も残らない
 	const kcTitle = "遠い数値"
 	kcID := addTestKC(t, s.tsURL, s.sessionID, kcTitle, "1")
 	s.addVectors(query, map[string]float64{kcTitle: 0.01})

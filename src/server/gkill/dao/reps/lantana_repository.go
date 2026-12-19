@@ -8,40 +8,40 @@ import (
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 )
 
-// LantanaRepository は気分値（lantana）のリポジトリが満たす契約です。
-// Repository の共通契約に、気分値（Mood）を持つ Lantana 実体を直接扱うメソッドを足したものです。
-// テキスト列を持たないので、キーワード検索は気分値（MOOD）を文字列として照合します（`7` で気分7が当たる。
+// LantanaRepository は気分値（lantana）のリポジトリが実装するインターフェースです。
+// Repository の共通仕様に、気分値（Mood）を持つ Lantana 実体を直接扱うメソッドを足したものです。
+// テキスト列を持たないので、キーワード検索は気分値（MOOD）を文字列として比べます（`7` で気分7が当たる。
 // 他の型と同じ部分一致なので `1` は 1 と 10 に当たる）。除外語も同じ列だけを見ます。
 type LantanaRepository interface {
-	// FindKyous の契約は Repository.FindKyous を参照。
-	// ワード条件（query.Words / query.NotWords）は気分値（MOOD）を文字列として照合します。
+	// FindKyous の仕様は Repository.FindKyous を参照。
+	// ワード条件（query.Words / query.NotWords）は気分値（MOOD）を文字列として比べます。
 	FindKyous(ctx context.Context, query *find.FindQuery) (map[string][]Kyou, error)
 
-	// GetKyou の契約は Repository.GetKyou を参照。
+	// GetKyou の仕様は Repository.GetKyou を参照。
 	GetKyou(ctx context.Context, id string, updateTime *time.Time) (*Kyou, error)
 
-	// GetKyouHistories の契約は Repository.GetKyouHistories を参照。
+	// GetKyouHistories の仕様は Repository.GetKyouHistories を参照。
 	GetKyouHistories(ctx context.Context, id string) ([]Kyou, error)
 
-	// GetPath の契約は Repository.GetPath を参照。
+	// GetPath の仕様は Repository.GetPath を参照。
 	// lantana は気分値をSQLiteの中に持つため、id が非空でも返るのは同じDBファイルのパス（絶対パス）です。
 	// 集約は id を含むリポジトリが1つも無いときエラーを返します。
 	GetPath(ctx context.Context, id string) (string, error)
 
-	// UpdateCache の契約は Repository.UpdateCache を参照。
+	// UpdateCache の仕様は Repository.UpdateCache を参照。
 	UpdateCache(ctx context.Context) error
 	// LastUpdateCacheChanged は直近の UpdateCache の時点で実DBファイルに変更があったかを返します。
 	// キャッシュ実装はこれが false のときフルリビルドをスキップします。
 	// キャッシュ実装自身は常に true を返し、集約は配下のいずれかが true なら true を返します。
 	LastUpdateCacheChanged() bool
 
-	// GetLatestDataRepositoryAddress の契約は Repository.GetLatestDataRepositoryAddress を参照。
+	// GetLatestDataRepositoryAddress の仕様は Repository.GetLatestDataRepositoryAddress を参照。
 	GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error)
 
-	// GetRepName の契約は Repository.GetRepName を参照。集約は固定で "LantanaReps" を返します。
+	// GetRepName の仕様は Repository.GetRepName を参照。集約は固定で "LantanaReps" を返します。
 	GetRepName(ctx context.Context) (string, error)
 
-	// Close の契約は Repository.Close を参照。
+	// Close の仕様は Repository.Close を参照。
 	Close(ctx context.Context) error
 
 	// FindLantana は検索条件に一致するLantanaを気分値込みで返します。
@@ -50,7 +50,7 @@ type LantanaRepository interface {
 	// 集約は Kyou.ID（query.OnlyLatestData が false なら ID に UpdateTime の Unix 秒を連結したキー）
 	// ごとに UpdateTime が最も新しい1件だけを残します。
 	// query.UpdateCache が true のときは検索前にキャッシュを更新します。
-	// FindKyous と同じく、ワード条件は気分値（MOOD）を文字列として照合します。
+	// FindKyous と同じく、ワード条件は気分値（MOOD）を文字列として比べます。
 	FindLantana(ctx context.Context, query *find.FindQuery) ([]Lantana, error)
 
 	// GetLantana は id に対応するLantanaを1件、気分値込みで返します。
@@ -63,14 +63,14 @@ type LantanaRepository interface {
 	GetLantanaHistories(ctx context.Context, id string) ([]Lantana, error)
 
 	// AddLantanaInfo はLantanaを1件追記します。
-	// 追記専用なので、更新は同一IDで新しい UpdateTime の版を、削除は IsDeleted=true の版を追加します。
+	// 追記専用なので、更新は同一IDで新しい UpdateTime のバージョンを、削除は IsDeleted=true のバージョンを追加します。
 	// Mood の範囲検証は行わないため、値の妥当性は呼び出し側の責任です。
 	// 集約（LantanaRepositories）は未実装で常にエラーを返すため、書き込みは書き込み先リポジトリに対して行ってください。
 	AddLantanaInfo(ctx context.Context, lantana Lantana) error
 
-	// UnWrapTyped の契約は Repository.UnWrap を参照。戻り値が LantanaRepository である点だけが異なります。
+	// UnWrapTyped の仕様は Repository.UnWrap を参照。戻り値が LantanaRepository である点だけが異なります。
 	UnWrapTyped() ([]LantanaRepository, error)
 
-	// UnWrap の契約は Repository.UnWrap を参照。
+	// UnWrap の仕様は Repository.UnWrap を参照。
 	UnWrap() ([]Repository, error)
 }

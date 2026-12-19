@@ -48,7 +48,7 @@ func TestIsDisallowedFetchIP(t *testing.T) {
 	}
 }
 
-// 特殊な用途の帯と、IPv6 の中に IPv4 を埋め込んだアドレスの判定。
+// 特殊な用途の範囲と、IPv6 の中に IPv4 を埋め込んだアドレスの判定。
 func TestIsDisallowedFetchIP_SpecialRanges(t *testing.T) {
 	cases := []struct {
 		ip                  string
@@ -152,7 +152,7 @@ func TestCheckImageDimensions(t *testing.T) {
 	if err := CheckImageDimensions(data, DefaultMaxImagePixels); err != nil {
 		t.Errorf("2x2 image should pass default cap, got: %v", err)
 	}
-	// 上限を1ピクセルに絞ると 2x2=4 は拒否される（画像爆弾の判定ロジック）。
+	// 上限を1ピクセルに絞ると 2x2=4 は拒否される（寸法が巨大な画像の判定ロジック）。
 	if err := CheckImageDimensions(data, 1); err == nil || !strings.Contains(err.Error(), "too large") {
 		t.Errorf("2x2 image should exceed a 1-pixel cap, got: %v", err)
 	}

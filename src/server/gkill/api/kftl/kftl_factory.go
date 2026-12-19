@@ -52,8 +52,8 @@ const (
 
 // argTakingPrefixes は「行に単独で書き、値は次の行に書く」プレフィックスの一覧。
 //
-// タグ(。/#)と関連時刻(？/?)は**前方一致**で受理する設計なので、ここには入れない
-// （入れると「# 見出し」や「? を含む英文」が行エラーになり、既存の書き方が壊れる）。
+// タグ(。/#)と関連時刻(？/?)は**前方一致**で受け付ける設計なので、ここには入れない
+// （入れると「# 見出し」や「? を含む英文」が行エラーになり、既存の書き方が使えなくなる）。
 // 区切り(、/,)と打ち切り(！/!)も引数を取らないので対象外。
 var argTakingPrefixes = []string{
 	splitterKC, splitterMi, splitterLantana, splitterNlog,
@@ -70,12 +70,12 @@ var argTakingPrefixes = []string{
 // 該当すればそのプレフィックスを返す。
 //
 // プレフィックスの判定は完全一致（generateDefaultConstructor）なので、
-// `/mood 8` は「/mood ではない行」として本文へ落ち、**気分記録のつもりが
+// `/mood 8` は「/mood ではない行」として本文として扱われ、**気分記録のつもりが
 // 本文「/mood 8」のメモ1件になる**。エラーも警告も出ないので気づけない
 // （実利用報告）。書き込みの前にここで捕まえる。
 //
 // 長いプレフィックスから先に見る。`/end?` は `/end` で始まるので、
-// 短い側から見ると `/end?` が「/end に引数 ? を付けた行」に化ける。
+// 短い側から見ると `/end?` が「/end に引数 ? を付けた行」と誤って解釈される。
 func prefixWrittenWithArgument(lineText string) (string, bool) {
 	trimmed := normalizeWaveDash(strings.TrimRight(lineText, " \t"))
 	longest := ""
@@ -108,7 +108,7 @@ func prefixWrittenWithArgument(lineText string) (string, bool) {
 //
 // 「～」はWindowsのIMEがU+FF5E、macOS/iOSのIMEがU+301Cを出す。見た目が同じで
 // 打った端末によって別の文字になるので、揃えずに比較するとiOSからだけ
-// リポストタスクの記法が効かない。定数側はU+FF5E。
+// リポストタスクの記法が使えない。定数側はU+FF5E。
 // Mirrors: normalize_wave_dash in src/client/classes/kftl/kftl-prefixes.ts
 func normalizeWaveDash(lineText string) string {
 	return strings.ReplaceAll(lineText, "〜", "～")
@@ -187,7 +187,7 @@ func (f *kftlFactory) generateNlogConstructor(nextLineText string, block *kftlNl
 // resumeConstructorFunc はブロックの中に書かれたメタ情報行(タグ・テキスト)から
 // ブロックへ復帰するための「次の行」の決め方。
 //
-// 素のメタ情報行は次の行を Kmemo か None にするので、ブロックの途中に書くと
+// 通常のメタ情報行は次の行を Kmemo か None にするので、ブロックの途中に書くと
 // そこでブロックが切れる。ブロック側がこれを渡すと、メタ情報行のあとも
 // ブロックの中に留まれる。nil なら今までどおり Kmemo / None へ抜ける。
 // Mirrors: KFTLBlockReentryProvider (kftl-statement-line.ts)
@@ -226,17 +226,17 @@ func (f *kftlFactory) generateDefaultConstructor(nextLineText string, lastFunc S
 			return newKFTLStartMiReKyouStatementLine(lineText, ctx, f.prevLineIsMetaInfo)
 		}
 	case isRepeatSplitter(nextLineText):
-		// **「？」の前方一致より前に置くこと。** 後ろだと「？？」が関連時刻行に食われて
-		// ここへ永久に到達しない（「？」を1つ剥がした残りがパースに失敗するだけになる）
+		// **「？」の前方一致より前に置くこと。** 後ろだと「？？」が関連時刻行として処理されて
+		// ここへ永久に到達しない（「？」を1つ取り除いた残りがパースに失敗するだけになる）
 		return func(lineText string, ctx *KFTLStatementLineContext) KFTLStatementLine {
 			return newKFTLStartRepeatStatementLine(lineText, ctx, f.prevLineIsMetaInfo, nil, nil)
 		}
 	case isRepeatWrittenWithArgument(nextLineText):
-		// 「？？ 金 3」。既定の行（Kmemo）へ落として prefixWrittenWithArgument に拾わせる ――
-		// 「？」へ流すと「関連時刻がパースできません」という無関係な文言になる。
+		// 「？？ 金 3」。デフォルトの行（Kmemo）として扱い prefixWrittenWithArgument に検出させる ――
+		// 「？」として扱うと「関連時刻がパースできません」という無関係な文言になる。
 		//
 		// **カーブアウトはここまで。** 「??なんだこれ」のように直後が空白でない行は
-		// 従来どおり下の「？」の前方一致へ流す（`？` 始まりの行は日時として解釈する既存仕様）
+		// 従来どおり下の「？」の前方一致で処理する（`？` 始まりの行は日時として解釈する既存仕様）
 		return lastFunc
 	case strings.HasPrefix(nextLineText, splitterRelatedTime) || strings.HasPrefix(nextLineText, splitterRelatedTimeAscii):
 		return func(lineText string, ctx *KFTLStatementLineContext) KFTLStatementLine {

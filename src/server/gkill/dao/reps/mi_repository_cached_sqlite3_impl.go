@@ -98,14 +98,14 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 	}
 
 	// 既存索引は先頭が ID なので時刻範囲にも ORDER BY にも使えない。
-	// MIは射影ごとに別の時刻列で絞るので、使う列すべてに張る。
+	// MIは種類ごとに別の時刻列で絞るので、使う列すべてに索引を付ける。
 	// (他のcached repは EnsureUnixColumnIndex を呼んでいるのに MI だけ抜けていた)
 	if err := sqlite3impl.EnsureUnixColumnIndex(ctx, cacheDB, dbName,
 		"CREATE_TIME_UNIX", "LIMIT_TIME_UNIX", "ESTIMATE_START_TIME_UNIX", "ESTIMATE_END_TIME_UNIX"); err != nil {
 		return nil, err
 	}
 
-	// mi板の絞り込みで使う
+	// miボードの絞り込みで使う
 	boardNameIndexSQL := `CREATE INDEX IF NOT EXISTS ` +
 		sqlite3impl.QuoteIdent("INDEX_"+dbName+"_BOARD_NAME") +
 		` ON ` + sqlite3impl.QuoteIdent(dbName) + ` (BOARD_NAME);`
@@ -160,8 +160,8 @@ INSERT INTO ` + sqlite3impl.QuoteIdent(dbName) + ` (
 		return nil, err
 	}
 
-	// 板名は「最新版かつ未削除」のレコードからだけ集める。
-	// 削除済みを含めると、タスクを全部消した板が板一覧に残り続ける
+	// ボード名は「最新版かつ未削除」のレコードからだけ集める。
+	// 削除済みを含めると、タスクを全部消したボードがボード一覧に残り続ける
 	getBoardNamesSQL := `
 SELECT
   DISTINCT BOARD_NAME
@@ -406,10 +406,10 @@ func (m *miRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query *fi
 	}
 
 	// ここは UNION のままにすること。
-	// 射影ごとに DATA_TYPE のリテラルが違うので「腕をまたぐ重複は無い」のは正しいが、
-	// **腕の中で**同一射影が複数行になることが実際にある。キャッシュ表の最新版判定は
-	// UPDATE_TIME_UNIX(秒)なので、同じ秒に複数版があると全部が最新版として当たるため。
-	// UNION ALL にすると cached だけ行数が増え、mi_find_kyous_parity_test.go が落ちる。
+	// 種類ごとに DATA_TYPE のリテラルが違うので「別の SELECT どうしの重複は無い」のは正しいが、
+	// **1つの SELECT の中で**同じ種類が複数行になることが実際にある。キャッシュ表の最新版判定は
+	// UPDATE_TIME_UNIX(秒)なので、同じ秒に複数のバージョンがあると全部が最新版と判定されるため。
+	// UNION ALL にすると cached だけ行数が増え、mi_find_kyous_parity_test.go が失敗する。
 	sql := fmt.Sprintf("%s WHERE %s UNION %s WHERE %s UNION %s WHERE %s UNION %s WHERE %s UNION %s WHERE %s",
 		sqlCreateMi, sqlWhereForCreate,
 		sqlCheckMi, sqlWhereForCheck,
@@ -807,13 +807,13 @@ func (m *miRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, 
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		if c := a.UpdateTime.Compare(b.UpdateTime); c != 0 {
 			return c
 		}
-		// 5射影は同着なので、どれを名乗るかを UNION の出力順に決めさせない
+		// 5種類は同着なので、どの種類を返すかを UNION の出力順に決めさせない
 		return compareMiProjectionPreference(a.DataType, b.DataType)
 	})
 	return &latestKyou, nil
@@ -1625,10 +1625,10 @@ func (m *miRepositoryCachedSQLite3Impl) FindMi(ctx context.Context, query *find.
 		return []Mi{}, nil
 	}
 	// ここは UNION のままにすること。
-	// 射影ごとに DATA_TYPE のリテラルが違うので「腕をまたぐ重複は無い」のは正しいが、
-	// **腕の中で**同一射影が複数行になることが実際にある。キャッシュ表の最新版判定は
-	// UPDATE_TIME_UNIX(秒)なので、同じ秒に複数版があると全部が最新版として当たるため。
-	// UNION ALL にすると cached だけ行数が増え、mi_find_kyous_parity_test.go が落ちる。
+	// 種類ごとに DATA_TYPE のリテラルが違うので「別の SELECT どうしの重複は無い」のは正しいが、
+	// **1つの SELECT の中で**同じ種類が複数行になることが実際にある。キャッシュ表の最新版判定は
+	// UPDATE_TIME_UNIX(秒)なので、同じ秒に複数のバージョンがあると全部が最新版と判定されるため。
+	// UNION ALL にすると cached だけ行数が増え、mi_find_kyous_parity_test.go が失敗する。
 	sql := strings.Join(sqlSegments, " UNION ")
 
 	gkill_log.LogSQL(ctx, sql)
@@ -1849,7 +1849,7 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 	tableNameAlias := sqlite3impl.QuoteIdent(m.dbName)
 	queryArgsForCreate := []any{}
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "CREATE_TIME_UNIX"
 	findWordTargetColumns := []string{"TITLE", "BOARD_NAME"}
@@ -2069,13 +2069,13 @@ func (m *miRepositoryCachedSQLite3Impl) GetMi(ctx context.Context, id string, up
 	if len(mis) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestMi := slices.MaxFunc(mis, func(a Mi, b Mi) int {
 		if c := a.UpdateTime.Compare(b.UpdateTime); c != 0 {
 			return c
 		}
-		// 5射影は同着なので、どれを名乗るかを UNION の出力順に決めさせない
+		// 5種類は同着なので、どの種類を返すかを UNION の出力順に決めさせない
 		return compareMiProjectionPreference(a.DataType, b.DataType)
 	})
 	return &latestMi, nil
@@ -2540,7 +2540,7 @@ func (m *miRepositoryCachedSQLite3Impl) UnWrap() ([]Repository, error) {
 }
 
 func (m *miRepositoryCachedSQLite3Impl) GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error) {
-	// rep名は行の REP_NAME 列から読む。GetRepName() を焼いてはいけない
+	// rep名は行の REP_NAME 列から読む。GetRepName() の値を埋め込んではいけない
 	// （包んでいるのは集約なので "MiReps" という実在しない名前が返る）。ADR-0210。
 	sql := `
 SELECT IS_DELETED, ID AS TARGET_ID, NULL AS TARGET_ID_IN_DATA,

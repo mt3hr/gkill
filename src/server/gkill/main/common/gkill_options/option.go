@@ -16,10 +16,10 @@ var (
 	TLSCertFileDefault   = "$HOME/gkill/tls/cert.cer"
 	TLSKeyFileDefault    = "$HOME/gkill/tls/key.pem"
 	DataDirectoryDefault = "$HOME/gkill/datas"
-	// SkillsDir は利用者が AI 向けに書くスキル（SKILL.md とその付属ファイル）の置き場。
+	// SkillsDir は利用者が AI 向けに書くスキル（SKILL.md とその付属ファイル）の保存先。
 	// skills/<user_id>/<skill-name>/ の形で、gkill_server だけが読み書きする（ADR-0634）。
 	SkillsDir = "$HOME/gkill/skills"
-	// ToolsDir は install_tools が入れる外部ツール（ffmpeg / ffprobe）の置き場。
+	// ToolsDir は install_tools が入れる外部ツール（ffmpeg / ffprobe）の保存先。
 	// 置くのも探すのも external_tools パッケージだけ（ADR-1006）。
 	ToolsDir = "$HOME/gkill/tools"
 

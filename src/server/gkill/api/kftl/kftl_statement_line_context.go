@@ -53,14 +53,14 @@ type KFTLStatementLineContext struct {
 	UserID       string
 	// Device は temp rep のキー（txID / userID / device）に使う端末名（サーバの端末名）。
 	Device string
-	// RecordDevice は記録の create_device / update_device に刻む端末名。普段は Device と同じで、
+	// RecordDevice は記録の create_device / update_device に記録する端末名。普段は Device と同じで、
 	// MCP からの送信だけ "mcp" になる（KFTLStatement.RecordDevice）。
 	RecordDevice      string
 	ApplicationName   string
 	LocaleName        string
 	ApplicationConfig *user_config.ApplicationConfig
-	// FindKyous は打刻終了（`/end` 系）の対象検索でタグ条件を効かせるための Kyou 検索。
-	// nil なら語の条件だけで絞る（テストや直叩き）。
+	// FindKyous は打刻終了（`/end` 系）の対象検索でタグ条件を適用するための Kyou 検索。
+	// nil なら語の条件だけで絞る（テストや直接の呼び出し）。
 	FindKyous FindKyousFunc
 }
 

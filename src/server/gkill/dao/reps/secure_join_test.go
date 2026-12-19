@@ -58,13 +58,13 @@ func TestSecureJoin(t *testing.T) {
 		}
 	})
 
-	t.Run("root の兄弟で前方一致するディレクトリは拒否する", func(t *testing.T) {
+	t.Run("root と同じ階層にあって名前が前方一致するディレクトリは拒否する", func(t *testing.T) {
 		// root="/tmp/x" のとき "/tmp/xy" を許してしまわないこと。
 		// 区切り文字込みで前方一致を見ているので通らない。
 		sibling := root + "_sibling"
 		got, ok := SecureJoin(root, filepath.Join("..", filepath.Base(sibling)))
 		if ok {
-			t.Errorf("兄弟ディレクトリが許可された: got=%q", got)
+			t.Errorf("同じ階層の別ディレクトリが許可された: got=%q", got)
 		}
 	})
 }

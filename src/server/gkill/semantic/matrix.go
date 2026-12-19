@@ -126,7 +126,7 @@ func gelu(x float32) float32 {
 	if x >= geluTableRange {
 		return x
 	}
-	if !(x > -geluTableRange) { // NaN もここへ落とす（表の外を読まない）
+	if !(x > -geluTableRange) { // NaN もここで処理する（表の外を読まない）
 		return 0
 	}
 	p := (x + geluTableRange) * geluTableSteps

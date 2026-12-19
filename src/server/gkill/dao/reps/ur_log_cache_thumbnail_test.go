@@ -4,7 +4,7 @@ package reps
 //
 // THUMBNAIL_IMAGE は base64 で1行あたり平均 数百KB・最大 十MB 級あり、
 // 実データ数百行の合計が数十MBに達する。これをキャッシュ表に持つと
-// --cache_in_memory（既定true）でそのままメモリに常駐してしまう。
+// --cache_in_memory（デフォルトtrue）でそのままメモリに常駐してしまう。
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 )
 
 // countingURLogRep は GetURLog の呼び出し回数を数えるラッパ。
-// サムネイルの取り直しが「その版を持つrepだけ」に限定されているかの確認に使う。
+// サムネイルの取り直しが「そのバージョンを持つrepだけ」に限定されているかの確認に使う。
 type countingURLogRep struct {
 	URLogRepository
 	repName       string
@@ -75,7 +75,7 @@ func TestURLogCacheTable_HasNoThumbnailColumn(t *testing.T) {
 		t.Error("FAVICON_IMAGE はキャッシュに残す方針だが列が無い")
 	}
 	if !cols["REP_NAME"] {
-		t.Error("REP_NAME が無いとサムネイルの持ち主repを特定できない")
+		t.Error("REP_NAME が無いとサムネイルの元の記録を持つrepを特定できない")
 	}
 }
 
@@ -122,7 +122,7 @@ func TestURLogCache_GetURLogHistoriesReturnsThumbnail(t *testing.T) {
 	}
 }
 
-// サムネイルの取り直しが「その版を持つrepだけ」に限定されていること。
+// サムネイルの取り直しが「そのバージョンを持つrepだけ」に限定されていること。
 //
 // 集約(u.urlogRep)へ丸ごと委譲する実装に戻すと、1件取るのに
 // 配下rep数ぶんのクエリが飛ぶ（実データでは十数 rep = カード1枚あたり十数ミリ秒）。
@@ -167,9 +167,9 @@ func TestURLogCache_ThumbnailRefetchHitsOnlyOwnerRep(t *testing.T) {
 		t.Fatalf("サムネイルが取り直せていない: %+v", histories)
 	}
 	if otherCalls != 0 {
-		t.Errorf("その版を持たないrepにも問い合わせている (%d回)。rep数に比例して遅くなる", otherCalls)
+		t.Errorf("そのバージョンを持たないrepにも問い合わせている (%d回)。rep数に比例して遅くなる", otherCalls)
 	}
 	if ownerCalls == 0 {
-		t.Error("持ち主のrepに問い合わせていない")
+		t.Error("元の記録を持つrepに問い合わせていない")
 	}
 }

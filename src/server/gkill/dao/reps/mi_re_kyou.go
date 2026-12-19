@@ -43,7 +43,7 @@ type MiReKyou struct {
 	EstimateEndTime *time.Time `json:"estimate_end_time"`
 }
 
-// ToMi はMi検索パイプライン(filterMiForMi/sortResultKyous)へ流し込むためにMiへ変換します。
+// ToMi はMi検索パイプライン(filterMiForMi/sortResultKyous)へ渡すためにMiへ変換します。
 // MiReKyouはタイトルを持たないためTitleは空文字になります。
 func (m MiReKyou) ToMi() Mi {
 	return Mi{

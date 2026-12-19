@@ -14,13 +14,13 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
-// HandleUpdateAccountPasswordlessLocalLogin は対象アカウントの「同じ PC ならパスワード不要」の印を付け外しします。
+// HandleUpdateAccountPasswordlessLocalLogin は対象アカウントの「同じ PC ならパスワード不要」のフラグを付け外しします。
 //
 // POST /api/update_account_passwordless_local_login（wrapAuth）
 // req_res.UpdateAccountPasswordlessLocalLoginRequest / req_res.UpdateAccountPasswordlessLocalLoginResponse
 //
-// 管理者でなければ弾きます（ADR-0715）。書き換えるのは印だけで、ほかの欄は GetAccount で取った値をそのまま書き戻します
-// （欄を1つずつ組み直さないので、あとで欄が増えても写し忘れが起きない）。
+// 管理者でなければ弾きます（ADR-0715）。書き換えるのはフラグだけで、ほかの欄は GetAccount で取った値をそのまま書き戻します
+// （欄を1つずつ組み直さないので、あとで欄が増えてもコピーのし忘れが起きない）。
 func (g *GkillServerAPI) HandleUpdateAccountPasswordlessLocalLogin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	request := &req_res.UpdateAccountPasswordlessLocalLoginRequest{}

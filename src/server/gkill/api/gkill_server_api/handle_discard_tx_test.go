@@ -9,24 +9,24 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 )
 
-// discardTxErrorCode は reps.DiscardTx が errors.Join で束ねた失敗から「最初に失敗した種別」の
+// discardTxErrorCode は reps.DiscardTx が errors.Join でまとめた失敗から「最初に失敗した種別」の
 // コードを引く。ハンドラの正常系（handle_commit_tx_atomic_test.go）は discard が成功するので
-// この分岐を一度も通らない。表の抜けは静かに ERR000334（idf_kyou 扱い）へ落ちるので、
+// この分岐を一度も通らない。表に抜けがあっても ERR000334（idf_kyou 扱い）になるだけで気づけないので、
 // DiscardTx が報告しうる全種別が表に載っていることも合わせて固定する。
 func TestDiscardTxErrorCode(t *testing.T) {
-	t.Run("束の先頭の種別のコードを返す", func(t *testing.T) {
+	t.Run("まとめたエラーの先頭の種別のコードを返す", func(t *testing.T) {
 		joined := errors.Join(
 			&reps.DiscardTxError{DataType: "kmemo", Err: errors.New("locked")},
 			&reps.DiscardTxError{DataType: "tag", Err: errors.New("locked")},
 		)
-		// ハンドラは fmt.Errorf("...: %w", err) で1段包んでから渡す
+		// ハンドラは fmt.Errorf("...: %w", err) で1回包んでから渡す
 		wrapped := fmt.Errorf("error at discard tx id = x: %w", joined)
 		if got := discardTxErrorCode(wrapped); got != message.CommitTxDeleteKmemoError {
 			t.Errorf("code = %s, want %s (kmemo)", got, message.CommitTxDeleteKmemoError)
 		}
 	})
 
-	t.Run("DiscardTxError でない失敗と未知の種別は idf_kyou のコードへ落ちる", func(t *testing.T) {
+	t.Run("DiscardTxError でない失敗と未知の種別は idf_kyou のコードになる", func(t *testing.T) {
 		if got := discardTxErrorCode(errors.New("plain")); got != message.CommitTxDeleteIDFKyouError {
 			t.Errorf("plain error の code = %s, want %s", got, message.CommitTxDeleteIDFKyouError)
 		}

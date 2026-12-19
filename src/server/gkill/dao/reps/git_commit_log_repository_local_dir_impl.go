@@ -1,6 +1,6 @@
 package reps
 
-// PlainOpen のエラー型で分岐しない理由（型が OS で違い Linux だけ壊れた）:
+// PlainOpen のエラー型で分岐しない理由（型が OS で違い Linux だけ正しく動かなかった）:
 // documents/adr/0208-git-repo-detect-by-os-stat.md
 
 import (
@@ -40,14 +40,14 @@ type gitCommitLogRepositoryLocalImpl struct {
 //
 // reppathがgitリポジトリでない場合はErrNotGitRepositoryを含むエラーを返します。
 func NewGitRep(reppath string) (GitCommitLogRepository, error) {
-	// **gitリポジトリは必ずディレクトリ。ファイルはここで弾く。**
+	// **gitリポジトリは必ずディレクトリ。ファイルはここで除外する。**
 	//
 	// ファイルを渡すと go-git は `lstat <reppath>/.git` を試みるが、
 	// その失敗の型が **OSで違う**:
 	//   Windows … ErrRepositoryNotExists になる（判別できる）
 	//   Linux   … ENOTDIR の *fs.PathError（"not a directory"）になり、
 	//             ErrRepositoryNotExists を包まない
-	// つまり Linux では下の %w で包んでも errors.Is(err, ErrNotGitRepository) が偽になる。
+	// つまり Linux では下の %w で包んでも errors.Is(err, ErrNotGitRepository) が false になる。
 	//
 	// git_commit_log のrep設定は `$HOME/Git/*` のようなglobで、zglobは**ファイルも返す**。
 	// 呼び出し側（gkill_dao_manager.go）は ErrNotGitRepository のときだけそのrepを
@@ -101,14 +101,14 @@ func (g *gitCommitLogRepositoryLocalImpl) FindKyous(ctx context.Context, query *
 		logs, err = g.gitrep.Log(&git.LogOptions{From: plumbing.NewHash((query.IDs)[0])})
 		if err != nil {
 			// IDがこのリポジトリに無いだけでもLogはエラーを返すため、
-			// 全走査で切り分ける（該当なしならIDフィルタで自然に0件になる）
+			// 全件スキャンで切り分ける（該当なしならIDフィルタで自然に0件になる）
 			logs, err = g.gitrep.Log(&git.LogOptions{All: true})
 		}
 	} else {
 		logs, err = g.gitrep.Log(&git.LogOptions{All: true})
 	}
 	if err != nil {
-		// 全走査も失敗する場合はgitリポジトリ自体の障害
+		// 全件スキャンも失敗する場合はgitリポジトリ自体の障害
 		return nil, fmt.Errorf("error at git log %s: %w", repName, err)
 	}
 	defer func() { logs.Close() }()
@@ -129,7 +129,7 @@ loop:
 
 			// ID検索
 			if query.IDs != nil {
-				// SQL側(GenerateFindSQLCommon)の「IDs非nil かつ IDs空 → 0件」と意味論を揃える。
+				// SQL側(GenerateFindSQLCommon)の「IDs非nil かつ IDs空 → 0件」と意味を揃える。
 				// 以前はIDs空だとループが回らずmatch=trueのままで、全コミットが返っていた
 				match = false
 				for _, id := range query.IDs {
@@ -186,9 +186,9 @@ loop:
 
 // hasCommit は id のコミットがこのリポジトリに在るかを、履歴を歩かずに答える。
 //
-// Log(From: hash) はハッシュが無いだけでもエラーになり、呼び出し側は Log(All: true) の全走査で
+// Log(From: hash) はハッシュが無いだけでもエラーになり、呼び出し側は Log(All: true) の全件スキャンで
 // 切り分けていた。archived プラグインのコミットや別リポジトリのハッシュを引かれるたびに
-// 全履歴を復号していたので、先に packfile の索引で存在を引く（コミット数に比例しない）。
+// 全履歴をデコードしていたので、先に packfile の索引で存在を確かめる（コミット数に比例しない）。
 // ErrObjectNotFound 以外の失敗は「分からない」として true を返し、従来の Log 経路に任せる
 // （Android 環境などで Log(From) が別の理由で失敗する想定を残す）。
 // 経緯と実測: documents/adr/0221-git-cache-miss-does-not-fall-back-to-raw-walk.md
@@ -198,8 +198,8 @@ func (g *gitCommitLogRepositoryLocalImpl) hasCommit(id string) bool {
 }
 
 // commitLookupMayExist は CommitObject の結果から「このリポジトリに無い」と断定してよいかを返す。
-// 断定できるのは ErrObjectNotFound だけ。それ以外のエラー（オブジェクトが読めない・壊れている）は
-// 断定できないので true を返し、従来どおり Log の経路に任せる（黙って 0 件にしない）。
+// 断定できるのは ErrObjectNotFound だけ。それ以外のエラー（オブジェクトが読めない・破損している）は
+// 断定できないので true を返し、従来どおり Log の経路に任せる（知らせずに 0 件にしない）。
 func commitLookupMayExist(err error) bool {
 	return !errors.Is(err, plumbing.ErrObjectNotFound)
 }
@@ -215,7 +215,7 @@ func (g *gitCommitLogRepositoryLocalImpl) GetKyou(ctx context.Context, id string
 		return nil, err
 	}
 
-	// このリポジトリに無いハッシュはここで終わる（下の Log(All: true) は全履歴の復号になる）
+	// このリポジトリに無いハッシュはここで終わる（下の Log(All: true) は全履歴のデコードになる）
 	if !g.hasCommit(id) {
 		return nil, nil
 	}
@@ -225,11 +225,11 @@ func (g *gitCommitLogRepositoryLocalImpl) GetKyou(ctx context.Context, id string
 	logs, err := g.gitrep.Log(&git.LogOptions{From: plumbing.NewHash(id)})
 	if err != nil {
 		// IDがこのリポジトリに無いだけでもLogはエラーを返すため、
-		// 全走査で切り分ける（該当なしならIDフィルタで自然にnilになる）
+		// 全件スキャンで切り分ける（該当なしならIDフィルタで自然にnilになる）
 		logs, err = g.gitrep.Log(&git.LogOptions{All: true})
 	}
 	if err != nil {
-		// 全走査も失敗する場合はgitリポジトリ自体の障害
+		// 全件スキャンも失敗する場合はgitリポジトリ自体の障害
 		return nil, fmt.Errorf("error at git log %s: %w", repName, err)
 	}
 	defer func() { logs.Close() }()
@@ -364,14 +364,14 @@ func (g *gitCommitLogRepositoryLocalImpl) FindGitCommitLog(ctx context.Context, 
 		logs, err = g.gitrep.Log(&git.LogOptions{From: plumbing.NewHash((query.IDs)[0])})
 		if err != nil {
 			// IDがこのリポジトリに無いだけでもLogはエラーを返すため、
-			// 全走査で切り分ける（該当なしならIDフィルタで自然に0件になる）
+			// 全件スキャンで切り分ける（該当なしならIDフィルタで自然に0件になる）
 			logs, err = g.gitrep.Log(&git.LogOptions{All: true})
 		}
 	} else {
 		logs, err = g.gitrep.Log(&git.LogOptions{All: true})
 	}
 	if err != nil {
-		// 全走査も失敗する場合はgitリポジトリ自体の障害
+		// 全件スキャンも失敗する場合はgitリポジトリ自体の障害
 		repName, _ := g.GetRepName(ctx)
 		return nil, fmt.Errorf("error at git log %s: %w", repName, err)
 	}
@@ -451,7 +451,7 @@ func (g *gitCommitLogRepositoryLocalImpl) FindGitCommitLogByIDs(ctx context.Cont
 	var matchedCommits []*object.Commit
 	logs, err := g.gitrep.Log(&git.LogOptions{All: true})
 	if err != nil {
-		// 全走査が失敗する場合はgitリポジトリ自体の障害
+		// 全件スキャンが失敗する場合はgitリポジトリ自体の障害
 		repName, _ := g.GetRepName(ctx)
 		return nil, fmt.Errorf("error at git log %s: %w", repName, err)
 	}
@@ -563,7 +563,7 @@ func (g *gitCommitLogRepositoryLocalImpl) GetGitCommitLog(ctx context.Context, i
 		return nil, err
 	}
 
-	// このリポジトリに無いハッシュはここで終わる（下の Log(All: true) は全履歴の復号になる）
+	// このリポジトリに無いハッシュはここで終わる（下の Log(All: true) は全履歴のデコードになる）
 	if !g.hasCommit(id) {
 		return nil, nil
 	}
@@ -575,7 +575,7 @@ func (g *gitCommitLogRepositoryLocalImpl) GetGitCommitLog(ctx context.Context, i
 		// Log(From: hash) が失敗した場合（Android環境など）は Log(All: true) でフォールバック
 		logs, err = g.gitrep.Log(&git.LogOptions{All: true})
 		if err != nil {
-			// 全走査も失敗する場合はgitリポジトリ自体の障害
+			// 全件スキャンも失敗する場合はgitリポジトリ自体の障害
 			return nil, fmt.Errorf("error at git log %s: %w", repName, err)
 		}
 	}
@@ -652,7 +652,7 @@ func (g *gitCommitLogRepositoryLocalImpl) GetLatestDataRepositoryAddress(ctx con
 
 	logs, err := g.gitrep.Log(&git.LogOptions{All: true})
 	if err != nil {
-		// 全走査が失敗する場合はgitリポジトリ自体の障害
+		// 全件スキャンが失敗する場合はgitリポジトリ自体の障害
 		return nil, fmt.Errorf("error at git log %s: %w", repName, err)
 	}
 	defer logs.Close()
@@ -691,7 +691,7 @@ func buildPeriodOfTimeSeconds(query *find.FindQuery) (use bool, stOK bool, stSec
 	}
 	use = true
 
-	// 秒の解釈（epoch / 秒オブデイの二重解釈）は find パッケージのアクセサが正本:
+	// 秒の解釈（epoch か、その日の何秒目か）は find パッケージのアクセサが定義元:
 	// documents/adr/0108-period-of-time-second-of-day.md
 	stSec, stOK = query.PeriodStartSecondOfDay()
 	etSec, etOK = query.PeriodEndSecondOfDay()
@@ -700,7 +700,7 @@ func buildPeriodOfTimeSeconds(query *find.FindQuery) (use bool, stOK bool, stSec
 
 // commitTimeFilter は「日付範囲 + 時間帯 + 曜日」の判定に必要な値を1回だけ計算して持つ。
 //
-// FindKyous と FindGitCommitLog が同じ意味論で判定するために共有する。
+// FindKyous と FindGitCommitLog が同じ規則で判定するために共有する。
 // 以前は FindGitCommitLog がこの3つを一切適用しておらず、
 // 同じインタフェースのキャッシュrep実装(GenerateFindSQLCommon を通す)と結果が食い違っていた。
 type commitTimeFilter struct {
@@ -717,7 +717,7 @@ type commitTimeFilter struct {
 }
 
 // buildCommitTimeFilter はクエリから判定用の値を1回だけ組み立てる。
-// コミット1件ごとに組み立て直すと全走査のたびに同じ計算を繰り返すことになる。
+// コミット1件ごとに組み立て直すと全件スキャンのたびに同じ計算を繰り返すことになる。
 func buildCommitTimeFilter(query *find.FindQuery) commitTimeFilter {
 	filter := commitTimeFilter{
 		useCalendar:       query.HasCalendarFilter(),
@@ -731,7 +731,7 @@ func buildCommitTimeFilter(query *find.FindQuery) commitTimeFilter {
 
 // match はコミット1件ぶんの判定。
 func (f commitTimeFilter) match(commitTime time.Time) bool {
-	// SQL側(unixepoch >= / <=)と同じく両端を含む(以前は排他で境界ちょうどのコミットが落ちていた)
+	// SQL側(unixepoch >= / <=)と同じく両端を含む(以前は排他で境界ちょうどのコミットが除外されていた)
 	if f.useCalendar {
 		if f.calendarStartTime != nil && commitTime.Before(*f.calendarStartTime) {
 			return false
@@ -754,8 +754,8 @@ func (f commitTimeFilter) match(commitTime time.Time) bool {
 // buildAllowedWeekdays は曜日フィルタの状態を作る。
 //
 // nil=曜日制限なし / 非nilの空=0件 / 全7曜日=制限なし。
-// nil を len==0 や len!=7 の分岐へ落とすと全件が消えるので、必ず nil を先に外すこと。
-// 同じ約束を api/find_filter.go の sortAndTrimKyousMap と
+// nil を len==0 や len!=7 の分岐へ進めると全件が消えるので、必ず nil を先に外すこと。
+// 同じ取り決めを api/find_filter.go の sortAndTrimKyousMap と
 // dao/sqlite3impl/sqlite3impl_util.go の generateFindSQLCommon も守っている。
 func buildAllowedWeekdays(query *find.FindQuery) (filter bool, allowed [7]bool) {
 	if query.PeriodOfTimeWeekOfDays == nil || len(query.PeriodOfTimeWeekOfDays) == 7 {
@@ -770,7 +770,7 @@ func buildAllowedWeekdays(query *find.FindQuery) (filter bool, allowed [7]bool) 
 }
 
 // matchWeekOfDays は t のローカル曜日が allowed に含まれるかを返す。
-// filter が偽なら曜日制限なしなので常に真。
+// filter が false なら曜日制限なしなので常に true。
 func matchWeekOfDays(t time.Time, filter bool, allowed [7]bool) bool {
 	if !filter {
 		return true

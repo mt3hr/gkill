@@ -70,7 +70,7 @@ func (r *ReKyouRepositories) FindKyous(ctx context.Context, query *find.FindQuer
 		return nil, err
 	}
 
-	// リポジトリ群を辿れない場合はターゲット解決を行わずすべて通す（MiReKyouのallowAllと同じ扱い）
+	// リポジトリ群をたどれない場合はターゲット解決を行わずすべて通す（MiReKyouのallowAllと同じ扱い）
 	allowAllTargets := repsWithoutRekyou == nil
 
 	if !allowAllTargets {
@@ -81,7 +81,7 @@ func (r *ReKyouRepositories) FindKyous(ctx context.Context, query *find.FindQuer
 	}
 
 	// ワードフィルタ: ワード指定が非nilの場合、Targetに対してワード検索を実行しマッチしたIDを収集する
-	// allowAllTargetsのときrepsWithoutRekyouはnilなので、先に見て弾く
+	// allowAllTargetsのときrepsWithoutRekyouはnilなので、先に確かめて除外する
 	wordMatchTargetIDs := map[string]bool{}
 	useWordFilter := !allowAllTargets && isWordFilterEnabled(query)
 	if useWordFilter {
@@ -350,7 +350,7 @@ func (r *ReKyouRepositories) LastUpdateCacheChanged() bool {
 
 // GetRepName は集約の**表示名**を返します。実在するリポジトリの名前ではありません。
 // **Kyou.RepName / REP_NAME 列に入れてはいけません。** 入れると find_filter.go の
-// filterKyousByRepName が「非空で、指定repに無い名前」として結果から落とします。
+// filterKyousByRepName が「非空で、指定repに無い名前」として結果から除外します。
 // 書き込むrepの名前が要るときは GkillRepositories.WriteReKyouRep.GetRepName を使ってください。
 func (r *ReKyouRepositories) GetRepName(ctx context.Context) (string, error) {
 	return "ReKyou", nil
@@ -423,7 +423,7 @@ func (r *ReKyouRepositories) findReKyou(ctx context.Context, query *find.FindQue
 		return nil, err
 	}
 
-	// リポジトリ群を辿れない場合はターゲット解決を行わずすべて通す（MiReKyouのallowAllと同じ扱い）
+	// リポジトリ群をたどれない場合はターゲット解決を行わずすべて通す（MiReKyouのallowAllと同じ扱い）
 	allowAllTargets := repsWithoutRekyou == nil
 
 	if !allowAllTargets {
@@ -765,7 +765,7 @@ loop:
 // 参照先Kyouが削除済みかどうかは見ません。FindKyous が持つ参照先削除フィルタ
 // （GetLatestDataRepositoryAddress の IsDeleted を見るもの）は意図的に適用していません。
 // 逆引きの目的は「参照している側」の列挙であり、参照先の生死は呼び出し元の関心事だからです。
-// GetReKyousAllLatest を土台にしているのは、そのフィルタを持ち込まずに済むためでもあります。
+// GetReKyousAllLatest をもとにしているのは、そのフィルタを持ち込まずに済むためでもあります。
 //
 // 内部で並列集約するため threads.Go のスロットを保持したまま呼ばないでください。
 func (r *ReKyouRepositories) GetReKyousByTargetID(ctx context.Context, target_id string) ([]ReKyou, error) {
@@ -794,7 +794,7 @@ func (r *ReKyouRepositories) GetReKyousByTargetID(ctx context.Context, target_id
 
 func (r *ReKyouRepositories) GetRepositoriesWithoutReKyouRep(ctx context.Context) (*GkillRepositories, error) {
 	if r.GkillRepositories == nil {
-		// リポジトリ群を辿れない場合はターゲット解決を行わない。呼び出し側で判定する
+		// リポジトリ群をたどれない場合はターゲット解決を行わない。呼び出し側で判定する
 		return nil, nil
 	}
 	return cloneRepositoriesWithoutReKyou(r.GkillRepositories, r.GkillRepositories.collectNonReKyouRepositories()), nil

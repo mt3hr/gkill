@@ -57,7 +57,7 @@ var (
 			idfIgnore := gkill_options.IDFIgnore
 
 			// 存在しない/gkillリポジトリでないディレクトリの skip は失敗ではないが、
-			// IDF 処理そのものの失敗（idfKyouRep.IDF / glob の失敗）は握り潰さず、
+			// IDF 処理そのものの失敗（idfKyouRep.IDF / glob の失敗）は無視せず、
 			// stderr へ出したうえで exit code に反映する（指摘 M-16）。
 			var errs []error
 			for _, filenamePattern := range targetDirs {
@@ -106,7 +106,7 @@ var (
 				}
 			}
 			// skip（存在しない/gkillリポジトリでないディレクトリ）は失敗ではないが、
-			// glob や IDF 処理そのものの失敗があれば非0で返す（黙って成功にしない）。
+			// glob や IDF 処理そのものの失敗があれば非0で返す（成功として扱わない）。
 			return errors.Join(errs...)
 		},
 		Short: `idf 'target_dir'`,
@@ -432,7 +432,7 @@ type LocalServerEndpoint struct {
 
 // ResolveLocalServerEndpoint は設定DBを読んで、このマシンで動いているサーバの宛先を組み立てる。
 //
-// サブコマンドがサーバのAPIを叩くときの共通の入口。
+// サブコマンドがサーバのAPIを呼び出すときの共通の入口。
 // TLSが有効な場合、localhostの自己署名証明書へ繋ぐため証明書検証をスキップする。
 func ResolveLocalServerEndpoint(ctx context.Context) (*LocalServerEndpoint, error) {
 	configDBRootDir := os.ExpandEnv(gkill_options.ConfigDir)
@@ -491,7 +491,7 @@ func localServerEndpointFromServerConfigs(ctx context.Context, serverConfigDAO s
 }
 
 func InitGkillOptions() {
-	// 既定の GkillHomeDir は "$HOME/gkill" の未展開文字列（gkill_options/option.go）。
+	// デフォルトの GkillHomeDir は "$HOME/gkill" の未展開文字列（gkill_options/option.go）。
 	// 他の利用箇所は使う側で os.ExpandEnv するが、ここで展開したものが要る箇所が2つある。
 	gkillHomeDir := filepath.Clean(os.ExpandEnv(gkill_options.GkillHomeDir))
 	os.Setenv("GKILL_HOME", gkillHomeDir)
@@ -506,22 +506,22 @@ func InitGkillOptions() {
 	gkill_options.ToolsDir = fmt.Sprintf("%s/tools", gkill_options.GkillHomeDir)
 
 	// Android では libc（SQLite の 'localtime'）にも端末のゾーンを教える。
-	// 最初の SQLite 接続（InitGkillServerAPI）より前でなければ効かない（fix_timezone.go）。
+	// 最初の SQLite 接続（InitGkillServerAPI）より前でなければ反映されない（fix_timezone.go）。
 	// 渡すのは展開済みの絶対パス。未展開の "$HOME/gkill" を渡すと TZ=:$HOME/... のリテラルになり、
 	// musl は相対名を zoneinfo ディレクトリで探して無ければエラーなしで UTC にする
-	// （Termux の既定起動で実際にそうなった。APK は絶対パスを渡すので再現しない）。
+	// （Termux のデフォルト起動で実際にそうなった。APK は絶対パスを渡すので再現しない）。
 	libcTimezoneApplied = applyLibcTimezoneFn(gkillHomeDir)
 }
 
 func InitGkillServerAPI() error {
 	var err error
 
-	// SQLite の 'localtime' と Go の time.Local が同じ壁時計かを、実データを開く前に1回だけ見る。
-	// 食い違っていると時間帯フィルタが黙って0件になるので、ここで原因を1行残す（fix_timezone.go）。
+	// SQLite の 'localtime' と Go の time.Local が同じ時刻表示になるかを、実データを開く前に1回だけ見る。
+	// 食い違っていると、時間帯フィルタの結果がエラーも出ずに0件になるので、ここで原因を1行残す（fix_timezone.go）。
 	checkSQLiteLocaltime(context.Background())
 
 	// 移行が済んでいないデータでは組み立てない（DAO を開く前に確かめる。ADR-0224）。
-	// 新規のホームなら、組み立てで設定 DB ができたあとに現行のデータの版を記録する。
+	// 新規のホームなら、組み立てで設定 DB ができたあとに現行のデータのバージョンを記録する。
 	freshHome, err := checkDataVersionBeforeStart(context.Background(), os.Stderr)
 	if err != nil {
 		return err
@@ -664,7 +664,7 @@ func GenerateVideoCache(ctx context.Context, userID string) error {
 	return nil
 }
 
-// pluginCacheDirName はプラグインが作るキャッシュの置き場所。
+// pluginCacheDirName はプラグインが作るキャッシュの保存先。
 // gkill_options.CacheDir 配下にユーザーごとのディレクトリを作る。
 // プラグイン側(src/plugins/*/cache_path.go)も同じ場所を見ている。
 const pluginCacheDirName = "plugin_cache"

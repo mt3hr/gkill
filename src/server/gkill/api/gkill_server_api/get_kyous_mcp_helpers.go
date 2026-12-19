@@ -2,7 +2,7 @@ package gkill_server_api
 
 // HandleGetKyousMCP (v2) のリクエストレベルの補助群。
 // 複合カーソル・data_types/num/idf_kinds フィルタ・group_by バケット化・未知値警告。
-// 契約の全体と却下案: documents/adr/0604-mcp-composite-cursor-strict-limits.md
+// 仕様の全体と却下案: documents/adr/0604-mcp-composite-cursor-strict-limits.md
 
 import (
 	"context"
@@ -24,7 +24,7 @@ import (
 )
 
 // mcpCursor は get_kyous_mcp のページングカーソルの解釈結果。
-// hasID が真なら複合形式（時刻+ID）で、同一時刻のかたまりの途中からでも再開できる。
+// hasID が true なら複合形式（時刻+ID）で、同一時刻のかたまりの途中からでも再開できる。
 type mcpCursor struct {
 	time  time.Time
 	id    string
@@ -39,20 +39,20 @@ const mcpCursorSeparator = "::"
 // encodeMCPCursor は複合カーソル文字列を作る。
 // 時刻は RFC3339Nano（秒へ切り捨てると同じ秒の内側が漏れるため）。
 //
-// タイムゾーンはローカルへ揃える。保存層は書いた側のオフセットをそのまま往復させるので
+// タイムゾーンはローカルへ揃える。保存層は書いた側のオフセットをそのまま保存して返すので
 // (KFTL はローカル、MCP と Web は UTC で書く。localTime のコメント参照)、揃えないと
 // 同じ検索の next_cursor が行によって "+09:00::id" と "Z::id" に割れる。
-// parseMCPCursor はどちらも同じ瞬間として解釈するので往復は前から成立していたが、
-// 応答の他の時刻はすべて localTime を通しており、カーソルだけが素通しだった
+// parseMCPCursor はどちらも同じ瞬間として解釈するので書き出しと読み戻しは前から正しかったが、
+// 応答の他の時刻はすべて localTime を通しており、カーソルだけが変換されていなかった
 // (実利用レビュー)。
 func encodeMCPCursor(t time.Time, id string) string {
 	return t.In(time.Local).Format(time.RFC3339Nano) + mcpCursorSeparator + id
 }
 
 // parseMCPCursor はカーソル文字列を解釈する。
-// 複合形式 {RFC3339Nano}::{ID} を優先し、旧形式（RFC3339 単独・日付のみ）も受理する
-// （移行中の in-flight カーソルや、API を直接叩くクライアントを壊さないため）。
-// どの形式でも解釈できないときはエラー（黙って1ページ目に戻すとページングが終わらない）。
+// 複合形式 {RFC3339Nano}::{ID} を優先し、旧形式（RFC3339 単独・日付のみ）も受け付ける
+// （移行中の in-flight カーソルや、API を直接呼び出すクライアントが動かなくならないように）。
+// どの形式でも解釈できないときはエラー（エラーを出さずに1ページ目に戻すとページングが終わらない）。
 func parseMCPCursor(cursor string) (mcpCursor, error) {
 	if idx := strings.Index(cursor, mcpCursorSeparator); idx >= 0 {
 		t, err := time.Parse(time.RFC3339Nano, cursor[:idx])
@@ -61,33 +61,33 @@ func parseMCPCursor(cursor string) (mcpCursor, error) {
 		}
 		return mcpCursor{time: t, id: cursor[idx+len(mcpCursorSeparator):], hasID: true}, nil
 	}
-	// 旧形式。Goの time.Parse は layout に小数秒が無くても入力側の小数秒を受理する
+	// 旧形式。Goの time.Parse は layout に小数秒が無くても入力側の小数秒を受け付ける
 	if t, err := time.Parse(time.RFC3339, cursor); err == nil {
 		return mcpCursor{time: t}, nil
 	}
 	// 日付のみ(YYYY-MM-DD)も受ける。MCPサーバは正規化してから送るが、
-	// APIを直接叩くクライアントはそのまま送ってくる
+	// APIを直接呼び出すクライアントはそのまま送ってくる
 	if t, err := time.ParseInLocation(time.DateOnly, cursor, time.Local); err == nil {
 		return mcpCursor{time: t}, nil
 	}
 	return mcpCursor{}, fmt.Errorf("error at parse cursor %q: unsupported format", cursor)
 }
 
-// mcpGroupByValues は group_by が受理する値。順序は doc 用。
+// mcpGroupByValues は group_by が受け付ける値。順序は doc 用。
 var mcpGroupByValues = []string{"month", "day", "week_of_day", "hour", "data_type", "rep_name", "create_app", "update_app", "url_domain", "file_extension"}
 
 func isValidMCPGroupBy(groupBy string) bool {
 	return slices.Contains(mcpGroupByValues, groupBy)
 }
 
-// mcpIDFKindValues は idf_kinds が受理する値。
+// mcpIDFKindValues は idf_kinds が受け付ける値。
 var mcpIDFKindValues = []string{"image", "video", "audio", "zip", "other"}
 
 // mcpBucketLimit は group_by の最大バケット数。超過分は "(other)" へ合算する。
-// url_domain のような自由値キーの爆発から応答サイズを守る（max_size_mb は group_by に適用されないため）。
+// url_domain のような値が自由なキーで種類が急増し、応答が大きくなりすぎるのを防ぐ（max_size_mb は group_by に適用されないため）。
 const mcpBucketLimit = 1000
 
-// isWindowDependentMCPKind は「同じ記録が複数の射影を持ち、検索窓によって代表が変わりうる」
+// isWindowDependentMCPKind は「同じ記録が複数の data_type の行を持ち、検索期間によって代表が変わりうる」
 // ペイロード種別か。Mi / MiReKyou がそれで、TimeIs は start / end が別 entry として両方残るので違う。
 func isWindowDependentMCPKind(dataType string) bool {
 	switch payloadKindOfDataType(dataType) {
@@ -97,28 +97,28 @@ func isWindowDependentMCPKind(dataType string) bool {
 	return false
 }
 
-// mcpKyouEntryKey は「記録 × 射影」で entry を識別するキー。
+// mcpKyouEntryKey は「記録 × data_type」で entry を識別するキー。
 type mcpKyouEntryKey struct {
 	id       string
 	dataType string
 }
 
 // revalidateMiEntriesAgainstOriginalWindow は cursor 頁の batch から、
-// 「元の窓で選ばれる代表射影と違う射影で出てきた」Mi / MiReKyou の entry を落とす。
+// 「元の期間で代表に選ばれる data_type と違う data_type で出てきた」Mi / MiReKyou の entry を除外する。
 //
-// Mi rep の FindKyous は5射影を UNION し、各腕が自分の時刻列（mi_create=CREATE_TIME、
+// Mi rep の FindKyous は5つの data_type を UNION し、各 SELECT が自分の時刻列（mi_create=CREATE_TIME、
 // mi_check=UPDATE_TIME …）で期間フィルタされる。for_mi 無しの検索は replaceLatestKyouInfos が
-// newestKyouEntry で代表1件へ潰す（_start 優先 → DataType 辞書順なので mi_check < mi_create）。
-// カーソルを CalendarEndTime へ押し下げると mi_check の腕だけが窓外へ落ち、同じ Mi が
+// newestKyouEntry で代表1件にまとめる（_start 優先 → DataType 辞書順なので mi_check < mi_create）。
+// カーソルを CalendarEndTime に設定して期間を狭めると mi_check の SELECT だけが期間外になって除外され、同じ Mi が
 // mi_create として**カーソルより後ろに**再出現する。1頁目に返した記録の重複であり、
 // remaining_count もそのぶん膨らむ（カーソルが遡るほど該当 Mi が増えるので、減らない・微減する）。
 //
-// 直し方は「元の窓で同じ検索をこの ID 群だけに掛け直す」。潰し込みの規則（newestKyouEntry）を
-// ここへ複製しないのは ADR-0611（同じ規則を2形態で持たない）。元の窓での代表 (ID, DataType) が
-// 押し下げた窓での entry と一致すれば代表は同じ（元の代表は窓の中にあり、窓を狭めても
-// 優先順位は変わらない）。一致しなければ元の代表はカーソルより上にあった＝返却済みなので落とす。
+// 直し方は「元の期間で同じ検索をこの ID 群だけに掛け直す」。1件にまとめる規則（newestKyouEntry）を
+// ここへ複製しないのは ADR-0611（同じ規則を2か所に書かない）。元の期間での代表 (ID, DataType) が
+// 狭めた期間での entry と一致すれば代表は同じ（元の代表は期間の中にあり、期間を狭めても
+// 優先順位は変わらない）。一致しなければ元の代表はカーソルより上にあった＝返却済みなので除外する。
 //
-// 却下案（潰し込みを窓非依存にする・押し下げをやめる・Node 側で ID の重複除去）は ADR-0621。
+// 却下案（1件にまとめる規則を期間に依存しないものにする・期間を狭めるのをやめる・Node 側で ID の重複除去）は ADR-0621。
 // 再検索に失敗しても頁は失敗させず、警告を1行足して batch をそのまま返す
 // （重複が出うるだけで、失敗にすると頁送りそのものが止まる）。
 func (g *GkillServerAPI) revalidateMiEntriesAgainstOriginalWindow(ctx context.Context, userID string, device string, originalQuery *find.FindQuery, batch []reps.Kyou) ([]reps.Kyou, []string) {
@@ -171,9 +171,9 @@ func (g *GkillServerAPI) revalidateMiEntriesAgainstOriginalWindow(ctx context.Co
 }
 
 // applyMCPDataTypesFilter は DTO の data_type 文字列（mi_create / claude_conversation 等）の
-// 許可リストで結果を絞る。nil=未使用、非nil空=0件（FindQuery の null 意味論に揃える）。
+// 許可リストで結果を絞る。nil=未使用、非nil空=0件（FindQuery の null の扱いに揃える）。
 // FindQuery に足さずリクエストレベルなのは、和集合仕様の rep_types（Web の Mi 画面が依存）を
-// 触らずに Mi/MiReKyou/プラグインを直接絞る口を作るため（指摘 S5/A2）。
+// 触らずに Mi/MiReKyou/プラグインを直接絞る方法を用意するため（指摘 S5/A2）。
 func applyMCPDataTypesFilter(kyous []reps.Kyou, dataTypes []string) []reps.Kyou {
 	if dataTypes == nil {
 		return kyous
@@ -192,13 +192,13 @@ func applyMCPDataTypesFilter(kyous []reps.Kyou, dataTypes []string) []reps.Kyou 
 }
 
 // applyMCPCreateAppsFilter は「どのアプリが書いた記録か」で絞る。
-// nil=未使用、非nil空=0件（FindQuery の null 意味論に揃える）。
+// nil=未使用、非nil空=0件（FindQuery の null の扱いに揃える）。
 //
 // gkill_kftl / gkill_wear / gkill_mcp_readwrite / gkill_mcp_write / urlog_bookmarklet / git などの値が
 // 全レコードに入っているのに、引く手段だけが無かった（2巡目の指摘）。
 //
 // **FindQuery に足していないのは意図的**。ReKyou / MiReKyou のワード委譲は
-// 利用者のクエリをそのまま下位検索へ流すので、この条件が SQL まで降りると
+// 利用者のクエリをそのまま下位検索へ渡すので、この条件が SQL まで降りると
 // 「MCPで作ったリポストだが、リポスト先の記録はブラウザで作った」が
 // エラーも警告も無しに消える。rep名をSQLへ降ろすのを否決したのと同じ失敗クラス。
 // data_types が同じ理由でリクエストレベルに居る（指摘 S5/A2）。
@@ -220,7 +220,7 @@ func applyMCPCreateAppsFilter(kyous []reps.Kyou, createApps []string) []reps.Kyo
 }
 
 // applyMCPUpdateAppsFilter は「どのアプリが最後に更新した記録か」で絞る。
-// 意味論は applyMCPCreateAppsFilter と同じ。
+// 動作は applyMCPCreateAppsFilter と同じ。
 func applyMCPUpdateAppsFilter(kyous []reps.Kyou, updateApps []string) []reps.Kyou {
 	if updateApps == nil {
 		return kyous
@@ -240,8 +240,8 @@ func applyMCPUpdateAppsFilter(kyous []reps.Kyou, updateApps []string) []reps.Kyo
 
 // applyMCPNumFilter は数値ペイロードの範囲絞り込み。
 // 対象は kc.num_value / nlog.amount / lantana.mood のみで、有効時は数値を持たない
-// 種別の行は結果から外れる（「数値で絞る」の意味論）。typed の取得は集約 FindXxx 経由
-// なので findChunkedByIDs のバインド上限対策を素通しで受ける。
+// 種別の行は結果から外れる（「数値で絞る」という意味）。typed の取得は集約 FindXxx 経由
+// なので findChunkedByIDs のバインド上限対策がそのまま適用される。
 func applyMCPNumFilter(ctx context.Context, repositories *reps.GkillRepositories, kyous []reps.Kyou, numMin *float64, numMax *float64) ([]reps.Kyou, []string, error) {
 	warnings := []string{}
 
@@ -333,7 +333,7 @@ func applyMCPNumFilter(ctx context.Context, repositories *reps.GkillRepositories
 // 3種の値は単位を無視して1本の数直線で比べられる（歩数の kc、円の nlog、0〜10 の lantana）。
 // スキーマの説明文には書いてあるが実行時には何も言わず、「気分が7以上の日」を数えたつもりで
 // 歩数7歩以上まで数えていた（実利用報告: num_min:7 だけで数万件）。
-// 結果が1種類だけなら曖昧さは無いので黙る（data_types で絞った呼び出しを毎回うるさくしない）。
+// 結果が1種類だけなら曖昧さは無いので警告しない（data_types で絞った呼び出しを毎回うるさくしない）。
 func mixedNumKindsWarning(matchedByKind map[string]int) string {
 	parts := make([]string, 0, 3)
 	for _, kind := range []string{"kc", "nlog", "lantana"} {
@@ -350,7 +350,7 @@ func mixedNumKindsWarning(matchedByKind map[string]int) string {
 		strings.Join(parts, ", "))
 }
 
-// classifyIDFKind は IDF の種別を image/video/audio/zip/other のどれかへ寄せる。
+// classifyIDFKind は IDF の種別を image/video/audio/zip/other のどれかに分類する。
 func classifyIDFKind(idfKyou reps.IDFKyou) string {
 	switch {
 	case idfKyou.IsImage:
@@ -367,7 +367,7 @@ func classifyIDFKind(idfKyou reps.IDFKyou) string {
 
 // applyMCPIDFKindsFilter は idf(ファイル)の種別絞り込み。
 // nil=未使用、非nil空=0件。有効時は idf 以外の行は結果から外れる。
-// 未知の種別値は警告に積む（黙って0件へ落とすと綴り違いに気付けない）。
+// 未知の種別値は警告に積む（エラーを出さずに0件にすると綴り違いに気付けない）。
 func applyMCPIDFKindsFilter(ctx context.Context, repositories *reps.GkillRepositories, kyous []reps.Kyou, idfKinds []string) ([]reps.Kyou, []string, error) {
 	warnings := []string{}
 	allow := make(map[string]struct{}, len(idfKinds))
@@ -537,7 +537,7 @@ func bucketizeMCPKyous(ctx context.Context, repositories *reps.GkillRepositories
 	}
 	if timeKeyed {
 		if groupBy == "week_of_day" {
-			// 曜日は日〜土の固定順（辞書順に並べると曜日の並びが壊れる）
+			// 曜日は日〜土の固定順（辞書順に並べると曜日順にならない）
 			order := map[string]int{}
 			for i, key := range mcpWeekOfDayKeys {
 				order[key] = i
@@ -575,7 +575,7 @@ func bucketizeMCPKyous(ctx context.Context, repositories *reps.GkillRepositories
 }
 
 // knownMCPDataTypes は data_types の検証に使う既知集合。
-// 組み込みの基底型 + 射影名 + プラグイン manifest の DataType。
+// 組み込みの型名 + mi_create などの名前 + プラグイン manifest の DataType。
 //
 // Kyouを1件も出さないプラグイン（emits_kyou=false）のDataTypeは**入れない**。
 // manifestの必須項目なので値は存在するが、そのdata_typeを持つKyouは存在しないので、
@@ -587,8 +587,8 @@ func knownMCPDataTypes(repositories *reps.GkillRepositories) map[string]struct{}
 	} {
 		known[dataType] = struct{}{}
 	}
-	// エンティティ名（timeis / mi / mirekyou）とその射影名。エンティティ名は
-	// expandMCPDataTypes が射影へ展開するので、既知として通してよい（以前は既知なのに
+	// エンティティ名（timeis / mi / mirekyou）と、検索結果での data_type 名。エンティティ名は
+	// expandMCPDataTypes が検索結果での名前へ展開するので、既知として通してよい（以前は既知なのに
 	// 完全一致する DataType が存在せず、警告ゼロで必ず0件だった）。
 	for entity, projections := range mcpEntityDataTypeProjections {
 		known[entity] = struct{}{}
@@ -643,7 +643,7 @@ func emptyPluginIndexHint(repositories *reps.GkillRepositories, dataType string)
 // 案内文を返します。一致しなければ空文字を返します。
 //
 // 汎用の「綴りを確かめろ」では直しようがない ―― 綴りは合っており、
-// そのプラグインが原理的にKyouを出さないことが原因なので、読む先を名指しする。
+// そのプラグインが原理的にKyouを出さないことが原因なので、どこを読めばよいかを具体的に示す。
 func nonKyouPluginHint(repositories *reps.GkillRepositories, value string) string {
 	for _, pluginRep := range repositories.PluginReps {
 		manifest := pluginRep.GetManifest()
@@ -672,7 +672,7 @@ func nonKyouPluginHint(repositories *reps.GkillRepositories, value string) strin
 // localTime / localTimePtr は応答へ載せる時刻をサーバのローカルタイムゾーンへ揃える。
 //
 // 保存層は "2006-01-02T15:04:05-07:00" で読み書きするので、**書いた側のタイムゾーンが
-// そのまま往復する**。KFTL(Go)はローカルで書き、MCP と Web は new Date().toISOString()
+// そのまま保存され、そのまま返る**。KFTL(Go)はローカルで書き、MCP と Web は new Date().toISOString()
 // なので UTC で書く。その結果 Mi の create_time は +09:00、MiReKyou の create_time は
 // 同じ瞬間なのに Z、というように**同じ1レコードの中で上位フィールドと payload の
 // オフセットが食い違って**いた（実利用レビュー）。
@@ -694,11 +694,11 @@ func localTimePtr(t *time.Time) *time.Time {
 //
 // この形は **0件が返るのに警告が1行も出ない**。filterMiForMi は MiReps.FindMi /
 // MiReKyouReps.FindMiReKyou の結果に含まれる ID しか残さないが、5フラグが全て false だと
-// SQL の射影が1本も組み立てられず空になるため（mi_repository_sqlite3_impl.go の
+// SQL の SELECT が1つも組み立てられず空になるため（mi_repository_sqlite3_impl.go の
 // sqlSegments が空）。スキーマには「最低1つ立てろ」と書いてあるが、
 // 実利用の AI は 0件を「先週はタスクが無かった」と読んだ（実利用のレビュー）。
 //
-// rep_types の綴り違いには有効値つきの警告が出るのに、こちらだけ無言なのは非対称でもある。
+// rep_types の綴り違いには有効値つきの警告が出るのに、こちらだけ何も出ないのは不ぞろいでもある。
 func forMiWithoutProjectionWarning(query *find.FindQuery) string {
 	if !query.ForMi {
 		return ""
@@ -714,12 +714,12 @@ func forMiWithoutProjectionWarning(query *find.FindQuery) string {
 		"A zero count from this query means nothing about whether tasks exist"
 }
 
-// miSortTypeIgnoredWarning は「mi_sort_type を指定したのに、それが指す射影を
+// miSortTypeIgnoredWarning は「mi_sort_type を指定したのに、それに対応する行を
 // 立てていない」ときの案内を返す。該当しなければ空文字。
 //
 // mi_sort_type は並び順の名前をしているが、実際は **カレンダー範囲・時間帯・曜日を
-// 照合する時刻軸** も決める(find_filter.go の refilterOverriddenKyousForMi)。
-// 対応する include_*_mi が立っていないとその軸には切り替わらず、指定は黙って無視され、
+// どの時刻で判定するか** も決める(find_filter.go の refilterOverriddenKyousForMi)。
+// 対応する include_*_mi が立っていないとその時刻には切り替わらず、指定はエラーを出さずに無視され、
 // **件数だけが変わる**。実測では同じ1週間が limit_time 指定と
 // estimate_start_time 指定で別の件数になった(実利用のレビュー)。
 // 週次の集計をこれで作ると、間違いに気づく手がかりが一つも無い。
@@ -727,7 +727,7 @@ func miSortTypeIgnoredWarning(query *find.FindQuery) string {
 	if !query.ForMi || query.MiSortType == "" {
 		return ""
 	}
-	// mi_sort_type が要求する射影と、それを立てるフラグの対応。
+	// mi_sort_type が必要とする行と、その行を出すフラグの対応。
 	required := map[string]struct {
 		flag  bool
 		field string
@@ -746,25 +746,25 @@ func miSortTypeIgnoredWarning(query *find.FindQuery) string {
 		string(query.MiSortType), needed.field, needed.field)
 }
 
-// miProjectionDataTypes は Mi / MiReKyou の射影名の全集合。
+// miProjectionDataTypes は Mi / MiReKyou の、検索結果での data_type 名の全部。
 // knownMCPDataTypes が既知として通す値のうち、for_mi を立てないと出てこないもの。
 var miProjectionDataTypes = slices.Concat(
 	mcpEntityDataTypeProjections["mi"],
 	mcpEntityDataTypeProjections["mirekyou"],
 )
 
-// mcpEntityDataTypeProjections は「エンティティ名 → その記録が検索結果に出るときの射影名」の表
+// mcpEntityDataTypeProjections は「エンティティ名 → その記録が検索結果に出るときの data_type 名」の表
 // find.EntityDataTypeProjections の別名（同じ map。表を2つ持たない。ADR-0611 / ADR-0623）。
-// 経緯と語彙の説明は向こうのコメント。data_types による rep の刈り込みも同じ表から引くので、
+// 経緯と値の説明は定義元のコメント。data_types による rep の絞り込みも同じ表を参照するので、
 // 下の層（api/find）へ移した。
 var mcpEntityDataTypeProjections = find.EntityDataTypeProjections
 
 // expandMCPDataTypes は data_types の各値のうちエンティティ名（timeis / mi / mirekyou）を
-// その全射影へ展開する。nil は nil（未使用）、空は空（0件指定）のまま。重複は落とし、順序は保つ。
+// 対応する全部の data_type へ展開する。nil は nil（未使用）、空は空（0件指定）のまま。重複は除き、順序は保つ。
 //
 // 警告側（collectMCPUnknownValueWarnings）には展開前の値を渡すこと。miProjectionWarning は
-// 「射影名を明示したのに for_mi が無い」を見るもので、素の mi は全射影を含むので
-// 潰し込み後も「タスク1件 = 1行」になり、その警告は当てはまらない。
+// 「mi_create などを明示したのに for_mi が無い」を見るもので、mi だけの指定は全部を含むので
+// 1件にまとめた後も「タスク1件 = 1行」になり、その警告は当てはまらない。
 func expandMCPDataTypes(dataTypes []string) []string {
 	if dataTypes == nil {
 		return nil
@@ -793,14 +793,14 @@ func expandMCPDataTypes(dataTypes []string) []string {
 
 // collectMCPUnmatchedIDWarnings は query.ids のうち検索結果に1件も現れなかった ID を警告にする。
 //
-// tags / reps / rep_types / data_types は照合用の一覧があるので綴り違いを名指しできるが、
+// tags / reps / rep_types / data_types は比較用の一覧があるので綴り違いを具体的に指摘できるが、
 // ID には「全 ID 一覧」が無い（数十万件の主キーを毎リクエスト集めることになる）。代わりに
 // 「要求した ID − 結果に出た ID」を取る。存在しないのか、最新版が削除済みなのか、
-// 他の条件（期間・タグ）で落ちたのかは検索からは区別できないので、**区別できないことを言う**
+// 他の条件（期間・タグ）で除外されたのかは検索からは区別できないので、**区別できないことを言う**
 // （entityNotFoundMessage と同じ判断。ADR-0611）。列挙は20件で打ち切る。
 //
 // 渡す kyous はリクエストレベル絞り込み（data_types / num / idf_kinds）の**前**の結果。
-// 絞り込みで落ちた ID まで「一致なし」と言うと、data_types を付けた瞬間に大量の誤警告になる。
+// 絞り込みで除外された ID まで「一致なし」と言うと、data_types を付けた瞬間に大量の誤警告になる。
 func collectMCPUnmatchedIDWarnings(query *find.FindQuery, kyous []reps.Kyou) []string {
 	if query == nil || len(query.IDs) == 0 {
 		return nil
@@ -838,7 +838,7 @@ func collectMCPUnmatchedIDWarnings(query *find.FindQuery, kyous []reps.Kyou) []s
 		len(missing), len(requested), strings.Join(listed, ", "), suffix)}
 }
 
-// semanticSearchWarnings は、意味検索で探せなかった・探し切れなかったことを知らせる文を返す。
+// semanticSearchWarnings は、意味検索で探せなかった・探し切れなかったことを伝える文を返す。
 // どちらも結果だけでは「近い記録が無い」と区別が付かない。
 func semanticSearchWarnings(report semantic_search.Report) []string {
 	if report.IsUnavailable {
@@ -866,30 +866,30 @@ func uniqueStringsInOrder(values []string) []string {
 	return out
 }
 
-// miProjectionWarning は「Mi の射影名で絞ったのに for_mi を立てていない」ときの案内を返す。
+// miProjectionWarning は「mi_create などの名前で絞ったのに for_mi を立てていない」ときの案内を返す。
 // 該当しなければ空文字。
 //
-// Mi の5射影は for_mi を立てたときだけ残る（find_filter.go の
+// Mi の5つの行（mi_create など）は for_mi を立てたときだけ残る（find_filter.go の
 // `isMiData := strings.HasPrefix(DataType, "mi") && ForMi`）。立てないと
-// compareKyouEntryPriority が代表1件へ潰し、_start 優先→DataType辞書昇順なので
+// compareKyouEntryPriority が代表1件にまとめ、_start 優先→DataType辞書昇順なので
 // mi_check < mi_create。しかも MI.IS_CHECKED は NOT NULL で mi_check 行は全 Mi に
 // 必ず存在するため、**mi_create はめったに生き残らない**。
-// ただし「絶対に出ない」ではない —— CREATE_TIME が窓の中で UPDATE_TIME が窓の外にある Mi
-// （作ったあと窓の外で更新したもの）は mi_create が代表として残る。実測でも素の日付検索に
-// mi_create が出る（ある日の本番で、1週間の窓にせいぜい数件）。**「0件だから作っていない」と読ませないこと。**
-// data_types は検索後の後段フィルタなので、既知の値なのに警告ゼロで件数が激減していた
+// ただし「絶対に出ない」ではない —— CREATE_TIME が期間の中で UPDATE_TIME が期間の外にある Mi
+// （作ったあと期間の外で更新したもの）は mi_create が代表として残る。実測でも日付だけの検索に
+// mi_create が出る（ある日の本番で、1週間の期間にせいぜい数件）。**「0件だから作っていない」と読ませないこと。**
+// data_types は検索のあとに掛けるフィルタなので、既知の値なのに警告ゼロで件数が激減していた
 // （実利用レビュー）。
 //
-// 潰し込み自体は外さない（外すと素の検索で1つの Mi が最大5件に増え、
+// 1件にまとめる処理自体は外さない（外すと通常の検索で1つの Mi が最大5件に増え、
 // 全クライアントの件数とページングが変わる）。ForMi を勝手に立てることもしない
 // （ForMi は検索対象を Mi/MiReKyou へ**限定**するので、
-// data_types:["mi_create","kmemo"] のような指定が黙って壊れる）。
+// data_types:["mi_create","kmemo"] のような指定の kmemo がエラーも出ずに消える）。
 func miProjectionWarning(query *find.FindQuery, dataTypes []string) string {
 	if query.ForMi {
 		return ""
 	}
-	// 既知の射影名だけを見る。接頭辞で判定すると、プラグインが名乗る
-	// "mi" 始まりの data_type まで巻き込む。
+	// 既知の名前（mi_create など）だけを見る。プレフィックスで判定すると、プラグインが使う
+	// "mi" 始まりの data_type まで対象になってしまう。
 	projections := []string{}
 	for _, dataType := range dataTypes {
 		if slices.Contains(miProjectionDataTypes, dataType) {
@@ -910,10 +910,10 @@ func miProjectionWarning(query *find.FindQuery, dataTypes []string) string {
 		strings.Join(projections, ", "))
 }
 
-// collectMCPUnknownValueWarnings は「綴り違いのフィルタ値が黙って0件になる」問題（指摘 S7）への
-// 防御。rep_types / tags / hide_tags / timeis_tags / reps / data_types の各値を既知集合と照合し、
+// collectMCPUnknownValueWarnings は「綴り違いのフィルタ値が、エラーも出ずに0件になる」問題（指摘 S7）への
+// 対策。rep_types / tags / hide_tags / timeis_tags / reps / data_types の各値を既知の値の一覧と比較し、
 // 見つからなかった値を警告として列挙する。エラーにはしない（実在するが期間内に該当が無い、
-// という正当な0件と同じ経路を壊さないため）。照合用一覧の取得に失敗したときも
+// という正当な0件と同じ場合まで失敗にしないため）。比較用の一覧の取得に失敗したときも
 // リクエストは失敗させず、検証をスキップした旨だけ警告する。
 func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.GkillRepositories, query *find.FindQuery, dataTypes []string) []string {
 	warnings := []string{}
@@ -943,7 +943,7 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 	tagNamesToCheck += len(query.Tags) + len(query.HideTags) + len(query.TimeIsTags)
 	if tagNamesToCheck > 0 {
 		// 検証には対象の生死を問わない一覧を使う。GetAllTagNames は対象が削除済みの
-		// タグを落とすので、include_deleted_data で削除済みを開いた検索に
+		// タグを除外するので、include_deleted_data で削除済みを開いた検索に
 		// 「未知のタグ」という誤った警告が出てしまう。
 		allTagNames, err := repositories.GetAllTagNamesIncludingDeletedTargets(ctx)
 		if err != nil {
@@ -1020,22 +1020,22 @@ func collectMCPUnknownValueWarnings(ctx context.Context, repositories *reps.Gkil
 	return warnings
 }
 
-// livePlayingTimeIsCandidates は付随 TimeIs の母集合から削除済みを落とす。
+// livePlayingTimeIsCandidates は付随 TimeIs の候補から削除済みを除外する。
 //
-// **削除済みの除外はここでしか行われない。** FindTimeIs は rep の直叩きで、
+// **削除済みの除外はここでしか行われない。** FindTimeIs は rep を直接呼び出していて、
 // GenerateFindSQLCommon も TimeIsRepositories も IS_DELETED を一切見ない。
-// gkill で削除済みを落としているのは find_filter.go の Kyou 集約だけで、
+// gkill で削除済みを除外しているのは find_filter.go の Kyou 集約だけで、
 // 付随 TimeIs の経路はそこを通らない（Web はクライアントが playing_time 検索を投げ、
-// 共有ページは FindFilter.FindKyous を通るので、どちらも落ちている。独自走査はMCPだけ）。
+// 共有ページは FindFilter.FindKyous を通るので、どちらも除外されている。独自スキャンはMCPだけ）。
 //
-// 落とさないと「終了記録ごと消した未終了の打刻」が、開始時刻以降のあらゆる記録へ
+// 除外しないと「終了記録ごと消した未終了の打刻」が、開始時刻以降のあらゆる記録へ
 // 永久に付く。timeIsCoversMoment が EndTime==nil を「まだ走っている」と扱うためで、
 // 削除されたことは EndTime には現れない。
 //
-// find_filter.go の「IsDeleted は使わないこと」は *FindQuery の旗として* 使うなという話
+// find_filter.go の「IsDeleted は使わないこと」は *FindQuery のフラグとして* 使うなという意味
 // （git_commit_log が IsDeleted=true を「削除済みのみ検索」の逆の意味で読むため）。
 // レコードの .IsDeleted を読むのは同ファイルの削除済み除外が現にやっていること。
-// 呼び出し側は OnlyLatestData:true で引くので、ID ごと最新版1件へ畳んだ後を受け取る。
+// 呼び出し側は OnlyLatestData:true で引くので、ID ごと最新バージョン1件へまとめた後を受け取る。
 func livePlayingTimeIsCandidates(found []reps.TimeIs) []reps.TimeIs {
 	live := make([]reps.TimeIs, 0, len(found))
 	for _, timeis := range found {
@@ -1051,7 +1051,7 @@ func livePlayingTimeIsCandidates(found []reps.TimeIs) []reps.TimeIs {
 // EndTime が nil の打刻は「まだ終わっていない」ので開始時刻より後をすべて覆う。
 // 判定の意味は playing_time の SQL（START_TIME <= ? AND (? <= END_TIME OR END_TIME IS NULL)）
 // と揃えてある。違うのは削除済みの扱いだけで、それは呼び出し前に
-// livePlayingTimeIsCandidates が落とす。
+// livePlayingTimeIsCandidates が除外する。
 func timeIsCoversMoment(timeis reps.TimeIs, moment time.Time) bool {
 	// SQL は両端を含む(>= と <=)ので、ここも含める。排他にすると、
 	// 打刻と同じ時刻に書かれた記録(KFTL で打刻と本文を一度に書いたときなど)が
@@ -1068,9 +1068,9 @@ func timeIsCoversMoment(timeis reps.TimeIs, moment time.Time) bool {
 // partialMapFilterWarning は地図条件の3値（map_latitude / map_longitude / map_radius）が揃っていない
 // ときの案内を返す。該当しなければ空文字。
 //
-// FindQuery.HasMapFilter は3値が全部非 nil のときだけ真で、欠けると地図条件ごと**黙って無視**される
+// FindQuery.HasMapFilter は3値が全部非 nil のときだけ true で、欠けると地図条件ごと**エラーを出さずに無視**される
 // （map_latitude だけ渡しても通常検索と同じ件数が返る。実利用報告）。MCP（Node）は入口で
-// 拒否するので、ここは API を直接叩く経路のための網。単位（メートル）もここで言う。
+// 拒否するので、ここは API を直接呼び出す経路のための確認。単位（メートル）もここで言う。
 func partialMapFilterWarning(query *find.FindQuery) string {
 	if query == nil || query.HasMapFilter() {
 		return ""
@@ -1100,10 +1100,10 @@ func partialMapFilterWarning(query *find.FindQuery) string {
 		strings.Join(present, " / "), strings.Join(missing, " / "))
 }
 
-// unknownMiBoardNameWarnings は query.mi_board_name が板一覧に無いときの案内を返す。
+// unknownMiBoardNameWarnings は query.mi_board_name がボード一覧に無いときの案内を返す。
 //
-// tags / reps / rep_types / data_types には未知値の警告があるのに板名だけ無く、綴り違いが
-// 警告ゼロで 0 件になっていた（実利用報告）。照合は完全一致（板名は大文字小文字を区別する）。
+// tags / reps / rep_types / data_types には未知値の警告があるのにボード名だけ無く、綴り違いが
+// 警告ゼロで 0 件になっていた（実利用報告）。比較は完全一致（ボード名は大文字小文字を区別する）。
 // 一覧の取得に失敗したときはリクエストを失敗させず、検証を飛ばした旨だけ返す。
 func unknownMiBoardNameWarnings(ctx context.Context, repositories *reps.GkillRepositories, query *find.FindQuery) []string {
 	if query == nil || query.MiBoardName == nil || *query.MiBoardName == "" {
@@ -1120,12 +1120,12 @@ func unknownMiBoardNameWarnings(ctx context.Context, repositories *reps.GkillRep
 }
 
 // pluginManifestRepNameHint は query.reps の値が「プラグインの manifest の rep_name」に一致するが、
-// そのプラグインの記録が別の rep 名（get_rep_name の申告値）を名乗っているときの案内を返す。
+// そのプラグインの記録が別の rep 名（get_rep_name が返す値）を使っているときの案内を返す。
 // 一致しなければ空文字。
 //
-// zip の Git リポジトリを束ねるプラグインは manifest に "ArchivedGit" と名乗りつつ、Kyou の rep_name は
+// zip の Git リポジトリをまとめるプラグインは manifest に "ArchivedGit" と書きつつ、Kyou の rep_name は
 // リポジトリ名。get_plugin_list の rep_name をそのまま query.reps へ渡すと必ず 0 件だった（実利用報告）。
-// 綴りは合っているので「綴りを確かめろ」では直せない —— 使う値の在処を名指しする。
+// 綴りは合っているので「綴りを確かめろ」では直せない —— 使う値がどこにあるかを具体的に示す。
 func pluginManifestRepNameHint(ctx context.Context, repositories *reps.GkillRepositories, value string) string {
 	for _, pluginRep := range repositories.PluginReps {
 		manifest := pluginRep.GetManifest()

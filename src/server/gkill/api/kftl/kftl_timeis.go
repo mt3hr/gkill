@@ -36,7 +36,7 @@ func newKFTLTimeIsRequest(requestID string, ctx *KFTLStatementLineContext) *kftl
 }
 
 // ValidateContent はタイトルの無い打刻を入力エラーにする（旧 Web の ERR900016 と同じ文言）。
-// 通常は start 行の requireNextLineText が先に止める。ここは保存マーカーの穴（ADR-0508）のような
+// 通常は start 行の requireNextLineText が先に止める。ここは保存マーカーの不具合（ADR-0508）のような
 // 経路でタイトル空のまま届いたときの防御線。
 func (r *kftlTimeIsRequest) ValidateContent() error {
 	if r.title == "" {
@@ -121,7 +121,7 @@ func newKFTLStartTimeIsStatementLine(lineText string, ctx *KFTLStatementLineCont
 }
 
 func (l *kftlStartTimeIsStatementLine) ApplyThisLineToRequestMap(_ context.Context, requestMap *KFTLRequestMap) error {
-	// タイトル・開始日時・終了日時の3行が要る。1行も無ければ無言で0件だった。
+	// タイトル・開始日時・終了日時の3行が要る。1行も無ければ警告も出さずに0件だった。
 	if err := requireNextLineText(l.ctx); err != nil {
 		return err
 	}
@@ -316,7 +316,7 @@ func newKFTLStartTimeIsStartStatementLine(lineText string, ctx *KFTLStatementLin
 }
 
 func (l *kftlStartTimeIsStartStatementLine) ApplyThisLineToRequestMap(_ context.Context, requestMap *KFTLRequestMap) error {
-	// 開始ラベルの行が無いと無言で0件になり、なぜ作られなかったのか分からない。
+	// 開始ラベルの行が無いと警告も出ずに0件になり、なぜ作られなかったのか分からない。
 	if err := requireNextLineText(l.ctx); err != nil {
 		return err
 	}
@@ -353,10 +353,10 @@ func (l *kftlTimeIsStartTitleStatementLine) GetStatementLineText() string       
 // endTargetIDInheritingPrototype は打刻終了4行（ーえ / ーいえ / ーたえ / ーいたえ）の target_id を決める。
 //
 // 他の記録型（`ーち` の newKFTLStartTimeIsStatementLine など）と同じく、直前の行がプロトタイプ
-// （`？時刻` / `。タグ` の置き場所）ならその ID を引き継ぎ、requestMap.Set がプロトタイプの関連時刻・タグを
+// （`？時刻` / `。タグ` を一時的に持つ行）ならその ID を引き継ぎ、requestMap.Set がプロトタイプの関連時刻・タグを
 // 終了リクエストへ移す。`？18:00` / `ーいたえ` / `X` で 18:00 に終わるのはこれによる（旧 TS の終了4行も同じだった）。
-// 2026-09-16 まで Go の終了4行だけが常に新しい UUID を採っていて、関連時刻のプロトタイプが宙に浮き、
-// ADR-0508 の「付け先の無いメタ情報」で行エラーになっていた（それ以前は黙って「今」で終わっていた）。
+// 2026-09-16 まで Go の終了4行だけが常に新しい UUID を採っていて、関連時刻のプロトタイプが行き場を失い、
+// ADR-0508 の「付け先の無いメタ情報」で行エラーになっていた（それ以前は、エラーも出さずに「今」で終わっていた）。
 func endTargetIDInheritingPrototype(ctx *KFTLStatementLineContext) string {
 	if prevLine := ctx.GetPrevLine(); prevLine != nil && prevLine.GetContext().ThisIsPrototype {
 		return prevLine.GetContext().ThisStatementLineTargetID
@@ -375,12 +375,12 @@ func configOf(base *KFTLRequestBase) *user_config.ApplicationConfig {
 // playingTimeIsQueryFromConfig は「いま走っている打刻」を探す検索条件を作る。
 //
 // 設定の playing 検索条件（`playing_timeis_json_data` の `playing_timeis_find_kyou_query`）が
-// あれば、TS の `generate_playing_timeis_query` が写すのと同じ欄
+// あれば、TS の `generate_playing_timeis_query` が反映するのと同じ欄
 // （words / words_and / not_words / tags / tags_and）と、タグ構造の `is_force_hide` から
-// 組んだ非表示タグを写す。2026-09-15 まで Web だけが設定条件を適用し、Wear / MCP 経由の
+// 組んだ非表示タグを反映する。2026-09-15 まで Web だけが設定条件を適用し、Wear / MCP 経由の
 // `/end` は全 rep から探していたので、条件で絞っている利用者は経路ごとに終わる打刻が
 // 違っていた（ADR-0507）。rep 名では絞らない（TS も `reps = null`）。
-// 設定が無い・壊れているときは従来どおり「実行中の打刻すべて」。
+// 設定が無い・不正なときは従来どおり「実行中の打刻すべて」。
 func playingTimeIsQueryFromConfig(applicationConfig *user_config.ApplicationConfig, playingNow time.Time) *find.FindQuery {
 	query := &find.FindQuery{
 		PlayingTime:    &playingNow,
@@ -399,7 +399,7 @@ func playingTimeIsQueryFromConfig(applicationConfig *user_config.ApplicationConf
 	if len(wrapper.PlayingTimeIsFindKyouQuery) == 0 || string(wrapper.PlayingTimeIsFindKyouQuery) == "null" {
 		return query
 	}
-	// 保存された条件は世代がまばら（use_* を持つ旧形式が残りうる）ので、null 意味論へ揃えてから読む
+	// 保存された条件は新旧の形式が混ざっている（use_* を持つ旧形式が残りうる）ので、null の扱いへ揃えてから読む
 	migrated, _, err := find.MigrateLegacyFindQueryJSON(wrapper.PlayingTimeIsFindKyouQuery)
 	if err != nil {
 		return query
@@ -419,14 +419,14 @@ func playingTimeIsQueryFromConfig(applicationConfig *user_config.ApplicationConf
 
 // findPlayingTimeIsEntries は「いま走っている打刻」を、設定の playing 検索条件で絞って返す。
 //
-// 語の条件は rep の SQL が見るが、**タグ・非表示タグは Kyou 検索の層（api.FindFilter）でしか効かない**。
+// 語の条件は rep の SQL が見るが、**タグ・非表示タグは Kyou 検索の処理（api.FindFilter）でしか適用されない**。
 // そこで、条件にタグが含まれるときは閉包 FindKyous（ハンドラが渡す）で同じ条件の Kyou を引き、
-// その ID 集合と rep の結果を突き合わせる。閉包が無い（テスト・直叩き）ときは語だけで絞る。
+// その ID 集合と rep の結果を比較する。クロージャが無い（テスト・直接の呼び出し）ときは語だけで絞る。
 //
 // **返す並びは開始時刻の新しい順（同着は ID 昇順）で、削除済みは含めない。** 呼び出し側（`ーえ` / `ーたえ` 系）は
 // 先頭から一致した1件だけを終えるので、この並びがそのまま「どの打刻を終えるか」になる。
-// `TimeIsReps.FindTimeIs` は順序を保証せず（map 由来で毎回変わる）、削除済みも落とさない。
-// 2026-09-15 の Go 寄せ（ADR-0507）まで Web は `get_kyous` の並び（RelatedTime 降順・削除済み除外）に乗っていて
+// `TimeIsReps.FindTimeIs` は順序を保証せず（map 由来で毎回変わる）、削除済みも除外しない。
+// 2026-09-15 に解釈を Go へ移す（ADR-0507）まで Web は `get_kyous` の並び（RelatedTime 降順・削除済み除外）に乗っていて
 // 常に最新の1件を終えていたが、Go は不定順の先頭を取っていたので、同じタグの終え忘れが N 件あると
 // いま走っている1件に当たる確率が 1/N になり、削除済みの打刻に終了を書くこともあった（利用者報告。ADR-0509）。
 func findPlayingTimeIsEntries(ctx context.Context, base *KFTLRequestBase) ([]reps.TimeIs, error) {
@@ -453,8 +453,8 @@ func findPlayingTimeIsEntries(ctx context.Context, base *KFTLRequestBase) ([]rep
 	return sortPlayingTimeIsEntries(playingEntries), nil
 }
 
-// sortPlayingTimeIsEntries は削除済みを落とし、開始時刻の新しい順（同着は ID 昇順）に並べる。
-// 鍵は Kyou 検索の並び（find_filter.go の sortResultKyousByKey。timeis_start の RelatedTime は開始時刻）と同じ。
+// sortPlayingTimeIsEntries は削除済みを除き、開始時刻の新しい順（同着は ID 昇順）に並べる。
+// 並べ替えのキーは Kyou 検索の並び（find_filter.go の sortResultKyousByKey。timeis_start の RelatedTime は開始時刻）と同じ。
 // 閉包の有無に関わらず findPlayingTimeIsEntries の出口で必ず通す。
 func sortPlayingTimeIsEntries(entries []reps.TimeIs) []reps.TimeIs {
 	entries = slices.DeleteFunc(entries, func(entry reps.TimeIs) bool { return entry.IsDeleted })
@@ -698,16 +698,16 @@ func newKFTLTimeIsEndByTagRequest(requestID string, ctx *KFTLStatementLineContex
 // addSearchTag は終了対象を探すタグを積む。**本体の Tags（KFTLRequestBase.AddTag）には混ぜない。**
 // 2026-09-16 まで AddTag の override が両方に積んでいて、doBaseRequest が検索タグを
 // 付け先の無い ID（r.RequestID は新規 UUID で Kyou は無い）へ Tag 行として書き、終了に成功するたびに
-// 宙に浮いた Tag が1行増えていた。Analyze の Tags にも載るので、タグ木に無い語を検索タグに書くと
+// どこにも付いていない Tag が1行増えていた。Analyze の Tags にも載るので、タグ木に無い語を検索タグに書くと
 // Web で「未知タグ」の確認が余計に出ていた。旧 TS は add_target_tag_name を別に持っていた。
 func (r *kftlTimeIsEndByTagRequest) addSearchTag(tag string) {
 	r.searchTags = append(r.searchTags, tag)
 }
 
 // ValidateContent はタグの行を書かなかった打刻終了を入力エラーにする。
-// searchTags が空だと DoRequest の照合はどの打刻とも一致せず、
+// searchTags が空だと DoRequest の比較はどの打刻とも一致せず、
 // 「終了対象の打刻が存在しませんでした」という**原因と違う**エラーになっていた
-// （if-exist 版では無言で0件）。打ち間違いとして名指しする。
+// （if-exist のほうでは警告も出さずに0件）。打ち間違いだと具体的に示す。
 // 2026-09-15 まで DoRequest だけが見ていて、Analyze（ピンク）には出なかった。
 func (r *kftlTimeIsEndByTagRequest) ValidateContent() error {
 	if len(r.searchTags) == 0 {
@@ -754,7 +754,7 @@ outer:
 		return nil
 	}
 
-	// タイトル指定版と同じ理由で、終了対象が見つかってから書く
+	// タイトルで指定するほうと同じ理由で、終了対象が見つかってから書く
 	if err := r.doBaseRequest(ctx, r.RequestID, r.GetRelatedTime()); err != nil {
 		return err
 	}

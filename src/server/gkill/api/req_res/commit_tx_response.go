@@ -19,6 +19,6 @@ type CommitTxResponse struct {
 type CommittedRecord struct {
 	ID       string `json:"id"`
 	DataType string `json:"data_type"`
-	// Updated は新規作成ではなく既存レコードの新しい版であることを表す（打刻の終了など）。
+	// Updated は新規作成ではなく既存レコードの新しいバージョンであることを表す（打刻の終了など）。
 	Updated bool `json:"updated"`
 }

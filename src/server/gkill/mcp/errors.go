@@ -2,7 +2,7 @@
 //
 // 2026-09-20 に Node.js 実装（旧 src/mcp、最終コミットは ADR-0631 参照）を Go へ移したもので、
 // ファイルは旧 lib/*.mjs と 1:1 に対応する（errors.go ← errors.mjs …）。
-// 応答のバイト列を旧実装と一致させるため、値は jsonobj（順序つき JSON）で持ち回る。
+// 応答のバイト列を旧実装と一致させるため、値は jsonobj（順序つき JSON）のまま受け渡す。
 //
 // 編集前に読む: .claude/skills/gkill-mcp/SKILL.md
 package mcp
@@ -28,7 +28,7 @@ func (e *GkillApiError) Error() string {
 }
 
 // NewGkillApiError は detail 付きのエラーを作る。detail は nil / *jsonobj.Object のほか、
-// gkill の応答（*jsonobj.Object）や Go の struct（jsonobj.FromGo で写す）を受ける。
+// gkill の応答（*jsonobj.Object）や Go の struct（jsonobj.FromGo で変換する）を受ける。
 func NewGkillApiError(message string, detail any) *GkillApiError {
 	return &GkillApiError{Message: message, Detail: toDetailObject(detail)}
 }
@@ -74,7 +74,7 @@ func DetailField(err error) (string, bool) {
 	return apiErr.Detail.String("field")
 }
 
-// IsPlainObject は値が JS の「素のオブジェクト」（null でも配列でもないオブジェクト）か。
+// IsPlainObject は値が JS の「普通のオブジェクト」（null でも配列でもないオブジェクト）か。
 func IsPlainObject(value any) bool {
 	o, ok := value.(*jsonobj.Object)
 	return ok && o != nil

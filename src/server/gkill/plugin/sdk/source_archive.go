@@ -1,18 +1,18 @@
 package sdk
 
-// 取り込み元のログを、プラグインのフォルダへ写して残す（source_archive）。
+// 取り込み元のログを、プラグインのフォルダへコピーして残す（source_archive）。
 //
 // Claude Code・Codex・Antigravity・VRChat は、自分のログを期間で消す（または利用者が消す）。
 // プラグインは元のログを読んで記録にしているので、元が消えると記録も一覧から消える。
-// そこで構築のたびに、取り込み元のファイルを <プラグインのフォルダ>/source_archive/ へ写しておき、
-// 元が消えたファイルだけ、写しを代わりに読ませる。
+// そこで構築のたびに、取り込み元のファイルを <プラグインのフォルダ>/source_archive/ へコピーしておき、
+// 元が消えたファイルだけ、コピーを代わりに読ませる。
 //
-// 写しを「元と並べて読ませる」のではなく「元が無いものだけ読ませる」のは、同じログを2つ読ませないため。
+// コピーを「元と並べて読ませる」のではなく「元が無いものだけ読ませる」のは、同じログを2つ読ませないため。
 // ただし書き換えられる索引（Codex のスレッド名の表・Antigravity の会話タイトルの DB）は、元から消えた行を
-// 写しに残す（ArchiveMerge）ので、元があっても写しを読ませる。プラグインは写しを先に、元を後に読む（元が勝つ）。
+// コピーに残す（ArchiveMerge）ので、元があってもコピーを読ませる。プラグインはコピーを先に、元を後に読む（元を優先する）。
 // 並べると、同じ会話・同じスレッドがプラグインごとの重複の扱い（大きいほうを採る・後から入れたほうで上書きする）に
 // 委ねられ、片方を消したときに記録ごと消える作りのプラグインもある。元が消えた周回では、プラグインからは
-// 「元のパスが消え、写しのパスが現れた」ように見えるので、どのプラグインも既存の削除と取り込みの処理で入れ替わる。
+// 「元のパスが消え、コピーのパスが現れた」ように見えるので、どのプラグインも既存の削除と取り込みの処理で入れ替わる。
 //
 // 設計と却下案: documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md
 
@@ -31,44 +31,44 @@ import (
 
 const (
 	// ConfigKeyArchiveSources は config.json の「取り込み元のログを保管する」のキー（真偽値）。
-	// キーが無い config.json は保管しない（黙ってディスクを使い始めないため）。既定の雛形には true で書く。
+	// キーが無い config.json は保管しない（利用者が気づかないうちにディスクを使い始めないため）。デフォルトの雛形には true で書く。
 	ConfigKeyArchiveSources = "archive_sources"
 
 	// SourceArchiveDirName は保管先のフォルダ名（プラグインのフォルダの直下）。
 	// gkill_server の plugin uninstall / setup はプラグインを外してもこのフォルダを消さない（plugin_install.go）。
 	SourceArchiveDirName = "source_archive"
 
-	// archiveTempMarker は書きかけの写しの名前の印。読ませない。
+	// archiveTempMarker は書きかけのコピーの名前に付ける文字列。読ませない。
 	archiveTempMarker = ".gkill-archive-tmp-"
-	// archiveTempMaxAge を過ぎた書きかけは、殺されたプロセスの残りとみなして消す。
+	// archiveTempMaxAge を過ぎた書きかけは、強制終了されたプロセスの残りとみなして消す。
 	archiveTempMaxAge = 6 * time.Hour
 	// archiveMaxReportedErrors は報告に載せる失敗の数（残りは件数だけ）。
 	archiveMaxReportedErrors = 5
 )
 
-// ArchiveMode はファイルの写し方。
+// ArchiveMode はファイルのコピーの仕方。
 type ArchiveMode int
 
 const (
-	// ArchiveSkip は写さない。
+	// ArchiveSkip はコピーしない。
 	ArchiveSkip ArchiveMode = iota
-	// ArchiveAppendOnly は追記だけされるログ。元が大きくなったときだけ写し、写しを縮めない
+	// ArchiveAppendOnly は追記だけされるログ。元が大きくなったときだけコピーし、コピーを縮めない
 	// （元が切り詰められても、長いほうを残す）。
 	ArchiveAppendOnly
 	// ArchiveReplace は書き換えられる小さなファイル（サブエージェントの .meta.json）。
-	// 元の更新時刻か大きさが写しと違えば写し直す。
+	// 元の更新時刻か大きさがコピーと違えばコピーし直す。
 	ArchiveReplace
 	// ArchiveMerge は行が消えることのある索引（スレッド名の表・会話タイトルの DB）。毎回 Merge を呼び、
-	// 元の行を写しへ合わせ込む（元から消えた行も写しに残す）。写しは元があっても読ませる（PrepareSources）。
+	// 元の行をコピーへ統合する（元から消えた行もコピーに残す）。コピーは元があっても読ませる（PrepareSources）。
 	ArchiveMerge
 )
 
-// ArchiveRule は1ファイルの写し方。
+// ArchiveRule は1ファイルのコピーの仕方。
 type ArchiveRule struct {
 	Mode ArchiveMode
-	// Merge は ArchiveMerge の合わせ込み。archived は写しのパス（無ければ作る）。写しを変えたら true。
+	// Merge は ArchiveMerge の統合。archived はコピーのパス（無ければ作る）。コピーを変えたら true。
 	// 構築のたびに呼ぶので、変わった行だけを書くこと。2つのプロセス（常駐ビルダと generate_plugin_cache）から
-	// 同時に呼ばれても壊れない書き方にすること（SQLite のトランザクション・1行ずつの追記）。
+	// 同時に呼ばれても内容が破損しない書き方にすること（SQLite のトランザクション・1行ずつの追記）。
 	Merge func(src string, archived string) (bool, error)
 }
 
@@ -76,13 +76,13 @@ type ArchiveRule struct {
 type ArchiveReport struct {
 	// Enabled は保管がオンだったか。
 	Enabled bool
-	// Copied は今回写したファイルの数。
+	// Copied は今回コピーしたファイルの数。
 	Copied int
-	// Archived は保管先にある写しの数。
+	// Archived は保管先にあるコピーの数。
 	Archived int
-	// Substituted は元が消えていて、写しを代わりに読ませたファイルの数（ArchiveMerge の写しは数えない）。
+	// Substituted は元が消えていて、コピーを代わりに読ませたファイルの数（ArchiveMerge のコピーは数えない）。
 	Substituted int
-	// Err は写せなかった・保管先を読めなかった理由（先頭の数件）。失敗しても構築は続ける。
+	// Err はコピーできなかった・保管先を読めなかった理由（先頭の数件）。失敗しても構築は続ける。
 	Err error
 }
 
@@ -142,14 +142,14 @@ func ArchiveSourcesFromForm(form map[string]string) (enabled bool, ok bool) {
 
 // PrepareSources は構築の先頭で呼ぶ。
 //
-//   - enabled なら、src の中で rule が受け取るファイルを保管先へ写す
-//   - 保管先の写しのうち、元のファイルがもう無いものと ArchiveMerge の写しを src.Files に足して返す。
+//   - enabled なら、src の中で rule が受け取るファイルを保管先へコピーする
+//   - 保管先のコピーのうち、元のファイルがもう無いものと ArchiveMerge のコピーを src.Files に足して返す。
 //     **保管がオフでも読む**（オフにしても、すでに保管した記録は一覧から消えない。要らなければ保管先を消す）。
-//     ArchiveMerge の写しは元と並ぶので、プラグインは InArchive で見分けて写しを先に読む
-//   - 返す src の Exclude に保管先を入れる。プラグインの走査は ShouldSkipDir で保管先を辿らないこと
-//     （取り込み元の指定が保管先を含むほど広いと、写しを元と並べて読んでしまう）
+//     ArchiveMerge のコピーは元と両方が返るので、プラグインは InArchive で見分けてコピーを先に読む
+//   - 返す src の Exclude に保管先を入れる。プラグインのスキャンは ShouldSkipDir で保管先をたどらないこと
+//     （取り込み元の指定が保管先を含むほど広いと、コピーを元と一緒に読んでしまう）
 //
-// 失敗（写せない・保管先が読めない）は report.Err に入れて返すだけで、構築は止めない。
+// 失敗（コピーできない・保管先が読めない）は report.Err に入れて返すだけで、構築は止めない。
 func PrepareSources(pluginDir string, src ExpandedSource, enabled bool, rule func(path string) ArchiveRule) (ExpandedSource, ArchiveReport) {
 	report := ArchiveReport{Enabled: enabled}
 	archiveDir := SourceArchiveDir(pluginDir)
@@ -180,7 +180,7 @@ func PrepareSources(pluginDir string, src ExpandedSource, enabled bool, rule fun
 	return src, report
 }
 
-// ShouldSkipDir は走査がこのフォルダを辿らないべきかを返す（PrepareSources が入れた保管先）。
+// ShouldSkipDir はスキャンがこのフォルダをたどらないべきかを返す（PrepareSources が入れた保管先）。
 func (s ExpandedSource) ShouldSkipDir(dir string) bool {
 	for _, excluded := range s.Exclude {
 		if samePath(dir, excluded) {
@@ -190,7 +190,7 @@ func (s ExpandedSource) ShouldSkipDir(dir string) bool {
 	return false
 }
 
-// InArchive は path が保管先の写しかを返す（ArchiveMerge の写しを元より先に読ませる並べ替えに使う）。
+// InArchive は path が保管先のコピーかを返す（ArchiveMerge のコピーを元より先に読ませる並べ替えに使う）。
 func (s ExpandedSource) InArchive(path string) bool {
 	for _, excluded := range s.Exclude {
 		if isInside(path, excluded) {
@@ -200,7 +200,7 @@ func (s ExpandedSource) InArchive(path string) bool {
 	return false
 }
 
-// archiveSources は src の中で rule が受け取るファイルを archiveDir へ写す。写した数を返す。
+// archiveSources は src の中で rule が受け取るファイルを archiveDir へコピーする。コピーした数を返す。
 func archiveSources(archiveDir string, src ExpandedSource, rule func(path string) ArchiveRule) (int, error) {
 	copied := 0
 	var errs []error
@@ -243,7 +243,7 @@ func archiveSources(archiveDir string, src ExpandedSource, rule func(path string
 		}
 		_ = filepath.WalkDir(dir, func(walkPath string, entry fs.DirEntry, err error) error {
 			if err != nil {
-				// 途中の1フォルダが読めなくても続ける（取り込み側の走査と同じ扱い）
+				// 途中の1フォルダが読めなくても続ける（取り込み側のスキャンと同じ扱い）
 				return nil
 			}
 			if entry.IsDir() {
@@ -277,11 +277,11 @@ func archiveSources(archiveDir string, src ExpandedSource, rule func(path string
 	return copied, errors.Join(errs...)
 }
 
-// archiveOne は1ファイルを写す。写したら true。
+// archiveOne は1ファイルをコピーする。コピーしたら true。
 //
 // 一時ファイル（プロセスごとの名前）へ書いてから置き換えるので、常駐ビルダと generate_plugin_cache が
-// 同時に写しても、読む側が書きかけの写しを掴むことはない。置き換えに失敗したら（Windows で相手が開いている）、
-// 次の周回で写し直す。
+// 同時にコピーしても、読む側が書きかけのコピーを読むことはない。置き換えに失敗したら（Windows で相手が開いている）、
+// 次の構築でコピーし直す。
 func archiveOne(src string, info fs.FileInfo, dst string, rule ArchiveRule) (bool, error) {
 	dstInfo, err := os.Stat(dst)
 	exists := err == nil
@@ -315,7 +315,7 @@ func archiveOne(src string, info fs.FileInfo, dst string, rule ArchiveRule) (boo
 		_ = os.Remove(tmp)
 		return false, err
 	}
-	// 写しの更新時刻を元に揃える（ArchiveReplace の比較と、写しを読ませたときの差分判定のため）
+	// コピーの更新時刻を元に揃える（ArchiveReplace の比較と、コピーを読ませたときの差分判定のため）
 	if err := os.Chtimes(tmp, info.ModTime(), info.ModTime()); err != nil {
 		_ = os.Remove(tmp)
 		return false, err
@@ -327,10 +327,10 @@ func archiveOne(src string, info fs.FileInfo, dst string, rule ArchiveRule) (boo
 	return true, nil
 }
 
-// copyArchiveFile は写す処理（テストが失敗を差し込む）。
+// copyArchiveFile はコピーする処理（テストで失敗させるために差し替える）。
 var copyArchiveFile = copyFileBytes
 
-// copyFileBytes は src をそのまま dst へ写す。
+// copyFileBytes は src をそのまま dst へコピーする。
 func copyFileBytes(src string, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -348,9 +348,9 @@ func copyFileBytes(src string, dst string) error {
 	return out.Close()
 }
 
-// archivedSubstitutes は保管先の写しのうち、元のファイルがもう無いもの（substitutes）と、
-// ArchiveMerge の写しで元がまだあるもの（merged）を返す。保管先の写しの数も返す。
-// 書きかけの写しは読ませず、古いものは消す。ArchiveMerge の SQLite が作る付随ファイル（-journal など）も読ませない。
+// archivedSubstitutes は保管先のコピーのうち、元のファイルがもう無いもの（substitutes）と、
+// ArchiveMerge のコピーで元がまだあるもの（merged）を返す。保管先のコピーの数も返す。
+// 書きかけのコピーは読ませず、古いものは消す。ArchiveMerge の SQLite が作る付随ファイル（-journal など）も読ませない。
 func archivedSubstitutes(archiveDir string, rule func(path string) ArchiveRule) (substitutes []string, merged []string, archived int, err error) {
 	if _, err := os.Stat(archiveDir); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -389,16 +389,16 @@ func archivedSubstitutes(archiveDir string, rule func(path string) ArchiveRule) 
 	return substitutes, merged, archived, err
 }
 
-// isSQLiteSidecar は SQLite がデータベースの隣に作るファイルか（写しの DB を開いた跡）。
+// isSQLiteSidecar は SQLite がデータベースの隣に作るファイルか（コピーの DB を開いた跡）。
 func isSQLiteSidecar(name string) bool {
 	lower := strings.ToLower(name)
 	return strings.HasSuffix(lower, "-journal") || strings.HasSuffix(lower, "-wal") || strings.HasSuffix(lower, "-shm")
 }
 
 // archivePathOf は元のファイルの絶対パスを、保管先の中のパスにする。
-// 元の絶対パスをそのまま階層に写す（C:\a\b.txt → source_archive\C\a\b.txt、\\srv\share\a → source_archive\UNC\srv\share\a、
+// 元の絶対パスをそのまま階層にコピーする（C:\a\b.txt → source_archive\C\a\b.txt、\\srv\share\a → source_archive\UNC\srv\share\a、
 // /a/b → source_archive/root/a/b）。祖先のフォルダ名から ID を採るプラグイン（Antigravity の会話 ID）が、
-// 写しからも同じ ID を採れるようにするため。
+// コピーからも同じ ID を取り出せるようにするため。
 func archivePathOf(archiveDir string, sourcePath string) (string, bool) {
 	cleaned := filepath.Clean(sourcePath)
 	if !filepath.IsAbs(cleaned) {

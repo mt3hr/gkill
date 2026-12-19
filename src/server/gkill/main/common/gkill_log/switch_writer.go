@@ -7,7 +7,7 @@ import (
 )
 
 // 出力先を実行中に差し替えできるWriter。
-// mutexで1回のWriteを直列化するので、統合ログでも行が混ざりにくい。
+// mutexでWriteを1回ずつ順に処理するので、統合ログでも行が混ざりにくい。
 type SwitchWriter struct {
 	w  atomic.Value // stores io.Writer
 	mu sync.RWMutex

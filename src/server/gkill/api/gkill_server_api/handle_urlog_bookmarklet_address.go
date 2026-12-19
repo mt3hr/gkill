@@ -23,7 +23,7 @@ import (
 // POST /api/urlog_bookmarklet（wrapNoAuth）
 // req_res.URLogBookmarkletRequest（対になるレスポンス型は無く、HTTPステータスだけを返します）
 //
-// 任意のサイト上から叩かれるのでCORSを全オリジンに開けています。
+// 任意のサイト上から呼び出されるのでCORSを全オリジンに開けています。
 // 認証はSessionIDですが、ApplicationName が "urlog_bookmarklet" のセッションでなければ
 // 通りません (401)。このセッションはログイン時に自動作成されます。
 // ImageURL / FaviconURL はサーバ側が取得してbase64で埋め込みます。

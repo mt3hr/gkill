@@ -19,7 +19,7 @@ import (
 // 数えるのは異なる宛先の数。ブラウザ1つで1つなので、ふつうの使い方では届かない（ADR-0716）
 const MaxTargetsPerUser = 20
 
-// EndpointOf は購読（PushSubscription の JSON）から送り先の URL を取り出す。
+// EndpointOf は購読情報（PushSubscription の JSON）から送り先の URL を取り出す。
 func EndpointOf(subscriptionJSON string) (string, error) {
 	subscription := struct {
 		Endpoint string `json:"endpoint"`
@@ -34,7 +34,7 @@ func EndpointOf(subscriptionJSON string) (string, error) {
 //
 // 同じ送り先は1つにまとめ、数は MaxTargetsPerUser までにする。どちらも登録のときに守っているが、
 // 守り始める前に入った行が残っているので、送る側でも同じ規則を掛ける（しないと、同じブラウザへ
-// 同じ通知が何度も届き続ける）。あとから登録された行のほうが購読の鍵が新しいので、後ろの行を残す。
+// 同じ通知が何度も届き続ける）。あとから登録された行のほうが購読情報の鍵が新しいので、後ろの行を残す。
 func TargetsToSend(targets []*GkillNotificateTarget) []*GkillNotificateTarget {
 	seenEndpoints := map[string]struct{}{}
 	targetsToSend := []*GkillNotificateTarget{}

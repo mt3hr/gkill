@@ -13,15 +13,15 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
-// LogLevelFromCmd は --log の値。**既定は error。**
+// LogLevelFromCmd は --log の値。**デフォルトは error。**
 //
-// 以前の既定は none で、--log を付けずに起動すると gkill_error.log を含む全ファイルが
+// 以前のデフォルトは none で、--log を付けずに起動すると gkill_error.log を含む全ファイルが
 // 0バイトのままだった。実際に起きた障害では、たまたま --log debug で動かしていた回の
-// ログが残っていたおかげでしか原因に辿り着けなかった。「gkill_error.log に出ていなければ
-// 起きていない」と言えることを既定にする。
+// ログが残っていたおかげでしか原因にたどり着けなかった。「gkill_error.log に出ていなければ
+// 起きていない」と言えることをデフォルトにする。
 //
 // error にしているのは、Warn 以下には常態化しうるもの（rep パターンの0件マッチ、
-// プラグインの再起動、認証の失敗）が入るため。回転はあるが、既定で流れ続けさせない。
+// プラグインの再起動、認証の失敗）が入るため。ローテーションはあるが、デフォルトで出し続けない。
 var LogLevelFromCmd = "error"
 
 var router *Router
@@ -39,10 +39,10 @@ func Init() {
 	}
 }
 
-// InitNamed は接頭辞 prefix のファイル群（logs/<prefix>.log と <prefix>_<level>.log）を開き、
+// InitNamed はプレフィックス prefix のファイル群（logs/<prefix>.log と <prefix>_<level>.log）を開き、
 // 静的フィールド app と extraStatic を全行に付ける。gkill 本体は Init()（prefix "gkill"）、
 // MCP サブコマンドは InitNamed("gkill_mcp_<kind>", "gkill_mcp", "kind", kind) で、
-// 同じ回転設定・同じレベル語彙のまま別名のファイルへ出す。
+// 同じローテーション設定・同じレベル名のまま別名のファイルへ出す。
 // レベルは LogLevelFromCmd（--log）から決める。未知の値は起動を止める。
 func InitNamed(prefix, app string, extraStatic ...any) {
 	logLevel, err := ParseLevel(LogLevelFromCmd)
@@ -92,7 +92,7 @@ func ParseLevel(name string) (slog.Level, error) {
 type NamedOptions struct {
 	// LogDir はファイルを置くディレクトリ。無ければ作る。
 	LogDir string
-	// Prefix はファイル名の接頭辞（<Prefix>.log と <Prefix>_<level>.log）。
+	// Prefix はファイル名のプレフィックス（<Prefix>.log と <Prefix>_<level>.log）。
 	Prefix string
 	// App は静的フィールド app の値。
 	App string
@@ -110,7 +110,7 @@ type NamedOptions struct {
 // InitNamed（本体・MCP）はディレクトリが作れなければ panic するが、こちらは error を返す。
 // プラグインの子プロセスはログの都合で止めたくない（ログ dir が無いのは手起動か権限の問題で、
 // 記録の読み取りとは無関係）ので、失敗を受け取って stderr だけで続行する。
-// 失敗したときは開いた sink を閉じ、slog の既定ロガーも package の router も差し替えない。
+// 失敗したときは開いた sink を閉じ、slog のデフォルトロガーも package の router も差し替えない。
 func InitNamedWith(o NamedOptions) error {
 	if err := os.MkdirAll(o.LogDir, os.ModePerm); err != nil {
 		return fmt.Errorf("error at mkdir %s: %w", o.LogDir, err)

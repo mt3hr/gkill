@@ -13,7 +13,7 @@ var findWarningsCtxKey = findWarningsCtxKeyType{}
 
 // findWarnings は検索中に起きた「致命的ではない欠落」の記録。
 // エラーとして返すと検索全体が失敗扱いになり、クライアントは結果を破棄してしまうため、
-// 警告として持ち回り、呼び出し元がメッセージ(GkillMessage)として返す。
+// 警告としてためておき、呼び出し元がメッセージ(GkillMessage)として返す。
 type findWarnings struct {
 	mu          sync.Mutex
 	pluginNames []string
@@ -27,7 +27,7 @@ func WithFindWarnings(ctx context.Context) context.Context {
 }
 
 // AppendPluginFindWarning はプラグイン検索の失敗を警告として記録します。
-// コレクタが無いcontextでは何もしません(rep直叩き・テスト経路でも安全)。
+// コレクタが無いcontextでは何もしません(repを直接呼ぶ場合・テスト経路でも安全)。
 func AppendPluginFindWarning(ctx context.Context, pluginName string) {
 	warnings, ok := ctx.Value(findWarningsCtxKey).(*findWarnings)
 	if !ok {

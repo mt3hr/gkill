@@ -16,7 +16,7 @@ import (
 // 以前はここに定数名を手書きした map / slice があり、それを対象に
 // 「空でない」「重複しない」「形式が正しい」を確認していた。しかし
 //   - 「空でない」は const 宣言時点でコンパイラが保証している
-//   - 手書きゆえ、新しい定数を追加して書き忘れると重複チェックを素通りする
+//   - 手書きゆえ、新しい定数を追加して書き忘れると重複チェックに引っかからない
 //     （実際 error_codes.go の400定数に対し、重複を見ていたのは29個だけだった）
 //
 // ため、ソースを go/parser で読んで全定数を対象にする形に変えている。
@@ -24,7 +24,7 @@ import (
 //
 // この網羅チェックを入れた時点で message_codes.go に重複が2件あった
 // （MSG000027: GetKmemo/GetURLog、MSG000045: UpdateTagStruct/UpdateRepStruct）。
-// いずれもコピペ時に採番を振り直し忘れたもので、GetURLogSuccessMessage を
+// いずれもコピペ時に番号を振り直し忘れたもので、GetURLogSuccessMessage を
 // MSG000084、UpdateRepStructSuccessMessage を MSG000085 に振り直して解消済み。
 
 // parseConstStrings は指定ファイルのトップレベル const 宣言から
@@ -107,8 +107,8 @@ func TestMessageCodes_UniqueAndFormatted(t *testing.T) {
 }
 
 // TestErrorAndMessageCodes_DoNotCollide はエラーコードとメッセージコードで
-// 同じ値が使われていないことを確認する。接頭辞が違うので本来ぶつからないが、
-// 片方に ERR/MSG を取り違えて書いた場合をここで拾う。
+// 同じ値が使われていないことを確認する。プレフィックスが違うので本来ぶつからないが、
+// 片方に ERR/MSG を取り違えて書いた場合をここで見つける。
 func TestErrorAndMessageCodes_DoNotCollide(t *testing.T) {
 	errorCodes := parseConstStrings(t, "error_codes.go")
 	messageCodes := parseConstStrings(t, "message_codes.go")
@@ -181,7 +181,7 @@ func TestGkillMessage_JSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(data, &restored); err != nil {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
-	// Level が空なら MarshalJSON が "info" を補うので、往復後は明示の info になる
+	// Level が空なら MarshalJSON が "info" を補うので、JSON にして読み戻すと info が入っている
 	want := original
 	if want.Level == "" {
 		want.Level = MessageLevelInfo

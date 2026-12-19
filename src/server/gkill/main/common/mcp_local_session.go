@@ -21,7 +21,7 @@ import (
 
 // mcpLocalSessionTTL は stdio の MCP が自分で発行するセッションの有効期間。
 // 切れたら gkill が認証エラーを返し、GkillClient.CallApi が1回だけ Login し直す（＝新しいセッションを発行する）ので、
-// 長くする必要は無い。短くしておくと、印を外した・アカウントを無効にした変更が1時間以内に効く。
+// 長くする必要は無い。短くしておくと、フラグを外した・アカウントを無効にした変更が1時間以内に反映される。
 const mcpLocalSessionTTL = time.Hour
 
 // mcpLocalSessionDevice はセッションの端末欄。MCP の書き込みの端末欄（mcp.WriteDevice）と揃える。
@@ -50,7 +50,7 @@ type mcpLocalSession struct {
 // mcpLocalSessionApplies は自己発行セッションを使う条件を満たすか。
 //   - stdio であること（HTTP モードの利用者は OAuth で自分のパスワードを入れる。手元の利用者のセッションを渡してはいけない）
 //   - パスワード・パスワードのハッシュ・セッション ID のどれも与えられていないこと（与えられていれば従来どおりそれを使う）
-//   - 接続先がループバックであること（手元の configs に書いたセッションは、手元の gkill にしか効かない）
+//   - 接続先がループバックであること（手元の configs に書いたセッションは、手元の gkill でしか使えない）
 func mcpLocalSessionApplies(settings mcp.Settings) bool {
 	if settings.Transport != "stdio" {
 		return false
@@ -92,7 +92,7 @@ func newMCPLocalSession(ctx context.Context, settings mcp.Settings, configDir st
 }
 
 // resolveMCPLocalUser は自己発行セッションの利用者を決め、パスワードなしで入れる利用者かを確かめる。
-// 確かめる条件はログイン画面のパスワードなしログインと同じ（有効・印あり・リセット待ちでない）。
+// 確かめる条件はログイン画面のパスワードなしログインと同じ（有効・フラグあり・リセット待ちでない）。
 func resolveMCPLocalUser(ctx context.Context, configDir string, userID string) (string, error) {
 	accountDBFilename := filepath.Join(configDir, "account.db")
 	// エラー文は AI へそのまま渡るので、端末のパスや DB の詳細は書かずにログへ回す（ADR-0707）。
@@ -145,7 +145,7 @@ func (s *mcpLocalSession) UserID() string {
 }
 
 // Issue はセッションを1つ発行して ID を返す（mcp.GkillClient.LocalSessionIssuer）。
-// 発行のたびに利用者の状態を確かめ直すので、印を外す・無効にする変更は次の発行から効く。
+// 発行のたびに利用者の状態を確かめ直すので、フラグを外す・無効にする変更は次の発行から反映される。
 func (s *mcpLocalSession) Issue(ctx context.Context) (string, error) {
 	if s.resolveErr != nil {
 		return "", s.resolveErr

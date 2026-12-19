@@ -9,7 +9,7 @@ import (
 )
 
 // keywordsCase は testdata/keywords.json の1行。同じ表を画面側の
-// src/client/__tests__/unit/api/find-kyou-query.test.ts も読む（語の分け方が食い違ったら、どちらかが落ちる）。
+// src/client/__tests__/unit/api/find-kyou-query.test.ts も読む（語の分け方が食い違ったら、どちらかのテストが失敗する）。
 type keywordsCase struct {
 	Name     string   `json:"name"`
 	Keywords string   `json:"keywords"`
@@ -106,6 +106,6 @@ func TestParseClientFindQueryJSON_KeepsTheRest(t *testing.T) {
 	}
 
 	if _, err := ParseClientFindQueryJSON([]byte(`{broken`)); err == nil {
-		t.Error("壊れた JSON がエラーにならない（共有では、条件なしとして全部公開してしまう）")
+		t.Error("不正な JSON がエラーにならない（共有では、条件なしとして全部公開してしまう）")
 	}
 }

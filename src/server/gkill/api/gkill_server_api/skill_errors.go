@@ -10,9 +10,9 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
-// skillStoreGkillError は dao/skills のエラーを GkillError へ写す（スキル API の6ハンドラで共通）。
+// skillStoreGkillError は dao/skills のエラーを GkillError へ変換する（スキル API の6ハンドラで共通）。
 //
-// 利用者・AI が直せるもの（名前・パス・frontmatter・zip・revision・存在しない）は 4xx の専用コードへ写し、
+// 利用者・AI が直せるもの（名前・パス・frontmatter・zip・revision・存在しない）は 4xx の専用コードへ変換し、
 // 文言に dao/skills の補足（どのパスが悪いか・今の revision 等）を括弧で添える。
 // それ以外（ディスクの失敗・利用者IDがパスに使えない等）は操作ごとの 500（failedCode）で、補足は添えない。
 func skillStoreGkillError(err error, localeName string, failedCode string, failedMessageID string) *message.GkillError {

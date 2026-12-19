@@ -7,13 +7,13 @@ import (
 )
 
 // HandleAddURLog の外向き取得の抑止（SkipFetchMetadata / SkipFetchFavicon）は、
-// FillURLogFieldSkipping の第3・第4引数として渡る1行の配線だけで機能している。
+// FillURLogFieldSkipping の第3・第4引数として渡す1行だけで機能している。
 // 両方とも bool なので第3・第4引数を入れ替えてもコンパイルは通り、既存テストも
-// 全部緑のまま —— reps 層のテストはハンドラを通らないため、配線が外れても
+// 全部成功したまま —— reps 層のテストはハンドラを通らないため、渡し忘れても
 // 目の前ではエラーにならない。実HTTP取得で確かめるテストは safefetch の
 // SSRF 対策（private宛の接続拒否）と干渉するため置けない。
 //
-// そこでソースを走査して、呼び出しの引数列を機械的に固定する。
+// そこでソースをスキャンして、呼び出しの引数の並びを自動でチェックする。
 
 // urlogSkipWiringArgs は handle_add_urlog.go の呼び出し行に無ければならない抑止フラグの並び。
 // 第3引数=メタデータ（Title・Description・Thumbnail）取得の抑止、第4引数=favicon取得の抑止。
@@ -22,7 +22,7 @@ const urlogSkipWiringArgs = "request.SkipFetchMetadata, request.SkipFetchFavicon
 // TestHandleAddURLogSkipWiring は、handle_add_urlog.go の FillURLogFieldSkipping 呼び出しが
 // 抑止フラグ2つをこの順で渡していることを確認する。
 //
-// **落ちたら、MCP の fetch_metadata / fetch_favicon 抑止の配線が変わっている。**
+// **失敗したら、MCP の fetch_metadata / fetch_favicon 抑止フラグの渡し方が変わっている。**
 // 呼び出しを FillURLogFieldSkipping(serverConfig, applicationConfig,
 // request.SkipFetchMetadata, request.SkipFetchFavicon) の形へ戻すこと。
 // 補完の呼び出し方を意図して変えたなら、reps 側のシグネチャと合わせて

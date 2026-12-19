@@ -20,7 +20,7 @@ import (
 // IDFKyou の (rep名 → 相対パス集合) を返します。ファイル配信（/files/…）の認可に使います。
 //
 // 手順は handle_get_shared_kyous.go の Kyou→IDFKyou 解決と同一です（一覧を2箇所で
-// 維持しないため）。共有クエリで最新版の Kyou 集合を引き、その ID で版を絞らずに
+// 維持しないため）。共有クエリで最新バージョンの Kyou を取得し、その ID でバージョンを絞らずに
 // IDFKyou を引いて、TargetFile を URL パスと同じ正規化にかけて許可集合を作ります。
 // ViewType が "mi" の共有は IDFKyou を一切持たないので空集合を返します。
 func (g *GkillServerAPI) collectSharedIDFFilePaths(ctx context.Context, sharedKyouInfo *share_kyou_info.ShareKyouInfo, repositories *reps.GkillRepositories) (map[string]map[string]struct{}, error) {
@@ -79,7 +79,7 @@ func (g *GkillServerAPI) collectSharedIDFFilePaths(ctx context.Context, sharedKy
 
 // isSharedFileAllowed は、要求された (rep名, 相対パス) が許可集合に属するかを返します。
 // 正規化は buildIDFFileURL 側（cleanRelativeURLPath）と同一にしてあり、
-// サブディレクトリ・パス表記揺れ（. / .. / 連続スラッシュ）も同じに畳みます。
+// サブディレクトリ・パス表記揺れ（. / .. / 連続スラッシュ）も同じにまとめます。
 func isSharedFileAllowed(allowed map[string]map[string]struct{}, repName, requestedRel string) bool {
 	paths, ok := allowed[repName]
 	if !ok {
@@ -90,7 +90,7 @@ func isSharedFileAllowed(allowed map[string]map[string]struct{}, repName, reques
 }
 
 // cleanSharedRelPath は dao/reps/idf_file_url.go の cleanRelativeURLPath のミラー
-// （あちらは非公開なので同ロジックを写している）。両側で同一に正規化するのが肝。
+// （あちらは非公開なので同ロジックをコピーしている）。両側で同じように正規化するのが大事。
 func cleanSharedRelPath(p string) string {
 	cleaned := path.Clean("/" + filepath.ToSlash(p))
 	cleaned = strings.TrimPrefix(cleaned, "/")

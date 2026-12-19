@@ -4,7 +4,7 @@ package gkill_server_api
 //
 // errors に載せるとハンドラもクライアントも検索全体を失敗扱いにして結果を捨てるため、
 // rep 1本の破損で他のrepの検索結果まで消える。
-// 一方で黙って落とすと「静かな欠落」になる。保存済みの検索条件(列のReps)に残った
+// 一方で何も知らせずに外すと、欠けていることに気づけない。保存済みの検索条件(列のReps)に残った
 // 名前は filterKyousByRepName に「実在するが選ばれていない」と扱われ、
 // エラーも警告も無いまま0件になるので、利用者は直しようがない。
 
@@ -24,10 +24,10 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// writeCorruptSQLiteFileForAPITest は「SQLiteのDBではあるが壊れている」ファイルを作る。
+// writeCorruptSQLiteFileForAPITest は「SQLiteのDBではあるが破損している」ファイルを作る。
 //
 // ゴミを書くだけだと SQLITE_NOTADB(26) になり、実障害の SQLITE_CORRUPT(11) とは
-// 別経路のテストになる。正規のDBを作ってからファイルヘッダ(先頭100バイト)だけ残して潰す。
+// 別経路のテストになる。正規のDBを作ってからファイルヘッダ(先頭100バイト)だけ残して残りを別の内容で上書きする。
 // dao 側にも同じものがあるが、パッケージを跨いでテストヘルパを公開したくないので分けている。
 func writeCorruptSQLiteFileForAPITest(t *testing.T, path string) {
 	t.Helper()
@@ -58,7 +58,7 @@ func writeCorruptSQLiteFileForAPITest(t *testing.T, path string) {
 		t.Fatalf("ReadFile failed: %v", err)
 	}
 	if len(raw) <= 100 {
-		t.Fatalf("仕込んだDBが小さすぎる: %d バイト", len(raw))
+		t.Fatalf("用意したDBが小さすぎる: %d バイト", len(raw))
 	}
 	for i := 100; i < len(raw); i++ {
 		raw[i] = 0xFF
@@ -79,7 +79,7 @@ func TestHandleGetKyous_BrokenRepIsWarningNotError(t *testing.T) {
 	}
 
 	// GetRepositories はユーザ+デバイス単位で1回だけ構築してキャッシュするので、
-	// 壊れたrepは最初のリクエストより前に足す必要がある
+	// 破損したrepは最初のリクエストより前に足す必要がある
 	brokenDir := filepath.Join(gkill_options.GkillHomeDir, "datas", "BrokenNote")
 	if err := os.MkdirAll(brokenDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll failed: %v", err)
@@ -124,7 +124,7 @@ func TestHandleGetKyous_BrokenRepIsWarningNotError(t *testing.T) {
 		foundWarning = true
 
 		// level が warning でないと Web のエラー表示が「閉じるまで残す」扱いにならず 2.5 秒で消える
-		// （error_kind と同じく、落ちても応答は返るので目の前ではエラーにならない）
+		// （error_kind と同じく、付け忘れても応答は返るので目の前ではエラーにならない）
 		if msg.Level != message.MessageLevelWarning {
 			t.Errorf("警告の level = %q, want %q", msg.Level, message.MessageLevelWarning)
 		}

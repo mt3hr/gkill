@@ -5,9 +5,9 @@ package gkill_server_api
 // 指摘 D1「is_alive=true なのに0件、の理由がAPIから診断できない」への対応で、
 // provides 宣言のあるプラグインには型別索引の統計（typed_index）を返すようになった。
 // さらに 2巡目の指摘で、OK=false だけでは「一度も構築していない」と
-// 「構築に失敗した」が潰れて直しようが無かったため State / LastBuildError /
-// LastAttemptAt が足された。この写し替えは handle_get_plugin_list.go にあり、
-// 落としても（LastAttemptAt のゼロ値スキップを消しても）コンパイルは通るので、
+// 「構築に失敗した」の区別が付かず直しようが無かったため State / LastBuildError /
+// LastAttemptAt が足された。この詰め替えは handle_get_plugin_list.go にあり、
+// 入れ忘れても（LastAttemptAt のゼロ値スキップを消しても）コンパイルは通るので、
 // ハンドラ経由で3フィールドが載ることをここで固定する。
 
 import (
@@ -27,7 +27,7 @@ import (
 
 // writePluginManifestForTest は $GKILL_HOME/plugins/{userID}/{pluginName}/ に
 // manifest.json だけを配置する。実行ファイルは意図的に置かない ——
-// プロセス起動が即座に失敗するので、索引構築の失敗経路を決定的に踏める
+// プロセス起動が即座に失敗するので、索引構築の失敗経路を必ず通せる
 // （実プラグインを起動すると環境依存のフレークになる）。
 func writePluginManifestForTest(t *testing.T, userID string, pluginName string, manifest map[string]any) {
 	t.Helper()
@@ -45,7 +45,7 @@ func writePluginManifestForTest(t *testing.T, userID string, pluginName string, 
 	}
 }
 
-// getPluginList は /api/get_plugin_list を叩いてレスポンスを返す。
+// getPluginList は /api/get_plugin_list を呼び出してレスポンスを返す。
 func getPluginList(t *testing.T, tsURL string, sessionID string) req_res.GetPluginListResponse {
 	t.Helper()
 
@@ -179,7 +179,7 @@ func TestHandleGetPluginList_TypedIndexStats(t *testing.T) {
 		t.Error("構築に失敗したのに ok=true")
 	}
 	if failedInfo.TypedIndex.State != reps.PluginTypedIndexStateFailed {
-		t.Errorf("state = %q, want %q（never_built と failed の区別が潰れている）", failedInfo.TypedIndex.State, reps.PluginTypedIndexStateFailed)
+		t.Errorf("state = %q, want %q（never_built と failed の区別が付かなくなっている）", failedInfo.TypedIndex.State, reps.PluginTypedIndexStateFailed)
 	}
 	if failedInfo.TypedIndex.LastBuildError == "" {
 		t.Error("構築に失敗したのに last_build_error が空（失敗理由がAPIから読めない）")
@@ -199,7 +199,7 @@ func TestHandleGetPluginList_TypedIndexStats(t *testing.T) {
 // query.reps へ渡して0件になり、原因も分からない、という迷い方が実際に起きた。
 // manifest には emits_kyou と provides があったのに、APIがどちらも返していなかった。
 //
-// 新しい語彙（capabilities 等）は作らず、manifest の宣言をそのまま外へ出す。
+// 新しい値（capabilities 等）は作らず、manifest の宣言をそのまま外へ出す。
 func TestHandleGetPluginList_EmitsKyouAndProvides(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -241,7 +241,7 @@ func TestHandleGetPluginList_EmitsKyouAndProvides(t *testing.T) {
 	if kyouOnly == nil {
 		t.Fatalf("Kyouを出すプラグインが一覧に出ていない: %+v", listResp.Plugins)
 	}
-	// emits_kyou は manifest 未指定なら true。ここが false に化けると
+	// emits_kyou は manifest 未指定なら true。ここが false になってしまうと
 	// 通常のプラグインの記録が「検索できない」と案内されてしまう
 	if !kyouOnly.EmitsKyou {
 		t.Error("emits_kyou 未指定のプラグインが emits_kyou=false になっている")
@@ -272,19 +272,19 @@ func TestHandleGetPluginList_EmitsKyouAndProvides(t *testing.T) {
 	// providesがgpslogだけのプラグインには型別索引を作らない。
 	// 索引の材料（型別データ・付随データ）が1件も無いので、作ると
 	// state=never_built / record_count=0 のまま永久に固定され、
-	// 「索引が壊れている＝位置情報が使えない」と誤読される。
+	// 「索引が破損している＝位置情報が使えない」と誤読される。
 	if gpsOnly.TypedIndex != nil {
 		t.Errorf("GPS専用プラグインに typed_index が付いている: %+v", gpsOnly.TypedIndex)
 	}
 	// GPSを一度も取得していなければ gps_index も出ない。
-	// 「壊れている」ではなく「まだ読んでいない」なので、ゼロ値を出してはいけない。
+	// 「破損している」ではなく「まだ読んでいない」なので、ゼロ値を出してはいけない。
 	if gpsOnly.GPSIndex != nil {
 		t.Errorf("GPSを一度も取得していないのに gps_index が付いている: %+v", gpsOnly.GPSIndex)
 	}
 
 	// --- GPS取得後 ---
-	// GPSLogRepositoryアダプタが統計を預けたあと、ハンドラがDTOへ写すことを固定する。
-	// この写し替えは handle_get_plugin_list.go にあり、落としてもコンパイルは通る。
+	// GPSLogRepositoryアダプタが統計を渡したあと、ハンドラがDTOへコピーすることを確かめる。
+	// この詰め替えは handle_get_plugin_list.go にあり、入れ忘れてもコンパイルは通る。
 	pluginRepo := gkillAPI.GkillDAOManager.GetPluginManager("admin").GetPluginByName("gpslog_only_plugin")
 	if pluginRepo == nil {
 		t.Fatal("plugin manager からGPS専用プラグインが引けない")
@@ -293,7 +293,7 @@ func TestHandleGetPluginList_EmitsKyouAndProvides(t *testing.T) {
 		SetGPSIndexStats(stats reps.GPSIndexStats)
 	})
 	if !ok {
-		t.Fatal("プラグインリポジトリがGPS統計を預かれない（アダプタからの受け口が消えている）")
+		t.Fatal("プラグインリポジトリがGPS統計を受け取れない（アダプタから渡すためのメソッドが消えている）")
 	}
 	oldest := time.Date(2026, 8, 23, 9, 0, 0, 0, time.Local)
 	newest := time.Date(2026, 8, 24, 21, 30, 0, 0, time.Local)
@@ -324,7 +324,7 @@ func TestHandleGetPluginList_EmitsKyouAndProvides(t *testing.T) {
 	}
 	// 型別索引は依然として付かない（別枠であることの確認）
 	if afterInfo.TypedIndex != nil {
-		t.Errorf("GPS取得後に typed_index が生えている: %+v", afterInfo.TypedIndex)
+		t.Errorf("GPS取得後に typed_index が付いている: %+v", afterInfo.TypedIndex)
 	}
 }
 
@@ -334,8 +334,8 @@ func TestHandleGetPluginList_EmitsKyouAndProvides(t *testing.T) {
 // last_error はプラグインプロセスの生stderr、last_build_error は起動失敗のエラーを
 // 文字列化したもので、どちらにもプラグインディレクトリの絶対パスやプラグインが自分で
 // 書いたホームディレクトリが乗る。これはMCP経由でAIへ渡り、AIが資料やコミットメッセージへ
-// 引き写すと、verify_docs の checkPersonalInfo が防いでいる混入がそのまま成立する。
-// プラグインは別リポジトリの成果物なので、書き手側の約束では止められない。
+// 書き写すと、verify_docs の checkPersonalInfo が防いでいる個人情報の混入が起きる。
+// プラグインは別リポジトリの成果物なので、書き手側の決まりでは止められない。
 // 経緯: documents/adr/0707-redact-environment-specific-strings.md
 func TestHandleGetPluginList_RedactsEnvironmentSpecificDiagnostics(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
@@ -393,7 +393,7 @@ func TestHandleGetPluginList_RedactsEnvironmentSpecificDiagnostics(t *testing.T)
 	// 起動をやり直すので、そのたびに stderr リングへ1行増える。
 	pluginHome := gkill_options.GkillHomeDir
 	if message.RedactEnvironmentSpecific(pluginHome) == pluginHome {
-		t.Fatalf("伏せる対象がホームのパスに含まれていない（テストが素通しになる）: %q", pluginHome)
+		t.Fatalf("伏せる対象がホームのパスに含まれていない（テストが何も検証しなくなる）: %q", pluginHome)
 	}
 
 	listResp := getPluginList(t, ts.URL, sessionID)
@@ -420,7 +420,7 @@ func TestHandleGetPluginList_RedactsEnvironmentSpecificDiagnostics(t *testing.T)
 	if !strings.Contains(info.TypedIndex.LastBuildError, "〈ユーザー名〉") {
 		t.Errorf("last_build_error が伏せられていない: %q", info.TypedIndex.LastBuildError)
 	}
-	// 形は残す。ここまで潰すと「どこを読みに行って失敗したか」が診断できなくなる。
+	// 形は残す。ここまで伏せると「どこを読みに行って失敗したか」が診断できなくなる。
 	if !strings.Contains(info.LastError, "failed to start plugin") {
 		t.Errorf("診断として意味のある部分まで消えている: %q", info.LastError)
 	}

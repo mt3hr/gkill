@@ -18,7 +18,7 @@ import (
 )
 
 // miReKyouSequentialRepository は入れ子でのスレッドプール枯渇を避けるための
-// 逐次版メソッドを持つ集約リポジトリです。
+// 逐次処理のメソッドを持つ集約リポジトリです。
 //
 // キャッシュ実装は下層集約への委譲を必ずこのインタフェース経由で行ってください。
 // threads.Goはプールのスロットを呼び出し元goroutineで同期取得するため、
@@ -33,8 +33,8 @@ type miReKyouSequentialRepository interface {
 	GetMiReKyousAllLatestSequential(ctx context.Context) ([]MiReKyou, error)
 }
 
-// 集約が逐次版を持つことをコンパイル時に固定する。
-// メソッド名を変えたり消したりしたらここでビルドが壊れる。
+// 集約が逐次処理のメソッドを持つことをコンパイル時に確かめる。
+// メソッド名を変えたり消したりしたらここでビルドが失敗する。
 var _ miReKyouSequentialRepository = (*MiReKyouRepositories)(nil)
 
 // miReKyouRepositoryCachedSQLite3Impl はMiReKyouをインメモリDBにキャッシュするリポジトリです。
@@ -44,7 +44,7 @@ var _ miReKyouSequentialRepository = (*MiReKyouRepositories)(nil)
 type miReKyouRepositoryCachedSQLite3Impl struct {
 	dbName      string
 	mirekyouRep MiReKyouRepository
-	// sequentialRep は mirekyouRep が集約だった場合の逐次版インタフェースです。
+	// sequentialRep は mirekyouRep が集約だった場合の逐次処理のインタフェースです。
 	// 単一リポジトリやTX中の一時リポジトリを渡された場合はnilになり、
 	// そのときは入れ子にならないので mirekyouRep をそのまま呼びます。
 	sequentialRep     miReKyouSequentialRepository
@@ -100,18 +100,18 @@ func NewMiReKyouRepositoryCachedSQLite3Impl(ctx context.Context, mirekyouRep MiR
 		return nil, err
 	}
 
-	// このキャッシュ表だけ時刻が RFC3339 の文字列のままで、5つの射影は
-	// `unixepoch(<列>)` で絞り・並べる(mi_re_kyou_sql.go)。式索引が無いと5回とも全表走査になる。
+	// このキャッシュ表だけ時刻が RFC3339 の文字列のままで、5種類の SELECT は
+	// `unixepoch(<列>)` で絞り・並べる(mi_re_kyou_sql.go)。式索引が無いと5回とも全表スキャンになる。
 	// MI では既に同じ手当てが入っている(mi_repository_cached_sqlite3_impl.go)。
 	//
-	// 式は GenerateFindSQLCommon が出すものとバイト単位で一致していないと黙って効かなくなる
+	// 式は GenerateFindSQLCommon が出すものとバイト単位で一致していないとエラーも出ずに使われなくなる
 	// (sqlite3impl_util.go の EnsureUnixepochIndex の注記を参照)。
 	if err := sqlite3impl.EnsureUnixepochIndex(ctx, cacheDB, dbName,
 		"CREATE_TIME", "LIMIT_TIME", "ESTIMATE_START_TIME", "ESTIMATE_END_TIME"); err != nil {
 		return nil, err
 	}
 
-	// 下層が集約なら逐次版を掴んでおく。以降の委譲は必ずこちらを使う。
+	// 下層が集約なら逐次処理の実装を保持しておく。以降の委譲は必ずこちらを使う。
 	sequentialRep, _ := mirekyouRep.(miReKyouSequentialRepository)
 
 	return &miReKyouRepositoryCachedSQLite3Impl{
@@ -289,8 +289,8 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) getTargetIDMapWithoutLock(ctx cont
 
 // GetKyou はKyouを1件取得します。履歴を含む取得は下層リポジトリへ委譲します。
 //
-// 呼び出し元がthreads.Goのスロットを保持しているので、集約へは逐次版で逃がします。
-// 並列版を呼ぶとスロットを保持したまま子のスロットを待つ入れ子になり、プールが枯渇します。
+// 呼び出し元がthreads.Goのスロットを保持しているので、集約へは逐次処理で委譲します。
+// 並列処理の実装を呼ぶとスロットを保持したまま子のスロットを待つ入れ子になり、プールが枯渇します。
 func (m *miReKyouRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, updateTime *time.Time) (*Kyou, error) {
 	if m.sequentialRep != nil {
 		return m.sequentialRep.GetKyouSequential(ctx, id, updateTime)
@@ -299,7 +299,7 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id st
 }
 
 // GetKyouHistories は履歴を取得します。キャッシュは最新版のみ持つため下層へ委譲します。
-// 委譲が逐次版である理由はGetKyouと同じです。
+// 委譲が逐次処理である理由はGetKyouと同じです。
 func (m *miReKyouRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id string) ([]Kyou, error) {
 	if m.sequentialRep != nil {
 		return m.sequentialRep.GetKyouHistoriesSequential(ctx, id)
@@ -322,8 +322,8 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) e
 		return fmt.Errorf("detected recursive mirekyou cache reference")
 	}
 
-	// 下層への委譲は逐次版で行う。UpdateCacheはthreads.Goのスロットを
-	// 保持した状態から呼ばれうるため、並列版だと入れ子でプールが枯渇する。
+	// 下層への委譲は逐次処理で行う。UpdateCacheはthreads.Goのスロットを
+	// 保持した状態から呼ばれうるため、並列処理の実装だと入れ子でプールが枯渇する。
 	if m.sequentialRep != nil {
 		err := m.sequentialRep.UpdateCacheSequential(ctx)
 		if err != nil {
@@ -341,7 +341,7 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) e
 		return nil
 	}
 
-	// ターゲット解決前の生データをキャッシュする。
+	// ターゲット解決前のデータをキャッシュする。
 	// ターゲットの存在確認は読み出しの都度行うため、対象が消えたMiReKyouも保持しておく。
 	var allMiReKyous []MiReKyou
 	var err error
@@ -523,7 +523,7 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) FindMiReKyou(ctx context.Context, 
 }
 
 // GetMiReKyou はMiReKyouを1件取得します。履歴を含む取得は下層リポジトリへ委譲します。
-// 委譲が逐次版である理由はGetKyouと同じです。
+// 委譲が逐次処理である理由はGetKyouと同じです。
 func (m *miReKyouRepositoryCachedSQLite3Impl) GetMiReKyou(ctx context.Context, id string, updateTime *time.Time) (*MiReKyou, error) {
 	if m.sequentialRep != nil {
 		return m.sequentialRep.GetMiReKyouSequential(ctx, id, updateTime)
@@ -532,7 +532,7 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) GetMiReKyou(ctx context.Context, i
 }
 
 // GetMiReKyouHistories は履歴を取得します。キャッシュは最新版のみ持つため下層へ委譲します。
-// 委譲が逐次版である理由はGetKyouと同じです。
+// 委譲が逐次処理である理由はGetKyouと同じです。
 func (m *miReKyouRepositoryCachedSQLite3Impl) GetMiReKyouHistories(ctx context.Context, id string) ([]MiReKyou, error) {
 	if m.sequentialRep != nil {
 		return m.sequentialRep.GetMiReKyouHistoriesSequential(ctx, id)
@@ -544,7 +544,7 @@ func (m *miReKyouRepositoryCachedSQLite3Impl) AddMiReKyouInfo(ctx context.Contex
 	// **m.GetRepName() で埋めてはいけない。** これは MiReKyouRepositories へ委譲され、
 	// そこは実repの名前ではなく**ハードコードの "MiReKyou"（集約の表示名）**を返す。
 	// REP_NAME 列に実在しない名前が入ると、find_filter.go の filterKyousByRepName が
-	// 「非空で、指定repに無い名前」として落とすので、mirekyou repのファイル名が既定でない環境では
+	// 「非空で、指定repに無い名前」として除外するので、mirekyou repのファイル名がデフォルトでない環境では
 	// **追加した直後のタスクが最大1分間どの列にも出ない**（エラーも警告も出ない）。
 	// 取れないときは空のままにする ―― 空は filterKyousByRepName が残すので安全側。
 	// ReKyou 側（re_kyou_repository_cached_sqlite3_impl.go の AddReKyouInfo）と同じ形。

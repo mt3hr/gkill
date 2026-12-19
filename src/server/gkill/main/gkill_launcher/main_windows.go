@@ -16,7 +16,7 @@ import (
 )
 
 // startupFailureWindow は、この時間より早くサーバが失敗で終わったら「起動できなかった」とみなして画面に知らせる。
-// 動き続けたあとの終了（利用者が設定を変えて再起動した等）では窓を出さない。
+// 動き続けたあとの終了（利用者が設定を変えて再起動した等）ではウィンドウを出さない。
 const startupFailureWindow = 30 * time.Second
 
 func main() {
@@ -28,7 +28,7 @@ func run() int {
 	if !ok {
 		return 1
 	}
-	// 毎日の仕事は、gkill が止まっている日には失敗するのが普通なので、窓で知らせない（理由はログに残る）
+	// 毎日の処理は、gkill が止まっている日には失敗するのが普通なので、ウィンドウで知らせない（理由はログに残る）
 	showError := showErrorBox
 	if jobName != "" {
 		showError = func(string) {}
@@ -44,7 +44,7 @@ func run() int {
 	gkillHomeDir := gkillHomeDirFromArgs(args, userHomeDir(os.Getenv))
 	logPath, prevLogPath := consoleLogPaths(gkillHomeDir, jobName)
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
-		showError(fmt.Sprintf("ログの置き場 %s を作れません: %v", filepath.Dir(logPath), err))
+		showError(fmt.Sprintf("ログの保存先 %s を作成できません: %v", filepath.Dir(logPath), err))
 		return 1
 	}
 	if err := os.Rename(logPath, prevLogPath); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -93,7 +93,7 @@ func run() int {
 	if time.Since(startedAt) < startupFailureWindow {
 		_ = logFile.Sync()
 		content, _ := os.ReadFile(logPath)
-		showError(fmt.Sprintf("gkill を起動できませんでした（終了コード %d）。\n\n%s\n\nくわしくは %s を見てください。",
+		showError(fmt.Sprintf("gkill を起動できませんでした（終了コード %d）。\n\n%s\n\n詳しくは %s を見てください。",
 			exitCode, lastLines(string(content), 15), logPath))
 	}
 	return exitCode
@@ -128,7 +128,7 @@ func assignToJob(job windows.Handle, pid int) error {
 	return windows.AssignProcessToJobObject(job, process)
 }
 
-// showErrorBox は窓を持たないランチャから、利用者に失敗を知らせる唯一の手段（メッセージボックス）。
+// showErrorBox はウィンドウを持たないランチャーから、利用者に失敗を知らせる唯一の手段（メッセージボックス）。
 func showErrorBox(text string) {
 	textPtr, err := windows.UTF16PtrFromString(text)
 	if err != nil {

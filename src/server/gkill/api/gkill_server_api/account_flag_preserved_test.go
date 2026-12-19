@@ -10,11 +10,11 @@ import (
 )
 
 // TestAccountLiteralsCarryPasswordlessFlag は、account.Account{...} を項目ごとに組み直している製品コードが
-// すべて AllowPasswordlessLocalLogin を書いていることを固定する（ソース走査）。
+// すべて AllowPasswordlessLocalLogin を書いていることを確かめる（ソーススキャン）。
 //
-// 組み直す箇所（パスワードの再発行・設定、有効・無効の切り替えなど）で欄を写し忘れると、
-// UpdateAccount のたびに「同じ PC ならパスワード不要」の印が黙って消える。コンパイルも通り、
-// エラーも警告も出ない（ADR-0715）。新しく組み直す箇所を足したら、そこでも印を写すか、意図して false を書くこと。
+// 組み直す箇所（パスワードの再発行・設定、有効・無効の切り替えなど）で欄を書き忘れると、
+// UpdateAccount のたびに「同じ PC ならパスワード不要」のフラグが消える。コンパイルも通り、
+// エラーも警告も出ない（ADR-0715）。新しく組み直す箇所を足したら、そこでもフラグを引き継ぐか、意図して false を書くこと。
 func TestAccountLiteralsCarryPasswordlessFlag(t *testing.T) {
 	root := filepath.Join("..", "..")
 	missing := []string{}
@@ -55,7 +55,7 @@ func TestAccountLiteralsCarryPasswordlessFlag(t *testing.T) {
 		t.Fatalf("WalkDir failed: %v", err)
 	}
 	if count == 0 {
-		t.Fatal("account.Account{...} が1つも見つからない（走査の起点がずれた）")
+		t.Fatal("account.Account{...} が1つも見つからない（スキャンの開始位置が間違っている）")
 	}
 	if len(missing) != 0 {
 		t.Errorf("AllowPasswordlessLocalLogin を書いていない account.Account{...}（%d件）:\n  %s", len(missing), strings.Join(missing, "\n  "))

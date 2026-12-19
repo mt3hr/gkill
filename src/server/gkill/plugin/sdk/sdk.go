@@ -53,7 +53,7 @@ type pluginQuery struct {
 
 // maxRequestLineBytes は1リクエスト（1行）の上限。
 // find_query の IDs は gkill が4000件ずつに分けて送る（数百KB）ので、それより十分大きくしてある。
-// 超えるとメッセージループが終わってプロセスが落ちる。
+// 超えるとメッセージループが終わってプロセスが終了する。
 const maxRequestLineBytes = 16 * 1024 * 1024
 
 // pluginResponse はプラグインからgkillへのレスポンス。
@@ -73,7 +73,7 @@ type pluginResponse struct {
 }
 
 // pluginGPSLogQueryToQuery はプロトコル上の取得条件を公開型に変換する。
-// nilは「期間指定なし・プラグイン既定の件数」を意味する。
+// nilは「期間指定なし・プラグインのデフォルトの件数」を意味する。
 func pluginGPSLogQueryToQuery(q *pluginGPSLogQuery) GPSLogQuery {
 	if q == nil {
 		return GPSLogQuery{}
@@ -134,7 +134,7 @@ func Run(h Handler) {
 		os.Exit(1)
 	}
 
-	// config.jsonが無ければ雛形を作ってから読む。手で編集できるようにするため。
+	// config.jsonが無ければ雛形を作ってから読む。手動で編集できるようにするため。
 	defaults := h.DefaultConfig
 	if h.NewDefaultConfig != nil {
 		// フラグを読んだ後に作る（雛形の説明を --gkill-language の言語で書けるように）
@@ -143,7 +143,7 @@ func Run(h Handler) {
 	cfg, err := EnsureConfig(*pluginDir, defaults)
 	if *initConfig {
 		// インストーラー（gkill_server setup）が、プラグインの言語を書き足す前に雛形を置かせる。
-		// 雛形の無いまま language だけの config.json を書くと、説明と既定値の入った雛形が二度と作られない
+		// 雛形の無いまま language だけの config.json を書くと、説明とデフォルト値の入った雛形が二度と作られない
 		ok := runInitConfig(err, os.Stdout)
 		closeLogging()
 		if !ok {
@@ -158,7 +158,7 @@ func Run(h Handler) {
 	}
 
 	if *buildCache {
-		// signal.NotifyContext は張らない。張ると SIGINT の既定動作（即終了）が抑止され、
+		// signal.NotifyContext は使わない。使うと SIGINT のデフォルト動作（即終了）が抑止され、
 		// ctx を見ない構築関数が Ctrl+C の後も走り続ける。
 		ok := runBuildCache(newCtx(*userID), h, cfg, os.Stdout)
 		closeLogging()
@@ -209,7 +209,7 @@ func runBuildCache(ctx context.Context, h Handler, cfg Config, out io.Writer) bo
 // close コマンドを受け取って終了した場合に true を返す（Run はこのとき os.Exit(0) する）。
 //
 // 1コマンドにつき Access で1行（command / id / duration_ms / count / error）を残す。
-// 「プロセスが殺され続ける」（期限超過）の調査で、どのコマンドが何ミリ秒かかったかは
+// 「プロセスが何度も終了させられる」（期限超過）の調査で、どのコマンドが何ミリ秒かかったかは
 // ここにしか出ない。
 func runLoop(h Handler, cfg Config, pluginDir, userID string, in io.Reader, out io.Writer) bool {
 	encoder := json.NewEncoder(out)
@@ -287,7 +287,7 @@ func dispatch(h Handler, cfg *Config, pluginDir, userID string, req pluginReques
 				return fail(err.Error())
 			}
 			// nil を返されても「いまは0個」として [] を出す。
-			// 欄を落とすと gkill が manifest の rep_name にフォールバックしてしまい、
+			// 欄を省くと gkill が manifest の rep_name にフォールバックしてしまい、
 			// 実装しているのに「未対応」と読まれる。
 			if repNames == nil {
 				repNames = []string{}

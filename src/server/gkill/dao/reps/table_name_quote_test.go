@@ -1,19 +1,19 @@
 package reps
 
 // table_name_quote_test.go は、キャッシュ rep の表名（"<利用者ID>_KMEMO" のように利用者 ID を含む）を
-// SQL へ埋めるときに必ず引用していることを固定する。
+// SQL へ埋めるときに必ず引用していることを確かめる。
 //
 // 利用者 ID には `-`・空白・`.`・日本語が入りうる（Windows インストーラーのクイックインストールは
 // Windows のユーザー名をそのまま利用者 ID にする）。表名を引用せずに埋めると SQL の構文エラーになり、
 // 認証ミドルウェアの GetRepositories が「error at new cached mi rep: error at get board names sql:
 // SQL logic error: near "-": syntax error」で失敗して、その利用者の全 API が ERR000018（500）になった。
-// 同じ形が GenerateFindSQLCommon の「最新のレコード判定」（相関サブクエリ）へ生の表名を渡す9型にもあり、
-// こちらは構築は通って検索（最新版だけを引く既定の検索）のたびに失敗していた。
+// 同じ形が GenerateFindSQLCommon の「最新のレコード判定」（相関サブクエリ）へ引用していない表名を渡す9型にもあり、
+// こちらは構築は通って検索（最新版だけを引くデフォルトの検索）のたびに失敗していた。
 //
 // 守り方は2つ。
-//   - 実行: 引用が要る利用者 ID で全キャッシュ rep を作り、再構築・検索・1件取得・履歴・板名などを通す。
-//   - ソース走査: 表名を入れる変数（tableName / tableNameAlias）へは文字列リテラルか sqlite3impl.QuoteIdent(...) しか
-//     入れない。fmt.Sprintf / fmt.Fprintf の引数へ dbName を生のまま渡さない。
+//   - 実行: 引用が要る利用者 ID で全キャッシュ rep を作り、再構築・検索・1件取得・履歴・ボード名などを実行する。
+//   - ソーススキャン: 表名を入れる変数（tableName / tableNameAlias）へは文字列リテラルか sqlite3impl.QuoteIdent(...) しか
+//     入れない。fmt.Sprintf / fmt.Fprintf の引数へ dbName を引用せずに渡さない。
 
 import (
 	"context"
@@ -31,8 +31,8 @@ import (
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 )
 
-// userIDsThatNeedQuoting は、引用しないと SQL の識別子として壊れる利用者 ID（すべて合成値）。
-// `"` は QuoteIdent が `""` へ逃がすことの確認（Windows のユーザー名には入らないが、add_user では作れる）。
+// userIDsThatNeedQuoting は、引用しないと SQL の識別子として正しく解釈されない利用者 ID（すべて合成値）。
+// `"` は QuoteIdent が `""` へエスケープすることの確認（Windows のユーザー名には入らないが、add_user では作れる）。
 var userIDsThatNeedQuoting = []string{
 	"testuser-a",
 	"testuser a",
@@ -45,7 +45,7 @@ var userIDsThatNeedQuoting = []string{
 // 全キャッシュ rep が1つの DB に表を並べる形も本番と同じにする（":memory:" は接続ごとに別の DB になる）。
 func openCacheFileDBForQuoteTest(t *testing.T) *sql.DB {
 	t.Helper()
-	// SQLite がファイルを掴んだままだと Windows で t.TempDir() の自動削除が失敗するので、自前で作って後片付けは best-effort にする
+	// SQLite がファイルを開いたままだと Windows で t.TempDir() の自動削除が失敗するので、自前で作って後片付けは best-effort にする
 	dir, err := os.MkdirTemp("", "gkill_table_name_quote_test_*")
 	if err != nil {
 		t.Fatalf("os.MkdirTemp failed: %v", err)
@@ -59,7 +59,7 @@ func openCacheFileDBForQuoteTest(t *testing.T) *sql.DB {
 	return db
 }
 
-// quoteProbe は1つの型のキャッシュ rep について、構築から読み取り口の一覧までをまとめたもの。
+// quoteProbe は1つの型のキャッシュ rep について、構築から読み取り関数の一覧までをまとめたもの。
 // build は実 rep へ1件書いてからキャッシュ rep を作り、UpdateCache で作り直したものを返す（読み取りの対象は id）。
 type quoteProbe struct {
 	name  string
@@ -220,7 +220,7 @@ func quoteProbes() []quoteProbe {
 			const id = "quote-idf"
 			repo := buildCachedForQuote(t, ctx, cacheDB, m, dbName, newTempIDFKyouRepo(t),
 				func(r IDFKyouRepository) error {
-					// キャッシュ版は CONTENT_PATH が空の行を読み飛ばすので、置き場の絶対パスに見える値を入れておく。
+					// キャッシュ実装は CONTENT_PATH が空の行を読み飛ばすので、保存先の絶対パスに見える値を入れておく。
 					return r.AddIDFKyouInfo(ctx, IDFKyou{ID: id, TargetFile: "quote.txt", ContentPath: "/quote/quote.txt", DataType: "idf",
 						RelatedTime: testTime(), CreateTime: testTime(), UpdateTime: testTime()})
 				},
@@ -307,7 +307,7 @@ func quoteProbes() []quoteProbe {
 }
 
 // TestCachedRepsAcceptUserIDsThatNeedQuoting は、引用が要る利用者 ID の表名で全キャッシュ rep を作り、
-// 再構築（UpdateCache）・最新版アドレスの列挙・各読み取り口がエラー無しで書いた記録を返すことを見る。
+// 再構築（UpdateCache）・最新版アドレスの列挙・各読み取り関数がエラー無しで書いた記録を返すことを見る。
 // 本番（gkill_dao_manager.go）と同じく「<利用者ID>_<種別>」の表名を、1つのキャッシュ DB に並べる。
 func TestCachedRepsAcceptUserIDsThatNeedQuoting(t *testing.T) {
 	for _, userID := range userIDsThatNeedQuoting {
@@ -383,12 +383,12 @@ func TestLatestDataRepositoryAddressAcceptsUserIDsThatNeedQuoting(t *testing.T) 
 	}
 }
 
-// TestTableNamesAreQuotedBeforeEmbeddingInSQL は dao/reps の本体（テスト以外）をソース走査し、
+// TestTableNamesAreQuotedBeforeEmbeddingInSQL は dao/reps の本体（テスト以外）をソーススキャンし、
 //   - tableName / tableNameAlias へ入れるのが文字列リテラルか sqlite3impl.QuoteIdent(...) だけであること
 //     （GenerateFindSQLCommon は受け取った名前をそのまま相関サブクエリへ埋める）
-//   - fmt.Sprintf / fmt.Fprintf の引数に dbName（変数・フィールド）を生のまま渡していないこと
+//   - fmt.Sprintf / fmt.Fprintf の引数に dbName（変数・フィールド）を引用せずに渡していないこと
 //
-// を確かめる。実行のテストは今ある型しか見ないので、新しいキャッシュ rep や新しい読み取り口で同じ形を書いたときはここで落とす。
+// を確かめる。実行のテストは今ある型しか見ないので、新しいキャッシュ rep や新しい読み取り関数で同じ形を書いたときはここで失敗させる。
 func TestTableNamesAreQuotedBeforeEmbeddingInSQL(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -451,7 +451,7 @@ func TestTableNamesAreQuotedBeforeEmbeddingInSQL(t *testing.T) {
 				}
 				for _, arg := range node.Args {
 					if isDBName(arg) {
-						t.Errorf("%s: fmt.%s へ dbName を生のまま渡している（SQL へ埋めるなら sqlite3impl.QuoteIdent を通すこと）", fset.Position(node.Pos()), sel.Sel.Name)
+						t.Errorf("%s: fmt.%s へ dbName を引用せずに渡している（SQL へ埋めるなら sqlite3impl.QuoteIdent を通すこと）", fset.Position(node.Pos()), sel.Sel.Name)
 					}
 				}
 			}
@@ -459,6 +459,6 @@ func TestTableNamesAreQuotedBeforeEmbeddingInSQL(t *testing.T) {
 		})
 	}
 	if scanned == 0 {
-		t.Fatal("走査したファイルが0本（作業ディレクトリが dao/reps ではない）")
+		t.Fatal("スキャンしたファイルが0本（作業ディレクトリが dao/reps ではない）")
 	}
 }

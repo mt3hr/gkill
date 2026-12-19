@@ -31,7 +31,7 @@ func TestReasonOf_Classification(t *testing.T) {
 		{"nil は空", nil, ""},
 		{"分類できない error は空", errors.New("something"), ""},
 		{"Reasoner は自分の reason", &ReasonError{Msg: "x", Reason: ReasonPluginBusy}, ReasonPluginBusy},
-		{"Reasoner は包まれていても拾う", wrap(&ReasonError{Msg: "x", Reason: ReasonWriteRepMissing}), ReasonWriteRepMissing},
+		{"Reasoner は包まれていても見つける", wrap(&ReasonError{Msg: "x", Reason: ReasonWriteRepMissing}), ReasonWriteRepMissing},
 		{"DeadlineExceeded は timeout", wrap(context.DeadlineExceeded), ReasonTimeout},
 		{"Canceled は canceled", wrap(context.Canceled), ReasonCanceled},
 		{"ErrNotExist は storage_unavailable", wrap(&fs.PathError{Op: "open", Path: "x.db", Err: fs.ErrNotExist}), ReasonStorageUnavailable},
@@ -161,8 +161,8 @@ func TestReasonForError_CodeFallback(t *testing.T) {
 	}
 }
 
-// TestReasonTokens_Vocabulary は語彙の一覧が定数と一致し、重複しないことを固定する。
-// verify_docs が reasonTokens の件数を資料と突き合わせるので、定数を足したら一覧にも足すこと。
+// TestReasonTokens_Vocabulary は値の一覧が定数と一致し、重複しないことを確かめる。
+// verify_docs が reasonTokens の件数を資料と比べるので、定数を足したら一覧にも足すこと。
 func TestReasonTokens_Vocabulary(t *testing.T) {
 	seen := map[string]bool{}
 	for _, token := range reasonTokens {
@@ -180,6 +180,6 @@ func TestReasonTokens_Vocabulary(t *testing.T) {
 		}
 	}
 	if len(reasonTokens) != 14 {
-		t.Errorf("reason の語彙数 = %d, want 14（資料の表と verify_docs も更新すること）", len(reasonTokens))
+		t.Errorf("reason の件数 = %d, want 14（資料の表と verify_docs も更新すること）", len(reasonTokens))
 	}
 }

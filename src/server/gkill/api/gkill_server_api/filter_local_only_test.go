@@ -31,7 +31,7 @@ func TestIsTrustedLocalRequest_RemoteAddr(t *testing.T) {
 	}{
 		{"IPv4ループバック", "127.0.0.1:54321", true},
 		{"IPv6ループバック", "[::1]:54321", true},
-		{"IPv4射影のループバック", "[::ffff:127.0.0.1]:54321", true},
+		{"IPv4射影アドレスのループバック", "[::ffff:127.0.0.1]:54321", true},
 		{"localhost", "localhost:54321", true},
 		{"LAN内の別ホスト", "192.168.1.20:54321", false},
 		{"外部ホスト", "203.0.113.7:443", false},
@@ -50,7 +50,7 @@ func TestIsTrustedLocalRequest_RemoteAddr(t *testing.T) {
 }
 
 // 転送ヘッダは、付いていれば値が空でも・空の値が先に並んでいても「中継された」とみなす。
-// 期待する名前は forwardingHeaders を参照せず文字列で書く（一覧から消したときに落ちるように）。
+// 期待する名前は forwardingHeaders を参照せず文字列で書く（一覧から消したときに失敗するように）。
 func TestIsTrustedLocalRequest_ForwardingHeaders(t *testing.T) {
 	names := []string{
 		"X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Port", "X-Forwarded-Server",
@@ -106,7 +106,7 @@ func TestIsRelayedLoginRequest(t *testing.T) {
 	}
 }
 
-// setLocalOnlyAccessForTest は「ローカルアクセスのみ許可」の設定を切り替える（既定は有効）。
+// setLocalOnlyAccessForTest は「ローカルアクセスのみ許可」の設定を切り替える（デフォルトは有効）。
 func setLocalOnlyAccessForTest(t *testing.T, gkillAPI *GkillServerAPI, isLocalOnly bool) {
 	t.Helper()
 	ctx := context.Background()
@@ -158,7 +158,7 @@ func postForErrorCodes(t *testing.T, url string, body any, headers map[string]st
 	return resp.StatusCode, codes
 }
 
-// 既定の設定（ローカルアクセスのみ許可）では、同じ PC の上のトンネルを通った要求を拒む。設定を外せば通る。
+// デフォルトの設定（ローカルアクセスのみ許可）では、同じ PC の上のトンネルを通った要求を拒む。設定を外せば通る。
 func TestFilterLocalOnly_RejectsTunneledRequests(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -180,7 +180,7 @@ func TestFilterLocalOnly_RejectsTunneledRequests(t *testing.T) {
 	}
 }
 
-// 既定の設定のままでも、HTTP の MCP は OAuth のログインを中継でき、得たセッションで gkill を使える（ADR-0715・ADR-0717）。
+// デフォルトの設定のままでも、HTTP の MCP は OAuth のログインを中継でき、得たセッションで gkill を使える（ADR-0715・ADR-0717）。
 func TestFilterLocalOnly_KeepsMCPOAuthLoginWorking(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -200,8 +200,8 @@ func TestFilterLocalOnly_KeepsMCPOAuthLoginWorking(t *testing.T) {
 	}
 }
 
-// open_file / open_directory は、印のあるセッションでも、要求がトンネルを通っていれば開かない。
-// 印はログインしたときの経路で付くので、印だけを見ると、同じ PC で取ったセッションを外から使われたときに開いてしまう。
+// open_file / open_directory は、同じ PC のフラグがあるセッションでも、要求がトンネルを通っていれば開かない。
+// フラグはログインしたときの経路で付くので、フラグだけを見ると、同じ PC で取ったセッションを外から使われたときに開いてしまう。
 func TestOpenFile_RejectsTunneledRequestEvenWithLocalSession(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -210,9 +210,9 @@ func TestOpenFile_RejectsTunneledRequestEvenWithLocalSession(t *testing.T) {
 
 	for _, path := range []string{"/api/open_file", "/api/open_directory"} {
 		body := &req_res.OpenFileRequest{SessionID: sessionID, TargetID: GenerateNewID(), LocaleName: "en"}
-		// 直接の要求は印の判定を通り、その先（対象が無い）で失敗する。実際にコマンドは起動しない
+		// 直接の要求はフラグの判定を通り、その先（対象が無い）で失敗する。実際にコマンドは起動しない
 		if _, codes := postForErrorCodes(t, ts.URL+path, body, nil); len(codes) != 1 || codes[0] == message.OpenFolderNotLocalAccountError {
-			t.Errorf("%s: 同じ PC から直接の要求が印の判定で弾かれた: %v", path, codes)
+			t.Errorf("%s: 同じ PC から直接の要求がフラグの判定で拒否された: %v", path, codes)
 		}
 		_, codes := postForErrorCodes(t, ts.URL+path, body, map[string]string{"X-Forwarded-For": "192.0.2.10"})
 		if len(codes) != 1 || codes[0] != message.OpenFolderNotLocalAccountError {
@@ -221,8 +221,8 @@ func TestOpenFile_RejectsTunneledRequestEvenWithLocalSession(t *testing.T) {
 	}
 }
 
-// ブックマークレット用のセッションの印は、ログインのたびに付け直す。付け直さないと、
-// 最初に付いた印が、外からのログインのあとも期限と一緒に延び続ける。
+// ブックマークレット用のセッションのフラグは、ログインのたびに付け直す。付け直さないと、
+// 最初に付いたフラグが、外からのログインのあとも期限と一緒に延び続ける。
 func TestIssueLoginSession_RefreshesBookmarkletLocalMark(t *testing.T) {
 	_, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -262,12 +262,12 @@ func TestIssueLoginSession_RefreshesBookmarkletLocalMark(t *testing.T) {
 	login(nil)
 	first := bookmarkletSession()
 	if !first.IsLocalAppUser {
-		t.Fatal("同じ PC から直接のログインで印が付かない")
+		t.Fatal("同じ PC から直接のログインでフラグが付かない")
 	}
 	login(map[string]string{"X-Forwarded-For": "192.0.2.10"})
 	second := bookmarkletSession()
 	if second.IsLocalAppUser {
-		t.Error("トンネル越しのログインのあとも印が残っている")
+		t.Error("トンネル越しのログインのあともフラグが残っている")
 	}
 	if second.SessionID != first.SessionID || !second.ExpirationTime.After(time.Now()) {
 		t.Error("ブックマークレットの session_id が変わった、または期限が切れている")

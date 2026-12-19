@@ -70,7 +70,7 @@ type fileinfo struct {
 // dbFilename: ディレクトリと関連付けられたID管理DBファイル（通常は dir/.gkill/gkill_id.db。gkill_dao_manager.goが組み立てる）
 // fullConnect: trueの場合DB接続を保持し続ける
 // r: ファイルサーバーをハンドルするrouter。 /files/filepath.Base(dir)/ でハンドルされる
-// autoIDF: trueにするとUpdateCacheのたびにIDF()（未採番ファイルへのID割り当て）を実行する
+// autoIDF: trueにするとUpdateCacheのたびにIDF()（ID が未発行のファイルへのID割り当て）を実行する
 // idfIgnore: autoIDFが有効なとき、idfの対象にしないファイル名パターン
 // repositoriesRef: 全リポジトリ集約への参照（関連データ解決に使う）
 func NewIDFDirRep(ctx context.Context, userID string, dir, dbFilename string, fullConnect bool, r *mux.Router, autoIDF bool, idfIgnore *[]string, repositoriesRef *GkillRepositories) (IDFKyouRepository, error) {
@@ -183,7 +183,7 @@ CREATE TABLE IF NOT EXISTS "IDF" (
 
 	// 時刻範囲検索と並び替えのための式インデックス。
 	// GenerateFindSQLCommon が unixepoch(列) で比較・整列するので、
-	// 式そのものに索引を張らないと全走査になる。
+	// 式そのものに索引を付けないと全件スキャンになる。
 	if err := sqlite3impl.EnsureUnixepochIndex(ctx, db, "IDF", "RELATED_TIME"); err != nil {
 		return nil, err
 	}
@@ -285,7 +285,7 @@ WHERE
 		return nil, err
 	}
 
-	// DATA_TYPE はコンパイル時定数なので、SQLの射影に混ぜない。
+	// DATA_TYPE はコンパイル時定数なので、SQLで取得する列に入れない。
 	// `? AS DATA_TYPE` にすると、既知の値のために**1行ごとに文字列を確保**して
 	// スキャンし直すことになる(実データでは数十万行ぶん)。Go側で代入すれば済む。
 	dataType := "idf"
@@ -540,8 +540,8 @@ WHERE
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
-	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古い版)を返してしまう。
-	// 版の数だけ走査するので遅くもある。Tag / Text では既に同じ修正が入っている。
+	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古いバージョン)を返してしまう。
+	// バージョンの数だけスキャンするので遅くもある。Tag / Text では既に同じ修正が入っている。
 	onlyLatestData := updateTime == nil
 	relatedTimeColumnName := "RELATED_TIME"
 	findWordTargetColumns := []string{"TARGET_FILE"}
@@ -663,7 +663,7 @@ WHERE
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -1016,13 +1016,13 @@ func (i *idfKyouRepositorySQLite3Impl) CommitCacheRebuild() {
 	i.cacheChange.commit()
 }
 
-// IndexUpdatedAt は採番索引（gkill_id.db）が最後に更新された時刻を返します。
+// IndexUpdatedAt はファイルごとの ID を記録する索引（gkill_id.db）が最後に更新された時刻を返します。
 //
 // rep ディレクトリへ置いただけのファイルは、UpdateCache が IDF() を走らせるまで
 // 検索に出てきません。それは仕様ですが、**警告も出ないので「0件」が
 // 「まだ取り込んでいない」なのか「本当に無い」なのか区別できませんでした**
-// （2巡目の指摘）。検索のたびにディレクトリを全走査して未採番を数えるのは
-// 実データの規模（数十万行）では論外なので、鮮度だけを出して呼び出し側に判断させます。
+// （2巡目の指摘）。検索のたびにディレクトリを全件スキャンしてID が未発行のファイルを数えるのは
+// 実データの規模（数十万行）では論外なので、いつ更新されたかだけを出して呼び出し側に判断させます。
 func (i *idfKyouRepositorySQLite3Impl) IndexUpdatedAt(ctx context.Context) (time.Time, error) {
 	info, err := os.Stat(i.idDBFile)
 	if err != nil {
@@ -1331,7 +1331,7 @@ WHERE
 	tableName := "IDF"
 	tableNameAlias := "IDF"
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "RELATED_TIME"
 	findWordTargetColumns := []string{"ID"}
@@ -1452,7 +1452,7 @@ WHERE
 	if len(idfKyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestIDFKyou := slices.MaxFunc(idfKyous, func(a IDFKyou, b IDFKyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -1881,7 +1881,7 @@ func (i *idfKyouRepositorySQLite3Impl) IDF(ctx context.Context) error {
 		// existFileInfos のキーは fileinfo.Filename と同じ値 (上の WalkDir で
 		// path をキーにも Filename にも入れている) なので、キーで直接引ける。
 		// idfTargetList は existFileInfos の部分集合であり、
-		// 全走査するとファイル数の二乗になる。初回IDFでは配下の全ファイルが対象になる。
+		// 全件スキャンするとファイル数の二乗になる。初回IDFでは配下の全ファイルが対象になる。
 		if existFileInfo, ok := existFileInfos[idfTargetFileName]; ok {
 			lastMod = existFileInfo.Lastmod
 		}
@@ -1937,18 +1937,18 @@ func newAutoImportedIDFKyou(id string, repName string, targetFile string, relate
 
 // idfBatchChunkSize は addIDFKyouInfos が1トランザクションにまとめる件数。
 // 初回IDFでは配下の全ファイルが対象になるので、全件を1トランザクションにすると
-// journal_mode=DELETE のジャーナルが肥大し、その間ずっと読み手を止めてしまう。
+// journal_mode=DELETE のジャーナルが大きくなり、その間ずっと読み手を止めてしまう。
 const idfBatchChunkSize = 1000
 
 // addIDFKyouInfos は IDF() 専用の一括登録。
 //
 // AddIDFKyouInfo を1件ずつ呼ぶと、1件ごとに
 // 接続確立(PRAGMA)・PrepareContext・Lock/Unlock を払ううえ、
-// トランザクション無しの裸INSERTなので journal_mode=DELETE では
+// トランザクション無しのINSERTなので journal_mode=DELETE では
 // 1行ごとにジャーナル作成→fsync→削除が走る。
 // チャンクごとに1回だけまとめて払う。
 //
-// IDF() は登録済みを existing マップでスキップする冪等な作りなので、
+// IDF() は登録済みを existing マップでスキップし、何度実行しても同じ結果になる作りなので、
 // チャンク単位でロールバックしても、次回の IDF() で埋め直される。
 func (i *idfKyouRepositorySQLite3Impl) addIDFKyouInfos(ctx context.Context, idfKyous []IDFKyou) error {
 	for chunk := range slices.Chunk(idfKyous, idfBatchChunkSize) {
@@ -2118,11 +2118,11 @@ func (i *idfKyouRepositorySQLite3Impl) AddIDFKyouInfo(ctx context.Context, idfKy
 	return insertIDFKyouRow(ctx, db, idfKyou, ownRepName)
 }
 
-// insertIDFKyouRow は IDFKyou を1行 INSERT する。契約は AddIDFKyouInfo と同じで、書き込み先だけを引数で受ける。
+// insertIDFKyouRow は IDFKyou を1行 INSERT する。仕様は AddIDFKyouInfo と同じで、書き込み先だけを引数で受ける。
 //
 // rep 自身の接続（AddIDFKyouInfo）にも、commit_tx が書き込み rep のファイルを ATTACH した1接続の
 // トランザクション（commit_tx.go）にも同じ SQL を打てるようにするための切り出し。
-// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ壊れる）。
+// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ正しく動かなくなる）。
 func insertIDFKyouRow(ctx context.Context, db sqlite3impl.Preparer, idfKyou IDFKyou, ownRepName string) error {
 	sql := `
 INSERT INTO IDF (
@@ -2444,18 +2444,18 @@ type derivedCacheTarget struct {
 	isVideo bool
 }
 
-// derivedCacheBatchSem は一括生成のファイル単位の並列度を抑えます。
+// derivedCacheBatchSem は一括生成のファイル単位の並列数を抑えます。
 //
 // threads.Go は使えません。rep単位のファンアウトが既に threads.Go のスロットを
 // 保持しており、その内側でさらに取ると入れ子になってプールが枯渇します（ADR-0206）。
 // スロットを取らない専用のセマフォなら入れ子にならず、rep数によらず総量も抑えられます。
 //
-// 実際に重い処理（画像デコード・ffmpeg）は thumbSem / videoSem が別に律速するので、
+// 実際に重い処理（画像デコード・ffmpeg）は thumbSem / videoSem が別に同時実行数を制限するので、
 // ここはその手前まで仕事を並べておくための枠です。逐次にすると、
 // 新しいファイルが1つのrepに偏っているとき thumbSem が1件ぶんしか埋まりません。
 var derivedCacheBatchSem = make(chan struct{}, max(1, runtime.NumCPU()))
 
-// goForDerivedCacheBatch は派生キャッシュの生成1件を、有界の並列度で走らせます。
+// goForDerivedCacheBatch は派生キャッシュの生成1件を、上限のある並列数で走らせます。
 func goForDerivedCacheBatch(wg *sync.WaitGroup, fn func()) {
 	derivedCacheBatchSem <- struct{}{}
 	wg.Go(func() {
@@ -2650,7 +2650,7 @@ func (i *idfKyouRepositorySQLite3Impl) GenerateThumbCache(ctx context.Context) e
 		return isImage(rel) || isVideo(rel)
 	})
 	if err != nil {
-		// 握り潰して続けるので Debug では残らない。対象が欠けたまま「完了」に見える。
+		// 無視して続けるので Debug では残らない。対象が欠けたまま「完了」に見える。
 		err = fmt.Errorf("error at generate thumb cache at %s: %w", repName, err)
 		slog.Log(ctx, gkill_log.Warn, "error at collect thumb cache targets", "rep_name", fmt.Sprintf("%q", repName), "error", fmt.Sprintf("%q", err))
 	}
@@ -2666,9 +2666,9 @@ func (i *idfKyouRepositorySQLite3Impl) GenerateThumbCache(ctx context.Context) e
 		failedNames = map[string]struct{}{}
 	}
 
-	// 1ファイルの失敗は Warn。ffmpeg が壊れていると対象ファイル数ぶん積むので、
+	// 1ファイルの失敗は Warn。ffmpeg が正しく動かないと対象ファイル数ぶん積むので、
 	// Error に置くと gkill_error.log がそれだけで埋まる。
-	// 運用者が見るべきは「何件落ちたか」なので、最後に要約を1行 Error で出す。
+	// 運用者が見るべきは「何件失敗したか」なので、最後に要約を1行 Error で出す。
 	failed := &atomic.Int64{}
 	wg := &sync.WaitGroup{}
 	i.eachExistingTargetFile(ctx, targets, func(target derivedCacheTarget, st os.FileInfo) {
@@ -2676,8 +2676,8 @@ func (i *idfKyouRepositorySQLite3Impl) GenerateThumbCache(ctx context.Context) e
 		if _, cached := cachedNames[name]; cached {
 			return
 		}
-		// 失敗の印のある対象も投入しない。GenerateThumbCacheFor の入口でも印を見るが、
-		// そこまで進むと goroutine 1本と os.Stat 2回を印の数だけ払う
+		// 失敗のマークのある対象も投入しない。GenerateThumbCacheFor の入口でもマークを見るが、
+		// そこまで進むと goroutine 1本と os.Stat 2回がマークの数だけ無駄になる
 		if _, isFailed := failedNames[name]; isFailed {
 			return
 		}
@@ -2712,7 +2712,7 @@ func (i *idfKyouRepositorySQLite3Impl) GenerateVideoCache(ctx context.Context) e
 
 	targets, err := i.collectDerivedCacheTargets(ctx, isVideo)
 	if err != nil {
-		// 握り潰して続けるので Debug では残らない。対象が欠けたまま「完了」に見える。
+		// 無視して続けるので Debug では残らない。対象が欠けたまま「完了」に見える。
 		err = fmt.Errorf("error at generate video cache at %s: %w", repName, err)
 		slog.Log(ctx, gkill_log.Warn, "error at collect video cache targets", "rep_name", fmt.Sprintf("%q", repName), "error", fmt.Sprintf("%q", err))
 	}
@@ -2735,8 +2735,8 @@ func (i *idfKyouRepositorySQLite3Impl) GenerateVideoCache(ctx context.Context) e
 		if _, cached := cachedNames[name]; cached {
 			return
 		}
-		// 失敗の印・変換不要の印のある対象も投入しない（サムネイル側の failedNames と同じ）。
-		// とくに変換不要の印を見ないと、再生できる動画すべてへ実行のたびに ffprobe を起動する（ADR-0227）。
+		// 失敗のマーク・変換不要のマークのある対象も投入しない（サムネイル側の failedNames と同じ）。
+		// とくに変換不要のマークを見ないと、再生できる動画すべてへ実行のたびに ffprobe を起動する（ADR-0227）。
 		if _, isFailed := cachedNames[name+compatFailedMarkerSuffix]; isFailed {
 			return
 		}
@@ -2953,7 +2953,7 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sql.ErrNoRows) {
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)

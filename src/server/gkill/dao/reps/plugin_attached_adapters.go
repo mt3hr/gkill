@@ -1,6 +1,6 @@
 package reps
 
-// プラグインが返したタグ・テキスト・通知を、既存のリポジトリ契約に見せかけるアダプタ。
+// プラグインが返したタグ・テキスト・通知を、既存のリポジトリのインターフェースに合わせるアダプタ。
 //
 // 型別アダプタ（plugin_typed_adapters.go）との唯一の違いは
 // GetLatestDataRepositoryAddress を実装することにある。
@@ -8,7 +8,7 @@ package reps
 // TagReps / TextReps / NotificationReps は UpdateCache の
 // getAddrTargets に含まれ、find_filter が isLatestData(tag.ID, tag.UpdateTime) で
 // 各件をふるいにかける。アドレスを返さないと、--cache_in_memory=false で
-// プラグインのタグ・テキストが全部落ちる。
+// プラグインのタグ・テキストが全部失われる。
 // GkillRepositories.FindTags の rep 名別ID絞り込みにも要る。
 
 import (
@@ -89,7 +89,7 @@ func (p *pluginTagRepositoryImpl) GetAllTags(ctx context.Context) ([]Tag, error)
 
 // GetAllTagNames はプラグインのタグ名をタグ一覧に載せる。
 //
-// これがあるおかげで、プラグインが付けたタグがrykvの既定の絞り込み
+// これがあるおかげで、プラグインが付けたタグがrykvのデフォルトの絞り込み
 // 「タグ無し」から漏れて何も表示されなくなる、という問題が起きない。
 func (p *pluginTagRepositoryImpl) GetAllTagNames(ctx context.Context) ([]string, error) {
 	snapshot := p.index.Ensure(ctx)
@@ -164,7 +164,7 @@ func (p *pluginTextRepositoryImpl) GetText(ctx context.Context, id string, updat
 	return &text, nil
 }
 
-// GetTextsByTargetID は契約どおり削除済みを除外しない。
+// GetTextsByTargetID は仕様どおり削除済みを除外しない。
 func (p *pluginTextRepositoryImpl) GetTextsByTargetID(ctx context.Context, target_id string) ([]Text, error) {
 	snapshot := p.index.Ensure(ctx)
 	return append([]Text{}, snapshot.textsByTarget[target_id]...), nil
@@ -243,7 +243,7 @@ func (p *pluginNotificationRepositoryImpl) GetNotificationsByTargetID(ctx contex
 	return append([]Notification{}, snapshot.notificationsByTarget[target_id]...), nil
 }
 
-// GetNotificationsBetweenNotificationTime は契約どおり最新版に絞らず、
+// GetNotificationsBetweenNotificationTime は仕様どおり最新版に絞らず、
 // 削除済み・通知済みも除外しない（絞るのは GkillNotificator の仕事）。
 func (p *pluginNotificationRepositoryImpl) GetNotificationsBetweenNotificationTime(ctx context.Context, startTime time.Time, endTime time.Time) ([]Notification, error) {
 	snapshot := p.index.Ensure(ctx)

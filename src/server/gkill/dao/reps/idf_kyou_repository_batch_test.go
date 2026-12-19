@@ -3,11 +3,11 @@ package reps
 // IDF() の取り込みに関する回帰テスト。
 //
 // 取り込みは「速いか」ではなく「まとめて書いているか」でしか退行を検出できない。
-// 1件ずつの裸INSERTに戻すと、途中で失敗したときに手前の行だけがDBに残る。
-// この差をトランザクションの原子性として固定する。
+// 1件ずつのトランザクションなしのINSERTに戻すと、途中で失敗したときに手前の行だけがDBに残る。
+// この差をトランザクションの「全部書くか、まったく書かないか」という性質として確かめる。
 //
-// あわせて、対象ファイルと更新時刻の突合が正しいことを固定する。
-// 突合はファイル数の二乗の全走査から map 参照に変えたが、
+// あわせて、対象ファイルと更新時刻の対応付けが正しいことを確かめる。
+// 対応付けはファイル数の二乗の全件スキャンから map 参照に変えたが、
 // 意味が変わっていないことは結果でしか確かめられない。
 
 import (
@@ -57,13 +57,13 @@ func countIDFRows(t *testing.T, repo *idfKyouRepositorySQLite3Impl) int {
 }
 
 // チャンクの途中で失敗したら、そのチャンクの行は1件も残らないこと。
-// 1件ずつの裸INSERTに戻すと、失敗より手前の行がコミット済みで残ってしまう。
+// 1件ずつのトランザクションなしのINSERTに戻すと、失敗より手前の行がコミット済みで残ってしまう。
 func TestIDFAddIDFKyouInfosIsAtomicWithinChunk(t *testing.T) {
 	repo, _ := newIDFRepForBatchTest(t)
 	ctx := context.Background()
 
 	// 重複IDでINSERTを失敗させるための仕掛け。
-	// IDF表には一意制約が無いので、テスト側で張る。
+	// IDF表には一意制約が無いので、テスト側で付ける。
 	if _, err := repo.db.ExecContext(ctx, `CREATE UNIQUE INDEX TEST_UNIQUE_IDF_ID ON IDF(ID)`); err != nil {
 		t.Fatalf("failed to create unique index: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestIDFAddIDFKyouInfosIsAtomicWithinChunk(t *testing.T) {
 
 	err := repo.addIDFKyouInfos(ctx, idfKyous)
 	if err == nil {
-		t.Fatal("重複IDのINSERTが成功してしまった。テストの仕掛けが効いていない")
+		t.Fatal("重複IDのINSERTが成功してしまった。テストの仕掛けが働いていない")
 	}
 
 	if got := countIDFRows(t, repo); got != 0 {
@@ -108,7 +108,7 @@ func TestIDFAddIDFKyouInfosCommitsEveryChunk(t *testing.T) {
 
 // IDF() が対象フォルダの全ファイルを登録し、
 // RELATED_TIME にそのファイルの更新時刻を入れること。
-// 突合を map 参照に変えたので、別ファイルの時刻を拾っていないことを確かめる。
+// 対応付けを map 参照に変えたので、別ファイルの時刻を使っていないことを確かめる。
 func TestIDFRegistersFilesWithTheirOwnLastmod(t *testing.T) {
 	repo, contentDir := newIDFRepForBatchTest(t)
 	ctx := context.Background()
@@ -155,13 +155,13 @@ func TestIDFRegistersFilesWithTheirOwnLastmod(t *testing.T) {
 			continue
 		}
 		if !relatedTime.Equal(want) {
-			t.Errorf("%s の RelatedTime = %v, want %v (別ファイルの更新時刻を拾っている可能性)", name, relatedTime, want)
+			t.Errorf("%s の RelatedTime = %v, want %v (別ファイルの更新時刻を使っている可能性)", name, relatedTime, want)
 		}
 	}
 }
 
 // 2回目の IDF() が既登録ぶんを二重登録しないこと。
-// チャンク単位のロールバックが冪等性に支えられているので、そこを固定する。
+// チャンク単位のロールバックは、何度実行しても同じ結果になることを前提にしているので、そこを確かめる。
 func TestIDFIsIdempotent(t *testing.T) {
 	repo, contentDir := newIDFRepForBatchTest(t)
 	ctx := context.Background()

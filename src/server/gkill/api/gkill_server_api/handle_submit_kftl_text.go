@@ -29,7 +29,7 @@ import (
 // req_res.SubmitKFTLTextRequest / req_res.SubmitKFTLTextResponse
 //
 // 解釈にはテンプレート等を含むApplicationConfigが要ります。未登録の利用者・端末に対しては
-// 既定値を登録してから読み直すので、初回リクエストでもエラーにはしません。
+// デフォルト値を登録してから読み直すので、初回リクエストでもエラーにはしません。
 // 記録はサーバ内で発行した TXID で temp rep に積み、最後に reps.CommitTx が1つの SQLite
 // トランザクションで書き込み用repへ確定します。途中で失敗したら DiscardTx して何も残しません
 // （2026-09-15 まで実 rep へ直書きで、失敗した行より前の記録が残る設計でした）。
@@ -82,13 +82,13 @@ func (g *GkillServerAPI) HandleSubmitKFTLText(w http.ResponseWriter, r *http.Req
 
 	// create_app / update_app に載せるアプリ名。無指定はメモ帳と同じ "gkill_kftl"。
 	// Wear companion は "gkill_wear" を送り、手打ちのメモ帳と区別できるようにしている（2026-09-11）。
-	// 冪等キーの指紋にも入るので、再送判定より前に決める。
+	// 再送の重複を防ぐキーと組にする本文のハッシュ値にも入るので、再送判定より前に決める。
 	createApp := strings.TrimSpace(request.CreateApp)
 	if createApp == "" {
 		createApp = "gkill_kftl"
 	}
 
-	// 冪等キー付きの再送で、既に成功済みなら再実行せず元の結果を返す（二重登録防止）。
+	// 再送の重複を防ぐキー（idempotency_key）付きの再送で、既に成功済みなら再実行せず元の結果を返す（二重登録防止）。
 	// キーは利用者ごとに名前空間を切る。
 	//
 	// 同じキーで**別の本文**が届いたら 409 で断り、何も書かない。2026-09-19 までは本文を見ずに
@@ -149,7 +149,7 @@ func (g *GkillServerAPI) HandleSubmitKFTLText(w http.ResponseWriter, r *http.Req
 	statement := &kftl.KFTLStatement{
 		StatementText: request.KFTLText,
 		FindKyous:     g.kftlFindKyousFunc(userID, device),
-		// 記録の作成・更新の端末欄だけに効く。空ならサーバの端末名（MCP は "mcp" を送る）
+		// 記録の作成・更新の端末欄だけに使う。空ならサーバの端末名（MCP は "mcp" を送る）
 		RecordDevice: strings.TrimSpace(request.CreateDevice),
 	}
 	createdRecords, err := statement.GenerateAndExecuteRequests(
@@ -169,7 +169,7 @@ func (g *GkillServerAPI) HandleSubmitKFTLText(w http.ResponseWriter, r *http.Req
 		slog.Log(r.Context(), gkill_log.Debug, "error at submit kftl text user id", "error", fmt.Sprintf("%q", err))
 
 		// 利用者の書き間違いはサーバ障害と分けて 400 で返し、行番号と原因を載せる。
-		// 2026-08-24 まではどちらも ERR000351(500) + 定型文1本に畳まれていて、
+		// 2026-08-24 まではどちらも ERR000351(500) + 定型文1本にまとめられていて、
 		// 何行目の何が悪いのか応答からは一切分からなかった（Wear もこの1文しか読めない）。
 		inputErrors := kftl.CollectKFTLInputErrors(err)
 		if len(inputErrors) != 0 {
@@ -193,9 +193,9 @@ func (g *GkillServerAPI) HandleSubmitKFTLText(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// 成功したときだけ、本文の指紋と created[] ごと記録する。以降この利用者の同じキーの再送は
-	// 再実行されずに畳まれ、同じ本文なら元の created[] が返る。
-	// 意図的な再送は別メッセージ＝別キーなので畳まれない（指摘 S3-wear）。
+	// 成功したときだけ、本文のハッシュ値と created[] ごと記録する。以降この利用者の同じキーの再送は
+	// 再実行されず、同じ本文なら元の created[] が返る。
+	// 意図的な再送は別メッセージ＝別キーなので再実行される（指摘 S3-wear）。
 	if idempotencyKey != "" {
 		kftlIdempotencyStore.markDone(idempotencyKey, fingerprint, response.Created)
 	}
@@ -239,7 +239,7 @@ func formatKFTLInputErrorMessage(localizer *i18n.Localizer, inputError *kftl.KFT
 	return fmt.Sprintf("%s: %s", header, detail)
 }
 
-// toSubmitKFTLTextCreated は kftl パッケージの記録を応答DTOへ写す。
+// toSubmitKFTLTextCreated は kftl パッケージの記録を応答DTOへ変換する。
 //
 // 0件でも非 nil の空スライスを返し、JSON では `created: []` になる（`null` にしない。
 // 説明文が「失敗時は created[] が空」と言っているのに実応答は `null` だった。MCP 実利用報告）。
@@ -258,11 +258,11 @@ func toSubmitKFTLTextCreated(records []kftl.KFTLCreatedRecord) []*req_res.Submit
 	return created
 }
 
-// kftlSubmissionFingerprint は冪等キーの衝突判定に使う本文の指紋。
+// kftlSubmissionFingerprint は、同じキーで別の本文が来たかの判定に使う本文のハッシュ値。
 //
-// 本文（kftl_text）と create_app（と、送られていれば create_device）を SHA-256 で畳む。create_app / create_device も
-// 入れるのは、同じ本文でも名乗るアプリや端末が違えば別の記録になるため。create_device が空のときは従来と同じ値になる。
-// 本文そのものは台帳に置かない（メモリに利用者の本文を10分間残さない）。
+// 本文（kftl_text）と create_app（と、送られていれば create_device）を SHA-256 でまとめる。create_app / create_device も
+// 入れるのは、同じ本文でも送ってきたアプリや端末が違えば別の記録になるため。create_device が空のときは従来と同じ値になる。
+// 本文そのものは処理済み一覧に置かない（メモリに利用者の本文を10分間残さない）。
 func kftlSubmissionFingerprint(kftlText, createApp, createDevice string) string {
 	data := kftlText + "\x00" + createApp
 	if createDevice != "" {
@@ -275,7 +275,7 @@ func kftlSubmissionFingerprint(kftlText, createApp, createDevice string) string 
 // kftlFindKyousFunc は KFTL の打刻終了（`/end` 系）が対象を探すときの Kyou 検索。
 //
 // 設定の playing 検索条件（`playing_timeis_json_data`）のタグ・非表示タグは Kyou 検索の層
-// （`api.FindFilter`）でしか効かないので、kftl パッケージには閉包で渡す（kftl → api の import を作らない）。
+// （`api.FindFilter`）でしか使えないので、kftl パッケージにはクロージャで渡す（kftl → api の import を作らない）。
 // 2026-09-15 まで Web だけが設定条件を適用していて、Wear / MCP 経由の `/end` は全 rep から探していた。
 func (g *GkillServerAPI) kftlFindKyousFunc(userID, device string) kftl.FindKyousFunc {
 	return func(ctx context.Context, query *find.FindQuery) ([]reps.Kyou, error) {

@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS "IDF" (
 	}
 
 	// 一時表への問い合わせは WHERE TX_ID = ? AND USER_ID = ? AND DEVICE = ? の形なので、
-	// ID先頭の既存索引では効かない。
+	// ID先頭の既存索引は使われない。
 	if err := sqlite3impl.EnsureTxIDIndex(ctx, db, "IDF"); err != nil {
 		return nil, err
 	}
@@ -181,7 +181,7 @@ func (i *idfKyouRepositoryTempSQLite3Impl) AddIDFKyouInfo(ctx context.Context, i
 	defer i.m.Unlock()
 	// INSERT の列順は下の queryArgs の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
 	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって実 rep へ確定する（連鎖削除は必ずここを通る）。
-	// sql_column_order_scan_test.go と audit_fields_all_layers_test.go が固定する。
+	// sql_column_order_scan_test.go と audit_fields_all_layers_test.go が確かめる。
 	sql := `
 INSERT INTO IDF (
   IS_DELETED,
@@ -364,11 +364,11 @@ AND DEVICE = ?
 				return nil, err
 			}
 
-			// **ファイルの置き場（TARGET_REP_NAME）を捨てないこと。**
+			// **ファイルの保存先（TARGET_REP_NAME）を捨てないこと。**
 			// ここで読んだ値は commit_tx が実リポジトリへ書き戻すときに使う。
-			// 以前は局所変数に入れたまま何にも使わず、commit_tx が
+			// 以前はローカル変数に入れたまま何にも使わず、commit_tx が
 			// idfKyou.RepName（= "IDF_TEMP"）を TARGET_REP_NAME として
-			// **実DBへ永続化**していた（キャッシュではないので UpdateCache でも直らない）。
+			// **実DBへ保存**していた（キャッシュではないので UpdateCache でも直らない）。
 			// 空は「レコードと同じrepにファイルがある」の意味なので、空のまま渡す
 			idf.TargetRepName = targetRepName
 			if idf.TargetRepName == "." {

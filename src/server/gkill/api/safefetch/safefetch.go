@@ -1,6 +1,6 @@
 // Package safefetch は、利用者が入力したURLや、そのページのHTMLが指す
 // og:image / #landingImage といった攻撃者制御になりうるURLを、
-// SSRF・無制限read・画像爆弾から守って取得するための共通ヘルパです。
+// SSRF・無制限read・寸法が巨大な画像から守って取得するための共通ヘルパです。
 //
 // 以前は gkill_server_api/utils.go の中にブックマークレット画像取得専用として
 // 閉じていました。URLog のタイトル/画像取得（dao/reps/ur_log.go）にも同じ防御が
@@ -37,20 +37,20 @@ const (
 	DefaultMaxBodyBytes int64 = 10 * 1024 * 1024
 	// DefaultMaxImageBytes は画像取得の上限（10MB）。
 	DefaultMaxImageBytes int64 = 10 * 1024 * 1024
-	// DefaultMaxImagePixels は画像爆弾対策の総ピクセル上限（8192×8192）。
+	// DefaultMaxImagePixels は寸法が巨大な画像対策の総ピクセル上限（8192×8192）。
 	DefaultMaxImagePixels int64 = 8192 * 8192
 )
 
 // IsDisallowedFetchIP は取得先にできないIPかを判定します。
 // allowPrivate=false: loopback / プライベート / リンクローカル / マルチキャスト / 未指定を全拒否。
 // allowPrivate=true: loopback / プライベートは許可するが、リンクローカル（169.254.169.254 の
-// クラウドメタデータ含む）/ マルチキャスト / 未指定 / 特殊な用途の帯は常に拒否する。
+// クラウドメタデータ含む）/ マルチキャスト / 未指定 / 特殊な用途の範囲は常に拒否する。
 //
 // IPv6 の中に IPv4 を埋め込んだアドレスは、埋め込まれた IPv4 のほうで判定する。一律に拒むと、
 // IPv6 だけの回線（NAT64 で IPv4 のサイトへ出る）で何も取れなくなる。
 //
 // 198.18.0.0/15（ベンチマーク用）は拒まない。一部の VPN・プロキシのソフトが、全部の通信の宛先を
-// いったんこの帯に置き換えるので、拒むとその PC では通知もファビコンも届かなくなる（ADR-0717）。
+// いったんこの範囲に置き換えるので、拒むとその PC では通知もファビコンも届かなくなる（ADR-0717）。
 func IsDisallowedFetchIP(ip net.IP, allowPrivate bool) bool {
 	addr, ok := netip.AddrFromSlice(ip)
 	if !ok {
@@ -64,7 +64,7 @@ func IsDisallowedFetchIP(ip net.IP, allowPrivate bool) bool {
 		return true
 	}
 	if addr.IsLoopback() {
-		// ::1 は IPv4 互換の帯（::/96）にも入るが、埋め込みの IPv4 ではない
+		// ::1 は IPv4 互換の範囲（::/96）にも入るが、埋め込みの IPv4 ではない
 		return false
 	}
 	if embedded, ok := embeddedIPv4(addr); ok {
@@ -73,7 +73,7 @@ func IsDisallowedFetchIP(ip net.IP, allowPrivate bool) bool {
 	return false
 }
 
-// alwaysDisallowedPrefixes は allowPrivate に関わらず取得先にしない帯。どれも公開のホストを指さない。
+// alwaysDisallowedPrefixes は allowPrivate に関わらず取得先にしない範囲。どれも公開のホストを指さない。
 var alwaysDisallowedPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("0.0.0.0/8"),    // このネットワーク（OS によっては自分自身につながる）
 	netip.MustParsePrefix("192.0.0.0/24"), // IETF のプロトコル用
@@ -81,13 +81,13 @@ var alwaysDisallowedPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("fec0::/10"),    // 廃止された site-local
 }
 
-// privateLikePrefixes はプライベートと同じ扱いにする帯。
+// privateLikePrefixes はプライベートと同じ扱いにする範囲。
 var privateLikePrefixes = []netip.Prefix{
 	netip.MustParsePrefix("100.64.0.0/10"),  // 通信事業者の内側（CGNAT）。Tailscale などの VPN もここを使う
 	netip.MustParsePrefix("64:ff9b:1::/48"), // 組織の中だけで使う NAT64
 }
 
-// IPv4 を埋め込む IPv6 の帯。
+// IPv4 を埋め込む IPv6 の範囲。
 var (
 	nat64Prefix          = netip.MustParsePrefix("64:ff9b::/96")
 	ipv4CompatiblePrefix = netip.MustParsePrefix("::/96")
@@ -215,7 +215,7 @@ func GetBase64Data(urlString string) (string, error) {
 // 判定する形式を絞っているのは退行ではない。クライアント側の
 // src/client/classes/use-ur-log-view.ts の base64_to_data_uri は
 // gif/jpeg/png/webp の4つしかマジックを見ておらず、それ以外は data:image/png へ
-// フォールバックするので、**SVG や ICO の favicon は今日すでに壊れた画像として
+// フォールバックするので、**SVG や ICO の favicon は今でも表示できない画像として
 // 表示されている**。ここで弾いても表示できるものは減らない。
 var imageMagics = [][]byte{
 	[]byte("GIF87a"),
@@ -243,8 +243,8 @@ func LooksLikeSupportedImage(data []byte) bool {
 	return false
 }
 
-// CheckImageDimensions は image.DecodeConfig で復号前に寸法を検査し、
-// 総ピクセルが maxPixels を超える画像（画像爆弾）を拒否します。
+// CheckImageDimensions は image.DecodeConfig でデコード前に寸法を検査し、
+// 総ピクセルが maxPixels を超える画像を拒否します。
 func CheckImageDimensions(data []byte, maxPixels int64) error {
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {

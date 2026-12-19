@@ -16,7 +16,7 @@ import (
 
 // scopeDescription は scope → 同意画面の説明。以前のログイン画面は scope を hidden で送るだけで
 // 「何に書き込み許可を与えるのか」を一切表示していなかった (レビュー P0)。
-// 未知の scope は認可側の検証で 400 になるのでここへは来ないが、来ても生の値を出す。
+// 未知の scope は認可側の検証で 400 になるのでここへは来ないが、来てもその値のまま出す。
 type scopeDescription struct {
 	Label    string
 	Detail   string
@@ -81,7 +81,7 @@ func asciiHostLabel(parsed *url.URL) string {
 	}
 	ascii, err := idna.Lookup.ToASCII(host)
 	if err != nil {
-		// 名前として成り立たないホスト（文字の向きを変える制御文字など）。化けて見えないよう、逃がした形で出す
+		// 名前として成り立たないホスト（文字の向きを変える制御文字など）。別の名前に見えないよう、エスケープした形で出す
 		return strconv.QuoteToASCII(host)
 	}
 	if port := parsed.Port(); port != "" {
@@ -127,8 +127,8 @@ func RenderLoginPage(p LoginPageParams) string {
 	if scopeInfo.Detail != "" {
 		detailBlock = `<div class="consent-detail">` + escHtml(scopeInfo.Detail) + `</div>`
 	}
-	// ログインすると、認可コードはこの戻り先へ渡る。動的登録は誰でもでき、アプリ名は登録した側が名乗るので、
-	// 名前だけでは偽のアプリを見分けられない。戻り先のホストを見せて、知らない先なら止められるようにする（ADR-0716）
+	// ログインすると、認可コードはこの戻り先へ渡る。動的登録は誰でもでき、アプリ名は登録した側が自由に決められるので、
+	// 名前だけでは偽のアプリを見分けられない。戻り先のホストを見せて、心当たりのない先なら止められるようにする（ADR-0716）
 	redirectBlock := ""
 	if target := redirectTargetLabel(p.RedirectURI); target != "" {
 		redirectBlock = `<div class="consent-row"><span class="consent-key">ログイン後の戻り先</span><span>` + escHtml(target) + `</span></div>`
@@ -248,12 +248,12 @@ document.getElementById("loginForm").addEventListener("submit", async function(e
 }
 
 // jsStringLiteral は <script> の中へ埋め込んでよい JS 文字列リテラルを返す。
-// JSON 文字列にしたうえで、HTML 側が解釈しうる < > と JS の行区切り U+2028 / U+2029 を \uXXXX へ逃がす。
-// redirect_uri は動的登録したクライアントが名乗る値なので、"</script>" を含めても script 要素が
+// JSON 文字列にしたうえで、HTML 側が解釈しうる < > と JS の行区切り U+2028 / U+2029 を \uXXXX へエスケープする。
+// redirect_uri は動的登録したクライアントが指定する値なので、"</script>" を含めても script 要素が
 // 早期に閉じない形にしておく（CodeQL go/reflected-xss の指摘箇所）。URL の & はそのまま（script 内では無害）。
 func jsStringLiteral(s string) string {
 	// 置換先は "バックスラッシュ + u + 4桁" の6文字。ソース上の \u エスケープは編集ツールが1文字へ
-	// 畳むことがあるので、バックスラッシュは文字コードから組み立てる。
+	// 変えてしまうことがあるので、バックスラッシュは文字コードから組み立てる。
 	backslash := string(rune(92))
 	replacer := strings.NewReplacer(
 		"<", backslash+"u003c",

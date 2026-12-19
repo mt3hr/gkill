@@ -10,15 +10,15 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 )
 
-// 出力 HTML の組み立ては「静かに壊れる」ものを2つ抱えている。
+// 出力 HTML の組み立ては不具合が起きても気づきにくい点が2つある。
 //   - 記録の本文に </script> が1つあるだけで、ブラウザがそこから先を HTML として解釈し、
-//     画面が丸ごと壊れる（焼き込みは <script type="application/json"> の中にある）
+//     画面が全く表示されなくなる（埋め込みは <script type="application/json"> の中にある）
 //   - 表題がそのまま <title> に入ると、タグを書いた表題で HTML が崩れる
 //
-// どちらも encoding/json の既定の HTML エスケープと html.EscapeString に依存している。
+// どちらも encoding/json のデフォルトの HTML エスケープと html.EscapeString に依存している。
 // 依存していることをここで固定する。
 
-// テスト用のガワ。本物（embed/export/template.html）と同じ差し込み先だけを持つ。
+// テスト用のひな形。本物（embed/export/template.html）と同じ差し込み先だけを持つ。
 const testExportTemplate = `<!doctype html><html><head><title>{{GKILL_EXPORT_TITLE}}</title></head>` +
 	`<body><div id="app"></div>` +
 	`<script type="application/json" id="gkill-export-data">{}</script>` +
@@ -41,7 +41,7 @@ func minimalExportPayload(title string) *exportedKyouPayload {
 }
 
 // TestRenderExportHTML_ScriptTagInContentDoesNotBreakDocument は、記録の本文に
-// </script> が入っていても焼き込みの script が割れないことを確認する。
+// </script> が入っていても埋め込みの script が途中で終わらないことを確認する。
 func TestRenderExportHTML_ScriptTagInContentDoesNotBreakDocument(t *testing.T) {
 	payload := minimalExportPayload("表題")
 	payload.Kmemos = []reps.Kmemo{{
@@ -54,15 +54,15 @@ func TestRenderExportHTML_ScriptTagInContentDoesNotBreakDocument(t *testing.T) {
 		t.Fatalf("renderExportHTML failed: %v", err)
 	}
 
-	// 焼き込みの script は1つだけ開いて1つだけ閉じる
+	// 埋め込みの script は1つだけ開いて1つだけ閉じる
 	if strings.Count(rendered, "</script>") != 1 {
-		t.Errorf("</script> が %d 個ある（焼き込みの script が割れている）", strings.Count(rendered, "</script>"))
+		t.Errorf("</script> が %d 個ある（埋め込みの script が途中で終わっている）", strings.Count(rendered, "</script>"))
 	}
 	if strings.Contains(rendered, "<script>alert(1)</script>") {
 		t.Error("本文の script タグがそのまま HTML に出ている")
 	}
 	if !strings.Contains(rendered, `\u003c/script\u003e`) {
-		t.Error("encoding/json の HTML エスケープが効いていない（SetEscapeHTML(false) にされていないか）")
+		t.Error("encoding/json の HTML エスケープがされていない（SetEscapeHTML(false) にされていないか）")
 	}
 
 	// エスケープされていても、読み出した側では元の文字列に戻る
@@ -70,7 +70,7 @@ func TestRenderExportHTML_ScriptTagInContentDoesNotBreakDocument(t *testing.T) {
 	end := strings.Index(rendered[start:], "</script>") + start
 	var decoded map[string]any
 	if err := json.Unmarshal([]byte(rendered[start:end]), &decoded); err != nil {
-		t.Fatalf("焼き込みが JSON として読めない: %v", err)
+		t.Fatalf("埋め込みが JSON として読めない: %v", err)
 	}
 	kmemos, _ := decoded["kmemos"].([]any)
 	if len(kmemos) != 1 {
@@ -102,7 +102,7 @@ func TestRenderExportHTML_TitleIsEscaped(t *testing.T) {
 }
 
 // TestRenderExportHTML_LocaleMessagesAreEmbeddedOnlyWhenGiven は、ja 以外で出力したときだけ
-// i18n が差し込まれることを確認する（ガワは ja を内蔵している）。
+// i18n が差し込まれることを確認する（ひな形は ja を内蔵している）。
 func TestRenderExportHTML_LocaleMessagesAreEmbeddedOnlyWhenGiven(t *testing.T) {
 	payload := minimalExportPayload("表題")
 
@@ -127,12 +127,12 @@ func TestRenderExportHTML_LocaleMessagesAreEmbeddedOnlyWhenGiven(t *testing.T) {
 	}
 }
 
-// TestRenderExportHTML_BrokenTemplateIsRejected は、差し込み先の無いガワを弾くことを確認する。
-// 黙って差し込まずに返すと、記録の入っていない HTML が配られる。
+// TestRenderExportHTML_BrokenTemplateIsRejected は、差し込み先の無いひな形を拒否することを確認する。
+// 何も差し込まないままエラーにせず返すと、記録の入っていない HTML が配られる。
 func TestRenderExportHTML_BrokenTemplateIsRejected(t *testing.T) {
 	_, err := renderExportHTML([]byte(`<!doctype html><html></html>`), minimalExportPayload("表題"), nil)
 	if err == nil {
-		t.Error("差し込み先の無いガワを受け入れている")
+		t.Error("差し込み先の無いひな形を受け入れている")
 	}
 }
 
@@ -144,12 +144,12 @@ func TestExportFileNameBase(t *testing.T) {
 		want  string
 	}{
 		{"そのまま通る", "2026年7月の記録", "2026年7月の記録"},
-		{"パス区切りを落とす", "a/b\\c", "abc"},
-		{"Windows で使えない文字を落とす", `a:b*c?d"e<f>g|h`, "abcdefgh"},
-		{"空になったら既定の名前", "///", "gkill_export"},
-		{"空の表題も既定の名前", "", "gkill_export"},
-		{"先頭のドットを落とす（隠しファイルにしない）", ".gitignore", "gitignore"},
-		{"末尾のドットと空白を落とす（Windows が開けない）", "記録. ", "記録"},
+		{"パス区切りを取り除く", "a/b\\c", "abc"},
+		{"Windows で使えない文字を取り除く", `a:b*c?d"e<f>g|h`, "abcdefgh"},
+		{"空になったらデフォルトの名前", "///", "gkill_export"},
+		{"空の表題もデフォルトの名前", "", "gkill_export"},
+		{"先頭のドットを取り除く（隠しファイルにしない）", ".gitignore", "gitignore"},
+		{"末尾のドットと空白を取り除く（Windows が開けない）", "記録. ", "記録"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			if got := exportFileNameBase(testCase.title); got != testCase.want {

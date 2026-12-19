@@ -67,7 +67,7 @@ func (g *GkillServerAPI) filterLocalOnly(w http.ResponseWriter, r *http.Request)
 // localeUnawareLocalizer は locale_name を読む前に打ち切る経路のための localizer。
 //
 // filterLocalOnly はリクエストボディを読むより手前で走るので、利用者が選んだ言語が分からない。
-// api.GetLocalizer("") は既定の言語にフォールバックするので、それを使う。
+// api.GetLocalizer("") はデフォルトの言語にフォールバックするので、それを使う。
 // (認証ミドルウェアはボディから locale_name だけ先読みできるので、あちらは利用者の言語で返せる)
 func localeUnawareLocalizer() *i18n.Localizer {
 	return api.GetLocalizer("")
@@ -76,9 +76,9 @@ func localeUnawareLocalizer() *i18n.Localizer {
 // isRelayedLoginRequest は、同じ PC から中継されてきたログインの要求かを返す。
 //
 // HTTP の MCP は、OAuth のログイン画面で受けた資格情報を 127.0.0.1 から X-Forwarded-For 付きで
-// /api/login へ中継する（ADR-0715）。これを拒むと、既定の設定で HTTP の MCP にログインできなくなるので、
+// /api/login へ中継する（ADR-0715）。これを拒むと、デフォルトの設定で HTTP の MCP にログインできなくなるので、
 // ログインの API 1つだけを通す。トンネル越しの人もここまでは届くが、得たセッションで呼べる API は無い。
-// パスは完全一致で見る（前方一致にすると、後から足した経路まで黙って開く）。
+// パスは完全一致で見る（前方一致にすると、後から足した経路まで知らないうちに通してしまう）。
 func isRelayedLoginRequest(r *http.Request) bool {
 	return r.Method == http.MethodPost && r.URL != nil && r.URL.Path == "/api/login" && isLoopbackRemoteAddr(r.RemoteAddr)
 }

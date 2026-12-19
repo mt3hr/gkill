@@ -13,11 +13,11 @@ package reps
 //     GetTextsByTargetID / GetNotificationsByTargetID を呼ぶ。
 //   - ブラウザは画面上の Kyou ごとに get_kc / get_tags_by_target_id を8並列で投げる。
 //
-// 一方 pluginRepositoryImpl の呼び出しは容量1のスロットで完全に直列化され、
+// 一方 pluginRepositoryImpl の呼び出しは容量1のスロットで必ず1件ずつ順に処理され、
 // 順番待ちの上限は10秒（ErrPluginBusy）、実行の上限は30秒（Process.Kill）。
-// アダプタのメソッドが1回でもプラグインへ往復すると、
-// 万件規模の一覧をDnoteで舐めた瞬間に件数ぶんの直列stdio呼び出しになり、
-// プラグインプロセスが殺され続ける。
+// アダプタのメソッドが1回でもプラグインへ問い合わせると、
+// 万件規模の一覧をDnoteで読んだ瞬間に、件数ぶんのstdio呼び出しが1件ずつ順に走り、
+// プラグインプロセスが強制終了され続ける。
 //
 // したがってアダプタは必ずメモリから即答する。索引を埋めるのは
 // pluginRepositoryImpl.FindKyous の副作用（検索はReps経由で走り、
@@ -46,7 +46,7 @@ const (
 
 	// pluginIndexMinRebuildInterval は再構築の最短間隔。
 	// UpdateCacheはReps・TagReps・TextReps・NotificationRepsから立て続けに呼ばれるので、
-	// これが無いと1回の更新でプラグインを4往復することになる。
+	// これが無いと1回の更新でプラグインへ4回問い合わせることになる。
 	pluginIndexMinRebuildInterval = 30 * time.Second
 
 	// pluginIndexTTL はスナップショットを「そろそろ古い」とみなす時間。
@@ -54,21 +54,21 @@ const (
 	pluginIndexTTL = 5 * time.Minute
 
 	// pluginIndexMaxRecords は索引に載せる最大件数。
-	// プラグインが際限なく返してきたときにヒープを食い潰さないための保険。
+	// プラグインが際限なく返してきたときにヒープを使い切らないための保険。
 	pluginIndexMaxRecords = 100000
 )
 
 // pluginDerivedIDNamespace はプラグイン由来の付随データIDを導出するための名前空間UUID。
 //
 // この値は永久に変えないこと。変えると既存のタグ・テキスト・通知のIDが全部変わり、
-// ユーザがgkill側で付けた削除や編集（同一IDの新しい版）が迷子になる。
+// ユーザがgkill側で付けた削除や編集（同一IDの新しいバージョン）の対象がなくなる。
 var pluginDerivedIDNamespace = uuid.MustParse("6f9b1f8e-7c1a-4d5e-9a3b-0c2d4e6f8a10")
 
-// pluginDerivedID は (repName, kind, targetID, value) から決定的なIDを作ります。
+// pluginDerivedID は (repName, kind, targetID, value) から毎回同じになるIDを作ります。
 //
 // 添字ではなく値（タグ名・本文）を混ぜるのが要点です。
 //   - プラグインが返す並び順が変わってもIDが変わらない
-//   - 一度消したタグを付け直すと同じIDに戻る（gkill側の削除版が効き続ける）
+//   - 一度消したタグを付け直すと同じIDに戻る（gkill側の削除のバージョンが有効なまま残る）
 //   - 別プラグインの同名タグと衝突しない
 func pluginDerivedID(repName string, kind string, targetID string, value string) string {
 	seed := repName + "\x00" + kind + "\x00" + targetID + "\x00" + value
@@ -78,17 +78,17 @@ func pluginDerivedID(repName string, kind string, targetID string, value string)
 // pluginTypedRecord はプラグイン1件ぶんの型別データと付随データを、
 // gkill本体の型に変換済みの形で保持します。
 //
-// Kyous が複数になるのは射影を持つ型（TimeIsのstart/end、Miの5射影）です。
+// Kyous が複数になるのは1件から複数種類のKyouができる型（TimeIsのstart/end、Miの5種類）です。
 // プラグインが同じIDで data_type 違いの PluginKyou を複数返したものを1レコードにまとめます。
 type pluginTypedRecord struct {
 	// ID は Kyou.ID。
 	ID string
-	// UpdateTime はこのレコードの版。型別データ・付随データすべてがこの時刻を共有します。
+	// UpdateTime はこのレコードのバージョン。型別データ・付随データすべてがこの時刻を共有します。
 	UpdateTime time.Time
 	// IsDeleted は削除済みフラグ。
 	IsDeleted bool
 
-	// Kyous はこのIDについてプラグインが申告したKyou（射影ぶん）。
+	// Kyous はこのIDについてプラグインが申告したKyou（種類の数だけ）。
 	Kyous []Kyou
 
 	Kmemo   *Kmemo
@@ -106,7 +106,7 @@ type pluginTypedRecord struct {
 	Notifications []Notification
 }
 
-// pluginIndexSnapshot は索引の不変スナップショットです。
+// pluginIndexSnapshot は索引の、公開後は書き換えないスナップショットです。
 // 公開後は誰も書き換えないので、読み手はロックなしで参照できます。
 type pluginIndexSnapshot struct {
 	// builtAt は構築時刻。TTL判定に使います。
@@ -169,11 +169,11 @@ type pluginIndexSource interface {
 // PluginTypedIndex はプラグイン1本ぶんの型別データ・付随データのインメモリ索引です。
 //
 // 全アダプタ（最大10個）がこの1つを共有します。
-// 読み取りメソッドは決してプラグインへ往復しません。理由はファイル冒頭を参照してください。
+// 読み取りメソッドは決してプラグインへ問い合わせません。理由はファイル冒頭を参照してください。
 type PluginTypedIndex struct {
 	source pluginIndexSource
 
-	// snapshot は公開中の不変スナップショット。nilなら未構築。
+	// snapshot は公開中の、書き換えないスナップショット。nilなら未構築。
 	snapshot atomic.Pointer[pluginIndexSnapshot]
 
 	// buildMu は再構築を1本に絞ります。
@@ -195,8 +195,8 @@ type PluginTypedIndex struct {
 	// 「型別データが2つ以上入っていた」レコードの件数と、最初の1件。
 	//
 	// 以前はレコードごとに Warn を出していたので、索引の再構築1回で最大
-	// pluginIndexMaxRecords 行が積んだ。運用者が知りたいのは件数なので要約1行に畳む。
-	// buildSnapshot は buildMu で1本に絞られているので、素のフィールドでよい。
+	// pluginIndexMaxRecords 行が積んだ。運用者が知りたいのは件数なので要約1行にまとめる。
+	// buildSnapshot は buildMu で1本に絞られているので、ロックなしの普通のフィールドでよい。
 	multipleTypedCount  int
 	multipleTypedSample string
 }
@@ -217,7 +217,7 @@ func (i *PluginTypedIndex) Snapshot() *pluginIndexSnapshot {
 
 // PluginTypedIndexState は索引が今どの状態にあるか。
 //
-// OK=false だけでは「一度も構築していない」と「構築に失敗した」が潰れており、
+// OK=false だけでは「一度も構築していない」と「構築に失敗した」を区別できず、
 // 呼び出し側は直しようが無かった（2巡目の指摘）。
 const (
 	PluginTypedIndexStateNeverBuilt = "never_built"
@@ -247,13 +247,13 @@ type PluginTypedIndexStats struct {
 	Newest time.Time
 	// Truncated は構築時に上限（pluginIndexMaxRecords）で切り捨てが起きたか。
 	Truncated bool
-	// BuiltAt はスナップショットの構築時刻（＝データの鮮度）。
+	// BuiltAt はスナップショットの構築時刻（＝データがいつの時点のものか）。
 	BuiltAt time.Time
 }
 
 // Stats は現在のスナップショットの統計を返します。決してブロックしません
-// （Snapshot と同じ非ブロッキング契約。未構築なら OK=false）。
-// レコード走査は O(件数) ですが上限 pluginIndexMaxRecords で有界です。
+// （Snapshot と同じ「待たせない」という仕様。未構築なら OK=false）。
+// レコードスキャンは O(件数) ですが上限 pluginIndexMaxRecords までです。
 // 「プラグインがどの期間まで取り込み済みか」をAPIから読めるようにする（指摘 D1）。
 func (i *PluginTypedIndex) Stats() PluginTypedIndexStats {
 	snapshot := i.Snapshot()
@@ -269,7 +269,7 @@ func (i *PluginTypedIndex) Stats() PluginTypedIndexStats {
 		stats.LastBuildError = *buildErr
 	}
 	// 未構築と構築失敗を分ける。Snapshot() は未構築のとき空を合成して返すので、
-	// ここは生のポインタを見る。
+	// ここはポインタを直接見る。
 	switch {
 	case snapshot.ok:
 		stats.State = PluginTypedIndexStateOK
@@ -323,7 +323,7 @@ func (i *PluginTypedIndex) Refresh(ctx context.Context) error {
 //
 // ここでプラグインに問い合わせてはいけません。1件ずつ聞きに行く実装にすると、
 // 索引に無いレコードが多いとき（プラグインを入れ替えた直後など）に
-// 画面の行数ぶんの直列stdio呼び出しが発生し、プラグインが殺され続けます。
+// 画面の行数ぶんのstdio呼び出しが1件ずつ順に発生し、プラグインが強制終了され続けます。
 func (i *PluginTypedIndex) NoteMissingID(ctx context.Context, _ string) {
 	i.kickRebuild(ctx)
 }
@@ -343,9 +343,9 @@ func (i *PluginTypedIndex) shouldAttempt() bool {
 	return time.Since(time.Unix(0, last)) >= pluginIndexMinRebuildInterval
 }
 
-// kickRebuild は非同期の再構築を1本だけ起こします。
+// kickRebuild は非同期の再構築を1本だけ始めます。
 // 呼び出し元のcontextのキャンセルは引き継ぎません
-// （検索が打ち切られても、温め直し自体は最後までやらせたいため）。
+// （検索が打ち切られても、再構築自体は最後までやらせたいため）。
 func (i *PluginTypedIndex) kickRebuild(_ context.Context) {
 	if !i.shouldAttempt() {
 		return
@@ -372,14 +372,14 @@ func (i *PluginTypedIndex) build(ctx context.Context) error {
 
 	pluginKyous, err := i.source.indexFetchAll(ctx)
 	if err != nil {
-		// 失敗しても既存のスナップショットは空で潰さない。
+		// 失敗しても既存のスナップショットは空で上書きしない。
 		// 一時的にプラグインが混んでいるだけで、画面からタグが全部消えるのを避ける。
 		if i.snapshot.Load() == nil {
 			i.snapshot.Store(newEmptyPluginIndexSnapshot(false))
 		}
 		AppendPluginFindWarning(ctx, i.source.indexPluginName())
 		buildErr := fmt.Errorf("error at fetch all plugin kyous for index: %w", err)
-		// 理由をAPIから読めるように控える。ここで捨てると
+		// 理由をAPIから読めるように記録する。ここで捨てると
 		// 「ok=false・件数0」だけが残り、直しようが無くなる。
 		message := buildErr.Error()
 		i.lastBuildErr.Store(&message)
@@ -391,7 +391,7 @@ func (i *PluginTypedIndex) build(ctx context.Context) error {
 	return nil
 }
 
-// buildSnapshot は PluginKyou の並びを pluginTypedRecord に畳み込みます。
+// buildSnapshot は PluginKyou の並びを pluginTypedRecord にまとめます。
 func (i *PluginTypedIndex) buildSnapshot(pluginKyous []gkill_plugin.PluginKyou) *pluginIndexSnapshot {
 	repName := i.source.indexRepName()
 	provided := i.source.indexProvidedKinds()
@@ -418,9 +418,9 @@ func (i *PluginTypedIndex) buildSnapshot(pluginKyous []gkill_plugin.PluginKyou) 
 			snapshot.records = append(snapshot.records, record)
 		}
 
-		// 同じIDで版が違うものが来たら、新しい版だけを残す。
+		// 同じIDでバージョンが違うものが来たら、新しいバージョンだけを残す。
 		// 索引は only_latest_data で引いているので通常は起きないが、
-		// プラグインが古い版を混ぜてきても壊れないようにしておく。
+		// プラグインが古いバージョンを混ぜてきても結果が間違わないようにしておく。
 		if !record.UpdateTime.IsZero() && pluginKyou.UpdateTime.Before(record.UpdateTime) {
 			continue
 		}
@@ -470,8 +470,8 @@ func (i *PluginTypedIndex) applyTypedData(record *pluginTypedRecord, pluginKyou 
 	base := pluginKyou
 
 	// 2つ以上入っていたら Kmemo→KC→URLog→Nlog→Lantana→TimeIs→Mi の順で
-	// 最初の1つだけを採用し、残りは警告に落とす。
-	// 静かに握り潰すとプラグイン側の実装ミスに気づけない。
+	// 最初の1つだけを採用し、残りは警告にする。
+	// 気づかないうちに無視するとプラグイン側の実装ミスに気づけない。
 	applied := ""
 	if typed.Kmemo != nil {
 		if _, ok := provided[gkill_plugin.PluginProvidesKmemo]; ok {
@@ -637,7 +637,7 @@ func (i *PluginTypedIndex) warnMultipleTyped(kyouID string, applied string, igno
 }
 
 // applyAttachedData はタグ・テキスト・通知をレコードとスナップショットに載せます。
-// IDは値から決定的に導出するので、並び順が変わっても再走査しても変わりません。
+// IDは値だけから計算するので、並び順が変わっても再スキャンしても変わりません。
 func (i *PluginTypedIndex) applyAttachedData(
 	snapshot *pluginIndexSnapshot,
 	record *pluginTypedRecord,

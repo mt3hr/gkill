@@ -159,7 +159,7 @@ func TestGenerateFindSQLCommon_IDsEmptySpecified(t *testing.T) {
 		t.Errorf("expected '0 = 1' for empty IDs, got %q", sql)
 	}
 	// 「0 = 1」に続けて区切りなしで「0 = 0」を出すとSQL構文エラーになる。
-	// 空のrep（最新版アドレスが1件も無いrep）の検索で必ず踏むので固定しておく。
+	// 空のrep（最新版アドレスが1件も無いrep）の検索で必ず起きるので確かめておく。
 	if strings.Contains(sql, "0 = 0") {
 		t.Errorf("'0 = 1' の後に '0 = 0' を続けてはいけない (構文エラーになる), got %q", sql)
 	}
@@ -280,13 +280,13 @@ func TestGenerateFindSQLCommon_CalendarSpecified(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	// 時刻の比較は unixepoch() で行う。
-	// datetime(列,'localtime') は非決定的で式インデックスに使えず、
-	// 列に関数を適用しているため索引がまったく効かなかった。
+	// datetime(列,'localtime') は実行のたびに結果が変わりうるとみなされて式インデックスに使えず、
+	// 列に関数を適用しているため索引がまったく使われなかった。
 	if !strings.Contains(sql, "unixepoch(RELATED_TIME)") {
 		t.Errorf("expected 'unixepoch(RELATED_TIME)' in sql for calendar search, got %q", sql)
 	}
 	if strings.Contains(sql, "datetime(RELATED_TIME") {
-		t.Errorf("時刻列に datetime() を適用すると索引が効かない, got %q", sql)
+		t.Errorf("時刻列に datetime() を適用すると索引が使われない, got %q", sql)
 	}
 	if !strings.Contains(sql, ">=") {
 		t.Errorf("expected '>=' in sql for calendar start date, got %q", sql)
@@ -449,7 +449,7 @@ func matchedIDsOfTwoColumnTable(t *testing.T, whereSQL string, args []any, rows 
 // and検索は「語ごとにAND・列どうしはOR」でなければなりません。
 // 外側を列にしてANDで連結していたころは「全列に含む」の意味になっており、
 // URLog(URL/TITLE/DESCRIPTION)やNlog(TITLE/SHOP)のような複数列repで、
-// 片方の列にしか無い語が検索結果から落ちていました。
+// 片方の列にしか無い語が検索結果から漏れていました。
 func TestGenerateFindSQLCommon_WordsAndMultipleColumns(t *testing.T) {
 	query := &find.FindQuery{
 		Words:    []string{"github"},
@@ -550,7 +550,7 @@ func TestGenerateFindSQLCommon_IgnoreFindWordSkipsWordSQL(t *testing.T) {
 
 // 検索対象列を持たない呼び出し（ID指定で1件を引く内部クエリ）は、他のrepと同じくID列だけを
 // キーワードの対象にします（前方一致。語は7文字以上）。ignoreFindWord の値によらないこと。
-// 以前は無条件で '1 = 0' を出力しており、ID検索が効かないうえ、
+// 以前は無条件で '1 = 0' を出力しており、ID検索が働かないうえ、
 // 除外語(NotWords)だけの検索でも全件が消えていました。
 func TestGenerateFindSQLCommon_NoFindWordTargetColumnsMatchesIDOnly(t *testing.T) {
 	for _, ignoreFindWord := range []bool{true, false} {
@@ -616,7 +616,7 @@ func TestGenerateFindSQLCommon_NoFindWordTargetColumnsNotWordsOnlyPasses(t *test
 }
 
 // LIKEパターンの % _ \ はエスケープされ、リテラルとして扱われます。
-// 以前は未エスケープで「100%」が前方一致に化け、除外語「%」で全件が消えていました。
+// 以前は未エスケープで「100%」が前方一致に変わり、除外語「%」で全件が消えていました。
 func TestGenerateFindSQLCommon_LikePatternMetacharactersAreEscaped(t *testing.T) {
 	query := &find.FindQuery{
 		Words:    []string{"100%", "snake_case"},
@@ -662,7 +662,7 @@ func TestGenerateFindSQLCommon_LikePatternMetacharactersAreEscaped(t *testing.T)
 	}
 }
 
-// update_time=null（未使用）なら panic せず、Calendar条件へ倒れること
+// update_time=null（未使用）なら panic せず、Calendar条件を使うこと
 func TestGenerateFindSQLCommon_UpdateTimeNilFallsBackToCalendar(t *testing.T) {
 	start := time.Date(2026, 8, 1, 0, 0, 0, 0, time.Local)
 	query := &find.FindQuery{
@@ -739,13 +739,13 @@ func matchedWeekdayIDsOfTable(t *testing.T, whereSQL string, args []any) map[str
 
 // 時間帯フィルタの曜日指定は nil=曜日で絞らない / 非nilの空スライス=0件 / 全7曜日=絞らない。
 //
-// nil を先に外さないと len==0 の分岐（ 0 = 1 ）へ落ちて全件が消えます。
+// nil を先に外さないと len==0 の分岐（ 0 = 1 ）へ進んで全件が消えます。
 // 「曜日を指定していない」と「曜日を1つもチェックしていない」は
-// Use* フラグ廃止後は値のnil判定でしか区別できないので、4通りとも固定します。
+// Use* フラグ廃止後は値のnil判定でしか区別できないので、4通りとも確かめます。
 //
 // 全ケースで時刻の範囲（0:00:00〜23:59:59＝全行が通る）も一緒に指定しています。
-// 曜日がnilかつ時刻の範囲も未指定だと HasPeriodOfTimeFilter() が偽になって
-// 時間帯フィルタ全体が素通しになり、nil先行ガードまで到達しないためです。
+// 曜日がnilかつ時刻の範囲も未指定だと HasPeriodOfTimeFilter() が false になって
+// 時間帯フィルタ全体が何も絞らなくなり、nil先行ガードまで到達しないためです。
 func TestGenerateFindSQLCommon_PeriodOfTimeWeekOfDays(t *testing.T) {
 	allWeekdays := map[string]bool{}
 	for _, id := range weekdayIDs {
@@ -835,14 +835,14 @@ func TestEscapeLikePattern(t *testing.T) {
 	}
 }
 
-// 時間帯フィルタの狭い窓（09:00〜10:00）を、秒オブデイ表現とepoch表現の両方 ×
-// 文字列列(RELATED_TIME)と数値列(RELATED_TIME_UNIX)の両方で、実SQLiteに投げて固定する。
+// 時間帯フィルタの狭い範囲（09:00〜10:00）を、「その日の何秒目か」の指定とepochの指定の両方 ×
+// 文字列列(RELATED_TIME)と数値列(RELATED_TIME_UNIX)の両方で、実SQLiteに投げて確かめる。
 //
 // バインド値は find.SecondOfDayToHHMMSS の "HH:MM:SS" 文字列で、列側の
 // strftime('%H:%M:%S', ...) と文字列比較される。以前はバインド側が
-// 「epoch秒をそのままdatetime()に食わせる」形で、秒オブデイを渡すと
+// 「epoch秒をそのままdatetime()に渡す」形で、「その日の何秒目か」を渡すと
 // 1970-01-01の時刻として+9時間ずれていた（指摘で発覚）。
-// 解釈の正本: find.NormalizeSecondOfDay / documents/adr/0108-period-of-time-second-of-day.md
+// 解釈の定義元: find.NormalizeSecondOfDay / documents/adr/0108-period-of-time-second-of-day.md
 func TestGenerateFindSQLCommon_PeriodOfTimeNarrowWindow(t *testing.T) {
 	day := time.Date(2026, 8, 19, 0, 0, 0, 0, time.Local)
 	rows := map[string]time.Time{
@@ -905,8 +905,8 @@ func TestGenerateFindSQLCommon_PeriodOfTimeNarrowWindow(t *testing.T) {
 			name       string
 			start, end int64
 		}{
-			{name: "秒オブデイ表現(MCP契約)", start: secOfDayStart, end: secOfDayEnd},
-			{name: "epoch表現(Web契約)", start: epochStart, end: epochEnd},
+			{name: "その日の何秒目かの指定(MCPの仕様)", start: secOfDayStart, end: secOfDayEnd},
+			{name: "epoch表現(Webの仕様)", start: epochStart, end: epochEnd},
 		} {
 			t.Run(expr.name+"/"+c.name, func(t *testing.T) {
 				query := &find.FindQuery{
@@ -938,7 +938,7 @@ func TestGenerateFindSQLCommon_PeriodOfTimeNarrowWindow(t *testing.T) {
 	}
 }
 
-// 夜跨ぎ窓（23:00〜01:00）のSQL経路。start > end で OR 判定に切り替わる分岐を両表現で固定する。
+// 日付をまたぐ範囲（23:00〜01:00）のSQL経路。start > end で OR 判定に切り替わる分岐を両表現で確かめる。
 func TestGenerateFindSQLCommon_PeriodOfTimeOvernightWindow(t *testing.T) {
 	day := time.Date(2026, 8, 19, 0, 0, 0, 0, time.Local)
 	rows := map[string]time.Time{
@@ -960,8 +960,8 @@ func TestGenerateFindSQLCommon_PeriodOfTimeOvernightWindow(t *testing.T) {
 		name       string
 		start, end int64
 	}{
-		{name: "秒オブデイ表現(MCP契約)", start: secOfDayStart, end: secOfDayEnd},
-		{name: "epoch表現(Web契約)", start: epochStart, end: epochEnd},
+		{name: "その日の何秒目かの指定(MCPの仕様)", start: secOfDayStart, end: secOfDayEnd},
+		{name: "epoch表現(Webの仕様)", start: epochStart, end: epochEnd},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			query := &find.FindQuery{
@@ -1021,9 +1021,9 @@ func TestGenerateFindSQLCommon_PeriodOfTimeOvernightWindow(t *testing.T) {
 	}
 }
 
-// 肯定語の ID 照合は前方一致だけ。
+// 肯定語の ID の一致判定は前方一致だけ。
 // 部分一致だったころは `1` / `a` のような hex だけの短い語が UUID に偶然含まれ、
-// 本文と無関係な記録が「ランダムに」出ていた。UUID 丸ごとの貼り付けと git の短縮ハッシュは前方一致で引ける。
+// 本文と無関係な記録が「ランダムに」出ていた。UUID 全体の貼り付けと git の短縮ハッシュは前方一致で引ける。
 // 語は7文字以上（ADR-0114。短い語は下の TestGenerateFindSQLCommon_ShortWordDoesNotMatchID）。
 func TestGenerateFindSQLCommon_IDMatchesByPrefixOnly(t *testing.T) {
 	query := &find.FindQuery{
@@ -1045,9 +1045,9 @@ func TestGenerateFindSQLCommon_IDMatchesByPrefixOnly(t *testing.T) {
 
 	matchedIDs := matchedIDsOfTwoColumnTable(t, sql, queryArgs, [][3]string{
 		{"abc12345-0000", "no", "no"},            // ID が語で始まる → 当たる
-		{"12abc1234-0000", "no", "no"},           // ID の途中に語 → 当たらない
+		{"12abc1234-0000", "no", "no"},           // ID の途中に語 → 一致しない
 		{"ffff-0000", "title has ABC1234", "no"}, // 列に含む（大小無視）→ 当たる
-		{"eeee-0000", "no", "no"},                // どこにも無い → 当たらない
+		{"eeee-0000", "no", "no"},                // どこにも無い → 一致しない
 	})
 
 	want := map[string]bool{"abc12345-0000": true, "ffff-0000": true}
@@ -1084,11 +1084,11 @@ func TestGenerateFindSQLCommon_ShortWordDoesNotMatchID(t *testing.T) {
 		t.Errorf("7文字未満の語で ID 列を見てはいけない, got %q", sql)
 	}
 	if len(queryArgs) != 2 {
-		t.Errorf("バインド値は対象列2つぶんのはず（プレースホルダとずれると黙って0件になる）, got %v", queryArgs)
+		t.Errorf("バインド値は対象列2つぶんのはず（プレースホルダとずれるとエラーも出ずに0件になる）, got %v", queryArgs)
 	}
 
 	matchedIDs := matchedIDsOfTwoColumnTable(t, sql, queryArgs, [][3]string{
-		{"8f3a9c1d2e4b", "commit message", "no"}, // ID が語で始まるだけ → 当たらない
+		{"8f3a9c1d2e4b", "commit message", "no"}, // ID が語で始まるだけ → 一致しない
 		{"1111-0000", "mood 8", "no"},            // 列に含む → 当たる
 	})
 	if len(matchedIDs) != 1 || matchedIDs[0] != "1111-0000" {
@@ -1114,7 +1114,7 @@ func TestGenerateFindSQLCommon_ShortWordDoesNotMatchID(t *testing.T) {
 		t.Errorf("生成されたWHERE句がSQLiteで実行できない: %v (sql=%q)", err, sql)
 	}
 
-	// 完全一致（findWordUseLike=false）は偶然には当たらないので、短い語でも ID を見る
+	// 完全一致（findWordUseLike=false）は偶然には一致しないので、短い語でも ID を見る
 	whereCounter = 0
 	queryArgs = []any{}
 	sql, err = GenerateFindSQLCommon(
@@ -1131,7 +1131,7 @@ func TestGenerateFindSQLCommon_ShortWordDoesNotMatchID(t *testing.T) {
 	}
 }
 
-// ID の前方一致を見る語長の境界（find_word.MinIDPrefixMatchLength = 7）を SQL 側で固定する。
+// ID の前方一致を見る語長の境界（find_word.MinIDPrefixMatchLength = 7）を SQL 側で確かめる。
 // 6文字の語では ID の LIKE を出さず、バインド値は対象列の数だけ。7文字ちょうどで ID の LIKE が出る。
 // 判定に語そのものではなく LIKE パターン（EscapeLikePattern(word)+"%"）を渡す誤りをすると、
 // 末尾の % やエスケープの \ のぶん長く数えられて 6文字の語でも ID を見てしまい、
@@ -1169,7 +1169,7 @@ func TestGenerateFindSQLCommon_IDPrefixMatchWordLengthBoundary(t *testing.T) {
 				t.Errorf("ID の LIKE の有無 = %v, want %v (sql=%q)", got, c.wantIDSQL, sql)
 			}
 			if len(queryArgs) != c.wantArgs {
-				t.Fatalf("バインド値の数 = %d, want %d（プレースホルダとずれると黙って0件になる）: %v", len(queryArgs), c.wantArgs, queryArgs)
+				t.Fatalf("バインド値の数 = %d, want %d（プレースホルダとずれるとエラーも出ずに0件になる）: %v", len(queryArgs), c.wantArgs, queryArgs)
 			}
 			if c.wantIDSQL {
 				if last := queryArgs[len(queryArgs)-1]; last != EscapeLikePattern(c.word)+"%" {
@@ -1181,7 +1181,7 @@ func TestGenerateFindSQLCommon_IDPrefixMatchWordLengthBoundary(t *testing.T) {
 			matchedIDs := matchedIDsOfTwoColumnTable(t, sql, queryArgs, [][3]string{
 				{idStartsWithWord, "no", "no"},             // ID が語で始まるだけ → 7文字以上のときだけ当たる
 				{"ffff-0000", "title has " + c.word, "no"}, // 列に含む → 語長によらず当たる
-				{"eeee-0000", "no", "no"},                  // どこにも無い → 当たらない
+				{"eeee-0000", "no", "no"},                  // どこにも無い → 一致しない
 			})
 			want := map[string]bool{"ffff-0000": true}
 			if c.wantIDSQL {
@@ -1239,7 +1239,7 @@ func TestGenerateFindSQLCommon_NotWordsDoNotLookAtID(t *testing.T) {
 	}
 }
 
-// WordsSkipIDMatch が真なら肯定語でも ID を見ない（除外語を肯定語として再検索する内部クエリ用）。
+// WordsSkipIDMatch が true なら肯定語でも ID を見ない（除外語を肯定語として再検索する内部クエリ用）。
 func TestGenerateFindSQLCommon_WordsSkipIDMatch(t *testing.T) {
 	query := &find.FindQuery{
 		Words:            []string{"abc"},
@@ -1266,14 +1266,14 @@ func TestGenerateFindSQLCommon_WordsSkipIDMatch(t *testing.T) {
 	}
 
 	matchedIDs := matchedIDsOfTwoColumnTable(t, sql, queryArgs, [][3]string{
-		{"abc12345-0000", "no", "no"},  // ID が語で始まっても当たらない
+		{"abc12345-0000", "no", "no"},  // ID が語で始まっても一致しない
 		{"1111-0000", "has abc", "no"}, // 列に含む → 当たる
 	})
 	if len(matchedIDs) != 1 || matchedIDs[0] != "1111-0000" {
 		t.Errorf("列だけで判定するはず: got %v", matchedIDs)
 	}
 
-	// 見る列が無く ID も見ないなら、何にも一致しない（素通しにしてはいけない）
+	// 見る列が無く ID も見ないなら、何にも一致しない（そのまま全件を通してはいけない）
 	whereCounter = 0
 	queryArgs = []any{}
 	sql, err = GenerateFindSQLCommon(
@@ -1342,6 +1342,6 @@ func TestGenerateFindSQLCommon_NumericColumnMatchesAsText(t *testing.T) {
 		t.Errorf("数値列は保存型によらず文字列として当たるはず: got %v", matched)
 	}
 	if matched["int-315"] {
-		t.Errorf("語を含まない数値は当たらないはず: got %v", matched)
+		t.Errorf("語を含まない数値は一致しないはず: got %v", matched)
 	}
 }

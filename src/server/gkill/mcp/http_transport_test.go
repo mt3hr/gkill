@@ -4,12 +4,12 @@ package mcp
 //
 // 既存テスト (file_link_test.go) は HandleFileServe を直接呼ぶだけで、
 // ServeHTTP の Bearer 認証・OAuth 連携・並行性は一度もテスト経路に乗っていなかった。
-// そのため以下の3件が緑の CI をすり抜けていた:
+// そのため以下の3件がCI が成功したまま見逃されていた:
 //   - C-01: http-transport が OAuthServer を import せず /mcp で ReferenceError
 //   - C-02: server.current* 共有フィールドで並行リクエストの user/session が混線
 //   - M-06: 公開ファイル配信に nosniff / CSP sandbox が無い
 //
-// このファイルは実ポート (0 = OS 採番) で HttpTransport を起動し、
+// このファイルは実ポート (0 = OS が割り当て) で HttpTransport を起動し、
 // http.Client で OAuth→Bearer→tools まで通す統合と、並行分離の回帰を守る。
 
 import (
@@ -57,7 +57,7 @@ func createTransportMockClient() *mockClient {
 }
 
 // makeOAuth は userId ごとに別セッションを返す OAuthServer (並行分離テストで token を見分けるため)。
-// scope の正本は OAuthServer のこの1値。HttpTransport は oauth.Scope を読むので、
+// scope を決めるのは OAuthServer のこの1値。HttpTransport は oauth.Scope を読むので、
 // transport の options へ scope を渡さない。
 func makeOAuth(t *testing.T, scope string) *OAuthServer {
 	t.Helper()
@@ -124,7 +124,7 @@ func mustTransport(t *testing.T, server *Server, port int, oauth *OAuthServer, o
 
 // startTransport は実ポートで待ち受け、ポート番号を返す。
 //
-// 待ち受けは 127.0.0.1 に寄せる（BindAddr も MCP_BIND_ADDR も無いときだけ。どちらかを指定したテストはその値を確かめる）。
+// 待ち受けは 127.0.0.1 にする（BindAddr も MCP_BIND_ADDR も無いときだけ。どちらかを指定したテストはその値を確かめる）。
 // 0.0.0.0 で待ち受けると、Windows ではテスト実行ファイルが毎回別の一時パスに作られるため、
 // 実行のたびにファイアウォールの許可を求める確認が出る。ループバックだけの待ち受けなら確認は出ない。
 func startTransport(t *testing.T, transport *HttpTransport) int {
@@ -163,7 +163,7 @@ func postJSON(t *testing.T, target string, body string, headers map[string]strin
 }
 
 // ---------------------------------------------------------------------------
-// 層1: Bearer 無し POST /mcp が 401 (C-01 を単体で殺す)
+// 層1: Bearer 無し POST /mcp が 401 (C-01 をこれだけで防ぐ)
 // ---------------------------------------------------------------------------
 func TestHandleRequestBearerAuth(t *testing.T) {
 	for _, variant := range serverVariants {
@@ -254,7 +254,7 @@ func TestOAuthScopeBoundary(t *testing.T) {
 	t.Run("a legacy token with a foreign scope gets 403 insufficient_scope", func(t *testing.T) {
 		oauth := makeOAuth(t, "gkill:readwrite")
 		server := NewReadWriteServer(createTransportMockClient(), nil)
-		// 403 の記録は運用者が scope 拒否を知る唯一の窓なので、応答と一緒に固定する。
+		// 403 の記録は運用者が scope 拒否を知る唯一の手段なので、応答と一緒に固定する。
 		logger, recorder := newRecordingLogger()
 		server.Log = logger
 		transport := mustTransport(t, server, 0, oauth, HttpTransportOptions{})
@@ -311,7 +311,7 @@ func TestOAuthScopeBoundary(t *testing.T) {
 
 	t.Run("a transport with no scope source at all fails fast at construction", func(t *testing.T) {
 		// oauthServer が scope を持たないフェイクで、options.Scope も無い組み合わせ。
-		// ここで通すと Bearer 受理の scope 照合が空文字列比較になり、全トークンを 403 で弾く事故になる。
+		// ここで通すと Bearer 受け付けの scope の比較が空文字列比較になり、全トークンを 403 で拒否する事故になる。
 		_, err := NewHttpTransport(NewReadWriteServer(createTransportMockClient(), nil), 0, &OAuthServer{Issuer: "https://mcp.example.test"}, HttpTransportOptions{})
 		expectErrorContains(t, err, "requires a scope")
 	})
@@ -323,7 +323,7 @@ func TestOAuthScopeBoundary(t *testing.T) {
 func TestConcurrentRequestsKeepSessionContextSeparate(t *testing.T) {
 	t.Run("two in-flight tool calls each see their own token's session", func(t *testing.T) {
 		// callApi は両リクエストが揃うまで待つバリアで、意図的に処理を重ねる。
-		// 共有フィールド方式に退行すると、この重なりの窓で sid が上書きされる。
+		// 共有フィールド方式に戻ると、処理が重なっている間に sid が上書きされる。
 		var mu sync.Mutex
 		inFlight := 0
 		barrier := make(chan struct{})
@@ -364,7 +364,7 @@ func TestConcurrentRequestsKeepSessionContextSeparate(t *testing.T) {
 		go func() { defer wg.Done(); resB = call(tokenB) }()
 		wg.Wait()
 
-		// 各リクエストは自分のトークンのセッションで gkill を叩いている。
+		// 各リクエストは自分のトークンのセッションで gkill を呼び出している。
 		expectEqual(t, objAt(t, resA, "result", "structuredContent").Value("tag_names"), strs("sess-alice"))
 		expectEqual(t, objAt(t, resB, "result", "structuredContent").Value("tag_names"), strs("sess-bob"))
 		// 両セッションが1回ずつ現れ、取り違えが無い。

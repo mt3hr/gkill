@@ -16,8 +16,8 @@ import (
 //	？？
 //	金             1行目 繰り返し条件（必須）
 //	3              2行目 回数 または 終了日（必須）
-//	no             3行目 既存があっても追加するか（Optional・既定 no）
-//	2026-09-12     4行目 起点（Optional・既定 BaseTime）
+//	no             3行目 既存があっても追加するか（Optional・デフォルト no）
+//	2026-09-12     4行目 起点（Optional・デフォルト BaseTime）
 //	？？
 //
 // Mirrors: src/client/classes/kftl/kftl_repeat/
@@ -28,7 +28,7 @@ const (
 	repeatFieldCount
 	repeatFieldAddIfExists
 	repeatFieldOrigin
-	// これより後ろの位置は受け皿。空行は見逃し、テキストは default で弾く
+	// これより後ろの位置は余分な行の扱い。空行は許し、テキストは default でエラーにする
 	// （クライアントはここに「**********」の行ラベルを出す）
 )
 
@@ -46,7 +46,7 @@ type kftlStartRepeatStatementLine struct {
 	//
 	// **リポストタスク（`～～`）は必ず渡すこと。** ブロックの中の target_id は
 	// 「タスク化される元の記録」を指していて、リポストタスク自身は別のIDで登録されている。
-	// 引かせると元の記録のほうが繰り返されてしまう（タグ行が req を持ち回っているのと同じ理由）。
+	// target_id から探すと元の記録のほうが繰り返されてしまう（タグ行が req を渡していくのと同じ理由）。
 	target KFTLRequest
 }
 
@@ -56,7 +56,7 @@ func newKFTLStartRepeatStatementLine(lineText string, ctx *KFTLStatementLineCont
 	ctx.NextStatementLineTargetID = &targetID
 
 	// 展開でエラーになったとき何行目を指すか。展開は実行ループの直前なので、
-	// ここで控えておかないと応答から原因の行が分からない
+	// ここで記録しておかないと応答から原因の行が分からない
 	spec := &repeatSpec{lineIndex: ctx.LineIndex, lineText: lineText}
 	ctx.NextStatementLineConstructor = generateRepeatBlockNextConstructor(
 		ctx.NextStatementLineText, spec, repeatFieldCondition, prevLineIsMetaInfo, resume)
@@ -68,7 +68,7 @@ func (l *kftlStartRepeatStatementLine) ApplyThisLineToRequestMap(_ context.Conte
 	req := l.target
 	if req == nil {
 		// **付け先が無ければここで弾く。** タグ行のようにプロトタイプを作ってはいけない ――
-		// 作ると「繰り返しの対象が無い」まま展開まで進み、何も作らずに黙って終わる。
+		// 作ると「繰り返しの対象が無い」まま展開まで進み、エラーも出さず、何も作らずに終わる。
 		found, ok := requestMap.Get(l.ctx.ThisStatementLineTargetID)
 		if !ok {
 			return newKFTLInputError("KFTL_REPEAT_NO_TARGET_MESSAGE_TITLE",
@@ -169,7 +169,7 @@ func (l *kftlRepeatFieldStatementLine) GetLabelName() string {
 	case repeatFieldOrigin:
 		return "repeatOrigin"
 	}
-	// 4行より後ろは受け皿。クライアントは「**********」を出す（TS の get_label_name と対）
+	// 4行より後ろは余分な行の扱い。クライアントは「**********」を出す（TS の get_label_name に合わせている）
 	return "none"
 }
 func (l *kftlRepeatFieldStatementLine) GetContext() *KFTLStatementLineContext { return l.ctx }
@@ -222,7 +222,7 @@ func validateRepeatSpec(spec *repeatSpec) error {
 //
 // **実行ループの直前で呼ぶこと。行の解釈のフェーズでやってはいけない。**
 // クライアント側は本文が変わるたびに全行を解釈し直すので、そこで複製すると
-// 打鍵1回あたり最大 repeatMaxRecords 件を作ることになる。
+// 1文字入力するたびに最大 repeatMaxRecords 件を作ることになる。
 // ここでやれば「？？」をブロックのどこに書いても結果が同じになる（行順に依存しない）。
 //
 // グループは**同じ spec ポインタを共有しているか**で決まる。支出ブロックは
@@ -302,7 +302,7 @@ func expandRepeatGroup(ctx context.Context, spec *repeatSpec, members []KFTLRequ
 			fmt.Errorf("no date matches the repeat condition"))
 	}
 
-	// 既存があればその回を飛ばす（3行目の既定が no なので、既定でこちらを通る）。
+	// 既存があればその回を飛ばす（3行目のデフォルトが no なので、デフォルトでこちらを通る）。
 	//
 	// **メンバーごとに引く。** 支出ブロックは支払いごとに品名が違うので、
 	// グループでまとめて判定すると「片方だけ既にある」ときに残りも作られなくなる。
@@ -322,7 +322,7 @@ func expandRepeatGroup(ctx context.Context, spec *repeatSpec, members []KFTLRequ
 
 	out := make([]KFTLRequest, 0, len(occurrences)*len(members))
 	// 元のIDを引き継ぐのは「実際に作る最初の1件」。
-	// 既存で先頭の回が飛ばされても、作られた1件目が引き継ぐ
+	// 既存で先頭の回が省かれても、作られた1件目が引き継ぐ
 	idTaken := make([]bool, len(members))
 	for _, occurrence := range occurrences {
 		// 全日時欄を同じ日数だけずらす。欄どうしの相対差は保たれる

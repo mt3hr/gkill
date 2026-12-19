@@ -1,6 +1,6 @@
 package mcp
 
-// gkill 本体を叩く HTTP クライアント。3つの MCP サーバで共有する（旧 gkill-client.mjs）。
+// gkill 本体を呼び出す HTTP クライアント。3つの MCP サーバで共有する（旧 gkill-client.mjs）。
 //
 // fetchFile は IDF ファイルの実体を取りに行く経路。
 // 書き込み専用サーバはファイル系ツールを持たないので呼ばないが、
@@ -37,7 +37,7 @@ type GkillAPI interface {
 	FetchFile(ctx context.Context, filePath string, sessionID string) (*FileResponse, error)
 	// Login はログインして新しいセッション ID を返す（保持しているセッションも更新する）。
 	Login(ctx context.Context) (string, error)
-	// Post は認証を伴わない素の POST（ログインとその周辺だけが使う）。
+	// Post は認証を伴わない POST（ログインとその周辺だけが使う）。
 	Post(ctx context.Context, pathname string, body *jsonobj.Object) (*jsonobj.Object, error)
 	// HasErrors は envelope の errors が空でないか。
 	HasErrors(response *jsonobj.Object) bool
@@ -70,10 +70,10 @@ var AuthErrorCodes = NewStringSet(
 	"ERR000373", // AccountSessionExpiredError
 )
 
-// DefaultGkillBaseURL は GKILL_BASE_URL の既定。
+// DefaultGkillBaseURL は GKILL_BASE_URL のデフォルト。
 const DefaultGkillBaseURL = "http://127.0.0.1:9999"
 
-// DefaultFetchTimeout は GKILL_FETCH_TIMEOUT_MS の既定。
+// DefaultFetchTimeout は GKILL_FETCH_TIMEOUT_MS のデフォルト。
 const DefaultFetchTimeout = 120000 * time.Millisecond
 
 // ClientConfig は GkillClient の構成（環境変数 / 設定ファイル / フラグから組む）。
@@ -88,7 +88,7 @@ type ClientConfig struct {
 	FetchTimeout   time.Duration
 }
 
-// ClientConfigFromEnv は Node 実装と同じ環境変数から構成を組む（無ければ既定値）。
+// ClientConfigFromEnv は Node 実装と同じ環境変数から構成を組む（無ければデフォルト値）。
 func ClientConfigFromEnv() ClientConfig {
 	insecure := os.Getenv("GKILL_INSECURE")
 	return ClientConfig{
@@ -110,7 +110,7 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-// ParseFetchTimeout はミリ秒の文字列を時間にする。空・不正は既定。
+// ParseFetchTimeout はミリ秒の文字列を時間にする。空・不正はデフォルト。
 func ParseFetchTimeout(value string) time.Duration {
 	ms, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil || ms <= 0 {
@@ -135,8 +135,8 @@ type GkillClient struct {
 	sessionID string
 
 	// LocalSessionIssuer は、パスワードが無いときに Login の代わりに使うセッションの発行口（ADR-0638）。
-	// stdio で、接続先が同じ PC の gkill で、パスワードなしで入れる利用者のときだけ main/common が差し込む。
-	// HTTP モードでは差し込まない（外から来た利用者に、手元の利用者のセッションを渡すことになる）。
+	// stdio で、接続先が同じ PC の gkill で、パスワードなしで入れる利用者のときだけ main/common が設定する。
+	// HTTP モードでは設定しない（外から来た利用者に、手元の利用者のセッションを渡すことになる）。
 	LocalSessionIssuer func(ctx context.Context) (string, error)
 }
 
@@ -178,7 +178,7 @@ func NewGkillClientFromEnv() *GkillClient {
 // UserID は接続アカウント。
 func (c *GkillClient) UserID() string { return c.userID }
 
-// DefaultLocale は locale_name の既定。
+// DefaultLocale は locale_name のデフォルト。
 func (c *GkillClient) DefaultLocale() string { return c.defaultLocale }
 
 // SessionID は保持しているセッション ID。
@@ -326,7 +326,7 @@ func (c *GkillClient) Post(ctx context.Context, pathname string, body *jsonobj.O
 	}
 	if parseErr != nil {
 		// 本文が JSON でない非2xx (本文なしの413/500、リバースプロキシの HTML 502/504 等) を
-		// 「Failed to parse JSON response」で握り潰すと、HTTP ステータスが呼び出し側へ
+		// 「Failed to parse JSON response」で無視すると、HTTP ステータスが呼び出し側へ
 		// 一切届かない。非2xxならステータスを含むエラーとして投げる。
 		if !ok {
 			return nil, NewGkillApiError("HTTP "+itoa(response.StatusCode)+" from "+pathname+".", jsonobj.Obj("status", response.StatusCode, "cause", parseErr.Error()))
@@ -337,7 +337,7 @@ func (c *GkillClient) Post(ctx context.Context, pathname string, body *jsonobj.O
 	// gkill は 2026-08 から、異常時に 400/401/403/404/409/429/500 を返す。
 	// ここでステータスだけを見て throw すると、本文の errors 配列が呼び出し側へ届かない。
 	// 特に CallApi の「セッション切れを見つけたら1回だけログインし直す」経路
-	// (HasAuthErrors) に到達しなくなり、MCP は長寿命プロセスなので
+	// (HasAuthErrors) に到達しなくなり、MCP は長時間動き続けるプロセスなので
 	// **セッション期限が来た時点で全ツールが復旧不能になる**。
 	// なので gkill 形式の本文(errors 配列を持つ)なら、ステータスに関わらずそのまま返す。
 	// 呼び出し側は今までどおり errors を見て判断する。
@@ -429,7 +429,7 @@ func (c *GkillClient) CallApi(ctx context.Context, pathname string, requestBody 
 		return nil, err
 	}
 	if requiresAuth && !ownsSession {
-		// 呼び出し側のセッションは入り直さない（上の説明）。代わりに拒まれたことを控え、
+		// 呼び出し側のセッションはログインし直さない（上の説明）。代わりに拒否されたことを記録し、
 		// HTTP トランスポートが 401 で認可のやり直しを求める（caller_session.go）。
 		if code := c.firstAuthErrorCode(response); code != "" {
 			markCallerSessionRejected(ctx, code)
@@ -457,7 +457,7 @@ func (c *GkillClient) CallApi(ctx context.Context, pathname string, requestBody 
 // FetchFile は IDF ファイルの実体を取る。
 //
 // sessionID が空ならクライアント自身のセッションを使う（無ければログインする）。空でなければ
-// 呼び出し側のセッション（HTTP モードの利用者のセッション、file-link に束ねたセッション）で、
+// 呼び出し側のセッション（HTTP モードの利用者のセッション、file-link にまとめたセッション）で、
 // 401 でもログインし直さない —— 入り直すと設定の資格情報のアカウントでファイルを読むことになる
 // （CallApi の説明と同じ理由）。
 func (c *GkillClient) FetchFile(ctx context.Context, filePath string, sessionID string) (*FileResponse, error) {
@@ -489,7 +489,7 @@ func (c *GkillClient) FetchFile(ctx context.Context, filePath string, sessionID 
 		}
 	}
 	if !ownsSession && response.StatusCode == http.StatusUnauthorized {
-		// 呼び出し側のセッションが拒まれた。入り直さずに控える（CallApi と同じ）。
+		// 呼び出し側のセッションが拒否された。ログインし直さずに記録する（CallApi と同じ）。
 		markCallerSessionRejected(ctx, "HTTP 401")
 	}
 	defer response.Body.Close()

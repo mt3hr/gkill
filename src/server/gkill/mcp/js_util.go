@@ -1,6 +1,6 @@
 package mcp
 
-// JavaScript の値意味論を Go で再現する小道具。
+// JavaScript の値の扱い方を Go で再現する補助関数。
 //
 // Node 実装の応答をバイト単位で一致させるため、テンプレート文字列（String(v)）と
 // truthiness（`if (value)`）の規則をそのまま持つ。

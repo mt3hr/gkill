@@ -148,8 +148,8 @@ func TestMiGetBoardNames(t *testing.T) {
 	}
 }
 
-// 板名を打ち間違えて直したときに、旧バージョンの板名が板一覧に残らないことを確かめる。
-// 残ると板ツリーへ足し直され、削除しても復活する板になる。
+// ボード名を打ち間違えて直したときに、旧バージョンのボード名がボード一覧に残らないことを確かめる。
+// 残るとボードツリーへ足し直され、削除しても復活するボードになる。
 func TestMiGetBoardNames_ExcludesOldVersionAndDeleted(t *testing.T) {
 	repo := newTempMiRepo(t)
 	ctx := context.Background()
@@ -167,7 +167,7 @@ func TestMiGetBoardNames_ExcludesOldVersionAndDeleted(t *testing.T) {
 		t.Fatalf("AddMiInfo failed: %v", err)
 	}
 
-	// 板ごと消したタスク（最新版が削除済み）
+	// ボードごと消したタスク（最新版が削除済み）
 	removed := makeMi("mi-bn-removed", "消したタスク")
 	removed.BoardName = "obsolete"
 	if err := repo.AddMiInfo(ctx, removed); err != nil {
@@ -190,13 +190,13 @@ func TestMiGetBoardNames_ExcludesOldVersionAndDeleted(t *testing.T) {
 		boardSet[b] = true
 	}
 	if boardSet["2026/07/1 09:00"] {
-		t.Errorf("旧バージョンの板名が残っている: %v", boards)
+		t.Errorf("旧バージョンのボード名が残っている: %v", boards)
 	}
 	if boardSet["obsolete"] {
-		t.Errorf("削除済みタスクだけの板が残っている: %v", boards)
+		t.Errorf("削除済みタスクだけのボードが残っている: %v", boards)
 	}
 	if !boardSet["work"] {
-		t.Errorf("最新版の板名が消えている: %v", boards)
+		t.Errorf("最新版のボード名が消えている: %v", boards)
 	}
 }
 

@@ -23,7 +23,7 @@ import (
 // プラグインリポジトリはプラグインバイナリをサブプロセスとして起動し、
 // 改行区切りJSONで会話する。外部バイナリをビルドせずにこれを検証するため、
 // 標準ライブラリ os/exec のテストで使われている「テストバイナリ自身を再execする」
-// 方式をとる。TestMain が環境変数を見て、偽プラグインとしてプロトコルを喋る。
+// 方式をとる。TestMain が環境変数を見て、テスト用プラグインとして通信仕様に従って応答する。
 //
 // pluginRepositoryImpl は実行ファイルを filepath.Join(pluginDir, Executable[+".exe"])
 // で解決するので、pluginDir にテストバイナリのあるディレクトリ、Executable に
@@ -41,12 +41,12 @@ const (
 	// behaviorGate はリクエストを受け取った事実を記録してから、
 	// テストが解放ファイルを作るまで応答を止める。
 	// 「一定時間sleepしてから応答する」だと、テスト側のキャンセルより先に
-	// 応答が届いてしまう可能性があり、壊れたコードでもテストが通る
-	// （偽グリーンになる）。ファイルなら順序を確実に作れる。
+	// 応答が届いてしまう可能性があり、誤ったコードでもテストが通る
+	// （誤ってテスト成功になる）。ファイルなら順序を確実に作れる。
 	behaviorGate = "gate"
 	// behaviorTyped は型別データ・付随データ・GPSログを返す。
 	// リクエストのたびにコマンド名を state ファイルに追記するので、
-	// 「アダプタが1件ずつプラグインへ往復していないか」を回数で検査できる。
+	// 「アダプタが1件ずつプラグインへ問い合わせていないか」を回数で検査できる。
 	behaviorTyped = "typed"
 	// behaviorMultiRep は get_rep_name で複数の rep 名（rep_names）を申告する。
 	// 呼ばれた回数を state ファイルに追記し、statePath+".rep_names_fail" があれば
@@ -55,20 +55,20 @@ const (
 	// behaviorTypedMixed は1本のプラグインが TimeIs / URLog / Kmemo を混ぜて返す。
 	// 種類ごとの振り分けと、プラグインの TimeIs の playing_time 絞り込みを検査する。
 	// 終了した TimeIs の終了の Kyou（timeis_end）は、頼まれていなくても**常に**返す
-	// （行儀の悪いプラグインを模す。gkill 側が IncludeEndTimeIs で落とすことを検査する）。
+	// （取り決めを守らないプラグインを模す。gkill 側が IncludeEndTimeIs で除外することを検査する）。
 	behaviorTypedMixed = "typed_mixed"
 	// behaviorEchoFindQuery は find_kyous で受け取った find_query の中身を Kyou の ID に詰めて返す。
 	// gkill が FindQuery 全体と WordsSkipIDMatch を運べているかを見えるようにする（ADR-0318）。
 	behaviorEchoFindQuery = "echo_find_query"
 )
 
-// fakeMultiRepNames は behaviorMultiRep の偽プラグインが申告する rep 名（重複と空を含む生の値）。
+// fakeMultiRepNames は behaviorMultiRep のテスト用プラグインが申告する rep 名（重複と空を含む加工前の値）。
 var fakeMultiRepNames = []string{"repo-beta", "repo-alpha", "", "repo-alpha"}
 
-// fakeTypedKyouCount は behaviorTyped の偽プラグインが返すKyouの件数。
+// fakeTypedKyouCount は behaviorTyped のテスト用プラグインが返すKyouの件数。
 const fakeTypedKyouCount = 3
 
-// fakeGPSLogTotal は behaviorTyped の偽プラグインが返すGPSログの総点数。
+// fakeGPSLogTotal は behaviorTyped のテスト用プラグインが返すGPSログの総点数。
 // pluginGPSLogPageSize より小さいので1ページで返るが、
 // テストは Limit を小さくして複数ページを作る。
 const fakeGPSLogTotal = 250
@@ -81,8 +81,8 @@ func TestMain(m *testing.M) {
 	os.Exit(runTestsWithoutInstalledTools(m))
 }
 
-// runTestsWithoutInstalledTools は、install_tools の置き場所を空の一時フォルダーへ向けてからテストを回す。
-// 既定は $HOME/gkill/tools なので、そのままだと、テストを回した PC の本番の gkill に入れた ffmpeg を使ってしまう。
+// runTestsWithoutInstalledTools は、install_tools の保存先を空の一時フォルダーへ向けてからテストを実行する。
+// デフォルトは $HOME/gkill/tools なので、そのままだと、テストを実行した PC の本番の gkill に入れた ffmpeg を使ってしまう。
 func runTestsWithoutInstalledTools(m *testing.M) int {
 	toolsDir, err := os.MkdirTemp("", "gkill-test-tools-")
 	if err != nil {
@@ -94,7 +94,7 @@ func runTestsWithoutInstalledTools(m *testing.M) int {
 	return m.Run()
 }
 
-// runFakePlugin は偽プラグインとして stdin/stdout でプロトコルを処理する。
+// runFakePlugin はテスト用プラグインとして stdin/stdout でプロトコルを処理する。
 // テストバイナリが再execされたときだけ実行される。
 func runFakePlugin() {
 	// 起動された事実を記録する（遅延起動・再起動の確認に使う）
@@ -111,7 +111,7 @@ func runFakePlugin() {
 		behavior = behaviorNormal
 	}
 
-	// crash_once: 初回起動のプロセスだけ、最初のリクエストを受けた直後に落ちる。
+	// crash_once: 初回起動のプロセスだけ、最初のリクエストを受けた直後に異常終了する。
 	// 2回目以降の起動では通常動作する（自動再起動の確認用）。
 	crashThisRun := false
 	if behavior == behaviorCrashOnce {
@@ -139,7 +139,7 @@ func runFakePlugin() {
 		}
 		if behavior == behaviorHang {
 			// contextキャンセルでリクエストが打ち切られることを確認するため応答しない。
-			// select{} や <-chan だと Go のデッドロック検出でプロセスが落ちてしまい
+			// select{} や <-chan だと Go のデッドロック検出でプロセスが異常終了してしまい
 			// 「クラッシュ→自動再起動」の経路に入ってしまうので、Sleepで待つ。
 			time.Sleep(time.Hour)
 		}
@@ -159,7 +159,7 @@ func runFakePlugin() {
 		}
 
 		// typed のときは、どのコマンドが何回来たかを記録する。
-		// アダプタがプラグインへ往復していないことを回数で検査するために使う。
+		// アダプタがプラグインへ問い合わせていないことを回数で検査するために使う。
 		if behavior == behaviorTyped {
 			if statePath := os.Getenv(envPluginStateFile); statePath != "" {
 				if f, err := os.OpenFile(statePath+".commands", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
@@ -258,7 +258,7 @@ func runFakePlugin() {
 			resp.HTML = "<form>fake config</form>"
 		case "post_config":
 			// 受け取ったフォームを設定ファイルに書き出す代わりに、
-			// 呼び出し側から確認できるようテンポラリへ落とす
+			// 呼び出し側から確認できるよう一時ファイルへ書き出す
 			if statePath := os.Getenv(envPluginStateFile); statePath != "" {
 				b, _ := json.Marshal(req.FormData)
 				_ = os.WriteFile(statePath+".posted", b, 0o600)
@@ -324,7 +324,7 @@ func fakeMixedPluginKyous() []gkill_plugin.PluginKyou {
 		kyou.Tags = []string{"TagA"}
 		return kyou
 	}
-	// 終了の Kyou は開始と同じ版（UpdateTime）を持つ。版が違うと索引は新しいほうだけを残す。
+	// 終了の Kyou は開始と同じバージョン（UpdateTime）を持つ。バージョンが違うと索引は新しいほうだけを残す。
 	closedEndKyou := mk("mixed-timeis-closed", "timeis_end", closedEnd, &gkill_plugin.PluginTypedData{
 		TimeIs: &gkill_plugin.PluginTimeIs{Title: "区間あり", StartTime: base, EndTime: &closedEnd},
 	})
@@ -390,12 +390,12 @@ func fakePluginKyou(id string) gkill_plugin.PluginKyou {
 	}
 }
 
-// fakePlugin は偽プラグインを起動するリポジトリと、その観測用ファイルパス。
+// fakePlugin はテスト用プラグインを起動するリポジトリと、その観測用ファイルパス。
 type fakePlugin struct {
 	rep PluginRepository
-	// startLog には偽プラグインが起動するたびに1行追記される
+	// startLog にはテスト用プラグインが起動するたびに1行追記される
 	startLog string
-	// statePath は偽プラグインの状態ファイル。post_config の内容は
+	// statePath はテスト用プラグインの状態ファイル。post_config の内容は
 	// statePath+".posted" に書き出される
 	statePath string
 }
@@ -407,7 +407,7 @@ func newFakePluginRepository(t *testing.T, behavior string) fakePlugin {
 	return newFakePluginRepositoryWithProvides(t, behavior, nil)
 }
 
-// newFakePluginRepositoryWithProvides は provides 付きのmanifestで偽プラグインを組み立てる。
+// newFakePluginRepositoryWithProvides は provides 付きのmanifestでテスト用プラグインを組み立てる。
 // 型別データ・付随データ・GPSログのアダプタを検証するときに使う。
 func newFakePluginRepositoryWithProvides(t *testing.T, behavior string, provides []gkill_plugin.PluginProvidedKind) fakePlugin {
 	t.Helper()
@@ -442,7 +442,7 @@ func newFakePluginRepositoryWithProvides(t *testing.T, behavior string, provides
 	return fakePlugin{rep: rep, startLog: startLog, statePath: statePath}
 }
 
-// waitPluginReceived は behaviorGate の偽プラグインが want 件のリクエストを
+// waitPluginReceived は behaviorGate のテスト用プラグインが want 件のリクエストを
 // 受け取るまで待つ。「リクエストは届いたがまだ応答していない」状態を確実に作るために使う。
 func waitPluginReceived(t *testing.T, statePath string, want int) {
 	t.Helper()
@@ -471,7 +471,7 @@ func releasePlugin(t *testing.T, statePath string) {
 	}
 }
 
-// countPluginStarts は偽プラグインが何回起動したかを返す。
+// countPluginStarts はテスト用プラグインが何回起動したかを返す。
 func countPluginStarts(t *testing.T, startLog string) int {
 	t.Helper()
 	b, err := os.ReadFile(startLog)
@@ -511,7 +511,7 @@ func TestPluginRepository_StartsLazily(t *testing.T) {
 }
 
 // TestPluginRepository_RoundTrip はstdio越しのリクエスト/レスポンスが
-// 往復することと、FindQuery→PluginQueryの変換が効いていることを確認する。
+// 送って返ってくることと、FindQuery→PluginQueryの変換が働いていることを確認する。
 func TestPluginRepository_RoundTrip(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorNormal)
 	ctx := context.Background()
@@ -530,7 +530,7 @@ func TestPluginRepository_RoundTrip(t *testing.T) {
 		for _, k := range kyous {
 			ids[k.ID] = true
 		}
-		// 偽プラグインはPluginQuery.Wordsをそのまま返すので、
+		// テスト用プラグインはPluginQuery.Wordsをそのまま返すので、
 		// FindQuery.Words が変換されて届いていることがここで分かる
 		for _, want := range []string{"word:alpha", "word:beta"} {
 			if !ids[want] {
@@ -578,7 +578,7 @@ func TestPluginRepository_RoundTrip(t *testing.T) {
 }
 
 // TestPluginRepository_ContentAndConfigCommands は、プラグイン詳細ビューと
-// 設定ダイアログが使うコマンド群がstdio越しに往復することを確認する。
+// 設定ダイアログが使うコマンド群がstdio越しに送って正しく返ってくることを確認する。
 func TestPluginRepository_ContentAndConfigCommands(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorNormal)
 	ctx := context.Background()
@@ -623,15 +623,15 @@ func TestPluginRepository_ContentAndConfigCommands(t *testing.T) {
 
 	t.Run("IsAlive", func(t *testing.T) {
 		if !fp.rep.IsAlive(ctx) {
-			t.Error("IsAlive = false, want true（応答しているプラグインを死んでいると判定している）")
+			t.Error("IsAlive = false, want true（応答しているプラグインを停止していると判定している）")
 		}
 	})
 }
 
 // TestPluginRepository_FindKyousAppliesIDFilter は、プラグインが返した全件から
 // gkill側がIDs指定で絞り込むことを確認する。
-// IDs は FindQuery ごとプラグインへ渡す（ADR-0318）が、尊重しないプラグインもある
-// （この偽プラグインも IDs を見ない）。ここが抜けると ID指定検索にプラグインの全件が混入する。
+// IDs は FindQuery ごとプラグインへ渡す（ADR-0318）が、従わないプラグインもある
+// （このテスト用プラグインも IDs を見ない）。ここが抜けると ID指定検索にプラグインの全件が混入する。
 func TestPluginRepository_FindKyousAppliesIDFilter(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorNormal)
 
@@ -654,7 +654,7 @@ func TestPluginRepository_FindKyousAppliesIDFilter(t *testing.T) {
 	}
 }
 
-// TestPluginRepository_RestartsAfterCrash は、プラグインプロセスが落ちても
+// TestPluginRepository_RestartsAfterCrash は、プラグインプロセスが異常終了しても
 // 同じリクエストが自動再起動でリトライされ、呼び出し側にはエラーが見えないことを確認する。
 func TestPluginRepository_RestartsAfterCrash(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorCrashOnce)
@@ -673,7 +673,7 @@ func TestPluginRepository_RestartsAfterCrash(t *testing.T) {
 
 // TestPluginRepository_DeadlineAbortsRequest は、応答しないプラグインに対して
 // Deadlineでリクエストが打ち切られることを確認する。
-// ここが効かないと固まったプラグイン1つで画面全体の読み込みが終わらなくなる。
+// ここが働かないと固まったプラグイン1つで画面全体の読み込みが終わらなくなる。
 // あわせて、打ち切りはリトライ対象外（起動は1回きり）であることも見る。
 //
 // 「呼び出し元のキャンセル」ではなく「Deadline」であることが重要。
@@ -705,11 +705,11 @@ func TestPluginRepository_DeadlineAbortsRequest(t *testing.T) {
 }
 
 // TestPluginRepository_ClientCancelDoesNotKillPlugin は、HTTPクライアントの切断
-// （＝リクエストcontextのキャンセル）でプラグインプロセスが道連れにされないことを確認する。
+// （＝リクエストcontextのキャンセル）でプラグインプロセスまで終了させられないことを確認する。
 //
-// フロントは全リクエストにAbortControllerを張っていて、ダッシュボードは再取得のたびに
+// フロントは全リクエストにAbortControllerを付けていて、ダッシュボードは再取得のたびに
 // 前のget_kyousをabortする（use-dashboard-page.ts）。その切断がプラグインまで伝わって
-// プロセスをKillしていると、画面の絞り込みを変えるだけでユーザのプラグインが落ちる。
+// プロセスをKillしていると、画面の絞り込みを変えるだけでユーザのプラグインが終了してしまう。
 //
 // 起動回数だけを見てもKillは検出できない（Killしても即座に再起動はしないため）。
 // キャンセル後にもう一度呼び出し、同じプロセスで応答が返ることで生存を確認する。
@@ -738,7 +738,7 @@ func TestPluginRepository_ClientCancelDoesNotKillPlugin(t *testing.T) {
 		t.Fatal("キャンセルしても呼び出しが返ってこなかった")
 	}
 
-	// 止めていた応答を解放する。壊れたコードではこの時点で既にプロセスが殺されている。
+	// 止めていた応答を解放する。誤ったコードではこの時点で既にプロセスが終了させられている。
 	releasePlugin(t, fp.statePath)
 
 	kyou, err := fp.rep.GetKyou(context.Background(), "after-cancel", nil)
@@ -749,16 +749,16 @@ func TestPluginRepository_ClientCancelDoesNotKillPlugin(t *testing.T) {
 		t.Fatalf("キャンセル後のレスポンスが不正: %+v", kyou)
 	}
 	if n := countPluginStarts(t, fp.startLog); n != 1 {
-		t.Errorf("起動回数 = %d, want 1（呼び出し元のキャンセルでプラグインプロセスが殺されている）", n)
+		t.Errorf("起動回数 = %d, want 1（呼び出し元のキャンセルでプラグインプロセスが終了させられている）", n)
 	}
 }
 
 // TestPluginRepository_StaleResponseIsDiscarded は、打ち切った呼び出しの応答が
 // 後続の呼び出しに混入しないことを確認する。
 //
-// 呼び出し元のキャンセルでプロセスを殺さなくなったぶん、打ち切った要求の応答が
-// 遅れて届くようになった。レスポンスIDの突き合わせで読み捨てられなければ、
-// 「別の記録の中身が返ってくる」という最悪の壊れ方をする。
+// 呼び出し元のキャンセルでプロセスを終了させなくなったぶん、打ち切った要求の応答が
+// 遅れて届くようになった。レスポンスIDの確認で読み捨てられなければ、
+// 「別の記録の中身が返ってくる」という最悪の不具合になる。
 func TestPluginRepository_StaleResponseIsDiscarded(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorGate)
 
@@ -821,8 +821,8 @@ func TestPluginRepository_DeadlineReapsPlugin(t *testing.T) {
 }
 
 // TestPluginRepository_SerializesConcurrentCalls は、stdioが1本しかないプラグインに
-// 並行リクエストが来てもmutexで直列化され、レスポンスが取り違わらないことを確認する。
-// 偽プラグインはリクエストのKyouIDをそのまま返すので、取り違えるとIDが一致しなくなる。
+// 並行リクエストが来てもmutexで1件ずつ順に処理され、レスポンスが取り違わらないことを確認する。
+// テスト用プラグインはリクエストのKyouIDをそのまま返すので、取り違えるとIDが一致しなくなる。
 func TestPluginRepository_SerializesConcurrentCalls(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorNormal)
 
@@ -861,16 +861,16 @@ func TestPluginRepository_SerializesConcurrentCalls(t *testing.T) {
 }
 
 // TestPluginRepository_QueueTimeoutDoesNotReapProcess は、実行スロットの
-// 順番待ちで待ちきれなかった呼び出しがプラグインプロセスを殺さないことを確認する。
+// 順番待ちで待ちきれなかった呼び出しがプラグインプロセスを終了させないことを確認する。
 //
-// かつては期限をスロット取得より前に張っていたため、行列に並んでいるだけで
-// 期限を食い潰し、正常に応答しているプラグインを期限切れとして回収していた。
+// かつては期限をスロット取得より前に設定していたため、順番を待っているだけで
+// 期限を使い切り、正常に応答しているプラグインを期限切れとして回収していた。
 // 一覧の行数ぶんの本文取得が同時に来ると、この回収と再起動が延々と繰り返され、
 // 待ち行列がまったく消化されなくなる。
 func TestPluginRepository_QueueTimeoutDoesNotReapProcess(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorGate)
 
-	// 1本目にスロットを掴ませたまま応答を止める
+	// 1本目にスロットを使わせたまま応答を止める
 	firstDone := make(chan error, 1)
 	go func() {
 		_, err := fp.rep.GetKyou(context.Background(), "first", nil)
@@ -892,7 +892,7 @@ func TestPluginRepository_QueueTimeoutDoesNotReapProcess(t *testing.T) {
 
 	// 混んでいただけなのでプロセスは回収されていない
 	if got := countPluginStarts(t, fp.startLog); got != 1 {
-		t.Fatalf("起動回数 = %d, want 1（順番待ちの打ち切りでプロセスを殺している）", got)
+		t.Fatalf("起動回数 = %d, want 1（順番待ちの打ち切りでプロセスを終了させている）", got)
 	}
 
 	// 1本目を解放すれば普通に完了する
@@ -915,8 +915,8 @@ func TestPluginRepository_QueueTimeoutDoesNotReapProcess(t *testing.T) {
 //
 // callCommand は待ちの上限を呼び出し元の残り時間にそろえるので、上限タイマーと ctx の期限は
 // ほぼ同時に切れる。両方が届いた select はどちらを選ぶか決まらず、負荷が高いときだけ
-// 素の期限切れが返っていた（TestPluginRepository_QueueTimeoutDoesNotReapProcess が
-// フルスイートの中でだけ落ちた）。ここでは期限を先に切らせて、期限の側の結果を毎回確かめる。
+// ErrPluginBusy ではない通常の期限切れが返っていた（TestPluginRepository_QueueTimeoutDoesNotReapProcess が
+// フルスイートの中でだけ失敗した）。ここでは期限を先に切らせて、期限の側の結果を毎回確かめる。
 func TestAcquireCallSlot_DeadlineWhileQueuedIsBusy(t *testing.T) {
 	p := &pluginRepositoryImpl{}
 	p.manifest.Name = "fake_plugin"
@@ -949,9 +949,9 @@ func TestAcquireCallSlot_DeadlineWhileQueuedIsBusy(t *testing.T) {
 // TestPluginRepository_FindKyousFailureIsWarningNotError は、プラグイン検索が
 // 失敗しても検索全体をエラーにせず、警告コレクタへプラグイン名だけを残すことを確認する。
 //
-// プラグインが1本壊れているだけで検索がエラーになると、
-// クライアントは他repの結果まで丸ごと捨ててしまう。かといって黙って0件にすると
-// 「静かな欠落」になるので、errはnil・結果は空・警告に名前を残す、の3点セットが結線。
+// プラグインが1本失敗しているだけで検索がエラーになると、
+// クライアントは他repの結果まですべて捨ててしまう。かといって何も知らせず0件にすると
+// 「知らせないまま欠ける」ことになるので、errはnil・結果は空・警告に名前を残す、の3つを満たす作りにしている。
 func TestPluginRepository_FindKyousFailureIsWarningNotError(t *testing.T) {
 	// 実行できない実行ファイルを指すマニフェスト。起動に失敗して検索が失敗する
 	manifest := gkill_plugin.PluginManifest{
@@ -1000,7 +1000,7 @@ func TestPluginRepository_FindKyousSuccessLeavesNoWarning(t *testing.T) {
 	}
 }
 
-// countRepNamesCalls は behaviorMultiRep の偽プラグインが get_rep_name を何回受けたかを返す。
+// countRepNamesCalls は behaviorMultiRep のテスト用プラグインが get_rep_name を何回受けたかを返す。
 func countRepNamesCalls(t *testing.T, statePath string) int {
 	t.Helper()
 	b, err := os.ReadFile(statePath + ".rep_names_calls")
@@ -1029,7 +1029,7 @@ func TestPluginRepository_GetRepNames_FallsBackToManifestWhenNotDeclared(t *test
 
 // TestPluginRepository_GetRepNames_DeclaredNamesAreCached は、申告された名前が
 // 空と重複を除いて返り、TTL 内の2回目は stdio へ行かないことを確認する。
-// 名前の列挙は検索のたびに来るので、毎回プラグインへ往復すると全検索が直列に遅くなる。
+// 名前の列挙は検索のたびに来るので、毎回プラグインへ問い合わせると、その待ち時間が全検索に加わる。
 func TestPluginRepository_GetRepNames_DeclaredNamesAreCached(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorMultiRep)
 	ctx := context.Background()
@@ -1039,7 +1039,7 @@ func TestPluginRepository_GetRepNames_DeclaredNamesAreCached(t *testing.T) {
 		t.Fatalf("GetRepNames failed: %v", err)
 	}
 	if !slices.Equal(names, []string{"repo-beta", "repo-alpha"}) {
-		t.Errorf("GetRepNames = %v, want [repo-beta repo-alpha]（空と重複は落とす）", names)
+		t.Errorf("GetRepNames = %v, want [repo-beta repo-alpha]（空と重複は除く）", names)
 	}
 
 	names2, err := fp.rep.GetRepNames(ctx)
@@ -1053,11 +1053,11 @@ func TestPluginRepository_GetRepNames_DeclaredNamesAreCached(t *testing.T) {
 		t.Errorf("get_rep_name の呼び出し回数 = %d, want 1（TTL 内はキャッシュから答える）", calls)
 	}
 
-	// 返したスライスを呼び出し側が壊してもキャッシュは変わらない
+	// 返したスライスを呼び出し側が書き換えてもキャッシュは変わらない
 	names2[0] = "broken"
 	names3, _ := fp.rep.GetRepNames(ctx)
 	if names3[0] != "repo-beta" {
-		t.Errorf("キャッシュが呼び出し側の書き換えで壊れた: %v", names3)
+		t.Errorf("キャッシュが呼び出し側の書き換えで変わった: %v", names3)
 	}
 
 	// UpdateCache で捨てると取り直す
@@ -1074,7 +1074,7 @@ func TestPluginRepository_GetRepNames_DeclaredNamesAreCached(t *testing.T) {
 
 // TestPluginRepository_GetRepNames_FailureFallsBackWithoutError は、get_rep_name が失敗しても
 // エラーにせず、前回の値（無ければ manifest 名）を返すことを確認する。
-// 名前の列挙で失敗を返すと、そのプラグイン1本のために検索全体が落ちる。
+// 名前の列挙で失敗を返すと、そのプラグイン1本のために検索全体が失敗する。
 func TestPluginRepository_GetRepNames_FailureFallsBackWithoutError(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorMultiRep)
 	ctx := context.Background()
@@ -1138,11 +1138,11 @@ func TestPluginRepository_FindKyousKeepsDeclaredRepNames(t *testing.T) {
 	}
 }
 
-// TestPluginExecutablePath_AppendsExeOnWindows は実行ファイルの解決規則を固定する。
+// TestPluginExecutablePath_AppendsExeOnWindows は実行ファイルの解決規則を確かめる。
 // 常駐起動（ensureStarted）と単独起動（generate_plugin_cache）がここを共有するので、
 // 片方だけ .exe の付け忘れで Windows だけ起動できない、が起きない。
 // OS 名は引数で渡し、Windows の規則も Linux の規則も、どの開発機・CI でも両方検査する
-// （実装と同じ runtime.GOOS 分岐をテストに写すと、走っている OS の規則しか見ない鏡テストになる）。
+// （実装と同じ runtime.GOOS 分岐をテストにコピーすると、走っている OS の規則しか見ない、実装をなぞるだけのテストになる）。
 func TestPluginExecutablePath_AppendsExeOnWindows(t *testing.T) {
 	dir := filepath.Join("plugins", "testuser", "gkill_plugin_x")
 	if got, want := pluginExecutablePathFor("windows", dir, "gkill_plugin_x"), filepath.Join(dir, "gkill_plugin_x.exe"); got != want {
@@ -1159,7 +1159,7 @@ func TestPluginExecutablePath_AppendsExeOnWindows(t *testing.T) {
 	}
 }
 
-// TestNewPluginRepository_GetPluginDir は発見時に渡したプラグインの置き場所がそのまま返ることを固定する。
+// TestNewPluginRepository_GetPluginDir は発見時に渡したプラグインのフォルダがそのまま返ることを確かめる。
 // generate_plugin_cache はこれを --gkill-plugin-dir に渡す。
 func TestNewPluginRepository_GetPluginDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "gkill_plugin_x")
@@ -1169,7 +1169,7 @@ func TestNewPluginRepository_GetPluginDir(t *testing.T) {
 	}
 }
 
-// pluginRepositoryImplOf はテストの偽プラグインから内部の実装を取り出す。
+// pluginRepositoryImplOf はテストのテスト用プラグインから内部の実装を取り出す。
 func pluginRepositoryImplOf(t *testing.T, rep PluginRepository) *pluginRepositoryImpl {
 	t.Helper()
 	impl, ok := rep.(*pluginRepositoryImpl)
@@ -1179,7 +1179,7 @@ func pluginRepositoryImplOf(t *testing.T, rep PluginRepository) *pluginRepositor
 	return impl
 }
 
-// echoedIDs は behaviorEchoFindQuery の偽プラグインが返した Kyou の ID の集合を返す。
+// echoedIDs は behaviorEchoFindQuery のテスト用プラグインが返した Kyou の ID の集合を返す。
 func echoedIDs(kyous []gkill_plugin.PluginKyou) map[string]bool {
 	ids := map[string]bool{}
 	for _, kyou := range kyous {
@@ -1189,7 +1189,7 @@ func echoedIDs(kyous []gkill_plugin.PluginKyou) map[string]bool {
 }
 
 // FindQuery の全体（IDs・Reps・IncludeEndTimeIs）と WordsSkipIDMatch がプラグインに届く。
-// UpdateCache はプラグインに意味が無いので落とし、呼び出し元の FindQuery は書き換えない（ADR-0318）。
+// UpdateCache はプラグインに意味が無いので除き、呼び出し元の FindQuery は書き換えない（ADR-0318）。
 func TestPluginRepository_FindQueryReachesPlugin(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorEchoFindQuery)
 	impl := pluginRepositoryImplOf(t, fp.rep)
@@ -1239,7 +1239,7 @@ func TestPluginRepository_FindQueryReachesPlugin(t *testing.T) {
 }
 
 // 型別索引を作る問い合わせは、IncludeEndTimeIs だけを立てた絞り込みなしの FindQuery を送る。
-// IDs や Reps を入れると、それを尊重するプラグインが部分集合しか返さず索引が欠ける。
+// IDs や Reps を入れると、それに従うプラグインが部分集合しか返さず索引が欠ける。
 func TestPluginRepository_IndexFetchAllSendsUnfilteredFindQuery(t *testing.T) {
 	fp := newFakePluginRepository(t, behaviorEchoFindQuery)
 	impl := pluginRepositoryImplOf(t, fp.rep)
@@ -1257,7 +1257,7 @@ func TestPluginRepository_IndexFetchAllSendsUnfilteredFindQuery(t *testing.T) {
 }
 
 // プラグインが頼まれていない終了の Kyou（timeis_end）を返しても、
-// IncludeEndTimeIs が false なら gkill 側で落とす。true なら返し、期間は終了時刻で判定する
+// IncludeEndTimeIs が false なら gkill 側で除外する。true なら返し、期間は終了時刻で判定する
 // （native の TimeIs と同じ。プラグイン本体の経路）。
 func TestPluginRepository_FindKyousFiltersTimeIsEndByIncludeEndTimeIs(t *testing.T) {
 	fp := newFakePluginRepositoryWithProvides(t, behaviorTypedMixed, mixedProvides)

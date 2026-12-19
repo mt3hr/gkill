@@ -4,15 +4,15 @@ package common
 //
 // Go の time.Local は Android では常に UTC（time/zoneinfo_android.go の initLocal）。
 // それは以前から fixTimezone が getprop で直していたが、SQLite の 'localtime' 修飾子は
-// Go ではなく libc の localtime_r（modernc = musl 転写）で決まり、musl は
+// Go ではなく libc の localtime_r（modernc は musl を Go に変換したもの）で決まり、musl は
 // TZ 環境変数 → /etc/localtime → どちらも無ければ UTC を使う。Android にはどちらも無いので、
-// 時間帯フィルタの SQL 段（UTC）と Go 段（JST）が別の壁時計で判定し、9時間より狭い窓の検索が
+// 時間帯フィルタの SQL での絞り込み（UTC）と Go での絞り込み（JST）が別の時刻で判定し、9時間より狭い範囲の検索が
 // エラーも警告も出ないまま常に0件になっていた。
 //
 // TZ=:<パス> のパスは展開済みの絶対パスでなければならない。musl の do_tzset は ':' の後ろが
 // '/' でも '.' でも始まらない名前を /usr/share/zoneinfo/ 等の zoneinfo ディレクトリで探し、
-// 見つからなければエラーを出さず UTC にする。既定の --gkill_home_dir は "$HOME/gkill" の未展開文字列で、
-// 初版はそれをそのまま渡していたので TZ=:$HOME/gkill/tz/localtime（リテラル）になり、
+// 見つからなければエラーを出さず UTC にする。デフォルトの --gkill_home_dir は "$HOME/gkill" の未展開文字列で、
+// 最初の実装はそれをそのまま渡していたので TZ=:$HOME/gkill/tz/localtime（リテラル）になり、
 // --gkill_home_dir を渡さない Termux では修正前と同じく UTC のままだった。
 // documents/adr/0220-sqlite-localtime-follows-libc-zone.md
 
@@ -75,7 +75,7 @@ func fixTimezone() {
 // tzdata が読めなければ POSIX の固定オフセット文字列（例 JST-9）で妥協する。
 //
 // 必ず最初の SQLite 接続より前に呼ぶこと。modernc の libc は最初の接続を開くときに
-// os.Environ() を一度だけ写し取り、以後 os.Setenv しても getenv には映らない。
+// os.Environ() を一度だけコピーし、以後 os.Setenv しても getenv には反映されない。
 // 戻り値は起動ログ用の説明（適用しなかったときは空）。
 //
 // applyLibcTimezoneFn は InitGkillOptions が呼ぶ入口。テストが差し替えて「展開済みの絶対パスが渡ること」を見る。
@@ -91,7 +91,7 @@ func applyLibcTimezone(gkillHomeDir string) string {
 // applyLibcTimezoneFor は applyLibcTimezone の本体。tzdata の読み手を差し替えられるようにしてある（テスト用）。
 //
 // gkillHomeDir は環境変数を展開し絶対パスにしてから使う（呼び出し側が展開済みでも二重の展開は無害）。
-// 絶対パスにできなければ TZif 経路は使わず POSIX 文字列へ落とす —— 相対名の TZ は musl が黙って UTC にするので、
+// 絶対パスにできなければ TZif 方式は使わず POSIX 文字列を使う —— 相対名の TZ は musl がエラーを出さずに UTC にするので、
 // 半年ずれるかもしれない fallback のほうがまだ正しい。
 func applyLibcTimezoneFor(zoneName string, gkillHomeDir string, loadTZif func(name string) ([]byte, error)) string {
 	path, err := localtimeTZifPath(gkillHomeDir)
@@ -114,7 +114,7 @@ func applyLibcTimezoneFor(zoneName string, gkillHomeDir string, loadTZif func(na
 
 // localtimeTZifPath は TZif を置く場所 <gkillHomeDir>/tz/localtime を、環境変数を展開した絶対パスで返す。
 // musl は TZ=:<パス> のパスが '/' か '.' で始まらないと zoneinfo ディレクトリの相対名として扱うので、
-// 絶対パスにできないときはエラーにする（呼び出し側は POSIX 文字列へ落とす）。
+// 絶対パスにできないときはエラーにする（呼び出し側は POSIX 文字列を代わりに使う）。
 func localtimeTZifPath(gkillHomeDir string) (string, error) {
 	expanded := os.ExpandEnv(gkillHomeDir)
 	if expanded == "" {
@@ -130,7 +130,7 @@ func localtimeTZifPath(gkillHomeDir string) (string, error) {
 	return path, nil
 }
 
-// checkSQLiteLocaltime は SQLite の 'localtime' と Go の time.Local を突き合わせ、食い違っていれば
+// checkSQLiteLocaltime は SQLite の 'localtime' と Go の time.Local を比べ、食い違っていれば
 // gkill_error.log へ両方の値を出す。呼び出し元へは返さない（ここが唯一の記録なので Debug にしない）。
 // 起動は止めない: 時間帯フィルタ以外は正しく動くので、止めるより原因を1行残すほうが役に立つ。
 // checkLocaltimeAgreesWithGo は SQLite への問い合わせ。テストが差し替えて不一致時の記録を見る。
@@ -226,7 +226,7 @@ func extractTZifFromPackedTzdata(data []byte, name string) ([]byte, error) {
 // posixTZString は t の時点のゾーン略称とオフセットから POSIX TZ 文字列を作る（例 "JST-9"、"<+0530>-5:30"）。
 //
 // POSIX の符号は UTC から「西へ」正なので、UTC+9 は -9。略称が英字3文字以上でなければ <> で囲む
-// （musl は <...> 形式を受理する）。夏時間の規則は載らないので、DST のある地域では
+// （musl は <...> 形式を受け付ける）。夏時間の規則は載らないので、DST のある地域では
 // 半年ずれる。あくまで tzdata が読めなかったときの fallback。
 func posixTZString(t time.Time) string {
 	abbr, offset := t.Zone()
@@ -248,7 +248,7 @@ func posixTZString(t time.Time) string {
 	return fmt.Sprintf("%s%s%d:%02d", abbr, sign, hours, minutes)
 }
 
-// isPosixAlphaAbbr は POSIX の std 名として素のまま書ける略称（英字3文字以上）か。
+// isPosixAlphaAbbr は POSIX の std 名としてそのまま書ける略称（英字3文字以上）か。
 func isPosixAlphaAbbr(abbr string) bool {
 	if len(abbr) < 3 {
 		return false
@@ -261,7 +261,7 @@ func isPosixAlphaAbbr(abbr string) bool {
 	return true
 }
 
-// writeFileIfChanged は中身が同じなら書き直さず、違えば tmp + rename で原子的に置く。
+// writeFileIfChanged は中身が同じなら書き直さず、違えば tmp + rename で一度に置き換える。
 func writeFileIfChanged(path string, content []byte) error {
 	if current, err := os.ReadFile(path); err == nil && bytes.Equal(current, content) {
 		return nil

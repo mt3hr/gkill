@@ -1,6 +1,6 @@
 package mcp
 
-// gkill のセッションが切れた OAuth トークンを、HTTP の口が 401 invalid_token で断り、
+// gkill のセッションが切れた OAuth トークンを、HTTP のエンドポイントが 401 invalid_token で断り、
 // 同じセッションのトークンを破棄することの回帰テスト（ADR-0639）。
 //
 // 以前は gkill のセッション切れ（ERR000373）がツールの結果（HTTP 200 の isError）で返るだけで、
@@ -19,7 +19,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// expiredSessionGkill は、セッション "sess-expired" だけを期限切れ（ERR000373 / ファイルは 401）として断る偽 gkill。
+// expiredSessionGkill は、セッション "sess-expired" だけを期限切れ（ERR000373 / ファイルは 401）として断るモックの gkill。
 func expiredSessionGkill(t *testing.T) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -205,7 +205,7 @@ func TestRevokeGkillSessionRemovesOnlyThatSession(t *testing.T) {
 	_, ok = store.GetRefreshToken("r2")
 	expectTrue(t, ok, "r2 must stay")
 
-	// 空のセッション ID では何も消さない（セッションを持たないトークンを巻き込まない）
+	// 空のセッション ID では何も消さない（セッションを持たないトークンまで消さない）
 	store.PutAccessToken("a3", jsonobj.New())
 	accessCount, refreshCount = store.RevokeGkillSession("")
 	expectEqual(t, accessCount, 0)

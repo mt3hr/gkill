@@ -1,6 +1,6 @@
 package common
 
-// 編集前に読む: .claude/skills/gkill-cli-ops/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-cli-ops/SKILL.md（この領域で必ず守る条件）
 
 import (
 	"bytes"
@@ -93,7 +93,7 @@ func (gkillPluginCacheSource) AccountExists(ctx context.Context, userID string) 
 }
 
 func (gkillPluginCacheSource) PluginRepositories(_ context.Context, userID string) ([]reps.PluginRepository, error) {
-	// GetPluginManager は走査（manifest.json の読み込み）だけで、プロセスは起動しない。
+	// GetPluginManager はスキャン（manifest.json の読み込み）だけで、プロセスは起動しない。
 	return GetGkillServerAPI().GkillDAOManager.GetPluginManager(userID).GetPluginRepositories(), nil
 }
 
@@ -107,14 +107,14 @@ func GeneratePluginCache(ctx context.Context, userID string, pluginName string, 
 
 // generatePluginCache が本体。
 //
-// 利用者の実在確認はプラグインの走査より前に置く。走査（PluginManager.DiscoverPlugins）は
+// 利用者の実在確認はプラグインのスキャンより前に置く。スキャン（PluginManager.DiscoverPlugins）は
 // $GKILL_HOME/plugins/{userID}/ を MkdirAll するので、打ち間違えた user_id でディレクトリが増える。
 // プラグインは逐次に起動する。並列にすると stderr の進捗が混ざり、fitbit の並列パーサが
 // 数 GB の ZIP を同時に開く。1本でも失敗したら残りを続けてから errors.Join で返す。
 func generatePluginCache(ctx context.Context, userID string, pluginName string, src pluginCacheSource, run pluginBuildRunner, out io.Writer) error {
 	targets, err := preparePluginBuildTargets(ctx, userID, pluginName, src)
 	if err != nil {
-		// 起動前の失敗（不正・未登録の user_id、走査失敗、無いプラグイン名）は何も起動していないので、
+		// 起動前の失敗（不正・未登録の user_id、スキャン失敗、無いプラグイン名）は何も起動していないので、
 		// stdout の進捗行が1行も無い。main の log.Fatal はログファイルにしか書かず端末には exit 1 しか
 		// 見えないため、stderr にも出す（add_tag のルール書式誤りと同じ扱い）。
 		fmt.Fprintf(os.Stderr, "generate_plugin_cache: user id = %s: %v\n", userID, err)
@@ -142,8 +142,8 @@ func generatePluginCache(ctx context.Context, userID string, pluginName string, 
 }
 
 // preparePluginBuildTargets は起動前の検査をまとめて行い、起動する対象を返す。
-// 順序は「user_id の形 → 利用者の実在 → プラグインの走査 → 名前の照合」で、
-// 実在確認が走査より前なのは走査が plugins/{user}/ を MkdirAll するため。
+// 順序は「user_id の形 → 利用者の実在 → プラグインのスキャン → 名前の確認」で、
+// 実在確認がスキャンより前なのはスキャンが plugins/{user}/ を MkdirAll するため。
 func preparePluginBuildTargets(ctx context.Context, userID string, pluginName string, src pluginCacheSource) ([]pluginBuildTarget, error) {
 	if !isSafeUserIDForPluginCache(userID) {
 		return nil, fmt.Errorf("invalid user id: %q", userID)
@@ -202,9 +202,9 @@ func selectPluginBuildTargets(plugins []reps.PluginRepository, pluginName string
 
 // runPluginBuildCache はプラグイン1本を --gkill-build-cache 付きで起動し、終わるまで待つ。
 //
-// stdin は繋がない（nil = 空）。フラグを知らない古いバイナリが stdio ループに入っても
+// stdin は接続しない（nil = 空）。フラグを知らない古いバイナリが stdio ループに入っても
 // EOF で自然に終わるので、ハングしない。stdout は結果行の判定に使うので捕捉し、
-// stderr（プラグインの進捗・診断）はそのまま端末へ流す。タイムアウトは設けない
+// stderr（プラグインの進捗・診断）はそのまま端末へ出す。タイムアウトは設けない
 // （fitbit の初回構築は実測で数分かかり、環境により数倍ぶれる）。
 func runPluginBuildCache(ctx context.Context, target pluginBuildTarget, userID string) (pluginBuildResult, error) {
 	cmd := exec.CommandContext(ctx, target.ExecPath,
@@ -231,7 +231,7 @@ func runPluginBuildCache(ctx context.Context, target pluginBuildTarget, userID s
 // 判定は stdout 全体（前後の空白を除く）と結果行の完全一致。最終行だけ見る緩い判定にすると、
 // stdout（プロトコルのチャネル）を汚したプラグインを見逃す。exit 0 で結果行が無いのは
 // 「フラグを無視して stdio ループに入り stdin EOF で終わった」旧 SDK・独自実装のバイナリ、
-// exit 2 は Go の flag が未知フラグで落ちた旧 SDK のバイナリ。どちらも静かに成功にしない。
+// exit 2 は Go の flag が未定義のフラグで終了した旧 SDK のバイナリ。どちらも成功として扱わない。
 func classifyPluginBuildResult(stdout string, exitCode int) (pluginBuildResult, error) {
 	line := strings.TrimSpace(stdout)
 	switch {

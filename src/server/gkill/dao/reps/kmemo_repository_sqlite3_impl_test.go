@@ -190,14 +190,14 @@ func TestKmemoGetPath(t *testing.T) {
 }
 
 // TestKmemoFindKyous_NotWordFilter は、除外ワードを指定した検索から
-// そのワードを含むレコードが確かに落ちることを確認する。
+// そのワードを含むレコードが確かに除外されることを確認する。
 //
 // 否定条件の生成が
 //
 //	( COL NOT LIKE ? OR ID NOT LIKE ? )
 //
-// になっていたころは、IDがUUIDで検索語を含むことは実質ないため右辺が常に真になり、
-// 除外がまったく効いていなかった。ド・モルガンによりANDでなければならない。
+// になっていたころは、IDがUUIDで検索語を含むことは実質ないため右辺が常に true になり、
+// 除外がまったく働いていなかった。ド・モルガンによりANDでなければならない。
 func TestKmemoFindKyous_NotWordFilter(t *testing.T) {
 	repo := newTempKmemoRepo(t)
 	ctx := context.Background()
@@ -272,7 +272,7 @@ func TestKmemoRepositories_GetKmemoReturnsNewestAcrossReps(t *testing.T) {
 				t.Fatal("GetKmemo returned nil")
 			}
 			if got.Content != "新しい内容" {
-				t.Errorf("Content = %q, want %q（古い版が返っている）", got.Content, "新しい内容")
+				t.Errorf("Content = %q, want %q（古いバージョンが返っている）", got.Content, "新しい内容")
 			}
 		})
 	}

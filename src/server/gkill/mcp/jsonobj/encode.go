@@ -14,7 +14,7 @@ import (
 // Marshal は JSON.stringify(v) と同じバイト列を返す（空白なし）。
 //
 // JS との一致のために encoding/json と違うところ:
-//   - キーは挿入順（配列添字風のキーだけ先頭に昇順）
+//   - キーは挿入順（配列の添字の形のキーだけ先頭に昇順）
 //   - Undefined の値を持つキーは省き、配列の中の Undefined は null
 //   - 文字列は < > & と U+2028 / U+2029 をエスケープしない。\b \f は短形式
 //   - NaN / ±Inf は null
@@ -27,7 +27,7 @@ func Marshal(v any) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// MarshalString は Marshal の string 版。失敗は panic（値の集合は閉じているので実運用では起きない）。
+// MarshalString は Marshal の string 版。失敗は panic（渡る値の型が決まっているので実運用では起きない）。
 func MarshalString(v any) string {
 	b, err := Marshal(v)
 	if err != nil {

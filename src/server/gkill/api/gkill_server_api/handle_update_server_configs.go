@@ -25,7 +25,7 @@ import (
 // この端末でTLSを有効にする設定のときは、証明書ファイルと鍵ファイルが実在しなければエラーにします。
 // 通知用のVAPID鍵が空の設定には、この時点で鍵を生成して埋めます。
 // 応答を書き終えたあと、成功・失敗にかかわらず必ずHTTPサーバをシャットダウンします。
-// 待ち受けは common.LaunchGkillServerAPI のループが張り直すので、新しい設定で起動し直されます。
+// 待ち受けは common.LaunchGkillServerAPI のループが開き直すので、新しい設定で起動し直されます。
 func (g *GkillServerAPI) HandleUpdateServerConfigs(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		go g.ShutdownHTTPServer()

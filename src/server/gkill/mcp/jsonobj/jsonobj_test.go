@@ -69,7 +69,7 @@ func TestMarshalStringEscapesLikeJavaScript(t *testing.T) {
 }
 
 func TestMarshalNumbersLikeES6(t *testing.T) {
-	// 定数の畳み込みを避ける（0.1 + 0.2 をリテラルで書くとコンパイル時に正確な 0.3 になる）
+	// 定数式としてコンパイル時に計算されるのを避ける（0.1 + 0.2 をリテラルで書くとコンパイル時に正確な 0.3 になる）
 	tenth, twoTenths := 0.1, 0.2
 	cases := []struct {
 		in   any

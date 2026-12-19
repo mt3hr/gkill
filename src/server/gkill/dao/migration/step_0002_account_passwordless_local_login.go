@@ -8,12 +8,12 @@ import (
 )
 
 // stepAccountPasswordlessLocalLogin は account.db を 1.1.0 から 1.2.0 にする。
-// 列 ALLOW_PASSWORDLESS_LOCAL_LOGIN（同じ PC からならパスワードなしでログインできる印。ADR-0715）を、
-// 既定値 0（印なし）で足す。既存のアカウントは誰も印を持たないので、ログインの挙動は変わらない。
+// 列 ALLOW_PASSWORDLESS_LOCAL_LOGIN（同じ PC からならパスワードなしでログインできるフラグ。ADR-0715）を、
+// デフォルト値 0（フラグなし）で足す。既存のアカウントは誰もフラグを持たないので、ログインの挙動は変わらない。
 var stepAccountPasswordlessLocalLogin = Step{
 	From:          1,
 	To:            2,
-	Description:   "アカウントに「同じ PC からならパスワードなし」の印の欄を足す（既定は印なし）",
+	Description:   "アカウントに「同じ PC からならパスワードなし」のフラグの欄を足す（デフォルトはオフ）",
 	DescriptionEn: "Add the column for the mark \"no password from the same PC\" to accounts (no mark by default)",
 	ConfigDBs:     []string{"account.db"},
 	Needed: func(ctx context.Context, configDir string) (bool, error) {

@@ -1,6 +1,6 @@
 package reps
 
-// 編集前に読む: .claude/skills/gkill-plugin/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-plugin/SKILL.md（この領域の必ず守る条件の定義元）
 
 import (
 	"bufio"
@@ -38,8 +38,8 @@ type pluginProcess struct {
 	scanner *bufio.Scanner
 	started bool
 
-	// respCh はリーダーからの受け口。
-	// 呼び出しは実行スロットで1件ずつに直列化されるので、打ち切られた呼び出しの
+	// respCh はリーダーから応答を受け取るチャネル。
+	// 呼び出しは実行スロットで1件ずつ順に処理されるので、打ち切られた呼び出しの
 	// 積み残しは高々1件。バッファ1で足りる。
 	respCh chan scanResult
 	// retired はこのプロセスをもう使わないことを示す。閉じるとリーダーが抜ける。
@@ -53,7 +53,7 @@ type pluginProcess struct {
 }
 
 const (
-	// pluginCallTimeout はプラグインに応答を待つ既定の期限。
+	// pluginCallTimeout はプラグインに応答を待つデフォルトの期限。
 	// この期限を超えたら「プラグインが詰まっている」とみなしてプロセスを回収する。
 	pluginCallTimeout = 30 * time.Second
 
@@ -69,28 +69,28 @@ const (
 
 	// maxPluginGPSLogPoints は1回の取得で受け取る合計の上限。
 	// ロケーション履歴の全件書き出しは数百万点になることがあり、
-	// 際限なく受け取るとgkillのヒープを食い潰す。
+	// 際限なく受け取るとgkillのヒープを使い切る。
 	maxPluginGPSLogPoints = 2000000
 )
 
 // ErrPluginBusy はプラグインの実行スロットが空かずに待ちきれなかったことを表す。
-// プラグインが壊れているわけではないので、プロセスは回収しない。
-// 応答の reason（plugin_busy）はこの型が名乗る（message.Reasoner）。errors.Is の同一性は変わらない。
+// プラグインが異常なわけではないので、プロセスは回収しない。
+// 応答の reason（plugin_busy）はこの型が返す（message.Reasoner）。errors.Is の同一性は変わらない。
 var ErrPluginBusy error = &message.ReasonError{Msg: "plugin is busy", Reason: message.ReasonPluginBusy}
 
 // ErrPluginReturnedErrors は、プラグインが応答の Errors 欄（アプリケーションエラー）を
-// 返したことを表す番兵。プロセス自体は健全なので、この場合はプロセスを殺さず・再送しない。
+// 返したことを表す判定用の特別な値。プロセス自体は健全なので、この場合はプロセスを終了させず・再送しない。
 var ErrPluginReturnedErrors error = &message.ReasonError{Msg: "plugin returned application errors", Reason: message.ReasonPluginError}
 
 // pluginRepositoryImpl は PluginRepository インターフェースの実装。
 // プラグインバイナリをサブプロセスとして起動し、stdio 改行区切りJSONで通信する。
 type pluginRepositoryImpl struct {
-	// callSlot は容量1のチャネルで、プラグインへの操作を1件ずつに直列化する。
-	// 「待つのをやめる」と「プロセスを殺す」を分けた理由と却下案:
+	// callSlot は容量1のチャネルで、プラグインへの操作を1件ずつ順に処理させる。
+	// 「待つのをやめる」と「プロセスを終了させる」を分けた理由と却下案:
 	// documents/adr/0301-plugin-cancel-vs-kill.md
 	// ミューテックスではなくチャネルなのは「待つのをやめられる」ようにするため。
-	// 待ちを打ち切れないと、行列に並んでいる間に期限を食い潰し、
-	// 応答しているだけのプラグインを期限切れとして殺してしまう。
+	// 待ちを打ち切れないと、順番を待っている間に期限を使い切り、
+	// 応答しているだけのプラグインを期限切れとして終了させてしまう。
 	callSlot     chan struct{}
 	callSlotOnce sync.Once
 
@@ -118,9 +118,9 @@ type pluginRepositoryImpl struct {
 
 	// lastFindErrLogUnixNano は FindKyous の失敗ログを間引くための直近出力時刻。
 	//
-	// **検索1回につきプラグイン1本あたり1行**出るので、プラグインが恒常的に壊れていると
+	// **検索1回につきプラグイン1本あたり1行**出るので、プラグインがいつも失敗する状態だと
 	// 全検索ぶん積む。利用者へは AppendPluginFindWarning が毎回伝わるので、
-	// ログ側は時間窓で間引いてよい（threads.logInlineFallback と同じ考え方）。
+	// ログ側は一定時間ごとに間引いてよい（threads.logInlineFallback と同じ考え方）。
 	lastFindErrLogUnixNano atomic.Int64
 	// findErrCount は間引いた分も含む FindKyous の失敗の累計。
 	findErrCount atomic.Int64
@@ -131,11 +131,11 @@ type pluginRepositoryImpl struct {
 	repNames atomic.Pointer[pluginRepNamesCache]
 }
 
-// pluginRepNamesTTL は申告された rep 名を持ち回る時間。
+// pluginRepNamesTTL は申告された rep 名を使い回す時間。
 // プラグインが取り込みを進めて名前が増えても、この時間以内には一覧へ現れる
-// （「追加した記録が最大1分見えない」のと同じ約束）。
+// （「追加した記録が最大1分見えない」のと同じ取り決め）。
 //
-// 取得に失敗したときもフォールバック値をこの時間だけ持ち回る。
+// 取得に失敗したときもフォールバック値をこの時間だけ使い回す。
 // 応答しないプラグインへ検索のたびに取りに行くと、Step4 は fan-out の外で逐次に走るので
 // 全検索が期限（pluginCallTimeout）ぶん止まる。失敗のコストは1分に1回に抑える。
 const pluginRepNamesTTL = time.Minute
@@ -190,12 +190,12 @@ type GPSIndexStats struct {
 	// Oldest / Newest は点のRelatedTimeの範囲。点が0件ならゼロ値。
 	Oldest time.Time
 	Newest time.Time
-	// FetchedAt はスナップショットを取得した時刻（＝この統計の鮮度）。
+	// FetchedAt はスナップショットを取得した時刻（＝この統計がいつの時点のものか）。
 	FetchedAt time.Time
 }
 
 // gpsIndexStatsSink はGPSスナップショットの統計を預かれるプラグインリポジトリ。
-// アダプタ(gpsLogRepositoryPluginImpl)がインタフェース越しに預けるための口。
+// アダプタ(gpsLogRepositoryPluginImpl)がインタフェース越しに預けるためのメソッド。
 type gpsIndexStatsSink interface {
 	SetGPSIndexStats(stats GPSIndexStats)
 }
@@ -244,7 +244,7 @@ func (p *pluginRepositoryImpl) indexProvidedKinds() map[gkill_plugin.PluginProvi
 //
 // FindQuery は IncludeEndTimeIs だけを立て、IDs・Reps・期間などの絞り込みは**入れないこと**。
 // 索引は全ての型別アダプタの材料で、問い合わせごとの絞り込みはアダプタ側（findKyous と
-// pluginKyouMatchesQuery）でやる。FindQuery の IDs や Reps を尊重するプラグインに
+// pluginKyouMatchesQuery）でやる。FindQuery の IDs や Reps に従うプラグインに
 // 絞り込みを渡すと、部分集合しか返らず索引が欠ける。
 // IncludeEndTimeIs を立てるのは、TimeIs の終了の Kyou（timeis_end）も索引に持たせるため
 // （返すかどうかは問い合わせの IncludeEndTimeIs で決める。ADR-0318）。
@@ -287,7 +287,7 @@ func (p *pluginRepositoryImpl) acquireCallSlot(ctx context.Context, wait time.Du
 		// 呼び出し元に期限があると wait はその残り時間になるので（callCommand）、
 		// 待ちの上限タイマーと ctx の期限はほぼ同時に切れる。両方が届いた select は
 		// どちらを選ぶか決まらず、負荷が高いと期限切れのほうが選ばれて、
-		// 「スロットが空かなかった」が素の期限切れに化けていた。
+		// 「スロットが空かなかった」がErrPluginBusy ではない通常の期限切れになっていた。
 		// 期限で待ちが終わったのはスロットが空かなかったからなので、上限タイマーと同じく
 		// ErrPluginBusy にそろえる。キャンセル（結果が要らなくなった）はそのまま返す。
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -301,7 +301,7 @@ func (p *pluginRepositoryImpl) acquireCallSlot(ctx context.Context, wait time.Du
 
 // ensureStarted はプラグインプロセスが起動していることを保証する。
 // 呼び出し側で実行スロットを取得済みであること。
-// プロセスの寿命はリクエストコンテキストに依存させないよう context.Background() を使う。
+// プロセスの生存期間はリクエストコンテキストに依存させないよう context.Background() を使う。
 func (p *pluginRepositoryImpl) ensureStarted() error {
 	if p.proc != nil && p.proc.started {
 		return nil
@@ -331,7 +331,7 @@ func (p *pluginRepositoryImpl) ensureStarted() error {
 	if err != nil {
 		return fmt.Errorf("error at get stdout pipe for plugin %s: %w", p.manifest.Name, err)
 	}
-	// stderr は本体のstderrへ流しつつ、末尾をリングにも写す。
+	// stderr は本体のstderrへ出力しつつ、末尾をリングにもコピーする。
 	// 以前は直結で、プラグインのビルドエラーがAPIから一切診断できなかった（指摘 D2）
 	cmd.Stderr = io.MultiWriter(os.Stderr, p.stderrRing)
 
@@ -429,7 +429,7 @@ type scanResult struct {
 //   - callerCtx: HTTPクライアントの切断やサーバ終了。待つのをやめるだけで、
 //     プラグインプロセスには手を出さない。遅れて届く応答は次の呼び出しが
 //     レスポンスIDの不一致で読み捨てる。
-//   - timeoutCtx: gkill自身が定めた期限（既定30秒 / IsAliveの5秒）。
+//   - timeoutCtx: gkill自身が定めた期限（デフォルト30秒 / IsAliveの5秒）。
 //     応答が返らない＝プラグインが詰まっているということなので、
 //     プロセスを回収する。回収しないと以降の呼び出しも全部詰まったままになる。
 func (p *pluginRepositoryImpl) sendRequest(callerCtx context.Context, timeoutCtx context.Context, req gkill_plugin.PluginRequest) (*gkill_plugin.PluginResponse, error) {
@@ -493,7 +493,7 @@ func (p *pluginRepositoryImpl) sendRequest(callerCtx context.Context, timeoutCtx
 }
 
 // callCommand は実行スロットを取り、ensureStarted・sendRequest・クラッシュ時リトライをまとめて実行する。
-// スロットで全操作を直列化することで並列リクエストによる競合を防ぐ。
+// スロットで全操作を1件ずつ順に処理することで並列リクエストによる競合を防ぐ。
 //
 // contextは2つに分ける。呼び出し元の ctx はそのまま「呼び出し元が結果を待つのをやめたか」
 // を表し、timeoutCtx は「gkill自身がプラグインを見限る期限」を表す。
@@ -502,14 +502,14 @@ func (p *pluginRepositoryImpl) sendRequest(callerCtx context.Context, timeoutCtx
 //
 // 順序が要点。
 //  1. まず行列に並ぶ。混んでいるだけならビジーとして返し、プロセスには手を出さない。
-//  2. スロットを取ってから、初めてプラグイン自身の期限を張る。
+//  2. スロットを取ってから、初めてプラグイン自身の期限を設定する。
 //
-// 期限をスロット取得より前に張ると、行列で待っているだけで期限を食い潰し、
-// 正常に応答しているプラグインを期限切れとして殺してしまう。
+// 期限をスロット取得より前に設定すると、順番を待っているだけで期限を使い切り、
+// 正常に応答しているプラグインを期限切れとして終了させてしまう。
 // 一覧の行数ぶんの本文取得が同時に来たときに実際にこれが起きた。
 func (p *pluginRepositoryImpl) callCommand(ctx context.Context, req gkill_plugin.PluginRequest) (*gkill_plugin.PluginResponse, error) {
-	// 呼び出し元が期限を設定していれば、その「残り時間」を実行予算として引き継ぐ。
-	// 期限そのものを引き継ぐと、行列で待っている間に予算を食い潰してしまう。
+	// 呼び出し元が期限を設定していれば、その「残り時間」を実行に使える時間として引き継ぐ。
+	// 期限そのものを引き継ぐと、順番を待っている間にその時間を使い切ってしまう。
 	executionBudget := pluginCallTimeout
 	queueWait := maxPluginQueueWait
 	if deadline, hasDeadline := ctx.Deadline(); hasDeadline {
@@ -527,7 +527,7 @@ func (p *pluginRepositoryImpl) callCommand(ctx context.Context, req gkill_plugin
 	}
 	defer release()
 
-	// 呼び出し元のキャンセルは引き継がず、期限だけをここから張り直す
+	// 呼び出し元のキャンセルは引き継がず、期限だけをここから設定し直す
 	timeoutCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), executionBudget)
 	defer cancel()
 
@@ -538,7 +538,7 @@ func (p *pluginRepositoryImpl) callCommand(ctx context.Context, req gkill_plugin
 	resp, err := p.sendRequest(ctx, timeoutCtx, req)
 	if err != nil {
 		// アプリケーションエラー（プラグインが Errors 欄を返した）はプロセスが健全なので、
-		// 殺さず・再送せずにそのまま返す。殺すと本文取得のたびに再起動が延々続く。
+		// 終了させず・再送せずにそのまま返す。終了させると本文取得のたびに再起動が延々続く。
 		if errors.Is(err, ErrPluginReturnedErrors) {
 			return resp, err
 		}
@@ -562,7 +562,7 @@ func (p *pluginRepositoryImpl) callCommand(ctx context.Context, req gkill_plugin
 
 // --- Repository interface 実装 ---
 
-// findPluginKyous はfind_kyousを1回投げて生のPluginKyouを返す。
+// findPluginKyous はfind_kyousを1回投げて受け取ったままのPluginKyouを返す。
 // FindKyous と索引の再構築(indexFetchAll)で共有する。
 func (p *pluginRepositoryImpl) findPluginKyous(ctx context.Context, pq *gkill_plugin.PluginQuery) ([]gkill_plugin.PluginKyou, error) {
 	req := gkill_plugin.PluginRequest{
@@ -583,7 +583,7 @@ const pluginFindErrLogInterval = 1 * time.Minute
 // logFindKyousError は FindKyous の失敗を間引いて Warn で出す。
 //
 // レベルが Warn なのは、これがプラグイン側の障害で、gkill 本体は残りの rep で
-// 動き続けるため（結果が痩せる＝Warn）。利用者へは毎回 MSG000088 の警告が届く。
+// 動き続けるため（結果が一部欠ける＝Warn）。利用者へは毎回 MSG000088 の警告が届く。
 func (p *pluginRepositoryImpl) logFindKyousError(ctx context.Context, findErr error) {
 	count := p.findErrCount.Add(1)
 	now := time.Now().UnixNano()
@@ -604,8 +604,8 @@ func (p *pluginRepositoryImpl) FindKyous(ctx context.Context, query *find.FindQu
 	pluginKyous, err := p.findPluginKyous(ctx, findQueryToPluginQuery(query))
 	if err != nil {
 		p.logFindKyousError(ctx, err)
-		// プラグイン障害で検索全体を落とさない方針は維持しつつ、
-		// 「静かな欠落」にならないよう警告として記録する(呼び出し元がメッセージ表示に使う)
+		// プラグイン障害で検索全体を失敗させない方針は維持しつつ、
+		// 「知らせないまま欠ける」ことがないよう警告として記録する(呼び出し元がメッセージ表示に使う)
 		AppendPluginFindWarning(ctx, p.manifest.Name)
 		return map[string][]Kyou{p.manifest.RepName: {}}, nil
 	}
@@ -664,8 +664,8 @@ func (p *pluginRepositoryImpl) GetRepName(_ context.Context) (string, error) {
 // pluginRepNamesTTL 以内のキャッシュがあればそれを返し、無ければ get_rep_name を送る。
 // 応答に rep_names が無い（null）プラグインは manifest の rep_name 1つ。
 // 取得に失敗しても**エラーにしない**: 前回の値があればそれを、無ければ manifest の名前を返す。
-// ここは GetAllRepNames と検索の rep 名照合から呼ばれ、失敗を返すとその1本のために
-// 検索全体が落ちる。FindKyous の失敗が警告止まりなのと同じ扱いにする。
+// ここは GetAllRepNames と検索の rep 名の一致判定から呼ばれ、失敗を返すとその1本のために
+// 検索全体が失敗する。FindKyous の失敗が警告止まりなのと同じ扱いにする。
 func (p *pluginRepositoryImpl) GetRepNames(ctx context.Context) ([]string, error) {
 	if cached := p.repNames.Load(); cached != nil && time.Since(cached.fetchedAt) < pluginRepNamesTTL {
 		return slices.Clone(cached.names), nil
@@ -692,7 +692,7 @@ func (p *pluginRepositoryImpl) GetRepNames(ctx context.Context) ([]string, error
 
 // fetchRepNames は get_rep_name を送り、申告された rep 名を返す。
 // 2つ目の戻り値は応答に rep_names があったか（null なら false で manifest の名前を返す）。
-// 空文字と重複は落とす。
+// 空文字と重複は除く。
 func (p *pluginRepositoryImpl) fetchRepNames(ctx context.Context) ([]string, bool, error) {
 	resp, err := p.callCommand(ctx, gkill_plugin.PluginRequest{
 		ID:      uuid.New().String(),
@@ -789,7 +789,7 @@ func (p *pluginRepositoryImpl) GetLatestDataRepositoryAddress(_ context.Context,
 
 func (p *pluginRepositoryImpl) Close(ctx context.Context) error {
 	// シャットダウン時なので実行中の呼び出しが終わるまで待つ。
-	// 期限切れの呼び出しはプロセスを回収してスロットを手放すので、待ち続けることはない。
+	// 期限切れの呼び出しはプロセスを回収してスロットを解放するので、待ち続けることはない。
 	release, err := p.acquireCallSlot(ctx, pluginCallTimeout)
 	if err != nil {
 		return fmt.Errorf("error at acquire plugin call slot for close %s: %w", p.manifest.Name, err)
@@ -846,13 +846,13 @@ func (p *pluginRepositoryImpl) UnWrap() ([]Repository, error) {
 
 // PluginExecutablePath はプラグインの実行ファイルのパスを返す。Windows では .exe を付ける。
 // 常駐起動（ensureStarted）と単独起動（main/common の generate_plugin_cache）が同じ規則で
-// 解決するためにここに置く。CLI 側でインラインに再実装すると Windows でだけ静かにずれる。
+// 解決するためにここに置く。CLI 側でインラインに再実装すると Windows でだけ気づかないうちに結果がずれる。
 func PluginExecutablePath(pluginDir string, executable string) string {
 	return pluginExecutablePathFor(runtime.GOOS, pluginDir, executable)
 }
 
 // pluginExecutablePathFor は PluginExecutablePath の本体。OS 名を引数に取るのは、
-// Windows の .exe 規則と Linux の無拡張子規則を、どちらの開発機でもテストで固定するため。
+// Windows の .exe 規則と Linux の無拡張子規則を、どちらの開発機でもテストで確かめるため。
 func pluginExecutablePathFor(goos string, pluginDir string, executable string) string {
 	if goos == "windows" {
 		executable += ".exe"
@@ -916,12 +916,12 @@ func (p *pluginRepositoryImpl) IsAlive(ctx context.Context) bool {
 	return err == nil && resp.Pong
 }
 
-// LastStderr の契約は PluginRepository.LastStderr を参照。
+// LastStderr の仕様は PluginRepository.LastStderr を参照。
 func (p *pluginRepositoryImpl) LastStderr() string {
 	return p.stderrRing.Tail()
 }
 
-// ProcessRunning の契約は PluginRepository.ProcessRunning を参照。
+// ProcessRunning の仕様は PluginRepository.ProcessRunning を参照。
 func (p *pluginRepositoryImpl) ProcessRunning() bool {
 	return p.running.Load()
 }
@@ -944,15 +944,15 @@ func warnPluginRepNameMismatchOnce(manifestRepName string, actualRepName string)
 // convertPluginKyouToKyou はPluginKyouをgkill本体のKyouに変換する。
 //
 // Kyouはメタ情報しか持たないので、Tags / Texts / Typed / Notifications は
-// ここでは落ちる。それらは pluginTypedIndex が別途 reps.Tag などに組み立て、
+// ここでは渡されない。それらは pluginTypedIndex が別途 reps.Tag などに組み立て、
 // 型別リポジトリのアダプタ経由で配る（manifest.jsonのprovidesに書いた種別だけ）。
 //
-// ImageSource だけは Kyou に置き場所が無いが、画像かどうかは IsImage で表現できる。
+// ImageSource だけは Kyou に入れる欄が無いが、画像かどうかは IsImage で表現できる。
 // 空でなければ画像として扱い、一覧の画像表示から漏れないようにする。
 //
 // **RepName が空なら manifest の rep_name で埋める。**
-// プロトコルは manifest.json の rep_name と一致させる約束(plugin_protocol.go)だが、
-// 申告をそのまま写しているだけなので空で返ってくることがある。
+// プロトコルは manifest.json の rep_name と一致させる取り決め(plugin_protocol.go)だが、
+// 申告をそのままコピーしているだけなので空で返ってくることがある。
 // rep名での絞り込みは Kyou.RepName で行う(find_filter.go の findKyous)ので、
 // ここが空だと**そのプラグインの記録がGUIの通常検索から丸ごと消える**
 // (GUIは常に reps を送る)。エラーも警告も出ないので気付けない。
@@ -966,7 +966,7 @@ func convertPluginKyouToKyou(pk gkill_plugin.PluginKyou, manifestRepName string)
 	return convertPluginKyouToKyouWith(pk, manifestRepName, nil)
 }
 
-// convertPluginKyouToKyouWith は convertPluginKyouToKyou の、申告済み rep 名の判定付き版。
+// convertPluginKyouToKyouWith は convertPluginKyouToKyou に、申告済み rep 名の判定を加えたもの。
 // isDeclared が nil なら manifest の rep_name だけを正しい名前とみなす。
 func convertPluginKyouToKyouWith(pk gkill_plugin.PluginKyou, manifestRepName string, isDeclared func(string) bool) Kyou {
 	repName := pk.RepName
@@ -1019,14 +1019,14 @@ func findQueryToPluginQuery(q *find.FindQuery) *gkill_plugin.PluginQuery {
 		pq.CalendarStartTime = q.CalendarStartTime
 		pq.CalendarEndTime = q.CalendarEndTime
 	}
-	// json:"-" の内部用の欄なので FindQuery の JSON には出ない。明示的に運ぶ。
+	// json:"-" の内部用の欄なので FindQuery の JSON には出ない。明示的に渡す。
 	pq.WordsSkipIDMatch = q.WordsSkipIDMatch
 
 	// 検索条件の全体も渡す（ADR-0318）。浅いコピーにして、呼び出し元の FindQuery は書き換えない。
-	// UpdateCache はプラグインに意味が無いので落とす。
+	// UpdateCache はプラグインに意味が無いので除く。
 	findQuery := *q
 	findQuery.UpdateCache = false
-	// 意味検索は検索の最後に gkill が掛ける。プラグインに渡すと、知らない条件として0件にされかねない
+	// 意味検索は検索の最後に gkill が掛ける。プラグインに渡すと、未対応の条件として0件にされかねない
 	findQuery.SemanticText = nil
 	pq.FindQuery = &findQuery
 	return pq
@@ -1049,10 +1049,10 @@ func newPluginKyouMatcher(q *find.FindQuery) func(Kyou) bool {
 		return func(Kyou) bool { return true }
 	}
 	// IDフィルタ:
-	// IDs は FindQuery ごとプラグインへ渡す（ADR-0318）が、尊重しないプラグインもある
+	// IDs は FindQuery ごとプラグインへ渡す（ADR-0318）が、従わないプラグインもある
 	// （古い SDK で作ったもの・全件を返す作りのもの）。gkill側でも必ず絞り、
 	// textMatchFindByIDQueryでプラグイン全件が混入するのを防ぐ。
-	// nil は「指定なし」、非 nil の空は「0件」。make は空でも非 nil を返すので、[] は全件落ちる。
+	// nil は「指定なし」、非 nil の空は「0件」。make は空でも非 nil を返すので、[] は全件除外される。
 	var idSet map[string]struct{}
 	if q.IDs != nil {
 		idSet = make(map[string]struct{}, len(q.IDs))

@@ -3,15 +3,15 @@ package reps
 // fillFavicon / getFavicon の回帰テスト。
 //
 // safefetch 側の部品（2xx判定・LooksLikeSupportedImage・CheckImageDimensions）の
-// 単体テストは api/safefetch/safefetch_test.go にある。ここで固定するのは
-// **ur_log 側の配線**で、どれも外すと目の前ではエラーにならず、
+// 単体テストは api/safefetch/safefetch_test.go にある。ここで確かめるのは
+// **ur_log 側での呼び出し**で、どれも外すとその場ではエラーにならず、
 // 画像でないものが favicon として保存される・無関係のアイコンが保存される、
-// という静かな壊れ方をする:
+// という気づきにくい不具合になる:
 //   - 取れたバイト列が画像であることを確かめてから保存する
 //     （エラーページを200で返すサイトのHTMLがbase64で入っていた）
-//   - 復号前に寸法を検査する（favicon経路だけ fillImage の検査を通らない）
+//   - デコード前に寸法を検査する（favicon経路だけ fillImage の検査を通らない）
 //   - ホスト名が取れないURLではリクエスト自体を出さない
-//     （Googleは domain= 空へ汎用アイコンを200で返すので、出したら弾けない）
+//     （Googleは domain= 空へ汎用アイコンを200で返すので、出したら見分けられない）
 //
 // 本番の取得先は Google の favicon API 固定でテストから到達できないため、
 // fetchFaviconBytes（ur_log.go のパッケージ変数）を httptest.Server を指す
@@ -47,7 +47,7 @@ func makeFaviconTestPNG(t *testing.T) []byte {
 }
 
 // makeHugeDimensionPNGHeader は寸法だけ巨大なPNG（IHDRのみ、画素データ無し）を作る。
-// image.DecodeConfig はIHDRだけで寸法を返すので、画像爆弾の検査対象として十分。
+// image.DecodeConfig はIHDRだけで寸法を返すので、巨大寸法の画像の検査対象として十分。
 func makeHugeDimensionPNGHeader(t *testing.T) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -60,7 +60,7 @@ func makeHugeDimensionPNGHeader(t *testing.T) []byte {
 	if err := binary.Write(&ihdr, binary.BigEndian, uint32(100000)); err != nil {
 		t.Fatalf("binary.Write height: %v", err)
 	}
-	ihdr.Write([]byte{8, 6, 0, 0, 0}) // bit depth 8 / RGBA / 圧縮・フィルタ・インタレース既定
+	ihdr.Write([]byte{8, 6, 0, 0, 0}) // bit depth 8 / RGBA / 圧縮・フィルタ・インタレースデフォルト
 	if err := binary.Write(&buf, binary.BigEndian, uint32(13)); err != nil {
 		t.Fatalf("binary.Write length: %v", err)
 	}
@@ -69,7 +69,7 @@ func makeHugeDimensionPNGHeader(t *testing.T) []byte {
 		t.Fatalf("binary.Write crc: %v", err)
 	}
 
-	// フィクスチャの自己検査: ここが壊れているとテストが別の理由で通ってしまう
+	// フィクスチャの自己検査: ここが誤っているとテストが別の理由で通ってしまう
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(buf.Bytes()))
 	if err != nil {
 		t.Fatalf("フィクスチャのPNGヘッダが解釈できない: %v", err)
@@ -124,15 +124,15 @@ func TestURLogFillFavicon_RejectsHTMLBodyWith200(t *testing.T) {
 
 	urlog := &URLog{URL: "https://example.com/page"}
 	if err := urlog.fillFavicon(); err == nil {
-		t.Error("HTML本文なのに fillFavicon が成功している（LooksLikeSupportedImage の配線が外れている）")
+		t.Error("HTML本文なのに fillFavicon が成功している（LooksLikeSupportedImage の呼び出しが抜けている）")
 	}
 	if urlog.FaviconImage != "" {
 		t.Errorf("画像でない応答が FaviconImage へ保存されている: %d chars", len(urlog.FaviconImage))
 	}
 }
 
-// マジックバイトは正当でも、寸法が巨大な画像（画像爆弾）は保存しない。
-// favicon経路だけ fillImage の CheckImageDimensions を通らないので、ここで配線を固定する。
+// マジックバイトは正当でも、寸法が巨大な画像は保存しない。
+// favicon経路だけ fillImage の CheckImageDimensions を通らないので、ここで呼ばれることを確かめる。
 func TestURLogFillFavicon_RejectsHugeDimensionImage(t *testing.T) {
 	hugePNG := makeHugeDimensionPNGHeader(t)
 	if !safefetch.LooksLikeSupportedImage(hugePNG) {
@@ -147,16 +147,16 @@ func TestURLogFillFavicon_RejectsHugeDimensionImage(t *testing.T) {
 
 	urlog := &URLog{URL: "https://example.com/page"}
 	if err := urlog.fillFavicon(); err == nil {
-		t.Error("寸法が巨大な画像なのに fillFavicon が成功している（CheckImageDimensions の配線が外れている）")
+		t.Error("寸法が巨大な画像なのに fillFavicon が成功している（CheckImageDimensions の呼び出しが抜けている）")
 	}
 	if urlog.FaviconImage != "" {
-		t.Errorf("画像爆弾が FaviconImage へ保存されている: %d chars", len(urlog.FaviconImage))
+		t.Errorf("寸法が巨大な画像が FaviconImage へ保存されている: %d chars", len(urlog.FaviconImage))
 	}
 }
 
 // ホスト名が取れないURL（スキーム無し等）ではリクエスト自体を出さずにスキップする。
 // Googleは domain= 空に対して汎用アイコンを200で返すので、リクエストを出したら
-// ステータスでも中身でも弾けず、無関係のアイコンが保存されてしまう。
+// ステータスでも中身でも見分けられず、無関係のアイコンが保存されてしまう。
 func TestURLogGetFavicon_EmptyHostnameSkipsRequest(t *testing.T) {
 	orig := fetchFaviconBytes
 	fetchFaviconBytes = func(hostname string) ([]byte, error) {

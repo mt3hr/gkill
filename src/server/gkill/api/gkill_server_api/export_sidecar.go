@@ -8,7 +8,7 @@ package gkill_server_api
 // ハッシュ名なら ASCII の英数字と `.` だけになって4つとも消え、内容ハッシュなので
 // 同じ画像が複数の記録から参照されても1エントリで済む。
 //
-// 表示名は失われない。元のファイル名は IDFKyou.file_name として焼き込みの JSON の中にある。
+// 表示名は失われない。元のファイル名は IDFKyou.file_name として埋め込みの JSON の中にある。
 
 import (
 	"archive/zip"

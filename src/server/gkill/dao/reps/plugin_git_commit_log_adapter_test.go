@@ -109,10 +109,10 @@ func TestPluginGitCommitLogAdapter_GetGitCommitLog(t *testing.T) {
 		t.Errorf("DataType = %q, want git_commit_log", got.DataType)
 	}
 	if got.CommitMessage != "publish to remote\n" || got.Addition != 10 || got.Deletion != 2 {
-		t.Errorf("列が写っていない: message=%q +%d -%d", got.CommitMessage, got.Addition, got.Deletion)
+		t.Errorf("列がコピーされていない: message=%q +%d -%d", got.CommitMessage, got.Addition, got.Deletion)
 	}
 	if !got.RelatedTime.Equal(gitTestTimeJST) || !got.UpdateTime.Equal(gitTestTimeJST) {
-		t.Errorf("時刻が写っていない: related=%v update=%v", got.RelatedTime, got.UpdateTime)
+		t.Errorf("時刻がコピーされていない: related=%v update=%v", got.RelatedTime, got.UpdateTime)
 	}
 	if got.CreateUser != "author" {
 		t.Errorf("CreateUser = %q, want author", got.CreateUser)
@@ -132,7 +132,7 @@ func TestPluginGitCommitLogAdapter_GetGitCommitLog(t *testing.T) {
 }
 
 // FindGitCommitLog / FindGitCommitLogByIDs が期間・ID・ワードで絞れること。
-// ワードの対象列は native と同じくコミットメッセージだけ（rep 名や author では当たらない）。
+// ワードの対象列は native と同じくコミットメッセージだけ（rep 名や author では一致しない）。
 func TestPluginGitCommitLogAdapter_FindGitCommitLog(t *testing.T) {
 	_, rep := newGitAdapterForTest(t, gitTestKyous())
 	ctx := context.Background()
@@ -179,12 +179,12 @@ func TestPluginGitCommitLogAdapter_FindGitCommitLog(t *testing.T) {
 
 	none, err := rep.FindGitCommitLog(ctx, &find.FindQuery{Words: []string{"no-such-word"}})
 	if err != nil || none != nil {
-		t.Errorf("0件は (nil, nil) を返す契約: got %v, %v", none, err)
+		t.Errorf("0件は (nil, nil) を返す仕様: got %v, %v", none, err)
 	}
 
 	byIDs, _ := rep.FindGitCommitLogByIDs(ctx, []string{"c1d2e3f4a5b6c7d8e9f0c1d2e3f4a5b6c7d8e9f0", "0000000000000000000000000000000000000000"})
 	if got := hashes(byIDs); len(got) != 1 || !got["c1d2e3f4a5b6c7d8e9f0c1d2e3f4a5b6c7d8e9f0"] {
-		t.Errorf("FindGitCommitLogByIDs = %v, want 見つかった1件だけ（無い id は黙って落ちる）", got)
+		t.Errorf("FindGitCommitLogByIDs = %v, want 見つかった1件だけ（無い id は結果に含めないだけでエラーにしない）", got)
 	}
 	if empty, _ := rep.FindGitCommitLogByIDs(ctx, nil); empty != nil {
 		t.Errorf("FindGitCommitLogByIDs(空) は (nil, nil): got %v", empty)
@@ -209,7 +209,7 @@ func TestPluginGitCommitLogAdapter_FindKyous(t *testing.T) {
 		t.Errorf("Kyou = %+v, want repo-alpha のコミット", kyous[0])
 	}
 
-	// 申告済みの rep 名も GetRepNames で引ける（Step4 の rep 名照合が使う）
+	// 申告済みの rep 名も GetRepNames で引ける（Step4 の rep 名の一致判定が使う）
 	names, err := RepNamesOf(ctx, rep)
 	if err != nil || len(names) != 2 {
 		t.Errorf("RepNamesOf(adapter) = %v, %v, want 申告名2つ", names, err)

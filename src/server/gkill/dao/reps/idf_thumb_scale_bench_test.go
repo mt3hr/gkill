@@ -26,7 +26,7 @@ import (
 	xdraw "golang.org/x/image/draw"
 )
 
-// newBenchYCbCr は image/jpeg の復号結果と同じ型・同じ画素形式の大きな画像を合成する。
+// newBenchYCbCr は image/jpeg のデコード結果と同じ型・同じ画素形式の大きな画像を合成する。
 // 縞や勾配を入れて、縮小が画素を実際に読む形にしておく。
 func newBenchYCbCr(w, h int) *image.YCbCr {
 	img := image.NewYCbCr(image.Rect(0, 0, w, h), image.YCbCrSubsampleRatio420)
@@ -131,13 +131,13 @@ func writeBenchPNG(b *testing.B, path string, w, h int) {
 }
 
 // BenchmarkThumbBackends は同じ画像から 400×400 を作る端から端までの時間をバックエンドごとに比べる。
-// プロセス起動と復号を含む、実際の1件あたりの時間に近い。
+// プロセス起動とデコードを含む、実際の1件あたりの時間に近い。
 //
-//   - jpeg12mp: 12MP の写真。vips は shrink-on-load（DCT 段階で 1/8）が効き、Go は原寸復号になる
-//   - png3mp: 2560×1440 のスクリーンショット。どちらも原寸復号で、vips はプロセス起動ぶん不利
+//   - jpeg12mp: 12MP の写真。vips は shrink-on-load（DCT 段階で 1/8）が働き、Go は原寸デコードになる
+//   - png3mp: 2560×1440 のスクリーンショット。どちらも原寸デコードで、vips はプロセス起動ぶん不利
 //   - routed: generateThumbJpeg の入口（preferNativeThumbDecode の振り分け込み）
 //
-// vips が無い環境では vips の計測を飛ばす。初回の vips 起動は OS の実行ファイル走査で
+// vips が無い環境では vips の計測を飛ばす。初回の vips 起動は OS の実行ファイルスキャンで
 // 1秒を超えることがあるので、計測前に1回空回しする。
 func BenchmarkThumbBackends(b *testing.B) {
 	base := b.TempDir()

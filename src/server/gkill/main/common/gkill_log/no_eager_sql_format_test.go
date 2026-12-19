@@ -1,12 +1,12 @@
 package gkill_log
 
-// TRACE_SQLログの引数が「レベル無効でも必ず組み立てられる」形へ戻ったら落とすソース走査テスト。
+// TRACE_SQLログの引数が「レベル無効でも必ず組み立てられる」形へ戻ったら失敗するソーススキャンテスト。
 //
 // Goは引数を呼び出し前に評価するので、
 //
 //	slog.Log(ctx, gkill_log.TraceSQL, "sql", "sql", fmt.Sprintf("%q", sql), ...)
 //
-// と素に書くと、既定のログレベル(none)でもSQL全文の%qエスケープと
+// とそのまま書くと、デフォルトのログレベル(none)でもSQL全文の%qエスケープと
 // 引数のreflect整形が必ず走る。1行ごとのループ(キャッシュ再構築のINSERT)では
 // 行数ぶん積み上がり、実データのフル再構築ではGB級のゴミになる。
 //
@@ -14,7 +14,7 @@ package gkill_log
 //   - 共通ヘルパ(gkill_log.LogSQL / LogSQLParams / LogSQLQuery / LogSQLQueryArgs / LogIndexSQL)を使う
 //   - ヘルパの形に当てはまらないものは `if gkill_log.TraceSQLEnabled(ctx) { ... }` で囲む
 //
-// 作法は usecase/write_through_cache_test.go の TestNoRepsCountCacheGuard に合わせてある。
+// 書き方は usecase/write_through_cache_test.go の TestNoRepsCountCacheGuard に合わせてある。
 
 import (
 	"fmt"
@@ -67,7 +67,7 @@ func TestNoEagerTraceSQLFormatting(t *testing.T) {
 		t.Fatalf("failed to walk %s: %v", root, err)
 	}
 	if scanned == 0 {
-		t.Fatalf("走査対象が1ファイルも無い。rootの指定(%s)が間違っている", root)
+		t.Fatalf("スキャン対象が1ファイルも無い。rootの指定(%s)が間違っている", root)
 	}
 	if len(violations) != 0 {
 		t.Errorf("TRACE_SQLログの引数がレベル無効でも組み立てられる形になっている(%d件):\n  %s\n"+

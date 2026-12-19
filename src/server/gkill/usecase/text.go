@@ -43,13 +43,13 @@ func (uc *UsecaseContext) AddText(ctx context.Context, repositories *reps.GkillR
 	// 対象のKyouが無い場合はエラー
 	//
 	// **txIDがあるときは検査しない。** KFTL は1つのトランザクションで
-	// 「対象のKyouを作る」→「それに注記を付ける」を挿入順に流すので、
+	// 「対象のKyouを作る」→「それに注記を付ける」を挿入順に実行するので、
 	// この時点で対象はまだ一時リポジトリの中にいて確定していない。
 	// 無条件に検査すると、メモ帳からのテキスト付き投入が全滅する。
 	//
 	// 検査しないと、存在しないIDへ注記を付けても成功が返り、
 	// どこにも付いていない宙吊りのテキストができる。
-	// IDの取り違えはAIが最も起こしやすい事故で、そのとき静かに失敗していた。
+	// IDの取り違えはAIが最も起こしやすい事故で、そのとき気づかないうちに失敗していた。
 	if txID == nil {
 		targetKyou, err := repositories.GetKyou(ctx, text.TargetID, nil)
 		if err != nil {
@@ -73,7 +73,7 @@ func (uc *UsecaseContext) AddText(ctx context.Context, repositories *reps.GkillR
 		}
 	}
 
-	// 書き込み先 rep が未設定なら nil ポインタ参照で落ちる前に、設定不備として返す（reason: write_rep_missing）。
+	// 書き込み先 rep が未設定なら nil ポインタ参照で異常終了する前に、設定不備として返す（reason: write_rep_missing）。
 	if txID == nil && repositories.WriteTextRep == nil {
 		gkillErrors = append(gkillErrors, writeRepMissingError(localeName, "FAILED_ADD_TEXT_MESSAGE", "text"))
 		return nil, gkillErrors, nil
@@ -111,7 +111,7 @@ func (uc *UsecaseContext) AddText(ctx context.Context, repositories *reps.GkillR
 
 	// **tx 中は最新版アドレス表を進めない。** 実体は temp rep にしか無く、表は commit_tx が確定時に書く。
 	// ここで進めると、失敗 → discard_tx のあとに表だけが新しい時刻で残り、find_filter.go の
-	// 「表より古い版は除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
+	// 「表より古いバージョンは除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
 	if txID == nil {
 		repName, err := repositories.WriteTextRep.GetRepName(ctx)
 		if err != nil {
@@ -182,7 +182,7 @@ func (uc *UsecaseContext) UpdateText(ctx context.Context, repositories *reps.Gki
 		return nil, gkillErrors, nil
 	}
 
-	// 書き込み先 rep が未設定なら nil ポインタ参照で落ちる前に、設定不備として返す（reason: write_rep_missing）。
+	// 書き込み先 rep が未設定なら nil ポインタ参照で異常終了する前に、設定不備として返す（reason: write_rep_missing）。
 	if txID == nil && repositories.WriteTextRep == nil {
 		gkillErrors = append(gkillErrors, writeRepMissingError(localeName, "FAILED_UPDATE_TEXT_MESSAGE", "text"))
 		return nil, gkillErrors, nil
@@ -203,7 +203,7 @@ func (uc *UsecaseContext) UpdateText(ctx context.Context, repositories *reps.Gki
 		// **クライアントがエコーした rep_name をそのままキャッシュへ入れない。**
 		// 実体は WriteTextRep（書き込み先rep）へ足したので、キャッシュ表の REP_NAME もそこに合わせる。
 		// 取得元repの名前のまま入れると、端末別にrepを分けている環境で他端末由来の記録を編集したとき、
-		// find_filter.go の filterKyousByRepName が「非空で、指定repに無い名前」として落とし、
+		// find_filter.go の filterKyousByRepName が「非空で、指定repに無い名前」として除外し、
 		// **更新直後だけ一覧から消えて次の UpdateCache（最大1分）で戻る**。
 		// 取れなければ空にする ―― 空は filterKyousByRepName が残すので安全側。
 		if writeRepName, repNameErr := repositories.WriteTextRep.GetRepName(ctx); repNameErr == nil {
@@ -232,7 +232,7 @@ func (uc *UsecaseContext) UpdateText(ctx context.Context, repositories *reps.Gki
 
 	// **tx 中は最新版アドレス表を進めない。** 実体は temp rep にしか無く、表は commit_tx が確定時に書く。
 	// ここで進めると、失敗 → discard_tx のあとに表だけが新しい時刻で残り、find_filter.go の
-	// 「表より古い版は除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
+	// 「表より古いバージョンは除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
 	if txID == nil {
 		repName, err := repositories.WriteTextRep.GetRepName(ctx)
 		if err != nil {

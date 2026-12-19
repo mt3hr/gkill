@@ -60,7 +60,7 @@ func (l *registerLimiter) allow(source string) bool {
 // HTTP の MCP はトンネルやリバースプロキシの後ろに置くことが多く、そのときの接続元はどれもループバックになる。
 // 接続元だけで数えると、1人が使い切っただけで全員が登録できなくなるので、ループバックからの要求は
 // X-Forwarded-For の最後の値（いちばん近いプロキシが書き足したもの。それより前は要求した側が好きに書ける）で分ける。
-// 値を偽って分け目を増やされても、全体の上限で止まる。
+// 値を偽って多数の接続元に見せかけられても、全体の上限で止まる。
 func registerSourceOf(r *http.Request) string {
 	remoteAddr, _ := remoteAddrOf(r).(string)
 	if !isLoopbackHost(remoteAddr) {

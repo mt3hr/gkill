@@ -14,7 +14,7 @@ import (
 // Prose は設定画面の文言を HTML にする。
 //
 // 文言は Go の文字列リテラルに書くので、HTML を直接書けると便利だが、そうするとデータ（パス・エラー文）を
-// 同じ欄に流し込んだときにエスケープされない。そこで文言の欄はすべてこの関数を通し、
+// 同じ欄に入れたときにエスケープされない。そこで文言の欄はすべてこの関数を通し、
 // 描くのは `code`（インラインコード）と **強調** の2つだけにする。それ以外は html.EscapeString と同じ。
 //
 //   - バッククォートで囲んだ部分は <code>。中の ** は強調にしない（`**` のような記号そのものを書くため）
@@ -90,7 +90,7 @@ func FormatTime(t time.Time) string {
 	return t.Local().Format("2006-01-02 15:04:05")
 }
 
-// SampleJSON は config.json の記入例を返す。既定の設定（Handler.DefaultConfig と同じ値）を渡す。
+// SampleJSON は config.json の記入例を返す。デフォルトの設定（Handler.DefaultConfig と同じ値）を渡す。
 // 自動生成される内容そのものを見せる。整形できなければ "{}"。
 func SampleJSON(v any) string {
 	data, err := json.MarshalIndent(v, "", "  ")
@@ -102,7 +102,7 @@ func SampleJSON(v any) string {
 
 // SourceDirsNote は source_dirs の書き方の説明文（Prose 記法）を組む。
 // 取り込み元を source_dirs で指定するプラグインが共通で使い、「マッチしたものをどう扱うか」の1文（matched）と
-// プラグイン固有の補足（extra。既定値や追加キーの説明）だけを差し込む。
+// プラグイン固有の補足（extra。デフォルト値や追加キーの説明）だけを差し込む。
 //
 // matched と extra はプラグインが lang で訳してから渡す。
 func SourceDirsNote(lang string, matched string, extra ...string) string {

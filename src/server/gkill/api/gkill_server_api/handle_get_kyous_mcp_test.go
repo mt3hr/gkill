@@ -12,20 +12,20 @@ import (
 
 // HandleGetKyousMCP のペイロード構築テスト。
 //
-// Mi / MiReKyou / TimeIs のDataTypeはリポジトリのSQLが射影名を焼き込むため
-// (mi_create, mirekyou_limit, timeis_start ...)、素の型名との完全一致で分岐すると
-// 全射影がdefaultへ落ちてpayloadごと消える。実際にそうなっていた期間があるので、
+// Mi / MiReKyou / TimeIs のDataTypeはリポジトリのSQLが時刻の種類を付けるため
+// (mi_create, mirekyou_limit, timeis_start ...)、型名との完全一致で分岐すると
+// 全部がdefaultになりpayloadごと消える。実際にそうなっていた期間があるので、
 // 「payloadが存在すること」を型ごとに固定する。
 
 const mcpTestPasswordHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
-// getKyousMCP は /api/get_kyous_mcp を叩いてレスポンスを返す。
+// getKyousMCP は /api/get_kyous_mcp を呼び出してレスポンスを返す。
 //
-// クエリを find.FindQuery 構造体ではなく生のmapで組んでいるのは意図的。
+// クエリを find.FindQuery 構造体ではなくmapで組んでいるのは意図的。
 // MiCheckState / MiSortType の MarshalJSON が json.Marshal([]byte(s)) になっており
 // Goから送るとbase64（"all" → "YWxz"）になってしまうため、構造体経由だと
 // filterMiForMi のチェック状態判定に一致せず常に0件になる。
-// 実際のクライアント（MCPサーバ）は素の文字列を送るので、ここでも同じ形にする。
+// 実際のクライアント（MCPサーバ）はただの文字列を送るので、ここでも同じ形にする。
 func getKyousMCP(t *testing.T, tsURL, sessionID string, query map[string]any, extra map[string]any) req_res.GetKyousMCPResponse {
 	t.Helper()
 
@@ -70,7 +70,7 @@ func findMCPKyouByDataType(t *testing.T, kyous []req_res.KyouMCPDTO, dataType st
 	return req_res.KyouMCPDTO{}
 }
 
-// mcpPayload はpayloadをmapとして取り出す。payloadが無ければ落とす。
+// mcpPayload はpayloadをmapとして取り出す。payloadが無ければテストを失敗させる。
 // json.Decode を通しているのでペイロードは map[string]any になる。
 func mcpPayload(t *testing.T, kyou req_res.KyouMCPDTO) map[string]any {
 	t.Helper()
@@ -85,7 +85,7 @@ func mcpPayload(t *testing.T, kyou req_res.KyouMCPDTO) map[string]any {
 }
 
 // miQueryForBoard はMi検索用のクエリを組む。
-// 5つのinclude_*_miはMiのSQL射影そのものを選ぶスイッチで、
+// 5つのinclude_*_miはMiのSELECT そのものを選ぶスイッチで、
 // 全falseだとUNIONの元が無くなり0件になるので必ず立てる。
 func miQueryForBoard(board, sortType string) map[string]any {
 	return map[string]any{
@@ -102,7 +102,7 @@ func miQueryForBoard(board, sortType string) map[string]any {
 	}
 }
 
-// addTestMiForMCP はタイトル・板名・期限つきのMiを1件作る。
+// addTestMiForMCP はタイトル・ボード名・期限つきのMiを1件作る。
 func addTestMiForMCP(t *testing.T, tsURL, sessionID, title, board string, limitTime *time.Time) string {
 	t.Helper()
 	now := time.Now().Truncate(time.Second)
@@ -140,9 +140,9 @@ func addTestMiForMCP(t *testing.T, tsURL, sessionID, title, board string, limitT
 	return miID
 }
 
-// TestHandleGetKyousMCP_MiPayload はMiの板名・タイトルがMCPに届くことを確認する。
+// TestHandleGetKyousMCP_MiPayload はMiのボード名・タイトルがMCPに届くことを確認する。
 // data_type が mi_create なのに switch が "mi" を見ていたため、
-// payloadごと（＝板名もタイトルも）落ちていた。
+// payloadごと（＝ボード名もタイトルも）消えていた。
 func TestHandleGetKyousMCP_MiPayload(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -150,7 +150,7 @@ func TestHandleGetKyousMCP_MiPayload(t *testing.T) {
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", mcpTestPasswordHash)
 
 	limitTime := time.Now().Truncate(time.Second).Add(24 * time.Hour)
-	addTestMiForMCP(t, tsURL, sessionID, "MCPに板名を返すタスク", "mcp_mi_board", &limitTime)
+	addTestMiForMCP(t, tsURL, sessionID, "MCPにボード名を返すタスク", "mcp_mi_board", &limitTime)
 
 	mcpResp := getKyousMCP(t, tsURL, sessionID, miQueryForBoard("mcp_mi_board", "create_time"), nil)
 	if len(mcpResp.Kyous) == 0 {
@@ -163,8 +163,8 @@ func TestHandleGetKyousMCP_MiPayload(t *testing.T) {
 	if payload["kind"] != "mi" {
 		t.Errorf("kind = %v, want %q", payload["kind"], "mi")
 	}
-	if payload["title"] != "MCPに板名を返すタスク" {
-		t.Errorf("title = %v, want %q", payload["title"], "MCPに板名を返すタスク")
+	if payload["title"] != "MCPにボード名を返すタスク" {
+		t.Errorf("title = %v, want %q", payload["title"], "MCPにボード名を返すタスク")
 	}
 	if payload["board_name"] != "mcp_mi_board" {
 		t.Errorf("board_name = %v, want %q", payload["board_name"], "mcp_mi_board")
@@ -172,9 +172,9 @@ func TestHandleGetKyousMCP_MiPayload(t *testing.T) {
 	if payload["is_checked"] != false {
 		t.Errorf("is_checked = %v, want false", payload["is_checked"])
 	}
-	// related_timeは射影で意味が変わるので、作成日時はpayload側で復元できる必要がある
+	// related_timeはdata_typeで意味が変わるので、作成日時はpayload側で復元できる必要がある
 	if _, ok := payload["create_time"]; !ok {
-		t.Error("create_time が無い（related_timeは射影で意味が変わるので復元できない）")
+		t.Error("create_time が無い（related_timeはdata_typeで意味が変わるので復元できない）")
 	}
 	if _, ok := payload["limit_time"]; !ok {
 		t.Error("limit_time が無い")
@@ -182,9 +182,9 @@ func TestHandleGetKyousMCP_MiPayload(t *testing.T) {
 }
 
 // TestHandleGetKyousMCP_MiPayloadOnEveryProjection は
-// mi_sort_type を変えて別射影のdata_typeになってもpayloadが付くことを確認する。
-// 射影名は mi_create / mi_check / mi_limit / mi_start / mi_end と枝分かれするので、
-// 1つだけ通しても他が落ちている状態を見逃す。
+// mi_sort_type を変えて別のdata_typeになってもpayloadが付くことを確認する。
+// data_typeは mi_create / mi_check / mi_limit / mi_start / mi_end と分かれるので、
+// 1つだけ通しても他が欠けている状態を見逃す。
 func TestHandleGetKyousMCP_MiPayloadOnEveryProjection(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -192,7 +192,7 @@ func TestHandleGetKyousMCP_MiPayloadOnEveryProjection(t *testing.T) {
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", mcpTestPasswordHash)
 
 	limitTime := time.Now().Truncate(time.Second).Add(24 * time.Hour)
-	addTestMiForMCP(t, tsURL, sessionID, "射影ごとのタスク", "inbox", &limitTime)
+	addTestMiForMCP(t, tsURL, sessionID, "種類ごとのタスク", "inbox", &limitTime)
 
 	tests := []struct {
 		sortType     string
@@ -210,8 +210,8 @@ func TestHandleGetKyousMCP_MiPayloadOnEveryProjection(t *testing.T) {
 			if payload["kind"] != "mi" {
 				t.Errorf("kind = %v, want %q", payload["kind"], "mi")
 			}
-			if payload["title"] != "射影ごとのタスク" {
-				t.Errorf("title = %v, want %q", payload["title"], "射影ごとのタスク")
+			if payload["title"] != "種類ごとのタスク" {
+				t.Errorf("title = %v, want %q", payload["title"], "種類ごとのタスク")
 			}
 		})
 	}
@@ -245,7 +245,7 @@ func TestHandleGetKyousMCP_MiReKyouPayload(t *testing.T) {
 }
 
 // TestHandleGetKyousMCP_TimeIsPayload はTimeIsのタイトル・開始時刻が返ることを確認する。
-// data_type が timeis_start / timeis_end なのに switch が "timeis" を見ていたため落ちていた。
+// data_type が timeis_start / timeis_end なのに switch が "timeis" を見ていたため消えていた。
 func TestHandleGetKyousMCP_TimeIsPayload(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -353,16 +353,16 @@ func TestHandleGetKyousMCP_ReKyouPayload(t *testing.T) {
 // TestHandleGetKyousMCP_IDAndRepNameAlwaysPresent は id / rep_name が常時入ることを固定する。
 // 旧v1は include_id / include_rep_name の要求フラグ制だったが、AIクライアントの
 // 追撃クエリ(query.ids / query.reps / プラグイン本文取得 / 更新系)は両方を前提とし、
-// フラグの立て忘れが往復を1回増やしていたため v2 で常時付与へ変えた（ADR-0604）。
+// フラグの立て忘れが通信を1回増やしていたため v2 で常時付与へ変えた（ADR-0604）。
 // 旧フラグを送っても無害に無視されることも固定する。
 //
-// **キャッシュONでも必ず走らせること。**
+// **キャッシュONでも必ず実行すること。**
 // leaf repはREP_NAME列を持たず読むときにGo側が自分の名前を入れるので、
 // キャッシュOFFではRepNameが空になりようがない。
 // 一方キャッシュrepはREP_NAME列を持ち、書き込み時に渡された値をそのままINSERTするので、
-// 「追加直後だけrep_nameが空」という壊れ方はキャッシュONでしか再現しない。
-// 既定(--cache_in_memory=true)は本番と同じキャッシュONの側なので、
-// OFFだけで走らせているとこの回帰を丸ごと見逃す（実際に見逃していた）。
+// 「追加直後だけrep_nameが空」という不具合はキャッシュONでしか再現しない。
+// デフォルト(--cache_in_memory=true)は本番と同じキャッシュONの側なので、
+// OFFだけで実行しているとこの回帰を丸ごと見逃す（実際に見逃していた）。
 func TestHandleGetKyousMCP_IDAndRepNameAlwaysPresent(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
 		t.Run(fmt.Sprintf("cacheInMemory=%v", cacheInMemory), func(t *testing.T) {
@@ -401,8 +401,8 @@ func TestHandleGetKyousMCP_IDAndRepNameAlwaysPresent(t *testing.T) {
 }
 
 // TestHandleGetKyousMCP_MixedPagePayloads は型の混ざった頁で、全件に payload が付くことを固定する。
-// 型別の詳細は「その頁に出た型だけ」引く（payloadKindOfDataType で寄せた集合）。
-// 寄せ方を DTO の分岐とずらすと、その型の記録だけ payload が黙って消える。
+// 型別の詳細は「そのページに出た型だけ」取得する（payloadKindOfDataType でまとめた集合）。
+// まとめ方が DTO の分岐とずれると、その型の記録だけ payload が、エラーも出ずに消える。
 func TestHandleGetKyousMCP_MixedPagePayloads(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -444,8 +444,8 @@ func TestHandleGetKyousMCP_MixedPagePayloads(t *testing.T) {
 	}
 }
 
-// TestPayloadKindOfDataType は射影名からペイロード種別への寄せを固定する。
-// mirekyou_ を mi_ より先に判定しないと、MiReKyouがMiのペイロードを名乗る。
+// TestPayloadKindOfDataType は検索結果での data_type 名からペイロード種別への変換を確かめる。
+// mirekyou_ を mi_ より先に判定しないと、MiReKyouがMiのペイロードとして扱われる。
 func TestPayloadKindOfDataType(t *testing.T) {
 	tests := []struct {
 		dataType string
@@ -473,7 +473,7 @@ func TestPayloadKindOfDataType(t *testing.T) {
 		{"urlog", "urlog"},
 		{"idf", "idf"},
 		{"git_commit_log", "git_commit_log"},
-		// プラグインのdata_typeは素通しし、呼び出し側のdefaultでrep_name照合に回す
+		// プラグインのdata_typeはそのまま返し、呼び出し側のdefaultでrep_nameで判定する
 		{"claude_conversation", "claude_conversation"},
 	}
 
@@ -548,7 +548,7 @@ func TestHandleGetKyousMCP_PagingDoesNotDropSameRelatedTime(t *testing.T) {
 	}
 }
 
-// TestHandleGetKyousMCP_InvalidCursorIsError は、解釈できないカーソルを黙って無視して
+// TestHandleGetKyousMCP_InvalidCursorIsError は、解釈できないカーソルを、エラーも出さずに無視して
 // 1ページ目に戻さないことを固定する。無視すると呼び出し側は同じページを受け取り続け、
 // ページングが永久に終わらない。
 func TestHandleGetKyousMCP_InvalidCursorIsError(t *testing.T) {
@@ -570,7 +570,7 @@ func TestHandleGetKyousMCP_InvalidCursorIsError(t *testing.T) {
 		t.Fatalf("decode get kyous mcp response: %v", err)
 	}
 	if len(mcpResp.Errors) == 0 {
-		t.Error("解釈できないカーソルなのにエラーが返っていない（黙って1ページ目に戻すとページングが終わらない）")
+		t.Error("解釈できないカーソルなのにエラーが返っていない（エラーを出さずに1ページ目に戻すとページングが終わらない）")
 	}
 	if len(mcpResp.Kyous) != 0 {
 		t.Errorf("エラーなのにKyouを返している: %d件", len(mcpResp.Kyous))
@@ -579,7 +579,7 @@ func TestHandleGetKyousMCP_InvalidCursorIsError(t *testing.T) {
 
 // TestHandleGetKyousMCP_DateOnlyCursorIsAccepted は日付のみ(YYYY-MM-DD)のカーソルを
 // 受け付けることを固定する。MCPサーバは日付のみを日時へ正規化してから送るが、
-// APIを直接叩くクライアントはそのまま送ってくる。
+// APIを直接呼び出すクライアントはそのまま送ってくる。
 func TestHandleGetKyousMCP_DateOnlyCursorIsAccepted(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -596,19 +596,19 @@ func TestHandleGetKyousMCP_DateOnlyCursorIsAccepted(t *testing.T) {
 		t.Fatalf("日付カーソルの続き = %d件 %+v, want 2日前のメモ %s の1件だけ", res.ReturnedCount, res.Kyous, olderID)
 	}
 	if res.TotalCount != nil {
-		t.Errorf("カーソル付きの応答に total_count が載っている: %d（2ページ目以降は全件数を知らない契約）", *res.TotalCount)
+		t.Errorf("カーソル付きの応答に total_count が載っている: %d（2ページ目以降は全件数を知らない仕様）", *res.TotalCount)
 	}
 }
 
 // TestHandleGetKyousMCP_ManyIDs は query.ids を大量に渡しても検索が成立することを固定する。
 //
-// IDリストは各repのSQLへ ID IN (?, ?, ...) として展開され、Miは5射影のUNIONで
+// IDリストは各repのSQLへ ID IN (?, ?, ...) として展開され、Miは5つのSELECTのUNIONで
 // 5本それぞれに丸ごと展開するので、バインド変数は 5N+5 になる。
-// SQLiteの上限(32766)をN=6553で超えるため、分割しないとPrepareが落ちる。
+// SQLiteの上限(32766)をN=6553で超えるため、分割しないとPrepareが失敗する。
 //
 // しかも当時は失敗がGkillErrorにならず、HTTP 200 + errors:null + 0件で返っていた。
-// 呼び出し側からは「成功・該当0件」と区別が付かない壊れ方をする。
-// (getKyousMCP はエラーが載っていればテストを落とすので、両方をここで見ている)
+// 呼び出し側からは「成功・該当0件」と区別が付かない。
+// (getKyousMCP はエラーが載っていればテストを失敗させるので、両方をここで見ている)
 func TestHandleGetKyousMCP_ManyIDs(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -645,16 +645,16 @@ func TestHandleGetKyousMCP_ManyIDs(t *testing.T) {
 
 // TestHandleGetKyousMCP_IncludeDeletedData は削除済みの列挙を固定する。
 //
-// gkill は追記型で、削除は is_deleted=true の版を積むだけ。
-// FindFilter は最新版が削除済みのIDを無条件に落としており、
+// gkill は追記型で、削除は is_deleted=true のバージョンを追加するだけ。
+// FindFilter は最新バージョンが削除済みのIDを無条件に除外しており、
 // 「消したものを検索で数える」手段がまったく無かった（指摘S判定）。
 // IncludeDeletedData を立てたときだけ残すようにしたので、
-//   - 既定では従来どおり出ないこと
-//   - 旗を立てると出て、is_deleted で見分けられること
+//   - デフォルトでは従来どおり出ないこと
+//   - フラグを立てると出て、is_deleted で見分けられること
 //
-// の両方を固定する。既定が漏れると全画面（rykv / mi / dashboard / Web UI）に波及する。
+// の両方を固定する。デフォルトで出てしまうと全画面（rykv / mi / dashboard / Web UI）に波及する。
 //
-// キャッシュON/OFFの両方で走らせる。削除の判定はキャッシュrepとleaf repの
+// キャッシュON/OFFの両方で実行する。削除の判定はキャッシュrepとleaf repの
 // どちらの経路でも同じでなければならない。
 func TestHandleGetKyousMCP_IncludeDeletedData(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
@@ -671,15 +671,15 @@ func TestHandleGetKyousMCP_IncludeDeletedData(t *testing.T) {
 			deletedID := addTestKmemo(t, tsURL, sessionID, "消したメモ")
 			softDeleteTestKmemo(t, tsURL, sessionID, deletedID)
 
-			// 既定: 削除済みは出ない
+			// デフォルト: 削除済みは出ない
 			def := getKyousMCP(t, tsURL, sessionID, map[string]any{}, nil)
 			for _, kyou := range def.Kyous {
 				if kyou.ID == deletedID {
-					t.Fatal("既定の検索に削除済みのKyouが出ている")
+					t.Fatal("デフォルトの検索に削除済みのKyouが出ている")
 				}
 			}
 			if !containsKyouID(def.Kyous, keptID) {
-				t.Fatal("生きているKyouが既定の検索に出ていない")
+				t.Fatal("削除されていないKyouがデフォルトの検索に出ていない")
 			}
 
 			// include_deleted_data: 削除済みも出て、is_deleted で見分けられる
@@ -698,7 +698,7 @@ func TestHandleGetKyousMCP_IncludeDeletedData(t *testing.T) {
 				t.Error("削除済みのKyouの is_deleted が false。生きているものと区別が付かない")
 			}
 			if found.UpdateTime.IsZero() {
-				t.Error("update_time が空。どちらの版が新しいか判別できない")
+				t.Error("update_time が空。どちらのバージョンが新しいか判別できない")
 			}
 			if !containsKyouID(withDeleted.Kyous, keptID) {
 				t.Error("include_deleted_data を立てると生きているKyouが消えてしまう")

@@ -27,17 +27,17 @@ type gitCommitLogRepositoryCachedSQLite3Impl struct {
 	backgroundUpdate bool        // trueの場合、初回フルリビルドをバックグラウンドで実行する
 	isCacheBuilding  atomic.Bool // trueの場合、バックグラウンドキャッシュビルド中（検索goroutineと並行に読み書きされる）
 	// 並行UpdateCache（1分周期の更新とCLIのupdate_cacheの重なり等）で無ロックに
-	// 書かれるためatomic。素のboolはraceになる
+	// 書かれるためatomic。ただのboolだとraceになる
 	lastUpdateCacheChanged atomic.Bool
 	// cacheBuilt は UpdateCache がキャッシュ表を実リポジトリに揃え終えたことを表す。
 	// 立つのは UpdateCache の完走（ref 一致・差分なし・差分適用・バックグラウンド構築の完了）のどれか。
-	// 読み取りの「SQL で 0 件 → 下層の生リポジトリへ聞き直す」フォールバックは、これが偽のときだけ許す。
-	// 構築済みなのに落とすと、キャッシュに無い ID（archived プラグインのコミット・存在しないハッシュ）を
-	// 引かれるたびに全 leaf で git log の全走査が走る（ADR-0221）
+	// 読み取りの「SQL で 0 件 → 下層の実リポジトリへ聞き直す」フォールバックは、これが false のときだけ許す。
+	// 構築済みなのに問い合わせると、キャッシュに無い ID（archived プラグインのコミット・存在しないハッシュ）を
+	// 検索されるたびに全 leaf で git log の全件スキャンが走る（ADR-0221）
 	cacheBuilt atomic.Bool
 }
 
-// ensureGitCommitLogCacheUnique は既存キャッシュの重複行を掃除してから ID の UNIQUE 索引を張る。
+// ensureGitCommitLogCacheUnique は既存キャッシュの重複行を掃除してから ID の UNIQUE 索引を付ける。
 //
 // **順序が重要**: 索引を先に作ろうとすると、重複入りの既存DB(legacy)で
 // CREATE UNIQUE INDEX が失敗し、この rep どころか GetRepositories 全体が
@@ -46,7 +46,7 @@ type gitCommitLogRepositoryCachedSQLite3Impl struct {
 // 重複の混入経路は「並行 UpdateCache の diff(無ロック)→INSERT の TOCTOU」と
 // 「同一コミット(同一ハッシュ=同一ID)を持つ複数 git rep からの合流」。
 // INSERT OR IGNORE + UNIQUE(ID) が再発を防ぎ、この掃除が既存DBを自己修復する
-// (derived cache なので DELETE は安全。最悪 UpdateCache が拾い直す)。
+// (derived cache なので DELETE は安全。最悪 UpdateCache が取り込み直す)。
 // 同一コミットが複数 rep にある場合は先に入った行の REP_NAME が残る。
 // 経緯: 1年分の指摘 C2「git 同一コミットが2レコード返る」。
 func ensureGitCommitLogCacheUnique(ctx context.Context, db *sqllib.DB, dbName string) error {
@@ -65,9 +65,9 @@ func ensureGitCommitLogCacheUnique(ctx context.Context, db *sqllib.DB, dbName st
 
 // shouldFallbackOnMiss は、SQL で 0 件だったときに下層の生リポジトリへ聞き直してよいかを返す。
 //
-// 許すのは「キャッシュがまだ実リポジトリを写していない」あいだだけ（初回の UpdateCache 前、
+// 許すのは「キャッシュがまだ実リポジトリをコピーしていない」あいだだけ（初回の UpdateCache 前、
 // バックグラウンド構築の失敗後）。構築済みの 0 件は「そのコミットは native の rep に無い」の答えそのもので、
-// 集約 GitCommitLogReps の隣（プラグインアダプタ）が持っていれば集約側で拾う。
+// 集約 GitCommitLogReps の隣（プラグインアダプタ）が持っていれば集約側で見つかる。
 // 経緯と実測: documents/adr/0221-git-cache-miss-does-not-fall-back-to-raw-walk.md
 func (g *gitCommitLogRepositoryCachedSQLite3Impl) shouldFallbackOnMiss() bool {
 	return !g.cacheBuilt.Load()
@@ -199,8 +199,8 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 		return nil, fmt.Errorf("error at create git commit log cache index: %w", err)
 	}
 
-	// 非永続版（上の NewGitRepCachedSQLite3Impl）と同じく、期間の範囲絞り込みと ORDER BY 用の単独索引。
-	// 本番が使うのはこちら（gkill_dao_manager.go）なのに、非永続版にだけ足されて抜けていた。
+	// ディスクに保存しない実装（上の NewGitRepCachedSQLite3Impl）と同じく、期間の範囲絞り込みと ORDER BY 用の単独索引。
+	// 本番が使うのはこちら（gkill_dao_manager.go）なのに、ディスクに保存しない実装にだけ足されて抜けていた。
 	// 派生キャッシュなので、既存の DB には起動時に IF NOT EXISTS で作られる（migrate の対象外）。
 	if err := sqlite3impl.EnsureUnixColumnIndex(ctx, db, dbName, "RELATED_TIME_UNIX"); err != nil {
 		db.Close()
@@ -212,7 +212,7 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 		return nil, err
 	}
 
-	// REF_HASHESテーブル作成（ref hashの永続化用）
+	// REF_HASHESテーブル作成（ref hashの保存用）
 	refHashesSQL := `
 CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName+"_REF_HASHES") + ` (
   REP_NAME TEXT NOT NULL,
@@ -250,7 +250,7 @@ func (g *gitCommitLogRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context,
 	}
 	// キャッシュビルド中は下層リポジトリにフォールバック。
 	// このメソッドはthreads.Goのスロットを保持したまま呼ばれるため、
-	// 集約リポジトリへ逃がすときは並列化しない逐次版を使う（ネストするとプールが枯渇して止まる）
+	// 集約リポジトリへ任せるときは、並列化しない逐次処理の実装を使う（ネストするとプールが枯渇して止まる）
 	if g.isCacheBuilding.Load() {
 		if aggregated, ok := g.gitRep.(GitCommitLogRepositories); ok {
 			return aggregated.FindKyousSequential(ctx, query)
@@ -278,7 +278,7 @@ FROM ` + sqlite3impl.QuoteIdent(g.dbName) + `
 WHERE
 `
 
-	// DATA_TYPE はコンパイル時定数なので、SQLの射影に混ぜない。
+	// DATA_TYPE はコンパイル時定数なので、SQLで取得する列に入れない。
 	// `? AS DATA_TYPE` にすると、既知の値のために**1行ごとに文字列を確保**して
 	// スキャンし直すことになる(実データでは数十万行ぶん)。Go側で代入すれば済む。
 	dataType := "git_commit_log"
@@ -375,7 +375,7 @@ WHERE
 }
 
 func (g *gitCommitLogRepositoryCachedSQLite3Impl) GetKyou(ctx context.Context, id string, updateTime *time.Time) (*Kyou, error) {
-	// キャッシュビルド中は下層リポジトリにフォールバック（逐次版を使う理由はFindKyousと同じ）
+	// キャッシュビルド中は下層リポジトリにフォールバック（逐次処理の実装を使う理由はFindKyousと同じ）
 	if g.isCacheBuilding.Load() {
 		if aggregated, ok := g.gitRep.(GitCommitLogRepositories); ok {
 			return aggregated.GetKyouSequential(ctx, id, updateTime)
@@ -419,8 +419,8 @@ WHERE
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
-	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古い版)を返してしまう。
-	// 版の数だけ走査するので遅くもある。Tag / Text では既に同じ修正が入っている。
+	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古いバージョン)を返してしまう。
+	// バージョンの数だけスキャンするので遅くもある。Tag / Text では既に同じ修正が入っている。
 	onlyLatestData := updateTime == nil
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{"COMMIT_MESSAGE"}
@@ -501,7 +501,7 @@ WHERE
 	}
 	if len(kyous) == 0 {
 		// キャッシュ未構築のあいだだけ下層実装にフォールバック。
-		// 構築済みの 0 件は「無い」で返す（下層へ落とすと全 leaf で git log の全走査になる。shouldFallbackOnMiss 参照）
+		// 構築済みの 0 件は「無い」で返す（下層へ問い合わせると全 leaf で git log の全件スキャンになる。shouldFallbackOnMiss 参照）
 		if g.shouldFallbackOnMiss() {
 			if aggregated, ok := g.gitRep.(GitCommitLogRepositories); ok {
 				return aggregated.GetKyouSequential(ctx, id, updateTime)
@@ -510,7 +510,7 @@ WHERE
 		}
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -519,7 +519,7 @@ WHERE
 }
 
 func (g *gitCommitLogRepositoryCachedSQLite3Impl) GetKyouHistories(ctx context.Context, id string) ([]Kyou, error) {
-	// キャッシュビルド中は下層リポジトリにフォールバック（逐次版を使う理由はFindKyousと同じ）
+	// キャッシュビルド中は下層リポジトリにフォールバック（逐次処理の実装を使う理由はFindKyousと同じ）
 	if g.isCacheBuilding.Load() {
 		if aggregated, ok := g.gitRep.(GitCommitLogRepositories); ok {
 			return aggregated.GetKyouHistoriesSequential(ctx, id)
@@ -665,9 +665,9 @@ func (g *gitCommitLogRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Contex
 		return nil
 	}
 
-	// Step 3: Phase 1 永続DB — 永続化されたref hashesと現在のref hashesを比較
+	// Step 3: Phase 1 永続DB — 保存されたref hashesと現在のref hashesを比較
 	// 再起動後でも下層のLastUpdateCacheChangedは常にtrueを返すが、
-	// 永続化されたref hashesが一致すればリビルドをスキップできる
+	// 保存されたref hashesが一致すればリビルドをスキップできる
 	if g.ownDB {
 		currentRefHashes := g.getCurrentRefHashes(ctx)
 		persistedRefHashes, err := g.loadPersistedRefHashes(ctx)
@@ -730,7 +730,7 @@ func (g *gitCommitLogRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Contex
 				slog.Log(bgCtx, gkill_log.Warn, "error at background git commit log cache build", "error", fmt.Sprintf("%q", err))
 			} else {
 				slog.Log(bgCtx, gkill_log.Info, "git commit log cache build completed", "numCommits", len(newIDs))
-				// 失敗した回は立てない（キャッシュが部分的なので、読み取りは下層へ落ちる従来の形を保つ）
+				// 失敗した回は true にしない（キャッシュが部分的なので、読み取りは下層へ問い合わせる従来の動作を保つ）
 				g.cacheBuilt.Store(true)
 			}
 			g.isCacheBuilding.Store(false)
@@ -879,7 +879,7 @@ INSERT OR IGNORE INTO ` + sqlite3impl.QuoteIdent(g.dbName) + ` (
 	}
 	isCommitted = true
 
-	// ref hashesを永続化
+	// ref hashesを保存
 	if g.ownDB {
 		g.saveRefHashes(ctx, currentRefHashes)
 	}
@@ -1035,7 +1035,7 @@ func (g *gitCommitLogRepositoryCachedSQLite3Impl) Close(ctx context.Context) err
 	if err != nil {
 		return err
 	}
-	// 永続DBの場合はDBをクローズするだけ（テーブルは永続化する）
+	// 永続DBの場合はDBをクローズするだけ（テーブルは残す）
 	if g.ownDB {
 		return g.cachedDB.Close()
 	}
@@ -1066,7 +1066,7 @@ func (g *gitCommitLogRepositoryCachedSQLite3Impl) FindGitCommitLog(ctx context.C
 		}
 
 	}
-	// キャッシュビルド中は下層リポジトリにフォールバック（逐次版を使う理由はFindKyousと同じ）
+	// キャッシュビルド中は下層リポジトリにフォールバック（逐次処理の実装を使う理由はFindKyousと同じ）
 	if g.isCacheBuilding.Load() {
 		if aggregated, ok := g.gitRep.(GitCommitLogRepositories); ok {
 			return aggregated.FindGitCommitLogSequential(ctx, query)
@@ -1199,7 +1199,7 @@ func (g *gitCommitLogRepositoryCachedSQLite3Impl) FindGitCommitLogByIDs(ctx cont
 		return nil, nil
 	}
 
-	// キャッシュビルド中は下層リポジトリにフォールバック（逐次版を使う理由はFindKyousと同じ）
+	// キャッシュビルド中は下層リポジトリにフォールバック（逐次処理の実装を使う理由はFindKyousと同じ）
 	if g.isCacheBuilding.Load() {
 		if aggregated, ok := g.gitRep.(GitCommitLogRepositories); ok {
 			return aggregated.FindGitCommitLogByIDsSequential(ctx, ids)
@@ -1287,7 +1287,7 @@ WHERE ID IN (` + strings.Join(placeholders, ",") + `)`
 }
 
 func (g *gitCommitLogRepositoryCachedSQLite3Impl) GetGitCommitLog(ctx context.Context, id string, updateTime *time.Time) (*GitCommitLog, error) {
-	// キャッシュビルド中は下層リポジトリにフォールバック（逐次版を使う理由はFindKyousと同じ）
+	// キャッシュビルド中は下層リポジトリにフォールバック（逐次処理の実装を使う理由はFindKyousと同じ）
 	if g.isCacheBuilding.Load() {
 		if aggregated, ok := g.gitRep.(GitCommitLogRepositories); ok {
 			return aggregated.GetGitCommitLogSequential(ctx, id, updateTime)
@@ -1333,7 +1333,7 @@ WHERE
 	tableName := sqlite3impl.QuoteIdent(g.dbName)
 	tableNameAlias := sqlite3impl.QuoteIdent(g.dbName)
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{"COMMIT_MESSAGE"}
@@ -1418,7 +1418,7 @@ WHERE
 	if len(gitCommitLog) == 0 {
 		// キャッシュ未構築のあいだだけ下層実装にフォールバック。
 		// 構築済みの 0 件は「無い」で返す。/api/get_git_commit_log は rykv の行ごとに呼ばれるので、
-		// ここで下層へ落とすと archived プラグインのコミット行 1 つにつき全 leaf の git log 全走査になる
+		// ここで下層へ問い合わせると archived プラグインのコミット行 1 つにつき全 leaf の git log 全件スキャンになる
 		if g.shouldFallbackOnMiss() {
 			if aggregated, ok := g.gitRep.(GitCommitLogRepositories); ok {
 				return aggregated.GetGitCommitLogSequential(ctx, id, updateTime)
@@ -1427,7 +1427,7 @@ WHERE
 		}
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestGitCommitLog := slices.MaxFunc(gitCommitLog, func(a GitCommitLog, b GitCommitLog) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -1444,8 +1444,8 @@ func (g *gitCommitLogRepositoryCachedSQLite3Impl) UnWrap() ([]Repository, error)
 }
 
 func (g *gitCommitLogRepositoryCachedSQLite3Impl) GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error) {
-	// 呼び出し元がthreads.Goスロットを保持しているため、集約への委譲は逐次版を使う
-	// （並列版だと入れ子スロット取得でプールが枯渇しうる）
+	// 呼び出し元がthreads.Goスロットを保持しているため、集約への委譲は逐次処理の実装を使う
+	// （並列処理の実装だと入れ子スロット取得でプールが枯渇しうる）
 	if aggregated, ok := g.gitRep.(GitCommitLogRepositories); ok {
 		return aggregated.GetLatestDataRepositoryAddressSequential(ctx, updateCache)
 	}

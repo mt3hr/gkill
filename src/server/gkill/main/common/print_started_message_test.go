@@ -3,11 +3,11 @@ package common
 // PrintStartedMessage が標準出力へ出す起動行の回帰テスト。
 //
 // "Access your record space at : <URL>" は Android の MainActivity（SERVER_URL_LINE_PREFIX）が
-// 同梱 gkill_server の標準出力から拾い、WebView で開く URL にしている
+// 同梱 gkill_server の標準出力から読み取り、WebView で開く URL にしている
 // （documents/reverse/cross-boundary-map.md §11。受け付けるのは http / https でホストがループバック
 // （localhost / 127.0.0.1 / ::1）の URL だけ）。
 // プロトコルが実際の待ち受け（serve.go: EnableTLS && !DisableTLSForce のとき ListenAndServeTLS）と
-// 食い違っても Go 側にはエラーが出ず、Android だけが繋がらない画面になる。
+// 食い違っても Go 側にはエラーが出ず、Android だけがサーバに接続できない画面になる。
 // ここでは os.Stdout を差し替えて行そのものを固定する。
 
 import (
@@ -61,7 +61,7 @@ func (startedMessageAccountDAO) GetAllAccounts(context.Context) ([]*account.Acco
 
 // os.Stdout の差し替えは add_tag_test.go の captureStdout を使う。
 
-// startedMessageLines は出力を行に分け、Android と同じく末尾の CR は落として返す。
+// startedMessageLines は出力を行に分け、Android と同じく末尾の CR は取り除いて返す。
 func startedMessageLines(out string) []string {
 	lines := strings.Split(out, "\n")
 	for i := range lines {
@@ -95,7 +95,7 @@ func TestPrintStartedMessagePrintsServerURLLineForAndroid(t *testing.T) {
 			wantURL: "http://localhost:19999",
 		},
 		{
-			name:      "TLS 有効なら https（ホスト部は落としてポートだけ使う）",
+			name:      "TLS 有効なら https（ホスト部は捨ててポートだけ使う）",
 			enableTLS: true,
 			address:   "127.0.0.1:18443",
 			wantURL:   "https://localhost:18443",

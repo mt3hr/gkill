@@ -1,10 +1,10 @@
 package reps
 
-// 互換動画の「変換不要」の印（noCompatMarkerSuffix）の回帰テスト。
+// 互換動画の「変換不要」のマーク（noCompatMarkerSuffix）の回帰テスト。
 //
 // 「原本のまま配信してよい」の判定はプロセス内のメモリにしか残っていなかったので、
 // 毎回新しいプロセスで走る generate_video_cache は、実行のたびに再生できる動画すべてへ
-// ffprobe を起動し直していた。ディスクに印を残して、次のプロセスでは probe しない（ADR-0227）。
+// ffprobe を起動し直していた。ディスクにマークを残して、次のプロセスでは probe しない（ADR-0227）。
 //
 // ffprobe は probeVideoStreamsForCompat を差し替えて数える。本物の ffmpeg / ffprobe は使わない。
 
@@ -27,7 +27,7 @@ var playableProbeResultForTest = ffprobeResult{Streams: []ffprobeStream{
 	{CodecType: "audio", CodecName: "aac"},
 }}
 
-// useFakeVideoProbeForTest は ffprobe を「変換不要」と答える偽物へ差し替え、呼ばれた回数を返す。
+// useFakeVideoProbeForTest は ffprobe を「変換不要」と答えるモックへ差し替え、呼ばれた回数を返す。
 // ffmpeg / ffprobe があることにし、プロセス内の判定（noCompatVideos）も空から始める。
 func useFakeVideoProbeForTest(t *testing.T) *atomic.Int64 {
 	t.Helper()
@@ -75,7 +75,7 @@ func noCompatMarkerPathForTest(t *testing.T, repo *idfKyouRepositorySQLite3Impl,
 	return filepath.Join(videoCacheDir, repo.videoGenerator.CompatCacheName(rel, st.Size())+noCompatMarkerSuffix)
 }
 
-// 1回目の一括生成で印ができ、別のプロセス（メモリの判定が空）の2回目では probe しないこと。
+// 1回目の一括生成でマークができ、別のプロセス（メモリの判定が空）の2回目では probe しないこと。
 func TestGenerateVideoCacheSkipsProbeWhenNoCompatMarkerExists(t *testing.T) {
 	repo, contentDir, _ := newIDFRepForThumbBatchTest(t)
 	ctx := context.Background()
@@ -94,7 +94,7 @@ func TestGenerateVideoCacheSkipsProbeWhenNoCompatMarkerExists(t *testing.T) {
 	}
 	markerPath := noCompatMarkerPathForTest(t, repo, contentDir, "movie.mp4")
 	if !fileExists(markerPath) {
-		t.Fatalf("変換不要の印ができていない: %s", markerPath)
+		t.Fatalf("変換不要のマークができていない: %s", markerPath)
 	}
 	if fileExists(markerPath[:len(markerPath)-len(noCompatMarkerSuffix)]) {
 		t.Error("変換不要の動画に互換キャッシュが作られている")
@@ -105,11 +105,11 @@ func TestGenerateVideoCacheSkipsProbeWhenNoCompatMarkerExists(t *testing.T) {
 		t.Fatalf("GenerateVideoCache failed: %v", err)
 	}
 	if got := calls.Load(); got != 1 {
-		t.Errorf("印があるのに2回目でも probe している: got %d回, want 1回", got)
+		t.Errorf("マークがあるのに2回目でも probe している: got %d回, want 1回", got)
 	}
 }
 
-// 一括生成を通らない経路（画面からの配信・1件の生成）でも、ディスクの印を見て probe しないこと。
+// 一括生成を通らない経路（画面からの配信・1件の生成）でも、ディスクのマークを見て probe しないこと。
 func TestEnsureServePathReadsNoCompatMarkerFromDisk(t *testing.T) {
 	repo, contentDir, _ := newIDFRepForThumbBatchTest(t)
 	ctx := context.Background()
@@ -133,11 +133,11 @@ func TestEnsureServePathReadsNoCompatMarkerFromDisk(t *testing.T) {
 		t.Fatalf("GenerateVideoCacheFor failed: %v", err)
 	}
 	if got := calls.Load(); got != 0 {
-		t.Errorf("ディスクに印があるのに probe している: got %d回", got)
+		t.Errorf("ディスクにマークがあるのに probe している: got %d回", got)
 	}
 }
 
-// 印の名前にはファイルサイズが入るので、差し替わった原本はもう一度判定されること。
+// マークの名前にはファイルサイズが入るので、差し替わった原本はもう一度判定されること。
 // 古い判定を新しい中身に使い回すと、再生できない動画を原本のまま配信しうる。
 func TestNoCompatMarkerDoesNotCoverReplacedFile(t *testing.T) {
 	repo, contentDir, _ := newIDFRepForThumbBatchTest(t)
@@ -163,9 +163,9 @@ func TestNoCompatMarkerDoesNotCoverReplacedFile(t *testing.T) {
 	}
 }
 
-// noCompatJudgmentTablesFingerprint は判定の4つの表の指紋。
-// 表を変えたらこのテストが落ちる。そのときは noCompatMarkerSuffix の世代（-gN）を上げてから、
-// ここへ新しい指紋を貼る。上げずに貼ると、古い判定で書いた印が新しい判定を素通りさせる。
+// noCompatJudgmentTablesFingerprint は判定の4つの表のハッシュ値。
+// 表を変えたらこのテストが失敗する。そのときは noCompatMarkerSuffix の世代（-gN）を上げてから、
+// ここへ新しいハッシュ値を書く。上げずに書くと、古い判定で書いたマークが新しい判定をせずに通ってしまう。
 const noCompatJudgmentTablesFingerprint = "d5ebe4481bea2c92ab4edd8031900069410a197a8c10ce0ac16f63a57825b2b6"
 
 func TestNoCompatJudgmentTablesFingerprint(t *testing.T) {
@@ -187,7 +187,7 @@ func TestNoCompatJudgmentTablesFingerprint(t *testing.T) {
 	sum := sha256.Sum256(b)
 	got := hex.EncodeToString(sum[:])
 	if got != noCompatJudgmentTablesFingerprint {
-		t.Errorf("互換判定の表が変わった（指紋 %s）。noCompatMarkerSuffix（いま %q）の世代を上げてから、"+
-			"noCompatJudgmentTablesFingerprint をこの値に貼り直すこと（ADR-0227）", got, noCompatMarkerSuffix)
+		t.Errorf("互換判定の表が変わった（ハッシュ値 %s）。noCompatMarkerSuffix（いま %q）の世代を上げてから、"+
+			"noCompatJudgmentTablesFingerprint をこの値に書き換えること（ADR-0227）", got, noCompatMarkerSuffix)
 	}
 }

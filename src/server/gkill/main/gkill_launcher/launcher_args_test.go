@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestGkillHomeDirFromArgs は、ログの置き場をサーバと同じホームにすることを固定する（試験用の --gkill_home_dir でも本番のログへ書かない）。
+// TestGkillHomeDirFromArgs は、ログの保存先をサーバと同じホームにすることを固定する（テスト用の --gkill_home_dir でも本番のログへ書かない）。
 func TestGkillHomeDirFromArgs(t *testing.T) {
 	home := filepath.Join("testhome")
 	cases := []struct {

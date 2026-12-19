@@ -12,8 +12,8 @@ import (
 // gkill が起動する子プロセス（プラグイン）へログの設定を渡す環境変数。
 //
 // フラグ（--gkill-log-level など）にしなかったのは、gkill の SDK を使わない第三者のプラグインが
-// 標準の flag で未知のフラグに exit 2 で落ちるため（generate_plugin_cache が「旧バイナリ」と
-// 数える形。gkill-cli-ops スキル）。環境変数なら知らないプラグインは無視するだけで済む。
+// 標準の flag で未定義のフラグがあると exit 2 で終了するため（generate_plugin_cache が「旧バイナリ」と
+// 数える形。gkill-cli-ops スキル）。環境変数なら対応していないプラグインは無視するだけで済む。
 // GKILL_HOME（main/common/common.go の InitGkillOptions）と同じ経路。
 const (
 	// EnvLogLevel は --log の値（none / error / warn / info / access / debug / trace / trace_sql）。
@@ -45,18 +45,18 @@ type ChildSettings struct {
 	Level          slog.Level
 	RotateMaxBytes int64
 	RotateKeep     int
-	// Warnings は壊れていて既定へ倒した値の説明（人間向け）。子はこれを stderr に出す。
+	// Warnings は不正だったのでデフォルト値に置き換えた値の説明（人間向け）。子はこれを stderr に出す。
 	Warnings []string
 }
 
 // ChildSettingsFromEnv は ExportEnvForChildProcesses が書いた環境変数を読む。
 //
-// 無い・壊れている値は既定（error / gkill_options の回転既定値）へ倒し、Warnings で知らせる。
+// 無い・不正な値はデフォルト（error / gkill_options のローテーションのデフォルト値）を使い、Warnings で知らせる。
 // **子プロセスを止めない。** レベル名の打ち間違いは MCP なら起動を止めるが、
 // プラグインは設定される側で、親（gkill）は自分で検証した値しか渡さない。
-// 手起動で壊れた値を入れたときだけ Warnings が出る。
-// 既定値を gkill_options の変数から取るのは、子プロセスではフラグを解析しないので
-// その変数が既定値のままだから（親と同じ既定を1箇所で持つ）。
+// 手動での起動で不正な値を入れたときだけ Warnings が出る。
+// デフォルト値を gkill_options の変数から取るのは、子プロセスではフラグを解析しないので
+// その変数がデフォルト値のままだから（親と同じデフォルトを1箇所で持つ）。
 func ChildSettingsFromEnv() ChildSettings {
 	settings := ChildSettings{
 		Level:          Error,

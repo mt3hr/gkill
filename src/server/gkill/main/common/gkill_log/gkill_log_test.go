@@ -180,7 +180,7 @@ func TestSetMergedFile(t *testing.T) {
 	}
 }
 
-// Init の実配線で、統合ログとレベル別ログの両方へ同じ行が出ることを確認する。
+// 実際の Init を通して、統合ログとレベル別ログの両方へ同じ行が出ることを確認する。
 // Router単体が正しくても Init が SplitOnly に戻ると gkill.log は常に空になる。
 func TestInitWritesMergedAndSplitLogs(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -226,7 +226,7 @@ func TestInitWritesMergedAndSplitLogs(t *testing.T) {
 // TestStaticFieldsAreEmitted は Logger().With(...) で足した静的フィールドが
 // 実際に出力へ載ることを確認する。
 //
-// **落ちたら routingHandler.WithAttrs が属性を捨てている。**
+// **失敗したら routingHandler.WithAttrs が属性を捨てている。**
 // 以前は WithAttrs/WithGroup が `return h` の空実装で、資料に「{"app":"gkill"} が付く」と
 // 書いてあるのに1行も出ていなかった。leaf handler は Record ごとに作り直すので、
 // 修飾もそのたびに掛け直す必要がある。
@@ -281,7 +281,7 @@ func TestWithGroupIsApplied(t *testing.T) {
 // TestLogRotationKeepsGenerations はサイズ上限を超えたときに世代が回ることを確認する。
 //
 // **Windowsでは開いたままのファイルをリネームできない。** 回転の実装が Close を先に
-// 行っていないと、ここが Windows でだけ落ちる（ファイルは上限なく育ち続ける）。
+// 行っていないと、ここが Windows でだけ失敗する（ファイルは上限なく大きくなり続ける）。
 func TestLogRotationKeepsGenerations(t *testing.T) {
 	tmpDir := t.TempDir()
 	logPath := filepath.Join(tmpDir, "rotate.log")

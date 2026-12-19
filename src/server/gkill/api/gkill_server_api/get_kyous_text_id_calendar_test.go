@@ -1,13 +1,13 @@
 package gkill_server_api
 
-// 付随テキストに当たった記録の引き直しに利用者の期間を写しても、結果が変わらないことの固定
+// 付随テキストに当たった記録の引き直しに利用者が指定した期間を引き継いでも、結果が変わらないことの確認
 // （api/find_filter.go の textIDSearchCalendar）。実際の rep をキャッシュ ON/OFF の両方で通す。
-//   - 付随テキストで当たった期間内の記録は出る（kmemo と、射影が複数ある Mi）
+//   - 付随テキストで当たった期間内の記録は出る（kmemo と、data_type が複数ある Mi）
 //   - 付随テキストで当たっても、本体が期間外の記録は出ない
 //   - 本体に除外語を含む期間内の記録は、付随テキストで当たっても出ない（除外語 (B) の再検査）
-// 期間を見ない rep と見る rep で後段の結果が一致することの固定は api/find_filter_text_id_calendar_test.go。
+// 期間を見ない rep と見る rep であとの結果が一致することの確認は api/find_filter_text_id_calendar_test.go。
 //
-// ファイル名を handle_ で始めていないのは、資料の機械検査（verify_docs）が
+// ファイル名を handle_ で始めていないのは、資料の自動チェック（verify_docs）が
 // handle_*.go の本数を「ハンドラ数」として数えているため。
 
 import (

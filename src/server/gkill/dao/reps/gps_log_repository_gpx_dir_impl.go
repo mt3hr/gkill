@@ -15,12 +15,12 @@ import (
 	"github.com/twpayne/go-gpx"
 )
 
-// maxCachedGPXPoints は、GPX のパース結果を表に持つ点の総数の上限（既定値）。
+// maxCachedGPXPoints は、GPX のパース結果を表に持つ点の総数の上限（デフォルト値）。
 // GPSLog は1点 40 バイト（time.Time 24 ＋ float64×2。コード由来）なので、上限いっぱいでおよそ 80 MB。
 //
 // 上限に達したら、新しいファイルは表に載せず読むたびにパースする（今までと同じで、速くならないだけ。結果は同じ）。
 // 使っていないものから追い出す方式（LRU）は採らない: 期間の無い地図条件は全ファイルを順に読むので、
-// 上限を超える量があると毎回すべてが入れ替わり、1件も当たらなくなる。
+// 上限を超える量があると毎回すべてが入れ替わり、表が1回も使われなくなる。
 //
 // テストから小さくできるよう定数ではなく変数にしている。
 var maxCachedGPXPoints = 2_000_000
@@ -68,7 +68,7 @@ func (g *gpsLogRepositoryDirectoryImpl) GetAllGPSLogs(ctx context.Context) ([]GP
 			return nil, err
 		}
 		// 読むのは拡張子が.gpxのものだけ。部分一致にすると、書きかけの
-		// yyyyMMdd.gpx.tmp のように隣へ置かれただけのファイルまで拾ってしまう。
+		// yyyyMMdd.gpx.tmp のように隣へ置かれただけのファイルまで読み込んでしまう。
 		if !strings.EqualFold(filepath.Ext(fileInfo.Name()), ".gpx") {
 			continue
 		}
@@ -76,14 +76,14 @@ func (g *gpsLogRepositoryDirectoryImpl) GetAllGPSLogs(ctx context.Context) ([]GP
 		seen[gpxFileName] = struct{}{}
 		gpsLogsFromFile, err := g.readGPXFile(gpxFileName, fileInfo, g.gpxFileToGPSLogs)
 		if err != nil {
-			// 1ファイルの失敗でこのrepぶんを丸ごと落とさない。壊れた1件のために
+			// 1ファイルの失敗でこのrepぶんをすべて失敗にしない。破損した1件のために
 			// 隣に並ぶ数百日ぶんが返らなくなるほうが実害が大きい。
 			slog.Log(ctx, gkill_log.Warn, "skip broken gpx file at get all gps logs", "file", gpxFileName, "error", fmt.Sprintf("%q", err))
 			continue
 		}
 		gpsLogs = append(gpsLogs, gpsLogsFromFile...)
 	}
-	// 消えたファイルの分は表から捨てる（置いておくと上限を食い続ける）
+	// 消えたファイルの分は表から捨てる（置いておくと上限の枠を使い続ける）
 	g.forgetGPXFilesExcept(seen)
 	return gpsLogs, nil
 }
@@ -143,7 +143,7 @@ func (g *gpsLogRepositoryDirectoryImpl) GetGPSLogs(ctx context.Context, startTim
 			}
 
 			for _, gpslog := range matchGPSLogs {
-				// 他の時刻フィルタと同じく両端を含む(以前は排他で境界ちょうどの点が落ちていた)
+				// 他の時刻フィルタと同じく両端を含む(以前は排他で境界ちょうどの点が除外されていた)
 				if !gpslog.RelatedTime.Before(*startTime) && !gpslog.RelatedTime.After(*endTime) {
 					gpsLogs = append(gpsLogs, gpslog)
 				}

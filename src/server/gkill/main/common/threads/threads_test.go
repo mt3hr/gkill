@@ -220,7 +220,7 @@ func TestGoReturnsErrorForCanceledContext(t *testing.T) {
 	}
 }
 
-// 空きがあるときはinlineに落ちず、ちゃんと並列に走る。
+// 空きがあるときはinline実行にならず、ちゃんと並列に走る。
 // フォールバックを入れたせいで常時逐次化していないことの担保。
 func TestGoKeepsParallelismWhenPoolHasRoom(t *testing.T) {
 	withPool(t, 4)
@@ -252,7 +252,7 @@ func TestGoKeepsParallelismWhenPoolHasRoom(t *testing.T) {
 	}
 }
 
-// 枯渇を1回検知したら猶予期間の間は待たずにinlineへ倒す。
+// 枯渇を1回検知したら猶予期間の間は待たずにinlineで実行する。
 // fan-outループの要素ごとに acquireWaitBeforeInline を払わないことの担保。
 func TestGoDoesNotPayTimeoutPerCallWhileSaturated(t *testing.T) {
 	withPool(t, 1)

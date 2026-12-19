@@ -26,7 +26,7 @@ type ExportKyouHTMLResponse struct {
 	// HTML と同名フォルダをまとめた ZIP を base64 にしたもの。
 	ZipBase64 string `json:"zip_base64"`
 
-	// Partial は予算に収まらない・読めないなどで一部を落としたとき真。
-	// 何を落としたかは Messages に warning（MSG000096）として入る。
+	// Partial は合計サイズの上限を超える・読めないなどで一部を含めなかったとき true。
+	// 何を含めなかったかは Messages に warning（MSG000096）として入る。
 	Partial bool `json:"partial"`
 }

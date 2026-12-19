@@ -60,7 +60,7 @@ func TestNlogBlock_TagAfterAmountBelongsToThatPayment(t *testing.T) {
 	}
 }
 
-// タグ行でブロックが切れると、以降の品名行が拾われずおかしな行になっていた
+// タグ行でブロックが切れると、以降の品名行が読まれず誤りのある行になっていた
 func TestNlogBlock_TitleFollowsTagLine(t *testing.T) {
 	text := "ーん\nコンビニ\nおにぎり\n150\n。食費\n。朝食\nお茶\n120"
 	requestMap := helperApplyToRequestMap(t, text)
@@ -99,7 +99,7 @@ func TestNlogBlock_TextBlockBelongsToThatPayment(t *testing.T) {
 	}
 }
 
-// タグはブロックの中・金額の行のあとに書かせる。前に書かれても黙って捨てない
+// タグはブロックの中・金額の行のあとに書かせる。前に書かれたら、捨てずにエラーにする
 func TestNlogBlock_TagBeforeBlockIsRejected(t *testing.T) {
 	text := "。買い物\nーん\nコンビニ\nおにぎり\n150"
 	if _, err := helperApplyToRequestMapAllowError(t, text); err == nil {
@@ -123,7 +123,7 @@ func TestNlogBlock_TagAtShopOrFirstTitlePositionIsRejected(t *testing.T) {
 	}
 }
 
-// 関連時刻だけは支払いごとではなくブロック全体。書いた位置より前の支払いにも効く
+// 関連時刻だけは支払いごとではなくブロック全体。書いた位置より前の支払いにも適用される
 func TestNlogBlock_RelatedTimeBeforeBlockAppliesToAllPayments(t *testing.T) {
 	text := "？2025-01-15 10:00:00\nーん\nコンビニ\nおにぎり\n150\nお茶\n120"
 	requestMap := helperApplyToRequestMap(t, text)
@@ -183,7 +183,7 @@ func TestNlogBlock_NegativeIntegerAmountIsAccepted(t *testing.T) {
 }
 
 // 金額は書き込み（insertNlogRow）と同じく整数だけ。小数を解析で通すと、ピンクにもならないまま
-// 確定の段で行番号の無い 500 になっていた（以前はこのテストが小数を「受理する」と固定していた）。
+// 確定の時点で行番号の無い 500 になっていた（以前はこのテストが小数を「受け付ける」動作として確かめていた）。
 func TestNlogBlock_DecimalAmountIsInputError(t *testing.T) {
 	for _, amount := range []string{"1.5", "-1.5", "1e3"} {
 		t.Run(amount, func(t *testing.T) {
@@ -199,7 +199,7 @@ func TestNlogBlock_DecimalAmountIsInputError(t *testing.T) {
 }
 
 // 品名が空白だけで金額がある支払いは、書き込みが「品名が空」で断る。書く前に入力エラーにする。
-// 店名の直後（1件目）は店名行の requireNextLineText が先に拾うので、すり抜けるのは2件目以降。
+// 店名の直後（1件目）は店名行の requireNextLineText が先に見つけるので、見逃されるのは2件目以降。
 func TestNlogBlock_BlankTitleWithAmountIsInputError(t *testing.T) {
 	for name, title := range map[string]string{"empty": "", "spaces": "  ", "full-width space": "　"} {
 		t.Run(name, func(t *testing.T) {

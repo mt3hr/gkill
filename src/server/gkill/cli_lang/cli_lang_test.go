@@ -52,7 +52,7 @@ func TestTextDetectsOnce(t *testing.T) {
 	}
 }
 
-// 番兵エラーは、作った後で表示言語が決まっても、Error() のときの言語で出る。errors.Is でも比べられる
+// 判定用のエラーは、作った後で表示言語が決まっても、Error() のときの言語で出る。errors.Is でも比べられる
 func TestErrorChoosesTextWhenFormatted(t *testing.T) {
 	sentinel := Error("移行が済んでいない", "migration is pending")
 	restoreJa := SetJapaneseForTest(true)
@@ -67,7 +67,7 @@ func TestErrorChoosesTextWhenFormatted(t *testing.T) {
 	}
 	wrapped := errors.Join(errors.New("x"), sentinel)
 	if !errors.Is(wrapped, sentinel) {
-		t.Fatal("errors.Is で番兵と比べられない")
+		t.Fatal("errors.Is で判定用のエラーと比べられない")
 	}
 }
 

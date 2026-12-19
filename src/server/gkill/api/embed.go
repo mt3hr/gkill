@@ -31,7 +31,7 @@ func GetLocalizer(localeName string) *i18n.Localizer {
 }
 
 // HasLocalizer は localeName の訳が埋め込まれているかを返す。
-// GetLocalizer は無い言語を黙って ja へ落とすので、利用者の言語の候補を順に試すときはこちらで見分ける。
+// GetLocalizer は対応していない言語だとエラーを出さずに ja を使うので、利用者の言語の候補を順に試すときはこちらで見分ける。
 func HasLocalizer(localeName string) bool {
 	_, exist := localizers[localeName]
 	return exist
@@ -40,10 +40,10 @@ func HasLocalizer(localeName string) bool {
 func init() {
 	ctx := context.Background()
 
-	// .webmanifest はGoの既定のMIME表に無いため、http.FileServer が中身を見て
+	// .webmanifest はGoのデフォルトのMIME表に無いため、http.FileServer が中身を見て
 	// text/plain と判定してしまう。PWAのmanifestの正しいMIMEは
 	// application/manifest+json (W3C Web App Manifest)。
-	// ここで一度登録すれば embed/html を配る全 FileServer に効く。
+	// ここで一度登録すれば embed/html を配る全 FileServer に適用される。
 	if err := mime.AddExtensionType(".webmanifest", "application/manifest+json"); err != nil {
 		slog.Log(ctx, gkill_log.Error, "error at add extension type", "error", fmt.Sprintf("%q", err))
 		panic(err)

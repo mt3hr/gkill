@@ -6,20 +6,20 @@ import (
 )
 
 // エラーコードごとの HTTP ステータス割り当ては、
-// 「新しいコードを足したのに分類し忘れる」と静かに壊れる。
+// 「新しいコードを足したのに分類し忘れる」と、気づかないうちに誤ったステータスを返す。
 //
 // 分類漏れのコードは HTTPStatusOf が 0 を返し、HTTPStatusForErrors はそれを 500 として
 // 扱うので、目の前ではエラーにならない。「500 で返ってはいるが、本当は 404 だった」という
 // ずれだけが残り、呼び出し側は「サーバ障害」と「指定ミス」を取り違え続ける。
 //
-// そこで error_codes.go をソース走査して、全定数が表に載っていることを機械的に確認する。
+// そこで error_codes.go をソーススキャンして、全定数が表に載っていることを自動で確認する。
 // message_test.go の parseConstStrings を使い回しているので、
 // 定数を足せばテスト側を触らずに検査対象へ入る。
 
 // TestHTTPStatusOf_CoversEveryErrorCode は error_codes.go の全定数が
 // errorCodeHTTPStatus に載っていることを確認する。
 //
-// **落ちたら、エラーコードを足したのに分類していない。**
+// **失敗したら、エラーコードを足したのに分類していない。**
 // http_status.go の該当ステータスの節へ1行足すこと。迷ったら 500。
 func TestHTTPStatusOf_CoversEveryErrorCode(t *testing.T) {
 	consts := parseConstStrings(t, "error_codes.go")
@@ -44,7 +44,7 @@ func TestHTTPStatusOf_CoversEveryErrorCode(t *testing.T) {
 		t.Errorf("%s が errorCodeHTTPStatus に無い。http_status.go へ分類を足すこと", name)
 	}
 
-	// 表にあってソースに無いコード（定数を消したのに表を消し忘れた）も拾う。
+	// 表にあってソースに無いコード（定数を消したのに表を消し忘れた）も見つける。
 	byCode := map[string]bool{}
 	for _, code := range consts {
 		byCode[code] = true
@@ -61,7 +61,7 @@ func TestHTTPStatusOf_CoversEveryErrorCode(t *testing.T) {
 // 網羅テストだけだと「とりあえず 500 にしておく」で全部通ってしまうので、
 // 内訳が動いたら気付けるようにしてある。資料（message/README.md・
 // documents/reverse/error-handling-and-security.md）に書いた数と同じ。
-// **コードを足して落ちたら、期待値と資料の両方を更新すること。**
+// **コードを足して失敗したら、期待値と資料の両方を更新すること。**
 func TestErrorCodeHTTPStatus_Distribution(t *testing.T) {
 	want := map[int]int{
 		http.StatusBadRequest:            118,
@@ -91,7 +91,7 @@ func TestErrorCodeHTTPStatus_Distribution(t *testing.T) {
 	}
 }
 
-// TestHTTPStatusOf_KnownAssignments は「取り違えると実害が出る」割り当てを名指しで固定する。
+// TestHTTPStatusOf_KnownAssignments は「取り違えると実害が出る」割り当てを個別に確かめる。
 //
 // どれも名前の規則からは導けないもの。規則ベースへ書き換えようとした人がここで止まる。
 func TestHTTPStatusOf_KnownAssignments(t *testing.T) {
@@ -113,7 +113,7 @@ func TestHTTPStatusOf_KnownAssignments(t *testing.T) {
 		{NotFoundTLSCertFileError, "NotFoundTLSCertFileError", http.StatusInternalServerError, "名前は NotFound だがサーバの設定不備"},
 		{NotFoundTLSKeyFileError, "NotFoundTLSKeyFileError", http.StatusInternalServerError, "同上"},
 		{InvalidStatusGetRepNameError, "InvalidStatusGetRepNameError", http.StatusInternalServerError, "名前は Invalid だが GetRepName の失敗"},
-		{InvalidGetMiSharedTaskRequest, "InvalidGetMiSharedTaskRequest", http.StatusInternalServerError, "保存済み共有設定のJSONが壊れている"},
+		{InvalidGetMiSharedTaskRequest, "InvalidGetMiSharedTaskRequest", http.StatusInternalServerError, "保存済み共有設定のJSONが不正"},
 		{AccountInvalidAddKmemoRequestDataError, "AccountInvalidAddKmemoRequestDataError", http.StatusBadRequest, "リクエストJSONのパース失敗"},
 		{FindKyousError, "FindKyousError", http.StatusInternalServerError, "検索の失敗"},
 		{InternalServerPanicError, "InternalServerPanicError", http.StatusInternalServerError, "panic 回収"},

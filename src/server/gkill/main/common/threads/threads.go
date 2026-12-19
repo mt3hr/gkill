@@ -1,6 +1,6 @@
 // Package threads はNumCPU有界セマフォによるゴルーチン数制限。
 //
-// 入れ子が恒久デッドロックになる理由と却下案（上限を増やす／スロットを手放す／
+// 入れ子が永久にデッドロックする理由と却下案（上限を増やす／スロットを解放する／
 // タイムアウトで抜ける）: documents/adr/0206-no-nested-threads-go.md
 package threads
 
@@ -33,10 +33,10 @@ var (
 var acquireWaitBeforeInline = 30 * time.Second
 
 const (
-	// saturatedWindow は枯渇を検知したあと、空きを待たずにinlineへ倒す猶予期間です。
+	// saturatedWindow は枯渇を検知したあと、空きを待たずにinlineで実行する猶予期間です。
 	// fan-outループの要素ごとに毎回 acquireWaitBeforeInline を払うと
 	// 「rep数 × 閾値」のレイテンシを自分で作ってしまうため、
-	// 一度枯渇を見たらしばらくは待たずに逐次実行へ倒します。
+	// 一度枯渇を見たらしばらくは待たずに逐次実行にします。
 	saturatedWindow = 500 * time.Millisecond
 
 	// inlineFallbackLogInterval はinlineフォールバックの警告ログを出す間隔です。
@@ -67,7 +67,7 @@ func Init() {
 }
 
 func Acquire(ctx context.Context) (release func(), err error) {
-	// 裸の `sem == nil` 読みは Init() 内の書き込みと同期しないデータ競合になる
+	// Init() を呼ばない `sem == nil` 読みは Init() 内の書き込みと同期しないデータ競合になる
 	// （本番は main が Init() を先に呼ぶので実害はないが、テストの並行 fan-out で
 	// -race が検出する）。once.Do の fast path は atomic load 1回なので常に呼ぶ。
 	Init()
@@ -83,12 +83,12 @@ func Acquire(ctx context.Context) (release func(), err error) {
 //
 // スロットは呼び出し元goroutine上で同期取得します。したがって
 // 「スロットを保持した親が、子のスロットが空くのを待つ」入れ子を作ると
-// プールが枯渇します。入れ子になる経路では集約リポジトリの逐次版
+// プールが枯渇します。入れ子になる経路では集約リポジトリの1件ずつ順に処理する関数
 // (FindKyousSequential など) を使ってください。
 //
 // 枯渇したときは恒久ハングを避けるため、空きを待たずに
 // fnを呼び出し元goroutineでそのまま実行します(inlineフォールバック)。
-// このとき並列度は落ちますが、処理は必ず前に進みます。
+// このとき並列度は下がりますが、処理は必ず前に進みます。
 // あくまで保険なので、これがあるからといって入れ子を作ってよいわけではありません。
 //
 // inline実行が安全であることは「fnは要素数ぶんのバッファを持つチャネルへ
@@ -96,7 +96,7 @@ func Acquire(ctx context.Context) (release func(), err error) {
 // 集約リポジトリのfan-outは全てこの形です。新しい呼び出し箇所を足すときも
 // この前提を守ってください。
 func Go(ctx context.Context, wg *sync.WaitGroup, fn func()) error {
-	// 裸の nil チェックはデータ競合（Acquire の同型コメントを参照）
+	// Init() を呼ばずに nil を調べるとデータ競合になる（Acquire の同じ趣旨のコメントを参照）
 	Init()
 	if err := ctx.Err(); err != nil {
 		return err
@@ -110,7 +110,7 @@ func Go(ctx context.Context, wg *sync.WaitGroup, fn func()) error {
 	default:
 	}
 
-	// 直前に枯渇を見ているなら、待たずに逐次実行へ倒す
+	// 直前に枯渇を見ているなら、待たずに逐次実行にする
 	if isSaturated() {
 		runInline(fn)
 		return nil

@@ -1,7 +1,7 @@
 package gkill_server_api
 
 // get_kyous_mcp v2（複合カーソル・厳密上限・count_only/group_by・リクエストレベルフィルタ・
-// 未知値警告）の回帰テスト。契約: documents/adr/0604-mcp-composite-cursor-strict-limits.md
+// 未知値警告）の回帰テスト。仕様: documents/adr/0604-mcp-composite-cursor-strict-limits.md
 
 import (
 	"context"
@@ -19,7 +19,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
-// parseMCPCursor / encodeMCPCursor のラウンドトリップと形式の受理・拒否を固定する。
+// parseMCPCursor / encodeMCPCursor の書き出しと読み戻し、形式の受け付け・拒否を固定する。
 // プラグインIDは任意文字列なので「ID側に :: が含まれる」ケースが必ず要る
 // （区切りの探索は左端一致。RFC3339Nanoにコロン2連は現れない）。
 func TestParseMCPCursor(t *testing.T) {
@@ -38,7 +38,7 @@ func TestParseMCPCursor(t *testing.T) {
 		}
 	})
 
-	t.Run("旧形式(RFC3339)を受理", func(t *testing.T) {
+	t.Run("旧形式(RFC3339)を受け付ける", func(t *testing.T) {
 		parsed, err := parseMCPCursor(at.Format(time.RFC3339Nano))
 		if err != nil {
 			t.Fatalf("parse failed: %v", err)
@@ -48,7 +48,7 @@ func TestParseMCPCursor(t *testing.T) {
 		}
 	})
 
-	t.Run("旧形式(日付のみ)を受理", func(t *testing.T) {
+	t.Run("旧形式(日付のみ)を受け付ける", func(t *testing.T) {
 		parsed, err := parseMCPCursor("2026-08-19")
 		if err != nil {
 			t.Fatalf("parse failed: %v", err)
@@ -59,7 +59,7 @@ func TestParseMCPCursor(t *testing.T) {
 		}
 	})
 
-	t.Run("壊れた文字列はエラー", func(t *testing.T) {
+	t.Run("不正な文字列はエラー", func(t *testing.T) {
 		for _, cursor := range []string{"not-a-time", "not-a-time::id", "::id", "2026/08/19"} {
 			if _, err := parseMCPCursor(cursor); err == nil {
 				t.Errorf("%q がエラーにならなかった", cursor)
@@ -99,7 +99,7 @@ func TestHandleGetKyousMCP_CountOnly(t *testing.T) {
 	}
 }
 
-// count_only / group_by と cursor の併用、count_only と group_by の併用はエラー（黙って片方を無視しない）。未知のgroup_by値もエラー。
+// count_only / group_by と cursor の併用、count_only と group_by の併用はエラー（片方を勝手に無視しない）。未知のgroup_by値もエラー。
 func TestHandleGetKyousMCP_CountOnlyAndGroupByRejectCursor(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -127,8 +127,8 @@ func TestHandleGetKyousMCP_CountOnlyAndGroupByRejectCursor(t *testing.T) {
 	postExpectError(map[string]any{"count_only": true, "cursor": nowCursor}, "count_only+cursor")
 	postExpectError(map[string]any{"group_by": "month", "cursor": nowCursor}, "group_by+cursor")
 	postExpectError(map[string]any{"group_by": "unknown_axis"}, "未知のgroup_by値")
-	// count_only + group_by も同じ扱い。以前は count_only の早期 return が group_by を黙って捨て、
-	// buckets の無い応答が「集計できた」顔で返っていた（実利用報告）。
+	// count_only + group_by も同じ扱い。以前は count_only の早期 return が group_by を、エラーも出さずに捨て、
+	// buckets の無い応答が「集計できた」ように見える形で返っていた（実利用報告）。
 	postExpectError(map[string]any{"count_only": true, "group_by": "data_type"}, "count_only+group_by")
 }
 
@@ -185,7 +185,7 @@ func TestHandleGetKyousMCP_GroupByDayAndDataType(t *testing.T) {
 	}
 }
 
-// data_types はDTOのdata_type文字列の許可リストで、未知値は警告になる（エラーにも0件黙殺にもしない）。
+// data_types はDTOのdata_type文字列の許可リストで、未知値は警告になる（エラーにも、何も知らせない0件にもしない）。
 func TestHandleGetKyousMCP_DataTypesFilterAndUnknownWarns(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -213,7 +213,7 @@ func TestHandleGetKyousMCP_DataTypesFilterAndUnknownWarns(t *testing.T) {
 	}
 }
 
-// 未知のフィルタ値(rep_types / tags)の警告。綴り違いが黙って0件になる指摘S7への防御。
+// 未知のフィルタ値(rep_types / tags)の警告。綴り違いが、エラーも出ずに0件になる指摘S7への対策。
 func TestHandleGetKyousMCP_UnknownFilterValueWarns(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -223,7 +223,7 @@ func TestHandleGetKyousMCP_UnknownFilterValueWarns(t *testing.T) {
 	addTestTagTo(t, tsURL, sessionID, kmemoID, "ぢ")
 
 	res := getKyousMCP(t, tsURL, sessionID, map[string]any{
-		"rep_types": []string{"Kmemo"},        // 正準値はkmemo(小文字)
+		"rep_types": []string{"Kmemo"},        // 正しい値はkmemo(小文字)
 		"tags":      []string{"ち", "no tags"}, // 「ぢ」の綴り違い。no tagsは正当な仮想タグ
 	}, map[string]any{"count_only": true})
 
@@ -245,7 +245,7 @@ func TestHandleGetKyousMCP_UnknownFilterValueWarns(t *testing.T) {
 	}
 }
 
-// num_min / num_max は kc.num_value / nlog.amount / lantana.mood に効き、
+// num_min / num_max は kc.num_value / nlog.amount / lantana.mood に適用され、
 // 数値を持たない種別は結果から外れる。範囲は両端を含む。
 func TestHandleGetKyousMCP_NumFilter(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -307,7 +307,7 @@ func TestHandleGetKyousMCP_NumFilter(t *testing.T) {
 }
 
 // git payload: addition/deletion の0が消えず（omitempty除去の回帰）、commit_hash は持たない
-// （Kyou の id がハッシュそのもの。毎件 40 桁の二重持ちを落とした。ADR-0629）。
+// （Kyou の id がハッシュそのもの。毎件 40 桁の重複をなくした。ADR-0629）。
 func TestHandleGetKyousMCP_GitPayloadZeroDiffAndHash(t *testing.T) {
 	dto := req_res.GitPayloadMCPDTO{
 		Kind:          "git_commit_log",
@@ -329,28 +329,28 @@ func TestHandleGetKyousMCP_GitPayloadZeroDiffAndHash(t *testing.T) {
 		}
 	}
 	if _, ok := decoded["commit_hash"]; ok {
-		t.Errorf("commit_hash が復活している（Kyou の id と同値の二重持ち）: %s", encoded)
+		t.Errorf("commit_hash が復活している（Kyou の id と同値の重複）: %s", encoded)
 	}
 }
 
-// 未知の mi_board_name は警告で名指しする（tags / reps / data_types と同じ。以前は無警告で 0 件だった）。
+// 未知の mi_board_name は警告に具体的に書く（tags / reps / data_types と同じ。以前は無警告で 0 件だった）。
 func TestHandleGetKyousMCP_UnknownMiBoardNameWarns(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", mcpTestPasswordHash)
-	addTestMiForMCP(t, tsURL, sessionID, "板名警告のタスク", "realboard", nil)
+	addTestMiForMCP(t, tsURL, sessionID, "ボード名警告のタスク", "realboard", nil)
 
 	unknown := getKyousMCP(t, tsURL, sessionID, map[string]any{"for_mi": true, "include_create_mi": true, "mi_board_name": "no_such_board"}, nil)
 	if !slices.ContainsFunc(unknown.Warnings, func(w string) bool { return strings.Contains(w, `unknown mi_board_name "no_such_board"`) }) {
-		t.Errorf("未知の板名が警告されていない: %v", unknown.Warnings)
+		t.Errorf("未知のボード名が警告されていない: %v", unknown.Warnings)
 	}
 	known := getKyousMCP(t, tsURL, sessionID, map[string]any{"for_mi": true, "include_create_mi": true, "mi_board_name": "realboard"}, nil)
 	if slices.ContainsFunc(known.Warnings, func(w string) bool { return strings.Contains(w, "unknown mi_board_name") }) {
-		t.Errorf("実在する板名に警告が出ている: %v", known.Warnings)
+		t.Errorf("実在するボード名に警告が出ている: %v", known.Warnings)
 	}
 }
 
-// 地図条件の3値が揃わないときは警告で名指しする（欠けると地図条件ごと黙って無視される）。
+// 地図条件の3値が揃わないときは警告に具体的に書く（欠けると地図条件ごとエラーを出さずに無視される）。
 func TestPartialMapFilterWarning(t *testing.T) {
 	lat, lng, radius := 35.0, 135.0, 500.0
 	if got := partialMapFilterWarning(&find.FindQuery{}); got != "" {
@@ -386,7 +386,7 @@ func TestBucketizeMCPKyous_TimeKeyedBucketsAreComplete(t *testing.T) {
 	}
 }
 
-// include_attached_ids を立てたときだけ tag_entities / text_entities が組まれる（既定は tags[] だけ）。
+// include_attached_ids を立てたときだけ tag_entities / text_entities が組まれる（デフォルトは tags[] だけ）。
 func TestHandleGetKyousMCP_AttachedIDsAreOptIn(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -396,7 +396,7 @@ func TestHandleGetKyousMCP_AttachedIDsAreOptIn(t *testing.T) {
 
 	plain := getKyousMCP(t, tsURL, sessionID, map[string]any{"ids": []string{kmemoID}}, nil)
 	if len(plain.Kyous) != 1 || len(plain.Kyous[0].Tags) != 1 || plain.Kyous[0].TagEntities != nil {
-		t.Errorf("既定: tags=%v tag_entities=%v, want tags 1件 / tag_entities 無し", plain.Kyous[0].Tags, plain.Kyous[0].TagEntities)
+		t.Errorf("デフォルト: tags=%v tag_entities=%v, want tags 1件 / tag_entities 無し", plain.Kyous[0].Tags, plain.Kyous[0].TagEntities)
 	}
 	withIDs := getKyousMCP(t, tsURL, sessionID, map[string]any{"ids": []string{kmemoID}}, map[string]any{"include_attached_ids": true})
 	if len(withIDs.Kyous) != 1 || len(withIDs.Kyous[0].TagEntities) != 1 || withIDs.Kyous[0].TagEntities[0].ID == "" {
@@ -460,7 +460,7 @@ func TestHandleGetKyousMCP_RemainingCountSemantics(t *testing.T) {
 }
 
 // 2巡目の指摘 事象7: 「MCP で書いた記録」だけを絞る手段が無かった。
-// create_app は全レコードに入っているのに、引く口だけが無かった。
+// create_app は全レコードに入っているのに、絞り込む方法だけが無かった。
 func TestApplyMCPCreateAppsFilter(t *testing.T) {
 	kyous := []reps.Kyou{
 		{ID: "a", CreateApp: "gkill_mcp_readwrite", UpdateApp: "gkill_mcp_readwrite"},
@@ -497,7 +497,7 @@ func TestApplyMCPUpdateAppsFilter(t *testing.T) {
 }
 
 // Kyouを1件も出さないプラグイン（GPSログ専用など）の rep名 / data_type を渡したときは、
-// 汎用の「綴りを確かめろ」ではなく**読む先を名指しする**ことを固定する。
+// 汎用の「綴りを確かめろ」ではなく**読む先を具体的に示す**ことを確かめる。
 //
 // 実利用報告の中心がこれ。manifest の rep_name / data_type は
 // プラグイン一覧に出ているので綴りは合っており、汎用文では直しようが無かった。
@@ -536,7 +536,7 @@ func TestHandleGetKyousMCP_NonKyouPluginValuesGetNamedWarning(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Errorf("%q に対する名指しの警告が無い: %v", want, res.Warnings)
+			t.Errorf("%q を具体的に示す警告が無い: %v", want, res.Warnings)
 		}
 	}
 	foundRoute := false
@@ -550,12 +550,12 @@ func TestHandleGetKyousMCP_NonKyouPluginValuesGetNamedWarning(t *testing.T) {
 	}
 }
 
-// data_types に Mi の射影名を渡したのに for_mi を立てていないときは案内する。
+// data_types に mi_create などを渡したのに for_mi を立てていないときは案内する。
 //
-// Mi の5射影は for_mi を立てたときだけ残る。立てないと代表1件へ潰され、
+// Mi の5つの行は for_mi を立てたときだけ残る。立てないと代表1件にまとめられ、
 // _start 優先→DataType辞書昇順なので mi_check が勝つ。MI.IS_CHECKED は NOT NULL で
 // mi_check 行は全 Mi に必ず存在するため、**mi_create は構造的にほぼ絶対に生き残れない**。
-// data_types は検索後の後段フィルタで、値としては既知なので、
+// data_types は検索のあとに掛けるフィルタで、値としては既知なので、
 // 「警告ゼロで必ず0件」という一番たちの悪い形になっていた（実利用レビュー）。
 func TestHandleGetKyousMCP_MiProjectionWithoutForMiWarns(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -685,7 +685,7 @@ func TestEmptyPluginIndexHint(t *testing.T) {
 // この形は 0件が返るのに警告が1行も出なかった。実利用の AI は
 // 「先週はタスクが無かった」と読み、include フラグを足して十数件出るまで気づけなかった
 // （実利用のレビュー）。rep_types の綴り違いには有効値つきの警告が出るのに、
-// ここだけ無言なのは非対称でもあった。
+// ここだけ何も出ないのは不ぞろいでもあった。
 func TestHandleGetKyousMCP_ForMiWithoutProjectionFlagsWarns(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -750,7 +750,7 @@ func TestHandleGetKyousMCP_WithoutForMiDoesNotWarnAboutProjectionFlags(t *testin
 // 実質「その日に存在した打刻の題名一覧」だった（実利用レビュー）。
 //
 // 組み立て地点（handle_get_kyous_mcp.go）には ti.ID / ti.StartTime / ti.EndTime が
-// その場にあり、DTO へ載せていないだけだった。落としてもコンパイルは通るので固定する。
+// その場にあり、DTO へ載せていないだけだった。入れ忘れてもコンパイルは通るので固定する。
 func TestTimeIsMCPDTO_CarriesIDAndTimes(t *testing.T) {
 	start := time.Date(2026, 8, 25, 9, 0, 0, 0, time.Local)
 	end := time.Date(2026, 8, 25, 10, 30, 0, 0, time.Local)
@@ -800,14 +800,14 @@ func TestTimeIsMCPDTO_OmitsEndTimeWhileRunning(t *testing.T) {
 
 // 削除済みの打刻を付随 TimeIs に混ぜない。
 //
-// FindTimeIs は rep の直叩きで IS_DELETED を見ないため、落とさないと
+// FindTimeIs は rep を直接呼び出していて IS_DELETED を見ないため、除外しないと
 // 「終了記録ごと消した未終了の打刻」が開始時刻以降のあらゆる記録へ永久に付く。
 // ある日の本番の実測: ある kmemo に付いた付随 TimeIs 十数件の大半が削除済みで、
 // 最古は年単位で前の開始。同じ瞬間を playing_time で引くと数件しか返らなかった。
 //
-// livePlayingTimeIsCandidates の中身を「そのまま返す」に戻すとこのテストが落ちる。
+// livePlayingTimeIsCandidates の中身を「そのまま返す」に戻すとこのテストが失敗する。
 func TestLivePlayingTimeIsCandidates_DropsDeleted(t *testing.T) {
-	// 年単位で前に始めて未終了のまま削除した打刻。playing の意味論では「まだ走っている」に見える。
+	// 年単位で前に始めて未終了のまま削除した打刻。playing の判定では「まだ動いている」に見える。
 	deletedGhost := reps.TimeIs{
 		IsDeleted: true,
 		ID:        "ghost",
@@ -823,14 +823,14 @@ func TestLivePlayingTimeIsCandidates_DropsDeleted(t *testing.T) {
 	live := livePlayingTimeIsCandidates([]reps.TimeIs{deletedGhost, alive})
 
 	if len(live) != 1 {
-		t.Fatalf("削除済みが落ちていない: %d件 %+v", len(live), live)
+		t.Fatalf("削除済みが除外されていない: %d件 %+v", len(live), live)
 	}
 	if live[0].ID != "alive" {
 		t.Errorf("残ったのが違う: %q", live[0].ID)
 	}
 
-	// 落とさなかった場合に何が起きるかも固定しておく。
-	// 幽霊は「今日の記録」を覆ってしまうので、除外が唯一の防御線になる。
+	// 除外しなかった場合に何が起きるかも固定しておく。
+	// 消したはずの打刻が「今日の記録」にも付いてしまうので、ここで必ず除外する。
 	today := time.Date(2025, 1, 10, 17, 30, 0, 0, time.Local)
 	if !timeIsCoversMoment(deletedGhost, today) {
 		t.Fatal("前提が崩れている: 未終了の打刻は開始時刻以降を覆うはず")
@@ -928,7 +928,7 @@ func TestKyouMCPDTO_CarriesAttachedEntityIDs(t *testing.T) {
 	}
 }
 
-// 通知は ID を返す。data_type:"notification" は delete_kyou が受理するのに、
+// 通知は ID を返す。data_type:"notification" は delete_kyou が受け付けるのに、
 // これが無いと MCP から通知の id を得る経路が1つも無い
 // （notification は data_types フィルタにも group_by のバケットにも出ない）。
 func TestNotificationMCPDTO_CarriesID(t *testing.T) {
@@ -949,9 +949,9 @@ func TestNotificationMCPDTO_CarriesID(t *testing.T) {
 }
 
 // mi_sort_type は「並び順」の名前をしているが、カレンダー範囲・時間帯・曜日を
-// 照合する時刻軸も決める。対応する include_*_mi を立てていないと黙って無視され、
+// どの時刻で判定するかも決める。対応する include_*_mi を立てていないとエラーを出さずに無視され、
 // 並び順ではなく **件数** が変わる（実測で同じ1週間の件数が割れた）。
-// 警告を消すとこのテストが落ちる。
+// 警告を消すとこのテストが失敗する。
 func TestMiSortTypeIgnoredWarning(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -959,22 +959,22 @@ func TestMiSortTypeIgnoredWarning(t *testing.T) {
 		wantWarn bool
 	}{
 		{
-			"for_mi が無ければ Mi の話ではないので黙る",
+			"for_mi が無ければ Mi の話ではないので警告しない",
 			find.FindQuery{MiSortType: "limit_time"},
 			false,
 		},
 		{
-			"mi_sort_type 未指定なら黙る",
+			"mi_sort_type 未指定なら警告しない",
 			find.FindQuery{ForMi: true, IncludeCreateMi: true},
 			false,
 		},
 		{
-			"対応する射影が立っていれば効いているので黙る",
+			"対応するフラグが立っていれば使われるので警告しない",
 			find.FindQuery{ForMi: true, MiSortType: "limit_time", IncludeLimitMi: true},
 			false,
 		},
 		{
-			"別の射影しか立っていないと無視されるので警告する",
+			"別のフラグしか立っていないと無視されるので警告する",
 			find.FindQuery{ForMi: true, MiSortType: "limit_time", IncludeCreateMi: true},
 			true,
 		},
@@ -994,8 +994,8 @@ func TestMiSortTypeIgnoredWarning(t *testing.T) {
 }
 
 // addTestCheckedMiWithTimes は作成時刻と更新時刻を分けて指定した完了済み Mi を1件足す。
-// mi_check 射影の RelatedTime は UPDATE_TIME なので、create と update を離すと
-// 「どの窓で検索するかで代表射影が変わる」記録になる（ADR-0621 の再現材料）。
+// mi_check の行の RelatedTime は UPDATE_TIME なので、create と update を離すと
+// 「どの期間で検索するかで代表の data_type が変わる」記録になる（ADR-0621 の再現に使う）。
 func addTestCheckedMiWithTimes(t *testing.T, tsURL string, sessionID string, title string, createTime time.Time, updateTime time.Time) string {
 	t.Helper()
 	id := GenerateNewID()
@@ -1027,7 +1027,7 @@ func addTestCheckedMiWithTimes(t *testing.T, tsURL string, sessionID string, tit
 	return id
 }
 
-// walkMCPPages は next_cursor を辿って最後まで読み、各頁の応答を順に返す。
+// walkMCPPages は next_cursor をたどって最後まで読み、各ページの応答を順に返す。
 // limits は頁ごとの limit で、足りない頁は最後の値を使う。
 func walkMCPPages(t *testing.T, tsURL string, sessionID string, query map[string]any, limits []int) []req_res.GetKyousMCPResponse {
 	t.Helper()
@@ -1102,9 +1102,9 @@ func assertMCPPagesAreExact(t *testing.T, pages []req_res.GetKyousMCPResponse, t
 }
 
 // 実利用報告: 百数十件を limit 5 → 3 → 3 で読むと remaining_count が2頁目で1件も減らず、
-// 単調に減らなかった。正体はカーソルの期間押し下げで Mi の代表射影が変わり
-// （1頁目は mi_check=UPDATE_TIME、2頁目以降の狭い窓では mi_create=CREATE_TIME）、
-// 返却済みの Mi がカーソルより後ろに別の射影名で再出現していたこと。
+// 単調に減らなかった。原因は、カーソルで期間が狭まって Mi の代表の data_type が変わり
+// （1ページ目は mi_check=UPDATE_TIME、2ページ目以降の狭い期間では mi_create=CREATE_TIME）、
+// 返却済みの Mi がカーソルより後ろに別の data_type で再出現していたこと。
 // 残件数は副作用で、実害は同じ記録がページをまたいで重複すること（ADR-0621）。
 func TestHandleGetKyousMCP_RemainingCountMonotonicAcrossPages(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -1119,7 +1119,7 @@ func TestHandleGetKyousMCP_RemainingCountMonotonicAcrossPages(t *testing.T) {
 		addTestKmemoWithRelatedTime(t, tsURL, sessionID, fmt.Sprintf("単調減少用メモ%d", i), base.Add(time.Duration(i)*time.Minute))
 	}
 	// Mi は CREATE_TIME を古い側（メモ列の末尾と同じ時刻帯）、UPDATE_TIME を全メモより新しい側に置く。
-	// 1頁目は mi_check（UPDATE_TIME）として先頭に出て、2頁目以降の押し下げた窓では mi_check が窓外へ落ちる。
+	// 1ページ目は mi_check（UPDATE_TIME）として先頭に出て、2ページ目以降の狭めた期間では mi_check が期間外になる。
 	for i := range miCount {
 		addTestCheckedMiWithTimes(t, tsURL, sessionID, fmt.Sprintf("単調減少用タスク%d", i),
 			base.Add(time.Duration(i)*time.Minute), base.Add(200*time.Minute))
@@ -1151,7 +1151,7 @@ func TestHandleGetKyousMCP_RemainingCountMonotonicAcrossPages(t *testing.T) {
 	assertMCPPagesAreExact(t, pages, total)
 }
 
-// for_mi 検索（RelatedTime が mi_sort_type の射影時刻へ上書きされる経路）でも
+// for_mi 検索（RelatedTime が mi_sort_type に対応する時刻へ上書きされる経路）でも
 // 同じ材料でページをまたいだ重複が出ないこと。
 func TestHandleGetKyousMCP_ForMiPagingDoesNotRepeatTasks(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -1170,7 +1170,7 @@ func TestHandleGetKyousMCP_ForMiPagingDoesNotRepeatTasks(t *testing.T) {
 	assertMCPPagesAreExact(t, pages, miCount)
 }
 
-// expandMCPDataTypes: エンティティ名は全射影へ、nil は nil、空は空、重複は落ちて順序は保つ。
+// expandMCPDataTypes: エンティティ名は全部の data_type へ、nil は nil、空は空、重複は除かれて順序は保つ。
 func TestExpandMCPDataTypes(t *testing.T) {
 	if got := expandMCPDataTypes(nil); got != nil {
 		t.Errorf("nil は nil のまま（未使用）のはず: %v", got)
@@ -1185,13 +1185,13 @@ func TestExpandMCPDataTypes(t *testing.T) {
 	}
 	for _, projection := range miProjectionDataTypes {
 		if _, ok := knownMCPDataTypes(&reps.GkillRepositories{})[projection]; !ok {
-			t.Errorf("射影 %q が knownMCPDataTypes に無い（表が2つに割れている）", projection)
+			t.Errorf("data_type %q が knownMCPDataTypes に無い（表が2つに分かれている）", projection)
 		}
 	}
 }
 
 // 実利用報告: data_types:["timeis"] / ["mi"] が警告なしで0件、
-// ["timeis","mi","idf"] が idf 単体と同じ件数。エンティティ名は射影へ展開して受理する（ADR-0623）。
+// ["timeis","mi","idf"] が idf 単体と同じ件数。エンティティ名は対応する data_type へ展開して受け付ける（ADR-0623）。
 func TestHandleGetKyousMCP_DataTypesAcceptsEntityNames(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -1222,7 +1222,7 @@ func TestHandleGetKyousMCP_DataTypesAcceptsEntityNames(t *testing.T) {
 	timeisCount, warnings := count([]string{"timeis"})
 	assertNoUnknownWarning([]string{"timeis"}, warnings)
 	if timeisCount == 0 {
-		t.Fatal("data_types:[timeis] が0件（エンティティ名が射影へ展開されていない）")
+		t.Fatal("data_types:[timeis] が0件（エンティティ名が対応する data_type へ展開されていない）")
 	}
 	if projected, _ := count([]string{"timeis_start", "timeis_end"}); projected != timeisCount {
 		t.Errorf("timeis(%d) と timeis_start+timeis_end(%d) の件数が違う", timeisCount, projected)
@@ -1231,7 +1231,7 @@ func TestHandleGetKyousMCP_DataTypesAcceptsEntityNames(t *testing.T) {
 	miCount, warnings := count([]string{"mi"})
 	assertNoUnknownWarning([]string{"mi"}, warnings)
 	if miCount != 1 {
-		t.Errorf("data_types:[mi] = %d, want 1（潰し込み後の代表1件）", miCount)
+		t.Errorf("data_types:[mi] = %d, want 1（まとめた後の代表1件）", miCount)
 	}
 
 	kmemoCount, _ := count([]string{"kmemo"})
@@ -1248,7 +1248,7 @@ func TestHandleGetKyousMCP_DataTypesAcceptsEntityNames(t *testing.T) {
 }
 
 // num_min / num_max の結果に kc / nlog / lantana が混ざったら警告する（単位の無い1本の軸で比べているため）。
-// 1種類だけなら黙る。実利用報告: num_min:7 だけで気分・歩数・円が混ざって数万件。
+// 1種類だけなら警告しない。実利用報告: num_min:7 だけで気分・歩数・円が混ざって数万件。
 func TestHandleGetKyousMCP_NumFilterWarnsWhenKindsMix(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -1283,8 +1283,8 @@ func TestHandleGetKyousMCP_NumFilterWarnsWhenKindsMix(t *testing.T) {
 	}
 }
 
-// query.ids のうち結果に出なかった ID は警告で名指しする（存在しない／削除済み／他条件で落ちた、は区別しない）。
-// tags / reps / rep_types / data_types だけが警告され、ids だけ無言だった（実利用報告）。
+// query.ids のうち結果に出なかった ID は警告に具体的に書く（存在しない／削除済み／他条件で除外された、は区別しない）。
+// tags / reps / rep_types / data_types だけが警告され、ids だけ何も出なかった（実利用報告）。
 func TestHandleGetKyousMCP_UnmatchedIDsWarn(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -1307,7 +1307,7 @@ func TestHandleGetKyousMCP_UnmatchedIDsWarn(t *testing.T) {
 		t.Fatalf("query.ids の警告が1行のはず: %v", res.Warnings)
 	}
 	if !strings.Contains(idWarnings[0], bogusID) || !strings.Contains(idWarnings[0], "1 of 2") {
-		t.Errorf("不在 ID を名指ししていない: %q", idWarnings[0])
+		t.Errorf("存在しない ID が警告に書かれていない: %q", idWarnings[0])
 	}
 	if strings.Contains(idWarnings[0], realID) {
 		t.Errorf("実在する ID まで不一致扱い: %q", idWarnings[0])

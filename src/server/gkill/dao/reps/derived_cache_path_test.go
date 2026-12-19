@@ -61,7 +61,7 @@ func TestDerivedCacheDirForUserRejectsUnsafeUserID(t *testing.T) {
 	root := filepath.Join(tmp, "thumb_cache")
 
 	// 空・パス区切り・上位参照はキャッシュルートの外へ出てはいけない。
-	// いずれも実在の利用者と衝突しない固定名へ寄せる。
+	// いずれも実在の利用者と衝突しない固定名にまとめる。
 	for _, userID := range []string{"", ".", "..", "../../etc", `a\b`, "a/b"} {
 		got := derivedCacheDirForUser("thumb_cache", userID, filepath.Join(tmp, "Photos"))
 		want := filepath.Join(root, noUserCacheDirName, "Photos")
@@ -71,8 +71,8 @@ func TestDerivedCacheDirForUserRejectsUnsafeUserID(t *testing.T) {
 	}
 }
 
-// サムネ・互換動画のサーバが、実際に利用者ごとのディレクトリを掴んでいることを確認する。
-// コンストラクタで userID を渡し忘れても型は通ってしまうので、ここで固定する。
+// サムネ・互換動画のサーバが、実際に利用者ごとのディレクトリを使っていることを確認する。
+// コンストラクタで userID を渡し忘れても型は通ってしまうので、ここで確かめる。
 func TestFileServersUsePerUserCacheDir(t *testing.T) {
 	tmp := t.TempDir()
 	orig := gkill_options.CacheDir

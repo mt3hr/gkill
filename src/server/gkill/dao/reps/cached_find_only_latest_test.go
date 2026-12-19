@@ -7,8 +7,8 @@ package reps
 //   - timeis: end分岐だけ `onlyLatestData = true` 固定で、start分岐と非対称だった
 //
 // いずれも非cached実装（query.OnlyLatestData 依存）と食い違い、
-// nlog/kc は一覧に編集履歴の全版が重複して出て、
-// timeis は履歴表示で終了時刻の行だけ旧版が消えていた。
+// nlog/kc は一覧に編集履歴の全バージョンが重複して出て、
+// timeis は履歴表示で終了時刻の行だけ旧バージョンが消えていた。
 
 import (
 	"context"

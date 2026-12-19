@@ -10,13 +10,13 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// DefaultFileLinkThumb はリモート向け file_url の既定サムネサイズ（gkill の ?thumb=WxH に渡す。長辺上限1024）。
+// DefaultFileLinkThumb はリモート向け file_url のデフォルトのサムネイルサイズ（gkill の ?thumb=WxH に渡す。長辺上限1024）。
 const DefaultFileLinkThumb = "1024x1024"
 
-// MintFileLinksMark は「この応答には公開ファイル URL を発行してよい」の印（Object の meta キー）。
+// MintFileLinksMark は「この応答には公開ファイル URL を発行してよい」を表すフラグ（Object の meta キー）。
 // gkill_get_kyous のハンドラが include_file_urls:true のときだけ payload に立て、
 // BuildToolResult（server_base.go）が HTTP のときに見る。meta なので JSON には出ず、
-// structuredContent にも混ざらない。以前は HTTP なら全応答で idf ごとに2本鋳造していた（ADR-0630）。
+// structuredContent にも混ざらない。以前は HTTP なら全応答で idf ごとに2本発行していた（ADR-0630）。
 const MintFileLinksMark = "gkill.mint_file_links"
 
 // ThumbQueryRegex は配信ルートが受け付けるサムネ指定の検証用。
@@ -26,17 +26,17 @@ var ThumbQueryRegex = regexp.MustCompile(`^\d{1,4}x\d{1,4}$`)
 // parseThumbMode と同じ語彙）。fit は縦横比を保って箱に収め拡大しない、crop は箱を埋めるよう中央を切り抜く。
 var ThumbModes = NewStringSet("fit", "crop")
 
-// DefaultThumbMode は MCP が既定で頼む縮め方。gkill 本体の既定（thumb_mode なし）は一覧のマス向けの
+// DefaultThumbMode は MCP がデフォルトで頼む縮小の仕方。gkill 本体のデフォルト（thumb_mode なし）は一覧のマス目向けの
 // crop のままなので、MCP は縮めて取るときに必ず明示する。AI が「写真全体」を見られないと、
-// 切り抜かれた縁の物を見落とす（ADR-0226）。
+// 切り抜かれた端に写っている物を見落とす（ADR-0226）。
 const DefaultThumbMode = "fit"
 
-// MaxThumbSize は一辺の上限。Go 側 thumbFileServer.maxSize の写し
+// MaxThumbSize は一辺の上限。Go 側 thumbFileServer.maxSize のコピー
 // (dao/reps/idf_thumb_file_server.go)。これを超えると Go はサムネを作らず
-// **黙って原本を返す**ので、送る前に弾く必要がある。
+// **エラーを出さずに原本を返す**ので、送る前に拒否する必要がある。
 const MaxThumbSize = 1024
 
-// NormalizeMimeType は Content-Type ヘッダから "; charset=..." などのパラメータを落とし、MIME 型だけにする。
+// NormalizeMimeType は Content-Type ヘッダから "; charset=..." などのパラメータを取り除き、MIME 型だけにする。
 func NormalizeMimeType(contentType any) string {
 	s := ""
 	if contentType != nil && !jsonobj.IsUndefined(contentType) {
@@ -109,7 +109,7 @@ func ApplyFileLinks(value any, ctx *FileLinkContext, gkillSessionID string) any 
 			}, ctx.Store.TTL())
 			base := ctx.PublicBaseURL + "/files/" + token
 			if isImage {
-				// 既定は軽量なサムネ、原寸は file_url_full で別途取得できる
+				// デフォルトは軽量なサムネイル、原寸は file_url_full で別途取得できる
 				v.Set("file_url", base+"?thumb="+DefaultFileLinkThumb)
 				v.Set("file_url_full", base)
 			} else {
@@ -146,11 +146,11 @@ func SummarizeToolError(name string, errText string, detail *jsonobj.Object) str
 }
 
 // AppendStaleSchemaNoteToSummary は、本文の warnings に古スキーマの指摘があるとき
-// 1行サマリにも印を付ける。本文の warnings を読まない経路でも気づけるようにするため。
+// 1行サマリにも警告の印を付ける。本文の warnings を読まない経路でも気づけるようにするため。
 //
 // 以前は読み取りの要約器だけが持っており、書き込みの要約器には無かった。
 // gkill_delete_kyou / gkill_restore_kyou の targets（後から足した非 string 型の引数）が
-// まさに古スキーマで壊れる側なので、片側だけだと「同じ古さなのに読み取りでしか
+// まさに古いスキーマで正しく動かない側なので、片側だけだと「同じ古さなのに読み取りでしか
 // 知らされない」ことになる（ADR-0609 / ADR-0611）。
 func AppendStaleSchemaNoteToSummary(summary string, payload *jsonobj.Object) string {
 	if payload == nil {
@@ -177,8 +177,8 @@ const summaryWarningMaxLength = 200
 // 出なかった。要約だけを見る利用者・モデルが「本当に0件」と誤読する
 // (レビュー P1)。
 //
-//   - partial は付随データ欠落専用の印 (M-05) のままで、意味は変えない。ここは表示だけ。
-//   - warning があっても partial:false になりうる (壊れた rep の全期間 count 等) ので、
+//   - partial は付随データ欠落専用のフラグ (M-05) のままで、意味は変えない。ここは表示だけ。
+//   - warning があっても partial:false になりうる (読めない rep の全期間 count 等) ので、
 //     partial では warnings の代用にならない。両方を独立に見る。
 //   - 古スキーマ警告は AppendStaleSchemaNoteToSummary が専用文言で扱うのでここでは飛ばす。
 //   - 新しい部分成功フラグは足さない (ADR-0216)。
@@ -220,7 +220,7 @@ func AppendWarningsToSummary(summary string, payload *jsonobj.Object) string {
 // EntityNotFoundMessage は「1件を型別に引いたが見つからない」ときの文言。
 //
 // **read / write の両方から使う。** 以前は3種類に割れていて
-// （read の `Entity not found: {id}`、write の親切版、update 9本の `Kmemo not found: {id}`）、
+// （read の `Entity not found: {id}`、write の詳しい文言、update 9本の `Kmemo not found: {id}`）、
 // 同じ状況で受け取る説明が呼んだツールによって違った（実利用レビュー）。
 //
 // 取得は型別エンドポイントなので、ID が無いのか型を取り違えたのかは
@@ -230,7 +230,7 @@ func AppendWarningsToSummary(summary string, payload *jsonobj.Object) string {
 func EntityNotFoundMessage(id string, dataType any) string {
 	return "Entity not found: " + id + " (looked it up as data_type " + jsonobj.MarshalString(dataType) + "; " +
 		"the lookup is per-type, so a wrong data_type looks exactly like a wrong id. " +
-		// gkill_get_kyous を名指ししない: 書き込み専用サーバには載っていないので、
+		// gkill_get_kyous の名前は出さない: 書き込み専用サーバには載っていないので、
 		// そこで出すと「案内されたツールが無い」になる（read 側は持っている）。
 		"Confirm the entry's data_type, and check you are on the account that holds it " +
 		`(gkill_get_application_config with fields:["user_id"]), then retry.)`

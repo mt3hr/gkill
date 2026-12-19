@@ -2,12 +2,12 @@ package mcp
 
 // 編集前に読む: .claude/skills/gkill-mcp/SKILL.md
 //
-// MCP の新しい版（2026-07-28 以降）の受け口。版・能力を要求ごとの params._meta で名乗り、initialize が無い。
-// Skills 拡張（skill_resources.go）がこの版を前提にしている。
+// MCP の新しいバージョン（2026-07-28 以降）の入口。バージョン・能力を要求ごとの params._meta で宣言し、initialize が無い。
+// Skills 拡張（skill_resources.go）がこのバージョンを前提にしている。
 //
-// 同じ口（/mcp と stdio）で旧版と併存する。版の判定は IsModernPayload の1箇所で、当てはまらない要求は
-// 今までどおり HandleMessage が答える。**旧版の応答は1バイトも変えない**（golden_test.go が固定する）。
-// ツールの実行は旧版と同じ関数（runToolCall）を通すので、2つの実装にはならない（ADR-0640）。
+// 同じ入口（/mcp と stdio）で旧バージョンと併存する。バージョンの判定は IsModernPayload の1箇所で、当てはまらない要求は
+// 今までどおり HandleMessage が答える。**旧バージョンの応答は1バイトも変えない**（golden_test.go が固定する）。
+// ツールの実行は旧バージョンと同じ関数（runToolCall）を通すので、2つの実装にはならない（ADR-0640）。
 
 import (
 	"context"
@@ -19,7 +19,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// ModernProtocolVersion はこのサーバが話す新しい版。
+// ModernProtocolVersion はこのサーバが話す新しいバージョン。
 const ModernProtocolVersion = "2026-07-28"
 
 // 要求・結果の _meta に載る予約キー。
@@ -29,7 +29,7 @@ const (
 	metaServerInfo         = "io.modelcontextprotocol/serverInfo"
 )
 
-// HTTP で本文の値を写して送られてくるヘッダ。
+// HTTP で本文の値をコピーして送られてくるヘッダ。
 const (
 	headerProtocolVersion = "Mcp-Protocol-Version"
 	headerMethod          = "Mcp-Method"
@@ -46,14 +46,14 @@ const (
 	codeUnsupportedProtocolVersion = -32022
 )
 
-// 応答の鮮度（ttlMs）。スキルは AI の書き込みや画面のアップロードがすぐ反映されるよう 0、
-// ツール一覧と版の情報はプロセスが入れ替わるまで変わらないので5分。
+// 応答をキャッシュしてよい時間（ttlMs）。スキルは AI の書き込みや画面のアップロードがすぐ反映されるよう 0、
+// ツール一覧とバージョンの情報はプロセスが入れ替わるまで変わらないので5分。
 const (
 	ttlMsSkills = 0
 	ttlMsStatic = 5 * 60 * 1000
 )
 
-// modernVersionPattern は版の形（日付）。比べるのは文字列のままでよい。
+// modernVersionPattern はバージョンの形（日付）。比べるのは文字列のままでよい。
 var modernVersionPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
 func isModernVersion(version string) bool {
@@ -62,9 +62,9 @@ func isModernVersion(version string) bool {
 
 // protocolError は JSON-RPC のエラー。HTTP のときは Status で返す（stdio では使わない）。
 //
-// 400 / 404 にするのは仕様が決めているもの（封筒・ヘッダ・版の誤りと、無いメソッド）だけ。
+// 400 / 404 にするのは仕様が決めているもの（メッセージの形式・ヘッダ・バージョンの誤りと、無いメソッド）だけ。
 // 中身まで読んだうえでの「そのスキルは無い」「そのツールは無い」は 200 で返す —— クライアントは
-// 400 を見ると相手が旧版のサーバかを疑い、initialize からやり直すことがある。
+// 400 を見ると相手が旧バージョンのサーバかを疑い、initialize からやり直すことがある。
 type protocolError struct {
 	Status  int
 	Code    int
@@ -82,10 +82,10 @@ func malformed(code int, message string) *protocolError {
 	return &protocolError{Status: http.StatusBadRequest, Code: code, Message: message}
 }
 
-// IsModernPayload は新しい版の要求か。protocolHeader は MCP-Protocol-Version ヘッダの値（stdio では空）。
+// IsModernPayload は新しいバージョンの要求か。protocolHeader は MCP-Protocol-Version ヘッダの値（stdio では空）。
 //
-// 旧版のクライアントも _meta（progressToken だけ等）や旧い版名のヘッダを送るので、
-// 「新しい版を名乗ったか」だけで決める。initialize は旧版の入口なので、何が付いていても旧版。
+// 旧バージョンのクライアントも _meta（progressToken だけ等）や古いバージョン名のヘッダを送るので、
+// 「新しいバージョンを宣言したか」だけで決める。initialize は旧バージョンの入口なので、何が付いていても旧バージョン。
 func IsModernPayload(payload any, protocolHeader string) bool {
 	message, isObject := payload.(*jsonobj.Object)
 	if !isObject || message == nil {
@@ -106,13 +106,13 @@ func IsModernPayload(payload any, protocolHeader string) bool {
 	return ok && meta != nil && meta.Has(metaProtocolVersion)
 }
 
-// HandleModernMessage は新しい版のメッセージ1件を処理し、応答と HTTP のステータスを返す。
+// HandleModernMessage は新しいバージョンのメッセージ1件を処理し、応答と HTTP のステータスを返す。
 // header は HTTP のヘッダで、本文と食い違えば断る。stdio では nil。通知には nil と 202。
 func (s *Server) HandleModernMessage(goCtx context.Context, payload any, header http.Header, ctx *RequestContext) (*jsonobj.Object, int) {
 	rc := s.requestContextOrCurrent(ctx)
 	message, isObject := payload.(*jsonobj.Object)
 	if !isObject || message == nil {
-		// バッチは新しい版で無くなった
+		// バッチは新しいバージョンで無くなった
 		return modernErrorResponse(nil, malformed(codeInvalidRequest, "Invalid Request: the body must be a single JSON-RPC message")), http.StatusBadRequest
 	}
 	var id any
@@ -141,19 +141,19 @@ func modernErrorResponse(id any, err *protocolError) *jsonobj.Object {
 	return jsonobj.Obj("jsonrpc", "2.0", "id", id, "error", body)
 }
 
-// completeResult は新しい版の全結果に要る欄（resultType と、名乗りの serverInfo）を足す。
+// completeResult は新しいバージョンの全結果に要る欄（resultType と、サーバの名前を示す serverInfo）を足す。
 func (s *Server) completeResult(result *jsonobj.Object) *jsonobj.Object {
 	result.Set("resultType", "complete")
 	result.Set("_meta", jsonobj.Obj(metaServerInfo, s.serverInfo()))
 	return result
 }
 
-// cacheable は応答に鮮度の欄を足す。内容は利用者ごとに違いうるので、共有の控えには置かせない。
+// cacheable は応答にキャッシュしてよい時間の欄を足す。内容は利用者ごとに違いうるので、共有キャッシュには保存させない。
 func cacheable(result *jsonobj.Object, ttlMs int) *jsonobj.Object {
 	return result.Set("ttlMs", ttlMs).Set("cacheScope", "private")
 }
 
-// handleModernRequest は封筒を検査してメソッドへ振り分ける。通知なら nil, nil。
+// handleModernRequest はメッセージの形式を検査してメソッドへ振り分ける。通知なら nil, nil。
 func (s *Server) handleModernRequest(goCtx context.Context, message *jsonobj.Object, header http.Header, rc *RequestContext) (*jsonobj.Object, *protocolError) {
 	method, _ := message.String("method")
 	if message.Value("jsonrpc") != "2.0" || method == "" {
@@ -212,8 +212,8 @@ func (s *Server) handleModernRequest(goCtx context.Context, message *jsonobj.Obj
 	return nil, &protocolError{Status: http.StatusNotFound, Code: codeMethodNotFound, Message: "Method not found: " + method}
 }
 
-// discoverResult は server/discover の中身。Skills 拡張を名乗るには resources も要る（仕様の MUST）。
-// directoryRead は名乗らない（skills/list が全ファイルを載せるので、フォルダの一覧は要らない）。
+// discoverResult は server/discover の中身。Skills 拡張を宣言するには resources も要る（仕様の MUST）。
+// directoryRead は宣言しない（skills/list が全ファイルを載せるので、フォルダの一覧は要らない）。
 func (s *Server) discoverResult() *jsonobj.Object {
 	return jsonobj.Obj(
 		"supportedVersions", jsonobj.Strings(ModernProtocolVersion),
@@ -242,7 +242,7 @@ func rejectUnknownCursor(params *jsonobj.Object) *protocolError {
 	return nil
 }
 
-// checkModernMeta は params._meta の必須欄を検査し、名乗った版を返す。
+// checkModernMeta は params._meta の必須欄を検査し、宣言されたバージョンを返す。
 func checkModernMeta(params *jsonobj.Object) (string, *protocolError) {
 	meta, _ := params.Object("_meta")
 	if meta == nil {
@@ -258,7 +258,7 @@ func checkModernMeta(params *jsonobj.Object) (string, *protocolError) {
 	return version, nil
 }
 
-// checkModernHeaders は HTTP のヘッダが本文の写しになっているかを見る。
+// checkModernHeaders は HTTP のヘッダが本文のコピーになっているかを見る。
 // 途中の中継がヘッダで振り分け、こちらが本文で動くと、別の要求として通ってしまうため（仕様の MUST）。
 func checkModernHeaders(header http.Header, version string, method string, params *jsonobj.Object) *protocolError {
 	if protocolErr := matchHeader(header, headerProtocolVersion, version, false); protocolErr != nil {
@@ -302,7 +302,7 @@ func matchHeader(header http.Header, key string, want string, encoded bool) *pro
 	return nil
 }
 
-// decodeHeaderValue は "=?base64?…?=" の形なら復号する。それ以外はそのまま。
+// decodeHeaderValue は "=?base64?…?=" の形ならデコードする。それ以外はそのまま。
 func decodeHeaderValue(value string) (string, bool) {
 	const prefix, suffix = "=?base64?", "?="
 	if len(value) < len(prefix)+len(suffix) || !strings.HasPrefix(value, prefix) || !strings.HasSuffix(value, suffix) {

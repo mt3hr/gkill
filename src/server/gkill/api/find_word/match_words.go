@@ -1,6 +1,6 @@
-// Package find_word はワード検索（FindQuery.Words / NotWords / WordsAnd）の Go 側の照合規則。
+// Package find_word はワード検索（FindQuery.Words / NotWords / WordsAnd）の Go 側の判定規則。
 //
-// 編集前に読む: .claude/skills/gkill-find-query/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-find-query/SKILL.md（この領域で必ず守る条件をまとめたもの）
 //
 // ここに置く理由: 同じ規則を gkill 本体（dao/reps の IDF・git・プラグイン型別アダプタ）と
 // プラグイン SDK（plugin/sdk の Query.MatchText）の両方が使う。
@@ -19,9 +19,9 @@
 //     無関係な記録が「ランダムに」出る（1文字なら ~86%、3文字なら ~0.7% の UUID が当たる）。
 //     前方一致にしても短い語は先頭に当たる（1文字なら 1/16）。気分の `8` で git のコミットが
 //     出てくる、という利用者報告があり、7文字未満の語では ID を見ないことにした。
-//     UUID 丸ごとの貼り付けと git の短縮ハッシュ（既定7文字）はそのまま引ける。
+//     UUID 丸ごとの貼り付けと git の短縮ハッシュ（デフォルト7文字）はそのまま見つかる。
 //   - 除外語は「text に含まない」だけ。ID は見ない（同じ理由で `-1` が無関係な記録を消していた）。
-//   - id が空文字なら ID 照合をしない（find.FindQuery.WordsSkipIDMatch と対。除外語を肯定語として
+//   - id が空文字なら ID を見ない（find.FindQuery.WordsSkipIDMatch と組で使う。除外語を肯定語として
 //     再検索する内部クエリ用）。
 //   - 肯定語が空のときは肯定条件なしとして扱い、AND・OR どちらでも通す。
 //     除外語はいずれか1語でも含まれていれば不一致。
@@ -34,7 +34,7 @@ import (
 
 // MinIDPrefixMatchLength は ID の前方一致を見る語の最短の文字数（rune 数）。
 //
-// git の短縮ハッシュの既定長（7）に合わせてある。これより短い語は本文にしか当たらない。
+// git の短縮ハッシュのデフォルト長（7）に合わせてある。これより短い語は本文にしか当たらない。
 // SQL 側（dao/sqlite3impl.GenerateFindSQLCommon）も IsIDPrefixMatchWord で同じ判定をするので、
 // 値を変えるときはここだけを変えればよい。
 const MinIDPrefixMatchLength = 7
@@ -51,7 +51,7 @@ func IsIDPrefixMatchWord(word string) bool {
 //
 // 以前はこの判定が各リポジトリに直接書かれており、除外語のループが
 // match = strings.Contains(...) と代入になっていたため、
-// 「除外語を含まない」行まで不一致として落としていた。
+// 「除外語を含まない」行まで不一致として除外していた。
 // 除外語を1語でも指定すると全件0件になるのがその症状。
 // 同様に OR 検索の分岐が match = false から始まっていたため、
 // 除外語だけを指定した検索（肯定語が空）も必ず0件になっていた。
@@ -94,7 +94,7 @@ func matchLoweredWord(loweredText string, loweredID string, loweredWord string) 
 // LowerWords は検索語を小文字化した新しいスライスを返します。空なら nil。
 //
 // query は全リポジトリで共有されているので、スライスの中身を直接書き換えると
-// 並列に走っている他リポジトリの検索語まで小文字化して壊してしまう。必ず複製すること。
+// 並列に走っている他リポジトリの検索語まで小文字に書き換えてしまう。必ず複製すること。
 func LowerWords(words []string) []string {
 	if len(words) == 0 {
 		return nil
@@ -106,13 +106,13 @@ func LowerWords(words []string) []string {
 	return lowered
 }
 
-// NormalizeWords は検索語の前後の空白（全角スペース U+3000 を含む）を落とし、空になった語を捨てた
+// NormalizeWords は検索語の前後の空白（全角スペース U+3000 を含む）を取り除き、空になった語を捨てた
 // 新しいスライスを返します。nil は nil のまま、非nil は空になっても非nil のまま返します
-// （FindQuery の「nil=フィルタ未使用 / 非nil空=語なし」の区別を壊さないため）。
+// （FindQuery の「nil=フィルタ未使用 / 非nil空=語なし」の区別を保つため）。
 //
 // 空文字の語を通すと、SQL では LIKE '%%' が全件に一致し、除外語なら全件が消える。
 // Go 側でも strings.Contains(x, "") は常に真。画面のパーサは空語を作らないが、
-// MCP や API の直叩きでは届くので、サーバ側の入口（FindQuery.WithNormalizedWords）とプラグイン SDK の
+// MCP や API を直接呼び出すと届くので、サーバ側の入口（FindQuery.WithNormalizedWords）とプラグイン SDK の
 // 両方でこれを通す。
 func NormalizeWords(words []string) []string {
 	if words == nil {

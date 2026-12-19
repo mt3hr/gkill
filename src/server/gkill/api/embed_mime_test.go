@@ -1,8 +1,8 @@
 package api
 
 // embed.go の init() が登録するMIME型を固定する。
-// 登録行を落としても go build / go vet は通り、
-// 「manifest が text/plain で配られる」形で静かに壊れるため、ここでしか気付けない。
+// 登録行を消しても go build / go vet は通り、
+// 「manifest が text/plain で配られる」ようになるため、このテストでしか気付けない。
 
 import (
 	"mime"

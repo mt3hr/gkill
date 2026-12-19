@@ -57,16 +57,16 @@ var (
 	setupPluginArchive string
 )
 
-// SetupCmd は Windows インストーラーがファイルを写したあとの手順を、決まった順で全部行う。
+// SetupCmd は Windows インストーラーがファイルをコピーしたあとの手順を、決まった順で全部行う。
 //
 //  1. migrate（データの形の移行。ADR-0224）
 //  2. ログオン時タスクの登録
 //  3. 同梱プラグインを揃える（サーバが止まっているうちに。動いていると exe を上書きできない）
 //  4. タスクを起動し、サーバが応答するまで待つ
-//  5. アカウントを作る（起動中のサーバの既存 API を叩く HTTP クライアント。DB は直接書かない）
+//  5. アカウントを作る（起動中のサーバの既存 API を呼び出す HTTP クライアント。DB は直接書かない）
 //  6. AI アプリへの登録（--ai_clients を渡されたときだけ。ai_clients.go。ADR-1005）
 //
-// どれも冪等で、修復・更新ではインストールと同じ手順をもう一度通す。順序はここ（Go）が持ち、インストーラーの Pascal には持たせない。
+// どれも何度実行しても同じ結果になり、修復・更新ではインストールと同じ手順をもう一度通す。順序はここ（Go）が持ち、インストーラーの Pascal には持たせない。
 // documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md
 var SetupCmd = &cobra.Command{
 	Use:           "setup",
@@ -139,21 +139,21 @@ var SetupCmd = &cobra.Command{
 }
 
 func init() {
-	SetupCmd.Flags().StringVar(&setupAccount, "account", setupAccountKeep, "アカウントの作り方: quick（Windows の利用者名で作り、パスワードなしの印を付ける） / custom（--account_file の内容で作る） / keep（触らない）")
+	SetupCmd.Flags().StringVar(&setupAccount, "account", setupAccountKeep, "アカウントの作り方: quick（Windows の利用者名で作り、パスワードなしで入れる設定にする） / custom（--account_file の内容で作る） / keep（変えない）")
 	SetupCmd.Flags().StringVar(&setupAccountFile, "account_file", "", "custom の入力（key=value の行。user_id / password / admin_password / passwordless_local_login）。読んだら消す")
-	SetupCmd.Flags().StringVar(&setupPlugins, "plugins", pluginSelectionKeep, "同梱プラグイン: keep（入っているものを入れ替えるだけ） / none（同梱のものを全部外す） / 名前のカンマ区切り（それに揃える）")
-	SetupCmd.Flags().StringVar(&setupComponents, "components", "", "インストーラーで選ばれたコンポーネント（WizardSelectedComponents のまま。plugins\\<名前> だけを拾い、それに揃える）")
-	SetupCmd.Flags().StringVar(&setupPluginLang, "plugin_language", "", "同梱プラグインの表示の言語（ja / en / zh / ko / es / fr / de）。置いたプラグインの config.json に language が無いときだけ書く（あれば利用者の選択を残す）。渡さなければ書かない")
-	SetupCmd.Flags().StringVar(&setupPluginArchive, "plugin_archive_sources", "", "ログを読む同梱プラグインに、取り込み元のログをプラグインのフォルダへ保管させるか（on / off）。置いたプラグインのうち対応するものの config.json の archive_sources を上書きする。渡さなければ書かない（雛形の既定はオン）")
-	SetupCmd.Flags().StringVar(&setupPluginsFrom, "plugins_from", "", "同梱プラグインの置き場（既定はこの exe の隣の plugins/）")
-	SetupCmd.Flags().StringVar(&setupAIClients, "ai_clients", "", "MCP サーバを登録する AI アプリ（ai_clients の --clients と同じ名前のカンマ区切り）。渡すと、選ばなかったアプリからは gkill が書いたままの項を外す。渡さなければ触らない")
+	SetupCmd.Flags().StringVar(&setupPlugins, "plugins", pluginSelectionKeep, "同梱プラグイン: keep（入っているものを入れ替えるだけ） / none（同梱のものを全部外す） / 名前のカンマ区切り（指定したものだけにする）")
+	SetupCmd.Flags().StringVar(&setupComponents, "components", "", "インストーラーで選ばれたコンポーネント（WizardSelectedComponents のまま。plugins\\<名前> だけを取り出し、選ばれたとおりにする）")
+	SetupCmd.Flags().StringVar(&setupPluginLang, "plugin_language", "", "同梱プラグインの表示の言語（ja / en / zh / ko / es / fr / de）。置いたプラグインの config.json に language が無いときだけ書く（あれば利用者の選択を残す）。省略すると書かない")
+	SetupCmd.Flags().StringVar(&setupPluginArchive, "plugin_archive_sources", "", "ログを読む同梱プラグインに、取り込み元のログをプラグインのフォルダへ保管させるか（on / off）。置いたプラグインのうち対応するものの config.json の archive_sources を上書きする。省略すると書かない（雛形のデフォルトはオン）")
+	SetupCmd.Flags().StringVar(&setupPluginsFrom, "plugins_from", "", "同梱プラグインのフォルダ（デフォルトはこの exe の隣の plugins/）")
+	SetupCmd.Flags().StringVar(&setupAIClients, "ai_clients", "", "MCP サーバを登録する AI アプリ（ai_clients の --clients と同じ名前のカンマ区切り）。渡すと、選ばなかったアプリからは gkill が書いたままの設定項目を外す。省略すると何も変えない")
 	SetupCmd.Flags().StringVar(&setupAIKind, "ai_kind", "read", "AI に許す操作: read（読み取りだけ） / readwrite（読み書き）")
 	SetupCmd.Flags().StringVar(&autostartTaskName, "task_name", defaultAutostartTaskName, "ログオン時タスクの名前")
-	SetupCmd.Flags().StringVar(&autostartLauncher, "launcher", "", "タスクが起動する gkill_launcher.exe（既定はこの exe の隣）")
+	SetupCmd.Flags().StringVar(&autostartLauncher, "launcher", "", "タスクが起動する gkill_launcher.exe（デフォルトはこの exe の隣）")
 }
 
 // pluginSelectionFromComponents はインストーラーの選択（"main,plugins,plugins\gkill_plugin_codex" のような並び）から
-// 同梱プラグインの名前だけを拾う。Inno はコンポーネント名を小文字で返すので、同梱プラグインの名前（manifest の name）が小文字であることを前提にする
+// 同梱プラグインの名前だけを取り出す。Inno はコンポーネント名を小文字で返すので、同梱プラグインの名前（manifest の name）が小文字であることを前提にする
 // （ビルドが小文字でない名前を止める）。何も選ばれていなければ「同梱のものを全部外す」（none と同じ）。
 func pluginSelectionFromComponents(components string) pluginSelection {
 	names := []string{}
@@ -189,11 +189,11 @@ type setupRunOptions struct {
 	InitPluginConf initPluginConfigFunc
 	// PluginArchive は置いた同梱プラグインの archive_sources に書く値（on / off。"" なら書かない）。setup_plugin_archive.go
 	PluginArchive string
-	// PrintPluginConf はプラグインの既定の config.json を読む（--gkill-print-config。保管に対応するかを見る）
+	// PrintPluginConf はプラグインのデフォルトの config.json を読む（--gkill-print-config。保管に対応するかを見る）
 	PrintPluginConf printPluginConfigFunc
 
 	Autostart setupAutostart
-	// Migrate はデータの形の移行（段1の migrate と同じ）
+	// Migrate はデータの形式の移行（手順1の migrate と同じ）
 	Migrate func(ctx context.Context, out io.Writer) error
 	// WaitServer はサーバが応答するまで待ち、宛先を返す
 	WaitServer func(ctx context.Context) (*LocalServerEndpoint, error)
@@ -212,7 +212,7 @@ type setupAccountInput struct {
 	UserID        string
 	Password      string
 	AdminPassword string
-	// Passwordless は、この実行で作ったアカウントに「同じ PC からならパスワードなし」の印を付けるか（ADR-0715）
+	// Passwordless は、この実行で作ったアカウントに「同じ PC からならパスワードなし」のフラグを付けるか（ADR-0715）
 	Passwordless bool
 }
 
@@ -243,7 +243,7 @@ func runSetup(ctx context.Context, opts setupRunOptions, out io.Writer) error {
 		}
 	}
 
-	// インストーラーはファイルを写す前に止めているが、setup を単独で流したときのためにここでも止める（止まっていれば何もしない）。
+	// インストーラーはファイルをコピーする前に止めているが、setup を単独で実行したときのためにここでも止める（止まっていれば何もしない）。
 	// 動いたままだと migrate が止まり、プラグインの exe も上書きできない
 	fmt.Fprintln(out, "== gkill を止める")
 	if err := opts.Autostart.Stop(ctx, out); err != nil {
@@ -299,7 +299,7 @@ func runSetup(ctx context.Context, opts setupRunOptions, out io.Writer) error {
 	return aiErr
 }
 
-// setupAIClientsStep は setup の AI 連携の段を作る。入力の誤り（知らないアプリ名・種別）は、何かを変える前に止める。
+// setupAIClientsStep は setup の AI 連携の手順を作る。入力の誤り（未対応のアプリ名・種別）は、何かを変える前にエラーにする。
 func setupAIClientsStep(list string, kind string) (func(ctx context.Context, endpoint *LocalServerEndpoint, out io.Writer) error, error) {
 	selected, err := newAIClientsManagerFromOptions(io.Discard).parseClients(list)
 	if err != nil {
@@ -352,18 +352,18 @@ func resolveSetupAccountInput(opts setupRunOptions) (*setupAccountInput, error) 
 		}, nil
 	case setupAccountCustom:
 		if opts.AccountFile == "" {
-			return nil, errors.New("--account custom には --account_file が要ります")
+			return nil, errors.New("--account custom には --account_file が必要です")
 		}
 		input, err := readSetupAccountFile(opts.AccountFile)
 		removeSetupAccountFile(opts.AccountFile)
 		if err != nil {
 			return nil, err
 		}
-		// パスワードなしの印を付けるなら、パスワードは決めなくてよい。クイックと同じく「誰も知らないパスワード」を設定して捨てる
-		// （パスワード未設定ではなく乱数にするのは、リセット待ちの利用者をログインから弾く不変条件を崩さないため。ADR-0715）
+		// パスワードなしのフラグを付けるなら、パスワードは決めなくてよい。クイックと同じく「誰も知らないパスワード」を設定して捨てる
+		// （パスワード未設定ではなく乱数にするのは、リセット待ちの利用者を必ずログインできないようにするという条件を守るため。ADR-0715）
 		if input.Password == "" {
 			if !input.Passwordless {
-				return nil, errors.New("パスワードが空です。パスワードを決めるか、この PC からはパスワードなしで入る印を付けてください")
+				return nil, errors.New("パスワードが空です。パスワードを決めるか、この PC からはパスワードなしで入る設定にしてください")
 			}
 			input.Password, err = opts.NewPassword()
 			if err != nil {
@@ -389,7 +389,7 @@ func quickSetupUserID(windowsUser string) string {
 	return name
 }
 
-// readSetupAccountFile は custom の入力（key=value の行。UTF-8。先頭の BOM は剥がす）を読む。
+// readSetupAccountFile は custom の入力（key=value の行。UTF-8。先頭の BOM は取り除く）を読む。
 func readSetupAccountFile(path string) (*setupAccountInput, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -437,7 +437,7 @@ func readSetupAccountFile(path string) (*setupAccountInput, error) {
 				return nil, fmt.Errorf("passwordless_local_login は true / false です（%q）", value)
 			}
 		default:
-			return nil, fmt.Errorf("アカウントの入力ファイルに知らない項目があります: %q", key)
+			return nil, fmt.Errorf("アカウントの入力ファイルに未対応の項目があります: %q", key)
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -489,7 +489,7 @@ func soleGeneralUserID(ctx context.Context, configDir string) (string, error) {
 // setupPluginsForUser は利用者のフォルダの同梱プラグインを --plugins に揃える。利用者が決まらない keep は何もしない。
 func setupPluginsForUser(ctx context.Context, opts setupRunOptions, userID string, out io.Writer) error {
 	if userID == "" {
-		fmt.Fprintln(out, "（入っている利用者が分からないので、プラグインには触りません）")
+		fmt.Fprintln(out, "（入っている利用者が分からないので、プラグインは変更しません）")
 		return nil
 	}
 	if opts.Plugins.Keep {
@@ -501,7 +501,7 @@ func setupPluginsForUser(ctx context.Context, opts setupRunOptions, userID strin
 	bundled, err := listBundledPlugins(opts.PluginsFrom)
 	if err != nil {
 		if opts.Plugins.Keep && errors.Is(err, os.ErrNotExist) {
-			fmt.Fprintln(out, "（同梱プラグインの置き場がありません）")
+			fmt.Fprintln(out, "（同梱プラグインのフォルダがありません）")
 			return nil
 		}
 		return err
@@ -531,10 +531,10 @@ func pluginUserDirIn(homeDir string, userID string) string {
 // setupAccounts は起動中のサーバの既存 API でアカウントを作る（初回登録画面と同じ API。DB は直接書かない）。
 //
 //   - admin が初期状態（パスワード無し・リセットトークンあり）なら、トークンを account.db から読んでパスワードを設定する。
-//     読むのはサーバへ入る前の鍵だけで、reset_password と同じ扱い（ADR-1004 の例外）
+//     読むのはサーバへ入る前に要るトークンだけで、reset_password と同じ扱い（ADR-1004 の例外）
 //   - 管理者のセッションは自己発行（issueLocalAdminSession）。quick は admin のパスワードを乱数にして捨てるので、
 //     修復のときにログインし直す手段はこれしかない
-//   - 印（ADR-0715）は、この実行で作ったアカウントにだけ付ける。既にあるアカウントの設定は変えない（管理者が外した印を戻さない）
+//   - フラグ（ADR-0715）は、この実行で作ったアカウントにだけ付ける。既にあるアカウントの設定は変えない（管理者が外したフラグを戻さない）
 func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalServerEndpoint, input setupAccountInput, out io.Writer) error {
 	adminAccount, userAccount, err := readSetupAccounts(ctx, opts.ConfigDir, input.UserID)
 	if err != nil {
@@ -563,7 +563,7 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 
 	sessionID, cleanup, err := opts.IssueAdminSess(ctx, opts.ConfigDir, endpoint.Device)
 	if err != nil {
-		return fmt.Errorf("管理者のセッションを作れませんでした: %w", err)
+		return fmt.Errorf("管理者のセッションを作成できませんでした: %w", err)
 	}
 	defer cleanup()
 	client.SessionID = sessionID
@@ -583,7 +583,7 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 			return err
 		}
 		userCreated = true
-		fmt.Fprintf(out, "利用者 %s を作りました\n", input.UserID)
+		fmt.Fprintf(out, "利用者 %s を作成しました\n", input.UserID)
 	}
 
 	if userCreated || (userAccount.PasswordHash == nil && userAccount.PasswordResetToken != nil) {
@@ -596,7 +596,7 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 		}
 		fmt.Fprintf(out, "利用者 %s のパスワードを設定しました\n", input.UserID)
 	} else {
-		fmt.Fprintf(out, "利用者 %s は既にあります（変えません）\n", input.UserID)
+		fmt.Fprintf(out, "利用者 %s は既にあります（変更しません）\n", input.UserID)
 	}
 
 	if input.Passwordless {
@@ -619,7 +619,7 @@ func setupAccounts(ctx context.Context, opts setupRunOptions, endpoint *LocalSer
 			if err := addTagResponseError("/api/update_account_passwordless_local_login", response.Errors); err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "%s に「同じ PC からならパスワードなし」の印を付けました\n", target.userID)
+			fmt.Fprintf(out, "%s に「同じ PC からならパスワードなし」を有効にしました\n", target.userID)
 		}
 	}
 	return nil
@@ -708,7 +708,7 @@ func currentWindowsUserName() (string, error) {
 	return current.Username, nil
 }
 
-// defaultSetupMigrate は段1の migrate と同じ手順を流す（サーバが待ち受けていれば止まる）。
+// defaultSetupMigrate は手順1の migrate と同じ処理を実行する（サーバが待ち受けていれば止まる）。
 func defaultSetupMigrate(gkillHomeDir string, configDir string) func(ctx context.Context, out io.Writer) error {
 	return func(ctx context.Context, out io.Writer) error {
 		return runMigrate(ctx, migrateRunOptions{
@@ -724,8 +724,8 @@ func defaultSetupMigrate(gkillHomeDir string, configDir string) func(ctx context
 //
 // server_config.db は読み取り専用で開き、何も書かない（resolveLocalServerEndpointReadOnly）。
 //   - ファイルができる前に開くと空の DB を作ってしまい、サーバが新規のホームと判定できなくなる
-//   - ファイルができた直後はサーバが版の行と表を作っている最中で、ここから書くとその初期化と競合する。
-//     新規のホームで、サーバのほうが UNIQUE 違反で落ちたまま待ち続けたことがある（ADR-0225）
+//   - ファイルができた直後はサーバがバージョンの行と表を作っている最中で、ここから書くとその初期化と競合する。
+//     新規のホームで、サーバのほうが UNIQUE 違反で異常終了し、setup が待ち続けたことがある（ADR-0225）
 func waitLocalServer(configDir string, timeout time.Duration) func(ctx context.Context) (*LocalServerEndpoint, error) {
 	return func(ctx context.Context) (*LocalServerEndpoint, error) {
 		deadline := time.Now().Add(timeout)
@@ -756,7 +756,7 @@ func waitLocalServer(configDir string, timeout time.Duration) func(ctx context.C
 var errServerConfigDBNotYet = errors.New("server_config.db がまだできていません")
 
 // resolveLocalServerEndpointReadOnly は ResolveLocalServerEndpoint と同じ宛先を、server_config.db を読み取り専用で開いて組み立てる。
-// 版の行も表も作らない。ファイルが無ければ os.ErrNotExist を包んだエラー、表や設定の行がまだ無ければその読み取りのエラーを返す
+// バージョンの行も表も作らない。ファイルが無ければ os.ErrNotExist を包んだエラー、表や設定の行がまだ無ければその読み取りのエラーを返す
 // （どちらも起動の途中なので、呼び出し側が待ち直す）。
 func resolveLocalServerEndpointReadOnly(ctx context.Context, configDir string) (*LocalServerEndpoint, error) {
 	serverConfigDAO, err := server_config.OpenServerConfigDAOReadOnly(filepath.Join(configDir, migration.ServerConfigDBName))

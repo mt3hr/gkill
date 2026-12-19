@@ -8,7 +8,7 @@ import (
 )
 
 // TestExportMerger_DeduplicatesAcrossColumnsAndKeepsVersions は、複数列をまとめたときに
-// 同一 (ID, UpdateTime) は1件へ畳み、同じ ID でも更新時刻が違う版は落とさずに残すこと、
+// 同一 (ID, UpdateTime) は1件へまとめ、同じ ID でも更新時刻が違うバージョンは消さずに残すこと、
 // GPSLog は (RelatedTime, Latitude, Longitude) の組で重複除去されることを確認する。
 func TestExportMerger_DeduplicatesAcrossColumnsAndKeepsVersions(t *testing.T) {
 	t1 := time.Date(2024, 1, 1, 10, 0, 0, 0, time.UTC)

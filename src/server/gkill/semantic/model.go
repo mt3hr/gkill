@@ -22,7 +22,7 @@ const (
 // FileNames はモデルのフォルダーに要るファイルの一覧。
 var FileNames = []string{ConfigFileName, TokenizerFileName, WeightsFileName}
 
-// maxWeightsHeaderBytes は重みのファイルの目次の上限。壊れたファイルで巨大な領域を取らないため。
+// maxWeightsHeaderBytes は重みのファイルの目次の上限。破損したファイルで巨大なメモリを確保しないため。
 const maxWeightsHeaderBytes = 16 << 20
 
 // config は config.json のうち計算に使う値。
@@ -356,7 +356,7 @@ func averageToUnitLength(x []float32, dim int) ([]float32, error) {
 		squares += float64(v) * float64(v)
 	}
 	if !(squares > 0) || math.IsInf(squares, 0) {
-		// 壊れた重みだと NaN になる。そのまま返すと、どの文とも「近くない」になって気付けない
+		// 重みが破損していると NaN になる。そのまま返すと、どの文とも「近くない」になって気付けない
 		return nil, errors.New("semantic model returned an invalid vector")
 	}
 	scale := float32(1 / math.Sqrt(squares))

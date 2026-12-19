@@ -25,17 +25,17 @@ func makeNotificationWithDistinctAuditFields(id, targetID, content string) Notif
 	return n
 }
 
-// assertNotificationAuditFieldsRoundTripOnAllReads は通知を1件足し、読み取り口5つすべてで
-// 作成・更新の欄6つが入れ替わらずに戻ることを確かめる（assertAuditFieldsRoundTrip の通知版）。
+// assertNotificationAuditFieldsRoundTripOnAllReads は通知を1件足し、読み取り関数5つすべてで
+// 作成・更新の欄6つが入れ替わらずに戻ることを確かめる（assertAuditFieldsRoundTrip の通知用）。
 //
-// 通知の実 rep とキャッシュ版は SELECT が CREATE_USER, CREATE_DEVICE の順なのに rows.Scan が
+// 通知の実 rep とキャッシュ実装は SELECT が CREATE_USER, CREATE_DEVICE の順なのに rows.Scan が
 // (CreateDevice, CreateUser) の順で、読むたびに作成者と作成端末が入れ替わっていた。読んだ値を
-// そのまま新しい版として書き戻す経路（通知の編集・連鎖削除・MCP の更新/削除/復元）では入れ替わりが保存される。
+// そのまま新しいバージョンとして書き戻す経路（通知の編集・連鎖削除・MCP の更新/削除/復元）では入れ替わりが保存される。
 func assertNotificationAuditFieldsRoundTripOnAllReads(t *testing.T, repo NotificationRepository) {
 	t.Helper()
 	ctx := context.Background()
 
-	n := makeNotificationWithDistinctAuditFields("notif-audit", "target-audit", "作成・更新の欄の往復")
+	n := makeNotificationWithDistinctAuditFields("notif-audit", "target-audit", "作成・更新の欄の読み戻し")
 	if err := repo.AddNotificationInfo(ctx, n); err != nil {
 		t.Fatalf("AddNotificationInfo failed: %v", err)
 	}
@@ -171,9 +171,9 @@ func TestNotificationGetHistories(t *testing.T) {
 }
 
 // GetNotificationsBetweenNotificationTime は通知スケジューラが
-// 「これから飛ばす通知」を拾うための唯一の入口。
-// 以前は全版が返っていたので、通知時刻を後ろへずらしても
-// 旧版の通知時刻がそのまま残り、消したはずの時刻で通知が飛んでいた。
+// 「これから飛ばす通知」を取り出す唯一の入口。
+// 以前は全バージョンが返っていたので、通知時刻を後ろへずらしても
+// 旧バージョンの通知時刻がそのまま残り、消したはずの時刻で通知が飛んでいた。
 // 今は最新版だけを見る(onlyLatestData固定true)。
 func TestNotificationGetBetweenNotificationTimeSeesOnlyLatestVersion(t *testing.T) {
 	repo := newTempNotificationRepo(t)
@@ -182,25 +182,25 @@ func TestNotificationGetBetweenNotificationTimeSeesOnlyLatestVersion(t *testing.
 	windowStart := testTime().Add(-1 * time.Hour)
 	windowEnd := testTime().Add(1 * time.Hour)
 
-	// 範囲内 → 範囲外へ通知時刻を動かした通知。最新版は範囲外なので拾ってはいけない
+	// 範囲内 → 範囲外へ通知時刻を動かした通知。最新版は範囲外なので取り出してはいけない
 	movedOut1 := makeNotification("notif-between-moved", "target-between", "範囲内の初版")
 	if err := repo.AddNotificationInfo(ctx, movedOut1); err != nil {
 		t.Fatalf("AddNotificationInfo(v1) failed: %v", err)
 	}
-	movedOut2 := makeNotification("notif-between-moved", "target-between", "範囲外へ動かした新版")
+	movedOut2 := makeNotification("notif-between-moved", "target-between", "範囲外へ動かした新バージョン")
 	movedOut2.UpdateTime = movedOut1.UpdateTime.Add(time.Hour)
 	movedOut2.NotificationTime = testTime().Add(24 * time.Hour)
 	if err := repo.AddNotificationInfo(ctx, movedOut2); err != nil {
 		t.Fatalf("AddNotificationInfo(v2) failed: %v", err)
 	}
 
-	// 範囲外 → 範囲内へ動かした通知。最新版が範囲内なので拾わなければいけない
+	// 範囲外 → 範囲内へ動かした通知。最新版が範囲内なので取り出さなければいけない
 	movedIn1 := makeNotification("notif-between-movedin", "target-between", "範囲外の初版")
 	movedIn1.NotificationTime = testTime().Add(24 * time.Hour)
 	if err := repo.AddNotificationInfo(ctx, movedIn1); err != nil {
 		t.Fatalf("AddNotificationInfo(v1) failed: %v", err)
 	}
-	movedIn2 := makeNotification("notif-between-movedin", "target-between", "範囲内へ動かした新版")
+	movedIn2 := makeNotification("notif-between-movedin", "target-between", "範囲内へ動かした新バージョン")
 	movedIn2.UpdateTime = movedIn1.UpdateTime.Add(time.Hour)
 	if err := repo.AddNotificationInfo(ctx, movedIn2); err != nil {
 		t.Fatalf("AddNotificationInfo(v2) failed: %v", err)
@@ -216,10 +216,10 @@ func TestNotificationGetBetweenNotificationTimeSeesOnlyLatestVersion(t *testing.
 		gotIDs[notification.ID] = true
 	}
 	if gotIDs["notif-between-moved"] {
-		t.Errorf("通知時刻を範囲外へ動かした旧版が拾われた: got %d件", len(results))
+		t.Errorf("通知時刻を範囲外へ動かした旧バージョンが取り出された: got %d件", len(results))
 	}
 	if !gotIDs["notif-between-movedin"] {
-		t.Errorf("通知時刻を範囲内へ動かした最新版が拾われていない: got %d件", len(results))
+		t.Errorf("通知時刻を範囲内へ動かした最新版が取り出されていない: got %d件", len(results))
 	}
 	if len(results) != 1 {
 		t.Errorf("最新版だけなら1件のはず: got %d件", len(results))

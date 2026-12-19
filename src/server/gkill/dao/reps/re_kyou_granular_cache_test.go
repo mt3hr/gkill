@@ -127,8 +127,8 @@ func TestGkillRepositories_UpdateCacheBuildsReKyouOnFirstPass(t *testing.T) {
 	if err := repositories.UpdateCache(ctx); err != nil {
 		t.Fatalf("UpdateCache() error: %v", err)
 	}
-	// 永続化用スナップショットで1回だけ。Phase2後とReKyou後に永続化処理が走っても1回であること。
-	// （キャッシュ版ReKyouの再構築はターゲット解決前の生データを入れるので、ここでは表を読まない。
+	// 保存用スナップショットで1回だけ。Phase2後とReKyou後に保存処理が走っても1回であること。
+	// （キャッシュ実装のReKyouの再構築はターゲット解決前のデータを入れるので、ここでは表を読まない。
 	// 以前は再構築のターゲット解決がリポジトリ群の複製へ全件を読み込み、もう1回数えていた）
 	if countingDAO.getAllCount != 1 {
 		t.Fatalf("GetAllLatestDataRepositoryAddresses() count = %d, want 1", countingDAO.getAllCount)
@@ -228,7 +228,7 @@ func TestReKyouHistoriesByGranularRepNameWithCachedRepo(t *testing.T) {
 //
 // FindKyous は参照先の LatestDataRepositoryAddress.IsDeleted を見てReKyouを結果から外しますが、
 // GetReKyousByTargetID はそのフィルタを持ちません。Kyou削除の連鎖処理が削除の前後どちらからでも
-// 残骸を辿れるようにするための、意図的な差です。ここを揃えてしまうと連鎖が途切れます。
+// 残った記録をたどれるようにするための、意図的な差です。ここを揃えてしまうと連鎖が途切れます。
 func TestReKyouGetReKyousByTargetIDReturnsEvenIfTargetDeleted(t *testing.T) {
 	ctx := context.Background()
 	old := gkill_options.CacheReKyouReps
@@ -255,7 +255,7 @@ func TestReKyouGetReKyousByTargetIDReturnsEvenIfTargetDeleted(t *testing.T) {
 
 	// 参照先Kmemoを論理削除する。
 	// アドレス表の更新まで含めて usecase.UpdateKmemo と同じことをする（repへの追記だけでは
-	// LatestDataRepositoryAddress.IsDeleted が立たず、参照先削除フィルタが効かない）
+	// LatestDataRepositoryAddress.IsDeleted が true にならず、参照先削除フィルタが働かない）
 	deletedKmemo := makeKmemo(targetID, "target content")
 	deletedKmemo.IsDeleted = true
 	deletedKmemo.UpdateTime = deletedKmemo.UpdateTime.Add(time.Hour)
@@ -300,12 +300,12 @@ func TestReKyouGetReKyousByTargetIDReturnsEvenIfTargetDeleted(t *testing.T) {
 	}
 }
 
-// 再構築（UpdateCache）のあとも、リポストの削除の版がキャッシュに残ること。
+// 再構築（UpdateCache）のあとも、リポストの削除のバージョンがキャッシュに残ること。
 //
-// キャッシュ版の UpdateCache が下層の FindReKyou で入れ直していた間は、IsDeleted の版を版ごとに捨てていたので、
-// 再構築のたびに削除したリポストが削除前の版に戻って見えていた（履歴から削除が消え、MCP の復元が
-// 「削除されていない」で効かず、連鎖削除の逆引きが削除済みのリポストを拾い直して削除の版を積み直す）。
-// MiReKyou と同じく、ターゲット解決前の生データ（GetReKyousAllLatest）を入れる。
+// キャッシュ実装の UpdateCache が下層の FindReKyou で入れ直していた間は、IsDeleted のバージョンをすべて捨てていたので、
+// 再構築のたびに削除したリポストが削除前のバージョンに戻って見えていた（履歴から削除が消え、MCP の復元が
+// 「削除されていない」で実行できず、連鎖削除の逆引きが削除済みのリポストをまた見つけて削除のバージョンを追加し直す）。
+// MiReKyou と同じく、ターゲット解決前のデータ（GetReKyousAllLatest）を入れる。
 func TestGkillRepositories_UpdateCacheKeepsDeletedReKyouVersions(t *testing.T) {
 	ctx := context.Background()
 	old := gkill_options.CacheReKyouReps
@@ -317,7 +317,7 @@ func TestGkillRepositories_UpdateCacheKeepsDeletedReKyouVersions(t *testing.T) {
 	// newGranularReKyouFixture が作るKmemoのID
 	targetID := "shared-target"
 
-	// 2版（別rep）に続けて、削除の版を書き込み先repへ積む
+	// 2つのバージョン（別rep）に続けて、削除のバージョンを書き込み先repへ追加する
 	deletedReKyou := makeReKyou(sharedID, targetID)
 	deletedReKyou.IsDeleted = true
 	deletedReKyou.UpdateTime = deletedReKyou.UpdateTime.Add(2 * time.Hour)
@@ -348,7 +348,7 @@ func TestGkillRepositories_UpdateCacheKeepsDeletedReKyouVersions(t *testing.T) {
 		t.Fatalf("GetReKyouHistoriesByRepName() len = %d, want 3 (the deleted version must stay in the cache)", len(histories))
 	}
 
-	// 連鎖削除の逆引きは、削除済みのリポストを拾わない
+	// 連鎖削除の逆引きは、削除済みのリポストを対象にしない
 	byTarget, err := repositories.GetReKyousByTargetID(ctx, targetID)
 	if err != nil {
 		t.Fatalf("GetReKyousByTargetID() error: %v", err)
@@ -357,7 +357,7 @@ func TestGkillRepositories_UpdateCacheKeepsDeletedReKyouVersions(t *testing.T) {
 		t.Fatalf("GetReKyousByTargetID() len = %d, want 0 after deleting the rekyou", len(byTarget))
 	}
 
-	// キャッシュから計算する最新版アドレスも削除の版を指す
+	// キャッシュから計算する最新版アドレスも削除のバージョンを指す
 	addrs, err := repositories.ReKyouReps.GetLatestDataRepositoryAddress(ctx, false)
 	if err != nil {
 		t.Fatalf("GetLatestDataRepositoryAddress() error: %v", err)
@@ -380,9 +380,9 @@ func TestGkillRepositories_UpdateCacheKeepsDeletedReKyouVersions(t *testing.T) {
 // UpdateCacheを続けて2回回したとき、2回目は最新版アドレスを1件も書き直さないこと。
 //
 // 最新版アドレス表への書き込みは UpdateCache のクロージャ1箇所だけで、
-// そこが「表に無い」か「表のものより新しい」ものだけを選ぶ約束になっている。
+// そこが「表に無い」か「表のものより新しい」ものだけを選ぶ取り決めになっている。
 // この選別を外すと、データが1件も変わっていない定期更新でも
-// 全件ぶんの DELETE+INSERT が走り、共有の書き込みロックを握り続けてしまう。
+// 全件ぶんの DELETE+INSERT が走り、共有の書き込みロックを保持し続けてしまう。
 //
 // 全件読み込みが1回で済むことは TestGkillRepositories_UpdateCacheBuildsReKyouOnFirstPass 側で見ている。
 func TestGkillRepositories_UpdateCacheSkipsUnchangedLatestDataAddresses(t *testing.T) {

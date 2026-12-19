@@ -51,7 +51,7 @@ func prevLineIsKmemo(ctx *KFTLStatementLineContext) bool {
 }
 
 func (l *kftlKmemoStatementLine) ApplyThisLineToRequestMap(_ context.Context, requestMap *KFTLRequestMap) error {
-	// 「既知のプレフィックス＋同じ行に引数」はここへ落ちてくる。
+	// 「既知のプレフィックス＋同じ行に引数」はここで処理される。
 	// プレフィックスの判定は完全一致なので `/mood 8` は本文扱いになり、
 	// 気分記録のつもりが本文「/mood 8」のメモ1件になっていた（エラーも警告も無し）。
 	// 本文として正当な行と区別できるのはこの1点だけなので、ここで捕まえる。
@@ -113,7 +113,7 @@ func (r *kftlKmemoRequest) addKmemoLine(line string) {
 // `。タグ` の後ろに空行だけ・`、` の後ろが空行、のどれも 200「保存しました」でタブが閉じていた
 // （旧 Web の TS は ERR900012 で送信を止めていた）。
 // 判定は「全行が空白」。joinLines は ["",""] を "\n" にするので `== ""` では
-// 改行だけのメモが本文 "\n" として書かれてしまう（旧 TS の add_kmemo_line は空行を畳んでいた）。
+// 改行だけのメモが本文 "\n" として書かれてしまう（旧 TS の add_kmemo_line は空行をまとめていた）。
 // 本文があれば末尾の空行はそのまま（`メモ\n\n\n` はエラーにしない。TestAnalyze_BlankKmemoIsNotAnError）。
 func (r *kftlKmemoRequest) ValidateContent() error {
 	if strings.TrimSpace(joinLines(r.contentLines)) == "" {

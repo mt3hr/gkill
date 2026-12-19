@@ -178,7 +178,7 @@ func (m *miReKyouRepositorySQLite3Impl) FindKyous(ctx context.Context, query *fi
 			return nil, nil, err
 		}
 
-		// FindKyousは常に5射影すべてを対象にする(Miと同じ)
+		// FindKyousは常に5種類すべてを対象にする(Miと同じ)
 		sql, queryArgs, err := buildMiReKyouKyouSQL(query, repName, miReKyouTableName, false, nil)
 		if err != nil {
 			return nil, nil, err
@@ -357,7 +357,7 @@ func (m *miReKyouRepositorySQLite3Impl) GetKyou(ctx context.Context, id string, 
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -366,7 +366,7 @@ func (m *miReKyouRepositorySQLite3Impl) GetKyou(ctx context.Context, id string, 
 }
 
 func (m *miReKyouRepositorySQLite3Impl) GetKyouHistories(ctx context.Context, id string) ([]Kyou, error) {
-	// 履歴なのですべての版を返す
+	// 履歴なのですべてのバージョンを返す
 	onlyLatest := false
 	return m.getKyousByID(ctx, id, nil, &onlyLatest)
 }
@@ -520,7 +520,7 @@ func (m *miReKyouRepositorySQLite3Impl) GetMiReKyou(ctx context.Context, id stri
 		return nil, nil
 	}
 	// 最新版は UpdateTime で選ぶ。**[0] を返してはいけない** ——
-	// 行の並びは SQL の都合で決まるので、複数版が返ったときに
+	// 行の並びは SQL の都合で決まるので、複数のバージョンが返ったときに
 	// どれが最新かは保証されない（指摘 H-07。他の型別 GetXxx は全て
 	// slices.MaxFunc で揃えてあり、ここだけ取り残されていた）。
 	latest := slices.MaxFunc(mirekyous, func(a, b MiReKyou) int {
@@ -530,7 +530,7 @@ func (m *miReKyouRepositorySQLite3Impl) GetMiReKyou(ctx context.Context, id stri
 }
 
 func (m *miReKyouRepositorySQLite3Impl) GetMiReKyouHistories(ctx context.Context, id string) ([]MiReKyou, error) {
-	// 履歴なのですべての版を返す
+	// 履歴なのですべてのバージョンを返す
 	return m.getMiReKyousByID(ctx, id, nil, false)
 }
 
@@ -576,11 +576,11 @@ func (m *miReKyouRepositorySQLite3Impl) AddMiReKyouInfo(ctx context.Context, mir
 	return insertMiReKyouRow(ctx, db, mirekyou)
 }
 
-// insertMiReKyouRow は MiReKyou を1行 INSERT する。契約は AddMiReKyouInfo と同じで、書き込み先だけを引数で受ける。
+// insertMiReKyouRow は MiReKyou を1行 INSERT する。仕様は AddMiReKyouInfo と同じで、書き込み先だけを引数で受ける。
 //
 // rep 自身の接続（AddMiReKyouInfo）にも、commit_tx が書き込み rep のファイルを ATTACH した1接続の
 // トランザクション（commit_tx.go）にも同じ SQL を打てるようにするための切り出し。
-// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ壊れる）。
+// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ正しく動かなくなる）。
 func insertMiReKyouRow(ctx context.Context, db sqlite3impl.Preparer, mirekyou MiReKyou) error {
 	if strings.TrimSpace(mirekyou.TargetID) == "" {
 		return fmt.Errorf("mirekyou target id must not be empty")
@@ -610,7 +610,7 @@ func insertMiReKyouRow(ctx context.Context, db sqlite3impl.Preparer, mirekyou Mi
 	return nil
 }
 
-// GetMiReKyousAllLatest はターゲット解決を行わない生のMiReKyou(ID毎の最新)を返します。
+// GetMiReKyousAllLatest はターゲット解決を行わないそのままのMiReKyou(ID毎の最新)を返します。
 // ターゲットの存在確認やワード検索はFindMiReKyou/FindKyous側で行います。
 func (m *miReKyouRepositorySQLite3Impl) GetMiReKyousAllLatest(ctx context.Context) ([]MiReKyou, error) {
 	db, closeDB, err := m.getDBConnection(ctx)
@@ -690,11 +690,11 @@ func (m *miReKyouRepositorySQLite3Impl) GetLatestDataRepositoryAddress(ctx conte
 	return queryMiReKyouLatestDataRepositoryAddress(ctx, db, miReKyouTableName, repName)
 }
 
-// queryMiReKyouBoardNames は板名の一覧を取得します。
+// queryMiReKyouBoardNames はボード名の一覧を取得します。
 //
-// 板名は「最新版かつ未削除」のレコードからだけ集めます。
-// 全履歴を見ると、板名を打ち間違えて直したあとも旧バージョンの名前が板一覧に出続け、
-// 板ツリーへ足し直されてしまいます（Miのキャッシュ実装は元から最新版に絞っています）。
+// ボード名は「最新版かつ未削除」のレコードからだけ集めます。
+// 全履歴を見ると、ボード名を打ち間違えて直したあとも旧バージョンの名前がボード一覧に出続け、
+// ボードツリーへ足し直されてしまいます（Miのキャッシュ実装は元から最新版に絞っています）。
 // 実体テーブルとキャッシュテーブルは列定義が同じ(miReKyouColumns)なのでSQLは共通です。
 func queryMiReKyouBoardNames(ctx context.Context, db *sqllib.DB, tableName string) ([]string, error) {
 	sql := `SELECT DISTINCT BOARD_NAME FROM ` + tableName + `
@@ -894,7 +894,7 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sqllib.ErrNoRows) {
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)

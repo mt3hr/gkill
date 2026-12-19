@@ -3,28 +3,28 @@ package mcp
 // 書き込み用の gkill MCP サーバ（旧 gkill-write-server.mjs）。
 //
 // ディスパッチ（plugin → read → write）と起動処理は3サーバ共通で、
-// このファイルが持つのは「どのツールを載せ、どの名前とポートで名乗るか」という表の1行だけ。
-// 正本: server_base.go（handleToolCall）と bootstrap.go（起動）。
+// このファイルが持つのは「どのツールを載せ、どの名前とポートで動かすか」という表の1行だけ。
+// 本体: server_base.go（handleToolCall）と bootstrap.go（起動）。
 
 import "github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 
 // WriteServerReadToolNames は書き込みサーバにも載せる読み取りツール。
-// 前3つは書き込みの前に rep名 / 板名 / タグ名を引くためのもの。
+// 前3つは書き込みの前に rep名 / ボード名 / タグ名を調べるためのもの。
 // gkill_get_kyou_history は gkill_delete_kyou / gkill_restore_kyou の相棒で、
 // 「今なにを消したのか」「なにを戻そうとしているのか」を同じサーバから確かめられないと
 // 削除の取り消しが当てずっぽうになるので、ここに載せる。
 //
 // これは「載せる分の選抜集合」であって、「read ツールかどうか」の判定ではない
-// （判定は read_handlers.go の IsReadToolName が正本。Server が両方を見る）。
+// （判定は read_handlers.go の IsReadToolName で決める。Server が両方を見る）。
 var WriteServerReadToolNames = newNameSet(
-	// 接続先の確認とツール一覧の世代（schema_revision）の照合。3サーバ全部に載る。
+	// 接続先の確認とツール一覧の世代（schema_revision）の確認。3サーバ全部に載る。
 	"gkill_status",
 	// ツール説明の本文（KFTL の文法全文など）。説明文は要約なので、これも3サーバ全部に載る（ADR-0622）。
 	"gkill_get_mcp_help",
 	// 「どのアカウントへ書くのか」を書く前に確かめる手段。
 	// 3サーバが別アカウントを向いていることがあり、これが無いと
 	// 書き込み専用サーバだけが自分の接続先を答えられなかった
-	// （しかも EntityNotFoundMessage はこのツールを名指しで案内していた）。
+	// （しかも EntityNotFoundMessage はこのツールの名前を挙げて案内していた）。
 	"gkill_get_application_config",
 	"gkill_get_all_rep_names",
 	"gkill_get_mi_board_list",

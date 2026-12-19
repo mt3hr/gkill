@@ -1,7 +1,7 @@
 package reps
 
 // 検索警告コレクタ(find_warnings.go)のテスト。
-// プラグイン検索の失敗を「エラーで検索全体を落とす」のではなく
+// プラグイン検索の失敗を「エラーで検索全体を失敗させる」のではなく
 // 「警告として回収してメッセージ表示する」ための仕組み。
 
 import (
@@ -25,7 +25,7 @@ func TestFindWarnings_CollectsPluginNames(t *testing.T) {
 	}
 }
 
-// コレクタが無いcontextでは何もせず、panicもしないこと(rep直叩き・テスト経路の安全)
+// コレクタが無いcontextでは何もせず、panicもしないこと(repを直接呼ぶ場合・テスト経路の安全)
 func TestFindWarnings_NoCollectorIsNoop(t *testing.T) {
 	ctx := context.Background()
 

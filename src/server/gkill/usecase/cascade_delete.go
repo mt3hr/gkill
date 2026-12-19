@@ -20,7 +20,7 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
-// MaxCascadeDeleteDepth は参照の連鎖を辿る深さの上限。サーバの逆引きが壊れたときに無限に掘り進まないための保険で、
+// MaxCascadeDeleteDepth は参照の連鎖をたどる深さの上限。サーバの逆引きに不具合があるときに無限にたどらないための備えで、
 // 実データで届く値ではない（旧 TS 実装の max_cascade_depth と同じ）。
 const MaxCascadeDeleteDepth = 32
 
@@ -31,7 +31,7 @@ type CascadeDeletedRecord struct {
 	DataType string
 }
 
-// cascadeDeleteEntityPrefixes は data_type（射影名を含む）からエンティティ名を決める表。
+// cascadeDeleteEntityPrefixes は data_type（検索結果での data_type 名を含む）からエンティティ名を決める表。
 // mirekyou_* は "mi" で始まるので mi より先に判定する（旧 TS 実装の delete_kyou_body と同じ順）。
 var cascadeDeleteEntityPrefixes = []string{"kmemo", "kc", "urlog", "nlog", "timeis", "mirekyou", "mi", "lantana", "idf", "rekyou"}
 
@@ -55,7 +55,7 @@ type cascadeDeleteTargets struct {
 	mirekyous     []reps.MiReKyou
 }
 
-// cascadeDeleteStamp は全件に同じ値で刻む削除の印。履歴のタイムスタンプがばらけないように update_time は全件で揃える。
+// cascadeDeleteStamp は全件に同じ値で記録する削除の情報。履歴のタイムスタンプがばらけないように update_time は全件で揃える。
 type cascadeDeleteStamp struct {
 	updateTime time.Time
 	updateApp  string
@@ -64,15 +64,15 @@ type cascadeDeleteStamp struct {
 }
 
 // DeleteKyouCascade は記録1件と、それに付いているタグ・テキスト・通知、それを参照しているリポスト（ReKyou）・
-// タスク化（MiReKyou）を、参照の連鎖を辿ってまとめて論理削除します。
+// タスク化（MiReKyou）を、参照の連鎖をたどってまとめて論理削除します。
 //
-// 探索（読むだけ）と書き込みを完全に分けます。参照先を消したあとでは辿れなくなる可能性があるためです。
+// 探索（読むだけ）と書き込みを完全に分けます。参照先を消したあとではたどれなくなる可能性があるためです。
 // 探索が1つでも失敗したら何も書きません（見えていない参照元を残したまま本体だけ消すと「参照先の無いリポスト」が残る）。
 // 書き込みは全件を1つの txID で temp rep に積み、1件でも積めなければ DiscardTx、全部積めたら CommitTx します。
 // CommitTx は1つの SQLite トランザクションなので、**全部消えるか、何も消えないか**のどちらかです（ADR-0219 / ADR-0410）。
 //
-// dataType は起点の記録の種別で、射影名（mi_create / timeis_start / mirekyou_create …）でもかまいません。
-// updateApp / updateDevice は削除の版の update_app / update_device に刻む値で、空ならそれぞれ "gkill" とサーバの端末名
+// dataType は起点の記録の種別で、検索結果での data_type 名（mi_create / timeis_start / mirekyou_create …）でもかまいません。
+// updateApp / updateDevice は削除のバージョンの update_app / update_device に記録する値で、空ならそれぞれ "gkill" とサーバの端末名
 // （device）です。MCP は自分のアプリ名と "mcp" を渡します。update_user は常に userID です。
 // 戻り値は消したもの全部（起点・付随データ・参照元）です。
 func (uc *UsecaseContext) DeleteKyouCascade(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, targetID string, dataType string, updateApp string, updateDevice string) ([]CascadeDeletedRecord, []*message.GkillError, error) {
@@ -119,7 +119,7 @@ func (uc *UsecaseContext) DeleteKyouCascade(ctx context.Context, repositories *r
 		return nil, gkillErrors, nil
 	}
 
-	// 削除の版に刻む端末名。空ならサーバの端末名（Web の画面）。MCP は "mcp" を送る。
+	// 削除のバージョンに記録する端末名。空ならサーバの端末名（Web の画面）。MCP は "mcp" を送る。
 	// temp rep のキー（txID / userID / device）には device をそのまま使う。
 	stampDevice := updateDevice
 	if stampDevice == "" {
@@ -340,7 +340,7 @@ func latestReKyous(list []reps.ReKyou) []reps.ReKyou {
 	return out
 }
 
-// latestMiReKyous は latestReKyous の MiReKyou 版。
+// latestMiReKyous は latestReKyous の MiReKyou 用。
 func latestMiReKyous(list []reps.MiReKyou) []reps.MiReKyou {
 	index := map[string]int{}
 	out := []reps.MiReKyou{}
@@ -357,9 +357,9 @@ func latestMiReKyous(list []reps.MiReKyou) []reps.MiReKyou {
 	return out
 }
 
-// cascadeDeleteUpdateTime は全件に刻む update_time。UPDATE_TIME は1秒解像度で保存されるので、
-// どれかの現在の版と同じ秒に落ちると新しい版が最新と見なされず、黙って消えない。
-// そのときは、いちばん新しい現在の版の次の秒へ進める（MCP の nextUpdateTime と同じ考え方）。
+// cascadeDeleteUpdateTime は全件に記録する update_time。UPDATE_TIME は1秒解像度で保存されるので、
+// どれかの現在のバージョンと同じ秒になると新しいバージョンが最新と見なされず、エラーも出ないまま削除されない。
+// そのときは、いちばん新しい現在のバージョンの次の秒へ進める（MCP の nextUpdateTime と同じ考え方）。
 func cascadeDeleteUpdateTime(now time.Time, rootUpdateTime time.Time, targets *cascadeDeleteTargets) time.Time {
 	latest := rootUpdateTime
 	consider := func(t time.Time) {
@@ -389,7 +389,7 @@ func cascadeDeleteUpdateTime(now time.Time, rootUpdateTime time.Time, targets *c
 	return latestSecond.Add(time.Second)
 }
 
-// stageCascadeDelete は集めたものに削除の印を付けて、1つの txID で temp rep へ積む。
+// stageCascadeDelete は集めたものに削除済みのフラグを付けて、1つの txID で temp rep へ積む。
 // 付随データ → 参照元（深い方から）→ 起点の順（commit は1つのトランザクションなので順に意味は無いが、
 // 「起点は最後」の前提を読み手に崩さない）。1件でも積めなければそこで止める。
 func (uc *UsecaseContext) stageCascadeDelete(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, entity string, root any, targets *cascadeDeleteTargets, stamp cascadeDeleteStamp, txID string) []*message.GkillError {
@@ -433,7 +433,7 @@ func (uc *UsecaseContext) stageCascadeDelete(ctx context.Context, repositories *
 	return nil
 }
 
-// stageCascadeDeleteRoot は起点に削除の印を付けて積む。data_type ごとに更新のユースケースが違う。
+// stageCascadeDeleteRoot は起点に削除済みのフラグを付けて積む。data_type ごとに更新のユースケースが違う。
 func (uc *UsecaseContext) stageCascadeDeleteRoot(ctx context.Context, repositories *reps.GkillRepositories, userID, device, localeName string, entity string, root any, stamp cascadeDeleteStamp, tx *string) ([]*message.GkillError, error) {
 	switch x := root.(type) {
 	case *reps.Kmemo:

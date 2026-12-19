@@ -2,7 +2,7 @@ package mcp
 
 // OAuth の認可コード・アクセストークン・リフレッシュトークン・動的クライアント登録の
 // メモリ保管庫（旧 oauth-store.mjs）。エントリは TTL で期限切れになる。
-// リフレッシュトークンとクライアント登録は JSON ファイルへ永続化できる。
+// リフレッシュトークンとクライアント登録は JSON ファイルへ保存できる。
 //
 // ファイルの書式は Node 版と同じ（{"refreshTokens": {token: {value, expiresAt}}, "clients": {id: metadata}}、
 // expiresAt はエポックミリ秒）。既存の状態ファイルをそのまま読めなければ、
@@ -20,14 +20,14 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// 既定の TTL。
+// デフォルトの TTL。
 const (
 	TTLAuthorizationCode = 5 * time.Minute
 	TTLAccessToken       = 60 * time.Minute
 	TTLRefreshToken      = 30 * 24 * time.Hour
 )
 
-// randomBytes は乱数の読み口（テストとゴールデン再生で決定的な列に差し替える）。
+// randomBytes は乱数を読む関数（テストとゴールデンの再生では、毎回同じになる値の並びに差し替える）。
 var randomBytes = func(n int) []byte {
 	buf := make([]byte, n)
 	if _, err := rand.Read(buf); err != nil {
@@ -36,7 +36,7 @@ var randomBytes = func(n int) []byte {
 	return buf
 }
 
-// GenerateToken は推測不能な不透明トークン（64 桁の hex）を作る。
+// GenerateToken は推測できないランダムなトークン（64 桁の hex）を作る。
 func GenerateToken() string {
 	return hex.EncodeToString(randomBytes(32))
 }
@@ -51,7 +51,7 @@ type OAuthStats struct {
 
 // OAuthStore は TTL 付きのメモリ保管庫。各エントリは {value, expiresAt}。
 //
-// 4つの表は挿入順を保つため *jsonobj.Object で持つ（Node の Map と同じ順序で永続化される）。
+// 4つの表は挿入順を保つため *jsonobj.Object で持つ（Node の Map と同じ順序で保存される）。
 type OAuthStore struct {
 	mu            sync.Mutex
 	codes         *jsonobj.Object
@@ -97,7 +97,7 @@ func entryValue(entry *jsonobj.Object) *jsonobj.Object {
 	return value
 }
 
-// StartCleanup は期限切れの掃除を定期的に回す（既定 5 分）。
+// StartCleanup は期限切れの掃除を定期的に実行する（デフォルト 5 分）。
 func (s *OAuthStore) StartCleanup(interval time.Duration) {
 	if interval <= 0 {
 		interval = 5 * time.Minute
@@ -133,7 +133,7 @@ func (s *OAuthStore) StopCleanup() {
 
 // --- Authorization Codes ---
 
-// PutCode は認可コードを既定 TTL で保存する。
+// PutCode は認可コードをデフォルトの TTL で保存する。
 func (s *OAuthStore) PutCode(code string, data *jsonobj.Object) {
 	s.PutCodeWithTTL(code, data, TTLAuthorizationCode)
 }
@@ -169,7 +169,7 @@ func (s *OAuthStore) CodesLen() int {
 
 // --- Access Tokens ---
 
-// PutAccessToken はアクセストークンを既定 TTL で保存する。
+// PutAccessToken はアクセストークンをデフォルトの TTL で保存する。
 func (s *OAuthStore) PutAccessToken(token string, data *jsonobj.Object) {
 	s.PutAccessTokenWithTTL(token, data, TTLAccessToken)
 }
@@ -212,7 +212,7 @@ func (s *OAuthStore) DeleteAccessToken(token string) {
 
 // --- Refresh Tokens ---
 
-// PutRefreshToken はリフレッシュトークンを既定 TTL で保存し、ファイルへ書く。
+// PutRefreshToken はリフレッシュトークンをデフォルトの TTL で保存し、ファイルへ書く。
 func (s *OAuthStore) PutRefreshToken(token string, data *jsonobj.Object) {
 	s.PutRefreshTokenWithTTL(token, data, TTLRefreshToken)
 }
@@ -248,10 +248,10 @@ func (s *OAuthStore) DeleteRefreshToken(token string) {
 	s.saveLocked()
 }
 
-// RevokeGkillSession は、gkill のセッション sessionID を抱えたアクセストークンと更新トークンを全部消し、
+// RevokeGkillSession は、gkill のセッション sessionID にひも付くアクセストークンと更新トークンを全部消し、
 // 更新トークンを消したときはファイルへ書く。消した数（アクセス・更新）を返す。
 //
-// gkill がそのセッションを拒んだ（期限切れ・失効）ときに呼ぶ。更新トークンは使うたびに延びるが、
+// gkill がそのセッションを拒否した（期限切れ・失効）ときに呼ぶ。更新トークンは使うたびに延びるが、
 // 中のセッションは延びないので、残すと「更新は通るのに全ツールが失敗する」トークンが生き続け、
 // クライアントは認可をやり直す理由を得られない（ADR-0639）。
 func (s *OAuthStore) RevokeGkillSession(sessionID string) (int, int) {
@@ -399,7 +399,7 @@ func (s *OAuthStore) Stats() OAuthStats {
 // --- Persistence ---
 
 // Load はリフレッシュトークンとクライアント登録をファイルから読む。
-// ファイルが無い・壊れているときは黙って空から始める。期限切れのリフレッシュトークンは飛ばす。
+// ファイルが無い・内容が不正なときは、エラーにせず空から始める。期限切れのリフレッシュトークンは飛ばす。
 func (s *OAuthStore) Load() {
 	if s.persistPath == "" {
 		return
@@ -447,7 +447,7 @@ func (s *OAuthStore) saveLocked() {
 		"clients", s.clients,
 	)
 	if err := s.writeStateFile(data); err != nil {
-		// ここが落ちると refresh token と DCR クライアントが揮発し、次回は全部再認可になる。
+		// ここが失敗すると refresh token と DCR クライアントが失われ、次回は全部再認可になる。
 		// stderr だけだと誰も見ない（サービス起動）ので、ログにも残す。
 		s.log.Error("oauth_state_save_error", "error", err.Error())
 		fmt.Fprintf(os.Stderr, "OAuth state save error: %s\n", err.Error())
@@ -458,9 +458,9 @@ func (s *OAuthStore) writeStateFile(data *jsonobj.Object) error {
 	if err := os.MkdirAll(filepath.Dir(s.persistPath), 0o755); err != nil {
 		return err
 	}
-	// 一時ファイルへ 0600 で書いてから rename で本体を差し替える（同一ディレクトリなので原子的）。
-	// 素朴な書き込みは (1) 既定 0644 で30日有効の refresh token が他ローカルユーザから読める
-	// (2) 書き込み途中でクラッシュすると JSON が壊れ、次回 load が全 refresh token / DCR クライアントを
+	// 一時ファイルへ 0600 で書いてから rename で本体を差し替える（同一ディレクトリなので途中の状態が見えない）。
+	// そのまま上書きすると (1) デフォルト 0644 で30日有効の refresh token が他ローカルユーザから読める
+	// (2) 書き込み途中でクラッシュすると JSON が不完全になり、次回 load が全 refresh token / DCR クライアントを
 	// 捨てて再認可になる、の2点があった。mode 0600 は Windows では実質 no-op（ACL は親から継承）。
 	tmpPath := s.persistPath + ".tmp"
 	if err := os.WriteFile(tmpPath, []byte(jsonobj.MarshalIndentString(data, "  ")), 0o600); err != nil {

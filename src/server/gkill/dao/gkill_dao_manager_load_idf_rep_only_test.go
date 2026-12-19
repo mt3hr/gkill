@@ -1,7 +1,7 @@
 package dao
 
 // LoadIDFRepOnly は generate_thumb_cache / generate_video_cache / clear_cache が立てる。
-// 「IDF以外のrepを作らない」だけでなく、そこへ辿り着くまでの走査
+// 「IDF以外のrepを作らない」だけでなく、そこへ着くまでのスキャン
 // （パターンの展開とディレクトリ作成）も飛ばせていないと意味がない。
 // 展開は対象ディレクトリの列挙を伴うので、外付けストレージ上のrepでは1本あたり秒単位かかる。
 
@@ -100,11 +100,11 @@ func TestGetRepositoriesLoadIDFRepOnlySkipsBeforeExpandingPatterns(t *testing.T)
 	}
 }
 
-// LoadIDFRepOnlyが立っているとき、GetRepositoriesは構築の最後のUpdateCacheを走らせないこと（ADR-0228）。
+// LoadIDFRepOnlyがtrueのとき、GetRepositoriesは構築の最後のUpdateCacheを走らせないこと（ADR-0228）。
 //
-// そこでは自動IDFの全フォルダ走査とメモリ上のキャッシュの全件作り直しが走るが、
-// IDFだけのCLIはleafの索引DBを直接読むので使わない。外付けストレージのrepでは走査だけで長く待たされていた。
-// 「走査していない」は、索引に入っていないファイルが索引に入らないままであることで見る。
+// そこでは自動IDFの全フォルダスキャンとメモリ上のキャッシュの全件作り直しが走るが、
+// IDFだけのCLIはleaf（末端のrep）の索引DBを直接読むので使わない。外付けストレージのrepではスキャンだけで長く待たされていた。
+// 「スキャンしていない」は、索引に入っていないファイルが索引に入らないままであることで見る。
 // 対照として、LoadIDFRepOnlyでないときは同じ置き方で索引に入ることも確かめる（観測の仕方が正しいことの証明）。
 func TestGetRepositoriesLoadIDFRepOnlySkipsUpdateCache(t *testing.T) {
 	for _, tc := range []struct {
@@ -112,8 +112,8 @@ func TestGetRepositoriesLoadIDFRepOnlySkipsUpdateCache(t *testing.T) {
 		loadIDFRepOnly bool
 		wantIndexed    int
 	}{
-		{name: "LoadIDFRepOnlyでは走査しない", loadIDFRepOnly: true, wantIndexed: 0},
-		{name: "対照: 通常の構築では走査する", loadIDFRepOnly: false, wantIndexed: 1},
+		{name: "LoadIDFRepOnlyではスキャンしない", loadIDFRepOnly: true, wantIndexed: 0},
+		{name: "対照: 通常の構築ではスキャンする", loadIDFRepOnly: false, wantIndexed: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tmpDir := setupGitRepGlobTestOptions(t)

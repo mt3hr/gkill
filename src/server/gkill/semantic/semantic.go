@@ -5,7 +5,7 @@
 //
 //   - 読めるのは ruri-v3（ModernBERT + sentencepiece の Unigram）の形だけ。違う形は読み込みで断る
 //   - Go と、CPU のまとめ計算の命令（matrix_amd64.s・matrix_arm64.s）だけで計算する。CGO も外部の実行環境も要らないので、
-//     gkill が動く環境ならどこでも動く（命令の無い CPU では、遅いが同じ結果になる計算へ落ちる）
+//     gkill が動く環境ならどこでも動く（命令の無い CPU では、遅いが同じ結果になる計算を使う）
 //   - モデルのファイルは gkill に含めない。無ければ意味検索を出さない（external_tools.LookupSemanticModel）
 //
 // 経緯と却下案: documents/adr/0118-semantic-search-runs-in-process.md
@@ -13,7 +13,7 @@ package semantic
 
 import "context"
 
-// ruri-v3 は、調べる側と調べられる側で違う言葉を頭に付けて学習してある。付けないと近さが狂う。
+// ruri-v3 は、調べる側と調べられる側で違う言葉を先頭に付けて学習してある。付けないと近さが正しく出ない。
 const (
 	queryPrefix    = "検索クエリ: "
 	documentPrefix = "検索文書: "

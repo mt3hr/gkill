@@ -1,14 +1,14 @@
 package gkill_server_api
 
-// リポスト（ReKyou / MiReKyou）が指している記録そのものを焼き込む。
+// リポスト（ReKyou / MiReKyou）が指している記録そのものを埋め込む。
 //
-// **参照先が焼かれていないと、出力先ではリポストの行が空で出る。**
+// **参照先が埋め込まれていないと、出力先ではリポストの行が空で出る。**
 // 画面はリポストを描くときに `get_kyou(target_id)` を引くが、出力 HTML の API は
-// 焼き込んだ配列しか見ないので、参照先が入っていなければ何も返らない
+// 埋め込んだ配列しか見ないので、参照先が入っていなければ何も返らない
 // （例外もエラーも出ないので、見た目には「リポストが消えている」としか分からない）。
 //
 // **共有（/api/get_shared_kyous）ではこれをしない。** 共有は「検索結果だけを渡す」のが
-// 約束で、参照先まで広げると共有していない記録の本文が相手に渡る。
+// 仕様で、参照先まで広げると共有していない記録の本文が相手に渡る。
 // 出力は本人が自分のために作るファイルなので、参照先まで含める。
 
 import (
@@ -18,12 +18,12 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 )
 
-// exportReKyouTargetMaxRounds はリポストを辿る回数の上限。
+// exportReKyouTargetMaxRounds はリポストをたどる回数の上限。
 // リポストのリポストもあるので1回では足りないが、無制限にすると
 // 参照が輪になっているときに止まらない。
 const exportReKyouTargetMaxRounds = 3
 
-// collectExportReKyouTargets はリポストの参照先を焼き込みへ足す。
+// collectExportReKyouTargets はリポストの参照先を埋め込みへ足す。
 func (g *GkillServerAPI) collectExportReKyouTargets(
 	ctx context.Context,
 	opts *kyouBundleOptions,

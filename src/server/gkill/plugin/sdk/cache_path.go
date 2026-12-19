@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// CacheDBPath はプラグインのキャッシュDBの置き場所を返す。
+// CacheDBPath はプラグインのキャッシュDBの保存先を返す。
 //
 // gkillの他の派生キャッシュ(thumb_cache, git_commit_log_cache など)と同じく
 // gkillのキャッシュディレクトリ配下に置く:
@@ -15,7 +15,7 @@ import (
 //
 // ここに置くことで、gkill の `clear_cache plugin` がまとめて消せる。
 //
-// 置き場所を解決できないとき(gkill以外から手動起動したときなど)は、
+// 保存先を解決できないとき(gkill以外から手動起動したときなど)は、
 // プラグインフォルダ直下にフォールバックする。
 //
 // 先行の同梱プラグイン6本が1文字違わず同じものを持っていたのでSDKへ移した。
@@ -77,7 +77,7 @@ func gkillHomeDir(pluginDir string) string {
 // 区切り文字・親ディレクトリ参照・空文字を含むものを拒否する。
 //
 // gkill本体側にも同じ判定が dao/plugin_manager.go の isSingleSafePathElement としてある。
-// あちらは別モジュール(src/server)からプラグインの置き場所を組み立てるためのもので、
+// あちらは別モジュール(src/server)からプラグインのフォルダを組み立てるためのもので、
 // SDK が import する本体のパッケージは標準ライブラリだけで閉じた葉
 // （api/find_word・main/common/gkill_log・main/common/gkill_options）に限っているため、
 // 意図的に分けてある。直すときは両方。

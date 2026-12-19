@@ -34,11 +34,11 @@ import (
 // wrapNoAuth登録ですが、ハンドラ内でSessionIDからアカウントを解決するので未認証では使えません。
 // 保存先はTargetRepNameに名前が一致するIDFリポジトリです。
 // CacheIDFKyouReps有効時はIDFKyouRepsが単一のキャッシュrepに統合されて個別名で引けないため、
-// WriteIDFKyouRepの名前も照合します。それでも見つからなければエラーです。
+// WriteIDFKyouRepの名前も調べます。それでも見つからなければエラーです。
 // 保存名の衝突時の扱いはConflictBehaviorに従います。
 // ファイルの書き出しは並列で、1件でも失敗したらエラーだけを返してIDFKyouの登録は行いません
 // （このとき書き出し済みのファイルはディスクに残ります）。
-// 処理中はSetSkipIDFでIDFの走査を止めます。
+// 処理中はSetSkipIDFでIDFのスキャンを止めます。
 // 成功時は登録したKyouをRelatedTimeの降順で返します。
 func (g *GkillServerAPI) HandleUploadFiles(w http.ResponseWriter, r *http.Request) {
 
@@ -167,7 +167,7 @@ func (g *GkillServerAPI) HandleUploadFiles(w http.ResponseWriter, r *http.Reques
 	if createApp == "" {
 		createApp = "gkill"
 	}
-	// 記録の作成・更新の端末欄に刻む端末名。空ならサーバの端末名（MCP は "mcp" を送る）。
+	// 記録の作成・更新の端末欄に記録する端末名。空ならサーバの端末名（MCP は "mcp" を送る）。
 	// 書き込み先の rep の引き当てなどには device をそのまま使う。
 	recordDevice := request.CreateDevice
 	if recordDevice == "" {
@@ -184,7 +184,7 @@ func (g *GkillServerAPI) HandleUploadFiles(w http.ResponseWriter, r *http.Reques
 	wg := &sync.WaitGroup{}
 	for _, fileInfo := range request.Files {
 		// GetPath("") はIDFのDBファイルパス (contentDir/.gkill/gkill_id.db) を返す。
-		// ファイルを保存するのは contentDir なので2段上のディレクトリを使う。
+		// ファイルを保存するのは contentDir なので2つ上のディレクトリを使う。
 		dbPath, err := targetRep.GetPath(r.Context(), "")
 		if err != nil {
 			err := fmt.Errorf("error at get target rep path at %s: %w", request.TargetRepName, err)
@@ -222,8 +222,8 @@ func (g *GkillServerAPI) HandleUploadFiles(w http.ResponseWriter, r *http.Reques
 			decoder := base64.NewDecoder(base64.StdEncoding, base64Reader)
 
 			// 同一ディレクトリの一時ファイルへ書いてから rename で確定する。
-			// 直接 O_TRUNC で開くと Override 時に io.Copy が途中失敗すると原本が壊れる。
-			// rename 成功まで原本は無傷（ZIP展開の tmp+rename と同じ流儀）。
+			// 直接 O_TRUNC で開くと Override 時に io.Copy が途中失敗すると元のファイルが破損する。
+			// rename 成功まで元のファイルはそのまま残る（ZIP展開の tmp+rename と同じやり方）。
 			uploadFailed := func() {
 				slog.Log(r.Context(), gkill_log.Debug, "error at upload files", "error", "upload failed")
 				gkillErrorCh <- &message.GkillError{

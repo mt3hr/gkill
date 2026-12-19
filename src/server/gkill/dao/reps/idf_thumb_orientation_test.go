@@ -6,7 +6,7 @@ package reps
 // （縦向きのスマホ写真で回転が縮小より重かった）。回転で軸が入れ替わる向き（5〜8）は
 // 切り抜きのアスペクトを源座標で計算し直す必要があり、間違えると
 // エラーも出ずに縦横比の崩れたサムネイルになる。vips 経路は vips 自身が回すが、
-// 出力から Orientation タグを落とさないとブラウザがもう一度回すので、同じ検査に通す。
+// 出力から Orientation タグを除かないとブラウザがもう一度回すので、同じ検査に通す。
 //
 // 被写体は 64×64 で左半分が赤・右半分が青。中央切り抜きでどのアスペクトでも境界が真ん中に残る。
 
@@ -27,7 +27,7 @@ import (
 
 // writeTestJPEGWithOrientation は左半分が赤・右半分が青の 64×64 JPEG に、
 // EXIF の Orientation だけを持つ APP1 セグメントを手組みで挿して書く。
-// goexif は復号専用で書けないので、TIFF ヘッダと IFD0 の1エントリを直接並べる。
+// goexif はデコード専用で書けないので、TIFF ヘッダと IFD0 の1エントリを直接並べる。
 func writeTestJPEGWithOrientation(t *testing.T, filePath string, orient int) {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
@@ -86,7 +86,7 @@ func decodeThumbForTest(t *testing.T, thumbPath string) image.Image {
 	defer func() { _ = f.Close() }()
 	img, format, err := image.Decode(f)
 	if err != nil {
-		t.Fatalf("サムネイルを復号できない: %v", err)
+		t.Fatalf("サムネイルをデコードできない: %v", err)
 	}
 	if format != "jpeg" {
 		t.Fatalf("サムネイルが JPEG でない: %s", format)
@@ -135,7 +135,7 @@ func assertThumbOrientation(t *testing.T, img image.Image, w, h int, redSide str
 	}
 }
 
-// Go 経路（vips 無し）で、Orientation 1/3/6/8 と正方形・横長・縦長の要求サイズの全組み合わせを固定する。
+// Go 経路（vips 無し）で、Orientation 1/3/6/8 と正方形・横長・縦長の要求サイズの全組み合わせを確かめる。
 func TestGenerateThumbNativeAppliesExifOrientation(t *testing.T) {
 	withoutExternalTools(t, external_tools.VIPS)
 

@@ -1,4 +1,4 @@
-// Package jsonobj は JavaScript のオブジェクト意味論をそのまま持つ JSON の値モデル。
+// Package jsonobj は JavaScript のオブジェクトの動作をそのまま再現する JSON の値モデル。
 //
 // MCP サーバは Node.js 実装（src/mcp、2026-09-20 に Go へ置き換え）から移したもので、
 // 応答のバイト列を旧実装と一致させるには「キーの挿入順」「undefined と null の区別」
@@ -33,7 +33,7 @@ func IsUndefined(v any) bool {
 // Object は挿入順を保つ JSON オブジェクト。
 //
 // meta は JS の Symbol プロパティ相当で、JSON には出ず Keys にも載らない
-// （payload.mjs の MINT_FILE_LINKS のような「印」を運ぶ）。
+// （payload.mjs の MINT_FILE_LINKS のようなフラグを受け渡す）。
 type Object struct {
 	keys []string
 	vals map[string]any
@@ -49,7 +49,7 @@ func New() *Object {
 //
 //	Obj("name", "x", "count", 3)
 //
-// 引数が奇数個、またはキーが string でなければ panic する（定数の書き間違いは起動時に落とす）。
+// 引数が奇数個、またはキーが string でなければ panic する（定数の書き間違いは起動時に見つける）。
 func Obj(kv ...any) *Object {
 	if len(kv)%2 != 0 {
 		panic("jsonobj.Obj: odd number of arguments")
@@ -147,7 +147,7 @@ func (o *Object) Delete(key string) {
 }
 
 // Keys は JS の Object.keys と同じ順序でキーを返す:
-// 配列添字とみなせるキー（"0" "1" … 2^32-2 の正準表記）を昇順に、そのあと残りを挿入順に。
+// 配列添字とみなせるキー（"0" "1" … 2^32-2 の、先頭に 0 を付けない表記）を昇順に、そのあと残りを挿入順に。
 func (o *Object) Keys() []string {
 	if o == nil {
 		return nil
@@ -178,8 +178,8 @@ func (o *Object) Len() int {
 	return len(o.keys)
 }
 
-// Clone は浅いコピー（JS の `{...obj}`）。meta はコピーしない（Symbol も spread で写るが、
-// 印を運ぶのは元の payload だけでよい）。
+// Clone は浅いコピー（JS の `{...obj}`）。meta はコピーしない（Symbol も spread でコピーされるが、
+// フラグを持つのは元の payload だけでよい）。
 func (o *Object) Clone() *Object {
 	out := New()
 	if o == nil {
@@ -191,7 +191,7 @@ func (o *Object) Clone() *Object {
 	return out
 }
 
-// Merge は other のキーを o へ上書きで写す（JS の `{...o, ...other}` の other 側）。
+// Merge は other のキーを o へ上書きでコピーする（JS の `{...o, ...other}` の other 側）。
 func (o *Object) Merge(other *Object) *Object {
 	if other == nil {
 		return o
@@ -202,7 +202,7 @@ func (o *Object) Merge(other *Object) *Object {
 	return o
 }
 
-// Meta は Symbol 相当の印を返す。
+// Meta は Symbol 相当のフラグを返す。
 func (o *Object) Meta(key string) (any, bool) {
 	if o == nil || o.meta == nil {
 		return nil, false
@@ -211,7 +211,7 @@ func (o *Object) Meta(key string) (any, bool) {
 	return v, ok
 }
 
-// SetMeta は Symbol 相当の印を付ける（JSON には出ない）。
+// SetMeta は Symbol 相当のフラグを付ける（JSON には出ない）。
 func (o *Object) SetMeta(key string, v any) {
 	if o.meta == nil {
 		o.meta = map[string]any{}
@@ -403,7 +403,7 @@ func TypeOf(v any) string {
 	return "unknown"
 }
 
-// isArrayIndexKey は JS が「配列添字」とみなすキーか（正準な 10 進で 0..2^32-2）。
+// isArrayIndexKey は JS が「配列添字」とみなすキーか（先頭に 0 を付けない 10 進表記で 0..2^32-2）。
 func isArrayIndexKey(k string) bool {
 	if k == "" || len(k) > 10 {
 		return false

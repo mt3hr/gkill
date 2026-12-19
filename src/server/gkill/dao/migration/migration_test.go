@@ -23,7 +23,7 @@ import (
 // testNow はバックアップのディレクトリ名に使う固定時刻（テスト由来の切りのよい値）
 var testNow = time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 
-// execStatements は filename に SQL を順に流す（無ければ作る）。古い形の DB を組み立てるのに使う。
+// execStatements は filename に SQL を順に実行する（無ければ作る）。古い形の DB を組み立てるのに使う。
 func execStatements(t *testing.T, filename string, stmts ...string) {
 	t.Helper()
 	db, err := sql.Open("sqlite", "file:"+filename)
@@ -38,7 +38,7 @@ func execStatements(t *testing.T, filename string, stmts ...string) {
 	}
 }
 
-// newHomeWithServerConfig は server_config.db だけがある（データの版の記録が無い）configs ディレクトリを作る。
+// newHomeWithServerConfig は server_config.db だけがある（データのバージョンの記録が無い）configs ディレクトリを作る。
 func newHomeWithServerConfig(t *testing.T) string {
 	t.Helper()
 	configDir := t.TempDir()
@@ -129,13 +129,13 @@ func listBackupDirs(t *testing.T, backupRoot string) []string {
 	return names
 }
 
-// TestStepsAreContiguous は、手順が 0 から版を飛ばさずに並び、最後が CurrentDataVersion で終わることを固定する。
-// 飛ぶと、その版のデータが「やることなし」と判定されたまま古い形で残る。
+// TestStepsAreContiguous は、手順が 0 からバージョンを飛ばさずに並び、最後が CurrentDataVersion で終わることを確かめる。
+// 飛ぶと、そのバージョンのデータが「やることなし」と判定されたまま古い形で残る。
 func TestStepsAreContiguous(t *testing.T) {
 	want := 0
 	for _, step := range steps {
 		if step.From != want || step.To != want+1 {
-			t.Fatalf("手順 %d→%d は %d→%d であるべき（版を飛ばさない・From の昇順）", step.From, step.To, want, want+1)
+			t.Fatalf("手順 %d→%d は %d→%d であるべき（バージョンを飛ばさない・From の昇順）", step.From, step.To, want, want+1)
 		}
 		if step.Needed == nil || step.Run == nil || step.Description == "" {
 			t.Errorf("手順 %d→%d に Needed / Run / Description が無い", step.From, step.To)
@@ -157,11 +157,11 @@ func TestCheckBeforeStartTreatsMissingServerConfigAsFresh(t *testing.T) {
 		t.Error("server_config.db の無いホームは新規とみなすはず")
 	}
 	if _, err := os.Stat(filepath.Join(configDir, ServerConfigDBName)); !errors.Is(err, os.ErrNotExist) {
-		t.Error("照合だけで server_config.db が作られた")
+		t.Error("確認だけで server_config.db が作られた")
 	}
 }
 
-// 版管理が入る前に作られて既に移行済みのホーム（記録が無い）は、止めずに起動させる。
+// バージョン管理が入る前に作られて既に移行済みのホーム（記録が無い）は、止めずに起動させる。
 // 止めると、今動いている本番・Android・サンプルデータが、やることも無いのに起動しなくなる。
 func TestCheckBeforeStartAllowsMigratedHomeWithoutRecord(t *testing.T) {
 	configDir := newHomeWithServerConfig(t)
@@ -175,7 +175,7 @@ func TestCheckBeforeStartAllowsMigratedHomeWithoutRecord(t *testing.T) {
 		t.Error("server_config.db のあるホームを新規とみなした")
 	}
 	if recordedVersion(t, configDir) != nil {
-		t.Error("照合だけでデータの版が書かれた（書くのは migrate と新規作成だけ）")
+		t.Error("確認だけでデータのバージョンが書かれた（書くのは migrate と新規作成だけ）")
 	}
 }
 
@@ -188,7 +188,7 @@ func TestCheckBeforeStartRefusesPendingMigration(t *testing.T) {
 		t.Fatalf("err = %v, want ErrMigrationPending", err)
 	}
 	if !accountNeedsMigration(t, configDir) {
-		t.Error("照合だけで account.db が移行された")
+		t.Error("確認だけで account.db が移行された")
 	}
 }
 
@@ -206,7 +206,7 @@ func TestCheckBeforeStartRefusesDowngrade(t *testing.T) {
 	}
 }
 
-// 移行はバックアップを取ってから走り、終わったらデータの版を記録する。もう一度呼んでも何もしない。
+// 移行はバックアップを取ってから走り、終わったらデータのバージョンを記録する。もう一度呼んでも何もしない。
 func TestMigrateBacksUpThenMigratesAndIsIdempotent(t *testing.T) {
 	configDir := newHomeWithServerConfig(t)
 	putSchema100AccountDB(t, configDir)
@@ -230,7 +230,7 @@ func TestMigrateBacksUpThenMigratesAndIsIdempotent(t *testing.T) {
 		t.Error("share_kyou_info.db が移行されていない")
 	}
 	if got := recordedVersion(t, configDir); got == nil || *got != CurrentDataVersion {
-		t.Errorf("データの版の記録 = %v, want %d", got, CurrentDataVersion)
+		t.Errorf("データのバージョンの記録 = %v, want %d", got, CurrentDataVersion)
 	}
 
 	// バックアップには移行前の形が残っている
@@ -244,7 +244,7 @@ func TestMigrateBacksUpThenMigratesAndIsIdempotent(t *testing.T) {
 		t.Fatalf("checkConfigDB(backup) failed: %v", err)
 	}
 	if !backupNeeded {
-		t.Error("バックアップの account.db が移行前の形ではない（移行のあとで写した）")
+		t.Error("バックアップの account.db が移行前の形ではない（移行のあとでコピーした）")
 	}
 	for _, name := range []string{"share_kyou_info.db", ServerConfigDBName} {
 		if _, err := os.Stat(filepath.Join(backupRoot, wantBackup, name)); err != nil {
@@ -286,14 +286,14 @@ func TestMigrateDryRunWritesNothing(t *testing.T) {
 		t.Error("--dry_run で account.db が移行された")
 	}
 	if recordedVersion(t, configDir) != nil {
-		t.Error("--dry_run でデータの版が書かれた")
+		t.Error("--dry_run でデータのバージョンが書かれた")
 	}
 	if backups := listBackupDirs(t, backupRoot); len(backups) != 0 {
 		t.Errorf("--dry_run でバックアップが作られた: %v", backups)
 	}
 }
 
-// 移行済みで記録だけが無いホームでは、バックアップも手順も無しに版だけを記録する。
+// 移行済みで記録だけが無いホームでは、バックアップも手順も無しにバージョンだけを記録する。
 func TestMigrateRecordsVersionWhenNothingPending(t *testing.T) {
 	configDir := newHomeWithServerConfig(t)
 	putCurrentConfigDBs(t, configDir)
@@ -303,7 +303,7 @@ func TestMigrateRecordsVersionWhenNothingPending(t *testing.T) {
 		t.Fatalf("Migrate failed: %v", err)
 	}
 	if got := recordedVersion(t, configDir); got == nil || *got != CurrentDataVersion {
-		t.Errorf("データの版の記録 = %v, want %d", got, CurrentDataVersion)
+		t.Errorf("データのバージョンの記録 = %v, want %d", got, CurrentDataVersion)
 	}
 	if backups := listBackupDirs(t, backupRoot); len(backups) != 0 {
 		t.Errorf("やることが無いのにバックアップを作った: %v", backups)
@@ -322,7 +322,7 @@ func TestMigrateDoesNothingForFreshHome(t *testing.T) {
 	}
 }
 
-// 手順が途中で失敗したら版を記録しない（次の migrate でやり直せる）。失敗の文にバックアップの場所を出す。
+// 手順が途中で失敗したらバージョンを記録しない（次の migrate でやり直せる）。失敗のメッセージにバックアップの場所を出す。
 func TestMigrateDoesNotRecordVersionWhenStepFails(t *testing.T) {
 	configDir := newHomeWithServerConfig(t)
 	backupRoot := filepath.Join(t.TempDir(), "backups")
@@ -337,7 +337,7 @@ func TestMigrateDoesNotRecordVersionWhenStepFails(t *testing.T) {
 		t.Fatalf("err = %v, バックアップの場所を含む失敗になるはず", err)
 	}
 	if recordedVersion(t, configDir) != nil {
-		t.Error("手順が失敗したのにデータの版を記録した")
+		t.Error("手順が失敗したのにデータのバージョンを記録した")
 	}
 }
 
@@ -347,7 +347,7 @@ func TestRecordCurrentDataVersion(t *testing.T) {
 		t.Fatalf("RecordCurrentDataVersion failed: %v", err)
 	}
 	if got := recordedVersion(t, configDir); got == nil || *got != CurrentDataVersion {
-		t.Errorf("データの版の記録 = %v, want %d", got, CurrentDataVersion)
+		t.Errorf("データのバージョンの記録 = %v, want %d", got, CurrentDataVersion)
 	}
 }
 
@@ -361,7 +361,7 @@ func TestRefusalMessageNamesTheCommand(t *testing.T) {
 	}
 }
 
-// 記録された版が新しくても、全手順に「やることがあるか」を聞く。古い account.db だけが届いたホームで
+// 記録されたバージョンが新しくても、全手順に「やることがあるか」を聞く。古い account.db だけが届いたホームで
 // 「最新です」と答えたまま起動を拒否し続けないように。
 func TestInspectAsksEveryStepEvenWhenRecordedVersionIsCurrent(t *testing.T) {
 	configDir := newHomeWithServerConfig(t)
@@ -374,14 +374,14 @@ func TestInspectAsksEveryStepEvenWhenRecordedVersionIsCurrent(t *testing.T) {
 		t.Fatalf("Inspect failed: %v", err)
 	}
 	if len(status.Pending) != len(steps) {
-		t.Errorf("Pending = %d 手順, want %d（記録された版で手順を飛ばした）", len(status.Pending), len(steps))
+		t.Errorf("Pending = %d 手順, want %d（記録されたバージョンで手順を飛ばした）", len(status.Pending), len(steps))
 	}
 	if status.UpToDate() {
 		t.Error("古い account.db があるのに最新と判定した")
 	}
 }
 
-// 1.1.0 の account.db（版の記録の無いホーム）では、手順 0→1 は要らず 1→2 だけが要る。0→1 の判定がエラーにならない。
+// 1.1.0 の account.db（バージョンの記録の無いホーム）では、手順 0→1 は要らず 1→2 だけが要る。0→1 の判定がエラーにならない。
 func TestInspectOnSchema110HomeNeedsOnlyStep0002(t *testing.T) {
 	configDir := newHomeWithServerConfig(t)
 	putSchema100AccountDB(t, configDir)
@@ -412,7 +412,7 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// 手順の説明は英語も持つ。日本語でない Windows の黒い窓（サンプルデータの LAUNCH）やインストーラーに出るため。
+// 手順の説明は英語も持つ。日本語でない Windows のコンソール画面（サンプルデータの LAUNCH）やインストーラーに出るため。
 func TestStepsHaveEnglishDescription(t *testing.T) {
 	for _, step := range steps {
 		if step.DescriptionEn == "" {

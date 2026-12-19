@@ -111,10 +111,10 @@ func TestSkillAPI_Flow(t *testing.T) {
 	})
 
 	// decodeUploadedBase64（handle_upload_skill.go）の境界。画面は data URI をそのまま送るが、
-	// MCP や CLI は接頭辞なしの base64 を送るので、"," の有無で結果が変わってはいけない。
-	// 空文字（と接頭辞だけ）は zip の検証（ERR000435）まで進めず、リクエスト不正（ERR000427）で止める。
+	// MCP や CLI はプレフィックスなしの base64 を送るので、"," の有無で結果が変わってはいけない。
+	// 空文字（とプレフィックスだけ）は zip の検証（ERR000435）まで進めず、リクエスト不正（ERR000427）で止める。
 	// どちらも 400 なので、状態コードではなくエラーコードの違いで確かめる。
-	t.Run("zip_base64 は data URI の接頭辞が無くてもよく、空は 400", func(t *testing.T) {
+	t.Run("zip_base64 は data URI のプレフィックスが無くてもよく、空は 400", func(t *testing.T) {
 		rawBase64 := firstZip[strings.Index(firstZip, ",")+1:]
 		if strings.HasPrefix(rawBase64, "data:") {
 			t.Fatalf("test setup: prefix not stripped: %q", rawBase64[:16])
@@ -196,9 +196,9 @@ func TestSkillAPI_Flow(t *testing.T) {
 		}
 	})
 
-	// skills.ErrFileNotFound → ERR000431（404）の写し。スキルはあるがファイルだけ無いときは、get_skill・
-	// パス指定の delete_skill・revision 付きの write_skill_file のどれもこの番兵を返す（store.go は revision の
-	// 照合より先にファイルの有無を見る）。既存の流れはどれもこの写しを通っていなかったので、3つの入口をここで固定する。
+	// skills.ErrFileNotFound → ERR000431（404）の変換。スキルはあるがファイルだけ無いときは、get_skill・
+	// パス指定の delete_skill・revision 付きの write_skill_file のどれもこの判定用のエラーを返す（store.go は revision の
+	// 比較より先にファイルの有無を見る）。既存の流れはどれもこの変換を通っていなかったので、3つの呼び出し方をここで確かめる。
 	t.Run("無いファイルの get_skill / delete_skill / revision 付き write_skill_file は 404 / ERR000431", func(t *testing.T) {
 		res := &req_res.GetSkillResponse{}
 		status := postSkillAPI(t, tsURL+"/api/get_skill", &req_res.GetSkillRequest{SessionID: sessionID, LocaleName: "en", Name: "weekly", Path: "references/missing.md"}, res)
@@ -212,13 +212,13 @@ func TestSkillAPI_Flow(t *testing.T) {
 		if !strings.Contains(res.Errors[0].ErrorMessage, "references/missing.md") {
 			t.Errorf("message does not name the missing path: %q", res.Errors[0].ErrorMessage)
 		}
-		// 大文字小文字だけ違うパスも「無い」（辿らない）
+		// 大文字小文字だけ違うパスも「無い」（たどらない）
 		caseOnly := &req_res.GetSkillResponse{}
 		status = postSkillAPI(t, tsURL+"/api/get_skill", &req_res.GetSkillRequest{SessionID: sessionID, LocaleName: "en", Name: "weekly", Path: "References/tags.md"}, caseOnly)
 		if status != http.StatusNotFound || !slices.Equal(errorCodesOf(caseOnly.Errors), []string{message.SkillFileNotFoundError}) {
 			t.Errorf("case-only mismatch: status=%d errors=%+v", status, caseOnly.Errors)
 		}
-		// 無いファイルの削除は成功扱いにしない（黙って 200 を返すと、消したつもりのパスの打ち間違いに気付けない）
+		// 無いファイルの削除は成功扱いにしない（200 を返すと、消したつもりのパスの打ち間違いに気付けない）
 		deleted := &req_res.DeleteSkillResponse{}
 		status = postSkillAPI(t, tsURL+"/api/delete_skill", &req_res.DeleteSkillRequest{SessionID: sessionID, LocaleName: "en", Name: "weekly", Path: "references/missing.md"}, deleted)
 		if status != http.StatusNotFound || !slices.Equal(errorCodesOf(deleted.Errors), []string{message.SkillFileNotFoundError}) {
@@ -348,7 +348,7 @@ func TestSkillAPI_Flow(t *testing.T) {
 	})
 
 	// include_manifest を立てたときだけ digest と frontmatter が返る。立てない応答に混ざると、
-	// MCP の gkill_get_skill が AI へ渡す内容が黙って変わる
+	// MCP の gkill_get_skill が AI へ渡す内容が、エラーも出ずに変わる
 	t.Run("include_manifest で digest と frontmatter が返る", func(t *testing.T) {
 		post := func(path string, body any) string {
 			t.Helper()

@@ -12,9 +12,9 @@ import (
 
 // 管理者アカウントが1つしかない構成が普通なので、自分を無効化すると
 // 誰も管理画面に入れなくなり、復帰手段がサーバと同じマシンでのCLI操作だけになる。
-// 画面側でもチェックボックスを操作できなくしてあるが、APIを直接叩かれても弾く必要がある。
+// 画面側でもチェックボックスを操作できなくしてあるが、APIを直接呼び出されても弾く必要がある。
 
-// updateAccountStatus は /api/update_account_status を叩いてレスポンスを返す。
+// updateAccountStatus は /api/update_account_status を呼び出してレスポンスを返す。
 func updateAccountStatus(t *testing.T, tsURL string, sessionID string, targetUserID string, enable bool) req_res.UpdateAccountStatusResponse {
 	t.Helper()
 
@@ -67,7 +67,7 @@ func TestHandleUpdateAccountStatus_RejectsDisablingOwnAccount(t *testing.T) {
 }
 
 // TestHandleUpdateAccountStatus_AllowsEnablingOwnAccount は、禁止しているのが
-// 無効化だけで、自分自身への有効化までは巻き込んでいないことを確認する。
+// 無効化だけで、自分自身への有効化までは禁止していないことを確認する。
 func TestHandleUpdateAccountStatus_AllowsEnablingOwnAccount(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()
@@ -92,7 +92,7 @@ func TestHandleUpdateAccountStatus_AllowsEnablingOwnAccount(t *testing.T) {
 // TestHandleUpdateAccountStatus_NotFoundAccountDoesNotPanic は、存在しない
 // ユーザIDを渡してもpanicせずエラーとして返ることを確認する。
 // GetAccount は「見つからなかった」をerrorではなくnilで返すので、
-// nilチェックを落とすとこの経路でnilポインタ参照になる。
+// nilチェックを消すとこの経路でnilポインタ参照になる。
 func TestHandleUpdateAccountStatus_NotFoundAccountDoesNotPanic(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()

@@ -2,14 +2,14 @@ package mcp
 
 // 編集前に読む: .claude/skills/gkill-mcp/SKILL.md
 //
-// 3つの MCP サーバに共通する JSON-RPC の受け口（旧 mcp-server-base.mjs）。
+// 3つの MCP サーバに共通する JSON-RPC の入口（旧 mcp-server-base.mjs）。
 //
 // handleMessage / handlePayload / constructor は3本とも1文字違わず同じだった。
 // buildToolResult も read と readwrite は完全に同一で、write サーバだけが
-// file-link 注入と IDF 画像ブロックを欠いた劣化コピーを持っていたので、
-// 正しいほう (read / readwrite 版) をここへ引き上げて1本にする。
+// file-link 注入と IDF 画像ブロックを欠いた不完全なコピーを持っていたので、
+// 正しいほう (read / readwrite 版) をここへ移して1つにする。
 // handleToolCall も3本とも「plugin → read → write」の同じ順で、違うのは
-// **write を持つか**と**read の選抜集合を持つか**の2つの値だけだったので、ここへ畳んだ。
+// **write を持つか**と**載せる read ツールの一覧を持つか**の2つの値だけだったので、ここへまとめた。
 // これで readwrite が read の上位集合であることが構造で担保される。
 // 種別ごとに残すのは options の表1行だけ（ADR-0611）。
 //
@@ -24,7 +24,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// ServerOptions はサーバ種別ごとの「どのツールを載せ、どの名前で名乗るか」。
+// ServerOptions はサーバ種別ごとの「どのツールを載せ、どの名前で動かすか」。
 type ServerOptions struct {
 	ServerName    string
 	ServerKind    string
@@ -42,10 +42,10 @@ type Server struct {
 	Log           *Logger
 	ServerName    string
 	ServerVersion string
-	// ServerKind は gkill_status が名乗る種別（read / write / readwrite）。
+	// ServerKind は gkill_status が返す種別（read / write / readwrite）。
 	ServerKind string
-	// SchemaRevision はこのサーバが配るツール一覧の世代。tools/list の中身から決定的に計算し、
-	// gkill_status の description 末尾へ焼き込む（クライアントが握っている一覧の世代を
+	// SchemaRevision はこのサーバが配るツール一覧の世代。tools/list の中身から計算し（同じ一覧なら同じ値）、
+	// gkill_status の description 末尾へ埋め込む（クライアントが持っている一覧の世代を
 	// AI 自身が応答と比べられる唯一の経路）。静的な ReadTools は書き換えず、
 	// このサーバ用に gkill_status だけ差し替えた配列を持つ（status_tool.go）。
 	SchemaRevision string
@@ -54,30 +54,30 @@ type Server struct {
 	StartedAt time.Time
 	// ReadToolNames は nil なら ReadTools 全部。集合ならそのうち載せる分だけ
 	// （書き込み専用サーバは数本だけ載せる）。「read ツールか」の判定自体は
-	// IsReadToolName が正本で、ここは選抜集合。選抜集合だけで判定すると
+	// IsReadToolName がツールかどうかを決め、ここは載せるツールの一覧。この一覧だけで判定すると
 	// ReadTools から消えた名前がここに残っていても気づけない。
 	ReadToolNames *StringSet
 	// WriteAppName は空なら書き込みツールを持たない（読み取り専用サーバ）。
 	// 文字列なら書いた記録の create_app に載る値。
 	WriteAppName string
 	// CurrentSessionID / CurrentUserID / CurrentRemoteAddr は stdio 起動時に一度だけ設定される値
-	// （HTTP は要求ごとの RequestContext を引数で流すので、ここには書かない）。
+	// （HTTP は要求ごとの RequestContext を引数で渡すので、ここには書かない）。
 	CurrentSessionID  string
 	CurrentUserID     string
 	CurrentRemoteAddr string
 	// IsLocalTransport は MCP クライアントがこのマシン上で動くとき（stdio）だけ true。
 	// 絶対パスはこのときだけクライアントへ出す。
-	// トランスポートが明示しない限り false（漏らさない側に倒す）。
+	// トランスポートが明示しない限り false（見せないほうにしておく）。
 	IsLocalTransport bool
 	// FileLinkContext は HttpTransport が置く。リモートクライアントにはローカルパスの代わりに公開 URL を渡す。
 	// stdio では nil（ローカルクライアントはパスを直接読む）。
 	FileLinkContext *FileLinkContext
 }
 
-// ServerVersion はサーバが名乗る版。main/common/mcp.go が起動前に本体の版へ差し替える。
+// ServerVersion はサーバが返すバージョン。main/common/mcp.go が起動前に本体のバージョンへ差し替える。
 var ServerVersion = "0.0.0"
 
-// NewServer はツール一覧に schema_revision を焼き込んだサーバを作る。
+// NewServer はツール一覧に schema_revision を埋め込んだサーバを作る。
 func NewServer(client GkillAPI, log *Logger, opts ServerOptions) *Server {
 	revision := ComputeSchemaRevision(opts.Tools)
 	return &Server{
@@ -94,7 +94,7 @@ func NewServer(client GkillAPI, log *Logger, opts ServerOptions) *Server {
 	}
 }
 
-// RequestContext は HTTP モードの要求1件の文脈（ADR-0601。値で末端まで流し、共有フィールドへ書かない）。
+// RequestContext は HTTP モードの要求1件の文脈（ADR-0601。値として末端まで渡し、共有フィールドへ書かない）。
 type RequestContext struct {
 	SessionID  string
 	UserID     string
@@ -134,7 +134,7 @@ func (s *Server) Transport() string {
 }
 
 // summarizeToolPayload は結果の1行要約を返す。plugin → read → write の順に委ねる。
-// 各要約器は対象外のツールに「無し」を返すので、持っていないツールの分は素通りする
+// 各要約器は対象外のツールに「無し」を返すので、持っていないツールの分は何も起きない
 // (読み取り専用サーバは write の case に一致しない)。
 // warnings / partial の1行サマリへの昇格はここ1箇所で全ツールに掛ける
 // (要約器ごとに書くと必ず足し忘れる。古スキーマ警告の AppendStaleSchemaWarning と同じ判断)。
@@ -197,11 +197,11 @@ func (s *Server) HandleToolCall(goCtx context.Context, name string, args any, ct
 		return nil, NewGkillApiError(UnknownToolMessage(name), nil)
 	}
 
-	// 書き込みに刻む user は、その要求を認証したアカウントでなければならない。
-	// sid（どのアカウントの DB へ書くか）と userId（レコードに刻む名前）は
-	// 出どころが別なので、放っておくと静かにずれる。
+	// 書き込みに記録する user は、その要求を認証したアカウントでなければならない。
+	// sid（どのアカウントの DB へ書くか）と userId（レコードに記録する名前）は
+	// 出どころが別なので、何もしないと、食い違っても気づけない。
 	// sid がトークン由来（HTTP/OAuth）なのに userId だけ取れないと、環境変数
-	// GKILL_USER へ落ちて「別アカウントのセッションへ書いたのに create_user は
+	// GKILL_USER が使われて「別アカウントのセッションへ書いたのに create_user は
 	// 手元の名前」という記録ができあがり、あとから誰が書いたのか追えなくなる。
 	// stdio は sid を持たず環境変数で接続するので、そちらは従来どおり。
 	authenticatedUserID := rc.UserID
@@ -231,9 +231,9 @@ func (s *Server) HandleToolCall(goCtx context.Context, name string, args any, ct
 func (s *Server) BuildToolResult(name string, payload *jsonobj.Object, isError bool, ctx *RequestContext) *jsonobj.Object {
 	// ローカルクライアントには実パスを渡す。リモートには実パスを渡さず、代わりに期限付きの
 	// 公開ファイル URL を注入する —— ただし**呼び出し側が include_file_urls で頼んだときだけ**
-	// （ハンドラが MintFileLinksMark の印を立てる。JSON には出ない meta）。頼まれていなければ
-	// 実パスを消すだけ。以前は HTTP なら全応答で idf ごとにトークンを2本鋳造していた（ADR-0630）。
-	// file-link トークンは ctx.SessionID で鋳造する。ctx 未指定 (単体テスト) のみ CurrentSessionID。
+	// （ハンドラが MintFileLinksMark のフラグを付ける。JSON には出ない meta）。頼まれていなければ
+	// 実パスを消すだけ。以前は HTTP なら全応答で idf ごとにトークンを2本発行していた（ADR-0630）。
+	// file-link トークンは ctx.SessionID で発行する。ctx 未指定 (単体テスト) のみ CurrentSessionID。
 	if !s.IsLocalTransport {
 		mint := false
 		if payload != nil {
@@ -273,12 +273,12 @@ func (s *Server) BuildToolResult(name string, payload *jsonobj.Object, isError b
 	// 画像は image ブロックでバイト列を届ける
 	hasImageBlock := hasBase64 && jsTruthy(payload.Value("is_image"))
 
-	// テキスト表現に base64 は載せない（読めないうえに肥大化するだけ）
+	// テキスト表現に base64 は載せない（読めないうえに大きくなるだけ）
 	textPayload := payload
 	if hasBase64 {
 		rest := payload.Clone()
 		rest.Delete("file_content_base64")
-		// 画像のときは「バイト列は image ブロックへ移してある」の印を残す。
+		// 画像のときは「バイト列は image ブロックへ移してある」ことを示すフラグを残す。
 		// structuredContent だけを見ると file_content_base64 が無く、
 		// 「画像が返っていない」と誤読された (レビュー 5.5)。
 		if hasImageBlock {
@@ -286,7 +286,7 @@ func (s *Server) BuildToolResult(name string, payload *jsonobj.Object, isError b
 		}
 		textPayload = rest
 	}
-	// structuredContent から base64 を落とすのは、image ブロックで既にバイト列を届けている画像のときだけ。
+	// structuredContent から base64 を取り除くのは、image ブロックで既にバイト列を届けている画像のときだけ。
 	// 同じデータが1レスポンスに2回入ると、クライアント側のツール結果上限を超えて切り捨てられ、
 	// 画像そのものが届かなくなる。非画像 (PDF 等) はここが唯一のバイト列の渡し口なので残す。
 	structuredPayload := payload
@@ -317,11 +317,11 @@ func (s *Server) BuildToolResult(name string, payload *jsonobj.Object, isError b
 // HandlePayload は JSON-RPC の本文（単体かバッチ）を処理する。
 // 戻り値は *jsonobj.Object（単体）、[]any（バッチ）、nil（応答なし）。
 //
-// ctx は HttpTransport が組む1リクエスト分の不変値 {SessionID, UserID, RemoteAddr}。
+// ctx は HttpTransport が作る、1リクエスト分の変更されない値 {SessionID, UserID, RemoteAddr}。
 // 以前は server.current* 共有フィールドに書いて await をまたいで読んでいたため、
-// 並行リクエストで別要求の user/session が混線した。引数で末端まで流すことで混線を構造的に断つ。
+// 並行リクエストで別要求の user/session が混線した。引数で末端まで渡すことで、混線が起きないようにする。
 //
-// 新しい版（2026-07-28）を名乗る要求は HandleModernMessage へ回す。HTTP はヘッダとステータスも要るので、
+// 新しいバージョン（2026-07-28）を宣言した要求は HandleModernMessage へ回す。HTTP はヘッダとステータスも要るので、
 // http_transport.go が同じ判定（IsModernPayload）で先に分ける。
 func (s *Server) HandlePayload(goCtx context.Context, payload any, ctx *RequestContext) any {
 	if IsModernPayload(payload, "") {
@@ -352,13 +352,13 @@ func (s *Server) HandlePayload(goCtx context.Context, payload any, ctx *RequestC
 	return responses
 }
 
-// serverInfo は名乗り（旧版の initialize と、新しい版の全結果の _meta）。
+// serverInfo はサーバの名前とバージョン（旧バージョンの initialize と、新しいバージョンの全結果の _meta）。
 func (s *Server) serverInfo() *jsonobj.Object {
 	return jsonobj.Obj("name", s.ServerName, "version", s.ServerVersion+"+schema."+s.SchemaRevision)
 }
 
 // HandleMessage は JSON-RPC のメッセージ1件を処理する。通知には nil を返す。
-// 話す版は 2024-11-05。新しい版は HandlePayload が先に HandleModernMessage へ回す。
+// 話すバージョンは 2024-11-05。新しいバージョンは HandlePayload が先に HandleModernMessage へ回す。
 func (s *Server) HandleMessage(goCtx context.Context, message any, ctx *RequestContext) *jsonobj.Object {
 	rc := s.requestContextOrCurrent(ctx)
 	msg, isObject := message.(*jsonobj.Object)
@@ -424,7 +424,7 @@ func (s *Server) HandleMessage(goCtx context.Context, message any, ctx *RequestC
 }
 
 // runToolCall は tools/call の結果（失敗も isError つきの結果）を作り、アクセスログへ1行残す。
-// 旧版（HandleMessage）と新しい版（modern_protocol.go）の両方がここを通る。
+// 旧バージョン（HandleMessage）と新しいバージョン（modern_protocol.go）の両方がここを通る。
 func (s *Server) runToolCall(goCtx context.Context, params any, rc *RequestContext) *jsonobj.Object {
 	toolStart := timeNow()
 	response, toolName, err := s.callTool(goCtx, params, rc)

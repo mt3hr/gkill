@@ -62,7 +62,7 @@ func rawString(source *jsonobj.Object, key string) (string, error) {
 	return s, nil
 }
 
-// normalizeSkillArgs はスキルのツールの引数を検査する。required は必須のキー、trimmed は前後空白を落とすキー。
+// normalizeSkillArgs はスキルのツールの引数を検査する。required は必須のキー、trimmed は前後空白を取り除くキー。
 // 名前・パスの規則そのものは gkill_server が検査する（1実装。違反は 400 で理由とパスが返る）。
 func normalizeSkillArgs(args any, allowed []string, required []string, raw []string) (*jsonobj.Object, error) {
 	source, err := argsObject(args)
@@ -202,7 +202,7 @@ func handleGetSkill(ctx *CallContext, args any) (*jsonobj.Object, error) {
 
 // buildSkillManifest は gkill_add_skill の SKILL.md を組み立てる。
 // frontmatter の値は JSON の文字列で書く（YAML の二重引用符スカラーとしてそのまま読める。
-// 説明文に ":" や "#" が入っても壊れない）。gkill_server が name / description を検査する。
+// 説明文に ":" や "#" が入っても正しく読める）。gkill_server が name / description を検査する。
 func buildSkillManifest(name string, description string, body string) (string, error) {
 	quotedName, err := json.Marshal(name)
 	if err != nil {

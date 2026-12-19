@@ -34,8 +34,8 @@ type Option struct {
 
 // Form は編集フォーム。保存ボタンと、親（設定ダイアログ）へ保存を依頼するスクリプトを付けて描く。
 //
-// iframe は allow-same-origin なしで動くため自力では API を叩けない。保存は gkill 本体の設定ダイアログが
-// postMessage で肩代わりする（use-plugin-config-dialog.ts）。
+// iframe は allow-same-origin なしで動くため自力では API を呼び出せない。保存は gkill 本体の設定ダイアログが
+// postMessage を受けて代わりに行う（use-plugin-config-dialog.ts）。
 //
 //	iframe → 親 : { gkill_plugin_config: { <Key>: <値>, ... } }
 //	親 → iframe : { gkill_plugin_config_result: { ok, error } }
@@ -96,8 +96,8 @@ func ArchiveSourcesField(lang string, checked bool) Field {
 	}
 }
 
-// ArchiveRows は保管の状況（保管先・写しの数・元が消えて写しから読んでいる数）の統計行。
-// 値はキャッシュに残した前回の構築の結果を渡す（設定画面ではファイルを走査しない）。
+// ArchiveRows は保管の状況（保管先・コピーの数・元が消えてコピーから読んでいる数）の統計行。
+// 値はキャッシュに残した前回の構築の結果を渡す（設定画面ではファイルをスキャンしない）。
 func ArchiveRows(lang string, pluginDir string, archived int, substituted int) []Row {
 	return []Row{
 		{Label: sdk.T(lang, "CONFIGVIEW_ARCHIVE_DIR"), Value: sdk.SourceArchiveDir(pluginDir), Code: true},
@@ -106,7 +106,7 @@ func ArchiveRows(lang string, pluginDir string, archived int, substituted int) [
 	}
 }
 
-// ArchiveErrorNotice は前回の構築で写せなかったファイルの警告（無ければ出さない）。
+// ArchiveErrorNotice は前回の構築でコピーできなかったファイルの警告（無ければ出さない）。
 func ArchiveErrorNotice(lang string, text string) Notice {
 	return ErrorNotice(sdk.T(lang, "CONFIGVIEW_ARCHIVE_ERROR"), text)
 }
@@ -115,7 +115,7 @@ func ArchiveErrorNotice(lang string, text string) Notice {
 var validFieldKey = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // jsReservedWords は var 名にできない語。Key の camelCase がこれに当たると "Field" を後ろに付ける。
-// 当たったまま出すとスクリプト全体が構文エラーで死に、保存ボタンが何もしなくなる（エラーも出ない）。
+// 名前が衝突したまま出すとスクリプト全体が構文エラーで動かなくなり、保存ボタンが何もしなくなる（エラーも出ない）。
 var jsReservedWords = map[string]bool{
 	"break": true, "case": true, "catch": true, "class": true, "const": true, "continue": true,
 	"debugger": true, "default": true, "delete": true, "do": true, "else": true, "enum": true,
@@ -164,7 +164,7 @@ func renderForm(sb *strings.Builder, lang string, f *Form) {
 	var fields []Field
 	for _, fd := range f.Fields {
 		if !validFieldKey.MatchString(fd.Key) {
-			// 黙って落とすと「設定したつもりの値が保存されない」になるので、画面に出す
+			// 何も言わずに除外すると「設定したつもりの値が保存されない」になるので、画面に出す
 			sb.WriteString(`<div class="warn"><p>` + html.EscapeString(sdk.T(lang, "CONFIGVIEW_FORM_INVALID_KEY")) + ` <code>` +
 				html.EscapeString(fd.Key) + `</code></p></div>`)
 			continue
@@ -265,7 +265,7 @@ func saveScript(lang string, fields []Field) string {
 }
 
 // jsString は文字列を <script> の中に置ける JS の文字列リテラルにする。
-// JSON の引用で足りるが、"</script>" で閉じられないよう < > & も \u でエスケープする（encoding/json の既定がそう）。
+// JSON の引用符で囲むだけで足りるが、"</script>" で閉じられないよう < > & も \u でエスケープする（encoding/json のデフォルトがそう）。
 func jsString(value string) string {
 	data, err := json.Marshal(value)
 	if err != nil {

@@ -4,10 +4,10 @@ package gkill_server_api
 //
 // 設定の中身は source_dirs ＝「gkill のプロセスが読めるフォルダの指定」なので、
 // 一般利用者に開放すると自分のデータの外へ手が届く。画面（アカウント管理 → プラグイン設定）を
-// 管理者だけに見せるだけでは、API を直接叩けば通ってしまうのでサーバ側でも弾く。
+// 管理者だけに見せるだけでは、API を直接呼び出せば通ってしまうのでサーバ側でも弾く。
 //
 // 一方で get_plugin_list は一般利用者も呼ぶ（プラグイン記録の編集・削除メニューの抑止に使う）。
-// ここを一緒に塞ぐと、エラーも出ないまま一般利用者のコンテキストメニューが壊れるので、
+// ここまで禁止すると、エラーも出ないまま一般利用者のコンテキストメニューが正しく動かなくなるので、
 // 「target_user_id が空なら誰でも、空でなければ管理者だけ」の境目をここで固定する。
 
 import (
@@ -163,7 +163,7 @@ func TestHandleGetPluginList_TargetUserIDRequiresAdmin(t *testing.T) {
 	}
 }
 
-// 実在しない利用者を通すと、GetPluginManager がその名前でマネージャを作って居座る。
+// 実在しない利用者を通すと、GetPluginManager がその名前でマネージャを作り、それが残り続ける。
 func TestHandleGetPluginList_UnknownTargetUserIsRejected(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()

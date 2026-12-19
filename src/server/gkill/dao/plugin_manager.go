@@ -19,7 +19,7 @@ import (
 )
 
 // PluginManager はユーザごとのプラグインの発見・ライフサイクルを管理する。
-// $GKILL_HOME/plugins/{userID}/ 以下のサブディレクトリを走査し、
+// $GKILL_HOME/plugins/{userID}/ 以下のサブディレクトリをスキャンし、
 // manifest.json を持つものを PluginRepository として管理する。
 //
 // 複数のHTTPハンドラから並行に触られるので、pluginsへのアクセスはmuで保護する。
@@ -29,8 +29,8 @@ type PluginManager struct {
 
 	mu      sync.RWMutex
 	plugins []reps.PluginRepository
-	// discovered は一度でも走査を済ませたかを表す。
-	// 走査はディレクトリ列挙とmanifest.jsonの読み込みを伴うので、
+	// discovered は一度でもスキャンを済ませたかを表す。
+	// スキャンはディレクトリ列挙とmanifest.jsonの読み込みを伴うので、
 	// リクエストのたびに繰り返さないためのフラグ。
 	discovered bool
 }
@@ -70,7 +70,7 @@ func newPluginManager(userID string) *PluginManager {
 	}
 }
 
-// DiscoverPlugins は pluginsDir 以下を走査してプラグインを発見・登録する。
+// DiscoverPlugins は pluginsDir 以下をスキャンしてプラグインを発見・登録する。
 // 配置パターン: {pluginsDir}/{pluginName}/ に manifest.json・実行ファイル・データを置く。
 // 例: plugins/gkill_claude/manifest.json, gkill_claude.exe, conversations.json
 // すでに登録済みのプラグインはスキップする（重複防止）。
@@ -81,7 +81,7 @@ func (pm *PluginManager) DiscoverPlugins(ctx context.Context) error {
 	return pm.discoverPluginsLocked(ctx)
 }
 
-// EnsureDiscovered はまだ走査していなければ走査する。
+// EnsureDiscovered はまだスキャンしていなければスキャンする。
 //
 // プラグインを参照するだけのハンドラから呼ぶことを想定している。
 // DiscoverPlugins をリクエストのたびに呼ぶと、ディレクトリ列挙と
@@ -102,10 +102,10 @@ func (pm *PluginManager) EnsureDiscovered(ctx context.Context) error {
 	return pm.discoverPluginsLocked(ctx)
 }
 
-// discoverPluginsLocked は pm.mu をロック済みの状態で走査を行う。
+// discoverPluginsLocked は pm.mu をロック済みの状態でスキャンを行う。
 func (pm *PluginManager) discoverPluginsLocked(ctx context.Context) error {
-	// 走査を試みた時点で以降のEnsureDiscoveredは走らせない。
-	// プラグインが1つも無い構成で毎回ディレクトリを舐めないようにするため、
+	// スキャンを試みた時点で以降のEnsureDiscoveredは走らせない。
+	// プラグインが1つも無い構成で毎回ディレクトリを調べないようにするため、
 	// 失敗して途中で返る場合も含めてここで立てる。
 	pm.discovered = true
 
@@ -147,8 +147,8 @@ func (pm *PluginManager) discoverPluginsLocked(ctx context.Context) error {
 			}
 		}
 		if alreadyLoaded {
-			// 再走査のたびに出るので Debug にしている。
-			// Info にすると再走査1回につきプラグイン数ぶんの行が積み上がる。
+			// 再スキャンのたびに出るので Debug にしている。
+			// Info にすると再スキャン1回につきプラグイン数ぶんの行が積み上がる。
 			slog.Log(ctx, gkill_log.Debug, "plugin already loaded, skipping", "plugin_name", fmt.Sprintf("%q", manifest.Name))
 			continue
 		}
@@ -199,7 +199,7 @@ func (pm *PluginManager) loadManifest(pluginDir string) (*gkill_plugin.PluginMan
 	}
 
 	// providesの検証。
-	// 必須項目と違ってエラーにはせず「未知の値だけ落として警告」にする。
+	// 必須項目と違ってエラーにはせず「未知の値だけ除外して警告」にする。
 	// providesのタイプミスでプラグインごと無効化すると、
 	// それまで出ていたタイムライン上の記録まで丸ごと消えてしまうため。
 	validatedKinds := make([]gkill_plugin.PluginProvidedKind, 0, len(manifest.Provides))
@@ -218,13 +218,13 @@ func (pm *PluginManager) loadManifest(pluginDir string) (*gkill_plugin.PluginMan
 	manifest.Provides = validatedKinds
 
 	// data_typeとprovidesの食い違いを警告する。
-	// クライアントはKyouごとのdata_typeの接頭辞で型別ビューを出し分けるので、
+	// クライアントはKyouごとのdata_typeのプレフィックスで型別ビューを出し分けるので、
 	// providesにkcだけを書いてdata_typeが"kc"で始まらなければ、たいてい
 	// プラグインがKyouに付けるdata_typeも食い違っていて、型別データを取りに行く経路が一度も走らない。
 	//
 	// 1本のプラグインが複数の型別の種類を返してよい（ADR-0317）。そのとき manifest の
 	// data_type は代表の1種類なので、種類ごとに見ると代表以外が必ず食い違う。
-	// 走査のたびに警告し続けないよう、「どの種類の接頭辞とも合わない」ときだけ1回警告する。
+	// スキャンのたびに警告し続けないよう、「どの種類のプレフィックスとも合わない」ときだけ1回警告する。
 	typedKinds := []string{}
 	matchesAnyTypedKind := false
 	for _, kind := range validatedKinds {
@@ -256,7 +256,7 @@ func (pm *PluginManager) GetRepositories() []reps.Repository {
 }
 
 // GetPluginRepositories は発見済みのプラグインリポジトリ一覧をPluginRepository スライスとして返す。
-// 内部スライスをそのまま返すと再走査のappendと競合するのでコピーを返す。
+// 内部スライスをそのまま返すと再スキャンのappendと競合するのでコピーを返す。
 func (pm *PluginManager) GetPluginRepositories() []reps.PluginRepository {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
@@ -281,9 +281,9 @@ func (pm *PluginManager) GetPluginByName(name string) reps.PluginRepository {
 //
 // まず manifest の rep_name で引き、無ければ各プラグインが get_rep_name で申告した rep_names
 // （GetRepNames。短時間キャッシュされ、未取得ならプラグインへ取りに行く）でも引く。
-// zip の Git リポジトリを束ねるプラグインの Kyou はリポジトリ名を rep_name に持つので、
+// zip の Git リポジトリをまとめるプラグインの Kyou はリポジトリ名を rep_name に持つので、
 // クライアントが Kyou.rep_name で本文を取りに来たとき manifest 名だけでは引き当てられない。
-// 2段にしているのは、既存プラグインの引き当てで stdio へ行かないため。
+// 2段階にしているのは、既存プラグインの検索で stdio へ行かないため。
 func (pm *PluginManager) GetPluginByRepName(ctx context.Context, repName string) reps.PluginRepository {
 	plugins := pm.GetPluginRepositories()
 	for _, p := range plugins {

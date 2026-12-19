@@ -36,8 +36,8 @@ func TestPluginContentHTMLCacheServesFromCache(t *testing.T) {
 	}
 }
 
-// 同じKyouへの同時要求は1回の問い合わせに畳まれる。
-// 仮想スクロールで同じ行が一斉に描画されたときにプラグインへ殺到させないための性質。
+// 同じKyouへの同時要求は1回の問い合わせにまとめられる。
+// 仮想スクロールで同じ行が一斉に描画されたときにプラグインに要求が集中しないようにするための動作。
 func TestPluginContentHTMLCacheCollapsesConcurrentRequests(t *testing.T) {
 	cache := newPluginContentHTMLCache()
 	key := pluginContentHTMLCacheKey("user", "rep", "kyou")
@@ -87,7 +87,7 @@ func TestPluginContentHTMLCacheCollapsesConcurrentRequests(t *testing.T) {
 }
 
 // 呼び出し元が打ち切ったら待つのをやめる。
-// 代表になった1本が遅くても、後続が道連れで固まらないようにするため。
+// 代表になった1件が遅くても、後に続く要求まで一緒に止まらないようにするため。
 func TestPluginContentHTMLCacheRespectsCallerCancel(t *testing.T) {
 	cache := newPluginContentHTMLCache()
 	key := pluginContentHTMLCacheKey("user", "rep", "kyou")

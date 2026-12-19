@@ -42,12 +42,12 @@ func performDummyPasswordVerification(credential string) {
 // 送信元IP単位のレート制限があり、超過した場合は資格情報を検証せずに弾きます。
 // 無効化済みのアカウントと、パスワードリセット中 (PasswordResetToken が非nil) の
 // アカウントもログインできません。パスワード未設定のアカウントは不一致として扱います。
-// 「同じ PC ならパスワード不要」の印のある利用者は、同じ PC のブラウザから（isSamePCRequest）パスワード欄を空にして
-// 送ったときだけ照合を飛ばします（ADR-0715）。
+// 「同じ PC ならパスワード不要」のフラグがある利用者は、同じ PC のブラウザから（isSamePCRequest）パスワード欄を空にして
+// 送ったときだけパスワードの確認を省きます（ADR-0715）。
 // 成功時はSessionIDを返すほか、そのユーザにURLogブックマークレット用
 // (ApplicationName = "urlog_bookmarklet") のセッションが無ければ併せて作成します。
 // 既にあればログインのたびにsession_idを変えずに有効期限だけ延ばすので、
-// 発行済みのブックマークレットを貼り替えずに済みます。
+// 発行済みのブックマークレットを作り直さずに済みます。
 func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
@@ -92,7 +92,7 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	ip := extractIP(r.RemoteAddr)
 	if !g.loginRateLimiter.allow(ip) {
 		// 総当たりの検知に要る。ここだけ1行も出ていなかったので、
-		// レート制限が効いた事実がログのどこにも残っていなかった。
+		// レート制限が働いた事実がログのどこにも残っていなかった。
 		slog.Log(r.Context(), gkill_log.Warn, "login rate limited",
 			"remote_addr", fmt.Sprintf("%q", ip),
 			"user_id", fmt.Sprintf("%q", request.UserID))
@@ -157,10 +157,10 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 同じ PC からのパスワードなしログイン（ADR-0715）。印のある利用者が、パスワード欄を空にして、
-	// 同じ PC のブラウザの gkill の画面から送ったときだけ照合を飛ばす。どれか1つでも欠ければ、
-	// 今までどおり照合する（空のパスワードは不一致になる）。リセット待ちの拒否より後に置くのは、
-	// 「リセット待ちの利用者はログインできない」という不変条件を崩さないため
+	// 同じ PC からのパスワードなしログイン（ADR-0715）。フラグがある利用者が、パスワード欄を空にして、
+	// 同じ PC のブラウザの gkill の画面から送ったときだけパスワードの確認を省く。どれか1つでも欠ければ、
+	// 今までどおり確認する（空のパスワードは不一致になる）。リセット待ちの拒否より後に置くのは、
+	// 「リセット待ちの利用者はログインできない」という必ず守る条件を保つため
 	passwordless := request.PasswordSha256 == "" && account.AllowPasswordlessLocalLogin && isSamePCRequest(r)
 	if passwordless {
 		slog.Log(r.Context(), gkill_log.Info, "passwordless local login", "user_id", fmt.Sprintf("%q", request.UserID))
@@ -208,13 +208,13 @@ func (g *GkillServerAPI) HandleLogin(w http.ResponseWriter, r *http.Request) {
 // URLog ブックマークレット用のセッションが無ければ併せて作り、あれば session_id を変えずに期限だけ延ばす。
 // 延ばすのは「期限切れのときだけ」ではなく毎回。ログインした画面のセッション（30日）より先に
 // ブックマークレット用だけが切れ、次にログインするまでブックマークレットが 401 になるのを防ぐ。
-// 手でのログイン（HandleLogin）と同じ PC の自動ログイン（HandleLocalAutoLogin）が共有する。
+// 手動のログイン（HandleLogin）と同じ PC の自動ログイン（HandleLocalAutoLogin）が共有する。
 func (g *GkillServerAPI) issueLoginSession(r *http.Request, userID string, localeName string) (string, *message.GkillError) {
 	// ログインセッション追加
 	remoteHost := extractIP(r.RemoteAddr)
-	// 「この PC の利用者」の印は open_file / open_directory（サーバの PC でファイルを開く）を許す。
+	// 「この PC の利用者」のフラグは open_file / open_directory（サーバの PC でファイルを開く）を許す。
 	// 接続元がループバックかだけで決めると、同じ PC の上のリバースプロキシやトンネル（cloudflared など）が
-	// 外からのログインを 127.0.0.1 から中継したときにも印が付き、外の利用者がサーバの PC でファイルを開ける。
+	// 外からのログインを 127.0.0.1 から中継したときにもフラグが付き、外の利用者がサーバの PC でファイルを開ける。
 	// 転送ヘッダも見る isTrustedLocalRequest で決める（パスワードなしログインの前提と同じ判定）
 	isLocalAppUser := isTrustedLocalRequest(r)
 
@@ -307,7 +307,7 @@ func (g *GkillServerAPI) issueLoginSession(r *http.Request, userID string, local
 		// 次のログインまでブックマークレットが 401 を返していた
 		urlogBookmarkletSession.ExpirationTime = time.Now().Add(time.Hour * 24 * 30)
 		urlogBookmarkletSession.LoginTime = time.Now()
-		// 印も今回のログインの判定で付け直す。付け直さないと、最初に付いた印が期限と一緒に延び続ける
+		// フラグも今回のログインの判定で付け直す。付け直さないと、最初に付いたフラグが期限と一緒に延び続ける
 		urlogBookmarkletSession.IsLocalAppUser = isLocalAppUser
 		ok, err := g.GkillDAOManager.ConfigDAOs.LoginSessionDAO.UpdateLoginSession(r.Context(), urlogBookmarkletSession)
 		if !ok || err != nil {

@@ -1,11 +1,11 @@
-// Package main は gkill_launcher（Windows のログオン時タスクが起動する、窓を持たない起動用 exe）。
+// Package main は gkill_launcher（Windows のログオン時タスクが起動する、ウィンドウを表示しない起動用 exe）。
 //
-// 同じフォルダの gkill_server.exe を、受け取った引数のまま窓なしで起動し、終わるまで待つ。
+// 同じフォルダの gkill_server.exe を、受け取った引数のままウィンドウを表示せずに起動し、終わるまで待つ。
 // 標準出力と標準エラーは $GKILL_HOME/logs/gkill_server_console.log へ書く（移行が済んでいないときの起動拒否の理由などが残る）。
 // サーバはジョブオブジェクトに入れるので、タスクの停止（schtasks /End）でランチャが止まると、サーバとプラグインもまとめて止まる。
 //
-// 先頭に --background_job <名前> を付けると、サーバではなく、終わったら終わりの仕事（毎日のタスク）として動かす。
-// 違うのは、ログを別のファイル（logs/gkill_<名前>_console.log）に書くことと、失敗しても窓を出さないことだけ。
+// 先頭に --background_job <名前> を付けると、サーバではなく、1回実行して終わる処理（毎日のタスク）として動かす。
+// 違うのは、ログを別のファイル（logs/gkill_<名前>_console.log）に書くことと、失敗してもウィンドウを出さないことだけ。
 // documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md
 // documents/adr/1007-daily-task-prepares-semantic-cache.md
 package main
@@ -18,7 +18,7 @@ import (
 // serverLogName は、--background_job を付けないとき（サーバの起動）のログの名前。
 const serverLogName = "server"
 
-// backgroundJobFlag は、毎日のタスクなどの「終わったら終わりの仕事」として動かす印。
+// backgroundJobFlag は、毎日のタスクなどの「1回実行して終わる処理」として動かすフラグ。
 const backgroundJobFlag = "--background_job"
 
 // splitBackgroundJob は、先頭の --background_job <名前> を取り除き、名前と gkill_server へ渡す引数を返す。付いていなければ名前は空。
@@ -33,7 +33,7 @@ func splitBackgroundJob(args []string) (jobName string, serverArgs []string, ok 
 	return args[1], args[2:], true
 }
 
-// gkillHomeDirFromArgs は gkill_server へ渡す引数から --gkill_home_dir を読む。無ければ既定（<ホーム>/gkill）。
+// gkillHomeDirFromArgs は gkill_server へ渡す引数から --gkill_home_dir を読む。無ければデフォルト（<ホーム>/gkill）。
 // userHome は gkill_server と同じ求め方（HOME、無ければ HOMEDRIVE+HOMEPATH）で呼び出し側が渡す。
 func gkillHomeDirFromArgs(args []string, userHome string) string {
 	for i, arg := range args {

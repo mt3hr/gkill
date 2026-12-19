@@ -19,7 +19,7 @@ func TestRunBuildCache_NilHandlerPrintsNoCache(t *testing.T) {
 	var out bytes.Buffer
 	ok := runBuildCache(context.Background(), Handler{}, Config{}, &out)
 	if !ok {
-		t.Fatal("BuildCache が nil のプラグインは成功扱い（all 指定で赤くしない）")
+		t.Fatal("BuildCache が nil のプラグインは成功扱い（all 指定で失敗にしない）")
 	}
 	if got := out.String(); got != BuildCacheResultNoCache+"\n" {
 		t.Errorf("stdout = %q, want %q", got, BuildCacheResultNoCache+"\n")
@@ -106,7 +106,7 @@ func TestRunBuildCache_WritesOnlyResultLineToStdout(t *testing.T) {
 	}
 }
 
-// 同梱の配布対象プラグイン（src/plugins/gkill_plugin_*）が全部 Handler.BuildCache を配線していること。
+// 同梱の配布対象プラグイン（src/plugins/gkill_plugin_*）が全部 Handler.BuildCache を設定していること。
 // 1本でも欠けると、そのプラグインだけ generate_plugin_cache all で no_cache になり、
 // キャッシュが作られないのにエラーも出ない。examples/ は雛形なので対象外。
 func TestBundledPluginsWireBuildCache(t *testing.T) {
@@ -130,11 +130,11 @@ func TestBundledPluginsWireBuildCache(t *testing.T) {
 		}
 		checked++
 		if !wired.Match(content) {
-			t.Errorf("%s: sdk.Handler に BuildCache が配線されていない（generate_plugin_cache で no_cache になる）", entry.Name())
+			t.Errorf("%s: sdk.Handler に BuildCache が設定されていない（generate_plugin_cache で no_cache になる）", entry.Name())
 		}
 	}
 	if checked < 7 {
-		t.Fatalf("走査したプラグインが少なすぎる（走査の壊れ）: %d", checked)
+		t.Fatalf("スキャンしたプラグインが少なすぎる（スキャンが正しく動いていない）: %d", checked)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestRunInitConfig_PrintsReadyOnlyOnSuccess(t *testing.T) {
 
 // --gkill-language は --gkill-init-config の雛形の言語だけを決める。設定画面は config.json をそのまま見せるので、
 // 日本語の OS に英語で入れたとき、雛形の説明が OS の言語（日本語）のまま英語の画面に混ざらないようにする。
-// ふだんの起動（init-config でない）では効かせず、対応外の値は OS の言語に落とす。
+// ふだんの起動（init-config でない）では使わず、対応外の値なら OS の言語にする。
 func TestSetTemplateLanguage_OnlyForInitConfig(t *testing.T) {
 	restore := SetOSLanguageForTesting("ja")
 	defer restore()
@@ -181,14 +181,14 @@ func TestSetTemplateLanguage_OnlyForInitConfig(t *testing.T) {
 	templateLanguage = ""
 	setTemplateLanguage(false, "en")
 	if got := TemplateLanguage(); got != "ja" {
-		t.Errorf("init-config でないのに --gkill-language が効いた: %q", got)
+		t.Errorf("init-config でないのに --gkill-language が使われた: %q", got)
 	}
 }
 
 // 同梱プラグインは config.json の雛形を NewDefaultConfig（フラグを読んだ後に作る）で渡す。DefaultConfig: defaultConfig() のように
 // 値で渡すと、Run が --gkill-language を読む前に OS の言語で説明が書かれ、日本語の Windows に英語で入れたとき
 // 英語の設定画面に日本語の説明が混ざる（VM で入れて見つけた。ADR-0323）。
-// 設定画面の見本（configview.SampleJSON）も、画面の言語で作った既定設定（defaultConfigIn(lang)）から出す。
+// 設定画面の記入例（configview.SampleJSON）も、画面の言語で作ったデフォルト設定（defaultConfigIn(lang)）から出す。
 func TestBundledPluginsBuildDefaultConfigAfterFlags(t *testing.T) {
 	pluginsDir := filepath.Join("..", "..", "..", "..", "plugins")
 	entries, err := os.ReadDir(pluginsDir)
@@ -210,13 +210,13 @@ func TestBundledPluginsBuildDefaultConfigAfterFlags(t *testing.T) {
 		}
 		checked++
 		if !lazy.Match(content) || eager.Match(content) {
-			t.Errorf("%s: 雛形を DefaultConfig（値）で渡している。NewDefaultConfig: defaultConfig にする（--gkill-language が説明に効かない）", entry.Name())
+			t.Errorf("%s: 雛形を DefaultConfig（値）で渡している。NewDefaultConfig: defaultConfig にする（--gkill-language が説明に反映されない）", entry.Name())
 		}
 		if html, err := os.ReadFile(filepath.Join(pluginsDir, entry.Name(), "html.go")); err == nil && osLanguageSample.Match(html) {
-			t.Errorf("%s: 設定画面の見本を OS の言語の既定設定から出している。configview.SampleJSON(defaultConfigIn(lang)) にする", entry.Name())
+			t.Errorf("%s: 設定画面の記入例を OS の言語のデフォルト設定から出している。configview.SampleJSON(defaultConfigIn(lang)) にする", entry.Name())
 		}
 	}
 	if checked < 7 {
-		t.Fatalf("走査したプラグインが少なすぎる（走査の壊れ）: %d", checked)
+		t.Fatalf("スキャンしたプラグインが少なすぎる（スキャンが正しく動いていない）: %d", checked)
 	}
 }

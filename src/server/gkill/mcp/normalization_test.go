@@ -30,7 +30,7 @@ func mustNormalize(t testing.TB) func(*jsonobj.Object, error) *jsonobj.Object {
 	}
 }
 
-// mustFail(t)(Normalize...(...)) の形で使う: GkillApiError で落ちることを要求してそのエラーを返す。
+// mustFail(t)(Normalize...(...)) の形で使う: GkillApiError で失敗することを求めてそのエラーを返す。
 func mustFail(t testing.TB) func(*jsonobj.Object, error) *GkillApiError {
 	return func(_ *jsonobj.Object, err error) *GkillApiError {
 		t.Helper()
@@ -214,9 +214,9 @@ func TestNormalizeKyouQuery(t *testing.T) {
 	})
 
 	// is_deleted / hide_timeis_tags は Kyou 検索で一度も実装されたことがなく、
-	// 送っているクライアントも実在しなかったので語彙ごと落とした。
-	// 受理して黙って無視すると「フィルタを指定したつもりで何も起きない」になるため、
-	// 未知キーとして弾き、allowed に正しい候補を添えて返すのが正しい。
+	// 送っているクライアントも実在しなかったので名前ごと削除した。
+	// 受け付けておいて何も言わずに無視すると「フィルタを指定したつもりで何も起きない」になるため、
+	// 未定義のキーとして拒否し、allowed に正しい候補を添えて返すのが正しい。
 	t.Run("rejects the never-implemented is_deleted / hide_timeis_tags", func(t *testing.T) {
 		mustFail(t)(NormalizeKyouQuery(obj("is_deleted", true)))
 		mustFail(t)(NormalizeKyouQuery(obj("hide_timeis_tags", strs("x"))))
@@ -246,8 +246,8 @@ func TestNormalizeKyouQuery(t *testing.T) {
 		mustFail(t)(NormalizeKyouQuery(obj("map_latitude", "35.6762", "map_longitude", 139.65, "map_radius", 500)))
 	})
 
-	// 地図条件は3値揃わないと gkill が黙って無視する（map_latitude だけでも通常検索と同じ件数が返る。
-	// 実利用報告）。入口で欠けた欄を名指しして断る（ADR-0625）。
+	// 地図条件は3値揃わないと gkill が警告せずに無視する（map_latitude だけでも通常検索と同じ件数が返る。
+	// 実利用報告）。入口で、欠けた欄の名前を示して断る（ADR-0625）。
 	t.Run("rejects a partial map filter and names the missing fields", func(t *testing.T) {
 		thrown := mustFail(t)(NormalizeKyouQuery(obj("map_latitude", 35.6762)))
 		expectEqual(t, thrown.Detail.Value("field"), "query.map_longitude")
@@ -266,7 +266,7 @@ func TestNormalizeKyouQuery(t *testing.T) {
 		expectErrorMatches(t, err, `greater than 0`)
 	})
 
-	// 未知キーは全部集めて1回で返し、廃止済み（only_latest_data / use_*）は allowed に載せない。
+	// 未定義のキーは全部集めて1回で返し、廃止済み（only_latest_data / use_*）は allowed に載せない。
 	t.Run("reports every unknown query key at once and hides deprecated keys from allowed", func(t *testing.T) {
 		thrown := mustFail(t)(NormalizeKyouQuery(obj("wordz", strs("a"), "tagz", strs("b"))))
 		expectEqual(t, thrown.Detail.Value("field"), "query.wordz")
@@ -468,7 +468,7 @@ func TestNormalizeKyouQuery(t *testing.T) {
 		})
 	})
 
-	// --- 旧 use_X フラグの後方互換受理 ---
+	// --- 旧 use_X フラグの後方互換受け付け ---
 	t.Run("legacy use_X flag acceptance", func(t *testing.T) {
 		t.Run("use_X:true is dropped and the values stay authoritative", func(t *testing.T) {
 			result := mustNormalize(t)(NormalizeKyouQuery(obj("use_tags", true, "tags", strs("tagA"), "use_words", true, "words", strs("w"))))
@@ -600,8 +600,8 @@ func TestNormalizeKyouQuery(t *testing.T) {
 			mustFail(t)(NormalizeKyouQuery(obj("use_unknown_thing", true)))
 		})
 
-		// use_mi_sort_type / use_mi_check_state は値キーを束ねないので、受理し損ねると
-		// 「未知キー」として throw してしまう。旧クライアントが送る16キーはすべて受理する
+		// use_mi_sort_type / use_mi_check_state は値キーをまとめないので、受け付けないと
+		// 「未定義のキー」としてエラーになる。旧クライアントが送る16キーはすべて受け付ける
 		t.Run("use_mi_sort_type and use_mi_check_state are accepted without dropping their values", func(t *testing.T) {
 			result := mustNormalize(t)(NormalizeKyouQuery(obj(
 				"use_mi_sort_type", false,
@@ -618,9 +618,9 @@ func TestNormalizeKyouQuery(t *testing.T) {
 		t.Run("every legacy flag key is accepted (no unknown-key throw)", func(t *testing.T) {
 			for _, key := range LegacyUseFlagKeys.Values() {
 				_, err := NormalizeKyouQuery(obj(key, true))
-				expectTrue(t, err == nil, "%s が受理されない: %v", key, err)
+				expectTrue(t, err == nil, "%s が受け付けられない: %v", key, err)
 				_, err = NormalizeKyouQuery(obj(key, false))
-				expectTrue(t, err == nil, "%s が受理されない: %v", key, err)
+				expectTrue(t, err == nil, "%s が受け付けられない: %v", key, err)
 			}
 		})
 	})
@@ -671,7 +671,7 @@ func TestNormalizeKyouArgs(t *testing.T) {
 	})
 
 	// v2: include_id / include_rep_name は廃止（id/rep_name は常時付与）。
-	// 旧クライアント救済のため受理はするが、正規化結果には載せない（型検証のみ）。
+	// 旧クライアント救済のため受け付けはするが、正規化結果には載せない（型検証のみ）。
 	t.Run("accepts but ignores deprecated include_rep_name", func(t *testing.T) {
 		expectTrue(t, !mustNormalize(t)(NormalizeKyouArgs(obj("include_rep_name", true))).Defined("include_rep_name"), "include_rep_name kept")
 		expectTrue(t, !mustNormalize(t)(NormalizeKyouArgs(obj("include_rep_name", false))).Defined("include_rep_name"), "include_rep_name kept")
@@ -690,9 +690,9 @@ func TestNormalizeKyouArgs(t *testing.T) {
 		expectEqual(t, mustNormalize(t)(NormalizeKyouArgs(obj("cursor", "2026-01-01T00:00:00+09:00"))).Value("cursor"), "2026-01-01T00:00:00+09:00")
 	})
 
-	// v2: カーソルは不透明文字列。日時として解釈せず素通しする
-	// （複合形式 {RFC3339Nano}::{ID} を日時正規化に掛けると壊れるため）。
-	// 旧形式（日付のみ等）の受理はサーバ(parseMCPCursor)の責務。
+	// v2: カーソルは中身を解釈しない文字列。日時として扱わず、そのまま通す
+	// （複合形式 {RFC3339Nano}::{ID} を日時正規化に掛けると正しくない値になるため）。
+	// 旧形式（日付のみ等）の受け付けはサーバ(parseMCPCursor)の役目。
 	t.Run("passes cursor through verbatim (opaque, v2)", func(t *testing.T) {
 		expectEqual(t, mustNormalize(t)(NormalizeKyouArgs(obj("cursor", "2026-01-01"))).Value("cursor"), "2026-01-01")
 		composite := "2026-08-01T20:00:00.123456789+09:00::0123abcd"
@@ -920,7 +920,7 @@ func TestNormalizeIdfFileArgs(t *testing.T) {
 	})
 
 	t.Run("thumb defaults to the aspect-keeping thumb_mode fit", func(t *testing.T) {
-		// 指定なしで縦横比を保つ。gkill 本体の既定（中央切り抜き）に任せない（ADR-0226）
+		// 指定なしで縦横比を保つ。gkill 本体のデフォルト（中央切り抜き）に任せない（ADR-0226）
 		result := mustNormalize(t)(NormalizeIdfFileArgs(obj("rep_name", "repo", "file_name", "photo.png", "thumb", "1024x1024")))
 		expectEqual(t, result.Value("thumb_mode"), "fit")
 	})
@@ -949,7 +949,7 @@ func TestNormalizeIdfFileArgs(t *testing.T) {
 	})
 
 	t.Run("rejects thumb over the server cap instead of silently getting the original", func(t *testing.T) {
-		// Go 側は 1024 超えを受け取るとサムネを作らず原本を返す。
+		// Go 側は 1024 超えを受け取るとサムネイルを作らず原本を返す。
 		_, err := NormalizeIdfFileArgs(obj("rep_name", "r", "file_name", "f", "thumb", "2048x2048"))
 		expectErrorMatches(t, err, `1024 per side`)
 		_, err = NormalizeIdfFileArgs(obj("rep_name", "r", "file_name", "f", "thumb", "100x2048"))
@@ -1054,7 +1054,7 @@ func TestStaleSchemaArgumentRevival(t *testing.T) {
 }
 
 func TestNormalizeIdfFileArgsStaleSchemaRevival(t *testing.T) {
-	// MCP のツール一覧はクライアントのセッション寿命で固定される。b303de73 で足した
+	// MCP のツール一覧はクライアントのセッションが続くあいだ固定される。b303de73 で足した
 	// is_video は boolean なので、旧スキーマのクライアントからは正規JSON文字列で届く。
 	// reviveStaleSchemaArgs を通さないと、既存セッションからは動画サムネへ到達できない。
 	t.Run(`revives is_video sent as the string "true" by a stale-schema client`, func(t *testing.T) {
@@ -1110,7 +1110,7 @@ func TestNormalizeGpsArgsInvertedPeriod(t *testing.T) {
 }
 
 func TestCursorShape(t *testing.T) {
-	// 壊れたカーソルは gkill 側で ERR000352「記録の取得に失敗しました」に畳まれ、
+	// 不正なカーソルは gkill 側で ERR000352「記録の取得に失敗しました」にまとめられ、
 	// カーソルが原因だと分からなくなっていた。
 	t.Run("rejects a cursor that is neither an RFC3339 time nor time::id", func(t *testing.T) {
 		_, err := NormalizeKyouArgs(obj("cursor", "garbage-not-a-cursor"))
@@ -1127,8 +1127,8 @@ func TestCursorShape(t *testing.T) {
 
 func TestCreateAppsUpdateApps(t *testing.T) {
 	// 「MCP で書いた記録」だけを絞る手段が無く、create_app は全レコードに入っているのに
-	// 引く口だけが無かった。FindQuery には足していない（リポストのワード委譲が
-	// 利用者クエリをそのまま下位検索へ流すので、SQL へ降ろすと黙って消える）
+	// 検索する手段だけが無かった。FindQuery には足していない（リポストのワード委譲が
+	// 利用者クエリをそのまま下位検索へ渡すので、SQL での絞り込みにするとエラーも出ずに消える）
 	t.Run("accepts create_apps and update_apps as string arrays", func(t *testing.T) {
 		result := mustNormalize(t)(NormalizeKyouArgs(obj(
 			"create_apps", strs("gkill_mcp_readwrite"),
@@ -1162,7 +1162,7 @@ func TestCreateAppsUpdateApps(t *testing.T) {
 // `{RFC3339Nano}::{ID}` token that gkill_get_kyous uses. normalizeGpsArgs used to
 // carry a copy-pasted RFC3339 check, so passing next_cursor back verbatim — exactly
 // what the tool description instructs — failed 100% of the time.
-// 発行側と受理側が別実装だったのが原因なので、実物の encode 出力で検証する。
+// 発行する側と受け付ける側が別実装だったのが原因なので、実際の encode の出力で検証する。
 // ---------------------------------------------------------------------------
 
 func TestNormalizeGpsArgsCursor(t *testing.T) {
@@ -1202,7 +1202,7 @@ func TestNormalizeRepNamesArgs(t *testing.T) {
 	})
 }
 
-// gkill_get_kyou_history の limit も他の後付け引数と同じ穴を持っていた
+// gkill_get_kyou_history の limit も他の後付け引数と同じ不具合があった
 // （救済表に載っておらず、旧セッションからは文字列で届いて型エラーになる）
 func TestNormalizeKyouHistoryArgsStaleSchemaRevival(t *testing.T) {
 	t.Run("revives limit sent as a canonical JSON string", func(t *testing.T) {
@@ -1252,14 +1252,14 @@ func TestDetectStaleSchemaSignals(t *testing.T) {
 		expectTrue(t, DetectStaleSchemaSignals("gkill_get_gps_log", obj("start_date", "2026-08-01", "end_date", "2026-08-02")) == nil, "signals for a current gps call")
 	})
 
-	// string 型の引数は旧スキーマでも素通しするので、証拠にはならない
+	// string 型の引数は旧スキーマでもそのまま通るので、証拠にはならない
 	t.Run("does not treat string-typed arguments as evidence", func(t *testing.T) {
 		expectTrue(t, DetectStaleSchemaSignals("gkill_get_kyous", obj("group_by", "day", "cursor", "x")) == nil, "string args treated as evidence")
 	})
 
 	t.Run("covers every tool that has a revival table (table-driven, cannot fall behind)", func(t *testing.T) {
-		// 以前はツールをハードコード列挙していて、表へ足した分だけこのテストが黙って
-		// 古びていた (13 エントリ中 5 ツールしか見ていなかった)。表そのものを回し、
+		// 以前はツールをハードコード列挙していて、表へ足した分だけこのテストが、失敗もしないまま
+		// 古くなっていた (13 エントリ中 5 ツールしか見ていなかった)。表そのものを順に調べ、
 		// 全 (tool, key, kind) が「正規JSON文字列で届いたら古さの証拠として報告される」
 		// ことを固定する。表へ1行足せば自動でここの検査対象になる。
 		sampleByKind := map[string]string{
@@ -1286,7 +1286,7 @@ func TestDetectStaleSchemaSignals(t *testing.T) {
 
 // gkill_get_kyou_history も同じ2語彙の橋を通す。
 // ツール説明が「gkill_get_kyous の結果から data_type を取れ」と案内しているのに、
-// その結果は射影名なので、案内どおりにすると落ちていた。
+// その結果は検索結果の種別名なので、案内どおりにするとエラーになっていた。
 func TestNormalizeKyouHistoryArgsProjectionDataType(t *testing.T) {
 	t.Run("folds projection names to entity types", func(t *testing.T) {
 		expectEqual(t, mustNormalize(t)(NormalizeKyouHistoryArgs(obj("id", "abc", "data_type", "mi_create"))).Value("data_type"), "mi")
@@ -1340,7 +1340,7 @@ func TestNormalizeKyouQueryInvertedCalendarRange(t *testing.T) {
 func TestNormalizeKyouArgsAggregationWithCursor(t *testing.T) {
 	// 併用は gkill 側でも弾かれるが、返るのは ERR000352「記録の取得に失敗しました」という
 	// 汎用文で、理由が本文に一切乗らない（本番の実測で、検索失敗と区別が付かなかった）。
-	// GPS 側は前から MCP 層で理由つきに弾いており、get_kyous だけが素通しだった。
+	// GPS 側は前から MCP 層で理由を示して拒否しており、get_kyous だけが検査していなかった。
 	t.Run("count_only + cursor を MCP 層で弾く", func(t *testing.T) {
 		_, err := NormalizeKyouArgs(obj("count_only", true, "cursor", "2026-01-01T09:00:00+09:00::abc"))
 		expectErrorMatches(t, err, `(?s)count_only.*cannot be combined with cursor`)
@@ -1363,8 +1363,8 @@ func TestNormalizeKyouArgsAggregationWithCursor(t *testing.T) {
 		expectEqual(t, result.Value("cursor"), "2026-01-01T09:00:00+09:00::abc")
 	})
 
-	// count_only + group_by は、以前は count_only の早期 return が group_by を黙って捨て、
-	// buckets の無い応答が「集計できた」顔で返っていた（実利用報告）。
+	// count_only + group_by は、以前は count_only の早期 return が group_by を何も言わずに捨て、
+	// buckets の無い応答が「集計できた」ように見える形で返っていた（実利用報告）。
 	t.Run("count_only + group_by を MCP 層で弾く（cursor 併用と同じ扱い）", func(t *testing.T) {
 		_, err := NormalizeKyouArgs(obj("count_only", true, "group_by", "data_type"))
 		expectErrorMatches(t, err, `(?s)count_only.*cannot be combined with group_by`)
@@ -1392,11 +1392,11 @@ func TestNormalizeKyouArgsAggregationWithCursor(t *testing.T) {
 func TestNormalizeRepInfosArgsDataKinds(t *testing.T) {
 	// attached_data_reps は歴代端末ぶんの Tag_ / Text_ / Notification_ / GPSLogs_ が並ぶので
 	// 本番で百件規模。fields は「配列を返すか返さないか」しか選べなかった。
-	t.Run("正しい data_kind を受理する", func(t *testing.T) {
+	t.Run("正しい data_kind を受け付ける", func(t *testing.T) {
 		expectEqual(t, mustNormalize(t)(NormalizeRepInfosArgs(obj("data_kinds", strs("tag", "gpslog")))).Value("data_kinds"), strs("tag", "gpslog"))
 	})
 
-	// 語彙が4つしかないので、黙って0件になると「その種別が無い」と読めてしまう。
+	// 値は4つしかないので、エラーも出ずに0件になると「その種別が無い」と読めてしまう。
 	t.Run("綴り違いは0件ではなくエラー", func(t *testing.T) {
 		_, err := NormalizeRepInfosArgs(obj("data_kinds", strs("tags")))
 		expectErrorMatches(t, err, `must be one of`)
@@ -1409,10 +1409,10 @@ func TestNormalizeRepInfosArgsDataKinds(t *testing.T) {
 	})
 }
 
-// 行の絞り込み（実利用報告: fields で rep_infos[] を落としても Archived Git の rep 名・
+// 行の絞り込み（実利用報告: fields で rep_infos[] を省いても Archived Git の rep 名・
 // 歴代端末の GPSLogs_ / Tag_ / Text_ だけで数百行残り、「gkill_add_tag はどこへ書くか」に全部を読んでいた）。
 func TestNormalizeRepInfosArgsRowFiltering(t *testing.T) {
-	t.Run("writable_only / rep_types / rep_names / contains を受理する", func(t *testing.T) {
+	t.Run("writable_only / rep_types / rep_names / contains を受け付ける", func(t *testing.T) {
 		normalized := mustNormalize(t)(NormalizeRepInfosArgs(obj(
 			"writable_only", true,
 			"rep_types", strs("kmemo", "directory"),
@@ -1434,7 +1434,7 @@ func TestNormalizeRepInfosArgsRowFiltering(t *testing.T) {
 		mustFail(t)(NormalizeRepInfosArgs(obj("contains", "")))
 	})
 
-	// 古い一覧を握るクライアントからは配列 / boolean が正規JSON文字列で届く。
+	// 古い一覧を持つクライアントからは配列 / boolean が正規JSON文字列で届く。
 	// data_kinds は 2026-08-25 の追加時に救済表へ載せ忘れていた。
 	t.Run("古スキーマ経由の文字列を復元する（data_kinds の載せ忘れも含む）", func(t *testing.T) {
 		normalized := mustNormalize(t)(NormalizeRepInfosArgs(obj(
@@ -1452,7 +1452,7 @@ func TestNormalizeRepInfosArgsRowFiltering(t *testing.T) {
 
 func TestNormalizeKftlArgsIdempotencyKey(t *testing.T) {
 	// KFTL は DB トランザクションではないので、失敗して再送するたびに
-	// 手前で書けたぶんが積む（実測で孤児 kmemo が数件残った）。受け口はサーバに前からあり、
+	// 手前で書けたぶんが残る（実測で、参照元のない kmemo が数件残った）。受け付ける機能はサーバに前からあり、
 	// Wear OS は送っていたのに MCP だけ送っていなかった。
 	t.Run("任意で受け取り、そのまま渡す", func(t *testing.T) {
 		expectEqual(t, mustNormalize(t)(NormalizeKftlArgs(obj("kftl_text", "メモ", "idempotency_key", "k-1"))).Value("idempotency_key"), "k-1")
@@ -1466,9 +1466,9 @@ func TestNormalizeKftlArgsIdempotencyKey(t *testing.T) {
 // ---------------------------------------------------------------------------
 // 未知の引数名（レビュー P0）
 //
-// ChatGPT が改名前の検索条件名を、握ったままの古い一覧どおりに送って
+// ChatGPT がリネーム前の検索条件名を、持ったままの古い一覧どおりに送って
 // 「is not supported」だけを受け取った。タイプミスと古い一覧はサーバから区別できないので、
-// 両方の可能性と再接続・gkill_status の照合を案内する。文言はトップレベルと query で同じ正本。
+// 両方の可能性と再接続・gkill_status での確認を案内する。文言はトップレベルと query で同じ関数で作る。
 // ---------------------------------------------------------------------------
 func TestUnknownArgumentNamesPointAtAPossiblyStaleToolList(t *testing.T) {
 	const expected = `(?s)is not supported.*misspelled.*tool list.*stale.*reconnect the MCP client.*gkill_status.*schema_revision`
@@ -1494,7 +1494,7 @@ func TestUnknownArgumentNamesPointAtAPossiblyStaleToolList(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// 廃止済み引数は公開スキーマに載せず、受理と古さの検出だけ残す（ADR-0620）
+// 廃止済み引数は公開スキーマに載せず、受け付けと古い一覧かどうかの検出だけ残す（ADR-0620）
 // ---------------------------------------------------------------------------
 func TestDeprecatedArgumentsAreAcceptedAtRuntimeButAbsentFromTheAdvertisedSchema(t *testing.T) {
 	kyousTool := findTool(ReadTools, "gkill_get_kyous")
@@ -1508,7 +1508,7 @@ func TestDeprecatedArgumentsAreAcceptedAtRuntimeButAbsentFromTheAdvertisedSchema
 		for _, key := range queryProperties.Keys() {
 			expectTrue(t, !strings.HasPrefix(key, "use_"), "legacy flag %s must not be advertised", key)
 		}
-		// 説明文も旧 use_X フラグを説明しない（「受理する」と書けば AI は使う）
+		// 説明文も旧 use_X フラグを説明しない（「受け付ける」と書けば AI は使う）
 		mustNotMatch(t, strAt(t, FindQuerySchema, "description"), `use_X`)
 	})
 
@@ -1569,7 +1569,7 @@ func TestForMiDefaultProjectionOptInFlagsAndHistoryOffset(t *testing.T) {
 		expectEqual(t, defaults.Value("include_file_urls"), false)
 		expectEqual(t, mustNormalize(t)(NormalizeKyouArgs(obj("include_attached_ids", true, "include_file_urls", true))).Value("include_file_urls"), true)
 		mustFail(t)(NormalizeKyouArgs(obj("include_file_urls", "yes")))
-		// 古い一覧を握るクライアントからは正規JSON文字列で届く
+		// 古い一覧を持つクライアントからは正規JSON文字列で届く
 		expectEqual(t, mustNormalize(t)(NormalizeKyouArgs(obj("include_attached_ids", "true"))).Value("include_attached_ids"), true)
 	})
 

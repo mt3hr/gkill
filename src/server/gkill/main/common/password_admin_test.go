@@ -14,7 +14,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account_state"
 )
 
-// newTestConfigDir は account.db に指定アカウントを1件仕込んだ config ディレクトリを返す。
+// newTestConfigDir は account.db に指定アカウントを1件登録した config ディレクトリを返す。
 func newTestConfigDir(t *testing.T, acc *account.Account) string {
 	t.Helper()
 	ctx := context.Background()

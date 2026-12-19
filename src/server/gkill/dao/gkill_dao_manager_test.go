@@ -35,7 +35,7 @@ func TestConfigDAOsStructFields(t *testing.T) {
 
 func TestNewGkillDAOManager(t *testing.T) {
 	// ConfigDir だけを差し替えると、NewGkillDAOManager が本番のホームの plugins/ を作り、
-	// スキルの置き場も本番を向く。ホーム一式を一時ディレクトリへ向ける共通の準備を使う。
+	// スキルの保存先も本番のままになる。ホーム一式を一時ディレクトリへ向ける共通の準備を使う。
 	setupGitRepGlobTestOptions(t)
 
 	manager, err := NewGkillDAOManager()

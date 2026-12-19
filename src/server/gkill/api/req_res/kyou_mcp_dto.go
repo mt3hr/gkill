@@ -9,7 +9,7 @@ import (
 //
 // ID / RepName は v2 から常時付与する。AIクライアントの追撃クエリ
 // (query.ids / query.reps / プラグイン本文取得 / 更新系ツール) は両方を前提とし、
-// 旧 v1 の「要求フラグを立てないと載らない」既定が往復を1回増やしていた（指摘 C1 ほか）。
+// 旧 v1 の「要求フラグを立てないと載らない」デフォルトがやり取りを1回増やしていた（指摘 C1 ほか）。
 // サイズ増(1件あたり数十バイト)は v2 で max_size_mb が厳密上限になったので上限自体が吸収する。
 type KyouMCPDTO struct {
 	ID       string `json:"id"`
@@ -24,10 +24,10 @@ type KyouMCPDTO struct {
 	UpdateApp   string    `json:"update_app"`
 	RelatedTime time.Time `json:"related_time"`
 	// IsDeleted は削除済みのときだけ載る（omitempty）。query.include_deleted_data で削除済みを
-	// 混ぜたときに「どれが削除済みか」を見分けるための欄で、既定の検索では全件 false なので
+	// 混ぜたときに「どれが削除済みか」を見分けるための欄で、デフォルトの検索では全件 false なので
 	// 毎件 `"is_deleted":false` が定常のオーバーヘッドになっていた（実利用報告）。
 	// 「無ければ生きている」と読ませる（指摘 C4 の判断を is_deleted に限って覆す。ADR-0629。
-	// IsZip / Addition / Deletion は据え置き —— あちらは false / 0 に「値が取れなかった」と紛れる意味がある）。
+	// IsZip / Addition / Deletion は変えていない —— あちらは false / 0 が「値が取れなかった」と紛らわしい）。
 	// UpdateTime は「どちらが新しいか」の判別に要るので omitempty を付けない。
 	IsDeleted     bool                 `json:"is_deleted,omitempty"`
 	UpdateTime    time.Time            `json:"update_time"`
@@ -38,7 +38,7 @@ type KyouMCPDTO struct {
 	// TagEntities / TextEntities は Tags / Texts と同じ内容を ID 付きで返す枠。順序も同じ。
 	// 既存の Tags / Texts を置き換えないのは、Web の列と Wear OS が []string を前提に
 	// しているため（ワイヤ互換）。**リクエストの include_attached_ids:true のときだけ組む**
-	// （既定では二重持ちが毎件並ぶだけだった。ADR-0629）。詳細は AttachedEntityMCPDTO のコメント。
+	// （デフォルトでは同じ内容が毎件二重に並ぶだけだった。ADR-0629）。詳細は AttachedEntityMCPDTO のコメント。
 	TagEntities  []AttachedEntityMCPDTO `json:"tag_entities,omitempty"`
 	TextEntities []AttachedEntityMCPDTO `json:"text_entities,omitempty"`
 	Payload      any                    `json:"payload,omitempty"`
@@ -124,7 +124,7 @@ type NlogPayloadMCPDTO struct {
 }
 
 // MiPayloadMCPDTO はタスクのペイロード。
-// CreateTimeを持つのは、Kyou側のrelated_timeがdata_typeの射影ごとに
+// CreateTimeを持つのは、Kyou側のrelated_timeがdata_typeごとに
 // 意味が変わる（mi_limitなら期限、mi_startなら開始予定…）ため、
 // ペイロードに入れないと作成日時を復元できないから。
 type MiPayloadMCPDTO struct {
@@ -187,13 +187,13 @@ type IDFPayloadMCPDTO struct {
 // PluginPayloadMCPDTO はプラグインが提供するKyouのペイロード。
 // プラグインKyouの本文はgkill側に保存されておらず、プラグインから
 // コンテンツHTMLとして取り出すしかない。取得に要る rep_name / id は Kyou 側（KyouMCPDTO の
-// rep_name / id）にあり、ここへ写すと毎件3欄が二重に並ぶだけだった（data_type も同じ。
+// rep_name / id）にあり、ここにも入れると毎件3欄が二重に並ぶだけだった（data_type も同じ。
 // 実利用報告。ADR-0629）。MCP の inlinePluginContents は Kyou 側の欄を読む。
 type PluginPayloadMCPDTO struct {
 	Kind       string `json:"kind"` // "plugin"
 	PluginName string `json:"plugin_name,omitempty"`
 	// Description はここには入れない。プラグインの説明文は130〜150字あり、
-	// Kyou 1件ごとに焼き込むと20件取るだけで同じ文が20回並ぶ
+	// Kyou 1件ごとに埋め込むと20件取るだけで同じ文が20回並ぶ
 	// （include_plugin_content とは無関係に常に載っていた。実利用レビュー）。
 	// 応答トップレベルの Plugins（PluginDescriptionMCPDTO）に rep_name ごと1回だけ出す。
 }

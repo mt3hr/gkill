@@ -19,8 +19,8 @@ import (
 // POST /api/get_rekyou（wrapAuthRepos）
 // req_res.GetReKyouRequest / req_res.GetReKyouResponse
 //
-// RepNameが非nilならそのrepの版だけに絞ります。
-// リクエストにUpdateTimeフィールドはありますが参照しないので、版の指定はできません。
+// RepNameが非nilならそのrepのバージョンだけに絞ります。
+// リクエストにUpdateTimeフィールドはありますが参照しないので、バージョンの指定はできません。
 // 返すのはReKyou自体（TargetIDを持つ参照レコード）の履歴で、参照先Kyouの中身は含みません。
 // 該当IDがなくてもエラーにはならず、ReKyouHistoriesが空のまま成功メッセージを返します。
 func (g *GkillServerAPI) HandleGetRekyou(w http.ResponseWriter, r *http.Request) {

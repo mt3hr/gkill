@@ -90,7 +90,7 @@ func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeNa
 	// GkillMessageにはGkillErrorのような伏せ処理が無いので、
 	// パスが混ざっても出さないよう RedactEnvironmentSpecific を通す。
 	//
-	// 死んだディスクにrepが何十本も載っていると警告もその数だけ出るので、
+	// 故障したディスクにrepが何十本も載っていると警告もその数だけ出るので、
 	// 先頭を並べて残りは件数だけにする。
 	repLoadWarnings := reps.RepLoadWarnings(ctx)
 	const maxNamedRepLoadWarnings = 8

@@ -4,10 +4,10 @@ package reps
 //
 // isImage が通す37拡張子のうち、Go に image.Decode のデコーダがあるのは
 // jpeg/png/gif/webp の4形式だけ。heic/avif/bmp/ico/tiff はデコーダが無く、
-// 拡張子が実体と食い違っているファイル（中身がBMPの .jpg など）も同じところで落ちる。
-// どちらも ffmpeg へ落として拾う。
+// 拡張子が実体と食い違っているファイル（中身がBMPの .jpg など）も同じところで失敗する。
+// どちらも ffmpeg に渡して処理する。
 //
-// ここが壊れると、サムネイルが出ないだけでなく、失敗の印が残らないぶん
+// ここが正しく動かないと、サムネイルが出ないだけでなく、失敗のマークが残らないぶん
 // 一括生成のたびに同じファイルを全部やり直すようになる。どちらも例外にならない。
 
 import (
@@ -28,7 +28,7 @@ import (
 // golang.org/x/image/bmp を使わないのは、あれを import すると init() が
 // image.RegisterFormat で BMP デコーダを登録してしまい、
 // テストの中だけ image.Decode が BMP を読めるようになるため。
-// 検証したいのは「Go が読めない形式を ffmpeg で拾う」経路なので、それでは意味がない。
+// 検証したいのは「Go が読めない形式を ffmpeg で処理する」経路なので、それでは意味がない。
 func writeTestBMP(t *testing.T, filePath string) {
 	t.Helper()
 	const w, h = 16, 16
@@ -108,7 +108,7 @@ func TestGenerateThumbCacheFallsBackToFFmpeg(t *testing.T) {
 	repo, contentDir, thumbCacheDir := newIDFRepForThumbBatchTest(t)
 	ctx := context.Background()
 
-	// 拡張子どおりのBMPと、中身がBMPなのに .jpg を名乗るファイル
+	// 拡張子どおりのBMPと、中身がBMPなのに拡張子が .jpg のファイル
 	writeTestBMP(t, filepath.Join(contentDir, "honest.bmp"))
 	writeTestBMP(t, filepath.Join(contentDir, "liar.jpg"))
 	if err := repo.IDF(ctx); err != nil {
@@ -130,7 +130,7 @@ func TestGenerateThumbCacheFallsBackToFFmpeg(t *testing.T) {
 			t.Errorf("%s のサムネイルがJPEGでない: %v", rel, got[:min(4, len(got))])
 		}
 		if _, err := os.Stat(filepath.Join(thumbCacheDir, name+thumbFailedMarkerSuffix)); err == nil {
-			t.Errorf("%s は成功しているのに失敗の印が残っている", rel)
+			t.Errorf("%s は成功しているのに失敗のマークが残っている", rel)
 		}
 	}
 }
@@ -140,7 +140,7 @@ func TestGenerateThumbCacheFallsBackToFFmpeg(t *testing.T) {
 // ffmpeg が何もしなかったことを隠したエラーになる。
 //
 // 出力が無いときに ffmpeg 自身が非ゼロで終わるかはビルドと素材で変わるので、
-// 終了コードではなく出力の有無で判定する側を直接固定する。
+// 終了コードではなく出力の有無で判定する側を直接確かめる。
 func TestFinalizeExternalThumbOutputDetectsEmptyOutput(t *testing.T) {
 	base := t.TempDir()
 	src := filepath.Join(base, "source.mov")
@@ -190,12 +190,12 @@ func TestFinalizeExternalThumbOutputDetectsEmptyOutput(t *testing.T) {
 }
 
 // 動画の名前が付いた静止画でも、シーク無しでやり直してサムネイルが作られること。
-// 手元にも中身が JPEG の .mp4 があり、いずれも rename エラーで落ちていた。
+// 手元にも中身が JPEG の .mp4 があり、いずれも rename エラーで失敗していた。
 func TestGenerateVideoThumbRetriesWithoutSeek(t *testing.T) {
 	requireFFMPEG(t)
 
 	base := t.TempDir()
-	// 中身はPNGだが .mp4 を名乗る。動画として扱われて generateVideoThumbJpeg へ入る
+	// 中身はPNGだが拡張子は .mp4。動画として扱われて generateVideoThumbJpeg へ入る
 	src := filepath.Join(base, "actually_an_image.mp4")
 	writePNGPaddedTo(t, src, 512)
 	dst := filepath.Join(base, "thumb.jpg")
@@ -212,7 +212,7 @@ func TestGenerateVideoThumbRetriesWithoutSeek(t *testing.T) {
 	}
 }
 
-// 縮小フィルタを付けられない入力でも、原寸で起こしてから Go 側で縮小できること。
+// 縮小フィルタを付けられない入力でも、原寸でデコードしてから Go 側で縮小できること。
 //
 // タイルに分割された HEIF は ffmpeg が内部で complex filtergraph を組んでタイルを貼り合わせる。
 // そこへ簡易フィルタ（-vf）を足すと「Simple and complex filtering cannot be used together」で
@@ -265,9 +265,9 @@ func mustReadDir(t *testing.T, dir string) []string {
 	return names
 }
 
-// 生成に失敗したら印を残し、2回目は生成そのものを試みないこと。
+// 生成に失敗したらマークを残し、2回目は生成そのものを試みないこと。
 //
-// 印が無いと、デコードできないファイルは一括生成のたびに全件やり直しになる。
+// マークが無いと、デコードできないファイルは一括生成のたびに全件やり直しになる。
 // ffmpeg の有無に関わらず、どちらの経路でも失敗すればここへ来る。
 func TestGenerateThumbCacheMarksFailureAndSkipsRetry(t *testing.T) {
 	repo, contentDir, thumbCacheDir := newIDFRepForThumbBatchTest(t)
@@ -289,14 +289,14 @@ func TestGenerateThumbCacheMarksFailureAndSkipsRetry(t *testing.T) {
 
 	markerPath := filepath.Join(thumbCacheDir, name+thumbFailedMarkerSuffix)
 	if _, err := os.Stat(markerPath); err != nil {
-		t.Fatalf("失敗の印が残っていない: %v", err)
+		t.Fatalf("失敗のマークが残っていない: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(thumbCacheDir, name)); err == nil {
 		t.Fatal("失敗したのにサムネイルが作られている")
 	}
 
 	// 中身だけ読めるPNGへ差し替える。サイズを保つのでキャッシュ名は変わらない。
-	// 印が効いていれば、読めるようになっても生成は走らない。
+	// マークが有効なら、読めるようになっても生成は走らない。
 	writePNGPaddedTo(t, target, brokenSize)
 	if newName := thumbCacheNameForTest(t, repo, contentDir, "broken.png"); newName != name {
 		t.Fatalf("差し替えでキャッシュ名が変わっている: %s -> %s", name, newName)
@@ -305,12 +305,12 @@ func TestGenerateThumbCacheMarksFailureAndSkipsRetry(t *testing.T) {
 		t.Fatalf("GenerateThumbCache failed: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(thumbCacheDir, name)); err == nil {
-		t.Error("失敗の印があるのに生成をやり直している")
+		t.Error("失敗のマークがあるのに生成をやり直している")
 	}
 }
 
-// ブラウザの切断を恒久的な失敗として焼かないこと。
-// HTTP経由では待ちきれずに接続を切られると ffmpeg も一緒に落ちる。
+// ブラウザの切断を恒久的な失敗として記録しないこと。
+// HTTP経由では待ちきれずに接続を切られると ffmpeg も一緒に終了する。
 func TestMarkThumbFailedSkipsWhenContextCancelled(t *testing.T) {
 	base := t.TempDir()
 	thumbPath := filepath.Join(base, "thumb.jpg")
@@ -319,20 +319,20 @@ func TestMarkThumbFailedSkipsWhenContextCancelled(t *testing.T) {
 	cancel()
 	markThumbFailed(ctx, thumbPath, os.ErrClosed)
 	if _, err := os.Stat(thumbPath + thumbFailedMarkerSuffix); err == nil {
-		t.Error("ctx が切れているのに失敗の印を残している")
+		t.Error("ctx が切れているのに失敗のマークを残している")
 	}
 
 	markThumbFailed(context.Background(), thumbPath, os.ErrClosed)
 	if _, err := os.Stat(thumbPath + thumbFailedMarkerSuffix); err != nil {
-		t.Errorf("ctx が生きているのに失敗の印が残っていない: %v", err)
+		t.Errorf("ctx が生きているのに失敗のマークが残っていない: %v", err)
 	}
 }
 
-// 書きかけのサムネイルの置き場は、呼ぶたびに違う名前になること。
+// 書きかけのサムネイルの一時ファイルは、呼ぶたびに違う名前になること。
 //
-// サーバ本体・MCPサーバ・generate_thumb_cache は別プロセスで同じキャッシュ置き場を共有する。
-// 固定名の .tmp を共有すると、片方の rename がもう片方の消した tmp を掴んで失敗し、
-// 実際には作れるサムネイルに失敗の印が焼かれる。
+// サーバ本体・MCPサーバ・generate_thumb_cache は別プロセスで同じキャッシュの保存先を共有する。
+// 固定名の .tmp を共有すると、片方の rename がもう片方の消した tmp を対象にして失敗し、
+// 実際には作れるサムネイルに失敗のマークが付く。
 func TestThumbTmpPathIsUnique(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "thumb.jpg")
 	seen := map[string]struct{}{}
@@ -379,8 +379,8 @@ func TestIsVideoCoversMpegAndDropsTypo(t *testing.T) {
 	}
 }
 
-// 失敗の印を「生成済みサムネイル」として数えないこと。
-// 混ぜると一括生成側が件数を取り違える。印は接尾辞を剥いだ名前で failed 側の集合に入る。
+// 失敗のマークを「生成済みサムネイル」として数えないこと。
+// 混ぜると一括生成側が件数を取り違える。マークはサフィックスを除いた名前で failed 側の集合に入る。
 func TestCachedThumbNamesExcludesFailedMarkers(t *testing.T) {
 	repo, contentDir, thumbCacheDir := newIDFRepForThumbBatchTest(t)
 
@@ -406,13 +406,13 @@ func TestCachedThumbNamesExcludesFailedMarkers(t *testing.T) {
 		t.Error("生成済みのサムネイルが集合に入っていない")
 	}
 	if _, ok := generated[brokenName]; ok {
-		t.Error("失敗の印だけのファイルが生成済みとして数えられている")
+		t.Error("失敗のマークだけのファイルが生成済みとして数えられている")
 	}
 	if _, ok := generated[brokenName+thumbFailedMarkerSuffix]; ok {
-		t.Error("失敗の印が生成済みとして数えられている")
+		t.Error("失敗のマークが生成済みとして数えられている")
 	}
 	if _, ok := failed[brokenName]; !ok {
-		t.Error("失敗の印が接尾辞を剥いだ名前で failed に入っていない")
+		t.Error("失敗のマークがサフィックスを除いた名前で failed に入っていない")
 	}
 	if _, ok := failed[name]; ok {
 		t.Error("生成済みのサムネイルが failed に入っている")

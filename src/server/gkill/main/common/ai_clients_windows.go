@@ -73,7 +73,7 @@ func installedPackages() []string {
 }
 
 // stopMCPProcesses は、image と同じ実行ファイルで MCP サーバ（`mcp` サブコマンド）を動かしているプロセスを止め、止めた PID を返す。
-// AI アプリが起こした gkill の MCP サーバは、アプリを閉じるまで exe を掴み続けるので、インストーラーが exe を上書き・削除できない。
+// AI アプリが起動した gkill の MCP サーバは、アプリを閉じるまで exe を使用中のままにするので、インストーラーが exe を上書き・削除できない。
 // 待ち受けるサーバ（ログオン時タスク）は止めない（autostart stop が待ち受けを閉じるまで待って止める）。
 func stopMCPProcesses(image string) ([]uint32, error) {
 	targets, err := findProcesses(image, isMCPCommandLine)
@@ -159,7 +159,7 @@ func processArgs(pid uint32) []string {
 	return args
 }
 
-// terminateAndWait はプロセスを止め、exe の掴みが外れるよう終わるまで待つ。
+// terminateAndWait はプロセスを止め、exe が使用中でなくなるよう終わるまで待つ。
 func terminateAndWait(pid uint32) error {
 	handle, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, pid)
 	if err != nil {

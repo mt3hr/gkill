@@ -136,8 +136,8 @@ func TestGPSLogGPXDirGetGPSLogsSkipsMissingDateFile(t *testing.T) {
 
 // 拡張子が.gpxでないファイルは読まないこと。
 //
-// dvnfが書きかけの yyyyMMdd.gpx.tmp を運んでしまい、部分一致(Contains)が
-// それを拾って0バイトのxml.Decodeで落ち、repのGPSログが丸ごと返らなくなった。
+// dvnfが書きかけの yyyyMMdd.gpx.tmp を転送してしまい、部分一致(Contains)が
+// それを読み込んで0バイトのxml.Decodeで失敗し、repのGPSログがすべて返らなくなった。
 func TestGPSLogGPXDirGetAllGPSLogsIgnoresNonGPXExtension(t *testing.T) {
 	dir := t.TempDir()
 	baseTime := gpsLogTestBaseTime()
@@ -158,9 +158,9 @@ func TestGPSLogGPXDirGetAllGPSLogsIgnoresNonGPXExtension(t *testing.T) {
 	}
 }
 
-// 壊れたGPXファイルが1件あっても、他のファイルは返すこと。
+// 破損したGPXファイルが1件あっても、他のファイルは返すこと。
 //
-// 1件の破損でrep全体を落とすと、隣に並ぶ数百日ぶんが道連れになる。
+// 1件の破損でrep全体を失敗させると、隣に並ぶ数百日ぶんも読めなくなる。
 func TestGPSLogGPXDirGetAllGPSLogsSkipsBrokenFile(t *testing.T) {
 	dir := t.TempDir()
 	baseTime := gpsLogTestBaseTime()
@@ -173,7 +173,7 @@ func TestGPSLogGPXDirGetAllGPSLogsSkipsBrokenFile(t *testing.T) {
 
 	logs, err := NewGPXDirRep(dir).GetAllGPSLogs(context.Background())
 	if err != nil {
-		t.Fatalf("壊れた1件は読み飛ばすはず: %v", err)
+		t.Fatalf("破損した1件は読み飛ばすはず: %v", err)
 	}
 	if len(logs) != 3 {
 		t.Errorf("健全なファイルぶんは返るはず: got %d件, want 3件", len(logs))
@@ -186,7 +186,7 @@ func TestGPSLogGPXDirGetAllGPSLogsAcceptsUpperCaseExtension(t *testing.T) {
 	baseTime := gpsLogTestBaseTime()
 	writeTestGPXFile(t, dir, baseTime)
 
-	// 書き出した .gpx を .GPX へ改名する
+	// 書き出した .gpx を .GPX へリネームする
 	oldName := filepath.Join(dir, baseTime.Format("20060102")+".gpx")
 	newName := filepath.Join(dir, baseTime.Format("20060102")+".GPX")
 	if err := os.Rename(oldName, newName); err != nil {

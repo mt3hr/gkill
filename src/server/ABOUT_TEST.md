@@ -20,13 +20,13 @@ src/server/gkill/
 │   ├── gpslogs/                  # GPS ログ解析
 │   ├── message/                  # メッセージフォーマット・HTTPステータス表
 │   ├── kftl/                     # KFTL パーサ (10ファイル)
-│   ├── req_res/                  # ワイヤ契約（JSONタグ名 / omitempty）
+│   ├── req_res/                  # 通信データの形式（JSONタグ名 / omitempty）
 │   ├── safefetch/                # SSRF 対策の共有フェッチ
 │   └── semantic_search/          # 意味検索のデータの保存 (1ファイル)
-├── usecase/                 # ユースケース層 (3ファイル。write-through 反映・INSERT列ずれ・規約のソース走査)
+├── usecase/                 # ユースケース層 (3ファイル。write-through 反映・INSERT列ずれ・規約のソーススキャン)
 ├── mcp/                     # MCP サーバ（gkill_server mcp。49ファイル / 1220 の t.Run。別枠で数える → mcp/ABOUT_TEST.md）
 ├── plugin/                  # プラグイン作者向け SDK
-│   └── sdk/                      # Run() の stdio ループ + 単独モード + EnsureConfig + ZIP走査 + キャッシュDBパス + ワード判定 + ログ + chatview + configview (14ファイル / 111テスト)
+│   └── sdk/                      # Run() の stdio ループ + 単独モード + EnsureConfig + ZIPスキャン + キャッシュDBパス + ワード判定 + ログ + chatview + configview (14ファイル / 111テスト)
 ├── dao/                     # データアクセス層
 │   ├── gkill_dao_manager_test.go # DAO マネージャ
 │   ├── account/                  # アカウント管理
@@ -36,7 +36,7 @@ src/server/gkill/
 │   ├── share_kyou_info/          # 共有設定
 │   ├── gkill_notification/       # 通知ターゲット
 │   ├── hide_files/               # ファイル非表示
-│   ├── skills/                   # スキルのファイルストア（rep ではない素の置き場。ADR-0634）
+│   ├── skills/                   # スキルのファイルストア（rep ではない普通のフォルダ。ADR-0634）
 │   ├── sqlite3impl/              # SQLite3 ユーティリティ
 │   └── reps/                     # リポジトリ実装 (81ファイル)
 ├── dvnf/                    # DVNF ファイル管理 (3ファイル)
@@ -53,49 +53,49 @@ src/server/gkill/
 
 | カテゴリ | テストファイル数 | 内容 |
 |---------|----------------|------|
-| API 統合 | 69 | 全データ型 CRUD、セッション管理、複合クエリ、特殊エンドポイント、HTML 出力（マージ・リポスト参照先・メディア・プラグイン本文・設定木刈り取り・レンダリング・同名フォルダ）、SSRF・レート制限、デバイス名キャッシュ、プラグイン本文HTMLキャッシュ、rep名絞り込み（キャッシュON/OFF・tx確定後）、タグ絞り込み、時間帯フィルタ、MCP用取得（cursor 頁の Mi 再検証が失敗しても頁を落とさず warnings を足すこと）、壊れたrepのWeb/MCP警告、rep を閉じる2経路（reload_repositories・close_database 付きログアウト）がキャッシュONでも通ること、付随テキストに当たった記録の引き直しが期間を守ること・地図条件の結果（キャッシュON/OFF）、認証時rep取得失敗のHTTP 500とErrorログ、無認証経路のボディ上限・読み取り期限（wrapNoAuthCapped）、ルート表（apiRoutes）とハンドラ・doc コメント・認証区分の突き合わせ、URLog登録の取得抑止フラグ配線のソース走査、`if err != nil` の中の `GkillError` に `Cause` が付いていることのソース走査（usecase も対象。reason とログの cause の源）、失敗応答の1行に `reasons` / `causes` が載り中断だけの 5xx は Debug になること |
-| 検索フィルタ・クエリ | 22 | `api/` 直下の検索フィルタ・タグ絞り込み・対象リポジトリ選択キャッシュ・rep名での結果絞り込み・MCP の data_types による rep の刈り込み・付随テキストの ID 引き直しに写す期間・地図条件の GPS を本検索と並行に読むこと・段ごとの所要時間・並び替え・rep種別語彙の網羅 + `api/find/` のクエリビルダー・時間帯の秒解釈・検索語の正規化 + `api/find_word/` のワード判定（SQL とプラグイン SDK と揃える規則） |
-| 埋め込み配信 | 1 | `embed.go` の `init()` が登録する `.webmanifest` のMIME型（登録を落とすと `http.FileServer` が中身を見て `text/plain` で配ってしまい、PWAのmanifestが仕様どおりのMIMEでなくなる。ビルドもvetも通るのでここでしか気付けない） |
+| API 統合 | 69 | 全データ型 CRUD、セッション管理、複合クエリ、特殊エンドポイント、HTML 出力（マージ・リポスト参照先・メディア・プラグイン本文・設定ツリーの絞り込み・レンダリング・同名フォルダ）、SSRF・レート制限、デバイス名キャッシュ、プラグイン本文HTMLキャッシュ、rep名絞り込み（キャッシュON/OFF・tx確定後）、タグ絞り込み、時間帯フィルタ、MCP用取得（cursor 頁の Mi 再検証が失敗しても頁を失敗させず warnings を足すこと）、読めないrepのWeb/MCP警告、rep を閉じる2経路（reload_repositories・close_database 付きログアウト）がキャッシュONでも通ること、付随テキストに一致した記録の再取得が期間を守ること・地図条件の結果（キャッシュON/OFF）、認証時rep取得失敗のHTTP 500とErrorログ、無認証経路のボディ上限・読み取り期限（wrapNoAuthCapped）、ルート表（apiRoutes）とハンドラ・doc コメント・認証区分の比較、URLog登録の取得抑止フラグの受け渡しのソーススキャン、`if err != nil` の中の `GkillError` に `Cause` が付いていることのソーススキャン（usecase も対象。reason とログの cause の元）、失敗応答の1行に `reasons` / `causes` が載り中断だけの 5xx は Debug になること |
+| 検索フィルタ・クエリ | 22 | `api/` 直下の検索フィルタ・タグ絞り込み・対象リポジトリ選択キャッシュ・rep名での結果絞り込み・MCP の data_types による rep の絞り込み・付随テキストの ID による再取得に渡す期間・地図条件の GPS を本検索と並行に読むこと・処理ごとの所要時間・並び替え・rep種別の一覧の網羅 + `api/find/` のクエリビルダー・時間帯の秒解釈・検索語の正規化 + `api/find_word/` のワード判定（SQL とプラグイン SDK と揃える規則） |
+| 埋め込み配信 | 1 | `embed.go` の `init()` が登録する `.webmanifest` のMIME型（登録を消すと `http.FileServer` が中身を見て `text/plain` で配ってしまい、PWAのmanifestが仕様どおりのMIMEでなくなる。ビルドもvetも通るのでここでしか気付けない） |
 | サンプルデータ | 1 | 配布サンプル `resources/gkill_sample_data` の現行コード互換性（アカウント認証・自動ログインの対象が gkill_sample_data の1人だけ・rep定義14件のパス実在と種別・全件検索で主要repから記録が返る・秘密鍵が空で配布されている） |
 | KFTL パーサ | 10 | Factory、Statement、Request Map、MiReKyou、NLog、時刻、ブックマークの URL のスキーム（ADR-0716） |
-| req_res | 2 | ワイヤ契約の検証5本（JSONタグ名・MCP DTO の omitempty・プラグインpayload）。旧「JSON往復テスト」は削除済み |
+| req_res | 2 | 通信データの形式の検証5本（JSONタグ名・MCP DTO の omitempty・プラグインpayload）。旧「JSON変換テスト」は削除済み |
 | safefetch | 1 | SSRF 対策の共有フェッチ9本（接続直前の実IP検査・スキーム/サイズ上限・画像寸法・2xx判定） |
-| メッセージ・GPS | 7 | メッセージコード体系、`EnsureNotEmpty`、ワイヤの形（成功時 `[]`・`error_kind`・`reason`・`Cause` が漏れない）、エラーコード→HTTPステータス対応表、エラーコード→`error_kind`（全コード網羅・上書き表の実在・件数）、Go の error→`reason` の分類（modernc.org/sqlite が実際に返す CANTOPEN / NOTADB / READONLY / BUSY で確認・コードからの既定・語彙）、端末固有情報の伏せ処理、GPS ログ解析 |
+| メッセージ・GPS | 7 | メッセージコード体系、`EnsureNotEmpty`、通信データの形（成功時 `[]`・`error_kind`・`reason`・`Cause` が漏れない）、エラーコード→HTTPステータス対応表、エラーコード→`error_kind`（全コード網羅・上書き表の実在・件数）、Go の error→`reason` の分類（modernc.org/sqlite が実際に返す CANTOPEN / NOTADB / READONLY / BUSY で確認・コードからのデフォルト・使う値の一覧）、端末固有情報の隠す処理、GPS ログ解析 |
 | プラグインプロトコル | 1 | `gkill_plugin` の stdio メッセージ型 |
-| ユースケース | 3 | write-through のキャッシュ反映、キャッシュ実装の INSERT 列と引数の対応、規約のソース走査（下記） |
-| DAO 管理 | 12 | 通知配信が配信済みの版に刻む更新の欄、通知の定期更新を閉じるとき goroutine が抜けるまで待つこと、GkillDAOManager ライフサイクル、rep を閉じるとき・構築に失敗したときにファイル監視を登録したとおりに外すこと（キャッシュON の MiReKyou を含む）、壊れた索引DBを持つrepの扱い（切り離し、書き込み先のfail-closed、`IsEnable`不変、失敗時のClose、rep名予測、個別/集約Errorログ、正常時の集約ログ抑止）、Git rep のディレクトリ限定 glob（非リポジトリの混入で全体を殺さない）、IDF rep だけの読み込み経路（ADR-0307）、読むだけのディレクトリ rep に ID 表を作らないこと（ADR-0223）、manifest の data_type と provides の食い違いの警告（ADR-0317）、リポジトリ定義のパターン展開（rep_file_glob）、`-`・空白・`.`・日本語を含む利用者 ID でもキャッシュ ON の構築・検索・板名一覧が通ること、ホームと利用者 ID に `#`・`%41` が入っていても設定 DB・rep の DB をちょうどそのパスに作って開くこと |
+| ユースケース | 3 | write-through のキャッシュ反映、キャッシュ実装の INSERT 列と引数の対応、規約のソーススキャン（下記） |
+| DAO 管理 | 12 | 通知配信が配信済みのバージョンに書く更新の欄、通知の定期更新を閉じるとき goroutine が抜けるまで待つこと、GkillDAOManager ライフサイクル、rep を閉じるとき・構築に失敗したときにファイル監視を登録したとおりに外すこと（キャッシュON の MiReKyou を含む）、破損した索引DBを持つrepの扱い（切り離し、書き込み先のfail-closed、`IsEnable`が変わらないこと、失敗時のClose、rep名予測、個別/集約Errorログ、正常時の集約ログ抑止）、Git rep のディレクトリ限定 glob（非リポジトリの混入で全体を失敗させない）、IDF rep だけの読み込み経路（ADR-0307）、読むだけのディレクトリ rep に ID 表を作らないこと（ADR-0223）、manifest の data_type と provides の食い違いの警告（ADR-0317）、リポジトリ定義のパターン展開（rep_file_glob）、`-`・空白・`.`・日本語を含む利用者 ID でもキャッシュ ON の構築・検索・ボード名一覧が通ること、ホームと利用者 ID に `#`・`%41` が入っていても設定 DB・rep の DB をちょうどそのパスに作って開くこと |
 | アカウント | 5 | アカウント CRUD、セッション、アップロード履歴 |
 | 設定 | 3 | サーバ設定、アプリ設定、リポジトリ定義 |
 | 共有・通知 | 4 | 共有情報 CRUD、通知ターゲット、Web Push の送り先の検査（https の公開されたホストだけ。ADR-0716） |
-| スキル | 1 | 利用者が AI 向けに書くスキルのファイルストア `skills.Store`（rep ではない素の置き場。ADR-0634）。名前の検証、パスの正規化、`joinWithin` の根の外への脱出防止、zip の取り込みと dry_run の計画、削除 |
-| データの移行 | 1 | `migrate` の手順と起動時の照合（`dao/migration`。ADR-0224）。版を飛ばさない並び、未移行・ダウングレードの拒否、バックアップを取ってから移行すること、冪等性、`--dry_run` |
-| ユーティリティ | 13 | SQLite3 ユーティリティ（無いDBファイルを作らないこと・DB のパスを file: URI へ逃がして埋めること（本体とプラグインのソース走査を含む）・版の行の INSERT が同時に開いた別の接続と競合しても落ちないことのソース走査を含む）、ファイル非表示 |
-| リポジトリ | 83 | `reps/` 直下81（13データ型の SQLite3 実装 + キャッシュ + 一時 + 作成・更新の欄の全層往復と SQL 列順のソース走査 + プラグイン + プラグイン診断 + プラグインの GitCommitLog 型別アダプタ + デッドロック/ネスト並列回帰 + gitキャッシュUNIQUE + gitキャッシュが構築済みなら外れた ID で下層へ落ちないこと + extensions.worktreeConfig の立った git リポジトリを開けること + GPS集約dedup + 最新版アドレスのrep名走査 + URLog取得抑止フラグ + URLog の URL のスキーム（ADR-0716） + URLog のタイトル取得が og:title・twitter:title へ退くこと + get_kyou の版履歴がキャッシュrepを回ること + 検索中の rep 別所要時間 + gitの永続キャッシュの期間索引 + GPX のパース結果の表 + サムネイルの vips 経路・EXIF 回転・外部ツール引数・ベンチ + 互換動画の「変換不要」の印 + ffmpeg が後から入ったときの振る舞い（ADR-1006） + 利用者 ID を含む表名の引用）+ `reps/cache/`・`reps/rep_cache_updater/` の2 |
+| スキル | 1 | 利用者が AI 向けに書くスキルのファイルストア `skills.Store`（rep ではない普通のフォルダ。ADR-0634）。名前の検証、パスの正規化、`joinWithin` で決めたフォルダの外へ出ないこと、zip の取り込みと dry_run の計画、削除 |
+| データの移行 | 1 | `migrate` の手順と起動時の確認（`dao/migration`。ADR-0224）。バージョンを飛ばさない並び、未移行・ダウングレードの拒否、バックアップを取ってから移行すること、何度実行しても同じ結果になること、`--dry_run` |
+| ユーティリティ | 13 | SQLite3 ユーティリティ（無いDBファイルを作らないこと・DB のパスを file: URI 用にエスケープして埋め込むこと（本体とプラグインのソーススキャンを含む）・バージョンの行の INSERT が同時に開いた別の接続と競合しても失敗しないことのソーススキャンを含む）、ファイル非表示 |
+| リポジトリ | 83 | `reps/` 直下81（13データ型の SQLite3 実装 + キャッシュ + 一時 + 作成・更新の欄を全層で書いて読み戻すことと SQL 列順のソーススキャン + プラグイン + プラグイン診断 + プラグインの GitCommitLog 型別アダプタ + デッドロック/ネスト並列回帰 + gitキャッシュUNIQUE + gitキャッシュが構築済みなら外れた ID で下層へ問い合わせないこと + extensions.worktreeConfig が有効な git リポジトリを開けること + GPS集約dedup + 最新版アドレスのrep名スキャン + URLog取得抑止フラグ + URLog の URL のスキーム（ADR-0716） + URLog のタイトル取得が og:title・twitter:title を代わりに使うこと + get_kyou のバージョン履歴がキャッシュrepを順に調べること + 検索中の rep 別所要時間 + gitの永続キャッシュの期間索引 + GPX のパース結果の表 + サムネイルの vips 経路・EXIF 回転・外部ツール引数・ベンチ + 互換動画の「変換不要」のマーク + ffmpeg が後から入ったときの振る舞い（ADR-1006） + 利用者 ID を含む表名の引用）+ `reps/cache/`・`reps/rep_cache_updater/` の2 |
 | DVNF | 3 | ファイル管理、CLI コマンドの引数解析、copy/move 共用 `copyFile` の実ファイル操作（内容一致・copyLastMod の mtime 保存） |
-| CLI の表示言語 | 1 | `cli_lang`。表示言語の判定（いちばん好む言語だけを見る・`ja-JP` / `ja_JP.UTF-8` は日本語・`ja` で始まるだけの別の名前は日本語にしない）、判定は最初の1回だけ、番兵エラーが `Error()` のときの言語で出て `errors.Is` で比べられること |
-| 外部ツール | 2 | `external_tools`（`external_tools_test.go`・`semantic_model_test.go`。ADR-1006）。偽の https の配布サーバを相手に ffmpeg / ffprobe を入れる: 照合・やり直し・打ち切り・切り替えと後片付け・PATH との優先順・Termux・入れられない環境（glibc の古い Linux を含む）・削除・別のプロセスが入れたことに気付くこと・配布物の表の形。意味検索のモデルも同じ仕組みで入れる（どの環境でも同じもの・読めないモデルでは今までの版が残る） |
-| 意味検索 | 2 | モデルの計算 `semantic`（`model_test.go`。PyTorch の出力と一致すること・並行に使えること・壊れたモデルを読まないこと）と、データの保存 `api/semantic_search`（`vector_store_test.go`。追記・壊れたファイルからの回復・使わなくなった分の片付け）。検索としての動きは `gkill_server_api/semantic_search_test.go`（API 統合に数える）。ADR-0118 |
-| CLI/Main | 30 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の照合を含む）、Windows インストーラーが呼ぶ `setup`（手順の順序と冪等性）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（ログオン時と、意味検索用のデータを毎日作るタスクの XML・両方を止める順序。ADR-1007）と窓なしの起動用 exe、オプション、ログ（子プロセスへ継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソース走査を含む）、スレッド、エントリポイント（登録するサブコマンドの集合。`mcp` / `idf` はサーバ版だけ）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（偽プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドの配線（OAuth 状態ファイルの置き場所を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの項だけ消す・AI アプリが起こした gkill を止める。ADR-1005） |
-| プラグイン SDK | 19 | `Run()` の stdio ループ（22本）+ `--gkill-build-cache` の単独モードと同梱プラグインの配線走査（5本）+ `EnsureConfig`（4本）+ ZIP走査（18本）+ 取り込み元のログの保管（9本。ADR-0324）+ キャッシュDBパス（5本）+ ワード判定 `Query.MatchText`（3本）+ 検索条件の全体 `find_query` の受け取りと `MatchID` / `IDMatcher` / `MatchRep`（5本）+ Android で `time.Local` を端末のゾーンへ直すこと（2本。ADR-0319）+ gkill_log へのログ（8本。`LogDebug` がファイルだけへ出ること・`closeLogging` が何度呼んでも安全なことを含む）+ `chatview/` の本文 HTML（15本。head の契約と postMessage キー集合・エスケープ・チップ・作業の経過・コードフェンス）+ `configview/` の設定画面 HTML（25本。head の契約と CSS 変数の定義・postMessage キー集合・エスケープ・進捗の出し分け・フォームと保存スクリプト・Prose 記法） |
+| CLI の表示言語 | 1 | `cli_lang`。表示言語の判定（いちばん好む言語だけを見る・`ja-JP` / `ja_JP.UTF-8` は日本語・`ja` で始まるだけの別の名前は日本語にしない）、判定は最初の1回だけ、判定用のエラーが `Error()` のときの言語で出て `errors.Is` で比べられること |
+| 外部ツール | 2 | `external_tools`（`external_tools_test.go`・`semantic_model_test.go`。ADR-1006）。モックの https の配布サーバを相手に ffmpeg / ffprobe を入れる: 検証・やり直し・打ち切り・切り替えと後片付け・PATH との優先順・Termux・入れられない環境（glibc の古い Linux を含む）・削除・別のプロセスが入れたことに気付くこと・配布物の表の形。意味検索のモデルも同じ仕組みで入れる（どの環境でも同じもの・読めないモデルでは今までのバージョンが残る） |
+| 意味検索 | 2 | モデルの計算 `semantic`（`model_test.go`。PyTorch の出力と一致すること・並行に使えること・破損したモデルを読まないこと）と、データの保存 `api/semantic_search`（`vector_store_test.go`。追記・破損したファイルからの回復・使わなくなった分の片付け）。検索としての動きは `gkill_server_api/semantic_search_test.go`（API 統合に数える）。ADR-0118 |
+| CLI/Main | 30 | pprof の待受をループバックに限ること（ADR-0716）、共有ロジック（`clear_cache` の各モード・サブコマンド登録・`migrate` サブコマンドと起動時の確認を含む）、Windows インストーラーが呼ぶ `setup`（手順の順序と、何度実行しても同じ結果になること）・`plugin`（利用者の設定と保管したログを残す）・`setup --plugin_language`（言語は無いときだけ書く。ADR-0323）・`setup --plugin_archive_sources`（対応するプラグインにだけ書く。ADR-0324）・`autostart`（ログオン時と、意味検索用のデータを毎日作るタスクの XML・両方を止める順序。ADR-1007）とウィンドウなしの起動用 exe、オプション、ログ（子プロセスへ引き継ぐ環境変数と panic しない `InitNamedWith`、ログレベルの規約のソーススキャンを含む）、スレッド、エントリポイント（登録するサブコマンドの集合。`mcp` / `idf` はサーバ版だけ）、パスワード管理、add_tag バッチ（ルール JSON の検証・HTTP投稿と応答判定を含む）、generate_plugin_cache（テスト用プラグインをテストバイナリ自身で起動し、結果行の分類・stdin nil・利用者確認の順序・引数不足で usage だけを返すことを固定）、`install_tools` の引数とホームの決まり方（ADR-1006）、Android のタイムゾーン適用（展開済み絶対パスを渡すこと・packed tzdata の候補順・SQLite と Go の壁時計が食い違ったときの Error 1行）、MCP サブコマンドのつなぎ込み（OAuth 状態ファイルの保存先を含む）、stdio の MCP の自己発行セッション（ADR-0638）、AI アプリへの MCP 登録 `ai_clients`（gkill が書いたままの設定項目だけ消す・AI アプリが起動した gkill を止める。ADR-1005） |
+| プラグイン SDK | 19 | `Run()` の stdio ループ（22本）+ `--gkill-build-cache` の単独モードと同梱プラグインのつなぎ込みのスキャン（5本）+ `EnsureConfig`（4本）+ ZIPスキャン（18本）+ 取り込み元のログの保管（9本。ADR-0324）+ キャッシュDBパス（5本）+ ワード判定 `Query.MatchText`（3本）+ 検索条件の全体 `find_query` の受け取りと `MatchID` / `IDMatcher` / `MatchRep`（5本）+ Android で `time.Local` を端末のゾーンへ直すこと（2本。ADR-0319）+ gkill_log へのログ（8本。`LogDebug` がファイルだけへ出ること・`closeLogging` が何度呼んでも安全なことを含む）+ `chatview/` の本文 HTML（15本。head の決まりと postMessage キー集合・エスケープ・チップ・作業の経過・コードフェンス）+ `configview/` の設定画面 HTML（25本。head の決まりと CSS 変数の定義・postMessage キー集合・エスケープ・進捗の出し分け・フォームと保存スクリプト・Prose 記法） |
 
 **合計 296 ファイル**（上表の合計。`node src/tools/verify_docs.mjs --list` が出す `goTestFiles` と一致する。
-ずれたら `checkCounts` が落とす）。
+ずれたら `checkCounts` がエラーにする）。
 
-## 規約のソース走査（`usecase/source_conventions_scan_test.go`）
+## 規約のソーススキャン（`usecase/source_conventions_scan_test.go`）
 
-製品コードを1行も実行しない、**ソースの書き方を見張るだけ**のテスト群。
-どれも「外れても `go build` も `go vet` も通り、実行時にエラーも出ずに静かに間違った結果を返す」
-種類のズレなので、機械検査でしか気付けない。
+製品コードを1行も実行しない、**ソースの書き方を検査するだけ**のテスト群。
+どれも「外れても `go build` も `go vet` も通り、実行時にエラーも出ずに間違った結果を返す」
+種類のズレなので、自動の検査でしか気付けない。
 
-| テスト | 見張っている規約 |
+| テスト | 検査している規約 |
 |-------|----------------|
 | `TestWriteThroughCacheErrorIsNotDiscarded` | キャッシュ反映のエラーを `_ =` で捨てない |
 | `TestPeriodOfTimeWeekOfDaysHasNilGuard` | `PeriodOfTimeWeekOfDays` を nil ガード無しで `len()` しない（nil を「7曜日ではない」と判定すると全件消える） |
 | `TestNoUnreachablePackages` | どこからも import されないパッケージを残さない（バイト単位の複製が2重管理されていた） |
-| `TestAggregateFindChunksIDs` | 集約リポジトリの Find 入口が `findChunkedByIDs` を通る（IDリストがSQLのバインド上限を超えると**エラーが立たないまま0件**になる） |
+| `TestAggregateFindChunksIDs` | 集約リポジトリの Find 入口が `findChunkedByIDs` を通る（IDリストがSQLのバインド上限を超えると**エラーも出ないまま0件**になる） |
 | `TestNoRepNameFilterInDaoReps` | `dao/reps` で `FindQuery.Reps` による絞り込みをしない（ReKyou/MiReKyou のワード委譲が利用者のクエリをそのまま渡すので、ここで絞ると未チェックrepに参照先を持つリポストが語句検索に当たらなくなる） |
-| `TestCommitTxSetsRealRepNameBeforeWriteThrough` | `commit_tx` の13型すべてが、キャッシュへ書き戻す直前に実rep名を入れる（一時リポジトリの合成名が入ると、確定した記録が rep絞り込みから漏れる） |
-| `TestCommitTxRestoresIDFTargetRepNameBeforeRealWrite` | IDF だけは `TargetRepName` を**実DBへ書く前に**戻す（合成名が入るとファイルの所在が実データごと壊れ、`UpdateCache` でも直らない） |
+| `TestCommitTxSetsRealRepNameBeforeWriteThrough` | `commit_tx` の13型すべてが、キャッシュへ書き戻す直前に実rep名を入れる（一時リポジトリ用の仮の名前が入ると、確定した記録が rep絞り込みから漏れる） |
+| `TestCommitTxRestoresIDFTargetRepNameBeforeRealWrite` | IDF だけは `TargetRepName` を**実DBへ書く前に**戻す（一時リポジトリ用の仮の名前が入ると、実データに入っているファイルの所在が間違った値になり、`UpdateCache` でも直らない） |
 | `TestWriteThroughSetsWriteRepName` | write-through の13型すべてが、キャッシュへ INSERT する直前に書き込み先repの実名を入れる（IDFKyou はリクエストが書き込み先を選ぶため除外。漏れた型は追加直後だけ rep絞り込みから消える） |
 | `TestUsecaseAddUpdateGuardsWriteRepMissing` | `UsecaseContext` の `Add*` / `Update*` が本体で `writeRepMissingError(` を呼ぶ（書き込み先 rep が nil のまま `AddXxxInfo` を呼ぶと nil ポインタ参照で panic し、利用者には「内部エラー」しか出ない。新しい種別を足すときに忘れてもコンパイルもハンドラ経由のテストも通る） |
 
@@ -110,7 +110,7 @@ npm run test_server
 cd src/server && go test ./...
 ```
 
-ベンチマーク（`go test` の既定では走らない）:
+ベンチマーク（`go test` のデフォルトでは実行されない）:
 ```bash
 cd src/server && go test -run '^$' -bench . ./gkill/api/
 ```

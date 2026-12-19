@@ -6,9 +6,9 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// query スキーマの形。キー集合は schema_contract_test.go が受理集合と突き合わせるので、
+// query スキーマの形。キー集合は schema_contract_test.go が受け付けるキーの集合と比べるので、
 // ここは「全プロパティに type（か enum）と description があり、配列は items を持つ」ことだけを固定する
-// （GKILL_MCP_UPDATE_GOLDEN で黙って追随してしまう欠けを、ゴールデンの外で止める）。
+// （GKILL_MCP_UPDATE_GOLDEN でgolden も一緒に更新され、欠けに気づけないのを、ゴールデンとは別に防ぐ）。
 func TestFindQuerySchemaEveryPropertyIsTypedAndDescribed(t *testing.T) {
 	schema := buildFindQuerySchema()
 	typ, _ := schema.String("type")
@@ -29,7 +29,7 @@ func TestFindQuerySchemaEveryPropertyIsTypedAndDescribed(t *testing.T) {
 			expectTrue(t, hasItems, "%s is an array without items", key)
 		}
 	}
-	// 廃止済みのキーは載せない（受理はするが公開しない。ADR-0620）
+	// 廃止済みのキーは載せない（受け付けはするが公開しない。ADR-0620）
 	for _, retired := range []string{"only_latest_data", "use_words", "use_tags"} {
 		_, advertised := props.Object(retired)
 		expectTrue(t, !advertised, "%s is advertised", retired)

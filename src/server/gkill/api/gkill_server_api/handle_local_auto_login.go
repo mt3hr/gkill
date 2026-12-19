@@ -20,12 +20,12 @@ import (
 // POST /api/local_auto_login（wrapNoAuth）
 // req_res.LocalAutoLoginRequest / req_res.LocalAutoLoginResponse
 //
-// 同じ PC からの要求（isSamePCRequest）で、「同じ PC ならパスワード不要」の印のある・有効な・リセット待ちでない・
+// 同じ PC からの要求（isSamePCRequest）で、「同じ PC ならパスワード不要」のフラグがある・有効な・リセット待ちでない・
 // **管理者でない**利用者がちょうど1人のときだけ、その利用者のセッションを発行します（ADR-0715）。
 // 0人・2人以上・同じ PC でない要求には、セッションを付けずに成功を返します（ログイン画面を出すだけ）。
-// 2人以上で発行しないのは、どちらで入るかが並び順で決まり、黙って別人の記録を開くことになるからです。
+// 2人以上で発行しないのは、どちらで入るかが並び順で決まり、気づかないまま別人の記録を開くことになるからです。
 // 管理者を外すのは、管理者の操作（LAN 公開・アカウント管理）を開いただけで渡さないためです。
-// 手でのログインとは別のレート制限の枠を使います（ログイン画面を開くたびに走るため）。
+// 手動のログインとは別のレート制限の枠を使います（ログイン画面を開くたびに走るため）。
 func (g *GkillServerAPI) HandleLocalAutoLogin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	request := &req_res.LocalAutoLoginRequest{}
@@ -117,7 +117,7 @@ func LocalAutoLoginTarget(accounts []*accountdao.Account) *accountdao.Account {
 	return localAutoLoginTarget(accounts)
 }
 
-// localAutoLoginTarget は自動ログインの対象を返す。印のある・有効な・リセット待ちでない・管理者でない利用者が
+// localAutoLoginTarget は自動ログインの対象を返す。フラグがある・有効な・リセット待ちでない・管理者でない利用者が
 // ちょうど1人のときだけその人を返し、0人・2人以上なら nil を返す。
 func localAutoLoginTarget(accounts []*accountdao.Account) *accountdao.Account {
 	var target *accountdao.Account

@@ -285,9 +285,9 @@ func (m *MiReKyouRepositories) GetPath(ctx context.Context, id string) (string, 
 // GetPathSequential は各リポジトリを並列化せずに順に探します。
 //
 // 実装は現状GetPathと同じ（もともと逐次）ですが、
-// 「キャッシュ実装が下層集約へ委譲するときは必ず逐次版を呼ぶ」という規則を
+// 「キャッシュ実装が下層集約へ委譲するときは必ず逐次処理の実装を呼ぶ」という規則を
 // 一様にしておくために用意しています。将来GetPathが並列化されても、
-// 呼び出し側を直し忘れて無言で入れ子が復活することがなくなります。
+// 呼び出し側を直し忘れて知らないうちに入れ子が戻ってしまうことがなくなります。
 func (m *MiReKyouRepositories) GetPathSequential(ctx context.Context, id string) (string, error) {
 	return m.getPath(ctx, id)
 }
@@ -377,7 +377,7 @@ func (m *MiReKyouRepositories) LastUpdateCacheChanged() bool {
 
 // GetRepName は集約の**表示名**を返します。実在するリポジトリの名前ではありません。
 // **Kyou.RepName / REP_NAME 列に入れてはいけません。** 入れると find_filter.go の
-// filterKyousByRepName が「非空で、指定repに無い名前」として結果から落とします。
+// filterKyousByRepName が「非空で、指定repに無い名前」として結果から除外します。
 // 書き込むrepの名前が要るときは GkillRepositories.WriteMiReKyouRep.GetRepName を使ってください。
 func (m *MiReKyouRepositories) GetRepName(ctx context.Context) (string, error) {
 	return "MiReKyou", nil
@@ -425,7 +425,7 @@ errloop:
 
 func (m *MiReKyouRepositories) FindMiReKyou(ctx context.Context, query *find.FindQuery) ([]MiReKyou, error) {
 	// IDを渡されすぎているときは分割して検索する。理由はmaxIDsPerFindQueryを参照。
-	// MiReKyouのSQLもMiと同じく5射影のUNIONでIDリストを5回展開する。
+	// MiReKyouのSQLもMiと同じく5種類の SELECT の UNIONでIDリストを5回展開する。
 	return findChunkedByIDs(ctx, query, m.findMiReKyou)
 }
 
@@ -793,7 +793,7 @@ loop:
 // 参照先Kyouが削除済みかどうかは見ません。mi_re_kyou_sql.go の miReKyouTargetFilter が持つ
 // 参照先削除フィルタは意図的に適用していません。
 // 逆引きの目的は「参照している側」の列挙であり、参照先の生死は呼び出し元の関心事だからです。
-// GetMiReKyousAllLatest を土台にしているのは、そのフィルタを持ち込まずに済むためでもあります。
+// GetMiReKyousAllLatest をもとにしているのは、そのフィルタを持ち込まずに済むためでもあります。
 //
 // 内部で並列集約するため threads.Go のスロットを保持したまま呼ばないでください。
 func (m *MiReKyouRepositories) GetMiReKyousByTargetID(ctx context.Context, target_id string) ([]MiReKyou, error) {

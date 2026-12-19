@@ -9,8 +9,8 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 )
 
-// cursor 頁の Mi 再検証（ADR-0621）が失敗したとき、頁を落とさず warnings を1行足して batch をそのまま返すこと。
-// 再検証は「返却済みの Mi が別の射影で再出現する」のを防ぐ二次的な処理なので、失敗で頁全体を
+// cursor で取る2ページ目以降の Mi 再検証（ADR-0621）が失敗したとき、ページ全体を失敗にせず warnings を1行足して batch をそのまま返すこと。
+// 再検証は「返却済みの Mi が別の data_type で再出現する」のを防ぐ二次的な処理なので、失敗でページ全体を
 // 空にすると、正しい記録まで消える（利用者には「途中で件数が減った」と見える）。
 func TestRevalidateMiEntriesAgainstOriginalWindow_KeepsBatchAndWarnsWhenTheSearchFails(t *testing.T) {
 	_, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -37,13 +37,13 @@ func TestRevalidateMiEntriesAgainstOriginalWindow_KeepsBatchAndWarnsWhenTheSearc
 	if len(warnings) != 1 {
 		t.Fatalf("warnings = %v, want 1件", warnings)
 	}
-	// 同じ ID の射影2本は1タスクとして数える
+	// 同じ ID のdata_type 違いの2行は1タスクとして数える
 	if !strings.Contains(warnings[0], "could not re-validate 1 task entries") {
 		t.Errorf("warning = %q, want 「1 task entries を再検証できなかった」", warnings[0])
 	}
 }
 
-// 窓に依存する種別（Mi / MiReKyou）が無い頁は検索せずそのまま返す（warnings も無し）。
+// 期間の条件に依存する種別（Mi / MiReKyou）が無いページは検索せずそのまま返す（warnings も無し）。
 func TestRevalidateMiEntriesAgainstOriginalWindow_SkipsPagesWithoutTasks(t *testing.T) {
 	_, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()

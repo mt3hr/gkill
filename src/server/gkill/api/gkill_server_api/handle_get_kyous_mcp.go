@@ -1,6 +1,6 @@
 package gkill_server_api
 
-// 複合カーソル(時刻+ID)・厳密なLimit/MaxSizeMB・count_only/group_by の契約:
+// 複合カーソル(時刻+ID)・厳密なLimit/MaxSizeMB・count_only/group_by の仕様:
 // documents/adr/0604-mcp-composite-cursor-strict-limits.md
 // (旧: 時刻のみカーソルのため Limit を厳密に守れなかった — ADR-0603、Superseded)
 
@@ -38,13 +38,13 @@ import (
 // Limitは1〜1000にクランプ (未指定は50)、MaxSizeMBの未指定は1.0、
 // Queryはnilなら空のクエリに差し替え、いずれの場合も OnlyLatestData = true に上書きします。
 //
-// v2 の契約（詳細と却下案: documents/adr/0604-mcp-composite-cursor-strict-limits.md）:
+// v2 の仕様（詳細と却下案: documents/adr/0604-mcp-composite-cursor-strict-limits.md）:
 //   - 並び順は (RelatedTime降順, ID昇順) の全順序。カーソルは複合形式 "{RFC3339Nano}::{ID}" で、
 //     同一時刻のかたまりの途中からでも再開できるため **Limit と MaxSizeMB は厳密な上限**です
 //     （唯一の例外はページ先頭の1件が単独で MaxSizeMB を超えるときで、そのまま返して警告します。
 //     返さないと0件+has_more=trueの永久ループになるため）。
-//   - 旧形式カーソル（RFC3339単独・日付のみ）も受理します。解釈できないカーソルはエラーです
-//     （黙って1ページ目に戻すとページングが終わらないため）。
+//   - 旧形式カーソル（RFC3339単独・日付のみ）も受け付けます。解釈できないカーソルはエラーです
+//     （エラーを出さずに1ページ目に戻すとページングが終わらないため）。
 //   - カーソルはクエリの期間上限(CalendarEndTime)へ押し下げるため、2ページ目以降のハンドラは
 //     全件数を知りません。TotalCount は cursor 無しの応答にのみ入り、全応答に RemainingCount が入ります。
 //   - CountOnly はDTO構築・付随データ取得を全て飛ばして件数だけを返します。
@@ -52,14 +52,14 @@ import (
 //   - DataTypes / NumMin / NumMax / IDFKinds はリクエストレベルの絞り込みで、
 //     FindQuery の検索結果に対して件数・ページングより前に適用されます。
 //   - 未知のフィルタ値（rep_types / tags / reps / data_types の綴り違い等）は Warnings で指摘します。
-//     エラーにはしません（「実在するが該当0件」の正当な経路を壊さないため）。
+//     エラーにはしません（「実在するが該当0件」の正当な場合まで失敗にしないため）。
 //
 // URLogのサムネイル画像はAIクライアントで扱えないうえ巨大なので、DBから読む段階で外します。
 // IDFペイロードのFilePathはローカルリクエストのときだけ、FileSizeはIncludeFileSizeのときだけ入ります。
 // Kyouのid/rep_nameは常時入ります（旧v1の要求フラグは廃止。追撃クエリの前提のため）。
-// ペイロードの分岐はDataTypeそのものではなく payloadKindOfDataType で寄せた種別で行います。
-// Mi/MiReKyou/TimeIsのDataTypeは射影ごとに枝分かれする(mi_create、mirekyou_limit、
-// timeis_start ...)ので、素の型名との完全一致では拾えません。
+// ペイロードの分岐はDataTypeそのものではなく payloadKindOfDataType でまとめた種別で行います。
+// Mi/MiReKyou/TimeIsのDataTypeは時刻の種類ごとに分かれる(mi_create、mirekyou_limit、
+// timeis_start ...)ので、型名との完全一致では判定できません。
 // そこにも当てはまらないKyouはプラグイン由来とみなし、rep_nameでプラグインを
 // 引き当てて、本文の代わりにrep_name/kyou_idを載せたペイロードを返します
 // （本文はgkill側に保存されておらず、別途コンテンツHTML取得が要るため）。
@@ -89,8 +89,8 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		}
 	}()
 
-	// 段ごとの所要時間（api/find_kyous_stat.go）。検索の中の内訳は FindFilter が別の1行で出すので、
-	// ここは「検索の外側」（認証・後段の絞り込み・型別の取得・DTO 構築）を見る
+	// 処理ごとの所要時間（api/find_kyous_stat.go）。検索の中の内訳は FindFilter が別の1行で出すので、
+	// ここは「検索の外側」（認証・あとの絞り込み・型別の取得・DTO 構築）を見る
 	phaseTimer := api.NewSearchPhaseTimer()
 
 	err := json.NewDecoder(r.Body).Decode(request)
@@ -121,19 +121,19 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	}
 	request.Query.OnlyLatestData = true
 	// data_types を1件も出しえない rep を、検索の前に外させる（api/find_filter_data_types.go。ADR-0116）。
-	// 返る記録を決めるのは後段の applyMCPDataTypesFilter のままなので、結果は変わらない。
+	// 返る記録を決めるのはあとの applyMCPDataTypesFilter のままなので、結果は変わらない。
 	// 例外は意味検索で、外した rep の記録が近い30件の枠を使わなくなる（指定した種類の中で近いものが残るので、このほうがよい）。
-	// 下の originalQuery（cursor 頁の再検証）にも同じ指定が写る。
+	// 下の originalQuery（cursor 頁の再検証）にも同じ指定が引き継がれる。
 	//
 	// query.ids があるときは外さない。collectMCPUnmatchedIDWarnings は data_types で絞る**前**の結果と
-	// ID を突き合わせるので、外した rep にある ID を「一致なし」と誤って警告してしまう。
+	// ID を比較するので、外した rep にある ID を「一致なし」と誤って警告してしまう。
 	// ID 指定の検索は元々 ID の数ぶんしか触らないので、外す得も小さい。
 	if request.Query.IDs == nil {
 		request.Query.RepSelectionDataTypes = expandMCPDataTypes(request.DataTypes)
 	}
 
-	// カーソル押し下げ**前**の検索条件を控える。cursor 頁で Mi / MiReKyou の代表射影を
-	// 「1頁目と同じ窓」で選び直すために使う（revalidateMiEntriesAgainstOriginalWindow）。
+	// カーソルで期間を狭める**前**の検索条件を保存しておく。2ページ目以降で Mi / MiReKyou の代表の行を
+	// 「1ページ目と同じ期間」で選び直すために使う（revalidateMiEntriesAgainstOriginalWindow）。
 	// 浅いコピーでよい —— 押し下げは CalendarEndTime のポインタを差し替えるだけで、指す先は書き換えない。
 	originalQuery := *request.Query
 
@@ -145,8 +145,8 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	//   (ある日の本番での実測)。ページングがサーバ側の仕事をまったく軽くしていなかった。
 	//
 	//   CalendarEndTime は RelatedTime の上限(境界を含む)としてSQLまで降りるので、
-	//   ここへ落とせば検索対象そのものが「カーソル以降」に縮む。
-	//   境界ちょうど(同一時刻)の件はこのあとのカーソル走査が従来どおり読み飛ばすため、
+	//   ここに設定すれば検索対象そのものが「カーソル以降」に減る。
+	//   境界ちょうど(同一時刻)の件はこのあとのカーソルスキャンが従来どおり読み飛ばすため、
 	//   返る中身は押し下げの前後で変わらない。
 	//   呼び出し元が期間を指定している場合は狭いほうを採る。
 	cursor := mcpCursor{}
@@ -154,7 +154,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	if request.Cursor != "" {
 		parsedCursor, parseErr := parseMCPCursor(request.Cursor)
 		if parseErr != nil {
-			// ★解釈できないカーソルを黙って無視してはいけない。
+			// ★解釈できないカーソルを、エラーも出さずに無視してはいけない。
 			//   以前は無視して1ページ目を返していたため、呼び出し側は同じページを
 			//   受け取り続け、ページングが永久に終わらなかった。
 			err = fmt.Errorf("error at parse cursor: %w", parseErr)
@@ -180,7 +180,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	}
 
 	// count_only / group_by は「条件に合う全件」を数える口なので cursor と併用できない。
-	// 黙って片方を無視すると呼び出し側が気付けない（不正カーソル黙殺と同じ罠）ためエラーにする。
+	// エラーを出さずに片方を無視すると呼び出し側が気付けない（不正カーソルを無視するのと同じ問題）ためエラーにする。
 	if hasCursor && (request.CountOnly || request.GroupBy != "") {
 		err = fmt.Errorf("error at get kyous mcp: count_only/group_by cannot be combined with cursor")
 		slog.Log(r.Context(), gkill_log.Debug, "error at get kyous mcp", "error", fmt.Sprintf("%q", err))
@@ -192,7 +192,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	}
 	// count_only と group_by の併用もエラー。group_by は既に「件数だけ（buckets + total_count）」を
 	// 返す口なので、count_only を重ねる意味は無く、以前は count_only の早期 return が group_by を
-	// 黙って捨てていた（buckets が無い応答。実利用報告）。理由つきの文言は MCP 層が先に出す。
+	// エラーを出さずに捨てていた（buckets が無い応答。実利用報告）。理由つきの文言は MCP 層が先に出す。
 	if request.CountOnly && request.GroupBy != "" {
 		err = fmt.Errorf("error at get kyous mcp: count_only cannot be combined with group_by")
 		slog.Log(r.Context(), gkill_log.Debug, "error at get kyous mcp", "error", fmt.Sprintf("%q", err))
@@ -213,8 +213,8 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	}
 
 	// アカウントを取得
-	// wrapNoAuth なので認証は自前。3段（アカウント→端末→リポジトリ）は
-	// wrapAuthRepos と同じ処理なので共通ヘルパへ寄せてある。
+	// wrapNoAuth なので認証はここで行う。3つの処理（アカウント→端末→リポジトリ）は
+	// wrapAuthRepos と同じ処理なので共通ヘルパにまとめてある。
 	userID, device, repositories, gkillError := g.resolveSelfAuthContext(
 		r.Context(), request.SessionID, request.LocaleName, "FAILED_GET_KYOUS_MESSAGE")
 	if gkillError != nil {
@@ -225,8 +225,8 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 
 	// プラグイン検索の失敗を警告として回収する。
 	//
-	// この仕込みは長らく usecase.GetKyous（/api/get_kyous。Web が使う）にしか無く、
-	// MCP は FindKyous を素で呼んでいたため、**プラグイン検索がコケても MCP には
+	// この処理は長らく usecase.GetKyous（/api/get_kyous。Web が使う）にしか無く、
+	// MCP は FindKyous をそのまま呼んでいたため、**プラグイン検索が失敗しても MCP には
 	// 何も伝わらなかった**。実利用のレビューで「is_alive:true なのに0件」のプラグインを
 	// 前に足止めされている。エラーではなく警告なのは、
 	// errors へ載せると呼び出し側が検索全体を失敗扱いにして結果を捨てるため。
@@ -259,10 +259,10 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "FAILED_GET_KYOUS_MESSAGE"}),
 		})
 	}
-	// query.ids の不一致は、絞り込みの前の結果と突き合わせる（絞り込みで落ちた ID を
+	// query.ids の不一致は、絞り込みの前の結果と比較する（絞り込みで除外された ID を
 	// 「一致なし」と言わないため）。他の未知値警告と同じく count_only でも出る。
 	response.Warnings = append(response.Warnings, collectMCPUnmatchedIDWarnings(request.Query, allKyous)...)
-	// data_types のエンティティ名（timeis / mi / mirekyou）は射影名へ展開してから照合する。
+	// data_types のエンティティ名（timeis / mi / mirekyou）は検索結果での data_type 名へ展開してから比較する。
 	// 警告側（collectMCPUnknownValueWarnings）には展開前の値を渡す（expandMCPDataTypes のコメント）。
 	allKyous = applyMCPDataTypesFilter(allKyous, expandMCPDataTypes(request.DataTypes))
 	allKyous = applyMCPCreateAppsFilter(allKyous, request.CreateApps)
@@ -286,7 +286,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		allKyous = filtered
 	}
 
-	// 未知のフィルタ値の警告（綴り違いが黙って0件になるのを防ぐ。指摘 S7）。
+	// 未知のフィルタ値の警告（綴り違いが、エラーも出ずに0件になるのを防ぐ。指摘 S7）。
 	// count_only でも実施する — 件数確認こそタイポ検索の入口のため。
 	for _, pluginName := range reps.PluginFindWarnings(findCtx) {
 		response.Warnings = append(response.Warnings,
@@ -374,12 +374,12 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 
 	batch := allKyous[startIdx:]
 
-	// ★cursor 頁では Mi / MiReKyou の entry を元の窓で選び直す。
-	//   押し下げた窓では Mi の代表射影が変わり（mi_check の時刻は UPDATE_TIME なので窓外へ落ち、
+	// ★2ページ目以降では Mi / MiReKyou の entry を元の期間で選び直す。
+	//   カーソルで狭めた期間では Mi の代表の data_type が変わり（mi_check の時刻は UPDATE_TIME なので期間外になり、
 	//   CREATE_TIME の mi_create が代表になる）、1頁目に返した記録がカーソルより後ろに
-	//   別の射影名で再出現していた。remaining_count が2頁目で減らないのはその副作用で、
+	//   別の data_type で再出現していた。remaining_count が2ページ目で減らないのはその副作用で、
 	//   実害は同じ記録がページをまたいで重複すること（実利用報告。ADR-0621）。
-	//   押し下げていないときは、窓が元のままなので要らない。
+	//   期間を狭めていないときは、元のままなので要らない。
 	if isPushedDown {
 		revalidated, revalidateWarnings := g.revalidateMiEntriesAgainstOriginalWindow(r.Context(), userID, device, &originalQuery, batch)
 		response.Warnings = append(response.Warnings, revalidateWarnings...)
@@ -416,7 +416,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 
 	// 各型の詳細データを一括取得してマップを構築する。
 	//
-	// 失敗を握りつぶしてはいけない。握りつぶすと、その型のペイロードだけが欠けたまま
+	// 失敗を無視してはいけない。無視すると、その型のペイロードだけが欠けたまま
 	// HTTP 200 + errors:null で返り、呼び出し側からは「その型の記録が無かった」と区別が付かない。
 	// 同じ11型のファンアウトを handle_get_shared_kyous.go も1件ずつエラーにして返している
 	reportFindDetailError := func(dataType string, err error) {
@@ -428,8 +428,8 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		})
 	}
 
-	// 型別の詳細は、この頁に出る型だけ引く（DTO の分岐と同じ payloadKindOfDataType で寄せる）。
-	// 以前は11型を毎回全部、直列に引いていた。git の記録だけの頁でも kmemo〜ReKyou の全 rep を
+	// 型別の詳細は、このページに出る型だけ取得する（DTO の分岐と同じ payloadKindOfDataType で分類する）。
+	// 以前は11型を毎回全部、順番に取得していた。git の記録だけのページでも kmemo〜ReKyou の全 rep を
 	// ID で引き直していたぶんが、音声アシスタントの応答待ちにそのまま乗っていた。
 	// 引かなかった型のマップは空のままで、DTO はその型の記録に出会わないので参照しない。
 	neededPayloadKinds := map[string]bool{}
@@ -537,11 +537,11 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	// Mi / MiReKyou のFindは、5つのIncludeXxxMiがどのSQL射影を流すかのスイッチになっており、
+	// Mi / MiReKyou のFindは、5つのIncludeXxxMiがどの SELECT を実行するかのスイッチになっており、
 	// 全falseだとUNIONの元が1本も無くなって必ず空を返す(mi_repository_sqlite3_impl.goの
 	// len(sqlSegments)==0、mi_re_kyou_sql.goのbuildMiReKyouSQLも同じ)。
 	// ここはID指定でペイロードの元データを引くだけなので、
-	// 全行に当たる作成射影(CREATE_TIME IS NOT NULL)だけを立てる。
+	// 全行に当たる作成の行(CREATE_TIME IS NOT NULL)だけを立てる。
 	findQueryForMi := *findQueryForBatch
 	findQueryForMi.IncludeCreateMi = true
 
@@ -585,7 +585,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	// プラグインKyouの本文はgkill側に保存されないため、ペイロードには
 	// コンテンツHTML取得に必要なrep_name/kyou_idを載せる。
 	// 申告された rep 名（get_rep_name の rep_names）でも引けるようにする。
-	// zip の Git リポジトリを束ねるプラグインの Kyou はリポジトリ名を rep_name に持つ。
+	// zip の Git リポジトリをまとめるプラグインの Kyou はリポジトリ名を rep_name に持つ。
 	pluginManifestByRepName := map[string]gkill_plugin.PluginManifest{}
 	for _, pluginRep := range repositories.PluginReps {
 		manifest := pluginRep.GetManifest()
@@ -599,7 +599,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	phaseTimer.Mark("typed_payloads")
 
 	// 付随データの取得失敗を種別ごとに数える。1件でも失敗したら response.Partial を立て、
-	// AIクライアントに「返した Kyou の付随データが不完全」と伝える(以前は _ で握り潰し、
+	// AIクライアントに「返した Kyou の付随データが不完全」と伝える(以前は _ で無視、
 	// 欠落を完全な結果に見せていた＝指摘 M-05)。エラー内容は Debug ログにだけ残す(本文・IDは載せない)。
 	detailFailures := map[string]int{}
 	noteDetailFailure := func(kind string, err error) {
@@ -610,9 +610,9 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		slog.Log(r.Context(), gkill_log.Debug, "error at fetch attached data for mcp", "kind", kind, "error", fmt.Sprintf("%q", err))
 	}
 
-	// attached TimeIs を一括取得。削除済みの除外と「その瞬間に走っていたか」の判定は
-	// どちらも get_kyous_mcp_helpers.go の関数が正本（理由と実測はそちらのコメント）。
-	// 実測(ある日の本番): 落とさないと付随十数件の大半が削除済みで、最古は年単位で前の開始。
+	// attached TimeIs を一括取得。削除済みの除外と「その瞬間に動いていたか」の判定は
+	// どちらも get_kyous_mcp_helpers.go の関数で行う（理由と実測はそちらのコメント）。
+	// 実測(ある日の本番): 除外しないと付随十数件の大半が削除済みで、最古は年単位で前の開始。
 	// 同じ瞬間を playing_time で引くと数件しか返らない。
 	var allTimeIs []reps.TimeIs
 	if request.ShouldIncludeTimeIs() {
@@ -637,7 +637,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	// go/uncontrolled-allocation-size が上限ガードを認識できるよう、割り当てを
 	// candidateCount <= len(batch) が成立するブランチ内に置く(この条件は常に真)。
 	// consumedCount は batch のどこまで見たか。返せた件数とは別で、
-	// 直列化に失敗して落とした1件もここでは進める。カーソルはこちらを使う。
+	// JSON への変換に失敗して除いた1件もここでは進める。カーソルはこちらを使う。
 	consumedCount := 0
 	resultDTOs := make([]req_res.KyouMCPDTO, 0)
 	if candidateCount <= len(batch) {
@@ -646,7 +646,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	for i := range candidateCount {
 		kyou := batch[i]
 
-		// タグ取得。ID 付きの tag_entities は include_attached_ids のときだけ組む（既定では
+		// タグ取得。ID 付きの tag_entities は include_attached_ids のときだけ組む（デフォルトでは
 		// tags[] と同じ内容が毎件二重に並ぶだけだった。ADR-0629）
 		tags, tagsErr := repositories.TagReps.GetTagsByTargetID(r.Context(), kyou.ID)
 		noteDetailFailure("tags", tagsErr)
@@ -711,8 +711,8 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		}
 
 		// ペイロード構築。
-		// DataTypeは射影ごとに枝分かれする(mi_create, timeis_start ...)ので、
-		// 種別へ寄せてから分岐する。詳細は payloadKindOfDataType を参照。
+		// DataTypeは時刻の種類ごとに分かれる(mi_create, timeis_start ...)ので、
+		// 種別にまとめてから分岐する。詳細は payloadKindOfDataType を参照。
 		var payload any
 		switch payloadKindOfDataType(kyou.DataType) {
 		case "kmemo":
@@ -843,7 +843,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 			// 既存のdata_typeに該当しないKyouはプラグイン由来。
 			// data_typeはプラグインが自由に決めるので、rep_nameで引き当てる。
 			if manifest, ok := pluginManifestByRepName[kyou.RepName]; ok {
-				// rep_name / id / data_type は Kyou 側にあるので写さない（DTO のコメント参照）
+				// rep_name / id / data_type は Kyou 側にあるのでコピーしない（DTO のコメント参照）
 				payload = req_res.PluginPayloadMCPDTO{
 					Kind:       "plugin",
 					PluginName: manifest.Name,
@@ -877,7 +877,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		if marshalErr != nil {
 			// この1件は返せないが、消費位置は進める。進めないと次ページの
 			// カーソルが返却済みより手前を指し、返した分をもう一度返す。
-			// 返却数と全件数の差はこの1件ぶんずれるので、黙って落とさず警告する。
+			// 返却数と全件数の差はこの1件ぶんずれるので、何も知らせずに除くのではなく警告する。
 			consumedCount = i + 1
 			response.Warnings = append(response.Warnings, fmt.Sprintf(
 				"record %s could not be serialized and was skipped; total_count and the number of returned records differ by it", kyou.ID))
@@ -903,7 +903,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 
 	returnedCount := len(resultDTOs)
 	// 残件数もカーソルも「どこまで見たか」で決める。返せた件数で決めると、
-	// 直列化に失敗して落とした1件のぶんだけカーソルが後戻りする。
+	// JSON への変換に失敗して除いた1件のぶんだけカーソルが後戻りする。
 	remainingCount := len(batch) - consumedCount
 	hasMore := remainingCount > 0
 	nextCursor := ""
@@ -917,7 +917,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	}
 
 	response.Kyous = resultDTOs
-	// TotalCount は cursor 無しの応答のみ（カーソル押し下げ後のハンドラは全件数を知らない）。
+	// TotalCount は cursor 無しの応答のみ（カーソルで期間を狭めた後のハンドラは全件数を知らない）。
 	// 全応答に RemainingCount。旧v1のTotalCountはカーソルの有無で意味が変わっていた（指摘 S3）。
 	if !hasCursor {
 		response.TotalCount = &totalCount
@@ -927,7 +927,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	response.HasMore = hasMore
 	response.NextCursor = nextCursor
 	// この応答に出たプラグインの説明を rep 名ごとに1回だけ載せる。
-	// payload へ焼き込むと130〜150字が Kyou の件数ぶん並ぶ（req_res 側のコメント参照）。
+	// payload に入れると130〜150字が Kyou の件数ぶん並ぶ（req_res 側のコメント参照）。
 	for repName := range usedPluginRepNames {
 		manifest, ok := pluginManifestByRepName[repName]
 		if !ok {
@@ -966,16 +966,16 @@ func appendGetKyousMCPSuccess(response *req_res.GetKyousMCPResponse, localeName 
 	})
 }
 
-// payloadKindOfDataType は射影ごとに枝分かれしたDataTypeをペイロード種別へ寄せます。
+// payloadKindOfDataType は時刻の種類ごとに分かれたDataTypeをペイロード種別に変換します。
 //
-// Mi / MiReKyou / TimeIs のDataTypeはリポジトリのSQLが射影名を焼き込むため
+// Mi / MiReKyou / TimeIs のDataTypeはリポジトリのSQLが時刻の種類を付けるため
 // (mi_create / mi_check / mi_limit / mi_start / mi_end、mirekyou_*、
-// timeis_start / timeis_end)、素の "mi" / "timeis" とは一致しません。
+// timeis_start / timeis_end)、"mi" / "timeis" とは一致しません。
 // さらに FindFilter.overrideKyous がMi検索時にMiSortTypeへ合わせて付け替えます。
-// 完全一致のswitchで書くと全射影がdefaultへ落ち、payloadごと消えます。
+// 完全一致のswitchで書くと全部がdefaultになり、payloadごと消えます。
 //
-// mirekyou_ を mi_ より先に判定すること（接頭辞判定の順序の罠）。
-// 単体取得経路は素の "mi" / "timeis" を使うので、既知の射影に当たらない値は
+// mirekyou_ を mi_ より先に判定すること（プレフィックス判定の順序に注意）。
+// 単体取得経路は"mi" / "timeis" を使うので、既知の名前に当たらない値は
 // そのまま返して呼び出し側のcaseに任せます。
 func payloadKindOfDataType(dataType string) string {
 	switch {

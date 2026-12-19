@@ -1,7 +1,7 @@
 // Package configview は同梱プラグインの設定画面 HTML（GetConfigHTML の応答）を1か所で描く。
 //
-// プラグインの html.go は自分の文言と統計を Page へ写すだけにし、head（CSS 変数・明暗の追従）・
-// 読み込み状況の帯・取り込みの進捗・統計表・警告・指定一覧・展開結果・編集フォームと保存スクリプト・
+// プラグインの html.go は自分の文言と統計を Page へ入れるだけにし、head（CSS 変数・明暗の追従）・
+// 読み込み状況のバー・取り込みの進捗・統計表・警告・指定一覧・展開結果・編集フォームと保存スクリプト・
 // config.json を直接編集する案内の体裁はここで揃える。7本が別々に head と保存スクリプトをコピーして育った結果、
 // Claude.ai 版が未定義の CSS 変数を参照して入力欄が透明になり、ChatGPT 版は textarea / button の規則を
 // 持たないまま配られていた（ADR-0316）。
@@ -14,7 +14,7 @@
 //     gkill_plugin_config_result（親 → iframe）の3つだけ。足すときはクライアント（use-plugin-config-dialog.ts）
 //     と cross-boundary-map.md §9 も同時に変える
 //   - ここで描くのは渡された統計だけ。GetConfigHTML は IsAlive（5秒）と同じスロットに並ぶので、
-//     呼び出し側はファイルを走査せずキャッシュから即答した値を渡すこと
+//     呼び出し側はファイルをスキャンせずキャッシュから即答した値を渡すこと
 //   - 明暗は OS の配色（prefers-color-scheme）に追従し、親から gkill_theme が届けばそちらが勝つ
 package configview
 
@@ -26,7 +26,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// DefaultMaxItems は一覧（展開結果・警告の箇条書き・追加の節）に並べる既定の最大件数。超えたぶんは「ほか N 件」。
+// DefaultMaxItems は一覧（展開結果・警告の箇条書き・追加の節）に並べるデフォルトの最大件数。超えたぶんは「ほか N 件」。
 const DefaultMaxItems = 20
 
 // Page は設定画面1枚ぶんの描画モデル。欄の順に上から描く。
@@ -38,7 +38,7 @@ type Page struct {
 	Title string
 	// Intro は見出しの直下の補足（Prose 記法）。空なら出さない。
 	Intro string
-	// Status は読み込み状況の帯（読み込み済みなら緑、未読み込みなら橙に手順）。nil なら出さない。
+	// Status は読み込み状況のバー（読み込み済みなら緑、未読み込みなら橙に手順）。nil なら出さない。
 	Status *Status
 	// Progress は取り込みの進捗。State が空 / idle / error なら出さない。
 	Progress Progress
@@ -46,7 +46,7 @@ type Page struct {
 	Stats []Row
 	// Notices は警告。欄が全部空の Notice は飛ばすので、条件付きの警告は空のまま並べてよい。
 	Notices []Notice
-	// Patterns は「設定されている指定」。空なら節を出さない。ワイルドカードを含む指定には「パターン」の札を付ける。
+	// Patterns は「設定されている指定」。空なら節を出さない。ワイルドカードを含む指定には「パターン」のラベルを付ける。
 	Patterns []string
 	// Expanded は「展開結果」（指定を実際に展開したフォルダとファイル）。nil なら出さない。
 	Expanded *Expanded
@@ -58,9 +58,9 @@ type Page struct {
 	ConfigFile *ConfigFile
 }
 
-// Status は読み込み状況の帯。
+// Status は読み込み状況のバー。
 type Status struct {
-	// Loaded が真なら緑の帯（✓ 付き）、偽なら橙の帯（見出しを太字に）。
+	// Loaded が true なら緑のバー（✓ 付き）、false なら橙のバー（見出しを太字に）。
 	Loaded bool
 	// Headline は1行目（Prose 記法）。「**N 件**を読み込んでいます」「まだ読み込まれていません。」
 	Headline string
@@ -70,10 +70,10 @@ type Status struct {
 	Steps []string
 }
 
-// Progress は取り込みの進捗。「初回は空が返る」のが仕様なので、進んでいることが見えないと壊れて見える。
+// Progress は取り込みの進捗。「初回は空が返る」のが仕様なので、進んでいることが見えないと不具合に見える。
 type Progress struct {
 	// State はビルダの状態。"" / idle / error は出さない（error は Notices で出す）。
-	// scanning → 「データソースを走査しています…」、ingesting → 「取り込み中」、folding → 「集計中」、他 → 「処理中…」。
+	// scanning → 「データソースをスキャンしています…」、ingesting → 「取り込み中」、folding → 「集計中」、他 → 「処理中…」。
 	State string
 	// Done / Total は件数。Total が 0 より大きければ「Done / Total Unit (p%)」と棒を出す。
 	Done  int
@@ -89,11 +89,11 @@ type Row struct {
 	Label string
 	// Value は値。空なら「—」。
 	Value string
-	// Code が真なら <code> で出す（パス）。
+	// Code が true なら <code> で出す（パス）。
 	Code bool
 }
 
-// Notice は警告の帯1つ。Title も Text も Items も空なら出さない。
+// Notice は警告のバー1つ。Title も Text も Items も空なら出さない。
 type Notice struct {
 	// Title は1行目（太字。Prose 記法）。
 	Title string
@@ -126,7 +126,7 @@ type Expanded struct {
 type Section struct {
 	// Title は見出し（h3。Collapsed なら <details> の summary）。
 	Title string
-	// Collapsed が真なら折りたたみで出す（参照用の長い一覧）。
+	// Collapsed が true なら折りたたみで出す（参照用の長い一覧）。
 	Collapsed bool
 	// Items は箇条書き。
 	Items []Item
@@ -386,7 +386,7 @@ func renderConfigFile(sb *strings.Builder, lang string, c *ConfigFile) {
 	sb.WriteString(`</details>`)
 }
 
-// limitOf は Max の規約（0 なら既定、負なら無制限）を件数に直す。
+// limitOf は Max の決まり（0 ならデフォルト、負なら無制限）を件数に直す。
 func limitOf(max int, n int) int {
 	switch {
 	case max < 0:

@@ -10,8 +10,8 @@ package api
 // 「全部のタグを持つKyouだけが残る」という結果そのものを固定する。
 //
 // 同じ filterTagsKyous を別観点で見るテストが find_filter_tags_test.go にある。
-// あちらはAND/ORの意味論のエッジケース（"no tags"・大小無視・0件タグ名・空タグ指定）担当で、
-// こちらはAND交差の性能改修に対する結果不変の担保。ヘルパ（kyouForTagFilter / tagMapOf /
+// あちらはAND/ORの動作のエッジケース（"no tags"・大小無視・0件タグ名・空タグ指定）担当で、
+// こちらはAND検索の性能改善で結果が変わらないことの確認。ヘルパ（kyouForTagFilter / tagMapOf /
 // tagFor / keysOfKyouMap）はこのファイルで定義し、あちらからも使う。
 
 import (

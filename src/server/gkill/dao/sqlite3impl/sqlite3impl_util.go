@@ -47,9 +47,9 @@ func EscapeSQLite(str string) string {
 
 // EscapeLikePattern はLIKEパターンに埋め込む検索語の % _ \ をリテラル扱いさせるためにエスケープします。
 // 生成側の `LIKE ?` には必ず ` ESCAPE '\'` を併記すること。
-// 以前は未エスケープのままで、検索語「100%」が前方一致に化けたり、
+// 以前は未エスケープのままで、検索語「100%」が前方一致に変わったり、
 // 除外語「%」で全件が消えたり、snake_case の「_」が任意1文字にマッチしたりしていました。
-// Go側のワード判定(strings.Contains)はリテラル一致なので、これでrep間の意味論も揃います。
+// Go側のワード判定(strings.Contains)はリテラル一致なので、これでrep間の意味も揃います。
 func EscapeLikePattern(word string) string {
 	word = strings.ReplaceAll(word, `\`, `\\`)
 	word = strings.ReplaceAll(word, `%`, `\%`)
@@ -61,24 +61,24 @@ func EscapeLikePattern(word string) string {
 //
 // journal_mode は DELETE のまま変えないこと。
 // WALにすると -wal / -shm のサイドカーができ、.db 単体をコピーしても
-// 未チェックポイントの内容が落ちる。gkillはrepを端末ごとの .db ファイルとして
-// 持ち回る作りで、バックアップも単純なファイルコピーで済ませたいので、
+// 未チェックポイントの内容が失われる。gkillはrepを端末ごとの .db ファイルとして
+// コピーして使う作りで、バックアップも単純なファイルコピーで済ませたいので、
 // ここは意図的にWALを使わない。（キャッシュ側は別で、そちらはWALを使っている）
 //
 // synchronous は FULL にすること。NORMAL へ戻さない。
 // 耐久性は journal_mode との**組み合わせ**で決まり、DELETE + NORMAL だけが
-// 電源断・I/O断でDBそのものが壊れうる組み合わせになる。
+// 電源断・I/O断でDBそのものが破損しうる組み合わせになる。
 // WAL + NORMAL なら最悪でも最後のトランザクションを失うだけで済むが、
 // ここは上のとおり DELETE なので、その保証を synchronous 側で買う必要がある。
-// 「WALでもNORMALで平気なのだから」で戻すと、壊れ方が「1トランザクション消える」から
+// 「WALでもNORMALで平気なのだから」で戻すと、失われるものが「1トランザクション消える」から
 // 「DBが開けなくなる」へ変わる。速さと引き換えにしてよい性質ではない。
 // documents/adr/0215-data-db-synchronous-full.md
 //
 // cache_size / temp_store / mmap_size は未設定だったので足した。
-//   - cache_size: 既定は -2000 (2MB)。接続ごとの上限で、実体ファイル数ぶん
+//   - cache_size: デフォルトは -2000 (2MB)。接続ごとの上限で、実体ファイル数ぶん
 //     積み上がりうるので控えめに 8MB にしてある
-//   - temp_store: 既定は FILE。ORDER BY の一時ソートがディスクに落ちるのを防ぐ
-//   - mmap_size: 大きいDBで効果が大きい。実測(数十MBのURLog.dbを全走査)で
+//   - temp_store: デフォルトは FILE。ORDER BY の一時ソートがディスクに書かれるのを防ぐ
+//   - mmap_size: 大きいDBで効果が大きい。実測(数十MBのURLog.dbを全件スキャン)で
 //     数百ms -> 数ms。小さいDBでは差が出ない。
 //     ページをOSキャッシュからSQLiteのバッファへ複写しなくて済むため。
 const sqliteDataDSNParams = "?_pragma=busy_timeout(6000)" +
@@ -92,11 +92,11 @@ const sqliteDataDSNParams = "?_pragma=busy_timeout(6000)" +
 // 開くときのPRAGMAです。
 //
 // 実データDBの sqliteDataDSNParams とは別物で、cache_size / temp_store / mmap_size を持たない。
-// 設定DBは小さく全走査も起動時だけなので、あちらの実測（数十MBのDBで数百ms -> 数ms）が効かない。
+// 設定DBは小さく全件スキャンも起動時だけなので、あちらの実測（数十MBのDBで数百ms -> 数ms）は当てはまらない。
 //
 // journal_mode と synchronous の組み合わせは実データDB側と同じ理由で DELETE + FULL にすること。
-// **設定DBが壊れると rep 定義そのものが読めなくなり、そのユーザの全APIが失敗する。**
-// 実データDB1本の破損より広く効くので、ここを NORMAL に戻す理由はない。
+// **設定DBが破損すると rep 定義そのものが読めなくなり、そのユーザの全APIが失敗する。**
+// 実データDB1本の破損より影響が広いので、ここを NORMAL に戻す理由はない。
 // documents/adr/0215-data-db-synchronous-full.md
 //
 // この定数を各DAOへコピーして散らさないこと。以前は8ファイルが同じ文字列を直書きしており、
@@ -109,10 +109,10 @@ const ConfigDBDSNParams = "?_pragma=busy_timeout(6000)" +
 // sql.Open("sqlite", ...) の DSN を "file:" + パスの連結で組まず、必ずこれを通すこと（後ろに "?..." の引数を足してよい）。
 //
 // パスに `#` があると SQLite はそこから先を捨て、**エラーを出さずに切り詰めた別のパスの DB を開く（無ければ作る）**。
-// `%` + 16進2桁は文字に復号され、`?` はそこから先が引数になる。パスにはホームと利用者 ID が入り、
+// `%` + 16進2桁は文字にデコードされ、`?` はそこから先が引数になる。パスにはホームと利用者 ID が入り、
 // Windows のユーザー名には `#` と `%` が使える。規則の本文は sqliteuri.FileURI（プラグイン SDK と共有する）。
 // 守るテストは sqlite_file_uri_test.go（特殊文字を含むパスで、ちょうどそのパスにファイルができて読み書きできること。
-// "file:" の連結を落とすソース走査も同じファイル）。
+// "file:" の連結があれば失敗させるソーススキャンも同じファイル）。
 func SQLiteFileURI(path string) string {
 	return sqliteuri.FileURI(path)
 }
@@ -128,10 +128,10 @@ type Preparer interface {
 
 // openExistingMode と openOrCreateMode は SQLite の URI の mode。
 //
-// 既定（mode なし）は rwc で、ファイルが無ければ空のDBを作る。rep のファイルは端末同期で
-// 運ばれてくるもので、gkill が作ってよいのは書き込み rep を初めて置くときだけ。
+// デフォルト（mode なし）は rwc で、ファイルが無ければ空のDBを作る。rep のファイルは端末同期で
+// 届くもので、gkill が作ってよいのは書き込み rep を初めて置くときだけ。
 // 読むだけの rep のファイルが消えたあとで開き直して空のDBを作ると、その空のDBが
-// 「新しいファイル」として同期で全保存側の中身のある版を上書きする。
+// 「新しいファイル」として同期で全保存側の中身のあるファイルを上書きする。
 // documents/adr/0223-never-recreate-a-missing-rep-db.md
 const (
 	openExistingMode = "&mode=rw"
@@ -186,7 +186,7 @@ func openSQLiteDBConnection(filename string, mode string) (*sql.DB, error) {
 		err = fmt.Errorf("error at open database %s: %w", filename, err)
 		return nil, err
 	}
-	// 既定の MaxIdleConns は2しかなく、同時2本を超えた接続は使い終わると即閉じられる。
+	// デフォルトの MaxIdleConns は2しかなく、同時2本を超えた接続は使い終わると即閉じられる。
 	// そのたびにSQLiteのページキャッシュが捨てられるので、
 	// 同時に開ける本数と同じだけ保持させる。
 	db.SetMaxOpenConns(runtime.NumCPU())
@@ -226,16 +226,16 @@ func OpenSQLiteDBConnectionForTx(ctx context.Context, filename string) (*sql.DB,
 // 実測で千件=数ms / 数千件=百ms級 / 10万件=数十秒かかっていました。
 //
 // tableName / tableNameAlias は「最新のレコード判定」の相関サブクエリへそのまま埋める。
-// 呼び出し側で QuoteIdent を通した識別子（実 rep の "KMEMO" のような固定の英大文字名は素のままでよい）を渡すこと。
+// 呼び出し側で QuoteIdent を通した識別子（実 rep の "KMEMO" のような固定の英大文字名はそのままでよい）を渡すこと。
 // キャッシュ rep の表名は利用者 ID を含み（"<利用者ID>_KMEMO"）、利用者 ID には `-`・空白・`.`・日本語が入りうる
 // （Windows インストーラーは Windows のユーザー名をそのまま利用者 ID にする）。引用せずに渡すと SQL の構文エラーになり、
 // 認証ミドルウェアの GetRepositories ごと失敗してその利用者の全 API が 500 になる。
 // ここで引用しないのは、既に QuoteIdent 済みの名前を渡している呼び出し側があり、二重に引用すると別の名前になるため。
-// 守るテストは dao/reps の table_name_quote_test.go（ソース走査と、特殊文字を含む利用者 ID での実行）。
+// これを確かめるテストは dao/reps の table_name_quote_test.go（ソーススキャンと、特殊文字を含む利用者 ID での実行）。
 //
-// rep名の条件をここへ足さない理由（暫定的な否決。相関サブクエリに足すと最新版判定が壊れる）:
+// rep名の条件をここへ足さない理由（暫定的に却下。相関サブクエリに足すと最新版判定が正しく働かなくなる）:
 // documents/adr/0102-no-rep-name-in-sql.md
-// 時刻列を unixepoch の式インデックスで引く理由（生成SQLと索引の式がずれると黙って全走査に戻る）:
+// 時刻列を unixepoch の式インデックスで引く理由（生成SQLと索引の式がずれると、エラーも出ずに全件スキャンに戻る）:
 // documents/adr/0205-unixepoch-expression-index.md
 func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAlias string, whereCounter *int, onlyLatestData bool, relatedTimeColumnName string, findWordTargetColumns []string, findWordUseLike bool, ignoreFindWord bool, appendOrderBy bool, ignoreCase bool, queryArgs *[]any) (string, error) {
 	sqlBuilder := &strings.Builder{}
@@ -274,7 +274,7 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 			sqlBuilder.WriteString(" 0 = 1 ")
 			// ここでカウンタを進めないと、直後の「条件が1つも無ければ 0 = 0 」が
 			// 区切りなしで続いて " 0 = 1  0 = 0 " という構文エラーになる。
-			// 空のrep（最新版アドレスが1件も無いrep）を検索すると必ず踏む。
+			// 空のrep（最新版アドレスが1件も無いrep）を検索すると必ず起きる。
 			*whereCounter++
 		}
 	}
@@ -289,17 +289,17 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 	//   - 肯定語は「対象列のどれかに含む OR ID が語で始まる」。ID は前方一致だけ。
 	//     部分一致だったころは `1` / `a` / `cafe` のような hex だけの短い語が UUID に偶然含まれ、
 	//     本文と無関係な記録が「ランダムに」出ていた（1文字なら ~86% の UUID が当たる）。
-	//     前方一致でも短い語は先頭に当たる（気分の `8` で git のコミットが出た）ので、
+	//     前方一致でも短い語は先頭に一致する（気分の `8` で git のコミットが出た）ので、
 	//     ID の前方一致は find_word.IsIDPrefixMatchWord（7文字以上）の語だけ（ADR-0114）。
-	//     UUID 丸ごとの貼り付けと git の短縮ハッシュ（既定7文字）はそのまま引ける。
-	//     完全一致（findWordUseLike=false）は偶然には当たらないので長さを問わない。
+	//     UUID 全体の貼り付けと git の短縮ハッシュ（デフォルト7文字）はそのまま引ける。
+	//     完全一致（findWordUseLike=false）は偶然には一致しないので長さを問わない。
 	//   - and検索は「語ごとにAND、列どうしはOR」。外側を列にしてANDで連結すると「全列に含む」に
 	//     なってしまい、URLog(URL/TITLE/DESCRIPTION)やNlog(TITLE/SHOP)のように複数列を持つrepで、
-	//     片方の列にしか無い語が落ちる。
+	//     片方の列にしか無い語が見つからなくなる。
 	//   - 除外語は「対象列のどれにも含まない」。**ID は見ない**（同じ理由で `-1` が無関係な記録を消していた）。
-	//     否定側の対象列はIFNULLで包む。SQLの NULL NOT LIKE x はNULL(偽扱い)なので、
-	//     素のままだとNULL列を持つ行(urlogのDESCRIPTION等)が除外語と無関係でも丸ごと消えてしまう。
-	//   - query.WordsSkipIDMatch が真なら肯定語でも ID を見ない（除外語を肯定語として再検索する内部クエリ用）。
+	//     否定側の対象列はIFNULLで包む。SQLの NULL NOT LIKE x はNULL(false 扱い)なので、
+	//     そのままだとNULL列を持つ行(urlogのDESCRIPTION等)が除外語と無関係でもすべて消えてしまう。
+	//   - query.WordsSkipIDMatch が true なら肯定語でも ID を見ない（除外語を肯定語として再検索する内部クエリ用）。
 	if query.HasWordFilter() {
 		appendWordSQL := func(word string) {
 			sqlBuilder.WriteString(" ( ")
@@ -359,7 +359,7 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 			// 検索対象列が無い呼び出し（ReKyou / Mi / Tag / Notification の Get 系など、ID 指定で1件を引く
 			// 内部クエリ）もここを通る。肯定語は ID の前方一致だけ、除外語は ID を見ないので何も出さない。
 			// Kyou の検索経路でここへ来る型は無い（Lantana も MOOD 列を見る）。
-			// 以前は無条件で 1=0 を出力しており、ID検索が効かないうえ、除外語だけの検索でも全件が消えていた。
+			// 以前は無条件で 1=0 を出力しており、ID検索が働かないうえ、除外語だけの検索でも全件が消えていた。
 			if len(query.Words) != 0 {
 				if *whereCounter != 0 {
 					sqlBuilder.WriteString(" AND ")
@@ -401,7 +401,7 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 	calendarEndTime := query.CalendarEndTime
 
 	// UPDATE_TIMEか、Calendarの条件をSQLに追記
-	// UpdateTime指定(非nil)が優先で、未指定ならCalendar側へ倒す
+	// UpdateTime指定(非nil)が優先で、未指定ならCalendar側を使う
 	if query.UpdateTime != nil {
 		if strings.HasSuffix(relatedTimeColumnName, "_UNIX") { // UNIXついてればキャッシュでしょ（適当）
 			if *whereCounter != 0 {
@@ -462,9 +462,9 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 	usePeriodOfTime := query.HasPeriodOfTimeFilter()
 
 	// 時間帯比較用。列側はローカル時刻の "HH:MM:SS" 文字列にし、バインド値は
-	// 正規化済みの秒オブデイを同じ書式にした文字列（find.SecondOfDayToHHMMSS）と
-	// 文字列比較する。秒の解釈（epoch / 秒オブデイの二重解釈）は find パッケージの
-	// アクセサが正本: documents/adr/0108-period-of-time-second-of-day.md
+	// 正規化済みの「その日の何秒目か」を同じ書式にした文字列（find.SecondOfDayToHHMMSS）と
+	// 文字列比較する。秒の解釈（epoch か、その日の何秒目か）は find パッケージの
+	// アクセサが定義元: documents/adr/0108-period-of-time-second-of-day.md
 	timeExpr := ""
 	if strings.HasSuffix(relatedTimeColumnName, "_UNIX") {
 		timeExpr = "strftime('%H:%M:%S', datetime(" + relatedTimeColumnName + ", 'unixepoch', 'localtime'))"
@@ -487,7 +487,7 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 			*queryArgs = append(*queryArgs, find.SecondOfDayToHHMMSS(stSec))
 
 			if stSec > etSec {
-				// 夜跨ぎ
+				// 日付をまたぐ時間帯
 				sqlBuilder.WriteString(" OR ")
 			} else {
 				// 通常
@@ -516,7 +516,7 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 		}
 
 		// 曜日判定（nil=曜日制限なし / 非nil空=0件 / 全7曜日=制限なし）
-		// nil を len==0 や len!=7 の分岐へ落とすと全件が消えるので、必ず nil を先に外すこと
+		// nil を len==0 や len!=7 の分岐へ進めると全件が消えるので、必ず nil を先に外すこと
 		if query.PeriodOfTimeWeekOfDays == nil {
 			// 曜日制限なし
 		} else if len(query.PeriodOfTimeWeekOfDays) == 0 {
@@ -597,14 +597,14 @@ func GenerateFindSQLCommon(query *find.FindQuery, tableName string, tableNameAli
 // (TAG.RELATED_TIME は +00:00 が数千行 / +09:00 が数百行)。
 // そのため範囲比較も並び替えも unixepoch() を通す必要がありますが、
 // 列に関数を適用すると通常のインデックスは一切使われません。
-// 式そのものにインデックスを張ることで SCAN が SEARCH になります。
+// 式そのものにインデックスを付けることで SCAN が SEARCH になります。
 //
 // GenerateFindSQLCommon が生成する式と完全に一致していなければ使われません。
 // CAST を挟む・'auto' を足す・strftime('%s',...) で書くといった些細な違いでも
-// エラーにならず黙って全走査に戻るので、SQL側を変えるときは必ず
+// エラーにならず全件スキャンに戻るので、SQL側を変えるときは必ず
 // EXPLAIN QUERY PLAN に SEARCH が出ることを確認してください。
 //
-// なお 'localtime' 修飾子は非決定的とみなされ、式インデックスには使えません。
+// なお 'localtime' 修飾子は実行のたびに結果が変わりうるとみなされ、式インデックスには使えません。
 func EnsureUnixepochIndex(ctx context.Context, db *sql.DB, tableName string, timeColumnNames ...string) error {
 	for _, timeColumnName := range timeColumnNames {
 		indexName := "INDEX_" + tableName + "_" + timeColumnName + "_UNIXEPOCH"
@@ -624,12 +624,12 @@ func EnsureUnixepochIndex(ctx context.Context, db *sql.DB, tableName string, tim
 //
 // キャッシュ表の既存索引は (ID, RELATED_TIME_UNIX, UPDATE_TIME_UNIX) と
 // ID が先頭なので、時刻範囲の絞り込みにも ORDER BY にも使えません。
-// 時刻列を先頭にした索引を別途張ります。
+// 時刻列を先頭にした索引を別に付けます。
 func EnsureUnixColumnIndex(ctx context.Context, db *sql.DB, tableName string, columnNames ...string) error {
 	for _, columnName := range columnNames {
 		indexName := "INDEX_" + tableName + "_" + columnName + "_ONLY"
 		// 列名も識別子としてエスケープする。現在の呼び出し元はすべてリテラルを渡すが、
-		// 素通しのままだと将来変数を渡されたときに気づけない。
+		// そのまま通すと将来変数を渡されたときに気づけない。
 		indexSQL := fmt.Sprintf(
 			"CREATE INDEX IF NOT EXISTS %s ON %s (%s DESC);",
 			QuoteIdent(indexName), QuoteIdent(tableName), QuoteIdent(columnName),

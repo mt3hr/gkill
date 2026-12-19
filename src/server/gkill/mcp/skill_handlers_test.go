@@ -110,7 +110,7 @@ func TestSkillWriteTools(t *testing.T) {
 		expectEqual(t, call.Pathname, "/api/write_skill_file")
 		expectEqual(t, call.Body.Value("path"), "SKILL.md")
 		expectTrue(t, !call.Body.Defined("revision"), "add must not send a revision")
-		// 説明文の ":" '"' "#" で YAML が壊れないよう、値は JSON の文字列（YAML の二重引用符スカラー）で書く
+		// 説明文の ":" '"' "#" が入っても正しい YAML になるよう、値は JSON の文字列（YAML の二重引用符スカラー）で書く
 		expectEqual(t, call.Body.Value("content"), "---\nname: \"weekly\"\ndescription: \"週次: \\\"まとめ\\\" # 夜\"\n---\n# 手順\n")
 		expectEqual(t, result.Value("revision"), "newrev")
 		summary, _ := summarizeSkillPayload("gkill_add_skill", result)
@@ -254,7 +254,7 @@ func TestSkillMimeTypeTable(t *testing.T) {
 }
 
 // 画像でないバイナリ（PDF 等）は image ブロックを作れないので、structuredContent の file_content_base64 が唯一の
-// バイト列の渡し口になる。画像と同じ扱いで落とすと、エラーも出ないまま中身の無い応答になる。
+// バイト列を渡す手段になる。画像と同じ扱いで取り除くと、エラーも出ないまま中身の無い応答になる。
 func TestSkillNonImageBinaryKeepsBase64InStructuredContent(t *testing.T) {
 	t.Run("PDF は image ブロックを作らず、structuredContent に file_content_base64 を残す", func(t *testing.T) {
 		client := createReadWriteMockClient()
@@ -273,7 +273,7 @@ func TestSkillNonImageBinaryKeepsBase64InStructuredContent(t *testing.T) {
 		expectTrue(t, !structured.Defined("image_content_attached"), "non-image must not claim an image block: %s", jsonobj.MarshalString(structured))
 	})
 
-	t.Run("画像は structuredContent からも base64 を落とし、image_content_attached の印を残す", func(t *testing.T) {
+	t.Run("画像は structuredContent からも base64 を取り除き、image_content_attached のフラグを残す", func(t *testing.T) {
 		client := createReadWriteMockClient()
 		client.mockResolvedValue(skillFileResponse(obj("path", "assets/logo.png", "size", 8, "is_text", false, "revision", "r3", "content", "", "content_base64", "iVBORw0KGgo=", "content_omitted", false)))
 		server := NewReadServer(client, nil)
@@ -286,7 +286,7 @@ func TestSkillNonImageBinaryKeepsBase64InStructuredContent(t *testing.T) {
 	})
 }
 
-// 一覧が空のときの要約。名前を並べる経路と同じ関数なので、空の分岐を消しても "0 skill(s): ." が黙って返るだけになる。
+// 一覧が空のときの要約。名前を並べる経路と同じ関数なので、空の分岐を消しても "0 skill(s): ." がエラーも出ずに返るだけになる。
 func TestSkillListEmptySummary(t *testing.T) {
 	t.Run("skills が [] なら「無い」と言う", func(t *testing.T) {
 		client := createReadWriteMockClient()
@@ -311,8 +311,8 @@ func TestSkillListEmptySummary(t *testing.T) {
 }
 
 // gkill_add_skill の引数の trim の規則。body は Markdown の中身なので trim しない（先頭の空白・インデントも内容。
-// normalizeSkillArgs の raw 指定）。raw から外すと AssertTrimmedString が黙って先頭と末尾の空白を落とし、
-// 空の body は「必須」として拒まれる。name / description は trim し、trim して空の description は送る前に拒む。
+// normalizeSkillArgs の raw 指定）。raw から外すと AssertTrimmedString が先頭と末尾の空白を何も言わずに取り除き、
+// 空の body は「必須」として拒まれる。name / description は trim し、trim して空の description は送る前に拒否する。
 func TestAddSkillArgumentTrimming(t *testing.T) {
 	t.Run("先頭の空白と末尾の改行を残し、name / description だけ trim する", func(t *testing.T) {
 		client := createReadWriteMockClient()
@@ -332,7 +332,7 @@ func TestAddSkillArgumentTrimming(t *testing.T) {
 		expectEqual(t, client.calls[0].Body.Value("content"), "---\nname: \"weekly\"\ndescription: \"d\"\n---\n")
 	})
 
-	t.Run("description は空を拒む（gkill へ送らない）", func(t *testing.T) {
+	t.Run("description は空を拒否する（gkill へ送らない）", func(t *testing.T) {
 		client := createReadWriteMockClient()
 		_, err := serverToolCall(t, NewReadWriteServer(client, nil), "gkill_add_skill", obj("name", "weekly", "description", "  ", "body", "x"))
 		expectThrowsField(t, nil, err, "description")

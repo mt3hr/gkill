@@ -24,7 +24,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// defaultAutostartTaskName はログオン時タスクの既定の名前。試験では --task_name で別の名前にする。
+// defaultAutostartTaskName はログオン時タスクのデフォルトの名前。試験では --task_name で別の名前にする。
 const defaultAutostartTaskName = "gkill"
 
 // autostartStopWaitTimeout は `autostart stop` が待ち受けの閉じるのを待つ上限。
@@ -51,12 +51,12 @@ var (
 
 // AutostartCmd はログオン時タスク（ログイン中の Windows 利用者で gkill を起動する）を扱う。
 //
-// Windows サービス（LocalSystem）にはしない。$HOME がシステム用のプロファイルを指してプラグインの既定の読み込み元が空振りし、
+// Windows サービス（LocalSystem）にはしない。$HOME がシステム用のプロファイルを指してプラグインのデフォルトの読み込み元が見つからず、
 // 登録に管理者権限も要るため。タスクは `schtasks /Create /XML` で登録し、管理者権限は要らない。
 // documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md
 //
-// 意味検索用のデータを毎日作るタスクもここで扱う。止める・消すときに片方だけ残ると、残ったほうが exe を掴んでいて
-// 更新で上書きできないので、stop と unregister は必ず両方に効かせる。
+// 意味検索用のデータを毎日作るタスクもここで扱う。止める・消すときに片方だけ残ると、残ったほうが exe を使用中にして
+// 更新で上書きできないので、stop と unregister は必ず両方を対象にする。
 // documents/adr/1007-daily-task-prepares-semantic-cache.md
 var AutostartCmd = &cobra.Command{
 	Use:   "autostart",
@@ -86,7 +86,7 @@ func newAutostartSubcommand(use string, short string, run func(ctx context.Conte
 
 func init() {
 	AutostartCmd.PersistentFlags().StringVar(&autostartTaskName, "task_name", defaultAutostartTaskName, "タスクの名前")
-	AutostartCmd.PersistentFlags().StringVar(&autostartLauncher, "launcher", "", "起動する gkill_launcher.exe（既定はこの exe の隣）")
+	AutostartCmd.PersistentFlags().StringVar(&autostartLauncher, "launcher", "", "起動する gkill_launcher.exe（デフォルトはこの exe の隣）")
 	AutostartCmd.AddCommand(newAutostartSubcommand("register", "ログオン時タスクを登録する（あれば置き換える）",
 		func(ctx context.Context, c *autostartController, out io.Writer) error { return c.Register(ctx, out) }))
 	AutostartCmd.AddCommand(newAutostartSubcommand("unregister", "ログオン時タスクと、意味検索用のデータを毎日作るタスクを止めて消す（無ければ何もしない）",
@@ -121,7 +121,7 @@ func execCommandRunner(ctx context.Context, name string, args ...string) ([]byte
 type autostartController struct {
 	TaskName     string
 	LauncherPath string
-	// LauncherArgs はタスクがランチャへ渡す引数（既定と違う --gkill_home_dir / --address だけ）
+	// LauncherArgs はタスクがランチャへ渡す引数（デフォルトと違う --gkill_home_dir / --address だけ）
 	LauncherArgs []string
 	// UserID はタスクを動かす Windows 利用者（DOMAIN\name）
 	UserID string
@@ -176,7 +176,7 @@ func isSemanticCacheCommandLine(args []string) bool {
 }
 
 // launcherArgsFromFlags は、このコマンドに明示された --gkill_home_dir / --address をタスクにも渡す。
-// 既定のままなら何も渡さない（試験用のホームとポートが、タスクから起動したサーバにも届くようにするため）。
+// デフォルトのままなら何も渡さない（試験用のホームとポートが、タスクから起動したサーバにも届くようにするため）。
 func launcherArgsFromFlags(cmd *cobra.Command) []string {
 	args := []string{}
 	flags := cmd.Root().PersistentFlags()
@@ -308,7 +308,7 @@ func (c *autostartController) Stop(ctx context.Context, out io.Writer) error {
 	return c.stopServer(ctx, out)
 }
 
-// stopSemanticCache は、データを作るタスクを止め、その gkill_server が終わるまで待つ（終わるまで exe を掴んでいる）。
+// stopSemanticCache は、データを作るタスクを止め、その gkill_server が終わるまで待つ（終わるまで exe が使用中になる）。
 // 途中で止めても、計算して送った分は残り、次は続きから始まる。
 func (c *autostartController) stopSemanticCache(ctx context.Context, out io.Writer) error {
 	taskName := c.semanticCacheTaskName()
@@ -316,7 +316,7 @@ func (c *autostartController) stopSemanticCache(ctx context.Context, out io.Writ
 	_, _ = c.Run(ctx, "schtasks", "/End", "/TN", taskName)
 	if c.SemanticCacheRunning != nil {
 		if err := c.waitUntilStopped(c.SemanticCacheRunning,
-			cli_lang.Text("意味検索用のデータを作っている gkill_server が止まりません。手で実行したものなら、止めてからもう一度実行してください",
+			cli_lang.Text("意味検索用のデータを作っている gkill_server が止まりません。手動で実行したものなら、止めてからもう一度実行してください",
 				"a gkill_server that prepares data for meaning search is still running; if you started it yourself, stop it and try again")); err != nil {
 			return err
 		}
@@ -351,7 +351,7 @@ func (c *autostartController) waitUntilStopped(running func() (bool, error), tim
 //
 // /End はランチャを止めるだけだが、ランチャはサーバとプラグインをジョブオブジェクト（KILL_ON_JOB_CLOSE）に入れているので、
 // ランチャが止まるとそれらもまとめて止まる。待ち受けが閉じたのを確かめてから戻るのは、続けて exe を上書きしたり
-// migrate を流したりするため（まだ掴まれていると失敗する）。
+// migrate を実行したりするため（まだ使用中だと失敗する）。
 func (c *autostartController) stopServer(ctx context.Context, out io.Writer) error {
 	if !c.taskExists(ctx, c.TaskName) {
 		fmt.Fprintf(out, "not registered: %s\n", c.TaskName)
@@ -390,7 +390,7 @@ type taskDefinition struct {
 }
 
 // autostartTaskDefinition はログオン時タスクの定義。
-// 実行時間の上限なし（既定の 72 時間で止められないように）。電池の条件なし。
+// 実行時間の上限なし（デフォルトの 72 時間で止められないように）。バッテリー駆動の条件なし。
 func autostartTaskDefinition(userID string, launcherArgs []string) taskDefinition {
 	return taskDefinition{
 		Description:        "gkill をログオン時に起動する",
@@ -466,7 +466,7 @@ func buildTaskXML(userID string, launcherPath string, definition taskDefinition)
 }
 
 // windowsDir は Windows のパスの親ディレクトリを、動いている OS に依らず返す（`\` と `/` の両方を区切りとみなす）。
-// filepath.Dir は Linux では `\` を区切りと見ないので、タスク XML の検査が CI（ubuntu）でだけ `.` になって落ちる。
+// filepath.Dir は Linux では `\` を区切りと見ないので、タスク XML の検査が CI（ubuntu）でだけ `.` になって失敗する。
 // ドライブ直下は `C:\` のように末尾の区切りを残す（Windows の filepath.Dir と同じ）。区切りが無ければ `.`。
 func windowsDir(p string) string {
 	i := strings.LastIndexAny(p, `\/`)
@@ -480,7 +480,7 @@ func windowsDir(p string) string {
 	return dir
 }
 
-// xmlTextEscaper は要素の中身に要る & < > だけを逃がす（二重引用符はそのまま。コマンドの引用が読める XML にする）。
+// xmlTextEscaper は要素の中身に要る & < > だけをエスケープする（二重引用符はそのまま。コマンドの引用符が読める XML にする）。
 var xmlTextEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 func escapeXMLText(s string) string {

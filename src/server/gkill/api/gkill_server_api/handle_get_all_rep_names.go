@@ -19,7 +19,7 @@ import (
 // POST /api/get_all_rep_names（wrapAuthRepos）
 // req_res.GetAllRepNamesRequest / req_res.GetAllRepNamesResponse
 //
-// 集約repをリーフ具象repまで平坦化して名前を集めるので、同名repは1つにまとめられます。
+// 集約repを末端の実際のrepまで展開して名前を集めるので、同名repは1つにまとめられます。
 // 結果は名前の昇順です。
 func (g *GkillServerAPI) HandleGetAllRepNames(w http.ResponseWriter, r *http.Request) {
 

@@ -122,7 +122,7 @@ func TestMigrateLegacyFindQueryJSONDisabledGroups(t *testing.T) {
 		assertNull(t, obj, key)
 	}
 
-	// クライアント専用キーと and 系フラグは不変
+	// クライアント専用キーと and 系フラグは変わらない
 	if obj["query_id"] != "q1" {
 		t.Errorf("query_id should be preserved: %v", obj["query_id"])
 	}
@@ -132,7 +132,7 @@ func TestMigrateLegacyFindQueryJSONDisabledGroups(t *testing.T) {
 	assertStringArray(t, obj, "hide_tags", []string{"h1"})
 }
 
-// use_X=true のグループは値が維持され、null/欠落の配列は [] に物質化されること
+// use_X=true のグループは値が維持され、null/欠落の配列は [] になること
 func TestMigrateLegacyFindQueryJSONEnabledGroups(t *testing.T) {
 	legacy := `{
 		"use_words": true, "words": ["w1"], "not_words": null,
@@ -215,7 +215,7 @@ func TestMigrateLegacyFindQueryJSONTimeIsDisabledNullsTags(t *testing.T) {
 }
 
 // クライアント専用フラグ use_mi_sort_type / use_mi_check_state / use_include_id は
-// キー削除のみで、値の mi_sort_type / mi_check_state は不変であること
+// キー削除のみで、値の mi_sort_type / mi_check_state は変わらないこと
 func TestMigrateLegacyFindQueryJSONClientOnlyFlags(t *testing.T) {
 	legacy := `{
 		"use_include_id": true,
@@ -249,7 +249,7 @@ func TestMigrateLegacyFindQueryJSONClientOnlyFlags(t *testing.T) {
 	assertStringArray(t, obj, "devices_in_sidebar", []string{"pc1"})
 }
 
-// RYUU 設定のようにネストの奥に FindQuery を抱える JSON も変換されること
+// RYUU 設定のようにネストの奥に FindQuery を持つ JSON も変換されること
 func TestMigrateLegacyFindQueryJSONNested(t *testing.T) {
 	legacy := `[
 		{"title": "item1", "find_kyou_query": {"use_tags": false, "tags": ["t1"], "use_words": true, "words": ["w1"]}},
@@ -287,7 +287,7 @@ func TestMigrateLegacyFindQueryJSONNested(t *testing.T) {
 	assertNull(t, item3Query, "calendar_start_time")
 }
 
-// 冪等性: 1回目の出力にもう一度かけると changed=false かつバイト同一であること
+// 何度かけても同じ結果になること: 1回目の出力にもう一度かけると changed=false かつ1バイトも変わらないこと
 func TestMigrateLegacyFindQueryJSONIdempotent(t *testing.T) {
 	legacy := `{"use_tags": true, "tags": ["t1"], "use_words": false, "words": ["w1"], "not_words": []}`
 
@@ -370,7 +370,7 @@ func TestMigrateLegacyFindQueryJSONPlayingWithoutTime(t *testing.T) {
 	}
 }
 
-// 壊れた JSON はエラーになること
+// 不正な JSON はエラーになること
 func TestMigrateLegacyFindQueryJSONBrokenJSON(t *testing.T) {
 	_, _, err := MigrateLegacyFindQueryJSON([]byte(`{"use_tags": tru`))
 	if err == nil {
@@ -378,9 +378,9 @@ func TestMigrateLegacyFindQueryJSONBrokenJSON(t *testing.T) {
 	}
 }
 
-// calendar_start_date / calendar_end_date は calendar_start_time / calendar_end_time へ改名した。
+// calendar_start_date / calendar_end_date は calendar_start_time / calendar_end_time へリネームした。
 // use_* 移行を済ませたあとに保存された JSON は use_* を1つも持たないので、
-// 改名は use_* の有無と無関係に効かなければならない。
+// リネームは use_* の有無と無関係に行われなければならない。
 func TestMigrateLegacyFindQueryJSONRenamesCalendarKeysWithoutUseFlags(t *testing.T) {
 	legacy := `{"calendar_start_date": "2020-01-01T00:00:00+09:00", "calendar_end_date": "2020-01-02T00:00:00+09:00", "tags": ["t1"]}`
 
@@ -404,9 +404,9 @@ func TestMigrateLegacyFindQueryJSONRenamesCalendarKeysWithoutUseFlags(t *testing
 	assertStringArray(t, obj, "tags", []string{"t1"})
 }
 
-// 改名は use_* 変換より先に走らなければならない。
+// リネームは use_* 変換より先に行わなければならない。
 // 逆にすると use_calendar=false が旧キー名の値を見つけられず、
-// 「フィルタ未使用だったはずの期間が有効なまま復活する」形で静かに壊れる。
+// 「フィルタ未使用だったはずの期間が有効なまま復活する」不具合に気づけない。
 func TestMigrateLegacyFindQueryJSONCalendarRenameRunsBeforeUseFlags(t *testing.T) {
 	legacy := `{"use_calendar": false, "calendar_start_date": "2020-01-01T00:00:00+09:00", "calendar_end_date": "2020-01-02T00:00:00+09:00"}`
 
@@ -426,7 +426,7 @@ func TestMigrateLegacyFindQueryJSONCalendarRenameRunsBeforeUseFlags(t *testing.T
 	assertNull(t, obj, "calendar_end_time")
 }
 
-// ネストの奥（RYUU 設定のような形）でも改名が効くこと。
+// ネストの奥（RYUU 設定のような形）でもリネームされること。
 func TestMigrateLegacyFindQueryJSONRenamesCalendarKeysNested(t *testing.T) {
 	legacy := `[{"title": "item1", "find_kyou_query": {"calendar_start_date": "2020-01-01T00:00:00+09:00"}}]`
 
@@ -452,7 +452,7 @@ func TestMigrateLegacyFindQueryJSONRenamesCalendarKeysNested(t *testing.T) {
 	}
 }
 
-// 改名は冪等。既に新キーがあれば旧キーは捨てる（二重移行の途中で両方並んだ場合）。
+// リネームは何度かけても同じ結果になる。既に新キーがあれば旧キーは捨てる（変換の途中で両方並んだ場合）。
 func TestMigrateLegacyFindQueryJSONCalendarRenameIdempotent(t *testing.T) {
 	already := `{"calendar_start_time":"2020-01-01T00:00:00+09:00","calendar_end_time":null}`
 	migrated, changed, err := MigrateLegacyFindQueryJSON([]byte(already))

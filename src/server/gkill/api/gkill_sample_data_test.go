@@ -23,10 +23,10 @@ import (
 // 静的な gkill_home 一式）が現行コードでそのまま動くことを検証する。
 // サンプルデータは手作業更新のスナップショットで、他のどのテストも参照していないため、
 // スキーマ移行や rep 種別の追加から取り残されても目の前ではエラーにならない
-// （過去に「古いDBが移行されず壊れる」事故が実際に起きている）。
+// （過去に「古いDBが移行されず読めなくなる」事故が実際に起きている）。
 //
 // 検証は必ずテンポラリへのコピーに対して行う。DAO は開くだけで CREATE TABLE・
-// スキーマ移行・IDF走査により DB を変異させるので、コミット済みの resources/ 配下の
+// スキーマ移行・IDFスキャンにより DB を変異させるので、コミット済みの resources/ 配下の
 // パスを DAO へ渡してはいけない（リポジトリが汚れる）。
 func TestGkillSampleData(t *testing.T) {
 	ctx := context.Background()
@@ -34,7 +34,7 @@ func TestGkillSampleData(t *testing.T) {
 	sampleDir := findGkillSampleDataDir(t)
 
 	// t.TempDir() ではなく os.MkdirTemp を使う。SQLite がファイルハンドルを
-	// 掴んだままだと Windows で自動 cleanup が失敗するため（gkill_dao_manager_test.go と同じ理由）。
+	// 開いたままだと Windows で自動 cleanup が失敗するため（gkill_dao_manager_test.go と同じ理由）。
 	tmpHome, err := os.MkdirTemp("", "gkill_sample_data_home_*")
 	if err != nil {
 		t.Fatalf("MkdirTemp: %v", err)
@@ -50,7 +50,7 @@ func TestGkillSampleData(t *testing.T) {
 		t.Fatalf("サンプルデータのコピーに失敗: %v", err)
 	}
 
-	// gkill_options のグローバルをテンポラリ home へ差し替える（gkill_server_api_test.go の写し）
+	// gkill_options のグローバルをテンポラリ home へ差し替える（gkill_server_api_test.go と同じ処理）
 	origHome := gkill_options.GkillHomeDir
 	origLib := gkill_options.LibDir
 	origCache := gkill_options.CacheDir
@@ -84,7 +84,7 @@ func TestGkillSampleData(t *testing.T) {
 
 	// 配布サンプルは migrate 済みの形でコミットする（ADR-0224）。残りの手順があると、配布物の
 	// LAUNCH_GKILL_SAMPLE_DATA.bat で起動したときにサーバが起動を拒否する。手順を足したら、
-	// 作業ツリーから作った gkill_server でサンプルの写しに migrate を流し、configs を差し替えてコミットし直すこと。
+	// 作業ツリーから作った gkill_server でサンプルのコピーに migrate を実行し、configs を差し替えてコミットし直すこと。
 	status, err := migration.Inspect(ctx, gkill_options.ConfigDir)
 	if err != nil {
 		t.Fatalf("サンプルデータの移行の要否を調べられない: %v", err)
@@ -96,14 +96,14 @@ func TestGkillSampleData(t *testing.T) {
 		t.FailNow()
 	}
 
-	// ここで各 DAO のスキーマ版検査が走る（古い版なら移行せず ErrMigrationRequired で失敗する）。
+	// ここで各 DAO のスキーマのバージョン検査が行われる（古いバージョンなら移行せず ErrMigrationRequired で失敗する）。
 	manager, err := dao.NewGkillDAOManager()
 	if err != nil {
 		t.Fatalf("サンプルデータの configs で NewGkillDAOManager が失敗: %v", err)
 	}
 	t.Cleanup(func() {
-		// Close() は GkillNotificationTargetDAO を閉じ忘れる既知の穴があるので、
-		// 参照を控えて個別に閉じる（gkill_server_api_test.go と同じ対処）。
+		// Close() は GkillNotificationTargetDAO を閉じ忘れる既知の不具合があるので、
+		// 参照を保持しておき個別に閉じる（gkill_server_api_test.go と同じ対処）。
 		notifDAO := manager.ConfigDAOs.GkillNotificationTargetDAO
 		manager.Close()
 		if notifDAO != nil {
@@ -173,10 +173,10 @@ func TestGkillSampleData(t *testing.T) {
 		}
 
 		// サンプルは bat が開いたブラウザで入力なしにログインさせる（ADR-0715 の同じ PC からの自動ログイン）。
-		// 自動ログインは「印のある・有効な・管理者でない利用者がちょうど1人」のときだけ働くので、
-		// 印が外れる・admin にも付く・3人目に付く、のどれでも黙ってログイン画面に戻る
+		// 自動ログインは「パスワードなしのフラグがある・有効な・管理者でない利用者がちょうど1人」のときだけ働くので、
+		// フラグが外れる・admin にも付く・3人目に付く、のどれでもエラーを出さずにログイン画面に戻る
 		if !acc.AllowPasswordlessLocalLogin {
-			t.Error("gkill_sample_data にパスワードなしの印が無い。bat で開いたブラウザがログイン画面で止まる")
+			t.Error("gkill_sample_data にパスワードなしのフラグが無い。bat で開いたブラウザがログイン画面で止まる")
 		}
 		accounts, err := manager.ConfigDAOs.AccountDAO.GetAllAccounts(ctx)
 		if err != nil {
@@ -192,7 +192,7 @@ func TestGkillSampleData(t *testing.T) {
 			t.Errorf("自動ログインの対象 = %v, want [gkill_sample_data]", autoLoginTargets)
 		}
 		if admin != nil && admin.AllowPasswordlessLocalLogin {
-			t.Error("サンプルの admin にパスワードなしの印が付いている（配布物の管理者を入力なしで開ける）")
+			t.Error("サンプルの admin にパスワードなしのフラグが付いている（配布物の管理者を入力なしで開ける）")
 		}
 	})
 
@@ -211,7 +211,7 @@ func TestGkillSampleData(t *testing.T) {
 	})
 
 	// 設定ツリーの説明は、AI が MCP で読む「この人の記録の付け方」（ADR-0632）。サンプルは手作業で更新する
-	// スナップショットなので、実環境の設定を写し直したときなどに説明だけが黙って抜けても、他のテストは落ちない
+	// スナップショットなので、実環境の設定をコピーし直したときなどに説明だけが抜けても、他のテストは失敗しない
 	t.Run("struct_descriptions", func(t *testing.T) {
 		config, err := manager.ConfigDAOs.ApplicationConfigDAO.GetApplicationConfig(ctx, "gkill_sample_data", device)
 		if err != nil {
@@ -262,7 +262,7 @@ func TestGkillSampleData(t *testing.T) {
 	})
 
 	// 集計ビューは、サンプルを開いた人が最初に gkill の集計を見る場所。並べ替えの欄（sort_target / sort_order）が
-	// 無いリストは既定（集計値の降順）で読まれるので壊れはしないが、日付・曜日のリストが時系列に並ばなくなる
+	// 無いリストはデフォルト（集計値の降順）で読まれるのでエラーにはならないが、日付・曜日のリストが時系列に並ばなくなる
 	t.Run("dnote_definitions", func(t *testing.T) {
 		config, err := manager.ConfigDAOs.ApplicationConfigDAO.GetApplicationConfig(ctx, "gkill_sample_data", device)
 		if err != nil {
@@ -336,7 +336,7 @@ func TestGkillSampleData(t *testing.T) {
 		}
 
 		// この Scan 自体が REPOSITORY 真偽値の storage class の回帰検出になる
-		// （REAL で書かれた行があると Go 側の Scan が落ちる）
+		// （REAL で書かれた行があると Go 側の Scan が失敗する）
 		repositories, err := manager.ConfigDAOs.RepositoryDAO.GetRepositories(ctx, "gkill_sample_data", device)
 		if err != nil {
 			t.Fatalf("GetRepositories: %v", err)
@@ -348,7 +348,7 @@ func TestGkillSampleData(t *testing.T) {
 		}
 
 		// GkillDAOManager.GetRepositories の rep 種別 switch は未知の種別を
-		// 黙ってスキップする（default 節が無い）ため、この照合が唯一の防御線。
+		// エラーを出さずにスキップする（default 節が無い）ため、気づけるのはこの比較だけ。
 		// 集合は gkill_dao_manager.go の switch の case と一致させること。
 		knownTypes := map[string]struct{}{
 			"kmemo": {}, "kc": {}, "urlog": {}, "timeis": {}, "mi": {},
@@ -357,7 +357,7 @@ func TestGkillSampleData(t *testing.T) {
 		}
 		for _, repository := range repositories {
 			if _, ok := knownTypes[repository.Type]; !ok {
-				t.Errorf("rep %q の種別 %q は現行コードに存在しない（黙ってスキップされ、そのrepのデータが消える）",
+				t.Errorf("rep %q の種別 %q は現行コードに存在しない（エラーを出さずにスキップされ、そのrepのデータが消える）",
 					repository.ID, repository.Type)
 			}
 			// 本番の展開経路（gkill_dao_manager.go の os.ExpandEnv）と同じ式でパスを解決する
@@ -371,7 +371,7 @@ func TestGkillSampleData(t *testing.T) {
 
 	t.Run("find_kyous", func(t *testing.T) {
 		findFilter := &FindFilter{}
-		// ゼロ値の FindQuery = 全フィルタ未使用（null 意味論）= 非削除の全 Kyou
+		// ゼロ値の FindQuery = 全フィルタ未使用（null は「条件なし」の意味）= 非削除の全 Kyou
 		kyous, gkillErrs, err := findFilter.FindKyous(ctx, "gkill_sample_data", device, manager, &find.FindQuery{})
 		if err != nil {
 			t.Fatalf("FindKyous: %v", err)
@@ -387,7 +387,7 @@ func TestGkillSampleData(t *testing.T) {
 		for _, kyou := range kyous {
 			countsByDataType[kyou.DataType]++
 		}
-		// Mi / TimeIs の DataType は射影つき（mi_start / timeis_start 等）なので、
+		// Mi / TimeIs の DataType は時刻の種類つき（mi_start / timeis_start 等）なので、
 		// 「基底型そのもの」か「基底型 + _」の前方一致で数える。境界の _ を挟むのは
 		// mirekyou_* を mi に誤マッチさせないため（プレフィックス判定の既知の罠）。
 		countByBaseType := func(base string) int {
@@ -399,7 +399,7 @@ func TestGkillSampleData(t *testing.T) {
 			}
 			return total
 		}
-		// 完全一致件数はサンプルの手動更新のたびに壊れるので下限（≥1）だけ見る。
+		// 完全一致件数はサンプルの手動更新のたびに合わなくなるので下限（≥1）だけ見る。
 		// kc / rekyou / mirekyou / notification は0件で配布されているのでアサートしない。
 		for _, baseType := range []string{"kmemo", "timeis", "mi", "nlog", "lantana", "urlog", "idf"} {
 			if countByBaseType(baseType) == 0 {
@@ -425,7 +425,7 @@ func TestGkillSampleData(t *testing.T) {
 	})
 
 	t.Run("no_secret_material", func(t *testing.T) {
-		// サンプルの server_config に Web Push の鍵材料を入れて配布しない。
+		// サンプルの server_config に Web Push の鍵を入れて配布しない。
 		// 空であれば設定更新時にサーバが自動再生成する（handle_update_server_configs.go）。
 		// ここが非空になったら、実環境の設定DBをサンプルへコピーした可能性を疑うこと。
 		for _, serverConfig := range serverConfigs {
@@ -441,7 +441,7 @@ func TestGkillSampleData(t *testing.T) {
 
 // findGkillSampleDataDir はカレントディレクトリから親方向へ resources/gkill_sample_data を探す。
 // go test の cwd はパッケージディレクトリなので、リポジトリルートまで遡って見つける。
-// 見つからないときは Skip ではなく Fatal にする（Skip だとこの検証が静かに消えるため）。
+// 見つからないときは Skip ではなく Fatal にする（Skip だと検証していないことに気づけないため）。
 func findGkillSampleDataDir(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()

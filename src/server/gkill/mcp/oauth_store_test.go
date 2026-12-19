@@ -2,7 +2,7 @@ package mcp
 
 // oauth_store.go の検査。
 //
-// vitest の vi.useFakeTimers / advanceTimersByTime は、パッケージ変数 timeNow の差し替え（fakeClock）で写す。
+// vitest の vi.useFakeTimers / advanceTimersByTime は、パッケージ変数 timeNow の差し替え（fakeClock）で再現する。
 // 定期掃除（StartCleanup）だけは実時間の ticker なので、短い間隔で回して待つ。
 
 import (
@@ -377,7 +377,7 @@ func TestOAuthStorePersistence(t *testing.T) {
 		expectEqual(t, objAt(t, data, "clients", "c1").Value("client_name"), "Test")
 	})
 
-	// M-08: temp+rename の原子的書き込み。中間の .tmp を残さない。
+	// M-08: temp+rename の一度に置き換える書き込み。中間の .tmp を残さない。
 	t.Run("save() leaves no .tmp file behind (atomic temp+rename)", func(t *testing.T) {
 		persistPath := newPersistPath(t)
 		store := NewOAuthStore(persistPath, nil)

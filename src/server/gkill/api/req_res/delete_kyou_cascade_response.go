@@ -15,7 +15,7 @@ type DeleteKyouCascadeResponse struct {
 }
 
 // DeletedRecord は連鎖削除で消した1件です。DataType はエンティティ名（kmemo / mi / mirekyou / tag / text /
-// notification / rekyou / idf …）で、射影名ではありません。
+// notification / rekyou / idf …）で、検索結果での data_type 名ではありません。
 type DeletedRecord struct {
 	ID string `json:"id"`
 

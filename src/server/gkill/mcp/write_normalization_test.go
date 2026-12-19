@@ -12,7 +12,7 @@ import (
 // Helpers
 // ---------------------------------------------------------------------------
 
-// expectThrowsField は「落ちる、かつ detail.field がその欄」（expectThrowsField）。
+// expectThrowsField は「失敗し、detail.field がその欄になる」（expectThrowsField）。
 func expectThrowsField(t testing.TB, _ *jsonobj.Object, err error, field string) {
 	t.Helper()
 	expectTrue(t, err != nil, "expected an error for field %s", field)
@@ -218,7 +218,7 @@ func TestNormalizeMiArgs(t *testing.T) {
 
 	t.Run("allows omitting board_name (the handler fills in the default board)", func(t *testing.T) {
 		// スキーマは optional と宣言しているので省略できなければならない。
-		// 以前はここで型エラーになり、既定板へ入れる意図の呼び出しが必ず失敗していた
+		// 以前はここで型エラーになり、デフォルトボードへ入れる意図の呼び出しが必ず失敗していた
 		result := mustNormalize(t)(NormalizeMiArgs(obj("title", "task")))
 		expectTrue(t, !result.Defined("board_name"), "board_name set")
 		expectEqual(t, result.Value("title"), "task")
@@ -372,7 +372,7 @@ func TestDeleteDataTypes(t *testing.T) {
 
 func TestNormalizeUrlogArgsURLScheme(t *testing.T) {
 	// スキームが無いと gkill はページ取得すら試みず、title が空のまま保存される。
-	// エラーは出ないので「タイトルの自動補完が効かなかった」としか見えない。
+	// エラーは出ないので「タイトルの自動補完が働かなかった」としか見えない。
 	t.Run("rejects a URL without a scheme", func(t *testing.T) {
 		_, err := NormalizeUrlogArgs(obj("url", "example.com/foo"))
 		expectErrorMatches(t, err, `must include a scheme`)
@@ -404,7 +404,7 @@ func TestTimeIsOrdering(t *testing.T) {
 			"end_time", "2026-08-24T11:00:00+09:00",
 		))
 		expectErrorMatches(t, err, `negative length`)
-		// 片側だけの patch は既存値と突き合わせられないので通す
+		// 片側だけの patch は既存値と比べられないので通す
 		_, err = NormalizeUpdateTimeIsArgs(obj("id", "t1", "end_time", "2026-08-24T11:00:00+09:00"))
 		expectNoError(t, err)
 	})
@@ -484,7 +484,7 @@ func TestDateOnlyExpansionOnWrite(t *testing.T) {
 	})
 
 	// 開始側は「その日の始まり」のままでなければならない。
-	// 両端を終わりへ寄せると、開始 > 終了 の順序検査に引っかかる形が生まれる。
+	// 両端を終わりに合わせると、開始 > 終了 の順序検査に引っかかる値ができる。
 	t.Run("estimate_start_time still expands to the start of the day", func(t *testing.T) {
 		result := mustNormalize(t)(NormalizeMiArgs(obj("title", "t", "board_name", "b", "estimate_start_time", "2026-08-25")))
 		mustMatch(t, strAt(t, result, "estimate_start_time"), `^2026-08-25T00:00:00`)
@@ -502,7 +502,7 @@ func TestDateOnlyExpansionOnWrite(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// 射影名とエンティティ種別の2語彙
+// 検索結果の種別名とエンティティ種別の2通りの名前
 // ---------------------------------------------------------------------------
 
 func firstTargetDataType(t *testing.T) func(*jsonobj.Object, error) any {
@@ -525,7 +525,7 @@ func TestProjectionDataTypeIsAcceptedByDeleteRestore(t *testing.T) {
 	})
 
 	t.Run("mirekyou projections fold to mirekyou, not mi", func(t *testing.T) {
-		// 接頭辞で判定すると mirekyou_* が mi になる（prefix 判定は mirekyou を先に見る必要がある）
+		// プレフィックスで判定すると mirekyou_* が mi になる（prefix 判定は mirekyou を先に見る必要がある）
 		expectEqual(t, firstTargetDataType(t)(NormalizeDeleteArgs(obj("id", "abc", "data_type", "mirekyou_check"))), "mirekyou")
 	})
 
@@ -549,7 +549,7 @@ func TestDeleteRestoreBatchForm(t *testing.T) {
 			"targets", arr(obj("id", "a", "data_type", "kmemo"), obj("id", "b", "data_type", "mi_create")),
 		)))
 		expectEqual(t, result.Value("batch"), true)
-		// 射影名は一括側でもエンティティ種別へ寄せる
+		// 検索結果の種別名は一括側でもエンティティ種別へ変換する
 		expectEqual(t, result.Value("targets"), arr(
 			obj("id", "a", "data_type", "kmemo"),
 			obj("id", "b", "data_type", "mi"),
@@ -566,7 +566,7 @@ func TestDeleteRestoreBatchForm(t *testing.T) {
 		expectThrowsField(t, r, err, "targets")
 	})
 
-	// gkill_submit_kftl の created[] をそのまま渡すと updated / related_time が未知キーになる。
+	// gkill_submit_kftl の created[] をそのまま渡すと updated / related_time が未定義のキーになる。
 	// 汎用の「is not supported」ではなく、変換の仕方と updated:true を消してはいけない理由を言う。
 	t.Run("explains how to pass gkill_submit_kftl created[] entries", func(t *testing.T) {
 		created := arr(obj("id", "a", "data_type", "kmemo", "updated", false, "related_time", "2026-09-19T10:00:00+09:00"))
@@ -582,7 +582,7 @@ func TestDeleteRestoreBatchForm(t *testing.T) {
 		expectThrowsField(t, r, err, "targets[1].data_type")
 	})
 
-	// 古いスキーマを掴んだクライアントは未知の引数を正規JSON文字列で送ってくる。
+	// 古いスキーマを持ったクライアントは未知の引数を正規JSON文字列で送ってくる。
 	// 表に載せ忘れると boolean/number/配列の新引数は既存の全クライアントから型エラーになる。
 	t.Run("revives targets sent as a canonical JSON string", func(t *testing.T) {
 		result := mustNormalize(t)(NormalizeDeleteArgs(obj("targets", `[{"id":"a","data_type":"kmemo"}]`)))
@@ -596,7 +596,7 @@ func TestDeleteRestoreBatchForm(t *testing.T) {
 		expectEqual(t, result.Value("targets"), arr(obj("id", "a", "data_type", "mi")))
 	})
 
-	// ツール説明は「単件・一括のどちらも無い呼び出しは実行時に拒否される」と AI へ約束している。
+	// ツール説明は「単件・一括のどちらも無い呼び出しは実行時に拒否される」と AI へ説明している。
 	// その分岐 (verb 入りの専用文言) はここでしか到達しない。
 	t.Run("rejects a call with no target at all, naming the batch alternative with the right verb", func(t *testing.T) {
 		r, err := NormalizeDeleteArgs(obj())
@@ -652,8 +652,8 @@ func TestAddAndUpdateShareTheFieldTable(t *testing.T) {
 		expectErrorMatches(t, err, `is not supported`)
 	})
 
-	// add の必須欄は未指定でもその欄の名前で落ちる（従来の文言のまま）。
-	t.Run("add の必須欄は欄名つきで落ちる", func(t *testing.T) {
+	// add の必須欄は未指定でもその欄の名前を示してエラーになる（従来の文言のまま）。
+	t.Run("add の必須欄は欄名を示してエラーになる", func(t *testing.T) {
 		_, err := NormalizeKmemoArgs(obj())
 		expectErrorMatches(t, err, `'content'`)
 		_, err = NormalizeNlogArgs(obj("title", "t"))
@@ -675,10 +675,10 @@ func TestAddAndUpdateShareTheFieldTable(t *testing.T) {
 
 // ---------------------------------------------------------------------------
 // 後付けフラグ (MCPレビュー): urlog の fetch_metadata / fetch_favicon、
-// mi の allow_create_board。既定値・addOnly・古いスキーマからの文字列復元を固定する。
+// mi の allow_create_board。デフォルト値・addOnly・古いスキーマからの文字列復元を固定する。
 // ---------------------------------------------------------------------------
 func TestLateFlagNormalization(t *testing.T) {
-	t.Run("urlog: fetch_metadata / fetch_favicon の既定は true (従来どおり取得)", func(t *testing.T) {
+	t.Run("urlog: fetch_metadata / fetch_favicon のデフォルトは true (従来どおり取得)", func(t *testing.T) {
 		normalized := mustNormalize(t)(NormalizeUrlogArgs(obj("url", "https://example.com")))
 		expectEqual(t, normalized.Value("fetch_metadata"), true)
 		expectEqual(t, normalized.Value("fetch_favicon"), true)
@@ -706,15 +706,15 @@ func TestLateFlagNormalization(t *testing.T) {
 		expectErrorMatches(t, err, `boolean`)
 	})
 
-	t.Run("urlog: 前後に空白の付いた正規JSON文字列も復元される (検出器と同じ受理範囲)", func(t *testing.T) {
+	t.Run("urlog: 前後に空白の付いた正規JSON文字列も復元される (検出器と同じ受け付ける範囲)", func(t *testing.T) {
 		// 検出器 (DetectStaleSchemaSignals → parseCanonicalJSONValue) は trim してから JSON.parse
-		// する。正規化側の受理範囲がそれより狭いと「stale 警告は出るのに型エラーで落ちる」
+		// する。正規化側の受け付ける範囲がそれより狭いと「stale 警告は出るのに型エラーになる」
 		// 入力が生まれるので、両者は同じ trim 済み比較で揃える。
 		normalized := mustNormalize(t)(NormalizeUrlogArgs(obj("url", "https://example.com", "fetch_metadata", " false ")))
 		expectEqual(t, normalized.Value("fetch_metadata"), false)
 	})
 
-	t.Run("mi: allow_create_board の既定は add=true / update=undefined (未指定=許可)", func(t *testing.T) {
+	t.Run("mi: allow_create_board のデフォルトは add=true / update=undefined (未指定=許可)", func(t *testing.T) {
 		expectEqual(t, mustNormalize(t)(NormalizeMiArgs(obj("title", "t"))).Value("allow_create_board"), true)
 		expectTrue(t, !mustNormalize(t)(NormalizeUpdateMiArgs(obj("id", "m1", "title", "t"))).Defined("allow_create_board"), "allow_create_board set")
 	})

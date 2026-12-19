@@ -29,7 +29,7 @@ func LoadConfig(pluginDir string) (Config, error) {
 // EnsureConfig は pluginDir の config.json を読み込む。
 // ファイルが無ければ defaults で作成してから返す。既存ファイルは決して上書きしない。
 //
-// プラグインの設定は manifest.json と同じフォルダの config.json を手で編集して行うが、
+// プラグインの設定は manifest.json と同じフォルダの config.json を手動で編集して行うが、
 // ファイル自体が無いとキー名も書式も分からない。そこで起動時に雛形を置いておく。
 //
 // pluginDir が空(--gkill-plugin-dir 無しの手動起動)、または defaults が nil のときは

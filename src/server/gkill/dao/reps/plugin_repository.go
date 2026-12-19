@@ -15,16 +15,16 @@ type PluginRepository interface {
 	// GetManifest はプラグインのmanifest情報を返す。
 	GetManifest() gkill_plugin.PluginManifest
 
-	// GetPluginDir はプラグインの置き場所（$GKILL_HOME/plugins/{userID}/{pluginName}/）を返す。
+	// GetPluginDir はプラグインのフォルダ（$GKILL_HOME/plugins/{userID}/{pluginName}/）を返す。
 	// generate_plugin_cache がプラグインを単独モードで起動するときの --gkill-plugin-dir と
 	// 実行ファイル（PluginExecutablePath）の解決に使う。
 	GetPluginDir() string
 
-	// GetRepNames はこのプラグインの記録が名乗る rep 名の全集合を返す（RepNamesProvider）。
+	// GetRepNames はこのプラグインの記録が持つ rep 名の全集合を返す（RepNamesProvider）。
 	// get_rep_name の応答 rep_names を短時間キャッシュして返し、応答に rep_names が無い
 	// （古いプラグイン・未実装）なら manifest の rep_name 1つを返す。
 	// プラグインが応答しないときは前回の値か manifest の名前にフォールバックし、エラーにしない
-	// （名前の列挙で検索全体を落とさないため）。
+	// （名前の列挙で検索全体を失敗させないため）。
 	GetRepNames(ctx context.Context) ([]string, error)
 
 	// GetContentHTML は指定KyouIDの詳細ビューHTMLをプラグインから取得する。
@@ -52,11 +52,11 @@ type PluginRepository interface {
 
 	// TypedIndex はプラグインが返した型別データ・付随データのインメモリ索引を返す。
 	// manifest.jsonのprovidesが空のプラグインではnilを返す。
-	// 型別リポジトリのアダプタはここからだけ読み、1件ずつプラグインへ往復しない。
+	// 型別リポジトリのアダプタはここからだけ読み、1件ずつプラグインへ問い合わせない。
 	TypedIndex() *PluginTypedIndex
 
 	// GetPluginGPSLogs は期間に含まれるGPSログをプラグインから取得する。
-	// 期間の契約は GPSLogRepository.GetGPSLogs と同じ（両端を含む・nil可・逆順なら入れ替え）。
+	// 期間の仕様は GPSLogRepository.GetGPSLogs と同じ（両端を含む・nil可・逆順なら入れ替え）。
 	// get_gps_logs を Offset を進めながら複数回呼んで繋ぐ。
 	// providesに"gpslog"が無いプラグインではエラー。0件はエラーにしない。
 	GetPluginGPSLogs(ctx context.Context, startTime *time.Time, endTime *time.Time) ([]GPSLog, error)

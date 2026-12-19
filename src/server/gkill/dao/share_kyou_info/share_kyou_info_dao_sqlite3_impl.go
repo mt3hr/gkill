@@ -1080,7 +1080,7 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sql.ErrNoRows) {
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)
@@ -1135,13 +1135,13 @@ ON CONFLICT(KEY) DO NOTHING`
 	return false, nil, nil
 }
 
-// shareKyouInfoSchemaVersionKey は share_kyou_info.db の GKILL_META_INFO でスキーマ版を持つキー。
+// shareKyouInfoSchemaVersionKey は share_kyou_info.db の GKILL_META_INFO でスキーマバージョンを持つキー。
 const shareKyouInfoSchemaVersionKey = "SCHEMA_VERSION_SHARE_KYOU_INFO"
 
 // ShareKyouInfoSchemaMigrationNeeded は share_kyou_info.db の移行が要るかを返す。DB を書き換えないので、読み取り専用の接続で呼べる。
 //
-// 版の行が無い DB は、DAO が開いたときに現行版として記録する（中身は見ない。既知の副作用で、
-// TestMigrateShareKyouInfoWithoutSchemaVersionRow が固定している）ので、ここでも要らないと答える。
+// バージョンの行が無い DB は、DAO が開いたときに現行バージョンとして記録する（中身は見ない。既知の副作用で、
+// TestMigrateShareKyouInfoWithoutSchemaVersionRow が確かめている）ので、ここでも要らないと答える。
 func ShareKyouInfoSchemaMigrationNeeded(ctx context.Context, db *sql.DB) (bool, error) {
 	version, found, err := sqlite3impl.ReadMetaInfoValue(ctx, db, shareKyouInfoSchemaVersionKey)
 	if err != nil {
@@ -1153,10 +1153,10 @@ func ShareKyouInfoSchemaMigrationNeeded(ctx context.Context, db *sql.DB) (bool, 
 	if version == "1.0.0" {
 		return true, nil
 	}
-	return false, fmt.Errorf("share_kyou_info.db のスキーマ版 %s はこの gkill が知らない版（新しいバイナリで作られた可能性）", version)
+	return false, fmt.Errorf("share_kyou_info.db のスキーマバージョン %s はこの gkill が対応していないバージョン（新しいバイナリで作られた可能性）", version)
 }
 
-// MigrateShareKyouInfoSchemaToCurrent は share_kyou_info.db を現行のスキーマへ移行する。要らなければ何もしない（冪等）。
+// MigrateShareKyouInfoSchemaToCurrent は share_kyou_info.db を現行のスキーマへ移行する。要らなければ何もしない（何度実行しても同じ結果になる）。
 // 呼ぶのは migrate サブコマンド（dao/migration）だけ。DAO を開いた瞬間には呼ばない（ADR-0224）。
 func MigrateShareKyouInfoSchemaToCurrent(ctx context.Context, db *sql.DB) error {
 	needed, err := ShareKyouInfoSchemaMigrationNeeded(ctx, db)
@@ -1176,7 +1176,7 @@ func MigrateShareKyouInfoSchemaToCurrent(ctx context.Context, db *sql.DB) error 
 // 共有URLは外部に配布済みで再発行できないため、読み出し側に互換層を置くのではなく
 // 保存データそのものを移行する。
 // パース不能な行は警告ログを出してスキップする（旧実装でも読み出し時にUnmarshalで
-// 失敗するだけの壊れ行なので、移行で起動を止めない）。
+// 失敗するだけの、内容が不正な行なので、移行で起動を止めない）。
 func migrateShareKyouInfoSchemaFrom100(ctx context.Context, db *sql.DB, schemaVersionKey string, currentSchemaVersion string) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -1192,7 +1192,7 @@ func migrateShareKyouInfoSchemaFrom100(ctx context.Context, db *sql.DB, schemaVe
 	}()
 
 	// checkAndResolve は CREATE TABLE より前に走るため、
-	// 版番号だけが残った不完全DBでも壊れないようテーブルの存在を確認する
+	// バージョン番号だけが残った不完全なDBでも失敗しないようテーブルの存在を確認する
 	tableCount := 0
 	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'SHARE_KYOU_INFO'`).Scan(&tableCount)
 	if err != nil {

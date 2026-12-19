@@ -3,15 +3,15 @@ package mcp
 // gkill_get_mcp_help が返す詳しい案内。3サーバ共通（旧 help-topics.mjs）。
 //
 // ツール一覧（tools/list）の説明文はクライアントのセッション開始時に丸ごとコンテキストへ載り、
-// 事故対策を足すたびに太っていった（一時は readwrite 約 94KB、gkill_get_kyous 単体 27KB、
+// 事故対策を足すたびに大きくなっていった（一時は readwrite 約 94KB、gkill_get_kyous 単体 27KB、
 // gkill_submit_kftl の説明文だけで 7.5KB）。AI がタスクに要る説明だけを読めるよう、
-// 説明文は「何をするか・まず使う引数・必ず確認すること・詳細の在処」の要約にとどめ、
+// 説明文は「何をするか・まず使う引数・必ず確認すること・詳細のある場所」の要約にとどめ、
 // 本文はここへ移した（ADR-0622）。**説明文へ事故対策を書き足したくなったら、まずここへ足すこと。**
-// tools/list のバイト量は tool_schema_budget.json が固定し、増加は予算テストが止める。
+// tools/list のバイト量は tool_schema_budget.json が固定し、増加は上限のテストが止める。
 //
 // 本文は英語（説明文と同じ）。ここに書けるツール名は、その topic を読むサーバに載っていなくてもよい
-// （本文は「今これを呼べ」ではなく参照情報。tool_handlers_test.go の走査対象は説明文だけ）が、
-// 実在しないツール名は help_topics_test.go が落とす。
+// （本文は「今これを呼べ」ではなく参照情報。tool_handlers_test.go のスキャン対象は説明文だけ）が、
+// 実在しないツール名は help_topics_test.go が見つけて失敗する。
 
 import (
 	"strings"
@@ -556,7 +556,7 @@ func buildHelpIndexText() string {
 }
 
 // BuildHelpPayload は gkill_get_mcp_help の応答。topic 省略・"index" は一覧。
-// 未知の topic は正規化器（NormalizeMcpHelpArgs）が先に弾くので、ここでは index へ倒すだけ。
+// 未知の topic は正規化処理（NormalizeMcpHelpArgs）が先に拒否するので、ここでは index を返すだけ。
 func BuildHelpPayload(topic string) *jsonobj.Object {
 	name := topic
 	if name == "" {

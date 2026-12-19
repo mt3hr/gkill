@@ -17,7 +17,7 @@ import (
 // プラグイン作者はこのループの応答形状に依存しているので、
 // コマンドごとの応答とエラー時のフォールバックをここで固定する。
 
-// runLoopWith は1行以上のリクエストをループに流し、返ってきたレスポンスを順に返す。
+// runLoopWith は1行以上のリクエストをループに渡し、返ってきたレスポンスを順に返す。
 func runLoopWith(t *testing.T, h Handler, cfg Config, pluginDir string, requests ...pluginRequest) []pluginResponse {
 	t.Helper()
 
@@ -44,7 +44,7 @@ func runLoopWith(t *testing.T, h Handler, cfg Config, pluginDir string, requests
 	return responses
 }
 
-// runLoopOnce は1リクエストを流してレスポンスを1件返す。
+// runLoopOnce は1リクエストを渡してレスポンスを1件返す。
 func runLoopOnce(t *testing.T, h Handler, req pluginRequest) pluginResponse {
 	t.Helper()
 	responses := runLoopWith(t, h, Config{}, t.TempDir(), req)
@@ -76,8 +76,8 @@ func TestRunLoop_GetRepName(t *testing.T) {
 	}
 }
 
-// rawGetRepName は get_rep_name の応答を生の JSON オブジェクトとして返す。
-// gkill は "rep_names" の欠落と [] を区別するので、デコード後の型ではなく生の欄の有無を見る。
+// rawGetRepName は get_rep_name の応答をデコード前の JSON オブジェクトとして返す。
+// gkill は "rep_names" の欠落と [] を区別するので、デコード後の型ではなく元の JSON に欄があるかを見る。
 func rawGetRepName(t *testing.T, h Handler) map[string]json.RawMessage {
 	t.Helper()
 	var in bytes.Buffer
@@ -98,7 +98,7 @@ func rawGetRepName(t *testing.T, h Handler) map[string]json.RawMessage {
 func TestRunLoop_GetRepName_OmitsRepNamesWhenNotImplemented(t *testing.T) {
 	raw := rawGetRepName(t, Handler{RepName: "MyPlugin"})
 	if _, exist := raw["rep_names"]; exist {
-		t.Errorf("rep_names 欄が出ている: %s（未実装なら欄ごと落とす）", raw["rep_names"])
+		t.Errorf("rep_names 欄が出ている: %s（未実装なら欄ごと省く）", raw["rep_names"])
 	}
 }
 
@@ -125,7 +125,7 @@ func TestRunLoop_GetRepName_ReturnsRepNames(t *testing.T) {
 }
 
 // まだ1件も無いとき（nil を返した／空スライスを返した）は "rep_names": [] を出すこと。
-// 欄を落とすと gkill は manifest の rep_name にフォールバックし、実装済みなのに「未対応」と読む。
+// 欄を省くと gkill は manifest の rep_name にフォールバックし、実装済みなのに「未対応」と読む。
 func TestRunLoop_GetRepName_EmptyRepNamesIsEmptyArrayNotOmitted(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -182,7 +182,7 @@ func TestRunLoop_FindKyous(t *testing.T) {
 	if len(resp.Kyous) != 2 {
 		t.Fatalf("Kyous件数 = %d, want 2", len(resp.Kyous))
 	}
-	// pluginQuery → Query の変換が効いていること
+	// pluginQuery → Query の変換が正しく行われること
 	if len(gotQuery.Words) != 1 || gotQuery.Words[0] != "alpha" {
 		t.Errorf("Words = %v, want [alpha]", gotQuery.Words)
 	}
@@ -195,7 +195,7 @@ func TestRunLoop_FindKyous(t *testing.T) {
 }
 
 // TestRunLoop_FindKyousNotImplemented は、FindKyous 未実装のプラグインが
-// 落ちずにエラーレスポンスを返すことを確認する。
+// 異常終了せずにエラーレスポンスを返すことを確認する。
 func TestRunLoop_FindKyousNotImplemented(t *testing.T) {
 	resp := runLoopOnce(t, Handler{}, pluginRequest{ID: "req-1", Command: "find_kyous"})
 
@@ -233,7 +233,7 @@ func TestRunLoop_FindKyousError(t *testing.T) {
 }
 
 // TestRunLoop_GetKyouFallsBackToFindKyous は、GetKyou 未実装のときに
-// FindKyous の結果から該当IDを拾うフォールバックが効くことを確認する。
+// FindKyous の結果から該当IDを探すフォールバックが働くことを確認する。
 func TestRunLoop_GetKyouFallsBackToFindKyous(t *testing.T) {
 	h := Handler{
 		FindKyous: func(_ context.Context, _ Query, _ Config) ([]Kyou, error) {
@@ -263,12 +263,12 @@ func TestRunLoop_GetKyouFallsBackToFindKyous(t *testing.T) {
 }
 
 // TestRunLoop_GetContentHTMLDefault は、GetContentHTML 未実装でも
-// 既定のHTMLが返りエラーにならないことを確認する。
+// デフォルトのHTMLが返りエラーにならないことを確認する。
 func TestRunLoop_GetContentHTMLDefault(t *testing.T) {
 	resp := runLoopOnce(t, Handler{}, pluginRequest{ID: "req-1", Command: "get_content_html", KyouID: "kyou-9"})
 
 	if len(resp.Errors) != 0 {
-		t.Fatalf("既定実装なのにエラーになっている: %v", resp.Errors)
+		t.Fatalf("デフォルト実装なのにエラーになっている: %v", resp.Errors)
 	}
 	if !strings.Contains(resp.HTML, "kyou-9") {
 		t.Errorf("HTML = %q, want kyou-9 を含む", resp.HTML)
@@ -306,9 +306,9 @@ func TestRunLoop_PostConfigDefaultSavesForm(t *testing.T) {
 	}
 }
 
-// TestRunLoop_UnknownCommand は、知らないコマンドで落ちずに
+// TestRunLoop_UnknownCommand は、未対応のコマンドで異常終了せずに
 // エラーを返して次のリクエストを処理できることを確認する。
-// プロトコル拡張時に古いプラグインが即死しないための性質。
+// プロトコル拡張時に古いプラグインがすぐに終了してしまわないための性質。
 func TestRunLoop_UnknownCommand(t *testing.T) {
 	responses := runLoopWith(t, Handler{}, Config{}, t.TempDir(),
 		pluginRequest{ID: "req-1", Command: "no_such_command"},
@@ -326,11 +326,11 @@ func TestRunLoop_UnknownCommand(t *testing.T) {
 	}
 }
 
-// TestRunLoop_InvalidJSONContinues は、壊れた1行でループが止まらないことを確認する。
-// stdioは1本の接続なので、ここで抜けるとプラグインが黙って死ぬ。
+// TestRunLoop_InvalidJSONContinues は、不正な1行でループが止まらないことを確認する。
+// stdioは1本の接続なので、ここで抜けるとプラグインがエラーも出さずに終了する。
 func TestRunLoop_InvalidJSONContinues(t *testing.T) {
 	var in bytes.Buffer
-	in.WriteString("{壊れたJSON\n")
+	in.WriteString("{不正なJSON\n")
 	in.WriteString(`{"id":"req-2","command":"ping"}` + "\n")
 
 	var out bytes.Buffer
@@ -347,13 +347,13 @@ func TestRunLoop_InvalidJSONContinues(t *testing.T) {
 	}
 
 	if len(responses) != 2 {
-		t.Fatalf("レスポンス件数 = %d, want 2（壊れた行でループが止まっている）", len(responses))
+		t.Fatalf("レスポンス件数 = %d, want 2（不正な行でループが止まっている）", len(responses))
 	}
 	if len(responses[0].Errors) == 0 {
-		t.Error("壊れたJSONでエラーが返っていない")
+		t.Error("不正なJSONでエラーが返っていない")
 	}
 	if !responses[1].Pong {
-		t.Error("壊れた行の後のリクエストが処理されていない")
+		t.Error("不正な行の後のリクエストが処理されていない")
 	}
 }
 
@@ -427,7 +427,7 @@ func TestRunLoop_PassesConfigToHandler(t *testing.T) {
 // TestRunLoop_GetGPSLogsNotImplemented は、GetGPSLogs 未実装のプラグインに
 // get_gps_logs を投げたときエラー応答になることを確認する。
 // GPSログを提供しないプラグイン（既存3本）にgkillがこのコマンドを送ることは無いが、
-// 送られたときに黙って空を返すと「0件」と区別が付かなくなる。
+// 送られたときにエラーにせず空を返すと「0件」と区別が付かなくなる。
 func TestRunLoop_GetGPSLogsNotImplemented(t *testing.T) {
 	resp := runLoopOnce(t, Handler{}, pluginRequest{ID: "req-1", Command: "get_gps_logs"})
 
@@ -514,9 +514,9 @@ func TestRunLoop_GetGPSLogsNilQuery(t *testing.T) {
 	}
 }
 
-// TestKyouTypedDataRoundTrip は、型別データと通知がJSONを往復しても
-// 落ちないことを確認する。gkill本体側の PluginKyou と同じJSONタグを
-// 持たせているので、片方だけタグを変えるとここで落ちる。
+// TestKyouTypedDataRoundTrip は、型別データと通知がJSONに書いて読み直しても
+// 失われないことを確認する。gkill本体側の PluginKyou と同じJSONタグを
+// 持たせているので、片方だけタグを変えるとここで失敗する。
 func TestKyouTypedDataRoundTrip(t *testing.T) {
 	related := time.Date(2026, 8, 9, 12, 0, 0, 0, time.UTC)
 	kyou := Kyou{
@@ -543,7 +543,7 @@ func TestKyouTypedDataRoundTrip(t *testing.T) {
 	}
 
 	if decoded.Typed == nil || decoded.Typed.KC == nil {
-		t.Fatalf("typed.kc が落ちている: %s", encoded)
+		t.Fatalf("typed.kc が失われている: %s", encoded)
 	}
 	if decoded.Typed.KC.Title != "歩数" || decoded.Typed.KC.NumValue.String() != "12345" {
 		t.Errorf("kc = %+v, want 歩数/12345", decoded.Typed.KC)
@@ -552,6 +552,6 @@ func TestKyouTypedDataRoundTrip(t *testing.T) {
 		t.Errorf("notifications = %+v, want 1件", decoded.Notifications)
 	}
 	if len(decoded.Tags) != 1 || len(decoded.Texts) != 1 {
-		t.Errorf("tags/texts が落ちている: %+v / %+v", decoded.Tags, decoded.Texts)
+		t.Errorf("tags/texts が失われている: %+v / %+v", decoded.Tags, decoded.Texts)
 	}
 }

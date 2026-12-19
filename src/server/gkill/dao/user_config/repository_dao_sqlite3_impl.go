@@ -710,8 +710,8 @@ func (r *repositoryDAOSQLite3Impl) Close(ctx context.Context) error {
 //
 // 真偽値の比較を CAST(... AS INTEGER) = 1 で書いているのは、REPOSITORY の各列に型名が無く
 // affinity が無いためです。書き込み経路によっては INTEGER ではなく TEXT の "0"/"1" が
-// 入っている行があり、素朴に `= TRUE`（＝ `= 1`）と書くと SQLite は TEXT と INTEGER を
-// 別の型として比較して必ず偽になり、その行を数え落とします。
+// 入っている行があり、単純に `= TRUE`（＝ `= 1`）と書くと SQLite は TEXT と INTEGER を
+// 別の型として比較して必ず false になり、その行を数え落とします。
 func (r *repositoryDAOSQLite3Impl) checkUseToWriteRepositoryCount(ctx context.Context, tx *sql.Tx, userID string) error {
 	selectDeviceSQL := `
 SELECT DEVICE FROM REPOSITORY WHERE USER_ID = ? GROUP BY DEVICE

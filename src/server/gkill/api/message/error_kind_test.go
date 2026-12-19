@@ -5,11 +5,11 @@ import (
 	"testing"
 )
 
-// error_kind はクライアントがヒント文（何をすれば直るか）を引く鍵。
-// エラーコードごとに必ず1つ決まり、語彙は errorKinds の中に閉じていることを固定する。
+// error_kind はクライアントがヒント文（何をすれば直るか）を引くキー。
+// エラーコードごとに必ず1つ決まり、値は errorKinds にあるものだけであることを確かめる。
 
 // TestKindOf_CoversEveryErrorCode は error_codes.go の全定数に kind が決まり、
-// それが errorKinds の語彙に入っていることを確認する。
+// それが errorKinds の一覧に入っていることを確認する。
 func TestKindOf_CoversEveryErrorCode(t *testing.T) {
 	consts := parseConstStrings(t, "error_codes.go")
 
@@ -31,7 +31,7 @@ func TestKindOf_CoversEveryErrorCode(t *testing.T) {
 }
 
 // TestKindOf_OverrideCodesExist は上書き表のコードが実在することを確認する
-// （定数を消したのに表を消し忘れると、静かに効かない上書きが残る）。
+// （定数を消したのに表を消し忘れると、効かない上書きが、気づかないうちに残る）。
 func TestKindOf_OverrideCodesExist(t *testing.T) {
 	consts := parseConstStrings(t, "error_codes.go")
 	byCode := map[string]bool{}
@@ -57,7 +57,7 @@ func TestKindOf_OverrideCodesExist(t *testing.T) {
 	}
 }
 
-// TestKindOf_KnownAssignments は「取り違えると案内が逆になる」割り当てを名指しで固定する。
+// TestKindOf_KnownAssignments は「取り違えると案内が逆になる」割り当てを個別に確かめる。
 func TestKindOf_KnownAssignments(t *testing.T) {
 	cases := []struct {
 		code string
@@ -87,7 +87,7 @@ func TestKindOf_KnownAssignments(t *testing.T) {
 }
 
 // TestErrorKinds_Distribution は kind ごとの件数を固定する（資料の表と同じ数）。
-// **コードを足して落ちたら、期待値と資料の両方を更新すること。**
+// **コードを足して失敗したら、期待値と資料の両方を更新すること。**
 func TestErrorKinds_Distribution(t *testing.T) {
 	consts := parseConstStrings(t, "error_codes.go")
 	got := map[string]int{}
@@ -111,6 +111,6 @@ func TestErrorKinds_Distribution(t *testing.T) {
 		}
 	}
 	if len(errorKinds) != len(want) {
-		t.Errorf("errorKinds の語彙数 = %d, want %d", len(errorKinds), len(want))
+		t.Errorf("errorKinds の件数 = %d, want %d", len(errorKinds), len(want))
 	}
 }

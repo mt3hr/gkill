@@ -328,9 +328,9 @@ func (g *GkillServerAPI) ifRedirectResetAdminAccountIsNotFound(w http.ResponseWr
 	}
 
 	// 静的アセットはリダイレクトしない。
-	// ビルド成果物は基本 /assets/ 配下 (content hash付き) に出るので prefix 判定で拾えるが、
+	// ビルド成果物は基本 /assets/ 配下 (content hash付き) に出るので prefix 判定で見分けられるが、
 	// Sec-Fetch-* ヘッダを送らない古いWebView経由だと上の早期returnを通らずここまで来るため、
-	// 拡張子でも拾えるようにしている。
+	// 拡張子でも見分けられるようにしている。
 	p := r.URL.Path
 	if strings.HasPrefix(p, "/assets/") ||
 		strings.HasSuffix(p, ".js") ||
@@ -382,7 +382,7 @@ func (g *GkillServerAPI) ifRedirectResetAdminAccountIsNotFound(w http.ResponseWr
 // 約250行のSQL文字列を組み立てて PrepareContext している。
 // これが認証付きAPI1本につき最低3回、/files/ の画像配信では1枚ごとに走っていた。
 //
-// 設定更新時は handle_update_server_configs がサーバを落として
+// 設定更新時は handle_update_server_configs がサーバを止めて
 // GkillServerAPI ごと作り直すので、キャッシュの明示的な無効化は要らない。
 //
 // 以前は結果を g.device に代入していたが、直後に読むだけで他から参照されておらず、
@@ -497,7 +497,7 @@ func isPrivateIPv4(ip net.IP) bool {
 //
 //   - nosniff: 拡張子から決めた Content-Type をブラウザが推測で上書きしないようにする（全拡張子）
 //   - CSP sandbox: 拡張子で3通りに分ける（userContentSecurityPolicy）。
-//     sandbox はドキュメントとして読み込まれたときにだけ効くので、
+//     sandbox はドキュメントとして読み込まれたときにだけ働くので、
 //     <img> や <video> のサブリソースとしての表示には影響しない。
 //
 // 判定は r.URL.Path の拡張子で行う。r.URL.Path はデコード済みなので
@@ -530,7 +530,7 @@ const userContentHTMLSandboxPolicy = "sandbox allow-scripts allow-downloads allo
 //
 //   - .html / .htm / .xhtml: userContentHTMLSandboxPolicy（opaque origin でスクリプトだけ許す）
 //   - .pdf: 付けない。sandbox 下のドキュメントは opaque origin になり、Chrome が内蔵PDFビューワを
-//     無効化して表示ではなくダウンロードに落ちるため。.pdf は nosniff と組み合わせて Content-Type が
+//     無効化して表示ではなくダウンロードになってしまうため。.pdf は nosniff と組み合わせて Content-Type が
 //     application/pdf に固定されるので、同一オリジンでスクリプトが動く経路にはならない
 //     （中身がHTMLでもPDFのパース失敗になるだけ）
 //   - それ以外（.svg を含む）: allow-scripts の無い sandbox。SVG は <img> で表示する画像でもあり、
@@ -549,7 +549,7 @@ func userContentSecurityPolicy(urlPath string) string {
 }
 
 // resolveSelfAuthContext は wrapNoAuth で登録したハンドラが自前でやっている
-// 「セッションID → アカウント → 端末 → リポジトリ」の3段をまとめる。
+// 「セッションID → アカウント → 端末 → リポジトリ」の3つの処理をまとめる。
 //
 // wrapAuth / wrapAuthRepos のミドルウェアと同じ処理が、認証を自前でやる
 // ハンドラ側へ逐語コピーされていた（3度目の複製）。1つ直すと他が置き去りになる。

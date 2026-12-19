@@ -62,8 +62,8 @@ func TestParseScheduleFieldTime(t *testing.T) {
 		}
 	})
 
-	// 2026-09-15 まで「未設定」として握り潰していた（ADR-0505 の据え置き）。`abc` の打ち間違いも、
-	// 6行を埋めずに `、` で次の記録へ移ろうとした `、` も、日付だけ入らず後ろの本文まで欄に食われていた。
+	// 2026-09-15 まで「未設定」として無視していた（ADR-0505 で変えなかった動作）。`abc` の打ち間違いも、
+	// 6行を埋めずに `、` で次の記録へ移ろうとした `、` も、日付だけ入らず後ろの本文まで欄として読まれていた。
 	// 空でないのに読めない行は入力エラー（ADR-0508）。空行だけが「未設定」。
 	t.Run("読めない行は入力エラーにする", func(t *testing.T) {
 		for _, in := range []string{"not a time", "abc", "、", "，"} {
@@ -82,9 +82,9 @@ func TestParseScheduleFieldTime(t *testing.T) {
 		}
 	})
 
-	// 以前は接頭辞として剥がしたうえ、残りのパース失敗を未設定として握り潰していた。
+	// 以前はプレフィックスとして取り除いたうえ、残りのパース失敗を未設定として無視していた。
 	// 「？？」(繰り返しブロック)の書き損じが無音で消えるのはこの経路。
-	t.Run("関連時刻の接頭辞は入力エラーにする", func(t *testing.T) {
+	t.Run("関連時刻のプレフィックスは入力エラーにする", func(t *testing.T) {
 		for _, in := range []string{"？18:00", "?18:00", "？", "?", "？？"} {
 			_, _, err := parseScheduleFieldTime(in, base)
 			if err == nil {
@@ -113,7 +113,7 @@ func TestStatement_MiScheduleFieldsRejectRelatedTimePrefix(t *testing.T) {
 		{"見積開始", "ーみ\nタスク\n仕事\n？18:00"},
 		{"見積終了", "ーみ\nタスク\n仕事\n\n？18:00"},
 		{"期限", "ーみ\nタスク\n仕事\n\n\n？18:00"},
-		{"ASCII接頭辞", "ーみ\nタスク\n仕事\n?18:00"},
+		{"ASCIIプレフィックス", "ーみ\nタスク\n仕事\n?18:00"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -160,7 +160,7 @@ func TestStatement_MiReKyouScheduleFieldsRejectRelatedTimePrefix(t *testing.T) {
 	}
 }
 
-// 接頭辞なしの書き方は今までどおり通ること(禁止のとばっちりで壊れていないこと)。
+// プレフィックスなしの書き方は今までどおり通ること(禁止の影響を受けていないこと)。
 func TestStatement_MiScheduleFieldsAcceptPlainDateTime(t *testing.T) {
 	text := "ーみ\nタスク\n仕事\n2026-03-20 09:00\n2026-03-20 10:00\n2026-03-21 18:00"
 	requestMap := helperApplyToRequestMap(t, text)

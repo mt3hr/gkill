@@ -158,9 +158,9 @@ func TestApplySettings(t *testing.T) {
 	expectEqual(t, int64(NewFileLinkStore(0).TTL()), int64(7*time.Second))
 }
 
-// 数値の環境変数が壊れていたら起動を止める（既定へ黙って落とすと「設定したつもり」で運用が続く）。
+// 数値の環境変数が不正なら起動を止める（エラーを出さずにデフォルト値を使うと「設定したつもり」で運用が続く）。
 // GKILL_MCP_MAX_FILE_BYTES / GKILL_MCP_FILE_LINK_TTL_MS は単位付きの文字列を受けるので、
-// 読めない値は既定へ落ちる（ParseByteLimit / ParseFileLinkTTL の契約）ことも同時に固定する。
+// 読めない値はデフォルト値になる（ParseByteLimit / ParseFileLinkTTL の仕様）ことも同時に固定する。
 func TestResolveSettingsRejectsBrokenNumericEnv(t *testing.T) {
 	t.Run("GKILL_FETCH_TIMEOUT_MS must be a positive integer", func(t *testing.T) {
 		for _, v := range []string{"abc", "0", "-5", "1.5"} {

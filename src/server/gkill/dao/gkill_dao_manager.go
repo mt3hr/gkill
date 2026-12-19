@@ -33,7 +33,7 @@ import (
 type GkillDAOManager struct {
 	// stateMutex は下記4マップ自体へのアクセスを保護する。
 	// 同時リクエストでマップの読み書きが競合すると
-	// concurrent map read and map write でプロセスが即死するため必須。
+	// concurrent map read and map write でプロセスがすぐに異常終了するため必須。
 	// 時間のかかるリポジトリ構築中は保持しない。構築の排他は initializingMutex が担う。
 	stateMutex               sync.Mutex
 	initializingMutex        map[string]map[string]*sync.RWMutex
@@ -41,8 +41,8 @@ type GkillDAOManager struct {
 	gkillNotificators        map[string]map[string]*GkillNotificator
 	fileRepWatchCacheUpdater rep_cache_updater.FileRepCacheUpdater
 
-	// watchedRepFiles は GkillRepositories ごとに、構築中にファイル監視へ登録したパスを控える。
-	// 監視を外すとき（CloseUserRepositories・構築に失敗したときの後始末）はこの控えだけを見る。
+	// watchedRepFiles は GkillRepositories ごとに、構築中にファイル監視へ登録したパスを記録する。
+	// 監視を外すとき（CloseUserRepositories・構築に失敗したときの後始末）はこの記録だけを見る。
 	// registerWatchFileRep / unregisterWatchFileReps 以外から触らない。
 	watchedRepFilesMutex sync.Mutex
 	watchedRepFiles      map[*reps.GkillRepositories][]string
@@ -63,7 +63,7 @@ type GkillDAOManager struct {
 	// skipUpdateCache は「いまキャッシュ更新を止めているか」を表す参照カウンタ。
 	// アップロード処理(SetSkipIDF)とGkillRepositories.UpdateCacheが同じカウンタを共有し、
 	// カウント>0のあいだ監視側(fsnotify)はキャッシュ更新を止める。
-	// 単一の*boolだと重なるPause/Resumeの先に終わった方がフラグを倒し、
+	// 単一の*boolだと重なるPause/Resumeの先に終わった方がフラグを下ろし、
 	// 別のPauseが生きているのに監視が走って変更を取りこぼすため、参照カウントにしてある。
 	skipUpdateCache *atomic.Int64
 }
@@ -231,8 +231,8 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 		//
 		// 失敗した結果はキャッシュしない(storeRepositoriesは成功時にしか呼ばれない)ので、
 		// 閉じないと**リクエストのたびに** rep のぶんだけ *sql.DB が積み上がる。
-		// 1本ごとに接続プール(NumCPU本)と mmap_size 256MB を抱えるうえ、
-		// Windowsでは元の .db を掴んだままになるので、**壊れたDBを差し替えて直すことすらできなくなる**。
+		// 1本ごとに接続プール(NumCPU本)と mmap_size 256MB を使い続けるうえ、
+		// Windowsでは元の .db を開いたままになるので、**破損したDBを差し替えて直すことすらできなくなる**。
 		// Close は空のコレクションでも安全で、二重Closeにも耐える(CASで1回だけ通す)。
 		buildSucceeded := false
 		defer func() {
@@ -240,7 +240,7 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 				return
 			}
 			// 失敗するまでに登録した監視も外す。残すと閉じた rep のキャッシュ更新を指したままになり、
-			// 次に組み立て直した rep の登録は「同じファイル・同じ利用者」の重複として素通りする。
+			// 次に組み立て直した rep の登録は「同じファイル・同じ利用者」の重複とみなされて無視される。
 			g.unregisterWatchFileReps(ctx, repositories, userID)
 			if closeErr := repositories.Close(ctx); closeErr != nil {
 				slog.Log(ctx, gkill_log.Warn, "error at close partially built repositories", "userID", fmt.Sprintf("%q", userID), "device", fmt.Sprintf("%q", device), "error", fmt.Sprintf("%q", closeErr))
@@ -267,7 +267,7 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 		// そうなるとKyouが重複するうえ、ローカルキャッシュ有効時は
 		// 同じキャッシュファイルを複数のRepが同時に開いて削除し合い、UpdateCacheが失敗する。
 		// 解決後の (Type, ファイルパス) で重複排除する。
-		// 書き込み用repが必ず残るよう、先に書き込み用を前に寄せておく。
+		// 書き込み用repが必ず残るよう、先に書き込み用を前に並べておく。
 		slices.SortStableFunc(repositoriesDefine, func(a, b *user_config.Repository) int {
 			if a.UseToWrite == b.UseToWrite {
 				return 0
@@ -283,9 +283,9 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 			if !rep.IsEnable {
 				continue
 			}
-			// IDFのrepしか要らないなら、ここで落とす。
+			// IDFのrepしか要らないなら、ここで除外する。
 			// パターンの展開もディレクトリ作成もこの下なので、
-			// 各caseの中で落としていたぶんは、そこへ辿り着くまでの走査が丸ごと無駄になっていた。
+			// 各caseの中で除外していたものは、そこへ着くまでのスキャンがすべて無駄になっていた。
 			if gkill_options.LoadIDFRepOnly && rep.Type != "directory" {
 				continue
 			}
@@ -328,7 +328,7 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 					// どのrepが読めなかったのかをエラーと警告に載せる。
 					// 載せないと「error at create gkill meta info table: database disk image is
 					// malformed」のようにSQLiteの文言だけが残り、rep名もパスも出ないので、
-					// 実機のログからは壊れたrepを特定できない(実際にそうなった)。
+					// 実機のログからは破損したrepを特定できない(実際にそうなった)。
 					repName := repNameFromDefine(rep.Type, filename)
 
 					if !canDetachRepOnLoadFailure(rep) {
@@ -339,21 +339,21 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 					// 1本の物理障害でそのユーザの全APIがERR000018になると、
 					// 設定画面すら開けず自力復旧の手段が残らないため。
 					//
-					// **黙って落とさないこと。**切り離しは必ず利用者へ返す
-					// (検索の応答に警告として載る)。黙ってスキップするのは
+					// **何も知らせずに除外しないこと。**切り離しは必ず利用者へ返す
+					// (検索の応答に警告として載る)。何も知らせずにスキップするのは
 					// ADR-0208が却下した形で、「1件も出ないことに気付けなくなる」。
 					// IsEnableも書き換えない。挿し直せば直る障害を恒久的な設定変更にしないため。
 					//
-					// 失敗の理由では分岐しない。SQLiteのエラーコードで「壊れているときだけ」に
-					// 絞ると、ドライバやOSの実装詳細が変わった回にだけ静かに全滅へ戻る。
+					// 失敗の理由では分岐しない。SQLiteのエラーコードで「破損しているときだけ」に
+					// 絞ると、ドライバやOSの実装詳細が変わった回にだけ気づかないうちに1本の失敗で全体が使えない状態へ戻る。
 					// どんな理由でも切り離し、必ず言う。
 					//
 					// なお rep によっては、生成に成功して repositories へ足したあとの段階
 					// (watch登録など)で失敗しうる。その場合 rep 自体は使えるまま警告だけが出るが、
-					// 「何かおかしい」を伝える方が黙るより良いので、そのまま警告する。
+					// 「何かおかしい」を伝える方が何も知らせないより良いので、そのまま警告する。
 					// レベルは Error。gkill_error.log へ振り分けられる。
-					// rep が1本消えるのは検索結果が黙って痩せる異常なので、
-					// warn に混ぜて流さない（--log warn 運用だと他の警告に埋もれる）。
+					// rep が1本消えるのは検索結果がエラーも出ないまま欠ける異常なので、
+					// warn では出さない（--log warn 運用だと他の警告に埋もれる）。
 					slog.Log(ctx, gkill_log.Error, "detach broken repository",
 						"userID", fmt.Sprintf("%q", userID),
 						"device", fmt.Sprintf("%q", device),
@@ -372,7 +372,7 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 		}
 
 		// キャッシュしたRep。
-		// XxxRepsをキャッシュrep1個で差し替えると同時に、その実体をCachedRepsへ控える。
+		// XxxRepsをキャッシュrep1個で差し替えると同時に、その実体をCachedRepsへ保持する。
 		// 個数判定(len(XxxReps)==1)が破れた経緯と却下案:
 		// documents/adr/0203-write-through-cache-not-reps-count.md
 		// このあと(プラグイン読み込み時)に型別アダプタがXxxRepsへappendされるので、
@@ -569,7 +569,7 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 		//
 		// DiscoverPlugins は1プラグインにつき1つサブプロセスを起動してマニフェストを問い合わせる。
 		// 実データではここが GetRepositories の大半を占めていて、
-		// 派生キャッシュの一括生成のように IDF しか触らない経路まで毎回払っていた。
+		// 派生キャッシュの一括生成のように IDF しか触らない経路でも毎回この処理が走っていた。
 		if !gkill_options.LoadIDFRepOnly {
 			pm := g.getOrCreatePluginManager(userID)
 			if discoverErr := pm.DiscoverPlugins(ctx); discoverErr != nil {
@@ -583,9 +583,9 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 				//
 				// GPSログだけを提供するプラグインがこれにあたる。Kyouを1件も返さないのに
 				// Repsに居ると「記録保管場所」の一覧（GetAllRepNames）に並び、
-				// 選んでも0件の項目になる。検索のたびに空振りの往復も1回発生する。
+				// 選んでも0件の項目になる。検索のたびに何も返らない問い合わせも1回発生する。
 				//
-				// PluginReps（設定・死活確認）とGPSLogReps（下で登録）には入るので、
+				// PluginReps（設定・動作確認）とGPSLogReps（下で登録）には入るので、
 				// GPSログは rep の選択状態と無関係に常に使われる。
 				if pluginRep.GetManifest().EmitsKyouOrDefault() {
 					repositories.Reps = append(repositories.Reps, pluginRepo)
@@ -639,7 +639,7 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 				}
 
 				// GPSログを提供するプラグインは GPSLogRepository としても登録する。
-				// 書き込み口を持たないので WriteGPSLogRep には決してしない。
+				// 書き込みの手段を持たないので WriteGPSLogRep には決してしない。
 				if gpsLogRep, ok := reps.NewGPSLogPluginRepIfProvided(pluginRep); ok {
 					repositories.GPSLogReps = append(repositories.GPSLogReps, gpsLogRep)
 				}
@@ -649,11 +649,11 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 		// IDFのrepしか要らない CLI（generate_thumb_cache / generate_video_cache / clear_cache）では
 		// キャッシュの構築を走らせない（ADR-0228）。
 		//
-		// ここの UpdateCache は、自動IDFの全フォルダ走査と、メモリ上のキャッシュの全件作り直しをする。
+		// ここの UpdateCache は、自動IDFの全フォルダスキャンと、メモリ上のキャッシュの全件作り直しをする。
 		// ところがこの3つは UnWrapTyped() で leaf の索引DBを直接読み、メモリ上のキャッシュを読まないので、
-		// 作り直したぶんは捨てるだけになる。外付けストレージの rep では、走査だけで実行のたびに長く待たされていた。
+		// 作り直したぶんは使われずに捨てられる。外付けストレージの rep では、スキャンだけで実行のたびに長く待たされていた。
 		// 索引を新しくするのは起動中サーバの update_cache の役目で、同期スクリプトは先にそれを呼ぶ。
-		// CLI がサーバと同じ gkill_id.db へ別々に IDF をかけると、DUID でないファイルを二重に採番しうる。
+		// CLI がサーバと同じ gkill_id.db へ別々に IDF をかけると、DUID でないファイルに ID を二重に発行しうる。
 		//
 		// 引き換えに、まだ索引に入っていないファイルは、次の update_cache の後まで一括生成の対象にならない。
 		if !gkill_options.LoadIDFRepOnly {
@@ -666,7 +666,7 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 		// 切り離したrepがあれば、構築の最後にまとめて1行残す。
 		// 個別の "detach broken repository" は起動直後のログに散るので、
 		// 「いまどのrepが欠けているか」を1行で見られるようにしておく。
-		// レベルは Error（gkill_error.log）。検索結果が黙って痩せている状態なので。
+		// レベルは Error（gkill_error.log）。検索結果が気づかないうちに欠けている状態なので。
 		if loadFailures := repositories.LoadFailures(); len(loadFailures) != 0 {
 			detachedRepNames := make([]string, 0, len(loadFailures))
 			for _, failure := range loadFailures {
@@ -697,12 +697,12 @@ func (g *GkillDAOManager) GetRepositories(userID string, device string) (*reps.G
 // **書き込み先repは切り離さない。** WriteXxxRep が nil のまま usecase や
 // handle_commit_tx の書き込み経路へ入ると、nilポインタ参照でpanicする。
 // commit_tx はDBトランザクションではなく決まった順の逐次書き込みなので、
-// 途中で落ちると「Kyou本体だけ書けてタグと本文が落ちた」状態が残る。
+// 途中で失敗すると「Kyou本体だけ書けてタグと本文が抜けた」状態が残る。
 // 500で止まる方がまだましなので、書き込み先が読めないときは従来どおり全体を失敗させる。
 //
 // ここを外して書き込み先も切り離せるようにするには、先に書き込み経路の
-// 取得口（WriteXxxRep の直接参照をやめて nil を弾く形）を通すこと。順序を逆にすると
-// 500がpanicに化けるだけになる。
+// 取得用の関数（WriteXxxRep の直接参照をやめて nil ならエラーにする形）を通すこと。順序を逆にすると
+// 500がpanicに変わるだけになる。
 // 経緯と却下案: documents/adr/0216-detach-a-broken-rep-but-never-silently.md
 func canDetachRepOnLoadFailure(rep *user_config.Repository) bool {
 	return !rep.UseToWrite
@@ -733,14 +733,14 @@ func repNameFromDefine(repType string, filename string) string {
 
 // loadRepIntoRepositories はrep定義1つ x 展開後ファイル1つを組み立てて repositories へ足す。
 //
-// **ここで続行/中止を決めないこと。** 「1本落として続けるか、全体を失敗させるか」の判定は
+// **ここで続行/中止を決めないこと。** 「1本を除外して続けるか、全体を失敗させるか」の判定は
 // 呼び出し元(GetRepositories)の1箇所に集約してある。ここへ足すと種別ごとに方針がばらつき、
-// 次に壊れた種別でまた同じ判断を書くことになる。
+// 次に読み込みに失敗した種別でまた同じ判断を書くことになる。
 // 経緯と却下案: documents/adr/0216-detach-a-broken-rep-but-never-silently.md
 func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositories *reps.GkillRepositories, userID string, device string, rep *user_config.Repository, filename string) error {
 	var err error
-	// 親ディレクトリを作るのは書き込み rep だけ。読むだけの rep のファイルは端末同期で運ばれてくるもので、
-	// gkill が置き場を作ったり空のDBを作ったりしない（無ければコンストラクタがエラーにし、上で切り離される）。
+	// 親ディレクトリを作るのは書き込み rep だけ。読むだけの rep のファイルは端末同期で届くもので、
+	// gkill が保存先を作ったり空のDBを作ったりしない（無ければコンストラクタがエラーにし、上で切り離される）。
 	// documents/adr/0223-never-recreate-a-missing-rep-db.md
 	if rep.UseToWrite {
 		parentDir := filepath.Dir(filename)
@@ -1280,7 +1280,7 @@ func (g *GkillDAOManager) loadRepIntoRepositories(ctx context.Context, repositor
 		idDBFilename := filepath.Join(parentDir, "gkill_id.db")
 		// 読むだけのディレクトリ rep は、対象ディレクトリも .gkill/gkill_id.db も作らない。
 		// 作ると、消えたディレクトリが空のID表つきで復活し、同期で全保存側のID表を上書きする
-		// （IDが振り直されると、そのファイルに付いたタグやテキストが宙に浮く）。
+		// （IDが振り直されると、そのファイルに付いたタグやテキストの参照先がなくなる）。
 		// documents/adr/0223-never-recreate-a-missing-rep-db.md
 		if rep.UseToWrite {
 			err := os.MkdirAll(os.ExpandEnv(parentDir), os.ModePerm)
@@ -1371,13 +1371,13 @@ func (g *GkillDAOManager) getOrCreatePluginManager(userID string) *PluginManager
 }
 
 // GetPluginManager はユーザID別のPluginManagerを返す。APIハンドラからプラグイン操作時に使用する。
-// まだ走査していなければ走査してから返す。
+// まだスキャンしていなければスキャンしてから返す。
 //
 // かつてはリクエストのたびに DiscoverPlugins を呼んでいたが、
 // プラグインKyouの本文取得は一覧の行数ぶん飛んでくるため、
 // ディレクトリ列挙と manifest.json の読み込みがその回数ぶん繰り返されていた。
-// リポジトリ構築時(GetRepositories)には引き続き再走査するので、
-// プラグインを置き直したあとも再ログインやリロードで拾える。
+// リポジトリ構築時(GetRepositories)には引き続き再スキャンするので、
+// プラグインを置き直したあとも再ログインやリロードで反映される。
 func (g *GkillDAOManager) GetPluginManager(userID string) *PluginManager {
 	pm := g.getOrCreatePluginManager(userID)
 	if discoverErr := pm.EnsureDiscovered(context.Background()); discoverErr != nil {
@@ -1526,8 +1526,8 @@ func (g *GkillDAOManager) Close() error {
 //   - true  : カウントをインクリメント(Pause)
 //   - false : カウントをデクリメント(Resume)。既に0以下なら二重Resumeとみなし何もしない(負数にしない)
 //
-// カウントが0へ戻ったResume時には、一時停止中に握りつぶしたファイル変更を取りこぼさないよう
-// 更新走査を1回だけキックする(catch-up)。
+// カウントが0へ戻ったResume時には、一時停止中に無視したファイル変更を取りこぼさないよう
+// 更新スキャンを1回だけキックする(catch-up)。
 func (g *GkillDAOManager) SetSkipIDF(skip bool) {
 	if skip {
 		g.skipUpdateCache.Add(1)
@@ -1537,7 +1537,7 @@ func (g *GkillDAOManager) SetSkipIDF(skip bool) {
 	for {
 		cur := g.skipUpdateCache.Load()
 		if cur <= 0 {
-			// 対応するPauseが無いResume。負数にせず黙って無視する。
+			// 対応するPauseが無いResume。負数にせず無視する。
 			return
 		}
 		if g.skipUpdateCache.CompareAndSwap(cur, cur-1) {
@@ -1559,7 +1559,7 @@ func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (b
 		repositories, exist = repsInDevices[device]
 	}
 	if exist {
-		// 以降のクローズ処理中に他のリクエストが同じRepを掴まないよう、先にマップから外す
+		// 以降のクローズ処理中に他のリクエストが同じRepを使い始めないよう、先にマップから外す
 		delete(g.gkillRepositories[userID], device)
 		if len(g.gkillRepositories[userID]) == 0 {
 			delete(g.gkillRepositories, userID)
@@ -1574,10 +1574,10 @@ func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (b
 	// **マップから外した後はエラーで戻らない。** 戻ると rep は開いたまま・監視も付いたまま、
 	// 誰からも参照されずに残る（次のリクエストは新しい rep を組み立てるので気づけない）。
 	//
-	// 監視は構築中に登録したパスの控え（registerWatchFileRep）で外す。以前は Reps を UnWrap して
+	// 監視は構築中に登録したパスの記録（registerWatchFileRep）で外す。以前は Reps を UnWrap して
 	// leaf ごとに GetPath(ctx, "") を呼び直していたが、キャッシュONの MiReKyou は UnWrap が
 	// 集約を包むキャッシュrep自身を返し（ADR-0210 の例外。両辺が同じ名前で自己一貫している）、
-	// その GetPath("") は ID 検索になって必ず失敗した。キャッシュONが本番の既定なので、
+	// その GetPath("") は ID 検索になって必ず失敗した。キャッシュONが本番のデフォルトなので、
 	// reload_repositories と close_database 付きのログアウトが毎回ここで止まっていた。
 	g.unregisterWatchFileReps(ctx, repositories, userID)
 
@@ -1589,10 +1589,10 @@ func (g *GkillDAOManager) CloseUserRepositories(userID string, device string) (b
 	return true, nil
 }
 
-// registerWatchFileRep はファイル監視に登録し、登録したパスをその GkillRepositories の分として控える。
+// registerWatchFileRep はファイル監視に登録し、登録したパスをその GkillRepositories の分として記録する。
 //
-// 監視を外す側は、rep を辿り直してパスを求めず、この控えだけを使うこと（unregisterWatchFileReps）。
-// 辿り直すと「登録したパス」と「外すパス」が別の経路で決まり、ずれたときに外し漏れる。
+// 監視を外す側は、rep からパスを求め直さず、この記録だけを使うこと（unregisterWatchFileReps）。
+// 求め直すと「登録したパス」と「外すパス」が別の経路で決まり、ずれたときに外し漏れる。
 // 外し漏れた監視は閉じた rep のキャッシュ更新を指したまま残り、登録は「同じファイル・同じ利用者」で
 // 重複を無視するので、組み直した rep はファイルの変更でキャッシュが更新されなくなる（エラーも出ない）。
 func (g *GkillDAOManager) registerWatchFileRep(repositories *reps.GkillRepositories, cacheUpdater rep_cache_updater.CacheUpdatable, filename string, ignoreFileNamePrefixes []string, userID string) error {
@@ -1609,7 +1609,7 @@ func (g *GkillDAOManager) registerWatchFileRep(repositories *reps.GkillRepositor
 	return nil
 }
 
-// unregisterWatchFileReps は registerWatchFileRep で控えたパスの監視を全部外し、控えを捨てる。
+// unregisterWatchFileReps は registerWatchFileRep で記録したパスの監視を全部外し、記録を捨てる。
 // 外せなかったものは警告に残して続ける（rep を閉じる処理を止めない）。
 func (g *GkillDAOManager) unregisterWatchFileReps(ctx context.Context, repositories *reps.GkillRepositories, userID string) {
 	g.watchedRepFilesMutex.Lock()

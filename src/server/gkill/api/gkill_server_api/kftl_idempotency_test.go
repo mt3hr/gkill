@@ -7,7 +7,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 )
 
-// 記録前は未達、markDone 後は TTL 内なら指紋と結果ごと引ける。
+// 記録前は見つからず、markDone 後は TTL 内ならハッシュ値と結果ごと取り出せる。
 func TestIdempotencyStore_MarkAndLookup(t *testing.T) {
 	s := newIdempotencyStore(time.Hour)
 	if _, ok := s.lookup("k1"); ok {
@@ -25,14 +25,14 @@ func TestIdempotencyStore_MarkAndLookup(t *testing.T) {
 	if len(entry.created) != 1 || entry.created[0].ID != "id-1" {
 		t.Errorf("created = %+v, want 元の1件", entry.created)
 	}
-	// 控えは呼び出し側のスライスと共有しない（後から書き換えても再生結果が変わらない）
+	// 記録は呼び出し側のスライスと共有しない（後から書き換えても返す結果が変わらない）
 	created[0] = &req_res.SubmitKFTLTextCreated{ID: "tampered"}
 	if entry.created[0].ID != "id-1" {
-		t.Errorf("控えが呼び出し側のスライスと共有されている: %q", entry.created[0].ID)
+		t.Errorf("記録が呼び出し側のスライスと共有されている: %q", entry.created[0].ID)
 	}
 	// 別キーは独立
 	if _, ok := s.lookup("k2"); ok {
-		t.Fatalf("別キーが巻き込まれて達成済みになっている")
+		t.Fatalf("別キーまで処理済みになっている")
 	}
 }
 
@@ -46,7 +46,7 @@ func TestIdempotencyStore_Expiry(t *testing.T) {
 	}
 }
 
-// markDone は期限切れエントリを掃除して単調肥大しない。
+// markDone は期限切れエントリを削除し、増え続けない。
 func TestIdempotencyStore_GCOnMarkDone(t *testing.T) {
 	s := newIdempotencyStore(1 * time.Millisecond)
 	s.markDone("old", "fp", nil)
@@ -65,19 +65,19 @@ func TestIdempotencyStore_GCOnMarkDone(t *testing.T) {
 	}
 }
 
-// 指紋は本文・create_app・create_device を見る（同じ本文でも名乗るアプリや端末が違えば別の送信）。
+// ハッシュ値は本文・create_app・create_device を見る（同じ本文でも送ってきたアプリや端末が違えば別の送信）。
 func TestKFTLSubmissionFingerprint(t *testing.T) {
 	a := kftlSubmissionFingerprint("memo", "gkill_kftl", "")
 	if a != kftlSubmissionFingerprint("memo", "gkill_kftl", "") {
-		t.Fatal("同じ入力で指紋が変わる")
+		t.Fatal("同じ入力でハッシュ値が変わる")
 	}
 	if a == kftlSubmissionFingerprint("memo2", "gkill_kftl", "") {
-		t.Error("本文が違うのに指紋が同じ")
+		t.Error("本文が違うのにハッシュ値が同じ")
 	}
 	if a == kftlSubmissionFingerprint("memo", "gkill_wear", "") {
-		t.Error("create_app が違うのに指紋が同じ")
+		t.Error("create_app が違うのにハッシュ値が同じ")
 	}
 	if a == kftlSubmissionFingerprint("memo", "gkill_kftl", "mcp") {
-		t.Error("create_device が違うのに指紋が同じ")
+		t.Error("create_device が違うのにハッシュ値が同じ")
 	}
 }

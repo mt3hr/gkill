@@ -17,7 +17,7 @@ import (
 // invalidNlogAmountError は金額が整数として読めないときの入力エラーを返す。読めるなら nil。
 //
 // 金額は整数だけが仕様（DB の AMOUNT・MCP のスキーマ・メモ帳の支出がすべて整数）。書き込み（insertNlogRow）も
-// Int64 で読むが、そこで落ちると AddNlogError / UpdateNlogError の 500 になり、小数・空・指数表記という
+// Int64 で読むが、そこで失敗すると AddNlogError / UpdateNlogError の 500 になり、小数・空・指数表記という
 // 利用者の入力の不備が「内部エラー」に見えていた。書き込みより手前で、要求の不備（400）として返す。
 // errorCode には呼び出し元の要求の不備のコード（InvalidAddNlogRequestDataError / InvalidUpdateNlogRequestDataError）を渡す。
 func invalidNlogAmountError(localeName, errorCode string, nlog reps.Nlog) *message.GkillError {
@@ -62,7 +62,7 @@ func (uc *UsecaseContext) AddNlog(ctx context.Context, repositories *reps.GkillR
 		return gkillErrors, nil
 	}
 
-	// 書き込み先 rep が未設定なら nil ポインタ参照で落ちる前に、設定不備として返す（reason: write_rep_missing）。
+	// 書き込み先 rep が未設定なら nil ポインタ参照で異常終了する前に、設定不備として返す（reason: write_rep_missing）。
 	if txID == nil && repositories.WriteNlogRep == nil {
 		gkillErrors = append(gkillErrors, writeRepMissingError(localeName, "FAILED_ADD_NLOG_MESSAGE", "nlog"))
 		return gkillErrors, nil
@@ -100,7 +100,7 @@ func (uc *UsecaseContext) AddNlog(ctx context.Context, repositories *reps.GkillR
 
 	// **tx 中は最新版アドレス表を進めない。** 実体は temp rep にしか無く、表は commit_tx が確定時に書く。
 	// ここで進めると、失敗 → discard_tx のあとに表だけが新しい時刻で残り、find_filter.go の
-	// 「表より古い版は除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
+	// 「表より古いバージョンは除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
 	if txID == nil {
 		repName, err := repositories.WriteNlogRep.GetRepName(ctx)
 		if err != nil {
@@ -163,7 +163,7 @@ func (uc *UsecaseContext) UpdateNlog(ctx context.Context, repositories *reps.Gki
 		return gkillErrors, nil
 	}
 
-	// 書き込み先 rep が未設定なら nil ポインタ参照で落ちる前に、設定不備として返す（reason: write_rep_missing）。
+	// 書き込み先 rep が未設定なら nil ポインタ参照で異常終了する前に、設定不備として返す（reason: write_rep_missing）。
 	if txID == nil && repositories.WriteNlogRep == nil {
 		gkillErrors = append(gkillErrors, writeRepMissingError(localeName, "FAILED_UPDATE_NLOG_MESSAGE", "nlog"))
 		return gkillErrors, nil
@@ -183,7 +183,7 @@ func (uc *UsecaseContext) UpdateNlog(ctx context.Context, repositories *reps.Gki
 		// **クライアントがエコーした rep_name をそのままキャッシュへ入れない。**
 		// 実体は WriteNlogRep（書き込み先rep）へ足したので、キャッシュ表の REP_NAME もそこに合わせる。
 		// 取得元repの名前のまま入れると、端末別にrepを分けている環境で他端末由来の記録を編集したとき、
-		// find_filter.go の filterKyousByRepName が「非空で、指定repに無い名前」として落とし、
+		// find_filter.go の filterKyousByRepName が「非空で、指定repに無い名前」として除外し、
 		// **更新直後だけ一覧から消えて次の UpdateCache（最大1分）で戻る**。
 		// 取れなければ空にする ―― 空は filterKyousByRepName が残すので安全側。
 		if writeRepName, repNameErr := repositories.WriteNlogRep.GetRepName(ctx); repNameErr == nil {
@@ -212,7 +212,7 @@ func (uc *UsecaseContext) UpdateNlog(ctx context.Context, repositories *reps.Gki
 
 	// **tx 中は最新版アドレス表を進めない。** 実体は temp rep にしか無く、表は commit_tx が確定時に書く。
 	// ここで進めると、失敗 → discard_tx のあとに表だけが新しい時刻で残り、find_filter.go の
-	// 「表より古い版は除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
+	// 「表より古いバージョンは除外」で**既存の記録が検索から消える**（2026-09-15 まで実際にそうなっていた）。
 	if txID == nil {
 		repName, err := repositories.WriteNlogRep.GetRepName(ctx)
 		if err != nil {

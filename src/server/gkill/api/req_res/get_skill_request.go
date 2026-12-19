@@ -9,6 +9,6 @@ type GetSkillRequest struct {
 	// MaxBytes が正でファイルがそれより大きいときは中身を返さない（AI へ渡す量を抑えるため）。
 	MaxBytes int64 `json:"max_bytes"`
 	// IncludeManifest が true なら、frontmatter の全項目と各ファイルの digest も返す（MCP の Skills 拡張用）。
-	// 既定で返さないのは、MCP の gkill_get_skill が応答をそのまま AI へ渡しているため。
+	// デフォルトで返さないのは、MCP の gkill_get_skill が応答をそのまま AI へ渡しているため。
 	IncludeManifest bool `json:"include_manifest"`
 }

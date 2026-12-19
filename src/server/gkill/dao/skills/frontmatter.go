@@ -40,7 +40,7 @@ func splitFrontmatter(content []byte) ([]byte, error) {
 
 // ParseFrontmatter は SKILL.md の frontmatter の全項目を、JSON にできる形で返す。
 //
-// MCP の Skills 拡張に渡す値で、受け取った側は SKILL.md を自分で読んだ結果と突き合わせる。
+// MCP の Skills 拡張に渡す値で、受け取った側は SKILL.md を自分で読んだ結果と比べる。
 // gkill の都合で値を変えない（前後の空白も削らない）。日付に見える値は YAML のライブラリが時刻へ
 // 変えてしまうので、書かれたとおりの文字列で返す。JSON で表せない値（文字列でないキー・.inf 等）はエラー。
 func ParseFrontmatter(content []byte) (map[string]any, error) {
@@ -64,7 +64,7 @@ func ParseFrontmatter(content []byte) (map[string]any, error) {
 }
 
 // keepScalarsAsWritten は、JSON に対応する型が無い値（日付・バイナリ）を、書かれたとおりの文字列として読ませる。
-// 別名（*alias）の先は元の場所で辿るので、ここでは Content だけを見る。
+// 別名（*alias）の先は元の場所でたどるので、ここでは Content だけを見る。
 func keepScalarsAsWritten(node *yaml.Node) {
 	if node.Kind == yaml.ScalarNode {
 		switch node.ShortTag() {

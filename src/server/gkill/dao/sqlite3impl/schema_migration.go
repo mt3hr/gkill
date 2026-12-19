@@ -10,7 +10,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 )
 
-// ErrMigrationRequired は、DAO が自分より古い版のスキーマを開いたことを表す。
+// ErrMigrationRequired は、DAO が自分より古いバージョンのスキーマを開いたことを表す。
 //
 // DAO は開いた瞬間に移行しない。移行はサーバを止めた状態で `migrate` サブコマンドだけが、
 // 先にバックアップを取ってから行う（dao/migration）。DAO を開いた瞬間に移行すると、
@@ -60,7 +60,7 @@ func TableExists(ctx context.Context, db *sql.DB, tableName string) (bool, error
 }
 
 // ReadMetaInfoValue は GKILL_META_INFO の key の値を返す。
-// テーブルか行が無ければ found=false で、エラーにはしない（版管理が入る前の DB はこの形）。
+// テーブルか行が無ければ found=false で、エラーにはしない（バージョン管理が入る前の DB はこの形）。
 // テーブルを作らないので、読み取り専用の接続でも使える。
 func ReadMetaInfoValue(ctx context.Context, db *sql.DB, key string) (value string, found bool, err error) {
 	exists, err := TableExists(ctx, db, "GKILL_META_INFO")

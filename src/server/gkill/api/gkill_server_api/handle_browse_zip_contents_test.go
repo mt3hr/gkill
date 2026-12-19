@@ -71,7 +71,7 @@ func TestExtractZip_RejectsCompressionBomb(t *testing.T) {
 	}
 }
 
-// makeZipDeclaringSize は、中身は空のまま展開後のサイズだけを declared と名乗るZIPを作る。
+// makeZipDeclaringSize は、中身は空のまま展開後のサイズだけを declared と記録したZIPを作る。
 // 上限の判定は宣言サイズで行うので、実際に巨大なファイルを書かずに境界を確かめられる。
 func makeZipDeclaringSize(t *testing.T, declared uint64) string {
 	t.Helper()
@@ -95,7 +95,7 @@ func makeZipDeclaringSize(t *testing.T, declared uint64) string {
 	return zipPath
 }
 
-// 展開後の総量は 10GB まで。定数を参照せず値を直接書き、意図しない変更で落ちるようにする。
+// 展開後の総量は 10GB まで。定数を参照せず値を直接書き、意図しない変更で失敗するようにする。
 func TestExtractZip_TotalSizeLimitIs10GB(t *testing.T) {
 	const tenGB = uint64(10 * 1024 * 1024 * 1024)
 	const limitMessage = "total uncompressed size exceeds limit"

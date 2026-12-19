@@ -1,6 +1,6 @@
 package gkill_server_api
 
-// 編集前に読む: .claude/skills/gkill-go-backend/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-go-backend/SKILL.md（この領域で必ず守る条件をまとめたもの）
 //
 // HTTP API のルート表。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを
 // 1ルート1行で持ち、本番（serve.go）とテストハーネス（gkill_server_api_test.go の
@@ -10,12 +10,12 @@ package gkill_server_api
 // gkill-api.ts の4箇所に同じ表が手書きされていて、「アドレス定義はあるがハンドラ未登録で
 // 実行時404」の残骸が2件、テストハーネスには本番と違うラッパーで登録された経路が4本あった
 // （ADR-0709）。表を1つにすれば「定義があるのに登録が無い」は構造的に起きない。
-// TypeScript 側（gkill-api.ts）はこの表をソース走査した突き合わせテスト
+// TypeScript 側（gkill-api.ts）はこの表をソーススキャンで比較するテスト
 // （gkill-api.test.ts「endpoint address parity with Go」）で守る。
 //
-// 行の書式は機械可読の契約でもある: `{Path: "...", Method: "...", Auth: ..., Body: ..., Handler: g.HandleXxx},`
+// 行の書式はテストが読み取る決まった形でもある: `{Path: "...", Method: "...", Auth: ..., Body: ..., Handler: g.HandleXxx},`
 // を1行で書く。Method は http.MethodPost ではなく文字列リテラルにする（verify_docs と
-// TypeScript のテストが正規表現で読むため）。守るテストは api_routes_test.go。
+// TypeScript のテストが正規表現で読むため）。確かめるテストは api_routes_test.go。
 
 import (
 	"fmt"
@@ -39,7 +39,7 @@ const (
 )
 
 // apiBodyCap は無認証経路（authNone）のボディ上限。認証ミドルウェアを通らないため
-// readAuthBody の32MB上限が効かず、ここで経路別に掛ける（指摘 F-002）。
+// readAuthBody の32MB上限が適用されず、ここで経路別に掛ける（指摘 F-002）。
 // authNone 以外の経路では無視される（認証ミドルウェアが maxAuthBodyBytes で切る）。
 type apiBodyCap int
 
@@ -71,7 +71,7 @@ type apiRoute struct {
 const serviceWorkerJSPath = "/serviceWorker.js"
 
 // apiRoutes は全 HTTP API ルートの表を返す。ハンドラを足したらここへ1行足す
-// （足し忘れは api_routes_test.go の TestAPIRoutes_EveryHandlerIsRouted が落とす）。
+// （足し忘れは api_routes_test.go の TestAPIRoutes_EveryHandlerIsRouted が検出する）。
 func (g *GkillServerAPI) apiRoutes() []apiRoute {
 	return []apiRoute{
 		// --- authNone（wrapNoAuth / wrapNoAuthCapped。認証ミドルウェアを通らない） ---
@@ -249,7 +249,7 @@ func validateAPIRoutes(routes []apiRoute) error {
 }
 
 // registerAPIRoutes は表の全ルートをルータへ登録する。本番の Serve とテストハーネスの
-// 両方がこれを呼ぶ（テストだけ別のラッパーで登録する、を起こさないため）。
+// 両方がこれを呼ぶ（テストだけ別のラッパーで登録する、ことが無いようにするため）。
 func (g *GkillServerAPI) registerAPIRoutes(router *mux.Router) error {
 	routes := g.apiRoutes()
 	if err := validateAPIRoutes(routes); err != nil {

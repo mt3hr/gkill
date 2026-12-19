@@ -2,7 +2,7 @@ package reps
 
 // *find.FindQuery は複数repへ同じポインタのまま渡され、repごとのgoroutineで
 // 並列に使われる。rep側がqueryを書き換えると、データ競合になるだけでなく
-// 他repの検索条件まで壊れる。ここではその「書き換えないこと」を回帰テストで固定する。
+// 他repの検索条件まで変わってしまう。ここではその「書き換えないこと」を回帰テストで確かめる。
 
 import (
 	"context"
@@ -69,7 +69,7 @@ func TestGkillRepositoriesFindTags_DoesNotMutateCallerQuery(t *testing.T) {
 	// IDs が nil（フィルタ未使用）のまま渡し、rep 側で ID 一覧が詰められても
 	// 呼び出し元の query.IDs が nil のままであることを確認する。
 	// ポインタフィールド（MiBoardName/PlayingTime等）は浅いコピーでポインタ先が共有されるので、
-	// 「ポインタ先へ書かず、差し替えは必ずポインタごと」の規約もここで固定する。
+	// 「ポインタ先へ書かず、差し替えは必ずポインタごと」の規約もここで確かめる。
 	boardName := "board-mut"
 	playingTime := time.Date(2024, 4, 1, 12, 0, 0, 0, time.UTC)
 	query := &find.FindQuery{

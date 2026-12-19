@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestMain は OS の言語を日本語に固定する。既定の言語の出力（日本語）を見るテストが、
+// TestMain は OS の言語を日本語に固定する。デフォルトの言語の出力（日本語）を見るテストが、
 // CI（LANG=C.UTF-8 → 英語）と手元とで結果を変えないため。
 func TestMain(m *testing.M) {
 	SetOSLanguageForTesting("ja")

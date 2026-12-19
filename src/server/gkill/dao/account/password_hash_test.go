@@ -62,10 +62,10 @@ func TestHashPasswordUsesDifferentSaltEachTime(t *testing.T) {
 		t.Fatalf("HashPassword failed: %v", err)
 	}
 	if first == second {
-		t.Error("同じ資格情報から同じハッシュが出た。ソルトが効いていない")
+		t.Error("同じ資格情報から同じハッシュが出た。ソルトが使われていない")
 	}
 
-	// ソルトが違っても、どちらも同じ資格情報で照合できること
+	// ソルトが違っても、どちらも同じ資格情報で検証できること
 	for _, hash := range []string{first, second} {
 		ok, err := VerifyPassword(hash, testCredential)
 		if err != nil {
@@ -86,8 +86,8 @@ func TestVerifyPasswordDetectsTamperedHash(t *testing.T) {
 	// ハッシュ部の先頭1文字を書き換える。
 	// 末尾文字を書き換えてはいけない: 32バイトのハッシュはbase64で43文字になり、
 	// 末尾文字の下位2ビットは余剰(データを表さない)。'A'→'B' のように
-	// 余剰ビットだけが変わる書き換えだと復号結果が変わらず、
-	// 「改竄したのに検知できない」ことがある(約1/16でテストが落ちていた)。
+	// 余剰ビットだけが変わる書き換えだとデコード結果が変わらず、
+	// 「改竄したのに検知できない」ことがある(約1/16でテストが失敗していた)。
 	// 先頭文字は6ビット全部がデータなので、どの文字に変えても必ず値が変わる。
 	parts := strings.Split(hash, "$")
 	if len(parts) != 6 {
@@ -104,7 +104,7 @@ func TestVerifyPasswordDetectsTamperedHash(t *testing.T) {
 
 	ok, err := VerifyPassword(tampered, testCredential)
 	if err == nil && ok {
-		t.Error("改竄されたハッシュで照合が通ってしまった")
+		t.Error("改竄されたハッシュで検証が通ってしまった")
 	}
 }
 
@@ -256,7 +256,7 @@ func TestIsPasswordResetTokenValid(t *testing.T) {
 	t.Run("一致していて期限内なら可", func(t *testing.T) {
 		target := &Account{UserID: "u", PasswordResetToken: &token, PasswordResetTokenExpiration: &future}
 		if !target.IsPasswordResetTokenValid(token, now) {
-			t.Error("有効なトークンが弾かれた")
+			t.Error("有効なトークンが拒否された")
 		}
 	})
 
@@ -279,7 +279,7 @@ func TestIsPasswordResetTokenValid(t *testing.T) {
 	t.Run("期限が未設定なら期限判定はしない", func(t *testing.T) {
 		target := &Account{UserID: "u", PasswordResetToken: &token}
 		if !target.IsPasswordResetTokenValid(token, now) {
-			t.Error("期限未設定のトークンが弾かれた")
+			t.Error("期限未設定のトークンが拒否された")
 		}
 	})
 }

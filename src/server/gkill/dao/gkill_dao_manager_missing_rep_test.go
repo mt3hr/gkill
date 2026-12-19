@@ -1,10 +1,10 @@
 package dao
 
 // 読むだけのディレクトリ rep を読み込むとき、gkill が ID 表（.gkill/gkill_id.db）を作らないことの回帰テスト。
-// 読むだけの rep のファイルは端末同期で運ばれてくるもので、作ってよいのは書き込み rep を初めて置くときだけ。
+// 読むだけの rep のファイルは端末同期で届くもので、作ってよいのは書き込み rep を初めて置くときだけ。
 // 作ると、消えたディレクトリが空の ID 表つきで復活し、同期で全保存側の ID 表を上書きする（ID が振り直され、
-// そのファイルに付いたタグやテキストが宙に浮く）。
-// ファイル1つの rep（kmemo など）は、読むだけで置き場が無いとファイル名の展開が0件になり、ここまで届かない。
+// そのファイルに付いたタグやテキストの参照先がなくなる）。
+// ファイル1つの rep（kmemo など）は、読むだけで保存先が無いとファイル名の展開が0件になり、ここまで届かない。
 // documents/adr/0223-never-recreate-a-missing-rep-db.md
 
 import (
@@ -34,7 +34,7 @@ func TestGetRepositories_ReadOnlyDirectoryRepDoesNotCreateIDDB(t *testing.T) {
 		t.Fatalf("MkdirAll failed: %v", err)
 	}
 
-	// 読むだけのディレクトリ rep。対象ディレクトリはあるが ID 表（.gkill）はまだ運ばれてきていない
+	// 読むだけのディレクトリ rep。対象ディレクトリはあるが ID 表（.gkill）はまだ届いていない
 	readOnlyDir := filepath.Join(tmpDir, "readonly_files")
 	if err := os.MkdirAll(readOnlyDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll failed: %v", err)

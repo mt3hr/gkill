@@ -2,8 +2,8 @@ package external_tools
 
 // 外部ツールを入れる・探す・消す処理のテスト。
 //
-// 配布元へはつながない。手元に立てた偽の配布サーバから、偽の zip を取らせる。
-// 「入れたツールが動くか」の確認も差し替える（偽の実行ファイルなので動かない）。
+// 配布元へはつながない。テスト内で起動したモックの配布サーバから、ダミーの zip をダウンロードさせる。
+// 「入れたツールが動くか」の確認もモックに差し替える（ダミーの実行ファイルなので動かない）。
 
 import (
 	"archive/zip"
@@ -36,7 +36,7 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// fakeSite は偽の配布サーバ。パスごとに、返す中身と動きを決める。
+// fakeSite はモックの配布サーバ。パスごとに、返す中身と動きを決める。
 type fakeSite struct {
 	server *httptest.Server
 	mu     sync.Mutex
@@ -107,7 +107,7 @@ func makeZip(t *testing.T, files map[string]string) []byte {
 	return buf.Bytes()
 }
 
-// publish は、偽の配布サーバに版を1つ置き、その表を返す。
+// publish は、モックの配布サーバにバージョンを1つ置き、その表を返す。
 func (s *fakeSite) publish(t *testing.T, version string) distribution {
 	t.Helper()
 	content := makeZip(t, map[string]string{
@@ -137,7 +137,7 @@ func (s *fakeSite) publish(t *testing.T, version string) distribution {
 	}
 }
 
-// newTestInstaller は、置き場所も PATH も一時フォルダーの installer を作る。
+// newTestInstaller は、保存先も PATH も一時フォルダーの installer を作る。
 func newTestInstaller(t *testing.T, site *fakeSite, dist distribution) (*installer, *bytes.Buffer) {
 	t.Helper()
 	originalToolsDir := gkill_options.ToolsDir
@@ -192,7 +192,7 @@ func mustLookup(t *testing.T, name string) Tool {
 func assertNoToolsDir(t *testing.T, i *installer) {
 	t.Helper()
 	if _, err := os.Stat(i.toolsDir); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("置き場所に何か残っている: %v", err)
+		t.Errorf("保存先に何か残っている: %v", err)
 	}
 }
 
@@ -245,7 +245,7 @@ func TestInstallMakesToolsAvailableAndIsIdempotent(t *testing.T) {
 	}
 }
 
-// 中身が表と違うものは使わず、やり直しもせず、今まで使っていた版を残す。
+// 中身が表と違うものは使わず、やり直しもせず、今まで使っていたバージョンを残す。
 func TestInstallRejectsUnexpectedContentAndKeepsCurrentVersion(t *testing.T) {
 	site := newFakeSite(t)
 	i, _ := newTestInstaller(t, site, site.publish(t, "9.1"))
@@ -259,20 +259,20 @@ func TestInstallRejectsUnexpectedContentAndKeepsCurrentVersion(t *testing.T) {
 	i.distributions[PackageFFMPEG]["test/arch"] = next
 	requests := site.requestCount()
 	err := i.install(t.Context(), PackageFFMPEG, InstallOptions{})
-	if err == nil || !strings.Contains(err.Error(), "確かめてある中身と違う") {
+	if err == nil || !strings.Contains(err.Error(), "ハッシュが一致しない") {
 		t.Fatalf("違う中身を受け入れている: %v", err)
 	}
 	if got := site.requestCount() - requests; got != 1 {
 		t.Errorf("やり直しても同じなのに %d 回取っている", got)
 	}
 	if got := mustLookup(t, FFMPEG); got.Path != current.Path {
-		t.Errorf("今までの版が使われなくなっている: %q → %q", current.Path, got.Path)
+		t.Errorf("今までのバージョンが使われなくなっている: %q → %q", current.Path, got.Path)
 	}
 	entries, err := os.ReadDir(i.packageDir(PackageFFMPEG))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 2 { // 目印と今までの版
+	if len(entries) != 2 { // インストール記録と今までのバージョン
 		t.Errorf("途中のファイルが残っている: %v", entries)
 	}
 }
@@ -351,7 +351,7 @@ func TestInstallGivesUpWhenDownloadStalls(t *testing.T) {
 	assertNoToolsDir(t, i)
 }
 
-// 配布元に無いときは、やり直さずに手で入れる方法を添えて失敗する。
+// 配布元に無いときは、やり直さずに手動でインストールする方法を添えて失敗する。
 func TestInstallDoesNotRetryNotFound(t *testing.T) {
 	site := newFakeSite(t)
 	dist := site.publish(t, "9.1")
@@ -407,12 +407,12 @@ func TestInstallRollsBackWhenToolDoesNotRun(t *testing.T) {
 		t.Fatalf("動かないものを入れている: %v", err)
 	}
 	if _, ok := Lookup(FFMPEG); ok {
-		t.Error("動かない版が使われている")
+		t.Error("動かないバージョンが使われている")
 	}
 	assertNoToolsDir(t, i)
 }
 
-// 入れたものが壊れていたら、同じ版でも入れ直す。
+// 入れたものが動かなければ、同じバージョンでも入れ直す。
 func TestInstallRepairsBrokenInstallation(t *testing.T) {
 	site := newFakeSite(t)
 	i, _ := newTestInstaller(t, site, site.publish(t, "9.1"))
@@ -433,7 +433,7 @@ func TestInstallRepairsBrokenInstallation(t *testing.T) {
 		t.Fatalf("入れ直せない: %v", err)
 	}
 	if got := mustLookup(t, FFMPEG); got.Path == broken.Path || got.ID == broken.ID {
-		t.Errorf("壊れたものが使われたまま: %+v", got)
+		t.Errorf("動かないものが使われたまま: %+v", got)
 	}
 }
 
@@ -493,7 +493,7 @@ func TestInstallDoesNotAcceptHalfOfThePair(t *testing.T) {
 	}
 }
 
-// 表の版が上がったら入れ替える。前の版のフォルダーは、その場では消さず、後の実行で消す。
+// 表のバージョンが上がったら入れ替える。前のバージョンのフォルダーは、その場では消さず、後の実行で消す。
 func TestInstallSwitchesToNewVersionAndCleansUpLater(t *testing.T) {
 	site := newFakeSite(t)
 	i, _ := newTestInstaller(t, site, site.publish(t, "9.1"))
@@ -504,7 +504,7 @@ func TestInstallSwitchesToNewVersionAndCleansUpLater(t *testing.T) {
 
 	i.distributions[PackageFFMPEG]["test/arch"] = site.publish(t, "9.2")
 	if status := i.status(PackageFFMPEG); !status.UpdateAvailable {
-		t.Errorf("新しい版があると出ていない: %+v", status)
+		t.Errorf("新しいバージョンがあると出ていない: %+v", status)
 	}
 	if err := i.install(t.Context(), PackageFFMPEG, InstallOptions{}); err != nil {
 		t.Fatal(err)
@@ -514,7 +514,7 @@ func TestInstallSwitchesToNewVersionAndCleansUpLater(t *testing.T) {
 		t.Fatalf("入れ替わっていない: %+v", newTool)
 	}
 	if _, err := os.Stat(oldTool.Path); err != nil {
-		t.Errorf("使用中かもしれない前の版をその場で消している: %v", err)
+		t.Errorf("使用中かもしれない前のバージョンをその場で消している: %v", err)
 	}
 
 	old := time.Now().Add(-unusedDirMaxAge - time.Hour)
@@ -527,10 +527,10 @@ func TestInstallSwitchesToNewVersionAndCleansUpLater(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Dir(oldTool.Path)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("前の版のフォルダーが残り続ける: %v", err)
+		t.Errorf("前のバージョンのフォルダーが残り続ける: %v", err)
 	}
 	if got := mustLookup(t, FFMPEG); got.Path != newTool.Path {
-		t.Errorf("今の版まで消している: %+v", got)
+		t.Errorf("今のバージョンまで消している: %+v", got)
 	}
 }
 
@@ -556,7 +556,7 @@ func TestInstallLeavesNothingWhenCancelled(t *testing.T) {
 	assertNoToolsDir(t, i)
 }
 
-// 表に無い環境では、何も作らずに手で入れる方法を出す。
+// 表に無い環境では、何も作らずに手動でインストールする方法を出す。
 func TestInstallExplainsUnsupportedPlatform(t *testing.T) {
 	site := newFakeSite(t)
 	for platform, want := range map[string]string{"linux/arm": "apt install ffmpeg", "darwin/arm64": "brew install ffmpeg", "windows/arm64": "winget install", "android/arm64": "ffmpeg を使えません"} {
@@ -575,7 +575,7 @@ func TestInstallExplainsUnsupportedPlatform(t *testing.T) {
 	}
 }
 
-// 配布物が動かないほど古い Linux では、取る前にやめて理由と手で入れる方法を出す（呼ぶたびに数十 MB を取って捨てない）。
+// 配布物が動かないほど古い Linux では、ダウンロードする前にやめて理由と手動でインストールする方法を出す（呼ぶたびに数十 MB をダウンロードして捨てることがない）。
 func TestInstallRefusesTooOldGlibcBeforeDownloading(t *testing.T) {
 	for _, tt := range []struct {
 		glibc       string
@@ -672,11 +672,11 @@ func TestRemoveWithoutInstallation(t *testing.T) {
 	assertNoToolsDir(t, i)
 }
 
-// 目印のファイルが壊れていたり、置き場所の外を指していたりしても、外のものを起動しない。
+// インストール記録が破損していたり、保存先の外を指していたりしても、外のものを起動しない。
 func TestLookupIgnoresUntrustworthyRecord(t *testing.T) {
 	site := newFakeSite(t)
 	for name, content := range map[string]string{
-		"壊れた JSON":   `{"version":`,
+		"不正な JSON":   `{"version":`,
 		"上のフォルダー":    `{"source":"gkill","dir":"..","files":{"ffmpeg":"outside.exe"}}`,
 		"区切りを含むファイル": `{"source":"gkill","dir":"v","files":{"ffmpeg":"../../outside.exe"}}`,
 		"実体が無い":      `{"source":"gkill","dir":"v","files":{"ffmpeg":"missing.exe"}}`,
@@ -687,7 +687,7 @@ func TestLookupIgnoresUntrustworthyRecord(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(packageDir, "v"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			// 名前を ffmpeg にすると、拡張子の付かない Linux では置き場所のフォルダー（tools/ffmpeg）とぶつかる
+			// 名前を ffmpeg にすると、拡張子の付かない Linux では保存先のフォルダー（tools/ffmpeg）とぶつかる
 			if err := os.WriteFile(filepath.Join(i.toolsDir, "outside.exe"), []byte("outside"), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -755,7 +755,7 @@ func TestParsePackageNames(t *testing.T) {
 		}
 	}
 	if _, err := ParsePackageNames([]string{"ffprobe"}); err == nil {
-		t.Error("知らない名前を受け取っている")
+		t.Error("未対応の名前を受け付けている")
 	}
 }
 
@@ -771,7 +771,7 @@ func TestStatusLine(t *testing.T) {
 	}
 }
 
-// 配布物の表の形。版を上げるときの書き間違い（片方だけ直す・最新版の URL を書く）を止める。
+// 配布物の表の形。バージョンを上げるときの書き間違い（片方だけ直す・最新版の URL を書く）を止める。
 func TestFFmpegDistributionsAreWellFormed(t *testing.T) {
 	sha256Pattern := regexp.MustCompile(`^[0-9a-f]{64}$`)
 	seen := map[string]string{}
@@ -779,13 +779,13 @@ func TestFFmpegDistributionsAreWellFormed(t *testing.T) {
 		tools := []string{}
 		for _, a := range dist.Archives {
 			if !strings.HasPrefix(a.URL, "https://") || !strings.HasSuffix(a.URL, ".zip") || !strings.Contains(a.URL, dist.Version) || strings.Contains(a.URL, "latest") {
-				t.Errorf("%s: 版を固定した https の zip でない: %s", platform, a.URL)
+				t.Errorf("%s: バージョンを固定した https の zip でない: %s", platform, a.URL)
 			}
 			if !sha256Pattern.MatchString(a.SHA256) || a.Size <= 0 {
-				t.Errorf("%s: 照合する値が無い: %+v", platform, a)
+				t.Errorf("%s: 比較する値が無い: %+v", platform, a)
 			}
 			if previous, exists := seen[a.SHA256]; exists {
-				t.Errorf("%s: SHA-256 が %s と同じ（写し間違い）", a.URL, previous)
+				t.Errorf("%s: SHA-256 が %s と同じ（コピー間違い）", a.URL, previous)
 			}
 			seen[a.SHA256] = a.URL
 			for _, file := range a.Files {
@@ -801,7 +801,7 @@ func TestFFmpegDistributionsAreWellFormed(t *testing.T) {
 				}
 			}
 		}
-		// Linux の配布物は glibc に動的につながっている。版を書き忘れると、動かない端末で毎回取って捨てる
+		// Linux の配布物は glibc に動的につながっている。バージョンを書き忘れると、動かない端末で毎回ダウンロードして捨てることになる
 		if linux := strings.HasPrefix(platform, "linux/"); linux != (dist.MinGlibc != "") || (linux && !isOlderVersion("1.0", dist.MinGlibc)) {
 			t.Errorf("%s: MinGlibc がおかしい: %q", platform, dist.MinGlibc)
 		}
@@ -826,7 +826,7 @@ func TestVerifyTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// テストのバイナリは -version を知らないので失敗する（ffmpeg ではないものの代わり）
+	// テストのバイナリは -version に対応していないので失敗する（ffmpeg ではないものの代わり）
 	if err := verifyTool(t.Context(), FFMPEG, self); err == nil {
 		t.Error("ffmpeg でないものを ffmpeg だと言っている")
 	}

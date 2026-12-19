@@ -45,14 +45,14 @@ func addTestTagTo(t *testing.T, tsURL string, sessionID string, targetID string,
 
 // タグ絞り込みの回帰テスト。
 //
-// getAllTags(全repの全タグ走査でRelatedTagIDs=「タグが1つでも付いているIDの集合」を作る)は
-// **「タグ無し」仮想タグ(api.NoTags)を使う検索のときだけ**走らせている。
+// getAllTags(全repの全タグスキャンでRelatedTagIDs=「タグが1つでも付いているIDの集合」を作る)は
+// **「タグ無し」仮想タグ(api.NoTags)を使う検索のときだけ**行っている。
 // RelatedTagIDs の読み手が NoTags 分岐しか無いので、それ以外では結果に影響しないため。
 //
-// 起動条件を間違えると壊れ方が静かなので、両方向を固定する。
-//   - NoTags を使う検索で走らせ忘れる → RelatedTagIDs が空 = 全件が「タグなし」扱いになり、
+// 実行する条件を間違えてもエラーは出ないので、両方向を確かめる。
+//   - NoTags を使う検索で取得し忘れる → RelatedTagIDs が空 = 全件が「タグなし」扱いになり、
 //     タグの付いた記録まで返る
-//   - NoTags を使わない検索で結果が変わる → タグ絞り込みそのものが壊れる
+//   - NoTags を使わない検索で結果が変わる → タグ絞り込みそのものが正しく働かない
 func TestHandleGetKyous_TagFilterAndNoTags(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -83,7 +83,7 @@ func TestHandleGetKyous_TagFilterAndNoTags(t *testing.T) {
 	})
 
 	t.Run("タグ無しで絞ると、タグの付いていない記録だけが返る", func(t *testing.T) {
-		// ここで getAllTags を走らせ損ねると RelatedTagIDs が空になり、
+		// ここで getAllTags を実行し忘れると RelatedTagIDs が空になり、
 		// タグの付いた記録まで「タグなし」と判定されて返ってしまう
 		query := &find.FindQuery{Tags: []string{"no tags"}}
 		ids := collectIDs(getKyousWithQuery(t, tsURL, sessionID, query))
@@ -115,12 +115,12 @@ func TestHandleGetKyous_TagFilterAndNoTags(t *testing.T) {
 
 // 強制非表示タグ(hide_tags)の回帰テスト。
 //
-// タグの取得は「SQLで名前を絞る」と「全部取ってGoで照合する」の2経路を
+// タグの取得は「SQLで名前を絞る」と「全部取ってGoで比較する」の2経路を
 // 名前の個数(api.maxTagNamesForSQLFilter)で切り替える。
 // **どちらを通っても結果が同じ**でなければ、チェックしているタグの個数によって
-// 非表示が効いたり効かなかったりするという静かな壊れ方になる。
+// 非表示になったりならなかったりし、エラーも出ない。
 //
-// 意味論: hide_tags のタグ名が tags に**入っていない**とき、そのタグが付いた記録を消す。
+// 動作: hide_tags のタグ名が tags に**入っていない**とき、そのタグが付いた記録を消す。
 func TestHandleGetKyous_HideTagsBothPaths(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -133,7 +133,7 @@ func TestHandleGetKyous_HideTagsBothPaths(t *testing.T) {
 	addTestTagTo(t, tsURL, sessionID, hiddenID, "表示")
 	addTestTagTo(t, tsURL, sessionID, hiddenID, "非表示")
 
-	// 名前を33個にすると閾値(32)を超えてGo側で照合する経路になる。
+	// 名前を33個にするとしきい値(32)を超えてGo側で比較する経路になる。
 	// 増やしたぶんはどのタグにも一致しないので、結果は1個のときと同じでなければならない
 	manyNames := []string{"表示"}
 	for i := range 32 {
@@ -145,7 +145,7 @@ func TestHandleGetKyous_HideTagsBothPaths(t *testing.T) {
 		tags []string
 	}{
 		{"SQLで名前を絞る経路", []string{"表示"}},
-		{"Go側で照合する経路", manyNames},
+		{"Go側で比較する経路", manyNames},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			query := &find.FindQuery{Tags: c.tags, HideTags: []string{"非表示"}}
@@ -163,7 +163,7 @@ func TestHandleGetKyous_HideTagsBothPaths(t *testing.T) {
 		})
 	}
 
-	// hide_tags のタグ名を tags 側にも入れると、非表示は効かない
+	// hide_tags のタグ名を tags 側にも入れると、非表示にならない
 	t.Run("非表示タグを明示的に選んだら消さない", func(t *testing.T) {
 		query := &find.FindQuery{Tags: []string{"表示", "非表示"}, HideTags: []string{"非表示"}}
 		res := getKyousWithQuery(t, tsURL, sessionID, query)
@@ -176,9 +176,9 @@ func TestHandleGetKyous_HideTagsBothPaths(t *testing.T) {
 		}
 	})
 
-	// hide_tags の単独有効化(ADR-0109): tags を指定しなくても非表示は効く。
-	// 以前は「タグ絞り込みを使うときだけ」で、単独指定が黙って無視されていた（指摘 S4）。
-	// SQL経路(名前1個)とGo照合経路(33個で閾値超え)の両方で固定する。
+	// hide_tags の単独有効化(ADR-0109): tags を指定しなくても非表示になる。
+	// 以前は「タグ絞り込みを使うときだけ」で、単独指定が、エラーも出ずに無視されていた（指摘 S4）。
+	// SQL経路(名前1個)とGoで比較する経路(33個でしきい値超え)の両方で確かめる。
 	manyHideNames := []string{"非表示"}
 	for i := range 32 {
 		manyHideNames = append(manyHideNames, fmt.Sprintf("存在しない非表示タグ%02d", i))
@@ -188,7 +188,7 @@ func TestHandleGetKyous_HideTagsBothPaths(t *testing.T) {
 		hideTags []string
 	}{
 		{"タグ絞りなし×SQL経路", []string{"非表示"}},
-		{"タグ絞りなし×Go照合経路", manyHideNames},
+		{"タグ絞りなし×Goで比較する経路", manyHideNames},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			query := &find.FindQuery{Tags: nil, HideTags: c.hideTags}

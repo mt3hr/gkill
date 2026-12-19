@@ -225,7 +225,7 @@ func TestWriteCallApi(t *testing.T) {
 	})
 
 	// gkill がセッション切れに 401 を返すようになっても、再ログインが走ること。
-	// ステータスで打ち切ると HasAuthErrors に到達せず、MCP は長寿命プロセスなので
+	// ステータスで打ち切ると HasAuthErrors に到達せず、MCP は長時間動き続けるプロセスなので
 	// 期限切れ以降ずっと復旧できなくなる。
 	t.Run("re-logins once when the session expires with HTTP 401", func(t *testing.T) {
 		clearGkillEnv(t)

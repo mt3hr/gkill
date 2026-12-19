@@ -85,7 +85,7 @@ func TestVectorStoreAppendsAndReopens(t *testing.T) {
 		t.Errorf("ファイルの大きさ = %d, want %d", info.Size(), want)
 	}
 
-	// 別の版のモデルのものは使わず、足したときに置き換わる
+	// 別のバージョンのモデルのものは使わず、足したときに置き換わる
 	other := openTestStore(t, path, "v2")
 	assertStore(t, other, 0)
 	addTestVectors(t, other, 0, 1)

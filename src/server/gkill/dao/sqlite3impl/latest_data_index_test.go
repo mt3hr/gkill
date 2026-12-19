@@ -5,11 +5,11 @@ package sqlite3impl
 // GenerateFindSQLCommon は onlyLatestData のとき
 //   UPDATE_TIME_UNIX = ( SELECT MAX(UPDATE_TIME_UNIX) FROM T AS INNER_TABLE WHERE ID = T.ID )
 // を足す。これは行ごとに評価される相関サブクエリなので、ID で引ける索引が無いと
-// 1行につき全表走査になり O(n^2) に落ちる。実データ規模（IDFで数十万行）では
+// 1行につき全表スキャンになり O(n^2) になる。実データ規模（IDFで数十万行）では
 // 索引が外れた瞬間に検索が数十分コースになるが、エラーは出ず「ただ遅い」だけなので
-// 気づけない。プランを直接検査して固定する。
+// 気づけない。プランを直接検査する。
 //
-// 実測（数十万行・全列取得＋行走査）:
+// 実測（数十万行・全列取得＋行スキャン）:
 //   相関サブクエリ(この形)  1.00倍  ← 現状。被覆索引で引けている
 //   GROUP BY 結合へ書き換え  1.24倍  ← 24%遅い。書き換えても改善しない
 //   ウィンドウ関数           1.13倍  ← 一時B-treeを作るぶん更に遅い
@@ -36,7 +36,7 @@ func newLatestDataTestDB(t *testing.T) *sql.DB {
 	if _, err := db.Exec(`CREATE TABLE T (IS_DELETED, ID NOT NULL, TARGET_FILE, RELATED_TIME_UNIX, UPDATE_TIME_UNIX)`); err != nil {
 		t.Fatalf("create table: %v", err)
 	}
-	// キャッシュrepが張っているものと同じ索引
+	// キャッシュrepが付けているものと同じ索引
 	if _, err := db.Exec(`CREATE INDEX INDEX_T_UNIX ON T (ID, RELATED_TIME_UNIX, UPDATE_TIME_UNIX)`); err != nil {
 		t.Fatalf("create index: %v", err)
 	}
@@ -89,8 +89,8 @@ func explainPlan(t *testing.T, db *sql.DB, query string) []string {
 }
 
 // TestLatestDataSubqueryUsesIndex は最新版判定の相関サブクエリが
-// 索引検索(SEARCH)になっていることを固定する。
-// ここが SCAN に落ちると、1行ごとの全表走査になって検索全体が O(n^2) になる。
+// 索引検索(SEARCH)になっていることを確かめる。
+// ここが SCAN になると、1行ごとの全表スキャンになって検索全体が O(n^2) になる。
 func TestLatestDataSubqueryUsesIndex(t *testing.T) {
 	db := newLatestDataTestDB(t)
 
@@ -105,7 +105,7 @@ func TestLatestDataSubqueryUsesIndex(t *testing.T) {
 		}
 		innerPlanFound = true
 		if !strings.Contains(plan, "SEARCH") || !strings.Contains(plan, "INDEX") {
-			t.Errorf("最新版判定のサブクエリが索引で引けていない（1行ごとの全表走査になる）: %q", plan)
+			t.Errorf("最新版判定のサブクエリが索引で引けていない（1行ごとの全表スキャンになる）: %q", plan)
 		}
 	}
 	if !innerPlanFound {

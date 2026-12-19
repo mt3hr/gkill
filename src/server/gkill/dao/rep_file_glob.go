@@ -14,7 +14,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 )
 
-// repFilePatternIgnoreCase はパターン照合で大文字小文字を無視するかどうか。
+// repFilePatternIgnoreCase はパターンの一致判定で大文字小文字を無視するかどうか。
 //
 // go-zglob は windows / darwin のとき正規表現へ (?i:) を付けて大小を無視する。
 // 実データでは大小が食い違っている設定は1件も無いが、綴りを間違えた設定を
@@ -26,21 +26,21 @@ var repFilePatternIgnoreCase = runtime.GOOS == "windows" || runtime.GOOS == "dar
 // expandRepFilePattern は REPOSITORY.FILE のパターンを実在するパスの一覧へ展開する。
 //
 // go-zglob の Glob は ** を含まないパターンでも対象ツリーを丸ごと再帰 walk する。
-// マッチしたディレクトリで SkipDir を返さないうえ、枝刈り条件が root 直下では
-// 成立しないため。数万ディレクトリ規模の置き場では、数十件を返すために
-// 木の全部を歩いて秒単位かかる。
+// マッチしたディレクトリで SkipDir を返さないうえ、探索を打ち切る条件が root 直下では
+// 成立しないため。数万ディレクトリ規模の保存先では、数十件を返すために
+// ツリー全体をたどって秒単位かかる。
 //
 // だが * は go-zglob 内部で [^/]* になり / をまたげない。つまり
 // 「静的なディレクトリ + 最終セグメントに *」という形のパターンでは、
 // root 直下より深い階層に新しいマッチは原理的に存在しない。
 // そこでその形のときだけ親ディレクトリを1回列挙して済ませる。集合は完全に等価。
 //
-// ** や {a,b} のように本当に木を歩く必要があるパターンは go-zglob へ渡す
+// ** や {a,b} のように本当にツリーをたどる必要があるパターンは go-zglob へ渡す
 // （実データには1件も無いが、documents/reverse/dvnf-rep-type-spec.md が
 // directory 型の例として ** を挙げているため、経路は残す）。
 //
 // 呼び出し元は展開できなかったパターンを「該当なし」として扱えばよいので、
-// go-zglob の Glob と同じくエラーは返さずログへ落とす。
+// go-zglob の Glob と同じくエラーは返さずログへ出す。
 func expandRepFilePattern(ctx context.Context, pattern string) []string {
 	normalized := normalizeRepFilePattern(pattern)
 	if normalized == "" {
@@ -68,7 +68,7 @@ func expandRepFilePattern(ctx context.Context, pattern string) []string {
 	dir, base := splitRepFilePattern(normalized)
 
 	// 環境変数が未設定だと $UNSET/Archive_* が /Archive_* へ展開され、
-	// go-zglob ならドライブ全体を walk していた。ここで塞ぐ。
+	// go-zglob ならドライブ全体を walk していた。ここで防ぐ。
 	if isFilesystemRootDir(dir) {
 		slog.Log(ctx, gkill_log.Warn, "skip repository file pattern that expands to a filesystem root", "pattern", fmt.Sprintf("%q", normalized))
 		return nil
@@ -97,18 +97,18 @@ func expandRepFilePattern(ctx context.Context, pattern string) []string {
 	}
 
 	// 綴り違いと環境変数の未設定に気づけるようにしておく。
-	// go-zglob 時代は木を歩いた末に黙って0件を返していた。
+	// go-zglob 時代はツリーをたどった末に、エラーも出さずに0件を返していた。
 	if len(matchFiles) == 0 {
 		slog.Log(ctx, gkill_log.Warn, "repository file pattern matched nothing", "pattern", fmt.Sprintf("%q", normalized))
 	}
 	return matchFiles
 }
 
-// normalizeRepFilePattern は展開前のパターンを / 区切りへ揃え、区切りの重複と . / .. を畳む。
+// normalizeRepFilePattern は展開前のパターンを / 区切りへ揃え、区切りの重複と . / .. をまとめる。
 //
 // go-zglob も内部で同じこと（toSlash + path.Clean）をしている。
 // 設定に使われている環境変数のうち1つは末尾に区切りを持つ値なので、
-// 展開すると区切りが二連になる。畳まないと親ディレクトリの特定を誤る。
+// 展開すると区切りが二連になる。まとめないと親ディレクトリの特定を誤る。
 func normalizeRepFilePattern(pattern string) string {
 	if pattern == "" {
 		return ""
@@ -133,7 +133,7 @@ func repFilePatternHasWildcard(pattern string) bool {
 
 // matchDisabledRepFile は無効にした定義のパターンが、展開後のファイルを指すかを返す。
 // ワイルドカードかどうかの判定は expandRepFilePattern と同じにする。
-// ずれると、無効にしたはずの rep がほかの定義の * に拾われて読み込まれる。
+// ずれると、無効にしたはずの rep がほかの定義の * に一致して読み込まれる。
 func matchDisabledRepFile(disabledPattern string, filename string) bool {
 	if !repFilePatternHasWildcard(disabledPattern) {
 		return disabledPattern == filename
@@ -146,7 +146,7 @@ func matchDisabledRepFile(disabledPattern string, filename string) bool {
 // 呼ぶのは repFilePatternHasWildcard が true のパターンだけ。
 //
 // ? と [ は * と一緒に書かれていてもリテラルとして扱う（matchRepFileSegment）。
-// filepath.Match へ渡すと意味論が変わるため使わない。
+// filepath.Match へ渡すと一致の規則が変わるため使わない。
 func repFilePatternNeedsWalk(pattern string) bool {
 	if strings.Contains(pattern, "**") {
 		return true
@@ -189,7 +189,7 @@ func isFilesystemRootDir(dir string) bool {
 	return filepath.VolumeName(filepath.FromSlash(dir)) == filepath.FromSlash(dir)
 }
 
-// matchRepFileSegment は1セグメントぶんのパターン照合を行う。
+// matchRepFileSegment は1セグメントぶんのパターンの一致判定を行う。
 // メタ文字は * だけで、* は / をまたがない（そもそも1セグメントなので / を含まない）。
 func matchRepFileSegment(pattern string, name string) bool {
 	if repFilePatternIgnoreCase {

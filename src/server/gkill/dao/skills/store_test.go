@@ -196,7 +196,7 @@ func TestParseManifest(t *testing.T) {
 	}
 }
 
-// 受け取った側（MCP のクライアント）は SKILL.md を自分で読んだ結果と突き合わせるので、値を勝手に変えない。
+// 受け取った側（MCP のクライアント）は SKILL.md を自分で読んだ結果と比べるので、値を勝手に変えない。
 func TestParseFrontmatterKeepsEveryFieldAsWritten(t *testing.T) {
 	fields, err := ParseFrontmatter([]byte("---\nname: weekly\ndescription: \"  週次  \"\nlicense: MIT\nreleased: 2024-01-01\nversion: 1.5\ncount: 3\nenabled: true\nnothing: null\nmetadata:\n  tags: [a, b]\n  at: 2024-01-01T00:00:00Z\n---\nbody\n"))
 	if err != nil {
@@ -222,7 +222,7 @@ func TestParseFrontmatterKeepsEveryFieldAsWritten(t *testing.T) {
 	}
 }
 
-// 一覧の詳細版は Get と同じ中身を返し、ダイジェストは配るバイト列そのものの SHA-256。
+// 詳細付きの一覧は Get と同じ中身を返し、ダイジェストは配るバイト列そのものの SHA-256。
 func TestListDetailsMatchesGet(t *testing.T) {
 	store := newTestStore(t)
 	mustWrite(t, store, testUser, "zeta", ManifestFileName, manifest("zeta", "last"), "")
@@ -260,7 +260,7 @@ func TestListDetailsMatchesGet(t *testing.T) {
 			}
 		}
 	}
-	// 既知の値で形を固定する（空のファイルの SHA-256）
+	// 既知の値で形を確かめる（空のファイルの SHA-256）
 	if got := DigestOf(nil); got != "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
 		t.Errorf("DigestOf(empty) = %s", got)
 	}
@@ -382,7 +382,7 @@ func TestListAndGet(t *testing.T) {
 	mustWrite(t, store, testUser, "alpha", "assets/logo.png", []byte{0x89, 'P', 'N', 'G', 0x00}, "")
 
 	userDir := filepath.Join(store.Root(), testUser)
-	// 手で作った壊れたスキル・規則外のディレクトリ・予約名・ドットで始まるもの
+	// 手動で作った形式が不正なスキル・規則外のディレクトリ・予約名・ドットで始まるもの
 	for _, dir := range []string{"broken", "Not A Skill", "_global", "_tmp-x", ".git"} {
 		if err := os.MkdirAll(filepath.Join(userDir, dir), 0o755); err != nil {
 			t.Fatal(err)
@@ -561,13 +561,13 @@ func TestUsersAreIsolated(t *testing.T) {
 
 // 大文字小文字だけ違う利用者IDは、既にある別の利用者のディレクトリを読みも書きもしない。
 //
-// Windows のファイルシステムは大小を区別しないので、exactChildDir が列挙して名前を突き合わせる
+// Windows のファイルシステムは大小を区別しないので、exactChildDir が列挙して名前を比べる
 // （EqualFold の衝突検出）を外すと resolveUserDir が「無い」と判定し、その先の os.ReadDir / MkdirAll /
 // rename は別の大小のディレクトリ（= 他人のスキル）へそのまま届く。resolveSkillDir を通る操作（Get /
 // ReadFile / BuildZip / DeleteFile / DeleteSkill）は ErrSkillNotFound、List は空の一覧で止まるが、
 // 利用者ディレクトリの有無を見ない WriteFile と Replace は他人のスキルを書き換え、PlanReplace は
 // 他人のファイル名を計画に載せる。
-// どの操作も ErrInvalidName で止まり、元の利用者のスキルは 1 バイトも変わらないことを固定する。
+// どの操作も ErrInvalidName で止まり、元の利用者のスキルは 1 バイトも変わらないことを確かめる。
 func TestUserDirCaseConflictIsRejected(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
@@ -660,7 +660,7 @@ func TestUserDirCaseConflictIsRejected(t *testing.T) {
 }
 
 // 一覧は、frontmatter の name がディレクトリ名と食い違うスキルを消さずに InvalidReason 付きで出す。
-// 手で置いた・別名でコピーしたスキルは Get でも同じ理由を返し、description は空になる。
+// 手動で置いた・別名でコピーしたスキルは Get でも同じ理由を返し、description は空になる。
 func TestListMarksManifestNameMismatchAsInvalid(t *testing.T) {
 	store := newTestStore(t)
 	mustWrite(t, store, testUser, "weekly", ManifestFileName, manifest("weekly", "d"), "")
@@ -737,7 +737,7 @@ func TestParseUploadedZip(t *testing.T) {
 		}
 	})
 	t.Run("two top-level folders are not stripped", func(t *testing.T) {
-		// 包みは「全項目が同じ1つのフォルダの下」のときだけ剥がす。トップに2つあれば剥がさず、
+		// 包みは「全項目が同じ1つのフォルダの下」のときだけ取り除く。トップに2つあれば取り除かず、
 		// ルートに SKILL.md が無いとして拒否する（片方の SKILL.md を勝手に選ばない）
 		for label, items := range map[string][]zipItem{
 			"manifest in one of them": {{name: "a/SKILL.md", content: string(good)}, {name: "b/README.md", content: "x"}},
@@ -750,7 +750,7 @@ func TestParseUploadedZip(t *testing.T) {
 		}
 	})
 	t.Run("shallow zips without a wrapper folder", func(t *testing.T) {
-		// フォルダで包まずに詰めた zip・"./" 付き・綴り違い・別名の md を、どれも同じスキルとして拾う
+		// フォルダで包まずに詰めた zip・"./" 付き・綴り違い・別名の md を、どれも同じスキルとして取り込む
 		for label, items := range map[string][]zipItem{
 			"SKILL.md":                     {{name: "SKILL.md", content: string(good)}},
 			"Skill.md":                     {{name: "Skill.md", content: string(good)}},
@@ -935,7 +935,7 @@ func TestPlanReplaceAndReplace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 手で置いたドットファイルも置き換えで消える（資料に書いてある挙動）
+	// 手動で置いたドットファイルも置き換えで消える（資料に書いてある挙動）
 	skillDir := filepath.Join(store.Root(), testUser, "weekly")
 	if err := os.WriteFile(filepath.Join(skillDir, ".notes"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
@@ -1094,9 +1094,9 @@ func makeTamperedZip(t *testing.T, tamperName string, items ...zipItem) []byte {
 }
 
 // 項目の中身がヘッダの CRC と食い違う zip は、SKILL.md（全文を読む経路）でも
-// 付属ファイル（revision のために流し読みする経路）でも ErrInvalidZip で拒否する。
+// 付属ファイル（revision のために先頭から順に読む経路）でも ErrInvalidZip で拒否する。
 // archive/zip は開くときには気づかず読み切ったときに ErrChecksum を返すので、
-// 読み出しの戻り値を見落とすと壊れた中身がそのまま revision を持って取り込まれる。
+// 読み出しの戻り値を見落とすと破損した中身がそのまま revision を持って取り込まれる。
 func TestParseUploadedZipRejectsEntryWithMismatchedCRC(t *testing.T) {
 	items := []zipItem{
 		{name: "SKILL.md", content: string(manifest("weekly", "d"))},
@@ -1120,7 +1120,7 @@ func TestParseUploadedZipRejectsEntryWithMismatchedCRC(t *testing.T) {
 	}
 }
 
-// recordCapturingHandler は流れてきたレコードを控えるだけの slog.Handler。
+// recordCapturingHandler は流れてきたレコードを記録するだけの slog.Handler。
 // 出力の整形（TextHandler は改行を含む値を自分で引用する）に頼らず、渡された値そのものを見る。
 type recordCapturingHandler struct {
 	records []slog.Record
@@ -1135,7 +1135,7 @@ func (h *recordCapturingHandler) WithAttrs(_ []slog.Attr) slog.Handler { return 
 func (h *recordCapturingHandler) WithGroup(_ string) slog.Handler      { return h }
 
 // removeQuietly の後始末ログは、改行を含むパスでも1行に収まる値（%q で包んだもの）を渡す。
-// 素の値を渡すと、行単位で読む・集計するログの仕組みが改行で行を切り、後半が別の行として混ざる。
+// 加工していない値を渡すと、行単位で読む・集計するログの仕組みが改行で行を切り、後半が別の行として混ざる。
 func TestRemoveQuietlyQuotesPathInLog(t *testing.T) {
 	captured := &recordCapturingHandler{}
 	original := slog.Default()

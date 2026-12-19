@@ -1,6 +1,6 @@
 // Package skills は利用者が AI 向けに書くスキル（SKILL.md と付属ファイル）のファイルストア。
 //
-// 置き場所は $GKILL_HOME/skills/<user_id>/<skill-name>/ で、読み書きするのは gkill_server だけ
+// 保存先は $GKILL_HOME/skills/<user_id>/<skill-name>/ で、読み書きするのは gkill_server だけ
 // （MCP も画面もこのパッケージを包んだ HTTP API を呼ぶ）。記録（rep）ではないので dao/reps の
 // 4層構成には乗せない。履歴は持たない（記録アプリの本質ではないため。ADR-0634）。
 //
@@ -27,14 +27,14 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 )
 
-// 利用者ディレクトリの中で、スキル名にはなりえない作業用の名前の接頭辞。
+// 利用者ディレクトリの中で、スキル名にはなりえない作業用の名前のプレフィックス。
 // スキル名は英数字で始まるので衝突しない。前回の中断で残ったものは次の置き換えで掃除する。
 const (
 	replaceTempPrefix = "_tmp-"
 	replaceOldPrefix  = "_old-"
 )
 
-// Store はスキルのファイルストア。利用者ごとの RWMutex で、置き換え・書き込みと読み取りを直列化する。
+// Store はスキルのファイルストア。利用者ごとの RWMutex で、置き換え・書き込みと読み取りを1件ずつ順に処理する。
 type Store struct {
 	root string
 
@@ -58,7 +58,7 @@ type SkillSummary struct {
 	Description string
 	UpdatedTime time.Time
 	FileCount   int
-	// InvalidReason は SKILL.md が無い・frontmatter が壊れている等の理由。正常なら空。
+	// InvalidReason は SKILL.md が無い・frontmatter の形式が不正等の理由。正常なら空。
 	InvalidReason string
 }
 
@@ -81,7 +81,7 @@ type Skill struct {
 	// Manifest は SKILL.md の全文（frontmatter を含む）。SKILL.md が無ければ nil。
 	Manifest         []byte
 	ManifestRevision string
-	// Frontmatter は SKILL.md の frontmatter の全項目（ParseFrontmatter）。壊れている・JSON で表せないなら nil。
+	// Frontmatter は SKILL.md の frontmatter の全項目（ParseFrontmatter）。形式が不正・JSON で表せないなら nil。
 	Frontmatter map[string]any
 	UpdatedTime time.Time
 	Files       []*FileInfo
@@ -91,7 +91,7 @@ type Skill struct {
 type FileContent struct {
 	FileInfo
 	Content []byte
-	// Omitted は maxBytes を超えたので中身を返さなかった印。
+	// Omitted は maxBytes を超えたので中身を返さなかったことを表すフラグ。
 	Omitted bool
 }
 
@@ -103,11 +103,11 @@ type ReplacePlan struct {
 	Removed []string
 	Changed []string
 	Ignored []string
-	// ManifestOnly は SKILL.md 単体のアップロードだった印。既存の付属ファイルは残る（Removed は常に空）。
+	// ManifestOnly は SKILL.md 単体のアップロードだったことを表すフラグ。既存の付属ファイルは残る（Removed は常に空）。
 	ManifestOnly bool
 }
 
-// walkedFile は走査で見つけたファイル。abs は実パス（利用者入力を含まない）。
+// walkedFile はスキャンで見つけたファイル。abs は実パス（利用者入力を含まない）。
 type walkedFile struct {
 	path    string
 	abs     string
@@ -151,7 +151,7 @@ func (s *Store) resolveUserDir(userID string) (string, bool, error) {
 	if !isSingleSafePathElement(userID) {
 		return "", false, detailError(ErrInvalidUserID, fmt.Sprintf("%q", userID))
 	}
-	// ".." 除去。直前の検証で弾いているため実行時には常に no-op だが、
+	// ".." 除去。直前の検証で拒否しているため実行時には常に no-op だが、
 	// CodeQL の path-injection はこの形しか値サニタイザとして認識しない（dao/reps/local_rep_cache_path.go と同じ）。
 	safeUserID := strings.ReplaceAll(userID, "..", "")
 	exists, err := exactChildDir(s.root, safeUserID)
@@ -162,7 +162,7 @@ func (s *Store) resolveUserDir(userID string) (string, bool, error) {
 }
 
 // exactChildDir は parent の直下に name というディレクトリが（大文字小文字まで一致で）あるかを返す。
-// Windows では大文字小文字だけ違う名前でも Stat が通ってしまうので、列挙して名前を突き合わせる。
+// Windows では大文字小文字だけ違う名前でも Stat が通ってしまうので、列挙して名前を比べる。
 func exactChildDir(parent string, name string) (bool, error) {
 	entries, err := os.ReadDir(parent)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -290,8 +290,8 @@ func (s *Store) List(userID string) ([]*SkillSummary, error) {
 	return summaries, nil
 }
 
-// summarizeSkill は一覧の1行を作る。読めない・壊れている場合も行は返し、理由を InvalidReason に入れる
-// （一覧から消すと、利用者が壊れたスキルに気づけず直せない）。
+// summarizeSkill は一覧の1行を作る。読めない・形式が不正な場合も行は返し、理由を InvalidReason に入れる
+// （一覧から消すと、利用者が形式の不正なスキルに気づけず直せない）。
 func summarizeSkill(skillDir string, name string) *SkillSummary {
 	summary := &SkillSummary{Name: name}
 	if info, err := os.Stat(skillDir); err == nil {
@@ -436,7 +436,7 @@ func (s *Store) ReadFile(userID string, name string, path string, maxBytes int64
 	if err != nil {
 		return nil, err
 	}
-	// 走査で見つかったものだけを読む（大文字小文字違いやシンボリックリンクを辿らない）
+	// スキャンで見つかったものだけを読む（大文字小文字違いやシンボリックリンクをたどらない）
 	file := findWalked(files, path)
 	if file == nil {
 		return nil, detailError(ErrFileNotFound, path)
@@ -545,8 +545,8 @@ func (s *Store) WriteFile(ctx context.Context, userID string, name string, path 
 	return RevisionOf(content), nil
 }
 
-// writeFileAtomic は同じディレクトリの一時ファイルへ書いてから rename する（途中で落ちても半端な中身を残さない）。
-// 一時ファイルはドットで始まるので、走査には現れない。
+// writeFileAtomic は同じディレクトリの一時ファイルへ書いてから rename する（途中で異常終了しても書きかけの中身を残さない）。
+// 一時ファイルはドットで始まるので、スキャンには現れない。
 func writeFileAtomic(ctx context.Context, target string, content []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(target), ".tmp-*")
 	if err != nil {
@@ -644,7 +644,7 @@ func (s *Store) DeleteSkill(ctx context.Context, userID string, name string) err
 	return nil
 }
 
-// BuildZip はスキルを「スキル名のフォルダ1段で包んだ zip」にして返す（ファイル名、中身）。
+// BuildZip はスキルを「スキル名のフォルダ1階層で包んだ zip」にして返す（ファイル名、中身）。
 func (s *Store) BuildZip(userID string, name string) (string, []byte, error) {
 	lock := s.userLock(userID)
 	lock.RLock()
@@ -669,7 +669,7 @@ func (s *Store) BuildZip(userID string, name string) (string, []byte, error) {
 	return name + ".zip", data, nil
 }
 
-// PlanReplace は zip か SKILL.md 単体で置き換えたら何が起きるかを返す（書き込みはしない）。画面の確認の1段目。
+// PlanReplace は zip か SKILL.md 単体で置き換えたら何が起きるかを返す（書き込みはしない）。画面の確認の1段階目。
 func (s *Store) PlanReplace(userID string, data []byte) (*ReplacePlan, error) {
 	uploaded, err := parseUpload(data)
 	if err != nil {
@@ -810,7 +810,7 @@ func overwriteManifest(ctx context.Context, skillDir string, content []byte) err
 	if err != nil {
 		return err
 	}
-	// 手で置いた skill.md や SKILL.md/ があると、Windows では別のものを上書きする
+	// 手動で置いた skill.md や SKILL.md/ があると、Windows では別のものを上書きする
 	paths := walkedPaths(files)
 	if conflict := findCaseConflict(paths, ManifestFileName); conflict != "" {
 		return detailError(ErrInvalidPath, "differs only in case from the existing file "+conflict, ManifestFileName)

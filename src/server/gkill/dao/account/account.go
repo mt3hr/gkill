@@ -25,10 +25,10 @@ type Account struct {
 	// PasswordResetTokenExpiration はリセットトークンの期限。トークンがnilのときはnil。
 	PasswordResetTokenExpiration *time.Time `json:"password_reset_token_expiration"`
 
-	// AllowPasswordlessLocalLogin は「同じ PC からならパスワードなしでログインできる」印。
+	// AllowPasswordlessLocalLogin は「同じ PC からならパスワードなしでログインできる」フラグ。
 	// 付け外しは管理者だけ（/api/update_account_passwordless_local_login）。スキーマ 1.2.0 で足した。
-	// **Account{...} を項目ごとに組み直す箇所では必ず写すこと** —— 写し忘れると、パスワードの再発行や
-	// 有効・無効の切り替えのたびに印が黙って消える（account_flag_preserved_test.go が固定する）。
+	// **Account{...} を項目ごとに組み直す箇所では必ずコピーすること** —— コピー忘れると、パスワードの再発行や
+	// 有効・無効の切り替えのたびにフラグが気づかないうちに消える（account_flag_preserved_test.go が確かめている）。
 	// documents/adr/0715-passwordless-login-from-the-same-pc.md
 	AllowPasswordlessLocalLogin bool `json:"allow_passwordless_local_login"`
 }
@@ -59,10 +59,10 @@ func (a *Account) IsPasswordResetTokenValid(token string, now time.Time) bool {
 
 // IsPasswordResetTokenExpired は渡されたトークンが「このアカウントのものだが期限切れ」かを返す。
 //
-// IsPasswordResetTokenValid が偽を返した理由が期限切れなのかを区別するために使う。
-// 期限切れだと分からないと、利用者にはリンクが壊れているようにしか見えず、
+// IsPasswordResetTokenValid が false を返した理由が期限切れなのかを区別するために使う。
+// 期限切れだと分からないと、利用者にはリンクそのものが無効なようにしか見えず、
 // 再発行を頼めばよいことに気づけない。
-// トークンが一致しないときは偽を返すので、トークンを知らない者が
+// トークンが一致しないときは false を返すので、トークンを知らない者が
 // 「そのアカウントにリセットトークンがあるか」を探る手がかりにはならない。
 func (a *Account) IsPasswordResetTokenExpired(token string, now time.Time) bool {
 	if a.PasswordResetToken == nil {

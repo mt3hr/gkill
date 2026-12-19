@@ -10,11 +10,11 @@ import (
 
 // req_res のリクエスト/レスポンス構造体は、TypeScriptクライアントとMCPサーバが
 // 直接依存しているワイヤ形式そのもの。Goの型を変えなくても json タグを1つ書き換えれば
-// クライアントが黙って壊れるので、ここでは「JSONのフィールド名」を契約として固定する。
+// クライアントが、エラーも出さずに正しく動かなくなるので、ここでは「JSONのフィールド名」が変わらないことを確かめる。
 //
-// 以前はここに構造体 → JSON → 構造体 の往復テストが19本あったが、カスタムMarshaler
-// を持たない素の構造体の往復は encoding/json 自体のテストであり、タグ名を変えても
-// 落ちなかった（往復では常に一致するため）。実際に壊れる箇所を見るテストに置き換えている。
+// 以前はここに構造体 → JSON → 構造体 と変換するテストが19本あったが、カスタムMarshaler
+// を持たない普通の構造体の変換は encoding/json 自体のテストであり、タグ名を変えても
+// 失敗しなかった（変換して戻せば常に一致するため）。実際に問題になる箇所を見るテストに置き換えている。
 
 // marshalKeys は構造体をJSONにしたときのトップレベルのキー一覧を返す。
 func marshalKeys(t *testing.T, v any) []string {
@@ -37,7 +37,7 @@ func marshalKeys(t *testing.T, v any) []string {
 }
 
 // TestRequestResponse_JSONFieldNames は、クライアント/MCPが参照するJSONフィールド名を固定する。
-// フィールドを増やす分には落ちないが、既存フィールドのリネーム・削除で落ちる。
+// フィールドを増やす分には失敗しないが、既存フィールドのリネーム・削除で失敗する。
 func TestRequestResponse_JSONFieldNames(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -73,7 +73,7 @@ func TestRequestResponse_JSONFieldNames(t *testing.T) {
 		// count_only/group_by/data_types/num_min/num_max/idf_kinds/include_file_size を追加
 		{"GetKyousMCPRequest", GetKyousMCPRequest{}, []string{"session_id", "query", "locale_name", "limit", "cursor", "max_size_mb", "is_include_timeis", "count_only", "group_by", "data_types", "num_min", "num_max", "idf_kinds", "include_file_size", "include_attached_ids"}},
 		// KyouMCPDTO の id / rep_name / create_app / update_app / update_time は
-		// omitempty を付けない契約（空と「フィールドが無い」を区別するため。kyou_mcp_dto.go）。
+		// omitempty を付けない仕様（空と「フィールドが無い」を区別するため。kyou_mcp_dto.go）。
 		// is_deleted は 2026-09-19 から true のときだけ載る（ADR-0629。下の omitempty 側で固定）。
 		// ゼロ値のまま marshal してキーが出ることを見るので、タグ名の固定と同時に
 		// omitempty（time.Time は omitzero）の紛れ込みも検出する。
@@ -84,14 +84,14 @@ func TestRequestResponse_JSONFieldNames(t *testing.T) {
 		// --- その他 ---
 		{"SubmitKFTLTextRequest", SubmitKFTLTextRequest{}, []string{"session_id", "kftl_text", "locale_name"}},
 		// created は実際に書いた記録の一覧（MCP の submit_kftl が response.created を参照）。失敗時も `[]` で
-		// omitempty で消さない。replayed は冪等キーで畳んだ再送の印で、false でも出す
-		// （「今回書いた」と「控えの再生」を区別する。ADR-0510）。
+		// omitempty で消さない。replayed は再送の重複を防ぐキーでまとめた再送かどうかを表し、false でも出す
+		// （「今回書いた」と「前回の結果の再返却」を区別する。ADR-0510）。
 		{"SubmitKFTLTextResponse", SubmitKFTLTextResponse{}, []string{"messages", "errors", "created", "replayed"}},
 		// updated=false は「新規作成」を意味する値なので、omitempty が付くとキーごと消えて
-		// 更新（打刻の終了）と区別できなくなる。ゼロ値で3キーとも出ることを固定する。
+		// 更新（打刻の終了）と区別できなくなる。ゼロ値で3キーとも出ることを確かめる。
 		{"SubmitKFTLTextCreated", SubmitKFTLTextCreated{}, []string{"id", "data_type", "updated", "related_time"}},
 		{"ParseKFTLTextRequest", ParseKFTLTextRequest{}, []string{"session_id", "kftl_text", "locale_name"}},
-		// invalid_lines / tags / mi_board_names は「空」を [] で返す契約（クライアントは空 = 送信してよい）。
+		// invalid_lines / tags / mi_board_names は「空」を [] で返す仕様（クライアントは空 = 送信してよい）。
 		// omitempty が付くとキーごと消えるので、ゼロ値で全キーが出ることを固定する。
 		{"ParseKFTLTextResponse", ParseKFTLTextResponse{}, []string{"messages", "errors", "invalid_lines", "tags", "mi_board_names", "record_count"}},
 		{"ParseKFTLTextInvalidLine", ParseKFTLTextInvalidLine{}, []string{"line_number", "line_text", "message"}},
@@ -104,7 +104,7 @@ func TestRequestResponse_JSONFieldNames(t *testing.T) {
 			got := marshalKeys(t, tt.value)
 			for _, want := range tt.want {
 				if !slices.Contains(got, want) {
-					t.Errorf("フィールド %q が無い（リネーム/削除するとクライアントが壊れる）: got %q", want, got)
+					t.Errorf("フィールド %q が無い（リネーム/削除するとクライアントが正しく動かなくなる）: got %q", want, got)
 				}
 			}
 		})
@@ -114,7 +114,7 @@ func TestRequestResponse_JSONFieldNames(t *testing.T) {
 // TestGetKyousMCPRequest_ShouldIncludeTimeIs は is_include_timeis の三値
 // （未指定 / true / false）の解釈を確認する。
 // *bool にしているのは「未指定なら true」を表すためで、省略時にTimeIsが
-// 落ちるとMCPクライアント側の記録内容が黙って減る。
+// 付かないとMCPクライアント側の記録内容が、エラーも出ずに減る。
 func TestGetKyousMCPRequest_ShouldIncludeTimeIs(t *testing.T) {
 	yes, no := true, false
 
@@ -188,7 +188,7 @@ func TestMCPPayloadDTO_JSONFieldNames(t *testing.T) {
 		{
 			"PluginPayloadMCPDTO",
 			// description はここに無い。プラグインの説明文は130〜150字あり、
-			// Kyou 1件ごとに焼き込むと20件取るだけで同じ文が20回並ぶ。
+			// Kyou 1件ごとに埋め込むと20件取るだけで同じ文が20回並ぶ。
 			// 応答トップレベルの PluginDescriptionMCPDTO へ rep_name ごと1回だけ出す。
 			PluginPayloadMCPDTO{Kind: "plugin", PluginName: "p"},
 			[]string{"kind", "plugin_name"},
@@ -199,7 +199,7 @@ func TestMCPPayloadDTO_JSONFieldNames(t *testing.T) {
 			[]string{"rep_name", "plugin_name", "description"},
 		},
 		{
-			// tag / text の実体IDを運ぶ枠。plain な tags[] / texts[] は文字列なので
+			// tag / text の実体IDを入れる欄。単純な tags[] / texts[] は文字列なので
 			// update_text / delete_kyou が要求する「注釈自身のID」を運べない。
 			"AttachedEntityMCPDTO",
 			AttachedEntityMCPDTO{ID: "tag-1", Value: "仕事"},
@@ -219,7 +219,7 @@ func TestMCPPayloadDTO_JSONFieldNames(t *testing.T) {
 	}
 }
 
-// TestMCPPayloadDTO_OmitsEmptyOptionalFields は omitempty の契約を固定する。
+// TestMCPPayloadDTO_OmitsEmptyOptionalFields は omitempty の仕様を確かめる。
 // MCPのレスポンスは1リクエストで数百件返るため、空フィールドが載ると
 // max_size_mb の上限にすぐ達してしまう。
 func TestMCPPayloadDTO_OmitsEmptyOptionalFields(t *testing.T) {
@@ -290,7 +290,7 @@ func TestMCPPayloadDTO_OmitsEmptyOptionalFields(t *testing.T) {
 // TestKyouMCPDTO_CarriesPluginPayload は KyouMCPDTO.Payload が any 型でも
 // 具体的なペイロードがそのままネストして出ることを確認する。
 // MCPクライアントは payload.kind を見て分岐し、本文取得に要る rep_name / id は
-// Kyou 側の欄から取る（ペイロードには写さない。ADR-0629）。
+// Kyou 側の欄から取る（ペイロードには入れない。ADR-0629）。
 func TestKyouMCPDTO_CarriesPluginPayload(t *testing.T) {
 	dto := KyouMCPDTO{
 		ID:          "id-1",
@@ -328,6 +328,6 @@ func TestKyouMCPDTO_CarriesPluginPayload(t *testing.T) {
 		t.Errorf("payload.plugin_name = %q, want %q", raw.Payload.PluginName, "gkill_plugin_claudecode")
 	}
 	if raw.RepName != "Claude Code" || raw.ID != "id-1" {
-		t.Errorf("rep_name / id = %q / %q, want Claude Code / id-1（本文取得の鍵は Kyou 側）", raw.RepName, raw.ID)
+		t.Errorf("rep_name / id = %q / %q, want Claude Code / id-1（本文取得のキーは Kyou 側）", raw.RepName, raw.ID)
 	}
 }

@@ -5,9 +5,9 @@ package mcp
 // 3つの MCP サーバの起動ブロック（旧 mcp-server-bootstrap.mjs）。
 //
 // read / write / readwrite は、起動処理が**表の1行以外まったく同じ**
-// （ログ名 / サーバ名 / 既定ポート / OAuth 状態ファイル名 / scope / file-link の可否）。
-// 同じ手順が3形態あると、片方だけ直して静かにずれる。
-// ここが正本で、3サーバは表の1行だけを持つ（ADR-0611）。
+// （ログ名 / サーバ名 / デフォルトのポート / OAuth 状態ファイル名 / scope / file-link の可否）。
+// 同じ手順が3形態あると、1つだけ直して、ほかと食い違っていることに気づけない。
+// ここだけに実装し、3サーバは表の1行だけを持つ（ADR-0611）。
 //
 // ここへ足すもの: 全サーバで同じでなければならない起動時の手順。
 // ここへ足さないもの: サーバごとに違う「どのツールを持つか」（それは ServerOptions）。
@@ -21,7 +21,7 @@ import (
 )
 
 // StartSpec は起動 spec の静的な部分。scope / ポート / file-link 可否は「このサーバが何者か」の宣言で、
-// OAuth の scope はこの1値から metadata・認可既定値・トークン発行・受理検証まで全部が生成される。
+// OAuth の scope はこの1値から metadata・認可デフォルト値・トークン発行・受け付け時の検証まで全部が生成される。
 // テストが宣言値そのものを固定できるよう公開する
 // —— ReadWrite サーバが gkill:read を広告していた事故は、テストが自前の値で
 // OAuthServer を組み立てていて、ここの宣言を誰も読んでいなかったために漏れた。
@@ -30,7 +30,7 @@ type StartSpec struct {
 	Kind string
 	// ServerName は initialize の serverInfo.name（gkill-read-mcp など）。
 	ServerName string
-	// LogPrefix は gkill_log のファイル接頭辞（gkill_mcp_read → logs/gkill_mcp_read*.log）。
+	// LogPrefix は gkill_log のファイルプレフィックス（gkill_mcp_read → logs/gkill_mcp_read*.log）。
 	LogPrefix string
 	// OAuthStateFileName は $GKILL_HOME/configs/ 配下のファイル名（HTTP のときだけ使う）。
 	OAuthStateFileName string
@@ -78,7 +78,7 @@ type StartOptions struct {
 	BindAddr string
 	// OAuthIssuer は OAuth の公開 URL。空なら http://localhost:<port>。
 	OAuthIssuer string
-	// OAuthStatePath はリフレッシュトークンと DCR クライアントの永続化先（HTTP のときだけ使う）。
+	// OAuthStatePath はリフレッシュトークンと DCR クライアントの保存先（HTTP のときだけ使う）。
 	OAuthStatePath string
 }
 
@@ -105,7 +105,7 @@ func Start(ctx context.Context, spec StartSpec, opts StartOptions) error {
 		}
 		oauth, err := NewOAuthServer(OAuthServerOptions{
 			Issuer: issuer,
-			// scope の正本はここ1箇所。metadata・認可既定値・トークン発行・Bearer 受理の全てがこの値から生成される。
+			// scope を決めるのはここ1箇所。metadata・認可デフォルト値・トークン発行・Bearer 受け付けの全てがこの値から生成される。
 			Scope:            spec.Scope,
 			PersistPath:      opts.OAuthStatePath,
 			Log:              log,

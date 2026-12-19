@@ -19,18 +19,18 @@ import (
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 )
 
-// commit_tx.go の CommitTx / DiscardTx の挙動を固定する。
+// commit_tx.go の CommitTx / DiscardTx の挙動を確かめる。
 //
 // 2026-09-15 まで commit_tx は種別ごとの逐次追記で、途中の種別で失敗すると書けた種別だけが残っていた
 // （部分確定。外部レビュー #4「トランザクションがユーザの期待するトランザクションではない」）。
 // 今は書き込み rep のファイルを1接続に ATTACH した1つの SQLite トランザクションで確定するので、
-// 失敗したら**何も残らない**。それをここで固定する。
+// 失敗したら**何も残らない**。それをここで確かめる。
 // documents/adr/0219-commit-tx-is-one-sqlite-transaction.md
 
 var commitTxTestMemoryDBSeq atomic.Int64
 
 // openSharedMemoryDB は接続プールの全接続で同じ中身が見える名前付きインメモリDBを開く。
-// 素の ":memory:" は接続ごとに別のDBになるので、temp rep のように INSERT と SELECT が
+// ":memory:" をそのまま使うと、接続ごとに別のDBになるので、temp rep のように INSERT と SELECT が
 // 別の接続に乗ると行が消えたように見える。
 func openSharedMemoryDB(t *testing.T) *sql.DB {
 	t.Helper()
@@ -95,7 +95,7 @@ func commitTxTestTag(id string, targetID string, now time.Time) Tag {
 }
 
 // 途中の種別で失敗したら、それより前に書いた種別も含めて何も残らない。
-// kc は書けるが kmemo は本文が空で insertKmemoRow が弾く（INSERT 前の検査）。
+// kc は書けるが kmemo は本文が空で insertKmemoRow が拒否する（INSERT 前の検査）。
 // 以前の逐次追記なら kc だけが残っていた。
 func TestCommitTx_RollsBackEverythingWhenOneRowFails(t *testing.T) {
 	ctx := context.Background()
@@ -227,7 +227,7 @@ func TestCommitTx_CommitsAllTypesAndConsumesTemp(t *testing.T) {
 	}
 }
 
-// 既存の記録の新しい版（打刻の終了など）は Updated=true で返る。
+// 既存の記録の新しいバージョン（打刻の終了など）は Updated=true で返る。
 func TestCommitTx_MarksExistingIDAsUpdated(t *testing.T) {
 	ctx := context.Background()
 	repositories := newCommitTxTestRepositories(t)
@@ -248,11 +248,11 @@ func TestCommitTx_MarksExistingIDAsUpdated(t *testing.T) {
 		t.Fatalf("commit tx: %v", err)
 	}
 	if len(committed) != 1 || !committed[0].Updated {
-		t.Errorf("既存 ID の新しい版が updated=true で返らない: %+v", committed)
+		t.Errorf("既存 ID の新しいバージョンが updated=true で返らない: %+v", committed)
 	}
 	latest, err := repositories.WriteKmemoRep.GetKmemo(ctx, "kmemo-3", nil)
 	if err != nil || latest == nil || latest.Content != "v2" {
-		t.Errorf("最新版が commit した版でない: %+v err=%v", latest, err)
+		t.Errorf("最新版が commit したバージョンでない: %+v err=%v", latest, err)
 	}
 }
 
@@ -303,10 +303,10 @@ func TestCommitTx_EmptyTxIsNoop(t *testing.T) {
 	}
 }
 
-// ATTACH した1接続で非修飾のテーブル名（INSERT INTO KMEMO ...）がそのまま目当てのファイルに落ちる前提は、
-// 13 型のテーブル名が重複しないことに依る。leaf 実装の CREATE TABLE をソース走査で固定する。
+// ATTACH した1接続で非修飾のテーブル名（INSERT INTO KMEMO ...）がそのまま目当てのファイルに書き込まれる前提は、
+// 13 型のテーブル名が重複しないことによる。leaf 実装の CREATE TABLE をソーススキャンで確かめる。
 func TestCommitTx_LeafTableNamesAreUnique(t *testing.T) {
-	// MiReKyou だけは定数（miReKyouTableName）を連結して CREATE TABLE を組むので、定数の値も拾う
+	// MiReKyou だけは定数（miReKyouTableName）を連結して CREATE TABLE を組むので、定数の値も取り出す
 	createTable := regexp.MustCompile(`CREATE TABLE IF NOT EXISTS "?([A-Z_]+)"?|TableName = "([A-Z_]+)"`)
 	files, err := filepath.Glob("*_repository_sqlite3_impl.go")
 	if err != nil {
@@ -328,7 +328,7 @@ func TestCommitTx_LeafTableNamesAreUnique(t *testing.T) {
 				name = m[2]
 			}
 			if name == "GKILL_META_INFO" {
-				// スキーマ版の表。全ファイルにあるが commit_tx は触らない
+				// スキーマバージョンの表。全ファイルにあるが commit_tx は触らない
 				continue
 			}
 			seen[name] = append(seen[name], file)
@@ -349,7 +349,7 @@ func TestCommitTx_LeafTableNamesAreUnique(t *testing.T) {
 			unique[f] = struct{}{}
 		}
 		if len(unique) > 1 {
-			t.Errorf("テーブル名 %s が複数の leaf にある（ATTACH した接続で非修飾名が別のファイルに落ちる）: %s",
+			t.Errorf("テーブル名 %s が複数の leaf にある（ATTACH した接続で非修飾名が別のファイルに書き込まれる）: %s",
 				name, strings.Join(files, ", "))
 		}
 	}

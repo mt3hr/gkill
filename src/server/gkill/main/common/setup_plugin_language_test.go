@@ -33,7 +33,7 @@ func readPluginConfig(t *testing.T, pluginDir string) sdk.Config {
 	return cfg
 }
 
-// インストーラーの言語は、雛形を作らせてから書き足す（雛形の説明と既定値が残る）。
+// インストーラーの言語は、雛形を作らせてから書き足す（雛形の説明とデフォルト値が残る）。
 // 再インストールでは、利用者が選んだ言語（空 = OS に合わせる、も含む）を戻さない。
 func TestRunSetupWritesPluginLanguageOnlyWhenAbsent(t *testing.T) {
 	h := newSetupTestHome(t)

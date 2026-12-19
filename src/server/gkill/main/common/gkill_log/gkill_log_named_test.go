@@ -10,10 +10,10 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
-// TestInitNamedUsesPrefixForEveryFile は InitNamed が接頭辞で統合ファイルとレベル別ファイルの全部を開き、
+// TestInitNamedUsesPrefixForEveryFile は InitNamed がプレフィックスで統合ファイルとレベル別ファイルの全部を開き、
 // 静的フィールド app と追加フィールドを全行に付けることを固定する。
 //
-// MCP サブコマンドはこの経路で logs/gkill_mcp_<kind>*.log へ書く。接頭辞の付け忘れが1ファイルでもあると、
+// MCP サブコマンドはこの経路で logs/gkill_mcp_<kind>*.log へ書く。プレフィックスの付け忘れが1ファイルでもあると、
 // gkill 本体の gkill_error.log へ MCP の行が混ざり、どちらの障害か読めなくなる。
 func TestInitNamedUsesPrefixForEveryFile(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -74,14 +74,14 @@ func TestInitNamedUsesPrefixForEveryFile(t *testing.T) {
 	if got := strings.Count(string(merged), "named routing test"); got != len(levels) {
 		t.Errorf("統合ファイルの行数 = %d, want %d", got, len(levels))
 	}
-	// 本体の gkill*.log は1つも作られない（接頭辞の付け忘れの検出）。
+	// 本体の gkill*.log は1つも作られない（プレフィックスの付け忘れの検出）。
 	entries, err := os.ReadDir(tmpDir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
 		if !strings.HasPrefix(entry.Name(), "gkill_mcp_read") {
-			t.Errorf("接頭辞の無いファイルが作られた: %s", entry.Name())
+			t.Errorf("プレフィックスの無いファイルが作られた: %s", entry.Name())
 		}
 	}
 }

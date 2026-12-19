@@ -1,10 +1,10 @@
 package reps
 
-// H-07: 型別の単体取得 GetXxx(id, nil) が「最新版」を返すことを固定する。
+// H-07: 型別の単体取得 GetXxx(id, nil) が「最新版」を返すことを確かめる。
 //
 // GenerateFindSQLCommon は query.OnlyLatestData を読まず、引数の onlyLatestData しか見ない。
 // 各実装はここを false で固定したまま `return &xxx[0], nil` していたため、updateTime 未指定の
-// とき **そのIDの全バージョンを無順序に読んで格納順の先頭**（多くの場合いちばん古い版）を
+// とき **そのIDの全バージョンを無順序に読んで格納順の先頭**（多くの場合いちばん古いバージョン）を
 // 返していた。GetKyou では既に修正済み（get_kyou_latest_version_test.go）で、本テストは
 // 型別 GetXxx への水平展開を守る。
 //
@@ -12,7 +12,7 @@ package reps
 // 未カバー（コード修正は適用済み・build で検証済み）:
 //   - re_kyou の GetReKyou（ターゲット解決を伴い、raw 側は *GkillRepositories を要する）
 //   - idf の cached（cached IDF の共通ヘルパが無い）
-//   - git_commit_log の cached（同一IDの2版を git ディレクトリで作るのが煩雑）
+//   - git_commit_log の cached（同一IDの2つのバージョンを git ディレクトリで作るのが煩雑）
 
 import (
 	"context"
@@ -26,14 +26,14 @@ func TestGetTypedGetterReturnsLatestVersion(t *testing.T) {
 	base := time.Date(2026, 8, 1, 10, 0, 0, 0, time.Local)
 	newer := base.Add(time.Hour)
 
-	// assertVersions は「未指定で最新版・指定でその版」を確認する共通アサート。
+	// assertVersions は「未指定で最新版・指定でそのバージョン」を確認する共通アサート。
 	assertVersions := func(t *testing.T, latestUpdate, oldUpdate time.Time) {
 		t.Helper()
 		if !latestUpdate.Equal(newer) {
 			t.Errorf("GetXxx(id, nil) が最新版を返していない: got %v, want %v", latestUpdate, newer)
 		}
 		if !oldUpdate.Equal(base) {
-			t.Errorf("GetXxx(id, &base) が指定版を返していない: got %v, want %v", oldUpdate, base)
+			t.Errorf("GetXxx(id, &base) が指定したバージョンを返していない: got %v, want %v", oldUpdate, base)
 		}
 	}
 

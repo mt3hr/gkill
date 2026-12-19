@@ -136,7 +136,7 @@ func TestEmbedStopsWhenCanceled(t *testing.T) {
 	}
 }
 
-// TestLoadRejectsBrokenModel は、壊れたモデルや形の違うモデルを、でたらめな結果を返さずに断ることを確かめる。
+// TestLoadRejectsBrokenModel は、破損したモデルや形の違うモデルを、でたらめな結果を返さずに拒否することを確かめる。
 func TestLoadRejectsBrokenModel(t *testing.T) {
 	replace := func(old string, new string) func([]byte) []byte {
 		return func(b []byte) []byte {
@@ -191,7 +191,7 @@ func TestLoadRejectsBrokenModel(t *testing.T) {
 				_ = model.Close()
 				t.Fatal("broken model was loaded")
 			}
-			// 開いたままにすると Windows ではファイルを消せない（t.TempDir の後始末が落ちる）
+			// 開いたままにすると Windows ではファイルを消せない（t.TempDir の後始末が失敗する）
 		})
 	}
 }
@@ -202,7 +202,7 @@ func TestEncodeKeepsEndMarkerWhenTruncated(t *testing.T) {
 	if len(ids) != 10 || ids[0] != 1 || ids[9] != 2 {
 		t.Errorf("ids = %v", ids)
 	}
-	// 壊れた UTF-8 でも止まらない
+	// 不正な UTF-8 でも止まらない
 	if ids := model.tokenizer.encode("\xff\xfe買い物", 1, 2, 100); len(ids) < 3 {
 		t.Errorf("ids = %v", ids)
 	}

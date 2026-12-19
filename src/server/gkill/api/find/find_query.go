@@ -4,7 +4,7 @@
 // documents/adr/0106-find-query-null-semantics.md
 package find
 
-// 編集前に読む: .claude/skills/gkill-find-query/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-find-query/SKILL.md（この領域で必ず守る条件をまとめたもの）
 
 import (
 	"strings"
@@ -75,11 +75,11 @@ type FindQuery struct {
 	// JSONには出しません（クライアントから指定させる項目ではないため）。
 	ExcludeURLogThumbnailImage bool `json:"-"`
 
-	// WordsSkipIDMatch は肯定語（Words）で ID 列を照合しないことを指示します。
+	// WordsSkipIDMatch は肯定語（Words）で ID 列を見ないことを指示します。
 	//
 	// 通常の肯定語は「対象列に含む OR ID が語で始まる」で、除外語は ID を見ない。
-	// 除外語を含む記録を落とすために除外語を**肯定語として**再検索する内部クエリ
-	// （find_filter.go の除外語の再検査）では、この旗が無いと「ID が除外語で始まる記録」まで
+	// 除外語を含む記録を除外するために除外語を**肯定語として**再検索する内部クエリ
+	// （find_filter.go の除外語の再検査）では、このフラグが無いと「ID が除外語で始まる記録」まで
 	// 除外されて「除外語は ID を見ない」が破れる（`-a` で 1/16 の記録が消える）。
 	//
 	// SQL 側は sqlite3impl.GenerateFindSQLCommon が、Go 側は find_word.MatchLoweredWords に
@@ -89,10 +89,10 @@ type FindQuery struct {
 
 	// RepSelectionDataTypes は検索するrepを「この data_type を出しうるもの」に絞ることを指示します。
 	//
-	// MCP の gkill_get_kyous の data_types（エンティティ名を射影へ展開済み）を載せます。
+	// MCP の gkill_get_kyous の data_types（エンティティ名を検索結果の data_type へ展開済み）を載せます。
 	// data_types は検索結果に後から掛ける絞り込みなので、以前は git の記録だけ欲しくても
 	// kmemo・IDF・ReKyou・プラグイン（stdio）まで全部検索していました。
-	// 落とすのは「出しえない rep」だけで、後段の絞り込み（applyMCPDataTypesFilter）は残すので、結果は変わりません。
+	// 外すのは「出しえない rep」だけで、あとの絞り込み（applyMCPDataTypesFilter）は残すので、結果は変わりません。
 	// 判定は api/find_filter_data_types.go。nil は「絞らない」。
 	//
 	// rep_types（Web の Mi 画面が頼る和集合の指定）とは別物で、そちらの意味は変えません。
@@ -100,14 +100,14 @@ type FindQuery struct {
 	RepSelectionDataTypes []string `json:"-"`
 }
 
-// WithNormalizedWords は Words / NotWords / TimeIsWords / TimeIsNotWords の各語から前後の空白を落とし、
+// WithNormalizedWords は Words / NotWords / TimeIsWords / TimeIsNotWords の各語から前後の空白を取り除き、
 // 空になった語を捨てた浅いコピーを返します（find_word.NormalizeWords。nil は nil のまま、非nil は空でも非nil のまま）。
 //
 // Kyou 検索の入口（FindFilter.FindKyous）で1回だけ通します。空文字の語を通すと SQL の LIKE '%%' が
-// 全件に一致し、除外語なら全件が消える。画面のパーサは空語を作らないが、MCP や API の直叩きでは届く。
+// 全件に一致し、除外語なら全件が消える。画面のパーサは空語を作らないが、MCP や API を直接呼び出すと届く。
 //
 // 呼び出し元の FindQuery とそのスライスは書き換えません（query は共有されるため。
-// dao/reps/shared_find_query_mutation_test.go の約束）。
+// dao/reps/shared_find_query_mutation_test.go で確認している）。
 func (q *FindQuery) WithNormalizedWords() *FindQuery {
 	copied := *q
 	copied.Words = find_word.NormalizeWords(q.Words)
@@ -127,13 +127,13 @@ func (q *FindQuery) WithNormalizedWords() *FindQuery {
 //
 // 意味検索は、ほかの条件で残った記録を近い順に上位だけへ絞る（api/semantic_search）。rep の検索には掛からない。
 // **検索条件を内部で使い回すところでは SemanticText を nil にすること。** 上位何件かは一緒に検索した範囲で
-// 変わるので、別の範囲で掛け直すと、残るはずの記録が落ちる。
+// 変わるので、別の範囲で掛け直すと、残るはずの記録が除外される。
 func (q *FindQuery) HasSemanticFilter() bool {
 	return q.SemanticText != nil && strings.TrimSpace(*q.SemanticText) != ""
 }
 
 // HasWordFilter はキーワード検索グループが有効かを返す。
-// Words / NotWords のどちらかが非nilなら有効（両方空スライスならSQL条件なし=素通し）。
+// Words / NotWords のどちらかが非nilなら有効（両方空スライスならSQL条件なし=絞り込まない）。
 func (q *FindQuery) HasWordFilter() bool {
 	return q.Words != nil || q.NotWords != nil
 }

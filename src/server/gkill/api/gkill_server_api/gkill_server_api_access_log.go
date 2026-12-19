@@ -59,15 +59,15 @@ func (rr *responseRecorder) WriteHeader(code int) {
 	rr.ResponseWriter.WriteHeader(code)
 }
 
-// Unwrap は http.ResponseController がラッパ越しに SetReadDeadline 等へ届くための口です。
-// これが無いと wrapNoAuthCapped の読み取り期限が本番の全経路で静かに効かなくなります
+// Unwrap は http.ResponseController がラッパ越しに SetReadDeadline 等へ届くためのメソッドです。
+// これが無いと wrapNoAuthCapped の読み取り期限が本番の全経路で、エラーも出ずに働かなくなります
 // (auth_middleware_capped_test.go が検査)。
 func (rr *responseRecorder) Unwrap() http.ResponseWriter {
 	return rr.ResponseWriter
 }
 
 // 静的検査用: Unwrap を満たしていること。http.ResponseController が Unwrap の鎖で
-// 底の *http.response へ届く必要があり、欠けると読み取り期限が本番経路でだけ静かに無効になる。
+// 元の *http.response へ届く必要があり、欠けると読み取り期限が本番経路でだけ、エラーも出ずに無効になる。
 var _ interface{ Unwrap() http.ResponseWriter } = (*responseRecorder)(nil)
 
 // ---------------------------------------------------------------------------
@@ -83,7 +83,7 @@ func (g *GkillServerAPI) accessLogMiddleware(next http.Handler) http.Handler {
 
 		next.ServeHTTP(rec, r.WithContext(ctx))
 
-		// 利用者由来の値（接続元・メソッド・利用者ID）は改行を落としてから載せる（ログ注入対策）。
+		// 利用者由来の値（接続元・メソッド・利用者ID）は改行を取り除いてから載せる（ログ注入対策）。
 		// path は %q で引用する。どちらも「この関数の中で」行うこと: ヘルパ関数に包むと
 		// 静的解析（CodeQL go/log-injection）がサニタイザと認識せず、同じ指摘が再発する。
 		remoteAddr := strings.ReplaceAll(strings.ReplaceAll(extractIP(r.RemoteAddr), "\r", ""), "\n", "")

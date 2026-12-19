@@ -53,7 +53,7 @@ func TestDetectOSLanguage(t *testing.T) {
 		{"android は getprop を見る", "android", nil, nil, list("ko-KR"), "ko"},
 		{"linux は LC_ALL を LANG より先に見る", "linux", map[string]string{"LC_ALL": "de_DE.UTF-8", "LANG": "ja_JP.UTF-8"}, nil, nil, "de"},
 		{"C と POSIX は指定なしとして飛ばす", "linux", map[string]string{"LC_ALL": "C", "LANG": "C.UTF-8", "LANGUAGE": "es:en"}, nil, nil, "es"},
-		{"対応外の言語は英語に倒し、弱い指定は見ない", "linux", map[string]string{"LC_ALL": "pt_BR.UTF-8", "LANG": "ja_JP.UTF-8"}, nil, nil, "en"},
+		{"対応外の言語は英語にし、優先度の低い指定は見ない", "linux", map[string]string{"LC_ALL": "pt_BR.UTF-8", "LANG": "ja_JP.UTF-8"}, nil, nil, "en"},
 		{"何も無ければ英語", "linux", nil, nil, nil, "en"},
 	}
 	for _, c := range cases {

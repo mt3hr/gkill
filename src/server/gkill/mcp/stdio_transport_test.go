@@ -4,7 +4,7 @@ package mcp
 //
 // stdio_e2e_test.go は子プロセスを立てて端から端まで見るが、あちらは「どう届くか」を選べない。
 // NDJSON の行と Content-Length 枠が1回の Read にまとまって届くかどうかは OS とタイミング次第で、
-// まとまったときだけ壊れる実装だと CI だけが落ちる。ここでは届き方を固定して判定を確かめる。
+// まとまったときだけ正しく動かない実装だと、CI だけが失敗する。ここでは届き方を固定して判定を確かめる。
 
 import (
 	"bytes"
@@ -34,10 +34,10 @@ func (r *oneChunkReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// runStdioInput は入力を流し、stdout へ出た NDJSON の行と stderr を返す。
+// runStdioInput は入力を渡し、stdout へ出た NDJSON の行と stderr を返す。
 func runStdioInput(t *testing.T, input string, oneChunk bool) ([]string, string) {
 	t.Helper()
-	// ping はサーバへ往復しないので、gkill へは繋がらない構成でよい。
+	// ping はサーバと通信しないので、gkill へは繋がらない構成でよい。
 	client := NewGkillClient(ClientConfig{BaseURL: "http://127.0.0.1:1", UserID: "testuser", PasswordSha256: goldenPasswordSha256, Locale: "ja"})
 	server := NewReadServer(client, nil)
 	var out, errOut bytes.Buffer
@@ -65,7 +65,7 @@ func lspFrame(body string) string {
 }
 
 // NDJSON の通知のうしろに Content-Length 枠が続き、同じチャンクで届いても両方処理される。
-// 先に "\r\n\r\n" を探す実装だと、通知の行ごと1つのヘッダ塊と見なして両方落としていた
+// 先に "\r\n\r\n" を探す実装だと、通知の行ごと1つのヘッダのまとまりと見なして両方を失っていた
 // （stderr に invalid content-length header が出て、ping の応答が返らない）。
 func TestStdioOnDataHandlesNdjsonFollowedByContentLengthInOneChunk(t *testing.T) {
 	input := `{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n" +
@@ -122,11 +122,11 @@ func TestStdioOnDataDropsJunkLineAndKeepsGoing(t *testing.T) {
 	}
 }
 
-// 壊れた Content-Length は警告して捨てる（従来どおり）。
+// 不正な Content-Length は警告して捨てる（従来どおり）。
 func TestStdioOnDataWarnsOnBrokenContentLength(t *testing.T) {
 	input := "Content-Length: いくつか\r\n\r\n{}"
 	_, stderr := runStdioInput(t, input, true)
 	if !strings.Contains(stderr, "invalid content-length header") {
-		t.Errorf("壊れたヘッダの警告が出ていない: %s", stderr)
+		t.Errorf("不正なヘッダの警告が出ていない: %s", stderr)
 	}
 }

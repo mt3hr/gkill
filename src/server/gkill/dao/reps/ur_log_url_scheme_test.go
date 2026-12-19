@@ -2,7 +2,7 @@ package reps
 
 import "testing"
 
-// TestIsAllowedURLogURL は、ブックマークの URL として保存してよいかの判定を固定する。
+// TestIsAllowedURLogURL は、ブックマークの URL として保存してよいかの判定を確かめる。
 // 画面はこの URL をリンクにして開くので、javascript: / data: などが通ると、押した利用者のセッションで
 // スクリプトが動く。ブラウザは先頭の空白・制御文字やスキームの中のタブを取り除いて解釈するので、
 // その形も通さないこと。

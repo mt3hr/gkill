@@ -5,14 +5,14 @@ import "net/http"
 // HTTPStatusOf は GkillError のエラーコードに対応する HTTP ステータスを返します。
 //
 // 表に無いコードは 0 を返します。0 は「まだ分類していない」の意味で、
-// http_status_test.go が error_codes.go をソース走査して 0 のコードを落とすので、
+// http_status_test.go が error_codes.go をソーススキャンして 0 のコードがあれば失敗するので、
 // エラーコードを足した人は必ずここへも1行足すことになります。
 //
-// 分類は名前の規則から機械的には導けません。error_codes.go の語彙には
+// 分類は名前の規則から機械的には導けません。error_codes.go の定数名には
 // Forbidden / Unauthorized / Denied / Permission が1件も無く、Invalid* が 400 と 500 に
-// 跨り、NotFound* が 401 と 404 に跨るためです。だから推論ではなく表にしてあります。
+// 分かれ、NotFound* が 401 と 404 に分かれるためです。だから推論ではなく表にしてあります。
 //
-// **Invalid*ResponseDataError（応答のエンコード失敗）だけは、割り当てた 500 が実際には効きません。**
+// **Invalid*ResponseDataError（応答のエンコード失敗）だけは、割り当てた 500 が実際には使われません。**
 // あのコードが積まれるのは json.NewEncoder(w).Encode(response) が失敗したときで、
 // その時点ではステータス行がもう送出済みだからです。表に入れてあるのは網羅性のためです。
 func HTTPStatusOf(errorCode string) int {
@@ -22,7 +22,7 @@ func HTTPStatusOf(errorCode string) int {
 // HTTPStatusForErrors は errors 配列全体から応答の HTTP ステータスを決めます。
 //
 // 空(または nil)なら 200。複数あるときは statusPriority の順で最も重いものを選びます。
-// 表に無いコードは 500 として扱います(分類漏れを 200 で握り潰さないため)。
+// 表に無いコードは 500 として扱います(分類漏れを 200 で無視しないため)。
 func HTTPStatusForErrors(errs []*GkillError) int {
 	best := http.StatusOK
 	bestRank := -1
@@ -71,7 +71,7 @@ func statusRank(status int) int {
 	return 0
 }
 
-// errorCodeHTTPStatus はエラーコードと HTTP ステータスの対応表(正本)です。
+// errorCodeHTTPStatus はエラーコードと HTTP ステータスの対応表(基準)です。
 //
 // キーは error_codes.go の定数そのものです(定数の値が ERR 番号なので、
 // 定数名で書いておけばリネームに追随します)。行末のコメントは grep 用の番号です。
@@ -252,7 +252,7 @@ var errorCodeHTTPStatus = map[string]int{
 	AlreadyExistNotificationError:          http.StatusConflict, // ERR000276
 	AlreadyExistKCError:                    http.StatusConflict, // ERR000307
 	AlreadyExistMiReKyouError:              http.StatusConflict, // ERR000393
-	// 再送キーの使い回し（同じ idempotency_key で別の本文）。「今の状態（控えてある元の送信）と衝突する」ので 409。
+	// 再送キーの使い回し（同じ idempotency_key で別の本文）。「今の状態（覚えてある元の送信）と衝突する」ので 409。
 	SubmitKFTLTextIdempotencyKeyConflictError: http.StatusConflict, // ERR000423
 	SkillFileAlreadyExistsError:               http.StatusConflict, // ERR000436
 	SkillRevisionConflictError:                http.StatusConflict, // ERR000437
@@ -270,7 +270,7 @@ var errorCodeHTTPStatus = map[string]int{
 	LoginRateLimitError: http.StatusTooManyRequests, // ERR000374
 
 	// ---- 500 Internal Server Error — サーバ側の失敗 ----
-	// 取得・追加・更新・削除の処理失敗と、応答エンコード失敗。分類の既定値でもある。
+	// 取得・追加・更新・削除の処理失敗と、応答エンコード失敗。分類のデフォルト値でもある。
 	AccountLoginInternalServerError:                                  http.StatusInternalServerError, // ERR000006
 	AccountInvalidLoginResponseDataError:                             http.StatusInternalServerError, // ERR000007
 	AccountInvalidLogoutResponseDataError:                            http.StatusInternalServerError, // ERR000009

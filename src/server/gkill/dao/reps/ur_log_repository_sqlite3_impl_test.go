@@ -106,7 +106,7 @@ func TestURLogGetHistories(t *testing.T) {
 
 // URLogは検索対象列が URL / TITLE / DESCRIPTION の3つあります。
 // and検索が「語ごとにAND・列どうしはOR」でなく「全列に含む」になっていたころは、
-// URLにしか語を含まないブックマークがand検索から落ちていました。
+// URLにしか語を含まないブックマークがand検索から漏れていました。
 func TestURLogFindKyous_WordsAndAcrossColumns(t *testing.T) {
 	repo := newTempURLogRepo(t)
 	ctx := context.Background()

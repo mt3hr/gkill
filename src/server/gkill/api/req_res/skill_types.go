@@ -8,10 +8,10 @@ type SkillInfo struct {
 	Description string    `json:"description"`
 	UpdatedTime time.Time `json:"updated_time"`
 	FileCount   int       `json:"file_count"`
-	// InvalidReason は SKILL.md が無い・frontmatter が壊れている等の理由。正常なら空。
+	// InvalidReason は SKILL.md が無い・frontmatter が不正等の理由。正常なら空。
 	InvalidReason string `json:"invalid_reason"`
 	// Frontmatter と Files は include_manifest を立てたときだけ返る（MCP の Skills 拡張用）。
-	// Frontmatter は SKILL.md の frontmatter の全項目。壊れている・JSON で表せないなら欄ごと無い。
+	// Frontmatter は SKILL.md の frontmatter の全項目。不正・JSON で表せないなら欄ごと無い。
 	Frontmatter map[string]any   `json:"frontmatter,omitempty"`
 	Files       []*SkillFileInfo `json:"files,omitempty"`
 }
@@ -60,6 +60,6 @@ type SkillReplacePlan struct {
 	Removed []string `json:"removed"`
 	Changed []string `json:"changed"`
 	Ignored []string `json:"ignored"`
-	// ManifestOnly は SKILL.md 単体のアップロードだった印。既存の付属ファイルは残る（Removed は常に空）。
+	// ManifestOnly は SKILL.md 単体のアップロードだったことを表す。既存の付属ファイルは残る（Removed は常に空）。
 	ManifestOnly bool `json:"manifest_only"`
 }

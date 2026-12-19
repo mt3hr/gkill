@@ -37,10 +37,10 @@ import (
 
 // thumbMode はサムネイルを指定の箱（w×h）へどう合わせるか。
 //
-// 既定は切り抜き（thumbModeCrop）。Web の一覧・一括生成・HTML 出力の鍵はこれを前提にしているので、
-// 既定は変えない（変えると既存のキャッシュ名のまま中身が食い違い、作り直しは利用者ごとに数十万件）。
+// デフォルトは切り抜き（thumbModeCrop）。Web の一覧・一括生成・HTML 出力のキーはこれを前提にしているので、
+// デフォルトは変えない（変えると既存のキャッシュ名のまま中身が食い違い、作り直しは利用者ごとに数十万件）。
 // 収める（thumbModeFit）は `?thumb=WxH&thumb_mode=fit` のときだけで、MCP が画像を AI へ渡すときに使う
-// （写真の端を落とすと、写っているものを数え漏らす）。経緯は ADR-0226。
+// （写真の端を切り落とすと、写っているものを数え漏らす）。経緯は ADR-0226。
 type thumbMode int
 
 const (
@@ -54,7 +54,7 @@ const (
 const thumbModeQueryKey = "thumb_mode"
 
 // parseThumbMode はクエリの thumb_mode を読む。空と "crop" は切り抜き、"fit" は収める。
-// それ以外は ok=false（サイズの指定が不正なときと同じく、呼び出し元は原本へ倒す）。
+// それ以外は ok=false（サイズの指定が不正なときと同じく、呼び出し元は原本を使う）。
 func parseThumbMode(s string) (thumbMode, bool) {
 	switch s {
 	case "", "crop":
@@ -89,17 +89,17 @@ type ThumbGenerator interface {
 	GenerateThumbCacheFor(ctx context.Context, rel string, st os.FileInfo, isVideo bool, w int, h int) error
 
 	// ThumbCacheName はリポジトリ内の相対パスとファイルサイズから、キャッシュのファイル名を返します。
-	// CachedThumbNames が返す集合と突き合わせるために使います。
+	// CachedThumbNames が返す集合と比べるために使います。
 	ThumbCacheName(rel string, size int64, w int, h int) string
 
-	// CachedThumbNames は生成済みサムネイルのファイル名の集合と、生成に失敗した印の
+	// CachedThumbNames は生成済みサムネイルのファイル名の集合と、生成に失敗したマークの
 	// ついているファイル名の集合を、ディレクトリ1回の列挙で返します。
-	// failed の名前は印の接尾辞（.failed）を剥いだもので、generated と同じ形です。
+	// failed の名前はマークのサフィックス（.failed）を除いたもので、generated と同じ形です。
 	// キャッシュディレクトリがまだ無いときはどちらも空の集合を返します（エラーにしません）。
 	//
 	// 1件ずつ os.Stat すると数万件のリポジトリで数十秒かかるものが、
-	// 1回の列挙なら数十ミリ秒で済みます。失敗の印も同じ列挙から取れるので、
-	// 一括生成は印のある対象を goroutine へ投入せずに済みます。
+	// 1回の列挙なら数十ミリ秒で済みます。失敗のマークも同じ列挙から取れるので、
+	// 一括生成はマークのある対象を goroutine へ投入せずに済みます。
 	CachedThumbNames() (generated map[string]struct{}, failed map[string]struct{}, err error)
 }
 
@@ -182,7 +182,7 @@ func (t *thumbFileServer) GenerateThumbCache(ctx context.Context, queryURL strin
 }
 
 // GenerateThumbCacheFor はURLを介さずにサムネイルキャッシュを生成します。
-// 契約は ThumbGenerator.GenerateThumbCacheFor を参照。一括生成は切り抜き（Web の一覧と同じ形）だけを作る。
+// 仕様は ThumbGenerator.GenerateThumbCacheFor を参照。一括生成は切り抜き（Web の一覧と同じ形）だけを作る。
 func (t *thumbFileServer) GenerateThumbCacheFor(ctx context.Context, rel string, st os.FileInfo, isVideo bool, tw int, th int) error {
 	return t.generateThumbCacheFor(ctx, rel, st, isVideo, tw, th, thumbModeCrop)
 }
@@ -208,8 +208,8 @@ func (t *thumbFileServer) generateThumbCacheFor(ctx context.Context, rel string,
 		return nil
 	}
 
-	// 生成に失敗した印があれば、二度と挑まない。
-	// 印が無いと、デコードできないファイルは一括生成のたびに全件やり直しになる。
+	// 生成に失敗したマークがあれば、二度と生成を試みない。
+	// マークが無いと、デコードできないファイルは一括生成のたびに全件やり直しになる。
 	// 消したいときは clear_cache thumb <利用者ID>（キャッシュディレクトリごと消える）。
 	if hasFailedMarker(thumbPath + thumbFailedMarkerSuffix) {
 		return nil
@@ -244,8 +244,8 @@ func (t *thumbFileServer) generateThumbCacheFor(ctx context.Context, rel string,
 	return nil
 }
 
-// CachedThumbNames は生成済みサムネイルのファイル名の集合と、失敗の印のある名前の集合を返します。
-// 契約は ThumbGenerator.CachedThumbNames を参照。
+// CachedThumbNames は生成済みサムネイルのファイル名の集合と、失敗のマークのある名前の集合を返します。
+// 仕様は ThumbGenerator.CachedThumbNames を参照。
 func (t *thumbFileServer) CachedThumbNames() (map[string]struct{}, map[string]struct{}, error) {
 	generated := map[string]struct{}{}
 	failed := map[string]struct{}{}
@@ -262,12 +262,12 @@ func (t *thumbFileServer) CachedThumbNames() (map[string]struct{}, map[string]st
 		if entry.IsDir() {
 			continue
 		}
-		// 失敗の印は「生成済み」ではない。generated へ混ぜると、
+		// 失敗のマークは「生成済み」ではない。generated へ混ぜると、
 		// 一括生成側が「サムネイルがある」と誤認して数を取り違える。
-		// 別の集合で返し、一括生成側が印のある対象を投入前に外せるようにする。
-		// HTTP 経路は GenerateThumbCacheFor / ServeHTTP の入口で印を見る。
+		// 別の集合で返し、一括生成側がマークのある対象を投入前に外せるようにする。
+		// HTTP 経路は GenerateThumbCacheFor / ServeHTTP の入口でマークを見る。
 		if name, ok := strings.CutSuffix(entry.Name(), thumbFailedMarkerSuffix); ok {
-			// ffmpeg を入れる前に付いた印は効かない（failedMarkerValidSince）。どちらの集合にも入れず、もう一度挑ませる
+			// ffmpeg を入れる前に付いたマークは無効にする（failedMarkerValidSince）。どちらの集合にも入れず、もう一度生成を試みる
 			if info, err := entry.Info(); err != nil || isFailedMarkerInForce(info, failedValidSince) {
 				failed[name] = struct{}{}
 			}
@@ -303,7 +303,7 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// 動画サムネのリクエストの場合
 	isVideo := r.URL.Query().Get("is_video") == "true"
 
-	// 合わせ方。知らない値はサイズの指定が不正なときと同じく原本へ倒す
+	// 合わせ方。未対応の値はサイズの指定が不正なときと同じく原本を使う
 	mode, ok := parseThumbMode(r.URL.Query().Get(thumbModeQueryKey))
 	if !ok {
 		t.base.ServeHTTP(w, r)
@@ -340,12 +340,12 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 生成に失敗した印があれば、二度と挑まない。
-	// 印が無いと、デコードできないファイルは表示のたびに
+	// 生成に失敗したマークがあれば、二度と生成を試みない。
+	// マークが無いと、デコードできないファイルは表示のたびに
 	// EXIFパース + Decode + ffmpeg をやり直すことになる。
 	if hasFailedMarker(thumbPath + thumbFailedMarkerSuffix) {
 		if isVideo {
-			// 動画posterは原本へフォールバックすると Content-Type が壊れる（下と同じ理由）。
+			// 動画posterは原本へフォールバックすると Content-Type が実際の中身と合わなくなる（下と同じ理由）。
 			http.Error(w, "thumb generation failed", http.StatusInternalServerError)
 			return
 		}
@@ -376,7 +376,7 @@ func (t *thumbFileServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if genErr != nil {
 		markThumbFailed(r.Context(), thumbPath, genErr)
-		// thumb要求（特に動画poster）は、動画本体へフォールバックすると Content-Type が壊れる。
+		// thumb要求（特に動画poster）は、動画本体へフォールバックすると Content-Type が実際の中身と合わなくなる。
 		// 画像は既存挙動維持でフォールバックする。
 		if isVideo {
 			http.Error(w, genErr.Error(), http.StatusInternalServerError)
@@ -444,9 +444,9 @@ func cleanRelURLPath(p string) (string, bool) {
 // rootDir 自身（rel が "." や "" や "foo/.." のとき）も ok=false にする。
 // 呼び出し元は6箇所ともファイル1件のパスを求めており、ディレクトリ自身を指すパスを
 // 受け取っても書き込みにも配信にも使えない（アップロードなら os.Rename が
-// ディレクトリを潰そうとして失敗し、配信なら中身の無いパスを返す）。
+// ディレクトリを上書きしようとして失敗し、配信なら中身の無いパスを返す）。
 // ZIP展開のディレクトリエントリだけは以前 ok=true で MkdirAll に渡っていたが、
-// 対象は展開先そのもので既に存在するため、弾いても実質no-opになる。
+// 対象は展開先そのもので既に存在するため、拒否しても実質no-opになる。
 //
 // この「rootDir 自身は許可しない」は CodeQL 対策も兼ねる。
 // go/path-injection は strings.HasPrefix によるガードはバリアとして認識するが、
@@ -465,17 +465,17 @@ func SecureJoin(rootDir, rel string) (string, bool) {
 	return "", false
 }
 
-// thumbFailedMarkerSuffix はサムネイル生成に失敗した印のファイル名につく接尾辞。
+// thumbFailedMarkerSuffix はサムネイル生成に失敗したマークのファイル名につくサフィックス。
 const thumbFailedMarkerSuffix = ".failed"
 
-// markThumbFailed はサムネイル生成に失敗した印を残します。
+// markThumbFailed はサムネイル生成に失敗したマークを残します。
 //
-// ctx が切れているときは印を残しません。HTTP経由ではブラウザが待ちきれずに
-// 接続を切ると ffmpeg も一緒に落ちるので、それを恒久的な失敗として焼いてはいけません。
+// ctx が切れているときはマークを残しません。HTTP経由ではブラウザが待ちきれずに
+// 接続を切ると ffmpeg も一緒に終了するので、それを恒久的な失敗として記録してはいけません。
 // 互換動画側の markCompatFailed と同じ判断です。
 //
 // ffmpeg / ffprobe がそもそも無いときも残しません。環境が変われば作れるようになるものを
-// 焼くと、ffmpeg を入れ直しても二度と生成されなくなります（errFFToolsNotAvailable を参照）。
+// マークを付けると、ffmpeg を入れ直しても二度と生成されなくなります（errFFToolsNotAvailable を参照）。
 func markThumbFailed(ctx context.Context, thumbPath string, cause error) {
 	if ctx.Err() != nil {
 		return
@@ -495,14 +495,14 @@ func markThumbFailed(ctx context.Context, thumbPath string, cause error) {
 }
 
 // ThumbCacheName はキャッシュのファイル名を返します。
-// 契約は ThumbGenerator.ThumbCacheName を参照。一括生成と突き合わせる名前なので、切り抜きの名前を返す。
+// 仕様は ThumbGenerator.ThumbCacheName を参照。一括生成で比べる名前なので、切り抜きの名前を返す。
 func (t *thumbFileServer) ThumbCacheName(rel string, size int64, w int, h int) string {
 	return thumbCacheNameFor(rel, size, w, h, thumbModeCrop)
 }
 
 // thumbCacheNameFor は合わせ方ごとのキャッシュのファイル名を返します。
 //
-// 切り抜きの名前は導入時から変えていない（変えると全利用者のキャッシュを作り直すことになる。ADR-0222）。
+// 切り抜きの名前は最初のバージョンから変えていない（変えると全利用者のキャッシュを作り直すことになる。ADR-0222）。
 // 収めるものだけ `_fit` を足して別のファイルにする。同じ名前を共有すると、先に作られた方が
 // もう一方の要求にも返り続け、ETag（名前そのもの）も同じなのでブラウザも 304 で古い形を使い続ける。
 func thumbCacheNameFor(rel string, size int64, w int, h int, mode thumbMode) string {
@@ -548,10 +548,10 @@ var thumbTmpSeq atomic.Uint64
 // thumbTmpPath は書きかけのサムネイルを置く一時ファイルのパスを返します。
 //
 // プロセスIDと連番を挟むのは、**同じサムネイルを複数のプロセスが同時に作りうる**ため。
-// サーバ本体・MCPサーバ・generate_thumb_cache は別プロセスで同じキャッシュ置き場を共有していて、
+// サーバ本体・MCPサーバ・generate_thumb_cache は別プロセスで同じキャッシュの保存先を共有していて、
 // singleflight はプロセスの中しかまとめられない。固定名の `.tmp` を共有すると、
-// 片方の os.Rename がもう片方の消した tmp を掴んで失敗し、
-// 実際には作れるサムネイルに失敗の印が焼かれる。
+// 片方の os.Rename がもう片方の消した tmp を対象にして失敗し、
+// 実際には作れるサムネイルに失敗のマークが付く。
 func thumbTmpPath(dstPath string) string {
 	return fmt.Sprintf("%s.%d.%d.tmp", dstPath, os.Getpid(), thumbTmpSeq.Add(1))
 }
@@ -588,22 +588,22 @@ func finalizeExternalThumbOutput(tool, srcPath, tmp, dstPath, toolOutput string)
 	return nil
 }
 
-// ffmpegBaseArgs は ffmpeg を非対話で起こすときに毎回付ける先頭の引数です。
+// ffmpegBaseArgs は ffmpeg を非対話で起動するときに毎回付ける先頭の引数です。
 //
 // -nostdin は「標準入力から対話コマンドを読む」動きを止める。exec.Command の stdin は
-// nil（/dev/null）なので実害は出ていないが、サービス起動や将来の配線の違いで
-// 入力が繋がったときに ffmpeg が黙って待ちに入るのを避ける。
+// nil（/dev/null）なので実害は出ていないが、サービス起動や将来の呼び出し方の違いで
+// 入力が繋がったときに ffmpeg がエラーも出さずに入力待ちで止まるのを避ける。
 var ffmpegBaseArgs = []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y"}
 
 // ffmpegThumbArgs は ffmpeg で1フレーム抜き出して縮小する引数列を組み立てます。
 // mode が切り抜きなら箱が埋まるまで縮小して中央を切り抜き、収めるなら箱に収まるまで縮小する（拡大しない）。
 //
-// singleThread のとき、復号（-i の前の -threads）・フィルタ（-filter_threads）・
-// 符号化（出力側の -threads）をすべて1スレッドにする。静止画は1フレームなので
-// フレーム並列は効かず、thumbSem が NumCPU 個のプロセスを同時に走らせる以上、
+// singleThread のとき、デコード（-i の前の -threads）・フィルタ（-filter_threads）・
+// エンコード（出力側の -threads）をすべて1スレッドにする。静止画は1フレームなので
+// フレーム並列は効果がなく、thumbSem が NumCPU 個のプロセスを同時に走らせる以上、
 // 中で NumCPU 本ずつスレッドを立てると NumCPU² のコンテキストスイッチになるだけ。
-// 動画のサムネイルは -ss の先読みで数十〜数百フレームを復号するので、
-// HTTP 経路の待ち時間を優先して復号スレッドは ffmpeg の既定に任せる（フィルタは1で足りる）。
+// 動画のサムネイルは -ss の先読みで数十〜数百フレームをデコードするので、
+// HTTP 経路の待ち時間を優先してデコードスレッドは ffmpeg のデフォルトに任せる（フィルタは1で足りる）。
 func ffmpegThumbArgs(srcPath, tmpPath string, w, h int, seekSec float64, singleThread bool, mode thumbMode) []string {
 	args := append([]string{}, ffmpegBaseArgs...)
 	if seekSec > 0 {
@@ -655,10 +655,10 @@ const ffmpegInputProtocols = "file"
 // 置くだけで開かれ、記録保管場所の外にあるファイルの絵がサムネイルや互換動画に写る。そこで、中身が1つの
 // ファイルで閉じている形式だけを並べる（ADR-0717）。hls / dash / concat / imf / avisynth / vobsub などを足さないこと。
 //
-//   - 1行目は isVideo の拡張子のコンテナ。2行目は、拡張子と中身が違っても読めていた動画の生の列など。
+//   - 1行目は isVideo の拡張子のコンテナ。2行目は、拡張子と中身が違っても読めていたコンテナに入っていない動画ストリームなど。
 //   - 3行目からは静止画。Go と vips で読めない画像がここへ来る。動画の名前の付いた画像もある。
 //
-// **足りない形式はエラーにならず、その動画や画像のサムネイルが黙って作れなくなる。** isVideo / isImage に
+// **足りない形式はエラーにならず、その動画や画像のサムネイルだけが作れなくなる。** isVideo / isImage に
 // 拡張子を足したら、ここにもその形式を足す（idf_ffmpeg_input_formats_test.go が実ファイルで確かめる）。
 const ffmpegInputFormats = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,live_flv,kux,asf,asf_o,ogg,rm,ivr," +
 	"mpegvideo,m4v,h261,h263,h264,hevc,vvc,av1,obu,ivf,vc1,mjpeg,mjpeg_2000,mpjpeg,dv,mxf,wtv,nut,nuv,gif,swf,ty,yuv4mpegpipe," +
@@ -668,7 +668,7 @@ const ffmpegInputFormats = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegt
 
 // ffmpegDecodeFullArgs は ffmpeg で1フレームを原寸のまま JPEG へ書き出す引数列を組み立てます。
 // 常に1スレッド。タイル分割された HEIF は ffmpeg がタイルを貼り合わせる filtergraph を
-// 内部で組むので、-filter_threads がここで効く。
+// 内部で組むので、-filter_threads がここで影響する。
 func ffmpegDecodeFullArgs(srcPath, tmpPath string) []string {
 	args := append([]string{}, ffmpegBaseArgs...)
 	return append(args,
@@ -712,7 +712,7 @@ func runFFmpegThumb(ctx context.Context, srcPath, dstPath string, w, h int, seek
 }
 
 // runFFmpegDecodeFull は ffmpeg で1フレームを原寸のまま JPEG へ書き出します。
-// 縮小フィルタを付けられない入力（タイル分割された HEIF など）のための逃げ道です。
+// 縮小フィルタを付けられない入力（タイル分割された HEIF など）のための代わりの方法です。
 func runFFmpegDecodeFull(ctx context.Context, srcPath, dstPath string) error {
 	ffmpeg, ok := lookupFFMPEG()
 	if !ok {
@@ -739,11 +739,11 @@ func runFFmpegDecodeFull(ctx context.Context, srcPath, dstPath string) error {
 // vipsThumbArgs は `vips thumbnail` の引数列を組み立てます。
 //
 //   - 操作は vipsthumbnail ではなく `vips thumbnail`（libvips 8.5 以降）。EXIF Orientation で
-//     起こすのが既定で、--crop centre は「埋まるまで縮小してから中央を切り抜く」。
-//     vipsthumbnail は版によって回転の既定（--rotate / --no-rotate）が変わった。
-//   - 収める（thumbModeFit）ときは --crop を付けず（既定で箱に収まるまで縮小する）、
-//     --size down で拡大を止める（既定の both は箱より小さい画像を拡大する）。
-//   - 出力の `[Q=<quality>,strip]` は JPEG 品質と、メタデータを落とす指定。
+//     回転するのがデフォルトで、--crop centre は「埋まるまで縮小してから中央を切り抜く」。
+//     vipsthumbnail はバージョンによって回転のデフォルト（--rotate / --no-rotate）が変わった。
+//   - 収める（thumbModeFit）ときは --crop を付けず（デフォルトで枠に収まるまで縮小する）、
+//     --size down で拡大を止める（デフォルトの both は枠より小さい画像を拡大する）。
+//   - 出力の `[Q=<quality>,strip]` は JPEG 品質と、メタデータを除く指定。
 //     回転済みの画素に Orientation タグが残るとブラウザがもう一度回してしまう。
 //   - 出力は絶対パスで渡すこと。相対パスだと vips は入力ファイルの隣（= rep の中身）へ書く。
 func vipsThumbArgs(srcPath, tmpPath string, w, h int, quality int, mode thumbMode) []string {
@@ -762,13 +762,13 @@ func vipsThumbArgs(srcPath, tmpPath string, w, h int, quality int, mode thumbMod
 
 // runVipsThumb は libvips の CLI で静止画のサムネイルを作り、dstPath へ atomic に書きます。
 //
-// JPEG / HEIC は shrink-on-load（JPEG なら DCT の段階で 1/2・1/4・1/8 に縮めて復号）が
-// 効くので、Go の image.Decode で原寸を起こしてから縮小するより数倍速い（12MP の JPEG で 3 倍）。
+// JPEG / HEIC は shrink-on-load（JPEG なら DCT の段階で 1/2・1/4・1/8 に縮めてデコード）が
+// 使えるので、Go の image.Decode で原寸でデコードしてから縮小するより数倍速い（12MP の JPEG で 3 倍）。
 // PNG / WebP には無く、プロセス起動のぶん Go より遅い（generateThumbJpeg が振り分ける）。
 // タイル分割された HEIF も libheif が直接読むので、ffmpeg 経由の原寸 JPEG 書き出しが要らない。
 //
 // 内部の並列度は VIPS_CONCURRENCY=1 で止める。thumbSem が NumCPU 個のプロセスを同時に
-// 走らせるので、各プロセスが NumCPU 本のワーカーを立てると NumCPU² に膨らむ。
+// 走らせるので、各プロセスが NumCPU 本のワーカーを使うと合計が NumCPU² に増える。
 func runVipsThumb(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode) error {
 	vips, ok := lookupVIPS()
 	if !ok {
@@ -852,12 +852,12 @@ func ffprobeDurationSeconds(ctx context.Context, srcPath string) (float64, error
 }
 
 // thumbNativeMaxPixels / thumbNativeMaxPixelsJPEG は、Go で読める形式のうち
-// 「プロセスを起こさず Go で作ったほうが速い」画素数の上限（形式別）。
+// 「プロセスを起動せず Go で作ったほうが速い」画素数の上限（形式別）。
 //
 // vips は起動だけで数十〜百数十ms かかる（DLL の読み込み。Windows の実測では 12MP の JPEG が
-// 百数十ms で、そのうち復号は数十ms）。Go の復号 + 縮小は画素数に比例する（JPEG・WebP とも
-// 1MP あたり数十ms）。JPEG は vips が DCT 段階で 1/8 に縮めて復号する（shrink-on-load）ので
-// vips 側がほぼ定数で、3MP 前後で並ぶ。PNG / WebP / GIF は vips も原寸復号なので
+// 百数十ms で、そのうちデコードは数十ms）。Go のデコード + 縮小は画素数に比例する（JPEG・WebP とも
+// 1MP あたり数十ms）。JPEG は vips が DCT 段階で 1/8 に縮めてデコードする（shrink-on-load）ので
+// vips 側がほぼ定数で、3MP 前後で並ぶ。PNG / WebP / GIF は vips も原寸デコードなので
 // プロセス起動ぶん vips が不利で、4MP のスクリーンショットでも Go のほうが 1〜2 割速い。
 // gkill の主な入力は自動取得の画面のスクリーンショット（WebP、1〜4MP）とスマホの写真（12MP 級）。
 // テストが差し替えられるよう変数にしている。
@@ -875,9 +875,9 @@ func thumbNativeMaxPixelsFor(format string) int64 {
 
 // preferNativeThumbDecode は、そのファイルを vips より先に Go で読むべきかを返します。
 //
-// ヘッダだけ読んで（image.DecodeConfig。画素は復号しない）、Go にデコーダがあり
+// ヘッダだけ読んで（image.DecodeConfig。画素はデコードしない）、Go にデコーダがあり
 // 画素数が形式別の上限以下なら true。Go で読めない形式（HEIC / BMP / TIFF …）や
-// ヘッダが壊れているものは false で、vips → Go → ffmpeg の順になる。
+// ヘッダが破損しているものは false で、vips → Go → ffmpeg の順になる。
 func preferNativeThumbDecode(srcPath string) bool {
 	f, err := os.Open(srcPath)
 	if err != nil {
@@ -891,7 +891,7 @@ func preferNativeThumbDecode(srcPath string) bool {
 	return int64(cfg.Width)*int64(cfg.Height) <= thumbNativeMaxPixelsFor(format)
 }
 
-// generateThumbJpeg は静止画のサムネイルを作ります。経路は3段で、前の段が失敗したら次へ落ちる。
+// generateThumbJpeg は静止画のサムネイルを作ります。経路は3つあり、前の経路が失敗したら次を試す。
 //
 //  1. vips があれば `vips thumbnail`（JPEG / HEIC の shrink-on-load で速い。HEIC も直接読む）
 //  2. Go の image.Decode → 中央切り抜き（収めるときは切らない）→ 縮小 → EXIF 回転 → JPEG（jpeg/png/gif/webp）
@@ -901,8 +901,8 @@ func preferNativeThumbDecode(srcPath string) bool {
 // vips はプロセス起動が要るので、スクリーンショット級の画像では Go のほうが速い。
 //
 // vips が無いのは失敗ではない（logThumbBackends が1行残すだけ）。vips が読めなかった
-// ファイルは Go → ffmpeg で拾い、3段とも失敗したときだけ呼び出し元が印を焼く。
-// そのとき vips のエラー文も包んで返す（印の中身から原因を追えるように）。
+// ファイルは Go → ffmpeg の順に試し、3つとも失敗したときだけ呼び出し元がマークを付ける。
+// そのとき vips のエラー文も包んで返す（マークの中身から原因を追えるように）。
 func generateThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode) error {
 	var vipsErr error
 	if _, hasVIPS := lookupVIPS(); hasVIPS && !preferNativeThumbDecode(srcPath) {
@@ -910,7 +910,7 @@ func generateThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, q
 		if vipsErr == nil {
 			return nil
 		}
-		// ブラウザが待ちきれずに切った ctx で Go 側の復号まで進めない
+		// ブラウザが待ちきれずに切った ctx で Go 側のデコードまで進めない
 		if ctx.Err() != nil {
 			return vipsErr
 		}
@@ -926,10 +926,10 @@ func generateThumbJpeg(ctx context.Context, srcPath, dstPath string, w, h int, q
 
 // generateThumbJpegNative: center-crop → resize → EXIF回転 → jpeg保存（atomic write）
 //
-// image.Decode で読めなかったものは ffmpeg へ落とす。isImage が通す37拡張子のうち
+// image.Decode で読めなかったものは ffmpeg に渡す。isImage が通す37拡張子のうち
 // Go にデコーダがあるのは jpeg/png/gif/webp の4形式だけで、
 // heic/avif/bmp/ico/tiff は必ずそこで失敗する。ffmpeg は拡張子ではなく中身で
-// 形式を決めるので、拡張子が実体と食い違っているファイルもここで拾える。
+// 形式を決めるので、拡張子が実体と食い違っているファイルもここで処理できる。
 func generateThumbJpegNative(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode) error {
 	f, err := os.Open(srcPath)
 	if err != nil {
@@ -962,7 +962,7 @@ func generateThumbJpegNative(ctx context.Context, srcPath, dstPath string, w, h 
 	img, format, err := image.Decode(f)
 	if err != nil {
 		if _, hasFFMPEG := lookupFFMPEG(); !hasFFMPEG {
-			// ffmpeg があれば読めるかもしれない。「このファイルは作れない」と決めつけて印を残さない
+			// ffmpeg があれば読めるかもしれない。「このファイルは作れない」と決めつけてマークを残さない
 			return fmt.Errorf("%w: %w", errFFToolsNotAvailable, err)
 		}
 		return generateThumbViaFFmpeg(ctx, srcPath, dstPath, w, h, quality, mode, err)
@@ -976,7 +976,7 @@ func generateThumbJpegNative(ctx context.Context, srcPath, dstPath string, w, h 
 	return writeThumbFromImage(img, dstPath, w, h, quality, orient, mode)
 }
 
-// generateThumbViaFFmpeg は image.Decode で読めなかった画像を ffmpeg で起こします。
+// generateThumbViaFFmpeg は image.Decode で読めなかった画像を ffmpeg でデコードします。
 // decodeErr は Go 側のデコード失敗で、ffmpeg でも作れなかったときに包んで返します。
 func generateThumbViaFFmpeg(ctx context.Context, srcPath, dstPath string, w, h int, quality int, mode thumbMode, decodeErr error) error {
 	// まずは縮小まで ffmpeg の中で済ませる。プロセス1回で終わるので速い
@@ -1108,7 +1108,7 @@ func applyExifOrientation(src image.Image, orient int) image.Image {
 	}
 	d := image.NewNRGBA(image.Rect(0, 0, dw, dh))
 
-	// src を走査して dst へ転送（1回だけなのでシンプル優先）
+	// src をスキャンして dst へ転送（1回だけなのでシンプル優先）
 	for y := range sh {
 		for x := range sw {
 			si := y*s.Stride + x*4

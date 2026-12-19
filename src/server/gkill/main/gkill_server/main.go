@@ -21,7 +21,7 @@ func main() {
 
 func init() {
 	common.AppName = "gkill_server"
-	cobra.MousetrapHelpText = "" // Windowsでマウスから起動しても怒られないようにする
+	cobra.MousetrapHelpText = "" // Windowsでマウスから起動しても警告されないようにする
 	ServerCmd.PersistentFlags().StringVar(&gkill_options.GkillHomeDir, "gkill_home_dir", gkill_options.GkillHomeDir, "")
 	ServerCmd.PersistentFlags().StringVar(&gkill_options.ServerAddress, "address", gkill_options.ServerAddress, "")
 	ServerCmd.PersistentFlags().BoolVar(&gkill_options.DisableTLSForce, "disable_tls", gkill_options.DisableTLSForce, "")

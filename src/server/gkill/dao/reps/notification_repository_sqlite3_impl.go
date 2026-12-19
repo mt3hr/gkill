@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS "NOTIFICATION" (
 
 	// 時刻範囲検索と並び替えのための式インデックス。
 	// GenerateFindSQLCommon が unixepoch(列) で比較・整列するので、
-	// 式そのものに索引を張らないと全走査になる。
+	// 式そのものに索引を付けないと全件スキャンになる。
 	if err := sqlite3impl.EnsureUnixepochIndex(ctx, db, "NOTIFICATION", "NOTIFICATION_TIME"); err != nil {
 		return nil, err
 	}
@@ -179,7 +179,7 @@ func (n *notificationRepositorySQLite3Impl) FindNotifications(ctx context.Contex
 	defer n.m.RUnlock()
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -346,7 +346,7 @@ func (n *notificationRepositorySQLite3Impl) GetNotification(ctx context.Context,
 	}
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -517,7 +517,7 @@ func (n *notificationRepositorySQLite3Impl) GetNotificationsByTargetID(ctx conte
 	}
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -680,7 +680,7 @@ func (n *notificationRepositorySQLite3Impl) GetNotificationsBetweenNotificationT
 	}
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -702,7 +702,7 @@ SELECT
 FROM NOTIFICATION
 WHERE 
 `
-	// 他の時刻比較と同じくunixepochで正規化する(オフセット異表記でも正しく比較でき、式インデックスも効く)
+	// 他の時刻比較と同じくunixepochで正規化する(オフセット異表記でも正しく比較でき、式インデックスも使われる)
 	sql += " (unixepoch(NOTIFICATION_TIME) BETWEEN unixepoch(?) AND unixepoch(?)) "
 
 	repName, err := n.GetRepName(ctx)
@@ -725,7 +725,7 @@ WHERE
 	tableNameAlias := "NOTIFICATION"
 	whereCounter := 1
 	// 通知スケジューラは各通知の最新版だけを見る前提(IsDeleted/IsNotificatedの判定は最新版で行う)。
-	// 以前は全版が返っており、削除済み・時刻変更前の旧版で通知が飛ぶ余地があった
+	// 以前は全バージョンが返っており、削除済み・時刻変更前の旧バージョンで通知が送られることがありえた
 	onlyLatestData := true
 	relatedTimeColumnName := "NOTIFICATION_TIME"
 	findWordTargetColumns := []string{"CONTENT"}
@@ -882,7 +882,7 @@ func (n *notificationRepositorySQLite3Impl) GetNotificationHistories(ctx context
 	}
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -1044,11 +1044,11 @@ func (n *notificationRepositorySQLite3Impl) AddNotificationInfo(ctx context.Cont
 	return insertNotificationRow(ctx, db, notification)
 }
 
-// insertNotificationRow は Notification を1行 INSERT する。契約は AddNotificationInfo と同じで、書き込み先だけを引数で受ける。
+// insertNotificationRow は Notification を1行 INSERT する。仕様は AddNotificationInfo と同じで、書き込み先だけを引数で受ける。
 //
 // rep 自身の接続（AddNotificationInfo）にも、commit_tx が書き込み rep のファイルを ATTACH した1接続の
 // トランザクション（commit_tx.go）にも同じ SQL を打てるようにするための切り出し。
-// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ壊れる）。
+// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ正しく動かなくなる）。
 func insertNotificationRow(ctx context.Context, db sqlite3impl.Preparer, notification Notification) error {
 	sql := `
 INSERT INTO NOTIFICATION (
@@ -1293,7 +1293,7 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sql.ErrNoRows) {
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)

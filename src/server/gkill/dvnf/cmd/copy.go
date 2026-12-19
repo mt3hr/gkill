@@ -20,7 +20,7 @@ import (
 func init() {
 	copyFs := copyCommand.Flags()
 	copyFs.StringArrayVarP(&copyOpt.ignore, "ignore", "i", gkill_options.IDFIgnore, "コピー処理から除外するファイル名")
-	// --ignoreとは別の入れ物にする。pflagのStringArrayは最初の指定で既定値を
+	// --ignoreとは別の変数にする。pflagのStringArrayは最初の指定でデフォルト値を
 	// 置き換えるので、--ignoreに足す形にすると.gkillやThumbs.dbの除外が消える。
 	copyFs.StringArrayVar(&copyOpt.ignorePattern, "ignore_pattern", nil, "コピー処理から除外するファイル名のパターン(例: *.tmp)")
 	copyFs.BoolVarP(&copyOpt.override, "override", "w", true, "コピー先ファイルに上書きする")
@@ -28,7 +28,7 @@ func init() {
 	copyFs.BoolVarP(&copyOpt.file, "file", "f", false, "コピー先をファイルとする")
 	copyFs.BoolVarP(&copyOpt.ext, "ext", "e", true, "ドットが含まれた場合拡張子として分割する")
 	copyFs.BoolVar(&copyOpt.copyLastMod, "copy_lastmod", true, "ファイルの最終更新時刻情報をコピーする")
-	copyFs.BoolVar(&copyOpt.robo, "robo", false, "移動元が存在しなかったらエラーを吐く")
+	copyFs.BoolVar(&copyOpt.robo, "robo", false, "移動元が存在しなかったらエラーにする")
 	copyCommand.PreRun = func(cmd *cobra.Command, args []string) {
 		copyOpt.src, copyOpt.target = args[0], args[1]
 	}
@@ -48,8 +48,8 @@ var copyOpt = &struct {
 }{}
 
 func runCopy(_ *cobra.Command, _ []string) error {
-	// 何かを動かす前に見る。壊れたパターンは黙って何にも当たらないので、
-	// 除外し損ねたまま運んでしまう。
+	// 何かを動かす前に見る。書き方が正しくないパターンは、エラーも出ずに何にも一致しないので、
+	// 除外されないままコピーしてしまう。
 	if err := validateIgnorePatterns(copyOpt.ignorePattern); err != nil {
 		return err
 	}

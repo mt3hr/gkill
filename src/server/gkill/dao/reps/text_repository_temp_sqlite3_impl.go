@@ -136,7 +136,7 @@ CREATE TABLE IF NOT EXISTS "TEXT" (
 	}
 
 	// 一時表への問い合わせは WHERE TX_ID = ? AND USER_ID = ? AND DEVICE = ? の形なので、
-	// ID先頭の既存索引では効かない。
+	// ID先頭の既存索引は使われない。
 	if err := sqlite3impl.EnsureTxIDIndex(ctx, db, "TEXT"); err != nil {
 		return nil, err
 	}

@@ -7,7 +7,7 @@ package mcp
 // 定義は write_tools.go（verify_docs がツール数をそこから数える）、ディスパッチは write_handlers.go。
 //
 // 中身の渡し方は2つで、用途で分かれる（読み取り側の gkill_get_idf_file と同じ考え方。ADR-0606）:
-//   - data_base64: どのトランスポートでも使える。HTTP では MCP の本文上限（maxMcpBodyBytes）がそのまま効く。
+//   - data_base64: どのトランスポートでも使える。HTTP では MCP の本文上限（maxMcpBodyBytes）がそのまま適用される。
 //   - file_path: stdio だけ。MCP サーバが自分の手元のファイルを読む。HTTP で受けると、リモートの AI が
 //     MCP サーバの手元の任意のファイルを gkill へ取り込み gkill_get_idf_file で読み出せてしまうので断る。
 
@@ -28,7 +28,7 @@ import (
 const MaxUploadFiles = 100
 
 // maxUploadRequestBytes は gkill の /api/upload_files の本文上限（gkill_server_api/auth_middleware.go の
-// maxUploadBodyBytes）の写し。MCP は gkill/api を import しないので値を写す。base64 の合計がこれを超えると
+// maxUploadBodyBytes）のコピー。MCP は gkill/api を import しないので値をコピーする。base64 の合計がこれを超えると
 // gkill は 413 で断るが理由が本文に乗らないので、MCP が先に見積もって分け方を案内する。
 // var なのはテストで縮めるため（1GB のファイルを作らずに上限の経路を通す）。
 var maxUploadRequestBytes int64 = 1 << 30
@@ -40,7 +40,7 @@ const uploadRequestOverheadBytes = 1 << 20
 // 同じ動きになる（resolveFileName）ので、画面と同じく出さない。
 var UploadConflictBehaviors = []string{"rename", "override"}
 
-// stripBase64Body は data URL の前置きと空白を落とした base64 本体を返す。
+// stripBase64Body は data URL の先頭の文字列と空白を取り除いた base64 本体を返す。
 func stripBase64Body(value string) (string, bool) {
 	body := value
 	if strings.HasPrefix(body, "data:") {
@@ -58,7 +58,7 @@ func stripBase64Body(value string) (string, bool) {
 	}, body), true
 }
 
-// decodedBase64Size は標準 base64（パディングあり）を Strict で復号し、復号後のバイト数を返す。
+// decodedBase64Size は標準 base64（パディングあり）を Strict でデコードし、デコード後のバイト数を返す。
 // Strict でないと末尾の余剰ビットが違う別の文字列も通ってしまう（同じ中身に複数の表現ができる）。
 func decodedBase64Size(body string) (int64, error) {
 	return io.Copy(io.Discard, base64.NewDecoder(base64.StdEncoding.Strict(), strings.NewReader(body)))
@@ -86,7 +86,7 @@ func NormalizeUploadFilesArgs(args any) (*jsonobj.Object, error) {
 	}
 
 	files := make([]any, 0, len(items))
-	// 同じ名前を1回に2つ送ると、gkill は両方を「まだ無い名前」と判定して同じパスへ書く（rename が効かない）。
+	// 同じ名前を1回に2つ送ると、gkill は両方を「まだ無い名前」と判定して同じパスへ書く（rename が働かない）。
 	seenNames := map[string]int{}
 	for index, item := range items {
 		prefix := "files[" + itoa(index) + "]"
@@ -145,7 +145,7 @@ func NormalizeUploadFilesArgs(args any) (*jsonobj.Object, error) {
 		} else {
 			return nil, InvalidArgument(prefix+".file_name", "is required with data_base64 (the name the file is stored under, e.g. photo.jpg)", entry.Value("file_name"))
 		}
-		// gkill は区切り文字を黙って取り除いて保存する（"a/b.png" が "ab.png" になる）ので、入口で断る。
+		// gkill は区切り文字を何も言わずに取り除いて保存する（"a/b.png" が "ab.png" になる）ので、入口で断る。
 		if strings.ContainsAny(fileName, `/\`) {
 			return nil, InvalidArgument(prefix+".file_name", `must be a bare file name without "/" or "\"; files always go to the top of the repository directory`, fileName)
 		}
@@ -270,7 +270,7 @@ func describeUploadTargetRepNotFound(ctx *CallContext, normalized *jsonobj.Objec
 	return NewGkillApiError(message+"Server said: "+apiErr.Message, apiErr.Detail)
 }
 
-// readUploadFilePaths は file_path の指定を読み、data_base64 と既定の related_time（更新日時）を埋める。
+// readUploadFilePaths は file_path の指定を読み、data_base64 とデフォルトの related_time（更新日時）を埋める。
 // 先に全部を stat して合計を見積もり、読み込みはその後（大きすぎるときに読まずに断る）。
 func readUploadFilePaths(ctx *CallContext, files []any) error {
 	var totalBytes int64

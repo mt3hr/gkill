@@ -11,11 +11,11 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// 新しい版（2026-07-28）の受け口（ADR-0640）。旧版の応答が変わらないことは golden_test.go が見る。
+// 新しいバージョン（2026-07-28）の入口（ADR-0640）。旧バージョンの応答が変わらないことは golden_test.go が見る。
 
 const modernMeta = `"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}`
 
-// modernBody は新しい版の要求1件。params は "_meta" のほかの欄（`"uri":"…"` など。無ければ空）。
+// modernBody は新しいバージョンの要求1件。params は "_meta" のほかの欄（`"uri":"…"` など。無ければ空）。
 func modernBody(method string, params string) string {
 	if params != "" {
 		params += ","
@@ -92,7 +92,7 @@ func TestModernToolsMatchLegacy(t *testing.T) {
 	result.Delete("_meta")
 	expectEqual(t, result, legacy)
 
-	// 引数の誤りは新しい版でも「ツールの失敗」で返す（AI が読んで直せる）。ツールが無いのは要求の誤り
+	// 引数の誤りは新しいバージョンでも「ツールの失敗」で返す（AI が読んで直せる）。ツールが無いのは要求の誤り
 	badArgument := objAt(t, modernCall(t, server, modernBody("tools/call", `"name":"gkill_get_all_tag_names","arguments":{"nope":1}`)), "result")
 	expectEqual(t, badArgument.Value("isError"), true)
 	expectEqual(t, errorCode(t, modernCall(t, server, modernBody("tools/call", `"name":"gkill_add_tag","arguments":{}`))), codeInvalidParams)
@@ -105,13 +105,13 @@ func TestModernDiscover(t *testing.T) {
 		result := objAt(t, modernCall(t, server, modernBody("server/discover", "")), "result")
 		expectEqual(t, result.Value("supportedVersions"), strs(ModernProtocolVersion))
 		capabilities := objAt(t, result, "capabilities")
-		// 使えないものを名乗らない（listChanged・subscribe・directoryRead）
+		// 使えないものを宣言しない（listChanged・subscribe・directoryRead）
 		expectEqual(t, capabilities, obj("tools", obj(), "resources", obj(), "extensions", obj("io.modelcontextprotocol/skills", obj())))
 		expectEqual(t, objAt(t, result, "_meta", metaServerInfo).Value("name"), server.ServerName)
 	}
 }
 
-// 封筒の誤り。stdio にはステータスが無いので番号だけを見る（HTTP のステータスは次のテスト）。
+// メッセージの形式の誤り。stdio にはステータスが無いので番号だけを見る（HTTP のステータスは次のテスト）。
 func TestModernEnvelopeErrors(t *testing.T) {
 	server := NewReadServer(createTransportMockClient(), nil)
 	withMeta := func(meta string) string {
@@ -192,7 +192,7 @@ func TestModernOverHTTP(t *testing.T) {
 			`{"jsonrpc":"2.0","id":7,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2099-01-01","io.modelcontextprotocol/clientCapabilities":{}}}}`,
 			replaced(modernHeaders("tools/list", ""), "MCP-Protocol-Version", "2099-01-01"), 400, codeUnsupportedProtocolVersion},
 		{"unknown method", modernBody("prompts/list", ""), modernHeaders("prompts/list", ""), 404, codeMethodNotFound},
-		// 封筒は正しいので 200。400 にすると、相手が旧版のサーバかを疑って initialize からやり直すクライアントがある
+		// メッセージの形式は正しいので 200。400 にすると、相手が旧バージョンのサーバかを疑って initialize からやり直すクライアントがある
 		{"unknown tool", modernBody("tools/call", `"name":"nope","arguments":{}`), modernHeaders("tools/call", "nope"), 200, codeInvalidParams},
 	} {
 		t.Run(tt.label, func(t *testing.T) {
@@ -213,7 +213,7 @@ func TestModernOverHTTP(t *testing.T) {
 		expectEqual(t, res.StatusCode, 202)
 	})
 
-	// 同じ口で旧版のクライアントが今までどおり動く（版のヘッダが付いていても）
+	// 同じ入口で旧バージョンのクライアントが今までどおり動く（バージョンのヘッダが付いていても）
 	t.Run("legacy clients on the same endpoint", func(t *testing.T) {
 		body := httpJSONBody(t, post(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`, nil))
 		expectEqual(t, objAt(t, body, "result").Value("protocolVersion"), "2024-11-05")
@@ -223,7 +223,7 @@ func TestModernOverHTTP(t *testing.T) {
 	})
 }
 
-// gkill のセッション切れは、新しい版でも 401 で認可のやり直しを求める（ADR-0639）。
+// gkill のセッション切れは、新しいバージョンでも 401 で認可のやり直しを求める（ADR-0639）。
 // エラーの結果で返すと、クライアントは再ログインを求めないまま全部失敗し続ける。
 func TestModernExpiredGkillSessionReturns401(t *testing.T) {
 	for _, tt := range []struct{ method, params, name string }{
@@ -252,7 +252,7 @@ func TestModernExpiredGkillSessionReturns401(t *testing.T) {
 	}
 }
 
-// 並行する2人の skills/list が、それぞれ自分のセッションで gkill を叩く（ADR-0601）。
+// 並行する2人の skills/list が、それぞれ自分のセッションで gkill を呼び出す（ADR-0601）。
 func TestModernConcurrentSkillListsKeepSessionsSeparate(t *testing.T) {
 	var mu sync.Mutex
 	inFlight := 0
@@ -294,7 +294,7 @@ func TestModernConcurrentSkillListsKeepSessionsSeparate(t *testing.T) {
 	}
 }
 
-// syncMockClient は並行に呼ばれる CallApi 用（mockClient は呼び出しの記録に鍵を掛けない）。
+// syncMockClient は並行に呼ばれる CallApi 用（mockClient は呼び出しの記録でロックを取らない）。
 type syncMockClient struct {
 	*mockClient
 	callApi func(sid string) *jsonobj.Object

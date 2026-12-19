@@ -20,8 +20,8 @@ import (
 // POST /api/download_skill（wrapAuth）
 // req_res.DownloadSkillRequest / req_res.DownloadSkillResponse
 //
-// zip の中身はスキル名のフォルダ1段で包んであり、/api/upload_skill はこの1段を剥がすので、
-// ダウンロードした zip を手元で直してそのまま上げ直せます。生のバイナリではなく JSON の中の base64 で
+// zip の中身はスキル名のフォルダ1つに入れてあり、/api/upload_skill はこのフォルダを取り除くので、
+// ダウンロードした zip を手元で直してそのまま上げ直せます。バイナリそのものではなく JSON の中の base64 で
 // 返すのは、クライアントが JSON 以外の応答を受け付けず、セッションも本文の JSON で渡すためです。
 func (g *GkillServerAPI) HandleDownloadSkill(w http.ResponseWriter, r *http.Request) {
 

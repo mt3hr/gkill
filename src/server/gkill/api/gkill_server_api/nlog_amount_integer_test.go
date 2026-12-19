@@ -144,7 +144,7 @@ func TestHandleUpdateNlog_DecimalAmountIsBadRequest(t *testing.T) {
 		t.Fatalf("errors = %+v, want one %s", updateResp.Errors, message.InvalidUpdateNlogRequestDataError)
 	}
 
-	// 版は増えず、金額は元のまま
+	// バージョンは増えず、金額は元のまま
 	got := getNlogHistoriesForAmountTest(t, tsURL, sessionID, nlogID)
 	if len(got) != 1 || got[0].Amount.String() != "100" {
 		t.Fatalf("NlogHistories = %+v, want one version with amount 100", got)

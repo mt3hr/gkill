@@ -88,7 +88,7 @@ func TestExtractTZifFromPackedTzdata(t *testing.T) {
 		t.Fatal("名前の前方一致で別のゾーンを返した")
 	}
 	if _, err := extractTZifFromPackedTzdata([]byte("not tzdata at all"), "Asia/Tokyo"); err == nil {
-		t.Fatal("壊れたヘッダでエラーにならない")
+		t.Fatal("不正なヘッダでエラーにならない")
 	}
 	// 索引が範囲外を指す
 	broken := append([]byte{}, packed...)
@@ -126,7 +126,7 @@ func TestPosixTZString(t *testing.T) {
 	}
 }
 
-// TZif が取れたときは GKILL_HOME/tz/localtime に置いて TZ=:<パス>、取れなければ POSIX 文字列へ落ちる。
+// TZif が取れたときは GKILL_HOME/tz/localtime に置いて TZ=:<パス>、取れなければ POSIX 文字列を使う。
 func TestApplyLibcTimezoneFor(t *testing.T) {
 	t.Setenv("TZ", "") // 終了時に元へ戻す
 
@@ -164,7 +164,7 @@ func TestApplyLibcTimezoneFor(t *testing.T) {
 		t.Fatal("同じ中身なのに書き直した")
 	}
 
-	// tzdata が読めない端末では POSIX 固定オフセットへ落ちる
+	// tzdata が読めない端末では POSIX 固定オフセットを使う
 	failing := func(string) ([]byte, error) { return nil, errors.New("no tzdata") }
 	applied = applyLibcTimezoneFor("Asia/Tokyo", home, failing)
 	if !strings.HasPrefix(applied, "TZ=") || strings.HasPrefix(applied, "TZ=:") {
@@ -178,9 +178,9 @@ func TestApplyLibcTimezoneFor(t *testing.T) {
 	}
 }
 
-// 未展開の "$VAR/gkill"（既定の --gkill_home_dir はこの形）や相対パスを渡しても、TZ には展開済みの絶対パスが入り、
+// 未展開の "$VAR/gkill"（デフォルトの --gkill_home_dir はこの形）や相対パスを渡しても、TZ には展開済みの絶対パスが入り、
 // CWD に文字どおり "$VAR" という名のディレクトリを掘らないこと。
-// musl は TZ=:<相対名> を zoneinfo ディレクトリで探して無ければ黙って UTC にするので、ここが崩れると
+// musl は TZ=:<相対名> を zoneinfo ディレクトリで探して無ければエラーを出さずに UTC にするので、これが守られないと
 // Termux（--gkill_home_dir 無しで起動する）で時間帯検索が0件に戻る（実際にそうなった）。
 func TestApplyLibcTimezoneForExpandsEnvAndUsesAbsolutePath(t *testing.T) {
 	t.Setenv("TZ", "") // 終了時に元へ戻す
@@ -231,7 +231,7 @@ func TestApplyLibcTimezoneForExpandsEnvAndUsesAbsolutePath(t *testing.T) {
 		t.Fatalf("相対パス: TZif が書かれていない: %v", err)
 	}
 
-	// 展開すると空になる（未設定の変数だけ）なら TZif 経路を使わず POSIX 文字列へ落ちる
+	// 展開すると空になる（未設定の変数だけ）なら TZif 経路を使わず POSIX 文字列を使う
 	applied = applyLibcTimezoneFor("Asia/Tokyo", "$GKILL_TEST_UNSET_HOME", loader)
 	if !strings.HasPrefix(applied, "TZ=") || strings.HasPrefix(applied, "TZ=:") || !strings.Contains(applied, "expands to empty") {
 		t.Fatalf("空に展開されるパスで fallback しない: %q", applied)
@@ -251,7 +251,7 @@ func TestApplyLibcTimezoneIsAndroidOnly(t *testing.T) {
 
 // InitGkillOptions が libc へ渡すホームは、環境変数を展開した絶対パスであること（933bb66a の回帰点）。
 // 未展開の "$HOME/gkill" を渡すと TZ=:$HOME/gkill/tz/localtime のリテラルになり、musl は相対名を
-// zoneinfo ディレクトリで探して無ければエラーなしで UTC にする（Termux の既定起動で実際にそうなった）。
+// zoneinfo ディレクトリで探して無ければエラーなしで UTC にする（Termux のデフォルト起動で実際にそうなった）。
 func TestInitGkillOptionsPassesExpandedAbsoluteHomeToLibcTimezone(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("GKILL_TEST_INIT_HOME", home)
@@ -328,7 +328,7 @@ func TestLoadAndroidTZifTriesCandidatesInOrderAndJoinsErrors(t *testing.T) {
 	}
 }
 
-// recordingHandler は流れてきたレコードを控える slog.Handler（レベルの絞り込みはしない）。
+// recordingHandler は渡されたレコードを記録する slog.Handler（レベルの絞り込みはしない）。
 type recordingHandler struct {
 	records []slog.Record
 }
@@ -350,7 +350,7 @@ func attrsOf(r slog.Record) map[string]string {
 	return out
 }
 
-// checkSQLiteLocaltime は不一致のとき Error を1行出す（ここが「黙って0件」の唯一の痕跡）。
+// checkSQLiteLocaltime は不一致のとき Error を1行出す（0件になる原因が分かる唯一の記録）。
 // 一致なら Debug、問い合わせ自体の失敗は Warn。どれも起動は止めない。
 func TestCheckSQLiteLocaltimeLogsErrorWithBothClocksAndHintOnMismatch(t *testing.T) {
 	original := checkLocaltimeAgreesWithGo

@@ -20,7 +20,7 @@ const contentHTML = "<html><head><style>body{color:red}</style><script>var a=1;<
 	"<div class=\"sender\">あなた</div>プラグインの内容取得を実装したい</div></body></html>"
 
 // pluginKyou はプラグイン Kyou を1件持つ get_kyous レスポンス相当の要素を作る。
-// 本文取得の鍵（rep_name / id）は Kyou 側にあり、ペイロードには写さない（ADR-0629）。
+// 本文取得のキー（rep_name / id）は Kyou 側にあり、ペイロードにはコピーしない（ADR-0629）。
 func pluginKyou(repName, kyouID string, extra ...any) *jsonobj.Object {
 	payload := obj("kind", "plugin", "plugin_name", "gkill_plugin_claudecode").Merge(obj(extra...))
 	return obj(
@@ -100,7 +100,7 @@ func pluginPayloadRefsObj(refs []PluginPayloadRef) []any {
 	return out
 }
 
-// waitUntil は条件が真になるまで（最長 2 秒）待つ。
+// waitUntil は条件が true になるまで（最長 2 秒）待つ。
 func waitUntil(t *testing.T, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
@@ -156,7 +156,7 @@ func TestPluginTools(t *testing.T) {
 	})
 
 	// 役割の区別（Kyou を出すのか、GPS ログだけなのか）は emits_kyou / provides で表す。
-	// capabilities のような3つ目の語彙を作らない（manifest 側の語彙が正本）。
+	// capabilities のような3つ目の名前の付け方を作らない（manifest 側の名前に合わせる）。
 	t.Run("explains emits_kyou / provides and where a non-kyou plugin's data lives", func(t *testing.T) {
 		tool := findTool(PluginTools, "gkill_get_plugin_list")
 		description := strAt(t, tool, "description")
@@ -246,7 +246,7 @@ func TestHandlePluginToolCallWithholdsPluginDiagnostics(t *testing.T) {
 		expectTrue(t, len(arrAt(t, payload, "warnings")) == 1, "warnings missing")
 	})
 
-	// 落としていないのに警告を出すと常時ノイズになり、本当に効く警告まで読まれなくなる。
+	// 取り除いていないのに警告を出すと、いつも不要な警告が出て、本当に必要な警告まで読まれなくなる。
 	t.Run("adds no warning and no has_* flags when nothing was withheld", func(t *testing.T) {
 		call := resolvedCall(`{"plugins":[{"name":"p","is_alive":true,"typed_index":{"ok":true,"state":"ok","record_count":3}}],"errors":[]}`)
 		payload, err := HandlePluginToolCall(call.fn(), "gkill_get_plugin_list", obj())
@@ -674,7 +674,7 @@ func TestInlinePluginContents(t *testing.T) {
 		waitUntil(t, func() bool { return atomic.LoadInt64(&bCalled) == 1 })
 		close(slow)
 		<-done
-		// 先頭は予算に関係なく必ず載る。2件目は予算超過で skipped。
+		// 先頭は文字数の上限に関係なく必ず載る。2件目は上限超過で skipped。
 		expectEqual(t, payloadOf(t, kyous[0]).Value("content_status"), "ok")
 		expectEqual(t, payloadOf(t, kyous[1]).Value("content_status"), "skipped")
 		expectEqual(t, payloadOf(t, kyous[1]).Value("content_skipped_reason"), "budget")
@@ -805,7 +805,7 @@ func TestGetPluginListPluginsWithoutIngestCount(t *testing.T) {
 	// provides を宣言していないプラグインには typed_index が付かない。すると
 	// is_alive:true / process_running:true のまま1件も取り込めていない状態が、
 	// 一覧の上では完全に正常に見える（本番で実測）。
-	t.Run("emits_kyou なのに typed_index が無いものを名指しする", func(t *testing.T) {
+	t.Run("emits_kyou なのに typed_index が無いものの名前を挙げる", func(t *testing.T) {
 		call := resolvedCall(`{"plugins":[
 			{"name":"p1","data_type":"claude_conversation","emits_kyou":true},
 			{"name":"p2","data_type":"kc","emits_kyou":true,"typed_index":{"state":"ok","record_count":22}}
@@ -825,7 +825,7 @@ func TestGetPluginListPluginsWithoutIngestCount(t *testing.T) {
 	})
 
 	// 記録を出さないプラグイン（GPS ログ専用など）は対象外。
-	t.Run("emits_kyou:false は名指ししない", func(t *testing.T) {
+	t.Run("emits_kyou:false の名前は挙げない", func(t *testing.T) {
 		call := resolvedCall(`{"plugins":[{"name":"p3","data_type":"google_location_visit","emits_kyou":false}]}`)
 		payload, err := HandlePluginToolCall(call.fn(), "gkill_get_plugin_list", obj())
 		expectNoError(t, err)

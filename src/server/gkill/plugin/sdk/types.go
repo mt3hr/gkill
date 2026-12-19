@@ -5,7 +5,7 @@
 //	func main() {
 //	    sdk.Run(sdk.Handler{
 //	        FindKyous: func(ctx context.Context, q sdk.Query, cfg sdk.Config) ([]sdk.Kyou, error) {
-//	            // 外部APIを叩いてKyouを返す
+//	            // 外部APIを呼び出してKyouを返す
 //	        },
 //	        GetContentHTML: func(ctx context.Context, kyouID string, cfg sdk.Config) (string, error) {
 //	            // Kyou詳細のHTMLを返す
@@ -31,8 +31,8 @@ import (
 // Query はgkillからプラグインへの検索条件。
 //
 // Words〜Limit は昔からある欄。gkill が受けた検索条件の全体は FindQuery に入っており（ADR-0318）、
-// そのうちよく使うものを IDs / Reps / IncludeEndTimeIs に写してある。
-// 古い gkill（FindQuery を送らない版）からは FindQuery が nil で、写した欄もゼロ値（IDs・Reps は nil）になる。
+// そのうちよく使うものを IDs / Reps / IncludeEndTimeIs にコピーしてある。
+// 古い gkill（FindQuery を送らないバージョン）からは FindQuery が nil で、コピーした欄もゼロ値（IDs・Reps は nil）になる。
 //
 // gkill は返ってきた Kyou を IDs・期間・IncludeEndTimeIs で必ず絞り直すので、
 // プラグインがこれらを見ずに多めに返しても結果は変わらない（読む量が増えるだけ）。
@@ -53,15 +53,15 @@ type Query struct {
 	Limit          int
 
 	// WordsSkipIDMatch は true のとき、肯定語（Words）で Kyou の ID の前方一致を見ない。
-	// gkill が除外語を肯定語として引き直すときに立つ。MatchText / Matcher が自動で効かせる。
+	// gkill が除外語を肯定語として引き直すときに true になる。MatchText / Matcher が自動で反映する。
 	WordsSkipIDMatch bool
 
-	// IDs は FindQuery.IDs の写し。nil は指定なし、[] は0件。
+	// IDs は FindQuery.IDs のコピー。nil は指定なし、[] は0件。
 	IDs []string
-	// Reps は FindQuery.Reps の写し（rep 名）。nil は指定なし、[] は0件。
+	// Reps は FindQuery.Reps のコピー（rep 名）。nil は指定なし、[] は0件。
 	// 複数の rep 名を返すプラグインが、読む rep を絞るのに使える。
 	Reps []string
-	// IncludeEndTimeIs は FindQuery.IncludeEndTimeIs の写し。true のとき、終了した TimeIs の
+	// IncludeEndTimeIs は FindQuery.IncludeEndTimeIs のコピー。true のとき、終了した TimeIs の
 	// 終了の Kyou（data_type "timeis_end"）も返す（TimeIs の説明を参照）。
 	IncludeEndTimeIs bool
 
@@ -69,8 +69,8 @@ type Query struct {
 	FindQuery *find.FindQuery
 }
 
-// MatchID は id が Query.IDs の指定に入るかを返す。IDs が nil（指定なし）なら常に真、[] なら常に偽。
-// IDs を毎回なめるので、一覧をループで判定するときは IDMatcher を使う。
+// MatchID は id が Query.IDs の指定に入るかを返す。IDs が nil（指定なし）なら常に true、[] なら常に false。
+// 毎回 IDs の全要素を調べるので、一覧をループで判定するときは IDMatcher を使う。
 func (q Query) MatchID(id string) bool {
 	if q.IDs == nil {
 		return true
@@ -85,7 +85,7 @@ func (q Query) MatchID(id string) bool {
 
 // IDMatcher は Query.IDs を集合にして持ち、多くの ID を判定するのに使う。意味は Query.MatchID と同じ。
 type IDMatcher struct {
-	// ids が nil なら指定なし（常に真）。
+	// ids が nil なら指定なし（常に true）。
 	ids map[string]struct{}
 }
 
@@ -110,7 +110,7 @@ func (m IDMatcher) Match(id string) bool {
 	return ok
 }
 
-// MatchRep は rep 名が Query.Reps の指定に入るかを返す。Reps が nil（指定なし）なら常に真、[] なら常に偽。
+// MatchRep は rep 名が Query.Reps の指定に入るかを返す。Reps が nil（指定なし）なら常に true、[] なら常に false。
 func (q Query) MatchRep(repName string) bool {
 	if q.Reps == nil {
 		return true
@@ -153,7 +153,7 @@ type Kyou struct {
 //
 // ID・各種時刻・RepName・DataTypeは持たない。親のKyouからコピーされる。
 // gkillのクライアントは「KyouのUpdateTimeと型別データのUpdateTimeが
-// 秒精度で一致する版」を選ぶので、別々の更新時刻は持たせられない。
+// 秒精度で一致するバージョン」を選ぶので、別々の更新時刻は持たせられない。
 type TypedData struct {
 	Kmemo   *Kmemo   `json:"kmemo,omitempty"`
 	KC      *KC      `json:"kc,omitempty"`
@@ -222,7 +222,7 @@ type Mi struct {
 // GitCommitLog は Git のコミット1件（コミットメッセージ・追加行数・削除行数）。
 // data_typeは"git_commit_log"にすること。ID はコミットハッシュ、
 // RelatedTime / CreateTime / UpdateTime はコミッタ日時、CreateUser / UpdateUser は author 名にすると
-// native の git rep と同じ形になり、同じコミットが稼働中リポジトリにもあれば1件に畳まれる。
+// native の git rep と同じ形になり、同じコミットが稼働中リポジトリにもあれば1件にまとめられる。
 type GitCommitLog struct {
 	CommitMessage string `json:"commit_message"`
 	Addition      int    `json:"addition"`
@@ -244,7 +244,7 @@ type GPSLogQuery struct {
 	EndTime *time.Time
 	// Offset は返し始める位置（0起点）。
 	Offset int
-	// Limit は返す最大点数。0ならプラグイン側の既定に任せてよい。
+	// Limit は返す最大点数。0ならプラグイン側のデフォルトに任せてよい。
 	Limit int
 }
 

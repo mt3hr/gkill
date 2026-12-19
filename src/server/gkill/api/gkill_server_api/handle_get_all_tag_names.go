@@ -19,8 +19,8 @@ import (
 // POST /api/get_all_tag_names（wrapAuthRepos）
 // req_res.GetAllTagNamesRequest / req_res.GetAllTagNamesResponse
 //
-// rep跨ぎでタグIDごとの最新版を決めてから名前を集めるので、
-// 別repに改名後の版があるタグの旧名は混ざりません。削除済みタグは含めません。
+// rep跨ぎでタグIDごとの最新バージョンを決めてから名前を集めるので、
+// 別repにリネーム後のバージョンがあるタグの旧名は混ざりません。削除済みタグは含めません。
 // 同名タグは1つにまとめられ、順序は保証しません。
 func (g *GkillServerAPI) HandleGetAllTagNames(w http.ResponseWriter, r *http.Request) {
 

@@ -1,9 +1,9 @@
 package mcp
 
-// tools/list のバイト量の予算（旧 tool-schema-budget.mjs / .json）。
+// tools/list のバイト量の上限（旧 tool-schema-budget.mjs / .json）。
 //
 // tools/list は AI セッションごと・接続ごとに丸ごと送られる。description を1文足すたびに
-// 全利用者が毎回そのバイト数を払うので、「現状の実測」を予算ファイルに記録し、
+// 全利用者が毎回そのバイト数を払うので、「現状の実測」を上限のファイルに記録し、
 // 増減があれば `gkill_server mcp schema-budget --update` で明示的に更新する。
 // 判定と文言はテスト（tool_schema_budget_test.go）とサブコマンドで共用する。
 
@@ -24,10 +24,10 @@ var toolSchemaBudgetJSON []byte
 // ToolSchemaBudgetSlackBytes は「減った」と判定するまでの余裕。これ以下の減少は ok。
 const ToolSchemaBudgetSlackBytes = 1024
 
-// ServerKinds は予算表の行（順序固定）。
+// ServerKinds は上限の表の行（順序固定）。
 var ServerKinds = []string{"read", "write", "readwrite"}
 
-// BudgetRow は1行の判定。Budget / Delta は予算が無いとき nil。
+// BudgetRow は1行の判定。Budget / Delta は上限が無いとき nil。
 type BudgetRow struct {
 	Kind    string
 	Current int
@@ -36,7 +36,7 @@ type BudgetRow struct {
 	Verdict string
 }
 
-// MeasureToolSchemaBytes は3サーバの tools/list（schema_revision 焼き込み済み）の UTF-8 バイト数。
+// MeasureToolSchemaBytes は3サーバの tools/list（schema_revision 埋め込み済み）の UTF-8 バイト数。
 func MeasureToolSchemaBytes() map[string]int {
 	out := map[string]int{}
 	for _, kind := range ServerKinds {
@@ -54,12 +54,12 @@ func toolsToAny(tools []*jsonobj.Object) []any {
 	return out
 }
 
-// ReadToolSchemaBudget はバイナリに埋め込んだ予算を返す。
+// ReadToolSchemaBudget はバイナリに埋め込んだ上限を返す。
 func ReadToolSchemaBudget() (map[string]int, error) {
 	return parseToolSchemaBudget(toolSchemaBudgetJSON)
 }
 
-// ReadToolSchemaBudgetFile はファイルから予算を読む（--update の前の表示用）。
+// ReadToolSchemaBudgetFile はファイルから上限を読む（--update の前の表示用）。
 func ReadToolSchemaBudgetFile(path string) (map[string]int, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -76,7 +76,7 @@ func parseToolSchemaBudget(data []byte) (map[string]int, error) {
 	return budget, nil
 }
 
-// ToolSchemaBudgetPath はソースツリー上の予算ファイル（--update の書き込み先）。
+// ToolSchemaBudgetPath はソースツリー上の上限のファイル（--update の書き込み先）。
 // ビルド時のソースパスから引くので、リポジトリの checkout 上で動かすときだけ意味を持つ。
 func ToolSchemaBudgetPath() string {
 	_, file, _, ok := runtime.Caller(0)
@@ -86,7 +86,7 @@ func ToolSchemaBudgetPath() string {
 	return filepath.Join(filepath.Dir(file), "tool_schema_budget.json")
 }
 
-// WriteToolSchemaBudget は予算を JSON（2スペース・末尾改行・行は ServerKinds の順）で書く。
+// WriteToolSchemaBudget は上限を JSON（2スペース・末尾改行・行は ServerKinds の順）で書く。
 func WriteToolSchemaBudget(budget map[string]int, path string) error {
 	o := jsonobj.New()
 	for _, kind := range ServerKinds {
@@ -95,7 +95,7 @@ func WriteToolSchemaBudget(budget map[string]int, path string) error {
 	return os.WriteFile(path, []byte(jsonobj.MarshalIndentString(o, "  ")+"\n"), 0o644)
 }
 
-// CompareToolSchemaBudget は実測と予算を突き合わせる。budget が nil でも動く（全行 missing）。
+// CompareToolSchemaBudget は実測と上限を比べる。budget が nil でも動く（全行 missing）。
 func CompareToolSchemaBudget(current, budget map[string]int) []BudgetRow {
 	rows := []BudgetRow{}
 	for _, kind := range ServerKinds {

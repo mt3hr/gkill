@@ -32,8 +32,8 @@ import (
 const maxMcpBodyBytes = 10 * 1024 * 1024 // 10MB
 const maxOAuthBodyBytes = 64 * 1024      // 64KB (フォーム/JSON の認可・トークン・登録)
 
-// ログへ書くパスはクエリを落とす。/oauth/authorize は client_id / redirect_uri /
-// state / code_challenge をクエリで受けるため、生の URL を記録すると
+// ログへ書くパスはクエリを除く。/oauth/authorize は client_id / redirect_uri /
+// state / code_challenge をクエリで受けるため、クエリ付きの URL を記録すると
 // 認可フローの秘匿値がアクセスログへ残る (指摘 F-003)。
 func pathWithoutQuery(rawURL string) string {
 	return strings.SplitN(rawURL, "?", 2)[0]
@@ -41,7 +41,7 @@ func pathWithoutQuery(rawURL string) string {
 
 // HttpTransportOptions はスコープとファイル配信ルートの有無。
 type HttpTransportOptions struct {
-	// Scope は OAuth のスコープ名。正本は OAuthServer.Scope で、通常ここでは渡さない。
+	// Scope は OAuth のスコープ名。値は OAuthServer.Scope で決め、通常ここでは渡さない。
 	// oauthServer が scope を持たないフェイク (テスト) のときだけ使われる。
 	Scope string
 	// EnableFileLinks は /files/{token} の配信ルートを載せるか。
@@ -82,7 +82,7 @@ func NewHttpTransport(server *Server, port int, oauth *OAuthServer, opts HttpTra
 	}
 	// scope は OAuthServer と共有の1値。以前は transport と OAuthServer が別々の値を
 	// 持てたため、protected-resource と authorization-server の広告が矛盾していた
-	// (レビュー P0)。二重指定の不一致は静かに広告し続けず起動時に落とす。
+	// (レビュー P0)。二重指定の不一致は誤った値を公開し続けないよう、起動時にエラーにする。
 	if opts.Scope != "" && oauth.Scope != "" && opts.Scope != oauth.Scope {
 		return nil, fmt.Errorf("OAuth scope mismatch: transport=%s oauthServer=%s", opts.Scope, oauth.Scope)
 	}
@@ -102,7 +102,7 @@ func NewHttpTransport(server *Server, port int, oauth *OAuthServer, opts HttpTra
 		BindAddr:        opts.BindAddr,
 	}
 	// HTTP 越しのクライアントは別マシン (例: クラウド上の AI) でありうる。
-	// この MCP サーバ自身が gkill と同居していても、絶対パスを渡してよい相手ではない。
+	// この MCP サーバ自身が gkill と同じ PC で動いていても、絶対パスを渡してよい相手ではない。
 	server.IsLocalTransport = false
 	if t.EnableFileLinks {
 		// リモートクライアントには実パスの代わりに期限付きの公開ファイル URL を渡す。
@@ -125,7 +125,7 @@ func (t *HttpTransport) Addr() net.Addr {
 	return t.listener.Addr()
 }
 
-// BoundPort は実際に開いたポート（Port が 0 なら OS が採番したもの）。
+// BoundPort は実際に開いたポート（Port が 0 なら OS が割り当てたもの）。
 func (t *HttpTransport) BoundPort() int {
 	if addr, ok := t.Addr().(*net.TCPAddr); ok {
 		return addr.Port
@@ -159,12 +159,12 @@ func (t *HttpTransport) Start() error {
 		_ = t.httpServer.Serve(listener)
 	}()
 	boundPort := t.BoundPort()
-	// 手で起動したときに見えるよう stderr へも出すが、ログにも1行残す。
+	// 手動で起動したときに見えるよう stderr へも出すが、ログにも1行残す。
 	t.Server.Log.Info("http_listening", "port", boundPort, "issuer", t.OAuth.Issuer)
 	fmt.Fprintf(os.Stderr, "MCP HTTP server listening on http://%s:%d/mcp [OAuth issuer: %s]\n", bindAddr, boundPort, t.OAuth.Issuer)
 	if !isLoopbackHost(bindAddr) {
-		// 既定はループバックだが、既定を変える前に作られた設定ファイルには 0.0.0.0 が残っている。
-		// LAN から直に使う構成もあるので、値は書き換えず起動も止めない。開いていることだけ知らせる（ADR-0717）
+		// デフォルトはループバックだが、デフォルトを変える前に作られた設定ファイルには 0.0.0.0 が残っている。
+		// LAN から直接使う構成もあるので、値は書き換えず起動も止めない。開いていることだけ知らせる（ADR-0717）
 		t.Server.Log.Warn("http_listening_beyond_loopback", "bind_addr", bindAddr, "port", boundPort)
 		fmt.Fprintf(os.Stderr, "WARNING: the MCP HTTP server accepts plain HTTP from other machines (bind_addr %s). "+
 			"Set bind_addr in gkill_mcp.json (or MCP_BIND_ADDR) to 127.0.0.1 unless you need that.\n", bindAddr)
@@ -274,7 +274,7 @@ type logFields struct {
 	ResponseBytes *int
 }
 
-// logRequest はアクセスログへ1行書く。path はクエリを落とした形だけを記録する。
+// logRequest はアクセスログへ1行書く。path はクエリを除いた形だけを記録する。
 func (t *HttpTransport) logRequest(r *http.Request, fields logFields) {
 	kv := []any{
 		"remote_addr", remoteAddrOf(r),
@@ -354,7 +354,7 @@ func (t *HttpTransport) HandleFileServe(w http.ResponseWriter, r *http.Request, 
 	}
 	gkillPath := "/files/" + encodeURIComponent(link.RepName) + "/" + strings.Join(segments, "/")
 	// サムネ指定は画像のときだけ、かつ WxH 形式に限って gkill に転送する。
-	// 縮め方は既定で縦横比を保つ（gkill の既定は一覧のマス向けの中央切り抜きなので明示する。ADR-0226）。
+	// 縮小の仕方はデフォルトで縦横比を保つ（gkill のデフォルトは一覧のマス目向けの中央切り抜きなので明示する。ADR-0226）。
 	// file_url の文字列（?thumb=1024x1024）は変えない。
 	if thumb := query.Get("thumb"); link.IsImage && thumb != "" && ThumbQueryRegex.MatchString(thumb) {
 		thumbMode := strings.ToLower(query.Get("thumb_mode"))
@@ -376,8 +376,8 @@ func (t *HttpTransport) HandleFileServe(w http.ResponseWriter, r *http.Request, 
 	// 拡張子許可リストの無い利用者ファイルを、OAuth ログインフォームと同一オリジンで
 	// 無認証配信するので、.html/.svg がスクリプト実行経路になりうる。nosniff は常時、
 	// CSP sandbox は .pdf 以外に付ける (.pdf は sandbox の opaque origin で
-	// Chrome 内蔵 PDF ビューワが動かなくなるため除外)。sandbox は文書読み込み時のみ効き
-	// <img>/<video> のサブリソース表示には影響しないので、画像取得の本来用途は壊れない。
+	// Chrome 内蔵 PDF ビューワが動かなくなるため除外)。sandbox は文書読み込み時のみ働き
+	// <img>/<video> のサブリソース表示には影響しないので、画像取得の本来の用途には影響しない。
 	// 本体は .html/.htm/.xhtml に allow-scripts を足しているが、ここは意図して入れない
 	// （AI がファイルを取るための経路で、人が開いてスクリプトを動かす用途が無い。ADR-0711）。
 	isPdf := strings.HasSuffix(strings.ToLower(link.FileName), ".pdf")
@@ -462,7 +462,7 @@ func (t *HttpTransport) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// scope はこのサーバの唯一の許可値と厳密一致のみ受理する (RFC 6750 insufficient_scope)。
+	// scope はこのサーバの唯一の許可値と厳密一致のみ受け付ける (RFC 6750 insufficient_scope)。
 	// 以前はトークンの存在だけを見ていたため、scope 修正前の ReadWrite サーバが発行した
 	// "gkill:read" トークンでも書き込みツールを呼べた (レビュー P0)。
 	// 401 ではなく 403 を返すのは「トークンは本物だが権限が足りない = 再認可が要る」を
@@ -486,7 +486,7 @@ func (t *HttpTransport) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 1リクエスト分の認証文脈は不変の値に固めて handlePost へ渡す。
+	// 1リクエスト分の認証文脈は変更しない値にまとめて handlePost へ渡す。
 	// 以前は server.currentUserId 等の共有フィールドに書いて await をまたいで
 	// 読んでいたため、並行リクエストで別要求の user/session が混線していた。
 	sessionID, _ := tokenData.String("gkillSessionId")
@@ -551,13 +551,13 @@ func (t *HttpTransport) handlePost(w http.ResponseWriter, r *http.Request, reque
 	t.logRequest(r, logFields{Methods: methods, StatusCode: statusCode, ResponseBytes: intPtr(responseBytes)})
 }
 
-// rejectExpiredGkillSession は、トークンが抱える gkill のセッションを gkill が拒んだ要求に 401 を返す。
+// rejectExpiredGkillSession は、トークンにひも付く gkill のセッションを gkill が拒否した要求に 401 を返す。
 //
 // ツールの結果（200 の isError）で返すと、クライアントは認証が切れたことに気づかず、再ログインを
 // 求めない。gkill のセッションは30日で切れるのに更新トークンは延び続けるので、そのまま全ツールが
 // 失敗し続けた。401 invalid_token を返し、同じセッションのトークンを全部消しておくと、クライアントの
 // 更新も invalid_grant で断られ、認可（ログイン画面）からやり直す（ADR-0639）。
-// バッチの一部だけが拒まれた場合も全体を 401 にする —— 同じトークンの他の要求も同じセッションで、
+// バッチの一部だけが拒否された場合も全体を 401 にする —— 同じトークンの他の要求も同じセッションで、
 // 次の要求で必ず同じことが起きる。
 func (t *HttpTransport) rejectExpiredGkillSession(w http.ResponseWriter, r *http.Request, requestContext RequestContext, methods string, reason string) {
 	accessCount, refreshCount := t.OAuth.Store.RevokeGkillSession(requestContext.SessionID)
@@ -577,9 +577,9 @@ func (t *HttpTransport) rejectExpiredGkillSession(w http.ResponseWriter, r *http
 	t.logRequest(r, logFields{Methods: methods, StatusCode: 401, ResponseBytes: intPtr(responseBytes), Reason: "gkill_session_rejected"})
 }
 
-// handlePayloadSafely は版に応じたハンドラを呼び、応答と HTTP のステータスを返す。
-// ハンドラの panic は内部エラーとして拾う（Node の try/catch 相当）。
-// 旧版の応答は JSON-RPC のエラーでも 200。新しい版だけ、仕様が決めた 400 / 404 がある（modern_protocol.go）。
+// handlePayloadSafely はバージョンに応じたハンドラを呼び、応答と HTTP のステータスを返す。
+// ハンドラの panic は内部エラーとして扱う（Node の try/catch 相当）。
+// 旧バージョンの応答は JSON-RPC のエラーでも 200。新しいバージョンだけ、仕様が決めた 400 / 404 がある（modern_protocol.go）。
 func (t *HttpTransport) handlePayloadSafely(ctx context.Context, payload any, header http.Header, requestContext RequestContext) (response any, statusCode int, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {

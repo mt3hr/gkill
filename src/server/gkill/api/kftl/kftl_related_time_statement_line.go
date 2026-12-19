@@ -46,8 +46,8 @@ func parseDateTime(s string, base time.Time) (time.Time, error) {
 			return time.Date(base.Year(), base.Month(), base.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.Local), nil
 		}
 		if t.Year() == 0 {
-			// 「01/02 15:04」等の年だけ省略 → 年のみ base から補完（月日は入力を尊重する。
-			// ここで月日まで上書きすると年省略入力が壊れるので分岐を分けている）。
+			// 「01/02 15:04」等の年だけ省略 → 年のみ base から補完（月日は入力のまま使う。
+			// ここで月日まで上書きすると年を省いた入力が正しく読めなくなるので分岐を分けている）。
 			t = t.AddDate(base.Year(), 0, 0)
 		}
 		return t, nil
@@ -57,18 +57,18 @@ func parseDateTime(s string, base time.Time) (time.Time, error) {
 
 // parseScheduleFieldTime は Mi / MiReKyou の予定日時欄(見積開始・見積終了・期限)の1行を読む。
 //
-// 行頭の「？」「?」は**入力エラー**にする。以前は関連時刻と同じ接頭辞として黙って剥がしていたが、
-// 剥がしたあとにパースへ失敗しても未設定として握り潰す作りなので、「？18:00」の打ち間違いも
+// 行頭の「？」「?」は**入力エラー**にする。以前は関連時刻と同じプレフィックスとして取り除いていたが、
+// 取り除いたあとにパースへ失敗しても未設定として無視する作りなので、「？18:00」の打ち間違いも
 // 「？？」(繰り返しブロック)の書き損じも、エラーも警告も出ないまま日付だけが入らない形で
-// 落ちていた。剥がす前に弾く。Mi は related_time 列を持たないので、この欄に関連時刻の
-// 接頭辞を書けること自体に意味が無い。
+// 消えていた。取り除く前にエラーにする。Mi は related_time 列を持たないので、この欄に関連時刻の
+// プレフィックスを書けること自体に意味が無い。
 //
 // 空行は「未設定」（空行で項目の位置を送る書き方のため）。空でないのに日時として読めない行は
-// **入力エラー**にする。2026-09-15 までは未設定として握り潰していて（ADR-0505 はそこを据え置いた）、
-// `ーみ`,`タイトル`,`板`,`abc` の `abc` も、6行を埋めずに `、` で次の記録へ移ろうとした `、` も、
-// エラーも警告も出ないまま日付だけが入らず、`、` の後ろの本文まで残りの欄に食われていた。
+// **入力エラー**にする。2026-09-15 までは未設定として無視していて（ADR-0505 はそこをそのままにした）、
+// `ーみ`,`タイトル`,`ボード`,`abc` の `abc` も、6行を埋めずに `、` で次の記録へ移ろうとした `、` も、
+// エラーも警告も出ないまま日付だけが入らず、`、` の後ろの本文まで残りの欄として読まれていた。
 // タグ行・テキスト開始行・`？？` は generateMiBlockNextConstructor / generateMiReKyouNextConstructor が
-// 先読みで拾って項目の位置を消費しないので、ここへは来ない（ADR-0508）。
+// 先読みで処理して項目の位置を消費しないので、ここへは来ない（ADR-0508）。
 func parseScheduleFieldTime(lineText string, base time.Time) (time.Time, bool, error) {
 	if strings.HasPrefix(lineText, splitterRelatedTime) || strings.HasPrefix(lineText, splitterRelatedTimeAscii) {
 		return time.Time{}, false, newKFTLInputError("KFTL_SCHEDULE_TIME_PREFIX_NOT_ALLOWED_MESSAGE_TITLE",

@@ -37,7 +37,7 @@ func IsValidCodeVerifier(value any) bool {
 	return codeVerifierRegex.MatchString(s)
 }
 
-// IsSupportedChallengeMethod は code_challenge_method が受理できる値か（S256 のみ）。
+// IsSupportedChallengeMethod は code_challenge_method が受け付けられる値か（S256 のみ）。
 func IsSupportedChallengeMethod(method string) bool {
 	return method == "S256"
 }

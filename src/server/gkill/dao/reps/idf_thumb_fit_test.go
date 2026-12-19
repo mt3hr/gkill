@@ -2,12 +2,12 @@ package reps
 
 // 「収める」サムネイル（?thumb=WxH&thumb_mode=fit）の回帰テスト。ADR-0226。
 //
-// 固定したいのは次の4つ。どれも破っても目の前ではエラーにならない。
-//   - 既定（thumb_mode 無し）は今までどおり切り抜きで、キャッシュ名も変わらない。
-//     変わると Web の一覧・一括生成・HTML 出力の鍵が全部ずれ、利用者ごとに数十万件を作り直す。
+// 確かめたいのは次の4つ。どれも守られなくても、その場ではエラーにならない。
+//   - デフォルト（thumb_mode 無し）は今までどおり切り抜きで、キャッシュ名も変わらない。
+//     変わると Web の一覧・一括生成・HTML 出力のキーが全部ずれ、利用者ごとに数十万件を作り直す。
 //   - 収めるときは縦横比を保ち、拡大しない。
 //   - 切り抜きと収めるのキャッシュ名（= ETag）は別。同じだと先に作られた形が両方の要求に返り続ける。
-//   - 知らない thumb_mode は原本へ倒す（サイズの指定が不正なときと同じ）。
+//   - 未対応の thumb_mode は原本を返す（サイズの指定が不正なときと同じ）。
 
 import (
 	"bytes"
@@ -120,7 +120,7 @@ func TestScaleThumbImageFitKeepsAspect(t *testing.T) {
 	}
 }
 
-// 配信経路: 既定は切り抜き、fit は縦横比を保つ、2つは別のキャッシュ、知らない値は原本。
+// 配信経路: デフォルトは切り抜き、fit は縦横比を保つ、2つは別のキャッシュ、未対応の値は原本。
 func TestThumbServeHTTPFitMode(t *testing.T) {
 	withoutExternalTools(t, external_tools.VIPS) // Go 経路で固定する（vips の有無で寸法の丸めが変わらないように）
 
@@ -168,7 +168,7 @@ func TestThumbServeHTTPFitMode(t *testing.T) {
 
 	crop := get("thumb=64x64")
 	if w, h := sizeOf(t, crop); w != 64 || h != 64 {
-		t.Errorf("既定（切り抜き）が 64x64 でない: %dx%d", w, h)
+		t.Errorf("デフォルト（切り抜き）が 64x64 でない: %dx%d", w, h)
 	}
 	fit := get("thumb=64x64&thumb_mode=fit")
 	if w, h := sizeOf(t, fit); w != 64 || h != 32 {
@@ -201,9 +201,9 @@ func TestThumbServeHTTPFitMode(t *testing.T) {
 		}
 	}
 
-	// 知らない thumb_mode は原本
+	// 未対応の thumb_mode は原本
 	unknown := get("thumb=64x64&thumb_mode=contain")
 	if !bytes.Equal(unknown.Body.Bytes(), original) {
-		t.Errorf("知らない thumb_mode で原本が返らない（%d バイト）", unknown.Body.Len())
+		t.Errorf("未対応の thumb_mode で原本が返らない（%d バイト）", unknown.Body.Len())
 	}
 }

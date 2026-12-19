@@ -1,6 +1,6 @@
 package mcp
 
-// html_text.go — プラグインのコンテンツHTMLをAI向けのプレーンテキストに落とす変換。
+// html_text.go — プラグインのコンテンツHTMLをAI向けのプレーンテキストにする変換。
 
 import "testing"
 
@@ -102,7 +102,7 @@ func TestHtmlToText(t *testing.T) {
 
 	t.Run("pre is a block: code keeps its own newlines and is set off from prose", func(t *testing.T) {
 		// AI チャット系プラグインの本文（sdk/chatview）はコードフェンスを <pre><code> にする。
-		// 行頭のインデントは whitespaceRunRe で潰れる（既存の挙動。コードの行は残る）
+		// 行頭のインデントは whitespaceRunRe で1つにまとめられる（既存の挙動。コードの行は残る）
 		expectEqual(t, text("<div>a</div><pre><code>x &lt; y\n  z</code></pre><div>b</div>"), "a\nx < y\nz\nb")
 	})
 

@@ -1,14 +1,14 @@
 package mcp
 
 // 読み取りツールの定義。read / readwrite の2サーバが共有する（旧 read-tools.mjs）。
-// 書き込み専用サーバも rep名 / 板名 / タグ名などをここから取る。
+// 書き込み専用サーバも rep名 / ボード名 / タグ名などをここから取る。
 //
 // 以前はサーバごとに逐語コピーされていて、同じツールの description が
 // 接続先サーバによって違うという状態になっていた（locale_name の説明、
 // gkill_get_mi_board_list / gkill_get_all_tag_names / gkill_get_all_rep_names の本文）。
 //
 // 定義は *jsonobj.Object で持つ。キーの順序（name → description → inputSchema、
-// properties の並び）が tools/list のバイト列と schema_revision に効くので、struct や map ではなく
+// properties の並び）が tools/list のバイト列と schema_revision に影響するので、struct や map ではなく
 // 順序つきの値で書く。verify_docs は `Name: "gkill_…"` の行を数えるので、その形を崩さない。
 
 import (
@@ -38,9 +38,9 @@ const localeNameDesc = "Locale for server messages, e.g. ja/en. Defaults to serv
 var ReadTools = []*jsonobj.Object{
 	// gkill_status は3サーバ全部に載る（write 専用サーバは WriteServerReadToolNames で選ぶ）。
 	// description の末尾には Server が起動時に「そのサーバの」schema_revision を
-	// 焼き込む（status_tool.go の StampSchemaRevision）。ここに書く文はその印の前に来る。
+	// 埋め込む（status_tool.go の StampSchemaRevision）。ここに書く文はその値の前に来る。
 	// 引数は取らない —— 引数を足すと StaleSchemaArgKindsByTool の対象になり、
-	// 「古さを確かめるツール自身が古いスキーマで壊れる」ことになる。
+	// 「古さを確かめるツール自身が古いスキーマで正しく動かない」ことになる。
 	tool(
 		"gkill_status",
 		"Report what this MCP server is: server_kind (read / write / readwrite), the gkill account it is connected to "+
@@ -79,7 +79,7 @@ var ReadTools = []*jsonobj.Object{
 	),
 	tool(
 		"gkill_get_kyous",
-		// 説明文は要約にとどめる。応答フィールドの一覧・クエリの意味論・射影・ペイロード形などの
+		// 説明文は要約にとどめる。応答フィールドの一覧・クエリの動作・検索結果の種別・ペイロードの形などの
 		// 本文は help_topics.go（gkill_get_mcp_help）へ移した（ADR-0622）。
 		// tool_handlers_test.go が固定する3句（partial と独立に warnings を見る）はここに残す。
 		"Search life-log entries (kyou) and return them newest first with tags, texts, notifications and the type-specific payload inline. "+
@@ -265,7 +265,7 @@ var ReadTools = []*jsonobj.Object{
 	tool(
 		"gkill_get_rep_infos",
 		// 列を削る fields に加えて、行を削る writable_only / rep_types / rep_names / contains を持つ。
-		// 本番では fields で rep_infos[] を落としても、Archived Git の rep 名・歴代端末の GPSLogs_ / Tag_ / Text_
+		// 本番では fields で rep_infos[] を省いても、Archived Git の rep 名・歴代端末の GPSLogs_ / Tag_ / Text_
 		// だけで数百行あり、「gkill_add_tag はどこへ書くか」を知るために全部読むことになっていた
 		// （実利用報告）。絞り込みは MCP 側（gkill は4配列を丸ごと返す）。
 		"List repositories: rep_infos[] ({rep_name, rep_type, use_to_write, indexed_at} — the kyou repositories; rep_name is a "+
@@ -480,7 +480,7 @@ func buildKyousProperties() *jsonobj.Object {
 		"default", DefaultKyousIncludeTimeIs,
 	))
 	// include_id / include_rep_name（v2 で廃止。id / rep_name は常時付与）はここに載せない。
-	// 受理は NormalizeKyouArgs が続けるが、公開スキーマに載せると AI が
+	// 受け付けは NormalizeKyouArgs が続けるが、公開スキーマに載せると AI が
 	// 「false なら id が消えるのか」と考える余地を作るだけになる（ADR-0620）。
 	props.Set("count_only", jsonobj.Obj(
 		"type", "boolean",

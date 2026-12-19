@@ -84,7 +84,7 @@ func (g *GkillServerAPI) HandleUpdateAccountStatus(w http.ResponseWriter, r *htt
 	// 自分自身は無効化させない。
 	// 管理者が1人しかいない構成が普通なので、自分を無効化すると
 	// 誰も管理画面に入れなくなり、復帰手段がサーバと同じマシンでのCLI操作だけになる。
-	// 画面側でもチェックボックスを操作できなくしてあるが、APIを直接叩かれても同じように弾く
+	// 画面側でもチェックボックスを操作できなくしてあるが、APIを直接呼び出されても同じように弾く
 	if request.TargetUserID == auth.Account.UserID && !request.Enable {
 		err = fmt.Errorf("error at disable own account user id = %s", auth.Account.UserID)
 		slog.Log(r.Context(), gkill_log.Debug, "error at disable own account user id", "error", fmt.Sprintf("%q", err))
@@ -129,7 +129,7 @@ func (g *GkillServerAPI) HandleUpdateAccountStatus(w http.ResponseWriter, r *htt
 		IsEnable:                     request.Enable,
 		PasswordResetToken:           targetAccount.PasswordResetToken,
 		PasswordResetTokenExpiration: targetAccount.PasswordResetTokenExpiration,
-		// 写し忘れると、有効・無効の切り替えで印が黙って消える（account.Account の欄のコメント）
+		// コピーし忘れると、有効・無効の切り替えで、エラーも出ずにフラグが消える（account.Account の欄のコメント）
 		AllowPasswordlessLocalLogin: targetAccount.AllowPasswordlessLocalLogin,
 	}
 

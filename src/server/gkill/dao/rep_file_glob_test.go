@@ -11,9 +11,9 @@ import (
 	"github.com/mattn/go-zglob"
 )
 
-// setupRepFilePatternTree は展開の検証用に、実運用のrep置き場と同じ形の木を作る。
+// setupRepFilePatternTree は展開の検証用に、実運用のrep の保存先と同じ形のツリーを作る。
 // rep ディレクトリの中には .gkill と実ファイルが入っていて、
-// 「再帰すると余計なものに当たるが、1階層の * では当たらない」状況を再現する。
+// 「再帰すると余計なものに一致するが、1階層の * では一致しない」状況を再現する。
 func setupRepFilePatternTree(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -58,8 +58,8 @@ func toSlashSorted(paths []string) []string {
 	return normalized
 }
 
-// TestExpandRepFilePatternMatchesZglob は、非再帰展開が go-zglob と同じ集合を返すことを固定する。
-// これが崩れると、repが黙って増えたり消えたりする（どちらもエラーにならない）。
+// TestExpandRepFilePatternMatchesZglob は、非再帰展開が go-zglob と同じ集合を返すことを確かめる。
+// この規則が守られないと、repが増えたり消えたりする（どちらもエラーにならない）。
 func TestExpandRepFilePatternMatchesZglob(t *testing.T) {
 	root := filepath.ToSlash(setupRepFilePatternTree(t))
 	ctx := context.Background()
@@ -91,8 +91,8 @@ func TestExpandRepFilePatternMatchesZglob(t *testing.T) {
 	}
 }
 
-// TestExpandRepFilePatternDoesNotRecurse は、* が / をまたがないことを固定する。
-// またいでしまうと、rep置き場の中の入れ子ディレクトリまでrepとして読み込まれる。
+// TestExpandRepFilePatternDoesNotRecurse は、* が / をまたがないことを確かめる。
+// またいでしまうと、rep の保存先の中の入れ子ディレクトリまでrepとして読み込まれる。
 func TestExpandRepFilePatternDoesNotRecurse(t *testing.T) {
 	root := filepath.ToSlash(setupRepFilePatternTree(t))
 
@@ -108,7 +108,7 @@ func TestExpandRepFilePatternDoesNotRecurse(t *testing.T) {
 }
 
 // TestExpandRepFilePatternTreatsBracketAsLiteral は
-// [ と !( をメタ文字にしないことを固定する（? は Windows でファイル名に使えないので matchRepFileSegment 側で見る）。
+// [ と !( をメタ文字にしないことを確かめる（? は Windows でファイル名に使えないので matchRepFileSegment 側で見る）。
 // filepath.Match や go-zglob 0.0.9 へ渡すと文字の範囲として解釈され、
 // 実在する rep が0件になったり、隣の無関係な rep にマッチしたりする。
 func TestExpandRepFilePatternTreatsBracketAsLiteral(t *testing.T) {
@@ -141,7 +141,7 @@ func TestExpandRepFilePatternTreatsBracketAsLiteral(t *testing.T) {
 	}
 }
 
-// TestExpandRepFilePatternCollapsesDuplicatedSeparators は区切りの二連を畳むことを固定する。
+// TestExpandRepFilePatternCollapsesDuplicatedSeparators は区切りの二連をまとめることを確かめる。
 // 設定に使われている環境変数のうち1つは末尾に区切りを持つ値で、展開すると必ずこの形になる。
 func TestExpandRepFilePatternCollapsesDuplicatedSeparators(t *testing.T) {
 	root := filepath.ToSlash(setupRepFilePatternTree(t))
@@ -154,8 +154,8 @@ func TestExpandRepFilePatternCollapsesDuplicatedSeparators(t *testing.T) {
 }
 
 // TestExpandRepFilePatternSkipsFilesystemRoot は、環境変数が未設定のときに
-// ファイルシステム全体を走査しないことを固定する。
-// go-zglob はこの形（"/Archive_*"）でドライブ全体を歩いていた。
+// ファイルシステム全体をスキャンしないことを確かめる。
+// go-zglob はこの形（"/Archive_*"）でドライブ全体をたどっていた。
 func TestExpandRepFilePatternSkipsFilesystemRoot(t *testing.T) {
 	for _, pattern := range []string{"/Archive_*", "C:/Archive_*"} {
 		if got := expandRepFilePattern(context.Background(), pattern); len(got) != 0 {
@@ -164,7 +164,7 @@ func TestExpandRepFilePatternSkipsFilesystemRoot(t *testing.T) {
 	}
 }
 
-// TestExpandRepFilePatternMissingParent は親ディレクトリが無いときに0件を返すことを固定する。
+// TestExpandRepFilePatternMissingParent は親ディレクトリが無いときに0件を返すことを確かめる。
 func TestExpandRepFilePatternMissingParent(t *testing.T) {
 	root := filepath.ToSlash(t.TempDir())
 	if got := expandRepFilePattern(context.Background(), root+"/not_exist_dir/KC_*.db"); len(got) != 0 {
@@ -172,8 +172,8 @@ func TestExpandRepFilePatternMissingParent(t *testing.T) {
 	}
 }
 
-// TestMatchDisabledRepFile は、無効にした定義の照合が展開と同じ判定でワイルドカードを見分けることを固定する。
-// [ を文字の範囲と見なすと、無効にした Box[1] がほかの定義の * に拾われて読み込まれ、
+// TestMatchDisabledRepFile は、無効にした定義の一致判定が展開と同じ判定でワイルドカードを見分けることを確かめる。
+// [ を文字の範囲と見なすと、無効にした Box[1] がほかの定義の * に一致して読み込まれ、
 // 代わりに無関係な Box1 が外れる（どちらもエラーにならない）。
 func TestMatchDisabledRepFile(t *testing.T) {
 	path := func(names ...string) string {
@@ -200,8 +200,8 @@ func TestMatchDisabledRepFile(t *testing.T) {
 	}
 }
 
-// TestRepFilePatternNeedsWalk は go-zglob へ落とす条件を固定する。
-// 落とし忘れると ** を含む設定が黙って0件になる。
+// TestRepFilePatternNeedsWalk は go-zglob へ渡す条件を確かめる。
+// 渡し忘れると ** を含む設定が、エラーも出ないまま0件になる。
 func TestRepFilePatternNeedsWalk(t *testing.T) {
 	cases := map[string]bool{
 		"/a/b/Archive_*":  false,
@@ -223,7 +223,7 @@ func TestRepFilePatternNeedsWalk(t *testing.T) {
 	}
 }
 
-// TestMatchRepFileSegmentIgnoreCase は大小無視の有無で結果が変わることを固定する。
+// TestMatchRepFileSegmentIgnoreCase は大小無視の有無で結果が変わることを確かめる。
 // go-zglob は windows / darwin で大小を無視しており、綴りを間違えた設定を救っている。
 func TestMatchRepFileSegmentIgnoreCase(t *testing.T) {
 	original := repFilePatternIgnoreCase
@@ -243,7 +243,7 @@ func TestMatchRepFileSegmentIgnoreCase(t *testing.T) {
 	}
 }
 
-// TestMatchRepFileSegment は1セグメント照合の境界を固定する。
+// TestMatchRepFileSegment は1セグメントの一致判定の境界を確かめる。
 func TestMatchRepFileSegment(t *testing.T) {
 	original := repFilePatternIgnoreCase
 	t.Cleanup(func() { repFilePatternIgnoreCase = original })
@@ -267,7 +267,7 @@ func TestMatchRepFileSegment(t *testing.T) {
 		{"a*b*c", "axxbyyc", true},
 		{"a*b*c", "axxc", false},
 		{"*.db", ".db", true},
-		// ? と [ はメタ文字ではない（ファイル名に使える文字なので、名前として照合する）
+		// ? と [ はメタ文字ではない（ファイル名に使える文字なので、名前として比較する）
 		{"literal?name.db", "literal?name.db", true},
 		{"literal?name.db", "literalXname.db", false},
 		{"lit[a].db", "lit[a].db", true},

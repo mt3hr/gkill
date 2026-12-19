@@ -11,7 +11,7 @@ func TestRenderTextCodeFences(t *testing.T) {
 		in   string
 		want string
 	}{
-		{"素のフェンス", "a\n```\nx\n```\nb", "a<pre><code>x</code></pre>b"},
+		{"言語名の無いフェンス", "a\n```\nx\n```\nb", "a<pre><code>x</code></pre>b"},
 		{"言語名は class に", "```go\nfmt.Println()\n```", `<pre><code class="lang-go">fmt.Println()</code></pre>`},
 		{"info の2語目以降は無視", "```go title=x\ny\n```", `<pre><code class="lang-go">y</code></pre>`},
 		{"不正な info は class 無し", "```<script>\ny\n```", `<pre><code>y</code></pre>`},
@@ -45,9 +45,9 @@ func TestRenderTextInlineCode(t *testing.T) {
 		{"2個で中に1個を含める", "a ``x ` y`` b", "a <code>x ` y</code> b"},
 		{"対が無ければ文字のまま", "a ` b", "a ` b"},
 		{"行をまたがない", "a `b\nc` d", "a `b\nc` d"},
-		{"前後1つずつの空白は落とす", "` x `", "<code>x</code>"},
+		{"前後1つずつの空白は取り除く", "` x `", "<code>x</code>"},
 		{"片側だけの空白は残す", "` x`", "<code> x</code>"},
-		{"空白だけなら落とさない", "`  `", "<code>  </code>"},
+		{"空白だけなら取り除かない", "`  `", "<code>  </code>"},
 		{"中身はエスケープ", "`<a>`", "<code>&lt;a&gt;</code>"},
 		{"長さの違う列は閉じにならない", "a `b `` c` d", "a <code>b `` c</code> d"},
 	}

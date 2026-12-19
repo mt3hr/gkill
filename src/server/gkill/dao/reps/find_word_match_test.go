@@ -76,7 +76,7 @@ func TestFindWordTextOfGitCommit(t *testing.T) {
 	}
 }
 
-// findWordIDOf は WordsSkipIDMatch が立っていれば空（ID 照合なし）、そうでなければ小文字の ID を返す。
+// findWordIDOf は WordsSkipIDMatch が true なら空（ID の一致判定なし）、そうでなければ小文字の ID を返す。
 func TestFindWordIDOf(t *testing.T) {
 	if got := findWordIDOf(&find.FindQuery{}, "ABC-123"); got != "abc-123" {
 		t.Errorf("小文字の ID を返すべき: got %q", got)

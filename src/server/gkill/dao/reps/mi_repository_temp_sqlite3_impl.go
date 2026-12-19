@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS "MI" (
 	}
 
 	// 一時表への問い合わせは WHERE TX_ID = ? AND USER_ID = ? AND DEVICE = ? の形なので、
-	// ID先頭の既存索引では効かない。
+	// ID先頭の既存索引は使われない。
 	if err := sqlite3impl.EnsureTxIDIndex(ctx, db, "MI"); err != nil {
 		return nil, err
 	}
@@ -292,7 +292,7 @@ func (m *miTempRepositorySQLite3Impl) GetBoardNames(ctx context.Context) ([]stri
 var ErrMiTempGetKyousByTXIDUnsupported = errors.New("mi temp repository does not implement GetKyousByTXID (Mi has no single related time): use GetMisByTXID")
 
 // GetKyousByTXID は一時データを Kyou として返す想定のメソッドだが、Mi の一時表には Kyou に要る
-// TARGET_REP_NAME / RELATED_TIME が無い（Mi の関連時刻は射影ごとに違う）ので実装しない。
+// TARGET_REP_NAME / RELATED_TIME が無い（Mi の関連時刻は種類ごとに違う）ので実装しない。
 // commit_tx は GetMisByTXID だけを使う。呼ばれたら SQL を発行せず明示的にエラーを返す
 // （2026-09-19 まで存在しない列を SELECT して SQLite のエラーになっていた。意図した非対応であることを名前で表す）。
 func (m *miTempRepositorySQLite3Impl) GetKyousByTXID(ctx context.Context, txID string, userID string, device string) ([]Kyou, error) {
@@ -309,7 +309,7 @@ func (m *miTempRepositorySQLite3Impl) GetMisByTXID(ctx context.Context, txID str
 	// エラーも警告も出ずに利用者名が端末名として実 rep へ確定する。
 	// KFTL の `ーみ` だけがこの経路（temp rep → CommitTx）を通るので、Web の Mi は正しく
 	// KFTL の Mi だけ create_device に利用者IDが入っていた（2026-03-05〜2026-09-19）。
-	// 往復テスト cached_and_temp_test.go の assertAuditFieldsRoundTrip が6欄を固定する。
+	// 書き込みと読み戻しのテスト cached_and_temp_test.go の assertAuditFieldsRoundTrip が6欄を確かめる。
 	sql := `
 SELECT
   IS_DELETED,

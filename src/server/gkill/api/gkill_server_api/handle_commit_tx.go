@@ -21,7 +21,7 @@ import (
 // POST /api/commit_tx（wrapAuthRepos）
 // req_res.CommitTxRequest / req_res.CommitTxResponse
 //
-// temp repは (txID, userID, device) でスコープされるので、他人・他端末の未確定データは拾いません。
+// temp repは (txID, userID, device) でスコープされるので、他人・他端末の未確定データは対象になりません。
 // 確定は reps.CommitTx が行い、関係する書き込み rep のファイルを1接続に ATTACH した
 // **1つの SQLite トランザクション**で全種別を追記します。途中で失敗すると ROLLBACK され、
 // 実 rep には何も残りません（ERR000419。temp rep の行は残るので discard_tx で捨てるか再 commit できます）。
@@ -100,7 +100,7 @@ func (g *GkillServerAPI) HandleCommitTx(w http.ResponseWriter, r *http.Request) 
 }
 
 // commitTxStageReadErrorCodes は temp rep の読み出しに失敗した種別ごとのエラーコード。
-// この段ではまだ何も書いていない。
+// この時点ではまだ何も書いていない。
 var commitTxStageReadErrorCodes = map[string]string{
 	"idf_kyou":     message.CommitTxGetIDFKyouError,
 	"kc":           message.CommitTxGetKCError,
@@ -117,10 +117,10 @@ var commitTxStageReadErrorCodes = map[string]string{
 	"urlog":        message.CommitTxGetURLogError,
 }
 
-// commitTxGkillError は reps.CommitTx の失敗を応答のエラーへ写す。
+// commitTxGkillError は reps.CommitTx の失敗を応答のエラーへ変換する。
 //
 // temp rep の読み出し失敗は従来どおり種別別のコード（ERR000320〜331・401）、それ以外は
-// 「確定に失敗し、何も書かれていない」の1コード（ERR000419）に畳む。書き込み rep の未設定も
+// 「確定に失敗し、何も書かれていない」の1コード（ERR000419）にまとめる。書き込み rep の未設定も
 // 書く前に返るので同じ扱い。
 func commitTxGkillError(err error, localeName string) *message.GkillError {
 	var stageReadErr *reps.CommitTxStageReadError

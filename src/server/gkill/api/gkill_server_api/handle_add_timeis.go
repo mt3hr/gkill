@@ -22,7 +22,7 @@ import (
 // TXIDがnilなら書き込み用リポジトリへ確定登録し、非nilならそのトランザクションの
 // 一時リポジトリへ積む（commit_txするまで検索には出ない）。
 // 同じIDのTimeIsが既にある場合は追加せず、AlreadyExistTimeIsErrorをerrorsに積んで返す。
-// 計測終了はこのAPIではなく、終了時刻を入れた同じIDの新しい版を/api/update_timeisで積む
+// 計測終了はこのAPIではなく、終了時刻を入れた同じIDの新しいバージョンを/api/update_timeisで追加する
 // （リポジトリが追記専用のため、終了もINSERTになる）。
 // WantResponseKyouがtrueのときだけ、登録後にリポジトリから読み直してAddedTimeisとAddedKyouを返す
 // （TXID指定時は一時リポジトリにしか無いためどちらもnilになる）。

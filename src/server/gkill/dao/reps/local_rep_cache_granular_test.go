@@ -9,7 +9,7 @@ package reps
 //
 // の順で書かれていると、mtime+サイズの判定が意味を持たなくなり、
 // LastUpdateCacheChanged() が常に true を返す。
-// すると上位のキャッシュrepのフルリビルド抑止（db_file_change_detector.go）が丸ごと効かなくなり、
+// すると上位のキャッシュrepのフルリビルド抑止（db_file_change_detector.go）がまったく働かなくなり、
 // 実データでは update_cache 1回が十数秒から分単位へ戻る。
 
 import (
@@ -22,7 +22,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
-// useTempLocalRepCacheDir はローカルキャッシュの置き場をテスト用の一時ディレクトリへ向ける。
+// useTempLocalRepCacheDir はローカルキャッシュの保存先をテスト用の一時ディレクトリへ向ける。
 func useTempLocalRepCacheDir(t *testing.T) {
 	t.Helper()
 	orig := gkill_options.CacheDir
@@ -177,7 +177,7 @@ func TestLocalCachedReps_SkipRebuildWhenSourceUnchanged(t *testing.T) {
 	}
 }
 
-// TestLocalCachedRep_DetectsSourceChange は、元DBが変わったときはちゃんと拾い直すことを確認する。
+// TestLocalCachedRep_DetectsSourceChange は、元DBが変わったときはちゃんと取り込み直すことを確認する。
 // 「変更なし」を返せるようにした副作用で更新を取りこぼしていないか、が本題。
 func TestLocalCachedRep_DetectsSourceChange(t *testing.T) {
 	ctx := context.Background()
@@ -229,7 +229,7 @@ func TestLocalCachedRep_DetectsSourceChange(t *testing.T) {
 		t.Fatalf("failed to stat source db: %v", err)
 	}
 	if stat.Size() == 0 {
-		t.Fatal("元DBが空のまま（テストの前提が壊れている）")
+		t.Fatal("元DBが空のまま（テストの前提が崩れている）")
 	}
 
 	if err := repo.UpdateCache(ctx); err != nil {

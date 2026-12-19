@@ -25,7 +25,7 @@ func TestSendWebPushToTarget_DoesNotPanicOnSendFailure(t *testing.T) {
 		}
 	})
 
-	t.Run("壊れたsubscription JSONでも panic しない", func(t *testing.T) {
+	t.Run("不正なsubscription JSONでも panic しない", func(t *testing.T) {
 		got := g.sendWebPushToTarget(ctx, `{not json`, []byte(`{"x":1}`), serverConfig)
 		if got {
 			t.Error("invalid subscription should return shouldDelete=false")

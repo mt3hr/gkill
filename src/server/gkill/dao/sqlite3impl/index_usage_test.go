@@ -2,7 +2,7 @@ package sqlite3impl
 
 // 追加した索引が実際に使われている（SCANではなくSEARCHになる）ことの回帰テスト。
 //
-// 索引はズレていてもエラーにならず黙って全走査に戻るだけなので、
+// 索引はズレていてもエラーにならず全件スキャンに戻るだけなので、
 // プランを直接検査しないと退行に気づけない。
 
 import (
@@ -68,8 +68,8 @@ func TestEnsureTxIDIndex_UsedByTxIDLookup(t *testing.T) {
 	}
 }
 
-// MI は5射影のUNIONで射影ごとに別の時刻列を使う。
-// CREATE_TIME だけ索引があった頃は残り3本が全走査だった。
+// MI は5種類の SELECT の UNION で、種類ごとに別の時刻列を使う。
+// CREATE_TIME だけ索引があった頃は残り3本が全件スキャンだった。
 func TestEnsureUnixepochIndex_UsedByEachMiTimeColumn(t *testing.T) {
 	ctx := context.Background()
 	db := newIndexTestDB(t)

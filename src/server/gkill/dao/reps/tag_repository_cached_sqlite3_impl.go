@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 	}
 
 	// FindTags は appendOrderBy=true 固定で `ORDER BY RELATED_TIME_UNIX DESC` を出す。
-	// 索引が無いと、タグフィルタが有効な検索(rykvの既定)のたびに全最新タグ行の一時Btreeソートになる。
+	// 索引が無いと、タグフィルタが有効な検索(rykvのデフォルト)のたびに全最新タグ行の一時Btreeソートになる。
 	if err := sqlite3impl.EnsureUnixColumnIndex(ctx, cacheDB, dbName, "RELATED_TIME_UNIX"); err != nil {
 		return nil, err
 	}
@@ -1117,7 +1117,7 @@ WHERE
 	tableNameAlias := sqlite3impl.QuoteIdent(t.dbName)
 	whereCounter := 0
 	// 編集前のタグ名を混ぜないよう、IDごとの最新版のみを対象にする。
-	// IS_DELETEDはrep跨ぎで最新版を決めたあとに判定するのでここでは落とさない
+	// IS_DELETEDは全repを通して最新版を決めたあとに判定するのでここでは除外しない
 	onlyLatestData := true
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{}
@@ -1203,7 +1203,7 @@ WHERE
 }
 
 func (t *tagRepositoryCachedSQLite3Impl) UnWrapTyped() ([]TagRepository, error) {
-	// 包んでいるのは集約なので、1段だけ剥がすと集約自身が leaf として返る。
+	// 包んでいるのは集約なので、1階層だけ取り除くと集約自身が leaf として返る。
 	// その GetRepName() は "TagReps" / "TextReps" という**実在しない名前**を返すので、
 	// rep名を列挙する呼び出し側（get_rep_infos_mcp の attached_data_reps）へ
 	// 渡せない値が漏れる。ADR-0210 の注意は GetLatestDataRepositoryAddress 側にだけ
@@ -1217,7 +1217,7 @@ func (t *tagRepositoryCachedSQLite3Impl) UnWrapTyped() ([]TagRepository, error) 
 }
 
 func (t *tagRepositoryCachedSQLite3Impl) GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error) {
-	// rep名は行の REP_NAME 列から読む。GetRepName() を焼いてはいけない
+	// rep名は行の REP_NAME 列から読む。GetRepName() の値を埋め込んではいけない
 	// （包んでいるのは集約なので "TagReps" という実在しない名前が返る）。ADR-0210。
 	sql := `
 SELECT IS_DELETED, ID AS TARGET_ID, TARGET_ID AS TARGET_ID_IN_DATA,

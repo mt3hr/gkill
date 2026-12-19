@@ -38,12 +38,12 @@ type VideoCacheGenerator interface {
 	GenerateVideoCacheFor(ctx context.Context, rel string, st os.FileInfo) error
 
 	// CompatCacheName はリポジトリ内の相対パスとファイルサイズから、キャッシュのファイル名を返します。
-	// CachedCompatNames が返す集合と突き合わせるために使います。
+	// CachedCompatNames が返す集合と比べるために使います。
 	CompatCacheName(rel string, size int64) string
 
 	// CachedCompatNames は生成済み互換動画のファイル名の集合を、ディレクトリ1回の列挙で返します。
-	// 同じディレクトリにある印（失敗の .failed・変換不要の noCompatMarkerSuffix）の名前も入るので、
-	// 一括生成は CompatCacheName にそれぞれの接尾辞を足して同じ集合から引けます。
+	// 同じディレクトリにあるマーク（失敗の .failed・変換不要の noCompatMarkerSuffix）の名前も入るので、
+	// 一括生成は CompatCacheName にそれぞれのサフィックスを足して同じ集合から引けます。
 	// キャッシュディレクトリがまだ無いときは空の集合を返します（エラーにしません）。
 	CachedCompatNames() (map[string]struct{}, error)
 }
@@ -127,8 +127,8 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 		return ensuredVideo{servePath: compatPath}, true, nil
 	}
 
-	// 変換に失敗した印があれば、二度と挑まずに原本へ落とす。
-	// 印が無いと、失敗する動画へアクセスするたびにハードウェアデコードの疎通確認
+	// 変換に失敗したマークがあれば、二度と変換を試みずに原本を返す。
+	// マークが無いと、失敗する動画へアクセスするたびにハードウェアデコードの疎通確認
 	// （最大4種×15秒）と全ffmpegバリアントとフォールバックをやり直すことになる。
 	// 消したいときは clear_cache video <利用者ID>（キャッシュディレクトリごと消える）。
 	if cpErr == nil && hasFailedMarker(compatPath+compatFailedMarkerSuffix) {
@@ -145,9 +145,9 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 	}
 
 	// 別のプロセス（一括生成の前回の実行・再起動前のサーバ）が「変換しなくてよい」と
-	// 判定した印。メモリの判定はプロセスと一緒に消えるので、これが無いと
+	// 判定したマーク。メモリの判定はプロセスと一緒に消えるので、これが無いと
 	// generate_video_cache は実行のたびに、再生できる動画すべてへ ffprobe を起動し直す。
-	// 世代の違う印は名前が違うので、ここでは当たらない（noCompatMarkerSuffix）。
+	// 世代の違うマークは名前が違うので、ここでは一致しない（noCompatMarkerSuffix）。
 	if cpErr == nil && fileExists(compatPath+noCompatMarkerSuffix) {
 		markKnownNoCompatVideo(compatPath)
 		return ensuredVideo{servePath: abs}, true, nil
@@ -161,8 +161,8 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 	probe, probeErr := probeVideoStreamsForCompat(ctx, abs)
 	needCompat, videoCodec := true, ""
 	if probeErr != nil {
-		// probeできなくても変換は試す。変換にも失敗したら原本へ落ちる。
-		// ここで原本を返してしまうと、再生できない動画が無音の黒枠になる
+		// probeできなくても変換は試す。変換にも失敗したら原本を返す。
+		// ここで原本を返してしまうと、再生できない動画が音も出ない黒い枠になる
 		slog.Log(ctx, gkill_log.Debug, "error at probe video", "error", fmt.Sprintf("%q", probeErr))
 	} else {
 		needCompat = videoNeedsCompat(probe, filepath.Ext(abs))
@@ -170,7 +170,7 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 	}
 	if !needCompat {
 		// needCompat が false になるのは probe が成功したときだけ。
-		// probe の失敗（ctx 切れを含む）では印を書かない。
+		// probe の失敗（ctx 切れを含む）ではマークを書かない。
 		if cpErr == nil {
 			markKnownNoCompatVideo(compatPath)
 			markNoCompatOnDisk(ctx, compatPath)
@@ -195,7 +195,7 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 		return nil, transcodeToCompatMP4(ctx, abs, compatPath, v.maxHeight, v.crf, v.preset, videoCodec)
 	})
 	if genErr != nil {
-		// 生成に失敗したら原本へフォールバック。次回以降やり直さないよう印を残す
+		// 生成に失敗したら原本へフォールバック。次回以降やり直さないようマークを残す
 		markCompatFailed(ctx, compatPath, genErr)
 		return ensuredVideo{servePath: abs}, true, nil
 	}
@@ -203,16 +203,16 @@ func (v *IDFVideoFileServer) ensureServePath(ctx context.Context, rel string, ab
 	return ensuredVideo{servePath: compatPath}, true, nil
 }
 
-// compatFailedMarkerSuffix は互換動画の生成に失敗した印のファイル名につく接尾辞。
+// compatFailedMarkerSuffix は互換動画の生成に失敗したマークのファイル名につくサフィックス。
 const compatFailedMarkerSuffix = ".failed"
 
-// noCompatMarkerSuffix は「原本のまま配信してよい」と判定した印のファイル名につく接尾辞。
-// 印は互換キャッシュと同じディレクトリに、互換キャッシュの名前 + この接尾辞で置く（中身は空）。
+// noCompatMarkerSuffix は「原本のまま配信してよい」と判定したマークのファイル名につくサフィックス。
+// マークは互換キャッシュと同じディレクトリに、互換キャッシュの名前 + このサフィックスで置く（中身は空）。
 //
 // **末尾の g1 は判定の世代。** 判定（videoNeedsCompat と browserPlayable* の4つの表）を
 // 変えたら世代を上げること。とくに「変換する側」へ厳しくしたときに上げ忘れると、
-// 古い印が原本の配信を続けさせ、再生できない動画が無音の黒枠のまま直らない（ADR-0213）。
-// 表を変えると idf_video_nocompat_marker_test.go の指紋テストが落ちて知らせる。
+// 古いマークが原本の配信を続けさせ、再生できない動画が音も出ない黒い枠のまま直らない（ADR-0213）。
+// 表を変えると idf_video_nocompat_marker_test.go のハッシュ値のテストが失敗して気づける。
 // 判定の関数本体だけを変えたときはテストが気付かないので、自分で上げる。
 // 経緯は ADR-0227。
 const noCompatMarkerSuffix = ".nocompat-g1"
@@ -222,15 +222,15 @@ var probeVideoStreamsForCompat = probeVideoStreams
 
 var (
 	// noCompatVideos は「原本のまま配信してよい」と判定済みの動画の集合。
-	// 鍵は互換キャッシュのパスで、相対パス・ファイルサイズ・変換後の高さを含む。
+	// キーは互換キャッシュのパスで、相対パス・ファイルサイズ・変換後の高さを含む。
 	//
 	// 動画の再生は Range リクエストで何度も ensureServePath を通るので、
-	// ディスクの印（noCompatMarkerSuffix）を毎回 stat しないよう、こちらを先に見る。
+	// ディスクのマーク（noCompatMarkerSuffix）を毎回 stat しないよう、こちらを先に見る。
 	noCompatVideosMu sync.RWMutex
 	noCompatVideos   = map[string]struct{}{}
 )
 
-// markNoCompatOnDisk は「原本のまま配信してよい」の印をディスクに残します。
+// markNoCompatOnDisk は「原本のまま配信してよい」のマークをディスクに残します。
 // 書けなくても配信と生成は止めません（次のプロセスでもう一度 probe するだけ）。
 func markNoCompatOnDisk(ctx context.Context, compatPath string) {
 	markerPath := compatPath + noCompatMarkerSuffix
@@ -256,10 +256,10 @@ func markKnownNoCompatVideo(compatPath string) {
 	noCompatVideos[compatPath] = struct{}{}
 }
 
-// markCompatFailed は互換動画の生成に失敗した印を残します。
+// markCompatFailed は互換動画の生成に失敗したマークを残します。
 //
-// ctx が切れているときは印を残しません。HTTP経由ではブラウザが待ちきれずに
-// 接続を切ると ffmpeg も一緒に落ちるので、それを恒久的な失敗として焼いてはいけません。
+// ctx が切れているときはマークを残しません。HTTP経由ではブラウザが待ちきれずに
+// 接続を切ると ffmpeg も一緒に終了するので、それを恒久的な失敗として記録してはいけません。
 // ffmpeg が無かったとき（変換の途中で消された・入れ替えられた）も同じです（errFFToolsNotAvailable を参照）。
 func markCompatFailed(ctx context.Context, compatPath string, cause error) {
 	if ctx.Err() != nil || errors.Is(cause, errFFToolsNotAvailable) {
@@ -291,7 +291,7 @@ func (v *IDFVideoFileServer) GenerateVideoCache(ctx context.Context, queryURL st
 }
 
 // GenerateVideoCacheFor はURLを介さずに互換動画キャッシュを生成します。
-// 契約は VideoCacheGenerator.GenerateVideoCacheFor を参照。
+// 仕様は VideoCacheGenerator.GenerateVideoCacheFor を参照。
 func (v *IDFVideoFileServer) GenerateVideoCacheFor(ctx context.Context, rel string, st os.FileInfo) error {
 	if st == nil || st.IsDir() {
 		return nil
@@ -308,7 +308,7 @@ func (v *IDFVideoFileServer) GenerateVideoCacheFor(ctx context.Context, rel stri
 }
 
 // CachedCompatNames は生成済み互換動画のファイル名の集合を返します。
-// 契約は VideoCacheGenerator.CachedCompatNames を参照。
+// 仕様は VideoCacheGenerator.CachedCompatNames を参照。
 func (v *IDFVideoFileServer) CachedCompatNames() (map[string]struct{}, error) {
 	names := map[string]struct{}{}
 	entries, err := os.ReadDir(v.cacheDir)
@@ -324,7 +324,7 @@ func (v *IDFVideoFileServer) CachedCompatNames() (map[string]struct{}, error) {
 		if entry.IsDir() {
 			continue
 		}
-		// ffmpeg を入れる前に付いた失敗の印は効かない（failedMarkerValidSince）。集合に入れず、もう一度挑ませる
+		// ffmpeg を入れる前に付いた失敗のマークは無効にする（failedMarkerValidSince）。集合に入れず、もう一度変換を試みる
 		if strings.HasSuffix(entry.Name(), compatFailedMarkerSuffix) {
 			if info, err := entry.Info(); err == nil && !isFailedMarkerInForce(info, failedValidSince) {
 				continue
@@ -381,7 +381,7 @@ func (r ffprobeResult) primaryVideoCodec() string {
 // browserPlayableVideoCodecs は「原本のまま配信してよい」コンテナと映像コーデックの対応。
 //
 // VP9 in MP4 を入れていないのは意図的。Chrome / Firefox は再生できるが
-// Safari / iOS は再生できず、クライアントには再生失敗の受け皿が無い。
+// Safari / iOS は再生できず、クライアントには再生失敗に対応する処理が無い。
 var browserPlayableVideoCodecs = map[string][]string{
 	".mp4":  {"h264"},
 	".m4v":  {"h264"},
@@ -397,7 +397,7 @@ var browserPlayableAudioCodecs = map[string][]string{
 	".webm": {"opus", "vorbis"},
 }
 
-// browserPlayablePixFmts は原本のまま配信してよい画素形式。10bit・4:2:2・4:4:4 は弾く。
+// browserPlayablePixFmts は原本のまま配信してよい画素形式。10bit・4:2:2・4:4:4 は除く。
 var browserPlayablePixFmts = []string{"yuv420p", "yuvj420p"}
 
 // browserPlayableH264Profiles は原本のまま配信してよい H.264 プロファイル。
@@ -406,12 +406,12 @@ var browserPlayableH264Profiles = []string{"baseline", "constrained baseline", "
 // videoNeedsCompat は probe の結果から、互換MP4へ変換する必要があるかを返します。
 //
 // 「原本のまま配信して確実に再生できる」と言い切れるときだけ false を返します。
-// 分からないものは全部 true（変換する）に倒します。クライアントには再生失敗の
-// 受け皿が無く、再生できなければエラーも出ずに無音の黒枠になるためです。
+// 分からないものは全部 true（変換する）として扱います。クライアントには再生失敗に
+// 対応する処理が無く、再生できなければエラーも出ず、音も出ない黒い枠になるためです。
 //
 // 2026-02の初版から一度も有効になったことがない旧実装は、映像コーデック名だけを見て
 // H.264なら変換しない、という判定でした。それだけでは
-// コンテナが非対応（.mkv 等）・10bit や 4:2:2・音声が AC3/DTS のものが素通りします。
+// コンテナが非対応（.mkv 等）・10bit や 4:2:2・音声が AC3/DTS のものがそのまま通ってしまいます。
 func videoNeedsCompat(probe ffprobeResult, ext string) bool {
 	ext = strings.ToLower(ext)
 	videoCodecs, playableContainer := browserPlayableVideoCodecs[ext]
@@ -462,7 +462,7 @@ const videoProbeTimeout = 10 * time.Second
 //
 // 出力は必ず encoding/json で読むこと。ffprobe の JSON はストリームごとに
 // codec_name が codec_type より**前**に出るので、`"codec_type":"video"` を探してから
-// 後方の codec_name を拾う文字列検索だと、映像を読み飛ばして音声のコーデックを返します。
+// 後方の codec_name を取り出す文字列検索だと、映像を読み飛ばして音声のコーデックを返します。
 func probeVideoStreams(ctx context.Context, srcPath string) (ffprobeResult, error) {
 	ffprobe, ok := lookupFFPROBE()
 	if !ok {
@@ -496,7 +496,7 @@ func probeVideoStreams(ctx context.Context, srcPath string) (ffprobeResult, erro
 }
 
 // CompatCacheName はキャッシュのファイル名を返します。
-// 契約は VideoCacheGenerator.CompatCacheName を参照。
+// 仕様は VideoCacheGenerator.CompatCacheName を参照。
 func (v *IDFVideoFileServer) CompatCacheName(rel string, size int64) string {
 	hh := sha1.Sum([]byte(rel))
 	key := hex.EncodeToString(hh[:])
@@ -546,8 +546,8 @@ type ffmpegCaps struct {
 
 // --- ffmpeg の能力の覚え込み ---
 // ここから下の3つ（ffCaps・encHealth・hwHealth）は、どれも「この ffmpeg で試した結果」。
-// 鍵に ffmpeg の実体（Tool.ID）を入れて、install_tools で入れ替わったら取り直す。
-// 鍵を外すと、前の ffmpeg に無かったエンコーダが、再起動するまで使われない。
+// キーに ffmpeg の実体（Tool.ID）を入れて、install_tools で入れ替わったら取り直す。
+// キーから外すと、前の ffmpeg に無かったエンコーダが、再起動するまで使われない。
 var (
 	ffCapsMu        sync.Mutex
 	ffCapsToolID    string
@@ -642,7 +642,7 @@ func runFFMPEGText(ctx context.Context, ffmpeg external_tools.Tool, args ...stri
 }
 
 // --- encoder health cache ---
-// 「ffmpeg -encoders に出る」だけでは動かないケースがある（特にNVENCはドライバ/API差分で落ちる）ため、
+// 「ffmpeg -encoders に出る」だけでは動かないケースがある（特にNVENCはドライバ/API差分で失敗する）ため、
 // 小さなテストエンコードで "本当に動く" を判定してキャッシュする。
 var (
 	encHealthMu sync.RWMutex
@@ -1291,7 +1291,7 @@ func transcodeToCompatMP4(ctx context.Context, srcPath, dstPath string, maxHeigh
 			break
 		}
 		if errors.Is(err, errFFToolsNotAvailable) {
-			// 残りの組み合わせを試しても同じ。ファイルの失敗として印を残さずに戻る
+			// 残りの組み合わせを試しても同じ。ファイルの失敗としてマークを残さずに戻る
 			_ = os.Remove(tmp)
 			return err
 		}

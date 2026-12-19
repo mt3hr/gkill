@@ -216,7 +216,7 @@ var WriteTools = []*jsonobj.Object{
 	tool(
 		"gkill_submit_kftl",
 		// 文法の全文（~~ / ?? 反復・/expense の対・/end 系・行ごとの失敗規則）は help topic kftl へ移した（ADR-0622）。
-		// ここに残すのは「接頭辞は行単独」の規則・接頭辞の一覧・例・応答とトランザクションの要約。
+		// ここに残すのは「プレフィックスは行単独」の規則・プレフィックスの一覧・例・応答とトランザクションの要約。
 		"Submit KFTL-formatted text: gkill's line-based format that creates multiple records from one text block. "+
 			"CRITICAL: text is split by newlines and each prefix MUST be alone on its own line, with the value on the NEXT line ('/mood' then '8'; '/mood 8' on one line is rejected). "+
 			"Lines without a prefix are kmemo text (adjacent lines merge into one kmemo); separate records with a line that is just 、 or , (、、 also advances the time by 1 second). "+

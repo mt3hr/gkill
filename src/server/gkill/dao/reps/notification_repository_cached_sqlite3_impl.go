@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 	}
 
 	// 対象IDでの取得(GetNotificationsByTargetID)は Kyou 1件ごとに呼ばれるのに、
-	// TARGET_ID に索引が無いので全表走査になっていた。
+	// TARGET_ID に索引が無いので全表スキャンになっていた。
 	// SQLが出すのは `((TARGET_ID) = ? OR (ID) = ?)` なので、TARGET_ID 側に索引があれば
 	// SQLiteの2索引OR最適化が使える(ID側は既に上の索引で引ける)。
 	// Tag / Text は最初からこの形を持っている(tag_repository_cached_sqlite3_impl.go)。
@@ -173,7 +173,7 @@ func (n *notificationRepositoryCachedSQLite3Impl) FindNotifications(ctx context.
 	defer n.m.RUnlock()
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -322,7 +322,7 @@ func (n *notificationRepositoryCachedSQLite3Impl) GetNotification(ctx context.Co
 	var err error
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -464,7 +464,7 @@ func (n *notificationRepositoryCachedSQLite3Impl) GetNotificationsByTargetID(ctx
 	var err error
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -594,7 +594,7 @@ func (n *notificationRepositoryCachedSQLite3Impl) GetNotificationsBetweenNotific
 	var err error
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -631,7 +631,7 @@ WHERE
 	tableNameAlias := sqlite3impl.QuoteIdent(n.dbName)
 	whereCounter := 1
 	// 通知スケジューラは各通知の最新版だけを見る前提(IsDeleted/IsNotificatedの判定は最新版で行う)。
-	// 以前は全版が返っており、削除済み・時刻変更前の旧版で通知が飛ぶ余地があった
+	// 以前は全バージョンが返っており、削除済み・時刻変更前の旧バージョンで通知が送られることがありえた
 	onlyLatestData := true
 	relatedTimeColumnName := "NOTIFICATION_TIME_UNIX"
 	findWordTargetColumns := []string{"CONTENT"}
@@ -894,7 +894,7 @@ func (n *notificationRepositoryCachedSQLite3Impl) GetNotificationHistories(ctx c
 	var err error
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertNotificationAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -1057,7 +1057,7 @@ func (n *notificationRepositoryCachedSQLite3Impl) UnWrapTyped() ([]NotificationR
 }
 
 func (n *notificationRepositoryCachedSQLite3Impl) GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error) {
-	// rep名は行の REP_NAME 列から読む。GetRepName() を焼いてはいけない
+	// rep名は行の REP_NAME 列から読む。GetRepName() の値を埋め込んではいけない
 	// （包んでいるのは集約なので "NotificationReps" という実在しない名前が返る）。ADR-0210。
 	sql := `
 SELECT IS_DELETED, ID AS TARGET_ID, TARGET_ID AS TARGET_ID_IN_DATA,

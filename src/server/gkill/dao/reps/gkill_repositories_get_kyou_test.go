@@ -13,12 +13,12 @@ import (
 // （プラグインKyou、および追加直後～次回UpdateCACHEまでのネイティブ記録）を
 // updateTime 付きで取得しても panic せず、正しく解決する。
 // 修正前は GetLatestDataRepositoryAddress の (nil,nil) と rep.GetKyou の (nil,nil) を
-// 素で参照して nil deref panic → recoverMiddleware で 500 になっていた。
+// 確認せずに参照して nil deref panic → recoverMiddleware で 500 になっていた。
 func TestGkillRepositoriesGetKyou_NilAddressDoesNotPanic(t *testing.T) {
 	ctx := context.Background()
 	base := time.Date(2026, 8, 1, 10, 0, 0, 0, time.Local)
 
-	t.Run("アドレス表に無いIDでも版指定で解決できる", func(t *testing.T) {
+	t.Run("アドレス表に無いIDでもバージョン指定で解決できる", func(t *testing.T) {
 		repositories := newIDsSemanticsRepositories(t)
 		kmemoRepo := newTempKmemoRepo(t)
 		repositories.Reps = Repositories{kmemoRepo}
@@ -29,7 +29,7 @@ func TestGkillRepositoriesGetKyou_NilAddressDoesNotPanic(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// アドレス未登録（= 表に無い）でも、全repに問い合わせて版が見つかる。
+		// アドレス未登録（= 表に無い）でも、全repに問い合わせてバージョンが見つかる。
 		got, err := repositories.GetKyou(ctx, "m01-present", &base)
 		if err != nil {
 			t.Fatalf("GetKyou returned error: %v", err)
@@ -42,7 +42,7 @@ func TestGkillRepositoriesGetKyou_NilAddressDoesNotPanic(t *testing.T) {
 		}
 	})
 
-	t.Run("指定した版が無いときは panic せず nil を返す", func(t *testing.T) {
+	t.Run("指定したバージョンが無いときは panic せず nil を返す", func(t *testing.T) {
 		repositories := newIDsSemanticsRepositories(t)
 		kmemoRepo := newTempKmemoRepo(t)
 		repositories.Reps = Repositories{kmemoRepo}
@@ -68,12 +68,12 @@ func TestGkillRepositoriesGetKyou_NilAddressDoesNotPanic(t *testing.T) {
 //
 // GetKyou は最新版アドレス表の rep 名で問い合わせ先を1repに絞るが、比較の相手は
 // Reps.UnWrap() が返す leaf rep の実名である。アドレス表側に "KmemoReps" のような
-// 集約名を焼くと比較が永遠に外れ、全repが continue されて (nil, nil) が返る。
+// 集約名を書き込むと比較が一致することがなくなり、全repが continue されて (nil, nil) が返る。
 // 呼び出し元の usecase/tag.go・usecase/text.go は nil を「対象が存在しない」と読むので、
 // 実在する記録へのタグ/テキスト追加が ERR000092 で全滅する。
 //
 // 上の TestGkillRepositoriesGetKyou_NilAddressDoesNotPanic は Reps に leaf rep を
-// 直接入れていてアドレス表に1行も載らないため、この穴を踏まない。
+// 直接入れていてアドレス表に1行も載らないため、この不具合が起きない。
 func TestGkillRepositoriesGetKyou_FindsKyouThroughCachedRep(t *testing.T) {
 	ctx := context.Background()
 	enable := true
@@ -82,7 +82,7 @@ func TestGkillRepositoriesGetKyou_FindsKyouThroughCachedRep(t *testing.T) {
 	t.Cleanup(func() { gkill_options.CacheKmemoReps = old })
 
 	// t.Cleanup は LIFO なので、TempDir を先に確保してから Close を登録する。
-	// 逆にすると TempDir の削除が Close より先に走り、DBを掴んだままの削除で Windows が転ける。
+	// 逆にすると TempDir の削除が Close より先に走り、DBを開いたままの削除が Windows で失敗する。
 	dir := t.TempDir()
 
 	repositories, err := NewGkillRepositories(sanitizeTestUserID(t.Name()))
@@ -122,10 +122,10 @@ func TestGkillRepositoriesGetKyou_FindsKyouThroughCachedRep(t *testing.T) {
 		t.Fatalf("GetLatestDataRepositoryAddress() error: %v", err)
 	}
 	if addr == nil {
-		t.Fatal("最新版アドレス表に行が無い。この検査は「表に載っている状態でGetKyouを引く」ためのもので、載っていないと絞り込み自体が働かず素通りする")
+		t.Fatal("最新版アドレス表に行が無い。この検査は「表に載っている状態でGetKyouを引く」ためのもので、載っていないと絞り込み自体が働かず、何も確かめずに通ってしまう")
 	}
 	if addr.LatestDataRepositoryName != leafRepName {
-		t.Errorf("LatestDataRepositoryName = %q, want %q（集約名を焼くと GetKyou の絞り込みが leaf 名と永遠に一致しない）", addr.LatestDataRepositoryName, leafRepName)
+		t.Errorf("LatestDataRepositoryName = %q, want %q（集約名を書き込むと GetKyou の絞り込みが leaf 名と一致することがなくなる）", addr.LatestDataRepositoryName, leafRepName)
 	}
 
 	got, err := repositories.GetKyou(ctx, targetID, nil)

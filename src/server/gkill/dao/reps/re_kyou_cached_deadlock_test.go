@@ -24,7 +24,7 @@ func TestReKyouCachedFindKyousDoesNotDeadlockWithUpdateCache(t *testing.T) {
 	if err := repositories.UpdateCache(ctx); err != nil {
 		t.Fatalf("UpdateCache() error: %v", err)
 	}
-	// 実際の検索経路(Repositories.findKyous)と同じく、cached実装のFindKyous/FindReKyouを直接叩く
+	// 実際の検索経路(Repositories.findKyous)と同じく、cached実装のFindKyous/FindReKyouを直接呼び出す
 	cachedReKyouRep := repositories.ReKyouReps.ReKyouRepositories[0]
 
 	done := make(chan struct{})
@@ -49,7 +49,7 @@ func TestReKyouCachedFindKyousDoesNotDeadlockWithUpdateCache(t *testing.T) {
 			}()
 		}
 		// 共有RWMutexのLockを最短周期で要求し続け、FindKyousがRLockを保持したまま
-		// 再帰RLockする隙間(かつて存在したバグの窓)へ書き込み要求を必ず割り込ませる。
+		// 再帰RLockする隙間(かつてバグが起きていたタイミング)へ書き込み要求を必ず割り込ませる。
 		// UpdateCacheやAddReKyouInfoなど、同じmutexでLockを取る書き込み全般の代役
 		writerWG := &sync.WaitGroup{}
 		writerWG.Add(1)

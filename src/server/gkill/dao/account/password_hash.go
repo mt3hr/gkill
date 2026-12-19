@@ -18,7 +18,7 @@ import (
 // そのhex文字列を「資格情報」としてそのまま扱い、サーバ側でArgon2idをかけて保存する。
 // つまり保存値は Argon2id(SHA-256(平文パスワード)) になる。
 //
-// 前段のSHA-256はArgon2idの強度を下げない。攻撃者はオフライン総当たりでも
+// 先にかけるSHA-256はArgon2idの強度を下げない。攻撃者はオフライン総当たりでも
 // 候補ごとに SHA-256 (安価) → Argon2id (高価) を計算する必要があり、コストはArgon2idが支配する。
 // 加えて、Argon2idへの入力が64桁hex固定になるので長大入力によるDoSも塞がる。
 
@@ -31,13 +31,13 @@ const (
 	argon2idParallelism = 4
 	// argon2idSaltLength はソルトのバイト長。
 	argon2idSaltLength = 16
-	// argon2idKeyLength は導出する鍵のバイト長。
+	// argon2idKeyLength は導出するキーのバイト長。
 	argon2idKeyLength = 32
 )
 
 // CredentialMaxLength は受け付ける資格情報文字列の最大長。
 // 正しいクライアントは64桁hexしか送ってこないので、これを超えるものは
-// 照合するまでもなく捨てる (長大なリクエストボディに対する保険)。
+// 比較するまでもなく捨てる (長大なリクエストボディに対する保険)。
 const CredentialMaxLength = 256
 
 // credentialPattern はクライアントが送ってくる資格情報 (平文パスワードのSHA-256を
@@ -56,14 +56,14 @@ func IsValidUserID(userID string) bool {
 	if !userIDPattern.MatchString(userID) {
 		return false
 	}
-	// 先頭が英数字に限定されているので ".." そのものは弾かれるが、
+	// 先頭が英数字に限定されているので ".." そのものは拒否されるが、
 	// 途中に現れる場合も念のため拒否する
 	return !strings.Contains(userID, "..")
 }
 
 // IsValidCredentialFormat は資格情報がワイヤ形式 (64桁の小文字hex) に沿っているかを返す。
-// パスワードを新しく設定するときだけ使う。ログイン時は形式で早期に弾かず、
-// 常に同じ照合経路を通す (形式の違いが応答から読み取れないようにするため)。
+// パスワードを新しく設定するときだけ使う。ログイン時は形式だけで先に拒否せず、
+// 常に同じ比較の処理を通す (形式の違いが応答から読み取れないようにするため)。
 func IsValidCredentialFormat(credential string) bool {
 	return credentialPattern.MatchString(credential)
 }
@@ -73,7 +73,7 @@ func IsValidCredentialFormat(credential string) bool {
 //	$argon2id$v=19$m=65536,t=3,p=4$<base64ソルト>$<base64ハッシュ>
 //
 // パラメータを保存値自身に持たせているので、後からコストを変えても
-// 既存の保存値はそのまま照合できる。
+// 既存の保存値はそのまま検証できる。
 func HashPassword(credential string) (string, error) {
 	salt := make([]byte, argon2idSaltLength)
 	if _, err := rand.Read(salt); err != nil {
@@ -92,8 +92,8 @@ func HashPassword(credential string) (string, error) {
 	), nil
 }
 
-// VerifyPassword は保存済みのPHC文字列と資格情報を照合する。
-// 保存値が壊れている場合はerrorを返す。照合結果が偽のときはerrorではなくfalseを返す。
+// VerifyPassword は保存済みのPHC文字列と資格情報を比較して検証する。
+// 保存値の形式が不正な場合はerrorを返す。検証結果が false のときはerrorではなくfalseを返す。
 func VerifyPassword(stored string, credential string) (bool, error) {
 	memory, time, parallelism, salt, wantHash, err := parsePHC(stored)
 	if err != nil {
@@ -106,7 +106,7 @@ func VerifyPassword(stored string, credential string) (bool, error) {
 }
 
 // constantTimeEquals は2つの文字列を実行時間が内容に依存しない形で比較する。
-// リセットトークンのように総当たりされうる秘密値の照合に使う。
+// リセットトークンのように総当たりされうる秘密値の比較に使う。
 func constantTimeEquals(a string, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
@@ -136,16 +136,16 @@ func parsePHC(stored string) (memory uint32, time uint32, parallelism uint8, sal
 		return 0, 0, 0, nil, nil, fmt.Errorf("error at parse password hash params: %w", err)
 	}
 	// argon2.IDKey は 0 を渡すとpanicする。
-	// DBが壊れていてもログインハンドラを巻き込まないよう、ここで弾いておく
+	// DBの値が不正でもログインハンドラまで異常終了しないよう、ここで拒否しておく
 	if memory < 8 || time < 1 || parallelism < 1 {
 		return 0, 0, 0, nil, nil, fmt.Errorf("error at parse password hash params: out of range m=%d,t=%d,p=%d", memory, time, parallelism)
 	}
 
-	// Strict() で復号する。base64は末尾文字に余剰ビット(データを表さない下位ビット)を
-	// 持ちうるが、非Strictだとそこが書き換えられていても黙って捨ててしまい、
-	// 改竄された保存値が元と同じバイト列に復号されてしまう。
+	// Strict() でデコードする。base64は末尾文字に余剰ビット(データを表さない下位ビット)を
+	// 持ちうるが、非Strictだとそこが書き換えられていてもエラーにせず捨ててしまい、
+	// 改竄された保存値が元と同じバイト列にデコードされてしまう。
 	// HashPassword の EncodeToString は常に余剰ビット0の正規形を出すので、
-	// 正規に作られた保存値がこれで弾かれることはない。
+	// 正規に作られた保存値がこれで拒否されることはない。
 	salt, err = base64.RawStdEncoding.Strict().DecodeString(parts[4])
 	if err != nil {
 		return 0, 0, 0, nil, nil, fmt.Errorf("error at decode password hash salt: %w", err)

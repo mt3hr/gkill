@@ -15,7 +15,7 @@ import (
 // kftlMiReKyouRequest records a MiReKyou (turns an existing Kyou into a task).
 //
 // request_mapのキーはMiReKyou自身のid(RequestID)で、タスク化する対象のidはtargetIDに別に持つ。
-// 対象のidをキーにすると直前のKmemoリクエストを踏み潰してKFTLRequestMap.Setがエラーになる。
+// 対象のidをキーにすると直前のKmemoリクエストを上書きしてKFTLRequestMap.Setがエラーになる。
 // Mirrors: kftl-mi-re-kyou-request.ts
 type kftlMiReKyouRequest struct {
 	KFTLRequestBase
@@ -24,7 +24,7 @@ type kftlMiReKyouRequest struct {
 	limitTime         *time.Time
 	estimateStartTime *time.Time
 	estimateEndTime   *time.Time
-	// requestMap はApplyThisLineToRequestMapで注入される。宙ぶらりんのMiReKyouを書かないための検査に使う
+	// requestMap はApplyThisLineToRequestMapで注入される。対象の無いMiReKyouを書かないための検査に使う
 	requestMap *KFTLRequestMap
 }
 
@@ -39,11 +39,11 @@ func newKFTLMiReKyouRequest(requestID string, targetID string, ctx *KFTLStatemen
 	}
 }
 
-// MiBoardName は利用者が書いたとおりの板名（空欄なら空）。既定板へは解決しない。
-// Analyze が「まだ無い板名」の確認に使う（miBoardNameProvider）。
+// MiBoardName は利用者が書いたとおりのボード名（空欄なら空）。デフォルトボードへは解決しない。
+// Analyze が「まだ無いボード名」の確認に使う（miBoardNameProvider）。
 func (r *kftlMiReKyouRequest) MiBoardName() string { return r.boardName }
 
-// resolvedBoardName は書き込みに使う板名。空なら設定の既定板になる。
+// resolvedBoardName は書き込みに使うボード名。空なら設定のデフォルトボードになる。
 // **既存判定（FindExistingForRepeat）と書き込みで同じ値を使うため**にここへ出してある。
 func (r *kftlMiReKyouRequest) resolvedBoardName() string {
 	if r.boardName != "" {
@@ -59,13 +59,13 @@ func (r *kftlMiReKyouRequest) resolvedBoardName() string {
 //
 // タスク化する対象は「同じレコードで書いたKyou」。レコードにKyou本体が無い
 // (タグだけ書いてプロトタイプのまま終わった場合を含む)と、対象が存在しないMiReKyouになる。
-// そういうMiReKyouは検索でターゲット解決に失敗して結果から落ちるので、
+// そういうMiReKyouは検索でターゲット解決に失敗して結果から除外されるので、
 // 画面に出ないのに消せない行がリポジトリに残ってしまう。書く前に弾く。
 //
 // **入力エラーとして返す。** 原因はどれも「送ったテキストの書き方」で、利用者が直せる。
 // fmt.Errorf のままだと errors.As に引っかからず ERR000351 (HTTP 500) の
 // 「メモ帳のテキストの記録に失敗しました」だけが返り、**行番号も理由も出ない**
-// (実利用レビュー: ~~ の最小形が何度やっても同じ文言で落ち、
+// (実利用レビュー: ~~ の最小形が何度やっても同じ文言で失敗し、
 // 切り分けに5回の試行を要した)。ADR-0502 / ADR-0503 の続き。
 // 2026-09-15 まで DoRequest だけが見ていて、`～～` 単独は Analyze（ピンク）に出ず
 // 送信で初めて 400 になっていた。判定に要るのは requestMap だけなので書く前に移した（ADR-0508）。
@@ -185,7 +185,7 @@ func generateMiReKyouNextConstructor(nextLineText string, req *kftlMiReKyouReque
 
 // generateMiReKyouAfterLastFieldConstructor decides the constructor for the line after the last field.
 // タグ行か閉じる行しか来られない。それ以外の行はタグ行として作られてApply時にエラーになる。
-// クライアント側は受け皿だけ KFTLMiReKyouNoneStatementLine にしている
+// クライアント側は最後の行の後だけ KFTLMiReKyouNoneStatementLine にしている
 // (行ラベルの先読みが「タグ」で埋まるのを避けるため)。解釈は同じで、
 // 空行は無視・タグ以外の行はエラーなので、ここを合わせる必要はない。
 // Mirrors: KFTLMiReKyouTagStatementLine.generate_after_last_field_constructor
@@ -227,7 +227,7 @@ func newKFTLStartMiReKyouStatementLine(lineText string, ctx *KFTLStatementLineCo
 }
 
 func (l *kftlStartMiReKyouStatementLine) ApplyThisLineToRequestMap(_ context.Context, requestMap *KFTLRequestMap) error {
-	// キーはMiReKyou自身のid。対象のidをキーにすると直前のKyouのリクエストを踏み潰す
+	// キーはMiReKyou自身のid。対象のidをキーにすると直前のKyouのリクエストを上書きしてしまう
 	l.req.requestMap = requestMap
 	return requestMap.Set(l.req.RequestID, l.req)
 }
@@ -382,7 +382,7 @@ func (l *kftlMiReKyouLimitTimeStatementLine) GetStatementLineText() string { ret
 // kftlMiReKyouTagStatementLine handles tag lines inside a MiReKyou block.
 //
 // ここで足したタグは対象のKyouではなくMiReKyou自身に付く。
-// target_idを切り替えるのではなく、掴んでいるリクエストへ直接AddTagする
+// target_idを切り替えるのではなく、保持しているリクエストへ直接AddTagする
 // (target_idは対象のKyouのままブロックを通り抜けるので、閉じたあとのタグは対象に付く)。
 // Mirrors: kftl-mi-re-kyou-tag-statement-line.ts
 type kftlMiReKyouTagStatementLine struct {

@@ -1,10 +1,10 @@
 package mcp
 
 // read_handlers.go の v2 機能のテスト。
-//   - get_kyous v2: 新パラメータの転送・応答の素通し（total_count はカーソルページで作らない）
-//   - application_config: fields 射影 + UI 状態キーの strip
-//   - GPS: MCP 側ページング（複合カーソル・同一時刻ラン跨ぎ・count_only・日別バケット）
-//   - rep_infos: ディスパッチと ApplyFileLinks 不変（file-link トークンの誤発行防止）
+//   - get_kyous v2: 新パラメータの転送・応答をそのまま返すこと（total_count はカーソルページで作らない）
+//   - application_config: fields による項目の絞り込み + UI 状態キーの strip
+//   - GPS: MCP 側ページング（複合カーソル・同じ時刻の記録がページをまたぐ場合・count_only・日別バケット）
+//   - rep_infos: 振り分けと ApplyFileLinks 不変（file-link トークンの誤発行防止）
 //   - idf_file: /files/ クエリ組み立て（?is_video=true&thumb=WxH&thumb_mode=fit）・thumb / thumb_mode エコー・サイズ上限超過の案内
 
 import (
@@ -192,7 +192,7 @@ func TestHandleReadToolCallGetKyousV2(t *testing.T) {
 			"num_max", 500,
 			"idf_kinds", strs("image"),
 			"include_file_size", true,
-			"include_id", true, // deprecated: 受理はするが転送しない
+			"include_id", true, // deprecated: 受け付けはするが転送しない
 		))
 		expectNoError(t, err)
 		call := clientOf(ctx).calls[0]
@@ -225,7 +225,7 @@ func TestHandleReadToolCallGetKyousV2(t *testing.T) {
 	})
 
 	t.Run("omits total_count on cursor pages instead of fabricating 0", func(t *testing.T) {
-		// 旧実装は total_count ?? 0 で埋めており、カーソルページで嘘の0を作っていた
+		// 旧実装は total_count ?? 0 で埋めており、カーソルページで実際と違う0を作っていた
 		ctx := makeCtx(resolving(func() *jsonobj.Object {
 			return obj("kyous", arr(obj("id", "a")), "returned_count", 1, "remaining_count", 3, "has_more", true, "next_cursor", "t::a")
 		}))
@@ -309,8 +309,8 @@ func TestHandleReadToolCallGetApplicationConfig(t *testing.T) {
 
 	// どのアカウントに繋がっているかを答えられること。
 	// read サーバと readwrite サーバが別アカウントを向いていても AI から区別できず、
-	// 「同じ API なのに件数が違う」「query.ids が壊れている」と誤診されていた
-	// （実利用レビュー）。gkill は元から返しており、射影が捨てていただけ。
+	// 「同じ API なのに件数が違う」「query.ids が正しく動いていない」と誤診されていた
+	// （実利用レビュー）。gkill は元から返しており、項目を絞り込む処理が捨てていただけ。
 	t.Run("exposes user_id / device so the caller can tell which account it is on", func(t *testing.T) {
 		ctx := makeCtx(resolving(func() *jsonobj.Object {
 			return obj("application_config", appConfigFixture().Merge(obj("user_id", "testuser", "device", "testdevice")))
@@ -371,7 +371,7 @@ func TestHandleReadToolCallGkillStatus(t *testing.T) {
 		expectCalledWith(t, clientOf(ctx), "/api/get_application_config", obj(), true, "sid-1")
 	})
 
-	// gkill へ届かなくても MCP 側の情報は返す。「MCP は生きているが gkill が落ちている」を
+	// gkill へ届かなくても MCP 側の情報は返す。「MCP は生きているが gkill が動いていない」を
 	// 区別できるのがこのツールの仕事で、失敗させるとその区別が消える。
 	t.Run("still answers when gkill is unreachable, without leaking the error text", func(t *testing.T) {
 		logger, recorder := newRecordingLogger()
@@ -400,7 +400,7 @@ func TestHandleReadToolCallGkillStatus(t *testing.T) {
 		expectEqual(t, payload.Value("gkill_error"), "unreachable")
 	})
 
-	// 接続先 URL を detail に持つ Network error も "unreachable" に畳む（URL は載せない）
+	// 接続先 URL を detail に持つ Network error も "unreachable" として扱う（URL は載せない）
 	t.Run("folds a network error (whose detail carries the URL) into 'unreachable'", func(t *testing.T) {
 		ctx := makeCtx(rejecting(NewGkillApiError("Network error at /api/get_application_config.", obj("url", "https://127.0.0.1:9999/api/get_application_config", "message", "ECONNREFUSED"))))
 		ctx.Server = statusServer()
@@ -410,7 +410,7 @@ func TestHandleReadToolCallGkillStatus(t *testing.T) {
 		mustNotContain(t, jsonobj.MarshalString(payload), "127.0.0.1")
 	})
 
-	// 資格情報の誤りは何度呼んでも直らず、ログインの回数制限を食う。名指しで止める。
+	// 資格情報の誤りは何度呼んでも直らず、ログインの回数制限を使い切る。理由を示して止める。
 	t.Run("names a login failure with its error code and tells the caller not to retry", func(t *testing.T) {
 		ctx := makeCtx(rejecting(NewGkillApiError("Login failed: ERR000005: ユーザIDまたはパスワードが違います", obj(
 			"errors", arr(obj("error_code", "ERR000005", "error_message", "ユーザIDまたはパスワードが違います")),
@@ -481,7 +481,7 @@ func gpsPoint(t string, lat float64) *jsonobj.Object {
 	return obj("related_time", t, "latitude", lat, "longitude", 139.5)
 }
 
-// サーバの並び: 時刻降順・座標タイブレーク（決定的）
+// サーバの並び: 時刻降順・同じ時刻なら座標順（毎回同じ順になる）
 func gpsLogsFixture() []any {
 	return arr(
 		gpsPoint("2026-08-03T12:00:00+09:00", 35.31),
@@ -562,7 +562,7 @@ func TestPaginateGpsLogs(t *testing.T) {
 		expectGkillApiError(t, err)
 	})
 
-	// GPS 側も count_only の早期 return が group_by を黙って捨てていた（get_kyous と同じ順序の同じ穴）。
+	// GPS 側も count_only の早期 return が group_by を何も言わずに捨てていた（get_kyous と同じ不具合）。
 	t.Run("count_only and group_by reject each other instead of silently dropping the buckets", func(t *testing.T) {
 		_, err := PaginateGpsLogs(logs, obj("count_only", true, "group_by", "day", "limit", 1))
 		expectErrorMatches(t, err, `(?s)count_only.*cannot be combined with group_by`)
@@ -577,9 +577,9 @@ func TestPaginateGpsLogs(t *testing.T) {
 		expectGkillApiError(t, err)
 	})
 
-	// 発行(PaginateGpsLogs) と 受理(NormalizeGpsArgs) の境界をまたぐ回帰テスト。
+	// 発行(PaginateGpsLogs) と 受け付け(NormalizeGpsArgs) の受け渡しを確かめる回帰テスト。
 	//
-	// 両者は別々にテストされていたが往復が一度も通されておらず、
+	// 両者は別々にテストされていたが発行したものを受け付けられるかは一度も確かめておらず、
 	// NormalizeGpsArgs が get_kyous 用の `{RFC3339}::{ID}` 検証をコピペしたまま
 	// 残っていたために「説明文どおり next_cursor を verbatim で渡すと 100% 失敗する」
 	// 状態が出荷されていた（実利用報告）。片側だけのテストでは検出できない。
@@ -669,7 +669,7 @@ func rowFilterResponse() *jsonobj.Object {
 
 func TestHandleReadToolCallGetRepInfos(t *testing.T) {
 	// 本番では rep_infos[] だけで数百件になるのに、
-	// 「正準値と対応表だけ欲しい」呼び出しが一番多かった（実利用レビュー）。
+	// 「指定できる値と対応表だけ欲しい」呼び出しが一番多かった（実利用レビュー）。
 	t.Run("fields projection can skip the large rep_infos list", func(t *testing.T) {
 		ctx := makeCtx(resolvingJSON(`{
 			"rep_infos": [{"rep_name": "Kmemo", "rep_type": "kmemo"}],
@@ -681,7 +681,7 @@ func TestHandleReadToolCallGetRepInfos(t *testing.T) {
 		expectNoError(t, err)
 		expectEqual(t, sortedCopy(payload.Keys()), []string{"attached_data_reps", "canonical_rep_types", "plugins"})
 		expectTrue(t, !payload.Has("rep_infos"), "rep_infos returned")
-		// 絞り込みは MCP 側。gkill には fields の受け口が無いので送らない
+		// 絞り込みは MCP 側。gkill には fields を受け取る機能が無いので送らない
 		expectCalledWith(t, clientOf(ctx), "/api/get_rep_infos_mcp", obj(), true, "sid-1")
 	})
 
@@ -701,7 +701,7 @@ func TestHandleReadToolCallGetRepInfos(t *testing.T) {
 		expectEqual(t, len(arrAt(t, payload, "rep_infos")), 1)
 		expectTrue(t, containsValue(arrAt(t, payload, "canonical_rep_types"), "directory"), "directory missing")
 		expectEqual(t, objAt(t, arrAt(t, payload, "plugins")[0]).Value("data_type"), "claude_code_turn")
-		// タグ等の書き込み先（query.reps へは渡せない）も素通しで返ること
+		// タグ等の書き込み先（query.reps へは渡せない）もそのまま返ること
 		expectEqual(t, payload.Value("attached_data_reps"), arr(
 			obj("rep_name", "Tag", "data_kind", "tag"),
 			obj("rep_name", "GPSLog", "data_kind", "gpslog"),
@@ -719,7 +719,7 @@ func TestHandleReadToolCallGetRepInfos(t *testing.T) {
 		expectEqual(t, repNamesOf(t, payload, "rep_infos"), []string{"Kmemo_pc", "Files_pc"})
 		expectEqual(t, repNamesOf(t, payload, "attached_data_reps"), []string{"Tag_pc", "Text_pc"})
 		expectEqual(t, payload.Value("plugins"), arr())
-		// 正準値の語彙は行絞り込みの影響を受けない
+		// 指定できる値の一覧は行絞り込みの影響を受けない
 		expectEqual(t, payload.Value("canonical_rep_types"), strs("kmemo", "directory", "mi"))
 	})
 
@@ -739,7 +739,7 @@ func TestHandleReadToolCallGetRepInfos(t *testing.T) {
 		payload, err := HandleReadToolCall(ctx, "gkill_get_rep_infos", obj("rep_types", strs("directory")))
 		expectNoError(t, err)
 		expectEqual(t, repNamesOf(t, payload, "rep_infos"), []string{"Files_pc"})
-		// 他の配列には効かない
+		// 他の配列には影響しない
 		expectEqual(t, len(arrAt(t, payload, "plugins")), 2)
 		expectEqual(t, len(arrAt(t, payload, "attached_data_reps")), 4)
 		_, err = HandleReadToolCall(ctx, "gkill_get_rep_infos", obj("rep_types", strs("Kmemo")))
@@ -767,9 +767,9 @@ func TestHandleReadToolCallGetRepInfos(t *testing.T) {
 	})
 
 	t.Run("applyFileLinks leaves rep_infos payload unchanged (no file-link mint)", func(t *testing.T) {
-		// ApplyFileLinks は rep_name+file_name の同居で idf とみなしてトークンを鋳造する。
+		// ApplyFileLinks は rep_name+file_name の同居で idf とみなしてトークンを発行する。
 		// rep_infos / attached_data_reps の行は rep_name を持つが file_name を持たないので、
-		// 不変であること（サーバ側が file_name 系キーを同居させない契約の防御線）。
+		// 不変であること（サーバ側が file_name 系キーを一緒に入れないという仕様を確かめる）。
 		payload := obj(
 			"rep_infos", arr(obj("rep_name", "Kmemo", "rep_type", "kmemo")),
 			"canonical_rep_types", strs("kmemo"),
@@ -784,7 +784,7 @@ func TestHandleReadToolCallGetRepInfos(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// gkill_get_kyou_history — 削除済みと過去版を読む唯一の経路
+// gkill_get_kyou_history — 削除済みと過去バージョンを読む唯一の経路
 // ---------------------------------------------------------------------------
 func TestHandleReadToolCallGetKyouHistory(t *testing.T) {
 	t.Run("uses the per-type endpoint, never the type-agnostic /api/get_kyou", func(t *testing.T) {
@@ -871,7 +871,7 @@ func TestHandleReadToolCallGetIdfFileQuery(t *testing.T) {
 	})
 
 	t.Run("thumb alone appends ?thumb=WxH with the aspect-keeping thumb_mode=fit by default", func(t *testing.T) {
-		// gkill の既定（thumb_mode なし）は一覧のマス向けの中央切り抜き。MCP は必ず縮め方を明示する（ADR-0226）
+		// gkill のデフォルト（thumb_mode なし）は一覧のマス目向けの中央切り抜き。MCP は必ず縮小の仕方を明示する（ADR-0226）
 		ctx := makeFileCtx(&FileResponse{Buffer: []byte("img"), ContentType: "image/png"})
 		_, err := HandleReadToolCall(ctx, "gkill_get_idf_file", obj(
 			"rep_name", "Photo",
@@ -919,7 +919,7 @@ func TestHandleReadToolCallGetIdfFileQuery(t *testing.T) {
 	})
 
 	t.Run("echoes thumb in the payload only when the fetch was downscaled", func(t *testing.T) {
-		// thumb エコーは「縮小して取った」ことの唯一の印。原寸と取り違えないための防御線
+		// thumb エコーは「縮小して取った」ことが分かる唯一のフラグ。原寸と取り違えるのを防ぐ
 		downscaled := makeFileCtx(&FileResponse{Buffer: []byte("small"), ContentType: "image/jpeg"})
 		withThumb, err := HandleReadToolCall(downscaled, "gkill_get_idf_file", obj(
 			"rep_name", "Photo",
@@ -1028,11 +1028,11 @@ func TestZeroResultSummary(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// トップレベル plugins[] の素通し (レビュー P1)
+// トップレベル plugins[] をそのまま返すこと (レビュー P1)
 //
 // Go はページに現れたプラグインの説明を rep 名ごと1回だけ応答トップレベルの plugins[]
 // で返し、各 Kyou の payload には rep_name / plugin_name しか載せない設計
-// (説明の焼き込み排除)。ここがコピーを落とすと、ツール説明が約束しているのに
+// (説明の埋め込み排除)。ここがコピーを忘れると、ツール説明が説明しているのに
 // 「各 Kyou にもトップレベルにも説明が無い」状態になる。
 // ---------------------------------------------------------------------------
 func TestHandleReadToolCallTopLevelPluginsPassthrough(t *testing.T) {
@@ -1072,7 +1072,7 @@ func TestHandleReadToolCallTopLevelPluginsPassthrough(t *testing.T) {
 
 	t.Run("count_only passes plugins through when the response carries them (copy, not a filter)", func(t *testing.T) {
 		// plugins は「来たら載せる」条件付きコピーで、count_only かどうかで
-		// 落としたりしない (経路は通常検索と同じ1つの組み立て)。
+		// 省いたりしない (経路は通常検索と同じ1つの組み立て)。
 		ctx := makeCtx(resolving(func() *jsonobj.Object {
 			return obj("kyous", arr(), "total_count", 3, "returned_count", 0, "remaining_count", 0, "has_more", false, "plugins", plugins())
 		}))
@@ -1083,7 +1083,7 @@ func TestHandleReadToolCallTopLevelPluginsPassthrough(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// 古いツールスキーマを掴んだクライアントへの警告
+// 古いツールスキーマを持ったクライアントへの警告
 // ---------------------------------------------------------------------------
 func TestHandleReadToolCallStaleToolSchemaWarning(t *testing.T) {
 	page := func() *jsonobj.Object {
@@ -1158,7 +1158,7 @@ func TestHandleReadToolCallGetAllRepNames(t *testing.T) {
 			"truncated", true,
 		))
 		// "o" は GoogleLocation と Kmemo に一致する（Fitbit には無い）
-		// gkill 側には絞り込みの口が無いので送らない（送ると未知キーで弾かれる）
+		// gkill 側には絞り込む機能が無いので送らない（送ると未定義のキーとして拒否される）
 		expectCalledWith(t, clientOf(ctx), "/api/get_all_rep_names", obj(), true, "sid-1")
 	})
 }
@@ -1243,7 +1243,7 @@ func TestHandleReadToolCallGetKyous20260919Additions(t *testing.T) {
 		expectEqual(t, clientOf(ctx).calls[1].Body.Value("include_attached_ids"), true)
 		mark, _ := asked.Meta(MintFileLinksMark)
 		expectEqual(t, mark, true)
-		// 印は meta なので JSON には出ない
+		// フラグは meta なので JSON には出ない
 		mustNotContain(t, jsonobj.MarshalString(asked), "mint_file_links")
 	})
 
@@ -1282,7 +1282,7 @@ func TestHandleReadToolCallGetKyouHistoryOffsetAndDataType(t *testing.T) {
 		expectEqual(t, first.Value("offset"), 0)
 		expectEqual(t, first.Value("has_more"), true)
 		expectEqual(t, first.Value("next_offset"), 1)
-		// 版の data_type は射影名ではなくこの口の語彙（エンティティ名）
+		// バージョンの data_type は検索結果の種別名ではなくこの API で使う名前（エンティティ名）
 		expectEqual(t, objAt(t, arrAt(t, first, "versions")[0]).Value("data_type"), "mi")
 
 		last, err := HandleReadToolCall(ctx, "gkill_get_kyou_history", obj("id", "m1", "data_type", "mi", "limit", 1, "offset", 2))
@@ -1309,7 +1309,7 @@ func TestHandleReadToolCallGetKyouHistoryOffsetAndDataType(t *testing.T) {
 
 func TestHandleReadToolCallGetApplicationConfigCompactContainsMaxSize(t *testing.T) {
 	// 実データと同じ形: 各ツリーはルート 1 オブジェクト（{name:"__root__", children:[...], is_dir:true}）で、
-	// 葉の識別欄は rep_name / tag_name（ADR-0632）。
+	// 末端のノードの識別欄は rep_name / tag_name（ADR-0632）。
 	config := func() *jsonobj.Object {
 		return jsonobj.MustUnmarshal(`{
 			"user_id": "u",
@@ -1381,7 +1381,7 @@ func TestHandleReadToolCallGetApplicationConfigCompactContainsMaxSize(t *testing
 
 		miss, err := HandleReadToolCall(withConfig(), "gkill_get_application_config", obj("fields", strs("rep_struct"), "contains", "zzz"))
 		expectNoError(t, err)
-		// 残らなければルートは children:[] で返す（compact が空配列を落とすので children 自体が消える）
+		// 残らなければルートは children:[] で返す（compact が空配列を省くので children 自体が消える）
 		root := objAt(t, miss, "rep_struct")
 		expectTrue(t, !root.Has("children"), "children should be dropped when nothing matched")
 		expectEqual(t, root.Value("is_dir"), true)

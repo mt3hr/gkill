@@ -1,10 +1,10 @@
 package mcp
 
-// 設定ファイル $GKILL_HOME/configs/gkill_mcp.json とその解決（フラグ > 環境変数 > ファイル > 既定値）。
+// 設定ファイル $GKILL_HOME/configs/gkill_mcp.json とその解決（フラグ > 環境変数 > ファイル > デフォルト値）。
 //
-// 旧実装（Node）は環境変数だけで構成していた。一本化にあたり、同じ環境変数はそのまま効かせつつ、
+// 旧実装（Node）は環境変数だけで構成していた。一本化にあたり、同じ環境変数はそのまま使えるようにしつつ、
 // 何も渡さない起動でも読める設定ファイルを初回起動時に生成する。
-// 壊れたファイルは黙って既定へ落とさず起動を止める（gkill_server 本体の設定と同じ考え方）。
+// 内容が不正なファイルは、デフォルト値で動かさず起動を止める（gkill_server 本体の設定と同じ考え方）。
 
 import (
 	"encoding/json"
@@ -17,12 +17,12 @@ import (
 	"time"
 )
 
-// ConfigFileName は設定ファイルの既定の名前（$GKILL_HOME/configs/ 配下）。
+// ConfigFileName は設定ファイルのデフォルトの名前（$GKILL_HOME/configs/ 配下）。
 const ConfigFileName = "gkill_mcp.json"
 
-// DefaultBindAddr は HTTP モードの待ち受けアドレスの既定値（ループバックだけ）。
-// 2026-12-15 まで既定は 0.0.0.0 で、HTTP モードを有効にすると、トンネルの背後で使うつもりでも
-// LAN に OAuth のログイン画面と Bearer トークンが平文で出ていた。本体の待受の既定（ADR-0708）と揃える。
+// DefaultBindAddr は HTTP モードの待ち受けアドレスのデフォルト値（ループバックだけ）。
+// 2026-12-15 までデフォルトは 0.0.0.0 で、HTTP モードを有効にすると、トンネル経由で使うつもりでも
+// LAN に OAuth のログイン画面と Bearer トークンが平文で出ていた。本体の待受のデフォルト（ADR-0708）と揃える。
 // 既にある設定ファイルの値は書き換えない（そのファイルで LAN から使っている環境を締め出さない）。
 // LAN から直に使うときは設定ファイルの bind_addr か MCP_BIND_ADDR で明示する（ADR-0716）
 const DefaultBindAddr = "127.0.0.1"
@@ -55,7 +55,7 @@ type Config struct {
 	Servers       map[string]ServerConfig `json:"servers"`
 }
 
-// DefaultConfig は初回起動時に書き出す既定値（旧実装の環境変数の既定と同じ）。
+// DefaultConfig は初回起動時に書き出すデフォルト値（旧実装の環境変数のデフォルトと同じ）。
 func DefaultConfig() Config {
 	return Config{
 		Gkill: GkillConfig{
@@ -77,13 +77,13 @@ func DefaultConfig() Config {
 	}
 }
 
-// DefaultConfigPath は既定の設定ファイルの場所。
+// DefaultConfigPath はデフォルトの設定ファイルの場所。
 func DefaultConfigPath(configDir string) string {
 	return filepath.Join(configDir, ConfigFileName)
 }
 
-// LoadOrCreateConfig は設定ファイルを読む。無ければ既定値で生成して（0600）返し、created を true にする。
-// 既存のファイルは書き換えない。壊れていればエラー。
+// LoadOrCreateConfig は設定ファイルを読む。無ければデフォルト値で生成して（0600）返し、created を true にする。
+// 既存のファイルは書き換えない。内容が不正ならエラー。
 func LoadOrCreateConfig(path string) (Config, bool, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -142,7 +142,7 @@ type Settings struct {
 // Getenv は環境変数の読み口（テストで差し替える）。
 type Getenv func(key string) string
 
-// ResolveSettings はフラグ > 環境変数 > ファイル > 既定値の順で起動設定を決める。
+// ResolveSettings はフラグ > 環境変数 > ファイル > デフォルト値の順で起動設定を決める。
 func ResolveSettings(cfg Config, kind string, flags FlagOverrides, getenv Getenv) (Settings, error) {
 	if getenv == nil {
 		getenv = os.Getenv
@@ -171,7 +171,7 @@ func ResolveSettings(cfg Config, kind string, flags FlagOverrides, getenv Getenv
 	}
 	settings.Transport = transport
 
-	// ログレベル（未知の値は起動を止める。旧実装は黙って info へ落としていた）
+	// ログレベル（未知の値は起動を止める。旧実装はエラーを出さずに info として扱っていた）
 	levelName := pick("MCP_LOG", cfg.LogLevel)
 	if flags.LogLevel != "" {
 		levelName = flags.LogLevel
@@ -213,7 +213,7 @@ func ResolveSettings(cfg Config, kind string, flags FlagOverrides, getenv Getenv
 	client.FetchTimeout = time.Duration(fetchTimeoutMS) * time.Millisecond
 	settings.Client = client
 
-	// 上限と寿命
+	// 上限と有効期間
 	settings.MaxFileBytes = cfg.MaxFileBytes
 	if v := getenv("GKILL_MCP_MAX_FILE_BYTES"); v != "" {
 		settings.MaxFileBytes = ParseByteLimit(v, defaultMaxIDFFileBytes, 1)

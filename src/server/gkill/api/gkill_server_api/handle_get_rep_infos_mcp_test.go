@@ -1,7 +1,7 @@
 package gkill_server_api
 
 // /api/get_rep_infos_mcp の回帰テスト。
-// rep_types の正準語彙がAPIから取得できること（指摘 A1/A3）を固定する。
+// rep_types に指定できる値の一覧がAPIから取得できること（指摘 A1/A3）を確かめる。
 
 import (
 	"encoding/json"
@@ -36,7 +36,7 @@ func TestHandleGetRepInfosMCP(t *testing.T) {
 		t.Fatalf("get rep infos mcp errors: %+v", infoResp.Errors)
 	}
 
-	// canonical_rep_types は find.KyouRepTypes と完全一致（クエリでそのまま使える正準値）
+	// canonical_rep_types は find.KyouRepTypes と完全一致（クエリでそのまま使える値）
 	if !slices.Equal(infoResp.CanonicalRepTypes, find.KyouRepTypes) {
 		t.Errorf("canonical_rep_types = %v, want %v", infoResp.CanonicalRepTypes, find.KyouRepTypes)
 	}
@@ -54,7 +54,7 @@ func TestHandleGetRepInfosMCP(t *testing.T) {
 			t.Error("rep_name が空の行がある")
 		}
 		if !canonical[info.RepType] {
-			t.Errorf("rep_type %q が正準語彙に無い", info.RepType)
+			t.Errorf("rep_type %q が使える値の一覧に無い", info.RepType)
 		}
 		// ファイルパスが漏れていない（区切り文字を含む名前が出たら実装がパスを返している）
 		if strings.ContainsAny(info.RepName, `/\`) {
@@ -175,12 +175,12 @@ func TestHandleGetRepInfosMCPListsAttachedDataReps(t *testing.T) {
 	}
 
 	// **別々のフィールドで返すこと。** 同じ配列へ混ぜると、呼び出し側が
-	// 付随データのrep名を query.reps へ渡し、Kyou の rep_name と一致せず静かに0件になる。
+	// 付随データのrep名を query.reps へ渡し、Kyou の rep_name と一致せず、エラーも出ずに0件になる。
 	//
 	// 名前が両方に出ること自体は正当なので禁止しない —— provides を持つプラグインは
 	// Kyou（kc など）と付随データ（tag など）の両方を供給するので、同じ rep 名が
 	// どちらの一覧にも載る（ある日の本番で実測）。その rep は
-	// 本当に Kyou rep でもあるので query.reps へ渡しても正しく効く。
+	// 本当に Kyou rep でもあるので query.reps へ渡しても正しく働く。
 	// 守るべきなのは「配列が別で、それぞれの区別が付くこと」だけ。
 	for _, attached := range infoResp.AttachedDataReps {
 		if attached.DataKind == "" {
@@ -198,11 +198,11 @@ func TestHandleGetRepInfosMCPListsAttachedDataReps(t *testing.T) {
 // IDF() を走らせるまで検索に出ないのに、定期実行も監視も警告も無く、
 // 「0件」が取り込み待ちなのか本当に無いのか区別できなかった。
 // その判断材料が rep_infos[].indexed_at で、実装は「任意インタフェース
-// IndexUpdatedAt を実装した leaf rep だけ」を型アサーションで拾う。
+// IndexUpdatedAt を実装した leaf rep だけ」を型アサーションで見つける。
 // アサーションはシグネチャがずれても**コンパイルエラーにならず**、
-// indexed_at が黙って全行から消えるだけなので、ここで固定して回帰を検知する。
+// indexed_at が全行から消えるだけなので、ここで確かめて回帰を検知する。
 //
-// キャッシュONでは IDFKyouReps がキャッシュrep1つに畳まれ、UnWrap で leaf に
+// キャッシュONでは IDFKyouReps がキャッシュrep1つにまとめられ、UnWrap で leaf に
 // 降りてからアサーションする経路になる。OFFとは通り道が違うので両方で回す。
 func TestHandleGetRepInfosMCPIncludesIndexedAt(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
@@ -245,7 +245,7 @@ func TestHandleGetRepInfosMCPIncludesIndexedAt(t *testing.T) {
 						t.Errorf("indexed_at %q が RFC3339 として読めない: %v", info.IndexedAt, err)
 					}
 				case "kmemo":
-					// 索引を持たない rep では省略が契約（DTOの omitempty に依存する
+					// 索引を持たない rep では省略するのが仕様（DTOの omitempty に依存する
 					// クライアントが「索引あり」と誤読しないように）
 					if info.IndexedAt != "" {
 						t.Errorf("索引を持たない kmemo rep %q に indexed_at が出ている: %q", info.RepName, info.IndexedAt)
@@ -317,7 +317,7 @@ func TestHandleGetRepInfosMCPExcludesNonKyouPluginsFromPlugins(t *testing.T) {
 
 	for _, plugin := range infoResp.Plugins {
 		if plugin.PluginName == "repinfo_gpslog_plugin" {
-			t.Errorf("Kyouを出さないプラグインが plugins[] に居る（query.reps へ渡され静かに0件になる）: %+v", plugin)
+			t.Errorf("Kyouを出さないプラグインが plugins[] に入っている（query.reps へ渡され、エラーも出ずに0件になる）: %+v", plugin)
 		}
 	}
 
@@ -347,7 +347,7 @@ func TestHandleGetRepInfosMCPExcludesNonKyouPluginsFromPlugins(t *testing.T) {
 // TestHandleGetRepInfosMCPAttachedDataRepNamesAreReal は attached_data_reps の
 // rep 名が**実在する rep の名前**であることを固定する。
 //
-// キャッシュ有効時（既定）、tag / text の cached 実装の UnWrapTyped が1段しか剥がさず、
+// キャッシュ有効時（デフォルト）、tag / text の cached 実装の UnWrapTyped が1段しか取り除かず、
 // 集約自身が leaf として返っていた。その GetRepName() は "TagReps" / "TextReps" という
 // リテラルなので、**実在しない名前が「タグはどこへ書かれるか」の答えとして返っていた**
 // （実利用レビュー。実際の書き込み先は "Tag" / "Text"）。
@@ -377,7 +377,7 @@ func TestHandleGetRepInfosMCPAttachedDataRepNamesAreReal(t *testing.T) {
 		t.Fatal("attached_data_reps が空（検査になっていない）")
 	}
 
-	// 集約の偽名がそのまま漏れていないこと。実在しないので呼び出し側は何もできない。
+	// 集約の仮の名前がそのまま漏れていないこと。実在しないので呼び出し側は何もできない。
 	for _, attached := range infoResp.AttachedDataReps {
 		switch attached.RepName {
 		case "TagReps", "TextReps", "NotificationReps", "GPSLogReps":

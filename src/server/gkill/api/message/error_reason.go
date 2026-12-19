@@ -17,17 +17,17 @@ import (
 // 残らなかった。「書き込み先が未設定」「USB ディスクが外れた」「DB がロック中」「検索が
 // 時間切れ」は打つ手が違うので、原因の種類だけを機械語のトークンで応答へ載せる。
 //
-// **分類は errors.Is / errors.As だけで行い、文字列照合はしない。** ドライバや OS の
-// 文言が変わった回にだけ静かに分類が外れる（ADR-0208 と同じ罠）。
-// 分類できない error は空（reason 省略）で、消費者は kind のヒントへ落ちる。
+// **分類は errors.Is / errors.As だけで行い、文字列の比較はしない。** ドライバや OS の
+// 文言が変わったときに、気づかないうちに分類が外れる（ADR-0208 と同じ落とし穴）。
+// 分類できない error は空（reason 省略）で、受け取る側は kind のヒントを使う。
 
-// reason の語彙。順序は資料（documents/reverse/error-handling-and-security.md）の表と同じ。
+// reason の値。順序は資料（documents/reverse/error-handling-and-security.md）の表と同じ。
 const (
 	// ReasonWriteRepMissing はその種別の書き込み先 rep が未設定（設定→保存先で直せる）。
 	ReasonWriteRepMissing = "write_rep_missing"
 	// ReasonStorageUnavailable は保存先のファイルを開けない（外付けディスク・USB・ネットワークドライブが外れている）。
 	ReasonStorageUnavailable = "storage_unavailable"
-	// ReasonStorageCorrupted は保存先の DB が壊れている可能性（SQLITE_CORRUPT / NOTADB）。
+	// ReasonStorageCorrupted は保存先の DB が破損している可能性（SQLITE_CORRUPT / NOTADB）。
 	ReasonStorageCorrupted = "storage_corrupted"
 	// ReasonStorageReadonly は保存先に書き込めない（読み取り専用・権限不足）。
 	ReasonStorageReadonly = "storage_readonly"
@@ -53,7 +53,7 @@ const (
 	ReasonTLSFilesMissing = "tls_files_missing"
 )
 
-// reasonTokens は reason の語彙の一覧（資料の件数検査と、テストの網羅確認に使う）。
+// reasonTokens は reason の値の一覧（資料の件数検査と、テストの網羅確認に使う）。
 var reasonTokens = []string{
 	ReasonWriteRepMissing,
 	ReasonStorageUnavailable,
@@ -71,9 +71,9 @@ var reasonTokens = []string{
 	ReasonTLSFilesMissing,
 }
 
-// Reasoner は自分の reason を名乗る error。
+// Reasoner は自分の reason を返す error。
 //
-// dao 側の番兵（reps.ErrPluginBusy 等）や型付きエラー（reps.CommitTxWriteRepMissingError）が
+// dao 側の判定用のエラー（reps.ErrPluginBusy 等）や型付きエラー（reps.CommitTxWriteRepMissingError）が
 // 実装する。message パッケージは dao を import できない（逆向きの依存）ので、
 // 具体的な型ではなくこのインタフェースで受ける。
 type Reasoner interface {
@@ -82,7 +82,7 @@ type Reasoner interface {
 }
 
 // ReasonError は reason 付きの error を作る最小の実装。
-// 番兵（var ErrX = &message.ReasonError{...} の形）と %w 包みの両方で使える。
+// 判定用のエラー（var ErrX = &message.ReasonError{...} の形）と %w 包みの両方で使える。
 type ReasonError struct {
 	Msg    string
 	Reason string
@@ -121,7 +121,7 @@ const (
 
 // ReasonOf は Go の error から reason を分類します。分類できなければ空文字。
 //
-// 判定の順序: Reasoner（dao の番兵・型付きエラー）→ context → SQLite の結果コード →
+// 判定の順序: Reasoner（dao の判定用のエラー・型付きエラー）→ context → SQLite の結果コード →
 // OS のファイル系エラー → ネットワーク。最初に当たったものを返します。
 // **文字列は見ません。** 新しい分類を足すときも errors.Is / errors.As で判定できる形にすること。
 func ReasonOf(err error) string {

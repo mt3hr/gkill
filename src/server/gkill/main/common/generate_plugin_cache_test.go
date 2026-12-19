@@ -18,7 +18,7 @@ import (
 
 // generate_plugin_cache はプラグインバイナリを --gkill-build-cache 付きで起動して待つ。
 // 外部バイナリをビルドせずにこれを検証するため、dao/reps のプラグインテストと同じく
-// 「テストバイナリ自身を再execする」方式をとる。TestMain が環境変数を見て偽プラグインとして振る舞う。
+// 「テストバイナリ自身を再execする」方式をとる。TestMain が環境変数を見てダミープラグインとして振る舞う。
 
 const envFakeBuildPlugin = "GKILL_TEST_FAKE_BUILD_PLUGIN"
 
@@ -26,7 +26,7 @@ const (
 	fakeBuildBuilt      = "built"       // 結果行 built を出して exit 0
 	fakeBuildNoCache    = "no_cache"    // 結果行 no_cache を出して exit 0
 	fakeBuildIgnoreFlag = "ignore_flag" // フラグを無視して stdin を EOF まで読み、何も出さず exit 0（旧 SDK・独自実装）
-	fakeBuildExit2      = "exit2"       // Go の flag が未知フラグで落ちたときの形（stderr に usage、exit 2）
+	fakeBuildExit2      = "exit2"       // Go の flag が未定義のフラグで終了したときの形（stderr に usage、exit 2）
 	fakeBuildFail       = "fail"        // 構築失敗（stderr にエラー、exit 1）
 	fakeBuildDirty      = "dirty"       // 結果行の前に余計な行を stdout へ出す
 )
@@ -43,7 +43,7 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// runFakeBuildPlugin は偽プラグイン。--gkill-build-cache を受け取っていなければ、
+// runFakeBuildPlugin はダミープラグイン。--gkill-build-cache を受け取っていなければ、
 // どのモードでも旧挙動（stdin を EOF まで読んで exit 0・stdout 空）になる。
 // built がモードどおりに出るのは CLI がフラグを渡しているときだけなので、
 // 「CLI が --gkill-build-cache を渡していること」も同時に固定される。
@@ -102,7 +102,7 @@ func TestGeneratePluginCacheCmdRequiresPluginAndUser(t *testing.T) {
 }
 
 // 結果の分類。stdout 全体の完全一致で判定し、exit 0 で結果行が無いもの・余計な出力があるものを
-// 成功にしないことを固定する（静かに成功に見える旧バイナリを防ぐ唯一の判定）。
+// 成功にしないことを固定する（旧バイナリの結果が成功に見えるのを防ぐ唯一の判定）。
 func TestClassifyPluginBuildResult(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -143,7 +143,7 @@ func TestClassifyPluginBuildResult(t *testing.T) {
 	}
 }
 
-// 偽プラグインを実際に起動して、フラグの受け渡し・stdout の捕捉・stdin nil（ハングしない）・
+// ダミープラグインを実際に起動して、フラグの受け渡し・stdout の受け取り・stdin nil（ハングしない）・
 // 終了コードの分類が繋がっていることを確認する。
 func TestRunPluginBuildCache_HelperProcess(t *testing.T) {
 	exe, err := os.Executable()
@@ -305,7 +305,7 @@ func (f *fakePluginCacheSource) PluginRepositories(context.Context, string) ([]r
 	return f.plugins, nil
 }
 
-// 存在しない user_id はプラグインの走査より前に弾く。走査は plugins/<user>/ を MkdirAll するので、
+// 存在しない user_id はプラグインのスキャンより前に拒否する。スキャンは plugins/<user>/ を MkdirAll するので、
 // 打ち間違えのたびにディレクトリが増える。
 func TestGeneratePluginCache_RejectsUnknownUserBeforeDiscovery(t *testing.T) {
 	src := &fakePluginCacheSource{exists: false, plugins: stubPlugins()}
@@ -320,7 +320,7 @@ func TestGeneratePluginCache_RejectsUnknownUserBeforeDiscovery(t *testing.T) {
 		t.Fatalf("error = %v, want user not found", err)
 	}
 	if src.listCalls != 0 {
-		t.Errorf("利用者が居ないのにプラグインを走査した（plugins/<typo>/ が作られる）: %d", src.listCalls)
+		t.Errorf("利用者が居ないのにプラグインをスキャンした（plugins/<typo>/ が作られる）: %d", src.listCalls)
 	}
 	if runs != 0 {
 		t.Errorf("起動してはいけない: %d", runs)
@@ -339,12 +339,12 @@ func TestGeneratePluginCache_RejectsUnsafeUserID(t *testing.T) {
 			t.Errorf("%q: エラーになるべき", userID)
 		}
 		if src.listCalls != 0 {
-			t.Errorf("%q: 走査してはいけない", userID)
+			t.Errorf("%q: スキャンしてはいけない", userID)
 		}
 	}
 }
 
-// 1本が失敗しても残りは続け、最後にまとめて返す（generate_thumb_cache 等と同じ約束）。
+// 1本が失敗しても残りは続け、最後にまとめて返す（generate_thumb_cache 等と同じ決まり）。
 func TestGeneratePluginCache_ContinuesAfterFailureAndJoinsErrors(t *testing.T) {
 	src := &fakePluginCacheSource{exists: true, plugins: stubPlugins()}
 	started := []string{}

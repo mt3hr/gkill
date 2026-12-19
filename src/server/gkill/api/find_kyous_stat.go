@@ -15,9 +15,9 @@ import (
 // 音声アシスタント（gkill_glasses）の目標「話し終わりから2秒」の半分を目安にしています。
 const searchSlowThreshold = time.Second
 
-// SearchPhaseTimer は検索1回の段ごとの所要時間を測ります。
+// SearchPhaseTimer は検索1回の処理ごとの所要時間を測ります。
 //
-// 検索が遅いという申告は「どの段が遅いか」が分からないと手の付けようがありません。
+// 検索が遅いという申告は「どの処理が遅いか」が分からないと対処できません。
 // 実データでしか再現しないので、本番と同じ形のログで切り分けられるようにしてあります
 // （dao/reps/update_cache_stat.go と同じ考え方）。nil でも呼べます（テストが FindKyouContext を直に組む経路）。
 type SearchPhaseTimer struct {
@@ -37,8 +37,8 @@ func NewSearchPhaseTimer() *SearchPhaseTimer {
 	return &SearchPhaseTimer{start: now, last: now}
 }
 
-// Mark は直前の Mark からここまでを1つの段として記録します。
-// 同じ名前を2回記録したときは足し合わせます（分岐で同じ段を2か所から閉じる場合）。
+// Mark は直前の Mark からここまでを1つの処理として記録します。
+// 同じ名前を2回記録したときは足し合わせます（分岐で同じ処理の終わりが2か所にある場合）。
 func (t *SearchPhaseTimer) Mark(name string) {
 	if t == nil {
 		return
@@ -55,7 +55,7 @@ func (t *SearchPhaseTimer) Mark(name string) {
 	t.phases = append(t.phases, searchPhase{name: name, elapsed: elapsed})
 }
 
-// Record は段の区切り（Mark）とは別に、裏で並行に走った処理の時間を1つの項目として記録します。
+// Record は処理の区切り（Mark）とは別に、裏で並行に動いた処理の時間を1つの項目として記録します。
 // Mark の起点は動かしません。同じ名前は足し合わせます。
 func (t *SearchPhaseTimer) Record(name string, elapsed time.Duration) {
 	if t == nil {
@@ -78,7 +78,7 @@ func (t *SearchPhaseTimer) Elapsed() time.Duration {
 	return time.Since(t.start)
 }
 
-// Log は段ごとの所要時間を1行で出します。合計が searchSlowThreshold 以上なら Info、未満なら Debug。
+// Log は処理ごとの所要時間を1行で出します。合計が searchSlowThreshold 以上なら Info、未満なら Debug。
 // extra は追加の key/value（件数など）。**検索語・タグ名など利用者の入力は載せないこと**（件数だけにする）。
 func (t *SearchPhaseTimer) Log(ctx context.Context, msg string, extra ...any) {
 	if t == nil {

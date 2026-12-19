@@ -62,7 +62,7 @@ func parseTextKey(s string) (textKey, error) {
 
 // ベクトルのファイルの形（全部リトルエンディアン）:
 //
-//	目印8バイト | ベクトルの長さ uint32 | モデルの版の長さ uint32 | モデルの版
+//	識別用の8バイト | ベクトルの長さ uint32 | モデルのバージョンの長さ uint32 | モデルのバージョン
 //	記録（固定長の繰り返し）: 文の見分け16 | 倍率 float32 | 値 int8×長さ | CRC32 | 使われなくなった日 uint32
 //
 // SQLite にしないのは、検索のたびに全部のベクトルと比べるので、1回の読み込みで配列になるほうが速く、
@@ -102,7 +102,7 @@ func stampOf(path string) fileStamp {
 	return fileStamp{size: info.Size(), modTime: info.ModTime()}
 }
 
-// openVectorStore はファイルを読む。無い・別の版のモデルのもの・壊れているときは、空として返す
+// openVectorStore はファイルを読む。無い・別のバージョンのモデルのもの・破損しているときは、空として返す
 // （作り直せるデータなので、エラーにして検索を止めるより作り直すほうがよい）。
 func openVectorStore(path string, modelVersion string) (*vectorStore, error) {
 	s := &vectorStore{path: path, modelVersion: modelVersion, index: map[textKey]int32{}, stamp: stampOf(path)}
@@ -126,7 +126,7 @@ func openVectorStore(path string, modelVersion string) (*vectorStore, error) {
 	s.dim = int(dim)
 	body = body[versionBytes:]
 
-	// 書いている途中で止まると、末尾が切れる。壊れた記録から後ろは無いものとして扱い、次に足すときに切り詰める
+	// 書いている途中で止まると、末尾が切れる。破損した記録から後ろは無いものとして扱い、次に足すときに切り詰める
 	count := 0
 	for ; (count+1)*s.recordBytes() <= len(body); count++ {
 		record := body[count*s.recordBytes() : (count+1)*s.recordBytes()]
@@ -215,7 +215,7 @@ func (s *vectorStore) add(vectors map[textKey][]float32) (err error) {
 	}
 
 	if isNewFile {
-		// 別の版のモデルのファイルも、ここで置き換わる
+		// 別のバージョンのモデルのファイルも、ここで置き換わる
 		if err := s.rewrite(added); err != nil {
 			return err
 		}
@@ -237,7 +237,7 @@ func (s *vectorStore) encodeRecord(key textKey, vector []float32) ([]byte, error
 		largest = max(largest, v, -v)
 		squares += float64(v) * float64(v)
 	}
-	if math.Abs(squares-1) > 0.01 { // NaN は次の比較で落ちる
+	if math.Abs(squares-1) > 0.01 { // NaN は次の比較で除かれる
 		return nil, fmt.Errorf("%w: not normalized", ErrInvalidVector)
 	}
 	if !(largest > 0) {
@@ -281,7 +281,7 @@ func (s *vectorStore) appendToFile(records []byte) error {
 	if err != nil {
 		return fmt.Errorf("error at open semantic vectors: %w", err)
 	}
-	// 前回の書き込みが途中で切れていたら、その切れ端を落としてから足す
+	// 前回の書き込みが途中で切れていたら、その切れ端を取り除いてから足す
 	end := int64(s.headerBytes() + len(s.records))
 	err = file.Truncate(end)
 	if err == nil {

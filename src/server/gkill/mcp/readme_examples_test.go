@@ -6,8 +6,8 @@ package mcp
 // スキーマとずれても検出できない。実際に Mi の例が include_*_mi を欠いたまま
 // 「コピーすると0件」の状態で放置されていた。
 // README 中の ```json ブロックは gkill_get_kyous の引数例なので、
-// 実物の正規化器 (NormalizeKyouArgs) へそのまま通す。キーの改名・廃止・
-// 意味変更で例が壊れたら、利用者より先にこのテストが落ちる。
+// 実際の正規化処理 (NormalizeKyouArgs) へそのまま通す。キーのリネーム・廃止・
+// 意味変更で例が使えなくなったら、利用者より先にこのテストが失敗する。
 
 import (
 	"regexp"
@@ -19,7 +19,7 @@ import (
 )
 
 // ```json フェンスの中身を出現順に取り出す。README に json フェンスで載るのは
-// gkill_get_kyous の引数例だけ、という前提がこのテストの土台
+// gkill_get_kyous の引数例だけ、という前提がこのテストの前提
 // (別ツールの例を足すときはフェンス言語を変えるか、このテストへ分岐を足すこと)。
 func extractJsonBlocks(markdown string) []string {
 	blocks := []string{}
@@ -43,11 +43,11 @@ func TestReadmeGetKyousExamplesNormalizeWithTheCurrentSchema(t *testing.T) {
 		return out
 	}
 
-	t.Run("json ブロックが存在する (抽出の空振りをテスト成功と混同しない)", func(t *testing.T) {
+	t.Run("json ブロックが存在する (1件も抽出できなかったことをテスト成功と混同しない)", func(t *testing.T) {
 		expectTrue(t, len(blocks) >= 6, "only %d json blocks", len(blocks))
 	})
 
-	t.Run("すべての例が JSON として妥当で、正規化器を通る", func(t *testing.T) {
+	t.Run("すべての例が JSON として妥当で、正規化処理を通る", func(t *testing.T) {
 		for index, block := range blocks {
 			args, err := jsonobj.Unmarshal([]byte(block))
 			if err != nil {
@@ -91,7 +91,7 @@ func TestReadmeGetKyousExamplesNormalizeWithTheCurrentSchema(t *testing.T) {
 	})
 
 	// ページング例の cursor は「next_cursor を verbatim で返す」教えどおり
-	// v2 複合形式 ({RFC3339}::{ID}) で示す。素の ISO 日時の例は旧形式の教材になる。
+	// v2 複合形式 ({RFC3339}::{ID}) で示す。ISO 日時だけの例を載せると、旧形式を教えることになる。
 	t.Run("cursor の例は v2 複合形式で示されている", func(t *testing.T) {
 		cursorExamples := []string{}
 		for _, args := range parsedBlocks(t) {
@@ -105,9 +105,9 @@ func TestReadmeGetKyousExamplesNormalizeWithTheCurrentSchema(t *testing.T) {
 		}
 	})
 
-	// README のパラメータ表に散文で列挙された group_by の語彙は、正規化器では検証されない
+	// README のパラメータ表に散文で列挙された group_by の値は、正規化処理では検証されない
 	// (スキーマ enum の検査はクライアント側)。今回の修正前は url_domain だけ抜けた状態で
-	// 放置されていたので、表の列挙をスキーマ enum とまるごと突き合わせる。
+	// 放置されていたので、表の列挙をスキーマ enum と全部比べる。
 	t.Run("group_by の語彙列挙はスキーマ enum と一致する", func(t *testing.T) {
 		match := regexp.MustCompile(`バケット集計（([^）]+)）`).FindStringSubmatch(readme)
 		expectTrue(t, match != nil, "README の group_by 行 (バケット集計（…）) が見つからない")
@@ -119,17 +119,17 @@ func TestReadmeGetKyousExamplesNormalizeWithTheCurrentSchema(t *testing.T) {
 		expectEqual(t, documented, objAt(t, kyousTool, "inputSchema", "properties", "group_by").Value("enum"))
 	})
 
-	// mi_sort_type は「対応する include_*_mi 射影があるときだけ効く」(スキーマの説明文)。
+	// mi_sort_type は「対応する include_*_mi を指定したときだけ有効」(スキーマの説明文)。
 	// include_*_mi 最低1つの検査 (上) はこの対応ズレを検出できないので、例が自分の
 	// 注意書きを守っていることまで見る。
-	t.Run("mi_sort_type の例は対応する include_*_mi 射影を立てている", func(t *testing.T) {
+	t.Run("mi_sort_type の例は対応する include_*_mi を指定している", func(t *testing.T) {
 		sortToProjection := map[string]string{
 			"create_time":         "include_create_mi",
 			"estimate_start_time": "include_start_mi",
 			"estimate_end_time":   "include_end_mi",
 			"limit_time":          "include_limit_mi",
 		}
-		// 対応表の語彙がスキーマ enum から乖離したら、まずここで気づく。
+		// 対応表の値がスキーマ enum と食い違ったら、まずここで気づく。
 		keys := []string{}
 		for key := range sortToProjection {
 			keys = append(keys, key)

@@ -9,7 +9,7 @@ import (
 // TraceSQLEnabled はTRACE_SQLレベルが有効かを返します。
 //
 // slog.Log は内部でレベル判定をしますが、**引数はGoの評価規則で必ず先に評価されます**。
-// 既定のログレベルは none (gkill_log.go の LogLevelFromCmd) なので、
+// デフォルトのログレベルは none (gkill_log.go の LogLevelFromCmd) なので、
 // 呼び出し側で素に fmt.Sprintf("%q", sql) と書くと、捨てるためだけの文字列を毎回作ることになります。
 // 1行ごとのループ(キャッシュ再構築のINSERT)では、それが行数ぶん積み上がります。
 //

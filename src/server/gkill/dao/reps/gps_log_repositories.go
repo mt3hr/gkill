@@ -14,7 +14,7 @@ import (
 type GPSLogRepositories []GPSLogRepository
 
 // sortAndDedupGPSLogs は GPS 点列を RelatedTime 降順に並べ、
-// (RelatedTime, Latitude, Longitude) が完全一致する重複点を隣接圧縮で畳む。
+// (RelatedTime, Latitude, Longitude) が完全一致する重複点を隣接圧縮でまとめる。
 //
 // 重複の混入経路は3つ: (1) rep 横断の単純連結（同名ディレクトリの二重登録等）、
 // (2) GPXの±24hマージン読み（1日の照会で前後日の3ファイルを読むため、エクスポータが

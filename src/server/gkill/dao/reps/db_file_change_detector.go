@@ -12,7 +12,7 @@ import (
 //
 // キャッシュrep（*_cached_sqlite3_impl.go）の UpdateCache は
 // 「DELETE FROM で全消し → 全行を1行ずつ再INSERT」というフルリビルドで、
-// その間ずっと13種のcached repで共有している書き込みロックを握ります。
+// その間ずっと13種のcached repで共有している書き込みロックを保持し続けます。
 // つまり実際には変わっていないrepまで作り直すと、
 // メモを1つ保存しただけで全種類の検索が再構築完了まで止まります。
 // （実データでは URLog.db が数十MBあり、これを毎回作り直していました）
@@ -72,7 +72,7 @@ func (d *dbFileChangeDetector) refresh(filename string) {
 
 	stat, err := os.Stat(filename)
 	if err != nil {
-		// statできないときは判定を諦めて安全側（変更あり）に倒す。
+		// statできないときは判定をやめて、安全なほうの「変更あり」として扱う。
 		// 基準も進めないので、フルリビルドが走り続けるだけで取りこぼしはしない。
 		d.hasPending = false
 		d.changed = true

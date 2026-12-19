@@ -3,9 +3,9 @@ package mcp
 // 期限付きの file-link トークンをメモリに持つ保管庫（旧 file-link-store.mjs）。
 //
 // リモートの MCP クライアント（OAuth 越しのクラウド AI など）はローカルのファイルパスを
-// 読めないので、代わりに不透明な URL `${publicBaseUrl}/files/${token}` を渡す。
-// トークンはちょうど1ファイル（rep_name + file_name）に結びつき、鋳造したときに
-// 認証されていた gkill セッションを運ぶので、公開の配信ルートは URL に資格情報を
+// 読めないので、代わりに、中身を推測できない URL `${publicBaseUrl}/files/${token}` を渡す。
+// トークンはちょうど1ファイル（rep_name + file_name）に結びつき、発行したときに
+// 認証されていた gkill セッションをトークン側に持つので、公開の配信ルートは URL に資格情報を
 // 出さずにバイト列を取りに行ける。
 //
 // トークンそのものが安全境界: 推測不能（crypto/rand）、1ファイル限定、期限付き。
@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// FileLinkTTL はトークンの既定寿命。リモートクライアントは鋳造直後に取りに来るので
+// FileLinkTTL はトークンのデフォルトの有効期間。リモートクライアントは発行直後に取りに来るので
 // 短くて安全。「あとで会話を見返す」用途のため GKILL_MCP_FILE_LINK_TTL_MS で延ばせる。
 var FileLinkTTL = fileLinkTTLFromEnv()
 
@@ -28,7 +28,7 @@ func fileLinkTTLFromEnv() time.Duration {
 	return ParseFileLinkTTL(os.Getenv("GKILL_MCP_FILE_LINK_TTL_MS"))
 }
 
-// ParseFileLinkTTL はミリ秒の文字列を寿命にする。空・不正は既定、1秒未満は1秒。
+// ParseFileLinkTTL はミリ秒の文字列を有効期間にする。空・不正はデフォルト、1秒未満は1秒。
 func ParseFileLinkTTL(value string) time.Duration {
 	ms, err := strconv.ParseFloat(value, 64)
 	if err != nil || ms == 0 {
@@ -70,10 +70,10 @@ func NewFileLinkStore(ttl time.Duration) *FileLinkStore {
 	return &FileLinkStore{links: map[string]fileLinkEntry{}, ttl: ttl}
 }
 
-// TTL は既定寿命。
+// TTL はデフォルトの有効期間。
 func (s *FileLinkStore) TTL() time.Duration { return s.ttl }
 
-// StartCleanup は期限切れの掃除を定期的に回す（既定 5 分）。
+// StartCleanup は期限切れの掃除を定期的に実行する（デフォルト 5 分）。
 func (s *FileLinkStore) StartCleanup(interval time.Duration) {
 	if interval <= 0 {
 		interval = 5 * time.Minute
@@ -119,13 +119,13 @@ func (s *FileLinkStore) Sweep() {
 	}
 }
 
-// Mint は1ファイルのトークンを既定寿命で鋳造する。
+// Mint は1ファイルのトークンをデフォルトの有効期間で発行する。
 func (s *FileLinkStore) Mint(data FileLink) string {
 	token, _ := s.MintLink(data, s.ttl)
 	return token
 }
 
-// MintWithTTL は寿命を指定して鋳造する（負なら即期限切れ）。
+// MintWithTTL は有効期間を指定して発行する（負なら即期限切れ）。
 func (s *FileLinkStore) MintWithTTL(data FileLink, ttl time.Duration) string {
 	token, _ := s.MintLink(data, ttl)
 	return token

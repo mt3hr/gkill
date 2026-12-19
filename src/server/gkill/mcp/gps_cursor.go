@@ -2,7 +2,7 @@ package mcp
 
 // GPSログのページングカーソルのコーデック。
 //
-// **正本はこの1ファイルだけにすること。** 以前は encode/decode が read-handlers に、
+// **カーソルの実装はこの1ファイルだけにすること。** 以前は encode/decode が read-handlers に、
 // 受け取り側の検証が normalization にあり、後者が gkill_get_kyous 用の複合カーソル
 // (`{RFC3339Nano}::{ID}`、Go製) の検証をコピペしたままだった。GPSカーソルは MCP 製の
 // base64url なので Date.parse が必ず NaN になり、**説明文どおり next_cursor を verbatim で
@@ -18,7 +18,7 @@ import (
 // EncodeGpsCursor は次ページの開始位置をカーソル文字列にする。
 //
 // t=最後に返した点の related_time、n=同一時刻の中で消費済みの点数。
-// サーバの並びは (related_time降順, latitude昇順, longitude昇順) で決定的なので、
+// サーバの並びは (related_time降順, latitude昇順, longitude昇順) で毎回同じになるので、
 // 同一時刻ランの途中でも位置を特定できる（get_kyous v2 と同じ考え方）。
 // 戻り値は base64url(JSON {t, n})（パディング無し。Node の Buffer#toString("base64url") と同じ）。
 func EncodeGpsCursor(t string, n int) string {
@@ -78,8 +78,8 @@ func decodeBase64URLLenient(s string) ([]byte, error) {
 
 // IsValidGpsCursor は文字列が GPS カーソルとして解釈できるかを返す。
 //
-// 入口の検証（normalization）用。ここで弾いておかないと、後段のエラーが
-// 「カーソルが原因」だと分からない形に畳まれる。
+// 入口の検証（normalization）用。ここで拒否しておかないと、後の処理のエラーが
+// 「カーソルが原因」だと分からない形にまとめられる。
 func IsValidGpsCursor(cursor string) bool {
 	_, ok := decodeGpsCursor(cursor)
 	return ok

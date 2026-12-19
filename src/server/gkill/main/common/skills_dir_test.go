@@ -2,11 +2,11 @@ package common
 
 // InitGkillOptions が SkillsDir を GkillHomeDir から派生させることの回帰テスト。
 //
-// gkill_options.SkillsDir の既定値は "$HOME/gkill/skills" の未展開文字列で、InitGkillOptions が
+// gkill_options.SkillsDir のデフォルト値は "$HOME/gkill/skills" の未展開文字列で、InitGkillOptions が
 // "<GkillHomeDir>/skills" へ付け替えている（common.go）。その1行を消してもビルドも vet も通り、
 // --gkill_home_dir を別の場所へ向けた起動（Android の APK は必ず渡す。MCP は GKILL_HOME を採る）で
 // スキルだけがエラーも警告も出さずに $HOME/gkill/skills へ置かれる。
-// gkill_options/option_test.go の TestDefaultSkillsDir は既定の文字列しか見ていないので、ここでは派生の側を固定する。
+// gkill_options/option_test.go の TestDefaultSkillsDir はデフォルトの文字列しか見ていないので、ここではホームから決まる値のほうを確かめる。
 // 展開は NewGkillDAOManager が skills.NewStore へ渡すときと同じ式（filepath.Clean(os.ExpandEnv(...))）で見る。
 
 import (
@@ -22,8 +22,8 @@ import (
 
 // isolateGkillOptionsForSkillsDirTest は GkillHomeDir と派生オプションを退避し、終了時に元へ戻す。
 // libc への TZ 適用（Android 専用）は差し替えて、環境変数 TZ を触らないようにする。
-// 既定の $HOME も一時ディレクトリへ向け、そこへ落ちたときに他のテストの HOME と混ざらないようにする。
-// 戻り値は隔離した環境での既定の置き場（$HOME/gkill/skills を展開したもの）。
+// デフォルトの $HOME も一時ディレクトリへ向け、それが使われたときに他のテストの HOME と混ざらないようにする。
+// 戻り値は隔離した環境でのデフォルトの保存先（$HOME/gkill/skills を展開したもの）。
 func isolateGkillOptionsForSkillsDirTest(t *testing.T) string {
 	t.Helper()
 	t.Setenv("GKILL_HOME", os.Getenv("GKILL_HOME")) // InitGkillOptions が上書きするので終了時に戻す
@@ -46,7 +46,7 @@ func expandedSkillsDir() string {
 	return filepath.Clean(os.ExpandEnv(gkill_options.SkillsDir))
 }
 
-// assertSkillsDirUnderHome は SkillsDir が <home>/skills を指し、既定の $HOME/gkill/skills を指していないことを見る。
+// assertSkillsDirUnderHome は SkillsDir が <home>/skills を指し、デフォルトの $HOME/gkill/skills を指していないことを見る。
 func assertSkillsDirUnderHome(t *testing.T, home string, defaultSkillsDir string) {
 	t.Helper()
 	got := expandedSkillsDir()
@@ -57,7 +57,7 @@ func assertSkillsDirUnderHome(t *testing.T, home string, defaultSkillsDir string
 		t.Fatalf("SkillsDir が展開済みの絶対パスでない: %q", got)
 	}
 	if got == defaultSkillsDir || strings.HasPrefix(got, defaultSkillsDir+string(filepath.Separator)) {
-		t.Fatalf("SkillsDir が既定の $HOME/gkill/skills のまま: %q", got)
+		t.Fatalf("SkillsDir がデフォルトの $HOME/gkill/skills のまま: %q", got)
 	}
 	// 未展開の文字列も GkillHomeDir から派生している（他の派生ディレクトリと同じ組み立て）
 	unexpandedWant := filepath.Clean(filepath.Join(gkill_options.GkillHomeDir, "skills"))
@@ -66,7 +66,7 @@ func assertSkillsDirUnderHome(t *testing.T, home string, defaultSkillsDir string
 	}
 }
 
-// newGkillHomeDirTestCmd は gkill_server / gkill の main.go と同じ束ね方
+// newGkillHomeDirTestCmd は gkill_server / gkill の main.go と同じまとめ方
 // （PersistentFlags の --gkill_home_dir → 実行時に InitGkillOptions）を持つコマンドを返す。
 func newGkillHomeDirTestCmd(run func(cmd *cobra.Command)) *cobra.Command {
 	root := &cobra.Command{

@@ -132,7 +132,7 @@ func fillThreadPoolLeavingOneSlot(t *testing.T, ctx context.Context) {
 // キャッシュ実装がthreads.Goスロットを保持したまま集約の並列メソッドを
 // ネスト呼び出しし、プールが枯渇して恒久ハングしていたバグの回帰テスト。
 //
-// 修正後は逐次版(GetKyouSequential等)へ逃がすため、
+// 修正後は逐次処理の実装(GetKyouSequential等)を使うため、
 // プールに空きが1つも残っていなくても内側のスロットを要求しない。
 //
 // threads.Goには枯渇時のinlineフォールバックが入っているので「返ってくること」
@@ -216,8 +216,8 @@ func (s *stubMiReKyouRepWithData) UnWrapTyped() ([]MiReKyouRepository, error) {
 	return []MiReKyouRepository{s}, nil
 }
 
-// 逐次版へ切り替えたことでデータを落としていないことの回帰テスト。
-// 並列版と同じく下層リポジトリのデータが返る。
+// 逐次処理の実装へ切り替えたことでデータが欠けていないことの回帰テスト。
+// 並列処理の実装と同じく下層リポジトリのデータが返る。
 func TestMiReKyouCachedDelegationReturnsUnderlyingData(t *testing.T) {
 	ctx := context.Background()
 

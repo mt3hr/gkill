@@ -68,7 +68,7 @@ func (g *GkillServerAPI) HandleGetPluginContentHTML(w http.ResponseWriter, r *ht
 	}
 
 	// 本文はプラグインプロセスへ問い合わせないと取れず、その問い合わせは
-	// プラグインごとに直列化される。一覧の行数ぶんの要求が同時に来ると
+	// プラグインごとに1件ずつ処理される。一覧の行数ぶんの要求が同時に来ると
 	// 待ち行列ができるので、サーバ側でキャッシュして受け止める。
 	cacheKey := pluginContentHTMLCacheKey(userID, request.RepName, request.KyouID)
 	html, err := g.pluginContentHTMLCacheOf().GetOrFetch(r.Context(), cacheKey, fetchPluginContentHTML(pluginRepo, request.KyouID))

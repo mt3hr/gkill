@@ -2,7 +2,7 @@ package external_tools
 
 // 意味検索のモデルを入れる・探す・消す処理のテスト。
 //
-// 配布元へはつながない。semantic/testdata/tiny（乱数の小さなモデル）を偽の配布サーバから取らせる。
+// 配布元へはつながない。semantic/testdata/tiny（重みが乱数の小さなモデル）をモックの配布サーバからダウンロードさせる。
 // 動くかの確認（verifyTool）は本物を使うので、読めないモデルを入れないことまで確かめられる。
 
 import (
@@ -20,7 +20,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/semantic"
 )
 
-// publishModel は、偽の配布サーバに小さなモデルを置き、その表を返す。
+// publishModel は、モックの配布サーバに小さなモデルを置き、その表を返す。
 func (s *fakeSite) publishModel(t *testing.T, version string) distribution {
 	t.Helper()
 	dist := distribution{Version: version, Origin: "https://example.invalid"}
@@ -94,7 +94,7 @@ func TestInstallSemanticModel(t *testing.T) {
 	assertNoToolsDir(t, i)
 }
 
-// 途中のファイルが取れなければ、今までのモデルを残す（ファイルの揃っていない新しい版へ切り替えない）。
+// 途中のファイルがダウンロードできなければ、今までのモデルを残す（ファイルの揃っていない新しいバージョンへ切り替えない）。
 func TestInstallSemanticModelKeepsCurrentVersionOnFailure(t *testing.T) {
 	site := newFakeSite(t)
 	i := newTestModelInstaller(t, site, site.publishModel(t, "tiny@1"))
@@ -107,7 +107,7 @@ func TestInstallSemanticModelKeepsCurrentVersionOnFailure(t *testing.T) {
 	site.handle("/tiny@2/"+semantic.WeightsFileName, http.NotFound)
 	i.distributions[PackageSemantic][anyPlatform] = next
 	if status := i.status(PackageSemantic); !status.UpdateAvailable {
-		t.Errorf("新しい版があると出ていない: %+v", status)
+		t.Errorf("新しいバージョンがあると出ていない: %+v", status)
 	}
 	err := i.install(t.Context(), PackageSemantic, InstallOptions{})
 	if err == nil || !strings.Contains(err.Error(), "404") || strings.Contains(err.Error(), "ffmpeg") {
@@ -116,12 +116,12 @@ func TestInstallSemanticModelKeepsCurrentVersionOnFailure(t *testing.T) {
 	if got, ok := LookupSemanticModel(); !ok || got != current {
 		t.Errorf("今までのモデルが使われなくなっている: %+v %v", got, ok)
 	}
-	if entries, err := os.ReadDir(i.packageDir(PackageSemantic)); err != nil || len(entries) != 2 { // 目印と今までの版
+	if entries, err := os.ReadDir(i.packageDir(PackageSemantic)); err != nil || len(entries) != 2 { // インストール記録と今までのバージョン
 		t.Errorf("途中のファイルが残っている: %v %v", entries, err)
 	}
 }
 
-// 読めない中身のものは、照合に通っても入れない。
+// 読み込めない内容のものは、ハッシュが一致しても入れない。
 func TestInstallRejectsUnreadableSemanticModel(t *testing.T) {
 	site := newFakeSite(t)
 	dist := site.publishModel(t, "tiny@1")
@@ -150,11 +150,11 @@ func TestInstallSemanticModelOnTermuxDownloads(t *testing.T) {
 		t.Errorf("status = %+v", status)
 	}
 	if err := i.install(t.Context(), PackageSemantic, InstallOptions{}); err != nil {
-		t.Fatal(err) // runCommand は必ず失敗するので、pkg を呼んでもここで落ちる
+		t.Fatal(err) // runCommand は必ず失敗するので、pkg を呼んでもここで失敗する
 	}
 }
 
-// 目印のファイルが置き場所の外を指していたり、ファイルが足りなかったりしたら、使わない。
+// インストール記録が保存先の外を指していたり、ファイルが足りなかったりしたら、使わない。
 func TestLookupSemanticModelIgnoresUntrustworthyRecord(t *testing.T) {
 	site := newFakeSite(t)
 	i := newTestModelInstaller(t, site, site.publishModel(t, "tiny@1"))
@@ -168,9 +168,9 @@ func TestLookupSemanticModelIgnoresUntrustworthyRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, content := range map[string]string{
-		"壊れた JSON": `{"version":`,
+		"不正な JSON": `{"version":`,
 		"上のフォルダー":  `{"source":"gkill","version":"tiny@1","dir":".."}`,
-		"版が無い":     `{"source":"gkill","dir":"` + filepath.Base(model.Dir) + `"}`,
+		"バージョンが無い": `{"source":"gkill","dir":"` + filepath.Base(model.Dir) + `"}`,
 	} {
 		if err := os.WriteFile(recordPath, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
@@ -197,7 +197,7 @@ func TestLookupSemanticModelIgnoresUntrustworthyRecord(t *testing.T) {
 	}
 }
 
-// 配布物の表の形。コミットで固定していない URL は、差し替わった日から照合に落ちて入らなくなる。
+// 配布物の表の形。コミットで固定していない URL は、ファイルが差し替わった日からハッシュが一致せずインストールできなくなる。
 func TestSemanticDistributionIsWellFormed(t *testing.T) {
 	if len(distributionsOfPackages) != len(PackageNames) {
 		t.Errorf("install_tools が扱うもの %v と、配布物の表がずれている", PackageNames)
@@ -210,10 +210,10 @@ func TestSemanticDistributionIsWellFormed(t *testing.T) {
 		if commit == nil || !strings.HasPrefix(a.URL, semanticDistribution.Origin+"/resolve/") || !strings.HasSuffix(a.URL, "/"+a.SaveAs) {
 			t.Errorf("コミットで固定した URL でない: %s", a.URL)
 		} else if !strings.HasSuffix(semanticDistribution.Version, "@"+commit[1][:8]) {
-			t.Errorf("版の名前 %s と、取ってくるコミット %s がずれている", semanticDistribution.Version, commit[1])
+			t.Errorf("バージョンの名前 %s と、取ってくるコミット %s が一致していない", semanticDistribution.Version, commit[1])
 		}
 		if !sha256Pattern.MatchString(a.SHA256) || a.Size <= 0 || len(a.Files) != 0 {
-			t.Errorf("照合する値が無い: %+v", a)
+			t.Errorf("比較する値が無い: %+v", a)
 		}
 		fileNames = append(fileNames, a.SaveAs)
 	}

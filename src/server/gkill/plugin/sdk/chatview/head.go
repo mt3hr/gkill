@@ -10,7 +10,7 @@ import (
 //
 // スクリプトが使う postMessage のキーは gkill_iframe_size（iframe → 親）と gkill_theme（親 → iframe）だけ。
 // 親は最初のサイズ通知のときだけテーマを返す（毎回返すと 10ms 周期のピンポンになる）ので、
-// テーマ受信時はこちらが setTimeout で測り直す。<details> の開閉（toggle）でも高さが変わるので capture で拾う。
+// テーマ受信時はこちらが setTimeout で測り直す。<details> の開閉（toggle）でも高さが変わるので capture で受け取る。
 // dblclick の転送はクライアント（plugin-html-view.vue）が本文の末尾にスクリプトを足すので、ここには書かない。
 //
 // iframe は allow-same-origin なしで動くため、CSS も JS もこの文書の中に閉じる（外部ファイルは読めない）。

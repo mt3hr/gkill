@@ -1,9 +1,9 @@
 package gkill_server_api
 
-// 焼き込む木からチェックされていないノードを取り除く。
+// 埋め込む木からチェックされていないノードを取り除く。
 //
 // **表示を止めるだけでは足りない。** 木には出力に含めなかったタグ名・rep 名まで入っていて、
-// ファイルの中に残っていれば読まれる。ここが落ちても画面は普通に出るので、
+// ファイルの中に残っていれば読まれる。ここが漏れても画面は普通に出るので、
 // 気づけるのはこのテストだけになる。
 
 import (
@@ -56,7 +56,7 @@ func rawJSON(t *testing.T, value any) *json.RawMessage {
 
 // TestPruneExportApplicationConfigStructs_RemovesUncheckedNodes は、
 // チェックされていなかったタグが木から消えることを確認する。
-// 入れ物（is_dir）は、中身が1つも残らなければ一緒に消える。
+// フォルダ（is_dir）は、中身が1つも残らなければ一緒に消える。
 func TestPruneExportApplicationConfigStructs_RemovesUncheckedNodes(t *testing.T) {
 	config := &user_config.ApplicationConfig{
 		TagStruct: rawJSON(t, map[string]any{
@@ -98,7 +98,7 @@ func TestPruneExportApplicationConfigStructs_RemovesUncheckedNodes(t *testing.T)
 		t.Errorf("チェックされていたタグが消えている: %s", name)
 	}
 
-	// 中身が残らない入れ物も消えること
+	// 中身が残らないフォルダも消えること
 	encoded, err := json.Marshal(config.TagStruct)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
@@ -114,14 +114,14 @@ func TestPruneExportApplicationConfigStructs_RemovesUncheckedNodes(t *testing.T)
 	for _, child := range children {
 		node, _ := child.(map[string]any)
 		if name, _ := node["name"].(string); name == "EmptyFolder" {
-			t.Error("中身が残らない入れ物が消えていない")
+			t.Error("中身が残らないフォルダが消えていない")
 		}
 	}
 }
 
 // TestPruneExportApplicationConfigStructs_DropsParentWithNoCheckedChild は、
 // 子が1つも残らない親が、**親自身がチェックされていても**消えることを確認する。
-// 空の入れ物だけが残っても意味が無く、入れ物の名前そのものが
+// 空のフォルダだけが残っても意味が無く、フォルダの名前そのものが
 // 出力に含めなかった区分を伝えてしまう。
 func TestPruneExportApplicationConfigStructs_DropsParentWithNoCheckedChild(t *testing.T) {
 	config := &user_config.ApplicationConfig{
@@ -167,7 +167,7 @@ func TestPruneExportApplicationConfigStructs_DropsParentWithNoCheckedChild(t *te
 }
 
 // TestPruneExportApplicationConfigStructs_KeepsAllWhenNotFiltered は、
-// 絞っていない列（nil）が1つでもあれば木を刈らないことを確認する。
+// 絞っていない列（nil）が1つでもあれば木から取り除かないことを確認する。
 // nil は「フィルタ未使用」で、ここで削ると出力した本人の意図より狭くなる。
 func TestPruneExportApplicationConfigStructs_KeepsAllWhenNotFiltered(t *testing.T) {
 	config := &user_config.ApplicationConfig{
@@ -187,7 +187,7 @@ func TestPruneExportApplicationConfigStructs_KeepsAllWhenNotFiltered(t *testing.
 
 	names := structNames(t, config.TagStruct, "tag_name")
 	if len(names) != 2 {
-		t.Errorf("絞らない列があるのに刈られている: %v", names)
+		t.Errorf("絞らない列があるのに取り除かれている: %v", names)
 	}
 }
 
@@ -212,8 +212,8 @@ func TestCollectExportAllowedNames_DerivesDevicesFromReps(t *testing.T) {
 
 // TestCollectExportAllowedNames_DerivesRepTypesFromReps は、記録種別が rep 名から
 // 導かれることを確認する。**サイドバーは RepTypes を使っていない**
-// （チェックはクライアント専用の rep_types_in_sidebar に入り、絞り込みは reps で効く）ので、
-// RepTypes だけを見ていると記録種別の木が刈られず、外したはずの種別が残る。
+// （チェックはクライアント専用の rep_types_in_sidebar に入り、絞り込みは reps で行われる）ので、
+// RepTypes だけを見ていると記録種別の木から取り除かれず、外したはずの種別が残る。
 func TestCollectExportAllowedNames_DerivesRepTypesFromReps(t *testing.T) {
 	allowed := collectExportAllowedNames([]find.FindQuery{{
 		Reps: []string{"Box_TestPC_20240101", "Kmemo_TestPC_20240101", "NotARepName"},
@@ -243,16 +243,16 @@ func TestCollectExportAllowedNames_EmptyIsZeroHit(t *testing.T) {
 	}
 }
 
-// TestCollectExportAllowedMiBoards は、mi の出力で焼き込んでよい板名の集め方を確かめる。
+// TestCollectExportAllowedMiBoards は、mi の出力で埋め込んでよいボード名の集め方を確かめる。
 //
-// mi の列は1本につき板1つ（MiBoardName）で、nil が「すべて」を意味する。
-// nil の列が1本でもあれば、その列は板をまたいで全部を出すと決めた列なので、
+// mi の列は1本につきボード1つ（MiBoardName）で、nil が「すべて」を意味する。
+// nil の列が1本でもあれば、その列はボードをまたいで全部を出すと決めた列なので、
 // 木を刃ると本人の意図より狭くなる。
 func TestCollectExportAllowedMiBoards(t *testing.T) {
 	boardA := "BoardA"
 	boardB := "BoardB"
 
-	t.Run("列の板名を集める（「すべて」の番兵は常に残す）", func(t *testing.T) {
+	t.Run("列のボード名を集める（「すべて」の判定用の特別な値は常に残す）", func(t *testing.T) {
 		boards := collectExportAllowedMiBoards([]find.FindQuery{
 			{MiBoardName: &boardA},
 			{MiBoardName: &boardB},
@@ -279,9 +279,9 @@ func TestCollectExportAllowedMiBoards(t *testing.T) {
 }
 
 // TestPruneExportApplicationConfigStructs_PrunesMiBoardStruct は、出力に含めなかった
-// 板名が木から消えることを確かめる。
+// ボード名が木から消えることを確かめる。
 //
-// 板名は利用者が付けた名前で、それ自身が知られたくない情報になりうる。
+// ボード名は利用者が付けた名前で、それ自身が知られたくない情報になりうる。
 // 表示を止めるだけでは足らない —— ファイルの中に残っていれば読まれる。
 func TestPruneExportApplicationConfigStructs_PrunesMiBoardStruct(t *testing.T) {
 	config := &user_config.ApplicationConfig{
@@ -310,18 +310,18 @@ func TestPruneExportApplicationConfigStructs_PrunesMiBoardStruct(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Errorf("出力した板 %q が木から消えている: %v", want, names)
+			t.Errorf("出力したボード %q が木から消えている: %v", want, names)
 		}
 	}
 	for _, name := range names {
 		if name == "BoardSecret" {
-			t.Errorf("出力に含めなかった板名が木に残っている: %v", names)
+			t.Errorf("出力に含めなかったボード名が木に残っている: %v", names)
 		}
 	}
 }
 
 // TestPruneExportApplicationConfigStructs_KeepsMiBoardStructWhenNotFiltered は、
-// rykv の出力（MiBoards が nil）では板ツリーを触らないことを確かめる。
+// rykv の出力（MiBoards が nil）ではボードツリーを触らないことを確かめる。
 func TestPruneExportApplicationConfigStructs_KeepsMiBoardStructWhenNotFiltered(t *testing.T) {
 	config := &user_config.ApplicationConfig{
 		MiBoardStruct: rawJSON(t, map[string]any{
@@ -336,6 +336,6 @@ func TestPruneExportApplicationConfigStructs_KeepsMiBoardStructWhenNotFiltered(t
 	}
 	names := structNames(t, config.MiBoardStruct, exportStructMiBoardNameKey)
 	if len(names) != 1 || names[0] != "BoardA" {
-		t.Errorf("綞らないはずの板ツリーを刃っている: %v", names)
+		t.Errorf("絞らないはずのボードツリーから取り除いている: %v", names)
 	}
 }

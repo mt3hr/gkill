@@ -2,7 +2,7 @@ package mcp
 
 // stdio トランスポートの端から端まで（テストバイナリ自身を子プロセスとして起動する）。
 //
-// 旧実装には無かった穴: stdio の枠組み（NDJSON / Content-Length）と「stdout に JSON-RPC 以外を出さない」は
+// 旧実装には無かったテスト: stdio のメッセージの区切り方（NDJSON / Content-Length）と「stdout に JSON-RPC 以外を出さない」は
 // 単体テストでは守れない（StdioTransport は os.Stdout を直接使う）。TestMain が環境変数を見て
 // 子プロセス側では読み取りサーバとして振る舞う。
 
@@ -94,7 +94,7 @@ func TestStdioTransportEndToEnd(t *testing.T) {
 	expectEqual(t, first.Value("id"), 1)
 	expectEqual(t, objAt(t, first, "result").Value("protocolVersion"), "2024-11-05")
 
-	// 2. 通知（応答なし）に続けて Content-Length 枠の tools/call（gkill へ往復する）
+	// 2. 通知（応答なし）に続けて Content-Length 形式の tools/call（gkill と通信する）
 	_, err = io.WriteString(stdin, `{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n")
 	expectNoError(t, err)
 	body := `{"jsonrpc":"2.0","id":"c-1","method":"tools/call","params":{"name":"gkill_get_mi_board_list","arguments":{}}}`
@@ -105,7 +105,7 @@ func TestStdioTransportEndToEnd(t *testing.T) {
 	boards := arrAt(t, objAt(t, second, "result", "structuredContent"), "boards")
 	expectEqual(t, boards, strs("Inbox", "Work", "買い物"))
 
-	// 3. 壊れた行は捨てられ（stderr に警告）、次の要求は普通に処理される
+	// 3. 不正な行は捨てられ（stderr に警告）、次の要求は普通に処理される
 	_, err = io.WriteString(stdin, "{not json}\n"+`{"jsonrpc":"2.0","id":3,"method":"ping"}`+"\n")
 	expectNoError(t, err)
 	third := parseObj(t, readLine())

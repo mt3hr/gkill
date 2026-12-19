@@ -3,8 +3,8 @@ package dao
 // manifest.json の data_type と provides の食い違いの警告（plugin_manager.go の loadManifest）。
 //
 // 1本のプラグインが複数の型別の種類を返してよい（ADR-0317）。manifest の data_type はその代表の1種類なので、
-// 「代表が provides のどの種類の接頭辞とも合わない」ときだけ警告する。種類ごとに見ると代表以外が必ず
-// 食い違い、走査のたびに警告し続ける。
+// 「代表が provides のどの種類のプレフィックスとも合わない」ときだけ警告する。種類ごとに見ると代表以外が必ず
+// 食い違い、スキャンのたびに警告し続ける。
 
 import (
 	"bytes"

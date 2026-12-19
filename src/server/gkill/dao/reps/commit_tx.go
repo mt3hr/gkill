@@ -1,4 +1,4 @@
-// 編集前に読む: .claude/skills/gkill-go-backend/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-go-backend/SKILL.md（この領域の必ず守る条件の定義元）
 package reps
 
 import (
@@ -22,12 +22,12 @@ import (
 type CommittedRecord struct {
 	DataType string
 	ID       string
-	// Updated は確定前から最新版アドレス表に載っていた ID（＝既存記録の新しい版）であることを表す。
+	// Updated は確定前から最新版アドレス表に載っていた ID（＝既存記録の新しいバージョン）であることを表す。
 	// 表に載らない記録（プラグイン・git）は tx で書けないので、tx 経由ではこれで十分に判別できる。
 	Updated bool
 }
 
-// CommitTxStageReadError は temp rep から未確定データを読み出す段の失敗。まだ何も書いていない。
+// CommitTxStageReadError は temp rep から未確定データを読み出すステップの失敗。まだ何も書いていない。
 type CommitTxStageReadError struct {
 	DataType string
 	Err      error
@@ -52,7 +52,7 @@ func (e *CommitTxWriteRepMissingError) Error() string {
 // ErrorReason は応答の reason（write_rep_missing）。message.Reasoner の実装。
 func (e *CommitTxWriteRepMissingError) ErrorReason() string { return message.ReasonWriteRepMissing }
 
-// DiscardTxError は temp rep の1種別の破棄失敗。DiscardTx は止まらず全種別を試し、errors.Join で束ねて返す。
+// DiscardTxError は temp rep の1種別の破棄失敗。DiscardTx は止まらず全種別を試し、errors.Join でまとめて返す。
 type DiscardTxError struct {
 	DataType string
 	Err      error
@@ -100,7 +100,7 @@ type commitTxWriteTarget struct {
 // 行がある種別の書き込み rep のファイルを1接続に ATTACH し（先頭を main、残りを w1..wN）、
 // BEGIN IMMEDIATE → 13種別ぶんの INSERT → COMMIT を1接続で行う。途中で失敗したら ROLLBACK し、
 // **実 rep には何も残らない**（SQLite の複数ファイル原子コミット。rep ファイルは journal_mode=DELETE
-// なので super-journal が効き、プロセス断でも半端は残らない）。失敗時は temp rep の行を残す
+// なので super-journal が働き、プロセスが途中で終了しても書きかけは残らない）。失敗時は temp rep の行を残す
 // （呼び出し側が DiscardTx するか、再度 CommitTx できる）。
 //
 // 成功したら各行を書き込み rep 名でキャッシュへライトスルーし、最新版アドレス表を更新し、
@@ -125,11 +125,11 @@ func (g *GkillRepositories) CommitTx(ctx context.Context, txID string, userID st
 		return nil, nil
 	}
 
-	// IDF は「レコードの置き場」と「ファイルの置き場」が別。
-	// insertIDFKyouRow は idfKyou.RepName を TARGET_REP_NAME（＝ファイルの置き場）として実DBへ永続化するので、
-	// temp rep の合成名 "IDF_TEMP" を入れたまま渡すとファイルの所在が実データごと壊れる
+	// IDF は「レコードの保存先」と「ファイルの保存先」が別。
+	// insertIDFKyouRow は idfKyou.RepName を TARGET_REP_NAME（＝ファイルの保存先）として実DBへ保存するので、
+	// temp rep の合成名 "IDF_TEMP" を入れたまま渡すとファイルの所在が実データごと誤った値になる
 	// （キャッシュではないので UpdateCache でも直らない）。一時リポジトリが元の TARGET_REP_NAME を
-	// 持っているので、それを戻してから書く。後段の afterCommit で入れ直す RepName は**キャッシュ用**で意味が違う。
+	// 持っているので、それを戻してから書く。後で呼ぶ afterCommit で入れ直す RepName は**キャッシュ用**で意味が違う。
 	idfOwnRepName := ""
 	if len(staged.idfKyous) != 0 {
 		idfOwnRepName, err = g.WriteIDFKyouRep.GetRepName(ctx)
@@ -157,8 +157,8 @@ func (g *GkillRepositories) CommitTx(ctx context.Context, txID string, userID st
 
 // DiscardTx は txID で temp rep に積まれた全種別の行を消す。
 //
-// 1種別が失敗しても止めずに全種別を試し、失敗を errors.Join で束ねて返す（止めると残りの種別の
-// 未確定データが残り続ける）。束の各要素は *DiscardTxError。
+// 1種別が失敗しても止めずに全種別を試し、失敗を errors.Join でまとめて返す（止めると残りの種別の
+// 未確定データが残り続ける）。まとめたエラーの各要素は *DiscardTxError。
 func (g *GkillRepositories) DiscardTx(ctx context.Context, txID string, userID string, device string) error {
 	t := g.TempReps
 	steps := []struct {
@@ -280,8 +280,8 @@ func (g *GkillRepositories) commitTxWriteTargets(ctx context.Context, staged *st
 // writeStagedTxAtomically は書き込み rep のファイルを1接続に ATTACH し、1トランザクションで全行を INSERT する。
 //
 // 非修飾のテーブル名（KMEMO / TAG / ...）は main → ATTACH 順に探索されるが、13 種別のテーブル名は
-// 重複しない（commit_tx_test.go がソース走査で固定）ので、各 rep の insertXxxRow の SQL がそのまま
-// 目当てのファイルに落ちる。
+// 重複しない（commit_tx_test.go がソーススキャンで確認）ので、各 rep の insertXxxRow の SQL がそのまま
+// 目当てのファイルに書き込まれる。
 func (g *GkillRepositories) writeStagedTxAtomically(ctx context.Context, txID string, staged *stagedTx, targets []commitTxWriteTarget, idfOwnRepName string) (err error) {
 	db, err := sqlite3impl.OpenSQLiteDBConnectionForTx(ctx, targets[0].path)
 	if err != nil {
@@ -307,7 +307,7 @@ func (g *GkillRepositories) writeStagedTxAtomically(ctx context.Context, txID st
 	for i, target := range targets[1:] {
 		schema := fmt.Sprintf("w%d", i+1)
 		// rep 自身が開くときと同じ sqlite3impl.SQLiteFileURI で ATTACH する（URI 処理は接続単位で有効になっているため、
-		// 素のパスや "file:" + パスの連結で渡すと '?' や '#'・'%' を含むパスで別のファイルを指す）。
+		// 加工していないパスや "file:" + パスの連結で渡すと '?' や '#'・'%' を含むパスで別のファイルを指す）。
 		// 書き込み rep のファイルは読み込み時に作ってあるので、ここでは作らない（mode=rw）。
 		// 起動後に消えていたら、空のDBを ATTACH して書いたことにせず、エラーで止める
 		// （documents/adr/0223-never-recreate-a-missing-rep-db.md）。
@@ -317,8 +317,8 @@ func (g *GkillRepositories) writeStagedTxAtomically(ctx context.Context, txID st
 		if _, err := conn.ExecContext(ctx, "ATTACH DATABASE ? AS "+schema, sqlite3impl.SQLiteFileURI(target.path)+"?mode=rw"); err != nil {
 			return fmt.Errorf("commit tx: attach %s (%s): %w", target.dataType, schema, err)
 		}
-		// main は DSN の _pragma で DELETE + FULL になっているが、ATTACH した側には効かないので明示する。
-		// 複数ファイルの原子コミット（super-journal）は WAL では効かず、耐久性は synchronous=FULL で買う
+		// main は DSN の _pragma で DELETE + FULL になっているが、ATTACH した側には適用されないので明示する。
+		// 複数ファイルのアトミックなコミット（super-journal）は WAL では働かず、耐久性は synchronous=FULL で確保する
 		// （documents/adr/0204-keep-journal-mode-delete.md / 0215-data-db-synchronous-full.md）。
 		if _, err := conn.ExecContext(ctx, "PRAGMA "+schema+".journal_mode=DELETE"); err != nil {
 			return fmt.Errorf("commit tx: set journal_mode of %s: %w", target.dataType, err)
@@ -415,8 +415,8 @@ func (g *GkillRepositories) writeStagedTxAtomically(ctx context.Context, txID st
 // afterCommitTx は確定した全行をキャッシュへライトスルーし、最新版アドレス表を更新する。
 //
 // **temp rep の合成 rep 名（"KmemoTemp" 等）をキャッシュへ持ち込まない。** GetXxxByTXID は
-// `? AS REP_NAME` に temp rep の名前を差し込んで返すので、そのまま write-through するとキャッシュ表に
-// 実在しない rep 名が入る。find_filter.go の filterKyousByRepName は非空で指定 rep に無い名前を落とすため、
+// `? AS REP_NAME` に temp rep の名前を入れて返すので、そのまま write-through するとキャッシュ表に
+// 実在しない rep 名が入る。find_filter.go の filterKyousByRepName は非空で指定 rep に無い名前を除外するため、
 // **tx で追加した記録が一覧から消える**（GUI は常に reps を送るので必ずこの経路）。
 // 書き込み rep 名を入れ直してから渡す。失敗は派生情報の不整合なのでログのみ（次の UpdateCache で直る）。
 func (g *GkillRepositories) afterCommitTx(ctx context.Context, staged *stagedTx) []CommittedRecord {

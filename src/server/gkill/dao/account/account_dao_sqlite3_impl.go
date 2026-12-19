@@ -19,12 +19,12 @@ import (
 
 // 1.1.0でPASSWORD_SHA256をPASSWORD_HASH (Argon2idのPHC文字列) に置き換え、
 // PASSWORD_RESET_TOKEN_EXPIRATIONを追加した。
-// 1.2.0でALLOW_PASSWORDLESS_LOCAL_LOGIN（同じ PC からならパスワード不要の印。ADR-0715）を追加した。
-// 版を上げたら、移行の手順を dao/migration に足すこと（DAO を開いた瞬間には移行しない。ADR-0224）。
+// 1.2.0でALLOW_PASSWORDLESS_LOCAL_LOGIN（同じ PC からならパスワード不要のフラグ。ADR-0715）を追加した。
+// バージョンを上げたら、移行の手順を dao/migration に足すこと（DAO を開いた瞬間には移行しない。ADR-0224）。
 const CURRENT_SCHEMA_VERSION_ACCOUNT_DAO = "1.2.0"
 
-// accountSchemaVersion110 / accountSchemaVersion100 は移行の手順が書く・見る過去の版。
-// 手順は「次の版」を書く。CURRENT を書くと、途中の手順を飛ばした形を現行版と記録してしまう。
+// accountSchemaVersion110 / accountSchemaVersion100 は移行の手順が書く・見る過去のバージョン。
+// 手順は「次のバージョン」を書く。CURRENT を書くと、途中の手順を飛ばした形を現行バージョンと記録してしまう。
 const (
 	accountSchemaVersion100 = "1.0.0"
 	accountSchemaVersion110 = "1.1.0"
@@ -547,9 +547,9 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる。
 		// ただし GKILL_META_INFO 自体が無かった時代のDBがあるので、
 		// 「行が無い＝新規DB」と決めつけずに実際のテーブルの形を見る。
-		// 決めつけると、旧スキーマのまま現行版と記録してしまい、
+		// 決めつけると、旧スキーマのまま現行バージョンと記録してしまい、
 		// 以降 PASSWORD_HASH を参照する全クエリが
-		// 「no such column」で落ち続ける（移行も二度と走らない）。
+		// 「no such column」で失敗し続ける（移行も二度と走らない）。
 		if errors.Is(err, sql.ErrNoRows) {
 			hasOldPasswordColumn, columnErr := columnExists(ctx, db, "ACCOUNT", "PASSWORD_SHA256")
 			if columnErr != nil {
@@ -557,19 +557,19 @@ WHERE KEY = ?
 			}
 			if hasOldPasswordColumn {
 				// バージョン行が無いだけの 1.0.0 のDB。ここでは移行しない（migrate サブコマンドの仕事。ADR-0224）
-				return true, nil, fmt.Errorf("account.db はスキーマ 1.0.0（版の行なし）: %w", sqlite3impl.ErrMigrationRequired)
+				return true, nil, fmt.Errorf("account.db はスキーマ 1.0.0（バージョンの行なし）: %w", sqlite3impl.ErrMigrationRequired)
 			}
 			lacksNewColumn, columnErr := accountTableLacksPasswordlessColumn(ctx, db)
 			if columnErr != nil {
 				return false, nil, columnErr
 			}
 			if lacksNewColumn {
-				// 表はあるが 1.2.0 の列が無い（版の行が無いだけの 1.1.0 相当）。ここでは移行しない
-				return true, nil, fmt.Errorf("account.db はスキーマ 1.1.0 相当（版の行なし）: %w", sqlite3impl.ErrMigrationRequired)
+				// 表はあるが 1.2.0 の列が無い（バージョンの行が無いだけの 1.1.0 相当）。ここでは移行しない
+				return true, nil, fmt.Errorf("account.db はスキーマ 1.1.0 相当（バージョンの行なし）: %w", sqlite3impl.ErrMigrationRequired)
 			}
 
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)
@@ -611,7 +611,7 @@ ON CONFLICT(KEY) DO NOTHING`
 	if currentSchemaVersion != dbSchemaVersion {
 		switch dbSchemaVersion {
 		case accountSchemaVersion100, accountSchemaVersion110:
-			// 古い版は移行が要る。ここでは移行しない（migrate サブコマンドの仕事。ADR-0224）
+			// 古いバージョンは移行が要る。ここでは移行しない（migrate サブコマンドの仕事。ADR-0224）
 			return true, nil, fmt.Errorf("account.db はスキーマ %s: %w", dbSchemaVersion, sqlite3impl.ErrMigrationRequired)
 		}
 		err = fmt.Errorf("invalid db schema version %s", dbSchemaVersion)
@@ -622,10 +622,10 @@ ON CONFLICT(KEY) DO NOTHING`
 	return false, nil, nil
 }
 
-// accountSchemaVersionKey は account.db の GKILL_META_INFO でスキーマ版を持つキー。
+// accountSchemaVersionKey は account.db の GKILL_META_INFO でスキーマバージョンを持つキー。
 const accountSchemaVersionKey = "SCHEMA_VERSION_ACCOUNT"
 
-// readAccountSchemaVersion は account.db の版の行を読む。知らない版（このバイナリより新しい）はエラーにする。
+// readAccountSchemaVersion は account.db のバージョンの行を読む。未対応のバージョン（このバイナリより新しい）はエラーにする。
 // DB を書き換えないので、読み取り専用の接続で呼べる。
 func readAccountSchemaVersion(ctx context.Context, db *sql.DB) (version string, found bool, err error) {
 	version, found, err = sqlite3impl.ReadMetaInfoValue(ctx, db, accountSchemaVersionKey)
@@ -636,7 +636,7 @@ func readAccountSchemaVersion(ctx context.Context, db *sql.DB) (version string, 
 	case accountSchemaVersion100, accountSchemaVersion110, CURRENT_SCHEMA_VERSION_ACCOUNT_DAO:
 		return version, true, nil
 	}
-	return version, true, fmt.Errorf("account.db のスキーマ版 %s はこの gkill が知らない版（新しいバイナリで作られた可能性）", version)
+	return version, true, fmt.Errorf("account.db のスキーマバージョン %s はこの gkill が対応していないバージョン（新しいバイナリで作られた可能性）", version)
 }
 
 // accountTableLacksPasswordlessColumn は ACCOUNT 表があるのに 1.2.0 の列が無いかを返す。表が無ければ false（新規の DB）。
@@ -654,9 +654,9 @@ func accountTableLacksPasswordlessColumn(ctx context.Context, db *sql.DB) (bool,
 
 // Account100To110Needed は account.db に 1.0.0→1.1.0 の移行が要るかを返す（移行の手順 0→1 用）。
 //
-// 版の行が 1.0.0 か、版の行が無くても旧列 PASSWORD_SHA256 が残っていれば要る
+// バージョンの行が 1.0.0 か、バージョンの行が無くても旧列 PASSWORD_SHA256 が残っていれば要る
 // （GKILL_META_INFO が無かった時代の DB があるので、行が無い＝新規とは決めつけない）。
-// 1.1.0 以降の既知の版は「やることなし」。エラーにしないこと —— 手順 0→1 は版の記録が無いホームで毎回聞かれるので、
+// 1.1.0 以降の既知のバージョンは「やることなし」。エラーにしないこと —— 手順 0→1 はバージョンの記録が無いホームで毎回聞かれるので、
 // エラーにすると 1.1.0 以降のホームがすべて起動できなくなる。
 func Account100To110Needed(ctx context.Context, db *sql.DB) (bool, error) {
 	version, found, err := readAccountSchemaVersion(ctx, db)
@@ -669,8 +669,8 @@ func Account100To110Needed(ctx context.Context, db *sql.DB) (bool, error) {
 	return columnExists(ctx, db, "ACCOUNT", "PASSWORD_SHA256")
 }
 
-// MigrateAccount100To110 は account.db を 1.0.0 から 1.1.0 へ移行する。要らなければ何もしない（冪等）。
-// 書く版は 1.1.0 で固定する（CURRENT を書くと、1.2.0 の列が無いまま 1.2.0 と記録してしまう）。
+// MigrateAccount100To110 は account.db を 1.0.0 から 1.1.0 へ移行する。要らなければ何もしない（何度実行しても同じ結果になる）。
+// 書くバージョンは 1.1.0 で固定する（CURRENT を書くと、1.2.0 の列が無いまま 1.2.0 と記録してしまう）。
 // 呼ぶのは migrate サブコマンド（dao/migration）だけ。DAO を開いた瞬間には呼ばない（ADR-0224）。
 func MigrateAccount100To110(ctx context.Context, db *sql.DB) error {
 	needed, err := Account100To110Needed(ctx, db)
@@ -680,7 +680,7 @@ func MigrateAccount100To110(ctx context.Context, db *sql.DB) error {
 	return migrateAccountSchemaFrom100(ctx, db, accountSchemaVersionKey, accountSchemaVersion110)
 }
 
-// Account110To120Needed は account.db に 1.1.0→1.2.0 の移行（パスワードなしの印の列を足す）が要るかを返す（手順 1→2 用）。
+// Account110To120Needed は account.db に 1.1.0→1.2.0 の移行（パスワードなしのフラグの列を足す）が要るかを返す（手順 1→2 用）。
 // 1.0.0 の DB も要る（手順 0→1 のあとでこの手順が走る）。表の無い新規の DB は要らない（DAO が今の形で作る）。
 func Account110To120Needed(ctx context.Context, db *sql.DB) (bool, error) {
 	version, found, err := readAccountSchemaVersion(ctx, db)
@@ -693,8 +693,8 @@ func Account110To120Needed(ctx context.Context, db *sql.DB) (bool, error) {
 	return accountTableLacksPasswordlessColumn(ctx, db)
 }
 
-// MigrateAccount110To120 は account.db を 1.1.0 から 1.2.0 へ移行する。要らなければ何もしない（冪等）。
-// 列 ALLOW_PASSWORDLESS_LOCAL_LOGIN を既定値 0（印なし）で足す。既存のアカウントは誰も印を持たない。
+// MigrateAccount110To120 は account.db を 1.1.0 から 1.2.0 へ移行する。要らなければ何もしない（何度実行しても同じ結果になる）。
+// 列 ALLOW_PASSWORDLESS_LOCAL_LOGIN をデフォルト値 0（フラグなし）で足す。既存のアカウントは誰もフラグを持たない。
 func MigrateAccount110To120(ctx context.Context, db *sql.DB) error {
 	needed, err := Account110To120Needed(ctx, db)
 	if err != nil || !needed {
@@ -703,7 +703,7 @@ func MigrateAccount110To120(ctx context.Context, db *sql.DB) error {
 	if pending, err := Account100To110Needed(ctx, db); err != nil {
 		return err
 	} else if pending {
-		return fmt.Errorf("account.db は 1.0.0 のまま。先に 1.0.0→1.1.0 の手順を走らせること")
+		return fmt.Errorf("account.db は 1.0.0 のまま。先に 1.0.0→1.1.0 の手順を実行すること")
 	}
 	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS GKILL_META_INFO (KEY NOT NULL, VALUE, PRIMARY KEY(KEY));`); err != nil {
 		return fmt.Errorf("error at create gkill meta info table for account schema migration: %w", err)
@@ -756,7 +756,7 @@ func AccountSchemaMigrationNeeded(ctx context.Context, db *sql.DB) (bool, error)
 	return Account110To120Needed(ctx, db)
 }
 
-// MigrateAccountSchemaToCurrent は account.db を現行の版まで順に移行する（テスト用。migrate は手順ごとに呼ぶ）。
+// MigrateAccountSchemaToCurrent は account.db を現行のバージョンまで順に移行する（テスト用。migrate は手順ごとに呼ぶ）。
 func MigrateAccountSchemaToCurrent(ctx context.Context, db *sql.DB) error {
 	if err := MigrateAccount100To110(ctx, db); err != nil {
 		return err
@@ -773,10 +773,10 @@ func MigrateAccountSchemaToCurrent(ctx context.Context, db *sql.DB) error {
 // 1.0.0の保存値は無塩SHA-256をそのまま持っていて、それ自体がログインに使える
 // 資格情報だった。Argon2idで包み直しても「DBを読めた者がログインできる」状態が
 // 続いてしまうため、包み直しではなく全員に再設定してもらう。
-// 移行後は誰もログインできなくなるので、発行したリセットURLを標準出力に印字する。
+// 移行後は誰もログインできなくなるので、発行したリセットURLを標準出力に表示する。
 func migrateAccountSchemaFrom100(ctx context.Context, db *sql.DB, schemaVersionKey string, currentSchemaVersion string) error {
-	// 版管理が入る前の DB には GKILL_META_INFO そのものが無い。版の行を書く UPSERT の前に作っておく
-	// （以前は DAO の版確認が先にテーブルを作っていた。移行を DAO の外へ出したので自分で作る）
+	// バージョン管理が入る前の DB には GKILL_META_INFO そのものが無い。バージョンの行を書く UPSERT の前に作っておく
+	// （以前は DAO のバージョン確認が先にテーブルを作っていた。移行を DAO の外へ出したので自分で作る）
 	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS GKILL_META_INFO (KEY NOT NULL, VALUE, PRIMARY KEY(KEY));`); err != nil {
 		return fmt.Errorf("error at create gkill meta info table for account schema migration: %w", err)
 	}
@@ -860,7 +860,7 @@ WHERE USER_ID = ?
 	}
 
 	// バージョン管理の仕組みが入る前のDBには行そのものが無い。
-	// UPDATE だけだと黙って0行更新になり、次の起動でまた移行を試みることになるので
+	// UPDATE だけだと0行更新でもエラーにならず、次の起動でまた移行を試みることになるので
 	// 行が無ければ作る
 	updateVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
@@ -882,7 +882,7 @@ ON CONFLICT(KEY) DO UPDATE SET VALUE = excluded.VALUE`
 	return nil
 }
 
-// printMigrationNotice は移行で何が起きたかを標準出力に知らせる。
+// printMigrationNotice は移行で何が起きたかを標準出力に表示する。
 //
 // 実際のリセットURLはサーバ起動時に printInitialSetupURLs が出す。
 // あちらはホストとポートを知っているのでそのまま開けるURLになる。ここでは理由だけ伝える。

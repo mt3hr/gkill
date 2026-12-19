@@ -12,7 +12,7 @@ import (
 // TestSubcommandsUseRunE は、このパッケージが提供する全サブコマンドが Run ではなく RunE を持つことを固定する。
 // Run(戻り値なし)だと内部で失敗しても exit code に出ず、SyncDatas 等の呼び出し側が失敗を観測できない。
 // RunE で error を返し、cobra の Execute() 経由で log.Fatal(exit 1)へ伝わるようにする。
-// あわせて、usageの二重印字(SilenceUsage)とエラーの二重印字(SilenceErrors)を止めていることも確認する。
+// あわせて、usageの二重表示(SilenceUsage)とエラーの二重表示(SilenceErrors)を止めていることも確認する。
 func TestSubcommandsUseRunE(t *testing.T) {
 	cmds := map[string]*cobra.Command{
 		"idf":                     IDFCmd,
@@ -34,7 +34,7 @@ func TestSubcommandsUseRunE(t *testing.T) {
 		"plugin uninstall":        pluginUninstallCmd,
 		"plugin list":             pluginListCmd,
 	}
-	// autostart は葉のサブコマンドを newAutostartSubcommand で作るので、登録されたものを全部見る（親は束ねるだけで RunE を持たない）
+	// autostart は末端のサブコマンドを newAutostartSubcommand で作るので、登録されたものを全部見る（親はまとめるだけで RunE を持たない）
 	for _, sub := range AutostartCmd.Commands() {
 		cmds["autostart "+sub.Name()] = sub
 	}
@@ -262,7 +262,7 @@ func TestClearSemanticCache_RemovesOnlyTargetUser(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// DB を読まずに消せること（リポジトリの初期化をしていないので、読もうとすれば落ちる）
+	// DB を読まずに消せること（リポジトリの初期化をしていないので、読もうとすれば失敗する）
 	if err := ClearCache(t.Context(), "testuser1", "semantic"); err != nil {
 		t.Fatalf("ClearCache: %v", err)
 	}

@@ -13,14 +13,14 @@ import (
 type SemanticModel struct {
 	// Dir はモデルのファイルが入っているフォルダー
 	Dir string
-	// Version はモデルの版。版が違うモデルの作ったベクトルどうしは比べられないので、
+	// Version はモデルのバージョン。バージョンが違うモデルの作ったベクトルどうしは比べられないので、
 	// ベクトルのキャッシュはこの値と一緒に保存する
 	Version string
 }
 
 // LookupSemanticModel は意味検索のモデルを探す。要るファイルが全部揃っていなければ false。
 //
-// ffmpeg と同じ目印（installed.json）の指すフォルダーだけを見る。PATH にあたるものは無い。
+// ffmpeg と同じインストール記録（installed.json）が示すフォルダーだけを見る。PATH にあたるものは無い。
 // 使うたびに探すので、入れた後に gkill を起動し直さなくてよい。
 func LookupSemanticModel() (SemanticModel, bool) {
 	return findSemanticModel(ToolsDir())

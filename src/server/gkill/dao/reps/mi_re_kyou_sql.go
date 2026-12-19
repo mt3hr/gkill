@@ -79,7 +79,7 @@ const miReKyouSelectColumns = `
   ? AS REP_NAME,
 `
 
-// miReKyouKyouSelectColumns はKyou取得用のSELECT列です。RELATED_TIMEは射影ごとに差し替えます。
+// miReKyouKyouSelectColumns はKyou取得用のSELECT列です。RELATED_TIMEは種類ごとに差し替えます。
 const miReKyouKyouSelectColumns = `
   IS_DELETED,
   ID,
@@ -96,16 +96,16 @@ const miReKyouKyouSelectColumns = `
   '%s' AS DATA_TYPE
 `
 
-// miReKyouProjection はMiReKyouの5射影の定義です。
-// Miと同じく、作成/チェック/期限/開始/終了の5つの時刻でKyouを射影します。
+// miReKyouProjection はMiReKyouの5種類の SELECT の定義です。
+// Miと同じく、作成/チェック/期限/開始/終了の5つの時刻ごとにKyouの行を作ります。
 type miReKyouProjection struct {
 	// dataType はKyouのDataTypeです。
 	dataType string
 	// relatedTimeColumn はRELATED_TIMEに使う列です。
 	relatedTimeColumn string
-	// notNullColumn は射影の対象になる条件(列がNULLでないこと)を表す列です。
+	// notNullColumn は行を作る対象になる条件(列がNULLでないこと)を表す列です。
 	notNullColumn string
-	// isInclude はFindQueryで射影が有効かどうかを返します。
+	// isInclude はFindQueryでその種類が有効かどうかを返します。
 	isInclude func(query *find.FindQuery) bool
 }
 
@@ -142,11 +142,11 @@ var miReKyouProjections = []miReKyouProjection{
 	},
 }
 
-// generateMiReKyouWhere は射影ごとのWHERE句とパラメータを組み立てます。
+// generateMiReKyouWhere は種類ごとのWHERE句とパラメータを組み立てます。
 // MiReKyouはタイトルを持たないためワード検索はSQLでは行いません。
-// (検索対象列が空のままワード条件をGenerateFindSQLCommonへ渡すと "1 = 0" になり全件落ちるため、
+// (検索対象列が空のままワード条件をGenerateFindSQLCommonへ渡すと "1 = 0" になり全件除外されるため、
 //
-//	ワード条件を落とした（Words/NotWords=nil=未使用の）クエリでSQLを組み立て、
+//	ワード条件を除いた（Words/NotWords=nil=未使用の）クエリでSQLを組み立て、
 //	ワード判定はターゲットKyou側へ委譲します)
 func generateMiReKyouWhere(query *find.FindQuery, projection miReKyouProjection, onlyLatestData bool, repName string, tableName string) (string, []any, error) {
 	queryWithoutWords := *query
@@ -173,9 +173,9 @@ func generateMiReKyouWhere(query *find.FindQuery, projection miReKyouProjection,
 	return whereSQL, queryArgs, nil
 }
 
-// resolveMiReKyouOnlyLatest は射影ごとの「最新のみ」指定を決めます。
-// onlyLatestOverride が非nilならすべての射影でその値を使い、
-// nilなら検索時の既定(作成射影はquery.OnlyLatestData、他は常に最新)に従います。
+// resolveMiReKyouOnlyLatest は種類ごとの「最新のみ」指定を決めます。
+// onlyLatestOverride が非nilならすべての種類でその値を使い、
+// nilなら検索時のデフォルト(作成の行はquery.OnlyLatestData、他は常に最新)に従います。
 func resolveMiReKyouOnlyLatest(query *find.FindQuery, projection miReKyouProjection, onlyLatestOverride *bool) bool {
 	if onlyLatestOverride != nil {
 		return *onlyLatestOverride
@@ -186,8 +186,8 @@ func resolveMiReKyouOnlyLatest(query *find.FindQuery, projection miReKyouProject
 	return query.OnlyLatestData
 }
 
-// buildMiReKyouKyouSQL は5射影のKyou取得SQLを組み立てます。
-// filterProjections がtrueの場合はFindQueryのIncludeXxxMiで射影を絞ります。
+// buildMiReKyouKyouSQL は5種類のKyou取得SQLを組み立てます。
+// filterProjections がtrueの場合はFindQueryのIncludeXxxMiで種類を絞ります。
 func buildMiReKyouKyouSQL(query *find.FindQuery, repName string, tableName string, filterProjections bool, onlyLatestOverride *bool) (string, []any, error) {
 	sqlSegments := []string{}
 	queryArgs := []any{}
@@ -207,15 +207,15 @@ func buildMiReKyouKyouSQL(query *find.FindQuery, repName string, tableName strin
 	if len(sqlSegments) == 0 {
 		return "", nil, nil
 	}
-	// 各射影は DATA_TYPE に異なる文字列リテラルを出すので、腕をまたいで同一行になることが原理的に無い。
-	// UNIONの重複排除は必ず空振りするのに、SQLiteは結果全体ぶんの一時Btreeを作る
-	// (modernc.org/sqlite は SQLITE_TEMP_STORE=1 なので、それがディスクの一時ファイルに落ちる)。
-	// 腕の中の完全重複も、消費側が必ずIDキーのマップへ入れる(find_filter の kyouEntryKey / filterMiForMi)ので
+	// 種類ごとの SELECT は DATA_TYPE に異なる文字列リテラルを出すので、別の SELECT どうしで同一行になることが原理的に無い。
+	// UNIONの重複排除は何も取り除かないのに、SQLiteは結果全体ぶんの一時Btreeを作る
+	// (modernc.org/sqlite は SQLITE_TEMP_STORE=1 なので、それがディスクの一時ファイルになる)。
+	// 1つの SELECT の中の完全重複も、消費側が必ずIDキーのマップへ入れる(find_filter の kyouEntryKey / filterMiForMi)ので
 	// 観測可能な差は出ない。
 	return strings.Join(sqlSegments, " UNION ALL "), queryArgs, nil
 }
 
-// buildMiReKyouSQL は5射影のMiReKyou取得SQLを組み立てます。
+// buildMiReKyouSQL は5種類のMiReKyou取得SQLを組み立てます。
 func buildMiReKyouSQL(query *find.FindQuery, repName string, tableName string, filterProjections bool, onlyLatestOverride *bool) (string, []any, error) {
 	sqlSegments := []string{}
 	queryArgs := []any{}
@@ -235,16 +235,16 @@ func buildMiReKyouSQL(query *find.FindQuery, repName string, tableName string, f
 	if len(sqlSegments) == 0 {
 		return "", nil, nil
 	}
-	// 各射影は DATA_TYPE に異なる文字列リテラルを出すので、腕をまたいで同一行になることが原理的に無い。
-	// UNIONの重複排除は必ず空振りするのに、SQLiteは結果全体ぶんの一時Btreeを作る
-	// (modernc.org/sqlite は SQLITE_TEMP_STORE=1 なので、それがディスクの一時ファイルに落ちる)。
-	// 腕の中の完全重複も、消費側が必ずIDキーのマップへ入れる(find_filter の kyouEntryKey / filterMiForMi)ので
+	// 種類ごとの SELECT は DATA_TYPE に異なる文字列リテラルを出すので、別の SELECT どうしで同一行になることが原理的に無い。
+	// UNIONの重複排除は何も取り除かないのに、SQLiteは結果全体ぶんの一時Btreeを作る
+	// (modernc.org/sqlite は SQLITE_TEMP_STORE=1 なので、それがディスクの一時ファイルになる)。
+	// 1つの SELECT の中の完全重複も、消費側が必ずIDキーのマップへ入れる(find_filter の kyouEntryKey / filterMiForMi)ので
 	// 観測可能な差は出ない。
 	return strings.Join(sqlSegments, " UNION ALL "), queryArgs, nil
 }
 
-// buildMiReKyouSingleProjectionSQL は作成射影のみでMiReKyouを取得するSQLを組み立てます。
-// ID指定の取得など、射影を分ける必要がない場面で使います。
+// buildMiReKyouSingleProjectionSQL は作成の行のみでMiReKyouを取得するSQLを組み立てます。
+// ID指定の取得など、種類を分ける必要がない場面で使います。
 func buildMiReKyouSingleProjectionSQL(query *find.FindQuery, repName string, tableName string, onlyLatestData bool) (string, []any, error) {
 	projection := miReKyouProjections[0]
 	whereSQL, queryArgs, err := generateMiReKyouWhere(query, projection, onlyLatestData, repName, tableName)
@@ -418,13 +418,13 @@ type miReKyouTargetFilter struct {
 	// TX中の一時リポジトリのようにリポジトリ横断の解決ができない場面で使います。
 	allowAll bool
 	// reps は未削除で実在するターゲットIDを引くためのリポジトリ群です。
-	// 全件をmapに写し取らないのは、入れ子になった委譲のたびに
+	// 全件をmapにコピーしないのは、入れ子になった委譲のたびに
 	// アドレス表を全表スキャンすることになるためです。
 	reps *GkillRepositories
 	// useWordFilter はワード検索を行うかどうかです。
 	useWordFilter bool
-	// addressReader は最新版アドレス表の参照器です。beginTargetAddressRead で入ります。
-	// isMatch は行ごとに呼ばれるので、素で GetLatestDataRepositoryAddress を叩くと
+	// addressReader は最新版アドレス表の読み取り用オブジェクトです。beginTargetAddressRead で入ります。
+	// isMatch は行ごとに呼ばれるので、そのまま GetLatestDataRepositoryAddress を呼び出すと
 	// 遅延初期化のプロセス共有mutexと読み取りロックを行数ぶん取り直すことになります。
 	addressReader *LatestDataRepositoryAddressReader
 	// query は利用者の検索条件です。ワード委譲は候補行の参照先が分かってから
@@ -483,7 +483,7 @@ func (f *miReKyouTargetFilter) isMatch(targetID string) bool {
 // isMatch の前に必ず呼ぶこと。呼ばないとワード条件付きの検索がすべて外れます）。
 func newMiReKyouTargetFilter(ctx context.Context, repsWithoutMiReKyou *GkillRepositories, query *find.FindQuery) (*miReKyouTargetFilter, error) {
 	if repsWithoutMiReKyou == nil {
-		// リポジトリ群を辿れない場合はターゲット解決を行わない
+		// リポジトリ群をたどれない場合はターゲット解決を行わない
 		return &miReKyouTargetFilter{allowAll: true}, nil
 	}
 
@@ -500,10 +500,10 @@ func newMiReKyouTargetFilter(ctx context.Context, repsWithoutMiReKyou *GkillRepo
 	}, nil
 }
 
-// resolveWordMatches は候補行の参照先IDについてワード委譲検索を行い、当たった参照先IDを控えます。
+// resolveWordMatches は候補行の参照先IDについてワード委譲検索を行い、一致した参照先IDを記録します。
 //
 // 委譲は参照先IDに絞って引きます（target_resolution_memo.go の narrowWordQueryToTargetIDs）。
-// 以前は候補行を読む前に利用者の条件のまま実データrep全部を舐めていました。
+// 以前は候補行を読む前に利用者の条件のまま実データrep全部を検索していました。
 // リポジトリ横断の検索なので、MiReKyou 自身のロックと最新版アドレスの読み取りロック
 // （beginTargetAddressRead）の外で呼ぶこと。
 func (f *miReKyouTargetFilter) resolveWordMatches(ctx context.Context, targetIDs map[string]struct{}) error {

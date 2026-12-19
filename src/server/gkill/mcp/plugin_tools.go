@@ -4,7 +4,7 @@ package mcp
 // gkill_get_kyous のレスポンスにプラグイン Kyou の本文を埋め込む処理（旧 plugin-tools.mjs）。
 //
 // read / write / readwrite の3サーバから共有する。サーバごとに API 呼び出しの
-// 文脈が違うため、呼び出し口は call(pathname, body) 形式のコールバックで受け取る。
+// 文脈が違うため、呼び出し方は call(pathname, body) 形式のコールバックで受け取る。
 //
 // 同一プラグインへ並列に投げない理由（stdio が1本しかない）:
 // documents/adr/0602-mcp-inline-plugin-content.md
@@ -83,7 +83,7 @@ var PluginTools = []*jsonobj.Object{
 //
 // last_error はプラグインプロセスの生 stderr、typed_index.last_build_error は起動失敗の
 // エラー文で、どちらも「利用者の端末のどこに何が置いてあるか」を含む。gkill 側で
-// ユーザー名は伏せているが、AI の文脈へ入れば資料やコミットメッセージへ引き写される経路が
+// ユーザー名は伏せているが、AI の文脈へ入れば資料やコミットメッセージへ書き写される可能性が
 // できてしまう。「何か書かれている」ことだけ has_* で伝えれば、
 // 「is_alive=true なのに0件」の診断（指摘 D2）は成立する。
 // 経緯: documents/adr/0707-redact-environment-specific-strings.md
@@ -94,7 +94,7 @@ const PluginDiagnosticsWithheldWarning = "plugin diagnostics are withheld from t
 	"The most common cause of has_last_error with is_alive:true is that the plugin's configured import path " +
 	"matches nothing — a real account ran for well over a year at zero records that way — so ask for that path first."
 
-// withoutPluginDiagnostics はプラグイン1件から診断文を落とし、
+// withoutPluginDiagnostics はプラグイン1件から診断文を取り除き、
 // 非空だったときだけ has_last_error / has_last_build_error を立てる。
 // キーの並びは Node 版（{last_error, typed_index, ...rest} の分割代入）と同じ:
 // 残りのキー → has_last_error → typed_index の順。
@@ -137,8 +137,8 @@ func withoutPluginDiagnostics(plugin any) any {
 	return stripped
 }
 
-// hasWithheldDiagnostics は診断文を実際に落としたかどうかを返す。
-// 落としていないのに警告を出すと常時ノイズになる（ADR-0609 と同じ理由）。
+// hasWithheldDiagnostics は診断文を実際に取り除いたかどうかを返す。
+// 取り除いていないのに警告を出すと、いつも不要な警告が出る（ADR-0609 と同じ理由）。
 func hasWithheldDiagnostics(plugin any) bool {
 	p, ok := plugin.(*jsonobj.Object)
 	if !ok || p == nil {
@@ -153,7 +153,7 @@ func hasWithheldDiagnostics(plugin any) bool {
 	return false
 }
 
-// pluginsWithoutIngestCount は「記録を出すのに取り込み件数を名乗れない」プラグインの data_type を返す。
+// pluginsWithoutIngestCount は「記録を出すのに取り込み件数を返せない」プラグインの data_type を返す。
 //
 // provides を宣言していないプラグインには typed_index が付かない。すると
 // gkill_get_plugin_list からは「取り込み0件」と「正常」の区別が付かない ——
@@ -162,8 +162,8 @@ func hasWithheldDiagnostics(plugin any) bool {
 // has_last_error:true で全期間0件だったのに、別途カウントを打つまで分からなかった）。
 //
 // 件数そのものはここでは出さない。数えるにはプラグイン本体へ問い合わせることになり、
-// gkill_get_plugin_list が全プラグインへ直列に往復する形になる（プラグインのハンドラは
-// 数十msで返す前提。ADR-0301）。代わりに「数えられない」ことと数え方を名指しする。
+// gkill_get_plugin_list が全プラグインへ1件ずつ順に問い合わせる形になる（プラグインのハンドラは
+// 数十msで返す前提。ADR-0301）。代わりに「数えられない」ことと数え方を示す。
 func pluginsWithoutIngestCount(plugins []any) []string {
 	out := []string{}
 	for _, item := range plugins {
@@ -231,7 +231,7 @@ func HandlePluginToolCall(call PluginCallFunc, name string, args any) (*jsonobj.
 			}
 		}
 		warnings := []any{}
-		// 実際に落としたときだけ警告を足す。落としていないのに出すと常時ノイズになる。
+		// 実際に取り除いたときだけ警告を足す。取り除いていないのに出すと、いつも不要な警告が出る。
 		for _, plugin := range plugins {
 			if hasWithheldDiagnostics(plugin) {
 				warnings = append(warnings, PluginDiagnosticsWithheldWarning)
@@ -262,15 +262,15 @@ func isPluginPayload(value any) bool {
 }
 
 // hasPluginContentKey は本文取得に要る rep_name と id を Kyou が持つかを判定する。
-// 2026-09-19 までペイロード側にも rep_name / kyou_id が写されていたが、Kyou 側と常に同値で
-// 毎件3欄が二重に並ぶだけだったので落とした（ADR-0629）。鍵は Kyou 側から取る。
+// 2026-09-19 までペイロード側にも rep_name / kyou_id がコピーされていたが、Kyou 側と常に同値で
+// 毎件3欄が二重に並ぶだけだったので削除した（ADR-0629）。キーは Kyou 側から取る。
 func hasPluginContentKey(kyou *jsonobj.Object) bool {
 	repName, ok1 := kyou.String("rep_name")
 	id, ok2 := kyou.String("id")
 	return ok1 && repName != "" && ok2 && id != ""
 }
 
-// PluginPayloadRef は本文取得の鍵（Kyou 側の rep_name / id）と、本文を書き込む先のペイロード（元オブジェクトの参照）。
+// PluginPayloadRef は本文取得のキー（Kyou 側の rep_name / id）と、本文を書き込む先のペイロード（元オブジェクトの参照）。
 type PluginPayloadRef struct {
 	RepName string
 	KyouID  string
@@ -305,15 +305,15 @@ type GroupedEntry struct {
 	Item any
 }
 
-// RunGroupedWithConcurrency はキーごとに直列、キー間は並列でタスクを実行する。
+// RunGroupedWithConcurrency はキーごとに1件ずつ順に、キー間は並列でタスクを実行する。
 //
-// gkill のプラグインは1プロセスにつき1ミューテックスで直列化される。しかも Go 側の
+// gkill のプラグインは1プロセスにつき1つのミューテックスで1件ずつ順に処理される。しかも Go 側の
 // 30秒デッドラインはミューテックス待ちを含むので (plugin_repository_impl.go)、
-// 同一プラグインへ同時に投げると待ち時間が期限を食い潰し、期限切れ時の
-// Process.Kill() でプラグインプロセスが落ちる。だからキー内は必ず直列にする。
+// 同一プラグインへ同時に投げると待ち時間が期限を使い切り、期限切れ時の
+// Process.Kill() でプラグインプロセスが終了する。だからキー内は必ず1件ずつ順に実行する。
 //
 // worker が false を返すかエラーを返した場合、そのキーの残りは実行しない。
-// エラーは握り潰すので、この関数自体は失敗しない。
+// エラーは無視するので、この関数自体は失敗しない。
 func RunGroupedWithConcurrency(entries []GroupedEntry, concurrency int, worker func(item any) (bool, error)) {
 	groupIndex := map[string]int{}
 	queue := [][]any{}
@@ -369,7 +369,7 @@ func shortPluginContentError(err error) string {
 	return message
 }
 
-// InlineOptions は InlinePluginContents の設定。0 / 空は既定値。
+// InlineOptions は InlinePluginContents の設定。0 / 空はデフォルト値。
 type InlineOptions struct {
 	MaxTextLength   int
 	Format          string
@@ -407,8 +407,8 @@ type inlineResult struct {
 
 // InlinePluginContents は kyous[] のプラグインペイロードに本文を埋め込む。
 //
-// ペイロードを破壊的に更新し、個別の失敗は content_status に落として
-// gkill_get_kyous 全体は落とさない (この関数は失敗しない)。
+// ペイロードを直接書き換え、個別の失敗は content_status に記録して
+// gkill_get_kyous 全体は失敗させない (この関数は失敗しない)。
 //
 // 実行中のリクエストは絶対に abort しない。gkill 側は HTTP リクエストの
 // コンテキストをそのままプラグイン呼び出しに渡しており、abort すると
@@ -507,7 +507,7 @@ func InlinePluginContents(call PluginCallFunc, kyous []any, options InlineOption
 		if err != nil {
 			mu.Lock()
 			results[entry] = inlineResult{err: shortPluginContentError(err), failed: true}
-			// タイムアウトはプラグインプロセスを殺しているので、同じ rep に投げ続けても
+			// タイムアウトはプラグインプロセスを終了させているので、同じ rep に投げ続けても
 			// コールドスタートで待たされるだけ。その rep の残りは諦める。
 			repStopReason[entry.repName] = "rep_error"
 			mu.Unlock()
@@ -532,7 +532,7 @@ func InlinePluginContents(call PluginCallFunc, kyous []any, options InlineOption
 	wantText := format == "text" || format == "both"
 	wantHTML := format == "html" || format == "both"
 
-	// 予算は取得完了順ではなく Kyou の並び順で適用する。
+	// 文字数の上限は取得完了順ではなく Kyou の並び順で適用する。
 	// ネットワークのタイミングによらず同じ入力から同じ出力になる。
 	used := 0
 	for _, entry := range entries {
@@ -562,7 +562,7 @@ func InlinePluginContents(call PluginCallFunc, kyous []any, options InlineOption
 			cost += jsLength(result.html)
 		}
 		// 1件目は必ず載せる。そうしないと「1件だけ全文が欲しい」ケースで
-		// 上限に関係なく常に空振りしてしまう。
+		// 上限に関係なくいつも1件も入らない。
 		if used > 0 && used+cost > totalTextLength {
 			markSkipped(entry.payloads, "budget")
 			continue

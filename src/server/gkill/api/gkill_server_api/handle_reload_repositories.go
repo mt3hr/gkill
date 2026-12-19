@@ -20,7 +20,7 @@ import (
 // req_res.ReloadRepositoriesRequest / req_res.ReloadRepositoriesResponse
 //
 // 最新版の所在情報を全削除してからリポジトリを開き直すので、設定DBの変更がここで反映されます。
-// ClearThumbCache / ClearVideoCache / ClearZipCache が真なら、
+// ClearThumbCache / ClearVideoCache / ClearZipCache が true なら、
 // あわせてその利用者のサムネイル・互換動画・ZIP展開のキャッシュも消します。
 func (g *GkillServerAPI) HandleReloadRepositories(w http.ResponseWriter, r *http.Request) {
 

@@ -6,8 +6,8 @@ package mcp
 // 対応クライアントでは、AI がツールを呼ばなくても gkill のスキルがアプリのスキルとして並ぶ。
 // 未対応のクライアントには、今までどおり gkill_get_skill_list / gkill_get_skill が渡す（skill_handlers.go）。
 //
-// 受け取った側は、届いたファイルを digest・size と、SKILL.md の frontmatter を一覧の値と突き合わせ、
-// 1つでも違えば読み込まない。**値はどれも gkill_server が保存中のファイルから作ったものをそのまま写す**
+// 受け取った側は、届いたファイルを digest・size と、SKILL.md の frontmatter を一覧の値と比べ、
+// 1つでも違えば読み込まない。**値はどれも gkill_server が保存中のファイルから作ったものをそのままコピーする**
 // （ここで整形・補完・省略をしない。ADR-0640）。
 
 import (
@@ -209,7 +209,7 @@ func (s *Server) dispatchSkillMethod(call *CallContext, method string, params *j
 	return readSkillResource(call, uri)
 }
 
-// listServedSkills は配るスキルの一覧。1往復で全スキルのファイル一覧まで受け取る。
+// listServedSkills は配るスキルの一覧。1回の通信で全スキルのファイル一覧まで受け取る。
 func listServedSkills(call *CallContext) ([]*servedSkill, error) {
 	response, err := call.callApi("/api/get_skill_list", jsonobj.Obj("include_manifest", true))
 	if err != nil {
@@ -223,7 +223,7 @@ func listServedSkills(call *CallContext) ([]*servedSkill, error) {
 		}
 		built, reason := buildServedSkill(skill)
 		if built == nil {
-			// 黙って落とすと「アップロードしたのに並ばない」の原因が分からない
+			// 何も言わずに除外すると「アップロードしたのに並ばない」の原因が分からない
 			call.Log.Warn("skill_not_served", "skill", skill.Value("name"), "reason", reason)
 			continue
 		}
@@ -240,7 +240,7 @@ func notServed(uri string, reason string) *protocolError {
 	return invalidParams(message, jsonobj.Obj("uri", uri))
 }
 
-// skillAPIError は gkill の「無い・名前が規則に合わない」を -32602 に写す。ほかはそのまま（内部エラーになる）。
+// skillAPIError は gkill の「無い・名前が規則に合わない」を -32602 に変換する。ほかはそのまま（内部エラーになる）。
 func skillAPIError(err error, uri string) error {
 	apiErr, ok := AsGkillApiError(err)
 	if !ok || apiErr.Detail == nil {
@@ -283,7 +283,7 @@ func readSkillResource(call *CallContext, uri string) (*jsonobj.Object, error) {
 	if !ok {
 		return nil, notServed(uri, "expected skill://<name>/<path>")
 	}
-	// 上限はスキル1つの総量と同じ値にする。既定の max_file_bytes だと、一覧に載るのに読めないファイルが出る。
+	// 上限はスキル1つの総量と同じ値にする。デフォルトの max_file_bytes だと、一覧に載るのに読めないファイルが出る。
 	response, err := call.callApi("/api/get_skill", jsonobj.Obj("name", name, "path", path, "max_bytes", maxSkillTotalBytes))
 	if err != nil {
 		return nil, skillAPIError(err, uri)

@@ -12,7 +12,7 @@ import (
 //
 // **画面が作った条件を検索に使うときは、json.Unmarshal ではなく必ずこれを通すこと。**
 // 画面の条件では、入力した語は keywords / timeis_keywords（入力した文字のまま）にだけ入っていて、
-// words / timeis_words は「この条件を使う」の印としての空配列です。画面は検索の直前に
+// words / timeis_words は「この条件を使う」ことを表す空配列です。画面は検索の直前に
 // parse_words_and_not_words()（find-kyou-query.ts）で語へ分けますが、共有・HTML 出力・設定から
 // 読む条件はその手前のものなので、そのまま読むとワードの条件が**エラーも出ずに外れます**
 // （共有ページでは、見えていたものより多くの記録が公開される）。
@@ -45,8 +45,8 @@ func ParseClientFindQueryJSON(raw []byte) (*FindQuery, error) {
 // splitKeywords は入力した文字を、半角・全角の空白で語と除外語へ分けます。
 //
 // Mirrors: parse_words_and_not_words（src/client/classes/api/find_query/find-kyou-query.ts）。
-// 先頭の "-" は除外の印で、1つだけ取り除く（"--a" の除外語は "-a"）。"-" だけの語は次の語を除外にする。
-// 両方が testdata/keywords.json の同じ表で検査されるので、片方だけ変えると落ちます。
+// 先頭の "-" は除外を表し、1つだけ取り除く（"--a" の除外語は "-a"）。"-" だけの語は次の語を除外にする。
+// 両方が testdata/keywords.json の同じ表で検査されるので、片方だけ変えるとテストが失敗します。
 func splitKeywords(keywords string) (words []string, notWords []string) {
 	words, notWords = []string{}, []string{}
 	nextIsNotWord := false

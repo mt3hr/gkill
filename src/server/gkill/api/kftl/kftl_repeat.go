@@ -13,14 +13,14 @@ import (
 // **展開（クローン生成）をここでやらないこと。** 候補日時の計算は上限つきで軽いが、
 // レコードの複製は送信時（GenerateAndExecuteRequests の実行ループ直前）に回す。
 // クライアント側は本文が変わるたびに全行の ApplyThisLineToRequestMap を回すので、
-// 解釈のフェーズで複製すると打鍵1回あたり最大 repeatMaxRecords 件を作ることになる。
+// 解釈のフェーズで複製すると1文字入力するたびに最大 repeatMaxRecords 件を作ることになる。
 
 const (
 	// repeatMaxRecords は1つの「？？」ブロック、および1回の送信が作れるレコード数の上限。
-	// 超えたら黙って切り詰めず入力エラーにする（KFTL の書き込みは部分確定するので、
+	// 超えたら切り詰めずに入力エラーにする（KFTL の書き込みは部分確定するので、
 	// 大量生成が途中で失敗すると半端に残る）。
 	repeatMaxRecords = 1000
-	// repeatScanDays / repeatScanMonths は候補の走査打ち切り。
+	// repeatScanDays / repeatScanMonths は候補のスキャン打ち切り。
 	// 条件に一致する日が一度も来ない書き方をしたときに無限に回らないようにする。
 	repeatScanDays   = 3653 // 約10年
 	repeatScanMonths = 120  // 約10年
@@ -58,13 +58,13 @@ type repeatSpec struct {
 	// count は2行目が回数のとき。until は2行目が終了日のとき。どちらか一方が入る。
 	count int
 	until *time.Time
-	// addIfExists は3行目。既定 false（既存があればその回を作らない）。
+	// addIfExists は3行目。デフォルト false（既存があればその回を作らない）。
 	addIfExists bool
 	// origin は4行目。nil なら BaseTime。
 	origin *time.Time
 
 	// lineIndex / lineText は開始行の位置。展開は実行ループの直前なので、
-	// 控えておかないと展開で落ちたときに応答から原因の行が分からない。
+	// 記録しておかないと展開で失敗したときに応答から原因の行が分からない。
 	lineIndex int
 	lineText  string
 }
@@ -209,7 +209,7 @@ func jaWeekdayOf(s string) (time.Weekday, bool) {
 	return wd, ok
 }
 
-// jaWeekdaysOf は「月水金」のような並びを曜日の集合にする。重複は畳む。
+// jaWeekdaysOf は「月水金」のような並びを曜日の集合にする。重複はまとめる。
 func jaWeekdaysOf(s string) ([]time.Weekday, bool) {
 	var wds []time.Weekday
 	seen := map[time.Weekday]bool{}
@@ -232,10 +232,10 @@ func jaWeekdaysOf(s string) ([]time.Weekday, bool) {
 // ─── 2行目（回数 または 終了日）のパース ───────────────────────────────────────
 
 // parseRepeatCountOrUntil は2行目を読む。整数だけなら回数、日時として読めれば終了日。
-// 整数が先。parseDateTime は裸の整数の書式を持たないので曖昧にならない。
+// 整数が先。parseDateTime は整数だけの書式を持たないので、どちらか迷うことはない。
 //
 // 終了日が日付のみ（時刻を含まない）なら、その日の 23:59:59 まで伸ばす
-// （FindQuery の calendar_end_time と同じ流儀。伸ばさないと当日の 18:00 が範囲外になる）。
+// （FindQuery の calendar_end_time と同じやり方。伸ばさないと当日の 18:00 が範囲外になる）。
 func parseRepeatCountOrUntil(lineText string, base time.Time) (int, *time.Time, error) {
 	s := strings.TrimSpace(lineText)
 	if s == "" {
@@ -262,8 +262,8 @@ func parseRepeatCountOrUntil(lineText string, base time.Time) (int, *time.Time, 
 
 // ─── 3行目（既存があっても追加するか）のパース ─────────────────────────────────
 
-// parseRepeatAddIfExists は3行目を読む。空は既定の「追加しない」。
-// 既定を「追加しない」にしてあるので、同じテキストを何度送っても増えない（冪等）。
+// parseRepeatAddIfExists は3行目を読む。空はデフォルトの「追加しない」。
+// デフォルトを「追加しない」にしてあるので、同じテキストを何度送っても増えない。
 func parseRepeatAddIfExists(lineText string) (bool, error) {
 	switch strings.ToLower(strings.TrimSpace(lineText)) {
 	case "", "no", "いいえ":
@@ -299,7 +299,7 @@ func parseRepeatOrigin(lineText string, base time.Time) (*time.Time, error) {
 // 時刻はアンカー（そのレコードが持つ日時欄のうち最初に埋まっているもの）から取る。
 // **起点ちょうどは含めない**（`候補 > 起点`）。
 //
-// 走査は repeatScanDays / repeatScanMonths で打ち切る。条件に一致する日が
+// スキャンは repeatScanDays / repeatScanMonths で打ち切る。条件に一致する日が
 // 一度も来ない書き方をしたときに回り続けないようにするためで、
 // 打ち切りに達しても見つかったぶんをそのまま返す（0件は呼び出し側が弾く）。
 func occurrencesOf(spec *repeatSpec, anchor time.Time, base time.Time) ([]time.Time, error) {
@@ -318,7 +318,7 @@ func occurrencesOf(spec *repeatSpec, anchor time.Time, base time.Time) ([]time.T
 
 	var out []time.Time
 	var acceptErr error
-	// accept は候補を1つ受け取り、走査を続けてよいかを返す。
+	// accept は候補を1つ受け取り、スキャンを続けてよいかを返す。
 	accept := func(c time.Time) bool {
 		if !c.After(origin) {
 			return true // 起点以前。まだ先に候補がある
@@ -348,7 +348,7 @@ func occurrencesOf(spec *repeatSpec, anchor time.Time, base time.Time) ([]time.T
 		}
 	case spec.cond.kind == repeatCondWeekday && spec.cond.weekInterval > 1:
 		// N週おきは「最初の一致」を基準にして、そこから N 週ずつ送る。
-		// 日送りで拾うと基準週が決まらない。
+		// 1日ずつ進めて探すと基準週が決まらない。
 		wd := spec.cond.weekdays[0]
 		cur := time.Date(origin.Year(), origin.Month(), origin.Day(), 0, 0, 0, 0, time.Local)
 		found := false

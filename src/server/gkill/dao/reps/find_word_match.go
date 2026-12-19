@@ -22,9 +22,9 @@ import (
 
 // findWordIDOf はキーワード判定に渡す ID を返します。
 //
-// 肯定語は「対象テキストに含む OR ID が語で始まる」だが、query.WordsSkipIDMatch が真のときは
+// 肯定語は「対象テキストに含む OR ID が語で始まる」だが、query.WordsSkipIDMatch が true のときは
 // ID を見ない（除外語を肯定語として再検索する内部クエリ用。find.FindQuery の doc を参照）。
-// find_word.MatchLoweredWords は空の id を「ID 照合なし」と解釈する。
+// find_word.MatchLoweredWords は空の id を「ID の一致判定なし」と解釈する。
 func findWordIDOf(query *find.FindQuery, id string) string {
 	if query.WordsSkipIDMatch {
 		return ""
@@ -40,7 +40,7 @@ func findWordIDOf(query *find.FindQuery, id string) string {
 // 引っかかってしまい、たとえば除外語 -downloads で Downloads rep が丸ごと消える。
 //
 // 本文が読めないファイルは本文なしとして扱い、検索自体は続行します。
-// 1ファイルの読み取り失敗でrep全体の検索が落ちるのを避けるため。
+// 1ファイルの読み取り失敗でrep全体の検索が失敗するのを避けるため。
 func findWordTextOfIDFKyou(ctx context.Context, targetFile string, absolutePath string) string {
 	text := strings.ToLower(targetFile)
 

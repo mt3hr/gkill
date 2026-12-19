@@ -89,7 +89,7 @@ func TestBuildToolResultFileURLInjection(t *testing.T) {
 		return fixture{server, store}
 	}
 
-	// include_file_urls:true のときハンドラが立てる印（ADR-0630）。無ければリモートでも鋳造しない。
+	// include_file_urls:true のときハンドラが付けるフラグ（ADR-0630）。無ければリモートでも発行しない。
 	idfResult := func(extra *jsonobj.Object, requested bool) *jsonobj.Object {
 		payloadEntry := obj(
 			"kind", "idf",
@@ -118,7 +118,7 @@ func TestBuildToolResultFileURLInjection(t *testing.T) {
 		expectTrue(t, !p.Has("file_url"), "file_url minted")
 		expectTrue(t, !p.Has("file_url_expires_at"), "file_url_expires_at set")
 		expectTrue(t, f.store.Len() == 0, "%d links minted", f.store.Len())
-		// 印は meta なので JSON には出ない
+		// フラグは meta なので JSON には出ない
 		mustNotContain(t, jsonobj.MarshalString(result.Value("structuredContent")), "mint_file_links")
 	})
 

@@ -20,16 +20,16 @@ import (
 type KFTLStatement struct {
 	StatementText string
 	// FindKyous は打刻終了の対象検索に使う Kyou 検索（任意）。ハンドラが api.FindFilter を閉包で渡す。
-	// 設定の playing 検索条件のタグ・非表示タグは Kyou 検索の層（find_filter.go）でしか効かないので、
+	// 設定の playing 検索条件のタグ・非表示タグは Kyou 検索の処理（find_filter.go）でしか適用されないので、
 	// これが無いと `/end` は語の条件だけで対象を探す。
 	FindKyous FindKyousFunc
-	// RecordDevice は生成する記録の create_device / update_device に刻む端末名（任意）。
+	// RecordDevice は生成する記録の create_device / update_device に記録する端末名（任意）。
 	// 空なら GenerateAndExecuteRequests に渡した device（サーバの端末名）。MCP からの送信は "mcp" になる。
 	// temp rep のキー（txID / userID / device）には使わない。
 	RecordDevice string
 }
 
-// recordDevice は記録に刻む端末名を返す（RecordDevice が空なら device）。
+// recordDevice は記録に書く端末名を返す（RecordDevice が空なら device）。
 func (s *KFTLStatement) recordDevice(device string) string {
 	if s.RecordDevice != "" {
 		return s.RecordDevice
@@ -40,7 +40,7 @@ func (s *KFTLStatement) recordDevice(device string) string {
 // KFTLInputError は「利用者の書いたテキストが悪い」失敗を表す。
 //
 // 2026-08-24 まで、気分値が範囲外という打ち間違いも、DBの書き込み失敗も、
-// 同じ ERR000351(HTTP 500) + 定型文1本に畳まれていた。応答からは
+// 同じ ERR000351(HTTP 500) + 定型文1本にまとめられていた。応答からは
 // 何行目の何が悪いのか一切分からず、しかも利用者の入力ミスがサーバ障害と
 // 同じステータスで返っていた。サーバ障害と区別して 400 を返し、
 // 行番号と原因を応答へ載せるためにこの型が要る。
@@ -71,15 +71,15 @@ func newKFTLInputError(messageID string, cause error) *KFTLInputError {
 // requireNextLineText は「プレフィックス行の次に値の行が要る」文の共通検査。
 //
 // 値の行が無いまま終わったときの結末が型ごとにばらばらだった。
-// `/mood` は**気分値0(最低)のLantanaを黙って書き**、`/num` は空のKCを黙って書き、
-// `/expense` `/url` `/mi` `/start` `/timeis` は無言で0件だった。
+// `/mood` は**気分値0(最低)のLantanaを、エラーも出さずに書き**、`/num` は空のKCを、エラーも出さずに書き、
+// `/expense` `/url` `/mi` `/start` `/timeis` は警告も出さずに0件だった。
 // どちらも利用者からは「なぜそうなったか」が分からない（実利用報告）。
-// 書き込みが起きる前のこのフェーズで行別エラーへ倒す（ADR-0502）。
+// 書き込みが起きる前のこのフェーズで行別エラーとして扱う（ADR-0502）。
 //
 // 「次の行」に保存マーカー「！」は含まれない。generateKFTLLines がマーカー行で本文を
 // 切り詰めてから NextStatementLineText を組み立てるので、`ーち` の直後が「！」なら
 // ここは "" を見る。2026-09-15 まではマーカー行がそのまま「次の行」に入り、Web の
-// 「！」で保存する経路だけがこの検査を素通りしてタイトル空のまま DoRequest に届いていた
+// 「！」で保存する経路だけがこの検査に引っかからずタイトル空のまま DoRequest に届いていた
 // （`ーら`+「！」は気分値0を書き、`ーか`+「！」は 500 になっていた。ADR-0508）。
 func requireNextLineText(ctx *KFTLStatementLineContext) error {
 	if strings.TrimSpace(ctx.NextStatementLineText) != "" {
@@ -89,7 +89,7 @@ func requireNextLineText(ctx *KFTLStatementLineContext) error {
 		fmt.Errorf("prefix %q needs its value on the next line", ctx.ThisStatementLineText))
 }
 
-// KFTLExecutionError は実行フェーズ(実際に書きにいく段)で起きた失敗に行番号を添える。
+// KFTLExecutionError は実行フェーズ(実際に書き込む段階)で起きた失敗に行番号を添える。
 //
 // 入力ミスではないので KFTLInputError とは別物で、ハンドラは 500 のまま扱う。
 // それでも行番号だけは載せる —— 「メモ帳のテキストの記録に失敗しました」の1文では、
@@ -124,11 +124,11 @@ func withLine(err error, lineNumber int, lineText string) *KFTLInputError {
 	return &KFTLInputError{LineNumber: lineNumber, LineText: lineText, Cause: err}
 }
 
-// CollectKFTLInputErrors は errors.Join で束ねた入力エラーを平らに取り出す。
+// CollectKFTLInputErrors は errors.Join でまとめた入力エラーを、階層を展開して一覧として取り出す。
 // 1件も無ければ nil を返す（＝サーバ障害として扱ってよい）。
 //
-// 束ねたエラーへ errors.As を直に当てると最初の1件しか拾えないので、
-// 先に Unwrap() []error を辿ってから判定する。
+// まとめたエラーへ errors.As を直接使うと最初の1件しか見つけられないので、
+// 先に Unwrap() []error をたどってから判定する。
 func CollectKFTLInputErrors(err error) []*KFTLInputError {
 	var collected []*KFTLInputError
 	var walk func(error)
@@ -137,22 +137,22 @@ func CollectKFTLInputErrors(err error) []*KFTLInputError {
 			return
 		}
 		// 自分自身が入力エラーならそこで確定。errors.As を使うと連鎖の先まで
-		// 潜ってしまい、包んだ側と包まれた側を二重に拾う。
+		// たどってしまい、包んだ側と包まれた側を二重に数える。
 		if inputErr, ok := e.(*KFTLInputError); ok {
 			collected = append(collected, inputErr)
 			return
 		}
-		// errors.Join で束ねたもの。
+		// errors.Join でまとめたもの。
 		if joined, ok := e.(interface{ Unwrap() []error }); ok {
 			for _, child := range joined.Unwrap() {
 				walk(child)
 			}
 			return
 		}
-		// fmt.Errorf("%w") で1段包んだもの。**ここを辿らないと束が見えない。**
-		// 呼び出し側（ハンドラ）は文脈を足すために束ねたエラーをもう一度包むので、
-		// 単段の Unwrap を辿らないと errors.As が最初の1件しか拾わず、
-		// 「全行ぶん集める」が黙って1件に戻る（デプロイ後の本番の実測で発覚）。
+		// fmt.Errorf("%w") で1回包んだもの。**ここをたどらないと、まとめたエラーが見つからない。**
+		// 呼び出し側（ハンドラ）は文脈を足すためにまとめたエラーをもう一度包むので、
+		// 1件を返す Unwrap もたどらないと errors.As が最初の1件しか見つけず、
+		// 「全行ぶん集める」が、気づかないうちに1件に戻る（デプロイ後の本番の実測で発覚）。
 		if wrapped, ok := e.(interface{ Unwrap() error }); ok {
 			walk(wrapped.Unwrap())
 		}
@@ -171,26 +171,26 @@ type KFTLAnalysis struct {
 	// Web のメモ帳が保存に成功したあと、組ごとにタグ履歴（追加画面のタグ欄の候補）へ積む。
 	// タグの無い記録は入れない。繰り返し（？？）の展開で同じ組が続くときは1つにまとめる。
 	TagGroups [][]string
-	// MiBoardNames は Mi / MiReKyou に書かれた板名（空欄は含めない・重複なし・出現順）。
-	// 既定板への解決はしない —— 確認ダイアログは利用者が書いたとおりの名前で聞く。
+	// MiBoardNames は Mi / MiReKyou に書かれたボード名（空欄は含めない・重複なし・出現順）。
+	// デフォルトボードへの解決はしない —— 確認ダイアログは利用者が書いたとおりの名前で聞く。
 	MiBoardNames []string
 	// RecordCount は繰り返しを展開したあとの、書き込みの候補になるリクエスト数。
 	RecordCount int
 }
 
-// miBoardNameProvider は板名を持つリクエスト（Mi / MiReKyou）が実装する。
-// KFTLRequest インタフェースには足さない —— 板名の無い型に空実装を撒くと、
-// 型を足したときに「板名を返し忘れた」がコンパイルエラーにならず、確認が黙って抜ける。
+// miBoardNameProvider はボード名を持つリクエスト（Mi / MiReKyou）が実装する。
+// KFTLRequest インタフェースには足さない —— ボード名の無い型に空の実装を足して回ると、
+// 型を足したときに「ボード名を返し忘れた」がコンパイルエラーにならず、確認が、気づかないうちに抜ける。
 type miBoardNameProvider interface {
 	MiBoardName() string
 }
 
 // Analyze は StatementText を解釈して、書き込みをせずに結果だけ返す。
 //
-// Web のメモ帳が「おかしな行」のピンク表示・未知タグ／未知板名の確認に使う（ADR-0507）。
+// Web のメモ帳が「誤りのある行」のピンク表示・未知タグ／未知ボード名の確認に使う（ADR-0507）。
 // **GenerateAndExecuteRequests と同じ prepareRequests を通す**ので、ここで通った入力が
 // 送信で弾かれることも、その逆も起きない。DB は読まない（repos は nil。繰り返しの既存判定は
-// repositoriesOf が nil を「既存なし」と扱う）ので、打鍵のたびに呼ばれても軽い。
+// repositoriesOf が nil を「既存なし」と扱う）ので、1文字入力するたびに呼ばれても軽い。
 func (s *KFTLStatement) Analyze(
 	ctx context.Context,
 	applicationConfig *user_config.ApplicationConfig,
@@ -262,7 +262,7 @@ func (s *KFTLStatement) prepareRequests(
 
 	requestMap := NewKFTLRequestMap()
 	// このフェーズはまだ1バイトも書いていないので、最初の1件で止めずに全行を評価する。
-	// 利用者は1往復で全部直せる（TS 側は元から複数集める設計で、Go だけが遅れていた）。
+	// 利用者は1回の送信で全部直せる（TS 側は元から複数集める設計で、Go だけが遅れていた）。
 	var inputErrs []error
 	for i, line := range lines {
 		if err := line.ApplyThisLineToRequestMap(ctx, requestMap); err != nil {
@@ -274,10 +274,10 @@ func (s *KFTLStatement) prepareRequests(
 	}
 
 	// 内容が空のリクエストと、付け先の無いメタ情報（プロトタイプ）の検査。
-	// 行ごとの適用では分からない（kmemo の本文は複数行を束ねて初めて空と分かる）ので、
+	// 行ごとの適用では分からない（kmemo の本文は複数行をまとめて初めて空と分かる）ので、
 	// 全行を適用し終えてから、まだ1バイトも書いていないここで見る。
 	// 行エラーが1件でもあれば呼ばない —— 適用に失敗した行のぶんだけ map が欠けていて、
-	// 「付け先が無い」のような偽のエラーを重ねてしまう。
+	// 「付け先が無い」のような誤ったエラーを重ねてしまう。
 	if err := validateRequestContents(requestMap); err != nil {
 		return nil, err
 	}
@@ -296,11 +296,11 @@ func (s *KFTLStatement) prepareRequests(
 // 2026-09-15 まで DoRequest が「本文が空なら何も書かずに nil」で済ませていたので、
 // `ーち` だけ書いて「！」で保存すると 200「保存しました」でタブが閉じ、何も残らなかった
 // （旧 Web の TS は ERR9000xx「内容がない打刻の保存がスキップされました」で送信を止めていた）。
-// タグ行だけ・関連時刻行だけの送信（付け先の記録が無いプロトタイプ）も黙って0件だった。
-// Analyze と GenerateAndExecuteRequests の両方がここを通るので、Web は打鍵中にピンクになり、
+// タグ行だけ・関連時刻行だけの送信（付け先の記録が無いプロトタイプ）も、エラーも出さずに0件だった。
+// Analyze と GenerateAndExecuteRequests の両方がここを通るので、Web は入力中にピンクになり、
 // 送信も同じ理由で止まる（ADR-0508）。
 //
-// 各型の判定は ValidateContent が持つ。基底に既定実装を置かないので、型を足したら
+// 各型の判定は ValidateContent が持つ。基底にデフォルト実装を置かないので、型を足したら
 // 「何を空とみなすか」を書かないとコンパイルが通らない。
 func validateRequestContents(requestMap *KFTLRequestMap) error {
 	var inputErrs []error
@@ -355,7 +355,7 @@ func (s *KFTLStatement) GenerateAndExecuteRequests(
 			if errors.As(err, &inputErr) {
 				return nil, withLine(err, lineNumber, lineText)
 			}
-			// 行番号を構造として持たせる。文字列へ畳むと、ハンドラが
+			// 行番号を構造として持たせる。文字列へまとめると、ハンドラが
 			// 「何行目で止まったか」を利用者へ返せない。
 			return nil, &KFTLExecutionError{
 				LineNumber: lineNumber,
@@ -398,7 +398,7 @@ func (s *KFTLStatement) generateKFTLLines(
 	// **NextStatementLineText を組み立てる前に切ること。** ループの末尾で break する形だと、
 	// マーカー直前の行の「次の行」が「！」になり、requireNextLineText が「値の行がある」と
 	// 誤判定して `ーち`+「！」がタイトル空のまま DoRequest まで届く（2026-09-15 まで Web の
-	// 「！」で保存する経路だけがこれを踏んでいた。ADR-0508）。
+	// 「！」で保存する経路だけがこの状態になっていた。ADR-0508）。
 	// Mirrors: if (i != 0 && line_text == KFTL_SAVE_CHARACTOR) break
 	lineTexts := strings.Split(s.StatementText, "\n")
 	for i, lineText := range lineTexts {

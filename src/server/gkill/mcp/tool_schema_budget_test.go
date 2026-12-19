@@ -1,10 +1,10 @@
 package mcp
 
-// tools/list のバイト量の予算（レビュー P0）。
+// tools/list のバイト量の上限（レビュー P0）。
 //
-// 予算ファイル tool_schema_budget.json は「現状の実測」で、増やすときは
+// 上限のファイル tool_schema_budget.json は「現状の実測」で、増やすときは
 // `gkill_server mcp schema-budget --update`（npm run mcp_schema_budget -- --update）で明示的に更新する。
-// 減ったときも追随させる。判定と文言の正本は tool_schema_budget.go（サブコマンドと共用）。
+// 減ったときも更新する。判定と文言は tool_schema_budget.go（にある。サブコマンドと共用）。
 
 import (
 	"os"
@@ -89,10 +89,10 @@ func TestWriteToolSchemaBudgetRoundTrips(t *testing.T) {
 	// 書き戻し先はソースツリー上の tool_schema_budget.json（埋め込み元）
 	expectEqual(t, filepath.Base(ToolSchemaBudgetPath()), "tool_schema_budget.json")
 	if _, err := os.Stat(ToolSchemaBudgetPath()); err != nil {
-		t.Fatalf("ToolSchemaBudgetPath() がソースツリーの予算ファイルを指していない: %v", err)
+		t.Fatalf("ToolSchemaBudgetPath() がソースツリーの上限のファイルを指していない: %v", err)
 	}
 
-	// 壊れたファイルはエラー（黙って空の予算にしない）
+	// 内容が不正なファイルはエラー（空の上限として扱わない）
 	expectNoError(t, os.WriteFile(path, []byte("{broken"), 0o644))
 	_, err = ReadToolSchemaBudgetFile(path)
 	expectErrorContains(t, err, "tool_schema_budget.json")

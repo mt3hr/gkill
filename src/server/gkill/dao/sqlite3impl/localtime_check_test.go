@@ -17,7 +17,7 @@ import (
 )
 
 // envLocaltimeChild が立っていると、テストバイナリは「Go 側だけ Asia/Tokyo に固定して
-// 自己検査の結果を印字する子」として動く。TZ 環境変数は親が付け替えて渡す。
+// 自己検査の結果を出力する子」として動く。TZ 環境変数は親が付け替えて渡す。
 // Android の状態（fixTimezone が Go 側だけ直し、libc は TZ / /etc/localtime しか見ない）を
 // Linux 上で再現するための仕掛け。
 const envLocaltimeChild = "GKILL_TEST_LOCALTIME_CHILD"
@@ -51,7 +51,7 @@ func runLocaltimeChildWithTZ(t *testing.T, tz string) string {
 	return runLocaltimeChildWithTZInDir(t, tz, "")
 }
 
-// runLocaltimeChildWithTZInDir は runLocaltimeChildWithTZ の作業ディレクトリ指定版（空なら親と同じ）。
+// runLocaltimeChildWithTZInDir は runLocaltimeChildWithTZ の作業ディレクトリを指定できるもの（空なら親と同じ）。
 // TZ=:<相対名> が CWD のファイルを見るかどうかを確かめるのに使う。
 func runLocaltimeChildWithTZInDir(t *testing.T, tz string, dir string) string {
 	t.Helper()
@@ -77,7 +77,7 @@ func runLocaltimeChildWithTZInDir(t *testing.T, tz string, dir string) string {
 
 // このテストを走らせている環境そのものが揃っていること。
 // CI（Linux + tzdata）・Windows・macOS の開発機ではここが通る。
-// 落ちたら、その環境で時間帯フィルタが黙って0件になっている。
+// 失敗したら、その環境で時間帯フィルタがエラーも出ずに0件になっている。
 func TestCheckLocaltimeAgreesWithGo_HostAgrees(t *testing.T) {
 	result, err := CheckLocaltimeAgreesWithGo(context.Background())
 	if err != nil {
@@ -98,7 +98,7 @@ func TestCheckLocaltimeAgreesWithGo_HostAgrees(t *testing.T) {
 // 自己検査がこれを「不一致」と言えなければ、起動ログに何も残らないまま0件検索が続く。
 func TestCheckLocaltimeAgreesWithGo_DetectsLibcFallingBackToUTC(t *testing.T) {
 	if runtime.GOOS != "linux" {
-		t.Skip("modernc の libc が TZ / /etc/localtime を読む musl 転写になるのは linux だけ")
+		t.Skip("modernc の libc が TZ / /etc/localtime を読む musl の実装になるのは linux だけ")
 	}
 	got := runLocaltimeChildWithTZ(t, ":/nonexistent/gkill_localtime")
 	if !strings.HasPrefix(got, "agrees=false ") {
@@ -113,7 +113,7 @@ func TestCheckLocaltimeAgreesWithGo_DetectsLibcFallingBackToUTC(t *testing.T) {
 // musl の 'localtime' が Go と揃う。Android の fixTimezone はこの2つを順に使う。
 func TestCheckLocaltimeAgreesWithGo_TZFileAndPosixStringAlign(t *testing.T) {
 	if runtime.GOOS != "linux" {
-		t.Skip("modernc の libc が TZ / /etc/localtime を読む musl 転写になるのは linux だけ")
+		t.Skip("modernc の libc が TZ / /etc/localtime を読む musl の実装になるのは linux だけ")
 	}
 	const tzif = "/usr/share/zoneinfo/Asia/Tokyo"
 	if _, err := os.Stat(tzif); err != nil {
@@ -128,12 +128,12 @@ func TestCheckLocaltimeAgreesWithGo_TZFileAndPosixStringAlign(t *testing.T) {
 }
 
 // 修正の前提そのもの: TZ=:<相対名> は、その名前のファイルが CWD に実在しても musl は zoneinfo ディレクトリ
-// （/usr/share/zoneinfo/ 等）でしか探さず、無ければエラーなしで UTC に落ちる。
-// fixTimezone が渡すパスが展開済みの絶対パスでなければならない理由（Termux で既定の
+// （/usr/share/zoneinfo/ 等）でしか探さず、無ければエラーなしで UTC になる。
+// fixTimezone が渡すパスが展開済みの絶対パスでなければならない理由（Termux でデフォルトの
 // --gkill_home_dir="$HOME/gkill" を未展開のまま渡して TZ=:$HOME/gkill/tz/localtime になっていた）。
 func TestCheckLocaltimeAgreesWithGo_RelativeTZPathFallsBackToUTC(t *testing.T) {
 	if runtime.GOOS != "linux" {
-		t.Skip("modernc の libc が TZ / /etc/localtime を読む musl 転写になるのは linux だけ")
+		t.Skip("modernc の libc が TZ / /etc/localtime を読む musl の実装になるのは linux だけ")
 	}
 	tzif, err := os.ReadFile("/usr/share/zoneinfo/Asia/Tokyo")
 	if err != nil {
@@ -152,7 +152,7 @@ func TestCheckLocaltimeAgreesWithGo_RelativeTZPathFallsBackToUTC(t *testing.T) {
 
 	got := runLocaltimeChildWithTZInDir(t, ":"+rel, dir)
 	if !strings.HasPrefix(got, "agrees=false ") || !strings.Contains(got, "sqlite=03:00:00/3") {
-		t.Fatalf("相対名の TZ=:%s で musl が UTC に落ちる前提が崩れた（テストの前提を見直すこと）: %s", rel, got)
+		t.Fatalf("相対名の TZ=:%s で musl が UTC になる前提が成り立たなくなった（テストの前提を見直すこと）: %s", rel, got)
 	}
 	// 同じファイルを絶対パスで渡せば一致する。中身ではなくパスの形の問題であること
 	got = runLocaltimeChildWithTZInDir(t, ":"+abs, dir)

@@ -2,9 +2,9 @@ package reps
 
 // 消えた rep のDBファイルを gkill が空のDBとして作り直さないことの回帰テスト。
 //
-// 読むだけの rep のファイルは端末同期で運ばれてくるもので、gkill が作ってよいのは書き込み rep を
+// 読むだけの rep のファイルは端末同期で届くもので、gkill が作ってよいのは書き込み rep を
 // 初めて置くときだけ。消えたファイルを開き直して空のDBを作ると、その空のDBが「新しいファイル」として
-// 同期で全保存側の中身のある版を上書きする。
+// 同期で全保存側の中身のあるファイルを上書きする。
 // documents/adr/0223-never-recreate-a-missing-rep-db.md
 
 import (
@@ -212,7 +212,7 @@ func TestReadOnlyRep_DeletedAfterLoadIsNotRecreated(t *testing.T) {
 	})
 }
 
-// ローカルキャッシュ版（--cache_reps_local=true）は、元のファイルが消えていたら UpdateCache をエラーにし、
+// ローカルキャッシュ実装（--cache_reps_local=true）は、元のファイルが消えていたら UpdateCache をエラーにし、
 // 使えていたローカルキャッシュを閉じて消さない。元のファイルも作り直さない。
 func TestLocalCachedRep_UpdateCacheWithMissingOriginalKeepsCache(t *testing.T) {
 	useTempLocalRepCacheDir(t)
@@ -226,7 +226,7 @@ func TestLocalCachedRep_UpdateCacheWithMissingOriginalKeepsCache(t *testing.T) {
 	})
 	rep, err := NewTimeIsRepositorySQLite3ImplLocalCached(ctx, "testuser", filename, false)
 	if err != nil {
-		t.Fatalf("ローカルキャッシュ版を開けない: %v", err)
+		t.Fatalf("ローカルキャッシュ実装を開けない: %v", err)
 	}
 	defer func() { _ = rep.Close(ctx) }()
 

@@ -17,9 +17,9 @@ import (
 
 // ─── Analyze（書かない入口。ADR-0507）─────────────────────────────────────────
 //
-// Web のメモ帳は「おかしな行」のピンク表示と未知タグ・未知板名の確認を Analyze に頼る。
+// Web のメモ帳は「誤りのある行」のピンク表示と未知タグ・未知ボード名の確認を Analyze に頼る。
 // 守るのは「Analyze で通った入力が送信で弾かれない・その逆も無い」で、
-// 2つの入口が同じ prepareRequests を通っていることをここで固定する。
+// 2つの入口が同じ prepareRequests を通っていることをここで確かめる。
 
 func helperAnalyze(t *testing.T, text string) *KFTLAnalysis {
 	t.Helper()
@@ -40,7 +40,7 @@ func TestAnalyze_ReportsTheSameInvalidLinesAsExecute(t *testing.T) {
 		"/mi\n\n",                        // 値の行が空
 		"repeat memo\n？？\n毎日\n？？",        // 繰り返しの回数行が無い
 		"？2026-13-45\nmemo",              // 日時の解釈失敗
-		// ── 保存マーカー「！」の穴と、書く前の内容検査（ADR-0508）──
+		// ── 保存マーカー「！」の不具合と、書く前の内容検査（ADR-0508）──
 		"/timeis\n!\n",           // マーカーは値の行ではない（2026-09-15 まで 200・0件だった）
 		"ーら\n！\n",                // 同上（気分値0が書かれていた）
 		"/num\n!\n",              // 同上（500 になっていた）
@@ -57,7 +57,7 @@ func TestAnalyze_ReportsTheSameInvalidLinesAsExecute(t *testing.T) {
 		"/end",                   // 打刻終了の題名が無い（DoRequest から移した）
 		"/endt\n",                // 打刻終了のタグが無い（同上）
 		"~~\nboard\n\n\n\n~~",    // リポストタスクの対象が無い（同上）
-		// ── 書き込みの段まで通って 500 になっていた支出の入力 ──
+		// ── 書き込みまで進んで 500 になっていた支出の入力 ──
 		"/expense\nshop\ncoffee\n1.5",              // 小数の金額（書き込みは整数だけ）
 		"/expense\nshop\ncoffee\n150\n \n120",      // 2件目の品名が空白で金額だけ
 		"/expense\nshop\ncoffee\n150\n?2026-13-45", // ブロックの中の関連時刻が読めない
@@ -83,9 +83,9 @@ func TestAnalyze_ReportsTheSameInvalidLinesAsExecute(t *testing.T) {
 	}
 }
 
-// 正しい本文ではタグ・板名・件数が列挙され、不正行は空。
+// 正しい本文ではタグ・ボード名・件数が列挙され、不正行は空。
 func TestAnalyze_ListsTagsBoardsAndCount(t *testing.T) {
-	// Mi のブロックは「/mi・タイトル・板名・見積開始・見積終了・期限」の6行固定
+	// Mi のブロックは「/mi・タイトル・ボード名・見積開始・見積終了・期限」の6行固定
 	text := strings.Join([]string{
 		"memo",
 		"。tagA",
@@ -112,7 +112,7 @@ func TestAnalyze_ListsTagsBoardsAndCount(t *testing.T) {
 	if got, want := fmt.Sprint(analysis.TagGroups), "[[tagA tagB] [tagA]]"; got != want {
 		t.Errorf("TagGroups = %s, want %s（記録ごと・タグの無い記録は入れない）", got, want)
 	}
-	// 板名は書いたとおり。書かなかった Mi は既定板へ解決せず、列挙もしない
+	// ボード名は書いたとおり。書かなかった Mi はデフォルトボードへ解決せず、列挙もしない
 	if got, want := strings.Join(analysis.MiBoardNames, ","), "boardX"; got != want {
 		t.Errorf("MiBoardNames = %q, want %q", got, want)
 	}
@@ -121,12 +121,12 @@ func TestAnalyze_ListsTagsBoardsAndCount(t *testing.T) {
 	}
 }
 
-// ブロックの中のタグ・板名も列挙される（Web の確認ダイアログは Analyze の結果しか見ない）。
+// ブロックの中のタグ・ボード名も列挙される（Web の確認ダイアログは Analyze の結果しか見ない）。
 // 2026-09-15 まで TS 側の kftl-submit-emits.test.ts が持っていた
-// 「ブロックの中の知らないタグでも送信前に確認を出す」「まだ無い板名なら確認を出す」の対。
+// 「ブロックの中の未知のタグでも送信前に確認を出す」「まだ無いボード名なら確認を出す」に当たるテスト。
 func TestAnalyze_ListsTagsAndBoardsInsideBlocks(t *testing.T) {
-	t.Run("リポストタスクのブロックの中のタグと板名", func(t *testing.T) {
-		analysis := helperAnalyze(t, "メモ\n～～\nまだ無い板\n\n\n\n。ブロックの中のタグ\n～～\n。閉じたあとのタグ")
+	t.Run("リポストタスクのブロックの中のタグとボード名", func(t *testing.T) {
+		analysis := helperAnalyze(t, "メモ\n～～\nまだ無いボード\n\n\n\n。ブロックの中のタグ\n～～\n。閉じたあとのタグ")
 		if len(analysis.InputErrors) != 0 {
 			t.Fatalf("InputErrors = %+v", analysis.InputErrors)
 		}
@@ -136,7 +136,7 @@ func TestAnalyze_ListsTagsAndBoardsInsideBlocks(t *testing.T) {
 		if got, want := strings.Join(tags, ","), "ブロックの中のタグ,閉じたあとのタグ"; got != want {
 			t.Errorf("Tags = %q, want %q", got, want)
 		}
-		if got, want := strings.Join(analysis.MiBoardNames, ","), "まだ無い板"; got != want {
+		if got, want := strings.Join(analysis.MiBoardNames, ","), "まだ無いボード"; got != want {
 			t.Errorf("MiBoardNames = %q, want %q", got, want)
 		}
 	})
@@ -172,8 +172,8 @@ func TestAnalyze_ExpandsRepeatsWithoutRepositories(t *testing.T) {
 // 値の行が空（次の行はあるが空白だけ）でも、ゼロ値を書かずに行エラーになる。
 //
 // Web（TS）は「空のタイトル/URL/本文は送信エラー」を独自に持っていたが、Go 側の
-// requireNextLineText が「次の行が空白だけ」も弾くので、Web を Go に寄せても
-// 「/mi の次の行が空」が黙って0件になることはない（ADR-0507）。
+// requireNextLineText が「次の行が空白だけ」も弾くので、Web の解釈を Go に移しても
+// 「/mi の次の行が空」が、エラーも出ずに0件になることはない（ADR-0507）。
 func TestStatement_PrefixFollowedByBlankValueLineIsInputError(t *testing.T) {
 	for _, prefix := range []string{"/mood", "/num", "/expense", "/url", "/mi", "/start", "/timeis"} {
 		for _, blank := range []string{"", " ", "　"} {
@@ -200,7 +200,7 @@ func TestAnalyze_BlankKmemoIsNotAnError(t *testing.T) {
 //
 // 2026-09-15 まで DoRequest が「内容が空なら何も書かずに nil」で済ませていて、
 // `ーち` だけ書いて「！」で保存すると 200「保存しました」でタブが閉じ、何も残らなかった
-// （旧 Web の TS は ERR9000xx で送信を止めていた）。Analyze で捕まる＝打鍵中にピンクになる。
+// （旧 Web の TS は ERR9000xx で送信を止めていた）。Analyze で見つかる＝入力中にピンクになる。
 
 // 内容が空の記録は、型ごとの文言（旧 Web と同じキー）で、その記録を作った行の番号つきのエラーになる。
 func TestAnalyze_BlankRecordsAreInputErrors(t *testing.T) {
@@ -223,13 +223,13 @@ func TestAnalyze_BlankRecordsAreInputErrors(t *testing.T) {
 		{"打刻終了の題名が無い", "ーえ", 1, "KFTL_TIMEIS_END_REQUIRE_END_TITLE_MESSAGE_TITLE"},
 		{"打刻終了(if exist)の題名が無い", "ーいえ\n！\n", 1, "KFTL_TIMEIS_END_REQUIRE_END_TITLE_MESSAGE_TITLE"},
 		{"タグ打刻終了のタグが無い", "ーたえ\n", 1, "KFTL_TIMEIS_END_REQUIRE_END_TAG_MESSAGE_TITLE"},
-		{"リポストタスクの対象が無い", "～～\n板\n\n\n\n～～", 1, "NOT_FOUND_MI_REKYOU_TARGET_ERROR_MESSAGE"},
+		{"リポストタスクの対象が無い", "～～\nボード\n\n\n\n～～", 1, "NOT_FOUND_MI_REKYOU_TARGET_ERROR_MESSAGE"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			analysis := helperAnalyze(t, c.text)
 			if len(analysis.InputErrors) == 0 {
-				t.Fatalf("%q がエラーにならなかった（黙って0件になる）", c.text)
+				t.Fatalf("%q がエラーにならなかった（何も書かれず0件になる）", c.text)
 			}
 			got := analysis.InputErrors[0]
 			if got.LineNumber != c.line || got.MessageID != c.messageID {
@@ -240,7 +240,7 @@ func TestAnalyze_BlankRecordsAreInputErrors(t *testing.T) {
 }
 
 // 保存マーカー「！」の行は値の行に数えない。
-// 2026-09-15 まで `ーち`+「！」は requireNextLineText を素通りし、タイトル空のまま DoRequest に届いて
+// 2026-09-15 まで `ーち`+「！」は requireNextLineText の検査に引っかからず、タイトル空のまま DoRequest に届いて
 // 200・0件（`ーら` は気分値0を1件、`ーか` は 500）だった。マーカー無し（保存ボタン）と同じ結果にする。
 func TestAnalyze_SaveMarkerLineIsNotAValueLine(t *testing.T) {
 	for _, prefix := range []string{"ーち", "ーた", "ーみ", "ーう", "ーん", "ーら", "ーか", "/timeis", "/start", "/mi", "/url", "/expense", "/mood", "/num"} {
@@ -261,7 +261,7 @@ func TestAnalyze_SaveMarkerLineIsNotAValueLine(t *testing.T) {
 			})
 		}
 	}
-	// 値があれば今までどおり通る（マーカーの切り詰めで正常系を壊していない）
+	// 値があれば今までどおり通る（マーカーの切り詰めで正常な入力に影響していない）
 	for _, text := range []string{"ーち\nタイトル\n！\n", "メモ\n！\n", "ーら\n5\n！\n", "ーか\nタイトル\n1\n!\n", "！"} {
 		t.Run("ok:"+strings.ReplaceAll(text, "\n", "|"), func(t *testing.T) {
 			analysis := helperAnalyze(t, text)
@@ -307,23 +307,23 @@ func TestAnalyze_ExpenseShopNameNeedsAnItemLine(t *testing.T) {
 }
 
 // 予定日時欄（見積開始・見積終了・期限）の、空でないのに読めない行は入力エラー。
-// ADR-0505 が据え置いた「未設定として握り潰す」を ADR-0508 でやめた。空行は今までどおり未設定。
+// ADR-0505 がそのままにした「未設定として無視する」を ADR-0508 でやめた。空行は今までどおり未設定。
 func TestAnalyze_UnparsableScheduleFieldIsInputError(t *testing.T) {
 	cases := []struct {
 		name string
 		text string
 		line int
 	}{
-		{"Mi の見積開始", "ーみ\nタイトル\n板\nabc", 4},
-		{"Mi の期限", "ーみ\nタイトル\n板\n\n\nabc", 6},
-		{"6行を埋めずに区切りへ", "ーみ\nタイトル\n板\n、\nメモ", 4},
-		{"MiReKyou の見積終了", "メモ\n～～\n板\n\nabc\n\n～～", 5},
+		{"Mi の見積開始", "ーみ\nタイトル\nボード\nabc", 4},
+		{"Mi の期限", "ーみ\nタイトル\nボード\n\n\nabc", 6},
+		{"6行を埋めずに区切りへ", "ーみ\nタイトル\nボード\n、\nメモ", 4},
+		{"MiReKyou の見積終了", "メモ\n～～\nボード\n\nabc\n\n～～", 5},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			analysis := helperAnalyze(t, c.text)
 			if len(analysis.InputErrors) == 0 {
-				t.Fatalf("%q がエラーにならなかった（日付だけ入らず黙って保存される）", c.text)
+				t.Fatalf("%q がエラーにならなかった（日付だけ入らないまま保存される）", c.text)
 			}
 			got := analysis.InputErrors[0]
 			if got.LineNumber != c.line || got.MessageID != "KFTL_TIMEIS_INVALID_PARSE_TIME_ERROR_MESSAGE_TITLE" {
@@ -331,13 +331,13 @@ func TestAnalyze_UnparsableScheduleFieldIsInputError(t *testing.T) {
 			}
 		})
 	}
-	analysis := helperAnalyze(t, "ーみ\nタイトル\n板\n\n\n\n。タグ")
+	analysis := helperAnalyze(t, "ーみ\nタイトル\nボード\n\n\n\n。タグ")
 	if len(analysis.InputErrors) != 0 {
 		t.Errorf("空行で欄を飛ばす書き方がエラーになった: %+v", analysis.InputErrors)
 	}
 }
 
-// ─── 打刻終了の対象検索に設定の playing 条件を写す ───────────────────────────
+// ─── 打刻終了の対象検索に設定の playing 条件を反映する ───────────────────────────
 
 func rawJSON(s string) *json.RawMessage {
 	raw := json.RawMessage(s)
@@ -359,7 +359,7 @@ func TestPlayingTimeIsQueryFromConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("保存された条件の語・タグ・非表示タグを写す（rep 名では絞らない）", func(t *testing.T) {
+	t.Run("保存された条件の語・タグ・非表示タグを反映する（rep 名では絞らない）", func(t *testing.T) {
 		config := &user_config.ApplicationConfig{
 			PlayingTimeIsJSONData: rawJSON(`{"playing_timeis_find_kyou_query": {
 				"keywords": "work -lunch", "words": ["work"], "words_and": true, "not_words": ["lunch"],
@@ -390,7 +390,7 @@ func TestPlayingTimeIsQueryFromConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("設定画面が保存した形（語は keywords にだけある）を語へ分けて写す", func(t *testing.T) {
+	t.Run("設定画面が保存した形（語は keywords にだけある）を語へ分けて反映する", func(t *testing.T) {
 		config := &user_config.ApplicationConfig{
 			PlayingTimeIsJSONData: rawJSON(`{"playing_timeis_find_kyou_query": {
 				"keywords": "work　-lunch", "words": [], "words_and": true, "not_words": []}}`),
@@ -404,7 +404,7 @@ func TestPlayingTimeIsQueryFromConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("旧形式（use_*）の保存値も null 意味論へ揃えてから写す", func(t *testing.T) {
+	t.Run("旧形式（use_*）の保存値も null の扱いへ揃えてから反映する", func(t *testing.T) {
 		config := &user_config.ApplicationConfig{
 			PlayingTimeIsJSONData: rawJSON(`{"playing_timeis_find_kyou_query": {
 				"use_words": false, "words": ["stale"], "use_tags": true, "tags": ["job"]}}`),
@@ -418,16 +418,16 @@ func TestPlayingTimeIsQueryFromConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("壊れた JSON は従来どおり全件", func(t *testing.T) {
+	t.Run("不正な JSON は従来どおり全件", func(t *testing.T) {
 		config := &user_config.ApplicationConfig{PlayingTimeIsJSONData: rawJSON(`{not json`)}
 		query := playingTimeIsQueryFromConfig(config, now)
 		if query.Words != nil || query.Tags != nil {
-			t.Errorf("壊れた設定から条件が出た: %+v", query)
+			t.Errorf("不正な設定から条件が出た: %+v", query)
 		}
 	})
 }
 
-// タグ条件があるときは FindKyous（Kyou 検索の全経路）の結果と突き合わせ、無いときは rep の結果をそのまま返す。
+// タグ条件があるときは FindKyous（Kyou 検索の全経路）の結果と比較し、無いときは rep の結果をそのまま返す。
 func TestFindPlayingTimeIsEntries_TagFilterGoesThroughFindKyous(t *testing.T) {
 	var findKyousCalls int
 	base := &KFTLRequestBase{Ctx: &KFTLStatementLineContext{
@@ -469,9 +469,9 @@ func TestFindPlayingTimeIsEntries_TagFilterGoesThroughFindKyous(t *testing.T) {
 // 終了対象の候補は**開始時刻の新しい順**で、**削除済みを含まない**。
 //
 // 呼び出し側（ーえ / ーたえ 系）は先頭から一致した1件だけを終えるので、この並びがそのまま「どれを終えるか」になる。
-// TimeIsReps.FindTimeIs は map 由来で順序を保証せず削除済みも落とさない（2026-09-16 まで Go はそれをそのまま先頭から
+// TimeIsReps.FindTimeIs は map 由来で順序を保証せず削除済みも除外しない（2026-09-16 まで Go はそれをそのまま先頭から
 // 取っていて、同じタグの終え忘れが N 件あると 1/N でしか当たらず、削除済みの打刻に終了を書くこともあった。ADR-0509）。
-// 並びの検査は修正前だと 1/24（4件の順列）でしか通らず、削除済みの検査は修正前は必ず落ちる。
+// 並びの検査は修正前だと 1/24（4件の順列）でしか通らず、削除済みの検査は修正前は必ず失敗する。
 func TestFindPlayingTimeIsEntries_NewestFirstAndSkipsDeleted(t *testing.T) {
 	ctx := context.Background()
 	timeIsRep, err := reps.NewTimeIsRepositorySQLite3Impl(ctx, filepath.Join(t.TempDir(), "timeis.db"), true)
@@ -555,7 +555,7 @@ func TestFindPlayingTimeIsEntries_AppliesKeywordsOfSavedQuery(t *testing.T) {
 	}
 }
 
-// タグの組は記録ごと（Web がタグ履歴へ積む単位）。1記録の中の重複は落とし、
+// タグの組は記録ごと（Web がタグ履歴へ積む単位）。1記録の中の重複は除き、
 // タグの無い記録は入れず、繰り返しの展開で同じ組が続いても1つにまとめる。
 func TestAnalyze_TagGroupsPerRecord(t *testing.T) {
 	t.Run("記録ごと・組の中は重複なし", func(t *testing.T) {

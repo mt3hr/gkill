@@ -3,8 +3,8 @@ package mcp
 // 読み取り専用の gkill MCP サーバ（旧 gkill-read-server.mjs）。
 //
 // ディスパッチ（plugin → read → write）と起動処理は3サーバ共通で、
-// このファイルが持つのは「どのツールを載せ、どの名前とポートで名乗るか」という表の1行だけ。
-// 正本: server_base.go（handleToolCall）と bootstrap.go（起動）。
+// このファイルが持つのは「どのツールを載せ、どの名前とポートで動かすか」という表の1行だけ。
+// 本体: server_base.go（handleToolCall）と bootstrap.go（起動）。
 
 import "github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 
@@ -28,7 +28,7 @@ func filterTools(tools []*jsonobj.Object, names *StringSet) []*jsonobj.Object {
 	return out
 }
 
-// newNameSet はツール名の集合（verify_docs が数える印）。
+// newNameSet はツール名の集合（verify_docs が数えるときに探す名前）。
 func newNameSet(names ...string) *StringSet { return NewStringSet(names...) }
 
 // readServerTools は READ_TOOLS を全部載せる。書き込みツールは持たない。

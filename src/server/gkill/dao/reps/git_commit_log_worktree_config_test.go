@@ -2,7 +2,7 @@ package reps
 
 // extensions.worktreeConfig が立ったgitリポジトリを開けることのテスト。
 //
-// `git worktree add` の後に worktree ごとの設定（config.worktree）を書く道具
+// `git worktree add` の後に worktree ごとの設定（config.worktree）を書くツール
 // （Claude のデスクトップアプリの worktree など）は、本体の .git/config に
 // `[extensions] worktreeConfig = true` を足す。go-git v5.19.4 はこの拡張を
 // 「未対応」として PlainOpen を失敗させるので、`$HOME/Git/*` に並んだ1本が
@@ -71,7 +71,7 @@ func newTempGitRepoWithExtensions(t *testing.T, extensionsSection string) (dir s
 }
 
 // 前提の確認: go-git 単体では worktreeConfig の立ったリポジトリを開けない。
-// go-git が対応したらこのテストが落ちるので、そのときは NewGitRep の回避を外してよい。
+// go-git が対応したらこのテストが失敗するので、そのときは NewGitRep の回避を外してよい。
 func TestGoGitPlainOpenRejectsWorktreeConfigExtension(t *testing.T) {
 	dir, _ := newTempGitRepoWithExtensions(t, "[extensions]\n\tworktreeConfig = true\n")
 
@@ -110,7 +110,7 @@ func TestNewGitRepOpensRepositoryWithWorktreeConfigExtension(t *testing.T) {
 }
 
 // 無視するのは worktreeConfig だけ。他の未対応の拡張は今までどおり開けない
-// （オブジェクトや参照の形を変える拡張を黙って読むと、壊れた中身を返しうる）。
+// （オブジェクトや参照の形を変える拡張をエラーを出さずに読むと、誤った中身を返しうる）。
 func TestNewGitRepStillRejectsOtherUnknownExtensions(t *testing.T) {
 	dir, _ := newTempGitRepoWithExtensions(t, "[extensions]\n\tworktreeConfig = true\n\tunknownForTest = true\n")
 

@@ -22,12 +22,12 @@ func TestFixTimezoneFor(t *testing.T) {
 	time.Local = time.UTC
 	name, ok := fixTimezoneFor("android", func() (string, error) { return "Asia/Tokyo\n", nil })
 	if !ok || name != "Asia/Tokyo" {
-		t.Fatalf("fixTimezoneFor = %q %v, want Asia/Tokyo true（getprop の末尾の改行は落とす）", name, ok)
+		t.Fatalf("fixTimezoneFor = %q %v, want Asia/Tokyo true（getprop の末尾の改行は取り除く）", name, ok)
 	}
 	if got := time.Local.String(); got != "Asia/Tokyo" {
 		t.Errorf("time.Local = %q, want Asia/Tokyo", got)
 	}
-	// 直したあとに time.Local で読む時刻は端末のゾーンの壁時計になる
+	// 直したあとに time.Local で読む時刻は端末のタイムゾーンの時刻になる
 	parsed, err := time.ParseInLocation("2006.01.02 15:04:05", "2024.01.01 09:00:00", time.Local)
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestFixTimezoneFor(t *testing.T) {
 	}
 }
 
-// 読めない・空・知らないゾーン名なら UTC のまま続ける（起動は止めない）。
+// 読めない・空・未対応のゾーン名なら UTC のまま続ける（起動は止めない）。
 func TestFixTimezoneForKeepsUTCOnFailure(t *testing.T) {
 	original := time.Local
 	t.Cleanup(func() { time.Local = original })
@@ -45,7 +45,7 @@ func TestFixTimezoneForKeepsUTCOnFailure(t *testing.T) {
 	cases := map[string]func() (string, error){
 		"getprop が失敗": func() (string, error) { return "", errors.New("no getprop") },
 		"空":           func() (string, error) { return "\n", nil },
-		"知らないゾーン名":    func() (string, error) { return "Not/AZone", nil },
+		"未対応のゾーン名":    func() (string, error) { return "Not/AZone", nil },
 	}
 	for label, read := range cases {
 		time.Local = time.UTC

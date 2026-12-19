@@ -3,15 +3,15 @@ package api
 // 性能の判断基準（ns/op を使わない）と、実測で否決した最適化の一覧:
 // documents/adr/0801-perf-judge-by-allocs-not-ns-op.md
 
-// FindKyous の後段パイプライン（SQLの外側）の割り当てを固定するベンチマーク。
+// FindKyous のあとに続く処理（SQLの外側）のメモリ割り当て量を測るベンチマーク。
 //
 // 本番での実測(pprof)では検索CPUの約40%がGCで、Goヒープ増分よりも
 // 「1回の検索で作って捨てるオブジェクトの量」が支配的だった。
-// ここが動かない最適化は入れない、という判断のための土台。
+// ここの数値が変わらない最適化は入れない、という判断に使う。
 //
 // 入力は実データの形に合わせて **IDごとに1エントリ** にしてある。
 // usecase.GetKyous が OnlyLatestData=true を固定し(usecase/kyou.go)、
-// --cache_in_memory(既定true)では型ごとにrepが1つへ畳まれるため、
+// --cache_in_memory(デフォルトtrue)では型ごとにrepが1つへまとめられるため、
 // 実データでも MatchKyousCurrent のバケツはほぼ常に1件になる。
 //
 // **見るべきは allocs/op と B/op**。ns/op は計測環境によっては同一コードで倍近くぶれるので、
@@ -69,7 +69,7 @@ func buildBenchKyous(count int) map[string][]reps.Kyou {
 	return kyous
 }
 
-// buildBenchMultiEntryKyous は1IDに複数版・複数射影がぶら下がる低速路用の入力。
+// buildBenchMultiEntryKyous は1IDに複数バージョン・複数DataTypeが付く、遅い経路用の入力。
 // 高速路を入れたあとも、こちらが劣化していないことを見るために要る。
 func buildBenchMultiEntryKyous(count int) map[string][]reps.Kyou {
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local)
@@ -86,7 +86,7 @@ func buildBenchMultiEntryKyous(count int) map[string][]reps.Kyou {
 	return kyous
 }
 
-// buildBenchTagContext は既定のrykvクエリ相当（タグフィルタあり）の文脈を作る。
+// buildBenchTagContext はデフォルトのrykvクエリ相当（タグフィルタあり）の文脈を作る。
 // MatchTags は半分のKyouに付き、RelatedTagIDs も同じ半分。
 func buildBenchTagContext(kyous map[string][]reps.Kyou) (*find.FindQuery, map[string]reps.Tag, map[string]struct{}) {
 	query := &find.FindQuery{
@@ -200,7 +200,7 @@ func BenchmarkReplaceLatestKyouInfos(b *testing.B) {
 // BenchmarkReplaceLatestKyouInfosParallel は同時検索を模す。
 //
 // GetLatestDataRepositoryAddress は結果Kyou 1件ごとに呼ばれ、その中の syncState() が
-// **プロセス共有の** sync.Mutex を取る。直列のベンチではほぼ見えないが、
+// **プロセス共有の** sync.Mutex を取る。1件ずつ実行するベンチではほぼ見えないが、
 // 並列にすると全リクエストが最内ループの頻度で互いを待つのが出る。
 func BenchmarkReplaceLatestKyouInfosParallel(b *testing.B) {
 	kyous := buildBenchKyous(benchKyouCount / 10)

@@ -10,9 +10,9 @@ import (
 	"time"
 )
 
-// findKyousSlowRepThreshold は検索でrep単位の所要時間を控える下限です。
+// findKyousSlowRepThreshold は検索でrep単位の所要時間を記録する下限です。
 //
-// 1回の検索は数十〜数百のrepに配られるので、全部を控えると行が流れて読めません。
+// 1回の検索は数十〜数百のrepに配られるので、全部を記録すると行が多すぎて読めません。
 // 音声アシスタント（gkill_glasses）の目標が「話し終わりから2秒」なので、
 // その1割を超えたものだけ残します。
 const findKyousSlowRepThreshold = 200 * time.Millisecond
@@ -53,8 +53,8 @@ func WithFindKyousStat(ctx context.Context) (context.Context, *FindKyousStat) {
 	return context.WithValue(ctx, findKyousStatContextKey, stat), stat
 }
 
-// recordRepFindKyous はrep1回ぶんの検索時間を控えます。
-// コレクタが無いcontext（rep直叩き・単体テスト）と、しきい値未満では何もしません。
+// recordRepFindKyous はrep1回ぶんの検索時間を記録します。
+// コレクタが無いcontext（repを直接呼ぶ場合・単体テスト）と、しきい値未満では何もしません。
 // rep名はしきい値を超えたときだけ引きます。
 func recordRepFindKyous(ctx context.Context, rep Repository, elapsed time.Duration, sequential bool) {
 	if elapsed < findKyousSlowRepThreshold {

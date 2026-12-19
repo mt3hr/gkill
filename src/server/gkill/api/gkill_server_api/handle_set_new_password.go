@@ -21,10 +21,10 @@ import (
 // POST /api/set_new_password（wrapNoAuth）
 // req_res.SetNewPasswordRequest / req_res.SetNewPasswordResponse
 //
-// セッション不要で叩けるエンドポイントなので、送信元IP単位のレート制限で
+// セッション不要で呼び出せるエンドポイントなので、送信元IP単位のレート制限で
 // リセットトークンの総当たりを抑えます。
 // NewPasswordSha256 は64桁hexでなければ受け付けません。
-// トークンの照合はconstant-timeで行い、期限切れも弾きます。
+// トークンの比較はconstant-timeで行い、期限切れも弾きます。
 // 設定に成功したらそのユーザの既存ログインセッションを全て失効させますが、
 // 失効に失敗してもパスワード自体は変わっているので、ログだけ残して成功として返します。
 func (g *GkillServerAPI) HandleSetNewPassword(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +68,7 @@ func (g *GkillServerAPI) HandleSetNewPassword(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// このエンドポイントは未認証で叩ける。リセットトークンを総当たりされないように
+	// このエンドポイントは未認証で呼び出せる。リセットトークンを総当たりされないように
 	// ログインと同じくIP単位で試行回数を絞る
 	if !g.passwordResetRateLimiter.allow(extractIP(r.RemoteAddr)) {
 		gkillError := &message.GkillError{
@@ -115,12 +115,12 @@ func (g *GkillServerAPI) HandleSetNewPassword(w http.ResponseWriter, r *http.Req
 	}
 
 	// リセットトークンがあっているか確認する。
-	// トークン自体が秘密なので、照合はconstant-timeで行い、期限も見る
+	// トークン自体が秘密なので、比較はconstant-timeで行い、期限も見る
 	now := time.Now()
 	if !targetAccount.IsPasswordResetTokenValid(request.ResetToken, now) {
 		err = fmt.Errorf("error at reset token is not match or expired user id = %s", request.UserID)
 		slog.Log(r.Context(), gkill_log.Debug, "error at reset token is not match or expired user id", "error", fmt.Sprintf("%q", err))
-		// 期限切れは「リンクが壊れている」のではなく「再発行してもらえばよい」状態なので、
+		// 期限切れは「リンクが間違っている」のではなく「再発行してもらえばよい」状態なので、
 		// 汎用の失敗メッセージと区別して伝える。
 		// トークンが一致している場合しか期限切れとは言わないので、
 		// トークンを知らない者への情報にはならない
@@ -156,7 +156,7 @@ func (g *GkillServerAPI) HandleSetNewPassword(w http.ResponseWriter, r *http.Req
 		PasswordHash:                 &passwordHash,
 		PasswordResetToken:           nil,
 		PasswordResetTokenExpiration: nil,
-		// 写し忘れると、パスワードの設定で印が黙って消える（account.Account の欄のコメント）
+		// コピーし忘れると、パスワードの設定で、エラーも出ずにフラグが消える（account.Account の欄のコメント）
 		AllowPasswordlessLocalLogin: targetAccount.AllowPasswordlessLocalLogin,
 	}
 	ok, err := g.GkillDAOManager.ConfigDAOs.AccountDAO.UpdateAccount(r.Context(), updateTargetAccount)

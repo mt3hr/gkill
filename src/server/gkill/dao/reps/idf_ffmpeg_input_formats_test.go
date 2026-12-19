@@ -139,7 +139,7 @@ func TestFFmpegInputFormatsCoverStillImages(t *testing.T) {
 // 動画の名前を付けたプレイリスト（HLS・DASH・concat）を置いても、それが指す別のファイルの絵は取り出せない。
 // プロトコルをファイルだけに絞っても、同じ PC の中の別の場所にあるファイルは読めてしまうので、形式で止める。
 // 形式の制限を外した ffmpeg がその絵を読めることも見て、制限のおかげで止まっていることを確かめる
-// （HLS は、新しい ffmpeg が拡張子だけを見て自分で弾くので、制限が無くても読めないことがある）。
+// （HLS は、新しい ffmpeg が拡張子だけを見て自分で拒否するので、制限が無くても読めないことがある）。
 func TestFFmpegDoesNotFollowPlaylistsToOtherFiles(t *testing.T) {
 	requireFFMPEG(t)
 	base := t.TempDir()
@@ -166,7 +166,7 @@ func TestFFmpegDoesNotFollowPlaylistsToOtherFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := rep
 			if name == "concat" {
-				dir = outside // concat は既定で自分の隣のファイルしか読まない
+				dir = outside // concat はデフォルトで自分の隣のファイルしか読まない
 			}
 			src := filepath.Join(dir, name+".mp4")
 			if err := os.WriteFile(src, []byte(content), 0o600); err != nil {
@@ -191,6 +191,6 @@ func TestFFmpegDoesNotFollowPlaylistsToOtherFiles(t *testing.T) {
 		})
 	}
 	if readableWithoutFormatLimit == 0 {
-		t.Error("形式の制限を外しても1つも読めず、制限が効いていることを確かめられていない")
+		t.Error("形式の制限を外しても1つも読めず、制限が働いていることを確かめられていない")
 	}
 }

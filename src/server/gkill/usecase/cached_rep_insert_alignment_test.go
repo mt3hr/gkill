@@ -19,9 +19,9 @@ import (
 // (CREATE_APP, CREATE_USER, CREATE_DEVICE) なのに引数が
 // (CreateApp, CreateDevice, CreateUser) で、**作成ユーザと作成端末が入れ替わって**いた。
 // write-through と UpdateCache の両方に同じずれがあり、13種のうちIDFだけが該当
-// (2026-08-19 修正)。--cache_in_memory の既定は true なので通常の読み書き経路。
+// (2026-08-19 修正)。--cache_in_memory のデフォルトは true なので通常の読み書き経路。
 //
-// 対応づけは「SQLを入れている識別子」で行う。近くにある引数リストと突き合わせる作り方だと、
+// 対応づけは「SQLを入れている識別子」で行う。近くにある引数リストと対応づける作り方だと、
 // SQLを構造体フィールドに持って遠くで使うIDFのような書き方を取り違える
 // （実際、最初にそう書いて**直したはずのずれを検出できなかった**）。
 var (
@@ -88,7 +88,7 @@ func TestCachedRepInsertColumnsMatchArgs(t *testing.T) {
 			// SQL は `INSERT INTO ` + QuoteIdent(dbName) + ` (` のように
 			// バッククォート文字列を連結して組み立てているので、
 			// 「バッククォートが出たら終わり」では1行目で切れてしまう。
-			// VALUES までを本文とみなして列名を拾う
+			// VALUES までを本文とみなして列名を取り出す
 			body := []string{}
 			for j := i + 1; j < len(lines) && j < i+80; j++ {
 				body = append(body, lines[j])
@@ -114,7 +114,7 @@ func TestCachedRepInsertColumnsMatchArgs(t *testing.T) {
 			}
 		}
 
-		// 2) queryArgs の塊ごとに、対応する SQL 名を探して突き合わせる
+		// 2) queryArgs のまとまりごとに、対応する SQL 名を探して比較する
 		for i := 0; i < len(lines); i++ {
 			if !strings.Contains(lines[i], "queryArgs") || !strings.Contains(lines[i], "[]any{") {
 				continue
@@ -165,16 +165,16 @@ func TestCachedRepInsertColumnsMatchArgs(t *testing.T) {
 	}
 
 	if checked < 10 {
-		t.Fatalf("突き合わせられた INSERT が %d 件しかない。抽出のしかたがずれている可能性がある", checked)
+		t.Fatalf("比較できた INSERT が %d 件しかない。抽出のしかたがずれている可能性がある", checked)
 	}
 	if len(violations) != 0 {
 		t.Fatalf("キャッシュrepの INSERT で列と引数がずれている:\n%s", strings.Join(violations, "\n"))
 	}
 }
 
-// findSQLNameForArgs は queryArgs の塊に対応する SQL の識別子を返す。
-//   - 塊の後ろ: `i.xxxStmt.ExecContext(ctx, queryArgs...)` → xxxSQL
-//   - 塊の前:   直近の `PrepareContext(ctx, xxx)`
+// findSQLNameForArgs は queryArgs のまとまりに対応する SQL の識別子を返す。
+//   - まとまりの後ろ: `i.xxxStmt.ExecContext(ctx, queryArgs...)` → xxxSQL
+//   - まとまりの前:   直近の `PrepareContext(ctx, xxx)`
 func findSQLNameForArgs(lines []string, start int, end int) string {
 	for j := end; j < len(lines) && j < end+12; j++ {
 		if m := execStmtRe.FindStringSubmatch(lines[j]); m != nil {

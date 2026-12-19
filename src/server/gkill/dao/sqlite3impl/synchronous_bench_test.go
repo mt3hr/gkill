@@ -4,26 +4,26 @@ package sqlite3impl
 //
 // **このベンチは ADR-0215 の Evidence のためにある。**
 // journal_mode=DELETE のまま synchronous=NORMAL にしていると、電源断・I/O断で
-// DBそのものが壊れうる。その耐久性をいくらで買っているかを数字で残しておくためのもの。
+// DBそのものが破損しうる。その耐久性のためにどれだけ遅くなるかを数字で残しておくためのもの。
 // 「FULLは遅いからNORMALへ戻そう」と思ったら、まずこのベンチを回すこと。
 //
 // 隣の bulk_insert_bench_test.go のベンチは mode=memory + synchronous(OFF) なので、
 // fsync のコストを一切測れない。こちらは t.TempDir() の実ファイルを開く。
 //
-// 裸INSERTとトランザクションの両方を測るのは、gkillの書き込みが2種類あるため。
-// 記録の追加は1件ずつの裸INSERT（＝文ごとに暗黙のトランザクションになり毎回fsyncする）で、
+// トランザクションなしのINSERTとトランザクションの両方を測るのは、gkillの書き込みが2種類あるため。
+// 記録の追加は1件ずつのトランザクションなしのINSERT（＝文ごとに暗黙のトランザクションになり毎回fsyncする）で、
 // キャッシュ再構築はトランザクションでまとめる（commitで1回fsyncする）。
-// synchronous が効くのは fsync の回数ぶんなので、前者で差が大きく出る。
+// synchronous が影響するのは fsync の回数ぶんなので、前者で差が大きく出る。
 //
 // 実測(100行, go test -run '^$' -bench BenchmarkSynchronous -benchmem -benchtime 20x -count 3)
 // Intel Core i7-10510U / 書き込み先は内蔵NVMe SSD
 //
 //	書き方                        NORMAL(1)   FULL(2)     差
 //	----------------------------  ----------  ----------  ----
-//	1件ずつの裸INSERT (100行)       442.5 ms    522.1 ms   +18%
+//	1件ずつのトランザクションなしのINSERT (100行)       442.5 ms    522.1 ms   +18%
 //	トランザクション1回 (100行)        4.68 ms     5.52 ms   +18%
 //
-// 3回測って中央値。裸INSERTは文ごとに暗黙のトランザクションになるのでfsyncが100回、
+// 3回測って中央値。トランザクションなしのINSERTは文ごとに暗黙のトランザクションになるのでfsyncが100回、
 // トランザクション側は1回。所要時間の絶対値は95倍違うが、増加率はどちらも+18%だった。
 // 確保量・確保回数は変わらない（fsyncを待つ時間が増えるだけなので当然ではある）。
 
@@ -55,7 +55,7 @@ func benchSyncDSN(mode string) string {
 
 func newBenchSyncDB(tb testing.TB, mode string) *sql.DB {
 	tb.Helper()
-	// mmap_size を効かせたままにするため、実ファイルで開く
+	// mmap_size が働くようにするため、実ファイルで開く
 	path := filepath.Join(tb.TempDir(), "sync_bench.db")
 	db, err := sql.Open("sqlite", "file:"+path+benchSyncDSN(mode))
 	if err != nil {
@@ -63,7 +63,7 @@ func newBenchSyncDB(tb testing.TB, mode string) *sql.DB {
 	}
 	tb.Cleanup(func() { _ = db.Close() })
 
-	// 仕込みが効いているかの確認。ここが食い違うと、
+	// 準備した設定が反映されているかの確認。ここが食い違うと、
 	// 2つのベンチが同じ条件を測っていることになり比較が無意味になる
 	var got string
 	if err := db.QueryRow("PRAGMA synchronous").Scan(&got); err != nil {

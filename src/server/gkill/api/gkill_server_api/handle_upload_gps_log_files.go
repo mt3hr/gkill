@@ -118,7 +118,7 @@ func (g *GkillServerAPI) HandleUploadGPSLogFiles(w http.ResponseWriter, r *http.
 	for _, gpsLogRep := range repositories.GPSLogReps {
 		// 書き込み口の無いrep(プラグイン由来など)はアップロード先にしない。
 		// 画面の選択肢は端末のrep設定から作られるので出てこないが、
-		// リクエストを手で組めばrep名で当ててしまえるため、サーバ側でも弾く。
+		// リクエストを手動で組めばrep名を指定できてしまうため、サーバ側でも弾く。
 		if _, readOnly := gpsLogRep.(reps.ReadOnlyGPSLogRepository); readOnly {
 			continue
 		}
@@ -180,7 +180,7 @@ func (g *GkillServerAPI) HandleUploadGPSLogFiles(w http.ResponseWriter, r *http.
 			// data URI プレフィックスの有無どちらでも末尾要素を本文として扱う。
 			// 以前は SplitN(...)[1] を長さ未確認で参照しており、カンマ無し入力の
 			// index out of range panic が子goroutine内で起きて recoverMiddleware で
-			// 回収できずプロセス全体が落ちていた（handle_upload_files.go と同じ形に揃える）。
+			// 回収できずプロセス全体が異常終了していた（handle_upload_files.go と同じ形に揃える）。
 			parts := strings.SplitN(base64Data, ",", 2)
 			encoded := parts[len(parts)-1]
 			base64Reader := bufio.NewReader(strings.NewReader(encoded))
@@ -322,7 +322,7 @@ loop:
 				}
 				return
 			}
-			// 一時ファイルへ書いてから rename で確定する（Override 時に原本を壊さない）。
+			// 一時ファイルへ書いてから rename で確定する（Override 時に元のファイルを破損させない）。
 			tmpFile, err := os.CreateTemp(filepath.Dir(filename), ".gpslog-*")
 			if err != nil {
 				err := fmt.Errorf("error at create temp file for %s: %w", filename, err)

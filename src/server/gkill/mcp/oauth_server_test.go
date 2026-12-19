@@ -49,8 +49,8 @@ func createOAuthServer(t *testing.T, ov oauthOverrides) *OAuthServer {
 	}
 	server, err := NewOAuthServer(OAuthServerOptions{Issuer: issuer, Scope: scope, AuthenticateUser: authenticateUser})
 	expectNoError(t, err)
-	// 未登録 client_id は認可を拒否するようになったので、テスト既定の "test-client" を
-	// DCR 相当で登録しておく（authorizeParams / fullAuthCodeFlow が使う既定クライアント）。
+	// 未登録 client_id は認可を拒否するようになったので、テストのデフォルト値の "test-client" を
+	// DCR 相当で登録しておく（authorizeParams / fullAuthCodeFlow が使うデフォルトクライアント）。
 	server.Store.PutClient("test-client", obj("redirect_uris", strs("http://localhost/callback")))
 	t.Cleanup(server.Close)
 	return server
@@ -170,8 +170,8 @@ func TestOAuthServerConstructor(t *testing.T) {
 		expectErrorContains(t, err, "authenticateUser")
 	})
 
-	// scope 無しの生成を許すと、既定 "gkill:read" へ静かに落ちて ReadWrite サーバの
-	// metadata 矛盾 (レビュー P0) が再発する。生成時点で落とす。
+	// scope 無しの生成を許すと、デフォルト "gkill:read" がエラーも出ずに使われて ReadWrite サーバの
+	// metadata 矛盾 (レビュー P0) が再発する。生成時点でエラーにする。
 	t.Run("throws without scope", func(t *testing.T) {
 		_, err := NewOAuthServer(OAuthServerOptions{Issuer: "http://x", AuthenticateUser: func(context.Context, string, string) (string, error) { return "", nil }})
 		expectErrorContains(t, err, "scope")
@@ -753,8 +753,8 @@ func TestOAuthServerScopeEnforcement(t *testing.T) {
 	})
 
 	t.Run("authorize POST with a foreign scope is rejected before authentication and issues no code", func(t *testing.T) {
-		// code を発行するのは POST 経路で、攻撃者はフォーム (hidden の scope は正準値固定)
-		// を介さず POST を直接叩ける。GET 側だけの検証では code の発行そのものを守れない。
+		// code を発行するのは POST 経路で、攻撃者はフォーム (hidden の scope は決まった値で固定)
+		// を介さず POST を直接呼び出せる。GET 側だけの検証では code の発行そのものを守れない。
 		var calls int64
 		server := createOAuthServer(t, oauthOverrides{scope: "gkill:readwrite", authenticateUser: func(context.Context, string, string) (string, error) {
 			atomic.AddInt64(&calls, 1)
@@ -781,7 +781,7 @@ func TestOAuthServerScopeEnforcement(t *testing.T) {
 	})
 
 	t.Run("refresh of a legacy wrong-scope token is rejected and the token is revoked", func(t *testing.T) {
-		// scope 修正前の ReadWrite サーバが発行・永続化した "gkill:read" の refresh token を再現する。
+		// scope 修正前の ReadWrite サーバが発行・保存した "gkill:read" の refresh token を再現する。
 		server := createOAuthServer(t, oauthOverrides{scope: "gkill:readwrite"})
 		server.Store.PutRefreshToken("legacy-refresh", obj(
 			"clientId", "test-client",
@@ -850,7 +850,7 @@ func TestOAuthServerConsentDisplayOnTheLoginPage(t *testing.T) {
 	})
 
 	t.Run("a scope without a description falls back to the raw value", func(t *testing.T) {
-		// scopeDescriptions に無い scope でも空表示にしない (label = 生の scope 値)。
+		// scopeDescriptions に無い scope でも空表示にしない (label = scope の値そのまま)。
 		server := createOAuthServer(t, oauthOverrides{scope: "custom:x"})
 		result := server.HandleAuthorizeGet(authorizeParams(map[string]string{"scope": "custom:x"}))
 		expectEqual(t, result.Status, 200)
@@ -896,23 +896,23 @@ func TestOAuthRejectsScriptCapableRedirectURI(t *testing.T) {
 		"http:/attacker.example/cb",
 	}
 
-	t.Run("動的登録が拒む", func(t *testing.T) {
+	t.Run("動的登録が拒否する", func(t *testing.T) {
 		server := createOAuthServer(t, oauthOverrides{})
 		for _, uri := range hostile {
 			result := server.HandleRegister(obj("redirect_uris", strs(uri)))
 			if result.Status != 400 {
-				t.Errorf("%s の登録は 400 で拒むべき: status=%d", uri, result.Status)
+				t.Errorf("%s の登録は 400 で拒否するべき: status=%d", uri, result.Status)
 			}
 		}
 	})
 
-	t.Run("認可要求が拒む（登録をすり抜けた場合の砦）", func(t *testing.T) {
+	t.Run("認可要求が拒否する（登録時の検査で見逃した場合の最後の検査）", func(t *testing.T) {
 		for _, uri := range hostile {
 			server := createOAuthServer(t, oauthOverrides{})
 			server.Store.PutClient("test-client", obj("redirect_uris", strs(uri)))
 			result := server.HandleAuthorizeGet(authorizeParams(map[string]string{"redirect_uri": uri}))
 			if result.Status != 400 {
-				t.Errorf("%s の認可要求は 400 で拒むべき: status=%d", uri, result.Status)
+				t.Errorf("%s の認可要求は 400 で拒否するべき: status=%d", uri, result.Status)
 			}
 		}
 	})

@@ -58,7 +58,7 @@ func newTestGitCommit(id string) GitCommitLog {
 //
 // **掃除→UNIQUE索引の順が生命線**: 索引を先に作ると重複入りDBで
 // CREATE UNIQUE INDEX が失敗し、コンストラクタごと失敗して
-// GetRepositories 全体が死に、そのユーザーはログイン不能になる。
+// GetRepositories 全体が失敗し、そのユーザーはログイン不能になる。
 // 経緯: 1年分の指摘 C2「git 同一コミットが2レコード返る」。
 func TestGitCachedRepDuplicateRowsHealedOnOpen(t *testing.T) {
 	ctx := context.Background()
@@ -111,7 +111,7 @@ func TestGitCachedRepDuplicateRowsHealedOnOpen(t *testing.T) {
 		t.Fatalf("count dup rows: %v", err)
 	}
 	if dupCount != 1 {
-		t.Errorf("重複行は1行に畳まれるはず: got %d", dupCount)
+		t.Errorf("重複行は1行にまとめられるはず: got %d", dupCount)
 	}
 	if err := checkDB.QueryRowContext(ctx, `SELECT COUNT(*) FROM "`+dbName+`"`).Scan(&totalCount); err != nil {
 		t.Fatalf("count total rows: %v", err)
@@ -120,7 +120,7 @@ func TestGitCachedRepDuplicateRowsHealedOnOpen(t *testing.T) {
 		t.Errorf("dup-commit(1行)+unique-commit(1行)=2行のはず: got %d", totalCount)
 	}
 
-	// UNIQUE索引が張られており、以後の重複INSERTは弾かれる
+	// UNIQUE索引が張られており、以後の重複INSERTは拒否される
 	if _, err := checkDB.ExecContext(ctx, insertSQL,
 		false, "dup-commit", "again", 1, 0, "app", "user", "device", "app", "device", "user", "gkill", now, now, now); err == nil {
 		t.Error("UNIQUE索引が無い（同一IDのINSERTが通ってしまった）")
@@ -131,7 +131,7 @@ func TestGitCachedRepDuplicateRowsHealedOnOpen(t *testing.T) {
 // INSERT OR IGNORE + UNIQUE(ID) の対で守る。
 //
 // 永続コンストラクタは ownDB の ref-hash 比較（stubでは空==空）でリビルドを
-// スキップするため、比較を持たない共有DB版コンストラクタで差分経路を直接踏む。
+// スキップするため、比較を持たない共有DBのコンストラクタで差分更新の経路を直接通す。
 func TestGitCachedRepConcurrentUpdateCacheNoDuplicates(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "git_cache_concurrent.db")

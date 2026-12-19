@@ -10,7 +10,7 @@ import (
 )
 
 // TestCollectExportReKyouTargets_ResolvesChainsAndTerminatesOnCycle は、
-// ReKyou / MiReKyou の参照先を多段（最大 exportReKyouTargetMaxRounds 段）まで焼き込み、
+// ReKyou / MiReKyou の参照先を何段階か先（最大 exportReKyouTargetMaxRounds 段階）まで埋め込み、
 // 循環参照や自己参照でも無限ループせずに終了することを確認する。
 func TestCollectExportReKyouTargets_ResolvesChainsAndTerminatesOnCycle(t *testing.T) {
 	_, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -28,7 +28,7 @@ func TestCollectExportReKyouTargets_ResolvesChainsAndTerminatesOnCycle(t *testin
 
 	baseTime := time.Date(2024, 1, 1, 10, 0, 0, 0, time.UTC)
 
-	// 1) 多段チェーン: miReKyou -> reKyou1 -> kmemo1
+	// 1) 何段階か続く参照: miReKyou -> reKyou1 -> kmemo1
 	if err := repositories.WriteKmemoRep.AddKmemoInfo(ctx, reps.Kmemo{
 		ID:           "target-kmemo-1",
 		Content:      "参照先のメモ",
@@ -137,7 +137,7 @@ func TestCollectExportReKyouTargets_ResolvesChainsAndTerminatesOnCycle(t *testin
 	}
 	for _, wantID := range []string{"mirekyou-top", "rekyou-mid", "target-kmemo-1", "cycle-a", "cycle-b"} {
 		if !foundIDs[wantID] {
-			t.Errorf("参照先 %q が焼き込みに含まれていない (got: %v)", wantID, foundIDs)
+			t.Errorf("参照先 %q が埋め込みに含まれていない (got: %v)", wantID, foundIDs)
 		}
 	}
 	foundKmemo := false
@@ -147,16 +147,16 @@ func TestCollectExportReKyouTargets_ResolvesChainsAndTerminatesOnCycle(t *testin
 		}
 	}
 	if !foundKmemo {
-		t.Error("2段先の Kmemo 実体が焼き込みに含まれていない")
+		t.Error("2段階先の Kmemo 実体が埋め込みに含まれていない")
 	}
 }
 
-// TestCollectExportReKyouTargets_StopsAfterMaxRounds は、リポストを辿るのが
-// exportReKyouTargetMaxRounds 段で止まることを確認する（循環は known で止まるので、上限そのものは
+// TestCollectExportReKyouTargets_StopsAfterMaxRounds は、リポストをたどるのが
+// exportReKyouTargetMaxRounds 段階で止まることを確認する（循環は known で止まるので、上限そのものは
 // 輪にならない長い連鎖でしか試せない）。
 //
-// 連鎖: deep-0（列に出る）→ deep-1 → deep-2 → deep-3 → deep-kmemo。3段で deep-3 までが焼かれ、
-// 4段先の deep-kmemo は焼かれない（出力先ではその行が参照先なしで出る）。
+// 連鎖: deep-0（列に出る）→ deep-1 → deep-2 → deep-3 → deep-kmemo。3段階で deep-3 までが埋め込まれ、
+// 4段階先の deep-kmemo は埋め込まれない（出力先ではその行が参照先なしで出る）。
 func TestCollectExportReKyouTargets_StopsAfterMaxRounds(t *testing.T) {
 	_, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -173,7 +173,7 @@ func TestCollectExportReKyouTargets_StopsAfterMaxRounds(t *testing.T) {
 
 	baseTime := time.Date(2024, 1, 1, 10, 0, 0, 0, time.UTC)
 	if err := repositories.WriteKmemoRep.AddKmemoInfo(ctx, reps.Kmemo{
-		ID: "deep-kmemo", Content: "4段先のメモ", RelatedTime: baseTime,
+		ID: "deep-kmemo", Content: "4段階先のメモ", RelatedTime: baseTime,
 		CreateTime: baseTime, CreateApp: "test", CreateDevice: device, CreateUser: "admin",
 		UpdateTime: baseTime, UpdateApp: "test", UpdateDevice: device, UpdateUser: "admin",
 	}); err != nil {
@@ -212,7 +212,7 @@ func TestCollectExportReKyouTargets_StopsAfterMaxRounds(t *testing.T) {
 	}
 	merger := newExportMerger()
 	merger.add(initialBundle)
-	payload := minimalExportPayload("リポストの段数の上限")
+	payload := minimalExportPayload("リポストをたどる段階数の上限")
 	merger.writeTo(payload)
 
 	if gkillErr := gkillAPI.collectExportReKyouTargets(ctx, opts, merger, payload); gkillErr != nil {
@@ -225,10 +225,10 @@ func TestCollectExportReKyouTargets_StopsAfterMaxRounds(t *testing.T) {
 	}
 	for _, wantID := range []string{"deep-0", "deep-1", "deep-2", "deep-3"} {
 		if !foundIDs[wantID] {
-			t.Errorf("%d 段以内の %q が焼かれていない (got: %v)", exportReKyouTargetMaxRounds, wantID, foundIDs)
+			t.Errorf("%d 段階以内の %q が埋め込まれていない (got: %v)", exportReKyouTargetMaxRounds, wantID, foundIDs)
 		}
 	}
 	if foundIDs["deep-kmemo"] {
-		t.Errorf("%d 段を超えた先まで辿っている（上限が効いていない）", exportReKyouTargetMaxRounds)
+		t.Errorf("%d 段階を超えた先までたどっている（上限が働いていない）", exportReKyouTargetMaxRounds)
 	}
 }

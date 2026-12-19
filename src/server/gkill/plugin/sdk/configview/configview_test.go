@@ -8,7 +8,7 @@ import (
 )
 
 func TestRenderHeadContract(t *testing.T) {
-	// use-plugin-config-dialog.ts との契約。明暗は OS の配色に追従し、親から gkill_theme が届けばそちらが勝つ。
+	// use-plugin-config-dialog.ts との取り決め。明暗は OS の配色に追従し、親から gkill_theme が届けばそちらを優先する。
 	out := Render(Page{Title: "x"})
 	for _, want := range []string{
 		`<!DOCTYPE html>`, `<meta charset="utf-8">`,
@@ -114,14 +114,14 @@ func TestRenderEscapesEveryField(t *testing.T) {
 func TestRenderStatusLoadedOrNot(t *testing.T) {
 	loaded := Render(Page{Status: &Status{Loaded: true, Headline: "**3 件**を読み込んでいます", Lines: []string{"更新するには置き換える"}}})
 	if !strings.Contains(loaded, `<div class="ok"><p>✓ <strong>3 件</strong>を読み込んでいます</p><p>更新するには置き換える</p></div>`) {
-		t.Errorf("読み込み済みの帯の形が違う:\n%s", loaded)
+		t.Errorf("読み込み済みのバーの形が違う:\n%s", loaded)
 	}
 	pending := Render(Page{Status: &Status{Headline: "まだ読み込まれていません。", Lines: []string{"手順:"}, Steps: []string{"**Settings** を開く", "ZIP を `dir` に置く"}}})
 	if !strings.Contains(pending, `<div class="warn"><p><strong>まだ読み込まれていません。</strong></p><p>手順:</p><ol><li><strong>Settings</strong> を開く</li><li>ZIP を <code>dir</code> に置く</li></ol></div>`) {
-		t.Errorf("未読み込みの帯の形が違う:\n%s", pending)
+		t.Errorf("未読み込みのバーの形が違う:\n%s", pending)
 	}
 	if strings.Contains(Render(Page{}), `class="ok"`) || strings.Contains(Render(Page{}), `class="warn"`) {
-		t.Error("Status が nil なのに帯を出している")
+		t.Error("Status が nil なのにバーを出している")
 	}
 }
 
@@ -132,8 +132,8 @@ func TestRenderProgressStates(t *testing.T) {
 		}
 	}
 	scanning := Render(Page{Progress: Progress{State: "scanning"}})
-	if !strings.Contains(scanning, `<div class="ok"><p>データソースを走査しています…</p></div>`) {
-		t.Errorf("走査中の形が違う:\n%s", scanning)
+	if !strings.Contains(scanning, `<div class="ok"><p>データソースをスキャンしています…</p></div>`) {
+		t.Errorf("スキャン中の形が違う:\n%s", scanning)
 	}
 	ingesting := Render(Page{Progress: Progress{State: "ingesting", Done: 1234, Total: 5678, Unit: "ファイル", Note: "初回は時間がかかります"}})
 	for _, want := range []string{
@@ -145,7 +145,7 @@ func TestRenderProgressStates(t *testing.T) {
 			t.Errorf("%q が無い:\n%s", want, ingesting)
 		}
 	}
-	if out := Render(Page{Progress: Progress{State: "folding", Note: "畳み直し待ち 3 グループ"}}); !strings.Contains(out, `<p>集計中</p><div class="hint">畳み直し待ち 3 グループ</div>`) {
+	if out := Render(Page{Progress: Progress{State: "folding", Note: "再集計待ち 3 グループ"}}); !strings.Contains(out, `<p>集計中</p><div class="hint">再集計待ち 3 グループ</div>`) {
 		t.Errorf("集計中の形が違う:\n%s", out)
 	}
 	if out := Render(Page{Progress: Progress{State: "something_else"}}); !strings.Contains(out, `<p>処理中…</p>`) {
@@ -208,7 +208,7 @@ func TestRenderExpandedCapsAtDefault(t *testing.T) {
 	out := Render(Page{Expanded: e})
 	for _, want := range []string{
 		`<h3>展開結果 (フォルダ 1 / ファイル 25)</h3>`,
-		`<li><code>D:/a</code> (再帰的に走査)</li>`,
+		`<li><code>D:/a</code> (再帰的にスキャン)</li>`,
 		`<li>ほか 6 件</li>`,
 	} {
 		if !strings.Contains(out, want) {
@@ -279,7 +279,7 @@ func TestRenderOrder(t *testing.T) {
 		ConfigFile: &ConfigFile{Path: "C:/c"},
 	})
 	order := []string{
-		`<h2>題</h2>`, `<p class="hint">補足</p>`, `読み込み済み`, `データソースを走査しています…`, `<td class="k">件数</td>`,
+		`<h2>題</h2>`, `<p class="hint">補足</p>`, `読み込み済み`, `データソースをスキャンしています…`, `<td class="k">件数</td>`,
 		`<strong>警告</strong>`, `<h3>設定されている指定</h3>`, `<h3>展開結果`, `<h3>追加の節</h3>`,
 		`<h3>設定</h3>`, `id="gkill_save"`, `<summary>config.json を直接編集する</summary>`, `</body></html>`,
 	}

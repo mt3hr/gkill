@@ -33,11 +33,11 @@ func newKFTLMiRequest(requestID string, ctx *KFTLStatementLineContext) *kftlMiRe
 	}
 }
 
-// MiBoardName は利用者が書いたとおりの板名（空欄なら空）。既定板へは解決しない。
-// Analyze が「まだ無い板名」の確認に使う（miBoardNameProvider）。
+// MiBoardName は利用者が書いたとおりのボード名（空欄なら空）。デフォルトボードへは解決しない。
+// Analyze が「まだ無いボード名」の確認に使う（miBoardNameProvider）。
 func (r *kftlMiRequest) MiBoardName() string { return r.boardName }
 
-// resolvedBoardName は書き込みに使う板名。空なら設定の既定板になる。
+// resolvedBoardName は書き込みに使うボード名。空なら設定のデフォルトボードになる。
 // **既存判定（FindExistingForRepeat）と書き込みで同じ値を使うため**にここへ出してある。
 func (r *kftlMiRequest) resolvedBoardName() string {
 	if r.boardName != "" {
@@ -50,7 +50,7 @@ func (r *kftlMiRequest) resolvedBoardName() string {
 }
 
 // ValidateContent はタイトルの無いタスクを入力エラーにする（旧 Web の ERR900013 と同じ文言）。
-// 通常は start 行の requireNextLineText が先に止める。ここは保存マーカーの穴（ADR-0508）のような
+// 通常は start 行の requireNextLineText が先に止める。ここは保存マーカーの不具合（ADR-0508）のような
 // 経路でタイトル空のまま届いたときの防御線。
 func (r *kftlMiRequest) ValidateContent() error {
 	if r.title == "" {
@@ -124,20 +124,20 @@ func (r *kftlMiRequest) CloneForRepeat(newRequestID string, dayShift int) KFTLRe
 //
 // タグ行・テキスト開始行は**項目の位置を消費しない**。汎用の行をそのまま使い、
 // 「ブロックへ復帰する次行の決め方」だけを渡す(支出ブロックと同じやり方)。
-// 渡さないと、ブロックの途中に `。タグ` と書いた時点でその行が板名や見積開始として
-// 読まれてしまい、タグは付かないまま板名が "。タグ" になる。
+// 渡さないと、ブロックの途中に `。タグ` と書いた時点でその行がボード名や見積開始として
+// 読まれてしまい、タグは付かないままボード名が "。タグ" になる。
 //
 // Mi のリクエストは ThisStatementLineTargetID をキーに request_map へ入っている
 // (kftlStartMiStatementLine.ApplyThisLineToRequestMap)ので、
 // MiReKyou と違って専用のタグ行は要らない。汎用のタグ行がそのまま Mi へタグを付ける。
 //
-// **`？` はここで拾ってはいけない。** 見積開始・見積終了・期限の3行は
+// **`？` はここで処理してはいけない。** 見積開始・見積終了・期限の3行は
 // `？`/`?` で始まる行を入力エラーとして自分で弾く(parseScheduleFieldTime)。
-// generateDefaultConstructor へ委譲すると `？` が関連時刻行に化けて、
-// 空行で位置を送る既存の書き方が壊れる
+// generateDefaultConstructor に任せると `？` が関連時刻行として扱われ、
+// 空行で位置を送る既存の書き方が使えなくなる
 // (reps.Mi に RelatedTime 列は無いので、関連時刻としての付け先もそもそも無い)。
 //
-// 空行も拾わない。空行は今までどおり項目の位置を消費する。
+// 空行もここでは処理しない。空行は今までどおり項目の位置を消費する。
 // Mirrors: generate_mi_block_next_constructor (kftl-mi-block.ts)
 func generateMiBlockNextConstructor(nextLineText string, nextField StatementLineConstructorFunc) StatementLineConstructorFunc {
 	resume := func(lineText string) StatementLineConstructorFunc {
@@ -155,7 +155,7 @@ func generateMiBlockNextConstructor(nextLineText string, nextField StatementLine
 		}
 	case isRepeatSplitter(nextLineText):
 		// 繰り返しブロックもタグ・テキストと同じく項目の位置を消費しない。
-		// 拾わないと `？？` が予定日時の行として読まれ、`？` の禁止に引っかかる
+		// ここで処理しないと `？？` が予定日時の行として読まれ、`？` の禁止に引っかかる
 		return func(lineText string, ctx *KFTLStatementLineContext) KFTLStatementLine {
 			return newKFTLStartRepeatStatementLine(lineText, ctx, false, resume, nil)
 		}
@@ -190,7 +190,7 @@ func newKFTLStartMiStatementLine(lineText string, ctx *KFTLStatementLineContext)
 }
 
 func (l *kftlStartMiStatementLine) ApplyThisLineToRequestMap(_ context.Context, requestMap *KFTLRequestMap) error {
-	// タイトルの行が無いと無言で0件になり、なぜ作られなかったのか分からない。
+	// タイトルの行が無いと警告も出ずに0件になり、なぜ作られなかったのか分からない。
 	if err := requireNextLineText(l.ctx); err != nil {
 		return err
 	}

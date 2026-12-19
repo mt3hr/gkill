@@ -19,7 +19,7 @@ import (
 // 2026-09-15 まで、tx を使わない Add*/Update* は WriteXxxRep が nil のまま AddXxxInfo を呼んで
 // nil ポインタ参照で panic し、利用者には「内部エラーが発生しました」しか出なかった。
 // 設定 DAO は「種別ごとに書き込み先1つ」を検査するので、設定だけでこの状態は作れない。
-// 実際に起きるのは「書き込み先に指定したファイルが無く、glob が何も見つけずに静かに読み込まれない」
+// 実際に起きるのは「書き込み先に指定したファイルが無く、glob が何も見つけずに読み込まれない」
 // ときで（新しい rep 種別を既存の設定へ足したときの典型）、ここでもそれを再現する
 // （rep は最初のリクエストで読み込まれるので、ログインより前に消す）。
 func TestHandleAddKmemo_WithoutWriteRepIsConfigErrorNotPanic(t *testing.T) {
@@ -42,7 +42,7 @@ func TestHandleAddKmemo_WithoutWriteRepIsConfigErrorNotPanic(t *testing.T) {
 		t.Fatalf("GetRepositories: %v", err)
 	}
 	if repositories.WriteKmemoRep != nil {
-		t.Fatal("壊れた kmemo.db が書き込み先として残っている（このテストの前提が崩れている）")
+		t.Fatal("破損した kmemo.db が書き込み先として残っている（このテストの前提が崩れている）")
 	}
 
 	now := time.Now().Truncate(time.Second)

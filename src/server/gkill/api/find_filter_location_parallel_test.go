@@ -1,11 +1,11 @@
 package api
 
-// 地図条件の GPS の読み込みを、本検索と並行に走らせることの固定（startGPSLogLoadForMapFilter）。
+// 地図条件の GPS の読み込みを、本検索と並行に行うことの確認（startGPSLogLoadForMapFilter）。
 //
-// 以前は本検索・後段の絞り込みが終わってから filterLocationKyous が直列に読んでいた。
-// GPS の点は検索結果に依らないので先に読み始めてよい。ここでは「並行に走っている」ことを決定的に見る:
+// 以前は本検索・あとの絞り込みが終わってから filterLocationKyous が順番に読んでいた。
+// GPS の点は検索結果に依らないので先に読み始めてよい。ここでは「並行に動いている」ことを毎回同じ結果になるように確かめる:
 // スタブの GPS rep は「本検索の rep に入った」合図を待ち、スタブの本検索 rep は「GPS を読み始めた」合図を待つ。
-// 直列なら互いに待ち合って期限で落ちる。
+// 順番に読む実装なら互いに待ち合って時間切れで失敗する。
 // 地図条件の結果そのもの（実際の GPX と rep。キャッシュ ON/OFF）は gkill_server_api/get_kyous_map_filter_test.go。
 
 import (
@@ -18,10 +18,10 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 )
 
-// handshakeTimeout は「並行なら即座に、直列なら永遠に来ない」合図を待つ上限。
+// handshakeTimeout は「並行なら即座に、順番に読むなら永遠に来ない」合図を待つ上限。
 const handshakeTimeout = 5 * time.Second
 
-// stubHandshakeGPSRep は読み込みの最初に「読み始めた」を知らせ、「本検索に入った」を待ってから点を返す。
+// stubHandshakeGPSRep は読み込みの最初に「読み始めた」を通知し、「本検索に入った」を待ってから点を返す。
 type stubHandshakeGPSRep struct {
 	reps.GPSLogRepository
 	gpsStarted   chan struct{}
@@ -122,7 +122,7 @@ func TestFindKyous_MapFilterLoadsGPSInParallelWithMainSearch(t *testing.T) {
 	}
 }
 
-// 読み込みを始めるのは、地図条件があり半径が正のときだけ（半径0以下は絞り込まずに素通しする）。
+// 読み込みを始めるのは、地図条件があり半径が正のときだけ（半径0以下は絞り込まない）。
 func TestStartGPSLogLoadForMapFilter_OnlyWithPositiveRadius(t *testing.T) {
 	latitude, longitude := 35.0, 139.0
 	zero := 0.0
@@ -153,7 +153,7 @@ func TestStartGPSLogLoadForMapFilter_OnlyWithPositiveRadius(t *testing.T) {
 	}
 }
 
-// 読む窓の規則（開始だけ・開始と終了・それ以外は全日）は、切り出す前の filterLocationKyous と同じ。
+// 読む期間の規則（開始だけ・開始と終了・それ以外は全日）は、切り出す前の filterLocationKyous と同じ。
 func TestMapFilterGPSWindow(t *testing.T) {
 	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	end := time.Date(2026, 9, 3, 0, 0, 0, 0, time.UTC)

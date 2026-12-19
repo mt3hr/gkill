@@ -296,9 +296,9 @@ func TestHandleToolCall(t *testing.T) {
 	})
 
 	t.Run("a removed tool name is dispatched to the replacement hint, not a dead end", func(t *testing.T) {
-		// ツール一覧はクライアントのセッション寿命で固定されるので、削除済みの
+		// ツール一覧はクライアントのセッションが続くあいだ固定されるので、削除済みの
 		// gkill_get_idf_file_path は旧セッションから呼ばれ続ける。plugin でも read でも
-		// ない名前がサーバディスパッチの行き止まりへ落ちたとき、removedToolHints
+		// ない名前がサーバディスパッチのどの処理にも当たらなかったとき、removedToolHints
 		// (constants.go) の案内文まで届くことを実経路で確かめる。
 		// ツール名の echo 自体が gkill_get_idf_file を含むので、案内文にしか無い文言で見る
 		client, server := setup()
@@ -380,7 +380,7 @@ func TestHandleMessage(t *testing.T) {
 		}
 		expectTrue(t, status != nil, "gkill_status missing")
 		expectTrue(t, strings.HasSuffix(strAt(t, status, "description"), " [schema_revision: "+revision+"]"), "description not stamped")
-		// 他のツールには焼き込まない
+		// 他のツールには埋め込まない
 		for _, tool := range tools {
 			if objAt(t, tool).Value("name") != "gkill_status" {
 				mustNotContain(t, strAt(t, objAt(t, tool), "description"), "[schema_revision:")
@@ -399,7 +399,7 @@ func TestHandleMessage(t *testing.T) {
 		expectEqual(t, structured.Value("schema_revision"), revision)
 		expectEqual(t, structured.Value("server_kind"), "read")
 		expectEqual(t, structured.Value("tool_count"), len(tools))
-		expectEqual(t, structured.Value("transport"), "http") // IsLocalTransport は既定 false
+		expectEqual(t, structured.Value("transport"), "http") // IsLocalTransport はデフォルト false
 		mustContain(t, firstText(t, objAt(t, call, "result")), "Connected to testuser@testdevice via read server")
 	})
 
@@ -646,7 +646,7 @@ func TestGkillGetIdfFile(t *testing.T) {
 	})
 
 	// structuredContent だけを見ると base64 が無く「画像が返っていない」と誤読された
-	// (レビュー 5.5)。image ブロックへ移した印を構造化側にも残す。
+	// (レビュー 5.5)。image ブロックへ移したことを示すフラグを構造化側にも残す。
 	t.Run("buildToolResult marks image payloads with image_content_attached", func(t *testing.T) {
 		_, server := setup()
 		payload := obj(
@@ -662,7 +662,7 @@ func TestGkillGetIdfFile(t *testing.T) {
 		expectEqual(t, objAt(t, result, "structuredContent").Value("image_content_attached"), true)
 	})
 
-	// 非画像は structuredContent が唯一のバイト列の渡し口 (base64 が残る) なので印は不要。
+	// 非画像は structuredContent がバイト列を渡す唯一の手段 (base64 が残る) なのでフラグは不要。
 	t.Run("buildToolResult does not mark non-image payloads", func(t *testing.T) {
 		_, server := setup()
 		payload := obj(
@@ -798,7 +798,7 @@ func TestWarningsPartialElevationIntoTheOneLineSummary(t *testing.T) {
 	})
 
 	t.Run("a warning shows up even when partial is false (broken-rep count case)", func(t *testing.T) {
-		// 壊れた rep の warning があっても、ページング上の打ち切りが無ければ partial は false の
+		// 読めない rep の warning があっても、ページング上の打ち切りが無ければ partial は false の
 		// ままになりうる (ADR-0216)。partial だけを見て warnings の表示を省略してはいけない。
 		payload := obj("kyous", arr(), "total_count", 12345, "returned_count", 0, "remaining_count", 0, "has_more", false,
 			"warnings", strs(`repository "BrokenRep" could not be read; results may be incomplete`))
@@ -844,7 +844,7 @@ func TestWarningsPartialElevationIntoTheOneLineSummary(t *testing.T) {
 	})
 
 	t.Run("partial and a warning appear together, PARTIAL first", func(t *testing.T) {
-		// 実運用で最も起きやすい複合 (壊れた rep で欠けつつ、別 rep の付随データも落ちた等)。
+		// 実運用で最も起きやすい複合 (読めない rep の分が欠け、別の rep の付随データも取れなかった等)。
 		// 並び順まで固定するのは、順序が入れ替わると「PARTIAL の説明が WARNING の続き」に
 		// 読めてしまうため。
 		payload := obj("kyous", arr(obj("id", "k1")), "total_count", 1, "returned_count", 1, "remaining_count", 0, "has_more", false,
@@ -859,7 +859,7 @@ func TestWarningsPartialElevationIntoTheOneLineSummary(t *testing.T) {
 
 	t.Run("a stale warning mixed with a real one is not counted into (+N more)", func(t *testing.T) {
 		// stale はフィルタ後に数えるので、実 warning 1件 + stale 1件で "(+1 more)" が
-		// 付いてはいけない (残った実 warning は1件だけ)。数え方を取り違えると件数が嘘になる。
+		// 付いてはいけない (残った実 warning は1件だけ)。数え方を取り違えると件数が実際と食い違う。
 		payload := base().Set("warnings", strs(
 			"this client's tool schema snapshot looks stale: count_only arrived as a JSON string",
 			`unknown tag "no-such-tag" in query.tags`,

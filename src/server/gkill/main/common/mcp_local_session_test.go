@@ -15,7 +15,7 @@ import (
 
 // stdio の MCP の自己発行セッション（ADR-0638）の検査。
 
-// newMCPLocalSessionTestConfigDir は account.db に複数のアカウントを仕込んだ config ディレクトリを返す。
+// newMCPLocalSessionTestConfigDir は account.db に複数のアカウントを登録した config ディレクトリを返す。
 func newMCPLocalSessionTestConfigDir(t *testing.T, accounts ...*account.Account) string {
 	t.Helper()
 	ctx := context.Background()
@@ -62,7 +62,7 @@ func TestMCPLocalSessionApplies(t *testing.T) {
 		{"password hash given", stdioSettings(mcp.ClientConfig{PasswordSha256: "abc"}), false},
 		{"plain password given", stdioSettings(mcp.ClientConfig{Password: "pw"}), false},
 		{"session id given", stdioSettings(mcp.ClientConfig{SessionID: "sess"}), false},
-		// 手元の configs に書いたセッションは、ほかの PC の gkill には効かない
+		// 手元の configs に書いたセッションは、ほかの PC の gkill では使えない
 		{"remote host", stdioSettings(mcp.ClientConfig{BaseURL: "https://gkill.example.com"}), false},
 		{"LAN address", stdioSettings(mcp.ClientConfig{BaseURL: "http://192.0.2.10:9999"}), false},
 		{"broken URL", stdioSettings(mcp.ClientConfig{BaseURL: "http://%zz"}), false},
@@ -93,10 +93,10 @@ func TestResolveMCPLocalUser(t *testing.T) {
 		want    string
 		wantErr string
 	}{
-		// 省略時は自動ログインと同じ規則（印・有効・リセット待ちでない・管理者でない利用者がちょうど1人）
+		// 省略時は自動ログインと同じ規則（フラグ・有効・リセット待ちでない・管理者でない利用者がちょうど1人）
 		{"omitted picks the single passwordless user", "", "testuser", ""},
 		{"named passwordless user", "testuser", "testuser", ""},
-		// 管理者でも印があれば名指しで入れる（ブラウザのパスワードなしログインと同じ）
+		// 管理者でもフラグがあれば名前を指定すれば入れる（ブラウザのパスワードなしログインと同じ）
 		{"named passwordless admin", "admin", "admin", ""},
 		{"no mark needs a password", "testuser_nomark", "", "needs a password"},
 		{"disabled", "testuser_disabled", "", "is disabled"},
@@ -122,7 +122,7 @@ func TestResolveMCPLocalUser(t *testing.T) {
 	}
 }
 
-// 印のある一般の利用者が2人いると、どちらで入るかを並び順で決めない（ADR-0715 の自動ログインと同じ）
+// フラグのある一般の利用者が2人いると、どちらで入るかを並び順で決めない（ADR-0715 の自動ログインと同じ）
 func TestResolveMCPLocalUser_AmbiguousWhenTwoPasswordlessUsers(t *testing.T) {
 	dir := newMCPLocalSessionTestConfigDir(t,
 		&account.Account{UserID: "testuser_a", IsEnable: true, AllowPasswordlessLocalLogin: true},
@@ -214,7 +214,7 @@ func TestMCPLocalSession_IssueAndClose(t *testing.T) {
 	}
 }
 
-// 印を外したら、次の発行からパスワードが要る（起動時に1回確かめただけで済ませない）
+// フラグを外したら、次の発行からパスワードが要る（起動時に1回確かめただけで済ませない）
 func TestMCPLocalSession_IssueRechecksTheMark(t *testing.T) {
 	ctx := context.Background()
 	dir := newMCPLocalSessionTestConfigDir(t,

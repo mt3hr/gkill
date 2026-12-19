@@ -9,7 +9,7 @@ import (
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 )
 
-// IDFKyouTempRepository はTX確定前のIDFKyou（ファイル）を置く一時リポジトリが満たす契約です。
+// IDFKyouTempRepository はTX確定前のIDFKyou（ファイル）を置く一時リポジトリが実装するインターフェースです。
 //
 // 実体は利用者ごとの一時DB（--cache_in_memory=true ならインメモリ、falseなら
 // caches/temp_cache/{userID}_temp_.db）のIDF表で、通常の列に加えて
@@ -23,33 +23,33 @@ import (
 // TX_ID で絞り込まないうえ、現状のSQLite3実装は共有の一時DBハンドルではなく
 // 別のDBを開くため、no such table エラーになります。
 type IDFKyouTempRepository interface {
-	// FindKyous の契約は Repository.FindKyous を参照。
+	// FindKyous の仕様は Repository.FindKyous を参照。
 	FindKyous(ctx context.Context, query *find.FindQuery) (map[string][]Kyou, error)
 
-	// GetKyou の契約は Repository.GetKyou を参照。
+	// GetKyou の仕様は Repository.GetKyou を参照。
 	GetKyou(ctx context.Context, id string, updateTime *time.Time) (*Kyou, error)
 
-	// GetKyouHistories の契約は Repository.GetKyouHistories を参照。
+	// GetKyouHistories の仕様は Repository.GetKyouHistories を参照。
 	GetKyouHistories(ctx context.Context, id string) ([]Kyou, error)
 
-	// GetPath の契約は Repository.GetPath を参照。
+	// GetPath の仕様は Repository.GetPath を参照。
 	// 本リポジトリと違い対象ファイルを置くフォルダを持たないため、sqlite3実装は常にエラーを返します。
 	GetPath(ctx context.Context, id string) (string, error)
 
 	// UpdateCache は一時リポジトリでは何もしません。
-	// 本リポジトリと違い自動IDF（フォルダ走査）の対象を持たないためです。
-	// 契約は Repository.UpdateCache を参照。
+	// 本リポジトリと違い自動IDF（フォルダスキャン）の対象を持たないためです。
+	// 仕様は Repository.UpdateCache を参照。
 	UpdateCache(ctx context.Context) error
 
-	// GetLatestDataRepositoryAddress の契約は Repository.GetLatestDataRepositoryAddress を参照。
+	// GetLatestDataRepositoryAddress の仕様は Repository.GetLatestDataRepositoryAddress を参照。
 	// 未確定データは最新版の所在に含めないため、sqlite3実装は常にエラーを返します。
 	GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error)
 
-	// GetRepName の契約は Repository.GetRepName を参照。
+	// GetRepName の仕様は Repository.GetRepName を参照。
 	// sqlite3実装は固定値 "IDF_TEMP" を返します。
 	GetRepName(ctx context.Context) (string, error)
 
-	// Close の契約は Repository.Close を参照。
+	// Close の仕様は Repository.Close を参照。
 	// 一時DBは全一時リポジトリで共有しているため、通常のライフサイクルでは呼ばれません。
 	Close(ctx context.Context) error
 
@@ -66,13 +66,13 @@ type IDFKyouTempRepository interface {
 	GetIDFKyouHistories(ctx context.Context, id string) ([]IDFKyou, error)
 
 	// IDF は一時リポジトリでは常にエラーを返します。
-	// フォルダを走査してファイルをKyou化するのは実ファイルを持つ本リポジトリの仕事です。
+	// フォルダをスキャンしてファイルをKyou化するのは実ファイルを持つ本リポジトリの仕事です。
 	IDF(ctx context.Context) error
 
 	// AddIDFKyouInfo は idfKyou を (txID, userID, device) 付きで一時DBに追記します。
 	// idfKyou.RepName は「対象ファイルを持つリポジトリ名」として TARGET_REP_NAME に格納し、
 	// idfKyou.TargetFile はそのリポジトリ内での相対パスとして格納します。
-	// 追記専用なので、同一IDの更新は新しい UPDATE_TIME の版を足すことで表します。
+	// 追記専用なので、同一IDの更新は新しい UPDATE_TIME のバージョンを足すことで表します。
 	AddIDFKyouInfo(ctx context.Context, idfKyou IDFKyou, txID string, userID string, device string) error
 
 	// HandleFileServe は一時リポジトリでは常に500を返します。
@@ -87,7 +87,7 @@ type IDFKyouTempRepository interface {
 	// GetIDFKyousByTXID は (txID, userID, device) が一致する一時データをIDFKyouとして返します。
 	// GetKyousByTXID と違い FileURL と種別判定（IsImage / IsVideo / IsAudio / IsZip）を埋めます。
 	// TARGET_REP_NAME が空文字または "." の行は自リポジトリ名にフォールバックしてURLを組み立てます。
-	// バージョンの絞り込みはしないので、同一IDに複数版があればすべて含みます。
+	// バージョンの絞り込みはしないので、同一IDに複数のバージョンがあればすべて含みます。
 	// 該当0件はエラーではなく空スライスです。
 	GetIDFKyousByTXID(ctx context.Context, txID string, userID string, device string) ([]IDFKyou, error)
 
@@ -112,10 +112,10 @@ type IDFKyouTempRepository interface {
 	// ClearZipCache は一時リポジトリでは何もせず nil を返します。
 	ClearZipCache(userID string) error
 
-	// UnWrapTyped は IDFKyouTempRepository 型のままリーフ実装へ平坦化します。
-	// 契約は Repository.UnWrap を参照。
+	// UnWrapTyped は IDFKyouTempRepository 型のままリーフ実装まで展開します。
+	// 仕様は Repository.UnWrap を参照。
 	UnWrapTyped() ([]IDFKyouTempRepository, error)
 
-	// UnWrap の契約は Repository.UnWrap を参照。
+	// UnWrap の仕様は Repository.UnWrap を参照。
 	UnWrap() ([]Repository, error)
 }

@@ -232,7 +232,7 @@ func TestMiCheckState_Values(t *testing.T) {
 		t.Errorf("UncCheck: got %q, want %q", string(UncCheck), "uncheck")
 	}
 
-	// 全列挙値が別々の文字列であること（同じ値になると絞り込みが黙って別状態を拾う）
+	// 全列挙値が別々の文字列であること（同じ値になるとエラーが出ないまま別の状態で絞り込まれる）
 	seen := map[MiCheckState]struct{}{}
 	for _, state := range []MiCheckState{All, Checked, UncCheck} {
 		if _, exist := seen[state]; exist {
@@ -245,10 +245,10 @@ func TestMiCheckState_Values(t *testing.T) {
 	}
 }
 
-// MiCheckState は JSON では素の文字列であること。
+// MiCheckState は JSON ではただの文字列であること。
 // MarshalJSON が []byte を marshal していた頃は base64 になり、UnmarshalJSON が
-// 素の文字列を期待しているので往復で値が壊れていた。
-// 「往復後に非空」だけを見ると base64 のままでも通ってしまうので、元の値との一致まで見る。
+// ただの文字列を期待しているので、書き出して読み戻すと値が変わっていた。
+// 「読み戻したあと空でない」だけを見ると base64 のままでも通ってしまうので、元の値との一致まで見る。
 func TestMiCheckState_JSONRoundTrip(t *testing.T) {
 	type wrapper struct {
 		State MiCheckState `json:"state"`
@@ -294,7 +294,7 @@ func TestMiSortType_Values(t *testing.T) {
 		}
 	}
 
-	// 全列挙値が別々の文字列であること（同じ値になると並び替えが黙って別キーになる）
+	// 全列挙値が別々の文字列であること（同じ値になるとエラーが出ないまま別のキーで並び替えられる）
 	seen := map[MiSortType]struct{}{}
 	for _, tc := range tests {
 		if _, exist := seen[tc.got]; exist {
@@ -307,7 +307,7 @@ func TestMiSortType_Values(t *testing.T) {
 	}
 }
 
-// MiSortType は JSON では素の文字列であること。理由は TestMiCheckState_JSONRoundTrip と同じ。
+// MiSortType は JSON ではただの文字列であること。理由は TestMiCheckState_JSONRoundTrip と同じ。
 func TestMiSortType_JSONRoundTrip(t *testing.T) {
 	type wrapper struct {
 		Sort MiSortType `json:"sort"`
@@ -450,7 +450,7 @@ func TestFindQueryMiFields(t *testing.T) {
 		t.Errorf("MiBoardName: got %v, want %q", restored.MiBoardName, "test_board")
 	}
 	// MiCheckState / MiSortType はカスタムMarshalJSONを持つ。
-	// 素の文字列で往復し、元の値と一致すること
+	// ただの文字列として書き出され、読み戻すと元の値と一致すること
 	if restored.MiCheckState != Checked {
 		t.Errorf("MiCheckState: got %q, want %q", string(restored.MiCheckState), string(Checked))
 	}
@@ -763,7 +763,7 @@ func TestFindQuery_WithNormalizedWords(t *testing.T) {
 		t.Errorf("nil は nil のままであるべき: %#v", normalized.TimeIsNotWords)
 	}
 	if !normalized.WordsAnd {
-		t.Errorf("語以外のフィールドはそのまま写るべき")
+		t.Errorf("語以外のフィールドはそのままコピーされるべき")
 	}
 
 	// 元の query とスライスは触らない
@@ -778,7 +778,7 @@ func TestFindQuery_WithNormalizedWords(t *testing.T) {
 	}
 }
 
-// 検索文は前後の空白を落とす。空白だけなら「まだ書いていない」なので nil（未使用）に揃える。
+// 検索文は前後の空白を取り除く。空白だけなら「まだ書いていない」なので nil（未使用）に揃える。
 func TestFindQuery_SemanticText(t *testing.T) {
 	for _, c := range []struct {
 		text string
@@ -806,7 +806,7 @@ func TestFindQuery_SemanticText(t *testing.T) {
 	}
 }
 
-// 語がすべて空になっても、フィルタ有効（非nil）のまま「語なし=素通し」になる。
+// 語がすべて空になっても、フィルタ有効（非nil）のまま「語なし=絞り込まない」になる。
 func TestFindQuery_WithNormalizedWords_AllEmptyStaysEnabled(t *testing.T) {
 	q := &FindQuery{Words: []string{"", " "}, NotWords: []string{"　"}}
 	n := q.WithNormalizedWords()
@@ -814,6 +814,6 @@ func TestFindQuery_WithNormalizedWords_AllEmptyStaysEnabled(t *testing.T) {
 		t.Errorf("全部空なら非nilの空スライスになるべき: Words=%#v NotWords=%#v", n.Words, n.NotWords)
 	}
 	if !n.HasWordFilter() {
-		t.Errorf("非nilなのでフィルタは有効のまま（SQL条件なし=素通し）であるべき")
+		t.Errorf("非nilなのでフィルタは有効のまま（SQL条件なし=絞り込まない）であるべき")
 	}
 }

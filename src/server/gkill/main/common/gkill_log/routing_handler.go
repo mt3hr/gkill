@@ -10,7 +10,7 @@ import (
 // - split（レベル別）
 // - merged（統合）
 // - stdout mirror
-// に複製して流す
+// にコピーして渡す
 type routingHandler struct {
 	r *Router
 
@@ -127,7 +127,7 @@ func (h *routingHandler) WithGroup(name string) slog.Handler {
 }
 
 // rec.Level は TraceSQL/Trace/Debug/Info/Warn/Error 以外も来得る。
-// splitは「最も近いバケット」に寄せる（運用上扱いやすい）。
+// splitは「最も近いバケット」に入れる（運用上扱いやすい）。
 func normalizeSplitLevel(l slog.Level) slog.Level {
 	switch {
 	case l <= TraceSQL:

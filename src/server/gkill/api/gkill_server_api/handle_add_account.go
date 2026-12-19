@@ -27,7 +27,7 @@ import (
 // 利用者は /set_new_password で自分でパスワードを決めることになります。
 // ユーザIDはキャッシュディレクトリ名にそのまま使われるため、
 // account.IsValidUserID を満たさない文字列は拒否します。
-// DoInitializeが真なら、利用者データディレクトリと既定のリポジトリファイル一式も作成します。
+// DoInitializeが true なら、利用者データディレクトリとデフォルトのリポジトリファイル一式も作成します。
 func (g *GkillServerAPI) HandleAddAccount(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	request := &req_res.AddAccountRequest{}
@@ -123,7 +123,7 @@ func (g *GkillServerAPI) HandleAddAccount(w http.ResponseWriter, r *http.Request
 
 	// アカウント情報を追加
 	defaultApplicationConfig := user_config.GetDefaultApplicationConfig(request.AccountInfo.UserID, device)
-	// 新しいアカウントは記録ビューから始める（ADR-0423）。既定値そのものを変えない理由は NewAccountDefaultPage のコメント
+	// 新しいアカウントは記録ビューから始める（ADR-0423）。デフォルト値そのものを変えない理由は NewAccountDefaultPage のコメント
 	defaultApplicationConfig.DefaultPage = user_config.NewAccountDefaultPage
 	_, err = g.GkillDAOManager.ConfigDAOs.ApplicationConfigDAO.AddApplicationConfig(r.Context(), defaultApplicationConfig)
 	if err != nil {
@@ -146,7 +146,7 @@ func (g *GkillServerAPI) HandleAddAccount(w http.ResponseWriter, r *http.Request
 		IsEnable:                     request.AccountInfo.IsEnable,
 		PasswordResetToken:           &passwordResetToken,
 		PasswordResetTokenExpiration: &passwordResetTokenExpiration,
-		// 作るときは印なし。付けるのは /api/update_account_passwordless_local_login（ADR-0715）
+		// 作るときはフラグなし。付けるのは /api/update_account_passwordless_local_login（ADR-0715）
 		AllowPasswordlessLocalLogin: false,
 	}
 	_, err = g.GkillDAOManager.ConfigDAOs.AccountDAO.AddAccount(r.Context(), account)

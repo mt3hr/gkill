@@ -7,8 +7,8 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// Skills 拡張で配る形（ADR-0640）。実物の gkill_server と繋いで digest まで照合するテストは
-// gkill_server_api の handle_skill_mcp_test.go。ここでは写し方と、配らないものの線引きを見る。
+// Skills 拡張で配る形（ADR-0640）。実際の gkill_server とつないで digest まで比べるテストは
+// gkill_server_api の handle_skill_mcp_test.go。ここでは変換の仕方と、何を配らないかを見る。
 
 const testDigest = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
@@ -100,7 +100,7 @@ func TestSkillsGetAndRead(t *testing.T) {
 		expectEqual(t, text, arr(obj("uri", "skill://weekly/SKILL.md", "mimeType", "text/markdown", "text", "\ufeffa\n")))
 		blob := arrAt(t, modernCall(t, server, modernBody("resources/read", `"uri":"skill://weekly/assets/logo.png"`)), "result", "contents")
 		expectEqual(t, blob, arr(obj("uri", "skill://weekly/assets/logo.png", "mimeType", "image/png", "blob", "iVBORw0KGgo=")))
-		// 既定の max_file_bytes（8 MiB）だと、一覧に載るのに読めないファイルが出る
+		// デフォルトの max_file_bytes（8 MiB）だと、一覧に載るのに読めないファイルが出る
 		expectEqual(t, client.calls[0].Body.Value("max_bytes"), maxSkillTotalBytes)
 	})
 
@@ -130,7 +130,7 @@ func TestSkillsGetAndRead(t *testing.T) {
 		expectEqual(t, errorCode(t, modernCall(t, server, modernBody("skills/get", ""))), codeInvalidParams)
 	})
 
-	t.Run("壊れたスキルを名指しで聞かれたら理由を返す", func(t *testing.T) {
+	t.Run("内容が不正なスキルを名前を指定して聞かれたら理由を返す", func(t *testing.T) {
 		client, server := setup()
 		broken := manifestSkill("weekly", nil)
 		broken.Set("invalid_reason", "description is empty")

@@ -328,11 +328,11 @@ func TestStatement_LantanaWithRelatedTime(t *testing.T) {
 // TestStatement_LantanaFromWearOS は Wear OS のウォッチアプリが実際に送る文字列を固定する。
 //
 // 対の実装: src/wear_os/watch_app/.../data/LantanaKftl.kt の buildLantanaKftlText。
-// ここが守るのは次の3点で、どれも破れてもサーバは 200 を返し、記録だけが黙って変わる:
+// ここが守るのは次の3点で、どれが崩れてもサーバは 200 を返し、エラーも出ずに記録だけが変わる:
 //   - ASCII プレフィックス "?" / "/mood" が日本語版と同じ行として解釈されること
 //     （外れると気分値ではなく Kmemo が2件書かれる）
 //   - 関連時刻が "yyyy-MM-dd HH:mm:ss" で読めること
-//     （dateFormats にオフセット付き ISO8601 は無い。付けると行エラーで送信全体が落ちる）
+//     （dateFormats にオフセット付き ISO8601 は無い。付けると行エラーで送信全体が失敗する）
 //   - 関連時刻の行が Lantana へ引き継がれ、余分なリクエストが残らないこと
 func TestStatement_LantanaFromWearOS(t *testing.T) {
 	text := "?2026-09-10 14:32:05\n/mood\n7"
@@ -367,7 +367,7 @@ func TestStatement_LantanaFromWearOS(t *testing.T) {
 }
 
 // TestStatement_LantanaFromWearOSRejectsOutOfRangeMood は、ウォッチ側の検査をすり抜けた
-// 範囲外の気分値をサーバが行エラーにすることを確かめる（黙って保存しない）。
+// 範囲外の気分値をサーバが行エラーにすることを確かめる（エラーを出さずに保存しない）。
 func TestStatement_LantanaFromWearOSRejectsOutOfRangeMood(t *testing.T) {
 	lines := helperGenerateLines(t, "?2026-09-10 14:32:05\n/mood\n11")
 	requestMap := NewKFTLRequestMap()
@@ -989,7 +989,7 @@ func TestApply_AsciiMiEstimateEndTime(t *testing.T) {
 
 func TestApply_NlogTitleAmountMismatch(t *testing.T) {
 	// 2 titles + 1 amount。支払いは1組ずつ別リクエストになるので行の解釈は2件通り、
-	// 金額の無い支払いは DoRequest で弾かれる(黙って切り詰めると取りこぼしになる)
+	// 金額の無い支払いは DoRequest でエラーになる(エラーを出さずに切り詰めると取りこぼしになる)
 	text := "ーん\nTestShop\nTitle1\n100\nTitle2"
 	requestMap, err := helperApplyToRequestMapAllowError(t, text)
 	if err != nil {
@@ -1320,10 +1320,10 @@ func TestApply_JapaneseTimeIsTimes(t *testing.T) {
 // `ーみ` ブロックの中のタグ行が項目の位置を消費しないことを固定する。
 //
 // 以前は `/mi` の後の5行が無条件に位置で消費されており、
-// `#tag` と書くと丸ごと板名になってタグは付かなかった（指摘で実測）。
+// `#tag` と書くと丸ごとボード名になってタグは付かなかった（指摘で実測）。
 // エラーも警告も出ないので、読み返して初めて気付く。
 func TestStatement_MiTagDoesNotConsumeFieldPosition(t *testing.T) {
-	lines := helperGenerateLines(t, "ーみ\n。仕事\nレポートを書く\n。急ぎ\n開発板")
+	lines := helperGenerateLines(t, "ーみ\n。仕事\nレポートを書く\n。急ぎ\n開発ボード")
 	want := []string{"mi", "tag", "miTitle", "tag", "miBoardName"}
 	if len(lines) != len(want) {
 		t.Fatalf("expected %d lines, got %d", len(want), len(lines))
@@ -1340,7 +1340,7 @@ func TestStatement_MiTagDoesNotConsumeFieldPosition(t *testing.T) {
 // Mi のリクエストは ThisStatementLineTargetID をキーに request_map へ入っているので、
 // MiReKyou と違って専用のタグ行は要らず、汎用のタグ行がそのまま Mi へ付く。
 func TestApply_MiTagsGoToMi(t *testing.T) {
-	requestMap := helperApplyToRequestMap(t, "ーみ\n。仕事\nレポートを書く\n。急ぎ\n開発板")
+	requestMap := helperApplyToRequestMap(t, "ーみ\n。仕事\nレポートを書く\n。急ぎ\n開発ボード")
 	all := requestMap.All()
 	if len(all) != 1 {
 		t.Fatalf("expected 1 request, got %d", len(all))
@@ -1352,8 +1352,8 @@ func TestApply_MiTagsGoToMi(t *testing.T) {
 	if miReq.title != "レポートを書く" {
 		t.Errorf("title: expected レポートを書く, got %q", miReq.title)
 	}
-	if miReq.boardName != "開発板" {
-		t.Errorf("boardName: expected 開発板, got %q", miReq.boardName)
+	if miReq.boardName != "開発ボード" {
+		t.Errorf("boardName: expected 開発ボード, got %q", miReq.boardName)
 	}
 	tags := miReq.GetTags()
 	if len(tags) != 2 || tags[0] != "仕事" || tags[1] != "急ぎ" {
@@ -1386,7 +1386,7 @@ func TestApply_AsciiMiTagsGoToMi(t *testing.T) {
 // TestStatement_MiTextBlockDoesNotConsumeFieldPosition はテキストブロックも同様に
 // 項目の位置を消費しないことを固定する。
 func TestStatement_MiTextBlockDoesNotConsumeFieldPosition(t *testing.T) {
-	requestMap := helperApplyToRequestMap(t, "ーみ\nタスク\nーー\n詳細のメモ\nーー\n開発板")
+	requestMap := helperApplyToRequestMap(t, "ーみ\nタスク\nーー\n詳細のメモ\nーー\n開発ボード")
 	all := requestMap.All()
 	if len(all) != 1 {
 		t.Fatalf("expected 1 request, got %d", len(all))
@@ -1398,8 +1398,8 @@ func TestStatement_MiTextBlockDoesNotConsumeFieldPosition(t *testing.T) {
 	if miReq.title != "タスク" {
 		t.Errorf("title: expected タスク, got %q", miReq.title)
 	}
-	if miReq.boardName != "開発板" {
-		t.Errorf("boardName: expected 開発板, got %q", miReq.boardName)
+	if miReq.boardName != "開発ボード" {
+		t.Errorf("boardName: expected 開発ボード, got %q", miReq.boardName)
 	}
 }
 
@@ -1413,17 +1413,17 @@ func TestApply_MiEmptyLineStillConsumesPosition(t *testing.T) {
 		t.Fatalf("expected *kftlMiRequest, got %T", all[0])
 	}
 	if miReq.boardName != "" {
-		t.Errorf("空行は板名の位置を消費して空のままのはず: got %q", miReq.boardName)
+		t.Errorf("空行はボード名の位置を消費して空のままのはず: got %q", miReq.boardName)
 	}
 	if miReq.limitTime == nil {
 		t.Error("空行3つの後の 2025-01-01 が期限として読まれていない")
 	}
 }
 
-// TestApply_MiRelatedTimePrefixStillPositional は `？` を先読みで拾わない決定を固定する。
+// TestApply_MiRelatedTimePrefixStillPositional は `？` を先読みで処理しないという決定を確かめる。
 //
 // `？` は予定日時の欄では入力エラーだが、それは「その位置に来たら弾く」であって
-// 「関連時刻行へ回す」ではない。ブロックの先読みで回してしまうと、板名のような
+// 「関連時刻行へ回す」ではない。ブロックの先読みで回してしまうと、ボード名のような
 // 日時でない欄が `？` で始まる文字列を受け取れなくなる
 // （reps.Mi に RelatedTime 列は無いので、そもそも関連時刻の付け先が無い）。
 func TestApply_MiRelatedTimePrefixStillPositional(t *testing.T) {
@@ -1434,12 +1434,12 @@ func TestApply_MiRelatedTimePrefixStillPositional(t *testing.T) {
 		t.Fatalf("expected *kftlMiRequest, got %T", all[0])
 	}
 	if miReq.boardName != "?2025-01-01" {
-		t.Errorf("? は板名の位置を消費するはず: got %q", miReq.boardName)
+		t.Errorf("? はボード名の位置を消費するはず: got %q", miReq.boardName)
 	}
 }
 
 // ---------------------------------------------------------------------------
-// 2巡目の指摘: メモ帳の失敗がどれも ERR000351 の1文に畳まれ、
+// 2巡目の指摘: メモ帳の失敗がどれも ERR000351 の1文にまとめられ、
 // 何行目の何が悪いのか応答から一切分からなかった。
 // ---------------------------------------------------------------------------
 
@@ -1475,7 +1475,7 @@ func TestGenerateAndExecuteRequests_InputErrorCarriesLineNumber(t *testing.T) {
 }
 
 func TestGenerateAndExecuteRequests_CollectsEveryBadLine(t *testing.T) {
-	// 書き込み前のフェーズなので全行を評価してよい。利用者は1往復で全部直せる
+	// 書き込み前のフェーズなので全行を評価してよい。利用者は1回の送信で全部直せる
 	// （TS 側は元から複数集める設計で、Go だけが最初の1件で止まっていた）
 	stmt := &KFTLStatement{StatementText: "/mood\n99\n、\n/mood\nabc"}
 	_, err := stmt.GenerateAndExecuteRequests(
@@ -1512,7 +1512,7 @@ func TestGenerateAndExecuteRequests_LineIndexMatchesSourceLine(t *testing.T) {
 }
 
 func TestCollectKFTLInputErrors_FlattensJoinedErrors(t *testing.T) {
-	// errors.Join で束ねたものへ errors.As を直に当てると最初の1件しか拾えない
+	// errors.Join でまとめたものへ errors.As を直接使うと最初の1件しか見つけられない
 	joined := errors.Join(
 		&KFTLInputError{LineNumber: 1, Cause: errors.New("first")},
 		fmt.Errorf("wrapped: %w", &KFTLInputError{LineNumber: 3, Cause: errors.New("third")}),
@@ -1529,15 +1529,15 @@ func TestCollectKFTLInputErrors_FlattensJoinedErrors(t *testing.T) {
 func TestCollectKFTLInputErrors_ReturnsNilForServerFailure(t *testing.T) {
 	// 入力エラーが1件も無ければサーバ障害として 500 で返してよい、の判定に使う
 	if collected := CollectKFTLInputErrors(errors.New("db is down")); collected != nil {
-		t.Errorf("サーバ障害なのに入力エラーとして拾った: %v", collected)
+		t.Errorf("サーバ障害なのに入力エラーとして扱った: %v", collected)
 	}
 }
 
 func TestCollectKFTLInputErrors_SeesThroughASingleWrap(t *testing.T) {
 	// **本番で実際に取りこぼした形。** ハンドラは文脈を足すために
-	// fmt.Errorf("...: %w", err) で束ねたエラーをもう一度包む。
-	// 単段の Unwrap を辿らないと errors.As が最初の1件しか拾わず、
-	// 「全行ぶん集める」が黙って1件に戻る（単体テストは包む前の値を渡していたので通っていた）。
+	// fmt.Errorf("...: %w", err) でまとめたエラーをもう一度包む。
+	// 1件を返す Unwrap もたどらないと errors.As が最初の1件しか見つけず、
+	// 「全行ぶん集める」が、気づかないうちに1件に戻る（単体テストは包む前の値を渡していたので通っていた）。
 	joined := errors.Join(
 		&KFTLInputError{LineNumber: 2, Cause: errors.New("out of range")},
 		&KFTLInputError{LineNumber: 5, Cause: errors.New("not a number")},
@@ -1563,7 +1563,7 @@ func TestCollectKFTLInputErrors_DoesNotDoubleCountNestedInputErrors(t *testing.T
 }
 
 func TestGenerateAndExecuteRequests_ReportsEveryBadLineThroughTheHandlerPath(t *testing.T) {
-	// 実行 → 包む → 集める、という本番と同じ順で辿れること
+	// 実行 → 包む → 集める、という本番と同じ順でたどれること
 	stmt := &KFTLStatement{StatementText: "/mood\n99\n、\n/mood\nabc"}
 	_, err := stmt.GenerateAndExecuteRequests(
 		context.Background(),
@@ -1583,11 +1583,11 @@ func TestGenerateAndExecuteRequests_ReportsEveryBadLineThroughTheHandlerPath(t *
 // ─── 引数の書き方の間違いを、書き込む前に行別エラーにする ─────────────────────
 //
 // 実利用レビューで、書式を間違えても何も言われないまま
-// 「壊れたデータが書かれる」「無言で0件になる」の2通りに分かれることが分かった。
-// どちらも利用者からは原因が見えない。ADR-0502 の行別エラーへ倒す。
+// 「誤ったデータが書かれる」「警告も出さずに0件になる」の2通りに分かれることが分かった。
+// どちらも利用者からは原因が見えない。ADR-0502 の行別エラーとして扱う。
 
 // helperSubmitExpectingInputErrors は入力エラーを期待して1回実行する。
-// 行をリクエストへ適用するフェーズで落ちるので、リポジトリは空で足りる。
+// 行をリクエストへ適用するフェーズで失敗するので、リポジトリは空で足りる。
 func helperSubmitExpectingInputErrors(t *testing.T, text string) []*KFTLInputError {
 	t.Helper()
 	stmt := &KFTLStatement{StatementText: text}
@@ -1600,7 +1600,7 @@ func helperSubmitExpectingInputErrors(t *testing.T, text string) []*KFTLInputErr
 	if err == nil {
 		t.Fatalf("エラーにならなかった: %q", text)
 	}
-	// 適用フェーズで落ちる＝まだ1バイトも書いていない
+	// 適用フェーズで失敗する＝まだ1バイトも書いていない
 	if len(created) != 0 {
 		t.Errorf("書き込み前に失敗したのに created = %v", created)
 	}
@@ -1613,8 +1613,8 @@ func helperSubmitExpectingInputErrors(t *testing.T, text string) []*KFTLInputErr
 
 // 値の行が無いまま終わったら、ゼロ値を書かずにエラーにする。
 //
-// **これを外すと `/mood` 単独で気分値0(最低)の記録が黙って1件書かれる。**
-// `/num` 単独はタイトルも数値も空の数値記録を書く。他は無言で0件だった。
+// **これを外すと `/mood` 単独で気分値0(最低)の記録が、エラーも出ずに1件書かれる。**
+// `/num` 単独はタイトルも数値も空の数値記録を書く。他は警告も出さずに0件だった。
 func TestStatement_PrefixWithoutValueLineIsInputError(t *testing.T) {
 	for _, text := range []string{"/mood", "/num", "/expense", "/url", "/mi", "/start", "/timeis"} {
 		t.Run(text, func(t *testing.T) {
@@ -1642,7 +1642,7 @@ func TestStatement_JapanesePrefixWithoutValueLineIsInputError(t *testing.T) {
 // 旧 Web（TS）は「内容がないメモの保存がスキップされました」で tx を捨てていたので、
 // `メモ`,`、`,空行 のように前に正しい記録があっても1件も書かれなかった。Go でも同じ ——
 // validateRequestContents は prepareRequests の中（1バイトも書く前）なので created は空。
-// 2026-09-15 までは DoRequest が空の kmemo だけを黙って飛ばし、先頭のメモは書かれていた。
+// 2026-09-15 までは DoRequest が空の kmemo だけを、エラーも出さずに飛ばし、先頭のメモは書かれていた。
 func TestStatement_BlankRecordAbortsWholeSubmissionBeforeWriting(t *testing.T) {
 	cases := []struct {
 		text      string
@@ -1667,7 +1667,7 @@ func TestStatement_BlankRecordAbortsWholeSubmissionBeforeWriting(t *testing.T) {
 // プレフィックスと値を同じ行に書いたらエラーにする。
 //
 // プレフィックスの判定は完全一致なので `/mood 8` は「/mood ではない行」として
-// 本文へ落ち、**気分記録のつもりが本文「/mood 8」のメモ1件**になっていた。
+// 本文として扱われ、**気分記録のつもりが本文「/mood 8」のメモ1件**になっていた。
 func TestStatement_PrefixWithArgumentOnSameLineIsInputError(t *testing.T) {
 	for _, text := range []string{"/mood 8", "/num 42", "/mi 買い物", "ーら 8"} {
 		t.Run(text, func(t *testing.T) {
@@ -1696,16 +1696,16 @@ func TestStatement_PrefixOnOwnLineStillWorks(t *testing.T) {
 	}
 }
 
-// 本文として正当な行を巻き込まないこと。
+// 本文として正当な行まで誤ってエラーにしないこと。
 //
-// タグ(#)と関連時刻(?)は**前方一致**で受理する設計なので、
-// 「# 見出し」や「? を含む英文」をここで弾くと既存の書き方が壊れる。
+// タグ(#)と関連時刻(?)は**前方一致**で受け付ける設計なので、
+// 「# 見出し」や「? を含む英文」をここで弾くと既存の書き方が使えなくなる。
 // 空白を挟まない別の語（/mine）も本文のまま通す。
 func TestStatement_PrefixDetectionDoesNotCatchOrdinaryText(t *testing.T) {
 	for _, lineText := range []string{
 		"/mine is better",  // プレフィックスではない語
 		"/moodiness",       // 空白が無い
-		"# 見出し",            // タグは前方一致で受理する
+		"# 見出し",            // タグは前方一致で受け付ける
 		"? what happened",  // 関連時刻も前方一致
 		"see /mood for it", // 行頭ではない
 		"/mood",            // 単独は別の検査の担当（ここでは咎めない）
@@ -1717,7 +1717,7 @@ func TestStatement_PrefixDetectionDoesNotCatchOrdinaryText(t *testing.T) {
 }
 
 // 長いプレフィックスを先に見ること。短い側から見ると `/end?` が
-// 「/end に引数 ? を付けた行」に化ける。
+// 「/end に引数 ? を付けた行」と誤って解釈される。
 func TestStatement_PrefixDetectionPrefersLongestPrefix(t *testing.T) {
 	if _, ok := prefixWrittenWithArgument("/end?"); ok {
 		t.Error("/end? を「/end + 引数」と誤検出した")

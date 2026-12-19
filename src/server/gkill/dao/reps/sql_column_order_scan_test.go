@@ -14,19 +14,19 @@ import (
 
 // sql_column_order_scan_test.go は、SQL に書いた列の順と、Go 側で値を受け渡す順の食い違いをソースから探す。
 //
-//   - SELECT の射影の列順 と rows.Scan の引数の順
+//   - SELECT で取得する列の順 と rows.Scan の引数の順
 //   - INSERT の列リスト と 引数（[]any{...} / ExecContext の可変長引数）の順
 //
-// SQLite は列の数さえ合っていればエラーも警告も出さないので、順がずれると値が別の列へ黙って入る。
-// 通知・リポストの実 rep とキャッシュ版（読むたびに作成者と作成端末が入れ替わる）、Mi の temp rep、
+// SQLite は列の数さえ合っていればエラーも警告も出さないので、順がずれると値が別の列へ入ってしまう。
+// 通知・リポストの実 rep とキャッシュ実装（読むたびに作成者と作成端末が入れ替わる）、Mi の temp rep、
 // ファイルの記録の temp rep（INSERT で作成者と作成端末が入れ替わり、連鎖削除のたびに実 rep へ確定する）と
-// 同じ形が続けて見つかったので、書いた時点で落とす。振る舞いは audit_fields_all_layers_test.go が固定する。
+// 同じ形が続けて見つかったので、書いた時点で失敗させる。振る舞いは audit_fields_all_layers_test.go が確かめる。
 //
-// 照合するのは「両側とも作成・更新の欄や ID などの決まった名前」の位置だけ（sqlScanMetaNames）。
+// 比べるのは「両側とも作成・更新の欄や ID などの決まった名前」の位置だけ（sqlScanMetaNames）。
 // 名前で判断できない位置（定数・now・型固有の欄）は見ない。構築関数でプリペアして構造体の欄に持ち、
-// 別の関数で実行する文（キャッシュ版の追加など）も、欄名を通して辿る。
+// 別の関数で実行する文（キャッシュ実装の追加など）も、欄名を通して対応を調べる。
 
-// sqlScanMetaNames は照合する名前（小文字・アンダースコア抜き・末尾の str / unix を落とした形）。
+// sqlScanMetaNames は比べる名前（小文字・アンダースコア抜き・末尾の str / unix を除いた形）。
 var sqlScanMetaNames = map[string]bool{
 	"createtime": true, "createapp": true, "createdevice": true, "createuser": true,
 	"updatetime": true, "updateapp": true, "updatedevice": true, "updateuser": true,
@@ -56,7 +56,7 @@ func sqlScanMismatches(columns []string, args []string) []string {
 	return mismatches
 }
 
-// foldSQLString は文字列リテラルと + の連結を1本の文字列へ畳む。リテラルでない項（表名の QuoteIdent など）は
+// foldSQLString は文字列リテラルと + の連結を1本の文字列へまとめる。リテラルでない部分（表名の QuoteIdent など）は
 // " __X__ " に置き換える。リテラルを1つも含まなければ false。
 func foldSQLString(expr ast.Expr) (string, bool) {
 	switch e := expr.(type) {
@@ -108,7 +108,7 @@ func sqlScanValueName(expr ast.Expr) string {
 	case *ast.CallExpr:
 		if sel, ok := e.Fun.(*ast.SelectorExpr); ok {
 			if _, isPkg := sel.X.(*ast.Ident); !isPkg || len(e.Args) == 0 {
-				// メソッド呼び出し（x.CreateTime.Format(...)）は受け手の名前
+				// メソッド呼び出し（x.CreateTime.Format(...)）はレシーバーの名前
 				return sqlScanValueName(sel.X)
 			}
 		}
@@ -223,7 +223,7 @@ func hasSQLScanMetaColumn(columns []string) bool {
 // sqlScanFunc は関数1つから集めたもの。
 type sqlScanFunc struct {
 	name     string
-	sqls     []string            // 畳んだ SQL
+	sqls     []string            // まとめた SQL
 	sqlVars  map[string]string   // 変数名 → SQL（最後の代入）
 	scans    [][]string          // rows.Scan の引数名
 	argLists [][]string          // []any{...} と Exec / Query の引数名
@@ -366,8 +366,8 @@ func collectSQLScanFunc(fn *ast.FuncDecl, stmtVarSQL map[string]string, stmtFiel
 }
 
 type sqlScanStats struct {
-	selects int // 照合できた SELECT の射影（作成・更新の欄などを含むもの）
-	inserts int // 照合できた INSERT
+	selects int // 比較できた SELECT の列の一覧（作成・更新の欄などを含むもの）
+	inserts int // 比較できた INSERT
 }
 
 // checkSQLScanAgainst は列名を同じ長さの候補と比べる。候補が無ければ checked=false。
@@ -389,7 +389,7 @@ func checkSQLScanAgainst(columns []string, candidates [][]string) (checked bool,
 	return checked, mismatches
 }
 
-// scanSQLColumnOrder は dir 直下の Go ファイル（テストを除く）を走査して違反を返す。
+// scanSQLColumnOrder は dir 直下の Go ファイル（テストを除く）をスキャンして違反を返す。
 func scanSQLColumnOrder(t *testing.T, dir string) ([]string, sqlScanStats, int) {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -484,30 +484,30 @@ func scanSQLColumnOrder(t *testing.T, dir string) ([]string, sqlScanStats, int) 
 	return violations, stats, scannedFiles
 }
 
-// TestSQLColumnOrderMatchesGoOrder は dao/reps と dao/reps/cache の SQL を走査し、列の順と
-// Scan / 引数の順の食い違いが復活したら落とす。
+// TestSQLColumnOrderMatchesGoOrder は dao/reps と dao/reps/cache の SQL をスキャンし、列の順と
+// Scan / 引数の順の食い違いがまた現れたら失敗させる。
 func TestSQLColumnOrderMatchesGoOrder(t *testing.T) {
 	total := sqlScanStats{}
 	for _, dir := range []string{".", "cache"} {
 		violations, stats, scannedFiles := scanSQLColumnOrder(t, dir)
 		if scannedFiles == 0 {
-			t.Fatalf("%s で走査できた Go ファイルが0件。カレントディレクトリの指定が間違っている可能性がある", dir)
+			t.Fatalf("%s でスキャンできた Go ファイルが0件。カレントディレクトリの指定が間違っている可能性がある", dir)
 		}
 		if len(violations) != 0 {
-			t.Errorf("%s: SQL の列順と Go 側の順が食い違っている（SQLite はエラーを出さずに別の列へ入れる）:\n  %s", dir, strings.Join(violations, "\n  "))
+			t.Errorf("%s: SQL の列順と Go 側の順が食い違っている（SQLite はエラーも出さず別の列へ入れる）:\n  %s", dir, strings.Join(violations, "\n  "))
 		}
 		total.selects += stats.selects
 		total.inserts += stats.inserts
 	}
-	t.Logf("照合した文: SELECT 射影 %d / INSERT %d", total.selects, total.inserts)
-	// 照合が空振りして「違反なし」で通るのを防ぐ。下限は実測（テスト由来: SELECT 射影 250 / INSERT 53）から少し下げた値。
-	// 文を足して増えるのはよい。大きく減ったら、走査の取りこぼし（書き方が変わって辿れなくなった）を疑う。
+	t.Logf("比較した文: SELECT の列の一覧 %d / INSERT %d", total.selects, total.inserts)
+	// 比較できた文が無いまま「違反なし」で通るのを防ぐ。下限は実測（テスト由来: SELECT の列の一覧 250 / INSERT 53）から少し下げた値。
+	// 文を足して増えるのはよい。大きく減ったら、スキャンの取りこぼし（書き方が変わって対応を調べられなくなった）を疑う。
 	if total.selects < 240 || total.inserts < 50 {
-		t.Fatalf("照合できた文が少なすぎる: SELECT 射影 %d / INSERT %d（走査が文を辿れなくなっていないか）", total.selects, total.inserts)
+		t.Fatalf("比較できた文が少なすぎる: SELECT の列の一覧 %d / INSERT %d（スキャンが文を調べられなくなっていないか）", total.selects, total.inserts)
 	}
 }
 
-// TestSQLColumnOrderScanDetectsSwaps は、走査が実際に入れ替わりを見つけることを合成ソースで確かめる。
+// TestSQLColumnOrderScanDetectsSwaps は、スキャンが実際に入れ替わりを見つけることを合成ソースで確かめる。
 func TestSQLColumnOrderScanDetectsSwaps(t *testing.T) {
 	dir := t.TempDir()
 	src := "package fixture\n\n" +
@@ -551,6 +551,6 @@ func TestSQLColumnOrderScanDetectsSwaps(t *testing.T) {
 		}
 	}
 	if stats.selects != 2 || stats.inserts != 3 {
-		t.Errorf("照合した文 = SELECT %d / INSERT %d, want 2 / 3", stats.selects, stats.inserts)
+		t.Errorf("比較した文 = SELECT %d / INSERT %d, want 2 / 3", stats.selects, stats.inserts)
 	}
 }

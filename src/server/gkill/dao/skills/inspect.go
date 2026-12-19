@@ -11,11 +11,11 @@ import (
 )
 
 // revisionHexLength は revision に使う SHA-256 の hex の桁数。
-// 楽観ロックの照合に使うだけなので、AI が引数に書き写しやすい長さに切る。
+// 楽観ロックの比較に使うだけなので、AI が引数にコピーしやすい長さに切る。
 const revisionHexLength = 16
 
 // DigestOf は中身の SHA-256 を "sha256:<hex 64桁>" で返す（MCP の Skills 拡張の形）。
-// revision と違って切り詰めない。受け取った側が中身の照合に使う。
+// revision と違って切り詰めない。受け取った側が中身の確認に使う。
 func DigestOf(content []byte) string {
 	return formatDigest(sha256.Sum256(content))
 }
@@ -43,7 +43,7 @@ type inspection struct {
 	size     int64
 }
 
-// inspectFile はファイルを流し読みして revision とテキスト判定を求める（中身は保持しない）。
+// inspectFile はファイルを先頭から順に読んで revision とテキスト判定を求める（中身は保持しない）。
 func inspectFile(path string) (inspection, error) {
 	file, err := os.Open(path)
 	if err != nil {

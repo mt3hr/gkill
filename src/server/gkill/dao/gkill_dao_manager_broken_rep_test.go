@@ -1,11 +1,11 @@
 package dao
 
-// 索引DB(gkill_id.db)が壊れたrepがあるときの GetRepositories の振る舞い。
+// 索引DB(gkill_id.db)が破損したrepがあるときの GetRepositories の振る舞い。
 //
 // 本番で USB接続ディスク上の gkill_id.db が SQLITE_CORRUPT になり、
 // rep 1本の破損でそのユーザの全APIが500になった。そのときエラー文に出たのは
 // 「error at create gkill meta info table: database disk image is malformed」だけで、
-// **rep名もパスも載っていなかったため、ログから壊れたrepを特定できなかった**。
+// **rep名もパスも載っていなかったため、ログから破損したrepを特定できなかった**。
 // 実機へADBで接続して1本ずつ integrity_check を回すまで分からなかった。
 
 import (
@@ -25,12 +25,12 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// writeCorruptSQLiteFile は「SQLiteのDBではあるが壊れている」ファイルを作る。
+// writeCorruptSQLiteFile は「SQLiteのDBではあるが破損している」ファイルを作る。
 //
-// **ゴミを書くだけでは足りない。** 先頭のマジック "SQLite format 3\0" が無いと
+// **でたらめな内容を書くだけでは足りない。** 先頭のマジック "SQLite format 3\0" が無いと
 // SQLITE_NOTADB(26。file is not a database)になり、実障害で起きた
 // SQLITE_CORRUPT(11。database disk image is malformed)とは別経路のテストになってしまう。
-// 正規のDBを作ってから、先頭100バイトのファイルヘッダだけを残して以降を潰すと、
+// 正規のDBを作ってから、先頭100バイトのファイルヘッダだけを残して以降を上書きして破損させると、
 // sqlite_master の解析で SQLITE_CORRUPT になる。
 func writeCorruptSQLiteFile(t *testing.T, path string) {
 	t.Helper()
@@ -43,7 +43,7 @@ func writeCorruptSQLiteFile(t *testing.T, path string) {
 	if err != nil {
 		t.Fatalf("sql.Open failed: %v", err)
 	}
-	// ページを増やしておく。1ページしか無いと潰す先が無い
+	// ページを増やしておく。1ページしか無いと上書きする先が無い
 	for _, ddl := range []string{
 		`CREATE TABLE T1(A, B, C)`,
 		`CREATE TABLE T2(A, B, C)`,
@@ -69,7 +69,7 @@ func writeCorruptSQLiteFile(t *testing.T, path string) {
 		t.Fatalf("ReadFile failed: %v", err)
 	}
 	if len(raw) <= 100 {
-		t.Fatalf("仕込んだDBが小さすぎる: %d バイト", len(raw))
+		t.Fatalf("用意したDBが小さすぎる: %d バイト", len(raw))
 	}
 	// ファイルヘッダ(先頭100バイト)は正規のまま残す
 	for i := 100; i < len(raw); i++ {
@@ -80,10 +80,10 @@ func writeCorruptSQLiteFile(t *testing.T, path string) {
 	}
 }
 
-// setupBrokenRepTest は壊れた索引DBを持つdirectory repを含むrep定義一式を作る。
+// setupBrokenRepTest は破損した索引DBを持つdirectory repを含むrep定義一式を作る。
 //
-// useToWrite が false なら読み取り専用のrepを1本足してそれを壊す（切り離しの対象）。
-// true なら書き込み先repそのものを壊す（切り離してはいけない対象）。
+// useToWrite が false なら読み取り専用のrepを1本足してそれを破損させる（切り離しの対象）。
+// true なら書き込み先repそのものを破損させる（切り離してはいけない対象）。
 func setupBrokenRepTest(t *testing.T, brokenRepDirName string, useToWrite bool) (*GkillDAOManager, string, string, string) {
 	t.Helper()
 
@@ -108,7 +108,7 @@ func setupBrokenRepTest(t *testing.T, brokenRepDirName string, useToWrite bool) 
 	repositoriesDefine := writeRepositoriesForTest(t, userID, device, dataDir)
 
 	if useToWrite {
-		// writeRepositoriesForTest が作る書き込み先の directory rep(dataDir/Files)を壊す
+		// writeRepositoriesForTest が作る書き込み先の directory rep(dataDir/Files)を破損させる
 		writeCorruptSQLiteFile(t, filepath.Join(dataDir, "Files", ".gkill", "gkill_id.db"))
 	} else {
 		brokenDir := filepath.Join(dataDir, brokenRepDirName)
@@ -137,7 +137,7 @@ func setupBrokenRepTest(t *testing.T, brokenRepDirName string, useToWrite bool) 
 //
 // GetRepositories は通知ループ（GkillNotificator）のゴルーチンを起動し、
 // そのゴルーチンはテストが検査している間も slog（差し替えた出力先）へ書き続ける。
-// 素の bytes.Buffer だと通知側の Write とテスト側の String が競合し、
+// bytes.Buffer をそのまま使うと通知側の Write とテスト側の String が競合し、
 // CI の `go test -race ./gkill/dao/...` で実際にデータレースとして検出された。
 type syncLogBuffer struct {
 	mu     sync.Mutex
@@ -187,7 +187,7 @@ func findBrokenRepLogRecords(t *testing.T, buffer *syncLogBuffer, message string
 	return records
 }
 
-// 読み取り専用のrepが壊れていても、その1本だけ切り離して残りで動くこと。
+// 読み取り専用のrepが破損していても、その1本だけ切り離して残りで動くこと。
 //
 // これが崩れると、rep 1本の物理障害でそのユーザの全APIがERR000018になり、
 // 設定画面すら開けず自力復旧の手段が残らない（実際にそうなった）。
@@ -213,12 +213,12 @@ func TestGetRepositoriesDetachesBrokenReadOnlyRep(t *testing.T) {
 		t.Error("切り離しの原因が記録されていない")
 	}
 
-	// 健全なrepは残っていること（切り離しで全部落ちていないか）
+	// 健全なrepは残っていること（切り離しで全部使えなくなっていないか）
 	if len(repositories.IDFKyouReps) == 0 {
 		t.Error("健全なdirectory repまで消えている")
 	}
 
-	// **黙って落とさない**ことがこの機能の前提（ADR-0208の却下を満たす条件）。
+	// **何も知らせずに除外しない**ことがこの機能の前提（ADR-0208の却下理由を満たす条件）。
 	// 記録が空なら、利用者は一覧から消えたrepに気付けない
 	if repositories.LoadFailureError() == nil {
 		t.Error("LoadFailureErrorがnil。切り離しの原因がログにも診断にも出せない")
@@ -295,26 +295,26 @@ func TestGetRepositoriesDoesNotLogDetachedSummaryWhenHealthy(t *testing.T) {
 	}
 }
 
-// 書き込み先repが壊れているときは、切り離さず全体を失敗させること。
+// 書き込み先repが破損しているときは、切り離さず全体を失敗させること。
 //
 // 切り離すと WriteXxxRep が nil のまま書き込み経路へ入り、nilポインタ参照でpanicする。
-// commit_txはDBトランザクションではないので、途中で落ちると
-// 「Kyou本体だけ書けてタグと本文が落ちた」状態が残る。500で止まる方がまだまし。
+// commit_txはDBトランザクションではないので、途中で失敗すると
+// 「Kyou本体だけ書けてタグと本文が抜けた」状態が残る。500で止まる方がまだまし。
 //
-// あわせて、エラーにどのrepが壊れたのかが載っていることも見る。
+// あわせて、エラーにどのrepが破損したのかが載っていることも見る。
 // 載っていないと実機のログにはSQLiteの文言しか残らず、repを1本ずつ当たるしかなくなる。
 func TestGetRepositoriesFailsWhenWriteRepIsBroken(t *testing.T) {
 	manager, userID, device, _ := setupBrokenRepTest(t, "", true)
 
 	_, err := manager.GetRepositories(userID, device)
 	if err == nil {
-		t.Fatal("書き込み先repが壊れているのにGetRepositoriesが成功している")
+		t.Fatal("書き込み先repが破損しているのにGetRepositoriesが成功している")
 	}
 
 	got := err.Error()
 	for _, want := range []string{"Files", "directory"} {
 		if !strings.Contains(got, want) {
-			t.Errorf("エラーに %q が含まれていない。どのrepが壊れたか特定できない: %s", want, got)
+			t.Errorf("エラーに %q が含まれていない。どのrepが破損したか特定できない: %s", want, got)
 		}
 	}
 }
@@ -322,20 +322,20 @@ func TestGetRepositoriesFailsWhenWriteRepIsBroken(t *testing.T) {
 // 構築に失敗したとき、そこまでに開いたrepのDBハンドルが閉じられていること。
 //
 // 閉じないと、失敗した結果はキャッシュされない(storeRepositoriesは成功時のみ)ため
-// リクエストのたびに *sql.DB が積み上がる。Windowsでは元の .db を掴んだままになり、
-// 壊れたDBを差し替えて直すことすらできなくなる。
+// リクエストのたびに *sql.DB が積み上がる。Windowsでは元の .db を開いたままになり、
+// 破損したDBを差し替えて直すことすらできなくなる。
 //
 // 判定はファイルを消せるかで行う。Windowsでは開いたままのファイルを削除できないので
-// これで検出できる。Linux/macOSでは開いていても消せるため、この検査は素通りする。
+// これで検出できる。Linux/macOSでは開いていても消せるため、この検査は必ず通る。
 func TestGetRepositoriesClosesPartiallyBuiltRepositoriesOnFailure(t *testing.T) {
 	manager, userID, device, dataDir := setupBrokenRepTest(t, "", true)
 
 	if _, err := manager.GetRepositories(userID, device); err == nil {
-		t.Fatal("書き込み先repが壊れているのにGetRepositoriesが成功している")
+		t.Fatal("書き込み先repが破損しているのにGetRepositoriesが成功している")
 	}
 
 	if err := os.RemoveAll(dataDir); err != nil {
-		t.Errorf("構築失敗後もrepのDBハンドルが残っている(壊れたDBの差し替えができない状態): %v", err)
+		t.Errorf("構築失敗後もrepのDBハンドルが残っている(破損したDBの差し替えができない状態): %v", err)
 	}
 }
 
@@ -431,7 +431,7 @@ func TestRepNameFromDefineAgreesWithBuiltRep(t *testing.T) {
 		t.Fatalf("GetRepositories failed: %v", err)
 	}
 
-	// .dbファイルの型（拡張子を落とす規則）
+	// .dbファイルの型（拡張子を除く規則）
 	if len(repositories.KmemoReps) == 0 {
 		t.Fatal("kmemo repが読み込まれていない")
 	}

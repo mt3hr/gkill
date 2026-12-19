@@ -6,7 +6,7 @@ import (
 )
 
 // メモ帳のブックマーク（ーう）も、javascript: などの URL は入力エラーにして保存しない（ADR-0716）。
-// Web・MCP の追加（usecase）とは別の経路なので、ここで落とさないと抜け道になる。
+// Web・MCP の追加（usecase）とは別の経路なので、ここでエラーにしないと抜け道になる。
 func TestKFTLURLogValidateContentRejectsNonHTTPScheme(t *testing.T) {
 	rejected := &kftlURLogRequest{url: "javascript:alert(1)", title: "テストブックマーク"}
 	var inputErr *KFTLInputError

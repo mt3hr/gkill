@@ -11,7 +11,7 @@ import (
 )
 
 // missCountingGitRep は下層への問い合わせ回数を数える stub。
-// 「構築済みキャッシュで外れた ID を引いても下層へ落ちない」ことを、回数の不変で確かめる。
+// 「構築済みキャッシュで見つからない ID を検索しても下層へ問い合わせない」ことを、呼び出し回数が増えないことで確かめる。
 type missCountingGitRep struct {
 	dupGitRep
 	getGitCommitLogCalls  atomic.Int32
@@ -56,10 +56,10 @@ func (s *missCountingGitRep) GetKyouHistories(ctx context.Context, id string) ([
 	return []Kyou{*kyou}, nil
 }
 
-// 構築済みのキャッシュで ID が外れても、下層の生リポジトリへ落ちないこと。
+// 構築済みのキャッシュで ID が見つからなくても、下層の実リポジトリへ問い合わせないこと。
 //
 // 2026-09-16 まで「SQL で 0 件 → 下層へフォールバック」が無条件で、archived プラグインのコミット
-// （native のキャッシュに無い ID）を rykv の行ごとに引かれるたびに十数リポジトリの git log 全走査が走り、
+// （native のキャッシュに無い ID）を rykv の行ごとに引かれるたびに十数リポジトリの git log 全件スキャンが走り、
 // 1 行あたり秒単位×多コアでサーバが飽和していた（ADR-0221）。
 // フォールバックが許されるのは「まだ構築していない」「バックグラウンド構築中」のときだけ。
 func TestGitCommitLogCachedBuiltCacheDoesNotFallBackOnMiss(t *testing.T) {
@@ -82,7 +82,7 @@ func TestGitCommitLogCachedBuiltCacheDoesNotFallBackOnMiss(t *testing.T) {
 	}
 	impl := cachedRep.(*gitCommitLogRepositoryCachedSQLite3Impl)
 
-	// 構築前: キャッシュはまだ実リポジトリを写していないので、外れた ID は下層へ聞きに行く
+	// 構築前: キャッシュはまだ実リポジトリをコピーしていないので、見つからない ID は下層へ聞きに行く
 	if _, err := impl.GetGitCommitLog(ctx, "missing", nil); err != nil {
 		t.Fatalf("GetGitCommitLog() before build error: %v", err)
 	}
@@ -126,17 +126,17 @@ func TestGitCommitLogCachedBuiltCacheDoesNotFallBackOnMiss(t *testing.T) {
 		t.Errorf("GetKyouHistories(missing) len = %d, want 0", len(histories))
 	}
 	if got := stub.getGitCommitLogCalls.Load(); got != 1 {
-		t.Errorf("構築済みなのに GetGitCommitLog が下層へ落ちた: calls = %d, want 1", got)
+		t.Errorf("構築済みなのに GetGitCommitLog が下層へ問い合わせた: calls = %d, want 1", got)
 	}
 	if got := stub.getKyouCalls.Load(); got != 0 {
-		t.Errorf("構築済みなのに GetKyou が下層へ落ちた: calls = %d, want 0", got)
+		t.Errorf("構築済みなのに GetKyou が下層へ問い合わせた: calls = %d, want 0", got)
 	}
 	if got := stub.getKyouHistoriesCalls.Load(); got != 0 {
-		t.Errorf("構築済みなのに GetKyouHistories が下層へ落ちた: calls = %d, want 0", got)
+		t.Errorf("構築済みなのに GetKyouHistories が下層へ問い合わせた: calls = %d, want 0", got)
 	}
 
-	// バックグラウンド構築中は従来どおり下層へ落ちる
-	// （TestGitCommitLogCachedBuildingFallbackReturnsUnderlyingData と同じ約束）
+	// バックグラウンド構築中は従来どおり下層へ問い合わせる
+	// （TestGitCommitLogCachedBuildingFallbackReturnsUnderlyingData と同じ取り決め）
 	impl.isCacheBuilding.Store(true)
 	t.Cleanup(func() { impl.isCacheBuilding.Store(false) })
 	if _, err := impl.GetGitCommitLog(ctx, "missing", nil); err != nil {
@@ -160,7 +160,7 @@ func (f *failingBuildGitRep) FindGitCommitLogByIDs(ctx context.Context, ids []st
 
 // バックグラウンド構築が失敗した回は cacheBuilt を立てない。
 // キャッシュが部分的なまま「構築済み」になると、外れた ID が「無い」で即返り（フォールバックしない）、
-// 実在するコミットが黙って消える。失敗後は従来どおり下層へ落ちる形を保つ。
+// 実在するコミットがエラーも出ずに消える。失敗後は従来どおり下層へ問い合わせる動作を保つ。
 func TestGitCommitLogCachedBackgroundBuildFailureKeepsFallback(t *testing.T) {
 	ctx := context.Background()
 	stub := &failingBuildGitRep{dupGitRep: dupGitRep{commits: []GitCommitLog{newTestGitCommit("commit-01")}}}
@@ -183,7 +183,7 @@ func TestGitCommitLogCachedBackgroundBuildFailureKeepsFallback(t *testing.T) {
 		t.Fatal("同期の構築が失敗したのに cacheBuilt が立っている")
 	}
 
-	// 初回フルリビルドをバックグラウンドへ回す設定（本番の persistent 版と同じ）でも同じ
+	// 初回フルリビルドをバックグラウンドへ回す設定（本番の persistent 実装と同じ）でも同じ
 	impl.backgroundUpdate = true
 	if err := impl.UpdateCache(ctx); err != nil {
 		t.Fatalf("UpdateCache() error: %v", err)

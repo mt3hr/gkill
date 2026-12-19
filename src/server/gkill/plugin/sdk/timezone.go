@@ -14,7 +14,7 @@ import (
 // Termux で端末のゾーンとずれた時刻（日本なら9時間前）を返していた。
 //
 // Run の最初に直すので、プラグインは time.Local を「呼ぶ時点で」読めばよい。
-// パッケージ変数に time.Local を写すと、写した時点の UTC のまま残るので注意
+// パッケージ変数に time.Local をコピーすると、コピーした時点の UTC のまま残るので注意
 // （time.Local はポインタで、直すときはポインタごと差し替える）。ADR-0319。
 
 // fixAndroidTimezone は Android で time.Local を端末のゾーン（persist.sys.timezone）に直す。

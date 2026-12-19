@@ -14,7 +14,7 @@ package mcp
 //
 // 定義を read_tools.go / write_tools.go に置かないのは、verify_docs がその2ファイルの
 // `tool("gkill_…"` を（コメントの中でも）数えて公開ツール数にするため。
-// help topic やツールの説明文でこの名前を出さないこと（help_topics_test が落ちるうえ、
+// help topic やツールの説明文でこの名前を出さないこと（help_topics_test が失敗するうえ、
 // AI に見えないツールを案内することになる）。
 
 import "github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"

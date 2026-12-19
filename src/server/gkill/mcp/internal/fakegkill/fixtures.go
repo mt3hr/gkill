@@ -1,10 +1,10 @@
 package fakegkill
 
-// 偽 gkill の固定応答。JSON 文字列のまま持ち、Node の採取と Go の再生で同じバイト列を返す。
+// モックの gkill の固定応答。JSON 文字列のまま持ち、Node の採取と Go の再生で同じバイト列を返す。
 // 利用者IDは testuser 系、パスや値はサンプル（実データを入れない）。
 
 // kyousPage1 は get_kyous_mcp の1ページ目（cursor 無し）。プラグイン・IDF 画像・IDF 文書・
-// kmemo・mi・壊れたプラグインの順。limit で先頭から切る。
+// kmemo・mi・エラーになるプラグインの順。limit で先頭から切る。
 const kyousPage1 = `[
 {"id":"plug-1","data_type":"claude_conversation","rep_name":"PluginRep","create_app":"gkill_plugin_claudeai","update_app":"gkill_plugin_claudeai","related_time":"2026-09-15T10:00:00+09:00","update_time":"2026-09-15T10:00:00+09:00","tags":["ai"],"payload":{"kind":"plugin","plugin_name":"claudeai"}},
 {"id":"k1","data_type":"kmemo","rep_name":"Kmemo_fakepc","create_app":"gkill","update_app":"gkill","related_time":"2026-09-15T09:00:00+09:00","update_time":"2026-09-15T09:00:00+09:00","tags":["日記","朝"],"texts":["補足テキスト"],"payload":{"kind":"kmemo","content":"朝のメモ \"引用\" と \\ バックスラッシュ 🍣"}},

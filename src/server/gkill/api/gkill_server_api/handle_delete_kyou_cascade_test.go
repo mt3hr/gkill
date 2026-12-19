@@ -1,7 +1,7 @@
 package gkill_server_api
 
 // /api/delete_kyou_cascade（ADR-0636）。画面の旧 TypeScript 実装（cascade-delete-kyou.ts）のテストのうち、
-// サーバへ移った挙動をここで固定する。キャッシュ ON / OFF の両方で回す（書き戻しの穴はキャッシュ ON でしか出ない）。
+// サーバへ移った挙動をここで確かめる。キャッシュ ON / OFF の両方で回す（書き戻しの漏れはキャッシュ ON でしか出ない）。
 
 import (
 	"encoding/base64"
@@ -28,7 +28,7 @@ var cascadeHistoryEndpoints = map[string][2]string{
 	"mirekyou":     {"/api/get_mirekyou", "mirekyou_histories"},
 }
 
-// latestIsDeleted は id の最新版（update_time が最大の版）が削除済みかを返す。
+// latestIsDeleted は id の最新バージョン（update_time が最大のもの）が削除済みかを返す。
 func latestIsDeleted(t *testing.T, tsURL, sessionID, dataType, id string) bool {
 	t.Helper()
 	endpoint, ok := cascadeHistoryEndpoints[dataType]
@@ -163,7 +163,7 @@ func forEachCacheMode(t *testing.T, run func(t *testing.T, tsURL, sessionID stri
 }
 
 // 付随するタグ・テキスト・通知と、参照しているリポスト・タスク化（とそれに付いたタグ）をまとめて消す。
-// 追加と同じ秒に消しても新しい版が最新になる（update_time を1秒進める）ことも、ここで一緒に見る。
+// 追加と同じ秒に消しても新しいバージョンが最新になる（update_time を1秒進める）ことも、ここで一緒に見る。
 func TestHandleDeleteKyouCascade_DeletesAttachedAndReferrers(t *testing.T) {
 	forEachCacheMode(t, func(t *testing.T, tsURL, sessionID string) {
 		kmemoID := addTestKmemo(t, tsURL, sessionID, "連鎖削除の起点")
@@ -194,10 +194,10 @@ func TestHandleDeleteKyouCascade_DeletesAttachedAndReferrers(t *testing.T) {
 	})
 }
 
-// リポストのリポスト（多段）も辿り、削除済みのリポストは辿らない。
+// リポストのリポスト（何段階か続くもの）もたどり、削除済みのリポストはたどらない。
 func TestHandleDeleteKyouCascade_FollowsChainsAndSkipsDeleted(t *testing.T) {
 	forEachCacheMode(t, func(t *testing.T, tsURL, sessionID string) {
-		kmemoID := addTestKmemo(t, tsURL, sessionID, "多段の起点")
+		kmemoID := addTestKmemo(t, tsURL, sessionID, "何段階か続く参照の起点")
 		firstID, secondID, deletedID := GenerateNewID(), GenerateNewID(), GenerateNewID()
 		addCascadeReKyou(t, tsURL, sessionID, firstID, kmemoID)
 		addCascadeReKyou(t, tsURL, sessionID, secondID, firstID)
@@ -255,7 +255,7 @@ func TestHandleDeleteKyouCascade_DepthLimitDeletesNothing(t *testing.T) {
 
 	kmemoID := addTestKmemo(t, tsURL, sessionID, "深すぎる起点")
 	previous := kmemoID
-	// 起点から 34 段（usecase.MaxCascadeDeleteDepth = 32 を超える。コード由来）
+	// 起点から 34 段階（usecase.MaxCascadeDeleteDepth = 32 を超える。コード由来）
 	for range 34 {
 		id := GenerateNewID()
 		addCascadeReKyou(t, tsURL, sessionID, id, previous)
@@ -313,7 +313,7 @@ func TestHandleDeleteKyouCascade_RejectsBadRoots(t *testing.T) {
 	}
 }
 
-// 射影名（mirekyou_create など）でも起点の種別を取り違えない（mirekyou は mi より先に判定する）。
+// 検索結果での data_type 名（mirekyou_create など）でも起点の種別を取り違えない（mirekyou は mi より先に判定する）。
 func TestHandleDeleteKyouCascade_AcceptsProjectionNames(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -334,7 +334,7 @@ func TestHandleDeleteKyouCascade_AcceptsProjectionNames(t *testing.T) {
 	}
 }
 
-// 通知の履歴は削除済みの版も返す（タグ・テキストと同じ）。落とすと「消したのに履歴の先頭は消えていない版」になり、
+// 通知の履歴は削除済みのバージョンも返す（タグ・テキストと同じ）。除外すると「消したのに履歴の先頭は消えていないバージョン」になり、
 // MCP の gkill_delete_kyou / gkill_restore_kyou の「既に消えている / 既に戻っている」の判定が狂う。
 func TestHandleGetNotificationHistories_IncludesDeletedVersion(t *testing.T) {
 	forEachCacheMode(t, func(t *testing.T, tsURL, sessionID string) {
@@ -350,8 +350,8 @@ func TestHandleGetNotificationHistories_IncludesDeletedVersion(t *testing.T) {
 	})
 }
 
-// 連鎖削除で書いた削除の版は、作成の欄を元の版のまま持ち、更新の欄に要求者（セッションの利用者・
-// サーバの端末名・要求のアプリ名）を刻む。ファイルの記録は temp rep の INSERT で作成者と作成端末が
+// 連鎖削除で書いた削除のバージョンは、作成の欄を元のバージョンのまま持ち、更新の欄に要求者（セッションの利用者・
+// サーバの端末名・要求のアプリ名）を記録する。ファイルの記録は temp rep の INSERT で作成者と作成端末が
 // 入れ替わり、消すたびにその向きで実 rep へ確定していた（アップロードした記録は作成者=利用者・
 // 作成端末=サーバの端末名で値が違うので、入れ替わりが見える）。
 func TestHandleDeleteKyouCascade_KeepsCreateFieldsAndStampsUpdateFields(t *testing.T) {
@@ -395,26 +395,26 @@ func TestHandleDeleteKyouCascade_KeepsCreateFieldsAndStampsUpdateFields(t *testi
 		}
 		deleted := histories()[0]
 		if !deleted.IsDeleted {
-			t.Fatalf("履歴の先頭が削除の版ではない: %+v", deleted)
+			t.Fatalf("履歴の先頭が削除のバージョンではない: %+v", deleted)
 		}
 		if deleted.CreateApp != original.CreateApp || deleted.CreateDevice != original.CreateDevice || deleted.CreateUser != original.CreateUser ||
 			!deleted.CreateTime.Equal(original.CreateTime) {
-			t.Errorf("削除の版の作成の欄が変わった: got app=%q device=%q user=%q time=%v, want app=%q device=%q user=%q time=%v",
+			t.Errorf("削除のバージョンの作成の欄が変わった: got app=%q device=%q user=%q time=%v, want app=%q device=%q user=%q time=%v",
 				deleted.CreateApp, deleted.CreateDevice, deleted.CreateUser, deleted.CreateTime,
 				original.CreateApp, original.CreateDevice, original.CreateUser, original.CreateTime)
 		}
 		if deleted.UpdateApp != "gkill_cascade_test" || deleted.UpdateDevice != serverDevice || deleted.UpdateUser != "admin" {
-			t.Errorf("削除の版の更新の欄 = app=%q device=%q user=%q, want gkill_cascade_test / %q / admin",
+			t.Errorf("削除のバージョンの更新の欄 = app=%q device=%q user=%q, want gkill_cascade_test / %q / admin",
 				deleted.UpdateApp, deleted.UpdateDevice, deleted.UpdateUser, serverDevice)
 		}
 	})
 }
 
-// 要求の update_device は、連鎖して書く削除の版すべての update_device にだけ載る（MCP は "mcp" を送る）。
+// 要求の update_device は、連鎖して書く削除のバージョンすべての update_device にだけ載る（MCP は "mcp" を送る）。
 // temp rep のキーには使わないので確定も通り、作成の欄は元のまま。
 func TestHandleDeleteKyouCascade_UpdateDeviceStampsEveryDeletedVersion(t *testing.T) {
 	forEachCacheMode(t, func(t *testing.T, tsURL, sessionID string) {
-		kmemoID := addTestKmemo(t, tsURL, sessionID, "端末名を刻む連鎖削除の起点")
+		kmemoID := addTestKmemo(t, tsURL, sessionID, "端末名を記録する連鎖削除の起点")
 		tagID := addCascadeTag(t, tsURL, sessionID, kmemoID)
 
 		resp := postJSON(t, tsURL+"/api/delete_kyou_cascade", &req_res.DeleteKyouCascadeRequest{
@@ -435,7 +435,7 @@ func TestHandleDeleteKyouCascade_UpdateDeviceStampsEveryDeletedVersion(t *testin
 		kmemoResp.Body.Close()
 		deleted, original := kmemos.KmemoHistories[0], kmemos.KmemoHistories[len(kmemos.KmemoHistories)-1]
 		if !deleted.IsDeleted || deleted.UpdateDevice != "mcp" || deleted.UpdateApp != "gkill_mcp_write" || deleted.UpdateUser != "admin" {
-			t.Errorf("kmemo の削除の版 = deleted=%v app=%q device=%q user=%q, want true / gkill_mcp_write / mcp / admin",
+			t.Errorf("kmemo の削除のバージョン = deleted=%v app=%q device=%q user=%q, want true / gkill_mcp_write / mcp / admin",
 				deleted.IsDeleted, deleted.UpdateApp, deleted.UpdateDevice, deleted.UpdateUser)
 		}
 		if deleted.CreateDevice != original.CreateDevice || deleted.CreateUser != original.CreateUser || deleted.CreateApp != original.CreateApp {
@@ -458,7 +458,7 @@ func TestHandleDeleteKyouCascade_UpdateDeviceStampsEveryDeletedVersion(t *testin
 			}
 		}
 		if !latestTag.IsDeleted || latestTag.UpdateDevice != "mcp" {
-			t.Errorf("tag の削除の版 = deleted=%v device=%q, want true / mcp", latestTag.IsDeleted, latestTag.UpdateDevice)
+			t.Errorf("tag の削除のバージョン = deleted=%v device=%q, want true / mcp", latestTag.IsDeleted, latestTag.UpdateDevice)
 		}
 	})
 }

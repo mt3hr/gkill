@@ -1,6 +1,6 @@
 package common
 
-// install_tools の、コマンドとしての約束のテスト。入れる・探す・消す中身は external_tools のテストが見る。
+// install_tools の、コマンドとしての動作のテスト。入れる・探す・消す中身は external_tools のテストが見る。
 
 import (
 	"bytes"
@@ -27,7 +27,7 @@ func isolateInstallToolsTest(t *testing.T) {
 	installToolsList, installToolsRemove, installToolsIgnorePath = false, false, false
 }
 
-// 置き場所は --gkill_home_dir の下。環境変数 GKILL_HOME は採らない（サーバが採らないので、
+// 保存先は --gkill_home_dir の下。環境変数 GKILL_HOME は使わない（サーバが使わないので、
 // 採ると、サーバの見ない場所へ入れて「入れたのに使われない」になる）。
 func TestInstallToolsHomeFollowsServer(t *testing.T) {
 	isolateInstallToolsTest(t)
@@ -85,11 +85,11 @@ func TestInstallToolsRejectsUnknownName(t *testing.T) {
 	gkill_options.GkillHomeDir = t.TempDir()
 	InstallToolsCmd.PersistentPreRun(InstallToolsCmd, nil)
 	if err := runInstallTools(t.Context(), &bytes.Buffer{}, []string{"unknown"}); err == nil || !strings.Contains(err.Error(), "unknown") {
-		t.Errorf("知らない名前を受け取っている: %v", err)
+		t.Errorf("未対応の名前を受け付けている: %v", err)
 	}
 }
 
-// 状態を見る・消す・入れるを一度に頼めないこと（どれが効いたのか分からなくなる）。
+// 状態を見る・消す・入れるを一度に頼めないこと（どれが実行されたのか分からなくなる）。
 func TestInstallToolsFlagsAreMutuallyExclusive(t *testing.T) {
 	isolateInstallToolsTest(t)
 	flags := InstallToolsCmd.Flags()

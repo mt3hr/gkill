@@ -34,13 +34,13 @@ type urlogRepositoryCachedSQLite3Impl struct {
 	repsByName     map[string]URLogRepository
 }
 
-// ownerRepOf は、その版を持っているrepを REP_NAME から引きます。
+// ownerRepOf は、そのバージョンを持っているrepを REP_NAME から引きます。
 //
 // サムネイルはキャッシュ表に持っていないので実DBから読み直す必要があるが、
 // u.urlogRep は配下rep全部の集約なので、そこへ丸ごと投げると
 // 1件取るのにrep数ぶんのクエリが飛ぶ（実データでは十数 rep = 十数ミリ秒）。
 // キャッシュ表の REP_NAME には個々のrep名が入っているので、
-// それを使って持ち主のrepだけを引く。
+// それを使って元の記録を持つrepだけを引く。
 func (u *urlogRepositoryCachedSQLite3Impl) ownerRepOf(ctx context.Context, repName string) (URLogRepository, bool) {
 	u.repsByNameOnce.Do(func() {
 		reps, err := u.urlogRep.UnWrapTyped()
@@ -65,11 +65,11 @@ func (u *urlogRepositoryCachedSQLite3Impl) ownerRepOf(ctx context.Context, repNa
 }
 
 // fillThumbnailImages は、キャッシュに持っていないサムネイルを
-// その版を持つrepからだけ読み直して埋めます。
+// そのバージョンを持つrepからだけ読み直して埋めます。
 //
-// 持ち主のrepが見つからない場合や、その版が実DBに無い場合
+// 元の記録を持つrepが見つからない場合や、そのバージョンが実DBに無い場合
 // （キャッシュにしか無い行など）はサムネイルを空のままにする。
-// 表示側は空文字なら noimage にフォールバックするので壊れない。
+// 表示側は空文字なら noimage にフォールバックするので表示は崩れない。
 func (u *urlogRepositoryCachedSQLite3Impl) fillThumbnailImages(ctx context.Context, urlogs []URLog) {
 	for i := range urlogs {
 		rep, exist := u.ownerRepOf(ctx, urlogs[i].RepName)
@@ -93,13 +93,13 @@ func NewURLogRepositoryCachedSQLite3Impl(ctx context.Context, urlogRepository UR
 
 	// THUMBNAIL_IMAGE 列は意図的に持たせていない。
 	//
-	// このキャッシュ表は既定でインメモリDB(gkill_memory_db_<userID>)上に作られる。
+	// このキャッシュ表はデフォルトでインメモリDB(gkill_memory_db_<userID>)上に作られる。
 	// URLogのTHUMBNAIL_IMAGEはbase64で1行あたり平均 数百KB・最大 十MB 級あり、
 	// 実データ数百行の合計が数十MBに達する。これを常時メモリに置きたくない。
 	// (FAVICON_IMAGEは合計でも MB に届かず・平均 1KB 未満なので持たせている)
 	//
 	// サムネイルが要る GetURLog / GetURLogHistories は、
-	// REP_NAME からその版を持つrepを特定してそこだけ読み直す。
+	// REP_NAME からそのバージョンを持つrepを特定してそこだけ読み直す。
 	sql := `
 CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
   IS_DELETED NOT NULL,
@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 	}
 
 	// 既存索引は先頭が ID なので時刻範囲にもORDER BYにも使えない。
-	// 時刻列を先頭にした索引を別途張る。
+	// 時刻列を先頭にした索引を別に付ける。
 	if err := sqlite3impl.EnsureUnixColumnIndex(ctx, cacheDB, dbName, "RELATED_TIME_UNIX"); err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ FROM ` + sqlite3impl.QuoteIdent(u.dbName) + `
 WHERE
 `
 
-	// DATA_TYPE はコンパイル時定数なので、SQLの射影に混ぜない。
+	// DATA_TYPE はコンパイル時定数なので、SQLで取得する列に入れない。
 	// `? AS DATA_TYPE` にすると、既知の値のために**1行ごとに文字列を確保**して
 	// スキャンし直すことになる(実データでは数十万行ぶん)。Go側で代入すれば済む。
 	dataType := "urlog"
@@ -391,8 +391,8 @@ WHERE
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
-	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古い版)を返してしまう。
-	// 版の数だけ走査するので遅くもある。Tag / Text では既に同じ修正が入っている。
+	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古いバージョン)を返してしまう。
+	// バージョンの数だけスキャンするので遅くもある。Tag / Text では既に同じ修正が入っている。
 	onlyLatestData := updateTime == nil
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{"URL", "TITLE", "DESCRIPTION"}
@@ -477,7 +477,7 @@ WHERE
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -823,7 +823,7 @@ func (u *urlogRepositoryCachedSQLite3Impl) FindURLog(ctx context.Context, query 
 	// ここを通るのは共有ページ(handle_get_shared_kyous)だけで頻度が低いため、
 	// 下層repの数だけクエリが飛ぶことを許容する。
 	// 一件ずつ引く GetURLog / GetURLogHistories は表示のたびに呼ばれるので、
-	// そちらは REP_NAME で持ち主のrepだけを引く方式にしてある。
+	// そちらは REP_NAME で元の記録を持つrepだけを引く方式にしてある。
 	if !query.ExcludeURLogThumbnailImage {
 		return u.urlogRep.FindURLog(ctx, query)
 	}
@@ -998,7 +998,7 @@ WHERE
 		dataType,
 	}
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{"URL", "TITLE", "DESCRIPTION"}
@@ -1088,9 +1088,9 @@ WHERE
 	if len(urlogs) == 0 {
 		return nil, nil
 	}
-	// サムネイルはキャッシュに持っていないので、その版を持つrepから読み直す
+	// サムネイルはキャッシュに持っていないので、そのバージョンを持つrepから読み直す
 	u.fillThumbnailImages(ctx, urlogs)
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestURLog := slices.MaxFunc(urlogs, func(a URLog, b URLog) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -1229,7 +1229,7 @@ WHERE
 		err = fmt.Errorf("error at iterate rows: %w", err)
 		return nil, err
 	}
-	// サムネイルはキャッシュに持っていないので、その版を持つrepから読み直す。
+	// サムネイルはキャッシュに持っていないので、そのバージョンを持つrepから読み直す。
 	// フロントがURLogの画像を受け取るのはこの経路（/api/get_urlog）だけ。
 	u.fillThumbnailImages(ctx, urlogs)
 	return urlogs, nil
@@ -1276,7 +1276,7 @@ func (u *urlogRepositoryCachedSQLite3Impl) UnWrap() ([]Repository, error) {
 }
 
 func (u *urlogRepositoryCachedSQLite3Impl) GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error) {
-	// rep名は行の REP_NAME 列から読む。GetRepName() を焼いてはいけない
+	// rep名は行の REP_NAME 列から読む。GetRepName() の値を埋め込んではいけない
 	// （包んでいるのは集約なので "URLogReps" という実在しない名前が返る）。ADR-0210。
 	sql := `
 SELECT IS_DELETED, ID AS TARGET_ID, NULL AS TARGET_ID_IN_DATA,

@@ -340,7 +340,7 @@ func TestReadWriteHandleToolCallErrorCases(t *testing.T) {
 		// gkill_get_plugin_content は削除済みで IsPluginToolName がもう受け付けない。
 		// 旧セッションのクライアントが呼ぶと plugin → read → write と流れ、
 		// write_handlers の default で removedToolHints (constants.go) の案内文になる。
-		// HandlePluginToolCall 直叩き (plugin_tools_test.go) とは別の、実ディスパッチ経路。
+		// HandlePluginToolCall の直接呼び出し (plugin_tools_test.go) とは別の、実際の振り分けを通す経路。
 		client := createReadWriteMockClient()
 		server := NewReadWriteServer(client, nil)
 

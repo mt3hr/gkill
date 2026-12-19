@@ -1,4 +1,4 @@
-// Package dao はSQLite3データベース群を管理するデータアクセス層。GkillDAOManagerが各DAOとリポジトリを束ねる。
+// Package dao はSQLite3データベース群を管理するデータアクセス層。GkillDAOManagerが各DAOとリポジトリをまとめる。
 package dao
 
 import (

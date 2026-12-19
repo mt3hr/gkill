@@ -3,7 +3,7 @@ package gkill_server_api
 // Kyou と付随データをまとめて集める処理。
 // /api/get_shared_kyous（共有ページ）と「HTML で出力」の両方がここを通る。
 //
-// **コピーして2実装にしないこと。** ここには写し漏らすと静かに壊れるものが固まっている
+// **コピーして2実装にしないこと。** ここには、コピーし忘れてもエラーが出ず気づけないものが集まっている
 // （とくに collectKyouBundle の中の IDs の扱い。コメントを参照）。
 
 import (
@@ -21,7 +21,7 @@ import (
 
 // kyouBundleOptions は収集の指定。
 type kyouBundleOptions struct {
-	// UserID / Device は引くリポジトリの持ち主。
+	// UserID / Device は引くリポジトリの所有者。
 	// 共有では共有設定に記録されたもの、出力ではセッションのもの
 	UserID string
 	Device string
@@ -35,12 +35,12 @@ type kyouBundleOptions struct {
 	// ViewType が "mi" のときは Mi 以外の型別データを引かない
 	ViewType string
 
-	// 付随データを含めるか。偽の項目は空のまま返る
+	// 付随データを含めるか。false の項目は空のまま返る
 	IncludeLocations bool
 	IncludeTags      bool
 	IncludeTexts     bool
 	IncludeTimeIss   bool
-	// IncludeNotifications は通知を含めるか。共有ページは使わない（常に偽）
+	// IncludeNotifications は通知を含めるか。共有ページは使わない（常に false）
 	IncludeNotifications bool
 }
 
@@ -85,11 +85,11 @@ func bundleError(ctx context.Context, localeName string, errorCode string, messa
 //
 // 守ること:
 //   - Kyou 一覧は最新版のみ（OnlyLatestData = true）を引き、型別データ・付随データは
-//     そのIDに対して版を絞らずに引く
+//     そのIDに対してバージョンを絞らずに取得する
 //   - **検索結果が0件のとき、実体取得の IDs は nil ではなく空スライスにする。**
 //     nil は「ID で絞らない」の意味なので、実体取得（FindKmemo 等）がタグ・打刻・
-//     実行中といった条件を解釈しないぶん素通しになり、共有していない記録の本文まで返る。
-//     /api/get_shared_kyous は wrapNoAuth（共有IDを知っていれば誰でも叩ける）なので、
+//     実行中といった条件を解釈しないぶん絞り込まれず、共有していない記録の本文まで返る。
+//     /api/get_shared_kyous は wrapNoAuth（共有IDを知っていれば誰でも呼び出せる）なので、
 //     これがそのまま第三者への漏洩になる
 func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundleOptions) (*kyouBundle, *message.GkillError) {
 	userID := opts.UserID
@@ -103,7 +103,7 @@ func (g *GkillServerAPI) collectKyouBundle(ctx context.Context, opts *kyouBundle
 			"FAILED_GET_KYOU_MESSAGE", "error at get repositories user id", err)
 	}
 
-	// 呼び出し側の FindQuery を壊さないよう値コピーしてから設定を足す
+	// 呼び出し側の FindQuery を書き換えないよう値コピーしてから設定を足す
 	findQueryValue := *opts.FindQuery
 	findQuery := &findQueryValue
 	findQuery.OnlyLatestData = true
@@ -257,8 +257,8 @@ func (g *GkillServerAPI) collectTypedDatas(ctx context.Context, opts *kyouBundle
 
 	// ReKyou。
 	// **FindReKyou は検索条件を見ずに、利用者のリポストを全件返す**（rep の実装がそうなっている）。
-	// そのまま積むと、列に出ていないリポストまで焼き込まれ、HTML 出力ではその参照先の記録
-	// （collectExportReKyouTargets が辿る）の中身まで、選んでいないのにファイルへ入る。
+	// そのまま積むと、列に出ていないリポストまで埋め込まれ、HTML 出力ではその参照先の記録
+	// （collectExportReKyouTargets がたどる）の中身まで、選んでいないのにファイルへ入る。
 	// 型別データは列に出た記録の ID だけに絞る（ADR-0422）
 	rekyous, err := repositories.ReKyouReps.FindReKyou(ctx, findQueryForKyouInstances)
 	if err != nil {
@@ -267,13 +267,13 @@ func (g *GkillServerAPI) collectTypedDatas(ctx context.Context, opts *kyouBundle
 	bundle.ReKyous = keepByIDs(rekyous, findQueryForKyouInstances.IDs, func(rekyou reps.ReKyou) string { return rekyou.ID })
 
 	// MiReKyou（既存の記録を課題にしたもの）。
-	// **ReKyou と対で集めること。** 片方だけだと、焼き込みの欄は在るのに中身が空のまま出て、
+	// **ReKyou と一緒に集めること。** 片方だけだと、埋め込みの欄は在るのに中身が空のまま出て、
 	// 出力先ではリポストの行が何も描かれない（例外もエラーも出ない）
 	mirekyous, err := repositories.MiReKyouReps.FindMiReKyou(ctx, findQueryForKyouInstances)
 	if err != nil {
 		return fail(err)
 	}
-	// ReKyou と同じく、列に出た記録の ID だけに絞る（参照先を辿る起点になるので、外のものを残さない）
+	// ReKyou と同じく、列に出た記録の ID だけに絞る（参照先をたどる起点になるので、外のものを残さない）
 	bundle.MiReKyous = keepByIDs(mirekyous, findQueryForKyouInstances.IDs, func(mirekyou reps.MiReKyou) string { return mirekyou.ID })
 
 	// GitCommitLog
@@ -420,13 +420,13 @@ func (g *GkillServerAPI) collectAttachedTimeIss(ctx context.Context, opts *kyouB
 				return bundleError(ctx, localeName, message.FindKyousShareKyouError,
 					"FAILED_GET_TIMEIS_MESSAGE", "error at find playing timeis user id", err)
 			}
-			// 削除済みは Kyou 検索と同じ規則で落とす(ADR-0612)。ここは FindFilter を
-			// 通らない直叩きなので、落とさないと「終了していない削除済みの打刻」が
+			// 削除済みは Kyou 検索と同じ規則で除外する(ADR-0612)。ここは FindFilter を
+			// 通らない直接の呼び出しなので、除外しないと「終了していない削除済みの打刻」が
 			// 開始以降のすべての記録に *実行中* として永久に付き続ける。
 			for _, timeis := range livePlayingTimeIsCandidates(playingTimeIss) {
-				// 同じIDの版が複数来たら新しいほうを採る。
+				// 同じIDのバージョンが複数来たら新しいほうを採る。
 				// 以前は先に無条件で代入していたため、直後の比較が必ず自分自身との
-				// 比較になり(else も到達不能で)、版の選択が働いていなかった。
+				// 比較になり(else も到達不能で)、バージョンの選択が働いていなかった。
 				existTimeIs, exist := attachedTimeIssMap[timeis.ID]
 				if !exist || timeis.UpdateTime.After(existTimeIs.UpdateTime) {
 					attachedTimeIssMap[timeis.ID] = timeis
@@ -448,7 +448,7 @@ func (g *GkillServerAPI) collectAttachedTimeIss(ctx context.Context, opts *kyouB
 	return nil
 }
 
-// keepByIDs は ids に含まれる ID のものだけを残す。ids が nil なら絞らない（FindQuery.IDs の null 意味論）。
+// keepByIDs は ids に含まれる ID のものだけを残す。ids が nil なら絞らない（FindQuery.IDs の null の扱いと同じ）。
 func keepByIDs[T any](items []T, ids []string, idOf func(T) string) []T {
 	if ids == nil {
 		return items

@@ -15,7 +15,7 @@ type kftlStartTextStatementLine struct {
 	textID   string
 }
 
-// resume はブロックの中で開かれたテキストブロックのために、終了行まで持ち回る。
+// resume はブロックの中で開かれたテキストブロックのために、終了行まで渡していく。
 // 出口を決めるのは終了行なので、ここで使わなくても最後まで渡す必要がある
 func newKFTLStartTextStatementLine(lineText string, ctx *KFTLStatementLineContext, prevLineIsMetaInfo bool, resume resumeConstructorFunc) *kftlStartTextStatementLine {
 	ctx.NextIsPrototype = ctx.ThisIsPrototype

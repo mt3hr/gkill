@@ -6,12 +6,12 @@ import "net/http"
 //
 // HTTP ステータス（http_status.go の表）を粗い分類として使い、同じ 500 の中で
 // 「利用者が設定画面で直せる不備」だけを config として切り出す。
-// 名前の規則からは導かない（ADR-0706 と同じ理由。Invalid* が 400 と 500 に跨る）。
+// 名前の規則からは導かない（ADR-0706 と同じ理由。Invalid* が 400 と 500 に分かれる）。
 //
-// 消費者は kind をヒント文の既定に使う（Web: error-hints.ts、MCP: formatErrors）。
+// 受け取る側は kind をヒント文のデフォルトに使う（Web: error-hints.ts、MCP: formatErrors）。
 // reason（何が起きたか）が付いていればそちらが優先される。
 
-// error_kind の語彙。順序は資料（documents/reverse/error-handling-and-security.md）の表と同じ。
+// error_kind の値。順序は資料（documents/reverse/error-handling-and-security.md）の表と同じ。
 const (
 	// ErrorKindInput は 400。入力・送信内容の誤り。画面から操作していて出るならアプリの更新が要る。
 	ErrorKindInput = "input"
@@ -33,7 +33,7 @@ const (
 	ErrorKindServer = "server"
 )
 
-// errorKinds は error_kind の語彙の一覧（資料の件数検査と、テストの網羅確認に使う）。
+// errorKinds は error_kind の値の一覧（資料の件数検査と、テストの網羅確認に使う）。
 var errorKinds = []string{
 	ErrorKindInput,
 	ErrorKindAuth,
@@ -46,7 +46,7 @@ var errorKinds = []string{
 	ErrorKindServer,
 }
 
-// errorCodeKindOverride はステータスから導く既定の kind を上書きするコード。
+// errorCodeKindOverride はステータスから導くデフォルトの kind を上書きするコード。
 //
 // 500 のうち「サーバのプロセスや DB の障害ではなく、設定を直せば消える」ものを config にする。
 // 利用者に「サーバ側の問題です。ログを確認してください」ではなく「設定画面のここを直す」と
@@ -57,7 +57,7 @@ var errorCodeKindOverride = map[string]string{
 	WriteRepMissingError:     ErrorKindConfig, // ERR000422 その種別の書き込み先 rep が未設定
 }
 
-// kindForHTTPStatus はステータスから既定の kind を引く。
+// kindForHTTPStatus はステータスからデフォルトの kind を引く。
 func kindForHTTPStatus(status int) string {
 	switch status {
 	case http.StatusBadRequest:

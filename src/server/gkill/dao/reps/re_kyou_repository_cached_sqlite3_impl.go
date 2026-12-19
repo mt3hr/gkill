@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 	}
 
 	// 既存索引は先頭が ID なので時刻範囲にもORDER BYにも使えない。
-	// 時刻列を先頭にした索引を別途張る。
+	// 時刻列を先頭にした索引を別に付ける。
 	if err := sqlite3impl.EnsureUnixColumnIndex(ctx, cacheDB, dbName, "RELATED_TIME_UNIX"); err != nil {
 		return nil, err
 	}
@@ -175,7 +175,7 @@ func (r *reKyouRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query
 		return nil, err
 	}
 
-	// リポジトリ群を辿れない場合はターゲット解決を行わずすべて通す（MiReKyouのallowAllと同じ扱い）
+	// リポジトリ群をたどれない場合はターゲット解決を行わずすべて通す（MiReKyouのallowAllと同じ扱い）
 	allowAllTargets := repsWithoutRekyou == nil
 
 	if !allowAllTargets {
@@ -207,10 +207,10 @@ func (r *reKyouRepositoryCachedSQLite3Impl) FindKyous(ctx context.Context, query
 		latestDataAddressReader = reader
 	}
 
-	// ID指定はループの外で集合にしておく。1件ごとに query.IDs を線形走査すると、
+	// ID指定はループの外で集合にしておく。1件ごとに query.IDs を線形スキャンすると、
 	// ワード一致経路(find_filter.findKyous)が数千IDを渡してくるので
 	// 実質 O(ReKyou数 × ID数) になる。
-	// nil=ID指定なし(全通し) / 非nilの空=0件指定、という FindQuery の意味論はそのまま。
+	// nil=ID指定なし(全通し) / 非nilの空=0件指定、という FindQuery の意味はそのまま。
 	var queryIDSet map[string]struct{}
 	if query.IDs != nil {
 		queryIDSet = make(map[string]struct{}, len(query.IDs))
@@ -304,13 +304,13 @@ WHERE
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
-	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古い版)を返してしまう。
-	// 版の数だけ走査するので遅くもある。Tag / Text では既に同じ修正が入っている。
+	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古いバージョン)を返してしまう。
+	// バージョンの数だけスキャンするので遅くもある。Tag / Text では既に同じ修正が入っている。
 	//
 	// 値は上の query リテラルで `OnlyLatestData: updateTime == nil` として組み立てた
 	// ものをそのまま使う。かつては同じ式をここでもう一度書いたうえで
 	// `onlyLatestData = query.OnlyLatestData` で上書きしていた（値は同じなので
-	// 挙動は変わらないが、最初の代入が死んでいて、この説明が捨てられる行に
+	// 挙動は変わらないが、最初の代入が使われておらず、この説明が捨てられる行に
 	// 付いている状態だった）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
@@ -394,7 +394,7 @@ WHERE
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -541,9 +541,9 @@ func (r *reKyouRepositoryCachedSQLite3Impl) UpdateCache(ctx context.Context) err
 		return nil
 	}
 
-	// ターゲット解決前の生データ（削除の版も含む全版）をキャッシュする（MiReKyou と同じ）。
-	// 下層の FindReKyou で入れ直すと IsDeleted の版を版ごとに捨て、ターゲット解決できない ReKyou も捨てるので、
-	// 再構築のたびに削除したリポストが削除前の版に戻って見える。削除の除外とターゲット解決は
+	// ターゲット解決前のデータ（削除のバージョンも含む全バージョン）をキャッシュする（MiReKyou と同じ）。
+	// 下層の FindReKyou で入れ直すと IsDeleted のバージョンをすべて捨て、ターゲット解決できない ReKyou も捨てるので、
+	// 再構築のたびに削除したリポストが削除前のバージョンに戻って見える。削除の除外とターゲット解決は
 	// 読み出し側（FindKyous / FindReKyou / GetReKyousByTargetID）が都度行う。
 	allReKyous, err := r.rekyouRep.GetReKyousAllLatest(ctx)
 	if err != nil {
@@ -751,7 +751,7 @@ func (r *reKyouRepositoryCachedSQLite3Impl) FindReKyou(ctx context.Context, quer
 		return nil, err
 	}
 
-	// リポジトリ群を辿れない場合はターゲット解決を行わずすべて通す（MiReKyouのallowAllと同じ扱い）
+	// リポジトリ群をたどれない場合はターゲット解決を行わずすべて通す（MiReKyouのallowAllと同じ扱い）
 	allowAllTargets := repsWithoutRekyou == nil
 
 	if !allowAllTargets {
@@ -781,7 +781,7 @@ func (r *reKyouRepositoryCachedSQLite3Impl) GetReKyou(ctx context.Context, id st
 	var err error
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertReKyouAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertReKyouAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -816,7 +816,7 @@ WHERE
 	tableName := sqlite3impl.QuoteIdent(r.dbName)
 	tableNameAlias := sqlite3impl.QuoteIdent(r.dbName)
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{}
@@ -900,7 +900,7 @@ WHERE
 	if len(reKyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestReKyou := slices.MaxFunc(reKyous, func(a ReKyou, b ReKyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -914,7 +914,7 @@ func (r *reKyouRepositoryCachedSQLite3Impl) GetReKyouHistories(ctx context.Conte
 	var err error
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertReKyouAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertReKyouAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -1080,7 +1080,7 @@ func (r *reKyouRepositoryCachedSQLite3Impl) GetReKyousAllLatest(ctx context.Cont
 	var err error
 
 	// SELECT の列順は下の rows.Scan の順（CREATE_DEVICE, CREATE_USER）と揃える。表の列順（CREATE_USER, CREATE_DEVICE）に
-	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertReKyouAuditFieldsRoundTripOnAllReads が固定する）。
+	// 合わせて書くと、エラーも警告も出ずに作成者と作成端末が入れ替わって返る（assertReKyouAuditFieldsRoundTripOnAllReads が確かめる）。
 	sql := `
 SELECT 
   IS_DELETED,
@@ -1195,7 +1195,7 @@ WHERE
 
 func (r *reKyouRepositoryCachedSQLite3Impl) GetRepositoriesWithoutReKyouRep(ctx context.Context) (*GkillRepositories, error) {
 	if r.gkillRepositories == nil {
-		// リポジトリ群を辿れない場合はターゲット解決を行わない。呼び出し側で判定する
+		// リポジトリ群をたどれない場合はターゲット解決を行わない。呼び出し側で判定する
 		return nil, nil
 	}
 	return cloneRepositoriesWithoutReKyou(r.gkillRepositories, r.gkillRepositories.collectNonReKyouRepositories()), nil

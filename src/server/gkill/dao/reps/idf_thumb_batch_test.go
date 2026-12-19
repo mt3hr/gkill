@@ -4,9 +4,9 @@ package reps
 //
 // 一括生成は「1件ずつ os.Stat してキャッシュの有無を見る」のをやめ、
 // 親ディレクトリとキャッシュディレクトリをそれぞれ1回だけ列挙する形にした。
-// 速さそのものはテストで測れないので、置き換えで意味が変わっていないことを固定する。
+// 速さそのものはテストで測れないので、置き換えで意味が変わっていないことを確かめる。
 //
-// ここが壊れると、サムネイルがエラーも警告も出ないまま作られなくなるか、
+// ここが正しく動かないと、サムネイルがエラーも警告も出ないまま作られなくなるか、
 // 逆に毎回まるごと作り直される。どちらも目の前ではエラーにならない。
 
 import (
@@ -28,7 +28,7 @@ import (
 const thumbBatchTestUserID = "testuser"
 
 // newIDFRepForThumbBatchTest は一括生成の検証用に、
-// 取り込み対象フォルダ・id.db・派生キャッシュ置き場を一時ディレクトリへ用意する。
+// 取り込み対象フォルダ・id.db・派生キャッシュの保存先を一時ディレクトリへ用意する。
 // gkill_options.CacheDir はrep生成時に読まれるので、必ず先に差し替える。
 func newIDFRepForThumbBatchTest(t *testing.T) (*idfKyouRepositorySQLite3Impl, string, string) {
 	t.Helper()
@@ -107,7 +107,7 @@ func TestGenerateThumbCacheSkipsAlreadyCachedFiles(t *testing.T) {
 		t.Fatalf("IDF failed: %v", err)
 	}
 
-	// 生成済みのふりをする番人。作り直されたらJPEGに書き換わる
+	// 生成済みのふりをする判定用のファイル。作り直されたらJPEGに書き換わる
 	sentinel := []byte("already generated")
 	if err := os.MkdirAll(thumbCacheDir, os.ModePerm); err != nil {
 		t.Fatalf("MkdirAll failed: %v", err)
@@ -200,7 +200,7 @@ func TestGenerateThumbCacheRegeneratesWhenSizeChanged(t *testing.T) {
 
 // サブディレクトリにあるファイルも対象になること。
 // 親ディレクトリごとにまとめて列挙する実装なので、
-// 直下しか見ないと入れ子のファイルが黙って落ちる。
+// 直下しか見ないと入れ子のファイルがエラーも出ずに対象から漏れる。
 func TestGenerateThumbCacheHandlesSubDirectories(t *testing.T) {
 	repo, contentDir, thumbCacheDir := newIDFRepForThumbBatchTest(t)
 	ctx := context.Background()
@@ -238,27 +238,27 @@ func TestCachedThumbNamesOnMissingDirectory(t *testing.T) {
 	}
 }
 
-// 失敗の印を焼くのはそのファイル固有の失敗のときだけ。
-// ffmpeg / ffprobe が無いのは環境の欠落なので、焼くと入れ直しても二度と作られなくなる。
+// 失敗のマークを付けるのはそのファイル固有の失敗のときだけ。
+// ffmpeg / ffprobe が無いのは環境の欠落なので、マークを付けると入れ直しても二度と作られなくなる。
 func TestMarkThumbFailedSkipsMissingFFTools(t *testing.T) {
 	thumbPath := filepath.Join(t.TempDir(), "thumb.jpg")
 	markerPath := thumbPath + thumbFailedMarkerSuffix
 
 	markThumbFailed(context.Background(), thumbPath, errFFToolsNotAvailable)
 	if _, err := os.Stat(markerPath); err == nil {
-		t.Error("ffmpeg/ffprobe が無いだけで失敗の印が焼かれている")
+		t.Error("ffmpeg/ffprobe が無いだけで失敗のマークが付いている")
 	}
 
 	markThumbFailed(context.Background(), thumbPath, errors.New("broken image file"))
 	if _, err := os.Stat(markerPath); err != nil {
-		t.Errorf("ファイル固有の失敗で印が焼かれていない: %v", err)
+		t.Errorf("ファイル固有の失敗でマークが付いていない: %v", err)
 	}
 }
 
-// ffmpeg / ffprobe が無い環境で一括生成しても、印を焼き付けないこと。
+// ffmpeg / ffprobe が無い環境で一括生成しても、マークを付けないこと。
 //
 // 実際に本番サービス（LocalSystem 起動でシステムのPATHしか見えず、
-// ffmpeg は利用者のPATHにしか入っていなかった）が動画1repぶん（百件規模）の印を焼き、
+// ffmpeg は利用者のPATHにしか入っていなかった）が動画1repぶん（百件規模）のマークを付け、
 // ffmpeg の見える CLI から generate_thumb_cache を何度回しても作られなくなった。
 func TestGenerateThumbCacheDoesNotMarkFailedWhenFFToolsMissing(t *testing.T) {
 	repo, contentDir, thumbCacheDir := newIDFRepForThumbBatchTest(t)
@@ -281,6 +281,6 @@ func TestGenerateThumbCacheDoesNotMarkFailedWhenFFToolsMissing(t *testing.T) {
 
 	name := thumbCacheNameForTest(t, repo, contentDir, "movie.mp4")
 	if _, err := os.Stat(filepath.Join(thumbCacheDir, name+thumbFailedMarkerSuffix)); err == nil {
-		t.Error("ffmpeg/ffprobe が無いだけで失敗の印が焼かれている")
+		t.Error("ffmpeg/ffprobe が無いだけで失敗のマークが付いている")
 	}
 }

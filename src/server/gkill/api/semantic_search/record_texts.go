@@ -21,7 +21,7 @@ type recordText struct {
 
 // textReaders は記録の種類 → その文を読む処理。ここに無い種類（気分値・ファイル・プラグインの本文）は対象外。
 //
-// 金額・板名・URL を入れないのは、文の意味と関係がなく、近さを乱すだけだから。
+// 金額・ボード名・URL を入れないのは、文の意味と関係がなく、近さを乱すだけだから。
 // リポスト（rekyou / mirekyou）は自分の文を持たないので、元の記録の文を使う（resolveRepostTargets）。
 var textReaders = map[string]func(context.Context, *reps.GkillRepositories, *find.FindQuery) ([]recordText, error){
 	"kmemo": func(ctx context.Context, repositories *reps.GkillRepositories, query *find.FindQuery) ([]recordText, error) {
@@ -96,7 +96,7 @@ const (
 	kindMiReKyou = "mirekyou"
 )
 
-// kindOfProjection は射影名（mi_create / timeis_start など）→ 記録の種類。
+// kindOfProjection は検索結果での data_type 名（mi_create / timeis_start など）→ 記録の種類。
 var kindOfProjection = func() map[string]string {
 	kinds := map[string]string{}
 	for kind, projections := range find.EntityDataTypeProjections {
@@ -107,7 +107,7 @@ var kindOfProjection = func() map[string]string {
 	return kinds
 }()
 
-// kindOfDataType は検索結果の data_type を記録の種類へ寄せる。
+// kindOfDataType は検索結果の data_type を記録の種類へ変換する。
 func kindOfDataType(dataType string) string {
 	if kind, isProjection := kindOfProjection[dataType]; isProjection {
 		return kind

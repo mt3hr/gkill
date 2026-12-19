@@ -120,7 +120,7 @@ func TestMatchLoweredWords(t *testing.T) {
 			wordsAnd: false,
 			want:     false,
 		},
-		// ID は前方一致だけ。UUID 丸ごとの貼り付けと git の短縮ハッシュはこれで引ける。
+		// ID は前方一致だけ。UUID 丸ごとの貼り付けと git の短縮ハッシュはこれで見つかる。
 		{
 			name:     "id_前方一致で一致する",
 			text:     "something else",
@@ -187,9 +187,9 @@ func TestMatchLoweredWords(t *testing.T) {
 			wordsAnd: false,
 			want:     true,
 		},
-		// id が空なら ID 照合なし（除外語を肯定語として再検索する内部クエリ用）。
+		// id が空なら ID を見ない（除外語を肯定語として再検索する内部クエリ用）。
 		{
-			name:     "id空_id照合なし",
+			name:     "id空_idを見ない",
 			text:     "note.png",
 			id:       "",
 			words:    []string{"abcdef01"},
@@ -238,7 +238,7 @@ func TestNormalizeWords(t *testing.T) {
 		{name: "空文字だけなら非nilの空になる", words: []string{""}, want: []string{}},
 		{name: "半角空白だけの語は捨てる", words: []string{" ", "foo"}, want: []string{"foo"}},
 		{name: "全角空白だけの語も捨てる", words: []string{"　", "foo"}, want: []string{"foo"}},
-		{name: "前後の空白を落とす", words: []string{" foo ", "　bar　"}, want: []string{"foo", "bar"}},
+		{name: "前後の空白を取り除く", words: []string{" foo ", "　bar　"}, want: []string{"foo", "bar"}},
 		{name: "語中の空白は残す", words: []string{"foo bar"}, want: []string{"foo bar"}},
 	}
 	for _, c := range cases {
@@ -284,6 +284,6 @@ func TestIsIDPrefixMatchWord(t *testing.T) {
 		}
 	}
 	if MinIDPrefixMatchLength != 7 {
-		t.Fatalf("MinIDPrefixMatchLength = %d（git の短縮ハッシュの既定長7に合わせる）", MinIDPrefixMatchLength)
+		t.Fatalf("MinIDPrefixMatchLength = %d（git の短縮ハッシュのデフォルト長7に合わせる）", MinIDPrefixMatchLength)
 	}
 }

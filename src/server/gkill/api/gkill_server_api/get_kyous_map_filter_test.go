@@ -2,16 +2,16 @@ package gkill_server_api
 
 // 地図条件（map_latitude / map_longitude / map_radius）の検索結果を、実際の GPX フォルダの rep と
 // キャッシュ ON/OFF の両方で固定する。以前は FindKyous を通す地図のテストが無く、
-// GPS の読み込みを本検索と並行に走らせる変更（api/find_filter.go の startGPSLogLoadForMapFilter）で
+// GPS の読み込みを本検索と並行に行う変更（api/find_filter.go の startGPSLogLoadForMapFilter）で
 // 結果が変わらないことを確かめる手段が無かった。並行に走ることそのものの固定は
 // api/find_filter_location_parallel_test.go。
 //
 // 判定の規則（api/find_filter.go の filterLocationKyous）:
 //   - 時刻順に隣り合う2点のどちらかが圏内なら、その2点の間（両端を含む）を「そこにいた」区間とする
-//   - 記録の関連時刻がどれかの区間に入れば残す。最初の点より前・最後の点より後は落ちる
-//   - 半径0以下は絞り込まずに素通しする
+//   - 記録の関連時刻がどれかの区間に入れば残す。最初の点より前・最後の点より後は除外する
+//   - 半径0以下は絞り込まない
 //
-// 座標と時刻は合成値。ファイル名を handle_ で始めていないのは、資料の機械検査（verify_docs）が
+// 座標と時刻は合成値。ファイル名を handle_ で始めていないのは、資料の自動チェック（verify_docs）が
 // handle_*.go の本数を「ハンドラ数」として数えているため。
 
 import (
@@ -122,7 +122,7 @@ func TestHandleGetKyous_MapFilter_CacheOnOff(t *testing.T) {
 			t.Run("期間なし（GPX を全部読む）", func(t *testing.T) {
 				assertIDs(t, searchWordIDs(t, tsURL, sessionID, mapQuery(nil, nil, radius)), []string{inside, onEdge})
 			})
-			t.Run("半径0は素通し", func(t *testing.T) {
+			t.Run("半径0は絞り込まない", func(t *testing.T) {
 				assertIDs(t, searchWordIDs(t, tsURL, sessionID, mapQuery(&dayStart, &dayEnd, 0)), all)
 			})
 		})

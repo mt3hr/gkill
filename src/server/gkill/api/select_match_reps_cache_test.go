@@ -2,12 +2,12 @@ package api
 
 // selectMatchRepsFromQuery の回帰テスト。
 //
-// 1. タイプフィルタ（mi板 / 画像のみ / Playing / rep種別指定）のときに
-//    インメモリキャッシュのrepをUnWrap()して生のディスクrepに戻してしまわないこと。
+// 1. タイプフィルタ（miボード / 画像のみ / Playing / rep種別指定）のときに
+//    インメモリキャッシュのrepをUnWrap()してディスク上のrepに戻してしまわないこと。
 //    UnWrap()するとキャッシュを丸ごとバイパスし、同一ファイルの端末別重複登録ぶん
-//    ディスクを舐めることになる（実データで数百repのうち大半が重複登録だったケースがある）。
+//    ディスクを読みに行くことになる（実データで数百repのうち大半が重複登録だったケースがある）。
 // 2. Reps / RepTypes の nil と非nil空の区別（非nil空 = 候補0件 = 検索結果0件）。
-//    len()で有効判定すると、非nil空が「未指定」に化けて全rep検索になる。
+//    len()で指定の有無を判定すると、非nil空が「未指定」と扱われて全rep検索になる。
 // 3. タイプフィルタ同士が和集合になること（以前はif/else ifで、
 //    ForMiとrep種別指定を併用するとRepTypesが無視されていた）。
 
@@ -91,14 +91,14 @@ func TestSelectMatchRepsFromQuery_ImageOnlyKeepsCachedRep(t *testing.T) {
 	}
 }
 
-// rep名指定ありでも、キャッシュrepを UnWrap() して生repに差し替えてはいけない。
+// rep名指定ありでも、キャッシュrepを UnWrap() してディスク上のrepに差し替えてはいけない。
 //
 // UnWrap() は「そのラッパに選ばれた実repが1つでもあるか」を見るためだけに使い、
 // MatchReps に入れるのはキャッシュrepそのもの。
 // 生repに差し替えると、rep名を送ってくる通常のGUI検索（rykv/miは常に送る）が
-// **全てキャッシュをバイパスし**、端末別重複repぶんディスクを舐める。
-// 実データでは十数個のキャッシュrepが数百個の生repに化け、gitだけで
-// プロファイル1窓あたり十数秒を使っていた（ある日の本番での実測）。
+// **全てキャッシュをバイパスし**、端末別重複repぶんディスクを読みに行く。
+// 実データでは十数個のキャッシュrepが数百個のディスク上のrepに置き換わり、gitだけで
+// プロファイル1回あたり十数秒を使っていた（ある日の本番での実測）。
 //
 // rep名での絞り込みは findKyous の結果側（Kyou.RepName）で行う。
 func TestSelectMatchRepsFromQuery_RepsSpecifiedKeepsCachedRep(t *testing.T) {
@@ -124,14 +124,14 @@ func TestSelectMatchRepsFromQuery_RepsSpecifiedKeepsCachedRep(t *testing.T) {
 		t.Fatalf("selectMatchRepsFromQuery failed: %v", err)
 	}
 
-	// 名前解決のためのUnWrap()は要る（選ばれていないrepを検索しないための枝刈り）
+	// 名前解決のためのUnWrap()は要る（選ばれていないrepを検索しないように除くため）
 	if unwrapCalls == 0 {
 		t.Error("選ばれた実repがあるかの判定に UnWrap() が要る")
 	}
 	if len(findCtx.MatchReps) != 1 {
 		t.Errorf("MatchReps は1件のはず: %v", matchRepNames(findCtx))
 	}
-	// **これが差し替えの再発検知。** 生repの名前で入っていたら、キャッシュを剥がしている
+	// **これが差し替えの再発の検出。** ディスク上のrepの名前で入っていたら、キャッシュを取り除いている
 	if _, ok := findCtx.MatchReps["RawIDFRep"]; ok {
 		t.Error("生repに差し替えている（キャッシュを丸ごとバイパスする）")
 	}
@@ -147,7 +147,7 @@ func TestSelectMatchRepsFromQuery_RepsSpecifiedKeepsCachedRep(t *testing.T) {
 // どのrep名にも一致しないときは、そのrepを検索対象にしないこと。
 //
 // 「結果側で絞るから候補は全部入れておく」にすると、一致0件の検索が
-// いまの0コストから全rep検索（プラグインへのIPCを含む）に化ける。
+// いまの0コストから全rep検索（プラグインへのIPCを含む）になってしまう。
 func TestSelectMatchRepsFromQuery_RepsMatchingNothingSelectsNoRep(t *testing.T) {
 	ctx := context.Background()
 
@@ -243,7 +243,7 @@ func matchRepNames(findCtx *FindKyouContext) []string {
 }
 
 // 非nilの空スライスは「候補0件」であって「未指定」ではないこと。
-// len()で判定すると全rep検索に化け、0件指定のつもりが全件返る。
+// len()で判定すると全rep検索になり、0件指定のつもりが全件返る。
 func TestSelectMatchRepsFromQuery_EmptySliceMeansZeroCandidates(t *testing.T) {
 	ctx := context.Background()
 
@@ -258,7 +258,7 @@ func TestSelectMatchRepsFromQuery_EmptySliceMeansZeroCandidates(t *testing.T) {
 		},
 		{
 			// Reps: [] → rep名候補0件。短絡して候補を1つも入れない
-			// （lenだけで見ると「未指定」に化けて全件になるので、nilとは別に扱うこと）
+			// （lenだけで見ると「未指定」と扱われて全件になるので、nilとは別に扱うこと）
 			name:  "Repsが非nil空",
 			query: &find.FindQuery{Reps: []string{}},
 		},
@@ -283,7 +283,7 @@ func TestSelectMatchRepsFromQuery_EmptySliceMeansZeroCandidates(t *testing.T) {
 }
 
 // タイプフィルタは和集合になること。
-// 以前はif/else ifだったため、mi板検索とrep種別指定を併用するとRepTypesが無視されていた。
+// 以前はif/else ifだったため、miボード検索とrep種別指定を併用するとRepTypesが無視されていた。
 func TestSelectMatchRepsFromQuery_TypeFiltersAreUnioned(t *testing.T) {
 	ctx := context.Background()
 
@@ -294,12 +294,12 @@ func TestSelectMatchRepsFromQuery_TypeFiltersAreUnioned(t *testing.T) {
 	}{
 		{
 			// rep名指定なし + rep種別指定 → 種別で絞られる（rep名指定に依存しない）
-			name:     "rep名指定なしでもrep種別指定が効く",
+			name:     "rep名指定なしでもrep種別指定が使われる",
 			query:    &find.FindQuery{Reps: nil, RepTypes: []string{"kmemo"}},
 			wantReps: []string{"KmemoRep"},
 		},
 		{
-			// mi板 + rep種別指定 → Mi/MiReKyou と kmemo の和集合
+			// miボード + rep種別指定 → Mi/MiReKyou と kmemo の和集合
 			name:     "ForMiとrep種別指定は和集合",
 			query:    &find.FindQuery{ForMi: true, RepTypes: []string{"kmemo"}},
 			wantReps: []string{"KmemoRep", "MiReKyouRep", "MiRep"},
@@ -326,14 +326,14 @@ func TestSelectMatchRepsFromQuery_TypeFiltersAreUnioned(t *testing.T) {
 
 // キャッシュrepが配下に複数の生repを持ち、そのうち**一部だけ**が指定されたとき。
 //
-// これが本番の形。--cache_in_memory=true では型ごとに1個のキャッシュrepへ畳まれ、
-// その配下に端末別の重複登録を含む数百個の生repがぶら下がる
+// これが本番の形。--cache_in_memory=true では型ごとに1個のキャッシュrepへまとめられ、
+// その配下に端末別の重複登録を含む数百個のディスク上のrepがぶら下がる
 // （実データの一例では数百 rep のうち大半が重複）。rykv/mi はそのうちの一部だけを
 // チェックした状態で `reps` を送ってくる。
 //
 // 期待する挙動は「1つでも選ばれていればラッパごと検索対象にし、
 // 実際にどの行を残すかは結果側（filterKyousByRepName）で決める」。
-//   - 1つも選ばれていないラッパは検索対象にしない（枝刈り）
+//   - 1つも選ばれていないラッパは検索対象にしない（対象から除く）
 //   - 選ばれたラッパは**キャッシュrepのまま**入れる（生repに差し替えない）
 //
 // 旧実装は「選ばれた生repだけを MatchReps に入れる」だったので、
@@ -382,15 +382,15 @@ func TestSelectMatchRepsFromQuery_PartiallyMatchedWrapperKeepsCachedRep(t *testi
 		t.Errorf("MatchReps に入っているのがキャッシュrepではない: %#v。"+
 			"生repに差し替えるとキャッシュを丸ごとバイパスする", got)
 	}
-	// 枝刈りの判定に UnWrap() は要る。両方のラッパについて呼ばれる
+	// 対象から除く判定に UnWrap() は要る。両方のラッパについて呼ばれる
 	if unwrapCallsA == 0 || unwrapCallsB == 0 {
-		t.Errorf("枝刈り判定の UnWrap() が呼ばれていない (A=%d B=%d)", unwrapCallsA, unwrapCallsB)
+		t.Errorf("対象から除く判定の UnWrap() が呼ばれていない (A=%d B=%d)", unwrapCallsA, unwrapCallsB)
 	}
 }
 
-// stubMultiNameRep は複数の rep 名を名乗るリーフ（RepNamesProvider）。
-// zip の Git リポジトリを束ねるプラグインは manifest の名前（GetRepName）ではなく
-// リポジトリ名（GetRepNames）を名乗る。
+// stubMultiNameRep は複数の rep 名を返すリーフ（RepNamesProvider）。
+// zip の Git リポジトリをまとめるプラグインは manifest の名前（GetRepName）ではなく
+// リポジトリ名（GetRepNames）を返す。
 type stubMultiNameRep struct {
 	reps.IDFKyouRepository
 	repName  string
@@ -403,10 +403,10 @@ func (s *stubMultiNameRep) GetRepNames(_ context.Context) ([]string, error) {
 }
 func (s *stubMultiNameRep) UnWrap() ([]reps.Repository, error) { return []reps.Repository{s}, nil }
 
-// rep名指定が、リーフの GetRepName ではなく申告した rep 名の集合（GetRepNames）と照合されること。
+// rep名指定が、リーフの GetRepName ではなく申告した rep 名の集合（GetRepNames）と比較されること。
 //
 // プラグインの Kyou はリポジトリ名を rep_name に持ち、GUI はサイドバーで選ばれた
-// その名前を query.reps に送る。manifest 名だけで照合すると、名前が一覧に載っているのに
+// その名前を query.reps に送る。manifest 名だけで比較すると、名前が一覧に載っているのに
 // そのプラグインが検索対象から外れ、エラーも警告も無く0件になる。
 func TestSelectMatchRepsFromQuery_RepsMatchDeclaredRepNames(t *testing.T) {
 	ctx := context.Background()

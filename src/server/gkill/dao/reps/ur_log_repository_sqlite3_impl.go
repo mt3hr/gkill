@@ -121,7 +121,7 @@ CREATE TABLE IF NOT EXISTS "URLOG" (
 
 	// 時刻範囲検索と並び替えのための式インデックス。
 	// GenerateFindSQLCommon が unixepoch(列) で比較・整列するので、
-	// 式そのものに索引を張らないと全走査になる。
+	// 式そのものに索引を付けないと全件スキャンになる。
 	if err := sqlite3impl.EnsureUnixepochIndex(ctx, db, "URLOG", "RELATED_TIME"); err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ WHERE
 		err = fmt.Errorf("error at get rep name at urlog: %w", err)
 		return nil, err
 	}
-	// DATA_TYPE はコンパイル時定数なので、SQLの射影に混ぜない。
+	// DATA_TYPE はコンパイル時定数なので、SQLで取得する列に入れない。
 	// `? AS DATA_TYPE` にすると、既知の値のために**1行ごとに文字列を確保**して
 	// スキャンし直すことになる(実データでは数十万行ぶん)。Go側で代入すれば済む。
 	dataType := "urlog"
@@ -380,8 +380,8 @@ WHERE
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
-	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古い版)を返してしまう。
-	// 版の数だけ走査するので遅くもある。Tag / Text では既に同じ修正が入っている。
+	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古いバージョン)を返してしまう。
+	// バージョンの数だけスキャンするので遅くもある。Tag / Text では既に同じ修正が入っている。
 	onlyLatestData := updateTime == nil
 	relatedTimeColumnName := "RELATED_TIME"
 	findWordTargetColumns := []string{"URL", "TITLE", "DESCRIPTION"}
@@ -478,7 +478,7 @@ WHERE
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -921,7 +921,7 @@ WHERE
 		dataType,
 	}
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "RELATED_TIME"
 	findWordTargetColumns := []string{"URL", "TITLE", "DESCRIPTION"}
@@ -1024,7 +1024,7 @@ WHERE
 	if len(urlogs) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestURLog := slices.MaxFunc(urlogs, func(a URLog, b URLog) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -1219,11 +1219,11 @@ func (u *urlogRepositorySQLite3Impl) AddURLogInfo(ctx context.Context, urlog URL
 	return insertURLogRow(ctx, db, urlog)
 }
 
-// insertURLogRow は URLog を1行 INSERT する。契約は AddURLogInfo と同じで、書き込み先だけを引数で受ける。
+// insertURLogRow は URLog を1行 INSERT する。仕様は AddURLogInfo と同じで、書き込み先だけを引数で受ける。
 //
 // rep 自身の接続（AddURLogInfo）にも、commit_tx が書き込み rep のファイルを ATTACH した1接続の
 // トランザクション（commit_tx.go）にも同じ SQL を打てるようにするための切り出し。
-// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ壊れる）。
+// INSERT の列と検査はここだけに置き、AddXxxInfo 側へ複製しないこと（ずれると tx 経由の追記だけ正しく動かなくなる）。
 func insertURLogRow(ctx context.Context, db sqlite3impl.Preparer, urlog URLog) error {
 
 	if strings.TrimSpace(urlog.URL) == "" {
@@ -1483,7 +1483,7 @@ WHERE KEY = ?
 		// データがなかったら今のバージョンをいれる
 		if errors.Is(err, sql.ErrNoRows) {
 			// 同じ新規の DB を別の接続（起動を待つ setup、同時に起動した別のプロセスなど）が同時に開くと、
-			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で落とさず、下で読み直す（ADR-0225）
+			// どちらも「行が無い」と読んで書きに来る。後から来た側を UNIQUE 違反で失敗させず、下で読み直す（ADR-0225）
 			insertCurrentVersionSQL := `
 INSERT INTO GKILL_META_INFO(KEY, VALUE)
 VALUES(?, ?)

@@ -2,7 +2,7 @@ package reps
 
 // 外部ツール（ffmpeg / ffprobe / vips）の有無と入れ替わりに対する、サムネイルと互換動画の振る舞いのテスト。
 //
-// ここが壊れても目の前ではエラーにならない。「後から入れたのにサムネイルが出ない」
+// ここが正しく動かなくなっても、その場ではエラーにならない。「後から入れたのにサムネイルが出ない」
 // 「一度も作れない動画を毎回やり直す」のどちらかとしてだけ現れる。
 
 import (
@@ -72,10 +72,10 @@ func writeMarkerForTest(t *testing.T, markerPath string, modTime time.Time) {
 	}
 }
 
-// ffmpeg が無い間に一覧を開いても、ffmpeg なら読める画像（BMP など）に失敗の印を残さず、
+// ffmpeg が無い間に一覧を開いても、ffmpeg なら読める画像（BMP など）に失敗のマークを残さず、
 // 後から ffmpeg が使えるようになればサムネイルが作られること。
 //
-// 印を残していたときは、ffmpeg を入れた後もその画像だけサムネイルが作られなかった。
+// マークを残していたときは、ffmpeg を入れた後もその画像だけサムネイルが作られなかった。
 func TestImageThumbIsCreatedAfterFFmpegBecomesAvailable(t *testing.T) {
 	requireFFMPEG(t)
 	repo, contentDir, thumbCacheDir := newIDFRepForThumbBatchTest(t)
@@ -103,7 +103,7 @@ func TestImageThumbIsCreatedAfterFFmpegBecomesAvailable(t *testing.T) {
 		t.Fatalf("GenerateThumbCache failed: %v", err)
 	}
 	if fileExists(thumbPath + thumbFailedMarkerSuffix) {
-		t.Error("ffmpeg が無いだけで失敗の印が残っている")
+		t.Error("ffmpeg が無いだけで失敗のマークが残っている")
 	}
 	if fileExists(thumbPath) {
 		t.Fatal("ffmpeg が無いのにサムネイルができている（このテストは何も確かめていない）")
@@ -118,7 +118,7 @@ func TestImageThumbIsCreatedAfterFFmpegBecomesAvailable(t *testing.T) {
 	}
 }
 
-// install_tools で入れる前に付いた失敗の印は効かず、入れた後に付いた印は効くこと。
+// install_tools で入れる前に付いた失敗のマークは無効になり、入れた後に付いたマークは有効なこと。
 func TestThumbFailedMarkerOlderThanInstallationIsRetriedOnce(t *testing.T) {
 	requireFFMPEG(t)
 	withoutExternalTools(t, external_tools.VIPS)
@@ -140,12 +140,12 @@ func TestThumbFailedMarkerOlderThanInstallationIsRetriedOnce(t *testing.T) {
 	writeMarkerForTest(t, pathOf("broken.bmp")+thumbFailedMarkerSuffix, installedAt.Add(-time.Hour))
 	writeMarkerForTest(t, pathOf("new_one.bmp")+thumbFailedMarkerSuffix, installedAt.Add(time.Minute))
 
-	// 手で PATH に置いた ffmpeg（入れた日時が分からない）では、印はこれまでどおり全部効く
+	// 手動で PATH に置いた ffmpeg（入れた日時が分からない）では、マークはこれまでどおり全部有効
 	if err := repo.GenerateThumbCache(ctx); err != nil {
 		t.Fatalf("GenerateThumbCache failed: %v", err)
 	}
 	if fileExists(pathOf("old.bmp")) {
-		t.Error("入れた日時が分からないのに、印を無視している")
+		t.Error("入れた日時が分からないのに、マークを無視している")
 	}
 
 	installedFFMPEGForTest(t, installedAt)
@@ -153,21 +153,21 @@ func TestThumbFailedMarkerOlderThanInstallationIsRetriedOnce(t *testing.T) {
 		t.Fatalf("GenerateThumbCache failed: %v", err)
 	}
 	if !fileExists(pathOf("old.bmp")) {
-		t.Error("入れる前に付いた印のせいで、サムネイルが作られないまま")
+		t.Error("入れる前に付いたマークのせいで、サムネイルが作られないまま")
 	}
 	if fileExists(pathOf("old.bmp") + thumbFailedMarkerSuffix) {
-		t.Error("作れたのに古い印が残っている")
+		t.Error("作れたのに古いマークが残っている")
 	}
 	if fileExists(pathOf("new_one.bmp")) {
-		t.Error("今の ffmpeg で失敗した印まで無視している")
+		t.Error("今の ffmpeg で失敗したマークまで無視している")
 	}
 	marker, err := os.Stat(pathOf("broken.bmp") + thumbFailedMarkerSuffix)
 	if err != nil || marker.ModTime().Before(installedAt) {
-		t.Errorf("やり直しても作れなかったのに、印が付け直されていない（毎回やり直すことになる）: %v", err)
+		t.Errorf("やり直しても作れなかったのに、マークが付け直されていない（毎回やり直すことになる）: %v", err)
 	}
 }
 
-// 互換動画の失敗の印も同じ。一括生成が対象を外すための一覧（CachedCompatNames）と、配信のときの両方で見る。
+// 互換動画の失敗のマークも同じ。一括生成が対象を外すための一覧（CachedCompatNames）と、配信のときの両方で見る。
 func TestCompatFailedMarkerOlderThanInstallationIsIgnored(t *testing.T) {
 	installedAt := time.Now().Add(-time.Hour)
 	repo, _, _ := newIDFRepForThumbBatchTest(t)
@@ -193,30 +193,30 @@ func TestCompatFailedMarkerOlderThanInstallationIsIgnored(t *testing.T) {
 	tool := external_tools.Tool{Name: external_tools.FFMPEG, Path: "gkill-test-nonexistent-ffmpeg", ID: "fake"}
 	withExternalTool(t, tool)
 	if oldListed, newListed, noCompatListed := listed(); !oldListed || !newListed || !noCompatListed {
-		t.Errorf("入れた日時が分からないのに印を外している: %v %v %v", oldListed, newListed, noCompatListed)
+		t.Errorf("入れた日時が分からないのにマークを外している: %v %v %v", oldListed, newListed, noCompatListed)
 	}
 	if !hasFailedMarker(oldMarker) {
-		t.Error("入れた日時が分からないのに印を無視している")
+		t.Error("入れた日時が分からないのにマークを無視している")
 	}
 
 	tool.InstalledAt = installedAt
 	withExternalTool(t, tool)
 	if oldListed, newListed, noCompatListed := listed(); oldListed || !newListed || !noCompatListed {
-		t.Errorf("外れるのは入れる前に付いた失敗の印だけのはず: old=%v new=%v noCompat=%v", oldListed, newListed, noCompatListed)
+		t.Errorf("外れるのは入れる前に付いた失敗のマークだけのはず: old=%v new=%v noCompat=%v", oldListed, newListed, noCompatListed)
 	}
 	if hasFailedMarker(oldMarker) || !hasFailedMarker(newMarker) {
 		t.Error("配信のときの見方が、一覧と食い違っている")
 	}
 
-	// 時計が狂ったまま入れて、入れた日時が未来になっているときは、印を無視しない（毎回やり直してしまう）
+	// 時計が狂ったまま入れて、入れた日時が未来になっているときは、マークを無視しない（毎回やり直してしまう）
 	tool.InstalledAt = time.Now().Add(24 * time.Hour)
 	withExternalTool(t, tool)
 	if !hasFailedMarker(oldMarker) || !hasFailedMarker(newMarker) {
-		t.Error("入れた日時が未来なのに、印を無視している")
+		t.Error("入れた日時が未来なのに、マークを無視している")
 	}
 }
 
-// 探した直後に実行ファイルが消えたときは、環境の欠落として扱い、動画にも画像にも失敗の印を残さないこと。
+// 探した直後に実行ファイルが消えたときは、環境の欠落として扱い、動画にも画像にも失敗のマークを残さないこと。
 func TestVanishedFFmpegDoesNotLeaveFailedMarkers(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "gkill-test-nonexistent-ffmpeg")
 	withoutExternalTools(t, external_tools.VIPS)
@@ -245,7 +245,7 @@ func TestVanishedFFmpegDoesNotLeaveFailedMarkers(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(markers) != 0 {
-			t.Errorf("実行ファイルが消えていただけで失敗の印が残っている: %v", markers)
+			t.Errorf("実行ファイルが消えていただけで失敗のマークが残っている: %v", markers)
 		}
 	}
 	// 「この ffmpeg では使えない」とも覚えない（戻ってきたときに使われなくなる）

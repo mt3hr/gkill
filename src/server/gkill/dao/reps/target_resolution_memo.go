@@ -1,6 +1,6 @@
 package reps
 
-// 委譲クエリの正規化を却下した理由（絞り込みが効かなくなり結果が変わる）:
+// 委譲クエリの正規化を却下した理由（絞り込みが働かなくなり結果が変わる）:
 // documents/adr/0107-memoize-rekyou-target-resolution.md
 
 // ReKyou/MiReKyou のワード委譲（ターゲット解決）。
@@ -11,22 +11,22 @@ package reps
 //	ReKyou   → 実データrep + MiReKyou   (MiReKyouはさらに実データrepへ)
 //	MiReKyou → 実データrep
 //
-// 実データrepへの委譲は、利用者の条件の写しに IDs = 参照先ID だけを足して引く
+// 実データrepへの委譲は、利用者の条件のコピーに IDs = 参照先ID だけを足して検索する
 // （narrowWordQueryToTargetIDs。ADR-0107 の続き）。委譲の結果は「参照先IDが当たったか」の
-// 照合にしか使わないのに、以前は利用者の条件のまま実データrep全部（プラグインの stdio 込み）を
-// 直列にもう一度舐めていた。リポストが0件でも走っていた。
+// 一致判定にしか使わないのに、以前は利用者の条件のまま実データrep全部（プラグインの stdio 込み）を
+// もう一度順に検索していた。リポストが0件でも走っていた。
 // 絞るのは IDs だけで、期間・語・除外語・WordsSkipIDMatch はそのまま渡すので、
-// 参照先1件ごとの当否は今までと同じ（IDs は委譲先でも積で効く絞り込み）。
+// 参照先1件ごとに一致するかどうかは今までと同じ（IDs は委譲先でも共通部分を取る絞り込み）。
 //
 // MiReKyou ぶん（ReKyou → MiReKyou）は絞らない。IDs を MiReKyou のIDに絞って渡すと、
 // MiReKyou がさらに実データrepへ委譲するときにその IDs が積で掛かり、
-// MiReKyou の参照先（実データのID）が全部落ちる。こちらは利用者の条件のまま、
-// 同じ検索の中で1回に畳むメモ（ADR-0107）を使う。
+// MiReKyou の参照先（実データのID）が全部除外される。こちらは利用者の条件のまま、
+// 同じ検索の中で1回にまとめるメモ（ADR-0107）を使う。
 //
 // メモを GkillRepositories に持たせるとリクエストをまたいで古い結果を返すので、
 // contextに載せてリクエストごとに捨てる。
-// query に載せないのは、repがqueryを書き換えてはいけないという不変条件が
-// shared_find_query_mutation_test.go で固定されているため（絞った条件も写しに作る）。
+// query に載せないのは、repがqueryを書き換えてはいけないという決まりが
+// shared_find_query_mutation_test.go で確かめられているため（絞った条件もコピーに作る）。
 
 import (
 	"context"
@@ -92,7 +92,7 @@ func targetResolutionMemoFrom(ctx context.Context) *targetResolutionMemo {
 
 // resolveWordMatchTargetIDs はワード委譲検索にヒットしたKyouのID集合を返す。
 // contextにメモがあれば、同じ scope と query の組はリクエスト内で1回しか検索しない。
-// メモが無ければ今までどおりその場で検索する(repを直接叩く経路や単体テスト)。
+// メモが無ければ今までどおりその場で検索する(repを直接呼び出す経路や単体テスト)。
 //
 // 返すmapはメモと共有しているので、呼び出し側は書き換えてはいけない。
 func resolveWordMatchTargetIDs(ctx context.Context, scope targetResolutionScope, reps Repositories, query *find.FindQuery) (map[string]bool, error) {
@@ -135,11 +135,11 @@ func findWordMatchTargetIDs(ctx context.Context, reps Repositories, query *find.
 	return targetIDs, nil
 }
 
-// narrowWordQueryToTargetIDs は委譲検索の条件を、参照先IDだけを引く写しにして返す。
+// narrowWordQueryToTargetIDs は委譲検索の条件を、参照先IDだけを検索するコピーにして返す。
 //
 // targetIDs は委譲元（ReKyou / MiReKyou）の候補行が指す参照先ID。
-// 利用者が IDs を指定していれば積をとる（委譲先でも IDs は積で効いていたので、当否は変わらない）。
-// 絞った結果が0件なら nil を返す。委譲は要らず、照合はどれも当たらない。
+// 利用者が IDs を指定していれば共通部分を取る（委譲先でも IDs は共通部分で絞られていたので、一致するかどうかは変わらない）。
+// 絞った結果が0件なら nil を返す。委譲は要らず、どれも一致しない。
 // 4000件を超える IDs は Repositories.findKyous がチャンクに分けて引く。
 func narrowWordQueryToTargetIDs(query *find.FindQuery, targetIDs map[string]struct{}) *find.FindQuery {
 	ids := make([]string, 0, len(targetIDs))
@@ -163,7 +163,7 @@ func narrowWordQueryToTargetIDs(query *find.FindQuery, targetIDs map[string]stru
 	if len(ids) == 0 {
 		return nil
 	}
-	// 並びは結果に効かないが、ログと SQL を実行ごとに同じ形にしておく
+	// 並びは結果に影響しないが、ログと SQL を実行ごとに同じ形にしておく
 	slices.Sort(ids)
 	narrowed := *query
 	narrowed.IDs = ids
@@ -181,7 +181,7 @@ func findNarrowedWordMatchTargetIDs(ctx context.Context, dataReps Repositories, 
 
 // reKyouCandidateTargetIDs は委譲元の候補になるReKyouの参照先IDを集める。
 // rekyouIDs は ReKyou 自身のIDで候補を絞る指定（FindQuery.IDs。nil は絞らない）。
-// 候補にならないReKyouの参照先を委譲で引いても、照合に使われないだけで結果は変わらない。
+// 候補にならないReKyouの参照先を委譲で検索しても、一致判定に使われないだけで結果は変わらない。
 func reKyouCandidateTargetIDs(rekyous []ReKyou, rekyouIDs []string) map[string]struct{} {
 	var rekyouIDSet map[string]struct{}
 	if rekyouIDs != nil {

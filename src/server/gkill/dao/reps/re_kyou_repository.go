@@ -8,16 +8,16 @@ import (
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 )
 
-// ReKyouRepository はReKyou（既存Kyouのリポスト）のリポジトリが満たす契約です。
+// ReKyouRepository はReKyou（既存Kyouのリポスト）のリポジトリが実装するインターフェースです。
 //
 // ReKyouはタイトルも本文も持たず TargetID の指すKyouを参照するだけなので、
-// 検索のたびに他のリポジトリ群を辿ってターゲットを解決し、ワード検索もターゲットへ委譲します。
+// 検索のたびに他のリポジトリ群をたどってターゲットを解決し、ワード検索もターゲットへ委譲します。
 // その委譲先からReKyou自身を外すのが GetRepositoriesWithoutReKyouRep です。
 type ReKyouRepository interface {
-	// FindKyous の契約は Repository.FindKyous を参照。
+	// FindKyous の仕様は Repository.FindKyous を参照。
 	//
 	// ReKyou固有の絞り込みとして、ターゲットの最新版が見つからないもの・
-	// ターゲットが削除済みのものは結果から落とします。
+	// ターゲットが削除済みのものは結果から除外します。
 	// ワード条件はReKyou自身では判定できないためターゲットKyouへ委譲します。
 	// 時刻やタグの絞り込みはここでは行いません（呼び出し側の api.FindFilter が絞ります）。
 	//
@@ -25,13 +25,13 @@ type ReKyouRepository interface {
 	// 未削除のReKyouをすべて通します。
 	FindKyous(ctx context.Context, query *find.FindQuery) (map[string][]Kyou, error)
 
-	// GetKyou の契約は Repository.GetKyou を参照。
+	// GetKyou の仕様は Repository.GetKyou を参照。
 	GetKyou(ctx context.Context, id string, updateTime *time.Time) (*Kyou, error)
 
-	// GetKyouHistories の契約は Repository.GetKyouHistories を参照。
+	// GetKyouHistories の仕様は Repository.GetKyouHistories を参照。
 	GetKyouHistories(ctx context.Context, id string) ([]Kyou, error)
 
-	// GetPath の契約は Repository.GetPath を参照。
+	// GetPath の仕様は Repository.GetPath を参照。
 	//
 	// ReKyouはファイル実体を持たないため、idを指定してもデータごとのパスにはならず
 	// リポジトリ自身を指す値を返します。
@@ -39,22 +39,22 @@ type ReKyouRepository interface {
 	// id空文字で「リポジトリ自身」を取ることはできません（見つからずエラーになります）。
 	GetPath(ctx context.Context, id string) (string, error)
 
-	// UpdateCache の契約は Repository.UpdateCache を参照。
+	// UpdateCache の仕様は Repository.UpdateCache を参照。
 	UpdateCache(ctx context.Context) error
 	// LastUpdateCacheChanged は直近のUpdateCacheで下層に変更があったかを返します。
 	// キャッシュ実装はこれがfalseならフルリビルドをスキップします。
 	// 変更を実際に追跡するのはローカルキャッシュ実装だけで、
-	// 素のsqlite3実装とキャッシュ実装は常にtrueを返します。
+	// キャッシュしないsqlite3実装とキャッシュ実装は常にtrueを返します。
 	LastUpdateCacheChanged() bool
 
-	// GetLatestDataRepositoryAddress の契約は Repository.GetLatestDataRepositoryAddress を参照。
+	// GetLatestDataRepositoryAddress の仕様は Repository.GetLatestDataRepositoryAddress を参照。
 	// TargetIDにはReKyou自身のIDが入ります（リポスト対象のIDは載せません）。
 	GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error)
 
-	// GetRepName の契約は Repository.GetRepName を参照。
+	// GetRepName の仕様は Repository.GetRepName を参照。
 	GetRepName(ctx context.Context) (string, error)
 
-	// Close の契約は Repository.Close を参照。
+	// Close の仕様は Repository.Close を参照。
 	Close(ctx context.Context) error
 
 	// FindReKyou は検索条件に一致するReKyouを返します。
@@ -75,16 +75,16 @@ type ReKyouRepository interface {
 	GetReKyouHistories(ctx context.Context, id string) ([]ReKyou, error)
 
 	// AddReKyouInfo はReKyouを1件追記します。
-	// 追記専用なので、更新は同一IDで新しいUPDATE_TIMEの版を、
-	// 削除は IsDeleted=true の版を追加することで表します。
+	// 追記専用なので、更新は同一IDで新しいUPDATE_TIMEのバージョンを、
+	// 削除は IsDeleted=true のバージョンを追加することで表します。
 	// 集約（ReKyouRepositories）は未実装でエラーを返すため、書き込み先のリポジトリを選んで呼んでください。
 	AddReKyouInfo(ctx context.Context, rekyou ReKyou) error
 
-	// GetReKyousAllLatest はターゲット解決を行わない生のReKyouを返します。
+	// GetReKyousAllLatest はターゲット解決を行わないそのままのReKyouを返します。
 	//
 	// 削除済み（IsDeleted=true）も含みます。除外は呼び出し側の責務です。
-	// 単一リポジトリ実装は版の畳み込みをしないため同一IDの複数バージョンが返ることがあり、
-	// 集約実装はID単位で UpdateTime が最大のものだけに畳んで RelatedTime の降順で返します。
+	// 単一リポジトリ実装はバージョンのまとめをしないため同一IDの複数バージョンが返ることがあり、
+	// 集約実装はID単位で UpdateTime が最大のものだけにまとめて RelatedTime の降順で返します。
 	GetReKyousAllLatest(ctx context.Context) ([]ReKyou, error)
 
 	// GetRepositoriesWithoutReKyouRep はReKyou自身を除いたリポジトリ群のクローンを返します。
@@ -96,9 +96,9 @@ type ReKyouRepository interface {
 	// エラーではないので、呼び出し側はnilならターゲット解決を行わず全件通してください。
 	GetRepositoriesWithoutReKyouRep(ctx context.Context) (*GkillRepositories, error)
 
-	// UnWrapTyped の契約は Repository.UnWrap を参照。ReKyouRepository型で返す版です。
+	// UnWrapTyped の仕様は Repository.UnWrap を参照。ReKyouRepository型で返します。
 	UnWrapTyped() ([]ReKyouRepository, error)
 
-	// UnWrap の契約は Repository.UnWrap を参照。
+	// UnWrap の仕様は Repository.UnWrap を参照。
 	UnWrap() ([]Repository, error)
 }

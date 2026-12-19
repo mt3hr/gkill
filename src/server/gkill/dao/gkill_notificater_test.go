@@ -10,9 +10,9 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 )
 
-// 配信を済ませた通知の新しい版は、作成の欄を元の版のまま持ち、更新の欄に
-// 「アプリ gkill_notificator・このサーバの利用者と端末・配信した時刻」を刻む。
-// 以前は更新者の欄に gkill_notificator（アプリ名）を入れ、更新アプリ・更新端末は前の版のまま残していた。
+// 配信を済ませた通知の新しいバージョンは、作成の欄を元のバージョンのまま持ち、更新の欄に
+// 「アプリ gkill_notificator・このサーバの利用者と端末・配信した時刻」を記録する。
+// 以前は更新者の欄に gkill_notificator（アプリ名）を入れ、更新アプリ・更新端末は前のバージョンのまま残していた。
 func TestNotifiedVersionStampsUpdateFields(t *testing.T) {
 	created := time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC)
 	notifiedAt := created.Add(2 * time.Hour)
@@ -26,7 +26,7 @@ func TestNotifiedVersionStampsUpdateFields(t *testing.T) {
 	got := notifiedVersion(original, notifiedAt, "testuser", "testdevice")
 
 	if !got.IsNotificated {
-		t.Error("配信済みの印が付いていない")
+		t.Error("配信済みのフラグが付いていない")
 	}
 	if got.CreateApp != "create_app" || got.CreateDevice != "create_device" || got.CreateUser != "create_user" || !got.CreateTime.Equal(created) {
 		t.Errorf("作成の欄が変わった: app=%q device=%q user=%q time=%v", got.CreateApp, got.CreateDevice, got.CreateUser, got.CreateTime)
@@ -39,7 +39,7 @@ func TestNotifiedVersionStampsUpdateFields(t *testing.T) {
 		t.Errorf("通知の中身が変わった: %+v", got)
 	}
 	if original.IsNotificated || original.UpdateApp != "update_app" {
-		t.Error("元の版を書き換えている（値で受けて新しい版を返すこと）")
+		t.Error("元のバージョンを書き換えている（値で受けて新しいバージョンを返すこと）")
 	}
 }
 
@@ -77,7 +77,7 @@ func (b *blockingServerConfigDAO) state() (int, bool) {
 
 // Close は定期更新の goroutine が DAO から抜けて止まるまで待つ。
 // GkillDAOManager.Close は通知を閉じたあとで設定 DAO を nil にするので、Close が待たずに返ると
-// 定期更新が閉じた DAO を参照して nil ポインタ参照でテストのプロセスごと落ちていた
+// 定期更新が閉じた DAO を参照して nil ポインタ参照でテストのプロセスごと異常終了していた
 // （GetRepositories が通知を作るので、rep を組み立てて Close するテストのどれでも起きうる）。
 func TestGkillNotificatorCloseWaitsForUpdateLoop(t *testing.T) {
 	stub := &blockingServerConfigDAO{entered: make(chan struct{}, 1)}

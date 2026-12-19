@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Web Push の送り先として通すものを固定する（ADR-0716）。サーバは送り先へ POST するので、
+// Web Push の送り先として通すものを確かめる（ADR-0716）。サーバは送り先へ POST するので、
 // http・localhost・ループバック・プライベート・リンクローカル（クラウドのメタデータを含む）を通すと、
 // ログインできる利用者がサーバに LAN の中や自分自身へ要求を出させられる。
 func TestValidateEndpoint(t *testing.T) {
@@ -47,7 +47,7 @@ func TestEndpointOf(t *testing.T) {
 		t.Fatalf("EndpointOf = %q, %v", endpoint, err)
 	}
 	if _, err := EndpointOf(`not json`); err == nil {
-		t.Fatal("壊れた購読を読めたことになっている")
+		t.Fatal("形式の不正な購読情報を読めたことになっている")
 	}
 }
 

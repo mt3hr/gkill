@@ -1,10 +1,10 @@
 package api
 
-// mi板向けフィルタ（filterMiForMi / overrideKyous / sortResultKyous）の回帰テスト。
+// miボード向けフィルタ（filterMiForMi / overrideKyous / sortResultKyous）の回帰テスト。
 //
 // 修正対象のバグ:
 //   - MiCheckState未指定(空文字)だとswitchにdefaultが無く、mi検索が無条件0件になっていた
-//   - overrideKyousのフォールバックが「_create」を名乗りながらUpdateTimeを表示時刻にしていた
+//   - overrideKyousのフォールバックが「_create」としながらUpdateTimeを表示時刻にしていた
 //   - miソートのCreateTime同着にタイブレークが無く、不安定ソートで順序が実行毎に変わっていた
 //
 // 対になるクライアントのテスト:
@@ -72,7 +72,7 @@ func TestFilterMiForMi_EmptyCheckStateTreatsAsAll(t *testing.T) {
 	}
 }
 
-// ソート基準の時刻が未設定のMiは、_createを名乗り作成日時を表示時刻にすること
+// ソート基準の時刻が未設定のMiは、_createとし作成日時を表示時刻にすること
 // (以前はUpdateTimeが入っており、作成日時ではない時刻が作成として描画されていた)
 func TestOverrideKyous_FallbackUsesCreateTime(t *testing.T) {
 	createTime := time.Date(2026, 8, 1, 9, 0, 0, 0, time.Local)
@@ -144,12 +144,12 @@ func TestSortResultKyous_MiCreateTimeTieBreaksByID(t *testing.T) {
 	}
 }
 
-// for_mi の期間・時間帯フィルタは mi_sort_type の射影時刻に対して掛かる。
+// for_mi の期間・時間帯フィルタは mi_sort_type に対応する時刻に対して掛かる。
 //
 // overrideKyous は sortAndTrimKyousMap(期間判定)の**後**に RelatedTime を
-// 射影時刻(期限・見積開始など)へ上書きするため、refilterOverriddenKyousForMi で
+// data_typeごとの時刻(期限・見積開始など)へ上書きするため、refilterOverriddenKyousForMi で
 // 上書き後の時刻をもう一度判定しないと「期限で並べているのに作成日時で絞られ、
-// 窓の外の時刻を持つ行が返る」（指摘 S1'）。両側（残る/消える）と、
+// 期間の外の時刻を持つ行が返る」（指摘 S1'）。両側（残る/消える）と、
 // 期間フィルタ無しのときは何もしないこと（対照）を固定する。
 func TestForMi_PeriodFilterAppliesToProjectedTime(t *testing.T) {
 	ctx := context.Background()
@@ -165,7 +165,7 @@ func TestForMi_PeriodFilterAppliesToProjectedTime(t *testing.T) {
 			},
 			MiReKyouIDs: map[string]struct{}{},
 			MatchKyousCurrent: map[string][]reps.Kyou{
-				// sortAndTrim を通過した時点の行（射影前の時刻を持つ）
+				// sortAndTrim を通過した時点の行（まだ作成日時を持っている）
 				"mi-1": {{ID: "mi-1", DataType: "mi", RelatedTime: createTime, UpdateTime: createTime}},
 			},
 		}
@@ -181,7 +181,7 @@ func TestForMi_PeriodFilterAppliesToProjectedTime(t *testing.T) {
 		}
 	}
 
-	t.Run("射影時刻(期限22時)が窓21-23時の内側なら残る", func(t *testing.T) {
+	t.Run("期限の時刻(22時)が21-23時の範囲内なら残る", func(t *testing.T) {
 		start := int64(21 * 3600)
 		end := int64(23 * 3600)
 		findCtx := newFindCtx(&find.FindQuery{
@@ -190,11 +190,11 @@ func TestForMi_PeriodFilterAppliesToProjectedTime(t *testing.T) {
 		})
 		runOverrideAndRefilter(t, findCtx)
 		if _, exist := findCtx.MatchKyousCurrent["mi-1"]; !exist {
-			t.Error("期限(22:00)が窓21-23時の内側なのに消えた")
+			t.Error("期限(22:00)が21-23時の範囲内なのに消えた")
 		}
 	})
 
-	t.Run("射影時刻(期限22時)が窓8-10時の外側なら消える", func(t *testing.T) {
+	t.Run("期限の時刻(22時)が8-10時の範囲外なら消える", func(t *testing.T) {
 		start := int64(8 * 3600)
 		end := int64(10 * 3600)
 		findCtx := newFindCtx(&find.FindQuery{
@@ -203,12 +203,12 @@ func TestForMi_PeriodFilterAppliesToProjectedTime(t *testing.T) {
 		})
 		runOverrideAndRefilter(t, findCtx)
 		if _, exist := findCtx.MatchKyousCurrent["mi-1"]; exist {
-			// 旧実装では作成日時(09:00)で判定され、窓8-10時に「入っている」と誤判定していた
-			t.Error("期限(22:00)が窓8-10時の外側なのに残った（作成日時で判定している）")
+			// 旧実装では作成日時(09:00)で判定され、8-10時に「入っている」と誤判定していた
+			t.Error("期限(22:00)が8-10時の範囲外なのに残った（作成日時で判定している）")
 		}
 	})
 
-	t.Run("カレンダー窓も射影時刻で判定する", func(t *testing.T) {
+	t.Run("カレンダーの期間も期限の時刻で判定する", func(t *testing.T) {
 		windowStart := time.Date(2026, 8, 3, 0, 0, 0, 0, time.Local)
 		windowEnd := time.Date(2026, 8, 3, 23, 59, 59, 0, time.Local)
 		findCtx := newFindCtx(&find.FindQuery{
@@ -217,10 +217,10 @@ func TestForMi_PeriodFilterAppliesToProjectedTime(t *testing.T) {
 		})
 		runOverrideAndRefilter(t, findCtx)
 		if _, exist := findCtx.MatchKyousCurrent["mi-1"]; !exist {
-			t.Error("期限(8/3)がカレンダー窓(8/3)の内側なのに消えた")
+			t.Error("期限(8/3)がカレンダーの期間(8/3)の内側なのに消えた")
 		}
 
-		// 窓を作成日(8/1)にすると、期限(8/3)は外なので消える
+		// 期間を作成日(8/1)にすると、期限(8/3)は外なので消える
 		windowStart2 := time.Date(2026, 8, 1, 0, 0, 0, 0, time.Local)
 		windowEnd2 := time.Date(2026, 8, 1, 23, 59, 59, 0, time.Local)
 		findCtx2 := newFindCtx(&find.FindQuery{
@@ -229,7 +229,7 @@ func TestForMi_PeriodFilterAppliesToProjectedTime(t *testing.T) {
 		})
 		runOverrideAndRefilter(t, findCtx2)
 		if _, exist := findCtx2.MatchKyousCurrent["mi-1"]; exist {
-			t.Error("期限(8/3)がカレンダー窓(8/1)の外側なのに残った")
+			t.Error("期限(8/3)がカレンダーの期間(8/1)の外側なのに残った")
 		}
 	})
 
@@ -251,16 +251,16 @@ func TestForMi_PeriodFilterAppliesToProjectedTime(t *testing.T) {
 		findCtx.MatchKyousCurrent["empty-bucket"] = []reps.Kyou{}
 		runOverrideAndRefilter(t, findCtx)
 		if _, exist := findCtx.MatchKyousCurrent["empty-bucket"]; exist {
-			t.Error("空スライスのバケツが残っている（後段の kyous[0] 参照で panic する）")
+			t.Error("空スライスのバケツが残っている（あとの kyous[0] 参照で panic する）")
 		}
 	})
 }
 
-// 非Mi列(ForMi=false・PlayingTime=nil)では、Mi/MiReKyou は射影の行から代表の1行に畳まれる
-// (replaceLatestKyouInfos が「射影を持たない型」と同じく newestKyouEntry で選ぶ)。
+// 非Mi列(ForMi=false・PlayingTime=nil)では、Mi/MiReKyou はdata_typeごとの行から代表の1行にまとめられる
+// (replaceLatestKyouInfos が「1件が1行でしか出ない型」と同じく newestKyouEntry で選ぶ)。
 // 代表は compareKyouEntryPriority の順: `_start` が先 → DataType の辞書順 → RelatedTime の降順。
-// クライアントの局所挿入(kyou-local-insert.ts の pick_mi_row_for_non_mi_column)がこの規則を写していて、
-// 合う射影をすべて差し込んでいたころは、未完了のタスクが記録ビューで2行に見え、再検索すると1行に戻っていた。
+// クライアントの「1件だけ差し込む処理」(kyou-local-insert.ts の pick_mi_row_for_non_mi_column)が同じ規則を実装していて、
+// 条件に合う行をすべて差し込んでいたころは、未完了のタスクが記録ビューで2行に見え、再検索すると1行に戻っていた。
 // 規則を変えるときはクライアントも直すこと(ADR-0424 の 2026-12-14 追記)。
 func TestReplaceLatestKyouInfos_NonMiColumnCollapsesMiToRepresentative(t *testing.T) {
 	const targetID = "mi-1"
@@ -296,7 +296,7 @@ func TestReplaceLatestKyouInfos_NonMiColumnCollapsesMiToRepresentative(t *testin
 			}
 			kept := findCtx.MatchKyousCurrent[targetID]
 			if len(kept) != 1 {
-				t.Fatalf("非Mi列の Mi は代表の1行に畳まれるべき, got %d: %#v", len(kept), kept)
+				t.Fatalf("非Mi列の Mi は代表の1行にまとめられるべき, got %d: %#v", len(kept), kept)
 			}
 			if kept[0].DataType != tc.want {
 				t.Errorf("代表の行 = %q, want %q", kept[0].DataType, tc.want)

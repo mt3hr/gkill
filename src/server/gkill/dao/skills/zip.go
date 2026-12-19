@@ -18,7 +18,7 @@ var ignoredZipBaseNames = map[string]bool{
 }
 
 // uploadedFile はアップロードされた1ファイル（スキル内パスへ正規化済み）。
-// 中身は open で読む。zip の項目は保持せずに流し読みし、md 単体は手元のバイト列を読む。
+// 中身は open で読む。zip の項目は保持せずに先頭から順に読み、md 単体は手元のバイト列を読む。
 type uploadedFile struct {
 	path     string
 	open     func() (io.ReadCloser, error)
@@ -30,7 +30,7 @@ type uploadedSkill struct {
 	name    string
 	files   []*uploadedFile
 	ignored []string
-	// manifestOnly は SKILL.md 単体で渡された印。付属ファイルについて何も言っていないので、
+	// manifestOnly は SKILL.md 単体で渡されたことを表すフラグ。付属ファイルについて何も言っていないので、
 	// 既存のスキルへは SKILL.md だけを差し替える（zip のように丸ごと置き換えると付属ファイルが消える）。
 	manifestOnly bool
 	// manifest は SKILL.md の全文。
@@ -68,14 +68,14 @@ type zipItemEntry struct {
 	zipEntry *zip.File
 }
 
-// isRootManifest はルート直下の SKILL.md か（Skill.md / skill.md のような綴りも拾う）。
+// isRootManifest はルート直下の SKILL.md か（Skill.md / skill.md のような綴りも対象にする）。
 func (e zipItemEntry) isRootManifest() bool {
 	return len(e.segments) == 1 && strings.EqualFold(e.segments[0], ManifestFileName)
 }
 
 // parseUploadedZip は zip の中身をスキルとして検証する。書き込みはしない。
 //
-// 中身がフォルダ1段で包まれている（ダウンロードした zip をそのまま上げ直した等）なら、その1段を剥がす。
+// 中身がフォルダ1階層で包まれている（ダウンロードした zip をそのまま上げ直した等）なら、その1階層を取り除く。
 // 包まずに直接詰めた zip もそのまま読む。どれを SKILL.md とみなすかは resolveZipManifest。
 // OS の管理ファイルやドットで始まるものは無視し、規則に合わない名前・絶対パス・".."・
 // シンボリックリンクは拒否する。展開後のサイズに上限は設けない（個人利用の方針。ADR-0634）。
@@ -102,7 +102,7 @@ func parseUploadedZip(zipBytes []byte) (*uploadedSkill, error) {
 			rejected = append(rejected, zipEntry.Name)
 			continue
 		}
-		// "./SKILL.md" のような「今のフォルダ」の要素は意味を持たないので落とす（残すとドット始まりとして無視される）
+		// "./SKILL.md" のような「今のフォルダ」の要素は意味を持たないので除く（残すとドット始まりとして無視される）
 		segments := slices.DeleteFunc(strings.Split(name, "/"), func(segment string) bool { return segment == "." })
 		if len(segments) == 0 {
 			rejected = append(rejected, zipEntry.Name)
@@ -135,7 +135,7 @@ func parseUploadedZip(zipBytes []byte) (*uploadedSkill, error) {
 		return nil, detailError(ErrInvalidZip, "the zip has no files")
 	}
 
-	// 包んでいるフォルダ1段を剥がす。ルートに SKILL.md があれば剥がさない
+	// 包んでいるフォルダ1階層を取り除く。ルートに SKILL.md があれば取り除かない
 	if !slices.ContainsFunc(entries, zipItemEntry.isRootManifest) {
 		wrapper := entries[0].segments[0]
 		allWrapped := true
@@ -206,7 +206,7 @@ func parseUploadedZip(zipBytes []byte) (*uploadedSkill, error) {
 			f.revision = RevisionOf(content)
 			continue
 		}
-		// SKILL.md 以外は中身を保持せずに流し読みで revision だけ求める（大きな添付でメモリを倍にしない）
+		// SKILL.md 以外は中身を保持せずに先頭から順に読んで revision だけ求める（大きな添付でメモリを倍にしない）
 		inspected, err := inspectUploadedFile(f.open)
 		if err != nil {
 			return nil, detailError(ErrInvalidZip, fmt.Sprintf("a file could not be read: %v", err), f.path)
@@ -268,7 +268,7 @@ func readUploadedFile(open func() (io.ReadCloser, error)) ([]byte, error) {
 	return io.ReadAll(reader)
 }
 
-// inspectUploadedFile は1ファイルを流し読みして revision とテキスト判定を求める。
+// inspectUploadedFile は1ファイルを先頭から順に読んで revision とテキスト判定を求める。
 func inspectUploadedFile(open func() (io.ReadCloser, error)) (inspection, error) {
 	reader, err := open()
 	if err != nil {
@@ -278,8 +278,8 @@ func inspectUploadedFile(open func() (io.ReadCloser, error)) (inspection, error)
 	return inspectReader(reader)
 }
 
-// writeSkillZip は files（スキル内パス → 中身の読み出し関数）を、スキル名のフォルダ1段で包んだ zip にする。
-// アップロードはこの1段を剥がすので、ダウンロードした zip をそのまま上げ直せる。
+// writeSkillZip は files（スキル内パス → 中身の読み出し関数）を、スキル名のフォルダ1階層で包んだ zip にする。
+// アップロードはこの1階層を取り除くので、ダウンロードした zip をそのまま上げ直せる。
 func writeSkillZip(name string, files []zipSource) ([]byte, error) {
 	var buf bytes.Buffer
 	writer := zip.NewWriter(&buf)

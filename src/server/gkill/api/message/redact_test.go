@@ -6,7 +6,7 @@ import (
 )
 
 // RedactEnvironmentSpecific が伏せ損なうと、プラグインの診断文に載った端末のローカル絶対パスが
-// APIレスポンス経由でAIへ届き、そのまま資料やコミットメッセージへ引き写される。
+// APIレスポンス経由でAIへ届き、そのまま資料やコミットメッセージへ書き写される。
 // それは verify_docs の checkPersonalInfo が防いでいる混入そのもの。
 // 経緯: documents/adr/0707-redact-environment-specific-strings.md
 //
@@ -45,8 +45,8 @@ func TestRedactEnvironmentSpecific(t *testing.T) {
 			want: `open /Users/〈ユーザー名〉/gkill/x.db: no such file or directory`,
 		},
 		{
-			// パスの形を残すのはこのため。伏せ方を強くするとこの診断が死ぬ。
-			name: "ユーザー名を含まないホームは素通し（LocalSystem起動の診断が生きる）",
+			// パスの形を残すのはこのため。伏せ方を強くするとこの診断ができなくなる。
+			name: "ユーザー名を含まないホームはそのまま残す（LocalSystem起動の診断ができる）",
 			in:   `ホーム=C:\Windows\System32\config\systemprofile`,
 			want: `ホーム=C:\Windows\System32\config\systemprofile`,
 		},
@@ -66,8 +66,8 @@ func TestRedactEnvironmentSpecific(t *testing.T) {
 			want: `ホーム=C:\Users\〈ユーザー名〉\gkill`,
 		},
 		{
-			// ここを潰すと一般的な案内文まで壊れる。
-			name: "ユーザー名の区間が無い一般的な案内文は壊さない",
+			// ここを伏せると一般的な案内文まで読めなくなる。
+			name: "ユーザー名の部分が無い一般的な案内文は変えない",
 			in:   `C:\Users\ 配下を確認してください`,
 			want: `C:\Users\ 配下を確認してください`,
 		},
@@ -78,7 +78,7 @@ func TestRedactEnvironmentSpecific(t *testing.T) {
 			want: `送信先: someone@example.com`,
 		},
 		{
-			name: "パスもメールも含まない文字列は完全に不変",
+			name: "パスもメールも含まない文字列はまったく変わらない",
 			in:   "プラグイン設定の保存に失敗しました: invalid JSON at line 3",
 			want: "プラグイン設定の保存に失敗しました: invalid JSON at line 3",
 		},
@@ -112,7 +112,7 @@ func TestRedactEnvironmentSpecificHidesMailAddress(t *testing.T) {
 	}
 }
 
-// レスポンスを組み立てる過程で2回通ることがある。冪等でないと表示が壊れる。
+// レスポンスを組み立てる過程で2回通ることがある。2回通しても同じ結果にならないと、表示が崩れる。
 func TestRedactEnvironmentSpecificIsIdempotent(t *testing.T) {
 	for _, in := range []string{
 		`fork/exec C:\Users\username\gkill\p.exe: not found`,

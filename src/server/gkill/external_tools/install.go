@@ -26,10 +26,10 @@ const (
 	defaultRetryWait = 3 * time.Second
 	// verifyTimeout は、動くかを確かめる1回の上限。初めて動かす実行ファイルは、ウイルス対策ソフトの検査で待たされる
 	verifyTimeout = 2 * time.Minute
-	// unusedDirMaxAge は、使われていない版のフォルダーを消すまでの時間。
+	// unusedDirMaxAge は、使われていないバージョンのフォルダーを消すまでの時間。
 	// 同時に走っている別の install_tools が取っている途中のフォルダーを消さないために置く
 	unusedDirMaxAge = 24 * time.Hour
-	// termuxDefaultPrefix は Termux の $PREFIX の既定
+	// termuxDefaultPrefix は Termux の $PREFIX のデフォルト値
 	termuxDefaultPrefix = "/data/data/com.termux/files/usr"
 )
 
@@ -46,11 +46,11 @@ type Status struct {
 	Installed bool
 	// Source は SourceGkill / SourceSystem / SourceNone
 	Source string
-	// Version は install_tools が入れた版（PATH のものは調べないので空）
+	// Version は install_tools が入れたバージョン（PATH のものは調べないので空）
 	Version string
 	// Installable は、この環境で install_tools が入れられるか
 	Installable bool
-	// UpdateAvailable は、install_tools が入れたものが、この gkill の知っている版と違うか
+	// UpdateAvailable は、install_tools が入れたものが、この gkill が指定しているバージョンと違うか
 	UpdateAvailable bool
 	DownloadBytes   int64
 	Path            string
@@ -75,7 +75,7 @@ type installer struct {
 	platform string // GOOS/GOARCH
 	// termuxPkg は Termux の pkg の場所。Termux でなければ空
 	termuxPkg string
-	// glibcVersion は、この端末の glibc の版（"2.31" など）。glibc でない・分からないときは空
+	// glibcVersion は、この端末の glibc のバージョン（"2.31" など）。glibc でない・分からないときは空
 	glibcVersion func() string
 	// distributions は distributionsOfPackages と同じ形
 	distributions map[string]map[string]distribution
@@ -104,7 +104,7 @@ func newInstaller(out io.Writer) *installer {
 }
 
 // findTermuxPkg は、Termux の中で動いていれば pkg コマンドの場所を返す。
-// Termux:Boot や Tasker から起動すると環境変数が足りないことがあるので、既定の場所も見る。
+// Termux:Boot や Tasker から起動すると環境変数が足りないことがあるので、デフォルトの場所も見る。
 func findTermuxPkg() string {
 	if runtime.GOOS != "android" && runtime.GOOS != "linux" {
 		return ""
@@ -121,7 +121,7 @@ func findTermuxPkg() string {
 	return ""
 }
 
-// glibcVersion は、この端末の glibc の版を返す。glibc でない・分からないときは空（そのときは試してみる）。
+// glibcVersion は、この端末の glibc のバージョンを返す。glibc でない・分からないときは空（そのときは試してみる）。
 func glibcVersion() string {
 	if runtime.GOOS != "linux" {
 		return ""
@@ -139,7 +139,7 @@ func glibcVersion() string {
 	return version
 }
 
-// isOlderVersion は "2.31" の形の版を比べる。読めない形なら false（古いとは言わない）。
+// isOlderVersion は "2.31" の形のバージョンを比べる。読めない形なら false（古いとは言わない）。
 func isOlderVersion(version string, required string) bool {
 	var major, minor, requiredMajor, requiredMinor int
 	if _, err := fmt.Sscanf(version, "%d.%d", &major, &minor); err != nil {
@@ -163,10 +163,10 @@ func (i *installer) distribution(name string) (dist distribution, unsupported er
 		dist, ok = i.distributions[name][i.platform]
 	}
 	if !ok {
-		return distribution{}, fmt.Errorf(cli_lang.Text("この環境（%s）には、自動で入れられる配布物がありません", "there is no build that can be installed automatically for this environment (%s)"), i.platform)
+		return distribution{}, fmt.Errorf(cli_lang.Text("この環境（%s）には、自動でインストールできる配布物がありません", "there is no build that can be installed automatically for this environment (%s)"), i.platform)
 	}
 	if glibc := i.glibcVersion(); isOlderVersion(glibc, dist.MinGlibc) {
-		return distribution{}, fmt.Errorf(cli_lang.Text("この端末の glibc（%s）では、配布物が動きません（%s 以降が要ります）", "the build does not run with the glibc of this device (%s); %s or later is required"), glibc, dist.MinGlibc)
+		return distribution{}, fmt.Errorf(cli_lang.Text("この端末の glibc（%s）では、配布物が動きません（%s 以降が必要です）", "the build does not run with the glibc of this device (%s); %s or later is required"), glibc, dist.MinGlibc)
 	}
 	return dist, nil
 }
@@ -187,7 +187,7 @@ func ParsePackageNames(args []string) ([]string, error) {
 				names = append(names, arg)
 			}
 		default:
-			return nil, fmt.Errorf(cli_lang.Text("入れられるものの名前ではありません: %q（all・%s のどれか）", "not something that can be installed: %q (one of all, %s)"), arg, strings.Join(PackageNames, ", "))
+			return nil, fmt.Errorf(cli_lang.Text("インストールできるものの名前ではありません: %q（all・%s のどれか）", "not something that can be installed: %q (one of all, %s)"), arg, strings.Join(PackageNames, ", "))
 		}
 	}
 	if len(names) == 0 {
@@ -292,13 +292,13 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 				} else if !supported {
 					return err
 				}
-				// 入っているのに動かない（途中で壊れた・消された）ときは、入れ直す
+				// 入っているのに動かない（後から破損した・消された）ときは、入れ直す
 			}
 		} else if !options.IgnorePath || i.usesTermuxPkg(name) {
 			i.printf(cli_lang.Text("%s: この端末に入っているものを使います（%s）\n", "%s: using the one already on this device (%s)\n"), name, tools[0].Path)
 			if !i.usesTermuxPkg(name) {
 				i.printf("%s", cli_lang.Text(
-					"  gkill をサービスなど別の利用者で動かしていて見つけられないときは、--ignore_path を付けると gkill 専用に入れます\n",
+					"  gkill をサービスなど別の利用者で動かしていて見つけられないときは、--ignore_path を付けると gkill 専用にインストールします\n",
 					"  If gkill runs as another user (for example as a service) and cannot find it, add --ignore_path to install a copy for gkill only\n"))
 			}
 			return nil
@@ -313,18 +313,18 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 	}
 	if err := i.installDistribution(ctx, name, dist); err != nil {
 		if ctx.Err() != nil {
-			return errors.New(cli_lang.Text("中止しました。途中まで取ったファイルは消しました", "cancelled; the partly downloaded files were removed"))
+			return errors.New(cli_lang.Text("中止しました。途中までダウンロードしたファイルは削除しました", "cancelled; the partly downloaded files were removed"))
 		}
-		return fmt.Errorf(cli_lang.Text("入れられませんでした。今までの状態のままです: %w。%s", "could not be installed; nothing was changed: %w. %s"), err, i.manualGuide(name))
+		return fmt.Errorf(cli_lang.Text("インストールできませんでした。何も変更していません: %w。%s", "could not be installed; nothing was changed: %w. %s"), err, i.manualGuide(name))
 	}
 	return nil
 }
 
-// installDistribution は、新しいフォルダーへ置き、動くことを確かめてから、目印のファイルを書き換えて切り替える。
-// 途中で失敗したら新しいフォルダーを消すだけでよく、今まで使っていた版はそのまま残る。
-// 今までの版のフォルダーは、動いている ffmpeg が掴んでいることがあるので、ここでは消さない（次の実行で消える）。
+// installDistribution は、新しいフォルダーへ置き、動くことを確かめてから、インストール記録を書き換えて使うバージョンを切り替える。
+// 途中で失敗したら新しいフォルダーを消すだけでよく、今まで使っていたバージョンはそのまま残る。
+// 今までのバージョンのフォルダーは、動いている ffmpeg が使用中のことがあるので、ここでは消さない（次の実行で消える）。
 func (i *installer) installDistribution(ctx context.Context, name string, dist distribution) (err error) {
-	i.printf(cli_lang.Text("%s: %s を入れます（ダウンロード %s、配布元 %s）\n", "%s: installing %s (download %s, from %s)\n"), name, dist.Version, megabytes(dist.downloadBytes()), dist.Origin)
+	i.printf(cli_lang.Text("%s: %s をインストールします（ダウンロード %s、配布元 %s）\n", "%s: installing %s (download %s, from %s)\n"), name, dist.Version, megabytes(dist.downloadBytes()), dist.Origin)
 
 	packageDir := i.packageDir(name)
 	if err := os.MkdirAll(packageDir, 0o755); err != nil {
@@ -391,23 +391,23 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 	if err := writeInstallRecord(packageDir, record); err != nil {
 		return err
 	}
-	i.printf(cli_lang.Text("%s: 入りました（%s）。gkill の再起動は要りません\n", "%s: installed (%s). gkill does not need to be restarted\n"), name, versionDir)
+	i.printf(cli_lang.Text("%s: インストールしました（%s）。gkill の再起動は必要ありません\n", "%s: installed (%s). gkill does not need to be restarted\n"), name, versionDir)
 	if name == PackageSemantic {
 		i.printf("%s", cli_lang.Text(
-			"  意味で探すには、記録を調べたデータも要ります。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（記録が多いと数時間かかります。途中で止めても続きから作れます）\n",
+			"  意味で探すには、記録から作る意味検索用のデータも必要です。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（記録が多いと数時間かかります。途中で止めても続きから作れます）\n",
 			"  Searching by meaning also needs data prepared from your records. While gkill is running, run: gkill_server generate_semantic_cache all (this can take hours if you have many records; you can stop it and continue later)\n"))
 		return nil
 	}
 	i.printf("%s", cli_lang.Text(
-		"  これからは動画のサムネイルと、ブラウザで再生できない動画を変換したものが作られます。動画が多いと、その分の容量を使います\n",
+		"  これからは動画のサムネイルと、ブラウザで再生できない動画を変換したものが作られます。動画が多いと、その分の保存容量を使います\n",
 		"  From now on, video thumbnails and converted copies of videos that browsers cannot play are created. They take up space if you have many videos\n"))
 	return nil
 }
 
 // installByTermuxPkg は、Termux のパッケージとして入れる（Termux 向けに作られたものでないと動かない）。
-// 入れた日時だけを目印に残す（それより前に付いた「サムネイルを作れない」の印を無効にするため）。
+// 入れた日時だけをインストール記録に書く（それより前に付いた「サムネイルを作れない」の記録を無効にするため）。
 func (i *installer) installByTermuxPkg(ctx context.Context, name string) error {
-	i.printf(cli_lang.Text("%s: Termux のパッケージを入れます（pkg install -y %s）\n", "%s: installing the Termux package (pkg install -y %s)\n"), name, name)
+	i.printf(cli_lang.Text("%s: Termux のパッケージをインストールします（pkg install -y %s）\n", "%s: installing the Termux package (pkg install -y %s)\n"), name, name)
 	if err := i.runCommand(ctx, i.out, i.termuxPkg, "install", "-y", name); err != nil {
 		return fmt.Errorf(cli_lang.Text("pkg install -y %s に失敗しました: %w", "pkg install -y %s failed: %w"), name, err)
 	}
@@ -425,7 +425,7 @@ func (i *installer) installByTermuxPkg(ctx context.Context, name string) error {
 	if err := writeInstallRecord(packageDir, installRecord{Source: SourceSystem, InstalledAt: time.Now()}); err != nil {
 		return err
 	}
-	i.printf(cli_lang.Text("%s: 入りました（%s）。gkill の再起動は要りません\n", "%s: installed (%s). gkill does not need to be restarted\n"), name, tools[0].Path)
+	i.printf(cli_lang.Text("%s: インストールしました（%s）。gkill の再起動は必要ありません\n", "%s: installed (%s). gkill does not need to be restarted\n"), name, tools[0].Path)
 	return nil
 }
 
@@ -434,33 +434,33 @@ func (i *installer) remove(name string) error {
 	packageDir := i.packageDir(name)
 	record, err := readInstallRecord(packageDir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		i.printf(cli_lang.Text("%s: 目印のファイルを読めないので、置き場所ごと消します: %v\n", "%s: cannot read the install record, so its folder is removed: %v\n"), name, err)
+		i.printf(cli_lang.Text("%s: インストール記録を読めないので、フォルダーごと削除します: %v\n", "%s: cannot read the install record, so its folder is removed: %v\n"), name, err)
 	}
 	if _, statErr := os.Stat(packageDir); errors.Is(statErr, fs.ErrNotExist) {
-		i.printf(cli_lang.Text("%s: install_tools で入れたものはありません\n", "%s: nothing installed by install_tools\n"), name)
+		i.printf(cli_lang.Text("%s: install_tools でインストールしたものはありません\n", "%s: nothing installed by install_tools\n"), name)
 		return nil
 	}
 
-	// 目印を先に消す。残りを消せなくても、以後は使われない
+	// インストール記録を先に消す。残りを消せなくても、以後は使われない
 	if err := os.Remove(filepath.Join(packageDir, installRecordFileName)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	if err := retryForWindows(func() error { return os.RemoveAll(packageDir) }); err != nil {
 		if name == PackageSemantic {
-			return fmt.Errorf(cli_lang.Text("使うのはやめましたが、ファイルを消せません（動いている gkill が開いています。10 分ほど後にもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (the running gkill still has them open; try again in about 10 minutes): %w"), err)
+			return fmt.Errorf(cli_lang.Text("使わないようにしましたが、ファイルを削除できません（動いている gkill が使用中です。10 分ほど後にもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (the running gkill still has them open; try again in about 10 minutes): %w"), err)
 		}
-		return fmt.Errorf(cli_lang.Text("使うのはやめましたが、ファイルを消せません（変換の途中なら、終わってからもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (if a conversion is running, try again after it finishes): %w"), err)
+		return fmt.Errorf(cli_lang.Text("使わないようにしましたが、ファイルを削除できません（変換の途中なら、終わってからもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (if a conversion is running, try again after it finishes): %w"), err)
 	}
 	_ = os.Remove(i.toolsDir) // 空なら消える
 	if record.Source == SourceSystem {
-		i.printf(cli_lang.Text("%s: OS のパッケージとして入れたものなので、そのまま残しました（消すなら pkg uninstall %s）\n", "%s: it was installed as an OS package, so it was left in place (to remove it: pkg uninstall %s)\n"), name, name)
+		i.printf(cli_lang.Text("%s: OS のパッケージとしてインストールしたものなので、そのまま残しました（削除する場合は pkg uninstall %s）\n", "%s: it was installed as an OS package, so it was left in place (to remove it: pkg uninstall %s)\n"), name, name)
 		return nil
 	}
-	i.printf(cli_lang.Text("%s: 消しました\n", "%s: removed\n"), name)
+	i.printf(cli_lang.Text("%s: 削除しました\n", "%s: removed\n"), name)
 	return nil
 }
 
-// removeUnusedDirs は、目印が指していない版のフォルダー（前の版・途中で止まったもの）を消す。
+// removeUnusedDirs は、インストール記録が示していないバージョンのフォルダー（前のバージョン・途中で止まったもの）を消す。
 // 消せなくても止めない（使われないだけで害は無く、次の実行でまた試す）。
 func (i *installer) removeUnusedDirs(name string) {
 	packageDir := i.packageDir(name)
@@ -490,10 +490,10 @@ func (i *installer) verifyAll(ctx context.Context, tools []Tool) error {
 	return nil
 }
 
-// manualGuide は、手で入れるときの案内。
+// manualGuide は、手動でインストールするときの案内。
 func (i *installer) manualGuide(name string) string {
 	if name == PackageSemantic {
-		return cli_lang.Text("通信できる状態で、もう一度実行してください", "Try again when the network is available")
+		return cli_lang.Text("ネットワークにつながる状態で、もう一度実行してください", "Try again when the network is available")
 	}
 	goos, _, _ := strings.Cut(i.platform, "/")
 	command := ""
@@ -507,7 +507,7 @@ func (i *installer) manualGuide(name string) string {
 	default:
 		return cli_lang.Text("この環境では ffmpeg を使えません", "ffmpeg cannot be used in this environment")
 	}
-	return fmt.Sprintf(cli_lang.Text("手で入れるなら: %s", "To install it yourself: %s"), command)
+	return fmt.Sprintf(cli_lang.Text("手動でインストールする場合: %s", "To install it yourself: %s"), command)
 }
 
 // verifyTool は、置いたものがこの端末で動くかを確かめる。path は実行ファイル（モデルはフォルダー）。
@@ -536,7 +536,7 @@ func runCommand(ctx context.Context, out io.Writer, name string, args ...string)
 	return cmd.Run()
 }
 
-// writeInstallRecord は目印のファイルを差し替える。書きかけを読まれないように、別の名前で書いてから置き換える。
+// writeInstallRecord はインストール記録を差し替える。書いている途中の内容を読まれないように、別の名前で書いてから置き換える。
 func writeInstallRecord(packageDir string, record installRecord) error {
 	content, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
@@ -559,7 +559,7 @@ func writeInstallRecord(packageDir string, record installRecord) error {
 }
 
 // retryForWindows は、少しの間だけやり直す。Windows では、読んでいる最中のファイルの差し替えや、
-// 動かし終えた直後の実行ファイルの削除（ウイルス対策ソフトが掴んでいる）が一瞬だけ失敗する。
+// 実行が終わった直後の実行ファイルの削除（ウイルス対策ソフトが開いている）が一瞬だけ失敗する。
 func retryForWindows(do func() error) error {
 	err := do()
 	for attempt := 0; err != nil && runtime.GOOS == "windows" && attempt < 20; attempt++ {

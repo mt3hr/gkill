@@ -36,12 +36,12 @@ func kyouInRep(id string, repName string, updateTime time.Time) reps.Kyou {
 
 // rep名での絞り込みは**検索対象repではなく検索結果**(Kyou.RepName)で行う。
 // 検索対象repのほうで絞ろうとするとキャッシュrepを UnWrap() することになり、
-// 生のディスクrepへ戻ってキャッシュを丸ごとバイパスする
-// (理由は selectMatchRepsFromQuery のコメント。実データでgitだけで十数秒/窓)。
+// ディスク上のrepへ戻ってキャッシュを一切使わなくなる
+// (理由は selectMatchRepsFromQuery のコメント。実データで計測1回あたりgitだけで十数秒)。
 //
-// 落とし穴が3つあるので全部固定する。
+// 間違えやすい点が3つあるので全部確かめる。
 //   - textヒット由来の2本目の検索(matchTextFindByIDQuery)にも同じ絞り込みが要る
-//   - 全部落ちたIDはキーごと消す(空スライスを残すと kyous[0] を見る後段が panic する)
+//   - 全部除外されたIDはキーごと消す(空スライスを残すと kyous[0] を見るあとの処理が panic する)
 //   - Reps == nil は「未指定」。len() で判定すると全件消える
 func TestFindKyous_FiltersResultsByRepName(t *testing.T) {
 	ctx := context.Background()
@@ -85,7 +85,7 @@ func TestFindKyous_FiltersResultsByRepName(t *testing.T) {
 		}
 	})
 
-	t.Run("全部落ちたIDはキーごと消える", func(t *testing.T) {
+	t.Run("全部除外されたIDはキーごと消える", func(t *testing.T) {
 		rep := &stubKyouSearchRep{byQuery: func(_ *find.FindQuery) map[string][]reps.Kyou {
 			return map[string][]reps.Kyou{"out": {kyouInRep("out", "rep-b", now)}}
 		}}
@@ -97,11 +97,11 @@ func TestFindKyous_FiltersResultsByRepName(t *testing.T) {
 		}
 
 		if kyous, exist := findCtx.MatchKyousCurrent["out"]; exist {
-			t.Errorf("空になったIDのキーが残っている(後段が kyous[0] で panic する): len=%d", len(kyous))
+			t.Errorf("空になったIDのキーが残っている(あとの処理が kyous[0] で panic する): len=%d", len(kyous))
 		}
 	})
 
-	t.Run("Repsがnilなら何も落とさない", func(t *testing.T) {
+	t.Run("Repsがnilなら何も除外しない", func(t *testing.T) {
 		rep := &stubKyouSearchRep{byQuery: func(_ *find.FindQuery) map[string][]reps.Kyou {
 			return map[string][]reps.Kyou{
 				"a": {kyouInRep("a", "rep-a", now)},
@@ -123,7 +123,7 @@ func TestFindKyous_FiltersResultsByRepName(t *testing.T) {
 	t.Run("RepNameが空の行は残す", func(t *testing.T) {
 		// キャッシュrepへの write-through は呼び出し側の値をそのまま INSERT するので、
 		// 追加直後の行は REP_NAME が空のまま(実rep名が入るのは次の UpdateCache)。
-		// ここで落とすと**いま追加した記録が最大1分間一覧から消える**。
+		// ここで除外すると**いま追加した記録が最大1分間一覧から消える**。
 		rep := &stubKyouSearchRep{byQuery: func(_ *find.FindQuery) map[string][]reps.Kyou {
 			return map[string][]reps.Kyou{"just-added": {kyouInRep("just-added", "", now)}}
 		}}
@@ -135,11 +135,11 @@ func TestFindKyous_FiltersResultsByRepName(t *testing.T) {
 		}
 
 		if got := resultIDs(findCtx); len(got) != 1 {
-			t.Errorf("RepNameが空の行を落としている(追加直後の記録が消える): %v", got)
+			t.Errorf("RepNameが空の行を除外している(追加直後の記録が消える): %v", got)
 		}
 	})
 
-	t.Run("textヒット由来のID検索にも効く", func(t *testing.T) {
+	t.Run("textヒット由来のID検索にも適用される", func(t *testing.T) {
 		// 1本目は0件、2本目(IDs指定)だけがチェックしていないrepの行を返す
 		rep := &stubKyouSearchRep{byQuery: func(query *find.FindQuery) map[string][]reps.Kyou {
 			if query.IDs == nil {

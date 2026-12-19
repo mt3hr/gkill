@@ -336,7 +336,7 @@ func TestIDFKyouGetIDFKyouByTargetFile_DeletedNotReturned(t *testing.T) {
 		t.Fatalf("AddIDFKyouInfo failed: %v", err)
 	}
 
-	// Append-Onlyで削除版を追加 (最新がIsDeleted=true)
+	// Append-Onlyで削除のバージョンを追加 (最新がIsDeleted=true)
 	deleted := makeIDFKyou("idf-md-del", "deleted.md")
 	deleted.IsDeleted = true
 	deleted.UpdateTime = idf.UpdateTime.Add(time.Hour)
@@ -433,7 +433,7 @@ func TestIDFKyouFindIDFKyou_WordsWithNotWords(t *testing.T) {
 
 // キーワード検索の対象はrep内相対パスと .md/.txt の本文。
 // 以前はSQLがTARGET_FILEだけで先に絞っていたため、
-// ファイル名に無い語がGo側の判定に到達できず本文検索が効かなかった。
+// ファイル名に無い語がGo側の判定に到達できず本文検索が働かなかった。
 func TestIDFKyouFindIDFKyou_SearchesFileBody(t *testing.T) {
 	repo, dir := newTempIDFKyouRepoWithDir(t)
 	ctx := context.Background()
@@ -489,27 +489,27 @@ func TestIDFKyouFindIDFKyou_DoesNotSearchAbsolutePath(t *testing.T) {
 	}
 }
 
-// IndexUpdatedAt は採番索引（gkill_id.db）の鮮度を返す。
+// IndexUpdatedAt はファイルごとの ID を記録する索引（gkill_id.db）の更新時刻を返す。
 //
 // rep ディレクトリへ置いただけのファイルは IDF() が走るまで検索に出ず、
 // 定期実行も監視も警告も無いので、「0件」が取り込み待ちなのか本当に無いのかを
 // get_rep_infos の indexed_at で呼び出し側に判断させる（2巡目の指摘）。
-// 検索のたびにディレクトリを全走査して未採番を数える実装にしないこと（実データは数十万行規模）。
+// 検索のたびにディレクトリを全件スキャンしてID が未発行のファイルを数える実装にしないこと（実データは数十万行規模）。
 func TestIDFKyouIndexUpdatedAt(t *testing.T) {
 	repo, contentDir := newIDFRepForBatchTest(t)
 	ctx := context.Background()
 
 	// handle_get_rep_infos_mcp.go はこの任意インタフェースへの型アサーションで
 	// indexed_at を出すか決める。シグネチャが変わっても どこもコンパイルエラーにならず、
-	// indexed_at がエラーも出さず黙って消えるので、公開されていることを固定する。
+	// indexed_at がエラーも出ずに消えるので、公開されていることを確かめる。
 	reporter, ok := any(repo).(interface {
 		IndexUpdatedAt(ctx context.Context) (time.Time, error)
 	})
 	if !ok {
-		t.Fatal("IDFKyou rep が IndexUpdatedAt を公開していない（get_rep_infos の indexed_at が黙って消える）")
+		t.Fatal("IDFKyou rep が IndexUpdatedAt を公開していない（get_rep_infos の indexed_at がエラーも出ずに消える）")
 	}
 
-	// 索引を構築する（ファイルを置いて IDF() で採番する）
+	// 索引を構築する（ファイルを置いて IDF() で ID を発行する）
 	if err := os.WriteFile(filepath.Join(contentDir, "photo.jpg"), []byte("x"), os.ModePerm); err != nil {
 		t.Fatalf("write photo.jpg: %v", err)
 	}
@@ -531,7 +531,7 @@ func TestIDFKyouIndexUpdatedAt(t *testing.T) {
 	}
 
 	// 返る時刻の実体は索引DBファイルの更新時刻。「3日前で止まっている」を検出するための値なので、
-	// 呼び出しの時刻や起動時刻に化けていないことを確かめる。
+	// 呼び出しの時刻や起動時刻に変わっていないことを確かめる。
 	info, err := os.Stat(repo.idDBFile)
 	if err != nil {
 		t.Fatalf("stat index db: %v", err)
@@ -543,7 +543,7 @@ func TestIDFKyouIndexUpdatedAt(t *testing.T) {
 
 // 索引DBがまだ無い（未構築）ならゼロ値とエラーを返す。
 // get_rep_infos は err == nil && !IsZero() のときだけ indexed_at を出すので、
-// この組でなければ「索引が無い」ことが黙って有効な時刻に化ける。
+// この組でなければ「索引が無い」ことがエラーも出ずに有効な時刻として返ってしまう。
 func TestIDFKyouIndexUpdatedAt_MissingIndexDB(t *testing.T) {
 	ctx := context.Background()
 	repo := &idfKyouRepositorySQLite3Impl{idDBFile: filepath.Join(t.TempDir(), "not_built", "gkill_id.db")}
@@ -557,14 +557,14 @@ func TestIDFKyouIndexUpdatedAt_MissingIndexDB(t *testing.T) {
 	}
 }
 
-// IDFKyou.RepName は **実DBの TARGET_REP_NAME 列へ永続化される**。
+// IDFKyou.RepName は **実DBの TARGET_REP_NAME 列へ保存される**。
 //
 // 他の12型の RepName が「キャッシュ表に入るだけ」なのに対し、IDF だけはファイルの
-// 置き場所を指す実データなので、commit_tx が一時リポジトリの合成名（"IDF_TEMP"）を
-// そのまま渡すと**ファイルの所在が壊れ、UpdateCache でも直らない**。
+// 保存先を指す実データなので、commit_tx が一時リポジトリの合成名（"IDF_TEMP"）を
+// そのまま渡すと**ファイルの所在が誤った値になり、UpdateCache でも直らない**。
 // handle_commit_tx.go が AddIDFKyouInfo の直前で TargetRepName を戻しているのは
-// この永続化があるからで、その前提をここで固定する
-// （順序そのものは usecase/source_conventions_scan_test.go が見張る）。
+// ここで保存されるからで、その前提をここで確かめる
+// （順序そのものは usecase/source_conventions_scan_test.go が検査する）。
 func TestIDFKyouAddPersistsRepNameAsTargetRepName(t *testing.T) {
 	repo, dir := newTempIDFKyouRepoWithDir(t)
 	ctx := context.Background()
@@ -606,7 +606,7 @@ func TestIDFKyouAddPersistsRepNameAsTargetRepName(t *testing.T) {
 	if got := read("idf-other-rep"); got != "OTHER_IDF_REP" {
 		t.Errorf("TARGET_REP_NAME = %q, want %q。"+
 			"IDFKyou.RepName は実DBへ書かれる。commit_tx が一時repの合成名を渡すと"+
-			"ファイルの所在が実データごと壊れる", got, "OTHER_IDF_REP")
+			"ファイルの所在が実データごと誤った値になる", got, "OTHER_IDF_REP")
 	}
 	if got := read("idf-own-rep"); got != "" {
 		t.Errorf("自repを指すときの TARGET_REP_NAME = %q, want 空文字"+

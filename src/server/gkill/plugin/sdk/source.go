@@ -3,13 +3,13 @@ package sdk
 // 差分判定に mtime を使わない理由と、世代の単位をフォルダだけにしない理由:
 // documents/adr/0303-plugin-cache-use-crc32-and-size.md
 
-// source.go は Google Takeout のようなZIPで届く書き出しを走査する。
+// source.go は Google Takeout のようなZIPで届く書き出しをスキャンする。
 //
 // **ZIPしか読まない。展開済みのフォルダは読まない。**
 // そしてZIPを展開もしない。archive/zip のストリームからそのまま読む。
 //
 // gkill本体の handle_browse_zip_contents.go はZIPを caches/zip_cache/ へ丸ごと展開するが、
-// あれは画面でZIPの中身を辿るための仕組みで、ここでは真似しない。
+// あれは画面でZIPの中身をたどるための仕組みで、ここでは真似しない。
 //   - Takeout は展開後で数 GB あり、ディスクに二重に置くことになる
 //   - あちらのキャッシュのキーは sha1(パス) だけなので、中身を差し替えても古い展開が残る
 //
@@ -37,13 +37,13 @@ import (
 )
 
 const (
-	// maxEntrySize は1エントリの展開後サイズの上限。これを名乗るエントリは読まない。
+	// maxEntrySize は1エントリの展開後サイズの上限。ヘッダにこれより大きいサイズが書かれたエントリは読まない。
 	// 実データの最大は Timeline Edits.json の数 MB、旧形式の Records.json でも 1GB 前後で 2GiB を下回るので、
 	// 実データを弾かない位置に置いてある。
 	maxEntrySize = 2 << 30 // 2GiB
 
 	// maxEntryCount は1つのZIPから受け取るエントリ数の上限。
-	// 実データは万件規模。桁が違うものは壊れているか作為的とみなす。
+	// 実データは万件規模。桁が違うものは、破損しているか細工されているとみなす。
 	maxEntryCount = 1 << 20
 
 	// suspiciousExpandRatio は「展開後の合計 ÷ ZIPのサイズ」の警告しきい値。
@@ -111,7 +111,7 @@ func (e SourceEntry) Open() (io.ReadCloser, error) {
 	if err != nil {
 		return nil, fmt.Errorf("error at open zip entry %s: %w", e.Path, err)
 	}
-	// ヘッダが嘘をついているZIPを止める。
+	// ヘッダのサイズが実際と違うZIPを止める。
 	// archive/zip は最後まで読んでからでないと食い違いに気づかない。
 	return &limitedReadCloser{inner: reader, remain: e.Size + 1}, nil
 }
@@ -152,7 +152,7 @@ func ReadAllLimited(reader io.Reader, limit int64) ([]byte, error) {
 	return body, nil
 }
 
-// limitedReadCloser はヘッダが名乗ったサイズを超えて読めないようにする。
+// limitedReadCloser はヘッダに書かれたサイズを超えて読めないようにする。
 type limitedReadCloser struct {
 	inner  io.ReadCloser
 	remain int64
@@ -172,7 +172,7 @@ func (l *limitedReadCloser) Read(p []byte) (int, error) {
 
 func (l *limitedReadCloser) Close() error { return l.inner.Close() }
 
-// SourceProblemKind は走査で見つかった問題の種類。
+// SourceProblemKind はスキャンで見つかった問題の種類。
 type SourceProblemKind string
 
 const (
@@ -186,7 +186,7 @@ const (
 	ProblemBrokenArchive SourceProblemKind = "broken_archive"
 	// ProblemEncryptedEntry はパスワード付きのエントリ。
 	ProblemEncryptedEntry SourceProblemKind = "encrypted_entry"
-	// ProblemHugeEntry は上限を超える大きさを名乗るエントリ。
+	// ProblemHugeEntry は上限を超える大きさがヘッダに書かれたエントリ。
 	ProblemHugeEntry SourceProblemKind = "huge_entry"
 	// ProblemMixedExports は1つのフォルダに時期の違う書き出しが混ざっている。
 	ProblemMixedExports SourceProblemKind = "mixed_exports"
@@ -194,9 +194,9 @@ const (
 	ProblemMissingPattern SourceProblemKind = "missing_pattern"
 )
 
-// SourceProblem は走査で見つかった問題。
+// SourceProblem はスキャンで見つかった問題。
 //
-// 走査は止めずに設定画面に出して知らせる。1つの壊れたZIPで全部を止めない。
+// スキャンは止めずに設定画面に出して知らせる。1つの破損したZIPで全部を止めない。
 type SourceProblem struct {
 	Kind SourceProblemKind
 	Path string
@@ -235,7 +235,7 @@ func (s *SourceSet) Entries() []SourceEntry { return s.entries }
 // Exports は世代ごとの情報を新しい順に返す。
 func (s *SourceSet) Exports() []ExportInfo { return s.exports }
 
-// Problems は走査で見つかった問題を返す。
+// Problems はスキャンで見つかった問題を返す。
 func (s *SourceSet) Problems() []SourceProblem { return s.problems }
 
 // Close は開いたZIPを全部閉じる。
@@ -256,7 +256,7 @@ func (s *SourceSet) Close() error {
 // OpenSources は取り込み元のパターンからZIPを探して開き、中のエントリを列挙する。
 //
 // patterns はワイルドカード・先頭の ~ ・環境変数を展開したうえで解決する
-// （ExpandSourcePatterns と同じ）。フォルダは再帰的に走査し、
+// （ExpandSourcePatterns と同じ）。フォルダは再帰的にスキャンし、
 // ファイルはそれ自体がZIPのときだけ使う。**ZIP以外は読まない。**
 //
 // accept が非nilならZIP内のパスを渡して選別する。万件規模のうち必要なのは2割弱、
@@ -284,7 +284,7 @@ func OpenSources(lang string, patterns []string, accept func(entryName string) b
 	return set, walkErr
 }
 
-// findArchives は走査対象のZIPを集める。
+// findArchives はスキャン対象のZIPを集める。
 // ついでに「ZIPが無いのにデータらしきファイルがある場所」を見つけて報告する。
 func (s *SourceSet) findArchives(dirs []string, files []string) ([]string, error) {
 	found := map[string]bool{}
@@ -360,7 +360,7 @@ func (s *SourceSet) findArchives(dirs []string, files []string) ([]string, error
 func (s *SourceSet) openArchive(archivePath string, accept func(entryName string) bool) {
 	// 分割ZIP（.z01 .z02 … と .zip の組）は archive/zip では読めない。
 	// 最後の .zip だけは開けてしまうことがあり、そのときエントリの中身は
-	// 前のボリュームにあるので読むと壊れた値が返る。開く前に見分けて丸ごと拒否する。
+	// 前のボリュームにあるので読むと不正な値が返る。開く前に見分けて丸ごと拒否する。
 	//
 	// Google Takeout の -001 -002 は分割ZIPではない。
 	// あれはそれぞれ単独で開ける完全なZIPなのでここには引っかからない。
@@ -420,8 +420,8 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 		if strings.HasSuffix(entryName, "/") || zipFile.FileInfo().IsDir() {
 			continue
 		}
-		// 通常ファイル以外は読まない。シンボリックリンクはこれで落ちる
-		// （中身はリンク先の文字列で、辿るとZIPの外に出られる）。
+		// 通常ファイル以外は読まない。シンボリックリンクはこれで除外される
+		// （中身はリンク先の文字列で、たどるとZIPの外に出られる）。
 		if !zipFile.Mode().IsRegular() {
 			continue
 		}
@@ -435,7 +435,7 @@ func (s *SourceSet) openArchive(archivePath string, accept func(entryName string
 		}
 		// ZIPの中のZIPには入らない。
 		// 入るには内側を丸ごとメモリかディスクに置く必要があり、
-		// 「展開しない」方針と噛み合わない。見つけたことだけ知らせる。
+		// 「展開しない」方針に合わない。見つけたことだけ知らせる。
 		if strings.EqualFold(path.Ext(entryName), ".zip") {
 			s.problems = append(s.problems, SourceProblem{
 				Kind: ProblemNestedZip, Path: archivePath + zipEntrySeparator + entryName,
@@ -634,13 +634,13 @@ func TakeoutStamp(baseName string) string {
 
 // ExpandedSource はパターンを展開した結果。
 type ExpandedSource struct {
-	// Dirs は再帰的に走査するディレクトリ。
+	// Dirs は再帰的にスキャンするディレクトリ。
 	Dirs []string
 	// Files は直接対象にするファイル。
 	Files []string
 	// Missing は実在しなかった、あるいは何にもマッチしなかったパターン。
 	Missing []string
-	// Exclude は走査で辿らないフォルダ（PrepareSources が入れる保管先。ShouldSkipDir で見る）。
+	// Exclude はスキャンで中に入らないフォルダ（PrepareSources が入れる保管先。ShouldSkipDir で見る）。
 	Exclude []string
 }
 
@@ -715,7 +715,7 @@ func HasGlobMeta(pattern string) bool {
 // ExpandSourcePatterns はパターンを実在するパスへ展開する。
 //
 // ワイルドカード(* ** ? [])を含むパターンはグロブ展開し、
-// マッチしたものがディレクトリなら再帰走査の対象、ファイルならそのまま対象にする。
+// マッチしたものがディレクトリなら再帰スキャンの対象、ファイルならそのまま対象にする。
 //
 // ただし * を含まないパターンは、書いたとおりの名前が実在すればそれを使う。
 // [ ] はフォルダ名にも使える文字で、go-zglob は 0.0.9 から [ だけでも文字の範囲と見なすため、

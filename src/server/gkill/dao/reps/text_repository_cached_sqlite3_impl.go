@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 	}
 
 	// 既存索引は先頭が ID なので時刻範囲にもORDER BYにも使えない。
-	// 時刻列を先頭にした索引を別途張る。
+	// 時刻列を先頭にした索引を別に付ける。
 	if err := sqlite3impl.EnsureUnixColumnIndex(ctx, cacheDB, dbName, "RELATED_TIME_UNIX"); err != nil {
 		return nil, err
 	}
@@ -912,7 +912,7 @@ func (t *textRepositoryCachedSQLite3Impl) AddTextInfo(ctx context.Context, text 
 }
 
 func (m *textRepositoryCachedSQLite3Impl) UnWrapTyped() ([]TextRepository, error) {
-	// 包んでいるのは集約なので、1段だけ剥がすと集約自身が leaf として返る。
+	// 包んでいるのは集約なので、1階層だけ取り除くと集約自身が leaf として返る。
 	// その GetRepName() は "TagReps" / "TextReps" という**実在しない名前**を返すので、
 	// rep名を列挙する呼び出し側（get_rep_infos_mcp の attached_data_reps）へ
 	// 渡せない値が漏れる。ADR-0210 の注意は GetLatestDataRepositoryAddress 側にだけ
@@ -926,7 +926,7 @@ func (m *textRepositoryCachedSQLite3Impl) UnWrapTyped() ([]TextRepository, error
 }
 
 func (t *textRepositoryCachedSQLite3Impl) GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error) {
-	// rep名は行の REP_NAME 列から読む。GetRepName() を焼いてはいけない
+	// rep名は行の REP_NAME 列から読む。GetRepName() の値を埋め込んではいけない
 	// （包んでいるのは集約なので "TextReps" という実在しない名前が返る）。ADR-0210。
 	sql := `
 SELECT IS_DELETED, ID AS TARGET_ID, TARGET_ID AS TARGET_ID_IN_DATA,

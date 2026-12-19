@@ -2,10 +2,10 @@ package reps
 
 // ReKyou/MiReKyou のワード委譲（ターゲット解決）の回帰テスト。
 //
-// 委譲を広げても狭めても、照合に使う参照先の当否が同じなら結果は変わらない。
+// 委譲を広げても狭めても、一致判定に使う参照先の結果が同じなら結果は変わらない。
 // だから通常のテストでは退行に気づけない。
-// 末端repの FindKyous 呼び出し回数と渡された IDs を控え、
-// 「引く量が減ったこと」と「結果集合が変わらないこと」を一緒に固定する。
+// 末端repの FindKyous 呼び出し回数と渡された IDs を記録し、
+// 「引く量が減ったこと」と「結果集合が変わらないこと」を一緒に確かめる。
 // 別々のテストにすると片方だけ通ってしまう。
 
 import (
@@ -19,8 +19,8 @@ import (
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 )
 
-// countingRepository は FindKyous の呼び出し回数と、渡された IDs を控える末端repのスタブ。
-// 実データrepと同じく query.IDs を積で効かせる（nil は絞らない）。語は見ない（全件が語に当たる扱い）。
+// countingRepository は FindKyous の呼び出し回数と、渡された IDs を記録する末端repのスタブ。
+// 実データrepと同じく query.IDs との共通部分に絞る（nil は絞らない）。語は見ない（全件が語に一致する扱い）。
 type countingRepository struct {
 	repName string
 	kyouIDs []string
@@ -101,7 +101,7 @@ func assertIDSet(t *testing.T, got map[string]bool, want ...string) {
 }
 
 // 実データrepへの委譲は参照先IDに絞って引くこと（ADR-0107 の続き）。
-// 以前は利用者の条件のまま実データrep全部を舐め、参照先以外の行まで語で照合していた。
+// 以前は利用者の条件のまま実データrep全部を検索し、参照先以外の行まで語で判定していた。
 func TestMiReKyouWordResolutionNarrowsToTargetIDs(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
 	kmemo := newCountingRep("Kmemo", "kmemo-1", "kmemo-2")
@@ -126,7 +126,7 @@ func TestMiReKyouWordResolutionNarrowsToTargetIDs(t *testing.T) {
 	}
 }
 
-// 参照先が1件も無ければ委譲しないこと（リポストが0件でも実データrepを全部舐めていた）。
+// 参照先が1件も無ければ委譲しないこと（リポストが0件でも実データrepを全部検索していた）。
 func TestWordResolutionSkipsWhenNoTargets(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
 	kmemo := newCountingRep("Kmemo", "kmemo-1")
@@ -149,7 +149,7 @@ func TestWordResolutionSkipsWhenNoTargets(t *testing.T) {
 }
 
 // 利用者が IDs を指定していれば参照先との積で絞ること。
-// 委譲先でも IDs は積で効いていた（参照先も IDs に入っていないと当たらなかった）ので、当否は変わらない。
+// 委譲先でも IDs は共通部分で絞られていた（参照先も IDs に入っていないと一致しなかった）ので、一致するかどうかは変わらない。
 func TestWordResolutionIntersectsUserIDs(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
 	kmemo := newCountingRep("Kmemo", "kmemo-1", "kmemo-2")
@@ -184,7 +184,7 @@ func TestWordResolutionIntersectsUserIDs(t *testing.T) {
 // ReKyouの委譲先は「実データrep + MiReKyou」で、結果は両者の和になること。
 // 実データrepぶんは参照先IDに絞り、MiReKyouぶんは利用者の条件のまま引く。
 // MiReKyouぶんを絞ると、MiReKyouがさらに実データrepへ委譲するときにその IDs が積で掛かり、
-// MiReKyouの参照先（実データのID）が全部落ちる。
+// MiReKyouの参照先（実データのID）が全部除外される。
 func TestReKyouTargetResolutionNarrowsDataButNotMiReKyou(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
 	kmemo := newCountingRep("Kmemo", "kmemo-1", "kmemo-unrelated")
@@ -231,7 +231,7 @@ func TestReKyouTargetResolutionDoesNotMutateMemoizedSet(t *testing.T) {
 	assertIDSet(t, memoized, "mirekyou-1")
 }
 
-// 同じ scope・同じ query なら末端repは1回しか舐められないこと（MiReKyouぶんのメモ）。
+// 同じ scope・同じ query なら末端repは1回しか検索されないこと（MiReKyouぶんのメモ）。
 // 結果は毎回同じであること。
 func TestTargetResolutionMemoSweepsEachRepOnce(t *testing.T) {
 	ctx := WithTargetResolutionMemo(context.Background())
@@ -275,7 +275,7 @@ func TestTargetResolutionMemoIsPerQuery(t *testing.T) {
 }
 
 // contextにメモが無くても今までどおり動くこと。
-// repを直接叩く経路や単体テストはメモを載せない。
+// repを直接呼び出す経路や単体テストはメモを載せない。
 func TestTargetResolutionWithoutMemoStillResolves(t *testing.T) {
 	ctx := context.Background()
 	miReKyou := newCountingRep("MiReKyou", "mirekyou-1")
@@ -366,7 +366,7 @@ func TestCollectNonReKyouRepositoriesIsDataPlusMiReKyou(t *testing.T) {
 	}
 }
 
-// リポジトリ群を辿れないReKyouにワード検索をかけてもnil参照で落ちないこと。
+// リポジトリ群をたどれないReKyouにワード検索をかけてもnil参照で異常終了しないこと。
 // 集約実装だけ !allowAllTargets の判定が抜けていた。
 func TestReKyouRepositoriesFindKyousWithoutRepositoriesDoesNotPanic(t *testing.T) {
 	rekyouReps := &ReKyouRepositories{GkillRepositories: nil}
@@ -375,7 +375,7 @@ func TestReKyouRepositoriesFindKyousWithoutRepositoriesDoesNotPanic(t *testing.T
 	}
 }
 
-// リポジトリ群を辿れないReKyou repが、ReKyouを1件でも持っていても落ちないこと。
+// リポジトリ群をたどれないReKyou repが、ReKyouを1件でも持っていても異常終了しないこと。
 // この経路(allowAllTargets)ではターゲット解決をせず全部通すので、
 // 解決に使う repsWithoutRekyou には触ってはいけない。
 // TX中の一時repや単体テストがこの形になる。
@@ -403,9 +403,9 @@ func TestReKyouRepositoryFindKyousWithoutRepositoriesDoesNotPanic(t *testing.T) 
 // ワード委譲検索が要るかの判定は「語が1つでもあるか」だけを見ること。
 //
 // FindQuery のゲート判定 HasWordFilter() は「Words/NotWordsが非nilか」なので、
-// 非nil空(明示的に語なし)でも真になる。これをそのまま委譲の要否に使うと、
-// 語が1つも無いのに実データrepを全部舐めてターゲット解決を走らせてしまう。
-// SQL側は語なしなら条件を足さない（＝素通し）ので、解決した結果で絞る意味も無い。
+// 非nil空(明示的に語なし)でもtrueになる。これをそのまま委譲の要否に使うと、
+// 語が1つも無いのに実データrepを全部検索してターゲット解決を走らせてしまう。
+// SQL側は語なしなら条件を足さない（＝そのまま通す）ので、解決した結果で絞る意味も無い。
 func TestIsWordFilterEnabledIgnoresEmptyWordSlices(t *testing.T) {
 	for name, testCase := range map[string]struct {
 		query *find.FindQuery

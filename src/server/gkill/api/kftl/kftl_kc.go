@@ -109,7 +109,7 @@ func newKFTLStartKCStatementLine(lineText string, ctx *KFTLStatementLineContext)
 }
 
 func (l *kftlStartKCStatementLine) ApplyThisLineToRequestMap(_ context.Context, requestMap *KFTLRequestMap) error {
-	// 値の行が無いと、タイトルも数値も空の数値記録が黙って1件書かれていた。
+	// 値の行が無いと、タイトルも数値も空の数値記録が、エラーも出ずに1件書かれていた。
 	if err := requireNextLineText(l.ctx); err != nil {
 		return err
 	}

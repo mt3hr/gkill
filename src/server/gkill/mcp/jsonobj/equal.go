@@ -87,7 +87,7 @@ func equalObjects(x, y *Object) bool {
 	return true
 }
 
-// Contains は「a が b のキーと値を全部含む」（vitest の toMatchObject の 1 段版。再帰する）。
+// Contains は「a が b のキーと値を全部含む」（vitest の toMatchObject と同じ比較。再帰する）。
 func Contains(a, b any) bool {
 	ao, ok1 := a.(*Object)
 	bo, ok2 := b.(*Object)

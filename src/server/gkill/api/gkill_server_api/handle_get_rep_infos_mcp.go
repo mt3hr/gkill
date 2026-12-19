@@ -18,7 +18,7 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
-// HandleGetRepInfosMCP は、MCPサーバ向けにrepの構造化一覧と rep_types の正準語彙を返します。
+// HandleGetRepInfosMCP は、MCPサーバ向けにrepの構造化一覧と rep_types に指定できる値の一覧を返します。
 //
 // POST /api/get_rep_infos_mcp（wrapNoAuth）
 // req_res.GetRepInfosMCPRequest / req_res.GetRepInfosMCPResponse
@@ -26,11 +26,11 @@ import (
 // wrapNoAuth登録ですが、ハンドラ内でSessionIDからアカウントを解決するので未認証では使えません
 // （get_kyous_mcp と同じ形）。
 // rep_infos はKyouを供給するrepだけを (rep_name, rep_type) で列挙します。rep名の取得は
-// ラッパを UnWrap した leaf の GetRepName が正本で、これは「名前列挙のためだけ」の
+// ラッパを UnWrap した leaf の GetRepName が基準で、これは「名前列挙のためだけ」の
 // UnWrap（ADR-0101 の許容用途。MatchReps へ入れる用途とは別物）です。
 // ファイルパスは返しません。プラグインは rep_types で絞れないため対応表(plugins)を
 // 別枠で返し、canonical_rep_types には find.KyouRepTypes の11値をそのまま載せます。
-// 経緯: 指摘 A1/A3「rep_types の語彙がどのAPIからも取得できず総当たりでしか判明しない」。
+// 経緯: 指摘 A1/A3「rep_types に指定できる値がどのAPIからも取得できず総当たりでしか判明しない」。
 func (g *GkillServerAPI) HandleGetRepInfosMCP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	request := &req_res.GetRepInfosMCPRequest{}
@@ -70,8 +70,8 @@ func (g *GkillServerAPI) HandleGetRepInfosMCP(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// wrapNoAuth なので認証は自前。3段（アカウント→端末→リポジトリ）は
-	// wrapAuthRepos と同じ処理なので共通ヘルパへ寄せてある。
+	// wrapNoAuth なので認証はここで行う。3つの処理（アカウント→端末→リポジトリ）は
+	// wrapAuthRepos と同じ処理なので共通ヘルパにまとめてある。
 	userID, _, repositories, gkillError := g.resolveSelfAuthContext(
 		r.Context(), request.SessionID, request.LocaleName, "FAILED_GET_REP_INFOS_MESSAGE")
 	if gkillError != nil {
@@ -79,9 +79,9 @@ func (g *GkillServerAPI) HandleGetRepInfosMCP(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// 正準値ごとにrep群を歩き、(rep_name, rep_type) を重複排除しつつ集める。
-	// キャッシュONのとき型コレクションはキャッシュrep1つに畳まれているので、
-	// UnWrap で leaf に降りてから GetRepName する（GetAllRepNames と同じ流儀）。
+	// rep_types の値ごとにrep群を順に見て、(rep_name, rep_type) を重複排除しつつ集める。
+	// キャッシュONのとき型コレクションはキャッシュrep1つにまとめられているので、
+	// UnWrap で leaf に降りてから GetRepName する（GetAllRepNames と同じやり方）。
 	type repInfoKey struct {
 		repName string
 		repType string
@@ -113,7 +113,7 @@ func (g *GkillServerAPI) HandleGetRepInfosMCP(w http.ResponseWriter, r *http.Req
 					RepType:    repType,
 					UseToWrite: useToWrite,
 				}
-				// 索引を持つ rep だけ鮮度を出す。「置いたのに0件」が
+				// 索引を持つ rep だけ、索引をいつ更新したかを出す。「置いたのに0件」が
 				// 取り込み待ちなのか本当に無いのかを、呼び出し側が判断できるようにする。
 				if reporter, ok := leafRep.(interface {
 					IndexUpdatedAt(ctx context.Context) (time.Time, error)
@@ -137,7 +137,7 @@ func (g *GkillServerAPI) HandleGetRepInfosMCP(w http.ResponseWriter, r *http.Req
 	// これらは Kyou を1件も生まないので Reps には入っておらず、
 	// RepInfos にも GetAllRepNames にも出てこない。だが add_tag / add_text の
 	// 書き込み先はここなので、書く前に知れないと「どこへ書かれるのか」が分からない。
-	// **RepInfos へ混ぜないこと** ―― 混ぜると query.reps へ渡されて静かに0件になる。
+	// **RepInfos へ混ぜないこと** ―― 混ぜると query.reps へ渡され、エラーも出ずに0件になる。
 	// use_to_write は RepInfos と同じ集合（WriteTargetRepNames。Tag / Text / Notification / GPSLog の
 	// Write rep も含む）で判定する。歴代端末ぶん並ぶ格納先のうち、今の書き込み先を1行で引けるようにする。
 	appendAttachedDataRep := func(dataKind string, repNames []string) {
@@ -205,7 +205,7 @@ func (g *GkillServerAPI) HandleGetRepInfosMCP(w http.ResponseWriter, r *http.Req
 	// GPSログの供給元としては AttachedDataReps に data_kind="gpslog" で載っており、
 	// そちらが「query.repsの値ではない」と明示されている枠（ADR-0607）。
 	// 1本のプラグインが複数の rep 名を申告する（get_rep_name の rep_names。zip の Git リポジトリを
-	// 束ねるプラグインなど）ときは、その名前1つにつき1行にする。query.reps に渡せる値は
+	// まとめるプラグインなど）ときは、その名前1つにつき1行にする。query.reps に渡せる値は
 	// 申告された名前であって manifest の rep_name ではないので、manifest 名の行は作らない
 	// （まだ1件も取り込んでおらず申告が空なら、行も無い。渡しても0件になる値を載せない）。
 	for _, pluginRep := range repositories.PluginReps {

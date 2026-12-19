@@ -55,16 +55,16 @@ var validatedRepositoryTypes = []string{
 	"nlog", "notification", "rekyou", "tag", "text", "timeis", "urlog",
 }
 
-// 有効なrep（USE_TO_WRITE / IS_ENABLE が真）を書き込んで Get 系で引けること。
+// 有効なrep（USE_TO_WRITE / IS_ENABLE が true）を書き込んで Get 系で引けること。
 //
 // REPOSITORY の各列には型名が無く affinity が無いため、書き込み経路によっては
 // 真偽値が INTEGER ではなく TEXT の "1"/"0" で入っている行がある。
 // 件数検査（checkUseToWriteRepositoryCount）が CAST(... AS INTEGER) = 1 で数えているのは
-// そのためで、素朴に = TRUE と書くと SQLite が TEXT と INTEGER を別の型として比較して
-// 必ず偽になり、その種別の書き込み先が0件と判定されて登録全体が弾かれる。
+// そのためで、単純に = TRUE と書くと SQLite が TEXT と INTEGER を別の型として比較して
+// 必ず false になり、その種別の書き込み先が0件と判定されて登録全体が拒否される。
 //
 // ここでは最後の1種別を除いて TEXT の真偽値で先に入れ、残りをDAO経由で追加して、
-// 件数検査を通り抜けたうえで全件読み出せることを固定する。
+// 件数検査を通り抜けたうえで全件読み出せることを確かめる。
 func TestRepositoryAddAndGetWithTextBooleanRows(t *testing.T) {
 	dao := newTempRepositoryDAO(t)
 	ctx := context.Background()

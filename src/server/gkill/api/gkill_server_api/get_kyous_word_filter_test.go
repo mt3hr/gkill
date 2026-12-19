@@ -1,15 +1,15 @@
 package gkill_server_api
 
-// ワード検索（words / not_words）の型別の照合規則と除外語の適用経路の回帰テスト。
+// ワード検索（words / not_words）の型別の判定規則と除外語の適用経路の回帰テスト。
 //
-// 規則の正本は .claude/skills/gkill-find-query/SKILL.md「ワード検索の照合規則」節と
+// 規則の定義元は .claude/skills/gkill-find-query/SKILL.md「ワード検索の一致判定の規則」節と
 // documents/adr/0113-word-filter-columns-and-id-prefix.md。
 //   - 肯定語は「対象列に含む OR ID が語で始まる」、除外語は「対象列に含まない」（ID は見ない）
 //   - Lantana は MOOD、Nlog は AMOUNT、KC は NUM_VALUE、Mi は BOARD_NAME も対象列
-//   - 除外語は付随テキスト経由にも効く。語なし・除外語だけなら「素通しした全体から引く」
+//   - 除外語は付随テキスト経由にも適用される。語なし・除外語だけなら「絞り込まない全体から引く」
 //   - 空文字・空白だけの語はサーバ入口で捨てる
 //
-// ファイル名を handle_ で始めていないのは、資料の機械検査（verify_docs）が
+// ファイル名を handle_ で始めていないのは、資料の自動チェック（verify_docs）が
 // handle_*.go の本数を「ハンドラ数」として数えているため。
 
 import (
@@ -31,8 +31,8 @@ var wordFilterTestNow = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 // **数字で始まる ID を使わないこと。** ワード検索の肯定語は「本文に含む OR ID が語で始まる」で
 // （find_word パッケージの規則。SQL 側も ID LIKE 'word%' を足す）、ID は UUID v4 なので
 // 先頭1文字が `7` になる確率が 1/16 ある。`7`（気分値）や `3` のような1文字の語で検索する
-// テストで素の GenerateNewID を使うと、値が違う記録が ID 経由で当たり、
-// **16回に1回だけ落ちるテスト**になる（実測: 30回中3回）。先頭が英字の UUID だけを使う。
+// テストでGenerateNewID をそのまま使うと、値が違う記録が ID 経由で当たり、
+// **16回に1回だけ失敗するテスト**になる（実測: 30回中3回）。先頭が英字の UUID だけを使う。
 func wordFilterTestID() string {
 	for {
 		id := GenerateNewID()
@@ -271,7 +271,7 @@ func addTestReKyou(t *testing.T, tsURL string, sessionID string, targetID string
 	return id
 }
 
-// searchWordIDs は検索してヒットした Kyou の ID 集合を返す。エラーがあれば落とす。
+// searchWordIDs は検索してヒットした Kyou の ID の集合を返す。エラーがあればテストを失敗させる。
 func searchWordIDs(t *testing.T, tsURL string, sessionID string, query *find.FindQuery) map[string]bool {
 	t.Helper()
 	res := getKyousWithQuery(t, tsURL, sessionID, query)
@@ -317,7 +317,7 @@ func TestHandleGetKyous_WordFilterTypedColumns(t *testing.T) {
 			t.Errorf("NUM_VALUE=65.4 の記録が `65.4` で当たるべき")
 		}
 	})
-	t.Run("Mi は板名で当たる", func(t *testing.T) {
+	t.Run("Mi はボード名で当たる", func(t *testing.T) {
 		ids := searchWordIDs(t, tsURL, sessionID, wordFilterQuery([]string{"家事"}, []string{}))
 		if !ids[mi] {
 			t.Errorf("BOARD_NAME=家事 のタスクが `家事` で当たるべき")
@@ -358,7 +358,7 @@ func TestHandleGetKyous_WordFilterIDPrefix(t *testing.T) {
 	})
 }
 
-// 除外語は付随テキスト経由にも効く。
+// 除外語は付随テキスト経由にも適用される。
 //   - 本体に除外語があり付随テキストが肯定語に当たる記録は出ない（本体側の再検査）
 //   - 付随テキストに除外語がある記録は、本体が肯定語に当たっていても出ない
 func TestHandleGetKyous_WordFilterNotWordsWithAttachedTexts(t *testing.T) {
@@ -393,7 +393,7 @@ func TestHandleGetKyous_WordFilterNotWordsWithAttachedTexts(t *testing.T) {
 	}
 }
 
-// 語なし・除外語だけの検索は「素通しした全体から除外語のヒットを引く」。
+// 語なし・除外語だけの検索は「絞り込まない全体から除外語のヒットを引く」。
 // 本体に除外語を含む記録・付随テキストに除外語を含む記録・参照先に除外語を含む ReKyou が消え、
 // それ以外（Lantana 含む）は全件残る。
 func TestHandleGetKyous_WordFilterNotWordsOnlySubtractsFromAll(t *testing.T) {
@@ -430,7 +430,7 @@ func TestHandleGetKyous_WordFilterNotWordsOnlySubtractsFromAll(t *testing.T) {
 	}
 }
 
-// 空文字・空白だけの語はサーバ入口で捨てられ、素通しになる。
+// 空文字・空白だけの語はサーバ入口で捨てられ、絞り込まない。
 // 以前は words:[""] が全件、not_words:[""] が0件になっていた。
 func TestHandleGetKyous_WordFilterBlankWordsAreDropped(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -453,14 +453,14 @@ func TestHandleGetKyous_WordFilterBlankWordsAreDropped(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			ids := searchWordIDs(t, tsURL, sessionID, wordFilterQuery(c.words, c.notWords))
 			if !ids[kmemo] || !ids[mood] {
-				t.Errorf("空語は捨てて素通しになるべき: kmemo=%v lantana=%v", ids[kmemo], ids[mood])
+				t.Errorf("空語は捨てて絞り込まないべき: kmemo=%v lantana=%v", ids[kmemo], ids[mood])
 			}
 		})
 	}
 
-	// 前後の空白は落として照合する
+	// 前後の空白は取り除いて比較する
 	ids := searchWordIDs(t, tsURL, sessionID, wordFilterQuery([]string{" なにか "}, []string{}))
 	if !ids[kmemo] || ids[mood] {
-		t.Errorf("前後の空白を落とした語で照合すべき: kmemo=%v lantana=%v", ids[kmemo], ids[mood])
+		t.Errorf("前後の空白を取り除いた語で比較すべき: kmemo=%v lantana=%v", ids[kmemo], ids[mood])
 	}
 }

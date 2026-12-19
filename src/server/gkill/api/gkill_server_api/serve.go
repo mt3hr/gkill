@@ -42,7 +42,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 	router := g.GkillDAOManager.GetRouter()
 	// 登録順の先頭が最外層になる(gorilla/mux)。
 	// recoverMiddleware を最外層と最内層の両方に置いてあるのは、gzipMiddleware の
-	// defer gzipWriter.Close() が panic の巻き戻しで先に走って暗黙200を確定させ、
+	// defer gzipWriter.Close() が panic の後始末で先に実行されて暗黙200を確定させ、
 	// 外側 recover の 500 が捨てられるのを防ぐため(理由の全文は recover_middleware.go)。
 	router.Use(g.recoverMiddleware)
 	router.Use(g.accessLogMiddleware)
@@ -51,12 +51,12 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 	router.Use(g.recoverMiddleware)
 	// --- PathPrefix routes (wrapNoAuth) ---
 	// 利用者のファイルをそのまま返す2経路には、下流(サムネイル・動画・ZIP展開物)まで
-	// まとめて効くようルート側でセキュリティヘッダを付ける。
+	// まとめて付くようルート側でセキュリティヘッダを付ける。
 	router.PathPrefix("/files/").HandlerFunc(withUserContentSecurityHeaders(g.wrapNoAuth(g.HandleFileServe)))
 	router.PathPrefix("/zip_cache/").HandlerFunc(withUserContentSecurityHeaders(g.wrapNoAuth(g.HandleZipCacheFileServe)))
 
 	// --- /api/* ---
-	// ルートの正本は gkill_server_api_address.go の apiRoutes() の表1つ。
+	// ルートの定義元は gkill_server_api_address.go の apiRoutes() の表1つ。
 	// ここへ HandleFunc を直に足さないこと（テストハーネスと本番で登録がずれる。ADR-0709）。
 	if err := g.registerAPIRoutes(router); err != nil {
 		return err
@@ -146,7 +146,7 @@ func (g *GkillServerAPI) Serve(ctx context.Context) error {
 			}
 			http.FileServer(http.FS(gkillPage)).ServeHTTP(w, r)
 		})))
-	// 記録ビュー（ADR-0423。新しいアカウントの既定画面）。ここに無いと、既定画面として開いたあとの再読込で404になる
+	// 記録ビュー（ADR-0423。新しいアカウントのデフォルト画面）。ここに無いと、デフォルト画面として開いたあとの再読込で404になる
 	router.PathPrefix("/simple_record_view").Handler(http.StripPrefix("/simple_record_view",
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if ok := g.filterLocalOnly(w, r); !ok {

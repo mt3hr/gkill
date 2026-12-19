@@ -3,11 +3,11 @@ package reps
 // `/api/get_kyou`（update_time 指定なし）の実体 GetKyouHistoriesByRepName の回帰テスト。
 //
 // 1. rep名の指定が無いときは UnWrap() せず、包まれたrep（キャッシュrep）の GetKyouHistories を回すこと。
-//    UnWrap() するとキャッシュを丸ごとバイパスして生の leaf rep へ戻る。実データでは leaf が数百本あり、
-//    引き直し1回ごとに SQLite を数百本開いて閉じ、git 数十本を全走査し、プラグイン数本へIPCしていた
-//    （selectMatchRepsFromQuery について ADR-0101 が禁止したのと同じ壊れ方。ADR-0218）。
-// 2. rep名の指定があるときは従来どおり UnWrap() して leaf 名で照合すること
-//    （キャッシュrepの GetRepName() は集約名を返すので、剥がさないと一致しない。ce16c294）。
+//    UnWrap() するとキャッシュをまったく使わずに実データの leaf rep へ戻る。実データでは leaf が数百本あり、
+//    取り直し1回ごとに SQLite を数百本開いて閉じ、git 数十本を全件スキャンし、プラグイン数本へIPCしていた
+//    （selectMatchRepsFromQuery について ADR-0101 が禁止したのと同じ不具合。ADR-0218）。
+// 2. rep名の指定があるときは従来どおり UnWrap() して leaf 名で比べること
+//    （キャッシュrepの GetRepName() は集約名を返すので、取り除かないと一致しない。ce16c294）。
 // 3. GkillRepositories 側は、最新版アドレス表に載っているIDならプラグインrepへ聞かないこと。
 //    プラグインKyouのIDは表に載らないので、載っている＝ネイティブの記録で、プラグインは必ず空で返す。
 //    載っていないID（プラグインKyou・追加直後の記録）では従来どおり全repへ聞くこと。
@@ -125,7 +125,7 @@ func TestGetKyouHistoriesByRepName_NoRepNameKeepsCachedRep(t *testing.T) {
 		t.Errorf("キャッシュrepの GetKyouHistories が %d 回呼ばれた, want 1", cachedHistoriesCalls)
 	}
 	if len(got) != 2 {
-		t.Fatalf("histories len = %d, want 2 (同じIDの2版)", len(got))
+		t.Fatalf("histories len = %d, want 2 (同じIDの2つのバージョン)", len(got))
 	}
 	if !got[0].UpdateTime.After(got[1].UpdateTime) {
 		t.Errorf("UpdateTime 降順で返すべき: got[0]=%v got[1]=%v", got[0].UpdateTime, got[1].UpdateTime)
@@ -166,7 +166,7 @@ func TestGetKyouHistoriesByRepName_WithRepNameUnwrapsToMatchingLeaf(t *testing.T
 	}
 
 	if cachedUnwrapCalls != 1 {
-		t.Errorf("UnWrap() が %d 回呼ばれた, want 1（rep名照合には leaf 名が要る）", cachedUnwrapCalls)
+		t.Errorf("UnWrap() が %d 回呼ばれた, want 1（rep名の比較には leaf 名が要る）", cachedUnwrapCalls)
 	}
 	if cachedHistoriesCalls != 0 {
 		t.Errorf("キャッシュrepの GetKyouHistories が %d 回呼ばれた。集約名では一致しないので呼ばれないはず", cachedHistoriesCalls)
@@ -253,7 +253,7 @@ func TestGkillRepositoriesGetKyouHistoriesByRepName_SkipsPluginsForAddressedID(t
 	}
 }
 
-// アドレス表を持たない組み立て（素の構造体）でも落ちず、全repへ聞く。
+// アドレス表を持たない組み立て（直接作った構造体）でも異常終了せず、全repへ聞く。
 func TestGkillRepositoriesGetKyouHistoriesByRepName_WithoutAddressDAO(t *testing.T) {
 	ctx := context.Background()
 

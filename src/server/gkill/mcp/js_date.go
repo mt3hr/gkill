@@ -3,7 +3,7 @@ package mcp
 // JS の Date.parse / Date#toISOString に相当する最小の互換層。
 //
 // 旧実装（Node）は日時の比較・検証に Date.parse を使っていた。RFC 3339 の入力に対しては
-// Go の time.Parse と同じ答えになる。Date.parse が受理する RFC 3339 以外の形（"Aug 24 2026" 等）は
+// Go の time.Parse と同じ答えになる。Date.parse が受け付ける RFC 3339 以外の形（"Aug 24 2026" 等）は
 // 呼び出し側の入口で RFC 3339 か日付だけに絞られているので、ここでは ISO 8601 の派生形だけを受ける。
 
 import (

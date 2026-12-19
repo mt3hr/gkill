@@ -22,8 +22,8 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 )
 
-// fakeSetupServer は setup が叩く API だけを持つ偽のサーバ。状態は本物の account.db に書くので、
-// 2回目の実行は1回目の結果を見て動く（冪等性をそのまま確かめられる）。
+// fakeSetupServer は setup が呼び出す API だけを持つモックのサーバ。状態は実物の account.db に書くので、
+// 2回目の実行は1回目の結果を見て動く（何度実行しても同じ結果になることをそのまま確かめられる）。
 type fakeSetupServer struct {
 	t         *testing.T
 	configDir string
@@ -191,8 +191,8 @@ func (h *setupTestHome) account(t *testing.T, userID string) *account.Account {
 }
 
 // TestRunSetupQuickFreshRunsStepsInOrder は新規のクイックインストールの順序を固定する。
-// 止める → 移行 → タスク登録 → （プラグイン）→ 起動 → 待つ → admin のパスワード → 利用者を作る → 利用者のパスワード → 印 → AI 連携。
-// 移行より前に起動すると移行が止まり、起動より前に API を叩くと繋がらない。AI 連携は、MCP が入る利用者（印つき）ができてから。
+// 止める → 移行 → タスク登録 → （プラグイン）→ 起動 → 待つ → admin のパスワード → 利用者を作る → 利用者のパスワード → フラグ → AI 連携。
+// 移行より前に起動すると移行が止まり、起動より前に API を呼び出すと繋がらない。AI 連携は、MCP が入る利用者（フラグつき）ができてから。
 func TestRunSetupQuickFreshRunsStepsInOrder(t *testing.T) {
 	h := newSetupTestHome(t)
 	opts := h.options(setupAccountQuick, pluginSelectionNone)
@@ -221,13 +221,13 @@ func TestRunSetupQuickFreshRunsStepsInOrder(t *testing.T) {
 }
 
 // TestRunSetupSecondRunWritesNothing は修復（同じ手順をもう一度）でアカウントへの書き込みが1本も無いことを固定する。
-// 管理者が後から外した印も戻さない。
+// 管理者が後から外したフラグも戻さない。
 func TestRunSetupSecondRunWritesNothing(t *testing.T) {
 	h := newSetupTestHome(t)
 	if err := runSetup(context.Background(), h.options(setupAccountQuick, pluginSelectionNone), io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	// 管理者が印を外した、という状態にする
+	// 管理者がフラグを外した、という状態にする
 	ctx := context.Background()
 	dao, _ := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(h.configDir, "account.db"))
 	a, _ := dao.GetAccount(ctx, "testuser")
@@ -245,12 +245,12 @@ func TestRunSetupSecondRunWritesNothing(t *testing.T) {
 		}
 	}
 	if h.account(t, "testuser").AllowPasswordlessLocalLogin {
-		t.Error("管理者が外した印が修復で戻った")
+		t.Error("管理者が外したフラグが修復で戻った")
 	}
 }
 
 // TestRunSetupCustomIgnoresAdminPasswordWhenAdminIsSet は、admin が設定済みなら管理者パスワードの入力を無視し、
-// 印も作った利用者にだけ付けることを固定する。
+// フラグも作った利用者にだけ付けることを固定する。
 func TestRunSetupCustomIgnoresAdminPasswordWhenAdminIsSet(t *testing.T) {
 	h := newSetupTestHome(t)
 	ctx := context.Background()
@@ -331,7 +331,7 @@ func TestRunSetupRejectsBadInputBeforeAnyChange(t *testing.T) {
 }
 
 // TestRunSetupCustomBlankPasswordWithPasswordless は、カスタムでパスワードを空にしても、
-// 「この PC からはパスワードなしで入る」の印を付けるなら進めることを固定する。
+// 「この PC からはパスワードなしで入る」のフラグを付けるなら進めることを固定する。
 // パスワードはクイックと同じく乱数を設定して捨てる（未設定のままにすると、リセット待ちとしてログインから弾かれる。ADR-0715）。
 func TestRunSetupCustomBlankPasswordWithPasswordless(t *testing.T) {
 	cases := map[string]string{
@@ -351,7 +351,7 @@ func TestRunSetupCustomBlankPasswordWithPasswordless(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !slices.Contains(h.events, "passwordless:testuser2") {
-				t.Errorf("パスワードなしの印が付いていない: %v", h.events)
+				t.Errorf("パスワードなしのフラグが付いていない: %v", h.events)
 			}
 			if got := h.account(t, "testuser2").PasswordHash; got == nil || *got != "hashed:"+passwordSha256Hex("random-password") {
 				t.Errorf("乱数のパスワードが設定されていない: %v", got)
@@ -360,7 +360,7 @@ func TestRunSetupCustomBlankPasswordWithPasswordless(t *testing.T) {
 	}
 }
 
-// TestRunSetupCustomBlankPasswordWithoutPasswordlessIsRejected は、印を付けないのにパスワードが空なら、
+// TestRunSetupCustomBlankPasswordWithoutPasswordlessIsRejected は、フラグを付けないのにパスワードが空なら、
 // 何も変えずに止まることを固定する（誰も入れないアカウントを作らない）。
 func TestRunSetupCustomBlankPasswordWithoutPasswordlessIsRejected(t *testing.T) {
 	h := newSetupTestHome(t)
@@ -428,8 +428,8 @@ func TestPasswordSha256HexMatchesClient(t *testing.T) {
 }
 
 // TestWaitLocalServerWritesNothingToServerConfigDB は、起動待ちが server_config.db を読み取り専用で開き、
-// サーバが作り始めたばかりの DB に何も書かないことを固定する。書くとサーバの版の確認と競合し、
-// 新規のホームでサーバのほうが UNIQUE 違反で落ちたまま、setup が2分待ち続けた（ADR-0225）。
+// サーバが作り始めたばかりの DB に何も書かないことを固定する。書くとサーバのバージョンの確認と競合し、
+// 新規のホームでサーバのほうが UNIQUE 違反で異常終了し、setup が2分待ち続けた（ADR-0225）。
 func TestWaitLocalServerWritesNothingToServerConfigDB(t *testing.T) {
 	configDir := t.TempDir()
 	filename := filepath.Join(configDir, migration.ServerConfigDBName)
@@ -519,13 +519,13 @@ func TestRunSetupAIClientsFailureFinishesOtherSteps(t *testing.T) {
 	}
 }
 
-// TestSetupAIClientsStepRejectsBadInputBeforeAnyChange は、知らないアプリ名・種別を setup の最初で止めることを固定する。
+// TestSetupAIClientsStepRejectsBadInputBeforeAnyChange は、未対応のアプリ名・種別を setup の最初で止めることを固定する。
 func TestSetupAIClientsStepRejectsBadInputBeforeAnyChange(t *testing.T) {
 	if _, err := setupAIClientsStep("claude_desktop,unknown_app", "read"); err == nil {
-		t.Error("知らないアプリ名を受け付けた")
+		t.Error("未対応のアプリ名を受け付けた")
 	}
 	if _, err := setupAIClientsStep("claude_desktop", "admin"); err == nil {
-		t.Error("知らない種別を受け付けた")
+		t.Error("未対応の種別を受け付けた")
 	}
 	if _, err := setupAIClientsStep("", "read"); err != nil {
 		t.Errorf("空（全部外す）を受け付けない: %v", err)

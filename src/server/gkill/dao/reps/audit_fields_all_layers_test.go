@@ -13,17 +13,17 @@ import (
 )
 
 // audit_fields_all_layers_test.go は、記録の型ごとに作成・更新の欄8つ（アプリ・端末・利用者・時刻 × 作成/更新）を
-// 全部違う値で書き、次のすべての読み取り口で同じ向きに戻ることを固定する。
+// 全部違う値で書き、次のすべての読み取り関数で、欄が入れ替わらずに戻ることを確かめる。
 //
-//   - 実 rep（GetXxx / GetXxxHistories / FindXxx / FindKyous / GetKyou / GetKyouHistories と型固有の口）
-//   - キャッシュ版（キャッシュ版へ追加した直後と、実 rep から UpdateCache で作り直した後）
+//   - 実 rep（GetXxx / GetXxxHistories / FindXxx / FindKyous / GetKyou / GetKyouHistories と型固有の読み取り関数）
+//   - キャッシュ実装（キャッシュ実装へ追加した直後と、実 rep から UpdateCache で作り直した後）
 //   - temp rep（GetXxxByTXID）と、CommitTx で実 rep へ確定した後
 //
 // SELECT の列順と rows.Scan の順、INSERT の列と引数の順がずれても SQLite はエラーを出さない。
 // 通知・リポスト・Mi の temp rep・ファイルの記録の temp rep で作成者と作成端末の入れ替わりが続けて見つかったが、
 // 既存のフィクスチャは作成と更新に同じ値を使い、端末と利用者も区別しないものが多く、どれも検出できていなかった。
-// 通知とリポストは notification_repository_sqlite3_impl_test.go / re_kyou_repository_sqlite3_impl_test.go が固定する。
-// SQL の書き方そのものは sql_column_order_scan_test.go がソースを走査して固定する。
+// 通知とリポストは notification_repository_sqlite3_impl_test.go / re_kyou_repository_sqlite3_impl_test.go が確かめる。
+// SQL の書き方そのものは sql_column_order_scan_test.go がソースをスキャンして確かめる。
 
 // metaFields は作成・更新の欄8つ。
 type metaFields struct {
@@ -46,13 +46,13 @@ func assertMetaFieldsRoundTrip(t *testing.T, want, got metaFields) {
 	t.Helper()
 	assertAuditFieldsRoundTrip(t, want.auditFields, got.auditFields)
 	if !got.CreateTime.Equal(want.CreateTime) || !got.UpdateTime.Equal(want.UpdateTime) {
-		t.Errorf("作成・更新の時刻が往復で変わった: got create=%v update=%v want create=%v update=%v",
+		t.Errorf("作成・更新の時刻が書いて読み戻すと変わった: got create=%v update=%v want create=%v update=%v",
 			got.CreateTime, got.UpdateTime, want.CreateTime, want.UpdateTime)
 	}
 }
 
 // setDistinctMetaFields は entity（構造体へのポインタ）の作成・更新の欄8つを全部違う値にする。
-// 時刻は秒単位（キャッシュ版は UNIX 秒で持つ）で、関連時刻（あれば）とも違う値にする。
+// 時刻は秒単位（キャッシュ実装は UNIX 秒で持つ）で、関連時刻（あれば）とも違う値にする。
 func setDistinctMetaFields(entity any) {
 	v := reflect.ValueOf(entity).Elem()
 	base := testTime()
@@ -73,7 +73,7 @@ func setDistinctMetaFields(entity any) {
 	setTime("RelatedTime", base.Add(-3*time.Hour))
 }
 
-// metaRead は読み取り口1つ。返したエンティティのうち ID が一致するものを見る。
+// metaRead は読み取り関数1つ。返したエンティティのうち ID が一致するものを見る。
 type metaRead struct {
 	name string
 	read func(ctx context.Context) ([]any, error)
@@ -110,7 +110,7 @@ func kyouMapAsAny(kyous map[string][]Kyou, err error) ([]any, error) {
 	return out, nil
 }
 
-// kyouMetaReads は Repository（Kyou を出す rep）共通の読み取り口3つ。
+// kyouMetaReads は Repository（Kyou を出す rep）共通の読み取り関数3つ。
 func kyouMetaReads(repo Repository, id string) []metaRead {
 	return []metaRead{
 		{"FindKyous", func(ctx context.Context) ([]any, error) {
@@ -145,7 +145,7 @@ func assertMetaFieldsOnReads(t *testing.T, want metaFields, id string, reads []m
 	}
 }
 
-// metaCase は1つの型について、各層の作り方・書き方・読み取り口をまとめたもの。
+// metaCase は1つの型について、各層の作り方・書き方・読み取り関数をまとめたもの。
 type metaCase[E any, R any] struct {
 	// makeEntity は型固有の欄を埋めた記録を作る（作成・更新の欄は runMetaCase が上書きする）。
 	makeEntity func() E
@@ -153,7 +153,7 @@ type metaCase[E any, R any] struct {
 	newCached  func(t *testing.T, base R) R
 	add        func(ctx context.Context, repo R, e E) error
 	reads      func(repo R, id string) []metaRead
-	// stage は temp rep へ積む。stagedReads は temp rep の読み取り口。
+	// stage は temp rep へ積む。stagedReads は temp rep の読み取り関数。
 	stage       func(ctx context.Context, temps *TempReps, e E, txID, userID, device string) error
 	stagedReads func(temps *TempReps, txID, userID, device string) []metaRead
 	// setWriteRep は CommitTx の書き込み先を GkillRepositories へ入れる。
@@ -180,8 +180,8 @@ func runMetaCase[E any, R any](t *testing.T, c metaCase[E, R]) {
 		assertMetaFieldsOnReads(t, want, id, c.reads(repo, id))
 	})
 
-	// 本番の書き込みと同じく、実 rep へ書いてからキャッシュ版へライトスルーする（WriteThroughXxxCache）。
-	// キャッシュ版の AddXxxInfo はキャッシュ表にしか書かず、1件取得などを実 rep へ委譲する型もある。
+	// 本番の書き込みと同じく、実 rep へ書いてからキャッシュ実装へも同時に書く（WriteThroughXxxCache）。
+	// キャッシュ実装の AddXxxInfo はキャッシュ表にしか書かず、1件取得などを実 rep へ委譲する型もある。
 	t.Run("cached", func(t *testing.T) {
 		base := c.newRepo(t)
 		repo := c.newCached(t, base)
@@ -204,7 +204,7 @@ func runMetaCase[E any, R any](t *testing.T, c metaCase[E, R]) {
 		repo := c.newCached(t, base)
 		updater, ok := any(repo).(interface{ UpdateCache(context.Context) error })
 		if !ok {
-			t.Fatalf("キャッシュ版 %T が UpdateCache を持たない", repo)
+			t.Fatalf("キャッシュ実装 %T が UpdateCache を持たない", repo)
 		}
 		if err := updater.UpdateCache(ctx); err != nil {
 			t.Fatalf("UpdateCache failed: %v", err)
@@ -241,7 +241,7 @@ func runMetaCase[E any, R any](t *testing.T, c metaCase[E, R]) {
 	})
 }
 
-// newCachedOver はキャッシュ版の構築関数を、インメモリのキャッシュ DB で呼ぶ。
+// newCachedOver はキャッシュ実装の構築関数を、インメモリのキャッシュ DB で呼ぶ。
 func newCachedOver[R any](t *testing.T, base R, construct func(ctx context.Context, base R, cacheDB *sql.DB, m *sync.RWMutex, dbName string) (R, error)) R {
 	t.Helper()
 	ctx := context.Background()
@@ -258,7 +258,7 @@ func newCachedOver[R any](t *testing.T, base R, construct func(ctx context.Conte
 func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 	t.Run("kmemo", func(t *testing.T) {
 		runMetaCase(t, metaCase[Kmemo, KmemoRepository]{
-			makeEntity: func() Kmemo { return makeKmemo("meta-kmemo", "作成・更新の欄の往復") },
+			makeEntity: func() Kmemo { return makeKmemo("meta-kmemo", "作成・更新の欄の読み戻し") },
 			newRepo:    newTempKmemoRepo,
 			newCached: func(t *testing.T, base KmemoRepository) KmemoRepository {
 				return newCachedOver(t, base, NewKmemoRepositoryCachedSQLite3Impl)
@@ -291,7 +291,7 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 	t.Run("kc", func(t *testing.T) {
 		runMetaCase(t, metaCase[KC, KCRepository]{
 			makeEntity: func() KC {
-				return KC{ID: "meta-kc", Title: "作成・更新の欄の往復", NumValue: json.Number("1"), DataType: "kc"}
+				return KC{ID: "meta-kc", Title: "作成・更新の欄の読み戻し", NumValue: json.Number("1"), DataType: "kc"}
 			},
 			newRepo: newTempKCRepo,
 			newCached: func(t *testing.T, base KCRepository) KCRepository {
@@ -354,7 +354,7 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 
 	t.Run("mi", func(t *testing.T) {
 		runMetaCase(t, metaCase[Mi, MiRepository]{
-			makeEntity: func() Mi { return makeMi("meta-mi", "作成・更新の欄の往復") },
+			makeEntity: func() Mi { return makeMi("meta-mi", "作成・更新の欄の読み戻し") },
 			newRepo:    newTempMiRepo,
 			newCached: func(t *testing.T, base MiRepository) MiRepository {
 				return newCachedOver(t, base, NewMiRepositoryCachedSQLite3Impl)
@@ -424,7 +424,7 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 	t.Run("nlog", func(t *testing.T) {
 		runMetaCase(t, metaCase[Nlog, NlogRepository]{
 			makeEntity: func() Nlog {
-				return Nlog{ID: "meta-nlog", Shop: "ShopA", Title: "作成・更新の欄の往復", Amount: json.Number("-1000"), DataType: "nlog"}
+				return Nlog{ID: "meta-nlog", Shop: "ShopA", Title: "作成・更新の欄の読み戻し", Amount: json.Number("-1000"), DataType: "nlog"}
 			},
 			newRepo: newTempNlogRepo,
 			newCached: func(t *testing.T, base NlogRepository) NlogRepository {
@@ -456,7 +456,7 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 	t.Run("timeis", func(t *testing.T) {
 		runMetaCase(t, metaCase[TimeIs, TimeIsRepository]{
 			makeEntity: func() TimeIs {
-				return TimeIs{ID: "meta-timeis", Title: "作成・更新の欄の往復", StartTime: testTime().Add(-3 * time.Hour), DataType: "timeis"}
+				return TimeIs{ID: "meta-timeis", Title: "作成・更新の欄の読み戻し", StartTime: testTime().Add(-3 * time.Hour), DataType: "timeis"}
 			},
 			newRepo: newTempTimeIsRepo,
 			newCached: func(t *testing.T, base TimeIsRepository) TimeIsRepository {
@@ -490,7 +490,7 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 	t.Run("urlog", func(t *testing.T) {
 		runMetaCase(t, metaCase[URLog, URLogRepository]{
 			makeEntity: func() URLog {
-				return URLog{ID: "meta-urlog", URL: "https://example.com/meta", Title: "作成・更新の欄の往復", DataType: "urlog"}
+				return URLog{ID: "meta-urlog", URL: "https://example.com/meta", Title: "作成・更新の欄の読み戻し", DataType: "urlog"}
 			},
 			newRepo: newTempURLogRepo,
 			newCached: func(t *testing.T, base URLogRepository) URLogRepository {
@@ -502,7 +502,7 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 					metaRead{"FindURLog", func(ctx context.Context) ([]any, error) {
 						return listAsAny(repo.FindURLog(ctx, makeDefaultFindQuery()))
 					}},
-					// キャッシュ版はサムネイルを除く指定のときだけキャッシュ表を読む（それ以外は実 rep へ委譲）。
+					// キャッシュ実装はサムネイルを除く指定のときだけキャッシュ表を読む（それ以外は実 rep へ委譲）。
 					metaRead{"FindURLog_ExcludeThumbnail", func(ctx context.Context) ([]any, error) {
 						query := makeDefaultFindQuery()
 						query.ExcludeURLogThumbnailImage = true
@@ -532,7 +532,7 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 	t.Run("idf", func(t *testing.T) {
 		runMetaCase(t, metaCase[IDFKyou, IDFKyouRepository]{
 			makeEntity: func() IDFKyou {
-				// キャッシュ版は CONTENT_PATH が空の行を読み飛ばすので、置き場の絶対パスに見える値を入れておく。
+				// キャッシュ実装は CONTENT_PATH が空の行を読み飛ばすので、保存先の絶対パスに見える値を入れておく。
 				return IDFKyou{ID: "meta-idf", TargetFile: "meta.txt", ContentPath: "/meta/meta.txt", DataType: "idf"}
 			},
 			newRepo: newTempIDFKyouRepo,
@@ -605,7 +605,7 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 
 	t.Run("text", func(t *testing.T) {
 		runMetaCase(t, metaCase[Text, TextRepository]{
-			makeEntity: func() Text { return makeText("meta-text", "meta-text-target", "作成・更新の欄の往復") },
+			makeEntity: func() Text { return makeText("meta-text", "meta-text-target", "作成・更新の欄の読み戻し") },
 			newRepo:    newTempTextRepo,
 			newCached: func(t *testing.T, base TextRepository) TextRepository {
 				return newCachedOver(t, base, NewTextRepositoryCachedSQLite3Impl)
@@ -638,8 +638,8 @@ func TestMetaFieldsRoundTripOnAllLayers(t *testing.T) {
 	})
 }
 
-// TestSetDistinctMetaFieldsMakesEveryFieldDifferent は、上の往復テストの前提（8欄と関連時刻が全部違う値）を固定する。
-// 値が重なると、その2欄の入れ替わりは往復テストで検出できない。
+// TestSetDistinctMetaFieldsMakesEveryFieldDifferent は、上の書き込みと読み戻しのテストの前提（8欄と関連時刻が全部違う値）を確かめる。
+// 値が重なると、その2欄の入れ替わりは書き込みと読み戻しのテストで検出できない。
 func TestSetDistinctMetaFieldsMakesEveryFieldDifferent(t *testing.T) {
 	k := Kmemo{}
 	setDistinctMetaFields(&k)
@@ -660,6 +660,6 @@ func TestSetDistinctMetaFieldsMakesEveryFieldDifferent(t *testing.T) {
 		}
 	}
 	if k.CreateTime.Nanosecond() != 0 {
-		t.Fatalf("時刻は秒単位にする（キャッシュ版は UNIX 秒で持つ）: %v", k.CreateTime)
+		t.Fatalf("時刻は秒単位にする（キャッシュ実装は UNIX 秒で持つ）: %v", k.CreateTime)
 	}
 }

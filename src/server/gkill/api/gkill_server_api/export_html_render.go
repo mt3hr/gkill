@@ -1,9 +1,9 @@
 package gkill_server_api
 
-// 「HTML で出力」の組み立て。ガワ（embed/export/template.html）へ焼き込みを差し込む。
+// 「HTML で出力」の組み立て。ひな形（embed/export/template.html）へ埋め込みを差し込む。
 //
-// ガワは npm run prepare_install が作って embed へ写す。
-// **裸の go build では embed に無い。** そのときはこの API だけが 500 を返し、
+// ひな形は npm run prepare_install が作って embed へコピーする。
+// **単独の go build では embed に無い。** そのときはこの API だけが 500 を返し、
 // ほかの機能は動く（init() で panic しない）。
 
 import (
@@ -19,16 +19,16 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 )
 
-// exportedPayloadSchemaVersion は焼き込みの世代。
+// exportedPayloadSchemaVersion は埋め込みデータの形式のバージョン。
 // クライアント側の exported_payload_schema_version（exported-kyou-payload.ts）と対。
 const exportedPayloadSchemaVersion = 1
 
 const (
-	// exportTemplatePath はガワの置き場。embed/html/ へ置くと serve.go の FileServer から
+	// exportTemplatePath はひな形の場所。embed/html/ へ置くと serve.go の FileServer から
 	// /export.html として配信されてしまうので、別のディレクトリにしている
 	exportTemplatePath = "embed/export/template.html"
 	// exportTitlePlaceholder と exportDataMarker は export.html が持つ差し込み先。
-	// ガワのビルド（src/tools/build_export_template.mjs）と対
+	// ひな形のビルド（src/tools/build_export_template.mjs）と合わせる
 	exportTitlePlaceholder = "{{GKILL_EXPORT_TITLE}}"
 	exportDataMarker       = `<script type="application/json" id="gkill-export-data">{}</script>`
 )
@@ -38,7 +38,7 @@ const (
 // 記録の本体は kyou_ids の参照で持つ（列をまたいで同じ記録が出るのは普通で、
 // 列ごとに本体を持つと素直に膨らむ）。
 // Query は**クライアントが送ってきた JSON そのまま**（req_res.ExportKyouHTMLColumn.Raw）。
-// find.FindQuery へ型に落として再 marshal すると query_id などが消え、
+// find.FindQuery の型に変換して再 marshal すると query_id などが消え、
 // 出力先が列を引けなくなる（2列以上で全列が先頭列に一致する）。
 type exportedColumn struct {
 	Query   json.RawMessage `json:"query"`
@@ -46,10 +46,10 @@ type exportedColumn struct {
 }
 
 // exportedMediaEntry の Kind が "dropped" のとき、Src は空で中身は入っていない。
-// **落としたことを焼き込むのが大事。** 鍵ごと落とすと、出力先では
-// 「焼き込まれていない」と区別がつかず、壊れた画像として出るだけになる。
+// **含めなかったこと自体を埋め込むのが大事。** キーごと消すと、出力先では
+// 「埋め込まれていない」と区別がつかず、読み込めない画像として出るだけになる。
 //
-// exportedMediaEntry は焼き込んだメディア1件。
+// exportedMediaEntry は埋め込んだメディア1件。
 // Src は単一 HTML なら data: URI、同名フォルダなら相対パス。
 type exportedMediaEntry struct {
 	Src  string `json:"src"`
@@ -58,14 +58,14 @@ type exportedMediaEntry struct {
 
 // exportedIDFTextContent は IDF のテキスト / Markdown の本文。
 //
-// **バイト列のまま焼く。** 文字コードの判定はクライアントの detect_and_decode_text が
+// **バイト列のまま埋め込む。** 文字コードの判定はクライアントの detect_and_decode_text が
 // 唯一の判定者で、ここでデコードすると2実装になって必ずずれる（ADR-0416）。
 type exportedIDFTextContent struct {
 	BytesBase64 string `json:"bytes_base64"`
 	Truncated   bool   `json:"truncated"`
 }
 
-// exportedKyouPayload は HTML へ焼き込む JSON。
+// exportedKyouPayload は HTML へ埋め込む JSON。
 // クライアント側の読み手は exported-kyou-payload.ts の build_exported_api。
 type exportedKyouPayload struct {
 	SchemaVersion int `json:"schema_version"`
@@ -74,7 +74,7 @@ type exportedKyouPayload struct {
 	// 出力ページがマウント先を選ぶのはこれ1つだけで、ビューの中へ
 	// モードのフラグを戻さない（ADR-0420）。
 	// **これだけのために SchemaVersion は上げない** —— クライアントは
-	// 知らない値と欠損を rykv へ寄せるので、印を足す前の出力も読める。
+	// 未対応の値と値なしを rykv として扱うので、この欄を足す前の出力も読める。
 	Screen string `json:"screen"`
 
 	Title       string `json:"title"`
@@ -83,12 +83,12 @@ type exportedKyouPayload struct {
 	WithMap     bool   `json:"with_map"`
 	WithSidebar bool   `json:"with_sidebar"`
 
-	// Warnings は出力しきれなかったものの警告。**焼き込まない**（出力した本人への知らせで、
+	// Warnings は出力しきれなかったものの警告。**埋め込まない**（出力した本人への通知で、
 	// 渡した相手に見せるものではない）。応答の messages へ warning として載せる。
 	Warnings []*message.GkillMessage `json:"-"`
 
-	// ApplicationConfig は焼き込む設定。**google_map_api_key は必ず空にする**
-	// （落とすと利用者のキーが共有先へ漏れる）
+	// ApplicationConfig は埋め込む設定。**google_map_api_key は必ず空にする**
+	// （忘れると利用者のキーが共有先へ漏れる）
 	ApplicationConfig *user_config.ApplicationConfig `json:"application_config"`
 
 	Columns []exportedColumn `json:"columns"`
@@ -118,7 +118,7 @@ type exportedKyouPayload struct {
 	IDFTextContents map[string]exportedIDFTextContent `json:"idf_text_contents"`
 }
 
-// readExportTemplate はガワを読む。embed に無ければエラー（裸の go build）。
+// readExportTemplate はひな形を読む。embed に無ければエラー（単独の go build）。
 func readExportTemplate() ([]byte, error) {
 	template, err := api.EmbedFS.ReadFile(exportTemplatePath)
 	if err != nil {
@@ -127,13 +127,13 @@ func readExportTemplate() ([]byte, error) {
 	return template, nil
 }
 
-// renderExportHTML はガワへ焼き込みを差し込んだ HTML を返す。
+// renderExportHTML はひな形へ埋め込みを差し込んだ HTML を返す。
 //
-// localeMessages は ja 以外で出力するときの i18n（nil なら差し込まない。ガワは ja を内蔵している）。
+// localeMessages は ja 以外で出力するときの i18n（nil なら差し込まない。ひな形は ja を内蔵している）。
 func renderExportHTML(template []byte, payload *exportedKyouPayload, localeMessages map[string]string) (string, error) {
-	// **json.Marshal の既定の HTML エスケープに依存している。**
+	// **json.Marshal のデフォルトの HTML エスケープに依存している。**
 	// 記録の本文に </script> が1つあるだけで、ブラウザがそこから先を HTML として
-	// 解釈して画面が丸ごと壊れる。encoding/json は既定で < > & を < > & に
+	// 解釈して画面が全く表示されなくなる。encoding/json はデフォルトで < > & を < > & に
 	// するので割れない。SetEscapeHTML(false) に書き換えないこと
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -162,7 +162,7 @@ func renderExportHTML(template []byte, payload *exportedKyouPayload, localeMessa
 
 // exportFileNameBase は出力ファイルの名前を表題から作る。
 //
-// 制御文字・パス区切り・Windows で使えない文字を落とす。
+// 制御文字・パス区切り・Windows で使えない文字を取り除く。
 // 同名フォルダの名前にもなるので、ここが通らない文字を残すと保存できない。
 func exportFileNameBase(title string) string {
 	const fallback = "gkill_export"
@@ -174,7 +174,7 @@ func exportFileNameBase(title string) string {
 		case strings.ContainsRune(`\/:*?"<>|`, r):
 			continue
 		case r == '.' && builder.Len() == 0:
-			// 先頭のドットは隠しファイルになるので落とす
+			// 先頭のドットは隠しファイルになるので取り除く
 			continue
 		default:
 			builder.WriteRune(r)

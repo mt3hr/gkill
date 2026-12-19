@@ -29,7 +29,7 @@ type modelHolder struct {
 	queries map[string][]float32
 }
 
-// embedQuery は検索文のベクトルと、計算したモデルの版を返す。モデルが無ければ errNoModel。
+// embedQuery は検索文のベクトルと、計算したモデルのバージョンを返す。モデルが無ければ errNoModel。
 func (h *modelHolder) embedQuery(ctx context.Context, text string) ([]float32, string, error) {
 	installed, ok := external_tools.LookupSemanticModel()
 	if !ok {

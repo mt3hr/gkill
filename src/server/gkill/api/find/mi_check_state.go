@@ -22,6 +22,6 @@ func (m *MiCheckState) UnmarshalJSON(b []byte) error {
 
 func (m MiCheckState) MarshalJSON() ([]byte, error) {
 	// []byteでMarshalするとBase64文字列になってしまうため、stringのままMarshalする。
-	// UnmarshalJSON側は文字列を期待しており、Base64だと往復で壊れる
+	// UnmarshalJSON側は文字列を期待しており、Base64だと書き出して読み戻したときに別の値になる
 	return json.Marshal(string(m))
 }

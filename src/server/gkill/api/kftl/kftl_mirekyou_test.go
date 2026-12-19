@@ -60,7 +60,7 @@ func TestStatement_MiReKyouLineOrder(t *testing.T) {
 }
 
 func TestStatement_MiReKyouTagBeforeBoardName(t *testing.T) {
-	// タグ行は項目の位置を消費しないので、板名の前に書いても次の非タグ行が板名になる
+	// タグ行は項目の位置を消費しないので、ボード名の前に書いても次の非タグ行がボード名になる
 	text := "牛乳を買う\n～～\n。今日中\n。重要\n仕事\n～～"
 	lines := helperGenerateLines(t, text)
 	helperAssertLabels(t, lines, []string{
@@ -103,14 +103,14 @@ func TestStatement_AsciiMiReKyou(t *testing.T) {
 
 func TestStatement_MiReKyouWaveDash(t *testing.T) {
 	// 「～」はWindowsのIMEがU+FF5E、macOS/iOSのIMEがU+301Cを出す。
-	// 正規化を落とすとiOSからだけ記法が効かなくなる
+	// 正規化しないとiOSからだけ記法が使えなくなる
 	text := "牛乳を買う\n〜〜\n仕事\n〜〜"
 	lines := helperGenerateLines(t, text)
 	helperAssertLabels(t, lines, []string{"kmemo", "mirekyou", "mirekyouBoardName", "endMirekyou"})
 }
 
 func TestStatement_MiReKyouIsNotText(t *testing.T) {
-	// 「～～」と「ーー」は形が似ているので取り違えを見張る
+	// 「～～」と「ーー」は形が似ているので取り違えないことを確かめる
 	if isMiReKyouSplitter(splitterStartText) {
 		t.Errorf("text splitter %q must not be treated as a mirekyou splitter", splitterStartText)
 	}
@@ -122,7 +122,7 @@ func TestStatement_MiReKyouIsNotText(t *testing.T) {
 }
 
 func TestStatement_MiNotEatenByMiReKyou(t *testing.T) {
-	// 既存のMi記法が巻き込まれていないことの回帰テスト
+	// 既存のMi記法に影響していないことの回帰テスト
 	lines := helperGenerateLines(t, "ーみ\nテストタスク")
 	helperAssertLabels(t, lines, []string{"mi", "miTitle"})
 }
@@ -130,7 +130,7 @@ func TestStatement_MiNotEatenByMiReKyou(t *testing.T) {
 // ─── リクエストへの反映 ──────────────────────────────────────────────────────
 
 func TestApply_MiReKyouTargetID(t *testing.T) {
-	// 対象のidはバケツリレーされてきたもの、MiReKyou自身のidは別に採番される。
+	// 対象のidは前の行から順に渡されてきたもの、MiReKyou自身のidは別に発行される。
 	// 作り直すと対象を見失って保存されない
 	requestMap := helperApplyToRequestMap(t, "牛乳を買う\n～～\n仕事\n～～")
 	all := requestMap.All()
@@ -216,8 +216,8 @@ func TestApply_MiReKyouTimesWithoutPrefix(t *testing.T) {
 }
 
 // 予定日時の欄に「？」を書くと行エラーになる。
-// 以前は関連時刻と同じ接頭辞として黙って剥がしていたが、剥がしたあとのパース失敗を
-// 未設定として握り潰す作りなので、書き損じが無音で消えていた。
+// 以前は関連時刻と同じプレフィックスとして取り除いていたが、取り除いたあとのパース失敗を
+// 未設定として無視する作りなので、書き間違いが何も知らせずに消えていた。
 func TestApply_MiReKyouTimesRejectPrefix(t *testing.T) {
 	for _, text := range []string{
 		"牛乳を買う\n～～\n仕事\n？2025-03-20\n～～",
@@ -251,7 +251,7 @@ func TestApply_MiReKyouClosedBlockHasNoError(t *testing.T) {
 // ─── DoRequest のガード ──────────────────────────────────────────────────────
 
 func TestDoRequest_MiReKyouWithoutTargetIsError(t *testing.T) {
-	// 対象の無いMiReKyouは検索でターゲット解決に失敗して結果から落ちるので、
+	// 対象の無いMiReKyouは検索でターゲット解決に失敗して結果から除外されるので、
 	// 画面に出ないのに消せない行が残る。書く前にエラーにする
 	requestMap := helperApplyToRequestMap(t, "～～\n仕事\n～～")
 	mireq := helperMiReKyouRequest(t, requestMap)
@@ -275,7 +275,7 @@ func TestDoRequest_MiReKyouWithPrototypeOnlyTargetIsError(t *testing.T) {
 //
 // fmt.Errorf のままだと errors.As に引っかからず ERR000351 (HTTP 500) の
 // 「メモ帳のテキストの記録に失敗しました」だけが返り、行番号も理由も出ない。
-// 実利用レビューでは ~~ の最小形が何度やっても同じ文言で落ち、
+// 実利用レビューでは ~~ の最小形が何度やっても同じ文言で失敗し、
 // 切り分けに5回の試行を要した。原因は MCP 経路ではなく、繋いだアカウントに
 // mirekyou 型の rep が1件も無かったこと(Web UI からでも同じく失敗する)。
 func TestDoRequest_MiReKyouWithoutWriteRepIsError(t *testing.T) {
@@ -299,12 +299,12 @@ func assertKFTLInputError(t *testing.T, err error, wantMessageID string) {
 	t.Helper()
 	var inputErr *KFTLInputError
 	if !errors.As(err, &inputErr) {
-		t.Fatalf("入力エラーとして返っていない(ERR000351/HTTP500に化ける): %v", err)
+		t.Fatalf("入力エラーとして返っていない(ERR000351/HTTP500になってしまう): %v", err)
 	}
 	if inputErr.MessageID != wantMessageID {
 		t.Errorf("MessageID = %q, want %q", inputErr.MessageID, wantMessageID)
 	}
 	if len(CollectKFTLInputErrors(err)) == 0 {
-		t.Error("CollectKFTLInputErrors が拾えていない(行別400にならない)")
+		t.Error("CollectKFTLInputErrors が検出できていない(行別400にならない)")
 	}
 }

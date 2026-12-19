@@ -85,8 +85,8 @@ func calcDistanceKm(lat1, lng1, lat2, lng2 float64) float64 {
 }
 
 // kyouEntryKey はsortAndTrimKyousMapの重複排除キー。
-// 「版(UpdateTime) × 射影(DataType) × 表示時刻(RelatedTime)」で同一entryを識別し、
-// 同一版の同一射影がrep間で重複したものだけを1件に潰す
+// 「バージョン(UpdateTime) × DataType × 表示時刻(RelatedTime)」で同一entryを識別し、
+// 同じバージョン・同じDataTypeがrep間で重複したものだけを1件にまとめる
 type kyouEntryKey struct {
 	updateTimeUnix  int64
 	dataType        string
@@ -107,8 +107,8 @@ func uniqueStrings(values []string) []string {
 	return result
 }
 
-// compareKyouEntryPriority は同一Kyouの複数entry(版・射影)の代表選出の優先度を比較する。
-// 新しい版が先、同じ版なら開始射影(_start)優先、以降はDataType辞書順→RelatedTime降順で決定化する。
+// compareKyouEntryPriority は同一Kyouの複数entry(バージョン・DataType違い)から代表を選ぶときの優先度を比較する。
+// 新しいバージョンが先、同じバージョンなら開始の行(_start)を優先し、以降はDataType辞書順→RelatedTime降順で必ず1つに決める。
 // 負の値ならaが優先。
 func compareKyouEntryPriority(a, b reps.Kyou) int {
 	if c := b.UpdateTime.Compare(a.UpdateTime); c != 0 {
@@ -128,8 +128,8 @@ func compareKyouEntryPriority(a, b reps.Kyou) int {
 	return b.RelatedTime.Compare(a.RelatedTime)
 }
 
-// newestKyouEntry は同一Kyouの複数entryから表示用の1件を決定的に選ぶ。
-// 以前は不安定ソートの先頭を採っており、同一UpdateTimeの射影(TimeIsのstart/end等)の
+// newestKyouEntry は同一Kyouの複数entryから表示用の1件を、毎回同じ結果になるように選ぶ。
+// 以前は不安定ソートの先頭を採っており、同一UpdateTimeの行(TimeIsのstart/end等)の
 // どちらが残るかが実行毎に変わっていた
 func newestKyouEntry(kyous []reps.Kyou) reps.Kyou {
 	best := kyous[0]
@@ -211,9 +211,9 @@ type inclusiveTimeIntervalIndex struct {
 
 // newInclusiveTimeIntervalIndex は区間の集まりから索引を作る。
 //
-// 開始時刻で並べたうえで、重なる区間・隣接する区間を1つに畳む。
-// 畳んでおくことで contains が「直前の区間1つ」だけを見れば済むようになる。
-// 終端が開始より前の壊れた区間は、どの時刻にも一致しないので先に捨てる。
+// 開始時刻で並べたうえで、重なる区間・隣接する区間を1つにまとめる。
+// まとめておくことで contains が「直前の区間1つ」だけを見れば済むようになる。
+// 終端が開始より前の不正な区間は、どの時刻にも一致しないので先に捨てる。
 func newInclusiveTimeIntervalIndex(intervals []inclusiveTimeInterval) inclusiveTimeIntervalIndex {
 	validIntervals := make([]inclusiveTimeInterval, 0, len(intervals))
 	for _, interval := range intervals {

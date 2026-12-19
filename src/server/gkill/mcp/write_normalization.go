@@ -11,7 +11,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// DeleteDataTypes は gkill_delete_kyou / gkill_restore_kyou が畳んだ後に受理する data_type。
+// DeleteDataTypes は gkill_delete_kyou / gkill_restore_kyou が、エンティティ名に統一した後に受け付ける data_type。
 var DeleteDataTypes = NewStringSet(EntityDataTypeValues...)
 
 // 日付だけを渡されたとき「その日の終わり」へ展開するフィールド（締切・見積終了は「その日じゅう」）。
@@ -26,7 +26,7 @@ func optionalDatetime(args *jsonobj.Object, field string) (any, error) {
 	return NormalizeDateTimeString(value, field, DateTimeOptions{AllowDateOnly: true, EndOfDay: endOfDayDatetimeFields.Has(field)})
 }
 
-// assertArgs は args が素のオブジェクトであることを検査する。
+// assertArgs は args が普通のオブジェクトであることを検査する。
 func assertArgs(args any) (*jsonobj.Object, error) {
 	if !IsPlainObject(args) {
 		return nil, InvalidArgument("arguments", "must be an object", args)
@@ -142,7 +142,7 @@ var entityFieldSpecs = map[string]entitySpec{
 		{Name: "target_id", Kind: "string", RequiredOnAdd: true, AddOnly: true},
 		{Name: "related_time", Kind: "datetime"},
 	}},
-	// タスク化: Mi の予定欄（題名は無い。対象の記録が中身）。板の扱いは mi と同じ。
+	// タスク化: Mi の予定欄（題名は無い。対象の記録が中身）。ボードの扱いは mi と同じ。
 	"mirekyou": {Fields: []entityField{
 		{Name: "target_id", Kind: "string", RequiredOnAdd: true, AddOnly: true},
 		{Name: "board_name", Kind: "string"},
@@ -387,7 +387,7 @@ func NormalizeKftlArgs(args any) (*jsonobj.Object, error) {
 		}
 		normalized.Set("locale_name", localeName)
 	}
-	// 同じ鍵で再送すれば二重登録にならない（ADR-0510）。
+	// 同じキーで再送すれば二重登録にならない（ADR-0510）。
 	if source.Defined("idempotency_key") {
 		key, err := AssertTrimmedString(source.Value("idempotency_key"), "idempotency_key")
 		if err != nil {
@@ -441,7 +441,7 @@ func normalizeDeleteTargets(args *jsonobj.Object, verb string) ([]any, error) {
 			return nil, InvalidArgument(prefix, "must be an object with id and data_type", target)
 		}
 		entry := target.(*jsonobj.Object)
-		// gkill_submit_kftl の created[] をそのまま渡すと updated / related_time が未知キーになる。変換の仕方を言う。
+		// gkill_submit_kftl の created[] をそのまま渡すと updated / related_time が未定義のキーになる。変換の仕方を言う。
 		if entry.Has("updated") || entry.Has("related_time") {
 			return nil, InvalidArgument(
 				prefix,
@@ -501,7 +501,7 @@ func normalizeSoftDeleteArgs(args any, verb string) (*jsonobj.Object, error) {
 	}
 	normalized := jsonobj.Obj("targets", targets, "batch", source.Defined("targets"), "locale_name", localeName)
 	if deleting {
-		// 既定は連鎖する（画面の削除と同じ）。cascade:false のときだけ対象1件だけを消す。
+		// デフォルトは連鎖する（画面の削除と同じ）。cascade:false のときだけ対象1件だけを消す。
 		cascade := true
 		if source.Defined("cascade") {
 			cascade, err = AssertBoolean(source.Value("cascade"), "cascade")

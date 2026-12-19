@@ -6,7 +6,7 @@ import (
 )
 
 // C-03 の核心: 共有経路のファイル配信は「共有クエリの結果に含まれるファイル」だけを
-// 許可し、同一rep内の兄弟ファイルは 403 にする。許可集合の突き合わせと、URLパスの
+// 許可し、同一rep内のほかのファイルは 403 にする。許可一覧との比較と、URLパスの
 // 正規化（buildIDFFileURL 側の cleanRelativeURLPath と同一）を固定する。
 func TestIsSharedFileAllowed(t *testing.T) {
 	allowed := map[string]map[string]struct{}{
@@ -23,11 +23,11 @@ func TestIsSharedFileAllowed(t *testing.T) {
 		want    bool
 	}{
 		{"共有対象ファイルは許可", "Files", "shared.png", true},
-		{"共有結果に無い兄弟ファイルは拒否（C-03の本丸）", "Files", "secret.png", false},
+		{"共有結果に無いほかのファイルは拒否（C-03の中心）", "Files", "secret.png", false},
 		{"サブディレクトリの共有ファイルは許可", "Files", "sub/nested.png", true},
 		{"別repは拒否", "OtherRep", "shared.png", false},
-		{"表記揺れ（先頭スラッシュ）は畳んで許可", "Files", "/shared.png", true},
-		{"表記揺れ（連続スラッシュ）は畳んで許可", "Files", "sub//nested.png", true},
+		{"表記揺れ（先頭スラッシュ）は同じとみなして許可", "Files", "/shared.png", true},
+		{"表記揺れ（連続スラッシュ）は同じとみなして許可", "Files", "sub//nested.png", true},
 		{"traversal を含む要求は正規化されて拒否", "Files", "sub/../secret.png", false},
 		{"空パスは拒否", "Files", "", false},
 	}
@@ -61,12 +61,12 @@ func TestCleanSharedRelPath(t *testing.T) {
 		".":                "",
 		"../../etc/passwd": "etc/passwd",
 	}
-	// バックスラッシュの畳み方は filepath.ToSlash 経由で OS のパス意味論に従う。
-	// Windows: `\` は区切り文字。畳まないと同一ファイルの認可キーが分かれるので畳む。
-	// Unix:    `\` はファイル名の正当な1文字。畳むと `a\b.png`（1ファイル）と
+	// バックスラッシュの揃え方は filepath.ToSlash 経由で OS のパスの決まりに従う。
+	// Windows: `\` は区切り文字。`/` に揃えないと同一ファイルの認可キーが分かれるので揃える。
+	// Unix:    `\` はファイル名の正当な1文字。揃えると `a\b.png`（1ファイル）と
 	//          `a/b.png`（dir a 内の b.png）という別ファイルが同じ認可キーへ衝突し、
-	//          片方の共有でもう片方が配信されうるため、畳まないのが安全側。
-	// 期待値を無条件に "a/b.png" にすると Linux の CI でだけ落ちる（ToSlash は no-op）。
+	//          片方の共有でもう片方が配信されうるため、揃えないほうが安全。
+	// 期待値を無条件に "a/b.png" にすると Linux の CI でだけ失敗する（ToSlash は no-op）。
 	if runtime.GOOS == "windows" {
 		cases["a\\b.png"] = "a/b.png"
 	} else {

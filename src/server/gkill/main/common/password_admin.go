@@ -51,9 +51,9 @@ var ResetPasswordCmd = &cobra.Command{
 // runResetPassword は各ユーザのパスワードを無効化し、成功したユーザのリセットURLをその場で out へ書き出す。
 //
 // 成功URLをstrings.Builderに溜めて最後にまとめて出すと、途中のユーザで失敗して return した瞬間に
-// それまで成功したぶんのURLごと失われる。UpdateAccount成功の直後に即印字することで、
+// それまで成功したぶんのURLごと失われる。UpdateAccount成功の直後にすぐ出力することで、
 // 何人目で失敗しても成功済みのURLは確実に手元へ残す。失敗したユーザは return せず errors.Join に積んで続行する。
-// out を注入可能にしてあるのは、出力内容をテストで検証できるようにするため。
+// out を差し替えられるようにしてあるのは、出力内容をテストで検証できるようにするため。
 func runResetPassword(ctx context.Context, configDBRootDir string, userIDs []string, out io.Writer) error {
 	accountDAO, err := account.NewAccountDAOSQLite3Impl(ctx, filepath.Join(configDBRootDir, "account.db"))
 	if err != nil {
@@ -98,7 +98,7 @@ func runResetPassword(ctx context.Context, configDBRootDir string, userIDs []str
 			errs = append(errs, fmt.Errorf("error at update account %s: %w", userID, err))
 			continue
 		}
-		// 成功したのでこの場で即印字する(途中で失敗しても失われないように)。
+		// 成功したのでこの場ですぐ出力する(途中で失敗しても失われないように)。
 		printHeader()
 		fmt.Fprintf(out, "  %s : %s\n", userID, PasswordResetPath(userID, token))
 	}
@@ -108,7 +108,7 @@ func runResetPassword(ctx context.Context, configDBRootDir string, userIDs []str
 // issueLocalAdminSession はローカルのDBを直接触って短命の管理者セッションを発行する。
 // 返り値のcleanupは、発行したセッションを削除してDAOを閉じる。
 //
-// サブコマンドがサーバのAPIを叩くための認証手段。
+// サブコマンドがサーバのAPIを呼び出すための認証手段。
 // サーバと同じマシンでconfigディレクトリを読み書きできることを信頼の根拠にしている。
 func issueLocalAdminSession(ctx context.Context, configDBRootDir string, device string) (sessionID string, cleanup func(), err error) {
 	adminUserID, err := findLocalAdminUserID(ctx, configDBRootDir)
@@ -157,7 +157,7 @@ func findLocalAdminUserID(ctx context.Context, configDBRootDir string) (string, 
 //
 // APIはセッションのユーザとして動くので、あるユーザのKyouを扱うサブコマンドは
 // そのユーザのセッションが要る（管理者セッションでは管理者のリポジトリを見てしまう）。
-// 信頼の根拠はissueLocalAdminSessionと同じで、管理者を騙らないぶん権限は狭い。
+// 信頼の根拠はissueLocalAdminSessionと同じで、管理者として振る舞わないぶん権限は狭い。
 func issueLocalSession(ctx context.Context, configDBRootDir string, device string, userID string) (sessionID string, refresh func() error, cleanup func(), err error) {
 	accountDBFilename := filepath.Join(configDBRootDir, "account.db")
 	accountDAO, err := account.NewAccountDAOSQLite3Impl(ctx, accountDBFilename)
@@ -195,7 +195,7 @@ func issueLocalSession(ctx context.Context, configDBRootDir string, device strin
 	}
 
 	// refresh は同じ行(ID)の EXPIRATION_TIME を今からTTL先へ更新する。SESSION_IDは維持するので発行済みの認証はそのまま使える。
-	// handle_login.go のブックマークレットセッションの期限延長と同じ流儀。
+	// handle_login.go のブックマークレットセッションの期限延長と同じやり方。
 	refresh = func() error {
 		loginSession.ExpirationTime = time.Now().Add(localAdminSessionTTL)
 		if _, err := loginSessionDAO.UpdateLoginSession(ctx, loginSession); err != nil {

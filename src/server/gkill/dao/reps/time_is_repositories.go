@@ -355,7 +355,7 @@ func (t TimeIsRepositories) Close(ctx context.Context) error {
 	// 並列処理
 	for _, rep := range reps {
 		err := threads.Go(ctx, wg, func() {
-			// クロージャの外の err に書くと全goroutineが同じ変数を書き潰す (go test -race で落ちる)
+			// クロージャの外の err に書くと全goroutineが同じ変数を上書きし合う (go test -race で失敗する)
 			err := rep.Close(ctx)
 			if err != nil {
 				errch <- err

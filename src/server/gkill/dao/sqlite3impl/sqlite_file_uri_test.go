@@ -1,10 +1,10 @@
 package sqlite3impl
 
-// sqlite_file_uri_test.go は、DB のパスを SQLite の file: URI へ埋めるときに SQLiteFileURI を通すことを固定する。
+// sqlite_file_uri_test.go は、DB のパスを SQLite の file: URI へ埋めるときに SQLiteFileURI を通すことを確かめる。
 //
 // modernc の driver は "file:" で始まる DSN を URI として開く。"file:" + パスの連結のままだと、パスに `#` があれば
 // SQLite はそこから先を捨て、エラーを出さずに切り詰めた別のパスの DB を開く（無ければ作る）。`%41` のような
-// `%` + 16進2桁は文字に復号されて別のパスになり、開けない。パスにはホーム（Windows では C:\Users\〈ユーザー名〉）と
+// `%` + 16進2桁は文字にデコードされて別のパスになり、開けない。パスにはホーム（Windows では C:\Users\〈ユーザー名〉）と
 // 利用者 ID が入り、Windows のユーザー名には `#` と `%` が使える。メモリ DB の名前（gkill_memory_db_<利用者ID>）でも、
 // `#` から先が捨てられると別の利用者と同じ DB を共有する。
 
@@ -39,7 +39,7 @@ func TestSQLiteFileURIEscapesOnlyURISpecialChars(t *testing.T) {
 		"a#b":                                        "file:a%23b",
 		"a%41b":                                      "file:a%2541b",
 		"a?b":                                        "file:a%3Fb",
-		"a%23b":                                      "file:a%2523b", // 逃がした結果を二重に逃がさない（% は1回だけ）
+		"a%23b":                                      "file:a%2523b", // エスケープした結果を二重にエスケープしない（% は1回だけ）
 		"a b&c;テスト":                                  "file:a b&c;テスト",
 	}
 	for in, want := range cases {
@@ -55,7 +55,7 @@ func TestSQLiteFileURIOpensExactPath(t *testing.T) {
 	ctx := context.Background()
 	for _, name := range uriSpecialDirNames() {
 		t.Run(name, func(t *testing.T) {
-			// SQLite がファイルを掴んだままだと Windows で t.TempDir() の自動削除が失敗するので、自前で作って後片付けは best-effort にする
+			// SQLite がファイルを開いたままだと Windows で t.TempDir() の自動削除が失敗するので、自前で作って後片付けは best-effort にする
 			root, err := os.MkdirTemp("", "gkill_sqlite_file_uri_test_*")
 			if err != nil {
 				t.Fatalf("MkdirTemp failed: %v", err)
@@ -150,9 +150,9 @@ func TestSQLiteFileURIKeepsMemoryDBsApart(t *testing.T) {
 	}
 }
 
-// TestNoFileURIConcatenationInSources は本体（src/server/gkill）とプラグイン（src/plugins）の本体のコードをソース走査し、
+// TestNoFileURIConcatenationInSources は本体（src/server/gkill）とプラグイン（src/plugins）の本体のコードをソーススキャンし、
 // "file:" で始まる文字列リテラルを + で連結していないこと・fmt.Sprintf の書式に使っていないことを確かめる。
-// SQLiteFileURI（プラグインは sdk.SQLiteFileURI）を通さない DSN を新しく書いたときにここで落とす。
+// SQLiteFileURI（プラグインは sdk.SQLiteFileURI）を通さない DSN を新しく書いたときにここで失敗させる。
 func TestNoFileURIConcatenationInSources(t *testing.T) {
 	roots := []string{
 		filepath.Join("..", ".."),                        // src/server/gkill
@@ -216,6 +216,6 @@ func TestNoFileURIConcatenationInSources(t *testing.T) {
 	}
 	// 本体とプラグインの両方を読めていること（作業ディレクトリがずれて0本で通るのを防ぐ）
 	if scanned < 100 {
-		t.Fatalf("走査したファイルが %d 本しかない（作業ディレクトリが dao/sqlite3impl ではない）", scanned)
+		t.Fatalf("スキャンしたファイルが %d 本しかない（作業ディレクトリが dao/sqlite3impl ではない）", scanned)
 	}
 }

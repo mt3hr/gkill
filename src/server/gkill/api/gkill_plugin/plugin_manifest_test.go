@@ -8,7 +8,7 @@ import (
 // TestEmitsKyouOrDefault_DefaultsToTrue は、emits_kyou を書いていない
 // 既存のプラグインが従来どおり Kyou を返す扱いになることを確認する。
 //
-// ここが false 側に倒れると、manifest.json を書き換えていない全プラグインが
+// ここを false として扱うと、manifest.json を書き換えていない全プラグインが
 // 「記録保管場所」の一覧から消え、検索結果にも出なくなる。
 func TestEmitsKyouOrDefault_DefaultsToTrue(t *testing.T) {
 	cases := map[string]bool{
@@ -28,10 +28,10 @@ func TestEmitsKyouOrDefault_DefaultsToTrue(t *testing.T) {
 	}
 }
 
-// TestEmitsKyou_IsOmittedWhenUnset は、既定のまま書き出したmanifestに
+// TestEmitsKyou_IsOmittedWhenUnset は、デフォルトのまま書き出したmanifestに
 // emits_kyou が現れないことを確認する。
 //
-// 既定を明示的な true として書き出すと、それを読む古いgkillでは
+// デフォルトを明示的な true として書き出すと、それを読む古いgkillでは
 // 未知のキーになる。省略のままにしておく。
 func TestEmitsKyou_IsOmittedWhenUnset(t *testing.T) {
 	encoded, err := json.Marshal(PluginManifest{Name: "p"})

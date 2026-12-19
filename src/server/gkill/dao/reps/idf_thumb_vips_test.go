@@ -2,9 +2,9 @@ package reps
 
 // 静止画のサムネイルを libvips の CLI（vips）で作る経路の回帰テスト。
 //
-// vips は PATH にあれば使い、無ければ・失敗したら Go → ffmpeg の経路へ落ちる。
-// 「vips が無い」を失敗として印に焼くと、あとから入れても二度と作られなくなる
-// （ffmpeg で実際に起きた）。ここが壊れても目の前ではエラーにならず、
+// vips は PATH にあれば使い、無ければ・失敗したら Go → ffmpeg の経路を使う。
+// 「vips が無い」を失敗としてマークに記録すると、あとから入れても二度と作られなくなる
+// （ffmpeg で実際に起きた）。ここが正しく動かなくなっても、その場ではエラーにならず、
 // サムネイルが遅くなるか、向きが狂うか、rep の中身に書き込むかのどれかになる。
 //
 // vips が無い環境では vips を要する検査を Skip する。CI は apt で入れて全部走らせる。
@@ -41,11 +41,11 @@ func listFileNames(t *testing.T, dir string) []string {
 	return names
 }
 
-// vips 経路で作ったサムネイルが、EXIF の向きで起こされ、Orientation タグを持たず、
+// vips 経路で作ったサムネイルが、EXIF の向きに合わせて回転され、Orientation タグを持たず、
 // 入力ファイルの隣に何も書かないこと。
 //
-// vips は出力を相対パスで渡すと入力の隣（= rep の中身）へ書く。キャッシュ置き場は
-// 絶対パスなので起きないが、契約として固定しておく。
+// vips は出力を相対パスで渡すと入力の隣（= rep の中身）へ書く。キャッシュの保存先は
+// 絶対パスなので起きないが、仕様として確かめておく。
 func TestGenerateThumbByVipsRotatesAndStripsExif(t *testing.T) {
 	requireVIPS(t)
 
@@ -80,7 +80,7 @@ func TestGenerateThumbByVipsRotatesAndStripsExif(t *testing.T) {
 	}
 }
 
-// vips が失敗しても Go の経路で作られ、失敗の印は残らないこと。
+// vips が失敗しても Go の経路で作られ、失敗のマークは残らないこと。
 // vips の実行ファイルを存在しない名前へ差し替えて、起動に失敗する形で再現する。
 func TestGenerateThumbFallsBackToNativeWhenVipsFails(t *testing.T) {
 	forceVipsFirst(t, "gkill-test-nonexistent-vips")
@@ -99,11 +99,11 @@ func TestGenerateThumbFallsBackToNativeWhenVipsFails(t *testing.T) {
 	name := thumbCacheNameForTest(t, repo, contentDir, "portrait.jpg")
 	assertThumbOrientation(t, decodeThumbForTest(t, filepath.Join(thumbCacheDir, name)), batchThumbWidth, batchThumbHeight, orientationExpectation[6])
 	if _, err := os.Stat(filepath.Join(thumbCacheDir, name+thumbFailedMarkerSuffix)); err == nil {
-		t.Error("Go の経路で作れているのに失敗の印が残っている")
+		t.Error("Go の経路で作れているのに失敗のマークが残っている")
 	}
 }
 
-// 3経路とも失敗したときの印には vips のエラーも書かれること（印の中身から原因を追えるように）。
+// 3経路とも失敗したときのマークには vips のエラーも書かれること（マークの中身から原因を追えるように）。
 func TestGenerateThumbFailureIncludesVipsError(t *testing.T) {
 	forceVipsFirst(t, "gkill-test-nonexistent-vips")
 
@@ -116,7 +116,7 @@ func TestGenerateThumbFailureIncludesVipsError(t *testing.T) {
 
 	err := generateThumbJpeg(context.Background(), src, dst, 40, 40, 85, thumbModeCrop)
 	if err == nil {
-		t.Fatal("壊れたファイルから作れている")
+		t.Fatal("破損したファイルから作れている")
 	}
 	if !bytes.Contains([]byte(err.Error()), []byte("vips")) {
 		t.Errorf("エラーに vips の失敗が包まれていない: %v", err)
@@ -160,7 +160,7 @@ func TestGenerateThumbByVipsAppliesExifOrientation(t *testing.T) {
 // Go で読めて小さい画像は vips を飛ばして Go で作り、大きい画像と Go で読めない形式は vips を先に試すこと。
 //
 // vips はプロセス起動に数十〜百数十ms かかるので、スクリーンショット級（2〜4MP の WebP / PNG）は
-// Go のほうが速い（実測で 1〜2 割）。境界は形式別（JPEG だけ vips の shrink-on-load が効くので低い）。
+// Go のほうが速い（実測で 1〜2 割）。境界は形式別（JPEG だけ vips の shrink-on-load が使えるので低い）。
 func TestPreferNativeThumbDecodeRoutesByFormatAndPixels(t *testing.T) {
 	base := t.TempDir()
 
@@ -170,7 +170,7 @@ func TestPreferNativeThumbDecodeRoutesByFormatAndPixels(t *testing.T) {
 		t.Error("Go で読める小さい PNG が Go 優先になっていない")
 	}
 
-	// 64x64 = 4096 画素。JPEG の上限をその下に置くと vips 優先へ倒れる（PNG の上限は別）
+	// 64x64 = 4096 画素。JPEG の上限をその下に置くと vips 優先になる（PNG の上限は別）
 	origMax, origMaxJPEG := thumbNativeMaxPixels, thumbNativeMaxPixelsJPEG
 	t.Cleanup(func() { thumbNativeMaxPixels, thumbNativeMaxPixelsJPEG = origMax, origMaxJPEG })
 	thumbNativeMaxPixelsJPEG = 4095
@@ -180,7 +180,7 @@ func TestPreferNativeThumbDecodeRoutesByFormatAndPixels(t *testing.T) {
 		t.Error("上限を超える画素数の JPEG が Go 優先になっている")
 	}
 	if !preferNativeThumbDecode(small) {
-		t.Error("JPEG の上限が PNG に効いている（形式別のはず）")
+		t.Error("JPEG の上限が PNG に適用されている（形式別のはず）")
 	}
 	thumbNativeMaxPixelsJPEG = 4096
 	if !preferNativeThumbDecode(big) {
@@ -188,7 +188,7 @@ func TestPreferNativeThumbDecodeRoutesByFormatAndPixels(t *testing.T) {
 	}
 	thumbNativeMaxPixels = 63
 	if preferNativeThumbDecode(small) {
-		t.Error("JPEG 以外の上限が PNG に効いていない")
+		t.Error("JPEG 以外の上限が PNG に適用されていない")
 	}
 
 	bmp := filepath.Join(base, "honest.bmp")

@@ -54,7 +54,7 @@ func TestHandleURLogBookmarkletPage_Locale(t *testing.T) {
 				}
 			}
 			if strings.Contains(body, "{{") {
-				t.Errorf("差し込み忘れの印が残っている:\n%s", body)
+				t.Errorf("差し込み忘れた置き換え用の文字列が残っている:\n%s", body)
 			}
 		})
 	}
@@ -78,7 +78,7 @@ func TestHandleURLogBookmarkletPage_JapaneseFromLocale(t *testing.T) {
 func TestJSStringLiteral_EscapesScriptEnd(t *testing.T) {
 	got := jsStringLiteral(`a</script><b>"c"`)
 	if strings.Contains(got, "</script>") || strings.Contains(got, "<b>") {
-		t.Errorf("< > を逃がしていない: %s", got)
+		t.Errorf("< > をエスケープしていない: %s", got)
 	}
 	if !strings.HasPrefix(got, `"`) || !strings.HasSuffix(got, `"`) {
 		t.Errorf("文字列リテラルになっていない: %s", got)

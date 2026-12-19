@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// gkill_server mcp の配線（フラグの解決・設定ファイルの生成・stdout を汚さないこと）。
+// gkill_server mcp の組み立て（フラグの解決・設定ファイルの生成・stdout を汚さないこと）。
 // サーバそのものの振る舞いは gkill/mcp 側のテストが持つ。
 
 func TestMCPCmdIsWired(t *testing.T) {
@@ -41,7 +41,7 @@ func TestMCPCmdIsWired(t *testing.T) {
 	}
 }
 
-// newMCPTestCmd は --log を持つ親にぶら下げた mcp コマンド（Changed の判定を本物と同じ経路で行う）。
+// newMCPTestCmd は --log を持つ親の子にした mcp コマンド（Changed の判定を本物と同じ経路で行う）。
 func newMCPTestCmd(t *testing.T, args ...string) *cobra.Command {
 	t.Helper()
 	root := &cobra.Command{Use: "root"}
@@ -105,7 +105,7 @@ func TestResolveMCPSettings(t *testing.T) {
 		dir := t.TempDir()
 		gkill_options.ConfigDir = dir
 		t.Setenv("MCP_LOG", "debug")
-		// 明示なし: 既定値 error は無視され、MCP_LOG が効く
+		// 明示なし: デフォルト値 error は無視され、MCP_LOG が使われる
 		cmd := newMCPTestCmd(t)
 		_, settings, _, _, err := resolveMCPSettings(cmd, "read", "", "")
 		if err != nil {

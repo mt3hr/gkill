@@ -8,21 +8,21 @@ import (
 	gkill_cache "github.com/mt3hr/gkill/src/server/gkill/dao/reps/cache"
 )
 
-// Repository は全データ型のリポジトリが満たす共通契約です。
+// Repository は全データ型のリポジトリが実装する共通のインターフェースです。
 //
 // 「更新も削除も INSERT」を選んだ理由と却下案:
 // documents/adr/0201-append-only-dao.md
 //
 // 実装は4層あります（SQLiteを持つデータ型の場合）:
 //
-//	*_repository.go              interface定義（この契約の型別拡張）
-//	*_repository_sqlite3_impl.go 実DBを読む素の実装（リーフ）
+//	*_repository.go              interface定義（このインターフェースの型別拡張）
+//	*_repository_sqlite3_impl.go 実DBを読む基本の実装（リーフ）
 //	*_repository_cached_*.go     キャッシュDBを読むラッパ
-//	*_repository_temp_*.go       トランザクション用の一時置き場
+//	*_repository_temp_*.go       トランザクション用の一時的な保存先
 //
-// これに加えて、複数リポジトリを束ねる集約型（XxxRepositories）が同じ契約を実装します。
+// これに加えて、複数リポジトリをまとめる集約型（XxxRepositories）が同じインターフェースを実装します。
 // 集約は各リポジトリを threads.Go で並列に呼ぶため、**リポジトリ実装の中から集約を呼ぶときは
-// 必ず逐次版（XxxSequential）を使ってください**。並列版をネストすると
+// 必ず逐次処理の実装（XxxSequential）を使ってください**。並列処理の実装をネストすると
 // threads.Go の有界セマフォが枯渇して恒久ハングします。
 //
 // git_commit_log（local_dir実装）・gps_log（gpx_dir実装）・plugin（サブプロセス実装）は
@@ -64,7 +64,7 @@ type Repository interface {
 	// UpdateCache はキャッシュを最新の状態にします。
 	//
 	// キャッシュ付き実装では、下層の LastUpdateCacheChanged が false のときは
-	// フルリビルドをスキップします。素のsqlite3実装はキャッシュを持ちませんが、
+	// フルリビルドをスキップします。キャッシュしないsqlite3実装はキャッシュを持ちませんが、
 	// DBファイルの更新時刻とサイズを観測して LastUpdateCacheChanged の判定材料を更新します。
 	UpdateCache(ctx context.Context) error
 
@@ -76,28 +76,28 @@ type Repository interface {
 	// Close はDB接続などのリソースを解放します。
 	Close(ctx context.Context) error
 
-	// UnWrap は集約・キャッシュのラッパを剥がして、実データを持つリーフ実装の一覧を返します。
+	// UnWrap は集約・キャッシュのラッパを取り除いて、実データを持つリーフ実装の一覧を返します。
 	// リポジトリ名でのフィルタや、IDFの実ファイル配信で具象実装を列挙するのに使います。
 	UnWrap() ([]Repository, error)
 }
 
-// RepNamesProvider は、1つのリーフ実装が複数の rep 名を名乗るリポジトリが満たす任意の契約です。
+// RepNamesProvider は、1つのリーフ実装が複数の rep 名を持つリポジトリが、必要なときだけ実装するインターフェースです。
 //
 // プラグイン1本が複数の Git リポジトリを代表するとき、Kyou.RepName はリポジトリごとに
-// 別の名前になります。GetRepName が返す1つの名前だけを見て名前を列挙・照合すると、
+// 別の名前になります。GetRepName が返す1つの名前だけを見て名前を列挙・比較すると、
 // サイドバーの rep 一覧に載らず、rep 名の絞り込み（find_filter.go の Step4）で検索対象からも
 // 外れて、エラーも警告も無いまま0件になります。名前を**列挙する側**は GetRepName ではなく
 // RepNamesOf を使ってください。GetRepName は引き続き「この実装を代表する1つの名前」で、
 // MatchReps のキーやログにはそちらを使います。
 type RepNamesProvider interface {
-	// GetRepNames はこの実装の記録が名乗る rep 名の全集合を返します。
-	// 空スライスは「いまは名乗る名前が無い」で、その間は rep 名の絞り込みで選ばれません。
+	// GetRepNames はこの実装の記録が持つ rep 名の全集合を返します。
+	// 空スライスは「いまは返す名前が無い」で、その間は rep 名の絞り込みで選ばれません。
 	GetRepNames(ctx context.Context) ([]string, error)
 }
 
-// RepNamesOf は rep が名乗る rep 名の全集合を返します。
+// RepNamesOf は rep が持つ rep 名の全集合を返します。
 // RepNamesProvider を実装していれば GetRepNames を、そうでなければ GetRepName の1つを返します。
-// GetAllRepNames と find_filter.go の rep 名照合はこれを通し、GetRepName を直接見ないこと。
+// GetAllRepNames と find_filter.go の rep 名の一致判定はこれを通し、GetRepName を直接見ないこと。
 func RepNamesOf(ctx context.Context, rep Repository) ([]string, error) {
 	if provider, ok := rep.(RepNamesProvider); ok {
 		return provider.GetRepNames(ctx)

@@ -3,7 +3,7 @@ package mcp
 // 編集前に読む: .claude/skills/gkill-mcp/SKILL.md
 //
 // 読み取りツールのディスパッチと要約（旧 read-handlers.mjs）。read / readwrite / write の3サーバが共有する。
-// 実装はこの1箇所が正本で、サーバ側は IsReadToolName / HandleReadToolCall / SummarizeReadToolPayload へ委譲するだけ。
+// 実装はここだけにあり、サーバ側は IsReadToolName / HandleReadToolCall / SummarizeReadToolPayload へ委譲するだけ。
 
 import (
 	"encoding/base64"
@@ -21,7 +21,7 @@ func IsReadToolName(name string) bool {
 }
 
 // HandleReadToolCall は読み取りツール1件を処理する。
-// ディスパッチ本体を包んで、古いツールスキーマを掴んだクライアントへの警告を**1箇所で**足す。
+// ディスパッチ本体を包んで、古いツールスキーマを持ったクライアントへの警告を**1箇所で**足す。
 func HandleReadToolCall(ctx *CallContext, name string, args any) (*jsonobj.Object, error) {
 	payload, err := dispatchReadToolCall(ctx, name, args)
 	if err != nil {
@@ -59,7 +59,7 @@ func dispatchReadToolCall(ctx *CallContext, name string, args any) (*jsonobj.Obj
 		return buildStatusPayload(ctx), nil
 
 	case "gkill_get_mcp_help":
-		// 静的な本文。gkill へは往復しない（ADR-0622）。
+		// 静的な本文。gkill へは問い合わせない（ADR-0622）。
 		normalized, err := NormalizeMcpHelpArgs(args)
 		if err != nil {
 			return nil, err
@@ -171,13 +171,13 @@ func handleGetKyous(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 入口で補った既定（for_mi の include_create_mi）は Go の warnings と同じ列に並べる。
+	// 入口で補ったデフォルト（for_mi の include_create_mi）は Go の warnings と同じ列に並べる。
 	warnings := []any{}
 	warnings = append(warnings, arrayOrEmpty(normalized.Value("notes"))...)
 	warnings = append(warnings, arrayOrEmpty(response.Value("warnings"))...)
 
 	payload := jsonobj.Obj("kyous", arrayOrEmpty(response.Value("kyous")))
-	// v2: total_count は cursor 無し応答にのみ入る。カーソルページで嘘の0を作らない。
+	// v2: total_count は cursor 無し応答にのみ入る。カーソルページで実際と違う0を作らない。
 	if response.Defined("total_count") && response.Value("total_count") != nil {
 		payload.Set("total_count", response.Value("total_count"))
 	}
@@ -190,11 +190,11 @@ func handleGetKyous(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	if buckets, ok := jsonobj.AsArray(response.Value("buckets")); ok {
 		payload.Set("buckets", buckets)
 	}
-	// プラグインの説明は各 Kyou へ焼き込まず、応答トップレベルへ rep 名ごと1回だけ載せる。
+	// プラグインの説明は各 Kyou へ埋め込まず、応答トップレベルへ rep 名ごと1回だけ載せる。
 	if plugins, ok := jsonobj.AsArray(response.Value("plugins")); ok && len(plugins) > 0 {
 		payload.Set("plugins", plugins)
 	}
-	// 警告は partial に限らず常設。partial は付随データ欠落専用の印として従来の意味を保つ (M-05)。
+	// 警告は partial に限らず常設。partial は付随データ欠落専用のフラグとして従来の意味を保つ (M-05)。
 	if jsTruthy(response.Value("partial")) {
 		payload.Set("partial", true)
 	}
@@ -216,7 +216,7 @@ func handleGetKyous(ctx *CallContext, args any) (*jsonobj.Object, error) {
 		EnforceKyousSizeBudget(payload, maxSizeMb)
 	}
 	if jsTruthy(normalized.Value("include_file_urls")) {
-		// HTTP のときだけ BuildToolResult が公開 URL を鋳造する印（JSON には出ない。ADR-0630）
+		// HTTP のときだけ BuildToolResult が公開 URL を発行するフラグ（JSON には出ない。ADR-0630）
 		payload.SetMeta(MintFileLinksMark, true)
 	}
 	return payload, nil
@@ -280,7 +280,7 @@ func handleGetRepInfos(ctx *CallContext, args any) (*jsonobj.Object, error) {
 		"rep_infos", arrayOrEmpty(response.Value("rep_infos")),
 		"canonical_rep_types", arrayOrEmpty(response.Value("canonical_rep_types")),
 		"plugins", arrayOrEmpty(response.Value("plugins")),
-		// タグ・テキスト・通知・GPSログの格納先。query.reps へ渡すと静かに0件になる。
+		// タグ・テキスト・通知・GPSログの保存先。query.reps へ渡すと、エラーも出ずに0件になる。
 		"attached_data_reps", arrayOrEmpty(response.Value("attached_data_reps")),
 	)
 	// data_kinds 絞り込み。
@@ -293,7 +293,7 @@ func handleGetRepInfos(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	if err := applyRepInfosRowFilters(full, normalized); err != nil {
 		return nil, err
 	}
-	// fields 射影。
+	// fields による項目の絞り込み。
 	if !normalized.Defined("fields") {
 		return full, nil
 	}
@@ -328,7 +328,7 @@ func filterObjects(items []any, keep func(rep *jsonobj.Object) bool) []any {
 }
 
 // applyRepInfosRowFilters は gkill_get_rep_infos の行絞り込み（rep_types / rep_names / contains / writable_only）を
-// 4配列へ**その場で**適用する。fields 射影の前に呼ぶ。
+// 4配列へ**その場で**適用する。fields による項目の絞り込みの前に呼ぶ。
 func applyRepInfosRowFilters(full *jsonobj.Object, normalized *jsonobj.Object) error {
 	if normalized.Defined("rep_types") {
 		canonicalList := anyToStrings(arrayOrEmpty(full.Value("canonical_rep_types")))
@@ -386,7 +386,7 @@ func handleGetApplicationConfig(ctx *CallContext, args any) (*jsonobj.Object, er
 		config = jsonobj.New()
 	}
 	full := jsonobj.Obj(
-		// 接続先の識別。gkill は元から返しているのに、以前の射影が捨てていた。
+		// 接続先の識別。gkill は元から返しているのに、以前は項目を絞り込む処理が捨てていた。
 		"user_id", config.Value("user_id"),
 		"device", config.Value("device"),
 		"tag_struct", config.Value("tag_struct"),
@@ -398,7 +398,7 @@ func handleGetApplicationConfig(ctx *CallContext, args any) (*jsonobj.Object, er
 		"mi_default_board", config.Value("mi_default_board"),
 		"show_tags_in_list", config.Value("show_tags_in_list"),
 	)
-	// fields 射影（実測で全量は応答上限を超える）。許可リストの照合は動的な書き込みの直前でも行う。
+	// fields による項目の絞り込み（実測で全量は応答上限を超える）。許可リストの確認は動的な書き込みの直前でも行う。
 	projected := full
 	if normalized.Defined("fields") {
 		projected = jsonobj.New()
@@ -407,7 +407,7 @@ func handleGetApplicationConfig(ctx *CallContext, args any) (*jsonobj.Object, er
 				continue
 			}
 			// descriptions は full に無い仮想欄（ツリーから組む）。full.Value で Undefined を入れると
-			// encode で黙って消えるので、ここで組み立てる。fields を省いた既定の全量には載せない。
+			// encode でエラーも出ずに消えるので、ここで組み立てる。fields を省いたデフォルトの全量には載せない。
 			if field == AppConfigDescriptionsField {
 				projected.Set(field, BuildAppConfigDescriptions(full))
 				continue
@@ -415,11 +415,11 @@ func handleGetApplicationConfig(ctx *CallContext, args any) (*jsonobj.Object, er
 			projected.Set(field, full.Value(field))
 		}
 	}
-	// UI 状態キー（ツリーエディタの一時状態）を既定で剥がす。
+	// UI 状態キー（ツリーエディタの一時状態）をデフォルトで取り除く。
 	if !jsTruthy(normalized.Value("include_ui_state")) {
 		projected = StripAppConfigUiState(projected).(*jsonobj.Object)
 	}
-	// contains で葉を刈り、compact で既定値の欄を落とし、max_size_mb に必ず収める（ADR-0629）。
+	// contains で末端のノードを絞り込み、compact でデフォルト値の欄を省き、max_size_mb に必ず収める（ADR-0629）。
 	if normalized.Defined("contains") {
 		projected = FilterAppConfigStructs(projected, jsString(normalized.Value("contains")))
 		projected = FilterAppConfigDescriptions(projected, jsString(normalized.Value("contains")))
@@ -439,7 +439,7 @@ func handleGetIdfFile(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	repName := jsString(normalized.Value("rep_name"))
 	fileName := jsString(normalized.Value("file_name"))
 	// クエリの形は他の実装と揃える: ?is_video=true&thumb=WxH&thumb_mode=fit
-	// thumb_mode は必ず付ける。gkill の既定（付けないとき）は一覧のマス向けの中央切り抜きだから（ADR-0226）。
+	// thumb_mode は必ず付ける。gkill のデフォルト（付けないとき）は一覧のマス目向けの中央切り抜きだから（ADR-0226）。
 	fileQuery := []string{}
 	if jsTruthy(normalized.Value("is_video")) {
 		fileQuery = append(fileQuery, "is_video=true")
@@ -460,7 +460,7 @@ func handleGetIdfFile(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	// 空でない（HTTP の利用者のセッション）なら、切れてもログインし直さない（FetchFile の説明）。
 	file, err := ctx.Client.FetchFile(ctx.context(), filePath, ctx.SID)
 	if err != nil {
-		// 404 の大半は rep 名か file 名の取り違えだが、HTTP の生の文言からはそれが読めない。
+		// 404 の大半は rep 名か file 名の取り違えだが、HTTP のエラー文そのままでは分からない。
 		if apiErr, ok := AsGkillApiError(err); ok && apiErr.Detail != nil {
 			if status, ok := jsonobj.ToFloat(apiErr.Detail.Value("status")); ok && status == 404 {
 				return nil, NewGkillApiError(
@@ -476,7 +476,7 @@ func handleGetIdfFile(ctx *CallContext, args any) (*jsonobj.Object, error) {
 		return nil, err
 	}
 	mimeType := NormalizeMimeType(file.ContentType)
-	// base64 は JSON-RPC レスポンスに素で載るので、青天井にすると数百MBの動画で応答が破裂する
+	// base64 は JSON-RPC レスポンスにそのまま載るので、上限が無いと数百MBの動画で応答が大きくなりすぎる
 	if int64(len(file.Buffer)) > MaxIDFFileBytes {
 		originalURLField := "file_url"
 		if strings.HasPrefix(mimeType, "image/") {
@@ -508,7 +508,7 @@ func handleGetIdfFile(ctx *CallContext, args any) (*jsonobj.Object, error) {
 		"is_image", strings.HasPrefix(mimeType, "image/"),
 	)
 	if normalized.Defined("thumb") {
-		// 縮小して取ったときだけ載せる。原寸と取り違えないための印。
+		// 縮小して取ったときだけ載せる。原寸と取り違えないためのフラグ。
 		payload.Set("thumb", normalized.Value("thumb"))
 		payload.Set("thumb_mode", normalized.Value("thumb_mode"))
 	}
@@ -518,7 +518,7 @@ func handleGetIdfFile(ctx *CallContext, args any) (*jsonobj.Object, error) {
 
 var thumbExtensionRegex = regexp.MustCompile(`\.[^./\\]*$`)
 
-// thumbFileName は縮小版の名前。thumb を頼むとサーバは JPEG を返すので、拡張子もそれに合わせる。
+// thumbFileName は縮小した画像の名前。thumb を頼むとサーバは JPEG を返すので、拡張子もそれに合わせる。
 func thumbFileName(fileName string, mimeType string) string {
 	if mimeType != "image/jpeg" {
 		return fileName
@@ -538,7 +538,7 @@ func handleGetKyouHistory(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	if normalized.Defined("locale_name") {
 		body.Set("locale_name", normalized.Value("locale_name"))
 	}
-	// 型別エンドポイントの histories は IS_DELETED で絞らないので、削除済みの版もそのまま返る。
+	// 型別エンドポイントの histories は IS_DELETED で絞らないので、削除済みのバージョンもそのまま返る。
 	response, err := ctx.callApi(target.GetEndpoint, body)
 	if err != nil {
 		return nil, err
@@ -551,7 +551,7 @@ func handleGetKyouHistory(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	limit64, _ := normalized.Int("limit")
 	offset := int(offset64)
 	limit := int(limit64)
-	// 各版の data_type は射影名で返ってくるので、この口が受理する語彙（エンティティ名）に揃える。
+	// 各バージョンの data_type は検索結果の種別名で返ってくるので、この API が受け付ける名前（エンティティ名）に揃える。
 	versions := []any{}
 	for _, version := range jsSliceArray(histories, offset, offset+limit) {
 		if o, isObject := version.(*jsonobj.Object); isObject && o != nil {
@@ -599,7 +599,7 @@ func jsSliceArray(items []any, start, end int) []any {
 }
 
 // buildStatusPayload は gkill_status の応答を組む。
-// gkill へ届かないときも失敗にしない —— 「MCP は生きているが gkill が落ちている」を区別できるのがこのツールの仕事。
+// gkill へ届かないときも失敗にしない —— 「MCP は生きているが gkill が動いていない」を区別できるのがこのツールの仕事。
 // 届かない理由の本文は載せない（接続先 URL を含みうる。ADR-0707）。
 func buildStatusPayload(ctx *CallContext) *jsonobj.Object {
 	server := ctx.Server
@@ -673,7 +673,7 @@ func buildStatusPayload(ctx *CallContext) *jsonobj.Object {
 	return payload
 }
 
-// classifyGkillFailure は gkill へ届かなかった理由を、端末固有の情報を含まない語に畳む。
+// classifyGkillFailure は gkill へ届かなかった理由を、端末固有の情報を含まない短い言葉に置き換える。
 func classifyGkillFailure(err error) string {
 	apiErr, ok := AsGkillApiError(err)
 	if !ok {
@@ -709,7 +709,7 @@ func classifyGkillFailure(err error) string {
 }
 
 // SummarizeReadToolPayload は読み取りツールの結果要約。対象外のツールは false。
-// 古スキーマの印の付け方は payload.go が正本（書き込み側と同じ文言にするため）。
+// 古いスキーマの警告の付け方は payload.go にまとめてある（書き込み側と同じ文言にするため）。
 func SummarizeReadToolPayload(name string, payload *jsonobj.Object) (string, bool) {
 	summary, ok := summarizeReadToolPayloadBody(name, payload)
 	if !ok {
@@ -867,17 +867,17 @@ func summarizeReadToolPayloadBody(name string, payload *jsonobj.Object) (string,
 // ApplicationConfig の struct ツリーを持つキー。
 var appConfigStructKeys = []string{"tag_struct", "mi_board_struct", "rep_struct", "rep_type_struct", "device_struct", "kftl_template_struct"}
 
-// 葉の「識別欄」。name がこれと同じ値なら name を落とせる（compact）。contains の照合対象でもある。
-// 語彙は Web の TS クラス（src/client/classes/datas/config/*-struct-element-data.ts）が正本で、
+// 末端のノードの「識別欄」。name がこれと同じ値なら name を省ける（compact）。contains の比較対象でもある。
+// 名前は Web の TS クラス（src/client/classes/datas/config/*-struct-element-data.ts）に合わせてあり、
 // 実データは tag_name / rep_name / rep_type_name / device_name / board_name / title（KFTL テンプレート）。
-// 以前は偽 gkill のフィクスチャに合わせて tag / device / rep_type と書かれており、実環境では
-// tag / device / rep_type の3ツリーで name 落としも contains の照合も効いていなかった（ADR-0632）。
+// 以前はモックの gkill のフィクスチャに合わせて tag / device / rep_type と書かれており、実環境では
+// tag / device / rep_type の3ツリーで name の省略も contains の絞り込みも働いていなかった（ADR-0632）。
 var structIdentityKeys = []string{"tag_name", "rep_name", "rep_type_name", "device_name", "board_name", "title"}
 
 // AppConfigDescriptionsField は fields で明示したときだけ組む仮想欄（ADR-0632）。
 const AppConfigDescriptionsField = "descriptions"
 
-// structIdentityOf は葉の識別欄の値（無ければ name）。
+// structIdentityOf は末端のノードの識別欄の値（無ければ name）。
 func structIdentityOf(node *jsonobj.Object) string {
 	for _, key := range structIdentityKeys {
 		if s, ok := node.Value(key).(string); ok && s != "" {
@@ -888,11 +888,11 @@ func structIdentityOf(node *jsonobj.Object) string {
 }
 
 // BuildAppConfigDescriptions は 6 ツリーを深さ優先で歩き、description が非空のノードだけを
-// {struct, name, path, is_dir(true のときだけ), description} の平坦な配列にする。
-// name は葉なら識別欄・フォルダなら表示名、path は祖先の表示名を "/" で連結したもの。
+// {struct, name, path, is_dir(true のときだけ), description} の階層のない配列にする。
+// name は末端のノードなら識別欄・フォルダなら表示名、path は祖先の表示名を "/" で連結したもの。
 // ルート（深さ 0）は path にも一覧にも含めない —— ルート名は保存時に "__root__" が補われるが
 // 古い設定では "" のこともあるので、リテラル比較ではなく深さで除く。
-// ツリーが未設定（null / Undefined）なら飛ばし、配列ルート（旧形）は各要素を深さ 0 として歩く。
+// ツリーが未設定（null / Undefined）なら飛ばし、配列ルート（旧形）は各要素を深さ 0 としてたどる。
 func BuildAppConfigDescriptions(full *jsonobj.Object) []any {
 	out := []any{}
 	var walk func(structKey string, node any, depth int, ancestors []string)
@@ -949,7 +949,7 @@ func BuildAppConfigDescriptions(full *jsonobj.Object) []any {
 }
 
 // FilterAppConfigDescriptions は contains を descriptions 一覧に掛ける（name / path / description の大小無視の部分一致）。
-// ツリー用の filterStructNodes に流すと葉扱いで識別欄しか見ないので、一覧は別に刈る。
+// ツリー用の filterStructNodes に渡すと末端のノード扱いで識別欄しか見ないので、一覧は別に絞り込む。
 func FilterAppConfigDescriptions(projected *jsonobj.Object, needle string) *jsonobj.Object {
 	items, ok := jsonobj.AsArray(projected.Value(AppConfigDescriptionsField))
 	if !ok {
@@ -1000,7 +1000,7 @@ func jsStrictEquals(a, b any) bool {
 	return false
 }
 
-// compactStructNode は既定値の欄を落とす（ADR-0629）。
+// compactStructNode はデフォルト値の欄を省く（ADR-0629）。
 func compactStructNode(node any) any {
 	if items, ok := jsonobj.AsArray(node); ok {
 		out := make([]any, len(items))
@@ -1029,7 +1029,7 @@ func compactStructNode(node any) any {
 		if (key == "is_dir" || key == "ignore_check_rep_rykv") && value == false {
 			continue
 		}
-		// description は利用者の運用メモ。空文字は「書いていない」なので落とし、非空は必ず残す（ADR-0632）
+		// description は利用者の運用メモ。空文字は「書いていない」なので省き、非空は必ず残す（ADR-0632）
 		if key == "description" && value == "" {
 			continue
 		}
@@ -1050,7 +1050,7 @@ func compactStructNode(node any) any {
 	return out
 }
 
-// CompactAppConfigStructs は応答（fields 射影後）の struct ツリーだけを compact する。
+// CompactAppConfigStructs は応答（fields による項目の絞り込み後）の struct ツリーだけを compact する。
 func CompactAppConfigStructs(projected *jsonobj.Object) *jsonobj.Object {
 	out := projected.Clone()
 	for _, key := range appConfigStructKeys {
@@ -1061,8 +1061,8 @@ func CompactAppConfigStructs(projected *jsonobj.Object) *jsonobj.Object {
 	return out
 }
 
-// filterStructNodes は葉の識別欄か name に needle（大小無視の部分一致）を含む葉だけを残し、
-// 葉が1つも残らない入れ物（children を持つノード）ごと落とす。
+// filterStructNodes は末端のノードの識別欄か name に needle（大小無視の部分一致）を含む末端のノードだけを残し、
+// 末端のノードが1つも残らない入れ物（children を持つノード）ごと取り除く。
 func filterStructNodes(nodes any, needle string) any {
 	items, ok := jsonobj.AsArray(nodes)
 	if !ok {
@@ -1099,10 +1099,10 @@ func filterStructNodes(nodes any, needle string) any {
 	return out
 }
 
-// FilterAppConfigStructs は contains で struct ツリーを刈る。ツリー以外の欄はそのまま。
+// FilterAppConfigStructs は contains で struct ツリーを絞り込む。ツリー以外の欄はそのまま。
 // 実データのツリーはルート 1 オブジェクト（{name:"__root__", children:[...], is_dir:true}）なので、
-// ルートの children を刈って同じルートに戻す（1 件も残らなければ children:[]）。配列ルート（旧形）もそのまま受ける。
-// 以前は配列しか見ておらず、実環境では contains が何も刈らなかった（ADR-0632）。
+// ルートの children を絞り込んで同じルートに戻す（1 件も残らなければ children:[]）。配列ルート（旧形）もそのまま受ける。
+// 以前は配列しか見ておらず、実環境では contains が何も絞り込んでいなかった（ADR-0632）。
 func FilterAppConfigStructs(projected *jsonobj.Object, needle string) *jsonobj.Object {
 	out := projected.Clone()
 	for _, key := range appConfigStructKeys {
@@ -1256,7 +1256,7 @@ func recountInlinePluginContent(kyous []any, previous *jsonobj.Object) *jsonobj.
 	return stats
 }
 
-// StripAppConfigUiState は struct ツリーから UI 状態キーを再帰的に剥がす。
+// StripAppConfigUiState は struct ツリーから UI 状態キーを再帰的に取り除く。
 func StripAppConfigUiState(value any) any {
 	if items, ok := jsonobj.AsArray(value); ok {
 		out := make([]any, len(items))
@@ -1327,7 +1327,7 @@ func relatedTimeOf(point any) string {
 
 // PaginateGpsLogs は取得済みの全点列に limit / cursor / count_only / group_by を適用する。
 func PaginateGpsLogs(gpsLogs []any, options *jsonobj.Object) (*jsonobj.Object, error) {
-	// 規則の正本は normalization.go。get_kyous と同じ文言で弾く。
+	// 規則は normalization.go で決めている。get_kyous と同じ文言で拒否する。
 	if err := AssertAggregationNotCombinedWithCursor(options); err != nil {
 		return nil, err
 	}

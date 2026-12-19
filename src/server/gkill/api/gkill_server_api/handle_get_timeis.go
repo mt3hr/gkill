@@ -19,10 +19,10 @@ import (
 // POST /api/get_timeis（wrapAuthRepos）
 // req_res.GetTimeisRequest / req_res.GetTimeisResponse
 //
-// RepNameが非nilならそのrepの版だけに絞ります。
-// リクエストにUpdateTimeフィールドはありますが参照しないので、版の指定はできません。
-// 計測の終了も同一IDの新しい版として積まれるので、ここには開始のみの版と
-// 終了済みの版が並んで入ります。
+// RepNameが非nilならそのrepのバージョンだけに絞ります。
+// リクエストにUpdateTimeフィールドはありますが参照しないので、バージョンの指定はできません。
+// 計測の終了も同一IDの新しいバージョンとして追加されるので、ここには開始のみのバージョンと
+// 終了済みのバージョンが並んで入ります。
 // 該当IDがなくてもエラーにはならず、TimeisHistoriesが空のまま成功メッセージを返します。
 func (g *GkillServerAPI) HandleGetTimeis(w http.ResponseWriter, r *http.Request) {
 

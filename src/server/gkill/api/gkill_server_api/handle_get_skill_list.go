@@ -21,8 +21,8 @@ import (
 //
 // スキルは $GKILL_HOME/skills/<user_id>/<name>/ に置いた SKILL.md と付属ファイルです（ADR-0634）。
 // 画面の一覧と、MCP の gkill_get_skill_list / gkill_status が使います。
-// SKILL.md が無い・frontmatter が壊れているスキルも invalid_reason 付きで返します
-// （一覧から消すと、利用者が壊れていることに気づけず直せないため）。
+// SKILL.md が無い・frontmatter が不正なスキルも invalid_reason 付きで返します
+// （一覧から消すと、利用者が不備に気づけず直せないため）。
 // include_manifest を立てると、各スキルの frontmatter の全項目と全ファイルの digest も返します
 // （MCP の Skills 拡張用。全ファイルを読むので、使わない画面と gkill_get_skill_list は立てません。ADR-0640）。
 func (g *GkillServerAPI) HandleGetSkillList(w http.ResponseWriter, r *http.Request) {

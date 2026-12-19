@@ -68,7 +68,7 @@ func (g *GkillServerAPI) PrintStartedMessage() {
 	}
 
 	os.Stdout.WriteString("gkill server started.\n")
-	// この行は Android の MainActivity が標準出力から拾ってWebViewのURLを決めている。
+	// この行は Android の MainActivity が標準出力から読み取ってWebViewのURLを決めている。
 	// 文言を変えたり順番を入れ替えたりしないこと
 	os.Stdout.WriteString(fmt.Sprintf("Access your record space at : %s://localhost%s\n", protocol, port))
 
@@ -153,7 +153,7 @@ func (g *GkillServerAPI) printInitialSetupURLs(ctx context.Context, protocol str
 	}
 }
 
-// IsLoopbackOnlyBindAddress は isLoopbackOnlyBindAddress の公開版。
+// IsLoopbackOnlyBindAddress は isLoopbackOnlyBindAddress を外部パッケージから使えるようにしたもの。
 // pprof の待ち受け（GKILL_PPROF_ADDR）を、ループバックのときだけ許すのに使う（main/common/common.go）。
 func IsLoopbackOnlyBindAddress(address string) bool {
 	return isLoopbackOnlyBindAddress(address)

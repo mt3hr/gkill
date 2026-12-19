@@ -21,7 +21,7 @@ const (
 	gpsLogPluginSnapshotTTL = 5 * time.Minute
 
 	// gpsLogPluginFetchTimeout は全件取得に許す時間。
-	// ページングで何往復もするので、1回あたりの pluginCallTimeout(30秒)より長くとる。
+	// ページングで何度もやり取りするので、1回あたりの pluginCallTimeout(30秒)より長くとる。
 	gpsLogPluginFetchTimeout = 2 * time.Minute
 )
 
@@ -29,14 +29,14 @@ const (
 // GPSLogRepository として見せるアダプタです。
 //
 // GPSログは地図の描画1回ごと・地図フィルタ(HasMapFilter)の評価1回ごとに引かれます。
-// 一方プラグインへの呼び出しは容量1のスロットで直列化されるので、
-// 素通しすると列の数だけ行列が伸び、10秒待って ErrPluginBusy になります。
+// 一方プラグインへの呼び出しは容量1のスロットで1件ずつ順に処理されるので、
+// そのまま通すと画面の列の数だけ順番待ちが伸び、10秒待って ErrPluginBusy になります。
 // そこで、期間を指定せず一度だけ取った全点をメモリに持ち、以降はそこから切り出します。
 //
 // 返すスライスは共有のスナップショットです。呼び出し側は要素を書き換えないこと。
-// 追記で踏まないよう容量を切って返しています。
+// 追記で上書きしないよう容量を切って返しています。
 // gkill内の呼び出し元(GPSLogRepositories / find_filter.collectFromRepos)は
-// どちらも append で自分のスライスへ写してから並べ替えるので問題ありません。
+// どちらも append で自分のスライスへコピーしてから並べ替えるので問題ありません。
 type gpsLogRepositoryPluginImpl struct {
 	plugin PluginRepository
 
@@ -118,7 +118,7 @@ func (g *gpsLogRepositoryPluginImpl) UnWrapTyped() ([]GPSLogRepository, error) {
 	return []GPSLogRepository{g}, nil
 }
 
-// IsReadOnlyGPSLogRepository はアップロード先に選べないことを表す目印です。
+// IsReadOnlyGPSLogRepository はアップロード先に選べないことを表すためのメソッドです。
 func (g *gpsLogRepositoryPluginImpl) IsReadOnlyGPSLogRepository() {}
 
 // publishStats は取得したスナップショットの統計をプラグインリポジトリ側へ預けます。
@@ -147,9 +147,9 @@ func (g *gpsLogRepositoryPluginImpl) publishStats(gpsLogs []GPSLog, fetchedAt ti
 //
 // GPSLogRepositories.GetGPSLogs も find_filter の collectFromRepos も
 // 「1つでもrepがエラーを返したら全体を nil, err にする」作りなので、
-// ここでエラーを返すと、プラグインが混んでいるだけで地図も検索も丸ごと落ちます。
-// プラグイン障害で検索全体を落とさないのは FindKyous と同じ方針で、
-// 静かな欠落にならないよう AppendPluginFindWarning に記録します。
+// ここでエラーを返すと、プラグインが混んでいるだけで地図も検索もすべて失敗します。
+// プラグイン障害で検索全体を失敗させないのは FindKyous と同じ方針で、
+// 知らせないまま欠けることがないよう AppendPluginFindWarning に記録します。
 func (g *gpsLogRepositoryPluginImpl) snapshotOf(ctx context.Context) []GPSLog {
 	g.mu.RLock()
 	if g.snapshot != nil && time.Since(g.fetchedAt) < gpsLogPluginSnapshotTTL {
@@ -160,7 +160,7 @@ func (g *gpsLogRepositoryPluginImpl) snapshotOf(ctx context.Context) []GPSLog {
 	g.mu.RUnlock()
 
 	fetched, err, _ := g.sf.Do("snapshot", func() (any, error) {
-		// 先頭の呼び出し元がキャンセルされても、相乗りした全員を巻き添えにしない。
+		// 先頭の呼び出し元がキャンセルされても、同じ結果を待っている他の呼び出し元まで失敗させない。
 		fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gpsLogPluginFetchTimeout)
 		defer cancel()
 

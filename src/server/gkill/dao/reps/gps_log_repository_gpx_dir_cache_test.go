@@ -1,9 +1,9 @@
 package reps
 
-// GPX フォルダ直読みの rep が、パース結果をファイルのサイズと更新時刻をキーに持つこと（readGPXFile）の固定。
+// GPX フォルダ直読みの rep が、パース結果をファイルのサイズと更新時刻をキーに持つこと（readGPXFile）の確認。
 //
 // 地図条件の検索は GPX を毎回読み直していて、期間が無いと全ファイルをパースしていた。表を持っても
-// 返る点は1つも変わらないこと（書き換え・削除・壊れたファイル・上限超え・返した列の書き換え）をここで見る。
+// 返る点は1つも変わらないこと（書き換え・削除・破損したファイル・上限超え・返した列の書き換え）をここで見る。
 // パースの回数はパッケージ変数のフック onGPXFileParsed で数える。パッケージ変数を書き換えるので t.Parallel() は使わない。
 
 import (
@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// countGPXParses は、このテストの間だけパースしたファイルを数える。返す関数はパスごとの回数の写し。
+// countGPXParses は、このテストの間だけパースしたファイルを数える。返す関数はパスごとの回数のコピー。
 func countGPXParses(t *testing.T) func() map[string]int {
 	t.Helper()
 	mu := sync.Mutex{}
@@ -140,7 +140,7 @@ func TestGPSLogGPXDirCacheRereadsChangedFile(t *testing.T) {
 	})
 }
 
-// 消したファイルの点は出ない。表からも捨てる（置いておくと上限を食い続ける）。
+// 消したファイルの点は出ない。表からも捨てる（置いておくと上限の枠を使い続ける）。
 func TestGPSLogGPXDirCacheForgetsDeletedFile(t *testing.T) {
 	countGPXParses(t)
 	dir := t.TempDir()
@@ -174,7 +174,7 @@ func TestGPSLogGPXDirCacheForgetsDeletedFile(t *testing.T) {
 	}
 }
 
-// 正しく読めていたファイルが壊れたら、表の古い点を返さずに読み飛ばす（GetAllGPSLogs の今までの扱い）。
+// 正しく読めていたファイルが破損したら、表の古い点を返さずに読み飛ばす（GetAllGPSLogs の今までの扱い）。
 func TestGPSLogGPXDirCacheDoesNotServeStaleAfterBreak(t *testing.T) {
 	countGPXParses(t)
 	dir := t.TempDir()
@@ -187,10 +187,10 @@ func TestGPSLogGPXDirCacheDoesNotServeStaleAfterBreak(t *testing.T) {
 		t.Fatalf("WriteFile failed: %v", err)
 	}
 	if logs := getAllGPSLogsForTest(t, repo); len(logs) != 0 {
-		t.Errorf("壊れたファイルの古い点を返している: %v", logs)
+		t.Errorf("破損したファイルの古い点を返している: %v", logs)
 	}
 	if impl := repo.(*gpsLogRepositoryDirectoryImpl); impl.gpxCachedPoints != 0 || len(impl.gpxCache) != 0 {
-		t.Errorf("壊れたファイルの分が表に残っている: points=%d entries=%d", impl.gpxCachedPoints, len(impl.gpxCache))
+		t.Errorf("破損したファイルの分が表に残っている: points=%d entries=%d", impl.gpxCachedPoints, len(impl.gpxCache))
 	}
 }
 

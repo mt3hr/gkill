@@ -124,7 +124,7 @@ func TestMiReKyouFindByBoard(t *testing.T) {
 	}
 }
 
-// TestMiReKyouFindKyousProjections はMiと同じ5射影のKyouが返ることを確認する。
+// TestMiReKyouFindKyousProjections はMiと同じ5種類のKyouが返ることを確認する。
 func TestMiReKyouFindKyousProjections(t *testing.T) {
 	repo := newTempMiReKyouRepo(t)
 	ctx := context.Background()
@@ -160,7 +160,7 @@ func TestMiReKyouFindKyousProjections(t *testing.T) {
 	}
 }
 
-// TestMiReKyouFindKyousWithoutOptionalTimes は日時未設定の射影が出ないことを確認する。
+// TestMiReKyouFindKyousWithoutOptionalTimes は日時が未設定の種類が出ないことを確認する。
 func TestMiReKyouFindKyousWithoutOptionalTimes(t *testing.T) {
 	repo := newTempMiReKyouRepo(t)
 	ctx := context.Background()
@@ -225,7 +225,7 @@ func TestMiReKyouGetBoardNames(t *testing.T) {
 	}
 }
 
-// Mi版と同じく、旧バージョン・削除済みの板名を板一覧に出さないことを確かめる
+// Miと同じく、旧バージョン・削除済みのボード名をボード一覧に出さないことを確かめる
 func TestMiReKyouGetBoardNames_ExcludesOldVersionAndDeleted(t *testing.T) {
 	repo := newTempMiReKyouRepo(t)
 	ctx := context.Background()
@@ -264,13 +264,13 @@ func TestMiReKyouGetBoardNames_ExcludesOldVersionAndDeleted(t *testing.T) {
 		boardSet[b] = true
 	}
 	if boardSet["2026/07/1 09:00"] {
-		t.Errorf("旧バージョンの板名が残っている: %v", boards)
+		t.Errorf("旧バージョンのボード名が残っている: %v", boards)
 	}
 	if boardSet["obsolete"] {
-		t.Errorf("削除済みタスクだけの板が残っている: %v", boards)
+		t.Errorf("削除済みタスクだけのボードが残っている: %v", boards)
 	}
 	if !boardSet["work"] {
-		t.Errorf("最新版の板名が消えている: %v", boards)
+		t.Errorf("最新版のボード名が消えている: %v", boards)
 	}
 }
 
@@ -308,7 +308,7 @@ func TestMiReKyouGetHistories(t *testing.T) {
 	}
 }
 
-// GetKyou(id, nil) が「最新版」を返すことを固定する（指摘 H-07 の水平展開）。
+// GetKyou(id, nil) が「最新版」を返すことを確かめる（指摘 H-07 の水平展開）。
 // ここは「単体取得は &kyous[0] を返さず slices.MaxFunc(UpdateTime) で選ぶ」規則から
 // 外れた最後の2箇所のうちの1つだった（もう1箇所は mi の cached。そちらは
 // get_typed_latest_version_test.go / mi_projection_preference_test.go が守る）。
@@ -338,16 +338,16 @@ func TestMiReKyouGetKyouReturnsLatestVersion(t *testing.T) {
 		t.Errorf("最新版が返っていない: got UpdateTime=%v, want %v", kyou.UpdateTime, newVersion.UpdateTime)
 	}
 
-	// updateTime を指定したときは、その版が返る
+	// updateTime を指定したときは、そのバージョンが返る
 	specified, err := repo.GetKyou(ctx, "mirekyou-getkyou-latest", &oldVersion.UpdateTime)
 	if err != nil {
 		t.Fatalf("GetKyou (updateTime指定) failed: %v", err)
 	}
 	if specified == nil {
-		t.Fatal("版を指定したのに見つからない")
+		t.Fatal("バージョンを指定したのに見つからない")
 	}
 	if !specified.UpdateTime.Equal(oldVersion.UpdateTime) {
-		t.Errorf("指定した版が返っていない: got UpdateTime=%v, want %v", specified.UpdateTime, oldVersion.UpdateTime)
+		t.Errorf("指定したバージョンが返っていない: got UpdateTime=%v, want %v", specified.UpdateTime, oldVersion.UpdateTime)
 	}
 }
 

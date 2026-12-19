@@ -43,7 +43,7 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 			IsEnable:                     true,
 			PasswordResetToken:           &passwordResetToken,
 			PasswordResetTokenExpiration: &passwordResetTokenExpiration,
-			// 初回起動で作る admin には印を付けない（付けるのはインストーラーの setup か管理者。ADR-0715）
+			// 初回起動で作る admin には「パスワード不要」のフラグを付けない（付けるのはインストーラーの setup か管理者。ADR-0715）
 			AllowPasswordlessLocalLogin: false,
 		}
 		_, err := gkillDAOManager.ConfigDAOs.AccountDAO.AddAccount(ctx, adminAccount)
@@ -60,10 +60,10 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 	}
 
 	if len(serverConfigs) == 0 {
-		// 待受はループバック限定で始める（既定値の正本は server_config の定数）。
+		// 待受はループバック限定で始める（デフォルト値の定義元は server_config の定数）。
 		// LAN の他端末から使うときはサーバ設定画面でアドレスと「ローカルアクセスのみ許可」を開く。
-		// 既に server_config.db がある環境（旧既定 ":9999" + 許可なし）はこのブロックを通らないので、
-		// 既存の設定を黙って書き換えることはない。
+		// 既に server_config.db がある環境（旧デフォルト ":9999" + 許可なし）はこのブロックを通らないので、
+		// 既存の設定を、エラーも出さずに書き換えることはない。
 		serverConfig := &server_config.ServerConfig{
 			EnableThisDevice:     true,
 			Device:               "gkill",
@@ -134,7 +134,7 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 		UsecaseCtx:       usecase.NewUsecaseContext(gkillDAOManager, findFilter),
 		RebootServerCh:   make(chan struct{}),
 		loginRateLimiter: newLoginRateLimiter(),
-		// set_new_passwordは未認証で叩けるので、ログインとは別枠で試行回数を絞る
+		// set_new_passwordは未認証で呼び出せるので、ログインとは別枠で試行回数を絞る
 		passwordResetRateLimiter:  newLoginRateLimiter(),
 		localAutoLoginRateLimiter: newLocalAutoLoginRateLimiter(),
 	}, nil
@@ -157,7 +157,7 @@ type GkillServerAPI struct {
 	// 認証付きAPI1本につき最低3回(filterLocalOnly で2回 + auth ミドルウェアで1回)、
 	// /files/ の画像配信では1枚ごとに走っていた。
 	//
-	// 設定を更新する handle_update_server_configs は自分でサーバを落として
+	// 設定を更新する handle_update_server_configs は自分でサーバを止めて
 	// GkillServerAPI ごと作り直す(common.go の LaunchGkillServerAPI のループ)ので、
 	// この構造体に持たせたキャッシュは設定更新時に自然に捨てられる。無効化は要らない。
 	deviceOnce sync.Once
@@ -171,7 +171,7 @@ type GkillServerAPI struct {
 	// localAutoLoginRateLimiter は自動ログインの問い合わせ（/api/local_auto_login）の枠。ログインとは別にする
 	localAutoLoginRateLimiter *loginRateLimiter
 
-	// notificationTargetMutex は Web Push の送り先の登録（数える → 足す → 古い行を消す）を直列にする。
+	// notificationTargetMutex は Web Push の送り先の登録（数える → 足す → 古い行を消す）を1件ずつ順に行わせる。
 	// 並ぶと、どちらも「まだ上限に達していない」「同じ送り先はまだ無い」と読んで、上限を超えたり重複したりする
 	notificationTargetMutex sync.Mutex
 

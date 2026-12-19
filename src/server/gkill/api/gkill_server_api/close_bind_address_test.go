@@ -36,13 +36,13 @@ func TestIsLoopbackOnlyBindAddress(t *testing.T) {
 	}
 }
 
-// 既定の待受アドレスはループバック限定であること。
-// 既定を ":9999" に戻すと、初回起動しただけで LAN の第三者から届く状態になる（ADR-0708）。
+// デフォルトの待受アドレスはループバック限定であること。
+// デフォルトを ":9999" に戻すと、初回起動しただけで LAN の第三者から届く状態になる（ADR-0708）。
 func TestDefaultListenAddressIsLoopbackOnly(t *testing.T) {
 	if !isLoopbackOnlyBindAddress(server_config.DefaultListenAddress) {
 		t.Errorf("server_config.DefaultListenAddress = %q はループバック限定ではない", server_config.DefaultListenAddress)
 	}
 	if !server_config.DefaultIsLocalOnlyAccess {
-		t.Error("server_config.DefaultIsLocalOnlyAccess = false。既定は「ローカルアクセスのみ許可」であること")
+		t.Error("server_config.DefaultIsLocalOnlyAccess = false。デフォルトは「ローカルアクセスのみ許可」であること")
 	}
 }

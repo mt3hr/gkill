@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS ` + sqlite3impl.QuoteIdent(dbName) + ` (
 	}
 
 	// 既存索引は先頭が ID なので時刻範囲にもORDER BYにも使えない。
-	// 時刻列を先頭にした索引を別途張る。
+	// 時刻列を先頭にした索引を別に付ける。
 	if err := sqlite3impl.EnsureUnixColumnIndex(ctx, cacheDB, dbName, "RELATED_TIME_UNIX"); err != nil {
 		return nil, err
 	}
@@ -187,7 +187,7 @@ SELECT
 FROM ` + sqlite3impl.QuoteIdent(i.dbName) + `
 WHERE
 `
-	// DATA_TYPE はコンパイル時定数なので、SQLの射影に混ぜない。
+	// DATA_TYPE はコンパイル時定数なので、SQLで取得する列に入れない。
 	// `? AS DATA_TYPE` にすると、既知の値のために**1行ごとに文字列を確保**して
 	// スキャンし直すことになる(実データでは数十万行ぶん)。Go側で代入すれば済む。
 	dataType := "idf"
@@ -205,7 +205,7 @@ WHERE
 	appendOrderBy := false
 	findWordUseLike := true
 	// 非キャッシュ側のFindKyousと揃える。
-	// ignoreFindWordが真なのでキーワードのSQLは組み立てられず現状は効かないが、
+	// ignoreFindWordが true なのでキーワードのSQLは組み立てられず現状は影響しないが、
 	// 同じ検索に対して実装ごとに大文字小文字の扱いが違う状態を残さない。
 	ignoreCase := true
 
@@ -378,8 +378,8 @@ WHERE
 	whereCounter := 0
 	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない。
 	// false のままだと updateTime 未指定のときに **そのIDの全バージョンを無順序・無制限に読み**、
-	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古い版)を返してしまう。
-	// 版の数だけ走査するので遅くもある。Tag / Text では既に同じ修正が入っている。
+	// 下の kyous[0] が格納順の先頭(多くの場合いちばん古いバージョン)を返してしまう。
+	// バージョンの数だけスキャンするので遅くもある。Tag / Text では既に同じ修正が入っている。
 	onlyLatestData := updateTime == nil
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{"TARGET_FILE"}
@@ -494,7 +494,7 @@ WHERE
 	if len(kyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestKyou := slices.MaxFunc(kyous, func(a Kyou, b Kyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -1064,7 +1064,7 @@ WHERE
 	tableName := sqlite3impl.QuoteIdent(i.dbName)
 	tableNameAlias := sqlite3impl.QuoteIdent(i.dbName)
 	whereCounter := 0
-	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（既定 false のままだと最古版を返す）。
+	// GenerateFindSQLCommon は query.OnlyLatestData を読まず、この引数しか見ない（デフォルト false のままだと最も古いバージョンを返す）。
 	onlyLatestData := query.OnlyLatestData
 	relatedTimeColumnName := "RELATED_TIME_UNIX"
 	findWordTargetColumns := []string{"ID"}
@@ -1165,7 +1165,7 @@ WHERE
 	if len(idfKyous) == 0 {
 		return nil, nil
 	}
-	// 最新版に絞ってもrepをまたいだ同一版が複数返りうるので、UpdateTimeが最大のものを選ぶ。
+	// 最新版に絞ってもrepをまたいだ同じバージョンが複数返りうるので、UpdateTimeが最大のものを選ぶ。
 	// 格納順の先頭を返すと、どれが返るかがSQLiteの都合で決まってしまう。
 	latestIDFKyou := slices.MaxFunc(idfKyous, func(a IDFKyou, b IDFKyou) int {
 		return a.UpdateTime.Compare(b.UpdateTime)
@@ -1458,7 +1458,7 @@ func (i *idfKyouRepositoryCachedSQLite3Impl) AddIDFKyouInfo(ctx context.Context,
 		// 列は CREATE_APP, CREATE_USER, CREATE_DEVICE の順。**引数もこの順に揃えること。**
 		// 以前は CreateDevice, CreateUser の順に渡していて、作成ユーザと作成端末が
 		// 入れ替わったままキャッシュへ入り、読み出しでも入れ替わって返っていた
-		// （--cache_in_memory の既定は true なので通常の経路。実DBは無傷）
+		// （--cache_in_memory のデフォルトは true なので通常の経路。実DBは影響を受けない）
 		idfKyou.CreateUser,
 		idfKyou.CreateDevice,
 		idfKyou.UpdateApp,
@@ -1512,7 +1512,7 @@ func (i *idfKyouRepositoryCachedSQLite3Impl) UnWrap() ([]Repository, error) {
 }
 
 func (i *idfKyouRepositoryCachedSQLite3Impl) GetLatestDataRepositoryAddress(ctx context.Context, updateCache bool) ([]gkill_cache.LatestDataRepositoryAddress, error) {
-	// rep名は行の REP_NAME 列から読む。GetRepName() を焼いてはいけない
+	// rep名は行の REP_NAME 列から読む。GetRepName() の値を埋め込んではいけない
 	// （包んでいるのは集約なので "IDFKyouReps" という実在しない名前が返る）。ADR-0210。
 	// TARGET_REP_NAME ではなく REP_NAME であることに注意。前者は参照先の解決用で旧名が残りうる。
 	sql := `

@@ -3,8 +3,8 @@ package reps
 // gitリポジトリを直接読むrep(gitCommitLogRepositoryLocalImpl)のフィルタ判定のテスト。
 //
 // このrepはSQLを通さずGo側で1コミットずつ判定するので、
-// SQL側(GenerateFindSQLCommon)と意味論を手で揃える必要がある。
-// 揃っていないと「gitのrepだけ絞り込みが効かない」という形で表に出る。
+// SQL側(GenerateFindSQLCommon)と意味を手動で揃える必要がある。
+// 揃っていないと「gitのrepだけ絞り込みが働かない」という形で表に出る。
 
 import (
 	"context"
@@ -85,7 +85,7 @@ func countGitCommitLogKyous(kyous map[string][]Kyou) int {
 	return count
 }
 
-// IDsの意味論をSQL側(GenerateFindSQLCommon)と揃える。
+// IDsの意味をSQL側(GenerateFindSQLCommon)と揃える。
 // nil=未使用(全件) / 非nil空=明示的な0件指定 / 指定あり=そのIDだけ。
 // 以前は非nil空でループが回らず match=true のまま全コミットが返っていた。
 func TestGitCommitLogLocalDirFindKyousIDsSemantics(t *testing.T) {
@@ -121,7 +121,7 @@ func TestGitCommitLogLocalDirFindKyousIDsSemantics(t *testing.T) {
 }
 
 // カレンダー範囲は両端を含む(SQL側のunixepoch >= / <= と同じ)。
-// 以前は排他で、境界ちょうどのコミットが落ちていた。
+// 以前は排他で、境界ちょうどのコミットが除外されていた。
 func TestGitCommitLogLocalDirFindKyousCalendarRangeIncludesBothEnds(t *testing.T) {
 	rep, firstHash, secondHash := newTempGitCommitLogRepo(t)
 	ctx := context.Background()
@@ -157,25 +157,25 @@ func TestGitCommitLogLocalDirFindKyousCalendarRangeIncludesBothEnds(t *testing.T
 	}
 }
 
-// 時間帯を指定した検索で曜日フィルタが正しく効くことを確認する。
+// 時間帯を指定した検索で曜日フィルタが正しく働くことを確認する。
 //
-// PeriodOfTimeWeekOfDays の意味論:
+// PeriodOfTimeWeekOfDays の意味:
 //
 //	nil     = 曜日で絞らない（全件残る）
 //	非nil空 = 0件指定（全部消える）
 //	全7曜日 = 曜日で絞らない（全件残る）
 //	部分指定 = 該当曜日のコミットだけ残る
 //
-// HasPeriodOfTimeFilter() は start/end のどちらかが非nilなら真になるので、
-// 時間帯だけ指定しても曜日の分岐へ入る。そこで nil を len==0 の分岐へ落とすと
+// HasPeriodOfTimeFilter() は start/end のどちらかが非nilならtrueになるので、
+// 時間帯だけ指定しても曜日の分岐へ入る。そこで nil を len==0 の分岐へ進めると
 // 候補0個のループになって全コミットが捨てられ、「時間帯を指定しただけで
 // gitのコミットが1件も返らない」という形で表に出る。必ず nil を先に外すこと。
-// 同じ約束を api/find_filter.go と dao/sqlite3impl/sqlite3impl_util.go も守っている。
+// 同じ取り決めを api/find_filter.go と dao/sqlite3impl/sqlite3impl_util.go も守っている。
 func TestGitCommitLogLocalDirFindKyousPeriodOfTimeWeekOfDays(t *testing.T) {
 	rep, _, _ := newTempGitCommitLogRepo(t)
 	ctx := context.Background()
 
-	// 時間帯は2コミットの当日1日ぶんを丸ごと覆う。こうすると曜日フィルタだけが効く。
+	// 時間帯は2コミットの当日1日ぶんを丸ごと覆う。こうすると曜日フィルタだけが働く。
 	// 2コミットは2時間差なのでローカルタイムゾーンが何であれ同じ日に載る
 	commitDay := gitCommitLogFirstTime().In(time.Local)
 	dayStart := time.Date(commitDay.Year(), commitDay.Month(), commitDay.Day(), 0, 0, 0, 0, time.Local).Unix()
@@ -234,7 +234,7 @@ func TestGitCommitLogLocalDirFindKyousPeriodOfTimeWeekOfDays(t *testing.T) {
 // 展開先にgitリポジトリでないエントリが混ざるのは異常ではない。
 // 呼び出し側がそれを「そのrepだけスキップ」と判断できるよう、
 // NewGitRepはErrNotGitRepositoryを包んだエラーを返さなければならない。
-// (これを素のエラーに戻すとGetRepositories全体が失敗し、
+// (これを包まない元のエラーに戻すとGetRepositories全体が失敗し、
 // 対象ユーザの全APIがERR000018になって何もできなくなる)
 func TestNewGitRepReturnsErrNotGitRepositoryForNonGitPath(t *testing.T) {
 	dir, err := os.MkdirTemp("", "gkill_git_commit_log_not_a_repo_test")
@@ -278,9 +278,9 @@ func TestNewGitRepSuccessForGitRepository(t *testing.T) {
 	}
 }
 
-// 時間帯フィルタの秒値が「秒オブデイ(0..86399)」でも「絶対epoch秒」でも同じ窓に
-// 正規化されることを、gitのSQLを通らない経路(buildPeriodOfTimeSeconds)で固定する。
-// 解釈の正本: find.NormalizeSecondOfDay / documents/adr/0108-period-of-time-second-of-day.md
+// 時間帯フィルタの秒値が「その日の何秒目か(0..86399)」でも「絶対epoch秒」でも同じ時間の範囲に
+// 正規化されることを、gitのSQLを通らない経路(buildPeriodOfTimeSeconds)で確かめる。
+// 解釈の定義元: find.NormalizeSecondOfDay / documents/adr/0108-period-of-time-second-of-day.md
 func TestBuildPeriodOfTimeSecondsSecondOfDayInput(t *testing.T) {
 	secOfDayStart := int64(9 * 3600)
 	epochStart := time.Date(2026, 1, 1, 9, 0, 0, 0, time.Local).Unix()
@@ -291,8 +291,8 @@ func TestBuildPeriodOfTimeSecondsSecondOfDayInput(t *testing.T) {
 		name       string
 		start, end int64
 	}{
-		{name: "秒オブデイ表現(MCP契約)", start: secOfDayStart, end: secOfDayEnd},
-		{name: "epoch表現(Web契約)", start: epochStart, end: epochEnd},
+		{name: "その日の何秒目かの指定(MCPの仕様)", start: secOfDayStart, end: secOfDayEnd},
+		{name: "epoch表現(Webの仕様)", start: epochStart, end: epochEnd},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			query := &find.FindQuery{
@@ -304,7 +304,7 @@ func TestBuildPeriodOfTimeSecondsSecondOfDayInput(t *testing.T) {
 				t.Fatalf("use=%v stOK=%v etOK=%v, want all true", use, stOK, etOK)
 			}
 			if stSec != 9*3600 || etSec != 10*3600 {
-				t.Errorf("正規化後の窓 = %d..%d, want %d..%d", stSec, etSec, 9*3600, 10*3600)
+				t.Errorf("正規化後の範囲 = %d..%d, want %d..%d", stSec, etSec, 9*3600, 10*3600)
 			}
 
 			// 実際の判定でも境界（両端含む）が同じであること
@@ -342,10 +342,10 @@ func TestGitCommitLogLocalDirFindKyousWordFilter(t *testing.T) {
 		{"大小無視", &find.FindQuery{Words: []string{"SECOND"}}, []string{secondHash}},
 		{"OR は片方でも一致", &find.FindQuery{Words: []string{"first.txt", "second.txt"}}, []string{firstHash, secondHash}},
 		{"AND は両方を含む行だけ（両方を含む行は無い）", &find.FindQuery{Words: []string{"first.txt", "second.txt"}, WordsAnd: true}, nil},
-		{"除外語は本文で落とす", &find.FindQuery{NotWords: []string{"first"}}, []string{secondHash}},
+		{"除外語は本文で除外する", &find.FindQuery{NotWords: []string{"first"}}, []string{secondHash}},
 		{"ID は短縮ハッシュの前方一致で引ける", &find.FindQuery{Words: []string{firstHash[:8]}}, []string{firstHash}},
 		{"ID の途中の文字列では引けない", &find.FindQuery{Words: []string{firstHash[4:12]}}, nil},
-		{"WordsSkipIDMatch なら ID を照合しない", &find.FindQuery{Words: []string{firstHash[:8]}, WordsSkipIDMatch: true}, nil},
+		{"WordsSkipIDMatch なら ID の一致判定をしない", &find.FindQuery{Words: []string{firstHash[:8]}, WordsSkipIDMatch: true}, nil},
 		{"除外語は ID を見ない", &find.FindQuery{NotWords: []string{firstHash[:8]}}, []string{firstHash, secondHash}},
 		{"作者名は対象外", &find.FindQuery{Words: []string{"test_user"}}, nil},
 		{"IDs との AND", &find.FindQuery{Words: []string{"commit"}, IDs: []string{secondHash}}, []string{secondHash}},
@@ -386,9 +386,9 @@ func TestGitCommitLogLocalDirFindKyousWordFilter(t *testing.T) {
 
 // このリポジトリに無いハッシュは、履歴を歩かずに nil で返ること。
 //
-// Log(From: hash) は無いハッシュでもエラーになり、Log(All: true) の全走査で切り分けていた。
+// Log(From: hash) は無いハッシュでもエラーになり、Log(All: true) の全件スキャンで切り分けていた。
 // キャッシュ包装の外れ時フォールバックと合わさって、archived プラグインのコミットや
-// 別リポジトリのハッシュを引かれるたびに全 leaf で全履歴を復号していた（ADR-0221）。
+// 別リポジトリのハッシュを検索されるたびに全 leaf で全履歴をデコードしていた（ADR-0221）。
 // 存在確認（hasCommit）は packfile の索引を引くだけで、ErrObjectNotFound のときだけ false になる。
 func TestGitCommitLogLocalDirMissingHashReturnsNil(t *testing.T) {
 	ctx := context.Background()
@@ -409,7 +409,7 @@ func TestGitCommitLogLocalDirMissingHashReturnsNil(t *testing.T) {
 	for _, id := range []string{
 		"0123456789abcdef0123456789abcdef01234567", // 形は正しいがこのリポジトリに無い
 		"not-a-commit-hash",                        // 別種別の ID（GkillRepositories.GetKyou は全 leaf へ配る）
-		"",                                         // 空。Log(From: zero) は HEAD 起点の全走査になる
+		"",                                         // 空。Log(From: zero) は HEAD 起点の全件スキャンになる
 	} {
 		if impl.hasCommit(id) {
 			t.Errorf("hasCommit(%q) = true, want false", id)
@@ -439,7 +439,7 @@ func TestGitCommitLogLocalDirMissingHashReturnsNil(t *testing.T) {
 }
 
 // hasCommit が「無い」と断定するのは ErrObjectNotFound（包んであっても）だけ。
-// 読めない・壊れているなど別種のエラーでは断定せず、従来の Log の経路に任せる（黙って 0 件にしない）。
+// 読めない・破損しているなど別種のエラーでは断定せず、従来の Log の経路に任せる（知らせずに 0 件にしない）。
 func TestCommitLookupMayExistOnlyTrustsObjectNotFound(t *testing.T) {
 	cases := map[string]struct {
 		err  error
@@ -457,7 +457,7 @@ func TestCommitLookupMayExistOnlyTrustsObjectNotFound(t *testing.T) {
 	}
 }
 
-// コミットログの作成者・更新者はどの読み取り口でも author の名前だけ。
+// コミットログの作成者・更新者はどの読み取り関数でも author の名前だけ。
 // GetKyou（と、それを呼ぶ GetKyouHistories）だけ fmt.Sprintf("%s", commit.Author) で、Signature.String() が
 // ポインタレシーバのため呼ばれず「{名前 メール 時刻}」の構造体表記が入っていた（キャッシュ構築中・未構築で通る）。
 func TestGitCommitLogLocalDirAuthorIsNameOnlyOnAllReads(t *testing.T) {

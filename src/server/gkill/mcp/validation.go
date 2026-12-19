@@ -103,7 +103,7 @@ func F(v float64) *float64 { return &v }
 // I は *int64 の短い書き方。
 func I(v int64) *int64 { return &v }
 
-// AssertObject は value が素のオブジェクトであることを検査して返す。
+// AssertObject は value が普通のオブジェクトであることを検査して返す。
 func AssertObject(value any, field string) (*jsonobj.Object, error) {
 	if !IsPlainObject(value) {
 		return nil, InvalidArgument(field, "must be an object", value)
@@ -152,7 +152,7 @@ func AssertInteger(value any, field string, r IntRange) (int64, error) {
 	if !ok || !jsonobj.IsIntegral(f) {
 		return 0, InvalidArgument(field, "must be an integer", value)
 	}
-	// 2^53 を超える整数は JSON を往復するだけで別の値に化ける。受理すると
+	// 2^53 を超える整数は JSON に書いて読むだけで別の値に変わる。受け付けると
 	// 「保存した金額と読み戻した金額が違う」が例外もエラーも無しに起きる。
 	if !jsonobj.IsSafeInteger(f) {
 		return 0, InvalidArgument(
@@ -171,7 +171,7 @@ func AssertInteger(value any, field string, r IntRange) (int64, error) {
 	return n, nil
 }
 
-// AssertTrimmedString は空でない文字列であることを検査し、前後の空白を落として返す。
+// AssertTrimmedString は空でない文字列であることを検査し、前後の空白を取り除いて返す。
 func AssertTrimmedString(value any, field string) (string, error) {
 	s, ok := value.(string)
 	if !ok {
@@ -218,16 +218,16 @@ func AssertIntegerArray(value any, field string, r IntRange) ([]int64, error) {
 	return out, nil
 }
 
-// UnknownKeyMessage は「その名前の引数は無い」の文言。**未知キーを弾く全箇所がこれを使う。**
+// UnknownKeyMessage は「その名前の引数は無い」の文言。**未定義のキーを弾く全箇所がこれを使う。**
 //
-// 呼び出し側の書き間違いと、クライアントが握っている古いツール一覧（改名・削除前の
+// 呼び出し側の書き間違いと、クライアントが持っている古いツール一覧（リネーム・削除前の
 // 名前を今も載せている）とは、サーバからは区別できない。ツール一覧はクライアントの
-// セッション寿命で固定されるので、サーバを直しても生きているセッションには届かない
-// （レビューで、ChatGPT が改名前の検索条件名を一覧どおりに送って
+// セッションが続くあいだ固定されるので、サーバを直しても続いているセッションには届かない
+// （レビューで、ChatGPT がリネーム前の検索条件名を一覧どおりに送って
 // 「is not supported」だけを受け取り、行き止まりになった）。
 // EntityNotFoundMessage と同じく**区別できないことを言う**: 一覧にその名前があるなら
-// 一覧が古い、と両方の可能性を示し、再接続と gkill_status の照合を案内する。
-// 改名前の名前そのものは書かない（旧綴りは verify_docs が禁止する。ADR-0806）。
+// 一覧が古い、と両方の可能性を示し、再接続と gkill_status での確認を案内する。
+// リネーム前の名前そのものは書かない（旧綴りは verify_docs が禁止する。ADR-0806）。
 func UnknownKeyMessage() string {
 	return "is not supported (see detail.allowed for the accepted names). Either the name is misspelled, or the tool list " +
 		"your client holds is stale: tool lists are fetched once per client session, so a field renamed or removed on the " +
@@ -236,13 +236,13 @@ func UnknownKeyMessage() string {
 }
 
 // AssertKnownKeys は未知のキーを弾く。
-// field は「どのオブジェクトの中か」を示す接頭辞で、空なら "arguments"（ツール引数の直下）。
+// field は「どのオブジェクトの中か」を示すプレフィックスで、空なら "arguments"（ツール引数の直下）。
 //
 // 未知のキーは**全部集めて1回で**投げる（detail.unknown）。1件ずつ返すと、キーを3つ
-// 間違えた呼び出しは3往復になる（実利用報告。KFTL は全行まとめて返す）。
-// detail.field は先頭の未知キー（既存の呼び出し側とテストは1件の形を前提にしている）。
-// hidden は「受理はするが detail.allowed に載せない」キー（廃止済み引数。公開スキーマにも無いので、
-// 一覧に出すと「only_latest_data:false なら過去版が読めるのか」と考える余地を作るだけ。ADR-0620）。
+// 間違えた呼び出しは3回やり直すことになる（実利用報告。KFTL は全行まとめて返す）。
+// detail.field は先頭の未定義のキー（既存の呼び出し側とテストは1件の形を前提にしている）。
+// hidden は「受け付けはするが detail.allowed に載せない」キー（廃止済み引数。公開スキーマにも無いので、
+// 一覧に出すと「only_latest_data:false なら過去バージョンが読めるのか」と考える余地を作るだけ。ADR-0620）。
 func AssertKnownKeys(value *jsonobj.Object, allowed *StringSet, field string, hidden *StringSet) error {
 	if field == "" {
 		field = "arguments"
@@ -281,7 +281,7 @@ func AssertKnownKeys(value *jsonobj.Object, allowed *StringSet, field string, hi
 	)
 }
 
-// jsTrim は JS の String#trim（空白と改行に加え BOM や全角空白も落とす）。
+// jsTrim は JS の String#trim（空白と改行に加え BOM や全角空白も取り除く）。
 func jsTrim(s string) string {
 	return strings.TrimFunc(s, isJSWhitespace)
 }

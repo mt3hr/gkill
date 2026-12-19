@@ -158,7 +158,7 @@ var (
 //
 // go-zglob は 0.0.9 から [ と !( だけを含むパターンもワイルドカードとして扱います。
 // そのまま渡すと、実在する「写真[1].jpg」がエラーも出さずに0件になり、
-// 代わりに「写真1.jpg」という別のファイルへ当たります（move なら別のファイルを運んでしまう）。
+// 代わりに「写真1.jpg」という別のファイルに一致します（move なら別のファイルを移動してしまう）。
 func Glob(pattern string) ([]string, error) {
 	if !strings.ContainsAny(pattern, "*{") {
 		if _, err := os.Stat(pattern); err != nil {
@@ -172,7 +172,7 @@ func Glob(pattern string) ([]string, error) {
 // 除外するかどうかを判定します。
 //
 // ignoresはファイル名の完全一致、ignorePatternsはfilepath.Matchのパターンです。
-// 完全一致を残してあるのは、既定の除外リスト(gkill_options.IDFIgnore)が
+// 完全一致を残してあるのは、デフォルトの除外リスト(gkill_options.IDFIgnore)が
 // そのまま渡ってくるためです。すべてパターン扱いにすると、名前に [ や *
 // を含むファイルの扱いが変わってしまいます。
 //
@@ -192,10 +192,10 @@ func isIgnored(name string, ignores []string, ignorePatterns []string) bool {
 	return false
 }
 
-// 除外パターンが壊れていないかを確認します。
+// 除外パターンの書き方が正しいかを確認します。
 //
-// 壊れたパターンは黙って「何にも当たらない」になります。除外し損ねると
-// 書きかけのファイルを運んでしまうので、動き出す前に気づけるようにします。
+// 書き方が正しくないパターンは、エラーも出ずに「何にも一致しない」扱いになります。除外されないと
+// 書きかけのファイルまでコピー・移動してしまうので、動き出す前に気づけるようにします。
 func validateIgnorePatterns(ignorePatterns []string) error {
 	for _, pattern := range ignorePatterns {
 		if _, err := filepath.Match(pattern, ""); err != nil {

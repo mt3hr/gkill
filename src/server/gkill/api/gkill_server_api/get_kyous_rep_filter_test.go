@@ -13,10 +13,10 @@ import (
 
 // rep名での絞り込みを**キャッシュ有無の両方**で見る。
 //
-// 本番の既定は --cache_in_memory=true。そのとき repositories.Reps は型ごとの
-// キャッシュrep1個に畳まれ、1つのキャッシュ表に全repの行が REP_NAME 付きで同居する。
+// 本番のデフォルトは --cache_in_memory=true。そのとき repositories.Reps は型ごとの
+// キャッシュrep1個にまとめられ、1つのキャッシュ表に全repの行が REP_NAME 付きで一緒に入る。
 // 絞り込みを「検索対象repを選ぶ」から「検索結果を絞る」へ移した(Kyou.RepName で判定)ので、
-// **効いているかを見るのはこちらの経路**。
+// **絞り込めているかを確かめられるのはこちらの経路**。
 //
 // 見るのは次の4つ。かつては gkill_server_api_test.go に「キャッシュOFFで、
 // 存在しないrep名を渡すと0件」だけを見るテストがあったが、
@@ -26,7 +26,7 @@ import (
 // のどちらも検出できなかったのでこちらへ統合した（重複するので旧テストは削除済み）。
 //
 // **UpdateCache の前後で2回見るのが要点。** 追加直後はキャッシュ表の REP_NAME が空で、
-// filterKyousByRepName の「空の行は残す」分岐で全部素通りするため、
+// filterKyousByRepName の「空の行は残す」分岐で全部残るため、
 // 追加直後だけだと許可リスト側の分岐を一度も検証できない。
 func TestHandleGetKyous_RepFilter_CacheInMemory(t *testing.T) {
 	for _, cacheInMemory := range []bool{false, true} {
@@ -148,7 +148,7 @@ func TestHandleGetKyous_RepFilter_CacheInMemory(t *testing.T) {
 			// キャッシュONのとき、write-through は呼び出し側の値をそのまま INSERT するので
 			// キャッシュ表の REP_NAME は**空**（実rep名が入るのは次の UpdateCache）。
 			// filterKyousByRepName が「RepName が空の行は残す」のはこのため。
-			// 落とすと**いま追加した記録が最大1分間一覧から消える**。
+			// 除外すると**いま追加した記録が最大1分間一覧から消える**。
 			addedRepName := repNameOfAddedKyou(t)
 			if cacheInMemory && addedRepName != "" {
 				t.Logf("追加直後の RepName が %q。空を想定していたので、"+
@@ -158,9 +158,9 @@ func TestHandleGetKyous_RepFilter_CacheInMemory(t *testing.T) {
 
 			// --- UpdateCache 後 ---
 			// ここで初めてキャッシュ表の REP_NAME に実rep名が入る。
-			// **この段があって初めて filterKyousByRepName の許可リスト側の分岐を通る。**
+			// **この手順があって初めて filterKyousByRepName の許可リスト側の分岐を通る。**
 			// 追加直後だけだと「RepName が空だから残った」で全部通ってしまい、
-			// 許可リストを一度も検証しないまま緑になる（実際そうなっていた）。
+			// 許可リストを一度も検証しないままテストが成功する（実際そうなっていた）。
 			updateResp := postJSON(t, tsURL+"/api/update_cache", &req_res.UpdateCacheRequest{
 				SessionID: sessionID, UserIDs: []string{"admin"}, LocaleName: "en"})
 			var updateCacheResponse req_res.UpdateCacheResponse
@@ -175,7 +175,7 @@ func TestHandleGetKyous_RepFilter_CacheInMemory(t *testing.T) {
 			if got := repNameOfAddedKyou(t); got != kmemoRepName {
 				t.Fatalf("UpdateCache 後の RepName = %q, want %q。"+
 					"実rep名が入らないと、以降のアサーションは"+
-					"「RepName が空の行は残す」分岐で素通りし許可リストを検証しない", got, kmemoRepName)
+					"「RepName が空の行は残す」分岐で全部残り許可リストを検証しない", got, kmemoRepName)
 			}
 			assertRepFilter(t)
 		})

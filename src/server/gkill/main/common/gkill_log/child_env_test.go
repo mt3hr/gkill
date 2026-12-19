@@ -10,7 +10,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
-// TestParseLevelVocabulary は --log / GKILL_LOG_LEVEL の語彙がレベルへ写ること、
+// TestParseLevelVocabulary は --log / GKILL_LOG_LEVEL の語彙がレベルへ変換されること、
 // 未知の値が error になることを固定する。InitNamed と子プロセスの両方がこの1本を使う。
 func TestParseLevelVocabulary(t *testing.T) {
 	cases := map[string]slog.Level{
@@ -41,9 +41,9 @@ func TestParseLevelVocabulary(t *testing.T) {
 }
 
 // TestInitNamedWithReturnsErrorInsteadOfPanic は InitNamedWith がディレクトリを作れないとき
-// panic せず error を返し、slog の既定ロガーも package の router も差し替えないことを固定する。
+// panic せず error を返し、slog のデフォルトロガーも package の router も差し替えないことを固定する。
 //
-// プラグインの子プロセスはこの経路でログを開く。ログ dir の都合でプラグインが死ぬと、
+// プラグインの子プロセスはこの経路でログを開く。ログ dir の都合でプラグインが終了すると、
 // 記録の読み取りとは無関係な理由で「rep は候補に出るのに0件」になる。
 func TestInitNamedWithReturnsErrorInsteadOfPanic(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -72,12 +72,12 @@ func TestInitNamedWithReturnsErrorInsteadOfPanic(t *testing.T) {
 		t.Error("失敗したのに package の router が差し替わっている")
 	}
 	if slog.Default() != originalLogger {
-		t.Error("失敗したのに slog の既定ロガーが差し替わっている")
+		t.Error("失敗したのに slog のデフォルトロガーが差し替わっている")
 	}
 }
 
 // TestChildEnvRoundTrip は親が書き出した環境変数を子がそのまま読めることを固定する。
-// 変数名を片方だけ変えると、子は黙って既定（error）へ倒れて --log debug が届かなくなる。
+// 変数名を片方だけ変えると、子はエラーも出さずにデフォルト（error）を使うので --log debug が届かなくなる。
 func TestChildEnvRoundTrip(t *testing.T) {
 	t.Setenv(EnvLogLevel, "")
 	t.Setenv(EnvLogRotateMaxBytes, "")
@@ -97,7 +97,7 @@ func TestChildEnvRoundTrip(t *testing.T) {
 	if err := ExportEnvForChildProcesses(); err != nil {
 		t.Fatal(err)
 	}
-	// 子プロセスではフラグを解析しないので gkill_options は既定値のまま。
+	// 子プロセスではフラグを解析しないので gkill_options はデフォルト値のまま。
 	// そこから読んだ設定が親の値になることを見る。
 	gkill_options.LogRotateMaxBytes = originalMaxBytes
 	gkill_options.LogRotateKeep = originalKeep
@@ -117,8 +117,8 @@ func TestChildEnvRoundTrip(t *testing.T) {
 	}
 }
 
-// TestChildSettingsFromEnvDefaultsAndWarnings は環境変数が無いとき既定（error / 回転既定値）、
-// 壊れているとき既定へ倒して Warnings で知らせる（止めない）ことを固定する。
+// TestChildSettingsFromEnvDefaultsAndWarnings は環境変数が無いときデフォルト（error / ローテーションのデフォルト値）、
+// 不正なときデフォルト値を使って Warnings で知らせる（止めない）ことを固定する。
 func TestChildSettingsFromEnvDefaultsAndWarnings(t *testing.T) {
 	t.Setenv(EnvLogLevel, "")
 	t.Setenv(EnvLogRotateMaxBytes, "")
@@ -143,7 +143,7 @@ func TestChildSettingsFromEnvDefaultsAndWarnings(t *testing.T) {
 	t.Setenv(EnvLogRotateKeep, "few")
 	settings = ChildSettingsFromEnv()
 	if settings.Level != Error {
-		t.Errorf("壊れた Level = %v, want Error", settings.Level)
+		t.Errorf("不正な値のときの Level = %v, want Error", settings.Level)
 	}
 	if len(settings.Warnings) != 3 {
 		t.Errorf("Warnings = %d件 %v, want 3件", len(settings.Warnings), settings.Warnings)
@@ -156,7 +156,7 @@ func TestChildSettingsFromEnvDefaultsAndWarnings(t *testing.T) {
 }
 
 // TestInitExportsChildEnv は本体の Init() が子プロセス向けの環境変数を書き出すことを固定する。
-// ここが抜けると、プラグインは常に既定の error で動き、--log debug で起動しても
+// ここが抜けると、プラグインは常にデフォルトの error で動き、--log debug で起動しても
 // プラグイン側のファイルには何も増えない。
 func TestInitExportsChildEnv(t *testing.T) {
 	t.Setenv(EnvLogLevel, "")

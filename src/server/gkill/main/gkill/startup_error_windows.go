@@ -7,7 +7,7 @@ import (
 )
 
 // showStartupError は、起動を止める理由をメッセージボックスで見せる。
-// gkill.exe は窓だけのアプリなので、窓を開く前に止まるときに利用者へ知らせる手段はこれしか無い。
+// gkill.exe はウィンドウだけのアプリなので、ウィンドウを開く前に止まるときに利用者へ知らせる手段はこれしか無い。
 func showStartupError(text string) {
 	textPtr, err := windows.UTF16PtrFromString(text)
 	if err != nil {

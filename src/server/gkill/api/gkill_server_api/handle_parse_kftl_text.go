@@ -16,16 +16,16 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
-// HandleParseKFTLText はKFTL形式のテキストを解析だけして、おかしな行・付くタグ・板名を返します。何も書きません。
+// HandleParseKFTLText はKFTL形式のテキストを解析だけして、誤りのある行・付くタグ・ボード名を返します。何も書きません。
 //
 // POST /api/parse_kftl_text（wrapAuth）
 // req_res.ParseKFTLTextRequest / req_res.ParseKFTLTextResponse
 //
-// Web のメモ帳が打鍵のたびに呼んで「おかしな行」を塗り、保存の直前に呼んで未知タグ・未知板名の
+// Web のメモ帳が文字を入力するたびに呼んで「誤りのある行」に色を付け、保存の直前に呼んで未知タグ・未知ボード名の
 // 確認に使います（ADR-0507）。解析は submit_kftl_text と同じ kftl.KFTLStatement.prepareRequests を
 // 通るので、ここで通った入力が送信で弾かれることはありません。DB は読まないので repositories は
 // 要りません（wrapAuth）。書き間違いは errors ではなく invalid_lines に載せ、HTTP 200 で返します。
-// 解釈には ApplicationConfig が要り、未登録の利用者・端末には既定値を登録してから読み直します。
+// 解釈には ApplicationConfig が要り、未登録の利用者・端末にはデフォルト値を登録してから読み直します。
 func (g *GkillServerAPI) HandleParseKFTLText(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	request := &req_res.ParseKFTLTextRequest{}
@@ -115,7 +115,7 @@ func (g *GkillServerAPI) HandleParseKFTLText(w http.ResponseWriter, r *http.Requ
 	}
 
 	// 書き間違いの文面は submit_kftl_text の errors[].error_message と同じ関数で作る。
-	// 打鍵中に見える文と、保存で弾かれたときに見える文が食い違わないようにするため。
+	// 入力中に見える文と、保存を拒否されたときに見える文が食い違わないようにするため。
 	localizer := api.GetLocalizer(request.LocaleName)
 	for _, inputError := range analysis.InputErrors {
 		response.InvalidLines = append(response.InvalidLines, &req_res.ParseKFTLTextInvalidLine{

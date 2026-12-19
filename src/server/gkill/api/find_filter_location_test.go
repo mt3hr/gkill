@@ -3,10 +3,10 @@ package api
 // 地図検索（filterLocationKyous / calcDistanceKm）の回帰テスト。
 //
 // 修正対象のバグ:
-//   - 区間構築が「圏内点→次点」しか追加せず、圏外→圏内の入りの区間が落ち、
+//   - 区間構築が「圏内点→次点」しか追加せず、圏外→圏内の入りの区間が抜け、
 //     最後の点だけが圏内の場合は区間が1つも作られず全Kyouが消えていた
-//   - 区間判定が両端排他で、GPSログ時刻ちょうどのKyouが落ちていた
-//   - MapRadius=0のままradius 0で距離判定され、全Kyouが黙って消えていた
+//   - 区間判定が両端を含まず、GPSログ時刻ちょうどのKyouが除外されていた
+//   - MapRadius=0のままradius 0で距離判定され、全Kyouが、エラーも出ずに消えていた
 //   - calcDistanceKmが同一座標で浮動小数誤差によりAcosの定義域を超えNaNを返していた
 
 import (
@@ -103,14 +103,14 @@ func TestFilterLocationKyous_LastPointInRadiusAndBoundary(t *testing.T) {
 		t.Errorf("圏内点へ向かう区間内のKyouはマッチするはず(以前は最後の点だけ圏内だと全滅)")
 	}
 	if _, exist := findCtx.MatchKyousCurrent["kyou-boundary"]; !exist {
-		t.Errorf("ログ時刻ちょうどのKyouはマッチするはず(以前は両端排他で落ちた)")
+		t.Errorf("ログ時刻ちょうどのKyouはマッチするはず(以前は両端を含まず除外されていた)")
 	}
 	if _, exist := findCtx.MatchKyousCurrent["kyou-outside"]; exist {
 		t.Errorf("区間外のKyouはマッチしないはず")
 	}
 }
 
-// MapRadius=0は絞り込まずに素通しすること(以前は全Kyouが黙って消えていた)
+// MapRadius=0は絞り込まないこと(以前は全Kyouが、エラーも出ずに消えていた)
 func TestFilterLocationKyous_ZeroRadiusPassesThrough(t *testing.T) {
 	ctx := context.Background()
 
@@ -131,6 +131,6 @@ func TestFilterLocationKyous_ZeroRadiusPassesThrough(t *testing.T) {
 	}
 
 	if len(findCtx.MatchKyousCurrent) != 1 {
-		t.Errorf("半径未指定は素通しのはず: got %d件", len(findCtx.MatchKyousCurrent))
+		t.Errorf("半径未指定は絞り込まないはず: got %d件", len(findCtx.MatchKyousCurrent))
 	}
 }

@@ -13,7 +13,7 @@ import (
 )
 
 // リセットトークンは72時間で期限切れになる。
-// 期限切れであることが伝わらないと、利用者にはリンクが壊れているようにしか見えず、
+// 期限切れであることが伝わらないと、利用者にはリンクが間違っているようにしか見えず、
 // 管理者に再発行を頼めばよいことに気づけない。
 // 一方で「期限切れである」と答えてよいのはトークンが一致したときだけで、
 // 総当たりに対してトークンの存在をもらしてはいけない。
@@ -42,7 +42,7 @@ func prepareResetTokenAccount(t *testing.T, gkillAPI *GkillServerAPI, userID str
 	}
 }
 
-// setNewPassword は /api/set_new_password を叩いてレスポンスを返す。
+// setNewPassword は /api/set_new_password を呼び出してレスポンスを返す。
 func setNewPassword(t *testing.T, tsURL string, userID string, resetToken string) req_res.SetNewPasswordResponse {
 	t.Helper()
 
@@ -104,8 +104,8 @@ func TestHandleSetNewPassword_ExpiredTokenIsReportedAsExpired(t *testing.T) {
 }
 
 // TestHandleSetNewPassword_MismatchedTokenIsNotReportedAsExpired は、トークンが
-// 一致しない場合に期限切れを名乗らないことを確認する。
-// 名乗ると「そのアカウントに期限切れトークンがあるか」を総当たりで探れてしまう。
+// 一致しない場合に期限切れと返さないことを確認する。
+// 返すと「そのアカウントに期限切れトークンがあるか」を総当たりで探れてしまう。
 func TestHandleSetNewPassword_MismatchedTokenIsNotReportedAsExpired(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()

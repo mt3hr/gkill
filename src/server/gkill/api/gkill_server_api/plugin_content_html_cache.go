@@ -28,10 +28,10 @@ type pluginContentHTMLEntry struct {
 // pluginContentHTMLCache はプラグインKyouの本文HTMLをサーバ側でキャッシュする。
 //
 // プラグインの本文はgkillに保存されておらず、要求のたびにプラグインプロセスへ
-// 問い合わせる。プラグインのstdioは1本しかなく呼び出しは直列化されるので、
+// 問い合わせる。プラグインのstdioは1本しかなく呼び出しは1件ずつ処理されるので、
 // 一覧の行数ぶんの要求が同時に来ると待ち行列ができる。
 // 仮想スクロールで行が再利用されるたびに同じKyouのHTMLが再要求されるため、
-// ここで受け止めないと同じ問い合わせを何度もプラグインへ流すことになる。
+// ここで受け止めないと同じ問い合わせを何度もプラグインへ送ることになる。
 //
 // singleflight は「同じKyouのHTMLを同時に要求されたときに1回だけ問い合わせる」ためのもの。
 // キャッシュのTTLだけでは、初回の同時要求が全部プラグインへ抜けてしまう。
@@ -66,7 +66,7 @@ func (c *pluginContentHTMLCache) GetOrFetch(ctx context.Context, key string, fet
 	// singleflightの共有結果を受け取る側も、自分のctxで打ち切られたら抜けられるようにする。
 	// そうしないと、代表になった1本が期限切れになるまで全員が待たされる。
 	ch := c.sf.DoChan(key, func() (any, error) {
-		// fetchの寿命を呼び出し元1本に縛らない。
+		// 呼び出し元の1つが終了しても、fetchは続ける。
 		// 縛ると、代表になったリクエストが切れただけで待っている全員が失敗する。
 		html, err := fetch(context.WithoutCancel(ctx))
 		if err != nil {

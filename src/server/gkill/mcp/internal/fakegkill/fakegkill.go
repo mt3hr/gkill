@@ -1,11 +1,11 @@
-// Package fakegkill は MCP のゴールデン採取・再生に使う偽の gkill サーバ。
+// Package fakegkill は MCP のゴールデン採取・再生に使うモックの gkill サーバ。
 //
-// 固定応答を返し、受け取った要求（パス・クエリ・生の本文）を順番に記録する。
+// 固定応答を返し、受け取った要求（パス・クエリ・送られたままの本文）を順番に記録する。
 // Node 実装からの採取（fakegkillcmd で別プロセス起動）と Go 実装の再生テスト
 // （httptest で同居）が同じ実体を使うので、両者の入力は同じになる。
 //
 // 応答の規則はすべてこのファイルにある。状態を持つのは「セッション切れを1回だけ返す」
-// トリガと「同じ冪等キーの再送」だけで、Reset で消える。
+// トリガと「同じ idempotency_key の再送」だけで、Reset で消える。
 package fakegkill
 
 import (
@@ -32,14 +32,14 @@ type Record struct {
 	Body   string `json:"body,omitempty"`
 }
 
-// Server は偽 gkill。http.Handler として使う。
+// Server はモックの gkill。http.Handler として使う。
 type Server struct {
 	mu          sync.Mutex
 	records     []Record
 	expiredOnce map[string]bool
 }
 
-// New は空の状態の偽 gkill を作る。
+// New は空の状態のモックの gkill を作る。
 func New() *Server {
 	return &Server{expiredOnce: map[string]bool{}}
 }
@@ -479,7 +479,7 @@ func (s *Server) serveHistory(w http.ResponseWriter, path string, body *jsonobj.
 	writeJSON(w, 200, envelope(spec[1], mustArr(text)))
 }
 
-// entityDataTypes は gkill が add / update 応答の実体に付ける射影名（エンティティ名と違う型）。
+// entityDataTypes は gkill が add / update 応答の実体に付ける、検索結果での種別名（エンティティ名と違う型）。
 var entityDataTypes = map[string]string{
 	"mi":       "mi_create",
 	"timeis":   "timeis_start",
@@ -641,7 +641,7 @@ func serveUploadFiles(w http.ResponseWriter, body *jsonobj.Object) {
 	if createApp == "" {
 		createApp = "gkill"
 	}
-	// 本物と同じく、create_device が空ならサーバの端末名（偽 gkill では "fakepc"）
+	// 実際の gkill と同じく、create_device が空ならサーバの端末名（モックの gkill では "fakepc"）
 	createDevice := stringOf(body, "create_device")
 	if createDevice == "" {
 		createDevice = "fakepc"

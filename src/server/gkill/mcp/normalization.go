@@ -4,7 +4,7 @@ package mcp
 //
 // 読み取りツールの引数正規化（旧 normalization.mjs）。
 // 応答と gkill へ送る本文を旧実装とバイト単位で揃えるため、
-// 検証の順序・文言・正規化後のキー順をそのまま写している。
+// 検証の順序・文言・正規化後のキー順をそのままコピーしている。
 
 import (
 	"regexp"
@@ -68,7 +68,7 @@ const ForMiDefaultProjectionNote = "query.for_mi was set without any include_*_m
 	"include_limit_mi / include_start_mi / include_end_mi explicitly to look at other timestamps"
 
 // オフセットの無い日時（2026-02-25T10:30:00 / 2026-02-25T10:30）。RFC 3339 としては不完全だが
-// ISO-8601 としては妥当なので、足りないもの（オフセット）を名指しする。
+// ISO-8601 としては妥当なので、足りないもの（オフセット）をはっきり書く。
 var datetimeWithoutOffsetRegex = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$`)
 
 // DateTimeOptions は NormalizeDateTimeString の振る舞い。
@@ -112,7 +112,7 @@ func NormalizeDateTimeString(value any, field string, opts DateTimeOptions) (str
 	return "", InvalidArgument(field, "must be "+allowedFormat, value)
 }
 
-// legacyUseFlagValueKeys は旧 use_X フラグと、そのフラグが束ねていた値キーの対応表。
+// legacyUseFlagValueKeys は旧 use_X フラグと、そのフラグがまとめていた値キーの対応表。
 var legacyUseFlagValueKeys = map[string][]string{
 	"use_tags":           {"tags"},
 	"use_reps":           {"reps"},
@@ -143,7 +143,7 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 	normalized := jsonobj.New()
 	disabledLegacyFlags := []string{}
 
-	// 未知キーは全部集めて1回で投げる。廃止済み（only_latest_data / use_*）は受理するが allowed には載せない（ADR-0620）。
+	// 未定義のキーは全部集めて1回でエラーにする。廃止済み（only_latest_data / use_*）は受け付けるが allowed には載せない（ADR-0620）。
 	if err := AssertKnownKeys(source, KyousQueryAllFields, "query", DeprecatedQueryFields.Union(LegacyUseFlagKeys)); err != nil {
 		return nil, err
 	}
@@ -254,7 +254,7 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 		return nil, InvalidArgument(field, UnknownKeyMessage(), value, "allowed", jsonobj.Strings(KyousQueryAllFields.Sorted()...))
 	}
 
-	// 旧 use_X:false は「そのグループを使わない」だったので、束ねていた値キーを取り除く。
+	// 旧 use_X:false は「そのグループを使わない」の意味だったので、まとめていた値キーを取り除く。
 	for _, flagKey := range disabledLegacyFlags {
 		for _, valueKey := range legacyUseFlagValueKeys[flagKey] {
 			normalized.Delete(valueKey)
@@ -342,7 +342,7 @@ func assertMapFilterComplete(normalized *jsonobj.Object) error {
 	return nil
 }
 
-// parseCanonicalJSONValue は「正規の JSON 符号化の文字列」に限り本来の型へ復元する。曖昧な文字列は復元しない。
+// parseCanonicalJSONValue は「正しい JSON として書かれた文字列」に限り本来の型へ復元する。曖昧な文字列は復元しない。
 func parseCanonicalJSONValue(value string, kind string) (any, bool) {
 	trimmed := jsTrim(value)
 	if trimmed == "" {
@@ -433,7 +433,7 @@ type StaleSchemaToolKinds struct {
 	Kinds []StaleSchemaArgKind
 }
 
-// v2 (ADR-0604) で追加したトップレベル引数。string 型の group_by / cursor は旧スキーマ経由でも壊れないので対象外。
+// v2 (ADR-0604) で追加したトップレベル引数。string 型の group_by / cursor は旧スキーマ経由でもそのまま使えるので対象外。
 var kyousStaleSchemaArgKinds = kinds(
 	"count_only", "boolean",
 	"data_types", "string_array",
@@ -503,10 +503,10 @@ func staleSchemaArgKindsFor(tool string) ([]StaleSchemaArgKind, bool) {
 	return nil, false
 }
 
-// DeprecatedTopLevelArgs は gkill_get_kyous の廃止済みトップレベル引数（受理はするが公開しない。ADR-0620）。
+// DeprecatedTopLevelArgs は gkill_get_kyous の廃止済みトップレベル引数（受け付けはするが公開しない。ADR-0620）。
 var DeprecatedTopLevelArgs = NewStringSet("include_id", "include_rep_name")
 
-// DeprecatedQueryFields は query の廃止済みキー（受理はするが公開しない）。
+// DeprecatedQueryFields は query の廃止済みキー（受け付けはするが公開しない）。
 var DeprecatedQueryFields = NewStringSet("only_latest_data")
 
 // StaleSchemaSignals は「古いツールスキーマで呼ばれた証拠」。
@@ -696,7 +696,7 @@ func NormalizeKyouArgs(args any) (*jsonobj.Object, error) {
 		}
 		normalized.Set("is_include_timeis", b)
 	}
-	// include_id / include_rep_name は v2 で廃止。受理はするが値は使わない（型検証だけ行う）。
+	// include_id / include_rep_name は v2 で廃止。受け付けはするが値は使わない（型検証だけ行う）。
 	if source.Defined("include_id") {
 		if _, err := AssertBoolean(source.Value("include_id"), "include_id"); err != nil {
 			return nil, err
@@ -1164,7 +1164,7 @@ func NormalizeIdfFileArgs(args any) (*jsonobj.Object, error) {
 		}
 		thumbMode = mode
 	}
-	// thumb_mode は縮めて取るときだけ意味を持つ。thumb なしなら原本が返り、原本は切り抜かれないので黙って捨てる。
+	// thumb_mode は縮めて取るときだけ意味を持つ。thumb なしなら原本が返り、原本は切り抜かれないので、警告せずに捨てる。
 	if normalized.Defined("thumb") {
 		normalized.Set("thumb_mode", thumbMode)
 	}

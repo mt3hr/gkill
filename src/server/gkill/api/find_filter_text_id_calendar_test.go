@@ -1,10 +1,10 @@
 package api
 
 // 付随テキストに当たった記録の引き直し（matchTextFindByIDQuery）と、その本体側の除外語の再検査（除外語 (B)）に
-// 利用者の期間を写すことの固定（textIDSearchCalendar）。
+// 利用者が指定した期間を引き継ぐことの確認（textIDSearchCalendar）。
 //
-// 引き直しは以前、期間なしで全 rep を全期間で引いていた。期間外の版は後段の sortAndTrimKyousMap が
-// 1件ずつ落とすので、期間を掛けても結果は変わらない — それを「期間を見ない rep」と「SQL と同じく秒切り捨てで
+// 引き直しは以前、期間なしで全 rep を全期間で引いていた。期間外のバージョンはあとの sortAndTrimKyousMap が
+// 1件ずつ除外するので、期間を掛けても結果は変わらない — それを「期間を見ない rep」と「SQL と同じく秒切り捨てで
 // 期間を掛ける rep」の両方で回し、結果が一致することで確かめる。
 // 実際の rep（キャッシュ ON/OFF）を通す固定は gkill_server_api/get_kyous_text_id_calendar_test.go。
 
@@ -31,12 +31,12 @@ func TestTextIDSearchCalendar(t *testing.T) {
 		wantStart *time.Time
 		wantEnd   *time.Time
 	}{
-		{name: "期間をそのまま写す", query: &find.FindQuery{CalendarStartTime: &start, CalendarEndTime: &end}, wantStart: &start, wantEnd: &end},
-		{name: "開始だけでも写す", query: &find.FindQuery{CalendarStartTime: &start}, wantStart: &start},
+		{name: "期間をそのまま引き継ぐ", query: &find.FindQuery{CalendarStartTime: &start, CalendarEndTime: &end}, wantStart: &start, wantEnd: &end},
+		{name: "開始だけでも引き継ぐ", query: &find.FindQuery{CalendarStartTime: &start}, wantStart: &start},
 		{name: "期間が無ければ nil", query: &find.FindQuery{}},
-		{name: "時間帯があっても期間だけを写す", query: &find.FindQuery{CalendarStartTime: &start, CalendarEndTime: &end, PeriodOfTimeStartTimeSecond: &periodStart}, wantStart: &start, wantEnd: &end},
-		{name: "ForMi では写さない", query: &find.FindQuery{CalendarStartTime: &start, CalendarEndTime: &end, ForMi: true}},
-		{name: "playing_time では写さない", query: &find.FindQuery{CalendarStartTime: &start, CalendarEndTime: &end, PlayingTime: &playingTime}},
+		{name: "時間帯があっても期間だけを引き継ぐ", query: &find.FindQuery{CalendarStartTime: &start, CalendarEndTime: &end, PeriodOfTimeStartTimeSecond: &periodStart}, wantStart: &start, wantEnd: &end},
+		{name: "ForMi では引き継がない", query: &find.FindQuery{CalendarStartTime: &start, CalendarEndTime: &end, ForMi: true}},
+		{name: "playing_time では引き継がない", query: &find.FindQuery{CalendarStartTime: &start, CalendarEndTime: &end, PlayingTime: &playingTime}},
 		{name: "nil の検索条件", query: nil},
 	}
 	for _, c := range cases {
@@ -52,7 +52,7 @@ func TestTextIDSearchCalendar(t *testing.T) {
 	}
 }
 
-// 引き直しと除外語 (B) の再検査の条件に、期間が載り、時間帯（PeriodOfTime）は載らないこと。
+// 引き直しと除外語 (B) の再検査の条件に、期間が入り、時間帯（PeriodOfTime）は入らないこと。
 func TestFindKyous_TextIDSearchQueryCarriesCalendar(t *testing.T) {
 	ctx := context.Background()
 	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
@@ -82,7 +82,7 @@ func TestFindKyous_TextIDSearchQueryCarriesCalendar(t *testing.T) {
 		return idQueries
 	}
 
-	t.Run("引き直しに期間が載り、時間帯は載らない", func(t *testing.T) {
+	t.Run("引き直しに期間が入り、時間帯は入らない", func(t *testing.T) {
 		idQueries := run(t, &find.FindQuery{
 			Words:                       []string{"foo"},
 			CalendarStartTime:           &start,
@@ -96,10 +96,10 @@ func TestFindKyous_TextIDSearchQueryCarriesCalendar(t *testing.T) {
 		}
 		q := idQueries[0]
 		if q.CalendarStartTime == nil || !q.CalendarStartTime.Equal(start) || q.CalendarEndTime == nil || !q.CalendarEndTime.Equal(end) {
-			t.Errorf("期間が写っていない: start=%v end=%v", q.CalendarStartTime, q.CalendarEndTime)
+			t.Errorf("期間がコピーされていない: start=%v end=%v", q.CalendarStartTime, q.CalendarEndTime)
 		}
 		if q.HasPeriodOfTimeFilter() {
-			t.Errorf("時間帯を写してはいけない（SQL の localtime と Go の time.Local が Android でずれる）")
+			t.Errorf("時間帯を引き継いではいけない（SQL の localtime と Go の time.Local が Android でずれる）")
 		}
 		if q.Words != nil || !q.OnlyLatestData || !slices.Equal(q.IDs, []string{"target-1"}) {
 			t.Errorf("期間のほかは今までどおりのはず: words=%v onlyLatest=%v ids=%v", q.Words, q.OnlyLatestData, q.IDs)
@@ -119,7 +119,7 @@ func TestFindKyous_TextIDSearchQueryCarriesCalendar(t *testing.T) {
 		}
 		for i, q := range idQueries {
 			if q.CalendarStartTime == nil || q.CalendarEndTime == nil {
-				t.Errorf("%d回目に期間が写っていない", i+1)
+				t.Errorf("%d回目に期間がコピーされていない", i+1)
 			}
 		}
 		if !slices.Equal(idQueries[1].Words, []string{"bar"}) || !idQueries[1].WordsSkipIDMatch {
@@ -127,7 +127,7 @@ func TestFindKyous_TextIDSearchQueryCarriesCalendar(t *testing.T) {
 		}
 	})
 
-	t.Run("ForMi では写さない", func(t *testing.T) {
+	t.Run("ForMi では引き継がない", func(t *testing.T) {
 		idQueries := run(t, &find.FindQuery{
 			Words:             []string{"foo"},
 			CalendarStartTime: &start,
@@ -144,7 +144,7 @@ func TestFindKyous_TextIDSearchQueryCarriesCalendar(t *testing.T) {
 	})
 }
 
-// 期間を掛けても、後段（sortAndTrimKyousMap）を通った結果が変わらないこと。
+// 期間を掛けても、あとの処理（sortAndTrimKyousMap）を通った結果が変わらないこと。
 // 「ID の引き直しで期間を見ない rep」（以前の挙動）と「SQL と同じく秒切り捨てで期間を掛ける rep」で比べる。
 func TestFindKyous_TextIDSearchCalendarKeepsResults(t *testing.T) {
 	ctx := context.Background()
@@ -163,9 +163,9 @@ func TestFindKyous_TextIDSearchCalendarKeepsResults(t *testing.T) {
 		kyou("body-hit", at(10, 12, 0), "kmemo"),                                 // 本体が語に当たる（本検索で出る）
 		kyou("text-in", at(15, 12, 0), "kmemo"),                                  // 付随テキストで当たる・期間内
 		kyou("text-out", time.Date(2026, 8, 20, 12, 0, 0, 0, time.UTC), "kmemo"), // 付随テキストで当たる・期間外
-		kyou("text-edge-before", at(1, 10, 200_000_000), "kmemo"),                // 開始と同じ秒だが開始より前（SQL は通し Go が落とす）
+		kyou("text-edge-before", at(1, 10, 200_000_000), "kmemo"),                // 開始と同じ秒だが開始より前（SQL は残し Go が除外する）
 		kyou("text-edge-after", at(30, 18, 200_000_000), "kmemo"),                // 終了と同じ秒の内側
-		// 1つの ID に射影が2つ（Mi の作成と期限のような形）。片方だけ期間内
+		// 1つの ID に行が2つ（Mi の作成と期限のような形）。片方だけ期間内
 		kyou("text-multi", at(20, 9, 0), "mi_create"),
 		kyou("text-multi", time.Date(2026, 10, 5, 9, 0, 0, 0, time.UTC), "mi_limit"),
 	}
@@ -255,7 +255,7 @@ func TestFindKyous_TextIDSearchCalendarKeepsResults(t *testing.T) {
 				t.Errorf("期間を掛けると結果が変わった\n掛けない: %v\n掛ける:   %v", before, after)
 			}
 			if len(after) == 0 {
-				t.Fatalf("比べる結果が空（テストの組み立てが壊れている）")
+				t.Fatalf("比べる結果が空（テストの準備が間違っている）")
 			}
 		})
 	}

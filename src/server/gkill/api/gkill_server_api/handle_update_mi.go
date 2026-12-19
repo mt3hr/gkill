@@ -14,12 +14,12 @@ import (
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
-// HandleUpdateMi はタスクのKyouを更新します。板の移動やチェック状態の変更もこの経路です。
+// HandleUpdateMi はタスクのKyouを更新します。ボードの移動やチェック状態の変更もこの経路です。
 //
 // POST /api/update_mi（wrapAuthRepos）
 // req_res.UpdateMiRequest / req_res.UpdateMiResponse
 //
-// 更新は追記です（同一IDに新しいUPDATE_TIME版を足す）。TXIDが非nilならtempリポジトリに積むだけで、
+// 更新は追記です（同一IDに新しいUPDATE_TIMEのバージョンを足す）。TXIDが非nilならtempリポジトリに積むだけで、
 // commit_txするまで実リポジトリには反映されません。対象IDが存在しない場合はerrorsに載せて返します。
 // WantResponseKyouがtrueのときだけMiとKyouを読み直して返します
 // （読み直し先は実リポジトリなので、TXID指定時はtempに積んだ内容が載りません）。

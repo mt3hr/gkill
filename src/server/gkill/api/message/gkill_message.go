@@ -4,9 +4,9 @@ import "encoding/json"
 
 // MessageLevelInfo / MessageLevelWarning は GkillMessage.Level の値。
 //
-// info は「成功した・完了した」の知らせで、Web は数秒で消す。
+// info は「成功した・完了した」の通知で、Web は数秒で消す。
 // warning は「成功はしたが対処が要る」（読み込めなかった rep がある、プラグインの検索が
-// 落ちている）で、Web は閉じるまで残す。errors に載せると検索結果ごと捨てられるので、
+// 失敗している）で、Web は閉じるまで残す。errors に載せると検索結果ごと捨てられるので、
 // 対処が要っても messages に載せるしかなく、その区別のために level がある。
 const (
 	MessageLevelInfo    = "info"
@@ -19,7 +19,7 @@ type GkillMessage struct {
 
 	Message string `json:"message"`
 
-	// Level は MessageLevelInfo（既定。空でも info として出る）か MessageLevelWarning。
+	// Level は MessageLevelInfo（デフォルト。空でも info として出る）か MessageLevelWarning。
 	Level string `json:"level"`
 }
 

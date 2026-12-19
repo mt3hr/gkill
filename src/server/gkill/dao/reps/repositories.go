@@ -1,6 +1,6 @@
 package reps
 
-// 編集前に読む: .claude/skills/gkill-go-backend/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-go-backend/SKILL.md（この領域の必ず守る条件の定義元）
 
 import (
 	"context"
@@ -23,9 +23,9 @@ type Repositories []Repository
 // goForRep はrepの種類に応じてスレッドプールを使うかを決めます。
 //
 // プラグインはサブプロセスの応答待ちでCPUを使わず、かつ1プラグイン1並列に
-// プラグイン側のミューテックスで直列化されています。
+// プラグイン側のミューテックスで1件ずつ順に処理されています。
 // ここでプールのスロットを占有させると、検索1本がプラグインのロック待ちで
-// 最大30秒スロットを握り続け、他の全リクエストがプール枯渇で止まります。
+// 最大30秒スロットを使い続け、他の全リクエストがプール枯渇で止まります。
 // 実際にrykvがプラグインKyouの本文を大量に要求したときにこれが起きました。
 func goForRep(ctx context.Context, wg *sync.WaitGroup, rep Repository, fn func()) error {
 	if _, isPlugin := rep.(PluginRepository); isPlugin {
@@ -45,26 +45,26 @@ func (r Repositories) FindKyous(ctx context.Context, query *find.FindQuery) (map
 // maxIDsPerFindQuery は1回の検索でIDリストに載せる上限です。
 //
 // IDリストは各repのSQLへ ID IN (?, ?, ...) として展開されます。
-// このときMiは5射影のUNIONで、**5本それぞれに同じリストを丸ごと展開する**ので
+// このときMiは5種類の SELECT の UNIONで、**5本それぞれに同じリストをすべて展開する**ので
 // (mi_repository_sqlite3_impl.go)、バインド変数は 5N+5 になり、
 // SQLiteの上限(SQLITE_MAX_VARIABLE_NUMBER=32766)を **N=6553で超えます**。
-// 超えるとPrepareが失敗し、検索が丸ごと落ちます。
+// 超えるとPrepareが失敗し、検索全体が失敗します。
 //
 // IDリストはORの羅列なので、分割して和を取れば結果は変わりません。
 // 4000なら5倍展開でも20005で収まり、将来もっと展開する実装が現れても余裕があります。
 //
-// 実データ(確認待ちの記録 数千件のIDを一度に渡した)で踏みました。
+// 実データ(確認待ちの記録 数千件のIDを一度に渡した)で実際に起きました。
 // そのときは失敗がGkillErrorにならず「成功・0件」に見えていました
 // (message.EnsureNotEmptyのコメントを参照)。
 //
-// 却下案（分割せずエラーにする／UNIONを畳む／呼び出し側で分割する）と経緯:
+// 却下案（分割せずエラーにする／UNIONをまとめる／呼び出し側で分割する）と経緯:
 // documents/adr/0105-chunk-find-query-ids.md
 const maxIDsPerFindQuery = 4000
 
 // findChunkedByIDs はIDリストをmaxIDsPerFindQueryずつに割って検索し、結果を連結します。
 //
 // IDリストはORの羅列なので、分割しても結果は変わりません
-// (同じIDが2つの塊に入ることは無いので、重複も生まれません)。
+// (同じIDが2つのまとまりに入ることは無いので、重複も生まれません)。
 // 分割が要らない件数のときはそのまま1回呼ぶだけなので、
 // IDリストを渡しうる検索は常にこれを通して構いません。
 func findChunkedByIDs[T any](ctx context.Context, query *find.FindQuery, findFunc func(context.Context, *find.FindQuery) ([]T, error)) ([]T, error) {
@@ -89,10 +89,10 @@ func findChunkedByIDs[T any](ctx context.Context, query *find.FindQuery, findFun
 // findKyousByChunkedIDs はIDリストをmaxIDsPerFindQueryずつに割って検索し、和を返します。
 //
 // IDリストはORの羅列なので、分割しても結果は変わりません
-// (同じIDが2つの塊に入ることは無いので、重複も生まれません)。
+// (同じIDが2つのまとまりに入ることは無いので、重複も生まれません)。
 func (r Repositories) findKyousByChunkedIDs(ctx context.Context, query *find.FindQuery, parallel bool) (map[string][]Kyou, error) {
 	// キャッシュ再構築は分割の前に1回だけ行う。
-	// 塊ごとに走らせると同じ再構築を塊の数だけ繰り返すことになる。
+	// まとまりごとに走らせると同じ再構築をまとまりの数だけ繰り返すことになる。
 	if query.UpdateCache {
 		if err := r.UpdateCache(ctx); err != nil {
 			return nil, fmt.Errorf("error at update cache: %w", err)
@@ -193,7 +193,7 @@ errloop:
 		return nil, err
 	}
 
-	// Kyou集約。キーごとに全repの全entryをappendする(最新版の選択は後段のfind_filterが行う)
+	// Kyou集約。キーごとに全repの全entryをappendする(最新版の選択は後で呼ばれるfind_filterが行う)
 loop:
 	for {
 		select {
@@ -235,7 +235,7 @@ func (r Repositories) Close(ctx context.Context) error {
 	// 並列処理
 	for _, rep := range reps {
 		err := goForRep(ctx, wg, rep, func() {
-			// クロージャの外の err に書くと全goroutineが同じ変数を書き潰す (go test -race で落ちる)
+			// クロージャの外の err に書くと全goroutineが同じ変数を上書きし合う (go test -race で失敗する)
 			err := rep.Close(ctx)
 			if err != nil {
 				errch <- err
@@ -342,7 +342,7 @@ func (r Repositories) UpdateCache(ctx context.Context) error {
 	statCh := make(chan repUpdateCacheStat, len(r))
 	defer close(statCh)
 
-	// UpdateCache並列処理（threads.Goは内部でネストするためセマフォデッドロック回避のため素のgoroutineを使用）
+	// UpdateCache並列処理（threads.Goは内部でネストするためセマフォデッドロック回避のため通常のgoroutineを使用）
 	for _, rep := range r {
 		wg.Go(func() {
 			start := time.Now()
@@ -486,21 +486,21 @@ loop:
 	return kyouHistoriesList, nil
 }
 
-// GetKyouHistoriesByRepName はIDが一致するKyouの全版を、全repから集めて UpdateTime 降順で返します。
+// GetKyouHistoriesByRepName はIDが一致するKyouの全バージョンを、全repから集めて UpdateTime 降順で返します。
 //
 // **rep名の指定が無いときは `UnWrap()` しない。** 包まれたrep（インメモリキャッシュrep・
 // `--cache_reps_local` のローカルコピー層）をそのまま回す。各キャッシュrepは
-// GetKyouHistories をキャッシュ表へのSQL 1本で実装しており、全版（最新版だけではない）を持っている。
-// `UnWrap()` するとキャッシュを丸ごとバイパスして生の leaf rep（USB接続の元DBや
-// git リポジトリの全コミット走査、プラグインへのIPC）へ戻る。実データでは leaf が数百本あり、
-// `/api/get_kyou` 1回ごとに SQLite を数百本開いて閉じ、git 数十本を全走査していた
-// （selectMatchRepsFromQuery について ADR-0101 が禁止したのと同じ壊れ方。ADR-0218）。
+// GetKyouHistories をキャッシュ表へのSQL 1本で実装しており、全バージョン（最新版だけではない）を持っている。
+// `UnWrap()` するとキャッシュをまったく使わずに実データの leaf rep（USB接続の元DBや
+// git リポジトリの全コミットスキャン、プラグインへのIPC）へ戻る。実データでは leaf が数百本あり、
+// `/api/get_kyou` 1回ごとに SQLite を数百本開いて閉じ、git 数十本を全件スキャンしていた
+// （selectMatchRepsFromQuery について ADR-0101 が禁止したのと同じ不具合。ADR-0218）。
 // キャッシュOFFのときは `r` が元々 leaf なので挙動は変わらない。
 //
 // rep名の指定があるときだけ `UnWrap()` する。キャッシュrepの `GetRepName()` は
-// "MiReps" のような集約名を返すので、leaf の名前で照合するには剥がすしかない
+// "MiReps" のような集約名を返すので、leaf の名前で比べるには取り除くしかない
 // （ReKyou の表示不具合を直した ce16c294 の意図。`re_kyou_granular_cache_test.go` が守る）。
-// 一致する leaf だけを dispatch するので、この経路の走査は常に1本程度で済む。
+// 一致する leaf だけを dispatch するので、この経路のスキャンは常に1本程度で済む。
 func (r Repositories) GetKyouHistoriesByRepName(ctx context.Context, id string, repName *string) ([]Kyou, error) {
 	var err error
 	var repImpls []Repository
@@ -524,7 +524,7 @@ func (r Repositories) GetKyouHistoriesByRepName(ctx context.Context, id string, 
 	// 並列処理。
 	// repNameの絞り込みはdispatchの前に済ませる。goroutineの中でやると
 	// 一致しないrepのぶんまでスレッドプールのスロットを取ってしまい、
-	// rep数が多い利用者では1リクエストでrep数ぶんのセマフォ往復が発生する。
+	// rep数が多い利用者では1リクエストでrep数ぶんのセマフォの取得と解放が発生する。
 	for _, rep := range repImpls {
 		if repName != nil {
 			repNameInRep, err := rep.GetRepName(ctx)

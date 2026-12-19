@@ -12,9 +12,9 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 | `find_query.go` | `FindQuery` 構造体 — 42 フィールドの検索条件とゲート判定ヘルパー |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面の列や設定に保存された条件を読む。入力した文字（`keywords` / `timeis_keywords`）を語と除外語へ分けて入れる（ADR-0119） |
-| `period_of_time.go` | 時間帯フィルタの秒値正規化（`NormalizeSecondOfDay` で 0..86399 の秒オブデイへ、`SecondOfDayToHHMMSS` 等） |
-| `rep_types.go` | `KyouRepTypes` — `RepTypes` が受理する正準値の一覧（`selectMatchRepsFromQuery` との集合一致をテストで固定） |
-| `data_types.go` | `EntityDataTypeProjections` — エンティティ名（timeis / mi / mirekyou）→ 検索結果の射影名の唯一の表と `DataTypesOfEntity`（MCP の data_types と rep の刈り込みが引く） |
+| `period_of_time.go` | 時間帯フィルタの秒値正規化（`NormalizeSecondOfDay` で 0..86399 のその日の何秒目かへ、`SecondOfDayToHHMMSS` 等） |
+| `rep_types.go` | `KyouRepTypes` — `RepTypes` が受け付ける値の一覧（`selectMatchRepsFromQuery` との集合一致をテストで固定） |
+| `data_types.go` | `EntityDataTypeProjections` — エンティティ名（timeis / mi / mirekyou）→ 検索結果での data_type 名の対応表（定義はここだけ）と `DataTypesOfEntity`（MCP の data_types と 検索する rep の絞り込みが参照する） |
 | `mi_check_state.go` | `MiCheckState` 列挙型 — Mi タスクのチェック状態フィルタ |
 | `mi_sort_type.go` | `MiSortType` 列挙型 — Mi タスクのソート順 |
 | `week_of_days.go` | `WeekOfDays` 列挙型 — 曜日フィルタ |
@@ -35,7 +35,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 
 | グループ | ゲート判定 | 関連フィールド | `[]`（非nil空）の意味 |
 |---------|-----------|---------------|---------------------|
-| キーワード検索 | `HasWordFilter()` = `Words`≠nil ∨ `NotWords`≠nil | `Words`, `NotWords`, `WordsAnd` | 両方空→SQL条件なし=素通し |
+| キーワード検索 | `HasWordFilter()` = `Words`≠nil ∨ `NotWords`≠nil | `Words`, `NotWords`, `WordsAnd` | 両方空→SQL条件なし=絞り込まない |
 | 意味検索 | `HasSemanticFilter()` = `SemanticText`≠nil かつ空白だけでない | `SemanticText`（`*string`） | —（空文字は「条件なし」。**検索条件を内部で使い回す処理では nil にする**。ADR-0118） |
 | タグフィルタ | `Tags != nil` | `Tags`, `HideTags`, `TagsAnd` | 0件 |
 | リポジトリフィルタ | `Reps != nil` | `Reps` | 0件 |
@@ -57,7 +57,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 | フィールド | 型 | 説明 |
 |-----------|-----|------|
 | `OnlyLatestData` | `bool` | 最新データのみ取得（履歴を含めない） |
-| `IncludeDeletedData` | `bool` | 論理削除済みデータを含める。Kyou検索（`FindFilter`）とTag/Text/Notificationの集約が参照する。既定 false で従来どおり除外 |
+| `IncludeDeletedData` | `bool` | 論理削除済みデータを含める。Kyou検索（`FindFilter`）とTag/Text/Notificationの集約が参照する。デフォルト false で従来どおり除外 |
 | `IsImageOnly` | `bool` | 画像ファイルのみ取得 |
 | `UpdateCache` | `bool` | キャッシュを更新してから検索 |
 
@@ -66,18 +66,18 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 削除済みを含めたいときは `IncludeDeletedData` を使う。
 かつて `IsDeleted` / `HideTimeIsTags` という「定義だけあって参照されない」フィールドがあったが、
 送っているクライアントが実在しなかったため 2026-08-24 に削除した。
-MCP でも語彙から外してあるので、送ると未知キーとしてエラーになる（黙って無視されるより気付ける）。
+MCP でも使えるキーから外してあるので、送ると未知キーとしてエラーになる（エラーを出さずに無視されるより気付ける）。
 
 ### 旧形式からの移行
 
 かつては `UseXxx: true` フラグでフィルタグループを有効化する設計だった。
 `MigrateLegacyFindQueryJSON`（`find_query_legacy_json.go`）が旧形式 JSON を新形式へ書き換える
-（`use_X=false`→値をnull化、`use_X=true`→値維持・null/欠落配列は `[]` を物質化、最後に `use_*` キー除去。冪等）。
+（`use_X=false`→値をnull化、`use_X=true`→値維持・null/欠落配列は `[]` を補う、最後に `use_*` キー除去。何度かけても同じ結果になる）。
 `share_kyou_info.db` の共有クエリはDAOの起動時スキーマ移行（1.0.0→1.1.0）がこれを適用する。
 
 ### 画面が保存した条件を読む
 
-画面の条件では、入力した文字は `keywords` / `timeis_keywords` にだけ入り、`Words` / `TimeIsWords` は「条件を使う」の印としての `[]` になっている。
+画面の条件では、入力した文字は `keywords` / `timeis_keywords` にだけ入り、`Words` / `TimeIsWords` は「条件を使う」ことを表す `[]` になっている。
 共有・HTML 出力・設定から読むときは、`json.Unmarshal` ではなく `ParseClientFindQueryJSON` を通す。そのまま読むと、ワードの条件がエラーも出ずに外れる（ADR-0119）。
 
 ## 列挙型

@@ -21,10 +21,10 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 )
 
-// 出力 HTML のメディアは「鍵が画面の引き方と一字一句同じ」でないと引けない。
-// 外れても例外は出ず、**出力 HTML がその画像を取りに通信する**（通信しない約束が破れる）。
+// 出力 HTML のメディアは「キーが画面側の探し方と一字一句同じ」でないと見つからない。
+// 外れても例外は出ず、**出力 HTML がその画像を取りに通信する**（通信しないという仕様が守られない）。
 
-// TestExportThumbQuery_MatchesClient は、サムネイルの鍵がクライアントの
+// TestExportThumbQuery_MatchesClient は、サムネイルのキーがクライアントの
 // build_media_url と同じ形であることを確認する。
 func TestExportThumbQuery_MatchesClient(t *testing.T) {
 	source, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "client", "classes", "use-idf-kyou-view.ts"))
@@ -38,7 +38,7 @@ func TestExportThumbQuery_MatchesClient(t *testing.T) {
 		`"?` + exportVideoThumbQuery + `"`,
 	} {
 		if !strings.Contains(client, want) {
-			t.Errorf("クライアントの build_media_url に %s が無い（鍵が食い違うと出力 HTML が通信する）", want)
+			t.Errorf("クライアントの build_media_url に %s が無い（キーが食い違うと出力 HTML が通信する）", want)
 		}
 	}
 }
@@ -56,7 +56,7 @@ func TestSplitIDFFileURL(t *testing.T) {
 		{"エスケープはそのまま渡す", "/files/RepA/%E3%81%82.jpg", "RepA", "%E3%81%82.jpg", true},
 		{"rep だけ", "/files/RepA/", "", "", false},
 		{"rel だけ", "/files/a.jpg", "", "", false},
-		{"別の接頭辞", "/api/get_kyous", "", "", false},
+		{"別のプレフィックス", "/api/get_kyous", "", "", false},
 		{"空", "", "", "", false},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -69,7 +69,7 @@ func TestSplitIDFFileURL(t *testing.T) {
 	}
 }
 
-// TestIsExportTextFile は、本文を焼き込む対象の判定がクライアントと同じであることを確認する。
+// TestIsExportTextFile は、本文を埋め込む対象の判定がクライアントと同じであることを確認する。
 // ずれると「画面には出るのに本文だけ空」になる。
 func TestIsExportTextFile(t *testing.T) {
 	for _, testCase := range []struct {
@@ -97,7 +97,7 @@ func TestIsExportTextFile(t *testing.T) {
 }
 
 // TestExportMediaContentType は data: URI に書く種別を確認する。
-// 引けないものを image/jpeg などに決め打ちすると、別の種別のファイルが壊れて表示される。
+// 種別が分からないものを image/jpeg などに決め打ちすると、別の種別のファイルが正しく表示されない。
 func TestExportMediaContentType(t *testing.T) {
 	for _, testCase := range []struct {
 		fileName string
@@ -119,7 +119,7 @@ func TestExportMediaContentType(t *testing.T) {
 	}
 }
 
-// TestExportPluginHTMLKey_MatchesClient は、プラグイン本文の鍵がクライアントの
+// TestExportPluginHTMLKey_MatchesClient は、プラグイン本文のキーがクライアントの
 // plugin_html_key と同じ形であることを確認する。
 // 外れても例外は出ず、本文が引けずに空で出る。
 func TestExportPluginHTMLKey_MatchesClient(t *testing.T) {
@@ -129,7 +129,7 @@ func TestExportPluginHTMLKey_MatchesClient(t *testing.T) {
 	}
 	// クライアント側は `${rep_name}\u0000${kyou_id}`
 	if !strings.Contains(string(source), `${rep_name}\u0000${kyou_id}`) {
-		t.Error("クライアントの plugin_html_key が変わっている（鍵が食い違うと本文が空で出る）")
+		t.Error("クライアントの plugin_html_key が変わっている（キーが食い違うと本文が空で出る）")
 	}
 	if got := exportPluginHTMLKey("RepA", "k1"); got != "RepA\x00k1" {
 		t.Errorf("exportPluginHTMLKey = %q, want %q", got, "RepA\x00k1")
@@ -139,7 +139,7 @@ func TestExportPluginHTMLKey_MatchesClient(t *testing.T) {
 // newExportMediaTestIDFRep は collectExportMedia のテスト用に実ファイルを載せた IDFDirRep を組む。
 //
 // サムネイルのキャッシュは gkill_options.CacheDir の下に書かれ、rep を作るときに読まれるので、先に一時ディレクトリへ向ける。
-// 向けないと既定の $HOME/gkill/caches（本番のホーム）の thumb_cache へテストの画像が書かれる。
+// 向けないとデフォルトの $HOME/gkill/caches（本番のホーム）の thumb_cache へテストの画像が書かれる。
 // 戻すのは rep を閉じたあと（t.Cleanup は登録の逆順に走る）。
 func newExportMediaTestIDFRep(t *testing.T, files map[string][]byte) (string, reps.IDFKyouRepository) {
 	t.Helper()
@@ -183,8 +183,8 @@ func tinyPNGBytes(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-// TestCollectExportMedia_ModesBudgetAndSidecar は、テキスト本文の焼き込み・メディア種別ごとのモード動作・
-// 予算超過時の dropped 印と警告・同梱フォルダ（sidecar）・読み込み失敗警告を確認する。
+// TestCollectExportMedia_ModesBudgetAndSidecar は、テキスト本文の埋め込み・メディア種別ごとのモード動作・
+// 容量の上限を超えたときの dropped と警告・同梱フォルダ（sidecar）・読み込み失敗警告を確認する。
 func TestCollectExportMedia_ModesBudgetAndSidecar(t *testing.T) {
 	ctx := context.Background()
 	pngData := tinyPNGBytes(t)
@@ -211,7 +211,7 @@ func TestCollectExportMedia_ModesBudgetAndSidecar(t *testing.T) {
 		}
 	}
 
-	t.Run("MediaModeNone でもテキスト本文は焼き込み、メディアは焼かない", func(t *testing.T) {
+	t.Run("MediaModeNone でもテキスト本文は埋め込み、メディアは埋め込まない", func(t *testing.T) {
 		payload := minimalExportPayload("none")
 		payload.IDFKyous = makeIDFs()
 		warnings, err := g.collectExportMedia(ctx, &req_res.ExportKyouHTMLRequest{
@@ -225,14 +225,14 @@ func TestCollectExportMedia_ModesBudgetAndSidecar(t *testing.T) {
 		}
 		entry, ok := payload.IDFTextContents["idf-txt"]
 		if !ok {
-			t.Fatal("MediaModeNone でもテキスト本文が焼き込まれるべき")
+			t.Fatal("MediaModeNone でもテキスト本文が埋め込まれるべき")
 		}
 		decoded, err := base64.StdEncoding.DecodeString(entry.BytesBase64)
 		if err != nil || string(decoded) != string(txtData) {
 			t.Errorf("decoded text = %q (err=%v), want %q", string(decoded), err, string(txtData))
 		}
 		if len(payload.Media) != 0 {
-			t.Errorf("MediaModeNone でメディアが焼かれている: %+v", payload.Media)
+			t.Errorf("MediaModeNone でメディアが埋め込まれている: %+v", payload.Media)
 		}
 	})
 
@@ -260,7 +260,7 @@ func TestCollectExportMedia_ModesBudgetAndSidecar(t *testing.T) {
 		}
 	})
 
-	t.Run("予算超過時は dropped 印が付き警告が出る", func(t *testing.T) {
+	t.Run("容量の上限を超えたときは dropped になり警告が出る", func(t *testing.T) {
 		payload := minimalExportPayload("budget")
 		payload.IDFKyous = []reps.IDFKyou{
 			{ID: "idf-pdf", TargetFile: "doc.pdf", FileURL: "/files/" + repName + "/doc.pdf"},
@@ -273,15 +273,15 @@ func TestCollectExportMedia_ModesBudgetAndSidecar(t *testing.T) {
 		if err != nil {
 			t.Fatalf("collectExportMedia failed: %v", err)
 		}
-		assertExportWarnings(t, warnings, "予算に収まらないため 1 件のメディア・添付ファイルを含めませんでした")
+		assertExportWarnings(t, warnings, "合計サイズの上限を超えるため 1 件のメディア・添付ファイルを含めませんでした")
 		dropped, ok := payload.Media["/files/"+repName+"/doc.pdf"]
 		if !ok || dropped.Kind != exportMediaKindDropped || dropped.Src != "" {
 			t.Errorf("dropped entry = %+v, want kind=%q src=\"\"", dropped, exportMediaKindDropped)
 		}
 	})
 
-	// サムネイルの鍵はクライアントの build_media_url と同じ `?thumb=400x400`。外れると出力 HTML が通信する
-	t.Run("MediaModeThumbnail は画像をサムネイルの鍵で焼き、原寸は焼かない", func(t *testing.T) {
+	// サムネイルのキーはクライアントの build_media_url と同じ `?thumb=400x400`。外れると出力 HTML が通信する
+	t.Run("MediaModeThumbnail は画像をサムネイルのキーで埋め込み、原寸は埋め込まない", func(t *testing.T) {
 		payload := minimalExportPayload("thumb")
 		payload.IDFKyous = []reps.IDFKyou{
 			{ID: "idf-img", TargetFile: "photo.png", FileURL: "/files/" + repName + "/photo.png", IsImage: true},
@@ -302,7 +302,7 @@ func TestCollectExportMedia_ModesBudgetAndSidecar(t *testing.T) {
 			t.Errorf("thumb entry = %+v (ok=%v), want thumb data URI under %q", thumb, ok, thumbKey)
 		}
 		if _, exist := payload.Media["/files/"+repName+"/photo.png"]; exist {
-			t.Error("サムネイルのみなのに原寸が焼かれている")
+			t.Error("サムネイルのみなのに原寸が埋め込まれている")
 		}
 	})
 }

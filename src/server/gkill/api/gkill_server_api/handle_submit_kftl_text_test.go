@@ -14,22 +14,22 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 )
 
-// submitKFTL は /api/submit_kftl_text を叩き、応答を返す。
+// submitKFTL は /api/submit_kftl_text を呼び出し、応答を返す。
 func submitKFTL(t *testing.T, tsURL, sessionID, kftlText, idempotencyKey string) req_res.SubmitKFTLTextResponse {
 	t.Helper()
 	_, res := submitKFTLWithStatus(t, tsURL, sessionID, kftlText, idempotencyKey)
 	return res
 }
 
-// submitKFTLWithStatus は /api/submit_kftl_text を叩き、HTTPステータスと応答を返す。
+// submitKFTLWithStatus は /api/submit_kftl_text を呼び出し、HTTPステータスと応答を返す。
 // 利用者の書き間違い(ERR000416)は 400 で返るため、ステータスも検証対象になる。
 func submitKFTLWithStatus(t *testing.T, tsURL, sessionID, kftlText, idempotencyKey string) (int, req_res.SubmitKFTLTextResponse) {
 	t.Helper()
 	return submitKFTLWithCreateApp(t, tsURL, sessionID, kftlText, idempotencyKey, "")
 }
 
-// submitKFTLWithCreateApp は create_app を指定して /api/submit_kftl_text を叩く。
-// 空なら要求から create_app キーが落ちる(omitempty)ので「無指定」の経路になる。
+// submitKFTLWithCreateApp は create_app を指定して /api/submit_kftl_text を呼び出す。
+// 空なら要求から create_app キーが省かれる(omitempty)ので「無指定」の経路になる。
 func submitKFTLWithCreateApp(t *testing.T, tsURL, sessionID, kftlText, idempotencyKey, createApp string) (int, req_res.SubmitKFTLTextResponse) {
 	t.Helper()
 	resp := postJSON(t, tsURL+"/api/submit_kftl_text", &req_res.SubmitKFTLTextRequest{
@@ -48,7 +48,7 @@ func submitKFTLWithCreateApp(t *testing.T, tsURL, sessionID, kftlText, idempoten
 	return resp.StatusCode, res
 }
 
-// countKmemosByContent は本文語句で /api/get_kyous を叩き件数を返す。
+// countKmemosByContent は本文語句で /api/get_kyous を呼び出して件数を返す。
 func countKmemosByContent(t *testing.T, tsURL, sessionID, word string) int {
 	t.Helper()
 	res := getKyousWithQuery(t, tsURL, sessionID, &find.FindQuery{Words: []string{word}})
@@ -58,20 +58,20 @@ func countKmemosByContent(t *testing.T, tsURL, sessionID, word string) int {
 	return len(res.Kyous)
 }
 
-// KFTL送信のサーバ側冪等キー(指摘 S3-wear)の end-to-end テスト。
+// KFTL送信の再送の重複をサーバ側で防ぐキー(指摘 S3-wear)の end-to-end テスト。
 //
 // ストア単体(kftl_idempotency_test.go)は markDone を直接呼ぶので通ってしまうが、
-// ハンドラが成功後に markDone を配線し忘れると冪等が no-op になる。この壊れ方は
-// ビルドも vet も素通しする(変数は alreadyDone 分岐で使われるので未使用にならない)ので、
-// 実際に2回叩いて「2回目が畳まれる」ことをここで固定する。
+// ハンドラが成功後に markDone を呼び忘れると重複を防げなくなる。この間違いは
+// ビルドでも vet でも見つからない(変数は alreadyDone 分岐で使われるので未使用にならない)ので、
+// 実際に2回呼び出して「2回目は登録されない」ことをここで確かめる。
 func TestHandleSubmitKFTLText_IdempotencyKey(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
 
 	sessionID := loginAndGetSession(t, tsURL, gkillAPI, "admin", regressionTestPasswordHash)
 
-	// 同じ冪等キー・同じ本文の再送は1回に畳まれ、元の created[] が replayed:true で返る。
-	t.Run("同じ冪等キーの再送は登録が1回に畳まれ、元の created を replayed:true で返す", func(t *testing.T) {
+	// 同じキー・同じ本文の再送は1回だけ登録され、元の created[] が replayed:true で返る。
+	t.Run("同じキーの再送は1回だけ登録され、元の created を replayed:true で返す", func(t *testing.T) {
 		const word = "idemkeyDedupWord"
 		res1 := submitKFTL(t, tsURL, sessionID, word, "wear-key-1")
 		if len(res1.Errors) > 0 {
@@ -87,28 +87,28 @@ func TestHandleSubmitKFTLText_IdempotencyKey(t *testing.T) {
 			t.Fatalf("1回目の登録後の件数 = %d, want 1", got)
 		}
 
-		// 同じキー・同じ本文でもう一度。成功で返るが登録は増えず、created は1回目の控え。
+		// 同じキー・同じ本文でもう一度。成功で返るが登録は増えず、created は1回目のもの。
 		res2 := submitKFTL(t, tsURL, sessionID, word, "wear-key-1")
 		if len(res2.Errors) > 0 {
 			t.Fatalf("2回目でエラー: %+v", res2.Errors)
 		}
 		if len(res2.Messages) == 0 {
-			t.Fatal("2回目が成功メッセージを返していない(畳まれた再送も成功で返すべき)")
+			t.Fatal("2回目が成功メッセージを返していない(登録しなかった再送も成功で返すべき)")
 		}
 		if !res2.Replayed {
-			t.Error("畳んだ再送が replayed=true でない（呼び出し側が「今回書いた」と誤読する）")
+			t.Error("登録しなかった再送が replayed=true でない（呼び出し側が「今回書いた」と誤読する）")
 		}
 		if len(res2.Created) != 1 || res2.Created[0].ID != res1.Created[0].ID || res2.Created[0].DataType != res1.Created[0].DataType {
-			t.Errorf("畳んだ再送の created = %+v, want 1回目と同じ %+v（応答を失った呼び出し側が ID を回収する経路）", res2.Created, res1.Created)
+			t.Errorf("登録しなかった再送の created = %+v, want 1回目と同じ %+v（応答を失った呼び出し側が ID を知るための経路）", res2.Created, res1.Created)
 		}
 		if got := countKmemosByContent(t, tsURL, sessionID, word); got != 1 {
-			t.Errorf("同じ冪等キーの再送後の件数 = %d, want 1(markDone 未配線なら2になる)", got)
+			t.Errorf("同じキーの再送後の件数 = %d, want 1(markDone を呼び忘れていると2になる)", got)
 		}
 	})
 
-	// 同じ冪等キーで別の本文は衝突。何も書かず 409 で返す（2026-09-19 まで「成功・created 空」で返し、
+	// 同じキーで別の本文はエラー。何も書かず 409 で返す（2026-09-19 まで「成功・created 空」で返し、
 	// 保存されていない本文にも成功メッセージが返っていた）。
-	t.Run("同じ冪等キーで別の本文は 409 で何も書かない", func(t *testing.T) {
+	t.Run("同じキーで別の本文は 409 で何も書かない", func(t *testing.T) {
 		const wordA, wordB = "idemkeyConflictWordA", "idemkeyConflictWordB"
 		res1 := submitKFTL(t, tsURL, sessionID, wordA, "wear-key-conflict")
 		if len(res1.Errors) > 0 {
@@ -133,8 +133,8 @@ func TestHandleSubmitKFTLText_IdempotencyKey(t *testing.T) {
 		}
 	})
 
-	// 別の冪等キーは意図的な再送として通す(畳まない)。
-	t.Run("別の冪等キーは別の登録になる", func(t *testing.T) {
+	// 別のキーは意図的な再送として通す(毎回登録する)。
+	t.Run("別のキーは別の登録になる", func(t *testing.T) {
 		const word = "idemkeyDistinctWord"
 		submitKFTL(t, tsURL, sessionID, word, "wear-key-A")
 		submitKFTL(t, tsURL, sessionID, word, "wear-key-B")
@@ -143,8 +143,8 @@ func TestHandleSubmitKFTLText_IdempotencyKey(t *testing.T) {
 		}
 	})
 
-	// 冪等キー無し(空文字)は毎回登録する。
-	t.Run("冪等キーが無ければ毎回登録される", func(t *testing.T) {
+	// キー無し(空文字)は毎回登録する。
+	t.Run("キーが無ければ毎回登録される", func(t *testing.T) {
 		const word = "idemkeyNoKeyWord"
 		submitKFTL(t, tsURL, sessionID, word, "")
 		submitKFTL(t, tsURL, sessionID, word, "")
@@ -157,8 +157,8 @@ func TestHandleSubmitKFTLText_IdempotencyKey(t *testing.T) {
 // SubmitKFTLTextResponse.Created(2026-08-24 追加)のハンドラ層テスト。
 //
 // kftl パッケージ側(kftl_statement_test.go)は KFTLCreatedRecord を直接見るが、
-// 「応答DTOへ写して返す」配線(toSubmitKFTLTextCreated と response.Created への代入)は
-// ハンドラにしかなく、落としてもコンパイルは通る。実際にHTTPで叩いて
+// 「応答DTOへコピーして返す」処理(toSubmitKFTLTextCreated と response.Created への代入)は
+// ハンドラにしかなく、書き忘れてもコンパイルは通る。実際にHTTPで呼び出して
 // created が応答に載ることをここで固定する。
 func TestHandleSubmitKFTLText_CreatedRecords(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
@@ -247,7 +247,7 @@ func TestHandleSubmitKFTLText_CreatedRecords(t *testing.T) {
 		}
 	})
 
-	// 冪等キーで畳んだ再送が元の created を replayed:true で返すことは
+	// 同じキーで登録しなかった再送が元の created を replayed:true で返すことは
 	// TestHandleSubmitKFTLText_IdempotencyKey の1つ目のサブテストが固定している（ここには重ねない）。
 
 	// related_time は保存層と同じ秒精度。丸めないと Windows の時計解像度で 7 桁の小数秒が
@@ -295,7 +295,7 @@ func TestHandleSubmitKFTLText_CreatedIsEmptyArrayOnFailure(t *testing.T) {
 // GetMisByTXID が SELECT を表の列順（CREATE_USER, CREATE_DEVICE）で書き、Scan は
 // (CreateDevice, CreateUser) の順で受けていたため、temp rep → CommitTx を通る KFTL の Mi だけ
 // 利用者名が端末名として確定していた（Web の add_mi は temp rep を通らないので正常）。
-// 同じ送信の kmemo（temp rep の列順が正しい）と突き合わせることで、端末名の実値を知らずに固定する。
+// 同じ送信の kmemo（temp rep の列順が正しい）と比較することで、端末名の実際の値を知らなくても確かめられる。
 func TestHandleSubmitKFTLText_MiAuditFieldsAreNotSwapped(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -340,7 +340,7 @@ func TestHandleSubmitKFTLText_MiAuditFieldsAreNotSwapped(t *testing.T) {
 
 	kmemo, mi := kmemoRes.KmemoHistories[0], miRes.MiHistories[0]
 	if kmemo.CreateUser != "admin" {
-		t.Fatalf("kmemo の create_user = %q, want admin（比較の基準が壊れている）", kmemo.CreateUser)
+		t.Fatalf("kmemo の create_user = %q, want admin（比較の基準が間違っている）", kmemo.CreateUser)
 	}
 	if mi.CreateUser != kmemo.CreateUser {
 		t.Errorf("mi の create_user = %q, want %q（kmemo と同じ利用者）", mi.CreateUser, kmemo.CreateUser)
@@ -356,9 +356,9 @@ func TestHandleSubmitKFTLText_MiAuditFieldsAreNotSwapped(t *testing.T) {
 // 入力ミス行を含む本文の応答のハンドラ層テスト(2巡目の指摘への対応の固定)。
 //
 // 2026-08-24 までは気分値の打ち間違いもDB障害も同じ ERR000351(500) + 定型文1本に
-// 畳まれていた。kftl パッケージ側は行番号つきで全行ぶん集めることを固定済みだが、
-// 「HTTP 400 へ落とす・不正行ごとに ERR000416 を積む・多言語メッセージへ行情報を挟む」
-// 配線はハンドラ(CollectKFTLInputErrors の分岐と formatKFTLInputErrorMessage)にしかない。
+// まとめられていた。kftl パッケージ側は行番号つきで全行ぶん集めることを確認済みだが、
+// 「HTTP 400 にする・不正行ごとに ERR000416 を積む・多言語メッセージへ行情報を挟む」
+// 処理はハンドラ(CollectKFTLInputErrors の分岐と formatKFTLInputErrorMessage)にしかない。
 func TestHandleSubmitKFTLText_InvalidInputLines(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -387,7 +387,7 @@ func TestHandleSubmitKFTLText_InvalidInputLines(t *testing.T) {
 	if msg := res.Errors[1].ErrorMessage; !strings.Contains(msg, `(line 7: "abc")`) {
 		t.Errorf("2件目のメッセージに行情報が無い: %q", msg)
 	}
-	// MessageID から locale(en) の文言が引き当てられている(定型文への畳み込みではない)。
+	// MessageID から locale(en) の文言が引き当てられている(定型文1本ではない)。
 	if msg := res.Errors[0].ErrorMessage; !strings.Contains(msg, "Mood value is out of range") {
 		t.Errorf("1件目のメッセージが多言語文言を引いていない: %q", msg)
 	}
@@ -407,9 +407,9 @@ func TestHandleSubmitKFTLText_InvalidInputLines(t *testing.T) {
 // 繰り返し「？？」で実際に書き込まれる時刻の年チェック（Wear / MCP が通る Go 経路）。
 //
 // Web の打刻（ーち）が 2083 年で登録された事故は、kftl パッケージ側の
-// テストが「件数」しか見ていなかったので素通りした。ここでは HTTP で送って型別 API で
+// テストが「件数」しか見ていなかったので見逃された。ここでは HTTP で送って型別 API で
 // 引き直し、**書き込まれた値**を年まで見る。時刻のみの行は送信日の日付で補完されるが、
-// 起点 2026-09-07 から暦日数でずらすので、いつ実行しても同じ日付に着地する。
+// 起点 2026-09-07 から暦日数でずらすので、いつ実行しても同じ日付になる。
 func TestHandleSubmitKFTLText_RepeatWritesShiftedTimes(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -461,7 +461,7 @@ func TestHandleSubmitKFTLText_RepeatWritesShiftedTimes(t *testing.T) {
 	})
 
 	// 支出ブロックの `？`行の時刻はタグにも乗る。doBaseRequest が埋め込み基底の GetRelatedTime を
-	// 引いていた頃は Nlog の override（ブロック共有の時刻）が効かず、タグだけ「今」で書かれていた
+	// 使っていた頃は Nlog の override（ブロック共有の時刻）が働かず、タグだけ「今」で書かれていた
 	// （TS は override に届くので Web と Wear / MCP で結果が違っていた）。
 	t.Run("支出の関連時刻がタグにも乗る", func(t *testing.T) {
 		text := "ーん\nrepeatWiredShop\nrepeatWiredItem\n200\n。repeatWiredTag\n？2026-09-07 12:00"
@@ -507,8 +507,8 @@ func getKmemoApps(t *testing.T, tsURL, sessionID, id string) (string, string) {
 //
 // Wear companion は "gkill_wear" を送って手打ちのメモ帳と区別する。2026-09-11 までは
 // ハンドラが "gkill_kftl" を固定で渡していて、ウォッチからつけた記録を後から絞る手段が無かった。
-// 無指定（MCP と旧 companion）は従来どおり "gkill_kftl" に落ちる —— ここが崩れると
-// 既存の記録と新しい記録の値が割れるので、既定値も同時に固定する。
+// 無指定（MCP と旧 companion）は従来どおり "gkill_kftl" になる —— ここが変わると
+// 既存の記録と新しい記録の値が食い違うので、デフォルト値も同時に確かめる。
 func TestHandleSubmitKFTLText_CreateApp(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -542,10 +542,10 @@ func TestHandleSubmitKFTLText_CreateApp(t *testing.T) {
 		}
 		createApp, updateApp := getKmemoApps(t, tsURL, sessionID, res.Created[0].ID)
 		if createApp != "gkill_kftl" {
-			t.Errorf("create_app = %q, want gkill_kftl (無指定の既定値)", createApp)
+			t.Errorf("create_app = %q, want gkill_kftl (無指定のデフォルト値)", createApp)
 		}
 		if updateApp != "gkill_kftl" {
-			t.Errorf("update_app = %q, want gkill_kftl (無指定の既定値)", updateApp)
+			t.Errorf("update_app = %q, want gkill_kftl (無指定のデフォルト値)", updateApp)
 		}
 	})
 
@@ -586,7 +586,7 @@ func countKyousByDataType(t *testing.T, tsURL, sessionID, dataType string) int {
 // 保存マーカー「！」で保存したときの、内容の無い記録（ADR-0508）。
 //
 // Web のメモ帳はマーカー行を含めたまま送る。2026-09-15 まで generateKFTLLines がマーカー行を
-// 「次の行」に入れたまま break していたので、`ーち`+「！」は requireNextLineText を素通りして
+// 「次の行」に入れたまま break していたので、`ーち`+「！」は requireNextLineText の検査に引っかからず
 // タイトル空のまま DoRequest に届き、200「保存しました」でタブが閉じて何も残らなかった
 // （`ーら`+「！」は**気分値0が1件書かれ**、`ーか`+「！」は 500 だった）。
 // 利用者の報告（「`ーち` で内容を入力しなくてもエラーにならない」）の再現そのもの。
@@ -660,7 +660,7 @@ func TestHandleSubmitKFTLText_SaveMarkerAfterBarePrefixIsInputError(t *testing.T
 
 // 打刻終了（ーえ / ーたえ 系）の**対象の決め方**のハンドラ層テスト（利用者報告。ADR-0509）。
 //
-// 2026-09-15 の Go 寄せ（ADR-0507）まで Web は get_kyous の並び（開始時刻降順・削除済み除外）に乗って
+// 2026-09-15 の Go への移行（ADR-0507）まで Web は get_kyous の並び（開始時刻降順・削除済み除外）をそのまま使い
 // 常に最新の1件を終えていたが、Go は TimeIsReps.FindTimeIs の不定順（map 由来）の先頭を取っていた。
 // 同じタグを持つ終え忘れが N 件あると、いま走っている1件に当たる確率が 1/N で、削除済みの打刻に
 // 終了を書くこともあった。既存の TimeIsEndByTagIfExist_WithMatch は「エラーが出ない」しか見ておらず、
@@ -708,7 +708,7 @@ func TestHandleSubmitKFTLText_TimeIsEndTargetsLatestRunning(t *testing.T) {
 				})
 				resp.Body.Close()
 			}
-			// markDeleted は打刻を削除済みにする（版を1つ足す。終了時刻は無いまま）。
+			// markDeleted は打刻を削除済みにする（バージョンを1つ足す。終了時刻は無いまま）。
 			markDeleted := func(t *testing.T, id, title string, start time.Time) {
 				t.Helper()
 				resp := postJSON(t, tsURL+"/api/update_timeis", &req_res.UpdateTimeisRequest{
@@ -899,7 +899,7 @@ func TestHandleSubmitKFTLText_TimeIsEndTargetsLatestRunning(t *testing.T) {
 }
 
 // 要求の create_device は書き込まれた記録の create_device / update_device にだけ載る（MCP は "mcp" を送る）。
-// 無指定なら従来どおりサーバの端末名。temp rep のキーや冪等キーには使わないので、確定（CommitTx）も通る。
+// 無指定なら従来どおりサーバの端末名。temp rep のキーや再送の重複を防ぐキーには使わないので、確定（CommitTx）も通る。
 func TestHandleSubmitKFTLText_CreateDevice(t *testing.T) {
 	tsURL, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()

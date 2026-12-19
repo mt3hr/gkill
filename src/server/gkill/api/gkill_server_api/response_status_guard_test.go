@@ -9,14 +9,14 @@ import (
 )
 
 // JSONを返すハンドラは「defer の中で response をエンコードする」形で書かれていて、
-// その1箇所が唯一の書き込み点になっている。HTTPステータスはそこより前に書かないと効かない
+// その1箇所が唯一の書き込み点になっている。HTTPステータスはそこより前に書かないと反映されない
 // (本文を1バイト書いた時点でnet/httpが200を確定させる)。
 //
 // つまり新しいハンドラを既存のコピペで作ると、writeErrorStatus の1行だけが抜けて
 // **そのエンドポイントだけ、異常時も200を返す状態に戻る**。エラーは errors 配列に
 // 入っているので画面は普段どおり動き、気付く手立てが無い。
 //
-// そこでソースを走査して、エンコード行の直前に writeErrorStatus があることを機械的に確認する。
+// そこでソースをスキャンして、エンコード行の直前に writeErrorStatus があることを自動で確認する。
 
 // canonicalEncode はJSONハンドラ共通のエンコード行。
 const canonicalEncode = "err := json.NewEncoder(w).Encode(response)"
@@ -37,7 +37,7 @@ var statusExemptHandlers = map[string]string{
 // TestAllJSONHandlersWriteErrorStatus は、全ハンドラのエンコード行の直前に
 // writeErrorStatus があることを確認する。
 //
-// **落ちたら、ハンドラを足したのに writeErrorStatus の1行を入れていない。**
+// **失敗したら、ハンドラを足したのに writeErrorStatus の1行を入れていない。**
 // defer の中の json.NewEncoder(w).Encode(response) の直前へ
 // writeErrorStatus(r.Context(), w, response.Errors) を足すこと。
 func TestAllJSONHandlersWriteErrorStatus(t *testing.T) {
@@ -46,7 +46,7 @@ func TestAllJSONHandlersWriteErrorStatus(t *testing.T) {
 		t.Fatalf("glob: %v", err)
 	}
 	if len(files) == 0 {
-		t.Fatal("handle_*.go が1つも見つからない（テストの置き場所が変わった可能性がある）")
+		t.Fatal("handle_*.go が1つも見つからない（テストの場所が変わった可能性がある）")
 	}
 
 	checked := 0
@@ -84,16 +84,16 @@ func TestAllJSONHandlersWriteErrorStatus(t *testing.T) {
 		checked++
 	}
 
-	// 走査そのものが空振りしていないことを確かめる（グロブやファイル名の規約が変わったとき用）。
+	// スキャンの対象が0件になっていないことを確かめる（グロブやファイル名の規約が変わったとき用）。
 	if checked < 80 {
-		t.Errorf("検査できたハンドラが %d 本しか無い。ハンドラの命名か置き場所が変わった可能性がある", checked)
+		t.Errorf("検査できたハンドラが %d 本しか無い。ハンドラの命名か場所が変わった可能性がある", checked)
 	}
 }
 
 // TestStatusExemptHandlersExist は免除リストのファイルが実在することを確認する。
 //
 // 免除リストに存在しないファイル名が残っていると、リネームで検査を外れたハンドラを
-// 見逃す。ファイルを消したり改名したりしたときにここで気付ける。
+// 見逃す。ファイルを消したりリネームしたりしたときにここで気付ける。
 func TestStatusExemptHandlersExist(t *testing.T) {
 	for file, reason := range statusExemptHandlers {
 		if _, err := os.Stat(file); err != nil {
@@ -113,7 +113,7 @@ func TestMiddlewaresWriteStatusWithJSONBody(t *testing.T) {
 	// 直に json.NewEncoder(w).Encode(...) を書くとステータスを書き忘れられるので、
 	// 必ず writeGkillErrorResponse を通す。
 	rawEncode := regexp.MustCompile(`json\.NewEncoder\(w\)\.Encode\(`)
-	// 逆に、素の w.WriteHeader(...) は本文なしでステータスだけを返す書き方。
+	// 逆に、単独の w.WriteHeader(...) は本文なしでステータスだけを返す書き方。
 	// readAuthBody の 413/500 が実際にこの形で書かれていて（2026-08-24 に修正）、
 	// 上の2検査では検出できなかった。ステータスも本文も writeGkillErrorResponse に任せること。
 	rawWriteHeader := regexp.MustCompile(`w\.WriteHeader\(`)

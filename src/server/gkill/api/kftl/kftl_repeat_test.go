@@ -122,7 +122,7 @@ func TestParseRepeatAddIfExists(t *testing.T) {
 	for _, in := range []string{"", "  ", "no", "NO", "いいえ"} {
 		got, err := parseRepeatAddIfExists(in)
 		if err != nil || got {
-			t.Errorf("%q: 既定は追加しない (got=%v err=%v)", in, got, err)
+			t.Errorf("%q: デフォルトは追加しない (got=%v err=%v)", in, got, err)
 		}
 	}
 	for _, in := range []string{"yes", "YES", "はい"} {
@@ -197,7 +197,7 @@ func TestOccurrencesOf(t *testing.T) {
 		})
 	})
 
-	t.Run("毎日。アンカーが起点より前なら当日は落ちる", func(t *testing.T) {
+	t.Run("毎日。アンカーが起点より前なら当日は含まない", func(t *testing.T) {
 		got := helperOccurrences(t, "毎日", 3, ymdhm(2026, 9, 2, 8, 0), origin)
 		assertTimes(t, got, []time.Time{
 			ymdhm(2026, 9, 3, 8, 0), ymdhm(2026, 9, 4, 8, 0), ymdhm(2026, 9, 5, 8, 0),
@@ -287,7 +287,7 @@ func TestOccurrencesOf_Until(t *testing.T) {
 	assertTimes(t, got, []time.Time{ymdhm(2026, 9, 4, 18, 0), ymdhm(2026, 9, 11, 18, 0)})
 }
 
-// 上限は黙って切り詰めず入力エラーにする（部分確定するので大量生成の途中失敗が痛い）。
+// 上限を超えたら、切り詰めずに入力エラーにする（部分確定するので大量生成の途中失敗が痛い）。
 func TestOccurrencesOf_LimitExceeded(t *testing.T) {
 	origin := ymdhm(2026, 9, 2, 10, 0)
 	cond, err := parseRepeatCondition("毎日")
@@ -425,7 +425,7 @@ func TestExpand_MiRepeatShiftsAllDateFieldsTogether(t *testing.T) {
 			t.Errorf("[%d] 期限 = %v, want %v", i, mis[i].limitTime, w.limit)
 		}
 	}
-	// タイトル・板名は全回に引き継がれる。IDは回ごとに別
+	// タイトル・ボード名は全回に引き継がれる。IDは回ごとに別
 	if mis[0].RequestID == mis[1].RequestID {
 		t.Error("複製が同じIDを持っている")
 	}
@@ -619,7 +619,7 @@ func TestExpand_RelatedTimeTypesShiftTogether(t *testing.T) {
 
 // 支出ブロックの `？`行の時刻は、複製でもタグ・テキストに使う関連時刻（GetRelatedTime の override）に乗る。
 // doBaseRequest が埋め込み基底の GetRelatedTime を引いていた頃は override が効かず、
-// タグ・テキストだけ「今」で書かれていた。引数で渡す配線そのものは構造体からは見えないので、
+// タグ・テキストだけ「今」で書かれていた。引数で渡していることは構造体からは見えないので、
 // 書き込みまで通した検証は gkill_server_api の TestHandleSubmitKFTLText_RepeatWritesShiftedTimes にある
 func TestExpand_NlogRepeatKeepsBlockTimeForTags(t *testing.T) {
 	text := "ーん\nスーパー\n牛乳\n200\n。食費\n？2026-09-07 12:00\n？？\n金\n3\n？？"
@@ -658,7 +658,7 @@ func TestExpand_UnclosedRepeatStillExpands(t *testing.T) {
 	}
 }
 
-// 4行を書き終えたあとの位置は受け皿。空行は見逃してブロックの中に留まるので、
+// 4行を書き終えたあとの位置は余分な行の扱い。空行は許してブロックの中に留まるので、
 // 空行を挟んでから閉じても件数は変わらない（クライアントはこの位置に「**********」の行ラベルを出す）。
 func TestExpand_RepeatBlankLineAfterFieldsIsIgnored(t *testing.T) {
 	text := "今日の日記\n？？\n毎日\n3\nno\n2026-09-10\n\n？？"
@@ -705,13 +705,13 @@ func TestExpand_MiWithoutDateFieldIsError(t *testing.T) {
 	assertInputErrorID(t, err, "KFTL_REPEAT_NO_DATE_FIELD_MESSAGE_TITLE")
 }
 
-// 4行を書き終えたあとは閉じる行しか来られない（飲み込むと本文が繰り返し指定に化ける）。
+// 4行を書き終えたあとは閉じる行しか来られない（飲み込むと本文が繰り返し指定として扱われる）。
 func TestApply_RepeatBlockWithExtraLineIsError(t *testing.T) {
 	_, err := helperExpand(t, "今日の日記\n？？\n毎日\n3\nno\n2026-09-10\nゴミ\n？？")
 	assertInputErrorID(t, err, "KFTL_REPEAT_NOT_CLOSED_MESSAGE_TITLE")
 }
 
-// 「？？ 金 3」は関連時刻行へ流さず、記号の書き方の行エラーにする。
+// 「？？ 金 3」は関連時刻行として扱わず、記号の書き方の行エラーにする。
 func TestApply_RepeatWithArgumentOnSameLineIsError(t *testing.T) {
 	_, err := helperExpand(t, "今日の日記\n？？ 金 3")
 	assertInputErrorID(t, err, "KFTL_PREFIX_MUST_BE_ALONE_ON_LINE_MESSAGE_TITLE")
@@ -768,7 +768,7 @@ type repeatMockRequest struct {
 
 func (r *repeatMockRequest) DoRequest(_ context.Context) error { return nil }
 
-// ValidateContent も基底に既定実装が無い（書き忘れをコンパイルで捕まえるため）ので、モックにも要る。
+// ValidateContent も基底にデフォルト実装が無い（書き忘れをコンパイルエラーで見つけるため）ので、モックにも要る。
 func (r *repeatMockRequest) ValidateContent() error { return nil }
 
 func (r *repeatMockRequest) CloneForRepeat(newRequestID string, dayShift int) KFTLRequest {
@@ -809,7 +809,7 @@ func helperRepeatMock(t *testing.T, id string, anchor time.Time, existing map[in
 	return requestMap.All()
 }
 
-// 既定（3行目 no）は既にある回を飛ばす。同じテキストを何度送っても増えない。
+// デフォルト（3行目 no）は既にある回は作らない。同じテキストを何度送っても増えない。
 func TestExpand_SkipsOccurrencesThatAlreadyExist(t *testing.T) {
 	anchor := ymdhm(2026, 9, 2, 18, 0)
 	existing := map[int64]struct{}{ymdhm(2026, 9, 11, 18, 0).Unix(): {}}
@@ -823,13 +823,13 @@ func TestExpand_SkipsOccurrencesThatAlreadyExist(t *testing.T) {
 			t.Errorf("[%d] = %v, want %v", i, rt, want[i])
 		}
 	}
-	// 元のIDを引き継ぐのは「実際に作る最初の1件」。先頭の回が飛んでも引き継がれる
+	// 元のIDを引き継ぐのは「実際に作る最初の1件」。先頭の回が省かれても引き継がれる
 	if got[0].GetRequestID() != "mock-1" {
 		t.Errorf("先頭のID = %q, want mock-1", got[0].GetRequestID())
 	}
 }
 
-// 先頭の回が飛ばされても、作られた1件目が元のIDを引き継ぐ。
+// 先頭の回が省かれても、作られた1件目が元のIDを引き継ぐ。
 func TestExpand_FirstCreatedKeepsOriginalIDEvenIfEarlierSkipped(t *testing.T) {
 	anchor := ymdhm(2026, 9, 2, 18, 0)
 	existing := map[int64]struct{}{ymdhm(2026, 9, 4, 18, 0).Unix(): {}}
@@ -855,7 +855,7 @@ func TestExpand_AddIfExistsCreatesAll(t *testing.T) {
 	}
 }
 
-// 全部の回が既にあれば0件。再送しても増えないという冪等性の下限。
+// 全部の回が既にあれば0件。再送しても増えないことの、いちばん極端な場合。
 func TestExpand_AllOccurrencesExistProducesNothing(t *testing.T) {
 	anchor := ymdhm(2026, 9, 2, 18, 0)
 	existing := map[int64]struct{}{
@@ -868,7 +868,7 @@ func TestExpand_AllOccurrencesExistProducesNothing(t *testing.T) {
 	}
 }
 
-// アンカーの見方が既存判定と展開でずれると噛み合わない。同じ順序であることを固定する。
+// アンカーの選び方が既存判定と展開で違うと、既存の記録を見つけられない。同じ順序であることを確かめる。
 func TestScheduleAnchorOfMatchesMiAnchor(t *testing.T) {
 	start := ymdhm(2026, 9, 4, 9, 0)
 	end := ymdhm(2026, 9, 4, 10, 0)

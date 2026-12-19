@@ -320,7 +320,7 @@ func (m MiRepositories) Close(ctx context.Context) error {
 	// 並列処理
 	for _, rep := range reps {
 		err := threads.Go(ctx, wg, func() {
-			// クロージャの外の err に書くと全goroutineが同じ変数を書き潰す (go test -race で落ちる)
+			// クロージャの外の err に書くと全goroutineが同じ変数を上書きし合う (go test -race で失敗する)
 			err := rep.Close(ctx)
 			if err != nil {
 				errch <- err
@@ -353,7 +353,7 @@ errloop:
 
 func (m MiRepositories) FindMi(ctx context.Context, query *find.FindQuery) ([]Mi, error) {
 	// IDを渡されすぎているときは分割して検索する。理由はmaxIDsPerFindQueryを参照。
-	// MiのSQLは5射影のUNIONでIDリストを5回展開するので、ここが最初に上限へ当たる。
+	// MiのSQLは5種類の SELECT の UNIONでIDリストを5回展開するので、ここが最初に上限に達する。
 	return findChunkedByIDs(ctx, query, m.findMi)
 }
 

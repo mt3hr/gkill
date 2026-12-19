@@ -109,7 +109,7 @@ func TestZipCacheFileServeIsolatesUsers(t *testing.T) {
 	aliceSession := addZipCacheTestUser(t, gkillAPI, "alice")
 	bobSession := addZipCacheTestUser(t, gkillAPI, "bob")
 
-	// 両者とも同じrep名を使う。rep名の照合だけでは分離できないことを踏まえた構成
+	// 両者とも同じrep名を使う。rep名の比較だけでは区別できないことを踏まえた構成
 	const repName = "photos"
 	alicePath := writeZipCacheFile(t, "alice", repName, "aaaaaaaa", "secret.txt", "alice's secret")
 	bobPath := writeZipCacheFile(t, "bob", repName, "bbbbbbbb", "secret.txt", "bob's secret")
@@ -182,7 +182,7 @@ func TestZipCacheFileServeIsolatesUsers(t *testing.T) {
 		}
 	})
 
-	t.Run("知らないセッションIDは拒否", func(t *testing.T) {
+	t.Run("存在しないセッションIDは拒否", func(t *testing.T) {
 		resp := getZipCache(t, ts, alicePath, GenerateNewID())
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusForbidden {
@@ -235,7 +235,7 @@ func (c userContentHeaderCase) requestName() string {
 	return c.fileName
 }
 
-// assertUserContentSecurityHeaders は1件の応答のヘッダを表の行と突き合わせる。
+// assertUserContentSecurityHeaders は1件の応答のヘッダを表の行と比較する。
 func assertUserContentSecurityHeaders(t *testing.T, resp *http.Response, c userContentHeaderCase) {
 	t.Helper()
 	if resp.StatusCode != http.StatusOK {
@@ -351,7 +351,7 @@ func TestBuildZipEntriesMediaFlags(t *testing.T) {
 		"photo.png": {isImage: true},
 		"note.txt":  {isText: true},
 		// .ts はTypeScriptとMPEG-TSの両方に該当する既知の重複。
-		// クライアントはテンプレートの分岐順（is_text優先）でテキストビューワーに寄せている
+		// クライアントはテンプレートの分岐順（is_text優先）でテキストビューワーで開く
 		"script.ts":     {isText: true, isVideo: true},
 		"archive.bin":   {},
 		"sub":           {isDir: true},

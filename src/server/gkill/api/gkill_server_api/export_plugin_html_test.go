@@ -13,7 +13,7 @@ import (
 
 // TestCollectExportPluginHTML_SkipsWhenDisabledOrNoPlugins は、
 // IncludePluginContent が false のときや対象プラグインが存在しないときに
-// プラグイン本文を焼き込まず警告も出さないことを確認する。
+// プラグイン本文を埋め込まず警告も出さないことを確認する。
 func TestCollectExportPluginHTML_SkipsWhenDisabledOrNoPlugins(t *testing.T) {
 	_, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
@@ -34,7 +34,7 @@ func TestCollectExportPluginHTML_SkipsWhenDisabledOrNoPlugins(t *testing.T) {
 		}
 	})
 
-	t.Run("通常 rep の Kyou や既に焼き込み済みの鍵はスキップされる", func(t *testing.T) {
+	t.Run("通常 rep の Kyou や既に埋め込み済みのキーはスキップされる", func(t *testing.T) {
 		payload := minimalExportPayload("plugin-non-plugin-rep")
 		payload.Kyous = []reps.Kyou{
 			{ID: "k1", RepName: "Kmemo_Test"},
@@ -48,7 +48,7 @@ func TestCollectExportPluginHTML_SkipsWhenDisabledOrNoPlugins(t *testing.T) {
 			t.Errorf("unexpected warnings: %v", warnings)
 		}
 		if got := payload.PluginHTML[exportPluginHTMLKey("AlreadyBaked", "k2")]; got != "<p>existing</p>" {
-			t.Errorf("既存の焼き込みが上書きされた: %q", got)
+			t.Errorf("既存の埋め込みが上書きされた: %q", got)
 		}
 		if _, exist := payload.PluginHTML[exportPluginHTMLKey("Kmemo_Test", "k1")]; exist {
 			t.Error("プラグイン由来でない記録に PluginHTML が入っている")
@@ -61,12 +61,12 @@ func TestCollectExportPluginHTML_SkipsWhenDisabledOrNoPlugins(t *testing.T) {
 // 問い合わせの失敗が warning のメッセージ（MSG000096）で返ることを確認する。
 //
 // provides に kc・timeis などを宣言したプラグインの記録は native の型別ビューで描かれ、本文を引かない。
-// そこへ問い合わせると直列のスロットを無駄に使い、SDK の既定の本文（ID だけ）を焼き込むことになる。
+// そこへ問い合わせると1件ずつしか処理できない枠を無駄に使い、SDK のデフォルトの本文（ID だけ）を埋め込むことになる。
 func TestCollectExportPluginHTML_AsksOnlyPluginKindKyous(t *testing.T) {
 	_, gkillAPI, cleanup := setupTestRouterWithRepos(t)
 	defer cleanup()
-	// PluginManager は利用者の初回の GetRepositories で走査するので、manifest はその前に置く。
-	// 置き場は setupTestGkillServerAPI が GKILL_HOME ごと向けた一時ホーム（先に別の場所へ向けても上書きされる）
+	// PluginManager は利用者の初回の GetRepositories でスキャンするので、manifest はその前に置く。
+	// 置く場所は setupTestGkillServerAPI が GKILL_HOME ごと向けた一時ホーム（先に別の場所へ向けても上書きされる）
 	const pluginName = "unstartable_export_plugin"
 	writeUnstartablePluginManifest(t, gkill_options.GkillHomeDir, "admin", pluginName)
 	ctx := context.Background()
@@ -117,12 +117,12 @@ func TestCollectExportPluginHTML_AsksOnlyPluginKindKyous(t *testing.T) {
 			t.Errorf("warning message = %q", warnings[0].Message)
 		}
 		if len(payload.PluginHTML) != 0 {
-			t.Errorf("読めなかった本文が焼かれている: %+v", payload.PluginHTML)
+			t.Errorf("読めなかった本文が埋め込まれている: %+v", payload.PluginHTML)
 		}
 	})
 }
 
-// TestIsBuiltinKyouDataType は射影名（mi_check / timeis_end / mirekyou_limit）も組み込みとして扱うことを確認する。
+// TestIsBuiltinKyouDataType は mi_check / timeis_end / mirekyou_limit のような data_type も組み込みとして扱うことを確認する。
 // mirekyou_ を mi_ より先に判定しないと、リポストタスクが Mi として扱われる（payloadKindOfDataType と同じ順序の罠）。
 func TestIsBuiltinKyouDataType(t *testing.T) {
 	for _, dataType := range []string{"kmemo", "kc", "urlog", "nlog", "lantana", "rekyou", "idf", "git_commit_log",

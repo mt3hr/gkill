@@ -3,9 +3,9 @@ package api
 // find_filter_helpers.go のヘルパの回帰テスト。
 //
 // collectFromRepos は複数リポジトリへ並列にfnを投げて結果を集約する。
-// 失敗したリポジトリのエラーは errors.Join でまとめて返す契約で、
-// 「最初の1件だけ返す」形にすると、どのリポジトリが落ちたのか分からなくなる
-// （同じ検索で複数repが落ちるのは珍しくない）。
+// 失敗したリポジトリのエラーは errors.Join でまとめて返す仕様で、
+// 「最初の1件だけ返す」形にすると、どのリポジトリが失敗したのか分からなくなる
+// （同じ検索で複数repが失敗するのは珍しくない）。
 //
 // inclusiveTimeIntervalIndex は両端を含む区間の集合。区間をマージしてから
 // 二分探索で判定するので、「境界ちょうど」「接する区間の結合」「終端なし」
@@ -43,7 +43,7 @@ func intervalTestTime(hour int) time.Time {
 	return time.Date(2026, 8, 13, hour, 0, 0, 0, time.UTC)
 }
 
-// 重なる区間・接する区間が畳まれ、両端と終端なしが正しく判定されること
+// 重なる区間・接する区間がまとめられ、両端と終端なしが正しく判定されること
 func TestInclusiveTimeIntervalIndex_MergesOverlapsAndIncludesBothEnds(t *testing.T) {
 	end11 := intervalTestTime(11)
 	end12 := intervalTestTime(12)

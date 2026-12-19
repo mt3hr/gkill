@@ -1,6 +1,6 @@
 package reps
 
-// rep名の照合では守れない理由（rep名は利用者間で一意でない）:
+// rep名の比較では防げない理由（rep名は利用者間で一意でない）:
 // documents/adr/0705-per-user-derived-cache-dir.md
 
 import (
@@ -37,13 +37,13 @@ const noUserCacheDirName = "_nouser"
 // rep名だけで分けるとキャッシュが混ざる。利用者IDを1階層挟んで分離する。
 //
 // HTTP配信を伴わない経路（idfサブコマンド等）は userID を持たないので、
-// 実在する利用者と衝突しない固定名へ寄せる。
+// 実在する利用者と衝突しない固定名にまとめる。
 func derivedCacheDirForUser(cacheName string, userID string, contentDir string) string {
 	dirName := userID
 	if !isSingleSafePathElement(dirName) {
 		dirName = noUserCacheDirName
 	}
-	// ".." 除去。直前の検証で弾いているため実行時には常にno-opだが、
+	// ".." 除去。直前の検証で拒否しているため実行時には常にno-opだが、
 	// CodeQL の path-injection はこの形しか値サニタイザとして認識しない。
 	dirName = strings.ReplaceAll(dirName, "..", "")
 
@@ -54,12 +54,12 @@ func derivedCacheDirForUser(cacheName string, userID string, contentDir string) 
 }
 
 // UserCacheDir は caches/{cacheName}/{userID} を返す（利用者ごとのキャッシュで、rep に分けないもの）。
-// userID がパスの1要素として使えなければエラーにする（キャッシュの置き場所の外を読み書き・削除しない）。
+// userID がパスの1要素として使えなければエラーにする（キャッシュの保存先の外を読み書き・削除しない）。
 func UserCacheDir(cacheName string, userID string) (string, error) {
 	if !isSingleSafePathElement(userID) {
 		return "", fmt.Errorf("invalid user id for %s path: %q", cacheName, userID)
 	}
-	// ".." 除去。直前の検証で弾いているため実行時には常にno-opだが、
+	// ".." 除去。直前の検証で拒否しているため実行時には常にno-opだが、
 	// CodeQL の path-injection はこの形しか値サニタイザとして認識しない。
 	safeUserID := strings.ReplaceAll(userID, "..", "")
 	return filepath.Join(os.ExpandEnv(gkill_options.CacheDir), cacheName, safeUserID), nil
@@ -70,7 +70,7 @@ func UserCacheDir(cacheName string, userID string) (string, error) {
 // 複数のユーザが同じファイルをリポジトリとして共有していることがある
 // （たとえば user1 と user2 がどちらも datas/user/Kmemo.db を参照している）。
 // パスを元DBファイル名だけから決めると、そうした複数のRepositoryが
-// まったく同じキャッシュファイルを掴むことになる。
+// まったく同じキャッシュファイルを使うことになる。
 // UpdateCache は「自分のハンドルを閉じる → ファイルを削除 → 再コピー」で動くため、
 // 片方が削除しようとした時点でもう片方がまだ開いていると
 // Windowsでは共有違反になりUpdateCacheが失敗する。
@@ -84,7 +84,7 @@ func localRepCacheDBFileName(userID string, originalDBFileName string) (string, 
 	if !isSingleSafePathElement(userID) {
 		return "", fmt.Errorf("invalid user id for local rep cache path: %q", userID)
 	}
-	// ".." 除去。直前の検証で弾いているため実行時には常にno-opだが、
+	// ".." 除去。直前の検証で拒否しているため実行時には常にno-opだが、
 	// CodeQL の path-injection はこの形しか値サニタイザとして認識しない。
 	// originalDBFileName 側の同じ処理は実際にアラートを消せている。
 	safeUserID := strings.ReplaceAll(userID, "..", "")
@@ -92,7 +92,7 @@ func localRepCacheDBFileName(userID string, originalDBFileName string) (string, 
 
 	// ":" 除去はWindowsのドライブレター対策（元からの動作）。
 	rel := strings.ReplaceAll(originalDBFileName, ":", "")
-	// ".." 除去。SecureJoin でも弾いているため実行時には保険だが、
+	// ".." 除去。SecureJoin でも拒否しているため実行時には保険だが、
 	// CodeQL の path-injection はこの形のみをサニタイザとして認識する。
 	rel = strings.ReplaceAll(rel, "..", "")
 

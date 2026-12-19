@@ -23,10 +23,10 @@ import (
 // `gkill_server setup` 経由で config.json に書く（項目が無いときだけ。設定画面で選んだ言語は上書きしない）。
 //
 // 訳はプラグインのソースディレクトリの locales/<言語>.json（gkill 本体の src/locales と同じ、
-// 平らなキーと値の JSON。差し込みは {name}）に置き、go:embed でバイナリへ埋め込む。
-// SDK 自身の文言（設定画面・会話表示・走査の警告）は SDK の locales/ にある。
+// 階層のない、キーと値の JSON。差し込む値は {name}）に置き、go:embed でバイナリへ埋め込む。
+// SDK 自身の文言（設定画面・会話表示・スキャンの警告）は SDK の locales/ にある。
 //
-// 記録そのものの値（タイトルなど）も訳す。そのためキャッシュに訳した値を焼き込むプラグインは、
+// 記録そのものの値（タイトルなど）も訳す。そのためキャッシュに訳した値を埋め込むプラグインは、
 // cache_meta に言語を持ち、設定の言語と違えばキャッシュを作り直すこと。
 // Kyou の ID の材料には訳した文字列を混ぜないこと（言語を変えると ID が変わり、付けたタグやテキストが外れる）。
 
@@ -95,7 +95,7 @@ func LanguageOf(cfg Config) string {
 
 // LanguageFromForm は設定画面のフォームの言語の欄を読む。
 // 欄が無ければ ok=false（その保存では言語を変えない）。空は「OS に合わせる」で "" を返す。
-// 対応外の値は ok=false にして、書かれていた値を壊さない。
+// 対応外の値は ok=false にして、書かれていた値を変えない。
 func LanguageFromForm(form map[string]string) (lang string, ok bool) {
 	value, exists := form[ConfigKeyLanguage]
 	if !exists {
@@ -111,7 +111,7 @@ func LanguageFromForm(form map[string]string) (lang string, ok bool) {
 	return lang, true
 }
 
-// ApplyLanguage は設定の写しに言語を書く。"" なら項目を消す（OS に合わせる）。
+// ApplyLanguage は設定のコピーに言語を書く。"" なら項目を消す（OS に合わせる）。
 func ApplyLanguage(cfg Config, lang string) Config {
 	next := Config{}
 	for k, v := range cfg {
@@ -132,7 +132,7 @@ var (
 	templateLanguage string
 )
 
-// TemplateLanguage は config.json の雛形（`_comment` などの説明）を書く言語。Handler.NewDefaultConfig の中で使う（Handler.DefaultConfig はフラグより前に作られるので効かない）。
+// TemplateLanguage は config.json の雛形（`_comment` などの説明）を書く言語。Handler.NewDefaultConfig の中で使う（Handler.DefaultConfig はフラグより前に作られるので反映されない）。
 // インストーラー（gkill_server setup --plugin_language）が --gkill-init-config に --gkill-language を添えたときはその言語、
 // ほかは OSLanguage。雛形を OS の言語で書いてから language だけを書き足すと、設定画面に出る config.json の説明だけが
 // OS の言語のまま残る（日本語の Windows に英語で入れると、英語の画面に日本語の説明が混ざる）。
@@ -143,7 +143,7 @@ func TemplateLanguage() string {
 	return OSLanguage()
 }
 
-// setTemplateLanguage は --gkill-language を雛形の言語にする。--gkill-init-config のときだけ効かせる
+// setTemplateLanguage は --gkill-language を雛形の言語にする。--gkill-init-config のときだけ使う
 // （ふだんの起動で雛形を作るときは OS の言語。表示の言語は config.json の language で決まる）。対応外の値は無視する。
 func setTemplateLanguage(initConfig bool, lang string) {
 	if !initConfig {
@@ -163,7 +163,7 @@ func OSLanguage() string {
 
 // SetOSLanguageForTesting は OSLanguage の結果を lang に固定し、元に戻す関数を返す。テスト専用。
 // OS の言語は CI（Linux の LANG=C.UTF-8 → 英語）と手元（日本語）で違うので、
-// 既定の言語の出力を見るテストは TestMain でこれを呼んで固定すること。
+// デフォルトの言語の出力を見るテストは TestMain でこれを呼んで固定すること。
 func SetOSLanguageForTesting(lang string) (restore func()) {
 	OSLanguage() // 先に1回読ませて、あとで Once が上書きしないようにする
 	previous := osLanguageValue
@@ -174,7 +174,7 @@ func SetOSLanguageForTesting(lang string) (restore func()) {
 // detectOSLanguage は OSLanguage の本体。読み手を差し替えられるようにしてある（テスト用）。
 //
 // Windows は表示言語の API を先に見る（Git Bash などは LANG を英語で立てるので、環境変数を先に見ると外れる）。
-// Android は getprop を先に見る（アプリから起こしたプロセスに LANG は無い）。
+// Android は getprop を先に見る（アプリから起動したプロセスに LANG は無い）。
 // ほかは POSIX の順（LC_ALL → LC_MESSAGES → LANG → LANGUAGE）。"C" / "POSIX" は「指定なし」として飛ばす。
 func detectOSLanguage(goos string, getenv func(string) string, platform func() []string, android func() []string) string {
 	var candidates []string
@@ -205,7 +205,7 @@ func detectOSLanguage(goos string, getenv func(string) string, platform func() [
 		if lang := NormalizeLanguage(trimmed); lang != "" {
 			return lang
 		}
-		// 対応外の言語が指定されていれば、それ以降（より弱い指定）は見ずに既定へ倒す
+		// 対応外の言語が指定されていれば、それ以降（より弱い指定）は見ずにデフォルトの言語にする
 		return FallbackLanguage
 	}
 	return FallbackLanguage
@@ -235,7 +235,7 @@ type Catalog struct {
 var placeholderPattern = regexp.MustCompile(`\{([a-zA-Z0-9_]+)\}`)
 
 // LoadCatalog は fsys の dir/<言語>.json を7言語ぶん読む。
-// どれか1つでも欠けていたり壊れていたりすればエラーにする（埋め込みなのでビルドの誤り）。
+// どれか1つでも欠けていたり内容が不正だったりすればエラーにする（埋め込みなのでビルドの誤り）。
 func LoadCatalog(fsys fs.FS, dir string) (*Catalog, error) {
 	c := &Catalog{messages: map[string]map[string]string{}}
 	for _, lang := range SupportedLanguages {
@@ -253,7 +253,7 @@ func LoadCatalog(fsys fs.FS, dir string) (*Catalog, error) {
 }
 
 // MustLoadCatalog は LoadCatalog の失敗で panic する。パッケージ変数の初期化に使う
-// （訳は埋め込みなので、読めないのはビルドの誤り。各プラグインの CheckCatalog のテストが先に落とす）。
+// （訳は埋め込みなので、読めないのはビルドの誤り。各プラグインの CheckCatalog のテストが先に失敗して見つかる）。
 func MustLoadCatalog(fsys fs.FS, dir string) *Catalog {
 	c, err := LoadCatalog(fsys, dir)
 	if err != nil {
@@ -308,7 +308,7 @@ func (c *Catalog) Has(key string) bool {
 //   - 7言語の全部がある
 //   - どの言語も同じキーの集合を持つ（訳し漏れ・消し漏れを出さない）
 //   - 値が空でない
-//   - 差し込み（{name}）の集合が言語をまたいで同じ（訳で差し込みを落とすと値が出なくなる）
+//   - 差し込み（{name}）の集合が言語をまたいで同じ（訳で差し込みを消すと値が出なくなる）
 func CheckCatalog(fsys fs.FS, dir string) error {
 	c, err := LoadCatalog(fsys, dir)
 	if err != nil {
@@ -355,7 +355,7 @@ func samePlaceholders(a, b string) bool {
 //go:embed locales/*.json
 var sdkLocales embed.FS
 
-// sdkCatalog は SDK 自身の文言（設定画面・会話表示・走査の警告）。
+// sdkCatalog は SDK 自身の文言（設定画面・会話表示・スキャンの警告）。
 var sdkCatalog = MustLoadCatalog(sdkLocales, "locales")
 
 // T は SDK 自身の文言を lang で返す。configview / chatview から使う。プラグインは自分の Catalog を使うこと。

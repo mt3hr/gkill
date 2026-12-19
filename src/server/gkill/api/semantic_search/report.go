@@ -21,7 +21,7 @@ type reportHolder struct {
 type reportContextKey struct{}
 
 // WithReport は、意味検索の様子を記録する ctx を作る。検索の後に ReportOf で読む。
-// 検索は何層も下の関数で起きるので、戻り値を増やさず ctx で運ぶ（reps.WithFindWarnings と同じ）。
+// 検索は何段階も下の関数で起きるので、戻り値を増やさず ctx で渡す（reps.WithFindWarnings と同じ）。
 func WithReport(ctx context.Context) context.Context {
 	return context.WithValue(ctx, reportContextKey{}, &reportHolder{})
 }

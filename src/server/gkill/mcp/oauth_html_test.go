@@ -6,11 +6,11 @@ import (
 	"testing"
 )
 
-// 期待値の "バックスラッシュ + u + 4桁" は文字コードから組み立てる（ソース上の \u は編集ツールが畳むことがある）。
+// 期待値の "バックスラッシュ + u + 4桁" は文字コードから組み立てる（ソース上の \u は編集ツールが変えてしまうことがある）。
 var backslashChar = string(rune(92))
 
-// 認可成功ページの redirect_uri は動的登録したクライアントが名乗る値。<script> の中へ JSON 文字列として
-// 埋め込むので、"</script>" や U+2028 を含んでも script 要素が閉じたり構文が壊れたりしないこと
+// 認可成功ページの redirect_uri は動的登録したクライアントが指定する値。<script> の中へ JSON 文字列として
+// 埋め込むので、"</script>" や U+2028 を含んでも script 要素が閉じたり構文エラーになったりしないこと
 // （CodeQL go/reflected-xss の指摘箇所）。普通の URL は & を含めてそのまま（ログイン後の遷移に使う）。
 func TestRenderSuccessPageEscapesRedirectURLForScriptContext(t *testing.T) {
 	t.Run("a normal URL is embedded verbatim including &", func(t *testing.T) {
@@ -59,7 +59,7 @@ func TestRenderLoginPageEscapesClientProvidedValues(t *testing.T) {
 }
 
 // 同意画面にはログイン後の戻り先（認可コードを渡す先）のホストを出す。動的登録は誰でもでき、アプリ名は
-// 登録した側が名乗るので、名前だけでは偽のアプリを見分けられない（ADR-0716）。
+// 登録した側が自由に決められるので、名前だけでは偽のアプリを見分けられない（ADR-0716）。
 func TestRenderLoginPageShowsRedirectTarget(t *testing.T) {
 	html := RenderLoginPage(LoginPageParams{ClientName: "Claude", RedirectURI: "https://attacker.example:8443/cb?x=1", Scope: "gkill:read"})
 	expectTrue(t, strings.Contains(html, "ログイン後の戻り先</span><span>attacker.example:8443</span>"), "redirect host not shown: %s", html)
@@ -70,7 +70,7 @@ func TestRenderLoginPageShowsRedirectTarget(t *testing.T) {
 	// 見た目が同じ別の文字（キリル文字の а）は Punycode で見せる
 	expectEqual(t, redirectTargetLabel("https://cl"+string(rune(0x0430))+"ude.ai/cb"), "xn--clude-5ve.ai")
 	expectEqual(t, redirectTargetLabel("https://cl"+string(rune(0x0430))+"ude.ai:8443/cb"), "xn--clude-5ve.ai:8443")
-	// 名前として成り立たないもの（文字の向きを変える制御文字）は逃がした形で見せる
+	// 名前として成り立たないもの（文字の向きを変える制御文字）はエスケープした形で見せる
 	expectTrue(t, !strings.ContainsRune(redirectTargetLabel("https://a"+string(rune(0x202e))+"b.example/cb"), rune(0x202e)), "bidi control character reached the label")
 	expectEqual(t, redirectTargetLabel("cursor://anysphere.cursor-retrieval/oauth/callback"), "cursor://anysphere.cursor-retrieval")
 	expectEqual(t, redirectTargetLabel("com.example.app:/oauth"), "com.example.app:")

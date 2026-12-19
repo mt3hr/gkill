@@ -17,11 +17,11 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
-// アップロードしたスキルが、MCP の Skills 拡張で**受け取った側の照合を通る形**で届くこと（ADR-0640）。
+// アップロードしたスキルが、MCP の Skills 拡張で**受け取った側の検証を通る形**で届くこと（ADR-0640）。
 //
 // 受け取った側は、一覧の digest・size と届いたバイト列、一覧の frontmatter と SKILL.md を自分で読んだ結果を
-// 突き合わせ、1つでも違えば読み込まない。gkill_server と MCP の片側ずつのテストでは、途中の JSON 化で
-// 値が変わる（改行・BOM・"<"・日付の書き換え）ことに気づけないので、実物どうしを繋いで全ファイルを照合する。
+// 比較し、1つでも違えば読み込まない。gkill_server と MCP の片側ずつのテストでは、途中の JSON 化で
+// 値が変わる（改行・BOM・"<"・日付の書き換え）ことに気づけないので、実物どうしをつないで全ファイルを比較する。
 func TestSkillsOverMCPPassClientVerification(t *testing.T) {
 	ts, gkillAPI, cleanup := setupTestRouter(t)
 	defer cleanup()

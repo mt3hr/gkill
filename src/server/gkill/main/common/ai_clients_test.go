@@ -15,7 +15,7 @@ import (
 	toml "github.com/pelletier/go-toml/v2"
 )
 
-// aiClientsTestHarness は一時ディレクトリを利用者のホーム・%APPDATA%・%LOCALAPPDATA% に見立てる。本物の AI アプリの設定には触れない。
+// aiClientsTestHarness は一時ディレクトリを利用者のホーム・%APPDATA%・%LOCALAPPDATA% に見立てる。実際の AI アプリの設定には触れない。
 type aiClientsTestHarness struct {
 	t        *testing.T
 	manager  *aiClientsManager
@@ -125,7 +125,7 @@ func testAIClientEntry(name string, kind string) aiClientEntry {
 	}
 }
 
-// Claude Desktop: 既存のキーの並び・ほかの項・値を変えずに足し、2回目は何もしない。gkill が書いたままなら消せる。
+// Claude Desktop: 既存のキーの並び・ほかの項目・値を変えずに足し、2回目は何もしない。gkill が書いたままなら消せる。
 func TestAIClientsJSONKeepsOtherKeysAndIsIdempotent(t *testing.T) {
 	h := newAIClientsTestHarness(t)
 	configPath := filepath.Join(h.mkdir(h.appData, "Claude"), "claude_desktop_config.json")
@@ -166,7 +166,7 @@ func TestAIClientsJSONKeepsOtherKeysAndIsIdempotent(t *testing.T) {
 		t.Errorf("command = %v", gkillEntry["command"])
 	}
 	if _, ok := gkillEntry["env"]; ok {
-		t.Errorf("既定の接続先なのに env を書いた: %v", gkillEntry)
+		t.Errorf("デフォルトの接続先なのに env を書いた: %v", gkillEntry)
 	}
 	if backup := h.read(configPath + aiClientBackupSuffix); backup != original {
 		t.Errorf("バックアップが元の内容でない:\n%s", backup)
@@ -208,14 +208,14 @@ func TestAIClientsJSONKeepsOtherKeysAndIsIdempotent(t *testing.T) {
 		t.Error("消えていない")
 	}
 	if _, ok := servers["other"]; !ok {
-		t.Error("ほかの項まで消えた")
+		t.Error("ほかの項目まで消えた")
 	}
 	if len(h.record().Entries) != 0 {
 		t.Errorf("記録が残った: %+v", h.record().Entries)
 	}
 }
 
-// 利用者が書き換えた項は消さない。gkill 以外が書いた同じ名前の項は書き換えない。
+// 利用者が書き換えた項目は消さない。gkill 以外が書いた同じ名前の項目は書き換えない。
 func TestAIClientsJSONLeavesUserEdits(t *testing.T) {
 	h := newAIClientsTestHarness(t)
 	h.packages = []string{"Claude_1.0.0.0_x64__testpkg"}
@@ -235,18 +235,18 @@ func TestAIClientsJSONLeavesUserEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	if entry, _ := readJSONEntry(configPath, "gkill"); entry == nil || entry["command"] != "edited.exe" {
-		t.Errorf("書き換えた項が消えた: %v", entry)
+		t.Errorf("書き換えた項目が消えた: %v", entry)
 	}
 	if !strings.Contains(h.out.String(), "書き換えられているので残します") {
 		t.Errorf("残した旨が出ていない: %s", h.out.String())
 	}
 
-	// 記録が外れたので、もう gkill の項ではない。足そうとしても書き換えない
+	// 記録が外れたので、もう gkill の項目ではない。足そうとしても書き換えない
 	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, entry); err == nil {
-		t.Error("gkill 以外の項を書き換えた")
+		t.Error("gkill 以外の項目を書き換えた")
 	}
 	if entry, _ := readJSONEntry(configPath, "gkill"); entry["command"] != "edited.exe" {
-		t.Errorf("gkill 以外の項を書き換えた: %v", entry)
+		t.Errorf("gkill 以外の項目を書き換えた: %v", entry)
 	}
 }
 
@@ -314,7 +314,7 @@ func TestAIClientsClaudeDesktopWritesEveryExistingConfigDir(t *testing.T) {
 	}
 }
 
-// 新しい MSIX 版は %LOCALAPPDATA%\Claude-Data\claude_<発行元 ID>\ を読む。そこにある設定（ほかのキー入り）へ項を足す。
+// 新しい MSIX 版は %LOCALAPPDATA%\Claude-Data\claude_<発行元 ID>\ を読む。そこにある設定（ほかのキー入り）へ項目を足す。
 func TestAIClientsClaudeDesktopWritesClaudeDataDir(t *testing.T) {
 	h := newAIClientsTestHarness(t)
 	h.mkdir(h.localApp, "Packages", "Claude_testpkg", "LocalCache", "Roaming", "Claude")
@@ -338,7 +338,7 @@ func TestAIClientsClaudeDesktopWritesClaudeDataDir(t *testing.T) {
 	}
 }
 
-// BOM 付きのファイルは BOM を残す。壊れた JSON は書き換えない。
+// BOM 付きのファイルは BOM を残す。不正な JSON は書き換えない。
 func TestAIClientsJSONKeepsBOMAndRefusesBrokenFile(t *testing.T) {
 	h := newAIClientsTestHarness(t)
 	configPath := filepath.Join(h.mkdir(h.appData, "Claude"), "claude_desktop_config.json")
@@ -352,14 +352,14 @@ func TestAIClientsJSONKeepsBOMAndRefusesBrokenFile(t *testing.T) {
 
 	h.write(configPath, `{"a": `)
 	if err := h.manager.Add(context.Background(), []string{aiClientClaudeDesktop}, testAIClientEntry("gkill2", "read")); err == nil {
-		t.Error("壊れた JSON に書いた")
+		t.Error("不正な JSON に書いた")
 	}
 	if h.read(configPath) != `{"a": ` {
-		t.Error("壊れた JSON を書き換えた")
+		t.Error("不正な JSON を書き換えた")
 	}
 }
 
-// ChatGPT・Codex: 目印で囲んだ塊を末尾に足し、全体が TOML として読める。消すと元に戻る。種別を変えると塊を置き換える。
+// ChatGPT・Codex: 始まりと終わりを示す行で囲んだブロックを末尾に足し、全体が TOML として読める。消すと元に戻る。種別を変えるとブロックを置き換える。
 func TestAIClientsTOMLBlockAddReplaceRemove(t *testing.T) {
 	h := newAIClientsTestHarness(t)
 	codexDir := h.mkdir(h.home, ".codex")
@@ -384,10 +384,10 @@ func TestAIClientsTOMLBlockAddReplaceRemove(t *testing.T) {
 		t.Errorf("パスの \\ が崩れた: %v", gkill["command"])
 	}
 	if _, ok := servers["other"]; !ok {
-		t.Error("ほかの項が消えた")
+		t.Error("ほかの項目が消えた")
 	}
 
-	// 種別を変えると置き換える（塊は1つのまま）
+	// 種別を変えると置き換える（ブロックは1つのまま）
 	withEnv := testAIClientEntry("gkill", "readwrite")
 	withEnv.Env = map[string]string{"GKILL_BASE_URL": "http://127.0.0.1:8888"}
 	if err := h.manager.Add(context.Background(), []string{aiClientCodex}, withEnv); err != nil {
@@ -395,7 +395,7 @@ func TestAIClientsTOMLBlockAddReplaceRemove(t *testing.T) {
 	}
 	replaced := h.read(configPath)
 	if strings.Count(replaced, tomlBlockBegin("gkill")) != 1 {
-		t.Errorf("塊が1つでない:\n%s", replaced)
+		t.Errorf("ブロックが1つでない:\n%s", replaced)
 	}
 	entry, inBlock, err := readTOMLEntry(configPath, "gkill")
 	if err != nil || !inBlock || entry["env"].(map[string]any)["GKILL_BASE_URL"] != "http://127.0.0.1:8888" {
@@ -418,7 +418,7 @@ func TestAIClientsTOMLBlockAddReplaceRemove(t *testing.T) {
 	}
 }
 
-// ChatGPT・Codex がツールの許可を塊の中に書き足しても、gkill が書いたままと見て、塊ごと消せる。
+// ChatGPT・Codex がツールの許可をブロックの中に書き足しても、gkill が書いたままと見なして、ブロックごと消せる。
 func TestAIClientsTOMLToolApprovalsKeepItManaged(t *testing.T) {
 	h := newAIClientsTestHarness(t)
 	configPath := filepath.Join(h.mkdir(h.home, ".codex"), "config.toml")
@@ -427,7 +427,7 @@ func TestAIClientsTOMLToolApprovalsKeepItManaged(t *testing.T) {
 	if err := h.manager.Add(context.Background(), []string{aiClientCodex}, testAIClientEntry("gkill", "read")); err != nil {
 		t.Fatal(err)
 	}
-	// アプリが書き足す形（gkill の表の直後、終わりの目印の前）
+	// アプリが書き足す形（gkill の表の直後、終わりを示す行の前）
 	approvals := "\n[mcp_servers.gkill.tools.gkill_get_kyous]\napproval_mode = \"approve\"\n"
 	h.write(configPath, strings.Replace(h.read(configPath), tomlBlockEnd("gkill"), strings.TrimPrefix(approvals, "\n")+tomlBlockEnd("gkill"), 1))
 	if !strings.Contains(h.read(configPath), "approval_mode") {
@@ -455,17 +455,17 @@ func TestAIClientsTOMLToolApprovalsKeepItManaged(t *testing.T) {
 	}
 }
 
-// 利用者が塊の外に書いた同じ名前の項は書き換えない。インライン表のように足すと壊れるファイルにも書かない。
+// 利用者がブロックの外に書いた同じ名前の項目は書き換えない。インライン表のように足すと TOML として読めなくなるファイルにも書かない。
 func TestAIClientsTOMLRefusesUnmanagedAndBreakingWrites(t *testing.T) {
 	h := newAIClientsTestHarness(t)
 	configPath := filepath.Join(h.mkdir(h.home, ".codex"), "config.toml")
 	userWritten := "[mcp_servers.gkill]\ncommand = 'gkill_server'\nargs = ['mcp', '--kind', 'read']\n"
 	h.write(configPath, userWritten)
 	if err := h.manager.Add(context.Background(), []string{aiClientCodex}, testAIClientEntry("gkill", "read")); err == nil {
-		t.Error("利用者の項を書き換えた")
+		t.Error("利用者の項目を書き換えた")
 	}
 	if h.read(configPath) != userWritten {
-		t.Error("利用者の項を書き換えた")
+		t.Error("利用者の項目を書き換えた")
 	}
 	statuses, _ := h.manager.Detect("gkill")
 	if statuses[2].Registered != aiClientRegisteredOther {
@@ -479,7 +479,7 @@ func TestAIClientsTOMLRefusesUnmanagedAndBreakingWrites(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 	if h.read(configPath) != inline {
-		t.Error("壊れる書き込みをした")
+		t.Error("TOML として読めなくなる書き込みをした")
 	}
 }
 
@@ -563,7 +563,7 @@ func TestAIClientsClaudeCodeUsesCLI(t *testing.T) {
 	}
 }
 
-// 入っていないアプリは detected に含めず、名指しで足そうとすると止める。
+// 入っていないアプリは detected に含めず、名前を指定して足そうとすると止める。
 func TestAIClientsDetectedListsOnlyInstalled(t *testing.T) {
 	h := newAIClientsTestHarness(t)
 	h.mkdir(h.home, ".codex")
@@ -578,11 +578,11 @@ func TestAIClientsDetectedListsOnlyInstalled(t *testing.T) {
 		t.Error("入っていないアプリに書いた")
 	}
 	if _, err := h.manager.parseClients("unknown_app"); err == nil {
-		t.Error("知らない名前を受け付けた")
+		t.Error("未対応の名前を受け付けた")
 	}
 }
 
-// setup の同期: 選んだものには足し、外したものからは gkill が書いたままの項を消す。
+// setup の同期: 選んだものには足し、外したものからは gkill が書いたままの項目を消す。
 func TestAIClientsSyncRemovesUnselectedManaged(t *testing.T) {
 	h := newAIClientsTestHarness(t)
 	h.mkdir(h.home, ".codex")
@@ -598,7 +598,7 @@ func TestAIClientsSyncRemovesUnselectedManaged(t *testing.T) {
 		t.Errorf("managed = %v", got)
 	}
 	if entry, _ := readJSONEntry(filepath.Join(h.appData, "Claude", "claude_desktop_config.json"), "gkill"); entry != nil {
-		t.Error("外したアプリに項が残った")
+		t.Error("外したアプリに項目が残った")
 	}
 }
 
@@ -608,7 +608,7 @@ func TestBuildAIClientEntryEnv(t *testing.T) {
 		baseURL string
 		wantEnv map[string]string
 	}{
-		{"既定の接続先は書かない", "http://localhost:9999", nil},
+		{"デフォルトの接続先は書かない", "http://localhost:9999", nil},
 		{"別のポートは書く", "http://localhost:8888", map[string]string{"GKILL_BASE_URL": "http://127.0.0.1:8888"}},
 		{"TLS は検証を外す", "https://localhost:9999", map[string]string{"GKILL_BASE_URL": "https://127.0.0.1:9999", "GKILL_INSECURE": "true"}},
 	}
@@ -632,7 +632,7 @@ func TestBuildAIClientEntryEnv(t *testing.T) {
 		})
 	}
 	if _, err := buildAIClientEntry("gkill", "admin", "x", "y", nil); err == nil {
-		t.Error("知らない種別を受け付けた")
+		t.Error("未対応の種別を受け付けた")
 	}
 }
 
@@ -651,7 +651,7 @@ func TestIsClaudeDesktopImage(t *testing.T) {
 	}
 }
 
-// AI アプリが起こした gkill（mcp サブコマンド）だけを止める対象にし、待ち受けるサーバは止めない。
+// AI アプリが起動した gkill（mcp サブコマンド）だけを止める対象にし、待ち受けるサーバは止めない。
 func TestIsMCPCommandLine(t *testing.T) {
 	cases := []struct {
 		args []string
