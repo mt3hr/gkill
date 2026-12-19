@@ -1129,5 +1129,13 @@
     "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE": "No se pudo buscar por significado porque no se pudo cargar el modelo de búsqueda por significado",
     "SHARE_SEMANTIC_QUERY_NOT_SUPPORTED_MESSAGE": "Las condiciones que usan la búsqueda por significado no se pueden compartir. Cambie el campo de palabras clave a And u Or",
     "SUCCESS_UPDATE_SEMANTIC_CACHE_MESSAGE": "Se actualizaron los datos de búsqueda por significado",
-    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "No se pudieron actualizar los datos de búsqueda por significado"
+    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "No se pudieron actualizar los datos de búsqueda por significado",
+    "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "El orden o los ajustes de la búsqueda por significado no son válidos",
+    "KYOUS_CURSOR_MISMATCH_MESSAGE": "El cursor no corresponde a esta búsqueda. Quita el cursor y vuelve a buscar desde el principio",
+    "SEMANTIC_MIN_SCORE_TITLE": "Cercanía mínima que se muestra al buscar por significado (de -1 a 1; vacío para el valor estándar)",
+    "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "Escribe un número de -1 a 1 para la cercanía mínima de la búsqueda por significado",
+    "KYOU_SORT_RELATED_TIME_TITLE": "Orden: fecha relacionada, la más reciente primero",
+    "KYOU_SORT_CREATE_TIME_TITLE": "Orden: fecha de creación, la más reciente primero",
+    "KYOU_SORT_UPDATE_TIME_TITLE": "Orden: fecha de actualización, la más reciente primero",
+    "KYOU_SORT_SEMANTIC_SCORE_TITLE": "Orden: lo más cercano en significado primero"
 }

@@ -36,10 +36,6 @@ const (
 	semanticCacheTaskSuffix = "_semantic_cache"
 	// semanticCacheTaskHour は動かす時刻（時）。PC を使っていないことが多い時間にする
 	semanticCacheTaskHour = 3
-	// semanticCacheTaskMaxMinutes は1回に計算する上限。終わらなければ次の日に続きから作る
-	semanticCacheTaskMaxMinutes = "120"
-	// semanticCacheTaskTimeLimit は、止まらなくなったときにタスクスケジューラが止めるまでの時間（上の上限より長くする）
-	semanticCacheTaskTimeLimit = "PT3H"
 	// semanticCacheJobName は gkill_launcher の --background_job に渡す名前（ログのファイル名になる）
 	semanticCacheJobName = "semantic_cache"
 )
@@ -385,23 +381,20 @@ type taskDefinition struct {
 	OnlyOnACPower bool
 	// CatchUp は、時刻に PC が動いていなかったら、次に使い始めたときに動かす
 	CatchUp bool
-	// ExecutionTimeLimit はタスクスケジューラが止めるまでの時間（PT0S は上限なし）
-	ExecutionTimeLimit string
 }
 
 // autostartTaskDefinition はログオン時タスクの定義。
-// 実行時間の上限なし（既定の 72 時間で止められないように）。電池の条件なし。
+// 電池の条件なし。
 func autostartTaskDefinition(userID string, launcherArgs []string) taskDefinition {
 	return taskDefinition{
-		Description:        "gkill をログオン時に起動する",
-		TriggerXML:         "<LogonTrigger><Enabled>true</Enabled><UserId>" + escapeXMLText(userID) + "</UserId></LogonTrigger>",
-		LauncherArgs:       launcherArgs,
-		ExecutionTimeLimit: "PT0S",
+		Description:  "gkill をログオン時に起動する",
+		TriggerXML:   "<LogonTrigger><Enabled>true</Enabled><UserId>" + escapeXMLText(userID) + "</UserId></LogonTrigger>",
+		LauncherArgs: launcherArgs,
 	}
 }
 
 // semanticCacheTaskDefinition は、意味検索用のデータを毎日作るタスクの定義。
-// 計算が重いので電池では動かさない。最初の日時は now より後にする（過ぎた日時だと、登録した直後に動き出しうる）。
+// 始めたら、未作成の分が無くなるまで続ける（時間で区切らない）。計算が重いので電池では動かさない。最初の日時は now より後にする（過ぎた日時だと、登録した直後に動き出しうる）。
 func semanticCacheTaskDefinition(now time.Time, launcherArgs []string) taskDefinition {
 	start := time.Date(now.Year(), now.Month(), now.Day(), semanticCacheTaskHour, 0, 0, 0, now.Location())
 	if !start.After(now) {
@@ -412,15 +405,15 @@ func semanticCacheTaskDefinition(now time.Time, launcherArgs []string) taskDefin
 		TriggerXML: "<CalendarTrigger><StartBoundary>" + start.Format("2006-01-02T15:04:05") + "</StartBoundary><Enabled>true</Enabled>" +
 			"<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger>",
 		LauncherArgs: append([]string{"--background_job", semanticCacheJobName,
-			GenerateSemanticCacheCmd.Name(), semanticCacheAllUsers, "--max_minutes", semanticCacheTaskMaxMinutes}, launcherArgs...),
-		OnlyOnACPower:      true,
-		CatchUp:            true,
-		ExecutionTimeLimit: semanticCacheTaskTimeLimit,
+			GenerateSemanticCacheCmd.Name(), semanticCacheAllUsers}, launcherArgs...),
+		OnlyOnACPower: true,
+		CatchUp:       true,
 	}
 }
 
 // buildTaskXML はタスクの定義を組む。
 // どのタスクも、その利用者の対話トークン・最小権限で動かす（管理者権限は要らない）。多重起動は無視。
+// 実行時間の上限は付けない（PT0S。書かないと、デフォルトの72時間で止められる）。
 func buildTaskXML(userID string, launcherPath string, definition taskDefinition) (string, error) {
 	if userID == "" {
 		return "", errors.New("タスクを動かす Windows 利用者が分かりません")
@@ -451,7 +444,7 @@ func buildTaskXML(userID string, launcherPath string, definition taskDefinition)
 	b.WriteString("<Hidden>false</Hidden>")
 	b.WriteString("<RunOnlyIfIdle>false</RunOnlyIfIdle>")
 	b.WriteString("<WakeToRun>false</WakeToRun>")
-	b.WriteString("<ExecutionTimeLimit>" + definition.ExecutionTimeLimit + "</ExecutionTimeLimit>")
+	b.WriteString("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>")
 	b.WriteString("<Priority>7</Priority>")
 	b.WriteString("</Settings>\n")
 	b.WriteString(`  <Actions Context="Author"><Exec>`)

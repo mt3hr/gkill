@@ -15,6 +15,8 @@ import { hydrate, hydrate_all } from '@/classes/api/hydrate'
 import { base64_to_bytes } from '@/classes/file-base64'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { does_kyou_match_query } from '@/classes/kyou-local-insert'
+import { effective_kyou_sort_type } from '@/classes/api/find_query/kyou-sort-type'
+import { to_sorted_kyous } from '@/classes/kyou-sort'
 import { deep_equals } from '@/classes/deep-equals'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { Kyou } from '@/classes/datas/kyou'
@@ -216,14 +218,21 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
     // ワード・TimeIs・地図・playing は見ない（Kyou 単体では判定できない条件。
     // can_decide_query_locally が同じ線引きを持っている）ので、
     // それらを理由に記録が落ちることはない。
-    api.narrow_column_kyous = (kyous, query, baked_query) => {
+    api.narrow_column_kyous = (column, query) => {
         // 出力した時点の条件そのままなら、焼いた配列をそのまま返す。
         // 絞り込まないと、サーバが本文一致で入れた記録を
         // 「この条件では一致しない」と判定して**出力直後の画面が欠ける**
-        if (deep_equals(query, baked_query)) {
-            return kyous
-        }
-        return kyous.filter(kyou => does_kyou_match_query(kyou, query))
+        // 並び順だけを変えたときも絞り込まない（アイコンで並べ替えただけで記録が欠ける）
+        const comparable_query = query.clone()
+        comparable_query.sort_type = column.query.sort_type
+        const kyous = deep_equals(comparable_query, column.query)
+            ? column.kyous
+            : column.kyous.filter(kyou => does_kyou_match_query(kyou, query))
+        // 画面は受け取った配列をその場で並べ替えるので、焼いた配列そのものではなくコピーを返す
+        const sort_type = effective_kyou_sort_type(query)
+        return sort_type === effective_kyou_sort_type(column.query)
+            ? kyous.slice()
+            : to_sorted_kyous(kyous, sort_type, column.semantic_scores)
     }
 
     // 列。kyou_ids から本体へ解決する
@@ -244,7 +253,7 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
                 kyous.push(kyou)
             }
         }
-        return { query, kyous }
+        return { query, kyous, semantic_scores: as_record(column.semantic_scores) as Record<string, number> }
     })
 
     return api

@@ -49,10 +49,17 @@ description: "rykv / mi / dashboard の列と検索の不変条件。列の同�
 
 **意味検索の「未作成の件数」は列ごとに持つ。** 応答の `semantic_pending_count` を `use-rykv-columns.ts` / `use-mi-columns.ts` の `semantic_pending_counts`（query_id → 件数）へ入れ、フォーカス中の列の分だけをサイドバーへ渡す。検索を始めたとき・列を閉じたときに消す。1つの変数で持つと、並んで走る別の列の応答で、見ている列と違う件数が出る。rykv と mi は同じ作り。
 
+**一覧の下の並び順アイコンは、再検索せずに手元の配列を並べ替える**（rykv の列だけ。`is_show_sort_button` を渡した `KyouListView` に出る。[ADR-0121](../../../documents/adr/0121-kyou-sort-type-in-find-query.md)）。守ること:
+- 並べ替えは `kyou-sort.ts` の `sort_kyous_in_place` で**配列を差し替えずに**行う（`focused_kyous_list` と、飛行中の `refresh_kyou_in_list` が同じ配列を持っている）
+- `querys` / `querys_backup` / `focused_query` の `sort_type` を `run_with_sidebar_search_suppressed` の中でそろえ、`save_column_querys()` で保存する。検索中に押されたら、届いた結果を今の `sort_type` で並べ直してから列へ入れる
+- 近い順に要る近さは、応答の `semantic_scores` を query_id ごとに持つ（未作成の件数と同じく、検索を始めたとき・列を閉じたときに消す）
+- **列が関連日時の新しい順だと決めつけない。** 集計（Dnote）と関連情報（Ryuu）へは関連日時順に並べたものを渡し、`scroll_to_time` は全部の行から近い行を探す
+- 守るテスト: `rykv-column-sort.test.ts` / `kyou-sort.test.ts`
+
 **記録の追加は再検索せず、その1件を列へ差し込む**（2026-08-15）。追加系ビューは `registered_kyou` だけを出し、`requested_reload_list` は「サーバが Kyou を返さなかった」ときのフォールバックに退いた。2026-12-13 からは、差し込めないときも列を再検索しない（ADR-0424）。受け口は `use-registered-kyou-local-insert.ts` 1つで、rykv / mi / dashboard がこれを使う。判定と整列は純関数 `classes/kyou-local-insert.ts` にあり、意味論は `server/gkill/api/find_filter.go` の写し。守るべき約束:
-- **`/api/get_kyou` は FindQuery を受けない**ので、「その列の条件に一致するか」はクライアントで判定する。判定できるのは rep / タグ（完全一致・大小無視、`"no tags"` 番兵つき）/ カレンダー（両端含む）/ 時間帯 / mi の板名（大小**区別**）・完了状態・`include_*_mi`。判定できないのは本文検索・意味検索（`semantic_text`。近い 30 件に入るかは全体を見ないと決まらない）・TimeIs・地図・playing・画像のみ・`rep_types`（rep_name→rep_type の写像がクライアントに無い）で、**これらを使う列は再検索せず、再読込を促す知らせを出す**（下の項目）。判定を足すときは「判定できないものを判定できると誤って宣言しない」ことがすべて —— 誤ると例外もエラーも出ずに黙って一致しない行が出る
+- **`/api/get_kyou` は FindQuery を受けない**ので、「その列の条件に一致するか」はクライアントで判定する。判定できるのは rep / タグ（完全一致・大小無視、`"no tags"` 番兵つき）/ カレンダー（両端含む）/ 時間帯 / mi の板名（大小**区別**）・完了状態・`include_*_mi`。判定できないのは本文検索・意味検索（`semantic_text`。近さはサーバでしか計算できない）・TimeIs・地図・playing・画像のみ・`rep_types`（rep_name→rep_type の写像がクライアントに無い）で、**これらを使う列は再検索せず、再読込を促す知らせを出す**（下の項目）。判定を足すときは「判定できないものを判定できると誤って宣言しない」ことがすべて —— 誤ると例外もエラーも出ずに黙って一致しない行が出る
 - **追加をきっかけに列を再検索しない。差し込めないときは再読込を促す知らせ（`MSG9000029`、info・2.5 秒）を出す**（ADR-0424）。差し込めないのは、列の条件を判定できない・記録の射影（何行で出るか）を判定できない・引き直せない、のどれか。`requested_reload_list` と変更バスの `reload_list` を受けたときも同じ。知らせは `reload-needed-notice.ts` が表示中1枚に間引く（列が複数・ポートで並べた画面・KFTL の複数行で同時に届くため。フィードは info をまとめない）。打刻は開始の1行で済むとき（列が `include_end_timeis` でない・終了時刻が無い）だけ差し込める。非 Mi の列の Mi・MiReKyou は、リポジトリは射影ごとの行を返すが `replaceLatestKyouInfos` が代表の1行に畳む（`_start` → `data_type` の辞書順 → 表示時刻の降順。未完了なら `mi_check`）。型付きデータが読めていれば同じ射影の行を組み立て、条件に合う行から同じ順位で1行を選んで差し込む（`pick_mi_row_for_non_mi_column`。**合う行をすべて差し込まない** —— 再検索と行の数が食い違う）。型付きデータが読めないときだけ判定できない（2026-12-14、ADR-0424 の追記）。射影を判定できなくても、削除済み・rep・タグで外れると分かれば対象外にする（知らせを出さない）。ダッシュボードは Mi リストと `dnote_kyous` の両方へ差し込み、Dnote は手元の記録で集計し直す（取り直さない）。変更バスへの `reload_list` の発行は残す —— playing と打刻メモ帳は今までどおり自分で取り直す
-- 並び順は非mi=`RelatedTime` 降順（**`.Unix()` 相当に秒へ切り捨ててから**比較。ミリ秒のままだと同一秒の隣接行で位置がずれる）、mi=ソート基準の時刻の昇順で**未設定は末尾**。mi の「未設定」は `typed_mi` ではなく `data_type` の接尾辞で判定する（一覧の既存行は `typed_mi` が未ロードなので、`typed_mi` を要求する比較子は既存行に対して動かない）
+- 並び順は、列の `sort_type` が省略時以外なら `compare_kyous`（`kyou-sort.ts`）の順。省略時は非mi=`RelatedTime` 降順（**`.Unix()` 相当に秒へ切り捨ててから**比較。ミリ秒のままだと同一秒の隣接行で位置がずれる）、mi=ソート基準の時刻の昇順で**未設定は末尾**。mi の「未設定」は `typed_mi` ではなく `data_type` の接尾辞で判定する（一覧の既存行は `typed_mi` が未ロードなので、`typed_mi` を要求する比較子は既存行に対して動かない）
 - 差し込みは **in-place `splice`**。`focused_kyous_list` は `match_kyous_list[focused_column_index]` へのエイリアスなので、参照ごと差し替えると件数カレンダーや Dnote と縁が切れる（数十万件のコピーも避けられる）。ただし Dnote は命令的 reload なので配列を触るだけでは追随せず、明示的に呼び直すこと
 - `add_*` の応答は **hydrate を通っていない生 JSON**（`related_time` が文字列、`clone()` も無い）。受け口で必ず実体化する
 - KFTL は送信全体を tx で包むが、**tx 中の `add_*` は `added_kyou` を返せない**。リクエストクラスが id だけ積み（`get_result_kyou_ids()`）、`commit_tx` の**あと**に `get_kyou` で引いてから emit する（引き直しは `gkill-tx.ts` の `fetch_committed_kyou`。2026-09-15 から追加/編集/削除画面も同じ tx の流れ、ADR-0410）。「終了」系は既存 TimeIs の更新なので `updated_kyou`
@@ -153,4 +160,5 @@ rykv / mi が同じものを使う。守るべき約束:
 - [ADR-0407 init は ApplicationConfig ロード後](../../../documents/adr/0407-init-on-application-config-loaded.md)
 - [ADR-0423 記録ビューは列の機構を使わない別実装](../../../documents/adr/0423-simple-record-view-is-a-separate-implementation.md)
 - [ADR-0425 保存済みの列の条件へ、保存後に増えたタグを足す](../../../documents/adr/0425-reconcile-saved-column-tags-with-snapshot.md)
+- [ADR-0121 記録の並び順は検索条件に持ち、画面の切り替えは手元で並べ替える](../../../documents/adr/0121-kyou-sort-type-in-find-query.md)
 - [ADR-0118 意味検索は gkill の中で計算し、ベクトルは文ごとに持つ](../../../documents/adr/0118-semantic-search-runs-in-process.md)

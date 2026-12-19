@@ -1,4 +1,5 @@
 import { computed, nextTick, type Ref, ref, watch } from 'vue'
+import { clear_result_options_without_semantic_text, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { deep_equals } from '@/classes/deep-equals'
 import moment from 'moment'
@@ -112,6 +113,7 @@ export function useFindQueryEditorView(options: {
             // 「意味」のときだけ非null（そのとき words / not_words は null）
             find_query.semantic_text = keyword_query.value.get_semantic_text()
         }
+        inherit_result_options(find_query, query.value)
 
         if (timeis_query.value) {
             // グループ有効時は未パースプレースホルダの[]、無効時はnull。
@@ -182,6 +184,7 @@ export function useFindQueryEditorView(options: {
         find_query.words = d.words === null ? null : d.words.concat()
         find_query.not_words = d.not_words === null ? null : d.not_words.concat()
         find_query.semantic_text = d.semantic_text
+        clear_result_options_without_semantic_text(find_query)
         find_query.keywords = d.keywords.concat()
         find_query.words_and = d.words_and
         query.value = find_query

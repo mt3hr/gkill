@@ -323,9 +323,9 @@ func buildQueryRule(wire addTagRuleJSON, source string) (addTagRule, error) {
 		return fail("update_cache は指定できません(検索のたびにキャッシュを作り直します)。キャッシュは先に update_cache サブコマンドで更新してください")
 	}
 
-	// 意味検索は「だいたい近いもの」を必ず何件か返す。記録が増えるたびに当たるものも変わるので、自動の処理には使わない
+	// 意味検索は「だいたい近いもの」を返す。関係の薄い記録も混ざり、しきい値やモデルを替えると当たるものも変わるので、自動の処理には使わない
 	if q.HasSemanticFilter() {
-		return fail("semantic_text は使えません(意味検索は近いものを必ず返すので、自動の処理では意図しない記録に当たります)。words を書いてください")
+		return fail("semantic_text は使えません(意味検索には関係の薄い記録も混ざるので、自動の処理では意図しない記録に当たります)。words を書いてください")
 	}
 
 	// 常に0件になる指定(非nilの空配列)。フィルタを使わないなら null かキー省略

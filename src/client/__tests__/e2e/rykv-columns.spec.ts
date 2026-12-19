@@ -149,4 +149,45 @@ test.describe('rykv columns', () => {
     // 列クリックの残響が追加の検索になっていない
     expect(get_kyous_count, '列クリックが余計な検索を発火した').toBe(1)
   })
+
+  test('並び順のアイコンで、検索し直さずに並べ替わり、開き直しても残る', async ({ page }) => {
+    // 先に書いた記録のほうが関連日時は新しい。関連日時順と作成日時順で並びが逆になる
+    const base = makeUniqueLabel('rykv_sort')
+    const written_first = `${base}_first`
+    const written_later = `${base}_later`
+    await submitKftlText(page, `${written_first}\n？2024-02-02 00:00:00`)
+    await submitKftlText(page, `${written_later}\n？2024-01-01 00:00:00`)
+
+    await navigateToRykv(page)
+    await searchByKeyword(page, base)
+    await clickSidebarSearchButton(page)
+    const rows = column(page, 0).locator('.kyou_in_list')
+    await expect(rows, '2件に絞れていない').toHaveCount(2, { timeout: 30000 })
+    await expect(rows.first(), '最初は関連日時の新しい順').toContainText(written_first)
+    await expect(column(page, 0).locator('.kyou_sort_time')).toHaveCount(0)
+
+    let get_kyous_count = 0
+    page.on('request', (request) => {
+      if (request.url().includes('/api/get_kyous')) get_kyous_count++
+    })
+    const sort_button = column(page, 0).locator('.kyou_list_view_sort_button')
+    await expect(sort_button).toHaveAttribute('aria-label', /関連日時/)
+    await sort_button.click()
+    await expect(sort_button).toHaveAttribute('aria-label', /作成日時/)
+    await expect(rows.first(), '作成日時順に並べ替わらない').toContainText(written_later)
+    await expect(column(page, 0).locator('.kyou_sort_time'), '並べ替えに使った日時が行に出ない').toHaveCount(2)
+    expect(get_kyous_count, '並べ替えで検索し直している').toBe(0)
+
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(rows, '開き直すと条件が消えた').toHaveCount(2, { timeout: 60000 })
+    await expect(sort_button, '開き直すと並び順が戻った').toHaveAttribute('aria-label', /作成日時/)
+    await expect(rows.first(), 'サーバの並びが手元の並びと違う').toContainText(written_later)
+
+    // 意味検索をしていない列では、更新日時の次は関連日時へ戻る
+    await sort_button.click()
+    await expect(sort_button).toHaveAttribute('aria-label', /更新日時/)
+    await sort_button.click()
+    await expect(sort_button).toHaveAttribute('aria-label', /関連日時/)
+    await expect(rows.first()).toContainText(written_first)
+  })
 })

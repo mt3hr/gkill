@@ -8,6 +8,8 @@ import router from '@/router'
 import { ReloadRepositoriesRequest } from '@/classes/api/req_res/reload-repositories-request'
 import { useTheme } from 'vuetify'
 import delete_gkill_kyou_cache, { delete_gkill_config_cache } from '@/classes/delete-gkill-cache'
+import { GkillError } from '@/classes/api/gkill-error'
+import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { GkillMessage } from '@/classes/api/gkill-message'
 import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 import { reset_dialog_history } from '@/classes/use-dialog-history-stack'
@@ -86,6 +88,8 @@ export function useApplicationConfigView(options: {
     // ここのプルダウンだけ古い順で取り残される）
     const mi_board_names = computed(() => sort_mi_board_names_by_config_order(mi_board_names_source.value, cloned_application_config.value.mi_board_struct))
     const rykv_default_period: Ref<number> = ref(cloned_application_config.value.rykv_default_period)
+    // 入力欄の値。空欄は「標準の値を使う」（保存する値は null）
+    const semantic_min_score_text: Ref<string | number | null> = ref(cloned_application_config.value.semantic_min_score)
     const mi_default_period: Ref<number> = ref(cloned_application_config.value.mi_default_period)
     const is_checked_use_rykv_period: Ref<boolean> = ref(cloned_application_config.value.rykv_default_period !== -1)
     const is_checked_use_mi_period: Ref<boolean> = ref(cloned_application_config.value.mi_default_period !== -1)
@@ -242,6 +246,7 @@ javascript: (function () {
         mi_default_board.value = cloned_application_config.value.mi_default_board
         mi_board_names_source.value = []
         rykv_default_period.value = cloned_application_config.value.rykv_default_period
+        semantic_min_score_text.value = cloned_application_config.value.semantic_min_score
         mi_default_period.value = cloned_application_config.value.mi_default_period
         is_checked_use_rykv_period.value = cloned_application_config.value.rykv_default_period !== -1
         is_checked_use_mi_period.value = cloned_application_config.value.mi_default_period !== -1
@@ -276,6 +281,12 @@ javascript: (function () {
         locale_name.value = locale_name_on_open.value
     }
 
+    /** 空欄は null（標準の値を使う）、数でなければ NaN */
+    function parse_semantic_min_score(): number | null {
+        const text = (semantic_min_score_text.value ?? '').toString().trim()
+        return text === '' ? null : Number(text)
+    }
+
     async function load_mi_board_names(): Promise<void> {
         const req = new GetMiBoardRequest()
 
@@ -291,6 +302,14 @@ javascript: (function () {
     }
 
     async function update_application_config(): Promise<void> {
+        const semantic_min_score = parse_semantic_min_score()
+        if (semantic_min_score !== null && !(semantic_min_score >= -1 && semantic_min_score <= 1)) {
+            const error = new GkillError()
+            error.error_code = GkillErrorCodes.semantic_min_score_is_invalid
+            error.error_message = i18n.global.t("INVALID_SEMANTIC_MIN_SCORE_MESSAGE")
+            emits('received_errors', [error])
+            return
+        }
         const application_config = new ApplicationConfig()
         application_config.google_map_api_key = google_map_api_key.value
         application_config.rykv_image_list_column_number = parseInt(rykv_image_list_column_number.value.toString())
@@ -298,6 +317,7 @@ javascript: (function () {
         application_config.mi_default_board = mi_default_board.value
         application_config.rykv_default_period = rykv_default_period.value
         application_config.show_tags_in_list = show_tags_in_list.value
+        application_config.semantic_min_score = semantic_min_score
         application_config.mi_default_period = mi_default_period.value
         application_config.use_dark_theme = use_dark_theme.value
         application_config.is_show_share_footer = is_show_share_footer.value
@@ -561,6 +581,7 @@ javascript: (function () {
         mi_default_board,
         mi_board_names,
         rykv_default_period,
+        semantic_min_score_text,
         mi_default_period,
         is_checked_use_rykv_period,
         is_checked_use_mi_period,

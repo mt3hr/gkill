@@ -27,6 +27,7 @@ Go `testing` パッケージ
 | `select_match_reps_cache_test.go` | 検索対象リポジトリの選定。種別フィルタとの和集合、非nil空指定（＝候補0件）の扱い、そして**rep名を指定してもキャッシュrepを剥がさない**こと（`UnWrap()` は枝刈り判定にだけ使う。剥がすとGUIの検索が毎回キャッシュをバイパスする）。配下の一部だけが指定された部分一致も見る。リーフが `RepNamesProvider`（複数の rep 名を名乗るプラグイン）なら申告名のどれか1つが `Reps` にあれば選ばれ、manifest の代表名では選ばれないこと |
 | `find_kyou_rep_name_filter_test.go` | rep名での**結果側**の絞り込み（`filterKyousByRepName`）。指定repだけ残る／全部落ちたIDはキーごと消える（空スライスを残すと後段が `kyous[0]` で panic）／`Reps == nil` は未指定／`RepName` が空の行は残す（追加直後の行がこれ）／本文ヒット由来の2本目の検索にも効く |
 | `sort_result_kyous_test.go` | 検索結果の並べ替え |
+| `kyou_sort_test.go` | 並び順（`sort_type`）ごとの並べ替えが、画面と共通の表 `testdata/kyou_sort.json` と一致すること（ADR-0121。画面の側は `kyou-sort.test.ts`） |
 | `find_filter_pipeline_bench_test.go` | 検索パイプラインのベンチマーク（`go test` の既定では走らない） |
 | `gkill_sample_data_test.go` | 配布サンプル `resources/gkill_sample_data` が現行コードで動くこと（account.db のスキーマと Argon2id 認証、パスワードなしの印が gkill_sample_data にだけ付いていて自動ログインの対象がちょうど1人であること（ADR-0715）、REPOSITORY 14件の `$GKILL_HOME` 展開後パス実在と種別が既知集合に含まれること、`FindKyous` で主要repから記録が返ること、Web Push 鍵が空で配布されていること、待受が 127.0.0.1 だけであること（全インターフェースで待つと初回起動でファイアウォールの確認が出る）、設定の6ツリーのルート以外の全ノードに説明（description）があること（ADR-0632。AI が MCP で読む運用メモ）、集計ビューの全リストが並べ替えの欄（`sort_target` / `sort_order`）を持ち、1つのタブのリストが3本まで・集計項目のタイトルが4文字まで（どちらも折り返さずに並ぶので、増やす・長くすると画面からはみ出す）で、最初のタブに導入動画の台本が探すリスト「支出」があること）。**コミット済みDBを直接開かず、必ずテンポラリへコピーしてから検証する**（DAOは開くだけでスキーマ移行・IDF走査によりDBを変異させる） |
 | `embed_mime_test.go` | `embed.go` の `init()` が登録する MIME 型の固定。登録行を落としても build / vet は通り、「manifest が text/plain で配られる」形で静かに壊れる |

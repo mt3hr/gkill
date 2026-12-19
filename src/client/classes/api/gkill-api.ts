@@ -3931,7 +3931,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /** 列ごとの検索条件と、その列に焼き込まれた記録 */
-        public columns: Array<{ query: FindKyouQuery, kyous: Array<Kyou> }> = []
+        public columns: Array<{ query: FindKyouQuery, kyous: Array<Kyou>, semantic_scores: Record<string, number> }> = []
         /** 焼き込んだ設定。集計（Dnote）の定義 dnote_json_data もここに入っている */
         public exported_application_config: ApplicationConfig = new ApplicationConfig()
         /** 焼き込んだ通知。共有版は空を返すスタブなので、ここは自分で持つ */
@@ -3952,7 +3952,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         /** IDF の ID → 焼き込んだテキスト / Markdown 本文のバイト列 */
         public idf_text_bytes: Map<string, Uint8Array> = new Map()
         /**
-         * 出力先サイドバーの絞り込み。build_exported_api が注入する。
+         * 出力先での絞り込みと並べ替え。build_exported_api が注入する。
          *
          * **ここから kyou-local-insert.ts を import しない。** データクラスと
          * req_res がこのファイルと循環 import になっており、単一チャンクへ畳む
@@ -3960,7 +3960,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
          * `class extends value undefined` になる（ADR-0903）。口だけ持つ。
          */
         public narrow_column_kyous:
-                ((kyous: Array<Kyou>, query: FindKyouQuery, baked_query: FindKyouQuery) => Array<Kyou>) | null = null
+                ((column: { query: FindKyouQuery, kyous: Array<Kyou>, semantic_scores: Record<string, number> }, query: FindKyouQuery) => Array<Kyou>) | null = null
 
         // 閲覧者が入れた Google Maps の API キー。**このページのメモリにだけ持ち、どこにも保存しない。**
         // 出力 HTML は file:// で開かれ、file:// の localStorage は同じブラウザで開いた
@@ -3998,8 +3998,9 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                 // 絞り込みは「焼いた配列を起点に減らす」だけ。
                 // 注入が無ければ焼いたまま返す（= 出力した時点の内容）
                 res.kyous = this.narrow_column_kyous
-                        ? this.narrow_column_kyous(column.kyous, req.query, column.query)
+                        ? this.narrow_column_kyous(column, req.query)
                         : column.kyous
+                res.semantic_scores = column.semantic_scores
                 return res
         }
 

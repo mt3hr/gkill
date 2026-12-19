@@ -1129,5 +1129,13 @@
     "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE": "Die Suche nach Bedeutung war nicht möglich, weil das Modell für die Bedeutungssuche nicht geladen werden konnte",
     "SHARE_SEMANTIC_QUERY_NOT_SUPPORTED_MESSAGE": "Bedingungen mit Bedeutungssuche können nicht geteilt werden. Stellen Sie das Schlüsselwortfeld auf And oder Or um",
     "SUCCESS_UPDATE_SEMANTIC_CACHE_MESSAGE": "Die Daten für die Bedeutungssuche wurden aktualisiert",
-    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "Die Daten für die Bedeutungssuche konnten nicht aktualisiert werden"
+    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "Die Daten für die Bedeutungssuche konnten nicht aktualisiert werden",
+    "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "Die Sortierung oder die Einstellungen der Suche nach Bedeutung sind ungültig",
+    "KYOUS_CURSOR_MISMATCH_MESSAGE": "Der Cursor passt nicht zu dieser Suche. Entferne den Cursor und suche noch einmal von vorn",
+    "SEMANTIC_MIN_SCORE_TITLE": "Kleinste angezeigte Nähe bei der Suche nach Bedeutung (-1 bis 1; leer lassen für den Standardwert)",
+    "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "Gib für die kleinste Nähe bei der Suche nach Bedeutung eine Zahl von -1 bis 1 ein",
+    "KYOU_SORT_RELATED_TIME_TITLE": "Reihenfolge: neuester zugehöriger Zeitpunkt zuerst",
+    "KYOU_SORT_CREATE_TIME_TITLE": "Reihenfolge: zuletzt erstellt zuerst",
+    "KYOU_SORT_UPDATE_TIME_TITLE": "Reihenfolge: zuletzt aktualisiert zuerst",
+    "KYOU_SORT_SEMANTIC_SCORE_TITLE": "Reihenfolge: ähnlichste Bedeutung zuerst"
 }

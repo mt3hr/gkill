@@ -1,5 +1,7 @@
 import { computed, ref, type Ref } from 'vue'
 import type { Kyou } from '@/classes/datas/kyou'
+import { to_sorted_kyous } from '@/classes/kyou-sort'
+import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { refresh_kyou } from '@/classes/kyou-reload'
 import { build_dnote_predicate_from_json } from '@/classes/dnote/serialize/register-dictionary'
@@ -232,6 +234,8 @@ export function useRyuuItemView(options: {
             }
             source_kyous = res.kyous
         }
+        // 下の「直前・直後の1件」は関連日時の新しい順が前提。列や保存した条件は、別の順に並べていることがある
+        source_kyous = to_sorted_kyous(source_kyous, KyouSortType.related_time_desc)
 
         const trimed_kyous_map = new Map<string, Kyou>()
         for (let i = 0; i < source_kyous.length; i++) {

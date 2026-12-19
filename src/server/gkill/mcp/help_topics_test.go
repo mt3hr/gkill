@@ -86,6 +86,11 @@ func TestHelpTopics(t *testing.T) {
 		for _, phrase := range []string{"even when partial is false", "do not put a repository named by that warning back into query.reps", "is_include_timeis", "payload.kind", "update_time"} {
 			mustContain(t, search, phrase)
 		}
+		semantic := mustHelpTopic(t, "semantic").Text
+		for _, phrase := range []string{"semantic_min_score", "semantic_top_k", "semantic_max_per_text", "semantic_rank", "semantic_matched_text", "cosine",
+			"NOT a probability", "no_candidates", "no_searchable_text", "not_indexed", "below_min_score", "model_unavailable", "never falls back", "not its author"} {
+			mustContain(t, semantic, phrase)
+		}
 		pagination := mustHelpTopic(t, "pagination").Text
 		for _, phrase := range []string{"remaining_count", "total_count", "count_only", "group_by", "cannot be combined"} {
 			mustContain(t, pagination, phrase)

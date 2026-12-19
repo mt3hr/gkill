@@ -12,6 +12,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/user_config"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -274,7 +275,8 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 	merged := newExportMerger()
 	for i := range request.Columns {
 		column := &request.Columns[i]
-		bundle, gkillErr := g.collectKyouBundle(ctx, &kyouBundleOptions{
+		columnCtx := semantic_search.WithReport(ctx)
+		bundle, gkillErr := g.collectKyouBundle(columnCtx, &kyouBundleOptions{
 			UserID:               userID,
 			Device:               device,
 			LocaleName:           request.LocaleName,
@@ -300,7 +302,7 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 			return nil, bundleError(ctx, request.LocaleName, message.ExportKyouHTMLRenderError,
 				"FAILED_EXPORT_KYOU_HTML_MESSAGE", "error at bake export column query", err)
 		}
-		payload.Columns = append(payload.Columns, exportedColumn{Query: bakedQuery, KyouIDs: kyouIDs})
+		payload.Columns = append(payload.Columns, exportedColumn{Query: bakedQuery, KyouIDs: kyouIDs, SemanticScores: semantic_search.ReportOf(columnCtx).Scores()})
 		merged.add(bundle)
 	}
 	merged.writeTo(payload)

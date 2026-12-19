@@ -27,6 +27,7 @@ import '@/classes/api/gkill-api'
 import { nextTick, reactive } from 'vue'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import { deep_equals } from '@/classes/deep-equals'
 import { useKeywordQuery } from '@/classes/use-keyword-query'
 import { useRykvQueryEditorSideBar } from '@/classes/use-rykv-query-editor-side-bar'
@@ -79,6 +80,18 @@ function updated_query_events(emitted: Array<{ event: string, payload: unknown }
 }
 
 describe('rykvサイドバーの機械的updated_query遮断', () => {
+    test('並び順と意味検索の絞り方は、サイドバーに欄が無くても引き継ぐ', async () => {
+        const { view, props, emitted } = createRykvView()
+        const column_query = view.generate_query('column-1')
+        column_query.sort_type = KyouSortType.create_time_desc
+        props.find_kyou_query = column_query
+        await nextTick()
+
+        expect(deep_equals(view.generate_query('column-1'), column_query), '並び順が引き継がれていない').toBe(true)
+        view.emits_current_query()
+        expect(updated_query_events(emitted), '並び順を変えただけで検索し直している').toHaveLength(0)
+    })
+
     test('既定列クエリを同期した直後の emits_current_query は emit しない', async () => {
         const { view, props, emitted } = createRykvView()
         const column_query = new FindKyouQuery()
@@ -195,6 +208,18 @@ describe('rykvサイドバーの機械的updated_query遮断', () => {
 })
 
 describe('miサイドバーの機械的updated_query遮断', () => {
+    test('並び順と意味検索の絞り方は、サイドバーに欄が無くても引き継ぐ', async () => {
+        const { view, props, emitted } = createMiView()
+        const column_query = view.generate_query('column-1')
+        column_query.sort_type = KyouSortType.create_time_desc
+        props.find_kyou_query = column_query
+        await nextTick()
+
+        expect(deep_equals(view.generate_query('column-1'), column_query), '並び順が引き継がれていない').toBe(true)
+        view.emits_current_query()
+        expect(updated_query_events(emitted), '並び順を変えただけで検索し直している').toHaveLength(0)
+    })
+
     test('generate_query の出力を同期した直後の emits_current_query は emit しない（固定点）', async () => {
         const { view, props, emitted } = createMiView()
         const generated = view.generate_query('mi-column-1')

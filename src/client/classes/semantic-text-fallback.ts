@@ -1,6 +1,7 @@
 'use strict'
 
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { clear_result_options_without_semantic_text } from '@/classes/api/find_query/kyou-sort-type'
 import type { ApplicationConfig } from '@/classes/datas/config/application-config'
 
 /**
@@ -24,6 +25,7 @@ export function replace_unusable_semantic_text(query: FindKyouQuery, application
         return
     }
     query.semantic_text = null
+    clear_result_options_without_semantic_text(query)
     // 「ワードを使う」の印。語へ分けるのは送る直前（parse_words_and_not_words）で、元は keywords
     query.words = []
     query.not_words = []

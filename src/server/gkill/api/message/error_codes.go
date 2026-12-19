@@ -555,4 +555,10 @@ const (
 	// ShareSemanticQueryNotSupportedError は意味検索の入った検索条件を共有しようとしたときのものです。
 	// 何が出るかが記録の増減で変わるので、意図しない記録を公開しないよう断ります。400 です（ADR-0118）。
 	ShareSemanticQueryNotSupportedError = "ERR000473"
+	// InvalidKyouResultOptionsError は、検索条件の並び順（sort_type）・意味検索の絞り方（semantic_min_score など）に
+	// 使えない値が入っているときのものです。400 です（ADR-0120・ADR-0121）。
+	InvalidKyouResultOptionsError = "ERR000474"
+	// KyousCursorMismatchError は、cursor が今の検索と違う並び順・意味検索の条件で作られたものだったときのものです。
+	// 1頁目に戻したり続きを推測したりすると、記録の重複や抜けに気付けないので断ります。400 です（ADR-0121）。
+	KyousCursorMismatchError = "ERR000475"
 )

@@ -11,6 +11,9 @@ export class GetKyousResponse extends GkillAPIResponse {
     // 応答は JSON をそのまま使うので、この欄を返さない古いサーバでは undefined になる（読む側で ?? 0）
     semantic_pending_count: number
 
+    // 意味検索のときの、記録の ID → 検索文との近さ。手元で近い順に並べ替えるために使う。意味検索でなければ返らない
+    semantic_scores?: Record<string, number>
+
     constructor() {
         super()
         this.kyous = new Array<Kyou>()

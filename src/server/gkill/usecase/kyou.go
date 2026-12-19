@@ -54,6 +54,13 @@ func (uc *UsecaseContext) GetKyouHistories(ctx context.Context, repositories *re
 // 第2戻り値は致命的ではない警告メッセージ(プラグイン検索の失敗など)で、
 // 検索自体は成功として結果と一緒に返す。
 func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeName string, query *find.FindQuery) ([]reps.Kyou, []*message.GkillMessage, []*message.GkillError, error) {
+	if err := query.ValidateResultOptions(); err != nil {
+		return nil, nil, []*message.GkillError{{
+			ErrorCode:    message.InvalidKyouResultOptionsError,
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "INVALID_KYOU_RESULT_OPTIONS_MESSAGE"}) + " (" + err.Error() + ")",
+			Cause:        err,
+		}}, nil
+	}
 	query.OnlyLatestData = true
 
 	// プラグイン検索の失敗は警告として回収する。
@@ -111,7 +118,7 @@ func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeNa
 		})
 	}
 
-	if semantic_search.ReportOf(ctx).IsUnavailable {
+	if result := semantic_search.ReportOf(ctx); result != nil && result.Status == semantic_search.StatusModelUnavailable {
 		warningMessages = append(warningMessages, &message.GkillMessage{
 			MessageCode: message.FindKyousSemanticUnavailableWarningMessage,
 			Level:       message.MessageLevelWarning,

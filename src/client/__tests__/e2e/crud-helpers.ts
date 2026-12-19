@@ -528,8 +528,10 @@ export async function clickSidebarSearchButton(page: Page): Promise<void> {
 export interface SidebarSearchResult {
   /** 送った検索条件 */
   query: Record<string, unknown>
-  kyous: { related_time: string }[]
+  kyous: { id: string, related_time: string }[]
   semantic_pending_count: number
+  /** 記録の ID → 検索文との近さ（意味検索のときだけ中身がある） */
+  semantic_scores: Record<string, number>
 }
 
 /**
@@ -544,7 +546,8 @@ export async function searchFromSidebar(page: Page): Promise<SidebarSearchResult
     }
     // Enter や切り替えで始まった検索は、ボタンの検索に中断されて本文を読めないことがある。そのときは次を待つ
     const body = await response.json().catch(() => null) as {
-      kyous: SidebarSearchResult['kyous'] | null, errors: unknown[] | null, semantic_pending_count: number
+      kyous: SidebarSearchResult['kyous'] | null, errors: unknown[] | null, semantic_pending_count: number,
+      semantic_scores?: Record<string, number> | null
     } | null
     if (body === null) {
       return false
@@ -555,6 +558,7 @@ export async function searchFromSidebar(page: Page): Promise<SidebarSearchResult
       kyous: body.kyous ?? [],
       errors: body.errors ?? [],
       semantic_pending_count: body.semantic_pending_count,
+      semantic_scores: body.semantic_scores ?? {},
     })
     return true
   }, { timeout: 60000 })

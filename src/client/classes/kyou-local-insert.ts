@@ -11,6 +11,8 @@ import type { Mi } from '@/classes/datas/mi'
 import type { MiReKyou } from '@/classes/datas/mi-re-kyou'
 import { MiCheckState } from '@/classes/api/find_query/mi-check-state'
 import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
+import { effective_kyou_sort_type, KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
+import { compare_kyous } from '@/classes/kyou-sort'
 
 /**
  * 追加されたKyouを、列を再検索せずに正しい位置へ差し込むための判定と整列。
@@ -84,7 +86,7 @@ export function can_decide_query_locally(query: FindKyouQuery): LocalDecidabilit
     if (query.words !== null || query.not_words !== null) {
         return { ok: false, reason: 'words' }
     }
-    // 意味検索は「近いほうから何件」で切るので、1件だけを見ても入るかどうか決まらない
+    // 意味検索は、記録の文と検索文の近さをサーバで計算しないと入るかどうか決まらない
     if (query.semantic_text !== null) {
         return { ok: false, reason: 'semantic_text' }
     }
@@ -537,10 +539,15 @@ export function has_mi_sort_key(kyou: Kyou, mi_sort_type: MiSortType): boolean {
  * 非mi: RelatedTime降順、同着はID昇順。
  *   **秒への切り捨ては本質** ―― サーバは RelatedTime.Unix() で比べるので、
  *   ミリ秒のまま比べると同一秒内の隣接行に対して位置がずれる。
+ * 並び順（sort_type）を選んだ列: 選んだ順（compare_kyous）。mi でも、選んであればそちらが勝つ。
  * mi: ソート基準の時刻を昇順、未設定は末尾へ回して作成日時昇順、同着はID昇順。
  *   miの比較はミリ秒精度(.Unix()ではない)。
  */
 export function compare_kyou_for_query(a: Kyou, b: Kyou, query: FindKyouQuery): number {
+    const sort_type = effective_kyou_sort_type(query)
+    if (sort_type !== KyouSortType.related_time_desc) {
+        return compare_kyous(a, b, sort_type)
+    }
     if (!query.for_mi) {
         const a_unix = Math.floor(a.related_time.getTime() / 1000)
         const b_unix = Math.floor(b.related_time.getTime() / 1000)

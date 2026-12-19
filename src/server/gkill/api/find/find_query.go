@@ -29,6 +29,10 @@ type FindQuery struct {
 	WordsAnd                    bool         `json:"words_and"`
 	NotWords                    []string     `json:"not_words"`
 	SemanticText                *string      `json:"semantic_text"`
+	SemanticMinScore            *float64     `json:"semantic_min_score"`
+	SemanticTopK                *int         `json:"semantic_top_k"`
+	SemanticMaxPerText          *int         `json:"semantic_max_per_text"`
+	SortType                    KyouSortType `json:"sort_type"`
 	Reps                        []string     `json:"reps"`
 	Tags                        []string     `json:"tags"`
 	HideTags                    []string     `json:"hide_tags"`
@@ -125,9 +129,10 @@ func (q *FindQuery) WithNormalizedWords() *FindQuery {
 // HasSemanticFilter は意味検索が有効かを返す。空白だけの検索文は「まだ何も書いていない」で、未使用と同じ
 // （画面は「意味」を選んだだけの列を "" で保存する）。
 //
-// 意味検索は、ほかの条件で残った記録を近い順に上位だけへ絞る（api/semantic_search）。rep の検索には掛からない。
-// **検索条件を内部で使い回すところでは SemanticText を nil にすること。** 上位何件かは一緒に検索した範囲で
-// 変わるので、別の範囲で掛け直すと、残るはずの記録が落ちる。
+// 意味検索は、ほかの条件で残った記録のうち検索文に近いものだけを残す（api/semantic_search）。rep の検索には掛からない。
+// 近さがしきい値（SemanticMinScore。nil なら利用者の設定）以上なら全部残り、SemanticTopK（違う文の数）と
+// SemanticMaxPerText（同じ文の記録の数）は、指定したときだけ件数を絞る。
+// **検索条件を内部で使い回すところでは ClearResultOptions を呼ぶこと。**
 func (q *FindQuery) HasSemanticFilter() bool {
 	return q.SemanticText != nil && strings.TrimSpace(*q.SemanticText) != ""
 }

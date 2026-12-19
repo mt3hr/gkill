@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル279テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル280テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（56 specファイル, 279テスト宣言）
+### E2E テスト（56 specファイル, 280テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -130,7 +130,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/edit-readonly-loading.spec.ts` | Edit系ダイアログの Loading 中 readonly 化とロード完了後の編集可能復帰（API 遅延注入で検証） |
 | `src/client/__tests__/e2e/re-kyou.spec.ts` | ReKyou（リポスト）の行を右クリックしたとき、入れ子の参照先ではなくリポスト自身のコンテキストメニューが出ること |
 | `src/client/__tests__/e2e/context-menu-viewport.spec.ts` | コンテキストメニューの外接矩形がビューポートに収まること（縦に狭い画面で上向きに反転する経路）。「メニューが出た」だけでは自前クランプ時代でも通るので矩形を測る |
-| `src/client/__tests__/e2e/rykv-columns.spec.ts` | rykv の複数列×検索: 別列で検索した結果が検索した列だけに反映される、列リロード・列削除で他列の絞り込みが壊れない |
+| `src/client/__tests__/e2e/rykv-columns.spec.ts` | rykv の複数列×検索: 別列で検索した結果が検索した列だけに反映される、列リロード・列削除で他列の絞り込みが壊れない、並び順アイコンで切り替わり開き直しても残る |
 | `src/client/__tests__/e2e/mi-board-columns.spec.ts` | mi の板列×検索: 各板の列に自板のタスクだけが出る、板クリック後に別列で検索しても板名表示と検索条件が汚染されない |
 | `src/client/__tests__/e2e/saved-find-query.spec.ts` | 保存済み検索条件: 設定画面で登録→設定適用→ライフログビューのサイドバーFABから呼び出してサイドバーへ反映、タスク側は未登録なのでFAB非表示 |
 | `src/client/__tests__/e2e/rykv-sidebar-defaults.spec.ts` | rykv の既定検索条件と「プロファイル×記録分類→記録先詳細」の算出。列を足すと設定由来の既定条件で検索が飛ぶこと、記録分類のチェック変更が記録先詳細と検索条件へ反映されること |
@@ -148,7 +148,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（82ファイル）
+### Composable ユニットテスト（83ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -224,6 +224,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/password-reset-link-view.test.ts` | パスワードリセットリンク表示（72時間の期限表示と期限切れ判定・リンク再発行） |
 | `src/client/__tests__/unit/composables/registered-kyou-local-insert.test.ts` | 追加された記録を再検索せず列へ差し込む経路（rykv / mi の両方へ同じ表を流す。差し込めない列があっても再検索せず、再読込を促す知らせを1回の追加につき1件出す） |
 | `src/client/__tests__/unit/composables/rep-query-summary-detail.test.ts` | 「プロファイル×記録分類→記録先詳細」の算出（例外のあとも loading が復帰して算出が生き残ること） |
+| `src/client/__tests__/unit/composables/rykv-column-sort.test.ts` | rykv の並び順アイコン（ADR-0121）。検索し直さずに同じ配列を並べ替えて先頭へ戻すこと、検索中に押したときは届いた結果を並べ直すこと、近さは意味検索の列だけなこと、集計へは関連日時順で渡すこと、日付への移動、件数カレンダーが並びに頼らないこと |
 | `src/client/__tests__/unit/composables/rykv-sidebar-mechanical-emission.test.ts` | サイドバーの機械的な `updated_query` の遮断（値比較ガード。破れると検索中の列をクリックしただけで飛行中の検索が abort される）。HTML 出力では、モデルが無くても「意味」の列の条件を読み替えないこと |
 | `src/client/__tests__/unit/composables/query-sidebar-use-toggle.test.ts` | rykv / mi のサイドバーで見出しの「記録保管場所」「タグ」を外すと絞らない（`reps` / `tags` が null）。付け直して何も選んでいなければ既定へ戻す（0件にしない） |
 | `src/client/__tests__/unit/composables/ryuu-item-view.test.ts` | 流の1項目（中継束の override。手書きで3件だけ並べていた頃は残り15件を落としていた）。項目に設定したワードと状況を語へ分けて送り、「Titleが同じ」の条件を上書きしないこと（ADR-0119） |

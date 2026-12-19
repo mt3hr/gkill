@@ -95,6 +95,7 @@
                                 :is_readonly_mi_check="is_readonly_mi_check" :show_checkbox="true"
                                 :show_footer="show_column_footer"
                                 :is_show_doc_image_toggle_button="true" :is_show_arrow_button="true"
+                                :is_show_sort_button="true"
                                 :show_rep_name="show_rep_name" :force_show_latest_kyou_info="true"
                                 :show_content_only="false" :show_timeis_playing_end_button="false"
                                 v-on="crudRelayHandlers"
@@ -105,6 +106,7 @@
                                 @requested_change_focus_kyou="(is_focus: boolean) => onColumnRequestedChangeFocusKyou(index, is_focus)"
                                 @requested_search="() => onColumnRequestedSearch(index)"
                                 @requested_change_is_image_only_view="(is_image_only: boolean) => onColumnRequestedChangeImageOnlyView(index, is_image_only)"
+                                @requested_change_sort_type="(sort_type: KyouSortType) => onColumnRequestedChangeSortType(index, sort_type)"
                                 @requested_close_column="close_list_view(index)"
                                 @requested_reload_kyou="(kyou: Kyou) => reload_kyou(kyou)"
                                 @requested_reload_list="() => onColumnRequestedReloadList(index)"
@@ -204,6 +206,7 @@
 import type { RykvDialogKind, RykvDialogPayload } from "./rykv-dialog-kind"
 import { i18n } from '@/i18n'
 import type { Kyou } from '@/classes/datas/kyou'
+import type { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import Dnote from './dnote-view.vue'
 import GPSLogMap from './gps-log-map.vue'
 import KyouCountCalendar from './kyou-count-calendar.vue'
@@ -273,6 +276,7 @@ const {
     onColumnRequestedChangeFocusKyou,
     onColumnRequestedSearch,
     onColumnRequestedChangeImageOnlyView,
+    onColumnRequestedChangeSortType,
     onColumnRequestedReloadList,
     onRequestedFocusTime,
     onCalendarRequestedScrollToKyou,

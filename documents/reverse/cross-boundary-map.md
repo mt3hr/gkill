@@ -431,7 +431,7 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | タスク（既定の名前） | いつ | 動かすもの | ログ |
 |---|---|---|---|
 | `gkill` | ログオン時 | `gkill_launcher [--gkill_home_dir …] [--address …]` → gkill_server（待ち受け） | `logs/gkill_server_console.log` |
-| `gkill_semantic_cache` | 毎日午前3時 | `gkill_launcher --background_job semantic_cache generate_semantic_cache all --max_minutes 120 …` → gkill_server（計算して、上の表の2本の API で送る） | `logs/gkill_semantic_cache_console.log` |
+| `gkill_semantic_cache` | 毎日午前3時 | `gkill_launcher --background_job semantic_cache generate_semantic_cache all …` → gkill_server（計算して、上の表の2本の API で送る） | `logs/gkill_semantic_cache_console.log` |
 
 **Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004・ADR-1005・ADR-1006・ADR-1007）。インストーラーは処理を持たず、次を呼ぶだけ。
 呼び出しの形は `src/tools/__tests__/windows_installer.test.mjs` が見張る（サブコマンドを改名すると、Inno のビルドは通るのにインストールの最中に初めて失敗するため）。

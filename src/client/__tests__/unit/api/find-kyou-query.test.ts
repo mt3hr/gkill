@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { MiCheckState } from '@/classes/api/find_query/mi-check-state'
 import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
+import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import { deep_equals } from '@/classes/deep-equals'
 import type { ApplicationConfig } from '@/classes/datas/config/application-config'
 import {
@@ -610,7 +611,7 @@ describe('FindKyouQuery', () => {
   })
 
   describe('clone / parse_find_kyou_query のフィールド網羅', () => {
-    // 全42フィールドに既定値と違う値を入れた個体を作る
+    // 全46フィールドに既定値と違う値を入れた個体を作る
     // （nullable フィールドには非null のプローブ値を入れる）。
     // 新しいフィールドを FindKyouQuery に足したらここにも足すこと
     // （足し忘れは下の「未設定フィールドが無いこと」テストで落ちる）。
@@ -624,6 +625,10 @@ describe('FindKyouQuery', () => {
       query.not_words = ['beta']
       // 意味検索の文は欄の文字列（keywords）とそろっているのが正しい形
       query.semantic_text = 'alpha -beta'
+      query.semantic_min_score = 0.5
+      query.semantic_top_k = 10
+      query.semantic_max_per_text = 1
+      query.sort_type = KyouSortType.semantic_score
       query.timeis_keywords = '作業'
       query.timeis_words_and = true
       query.timeis_words = ['作業']
@@ -669,10 +674,10 @@ describe('FindKyouQuery', () => {
       return Object.keys(query)
     }
 
-    test('フィールド集合は新形式の42個で、use_* / update_time が存在しない', () => {
+    test('フィールド集合は新形式の46個で、use_* / update_time が存在しない', () => {
       const keys = fieldNames(new FindKyouQuery())
 
-      expect(keys).toHaveLength(42)
+      expect(keys).toHaveLength(46)
       expect(keys.filter((key) => key.startsWith('use_'))).toEqual([])
       expect(keys).not.toContain('update_time')
     })

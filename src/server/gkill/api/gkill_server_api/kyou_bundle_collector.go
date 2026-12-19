@@ -377,7 +377,7 @@ func (g *GkillServerAPI) collectAttachedTimeIss(ctx context.Context, opts *kyouB
 	timeisQuery.RepTypes = []string{"timeis"}
 	timeisQuery.OnlyLatestData = true
 	// 集めるのは「記録の時刻に実行中だった打刻」で、検索文に近い打刻ではない
-	timeisQuery.SemanticText = nil
+	timeisQuery.ClearResultOptions()
 	queries = append(queries, timeisQuery)
 
 	if timeisQuery.CalendarStartTime != nil {

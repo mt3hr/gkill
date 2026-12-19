@@ -22,6 +22,8 @@ type GetKyousMCPResponse struct {
 	NextCursor     string `json:"next_cursor,omitempty"`
 	// Buckets は group_by 指定時のバケット集計結果。
 	Buckets []KyouCountBucketMCPDTO `json:"buckets,omitempty"`
+	// SemanticSearch は意味検索の様子（0件の理由・使ったしきい値・件数）。query.semantic_text を指定したときだけ載る
+	SemanticSearch *SemanticSearchMCPDTO `json:"semantic_search,omitempty"`
 	// Plugins はこの応答に出てきたプラグインの説明。rep_name ごとに1回だけ。
 	// payload 側へ焼き込むと同じ130〜150字が Kyou の件数ぶん並ぶ。
 	Plugins []PluginDescriptionMCPDTO `json:"plugins,omitempty"`
@@ -35,6 +37,27 @@ type GetKyousMCPResponse struct {
 	// Partial の値にかかわらず Warnings を確認すること。
 	// （黙って0件を返すと「該当なし」と区別が付かない。指摘 S7）。
 	Warnings []string `json:"warnings,omitempty"`
+}
+
+// SemanticSearchMCPDTO は意味検索の様子。数は、ほかの条件を全部掛けた後の「記録の ID」の数（頁ではなく検索全体）。
+type SemanticSearchMCPDTO struct {
+	// Status は ok / no_candidates / no_searchable_text / not_indexed / below_min_score / model_unavailable
+	// （semantic_search.Status）
+	Status string `json:"status"`
+	// Model は近さを計算したモデル。違うモデルの近さは比べられない
+	Model            string `json:"model,omitempty"`
+	CandidateRecords int    `json:"candidate_records"`
+	PreparedRecords  int    `json:"prepared_records"`
+	PendingRecords   int    `json:"pending_records"`
+	NoTextRecords    int    `json:"no_text_records"`
+	MatchedTexts     int    `json:"matched_texts"`
+	MatchedRecords   int    `json:"matched_records"`
+	// BestScore は、しきい値に届かなかったものも含めていちばん高かった近さ
+	BestScore *float64 `json:"best_score,omitempty"`
+	MinScore  float64  `json:"min_score"`
+	// TopK / MaxPerText は指定したときだけ載る
+	TopK       int `json:"top_k,omitempty"`
+	MaxPerText int `json:"max_per_text,omitempty"`
 }
 
 // KyouCountBucketMCPDTO は group_by 集計の1バケット。

@@ -52,6 +52,7 @@ api/
 | `generate-playing-timeis-query.ts` | `generate_playing_timeis_query()` — playing検索クエリの共通生成（カスタム検索条件の適用と未設定時の既定動作。GkillAPI 非依存の純関数） |
 | `mi-check-state.ts` | Mi チェック状態 enum |
 | `mi-sort-type.ts` | Mi ソート順 enum |
+| `kyou-sort-type.ts` | 記録の並び順 enum（画面で選べる4つ）と、次の並び順・実際に使う並び順を決める関数、並び順と意味検索の絞り方を引き継ぐ `inherit_result_options()`（ADR-0121） |
 | `week-of-days.ts` | 曜日フィルタ enum |
 | `collect-inited-tag-names.ts` | `collect_inited_tag_names()` — タグツリーから「初期チェックあり」のタグ名を集める（フォルダは除く。フォルダ名は実在するタグではなく、混ぜると AND 検索が必ず0件になる）。既定クエリの生成と TimeIs タグツリーの null フォールバックが共用 |
 | `normalize-legacy-find-kyou-query-json.ts` | 旧形式（`use_*` フラグ入り）の `FindKyouQuery` JSON を null 判定の新形式へ正規化。localStorage の保存クエリと Service Worker に残った古い `application_config` 応答はクライアント側にしか無いので、parse 境界で必ず通す。Go の `find_query_legacy_json.go`・MCP の `constants.go` と3実装で揃える（gkill-find-query スキル） |

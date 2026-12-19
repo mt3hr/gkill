@@ -20,6 +20,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/kyou_cursor"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 )
 
@@ -29,6 +30,8 @@ type mcpCursor struct {
 	time  time.Time
 	id    string
 	hasID bool
+	// sorted は既定以外の並び順で作られたカーソル（そのとき上の3つは使わない）
+	sorted *kyou_cursor.Cursor
 }
 
 // mcpCursorSeparator は複合カーソルの区切り。
@@ -49,11 +52,38 @@ func encodeMCPCursor(t time.Time, id string) string {
 	return t.In(time.Local).Format(time.RFC3339Nano) + mcpCursorSeparator + id
 }
 
+// encodeSortedMCPCursor は、既定以外の並び順で last まで返したことを表すカーソル文字列を作る。
+func encodeSortedMCPCursor(last *reps.Kyou, sortType find.KyouSortType, result *semantic_search.Result) string {
+	key := api.KyouSortKeyOf(last, sortType, result)
+	return kyou_cursor.Cursor{
+		SortType: string(sortType), Conditions: semanticCursorConditions(result),
+		Time: key.Time, Score: key.Score, RelatedTime: key.RelatedTime, ID: key.ID, DataType: key.DataType,
+	}.Encode()
+}
+
+// semanticCursorConditions は、カーソルに入れる意味検索の条件の見分けを返す。意味検索をしていなければ空。
+func semanticCursorConditions(result *semantic_search.Result) string {
+	if result == nil {
+		return ""
+	}
+	return kyou_cursor.ConditionsOf(kyou_cursor.SemanticConditions{
+		Text: result.Options.Text, Model: result.ModelVersion,
+		MinScore: result.Options.MinScore, TopK: result.Options.TopK, MaxPerText: result.Options.MaxPerText,
+	})
+}
+
 // parseMCPCursor はカーソル文字列を解釈する。
 // 複合形式 {RFC3339Nano}::{ID} を優先し、旧形式（RFC3339 単独・日付のみ）も受理する
 // （移行中の in-flight カーソルや、API を直接叩くクライアントを壊さないため）。
 // どの形式でも解釈できないときはエラー（黙って1ページ目に戻すとページングが終わらない）。
 func parseMCPCursor(cursor string) (mcpCursor, error) {
+	if kyou_cursor.IsSortCursor(cursor) {
+		sorted, err := kyou_cursor.Parse(cursor)
+		if err != nil {
+			return mcpCursor{}, err
+		}
+		return mcpCursor{sorted: &sorted}, nil
+	}
 	if idx := strings.Index(cursor, mcpCursorSeparator); idx >= 0 {
 		t, err := time.Parse(time.RFC3339Nano, cursor[:idx])
 		if err != nil {
@@ -805,10 +835,6 @@ func collectMCPUnmatchedIDWarnings(query *find.FindQuery, kyous []reps.Kyou) []s
 	if query == nil || len(query.IDs) == 0 {
 		return nil
 	}
-	// 意味検索で近い上位に入らなかっただけの ID を「一致なし」と言わない
-	if query.HasSemanticFilter() {
-		return nil
-	}
 	found := make(map[string]struct{}, len(kyous))
 	for _, kyou := range kyous {
 		found[kyou.ID] = struct{}{}
@@ -840,16 +866,58 @@ func collectMCPUnmatchedIDWarnings(query *find.FindQuery, kyous []reps.Kyou) []s
 
 // semanticSearchWarnings は、意味検索で探せなかった・探し切れなかったことを知らせる文を返す。
 // どちらも結果だけでは「近い記録が無い」と区別が付かない。
-func semanticSearchWarnings(report semantic_search.Report) []string {
-	if report.IsUnavailable {
+func semanticSearchWarnings(result *semantic_search.Result) []string {
+	if result == nil {
+		return nil
+	}
+	if result.Status == semantic_search.StatusModelUnavailable {
 		return []string{"query.semantic_text: nothing was searched because the model for searching by meaning is not installed " +
 			"on this gkill server or could not be loaded. Use query.words instead"}
 	}
-	if report.PendingRecords != 0 {
-		return []string{fmt.Sprintf("query.semantic_text: %d record(s) that match the other conditions are not prepared for searching by meaning yet, "+
-			"so part or all of their text was not searched. The user can prepare them with the gkill_server generate_semantic_cache command", report.PendingRecords)}
+	warnings := []string{}
+	if result.PendingRecords != 0 {
+		warnings = append(warnings, fmt.Sprintf("query.semantic_text: %d record(s) that match the other conditions are not prepared for searching by meaning yet, "+
+			"so part or all of their text was not searched. The user can prepare them with the gkill_server generate_semantic_cache command", result.PendingRecords))
 	}
-	return nil
+	if result.Status == semantic_search.StatusBelowMinScore {
+		warnings = append(warnings, fmt.Sprintf("query.semantic_text: no record reached the score threshold %v; the closest one scored %v. "+
+			"Nothing close enough was found - pass a lower query.semantic_min_score only to look at what was nearest", result.Options.MinScore, *result.BestScore))
+	}
+	return warnings
+}
+
+// semanticSearchMCPDTO は応答の semantic_search を作る。
+func semanticSearchMCPDTO(result *semantic_search.Result) *req_res.SemanticSearchMCPDTO {
+	return &req_res.SemanticSearchMCPDTO{
+		Status:           string(result.Status),
+		Model:            result.ModelVersion,
+		CandidateRecords: result.CandidateRecords,
+		PreparedRecords:  result.PreparedRecords,
+		PendingRecords:   result.PendingRecords,
+		NoTextRecords:    result.NoTextRecords,
+		MatchedTexts:     result.MatchedTexts,
+		MatchedRecords:   len(result.Matches),
+		BestScore:        result.BestScore,
+		MinScore:         result.Options.MinScore,
+		TopK:             result.Options.TopK,
+		MaxPerText:       result.Options.MaxPerText,
+	}
+}
+
+// maxSemanticMatchedTextRunes は semantic_matched_text に載せる文字数。全文は payload / texts にあるので、
+// どの部分で当たったかが分かる長さでよい（応答を大きくしない）。
+const maxSemanticMatchedTextRunes = 120
+
+// setSemanticMatch は1件の近さ・順位・当たった文を DTO に入れる。
+func setSemanticMatch(dto *req_res.KyouMCPDTO, match semantic_search.Match, matchedText semantic_search.MatchedText) {
+	score := match.Score
+	dto.SemanticScore = &score
+	dto.SemanticRank = match.Rank
+	dto.SemanticMatchedField = matchedText.Field
+	dto.SemanticMatchedText = matchedText.Text
+	if runes := []rune(matchedText.Text); len(runes) > maxSemanticMatchedTextRunes {
+		dto.SemanticMatchedText = string(runes[:maxSemanticMatchedTextRunes]) + "…"
+	}
 }
 
 // uniqueStringsInOrder は順序を保って重複を除く。

@@ -196,6 +196,21 @@ describe('中継束の override', () => {
     })
 })
 
+describe('直前・直後の記録', () => {
+    test('列が日時順に並んでいなくても、いちばん近い記録を選ぶ', async () => {
+        const at = (id: string, time: string): Kyou => {
+            const kyou = make_kyou({ id, related_time: new Date(`2026-03-15T${time}:00+09:00`) })
+            return Object.assign(kyou, { clone: () => kyou, reload: async () => [], load_typed_datas: async () => [], load_attached_tags: async () => [], load_attached_texts: async () => [], load_attached_datas: async () => [], abort_controller: new AbortController() })
+        }
+        const { view, props, model_value } = create_view({ target_kyou: at('target', '09:00') })
+        model_value.value!.predicate = new AndPredicate([])
+        model_value.value!.related_time_match_type = RelatedTimeMatchType.near_related_time_before
+        props.matched_kyous = [at('far', '08:10'), at('near', '08:50'), at('middle', '08:30')]
+        await view.load_related_kyou()
+        expect(shown_kyou(view)?.id).toBe('near')
+    })
+})
+
 describe('タイトル一致条件の data_type 判定順', () => {
     test('Mi のときは Mi のタイトルで検索する', async () => {
         const target = make_kyou({ id: 'mi-1', data_type: 'mi_create', typed_mi: { title: 'タスクの題名' } })

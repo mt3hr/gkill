@@ -1129,5 +1129,13 @@
     "SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE": "意味検索のモデルを読み込めないため、意味で探せませんでした",
     "SHARE_SEMANTIC_QUERY_NOT_SUPPORTED_MESSAGE": "意味検索を使った条件は共有できません。キーワード欄を And か Or に切り替えてください",
     "SUCCESS_UPDATE_SEMANTIC_CACHE_MESSAGE": "意味検索用のデータを更新しました",
-    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "意味検索用のデータを更新できませんでした"
+    "FAILED_UPDATE_SEMANTIC_CACHE_MESSAGE": "意味検索用のデータを更新できませんでした",
+    "INVALID_KYOU_RESULT_OPTIONS_MESSAGE": "並び順か意味検索の指定が正しくありません",
+    "KYOUS_CURSOR_MISMATCH_MESSAGE": "続きを取得する位置（cursor）が、この検索の条件と合いません。cursor を外して最初から検索し直してください",
+    "SEMANTIC_MIN_SCORE_TITLE": "意味検索で表示する近さの下限（-1〜1。空欄なら標準の値）",
+    "INVALID_SEMANTIC_MIN_SCORE_MESSAGE": "意味検索の近さの下限は、-1 から 1 までの数で入力してください",
+    "KYOU_SORT_RELATED_TIME_TITLE": "並び順: 関連日時の新しい順",
+    "KYOU_SORT_CREATE_TIME_TITLE": "並び順: 作成日時の新しい順",
+    "KYOU_SORT_UPDATE_TIME_TITLE": "並び順: 更新日時の新しい順",
+    "KYOU_SORT_SEMANTIC_SCORE_TITLE": "並び順: 意味が近い順"
 }

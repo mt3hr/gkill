@@ -10,6 +10,7 @@ import type { DeviceStructElementData } from "@/classes/datas/config/device-stru
 import type { RepTypeStructElementData } from "@/classes/datas/config/rep-type-struct-element-data"
 import type { TagStructElementData } from "@/classes/datas/config/tag-struct-element-data"
 import { collect_inited_tag_names } from "./collect-inited-tag-names"
+import { clear_result_options_without_semantic_text, KyouSortType, parse_kyou_sort_type } from "./kyou-sort-type"
 import { normalize_legacy_find_kyou_query_json } from "./normalize-legacy-find-kyou-query-json"
 
 // 古いビルドが保存した検索条件JSON(フィールド欠落・型不正がありうる)から安全に読むヘルパ。
@@ -64,6 +65,13 @@ export class FindKyouQuery {
     // 中身は keywords と同じ文字列（文を単語に分けないので、words のような送信直前の組み立ては要らない）。
     // 「意味」を選んで欄が空のときは "" で、サーバは絞り込みなしとして扱う
     semantic_text: string | null
+    // 意味検索の絞り方（null=指定なし。近さの下限は設定画面の値、件数は無制限）。画面に欄は無い
+    semantic_min_score: number | null
+    semantic_top_k: number | null
+    semantic_max_per_text: number | null
+
+    // 並び順。実際に使う値は effective_kyou_sort_type で読む
+    sort_type: KyouSortType
 
     // TimeIs検索（活性の担い手は timeis_words / timeis_not_words の非null。
     // timeis_tags は timeis グループ有効時のみ意味を持つ）
@@ -142,6 +150,12 @@ export class FindKyouQuery {
             // 受け取った条件と一致せず、触っていないのに検索し直す
             cloned.keywords = cloned.semantic_text
         }
+        cloned.semantic_min_score = nullable_number_from_json(n.semantic_min_score, cloned.semantic_min_score)
+        cloned.semantic_top_k = nullable_number_from_json(n.semantic_top_k, cloned.semantic_top_k)
+        cloned.semantic_max_per_text = nullable_number_from_json(n.semantic_max_per_text, cloned.semantic_max_per_text)
+        cloned.sort_type = parse_kyou_sort_type(n.sort_type)
+        // サイドバーが作り直す条件とそろえる（ずれると、触っていないのに検索し直す）
+        clear_result_options_without_semantic_text(cloned)
         cloned.timeis_keywords = n.timeis_keywords as string ?? cloned.timeis_keywords
         cloned.timeis_words_and = n.timeis_words_and as boolean ?? cloned.timeis_words_and
         cloned.timeis_words = nullable_array_from_json(n.timeis_words, cloned.timeis_words)
@@ -193,6 +207,10 @@ export class FindKyouQuery {
         cloned.words = this.words === null ? null : this.words.concat()
         cloned.not_words = this.not_words === null ? null : this.not_words.concat()
         cloned.semantic_text = this.semantic_text
+        cloned.semantic_min_score = this.semantic_min_score
+        cloned.semantic_top_k = this.semantic_top_k
+        cloned.semantic_max_per_text = this.semantic_max_per_text
+        cloned.sort_type = this.sort_type
         cloned.timeis_keywords = this.timeis_keywords
         cloned.timeis_words_and = this.timeis_words_and
         cloned.timeis_words = this.timeis_words === null ? null : this.timeis_words.concat()
@@ -239,6 +257,10 @@ export class FindKyouQuery {
         this.words = null
         this.not_words = null
         this.semantic_text = null
+        this.semantic_min_score = null
+        this.semantic_top_k = null
+        this.semantic_max_per_text = null
+        this.sort_type = KyouSortType.related_time_desc
         this.timeis_keywords = ""
         this.timeis_words_and = false
         this.timeis_words = null

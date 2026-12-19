@@ -79,7 +79,11 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 | `words` | []string \| null | 検索キーワード（`words`/`not_words` のどちらかが非nullでテキスト検索有効。`[]` は「語なし」で素通し。照合規則は下記の「`words` / `not_words` の照合規則」） |
 | `words_and` | bool | `words` をAND条件にするか（false=OR） |
 | `not_words` | []string \| null | 除外キーワード（対象列と付随テキストに含む記録を落とす。ID は見ない） |
-| `semantic_text` | string \| null | 意味検索の検索文（null=使わない。空文字は「条件なし」と同じ）。ほかの条件で残った記録を、意味の近い 30 件へ絞る。返る順は日時順のまま。`words` と同時に指定すると両方が効く。`add_tag` と共有では受け付けない（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
+| `semantic_text` | string \| null | 意味検索の検索文（null=使わない。空文字は「条件なし」と同じ）。ほかの条件で残った記録を、近さが下限以上のものへ絞る。`words` と同時に指定すると両方が効く。`add_tag` と共有では受け付けない（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
+| `semantic_min_score` | number \| null | 意味検索の近さの下限（-1〜1。この値を含む。`-1` で下限なし。null=利用者の設定、それも無ければ標準の値）（[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)） |
+| `semantic_top_k` | number \| null | 意味検索で残す数の上限（違う文で数える。1以上。null=無制限） |
+| `semantic_max_per_text` | number \| null | 同じ文の記録を残す数の上限（1以上。null=無制限） |
+| `sort_type` | string | 並び順。`related_time_desc`（省略時）/ `related_time_asc` / `create_time_desc` / `create_time_asc` / `update_time_desc` / `update_time_asc` / `semantic_score`（近い順。`semantic_text` が無ければ省略時と同じ）。同じ値どうしは関連日時の新しい順 → ID → 種類（[ADR-0121](../adr/0121-kyou-sort-type-in-find-query.md)）。範囲外の値は `ERR000474`（400） |
 | `tags` | []string \| null | タグ名一覧（非nullでタグフィルタ有効） |
 | `tags_and` | bool | `tags` をAND条件にするか |
 | `reps` | []string \| null | リポジトリ名一覧（非nullでリポジトリフィルタ有効。下記の注を参照） |
@@ -147,7 +151,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
   "locale_name": "ja"
 }
 
-// レスポンス例（GetKyousResponse。messages / errors / kyous と semantic_pending_count のみ）
+// レスポンス例（GetKyousResponse。messages / errors / kyous と、意味検索の2つだけ）
 {
   "kyous": [
     {
@@ -166,11 +170,12 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
     { "message_code": "MSG000025", "message": "検索完了" }
   ],
   "errors": [],
-  "semantic_pending_count": 0
+  "semantic_pending_count": 0,
+  "semantic_scores": null
 }
 ```
 
-> `semantic_pending_count` は、`semantic_text` で検索したときに、まだ意味検索用のデータが作られていない文を持つ記録の数（それ以外の検索では 0）。作るのは CLI の `generate_semantic_cache` だけ。
+> `semantic_pending_count` は、`semantic_text` で検索したときに、まだ意味検索用のデータが作られていない文を持つ記録の数（それ以外の検索では 0）。作るのは CLI の `generate_semantic_cache` だけ。`semantic_scores` は、意味検索のときだけ、記録の ID → 検索文との近さ（大きいほど近い。確率ではない）。画面が検索し直さずに近い順へ並べ替えるために使う。
 >
 > `Kyou` の実体（`typed_kmemo` など `typed_*` フィールド）はサーバーの `get_kyous` レスポンスには含まれない。クライアントが必要に応じて後から個別ロードする値。
 
@@ -522,7 +527,7 @@ CLI の `generate_semantic_cache` だけが使う。ベクトルの計算は CLI
 
 | パス | 説明 |
 |---|---|
-| `/api/get_kyous_mcp` | MCP経由でのKyouデータ取得（IDFペイロードに`rep_name`/`is_image`等含む）。リクエストの `create_apps` / `update_apps` は「どのアプリが書いたか / 最後に更新したか」の許可リスト（`gkill_kftl` / `gkill_wear` / `gkill_mcp_readwrite` / `urlog_bookmarklet` など。null=フィルタ未使用、非nullの空配列=0件）。応答の各 `kyous[]` には `create_app` / `update_app` が常時載り、絞り込みの結果を応答から検証できる |
+| `/api/get_kyous_mcp` | MCP経由でのKyouデータ取得（IDFペイロードに`rep_name`/`is_image`等含む）。リクエストの `create_apps` / `update_apps` は「どのアプリが書いたか / 最後に更新したか」の許可リスト（`gkill_kftl` / `gkill_wear` / `gkill_mcp_readwrite` / `urlog_bookmarklet` など。null=フィルタ未使用、非nullの空配列=0件）。応答の各 `kyous[]` には `create_app` / `update_app` が常時載り、絞り込みの結果を応答から検証できる。並び順は `query.sort_type`。省略時以外の並びの `cursor` は、条件が違う検索に渡すと `ERR000475`（400）。`query.semantic_text` があるときは、ほかの絞り込みを済ませた後に意味検索を行い、記録ごとに `semantic_score` / `semantic_rank` / `semantic_matched_field` / `semantic_matched_text`、応答全体に `semantic_search`（状態・モデル・比べた数・未作成の数・実際に使った条件）を付ける（[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)） |
 | `/api/get_rep_infos_mcp` | rep名・rep種別・canonical_rep_types・プラグイン一覧の取得。`rep_infos[].indexed_at` はその rep の索引の最終更新時刻（RFC3339。索引を持つ rep のみ＝現状は IDF）で、**索引が止まっていることを検知できる**（rep に置いただけのファイルは update_cache を通すまで検索に出ず、警告も出ないため）。`attached_data_reps[]`（`{rep_name, data_kind}`。data_kind は tag / text / notification / gpslog）はタグ・テキスト・通知・GPSログの書き込み先 rep の一覧で、「add_tag / add_text がどこへ書かれるか」を書く前に知るためのもの。**`rep_infos` と混ぜてはいけない別リスト** —— `query.reps` へ渡すと Kyou の `rep_name` と一致せず静かに0件になる |
 
 MCPサーバは14個のReadツールを提供する。内訳は固有の13（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_kyous`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_all_rep_names`, `gkill_get_gps_log`, `gkill_get_application_config`, `gkill_get_rep_infos`, `gkill_get_idf_file`, `gkill_get_kyou_history`, `gkill_get_skill_list`, `gkill_get_skill`）と、3サーバ共通のプラグインツール1つ（`gkill_get_plugin_list`。`src/server/gkill/mcp/plugin_tools.go` の `PLUGIN_TOOLS` を各サーバの `TOOLS` 配列に展開している）。`gkill_get_idf_file` はバックエンドの `/files/{repName}/{filePath}` エンドポイントをプロキシしてIDFファイルの実データを返す。`gkill_get_kyou_history` は型別の `/api/get_*`（`/api/get_kmemo` 等）が返す histories をそのまま返す ―― 削除済みの版も含むので、`gkill_get_kyous` からは見えなくなった記録を読み返す唯一の経路になる。`gkill_status` はバックエンドを叩かずに答えられる部分（サーバ種別・ツール一覧の世代 `schema_revision`・起動時刻）と、`/api/get_application_config` から取る接続先アカウントとビルド情報を返す（届かないときは `gkill_reachable:false`）。スキルの2本（と write / readwrite の `gkill_add_skill` / `gkill_update_skill`）は `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶ（ADR-0634。削除ツールは実装だけで公開していない）。

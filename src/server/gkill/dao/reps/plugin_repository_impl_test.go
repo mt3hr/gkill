@@ -1218,8 +1218,11 @@ func TestPluginRepository_FindQueryReachesPlugin(t *testing.T) {
 	// 意味検索は検索の最後に gkill が掛けるので、プラグインには渡さない。
 	semanticText := "検索文"
 	query.SemanticText = &semanticText
-	if got := findQueryToPluginQuery(query).FindQuery.SemanticText; got != nil {
-		t.Errorf("プラグインに semantic_text が渡る: %q", *got)
+	query.SemanticMinScore, query.SemanticTopK, query.SemanticMaxPerText = new(0.5), new(1), new(1)
+	query.SortType = find.KyouSortSemanticScore
+	if got := findQueryToPluginQuery(query).FindQuery; got.SemanticText != nil || got.SemanticMinScore != nil ||
+		got.SemanticTopK != nil || got.SemanticMaxPerText != nil || got.SortType != "" {
+		t.Errorf("プラグインに意味検索か並び順の条件が渡る: %+v", got)
 	}
 	if query.SemanticText == nil {
 		t.Errorf("呼び出し元の FindQuery.SemanticText が書き換えられた")

@@ -63,6 +63,7 @@ export function useKyouView(options: {
     const is_kyou_loaded = computed(() => props.kyou.id !== "")
     const related_time = computed(() => is_kyou_loaded.value ? format_time(props.kyou.related_time) : "")
     const update_time = computed(() => is_kyou_loaded.value ? format_time(props.kyou.update_time) : "")
+    const create_time = computed(() => is_kyou_loaded.value ? format_time(props.kyou.create_time) : "")
     const rep_name = computed(() => props.kyou.rep_name)
 
     // 参照先を取りに行っている最中(idが空)か、種別データがまだ入っていない間は読み込み中。
@@ -225,6 +226,7 @@ export function useKyouView(options: {
         // Computed
         related_time,
         update_time,
+        create_time,
         rep_name,
         kyou_class,
         is_kyou_loading,

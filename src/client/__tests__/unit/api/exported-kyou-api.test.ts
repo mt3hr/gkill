@@ -78,8 +78,8 @@ describe('GkillAPIForExportedKyou', () => {
             const query2 = make_query('q2')
             api.kyous = [make_kyou('a'), make_kyou('b'), make_kyou('c')]
             api.columns = [
-                { query: query1, kyous: [api.kyous[0]] },
-                { query: query2, kyous: [api.kyous[1], api.kyous[2]] },
+                { query: query1, kyous: [api.kyous[0]], semantic_scores: {} },
+                { query: query2, kyous: [api.kyous[1], api.kyous[2]], semantic_scores: {} },
             ]
 
             const req1 = new GetKyousRequest()
@@ -95,7 +95,7 @@ describe('GkillAPIForExportedKyou', () => {
 
         it('焼き込まれていない列は空で返す（サーバへは取りに行かない）', async () => {
             api.kyous = [make_kyou('a')]
-            api.columns = [{ query: make_query('q1'), kyous: api.kyous }]
+            api.columns = [{ query: make_query('q1'), kyous: api.kyous, semantic_scores: {} }]
 
             const req = new GetKyousRequest()
             req.query = make_query('q-unknown')
@@ -109,13 +109,13 @@ describe('GkillAPIForExportedKyou', () => {
             api.kyous = [make_kyou('a'), make_kyou('b')]
             const query1 = make_query('q1')
             api.columns = [
-                { query: query1, kyous: [api.kyous[0]] },
-                { query: make_query('q2'), kyous: [api.kyous[1]] },
+                { query: query1, kyous: [api.kyous[0]], semantic_scores: {} },
+                { query: make_query('q2'), kyous: [api.kyous[1]], semantic_scores: {} },
             ]
             const seen: Array<Array<string>> = []
-            api.narrow_column_kyous = (kyous, _query, _baked) => {
-                seen.push(kyous.map(k => k.id))
-                return kyous
+            api.narrow_column_kyous = (column, _query) => {
+                seen.push(column.kyous.map(k => k.id))
+                return column.kyous
             }
 
             const req = new GetKyousRequest()
@@ -128,11 +128,11 @@ describe('GkillAPIForExportedKyou', () => {
             const baked = make_query('q1')
             baked.tags = ['タグA']
             api.kyous = [make_kyou('a')]
-            api.columns = [{ query: baked, kyous: api.kyous }]
+            api.columns = [{ query: baked, kyous: api.kyous, semantic_scores: {} }]
             let passed: { now: string[] | null, baked: string[] | null } | null = null
-            api.narrow_column_kyous = (kyous, query, baked_query) => {
-                passed = { now: query.tags, baked: baked_query.tags }
-                return kyous
+            api.narrow_column_kyous = (column, query) => {
+                passed = { now: query.tags, baked: column.query.tags }
+                return column.kyous
             }
 
             const req = new GetKyousRequest()
@@ -145,7 +145,7 @@ describe('GkillAPIForExportedKyou', () => {
         it('注入が無ければ焼いたまま返す（サイドバーを含めずに出力したとき）', async () => {
             api.kyous = [make_kyou('a'), make_kyou('b')]
             const query = make_query('q1')
-            api.columns = [{ query, kyous: api.kyous }]
+            api.columns = [{ query, kyous: api.kyous, semantic_scores: {} }]
             api.narrow_column_kyous = null
 
             const req = new GetKyousRequest()
@@ -349,8 +349,8 @@ describe('GkillAPIForExportedKyou', () => {
     describe('get_saved_rykv_find_kyou_querys は列の復元経路', () => {
         it('焼き込んだ列の検索条件を返す（共有版は既定クエリ1本）', () => {
             api.columns = [
-                { query: make_query('q1'), kyous: [] },
-                { query: make_query('q2'), kyous: [] },
+                { query: make_query('q1'), kyous: [], semantic_scores: {} },
+                { query: make_query('q2'), kyous: [], semantic_scores: {} },
             ]
             expect(api.get_saved_rykv_find_kyou_querys().map(q => q.query_id)).toEqual(['q1', 'q2'])
         })
@@ -366,8 +366,8 @@ describe('GkillAPIForExportedKyou', () => {
     describe('mi の列と板一覧', () => {
         it('get_saved_mi_find_kyou_querys は焼き込んだ板の条件を返す', () => {
             api.columns = [
-                { query: make_query('b1'), kyous: [] },
-                { query: make_query('b2'), kyous: [] },
+                { query: make_query('b1'), kyous: [], semantic_scores: {} },
+                { query: make_query('b2'), kyous: [], semantic_scores: {} },
             ]
             expect(api.get_saved_mi_find_kyou_querys().map(q => q.query_id)).toEqual(['b1', 'b2'])
         })

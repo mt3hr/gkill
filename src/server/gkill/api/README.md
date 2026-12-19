@@ -16,7 +16,7 @@ api/
 ├── find_kyou_context.go         # Kyou 検索コンテキスト
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
-├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（19ファイル）
+├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（20ファイル）
 ├── gkill_server_api/            # HTTP ハンドラ（203ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
@@ -43,7 +43,7 @@ api/
 └── embed/                       # ビルド生成物（.gitignore 対象）
 ```
 
-## api/ ルートレベルファイル（27ファイル）
+## api/ ルートレベルファイル（29ファイル）
 
 | ファイル | 役割 |
 |---------|------|
@@ -53,9 +53,10 @@ api/
 | `find_filter_data_types.go` | MCP の data_types を1件も出しえない rep を検索の前に外す（`pruneMatchRepsByDataTypes`。ADR-0116） |
 | `find_kyous_stat.go` | 検索の段ごとの所要時間を1行で出す `SearchPhaseTimer`（合計が1秒以上で Info、未満は Debug） |
 | `find_kyou_context.go` | Kyou 検索時のコンテキスト構造体 |
+| `kyou_sort.go` | 記録の並べ替え（`SortKyous`）と、意味検索の選び方（`SearchBySemantic`。Web と MCP の両方が使う。ADR-0120・0121） |
 | `gkill_version_data.go` | バージョンデータ構造体定義 |
 | `version.go` | ビルド時に埋め込まれるバージョン情報 |
-| `*_test.go`（19ファイル） | 検索フィルタ（タグ・位置・Mi・TimeIs・ソート等）・rep名絞り込み・rep選択キャッシュ・rep種別網羅・data_types による rep の刈り込み・段ごとの所要時間・サンプルデータのテスト |
+| `*_test.go`（20ファイル） | 検索フィルタ（タグ・位置・Mi・TimeIs・ソート等）・rep名絞り込み・rep選択キャッシュ・rep種別網羅・data_types による rep の刈り込み・段ごとの所要時間・サンプルデータのテスト |
 
 ## サブディレクトリ
 
@@ -67,19 +68,20 @@ api/
 handle_*.go は132ファイル（実装104 + テスト28）で、1ハンドラ1ファイルとして分割されている。
 ビジネスロジックは `usecase/` 層に委譲し、ハンドラは HTTP リクエスト/レスポンスの変換に専念する。
 
-### `find/`（13ファイル）— 検索クエリ型定義
+### `find/`（14ファイル）— 検索クエリ型定義
 
 詳細は [find/README.md](find/README.md) を参照。
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 検索条件（42フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
+| `find_query.go` | `FindQuery` 構造体 — 検索条件（46フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化ヘルパー |
 | `rep_types.go` | `KyouRepTypes` — `RepTypes` が受理する正準値の一覧 |
 | `data_types.go` | `EntityDataTypeProjections` — エンティティ名 → 射影名の唯一の表 |
 | `mi_check_state.go` | Mi（タスク）のチェック状態 enum |
 | `mi_sort_type.go` | Mi のソート順 enum |
+| `kyou_sort_type.go` | 記録の並び順 enum（`sort_type`。ADR-0121） |
 | `week_of_days.go` | 曜日フィルタ enum |
 | `find_query_test.go` | JSON シリアライズ・デシリアライズテスト |
 | `find_query_legacy_json_test.go` | 旧形式 JSON 移行のテスト |
@@ -116,7 +118,7 @@ handle_*.go は132ファイル（実装104 + テスト28）で、1ハンドラ1�
 | `gkill_error.go` | `GkillError` 構造体 — API エラーレスポンス用。`EnsureNotEmpty`（エラー無し失敗の受け皿）もここ |
 | `gkill_error_test.go` | `EnsureNotEmpty` のテスト |
 | `gkill_message.go` | `GkillMessage` 構造体 — API メッセージレスポンス用 |
-| `error_codes.go` | エラーコード定数（432定数、ERR000001〜ERR000473・欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの。ADR-0709） |
+| `error_codes.go` | エラーコード定数（434定数、ERR000001〜ERR000475・欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの。ADR-0709） |
 | `message_codes.go` | メッセージコード定数（93定数、MSG000001〜MSG000100・欠番7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることのソース走査テスト |
@@ -143,14 +145,15 @@ handle_*.go は132ファイル（実装104 + テスト28）で、1ハンドラ1�
 | `safefetch.go` | `GetCapped`（scheme 検査・接続先 IP 検証・サイズ上限）、`LooksLikeSupportedImage` / `CheckImageDimensions`。利用者入力由来の URL 取得はここを通す |
 | `safefetch_test.go` | SSRF 防御・サイズ上限・画像判定のテスト |
 
-### `semantic_search/`（6ファイル）— 意味検索
+### `semantic_search/`（7ファイル）— 意味検索
 
 | ファイル | 説明 |
 |---------|------|
-| `semantic_search.go` | `Filter`（残った記録を近い 30 件へ絞る。`find_filter.go` から1か所だけ呼ぶ）、`PendingTexts` / `AddVectors`（作成コマンド用の API の中身）、使わないときにメモリから手放す処理 |
+| `semantic_search.go` | 残った記録を近さが下限以上のものへ絞る処理（呼ぶのは `api/kyou_sort.go` の `SearchBySemantic`。ADR-0120）、`PendingTexts` / `AddVectors`（作成コマンド用の API の中身）、使わないときにメモリから手放す処理 |
 | `record_texts.go` | 記録ごとの対象の文（型ごとの欄・付随テキスト・リポストの元）。ベクトルの鍵は文のハッシュ |
+| `matched_text.go` | 一致した欄と文を、返す記録の分だけ読む（MCP の `semantic_matched_*`） |
 | `shared_model.go` | モデルを使うときに読み込み、10 分使わなければ手放す |
-| `report.go` | 検索1回ぶんの報告（未作成の記録の数・モデルを使えなかったか）を context で応答まで運ぶ |
+| `report.go` | 検索1回ぶんの報告（状態・未作成の記録の数・記録ごとの近さ・モデルを使えなかったか）を context で応答まで運ぶ |
 | `vector_store.go` | `caches/semantic_cache/{user_id}/vectors.bin` の読み書き（追記・片付け・壊れたときの作り直し） |
 | `vector_store_test.go` | 上のテスト |
 

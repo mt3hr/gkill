@@ -281,7 +281,7 @@ func (g *GkillServerAPI) kftlFindKyousFunc(userID, device string) kftl.FindKyous
 	return func(ctx context.Context, query *find.FindQuery) ([]reps.Kyou, error) {
 		// 設定の検索条件に意味検索が入っていても使わない。「だいたい近い」で打刻を終了させない
 		queryWithoutSemantic := *query
-		queryWithoutSemantic.SemanticText = nil
+		queryWithoutSemantic.ClearResultOptions()
 		findFilter := &api.FindFilter{}
 		kyous, _, err := findFilter.FindKyous(ctx, userID, device, g.GkillDAOManager, &queryWithoutSemantic)
 		if err != nil {

@@ -28,7 +28,7 @@ const searchTopic = "gkill_get_kyous searches life-log entries (kyou) and return
 	"require — the plain tags[] / texts[] strings carry no id and cannot be edited or deleted); they are off by default " +
 	"because they duplicate tags[] / texts[] on every entry.\n\n" +
 	"Response fields: kyous[], total_count (only on cursor-less responses), returned_count, remaining_count, has_more, " +
-	"next_cursor, buckets (group_by only), partial, warnings, plugins, plugin_content.\n\n" +
+	"next_cursor, buckets (group_by only), semantic_search (query.semantic_text only), partial, warnings, plugins, plugin_content.\n\n" +
 	"ALWAYS inspect warnings[], even when partial is false. partial only says that some attached data (tags / texts / " +
 	"notifications / TimeIs) could not be fetched. A repository that failed to load is reported in warnings[] instead, " +
 	"and its records are simply absent — do not put a repository named by that warning back into query.reps, it would " +
@@ -44,18 +44,12 @@ const searchTopic = "gkill_get_kyous searches life-log entries (kyou) and return
 	"expands to 00:00:00 local and a date-only calendar_end_time to 23:59:59 local), words, tags, for_mi. Advanced: " +
 	"map_latitude / map_longitude / map_radius (all three required, radius in METERS; a partial set is rejected " +
 	"because gkill would otherwise silently drop the location condition), playing_time, period_of_time_*, update_time. " +
-	"The server always applies only_latest_data=true. Results come back newest first by related_time, ties by id " +
-	"ascending.\n\n" +
-	"Searching by meaning: query.semantic_text takes a short phrase or sentence and finds records that are close in " +
-	"meaning even when they share no word with it. All other query conditions (dates, tags, rep_types, words ...) are " +
-	"applied first, and the closest of what remains are kept: up to 30 different texts, and up to 5 newest records for " +
-	"each identical text. Top-level create_apps / update_apps / num_min / num_max / idf_kinds are applied " +
-	"AFTER that, so they can only shrink the result — narrow with query fields or data_types instead. Something is always the closest, " +
-	"so a result does not mean a match: read the texts and judge. Results are in date order, not by closeness, so read " +
-	"all pages before answering. It searches memos, attached texts, task / TimeIs / numeric / expense titles, bookmark " +
-	"titles and descriptions and git commit messages — not plugin content, file contents or mood values. It is weak on " +
-	"proper nouns and very short phrases; use query.words for those. warnings[] says when the model is not installed or " +
-	"when some records are not prepared for it yet.\n\n" +
+	"The server always applies only_latest_data=true.\n\n" +
+	"Order: query.sort_type is related_time_desc (default), related_time_asc, create_time_desc / _asc, update_time_desc / " +
+	"_asc, or semantic_score (closest first, only with query.semantic_text). Ties are broken by related_time descending, " +
+	"then id, then data_type, so pages never overlap. It changes the order only, not which records match (mi_sort_type is " +
+	"different: it does change which tasks match). create_time_* also adds create_time to each entry.\n\n" +
+	"Searching by meaning instead of by keyword: query.semantic_text. See topic semantic.\n\n" +
 	"Common query patterns: date range {calendar_start_time:\"2026-03-01\", calendar_end_time:\"2026-03-07\"}; " +
 	"keyword {words:[\"keyword\"]}; tag {tags:[\"tagname\"]}; tasks {for_mi:true, mi_check_state:\"uncheck\", " +
 	"include_create_mi:true} (for_mi needs at least one include_*_mi flag or it returns nothing — see topic mi).\n\n" +
@@ -86,8 +80,47 @@ const searchTopic = "gkill_get_kyous searches life-log entries (kyou) and return
 	"response (the per-entry payload carries only plugin_name). Note gkill_get_rep_infos also returns a " +
 	"field called plugins[] with a different shape."
 
+const semanticTopic = "query.semantic_text finds records by MEANING: give it a short phrase or sentence in the user's language and it " +
+	"finds records close to it even when they share no word. Use query.words for proper nouns, exact wording and very short " +
+	"terms, where this is weak; combining both means a record must satisfy both.\n\n" +
+	"What is searched: memos, attached texts, task / TimeIs / numeric titles, expense title and shop, bookmark titles and " +
+	"descriptions, git commit messages, and the target record's text for reposts. NOT plugin content, file contents or mood values.\n\n" +
+	"How records are chosen: (1) all other conditions are applied first — query fields AND the top-level data_types / " +
+	"create_apps / update_apps / num_min / num_max / idf_kinds; (2) every remaining record whose score reaches " +
+	"semantic_min_score is kept, with no limit on the number; (3) semantic_top_k keeps only that many closest DIFFERENT texts " +
+	"and semantic_max_per_text only the newest N records sharing one text, when given; (4) sort_type orders them and limit / " +
+	"max_size_mb cut pages. Nothing close enough means an empty result: gkill never falls back to another kind of search.\n\n" +
+	"Score: semantic_score is the cosine similarity between semantic_text and the closest text of the record, rounded to 4 " +
+	"decimals. Range -1 to 1, larger is closer. It is NOT a probability or a percentage, and the useful range is narrow: with " +
+	"the current model even unrelated texts often score above 0.7. Compare scores only within one search — they " +
+	"shift from one semantic_text to another and between models. semantic_min_score is inclusive; when omitted, the value in the " +
+	"user's settings is used (semantic_search.min_score shows the one actually applied).\n\n" +
+	"Per entry: semantic_score; semantic_rank (1 = closest; counted over different texts in the whole result, so records with " +
+	"the same text share a rank and it does not restart on the next page); semantic_matched_field (content, title, " +
+	"\"title,shop\", \"title,description\", commit_message, or texts = an attached text; prefixed with target. when it is the " +
+	"reposted record's); semantic_matched_text (the first 120 characters of the text that matched). These fields are absent " +
+	"when semantic_text is not used.\n\n" +
+	"semantic_search (also returned with count_only and group_by) describes the whole search, not the page: status, model, " +
+	"candidate_records (after step 1), prepared_records, pending_records (some text not prepared yet, so not fully searched), " +
+	"no_text_records, matched_texts, matched_records, best_score (the highest score even when it missed the threshold), " +
+	"min_score, top_k, max_per_text. status: ok; no_candidates (the other conditions matched nothing); no_searchable_text (what " +
+	"they matched has no text); not_indexed (no data prepared yet — the user runs the generate_semantic_cache command of the gkill server); " +
+	"below_min_score (nothing was close enough); model_unavailable (the model is missing — the user runs install_tools semantic of the gkill server).\n\n" +
+	"Reading results: a high score does not prove a match. Read semantic_matched_text, then the record. For \"find the best " +
+	"matches\" use sort_type:\"semantic_score\" with a small limit; to summarize a period, page through everything in date order. " +
+	"If there are too many, narrow the period or data_types, or raise semantic_min_score a little (0.01 - 0.03 already matters).\n\n" +
+	"Automatic and repeated records: gkill does not record whether a person or a program thought of a text. create_app is the " +
+	"app that WROTE the record, not its author — gkill_kftl is used both by a person's notepad and by an AI calling " +
+	"gkill_submit_kftl. To keep only the user's own words: look at the values that exist with group_by:\"create_app\" " +
+	"(also \"data_type\" and \"rep_name\"), then allow the suitable ones with create_apps, query.reps or data_types. " +
+	"semantic_max_per_text:1 collapses a notice that repeats with the same wording. When you cannot tell who wrote a record, " +
+	"say that it is unknown instead of guessing.\n\n" +
+	"Example: {\"query\": {\"semantic_text\": \"a day I felt good after exercise\", \"calendar_start_time\": \"2026-01-01\", " +
+	"\"sort_type\": \"semantic_score\", \"semantic_max_per_text\": 1}, \"data_types\": [\"kmemo\"], \"limit\": 20}"
+
 const paginationTopic = "Pagination: pass next_cursor from the previous response verbatim as cursor — do not construct or edit it " +
-	"(cursors are composite time+id tokens). The first page carries total_count; responses with a cursor omit " +
+	"(they are opaque tokens). Send the same query on every page: a cursor is rejected when sort_type has changed, and with " +
+	"sort_type other than the default also when the semantic_* settings have; start again without a cursor then. The first page carries total_count; responses with a cursor omit " +
 	"total_count, so read the remaining volume from remaining_count, which decreases by exactly returned_count " +
 	"from page to page. Every entry appears exactly once across the pages, including tasks (Mi), which the server " +
 	"re-validates against the full query window on every cursor page so that a task already returned under one " +
@@ -498,6 +531,7 @@ const skillsTopic = "A skill is a procedure the user wrote for AI assistants —
 // HelpTopics は topic の順序つき一覧（index は BuildHelpIndexText が組み立てる）。
 var HelpTopics = []HelpTopic{
 	{Name: "search", Title: "gkill_get_kyous: query semantics, response fields, warnings, payload shapes", Text: searchTopic},
+	{Name: "semantic", Title: "Search by meaning: query.semantic_text, scores and threshold, status, repeated and automatic records", Text: semanticTopic},
 	{Name: "pagination", Title: "Paging (cursor / remaining_count), limit is not speed, count_only and group_by", Text: paginationTopic},
 	{Name: "mi", Title: "Mi tasks: the five projections, for_mi, include_*_mi, mi_sort_type", Text: miTopic},
 	{Name: "data_types", Title: "data_type vocabularies, the data_types filter, num_min / num_max, idf_kinds, create_apps", Text: dataTypesTopic},

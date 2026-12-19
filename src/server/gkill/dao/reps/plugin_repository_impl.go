@@ -1026,8 +1026,8 @@ func findQueryToPluginQuery(q *find.FindQuery) *gkill_plugin.PluginQuery {
 	// UpdateCache はプラグインに意味が無いので落とす。
 	findQuery := *q
 	findQuery.UpdateCache = false
-	// 意味検索は検索の最後に gkill が掛ける。プラグインに渡すと、知らない条件として0件にされかねない
-	findQuery.SemanticText = nil
+	// 意味検索と並べ替えは検索の最後に gkill が行う。プラグインに渡すと、未対応の条件として0件にされかねない
+	findQuery.ClearResultOptions()
 	pq.FindQuery = &findQuery
 	return pq
 }

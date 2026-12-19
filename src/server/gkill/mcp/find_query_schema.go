@@ -65,8 +65,25 @@ func buildFindQuerySchema() *jsonobj.Object {
 	props.Set("semantic_text", jsonobj.Obj(
 		"type", "string",
 		"description",
-		"Find records by MEANING instead of by keyword: a short phrase or sentence in the user's language. Every other condition applies first, then only the closest records are kept (about 30 different texts). "+
-			"There is always a closest record, so judge each result yourself. Returned in date order, not by closeness. Use words when you know the exact wording. Details: gkill_get_mcp_help topic:search.",
+		"Find records by MEANING instead of by keyword: a short phrase or sentence in the user's language. Every other condition applies first; then every record whose semantic_score reaches semantic_min_score is returned. "+
+			"Order them with sort_type:\"semantic_score\". A high score is not proof of a match, so read semantic_matched_text. Use words when you know the exact wording. Details: gkill_get_mcp_help topic:semantic.",
+	))
+	props.Set("semantic_min_score", jsonobj.Obj(
+		"type", "number", "minimum", -1, "maximum", 1,
+		"description", "Lowest semantic_score to return (cosine similarity, inclusive). Omit to use the user's setting; -1 = no limit. Needs semantic_text.",
+	))
+	props.Set("semantic_top_k", jsonobj.Obj(
+		"type", "integer", "minimum", 1,
+		"description", "Keep only this many closest DIFFERENT texts. Omit for no limit. Needs semantic_text.",
+	))
+	props.Set("semantic_max_per_text", jsonobj.Obj(
+		"type", "integer", "minimum", 1,
+		"description", "Keep only the newest N records that share the same text (1 hides repeated automatic notices). Omit for no limit. Needs semantic_text.",
+	))
+	props.Set("sort_type", jsonobj.Obj(
+		"type", "string",
+		"description", "Order of kyous[]; desc = newest first. Default: "+DefaultKyouSortType+". semantic_score = closest first (needs semantic_text). Changes the order only, never which records match. Use the same value on every cursor page.",
+		"enum", jsonobj.Strings(KyouSortTypes.Values()...),
 	))
 	props.Set("reps", jsonobj.Obj(
 		"type", "array",

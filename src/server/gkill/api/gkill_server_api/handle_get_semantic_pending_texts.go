@@ -73,7 +73,7 @@ func (g *GkillServerAPI) HandleGetSemanticPendingTexts(w http.ResponseWriter, r 
 		query := *request.Query
 		query.OnlyLatestData = true
 		query.UpdateCache = false
-		query.SemanticText = nil
+		query.ClearResultOptions()
 		found, gkillErrors, err := g.FindFilter.FindKyous(r.Context(), auth.UserID, auth.Device, g.GkillDAOManager, &query)
 		if len(gkillErrors) != 0 && err == nil {
 			err = errors.New("error at find kyous for semantic pending texts")

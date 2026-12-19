@@ -44,6 +44,7 @@ server/
     ├── plugin/                # プラグイン作者向け SDK → plugin/README.md
     │   └── sdk/               # sdk.Run() の stdio ループ・Handler・Config
     ├── dvnf/                  # データバージョニング → dvnf/README.md
+    ├── kyou_cursor/           # MCP の頁の続きの印（cursor）の読み書き。本体と mcp/ の両方が使う
     ├── semantic/              # 意味検索のモデルの計算（標準ライブラリだけ）
     └── main/                  # CLI エントリポイント → main/README.md
         ├── common/            # 共有初期化・ログ・オプション

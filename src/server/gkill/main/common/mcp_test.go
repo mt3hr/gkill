@@ -3,9 +3,11 @@ package common
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/mt3hr/gkill/src/server/gkill/mcp"
@@ -14,6 +16,21 @@ import (
 
 // gkill_server mcp の配線（フラグの解決・設定ファイルの生成・stdout を汚さないこと）。
 // サーバそのものの振る舞いは gkill/mcp 側のテストが持つ。
+
+// TestMCPKyouSortTypesMatchServer は、MCP が受け付ける並び順が本体と同じことを見る（MCP は本体の api を import できないので、
+// 両方を使えるここで比べる）。
+func TestMCPKyouSortTypesMatchServer(t *testing.T) {
+	want := []string{}
+	for _, sortType := range find.KyouSortTypes {
+		want = append(want, string(sortType))
+	}
+	if got := mcp.KyouSortTypes.Values(); !slices.Equal(got, want) {
+		t.Errorf("mcp.KyouSortTypes = %v, want %v", got, want)
+	}
+	if string(find.KyouSortRelatedTimeDesc) != mcp.DefaultKyouSortType {
+		t.Errorf("DefaultKyouSortType = %q", mcp.DefaultKyouSortType)
+	}
+}
 
 func TestMCPCmdIsWired(t *testing.T) {
 	if MCPCmd.Use != "mcp" {

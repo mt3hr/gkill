@@ -87,7 +87,10 @@ func (g *GkillServerAPI) HandleGetKyous(w http.ResponseWriter, r *http.Request) 
 	}
 
 	response.Kyous = kyous
-	response.SemanticPendingCount = semantic_search.ReportOf(ctx).PendingRecords
+	if result := semantic_search.ReportOf(ctx); result != nil {
+		response.SemanticPendingCount = result.PendingRecords
+		response.SemanticScores = result.Scores()
+	}
 	// プラグイン検索失敗などの警告(検索自体は成功)
 	response.Messages = append(response.Messages, warningMessages...)
 	response.Messages = append(response.Messages, &message.GkillMessage{

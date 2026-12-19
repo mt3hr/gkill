@@ -204,6 +204,7 @@ src/server/
     │   ├── download.go             # 取得・照合・展開
     │   ├── install.go              # 入れる・外す・状態
     │   └── semantic_model.go       # 意味検索のモデルを探す・読めるかを確かめる（$HOME/gkill/tools/semantic/）
+    ├── kyou_cursor/                # MCP の頁の続きの印（cursor）の読み書き。本体と mcp/ の両方が使う（ADR-0121）
     ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
     └── main/                       # エントリーポイント
         ├── common/                 # 共通初期化・CLIコマンド
@@ -298,7 +299,7 @@ src/server/gkill/mcp/
     ├── find_query_schema.go  # gkill_get_kyous の検索条件スキーマ
     ├── access_log.go         # gkill_log 上のロガー（レベルは MCP_LOG / 設定 / --log で制御）
     ├── plugin_tools.go       # 3サーバ共通のプラグインツール（gkill_get_plugin_list）とプラグイン本文のインライン埋め込み
-    ├── help_topics.go        # gkill_get_mcp_help の topic 本文（search / pagination / mi / data_types / plugin / idf / deleted / reference_types / rep / kftl / config / skills の12件）
+    ├── help_topics.go        # gkill_get_mcp_help の topic 本文（search / semantic / pagination / mi / data_types / plugin / idf / deleted / reference_types / rep / kftl / config / skills の13件）
     ├── status_tool.go        # gkill_status とツール一覧の世代 schema_revision
     ├── gps_cursor.go         # GPS ログのページングカーソル（発行側と検証側の唯一の正本）
     ├── js_date.go / js_util.go # JS の Date・文字列変換と同じ結果を出す互換ヘルパ（応答のバイト一致のため）
@@ -369,7 +370,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1131キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1139キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 

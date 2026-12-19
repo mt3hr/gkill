@@ -33,6 +33,10 @@
                 <v-col v-if="show_update_time" class="kyou_update_time pa-0 ma-0" cols="auto">
                     {{ update_time }}
                 </v-col>
+                <v-col v-if="sort_time_type" class="kyou_sort_time pa-0 ma-0 pl-2" cols="auto">
+                    <v-icon size="x-small">{{ sort_time_type === 'create_time' ? 'mdi-calendar-plus' : 'mdi-update' }}</v-icon>
+                    {{ sort_time_type === 'create_time' ? create_time : update_time }}
+                </v-col>
                 <v-spacer />
                 <v-col v-if="show_rep_name" class="kyou_rep_name pa-0 ma-0" cols="auto">
                     <span>{{ rep_name }}</span>
@@ -187,6 +191,7 @@ const {
     // Computed
     related_time,
     update_time,
+    create_time,
     rep_name,
     kyou_class,
     show_loading_indicator,
@@ -211,6 +216,7 @@ const {
 
 .kyou_related_time,
 .kyou_update_time,
+.kyou_sort_time,
 .kyou_rep_name,
 .kyou_device,
 .kyou_data_type {

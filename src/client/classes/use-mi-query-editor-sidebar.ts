@@ -16,6 +16,7 @@ import type miExtractCheckStateQuery from '@/pages/views/mi-extract-check-state-
 import type miSortTypeQuery from '@/pages/views/mi-sort-type-query.vue'
 import type MiBoardQuery from '@/pages/views/mi-board-query.vue'
 import { SavedFindQueryConfig, type SavedFindQueryItem } from '@/classes/datas/config/saved-find-query-config'
+import { clear_result_options_without_semantic_text, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
 
@@ -121,6 +122,7 @@ export function useMiQueryEditorSidebar(options: {
             // 「意味」のときだけ非null（そのとき words / not_words は null）
             find_query.semantic_text = keyword_query.value.get_semantic_text()
         }
+        inherit_result_options(find_query, query.value)
 
         if (board_query.value) {
             // 「すべて」の番兵→null変換はここ1点のみ（番兵はサイドバー専用。クエリ上のnull=「すべて」）。
@@ -216,6 +218,7 @@ export function useMiQueryEditorSidebar(options: {
         find_query.words = d.words === null ? null : d.words.concat()
         find_query.not_words = d.not_words === null ? null : d.not_words.concat()
         find_query.semantic_text = d.semantic_text
+        clear_result_options_without_semantic_text(find_query)
         find_query.keywords = d.keywords.concat()
         find_query.words_and = d.words_and
         query.value = find_query

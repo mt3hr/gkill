@@ -19,7 +19,7 @@ gkill API のエラーコードとメッセージコードの定数定義、お�
 | `redact.go` | `RedactEnvironmentSpecific` — レスポンスへ載る自由文からホームのユーザー名・メールアドレスを伏せる（[ADR-0707](../../../../../documents/adr/0707-redact-environment-specific-strings.md)） |
 | `redact_test.go` | 伏せ方の表駆動テスト（形は残す・二重適用しない・`@example.` は残す） |
 | `gkill_message.go` | `GkillMessage` 構造体 — `MessageCode` + `Message` + `Level`（`info` 既定 / `warning`）。`GkillMessages`（nil を `[]` で出す） |
-| `error_codes.go` | エラーコード定数（432 定数: `ERR000001` 〜 `ERR000473`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
+| `error_codes.go` | エラーコード定数（434 定数: `ERR000001` 〜 `ERR000475`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
 | `message_codes.go` | メッセージコード定数（93 定数: `MSG000001` 〜 `MSG000100`、欠番 7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`errorCodeHTTPStatus`、`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることを `error_codes.go` のソース走査で固定するテスト |
@@ -80,7 +80,7 @@ type GkillMessage struct {
 
 語彙の一覧は `reasonTokens` / `errorKinds` の1スライスに固定してあり、Web 側の表（`src/client/classes/api/message/error-hints.ts`）と `error-hints.test.ts` が突き合わせる。
 
-## エラーコード体系（432 コード）
+## エラーコード体系（434 コード）
 
 | コード範囲 | カテゴリ |
 |-----------|---------|
@@ -105,8 +105,10 @@ type GkillMessage struct {
 | `ERR000463` | ブックマークの URL のスキームが http / https 以外（`javascript:` など。400。追加・更新・メモ帳・ブックマークレットで止める。ADR-0716） |
 | `ERR000464` 〜 `ERR000465` | Web Push の送り先が https の公開されたホストでない（400）・1人の送り先が上限 20 に達している（409。同じ送り先の登録し直しは置き換えるので出ない。ADR-0716） |
 | `ERR000466` 〜 `ERR000473` | 意味検索用のデータ（ADR-0118）。未作成の文の問い合わせ・ベクトルの登録の、リクエスト不正（466・469。400）・応答の JSON 化の失敗（467・470。500）・処理の失敗（468・471。500）、モデルの版が違う・モデルが無い（472。409）、意味検索の条件を共有しようとした（473。400） |
+| `ERR000474` | 並び順・意味検索の絞り方（`sort_type` / `semantic_min_score` / `semantic_top_k` / `semantic_max_per_text`）の値が範囲外（400。ADR-0120・0121） |
+| `ERR000475` | 違う条件・違う並び順で作った cursor を渡した（400。ADR-0121） |
 
-`ERR9000xx` 帯はフロントエンドだけで採番するコードで、Go 側の `error_codes.go` には存在しない（定義元は `src/client/classes/api/message/gkill_error.ts`、現在101定数）。番号が衝突しないよう帯を分けてあるので、Go 側でこの帯を使ってはならない。
+`ERR9000xx` 帯はフロントエンドだけで採番するコードで、Go 側の `error_codes.go` には存在しない（定義元は `src/client/classes/api/message/gkill_error.ts`、現在103定数）。番号が衝突しないよう帯を分けてあるので、Go 側でこの帯を使ってはならない。
 
 ## メッセージコード体系（89 コード）
 

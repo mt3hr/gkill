@@ -43,7 +43,7 @@ type GkillMessage struct {
 
 ### 1.2 エラーコード体系
 
-エラーコードは `ERR??????`（6桁数字）形式で、`src/server/gkill/api/message/error_codes.go` に定数として定義されている。合計 **432件** のエラーコードが存在する（ERR000001〜ERR000473、欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの — [ADR-0709](../adr/0709-api-route-table-single-source.md)）。クライアントだけで発生するエラーには別系統の `ERR9xxxxx` を割り当てている（3.6 参照）。
+エラーコードは `ERR??????`（6桁数字）形式で、`src/server/gkill/api/message/error_codes.go` に定数として定義されている。合計 **434件** のエラーコードが存在する（ERR000001〜ERR000475、欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの — [ADR-0709](../adr/0709-api-route-table-single-source.md)）。クライアントだけで発生するエラーには別系統の `ERR9xxxxx` を割り当てている（3.6 参照）。
 
 ```bash
 # 数え直すとき
@@ -575,7 +575,7 @@ Android APK 同梱の gkill_server はデータ置き場（`--gkill_home_dir`）
 
 ### 3.6 クライアント側エラーコード（ERR9xxxxx）
 
-サーバの `ERR0xxxxx` とは別系統で、クライアントだけで発生するエラーに `ERR9xxxxx` を割り当てている。定義は `src/client/classes/api/message/gkill_error.ts` の `GkillErrorCodes` enum（`ERR900001`〜`ERR900102` の102件）。サーバには存在しないコードで、`received_errors` イベントに乗ってそのまま画面に出る。
+サーバの `ERR0xxxxx` とは別系統で、クライアントだけで発生するエラーに `ERR9xxxxx` を割り当てている。定義は `src/client/classes/api/message/gkill_error.ts` の `GkillErrorCodes` enum（`ERR900001`〜`ERR900103` の103件）。サーバには存在しないコードで、`received_errors` イベントに乗ってそのまま画面に出る。
 
 | コード | 名前 | 説明 |
 |---|---|---|
@@ -583,6 +583,7 @@ Android APK 同梱の gkill_server はデータ置き場（`--gkill_home_dir`）
 | `ERR900100` | bad_response | `gkill_fetch()` が JSON 以外の応答（プロキシの HTML エラーページ等）を受けたときに合成する。本文に HTTP ステータスを含む |
 | `ERR900101` | unexpected_client_error | 握られなかった例外（`unhandledrejection` / `window.onerror` / `app.config.errorHandler`）をフィードへ出すときのコード |
 | `ERR900102` | nlog_amount_is_not_integer | 支出の追加・編集画面で金額が整数でない（`1.5` など）。送らずに止める。サーバも小数を `ERR000035` / `ERR000074`（400）で返す |
+| `ERR900103` | semantic_min_score_is_invalid | 設定画面の「意味検索で表示する近さの下限」が数でないか、-1〜1 の範囲に無い。保存せずに止める |
 | `ERR900093` | （欠番） | 連鎖削除の深さ超過。連鎖削除をサーバへ移した（ADR-0636）ので、今はサーバの `ERR000451` が返る |
 | `ERR900094` | cascade_delete_failed | 連鎖削除が想定外の例外で失敗した |
 | `ERR900095` | failed_delete_tag | タグ削除の確認ダイアログが例外で落ちた |

@@ -69,6 +69,7 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 - **意味検索用のデータを毎日作るタスクも `autostart` が持つ**（`register_semantic_cache` / `unregister_semantic_cache` / `status`。名前はログオン時タスクの名前 + `_semantic_cache`。ADR-1007）。
   - **`stop` と `unregister` は必ず2つのタスクの両方に効かせる。** 片方だけにすると、残ったほうが gkill_server.exe を掴んでいて、更新が「使用中」で止まる（計算中の時間帯だけ起きるので気付きにくい）。順番はデータを作る側 → サーバ
   - `register` と `setup` は毎日のタスクに触らない（外した人のところで、更新のたびに復活させない）
+  - 時間の上限は付けない（`--max_minutes` もタスクスケジューラ側の上限も。利用者の決定）。未作成の分が無くなるまで続ける
   - 最初の日時は、登録した時刻より後にする（過ぎた日時だと、登録した直後に計算が始まりうる）
   - `status` の1行（`task=semantic_cache registered=0|1 name=…`）はインストーラーが読む。名前を変えると、登録済みなのに外れて見え、そのまま進むと消される
 - **`gkill_launcher.exe`（`main/gkill_launcher/`、`-H windowsgui`）は、同じフォルダの `gkill_server.exe` を窓なし（`CREATE_NO_WINDOW`）で起動する。**

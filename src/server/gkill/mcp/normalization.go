@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/kyou_cursor"
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
@@ -250,6 +251,25 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 			normalized.Set(key, sortType)
 			continue
 		}
+		if key == "semantic_min_score" {
+			f, err := AssertNumber(value, field, NumberRange{Min: F(-1), Max: F(1)})
+			if err != nil {
+				return nil, err
+			}
+			normalized.Set(key, f)
+			continue
+		}
+		if key == "sort_type" {
+			sortType, err := AssertTrimmedString(value, field)
+			if err != nil {
+				return nil, err
+			}
+			if !KyouSortTypes.Has(sortType) {
+				return nil, InvalidArgument(field, "must be one of: "+KyouSortTypes.Join(", "), value)
+			}
+			normalized.Set(key, sortType)
+			continue
+		}
 		// ここへ来るキーは無い（AssertKnownKeys がループの前に全部弾く）。万一の取りこぼしは同じ文言で。
 		return nil, InvalidArgument(field, UnknownKeyMessage(), value, "allowed", jsonobj.Strings(KyousQueryAllFields.Sorted()...))
 	}
@@ -282,6 +302,9 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 	if err := assertMapFilterComplete(normalized); err != nil {
 		return nil, err
 	}
+	if err := assertSemanticOptionsHaveText(normalized); err != nil {
+		return nil, err
+	}
 
 	normalized.Set("only_latest_data", true)
 	return normalized, nil
@@ -293,6 +316,23 @@ func int64sToAny(items []int64) []any {
 		out[i] = n
 	}
 	return out
+}
+
+// assertSemanticOptionsHaveText は、意味検索の指定が semantic_text 無しで届いたら断る。
+// そのまま通すと、指定が無視されたふつうの検索の結果を、近いものだけが返ったと読まれる。
+func assertSemanticOptionsHaveText(normalized *jsonobj.Object) error {
+	if normalized.Has("semantic_text") {
+		return nil
+	}
+	for _, key := range []string{"semantic_min_score", "semantic_top_k", "semantic_max_per_text"} {
+		if normalized.Has(key) {
+			return InvalidArgument("query."+key, "requires query.semantic_text: it only applies to a search by meaning", normalized.Value(key))
+		}
+	}
+	if normalized.Value("sort_type") == "semantic_score" {
+		return InvalidArgument("query.sort_type", "semantic_score requires query.semantic_text: without it there is no score to sort by", "semantic_score")
+	}
+	return nil
 }
 
 // assertMapFilterComplete は地図条件の3値が揃っていることと値の範囲を検査する（ADR-0625）。
@@ -672,7 +712,12 @@ func NormalizeKyouArgs(args any) (*jsonobj.Object, error) {
 		if idx := strings.Index(cursor, "::"); idx >= 0 {
 			cursorTime = cursor[:idx]
 		}
-		if _, ok := jsDateParse(cursorTime); !ok {
+		_, isValid := jsDateParse(cursorTime)
+		if kyou_cursor.IsSortCursor(cursor) {
+			_, err := kyou_cursor.Parse(cursor)
+			isValid = err == nil
+		}
+		if !isValid {
 			return nil, InvalidArgument(
 				"cursor",
 				"must be the next_cursor value from a previous response, passed back verbatim "+

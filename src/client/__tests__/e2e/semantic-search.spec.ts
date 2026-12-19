@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 import { requireTestServerBin } from '../../../tools/test_server_bin.mjs'
 import { checkGkillServer, checkGkillApiViaVite } from './check-server'
 import { loginAsAdmin } from './helpers'
-import { navigateToMi, navigateToRykv, searchFromSidebar } from './crud-helpers'
+import { navigateToMi, navigateToRykv, openApplicationConfigDialog, searchFromSidebar } from './crud-helpers'
 
 /**
  * 意味検索（キーワード欄の And / Or / 意味）。
@@ -15,6 +15,7 @@ import { navigateToMi, navigateToRykv, searchFromSidebar } from './crud-helpers'
  *   モデルを外した後に「意味」の列が残っていても同じで、同じ文のワード検索になる
  * - データを作る前は「未作成」の件数が出て、generate_semantic_cache の後は消えて記録が出る
  * - 期間の絞り込みは「意味」でも効く
+ * - 設定画面の「近さの下限」が検索に効き、並び順のアイコンで近い順に並べ替わる
  *
  * ADR: documents/adr/0118-semantic-search-runs-in-process.md
  */
@@ -31,6 +32,17 @@ async function enableKeyword(page: Page): Promise<void> {
     .locator('.v-checkbox').filter({ hasText: /^\s*キーワード\s*$/ }).first().locator('input[type="checkbox"]')
   await expect(checkbox, 'キーワードのチェックボックスが無い').toBeVisible({ timeout: 30000 })
   await checkbox.check()
+}
+
+/** 設定画面の「意味検索で表示する近さの下限」を変えて適用する。空文字は「標準の値」 */
+async function applySemanticMinScore(page: Page, value: string): Promise<void> {
+  const dialog = await openApplicationConfigDialog(page)
+  await dialog.locator('.application_config_semantic_min_score input').fill(value)
+  const saved = page.waitForResponse((res) => res.url().includes('/api/update_application_config'), { timeout: 30000 })
+  const reloaded = page.waitForEvent('load', { timeout: 30000 })
+  await dialog.locator('button').filter({ hasText: /^\s*適用\s*$/ }).first().click()
+  expect((await (await saved).json() as { errors: unknown[] }).errors).toEqual([])
+  await reloaded
 }
 
 /** サンプル用のサーバへ、同じ exe のサブコマンドを流す。 */
@@ -103,6 +115,8 @@ test.describe('モデルを置いた環境', () => {
   test('rykv: 作る前は未作成の件数が出て、作った後は記録が出る。期間の絞り込みも効く', async ({ page }) => {
     // 前の試行で作ったデータが残っていると「作る前」を確かめられない。サーバは動いたままで消せる
     runSampleServerCommand('clear_cache', 'semantic', SAMPLE_USER_ID)
+    // 試験用のモデルの近さに意味は無いので、下限を外して全部出す
+    await applySemanticMinScore(page, '-1')
 
     await navigateToRykv(page)
     await enableKeyword(page)
@@ -130,10 +144,22 @@ test.describe('モデルを置いた環境', () => {
     expect(after.semantic_pending_count, '作ったのに未作成が残っている').toBe(0)
     await expect(sidebar.locator(PENDING_COUNT), '未作成の件数が消えない').toHaveCount(0)
     expect(after.kyous.length, '作ったのに記録が出ない').toBeGreaterThan(0)
-    // 選ぶのは近い順、並べるのは日時順。列の差し込みとスクロールが日時順を前提にしている
+    // 最初の並びは、意味検索でも関連日時の新しい順
     const times = after.kyous.map((kyou) => Date.parse(kyou.related_time))
     expect(times, '一覧が日時順でない').toEqual([...times].sort((a, b) => b - a))
     await expect(page.locator('.kyou_in_list').first(), '記録が一覧に出ない').toBeVisible({ timeout: 30000 })
+
+    // 並び順のアイコンを3回押すと、検索し直さずに近い順になる
+    const sort_button = page.locator('.kyou_list_view_sort_button').first()
+    for (const title of [/作成日時/, /更新日時/, /近い順/]) {
+      await sort_button.click()
+      await expect(sort_button).toHaveAttribute('aria-label', title)
+    }
+    // サーバが並べても同じ条件で、近さの大きい順になる
+    const by_score = await searchFromSidebar(page)
+    expect(by_score.query.sort_type, '並び順が検索条件に入っていない').toBe('semantic_score')
+    const scores = by_score.kyous.map((kyou) => by_score.semantic_scores[kyou.id])
+    expect(scores, '近い順でない').toEqual([...scores].sort((a, b) => b - a))
 
     // 今月の期間を掛ける。サンプルの記録は過去のものなので、期間が先に効いていれば1件も残らない
     const period = sidebar.locator('.v-checkbox').filter({ hasText: '期間' }).first().locator('input')
@@ -144,6 +170,15 @@ test.describe('モデルを置いた環境', () => {
     expect(in_period.query.semantic_text, '期間を掛けたら「意味」の条件が落ちた').toBe('旅行の -計画')
     expect(in_period.query.calendar_start_time, '期間の条件が送られていない').not.toBeNull()
     expect(in_period.kyous, '期間の外の記録が出た').toHaveLength(0)
+
+    // 下限を上げると、届かない記録は出ない
+    await applySemanticMinScore(page, '1')
+    await navigateToRykv(page)
+    await period.uncheck()
+    const above = await searchFromSidebar(page)
+    expect(above.query.sort_type, '開き直すと並び順が戻った').toBe('semantic_score')
+    expect(above.kyous.length, '設定した下限が検索に効いていない').toBeLessThan(after.kyous.length)
+    await applySemanticMinScore(page, '')
   })
 
   test('rykv: And へ戻すとワード検索に戻る', async ({ page }) => {

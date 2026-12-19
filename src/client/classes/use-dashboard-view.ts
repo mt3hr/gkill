@@ -5,6 +5,7 @@ import { computed, onUnmounted, ref, type Ref } from 'vue'
 import { GetKyousRequest } from '@/classes/api/req_res/get-kyous-request'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
+import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { DashboardConfig } from '@/classes/datas/config/dashboard-config'
 import { Kyou } from '@/classes/datas/kyou'
@@ -123,6 +124,10 @@ export function useDashboardView(options: {
         base_query.query_id = ''
         base_query.update_cache = false
         base_query.semantic_text = null
+        base_query.semantic_min_score = null
+        base_query.semantic_top_k = null
+        base_query.semantic_max_per_text = null
+        base_query.sort_type = KyouSortType.related_time_desc
         base_query.rep_types = null
         base_query.playing_time = null
         base_query.for_mi = false

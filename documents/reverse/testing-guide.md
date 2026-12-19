@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 1901 | 296 | Go `testing` |
-| フロントエンド ユニット | 2563 | 224 | Vitest |
-| フロントエンド E2E | 279 | 56（+auth.setup.ts） | Playwright |
-| MCP サーバ | 1220 | 49 | Go `testing` |
+| Go バックエンド | 1912 | 298 | Go `testing` |
+| フロントエンド ユニット | 2589 | 226 | Vitest |
+| フロントエンド E2E | 280 | 56（+auth.setup.ts） | Playwright |
+| MCP サーバ | 1222 | 49 | Go `testing` |
 | ツール | 284 | 9 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 248 | 20 | JUnit 4 + MockK |
-| **合計** | **6,552** | **658** | |
+| **合計** | **6,592** | **662** | |
 
 数え直すコマンド:
 
@@ -319,7 +319,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラス詰め替え）
-│   ├── classes/                       ← ユーティリティ（71ファイル）
+│   ├── classes/                       ← ユーティリティ（72ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts
@@ -350,7 +350,7 @@ src/client/__tests__/
 │   ├── datas/                         ← データモデル（35ファイル）
 │   ├── dnote/                         ← D-note モジュール（13ファイル、trend-aggregator / correlation-graph-editor-view / dnote-item-table-columns（列の追加・削除、ダブルクリックの閲覧 / 編集の分岐、並べ替えの挿入位置）含む）
 │   ├── kftl/                          ← KFTL 行分類器（8ファイル。kftl-line-labels 含む）
-│   ├── composables/                   ← Vue Composable（82ファイル。add-views / edit-views /
+│   ├── composables/                   ← Vue Composable（83ファイル。add-views / edit-views /
 │   │                                     tx-bundle-views / shared-mi-view-dialog / context-menus / page-composables /
 │   │                                     query-composables / idf-kyou-view / re-kyou-view /
 │   │                                     mi-re-kyou-view / kyou-view / kyou-count-calendar /
@@ -386,7 +386,7 @@ src/client/__tests__/
 ### 3.3 フロントエンド E2E（`src/client/__tests__/e2e/`）
 
 コンポーネントを持つ13ルートすべてを Playwright で検証し、CRUD 操作フローもカバーします
-（56 specファイル + auth.setup.ts、279テスト宣言）。各テストでは以下を共通チェックします：
+（56 specファイル + auth.setup.ts、280テスト宣言）。各テストでは以下を共通チェックします：
 
 - **JS エラー検出**: ページ遷移時にコンソールエラーがないことを検証
 - **インタラクティブ操作**: ボタンクリック、フォーム入力、ダイアログ開閉

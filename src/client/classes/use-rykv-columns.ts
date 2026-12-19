@@ -23,6 +23,8 @@ import { take_reload_needed_messages } from '@/classes/reload-needed-notice'
 import { tag_exists_in_tag_struct } from '@/classes/tag-struct'
 import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/pages/views/rykv-dialog-kind'
 import type { ComponentRef } from '@/classes/component-ref'
+import { effective_kyou_sort_type, KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
+import { type SemanticScores, sort_kyous_in_place, to_sorted_kyous } from '@/classes/kyou-sort'
 import { remove_kyou_from_list_by_id } from '@/classes/kyou-local-insert'
 import { collect_all_tag_names, reconcile_saved_column_tags } from '@/classes/saved-column-tag-reconcile'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
@@ -96,6 +98,8 @@ export function useRykvColumns(options: {
     const search_seqs = new Map<string, number>() // 列ごとの検索の世代番号。キーは列のquery_id。最後の検索だけが結果を書き戻せるようにする
     // 意味検索用のデータが未作成で探せなかった記録の数。キーは列のquery_id。検索し直すたびに入れ替える
     const semantic_pending_counts: Ref<Map<string, number>> = ref(new Map<string, number>())
+    // 意味検索の、記録の ID → 近さ。キーは列のquery_id。再検索せずに近い順へ並べ替えるために持つ
+    const semantic_scores = new Map<string, SemanticScores>()
     const dnote_reload_seq = ref(0) // Dnote再集計の世代番号。列を連打したとき古い再集計が後勝ちしないようにする
 
     // ── Computed ──
@@ -262,7 +266,12 @@ export function useRykvColumns(options: {
         }
 
         try {
-            await dnote_view.value?.reload(focused_kyous_list.value, target_query)
+            // 集計は、配列の先頭と末尾を期間の端や「上位N件」に使う。列が別の順なら関連日時順に並べたコピーを渡す
+            const current_query = querys.value.find(q => q.query_id === target_query.query_id) ?? target_query
+            const dnote_kyous = effective_kyou_sort_type(current_query) === KyouSortType.related_time_desc
+                ? focused_kyous_list.value
+                : to_sorted_kyous(focused_kyous_list.value, KyouSortType.related_time_desc)
+            await dnote_view.value?.reload(dnote_kyous, target_query)
         } catch (err: unknown) {
             // 中断（画面を離れた・後発の検索に差し替わった）は正常なので出さない
             log_unless_aborted(err)
@@ -643,6 +652,7 @@ export function useRykvColumns(options: {
             // 前の検索処理を中断する
             abort_controllers.get(query_id)?.abort()
             semantic_pending_counts.value.delete(query_id)
+            semantic_scores.delete(query_id)
 
             if (match_kyous_list.value[column_index]) {
                 match_kyous_list.value[column_index] = []
@@ -711,7 +721,13 @@ export function useRykvColumns(options: {
                 return
             }
 
-            match_kyous_list.value[column_index] = res.kyous
+            const scores = res.semantic_scores ?? {}
+            // 検索している間にアイコンで並び順を変えていたら、届いた結果（頼んだときの順）を今の順に並べ直す
+            const sort_type = effective_kyou_sort_type(querys.value[column_index])
+            match_kyous_list.value[column_index] = sort_type === effective_kyou_sort_type(base_query)
+                ? res.kyous
+                : to_sorted_kyous(res.kyous, sort_type, scores)
+            semantic_scores.set(query_id, scores)
             semantic_pending_counts.value.set(query_id, res.semantic_pending_count ?? 0)
 
             // フォーカス列以外の検索完了でfocused_kyous_listを汚染しない
@@ -774,6 +790,7 @@ export function useRykvColumns(options: {
                 abort_controllers.delete(closed_query.query_id)
                 search_seqs.delete(closed_query.query_id)
                 semantic_pending_counts.value.delete(closed_query.query_id)
+                semantic_scores.delete(closed_query.query_id)
             }
 
             match_kyous_list.value.splice(column_index, 1)
@@ -979,6 +996,25 @@ export function useRykvColumns(options: {
             querys_backup.value.splice(index, 1, query.clone())
         })
         search(index, querys.value[index], true)
+    }
+
+    // 並び順のアイコン。再検索せず、手元の記録を並べ替えて先頭へ戻す（ADR-0121）
+    function onColumnRequestedChangeSortType(index: number, sort_type: KyouSortType): void {
+        const query = querys.value[index].clone()
+        query.sort_type = sort_type
+        run_with_sidebar_search_suppressed(() => {
+            querys.value.splice(index, 1, query)
+            querys_backup.value.splice(index, 1, query.clone())
+            focus_column(index)
+        })
+        save_column_querys()
+        // 検索中の列は空なので何も起きない。届いた結果は search() が今の並び順に並べ直す
+        if (match_kyous_list.value[index]) {
+            sort_kyous_in_place(match_kyous_list.value[index], sort_type, semantic_scores.get(query.query_id))
+        }
+        match_kyous_list_top_list.value[index] = 0
+        props.gkill_api.set_saved_rykv_scroll_indexs(match_kyous_list_top_list.value, props.column_state_instance_key)
+        get_kyou_list_view(query.query_id)?.scroll_to(0)
     }
 
     // 列の中のダイアログで追加した記録を引けなかったとき（追加系の受け皿）。
@@ -1209,6 +1245,7 @@ export function useRykvColumns(options: {
         onColumnRequestedChangeFocusKyou,
         onColumnRequestedSearch,
         onColumnRequestedChangeImageOnlyView,
+        onColumnRequestedChangeSortType,
         onColumnRequestedReloadList,
         onRequestedFocusTime,
         onCalendarRequestedScrollToKyou,

@@ -99,7 +99,7 @@
     <li>Reload the screen and choose “Meaning” in “Keyword” in the sidebar. Type what you are looking for as a sentence and press Enter.</li>
   </ol>
   <ul>
-    <li>From the records that match your other conditions, such as tags and period, the 30 closest in content are listed in order of date and time. It always picks 30, so some records may have little to do with what you typed.</li>
+    <li>From the records that match your other conditions, such as tags and period, all those close in content are listed. Some may have little to do with what you typed. Press the order icon at the bottom of the column until it shows “closest in meaning first” to see the closest ones first. If too many or too few records appear, change “Lowest closeness shown when searching by meaning” in the settings (<a href="application-config.html">Settings</a>).</li>
     <li>“Meaning” does not find newly added records until their data is prepared. If some records have no data yet, their number is shown below the field.</li>
     <li>If you select “Prepare the data for meaning search every day” on the Windows installer's “Extra tools” page, it is done automatically at 3 a.m. every day. If the computer was off, it is done the next time you use it.</li>
     <li>It also works when you open gkill from another device, such as a smartphone. If you run gkill_server in Termux on Android, the same commands prepare it. It cannot be used if you only use the smartphone (Android) app.</li>
@@ -262,6 +262,10 @@
     <tr>
       <td>Reload (circular arrow)</td>
       <td>Searches again with that column's conditions.</td>
+    </tr>
+    <tr>
+      <td>Order (icon)</td>
+      <td>Each press switches between newest related time, newest created and newest updated first. In a column searched with “Meaning”, closest in meaning comes next. Hover over the icon to see the current order. When ordered by creation or update time, that time is also shown on each record.</td>
     </tr>
     <tr>
       <td>Toggle Image View</td>
