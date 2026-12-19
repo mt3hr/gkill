@@ -4,9 +4,9 @@
 
   companion が平文で繋いでよいのは電話機内のループバック(http://localhost:9999 等)だけ。
   LAN や外部ホストへ平文で繋ぐと password_sha256 とセッションIDがそのまま流れるため、
-  既定では平文を全面禁止し、localhost / 127.0.0.1 のドメインに限って許可する。
+  デフォルトでは平文を全面禁止し、localhost / 127.0.0.1 のドメインに限って許可する。
   外部サーバーへは HTTPS を使う(自己署名は GkillServerTrust の TOFU/ピン留めで許可できる)。
-  保存前の入力検証は GkillServerUrlPolicy が同じ境界で行う。
+  保存前の入力検証は GkillServerUrlPolicy が同じ条件で行う。
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />

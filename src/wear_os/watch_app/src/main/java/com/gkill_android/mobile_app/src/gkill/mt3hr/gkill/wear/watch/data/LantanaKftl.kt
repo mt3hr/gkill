@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter
 /**
  * Mood (Lantana) recording helpers, kept free of Android APIs so they stay JVM-testable.
  *
- * 気分値は Web 版と同じ 0-10 の整数で、星5個を左半分/右半分に割って 1-10 を選ぶ。
+ * 気分値は Web 版と同じ 0-10 の整数で、星5個を左半分/右半分に分けて 1-10 を選ぶ。
  * 0 は「未入力」の意味なので、ウォッチからは送らない。
  */
 
@@ -48,7 +48,7 @@ private val RELATED_TIME_FORMAT: DateTimeFormatter =
 
 /**
  * 気分値を KFTL テキストへ組み立てる。組み立てた文字列はそのまま
- * [GkillWearClient.sendSubmitRequest] -> `/gkill/submit` -> `POST /api/submit_kftl_text` へ流れる。
+ * [GkillWearClient.sendSubmitRequest] -> `/gkill/submit` -> `POST /api/submit_kftl_text` へ渡される。
  *
  * 出力例: `?2024-03-10 09:00:00\n/mood\n7`
  *
@@ -58,7 +58,7 @@ private val RELATED_TIME_FORMAT: DateTimeFormatter =
  * - 関連時刻の行を必ず付ける。付けないと同じ気分値の記録が WearSubmitLedger
  *   (テキスト完全一致・TTL30分) に重複と判定されて確認画面が出る。
  *   スマホが圏外で送信が遅れたとき、タップ時刻ではなくサーバ受信時刻が残る問題も防ぐ。
- * - 保存文字 `！` は不要。KFTL では「以降の行を打ち切る」マーカーであって保存トリガではない
+ * - 保存文字 `！` は不要。KFTL では「以降の行を打ち切る」マーカーであって保存のきっかけではない
  *   (kftl_statement.go の save character の分岐)。
  *
  * 対の検査: `kftl_statement_test.go` の `TestStatement_LantanaFromWearOS`

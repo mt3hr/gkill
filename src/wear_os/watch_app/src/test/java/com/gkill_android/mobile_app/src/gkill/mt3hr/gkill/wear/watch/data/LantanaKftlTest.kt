@@ -10,7 +10,7 @@ import java.time.LocalDateTime
  *
  * ここが守るのは「Web 版と同じ刻みで値が決まること」と「サーバの KFTL パーサが
  * 実際に読める文字列を作ること」の2点。どちらも破れてもアプリはクラッシュせず、
- * 記録が黙って別の値になる／黙って Kmemo になるだけなので、文字列は完全一致で固定する。
+ * 記録が別の値や Kmemo になるだけでエラーも出ないので、文字列は完全一致で固定する。
  *
  * 対のサーバ側検査: src/server/gkill/api/kftl/kftl_statement_test.go の
  * TestStatement_LantanaFromWearOS
@@ -120,7 +120,7 @@ class LantanaKftlTest {
     @Test
     fun `related time is zero padded to seconds`() {
         // 1桁の月日時分秒がゼロ埋めされないと dateFormats のどれにも一致せず、
-        // 送信全体が「関連時刻がパースできません」で落ちる
+        // 送信全体が「関連時刻がパースできません」で失敗する
         val text = buildLantanaKftlText(1, LocalDateTime.of(2026, 1, 2, 3, 4, 5))
         assertEquals("?2026-01-02 03:04:05\n/mood\n1", text)
     }
@@ -136,7 +136,7 @@ class LantanaKftlTest {
 
     @Test
     fun `mood 0 is rejected instead of writing the lowest mood silently`() {
-        // KFTL パーサ側は 0 を受理するので、ここで止めないと「未選択のまま送信」が
+        // KFTL パーサ側は 0 を受け付けるので、ここで止めないと「未選択のまま送信」が
         // 気分値0(最低)の記録になる
         assertThrows(IllegalArgumentException::class.java) {
             buildLantanaKftlText(0, LocalDateTime.of(2026, 9, 10, 14, 32, 5))

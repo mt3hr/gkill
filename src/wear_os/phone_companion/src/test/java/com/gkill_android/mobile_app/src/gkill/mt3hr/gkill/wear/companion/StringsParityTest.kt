@@ -9,9 +9,9 @@ import javax.xml.parsers.DocumentBuilderFactory
 /**
  * `src/main/res/values` と `values-xx` の `strings.xml` の7言語セットが揃っていることの検査。
  * Web の `i18n-completeness.test.ts` と同じ役目で、Android のリソース解決は
- * キーが欠けても例外を出さず既定言語（日本語）へ静かに落ちるので、ここでしか守れない。
+ * キーが欠けても例外を出さず気づかないうちにデフォルト言語（日本語）の文言になるので、ここでしか防げない。
  *
- * watch_app にも同型のテストがある（モジュールをまたぐ共有はしない。verify_docs の件数集計が
+ * watch_app にも同じ形のテストがある（モジュールをまたぐ共有はしない。verify_docs の件数集計が
  * モジュール単位のため）。直すときは両方へ。
  */
 class StringsParityTest {
@@ -19,7 +19,7 @@ class StringsParityTest {
     private data class Entry(val value: String, val translatable: Boolean)
 
     private companion object {
-        /** 既定 values/（ja）以外に置く翻訳。gkill 本体の src/locales と同じ7言語。 */
+        /** デフォルト values/（ja）以外に置く翻訳。gkill 本体の src/locales と同じ7言語。 */
         val EXPECTED_LOCALES = setOf("en", "zh", "ko", "es", "fr", "de")
 
         /** 言語修飾子のディレクトリ。values-night 等の非言語修飾子は対象外。 */
@@ -29,7 +29,7 @@ class StringsParityTest {
         val PLACEHOLDER = Regex("""%(\d+\$)?[sd]""")
     }
 
-    /** Gradle の単体テストは projectDir で走るので相対パスで届く。念のため親からも探す。 */
+    /** Gradle の単体テストは projectDir で実行されるので相対パスで届く。念のため親からも探す。 */
     private val resDir: File by lazy {
         val candidates = listOf("src/main/res", "phone_companion/src/main/res")
         candidates.map { File(it) }.firstOrNull { File(it, "values/strings.xml").isFile }
@@ -119,7 +119,7 @@ class StringsParityTest {
 
     @Test
     fun values_haveNoUnescapedQuotesOrLonePercent() {
-        // aapt2 は assemble でしか走らず test では黙っているので、ここで前倒しに落とす。
+        // aapt2 は assemble でしか実行されず test ではエラーにならないので、ここで先に検出する。
         val all = mapOf("values" to defaultStrings) + localeStrings.mapKeys { "values-${it.key}" }
         val unescapedApos = Regex("""(?<!\\)'""")
         val unescapedQuote = Regex("""(?<!\\)"""")
@@ -140,7 +140,7 @@ class StringsParityTest {
     @Test
     fun serverLocaleName_matchesItsDirectory() {
         // GkillLocale.serverLocaleName はこの値をサーバーへ送る。ディレクトリ名とずれると
-        // UI とサーバー文言の言語が割れる（既定は ja = サーバーのフォールバックと同じ）。
+        // UI とサーバー文言の言語が食い違う（デフォルトは ja = サーバーのフォールバックと同じ）。
         assertEquals("ja", defaultStrings.getValue("server_locale_name").value)
         for ((locale, strings) in localeStrings) {
             assertEquals("values-$locale", locale, strings.getValue("server_locale_name").value)

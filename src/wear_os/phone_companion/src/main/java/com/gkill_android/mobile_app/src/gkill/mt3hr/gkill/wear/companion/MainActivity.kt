@@ -32,7 +32,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Android 15 以上（targetSdk 35 以上）は edge-to-edge が強制され、画面がステータスバーの裏まで広がる。
-        // どの版でも同じ見え方にするため自分から edge-to-edge にし、システムバーぶんの余白は下の insets リスナで取る。
+        // どのバージョンでも同じ見え方にするため自分から edge-to-edge にし、システムバーぶんの余白は下の insets リスナで取る。
         // テーマが Light 固定なので、端末が夜間モードでもバーのアイコンは暗い色にする（auto だと白地に白で消える）。
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),

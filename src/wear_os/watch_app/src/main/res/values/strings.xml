@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  既定言語は日本語（Web の fallbackLocale・サーバーの GetLocalizer フォールバックと同じ）。
+  デフォルト言語は日本語（Web の fallbackLocale・サーバーの GetLocalizer フォールバックと同じ）。
   キーを足したら values-en / zh / ko / es / fr / de の6ファイルにも同時に足すこと。
-  StringsParityTest がキー集合・プレースホルダ・エスケープを検査して落とす。
+  StringsParityTest がキー集合・プレースホルダ・エスケープを検査し、合わなければ失敗する。
   チップとタイル（幅 140dp 固定）のラベルは1行で切り詰められるので短く保つ。
   編集前に読む: .claude/skills/gkill-mobile/SKILL.md
 -->

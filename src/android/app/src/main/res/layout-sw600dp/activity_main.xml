@@ -4,8 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- ステータスバーの裏に敷く gkill のテーマ色の帯。高さは MainActivity がステータスバーの高さに合わせる
-         （API 35 以上は edge-to-edge が強制されて android:statusBarColor が効かないため、自前で塗る）。 -->
+    <!-- ステータスバーの裏に敷く gkill のテーマ色の領域。高さは MainActivity がステータスバーの高さに合わせる
+         （API 35 以上は edge-to-edge が強制されて android:statusBarColor が適用されないため、自前で塗る）。 -->
     <View
         android:id="@+id/status_bar_background"
         android:layout_width="match_parent"

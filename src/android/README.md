@@ -39,23 +39,23 @@ android/
 
 パッケージ: `com.gkill_android.mobile_app.src.gkill.mt3hr.gkill`
 
-起動から画面表示までの流れは次のとおり（守るべき約束と経緯は
+起動から画面表示までの流れは次のとおり（守るべき決まりと経緯は
 [gkill-mobile スキル](../../.claude/skills/gkill-mobile/SKILL.md) と
 [ADR-1104](../../documents/adr/1104-android-server-follows-server-config.md)）:
 1. 共有ストレージへの権限を確認する（Android 11 以上は「すべてのファイルへのアクセス」、10 以下は
    `WRITE_EXTERNAL_STORAGE`）。無ければ起動待ち画面を説明文と「許可する」ボタンに切り替える。
    権限の要求画面を自動で出すのは Activity ごとに 1 回だけで、以後は画面のボタンから出す
    （onResume のたびに出すと設定画面から抜けられない）。**許可されるまでサーバを起動しない**
-   （データ置き場が共有ストレージなので、権限なしで起動すると置き場を作れずに落ちる）
-2. アプリ専用領域にデータを置いていた版から更新した端末では、`copyAppPrivateHomeIfNeeded` が
-   `/sdcard/gkill` が無いか空のときだけ専用領域の中身を複製する（一時ディレクトリへ複製してから改名。
-   `/sdcard/gkill` に中身があればそちらを正とし、複製元はどの場合も消さない）。
-   **複製に失敗したらサーバを起動しない**（起動すると空の置き場が作られ、次回から「中身あり」と
+   （データの保存先が共有ストレージなので、権限なしで起動すると保存先を作れず起動に失敗する）
+2. アプリ専用領域にデータを置いていたバージョンから更新した端末では、`copyAppPrivateHomeIfNeeded` が
+   `/sdcard/gkill` が無いか空のときだけ専用領域の中身を複製する（一時ディレクトリへ複製してからリネーム。
+   `/sdcard/gkill` に中身があればそちらを使い、複製元はどの場合も消さない）。
+   **複製に失敗したらサーバを起動しない**（起動すると空の保存先が作られ、次回から「中身あり」と
    見なされて専用領域のデータへ戻れなくなる）
 3. `nativeLibraryDir/libgkill_server.so` を `--gkill_home_dir /sdcard/gkill --log debug` だけで起動する
    （targetSdk 29 以降、アプリのデータディレクトリ配下は W^X 制約で実行できないため、jniLibs 経由で
    配置している）。`--address` / `--disable_tls` は渡さず、待受アドレスと TLS はサーバ設定
-   （ServerConfig）に従う。前回拾った URL のポートが既に応答していれば、その既存サーバを使い回して
+   （ServerConfig）に従う。前回取得した URL のポートが既に応答していれば、その既存サーバを使い回して
    起動処理を省く
 4. サーバが標準出力へ出す `Access your record space at : ` 行から WebView で開く URL を取る
    （Kotlin 側にポートもスキームも持たない）。ポートが応答するまで待ってから表示する
@@ -65,24 +65,24 @@ android/
    限って通す。それ以外のホストと、ホストを取り出せない URL は止める
 7. ステータスバーは gkill のテーマ色（`colors.xml` の `gkill_indigo`。Web の primary と同じ値）で塗る。
    API 34 以下はテーマの `android:statusBarColor`、API 35 以上（edge-to-edge が強制され
-   `statusBarColor` が無視される）は `activity_main.xml` のステータスバーの裏の帯を insets の高さに合わせる
+   `statusBarColor` が無視される）は `activity_main.xml` のステータスバーの裏の領域を insets の高さに合わせる
 
 守るテストは `test/` の `MainActivityUnitTest.kt`（起動引数・URL 行の解析・オリジン比較・SSL エラーの判定・
-権限ゲート・専用領域からの複製・ステータスバーの色・マニフェストの権限宣言・レイアウトの id）と、
+権限の確認・専用領域からの複製・ステータスバーの色・マニフェストの権限宣言・レイアウトの id）と、
 ファイル選択・ダウンロードの `WebFileTransferUnitTest.kt`。
 
 ### `WebFileTransfer.kt`
 
-WebView は既定ではファイル選択もダウンロードもしない（`<input type="file">` は押しても何も起きず、
-`<a download>` は黙って捨てられる）。このクラスが両方を受け持ち、`MainActivity` の `onCreate` で作る。
+WebView はデフォルトではファイル選択もダウンロードもしない（`<input type="file">` は押しても何も起きず、
+`<a download>` はエラーを出さずに捨てられる）。このクラスが両方を受け持ち、`MainActivity` の `onCreate` で作る。
 
 - ファイル選択: `WebChromeClient.onShowFileChooser` から端末のファイル選択画面を開く。取り消しでも
   コールバックを必ず1回呼ぶ（呼ばないと以後ファイル選択が二度と反応しない）
 - ダウンロード: gkill のダウンロードは blob: の URL（作った直後に破棄される）か、ログインのクッキーが要る
   同梱サーバの URL なので、端末側からは取りに行けない。ページを読み込むたびに `<a download>` のクリックを
-  拾うスクリプトを注入し、ページの中で fetch した中身を `addJavascriptInterface` の口へ少しずつ渡して
-  キャッシュ置き場の一時ファイルへ書き、保存先は端末の「ファイルを作成」画面で利用者に選ばせる。
-  口は全フレームから見えるので、どの呼び出しも起動ごとの乱数トークンを確かめる（トークンは注入した
+  検出するスクリプトを注入し、ページの中で fetch した中身を `addJavascriptInterface` で公開したメソッドへ少しずつ渡して
+  キャッシュフォルダの一時ファイルへ書き、保存先は端末の「ファイルを作成」画面で利用者に選ばせる。
+  このメソッドは全フレームから見えるので、どの呼び出しも起動ごとの乱数トークンを確かめる（トークンは注入した
   スクリプトのクロージャにだけ置き、window には出さない）
 
 ## リソース構造
@@ -91,7 +91,7 @@ WebView は既定ではファイル選択もダウンロードもしない（`<i
 
 | ファイル | 説明 |
 |---------|------|
-| `layout/activity_main.xml` | メインレイアウト（WebView・起動待ち画面・ステータスバーの裏に敷くテーマ色の帯） |
+| `layout/activity_main.xml` | メインレイアウト（WebView・起動待ち画面・ステータスバーの裏に敷くテーマ色の領域） |
 | `layout-sw600dp/activity_main.xml` | タブレット用レイアウト |
 
 ### アイコン
@@ -117,17 +117,17 @@ WebView は既定ではファイル選択もダウンロードもしない（`<i
 |---------|------|
 | `xml/backup_rules.xml` | バックアップルール |
 | `xml/data_extraction_rules.xml` | データ抽出ルール |
-| `xml/network_security_config.xml` | 平文（HTTP）通信の許可範囲。既定は全面禁止で、`localhost` / `127.0.0.1` に限って許可する（ポートは問わない）。同梱サーバの既定は TLS 無効なので、これが無いと WebView が localhost の平文を拒む。TLS 有効時の自己署名証明書は `MainActivity.kt` の `onReceivedSslError` が通す |
+| `xml/network_security_config.xml` | 平文（HTTP）通信の許可範囲。デフォルトは全面禁止で、`localhost` / `127.0.0.1` に限って許可する（ポートは問わない）。同梱サーバのデフォルトは TLS 無効なので、これが無いと WebView が localhost の平文を拒む。TLS 有効時の自己署名証明書は `MainActivity.kt` の `onReceivedSslError` が通す |
 
 ### `AndroidManifest.xml`
 
 | 項目 | 説明 |
 |------|------|
-| `MANAGE_EXTERNAL_STORAGE` | 全ファイルアクセス（Android 11 以上）。Go サーバは SAF の `content://` を扱えず実パスでしか読み書きできないので、データ置き場 `/sdcard/gkill` と共有ストレージ上のファイルリポジトリのために要る。許可されるまでサーバは起動しない |
+| `MANAGE_EXTERNAL_STORAGE` | 全ファイルアクセス（Android 11 以上）。Go サーバは SAF の `content://` を扱えず実パスでしか読み書きできないので、データの保存先 `/sdcard/gkill` と共有ストレージ上のファイルリポジトリのために要る。許可されるまでサーバは起動しない |
 | `READ_EXTERNAL_STORAGE`（`maxSdkVersion="32"`）/ `WRITE_EXTERNAL_STORAGE`（`maxSdkVersion="29"`） | 旧権限。33 以上は粒度別メディア権限、30 以上は Scoped Storage に置き換わるので上限付き。Android 10 以下では `WRITE_EXTERNAL_STORAGE` の許可でサーバを起動する |
-| `requestLegacyExternalStorage="true"` | Android 10 の端末でだけ効く（11 以上では無視される）。10 は Scoped Storage のため、これが無いと `WRITE_EXTERNAL_STORAGE` を許可されても `/sdcard/gkill` へ実パスで書けない |
+| `requestLegacyExternalStorage="true"` | Android 10 の端末でだけ有効（11 以上では無視される）。10 は Scoped Storage のため、これが無いと `WRITE_EXTERNAL_STORAGE` を許可されても `/sdcard/gkill` へ実パスで書けない |
 | `networkSecurityConfig` | 上の `xml/network_security_config.xml` を指す |
-| `configChanges` | 回転などで Activity を再生成させない（WebView の履歴を保ち、SQLite 書き込み中のサーバを `kill -9` で巻き込まない） |
+| `configChanges` | 回転などで Activity を再生成させない（WebView の履歴を保ち、SQLite 書き込み中のサーバを `kill -9` で止めてしまわない） |
 
 ## ビルド方法
 

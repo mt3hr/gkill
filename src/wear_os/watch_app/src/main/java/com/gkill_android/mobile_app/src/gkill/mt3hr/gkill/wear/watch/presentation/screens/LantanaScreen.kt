@@ -109,8 +109,8 @@ private fun LantanaStar(fill: StarFill, fontSize: TextUnit) {
                 fontSize = fontSize,
                 color = MaterialTheme.colors.primary,
                 modifier = Modifier.drawWithContent {
-                    // 受け側を名前で束ねる。this@drawWithContent と書くと
-                    // verify_docs の個人情報検査がメールアドレスとして拾う
+                    // 受け側を名前でまとめる。this@drawWithContent と書くと
+                    // verify_docs の個人情報検査がメールアドレスとして検出する
                     val contentScope = this
                     clipRect(right = size.width * fraction) {
                         contentScope.drawContent()

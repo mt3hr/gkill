@@ -50,7 +50,7 @@ class GkillApiClientTest {
         val body = request.body.readUtf8()
         assertTrue(body.contains("\"user_id\":\"admin\""))
         assertTrue(body.contains("\"password_sha256\":\"sha256hash\""))
-        // 既定値のままでも locale_name はキーごと送る（サーバーがログイン失敗の文言を訳す手がかり）
+        // デフォルト値のままでも locale_name はキーごと送る（サーバーがログイン失敗の文言を訳す手がかり）
         assertTrue(body.contains("\"locale_name\":\"ja\""))
     }
 
@@ -160,8 +160,8 @@ class GkillApiClientTest {
         assertTrue(body.contains("\"session_id\":\"session-123\""))
         assertTrue(body.contains("\"kftl_text\":\"/m test memo\""))
         assertTrue(body.contains("\"locale_name\":\"ja\""))
-        // create_app は必ず載せる。データクラス側に既定値を付けると encodeDefaults=false で
-        // キーごと落ち、サーバーがエラーを出さずに "gkill_kftl" へ戻す（手打ちのメモ帳と区別できなくなる）。
+        // create_app は必ず載せる。データクラス側にデフォルト値を付けると encodeDefaults=false で
+        // キーごと省かれ、サーバーがエラーを出さずに "gkill_kftl" へ戻す（手で入力したメモ帳と区別できなくなる）。
         assertTrue("create_app must be sent: $body", body.contains("\"create_app\":\"gkill_wear\""))
     }
 
@@ -244,7 +244,7 @@ class GkillApiClientTest {
         // submit_kftl_text
         mockServer.enqueue(MockResponse().setBody("""{"errors":null}""").setResponseCode(200))
         de.submitKFTLText("s", "/m memo")
-        // get_kyous (getPlayingTimeis の1段目)
+        // get_kyous (getPlayingTimeis の1つ目の呼び出し)
         mockServer.enqueue(MockResponse().setBody("""{"kyous":[],"errors":null}""").setResponseCode(200))
         de.getPlayingTimeis("s")
         // get_timeis + get_application_config + update_timeis (endTimeis)
@@ -393,7 +393,7 @@ class GkillApiClientTest {
 
     // get_timeis の timeis_histories はサーバが update_time の新しい順で返す（Web / MCP も先頭を最新版として使う）。
     // 末尾を取ると、作成後にタイトルを直した打刻が時計の実行中一覧に元のタイトルで出る。
-    // 履歴1件の fixture では先頭と末尾が同じなので、2版の fixture で固定する
+    // 履歴1件の fixture では先頭と末尾が同じなので、2バージョンの fixture で固定する
     @Test
     fun getPlayingTimeis_multipleHistories_usesNewestFirstEntry() {
         val kyousJson = """{"kyous":[{"id":"timeis-1","rep_name":"TimeIs"}],"errors":null}"""
@@ -415,12 +415,12 @@ class GkillApiClientTest {
 
     // ─── endTimeis ─────────────────────────────────────────────────────────
 
-    // 打刻終了が更新者・更新端末として刻む値を返す get_application_config の応答（テストの合成値）。
+    // 打刻終了が更新者・更新端末として入れる値を返す get_application_config の応答（テストの合成値）。
     private val writerConfigJson =
         """{"application_config":{"user_id":"writeruser","device":"writer_device"},"errors":null}"""
 
     // 終了は get_timeis で取った最新版に end_time を付けて update_timeis で書き戻す。
-    // 最古の版を書き戻すと、作成後に入れた編集（タイトル変更など）がエラーも警告も出ないまま巻き戻る
+    // 最も古いバージョンを書き戻すと、作成後に入れた編集（タイトル変更など）がエラーも警告も出ないまま巻き戻る
     @Test
     fun endTimeis_multipleHistories_writesBackNewestVersion() {
         val getTimeisJson = """{"timeis_histories":[""" +
@@ -464,9 +464,9 @@ class GkillApiClientTest {
         assertEquals("/api/update_timeis", mockServer.takeRequest().path)
     }
 
-    // 終了の版は、作成の欄を元の版のまま持ち、更新の欄4つ（時刻・アプリ・利用者・端末）を今の値にする。
-    // 以前は update_user / update_device を書き換えず、前の版を書いた利用者・端末（MCP の "mcp" など）が
-    // 「時計で終了した版」の更新者・更新端末として残っていた（サーバは更新の欄を送られた値のまま保存する）。
+    // 終了のバージョンは、作成の欄を元のバージョンのまま持ち、更新の欄4つ（時刻・アプリ・利用者・端末）を今の値にする。
+    // 以前は update_user / update_device を書き換えず、前のバージョンを書いた利用者・端末（MCP の "mcp" など）が
+    // 「時計で終了したバージョン」の更新者・更新端末として残っていた（サーバは更新の欄を送られた値のまま保存する）。
     @Test
     fun endTimeis_stampsUpdateUserAndDeviceFromApplicationConfig() {
         val getTimeisJson = """{"timeis_histories":[{"id":"timeis-1","title":"work","start_time":"2026-01-01T10:00:00+09:00",""" +
@@ -496,7 +496,7 @@ class GkillApiClientTest {
         assertTrue("update_time must be refreshed", field("update_time") != "2026-01-01T10:00:00+09:00")
     }
 
-    // 利用者 ID と端末名が取れなければ、前の版の値のまま書かずに失敗として返す（update_timeis を呼ばない）。
+    // 利用者 ID と端末名が取れなければ、前のバージョンの値のまま書かずに失敗として返す（update_timeis を呼ばない）。
     @Test
     fun endTimeis_applicationConfigFails_doesNotWrite() {
         val getTimeisJson = """{"timeis_histories":[{"id":"timeis-1","title":"work","start_time":"2026-01-01T10:00:00+09:00","data_type":"timeis_start","is_deleted":false}],"errors":null}"""

@@ -102,6 +102,6 @@ private fun formatElapsedConfirm(isoTime: String, tickSeconds: Long): String {
     val h = diffSec / 3600
     val m = (diffSec % 3600) / 60
     val s = diffSec % 60
-    // 経過時間の桁は言語に依存させない（既定ロケールだと桁が現地化されうる）
+    // 経過時間の桁は言語に依存させない（デフォルトロケールだと桁が現地化されうる）
     return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s) else String.format(Locale.ROOT, "%d:%02d", m, s)
 }

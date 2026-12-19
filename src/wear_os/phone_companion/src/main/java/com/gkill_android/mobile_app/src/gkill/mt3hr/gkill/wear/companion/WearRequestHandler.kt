@@ -20,11 +20,11 @@ internal val KNOWN_REQUEST_PATHS = setOf(
     PATH_END_TIMEIS,
 )
 
-// ─── 時計へ返す応答の語彙 ───────────────────────────────────────────────────
-// ハンドラ → ワーカーの境界では、失敗は `ERROR:` + 下の ASCII コードで表す（日本語を書かない）。
+// ─── 時計へ返す応答の種類 ───────────────────────────────────────────────────
+// ハンドラ → ワーカーの間では、失敗は `ERROR:` + 下の ASCII コードで表す（日本語を書かない）。
 // 時計に見せる文言への変換は WearRequestWorker が送信直前に GkillErrorText で行う。
-// コードを足したら GkillErrorText の照合と strings.xml の7言語にも足すこと
-// （GkillErrorTextTest が WIRE_ERROR_CODES を全件なめて訳漏れを落とす）。
+// コードを足したら GkillErrorText の対応付けと strings.xml の7言語にも足すこと
+// （GkillErrorTextTest が WIRE_ERROR_CODES を全件調べて訳漏れを検出する）。
 internal const val WIRE_OK = "OK"
 internal const val WIRE_DUPLICATE = "DUPLICATE"
 internal const val WIRE_ERROR_PREFIX = "ERROR:"
@@ -67,15 +67,15 @@ internal val WIRE_ERROR_CODES = listOf(
 /**
  * 時計から届いた1件の要求を gkill サーバーAPIへ変換し、返すべき応答（パスとバイト列）を組み立てる。
  *
- * Android フレームワークに依存しない素のクラスにしてあるので、[GkillApiClient] を MockWebServer で
+ * Android フレームワークに依存しない普通のクラスにしてあるので、[GkillApiClient] を MockWebServer で
  * 差し替えれば JVM 単体テストできる（[GkillWearableListenerService] / [WearRequestWorker] は
  * 破棄やプロセス死を跨ぐが、ここは純粋なロジックに保つ）。
  *
  * @param sessionProvider 有効なセッションIDを返す。失敗時は null（→ `ERROR:` + [WIRE_ERR_LOGIN_FAILED]）。
  *   実運用ではキャッシュセッションの検証と再ログインを行うワーカー側の関数を渡す。
- * @param submitLedger 直近成功した KFTL テキストの台帳。重複送信を検出する。null なら無効。
- * @param idempotencyKey KFTL 送信に付けるサーバー側冪等キー。ワーカー再送で同じ値を送ると
- *   サーバーが1回の登録に畳む（結果だけ届かなかった場合の二重登録を防ぐ）。null なら付けない。
+ * @param submitLedger 直近成功した KFTL テキストの送信履歴。重複送信を検出する。null なら無効。
+ * @param idempotencyKey KFTL 送信に付けるサーバー側の重複登録防止キー。ワーカー再送で同じ値を送ると
+ *   サーバーが1回の登録にまとめる（結果だけ届かなかった場合の二重登録を防ぐ）。null なら付けない。
  */
 class WearRequestHandler(
     private val apiClient: GkillApiClient,
@@ -108,9 +108,9 @@ class WearRequestHandler(
     /**
      * KFTL テキストをサーバーへ送る。
      *
-     * 重複対策は share-target-dedup の契約を写したもの:
-     * - 台帳へ載せるのは保存が成功したときだけ（応答を見てから記録）。
-     * - 再配送と意図的な再送は内容から区別できないので、黙って捨てず `DUPLICATE` を返して
+     * 重複対策は share-target-dedup の仕様と同じ:
+     * - 送信履歴へ載せるのは保存が成功したときだけ（応答を見てから記録）。
+     * - 再配送と意図的な再送は内容から区別できないので、そのまま捨てず `DUPLICATE` を返して
      *   時計側に確認（それでも送信）を出させる。[force]=true はその確認経由の明示的な再送。
      */
     fun handleSubmit(requestData: ByteArray, force: Boolean): Response {

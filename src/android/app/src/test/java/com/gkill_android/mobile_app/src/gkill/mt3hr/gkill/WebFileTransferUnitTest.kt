@@ -8,10 +8,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * WebView とのファイルのやり取り（ファイル選択・ダウンロード）の判定と配線。
+ * WebView とのファイルのやり取り（ファイル選択・ダウンロード）の判定と接続処理。
  *
  * WebChromeClient / DownloadListener が無いと、ファイル選択もダウンロードも
- * エラーを出さずに何も起きない。配線は JVM から実行できないので本文の文字列で検査する
+ * 何も起きず、エラーも出ない。接続処理は JVM から実行できないので本文の文字列で検査する
  * （MainActivityUnitTest と同じ方針）。
  */
 class WebFileTransferUnitTest {
@@ -76,7 +76,7 @@ class WebFileTransferUnitTest {
     fun hookScript_keepsTokenInClosureOnly() {
         val script = WebFileTransfer.downloadHookScript("0123abcd")
         assertTrue(script.contains("const token = '0123abcd';"))
-        // window へ出すと、同じページの iframe からもトークン付きで橋を叩ける
+        // window へ出すと、同じページの iframe からもトークン付きで Bridge を呼び出せる
         assertFalse(Regex("""window\.\w+\s*=\s*token""").containsMatchIn(script))
     }
 
@@ -104,12 +104,12 @@ class WebFileTransferUnitTest {
         val script = WebFileTransfer.downloadHookScript("ab")
         assertTrue(script.contains("closest('a[download]')"))
         assertTrue(script.contains("event.preventDefault()"))
-        assertTrue("capture で拾うこと（中の要素の stopPropagation に負けない）", script.contains("}, true);"))
+        assertTrue("capture で受け取ること（中の要素の stopPropagation に負けない）", script.contains("}, true);"))
     }
 
-    // ── 配線 ──
+    // ── 接続処理 ──
 
-    /** JavaScript から呼べる口は、どれも最初にトークンを確かめる。 */
+    /** JavaScript から呼べるメソッドは、どれも最初にトークンを確かめる。 */
     @Test
     fun bridge_everyEntryChecksTokenFirst() {
         val code = codeOf(webFileTransferPath)

@@ -25,7 +25,7 @@ class GkillCredentialStoreTest {
 
     /**
      * Android Keystoreはユニットテストでは使えないため、
-     * 前後を目印で挟むだけの差し替え可能な暗号器を使う。
+     * 前後をマークで挟むだけの差し替え可能な暗号器を使う。
      * 「秘密値がそのままの形では保存されない」ことを検証するのが目的。
      */
     private class FakeSecretCipher : GkillSecretCipher {

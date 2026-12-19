@@ -34,7 +34,7 @@ class WearRequestWorker(
         val nodeId = inputData.getString(KEY_SOURCE_NODE_ID) ?: return Result.failure()
         val data = inputData.getByteArray(KEY_DATA) ?: ByteArray(0)
         // WorkRequest の入力は不変なので、同じ要求のワーカー再送では同じ値になる。
-        // サーバーはこのキーで KFTL 送信の再送を1回の登録に畳む（指摘 S3-wear）。
+        // サーバーはこのキーで KFTL 送信の再送を1回の登録にまとめる（指摘 S3-wear）。
         val idempotencyKey = inputData.getString(KEY_IDEMPOTENCY)
         Log.d(TAG, "doWork path=$path nodeId=$nodeId")
 
@@ -96,7 +96,7 @@ class WearRequestWorker(
     }
 
     /**
-     * expedited work は API 31 未満では前景サービスとして走るため、通知が必須。
+     * expedited work は API 31 未満ではフォアグラウンドサービスとして動くため、通知が必須。
      * 目立たない低重要度の通知を出すだけにする。
      */
     override suspend fun getForegroundInfo(): ForegroundInfo {
@@ -119,7 +119,7 @@ class WearRequestWorker(
         return ForegroundInfo(NOTIF_ID, notification)
     }
 
-    /** 本番用の台帳保存先。認証情報と同じ SharedPreferences に専用キーで置く。 */
+    /** 本番用の送信履歴の保存先。認証情報と同じ SharedPreferences に専用キーで置く。 */
     private class SharedPrefsLedgerStorage(context: Context) : WearSubmitLedger.Storage {
         private val prefs = context.getSharedPreferences("gkill_wear_prefs", Context.MODE_PRIVATE)
         override fun read(): String = prefs.getString(KEY, "") ?: ""

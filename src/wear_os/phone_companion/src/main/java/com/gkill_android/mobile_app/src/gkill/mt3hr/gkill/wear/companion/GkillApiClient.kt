@@ -35,8 +35,8 @@ import javax.net.ssl.TrustManager
  * screen. Ignored when [allowSelfSignedCert] is false.
  * @param localeName 全リクエストの `locale_name` に載せる言語コード（ja / en / zh / ko / es / fr / de）。
  * サーバーはこれで `error_message` を訳して返す。本番は [GkillLocale.serverLocaleName] で
- * UI が解決したロケールを渡す。既定値を `Locale.getDefault()` 由来にしないのは、JVM 単体テストの
- * 結果が実行機の OS 言語で変わるから（既定 = サーバー側フォールバックと同じ ja）。
+ * UI が解決したロケールを渡す。デフォルト値を `Locale.getDefault()` 由来にしないのは、JVM 単体テストの
+ * 結果が実行機の OS 言語で変わるから（デフォルト = サーバー側フォールバックと同じ ja）。
  */
 class GkillApiClient(
     private val serverUrl: String,
@@ -49,7 +49,7 @@ class GkillApiClient(
         /**
          * 記録の `create_app` / `update_app` に載せるアプリ名。KFTL 送信の `create_app` と
          * 打刻終了の `update_app` の両方で使う。表示名ではなく機械的な識別子なので、
-         * アプリ名の改名に追随させてはいけない（検索の `create_apps` 絞り込みの語彙になる）。
+         * アプリ名のリネームに追随させてはいけない（検索の `create_apps` 絞り込みに使う値になる）。
          */
         const val APP_NAME = "gkill_wear"
     }
@@ -91,7 +91,7 @@ class GkillApiClient(
 
     // ─── Data classes ──────────────────────────────────────────────────────────
 
-    // locale_name に既定値を置かない: Json は encodeDefaults=false なので、既定値のままだと
+    // locale_name にデフォルト値を置かない: Json は encodeDefaults=false なので、デフォルト値のままだと
     // キーごと送られずサーバー側フォールバック(ja)になる。常に明示して送る。
     @Serializable
     data class LoginRequest(val user_id: String, val password_sha256: String, val locale_name: String)
@@ -121,7 +121,7 @@ class GkillApiClient(
         val device: String = ""
     )
 
-    /** 記録の更新者・更新端末に刻む値。 */
+    /** 記録の更新者・更新端末に入れる値。 */
     data class WriterIdentity(val userId: String, val device: String)
 
     @Serializable
@@ -129,11 +129,11 @@ class GkillApiClient(
         val session_id: String,
         val kftl_text: String,
         val locale_name: String,
-        // 空文字はサーバーの omitempty と Json の encodeDefaults=false で送信時に落ちる。
+        // 空文字はサーバーの omitempty と Json の encodeDefaults=false で送信時に省かれる。
         // ワーカー再送で同じキーを送ると二重登録にならない（指摘 S3-wear）。
         val idempotency_key: String = "",
-        // 記録の create_app / update_app に載る。既定値を置かない: encodeDefaults=false で
-        // キーごと落ちると、サーバーはエラーを出さずに "gkill_kftl"（メモ帳と同じ値）へ戻す。
+        // 記録の create_app / update_app に載る。デフォルト値を置かない: encodeDefaults=false で
+        // キーごと省かれると、サーバーはエラーを出さずに "gkill_kftl"（メモ帳と同じ値）へ戻す。
         val create_app: String
     )
 
@@ -224,7 +224,7 @@ class GkillApiClient(
     }
 
     /**
-     * get_application_config から、記録の更新者・更新端末に刻む利用者 ID と端末名を取る。
+     * get_application_config から、記録の更新者・更新端末に入れる利用者 ID と端末名を取る。
      * 取れない（エラー・空の応答・どちらかが空）ときは null。
      */
     private fun getWriterIdentity(sessionId: String): WriterIdentity? {
@@ -319,7 +319,7 @@ class GkillApiClient(
                         resp.body.string().ifEmpty { null }
                     }
                 } catch (e: Exception) {
-                    // Kyou ID は記録と突き合わせられる識別子なので logcat へ出さない(指摘 F-008)
+                    // Kyou ID は記録と結び付けられる識別子なので logcat へ出さない(指摘 F-008)
                     Log.e(tag, "get_timeis failed", e)
                     null
                 }
@@ -330,7 +330,7 @@ class GkillApiClient(
                 if (histories.isNullOrEmpty()) continue
 
                 // 最新版は先頭。サーバは update_time の新しい順で返す（Web / MCP も [0] を使う）。
-                // 末尾は最古の版なので、作成後にタイトルを直した打刻が元のタイトルで出てしまう
+                // 末尾は最も古いバージョンなので、作成後にタイトルを直した打刻が元のタイトルで出てしまう
                 val latest = histories.first().jsonObject
                 val title = latest["title"]?.jsonPrimitive?.content ?: ""
                 val startTime = latest["start_time"]?.jsonPrimitive?.content ?: ""
@@ -392,12 +392,12 @@ class GkillApiClient(
             if (histories.isNullOrEmpty()) return WIRE_ERR_TIMEIS_NOT_FOUND
 
             // 最新版（先頭。サーバは update_time の新しい順で返す）に end_time を付けて書き戻す。
-            // 末尾の最古版を書き戻すと、作成後に入れた編集がエラーも警告も出ないまま巻き戻る
+            // 末尾の最も古いバージョンを書き戻すと、作成後に入れた編集がエラーも警告も出ないまま巻き戻る
             val latest = histories.first().jsonObject.toMutableMap()
 
-            // 更新者・更新端末も今の値にする。写した最新版の値のまま送ると、サーバはそのまま保存するので、
-            // 前の版を書いた利用者・端末（MCP や別の画面）が「時計で終了した版」の更新者・更新端末として残る。
-            // 取れなければ書かない（前の版の値で黙って書くより、失敗として時計へ返す）。
+            // 更新者・更新端末も今の値にする。コピーした最新版の値のまま送ると、サーバはそのまま保存するので、
+            // 前のバージョンを書いた利用者・端末（MCP や別の画面）が「時計で終了したバージョン」の更新者・更新端末として残る。
+            // 取れなければ書かない（前のバージョンの値のまま書いてしまうより、失敗として時計へ返す）。
             val writer = getWriterIdentity(sessionId) ?: return WIRE_ERR_GET_CONFIG_FAILED
 
             val now = java.time.OffsetDateTime.now().format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME)
@@ -450,7 +450,7 @@ class GkillApiClient(
     /**
      * Submits KFTL text and returns null on success, or an error message on failure.
      *
-     * [idempotencyKey] を渡すと、同じキーの再送はサーバー側で1回の登録に畳まれる
+     * [idempotencyKey] を渡すと、同じキーの再送はサーバー側で1回の登録にまとめられる
      * （ワーカー再送で結果だけ届かなかった場合の二重登録を防ぐ）。null/空なら従来どおり毎回登録。
      */
     fun submitKFTLText(sessionId: String, kftlText: String, idempotencyKey: String? = null): String? {

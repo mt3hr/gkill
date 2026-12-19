@@ -30,7 +30,7 @@ interface GkillSecretCipher {
 }
 
 /**
- * Android Keystoreの非エクスポータブルな鍵でAES/GCM暗号化する既定の実装。
+ * Android Keystoreの非エクスポータブルな鍵でAES/GCM暗号化するデフォルトの実装。
  *
  * 鍵はKeystore内から取り出せないため、/dataを直接読まれても平文は復元できない。
  */
@@ -44,7 +44,7 @@ class AndroidKeystoreSecretCipher : GkillSecretCipher {
         const val GCM_TAG_BITS = 128
         const val IV_LENGTH = 12
 
-        /** 暗号化済みであることを示す目印。これが無い値は旧バージョンが書いた平文とみなす。 */
+        /** 暗号化済みであることを示すマーク。これが無い値は旧バージョンが書いた平文とみなす。 */
         const val PREFIX = "enc1:"
     }
 

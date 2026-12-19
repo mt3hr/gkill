@@ -7,14 +7,14 @@ import org.junit.Test
 import java.io.File
 
 /**
- * テンプレート一覧のスクロール位置の配線を、ソースの字面で守る検査。
+ * テンプレート一覧のスクロール位置の受け渡しを、ソースの文字列で守る検査。
  *
  * watch_app には Compose UI テストの依存（ui-test-junit4 / Robolectric）が無く、`@Composable` の
  * 実挙動を JVM テストで動かせない。方針そのもの（どの移動で位置を引き継ぐか）は
  * `TemplateScrollMemoryTest` が本物のテストで守るので、ここは **それが画面につながっていること**
- * だけを見る。配線が外れると、エラーも警告も出ないまま掘っても戻っても前の階層の位置が残る。
+ * だけを見る。この接続が外れると、エラーも警告も出ないまま開いても戻っても前の階層の位置が残る。
  *
- * 字面で見ているので、書式を変えるときはこの期待値も一緒に直すこと。
+ * 文字列で見ているので、書式を変えるときはこの期待値も一緒に直すこと。
  */
 class TemplateListScreenTest {
 
@@ -24,7 +24,7 @@ class TemplateListScreenTest {
         const val ACTIVITY = "$BASE/MainActivity.kt"
     }
 
-    /** Gradle の単体テストは projectDir で走るので相対パスで届く。念のため親からも探す。 */
+    /** Gradle の単体テストは projectDir で実行されるので相対パスで届く。念のため親からも探す。 */
     private fun source(rel: String): String {
         val candidates = listOf("src/main/$rel", "watch_app/src/main/$rel")
         val file = candidates.map { File(it) }.firstOrNull { it.isFile }
@@ -33,7 +33,7 @@ class TemplateListScreenTest {
     }
 
     /**
-     * コメントを落とした本体の行。KDoc が「書いてはいけない字面」にも触れているので、
+     * コメントを取り除いた本体の行。KDoc が「書いてはいけない文字列」にも触れているので、
      * 検査はコードの行だけを見る。
      */
     private fun codeLines(rel: String): List<String> =
@@ -56,8 +56,8 @@ class TemplateListScreenTest {
             screen.has("ScalingLazyColumn(modifier = Modifier.fillMaxSize(), state = state)")
         )
         assertFalse(
-            "画面の中で state を作らないこと（既定の state は1つの呼び出し位置に remember され、" +
-                "掘っても戻っても前の階層のスクロール位置を引き継ぐ）",
+            "画面の中で state を作らないこと（デフォルトの state は1つの呼び出し位置に remember され、" +
+                "開いても戻っても前の階層のスクロール位置を引き継ぐ）",
             screen.has("rememberScalingLazyListState") || screen.has("rememberSaveable")
         )
     }
@@ -78,7 +78,7 @@ class TemplateListScreenTest {
             activity.has("state = listState,")
         )
         assertTrue(
-            "フォルダを掘るときに親の位置を積むこと",
+            "フォルダを開くときに親の位置を積むこと",
             activity.has("templateScroll.enterFolder(")
         )
         assertTrue(

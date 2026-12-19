@@ -13,7 +13,7 @@ import java.io.IOException
  * Unit tests for MainActivity constants and pure logic.
  * These run on the host JVM without the Android framework.
  *
- * Activity 側の配線（判定関数を呼んで結果どおりに動くこと）は JVM から実行できないので、
+ * Activity 側の接続処理（判定関数を呼んで結果どおりに動くこと）は JVM から実行できないので、
  * MainActivity.kt とリソースの本文を文字列で検査する。判定関数だけを検証すると、呼び出し側を
  * 書き換えても（例: onReceivedSslError を無条件の proceed() にする）ビルドもテストも通ってしまう。
  */
@@ -30,7 +30,7 @@ class MainActivityUnitTest {
         assertEquals("/sdcard/gkill", MainActivity.GKILL_HOME)
     }
 
-    /** 以前の版のアプリ専用領域を模した、中身のあるディレクトリを作る。 */
+    /** 以前のバージョンのアプリ専用領域を模した、中身のあるディレクトリを作る。 */
     private fun appPrivateHomeWithData(): File {
         val source = tmp.newFolder("files", "gkill")
         File(source, "configs").mkdirs()
@@ -40,7 +40,7 @@ class MainActivityUnitTest {
     }
 
     /**
-     * データ置き場が無ければ、アプリ専用領域の中身がそのまま複製される。
+     * データの保存先が無ければ、アプリ専用領域の中身がそのまま複製される。
      * 複製元は残り、一時ディレクトリは残らない。
      */
     @Test
@@ -60,7 +60,7 @@ class MainActivityUnitTest {
         )
     }
 
-    /** データ置き場が空のディレクトリなら、無いときと同じく複製する。 */
+    /** データの保存先が空のディレクトリなら、無いときと同じく複製する。 */
     @Test
     fun migration_copiesWhenTargetIsEmptyDirectory() {
         val source = appPrivateHomeWithData()
@@ -73,7 +73,7 @@ class MainActivityUnitTest {
     }
 
     /**
-     * データ置き場に中身があれば、そちらを正として何も書かない。アプリ専用領域も消さない。
+     * データの保存先に中身があれば、そちらを使い、何も書かない。アプリ専用領域も消さない。
      */
     @Test
     fun migration_leavesBothAloneWhenTargetHasData() {
@@ -90,7 +90,7 @@ class MainActivityUnitTest {
         assertEquals("account", File(source, "configs/account.db").readText())
     }
 
-    /** アプリ専用領域に中身が無ければ何もせず、データ置き場も作らない（作るのは起動処理の mkdirs）。 */
+    /** アプリ専用領域に中身が無ければ何もせず、データの保存先も作らない（作るのは起動処理の mkdirs）。 */
     @Test
     fun migration_doesNothingWithoutSource() {
         val source = File(tmp.root, "files/gkill")
@@ -103,7 +103,7 @@ class MainActivityUnitTest {
     }
 
     /**
-     * 前回の複製が途中で止まって一時ディレクトリが残っていても、続きから埋めて改名まで終える。
+     * 前回の複製が途中で止まって一時ディレクトリが残っていても、続きから埋めてリネームまで終える。
      */
     @Test
     fun migration_completesAfterInterruptedAttempt() {
@@ -121,7 +121,7 @@ class MainActivityUnitTest {
         assertFalse(staging.exists())
     }
 
-    /** データ置き場と同名のファイルがあれば、消さずに例外で止める（呼び出し側はサーバを起動しない）。 */
+    /** データの保存先と同名のファイルがあれば、消さずに例外で止める（呼び出し側はサーバを起動しない）。 */
     @Test
     fun migration_refusesWhenTargetIsAFile() {
         val source = appPrivateHomeWithData()
@@ -135,7 +135,7 @@ class MainActivityUnitTest {
 
     /**
      * 待受アドレスと TLS は ServerConfig に従わせるので、実行時上書きの --address と
-     * --disable_tls を起動引数に入れない（入れると設定画面の値が Android でだけ効かなくなる）。
+     * --disable_tls を起動引数に入れない（入れると設定画面の値が Android でだけ反映されなくなる）。
      */
     @Test
     fun serverArgs_doNotOverrideServerConfig() {
@@ -172,8 +172,8 @@ class MainActivityUnitTest {
     }
 
     /**
-     * startGkillServer は、旧データの複製の後・サーバの起動の前に migrate を走らせ、失敗したら起動しない（ADR-0224）。
-     * 順序を入れ替えると、migrate が置き場にファイルを作って旧データの複製が止まる。失敗しても起動すると、
+     * startGkillServer は、旧データの複製の後・サーバの起動の前に migrate を実行し、失敗したら起動しない（ADR-0224）。
+     * 順序を入れ替えると、migrate が保存先にファイルを作って旧データの複製が止まる。失敗しても起動すると、
      * 移行の済んでいないデータでサーバが起動を拒否し、画面がスピナーのまま止まる。
      */
     @Test
@@ -194,7 +194,7 @@ class MainActivityUnitTest {
         )
         val run = blockAfter(mainActivityCode(), "private fun runGkillMigrate(")
         assertTrue("引数は buildGkillMigrateArgs で組むこと: $run", run.contains("buildGkillMigrateArgs(gkillBinary.absolutePath, gkillHomeDir.absolutePath)"))
-        assertTrue("移行中の印を必ず戻すこと: $run", run.contains("finally { migrateRunning.set(false) }"))
+        assertTrue("移行中のフラグを必ず戻すこと: $run", run.contains("finally { migrateRunning.set(false) }"))
     }
 
     /**
@@ -207,7 +207,7 @@ class MainActivityUnitTest {
     }
 
     /**
-     * サーバが ServerConfig から組み立てた起動行の URL を、http でも https でもそのまま拾う。
+     * サーバが ServerConfig から組み立てた起動行の URL を、http でも https でもそのまま取り出す。
      */
     @Test
     fun serverUrlLine_isParsedForHttpAndHttps() {
@@ -221,7 +221,7 @@ class MainActivityUnitTest {
         )
     }
 
-    /** 起動行でない行や、URL として使えない起動行は拾わない。 */
+    /** 起動行でない行や、URL として使えない起動行からは取り出さない。 */
     @Test
     fun serverUrlLine_rejectsOtherLines() {
         assertNull(MainActivity.parseServerUrlLine("gkill server started."))
@@ -230,7 +230,7 @@ class MainActivityUnitTest {
         assertNull(MainActivity.parseServerUrlLine("Access your record space at : ftp://localhost:9999"))
     }
 
-    /** URL のポートは明示があればそれ、無ければスキームの既定。解析できなければ null。 */
+    /** URL のポートは明示があればそれ、無ければスキームのデフォルト。解析できなければ null。 */
     @Test
     fun serverPortOf_usesExplicitOrSchemeDefault() {
         assertEquals(9998, MainActivity.serverPortOf("http://localhost:9998"))
@@ -284,7 +284,7 @@ class MainActivityUnitTest {
 
     /**
      * 外部のサイト・LAN のサーバ・ホストを取り出せない URL は止める。
-     * 止め忘れると、外部サイトの偽の証明書をこのアプリだけが黙って受け入れる。
+     * 止め忘れると、外部サイトの偽の証明書をこのアプリだけがエラーを出さずに受け入れる。
      *
      * 判定が正しくても、WebViewClient の onReceivedSslError が判定を呼ばずに proceed() すれば
      * 全部通ってしまう（ビルドは通る）。本文が「判定が true なら proceed、それ以外は cancel」だけで
@@ -415,7 +415,7 @@ class MainActivityUnitTest {
     /**
      * `ps -A` の行（USER PID PPID VSZ RSS WCHAN ADDR S NAME）から PID は2列目を取る。
      * 先頭の空白やタブ区切りでも同じ。列が足りない行や空行からは取らない（kill に渡す値が無い）。
-     * killExistingGkillServer が kill に渡すのがこの関数の結果であることも確かめる（手書きの split に
+     * killExistingGkillServer が kill に渡すのがこの関数の結果であることも確かめる（独自の split に
      * 戻すと、この検証が本番の動きを見なくなる）。
      */
     @Test
@@ -423,7 +423,7 @@ class MainActivityUnitTest {
         val kill = blockAfter(mainActivityCode(), "private fun killExistingGkillServer()")
         assertTrue("PID は parsePsLinePid で取ること: $kill", kill.contains("parsePsLinePid(line)?.let { pid ->"))
         assertTrue("kill に渡すのはその PID: $kill", kill.contains("""arrayOf("/system/bin/kill", "-9", pid)"""))
-        assertFalse("行を手書きで切らないこと: $kill", kill.contains(".split("))
+        assertFalse("行を独自に分割しないこと: $kill", kill.contains(".split("))
 
         assertEquals("12345", MainActivity.parsePsLinePid("u0_a123  12345 1234 1234567 12345 SyS_epoll+ 0 S libgkill_server"))
         assertEquals("200", MainActivity.parsePsLinePid("  u0_a2\t200 1 12345 6789 0 S libgkill_server"))
@@ -433,10 +433,10 @@ class MainActivityUnitTest {
     }
 
     /**
-     * 殺すのは gkill_server の行だけ。このアプリ自身（com.mt3hr.gkill）や他のアプリの行を拾わない。
+     * 終了させるのは gkill_server の行だけ。このアプリ自身（com.mt3hr.gkill）や他のアプリの行を選ばない。
      *
      * 同梱の実体は libgkill_server.so で、起動時の argv[0] はその絶対パス。実機の ps の出力はリポジトリで
-     * 確かめていないので、形を1つに決めずに拾えることを見る: argv[0] 由来の列なら libgkill_server.so
+     * 確かめていないので、形を1つに決めずに見分けられることを確かめる: argv[0] 由来の列なら libgkill_server.so
      * （ps の実装によってはパス付き）、comm 由来の列なら 15 文字に切られた libgkill_server。
      * どの形でも gkill_server を含む。
      *
@@ -447,10 +447,10 @@ class MainActivityUnitTest {
     fun processLine_detectsOnlyGkillServer() {
         val kill = blockAfter(mainActivityCode(), "private fun killExistingGkillServer()")
         assertTrue(
-            "殺す行は isGkillServerProcessLine で選ぶこと: $kill",
+            "終了させる行は isGkillServerProcessLine で選ぶこと: $kill",
             kill.contains("lines.filter { isGkillServerProcessLine(it) }")
         )
-        assertFalse("行を手書きの contains で選ばないこと: $kill", kill.contains(".contains("))
+        assertFalse("行を独自の contains で選ばないこと: $kill", kill.contains(".contains("))
 
         listOf(
             "u0_a2  200 1 12345 6789 0 S libgkill_server",
@@ -483,8 +483,8 @@ class MainActivityUnitTest {
     private val mainActivityPath = "src/main/java/com/gkill_android/mobile_app/src/gkill/mt3hr/gkill/MainActivity.kt"
 
     /**
-     * コメントを除いた MainActivity.kt の本文。配線の検査がコメントの文言に引っかからないようにする。
-     * 行コメントは行頭か空白の後の `//` だけを落とす（文字列中の `://` を巻き込まないため）。
+     * コメントを除いた MainActivity.kt の本文。接続処理の検査がコメントの文言に反応しないようにする。
+     * 行コメントは行頭か空白の後の `//` だけを取り除く（文字列中の `://` を消さないため）。
      */
     private fun mainActivityCode(): String =
         moduleFile(mainActivityPath).readText()
@@ -492,7 +492,7 @@ class MainActivityUnitTest {
             .replace(Regex("""(?m)(^|\s)//.*$"""), "")
 
     /**
-     * [text] で最初に現れる [header] の直後の `{ ... }` の中身を、空白を1つに詰めて返す。
+     * [text] で最初に現れる [header] の直後の `{ ... }` の中身を、空白を1つにまとめて返す。
      * 終わりは波括弧の対応で決めるので、入れ子のブロックや `${...}` を含んでも途中で切れない。
      */
     private fun blockAfter(text: String, header: String): String {
@@ -515,7 +515,7 @@ class MainActivityUnitTest {
 
     /**
      * res の layout で始まるディレクトリ（layout / layout-sw600dp など）にある activity_main.xml をすべて集める。
-     * 置き場を手で列挙すると、後から足した画面幅や向きのレイアウトが検査から黙って漏れる。
+     * 場所を手動で列挙すると、後から足した画面幅や向きのレイアウトが検査から気づかないうちに漏れる。
      */
     private fun activityMainLayouts(): List<File> {
         val layouts = File("src/main/res")
@@ -524,14 +524,14 @@ class MainActivityUnitTest {
             .map { File(it, "activity_main.xml") }
             .filter { it.isFile }
             .sortedBy { it.path }
-        // スマホ用とタブレット用の2つは必ずある。集め損ねて素通りしないように
+        // スマホ用とタブレット用の2つは必ずある。集め損ねたまま検査をすり抜けないように
         assertTrue("activity_main.xml が2つ以上見つからない: $layouts", layouts.size >= 2)
         return layouts
     }
 
     /**
      * ステータスバーの色 gkill_indigo は Web のテーマ色 primary（ライト・ダークとも）と同じ。
-     * 片方だけ変えると、アプリバーとステータスバーの色が黙ってずれる。
+     * 片方だけ変えると、アプリバーとステータスバーの色が気づかないうちにずれる。
      */
     @Test
     fun statusBarColor_matchesWebPrimary() {
@@ -543,15 +543,15 @@ class MainActivityUnitTest {
         val vuetify = moduleFile("../../client/plugins/vuetify.ts").readText()
         val primaries = Regex("""\bprimary: '#([0-9A-Fa-f]{6})'""").findAll(vuetify)
             .map { it.groupValues[1].lowercase() }.toList()
-        // ライトとダークの2テーマぶん拾えていること（0件で素通りしないように）
+        // ライトとダークの2テーマぶん取得できていること（0件で検査をすり抜けないように）
         assertEquals(2, primaries.size)
         primaries.forEach { assertEquals(indigo, it) }
     }
 
     /**
      * ステータスバーを gkill_indigo で塗る設定が、昼夜のテーマと全てのレイアウト（スマホ用・タブレット用など）にそろっている。
-     * API 34 以下はテーマの android:statusBarColor、API 35 以上はレイアウトの帯 status_bar_background が塗る。
-     * 夜間用のテーマは丸ごと差し替わり、タブレット用のレイアウトは別ファイルなので、片方だけ直すと黙って外れる。
+     * API 34 以下はテーマの android:statusBarColor、API 35 以上はレイアウトの領域 status_bar_background が塗る。
+     * 夜間用のテーマは丸ごと差し替わり、タブレット用のレイアウトは別ファイルなので、片方だけ直すと気づかないうちに外れる。
      */
     @Test
     fun statusBar_isPaintedWithGkillIndigoInAllThemesAndLayouts() {
@@ -572,14 +572,14 @@ class MainActivityUnitTest {
     }
 
     /**
-     * 共有ストレージへ実パスで書くための宣言が AndroidManifest.xml から落ちていない。
+     * 共有ストレージへ実パスで書くための宣言が AndroidManifest.xml から抜けていない。
      * MANAGE_EXTERNAL_STORAGE（Android 11 以降の全ファイルアクセス）と requestLegacyExternalStorage
-     * （Android 10 でだけ効く）は、どちらが欠けても対応する版の端末で /sdcard/gkill へ書けず、
-     * 権限を許可しても gkill_server がデータ置き場を作れずに落ちる（ビルドは通る）。
+     * （Android 10 でだけ有効）は、どちらが欠けても対応するバージョンの端末で /sdcard/gkill へ書けず、
+     * 権限を許可しても gkill_server がデータの保存先を作れず起動に失敗する（ビルドは通る）。
      * Android 8〜10（API 26〜29。minSdk は 26）は WRITE_EXTERNAL_STORAGE の許可で起動する
-     * （MainActivity.hasSharedStorageAccess）。宣言が無いか maxSdkVersion が 29 より小さいと、その版では
+     * （MainActivity.hasSharedStorageAccess）。宣言が無いか maxSdkVersion が 29 より小さいと、そのバージョンでは
      * requestPermissions が画面を出さずに拒否で返り、サーバが永久に起動しない。
-     * コメントアウトした宣言を拾わないように、XML のコメントを除いてから見る。
+     * コメントアウトした宣言を対象にしないように、XML のコメントを除いてから見る。
      */
     @Test
     fun manifest_declaresSharedStorageAccessForAllSupportedVersions() {
@@ -599,7 +599,7 @@ class MainActivityUnitTest {
             .find(manifest)
         assertNotNull("MANAGE_EXTERNAL_STORAGE の uses-permission が無い", manageAll)
         assertFalse(
-            "MANAGE_EXTERNAL_STORAGE に maxSdkVersion を付けると、それより新しい端末で黙って外れる",
+            "MANAGE_EXTERNAL_STORAGE に maxSdkVersion を付けると、それより新しい端末で気づかないうちに外れる",
             manageAll!!.groupValues[1].contains("maxSdkVersion")
         )
 
@@ -612,16 +612,16 @@ class MainActivityUnitTest {
     }
 
     /**
-     * MainActivity.kt が R.id で引く全ての ID が、全てのレイアウト（スマホ用・タブレット用など）にある。
+     * MainActivity.kt が R.id で参照する全ての ID が、全てのレイアウト（スマホ用・タブレット用など）にある。
      * レイアウトは別ファイルなので片方だけ足し忘れてもビルドは通り、その画面幅の端末でだけ
-     * findViewById が null を返して起動時に落ちる。ID の一覧は MainActivity.kt の本文から
-     * 正規表現で集める（手で列挙すると、後から足した ID が検査から漏れる）。
+     * findViewById が null を返して起動時に異常終了する。ID の一覧は MainActivity.kt の本文から
+     * 正規表現で集める（手動で列挙すると、後から足した ID が検査から漏れる）。
      */
     @Test
     fun layouts_defineEveryIdMainActivityLooksUp() {
         val referenced = Regex("""\bR\.id\.(\w+)""").findAll(mainActivityCode()).map { it.groupValues[1] }.toSet()
-        // 正規表現が空振りして素通りしないように、確実に引いている ID を1つ確かめる
-        assertTrue("MainActivity.kt から R.id.webview を拾えていない", referenced.contains("webview"))
+        // 正規表現が何にも一致しないまま検査をすり抜けないように、確実に参照している ID を1つ確かめる
+        assertTrue("MainActivity.kt から R.id.webview を取得できていない", referenced.contains("webview"))
 
         for (file in activityMainLayouts()) {
             val layout = file.readText()

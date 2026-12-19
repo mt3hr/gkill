@@ -25,14 +25,14 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * WebView とのファイルのやり取り（`<input type="file">` の選択と、`<a download>` の保存）。
  *
- * WebView は既定ではどちらもしない。WebChromeClient の onShowFileChooser が無いとファイル選択は
- * 押しても何も起きず、DownloadListener が無いとダウンロードは黙って捨てられる（どちらもエラーも出ない）。
+ * WebView はデフォルトではどちらもしない。WebChromeClient の onShowFileChooser が無いとファイル選択は
+ * 押しても何も起きず、DownloadListener が無いとダウンロードは捨てられる（どちらもエラーは出ない）。
  *
  * ダウンロードを WebView の DownloadListener だけで受けないのは、gkill のダウンロードが
  *  - blob: の URL（クライアントの save_as。クリックの直後に revokeObjectURL するので、後から取りに行けない）
  *  - 同梱サーバの URL（ログインのクッキーと、TLS 有効時は自己署名の証明書が要る。端末の DownloadManager では取れない）
- * のどちらかで、どちらも「ページの中で fetch する」以外に中身を読む手が無いため。そこでページ読み込みのたびに
- * `<a download>` のクリックを捕まえるフックを注入し、ページの中で読んだ中身を [Bridge] へ渡して、保存先は
+ * のどちらかで、どちらも「ページの中で fetch する」以外に中身を読む方法が無いため。そこでページ読み込みのたびに
+ * `<a download>` のクリックを検出するフックを注入し、ページの中で読んだ中身を [Bridge] へ渡して、保存先は
  * 端末の「ファイルを作成」画面（SAF）で利用者に選ばせる。
  *
  * [Bridge] は addJavascriptInterface で WebView の全フレームから見えるので、呼ぶたびにトークンを求める。
@@ -49,16 +49,16 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
         /** ページの中で1回に渡すバイト数（base64 にする前）。大きいと JS ↔ Java の1呼び出しが重くなる。 */
         const val CHUNK_BYTES = 512 * 1024
 
-        /** 保存の画面へ渡す MIME 型の既定値（ページが型を付けなかったとき）。 */
+        /** 保存の画面へ渡す MIME 型のデフォルト値（ページが型を付けなかったとき）。 */
         const val FALLBACK_MIME_TYPE = "application/octet-stream"
 
-        /** 橋のトークンを作る乱数源。プロセスで1つを使い回す（呼ぶたびに作り直さない）。 */
+        /** Bridge のトークンを作る乱数源。プロセスで1つを使い回す（呼ぶたびに作り直さない）。 */
         private val secureRandom = SecureRandom()
 
         /**
          * ファイル選択の画面から返ってきた結果を、onShowFileChooser のコールバックへ渡す形にする。
          *
-         * 取り消し（[resultOk] が false）と、選んだものが1つも無いときは null（WebView の約束で「取り消し」）。
+         * 取り消し（[resultOk] が false）と、選んだものが1つも無いときは null（WebView の決まりで「取り消し」）。
          * 複数選択は ClipData に入り、data には入らないので、[multiple] を先に見る。
          * android.* に触れずユニットテストから検証するため、型を引数にしている。
          */
@@ -68,15 +68,15 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
             return single?.let { listOf(it) }
         }
 
-        /** 「ファイルを作成」画面へ渡す MIME 型。空や `type/subtype` の形でないものは既定値にする。 */
+        /** 「ファイルを作成」画面へ渡す MIME 型。空や `type/subtype` の形でないものはデフォルト値にする。 */
         fun saveMimeTypeOf(mimeType: String?): String {
             val trimmed = mimeType?.substringBefore(';')?.trim().orEmpty()
             return if (Regex("""^[\w.+-]+/[\w.+-]+$""").matches(trimmed)) trimmed else FALLBACK_MIME_TYPE
         }
 
         /**
-         * 保存の画面に出す既定のファイル名。ページが付けた名前（`<a download="...">`）を優先し、
-         * 無ければ [guessed]（URL やヘッダから推した名前）を使う。パスの区切りは落とす
+         * 保存の画面に出すデフォルトのファイル名。ページが付けた名前（`<a download="...">`）を優先し、
+         * 無ければ [guessed]（URL やヘッダから推測した名前）を使う。パスの区切りは取り除く
          * （名前は SAF の EXTRA_TITLE に渡すだけでファイルパスには使わないが、念のため）。
          */
         fun suggestedFileNameOf(pageName: String?, guessed: String): String {
@@ -86,9 +86,9 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
 
         /**
          * ページへ注入するスクリプト。[token] はクロージャにだけ置く（window に出すと、
-         * 同じページの iframe からもトークン付きで橋を叩けてしまう）。
+         * 同じページの iframe からもトークン付きで Bridge を呼び出せてしまう）。
          *
-         * クリックを capture で拾い、既定の動作（WebView では何も起きない）を止めてから、
+         * クリックを capture で受け取り、デフォルトの動作（WebView では何も起きない）を止めてから、
          * **同期的に** fetch を始める。save_as は click() の直後に revokeObjectURL するので、
          * await を挟んでから fetch すると blob: の URL がもう解決できない。
          */
@@ -136,7 +136,7 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
                 event.preventDefault();
                 save(anchor.href, anchor.getAttribute('download'));
               }, true);
-              // DownloadListener（リンク以外から始まったダウンロード）からも同じ道を通す
+              // DownloadListener（リンク以外から始まったダウンロード）からも同じ処理を使う
               window.__gkillAndroidSave = save;
             })();
         """.trimIndent()
@@ -168,7 +168,7 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
             filePathCallback: ValueCallback<Array<Uri>>,
             fileChooserParams: FileChooserParams
         ): Boolean {
-            // 前の選択が返ってこないまま次が来たら、前のほうは取り消しで閉じる（握ったままにしない）
+            // 前の選択が返ってこないまま次が来たら、前のほうは取り消しで閉じる（コールバックを呼ばないまま残さない）
             pendingFileChooserCallback?.onReceiveValue(null)
             pendingFileChooserCallback = filePathCallback
             val intent = fileChooserParams.createIntent()
@@ -218,7 +218,7 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
 
     private fun downloadDir(): File = File(activity.cacheDir, "downloads").apply { mkdirs() }
 
-    /** 前回の起動で残った一時ファイルを消す（保存先を選ぶ前にアプリが落ちると残る）。 */
+    /** 前回の起動で残った一時ファイルを消す（保存先を選ぶ前にアプリが終了すると残る）。 */
     fun clearLeftovers() {
         downloadDir().listFiles()?.forEach { it.delete() }
     }
@@ -230,7 +230,7 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
 
     /**
      * WebView の DownloadListener から呼ぶ。リンクのクリック以外から始まったダウンロードを、
-     * フックと同じ道（ページの中で fetch → 橋 → 保存の画面）へ流す。
+     * フックと同じ処理（ページの中で fetch → Bridge → 保存の画面）へ渡す。
      */
     fun onDownloadStart(webView: WebView, url: String, contentDisposition: String?, mimeType: String?) {
         val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
@@ -317,7 +317,7 @@ class WebFileTransfer(private val activity: AppCompatActivity) {
         Thread {
             try {
                 val output = activity.contentResolver.openOutputStream(target, "w")
-                    ?: throw IllegalStateException("出力先を開けない")
+                    ?: throw IllegalStateException("出力先を開けません")
                 output.use { out -> download.file.inputStream().use { it.copyTo(out) } }
                 showToast("保存しました: ${download.fileName}")
             } catch (e: Exception) {

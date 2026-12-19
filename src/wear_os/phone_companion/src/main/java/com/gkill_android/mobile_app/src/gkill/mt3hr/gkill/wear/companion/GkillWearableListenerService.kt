@@ -29,16 +29,16 @@ class GkillWearableListenerService : WearableListenerService() {
         }
 
         val request = OneTimeWorkRequestBuilder<WearRequestWorker>()
-            // 時計は最大20〜30秒しか待たないので優先実行する。クォータ枯渇時は通常実行へ落とす。
+            // 時計は最大20〜30秒しか待たないので優先実行する。クォータ枯渇時は通常実行に切り替える。
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .setInputData(
                 workDataOf(
                     WearRequestWorker.KEY_PATH to path,
                     WearRequestWorker.KEY_SOURCE_NODE_ID to event.sourceNodeId,
                     WearRequestWorker.KEY_DATA to event.data,
-                    // メッセージ1件ごとに採番。WorkRequest の入力は不変なので、この同じ要求の
-                    // ワーカー再送では同じキーになり、サーバーが二重登録を畳む。意図的な再送は
-                    // 別メッセージ＝別キーなので畳まれない（指摘 S3-wear）。
+                    // メッセージ1件ごとに新しいキーを作る。WorkRequest の入力は不変なので、この同じ要求の
+                    // ワーカー再送では同じキーになり、サーバーが二重登録をまとめる。意図的な再送は
+                    // 別メッセージ＝別キーなのでまとめられない（指摘 S3-wear）。
                     WearRequestWorker.KEY_IDEMPOTENCY to UUID.randomUUID().toString(),
                 )
             )

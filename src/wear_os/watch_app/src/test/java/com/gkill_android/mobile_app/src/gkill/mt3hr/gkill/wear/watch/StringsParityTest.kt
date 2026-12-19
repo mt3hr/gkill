@@ -9,9 +9,9 @@ import javax.xml.parsers.DocumentBuilderFactory
 /**
  * `src/main/res/values` と `values-xx` の `strings.xml` の7言語セットが揃っていることの検査。
  * Web の `i18n-completeness.test.ts` と同じ役目で、Android のリソース解決は
- * キーが欠けても例外を出さず既定言語（日本語）へ静かに落ちるので、ここでしか守れない。
+ * キーが欠けても例外を出さず気づかないうちにデフォルト言語（日本語）の文言になるので、ここでしか防げない。
  *
- * phone_companion にも同型のテストがある（モジュールをまたぐ共有はしない。verify_docs の件数集計が
+ * phone_companion にも同じ形のテストがある（モジュールをまたぐ共有はしない。verify_docs の件数集計が
  * モジュール単位のため）。直すときは両方へ。こちらは server_locale_name を持たない
  * （locale_name はスマホが決める）ので、その検査だけ無い。
  */
@@ -20,7 +20,7 @@ class StringsParityTest {
     private data class Entry(val value: String, val translatable: Boolean)
 
     private companion object {
-        /** 既定 values/（ja）以外に置く翻訳。gkill 本体の src/locales と同じ7言語。 */
+        /** デフォルト values/（ja）以外に置く翻訳。gkill 本体の src/locales と同じ7言語。 */
         val EXPECTED_LOCALES = setOf("en", "zh", "ko", "es", "fr", "de")
 
         /** 言語修飾子のディレクトリ。values-night 等の非言語修飾子は対象外。 */
@@ -30,7 +30,7 @@ class StringsParityTest {
         val PLACEHOLDER = Regex("""%(\d+\$)?[sd]""")
     }
 
-    /** Gradle の単体テストは projectDir で走るので相対パスで届く。念のため親からも探す。 */
+    /** Gradle の単体テストは projectDir で実行されるので相対パスで届く。念のため親からも探す。 */
     private val resDir: File by lazy {
         val candidates = listOf("src/main/res", "watch_app/src/main/res")
         candidates.map { File(it) }.firstOrNull { File(it, "values/strings.xml").isFile }
@@ -121,7 +121,7 @@ class StringsParityTest {
 
     @Test
     fun values_haveNoUnescapedQuotesOrLonePercent() {
-        // aapt2 は assemble でしか走らず test では黙っているので、ここで前倒しに落とす。
+        // aapt2 は assemble でしか実行されず test ではエラーにならないので、ここで先に検出する。
         val all = mapOf("values" to defaultStrings) + localeStrings.mapKeys { "values-${it.key}" }
         val unescapedApos = Regex("""(?<!\\)'""")
         val unescapedQuote = Regex("""(?<!\\)"""")

@@ -20,9 +20,9 @@ const val MENU_CHIP_WIDTH_DP = 140f
 /**
  * タイルのチップと同じ見た目の Compose チップ。トップメニューと一覧画面の項目に使う。
  *
- * タイルは protolayout-material の Chip をほぼ既定のまま使っている:
+ * タイルは protolayout-material の Chip をほぼデフォルトのまま使っている:
  * 140dp × 52dp・primary 色・文字は中央揃え・副ラベル無しなら最大2行/有りなら1行で末尾省略。
- * 高さ 52dp・水平パディング 14dp・ピル形状は Wear Compose の Chip 既定が同じなので指定しない。
+ * 高さ 52dp・水平パディング 14dp・ピル形状は Wear Compose の Chip デフォルトが同じなので指定しない。
  * ラベルの Text に fillMaxWidth が無いと Row 内で左寄せのままになる。
  */
 @Composable

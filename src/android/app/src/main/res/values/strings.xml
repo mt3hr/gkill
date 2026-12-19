@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  既定言語は日本語（Web の fallbackLocale・サーバーの GetLocalizer フォールバック・Wear OS のアプリと同じ）。
+  デフォルト言語は日本語（Web の fallbackLocale・サーバーの GetLocalizer フォールバック・Wear OS のアプリと同じ）。
   キーを足したら values-en / zh / ko / es / fr / de の6ファイルにも同時に足すこと。
-  StringsParityTest がキー集合・プレースホルダ・エスケープを検査して落とす。
+  StringsParityTest がキー集合・プレースホルダ・エスケープを検査し、合わなければ失敗する。
   編集前に読む: .claude/skills/gkill-mobile/SKILL.md
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="ja">
@@ -16,7 +16,7 @@
     <!-- 起動の失敗などのトースト（MainActivity） -->
     <string name="toast_server_start_failed">gkill_server の起動に失敗しました</string>
     <string name="toast_server_start_unconfirmed">gkill_server の起動を確認できません</string>
-    <string name="toast_copy_old_data_failed">以前の版のデータを %1$s へ複製できなかったため、起動を止めました</string>
+    <string name="toast_copy_old_data_failed">以前のバージョンのデータを %1$s へ複製できなかったため、起動を止めました</string>
     <string name="toast_migrate_failed">データの移行に失敗したため、起動を止めました</string>
     <string name="toast_server_exited">gkill_server が異常終了しました (code=%1$d)</string>
     <string name="toast_server_start_error">gkill_server の起動に失敗しました: %1$s</string>

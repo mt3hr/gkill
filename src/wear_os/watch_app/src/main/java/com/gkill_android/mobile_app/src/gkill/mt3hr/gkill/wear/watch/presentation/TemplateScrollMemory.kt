@@ -4,7 +4,7 @@ package com.gkill_android.mobile_app.src.gkill.mt3hr.gkill.wear.watch.presentati
 data class TemplateScrollPosition(val centerItemIndex: Int, val centerItemScrollOffset: Int) {
     companion object {
         /**
-         * 先頭から見せる位置。index 1 は `ScalingLazyColumn` の既定で、
+         * 先頭から見せる位置。index 1 は `ScalingLazyColumn` のデフォルトで、
          * item 0 のタイトル行の次（＝最初のチップ）が中央に来る。
          */
         val TOP = TemplateScrollPosition(1, 0)
@@ -19,14 +19,14 @@ data class TemplateScrollPosition(val centerItemIndex: Int, val centerItemScroll
  * - それ以外（読み込み直し・確認画面からの復帰・ホームへ戻る）: 先頭から
  *
  * `MainActivity` の `is Screen.TemplateList ->` は1つの呼び出し位置なので、`ScalingLazyColumn` に
- * state を渡さないと既定の `rememberScalingLazyListState()` がそこに remember され、
+ * state を渡さないとデフォルトの `rememberScalingLazyListState()` がそこに remember され、
  * どの移動でもエラーも警告も出ないまま前の階層のスクロール位置を引き継ぐ。
- * 移動の意味（掘ったのか戻ったのか）を知っているのは画面遷移を握る `MainActivity` だけなので、
+ * 移動の意味（フォルダを開いたのか戻ったのか）を知っているのは画面遷移を管理する `MainActivity` だけなので、
  * 方針はここに持たせ、新しく作る state の初期値として渡す。
  */
 class TemplateScrollMemory {
 
-    /** 掘るたびに積まれる、親の階層の位置。深さぶんだけ溜まる。 */
+    /** フォルダを開くたびに積まれる、親の階層の位置。深さぶんだけ溜まる。 */
     private val stack = ArrayDeque<TemplateScrollPosition>()
 
     /** 次に作る階層で1回だけ使う復元位置。子→親のときだけ入る。 */

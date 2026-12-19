@@ -23,8 +23,8 @@ wear_os/
 │       ├── AndroidManifest.xml
 │       ├── java/.../wear/companion/    # Kotlin ソース（12ファイル）
 │       └── res/
-│           ├── resources.properties    # 既定言語 ja（generateLocaleConfig 用）
-│           ├── values/strings.xml      # 既定（日本語）
+│           ├── resources.properties    # デフォルト言語 ja（generateLocaleConfig 用）
+│           ├── values/strings.xml      # デフォルト（日本語）
 │           └── values-{en,zh,ko,es,fr,de}/strings.xml
 └── watch_app/                 # ウォッチ側アプリモジュール
     ├── build.gradle.kts
@@ -32,7 +32,7 @@ wear_os/
         ├── AndroidManifest.xml
         ├── java/.../wear/watch/        # Kotlin ソース（18ファイル）
         └── res/
-            ├── values/strings.xml      # 既定（日本語）
+            ├── values/strings.xml      # デフォルト（日本語）
             └── values-{en,zh,ko,es,fr,de}/strings.xml
 ```
 
@@ -46,13 +46,13 @@ wear_os/
 |---------|------|
 | `GkillWearableListenerService.kt` | Wearable Data Layer のメッセージリスナー。受け取ったリクエストは WorkManager へ委譲して Service 破棄を跨いで処理する |
 | `WearRequestWorker.kt` | ウォッチからのリクエストを実際に処理する CoroutineWorker（資格情報ロード→API 呼び出し→結果送信。Service 破棄・プロセス死を跨ぐ） |
-| `WearRequestHandler.kt` | テンプレート取得・KFTL 送信・実行中取得・終了の4処理の本体（Service から抽出し MockWebServer で単体テスト可能に）。時計へ返す `OK` / `DUPLICATE` / `ERROR:<code>` の語彙（`WIRE_*` 定数）もここに置く |
-| `WearSubmitLedger.kt` | 直近成功した KFTL 送信の台帳。同一内容の再配送を重複登録せず確認へ回す（share-target-dedup 契約） |
-| `GkillApiClient.kt` | gkill_server の HTTP API を呼び出すクライアント（login, get_application_config, submit_kftl_text, get_kyous, get_timeis, update_timeis）。全リクエストに `locale_name` を載せ、自前のエラーは ASCII コードで返す。`get_timeis` の `timeis_histories` は新しい順で**先頭が最新版**（Web / MCP と同じ）。実行中一覧の表示も打刻終了の書き戻しも先頭を使う。末尾（最古の版）を使うと、作成後に入れた編集がエラーも警告も出ないまま巻き戻る |
+| `WearRequestHandler.kt` | テンプレート取得・KFTL 送信・実行中取得・終了の4処理の本体（Service から抽出し MockWebServer で単体テスト可能に）。時計へ返す `OK` / `DUPLICATE` / `ERROR:<code>` の種類（`WIRE_*` 定数）もここに置く |
+| `WearSubmitLedger.kt` | 直近成功した KFTL 送信の履歴。同一内容の再配送を重複登録せず確認へ回す（share-target-dedup の仕様） |
+| `GkillApiClient.kt` | gkill_server の HTTP API を呼び出すクライアント（login, get_application_config, submit_kftl_text, get_kyous, get_timeis, update_timeis）。全リクエストに `locale_name` を載せ、自前のエラーは ASCII コードで返す。`get_timeis` の `timeis_histories` は新しい順で**先頭が最新版**（Web / MCP と同じ）。実行中一覧の表示も打刻終了の書き戻しも先頭を使う。末尾（最も古いバージョン）を使うと、作成後に入れた編集がエラーも警告も出ないまま巻き戻る |
 | `GkillServerUrlPolicy.kt` | サーバー URL の受け入れ判定（平文 HTTP はループバックのみ）。Android 非依存 |
-| `GkillLocale.kt` | サーバーへ送る `locale_name` の決め方。`R.string.server_locale_name`（UI が解決したロケール）から引く |
-| `GkillErrorText.kt` | エラーコード → 文言の照合。時計へ送る直前と設定画面の表示で使う唯一の翻訳箇所 |
-| `GkillServerTrust.kt` | TLS 検証。プラットフォーム既定で検証し、失敗時のみ保存済み SHA-256 フィンガープリント一致（TOFU/ピン留め）で許可 |
+| `GkillLocale.kt` | サーバーへ送る `locale_name` の決め方。`R.string.server_locale_name`（UI が解決したロケール）から取得する |
+| `GkillErrorText.kt` | エラーコード → 文言の対応付け。時計へ送る直前と設定画面の表示で使う唯一の翻訳箇所 |
+| `GkillServerTrust.kt` | TLS 検証。プラットフォームデフォルトで検証し、失敗時のみ保存済み SHA-256 フィンガープリント一致（TOFU/ピン留め）で許可 |
 | `GkillCredentialStore.kt` | ユーザ認証情報（user_id, password）と証明書ピンの安全な保存・読み取り |
 | `GkillSecretCipher.kt` | 認証情報の暗号化・復号ユーティリティ |
 | `MainActivity.kt` | コンパニオンアプリのメインアクティビティ（認証情報設定画面・証明書ピンの承認） |
@@ -161,7 +161,7 @@ cd src/wear_os
 ```
 
 **注意:**
-- Gradle ラッパー（`gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`）はコミット済みでコピー不要。壊れた場合は `npm run setup_wear_os_gradle` で `src/android/` から入れ直せる
+- Gradle ラッパー（`gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`）はコミット済みでコピー不要。破損した場合は `npm run setup_wear_os_gradle` で `src/android/` から入れ直せる
 - 両モジュールの applicationId は `com.mt3hr.gkill.wear`（Wearable Data Layer でスマホと時計を結びつけるため、2モジュールで一致していることが必須）
 
 ## 開発ガイドライン
@@ -173,15 +173,15 @@ Wearable Data Layer 通信にはパッケージ名の一致が必要なため、
 
 ### 多言語対応
 
-- UI の文言は両モジュールの `res/values/strings.xml`（既定 = 日本語）と `values-{en,zh,ko,es,fr,de}/strings.xml` に置く。
+- UI の文言は両モジュールの `res/values/strings.xml`（デフォルト = 日本語）と `values-{en,zh,ko,es,fr,de}/strings.xml` に置く。
   Kotlin に文言を直書きしない（Compose は `stringResource`、Activity / Service / Worker は `getString`）。
-  既定が日本語なのは Web の `fallbackLocale: 'ja'`・サーバーの `GetLocalizer` フォールバックと揃えるため。
+  デフォルトが日本語なのは Web の `fallbackLocale: 'ja'`・サーバーの `GetLocalizer` フォールバックと揃えるため。
 - キーを足したら7ファイル同時に足す。`StringsParityTest`（両モジュール）がキー集合・プレースホルダ・
-  エスケープ（`\'` / `\"` / `&amp;` / `%%`）を検査する。aapt2 のエスケープ検査は `assemble` でしか走らないので、
+  エスケープ（`\'` / `\"` / `&amp;` / `%%`）を検査する。aapt2 のエスケープ検査は `assemble` でしか実行されないので、
   `test` だけ通して安心しないこと。
 - サーバーへ送る `locale_name` は `GkillLocale.serverLocaleName(context)` = `R.string.server_locale_name`
-  （各 `values-xx` に `xx`）。`Locale.getDefault()` から自前で判定しない（言語優先リストで UI と割れる）。
-- 訳さないもの: KFTL テキスト（`?<日時>` / `/mood`）、ワイヤ上のコード `OK` / `DUPLICATE` / `ERROR:<code>`、
+  （各 `values-xx` に `xx`）。`Locale.getDefault()` から自前で判定しない（言語優先リストで UI と食い違う）。
+- 訳さないもの: KFTL テキスト（`?<日時>` / `/mood`）、通信で送るコード `OK` / `DUPLICATE` / `ERROR:<code>`、
   機械識別子（`gkill_wear` / `gkill_wear_sync` / `gkill_wear_prefs`）、ブランド名 `gkill` / `gkill wear`（`translatable="false"`）。
 - 依存ライブラリの80言語超のリソースは `androidResources.localeFilters` で7言語に絞る。companion は
   `generateLocaleConfig = true` + `res/resources.properties` で Android 13+ のアプリ別言語設定にも出る。

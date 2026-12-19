@@ -11,8 +11,8 @@ import androidx.annotation.StringRes
  * 設定画面の表示（[MainActivity]）でここを通して訳す。
  *
  * 時計側では訳さない。時計に届く文言はスマホのロケールになるが、サーバーの `error_message`
- * （`locale_name` はスマホが決める）も同じ性質なので一貫する。時計側で訳すと照合表が
- * 2モジュールに二重化し、サーバー文言だけスマホロケールのままで割れる。
+ * （`locale_name` はスマホが決める）も同じ性質なので一貫する。時計側で訳すと対応表が
+ * 2モジュールに重複し、サーバー文言だけスマホロケールのままで食い違う。
  *
  * 未知の文字列（サーバーの `error_message`、`HTTP 500`、例外メッセージ）はそのまま返す。
  */
@@ -41,7 +41,7 @@ object GkillErrorText {
     }
 
     /**
-     * 時計へ送る応答本文を訳す。`ERROR:` で始まるときだけ接頭辞の後ろを [localize] し、
+     * 時計へ送る応答本文を訳す。`ERROR:` で始まるときだけプレフィックスの後ろを [localize] し、
      * `OK` / `DUPLICATE` / JSON はバイト列をそのまま返す。
      */
     fun localizeWireResponse(context: Context, data: ByteArray): ByteArray {

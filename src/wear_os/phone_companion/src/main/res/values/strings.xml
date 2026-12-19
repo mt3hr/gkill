@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  既定言語は日本語（Web の fallbackLocale・サーバーの GetLocalizer フォールバックと同じ）。
+  デフォルト言語は日本語（Web の fallbackLocale・サーバーの GetLocalizer フォールバックと同じ）。
   キーを足したら values-en / zh / ko / es / fr / de の6ファイルにも同時に足すこと。
-  StringsParityTest がキー集合・プレースホルダ・エスケープを検査して落とす。
+  StringsParityTest がキー集合・プレースホルダ・エスケープを検査し、合わなければ失敗する。
   編集前に読む: .claude/skills/gkill-mobile/SKILL.md
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="ja">
@@ -12,7 +12,7 @@
 
     <!--
       サーバーへ送る locale_name。UI が解決したロケールと必ず一致させるため、
-      Locale.getDefault() ではなくこのリソースから引く（GkillLocale.serverLocaleName）。
+      Locale.getDefault() ではなくこのリソースから取得する（GkillLocale.serverLocaleName）。
       各 values-xx では自分の言語コードを書く。
     -->
     <string name="server_locale_name">ja</string>
@@ -38,13 +38,13 @@
     <string name="cert_dialog_trust">信頼して保存</string>
     <string name="cert_dialog_reject">拒否</string>
 
-    <!-- WorkManager の前景通知 -->
+    <!-- WorkManager のフォアグラウンド通知 -->
     <string name="notif_channel_sync">gkill wear 同期</string>
     <string name="notif_text">時計からの要求を処理中</string>
 
     <!--
       エラーコード → 文言（GkillErrorText）。WearRequestHandler.kt の WIRE_ERR_* と1対1。
-      コードを足したらここと GkillErrorText.stringResOf にも足す（GkillErrorTextTest が落とす）。
+      コードを足したらここと GkillErrorText.stringResOf にも足す（忘れると GkillErrorTextTest が失敗する）。
     -->
     <string name="error_login_failed">ログインに失敗しました</string>
     <string name="error_get_config_failed">設定の取得に失敗しました</string>

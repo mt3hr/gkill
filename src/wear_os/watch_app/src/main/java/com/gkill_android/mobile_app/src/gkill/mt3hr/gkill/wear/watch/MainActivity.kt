@@ -80,7 +80,7 @@ private sealed class Screen {
     data class Confirm(val node: TemplateNode, val parentList: TemplateList) : Screen()
 
     /**
-     * 送信中。テンプレートと気分記録で経路を1本に保つため、
+     * 送信中。テンプレートと気分記録で処理を1つにまとめるため、
      * ここから下は「どの画面から来たか」ではなく **KFTL テキスト**だけを持つ。
      */
     data class Submitting(val kftlText: String, val force: Boolean = false) : Screen()
@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity(), MessageClient.OnMessageReceivedListene
         super.onCreate(savedInstanceState)
         wearClient = GkillWearClient(this)
 
-        // リスナーは onResume/onPause ではなく onCreate/onDestroy に張る。
+        // リスナーは onResume/onPause ではなく onCreate/onDestroy で登録・解除する。
         // ambient への遷移などで onPause が起きても、スマホからの応答を取りこぼさないため。
         Wearable.getMessageClient(this).addListener(this)
 
@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity(), MessageClient.OnMessageReceivedListene
 
                     is Screen.TemplateList -> {
                         // 階層が変わるたびに state を作り直す。初期位置は TemplateScrollMemory が決める
-                        // （子→親のときだけ親の位置が戻り、それ以外は先頭）。既定の state を使うと
+                        // （子→親のときだけ親の位置が戻り、それ以外は先頭）。デフォルトの state を使うと
                         // この1つの呼び出し位置に remember され、どの移動でも位置を引き継いでしまう。
                         val listState = remember(s.breadcrumb.size, s.title, s.nodes) {
                             val position = templateScroll.takeInitialPosition()
@@ -392,7 +392,7 @@ class MainActivity : ComponentActivity(), MessageClient.OnMessageReceivedListene
 
         // ここで screenState を書き換えてはいけない。
         // すでに Screen.Loading の描画中で、force_reload の異なる Loading を代入すると
-        // LaunchedEffect が張り直されて取得が繰り返される。
+        // LaunchedEffect が再起動されて取得が繰り返される。
         Log.d(TAG, "requestTemplates: fetching from phone")
 
         val sent = wearClient.sendGetTemplatesRequest()
@@ -471,7 +471,7 @@ class MainActivity : ComponentActivity(), MessageClient.OnMessageReceivedListene
             result == "OK" -> {
                 screenState = Screen.Result(success = true, error = "")
             }
-            // 直前に同じ内容を保存済み。黙って捨てず「それでも送信」の確認を出す
+            // 直前に同じ内容を保存済み。そのまま捨てず「それでも送信」の確認を出す
             result == "DUPLICATE" -> {
                 screenState = Screen.SubmitDuplicateConfirm(kftlText)
             }
@@ -523,7 +523,7 @@ class MainActivity : ComponentActivity(), MessageClient.OnMessageReceivedListene
     }
 
     private suspend fun endTimeis(node: PlayingTimeIsNode) {
-        // Kyou ID は記録と突き合わせられる識別子なので logcat へ出さない(指摘 F-008)
+        // Kyou ID は記録と結び付けられる識別子なので logcat へ出さない(指摘 F-008)
         Log.d(TAG, "endTimeis")
         // Send "id\nrep_name" format
         val payload = "${node.id}\n${node.rep_name}"
@@ -563,7 +563,7 @@ class MainActivity : ComponentActivity(), MessageClient.OnMessageReceivedListene
  * タイル（GkillTileService.buildLayout）と同じ配置で出す: MenuChip を隙間なく縦に3つ・画面中央・タイトル無し。
  * 文言もタイルと同じ R.string.home_*。
  *
- * ScalingLazyColumn にしないこと。端の項目が縮小・減光されてタイルと見た目が割れる。
+ * ScalingLazyColumn にしないこと。端の項目が縮小・減光されてタイルと見た目が食い違う。
  * 3チップ（52dp × 3）が丸画面に収まることは、タイルが同じ配置で収まっているのが根拠。
  */
 @Composable
@@ -589,9 +589,9 @@ private fun HomeMenuScreen(
  *
  * 3行の本文＋チップ2つは 192dp の丸画面から余白を引いた高さに収まらないので、
  * 固定の Column ではなく ScalingLazyColumn でスクロールできるようにする
- * （固定だと下の「キャンセル」がエラーも出さずに画面外へ落ちる。実際に起きた）。
- * 最初は本文（item 0）を中央に置く。既定の item 1 中央だと本文の1行目が丸画面の上端で欠ける。
- * 「それでも送信」は本文の下に見え、「キャンセル」は一段スクロール（Back でもキャンセル扱い）。
+ * （固定だと下の「キャンセル」がエラーも出ないまま画面外へはみ出す。実際に起きた）。
+ * 最初は本文（item 0）を中央に置く。デフォルトの item 1 中央だと本文の1行目が丸画面の上端で欠ける。
+ * 「それでも送信」は本文の下に見え、「キャンセル」は少しスクロールした先（Back でもキャンセル扱い）。
  */
 @Composable
 private fun DuplicateConfirmScreen(

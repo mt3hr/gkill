@@ -40,7 +40,7 @@ class MainActivity : AppCompatActivity() {
     // 使う場所ごとにfindViewByIdすると、設定漏れのインスタンスが生まれる。
     private lateinit var webView: WebView
 
-    // ファイル選択とダウンロード（WebView は既定ではどちらもしない）。onCreate で作る
+    // ファイル選択とダウンロード（WebView はデフォルトではどちらもしない）。onCreate で作る
     private lateinit var fileTransfer: WebFileTransfer
 
     private var gkillServerProcess: Process? = null
@@ -49,36 +49,36 @@ class MainActivity : AppCompatActivity() {
         private const val STORAGE_PERMISSION_REQUEST = 1001
 
         /**
-         * gkill のデータ置き場（gkill_server の --gkill_home_dir）。
+         * gkill のデータの保存先（gkill_server の --gkill_home_dir）。
          *
          * ここには全Kyouのデータベースに加えて、パスワードハッシュとリセットトークンを持つ
          * アカウントDB、ログ、TLSの秘密鍵が入る。共有ストレージなので、全ファイルアクセス権を
          * 持つ他アプリ、USB/MTP接続、ファイラーアプリのいずれからも中身が読める。
-         * マニフェストの allowBackup=false もこの置き場には効かない。
+         * マニフェストの allowBackup=false もこの保存先には適用されない。
          *
          * 2026-08-03 にアプリ専用領域（filesDir/gkill）へ移したが、2026-09-24 にここへ戻した。
          * 共有ストレージへ書くので、権限が許可されるまでサーバを起動しない。
          */
         const val GKILL_HOME = "/sdcard/gkill"
 
-        /** 2026-08-03〜2026-09-24 の版がデータを置いていたアプリ専用領域（filesDir 配下）の名前。 */
+        /** 2026-08-03〜2026-09-24 のバージョンがデータを置いていたアプリ専用領域（filesDir 配下）の名前。 */
         const val APP_PRIVATE_HOME_NAME = "gkill"
 
-        /** アプリ専用領域から [GKILL_HOME] へ複製するときの一時ディレクトリの接尾辞。 */
+        /** アプリ専用領域から [GKILL_HOME] へ複製するときの一時ディレクトリのサフィックス。 */
         const val MIGRATION_STAGING_SUFFIX = ".migrating"
 
         /**
-         * gkill_server が起動するたびに標準出力へ出す、WebView で開くURLの行の接頭辞。
+         * gkill_server が起動するたびに標準出力へ出す、WebView で開くURLの行のプレフィックス。
          *
          * URL はサーバが ServerConfig（ENABLE_THIS_DEVICE の行の ADDRESS / ENABLE_TLS）から
          * `<http|https>://localhost:<ポート>` の形で組み立てる（close.go の PrintStartedMessage。
-         * デスクトップ版のウィンドウも同じ組み立て方）。ここで拾った URL が画面のアドレスの唯一の出所で、
+         * デスクトップ版のウィンドウも同じ組み立て方）。ここで取得した URL だけが画面のアドレスになり、
          * Kotlin 側にポートやスキームを持たない。サーバ設定を保存するとサーバは内部で作り直され、
          * この行をもう一度出す。
          */
         const val SERVER_URL_LINE_PREFIX = "Access your record space at : "
 
-        /** 前回拾ったサーバURLを保存する SharedPreferences の名前とキー。 */
+        /** 前回取得したサーバURLを保存する SharedPreferences の名前とキー。 */
         private const val PREFS_NAME = "gkill_server"
         private const val PREF_LAST_SERVER_URL = "last_server_url"
 
@@ -101,7 +101,7 @@ class MainActivity : AppCompatActivity() {
          * gkill_server の起動引数を組み立てる。
          *
          * --address と --disable_tls は渡さない。どちらも設定DBを書き換えない実行時上書きで、
-         * 渡すと設定画面の待受アドレスと TLS が Android でだけ効かなくなる（2026-09-24 まで渡していた）。
+         * 渡すと設定画面の待受アドレスと TLS が Android でだけ反映されなくなる（2026-09-24 まで渡していた）。
          * companion に切り出しているのはユニットテストから引数を検証できるようにするため。
          */
         fun buildGkillServerArgs(binaryPath: String, gkillHomePath: String): List<String> =
@@ -127,9 +127,9 @@ class MainActivity : AppCompatActivity() {
             )
 
         /**
-         * migrate を走らせている間は true。Activity が作り直されると、新しい Activity の起動経路が
+         * migrate を実行している間は true。Activity が作り直されると、新しい Activity の起動経路が
          * killExistingGkillServer で gkill_server の名前を持つプロセスを kill -9 するが、ps の行では
-         * migrate とサーバを見分けられない。移行の途中で殺さないよう、終わるまで待たせる。
+         * migrate とサーバを見分けられない。移行の途中で終了させないよう、終わるまで待たせる。
          * プロセス単位の値なので companion に置く。
          */
         val migrateRunning = AtomicBoolean(false)
@@ -137,7 +137,7 @@ class MainActivity : AppCompatActivity() {
         /**
          * 標準出力の1行がサーバURLの行なら、その URL を返す。
          * http / https でループバックのホストを指す URL だけを受け付ける。サーバは常に localhost で
-         * 知らせるので、それ以外は壊れた行として捨てる（例: ADDRESS をポートだけの "9999" にすると
+         * 知らせるので、それ以外は使えない行として無視する（例: ADDRESS をポートだけの "9999" にすると
          * サーバは "http://localhost9999" を出す。これを開くと名前解決に失敗するだけで原因が見えない）。
          */
         fun parseServerUrlLine(line: String): String? {
@@ -154,7 +154,7 @@ class MainActivity : AppCompatActivity() {
             return url
         }
 
-        /** URL のポート。明示が無ければスキームの既定（http=80 / https=443）。解析できなければ null。 */
+        /** URL のポート。明示が無ければスキームのデフォルト（http=80 / https=443）。解析できなければ null。 */
         fun serverPortOf(url: String): Int? {
             val uri = try {
                 URI(url)
@@ -221,7 +221,7 @@ class MainActivity : AppCompatActivity() {
             return isLoopbackHost(host)
         }
 
-        /** `ps -A` の1行が gkill_server のプロセスか（同梱の実体は libgkill_server.so なので名前で拾える）。 */
+        /** `ps -A` の1行が gkill_server のプロセスか（同梱の実体は libgkill_server.so なので名前で見分けられる）。 */
         fun isGkillServerProcessLine(line: String): Boolean = line.contains("gkill_server")
 
         /**
@@ -251,7 +251,7 @@ class MainActivity : AppCompatActivity() {
         /**
          * 共有ストレージの権限を見て、サーバを起動するか・権限を求めるかを決める。
          *
-         * 権限なしで起動すると gkill_server がデータ置き場を作れずに落ちる。
+         * 権限なしで起動すると gkill_server がデータの保存先を作れず起動に失敗する。
          * 権限の要求画面は最初の1回だけ自動で出し、以後は画面のボタンから出し直す
          * （[accessRequested] が true なら [StorageGateDecision.WAIT_FOR_ACCESS]）。
          * onResume のたびに出すと、設定画面から許可せずに戻るたびに設定画面へ送り返され、
@@ -275,7 +275,7 @@ class MainActivity : AppCompatActivity() {
             /** アプリ専用領域に中身が無い。何もしていない。 */
             NO_SOURCE,
 
-            /** [GKILL_HOME] に中身がある。そちらを正として何もしていない（アプリ専用領域は残したまま）。 */
+            /** [GKILL_HOME] に中身がある。そちらを使い、何もしていない（アプリ専用領域は残したまま）。 */
             TARGET_IN_USE,
 
             /** アプリ専用領域の中身を [GKILL_HOME] へ複製した（複製元は残したまま）。 */
@@ -283,16 +283,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         /**
-         * アプリ専用領域にデータを置いていた版から更新した端末のために、
+         * アプリ専用領域にデータを置いていたバージョンから更新した端末のために、
          * [target]（[GKILL_HOME]）が無いか空のときだけ [source] の中身を複製する。
          *
-         * [target] に中身があればそちらを正として何もしない。その版へ移行したときの
+         * [target] に中身があればそちらを使い、何もしない。そのバージョンへ移行したときの
          * 古い複製が [target] に残っている端末では、専用領域にしか無い記録が見えなくなるが、
-         * [target] を正とする方針なので上書きも退避もしない。複製元はどの場合も消さない。
+         * [target] のほうを使う方針なので上書きも退避もしない。複製元はどの場合も消さない。
          *
-         * 複製は一時ディレクトリへ行い、終わってから [target] へ改名する。直接複製すると、
+         * 複製は一時ディレクトリへ行い、終わってから [target] へリネームする。直接複製すると、
          * 途中で失敗した中途半端な [target] が次回の起動で「中身あり」と見なされ、
-         * 以後二度と複製されずに正として使われてしまう。一時ディレクトリが前回の失敗で
+         * 以後二度と複製されず、そのまま正しいデータとして使われてしまう。一時ディレクトリが前回の失敗で
          * 残っていても、複製元は変わっていないので上書きで続きから埋めればよい。
          *
          * companion に置いているのは android.* に触れずユニットテストから検証するため。
@@ -304,17 +304,17 @@ class MainActivity : AppCompatActivity() {
             if (target.hasEntries()) return HomeMigrationResult.TARGET_IN_USE
             if (target.exists() && !target.isDirectory) {
                 // 同名のファイルがある。利用者のものかもしれないので消さずに止める
-                throw IOException("データ置き場と同名のファイルがある")
+                throw IOException("データ保存先のフォルダと同名のファイルがあります")
             }
             val staging = File(target.path + MIGRATION_STAGING_SUFFIX)
             source.copyRecursively(staging, overwrite = true)
             // ここに来る target は空のディレクトリか存在しないかのどちらか。
-            // delete() は空でないディレクトリを消さないので、中身を巻き込むことはない
+            // delete() は空でないディレクトリを消さないので、中身まで消すことはない
             if (target.exists() && !target.delete()) {
-                throw IOException("空のデータ置き場を片付けられなかった")
+                throw IOException("空のデータ保存先を削除できませんでした")
             }
             if (!staging.renameTo(target)) {
-                throw IOException("複製したデータをデータ置き場へ改名できなかった")
+                throw IOException("複製したデータのフォルダを保存先の名前へ変更できませんでした")
             }
             return HomeMigrationResult.COPIED
         }
@@ -332,7 +332,7 @@ class MainActivity : AppCompatActivity() {
     private var storageAccessRequested = false
 
     /**
-     * アプリ専用領域に以前の版のデータがあれば [GKILL_HOME] へ複製する。
+     * アプリ専用領域に以前のバージョンのデータがあれば [GKILL_HOME] へ複製する。
      *
      * 失敗したら false を返す。このときサーバを起動してはいけない（[copyAppPrivateHomeIfNeeded]）。
      * ログにパスと例外の文言を載せないのは F-008 の方針（環境情報を logcat へ出さない）に合わせるため。
@@ -343,16 +343,16 @@ class MainActivity : AppCompatActivity() {
                 HomeMigrationResult.NO_SOURCE -> Unit
                 HomeMigrationResult.TARGET_IN_USE -> Log.w(
                     "gkill",
-                    "アプリ専用領域に以前の版のデータが残っているが、データ置き場に中身があるのでそちらを使う"
+                    "アプリ専用領域に旧バージョンのデータが残っていますが、保存先に既存データがあるため、そちらを使用します"
                 )
                 HomeMigrationResult.COPIED -> Log.i(
                     "gkill",
-                    "アプリ専用領域のデータをデータ置き場へ複製した（複製元は残してある）"
+                    "アプリ専用領域のデータを保存先へ複製しました（複製元は残してあります）"
                 )
             }
             true
         } catch (e: Exception) {
-            Log.e("gkill", "アプリ専用領域からデータ置き場への複製に失敗した (${e.javaClass.simpleName})")
+            Log.e("gkill", "アプリ専用領域から保存先への複製に失敗しました (${e.javaClass.simpleName})")
             false
         }
     }
@@ -361,7 +361,7 @@ class MainActivity : AppCompatActivity() {
      * サーバが URL の行を出したときに呼ばれる。起動時のほか、画面の設定からサーバ設定を保存して
      * サーバが内部で作り直されたときにも出るので、待受アドレスや TLS を変えればここで新しい URL が届く。
      *
-     * 呼ばれるのは標準出力の読み取りスレッドで、そこは出力を吸い続けなければならない
+     * 呼ばれるのは標準出力の読み取りスレッドで、そこは出力を読み続けなければならない
      * （止めるとバッファが詰まってサーバが止まる）ので、待受の確認は別スレッドで行う。
      */
     private fun onServerUrlAnnounced(url: String, process: Process) {
@@ -373,14 +373,14 @@ class MainActivity : AppCompatActivity() {
     /**
      * [url] のポートが応答するまで待ってから WebView で開く。
      *
-     * URL の行は待ち受けを始める前に出るので、行を拾っただけでは開けるとは限らない。
-     * [process] が終了したら待つのをやめる（待受に失敗して落ちたのに、同じポートの別物を開かないため）。
+     * URL の行は待ち受けを始める前に出るので、行を見つけただけでは開けるとは限らない。
+     * [process] が終了したら待つのをやめる（待受に失敗して終了したのに、同じポートの別物を開かないため）。
      * 既に動いているサーバを使い回すときは起動したプロセスが無いので null。
      */
     private fun openWhenReachable(url: String, process: Process?) {
         val port = serverPortOf(url)
         if (port == null) {
-            Log.w("gkill", "サーバーURLからポートを取り出せない: $url")
+            Log.w("gkill", "サーバーURLからポートを取り出せません: $url")
             return
         }
         for (i in 1..SERVER_CONNECT_ATTEMPTS) {
@@ -406,7 +406,7 @@ class MainActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
         findViewById<View>(R.id.loading_layout).visibility = View.GONE
         // onCreateで設定済みだが、読み込み直前にも明示しておく。
-        // 読み込むのは自前サーバだけなので content:// と file:// は塞ぐ。
+        // 読み込むのは自前サーバだけなので content:// と file:// は禁止する。
         // applyでまとめるとレシーバがラムダ経由になり静的解析が追えないため、
         // onCreate側と同じくwebViewを明示的に書く
         webView.settings.allowContentAccess = false
@@ -419,13 +419,13 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * プロセスを起動してもしばらく URL の行が出ないときに知らせる。
-     * 黙っていると画面が読み込み中のまま止まって見える。プロセスが先に終了したときは
+     * 知らせないと画面が読み込み中のまま止まって見える。プロセスが先に終了したときは
      * 終了コードの Toast が出るので、ここでは何もしない。
      */
     private fun warnIfServerUrlNotAnnounced(process: Process, announced: CountDownLatch) {
         Thread {
             if (!announced.await(SERVER_URL_WAIT_MS, TimeUnit.MILLISECONDS) && process.isAlive) {
-                Log.w("gkill", "gkill_server を起動してから URL の行が出ないまま ${SERVER_URL_WAIT_MS / 1000} 秒たった")
+                Log.w("gkill", "gkill_server を起動してから URL の行が出ないまま ${SERVER_URL_WAIT_MS / 1000} 秒たちました")
                 runOnUiThread {
                     Toast.makeText(this, getString(R.string.toast_server_start_unconfirmed), Toast.LENGTH_LONG).show()
                 }
@@ -480,8 +480,8 @@ class MainActivity : AppCompatActivity() {
                 gkillHomeDir.mkdirs()
 
                 // 起動の前にデータの形を移行する（ADR-0224）。移行が済んでいないデータではサーバが起動を拒否し、
-                // 画面はスピナーのまま止まる。旧データの複製より後に置くこと（先に置くと migrate が置き場に
-                // ファイルを作り、複製が「中身あり」と見なして旧データを二度と運ばなくなる）。
+                // 画面はスピナーのまま止まる。旧データの複製より後に置くこと（先に置くと migrate が保存先に
+                // ファイルを作り、複製が「中身あり」と見なして旧データを二度と複製しなくなる）。
                 if (!runGkillMigrate(gkillBinary, gkillHomeDir, homeDir)) {
                     runOnUiThread {
                         Toast.makeText(
@@ -528,9 +528,9 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     } catch (e: Exception) {
-                        // 無言で握ると、ここが死んだときにサーバURLの検出も止まるのに
+                        // 例外を記録せずに無視すると、ここが止まったときにサーバURLの検出も止まるのに
                         // 何も残らない（画面は真っ白のまま待ち続ける）。
-                        Log.e("gkill", "gkill_server の標準出力の読み取りが止まった", e)
+                        Log.e("gkill", "gkill_server の標準出力の読み取りが止まりました", e)
                     }
                 }.start()
 
@@ -544,7 +544,7 @@ class MainActivity : AppCompatActivity() {
                         Log.e("gkill_server_stdout", tail)
                     }
                 } else {
-                    Log.i("gkill", "gkill_server が正常終了した")
+                    Log.i("gkill", "gkill_server が正常終了しました")
                 }
                 runOnUiThread {
                     if (exitCode != 0) {
@@ -554,7 +554,7 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     Toast.makeText(this, getString(R.string.toast_server_start_error, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
-                    Log.e("gkill", "起動失敗", e)
+                    Log.e("gkill", "起動に失敗しました", e)
                 }
             }
         }.start()
@@ -566,8 +566,8 @@ class MainActivity : AppCompatActivity() {
 
         // targetSdk 35以降は edge-to-edge が強制されるため、
         // システムバーぶんの余白を自前で確保して従来の見た目を維持する。
-        // その環境ではテーマの android:statusBarColor が効かず、ステータスバーには裏の画面が透けるので、
-        // ステータスバーの高さぶんの帯（gkill のテーマ色）を敷く。
+        // その環境ではテーマの android:statusBarColor が適用されず、ステータスバーには裏の画面が透けるので、
+        // ステータスバーの高さぶんの領域（gkill のテーマ色）を敷く。
         // edge-to-edge でない API 34 以下では、ステータスバーの色はテーマの android:statusBarColor が付ける。
         val statusBarBackground = findViewById<View>(R.id.status_bar_background)
         val contentContainer = findViewById<View>(R.id.content_container)
@@ -586,11 +586,11 @@ class MainActivity : AppCompatActivity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         // 読み込むのは自前サーバ(127.0.0.1)だけなので、
-        // content:// と file:// 経由の他アプリ・ローカルファイルへのアクセスは塞ぐ
+        // content:// と file:// 経由の他アプリ・ローカルファイルへのアクセスは禁止する
         webView.settings.allowContentAccess = false
         webView.settings.allowFileAccess = false
         // WebChromeClient が無いと <input type="file"> は押しても何も起きない。
-        // DownloadListener が無いと <a download> は黙って捨てられる。どちらもエラーは出ない
+        // DownloadListener が無いと <a download> は捨てられる。どちらもエラーは出ない
         fileTransfer = WebFileTransfer(this)
         fileTransfer.clearLeftovers()
         webView.webChromeClient = fileTransfer.chromeClient
@@ -610,7 +610,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                // <a download> のクリックを拾うフックは、ページを読み込むたびに入れ直す（読み込みで消える）
+                // <a download> のクリックを検出するフックは、ページを読み込むたびに入れ直す（読み込みで消える）
                 if (url != null && isLocalServerUrl(Uri.parse(url))) {
                     fileTransfer.installDownloadHook(view)
                 }
@@ -638,7 +638,7 @@ class MainActivity : AppCompatActivity() {
                 // 通すのはループバックの同梱サーバの自己署名証明書だけ。判定は companion の
                 // shouldProceedOnSslError に切り出してある（テストから検証するため）。
                 // この本文の形（判定が true なら proceed、それ以外は cancel）も MainActivityUnitTest が
-                // 文字列で検査している。無条件の proceed() にするとテストが落ちる。
+                // 文字列で検査している。無条件の proceed() にするとテストが失敗する。
                 if (shouldProceedOnSslError(error.url)) {
                     handler.proceed()
                 } else {
@@ -647,7 +647,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 戻るボタン: WebView に履歴があれば1つ戻り、無ければ既定動作（アプリ終了）へ委譲する。
+        // 戻るボタン: WebView に履歴があれば1つ戻り、無ければデフォルト動作（アプリ終了）へ委譲する。
         // configChanges で回転を自前処理するようにしたので、Activity が作り直されず
         // WebView の履歴が保持され、ここでの canGoBack が意味を持つ。
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -655,7 +655,7 @@ class MainActivity : AppCompatActivity() {
                 if (webView.canGoBack()) {
                     webView.goBack()
                 } else {
-                    // 自分を無効化してから既定のバック処理を呼び直す（そのまま終了へ流す）
+                    // 自分を無効化してからデフォルトのバック処理を呼び直す（そのまま終了する）
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
                 }
@@ -743,11 +743,11 @@ class MainActivity : AppCompatActivity() {
                 )
             )
         } catch (_: ActivityNotFoundException) {
-            // アプリ単位の画面を持たない端末がある。アプリ一覧の画面へ落とす
+            // アプリ単位の画面を持たない端末がある。アプリ一覧の画面を代わりに開く
             try {
                 startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
             } catch (e: ActivityNotFoundException) {
-                Log.w("gkill", "全ファイルアクセスの設定画面を開けなかった (${e.javaClass.simpleName})")
+                Log.w("gkill", "全ファイルアクセスの設定画面を開けませんでした (${e.javaClass.simpleName})")
                 Toast.makeText(
                     this,
                     getString(R.string.toast_allow_all_files_access),
@@ -779,17 +779,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun startServerAndOpen() {
         // 先行プローブ: 前回サーバが出した URL のポートが応答すれば kill/start を丸ごと飛ばす。
-        // Activity が作り直されても、生きているサーバを殺して立て直さないため。
-        // ポートは ServerConfig で変わるので、固定値ではなく前回拾った URL から取る。
-        // ソケット接続はメインスレッドで行えないので別スレッドに逃がす。
+        // Activity が作り直されても、動いているサーバを止めて起動し直さないため。
+        // ポートは ServerConfig で変わるので、固定値ではなく前回取得した URL から取る。
+        // ソケット接続はメインスレッドで行えないので別スレッドで行う。
         Thread {
             val lastUrl = loadLastServerUrl()
             val lastPort = lastUrl?.let { serverPortOf(it) }
             if (lastUrl != null && lastPort != null && isPortOpen(lastPort, PROBE_TIMEOUT_MS)) {
-                Log.i("gkill", "既存の gkill_server が応答したので起動処理を省略する")
+                Log.i("gkill", "既存の gkill_server が応答したので起動処理を省略します")
                 openWhenReachable(lastUrl, null)
             } else {
-                // 応答が無いときだけ従来経路。死にかけプロセスの回収も兼ねる。
+                // 応答が無いときだけ従来経路。応答しなくなったプロセスの終了も兼ねる。
                 // URL はサーバが起動行で知らせてくる（onServerUrlAnnounced）。
                 killExistingGkillServer()
                 startGkillServer()
@@ -816,7 +816,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * gkill_server migrate を走らせて終わるまで待つ。終了コードが 0 なら true。
+     * gkill_server migrate を実行して終わるまで待つ。終了コードが 0 なら true。
      * 出力は全行を logcat へ中継しない（指摘 F-008）。失敗したときだけ直近の行を出す。
      */
     private fun runGkillMigrate(gkillBinary: File, gkillHomeDir: File, homeDir: String): Boolean {
@@ -839,7 +839,7 @@ class MainActivity : AppCompatActivity() {
             }
             return true
         } catch (e: Exception) {
-            Log.e("gkill", "gkill_server migrate を起動できなかった", e)
+            Log.e("gkill", "gkill_server migrate を起動できませんでした", e)
             return false
         } finally {
             migrateRunning.set(false)
@@ -855,14 +855,14 @@ class MainActivity : AppCompatActivity() {
             gkillServerProcess?.destroy()
             gkillServerProcess = null
         } catch (e: Exception) {
-            Log.w("gkill", "保存プロセスkill失敗", e)
+            Log.w("gkill", "保存していたプロセスのkillに失敗しました", e)
         }
         try {
-            // PATHを差し替えられても別バイナリが動かないよう絶対パスで叩く
+            // PATHを差し替えられても別バイナリが動かないよう絶対パスで呼び出す
             val ps = Runtime.getRuntime().exec(arrayOf("/system/bin/ps", "-A"))
             ps.inputStream.bufferedReader().useLines { lines ->
                 // 行の判定と PID の取り出しは companion に切り出してある（テストから検証するため）。
-                // ここで手書きの条件に替えないこと（このアプリ自身を kill -9 しうる。テストが文字列で検査している）
+                // ここで独自の条件に書き替えないこと（このアプリ自身を kill -9 しうる。テストが文字列で検査している）
                 lines.filter { isGkillServerProcessLine(it) }.forEach { line ->
                     parsePsLinePid(line)?.let { pid ->
                         Runtime.getRuntime().exec(arrayOf("/system/bin/kill", "-9", pid)).waitFor()
@@ -871,7 +871,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } catch (e: Exception) {
-            Log.w("gkill", "ps-based kill失敗", e)
+            Log.w("gkill", "ps-based killに失敗しました", e)
         }
     }
 

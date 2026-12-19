@@ -7,10 +7,10 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * `src/main/res/values`（既定 = 日本語）と `values-xx` の `strings.xml` の7言語セットが揃っていることの検査。
- * Android のリソース解決はキーが欠けても例外を出さず既定言語へ静かに落ちるので、ここでしか守れない。
+ * `src/main/res/values`（デフォルト = 日本語）と `values-xx` の `strings.xml` の7言語セットが揃っていることの検査。
+ * Android のリソース解決はキーが欠けても例外を出さず気づかないうちにデフォルト言語の文言になるので、ここでしか防げない。
  *
- * Wear OS の phone_companion / watch_app にも同型のテストがある（Gradle のプロジェクトが別なので共有はしない）。
+ * Wear OS の phone_companion / watch_app にも同じ形のテストがある（Gradle のプロジェクトが別なので共有はしない）。
  * 以前は起動待ちの画面とトーストの文字が Kotlin とレイアウトに日本語で直書きで、どの言語の端末でも日本語が出ていた。
  */
 class StringsParityTest {
@@ -18,7 +18,7 @@ class StringsParityTest {
     private data class Entry(val value: String, val translatable: Boolean)
 
     private companion object {
-        /** 既定 values/（ja）以外に置く翻訳。gkill 本体の src/locales と同じ7言語。 */
+        /** デフォルト values/（ja）以外に置く翻訳。gkill 本体の src/locales と同じ7言語。 */
         val EXPECTED_LOCALES = setOf("en", "zh", "ko", "es", "fr", "de")
 
         /** 言語修飾子のディレクトリ。values-night 等の非言語修飾子は対象外。 */
@@ -31,7 +31,7 @@ class StringsParityTest {
         val JAPANESE = Regex("""[\u3040-\u30FF\u4E00-\u9FFF]""")
     }
 
-    /** Gradle の単体テストはモジュールのディレクトリで走るので相対パスで届く。念のため親からも探す。 */
+    /** Gradle の単体テストはモジュールのディレクトリで実行されるので相対パスで届く。念のため親からも探す。 */
     private val resDir: File by lazy {
         val candidates = listOf("src/main/res", "app/src/main/res")
         candidates.map { File(it) }.firstOrNull { File(it, "values/strings.xml").isFile }
@@ -101,7 +101,7 @@ class StringsParityTest {
 
     @Test
     fun translations_haveNoJapaneseLeftOver() {
-        // 中国語は漢字を使うので外す（ひらがな・カタカナだけを見ても、日本語の文のコピーは拾える）
+        // 中国語は漢字を使うので外す（ひらがな・カタカナだけを見ても、日本語の文のコピーは検出できる）
         val kana = Regex("""[\u3040-\u30FF]""")
         for ((locale, strings) in localeStrings) {
             val pattern = if (locale == "zh") kana else JAPANESE
@@ -127,7 +127,7 @@ class StringsParityTest {
 
     @Test
     fun values_haveNoUnescapedQuotesOrLonePercent() {
-        // aapt2 は assemble でしか走らず test では黙っているので、ここで前倒しに落とす。
+        // aapt2 は assemble でしか実行されず test ではエラーにならないので、ここで先に検出する。
         val all = mapOf("values" to defaultStrings) + localeStrings.mapKeys { "values-${it.key}" }
         val unescapedApos = Regex("""(?<!\\)'""")
         val unescapedQuote = Regex("""(?<!\\)"""")

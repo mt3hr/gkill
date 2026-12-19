@@ -15,19 +15,19 @@ import javax.net.ssl.X509TrustManager
  *
  * かつては `allow_self_signed_cert` が true のとき証明書検証を丸ごと無効化した
  * trust-all TrustManager と常時 true の HostnameVerifier を使っていたが、
- * それは中間者攻撃を素通しするため廃止した。現在の約束:
+ * それは中間者攻撃を防げないため廃止した。現在の決まり:
  *
- * - まずプラットフォーム既定の TrustManager で検証する（正規の CA 証明書はそのまま通る）。
+ * - まずプラットフォームデフォルトの TrustManager で検証する（正規の CA 証明書はそのまま通る）。
  * - 失敗したときだけ「保存済み SHA-256 フィンガープリントとリーフ証明書の完全一致」で許可する。
- * - ピンが未保存なら自己署名証明書は拒否される（安全側の既定）。
+ * - ピンが未保存なら自己署名証明書は拒否される（安全側のデフォルト）。
  *   ピンの学習はコンパニオンの「保存 & 接続テスト」で利用者が明示承認したときだけ行い、
- *   [GkillWearableListenerService] 経路（ワーカー）は保存済みピンの照合しかしない。
- * - HostnameVerifier は OkHttp 既定を維持し、既定が失敗したときだけ
+ *   [GkillWearableListenerService] 経路（ワーカー）は保存済みピンとの比較しかしない。
+ * - HostnameVerifier は OkHttp デフォルトを維持し、デフォルトが失敗したときだけ
  *   「提示されたリーフ証明書がピン済みとバイト一致」する場合に限って許可する
  *   （SAN 欠落の自己署名証明書対策）。
  *
  * [pinnedCertSha256] は対象ホストの保存済みフィンガープリント（16進、区切りなし）。
- * null なら「ピンなし」＝プラットフォーム既定のみで検証する。
+ * null なら「ピンなし」＝プラットフォームデフォルトのみで検証する。
  */
 class GkillServerTrust(private val pinnedCertSha256: String?) {
 
@@ -51,7 +51,7 @@ class GkillServerTrust(private val pinnedCertSha256: String?) {
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
             lastServerTrusted = false
             val leaf = chain?.firstOrNull()
-            // 失敗時も学習UIで表示できるよう、拒否する前に必ずフィンガープリントを控える
+            // 失敗時も学習UIで表示できるよう、拒否する前に必ずフィンガープリントを記録する
             if (leaf != null) {
                 lastLeafSha256 = certSha256Hex(leaf)
             }
@@ -73,12 +73,12 @@ class GkillServerTrust(private val pinnedCertSha256: String?) {
     }
 
     fun hostnameVerifier(): HostnameVerifier = HostnameVerifier { hostname, session ->
-        // まず OkHttp 既定のホスト名検証（正規証明書のホスト名一致はここで通る）
+        // まず OkHttp デフォルトのホスト名検証（正規証明書のホスト名一致はここで通る）
         if (defaultHostnameVerifier.verify(hostname, session)) {
             return@HostnameVerifier true
         }
-        // 既定が失敗した場合のみ、提示証明書がピン済みとバイト一致するなら許可する。
-        // SAN を持たない自己署名証明書はホスト名一致で必ず落ちるため、この経路が要る。
+        // デフォルトが失敗した場合のみ、提示証明書がピン済みとバイト一致するなら許可する。
+        // SAN を持たない自己署名証明書はホスト名一致で必ず失敗するため、この経路が要る。
         val pin = pinnedCertSha256 ?: return@HostnameVerifier false
         val leaf = try {
             session.peerCertificates.firstOrNull() as? X509Certificate
@@ -89,8 +89,8 @@ class GkillServerTrust(private val pinnedCertSha256: String?) {
     }
 
     companion object {
-        // OkHttp 既定の HostnameVerifier。内部クラス OkHostnameVerifier は他モジュールから
-        // internal 可視性で参照できないため、既定クライアントの公開プロパティ経由で取り出す。
+        // OkHttp デフォルトの HostnameVerifier。内部クラス OkHostnameVerifier は他モジュールから
+        // internal 可視性で参照できないため、デフォルトクライアントの公開プロパティ経由で取り出す。
         private val defaultHostnameVerifier: HostnameVerifier by lazy { OkHttpClient().hostnameVerifier }
 
         /** リーフ証明書（DER 全体）の SHA-256 を小文字16進で返す。 */

@@ -13,7 +13,7 @@ android {
 
     testOptions {
         // getPlayingTimeis 等が android.util.Log を呼ぶため、JVM単体テストでは
-        // Log をno-op化する（モックされていないandroid APIで落とさない）
+        // Log をno-op化する（モックされていないandroid APIで失敗させない）
         unitTests.isReturnDefaultValues = true
     }
 
@@ -26,7 +26,7 @@ android {
         versionName = (findProperty("versionName") as? String) ?: "1.0.0"
     }
 
-    // リリース署名。鍵の受け渡しと未設定時の止まり方は src/android/app/build.gradle.kts の
+    // リリース署名。鍵の渡し方と未設定時の止まり方は src/android/app/build.gradle.kts の
     // 同名ブロックと同じ (指摘 F-006)。
     val gkillSigningProp = { name: String -> (findProperty(name) as? String) ?: System.getenv(name) }
     val gkillReleaseKeystore = gkillSigningProp("GKILL_RELEASE_KEYSTORE")
@@ -42,8 +42,8 @@ android {
     }
 
     androidResources {
-        // UI 文字列は res/values*/strings.xml の7言語（既定 ja）。依存ライブラリ（appcompat / material /
-        // play-services）が持つ80言語超のリソースを落とし、アプリ未対応の言語の端末で
+        // UI 文字列は res/values*/strings.xml の7言語（デフォルト ja）。依存ライブラリ（appcompat / material /
+        // play-services）が持つ80言語超のリソースを取り除き、アプリ未対応の言語の端末で
         // フレームワーク部品だけ別言語になる混在を防ぐ。"ja" は appcompat 側の values-ja を残すために要る。
         localeFilters += listOf("ja", "en", "zh", "ko", "es", "fr", "de")
         // Android 13+ のアプリ別言語設定。res/resources.properties の unqualifiedResLocale=ja と対で、

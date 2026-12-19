@@ -14,8 +14,8 @@ android {
 
     testOptions {
         // parseTemplates / parsePlayingTimeisList が android.util.Log を呼ぶため、
-        // JVM単体テストでは Log をno-op化する（モックされていないandroid APIで落とさない）。
-        // これが無いと Log.w/Log.e が throw し、失敗系のテストを @Ignore で落とすことになる
+        // JVM単体テストでは Log をno-op化する（モックされていないandroid APIで失敗させない）。
+        // これが無いと Log.w/Log.e が throw し、失敗系のテストを @Ignore で無効にすることになる
         // （実際に GkillWearClientTest の2本がそれで無効化されていた）。phone_companion と同じ設定。
         unitTests.isReturnDefaultValues = true
     }
@@ -34,14 +34,14 @@ android {
     }
 
     androidResources {
-        // UI 文字列は res/values*/strings.xml の7言語（既定 ja）。依存ライブラリが持つ80言語超の
-        // リソースを落とし、アプリ未対応の言語の端末でフレームワーク部品だけ別言語になる混在を防ぐ。
+        // UI 文字列は res/values*/strings.xml の7言語（デフォルト ja）。依存ライブラリが持つ80言語超の
+        // リソースを取り除き、アプリ未対応の言語の端末でフレームワーク部品だけ別言語になる混在を防ぐ。
         // "ja" は依存側の values-ja を残すために要る。Wear OS にアプリ別言語設定は無いので
         // generateLocaleConfig は付けない（phone_companion と違う点）。
         localeFilters += listOf("ja", "en", "zh", "ko", "es", "fr", "de")
     }
 
-    // リリース署名。鍵の受け渡しと未設定時の止まり方は src/android/app/build.gradle.kts の
+    // リリース署名。鍵の渡し方と未設定時の止まり方は src/android/app/build.gradle.kts の
     // 同名ブロックと同じ (指摘 F-006)。
     val gkillSigningProp = { name: String -> (findProperty(name) as? String) ?: System.getenv(name) }
     val gkillReleaseKeystore = gkillSigningProp("GKILL_RELEASE_KEYSTORE")

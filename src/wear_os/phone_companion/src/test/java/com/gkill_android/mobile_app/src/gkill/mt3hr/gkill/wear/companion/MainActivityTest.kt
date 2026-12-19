@@ -90,7 +90,7 @@ class MainActivityTest {
     // -----------------------------------------------------------------------
     // targetSdk 35 以上を Android 15 以上で動かすと edge-to-edge が強制され、以前は題名
     // 「gkill wear 設定」がステータスバーに重なっていた。insets は JVM の単体テストでは
-    // 流せないので、配線をソースの文字列で確かめる（gkill の Android アプリの
+    // 再現できないので、接続処理をソースの文字列で確かめる（gkill の Android アプリの
     // MainActivityUnitTest と同じやり方）。見た目はエミュレータで撮る manual_capture_wear で確かめる。
 
     private val activitySource: String by lazy {

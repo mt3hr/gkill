@@ -8,10 +8,10 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * エラーコード → 文言の照合（GkillErrorText）のテスト。
+ * エラーコード → 文言の対応付け（GkillErrorText）のテスト。
  *
  * Context.getString はリソースを読めないので、リソースIDを "res:<id>" の形で返す MockK に差し替える。
- * 「どのIDに解決されたか」と「未知の文字列を素通しするか」を見るのが目的で、訳文そのものは見ない。
+ * 「どのIDに解決されたか」と「未知の文字列をそのまま通すか」を見るのが目的で、訳文そのものは見ない。
  */
 class GkillErrorTextTest {
 
@@ -30,7 +30,7 @@ class GkillErrorTextTest {
     // -----------------------------------------------------------------------
 
     // ハンドラ / API クライアントが生成しうるコード全件に訳がある。
-    // コードを足して strings.xml と stringResOf を忘れると、ここで落ちる。
+    // コードを足して strings.xml と stringResOf を忘れると、ここで失敗する。
     @Test
     fun stringResOf_everyWireErrorCode_hasResource() {
         for (code in WIRE_ERROR_CODES) {

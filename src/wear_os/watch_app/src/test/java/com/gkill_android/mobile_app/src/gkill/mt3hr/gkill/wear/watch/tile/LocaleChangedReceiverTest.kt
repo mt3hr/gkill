@@ -18,8 +18,8 @@ import org.junit.Test
  *
  * タイルのレイアウトは onTileRequest の時点で文字列ごと固定されるので、ここが requestUpdate を
  * 投げないと言語を切り替えてもタイルだけ古い言語のまま残る（Activity は再生成で追従する）。
- * 逆に LOCALE_CHANGED 以外まで拾うと、manifest のフィルタを広げたときに無関係な
- * ブロードキャストで再描画が走る。TileService.getUpdater は静的メソッドなので MockK で差し替える。
+ * 逆に LOCALE_CHANGED 以外まで受け取ると、manifest のフィルタを広げたときに無関係な
+ * ブロードキャストで再描画が起きる。TileService.getUpdater は静的メソッドなので MockK で差し替える。
  */
 class LocaleChangedReceiverTest {
 

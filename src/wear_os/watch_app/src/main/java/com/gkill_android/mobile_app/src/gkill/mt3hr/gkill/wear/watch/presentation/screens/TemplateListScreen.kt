@@ -24,8 +24,8 @@ import com.gkill_android.mobile_app.src.gkill.mt3hr.gkill.wear.watch.presentatio
  * - 末尾の「🔄 更新」（R.string.refresh）でスマホ経由のテンプレート再取得を要求する
  *
  * スクロール位置は呼び出し側（`MainActivity`）が `state` ごと持つ。**ここで state を作らないこと** ——
- * `ScalingLazyColumn` の既定 `rememberScalingLazyListState()` は `is Screen.TemplateList ->` という
- * 1つの呼び出し位置に remember されるので、掘っても戻っても前の階層の位置を引き継いでしまう。
+ * `ScalingLazyColumn` のデフォルト `rememberScalingLazyListState()` は `is Screen.TemplateList ->` という
+ * 1つの呼び出し位置に remember されるので、開いても戻っても前の階層の位置を引き継いでしまう。
  * どの移動で位置を引き継ぐか（子→親のときだけ）は `TemplateScrollMemory` が決める。
  */
 @Composable
@@ -49,7 +49,7 @@ fun TemplateListScreen(
         items(nodes) { node ->
             val label = if (node.title.isNotEmpty()) node.title else node.name
             val prefix = if (node.is_dir) "📁 " else ""
-            // タイルと同じ見た目（140dp・中央揃え）。ScalingLazyColumn の既定で中央に並ぶ
+            // タイルと同じ見た目（140dp・中央揃え）。ScalingLazyColumn のデフォルトで中央に並ぶ
             MenuChip(
                 label = "$prefix$label",
                 onClick = { onNodeSelected(node) }
