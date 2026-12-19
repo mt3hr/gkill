@@ -18,13 +18,13 @@ import (
 //   - 保持対象の最大行は数百 KB
 //
 // bufio.Scanner が使えないのは当然として、bufio.Reader.ReadString('\n') でも
-// 捨てるだけの数十 MB を文字列に起こしてしまう。ビルダは並列に回るので、
-// これをそのままやるとメモリが跳ねる。
+// 捨てるだけの数十 MB を文字列として読み込んでしまう。ビルダは並列に回るので、
+// これをそのままやるとメモリの使用量が急に増える。
 //
-// そこで「行の先頭だけ覗いて種別を決め、要らない行は改行まで溜めずに読み捨てる」。
+// そこで「行の先頭だけ先に見て種別を決め、要らない行は改行まで溜めずに読み捨てる」。
 const (
 	// readBufBytes は bufio.Reader のバッファ。
-	// Peek で先頭を覗くので headScanBytes より確実に大きくする。
+	// Peek で先頭を先読みするので headScanBytes より確実に大きくする。
 	readBufBytes = 128 * 1024
 
 	// headScanBytes は種別判定に見る先頭バイト数。
@@ -74,7 +74,7 @@ func newLineReader(r io.Reader) *lineReader {
 // next は次のレコードを返す。
 //
 // keep が false を返した行は改行まで読み捨てて data に nil を返す。
-// data は次に next を呼ぶまでしか有効でない。持ち回すならその場で複製すること。
+// data は次に next を呼ぶまでしか有効でない。後まで使うならその場で複製すること。
 // dropped は maxRecordBytes を超えたので中身を捨てたことを表す(head は有効)。
 // 末尾では err に io.EOF を返す。
 func (lr *lineReader) next(keep func(recordHead) bool) (head recordHead, data []byte, dropped bool, err error) {
@@ -151,8 +151,8 @@ var (
 //
 // 完全なJSONパースはしない。数十 MB の行を捨てるかどうかを決めるためだけの判定なので、
 // 先頭 headScanBytes しか見ない。
-// 取り出せなかったときは空文字を返す —— 呼び出し側は「分からなかったら拾う」こと。
-// 分からないものを捨てると、キー順が変わった日に会話が静かに消える。
+// 取り出せなかったときは空文字を返す —— 呼び出し側は「分からなかったら取り込む」こと。
+// 分からないものを捨てると、キー順が変わった日に、会話が気づかないうちに消える。
 func classifyHead(chunk []byte) recordHead {
 	limit := len(chunk)
 	if limit > headScanBytes {
@@ -192,7 +192,7 @@ func classifyHead(chunk []byte) recordHead {
 
 // topLevelStringOf はオブジェクトの直下にある文字列キーの値を返す。
 //
-// 入れ子の中の同名キー(content[].type など)を拾わないよう、
+// 入れ子の中の同名キー(content[].type など)を取り込まないよう、
 // キーより前に { か [ が現れたら直下ではないとみなして空を返す。
 func topLevelStringOf(object []byte, key []byte) string {
 	at := bytes.Index(object, key)

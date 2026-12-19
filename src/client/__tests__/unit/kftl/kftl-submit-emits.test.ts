@@ -2,12 +2,12 @@
  * KFTL送信の結果を一覧へ伝える経路のテスト。
  *
  * 解釈と書き込みはサーバの1実装（/api/submit_kftl_text）だけが行い、応答の created[] には
- * id しか載らない（ADR-0507）。ビューは送信のあとに get_kyou で実体を引いてから
- * registered_kyou / updated_kyou を上げる。送信より前に引くと「まだ無い」応答を掴むので、
- * 順序はここで固定する。「おかしな行」「付くタグ」「板名」も /api/parse_kftl_text の応答で決まる。
+ * id しか載らない（ADR-0507）。ビューは送信のあとに get_kyou で記録を取得してから
+ * registered_kyou / updated_kyou を上げる。送信より前に取得すると「まだ無い」という応答が返るので、
+ * 順序はここで固定する。「誤りのある行」「付くタグ」「ボード名」も /api/parse_kftl_text の応答で決まる。
  *
  * API のモックは、本文を「、」で区切った件数ぶんの id を返し、「。」で始まる行をタグとして
- * 返す小さな偽サーバ。判定の中身（何が不正か）はサーバの責務なので、ここでは応答を差し替えて
+ * 返す小さなモックサーバ。判定の中身（何が不正か）はサーバの責務なので、ここでは応答を差し替えて
  * ビューの振る舞いだけを見る。
  */
 import { afterEach, beforeEach, describe, test, expect, vi } from 'vitest'
@@ -31,7 +31,7 @@ interface CallLog {
     calls: Array<string>
 }
 
-/** 偽サーバの解析: 「、」だけの行で記録を区切り、「。」で始まる行をタグとして数える（記録ごとの組も作る） */
+/** モックサーバの解析: 「、」だけの行で記録を区切り、「。」で始まる行をタグとして数える（記録ごとの組も作る） */
 function fake_parse(kftl_text: string) {
     const lines = kftl_text.split('\n')
     const tags = new Array<string>()
@@ -112,7 +112,7 @@ function make_failing_api(log: CallLog) {
     })
 }
 
-// KFTLViewは行ラベルの計算で本物のtextareaを id 引きするので、DOMに置いておく。
+// KFTLViewは行ラベルの計算で本物のtextareaを id で探すので、DOMに置いておく。
 // jsdomの clientWidth は常に0なので、幅も持たせないと行数計算が NaN になる
 let text_area_element: HTMLTextAreaElement | null = null
 
@@ -120,10 +120,10 @@ let text_area_element: HTMLTextAreaElement | null = null
 // ResizeObserver を使う。jsdom にはどちらも無い
 beforeEach(() => {
     // タブのストアはモジュールシングルトン（/mkfl で KFTLView が2つ同時に生きるため）。
-    // 落とさないとテスト間でタブと本文が漏れる
+    // 消さないとテスト間でタブと本文が漏れる
     localStorage.clear()
     reset_kftl_tabs_for_test();
-    // jsdom には ResizeObserver が無いので最小の実装を差し込む
+    // jsdom には ResizeObserver が無いので最小の実装を用意する
     (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
         observe(): void { }
         unobserve(): void { }
@@ -154,7 +154,7 @@ function mount_view(api: unknown) {
             const application_config = new ApplicationConfig()
             application_config.device = 'test-device'
             application_config.user_id = 'testuser'
-            // 設定が読み込まれるまで送信ボタンは無効。立てないと do_submit が素通りする
+            // 設定が読み込まれるまで送信ボタンは無効。立てないと do_submit が何もせずに終わる
             application_config.is_loaded = true
             const props = {
                 gkill_api: api,
@@ -178,18 +178,18 @@ function emitted(emits: ReturnType<typeof vi.fn>, name: string): Array<unknown[]
     return emits.mock.calls.filter(call => call[0] === name).map(call => call.slice(1))
 }
 
-/** 行の解析は行ごとに await するので、マイクロタスクを全部流し切る */
+/** 行の解析は行ごとに await するので、マイクロタスクを全部実行し終える */
 function flush_microtasks(): Promise<void> {
     return new Promise<void>((resolve) => setTimeout(resolve, 0))
 }
 
-/** タグ確認・板名確認を素通りさせて送信する */
+/** タグ確認・ボード名確認を通して送信する */
 async function submit_text(view: ReturnType<typeof useKftlView>, text: string): Promise<void> {
     view.text_area_content.value = text
     await view.confirm_mi_board_submit()
 }
 
-/** テンプレートの葉。paste_template に渡す */
+/** テンプレートの末端の項目。paste_template に渡す */
 function make_template(template: string, title: string = '買い物') {
     return {
         name: 'template_name',
@@ -256,7 +256,7 @@ describe('KFTL送信後のイベント', () => {
 
     // 追加画面のタグ欄の候補（タグ履歴）に、メモ帳で付けたタグも載せる。単位は記録ごと
     // （追加画面の「1回の保存で付けたタグの組」と同じ意味にそろえる。混ぜると使えない候補になる）
-    test('付けたタグを記録ごとにタグ履歴へ積む（最後の記録が先頭になる順）', async () => {
+    test('付けたタグを記録ごとにタグ履歴へ追加する（最後の記録が先頭になる順）', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
 
@@ -296,7 +296,7 @@ describe('KFTL送信後のイベント', () => {
         expect(emitted(emits, 'registered_kyou').length).toBe(0)
     })
 
-    // 「おかしな行」の判定はサーバ。2026-09-14 まで TS 側の判定が Go に追随しておらず、
+    // 「誤りのある行」の判定はサーバ。2026-09-14 まで TS 側の判定が Go に追随しておらず、
     // `/mood` 単独が Web からだけ気分0で書かれていた（ADR-0503 の抜け）
     test('サーバが不正行を返したら送信せず、その行をピンクにしてエラーを上げる', async () => {
         const log: CallLog = { calls: [] }
@@ -318,7 +318,7 @@ describe('KFTL送信後のイベント', () => {
         expect(view.invalid_line_numbers.value).toEqual([1])
     })
 
-    test('引き直せなかったときだけ requested_reload_list へ1回落とす', async () => {
+    test('取得し直せなかったときだけ requested_reload_list を1回出す', async () => {
         const log: CallLog = { calls: [] }
         const api = make_api(log, {
             get_kyou: vi.fn(async () => ({ kyou_histories: [], messages: null, errors: null })),
@@ -332,14 +332,14 @@ describe('KFTL送信後のイベント', () => {
         expect(emitted(emits, 'requested_reload_list').length).toBe(1)
     })
 
-    // 送信後の引き直しはKyouの件数ぶん往復するので、その間ずっと入力欄を
+    // 送信後の再取得はKyouの件数ぶん通信するので、その間ずっと入力欄を
     // readonly のままにすると体感で数秒固まる。保存はcommitで終わっているので待たせない
-    test('引き直しの完了を待たずに入力欄のreadonlyを解除する', async () => {
+    test('再取得の完了を待たずに入力欄のreadonlyを解除する', async () => {
         const log: CallLog = { calls: [] }
         let release_get_kyou: (() => void) | null = null
         let notify_get_kyou_entered: (() => void) | null = null
         const get_kyou_gate = new Promise<void>((resolve) => { release_get_kyou = resolve })
-        // 引き直しが「始まった」時点を捉える。ここから完了までの間が観測したい区間
+        // 再取得が「始まった」時点を捉える。ここから完了までの間が観測したい区間
         const get_kyou_entered = new Promise<void>((resolve) => { notify_get_kyou_entered = resolve })
         const api = make_api(log, {
             get_kyou: vi.fn(async (req: { id: string }) => {
@@ -352,15 +352,15 @@ describe('KFTL送信後のイベント', () => {
 
         const submitting = submit_text(view, 'メモ')
         await get_kyou_entered
-        // 引き直しが飛行中のうちに、もう入力できるようになっていること
-        expect(view.is_requested_submit.value, '引き直しの完了まで入力欄がreadonlyのままになっている').toBe(false)
+        // 再取得の実行中に、もう入力できるようになっていること
+        expect(view.is_requested_submit.value, '再取得の完了まで入力欄がreadonlyのままになっている').toBe(false)
 
         release_get_kyou?.()
         await submitting
         expect(view.is_requested_submit.value).toBe(false)
     })
 
-    test('saved_kyou_by_kftl は従来どおり上がる（板ツリー/タグツリーの取り直し）', async () => {
+    test('saved_kyou_by_kftl は従来どおり上がる（ボードツリー/タグツリーの取り直し）', async () => {
         const log: CallLog = { calls: [] }
         const { view, emits } = mount_view(make_api(log))
 
@@ -369,9 +369,9 @@ describe('KFTL送信後のイベント', () => {
         expect(emitted(emits, 'saved_kyou_by_kftl').length).toBe(1)
     })
 
-    // 板・タグツリーの取り直しはこの合図で走る。引き直し（get_kyou）の完了を待ってから出すと、
+    // ボード・タグツリーの取り直しはこの合図で走る。再取得（get_kyou）の完了を待ってから出すと、
     // 保存直後に別の画面へ移ったとき新しいタグがツリーに無いまま一覧が絞られ、記録が見えない
-    test('saved_kyou_by_kftl は引き直し（get_kyou）より前に、応答の関連時刻で上がる', async () => {
+    test('saved_kyou_by_kftl は再取得（get_kyou）より前に、応答の関連時刻で上がる', async () => {
         const log: CallLog = { calls: [] }
         let saved_before_get_kyou: boolean | null = null
         const emits_holder: { emits: ReturnType<typeof vi.fn> | null } = { emits: null }
@@ -391,7 +391,7 @@ describe('KFTL送信後のイベント', () => {
 
         await submit_text(view, 'メモ')
 
-        expect(saved_before_get_kyou, '引き直しの前に saved_kyou_by_kftl が出ていない').toBe(true)
+        expect(saved_before_get_kyou, '再取得の前に saved_kyou_by_kftl が出ていない').toBe(true)
         const [time] = emitted(emits, 'saved_kyou_by_kftl')[0] as [Date]
         expect(time.getTime()).toBe(new Date('2099-01-02T03:04:05+09:00').getTime())
     })
@@ -439,21 +439,21 @@ describe('KFTLの保存マーカー', () => {
         expect(log.calls, '解析待ちの間の1文字で保存が消えている').toContain('submit_kftl_text')
     })
 
-    // 「素早く入力すると \n！\n が反応しない」の正体。
+    // 「素早く入力すると \n！\n が反応しない」の原因。
     //
-    // watch は flush:'post' なので、1回のフラッシュ窓の中で本文が2回変わると
+    // watch は flush:'post' なので、1回のフラッシュまでの間に本文が2回変わると
     // **1回しか呼ばれず、中間の値(マーカーで終わっている本文)は一度も観測されない**。
     // 行数の多いタブでは解析(get_invalid_line_indexs は行ごとに await)がメインスレッドを
-    // 掴むので、その間に打たれたキーがまとめて着地して現実に起きる。
-    // endsWith で判定している限り、この窓では末尾が既にマーカーではない。
-    test('1回のフラッシュ窓でマーカーの後ろまで打たれても保存を取りこぼさない', async () => {
+    // 占有するので、その間に打たれたキーがまとめて届いて現実に起きる。
+    // endsWith で判定している限り、このときには末尾が既にマーカーではない。
+    test('1回のフラッシュまでの間にマーカーの後ろまで打たれても保存を取りこぼさない', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
 
         view.onTextAreaBeforeInput()
         view.text_area_content.value = 'メモ\n！\n'
         view.onTextAreaInput()
-        // nextTick を挟まない = watch はまだ動いていない。ここで続きが着地する
+        // nextTick を挟まない = watch はまだ動いていない。ここで続きが届く
         view.onTextAreaBeforeInput()
         view.text_area_content.value = 'メモ\n！\nつ'
         view.onTextAreaInput()
@@ -473,7 +473,7 @@ describe('KFTLの保存マーカー', () => {
     //
     // 「マーカー行が本文の末尾か」で見ていると、この本文の末尾は空行なので
     // **打った時点では発火せず、バックスペースで最後の改行を消した瞬間に発火する**。
-    // 「IMEから順当に入力すると効かないのに、バックスペースを押すと効く」の正体。
+    // 「IMEから順当に入力すると保存されないのに、バックスペースを押すと保存される」の原因。
     test('マーカー行の後ろに空行が続いても保存が走る', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
@@ -511,10 +511,10 @@ describe('KFTLの保存マーカー', () => {
         expect(log.calls, 'バックスペースで保存が走っている').not.toContain('submit_kftl_text')
     })
 
-    // IMEでは「変換の確定」と「改行」が別々の入力として着地する。
+    // IMEでは「変換の確定」と「改行」が別々の入力として届く。
     // 確定した時点(マーカー行がまだ改行で閉じていない)では走らず、
     // 改行が入って行が確定した時点で走る
-    test('IMEの確定と改行が別々に着地しても保存が走る', async () => {
+    test('IMEの確定と改行が別々に届いても保存が走る', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
 
@@ -538,7 +538,7 @@ describe('KFTLの保存マーカー', () => {
     })
 
     // IME変換中は v-model がモデルを更新しない(Vueが composing の間 input を捨てる)。
-    // @input だけが何度も飛ぶので、印が立ったまま本文が変わらない状態が続く。
+    // @input だけが何度も飛ぶので、フラグが立ったまま本文が変わらない状態が続く。
     // ここで発火してはいけないし、確定したときに取りこぼしてもいけない
     test('IME変換中(本文が変わらない)は発火せず、確定したら発火する', async () => {
         const log: CallLog = { calls: [] }
@@ -559,7 +559,7 @@ describe('KFTLの保存マーカー', () => {
         await flush_microtasks()
         expect(log.calls, '本文が変わっていないのに保存が走っている').not.toContain('submit_kftl_text')
 
-        // 確定と改行がまとめて着地する(1回のフラッシュ窓に収まる場合)
+        // 確定と改行がまとめて届く(1回のフラッシュまでに収まる場合)
         view.onTextAreaBeforeInput()
         view.text_area_content.value = 'てすと\n！\n'
         view.onTextAreaInput()
@@ -570,7 +570,7 @@ describe('KFTLの保存マーカー', () => {
         expect(log.calls, 'IME確定で保存が走っていない').toContain('submit_kftl_text')
     })
 
-    // マーカーが1行目にある場合。前後の改行を要求する endsWith では拾えない
+    // マーカーが1行目にある場合。前後の改行を要求する endsWith では検出できない
     test('マーカーが1行目でも保存が走る', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
@@ -586,7 +586,7 @@ describe('KFTLの保存マーカー', () => {
     })
 
     // マーカーが増えていないなら「保存して」という新しい指示ではない。
-    // これが効かないと、マーカーの残った本文を1文字打つたびに保存が走る
+    // これが働かないと、マーカーの残った本文を1文字打つたびに保存が走る
     test('既にあるマーカーの後ろを編集しても再送信しない', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
@@ -666,7 +666,7 @@ describe('KFTLのタブ', () => {
 
     // 確認ダイアログは非モーダル（App.vue の .gkill-float-scrim が pointer-events: none）なので、
     // 確認中でも背後のタブバーは押せてしまう。送信対象は最初に捕まえたタブに固定する
-    test('確認の往復中にタブを切り替えても、送信対象はずれない', async () => {
+    test('確認ダイアログを開いている間にタブを切り替えても、送信対象はずれない', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
         const tabs = useKftlTabs()
@@ -684,7 +684,7 @@ describe('KFTLのタブ', () => {
         view.activate_tab(other_tab_id)
         expect(view.active_tab_id.value).toBe(target_tab_id)
 
-        // ストアを直に叩いて切り替えても、送信対象は最初のタブのまま
+        // ストアを直接呼び出して切り替えても、送信対象は最初のタブのまま
         view.activate_tab(other_tab_id)
         await view.confirm_submit()
 
@@ -693,7 +693,7 @@ describe('KFTLのタブ', () => {
     })
 
     // 確認ダイアログは共有部品(ConfirmUnknownTagDialog)なので、ブラウザバックで閉じられると
-    // cancel_submit を通らない。`closed` でロックを倒さないとタブが二度と切り替えられなくなる
+    // cancel_submit を通らない。`closed` でロックを解除しないとタブが二度と切り替えられなくなる
     test('確認をブラウザバックで閉じてもタブ操作のロックが外れる', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
@@ -749,7 +749,7 @@ describe('KFTLのタブ', () => {
     })
 
     // テンプレートは textarea の @input を起こさないので、保存マーカーの自動送信を
-    // watch の印（user_input_tab_id）だけに任せると発火しない
+    // watch のフラグ（user_input_tab_id）だけに任せると発火しない
     test('保存マーカーで終わるテンプレートを選ぶと保存が走る', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
@@ -775,7 +775,7 @@ describe('KFTLのタブ', () => {
     })
 
     // 判定を watch 経由に戻すと、watch の `new_value === old_value` 早期returnで
-    // ここだけが黙って落ちる。差し戻しによる静かな再発を止めるための見張り
+    // この場合だけ、エラーも出ずに保存されなくなる。元に戻したときに気づかないまま再発するのを防ぐためのテスト
     test('貼る前のタブの本文がテンプレートと同じでも保存が走る', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
@@ -835,7 +835,7 @@ describe('KFTLを複数のウィンドウで開く', () => {
         await nextTick()
 
         expect(tabs.tabs.value.map(tab => tab.id)).toEqual([first_tab_id])
-        expect(second_window.view.active_tab_id.value, 'タブが宙に浮いた').toBe(first_tab_id)
+        expect(second_window.view.active_tab_id.value, '選択中のタブがどこにも無くなった').toBe(first_tab_id)
         expect(second_window.view.text_area_content.value).toBe('')
     })
 
@@ -857,7 +857,7 @@ describe('KFTLを複数のウィンドウで開く', () => {
     })
 
     // is_requested_submit はビューごとなので、これだけではウィンドウをまたいだ二重送信を防げない。
-    // KFTLはtxで束ねて送るので、二重送信するとKyouが丸ごと重複登録される
+    // KFTLはtxでまとめて送るので、二重送信するとKyouが丸ごと重複登録される
     test('同じタブを2枚のウィンドウが同時に保存しても登録は1回', async () => {
         const log: CallLog = { calls: [] }
         const api = make_api(log)
@@ -889,34 +889,34 @@ describe('KFTLを複数のウィンドウで開く', () => {
 // サーバの Go 実装だけが持つ（ADR-0507）。対のテストは kftl_mirekyou_test.go / kftl_nlog_test.go /
 // handle_submit_kftl_text_test.go。ここではサーバの解析結果（tags / mi_board_names）から確認が出ることだけを見る。
 describe('サーバの解析結果からの確認', () => {
-    test('まだ無い板名なら送信前に確認を出して保存しない', async () => {
+    test('まだ無いボード名なら送信前に確認を出して保存しない', async () => {
         const log: CallLog = { calls: [] }
         const api = make_api(log, {
             parse_kftl_text: vi.fn(async () => {
                 log.calls.push('parse_kftl_text')
-                return { messages: null, errors: null, invalid_lines: [], tags: [], mi_board_names: ['まだ無い板'], record_count: 1 }
+                return { messages: null, errors: null, invalid_lines: [], tags: [], mi_board_names: ['まだ無いボード'], record_count: 1 }
             }),
         })
         const { view } = mount_view(api)
 
-        view.text_area_content.value = 'ーみ\nタスク\nまだ無い板'
+        view.text_area_content.value = 'ーみ\nタスク\nまだ無いボード'
         await view.submit()
 
-        expect(view.unknown_mi_boards.value).toEqual(['まだ無い板'])
+        expect(view.unknown_mi_boards.value).toEqual(['まだ無いボード'])
         expect(log.calls).not.toContain('submit_kftl_text')
     })
 
-    test('板名の確認を通すと送信される', async () => {
+    test('ボード名の確認を通すと送信される', async () => {
         const log: CallLog = { calls: [] }
         const api = make_api(log, {
             parse_kftl_text: vi.fn(async () => {
                 log.calls.push('parse_kftl_text')
-                return { messages: null, errors: null, invalid_lines: [], tags: [], mi_board_names: ['まだ無い板'], record_count: 1 }
+                return { messages: null, errors: null, invalid_lines: [], tags: [], mi_board_names: ['まだ無いボード'], record_count: 1 }
             }),
         })
         const { view, emits } = mount_view(api)
 
-        view.text_area_content.value = 'ーみ\nタスク\nまだ無い板'
+        view.text_area_content.value = 'ーみ\nタスク\nまだ無いボード'
         await view.submit()
         await view.confirm_mi_board_submit()
 
@@ -924,11 +924,11 @@ describe('サーバの解析結果からの確認', () => {
         expect(emitted(emits, 'registered_kyou').length).toBe(1)
     })
 
-    test('知らないタグはサーバの tags から拾って確認を出す', async () => {
+    test('未登録のタグはサーバの tags から取り出して確認を出す', async () => {
         const log: CallLog = { calls: [] }
         const { view } = mount_view(make_api(log))
 
-        view.text_area_content.value = 'メモ\n。知らないタグ'
+        view.text_area_content.value = 'メモ\n。未登録のタグ'
         await view.submit()
 
         expect(view.is_confirm_unknown_tag_open.value).toBe(true)
@@ -936,9 +936,9 @@ describe('サーバの解析結果からの確認', () => {
     })
 })
 
-describe('おかしな行の表示', () => {
-    // 判定はサーバなので、打鍵のたびに投げず、止まってから1回だけ投げる
-    test('打鍵が止まってから1回だけ解析を投げ、行番号を添字に直してピンクにする', async () => {
+describe('誤りのある行の表示', () => {
+    // 判定はサーバなので、キー入力のたびに送らず、止まってから1回だけ送る
+    test('打鍵が止まってから1回だけ解析を依頼し、行番号を添字に直してピンクにする', async () => {
         vi.useFakeTimers()
         try {
             const log: CallLog = { calls: [] }
@@ -961,12 +961,12 @@ describe('おかしな行の表示', () => {
             await nextTick()
             view.text_area_content.value = 'メモ\n、\n/mood'
             await nextTick()
-            // デバウンスの途中では投げない
+            // デバウンスの途中では送らない
             await vi.advanceTimersByTimeAsync(100)
             expect(log.calls.filter(call => call === 'parse_kftl_text').length).toBe(before)
 
             await vi.advanceTimersByTimeAsync(400)
-            expect(log.calls.filter(call => call === 'parse_kftl_text').length, '3回の打鍵で1回だけ投げる').toBe(before + 1)
+            expect(log.calls.filter(call => call === 'parse_kftl_text').length, '3回の打鍵で1回だけ送る').toBe(before + 1)
             expect(view.invalid_line_numbers.value).toEqual([2])
         } finally {
             vi.useRealTimers()
@@ -1003,20 +1003,20 @@ describe('おかしな行の表示', () => {
         }
     })
 
-    // 以前はどこでも pink で、ダークテーマの帯（明るい灰色）とライトテーマ全体では読めなかった。
-    // 下地は use-kftl-view.ts の line_label_styles の watch が塗る4通り（帯の無い行は v-theme の background）
+    // 以前はどこでも pink で、ダークテーマの灰色の背景（明るい灰色）とライトテーマ全体では読めなかった。
+    // 下地は use-kftl-view.ts の line_label_styles の watch が塗る4通り（灰色の背景の無い行は v-theme の background）
     test.each([
         { theme: 'ライト', use_dark_theme: false, is_on_gray_band: false, background: '#ffffff' },
         { theme: 'ライト', use_dark_theme: false, is_on_gray_band: true, background: '#f0f0f0' },
         { theme: 'ダーク', use_dark_theme: true, is_on_gray_band: false, background: '#212121' },
         { theme: 'ダーク', use_dark_theme: true, is_on_gray_band: true, background: '#C0C0C0' },
-    ])('おかしな行の文字色は $theme テーマ・帯=$is_on_gray_band の下地でコントラスト比 4.5 以上', ({ use_dark_theme, is_on_gray_band, background }) => {
+    ])('誤りのある行の文字色は $theme テーマ・灰色の背景=$is_on_gray_band の背景色でコントラスト比 4.5 以上', ({ use_dark_theme, is_on_gray_band, background }) => {
         const color = invalid_line_label_color(use_dark_theme, is_on_gray_band)
         expect(contrast_ratio(color, background), `${color} on ${background}`).toBeGreaterThanOrEqual(4.5)
     })
 
-    // 再読込の直後は設定が届く前（既定のライト）で塗られる。テーマを見ていないと、
-    // ダークテーマでも帯と不正行がライト用の色のまま次の打鍵まで残っていた
+    // 再読込の直後は設定が届く前（デフォルトのライト）で塗られる。テーマを見ていないと、
+    // ダークテーマでも灰色の背景と不正行がライト用の色のまま次の打鍵まで残っていた
     test('設定が後から届いてダークテーマになったら、行ラベルを塗り直す', async () => {
         const light_config = new ApplicationConfig()
         light_config.is_loaded = true
@@ -1053,7 +1053,7 @@ describe('おかしな行の表示', () => {
             dark_config.use_dark_theme = true
             props.application_config = dark_config
             await flush_microtasks()
-            expect(view!.line_label_styles.value.map(style => style['background-color']), '2行目が帯').toEqual(['', '#C0C0C0'])
+            expect(view!.line_label_styles.value.map(style => style['background-color']), '2行目が灰色の背景').toEqual(['', '#C0C0C0'])
             expect(view!.line_label_styles.value.map(style => style.color)).toEqual(['#FFC0CB', '#8B0000'])
         } finally {
             app.unmount()
@@ -1078,8 +1078,8 @@ function contrast_ratio(foreground: string, background: string): number {
 
 describe('内容が空のメモ（ADR-0508）', () => {
     // サーバは空のメモを「内容がないメモ」の入力エラーにするので、打鍵のたびの解析へ空の本文を
-    // 投げると新しい空のタブの1行目が常にピンクになる。空白だけなら聞かずにピンクを消す
-    test('本文が空白だけならサーバへ解析を投げず、ピンクも出さない', async () => {
+    // 送ると新しい空のタブの1行目が常にピンクになる。空白だけなら聞かずにピンクを消す
+    test('本文が空白だけならサーバへ解析を依頼せず、ピンクも出さない', async () => {
         vi.useFakeTimers()
         try {
             const log: CallLog = { calls: [] }
@@ -1100,7 +1100,7 @@ describe('内容が空のメモ（ADR-0508）', () => {
             view.text_area_content.value = '\n \n'
             await nextTick()
             await vi.advanceTimersByTimeAsync(500)
-            expect(log.calls.filter(call => call === 'parse_kftl_text').length, '空白だけの本文は投げない').toBe(before)
+            expect(log.calls.filter(call => call === 'parse_kftl_text').length, '空白だけの本文は送らない').toBe(before)
             expect(view.invalid_line_numbers.value).toEqual([])
         } finally {
             vi.useRealTimers()
@@ -1131,7 +1131,7 @@ describe('内容が空のメモ（ADR-0508）', () => {
     })
 
     // 確認ダイアログの隙に別のウィンドウが同じタブを保存して閉じた場合。消えたタブの本文は "" なので、
-    // そのまま送るとサーバの「内容がないメモ」が出る。閉じたタブは黙って見送る
+    // そのまま送るとサーバの「内容がないメモ」が出る。閉じたタブはエラーを出さずに何もしない
     test('確認中に別のウィンドウが閉じたタブへの再入は何も送らず、エラーも上げない', async () => {
         const log: CallLog = { calls: [] }
         const api = make_api(log)
@@ -1139,8 +1139,8 @@ describe('内容が空のメモ（ADR-0508）', () => {
         const tabs = useKftlTabs()
         const tab_id = view.active_tab_id.value
 
-        // 知らないタグで確認を開き、送信対象タブを持ち越させる
-        view.text_area_content.value = 'メモ\n。知らないタグ'
+        // 未登録のタグで確認を開き、送信対象タブを持ち越させる
+        view.text_area_content.value = 'メモ\n。未登録のタグ'
         await view.submit()
         expect(view.is_confirm_unknown_tag_open.value, '前提: 確認が開いている').toBe(true)
         const calls_before = log.calls.length

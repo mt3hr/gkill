@@ -1,12 +1,12 @@
 /**
  * rykv / mi のサイドバーで、見出しの「記録保存場所」「タグ」のチェックを外したときの検索条件。
  *
- * 固定する不変条件:
+ * 固定する条件:
  * - 見出しを外すと、その節では絞らない（`reps: null` / `tags: null`）。ツリーで選んでいるものは条件に入れない
  * - 付け直したら、ツリーの選択でまた絞る
- * - 付け直したときにツリーで何も選んでいなければ（外した状態で開いた列など）、0件にせず既定へ戻す（節の「クリア」と同じ）
+ * - 付け直したときにツリーで何も選んでいなければ（外した状態で開いた列など）、0件にせずデフォルトへ戻す（節の「クリア」と同じ）
  *
- * 子ビューはテンプレート ref に fake を差して、generate_query が呼ぶ getter だけを生やす。
+ * 子ビューはテンプレート ref にモックを入れて、generate_query が呼ぶ getter だけを用意する。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -123,11 +123,11 @@ describe('rykv のサイドバー: 見出しの「記録保存場所」「タグ
         expect(queries[1].reps).toBeNull()
     })
 
-    test('付け直したときに何も選んでいなければ、0件にせず既定へ戻す（節の「クリア」と同じ）', () => {
+    test('付け直したときに何も選んでいなければ、0件にせずデフォルトへ戻す（節の「クリア」と同じ）', () => {
         const { view, emitted, tag_state, rep_state, tag_query, rep_query } = create_rykv_view()
         tag_state.tags = []
         view.onTagQueryRequestUpdateUseTag(true)
-        expect(tag_query.update_check, '既定のチェックをツリーへ書き戻す').toHaveBeenCalledTimes(1)
+        expect(tag_query.update_check, 'デフォルトのチェックをツリーへ書き戻す').toHaveBeenCalledTimes(1)
 
         rep_state.reps = []
         view.onRepQueryRequestUpdateUseRep(true)
@@ -135,8 +135,8 @@ describe('rykv のサイドバー: 見出しの「記録保存場所」「タグ
 
         const queries = updated_queries(emitted)
         expect(queries).toHaveLength(2)
-        expect(queries[0].tags, '既定の条件のタグ（非 null）').not.toBeNull()
-        expect(queries[1].reps, '既定の条件の記録保存場所（非 null）').not.toBeNull()
+        expect(queries[0].tags, 'デフォルトの条件のタグ（非 null）').not.toBeNull()
+        expect(queries[1].reps, 'デフォルトの条件の記録保存場所（非 null）').not.toBeNull()
     })
 })
 
@@ -148,7 +148,7 @@ describe('mi のサイドバー: 見出しの「タグ」を外す', () => {
         expect(view.generate_query('column-1').tags).toBeNull()
     })
 
-    test('付け直したときに何も選んでいなければ既定へ戻す', () => {
+    test('付け直したときに何も選んでいなければデフォルトへ戻す', () => {
         const { view, emitted, tag_state, tag_query } = create_mi_view()
         tag_state.tags = []
         view.onTagQueryRequestUpdateUseTag(true)

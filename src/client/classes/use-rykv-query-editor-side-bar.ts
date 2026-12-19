@@ -35,10 +35,10 @@ export function useRykvQueryEditorSideBar(options: {
     // ── Computed ──
     // 共有フッタ（共有・共有管理）を実際に描くか。
     // **出力 HTML では出さない。** 渡した相手のサーバではないので共有リンクは作れず、
-    // 共有管理の一覧も引けない（API は焼き込みを読む実装で上書きされている）。
-    // 設定の is_show_share_footer は焼き込んだ設定から来るので、出力した本人が
+    // 共有管理の一覧も取得できない（API は埋め込みを読む実装で上書きされている）。
+    // 設定の is_show_share_footer は埋め込んだ設定から来るので、出力した本人が
     // 「共有フッターを表示」を有効にしていると出力 HTML にも出てしまう。
-    // **ヘッダ帯の高さもこの条件で決めること。** 描画だけ止めると1段ぶんの空白が残る
+    // **ヘッダの高さもこの条件で決めること。** 描画だけ止めると1行ぶんの空白が残る
     const is_show_share_footer = computed(() =>
         props.application_config.is_show_share_footer && !props.application_config.for_export_kyou)
     const header_margin = computed(() => is_show_share_footer.value ? 12 : 6)
@@ -60,7 +60,7 @@ export function useRykvQueryEditorSideBar(options: {
     // 「設定が来た」を表していたのは immediate の付いていない
     // application_config watch から emit する子がいるという偶然だった。
     // 画面の初期化は use-rykv-view.ts が application_config.is_loaded を
-    // 直接 watch して起こすので、集約もイベントも不要になった。
+    // 直接 watch して動き始めるので、集約もイベントも不要になった。
     const inited_sidebar_header_for_query_sidebar = ref(true)
     const inited_keyword_query_for_query_sidebar = ref(true)
     const inited_timeis_query_for_query_sidebar = ref(false)
@@ -97,10 +97,10 @@ export function useRykvQueryEditorSideBar(options: {
 
     function emits_current_query(): void {
         const current_query = generate_query(query.value.query_id)
-        // フォーカス切替等でfind_kyou_queryを差し替えると、子ビューのprops同期の残響が
+        // フォーカス切替等でfind_kyou_queryを差し替えると、子ビューのprops同期の直後に発生する余分なイベントが
         // このハンドラへ機械的に届く(1tickより遅れて来るのでタイミングでは抑止できない)。
         // 機械的な発火は再生成結果が同期済みクエリと同値になるので、値比較で捨てる。
-        // これを外すと「検索中の列をクリック→飛行中の検索がabortされ最初からやり直し」が再発する
+        // これを外すと「検索中の列をクリック→実行中の検索が中断され最初からやり直し」が再発する
         if (deep_equals(current_query, query.value)) {
             return
         }
@@ -115,10 +115,10 @@ export function useRykvQueryEditorSideBar(options: {
 
         find_query.is_focus_kyou_in_list_view = props.find_kyou_query ? props.find_kyou_query.is_focus_kyou_in_list_view : false
         find_query.is_image_only = query.value.is_image_only
-        // Mi射影フラグはサイドバーにUIが無いので列のクエリから引き継ぐ。
-        // 以前は5つともtrue固定で、既定列(create のみ)と必ず不一致になり、
-        // 「無変更の再生成をdeep_equalsで吸収する」安全網が一度も効かなかった。
-        // ??の既定値はFindKyouQueryコンストラクタと同値にする
+        // Miのどの種類の行を出すかのフラグはサイドバーにUIが無いので列のクエリから引き継ぐ。
+        // 以前は5つともtrue固定で、デフォルト列(create のみ)と必ず不一致になり、
+        // 「無変更の再生成をdeep_equalsで無視する」処理が一度も働かなかった。
+        // ??のデフォルト値はFindKyouQueryコンストラクタと同値にする
         find_query.include_create_mi = props.find_kyou_query?.include_create_mi ?? true
         find_query.include_check_mi = props.find_kyou_query?.include_check_mi ?? false
         find_query.include_limit_mi = props.find_kyou_query?.include_limit_mi ?? false
@@ -304,7 +304,7 @@ export function useRykvQueryEditorSideBar(options: {
         emits('updated_query', find_query)
     }
 
-    // 保存済み検索条件をサイドバーへ適用する（手で編集したのと同じ扱い。
+    // 保存済み検索条件をサイドバーへ適用する（手動で編集したのと同じ扱い。
     // ホットリロードONなら親が自動検索し、OFFなら検索ボタンで実行される）。
     // query_id は列の恒久IDなので、保存条件のものは使わず必ず現在の列のIDを維持する
     async function apply_saved_query(item: SavedFindQueryItem): Promise<void> {
@@ -345,7 +345,7 @@ export function useRykvQueryEditorSideBar(options: {
         if (is_by_user) emits_current_query()
     }
 
-    // 見出しの「記録保存場所」を外す/付ける。付け直したときに何も選んでいなければ、0件にせず既定へ戻す（クリアと同じ）
+    // 見出しの「記録保存場所」を外す/付ける。付け直したときに何も選んでいなければ、0件にせずデフォルトへ戻す（クリアと同じ）
     function onRepQueryRequestUpdateUseRep(use_rep: boolean): void {
         if (use_rep && (rep_query.value?.get_checked_reps() ?? []).length === 0) {
             emits_cleard_rep_query()
@@ -355,7 +355,7 @@ export function useRykvQueryEditorSideBar(options: {
     }
 
     // 見出しの「タグ」を外す/付ける。付け直したときにツリーで何も選んでいなければ（外した状態で開いた列など）、
-    // 0件にせず既定のチェックへ戻す（クリアと同じ）
+    // 0件にせずデフォルトのチェックへ戻す（クリアと同じ）
     function onTagQueryRequestUpdateUseTag(use_tag: boolean): void {
         if (use_tag && (tag_query.value?.get_tags() ?? []).length === 0) {
             emits_cleard_tag_query()

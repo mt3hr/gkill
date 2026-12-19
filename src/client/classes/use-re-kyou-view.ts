@@ -27,7 +27,7 @@ export function useReKyouView(options: {
     // 参照先が見つからなかったか。終端状態として持たないと、
     // 中身の入らないKyouViewが読み込み中表示のまま止まってしまう
     const is_target_not_found: Ref<boolean> = ref(false)
-    // 取得済みのtarget_id。仮想スクロールで行を使い回すときに同じ参照先を引き直さないために持つ
+    // 取得済みのtarget_id。仮想スクロールで行を使い回すときに同じ参照先を取り直さないために持つ
     let loaded_target_id = ''
 
     // ── Watchers ──
@@ -37,7 +37,7 @@ export function useReKyouView(options: {
     // ── Business logic ──
     // force: 参照先が更新された通知(requested_reload_kyou / updated_kyou)を受けたときだけ true。
     // 参照先にタグが付いてもReKyou側のupdate_timeも参照先のupdate_timeも動かないので、
-    // 「古くなった」をローカルに判定する材料が無い。明示的に引き直すしかない
+    // 「古くなった」をローカルに判定する材料が無い。明示的に取り直すしかない
     async function get_target_kyou(force = false) {
         // target_idが空だと下の使い回しガード(初期値'')に引っかかってリクエストすら飛ばず、
         // 中身の入らないKyouViewが読み込み中表示のまま止まる。見つからなかった扱いにして終端させる
@@ -45,8 +45,8 @@ export function useReKyouView(options: {
             is_target_not_found.value = true
             return
         }
-        // 仮想スクロールの行使い回しでpropsだけ差し替わることがある。参照先が同じなら引き直さない。
-        // ここを外すとスクロール中に行数ぶんget_kyouが飛ぶので、forceのときだけ通す
+        // 仮想スクロールの行使い回しでpropsだけ差し替わることがある。参照先が同じなら取り直さない。
+        // ここを外すとスクロール中に行数ぶんget_kyouが送られるので、forceのときだけ通す
         if (!force && loaded_target_id === props.rekyou.target_id) {
             return
         }
@@ -64,7 +64,7 @@ export function useReKyouView(options: {
         }
         if (res.errors && res.errors.length !== 0) {
             is_target_not_found.value = true
-            // 一覧では行数ぶんスナックバーが出てしまうので、行では黙って諦める
+            // 一覧では行数ぶんスナックバーが出てしまうので、行ではエラーを出さずにあきらめる
             if (!is_row.value) {
                 emits('received_errors', res.errors)
             }
@@ -95,8 +95,8 @@ export function useReKyouView(options: {
     get_target_kyou()
 
     // ── Event relay objects ──
-    // 参照先のタグ等が変わっても、このReKyou行が抱えている target_kyou は
-    // 使い回しガードのせいで引き直されない。対象idが一致したときだけ強制的に引き直す
+    // 参照先のタグ等が変わっても、このReKyou行が保持している target_kyou は
+    // 使い回しガードのせいで取り直されない。対象idが一致したときだけ強制的に取り直す
     const crudRelayHandlers = build_kyou_view_relay(emits, {
         'requested_reload_kyou': (kyou: Kyou) => {
             if (kyou.id === props.rekyou.target_id) {

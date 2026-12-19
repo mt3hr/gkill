@@ -31,16 +31,16 @@ import type { Text } from '@/classes/datas/text'
 import type { Notification } from '@/classes/datas/notification'
 
 /**
- * rykv の「列」の機構。検索・列の復元・サイドバー連携・詳細ペイン・集計・マップ・
+ * rykv の「列」の処理。検索・列の復元・サイドバー連携・詳細ペイン・集計・マップ・
  * 件数カレンダー・画面間の変更通知を持つ。
  *
- * **モードを知らない。** 通常の rykv（use-rykv-view）と HTML 出力
- * （exported-rykv-view）の2つのラッパがこれをホストし、「何ができるか」を
- * props へリテラルで渡す。以前はこの機構とラッパの持ち物（アプリバー・編集系の
+ * **どのモードで使われているかを判定しない。** 通常の rykv（use-rykv-view）と HTML 出力
+ * （exported-rykv-view）の2つの外側のビューがこれをホストし、「何ができるか」を
+ * props へリテラルで渡す。以前はこの処理と外側のビューの持ち物（アプリバー・編集系の
  * ダイアログ群・FAB・ヘルプ）が1つのビューに同居し、モードの分岐が
  * テンプレートに散っていた。
  *
- * 共有ページはこれも使わない —— 共有は列の機構を一切使わないので
+ * 共有ページはこれも使わない —— 共有は列の処理を一切使わないので
  * use-shared-rykv-view が別実装になっている。
  *
  * **mi の対になる実装は use-mi-columns.ts（コピー由来の対称実装。修正は必ず両方へ）。**
@@ -88,7 +88,7 @@ export function useRykvColumns(options: {
     const is_loading: Ref<boolean> = ref(true)
     const inited = ref(false)
     const is_restoring_columns = ref(false) // 保存済み列の初期検索がまだ走っている。表示制御には使わない
-    const running_search_count = ref(0) // 飛行中の検索の本数。準備完了信号にだけ使う
+    const running_search_count = ref(0) // 実行中の検索の本数。準備完了の判定にだけ使う
     const received_init_request = ref(false)
 
     const skip_search_this_tick = ref(false)
@@ -111,7 +111,7 @@ export function useRykvColumns(options: {
         inited.value && !is_restoring_columns.value && running_search_count.value === 0)
 
     // ── 詳細ペインの寸法 ──
-    // 共有された rykv（shared-rykv-view）と同じ計算を使う。計算の正本は composable 側
+    // 共有された rykv（shared-rykv-view）と同じ計算を使う。計算の定義元は composable 側
     const {
         kyou_detail_view_element,
         kyou_detail_view_width,
@@ -125,13 +125,13 @@ export function useRykvColumns(options: {
         app_content_height: () => props.app_content_height.valueOf(),
         app_content_width: () => props.app_content_width.valueOf(),
     })
-    // 読み込み中オーバーレイの幅。寸法の正本は use-rykv-detail-pane-metrics.ts で、
+    // 読み込み中オーバーレイの幅。寸法の定義元は use-rykv-detail-pane-metrics.ts で、
     // これだけは is_loading を見るのでここに置く（mi の use-mi-columns.ts と対）
     const overlay_target_min_width_px = computed(() => is_loading.value ? app_content_width_px.value : '0px')
 
     // ── Watchers ──
     onBeforeUnmount(() => {
-        // 飛行中の検索を止める。ポート(rudbeckia)ではこのビューごと閉じられるので、
+        // 実行中の検索を止める。ポート(rudbeckia)ではこのビューごと閉じられるので、
         // 放っておくと閉じたウィンドウぶんの数十万件の取得が最後まで走る
         for (const abort_controller of abort_controllers.values()) {
             abort_controller.abort()
@@ -176,7 +176,7 @@ export function useRykvColumns(options: {
     // 以前はサイドバーの @inited を起動条件にしていたが、あれは子ビューの
     // 「その節が描けた」の集約でしかない。設定の到着を表していたのは
     // 「immediateの付いていない application_config watch から emit する子がいる」
-    // という偶然で、mi では実質 CalendarQuery 1つが律速していた(しかもその節は
+    // という偶然で、mi では実質 CalendarQuery 1つの完了待ちになっていた(しかもその節は
     // application_config のフィールドを1つも読まない)。
     // immediate は「setup時点で既にロード済み」の将来ケースへの保険
     watch(() => props.application_config.is_loaded, (is_loaded: boolean) => {
@@ -203,9 +203,9 @@ export function useRykvColumns(options: {
     // updated_queryを発火しうるので、差し替えを行うfnをこれで包んで1回分だけ検索を抑止する。
     // 抑止解除のnextTickは「fnのリアクティブ書き込みでflushが予約された後」に登録すること。
     // 書き込みより先に登録すると、VueのnextTickはresolvedPromiseへ直結し、
-    // 解除がウォッチャflushより先に走って抑止が一度も効かない(マイクロタスクはFIFO)。
+    // 解除がウォッチャflushより先に走って抑止が一度も働かない(マイクロタスクはFIFO)。
     // コールバック式はこの登録順を構造的に保証する。
-    // 立てっぱなしにするとユーザの次の編集を黙殺するため、必ずnextTickで倒す
+    // true のままにするとユーザの次の編集を無視してしまうため、必ずnextTickで false に戻す
     function run_with_sidebar_search_suppressed(fn: () => void): void {
         skip_search_this_tick.value = true
         fn()
@@ -233,7 +233,7 @@ export function useRykvColumns(options: {
         const seq = ++dnote_reload_seq.value
         update_focused_kyous_list(column_index)
 
-        // Dnoteはv-ifでマウントされるのでrefが生えるまで1tick待つ
+        // Dnoteはv-ifでマウントされるのでrefが使えるようになるまで1tick待つ
         await nextTick()
         if (seq !== dnote_reload_seq.value) {
             return
@@ -278,7 +278,7 @@ export function useRykvColumns(options: {
             update_focused_kyous_list(index)
         }
         if (is_column_changed) {
-            // 同じ列内の連続クリックでは重い再集計を走らせない
+            // 同じ列内の連続クリックでは重い再集計を実行しない
             reload_dnote_for_column(index)
         }
     }
@@ -293,7 +293,7 @@ export function useRykvColumns(options: {
     /**
      * 一覧から取り除くだけ。**emit を含めないこと** ―― ポート(rudbeckia)の
      * 変更通知はこの関数を直接呼ぶので、ここで emit するとホストが再 publish して
-     * 通知が無限に往復する
+     * 通知のやり取りが無限に続く
      */
     function apply_deleted_kyou(deleted_kyou: Kyou): void {
         remove_kyou_from_multi_column_lists(match_kyous_list.value, deleted_kyou.id)
@@ -308,7 +308,7 @@ export function useRykvColumns(options: {
         emits('deleted_kyou', deleted_kyou)
     }
 
-    // 対象の Kyou が載っている列の検索条件を、Mi の引き直し用に整えて返す。
+    // 対象の Kyou が載っている列の検索条件を、Mi の再取得用に整えて返す。
     // focused_kyou と opened_dialogs は自分がどの列由来か知らないので、
     // 列を総当たりして最初に見つかったものを使う。
     //
@@ -316,8 +316,8 @@ export function useRykvColumns(options: {
     // あちらは列のクエリが最初から Mi 用なので、そのまま返して data_type も取らない。
     // rykv の列のクエリは for_mi=false なので、ここで build_mi_reload_query を通す。
     function find_reload_query_for(kyou_id: string, data_type: string): FindKyouQuery | undefined {
-        // ダイアログを開くたび・フォーカスKyouを引き直すたびに列を総当たりするので、
-        // 生の配列を読む(リアクティブProxy越しだと1要素ごとにProxyを作ることになる)。
+        // ダイアログを開くたび・フォーカスKyouを取り直すたびに列を総当たりするので、
+        // 元の配列を読む(リアクティブProxy越しだと1要素ごとにProxyを作ることになる)。
         for (let i = 0; i < match_kyous_list.value.length; i++) {
             const raw_list = toRaw(match_kyous_list.value[i])
             for (let j = 0; j < raw_list.length; j++) {
@@ -330,18 +330,18 @@ export function useRykvColumns(options: {
     }
 
     /**
-     * @param requested_at 引き直しの合流キー。ポートの変更通知から呼ぶときは
-     *   **発生元が採番した値**を渡す。渡さないとここで採番され、
-     *   kyou-reload.ts の合流が成立せず画面の枚数ぶん往復する
+     * @param requested_at 再取得を1回にまとめるためのキー。ポートの変更通知から呼ぶときは
+     *   **発生元が作った値**を渡す。渡さないとここで新しい値になり、
+     *   kyou-reload.ts で1回にまとめられず画面の枚数ぶん通信する
      */
     async function reload_kyou(kyou: Kyou, requested_at_arg?: number): Promise<void> {
-        // 列・focused・開いているダイアログは同じ更新を受けて独立に引き直す。
-        // 同じ値を渡して1往復に合流させる（渡さないと系統ごとに往復が増える）
+        // 列・focused・開いているダイアログは同じ更新を受けて独立に取り直す。
+        // 同じ値を渡して1回の通信にまとめる（渡さないと系統ごとに通信が増える）
         const requested_at = requested_at_arg ?? new_reload_batch();
         // 列・ダイアログは**同期のループで全部呼び出してから**まとめて待つ。
-        // refresh_kyou は最初の await より前に飛行中の表へ登録するので、同じ tick で呼べば
-        // 2本目以降が同じ往復に合流する。1本ずつ await すると先発が決着して表から消えたあとに
-        // 次が始まり、対象が載っている列の数だけ（ダイアログの枚数だけ）フルの引き直しが走る
+        // refresh_kyou は最初の await より前に実行中の一覧へ登録するので、同じ tick で呼べば
+        // 2本目以降が同じ通信にまとまる。1本ずつ await すると最初の1本が終わって一覧から消えたあとに
+        // 次が始まり、対象が載っている列の数だけ（ダイアログの枚数だけ）フルの再取得が走る
         (async (): Promise<void> => {
             const column_reloads = new Array<Promise<void>>()
             for (let i = 0; i < match_kyous_list.value.length; i++) {
@@ -350,21 +350,21 @@ export function useRykvColumns(options: {
                 if (!column_query || !target_list) {
                     continue
                 }
-                // replace は渡さない = refresh_kyou_in_list の既定の in-place splice に任せる。
+                // replace は渡さない = refresh_kyou_in_list のデフォルトの in-place splice に任せる。
                 //
                 // 以前は replace で `current_list.map(...)` の結果を
                 // match_kyous_list.value[index] へ代入していた。これは
                 //  (1) 1行の更新のために数十万件の配列を2回作り直し
                 //      (refresh_kyou_in_list 側の `[...list]` と、このmapの分)、
                 //  (2) focused_kyous_list(= match_kyous_list[focused_column_index] への
-                //      エイリアス)を黙って切る。切れると件数カレンダーとDnoteが
-                //      フォーカス列に追随しなくなる。
+                //      エイリアス)をエラーも出ずに切れた状態にする。切れると件数カレンダーとDnoteが
+                //      フォーカス列の内容に合わなくなる。
                 // in-place なら参照が保たれるので、規約スキル（.claude/skills/gkill-client-columns/SKILL.md）の
-                // 局所挿入節と同じ約束を守れる。
+                // 「記録の追加は再検索せず」の項目と同じ決まりを守れる。
                 //
-                // 「await中に列が差し替わる」ケースも in-place のほうが素直に正しい。
+                // 「await中に列が差し替わる」ケースも in-place のほうが自然に正しく動く。
                 // 列が再検索されていれば match_kyous_list[i] は別の配列になっており、
-                // ここで掴んでいる target_list は誰も見ていないので書いても無害。
+                // ここで保持している target_list は誰も見ていないので書いても無害。
                 // 書き戻す位置は refresh_kyou_in_list が await のあとにidで取り直す。
                 column_reloads.push(refresh_kyou_in_list(target_list, kyou, {
                     requested_at: requested_at,
@@ -390,7 +390,7 @@ export function useRykvColumns(options: {
                 if (!refreshed) {
                     return
                 }
-                // await中にダイアログの開閉で並びが変わりうるので、書き戻し先はIDで引き直す。
+                // await中にダイアログの開閉で並びが変わりうるので、書き戻し先はIDで取り直す。
                 // 位置のまま書くと別のダイアログのkyouを差し替えてしまう
                 const current_index = opened_dialogs.value.findIndex(dialog => dialog.id === target_dialog.id)
                 if (current_index === -1) {
@@ -406,7 +406,7 @@ export function useRykvColumns(options: {
         return search(column_index, querys.value[column_index], true, false, true)
     }
 
-    // 追加した記録をその場で差し込めなかった列があるとき、再読込を促す（ADR-0424）。
+    // 追加した記録をその場で挿入できなかった列があるとき、再読込を促す（ADR-0424）。
     // **列を再検索しない** ―― 記録を1件足すたびに列ぶんのフル検索が走り、一覧が空になって待たされる。
     // 再読込は利用者が列の再読込ボタン・検索ボタンで行う
     function notify_reload_needed(): void {
@@ -416,10 +416,10 @@ export function useRykvColumns(options: {
         }
     }
 
-    // 追加されたKyouは再検索せず、各列の正しい位置へ差し込む。
+    // 追加されたKyouは再検索せず、各列の正しい位置へ挿入する。
     // 再検索するとヒット集合もスクロール位置も変わるし、KyouListViewは
     // 配列参照の差し替えでフル再描画する(reload_kyou と同じ理由)
-    // onRegisteredKyou は使わない。中継ハンドラ側で requested_at を採番して
+    // onRegisteredKyou は使わない。中継ハンドラ側で requested_at の値を作って
     // insert_registered_kyou を直接呼び、同じ値を変更通知にも載せる
     const { insert_registered_kyou } = useRegisteredKyouLocalInsert({
         querys: querys,
@@ -433,13 +433,13 @@ export function useRykvColumns(options: {
             if (is_show_kyou_count_calendar.value || is_show_dnote.value) {
                 update_focused_kyous_list(column_index)
             }
-            // Dnoteは命令的にreloadするので、配列を触っただけでは追随しない
+            // Dnoteは命令的にreloadするので、配列を変更しただけでは更新されない
             reload_dnote_for_column(column_index)
         },
     })
 
     // 利用者がその場で作った新しいタグを、開いている列の検索条件へ足す。
-    // 既定クエリは「絞らない」を tags の列挙として物質化するので、
+    // デフォルトクエリは「絞らない」を tags の具体的な一覧にして保存するので、
     // タグが1つも無い時期に作られた列は tags = ["no tags"] で凍り、
     // **タグを付けて追加した記録が追加直後に一覧から消える**（エラーも警告も出ない）
     const { onRegisteredTag: note_registered_tag, apply_new_tag_names } = useRegisteredTagColumnFilter({
@@ -475,9 +475,9 @@ export function useRykvColumns(options: {
         is_restoring_columns.value = true
         return nextTick(async () => {
             // 起動条件がサイドバー自身の @inited ではなくなったので、テンプレートrefが
-            // 埋まっていることを型の上では当てにできない。既定クエリはApplicationConfig
-            // 由来なので、空のFindKyouQueryへフォールバックすると既定期間も強制非表示
-            // タグも落ちた列ができる(しかもエラーは出ない)。列を作らずに戻し、
+            // 埋まっていることを型の上では当てにできない。デフォルトクエリはApplicationConfig
+            // 由来なので、空のFindKyouQueryへフォールバックするとデフォルト期間も強制非表示
+            // タグも抜けた列ができる(しかもエラーは出ない)。列を作らずに戻し、
             // 次のApplicationConfig再取得でやり直せるようにする
             const sidebar = query_editor_sidebar.value
             if (!sidebar) {
@@ -508,11 +508,11 @@ export function useRykvColumns(options: {
                     saved_querys.push(cloned_default_query)
                 }
 
-                // 列の骨組みを先に確定させる。hot reloadのON/OFFで分けずここで作る。
+                // 空の列を先に確定させる。hot reloadのON/OFFで分けずここで作る。
                 // 検索を投げながら1本ずつ足すと「列が確定した瞬間」が定義できず、
                 // 復元中にユーザが列を足したとき search(i, ...) の固定indexと衝突する。
-                // querys_backup も先に埋める(サイドバーの機械的な残響が
-                // search() の deep_equals 早期returnで落ちる)
+                // querys_backup も先に埋める(サイドバーから自動で起きる余分なイベントが
+                // search() の deep_equals 早期returnで無視される)
                 querys.value = saved_querys.concat()
                 querys_backup.value = saved_querys.map(query => query.clone())
                 match_kyous_list.value = saved_querys.map(() => new Array<Kyou>())
@@ -535,9 +535,9 @@ export function useRykvColumns(options: {
                     gps_log_map_start_time.value = querys.value[0].calendar_start_time!
                     gps_log_map_end_time.value = querys.value[0].calendar_end_time!
                 }
-                // 焼き込みがある（HTML 出力したファイル）なら、焼いた GPSLog の端から端を窓にする。
-                // 基底の API は null を返すので本体の挙動は変わらない。
-                // **これが無いと出力 HTML の軌跡が出ない** —— 窓の初期値は「今」で、
+                // 埋め込みがある（HTML 出力したファイル）なら、埋め込んだ GPSLog の端から端を表示範囲にする。
+                // 本体の API は null を返すので本体の動作は変わらない。
+                // **これが無いと出力 HTML の軌跡が出ない** —— 範囲の初期値は「今」で、
                 // 列の期間へ揃えるのは上の if（期間フィルタが両端とも非 null）のときだけなので、
                 // 期間を指定していない列を出力すると「今〜今」のまま 0 件になる
                 const exported_gps_log_window = props.gkill_api.get_exported_gps_log_window()
@@ -560,10 +560,10 @@ export function useRykvColumns(options: {
                 if (props.application_config.rykv_hot_reload) {
                     for (let i = 0; i < saved_querys.length; i++) {
                         await nextTick(() => {
-                            // 復元は「位置を保つ再検索」。preserve_scrollを落とすと
-                            // search()がscroll_to(0)を撃って保存済みの復元先を潰す
-                            // 列のスピナーとスクロールは search() の世代照合が持つ（成功・エラー・例外の
-                            // どれでも search() が自分で倒す）。ここで後始末を足してはいけない ——
+                            // 復元は「位置を保つ再検索」。preserve_scrollを渡し忘れると
+                            // search()がscroll_to(0)を呼んで保存済みの復元先を上書きする
+                            // 列のスピナーとスクロールは search() の世代番号の比較で管理する（成功・エラー・例外の
+                            // どれでも search() が自分で元に戻す）。ここで後始末を足してはいけない ——
                             // 初期検索の途中で検索し直すと、中断されてすぐ戻った初期検索の後始末が
                             // 新しい検索のスピナーを消してしまう（use-mi-columns.ts と対）
                             wait_promises.push(search(i, saved_querys[i], true, false, true))
@@ -584,7 +584,7 @@ export function useRykvColumns(options: {
         })
     }
 
-    // 期間を窓へ刻んで複数回 get_kyous を投げない（2026-08-18 に入れて翌日撤去した）。
+    // 期間を細かく分けて複数回 get_kyous を送ることはしない（2026-08-18 に入れて翌日取りやめた）。
     // 経緯と実測: documents/adr/0401-do-not-split-search-window-in-client.md
     // 初期化トリガが @inited ではなく ApplicationConfig.is_loaded である理由:
     // documents/adr/0407-init-on-application-config-loaded.md
@@ -604,7 +604,7 @@ export function useRykvColumns(options: {
 
             seq = (search_seqs.get(query_id) ?? 0) + 1
             search_seqs.set(query_id, seq)
-            // 採番できた回だけ数える。deep_equalsの早期returnはseq=-1のままなので数えない
+            // 番号を割り当てた回だけ数える。deep_equalsの早期returnはseq=-1のままなので数えない
             running_search_count.value++
 
             // フォーカス列の検索のときだけDnoteを止める。他列の検索で集計中の内容を消さない。
@@ -615,7 +615,7 @@ export function useRykvColumns(options: {
                 await dnote_view.value?.abort()
                 // await(Dnote abort)の間に close_list_view の splice が走ると位置インデックスが
                 // 古くなるので query_id から取り直す。放置すると下の 591/593/604/612 の書き戻しが
-                // 別の列を潰し、query_id 重複による誤配送になる（finally が running_search_count を戻す）。
+                // 別の列を上書きし、query_id 重複による誤配送になる（finally が running_search_count を戻す）。
                 // use-mi-columns.ts は Dnote が無く await しないので非該当＝rykv 固有の対処。
                 column_index = querys.value.findIndex(q => q.query_id === query_id)
                 if (column_index === -1) {
@@ -624,12 +624,12 @@ export function useRykvColumns(options: {
             }
 
             querys.value[column_index] = query
-            // バックアップは複製で持つ。同一参照だと後からの変更が両方に映って差分検知が壊れる
+            // バックアップは複製で持つ。同じ参照だと後からの変更が両方に反映されて差分を検知できなくなる
             querys_backup.value[column_index] = query.clone()
             // フォーカス列の検索だけがサイドバーの表示対象(focused_query)を更新する。
-            // 無条件に更新すると全列リロード等でサイドバーが別列の条件に乗っ取られ、
+            // 無条件に更新すると全列リロード等でサイドバーが別列の条件に書き換わり、
             // そのquery_idを引き継いだ編集が列間のquery_id重複(結果の誤配送)を生む。
-            // 差し替えはサイドバーのprops同期を誘発するので、機械的な残響を1回分抑止する
+            // 差し替えはサイドバーのprops同期を誘発するので、自動で起きる余分なイベントを1回分抑止する
             if (column_index === focused_column_index.value) {
                 run_with_sidebar_search_suppressed(() => {
                     focused_query.value = query
@@ -661,7 +661,7 @@ export function useRykvColumns(options: {
                 }
             })
 
-            // SWキャッシュの掃除は検索1回につき1度だけ
+            // SWキャッシュの削除は検索1回につき1度だけ
             if (update_cache) {
                 await delete_gkill_kyou_cache(null)
             } else {
@@ -714,7 +714,7 @@ export function useRykvColumns(options: {
             match_kyous_list.value[column_index] = res.kyous
             semantic_pending_counts.value.set(query_id, res.semantic_pending_count ?? 0)
 
-            // フォーカス列以外の検索完了でfocused_kyous_listを汚染しない
+            // フォーカス列以外の検索完了でfocused_kyous_listを書き換えない
             if (column_index !== -1 && column_index === focused_column_index.value
                 && (is_show_kyou_count_calendar.value || is_show_dnote.value)) {
                 update_focused_kyous_list(column_index)
@@ -734,8 +734,8 @@ export function useRykvColumns(options: {
                         }
                     }
                 }
-                // 抑止を倒すのは run_with_sidebar_search_suppressed の1tickが本筋。
-                // ここは「検索が終わったのに抑止が残っている」を掃除する保険
+                // 抑止を解除するのは本来 run_with_sidebar_search_suppressed の1tick。
+                // ここは「検索が終わったのに抑止が残っている」場合に解除するための保険
                 skip_search_this_tick.value = false
                 if (column_index === focused_column_index.value) {
                     reload_dnote_for_column(column_index)
@@ -749,7 +749,7 @@ export function useRykvColumns(options: {
                 nextTick(() => get_kyou_list_view(query_id)?.set_loading(false))
             }
         } finally {
-            // 採番できた回だけ減らす。増やしたのと同じ条件にする
+            // 番号を割り当てた回だけ減らす。増やしたのと同じ条件にする
             if (seq !== -1) {
                 running_search_count.value--
             }
@@ -769,7 +769,7 @@ export function useRykvColumns(options: {
             querys_backup.value.splice(column_index, 1)
 
             if (closed_query) {
-                // 飛行中の検索は中断し、世代表からも消す。遅れて届いた結果は世代照合で破棄される
+                // 実行中の検索は中断し、世代番号の表からも消す。遅れて届いた結果は世代番号の比較で破棄される
                 abort_controllers.get(closed_query.query_id)?.abort()
                 abort_controllers.delete(closed_query.query_id)
                 search_seqs.delete(closed_query.query_id)
@@ -842,11 +842,11 @@ export function useRykvColumns(options: {
     }
 
     /**
-     * 地図の時間窓を「その時刻の属する日」にし、マーカーをその時刻へ立てる。
+     * 地図の時間の範囲を「その時刻の属する日」にし、マーカーをその時刻へ立てる。
      *
      * **開始と終了を同じ時刻にしてはいけない。** GPSLog の取得は両端を含む
      * 厳密な範囲比較で（GPX 実装の `!Before(start) && !After(end)`、
-     * 出力 HTML の焼き込みを読む側も同じ）、幅0の窓ではその瞬間ちょうどの点しか
+     * 出力 HTML の埋め込みを読む側も同じ）、幅0の範囲ではその瞬間ちょうどの点しか
      * 当たらず、**軌跡が1本も出ない**。例外もエラーも出ないので気づけない。
      */
     function focus_gps_log_map_on(time: Date): void {
@@ -900,17 +900,17 @@ export function useRykvColumns(options: {
     }
 
     function onSidebarUpdatedQuery(new_query: FindKyouQuery): void {
-        // 「初期化が終わるまで捨てる」ガードは置かない。初期検索の飛行中でも
+        // 「初期化が終わるまで捨てる」ガードは置かない。初期検索の実行中でも
         // ユーザの編集は通してよく、むしろ通すのが正しい。復元検索とユーザ検索は
         // 同じ query_id を共有するので、search() の abort_controllers が復元を中断し、
-        // search_seqs の世代照合が遅れて届いた復元結果を捨てる(=ユーザが勝つ)。
-        // サイドバーの機械的な残響は emits_current_query の値比較ガードと
-        // search() の deep_equals 早期returnで落ちる
+        // search_seqs の世代番号の比較が遅れて届いた復元結果を捨てる(=ユーザが勝つ)。
+        // サイドバーから自動で起きる余分なイベントは emits_current_query の値比較ガードと
+        // search() の deep_equals 早期returnで無視される
         if (skip_search_this_tick.value || !props.application_config.rykv_hot_reload) {
             nextTick(() => skip_search_this_tick.value = false)
             return
         }
-        // どの列宛ての編集かはquery_idで解決する。focused_column_indexを盲信すると、
+        // どの列宛ての編集かはquery_idで解決する。focused_column_indexだけを信用すると、
         // フォーカス切り替えと編集が交錯したときに別列へ書き込んでしまう
         const column_index = querys.value.findIndex(q => q.query_id === new_query.query_id)
         if (column_index === -1) {
@@ -925,7 +925,7 @@ export function useRykvColumns(options: {
 
     function onColumnScrollList(index: number, scroll_top: number): void {
         // 検索中の列のスクロール通知は、リストを空にした副作用で届く機械的なもの。
-        // 取り込むと preserve_scroll の復元先が0で潰れ、そのまま保存位置にも焼き付く
+        // 取り込むと preserve_scroll の復元先が0で上書きされ、そのまま保存位置にも残る
         const column_query = querys.value[index]
         if (column_query && get_kyou_list_view(column_query.query_id)?.get_is_loading()) {
             return
@@ -981,7 +981,7 @@ export function useRykvColumns(options: {
         search(index, querys.value[index], true)
     }
 
-    // 列の中のダイアログで追加した記録を引けなかったとき（追加系の受け皿）。
+    // 列の中のダイアログで追加した記録を取得できなかったとき（追加の処理で失敗したときに来る所）。
     // 再検索せず再読込を促す（ADR-0424）。列の再読込ボタンは requested_search で別の経路
     function onColumnRequestedReloadList(_index: number): void {
         notify_reload_needed()
@@ -1009,7 +1009,7 @@ export function useRykvColumns(options: {
     }
 
     // 地図の日付ピッカーで選んだ日を地図に映す。検索条件と一覧は動かさない（地図だけ別の日を見たいときのため）。
-    // 窓はその日の丸ごと（幅0にすると軌跡が1本も出ない。focus_gps_log_map_on を参照）
+    // 範囲はその日の丸1日（幅0にすると軌跡が1本も出ない。focus_gps_log_map_on を参照）
     function onGpsLogMapRequestedChangeDate(date: Date): void {
         focus_gps_log_map_on(date)
     }
@@ -1033,11 +1033,11 @@ export function useRykvColumns(options: {
             payload: payload ?? null,
             opened_at: Date.now(),
         })
-        // 開いた直後の引き直しはしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
-        // 行が既に最新化されているので、ここで引き直しても同じ内容を取り直すだけになる。
-        // 引き直しは id キーの「引き直し中」表示を同じ Kyou を出している一覧の行にも点けるので、
+        // 開いた直後の再取得はしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
+        // 行が既に最新化されているので、ここで取り直しても同じ内容を取り直すだけになる。
+        // 再取得は id キーの「再取得中」表示を同じ Kyou を出している一覧の行にも出すので、
         // ダイアログを開くたびに親の一覧が読み込み中に見えていた。
-        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で拾う
+        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で取り込む
     }
 
     function close_rykv_dialog(dialog_id: string): void {
@@ -1050,7 +1050,7 @@ export function useRykvColumns(options: {
     }
 
     // ── Requests to the wrapper ──
-    // 編集系のダイアログはラッパが持っている。列は開く相手を知らないので依頼だけ上げる
+    // 編集系のダイアログは外側のビューが持っている。列からは直接開けないので依頼だけ emit する
     function request_kftl_dialog(): void {
         emits('requested_show_kftl_dialog')
     }
@@ -1066,8 +1066,8 @@ export function useRykvColumns(options: {
         'deleted_text': (text: Text) => emits('deleted_text', text),
         'deleted_notification': (notification: Notification) => emits('deleted_notification', notification),
         'registered_kyou': (kyou: Kyou) => {
-            // 引き直しの合流キーはここで採番する。ホスト側で採番すると
-            // kyou-reload.ts の合流条件に間に合わず、画面の枚数ぶん往復する
+            // 再取得を1回にまとめるためのキーはここで作る。ホスト側で作ると
+            // kyou-reload.ts のまとめる条件に間に合わず、画面の枚数ぶん通信する
             const requested_at = new_reload_batch()
             void insert_registered_kyou(kyou, requested_at)
             emits('registered_kyou', kyou)
@@ -1104,7 +1104,7 @@ export function useRykvColumns(options: {
             void reload_kyou(kyou, requested_at)
             publish_kyou_change({ kind: 'reload', kyou: kyou }, requested_at)
         },
-        // 追加した記録を引けなかったとき（追加系の受け皿）。列は再検索せず再読込を促す（ADR-0424）。
+        // 追加した記録を取得できなかったとき（追加の処理で失敗したときに来る所）。列は再検索せず再読込を促す（ADR-0424）。
         // 通知は配る ―― 実行中（playing）と打刻メモ帳は今までどおり自分で取り直す
         'requested_reload_list': () => {
             notify_reload_needed()
@@ -1134,12 +1134,12 @@ export function useRykvColumns(options: {
         channel.bus.publish(channel.origin_id, change, requested_at)
     }
     // 他の画面で起きた変更を反映する。**適用関数だけを渡すこと** ――
-    // 中継束を渡すと emit が走ってホストが再 publish し、通知が無限に往復する
+    // 中継ハンドラ一式を渡すと emit が起きてホストがもう一度通知を送り、通知のやり取りが無限に続く
     useKyouChangeSubscriber(() => props.kyou_change_channel, {
         apply_registered: (kyou, requested_at) => { void insert_registered_kyou(kyou, requested_at) },
         apply_reload: (kyou, requested_at) => { void reload_kyou(kyou, requested_at) },
         apply_deleted: (kyou) => apply_deleted_kyou(kyou),
-        // 他の画面で、追加した記録を引けなかった。再検索せず再読込を促す（同じ知らせは表示中1枚に間引かれる）
+        // 他の画面で、追加した記録を取得できなかった。再検索せず再読込を促す（同じ通知は表示中1枚だけに抑えられる）
         apply_reload_list: () => notify_reload_needed(),
         // 他の画面で新しく作られたタグ。**既知判定はやり直さない**
         // （届く頃には発生元の check_tag_update がツリーへ足し終えている）
@@ -1147,7 +1147,7 @@ export function useRykvColumns(options: {
     })
 
     // ── Keyboard shortcut ──
-    // useScopedEnterForKFTL / useScopedCtrlVForClipboard は window にキャプチャで張るので、
+    // useScopedEnterForKFTL / useScopedCtrlVForClipboard は window にキャプチャで登録するので、
     // ポート(rudbeckia)で4画面ぶん登録すると1回の Enter でメモ帳が4枚開く。
     // ホストされているとき（と HTML 出力）は false を渡してもらう
     const enable_enter_shortcut = computed(() => props.enable_keyboard_shortcuts)

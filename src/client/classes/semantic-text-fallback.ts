@@ -6,7 +6,7 @@ import type { ApplicationConfig } from '@/classes/datas/config/application-confi
 /**
  * 「意味」の条件をそのまま使ってよいか。モデルが入っていない環境では使えない。
  *
- * HTML 出力は例外で、いつも使ってよい。焼いた条件と1つでも違うと、焼いた記録を条件で絞り直して
+ * HTML 出力は例外で、いつも使ってよい。埋め込んだ条件と1つでも違うと、埋め込んだ記録を条件で絞り直して
  * 一覧が欠ける（exported-kyou-payload.ts の narrow_column_kyous）。出力ではキーワード欄そのものを隠している。
  */
 export function is_semantic_text_usable(application_config: ApplicationConfig): boolean {
@@ -24,7 +24,7 @@ export function replace_unusable_semantic_text(query: FindKyouQuery, application
         return
     }
     query.semantic_text = null
-    // 「ワードを使う」の印。語へ分けるのは送る直前（parse_words_and_not_words）で、元は keywords
+    // 「ワードを使う」のフラグ。語へ分けるのは送る直前（parse_words_and_not_words）で、元は keywords
     query.words = []
     query.not_words = []
 }

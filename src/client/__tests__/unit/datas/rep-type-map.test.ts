@@ -27,7 +27,7 @@ describe('generate_rep_type_map', () => {
 })
 
 describe('append_not_found_rep_types', () => {
-  test('未定義RepType追加時にnameをローカライズし、keyとrep_type_nameは生の値を保持する', async () => {
+  test('未定義RepType追加時にnameをローカライズし、keyとrep_type_nameは元の値のまま保持する', async () => {
         const api = {
             get_all_rep_names: vi.fn().mockResolvedValue({
                 errors: [],
@@ -49,7 +49,7 @@ describe('append_not_found_rep_types', () => {
         const kmemo = children.find(child => child.rep_type_name === 'Kmemo')
         expect(kmemo?.name).toBe('メモ')
         expect(kmemo?.key).toBe('Kmemo')
-        // マップにないRepTypeは生の値にフォールバックする
+        // マップにないRepTypeは元の値にフォールバックする
         const unknown = children.find(child => child.rep_type_name === 'Unknown')
         expect(unknown?.name).toBe('Unknown')
     })
@@ -67,7 +67,7 @@ describe('append_not_found_rep_types', () => {
 
         const config = new ApplicationConfig()
 
-        // 旧バージョンで生の値のまま保存されたエントリ
+        // 旧バージョンで翻訳前の値のまま保存されたエントリ
         const raw_kmemo = new RepTypeStructElementData()
         raw_kmemo.name = 'Kmemo'
         raw_kmemo.key = 'Kmemo'

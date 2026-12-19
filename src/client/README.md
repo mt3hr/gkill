@@ -88,7 +88,7 @@ Service Worker の登録。PWA オフライン対応。
 
 これに加えて、コンポーネントを持たない **リダイレクト専用ルートが2つ** ある:
 `/regist_first_account` → `/register_first_account`、`/shared_mi` → `/shared_page`（どちらもクエリを引き継ぐ）。
-**旧パスの吸収はルータの `redirect` で行うこと** ―― `<script setup>` に top-level await のあるページの
+**旧パスの転送はルータの `redirect` で行うこと** ―― `<script setup>` に top-level await のあるページの
 setup から `router.replace` すると、初回ナビゲーションが完了しなくなる。
 
 ## 設計パターン

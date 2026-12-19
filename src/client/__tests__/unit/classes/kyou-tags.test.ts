@@ -2,7 +2,7 @@
  * Kyouに紐づくタグの追加・論理削除の共有処理。
  *
  * この関数群は add-tag-view / KFTL / 12本のコンテキストメニュー /
- * Kyouの追加・編集18画面から使われるので、意味論をここで固定する。
+ * Kyouの追加・編集18画面から使われるので、動作をここで固定する。
  */
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
@@ -51,19 +51,19 @@ describe('parse_tag_names', () => {
     expect(parse_tag_names('仕事、読み物')).toEqual(['仕事', '読み物'])
   })
 
-  test('前後の空白を落とす', () => {
+  test('前後の空白を取り除く', () => {
     expect(parse_tag_names(' 仕事 、  読み物 ')).toEqual(['仕事', '読み物'])
   })
 
-  test('空の要素は落とす', () => {
+  test('空の要素は取り除く', () => {
     expect(parse_tag_names('仕事、、読み物、')).toEqual(['仕事', '読み物'])
     expect(parse_tag_names('')).toEqual([])
     expect(parse_tag_names('、、')).toEqual([])
   })
 
   // サーバの重複チェックはタグIDだけを見る(usecase/tag.go)ので、
-  // 同じ名前を2回書けば2件できてしまう。落とすのはクライアントの責任
-  test('重複は大小を無視して落とし、最初の表記を残す', () => {
+  // 同じ名前を2回書けば2件できてしまう。取り除くのはクライアントの責任
+  test('重複は大小を無視して取り除き、最初の表記を残す', () => {
     expect(parse_tag_names('仕事、仕事')).toEqual(['仕事'])
     expect(parse_tag_names('Work、work、WORK')).toEqual(['Work'])
   })
@@ -83,13 +83,13 @@ describe('parse_tag_names', () => {
     expect(parse_tag_names('仕事、Work, 工作，読み物')).toEqual(['仕事', 'Work', '工作', '読み物'])
   })
 
-  test('どの区切りでも空の要素と前後の空白は落とす', () => {
+  test('どの区切りでも空の要素と前後の空白は取り除く', () => {
     expect(parse_tag_names(' Work ,, Reading , ')).toEqual(['Work', 'Reading'])
     expect(parse_tag_names('，，, 、')).toEqual([])
     expect(parse_tag_names('　仕事　，　読み物　')).toEqual(['仕事', '読み物'])
   })
 
-  test('区切りの違う重複も落とす', () => {
+  test('区切りの違う重複も取り除く', () => {
     expect(parse_tag_names('Work, work、WORK，Reading')).toEqual(['Work', 'Reading'])
   })
 
@@ -157,7 +157,7 @@ describe('add_tags_to_target', () => {
   })
 
   // 途中で打ち切ると「3個書いたのに1個だけ付いた」理由が利用者に見えない
-  test('1件失敗しても残りは投げ、エラーは集約して返す', async () => {
+  test('1件失敗しても残りは送り、エラーは集約して返す', async () => {
     gkill_api.add_tag
       .mockResolvedValueOnce({ added_tag: null, messages: [], errors: [{ error_code: 'ERR000056', error_message: 'exist' }] })
       .mockImplementationOnce((req: { tag: Tag }) => Promise.resolve({ added_tag: req.tag, messages: [], errors: [] }))
@@ -200,8 +200,8 @@ describe('remove_attached_tags', () => {
     gkill_api = createMockGkillAPI()
   })
 
-  // gkillのリポジトリは追記のみなので、削除は is_deleted=true の版を足す
-  test('is_deletedを立てた版をupdate_tagで送る', async () => {
+  // gkillのリポジトリは追記のみなので、削除は is_deleted=true のバージョンを足す
+  test('is_deletedを立てたバージョンをupdate_tagで送る', async () => {
     gkill_api.update_tag.mockImplementation((req: { tag: Tag }) => Promise.resolve({
       updated_tag: req.tag, messages: [], errors: [],
     }))

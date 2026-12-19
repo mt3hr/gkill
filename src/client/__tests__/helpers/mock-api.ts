@@ -16,9 +16,9 @@ export function createMockGkillAPI() {
     reset_password: vi.fn().mockResolvedValue({ messages: [], errors: [] }),
     set_new_password: vi.fn().mockResolvedValue({ messages: [], errors: [] }),
 
-    // 「HTML で出力」用のフック。**基底クラス（GkillAPI）と同じ既定を返す。**
-    // 画面側（use-rykv-view.ts / use-idf-kyou-view.ts など）はモードを見ずに素で呼ぶので、
-    // ここに無いと「not a function」でテストだけが落ちる。
+    // 「HTML で出力」用のフック。**基底クラス（GkillAPI）と同じデフォルトを返す。**
+    // 画面側（use-rykv-view.ts / use-idf-kyou-view.ts など）はモードを見ずにそのまま呼ぶので、
+    // ここに無いと「not a function」でテストだけが失敗する。
     // 出力の振る舞いを試すテストは、各ファイルで上書きする（この後に spread される）
     resolve_media_url: vi.fn((url: string) => url),
     get_exported_idf_text_bytes: vi.fn(() => null),
@@ -37,7 +37,7 @@ export function createMockGkillAPI() {
       return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
     }),
 
-    // Transaction（追加/編集/削除画面は複数書き込みを tx_id で束ねて commit_tx で確定する。gkill-tx.ts）
+    // Transaction（追加/編集/削除画面は複数書き込みを tx_id でまとめて commit_tx で確定する。gkill-tx.ts）
     commit_tx: vi.fn().mockResolvedValue({ committed: [], messages: [], errors: [] }),
     discard_tx: vi.fn().mockResolvedValue({ messages: [], errors: [] }),
 
@@ -82,9 +82,9 @@ export function createMockGkillAPI() {
     update_rekyou: vi.fn().mockResolvedValue({ messages: [], errors: [] }),
     update_mirekyou: vi.fn().mockResolvedValue({ messages: [], errors: [] }),
 
-    // 削除の API は無い。削除は is_deleted=true の版を update_* で足す
+    // 削除の API は無い。削除は is_deleted=true のバージョンを update_* で足す
     // （cascade-delete-kyou.ts / use-confirm-delete-*-view.ts）。実在しない delete_* を
-    // ここに置くと、それを叩くテストが緑になってしまう
+    // ここに置くと、それを呼び出すテストが成功してしまう
 
     // Notification
     add_notification: vi.fn().mockResolvedValue({ messages: [], errors: [] }),

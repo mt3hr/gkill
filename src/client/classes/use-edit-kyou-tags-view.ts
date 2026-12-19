@@ -5,13 +5,13 @@ import type { Tag } from '@/classes/datas/tag'
 import { GetTagsByTargetIDRequest } from '@/classes/api/req_res/get-tags-by-target-id-request'
 import { parse_tag_names, tag_name_join_separator } from '@/classes/kyou-tags'
 
-/** タグ絞り込みの「タグ無し」を表す番兵。実在のタグではないので履歴チップに出さない */
+/** タグ絞り込みの「タグ無し」を表す判定用の特別な値。実在のタグではないので履歴チップに出さない */
 const no_tags_sentinel = 'no tags'
 
 /**
  * Kyouの追加/編集画面に埋め込むタグ欄。
  *
- * 自分ではAPIを叩かない（既存タグの読み込みを除く）。集めた値は `defineExpose` で親へ渡し、
+ * 自分ではAPIを呼び出さない（既存タグの読み込みを除く）。集めた値は `defineExpose` で親へ渡し、
  * 実際の登録は親の save() が Kyou 本体を書いたあとに `classes/kyou-tags.ts` 経由で行う。
  * `add-notification-for-add-mi-view.vue` と同じ形。
  */
@@ -23,14 +23,14 @@ export function useEditKyouTagsView(options: {
 
     // ── State refs ──
     const is_loading = ref(false)
-    /** 新しく付けるタグ。「、」区切りの1行テキスト（add-tag-view.vue と同じ流儀） */
+    /** 新しく付けるタグ。「、」区切りの1行テキスト（add-tag-view.vue と同じ書き方） */
     const tag_names_text: Ref<string> = ref("")
     /** 対象Kyouに既に付いているタグ。追加画面では常に空 */
     const existing_tags: Ref<Array<Tag>> = ref(new Array<Tag>())
     /**
      * 「⊗」を押して削除マークが付いた既存タグのid。
      *
-     * 押した時点ではサーバへ行かない。保存を押して初めて論理削除が飛ぶので、
+     * 押した時点ではサーバへ行かない。保存を押して初めて論理削除のリクエストが送られるので、
      * 押し間違えても「↺」で戻せるしダイアログを閉じれば無かったことになる。
      */
     const removed_tag_ids: Ref<Array<string>> = ref(new Array<string>())
@@ -110,8 +110,8 @@ export function useEditKyouTagsView(options: {
     /**
      * 新しく付けるタグ名。
      *
-     * 入力欄の中の重複に加えて、**削除マークの付いていない既存タグと同名のものも落とす**。
-     * サーバの重複チェックはタグIDだけを見るので、落とさないと同じ名前が2件付く。
+     * 入力欄の中の重複に加えて、**削除マークの付いていない既存タグと同名のものも取り除く**。
+     * サーバの重複チェックはタグIDだけを見るので、取り除かないと同じ名前が2件付く。
      */
     function get_tag_names(): Array<string> {
         return parse_tag_names(tag_names_text.value)

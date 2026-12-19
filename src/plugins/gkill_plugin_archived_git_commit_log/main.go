@@ -49,7 +49,7 @@ func extractPluginDir(args []string) string {
 
 func main() {
 	// manifest.json の出力だけして終わる。sdk.Run より前に処理する
-	// (sdk.Run の flag.Parse は知らないフラグを受け取るとエラー終了するため)
+	// (sdk.Run の flag.Parse は未定義のフラグを受け取るとエラー終了するため)
 	if slices.Contains(os.Args[1:], "--gkill-print-manifest") {
 		if _, err := os.Stdout.Write(manifestJSON); err != nil {
 			sdk.LogError("error at write manifest.json to stdout: %v", err)
@@ -58,7 +58,7 @@ func main() {
 		return
 	}
 
-	// 既定の config.json の出力だけして終わる。配置スクリプトが用意できるようにするため。
+	// デフォルトの config.json の出力だけして終わる。配置スクリプトが用意できるようにするため。
 	// 通常はプラグイン起動時に自動生成されるので、これを使う必要はない。
 	if slices.Contains(os.Args[1:], "--gkill-print-config") {
 		if err := printDefaultConfig(); err != nil {
@@ -75,13 +75,13 @@ func main() {
 		RepName:          repName,
 		NewDefaultConfig: defaultConfig,
 
-		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
+		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起動せず、同期で1周する。
 		BuildCache: func(ctx context.Context, cfg sdk.Config) error {
 			return buildOnce(ctx, pluginDir, configOf(pluginDir, cfg))
 		},
 
-		// 記録が名乗る rep 名はリポジトリ名。gkill はこれを rep 一覧・rep 絞り込み・本文取得の
-		// 引き当てに使う。まだ1件も無ければ空スライス（nil だと「未対応」と読まれ manifest 名に落ちる）。
+		// 記録に付ける rep 名はリポジトリ名。gkill はこれを rep 一覧・rep 絞り込み・本文取得の
+		// 特定に使う。まだ1件も無ければ空スライス（nil だと「未対応」と読まれ manifest 名が代わりに使われる）。
 		RepNames: func(_ context.Context, cfg sdk.Config) ([]string, error) {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
@@ -94,14 +94,14 @@ func main() {
 			return names, nil
 		},
 
-		// ハンドラは全部「ビルダを起こして、今キャッシュにあるぶんを即返す」。
+		// ハンドラは全部「ビルダを起動して、今キャッシュにあるぶんを即返す」。
 		// 初回が空なのは仕様。取り込みはバックグラウンドで進む。
 		FindKyous: func(_ context.Context, q sdk.Query, cfg sdk.Config) ([]sdk.Kyou, error) {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
-			// 単語で絞るなら LIMIT を SQL へ押し込まない。
-			// 絞る前に切ると、後段のフィルタで落ちたぶん取りこぼす。
+			// 単語で絞るなら LIMIT を SQL に付けない。
+			// 絞る前に切ると、後の絞り込みで除外されたぶん件数が足りなくなる。
 			matcher := q.Matcher()
 			rows, err := globalCache.QueryCommits(pluginDir, q.CalendarStartTime, q.CalendarEndTime, q.Limit, matcher.HasWords(), q.IDs, q.Reps)
 			if err != nil {
@@ -111,7 +111,7 @@ func main() {
 			return kyousOfRows(rows, q), nil
 		},
 
-		// SDKの既定実装は FindKyous を全件やり直して線形探索するので必ず自前で持つ。
+		// SDKのデフォルト実装は FindKyous を全件やり直して線形探索するので必ず自前で持つ。
 		GetKyou: func(_ context.Context, id string, cfg sdk.Config) (*sdk.Kyou, error) {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
@@ -153,16 +153,16 @@ func main() {
 			}
 			if v, ok := form[configKeySourceDirs]; ok {
 				// 設定画面のテキストエリアは1行1指定。config.json には配列で書き戻す
-				// (1行の文字列でも ParseSourcePatterns は読めるが、配列のほうが手で編集しやすい)。
+				// (1行の文字列でも ParseSourcePatterns は読めるが、配列のほうが手動で編集しやすい)。
 				cfg[configKeySourceDirs] = splitSourceDirsForm(v)
 			}
-			// 言語の欄。キャッシュには訳した文を焼き込まないので作り直しは要らない
-			// （走査の警告の文だけは言語つきで保存し、次の構築で新しい言語に書き直される）
+			// 言語の欄。キャッシュには訳した文を埋め込まないので作り直しは要らない
+			// （スキャンの警告の文だけは言語つきで保存し、次の構築で新しい言語に書き直される）
 			if lang, ok := sdk.LanguageFromForm(form); ok {
 				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			rememberConfig(cfg)
-			// 対象から外れた zip のコミットは、次の走査で「消えたリポジトリ」として
+			// 対象から外れた zip のコミットは、次のスキャンで「消えたリポジトリ」として
 			// 自動的にキャッシュから削除される（他の zip にも入っていれば残る）
 			globalBuilder.Kick()
 			return cfg, nil
@@ -190,7 +190,7 @@ func kyousOfRows(rows []commitRow, q sdk.Query) []sdk.Kyou {
 	return kyous
 }
 
-// searchTextOf はワード検索の照合対象。
+// searchTextOf はワード検索の対象。
 func searchTextOf(row commitRow) string {
 	return row.Message + "\n" + row.RepName + "\n" + row.AuthorName
 }

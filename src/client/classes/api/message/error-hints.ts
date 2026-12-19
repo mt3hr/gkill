@@ -4,13 +4,13 @@
 //
 // サーバの error_message は操作単位（「メモ追加に失敗しました」）で、何をすれば直るかは書いていない。
 // 代わりにサーバが機械語のトークンで「誰の問題か」(error_kind) と「何が起きたか」(reason) を付けて返すので、
-// ここで i18n キーへ写す。reason のほうが具体的なので、あれば kind より優先する。
-// 語彙の正本は Go 側（src/server/gkill/api/message/error_kind.go / error_reason.go）。
-// ここに無いトークンが来たら kind の既定へ落ちる（未知の reason で何も出さないよりは、粗くても案内を出す）。
+// ここで i18n キーへ変換する。reason のほうが具体的なので、あれば kind より優先する。
+// トークンの定義元は Go 側（src/server/gkill/api/message/error_kind.go / error_reason.go）。
+// ここに無いトークンが来たら kind のデフォルトを使う（未知の reason で何も出さないよりは、粗くても案内を出す）。
 
 import { GkillErrorCodes } from './gkill_error'
 
-// reason → i18n キー。Go の reasonTokens と1対1（増減したら両方を直す。verify_docs が件数を突き合わせる）
+// reason → i18n キー。Go の reasonTokens と1対1（増減したら両方を直す。verify_docs が件数を比べる）
 const reason_hint_message_ids: Readonly<Record<string, string>> = Object.freeze({
     write_rep_missing: 'ERROR_HINT_REASON_WRITE_REP_MISSING',
     storage_unavailable: 'ERROR_HINT_REASON_STORAGE_UNAVAILABLE',
@@ -28,7 +28,7 @@ const reason_hint_message_ids: Readonly<Record<string, string>> = Object.freeze(
     tls_files_missing: 'ERROR_HINT_REASON_TLS_FILES_MISSING',
 })
 
-// error_kind → i18n キー。auth はヒントを出さない（check_auth がログイン画面へ飛ばすので読む間が無い）
+// error_kind → i18n キー。auth はヒントを出さない（check_auth がログイン画面へ移動させるので読む間が無い）
 const kind_hint_message_ids: Readonly<Record<string, string>> = Object.freeze({
     input: 'ERROR_HINT_KIND_INPUT',
     permission: 'ERROR_HINT_KIND_PERMISSION',
@@ -40,7 +40,7 @@ const kind_hint_message_ids: Readonly<Record<string, string>> = Object.freeze({
     server: 'ERROR_HINT_KIND_SERVER',
 })
 
-// クライアント生成（ERR9 帯）のうち、ヒントを持つもの。
+// クライアント生成（ERR9 で始まる範囲）のうち、ヒントを持つもの。
 // 入力検証のエラー（「タイトルが空です」等）は文言自体が次の一手なので載せない
 const client_code_hint_message_ids: Readonly<Record<string, string>> = Object.freeze({
     [GkillErrorCodes.bad_response]: 'ERROR_HINT_BAD_RESPONSE',

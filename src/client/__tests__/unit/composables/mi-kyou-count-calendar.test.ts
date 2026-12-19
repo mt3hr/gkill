@@ -1,7 +1,7 @@
 /**
- * mi版件数カレンダーの検証。
+ * mi の件数カレンダーの検証。
  * use-kyou-count-calendar.ts と対称実装なので、is_activeゲートと
- * 日付キーのネイティブ化互換を同様に固定する（kyou-count-calendar.test.ts のmi版）。
+ * 日付キーのネイティブ化互換を同様に固定する（kyou-count-calendar.test.ts の mi 用）。
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
@@ -11,7 +11,7 @@ import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import type { MiKyouCountCalendarProps } from '@/pages/views/mi-kyou-count-calendar-props'
 import type { MiKyouCountCalendarEmits } from '@/pages/views/mi-kyou-count-calendar-emits'
 
-// 既定はカレンダー表示。件数の集計を見るテストは件数表示へ切り替えてから始める（display_mode: 'count'）
+// デフォルトはカレンダー表示。件数の集計を見るテストは件数表示へ切り替えてから始める（display_mode: 'count'）
 function mountCalendar(emits: MiKyouCountCalendarEmits, options: { display_mode?: 'count' | 'calendar' } = {}) {
     const props = reactive({
         kyous: [] as unknown[],
@@ -74,7 +74,7 @@ describe('useMiKyouCountCalendar', () => {
         props.kyous.push(makeMiKyou('a', new Date(2026, 7, 10)) as never)
         props.kyous.push({ id: 'b', related_time: new Date(2026, 7, 11), data_type: 'mi_limit' } as never)
         await nextTick()
-        expect(api.events.value, 'create射影の1件だけが集計される').toHaveLength(1)
+        expect(api.events.value, 'create の行の1件だけが集計される').toHaveLength(1)
 
         ;(props as unknown as { is_active: boolean }).is_active = false
         await nextTick()
@@ -86,18 +86,18 @@ describe('useMiKyouCountCalendar', () => {
         await nextTick()
         const start = api.events.value[0].start as Date
         expect(api.events.value).toHaveLength(1)
-        expect(start.getDate(), '表示時にlimit射影で集計し直されている').toBe(11)
+        expect(start.getDate(), '表示時にlimit の行で集計し直されている').toBe(11)
         app.unmount()
     })
 
-    // 「件数表示 / カレンダー表示」の切替（rykv 版と対称。use-kyou-calendar-display-mode.ts を共有）。
+    // 「件数表示 / カレンダー表示」の切替（rykv 用と対称。use-kyou-calendar-display-mode.ts を共有）。
     // カレンダー表示の間は件数の格子が隠れているので集計せず、件数表示へ戻したら追いつく
     it('カレンダー表示の間は件数を集計せず、件数表示へ戻したら追いつく', async () => {
         const emits = (() => { }) as unknown as MiKyouCountCalendarEmits
         const { app, api, props } = mountCalendar(emits, { display_mode: 'calendar' })
         await nextTick()
 
-        expect(api.display_mode.value, '既定はカレンダー表示').toBe('calendar')
+        expect(api.display_mode.value, 'デフォルトはカレンダー表示').toBe('calendar')
         expect(api.has_opened_calendar_view.value, '見えているカレンダー表示はマウントする').toBe(true)
         expect(api.is_calendar_view_active.value, 'mi の列ではカレンダー表示を常に選べる').toBe(true)
 
@@ -145,8 +145,8 @@ describe('useMiKyouCountCalendar', () => {
     })
 })
 
-// 年月表示をクリックして開く日付ピッカー（rykv 版 kyou-count-calendar.test.ts と対称）。
-// mi 版はスライダーを持たないので requested_focus_time はその日の 00:00:00 で1回だけ出る
+// 年月表示をクリックして開く日付ピッカー（rykv 用の kyou-count-calendar.test.ts と対称）。
+// mi 用はスライダーを持たないので requested_focus_time はその日の 00:00:00 で1回だけ出る
 describe('useMiKyouCountCalendar の日付ピッカー', () => {
     beforeEach(() => {
         document.body.innerHTML = ''
@@ -189,7 +189,7 @@ describe('useMiKyouCountCalendar の日付ピッカー', () => {
         await nextTick()
         emitted.length = 0
 
-        // 時刻付きで選んでも、出る時刻は 0 時（rykv 版のようにスライダーの時刻は乗らない）
+        // 時刻付きで選んでも、出る時刻は 0 時（rykv 用のようにスライダーの時刻は付かない）
         api.date_picker_model.value = new Date(2016, 4, 15, 13, 45, 30)
         await nextTick()
         await nextTick()

@@ -11,7 +11,7 @@
  * 利用者から見ると「画面が一瞬光って、理由も出ないまま元のまま」になる。
  *
  * E2E の `login.spec.ts` の「login with invalid credentials shows error」は
- * この作り直しとの競争で、負荷が高いときだけ落ちていた（2026-08-19 修正）。
+ * この作り直しとの競争で、負荷が高いときだけ失敗していた（2026-08-19 修正）。
  */
 import { describe, test, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -26,8 +26,8 @@ describe('is_on_login_page', () => {
     })
 
     test('pathname が空でもログイン画面とみなす', () => {
-        // 実ブラウザでは空にならないが、落とすと「飛ばさない」側へ倒れず
-        // 判定の穴になるので明示しておく
+        // 実ブラウザでは空にならないが、この場合を外すと「飛ばさない」と判定されず
+        // 判定の漏れになるので明示しておく
         expect(is_on_login_page('')).toBe(true)
     })
 
@@ -42,7 +42,7 @@ describe('is_on_login_page', () => {
     })
 })
 
-describe('check_auth への配線（ソース走査）', () => {
+describe('check_auth からの呼び出し（ソーススキャン）', () => {
     // 純関数が正しくても、check_auth から呼んでいなければ何も直らない。
     // 実ブラウザの location を差し替える試験は jsdom では脆いので、
     // 「早期returnが replace より前にあること」をソースで固定する

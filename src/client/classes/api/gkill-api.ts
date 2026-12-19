@@ -55,7 +55,7 @@ import { kyou_mcp_dto_from_typed_kyou, type KyouMCPDTO } from "./req_res/kyou-mc
 import type { GetLantanaRequest } from "./req_res/get-lantana-request"
 import { GetLantanaResponse } from "./req_res/get-lantana-response"
 import type { GetMiBoardRequest } from "./req_res/get-mi-board-request"
-// 出力用 API（GkillAPIForExportedKyou）が焼いた板名から組み立てるので値として要る
+// 出力用 API（GkillAPIForExportedKyou）が埋め込み済みのボード名から組み立てるので値として要る
 import { GetMiBoardResponse } from "./req_res/get-mi-board-response"
 import type { GetMiRequest } from "./req_res/get-mi-request"
 import { GetMiResponse } from "./req_res/get-mi-response"
@@ -235,8 +235,8 @@ import { MiBoardStructElementData } from "../datas/config/mi-board-struct-elemen
 /**
  * いまログイン画面（ルート `/`）にいるか。
  *
- * `check_auth` の「セッションが無効ならログイン画面へ飛ばす」判定に使う。
- * ログイン画面で飛ばすと、行き先が同じなのにページを作り直すことになり、
+ * `check_auth` の「セッションが無効ならログイン画面へ移動させる」判定に使う。
+ * ログイン画面で移動させると、行き先が同じなのにページを作り直すことになり、
  * 出したばかりのログイン失敗の表示を消してしまう。
  * router の login ルートは path: '/' なので、pathname だけで判定できる。
  */
@@ -1179,16 +1179,16 @@ export class GkillAPI {
                         response.kyous = new Array<Kyou>()
                 }
 
-                // 取得したKyouリストの型変換（そのままキャストするとメソッドが生えないため）。
-                // 数十万件を1タスクで実体化するとメインスレッドが数秒止まるので、
+                // 取得したKyouリストの型変換（そのままキャストしてもメソッドを持たないため）。
+                // 数十万件を1回の処理でインスタンス化するとメインスレッドが数秒止まるので、
                 // チャンクごとにyieldしながら変換する。検索が中断されたらチャンク境界で抜ける
                 await hydrate_all_chunked(response.kyous, () => new Kyou(), { signal: req.abort_controller?.signal })
                 return response
         }
 
         /**
-         * 型別ペイロード付きの Kyou を引く（MCP 向けの口を Web からも使う）。
-         * 応答の kyous は DTO のまま返す（Kyou へは実体化しない。読むのはカレンダー表示だけ）
+         * 型別ペイロード付きの Kyou を引く（MCP 向けの API を Web からも使う）。
+         * 応答の kyous は DTO のまま返す（Kyou へは変換しない。読むのはカレンダー表示だけ）
          */
         async get_kyous_mcp(req: GetKyousMCPRequest): Promise<GetKyousMCPResponse> {
                 const res = await this.gkill_fetch(this.get_kyous_mcp_address, {
@@ -1213,12 +1213,12 @@ export class GkillAPI {
         /**
          * 渡した Kyou の型付きデータ（TimeIs の開始・終了、Mi の予定、メモの本文など）をまとめて引く。
          *
-         * 一覧の行は見えている分だけ `load_typed_datas()` で1件ずつ API を叩くが、カレンダーの月表示で
-         * 同じことをすると数百〜数千往復になる。ここでは ID を {@link GET_TYPED_KYOU_DTOS_CHUNK_SIZE} 件ずつに刻んで
+         * 一覧の行は見えている分だけ `load_typed_datas()` で1件ずつ API を呼び出すが、カレンダーの月表示で
+         * 同じことをすると数百〜数千回の通信になる。ここでは ID を {@link GET_TYPED_KYOU_DTOS_CHUNK_SIZE} 件ずつに分けて
          * `/api/get_kyous_mcp` を最大 {@link GET_TYPED_KYOU_DTOS_CONCURRENCY} 本並べて投げる。
-         * **刻むのは `FindQuery.IDs` が 6553 件（コード由来: SQLite のプレースホルダ上限）を超えると黙って0件になるから**（gkill-go-backend スキル）。
+         * **分けるのは `FindQuery.IDs` が 6553 件（コード由来: SQLite のプレースホルダ上限）を超えるとエラーも出ずに0件になるから**（gkill-go-backend スキル）。
          * 1頁が max_size_mb を超えたら next_cursor で続きを取る。
-         * 返る DTO は射影ごと（TimeIs の開始と終了で2件など）なので、呼び出し側が ID で畳むこと。
+         * 返る DTO は行の種類ごと（TimeIs の開始と終了で2件など）なので、呼び出し側が ID でまとめること。
          *
          * 通信しない派生（共有・HTML 出力）は上書きして、手元の型付きデータから組み立てる
          */
@@ -1272,13 +1272,13 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetKyouResponse = new GetKyouResponse()
                 hydrate(response, json, { date_suffixes: [] })
                 if (!response.kyou_histories) {
                         response.kyou_histories = new Array<Kyou>()
                 }
-                // 取得したKyouリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したKyouリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.kyou_histories.length; i++) {
                         const kyou = new Kyou()
                         hydrate(kyou, response.kyou_histories[i])
@@ -1299,14 +1299,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetKmemoResponse = json
                 if (!response.kmemo_histories) {
                         response.kmemo_histories = new Array<Kmemo>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.kmemo_histories.length; i++) {
                         const kmemo = new Kmemo()
                         hydrate(kmemo, response.kmemo_histories[i])
@@ -1328,14 +1328,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetKCResponse = json
                 if (!response.kc_histories) {
                         response.kc_histories = new Array<KC>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.kc_histories.length; i++) {
                         const kc = new KC()
                         hydrate(kc, response.kc_histories[i])
@@ -1357,14 +1357,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetURLogResponse = json
                 if (!response.urlog_histories) {
                         response.urlog_histories = new Array<URLog>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.urlog_histories.length; i++) {
                         const urlog = new URLog()
                         hydrate(urlog, response.urlog_histories[i])
@@ -1386,14 +1386,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetNlogResponse = json
                 if (!response.nlog_histories) {
                         response.nlog_histories = new Array<Nlog>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.nlog_histories.length; i++) {
                         const nlog = new Nlog()
                         hydrate(nlog, response.nlog_histories[i])
@@ -1415,14 +1415,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetTimeisResponse = json
                 if (!response.timeis_histories) {
                         response.timeis_histories = new Array<TimeIs>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.timeis_histories.length; i++) {
                         const timeis = new TimeIs()
                         hydrate(timeis, response.timeis_histories[i])
@@ -1444,14 +1444,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetMiResponse = json
                 if (!response.mi_histories) {
                         response.mi_histories = new Array<Mi>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.mi_histories.length; i++) {
                         const mis = new Mi()
                         hydrate(mis, response.mi_histories[i])
@@ -1473,14 +1473,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetLantanaResponse = json
                 if (!response.lantana_histories) {
                         response.lantana_histories = new Array<Lantana>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.lantana_histories.length; i++) {
                         const lantanas = new Lantana()
                         hydrate(lantanas, response.lantana_histories[i])
@@ -1502,14 +1502,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetReKyouResponse = json
                 if (!response.rekyou_histories) {
                         response.rekyou_histories = new Array<ReKyou>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.rekyou_histories.length; i++) {
                         const rekyou = new ReKyou()
                         hydrate(rekyou, response.rekyou_histories[i])
@@ -1531,14 +1531,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetMiReKyouResponse = json
                 if (!response.mirekyou_histories) {
                         response.mirekyou_histories = new Array<MiReKyou>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.mirekyou_histories.length; i++) {
                         const mirekyou = new MiReKyou()
                         hydrate(mirekyou, response.mirekyou_histories[i])
@@ -1560,14 +1560,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetGitCommitLogResponse = json
                 if (!response.git_commit_log_histories) {
                         response.git_commit_log_histories = new Array<GitCommitLog>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.git_commit_log_histories.length; i++) {
                         const git_commit_log = new GitCommitLog()
                         hydrate(git_commit_log, response.git_commit_log_histories[i])
@@ -1589,14 +1589,14 @@ export class GkillAPI {
                 })
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetIDFKyouResponse = json
                 if (!response.idf_kyou_histories) {
                         response.idf_kyou_histories = new Array<IDFKyou>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.idf_kyou_histories.length; i++) {
                         const idf_kyou = new IDFKyou()
                         hydrate(idf_kyou, response.idf_kyou_histories[i])
@@ -1662,14 +1662,14 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetTagsByTargetIDResponse = json
                 if (!response.tags) {
                         response.tags = new Array<Tag>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したTagリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したTagリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.tags.length; i++) {
                         const tag = new Tag()
                         hydrate(tag, response.tags[i])
@@ -1689,14 +1689,14 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetTagHistoryByTagIDResponse = json
                 if (!response.tag_histories) {
                         response.tag_histories = new Array<Tag>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したTagリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したTagリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.tag_histories.length; i++) {
                         const tag = new Tag()
                         hydrate(tag, response.tag_histories[i])
@@ -1716,7 +1716,7 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetTextsByTargetIDResponse = json
                 this.check_auth(response)
                 if (!response.texts) {
@@ -1724,7 +1724,7 @@ export class GkillAPI {
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したTextリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したTextリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.texts.length; i++) {
                         const text = new Text()
                         hydrate(text, response.texts[i])
@@ -1744,7 +1744,7 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetNotificationsByTargetIDResponse = json
                 this.check_auth(response)
                 if (!response.notifications) {
@@ -1752,7 +1752,7 @@ export class GkillAPI {
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したNotificationリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したNotificationリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.notifications.length; i++) {
                         const notification = new Notification()
                         hydrate(notification, response.notifications[i])
@@ -1772,14 +1772,14 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetReKyousByTargetIDResponse = json
                 if (!response.rekyous) {
                         response.rekyous = new Array<ReKyou>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したReKyouリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したReKyouリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.rekyous.length; i++) {
                         const rekyou = new ReKyou()
                         hydrate(rekyou, response.rekyous[i])
@@ -1799,14 +1799,14 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetMiReKyousByTargetIDResponse = json
                 if (!response.mirekyous) {
                         response.mirekyous = new Array<MiReKyou>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したMiReKyouリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したMiReKyouリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.mirekyous.length; i++) {
                         const mirekyou = new MiReKyou()
                         hydrate(mirekyou, response.mirekyous[i])
@@ -1826,7 +1826,7 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetTextHistoryByTextIDResponse = json
                 this.check_auth(response)
                 if (!response.text_histories) {
@@ -1834,7 +1834,7 @@ export class GkillAPI {
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したTextリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したTextリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.text_histories.length; i++) {
                         const text = new Text()
                         hydrate(text, response.text_histories[i])
@@ -1854,7 +1854,7 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetNotificationHistoryByNotificationIDResponse = json
                 this.check_auth(response)
                 if (!response.notification_histories) {
@@ -1862,7 +1862,7 @@ export class GkillAPI {
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したNotificationリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したNotificationリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.notification_histories.length; i++) {
                         const notification = new Notification()
                         hydrate(notification, response.notification_histories[i])
@@ -1975,7 +1975,7 @@ export class GkillAPI {
                 const json = await res.json()
                 const response: GetServerConfigsResponse = json
                 this.check_auth(response)
-                // fetchが返すのは生のオブジェクトでメソッドを持たない。
+                // fetchが返すのはただのオブジェクトでメソッドを持たない。
                 // 受け取り側は clone() を呼ぶので、ここでクラスに詰め直しておく
                 response.server_configs = (response.server_configs ?? []).map((server_config) => {
                         const config = Object.assign(new ServerConfig(), server_config)
@@ -1999,7 +1999,7 @@ export class GkillAPI {
                 this.check_auth(response)
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したKyouリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したKyouリストの型変換（そのままキャストしてもメソッドを持たないため）
                 if (!response.uploaded_kyous) response.uploaded_kyous = []
                 for (let i = 0; i < response.uploaded_kyous.length; i++) {
                         const kyou = new Kyou()
@@ -2145,14 +2145,14 @@ export class GkillAPI {
 
                 const json = await res.json()
 
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetGPSLogResponse = json
                 if (!response.gps_logs) {
                         response.gps_logs = new Array<GPSLog>()
                 }
 
                 hydrate(response, json, { date_suffixes: [] })
-                // 取得したリストの型変換（そのままキャストするとメソッドが生えないため）
+                // 取得したリストの型変換（そのままキャストしてもメソッドを持たないため）
                 for (let i = 0; i < response.gps_logs.length; i++) {
                         const gpslog = new GPSLog()
                         hydrate(gpslog, response.gps_logs[i])
@@ -2172,7 +2172,7 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: GetShareKyouListInfosResponse = new GetShareKyouListInfosResponse()
                 hydrate(response, json, { date_suffixes: [] })
                 for (let i = 0; i < response.share_kyou_list_infos.length; i++) {
@@ -2195,7 +2195,7 @@ export class GkillAPI {
                         credentials: 'include',
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: AddShareKyouListInfoResponse = new AddShareKyouListInfoResponse()
                 hydrate(response, json, { date_suffixes: [] })
                 const share_kyou_list_info = new ShareKyousInfo()
@@ -2215,7 +2215,7 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: UpdateShareKyouListInfoResponse = new UpdateShareKyouListInfoResponse()
                 hydrate(response, json, { date_suffixes: [] })
                 const share_kyou_list_info = new ShareKyousInfo()
@@ -2235,7 +2235,7 @@ export class GkillAPI {
                         signal: req.abort_controller?.signal,
                 })
                 const json = await res.json()
-                // Response型に合わせる（そのままキャストするとメソッドが生えないため）
+                // Response型に合わせる（そのままキャストしてもメソッドを持たないため）
                 const response: DeleteShareKyouListInfosResponse = new DeleteShareKyouListInfosResponse()
                 hydrate(response, json, { date_suffixes: [] })
                 this.check_auth(response)
@@ -2277,7 +2277,7 @@ export class GkillAPI {
                 const response: GetSharedKyousResponse = new GetSharedKyousResponse()
                 hydrate(response, json, { date_suffixes: [] })
                 // 共有ページは全typed・添付データを一括で返すため応答が大きくなりうる。
-                // 各配列をチャンクでyieldしながら実体化する(1チャンク未満の配列はyieldなしで即完了)
+                // 各配列をチャンクに分け、間で yield しながらインスタンス化する(1チャンク未満の配列はyieldなしで即完了)
                 const signal = req.abort_controller?.signal
                 const hydrate_list = async <T extends object>(list: Array<unknown> | null | undefined, factory: () => T): Promise<Array<T>> => {
                         if (!list) {
@@ -2473,7 +2473,7 @@ export class GkillAPI {
                 const response: SubmitKFTLTextResponse = json
                 this.check_auth(response)
                 // メモ帳の「。タグ」はサーバ側で付く（add_tag を通らない）。タグ名一覧のキャッシュを
-                // 捨てないと、作ったタグがタグツリーに出ず、既定の検索条件（クリアで作り直すもの）からも漏れる
+                // 捨てないと、作ったタグがタグツリーに出ず、デフォルトの検索条件（クリアで作り直すもの）からも抜ける
                 if (!response.errors || response.errors.length === 0) {
                         await delete_gkill_all_tag_names_cache()
                 }
@@ -2654,9 +2654,9 @@ export class GkillAPI {
          * セッションIDをcookieから読む。
          *
          * **メモ化してはいけない。** サーバが Set-Cookie で更新する経路があり、
-         * 古い値を掴むと「理由なくログアウトする」という追いづらい症状になる。
+         * 古い値を使うと「理由なくログアウトする」という追いづらい症状になる。
          *
-         * かわりに走査のほうを軽くしてある。以前は `document.cookie.split(';')` で
+         * かわりにcookie を調べる処理のほうを軽くしてある。以前は `document.cookie.split(';')` で
          * 全cookieの配列を作り、さらに `.find(closure)` の中で `split('=')` していた。
          * これは GkillAPIRequest のコンストラクタから呼ばれるので、
          * 一覧の1行につき3〜5個作られるリクエストオブジェクトのぶんだけ積み上がる。
@@ -2702,8 +2702,8 @@ export class GkillAPI {
                 this.write_persistent_cookie(this.gkill_session_id_cookie_key, session_id)
         }
 
-        // 永続クッキーを path=/ + SameSite=Lax で書く。https のときだけ Secure を付ける。
-        // （--disable_tls の LAN 平文HTTP で無条件 Secure を付けるとクッキーが黙って落ち、
+        // 有効期限つきの cookieを path=/ + SameSite=Lax で書く。https のときだけ Secure を付ける。
+        // （--disable_tls の LAN 平文HTTP で無条件 Secure を付けるとクッキーがエラーも出ずに保存されず、
         //  ログインループになる。localhost http も secure context ではないので条件分岐で両立する）
         // HttpOnly 化はセッションをボディで送る現アーキテクチャの作り替えを伴うため中期の別件。
         private write_persistent_cookie(name: string, value: string): void {
@@ -2749,7 +2749,7 @@ export class GkillAPI {
 
         // protected なのは、通信をしない派生（GkillAPIForExportedKyou）が
         // **1箇所で全部の通信を止められるようにする**ため。メソッドを1本ずつ上書きして
-        // 塞ぐ形にすると、本体に API が増えたときに黙って漏れる
+        // 禁止する形にすると、本体に API が増えたときに気づかず漏れる
         protected async gkill_fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
                 let res: Response
                 try {
@@ -2757,7 +2757,7 @@ export class GkillAPI {
                 } catch (e) {
                         if (!navigator.onLine || (e instanceof TypeError)) {
                                 // オフラインは PWA では想定内の状態。ここを error にすると
-                                // 電波の無い場所で使うたびにコンソールが赤くなる。
+                                // 電波の無い場所で使うたびにコンソールにエラーが出る。
                                 console.warn('[GkillAPI] network error:', e)
                                 return GkillAPI.synthesize_error_response(GkillErrorCodes.network_error, i18n.global.t('NETWORK_ERROR_MESSAGE'))
                         }
@@ -2766,8 +2766,8 @@ export class GkillAPI {
 
                 // JSON 以外の応答（プロキシの HTML エラーページ、止まっているサーバの代わりに応答する何か）。
                 // 呼び出し側はステータスを見ずに res.json() するので、ここで受けないと SyntaxError が
-                // unhandledrejection に落ちて、利用者には「押しても何も起きない」にしか見えない。
-                // Content-Type が無い応答（テストのモック等）は従来どおり素通しする。
+                // unhandledrejection になって、利用者には「押しても何も起きない」にしか見えない。
+                // Content-Type が無い応答（テストのモック等）は従来どおりそのまま通す。
                 const content_type = GkillAPI.response_content_type(res)
                 if (content_type !== '' && !/json/i.test(content_type)) {
                         let snippet = ''
@@ -2818,8 +2818,8 @@ export class GkillAPI {
         /**
          * メディア（画像・動画・添付ファイル）の URL を、その環境で読める形へ解決する。
          *
-         * 基底は恒等関数（サーバの /files/ から配る）。「HTML で出力」したファイルだけが、
-         * 焼き込んだ data: URI やサイドカーの相対パスへ差し替える。
+         * このクラスでは受け取った URL をそのまま返す（サーバの /files/ から配る）。「HTML で出力」したファイルだけが、
+         * 埋め込んだ data: URI やサイドカーの相対パスへ差し替える。
          * 呼ぶのは use-idf-kyou-view.ts の build_media_url と markdown-to-html.ts。
          */
         resolve_media_url(url: string): string {
@@ -2827,10 +2827,10 @@ export class GkillAPI {
         }
 
         /**
-         * IDF のテキスト / Markdown 本文の焼き込みを返す。
+         * IDF のテキスト / Markdown 本文の埋め込みを返す。
          *
          * 基底は null（従来どおり file_url を fetch する）。「HTML で出力」したファイルだけが
-         * 焼き込んだバイト列を返す。**文字コードの判定はここではしない** ——
+         * 埋め込んだバイト列を返す。**文字コードの判定はここではしない** ——
          * decode-text.ts の detect_and_decode_text が唯一の判定者で、
          * サーバ側に同じ判定を書くと2実装になって必ずずれる。
          */
@@ -2839,11 +2839,11 @@ export class GkillAPI {
         }
 
         /**
-         * そのメディアが「予算に収まらず含められなかった」ものかを返す。
+         * そのメディアが「サイズの上限に収まらず含められなかった」ものかを返す。
          *
          * 基底は常に false。「HTML で出力」したファイルだけが true を返しうる。
          * 画面はこれを見て「含まれていません」の代わりを出す ——
-         * 出さないと、壊れた画像や行き先の無いリンクとしか見えない。
+         * 出さないと、表示できない画像やリンク切れとしか見えない。
          */
         is_exported_media_dropped(_url: string): boolean {
                 return false
@@ -2860,16 +2860,16 @@ export class GkillAPI {
         }
 
         /**
-         * 焼き込んだ GPSLog が収まる時刻の範囲を返す。
+         * 埋め込んだ GPSLog が収まる時刻の範囲を返す。
          *
-         * 基底は null（地図の時間窓は従来どおり画面の操作で決める）。
-         * 「HTML で出力」したファイルだけが、焼き込んだ GPSLog の端から端を返す。
+         * このクラスでは null（地図の時間の範囲は従来どおり画面の操作で決める）。
+         * 「HTML で出力」したファイルだけが、埋め込んだ GPSLog の端から端を返す。
          *
-         * **これが無いと出力 HTML の軌跡が出ない。** 地図の時間窓は rykv の別状態で
+         * **これが無いと出力 HTML の軌跡が出ない。** 地図の時間の範囲は rykv の別の状態で
          * 初期値が「今」（use-rykv-view.ts の gps_log_map_start_time）で、
          * 列の期間へ揃えるのは期間フィルタが両端とも非 null のときだけ。
-         * 期間を指定していない列を出力すると、サーバは GPSLog を全部焼くのに
-         * 画面側の窓は「今〜今」のままで 0 件になる（例外もエラーも出ない）。
+         * 期間を指定していない列を出力すると、サーバは GPSLog を全部埋め込むのに
+         * 画面側の範囲は「今〜今」のままで 0 件になる（例外もエラーも出ない）。
          */
         get_exported_gps_log_window(): { start_time: Date, end_time: Date } | null {
                 return null
@@ -2892,7 +2892,7 @@ export class GkillAPI {
                                 case "ERR000373": // AccountSessionExpiredError
                                         // **ログイン画面にいるときは飛ばさない。**
                                         // ログイン失敗（存在しないユーザIDは ERR000002）もここを通るので、
-                                        // 素直に飛ばすと location.replace("/") でページごと作り直され、
+                                        // そのまま移動させると location.replace("/") でページごと作り直され、
                                         // login-page.vue がいま出したばかりのエラー表示が消える。
                                         // 利用者から見ると「画面が一瞬光って、理由も出ないまま元のまま」になる。
                                         // 行き先は同じ "/" なので、飛ばさないことで失うものは無い。
@@ -2903,7 +2903,7 @@ export class GkillAPI {
                                                 return
                                         }
                                         if (has_document && has_window) {
-                                                // リダイレクト前にブラウザ側の状態(①②・localStorage・全cookie)を掃除する。
+                                                // リダイレクト前にブラウザ側の状態(①②・localStorage・全cookie)を削除する。
                                                 // check_authは同期だが、window.location.replaceで即離脱するため
                                                 // 非同期のキャッシュ削除が中断されないようにawaitしてから遷移する。
                                                 void (async () => {
@@ -2960,8 +2960,8 @@ export class GkillAPI {
                 if (!querys_json) {
                         return new Array<FindKyouQuery>()
                 }
-                // parse_find_kyou_query が旧形式(use_*入り)の正規化と日付復元まで面倒を見る。
-                // hydrate だと旧キーがインスタンスへ生えて deep_equals のキー数比較を壊す
+                // parse_find_kyou_query が旧形式(use_*入り)の正規化と日付の復元まで担当する。
+                // hydrate だと旧キーがインスタンスに追加され、deep_equals のキー数の比較が合わなくなる
                 const querys = Array<FindKyouQuery>()
                 let migrated_from_legacy = false
                 for (let i = 0; i < querys_json.length; i++) {
@@ -2974,8 +2974,8 @@ export class GkillAPI {
                 return querys
         }
 
-        // query_idは列の恒久IDなので、空や重複があれば振り直して修復する。
-        // 過去の不具合で重複したまま永続化されている場合があり、放置すると
+        // query_idは列の恒久IDなので、空や重複があれば新しい ID を付け直して修復する。
+        // 過去の不具合で重複したまま保存されている場合があり、放置すると
         // query_id→列の逆引きが別の列に誤配送する。修復したらtrueを返す
         private repair_saved_query_ids(querys: Array<FindKyouQuery>): boolean {
                 const seen_query_ids = new Set<string>()
@@ -3003,8 +3003,8 @@ export class GkillAPI {
                 if (!querys_json) {
                         return new Array<FindKyouQuery>()
                 }
-                // parse_find_kyou_query が旧形式(use_*入り)の正規化と日付復元まで面倒を見る。
-                // hydrate だと旧キーがインスタンスへ生えて deep_equals のキー数比較を壊す
+                // parse_find_kyou_query が旧形式(use_*入り)の正規化と日付の復元まで担当する。
+                // hydrate だと旧キーがインスタンスに追加され、deep_equals のキー数の比較が合わなくなる
                 const querys = Array<FindKyouQuery>()
                 let migrated_from_legacy = false
                 for (let i = 0; i < querys_json.length; i++) {
@@ -3021,7 +3021,7 @@ export class GkillAPI {
          * 列の条件を保存したときのタグ名の一覧（`saved-column-tag-reconcile.ts`）。
          * 列の条件（`rykv_find_kyou_querys` / `mi_find_kyou_querys`）の隣のキーに置き、
          * 復元するときに「保存した後に増えたタグ」と「利用者が外したタグ」を見分ける。
-         * FindKyouQuery には入れない（サイドバーの generate_query の恒等性に響く）
+         * FindKyouQuery には入れない（サイドバーの generate_query が同じ条件を返さなくなる）
          */
         set_saved_column_known_tag_names(view: 'rykv' | 'mi', tag_names: Array<string>, instance_key: string): void {
                 window.localStorage.setItem(this.with_instance_key(`${view}_find_kyou_querys_known_tag_names`, instance_key), JSON.stringify(tag_names))
@@ -3037,7 +3037,7 @@ export class GkillAPI {
                                 return { kind: 'snapshot', tag_names: tag_names as Array<string> }
                         }
                 } catch (_e) {
-                        // 壊れた値は旧データと同じに扱う
+                        // 不正な値は旧データと同じに扱う
                 }
                 return { kind: 'legacy' }
         }
@@ -3209,26 +3209,26 @@ export class GkillAPI {
          *
          * 以前はここで3つの無駄を払っていた:
          *  1. `(await cache.keys()).length === 0` ―― 空判定のためだけに、Kyouキャッシュの
-         *     全エントリぶんの Request を実体化していた。エントリは「Kyou × データ種別」で増えるので、
-         *     使い込んだ環境ほど高くつく(コード自身が「でかすぎると例外が飛ぶ」と認めていた)。
+         *     全エントリぶんの Request のオブジェクトを作っていた。エントリは「Kyou × データ種別」で増えるので、
+         *     使い込んだ環境ほど高くつく(コード自身が「でかすぎると例外が出る」と認めていた)。
          *  2. `get_application_config()` を not_load_all 無しで呼んでいたので内部の load_all() が走り、
-         *     get_all_rep_names / get_all_tag_names / get_mi_board_list まで引いていた。
-         *     cache_clear_count_limit を1つ読むためだけに、検索の前に毎回4往復。
+         *     get_all_rep_names / get_all_tag_names / get_mi_board_list まで取得していた。
+         *     cache_clear_count_limit を1つ読むためだけに、検索の前に毎回4回の通信。
          *  3. 更新IDごとの削除を逐次 await していた(1IDにつき caches.open + 16 delete)。
          *
-         * ウォーターマークの約束は変えていない: **更新IDを引けなかったときは進めない**。
-         * 進めてしまうとその時間帯の更新は二度と通知されず、古い応答が焼き付く。
+         * 基準時刻の進め方の決まりは変えていない: **更新IDを取得できなかったときは進めない**。
+         * 進めてしまうとその時間帯の更新は二度と通知されず、古い応答が残り続ける。
          */
         async delete_updated_gkill_caches(): Promise<void> {
                 // ウォーターマークは「応答受信時刻」ではなく「リクエスト発行時刻」で進める。
-                // 受信時刻にすると、サーバがクエリを実行した後～応答受信までの飛行中に
+                // 受信時刻にすると、サーバがクエリを実行した後～応答受信までの間に
                 // 他デバイスで確定した更新が今回の updated_ids に入らず、次回は受信時刻より
-                // 古くなって二度と通知されない（古い応答がSWキャッシュに恒久的に焼き付く）。
-                // 窓が重なるぶんは「消したIDをもう一度消す」だけで冪等なので副作用は無い。
+                // 古くなって二度と通知されない（古い応答がSWキャッシュにずっと残る）。
+                // 期間が重なるぶんは「消したIDをもう一度消す」だけなので問題は無い。
                 const watermark_candidate = new Date(Date.now())
                 const last_cache_update_time = this.get_last_cache_update_time()
                 if (!last_cache_update_time) {
-                        // 初回。消すべき「前回以降の更新」がそもそも無いので、往復せずに基準時刻だけ置く
+                        // 初回。消すべき「前回以降の更新」がそもそも無いので、通信せずに基準時刻だけ置く
                         this.set_last_cache_update_time(watermark_candidate)
                         return
                 }
@@ -3236,9 +3236,9 @@ export class GkillAPI {
                 const req = new GetUpdatedDatasByTimeRequest()
                 req.last_updated_time = last_cache_update_time
                 const res = await this.get_updated_datas_by_time(req)
-                // 更新IDを引けなかったときはウォーターマークを進めない。
+                // 更新IDを取得できなかったときはウォーターマークを進めない。
                 // 進めてしまうとこの時間帯の更新は二度と通知されず、
-                // 消し損ねた古い応答がキャッシュに焼き付いたまま残る
+                // 消し損ねた古い応答がキャッシュに残り続ける
                 if (res.errors && res.errors.length !== 0) {
                         return
                 }
@@ -3249,11 +3249,11 @@ export class GkillAPI {
                 if (res.updated_ids.length !== 0) {
                         // 他の端末・MCP・CLI・メモ帳で増えたタグは add_tag の経路を通らないので、
                         // 何かが更新されていたらタグ名一覧のキャッシュも捨てる。
-                        // 捨てないとタグツリーが古いまま残り、既定の検索条件から新しいタグが漏れる
+                        // 捨てないとタグツリーが古いまま残り、デフォルトの検索条件から新しいタグが抜ける
                         await delete_gkill_all_tag_names_cache()
                         // 上限の判定に要るのは cache_clear_count_limit だけ。
                         // 各ページが読み込み後に set_saved_application_config しているのでそれを使い、
-                        // 無いときだけ取りに行く(not_load_all を渡して付随する3往復を止める)。
+                        // 無いときだけ取りに行く(not_load_all を渡して付随する3回の通信を省く)。
                         const application_config = this.get_saved_application_config()
                                 ?? (await this.get_application_config(new GetApplicationConfigRequest(), true)).application_config
                         if (res.updated_ids.length > application_config.cache_clear_count_limit) {
@@ -3266,7 +3266,7 @@ export class GkillAPI {
         }
 
         async clear_browser_datas(): Promise<void> {
-                // 「明示的にログアウトした」印だけは残す（explicit-logout-mark.ts。消すと自動ログインでログアウトが効かなくなる）
+                // 「明示的にログアウトした」フラグだけは残す（explicit-logout-mark.ts。消すと自動ログインでログアウトできなくなる）
                 const explicit_logout_mark = localStorage.getItem(EXPLICIT_LOGOUT_MARK_KEY)
                 localStorage.clear()
                 if (explicit_logout_mark !== null) {
@@ -3475,8 +3475,8 @@ export class GkillAPIForSharedKyou extends GkillAPI {
         }
 
         /**
-         * 通信しない派生は `/api/get_kyous_mcp` を呼べない（出力版は gkill_fetch が投げる）。
-         * 手元に焼き込まれた型付きデータを1件ずつ読んで DTO へ寄せる。読むのは複製で、
+         * 通信しない派生は `/api/get_kyous_mcp` を呼べない（出力用の API は gkill_fetch が例外を投げる）。
+         * 手元に埋め込まれた型付きデータを1件ずつ読んで DTO に変換する。読むのは複製で、
          * 一覧の行（呼び出し元の Kyou）の is_typed_data_loaded を書き換えない
          */
         async get_typed_kyou_dtos(kyous: Array<Kyou>, abort_controller: AbortController): Promise<{ dtos: Array<KyouMCPDTO>, errors: Array<GkillError> }> {
@@ -3855,7 +3855,7 @@ export class GkillAPIForSharedKyou extends GkillAPI {
                 return [new FindKyouQuery()]
         }
 
-        // 焼き込んだ列の条件は書き換えない（保存後に増えたタグを足す補正をさせない）
+        // 埋め込んだ列の条件は書き換えない（保存後に増えたタグを足す補正の対象にしない）
         set_saved_column_known_tag_names(_view: 'rykv' | 'mi', _tag_names: Array<string>, _instance_key: string): void {
                 return
         }
@@ -3894,23 +3894,23 @@ export class GkillAPIForSharedKyou extends GkillAPI {
  * 「HTML で出力」したファイルの中で使う、通信をしない GkillAPI。
  *
  * 共有ページ用の GkillAPIForSharedKyou を継承し、**違うところだけ**を上書きする。
- * GkillAPI から書き直すと80本以上のメソッドを写すことになり、本体の API が増えたときに
- * 片方だけ古びる。代わりに、上書きした各点をユニットテストで1つずつ固定してある
+ * GkillAPI から書き直すと80本以上のメソッドをコピーすることになり、本体の API が増えたときに
+ * 片方だけ古くなる。代わりに、上書きした各点をユニットテストで1つずつ確かめている
  * （__tests__/unit/api/exported-kyou-api.test.ts）。
  *
- * 共有版から変えたのは次の5点で、**どれも上書きを忘れると静かに壊れる**:
- *   1. get_kyous … 共有版はクエリを見ずに this.kyous を丸ごと返す。出力は複数列なので、
+ * 共有用の API から変えたのは次の5点で、**どれも上書きを忘れるとエラーも出ずに正しく動かなくなる**:
+ *   1. get_kyous … 共有用の API はクエリを見ずに this.kyous を丸ごと返す。出力は複数列なので、
  *      query_id で列を引かないと**全列が同じ中身になる**（画面は動いているのに内容が違う）
- *   2. get_application_config … 共有版は空の設定を返す。集計（Dnote）の定義が
- *      dnote_json_data に入っているので、焼き込んだ設定を返さないと集計が空になる
+ *   2. get_application_config … 共有用の API は空の設定を返す。集計（Dnote）の定義が
+ *      dnote_json_data に入っているので、埋め込んだ設定を返さないと集計が空になる
  *   3. get_notifications_by_target_id / get_notification_history_by_notification_id …
- *      共有版は空を返すスタブ。出力は通知を含められる
- *   4. get_plugin_content_html … 共有版は**上書きしていないので super の fetch に落ちる**。
+ *      共有用の API は空を返すだけの実装。出力は通知を含められる
+ *   4. get_plugin_content_html … 共有用の API は**上書きしていないので親クラスの fetch が呼ばれる**。
  *      つまりそのまま使うと通信する
- *   5. get_google_map_api_key / set_google_map_api_key … 共有版は "" 固定と throw。
+ *   5. get_google_map_api_key / set_google_map_api_key … 共有用の API は "" 固定と throw。
  *      出力先では閲覧者が自分のキーを入れられる
  *
- * あわせて get_saved_rykv_find_kyou_querys が焼き込んだ列を返す（列の復元経路）。
+ * あわせて get_saved_rykv_find_kyou_querys が埋め込んだ列を返す（列の復元経路）。
  */
 export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         /**
@@ -3919,8 +3919,8 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
          * このクラスのフィールド初期化子は `new ApplicationConfig()` を呼ぶ。
          * application-config.ts はこのファイルを import しており、そちらから先に
          * 評価が始まる経路では ApplicationConfig がまだ未定義で、
-         * `ApplicationConfig is not a constructor` になる（共有版は設定を持たないので
-         * 同じ形でも露見しない）。初回の取得まで遅らせる
+         * `ApplicationConfig is not a constructor` になる（共有用の API は設定を持たないので
+         * 同じ形でも表に出ない）。初回の取得まで遅らせる
          */
         private static gkill_api_for_exported_kyou: GkillAPIForExportedKyou | null = null
         static get_instance_for_exported_kyou(): GkillAPIForExportedKyou {
@@ -3930,11 +3930,11 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                 return GkillAPIForExportedKyou.gkill_api_for_exported_kyou
         }
 
-        /** 列ごとの検索条件と、その列に焼き込まれた記録 */
+        /** 列ごとの検索条件と、その列に埋め込まれた記録 */
         public columns: Array<{ query: FindKyouQuery, kyous: Array<Kyou> }> = []
-        /** 焼き込んだ設定。集計（Dnote）の定義 dnote_json_data もここに入っている */
+        /** 埋め込んだ設定。集計（Dnote）の定義 dnote_json_data もここに入っている */
         public exported_application_config: ApplicationConfig = new ApplicationConfig()
-        /** 焼き込んだ通知。共有版は空を返すスタブなので、ここは自分で持つ */
+        /** 埋め込んだ通知。共有用の API は空を返すだけなので、ここは自分で持つ */
         public attached_notifications: Array<Notification> = []
         /** `${rep_name}\u0000${kyou_id}` → プラグインが作った本文 HTML */
         public plugin_html: Map<string, string> = new Map()
@@ -3944,20 +3944,20 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
          */
         public media: Map<string, string> = new Map()
         /**
-         * 予算に収まらず中身を入れなかったメディアの鍵。
-         * **鍵ごと落とさずここへ入れる。** 落とすと「焼き込まれていない」と区別がつかず、
-         * 出力先では壊れた画像としか見えない
+         * サイズの上限に収まらず中身を入れなかったメディアのキー。
+         * **キーごと捨てずにここへ入れる。** 捨てると「埋め込まれていない」と区別がつかず、
+         * 出力先では表示できない画像にしか見えない
          */
         public dropped_media: Set<string> = new Set()
-        /** IDF の ID → 焼き込んだテキスト / Markdown 本文のバイト列 */
+        /** IDF の ID → 埋め込んだテキスト / Markdown 本文のバイト列 */
         public idf_text_bytes: Map<string, Uint8Array> = new Map()
         /**
-         * 出力先サイドバーの絞り込み。build_exported_api が注入する。
+         * 出力先サイドバーの絞り込み。build_exported_api が設定する。
          *
          * **ここから kyou-local-insert.ts を import しない。** データクラスと
-         * req_res がこのファイルと循環 import になっており、単一チャンクへ畳む
+         * req_res がこのファイルと循環 import になっており、単一チャンクへまとめる
          * 出力ビルドでは import を1本足すだけで評価順が変わって
-         * `class extends value undefined` になる（ADR-0903）。口だけ持つ。
+         * `class extends value undefined` になる（ADR-0903）。ここには入れる場所だけを用意する。
          */
         public narrow_column_kyous:
                 ((kyous: Array<Kyou>, query: FindKyouQuery, baked_query: FindKyouQuery) => Array<Kyou>) | null = null
@@ -3978,25 +3978,25 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /**
-         * 列ごとに焼き込まれた記録を返す。
+         * 列ごとに埋め込まれた記録を返す。
          *
-         * **共有版はクエリを見ずに this.kyous を丸ごと返す。** 出力は複数列あるので、
+         * **共有用の API はクエリを見ずに this.kyous を丸ごと返す。** 出力は複数列あるので、
          * そのまま使うと全列が同じ中身になる。列は query_id で引く
          * （列の同一性は query_id。gkill-client-columns スキル）。
          */
         async get_kyous(req: GetKyousRequest): Promise<GetKyousResponse> {
-                // playing 検索（playing_time 非 null）は共有版の実装が正しいので委譲する
+                // playing 検索（playing_time 非 null）は共有用の API の実装が正しいので委譲する
                 if (req.query.playing_time) {
                         return super.get_kyous(req)
                 }
                 const res = new GetKyousResponse()
                 const column = this.columns.find(c => c.query.query_id === req.query.query_id)
                 if (!column) {
-                        // 焼き込まれていない列の問い合わせ。空で返す（サーバへは取りに行かない）
+                        // 埋め込まれていない列の問い合わせ。空で返す（サーバへは取りに行かない）
                         return res
                 }
-                // 絞り込みは「焼いた配列を起点に減らす」だけ。
-                // 注入が無ければ焼いたまま返す（= 出力した時点の内容）
+                // 絞り込みは「埋め込んだ配列から減らす」だけ。
+                // 設定が無ければ埋め込んだまま返す（= 出力した時点の内容）
                 res.kyous = this.narrow_column_kyous
                         ? this.narrow_column_kyous(column.kyous, req.query, column.query)
                         : column.kyous
@@ -4004,11 +4004,11 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /**
-         * 焼き込んだ設定を返す。
+         * 埋め込んだ設定を返す。
          *
-         * google_map_api_key は**焼き込まない**（出力時にサーバが空へ潰す）。閲覧者が
+         * google_map_api_key は**埋め込まない**（出力時にサーバが空にする）。閲覧者が
          * 入れたキーは get_google_map_api_key がこのページのメモリから読む。
-         * for_export_kyou などの出力用の印は build_exported_api が1か所で立てる。
+         * for_export_kyou などの出力用のフラグは build_exported_api が1か所で設定する。
          */
         async get_application_config(_req: GetApplicationConfigRequest): Promise<GetApplicationConfigResponse> {
                 const res = new GetApplicationConfigResponse()
@@ -4041,12 +4041,12 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         /**
          * メディアの URL を、出力の中で読める形へ差し替える。
          *
-         * 焼き込みにあればそれを返す。無いときは:
+         * 埋め込みにあればそれを返す。無いときは:
          *   - gkill が配る経路（/files/ ・ /zip_cache/）… **about:blank にする**。
          *     そのまま残すと file:// で無関係なローカルパスを読み、/files/ 経由では
-         *     Cookie が付かず 403 になる（どちらも壊れた画像として出る）
+         *     Cookie が付かず 403 になる（どちらも表示できない画像になる）
          *   - それ以外（記録の本文に書かれた外部 URL など）… そのまま残す。
-         *     潰すと記録の中身を失う。読み込みが起きるのは閲覧者がその記録を開いたときだけ
+         *     消すと記録の中身を失う。読み込みが起きるのは閲覧者がその記録を開いたときだけ
          */
         resolve_media_url(url: string): string {
                 const baked = this.media.get(url)
@@ -4074,7 +4074,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                 if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:' && parsed.protocol !== 'file:') {
                         return url
                 }
-                // 外部サイトは残す。潰すと記録の中身を失うし、読み込みが起きるのは
+                // 外部サイトは残す。消すと記録の中身を失うし、読み込みが起きるのは
                 // 閲覧者がその記録を開いたときだけ
                 if ((parsed.protocol === 'http:' || parsed.protocol === 'https:')
                         && parsed.origin !== window.location.origin) {
@@ -4082,8 +4082,8 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                 }
                 // 同じオリジン（= gkill が配っていた経路）か、ローカルファイル参照。
                 // markdown-to-html.ts は base_url で解決した**絶対 URL**を渡してくるので、
-                // パス + クエリへ正規化してから焼き込みを引き直す
-                // （前方一致だけで判定すると、ここを素通りして通信してしまう）
+                // パス + クエリへ正規化してから埋め込みを探し直す
+                // （前方一致だけで判定すると、この判定に当たらず通信してしまう）
                 const by_path = this.media.get(parsed.pathname + parsed.search)
                 if (by_path !== undefined) {
                         return by_path
@@ -4095,13 +4095,13 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                 if (this.is_exported_media_dropped(parsed.pathname + parsed.search)) {
                         return GkillAPIForExportedKyou.dropped_media_placeholder()
                 }
-                // 焼き込まれていない。そのまま残すと通信するか、無関係なローカルパスを読む
+                // 埋め込まれていない。そのまま残すと通信するか、無関係なローカルパスを読む
                 return 'about:blank'
         }
 
         /**
-         * 予算に収まらなかったメディアかを返す。原寸の鍵で聞かれてもサムネの鍵を見る
-         * （詳細ペインとダイアログは原寸の鍵を引くため）。
+         * サイズの上限に収まらなかったメディアかを返す。原寸のキーで聞かれてもサムネイルのキーを調べる
+         * （詳細ペインとダイアログは原寸のキーで取得するため）。
          */
         is_exported_media_dropped(url: string): boolean {
                 if (this.dropped_media.has(url)) {
@@ -4132,12 +4132,12 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /**
-         * 原寸の鍵が焼かれていないとき、サムネの鍵へ落とす。
+         * 原寸のキーが埋め込まれていないとき、サムネイルのキーを代わりに使う。
          *
-         * 一覧は `is_image_request_to_thumb_size = true` でサムネの鍵を引くが、
-         * **詳細ペインとダイアログは原寸の鍵を引く**（`rykv-view.vue` / `kyou-dialog.vue` が
+         * 一覧は `is_image_request_to_thumb_size = true` でサムネイルのキーで取得するが、
+         * **詳細ペインとダイアログは原寸のキーで取得する**（`rykv-view.vue` / `kyou-dialog.vue` が
          * false を渡している）。サーバは「メディア = サムネイルのみ」で出力したとき原寸を
-         * 焼かないので（`export_media.go` の `MediaMode != full`）、ここで落とさないと
+         * 埋め込まないので（`export_media.go` の `MediaMode != full`）、ここで切り替えないと
          * **一覧には出るのに詳細とダイアログだけ画像が消える**（about:blank になる）。
          *
          * クエリの字面は `use-idf-kyou-view.ts` の `build_media_url` と
@@ -4146,7 +4146,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
          */
         private resolve_baked_thumb(path_with_query: string): string | undefined {
                 if (path_with_query.includes('?')) {
-                        // すでにクエリ付き（= サムネの鍵そのもの）。落とす先は無い
+                        // すでにクエリ付き（= サムネイルのキーそのもの）。代わりに使うものは無い
                         return undefined
                 }
                 return this.media.get(path_with_query + '?thumb=400x400')
@@ -4156,7 +4156,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         /**
          * サイドバーの選択肢に出してよい名前。**チェックされていたものだけ。**
          *
-         * 焼いた記録には、チェックしていないタグ・記録保管場所も付いている
+         * 埋め込んだ記録には、チェックしていないタグ・記録保管場所も付いている
          * （タグAで引っかかった記録がタグBも持っている、など）。そのまま選択肢に出すと、
          * **出力に含めていないタグ名・rep 名が渡した相手に見える。**
          *
@@ -4206,16 +4206,16 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                 return allowed === null || allowed.has('no tags')
         }
 
-        /** IDF の本文は焼き込みから返す。文字コードの判定は呼び出し側（detect_and_decode_text）のまま */
+        /** IDF の本文は埋め込みから返す。文字コードの判定は呼び出し側（detect_and_decode_text）が行う（変更なし） */
         get_exported_idf_text_bytes(kyou_id: string): Uint8Array | null {
                 return this.idf_text_bytes.get(kyou_id) ?? null
         }
 
         /**
-         * 焼き込んだ GPSLog の端から端。地図の時間窓の初期値になる。
+         * 埋め込んだ GPSLog の端から端。地図の時間の範囲の初期値になる。
          *
-         * 焼いたものは必ず見えるようにする。窓を狭める操作は部分集合なのでそのまま効く。
-         * 0件のときは null を返して窓を触らせない（従来どおり）。
+         * 埋め込んだものは必ず見えるようにする。範囲を狭める操作は、埋め込んだ範囲の中なのでそのまま使える。
+         * 0件のときは null を返して範囲を変えさせない（従来どおり）。
          */
         get_exported_gps_log_window(): { start_time: Date, end_time: Date } | null {
                 let start: number | null = null
@@ -4240,10 +4240,10 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /**
-         * プラグインの本文は焼き込んだ辞書から引く。
+         * プラグインの本文は埋め込んだ辞書から引く。
          *
-         * **共有版はこれを上書きしていないので super の fetch に落ちる。** 出力 HTML は
-         * 通信をしないので、焼き込みが無ければ空の HTML を返して終わる。
+         * **共有用の API はこれを上書きしていないので親クラスの fetch が呼ばれる。** 出力 HTML は
+         * 通信をしないので、埋め込みが無ければ空の HTML を返して終わる。
          */
         async get_plugin_content_html(req: GetPluginContentHTMLRequest): Promise<GetPluginContentHTMLResponse> {
                 const res = new GetPluginContentHTMLResponse()
@@ -4268,10 +4268,10 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         /**
          * 出力 HTML は通信をしない。ここへ来たら上書き漏れ。
          *
-         * 共有版（GkillAPIForSharedKyou）が上書きしていないメソッドは本体の fetch に
-         * 落ちるので、**1本ずつ塞ぐ形にはしない**（本体に API が増えたときに黙って漏れる）。
-         * ここで落として、呼んだ経路を名前で分かるようにする。
-         * 例外は握られる経路もあるので、通信ゼロは E2E（全通信を abort して開く）でも見張る。
+         * 共有用の API（GkillAPIForSharedKyou）が上書きしていないメソッドは本体の fetch に
+         * 行くので、**1つずつ禁止する形にはしない**（本体に API が増えたときに気づかず漏れる）。
+         * ここで例外を投げて、呼んだ経路を名前で分かるようにする。
+         * 例外が捨てられる経路もあるので、通信ゼロは E2E（全通信を abort して開く）でも確かめる。
          */
         protected async gkill_fetch(input: RequestInfo | URL, _init?: RequestInit): Promise<Response> {
                 const target = typeof input === 'string' ? input : String(input)
@@ -4290,9 +4290,9 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /**
-         * 焼き込んだ列の検索条件を返す。これが列の復元経路。
+         * 埋め込んだ列の検索条件を返す。これが列の復元経路。
          *
-         * 共有版は `[new FindKyouQuery()]`（1列の既定クエリ）を返すので、
+         * 共有用の API は `[new FindKyouQuery()]`（1列のデフォルトクエリ）を返すので、
          * そのまま使うと出力した列構成が復元されない。
          */
         get_saved_rykv_find_kyou_querys(): Array<FindKyouQuery> {
@@ -4303,10 +4303,10 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /**
-         * 焼き込んだ板の列の検索条件を返す。mi の列の復元経路。
+         * 埋め込んだボードの列の検索条件を返す。mi の列の復元経路。
          *
-         * 共有版は `[new FindKyouQuery()]`（1列の既定クエリ）を返すので、
-         * そのまま使うと出力した板構成が復元されない。
+         * 共有用の API は `[new FindKyouQuery()]`（1列のデフォルトクエリ）を返すので、
+         * そのまま使うと出力したボード構成が復元されない。
          */
         get_saved_mi_find_kyou_querys(): Array<FindKyouQuery> {
                 if (this.columns.length === 0) {
@@ -4316,10 +4316,10 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /**
-         * 焼き込んだ記録から板名を集めて返す。
+         * 埋め込んだ記録からボード名を集めて返す。
          *
-         * **共有版は throw する**（rykv では使わないので実装が無い）。mi の
-         * サイドバーは板ツリーを `append_not_found_mi_boards()` で組むので、
+         * **共有用の API は throw する**（rykv では使わないので実装が無い）。mi の
+         * サイドバーはボードツリーを `append_not_found_mi_boards()` で組むので、
          * ここが throw すると出力した mi のサイドバーが組み上がらない。
          *
          * 並び順は保証しない（本体の `/api/get_mi_board_list` も Go の map を

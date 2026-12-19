@@ -35,7 +35,7 @@ describe('useSaihateStarsOverlay', () => {
         const app = createApp(Host)
         app.mount(container)
 
-        // ループを何周かまわしてタイマーを確実に張らせる
+        // ループを何周かまわしてタイマーを確実に開始させる
         await vi.advanceTimersByTimeAsync(5000)
         expect(vi.getTimerCount()).toBeGreaterThan(0)
 
@@ -80,7 +80,7 @@ describe('useURLogView の画像データURI', () => {
     })
 
     // NO IMAGE の 75px 四方が一覧の中で本文より目立っていたので、サムネイルが無ければ枠ごと出さない
-    it('サムネイルが無ければ has_thumbnail は偽（枠ごと出さない）', () => {
+    it('サムネイルが無ければ has_thumbnail は false（枠ごと出さない）', () => {
         expect(useURLogView(createOptions('', '')).has_thumbnail.value).toBe(false)
         expect(useURLogView(createOptions('', 'iVBORw0KGgo=')).has_thumbnail.value).toBe(true)
     })

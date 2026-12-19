@@ -248,7 +248,7 @@ defineExpose({ reload, abort, set_loading })
 
 /* 編集時（ApplicationConfig の集計ビュー編集ダイアログ）は v-window を縦スクロールの箱にする。
    ダイアログ本文の共通規則（gkill-global.css の .gkill-floating-dialog__body .v-card）で
-   .dnote_view が flex の縦並びになり、v-window は残りの高さへ縮められる。v-window は Vuetify 既定で
+   .dnote_view が flex の縦並びになり、v-window は残りの高さへ縮められる。v-window は Vuetify デフォルトで
    overflow: hidden なので、要素が多いとはみ出た分が切り捨てられ、どこもスクロールできなかった。
    タブ・定義名は上、適用／キャンセル行と＋ボタンは下に残したまま、中身だけをスクロールさせる */
 .editable_mode :deep(.v-window) {
@@ -285,7 +285,7 @@ defineExpose({ reload, abort, set_loading })
     height: 100%;
     display: flex;
     flex-direction: column;
-    /* リスト無し定義でも溢れ分を内部スクロール */
+    /* リスト無し定義でもはみ出した分を内部スクロール */
     overflow-y: auto;
 }
 
@@ -297,11 +297,11 @@ defineExpose({ reload, abort, set_loading })
 }
 
 /* 集計リストが1つでもあるときは最低高さを確保する。
-   この区画は flex-basis:0 なので、集計項目やグラフが縦を食い切ると
-   高さ0＝完全に見えない状態になる。溢れたぶんは .dnote-scroll-wrap が
+   この区画は flex-basis:0 なので、集計項目やグラフが縦の領域を使い切ると
+   高さ0＝完全に見えない状態になる。はみ出したぶんは .dnote-scroll-wrap が
    縦スクロールで受ける。
-   :has() で「リストが1つ以上あるとき」に限るのが肝 ―― 無条件に床を張ると、
-   既定の定義（lists: []）でも200pxの空白が予約され、ダッシュボードの
+   :has() で「リストが1つ以上あるとき」に限るのが重要 ―― 無条件に最低高さを付けると、
+   デフォルトの定義（lists: []）でも200pxの空白が確保され、ダッシュボードの
    狭いパネルで余計なスクロールが出る */
 .fill_height_mode :deep(.dnote_list_table_root:has(.dnote_list_view_root)) {
     min-height: 200px;
@@ -344,7 +344,7 @@ defineExpose({ reload, abort, set_loading })
     text-align: center;
 }
 
-/* 編集時(ダイアログ表示)はボタン行をダイアログ下端に張り付ける */
+/* 編集時(ダイアログ表示)はボタン行をダイアログ下端に固定する */
 .dnote_actions {
     display: block;
     flex: 0 0 auto;

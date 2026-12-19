@@ -11,11 +11,11 @@ import (
 // renderConfigHTML は設定画面のHTMLを返す。
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは Codex 固有の文言と統計を
-// configview.Page へ写すだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
+// configview.Page へ変換するだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
 // 文言は config.Language で訳す（locales/）。
 //
-// キャッシュの状態(cache_meta)しか読まない。ここでファイルを走査してはいけない ――
-// この画面は IsAlive(5秒)と同じスロットに並ぶので、走査すると殺される。
+// キャッシュの状態(cache_meta)しか読まない。ここでファイルをスキャンしてはいけない ――
+// この画面は IsAlive(5秒)と同じスロットに並ぶので、スキャンすると強制終了される。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, src sdk.ExpandedSource) string {
 	lang := config.Language
 	patterns := config.Patterns
@@ -23,7 +23,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, s
 		State: stats.BuildState, Done: stats.BuildDone, Total: stats.BuildTotal, Unit: tr(lang, "PROGRESS_UNIT_FILES"),
 	}
 	if stats.BuildState == "folding" {
-		progress.Total = 0 // 畳み直しはファイル数ではなくグループ数で進む
+		progress.Total = 0 // 再集計はファイル数ではなくグループ数で進む
 		progress.Note = tr(lang, "PROGRESS_FOLDING_NOTE", "count", configview.Count(stats.DirtyCount))
 	}
 

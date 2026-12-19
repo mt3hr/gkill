@@ -24,17 +24,17 @@ export interface KyouContentTextOptions {
 
     /**
      * 参照先Kyou（ReKyou/MiReKyouのattached_kyou）を取りに行ってよい深さの上限。
-     * 一覧の行のように件数ぶん走る場所では1にして、直列リクエストが伸びないようにする。
-     * 既定はMAX_REKYOU_DEPTH。
+     * 一覧の行のように件数ぶん走る場所では1にして、順番に送るリクエストが増えすぎないようにする。
+     * デフォルトはMAX_REKYOU_DEPTH。
      */
     max_lazy_depth?: number
 
     /**
-     * ブックマークをタイトルで表すか。**既定は false（URL のまま）。**
+     * ブックマークをタイトルで表すか。**デフォルトは false（URL のまま）。**
      *
-     * 本文のコピーは URL でなければ使えないので既定を変えない。
+     * 本文のコピーは URL でなければ使えないのでデフォルトを変えない。
      * 行の見出しに使う側（リポストタスクの参照先の要約）だけが true にする。
-     * タイトルが空なら URL へ落ちる（設定ツリーの TitleGetter と同じ規則）。
+     * タイトルが空なら URL を使う（設定ツリーの TitleGetter と同じ規則）。
      */
     prefer_title?: boolean
 }
@@ -76,7 +76,7 @@ async function resolve_attached_kyou(
 
 /**
  * KyouのHTMLからプレーンテキストを取り出す。
- * プラグインのContent HTMLは見た目のためのCSS/JSを多く含むので、それらを落としてから本文だけを取る。
+ * プラグインのContent HTMLは見た目のためのCSS/JSを多く含むので、それらを取り除いてから本文だけを取る。
  */
 export function extract_text_from_html(html: string): string {
     const document_from_html = new DOMParser().parseFromString(html, 'text/html')

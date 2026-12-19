@@ -5,7 +5,7 @@
  * ヘッダの透過トグル (v-checkbox) が DOM 順で本文より前にあり、
  * 日付欄は readonly の見せかけ入力 (フォーカスするとピッカーが開く)、
  * 検索条件のキーワード欄は v-show の内側、v-select の input は打ち込めない。
- * 実行時に「変なところにカーソルが載る」形でしか気づけないのでここで固定する。
+ * 実行時に「関係のない欄にフォーカスが当たる」ことでしか気づけないのでここで固定する。
  */
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -56,7 +56,7 @@ describe('find_autofocus_target', () => {
         expect(find_autofocus_target(body)?.id).toBe('direct')
     })
 
-    it('null を渡しても落ちない', () => {
+    it('null を渡しても例外にならない', () => {
         expect(find_autofocus_target(null)).toBeNull()
     })
 
@@ -122,7 +122,7 @@ describe('has_focus_inside', () => {
         expect(has_focus_inside(root)).toBe(false)
     })
 
-    it('null を渡しても落ちない', () => {
+    it('null を渡しても例外にならない', () => {
         expect(has_focus_inside(null)).toBe(false)
     })
 })

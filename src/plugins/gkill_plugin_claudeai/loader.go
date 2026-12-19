@@ -30,7 +30,7 @@ func isSingleConversationFile(name string) bool {
 //
 // **アーカイブ単位**で分割形式（conversations-NNN.json）を優先し、その ZIP に無ければ
 // conversations.json を採る（gkill_plugin_chatgpt と同じ規則）。
-// 返す順は Path 順（決定的。同じ会話 ID の同着は後勝ちになる）。
+// 返す順は Path 順（毎回同じ順。同じ会話 ID で新しさも同じなら後のほうを使う）。
 func findConversationEntries(set *sdk.SourceSet) []sdk.SourceEntry {
 	if set == nil {
 		return nil
@@ -121,11 +121,11 @@ func expectDelim(decoder *json.Decoder, want json.Delim) error {
 }
 
 // dedupeConversations は同じ会話 UUID が複数のエントリ・ZIP にあるとき、updated_at が
-// 新しい版を1つ残す。同じなら後（Path 順で後ろの ZIP）が勝つ。
-// メッセージは残した版のものだけになる（古い書き出しにしか無いメッセージは持ち越さない）。
+// 新しいバージョンを1つ残す。同じなら後（Path 順で後ろの ZIP）を使う。
+// メッセージは残したバージョンのものだけになる（古い書き出しにしか無いメッセージは持ち越さない）。
 // 一方にしか無い会話はそのまま残る（UUID の和集合）。初出順を保ち、空 UUID は触らない。
 //
-// これが「同じフォルダに新旧の書き出しが並んだとき、どう畳むか」の決定（ADR-0303 が要求）。
+// これが「同じフォルダに新旧の書き出しが並んだとき、どうまとめるか」の決定（ADR-0303 が要求）。
 func dedupeConversations(convs []claudeConversation) []claudeConversation {
 	indexByID := make(map[string]int, len(convs))
 	result := convs[:0]

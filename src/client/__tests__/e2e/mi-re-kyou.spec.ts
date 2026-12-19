@@ -12,7 +12,7 @@ import {
 /**
  * MiReKyou（既存Kyouのタスク化）。
  *
- * 以前このファイルは Playwright から gkill の API を直接叩く
+ * 以前このファイルは Playwright から gkill の API を直接呼び出す
  * 統合テスト5本だった。API の振る舞い（追加・取得・更新・ターゲット解決・
  * ボード一覧）は gkill_server_api_test.go の TestHandleAddMiReKyou_* 系へ移し、
  * 他のデータ型と同じ層に揃えてある。そちらは npm run test_server で
@@ -50,10 +50,10 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
     const dialog = page.locator('.gkill-floating-dialog, .v-dialog').first()
     await expect(dialog, 'タスク化ダイアログが開かない').toBeVisible({ timeout: 15000 })
 
-    // 板名を明示する。
-    // use-add-mi-re-kyou-view.ts は既定の板名を reset() でしか設定しないため、
-    // 開いた直後は空のことがあり、そのまま保存するとどの板にも並ばない。
-    // 板名は v-select で自由入力できないので、＋ボタンから新しい板を作る。
+    // ボード名を明示する。
+    // use-add-mi-re-kyou-view.ts はデフォルトのボード名を reset() でしか設定しないため、
+    // 開いた直後は空のことがあり、そのまま保存するとどのボードにも並ばない。
+    // ボード名は v-select で自由入力できないので、＋ボタンから新しいボードを作る。
     const board = makeUniqueLabel('mirekyou_board')
     await createAndSelectMiBoard(page, dialog, board)
 
@@ -62,7 +62,7 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
     // タスク化した記録がMi画面に出ること。
     // 一覧は仮想スクロールで数件しか描画しないので、絞り込まないと
     // 並列に走る他テストの記録に押し出されて見つからなくなる。
-    // 確認はページ本文の有無で行う（同じ要約は「すべて」列と板の列の両方に出て、
+    // 確認はページ本文の有無で行う（同じ要約は「すべて」列とボードの列の両方に出て、
     // 先に見つかるほうが描画対象外＝非表示のことがあるため、可視性は要求しない）
     await navigateToMi(page)
     await searchByKeyword(page, label)
@@ -72,11 +72,11 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
 
   /**
    * Mi画面の行は高さ固定 (mi-columns-view.vue の kyou_height = 56 + 35) で
-   * overflow:hidden なので、はみ出した分は切り落とされて見えなくなる。
+   * overflow:hidden なので、はみ出した分は切り取られて見えなくなる。
    * MiReKyouは参照先Kyouを丸ごと埋め込んでいたため日時が枠外に出ていた。
    */
   test('Mi画面の行に参照先の要約と日時が収まる', async ({ page }) => {
-    // 要約は長くしておく。v-checkbox は min-content 幅が 0 まで潰れるので、
+    // 要約は長くしておく。v-checkbox は min-content 幅が 0 まで縮むので、
     // 要約が長いほど flex の縮小量を持っていかれてチェックボックスが消えていた
     const label = makeUniqueLabel('mirekyou_row').concat('あ'.repeat(120))
 
@@ -116,7 +116,7 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
     expect(size.scroll, `行からはみ出している (scrollHeight=${size.scroll}, clientHeight=${size.client})`)
       .toBeLessThanOrEqual(size.client + 1)
 
-    // 参照先の要約・板名・日時が行の中にあること
+    // 参照先の要約・ボード名・日時が行の中にあること
     await expect(row).toContainText(label)
     await expect(row).toContainText(board)
     await expect(row, '日時が行に出ていない').toContainText('開始日時')
@@ -125,8 +125,8 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
     expect(await row.locator('.kyou_related_time').count(), '行に時刻が2つ以上出ている')
       .toBeLessThanOrEqual(1)
 
-    // チェックボックスが要約に押し潰されていないこと
-    // 潰れるのは v-checkbox のルート。内側の .v-selection-control__wrapper は
+    // チェックボックスが要約に押されて幅がなくなっていないこと
+    // 縮むのは v-checkbox のルート。内側の .v-selection-control__wrapper は
     // width 固定で縮まず枠外へはみ出すので、そちらの幅を見ても検出できない
     const layout = await row.evaluate((el) => {
       const root = el.querySelector('.mirekyou_check') as HTMLElement
@@ -138,7 +138,7 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
         overlap: mark.getBoundingClientRect().right - summary.getBoundingClientRect().left,
       }
     })
-    expect(layout.root_width, `チェックボックスが潰れている (width=${layout.root_width})`)
+    expect(layout.root_width, `チェックボックスの幅が狭すぎる (width=${layout.root_width})`)
       .toBeGreaterThanOrEqual(20)
     expect(layout.overlap, `チェックボックスが要約に重なっている (overlap=${layout.overlap})`)
       .toBeLessThanOrEqual(1)
@@ -210,7 +210,7 @@ test.describe('MiReKyou (既存Kyouのタスク化)', () => {
     await clickDialogButton(page, SAVE_BUTTON)
 
     // タスク化した行は元の記録と同じ本文で表示されるので、リポジトリ名で特定する。
-    // Mi画面ではなく rykv で操作するのは、新しく作った板が選択中とは限らず、
+    // Mi画面ではなく rykv で操作するのは、新しく作ったボードが選択中とは限らず、
     // 行がDOMにはあっても非表示のことがあるため（削除リポストのテストと同じ方針）。
     await navigateToRykv(page)
     await searchByKeyword(page, label)

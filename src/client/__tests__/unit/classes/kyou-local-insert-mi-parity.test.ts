@@ -1,10 +1,10 @@
 /**
- * mi板の絞り込み・射影・並び順が、サーバ側と同じ答えを出すことの対テスト。
+ * miボードの絞り込み・行の組み立て・並び順が、サーバ側と同じ結果になることを確かめる、Go と対になるテスト。
  *
  * 対になるGoテスト: src/server/gkill/api/find_filter_mi_test.go
- * 片方だけ直すと「一覧はサーバ順、追加した行だけクライアント順」で並びが割れるので、
+ * 片方だけ直すと「一覧はサーバ順、追加した行だけクライアント順」で並びが食い違うので、
  * どちらかを触ったら必ず両方を直すこと。テスト名にGoの関数名を入れてあるので
- * どちら側からでも grep で相方を見つけられる。
+ * どちら側からでも grep で対になるテストを見つけられる。
  */
 import { describe, expect, it } from 'vitest'
 
@@ -66,7 +66,7 @@ describe('TestFilterMiForMi_EmptyCheckStateTreatsAsAll', () => {
 
 // Go: TestOverrideKyous_FallbackUsesCreateTime
 describe('TestOverrideKyous_FallbackUsesCreateTime', () => {
-    it('ソート基準の時刻が未設定なら _create を名乗り作成日時を表示時刻にする', () => {
+    it('ソート基準の時刻が未設定なら _create の行として作成日時を表示時刻にする', () => {
         const create_time = new Date(2026, 7, 1, 9, 0, 0)
         const update_time = new Date(2026, 7, 5, 21, 0, 0)
         const kyou = make_mi_kyou('mi-1', 'mi', update_time, {

@@ -3,15 +3,15 @@
  *
  * use-application-config-view.ts の update_application_config は
  * `new ApplicationConfig()` から知っているフィールドだけを詰め直して送信する。
- * ここに永続化フィールドを書き忘れると、フィールドが JSON から欠落し、
+ * ここに保存対象のフィールドを書き忘れると、フィールドが JSON から欠落し、
  * サーバ側でゼロ値に巻き戻って保存される（「設定画面で保存すると別の設定が消える」）。
- * show_tutorial_on_startup が実際にこの穴に落ちていた。
- * 型では検出できない（詰め替えは任意なので省略しても正しいコード）ため機械検査する。
+ * show_tutorial_on_startup が実際にこの不具合になっていた。
+ * 型では検出できない（詰め替えは任意なので省略しても正しいコード）ため自動で検査する。
  *
- * フィールド一覧の出どころはサーバの永続化キー
+ * フィールド一覧の出どころはサーバの保存対象キー
  * （src/server/gkill/dao/user_config/application_config_dao_sqlite3_impl.go の
  * applicationConfigDefaultValue。USER_ID / DEVICE はサーバがセッション値で
- * 上書きするので対象外）。サーバに永続化キーを足したらこの一覧にも足すこと。
+ * 上書きするので対象外）。サーバに保存対象キーを足したらこの一覧にも足すこと。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -40,9 +40,9 @@ const server_dao_path = join(repo_root, 'src', 'server', 'gkill', 'dao', 'user_c
 const SERVER_OWNED_KEYS = ['USER_ID', 'DEVICE']
 
 /**
- * サーバの永続化キー一覧（applicationConfigDefaultValue のキー）を抜き出す。
+ * サーバの保存対象キー一覧（applicationConfigDefaultValue のキー）を抜き出す。
  * 下の PERSISTED_FIELDS は可読性のため手書きで持つが、この抽出結果と
- * 突き合わせることでサーバ側にキーが増えたときの取りこぼしを止める。
+ * 比較することでサーバ側にキーが増えたときの取りこぼしを防ぐ。
  */
 function extract_server_persisted_fields(source: string): Array<string> {
     const start = source.indexOf('var applicationConfigDefaultValue = map[string]any{')
@@ -56,7 +56,7 @@ function extract_server_persisted_fields(source: string): Array<string> {
         .map(key => key.toLowerCase())
 }
 
-/** サーバが永続化する ApplicationConfig のフィールド（TS側プロパティ名） */
+/** サーバが保存する ApplicationConfig のフィールド（TS側プロパティ名） */
 const PERSISTED_FIELDS = [
     'use_dark_theme',
     'google_map_api_key',
@@ -90,25 +90,25 @@ function extract_update_function_body(source: string): string {
     return source.slice(start, end)
 }
 
-describe('update_application_config の詰め替え網羅の走査', () => {
+describe('update_application_config の詰め替え網羅のスキャン', () => {
     const source = readFileSync(composable_path, 'utf8')
     const body = extract_update_function_body(source)
 
-    it('永続化フィールドすべてに application_config への代入がある', () => {
+    it('保存対象のフィールドすべてに application_config への代入がある', () => {
         const missing = PERSISTED_FIELDS.filter(field =>
             !new RegExp(`application_config\\.${field}\\s*=`).test(body))
         expect(missing, '詰め替えが漏れているフィールド（保存のたびにゼロ値へ巻き戻る）').toEqual([])
     })
 
-    // 手書き一覧そのものがサーバから漂流するのを止める。
-    // サーバに永続化キーを足したらここが落ちるので、PERSISTED_FIELDS にも足すこと
-    it('永続化フィールド一覧がサーバの永続化キーと一致する', () => {
+    // 手書き一覧そのものがサーバとずれていくのを防ぐ。
+    // サーバに保存対象キーを足したらここが失敗するので、PERSISTED_FIELDS にも足すこと
+    it('保存対象のフィールド一覧がサーバの保存対象キーと一致する', () => {
         const server_fields = extract_server_persisted_fields(readFileSync(server_dao_path, 'utf8'))
         expect(server_fields.length, 'サーバ側のキー抽出に失敗している').toBeGreaterThan(10)
-        expect([...server_fields].sort(), 'サーバの永続化キーと TS 側の一覧がずれている').toEqual([...PERSISTED_FIELDS].sort())
+        expect([...server_fields].sort(), 'サーバの保存対象キーと TS 側の一覧がずれている').toEqual([...PERSISTED_FIELDS].sort())
     })
 
-    // 走査が「何も見つけられないだけ」で緑になっていないことを確かめる
+    // スキャンが「何も見つけられないだけ」で成功していないことを確かめる
     it('検出ロジックが漏れを見つけられる（自己検査）', () => {
         const fixture_body = body.replace(/application_config\.show_tutorial_on_startup\s*=/, 'removed =')
         const missing = PERSISTED_FIELDS.filter(field =>

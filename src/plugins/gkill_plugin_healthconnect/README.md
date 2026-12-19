@@ -15,7 +15,7 @@ Android の**ヘルスコネクト**の書き出し（設定の「データの�
 | 運動 | TimeIs `<運動の種類>(ヘルスコネクト)`（53 なら `ウォーキング(ヘルスコネクト)`） | 開始（終了の Kyou は終了） |
 
 **記録の名前は全部「(ヘルスコネクト)」で終わる。** Fitbit プラグインの「歩数」と推移グラフ（Dnote）で混ざらないようにするため。
-名前は推移グラフのまとまりの鍵なので後から変えない。全部の名前は設定画面の「記録の名前」に並ぶ。
+名前は推移グラフで同じ系列にまとめるキーなので後から変えない。全部の名前は設定画面の「記録の名前」に並ぶ。
 タグは `HealthConnect` と指標のタグの2つ。**指標のタグは Fitbit プラグインのタグ（Fitbit / Google Health）と同じ書き方にそろえる**
 （`series.go` の `Tag`）。単位は付けず、日ごとに足すものは `(日計)`、日平均は `(日平均)`、測定値はかっこなし。
 Fitbit に同じ指標があれば、その名前そのもの（`歩数(日計)`・`体重`・`心拍変動(HRV)` など。`SameAsFitbit`）にして、
@@ -46,17 +46,17 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_healthconnect/
 ```
 
 ディレクトリ名・`manifest.json` の `name`・`executable` は**すべて `gkill_plugin_healthconnect`** で一致させること。
-`manifest.json` と既定の `config.json` は `--gkill-print-manifest` / `--gkill-print-config` でバイナリ自身から出せる。
+`manifest.json` とデフォルトの `config.json` は `--gkill-print-manifest` / `--gkill-print-config` でバイナリ自身から出せる。
 
-> **PowerShell 5.1 では `>` を使わないこと。** UTF-16LE で書かれ、壊れた `manifest.json` は
-> `plugin_manager.go` が**無言で読み飛ばす**（詳しくは `gkill_plugin_codex` の README）。
+> **PowerShell 5.1 では `>` を使わないこと。** UTF-16LE で書かれ、正しく読めない `manifest.json` は
+> `plugin_manager.go` が**警告を出さずに読み飛ばす**（詳しくは `gkill_plugin_codex` の README）。
 
 置いたら gkill を再起動する。
 
 ### 3. 取り込み元のフォルダを指定する
 
 ヘルスコネクトの設定の「データの書き出し」で ZIP を作り、**展開せずそのまま**置く。
-`config.json` の `source_dirs` にそのフォルダを書く（設定画面からも編集できる）。既定は `~/Kyou/HealthConnect_*`。
+`config.json` の `source_dirs` にそのフォルダを書く（設定画面からも編集できる）。デフォルトは `~/Kyou/HealthConnect_*`。
 
 ```json
 {
@@ -77,15 +77,15 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_healthconnect/
 設定画面と**記録の名前**（KC / TimeIs のタイトル）の言語が決まる。無ければ OS の言語、OS が7言語のどれでもなければ英語。
 訳は `locales/<言語>.json`（バイナリに埋め込み）。
 
-- 記録の名前はどの言語でもヘルスコネクトの接尾辞で終わる（`Steps (Health Connect)`・`걸음 수 (헬스 커넥트)` など）。
+- 記録の名前はどの言語でもヘルスコネクトのサフィックスで終わる（`Steps (Health Connect)`・`걸음 수 (헬스 커넥트)` など）。
   推移グラフ（Dnote）は名前でまとまるので、**言語を変えると推移グラフの設定も新しい名前に合わせ直す必要がある**
-- 日本語の名前は多言語対応の前と1文字も変えていない（Dnote の集計の鍵。`i18n_test.go` が見張る）
+- 日本語の名前は多言語対応の前と1文字も変えていない（Dnote の集計のキー。`i18n_test.go` が確かめる）
 - キャッシュには日本語の名前を入れ、Kyou を作るときに訳す。言語を変えてもキャッシュは作り直さない（ZIP を展開し直さない）
-- Kyou の ID・タグ・`data_type`・rep 名は言語で変わらない（タグは日本語のまま）。語の検索は表示の言語の名前で照合する
+- Kyou の ID・タグ・`data_type`・rep 名は言語で変わらない（タグは日本語のまま）。語の検索は表示の言語の名前で一致を判定する
 
 ## 動作の要点
 
-### アプリの重なりは優先順位で畳む
+### アプリの重なりは優先順位でまとめる
 
 歩数・距離・消費カロリーなどは、スマホ本体の歩数計・Fitbit・Google Fit などの複数のアプリが同じ時間帯に書いている。
 単純に足すと2〜3倍になる。ヘルスコネクト自身の集計と同じく、全記録の境界で時間を細かく区切り、
@@ -105,14 +105,14 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_healthconnect/
 - (系列, 日) ごとに**一番新しい書き出しの値だけ**を使う。書き出しをまたいで足さない。新しい書き出しに無い日だけ古い書き出しの値を使う。
 - 書き出しの新旧は、ZIP の中の DB の時刻 → 書き出しの中の最新の記録の時刻 → 中身の識別子（`CRC32:Size`）の順で決める。
 - 同じ ZIP が何か所にあっても、中身（`CRC32:Size`）が同じなら1つの書き出しとして1回だけ読む。
-- 書き出し1つを読むのは中身が新しいときの1回だけ。負けた行は消す（消さないと行数が書き出しの数の2乗で増える）。
+- 書き出し1つを読むのは中身が新しいときの1回だけ。採用しなかった行は消す（消さないと行数が書き出しの数の2乗で増える）。
   一番新しい書き出しを消したときは、古い書き出しを読み直して値を戻す。
-- 読めなかった書き出しは、設定を保存したときと `generate_plugin_cache` のときだけ読み直す（5分ごとの見回りでは読み直さない）。
+- 読めなかった書き出しは、設定を保存したときと `generate_plugin_cache` のときだけ読み直す（5分ごとの定期確認では読み直さない）。
 - 取り込み元が丸ごと見つからない回（外付けのドライブが外れているなど）は、取り込んだ書き出しを消さない。
 
 ### ZIP の中の SQLite は一時ファイルへ展開して読む
 
-SQLite は ZIP の中を直接開けないので、キャッシュフォルダの `extract/<pid>/` へ流し込みで展開し、読み終えたらすぐ消す。
+SQLite は ZIP の中を直接開けないので、キャッシュフォルダの `extract/<pid>/` へ少しずつ書き出しながら展開し、読み終えたらすぐ消す。
 展開の前に先頭16バイトで SQLite かを確かめ、ZIP の CRC32 が合わなければ途中のファイルを消してエラーにする。
 書き出し1つは数百 MB あり、展開と読み取りに数十秒〜数分かかる（取り込みはバックグラウンド）。
 2GiB を超える DB は SDK が読まない。
@@ -149,21 +149,21 @@ uuid を書き直すアプリの測定・セッションでは、付けたタグ
 
 | ファイル | 役割 |
 | --- | --- |
-| `main.go` | `sdk.Handler` の配線、`kyouOf`（行 → Kyou と型別データ）、ワード検索 |
+| `main.go` | `sdk.Handler` の登録、`kyouOf`（行 → Kyou と型別データ）、ワード検索 |
 | `types.go` | 定数（rep 名・data_type・タグ）、`recordRow` |
 | `hcconst.go` | ヘルスコネクトの定数（カテゴリ・睡眠段階・活動の強さ） |
 | `series.go` | 記録の名前の訳のキー・単位の換算・桁・タグの表（`registryVersion`） |
 | `i18n.go` | 訳（`locales/*.json` の埋め込み）、運動の種類の名前、キャッシュの日本語の名前から表示の言語への変換 |
-| `config.go` | `config.json` の既定と解釈 |
+| `config.go` | `config.json` のデフォルトと解釈 |
 | `source.go` | ZIP の列挙と、中身ごとに書き出しをまとめる |
 | `extract.go` | 一時ファイルへの展開と後始末 |
 | `hcdb.go` | 書き出しの DB を読む（表と列の有無の確認・アプリ名・優先順位・区間と時点の記録） |
-| `priority.go` | 累積値を優先順位で畳む掃引 |
+| `priority.go` | 累積値を時間順に見ながら優先順位でまとめる処理 |
 | `vitals.go` | 心拍・安静時心拍・心拍変動・皮膚温の日別集計 |
 | `sessions.go` | 睡眠・運動のセッションの重なりの除去と内訳 |
 | `measurements.go` | 測定の重複の除去 |
 | `ingest.go` | 書き出し1つを読んで日別の値・測定・セッションにする |
-| `cache.go` | SQLite キャッシュ、書き出しの同期、畳み直し、剪定 |
+| `cache.go` | SQLite キャッシュ、書き出しの同期、再集計、不要な行の削除 |
 | `query.go` | 一覧・1件・設定画面の統計（ZIP を開かない） |
 | `builder.go` | 常駐ビルダ |
 | `html.go` | 設定画面（`sdk/configview`） |
@@ -181,6 +181,6 @@ go test ./...
 
 ## 関連資料
 
-- [ADR-0322](../../../documents/adr/0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md) — ZIP の中の SQLite を一時ファイルへ展開して読み、アプリの重なりは優先順位で畳む
+- [ADR-0322](../../../documents/adr/0322-healthconnect-export-sqlite-in-zip-and-priority-fold.md) — ZIP の中の SQLite を一時ファイルへ展開して読み、アプリの重なりは優先順位でまとめる
 - [ADR-0312](../../../documents/adr/0312-fitbit-one-data-source-per-day.md) — Fitbit プラグインの「1日1系統だけ採る」方式（こちらでは採らなかった）
 - [plugin-system.md](../../../documents/reverse/plugin-system.md) — プラグインの仕組み全体

@@ -10,14 +10,14 @@ import (
 
 // 訳は locales/<言語>.json（gkill 本体の src/locales と同じ形）。7言語そろっていることは i18n_test.go が見る。
 //
-// このプラグインは訳した値をキャッシュに焼き込まない。キャッシュ（record.title / record.search_text /
-// item.title）には今までどおり日本語の名前（canonicalLanguage の名前）を入れ、それを言語に依らない鍵として使い、
+// このプラグインは訳した値をキャッシュに埋め込まない。キャッシュ（record.title / record.search_text /
+// item.title）には今までどおり日本語の名前（canonicalLanguage の名前）を入れ、それを言語に依らないキーとして使い、
 // Kyou を作るとき（読み出し時）に表示の言語へ訳す。言語を変えても ZIP の中の SQLite を展開し直さずに済み、
 // 既存のキャッシュもそのまま使える。
 //
-// **日本語の名前は変えないこと。** KC のタイトルは推移グラフ（Dnote）の集計の鍵で、利用者の設定が
-// 「…(ヘルスコネクト)」の名前で絞っている。1文字でも変わると集計が黙って0になる。さらに日本語の名前は
-// キャッシュの中の鍵でもあるので、変えると既存のキャッシュの記録が訳されなくなる（i18n_test.go が見張る）。
+// **日本語の名前は変えないこと。** KC のタイトルは推移グラフ（Dnote）の集計のキーで、利用者の設定が
+// 「…(ヘルスコネクト)」の名前で絞っている。1文字でも変わると集計がエラーを出さずに0になる。さらに日本語の名前は
+// キャッシュの中のキーでもあるので、変えると既存のキャッシュの記録が訳されなくなる（i18n_test.go が確かめる）。
 //
 //go:embed locales/*.json
 var localeFiles embed.FS
@@ -32,18 +32,18 @@ func tr(lang, key string, params ...any) string {
 	return catalog.T(lang, key, params...)
 }
 
-// titleOf は指標の名前（単位込み）に「(ヘルスコネクト)」の接尾辞を付けた記録の名前。
-// 接尾辞は Fitbit プラグインの同じ指標と推移グラフで混ざらないようにするためのもので、どの言語でも付ける。
+// titleOf は指標の名前（単位込み）に「(ヘルスコネクト)」のサフィックスを付けた記録の名前。
+// サフィックスは Fitbit プラグインの同じ指標と推移グラフで混ざらないようにするためのもので、どの言語でも付ける。
 func titleOf(lang, name string) string {
 	return tr(lang, "TITLE_FORMAT", "name", name)
 }
 
-// titleSuffixOf は記録の名前の接尾辞（ja なら「(ヘルスコネクト)」、en なら「 (Health Connect)」）。
+// titleSuffixOf は記録の名前のサフィックス（ja なら「(ヘルスコネクト)」、en なら「 (Health Connect)」）。
 func titleSuffixOf(lang string) string {
 	return titleOf(lang, "")
 }
 
-// titleSuffix はキャッシュに入る名前の接尾辞。
+// titleSuffix はキャッシュに入る名前のサフィックス。
 var titleSuffix = titleSuffixOf(canonicalLanguage)
 
 // exerciseNameKey は運動の種類の名前のキー。
@@ -51,7 +51,7 @@ func exerciseNameKey(exerciseType int) string {
 	return "EXERCISE_" + strconv.Itoa(exerciseType)
 }
 
-// exerciseTypeName は運動の種類の名前。知らない値は番号付きの名前にする（新しい種類が足されても落とさない）。
+// exerciseTypeName は運動の種類の名前。未対応の値は番号付きの名前にする（新しい種類が足されても捨てない）。
 func exerciseTypeName(lang string, exerciseType int) string {
 	if key := exerciseNameKey(exerciseType); catalog.Has(key) {
 		return tr(lang, key)
@@ -127,7 +127,7 @@ func exerciseTitleInfo(exerciseType int) titleInfo {
 	}
 }
 
-// titleInfoOf はキャッシュに入った名前の titleInfo。知らない運動の種類（「運動(種類999)(ヘルスコネクト)」）は番号を読み取る。
+// titleInfoOf はキャッシュに入った名前の titleInfo。未対応の運動の種類（「運動(種類999)(ヘルスコネクト)」）は番号を読み取る。
 func titleInfoOf(canonicalTitle string) (titleInfo, bool) {
 	if info, ok := titleInfos[canonicalTitle]; ok {
 		return info, true
@@ -156,7 +156,7 @@ func titleInfoOf(canonicalTitle string) (titleInfo, bool) {
 	return exerciseTitleInfo(exerciseType), true
 }
 
-// localizedTitle はキャッシュに入った名前を lang の名前にする。知らない名前はそのまま返す。
+// localizedTitle はキャッシュに入った名前を lang の名前にする。未対応の名前はそのまま返す。
 func localizedTitle(lang string, canonicalTitle string) string {
 	if lang == canonicalLanguage {
 		return canonicalTitle
@@ -167,11 +167,11 @@ func localizedTitle(lang string, canonicalTitle string) string {
 	return canonicalTitle
 }
 
-// localizedSearchText は語の検索で照合するテキストを lang にする。
+// localizedSearchText は語の検索の対象にするテキストを lang にする。
 //
 // キャッシュの search_text は「<日本語の名前> <セッションなら日本語の見出し> <言語に依らない部分…>」の形
 // （cache.go の foldSeries / recordsOfItem）。先頭の日本語の名前と見出しを lang のものに置き換える。
-// 日本語のときはキャッシュの値そのまま（今までの照合と1文字も変えない）。
+// 日本語のときはキャッシュの値そのまま（今までの検索対象と1文字も変えない）。
 func localizedSearchText(lang string, row recordRow) string {
 	if lang == canonicalLanguage {
 		return row.SearchText
@@ -196,7 +196,7 @@ func localizedSearchText(lang string, row recordRow) string {
 }
 
 // localizedNote は書き出しの注記を lang にする。注記は列の一覧（言語に依らない）で保存してある。
-// 前の版が日本語の文で保存したもの（「列がありません: …」）は、その文を外してから訳す。
+// 前のバージョンが日本語の文で保存したもの（「列がありません: …」）は、その文を外してから訳す。
 func localizedNote(lang string, note string) string {
 	columns := strings.TrimPrefix(note, tr(canonicalLanguage, "NOTE_MISSING_COLUMNS", "columns", ""))
 	return tr(lang, "NOTE_MISSING_COLUMNS", "columns", columns)

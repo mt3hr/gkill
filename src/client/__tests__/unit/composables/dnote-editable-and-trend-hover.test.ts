@@ -1,13 +1,13 @@
 /**
- * Dnote の2つの約束を守る。
+ * Dnote の2つの決まりを確かめる。
  *
  * 1. 推移グラフは点が0個のとき v-sparkline を描かない。
  *    Vuetify の VTrendline / VBarline はマウスを乗せると、最寄りの点が無くても currentIndex=0 を立て、
- *    描画で points[0].value を読んで TypeError（reading 'value'）で落ちる。点が空になるのは
+ *    描画で points[0].value を読んで TypeError（reading 'value'）で失敗する。点が空になるのは
  *    集計前・rykv の KyouListView 読み込み中・ApplicationConfig の編集画面で、そこへマウスを乗せると
  *    「画面の処理で予期しないエラー」が出ていた。
  * 2. 編集画面（editable: ApplicationConfig の Dnote）は集計しない。
- *    集計する Kyou が無いのに、開くたびに reload で集計の流れを丸ごと走らせていた。
+ *    集計する Kyou が無いのに、開くたびに reload で集計の流れをすべて実行していた。
  */
 import { describe, expect, it, vi } from 'vitest'
 import { shallowMount } from '@vue/test-utils'
@@ -112,7 +112,7 @@ describe('Dnote の編集画面（editable）は集計しない', () => {
         expect(table.load_correlation).not.toHaveBeenCalled()
     })
 
-    it('editable でなければ従来どおり集計する（上のテストが空振りでないことの対照）', async () => {
+    it('editable でなければ従来どおり集計する（上のテストが意味のある検査であることを示す比較用）', async () => {
         const { view, table } = setup_dnote_view(false)
         expect(view.is_loading.value).toBe(true)
 

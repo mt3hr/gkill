@@ -204,7 +204,7 @@ describe('DnoteTrendAggregator', () => {
 describe('DnoteTrendAggregator TimeIs 0:00区切り', () => {
   const HOUR = 60 * 60 * 1000
 
-  // 本番のFindKyouQueryと同様にclone可能なクエリ（バケットごとのTrim範囲が効く）
+  // 本番のFindKyouQueryと同様にclone可能なクエリ（バケットごとのTrim範囲が適用される）
   function makeCloneableQuery(start: Date, end: Date) {
     return {
       calendar_start_time: start,
@@ -308,7 +308,7 @@ describe('DnoteTrendAggregator TimeIs 0:00区切り', () => {
     expect(points[1].match_kyous.length).toBe(0)
   })
 
-  // 相関グラフの「日をまたぐ打刻の計上先」。睡眠を起床日の指標と突き合わせるための逃げ道で、
+  // 相関グラフの「日をまたぐ打刻の計上先」。睡眠を起床日の指標と比べるための指定で、
   // 分割せず丸ごと片側へ入れ、経過時間もバケット境界で切り詰めない
   test('timeis_span_policy=end は終了した日に丸ごと計上し、経過時間を切り詰めない', async () => {
     const predicate = new DataTypePrefixPredicate('timeis')

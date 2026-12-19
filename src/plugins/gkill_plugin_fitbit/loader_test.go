@@ -37,7 +37,7 @@ func openTestSources(t *testing.T, names ...string) *sdk.SourceSet {
 // testEntry は testdata の1ファイルを取り込み対象のエントリとして返す。
 func testEntry(t *testing.T, fileName string) sdk.SourceEntry {
 	t.Helper()
-	// 走査は指標に一致する名前しか拾わないので、対象外を試すときは自分で作る
+	// スキャンは指標に一致する名前しか取り込まないので、対象外を試すときは自分で作る
 	dir := filepath.Join(t.TempDir(), "GoogleTakeout_Test_20240501")
 	writeTestZip(t, dir, testZipName, map[string][]byte{fileName: readTestData(t, fileName)}, testExportTime)
 	sources, err := sdk.OpenSources("ja", []string{dir}, nil)
@@ -56,7 +56,7 @@ func testEntry(t *testing.T, fileName string) sdk.SourceEntry {
 // (指標キー, 現地日付) → 部分集計 の形で返す。
 //
 // 部分集計はデータソース単位なので、同じ (指標, 日) に2つのデータソースがある
-// ファイルには使えない（黙って片方を上書きしないよう落とす）。そのときは ingestForTestBySource。
+// ファイルには使えない（エラーを出さずに片方を上書きしないよう失敗させる）。そのときは ingestForTestBySource。
 func ingestForTest(t *testing.T, fileName string, prefix string) map[string]partialDaily {
 	t.Helper()
 	byKey := map[string]partialDaily{}
@@ -88,7 +88,7 @@ func ingestForTestBySource(t *testing.T, fileName string, prefix string) map[str
 // TestIngestFile_StepsSumsPerLocalDay は、歩数がJSTの日ごと・データソースごとに合計されることを確認する。
 //
 // データソースを混ぜて足さないのが要点。実データではある日から時計とスマホの行が
-// 同じ日に並び、混ぜると畳み直しで「どちらを採るか」を選べず歩数が2倍になる。
+// 同じ日に並び、混ぜると再集計で「どちらを採るか」を選べず歩数が2倍になる。
 func TestIngestFile_StepsSumsPerLocalDay(t *testing.T) {
 	partials := ingestForTestBySource(t, "steps_2024-04-01.csv", "steps")
 
@@ -184,7 +184,7 @@ func TestIngestFile_SkipsNaN(t *testing.T) {
 	}
 }
 
-// TestIngestFile_MatchColFilters は、絞り込み列が効くことを確認する。
+// TestIngestFile_MatchColFilters は、絞り込み列が使われることを確認する。
 func TestIngestFile_MatchColFilters(t *testing.T) {
 	partials := ingestForTest(t, "active_zone_minutes_2024-04-01.csv", "active_zone_minutes")
 
@@ -231,7 +231,7 @@ func TestIngestFile_UnknownHeaderIsIgnored(t *testing.T) {
 	}
 }
 
-// TestOpenSources_PicksOnlyMetricFiles は、走査が対象エントリだけを拾うことを確認する。
+// TestOpenSources_PicksOnlyMetricFiles は、スキャンが対象エントリだけを取り込むことを確認する。
 func TestOpenSources_PicksOnlyMetricFiles(t *testing.T) {
 	names := []string{}
 	dirEntries, err := os.ReadDir(testDataDir)
@@ -249,12 +249,12 @@ func TestOpenSources_PicksOnlyMetricFiles(t *testing.T) {
 	for _, entry := range sources.Entries() {
 		prefix, ok := metricPrefixOf(entry.Name)
 		if !ok {
-			t.Errorf("指標に一致しないエントリを拾っている: %s", entry.Name)
+			t.Errorf("指標に一致しないエントリを取り込んでいる: %s", entry.Name)
 			continue
 		}
 		prefixes[prefix]++
 		if entry.Name == "steps_readme.txt" || entry.Name == "not_a_metric.csv" || entry.Name == "heart_rate_variability_2024-04-01.csv" {
-			t.Errorf("対象外のファイルを拾っている: %s", entry.Name)
+			t.Errorf("対象外のファイルを取り込んでいる: %s", entry.Name)
 		}
 	}
 	if prefixes["heart_rate"] != 2 {
@@ -276,8 +276,8 @@ func TestParseSourcePatterns(t *testing.T) {
 	if got := parseSourcePatterns("/a\n/b\n"); len(got) != 2 {
 		t.Errorf("改行区切り = %v, want 2件", got)
 	}
-	// 空なら既定にフォールバックする
+	// 空ならデフォルトにフォールバックする
 	if got := parseSourcePatterns(nil); len(got) == 0 {
-		t.Error("空のとき既定にフォールバックしていない")
+		t.Error("空のときデフォルトにフォールバックしていない")
 	}
 }

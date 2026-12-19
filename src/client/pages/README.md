@@ -37,15 +37,15 @@ xxx-view-emits.ts     # Emits 定義
 
 ### イベント中継は `v-on="crudRelayHandlers"` に統一
 
-Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_open_rykv_dialog` など）は、子から親へそのまま流すだけの中継が大半を占める。以前は各 View / Dialog が `@deleted_kyou="..."` を手書きで羅列しており、約63箇所で取りこぼしが起きていた（大半が `requested_open_rykv_dialog`）。
+Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_open_rykv_dialog` など）は、子から親へそのまま渡すだけの中継が大半を占める。以前は各 View / Dialog が `@deleted_kyou="..."` を手書きで羅列しており、約63箇所で取りこぼしが起きていた（大半が `requested_open_rykv_dialog`）。
 
-現在は `classes/kyou-view-relay.ts` の `build_kyou_view_relay(emits)` / `build_kyou_dialog_relay(emits)` でハンドラ束を1箇所で生成し、テンプレート側は
+現在は `classes/kyou-view-relay.ts` の `build_kyou_view_relay(emits)` / `build_kyou_dialog_relay(emits)` でハンドラ一式を1箇所で生成し、テンプレート側は
 
 ```vue
 <KyouView … v-on="crudRelayHandlers" />
 ```
 
-の1行で張る。挙動を変えたいイベントだけ第2引数の `overrides` で差し替える。ビュー層は18件、ダイアログ層はそれにフォーカス系2件（`focused_kyou` / `clicked_kyou`）を足した20件を中継する。
+の1行で登録する。動作を変えたいイベントだけ第2引数の `overrides` で差し替える。ビュー層は18件、ダイアログ層はそれにフォーカス系2件（`focused_kyou` / `clicked_kyou`）を足した20件を中継する。
 
 ## ルートページ（16 .vue + 2 .ts）
 
@@ -66,7 +66,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `shared-page.vue` | `/shared_page` | 共有ページ |
 | `shared-mi-page.vue` | — | 共有 Mi ページ（`shared-page.vue` が `view_type` で内部振り分けする。旧URL `/shared_mi` はルータの redirect で `/shared_page` へ吸収する） |
 | `shared-rykv-page.vue` | — | 共有 Rykv ページ |
-| `exported-kyou-page.vue` | — | HTML 出力ページ（単一ファイルビルド専用。焼き込みの `screen` 印で `exported-rykv-view` / `exported-mi-view` を振り分ける。ADR-0421） |
+| `exported-kyou-page.vue` | — | HTML 出力ページ（単一ファイルビルド専用。埋め込みデータの `screen` フラグで `exported-rykv-view` / `exported-mi-view` を振り分ける。ADR-0421） |
 | `shared-mi-page-props.ts` | — | 共有 Mi Props |
 | `shared-rykv-page-props.ts` | — | 共有 Rykv Props |
 
@@ -125,7 +125,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `edit-rep-struct-view.vue` / `edit-rep-struct-element-view.vue` | リポジトリ構造編集 |
 | `edit-rep-type-struct-view.vue` / `edit-rep-type-struct-element-view.vue` | リポジトリ型構造編集 |
 | `edit-tag-struct-view.vue` / `edit-tag-struct-element-view.vue` | タグ構造編集 |
-| `edit-mi-board-struct-view.vue` / `edit-mi-board-struct-element-view.vue` | 板構造編集（フラットな一覧の並べ替え・削除と、板ごとの説明の編集。板名も表示名も編集しない） |
+| `edit-mi-board-struct-view.vue` / `edit-mi-board-struct-element-view.vue` | ボード構造編集（フラットな一覧の並べ替え・削除と、ボードごとの説明の編集。ボード名も表示名も編集しない） |
 
 ### データ表示系（26コンポーネント）
 
@@ -157,7 +157,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `confirm-delete-rep-struct-view.vue` / `confirm-delete-rep-type-struct-view.vue` | リポジトリ構造削除確認 |
 | `confirm-delete-rep-view.vue` | リポジトリ削除確認 |
 | `confirm-delete-tag-struct-view.vue` | タグ構造削除確認 |
-| `confirm-delete-mi-board-struct-view.vue` | 板構造削除確認 |
+| `confirm-delete-mi-board-struct-view.vue` | ボード構造削除確認 |
 | `confirm-delete-dnote-item-list-view.vue` / `confirm-delete-dnote-list-query-view.vue` | DNote 削除確認 |
 | `confirm-delete-dnote-trend-graph-view.vue` | DNote トレンドグラフ削除確認 |
 | `confirm-delete-related-kyou-query-view.vue` | 関連 Kyou クエリ削除確認 |
@@ -180,7 +180,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `application-config-view.vue` | アプリケーション設定 |
 | `server-config-view.vue` | サーバ設定 |
 | `manage-skill-list-view.vue` | スキル一覧（表示・ダウンロード・削除・zip か md のアップロード。ロジックは親ダイアログ） |
-| `manage-plugin-list-view.vue` | プラグイン一覧（名前・版・説明・状態と、行ごとの「設定」。ロジックは親ダイアログ。ADR-0714） |
+| `manage-plugin-list-view.vue` | プラグイン一覧（名前・バージョン・説明・状態と、行ごとの「設定」。ロジックは親ダイアログ。ADR-0714） |
 | `allocate-rep-view.vue` | リポジトリ割り当て |
 | `login-view.vue` / `create-account-view.vue` / `manage-account-view.vue` | 認証・アカウント管理 |
 | `set-new-password-view.vue` / `show-password-reset-link-view.vue` | パスワード管理 |
@@ -214,7 +214,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `attached-notification-context-menu.vue` / `attached-time-is-playing-context-menu.vue` | 添付通知/稼働TimeIs |
 | `device-struct-context-menu.vue` / `kftl-template-struct-context-menu.vue` | 構造コンテキストメニュー |
 | `rep-struct-context-menu.vue` / `rep-type-struct-context-menu.vue` | リポジトリ構造 |
-| `tag-struct-context-menu.vue` / `mi-board-struct-context-menu.vue` / `ryuu-item-context-menu.vue` | タグ構造/板構造/Ryuu |
+| `tag-struct-context-menu.vue` / `mi-board-struct-context-menu.vue` / `ryuu-item-context-menu.vue` | タグ構造/ボード構造/Ryuu |
 
 ### クエリ系
 
@@ -248,10 +248,10 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `export-kyou-html-view.vue` | HTML 出力の設定フォーム（対象・含める情報・メディア・形式・容量上限） |
 | `shared-mi-view.vue` / `manage-share-task-list-view.vue` | 共有 Mi 管理 |
 | `manage-share-button.vue` / `share-button.vue` | 共有ボタン |
-| `rykv-view.vue` / `exported-rykv-view.vue` / `shared-rykv-view.vue` | Rykv の3つの顔（普段使う / HTML 出力 / 共有）。どれもモードのフラグを持たない |
-| `rykv-columns-view.vue` | Rykv の列。普段使う版と HTML 出力版が共有する子（共有ページは使わない） |
-| `mi-view.vue` / `exported-mi-view.vue` / `shared-mi-view.vue` | Mi の3つの顔（普段使う / HTML 出力 / 共有）。どれもモードのフラグを持たない |
-| `mi-columns-view.vue` | Mi の板の列。普段使う版と HTML 出力版が共有する子（共有ページは使わない） |
+| `rykv-view.vue` / `exported-rykv-view.vue` / `shared-rykv-view.vue` | Rykv の3つの画面（普段使う / HTML 出力 / 共有）。どれもモードのフラグを持たない |
+| `rykv-columns-view.vue` | Rykv の列。普段使う画面と HTML 出力の画面が共有する子（共有ページは使わない） |
+| `mi-view.vue` / `exported-mi-view.vue` / `shared-mi-view.vue` | Mi の3つの画面（普段使う / HTML 出力 / 共有）。どれもモードのフラグを持たない |
+| `mi-columns-view.vue` | Mi のボードの列。普段使う画面と HTML 出力の画面が共有する子（共有ページは使わない） |
 | `rykv-dialog-host.vue` / `rykv-dialog-host-item.vue` | Rykv のダイアログホスト |
 | `ryuu-view.vue` / `ryuu-item-view.vue` | Ryuu |
 | `sidebar-header.vue` | サイドバーヘッダー |
@@ -273,7 +273,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 
 ### 削除確認ダイアログ（27コンポーネント）
 
-`confirm-delete-idf-kyou-dialog.vue`, `confirm-delete-tag-dialog.vue`, `confirm-delete-text-dialog.vue`, `confirm-delete-notification-dialog.vue`, `confirm-delete-share-kyou-list-dialog.vue`, `confirm-delete-device-struct-dialog.vue`, `confirm-delete-kftl-template-struct-dialog.vue`, `confirm-delete-rep-dialog.vue`, `confirm-delete-rep-struct-dialog.vue`, `confirm-delete-rep-type-struct-dialog.vue`, `confirm-delete-tag-struct-dialog.vue`, `confirm-delete-mi-board-struct-dialog.vue`, `confirm-delete-dnote-item-list-dialog.vue`, `confirm-delete-dnote-list-query-dialog.vue`, `confirm-delete-dnote-trend-graph-dialog.vue`, `confirm-delete-ryuu-item-dialog.vue`, `confirm-delete-skill-dialog.vue`（+ `confirm-upload-skill-dialog.vue` はスキルの zip で丸ごと置き換える前の確認、+ `select-move-target-folder-dialog.vue` は移動先フォルダ選択、+ `confirm-unknown-mi-board-dialog.vue` は「まだ実在しない板名で保存してよいか」の確認、+ `confirm-close-kftl-tab-dialog.vue` は「内容が残っているメモ帳のタブを閉じてよいか」の確認、+ `confirm-save-duplicated-shared-data-dialog.vue` は「同じ内容の共有をもう一度受け取ったときに保存し直すか」の確認）
+`confirm-delete-idf-kyou-dialog.vue`, `confirm-delete-tag-dialog.vue`, `confirm-delete-text-dialog.vue`, `confirm-delete-notification-dialog.vue`, `confirm-delete-share-kyou-list-dialog.vue`, `confirm-delete-device-struct-dialog.vue`, `confirm-delete-kftl-template-struct-dialog.vue`, `confirm-delete-rep-dialog.vue`, `confirm-delete-rep-struct-dialog.vue`, `confirm-delete-rep-type-struct-dialog.vue`, `confirm-delete-tag-struct-dialog.vue`, `confirm-delete-mi-board-struct-dialog.vue`, `confirm-delete-dnote-item-list-dialog.vue`, `confirm-delete-dnote-list-query-dialog.vue`, `confirm-delete-dnote-trend-graph-dialog.vue`, `confirm-delete-ryuu-item-dialog.vue`, `confirm-delete-skill-dialog.vue`（+ `confirm-upload-skill-dialog.vue` はスキルの zip で丸ごと置き換える前の確認、+ `select-move-target-folder-dialog.vue` は移動先フォルダ選択、+ `confirm-unknown-mi-board-dialog.vue` は「まだ実在しないボード名で保存してよいか」の確認、+ `confirm-close-kftl-tab-dialog.vue` は「内容が残っているメモ帳のタブを閉じてよいか」の確認、+ `confirm-save-duplicated-shared-data-dialog.vue` は「同じ内容の共有をもう一度受け取ったときに保存し直すか」の確認）
 
 ### その他ダイアログ
 
@@ -307,7 +307,7 @@ Kyou 系の CRUD イベント（`deleted_kyou` / `registered_tag` / `requested_o
 | `export-kyou-html-dialog.vue` | HTML 出力ダイアログ（rykv / mi の現在表示を単一 HTML または HTML＋同名フォルダとして出力） |
 | `upload-file-dialog.vue` | ファイルアップロード |
 | `browse-zip-contents-dialog.vue` | ZIP コンテンツブラウザ |
-| `manage-skill-list-dialog.vue` / `browse-skill-files-dialog.vue` | スキルの管理（設定画面の「スキル」）/ スキルの中身の表示（素のテキスト。ADR-0634） |
+| `manage-skill-list-dialog.vue` / `browse-skill-files-dialog.vue` | スキルの管理（設定画面の「スキル」）/ スキルの中身の表示（加工しないテキスト。ADR-0634） |
 | `manage-plugin-list-dialog.vue` | 対象アカウントのプラグイン一覧（アカウント管理の行の「プラグイン設定」。管理者だけ。ADR-0714） |
 | `help-dialog.vue` | ヘルプダイアログ |
 | `plugin-config-dialog.vue` | プラグイン1件の設定（プラグインが組み立てた HTML を iframe で出す。開く対象は `show(target_user_id, rep_name)` の引数） |

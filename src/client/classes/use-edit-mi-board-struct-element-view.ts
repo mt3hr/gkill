@@ -4,9 +4,9 @@ import type { EditMiBoardStructElementViewProps } from '@/pages/views/edit-mi-bo
 import { MiBoardStructElementData } from '@/classes/datas/config/mi-board-struct-element-data'
 
 /**
- * 板構造の要素編集。
+ * ボード構造の要素編集。
  *
- * 板名は実データ(Mi/MiReKyou のレコード)由来なので変えられない。
+ * ボード名は実データ(Mi/MiReKyou のレコード)由来なので変えられない。
  * ここで編集できるのは説明（MCP へ渡す運用メモ）だけ。
  */
 export function useEditMiBoardStructElementView(options: {
@@ -16,7 +16,7 @@ export function useEditMiBoardStructElementView(options: {
     const { props, emits } = options
 
     // ── State refs ──
-    // 説明（運用メモ）。古い保存データには欄が無いので undefined を空文字に倒す
+    // 説明（運用メモ）。古い保存データには欄が無いので undefined は空文字として扱う
     const description: Ref<string> = ref(props.struct_obj.description ?? "")
 
     // ── Methods ──

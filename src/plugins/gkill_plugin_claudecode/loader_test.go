@@ -185,7 +185,7 @@ func TestBuildMessagesAbsorbsSystemPrompt(t *testing.T) {
 
 // デスクトップアプリ / SDK 経由のセッションでは人間の発言が promptSource=sdk で届く。
 // デスクトップアプリへ移って以降はこの形式になり、typed/queued しか見ていなかったパーサは人間の発言を1件も認識せず、
-// セッション全体を最初の応答1件に畳み込んでいた。
+// セッション全体を最初の応答1件にまとめていた。
 func TestBuildMessagesSplitsDesktopSession(t *testing.T) {
 	messages := loadDesktopMessages(t)
 
@@ -212,7 +212,7 @@ func TestBuildMessagesSplitsDesktopSession(t *testing.T) {
 		}
 	}
 
-	// system-reminder のブロックも本文に含まれる(contentがブロック配列でも落とさない)
+	// system-reminder のブロックも本文に含まれる(contentがブロック配列でも捨てない)
 	if !strings.Contains(messages[0].Text, "最初の質問") {
 		t.Errorf("人間の発言 = %q, want 最初の質問 を含む", messages[0].Text)
 	}
@@ -229,7 +229,7 @@ func TestBuildMessagesSplitsDesktopSession(t *testing.T) {
 }
 
 // origin の無い promptSource=sdk(他セッションからのメッセージ等)、task-notification、
-// AskUserQuestion の回答は Kyou にせず、応答の注記として畳む。isMeta の入力と compact 要約は捨てる。
+// AskUserQuestion の回答は Kyou にせず、応答の注記としてまとめる。isMeta の入力と compact 要約は捨てる。
 func TestBuildMessagesFoldsDesktopSystemInputs(t *testing.T) {
 	messages := loadDesktopMessages(t)
 	res := messages[1]
@@ -310,7 +310,7 @@ func TestIsHumanPrompt(t *testing.T) {
 
 func TestExtractQuestionAnswers(t *testing.T) {
 	got := extractQuestionAnswers([]byte(`{"questions":[],"answers":{"B の質問":"いいえ","A の質問":"はい\nそうです"},"annotations":{}}`), "ja")
-	// 質問名の順で並び、改行は潰れる
+	// 質問名の順で並び、改行は空白になる
 	if got != "あなたの回答: A の質問: はい そうです / B の質問: いいえ" {
 		t.Errorf("extractQuestionAnswers = %q", got)
 	}
@@ -323,15 +323,15 @@ func TestExtractQuestionAnswers(t *testing.T) {
 
 func TestScanSessionMetaPrefersAITitle(t *testing.T) {
 	records := []logRecord{
-		{Type: "custom-title", CustomTitle: "手で付けた題"},
+		{Type: "custom-title", CustomTitle: "手動で付けた題"},
 		{Type: "ai-title", AITitle: "AIの題"},
-		{Type: "custom-title", CustomTitle: "手で付けた題2"},
+		{Type: "custom-title", CustomTitle: "手動で付けた題2"},
 	}
 	if title, _, _ := scanSessionMeta(records); title != "AIの題" {
 		t.Errorf("title = %q, want AIの題 (ai-title が custom-title より優先)", title)
 	}
-	if title, _, _ := scanSessionMeta(records[:1]); title != "手で付けた題" {
-		t.Errorf("title = %q, want 手で付けた題", title)
+	if title, _, _ := scanSessionMeta(records[:1]); title != "手動で付けた題" {
+		t.Errorf("title = %q, want 手動で付けた題", title)
 	}
 }
 
@@ -472,7 +472,7 @@ func TestParseSourcePatterns(t *testing.T) {
 	if got := parseSourcePatterns([]any{"C:\\a\nC:\\b"}); !eq(got) {
 		t.Errorf("配列+改行 = %v, want %v", got, want)
 	}
-	// 空・nilのときは既定のフォルダにフォールバックする
+	// 空・nilのときはデフォルトのフォルダにフォールバックする
 	for _, v := range []any{nil, "", []any{}} {
 		if def := parseSourcePatterns(v); len(def) != 1 || def[0] != defaultSourceDir() {
 			t.Errorf("空設定(%v)のフォールバック = %v, want [%s]", v, def, defaultSourceDir())
@@ -499,7 +499,7 @@ func TestExpandSourcePatterns(t *testing.T) {
 		t.Errorf("**/*.meta.json が何にもマッチしていない")
 	}
 
-	// 重複は畳まれる
+	// 重複はまとめられる
 	src = expandSourcePatterns([]string{mainFixture, mainFixture})
 	if len(src.Files) != 1 {
 		t.Errorf("同じファイルの重複指定 = %v, want 1件", src.Files)
@@ -513,7 +513,7 @@ func TestExpandSourcePatterns(t *testing.T) {
 }
 
 func TestExpandedPatternIsScannable(t *testing.T) {
-	// パターンで拾ったファイルも、ディレクトリ走査と同じように種別判定される
+	// パターンで取り込んだファイルも、ディレクトリスキャンと同じように種別判定される
 	src := expandSourcePatterns([]string{"testdata/*.jsonl"})
 	files, err := scanSources(src, map[string]scannedFile{})
 	if err != nil {
@@ -526,14 +526,14 @@ func TestExpandedPatternIsScannable(t *testing.T) {
 	if kinds[kindMain] != 2 || kinds[kindSubAgent] != 1 || kinds[kindOther] != 1 {
 		t.Errorf("種別 = %v, want main2/subagent1/other1", kinds)
 	}
-	// *.jsonl なので meta.json は拾わない
+	// *.jsonl なので meta.json は取り込まない
 	if kinds[kindMeta] != 0 {
 		t.Errorf("meta files = %d, want 0", kinds[kindMeta])
 	}
 }
 
 func TestExpandHome(t *testing.T) {
-	// ホームは環境変数で固定する（取れない環境で黙って skip しない）。Windows は USERPROFILE、それ以外は HOME。
+	// ホームは環境変数で固定する（取れない環境でエラーを出さずに skip しない）。Windows は USERPROFILE、それ以外は HOME。
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -551,7 +551,7 @@ func TestExpandHome(t *testing.T) {
 }
 
 func TestBuildMessagesCarriesModel(t *testing.T) {
-	// モデル名は assistant レコードの message.model から拾い、返事の Kyou に載せる。人間の発言には無い
+	// モデル名は assistant レコードの message.model から取り込み、返事の Kyou に載せる。人間の発言には無い
 	messages := loadFixtureMessages(t)
 	if messages[1].Role != roleHuman || messages[1].Model != "" {
 		t.Errorf("人間の発言にモデル名が付いている: %+v", messages[1].Model)

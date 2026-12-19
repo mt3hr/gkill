@@ -100,7 +100,7 @@ test.describe('Dashboard Page', () => {
     await openDashboard(page)
 
     // 設定ボタン（mdi-cog）をクリック。条件で包むと、ボタンが無いときに
-    // 何も検証せずに緑になってしまう
+    // 何も検証せずに成功してしまう
     const settingsBtn = page.locator('button:has(.mdi-cog)').first()
     await expect(settingsBtn, '設定ボタンが無い').toBeVisible({ timeout: 15000 })
     await settingsBtn.click()

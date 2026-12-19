@@ -1,5 +1,5 @@
 <template>
-    <!-- 板名版 confirm-unknown-mi-board-dialog.vue と対の共有部品。
+    <!-- ボード名用の confirm-unknown-mi-board-dialog.vue と対の共有部品。
          add-tag-view / kftl-view / Kyouの追加・編集18画面から使う -->
     <Teleport to="body" v-if="is_show_dialog">
         <div class="gkill-float-scrim" :class="ui.isTransparent.value ? 'is-transparent' : ''" />

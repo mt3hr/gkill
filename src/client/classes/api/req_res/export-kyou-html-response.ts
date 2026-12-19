@@ -15,8 +15,8 @@ export class ExportKyouHTMLResponse extends GkillAPIResponse {
     zip_base64: string
 
     /**
-     * 予算に収まらない・読めないなどで一部を落としたとき真。
-     * 何を落としたかは messages に warning（MSG000096）として入る
+     * サイズの上限に収まらない・読めないなどで一部を除外したとき true。
+     * 何を除外したかは messages に warning（MSG000096）として入る
      */
     partial: boolean
 

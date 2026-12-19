@@ -3,12 +3,12 @@
  *
  * 以前は「保存済み列の初期検索が全部終わるまで画面全体を隠す」実装で、
  * サイドバーもテーブルも v-show で消え、全画面オーバーレイが被さっていた。
- * 検索が1本でも解決しないだけで画面全体が固まるうえ、初期化中は
+ * 検索が1本でも解決しないだけで画面全体が止まったままになるうえ、初期化中は
  * サイドバーの編集を丸ごと捨てていた。
  *
- * いまは「列の骨組みを確定 → 可視化 → 検索」の順で、初期検索の完了は待たない。
- * 進行は列ごとのスピナーで見せる。この順序と、初期検索の飛行中に
- * ユーザの編集が勝つことをここで固定する。
+ * いまは「列の構成を確定 → 可視化 → 検索」の順で、初期検索の完了は待たない。
+ * 進行は列ごとのスピナーで見せる。この順序と、初期検索の実行中に
+ * ユーザの編集が優先されることをここで固定する。
  */
 import { describe, test, expect, vi } from 'vitest'
 
@@ -84,7 +84,7 @@ describe('useRykvColumns 初期化', () => {
     start_init()
     await flushAsync()
 
-    expect(view.inited.value, '初期検索の飛行中なのに画面が見えていない').toBe(true)
+    expect(view.inited.value, '初期検索の実行中なのに画面が見えていない').toBe(true)
     expect(view.is_loading.value, 'オーバーレイが残っている').toBe(false)
     expect(pending_get_kyous.length, '初期検索が飛んでいない').toBe(2)
   })
@@ -102,7 +102,7 @@ describe('useRykvColumns 初期化', () => {
     expect(view.drawer_mode_is_mobile.value, 'drawerの判定が未確定のまま見えている').toBe(false)
   })
 
-  test('列の骨組みは検索を投げる前に確定している', async () => {
+  test('列の構成は検索を始める前に確定している', async () => {
     const { view, start_init } = createView(['col-a', 'col-b'])
 
     start_init()
@@ -114,7 +114,7 @@ describe('useRykvColumns 初期化', () => {
     expect(view.focused_query.value.query_id).toBe('col-a')
   })
 
-  test('初期検索の飛行中でもサイドバーの編集が勝つ', async () => {
+  test('初期検索の実行中でもサイドバーの編集が優先される', async () => {
     const { pending_get_kyous, view, start_init } = createView(['col-a'])
     start_init()
     await flushAsync()
@@ -130,7 +130,7 @@ describe('useRykvColumns 初期化', () => {
     expect(pending_get_kyous.length, 'ユーザの編集が検索にならなかった').toBe(2)
     expect(pending_get_kyous[1].req.query.keywords).toBe('user-edit')
 
-    // 遅れて着地した初期検索の結果は捨てられる（世代照合）
+    // 遅れて届いた初期検索の結果は捨てられる（世代番号の比較）
     pending_get_kyous[0].resolve({ kyous: kyous(['stale']), messages: [], errors: [] })
     await flushAsync()
     expect(kyouIds(view.match_kyous_list.value[0]), '古い初期検索の結果で上書きされた').toEqual([])
@@ -140,7 +140,7 @@ describe('useRykvColumns 初期化', () => {
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['fresh'])
   })
 
-  test('初期検索の飛行中に検索し直しても、新しい検索のスピナーを消さない', async () => {
+  test('初期検索の実行中に検索し直しても、新しい検索のスピナーを消さない', async () => {
     // 復元検索の後ろに「保険」として世代を見ない set_loading(false) と保存位置への scroll_to を
     // つないでいたころは、追い越された復元検索が戻った瞬間（実機では中断されてすぐ戻る）に
     // 新しい検索のスピナーが消え、まだ検索中なのに読み込み中に見えなくなっていた
@@ -169,7 +169,7 @@ describe('useRykvColumns 初期化', () => {
 
   test('1列目の完了で抑止が解けて2列目が誤検索されない', async () => {
     // 初期化の間じゅう skip_search_this_tick を立てっぱなしにしていたころは、
-    // 機械的なemitが1つ届くだけで抑止が消費され、以降の残響が検索になっていた
+    // 機械的なemitが1つ届くだけで抑止が消費され、それ以降の余分なイベントが検索になっていた
     const { pending_get_kyous, view, saved_querys, start_init } = createView(['col-a', 'col-b'])
     start_init()
     await flushAsync()
@@ -179,16 +179,16 @@ describe('useRykvColumns 初期化', () => {
     pending_get_kyous[0].resolve({ kyous: kyous(['a1']), messages: [], errors: [] })
     await flushAsync()
 
-    // 列1と同値の機械的な updated_query（サイドバーのprops同期の残響）
+    // 列1と同値の機械的な updated_query（サイドバーのprops同期の直後に発生する余分なイベント）
     view.onSidebarUpdatedQuery(saved_querys[1].clone())
     await flushAsync()
 
-    expect(pending_get_kyous.length, '無変更の残響が検索になった').toBe(2)
+    expect(pending_get_kyous.length, '変更の無い余分なイベントが検索になった').toBe(2)
   })
 
-  test('初期検索中の列スクロール通知は保存スクロール位置を壊さない', async () => {
+  test('初期検索中の列スクロール通知は保存スクロール位置を変えない', async () => {
     // 検索開始でリストを空にする副作用でスクロール通知が届く。
-    // 取り込むと preserve_scroll の復元先が0で潰れ、保存位置にも焼き付く
+    // 取り込むと preserve_scroll の復元先が0で上書きされ、保存位置も0になる
     const { api, pending_get_kyous, view, start_init } = createView(['col-a'])
     api.get_saved_rykv_scroll_indexs.mockReturnValue([120])
     start_init()
@@ -243,7 +243,7 @@ describe('useRykvColumns 初期化', () => {
     expect(view.is_view_ready.value).toBe(true)
   })
 
-  test('init は is_loaded が真になったときに走る', async () => {
+  test('init は is_loaded が true になったときに走る', async () => {
     // 起動条件をサイドバーの @inited から application_config.is_loaded へ移した。
     // @inited は子ビューの「その節が描けた」の集約でしかなく、設定の到着を
     // 表していたのは偶然だった
@@ -287,7 +287,7 @@ describe('useRykvColumns 初期化', () => {
   /**
    * ポート(rudbeckia)は同じ画面を複数枚開ける。
    * 列の検索条件は localStorage の単一キーに入っていたので、2枚目が1枚目を上書きしていた。
-   * 枝番(column_state_instance_key)で分ける約束をここで固定する。
+   * 枝番(column_state_instance_key)で分けることをここで固定する。
    */
   describe('ライフログビューを2枚開く', () => {
     function createViewWithInstanceKey(instance_key: string, api: ReturnType<typeof createColumnViewMockApi>['api']) {
@@ -310,7 +310,7 @@ describe('useRykvColumns 初期化', () => {
       expect(api.get_saved_rykv_find_kyou_querys, '1枚目が自分の枝番で読んでいない').toHaveBeenCalledWith('')
       expect(api.get_saved_rykv_find_kyou_querys, '2枚目が自分の枝番で読んでいない').toHaveBeenCalledWith('2')
       for (const call of api.set_saved_rykv_find_kyou_querys.mock.calls) {
-        expect(['', '2'], '知らない枝番へ保存している').toContain(call[1])
+        expect(['', '2'], '関係のない枝番へ保存している').toContain(call[1])
       }
     })
 
@@ -328,7 +328,7 @@ describe('useRykvColumns 初期化', () => {
       expect(query_ids, '2枚目が1枚目の列条件を引き継いでいる').not.toContain('col-a')
     })
 
-    test('2枚目の保存は1枚目を壊さない', async () => {
+    test('2枚目の保存は1枚目を上書きしない', async () => {
       const { api } = createColumnViewMockApi()
       api.set_saved_rykv_find_kyou_querys([makeColumnQuery('col-a')], '')
 
@@ -342,11 +342,11 @@ describe('useRykvColumns 初期化', () => {
   })
 })
 
-// 引き直しは id キーの「引き直し中」表示を同じ Kyou を出している一覧の行にも点けるので、
-// ダイアログを開くたびに引いていたころは親の一覧が読み込み中に見えていた（2026-09-14 修正）。
-// use-kyou-list-view-dialog.test.ts と同じ約束を列画面側でも固定する（rykv / mi は対称実装）
+// 再取得は id キーの「再取得中」表示を、同じ Kyou を出している一覧の行にも出すので、
+// ダイアログを開くたびに取得していたころは親の一覧が読み込み中に見えていた（2026-09-14 修正）。
+// use-kyou-list-view-dialog.test.ts と同じ決まりを列画面側でも固定する（rykv / mi は対称実装）
 describe('useRykvColumns ダイアログ', () => {
-  test('開いた直後には引き直さない', async () => {
+  test('開いた直後には取得し直さない', async () => {
     const { view, start_init } = createView(['col-a'])
     start_init()
     await flushAsync()
@@ -363,14 +363,14 @@ describe('useRykvColumns ダイアログ', () => {
 })
 
 // 保存した後に増えたタグを列の条件へ足す（saved-column-tag-reconcile.ts。use-mi-columns.ts と対）。
-// タグが無い時期に作った列は ["no tags"] で凍り、タグの付いた記録が1件も出なかった
+// タグが無い時期に作った列は ["no tags"] で固定され、タグの付いた記録が1件も出なかった
 describe('useRykvColumns 保存済みの列のタグの補正', () => {
   function tag(tag_name: string, check_when_inited = true) {
     return { key: tag_name, name: tag_name, tag_name, is_dir: false, check_when_inited, children: null }
   }
   const tag_struct = { key: '__root__', name: '', tag_name: '', is_dir: true, children: [tag('no tags'), tag('TagA'), tag('TagB')] }
 
-  test('凍った ["no tags"] の列に今のタグを足し、足した条件と保存時のタグ一覧を保存する', async () => {
+  test('["no tags"] で固定された列に今のタグを足し、足した条件と保存時のタグ一覧を保存する', async () => {
     const { api, view, saved_querys, start_init } = createView(['col-a'], { tag_struct })
     saved_querys[0].tags = ['no tags']
 

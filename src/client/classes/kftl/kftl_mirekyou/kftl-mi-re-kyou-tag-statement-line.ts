@@ -8,17 +8,17 @@ import { KFTLStartRepeatStatementLine } from '../kftl_repeat/kftl-start-repeat-s
 import { KFTLMiReKyouNoneStatementLine } from './kftl-mi-re-kyou-none-statement-line'
 import { KFTL_ASCII_TAG_PREFIX, matches_prefix } from '../kftl-prefixes'
 
-// ブロックの次の行を組み立てる関数。項目行(板名・見積開始・見積終了・期日)ごとに中身が違う
+// ブロックの次の行を組み立てる関数。項目行(ボード名・見積開始・見積終了・期日)ごとに中身が違う
 export type KFTLMiReKyouNextLineConstructor = { (line_text: string, context: KFTLStatementLineContext): KFTLStatementLine }
 
 /**
  * リポストタスクのブロックの中のタグ行。
  *
  * ここで足したタグは対象のKyouではなくMiReKyou自身に付く。
- * target_idを切り替えるのではなく、掴んでいるリクエストへ直接add_tagする
+ * target_idを切り替えるのではなく、保持しているリクエストへ直接add_tagする
  * (target_idは対象のKyouのままブロックを通り抜けるので、閉じたあとのタグは対象に付く)。
  *
- * タグ行は項目行の位置を消費しないので、板名の前でも後でも、項目行の合間でも書ける。
+ * タグ行は項目行の位置を消費しないので、ボード名の前でも後でも、項目行の合間でも書ける。
  */
 export class KFTLMiReKyouTagStatementLine extends KFTLStatementLine {
 
@@ -59,10 +59,10 @@ export class KFTLMiReKyouTagStatementLine extends KFTLStatementLine {
 
     /**
      * 項目行を書き終えたあとの「次の行」。タグ行か閉じる行しか来られない。
-     * それ以外の行は「**********」の行として作られてapply時におかしな行になる。
+     * それ以外の行は「**********」の行として作られてapply時に誤りのある行になる。
      *
-     * ここの受け皿をタグ行にすると、行ラベルの先読みが「タグ」を上限(50行)ぶん並べる。
-     * 書いてもいない後置タグを並べないため、受け皿は KFTLMiReKyouNoneStatementLine にする
+     * ここで残りの行を受けるクラスをタグ行にすると、行ラベルの先読みが「タグ」を上限(50行)ぶん並べる。
+     * 書いてもいない後置タグを並べないため、残りの行を受けるクラスは KFTLMiReKyouNoneStatementLine にする
      * (実際にタグ行を書けば下の generate_next_constructor がタグ行を組み立てるので、
      * 後置タグはこれまでどおり書ける)
      */

@@ -3,8 +3,8 @@ import type DnoteKeyGetter from "./dnote-key-getter"
 import aggregated_value_to_number from "./dnote-trend/aggregated-value-to-number"
 
 // 集計リストの並べ替え。何で並べるか（集計値 / 集計キー）と、どちら向きか（降順 / 昇順）。
-// 保存済みの DNOTE_JSON_DATA に欄が無い・知らない値のときは既定（集計値の降順 = 以前からの並び）に倒す。
-// 知らない値で投げると、Dnote 全体が描けなくなる（trend の granularity と同じ作り）。
+// 保存済みの DNOTE_JSON_DATA に欄が無い・未定義の値のときはデフォルト（集計値の降順 = 以前からの並び）を使う。
+// 未定義の値で例外を投げると、Dnote 全体が描けなくなる（trend の granularity と同じ考え方）。
 export type DnoteListSortTarget = "value" | "key"
 export type DnoteListSortOrder = "desc" | "asc"
 

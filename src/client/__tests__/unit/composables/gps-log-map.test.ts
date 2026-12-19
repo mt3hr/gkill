@@ -6,12 +6,12 @@
  * 日付がパース不能だったりすると同期ループが永久に回ってタブが固まった。
  *
  * このテストは「無限ループしないこと」を確認するもので、
- * 退行すると通常のアサーション失敗ではなくタイムアウトで落ちる。
+ * 退行すると通常のアサーション失敗ではなくタイムアウトで失敗する。
  *
  * 期間に時刻を指定できるようになってからは、刻みを「期間の秒数」で出す。
  * 日数差から (日数差 + 1) * 86400 - 1 としていたころは、09:00〜18:00 のような指定でも
- * スライダーが1日ぶんを刻み、右半分が無効域になって「動かしても最後の点に貼り付く」
- * 形で静かに壊れていた。サイドバーが送るのは「初日の 0 時」〜「最終日の 23:59:59.999」なので、
+ * スライダーの範囲が1日ぶんになり、右半分が無効域になって「動かしても最後の点に貼り付く」
+ * 不具合が気づかないうちに起きていた。サイドバーが送るのは「初日の 0 時」〜「最終日の 23:59:59.999」なので、
  * 日単位の指定に対する刻みは従来と同じ値になる。
  */
 import { describe, it, expect, vi } from 'vitest'
@@ -57,12 +57,12 @@ describe('useGpsLogMap の time_slider_max', () => {
         expect(time_slider_max.value).toBe(DAY * 3 - 1)
     })
 
-    it('同じ日の中の時刻範囲なら、その秒数だけ刻む', () => {
+    it('同じ日の中の時刻範囲なら、その秒数が範囲になる', () => {
         const { time_slider_max } = setup(
             new Date(2026, 7, 3, 9, 0, 0, 0),
             new Date(2026, 7, 3, 18, 0, 0, 0),
         )
-        expect(time_slider_max.value, '時刻範囲なのに1日ぶん刻むと右半分が無効域になる').toBe(9 * 3600)
+        expect(time_slider_max.value, '時刻範囲なのに1日ぶんを範囲にすると右半分が無効になる').toBe(9 * 3600)
     })
 
     // ここから下は、修正前は無限ループしていたケース
@@ -155,8 +155,8 @@ describe('useGpsLogMap の日付ピッカー', () => {
     })
 })
 
-// 期間に時刻を指定できるようになったので、同じ日の中で時刻だけ動かしても GPS を引き直す。
-// 以前は再取得の watch が日付文字列（YYYY-MM-DD）に張られており、時刻だけの変更では
+// 期間に時刻を指定できるようになったので、同じ日の中で時刻だけ動かしても GPS を取得し直す。
+// 以前は再取得の watch が日付文字列（YYYY-MM-DD）に付けられており、時刻だけの変更では
 // 何も起きなかった。記録一覧は時刻で絞られているのに地図だけ丸一日ぶん出る形で食い違う。
 describe('useGpsLogMap の再取得', () => {
     function setup_reactive(start_time: Date, end_time: Date) {
@@ -182,7 +182,7 @@ describe('useGpsLogMap の再取得', () => {
         }
     }
 
-    it('同じ日の中で開始時刻だけ動かしても引き直す', async () => {
+    it('同じ日の中で開始時刻だけ動かしても取得し直す', async () => {
         const { props, get_gps_log } = setup_reactive(
             new Date(2026, 7, 3, 0, 0, 0, 0),
             new Date(2026, 7, 3, 23, 59, 59, 999),
@@ -193,13 +193,13 @@ describe('useGpsLogMap の再取得', () => {
         props.start_time = new Date(2026, 7, 3, 9, 0, 0, 0)
         await flush()
 
-        expect(get_gps_log, '同じ日の中で時刻だけ動かしても引き直していない').toHaveBeenCalledTimes(1)
+        expect(get_gps_log, '同じ日の中で時刻だけ動かしても取得し直していない').toHaveBeenCalledTimes(1)
         const req = get_gps_log.mock.calls[0][0]
         expect(req.start_date.getTime(), '日単位へ丸めている').toBe(new Date(2026, 7, 3, 9, 0, 0, 0).getTime())
         expect(req.end_date.getTime()).toBe(new Date(2026, 7, 3, 23, 59, 59, 999).getTime())
     })
 
-    it('同じ日の中で終了時刻だけ動かしても引き直す', async () => {
+    it('同じ日の中で終了時刻だけ動かしても取得し直す', async () => {
         const { props, get_gps_log } = setup_reactive(
             new Date(2026, 7, 3, 0, 0, 0, 0),
             new Date(2026, 7, 3, 23, 59, 59, 999),
@@ -233,7 +233,7 @@ describe('useGpsLogMap の再取得', () => {
 
 // 出力 HTML では閲覧者が自分の Google Maps の API キーを入れる（地図の下の ⚠ から）。
 // キーを当てたら GoogleMap を作り直す必要があるので、google_map_api_key の ref を動かす
-// （apiKey は作り直さないと効かない。テンプレートの :key がこの ref を見ている）。
+// （apiKey は作り直さないと反映されない。テンプレートの :key がこの ref を見ている）。
 describe('useGpsLogMap の API キー入力', () => {
     function setup_with_api(set_google_map_api_key: (key: string) => void) {
         const props = {
@@ -259,7 +259,7 @@ describe('useGpsLogMap の API キー入力', () => {
         api.api_key_input.value = '  viewer-key  '
         api.apply_google_map_api_key()
 
-        expect(saved, '前後の空白を落としていない').toEqual(['viewer-key'])
+        expect(saved, '前後の空白を取り除いていない').toEqual(['viewer-key'])
         expect(api.google_map_api_key.value, 'ref を動かさないと地図が作り直されない').toBe('viewer-key')
         expect(api.is_show_api_key_menu.value).toBe(false)
     })

@@ -113,7 +113,7 @@ func mapValues(m map[string]string) []string {
 }
 
 // language を記録していない古いキャッシュは日本語で作られているので、日本語のままなら作り直さない
-// （多言語対応の版へ上げただけで既存の利用者のキャッシュを全部読み直させない）。
+// （多言語対応のバージョンへ上げただけで既存の利用者のキャッシュを全部読み直させない）。
 func TestLegacyCacheIsNotRebuiltForJapanese(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageSources(t, "parent", "sub", "index")
@@ -136,7 +136,7 @@ func TestLegacyCacheIsNotRebuiltForJapanese(t *testing.T) {
 	}
 }
 
-// 解析で焼き込む区切り・印は言語に従い、日本語は今までの文字のまま。
+// 解析で埋め込む区切り・記号は言語に従い、日本語は今までの文字のまま。
 func TestParsedMarkersFollowLanguage(t *testing.T) {
 	answers := json.RawMessage(`["A","B"]`)
 	if got := answerTextOf(answers, "ja"); got != "A、B" {

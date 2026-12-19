@@ -129,7 +129,7 @@ describe('useKyouListView scroll_to', () => {
  * scroll_to_time は for_mi で分岐する。
  * 非mi(rykv)は related_time 降順で「time 以降で最も近い行」、
  * mi列はソート基準時刻の昇順＋未設定(末尾)なので「ソート基準時刻を持つ行のうち
- * 最初に related_time >= time を満たす行」へ寄せる。
+ * 最初に related_time >= time を満たす行」へスクロールする。
  * ソート基準時刻の有無判定は kyou-local-insert.ts の has_mi_sort_key を共有する。
  */
 describe('useKyouListView scroll_to_time', () => {
@@ -157,7 +157,7 @@ describe('useKyouListView scroll_to_time', () => {
     } as unknown as KyouListViewProps
   }
 
-  /** scroll_to_time が呼ぶ scrollToIndex を差し替えて、寄せた index を観測する */
+  /** scroll_to_time が呼ぶ scrollToIndex を差し替えて、スクロール先の index を観測する */
   function mountViewWith(props: KyouListViewProps): { view: ReturnType<typeof useKyouListView>, scrollToIndex: ReturnType<typeof vi.fn> } {
     const view = useKyouListView({ props, emits: noop_emits })
     const scrollToIndex = vi.fn()
@@ -165,7 +165,7 @@ describe('useKyouListView scroll_to_time', () => {
     return { view, scrollToIndex }
   }
 
-  test('(1) for_mi=false の降順では time 以降で最も近い行へ寄せる(現行不変)', async () => {
+  test('(1) for_mi=false の降順では time 以降で最も近い行へスクロールする(今までどおり)', async () => {
     const list = [
       makeKyou('a', 'kmemo', '2026-08-03T00:00:00.000Z'),
       makeKyou('b', 'kmemo', '2026-08-02T00:00:00.000Z'),
@@ -180,7 +180,7 @@ describe('useKyouListView scroll_to_time', () => {
     expect(scrollToIndex).toHaveBeenCalledWith(1)
   })
 
-  test('(2) for_mi=true の昇順では対象時刻の直後の行へ寄せる', async () => {
+  test('(2) for_mi=true の昇順では対象時刻の直後の行へスクロールする', async () => {
     const list = [
       makeKyou('a', 'mi_start', '2026-08-01T00:00:00.000Z'),
       makeKyou('b', 'mi_start', '2026-08-03T00:00:00.000Z'),
@@ -197,7 +197,7 @@ describe('useKyouListView scroll_to_time', () => {
 
   test('(3) for_mi=true では未設定(末尾)セグメントの行はスキップする', async () => {
     // 末尾の未設定行 c は related_time(作成日時フォールバック)が time 以上でも、
-    // ソート基準時刻を持たないので寄せ先にしない
+    // ソート基準時刻を持たないのでスクロール先にしない
     const list = [
       makeKyou('a', 'mi_start', '2026-08-01T00:00:00.000Z'),
       makeKyou('b', 'mi_start', '2026-08-03T00:00:00.000Z'),
@@ -212,7 +212,7 @@ describe('useKyouListView scroll_to_time', () => {
     expect(scrollToIndex).not.toHaveBeenCalled()
   })
 
-  test('(4) for_mi=true で全行が対象より新しいときは先頭のキー付き行へ寄せる', async () => {
+  test('(4) for_mi=true で全行が対象より新しいときは先頭のキー付き行へスクロールする', async () => {
     const list = [
       makeKyou('a', 'mi_start', '2026-08-05T00:00:00.000Z'),
       makeKyou('b', 'mi_start', '2026-08-07T00:00:00.000Z'),

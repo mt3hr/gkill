@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// title の接頭辞はロケールで変わる。コロン区切りと英語の "Prompted " を拾い、
+// title のプレフィックスはロケールで変わる。コロン区切りと英語の "Prompted " を取り込み、
 // どちらでもないもの（操作の記録）はプロンプトにしない。
 func TestPromptOf(t *testing.T) {
 	for _, c := range []struct {
@@ -13,15 +13,15 @@ func TestPromptOf(t *testing.T) {
 		title string
 		want  string
 	}{
-		{"日本語の接頭辞", "送信したメッセージ: これは何ですか", "これは何ですか"},
+		{"日本語のプレフィックス", "送信したメッセージ: これは何ですか", "これは何ですか"},
 		{"英語のコロン形式", "Prompted: what is this", "what is this"},
 		{"英語のコロン無し", "Prompted what is this", "what is this"},
 		{"大小は無視する", "PROMPTED what is this", "what is this"},
 		{"操作の記録はプロンプトではない", "アシスタント機能を使用", ""},
 		{"英語の操作の記録", "Used Gemini Apps", ""},
 		{"空", "", ""},
-		{"接頭辞が長すぎるコロンは本文の一部", strings.Repeat("あ", 30) + ": つづき", ""},
-		{"本文にコロンがあっても接頭辞だけ落とす", "送信したメッセージ: 比率は 1: 2 です", "比率は 1: 2 です"},
+		{"プレフィックスが長すぎるコロンは本文の一部", strings.Repeat("あ", 30) + ": つづき", ""},
+		{"本文にコロンがあってもプレフィックスだけ取り除く", "送信したメッセージ: 比率は 1: 2 です", "比率は 1: 2 です"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := promptOf(c.title); got != c.want {
@@ -75,7 +75,7 @@ func TestIsGeminiRecord(t *testing.T) {
 	}
 }
 
-// 1レコードを1往復に直す。時刻が読めないもの・中身が無いものは落とす。
+// 1レコードを1回のやり取りに直す。時刻が読めないもの・中身が無いものは除外する。
 func TestExchangeOf(t *testing.T) {
 	t.Run("プロンプトと返答と添付を取り出す", func(t *testing.T) {
 		record := geminiActivity{
@@ -112,14 +112,14 @@ func TestExchangeOf(t *testing.T) {
 		}
 	})
 
-	t.Run("時刻が読めない記録は落とす", func(t *testing.T) {
+	t.Run("時刻が読めない記録は除外する", func(t *testing.T) {
 		record := geminiActivity{Header: "Gemini アプリ", Title: jaPromptPrefix + "x", Time: "2024年1月1日"}
 		if _, ok := exchangeOf(&record); ok {
 			t.Error("時刻が読めないのに取り出している")
 		}
 	})
 
-	t.Run("プロンプトも返答も無い記録は落とす", func(t *testing.T) {
+	t.Run("プロンプトも返答も無い記録は除外する", func(t *testing.T) {
 		record := geminiActivity{Header: "Gemini アプリ", Title: "アシスタント機能を使用", Time: testTimeA}
 		if _, ok := exchangeOf(&record); ok {
 			t.Error("中身が無いのに取り出している")
@@ -127,7 +127,7 @@ func TestExchangeOf(t *testing.T) {
 	})
 }
 
-// 配列でない JSON・途中で切れた JSON は読まない（壊れたファイルで黙って0件にしない）。
+// 配列でない JSON・途中で切れた JSON は読まない（不正なファイルでエラーを出さずに0件にしない）。
 func TestDecodeActivityArrayRejectsNonArrayAndTruncatedJSON(t *testing.T) {
 	for _, c := range []struct {
 		name string

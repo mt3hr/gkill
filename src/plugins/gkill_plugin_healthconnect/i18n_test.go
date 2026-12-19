@@ -12,7 +12,7 @@ import (
 )
 
 // TestMain は OS の言語を日本語に固定してから走らせる
-// （CI の LANG=C.UTF-8 では英語になり、既定の言語の出力が変わるため）。
+// （CI の LANG=C.UTF-8 では英語になり、デフォルトの言語の出力が変わるため）。
 func TestMain(m *testing.M) {
 	sdk.SetOSLanguageForTesting("ja")
 	os.Exit(m.Run())
@@ -56,9 +56,9 @@ func TestUsedKeysExist(t *testing.T) {
 	}
 }
 
-// 日本語の名前は前の版から1文字も変わっていないこと。
-// KC の名前は推移グラフ（Dnote）の集計の鍵で、利用者の設定がこの名前で絞っている。変わると集計が黙って0になる。
-// さらにキャッシュに入った名前を訳す鍵でもあるので、変わると既存のキャッシュの記録が訳されなくなる。
+// 日本語の名前は前のバージョンから1文字も変わっていないこと。
+// KC の名前は推移グラフ（Dnote）の集計のキーで、利用者の設定がこの名前で絞っている。変わると集計がエラーを出さずに0になる。
+// さらにキャッシュに入った名前を訳すキーでもあるので、変わると既存のキャッシュの記録が訳されなくなる。
 func TestJapaneseNamesUnchanged(t *testing.T) {
 	wantSeries := map[string]string{
 		seriesSteps:             "歩数(ヘルスコネクト)",
@@ -102,7 +102,7 @@ func TestJapaneseNamesUnchanged(t *testing.T) {
 		}
 	}
 	if sleepTimeIsTitle != "睡眠(ヘルスコネクト)" || titleSuffix != "(ヘルスコネクト)" {
-		t.Errorf("睡眠 = %q, 接尾辞 = %q", sleepTimeIsTitle, titleSuffix)
+		t.Errorf("睡眠 = %q, サフィックス = %q", sleepTimeIsTitle, titleSuffix)
 	}
 	wantExercises := []string{
 		"運動", "バドミントン", "野球", "バスケットボール", "サイクリング", "室内サイクリング", "ブートキャンプ", "ボクシング",
@@ -121,7 +121,7 @@ func TestJapaneseNamesUnchanged(t *testing.T) {
 		}
 	}
 	if got := exerciseTimeIsTitle(999); got != "運動(種類999)(ヘルスコネクト)" {
-		t.Errorf("知らない種類 = %q", got)
+		t.Errorf("未対応の種類 = %q", got)
 	}
 	// 語の検索の見出し（キャッシュの search_text に入る）
 	if sleepSearchLabel("ja") != "睡眠" || exerciseSearchLabel("ja", 53) != "運動 ウォーキング" {
@@ -129,7 +129,7 @@ func TestJapaneseNamesUnchanged(t *testing.T) {
 	}
 }
 
-// allTitlesIn は lang での記録の名前を全部（運動は既知の種類全部と、知らない種類1つ）。
+// allTitlesIn は lang での記録の名前を全部（運動は既知の種類全部と、未対応の種類1つ）。
 func allTitlesIn(lang string) []string {
 	titles := []string{}
 	for _, def := range seriesRegistry {
@@ -145,13 +145,13 @@ func allTitlesIn(lang string) []string {
 	return append(titles, exerciseTitleIn(lang, 999))
 }
 
-// どの言語でも、記録の名前は「(ヘルスコネクト)」にあたる接尾辞で終わり（Fitbit プラグインの同じ指標と混ざらない）、
+// どの言語でも、記録の名前は「(ヘルスコネクト)」にあたるサフィックスで終わり（Fitbit プラグインの同じ指標と混ざらない）、
 // 言語の中で重ならない（推移グラフで別の指標が1本の線にまとまらない）。
 func TestTitlesInEveryLanguageKeepSuffixAndAreUnique(t *testing.T) {
 	for _, lang := range sdk.SupportedLanguages {
 		suffix := titleSuffixOf(lang)
 		if !strings.Contains(suffix, "Health Connect") && !strings.Contains(suffix, "헬스 커넥트") && !strings.Contains(suffix, "ヘルスコネクト") {
-			t.Errorf("%s: 接尾辞 %q にヘルスコネクトの名前が無い", lang, suffix)
+			t.Errorf("%s: サフィックス %q にヘルスコネクトの名前が無い", lang, suffix)
 		}
 		seen := map[string]bool{}
 		for _, title := range allTitlesIn(lang) {
@@ -166,7 +166,7 @@ func TestTitlesInEveryLanguageKeepSuffixAndAreUnique(t *testing.T) {
 	}
 }
 
-// キャッシュに入った日本語の名前は、どの言語の名前にも訳せる（知らない運動の種類も番号を読み取って訳す）。
+// キャッシュに入った日本語の名前は、どの言語の名前にも訳せる（未対応の運動の種類も番号を読み取って訳す）。
 func TestLocalizedTitleFromCanonical(t *testing.T) {
 	for _, lang := range sdk.SupportedLanguages {
 		canonical := allTitlesIn("ja")
@@ -181,11 +181,11 @@ func TestLocalizedTitleFromCanonical(t *testing.T) {
 		t.Errorf("ウォーキング(en) = %q", got)
 	}
 	if got := localizedTitle("en", exerciseTimeIsTitle(999)); got != "Exercise (type 999) (Health Connect)" {
-		t.Errorf("知らない種類(en) = %q", got)
+		t.Errorf("未対応の種類(en) = %q", got)
 	}
-	// 知らない名前はそのまま
+	// 未対応の名前はそのまま
 	if got := localizedTitle("en", "unknown title"); got != "unknown title" {
-		t.Errorf("知らない名前 = %q", got)
+		t.Errorf("未対応の名前 = %q", got)
 	}
 }
 
@@ -282,13 +282,13 @@ func TestLanguageChangeTranslatesTitlesWithSameIDs(t *testing.T) {
 			t.Errorf("%s = %q, want %q", id, got, want)
 		}
 	}
-	// タグは日本語の名前から作ったまま（Fitbit のタグと重ねる鍵なので訳さない）
+	// タグは日本語の名前から作ったまま（Fitbit のタグとそろえるキーなので訳さない）
 	if tags := en[sessionKyouIDOf(itemExercise, hexOf("x1"))].Tags; !slices.Equal(tags, []string{tagHealthConnect, "ウォーキング"}) {
 		t.Errorf("運動のタグ = %v", tags)
 	}
 }
 
-// 語の検索は表示の言語の名前で照合する。日本語のときは今までどおり日本語の名前で引ける。
+// 語の検索は表示の言語の名前で一致を判定する。日本語のときは今までどおり日本語の名前で引ける。
 func TestWordSearchUsesLocalizedNames(t *testing.T) {
 	pluginDir, _ := languageTestCache(t)
 	steps := dailyKyouIDOf(seriesSteps, "2024-01-01")
@@ -335,14 +335,14 @@ func TestRenderConfigHTMLInEnglish(t *testing.T) {
 	}
 }
 
-// 書き出しの注記は列の一覧で保存し、表示の言語で出す。前の版が日本語の文で保存した注記も訳せる。
+// 書き出しの注記は列の一覧で保存し、表示の言語で出す。前のバージョンが日本語の文で保存した注記も訳せる。
 // 読めなかった書き出しの errNotSQLite も表示の言語で出す。
 func TestNotesAndErrorsAreLocalized(t *testing.T) {
 	if got := localizedNote("ja", "floors_climbed_record_table.floors"); got != "列がありません: floors_climbed_record_table.floors" {
 		t.Errorf("注記(ja) = %q", got)
 	}
 	if got := localizedNote("en", "列がありません: floors_climbed_record_table.floors"); got != "Missing columns: floors_climbed_record_table.floors" {
-		t.Errorf("前の版の注記(en) = %q", got)
+		t.Errorf("前のバージョンの注記(en) = %q", got)
 	}
 	if got := localizedSnapshotError("ja", errNotSQLite.Error()); got != "health_connect_export.db が SQLite のファイルではありません" {
 		t.Errorf("エラー(ja) = %q", got)
@@ -372,11 +372,11 @@ func TestPostConfigSavesLanguage(t *testing.T) {
 	}
 }
 
-// 既定の config.json の説明は OS の言語で書き、language の項目は書かない。
+// デフォルトの config.json の説明は OS の言語で書き、language の項目は書かない。
 func TestDefaultConfigLanguage(t *testing.T) {
 	cfg := defaultConfig()
 	if _, ok := cfg[sdk.ConfigKeyLanguage]; ok {
-		t.Errorf("既定の config.json に language がある: %#v", cfg)
+		t.Errorf("デフォルトの config.json に language がある: %#v", cfg)
 	}
 	if comment, _ := cfg[configKeyComment].(string); !strings.Contains(comment, "language には表示の言語") {
 		t.Errorf("説明に language の説明が無い: %q", comment)

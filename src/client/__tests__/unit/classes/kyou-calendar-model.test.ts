@@ -1,8 +1,8 @@
 /**
  * rykv の件数カレンダーの「カレンダー表示」の描き分けのテスト。
  *
- * ここが崩れても例外は出ず、カレンダーから予定や記録が黙って消える（あるいは同じ打刻が2本描かれる）。
- * 検索結果の形（TimeIs は開始・終了の2射影、Mi は代表の1行）は dev 環境での実測に合わせてある。
+ * ここを間違えても例外は出ず、カレンダーから予定や記録が消える（あるいは同じ打刻が2本描かれる）。
+ * 検索結果の形（TimeIs は開始・終了の2行、Mi は代表の1行）は dev 環境での実測に合わせてある。
  * 時刻はすべて切りのよい合成値。
  */
 import { describe, expect, it } from 'vitest'
@@ -71,7 +71,7 @@ function build(kyous: Array<Kyou>, payloads: Array<KyouCalendarPayload>, view_ty
 const day15: KyouCalendarRange = { start: at(15, 0), end: at(16, 0) }
 
 describe('kind_of_data_type', () => {
-    it('mirekyou_* を mi と取り違えない（長い接頭辞を先に見る）', () => {
+    it('mirekyou_* を mi と取り違えない（長いプレフィックスを先に見る）', () => {
         expect(kind_of_data_type('mirekyou_start')).toBe('mirekyou')
         expect(kind_of_data_type('mi_limit')).toBe('mi')
         expect(kind_of_data_type('timeis_end')).toBe('timeis')
@@ -79,13 +79,13 @@ describe('kind_of_data_type', () => {
         expect(kind_of_data_type('rekyou')).toBe('rekyou')
     })
 
-    it('既知の接頭辞に当たらないものはプラグインの記録', () => {
+    it('既知のプレフィックスに当たらないものはプラグインの記録', () => {
         expect(kind_of_data_type('claude_conversation')).toBe('plugin')
     })
 })
 
 describe('fold_kyous_by_id', () => {
-    it('TimeIs の開始・終了の2射影を1件に畳み、開始の射影をダイアログで開く代表にする', () => {
+    it('TimeIs の開始・終了の2行を1件にまとめ、開始の行をダイアログで開く代表にする', () => {
         const sources = fold_kyous_by_id([
             make_kyou('t1', 'timeis_end', at(15, 10)),
             make_kyou('t1', 'timeis_start', at(15, 9)),
@@ -114,13 +114,13 @@ describe('calendar_range_of / move_focus', () => {
         expect(calendar_range_of('day', at(18, 12))).toEqual({ start: at(18, 0), end: at(19, 0) })
     })
 
-    it('月送りは月末から送っても翌月へ進む（31日→翌月1日へ寄せる）', () => {
+    it('月送りは月末から送っても翌月へ進む（31日→翌月1日にする）', () => {
         expect(move_focus('month', new Date(2026, 0, 31), 1)).toEqual(new Date(2026, 1, 1))
         expect(move_focus('day', at(30, 0), 1)).toEqual(new Date(2026, 11, 1))
     })
 })
 
-describe('select_payload_targets（型付きデータを引く対象）', () => {
+describe('select_payload_targets（型付きデータを取得する対象）', () => {
     const range = day15
     const kyous = [
         make_kyou('mi_old', 'mi_create', new Date(2025, 0, 1)),
@@ -132,19 +132,19 @@ describe('select_payload_targets（型付きデータを引く対象）', () => 
         make_kyou('k_out', 'kmemo', at(16, 9)),
     ]
 
-    it('Mi は時刻によらず全部、TimeIs は遡りの窓まで。月表示では点の記録（idf を含む）を引かない', () => {
+    it('Mi は時刻によらず全部、TimeIs は遡る範囲まで。月表示では点の記録（idf を含む）を取得しない', () => {
         const ids = select_payload_targets(fold_kyous_by_id(kyous), range, 'month').map(s => s.kyou.id)
         expect(ids).toEqual(['mi_old', 't_in', 't_lookback'])
     })
 
-    it('週・日表示では範囲内の点の記録もチップの本文のために引く', () => {
+    it('週・日表示では範囲内の点の記録もチップの本文のために取得する', () => {
         const ids = select_payload_targets(fold_kyous_by_id(kyous), range, 'day').map(s => s.kyou.id)
         expect(ids).toEqual(['mi_old', 't_in', 't_lookback', 'f_in', 'k_in'])
     })
 })
 
 describe('build_calendar_items: TimeIs', () => {
-    it('開始→終了のブロックを1本だけ描く（2射影でも二重にならない）', () => {
+    it('開始→終了のブロックを1本だけ描く（2行あっても二重にならない）', () => {
         const items = build([
             make_kyou('t1', 'timeis_start', at(15, 9)),
             make_kyou('t1', 'timeis_end', at(15, 10)),
@@ -173,7 +173,7 @@ describe('build_calendar_items: TimeIs', () => {
         expect(items.events).toHaveLength(0)
     })
 
-    it('終了が開始より前の壊れたデータは開始の点にする', () => {
+    it('終了が開始より前の誤ったデータは開始の点にする', () => {
         const items = build([make_kyou('t1', 'timeis_start', at(15, 9))],
             [payload('t1', 'timeis', { start_time: at(15, 9), end_time: at(15, 8) })], 'day', day15)
         expect(items.events[0].end).toEqual(at(15, 9))
@@ -197,7 +197,7 @@ describe('build_calendar_items: TimeIs', () => {
 })
 
 describe('build_calendar_items: Mi', () => {
-    it('予定開始〜予定終了をブロック、期限を長さ0の印で描く', () => {
+    it('予定開始〜予定終了をブロック、期限を長さ0のマークで描く', () => {
         const items = build([make_kyou('m1', 'mi_start', at(15, 13))], [payload('m1', 'mi', {
             start_time: at(15, 13), end_time: at(15, 15), limit_time: at(15, 18),
         })], 'day', day15)
@@ -324,7 +324,7 @@ describe('payload_from_mcp_dto', () => {
         expect(payload_from_mcp_dto(dto('f1', 'idf', { kind: 'idf', file_name: 'a.jpg', is_image: true }))!.title).toBe('a.jpg')
     })
 
-    it('射影ごとに来た同じ ID の DTO は1件に畳む', () => {
+    it('行の種類ごとに来た同じ ID の DTO は1件にまとめる', () => {
         const payloads = payloads_from_mcp_dtos([
             dto('t1', 'timeis_start', { kind: 'timeis', title: 'T', start_time: '2026-11-15T09:00:00Z' }),
             dto('t1', 'timeis_end', { kind: 'timeis', title: 'T', start_time: '2026-11-15T09:00:00Z' }),

@@ -30,7 +30,7 @@ type parsedTranscript struct {
 }
 
 // parseTranscript は1ファイルを読んで発言の列にする。
-// lang は記録に焼き込む注記の見出しの言語（キャッシュは言語が変わると作り直す。cache.resetIfLanguageChanged）。
+// lang は記録に埋め込む注記の見出しの言語（キャッシュは言語が変わると作り直す。cache.resetIfLanguageChanged）。
 func parseTranscript(file scannedFile, lang string) (parsedTranscript, error) {
 	handle, err := os.Open(file.Path)
 	if err != nil {
@@ -69,7 +69,7 @@ func parseTranscript(file scannedFile, lang string) (parsedTranscript, error) {
 }
 
 // readLineLimited は1行を読む。maxLineBytes を超えた行は捨てて dropped=true を返し、
-// 残りはメモリに起こさず読み捨てる。
+// 残りはメモリに溜めず読み捨てる。
 func readLineLimited(reader *bufio.Reader) (line []byte, dropped bool, err error) {
 	var buffer []byte
 	for {
@@ -89,7 +89,7 @@ func readLineLimited(reader *bufio.Reader) (line []byte, dropped bool, err error
 	}
 }
 
-// trimEOL は行末の改行(CRLF も LF も)を落とす。
+// trimEOL は行末の改行(CRLF も LF も)を取り除く。
 func trimEOL(line []byte) []byte {
 	line = bytes.TrimSuffix(line, []byte("\n"))
 	return bytes.TrimSuffix(line, []byte("\r"))
@@ -99,7 +99,7 @@ func trimEOL(line []byte) []byte {
 //
 // 粒度は ChatGPT / Claude.ai / Claude Code / Codex プラグインと同じ。
 // 最初の USER_INPUT より前のステップ(引き継がれた会話履歴・システム発の案内など)は
-// 最初の応答の経過の先頭へ入れる —— 黙って捨てない。
+// 最初の応答の経過の先頭へ入れる —— エラーを出さずに捨てない。
 // USER_INPUT が1件も無い会話も応答1件にする(0件にはしない)。
 func buildMessages(conversationID string, records []stepRecord, lang string) []message {
 	ordered := slices.Clone(records)
@@ -178,13 +178,13 @@ func humanMessage(conversationID string, record stepRecord) message {
 //	<ADDITIONAL_METADATA>The current local time is: …</ADDITIONAL_METADATA>
 //	<USER_SETTINGS_CHANGE>…自動で付く定型文…</USER_SETTINGS_CHANGE>   ← 付かない発言もある
 //
-// 包みごと本文にすると、一覧のどの行も `<USER_REQUEST>` の行から始まり、
+// 囲みのタグごと本文にすると、一覧のどの行も `<USER_REQUEST>` の行から始まり、
 // タイトルの代用（titleOrFallback）もその文字列になり、検索も定型文の語で全発言に当たる。
-// そこで依頼だけを本文にする（gkill_plugin_codex が IDE の前置きを剥がすのと同じ型）。
+// そこで依頼だけを本文にする（gkill_plugin_codex が IDE の前置きを取り除くのと同じ型）。
 //
 //   - ADDITIONAL_METADATA は捨てる。中身は現在時刻の1行で、同じ時刻は created_at にある
 //   - USER_SETTINGS_CHANGE は前置き（詳細画面の折りたたみ）へ。自動の定型文だが出来事ではある
-//   - **知らない形は何も剥がさずそのまま本文にする**。USER_REQUEST が無い・閉じていない・
+//   - **想定外の形は何も取り除かずそのまま本文にする**。USER_REQUEST が無い・閉じていない・
 //     ブロックの外に文字がある・中身が空、のどれか。形が変わった日に発言が空になるのを防ぐ
 func splitUserRequest(content string) (text string, preamble []string) {
 	trimmed := strings.TrimSpace(content)
@@ -193,7 +193,7 @@ func splitUserRequest(content string) (text string, preamble []string) {
 		return trimmed, nil
 	}
 
-	// 知っているブロックを取り除いて何か残るなら、知らない形。剥がさない
+	// 知っているブロックを取り除いて何か残るなら、想定外の形。取り除かない
 	rest := trimmed
 	for _, tag := range []string{tagUserRequest, tagAdditionalMetadata, tagUserSettingsChange} {
 		rest = removeBlocks(rest, tag)
@@ -208,7 +208,7 @@ func splitUserRequest(content string) (text string, preamble []string) {
 	return request, preamble
 }
 
-// blockContent は <tag>…</tag> の中身を返す。開きと閉じが揃っていなければ偽。
+// blockContent は <tag>…</tag> の中身を返す。開きと閉じが揃っていなければ false。
 func blockContent(s, tag string) (string, bool) {
 	open, closing := "<"+tag+">", "</"+tag+">"
 	start := strings.Index(s, open)
@@ -224,7 +224,7 @@ func blockContent(s, tag string) (string, bool) {
 }
 
 // removeBlocks は <tag>…</tag> を全部取り除く。
-// 閉じが無いものは取り除かない（残った開きタグが「知らない形」の判定に効く）。
+// 閉じが無いものは取り除かない（残った開きタグが「想定外の形」の判定に使われる）。
 func removeBlocks(s, tag string) string {
 	open, closing := "<"+tag+">", "</"+tag+">"
 	for {
@@ -298,9 +298,9 @@ type itemAppender struct {
 	// lang は注記の見出しの言語。
 	lang  string
 	items []turnItem
-	// seenNotice は同じ本文の注記を1件に畳むための控え。
+	// seenNotice は同じ本文の注記を1件にまとめるための記録。
 	// Antigravity は同じ定型文の EPHEMERAL_MESSAGE を1会話で何度も書くので、
-	// 畳まないと経過が定型文で埋まる。
+	// まとめないと経過が定型文で埋まる。
 	seenNotice map[string]struct{}
 }
 
@@ -318,8 +318,8 @@ func (a *itemAppender) appendRecord(record stepRecord) {
 	case isToolResultStep(record.Type):
 		a.addNotice(noticeLabelOf(a.lang, record.Type), record.Error)
 	default:
-		// システム発の注記と、知らない種別。捨てないこと
-		// (捨てるとログの形が変わった日に会話が静かに消える)。
+		// システム発の注記と、未対応の種別。捨てないこと
+		// (捨てるとログの形が変わった日に、会話が気づかないうちに消える)。
 		// ERROR_MESSAGE は content に見出し・error に詳細が入るので両方残す。
 		a.addNotice(noticeLabelOf(a.lang, record.Type), joinNotice(record.Content, record.Error))
 	}
@@ -401,7 +401,7 @@ func isToolResultStep(stepType string) bool {
 }
 
 // noticeLabelOf はレコード種別の見出しを返す。
-// 知らない種別はそのままの名前を出す(隠すより、見えているほうが形の変化に気づける)。
+// 未対応の種別はそのままの名前を出す(隠すより、見えているほうが形の変化に気づける)。
 // 見出しは lang で訳す。注記の重複判定（seenNotice）は見出し込みの行で行うので、
 // どの言語でも種別ごとに見出しが違う（ツールの実行結果の種別だけは1つの見出しにまとめる）こと。
 func noticeLabelOf(lang, stepType string) string {
@@ -423,7 +423,7 @@ func noticeLabelOf(lang, stepType string) string {
 	return stepType
 }
 
-// toolCallsOf はツール呼び出しを要約つきで写す。入力そのものは保持しない。
+// toolCallsOf はツール呼び出しを要約つきでコピーする。入力そのものは保持しない。
 func toolCallsOf(records []toolCallRecord) []toolCall {
 	if len(records) == 0 {
 		return nil
@@ -441,7 +441,7 @@ func toolCallsOf(records []toolCallRecord) []toolCall {
 // toolArgSummaryKeys は要約に使う args のキー。先に書いたものを優先する。
 //
 // Antigravity は多くのツール呼び出しに自分で作った読める要約 toolSummary を入れてくるので、
-// それがあれば最優先で使う。無いものだけ下の欄から拾う。
+// それがあれば最優先で使う。無いものだけ下の欄から取り込む。
 // ファイルの中身が入る欄(Content / CodeContent / Replacement)は長いので意図的に入れない。
 var toolArgSummaryKeys = []string{
 	"toolSummary",
@@ -506,7 +506,7 @@ func compactJSON(raw json.RawMessage) string {
 	return strings.Join(strings.Fields(string(raw)), " ")
 }
 
-// truncateRunes は rune 数で切る。切ったことが分かるように印を付ける。
+// truncateRunes は rune 数で切る。切ったことが分かるように省略記号を付ける。
 func truncateRunes(text string, limit int) string {
 	if limit <= 0 || utf8.RuneCountInString(text) <= limit {
 		return text
@@ -520,7 +520,7 @@ func truncateRunes(text string, limit int) string {
 // transcript_full.jsonl のレコードには id が無いので合成する。
 // 材料は (会話ID, 発言者, その単位の先頭レコードの step_index) の3つ。
 // step_index は Antigravity が振る追記のみの通番なので、会話が伸びても
-// 既存の Kyou の ID が動かない(動くと利用者が付けたタグやテキストが迷子になる)。
+// 既存の Kyou の ID が動かない(動くと利用者が付けたタグやテキストと元の記録との関連付けが失われる)。
 // 発言者を材料に混ぜているので、人間の発言と応答の ID が衝突しない。
 func kyouIDOf(conversationID, role string, stepIndex int) string {
 	return uuidV5(antigravityNamespace, conversationID+"/"+role+"/"+strconv.Itoa(stepIndex))
@@ -529,8 +529,8 @@ func kyouIDOf(conversationID, role string, stepIndex int) string {
 // searchTextOf はワード検索の対象テキストを組み立てる。
 //
 // gkill 本体はプラグインが返した Kyou の本文を持たないので、ここが唯一の判定材料になる。
-// 会話タイトルとプロジェクト名は焼き込まない —— conversation_summaries.db が
-// 更新されたときに全会話を読み直さずに済ませるため、照合のときに連結する(main.go)。
+// 会話タイトルとプロジェクト名は埋め込まない —— conversation_summaries.db が
+// 更新されたときに全会話を読み直さずに済ませるため、検索のときに連結する(main.go)。
 func searchTextOf(t message) string {
 	builder := &strings.Builder{}
 	write := func(text string) {

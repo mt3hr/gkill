@@ -197,10 +197,10 @@ body::-webkit-scrollbar {
    退場アニメーションのあいだ scrim は **pointer-events: auto のまま最前面に残る**。
    検索中に出す読み込みオーバーレイ（rykv / mi / ダッシュボード等の
    `<v-overlay ... contained>`）はこれに当たり、**検索が終わった直後の
-   フェードアウト中（0.2〜0.3秒）は一覧のクリックや右クリックが黙って消える**。
-   「検索直後だけ、たまに1回目のクリックが効かない」の正体。
+   フェードアウト中（0.2〜0.3秒）は一覧のクリックや右クリックがエラーも出ずに無視される**。
+   「検索直後だけ、たまに1回目のクリックに反応しない」の正体。
 
-   退場が始まった時点でそのオーバーレイはもう用済みなので、当たり判定を外す。
+   退場が始まった時点でそのオーバーレイはもう不要なので、当たり判定を外す。
    出ている最中（`enter` / 定常状態）の scrim はそのまま操作を遮る */
 .v-overlay__scrim.fade-transition-leave-active {
   pointer-events: none;
@@ -208,8 +208,8 @@ body::-webkit-scrollbar {
 
 /* ポート(rudbeckia)のFAB。画面ウィンドウ(z-index: 1100 + 並び順)より前に出す。
    出さないと、ウィンドウを開いた瞬間に唯一の操作導線が覆われて押せなくなる。
-   Vuetify の overlay(2400) より下にしておくこと ―― 追い越すと
-   このFAB自身が開く v-menu が下へ潜る */
+   Vuetify の overlay(2400) より下にしておくこと ―― 上に出すと
+   このFAB自身が開く v-menu が背面に隠れる */
 .position-fixed-rudbeckia {
   position: fixed;
   z-index: 2000;
@@ -254,7 +254,7 @@ tr.gkill-drop-inside>td>.foldable_struct_header {
   outline-offset: -2px;
 }
 
-/* 掴んでいる元は薄くする（どれを動かしているかが分かるように） */
+/* ドラッグ中の元の要素は薄くする（どれを動かしているかが分かるように） */
 .gkill-drag-source:not(tr),
 tr.gkill-drag-source>td {
   opacity: 0.45;
@@ -506,9 +506,9 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
 
 /* 上の規則は「ダイアログの中身はカード1枚」を前提にした子孫セレクタ。
    Kyou の一覧や1件を載せるダイアログでは、各 Kyou の v-card
-   （kmemo-view.vue などが型ごとに描くカード）まで巻き込んで
-   **行ごとに独立したスクロール箱**にしてしまい、画面で見たときと形が変わる。
-   Kyou まわりだけ Vuetify の既定（display: block / overflow: hidden）へ戻して
+   （kmemo-view.vue などが型ごとに描くカード）まで影響して
+   **行ごとに独立したスクロール領域**にしてしまい、画面で見たときと形が変わる。
+   Kyou まわりだけ Vuetify のデフォルト（display: block / overflow: hidden）へ戻して
    画面と揃える。一覧のスクロールは .kyou_list_view が持っているので影響しない */
 .gkill-floating-dialog__body .kyou_list_view_card_wrap,
 .gkill-floating-dialog__body .kyou_list_view_card,
@@ -534,14 +534,14 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
 }
 
 /* 日付・時刻欄を空に戻す × を欄の中へ入れた（ADR-0419）ぶん、日付欄と時刻欄を広げてある。
-   既定の v-btn の左右16pxのままだと、500px のダイアログで入力欄とボタンが1行に収まらず
-   （実測: 行の内幅468px に対し 入力欄300px + ボタン193px）、ボタンだけ次の行へ落ちる */
+   デフォルトの v-btn の左右16pxのままだと、500px のダイアログで入力欄とボタンが1行に収まらず
+   （実測: 行の内幅468px に対し 入力欄300px + ボタン193px）、ボタンだけ次の行へ折り返す */
 .gkill-field-side-buttons .v-btn {
   padding-inline: 8px;
 }
 
 /* × のぶん欄の内側が狭くなり、「現在日時」が入れる HH:mm:ss が入り切らなくなる。
-   既定の24pxから少し小さくして、入力欄の幅を増やさずに内側を稼ぐ（ADR-0419） */
+   デフォルトの24pxから少し小さくして、入力欄の幅を増やさずに内側の幅を広げる（ADR-0419） */
 .v-field__clearable .v-icon {
   font-size: 18px;
 }
@@ -564,7 +564,7 @@ div.v-sheet.v-picker.v-date-picker > .v-picker__header-wrapper {
   touch-action: none;
   /* 中身より必ず上。ポート(rudbeckia)が載せる画面ビューは Vuetify の入れ子レイアウトで、
      アプリバー / サイドバー / v-main が z-index 900 台を占める
-     (vuetify/lib/composables/layout.js の rootZIndex は入れ子1段で 900)。
+     (vuetify/lib/composables/layout.js の rootZIndex は入れ子1つで 900)。
      ここを小さくすると**右下の隅がビューに覆われてつまめなくなる**。
      `.gkill-floating-dialog` 自身が position: fixed + z-index で重なり文脈を作るので、
      この値がダイアログの外へ漏れることはない */

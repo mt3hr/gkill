@@ -8,7 +8,7 @@ import { parse_kftl_date_time } from '../kftl-date-time'
  *
  * 候補日時の計算・展開・既存判定・上限はサーバの Go 実装（kftl_repeat.go / kftl_repeat_lines.go）
  * だけが持つ（ADR-0507）。ここに展開を戻さないこと ―― `use-kftl-view.ts` は本文が変わるたびに
- * 全行を分類し直すので、打鍵1回あたり最大1000件を作ることになる。
+ * 全行を分類し直すので、キー入力1回あたり最大1000件を作ることになる。
  *
  * Mirrors: src/server/gkill/api/kftl/kftl_repeat.go（parse 系のみ）
  */
@@ -42,7 +42,7 @@ export interface RepeatSpec {
     count: number
     /** 2行目が終了日のとき。count と排他。 */
     until: Date | null
-    /** 3行目。既定 false（既存があればその回を作らない）。 */
+    /** 3行目。デフォルト false（既存があればその回を作らない）。 */
     add_if_exists: boolean
     /** 4行目。null なら送信時刻。 */
     origin: Date | null
@@ -178,7 +178,7 @@ function ja_weekday_of(text: string): number | null {
     return weekday === undefined ? null : weekday
 }
 
-/** 「月水金」のような並びを曜日の集合にする。重複は畳む。 */
+/** 「月水金」のような並びを曜日の集合にする。重複は1つにまとめる。 */
 function ja_weekdays_of(text: string): Array<number> | null {
     const weekdays: Array<number> = []
     const seen = new Set<number>()
@@ -206,7 +206,7 @@ export interface RepeatCountOrUntil {
  * 2行目を読む。整数だけなら回数、日時として読めれば終了日。整数が先。
  *
  * 終了日が日付のみ（時刻を含まない）なら、その日の 23:59:59 まで伸ばす
- * （FindQuery の calendar_end_time と同じ流儀。伸ばさないと当日の 18:00 が範囲外になる）。
+ * （FindQuery の calendar_end_time と同じ考え方。伸ばさないと当日の 18:00 が範囲外になる）。
  */
 export function parse_repeat_count_or_until(line_text: string): RepeatCountOrUntil {
     const text = line_text.trim()
@@ -236,8 +236,8 @@ export function parse_repeat_count_or_until(line_text: string): RepeatCountOrUnt
 // ─── 3行目（既存があっても追加するか）のパース ─────────────────────────────────
 
 /**
- * 3行目を読む。空は既定の「追加しない」。
- * 既定を「追加しない」にしてあるので、同じテキストを何度送っても増えない（冪等）。
+ * 3行目を読む。空はデフォルトの「追加しない」。
+ * デフォルトを「追加しない」にしてあるので、同じテキストを何度送っても増えない。
  */
 export function parse_repeat_add_if_exists(line_text: string): boolean {
     switch (line_text.trim().toLowerCase()) {

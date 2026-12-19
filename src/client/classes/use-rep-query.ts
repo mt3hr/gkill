@@ -90,7 +90,7 @@ export function useRepQuery(options: {
         } finally {
             // 例外時も必ずloadingを戻す。戻さないと update_check_devices/_rep_types の
             // 再計算ガード(if (!loading.value))が二度と通らず、
-            // プロファイル/記録分類→記録先詳細の算出だけが無言で死ぬ
+            // プロファイル/記録分類→記録先詳細の算出だけが警告も出ずに動かなくなる
             loading.value = false
         }
     })
@@ -130,7 +130,7 @@ export function useRepQuery(options: {
         apply_check_state_to_struct(cloned_application_config.value.rep_struct, items, is_checked, pre_uncheck_all)
         const reps = foldable_struct_reps.value?.get_selected_items()
         // reps は null（フィルタ未使用）でありうる。null と [] の差で
-        // 機械的同期のemit抑止が壊れないよう [] へ吸収して比較する
+        // 自動の同期で起きる emit の抑止が正しく働くよう、[] にそろえてから比較する
         if (reps && !deep_equals(reps, cloned_query.value?.reps ?? [])) {
             if (!skip_emits_this_tick.value && !disable_emits) {
                 emits('request_update_checked_reps', reps, true)

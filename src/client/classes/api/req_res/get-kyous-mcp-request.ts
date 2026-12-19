@@ -6,8 +6,8 @@ import { GkillAPIRequest } from '../gkill-api-request'
  * /api/get_kyous_mcp に渡す検索条件。
  *
  * FindKyouQuery（列の検索条件）は使わない。TS 側の FindKyouQuery には `ids` が無く、
- * コンストラクタ既定（tags / reps の `[]` = 0件指定など）を wire へ乗せると絞り込みが黙って効く。
- * ここは「ID を渡して型付きデータを引く」だけなので、送るのは ID と射影の選び方だけにし、
+ * コンストラクタデフォルト（tags / reps の `[]` = 0件指定など）をサーバへ送ると、意図しない絞り込みがエラーも出ずにかかる。
+ * ここは「ID を渡して型付きデータを取得する」だけなので、送るのは ID と行の種類の選び方だけにし、
  * ほかの欄は送らない（Go 側で null = 未使用になる。gkill-find-query スキル）
  */
 export interface GetKyousMCPQuery {

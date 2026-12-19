@@ -8,16 +8,16 @@ import type { ComponentRef } from '@/classes/component-ref'
 /**
  * 新しいタグ名を検出したときの確認ゲート。
  *
- * タグ名は自由入力なので、打ち間違いがそのまま新しいタグとして生えてしまう。
+ * タグ名は自由入力なので、打ち間違いがそのまま新しいタグになってしまう。
  * サーバ側は名前を検証しない（`usecase/tag.go` の重複チェックはタグIDだけを見る）ので、
  * 保存前にクライアントで確認を挟む。
  *
  * 判定は ApplicationConfig のタグツリーに対して行う。ツリーは起動時の
- * `append_not_found_tags()` で実在するタグ名が流し込まれているので、追加のリクエストは要らない。
+ * `append_not_found_tags()` で実在するタグ名が追加されているので、追加のリクエストは要らない。
  *
- * 板名版の `use-confirm-unknown-mi-board.ts` と対の実装。あちらのコメントが
- * 「タグ版は同じマークアップを各Viewに手書きで複製している」と書いていたものを、
- * 呼び出し元が増えるのに合わせてここへ寄せた。
+ * ボード名用の `use-confirm-unknown-mi-board.ts` と対の実装。あちらのコメントが
+ * 「タグ用の処理は同じマークアップを各Viewに手書きで複製している」と書いていたものを、
+ * 呼び出し元が増えるのに合わせてここへまとめた。
  */
 export function useConfirmUnknownTag(options: {
     application_config: () => ApplicationConfig,

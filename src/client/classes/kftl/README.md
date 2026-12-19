@@ -3,12 +3,12 @@
 ## 概要
 
 KFTL（gkill 独自テキストフォーマット）の本文を行に分類して、エディタの**行ラベル**
-（「メモ」「タスク」「板名」… の表示と、まだ書いていない行の先読み）を作る。
+（「メモ」「タスク」「ボード名」… の表示と、まだ書いていない行の先読み）を作る。
 フロントエンドの `/kftl` ページ・各画面のメモ帳ダイアログ・打刻メモ帳で使用される。
 
 **ここは表示のためだけの分類器で、「どの行が正しいか」「何を書くか」は持たない。**
 判定と書き込みはサーバの Go 実装（`src/server/gkill/api/kftl/`）だけが持ち、Web は
-`/api/parse_kftl_text`（解析のみ）の応答で「おかしな行」をピンクに塗り、未知タグ・未知板名の
+`/api/parse_kftl_text`（解析のみ）の応答で「誤りのある行」をピンクに塗り、未知タグ・未知ボード名の
 確認に使い、`/api/submit_kftl_text` で書く（[ADR-0507](../../../../documents/adr/0507-kftl-single-implementation-on-server.md)）。
 2026-09-15 までは TS 側にも解釈と `add_*` API への fan-out があり、Go だけに入った修正が
 Web に届かないまま残る事故（`/mood` 単独で気分0が書かれる等）を繰り返していた。
@@ -18,14 +18,14 @@ Web に届かないまま残る事故（`/mood` 単独で気分0が書かれる�
 `/end?` `/endt` `/endt?` `,` `,,` `?` `??` `!`）も受け付ける。ASCII 定数と判定・除去ヘルパーは
 `kftl-prefixes.ts` に集約されており、Go 側 `kftl_factory.go` の `splitter*Ascii` 定数と対応する
 （対応表はサーバ側 [README](../../../server/gkill/api/kftl/README.md) を参照）。
-行の種別（接頭辞の規則と次の行の決め方）はサーバと同じでなければラベルが嘘になるので、
-接頭辞を足す・変えるときは Go 側 `kftl_factory.go` と同じコミットで直す。
+行の種別（プレフィックスの規則と次の行の決め方）はサーバと同じでなければラベルが実際と食い違うので、
+プレフィックスを足す・変えるときは Go 側 `kftl_factory.go` と同じコミットで直す。
 
 ## ディレクトリ構造
 
 ```
 kftl/
-├── (ルートファイル 9個)          # 分類器の骨格・接頭辞・日時パース・ラベル型
+├── (ルートファイル 9個)          # 分類器の本体・プレフィックス・日時パース・ラベル型
 ├── kftl_kmemo/                 # Kmemo 行（1ファイル）
 ├── kftl_kc/                    # KC 行（3ファイル）
 ├── kftl_lantana/               # Lantana 行（2ファイル）
@@ -69,7 +69,7 @@ kftl/
 
 | ファイル | 役割 |
 |---------|------|
-| `kftl-kmemo-statement-line.ts` | Kmemo 行（どの接頭辞にも当たらない行の受け皿） |
+| `kftl-kmemo-statement-line.ts` | Kmemo 行（どのプレフィックスにも当たらない行をすべて受ける） |
 
 ### `kftl_kc/`（3ファイル）— 数値記録
 
@@ -112,7 +112,7 @@ Mi と違ってタイトル行を持たず、ブロックの中に書いたタ�
 | `kftl-mi-re-kyou-estimate-end-time-statement-line.ts` | MiReKyou 見積終了時刻行 |
 | `kftl-mi-re-kyou-limit-time-statement-line.ts` | MiReKyou 期限行 |
 | `kftl-mi-re-kyou-tag-statement-line.ts` | ブロック内のタグ行（前置・後置とも）。次の行の先読みもここ |
-| `kftl-mi-re-kyou-none-statement-line.ts` | 項目行を書き終えたあとの受け皿。行ラベルは「**********」で、閉じる行は引き続き `～～` |
+| `kftl-mi-re-kyou-none-statement-line.ts` | 項目行を書き終えたあとの行。行ラベルは「**********」で、閉じる行は引き続き `～～` |
 | `kftl-end-mi-re-kyou-statement-line.ts` | MiReKyou 終了行（`～～` プレフィックス） |
 
 ### `kftl_nlog/`（6ファイル）— 支出記録
@@ -125,7 +125,7 @@ Mi と違ってタイトル行を持たず、ブロックの中に書いたタ�
 |---------|------|
 | `kftl-start-nlog-statement-line.ts` | Nlog 開始行（`ーん` プレフィックス） |
 | `kftl-nlog-block.ts` | ブロックの中に留まる次行の先読み |
-| `kftl-nlog-title-statement-line.ts` | Nlog タイトル行。ここで支払いごとの target_id を採番する（ラベルの縞の単位） |
+| `kftl-nlog-title-statement-line.ts` | Nlog タイトル行。ここで支払いごとの target_id を発行する（行ラベルの背景色を交互に変える単位） |
 | `kftl-nlog-shop-name-statement-line.ts` | Nlog 店名行 |
 | `kftl-nlog-amount-statement-line.ts` | Nlog 金額行 |
 | `kftl-nlog-related-time-statement-line.ts` | ブロック内の関連時刻行 |
@@ -198,8 +198,8 @@ TimeIs は最も複雑な KFTL 型で、開始/終了の複数パターンを持
 
 > タグ行とテキスト終了行は、次の行を kmemo か none にして**そこでブロックを打ち切る**。
 > ブロックの中で使うときは `KFTLBlockReentryProvider`（`kftl-statement-line.ts`）を渡すと、
-> 次の行もブロックの中として解釈される。渡さなければ（既定の `null`）従来どおり。
-> テキストは出口を決めるのが終了行なので、開始行から終了行まで持ち回る必要がある。
+> 次の行もブロックの中として解釈される。渡さなければ（デフォルトの `null`）従来どおり。
+> テキストはブロックの次の行を決めるのは終了行なので、開始行から終了行まで渡し続ける必要がある。
 
 **`kftl_split/`（2ファイル）:**
 - `kftl-split-statement-line.ts` — 区切り行（`、` プレフィックス）
@@ -230,9 +230,9 @@ TimeIs は最も複雑な KFTL 型で、開始/終了の複数パターンを持
 
 ### サーバ側との対応関係
 
-- クライアント側は**行ラベルの表示だけ**。判定（おかしな行）・確認に使うタグと板名・書き込みはサーバ側 `api/kftl/` パッケージが担当
-- 新しいデータ型・接頭辞を追加する場合は、Go 側（解釈と書き込み）と TS 側（行の分類とラベル）の両方に実装が必要。**検証ルールを TS に足さないこと**（ピンクは `/api/parse_kftl_text` の応答で塗る）
-- 送信の流れは `src/client/classes/use-kftl-view.ts` の `do_submit`（解析 → 確認 → `submit_kftl_text` → `get_kyou` で引き直して `registered_kyou`）
+- クライアント側は**行ラベルの表示だけ**。判定（誤りのある行）・確認に使うタグとボード名・書き込みはサーバ側 `api/kftl/` パッケージが担当
+- 新しいデータ型・プレフィックスを追加する場合は、Go 側（解釈と書き込み）と TS 側（行の分類とラベル）の両方に実装が必要。**検証ルールを TS に足さないこと**（ピンクは `/api/parse_kftl_text` の応答で塗る）
+- 送信の流れは `src/client/classes/use-kftl-view.ts` の `do_submit`（解析 → 確認 → `submit_kftl_text` → `get_kyou` で取り直して `registered_kyou`）
 
 ### 命名規則
 

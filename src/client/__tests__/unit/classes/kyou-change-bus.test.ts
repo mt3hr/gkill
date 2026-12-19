@@ -6,9 +6,9 @@
  * 無かったので新設した。ここで固定するのは以下:
  *
  * 1. **追記ログであること。** スカラー（最新の1件）だと同じ tick に複数件起きたとき
- *    最後の1件しか見えず、残りが黙って落ちる（KFTLの複数行保存が典型）。
+ *    最後の1件しか見えず、残りがエラーも出ずに失われる（KFTLの複数行保存が典型）。
  * 2. **自分が出した通知は受けないこと。** 受けると発生元が二重適用する。
- * 3. **`reload_list` は1回に畳むこと。** 畳まないと1回の保存で画面の枚数ぶん全件検索が走る。
+ * 3. **`reload_list` は1回にまとめること。** まとめないと1回の保存で画面の枚数ぶん全件検索が実行される。
  * 4. **後から開いたウィンドウが過去を再生しないこと。**
  */
 import { describe, expect, test, vi } from 'vitest'
@@ -71,7 +71,7 @@ describe('create_kyou_change_bus', () => {
             bus.publish('a', { kind: 'registered', kyou: make_kyou(`k${i}`) }, i)
         }
 
-        expect(bus.drain_from(0).length, '同じtickの通知が落ちている').toBe(5)
+        expect(bus.drain_from(0).length, '同じtickの通知が失われている').toBe(5)
     })
 
     test('drain_from は自分のカーソルより後だけ返す', () => {
@@ -96,9 +96,9 @@ describe('create_kyou_change_bus', () => {
         expect(bus.log[0].seq, '古いものから捨てていない').toBe(11)
     })
 
-    // requested_at を運ばないと kyou-reload.ts の合流が成立せず、
+    // requested_at を渡さないと kyou-reload.ts で1回にまとめられず、
     // 同じ Kyou を画面の枚数ぶん取りに行く
-    test('requested_at はそのまま運ばれる', () => {
+    test('requested_at はそのまま渡される', () => {
         const bus = create_kyou_change_bus()
         bus.publish('a', { kind: 'reload', kyou: make_kyou('k1') }, 12345)
 
@@ -126,7 +126,7 @@ describe('apply_notices', () => {
     })
 
     // 受けると発生元が二重適用する。追加は insert_kyou_sorted の id 重複判定で
-    // 救われるが、削除と引き直しは救われない
+    // 防げるが、削除と再取得は防げない
     test('自分が出した通知は受けない', () => {
         const sink = make_sink()
 
@@ -138,8 +138,8 @@ describe('apply_notices', () => {
         expect(sink.deleted, '自分が出した削除まで適用している').toEqual(['k2'])
     })
 
-    // 畳まないと、1回の KFTL 保存で開いている画面ぶんの全件検索が走る
-    test('reload_list は1回に畳む', () => {
+    // まとめないと、1回の KFTL 保存で開いている画面ぶんの全件検索が実行される
+    test('reload_list は1回にまとめる', () => {
         const sink = make_sink()
 
         apply_notices('me', sink, [
@@ -160,7 +160,7 @@ describe('apply_notices', () => {
         ])
 
         expect(sink.reload_list_count).toBe(1)
-        expect(sink.reloaded, '全件取り直すのに個別の引き直しも投げている').toEqual([])
+        expect(sink.reloaded, '全件取り直すのに個別の再取得も行っている').toEqual([])
     })
 
     test('自分が出した reload_list では取り直さない', () => {
@@ -203,7 +203,7 @@ describe('registered_tag の配布', () => {
         expect(sink.new_tag_names).toEqual([])
     })
 
-    test('reload_list より先に適用する（条件を直してから引き直す）', () => {
+    test('reload_list より先に適用する（条件を直してから取得し直す）', () => {
         // 順序が逆だと、旧条件のまま全件取り直してしまい記録が出ない
         const sink = make_sink()
         apply_notices('me', sink, [
@@ -213,7 +213,7 @@ describe('registered_tag の配布', () => {
         expect(sink.applied_order).toEqual(['registered_tag', 'reload_list'])
     })
 
-    test('apply_registered_tag を持たないシンクでも落ちない（dashboard / playing は列のタグ絞り込みが無い）', () => {
+    test('apply_registered_tag を持たない受け取り側でも例外にならない（dashboard / playing は列のタグ絞り込みが無い）', () => {
         const sink: KyouChangeSink = {
             apply_registered: vi.fn(),
             apply_reload: vi.fn(),

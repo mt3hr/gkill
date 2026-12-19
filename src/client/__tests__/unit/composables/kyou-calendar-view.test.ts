@@ -1,8 +1,8 @@
 /**
- * カレンダー表示（use-kyou-calendar-view.ts）の型付きデータの取得回数と、表示中だけ動く門のテスト。
+ * カレンダー表示（use-kyou-calendar-view.ts）の型付きデータの取得回数と、表示中だけ動く制御のテスト。
  *
- * 一覧の行のように1件ずつ `load_typed_datas()` を叩くと、月表示で数百〜数千往復になる。
- * ここでは「表示範囲ぶんをまとめて1回」「引いたものは引き直さない」「隠れている間は引かない」を固定する。
+ * 一覧の行のように1件ずつ `load_typed_datas()` を呼び出すと、月表示で数百〜数千回の通信になる。
+ * ここでは「表示範囲ぶんをまとめて1回」「取得済みのものは取得し直さない」「隠れている間は取得しない」を固定する。
  * 回数は画面に出ないので、数えないと気づけない。時刻は切りのよい合成値。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -75,7 +75,7 @@ describe('useKyouCalendarView', () => {
         document.body.innerHTML = ''
     })
 
-    it('表示範囲ぶんを1回でまとめて引き、射影ごとの重複は ID で畳んでから渡す', async () => {
+    it('表示範囲ぶんを1回でまとめて取得し、行の種類ごとの重複は ID でまとめてから渡す', async () => {
         const kyous = [
             make_kyou('t1', 'timeis_start', new Date(2026, 10, 15, 9, 0, 0)),
             make_kyou('t1', 'timeis_end', new Date(2026, 10, 15, 10, 0, 0)),
@@ -93,7 +93,7 @@ describe('useKyouCalendarView', () => {
         app.unmount()
     })
 
-    it('引いたものは引き直さず、増えた分だけを引く', async () => {
+    it('取得済みのものは取得し直さず、増えた分だけを取得する', async () => {
         const kyous = [make_kyou('k1', 'kmemo', new Date(2026, 10, 15, 9, 0, 0))]
         const { app, props, fetch } = mount({ kyous, is_active: true })
         await flush()
@@ -105,7 +105,7 @@ describe('useKyouCalendarView', () => {
         app.unmount()
     })
 
-    it('範囲を行き来しても、引いたものは引き直さない', async () => {
+    it('範囲を行き来しても、取得済みのものは取得し直さない', async () => {
         const kyous = [make_kyou('k1', 'kmemo', new Date(2026, 10, 15, 9, 0, 0))]
         const { app, api, fetch } = mount({ kyous, is_active: true })
         await flush()
@@ -131,7 +131,7 @@ describe('useKyouCalendarView', () => {
         app.unmount()
     })
 
-    it('月表示では期間を持たない記録の本文を引かない（件数バッジしか出さない）', async () => {
+    it('月表示では期間を持たない記録の本文を取得しない（件数バッジしか出さない）', async () => {
         const kyous = [
             make_kyou('k1', 'kmemo', new Date(2026, 10, 15, 9, 0, 0)),
             make_kyou('t1', 'timeis_start', new Date(2026, 10, 15, 9, 0, 0)),
@@ -200,7 +200,7 @@ describe('useKyouCalendarView', () => {
         app.unmount()
     })
 
-    it('取得のエラーは received_errors で上げ、エラーの分はキャッシュしない（次の機会に引き直す）', async () => {
+    it('取得のエラーは received_errors で上げ、エラーの分はキャッシュしない（次の機会に取得し直す）', async () => {
         const kyous = [make_kyou('k1', 'kmemo', new Date(2026, 10, 15, 9, 0, 0))]
         const { app, api, props, fetch, emitted } = mount({ kyous, is_active: false })
         const error = { error_code: 'ERR_TEST' } as unknown as GkillError

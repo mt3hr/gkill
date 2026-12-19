@@ -1,7 +1,7 @@
-// 編集前に読む: .claude/skills/gkill-client-tags/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-client-tags/SKILL.md（この領域の必ず守る条件の定義元）
 'use strict'
 
-// 複数書き込みの操作を tx_id で束ねて commit_tx で確定する理由と却下案:
+// 複数書き込みの操作を tx_id でまとめて commit_tx で確定する理由と却下案:
 // documents/adr/0410-bundle-multi-write-operations-in-tx.md
 
 import type { GkillAPI } from '@/classes/api/gkill-api'
@@ -19,7 +19,7 @@ export interface RunInTxResult {
 }
 
 /**
- * 複数の書き込みを1つの tx_id で束ねて確定する。
+ * 複数の書き込みを1つの tx_id でまとめて確定する。
  *
  * `work` は渡された tx_id を各 add_* / update_* の `req.tx_id` に入れて temp rep へ積み、
  * 失敗したエラーを返す（空なら成功）。1本でも失敗すれば discard_tx して何も残さない。
@@ -74,12 +74,12 @@ export async function discard_tx(gkill_api: GkillAPI, tx_id: string): Promise<Ar
 }
 
 /**
- * commit 後の Kyou を引き直す。
+ * commit 後の Kyou を取り直す。
  *
  * tx 中の add_* / update_* は応答に Kyou を載せられない（一時リポジトリにしか無い）ので、
- * commit を終えてから初めて実体が手に入る。commit より前にこの id を引いた応答を
- * ServiceWorker の POST キャッシュが掴んでいることがあるため、引く前にキャッシュを捨てる。
- * 引けなければ null（呼び出し元は従来どおり一覧全体の引き直しへ落とす）。
+ * commit を終えてから初めて記録の中身を取得できる。commit より前にこの id を引いた応答を
+ * ServiceWorker の POST キャッシュが古い応答を保持していることがあるため、引く前にキャッシュを捨てる。
+ * 見つからなければ null（呼び出し元は従来どおり一覧全体の再取得に切り替える）。
  */
 export async function fetch_committed_kyou(gkill_api: GkillAPI, id: string): Promise<Kyou | null> {
     try {

@@ -11,7 +11,7 @@ import (
 )
 
 // 取り込み元は Google Takeout の ZIP そのもの。**展開済みのフォルダは読まない。**
-// ZIP の走査は SDK の sdk.OpenSources（fitbit / 位置情報 / chatgpt / claudeai /
+// ZIP のスキャンは SDK の sdk.OpenSources（fitbit / 位置情報 / chatgpt / claudeai /
 // archived_git_commit_log と共通）に任せ、ここに残るのは「どのエントリを読むか」
 // 「差分の署名」「設定画面に出す問題の選別」だけ。
 // ZIP だけを読む理由と却下案: documents/adr/0310-chat-export-plugins-read-zip.md
@@ -28,7 +28,7 @@ func parseSourcePatterns(value any, pluginDir string) []string {
 // **ファイル名で選んではいけない。** Takeout はファイル名もフォルダ名もアカウントの言語で訳す
 // （日本語では "Takeout/マイ アクティビティ/Gemini アプリ/マイアクティビティ.json"、
 // 英語では "Takeout/My Activity/Gemini Apps/MyActivity.json"）。
-// "MyActivity.json" を探すと日本語環境で黙って0件になる。
+// "MyActivity.json" を探すと日本語環境でエラーを出さずに0件になる。
 //
 // 訳されないのは製品名の "Gemini" だけなので、**親フォルダ名が Gemini で始まる .json / .html**
 // という位置で選び、Gemini のアクティビティかどうかは中身で確かめる（loader.go の isGeminiActivityJSON）。
@@ -55,7 +55,7 @@ func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
 }
 
 // htmlFormatMessage は HTML 形式のアクティビティを見つけたときに設定画面へ出す文言。
-// 読まずに黙って0件にはしない（ADR-0310 と同じ考え方）。
+// 読まないときは知らせる。エラーを出さずに0件にはしない（ADR-0310 と同じ考え方）。
 func htmlFormatMessage(lang string) string {
 	return tr(lang, "PROBLEM_HTML_FORMAT")
 }
@@ -67,16 +67,16 @@ func extractedFolderMessage(lang string) string {
 
 // relevantProblems は設定画面に出す問題だけを残す。
 //
-//   - nested_zip は落とす。Gemini のアクティビティには添付ファイルが付き、**その添付が ZIP で
+//   - nested_zip は除外する。Gemini のアクティビティには添付ファイルが付き、**その添付が ZIP で
 //     Takeout の ZIP の中に並ぶ**。実物の書き出しでは1フォルダに百件規模で入っていて、
 //     そのまま出すと設定画面が「ZIPの中のZIPは読みません」で埋まって他の警告が読めなくなる。
 //     添付の中身は元から読まない方針なので、問題でもない（名前は本文に並べる）
 //   - missing_pattern は設定画面が展開結果から直接出しているので二重になる
-//   - extracted_folder はプラグインフォルダ自身なら落とす。source_dirs が空だと既定で
+//   - extracted_folder はプラグインフォルダ自身なら除外する。source_dirs が空だとデフォルトで
 //     プラグインフォルダを見るが、そこには manifest.json / config.json が必ずあるので、
 //     SDK は「ZIP が無く JSON だけがある」として毎回これを立てる
 //   - **mixed_exports は残す。** Takeout は同じフォルダに世代が並ぶことが普通にあり、
-//     どの書き出しを見ているかは利用者が知りたい情報（chatgpt / claudeai はここで落としているが、
+//     どの書き出しを見ているかは利用者が知りたい情報（chatgpt / claudeai はここで除外しているが、
 //     あちらに世代の概念が無いから）
 //
 // lang は差し替える文言の言語。
@@ -128,7 +128,7 @@ func sourceSignature(entries []sdk.SourceEntry) string {
 
 // exportRankOf は世代（ExportID）ごとの順位を返す。0 が最新。
 //
-// 同じ往復が複数の書き出しに入っていることがあるので、新しい書き出しのほうを採るために使う。
+// 同じやり取りが複数の書き出しに入っていることがあるので、新しい書き出しのほうを採るために使う。
 // sdk の Exports() は新しい順に並んでいる。
 func exportRankOf(set *sdk.SourceSet) map[string]int {
 	ranks := map[string]int{}

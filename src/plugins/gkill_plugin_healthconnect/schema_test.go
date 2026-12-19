@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// 表が無い版の書き出しは、その表を0件として読む（注記も出さない）。
+// 表が無いバージョンの書き出しは、その表を0件として読む（注記も出さない）。
 // 列が欠けた表はその系列だけ飛ばして注記に残し、ほかの系列は読む。
 func TestIngestToleratesMissingTablesAndColumns(t *testing.T) {
 	f := newHCFixture(t, "health_data_category_priority_table", "distance_record_table", "sleep_stages_table")

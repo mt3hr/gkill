@@ -119,7 +119,7 @@ func TestBuildRecordsNormalSession(t *testing.T) {
 	}
 }
 
-// 落ちた起動（終了の行が無い）: 最後の時刻付きの行で、開いている TimeIs を全部閉じる。
+// 異常終了した起動（終了の行が無い）: 最後の時刻付きの行で、開いている TimeIs を全部閉じる。
 func TestBuildRecordsCrashClosesAtLastLine(t *testing.T) {
 	records := mustRecords(t, crashFixture())
 	last := testTime(t, "2024.01.02 10:45:00")
@@ -134,7 +134,7 @@ func TestBuildRecordsCrashClosesAtLastLine(t *testing.T) {
 	}
 }
 
-// プレイ中に運んだ短い版と、あとの完全な版とで、両方にある記録の ID が変わらない。
+// プレイ中にコピーした途中までのログと、あとの完全なログとで、両方にある記録の ID が変わらない。
 // 変わると、利用者が付けたタグやテキストが外れる。
 func TestBuildRecordsIDsAreStableWhenLogGrows(t *testing.T) {
 	data, err := os.ReadFile(normalFixture())
@@ -158,12 +158,12 @@ func TestBuildRecordsIDsAreStableWhenLogGrows(t *testing.T) {
 	}
 	shortRecords := buildRecords(short, "ja")
 	if len(shortRecords) == 0 {
-		t.Fatal("短い版から記録が作られていない")
+		t.Fatal("途中までのログから記録が作られていない")
 	}
 	for _, r := range shortRecords {
 		other, ok := fullIDs[r.ID]
 		if !ok {
-			t.Errorf("短い版の %s %q の ID が完全な版に無い", r.Kind, r.Title+r.Content)
+			t.Errorf("途中までのログの %s %q の ID が完全なログに無い", r.Kind, r.Title+r.Content)
 			continue
 		}
 		if other.Kind != r.Kind || other.Title != r.Title || other.Content != r.Content || !other.Start.Equal(r.Start) {
@@ -185,7 +185,7 @@ func TestBuildRecordsIDsAreUnique(t *testing.T) {
 	}
 }
 
-// ID はファイル名や置き場所に依らない（同期で運んだコピーと元のファイルが同じ ID になる）。
+// ID はファイル名や保存場所に依らない（同期したコピーと元のファイルが同じ ID になる）。
 func TestBuildRecordsIDsDoNotDependOnPath(t *testing.T) {
 	data, err := os.ReadFile(normalFixture())
 	if err != nil {

@@ -117,7 +117,7 @@ describe('useConfirmDeleteKyouView', () => {
     expect(emitted(emits, 'requested_close_dialog')).toHaveLength(1)
   })
 
-  it('削除中の二重押しではリクエストを重ねて投げない', async () => {
+  it('削除中の二重押しではリクエストを重ねて送らない', async () => {
     const api = create_api()
     let release: () => void = () => { }
     const blocker = new Promise<void>(resolve => { release = resolve })

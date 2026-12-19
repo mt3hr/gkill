@@ -86,9 +86,9 @@ export class KFTLStatementLineConstructorFactory {
             return (line_text: string, context: KFTLStatementLineContext) => { return new KFTLStartMiReKyouStatementLine(line_text, context, this.prev_line_is_meta_info) }
         }
         if (KFTLStartRepeatStatementLine.is_this_type(line_text) || is_repeat_prefix_with_argument(line_text)) {
-            // **「？」の判定より前に置くこと。** 後ろだと「？？」が関連時刻行に食われる。
+            // **「？」の判定より前に置くこと。** 後ろだと「？？」が関連時刻行として読まれてしまう。
             // 完全一致だけをブロックの開始にし、「？？ 金 3」のように引数を同じ行に書いたものは
-            // 開始行自身が行エラーにする（連鎖は乗っ取らない）
+            // 開始行自身が行エラーにする（以降の行の読み方は変えない）
             return (line_text: string, context: KFTLStatementLineContext) => new KFTLStartRepeatStatementLine(line_text, context, this.prev_line_is_meta_info)
         }
         if (KFTLRelatedTimeStatementLine.is_this_type(line_text)) {

@@ -61,7 +61,7 @@ export function useApplicationConfigView(options: {
         // 記録ビューはここに載せない。「表示」プルダウンのシンプル表示がそれ（display-mode.ts。ADR-0423）
     ])
 
-    // 「表示」プルダウン（シンプル表示 / 詳細表示）。保存先は既定の画面で、別の設定値は持たない
+    // 「表示」プルダウン（シンプル表示 / 詳細表示）。保存先はデフォルトの画面で、別の設定値は持たない
     const display_modes = computed(() => [
         { title: i18n.global.t('DISPLAY_MODE_SIMPLE_TITLE'), value: 'simple' },
         { title: i18n.global.t('DISPLAY_MODE_DETAIL_TITLE'), value: 'detail' },
@@ -77,11 +77,11 @@ export function useApplicationConfigView(options: {
     const rykv_hot_reload: Ref<boolean> = ref(cloned_application_config.value.rykv_hot_reload)
     const show_tags_in_list: Ref<boolean> = ref(cloned_application_config.value.show_tags_in_list)
     const mi_default_board: Ref<string> = ref(cloned_application_config.value.mi_default_board)
-    // APIが返した生の板名一覧。表示順は mi_board_names（設定順に並べ替えたcomputed）を使う
+    // APIが返したままのボード名一覧。表示順は mi_board_names（設定順に並べ替えたcomputed）を使う
     const mi_board_names_source: Ref<Array<string>> = ref([])
-    // 板の並び順は ApplicationConfig（板構成の「上へ / 下へ」）が正。
-    // get_mi_board_list はマップ反復順で返すので、素で渡すと呼ぶたびに並びが変わる。
-    // 基準が props ではなく clone なのは、子の板構成ダイアログの「適用」が
+    // ボードの並び順は ApplicationConfig（ボード構成の「上へ / 下へ」）に従う。
+    // get_mi_board_list はマップ反復順で返すので、そのまま渡すと呼ぶたびに並びが変わる。
+    // 基準が props ではなく clone なのは、子のボード構成ダイアログの「適用」が
     // clone にだけ並べ替え済みの struct を書くため（props を見ると並べ替え直後の
     // ここのプルダウンだけ古い順で取り残される）
     const mi_board_names = computed(() => sort_mi_board_names_by_config_order(mi_board_names_source.value, cloned_application_config.value.mi_board_struct))
@@ -91,16 +91,16 @@ export function useApplicationConfigView(options: {
     const is_checked_use_mi_period: Ref<boolean> = ref(cloned_application_config.value.mi_default_period !== -1)
     const use_dark_theme: Ref<boolean> = ref(theme.global.name.value === 'gkill_dark_theme')
     const is_show_share_footer: Ref<boolean> = ref(cloned_application_config.value.is_show_share_footer)
-    // 詳細表示のときの既定の画面（プルダウンの値）。シンプル表示のときは使わずに保存時に記録ビューへ置き換える
+    // 詳細表示のときのデフォルトの画面（プルダウンの値）。シンプル表示のときは使わずに保存時に記録ビューへ置き換える
     const default_page: Ref<string> = ref(detail_default_page_of(cloned_application_config.value.default_page))
     const display_mode: Ref<DisplayMode> = ref(display_mode_of_default_page(cloned_application_config.value.default_page))
-    // 開いた時点の表示。「適用」で表示が変わったら、再読み込みではなく新しい既定の画面へ移る
+    // 開いた時点の表示。「適用」で表示が変わったら、再読み込みではなく新しいデフォルトの画面へ移る
     const display_mode_on_open: Ref<DisplayMode> = ref(display_mode.value)
-    // 表示が変わらなくても、適用のあと既定の画面へ移る（シンプルの設定画面の「詳細表示に切り替える」）
+    // 表示が変わらなくても、適用のあとデフォルトの画面へ移る（シンプルの設定画面の「詳細表示に切り替える」）
     let navigate_after_apply = false
 
     // ロケールとダークテーマは入力の都度プレビューする（見せないと選べない）。
-    // 「適用」を押さずに閉じたときは開いた時点の状態へ戻すので、そのために控えておく
+    // 「適用」を押さずに閉じたときは開いた時点の状態へ戻すので、そのために覚えておく
     const locale_name_on_open: Ref<'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de'> = ref(locale_name.value)
     const use_dark_theme_on_open: Ref<boolean> = ref(use_dark_theme.value)
 
@@ -109,7 +109,7 @@ export function useApplicationConfigView(options: {
 
     // 子ダイアログの「適用」はサーバへ送らず clone に溜めるだけ。
     // 溜めている間に props が差し替わっても捨てない（捨てると未適用の編集が消える）。
-    // 画面は、この印が立っている間「まだ保存されていません」を出す（子の「適用」で保存し終えたと思われないように）
+    // 画面は、このフラグが立っている間「まだ保存されていません」を出す（子の「適用」で保存し終えたと思われないように）
     const has_pending_child_edits: Ref<boolean> = ref(false)
 
     // ── Watchers ──
@@ -140,7 +140,7 @@ export function useApplicationConfigView(options: {
     })
 
     watch(() => is_checked_use_rykv_period.value, () => {
-        // 保存済みの日数を復元しているだけのときは既定値で潰さない
+        // 保存済みの日数を復元しているだけのときはデフォルト値で上書きしない
         if (is_restoring_view_state) {
             return
         }
@@ -251,8 +251,8 @@ javascript: (function () {
         display_mode_on_open.value = display_mode.value
         navigate_after_apply = false
 
-        // ロケールとテーマは ApplicationConfig ではなく「いま効いているもの」が正。
-        // 前回キャンセルで戻してあるので、実際に効いている値へ揃え直せばよい
+        // ロケールとテーマは ApplicationConfig ではなく「いま使われているもの」を基準にする。
+        // 前回キャンセルで戻してあるので、実際に使われている値に合わせ直せばよい
         locale_name.value = i18n.global.locale
         use_dark_theme.value = theme.global.name.value === 'gkill_dark_theme'
         locale_name_on_open.value = locale_name.value
@@ -313,8 +313,8 @@ javascript: (function () {
         application_config.playing_timeis_json_data = cloned_application_config.value.playing_timeis_json_data
         application_config.saved_find_query_json_data = cloned_application_config.value.saved_find_query_json_data
         application_config.mi_board_struct = cloned_application_config.value.mi_board_struct
-        // この画面で編集しない永続化フィールドも詰め直す。
-        // 落とすとJSONから欠落し、サーバ側でゼロ値に巻き戻って保存される
+        // この画面で編集しない保存フィールドも入れ直す。
+        // 入れ忘れるとJSONから欠落し、サーバ側でゼロ値に戻って保存される
         application_config.show_tutorial_on_startup = cloned_application_config.value.show_tutorial_on_startup
 
         const req = new UpdateApplicationConfigRequest()
@@ -338,7 +338,7 @@ javascript: (function () {
         emits('received_messages', [page_reload_message])
         await sleep(1500)
 
-        // 表示（シンプル / 詳細）を切り替えたら、その表示の既定の画面へ移る。今の画面のまま読み直すと、
+        // 表示（シンプル / 詳細）を切り替えたら、その表示のデフォルトの画面へ移る。今の画面のまま読み直すと、
         // 詳細表示へ切り替えたのに記録ビューに残る（逆も同じ）
         if (navigate_after_apply || display_mode.value !== display_mode_on_open.value) {
             location.assign(router.resolve('/' + application_config.default_page).href)
@@ -347,7 +347,7 @@ javascript: (function () {
         location.reload()
     }
 
-    // シンプルの設定画面の「詳細表示に切り替える」。表示を変えて、ほかの変更と一緒に適用し、既定の画面へ移る
+    // シンプルの設定画面の「詳細表示に切り替える」。表示を変えて、ほかの変更と一緒に適用し、デフォルトの画面へ移る
     async function switch_display_mode_and_apply(next_display_mode: DisplayMode): Promise<void> {
         display_mode.value = next_display_mode
         navigate_after_apply = true
@@ -368,7 +368,7 @@ javascript: (function () {
         await sleep(1500)
 
         await props.gkill_api.clear_browser_datas()
-        // 自動ログインでログアウトが効かなくならないよう、ログアウトした印を書く（ADR-0715）
+        // 自動ログインのせいでログアウトできなくならないよう、ログアウトしたことを示すフラグを書く（ADR-0715）
         mark_explicit_logout()
 
         await reset_dialog_history()

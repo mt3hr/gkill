@@ -44,7 +44,7 @@ export function useConfirmDeleteTextView(options: {
             updated_text.update_time = new Date(Date.now())
             updated_text.update_user = props.application_config.user_id
 
-            // 更新リクエストを飛ばす
+            // 更新リクエストを送る
             await delete_gkill_kyou_cache(updated_text.id)
             await delete_gkill_kyou_cache(updated_text.target_id)
             const req = new UpdateTextRequest()

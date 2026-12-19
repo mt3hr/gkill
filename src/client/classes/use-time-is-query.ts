@@ -33,7 +33,7 @@ export function useTimeIsQuery(options: {
     const last_synced_query_id: Ref<string | null> = ref(null)
 
     // タグツリーへ反映するチェック集合。timeis_tags=null（グループ未使用）のときは
-    // 初期チェックタグ集合へフォールバックする（既定クエリ生成と同じ集合）
+    // 初期チェックタグ集合へフォールバックする（デフォルトクエリ生成と同じ集合）
     function timeis_tags_for_tree(timeis_tags: Array<string> | null): Array<string> {
         return timeis_tags ?? collect_inited_tag_names(cloned_application_config.value.tag_struct)
     }
@@ -44,8 +44,8 @@ export function useTimeIsQuery(options: {
         cloned_application_config.value = props.application_config.clone()
         if (props.inited) {
             // props同期はユーザー操作ではないのでemitしない(disable_emits)。
-            // タイミングフラグ(nextTickで倒す方式)はマイクロタスクの順序次第で
-            // すり抜けるため使わない
+            // タイミングフラグ(nextTickで false に戻す方式)はマイクロタスクの順序次第で
+            // 判定に当たらないため使わない
             update_check(timeis_tags_for_tree(cloned_query.value.timeis_tags), CheckState.checked, true, true)
             return
         }
@@ -76,9 +76,9 @@ export function useTimeIsQuery(options: {
             return
         }
         // props同期はユーザー操作ではないのでemitしない(disable_emits=true)。
-        // RepQuery/TagQueryの同期経路と同じ扱い。これをis_by_user=trueで流すと、
+        // RepQuery/TagQueryの同期経路と同じ扱い。これをis_by_user=trueで渡すと、
         // フォーカス切替のたびにサイドバーが実検索を発火してループする。
-        // pre_uncheck_all=trueで「列のクエリの写し」に置き換える
+        // pre_uncheck_all=trueで「列のクエリのコピー」に置き換える
         // (falseだと列をまたいでチェックが和集合に累積し、生成クエリが列クエリと一致しなくなる)
         await update_check(timeis_tags_for_tree(cloned_query.value.timeis_tags), CheckState.checked, true, true)
         const checked_items = foldable_struct.value?.get_selected_items()

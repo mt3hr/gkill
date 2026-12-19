@@ -6,30 +6,30 @@ import { append_mi_board_to_struct, board_exists_in_mi_board_struct } from '@/cl
 import type { ComponentRef } from '@/classes/component-ref'
 
 /**
- * 既定の板の名前。設定が空なら追加画面と同じく "Inbox" を使う
- * (`use-add-mi-view.ts` の板名の初期値と同じ規則。片方だけ変えると、追加画面が選んだ板で確認が出る)。
+ * デフォルトのボードの名前。設定が空なら追加画面と同じく "Inbox" を使う
+ * (`use-add-mi-view.ts` のボード名の初期値と同じ規則。片方だけ変えると、追加画面が選んだボードで確認が出る)。
  */
 export function resolve_default_mi_board_name(application_config: ApplicationConfig): string {
     return application_config.mi_default_board !== "" ? application_config.mi_default_board : "Inbox"
 }
 
 /**
- * 新しい板名を検出したときの確認ゲート。
+ * 新しいボード名を検出したときの確認処理。
  *
- * 板はサーバに独立したエンティティとして存在せず、
+ * ボードはサーバに独立したエンティティとして存在せず、
  * 「その名前のタスクが1件でもあること」から導出される
  * （`usecase/mi.go` の GetMiBoardList が Mi と MiReKyou の board_name を集めるだけ）。
- * つまりサーバ側では検証しようがなく、板名の打ち間違いは無言で新しい板を生やす。
+ * つまりサーバ側では検証しようがなく、ボード名の打ち間違いは警告を出さずに新しいボードになってしまう。
  * タグの `CONFIRM_UNKNOWN_TAG_*`（use-add-tag-view.ts / use-kftl-view.ts）と同じ形で、
  * クライアント側で保存前に確認を挟む。
  *
- * 判定は ApplicationConfig の板ツリーに対して行う（タグ版が tag_struct を見るのと同じ）。
- * ツリーは起動時の `append_not_found_mi_boards()` で実在する板が流し込まれているので、
+ * 判定は ApplicationConfig のボードツリーに対して行う（タグ用の処理が tag_struct を見るのと同じ）。
+ * ツリーは起動時の `append_not_found_mi_boards()` で実在するボードが追加されているので、
  * 追加のリクエストは要らない。
- * 「ツリーに出ている板」＝ユーザが持っている板なので、そこへ入れるときに
- * 「新しい板です」と聞かないのが正しい（タスクが0件になった板もツリーには残る）。
+ * 「ツリーに出ているボード」＝ユーザが持っているボードなので、そこへ入れるときに
+ * 「新しいボードです」と聞かないのが正しい（タスクが0件になったボードもツリーには残る）。
  * 仮想の「すべて」ノードもツリーに居るので既存扱いになるが、
- * これは mi ページに常時出ている列なので「新しい板です」と聞くほうが不自然。
+ * これは mi ページに常時出ている列なので「新しいボードです」と聞くほうが不自然。
  */
 export function useConfirmUnknownMiBoard(options: {
     application_config: () => ApplicationConfig,
@@ -43,20 +43,20 @@ export function useConfirmUnknownMiBoard(options: {
     const unknown_mi_boards: Ref<Array<string>> = ref([])
 
     // ── Business logic ──
-    /** 渡された板名のうち、板ツリーに無いものを重複なく返す */
+    /** 渡されたボード名のうち、ボードツリーに無いものを重複なく返す */
     function collect_unknown_mi_boards(candidates: Array<string>): Array<string> {
         const struct = application_config().mi_board_struct
         const default_board = resolve_default_mi_board_name(application_config())
         const unknown = new Array<string>()
         for (const candidate of candidates) {
-            // 板名を書かなかったときは既定の板にフォールバックするだけなので、
-            // ユーザが新しい板名を入力したことにはならない
+            // ボード名を書かなかったときはデフォルトのボードにフォールバックするだけなので、
+            // ユーザが新しいボード名を入力したことにはならない
             if (candidate === "") {
                 continue
             }
-            // 既定の板は追加画面が最初から候補に入れて選んである板で、利用者が作った名前ではない。
-            // 板ツリーはタスクのある板からしか育たないので、タスクが0件のうち(初回)は既定の板がツリーに無く、
-            // 聞かなくてよいのに「新しい板です」と聞いていた
+            // デフォルトのボードは追加画面が最初から候補に入れて選んであるボードで、利用者が作った名前ではない。
+            // ボードツリーはタスクのあるボードからしか育たないので、タスクが0件のうち(初回)はデフォルトのボードがツリーに無く、
+            // 聞かなくてよいのに「新しいボードです」と聞いていた
             if (candidate === default_board) {
                 continue
             }
@@ -82,8 +82,8 @@ export function useConfirmUnknownMiBoard(options: {
     }
 
     /**
-     * 確認を通した板をその場で板ツリーへ足す。
-     * 判定の正がツリーなので、足しておかないと同じ板へ2件目を入れるときにまた確認が出る。
+     * 確認を通したボードをその場でボードツリーへ足す。
+     * ツリーを基準に判定するので、足しておかないと同じボードへ2件目を入れるときにまた確認が出る。
      * `close_confirm()` より先に呼ぶこと（`unknown_mi_boards` を読むため）
      */
     function remember_confirmed_mi_boards(): void {

@@ -11,14 +11,14 @@ import {
  *
  * - 時間帯にチェックを入れた直後は曜日が未選択で、そのまま [] を送ると「0件指定」になり
  *   曜日を押すまで対象なしだった。未選択は全曜日(=曜日制限なし)として送る
- * - 1つ押せばその曜日だけになる（全点灯から外していく形にしない）
- * - 選択した曜日は塗り潰し、未選択は枠線。以前は :active のオーバーレイだけで、
+ * - 1つ押せばその曜日だけになる（全選択から外していく形にしない）
+ * - 選択した曜日は塗りつぶし、未選択は枠線。以前は :active のオーバーレイだけで、
  *   選んだ曜日のほうが薄く見えて反転して読めた
  *
  * 「時間帯と曜日を指定して検索しても出ない」の調査で見つけた（主因は別で ADR-0220）。
  *
  * 開始・終了の時刻欄を空に戻す手段は、欄の中の ×（Vuetify の clearable）だけ（ADR-0419）。
- * 節の「クリア」は曜日も落とすので、「開始だけ未指定に戻す」が表せなかった。
+ * 節の「クリア」は曜日も消すので、「開始だけ未指定に戻す」が表せなかった。
  */
 
 let apiReachable = false
@@ -62,7 +62,7 @@ test.describe('rykv 時間帯の曜日', () => {
     const start_field = sidebar.locator('.period_of_time_query_start_time_field input[readonly]')
     const end_field = sidebar.locator('.period_of_time_query_end_time_field input[readonly]')
     await expect(start_field, '開始時刻の欄が出ていない').toBeVisible({ timeout: 30000 })
-    await expect(start_field, '時刻は未指定（空）が既定').toHaveValue('')
+    await expect(start_field, '時刻は未指定（空）がデフォルト').toHaveValue('')
 
     // 空の欄には × が出ない（clearable の × は v-show="dirty"）
     await expect(sidebar.locator('.period_of_time_query_start_time_field .v-field__clearable'),
@@ -79,7 +79,7 @@ test.describe('rykv 時間帯の曜日', () => {
     expect(timed_query.period_of_time_start_time_second, '入れた時刻が条件に乗っていない').not.toBeNull()
 
     // × を押すと、その欄だけが未指定へ戻って検索がやり直される。
-    // 飛行中の応答を取り違えないよう、条件の中身で待つ
+    // ほかの応答を取り違えないよう、条件の中身で待つ
     const cleared = page.waitForResponse((res) => res.url().includes('/api/get_kyous')
       && parseGetKyousQuery(res.request().postData()).period_of_time_start_time_second === null, { timeout: 30000 })
     await sidebar.locator('.period_of_time_query_start_time_field .v-field__clearable .v-icon').click()
@@ -117,7 +117,7 @@ test.describe('rykv 時間帯の曜日', () => {
     const other_query = await nextGetKyousQuery(page, () => buttons.nth(other).click())
     expect(other_query.period_of_time_week_of_days, '1つ押したらその曜日だけになるべき').toEqual([other])
     await expect(buttons.nth(other)).toHaveAttribute('aria-pressed', 'true')
-    await expect(buttons.nth(other), '選択した曜日は塗り潰しで描く').toHaveClass(/v-btn--variant-flat/)
+    await expect(buttons.nth(other), '選択した曜日は塗りつぶしで描く').toHaveClass(/v-btn--variant-flat/)
     await expect(sidebar.locator('.period_of_time_week_of_day_button[aria-pressed="true"]')).toHaveCount(1)
     // 「消えたこと」は件数で見る。first() の本文を見る形だと、0件で要素が無いときに何も検査していない
     await expect(page.locator('.kyou_list_view_card_wrap', { hasText: label }), '別の曜日だけの検索に今日の記録が残っている')
@@ -126,7 +126,7 @@ test.describe('rykv 時間帯の曜日', () => {
     // 外せばまた全曜日で、記録が戻る
     const cleared_query = await nextGetKyousQuery(page, () => buttons.nth(other).click())
     expect(cleared_query.period_of_time_week_of_days).toEqual(ALL_WEEK_OF_DAYS)
-    await expect(sidebar.locator('.period_of_time_week_of_day_button[aria-pressed="true"]'), '全曜日の往復で全点灯に化けた').toHaveCount(0)
+    await expect(sidebar.locator('.period_of_time_week_of_day_button[aria-pressed="true"]'), '全曜日の条件が画面に戻ってきて全選択の表示に変わった').toHaveCount(0)
     await expectPageToContainText(page, label)
 
     // 今日の曜日だけにしても記録は残る

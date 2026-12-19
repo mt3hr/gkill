@@ -3,7 +3,7 @@
 import { MiBoardStructElementData } from '@/classes/datas/config/mi-board-struct-element-data'
 import { GkillAPI } from '@/classes/api/gkill-api'
 
-// MiBoardStruct（板構成）のツリーに指定された板名が存在するかを再帰的に調べる
+// MiBoardStruct（ボード構成）のツリーに指定されたボード名が存在するかを再帰的に調べる
 export function board_exists_in_mi_board_struct(board_name: string, struct: MiBoardStructElementData): boolean {
     if (struct.board_name === board_name) return true
     if (struct.children) {
@@ -14,11 +14,11 @@ export function board_exists_in_mi_board_struct(board_name: string, struct: MiBo
     return false
 }
 
-// 板名をツリーの直下へ足す。既にあれば何もしない。
+// ボード名をツリーの直下へ足す。既にあれば何もしない。
 // ApplicationConfig.append_not_found_mi_boards() が読み込み時にやっているのと同じことを、
-// 「新しい板です」の確認を通した直後にその場でやる。
-// これをしないと、同じ新しい板へ2件目を入れるときにまた確認が出る。
-// サーバへは保存しない（次回の読み込みで append_not_found_mi_boards が API から拾い直す）
+// 「新しいボードです」の確認を通した直後にその場でやる。
+// これをしないと、同じ新しいボードへ2件目を入れるときにまた確認が出る。
+// サーバへは保存しない（次回の読み込みで append_not_found_mi_boards が API の結果から追加し直す）
 export function append_mi_board_to_struct(board_name: string, struct: MiBoardStructElementData): void {
     if (board_name === "" || board_exists_in_mi_board_struct(board_name, struct)) {
         return

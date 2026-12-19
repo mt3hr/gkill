@@ -11,7 +11,7 @@ func normalFixture() string {
 	return filepath.Join("testdata", "fixtures", "output_log_2024-01-01_10-00-00.txt")
 }
 
-// crashFixture は終了の行が無い（落ちた）起動のログ（合成値）。
+// crashFixture は終了の行が無い（異常終了した）起動のログ（合成値）。
 func crashFixture() string {
 	return filepath.Join("testdata", "fixtures", "output_log_2024-01-02_10-00-00.txt")
 }
@@ -26,7 +26,7 @@ func countEvents(parsed parsedLog, kind int) int {
 	return count
 }
 
-// 拾う行だけを出来事にし、時刻の無い継続行やネットワークの状態の Switching は拾わない。
+// 取り込む行だけを出来事にし、時刻の無い継続行やネットワークの状態の Switching は取り込まない。
 func TestParseLogPicksKnownLines(t *testing.T) {
 	parsed, err := parseLogFile(normalFixture())
 	if err != nil {
@@ -51,7 +51,7 @@ func TestParseLogPicksKnownLines(t *testing.T) {
 		{evLeftRoom, 1, "OnLeftRoom"},
 		{evPlayerJoined, 7, "OnPlayerJoined"},
 		{evPlayerLeft, 3, "OnPlayerLeft"},
-		{evAvatar, 2, "アバターの切り替え（自分以外も拾う。絞るのは記録を作るとき）"},
+		{evAvatar, 2, "アバターの切り替え（自分以外も取り込む。絞るのは記録を作るとき）"},
 		{evVideo, 2, "動画"},
 		{evQuit, 1, "終了"},
 	}

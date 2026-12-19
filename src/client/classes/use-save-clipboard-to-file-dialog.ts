@@ -80,7 +80,7 @@ export function useSaveClipboardToFileDialog(options: {
     const show_already_saved_confirm = ref(false)
     const show_saved_snackbar = ref(false)
     const last_saved_hash = ref('')
-    // v-btn はコンポーネントなので $el 経由で実DOMを取る（素の HTMLElement ではない）
+    // v-btn はコンポーネントなので $el 経由で実DOMを取る（HTMLElement そのものではない）
     const save_btn = ref<ComponentRef | null>(null)
     const dialog_el = ref<HTMLElement | null>(null)
     const is_last_clicked_dialog = ref(false)
@@ -323,7 +323,7 @@ export function useSaveClipboardToFileDialog(options: {
         show_saved_snackbar.value = true
 
         const uploaded_kyous = res.uploaded_kyous ?? []
-        // add_* の応答は hydrate を通っていない生JSON寄りなので、必ず引き直してから流す。
+        // add_* の応答は hydrate を通っていない、メソッドを持たない JSON に近いものなので、必ず取り直してから渡す。
         // 手順（SWキャッシュ削除→reload→typed再取得→load_all(force)）は refresh_kyou に閉じている
         const reload_batch = new_reload_batch()
         for (const kyou of uploaded_kyous) {
@@ -414,7 +414,7 @@ export function useSaveClipboardToFileDialog(options: {
     })
 
     const ui = useFloatingDialog('save-clipboard-to-file-dialog', {
-            // ファイル名の入力欄は折りたたみの中にあり、既定のフォーカス先は保存ボタン
+            // ファイル名の入力欄は折りたたみの中にあり、デフォルトのフォーカス先は保存ボタン
             // （use-save-clipboard-to-file-dialog.ts の show / do_save）。共通の自動フォーカスは切る
             autofocus: false,
             centerMode: 'always',

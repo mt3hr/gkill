@@ -1,8 +1,8 @@
 <template>
     <!-- 共有された rykv 画面。**通常の rykv（rykv-view）とは別のビュー。**
-         共有は「渡された検索結果を1列で見せるだけ」なので、列の機構も検索もサイドバーも持たない。
+         共有は「渡された検索結果を1列で見せるだけ」なので、列の処理も検索もサイドバーも持たない。
          読み取り専用であることは、子へ渡す値をリテラルで書くことで表す
-         （モードのフラグをこのビューに持ち込まない。shared-mi-view と同じ作法） -->
+         （モードのフラグをこのビューに持ち込まない。shared-mi-view と同じ書き方） -->
     <div class="rykv_view_wrap">
         <v-app-bar :height="app_title_bar_height.valueOf()" class="app_bar" color="primary" app flat>
             <v-toolbar-title>
@@ -82,7 +82,7 @@
                         </td>
                         <td valign="top">
                             <!-- v-show ではなく v-if。隠していてもマウントしたままだと GoogleMap が Maps の JS を取りに行き、
-                                 地図を一度も開いていないのに、読み込めないと赤いエラー帯（ERR900101）が出る -->
+                                 地図を一度も開いていないのに、読み込めないと赤いエラー表示（ERR900101）が出る -->
                             <GPSLogMap v-if="is_show_gps_log_map" :application_config="application_config"
                                 :gkill_api="gkill_api" :start_time="gps_log_map_start_time"
                                 :end_time="gps_log_map_end_time" :marker_time="gps_log_map_marker_time"
@@ -162,7 +162,7 @@ const {
 </script>
 <style lang="css" scoped>
 /* ビューポート単位（100vh / 100vw）とメディアクエリは使わない。
-   このビューは単独ページ専用だが、rykv-view と同じ作法に揃えておく */
+   このビューは単独ページ専用だが、rykv-view と同じ書き方にそろえておく */
 .kyou_detail_view.dummy {
     resize: horizontal;
     overflow-x: hidden;

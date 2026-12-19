@@ -14,9 +14,9 @@
         :multible="true" :color="'primary'" :multiple="'range'" :year="calendar_year" :month="calendar_month"
         @wheel.prevent.stop="(e: WheelEvent) => onWheel(e)" @update:model-value="clicked_date" ref="calendar" />
     <!-- 開始と終了をそれぞれ1行にまとめる（日付の隣にその時刻）。
-         日付欄はカレンダーの選択の写し。打ち直すとカレンダーもその月へ動く。
-         空にすると範囲ごと落ちる（dates は「終了だけ」を表せない）。
-         打ちかけの年を弾く規則は use-calendar-query.ts にある。
+         日付欄はカレンダーの選択のコピー。打ち直すとカレンダーもその月へ動く。
+         空にすると範囲ごと消える（dates は「終了だけ」を表せない）。
+         入力途中の年を除外する規則は use-calendar-query.ts にある。
          時刻は空のままなら従来どおり日の境界（00:00:00.000 / 23:59:59.999）。
          空で「未指定」を表すのが唯一の手段なので clearable を外さないこと -->
     <v-row class="pa-0 ma-0 calendar_query_start_row" v-show="use_calendar">

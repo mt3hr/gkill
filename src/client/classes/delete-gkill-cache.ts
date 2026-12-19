@@ -25,7 +25,7 @@ const kyou_cache_data_types = [
  * 複数のIDのKyouキャッシュをまとめて消す。
  *
  * `delete_gkill_kyou_cache` を1件ずつ await すると、IDごとに `caches.open` を開き直したうえで
- * 16回の delete が直列に並ぶ。更新IDは既定で最大3000件(cache_clear_count_limit)まで来るので、
+ * 16回の delete が1回ずつ順に実行される。更新IDはデフォルトで最大3000件(cache_clear_count_limit)まで来るので、
  * 検索を始める前に最大48,000回の逐次 await を払うことになる。
  * キャッシュは1回だけ開き、削除は全部まとめて待つ。
  */
@@ -45,7 +45,7 @@ export async function delete_gkill_kyou_caches(ids: Array<string>): Promise<void
 
 export default async function delete_gkill_kyou_cache(id: string | null): Promise<void> {
     if (!id) {
-        // 全消しは削除の完了まで待つ。待たずに返すと、呼び出し元が始めた引き直しが
+        // 全消しは削除の完了まで待つ。待たずに返すと、呼び出し元が始めた再取得が
         // 消し終わる前にキャッシュへ書き戻し、その新しい応答ごと消えてしまう
         await caches.delete(KYOU_CACHE_NAME)
         return

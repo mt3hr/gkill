@@ -1,15 +1,15 @@
 /**
- * 板ツリー・タグツリーのセッション中追随（useConfigStructSync）の検証。
+ * ボードツリー・タグツリーのセッション中追随（useConfigStructSync）の検証。
  *
- * 板もタグもサーバに実体が無く、一覧APIから ApplicationConfig が起動時に
- * ツリーへ流し込んでいる導出概念なので、追随を落とすと
- * 「タスクを登録したのに板名ドロップダウンに出てこない」形の不具合になる。
+ * ボードもタグもサーバに実体が無く、一覧APIから ApplicationConfig が起動時に
+ * ツリーへ追加している項目なので、追随しないと
+ * 「タスクを登録したのにボード名ドロップダウンに出てこない」形の不具合になる。
  * 画面はエラーを出さず、再読込すると直ってしまうため再現も難しい。
  *
  * ここで固定するのは次の4点:
- *   - 板を持たない種別(kmemo等)には get_kyou を投げない（無駄な往復の抑止）
+ *   - ボードを持たない種別(kmemo等)には get_kyou を送らない（無駄な通信の抑止）
  *   - "mirekyou" は "mi" に前方一致するので MiReKyou を先に判定する
- *   - 既存の板/タグならツリーの取り直しも保存もしない
+ *   - 既存のボード/タグならツリーの取り直しも保存もしない
  *   - 増えていないときは clone() しない（identity を見る watch を無駄に走らせない）
  */
 import { describe, expect, test, vi, type Mock } from 'vitest'
@@ -45,9 +45,9 @@ import type { GetMiBoardRequest } from '@/classes/api/req_res/get-mi-board-reque
 import type { Kyou } from '@/classes/datas/kyou'
 import type { Tag } from '@/classes/datas/tag'
 
-// ── 小道具 ──
+// ── 補助関数 ──
 
-// タグツリー/板ツリーの両方に使えるノード。存在判定は tag_name / board_name を見る
+// タグツリー/ボードツリーの両方に使えるノード。存在判定は tag_name / board_name を見る
 interface FakeStructNode {
     key: string
     name: string
@@ -116,7 +116,7 @@ function make_error(error_code: string): GkillError {
     return error
 }
 
-// 即時解決のPromiseチェーンを進める（in-flight 相乗りの検証で使う）
+// 即時解決のPromiseチェーンを進める（in-flight 結果を共有する処理の検証で使う）
 async function flush_microtasks(times = 30): Promise<void> {
     for (let i = 0; i < times; i++) {
         await Promise.resolve()
@@ -196,28 +196,28 @@ function as_tag(tag_name: string): Tag {
 
 // ── check_mi_board_update ──
 
-describe('check_mi_board_update: 板を持つ種別の絞り込み', () => {
-    test('板を持たない種別(kmemo)には get_kyou を投げない', async () => {
-        const harness = create_harness({ board_names: ['既存板'] })
-        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '新板' }))
+describe('check_mi_board_update: ボードを持つ種別の絞り込み', () => {
+    test('ボードを持たない種別(kmemo)には get_kyou を送らない', async () => {
+        const harness = create_harness({ board_names: ['既存ボード'] })
+        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '新ボード' }))
 
         await harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'kmemo' })))
 
-        expect(harness.get_kyou, '板を持たない種別で無駄な往復が出ている').not.toHaveBeenCalled()
+        expect(harness.get_kyou, 'ボードを持たない種別で無駄な通信をしている').not.toHaveBeenCalled()
         expect(harness.get_mi_board_list).not.toHaveBeenCalled()
     })
 
     test('data_type が空なら判断できないので通す', async () => {
-        const harness = create_harness({ board_names: ['既存板'] })
-        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '既存板' }))
+        const harness = create_harness({ board_names: ['既存ボード'] })
+        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '既存ボード' }))
 
         await harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: '' })))
 
         expect(harness.get_kyou).toHaveBeenCalledTimes(1)
     })
 
-    test('履歴が空なら板名の取得へ進まない', async () => {
-        const harness = create_harness({ board_names: ['既存板'] })
+    test('履歴が空ならボード名の取得へ進まない', async () => {
+        const harness = create_harness({ board_names: ['既存ボード'] })
         harness.set_latest_kyou(null)
 
         await harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'mi' })))
@@ -226,15 +226,15 @@ describe('check_mi_board_update: 板を持つ種別の絞り込み', () => {
         expect(harness.get_mi_board_list).not.toHaveBeenCalled()
     })
 
-    test('板名が空なら一覧の取り直しへ進まない', async () => {
-        const harness = create_harness({ board_names: ['既存板'] })
+    test('ボード名が空なら一覧の取り直しへ進まない', async () => {
+        const harness = create_harness({ board_names: ['既存ボード'] })
 
         // typed_mi が読めなかった場合
         harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi' }))
         await harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'mi' })))
         expect(harness.get_mi_board_list).not.toHaveBeenCalled()
 
-        // 板名が空文字（既定の板へのフォールバック）の場合
+        // ボード名が空文字（デフォルトのボードへのフォールバック）の場合
         harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '' }))
         await harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'mi' })))
         expect(harness.get_mi_board_list).not.toHaveBeenCalled()
@@ -242,30 +242,30 @@ describe('check_mi_board_update: 板を持つ種別の絞り込み', () => {
 })
 
 describe('check_mi_board_update: MiReKyou と Mi の判定順', () => {
-    test('mirekyou_* は typed_mirekyou の板名を使う（"mi" 前方一致より先に判定する）', async () => {
-        // 「typed_mi 側の板名は既存 / typed_mirekyou 側の板名は未知」に仕込むことで、
-        // 判定順を逆にすると「既存板なので何もしない」に化けて追随が止まるようにしてある
-        const harness = create_harness({ board_names: ['板Mi'] })
+    test('mirekyou_* は typed_mirekyou のボード名を使う（"mi" 前方一致より先に判定する）', async () => {
+        // 「typed_mi 側のボード名は既存 / typed_mirekyou 側のボード名は未知」に仕込むことで、
+        // 判定順を逆にすると「既存ボードなので何もしない」に変わって追随が止まるようにしてある
+        const harness = create_harness({ board_names: ['ボードMi'] })
         const latest = make_fake_kyou({
             data_type: 'mirekyou_create',
-            mi_board_name: '板Mi',
-            mirekyou_board_name: '板MiReKyou',
+            mi_board_name: 'ボードMi',
+            mirekyou_board_name: 'ボードMiReKyou',
         })
         harness.set_latest_kyou(latest)
 
         await harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'mirekyou_create' })))
 
-        expect(latest.load_typed_mirekyou, 'MiReKyou の板名を読んでいない').toHaveBeenCalledTimes(1)
+        expect(latest.load_typed_mirekyou, 'MiReKyou のボード名を読んでいない').toHaveBeenCalledTimes(1)
         expect(latest.load_typed_mi, 'MiReKyou なのに Mi として読んでいる').not.toHaveBeenCalled()
-        expect(harness.append_not_found_mi_boards, 'MiReKyou で入力した板名を取りこぼしている').toHaveBeenCalledTimes(1)
+        expect(harness.append_not_found_mi_boards, 'MiReKyou で入力したボード名を取りこぼしている').toHaveBeenCalledTimes(1)
     })
 
-    test('mi_* は typed_mi の板名を使う', async () => {
-        const harness = create_harness({ board_names: ['板MiReKyou'] })
+    test('mi_* は typed_mi のボード名を使う', async () => {
+        const harness = create_harness({ board_names: ['ボードMiReKyou'] })
         const latest = make_fake_kyou({
             data_type: 'mi_create',
-            mi_board_name: '板Mi',
-            mirekyou_board_name: '板MiReKyou',
+            mi_board_name: 'ボードMi',
+            mirekyou_board_name: 'ボードMiReKyou',
         })
         harness.set_latest_kyou(latest)
 
@@ -278,9 +278,9 @@ describe('check_mi_board_update: MiReKyou と Mi の判定順', () => {
 })
 
 describe('check_mi_board_update: ツリーの取り直し条件', () => {
-    test('既に板ツリーにある板ならツリーの取り直しも保存もしない', async () => {
-        const harness = create_harness({ board_names: ['既存板'] })
-        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '既存板' }))
+    test('既にボードツリーにあるボードならツリーの取り直しも保存もしない', async () => {
+        const harness = create_harness({ board_names: ['既存ボード'] })
+        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '既存ボード' }))
 
         await harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'mi' })))
 
@@ -290,28 +290,28 @@ describe('check_mi_board_update: ツリーの取り直し条件', () => {
         expect(harness.set_saved_application_config).not.toHaveBeenCalled()
     })
 
-    test('未知の板ならツリーへ足し、identity を差し替えて保存する', async () => {
-        const harness = create_harness({ board_names: ['既存板'] })
+    test('未知のボードならツリーへ足し、identity を差し替えて保存する', async () => {
+        const harness = create_harness({ board_names: ['既存ボード'] })
         harness.append_not_found_mi_boards.mockImplementation(async () => {
-            harness.mi_board_struct.children?.push(struct_node('新板'))
+            harness.mi_board_struct.children?.push(struct_node('新ボード'))
             return []
         })
-        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '新板' }))
+        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '新ボード' }))
 
         await harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'mi' })))
 
         expect(harness.get_mi_board_list.mock.calls[0][0].force_reget).toBe(true)
         expect(harness.append_not_found_mi_boards).toHaveBeenCalledTimes(1)
-        expect(harness.clone, 'clone しないと identity を見る watch が走らず、板名ドロップダウンが古いままになる').toHaveBeenCalledTimes(1)
+        expect(harness.clone, 'clone しないと identity を見る watch が走らず、ボード名ドロップダウンが古いままになる').toHaveBeenCalledTimes(1)
         expect(harness.current_serial()).toBe(1)
         expect(harness.set_saved_application_config).toHaveBeenCalledTimes(1)
     })
 
-    test('取り直しても板が増えなければ clone しない', async () => {
-        // 一覧に載っていない板（自分だけが知っている板）を渡したケース。
-        // 無条件に clone すると識別子が変わり、全画面のフォームが引き直しになる
-        const harness = create_harness({ board_names: ['既存板'] })
-        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '一覧に出ない板' }))
+    test('取り直してもボードが増えなければ clone しない', async () => {
+        // 一覧に載っていないボード（自分だけが知っているボード）を渡したケース。
+        // 無条件に clone すると識別子が変わり、全画面のフォームが再取得になる
+        const harness = create_harness({ board_names: ['既存ボード'] })
+        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '一覧に出ないボード' }))
 
         await harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'mi' })))
 
@@ -320,16 +320,16 @@ describe('check_mi_board_update: ツリーの取り直し条件', () => {
         expect(harness.set_saved_application_config).not.toHaveBeenCalled()
     })
 
-    test('連打しても更新中の1回に相乗りする', async () => {
-        const harness = create_harness({ board_names: ['既存板'] })
+    test('連打しても更新中の1回の結果を共有する', async () => {
+        const harness = create_harness({ board_names: ['既存ボード'] })
         let open_gate: () => void = () => { }
         const gate = new Promise<void>(resolve => { open_gate = resolve })
         harness.append_not_found_mi_boards.mockImplementation(async () => {
             await gate
-            harness.mi_board_struct.children?.push(struct_node('新板'))
+            harness.mi_board_struct.children?.push(struct_node('新ボード'))
             return []
         })
-        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '新板' }))
+        harness.set_latest_kyou(make_fake_kyou({ data_type: 'mi', mi_board_name: '新ボード' }))
 
         const first = harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'mi' })))
         const second = harness.sync.check_mi_board_update(as_kyou(make_fake_kyou({ data_type: 'mi' })))
@@ -338,7 +338,7 @@ describe('check_mi_board_update: ツリーの取り直し条件', () => {
         await Promise.all([first, second])
 
         expect(harness.append_not_found_mi_boards, '連打のぶんだけツリーを取り直している').toHaveBeenCalledTimes(1)
-        expect(harness.clone, '相乗り側でも clone してしまい identity が2回変わっている').toHaveBeenCalledTimes(1)
+        expect(harness.clone, '結果を共有した側でも clone してしまい identity が2回変わっている').toHaveBeenCalledTimes(1)
     })
 })
 
@@ -400,9 +400,9 @@ describe('check_tag_update', () => {
 // ── resync_structs ──
 
 describe('resync_structs', () => {
-    test('タグ・板の両方を force_reget で取り直し、両ツリーを更新する', async () => {
+    test('タグ・ボードの両方を force_reget で取り直し、両ツリーを更新する', async () => {
         // KFTL は保存したタグを registered_tag で上げてこないので、
-        // 片方だけ取り直すと KFTL 経由で作ったタグ or 板がその画面から消える
+        // 片方だけ取り直すと KFTL 経由で作ったタグ or ボードがその画面から消える
         const harness = create_harness()
 
         await harness.sync.resync_structs()
@@ -412,8 +412,8 @@ describe('resync_structs', () => {
         expect(harness.get_mi_board_list).toHaveBeenCalledTimes(1)
         expect(harness.get_mi_board_list.mock.calls[0][0].force_reget).toBe(true)
         expect(harness.append_not_found_tags, 'タグツリーを取り直していない').toHaveBeenCalledTimes(1)
-        expect(harness.append_not_found_mi_boards, '板ツリーを取り直していない').toHaveBeenCalledTimes(1)
-        expect(harness.get_kyou, 'resync では個別の Kyou を引かない').not.toHaveBeenCalled()
+        expect(harness.append_not_found_mi_boards, 'ボードツリーを取り直していない').toHaveBeenCalledTimes(1)
+        expect(harness.get_kyou, 'resync では個別の Kyou を取得しない').not.toHaveBeenCalled()
     })
 
     test('両ツリーが増えたときは clone が1回ずつ走る', async () => {
@@ -423,7 +423,7 @@ describe('resync_structs', () => {
             return []
         })
         harness.append_not_found_mi_boards.mockImplementation(async () => {
-            harness.mi_board_struct.children?.push(struct_node('新板'))
+            harness.mi_board_struct.children?.push(struct_node('新ボード'))
             return []
         })
 

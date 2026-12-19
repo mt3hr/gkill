@@ -1,4 +1,4 @@
-// 編集前に読む: .claude/skills/gkill-client-kftl/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-client-kftl/SKILL.md（この領域で必ず守る条件の定義元）
 'use strict'
 
 /**
@@ -6,7 +6,7 @@
  *
  * ここには純関数だけを置く。localStorage の読み書きも含めて副作用は
  * この1ファイルに閉じ込め、ストア（use-kftl-tabs.ts）は組み立て済みの状態を受け取るだけにする。
- * id の採番だけは呼び出し元（GkillAPI.generate_uuid）から注入する。
+ * id を発行する関数だけは呼び出し元（GkillAPI.generate_uuid）から受け取る。
  */
 
 export interface KFTLTabState {
@@ -25,7 +25,7 @@ export interface KFTLTabsState {
 
 /**
  * タブを離れたときの textarea の状態。戻ってきたときに復元する。
- * 永続化はしない（保存量が増えるだけで、リロード後に復元する意味が薄い）
+ * 保存はしない（保存量が増えるだけで、リロード後に復元する意味が薄い）
  */
 export interface KFTLEditorViewState {
     selection_start: number
@@ -57,7 +57,7 @@ export function create_kftl_tab(id: string, content: string = "", template_name:
  * テンプレート名は本文を書き換えても持ち続ける。テンプレートの1行目は
  * 「ーみ」のようなプレフィックス行のことが多く、本文から取ると見分けがつかないため。
  * 中身が空のタブは見出しも空（利用者の指定。以前は通し番号を出していたが、並びの添字なので
- * 前のタブを閉じると振り直され、名前として役に立たなかった）。潰れないのは .kftl_tab の min-width による。
+ * 前のタブを閉じると番号が付け直され、名前として役に立たなかった）。幅が狭くなりすぎないのは .kftl_tab の min-width による。
  */
 export function derive_kftl_tab_label(tab: KFTLTabState): string {
     if (tab.template_name !== null) {
@@ -128,7 +128,7 @@ export function has_kftl_tab_content(tabs: ReadonlyArray<KFTLTabState>): boolean
  *
  * 旧形式（単一キー kftl_content）しか無ければタブ1枚へ移行し、旧キーを消して
  * その場で新形式を書き戻す（書き戻さないと、利用者が何も入力せずリロードしただけで
- * 下書きが消える）。壊れたJSONは空タブ1枚に倒す。
+ * 下書きが消える）。不正な JSON は空タブ1枚として扱う。
  */
 export function load_kftl_tabs(generate_id: () => string): KFTLTabsState {
     const raw = read_local_storage(KFTL_TABS_STORAGE_KEY)
@@ -161,13 +161,13 @@ export function save_kftl_tabs(state: KFTLTabsState): void {
     write_local_storage(KFTL_TABS_STORAGE_KEY, serialized)
 }
 
-/** 壊れていたら null。呼び出し元が旧形式の移行か空タブ1枚へ倒す。絶対に throw しない */
+/** 不正なら null。呼び出し元が旧形式の移行か空タブ1枚を選ぶ。絶対に throw しない */
 export function parse_kftl_tabs(raw: string): KFTLTabsState | null {
     let parsed: unknown = null
     try {
         parsed = JSON.parse(raw)
     } catch (err: unknown) {
-        // 呼び出し元は空タブ1枚へ倒すので、黙って捨てると
+        // 呼び出し元は空タブ1枚にするので、エラーを出さずに捨てると
         // 「書きかけのメモが消えた」ことが誰にも見えない。
         console.warn('[KFTL] saved tabs are broken, falling back to an empty tab', err)
         return null
@@ -200,7 +200,7 @@ export function parse_kftl_tabs(raw: string): KFTLTabsState | null {
     return { tabs: tabs, active_tab_id: active_tab_id }
 }
 
-/** id さえ読めれば拾う。欠けている項目は既定値で埋める */
+/** id さえ読めれば取り込む。欠けている項目はデフォルト値で埋める */
 function normalize_kftl_tab(raw: unknown): KFTLTabState | null {
     if (raw === null || typeof raw !== 'object') {
         return null
@@ -220,12 +220,12 @@ function normalize_kftl_tab(raw: unknown): KFTLTabState | null {
 }
 
 // localStorage は Safari のプライベートモード等で throw しうる。
-// setup 中に throw すると KFTLView ごと落ちるので、読み書きはすべてここを通す。
+// setup 中に throw すると KFTLView ごと表示されなくなるので、読み書きはすべてここを通す。
 function read_local_storage(key: string): string | null {
     try {
         return localStorage.getItem(key)
     } catch (err: unknown) {
-        // 読めないと書きかけのメモが空タブ1枚に化ける。せめて痕跡を残す。
+        // 読めないと書きかけのメモが空タブ1枚に置き換わる。せめてログを残す。
         console.warn('[KFTL] localStorage is unavailable for read', err)
         return null
     }
@@ -235,8 +235,8 @@ function write_local_storage(key: string, value: string): void {
     try {
         localStorage.setItem(key, value)
     } catch (err: unknown) {
-        // 保存できない環境ではタブの永続化を諦める。
-        // 黙って諦めるとリロードで書きかけが消えたことに気付けない。
+        // 保存できない環境ではタブの保存をあきらめる。
+        // 何も知らせずにあきらめるとリロードで書きかけが消えたことに気付けない。
         console.warn('[KFTL] localStorage is unavailable for write', err)
     }
 }

@@ -1,7 +1,7 @@
 <template>
     <div @dblclick="show_kyou_dialog()" @click.prevent="onRootClick()"
         :key="kyou.id" class="kyou_view_root" :class="'kyou_'.concat(kyou.id)">
-        <!-- 保存後の引き直し中。中身は消さずに重ねる。
+        <!-- 保存後の再取得中。中身は消さずに重ねる。
              消すと一覧の行がちらつき、高さ可変の詳細ビューでは高さが跳ねる。
              体裁はPluginKyouの読み込み中表示に合わせる -->
         <div v-if="show_reloading_indicator" class="kyou_reloading">
@@ -9,7 +9,7 @@
         </div>
         <div v-if="!show_content_only" :class="kyou_class">
             <!-- 一覧の行で1行ellipsisに詰めるための容れ物。折り返しの抑止はコンテナに掛ける必要があるので、
-                 個々のタグではなくここを kyou-list-view.vue が :deep() で掴む -->
+                 個々のタグではなくここを kyou-list-view.vue が :deep() で指定する -->
             <div class="kyou_attached_tags">
                 <AttachedTag v-for="attached_tag in cloned_kyou.attached_tags" :tag="attached_tag" :key="attached_tag.id"
                     :application_config="application_config" :gkill_api="gkill_api" :kyou="cloned_kyou"
@@ -202,8 +202,8 @@ const {
 } = useKyouView({ props, emits })
 </script>
 <style lang="css" scoped>
-/* コンテナ自身にも塗らないと、インライン要素であるタグ/TimeIsチップの
-   まわりや行間の余白から地の色(ダークテーマだと#212121)が透けて黒帯になる */
+/* コンテナ自身にも背景色を付けないと、インライン要素であるタグ/TimeIsチップの
+   まわりや行間の余白から地の色(ダークテーマだと#212121)が透けて黒い帯状に見える */
 .highlighted_kyou,
 .highlighted_kyou>* {
     background-color: rgb(var(--v-theme-highlight));
@@ -219,7 +219,7 @@ const {
 }
 
 /* 日時が出るまでの間も1行ぶんの高さを確保しておく。
-   後から生えると参照先(ReKyou/MiReKyou)の中身が押し下げられて跳ねる */
+   後から表示されると参照先(ReKyou/MiReKyou)の中身が押し下げられて表示がずれる */
 .kyou_related_time,
 .kyou_update_time {
     min-height: 1.5em;
@@ -233,13 +233,13 @@ const {
     color: gray;
 }
 
-/* 引き直し中のスピナーを重ねるための基準。
+/* 再取得中のスピナーを重ねるための基準。
    直下の子はどれもstatic配置なので、ここにrelativeを足しても配置は変わらない */
 .kyou_view_root {
     position: relative;
 }
 
-/* 引き直し中は中身を残したまま右上に重ねる。
+/* 再取得中は中身を残したまま右上に重ねる。
    行(.kyou_in_list)は高さ固定でoverflow:hiddenなので、行内に収まる位置に置く。
    クリックとコンテキストメニューを奪わないようpointer-eventsは切る */
 .kyou_reloading {

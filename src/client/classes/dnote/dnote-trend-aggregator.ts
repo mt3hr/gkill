@@ -14,7 +14,7 @@ import type { DnoteTimeIsSpanPolicy } from "./dnote-correlation";
 const max_bucket_count = 400
 
 export interface DnoteTrendAggregatorOptions {
-    /** 日をまたぐ TimeIs の計上先。省略時は 0:00 で分割（トレンドグラフの既定） */
+    /** 日をまたぐ TimeIs の計上先。省略時は 0:00 で分割（トレンドグラフのデフォルト） */
     timeis_span_policy?: DnoteTimeIsSpanPolicy
 }
 
@@ -136,7 +136,7 @@ export class DnoteTrendAggregator {
                 continue
             }
             if (kyou.typed_timeis && this.timeis_span_policy !== "split") {
-                // 睡眠のように「終わった朝の指標」と突き合わせたい打刻は、0:00 で割ると
+                // 睡眠のように「終わった朝の指標」と比べたい打刻は、0:00 で割ると
                 // 前夜ぶんと当夜ぶんが混ざって信号が消える。丸ごと片側のバケットへ入れる
                 const raw_end = kyou.typed_timeis.end_time ? kyou.typed_timeis.end_time.getTime() : Date.now()
                 const anchor = this.timeis_span_policy === "start" ? kyou.typed_timeis.start_time.getTime() : raw_end

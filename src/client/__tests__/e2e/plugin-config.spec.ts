@@ -12,7 +12,7 @@ import { E2E_ADMIN_USER, E2E_USER, E2E_PASSWORD } from './e2e-credentials'
 //
 // E2E のホーム（$HOME/gkill_test）にはプラグインを置かないので、確認するのは
 // 「5枚目のダイアログまで開き、対象の利用者名と『プラグインはまだありません』が出る」ところまで。
-// 入口の配線が外れると、一覧が空なのではなくダイアログ自体が開かないので、ここで落ちる。
+// 開くイベントの登録が外れると、一覧が空なのではなくダイアログ自体が開かないので、ここで失敗する。
 
 let apiReachable = false
 test.beforeAll(async () => {

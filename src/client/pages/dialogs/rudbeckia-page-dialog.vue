@@ -28,7 +28,7 @@
                   ホストしたビューは自前の v-app-bar / v-navigation-drawer / v-main を持っている。
                   <v-layout> で包むと Vuetify がそれらを「入れ子レイアウト」として扱い、
                   position: fixed ではなく position: absolute でこの箱の中へ配置する
-                  (vuetify/lib/composables/layout.js:94,211,262)。包み忘れると画面最上部へ飛ぶ。
+                  (vuetify/lib/composables/layout.js:94,211,262)。包み忘れると画面最上部へ移動してしまう。
                   実行中(playing)はレイアウト部品を持たないので包まない。
                 -->
                 <v-layout v-if="kind !== 'playing'" class="rudbeckia-hosted-layout"
@@ -89,7 +89,7 @@ defineExpose({ show, hide, focus })
 <style lang="css">
 /* Teleport 先では data-v-xxx が付かないため非スコープで定義 */
 /* 未リサイズ時も幅と高さを確定させる。確定していないと中のビューへ渡す実寸が測れないし、
-   既定の .gkill-floating-dialog__body { width: min(500px, 85vw) } のままだと
+   デフォルトの .gkill-floating-dialog__body { width: min(500px, 85vw) } のままだと
    318px のサイドバーの隣に182pxしか残らない */
 .rudbeckia-page-dialog:not(.is-user-resized) {
     width: min(1200px, 92vw);
@@ -111,7 +111,7 @@ defineExpose({ show, hide, focus })
     min-height: 0;
 }
 
-/* 列は素の table なので、単独ページでは body の overflow-x が横あふれを受けている。
+/* 列はふつうの table なので、単独ページでは body の overflow-x が横あふれを受けている。
    ダイアログの body は overflow-x: hidden なので、ここで受け直さないと列が切れて出せない */
 .rudbeckia-page-dialog .gkill-floating-dialog__body {
     overflow-x: hidden;
@@ -119,8 +119,8 @@ defineExpose({ show, hide, focus })
 
 /* ここに載っているのは「画面まるごと」なので、App.vue の
    `.gkill-floating-dialog__body .v-card`（＝中身はカード1枚、という前提の規則）は
-   一枚残らず邪魔になる。中の v-card は全部、単独ページと同じ Vuetify の既定へ戻す。
-   戻さないとサイドバーの節も一覧の行も個別のスクロール箱になる */
+   すべての v-card で邪魔になる。中の v-card は全部、単独ページと同じ Vuetify のデフォルトへ戻す。
+   戻さないとサイドバーの節も一覧の行も個別のスクロール領域になる */
 .rudbeckia-page-dialog .gkill-floating-dialog__body .v-card {
     display: block;
     flex-direction: unset;
@@ -128,13 +128,13 @@ defineExpose({ show, hide, focus })
     flex: 0 1 auto;
 }
 
-/* 例外。Dnote は fill_height のとき「自分が flex column の器になって
+/* 例外。Dnote は fill_height のとき「自分が flex column の外枠になって
    残り高さを集計リストへ配る」作り（.dnote_list_view = height:0 + flex-grow:1）。
-   上のリセットで display:block へ戻すと .dnote-scroll-wrap までの height:100% の鎖が
-   auto に落ち、flex-basis:0 の .dnote_list_table_root が高さ0に潰れて
+   上のリセットで display:block へ戻すと .dnote-scroll-wrap までの height:100% の連なりが
+   auto になり、flex-basis:0 の .dnote_list_table_root が高さ0になって
    **集計リストだけが消える**（集計項目とグラフは残るので気付きにくい）。
    詳細度を1つ上げて display だけ戻す。overflow / flex は上の規則のままでよい
-   （.dnote_view は App.vue の overflow: unset !important が最終的に効く） */
+   （.dnote_view は App.vue の overflow: unset !important が最終的に適用される） */
 .rudbeckia-page-dialog .gkill-floating-dialog__body .v-card.fill_height_mode {
     display: flex;
     flex-direction: column;

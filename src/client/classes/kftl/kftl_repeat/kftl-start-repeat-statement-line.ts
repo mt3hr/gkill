@@ -32,7 +32,7 @@ export class KFTLStartRepeatStatementLine extends KFTLStatementLine {
         this.written_with_argument = !is_repeat_splitter(line_text)
 
         if (this.written_with_argument) {
-            // ブロックの連鎖を乗っ取らない。乗っ取ると後続の行まで繰り返し指定として読まれる
+            // ブロックの以降の行の読み方を変えない。変えると後続の行まで繰り返し指定として読まれる
             if (block_reentry) {
                 context.set_next_statement_line_constructor(block_reentry(context.get_next_statement_line_text()))
             } else if (prev_line_is_meta_info) {
@@ -55,7 +55,7 @@ export class KFTLStartRepeatStatementLine extends KFTLStatementLine {
         //
         // **実際に作られる件数までは出せない。** 候補の計算にはアンカー（レコードの日時欄）が
         // 必要だが、行ラベルの生成では request_map を作らないので手元に無い。
-        // 2行目が終了日のときも同じ理由で件数が決まらないので、素のラベルに戻す
+        // 2行目が終了日のときも同じ理由で件数が決まらないので、件数なしのラベルに戻す
         if (this.spec.count > 0) {
             return i18n.global.t("KFTL_REPEAT_SUMMARY_LABEL_TITLE", { count: this.spec.count })
         }

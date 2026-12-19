@@ -1,8 +1,8 @@
 /**
  * 追加されたKyouを再検索せずに列へ差し込むための、判定と整列のテスト。
  *
- * ここが崩れると例外もエラーも出ず、絞り込み中の列に一致しない行が黙って出る
- * (あるいは一致する行が出ない)。意味論の出どころは
+ * ここを間違えると例外もエラーも出ないまま、絞り込み中の列に一致しない行が出る
+ * (あるいは一致する行が出ない)。判定の基準は
  * `src/server/gkill/api/find_filter.go` で、対になるテストは
  * `kyou-local-insert-mi-parity.test.ts`。
  */
@@ -71,7 +71,7 @@ function make_mi(options?: Partial<Mi>): Partial<Mi> {
     }
 }
 
-/** タグ絞り込みを使わない素のクエリ。既定は tags/reps が [] = 0件なので明示的に外す */
+/** タグ絞り込みを使わない単純なクエリ。デフォルトは tags/reps が [] = 0件なので明示的に外す */
 function make_query(overrides?: Partial<FindKyouQuery>): FindKyouQuery {
     const query = new FindKyouQuery()
     query.tags = null
@@ -86,14 +86,14 @@ function local_second_of_day(hours: number, minutes: number): number {
 }
 
 describe('can_decide_query_locally', () => {
-    it('素の条件は判定できる', () => {
+    it('絞り込みの無い条件は判定できる', () => {
         expect(can_decide_query_locally(make_query()).ok).toBe(true)
     })
 
     it('本文検索が指定されていたら判定できない', () => {
         expect(can_decide_query_locally(make_query({ words: [] })).ok).toBe(false)
         expect(can_decide_query_locally(make_query({ not_words: ['x'] })).ok).toBe(false)
-        // 意味検索は「近いほうから何件」で切る。1件だけを見て差し込むと、無関係な記録が列に出る
+        // 意味検索は「近いほうから何件」で区切る。1件だけを見て差し込むと、無関係な記録が列に出る
         expect(can_decide_query_locally(make_query({ semantic_text: '旅行の計画' })).ok).toBe(false)
     })
 
@@ -130,7 +130,7 @@ describe('can_decide_kyou_locally', () => {
         expect(can_decide_kyou_locally(make_kyou({ data_type: 'timeis_start' }), query).ok).toBe(false)
     })
 
-    it('非mi列のMi/MiReKyouは、型付きデータが読めていれば射影の行を組み立てられるので判定できる', () => {
+    it('非mi列のMi/MiReKyouは、型付きデータが読めていれば表示する行を組み立てられるので判定できる', () => {
         const query = make_query({ for_mi: false })
         expect(can_decide_kyou_locally(make_kyou({ data_type: 'mi_create', typed_mi: make_mi() }), query).ok).toBe(true)
         expect(can_decide_kyou_locally(make_kyou({ data_type: 'mirekyou_create', typed_mirekyou: make_mi() }), query).ok).toBe(true)
@@ -149,7 +149,7 @@ describe('can_decide_kyou_locally', () => {
     })
 })
 
-// サーバの TimeIs の射影（time_is_repository_sqlite3_impl.go）: 開始の行は必ず出て、
+// サーバが返す TimeIs の行（time_is_repository_sqlite3_impl.go）: 開始の行は必ず出て、
 // 終了の行は include_end_timeis かつ終了時刻があるときだけ出る。1行で済むときは差し込める（ADR-0424）
 describe('can_decide_kyou_locally - 打刻（TimeIs）', () => {
     function make_timeis(end_time: Date | null | undefined, data_type = 'timeis_start'): Kyou {
@@ -226,7 +226,7 @@ describe('does_kyou_match_query - タグ', () => {
         expect(does_kyou_match_query(kyou, make_query({ tags: ['x', 'secret'], hide_tags: ['secret'] }))).toBe(true)
     })
 
-    it('hide_tags の照合は大小無視、チェック済み判定は大小区別', () => {
+    it('hide_tags の比較は大小無視、チェック済み判定は大小区別', () => {
         const kyou = make_kyou({ tags: ['x', 'secret'] })
         // hide_tags 側は大小無視で当たる
         expect(does_kyou_match_query(kyou, make_query({ tags: ['x'], hide_tags: ['Secret'] }))).toBe(false)
@@ -304,7 +304,7 @@ describe('does_kyou_match_query - rep / カレンダー / 時間帯', () => {
         expect(does_kyou_match_query(make_kyou({ related_time: new Date(2026, 7, 3, 12, 0, 0) }), night_query)).toBe(false)
     })
 
-    it('時間帯は片側だけの指定でも効く', () => {
+    it('時間帯は片側だけの指定でも働く', () => {
         const start_only = make_query({ period_of_time_start_time_second: local_second_of_day(9, 0) })
         expect(does_kyou_match_query(make_kyou({ related_time: new Date(2026, 7, 3, 10, 0, 0) }), start_only)).toBe(true)
         expect(does_kyou_match_query(make_kyou({ related_time: new Date(2026, 7, 3, 8, 0, 0) }), start_only)).toBe(false)
@@ -327,11 +327,11 @@ describe('does_kyou_match_query - mi', () => {
         include_create_mi: true,
     })
 
-    it('板名は完全一致・大小区別。null はすべて', () => {
-        const kyou = make_kyou({ data_type: 'mi_create', typed_mi: make_mi({ board_name: '板A' }) })
+    it('ボード名は完全一致・大小区別。null はすべて', () => {
+        const kyou = make_kyou({ data_type: 'mi_create', typed_mi: make_mi({ board_name: 'ボードA' }) })
         expect(does_kyou_match_query(kyou, Object.assign(base_query(), { mi_board_name: null }))).toBe(true)
-        expect(does_kyou_match_query(kyou, Object.assign(base_query(), { mi_board_name: '板A' }))).toBe(true)
-        expect(does_kyou_match_query(kyou, Object.assign(base_query(), { mi_board_name: '板a' }))).toBe(false)
+        expect(does_kyou_match_query(kyou, Object.assign(base_query(), { mi_board_name: 'ボードA' }))).toBe(true)
+        expect(does_kyou_match_query(kyou, Object.assign(base_query(), { mi_board_name: 'ボードa' }))).toBe(false)
     })
 
     it('mi_check_state は checked / uncheck のときだけ絞る', () => {
@@ -356,7 +356,7 @@ describe('does_kyou_match_query - mi', () => {
         expect(does_kyou_match_query(kyou, Object.assign(base_query(), { include_create_mi: false }))).toBe(false)
     })
 
-    it('カレンダーは「含める」指定のある射影の時刻で判定する', () => {
+    it('カレンダーは「含める」指定のある行の時刻で判定する', () => {
         const kyou = make_kyou({
             data_type: 'mi_create',
             typed_mi: make_mi({
@@ -365,13 +365,13 @@ describe('does_kyou_match_query - mi', () => {
                 estimate_start_time: new Date('2026-09-15T00:00:00.000Z'),
             }),
         })
-        // 9月の窓。create射影(8/1)だけを含めているので外れる
+        // 9月の範囲。createの行(8/1)だけを含めているので外れる
         const september = Object.assign(base_query(), {
             calendar_start_time: new Date('2026-09-01T00:00:00.000Z'),
             calendar_end_time: new Date('2026-09-30T00:00:00.000Z'),
         })
         expect(does_kyou_match_query(kyou, september)).toBe(false)
-        // start射影(9/15)も含めれば通る
+        // startの行(9/15)も含めれば通る
         expect(does_kyou_match_query(kyou, Object.assign(september, { include_start_mi: true }))).toBe(true)
     })
 
@@ -379,9 +379,9 @@ describe('does_kyou_match_query - mi', () => {
         const kyou = make_kyou({
             data_type: 'mirekyou_create',
             typed_mi: null,
-            typed_mirekyou: make_mi({ board_name: '板B' }),
+            typed_mirekyou: make_mi({ board_name: 'ボードB' }),
         })
-        expect(does_kyou_match_query(kyou, Object.assign(base_query(), { mi_board_name: '板B' }))).toBe(true)
+        expect(does_kyou_match_query(kyou, Object.assign(base_query(), { mi_board_name: 'ボードB' }))).toBe(true)
     })
 })
 
@@ -390,7 +390,7 @@ describe('apply_mi_projection', () => {
     const update_time = new Date('2026-08-05T21:00:00.000Z')
     const start_time = new Date('2026-08-10T10:00:00.000Z')
 
-    it('ソート基準の時刻があれば、その時刻と接尾辞を入れる', () => {
+    it('ソート基準の時刻があれば、その時刻とサフィックスを入れる', () => {
         const kyou = make_kyou({
             data_type: 'mi_create',
             create_time: create_time,
@@ -426,7 +426,7 @@ describe('apply_mi_projection', () => {
         expect(kyou.related_time).toEqual(create_time)
     })
 
-    it('mirekyou は接頭辞を変える', () => {
+    it('mirekyou はプレフィックスを変える', () => {
         const kyou = make_kyou({
             data_type: 'mirekyou_create',
             create_time: create_time,
@@ -547,9 +547,9 @@ describe('decide_local_insert', () => {
         expect(decide_local_insert(make_kyou({ data_type: 'kmemo' }), query).kind).toBe('skip')
     })
 
-    // サーバの Mi の射影（mi_repository_cached_sqlite3_impl.go / mi_re_kyou_sql.go の FindKyous）:
+    // サーバが返す Mi の行（mi_repository_cached_sqlite3_impl.go / mi_re_kyou_sql.go の FindKyous）:
     // 作成とチェックの行は必ず出て、期限・開始予定・終了予定の行は時刻があるときだけ出る。
-    // 非mi列では、列の条件を通った行から find_filter.go の replaceLatestKyouInfos が代表の1行に畳む
+    // 非mi列では、列の条件を通った行から find_filter.go の replaceLatestKyouInfos が代表の1行にまとめる
     // （順位は compareKyouEntryPriority: `_start` が先 → data_type の辞書順 → 表示時刻の降順）
     it('非mi列のMiは、代表の1行だけを返す（未完了で期限ありなら作成・チェック・期限のうち辞書順で先の mi_check）', () => {
         const create_time = new Date('2026-08-01T00:00:00.000Z')
@@ -593,7 +593,7 @@ describe('decide_local_insert', () => {
         }
     })
 
-    it('非mi列のMiは、射影ごとにその表示時刻でカレンダーにかけ、通った行から代表を選ぶ', () => {
+    it('非mi列のMiは、行の種類ごとにその表示時刻でカレンダーにかけ、通った行から代表を選ぶ', () => {
         const create_time = new Date('2026-08-01T00:00:00.000Z')
         const limit_time = new Date('2026-08-05T00:00:00.000Z')
         const kyou = make_kyou({
@@ -619,7 +619,7 @@ describe('decide_local_insert', () => {
         expect(decide_local_insert(kyou, no_day).kind).toBe('skip')
     })
 
-    it('同じidが既にあれば、射影が違っても差し込まない（列に出るのは1件につき1行）', () => {
+    it('同じidが既にあれば、行の種類が違っても差し込まない（列に出るのは1件につき1行）', () => {
         for (const for_mi of [false, true]) {
             const query = make_query({ for_mi: for_mi })
             const list = [make_kyou({ id: 'mi-1', data_type: 'mi_create' })]

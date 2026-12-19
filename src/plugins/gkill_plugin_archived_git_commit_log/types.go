@@ -5,13 +5,13 @@ import "time"
 const (
 	// repName は manifest.json の rep_name と一致させること。
 	//
-	// このプラグインの記録はリポジトリごとの名前（Kyou.RepName = ディレクトリ名）を名乗り、
+	// このプラグインの記録はリポジトリごとの名前（Kyou.RepName = ディレクトリ名）を持ち、
 	// get_rep_name の rep_names でその一覧を申告する。manifest の名前は gkill が
-	// 設定画面のプラグインを引き当てるための識別子で、rep の一覧には出ない。
+	// 設定画面のプラグインを特定するための識別子で、rep の一覧には出ない。
 	repName = "ArchivedGit"
 	// dataType は manifest.json の data_type と一致させること。
 	// native の git rep と同じ値にすることで、クライアントは native と同じ GitCommitLogView で描き、
-	// 稼働中リポジトリと重なるコミットは (ID, data_type, related_time) の重複除去で1件に畳まれる。
+	// 稼働中リポジトリと重なるコミットは (ID, data_type, related_time) の重複除去で1件にまとめられる。
 	dataType = "git_commit_log"
 	// appName はログ出力に使う。
 	appName = "gkill_plugin_archived_git_commit_log"

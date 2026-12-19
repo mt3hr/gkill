@@ -48,7 +48,7 @@
                         :readonly="REGISTER_STATUS.reseted_admin_password <= register_state" />
                 </v-col>
             </v-row>
-            <!-- 入力欄の並び（input の 0〜4 番目）を E2E が使うので、印の欄はパスワード欄の後ろに置く -->
+            <!-- 入力欄の並び（input の 0〜4 番目）を E2E が使うので、チェック欄はパスワード欄の後ろに置く -->
             <v-row v-if="can_allow_passwordless_local_login" class="pa-0 ma-0">
                 <v-col cols="12" class="py-0">
                     <v-checkbox id="allow_passwordless_local_login" v-model="allow_passwordless_local_login"

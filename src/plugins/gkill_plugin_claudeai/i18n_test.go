@@ -26,7 +26,7 @@ func TestCatalogIsComplete(t *testing.T) {
 var trKeyPattern = regexp.MustCompile(`tr\([^,()]+(?:\(\))?, "([A-Z0-9_]+)"`)
 
 // コードが使うキーが訳にあること。無いキーは画面にキーそのものが出る。
-// キーの一覧を手で持たず、ソースの tr 呼び出しから拾う（足したのに訳を書き忘れたものを落とす）。
+// キーの一覧を手動で管理せず、ソースの tr 呼び出しから集める（足したのに訳を書き忘れたものをテストの失敗にする）。
 func TestUsedKeysExist(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -49,7 +49,7 @@ func TestUsedKeysExist(t *testing.T) {
 		}
 	}
 	if found == 0 {
-		t.Fatal("tr の呼び出しを1つも拾えない（正規表現が古い）")
+		t.Fatal("tr の呼び出しを1つも見つけられない（正規表現が古い）")
 	}
 }
 
@@ -108,7 +108,7 @@ func TestLanguageChangeKeepsIDsAndTranslatesOnRead(t *testing.T) {
 	}
 }
 
-// 走査の問題と構築のエラー（設定画面に出す文）は、言語を変えた次の構築でその言語に書き直る。
+// スキャンの問題と構築のエラー（設定画面に出す文）は、言語を変えた次の構築でその言語に書き直る。
 func TestLanguageChangeRewritesSourceProblems(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
@@ -121,7 +121,7 @@ func TestLanguageChangeRewritesSourceProblems(t *testing.T) {
 		t.Fatalf("日本語の構築エラー = %v", err)
 	}
 	if problems := c.loadSourceProblems(); len(problems) != 1 || !strings.Contains(problems[0].Message, "解凍せず") {
-		t.Fatalf("日本語の走査の問題 = %+v", problems)
+		t.Fatalf("日本語のスキャンの問題 = %+v", problems)
 	}
 
 	err = c.build(pluginDir, pluginConfig{Patterns: []string{dir}, Language: "en"})
@@ -130,7 +130,7 @@ func TestLanguageChangeRewritesSourceProblems(t *testing.T) {
 	}
 	problems := c.loadSourceProblems()
 	if len(problems) != 1 || !strings.Contains(problems[0].Message, "without extracting") {
-		t.Fatalf("英語の走査の問題 = %+v", problems)
+		t.Fatalf("英語のスキャンの問題 = %+v", problems)
 	}
 }
 

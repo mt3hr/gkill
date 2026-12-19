@@ -2,7 +2,7 @@
  * Kyouの追加/編集画面に埋め込むタグ欄。
  *
  * このコンポーザブルは値を集めるだけで、実際の登録は親の save() が行う。
- * 親が読む get_tag_names / get_removed_tags / has_pending_changes の意味論を固定する。
+ * 親が読む get_tag_names / get_removed_tags / has_pending_changes の動作を固定する。
  */
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { nextTick } from 'vue'
@@ -80,7 +80,7 @@ describe('useEditKyouTagsView 追加画面(kyou=null)', () => {
     expect(view.has_pending_changes()).toBe(true)
 
     // 空白だけの入力は「タグを書いた」ことにならない。
-    // JSの trim() は全角スペース(U+3000)も落とすので、全角だけでも空になる
+    // JSの trim() は全角スペース(U+3000)も取り除くので、全角だけでも空になる
     view.tag_names_text.value = '　'
     expect(view.get_tag_names()).toEqual([])
     expect(view.has_pending_changes()).toBe(false)
@@ -133,8 +133,8 @@ describe('useEditKyouTagsView 履歴チップ', () => {
     expect(view.tag_names_text.value).toBe('')
   })
 
-  // 「タグ無し」は絞り込み用の番兵で実在のタグではない
-  test('「no tags」番兵は履歴チップに出さない', () => {
+  // 「タグ無し」は絞り込みの判定に使う特別な値で実在のタグではない
+  test('判定用の特別な値「no tags」は履歴チップに出さない', () => {
     const props = create_props()
     props.gkill_api.get_saved_tag_history.mockReturnValue(['no tags', '仕事'])
     const view = useEditKyouTagsView({ props: props as never, emits: vi.fn() as never })
@@ -157,7 +157,7 @@ describe('useEditKyouTagsView 編集画面(kyouあり)', () => {
 
   // props.kyou.attached_tags は当てにできない。編集ビューの load() が呼ぶのは
   // load_typed_datas() だけで、添付タグは読まれていない
-  test('既存タグは get_tags_by_target_id で自分で引く', async () => {
+  test('既存タグは get_tags_by_target_id で自分で取得する', async () => {
     const view = useEditKyouTagsView({ props: props as never, emits: vi.fn() as never })
     await nextTick()
     await nextTick()
@@ -202,8 +202,8 @@ describe('useEditKyouTagsView 編集画面(kyouあり)', () => {
     expect(view.get_removed_tags()).toEqual([])
   })
 
-  // サーバの重複チェックはタグIDだけを見るので、落とさないと同じ名前が2件付く
-  test('既存タグと同名の入力は落とす（大小無視）', async () => {
+  // サーバの重複チェックはタグIDだけを見るので、取り除かないと同じ名前が2件付く
+  test('既存タグと同名の入力は取り除く（大小無視）', async () => {
     const view = useEditKyouTagsView({ props: props as never, emits: vi.fn() as never })
     await nextTick()
     await nextTick()

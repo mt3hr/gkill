@@ -14,7 +14,7 @@ export function useConfirmUnknownTagDialog(options: {
 
     const is_show_dialog: Ref<boolean> = ref(false)
     // ×・Escape・ブラウザバックのどれで閉じても1回だけ上がる。
-    // 呼び出し元が「確認が開いているか」を持つときの唯一の倒し方
+    // 呼び出し元が「確認が開いているか」を持つとき、閉じたことを知る唯一の方法
     useDialogHistoryStack(is_show_dialog, { onClosed: () => emits('closed') })
     const ui = useFloatingDialog("confirm-unknown-tag-dialog", {
         centerMode: "always",

@@ -7,7 +7,7 @@ export class TextAreaInfo {
      *
      * KFTLView はタブごとに同じ id の textarea を持ちうる（`/mkfl` ではインラインの
      * KFTLView とメモ帳ダイアログが同時にマウントされる）ので、id 引きだと他人の
-     * textarea を測ってしまう。呼び出し元はテンプレート ref の実体をここに入れること。
+     * textarea を測ってしまう。呼び出し元はテンプレート ref の要素をここに入れること。
      */
     text_area_element: HTMLElement | null
 

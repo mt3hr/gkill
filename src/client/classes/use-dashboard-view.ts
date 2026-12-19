@@ -22,7 +22,7 @@ import { can_decide_query_locally, decide_local_insert, insert_kyou_sorted } fro
 import { hydrate } from '@/classes/api/hydrate'
 import { take_reload_needed_messages } from '@/classes/reload-needed-notice'
 import type { Tag } from '@/classes/datas/tag'
-// 中継束が扱うのは gkill のデータクラス。import し忘れると DOM のグローバルを指す
+// 中継ハンドラ一式が扱うのは gkill のデータクラス。import し忘れると DOM のグローバルを指す
 import type { Text } from '@/classes/datas/text'
 import type { Notification } from '@/classes/datas/notification'
 import type { DashboardViewProps } from '@/pages/views/dashboard-view-props'
@@ -32,8 +32,8 @@ import type { DashboardViewEmits } from '@/pages/views/dashboard-view-emits'
  * ダッシュボードの本体。
  *
  * ページ(use-dashboard-page.ts)からは ApplicationConfig の取得・テーマ・
- * ウィンドウのリサイズ購読・メッセージ表示・板/タグツリーの追随・ログアウトだけが残り、
- * 中身はすべてこちらに居る。rykv / mi と同じ「ページは薄いラッパ、ビューが本体」の形。
+ * ウィンドウのリサイズの監視・メッセージ表示・ボード/タグツリーの更新・ログアウトだけが残り、
+ * 中身はすべてこちらに居る。rykv / mi と同じ「ページは外側だけの薄い部品、ビューが本体」の形。
  * こうしておくとポート(rudbeckia)のフローティングダイアログの中にも同じものを置ける。
  */
 export function useDashboardView(options: {
@@ -41,12 +41,12 @@ export function useDashboardView(options: {
     emits: DashboardViewEmits,
     /**
      * 全体を取り直す処理（利用者が押した再読込）。
-     * DnoteView の reload() はテンプレートref経由でしか呼べないので、実体は .vue 側が渡す
+     * DnoteView の reload() はテンプレートref経由でしか呼べないので、実際の関数は .vue 側が渡す
      */
     reload_all?: () => Promise<void>,
     /**
      * Dnote を、手元の `dnote_kyous` で**集計し直すだけ**の処理（サーバへは取りに行かない）。
-     * 追加した記録を `dnote_kyous` へ差し込んだあとに呼ぶ。実体は .vue 側が渡す
+     * 追加した記録を `dnote_kyous` へ挿入したあとに呼ぶ。実際の関数は .vue 側が渡す
      */
     reaggregate_dnote?: () => Promise<void>,
 }) {
@@ -103,9 +103,9 @@ export function useDashboardView(options: {
         },
     })
 
-    // 保存した条件は欄を1つずつ写さず、clone を土台にして「この画面が決める値」だけを上書きする。
-    // 写す欄を並べていたころは、編集画面（find-query-editor-view）で選べる欄が増えても写し忘れが見えず、
-    // 状況・時間帯・場所・画像のみ・ワードの And を設定しても黙って無視されていた
+    // 保存した条件は欄を1つずつコピーせず、clone を元にして「この画面が決める値」だけを上書きする。
+    // コピーする欄を並べていたころは、編集画面（find-query-editor-view）で選べる欄が増えてもコピー忘れが見えず、
+    // 状況・時間帯・場所・画像のみ・ワードの And を設定してもエラーも出ずに無視されていた
     const dnote_query = computed<FindKyouQuery>(() => {
         const saved = application_config.value.dashboard_json_data
             ? DashboardConfig.parse(application_config.value.dashboard_json_data).dashboard_dnote_find_kyou_query
@@ -114,7 +114,7 @@ export function useDashboardView(options: {
         if (saved) {
             base_query = saved.clone()
         } else {
-            // rep/tagフィルタは既定で未使用(null)
+            // rep/tagフィルタはデフォルトで未使用(null)
             base_query = new FindKyouQuery()
             base_query.reps = null
             base_query.tags = null
@@ -169,7 +169,7 @@ export function useDashboardView(options: {
 
     // ── Loading state ──
     const is_loading = ref(true)
-    // パネルのデータ取得が飛行中。表示制御には使わず、E2Eの準備完了信号にだけ使う
+    // パネルのデータ取得の実行中フラグ。表示制御には使わず、E2Eの準備完了の判定にだけ使う
     const is_fetching = ref(false)
 
     // 「操作してよい状態」をE2Eが決定論的に待つための信号。
@@ -256,11 +256,11 @@ export function useDashboardView(options: {
             payload: payload ?? null,
             opened_at: Date.now(),
         })
-        // 開いた直後の引き直しはしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
-        // 行が既に最新化されているので、ここで引き直しても同じ内容を取り直すだけになる。
-        // 引き直しは id キーの「引き直し中」表示を同じ Kyou を出している一覧の行にも点けるので、
+        // 開いた直後の再取得はしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
+        // 行が既に最新化されているので、ここで取り直しても同じ内容を取り直すだけになる。
+        // 再取得は id キーの「再取得中」表示を同じ Kyou を出している一覧の行にも出すので、
         // ダイアログを開くたびに親の一覧が読み込み中に見えていた。
-        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で拾う
+        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で取り込む
     }
 
     function close_rykv_dialog(dialog_id: string): void {
@@ -273,27 +273,27 @@ export function useDashboardView(options: {
     }
 
     // ── Kyou update propagation ──
-    // ダッシュボードは Mi リスト / Dnote / 開いているダイアログの3箇所にKyouを抱えている。
-    // 以前は RykvDialogHost に closed / received_errors / received_messages しか配線しておらず、
+    // ダッシュボードは Mi リスト / Dnote / 開いているダイアログの3箇所にKyouを保持している。
+    // 以前は RykvDialogHost に closed / received_errors / received_messages しか登録しておらず、
     // Kyouもタグもどう編集しても、どこも（開いているダイアログ自身すら）更新されなかった
     /**
-     * @param requested_at_arg 引き直しの合流キー。ポートの変更通知から呼ぶときは
-     *   **発生元が採番した値**を渡す
+     * @param requested_at_arg 再取得を1回にまとめるためのキー。ポートの変更通知から呼ぶときは
+     *   **発生元が作った値**を渡す
      */
     async function reload_kyou(kyou: Kyou, requested_at_arg?: number): Promise<void> {
         // 再検索ではなく該当Kyouだけ差し替える。再検索するとソート順もヒット集合も変わって
-        // スクロール位置が飛ぶし、KyouListView は配列参照の差し替えでフル再描画する。
-        // 再検索したいときは requested_reload_list という別のイベントが飛んでくる
-        // 3ブロックは同じ更新から派生しているので、同じ値を渡して1往復に合流させる
+        // スクロール位置がずれるし、KyouListView は配列参照の差し替えでフル再描画する。
+        // 再検索したいときは requested_reload_list という別のイベントが届く
+        // 3ブロックは同じ更新から発生しているので、同じ値を渡して1回の通信にまとめる
         const requested_at = requested_at_arg ?? new_reload_batch()
         await refresh_kyou_in_list(mi_kyous.value, kyou, {
             requested_at: requested_at,
             query: mi_kyou_query.value,
             replace: (next_list) => { mi_kyous.value = next_list },
         })
-        // こちらは replace を渡さない（既定の in-place splice）。
+        // こちらは replace を渡さない（デフォルトの in-place splice）。
         // mi_kyous は KyouListView へ渡していて配列参照の差し替えで再描画を仕掛けるが、
-        // checked_kyous はこのビューの中だけで読む素の Ref なので、
+        // checked_kyous はこのビューの中だけで読む普通の Ref なので、
         // 全長ぶんコピーする意味が無い
         await refresh_kyou_in_list(checked_kyous.value, kyou, { requested_at: requested_at })
         for (let i = 0; i < opened_dialogs.value.length; i++) {
@@ -343,7 +343,7 @@ export function useDashboardView(options: {
         await options?.reaggregate_dnote?.()
     }
 
-    // 追加した記録をその場で差し込めなかったとき、再読込を促す。**取り直さない**（ADR-0424）。
+    // 追加した記録をその場で挿入できなかったとき、再読込を促す。**取り直さない**（ADR-0424）。
     // 以前は Dnote（その日の全記録）と Mi リストを取り直していて、記録を1件足すたびに待たされた
     function notify_reload_needed(): void {
         const messages = take_reload_needed_messages()
@@ -353,8 +353,8 @@ export function useDashboardView(options: {
     }
 
     // KFTLで複数行を一度に投げると registered_kyou が連続発火するのでまとめる。
-    // 予約は引き直しのawaitより後に来ることがあるので、アンマウント後は受け付けない
-    // (cancelだけでは、離脱後に決着した引き直しが張ったタイマーを取り逃がす)
+    // 予約は再取得のawaitより後に来ることがあるので、アンマウント後は受け付けない
+    // (cancelだけでは、画面を離れたあとに終わった再取得が設定したタイマーを止められない)
     let is_unmounted = false
     const reload_debounce_milli_seconds = 300
     function make_debounced(run: () => void): { schedule: () => void, cancel: () => void } {
@@ -384,30 +384,30 @@ export function useDashboardView(options: {
     onUnmounted(() => {
         is_unmounted = true
         reaggregate_dnote_debounce.cancel()
-        // 飛行中の取得を止める。ポート(rudbeckia)ではこのビューごと閉じられる
+        // 実行中の取得を止める。ポート(rudbeckia)ではこのビューごと閉じられる
         abort_all_fetches()
     })
 
     /**
-     * 追加されたKyouを、再検索せずに Mi リストと Dnote の記録へ差し込む。
-     * Dnote は差し込んだあと手元の記録で集計し直す（サーバへは取りに行かない）。
-     * どちらかへ差し込めない（条件をクライアントで判定しきれない・引き直せない）ときは、
+     * 追加されたKyouを、再検索せずに Mi リストと Dnote の記録へ挿入する。
+     * Dnote は挿入したあと手元の記録で集計し直す（サーバへは取りに行かない）。
+     * どちらかへ挿入できない（条件をクライアントで判定しきれない・取得し直せない）ときは、
      * 取り直さずに再読込を促す（ADR-0424）。
      *
      * rykv / mi が使う `useRegisteredKyouLocalInsert` は「列の配列」を前提にしていて
-     * （query_id で列を引き直す・列ごとに in-place で差し込む）、
-     * 列を持たないダッシュボードには噛み合わない。
-     * **判定と整列の意味論は共有していて**（`can_decide_query_locally` /
+     * （query_id で列を取り直す・列ごとに in-place で挿入する）、
+     * 列を持たないダッシュボードには合わない。
+     * **判定と整列の規則は共有していて**（`can_decide_query_locally` /
      * `decide_local_insert` / `insert_kyou_sorted` の3つを同じように呼ぶ）、
-     * 違うのは差し込み先の器が2つ（Mi リストと Dnote の記録）ある点だけ。
+     * 違うのは挿入先が2つ（Mi リストと Dnote の記録）ある点だけ。
      */
     async function insert_registered_kyou(raw: unknown, requested_at_arg?: number): Promise<void> {
-        // add_* の応答は hydrate を通っていない生JSONなので実体化する
+        // add_* の応答は hydrate を通っていないただの JSON なのでインスタンス化する
         const kyou = raw instanceof Kyou ? raw : hydrate(new Kyou(), raw)
         if (!kyou.id) {
             return
         }
-        // Miリストと Dnote は同じ追加から派生しているので、同じ値を渡して往復を合流させる
+        // Miリストと Dnote は同じ追加から発生しているので、同じ値を渡して通信をまとめる
         const requested_at = requested_at_arg ?? new_reload_batch()
         const results = await Promise.all([
             insert_into_mi_list(kyou, requested_at),
@@ -418,7 +418,7 @@ export function useDashboardView(options: {
         }
     }
 
-    /** @returns 差し込めなかった（再読込が要る）なら false */
+    /** @returns 挿入できなかった（再読込が必要）なら false */
     async function insert_into_mi_list(kyou: Kyou, requested_at: number): Promise<boolean> {
         const query = mi_kyou_query.value
         if (!can_decide_query_locally(query).ok) {
@@ -438,7 +438,7 @@ export function useDashboardView(options: {
         if (decision.kind === 'skip') {
             return true
         }
-        // ダッシュボードは他所も copy-on-write で反応性を飛ばしているので合わせる
+        // ダッシュボードは他所も copy-on-write でリアクティブな更新を使っていないので合わせる
         const next_list = mi_kyous.value.concat()
         let is_mutated = false
         for (const row of decision.rows) {
@@ -451,10 +451,10 @@ export function useDashboardView(options: {
     }
 
     /**
-     * Dnote の記録（その日の記録）へ差し込み、集計し直す。
-     * 引き直しのクエリは渡さない ―― Dnote の条件は for_mi ではないので、渡すと `Kyou.reload` が
+     * Dnote の記録（その日の記録）へ挿入し、集計し直す。
+     * 再取得のクエリは渡さない ―― Dnote の条件は for_mi ではないので、渡すと `Kyou.reload` が
      * 無駄に `/api/get_mi` を投げる（use-registered-kyou-local-insert.ts の build_refresh_query と同じ理由）。
-     * @returns 差し込めなかった（再読込が要る）なら false
+     * @returns 挿入できなかった（再読込が必要）なら false
      */
     async function insert_into_dnote_kyous(kyou: Kyou, requested_at: number): Promise<boolean> {
         const query = dnote_query.value
@@ -489,13 +489,13 @@ export function useDashboardView(options: {
     }
 
     // ── Event relay objects ──
-    // RykvDialogHost / DnoteView / KyouListView の3箇所に同じ束を渡す。
+    // RykvDialogHost / DnoteView / KyouListView の3箇所に同じハンドラ一式を渡す。
     // closed を出さないコンポーネントに渡っても発火しないので無害。
-    // 板ツリー/タグツリーの追随はページが持っているので、ローカルの反映に加えて上へも emit する
+    // ボードツリー/タグツリーの更新はページが持っているので、ローカルの反映に加えて親へも emit する
     const dashboardKyouHandlers = build_kyou_dialog_host_handlers({
         'closed': (dialog_id: string) => close_rykv_dialog(dialog_id),
         'updated_kyou': (kyou: Kyou) => {
-            // 引き直しの合流キーはここで採番して、通知にも同じ値を載せる
+            // 再取得を1回にまとめるためのキーはここで作って、通知にも同じ値を入れる
             const requested_at = new_reload_batch()
             reload_kyou(kyou, requested_at)
             emits('updated_kyou', kyou)
@@ -516,7 +516,7 @@ export function useDashboardView(options: {
     }, {
         'received_errors': (errors: Array<GkillError>) => write_errors(errors),
         'received_messages': (received_messages: Array<GkillMessage>) => write_messages(received_messages),
-        // 追加した記録を引けなかったとき（追加系の受け皿）。取り直さず再読込を促す（ADR-0424）。
+        // 追加した記録を取得できなかったとき（追加の処理で失敗したときに来る所）。取り直さず再読込を促す（ADR-0424）。
         // 通知は配る ―― 実行中（playing）と打刻メモ帳は今までどおり自分で取り直す
         'requested_reload_list': () => {
             notify_reload_needed()
@@ -540,7 +540,7 @@ export function useDashboardView(options: {
         'deleted_notification': (notification: Notification) => emits('deleted_notification', notification),
     })
 
-    // KFTL/MKFL ダイアログはタグを registered_tag で上げてこないので、保存完了で両方取り直す。
+    // KFTL/MKFL ダイアログはタグを registered_tag で emit しないので、保存完了で両方取り直す。
     // 取り直しはページの useConfigStructSync が持っているので上げるだけ
     function onSavedKyouByKftl(last_added_request_time: Date): void {
         emits('saved_kyou_by_kftl', last_added_request_time)
@@ -635,17 +635,17 @@ export function useDashboardView(options: {
     }
 
     // 他の画面で起きた変更を反映する。**適用関数だけを渡すこと** ――
-    // 中継束を渡すと emit が走ってホストが再 publish し、通知が無限に往復する
+    // 中継ハンドラ一式を渡すと emit が起きてホストがもう一度通知を送り、通知のやり取りが無限に続く
     useKyouChangeSubscriber(() => props.kyou_change_channel, {
         apply_registered: (kyou, requested_at) => { void insert_registered_kyou(kyou, requested_at) },
         apply_reload: (kyou, requested_at) => { void reload_kyou(kyou, requested_at) },
         apply_deleted: (kyou) => onDeletedKyou(kyou),
-        // 他の画面で、追加した記録を引けなかった。取り直さず再読込を促す（同じ知らせは表示中1枚に間引かれる）
+        // 他の画面で、追加した記録を取得できなかった。取り直さず再読込を促す（同じ通知は表示中1枚だけに抑えられる）
         apply_reload_list: () => notify_reload_needed(),
     })
 
     // ── Keyboard shortcuts ──
-    // window にキャプチャで張るので、ポート(rudbeckia)で複数枚ホストすると多重登録になる
+    // window にキャプチャで登録するので、ポート(rudbeckia)で複数枚ホストすると多重登録になる
     const enable_enter_shortcut = computed(() => !props.is_hosted_in_dialog)
     useScopedEnterForKFTL(dashboard_root, show_kftl_dialog, enable_enter_shortcut)
     useScopedCtrlVForClipboard(dashboard_root, show_save_clipboard_to_file_dialog, enable_enter_shortcut)

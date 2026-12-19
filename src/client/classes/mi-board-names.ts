@@ -4,22 +4,22 @@ import type { MiBoardStructElementData } from '@/classes/datas/config/mi-board-s
 import { FOLDABLE_STRUCT_ROOT_KEY, is_struct_container_node } from '@/pages/views/foldable-struct-model'
 
 /**
- * 「すべて」板の番兵キー。
+ * 「すべて」ボードの判定用の特別な値キー。
  *
- * ApplicationConfig の板ツリーに append_all_mi_board() が入れるノードの key/board_name が
- * この値で、FoldableStruct が emit するのも key なので、番兵は**ロケール非依存**でなければ
+ * ApplicationConfig のボードツリーに append_all_mi_board() が入れるノードの key/board_name が
+ * この値で、FoldableStruct が emit するのも key なので、判定用の特別な値は**ロケール非依存**でなければ
  * ならない。以前は i18n の MI_ALL_BOARD_NAME_TITLE と比較していたため、日本語以外の
  * ロケールでは「すべて」をクリックしても全件(mi_board_name=null)に戻らず、
- * 「すべて」という名前の板で絞り込まれて0件になっていた。
+ * 「すべて」という名前のボードで絞り込まれて0件になっていた。
  * 表示名は i18n(ALL_MI_BOARD_NAME / MI_ALL_TITLE)のままでよい。
  */
 export const MI_ALL_BOARD_KEY = "すべて"
 
 /**
- * 板ツリーを DFS して board_name を設定順に並べる。
+ * ボードツリーを DFS して board_name を設定順に並べる。
  *
  * 並び順は children 配列の順そのもの(設定ダイアログの「上へ / 下へ」の順)。
- * board_name が空のノード(ルート等)は板ではないので含めない。
+ * board_name が空のノード(ルート等)はボードではないので含めない。
  */
 export function collect_mi_board_names_in_config_order(struct: MiBoardStructElementData | null): Array<string> {
     const board_names = new Array<string>()
@@ -41,32 +41,32 @@ export function collect_mi_board_names_in_config_order(struct: MiBoardStructElem
 }
 
 /**
- * 板ツリーのクリックで上がってきた key 列から、実際に開く板名を決める。
+ * ボードツリーのクリックで上がってきた key 列から、実際に開くボード名を決める。
  *
  * FoldableStruct の clicked_items は
  *  - リーフのクリック  → そのノードの key 1つだけ（click_item_by_user）
  *  - グループ行のクリック → **自分自身の key を先頭に**、配下のノードの key 全部（click_group_by_user）
- * を載せてくる。板ツリーはルートを folder_name="" のクリック可能な帯として描いているので、
- * その空白を踏むと `__root__` と全部の板が一度に飛んできて、
- * `__root__` という名前の列 + 板の数だけの列が開いていた。
+ * を載せてくる。ボードツリーはルートを folder_name="" のクリック可能な見出し行として描いているので、
+ * その空白をクリックすると `__root__` と全部のボードが一度に渡されて、
+ * `__root__` という名前の列 + ボードの数だけの列が開いていた。
  *
  * 判定は「グループ行のクリックなら何も開かない」。グループ行かどうかは、
  * ツリー上でフォルダ扱いのノード（is_dir、または board_name を持たないルート）の key が
- * 混ざっているかで見る。板ツリーはいま平坦なのでフォルダはルートだけだが、
+ * 混ざっているかで判定する。ボードツリーはいま階層が無いのでフォルダはルートだけだが、
  * フォルダを持てるようになってもフォルダ名の列を開かない。
  *
- * ツリーに無い key は**開く**。板を作った直後で append_not_found_mi_boards() が
- * まだ拾えていないだけかもしれず、ここで落とすと「板をクリックしても何も起きない」
+ * ツリーに無い key は**開く**。ボードを作った直後で append_not_found_mi_boards() が
+ * まだ追加できていないだけかもしれず、ここで除外すると「ボードをクリックしても何も起きない」
  * （エラーも出ない）になる。
  */
 export function resolve_clicked_mi_board_names(
     items: Array<string>,
     struct: MiBoardStructElementData | null,
 ): Array<string> {
-    // ルートキーはツリーを見なくても板ではないと分かる。
+    // ルートキーはツリーを見なくてもボードではないと分かる。
     // 設定の読み込み前(struct=null)や、保存済みJSONのルートに is_dir が付いていない
     // 場合（そのときルートはリーフとして描かれ、name/key の __root__ がそのまま出る）でも
-    // 開かせないために、ここは struct と独立に弾く
+    // 開かせないために、ここは struct と関係なく除外する
     const not_board_keys = new Set<string>([FOLDABLE_STRUCT_ROOT_KEY])
     const walk = (node: MiBoardStructElementData): void => {
         if (is_struct_container_node(node) || node.board_name === "") {
@@ -85,7 +85,7 @@ export function resolve_clicked_mi_board_names(
     const board_names = new Array<string>()
     for (const item of items) {
         if (item === "" || not_board_keys.has(item)) {
-            // グループ行のクリック。配下の板をまとめて開いたりはしない
+            // グループ行のクリック。配下のボードをまとめて開いたりはしない
             return []
         }
         if (!board_names.includes(item)) {
@@ -96,18 +96,18 @@ export function resolve_clicked_mi_board_names(
 }
 
 /**
- * サーバから来た板名一覧を ApplicationConfig の設定順に並べ替える。
+ * サーバから来たボード名一覧を ApplicationConfig の設定順に並べ替える。
  *
  * get_mi_board_list はマップ反復順で返す(Go 側の doc コメントにも「並び順は保証しません」と
- * 明記されている)ので、素で :items に渡すとプルダウンの並びが呼ぶたびに変わる。
- * 順序を持っているのは ApplicationConfig の板ツリーだけなので、ここで並べ直す。
+ * 明記されている)ので、そのまま :items に渡すとプルダウンの並びが呼ぶたびに変わる。
+ * 順序を持っているのは ApplicationConfig のボードツリーだけなので、ここで並べ直す。
  *
- * - 設定にある板が先。設定の children 順
- * - 設定に無い板(設定の読み込み後に作られた板など)は元の順のまま末尾へ
- * - **設定にしか無い名前は足さない**。とくに「すべて」は実在の板ではないので、
- *   実際にその名前の板がサーバから返ってきたときだけ残る
+ * - 設定にあるボードが先。設定の children 順
+ * - 設定に無いボード(設定の読み込み後に作られたボードなど)は元の順のまま末尾へ
+ * - **設定にしか無い名前は足さない**。とくに「すべて」は実在のボードではないので、
+ *   実際にその名前のボードがサーバから返ってきたときだけ残る
  * - 重複は除く
- * - struct が未設定(設定の読み込み前)でも落ちない。そのときは入力の順のまま返す
+ * - struct が未設定(設定の読み込み前)でもエラーにならない。そのときは入力の順のまま返す
  */
 export function sort_mi_board_names_by_config_order(
     board_names: Array<string>,

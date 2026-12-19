@@ -1,4 +1,4 @@
-// 編集前に読む: .claude/skills/gkill-client-columns/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-client-columns/SKILL.md（この領域で必ず守る条件の定義元）
 'use strict'
 
 import { ref, shallowReactive } from 'vue'
@@ -7,14 +7,14 @@ import type { Kyou } from '@/classes/datas/kyou'
 /**
  * 画面をまたいで配る変更の種類。
  *
- * `updated_kyou` と `requested_reload_kyou` は受け手の処理が同じなので
+ * `updated_kyou` と `requested_reload_kyou` は受け取る側の処理が同じなので
  * `reload` に統合してある。テキスト / 通知の追加・更新・削除は
- * 表示の更新としては `reload` に集約され、板ツリーの追随は
+ * 表示の更新としては `reload` に集約され、ボードツリーの更新は
  * ページ側の `useConfigStructSync` が受け持つので、画面へ配る必要が無い。
  *
- * **タグだけは配る。** タグはツリーの追随だけでなく**列の検索条件にも効く**ので、
- * 配らないと「窓Aで新しいタグを付けて追加した記録が、窓Bでは条件に入らないまま
- * 一覧に出ず、しかも窓Bの列条件（枝番付きの localStorage）に焼き付く」が起きる。
+ * **タグだけはほかのウィンドウへ通知する。** タグはツリーの更新だけでなく**列の検索条件にも影響する**ので、
+ * 通知しないと「ウィンドウ A で新しいタグを付けて追加した記録が、ウィンドウ B では条件に入らないまま
+ * 一覧に出ず、しかもウィンドウ B の列条件（枝番付きの localStorage）に残り続ける」が起きる。
  * 配るのは**発生元が「未知のタグだった」と判定したものだけ**で、
  * 受け手は判定をやり直さない（受け取る頃にはツリーへ足し終えている可能性が高く、
  * やり直すと必ず取りこぼす）。
@@ -35,9 +35,9 @@ export interface KyouChangeNotice {
     /** 発生元のウィンドウ id。自分が出したものは受けない */
     origin_id: string
     /**
-     * `new_reload_batch()` の値。**発生元が採番**して自分のローカル適用と共有する。
-     * これが揃っていると `kyou-reload.ts` の合流が効いて、画面が何枚あっても
-     * `/api/get_kyou` は1往復で済む
+     * `new_reload_batch()` の値。**発生元が値を作り**、自分のローカル適用と共有する。
+     * これが揃っていると `kyou-reload.ts` で1回にまとめられ、画面が何枚あっても
+     * `/api/get_kyou` は1回の通信で済む
      */
     requested_at: number
     change: KyouChange
@@ -58,7 +58,7 @@ export interface KyouChangeBus {
      *
      * **Ref をそのまま公開してはいけない。** このオブジェクトが reactive() に
      * 包まれると Vue がプロパティ読み出しで Ref を自動アンラップするので、
-     *  が undefined になり、**伝播が黙って効かなくなる**。
+     *  が undefined になり、**エラーも出ずに変更が伝わらなくなる**。
      * 関数にしておけば包まれ方に関係なく動く
      */
     last_seq(): number
@@ -71,11 +71,11 @@ export interface KyouChangeBus {
  * 画面間の変更通知バス。ポート(rudbeckia)のページが1つだけ作る。
  *
  * **スカラー（最新の1件）ではなく追記ログにしてある。** 同じ tick に複数件起きると
- * スカラーでは最後の1件しか見えず、残りが黙って落ちる（KFTLの複数行保存が典型）。
+ * 1つの値で持つと最後の1件しか見えず、残りがエラーも出ずに失われる（KFTLの複数行保存が典型）。
  *
  * バスは props で配る。`provide` / `inject` にしてはいけない ―― 既存のテストは
- * `useRykvView({props, emits})` をコンポーネントインスタンスの外から素で呼ぶので、
- * `inject()` は警告を出して既定値へ落ちる。つまり**テストでは伝播が効かないのに緑**になる。
+ * `useRykvView({props, emits})` をコンポーネントインスタンスの外から直接呼ぶので、
+ * `inject()` は警告を出してデフォルト値を返す。つまり**テストでは変更が伝わらないのに成功**になる。
  */
 export function create_kyou_change_bus(): KyouChangeBus {
     // 中身の入れ替えは起きず push / shift だけなので shallow で足りる
@@ -118,12 +118,12 @@ export function create_kyou_change_bus(): KyouChangeBus {
 /**
  * 1つのウィンドウがバスへ繋がるための一式。ビューへは**この1つだけ**を prop で渡す。
  *
- * `null` が「単独ページとして動く」＝ publish も購読もしない。
- * `FindQuery` の「null = そのフィルタ未使用」と同じ約束で、`undefined` は使わない。
+ * `null` が「単独ページとして動く」＝ 通知の送信も受信もしない。
+ * `FindQuery` の「null = そのフィルタ未使用」と同じ決まりで、`undefined` は使わない。
  */
 export interface KyouChangeChannel {
     bus: KyouChangeBus
-    /** このウィンドウの id。自分が出した通知を受けないための印 */
+    /** このウィンドウの id。自分が出した通知を受けないための識別子 */
     origin_id: string
 }
 

@@ -6,9 +6,9 @@ import (
 
 // renderMessageHTML は1Kyouの詳細HTMLを組み立てる。
 //
-// 描画は SDK の chatview に任せ、ここでは Claude Code のログの形を共通モデルへ写すだけにする（ADR-0315）。
+// 描画は SDK の chatview に任せ、ここでは Claude Code のログの形を共通モデルへ変換するだけにする（ADR-0315）。
 // 返事は最後のテキストを本文にし、それより前のテキスト・thinking・ツール実行・システム通知は
-// 「作業の経過」1つに時系列で畳む（Codex と同じ組み方。Claude Code のログには最終回答の印が無いので、
+// 「作業の経過」1つに時系列でまとめる（Codex と同じ組み方。Claude Code のログには最終回答を示す項目が無いので、
 // ADR-0314 の「最終回答が無い区切りでは最後の発言を本文にする」規則をそのまま使う）。
 // rykv は一覧の行にこのHTMLをそのまま描くので、途中のテキストを全部並べると会話が読めなくなる。
 //
@@ -17,7 +17,7 @@ func renderMessageHTML(t message, lang string) string {
 	return chatview.Render(toChatView(t, lang))
 }
 
-// toChatView は message を chatview の共通モデルへ写す。
+// toChatView は message を chatview の共通モデルへ変換する。
 func toChatView(t message, lang string) chatview.Message {
 	out := chatview.Message{
 		Lang:        lang,
@@ -66,7 +66,7 @@ func splitReply(items []turnItem) (body []turnItem, process []turnItem) {
 	return body, process
 }
 
-// toBlocks は返事の要素列を chatview のブロックへ写す。サブエージェントの中も同じ写し方で畳む。
+// toBlocks は返事の要素列を chatview のブロックへ変換する。サブエージェントの中も同じ方法で変換する。
 func toBlocks(items []turnItem, lang string) []chatview.Block {
 	blocks := make([]chatview.Block, 0, len(items))
 	for _, item := range items {
@@ -96,7 +96,7 @@ func toToolCalls(tools []toolCall, lang string) []chatview.ToolCall {
 	return out
 }
 
-// toSubAgent はサブエージェントを写す。見出しは「種別「説明」」（括弧は lang の書き方）。
+// toSubAgent はサブエージェントを変換する。見出しは「種別「説明」」（括弧は lang の書き方）。
 func toSubAgent(sa *subAgent, lang string) *chatview.SubAgent {
 	label := sa.AgentType
 	if label == "" {

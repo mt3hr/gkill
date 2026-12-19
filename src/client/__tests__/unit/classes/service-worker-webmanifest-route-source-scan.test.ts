@@ -10,8 +10,8 @@
  * そうなると theme_color / icons / name を変えてサーバへ配っても端末へ永久に届かず、
  * ホーム画面から消して入れ直しても直らない（再インストール時の取得も
  * Service Worker が答えるため）。Android エミュレータでの実測では、専用ルートが
- * 無い版は SW 有効化後の再読み込みで manifest のネットワーク取得が **0件**、
- * 入れた版は毎回ネットワークまで届いた。
+ * 無いバージョンは SW 有効化後の再読み込みで manifest のネットワーク取得が **0件**、
+ * 入れたバージョンは毎回ネットワークまで届いた。
  *
  * ビルドもlintも通り、画面上は何も起きないので、ここでしか気付けない。
  */
@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // import.meta.url は vitest の変換後は file スキームにならないので使えない。
-// package.json を目印に上へ辿ってリポジトリルートを決める
+// package.json のある場所まで上へ辿ってリポジトリルートを決める
 function find_repo_root(): string {
     let dir = process.cwd()
     for (let i = 0; i < 10; i++) {

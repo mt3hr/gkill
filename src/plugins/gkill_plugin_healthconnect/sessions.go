@@ -41,7 +41,7 @@ type session struct {
 	Rank         int
 }
 
-// readSessions はセッションを読む。exercise が真なら運動、偽なら睡眠（段階も読む）。
+// readSessions はセッションを読む。exercise が true なら運動、false なら睡眠（段階も読む）。
 func readSessions(db *sql.DB, schema hcSchema, exercise bool, defaultOffset int32, notes *[]string, stats *ingestStats) ([]session, error) {
 	table := "sleep_session_record_table"
 	columns := append(append([]string{}, intervalColumns...), "row_id", "end_zone_offset", "title", "notes")

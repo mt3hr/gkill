@@ -44,8 +44,8 @@ export function useSharedMiView(options: {
     }
 
     async function reload_kyou(kyou: Kyou): Promise<void> {
-        // 以前は3ブロックとも load_all の force_attached が無く添付タグを引き直せていなかった。
-        // 3ブロックは同じ更新から派生しているので、同じ値を渡して1往復に合流させる
+        // 以前は3ブロックとも load_all の force_attached が無く添付タグを取り直せていなかった。
+        // 3ブロックは同じ更新から発生しているので、同じ値を渡して1回の通信にまとめる
         const requested_at = new_reload_batch()
         await refresh_kyou_in_list(match_kyous.value, kyou, {
             requested_at: requested_at,
@@ -84,11 +84,11 @@ export function useSharedMiView(options: {
             payload: payload ?? null,
             opened_at: Date.now(),
         })
-        // 開いた直後の引き直しはしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
-        // 行が既に最新化されているので、ここで引き直しても同じ内容を取り直すだけになる。
-        // 引き直しは id キーの「引き直し中」表示を同じ Kyou を出している一覧の行にも点けるので、
+        // 開いた直後の再取得はしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
+        // 行が既に最新化されているので、ここで取り直しても同じ内容を取り直すだけになる。
+        // 再取得は id キーの「再取得中」表示を同じ Kyou を出している一覧の行にも出すので、
         // ダイアログを開くたびに親の一覧が読み込み中に見えていた。
-        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で拾う
+        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で取り込む
     }
 
     function close_rykv_dialog(dialog_id: string): void {
@@ -117,14 +117,14 @@ export function useSharedMiView(options: {
     })
 
     // ── Event relay objects ──
-    // 束は必ず build_kyou_view_relay で作る。手書きのオブジェクトリテラルにすると
-    // relay-bundle-source-scan.test.ts が束として認識できず、
-    // 「v-on と @ で同じイベントを二重に配線する」のを検出できない
+    // ハンドラ一式は必ず build_kyou_view_relay で作る。手書きのオブジェクトリテラルにすると
+    // relay-bundle-source-scan.test.ts がハンドラ一式として認識できず、
+    // 「v-on と @ で同じイベントを二重に登録する」のを検出できない
     const crudRelayHandlers = build_kyou_view_relay(emits, {
         deleted_kyou: (kyou: Kyou) => onDeletedKyou(kyou),
         requested_reload_kyou: (kyou: Kyou) => reload_kyou(kyou),
         requested_open_rykv_dialog: (kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload) => open_rykv_dialog(kind, kyou, payload),
-        // 共有ページは検索条件を持たないので一覧の引き直しはしない
+        // 共有ページは検索条件を持たないので一覧の再取得はしない
         requested_reload_list: () => { },
     })
 

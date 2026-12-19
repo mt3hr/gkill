@@ -1,9 +1,9 @@
 /**
  * スキル管理ダイアログ（use-manage-skill-list-dialog / use-browse-skill-files-dialog）の検証。ADR-0634。
  *
- * アップロードは2段階: 1段目は dry_run で計画（追加・削除・変更）を確認ダイアログへ出すだけで、
- * 2段目の「適用」で**同じ zip** を dry_run=false で送る。1段目で書き込んでしまう・2段目で別の中身を
- * 送る・確認前に置き換わる、のどれも利用者のスキルを黙って壊すので、送った要求の形まで固定する。
+ * アップロードは2段階: 1回目は dry_run で計画（追加・削除・変更）を確認ダイアログへ出すだけで、
+ * 2回目の「適用」で**同じ zip** を dry_run=false で送る。1回目で書き込んでしまう・2回目で別の中身を
+ * 送る・確認前に置き換わる、のどれも利用者のスキルの内容を知らないうちに失わせるので、送った要求の形まで固定する。
  * 画面の削除はスキル丸ごと（path を空）だけ。
  */
 import { describe, expect, test, vi } from 'vitest'
@@ -84,7 +84,7 @@ describe('useManageSkillListDialog', () => {
         expect(dialog.is_loading.value).toBe(false)
     })
 
-    test('アップロードの1段目は dry_run だけを送り、計画を確認ダイアログへ出す（書き込まない）', async () => {
+    test('アップロードの1回目は dry_run だけを送り、計画を確認ダイアログへ出す（書き込まない）', async () => {
         const { dialog, api, confirm_upload_show } = create_manage_dialog()
         const { event } = file_change_event()
         await dialog.onSelectedUploadFile(event)
@@ -99,7 +99,7 @@ describe('useManageSkillListDialog', () => {
         expect(dialog.is_uploading.value).toBe(false)
     })
 
-    test('2段目の「適用」は1段目と同じ zip を dry_run=false で送り、一覧を読み直す。二度目は何もしない', async () => {
+    test('2回目の「適用」は1回目と同じ zip を dry_run=false で送り、一覧を読み直す。二度目は何もしない', async () => {
         const { dialog, api, emitted } = create_manage_dialog()
         await dialog.onSelectedUploadFile(file_change_event().event)
         await dialog.apply_upload_skill()
@@ -115,7 +115,7 @@ describe('useManageSkillListDialog', () => {
         expect(api.upload_skill).toHaveBeenCalledTimes(2)
     })
 
-    test('1段目でサーバが断った zip は確認に進まず、適用もできない', async () => {
+    test('1回目でサーバが断った zip は確認に進まず、適用もできない', async () => {
         const { dialog, api, emitted, confirm_upload_show } = create_manage_dialog({
             upload_skill: vi.fn(async () => ({ errors: [{ error_code: 'ERR000435', error_message: 'bad zip' }], messages: [], plan: null, applied: false })),
         })
@@ -149,7 +149,7 @@ describe('useManageSkillListDialog', () => {
 })
 
 describe('base64_to_blob', () => {
-    test('バイト列をそのまま戻す（0x80 以上も化けない）', async () => {
+    test('バイト列をそのまま戻す（0x80 以上も文字化けしない）', async () => {
         const blob = base64_to_blob(btoa(String.fromCharCode(0x00, 0x7f, 0x80, 0xff)), 'application/octet-stream')
         expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([0x00, 0x7f, 0x80, 0xff]))
     })

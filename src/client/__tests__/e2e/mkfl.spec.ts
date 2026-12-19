@@ -39,7 +39,7 @@ test.describe('MKFL Page', () => {
 })
 
 // 打刻メモ帳ダイアログの中で打刻を終了しても、打刻メモ帳ダイアログは閉じない。
-// 以前は終了ダイアログが閉じる途中に実行中の一覧の引き直しで unmount され、その巻き戻しの
+// 以前は終了ダイアログが閉じる途中に実行中の一覧の再取得で unmount され、その巻き戻しの
 // popstate が vue-router に漏れていた。一覧の読み込み中オーバーレイ（Vuetify の closeOnBack）が
 // その遷移を中止し、vue-router が取り消しの go(-1) を出して打刻メモ帳ごと閉じていた
 // （use-dialog-history-stack.ts の A 節。単体は dialog-history-own-traversal-hidden.test.ts）
@@ -67,11 +67,11 @@ test.describe('MKFL Dialog', () => {
     await expect(end_dialog, '終了ダイアログが開かない').toHaveCount(1, { timeout: 15000 })
     await end_dialog.locator('.gkill-dialog-actions button').filter({ hasText: '終了' }).first().click()
 
-    // 終了ダイアログが閉じ、一覧の引き直しが終わって打刻が消えるまで待つ（漏れた go(-1) はこの間に着弾していた）
+    // 終了ダイアログが閉じ、一覧の再取得が終わって打刻が消えるまで待つ（漏れた go(-1) はこの間に発火していた）
     await expect(end_dialog, '終了ダイアログが閉じない').toHaveCount(0, { timeout: 15000 })
     await expect(mkfl.getByText(label), '終了した打刻が実行中の一覧に残っている').toHaveCount(0, { timeout: 30000 })
     await expect(mkfl, '打刻を終了したら打刻メモ帳ダイアログまで閉じた').toHaveCount(1)
-    // 履歴にも打刻メモ帳の1段だけが残っている（ブラウザバックで打刻メモ帳が閉じられる）
+    // 履歴にも打刻メモ帳の1件だけが残っている（ブラウザバックで打刻メモ帳が閉じられる）
     expect(await page.evaluate(() => (history.state as Record<string, unknown> | null)?.__gkillDlgDepth)).toBe(1)
   })
 })

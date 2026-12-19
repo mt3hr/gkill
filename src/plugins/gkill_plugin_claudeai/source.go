@@ -10,7 +10,7 @@ import (
 )
 
 // 取り込み元は Claude.ai からダウンロードした ZIP そのもの。**展開済みの JSON は読まない。**
-// ZIP の走査は SDK の sdk.OpenSources（fitbit / 位置情報 / archived_git_commit_log と共通）に
+// ZIP のスキャンは SDK の sdk.OpenSources（fitbit / 位置情報 / archived_git_commit_log と共通）に
 // 任せ、ここに残るのは「どのエントリを読むか」「差分の署名」「設定画面に出す問題の選別」だけ。
 // ZIP だけを読む理由と却下案: documents/adr/0310-chat-export-plugins-read-zip.md
 
@@ -29,7 +29,7 @@ func isConversationEntry(entryName string) bool {
 }
 
 // openSources は取り込み元の ZIP を開き、会話ファイルのエントリだけを列挙する。
-// 走査の問題（SourceProblem.Message）は lang で書かれる。返した *sdk.SourceSet は必ず Close すること。
+// スキャンの問題（SourceProblem.Message）は lang で書かれる。返した *sdk.SourceSet は必ず Close すること。
 func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
 	return sdk.OpenSources(lang, patterns, isConversationEntry)
 }
@@ -52,11 +52,11 @@ func extractedFolderMessage(lang string) string {
 //
 //   - nested_zip / mixed_exports は Takeout 固有の話（Claude.ai の ZIP に世代の概念は無い）
 //   - missing_pattern は設定画面が展開結果から直接出しているので二重になる
-//   - extracted_folder はプラグインフォルダ自身なら落とす。source_dirs が空だと既定で
+//   - extracted_folder はプラグインフォルダ自身なら除外する。source_dirs が空だとデフォルトで
 //     プラグインフォルダを見るが、そこには manifest.json / config.json が必ずあるので、
 //     SDK は「ZIP が無く JSON だけがある」として毎回これを立てる
 //   - それ以外の extracted_folder（展開済み JSON のフォルダ・conversations*.json の直接指定）は
-//     文言を Claude.ai 向けに言い換えて残す。旧配置のまま黙って0件にしないための唯一の出口
+//     文言を Claude.ai 向けに言い換えて残す。旧配置のままエラーを出さずに0件にしないために知らせる唯一の場所
 func relevantProblems(lang string, problems []sdk.SourceProblem, pluginDir string) []sdk.SourceProblem {
 	ownDir := ""
 	if pluginDir != "" {

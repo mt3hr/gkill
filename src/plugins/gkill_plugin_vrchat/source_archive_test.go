@@ -29,8 +29,8 @@ func recordIDs(t *testing.T, c *cache) []string {
 	return ids
 }
 
-// 保管しておけば、VRChat がログを消しても同じ ID の記録が残る（保管をやめても写しは読む）。
-// 同じフォルダの出力ログ以外のファイルは写さない
+// 保管しておけば、VRChat がログを消しても同じ ID の記録が残る（保管をやめてもコピーは読む）。
+// 同じフォルダの出力ログ以外のファイルはコピーしない
 func TestArchivedLogsKeepRecordsAfterVRChatDeletesThem(t *testing.T) {
 	for _, offAfterArchive := range []bool{false, true} {
 		c, pluginDir := newTestCache(t)
@@ -61,7 +61,7 @@ func TestArchivedLogsKeepRecordsAfterVRChatDeletesThem(t *testing.T) {
 			t.Fatalf("off=%v: ログを消したら記録が変わった\nbefore=%v\nafter =%v", offAfterArchive, before, after)
 		}
 		if got := c.getMeta(sdk.ArchiveMetaSubstituted); got != "2" {
-			t.Fatalf("off=%v: 写しから読んだ数 = %s, want 2", offAfterArchive, got)
+			t.Fatalf("off=%v: コピーから読んだ数 = %s, want 2", offAfterArchive, got)
 		}
 	}
 }

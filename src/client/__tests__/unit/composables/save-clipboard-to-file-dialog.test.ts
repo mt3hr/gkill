@@ -31,7 +31,7 @@ import { useSaveClipboardToFileDialog, sanitize_filename } from '@/classes/use-s
 import { useScopedCtrlVForClipboard } from '@/classes/use-scoped-ctrl-v-for-clipboard'
 
 // ダイアログの UI（useFloatingDialog）はコンポーザブル側に入っている。
-// jsdom には ResizeObserver が無いので最小の実装を差し込む
+// jsdom には ResizeObserver が無いので最小の実装を用意する
 (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
   observe(): void { }
   unobserve(): void { }

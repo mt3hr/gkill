@@ -1,5 +1,5 @@
 /**
- * Web Share Target の二重保存を防ぐ台帳。
+ * Web Share Target の二重保存を防ぐための受信履歴。
  *
  * Android のタスク（アプリ履歴）から PWA を開き直すと、WebAPK に同じ共有インテントが
  * 再配送され、まったく同じ multipart POST /share-target が ServiceWorker にもう一度届く。
@@ -13,22 +13,22 @@
 import { is_url } from './looks-like-url'
 
 /**
- * 台帳を置く Cache Storage の名前。
+ * 受信履歴を保存する Cache Storage の名前。
  * Kyou 系キャッシュとは必ず分けること。serviceWorker.ts の activate は
- * KYOU_CACHE_NAME を丸ごと消すので、同居させると版が上がるたびに台帳が飛ぶ。
+ * KYOU_CACHE_NAME を丸ごと消すので、同じ所に入れるとバージョンが上がるたびに受信履歴が消える。
  */
 export const SHARE_DEDUP_CACHE_NAME = 'gkill-share-dedup-cache'
 
-/** 台帳の実体（JSON 配列）を入れている Cache のキー。 */
+/** 受信履歴の本体（JSON 配列）を入れている Cache のキー。 */
 export const SHARE_DEDUP_LEDGER_CACHE_KEY = '/__gkill_share_dedup/ledger'
 
 /** 同じ内容とみなす期間（24時間）。これを過ぎた共有は普通に保存する。 */
 export const SHARE_DEDUP_WINDOW_MILLI_SECONDS = 24 * 60 * 60 * 1000
 
-/** 台帳に残す最大件数。古いものから捨てる。 */
+/** 受信履歴に残す最大件数。古いものから捨てる。 */
 export const SHARE_DEDUP_MAX_ENTRIES = 100
 
-/** 重複確認のうえで保存し直すときにフォームへ立てる印。 */
+/** 重複確認のうえで保存し直すときにフォームに付けるフラグ。 */
 export const SHARE_FORCE_SAVE_FORM_KEY = 'gkill_force'
 
 /** 共有ハンドラのパス。強制保存も同じハンドラを通す（保存の実装を2つに割らないため）。 */
@@ -41,7 +41,7 @@ export type SharedPayload = {
     url: string
 }
 
-/** 台帳の1件。 */
+/** 受信履歴の1件。 */
 export type ShareLedgerEntry = {
     id: string
     saved_at: number
@@ -63,7 +63,7 @@ export function decide_share_save_target(payload: SharedPayload): ShareSaveTarge
     const shared_title = payload.title
     const shared_text = payload.text
 
-    // is_url は型述語なので、そのまま使うと否定側で string が never へ落ちて
+    // is_url は型述語なので、そのまま使うと否定側で string が never になって
     // このあと shared_text.split() が書けなくなる。真偽だけ受け取る
     const looks_like_url = (value: string): boolean => is_url(value)
 
@@ -94,7 +94,7 @@ export function is_same_shared_payload(a: SharedPayload, b: SharedPayload): bool
 }
 
 /**
- * 台帳から「同じ内容をこの期間内に保存済み」の1件を探す。
+ * 受信履歴から「同じ内容をこの期間内に保存済み」の1件を探す。
  * 見つかったらそれが再配送（＝二重保存になる共有）の疑い。
  */
 export function find_duplicated_share_entry(entries: Array<ShareLedgerEntry>, payload: SharedPayload, now: number): ShareLedgerEntry | null {
@@ -109,7 +109,7 @@ export function find_duplicated_share_entry(entries: Array<ShareLedgerEntry>, pa
     return null
 }
 
-/** 期限切れを落とし、新しい順に並べて上限件数で切る。 */
+/** 期限切れを除き、新しい順に並べて上限件数で切る。 */
 export function prune_share_ledger(entries: Array<ShareLedgerEntry>, now: number): Array<ShareLedgerEntry> {
     return entries
         .filter((entry) => now - entry.saved_at < SHARE_DEDUP_WINDOW_MILLI_SECONDS)
@@ -118,13 +118,13 @@ export function prune_share_ledger(entries: Array<ShareLedgerEntry>, now: number
         .slice(0, SHARE_DEDUP_MAX_ENTRIES)
 }
 
-/** 台帳へ1件積む。同じ id の古い行は差し替える（強制保存で saved_at を進める経路で使う）。 */
+/** 受信履歴へ1件追加する。同じ id の古い行は差し替える（強制保存で saved_at を進める経路で使う）。 */
 export function append_share_ledger(entries: Array<ShareLedgerEntry>, entry: ShareLedgerEntry, now: number): Array<ShareLedgerEntry> {
     const others = entries.filter((e) => e.id !== entry.id)
     return prune_share_ledger([entry, ...others], now)
 }
 
-/** 台帳を読む。Cache が無い環境でも、壊れたJSONでも落とさず空で返す。 */
+/** 受信履歴を読む。Cache が無い環境でも、不正な JSON でも例外を投げず空で返す。 */
 export async function read_share_ledger(): Promise<Array<ShareLedgerEntry>> {
     if (typeof caches === 'undefined') {
         return []
@@ -149,7 +149,7 @@ export async function read_share_ledger(): Promise<Array<ShareLedgerEntry>> {
     }
 }
 
-/** 台帳を書く。応答を返す前に必ず await すること（SWはその後すぐ止まりうる）。 */
+/** 受信履歴を書く。応答を返す前に必ず await すること（SWはその後すぐ止まりうる）。 */
 export async function write_share_ledger(entries: Array<ShareLedgerEntry>): Promise<void> {
     if (typeof caches === 'undefined') {
         return
@@ -164,7 +164,7 @@ export async function write_share_ledger(entries: Array<ShareLedgerEntry>): Prom
     }
 }
 
-/** 台帳の1件を id で引く。重複確認ダイアログに中身を出すためにページ側から使う。 */
+/** 受信履歴の1件を id で探す。重複確認ダイアログに中身を出すためにページ側から使う。 */
 export async function find_share_ledger_entry_by_id(id: string): Promise<ShareLedgerEntry | null> {
     const entries = await read_share_ledger()
     return entries.find((entry) => entry.id === id) ?? null
@@ -173,7 +173,7 @@ export async function find_share_ledger_entry_by_id(id: string): Promise<ShareLe
 /**
  * 重複と判定された共有を、確認のうえで保存し直す。
  * ページ側で add_urlog / add_kmemo を組み立て直すと保存が2実装に割れるので、
- * 印を1つ立てて ServiceWorker の同じハンドラを通す。
+ * フラグを1つ付けて ServiceWorker の同じハンドラを通す。
  */
 export async function force_save_shared_payload(payload: SharedPayload): Promise<boolean> {
     try {

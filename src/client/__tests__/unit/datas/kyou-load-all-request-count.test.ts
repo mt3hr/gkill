@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 /**
  * Kyou.load_all() が1件あたりに飛ばすリクエスト数の回帰テスト。
  *
- * 一覧は取得した全件に load_all() を撒くので、ここが1本増えるだけで
+ * 一覧は取得した全件に load_all() を呼ぶので、ここが1本増えるだけで
  * 1,000件表示なら1,000本増える。実際に次の2つが起きていた。
  *   - load_attached_histories が load_all と load_attached_datas の
  *     両方から呼ばれ、/api/get_kyou が2回飛んでいた
  *   - load_attached_timeis が Kyou 1件ごとに get_application_config を呼び、
- *     その内部の load_all() でさらに5〜6往復していた
+ *     その内部の load_all() でさらに5〜6回通信していた
  *
  * どちらも結果は正しいままなので、回数を数えないと気づけない。
  */
@@ -42,7 +42,7 @@ describe('Kyou.load_all のリクエスト本数', () => {
     mockApi.get_saved_application_config = vi.fn().mockReturnValue({ for_share_kyou: true })
   })
 
-  // 2026-09-14（3e4d0fd8）から load_all は版履歴を先読みしない。読むのは履歴ダイアログだけで、
+  // 2026-09-14（3e4d0fd8）から load_all はバージョン履歴を先読みしない。読むのは履歴ダイアログだけで、
   // そこは開いたときに自前で load_attached_histories() を呼ぶ（gkill-client-foundation スキル）
   test('履歴取得(/api/get_kyou)は先読みしない', async () => {
     const { Kyou } = await import('@/classes/datas/kyou')

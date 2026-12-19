@@ -18,10 +18,10 @@ export interface ExportKyouHTMLViewProps extends GkillPropsBase {
     focused_column_index: number
 
     /**
-     * どの画面を出力するか。ホストするラッパがリテラルで渡す。
+     * どの画面を出力するか。ホストする外側のビューがリテラルで渡す。
      *
-     * 要求の `screen` に載り、焼き込みの印になる（出力先のページがこれを見て
-     * マウント先を選ぶ）。「対象」の文言（列 / 板）もこれで選ぶ。
+     * 要求の `screen` に入り、埋め込みデータのフラグになる（出力先のページがこれを見て
+     * マウント先を選ぶ）。「対象」の文言（列 / ボード）もこれで選ぶ。
      */
     screen: ExportedScreen
 }

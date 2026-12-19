@@ -128,7 +128,7 @@ defineExpose({ centering })
     font-size: 26px;
 }
 
-/* 出力 HTML の API キー導線。地図の下に控えめに置くので高さを詰める */
+/* 出力 HTML の API キー入力の案内。地図の下に控えめに置くので高さを詰める */
 .gps_log_map_api_key_row {
     min-height: 20px;
 }
@@ -139,7 +139,7 @@ defineExpose({ centering })
     padding-top: 4px;
 }
 
-/* 日付表示は日付ピッカーを開くボタン。v-btn の既定の文字サイズ・高さに負けないよう2クラスで指定する */
+/* 日付表示は日付ピッカーを開くボタン。v-btn のデフォルトの文字サイズ・高さに負けないよう2クラスで指定する */
 .v-btn.map_date_button {
     font-size: 26px;
     height: 35px;

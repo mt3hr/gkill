@@ -14,9 +14,9 @@ import (
 // renderConfigHTML は設定画面のHTMLを返す。
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは位置情報固有の文言と統計を
-// configview.Page へ写すだけで、head・保存スクリプト・一覧の体裁は持たない。
+// configview.Page へ変換するだけで、head・保存スクリプト・一覧の体裁は持たない。
 // 文言は config.Language（config.json の language、無ければ OS の言語）で出す。
-// 設定の保存は gkill 本体の設定ダイアログが postMessage で肩代わりする（欄のキーは PostConfig が読むキーと同じ。
+// 設定の保存は gkill 本体の設定ダイアログが postMessage で代わりに行う（欄のキーは PostConfig が読むキーと同じ。
 // チェックボックスは '1' / ” で届く）。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) string {
 	lang := config.Language
@@ -87,9 +87,9 @@ func listNotice(title string, lines []string) configview.Notice {
 	return n
 }
 
-// sourceProblemsNotice は走査で見つかった問題を警告にする。0件なら空。
+// sourceProblemsNotice はスキャンで見つかった問題を警告にする。0件なら空。
 //
-// 問題の文は走査したときの言語（problemsLang）。画面の言語と違えば（言語を変えた直後、次の走査の前）
+// 問題の文はスキャンしたときの言語（problemsLang）。画面の言語と違えば（言語を変えた直後、次のスキャンの前）
 // 文を出さずパスだけを出す。言語が混ざった画面にしないため。
 func sourceProblemsNotice(lang string, problems []sourceProblemRow, problemsLang string) configview.Notice {
 	if len(problems) == 0 {
@@ -124,7 +124,7 @@ func countTableSection(title string, keyHeader string, countHeader string, count
 	return section
 }
 
-// formatLabel は形式IDの表示名。未対応の形式には印を付ける。
+// formatLabel は形式IDの表示名。未対応の形式にはその旨を付ける。
 func formatLabel(lang string, formatID string) string {
 	format, exist := formatByID[formatID]
 	if !exist {

@@ -10,7 +10,7 @@ import { e2e_gkill_url } from './e2e-urls'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const STORAGE_STATE = path.join(__dirname, '.auth/user.json')
 
-// テスト対象サーバ（GKILL_E2E_BASE_URL）。既定値は e2e-urls.ts
+// テスト対象サーバ（GKILL_E2E_BASE_URL）。デフォルト値は e2e-urls.ts
 const gkillUrl = e2e_gkill_url
 const gkillPort = Number(gkillUrl.port || 80)
 
@@ -39,8 +39,8 @@ function getResetToken(): Promise<string> {
  * 初回起動なら最初のアカウントを登録する。
  *
  * 「登録済みかどうか」は環境の状態で決まる分岐なので、テスト本体には置かない。
- * （テスト本体の条件分岐は「対象が無いと何も検証せずに緑になる」形を招くので禁止してある。
- *   ここはセットアップの前提を整える処理で、失敗すれば下のログインが落ちる）
+ * （テスト本体の条件分岐は「対象が無いと何も検証せずに成功する」原因になるので禁止してある。
+ *   ここはセットアップの前提を整える処理で、失敗すれば下のログインで失敗する）
  */
 async function registerFirstAccountIfNeeded(page: Page, token: string): Promise<void> {
   if (!token) {

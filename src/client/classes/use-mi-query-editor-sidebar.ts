@@ -44,10 +44,10 @@ export function useMiQueryEditorSidebar(options: {
     // かつてはこれらの AND を親への @inited イベントにしていたが、
     // 「設定が来た」を表していたのは immediate の付いていない
     // application_config watch から emit する子がいるという偶然で、
-    // mi では実質 CalendarQuery 1つが律速していた(しかもその節は
+    // mi では実質 CalendarQuery 1つの完了待ちになっていた(しかもその節は
     // application_config のフィールドを1つも読まない)。
     // 画面の初期化は use-mi-columns.ts が application_config.is_loaded を
-    // 直接 watch して起こすので、集約もイベントも不要になった。
+    // 直接 watch して動き始めるので、集約もイベントも不要になった。
     const inited_sidebar_header_for_query_sidebar = ref(true)
     const inited_keyword_query_for_query_sidebar = ref(true)
     const inited_tag_query_for_query_sidebar = ref(false)
@@ -59,10 +59,10 @@ export function useMiQueryEditorSidebar(options: {
     // ── Computed ──
     // 共有フッタ（共有・共有管理）を実際に描くか。
     // **出力 HTML では出さない。** 渡した相手のサーバではないので共有リンクは作れず、
-    // 共有管理の一覧も引けない（API は焼き込みを読む実装で上書きされている）。
-    // 設定の is_show_share_footer は焼き込んだ設定から来るので、出力した本人が
+    // 共有管理の一覧も取得できない（API は埋め込みを読む実装で上書きされている）。
+    // 設定の is_show_share_footer は埋め込んだ設定から来るので、出力した本人が
     // 「共有フッターを表示」を有効にしていると出力 HTML にも出てしまう。
-    // **ヘッダ帯の高さもこの条件で決めること。** 描画だけ止めると1段ぶんの空白が残る
+    // **ヘッダの高さもこの条件で決めること。** 描画だけ止めると1行ぶんの空白が残る
     const is_show_share_footer = computed(() =>
         props.application_config.is_show_share_footer && !props.application_config.for_export_kyou)
     const header_margin = computed(() => is_show_share_footer.value ? 12 : 6)
@@ -79,8 +79,8 @@ export function useMiQueryEditorSidebar(options: {
     watch(() => props.application_config, () => {
         default_query.value = FindKyouQuery.generate_default_query_for_mi(props.application_config)
         default_query.value.query_id = props.gkill_api.generate_uuid()
-        // mi_board_name はコンストラクタ既定の null（=「すべて」）のまま。
-        // 番兵(MI_ALL_BOARD_KEY)はサイドバーだけが使い、クエリへは持ち込まない
+        // mi_board_name はコンストラクタデフォルトの null（=「すべて」）のまま。
+        // 判定用の特別な値(MI_ALL_BOARD_KEY)はサイドバーだけが使い、クエリには入れない
     }, { immediate: true })
 
     watch(() => props.find_kyou_query, (new_value: FindKyouQuery, old_value: FindKyouQuery) => {
@@ -123,8 +123,8 @@ export function useMiQueryEditorSidebar(options: {
         }
 
         if (board_query.value) {
-            // 「すべて」の番兵→null変換はここ1点のみ（番兵はサイドバー専用。クエリ上のnull=「すべて」）。
-            // 番兵はロケール非依存のMI_ALL_BOARD_KEY。ツリーが emit するのはノードのkeyで、
+            // 「すべて」の判定用の特別な値→null変換はここ1か所のみ（判定用の特別な値はサイドバー専用。クエリ上のnull=「すべて」）。
+            // 判定用の特別な値はロケール非依存のMI_ALL_BOARD_KEY。ツリーが emit するのはノードのkeyで、
             // それは append_all_mi_board() が入れた "すべて" 固定なので、i18nの訳語と比べてはいけない
             const board_name = board_query.value.get_board_name()
             find_query.mi_board_name = board_name === MI_ALL_BOARD_KEY ? null : board_name
@@ -173,7 +173,7 @@ export function useMiQueryEditorSidebar(options: {
         }
 
         // 状況(TimeIs)・時間帯・場所はこのサイドバーから外したので、
-        // それらのフィールドは FindKyouQuery の既定値（すべてOFF）のままにする
+        // それらのフィールドは FindKyouQuery のデフォルト値（すべてOFF）のままにする
 
         find_query.apply_hide_tags(props.application_config)
 
@@ -183,10 +183,10 @@ export function useMiQueryEditorSidebar(options: {
     // ── Template event handlers ──
     function emits_current_query(): void {
         const current_query = generate_query(query.value.query_id)
-        // フォーカス切替等でfind_kyou_queryを差し替えると、子ビューのprops同期の残響が
+        // フォーカス切替等でfind_kyou_queryを差し替えると、子ビューのprops同期の直後に発生する余分なイベントが
         // このハンドラへ機械的に届く(1tickより遅れて来るのでタイミングでは抑止できない)。
         // 機械的な発火は再生成結果が同期済みクエリと同値になるので、値比較で捨てる。
-        // これを外すと「検索中の列をクリック→飛行中の検索がabortされ最初からやり直し」が再発する
+        // これを外すと「検索中の列をクリック→実行中の検索が中断され最初からやり直し」が再発する
         if (deep_equals(current_query, query.value)) {
             return
         }
@@ -253,10 +253,10 @@ export function useMiQueryEditorSidebar(options: {
         emits('updated_query', find_query)
     }
 
-    // 保存済み検索条件をサイドバーへ適用する（手で編集したのと同じ扱い。
+    // 保存済み検索条件をサイドバーへ適用する（手動で編集したのと同じ扱い。
     // ホットリロードONなら親が自動検索し、OFFなら検索ボタンで実行される）。
     // query_id は列の恒久IDなので、保存条件のものは使わず必ず現在の列のIDを維持する。
-    // 板名はクリアと違って保持しない（保存された条件の板名も条件の一部として勝つ）
+    // ボード名はクリアと違って保持しない（保存された条件のボード名も条件の一部として優先される）
     async function apply_saved_query(item: SavedFindQueryItem): Promise<void> {
         const find_query = item.find_kyou_query.clone()
         replace_unusable_semantic_text(find_query, props.application_config)
@@ -299,7 +299,7 @@ export function useMiQueryEditorSidebar(options: {
     }
 
     // 見出しの「タグ」を外す/付ける。付け直したときにツリーで何も選んでいなければ（外した状態で開いた列など）、
-    // 0件にせず既定のチェックへ戻す（クリアと同じ）
+    // 0件にせずデフォルトのチェックへ戻す（クリアと同じ）
     function onTagQueryRequestUpdateUseTag(use_tag: boolean): void {
         if (use_tag && (tag_query.value?.get_tags() ?? []).length === 0) {
             emits_cleard_tag_query()

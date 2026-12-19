@@ -125,7 +125,7 @@ func writeConversationsAt(t *testing.T, dir string, convs []testConv, modified t
 	}, modified)
 }
 
-// writeConversations は既定の更新時刻で writeConversationsAt を呼ぶ。
+// writeConversations はデフォルトの更新時刻で writeConversationsAt を呼ぶ。
 func writeConversations(t *testing.T, dir string, convs []testConv) string {
 	t.Helper()
 	return writeConversationsAt(t, dir, convs, testZipModified)
@@ -172,7 +172,7 @@ func messageIDs(t *testing.T, c *pluginCache, pluginDir string) map[string]bool 
 	return ids
 }
 
-// バッチ永続性: 1バッチ目 commit 後に2つ目を故意に失敗させても、1つ目の行は残る。
+// バッチごとの保存: 1バッチ目 commit 後に2つ目を故意に失敗させても、1つ目の行は残る。
 // 単一トランザクション同期構築だと全ロールバックで進捗ゼロに戻っていた(M-6)。
 func TestChatGPTBatchCommitPersistsEarlierBatches(t *testing.T) {
 	c, pluginDir := newTestCache(t)
@@ -228,7 +228,7 @@ func TestChatGPTReadsDoNotTakeBuildMu(t *testing.T) {
 	}
 }
 
-// 署名変更で作り直し、gen 掃除で消えた会話が落ちる。
+// 署名変更で作り直し、gen 掃除で消えた会話が削除される。
 func TestChatGPTRebuildOnSourceChange(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
@@ -264,7 +264,7 @@ func TestChatGPTRebuildOnSourceChange(t *testing.T) {
 		t.Fatalf("after adding a conv want 2 msgs, got %d", got)
 	}
 
-	// 会話を削除(c1 を消す)→ gen 掃除で m1 が落ち、1件に。
+	// 会話を削除(c1 を消す)→ gen 掃除で m1 が削除され、1件に。
 	writeConversations(t, dir, []testConv{
 		{id: "c2", title: "two", ctime: 2000, msgs: []testMsg{{id: "m2", role: "user", text: "beta gamma delta", ctime: 2000}}},
 	})
@@ -312,7 +312,7 @@ func TestChatGPTSameContentDifferentMtimeDoesNotRebuild(t *testing.T) {
 
 // 展開済みの JSON は読まない。ZIP を消して conversations.json を直置きすると
 // 「ZIP が見つかりません」で既存キャッシュは残り、設定画面向けに問題が記録される。
-// conversations.json をファイルとして直接指定しても同じ（旧配置の指定を黙って0件にしない）。
+// conversations.json をファイルとして直接指定しても同じ（旧配置の指定をエラーを出さずに0件にしない）。
 func TestChatGPTLooseJSONIsNotRead(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
@@ -409,7 +409,7 @@ func TestChatGPTOldFormatZipIsRead(t *testing.T) {
 }
 
 // 同じ ZIP に分割形式と旧形式が両方あれば分割形式だけを読む。優先はアーカイブ単位なので、
-// 隣の旧形式だけの ZIP の会話は落ちない。
+// 隣の旧形式だけの ZIP の会話は消えない。
 func TestChatGPTNumberedPreferredWithinArchive(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
@@ -447,8 +447,8 @@ func TestChatGPTNumberedPreferredWithinArchive(t *testing.T) {
 	}
 }
 
-// 同じ会話が2つの ZIP にあれば update_time が新しい版を採る（ZIP 名の順ではない）。
-// 採らなかった版のメッセージは持ち越さず、片方にしか無い会話は残る。
+// 同じ会話が2つの ZIP にあれば update_time が新しいバージョンを採る（ZIP 名の順ではない）。
+// 採らなかったバージョンのメッセージは持ち越さず、片方にしか無い会話は残る。
 func TestChatGPTNewestUpdateTimeWinsAcrossZips(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
@@ -520,7 +520,7 @@ func TestChatGPTModelSlugIsCached(t *testing.T) {
 	}
 }
 
-// source_dirs が空のときの既定（プラグインフォルダ自身）には manifest.json / config.json があるが、
+// source_dirs が空のときのデフォルト（プラグインフォルダ自身）には manifest.json / config.json があるが、
 // それを「展開済みフォルダ」として警告しない。ZIP を置けばそこから読める。
 func TestChatGPTPluginDirDefaultDoesNotWarn(t *testing.T) {
 	c, pluginDir := newTestCache(t)

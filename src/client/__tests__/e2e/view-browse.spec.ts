@@ -26,8 +26,8 @@ test.describe('View/Browse Flows', () => {
     await submitKftlText(page, label)
     await navigateToRykv(page)
 
-    // 行やメニューが見つからなければ落とす。
-    // 条件で包んでいたころは、見つからないと何も検証せずに緑になっていた
+    // 行やメニューが見つからなければ失敗させる。
+    // 条件で包んでいたころは、見つからないと何も検証せずに成功していた
     const record = findKyouByText(page, label).first()
     await expect(record, '作った記録の行が一覧に出ない').toBeVisible({ timeout: 30000 })
     await record.click({ button: 'right', force: true })
@@ -40,7 +40,7 @@ test.describe('View/Browse Flows', () => {
 
   test('rykv page shows mixed data types after creation', async ({ page }) => {
     // 2件に共通の一意な語で絞ってから見る。一覧は仮想スクロールなので、並列に走る他のテストの記録に
-    // 押し出されると、先に作った記録が描画範囲から外れる（フルランでときどき落ちていた原因）
+    // 押し出されると、先に作った記録が描画範囲から外れる（フルランでときどき失敗していた原因）
     const token = makeUniqueLabel('mixed')
     const kmemoLabel = `${token}_kmemo`
     const miLabel = `${token}_mi`

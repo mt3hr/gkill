@@ -142,7 +142,7 @@ describe('有効期限', () => {
 })
 
 describe('リンクの再発行', () => {
-    test('reset_password を叩き、親に引き直しと再表示を頼む', async () => {
+    test('reset_password を呼び出し、親に再取得と再表示を頼む', async () => {
         const reset_password = vi.fn().mockResolvedValue({ messages: null, errors: null, password_reset_path_without_host: 'new-token' })
         const account = make_account({ user_id: 'test', token: 'old-token', expiration: '2024-03-01T09:00:00+09:00' })
         const { view, emitted, app } = create_link_view({ account: account, reset_password: reset_password })
@@ -152,7 +152,7 @@ describe('リンクの再発行', () => {
 
         expect(reset_password).toHaveBeenCalledTimes(1)
         expect(reset_password.mock.calls[0][0].target_user_id).toBe('test')
-        // 新しいトークンは親がサーバから引き直して渡しなおす。
+        // 新しいトークンは親がサーバから取得し直して渡しなおす。
         // レスポンスのトークンを自分で持つと有効期限だけ古いままになる
         expect(events_of(emitted, 'requested_reload_server_config')).toHaveLength(1)
         expect(events_of(emitted, 'requested_show_show_password_reset_dialog')).toHaveLength(1)

@@ -1,7 +1,7 @@
 import http from 'node:http'
 import { e2e_gkill_url, e2e_vite_url } from './e2e-urls'
 
-// テスト対象サーバ（GKILL_E2E_BASE_URL）と Vite dev server（GKILL_E2E_VITE_URL）。既定値は e2e-urls.ts
+// テスト対象サーバ（GKILL_E2E_BASE_URL）と Vite dev server（GKILL_E2E_VITE_URL）。デフォルト値は e2e-urls.ts
 const baseUrl = e2e_gkill_url
 const gkillPort = Number(baseUrl.port || 80)
 const viteUrl = e2e_vite_url
@@ -24,16 +24,16 @@ export function checkGkillServer(): Promise<boolean> {
 }
 
 // 一度到達できたらそれを覚えておく。ワーカー再起動のたびにプローブし直すと、
-// 負荷が高いタイミングでタイムアウトしてテストが黙ってskipされるため
+// 負荷が高いタイミングでタイムアウトして、テストがエラーにならずにskipされてしまうため
 let viteApiReachable = false
 
 function probeGkillApiViaVite(timeoutMs: number): Promise<boolean> {
   return new Promise((resolve) => {
-    // **/api/login を叩いてはいけない。** handle_login.go は資格情報の検証より前に
+    // **/api/login を呼び出してはいけない。** handle_login.go は資格情報の検証より前に
     // ログインのレート制限（IP毎 15分に10回）を1回消費する。
     // このプローブのキャッシュはワーカープロセス単位で、Playwright はテスト失敗のたびに
-    // ワーカーを作り直すので、失敗が続くとプローブが繰り返されて枠を食い潰し、
-    // 本物のログイン（setup / login.spec.ts / ログアウトのテスト）まで巻き添えで落ちる。
+    // ワーカーを作り直すので、失敗が続くとプローブが繰り返されて上限を使い切り、
+    // 本物のログイン（setup / login.spec.ts / ログアウトのテスト）まで影響を受けて失敗する。
     // get_application_config は wrapAuth なので未認証でも
     // Content-Type: application/json のエラー応答が返る（レート制限は無い）。
     const req = http.request(

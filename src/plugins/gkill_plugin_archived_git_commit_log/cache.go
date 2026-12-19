@@ -21,11 +21,11 @@ const cacheSchemaVersion = "2"
 //
 // ロックを分けているのが要点（codex / fitbit と同じ）。
 //   - mu は db の遅延初期化だけを守る
-//   - buildMu は構築どうしだけを直列化する
+//   - buildMu は構築どうしだけを1つずつ順に実行する
 //   - 読み取り(query.go)はどちらも取らない
 //
-// 兼用すると初回構築のあいだ find_kyous が全部詰まり、
-// gkill のデッドライン(IsAlive 5秒 / 呼び出し30秒)でプロセスが殺され続ける。
+// 兼用すると初回構築のあいだ find_kyous が全部待たされ、
+// gkill のデッドライン(IsAlive 5秒 / 呼び出し30秒)でプロセスが強制終了され続ける。
 type cache struct {
 	mu      sync.Mutex
 	buildMu sync.Mutex
@@ -96,7 +96,7 @@ func initSchema(db *sql.DB) error {
 	}
 
 	for _, statement := range []string{
-		// repo は「zip の中の1リポジトリ」。指紋が前回と同じなら読み直さない。
+		// repo は「zip の中の1リポジトリ」。ハッシュ値が前回と同じなら読み直さない。
 		`CREATE TABLE IF NOT EXISTS repo (
   archive_path TEXT    NOT NULL,
   git_dir      TEXT    NOT NULL,
@@ -170,9 +170,9 @@ func (c *cache) getMeta(key string) string {
 	return value
 }
 
-// sourceProblemRow は設定画面に出す走査の問題。cache_meta に JSON で置く。
+// sourceProblemRow は設定画面に出すスキャンの問題。cache_meta に JSON で置く。
 //
-// Message は走査したときの言語の文（sdk.OpenSources が訳す）。その言語は cache_meta の
+// Message はスキャンしたときの言語の文（sdk.OpenSources が訳す）。その言語は cache_meta の
 // source_problems_language に並べて置き、設定画面の言語と違えば Message を出さない（renderConfigHTML）。
 // 問題は構築のたびに書き直すので、言語を変えた次の構築で新しい言語の文に揃う。
 type sourceProblemRow struct {
@@ -208,7 +208,7 @@ func (c *cache) loadSourceProblems() ([]sourceProblemRow, string) {
 	return rows, lang
 }
 
-// knownRepo は前回の走査で記録したリポジトリ。
+// knownRepo は前回のスキャンで記録したリポジトリ。
 type knownRepo struct {
 	ArchivePath string
 	GitDir      string
@@ -241,11 +241,11 @@ func (c *cache) loadKnownRepos() (map[string]knownRepo, error) {
 // build はキャッシュを最新にする。ビルダ以外から呼ばないこと。
 //
 // 手順:
-//  1. zip を列挙し、(zip, .git の場所) ごとの束にする
-//  2. 指定から外れた束のコミット参照を消し、どこにも無くなったコミットを消す
-//  3. 指紋が変わった束だけ読み直す（アーカイブは基本不変なので2回目以降はここで終わる）
+//  1. zip を列挙し、(zip, .git の場所) ごとにまとめる
+//  2. 指定から外れたリポジトリのコミット参照を消し、どこにも無くなったコミットを消す
+//  3. ハッシュ値が変わったリポジトリだけ読み直す（アーカイブの中身はふつう変わらないので2回目以降はここで終わる）
 func (c *cache) build(ctx context.Context, pluginDir string, config pluginConfig) error {
-	// 構築どうしだけを直列化する。読み取りは待たせない
+	// 構築どうしだけを1つずつ順に実行する。読み取りは待たせない
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
@@ -344,9 +344,9 @@ func (c *cache) removeRepos(removed []knownRepo) error {
 
 // assignRepNames は各コミットの rep 名を決め直す。
 //
-// 同じコミットが複数のリポジトリ（別の時期に固めた zip、改名前後の zip）に入っているとき、
-// **最新のコミットを持つリポジトリ**の名前を採る（同着なら zip のパス順）。
-// 改名したプロジェクトの共通の履歴は新しい名前の側に付き、古い zip にしか無いコミットは
+// 同じコミットが複数のリポジトリ（別の時期に固めた zip、リネーム前後の zip）に入っているとき、
+// **最新のコミットを持つリポジトリ**の名前を採る（同じ時刻なら zip のパス順）。
+// リネームしたプロジェクトの共通の履歴は新しい名前の側に付き、古い zip にしか無いコミットは
 // 古い名前のまま残る。zip を足しても外しても、この規則で決め直すので取り込み順に依らない。
 // アーカイブの日付ではなくコミットの日付で決めるのは、zip の mtime が同期で動くことがあり、
 // 中身から決まる値のほうが安定するため（後から固めた zip に古いコミットしか無いことはない）。
@@ -376,9 +376,9 @@ func (c *cache) deleteOrphanCommits() error {
 
 // ingestBundle は1リポジトリを読んでキャッシュへ入れる。1リポジトリ1トランザクション。
 //
-// 読めないリポジトリ（.git の上限超過・壊れた zip・go-git が開けない）は
-// エラーにせず repo 表に理由を残して次へ進む。1つの壊れた zip で全部を止めない。
-// 理由は設定画面に出るので、静かに0件になることはない。
+// 読めないリポジトリ（.git の上限超過・破損した zip・go-git が開けない）は
+// エラーにせず repo 表に理由を残して次へ進む。1つの破損した zip で全部を止めない。
+// 理由は設定画面に出るので、気づかないうちに0件になることはない。
 func (c *cache) ingestBundle(ctx context.Context, bundle repoBundle, maxGitDirBytes int64) error {
 	records, readErr := readRepoCommits(ctx, bundle, maxGitDirBytes)
 	if readErr != nil {
@@ -395,7 +395,7 @@ func (c *cache) ingestBundle(ctx context.Context, bundle repoBundle, maxGitDirBy
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// 読み直しなので、この束の古い参照は先に消す
+	// 読み直しなので、このリポジトリの古い参照は先に消す
 	if _, err := tx.Exec(`DELETE FROM commit_repo WHERE archive_path = ? AND git_dir = ?`, bundle.ArchivePath, bundle.GitDir); err != nil {
 		return fmt.Errorf("error at delete commit_repo: %w", err)
 	}

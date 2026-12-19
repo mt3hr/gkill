@@ -29,9 +29,9 @@ export function useKyouListView(options: {
     // ── Business logic ──
     /**
      * 行にrelated_timeを出すか。
-     * Mi板で開始・終了・制限のいずれかを含めているとき、作成射影の行では
+     * Miボードで開始・終了・制限のいずれかを含めているとき、作成の行では
      * 各Viewが自前で日時を出すのでヘッダのrelated_timeは伏せる。
-     * MiReKyouはmirekyou_*、Miはmi_*で来るのでどちらも同じ射影として扱う。
+     * MiReKyouはmirekyou_*、Miはmi_*で来るのでどちらも同じ種類の行として扱う。
      */
     function should_show_related_time(kyou: Kyou): boolean {
         const is_create_projection = kyou.data_type === 'mi_create' || kyou.data_type === 'mirekyou_create'
@@ -41,11 +41,11 @@ export function useKyouListView(options: {
 
     // ── Watchers ──
     // 3つの監視元は**1つの watch にまとめること**。
-    // 別々に張ると、新しい検索が同じtickで3つとも変える(query差し替え・配列差し替え・長さ変化)ので、
+    // 別々に登録すると、新しい検索が同じtickで3つとも変える(query差し替え・配列差し替え・長さ変化)ので、
     // 画像モードのグリッド組み直しが1回の検索で2〜3回走る。
     // 複数ソースの watch なら Vue が1tickにつき1回へまとめてくれる。
     //
-    // 参照監視だけだと、in-placeのsplice(削除・追加時の局所挿入・mi板のD&D)で
+    // 参照監視だけだと、in-placeのsplice(削除・追加時の1件だけの挿入・miボードのD&D)で
     // 画像モードのグリッドが作り直されない。deep監視は数十万件になるので使えないため長さも見る
     watch([
         () => props.query,
@@ -73,9 +73,9 @@ export function useKyouListView(options: {
     }
 
     async function update_match_kyous_for_image(): Promise<void> {
-        // 全件を舐めて行に詰め直すので、生の配列を読む。
+        // 全件を調べて行に分け直すので、元の配列を読む。
         // deepなref配下のリアクティブProxy越しに読むと1要素ごとにProxyを確保する。
-        // 詰める先(match_kyous_for_image)はリアクティブのままなので描画は追随する。
+        // 詰める先(match_kyous_for_image)はリアクティブのままなので描画も更新される。
         const raw_matched_kyous = props.matched_kyous ? toRaw(props.matched_kyous) : null
         const column_number = props.application_config.rykv_image_list_column_number.valueOf()
         const match_kyous_for_image_result = new Array<Array<Kyou>>()
@@ -130,7 +130,7 @@ export function useKyouListView(options: {
         const kyou_list_view_element = document.getElementById(target_element_id)
         const virtual_scroll_container = kyou_list_view_element?.querySelector(".v-virtual-scroll__container")
         const scroll_height = virtual_scroll_container?.scrollHeight ?? kyou_list_view_element?.scrollHeight
-        // 要素がまだ無い/描画前(高さ0)/目標に届かない間は少し待って引き直す。
+        // 要素がまだ無い/描画前(高さ0)/目標に届かない間は少し待って取り直す。
         // ただし上限まで。以前は打ち切りが無く、別条件の再検索で件数が減った列へ
         // 保存済みスクロール位置を復元するケースなどで成立し得ない条件を永久に待っていた
         if (!kyou_list_view_element || !scroll_height || scroll_height < scroll_top) {
@@ -152,13 +152,13 @@ export function useKyouListView(options: {
     }
 
     async function scroll_to_kyou(kyou: Kyou): Promise<boolean> {
-        // 行クリックのたびに全件を舐めるので、生の配列を読む。
+        // 行クリックのたびに全件を調べるので、元の配列を読む。
         // deepなref配下のリアクティブProxy越しに読むと1要素ごとに track と toReactive が走り、
-        // 要素ぶんのProxyを確保する(数十万件の列では効く)。読み取りだけなので意味論は変わらない。
+        // 要素ぶんのProxyを確保する(数十万件の列では影響が大きい)。読み取りだけなので結果は変わらない。
         //
         // 二分探索にはしない: 単調なのはrykv(related_time降順)だけで、mi列は
-        // 射影時刻の昇順＋未設定が末尾(compare_kyou_for_query)なので分岐が要り、
-        // 間違えると黙って違う場所へスクロールする。
+        // 行の種類ごとの時刻の昇順＋未設定が末尾(compare_kyou_for_query)なので分岐が要り、
+        // 間違えるとエラーも出ずに違う場所へスクロールする。
         const raw_matched_kyous = toRaw(props.matched_kyous)
         let index = -1;
         for (let i = 0; i < raw_matched_kyous.length; i++) {
@@ -178,17 +178,17 @@ export function useKyouListView(options: {
     }
 
     async function scroll_to_time(time: Date): Promise<boolean> {
-        // scroll_to_kyou と同じ理由で生の配列を読む(こちらはフォーカス時刻が変わるたびに走る)。
+        // scroll_to_kyou と同じ理由で元の配列を読む(こちらはフォーカス時刻が変わるたびに実行される)。
         // 二分探索にしないのも scroll_to_kyou と同じ ―― mi列は単調でないので
-        // 分岐を間違えると黙って違う場所へ飛ぶ。
+        // 分岐を間違えるとエラーも出ずに違う場所へ移動する。
         const raw_matched_kyous = toRaw(props.matched_kyous)
         let index = -1;
         if (props.query.for_mi) {
             // mi列はソート基準時刻の昇順＋未設定(末尾)。
-            // 「ソート基準時刻を持つ行のうち最初に related_time >= time を満たす行」へ寄せる。
+            // 「ソート基準時刻を持つ行のうち最初に related_time >= time を満たす行」の位置に合わせる。
             // 未設定セグメントの行は related_time が作成日時なので飛ばす。
             // 「ソート基準時刻を持つか」の判定は kyou-local-insert.ts の
-            // has_mi_sort_key を共有する(判定を書き写して二重管理にしない)。
+            // has_mi_sort_key を共有する(判定をコピーして二重管理にしない)。
             for (let i = 0; i < raw_matched_kyous.length; i++) {
                 const kyou = raw_matched_kyous[i]
                 if (!has_mi_sort_key(kyou, props.query.mi_sort_type)) {
@@ -222,7 +222,7 @@ export function useKyouListView(options: {
     function set_loading(loading: boolean): void {
         is_loading.value = loading
         if (loading) {
-            // 再検索中は「読み込み済み」を倒す。列は検索で再マウントされないので、
+            // 再検索中は「読み込み済み」を false にする。列は検索で再マウントされないので、
             // ここで戻さないと空にした直後のリストが「該当なし」と誤表示される
             has_loaded.value = false
         } else {

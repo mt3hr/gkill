@@ -49,17 +49,17 @@ const (
 
 // サブエージェントの扱い。
 const (
-	subagentModeFold    = "fold"     // 親の応答に畳み込む(既定)
+	subagentModeFold    = "fold"     // 親の応答にまとめる(デフォルト)
 	subagentModeOwnKyou = "own_kyou" // 独立したKyouにする
 )
 
-// maxThreadDepth は親をたどる上限。循環と、壊れたログでの無限ループを防ぐ。
+// maxThreadDepth は親をたどる上限。循環と、不正なログでの無限ループを防ぐ。
 const maxThreadDepth = 8
 
-// threadGroup は1つのルートスレッドと、そこにぶら下がるサブエージェントの束。
+// threadGroup は1つのルートスレッドと、そこに属するサブエージェントのまとまり。
 type threadGroup struct {
 	RootID string
-	// Files はスレッドID -> ファイルの素性。ルート自身も含む。
+	// Files はスレッドID -> ファイルの情報。ルート自身も含む。
 	Files map[string]scannedFile
 	// Items はスレッドID -> Seq昇順の要素列。
 	Items map[string][]threadItem
@@ -71,7 +71,7 @@ type threadGroup struct {
 
 // rootOf は親をたどってルートスレッドを返す。
 //
-// 親のファイルが手元に無い子は自分自身がルートになる。
+// 親のファイルが見つからない子は自分自身がルートになる。
 // そうしないと「親を消したせいでサブエージェントの記録が丸ごと消える」ことになる。
 func rootOf(threadID string, parents map[string]string, known map[string]struct{}) string {
 	current := threadID
@@ -334,9 +334,9 @@ func (r *runBuilder) addNotice(text string) {
 	r.blocks = append(r.blocks, turnItem{Kind: blockNotice, Text: text})
 }
 
-// attachAgent はサブエージェントを、それを起こしたツール呼び出しにぶら下げる。
+// attachAgent はサブエージェントを、それを起動したツール呼び出しに関連付ける。
 //
-// 突き合わせは call_id。見つからなければ独立したブロックとして置く ――
+// 対応付けは call_id で行う。見つからなければ独立したブロックとして置く ――
 // 実データでは sub_agent_activity(started) の数に対しロールアウトファイルは
 // その2割ほどしかなく、親だけ残っている子が普通にあるので、この経路は必ず要る。
 func (r *runBuilder) attachAgent(callID string, agent *subAgent) {
@@ -365,7 +365,7 @@ func (r *runBuilder) build() (message, bool) {
 	return r.message, true
 }
 
-// buildSubAgent は子スレッドを、親に畳み込む形へまとめる。
+// buildSubAgent は子スレッドを、親の応答に入れる形にまとめる。
 func buildSubAgent(threadID string, group threadGroup, depth int) *subAgent {
 	if depth >= maxThreadDepth {
 		return nil
@@ -425,7 +425,7 @@ func buildSubAgent(threadID string, group threadGroup, depth int) *subAgent {
 
 // maxSearchTextBytes は1Kyouぶんの検索用テキストの上限。
 //
-// 実データではまれに数MBに達するKyouがあり(サブエージェントを何本も畳み込んだ回)、
+// 実データではまれに数MBに達するKyouがあり(サブエージェントを何本もまとめた回)、
 // 上限が無いと単語検索のたびにその1行を読むことになる。
 // 打ち切っても50万文字ぶんは引けるので実用上は困らない。
 const maxSearchTextBytes = 512 * 1024
@@ -435,7 +435,7 @@ const maxSearchTextBytes = 512 * 1024
 // ツールの「実行結果」は入れない。それが実データのバイトの9割超で、
 // 入れるとキャッシュが実ログと同じ大きさになる。
 // スレッド名も入れない —— session_index.jsonl は名前が付くたびに書き換わるので、
-// 焼き込むと畳み直しが要る。照合時に別カラムと連結する。
+// 埋め込むと再集計が要る。検索時に別カラムと連結する。
 func searchTextOf(m message) string {
 	builder := &boundedBuilder{limit: maxSearchTextBytes}
 
@@ -455,7 +455,7 @@ func searchTextOf(m message) string {
 	return builder.String()
 }
 
-// boundedBuilder は上限に達したら黙って書き捨てる文字列ビルダ。
+// boundedBuilder は上限に達したらエラーを出さずに残りを捨てる文字列ビルダ。
 type boundedBuilder struct {
 	builder strings.Builder
 	limit   int
@@ -512,9 +512,9 @@ func writeAgent(builder *boundedBuilder, agent *subAgent, depth int) {
 // kyouIDOf は Kyou の ID を作る。
 //
 // ロールアウトは追記のみなので、スレッド内でのロール別連番は安定している。
-// 同じセッションを2箇所(実ログと集約コピー)から拾っても同じIDになるので重複しない。
+// 同じセッションを2箇所(実ログと集約コピー)から取り込んでも同じIDになるので重複しない。
 //
-// 追記のみの前提が破れた(過去の行が消された)場合、それ以降のKyouは別IDになる。
+// 追記のみの前提が崩れた(過去の行が消された)場合、それ以降のKyouは別IDになる。
 // 検出は cache 側の thread_state(前回のサイズ)で行い、自動修復はしない。
 // どうしても耐える必要が出たら turn_id を混ぜる形へ移行できるが、
 // そのときは一度だけ全KyouのIDが変わる。

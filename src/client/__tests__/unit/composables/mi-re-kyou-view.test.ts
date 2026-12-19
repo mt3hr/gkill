@@ -14,7 +14,7 @@ import { makeKyou, makeKyouWithKmemo, makeMiReKyou } from '../../helpers/factory
 
 const noop_emits = (() => { }) as unknown as KyouViewEmits
 
-/** get_kyou が返す Kyou。本番は GkillAPI が Kyou のインスタンスに詰め直すのでメソッドが生えている */
+/** get_kyou が返す Kyou。本番は GkillAPI が Kyou のインスタンスに詰め直すのでメソッドを持っている */
 function makeTargetKyou(content = '参照先のメモ') {
     return {
         ...makeKyouWithKmemo(content),
@@ -105,9 +105,9 @@ describe('useMiReKyouView target_summary', () => {
         expect(target_summary.value).not.toBe('参照先のメモ')
     })
 
-    test('参照先がReKyouならもう1段たどって本文を出す', async () => {
+    test('参照先がReKyouならもう1階層たどって本文を出す', async () => {
         // リポストをタスク化した場合。attached_kyou は load_typed_datas では埋まらないので
-        // get_kyou_content_text が target_id を引き直して解決する
+        // get_kyou_content_text が target_id を取得し直して解決する
         const nested = makeTargetKyou('リポストの中身')
         const rekyou_target = {
             ...makeKyou({ data_type: 'rekyou' }),
@@ -131,7 +131,7 @@ describe('useMiReKyouView target_summary', () => {
         expect(target_summary.value).toBe('リポストの中身')
     })
 
-    test('一覧の行では参照先の解決を1段までにする', async () => {
+    test('一覧の行では参照先の解決を1階層までにする', async () => {
         // 行ごとに直列リクエストが伸びないようにする（max_lazy_depth: 1）
         const rekyou_target = {
             ...makeKyou({ data_type: 'rekyou' }),
@@ -153,7 +153,7 @@ describe('useMiReKyouView target_summary', () => {
 
         await flush()
 
-        // MiReKyouの参照先 + 1段だけ。deeper-target までは引かない
+        // MiReKyouの参照先 + 1階層だけ。deeper-target までは取得しない
         expect(props.gkill_api.get_kyou).toHaveBeenCalledTimes(2)
         expect(props.gkill_api.get_kyou).not.toHaveBeenCalledWith(
             expect.objectContaining({ id: 'deeper-target' }),
@@ -190,8 +190,8 @@ describe('useMiReKyouView 参照先が見つからないときのエラー', () 
     })
 })
 
-describe('useMiReKyouView 参照先の引き直し', () => {
-    test('参照先が同じなら引き直さない (仮想スクロールの行使い回し)', async () => {
+describe('useMiReKyouView 参照先の再取得', () => {
+    test('参照先が同じなら取得し直さない (仮想スクロールの行使い回し)', async () => {
         const props = createProps()
         const { get_target_kyou } = useMiReKyouView({ props, emits: noop_emits })
 
@@ -203,8 +203,8 @@ describe('useMiReKyouView 参照先の引き直し', () => {
     })
 
     // 参照先にタグが付いても、MiReKyou側のupdate_timeも参照先のupdate_timeも動かない。
-    // ローカルには「古くなった」を判定する材料が無いので、通知を受けて明示的に引き直すしかない
-    test('参照先の requested_reload_kyou を受けたら使い回しガードを越えて引き直す', async () => {
+    // ローカルには「古くなった」を判定する材料が無いので、通知を受けて明示的に取得し直すしかない
+    test('参照先の requested_reload_kyou を受けたら使い回しガードを越えて取得し直す', async () => {
         const props = createProps()
         const { crudRelayHandlers } = useMiReKyouView({ props, emits: noop_emits })
 
@@ -217,7 +217,7 @@ describe('useMiReKyouView 参照先の引き直し', () => {
         expect(props.gkill_api.get_kyou).toHaveBeenCalledTimes(2)
     })
 
-    test('別のKyouの requested_reload_kyou では引き直さない', async () => {
+    test('別のKyouの requested_reload_kyou では取得し直さない', async () => {
         const props = createProps()
         const { crudRelayHandlers } = useMiReKyouView({ props, emits: noop_emits })
 
@@ -228,7 +228,7 @@ describe('useMiReKyouView 参照先の引き直し', () => {
         expect(props.gkill_api.get_kyou).toHaveBeenCalledTimes(1)
     })
 
-    test('参照先の updated_kyou でも引き直す', async () => {
+    test('参照先の updated_kyou でも取得し直す', async () => {
         const props = createProps()
         const { crudRelayHandlers } = useMiReKyouView({ props, emits: noop_emits })
 
@@ -279,7 +279,7 @@ describe('useMiReKyouView 参照先なしの終端状態', () => {
 
         expect(props.gkill_api.get_kyou).not.toHaveBeenCalled()
         expect(is_target_not_found.value).toBe(true)
-        // compactの行は入れ子のKyouViewを持たないので、サマリも「取得中」から落としておく
+        // compactの行は入れ子のKyouViewを持たないので、サマリも「取得中」のままにしない
         expect(target_summary.value).not.toBe('取得中')
     })
 })
@@ -318,7 +318,7 @@ describe('useMiReKyouView primary_time', () => {
 })
 
 describe('useMiReKyouView その他', () => {
-    test('参照先が同じなら引き直さない (仮想スクロールの行使い回し)', async () => {
+    test('参照先が同じなら取得し直さない (仮想スクロールの行使い回し)', async () => {
         const props = createProps()
         const { get_target_kyou } = useMiReKyouView({ props, emits: noop_emits })
 
@@ -329,7 +329,7 @@ describe('useMiReKyouView その他', () => {
         expect(props.gkill_api.get_kyou).toHaveBeenCalledTimes(1)
     })
 
-    test('ドラッグのペイロードは gkill_mi_re_kyou キーで渡す (板間ドロップが依存)', () => {
+    test('ドラッグのペイロードは gkill_mi_re_kyou キーで渡す (ボード間ドロップが依存)', () => {
         const props = createProps()
         const { onDragStart } = useMiReKyouView({ props, emits: noop_emits })
 

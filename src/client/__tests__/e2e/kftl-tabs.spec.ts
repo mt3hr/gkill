@@ -7,7 +7,7 @@ import { dismissFloatingDialogs, makeUniqueLabel } from './crud-helpers'
  * メモ帳のタブ。
  *
  * タブの状態は localStorage（キー `kftl_tabs`）に入る。Playwright は
- * storageState をコンテキスト生成時に流し込むだけなので、テストごとに
+ * storageState をコンテキスト生成時に設定するだけなので、テストごとに
  * 「タブ1枚・中身なし」から始まる。
  */
 
@@ -76,7 +76,7 @@ test.describe('KFTL Tabs', () => {
   })
 
   // タブ列はタイトル行に同居させている。title_height が実寸より大きいと、
-  // タイトルとテキストエリアのあいだに何も無い帯ができる
+  // タイトルとテキストエリアのあいだに何も無い余白ができる
   test('タイトル行とテキストエリアのあいだに余白ができない', async ({ page }) => {
     await openKftl(page)
 
@@ -88,7 +88,7 @@ test.describe('KFTL Tabs', () => {
     expect(textarea_box).not.toBeNull()
 
     const gap = textarea_box!.y - (title_box!.y + title_box!.height)
-    expect(gap, 'タイトルとテキストエリアのあいだに帯ができている').toBeLessThanOrEqual(8)
+    expect(gap, 'タイトルとテキストエリアのあいだに余白ができている').toBeLessThanOrEqual(8)
     expect(title_box!.height - tabs_box!.height, 'タイトル行がタブ列より背が高すぎる').toBeLessThanOrEqual(8)
   })
 
@@ -151,8 +151,8 @@ test.describe('KFTL Tabs', () => {
   // 保存マーカー（「！」だけの行）で終わる本文を打つと、保存ボタンを押さなくても送信される。
   //
   // マーカーの部分は `fill()` ではなく実際の打鍵で入れること。`fill()` の合成 input は
-  // Vue の v-model 側だけが先に走り、`@input`（＝自動送信の印を立てる onTextAreaInput）が
-  // watch より後に着地するので、利用者の打鍵を再現できない
+  // Vue の v-model 側だけが先に走り、`@input`（＝自動送信のフラグを立てる onTextAreaInput）が
+  // watch より後に届くので、利用者の打鍵を再現できない
   test('保存マーカーで終わる本文を打つと自動で保存される', async ({ page }) => {
     await openKftl(page)
 
@@ -173,10 +173,10 @@ test.describe('KFTL Tabs', () => {
 
   // 利用者の報告の再現。`ーち` だけ書いて「！」で保存すると、2026-09-15 の Go 一本化から
   // 200「保存しました」でタブが閉じ、何も書かれなかった。サーバの generateKFTLLines がマーカー行を
-  // 「次の行」に数えていて、`ーち` の requireNextLineText を素通りしていた（ADR-0508）。
+  // 「次の行」に数えていて、`ーち` の requireNextLineText を通過していた（ADR-0508）。
   // 旧 Web は「内容がない打刻の保存がスキップされました」で止めていたので、その振る舞いへ戻す:
   // 行別のエラーが出て、本文（マーカーを除く）が残り、タブは閉じない
-  test('接頭辞だけの行を保存マーカーで保存するとエラーになり、タブは閉じない', async ({ page }) => {
+  test('プレフィックスだけの行を保存マーカーで保存するとエラーになり、タブは閉じない', async ({ page }) => {
     await openKftl(page)
 
     const textarea = page.locator(TEXT_AREA)
@@ -195,10 +195,10 @@ test.describe('KFTL Tabs', () => {
   // バックスペースを押すと走る」と報告された形。
   //
   // IMEでは「変換の確定」と「改行」が別のEnterになる。確定は compositionend 経由で
-  // Vue が合成した input として着地するので、DOMイベントの並びが素の打鍵と変わる。
+  // Vue が合成した input として届くので、DOMイベントの並びが通常の打鍵と変わる。
   // このとき**同じ input イベントのリスナーとリスナーの間でマイクロタスクが走る**ため、
   // Vue の post flush（本文の watch）が `@input` ハンドラより先に新しい本文を観測する。
-  // 判定や基準を watch 側に置いていると、ここで黙って落ちる。
+  // 判定や基準を watch 側に置いていると、ここでエラーも出ずに保存されなくなる。
   //
   // `pressSequentially` では再現しない（打鍵ごとにイベントループが回るので中間の
   // 本文を必ず観測してしまう）。CDPで実際にIME合成を起こすこと。

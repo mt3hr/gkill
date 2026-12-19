@@ -1,6 +1,6 @@
 'use strict'
 
-// 検索条件の効かせ方。and / or は「全て」と「いずれか」、semantic は意味検索（キーワード欄だけ）
+// 検索条件の組み合わせ方。and / or は「全て」と「いずれか」、semantic は意味検索（キーワード欄だけ）
 export type SearchLogic = 'and' | 'or' | 'semantic'
 
 export interface SearchLogicToggleProps {

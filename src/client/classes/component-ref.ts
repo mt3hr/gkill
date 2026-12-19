@@ -7,9 +7,9 @@
  * それを避けるためにこの形にしている。
  *
  * **`src/client` の製品コードに残っている `any` はこの1つだけ。**
- * ほかは `unknown` + 絞り込み、または `as unknown as 具体型` へ寄せてある
+ * ほかは `unknown` + 絞り込み、または `as unknown as 具体型` に書き換えてある
  * （`@typescript-eslint/no-explicit-any` は error 指定で、抑制はここにしか無い）。
- * 新しく `any` を足したくなったら、まずここへ寄せられないかを考えること。
+ * 新しく `any` を足したくなったら、まずこの型で済まないかを考えること。
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ComponentRef = Record<string, any>

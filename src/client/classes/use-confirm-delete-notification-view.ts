@@ -44,7 +44,7 @@ export function useConfirmDeleteNotificationView(options: {
             updated_notification.update_time = new Date(Date.now())
             updated_notification.update_user = props.application_config.user_id
 
-            // 更新リクエストを飛ばす
+            // 更新リクエストを送る
             await delete_gkill_kyou_cache(updated_notification.id)
             await delete_gkill_kyou_cache(updated_notification.target_id)
             const req = new UpdateNotificationRequest()

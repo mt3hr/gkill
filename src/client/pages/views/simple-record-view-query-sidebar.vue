@@ -1,6 +1,6 @@
 <template>
     <!-- 記録ビューの検索条件。ワード・記録分類・タグだけ。見た目は rykv のサイドバーの同じ節に揃えるが、
-         部品は別物（rykv のサイドバーは列の機構と話す。こちらは条件を丸ごと上げるだけ） -->
+         部品は別物（rykv のサイドバーは列の処理とやり取りする。こちらは条件を丸ごと emit するだけ） -->
     <div class="simple_record_view_query_sidebar">
         <div class="simple_record_view_sidebar_body">
             <!-- ワード（rykv の keyword-query.vue と同じ並び。AND / OR の切替は持たない ―― 全部を含む） -->
@@ -69,7 +69,7 @@
                     ref="foldable_struct_tags" />
             </table>
         </div>
-        <!-- 下端の「検索 / クリア」（rykv の sidebar-header.vue と同じ部品と同じ帯） -->
+        <!-- 下端の「検索 / クリア」（rykv の sidebar-header.vue と同じ部品と同じバー） -->
         <v-card class="simple_record_view_sidebar_footer pa-0 ma-0" :height="footer_height">
             <v-row class="py-0 my-0 simple_record_view_sidebar_footer_row">
                 <v-col cols="auto" class="py-0 my-0">
@@ -149,7 +149,7 @@ defineExpose({ current_condition })
     overflow-y: auto;
 }
 
-/* rykv のサイドバーの「検索 / クリア」の帯（rykv-query-editor-side-bar.vue の .sidebar_header_wrap）と同じ見た目 */
+/* rykv のサイドバーの「検索 / クリア」のバー（rykv-query-editor-side-bar.vue の .sidebar_header_wrap）と同じ見た目 */
 .simple_record_view_sidebar_footer {
     flex: none;
     border-top: solid 2px #2672ed;

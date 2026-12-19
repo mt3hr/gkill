@@ -10,12 +10,12 @@ import { generate_nlog_block_next_constructor, type KFTLNlogBlock } from './kftl
 /**
  * 支出ブロックの中の関連時刻行。
  *
- * 付け先は直前の支払いではなくブロックで、ブロックの中のどこに書いても全支払いに効く。
+ * 付け先は直前の支払いではなくブロックで、ブロックの中のどこに書いても全支払いに適用される。
  * 支払いは1組ずつ別のリクエストになったが、関連時刻だけは「その買い物をした時刻」なので
  * ブロック単位のままにしている。
  *
  * リクエストの実行は行の解釈が全部終わったあとなので、ブロックのどの位置に書いても
- * (自分より前に作られた支払いにも)効く。
+ * (自分より前に作られた支払いにも)適用される。
  */
 export class KFTLNlogRelatedTimeStatementLine extends KFTLStatementLine {
 

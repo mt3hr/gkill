@@ -51,7 +51,7 @@ func extractPluginDir(args []string) string {
 
 func main() {
 	// manifest.json の出力だけして終わる。sdk.Run より前に処理する
-	// (sdk.Run の flag.Parse は知らないフラグを受け取るとエラー終了するため)
+	// (sdk.Run の flag.Parse は未定義のフラグを受け取るとエラー終了するため)
 	if slices.Contains(os.Args[1:], "--gkill-print-manifest") {
 		if _, err := os.Stdout.Write(manifestJSON); err != nil {
 			sdk.LogError("error at write manifest.json to stdout: %v", err)
@@ -60,7 +60,7 @@ func main() {
 		return
 	}
 
-	// 既定の config.json の出力だけして終わる。配置スクリプトが用意できるようにするため。
+	// デフォルトの config.json の出力だけして終わる。配置スクリプトが用意できるようにするため。
 	// 通常はプラグイン起動時に自動生成されるので、これを使う必要はない。
 	if slices.Contains(os.Args[1:], "--gkill-print-config") {
 		if err := printDefaultConfig(); err != nil {
@@ -77,19 +77,19 @@ func main() {
 		RepName:          repName,
 		NewDefaultConfig: defaultConfig,
 
-		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
+		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起動せず、同期で1周する。
 		BuildCache: func(_ context.Context, cfg sdk.Config) error {
 			return buildOnce(pluginDir, configOf(pluginDir, cfg))
 		},
 
-		// ハンドラは全部「ビルダを起こして、今キャッシュにあるぶんを即返す」。
+		// ハンドラは全部「ビルダを起動して、今キャッシュにあるぶんを即返す」。
 		// 初回が空なのは仕様。取り込みはバックグラウンドで進む。
 		FindKyous: func(_ context.Context, q sdk.Query, cfg sdk.Config) ([]sdk.Kyou, error) {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
-			// 単語で絞るなら LIMIT を SQL へ押し込まない。
-			// 絞る前に切ると、後段のフィルタで落ちたぶん取りこぼす。
+			// 単語で絞るなら LIMIT を SQL に付けない。
+			// 絞る前に切ると、後の絞り込みで除外されたぶん件数が足りなくなる。
 			matcher := q.Matcher()
 			rows, err := globalCache.QueryKyous(pluginDir, q.CalendarStartTime, q.CalendarEndTime, q.Limit, matcher.HasWords(), q.IDs)
 			if err != nil {
@@ -99,7 +99,7 @@ func main() {
 			return kyousOfRows(rows, q), nil
 		},
 
-		// SDKの既定実装は FindKyous を全件やり直して線形探索するので必ず自前で持つ。
+		// SDKのデフォルト実装は FindKyous を全件やり直して線形探索するので必ず自前で持つ。
 		// 一覧は行数ぶんこれを呼ぶ。
 		GetKyou: func(_ context.Context, id string, cfg sdk.Config) (*sdk.Kyou, error) {
 			rememberConfig(cfg)
@@ -125,7 +125,7 @@ func main() {
 			return renderMessageHTML(built, lang), nil
 		},
 
-		// ここでファイルを走査してはいけない。IsAlive(5秒)と同じスロットに並ぶ。
+		// ここでファイルをスキャンしてはいけない。IsAlive(5秒)と同じスロットに並ぶ。
 		GetConfigHTML: func(_ context.Context, cfg sdk.Config) (string, error) {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
@@ -141,7 +141,7 @@ func main() {
 			}
 			if v, ok := form[configKeySourceDirs]; ok {
 				// 設定画面のテキストエリアは1行1指定。config.json には配列で書き戻す
-				// (1行の文字列でも ParseSourcePatterns は読めるが、配列のほうが手で編集しやすい)。
+				// (1行の文字列でも ParseSourcePatterns は読めるが、配列のほうが手動で編集しやすい)。
 				cfg[configKeySourceDirs] = splitSourceDirsForm(v)
 			}
 			if v, ok := form[configKeySubagentMode]; ok {
@@ -155,7 +155,7 @@ func main() {
 				cfg = sdk.ApplyLanguage(cfg, lang)
 			}
 			rememberConfig(cfg)
-			// 対象から外れたファイルは、次の走査で「消えたファイル」として
+			// 対象から外れたファイルは、次のスキャンで「消えたファイル」として
 			// 自動的にキャッシュから削除される
 			globalBuilder.Kick()
 			return cfg, nil
@@ -166,7 +166,7 @@ func main() {
 // kyousOfRows はキャッシュの行をワードで絞って Kyou にする。
 //
 // ワード判定は SDK に任せる（gkill 本体は再判定しないので、ここが唯一の判定）。
-// 対象は search_text とスレッド名（スレッド名は search_text に焼いていないので照合時に連結する）。
+// 対象は search_text とスレッド名（スレッド名は search_text に埋め込んでいないので検索時に連結する）。
 // LIMIT は絞った後に掛ける。
 func kyousOfRows(rows []kyouRow, q sdk.Query) []sdk.Kyou {
 	matcher := q.Matcher()

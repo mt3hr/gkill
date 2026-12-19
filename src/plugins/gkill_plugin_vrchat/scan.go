@@ -14,7 +14,7 @@ import (
 // logFileNamePattern は VRChat の出力ログのファイル名。output_log_<起動日時>.txt
 var logFileNamePattern = regexp.MustCompile(`^output_log_.*\.txt$`)
 
-// scannedFile は走査で見つけた1ファイル。
+// scannedFile はスキャンで見つけた1ファイル。
 type scannedFile struct {
 	Path      string
 	MtimeUnix int64
@@ -28,7 +28,7 @@ func expandPatterns(patterns []string) sdk.ExpandedSource {
 	return sdk.ExpandSourcePatterns(patterns)
 }
 
-// defaultSourcePatterns は source_dirs が空のときに見る場所（VRChat の既定の書き出し先）。
+// defaultSourcePatterns は source_dirs が空のときに見る場所（VRChat のデフォルトの書き出し先）。
 func defaultSourcePatterns() []string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -68,11 +68,11 @@ func scanSources(src sdk.ExpandedSource) ([]scannedFile, error) {
 	for _, dir := range src.Dirs {
 		err := filepath.WalkDir(dir, func(walkPath string, entry fs.DirEntry, err error) error {
 			if err != nil {
-				// 途中の1ディレクトリが読めなくても走査は続ける
+				// 途中の1ディレクトリが読めなくてもスキャンは続ける
 				return nil
 			}
 			if entry.IsDir() {
-				// ログの保管先は辿らない（写しは PrepareSources が src.Files で渡す。ADR-0324）
+				// ログの保管先は辿らない（コピーは PrepareSources が src.Files で渡す。ADR-0324）
 				if src.ShouldSkipDir(walkPath) {
 					return filepath.SkipDir
 				}

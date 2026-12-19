@@ -68,7 +68,7 @@ func TestParseTimelineEdits(t *testing.T) {
 		}
 	}
 	if positions != 2 {
-		t.Errorf("測位の点 = %d, want 2（wifiScan と activityRecord を拾っている）", positions)
+		t.Errorf("位置情報の点 = %d, want 2（wifiScan と activityRecord を取り込んでいる）", positions)
 	}
 	if visits != 1 {
 		t.Errorf("滞在地の点 = %d, want 1", visits)
@@ -123,7 +123,7 @@ func TestParseDegreePoint(t *testing.T) {
 		{"35.1234000°, 139.1234000°", 35.1234, 139.1234, true},
 		{"35.1234000°,139.1234000°", 35.1234, 139.1234, true},
 		{"-35.1234000°, -139.1234000°", -35.1234, -139.1234, true},
-		{"壊れている", 0, 0, false},
+		{"正しくない形式", 0, 0, false},
 		{"", 0, 0, false},
 	}
 	for _, c := range cases {
@@ -169,7 +169,7 @@ func TestParseRecordsJSON(t *testing.T) {
 }
 
 // TestParseFitbitGPSCSV は、2重に書き出された行が両方 rawPoint になることを確認する。
-// 重複除去は読み出し時に行うので、ここでは落とさない。
+// 重複除去は読み出し時に行うので、ここでは除外しない。
 func TestParseFitbitGPSCSV(t *testing.T) {
 	points, err := parseFitbitGPSCSV(testEntry(t, "gps_location_2024-01-15.csv"))
 	if err != nil {
@@ -191,15 +191,15 @@ func TestParseFitbitGPSCSV(t *testing.T) {
 func TestDegreeToE7RoundTrip(t *testing.T) {
 	for _, degree := range []float64{35.1234567, -35.1234567, 139.1234567, 0} {
 		if got := e7ToDegree(degreeToE7(degree)); got != degree {
-			t.Errorf("往復 %v → %v", degree, got)
+			t.Errorf("変換して戻した結果 %v → %v", degree, got)
 		}
 	}
 }
 
-// TestOpenSources_DetectsByContent は、走査が中身で形式を判定することを確認する。
+// TestOpenSources_DetectsByContent は、スキャンが中身で形式を判定することを確認する。
 //
 // 位置情報ではないファイルも Format="" として扱う。
-// 呼び出し側がこれも覚えることで、次の走査で先頭を読み直さずに済む。
+// 呼び出し側がこれも覚えることで、次のスキャンで先頭を読み直さずに済む。
 func TestOpenSources_DetectsByContent(t *testing.T) {
 	names := []string{}
 	dirEntries, err := os.ReadDir(testDataDir)
@@ -233,7 +233,7 @@ func TestOpenSources_DetectsByContent(t *testing.T) {
 			t.Errorf("%s = %d件, want 1", formatID, byFormat[formatID])
 		}
 	}
-	// not_location.json だけ。not_location.csv は gps_location で始まらないので走査が拾わない
+	// not_location.json だけ。not_location.csv は gps_location で始まらないのでスキャンが取り込まない
 	if byFormat[""] != 1 {
 		t.Errorf("位置情報ではないファイル = %d件, want 1", byFormat[""])
 	}
@@ -242,7 +242,7 @@ func TestOpenSources_DetectsByContent(t *testing.T) {
 // TestRefresh_ReusesKnownClassification は、変化していないエントリの
 // 形式判定をやり直さないことを確認する。
 //
-// これが効かないと、走査のたびに全エントリの先頭64KBを伸長することになり、
+// これが働かないと、スキャンのたびに全エントリの先頭64KBを伸長することになり、
 // Takeout 全体では毎回1分以上かかる（実測）。
 func TestRefresh_ReusesKnownClassification(t *testing.T) {
 	sourceDir := copyTestData(t, "gps_location_2024-01-15.csv", "not_location.json")
@@ -254,8 +254,8 @@ func TestRefresh_ReusesKnownClassification(t *testing.T) {
 		t.Fatalf("refresh: %v", err)
 	}
 
-	// 覚えている形式をわざと嘘にしておく。
-	// 読み直していれば正しい形式に戻るし、再利用していれば嘘のまま残る。
+	// 覚えている形式をわざと違うものにしておく。
+	// 読み直していれば正しい形式に戻るし、再利用していれば違う形式のまま残る。
 	if _, err := c.db.Exec(`UPDATE file_cache SET format = 'sentinel'`); err != nil {
 		t.Fatalf("poison file_cache: %v", err)
 	}

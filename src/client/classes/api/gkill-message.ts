@@ -6,7 +6,7 @@ export class GkillMessage {
 
     message: string
 
-    // "info"（既定。数秒で消える）か "warning"（成功はしたが対処が要る。閉じるまで残す）
+    // "info"（デフォルト。数秒で消える）か "warning"（成功はしたが対処が必要。閉じるまで残す）
     level: string
 
     show_keep: boolean

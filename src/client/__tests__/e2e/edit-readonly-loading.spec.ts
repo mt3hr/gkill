@@ -103,7 +103,7 @@ test.describe('Edit Dialog Readonly While Submitting', () => {
    * Add系は入力欄の readonly は入っていたが、日時ピッカーを開く v-menu に
    * :disabled が無く、保存中でも日付・時刻を変更できてしまっていた。
    * 日時の v-text-field は元から静的 readonly（ピッカー専用）なので、
-   * 塞ぐべきは v-menu 側であり、readOnly プロパティでは検出できない。
+   * 無効にすべきなのは v-menu 側であり、readOnly プロパティでは検出できない。
    */
   test('add urlog inputs and date picker are locked during save', async ({ page }) => {
     const label = makeUniqueLabel('add_ro')
@@ -126,7 +126,7 @@ test.describe('Edit Dialog Readonly While Submitting', () => {
     const openDatePicker = page.locator('.v-overlay--active .v-date-picker')
     const dateField = dialog.locator('.v-text-field input').nth(2)
 
-    // 保存前は開くこと。これが無いと後段の「開かない」検証が
+    // 保存前は開くこと。これが無いと、この後の「開かない」検証が
     // セレクタ間違いでも通ってしまう
     await dateField.click()
     await expect(openDatePicker, '保存前なのに日付ピッカーが開かない').toHaveCount(1, { timeout: 15000 })

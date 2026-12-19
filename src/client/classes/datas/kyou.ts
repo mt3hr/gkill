@@ -36,9 +36,9 @@ import { MiSortType } from '../api/find_query/mi-sort-type'
 
 // data_typeのプレフィックスから「どの型別データを読むか」を1回で決めるための表。
 //
-// **長いプレフィックスから順に**照合するので、"mirekyou" は "mi" より必ず先に当たる。
+// **長いプレフィックスから順に**比べるので、"mirekyou" は "mi" より必ず先に当たる。
 // AGENTS.mdの「mirekyou_* は "mi" で始まるためMiより先に判定する」を、
-// ifを並べる順番（書き換えで簡単に壊れる）ではなく構造で保証するための並べ替え。
+// ifを並べる順番（書き換えで簡単に狂う）ではなく構造で保証するための並べ替え。
 // 並びは五十音順ならぬアルファベット順。'mi' が 'mirekyou' より前にあるが、
 // 下の sort が長い順へ並べ替えるので判定は 'mirekyou' が先になる
 const typed_data_prefixes: ReadonlyArray<string> = [
@@ -123,7 +123,7 @@ export class Kyou extends InfoBase {
         try {
             await_promises.push(this.load_typed_datas(query))
             // load_attached_histories はここでも load_attached_datas でも呼ばない。
-            // 版履歴を読むのは履歴ダイアログ（use-kyou-histories-view.ts）だけで、
+            // バージョン履歴を読むのは履歴ダイアログ（use-kyou-histories-view.ts）だけで、
             // そこは開いたときに自前で load_attached_histories() を呼ぶ
             await_promises.push(this.load_attached_datas(force_attached, options))
             return await Promise.all(await_promises).then((errors_list) => {
@@ -157,7 +157,7 @@ export class Kyou extends InfoBase {
         // 末尾のフォールバックでプラグインKyouと誤判定される。その結果rep_nameが空のまま
         // Content HTMLを取りに行き、サーバから「プラグインが見つかりません」が返ってしまう。
         // data_typeではなくidで見るのは、プラグインのdata_typeがプラグイン側の申告を
-        // そのまま使っており空になりうるため（空のdata_typeを持つ本物のプラグインKyouを潰さない）。
+        // そのまま使っており空になりうるため（空のdata_typeを持つ本物のプラグインKyouを消さない）。
         // is_typed_data_loadedは立てない。中身の入ったKyouに差し替わったときに読み直させる
         if (this.id === "") {
             return []
@@ -220,10 +220,10 @@ export class Kyou extends InfoBase {
             if (options?.include_timeis !== false) {
                 await_promises.push(this.load_attached_timeis(force))
             }
-            // 版履歴（load_attached_histories）はここで先読みしない。
+            // バージョン履歴（load_attached_histories）はここで先読みしない。
             // attached_histories を読むのは履歴ダイアログだけで、そこは自前で引く。
-            // ここで読むと引き直しのたびに /api/get_kyou が reload() と合わせて2回飛ぶ
-            // （版履歴を集める API なので、往復の中でいちばん重い。ADR-0218）
+            // ここで読むと再取得のたびに /api/get_kyou が reload() と合わせて2回送られる
+            // （バージョン履歴を集める API なので、通信の中でいちばん重い。ADR-0218）
             return await Promise.all(await_promises).then((errors_list) => {
                 const errors = new Array<GkillError>()
                 errors_list.forEach(e => {
@@ -264,7 +264,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_kmemo: Kmemo | null = null
@@ -295,7 +295,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_kc: KC | null = null
@@ -326,7 +326,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_urlog: URLog | null = null
@@ -357,7 +357,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_nlog: Nlog | null = null
@@ -388,7 +388,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_timeis: TimeIs | null = null
@@ -419,7 +419,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_mi: Mi | null = null
@@ -454,7 +454,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_lantana: Lantana | null = null
@@ -485,7 +485,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_idf_kyou: IDFKyou | null = null
@@ -516,7 +516,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         this.typed_git_commit_log = res.git_commit_log_histories[0]
@@ -541,7 +541,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_rekyou: ReKyou | null = null
@@ -572,7 +572,7 @@ export class Kyou extends InfoBase {
             return [error]
         }
 
-        // 実体化は API レイヤ(gkill-api.ts の get_* )が済ませている。
+        // インスタンス化は API レイヤ(gkill-api.ts の get_* )が済ませている。
         // ここでもう一度 new + hydrate すると、履歴の件数ぶん二重に作ることになる。
 
         let match_mirekyou: MiReKyou | null = null
@@ -612,15 +612,15 @@ export class Kyou extends InfoBase {
     // 最新のメタ情報を取得したうえで、typedデータ（typed_timeis等）も強制的に再取得する。
     // 表示時点でKyouを最新化しておき、終了操作などでの読み込み待ちをなくすために使う。
     //
-    // **これは「この場で自分自身を書き換える」引き直しで、通常の引き直しとは別物。**
-    // 表示の更新に使う引き直しは `classes/kyou-reload.ts` の `refresh_kyou` を使うこと
-    // （新しいインスタンスを返し、飛行中の引き直しへ合流し、スピナーも出る）。
+    // **これは「この場で自分自身を書き換える」再取得で、通常の再取得とは別物。**
+    // 表示の更新に使う再取得は `classes/kyou-reload.ts` の `refresh_kyou` を使うこと
+    // （新しいインスタンスを返し、実行中の再取得と1回にまとめ、スピナーも出る）。
     // ここが in-place なのは、唯一の呼び出し元である TimeIsView が
-    // 「親から渡された Kyou そのもの」を温めておく必要があるため。
-    // その副作用として親の `is_typed_data_loaded` が途中で倒れるので、
+    // 「親から渡された Kyou そのもの」にデータを読み込んでおく必要があるため。
+    // その副作用として親の `is_typed_data_loaded` が途中で false になるので、
     // KyouView は自分が始めた読み込みだけを追う（`use-kyou-view.ts` の `is_typed_datas_loading`）。
     async reload_with_typed_datas(query?: FindKyouQuery): Promise<Array<GkillError>> {
-        // ServiceWorker が get_kyou をキャッシュ優先で返すので、消してから引き直す。
+        // ServiceWorker が get_kyou をキャッシュ優先で返すので、消してから取り直す。
         // これが無いと「最新化した」つもりで古い応答をそのまま読むことがある
         try {
             await delete_gkill_kyou_cache(this.id)
@@ -648,10 +648,10 @@ export class Kyou extends InfoBase {
         if (!latest_kyou) {
             return new Array<GkillError>()
         }
-        // 関連日時は、最新版が「この行と同じ射影」のときだけ写す。
-        // 打刻と Mi は1件の記録が射影（timeis_start / timeis_end、mi_create / mi_check …）ごとに別の行になり、
+        // 関連日時は、最新版が「この行と同じ種類」のときだけコピーする。
+        // 打刻と Mi は1件の記録が行の種類（timeis_start / timeis_end、mi_create / mi_check …）ごとに別の行になり、
         // 行ごとに関連日時が違う。/api/get_kyou の履歴は打刻なら timeis_start の行しか返さず、Mi は UNION の
-        // 出力順の射影を返すので、無条件に写すと終了の行が開始時刻へ化け、Mi を更新すると日時表示が狂う
+        // 出力順で決まる1行を返すので、無条件にコピーすると終了の行が開始時刻に変わってしまい、Mi を更新すると日時の表示が間違う
         // （それで 2026-05 に代入ごと外したが、そのせいでメモ等の関連日時を編集しても一覧の日時が古いままだった）。
         // Mi の並び替え用の関連日時は、下の query の分岐が型別データから決め直す。
         if (latest_kyou.data_type === this.data_type) {
@@ -672,7 +672,7 @@ export class Kyou extends InfoBase {
         this.image_source = latest_kyou.image_source
 
         if (query) {
-            // MiReKyouもMiと同じ並び替え規則に従うが、data_typeの接頭辞だけ変える
+            // MiReKyouもMiと同じ並び替え規則に従うが、data_typeのプレフィックスだけ変える
             const is_mi_rekyou = this.data_type.startsWith("mirekyou")
             if (is_mi_rekyou) {
                 await this.load_typed_mirekyou()

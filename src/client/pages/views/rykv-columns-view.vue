@@ -1,8 +1,8 @@
 <template>
-    <!-- rykv の「列」。**モードを知らない。**
-         通常（rykv-view）と HTML 出力（exported-rykv-view）の2つのラッパがこれをホストし、
-         何ができるかを props へリテラルで渡す。ラッパの持ち物（アプリバーの中身・
-         編集系のダイアログ群・FAB・ヘルプ）はスロットで差し込まれる。
+    <!-- rykv の「列」。**どのモードで使われているかを判定しない。**
+         通常（rykv-view）と HTML 出力（exported-rykv-view）の2つの外側のビューがこれをホストし、
+         何ができるかを props へリテラルで渡す。外側のビューの持ち物（アプリバーの中身・
+         編集系のダイアログ群・FAB・ヘルプ）はスロットで渡される。
          data-gkill-view-ready は E2E の準備完了待ちが見る。真偽値をそのまま bind すると
          false で属性ごと消えるので、文字列にして渡す -->
     <div class="rykv_view_wrap" ref="rykv_root" :data-gkill-view-ready="is_view_ready ? 'true' : 'false'">
@@ -52,7 +52,7 @@
         <!-- サイドバーを含めない出力でも **mount したままにする**。
              init() はサイドバーの template ref が埋まっていないと列を作らずに戻るので、
              v-if で消すと列が1本も作られず読み込み中オーバーレイが消えない（ADR-0415）。
-             落とすのは開く導線（アプリバーのアイコン）だけ -->
+             出さないのは開くためのボタン（アプリバーのアイコン）だけ -->
         <v-navigation-drawer v-model="drawer" app :height="app_content_height"
             :touchless="!inited" :mobile="drawer_mode_is_mobile" :width="318">
             <RykvQueryEditorSideBar v-show="inited" class="rykv_query_editor_sidebar"
@@ -157,7 +157,7 @@
                         <td valign="top" v-if="is_map_available"
                             :class="(drawer_mode_is_mobile) ? 'scroll_snap_area' : ''">
                             <!-- v-show ではなく v-if。隠していてもマウントしたままだと GoogleMap が Maps の JS を取りに行き、
-                                 地図を一度も開いていないのに、読み込めないと赤いエラー帯（ERR900101）が出る -->
+                                 地図を一度も開いていないのに、読み込めないと赤いエラー表示（ERR900101）が出る -->
                             <GPSLogMap v-if="is_show_gps_log_map" :application_config="application_config"
                                 :gkill_api="gkill_api" :start_time="gps_log_map_start_time" :end_time="gps_log_map_end_time"
                                 :marker_time="gps_log_map_marker_time" :app_content_height="app_content_height"
@@ -179,10 +179,10 @@
                     </tr>
                 </tbody>
             </table>
-            <!-- 編集系のダイアログ群はラッパが差し込む。**中継束をスロット props で渡すこと** ――
-                 保存した記録は列へ差し込む（再検索しない）ので、ダイアログの emit は
-                 列の中継束へ流れていなければならない。
-                 出力したファイルのラッパはこのスロットへ何も入れない -->
+            <!-- 編集系のダイアログ群は外側のビューが渡す。**中継ハンドラ一式をスロット props で渡すこと** ――
+                 保存した記録は列へ挿入する（再検索しない）ので、ダイアログの emit は
+                 列の中継ハンドラへ渡っていなければならない。
+                 出力したファイルの外側のビューはこのスロットへ何も入れない -->
             <slot name="dialogs" :crud_relay="crudRelayHandlers"
                 :all_columns_request_relay="allColumnsRequestHandlers" :querys="querys"
                 :focused_column_index="focused_column_index" />
@@ -191,7 +191,7 @@
                  ホストする27種のうち詳細以外の26種は全部コンテキストメニュー由来で、
                  そちらは enable_context_menu=false で閉じたままになる。
                  enable_dialog はダイアログの中の KyouView へも渡る。false にすると
-                 開いた詳細の中からさらに詳細を開けない（関連する記録を辿れない） -->
+                 開いた詳細の中からさらに詳細を開けない（関連する記録をたどれない） -->
             <RykvDialogHost :application_config="application_config" :gkill_api="gkill_api" :dialogs="opened_dialogs"
                 :enable_context_menu="enable_context_menu"
                 :enable_dialog="true" @closed="(id: string) => close_rykv_dialog(id)"

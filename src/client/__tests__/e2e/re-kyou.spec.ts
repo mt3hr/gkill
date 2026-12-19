@@ -54,7 +54,7 @@ test.describe('ReKyou (リポスト)', () => {
     const rekyouCard = rekyouRow.locator('xpath=ancestor::*[contains(@class,"kyou_in_list")][1]')
     await rekyouCard.click({ button: 'right', force: true })
 
-    // メニュー項目の顔ぶれはKmemoとReKyouで完全に同じなので、
+    // メニュー項目の構成はKmemoとReKyouで完全に同じなので、
     // 「編集」を押してどちらのダイアログが開くかで判定する
     await clickContextMenuItem(page, MENU.edit)
 

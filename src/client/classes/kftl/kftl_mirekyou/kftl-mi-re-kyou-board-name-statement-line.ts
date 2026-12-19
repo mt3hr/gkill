@@ -6,7 +6,7 @@ import type { KFTLStatementLineContext } from '../kftl-statement-line-context'
 import { KFTLMiReKyouEstimateStartTimeStatementLine } from './kftl-mi-re-kyou-estimate-start-time-statement-line'
 import { KFTLMiReKyouTagStatementLine } from './kftl-mi-re-kyou-tag-statement-line'
 
-// リポストタスクの板名行。ラベルはMiと同じものを使う(意味が同一なため)
+// リポストタスクのボード名行。ラベルはMiと同じものを使う(意味が同一なため)
 export class KFTLMiReKyouBoardNameStatementLine extends KFTLStatementLine {
 
     constructor(line_text: string, context: KFTLStatementLineContext, prev_line_is_meta_info: boolean) {

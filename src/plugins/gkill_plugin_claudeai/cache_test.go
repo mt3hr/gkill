@@ -108,7 +108,7 @@ func writeConversationsAt(t *testing.T, dir string, convs []testConv, modified t
 	}, modified)
 }
 
-// writeConversations は既定の更新時刻で writeConversationsAt を呼ぶ。
+// writeConversations はデフォルトの更新時刻で writeConversationsAt を呼ぶ。
 func writeConversations(t *testing.T, dir string, convs []testConv) string {
 	t.Helper()
 	return writeConversationsAt(t, dir, convs, testZipModified)
@@ -155,7 +155,7 @@ func messageIDs(t *testing.T, c *pluginCache, pluginDir string) map[string]bool 
 	return ids
 }
 
-// バッチ永続性: 1バッチ目 commit 後に2つ目を故意に失敗させても、1つ目の行は残る。
+// バッチごとの保存: 1バッチ目 commit 後に2つ目を故意に失敗させても、1つ目の行は残る。
 // 単一トランザクション同期構築だと全ロールバックで進捗ゼロに戻っていた(M-6)。
 func TestClaudeAIBatchCommitPersistsEarlierBatches(t *testing.T) {
 	c, pluginDir := newTestCache(t)
@@ -211,7 +211,7 @@ func TestClaudeAIReadsDoNotTakeBuildMu(t *testing.T) {
 	}
 }
 
-// 署名変更で作り直し、gen 掃除で消えた会話が落ちる。
+// 署名変更で作り直し、gen 掃除で消えた会話が削除される。
 func TestClaudeAIRebuildOnSourceChange(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
@@ -247,7 +247,7 @@ func TestClaudeAIRebuildOnSourceChange(t *testing.T) {
 		t.Fatalf("after adding a conv want 2 msgs, got %d", got)
 	}
 
-	// 会話を削除(c1 を消す)→ gen 掃除で m1 が落ち、1件に。
+	// 会話を削除(c1 を消す)→ gen 掃除で m1 が削除され、1件に。
 	writeConversations(t, dir, []testConv{
 		{uuid: "c2", name: "two", createdAt: "2021-01-02T00:00:00Z", msgs: []testMsg{{id: "m2", sender: "human", text: "beta gamma delta", createdAt: "2021-01-02T00:00:00Z"}}},
 	})
@@ -295,7 +295,7 @@ func TestClaudeAISameContentDifferentMtimeDoesNotRebuild(t *testing.T) {
 
 // 展開済みの JSON は読まない。ZIP を消して conversations.json を直置きすると
 // 「ZIP が見つかりません」で既存キャッシュは残り、設定画面向けに問題が記録される。
-// conversations.json をファイルとして直接指定しても同じ（旧配置の指定を黙って0件にしない）。
+// conversations.json をファイルとして直接指定しても同じ（旧配置の指定をエラーを出さずに0件にしない）。
 func TestClaudeAILooseJSONIsNotRead(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
@@ -400,8 +400,8 @@ func TestClaudeAISplitZipsAreMerged(t *testing.T) {
 	}
 }
 
-// 同じ会話が2つの ZIP にあれば updated_at が新しい版を採る（ZIP 名の順ではない）。
-// 採らなかった版のメッセージは持ち越さず、片方にしか無い会話は残る。
+// 同じ会話が2つの ZIP にあれば updated_at が新しいバージョンを採る（ZIP 名の順ではない）。
+// 採らなかったバージョンのメッセージは持ち越さず、片方にしか無い会話は残る。
 func TestClaudeAINewestUpdatedAtWinsAcrossZips(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
@@ -442,7 +442,7 @@ func TestClaudeAINewestUpdatedAtWinsAcrossZips(t *testing.T) {
 	}
 }
 
-// source_dirs が空のときの既定（プラグインフォルダ自身）には manifest.json / config.json があるが、
+// source_dirs が空のときのデフォルト（プラグインフォルダ自身）には manifest.json / config.json があるが、
 // それを「展開済みフォルダ」として警告しない。ZIP を置けばそこから読める。
 func TestClaudeAIPluginDirDefaultDoesNotWarn(t *testing.T) {
 	c, pluginDir := newTestCache(t)
@@ -473,7 +473,7 @@ func TestClaudeAIPluginDirDefaultDoesNotWarn(t *testing.T) {
 
 // 分割形式（conversations-NNN.json）と旧形式（conversations.json）の優先は**アーカイブ単位**。
 // 同じ ZIP に両方あれば旧形式は読まず、別の ZIP の旧形式はそのまま読む（chatgpt と同じ規則。
-// 実装は同じなのに claudeai 側にだけテストが無く、片方だけ壊れても気付けなかった）。
+// 実装は同じなのに claudeai 側にだけテストが無く、片方だけ正しく動かなくなっても気付けなかった）。
 func TestClaudeAINumberedPreferredWithinArchive(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()

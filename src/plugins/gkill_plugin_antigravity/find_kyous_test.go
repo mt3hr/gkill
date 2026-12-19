@@ -56,7 +56,7 @@ func TestKyouOfFields(t *testing.T) {
 		t.Errorf("アプリ名 = %q/%q", kyou.CreateApp, kyou.UpdateApp)
 	}
 	if !kyou.UpdateTime.Equal(kyou.RelatedTime) {
-		t.Errorf("update_unix が 0 のとき related_time へ倒していない: %v", kyou.UpdateTime)
+		t.Errorf("update_unix が 0 のとき related_time になっていない: %v", kyou.UpdateTime)
 	}
 	if len(kyou.Tags) != 0 {
 		t.Errorf("タグを付けている: %v", kyou.Tags)

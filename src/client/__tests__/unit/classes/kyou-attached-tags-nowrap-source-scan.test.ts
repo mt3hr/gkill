@@ -1,15 +1,15 @@
 /**
- * 一覧の行でタグが折り返さないようになっているかを走査する。
+ * 一覧の行でタグが折り返さないようになっているかをスキャンする。
  *
  * KyouListViewの行は高さが固定でoverflow:hiddenなので、タグが2行になるとその分だけ
- * 本文(Miのチェックボックス・タイトル・板名など)が下へ押し出されて切り落とされ、
+ * 本文(Miのチェックボックス・タイトル・ボード名など)が下へ押し出されて切り取られ、
  * 内容が読めなくなる。抑止は
  *   1. kyou-view.vue がタグ群を .kyou_attached_tags で包む (折り返しの抑止はコンテナに掛かる)
- *   2. kyou-list-view.vue が :deep() でそこに nowrap + ellipsis を当てる (行だけに効かせる)
- * の2つが揃って初めて効く。
+ *   2. kyou-list-view.vue が :deep() でそこに nowrap + ellipsis を当てる (行だけに適用する)
+ * の2つが揃って初めて働く。
  *
- * どちらが欠けても型でもレンダリングでも落ちず、「タグが多い記録の内容が見えない」という
- * 形でしか気づけないので機械検査する。詳細ペインとKyouダイアログは従来どおり折り返すのが
+ * どちらが欠けても型検査でもレンダリングでも失敗せず、「タグが多い記録の内容が見えない」という
+ * 形でしか気づけないので自動で検査する。詳細ペインとKyouダイアログは従来どおり折り返すのが
  * 正しいので、CSSは kyou-list-view.vue の scoped の中から動かさないこと。
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // import.meta.url は vitest の変換後は file スキームにならないので使えない。
-// package.json を目印に上へ辿ってリポジトリルートを決める
+// package.json のある場所まで上へ辿ってリポジトリルートを決める
 function find_repo_root(): string {
     let dir = process.cwd()
     for (let i = 0; i < 10; i++) {
@@ -35,7 +35,7 @@ function find_repo_root(): string {
 
 const repo_root = find_repo_root()
 
-/** タグ群を包む要素のクラス。kyou-view.vue が付け、kyou-list-view.vue が :deep() で掴む */
+/** タグ群を包む要素のクラス。kyou-view.vue が付け、kyou-list-view.vue が :deep() で指定する */
 const TAGS_CONTAINER_CLASS = 'kyou_attached_tags'
 
 const NOWRAP_DECLARATIONS = [
@@ -50,7 +50,7 @@ function read_source(repo_path: string): string {
 
 /**
  * `selector` のルールの中身を取り出す。
- * このリポジトリのCSSは1宣言1行なので、`{` から `}` までを素朴に切れば足りる。
+ * このリポジトリのCSSは1宣言1行なので、`{` から `}` までを単純に切り出せば足りる。
  */
 function extract_rule_body(source: string, selector: string): string | null {
     const start = source.indexOf(selector)
@@ -95,7 +95,7 @@ describe('一覧の行でのタグの折り返し抑止', () => {
         expect(style_at, 'kyou-view.vue に style ブロックが無い').toBeGreaterThan(-1)
         expect(
             source.slice(style_at),
-            `kyou-view.vue で .${TAGS_CONTAINER_CLASS} を飾ると詳細ペインとKyouダイアログにも効いてしまう`,
+            `kyou-view.vue で .${TAGS_CONTAINER_CLASS} を飾ると詳細ペインとKyouダイアログにも適用されてしまう`,
         ).not.toContain(TAGS_CONTAINER_CLASS)
     })
 })

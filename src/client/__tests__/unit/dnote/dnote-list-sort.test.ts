@@ -1,12 +1,12 @@
 /**
  * Dnote の集計リストの並べ替え（集計値 / 集計キー × 降順 / 昇順）。
  *
- * - 既定（欄の無い旧 JSON を含む）は「集計値の降順」= 並べ替えを足す前と同じ並び
+ * - デフォルト（欄の無い旧 JSON を含む）は「集計値の降順」= 並べ替えを足す前と同じ並び
  * - 集計値は型（件数の number / 平均の AverageInfo）をそろえて絶対値で比べる。
  *   以前は平均（AverageInfo）を引き算して NaN になり、並びが読み込みのたびに不定だった
  * - 集計キーは数字の大小込みの文字列順（気分の "10" と "9"、日付）。曜日だけは月曜始まりの序数
  * - 同じ集計値どうしはキーの昇順（並びを揺らさない）
- * - 保存する JSON に sort_target / sort_order を書き、知らない値・欠けた値は既定に倒す（Dnote 全体を落とさない）
+ * - 保存する JSON に sort_target / sort_order を書き、未定義の値・欠けた値はデフォルトとして扱う（Dnote 全体を失敗させない）
  */
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -61,7 +61,7 @@ async function aggregate_shops(sort_target?: 'value' | 'key', sort_order?: 'desc
 }
 
 describe('集計リストの並べ替え', () => {
-    it('既定は集計値の降順（絶対値。支出の大きい順）で、同じ値はキーの昇順', async () => {
+    it('デフォルトは集計値の降順（絶対値。支出の大きい順）で、同じ値はキーの昇順', async () => {
         expect(await aggregate_shops()).toEqual(['店B', '店A', '店C', '店9', '店10'])
         expect(await aggregate_shops('value', 'desc')).toEqual(['店B', '店A', '店C', '店9', '店10'])
     })
@@ -117,7 +117,7 @@ describe('集計リストの並べ替え', () => {
         expect(items.map((item) => item.title)).toEqual([...ordinal_titles].reverse())
     })
 
-    it('知らない値・欠けた値は既定（集計値の降順）に倒す', () => {
+    it('未定義の値・欠けた値はデフォルト（集計値の降順）として扱う', () => {
         expect(parse_dnote_list_sort_target(undefined)).toBe('value')
         expect(parse_dnote_list_sort_target('title')).toBe('value')
         expect(parse_dnote_list_sort_target('key')).toBe('key')
@@ -141,7 +141,7 @@ describe('集計リストの並べ替えの保存（DNOTE_JSON_DATA）', () => {
         }
     }
 
-    it('欄の無い旧 JSON は既定で読み、保存すると欄を書く。保存した値はそのまま往復する', async () => {
+    it('欄の無い旧 JSON はデフォルトで読み、保存すると欄を書く。保存した値は読み直してもそのまま', async () => {
         const dnote_json_data = [{
             name: 'def',
             dnote_item_table_view_data: [[]],

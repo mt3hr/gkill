@@ -49,7 +49,7 @@
                 :title="i18n.global.t('DELETE_SAVED_FIND_QUERY_TITLE')" />
             </v-col>
           </v-row>
-          <!-- 右下の＋ボタンの逃げ（最後の行が＋ボタンの下に潜らないように） -->
+          <!-- 右下の＋ボタンのための余白（最後の行が＋ボタンの下に隠れないように） -->
           <div class="saved_find_query_list_fab_clearance" :style="fab_clearance_style()" aria-hidden="true" />
           <v-row class="pa-0 ma-0 pt-2 flex-row-reverse gkill-dialog-actions">
             <v-col cols="auto" class="pa-0 ma-0">

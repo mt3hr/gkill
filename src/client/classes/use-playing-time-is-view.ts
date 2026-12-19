@@ -54,7 +54,7 @@ export function usePlayingTimeIsView(options: {
     const focused_time: Ref<Date> = ref(moment().toDate())
     const last_added_request_time: Ref<Date | null> = ref(null)
     const is_loading = ref(false)
-    // 初回の検索が決着したか。E2Eの準備完了信号にだけ使う。
+    // 初回の検索が終わったか。E2Eの準備完了の判定にだけ使う。
     // is_loading は検索が始まるまで false なので、これが無いと「まだ何も出ていない」を
     // 「準備できた」と読み違える
     const has_searched_once = ref(false)
@@ -104,7 +104,7 @@ export function usePlayingTimeIsView(options: {
     /**
      * 一覧から取り除くだけ。**emit を含めないこと** ―― ポート(rudbeckia)の
      * 変更通知はこの関数を直接呼ぶので、ここで emit するとホストが再 publish して
-     * 通知が無限に往復する
+     * 通知のやり取りが無限に続く
      */
     function apply_deleted_kyou(deleted_kyou: Kyou): void {
         remove_kyou_from_list_by_id(match_kyous_list.value, deleted_kyou.id)
@@ -120,14 +120,14 @@ export function usePlayingTimeIsView(options: {
     }
 
     /**
-     * @param requested_at_arg 引き直しの合流キー。ポートの変更通知から呼ぶときは
-     *   **発生元が採番した値**を渡す
+     * @param requested_at_arg 再取得を1回にまとめるためのキー。ポートの変更通知から呼ぶときは
+     *   **発生元が作った値**を渡す
      */
     async function reload_kyou(kyou: Kyou, requested_at_arg?: number): Promise<void> {
-        // 以前は3ブロックとも load_all の force_attached が無く添付タグを引き直せていなかった。
+        // 以前は3ブロックとも load_all の force_attached が無く添付タグを取り直せていなかった。
         // focused の分岐だけ reload(false) になっていて「更新後の最新版を取る」意図とも
-        // 食い違っていたが、共通関数に寄せて reload(true) に揃う
-        // 3ブロックは同じ更新から派生しているので、同じ値を渡して1往復に合流させる
+        // 食い違っていたが、共通関数にまとめて reload(true) にそろえた
+        // 3ブロックは同じ更新から発生しているので、同じ値を渡して1回の通信にまとめる
         const requested_at = requested_at_arg ?? new_reload_batch()
         await refresh_kyou_in_list(match_kyous_list.value, kyou, {
             requested_at: requested_at,
@@ -264,7 +264,7 @@ export function usePlayingTimeIsView(options: {
         channel.bus.publish(channel.origin_id, change, requested_at)
     }
 
-    // 実行中は局所挿入を持たないので、追加は素直に取り直す
+    // 実行中は1件だけ挿入する処理を持たないので、追加のときは一覧を取り直す
     useKyouChangeSubscriber(() => props.kyou_change_channel, {
         apply_registered: () => { void reload_list(false) },
         apply_reload: (kyou, requested_at) => { void reload_kyou(kyou, requested_at) },
@@ -273,7 +273,7 @@ export function usePlayingTimeIsView(options: {
     })
 
     // ── Enter key → KFTL dialog ──
-    // window にキャプチャで張るので、打刻メモ帳ダイアログやポート(rudbeckia)の中で
+    // window にキャプチャで登録するので、打刻メモ帳ダイアログやポート(rudbeckia)の中で
     // 描かれているときは登録しない（ホスト側のぶんと二重になる）
     const enable_enter_shortcut = computed(() => !props.is_hosted_in_dialog)
     useScopedEnterForKFTL(playing_timeis_root, show_kftl_dialog, enable_enter_shortcut)

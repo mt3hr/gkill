@@ -8,8 +8,8 @@ export class SubmitKFTLTextRequest extends GkillAPIRequest {
 
     kftl_text: string = ""
 
-    // 同じ送信の再配送を1回の登録に畳むためのキー。送信のたびに新しい UUID を採る
-    // （内容ハッシュにしない ―― 意図した同一内容の再送が畳まれて記録できなくなる）
+    // 同じ送信の再配送を1回の登録にまとめるためのキー。送信のたびに新しい UUID を発行する
+    // （内容ハッシュにしない ―― 意図した同一内容の再送まで1つにまとめられて記録できなくなる）
     idempotency_key: string = ""
 
     constructor() {

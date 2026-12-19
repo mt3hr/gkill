@@ -30,14 +30,14 @@ const RUDBECKIA_PAGE_ORIGIN_ID = 'rudbeckia-page'
 /**
  * ポート（開発コード rudbeckia）。
  *
- * さいはてと同じ「背景とFABだけ」の器に、画面ウィンドウのホストを1つ足したもの。
- * ApplicationConfig の取得・テーマ・メッセージ表示・板/タグツリーの追随は
+ * さいはてと同じ「背景とFABだけ」の画面に、画面ウィンドウのホストを1つ足したもの。
+ * ApplicationConfig の取得・テーマ・メッセージ表示・ボード/タグツリーの更新は
  * **ここが1つだけ持つ**（ホストした各画面のビューは設定を取りに行かない）。
  */
 export function useRudbeckiaPage() {
     const theme = useTheme()
     // useRoute() は setup の中で1回だけ呼ぶ。関数の中で呼ぶと、
-    // 再試行ボタンのようにインスタンス外から呼ばれたとき inject が undefined を返して落ちる
+    // 再試行ボタンのようにインスタンス外から呼ばれたとき inject が undefined を返してエラーになる
     const route = useRoute()
 
     // ── Template refs ──
@@ -81,7 +81,7 @@ export function useRudbeckiaPage() {
         push_messages(messages_)
     }
 
-    // ── 板ツリー/タグツリーの追随 ──
+    // ── ボードツリー/タグツリーの更新 ──
     const { check_tag_update, check_mi_board_update, resync_structs } = useConfigStructSync({
         application_config,
         gkill_api: () => gkill_api.value,
@@ -125,7 +125,7 @@ export function useRudbeckiaPage() {
                 if (res.errors && res.errors.length !== 0) {
                     write_errors(res.errors)
                     // 設定が来ないとホストした画面の初期化が一度も走らない。
-                    // 黙って戻ると読み込み中オーバーレイのまま永久に固まる
+                    // 何も知らせずに戻ると読み込み中オーバーレイが消えないままになる
                     application_config_load_failed.value = true
                     return
                 }
@@ -220,9 +220,9 @@ export function useRudbeckiaPage() {
     }
 
     // ── Event relay objects ──
-    // 追加系ダイアログと画面ウィンドウの両方へ同じ束を渡す。
+    // 追加系ダイアログと画面ウィンドウの両方へ同じハンドラ一式を渡す。
     // ポートは一覧を持たないので、画面の更新に関わるものはホストした各ビューが自分で済ませる。
-    // ここの仕事は板ツリー/タグツリーの追随とメッセージ表示だけ（さいはてと同じ）
+    // ここの仕事はボードツリー/タグツリーの更新とメッセージ表示だけ（さいはてと同じ）
     const rudbeckiaKyouHandlers = build_kyou_dialog_host_handlers({
         'closed': () => { /* ポート自身は RykvDialogHost を持たない */ },
         // ポートのFABから追加/更新/削除した記録も、開いている画面へ配る。
@@ -247,14 +247,14 @@ export function useRudbeckiaPage() {
         'updated_tag': (tag: Tag) => check_tag_update(tag),
     })
 
-    // KFTL/MKFL はタグを registered_tag で上げてこないので、保存完了で両方取り直す
+    // KFTL/MKFL はタグを registered_tag で emit しないので、保存完了で両方取り直す
     function onSavedKyouByKftl(): void {
         resync_structs()
     }
 
     // ── Keyboard shortcuts ──
     // ホストした画面ビューは is_hosted_in_dialog なので登録しない。
-    // ポートの中で効くショートカットはここの1組だけ
+    // ポートの中で使えるショートカットはここの1組だけ
     const enable_enter_shortcut = ref(true)
     useScopedEnterForKFTL(rudbeckia_root, show_kftl_dialog, enable_enter_shortcut)
     useScopedCtrlVForClipboard(rudbeckia_root, show_save_clipboard_to_file_dialog, enable_enter_shortcut)

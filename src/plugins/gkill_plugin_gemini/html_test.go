@@ -8,7 +8,7 @@ import (
 )
 
 // 設定画面の枠（見出し・フォーム・CSS）は SDK の configview が組み、そちらのテストが見る。
-// ここで見るのは、このプラグインの統計と問題がどの文言で画面へ写るかだけ。
+// ここで見るのは、このプラグインの統計と問題がどの文言で画面に出るかだけ。
 func TestRenderConfigHTML(t *testing.T) {
 	t.Run("未読み込み時は Takeout 手順と問題一覧を出す", func(t *testing.T) {
 		html := renderConfigHTML("/example/plugin", pluginConfig{Patterns: []string{"/example/takeout"}, Language: "ja"}, cacheStats{
@@ -24,7 +24,7 @@ func TestRenderConfigHTML(t *testing.T) {
 		for _, want := range []string{
 			"まだ読み込まれていません。",
 			"エクスポート手順:",
-			"走査で見つかった問題:",
+			"スキャンで見つかった問題:",
 			htmlFormatMessage("ja"),
 			"sample scan error",
 		} {

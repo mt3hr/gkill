@@ -35,7 +35,7 @@ export const CORRELATION_MATRIX_GAP = 1
 /**
  * build_correlation_matrix_columns は指標数から `grid-template-columns` を組み立てる。
  *
- * 指標が0件のときに `repeat(0, ...)` を出すと不正なCSSになり宣言ごと落ちるので、
+ * 指標が0件のときに `repeat(0, ...)` を出すと不正なCSSになり宣言ごと無効になるので、
  * 最低1列は引く。
  */
 export function build_correlation_matrix_columns(metric_count: number): string {

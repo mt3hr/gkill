@@ -32,9 +32,9 @@
             <!--
                 出力先では隠す節。
                 **v-if ではなく v-show で隠すこと。** generate_query() が各節の
-                template ref から値を集めるので、v-if で落とすと null 参照になる。
+                template ref から値を集めるので、v-if で消すと null 参照になる。
                 ワードは Kyou 単体では判定できない（can_decide_query_locally と同じ線引き。
-                TS でワード照合の4実装目を書かない。ADR-0417）
+                TS でワードの一致判定の4つ目の実装を書かない。ADR-0417）
             -->
             <div v-show="!application_config.for_export_kyou">
                 <KeywordQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
@@ -54,7 +54,7 @@
             <!--
                 並べ替えはサーバ側の処理（apply_mi_projection）なので、出力先には無い。
                 出したままにすると「選べるのに何も起きない」になるので節ごと隠す。
-                焼いた時点の並びで固定される（ADR-0421）
+                埋め込んだ時点の並びで固定される（ADR-0421）
             -->
             <div v-show="!application_config.for_export_kyou">
                 <miSortTypeQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
@@ -171,7 +171,7 @@ defineExpose({ generate_query, get_default_query })
     border-top: solid 2px #2672ed;
     z-index: 10000;
     border-radius: 0;
-    /* 保存済み検索条件FABをバーの上へはみ出させるため(v-cardの既定はhidden) */
+    /* 保存済み検索条件FABをバーの上へはみ出させるため(v-cardのデフォルトはhidden) */
     overflow: visible;
 }
 

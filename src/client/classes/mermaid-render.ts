@@ -3,7 +3,7 @@
 import { MERMAID_DATA_ATTRIBUTE } from '@/classes/markdown-to-html'
 import { GkillAPI } from '@/classes/api/gkill-api'
 
-// 描画済みのプレースホルダに付ける値。v-virtual-scrollの再描画で二重に走らせないために見る。
+// 描画済みのプレースホルダに付ける値。v-virtual-scrollの再描画で二重に実行しないために確かめる。
 const RENDERED = 'rendered'
 
 // mermaidが生成するsvg要素のid。ページ内で一意である必要がある。
@@ -20,7 +20,7 @@ async function setup_mermaid(): Promise<MermaidModule> {
     const theme = GkillAPI.get_gkill_api().get_use_dark_theme() ? 'dark' : 'default'
     if (initialized_theme !== theme) {
         // securityLevel: 'strict' でmermaid内部のサニタイズも有効にする。
-        // layout: 'dagre' と look: 'classic' は mermaid 12 の既定が変わったことへの追随で、
+        // layout: 'dagre' と look: 'classic' は mermaid 12 のデフォルトが変わったことへの対応で、
         // 付けないと既存のフローチャート・状態図・クラス図が配置も配色も変わる（本体の移行案内どおり）。
         mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme, layout: 'dagre', look: 'classic' })
         initialized_theme = theme
@@ -76,7 +76,7 @@ export async function render_mermaid_diagrams(container: HTMLElement): Promise<v
         } catch {
             // 描画失敗時はソースのコードブロックのまま残す
         } finally {
-            // mermaidが描画のためにbodyへ差し込む一時要素を掃除する。
+            // mermaidが描画のためにbodyへ挿入する一時要素を削除する。
             // 一時要素は #d{id} で、描画されたSVGはその子。通常はmermaid自身が消すが、
             // 例外時に残ることがあるため念のため消す。
             // idそのもの (#{id}) で消してはならない。mermaidはrender()に渡したidを

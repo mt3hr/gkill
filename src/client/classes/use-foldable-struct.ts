@@ -82,9 +82,9 @@ export function useFoldableStruct(options: {
 
     // this.structがアイテムであればtrueを、そうではなくグループである場合はfalseを返します。
     //
-    // 入れ物かどうかの判定は is_struct_container_node に一本化する。
+    // まとめ用の項目（フォルダ・ルート）かどうかの判定は is_struct_container_node に一本化する。
     // is_dir だけで見ると、保存済みJSONのルート（is_dir を持たない実例がある。
-    // gkill-api.ts は children が falsy のときしか立てない）が葉として描かれ、
+    // gkill-api.ts は children が falsy のときしか立てない）が末端の項目として描かれ、
     // __root__ がそのまま検索条件へ流れる。
     // 読み取り側の get_selected_items() は既にこの判定を使っている
     function is_item() {
@@ -101,16 +101,16 @@ export function useFoldableStruct(options: {
     // チェックボックスのチェック状態を最新の状態に更新します。
     // 親であれば子の状態を見ます
     //
-    // グループ行の表示は**配下の葉だけ**から導出する。入れ物（フォルダ・ルート）の
+    // グループ行の表示は**配下の末端の項目だけ**から決める。まとめ用の項目（フォルダ・ルート）の
     // モデル is_checked は数えずに子へ降りるだけにする。
-    // 入れ物の is_checked が true になるのはフォルダ行を直接クリックした経路
+    // まとめ用の項目の is_checked が true になるのはフォルダ行を直接クリックした経路
     // （change_group_by_user / click_group_by_user が自分の key を載せる）だけで、
-    // 葉を1つずつチェックした経路や、クエリからの再同期
-    // （get_selected_items() は入れ物を返さないので pre_uncheck_all でフォルダは false に戻る）
-    // では false のまま。それを数えると、フォルダ自身は葉から見てチェック表示なのに
+    // 末端の項目を1つずつチェックした経路や、クエリからの再同期
+    // （get_selected_items() はまとめ用の項目を返さないので pre_uncheck_all でフォルダは false に戻る）
+    // では false のまま。それを数えると、フォルダ自身は末端の項目から見てチェック表示なのに
     // その親だけが「子が全部チェック済みなのに indeterminate」になる。
-    // 葉が1つも無ければ未チェック（空虚に「全部チェック済み」としない）。
-    // indeterminate な葉は「部分的にチェック」として親を indeterminate にする
+    // 末端の項目が1つも無ければ未チェック（「0件なので全部チェック済み」とはしない）。
+    // indeterminate な末端の項目は「部分的にチェック」として親を indeterminate にする
     function update_check() {
         if (is_item()) {
             check.value = (props.struct_obj).is_checked
@@ -243,10 +243,10 @@ export function useFoldableStruct(options: {
 
     // 現在チェックの入っているアイテム名を配列で取得します。
     //
-    // **入れ物（ルートとフォルダ）は含めません。** ここが返す key はそのまま
+    // **まとめ用の項目（ルートとフォルダ）は含めません。** ここが返す key はそのまま
     // 検索条件（tags / reps / devices_in_sidebar / rep_types_in_sidebar / timeis_tags）に
-    // なるので、入れ物を混ぜると実在しない名前の条件が紛れ込む。
-    // とくにルート行は folder_name='' の空白帯としてクリックでき、踏むだけで
+    // なるので、まとめ用の項目を混ぜると実在しない名前の条件が紛れ込む。
+    // とくにルート行は folder_name='' の空白の行としてクリックでき、クリックするだけで
     // `__root__` がタグ名として条件に入っていた（OR検索では無害だがAND検索では0件になる）。
     // 詳細は is_struct_container_node のコメント。
     function get_selected_items(): Array<string> {
@@ -315,7 +315,7 @@ export function useFoldableStruct(options: {
         if (!effective_draggable.value) {
             return
         }
-        // 線と掴んでいる元の表示は、ドロップの成否にかかわらず消す
+        // 線とドラッグ中の元の要素の表示は、ドロップの成否にかかわらず消す
         end_drag()
 
         // struct_objをJSONから復元
@@ -468,7 +468,7 @@ export function useFoldableStruct(options: {
         e.stopPropagation()
 
         // 挿入位置の線。ルートの行（受け手が無くドロップしても何も起きない）、
-        // 掴んでいる元そのものとその中（フォルダを自分の子孫へは入れられない）には出さない
+        // ドラッグ中の元の要素そのものとその中（フォルダを自分の子孫へは入れられない）には出さない
         const el = e.currentTarget
         if (!(el instanceof HTMLElement) || props.is_root || !has_drag_type(e, STRUCT_DRAG_TYPE) || is_inside_drag_source(el)) {
             return

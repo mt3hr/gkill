@@ -3,8 +3,8 @@
  *
  * このダイアログは Dnote の項目/集計リストをダブルクリックしたときに開く。
  * 中身のKyouにタグを足しても表示が変わらない、というバグの原因が3つあった。
- *   1. `requested_reload_kyou` を自分で処理していなかった（素通しで親へ投げるだけ）
- *   2. タグ/テキスト/通知のCRUDを「このリストの内容を変えないので」と握りつぶしていた
+ *   1. `requested_reload_kyou` を自分で処理していなかった（そのまま親へ渡すだけ）
+ *   2. タグ/テキスト/通知のCRUDを「このリストの内容を変えないので」と無視していた
  *   3. `requested_open_rykv_dialog` を親へ持ち上げていたので、そこから出る
  *      `requested_reload_kyou` がページのreload_kyouにしか届かなかった
  * どれも再発しやすいのでここで固定する。
@@ -64,14 +64,14 @@ beforeEach(() => {
 })
 
 describe('useKyouListViewDialog crudRelayHandlers', () => {
-    it('ダイアログ層の20イベントを全部張る', () => {
+    it('ダイアログ層の20イベントを全部登録する', () => {
         const { dialog } = build_dialog()
 
         expect(Object.keys(dialog.crudRelayHandlers).sort()).toEqual([...kyou_dialog_relay_event_names].sort())
     })
 
     // タグ/テキスト/通知の変更は updated_kyou を出さない。唯一の信号がこれ
-    it('requested_reload_kyou で自分のリストを引き直し、親にも中継する', async () => {
+    it('requested_reload_kyou で自分のリストを取得し直し、親にも中継する', async () => {
         const kyou = make_kyou('kyou-1')
         const { dialog, emits, model_value } = build_dialog({ kyous: [kyou] })
 
@@ -82,7 +82,7 @@ describe('useKyouListViewDialog crudRelayHandlers', () => {
         expect(emits).toHaveBeenCalledWith('requested_reload_kyou', kyou)
     })
 
-    it('updated_kyou でも自分のリストを引き直し、親にも中継する', async () => {
+    it('updated_kyou でも自分のリストを取得し直し、親にも中継する', async () => {
         const kyou = make_kyou('kyou-1')
         const { dialog, emits, model_value } = build_dialog({ kyous: [kyou] })
 
@@ -93,9 +93,9 @@ describe('useKyouListViewDialog crudRelayHandlers', () => {
         expect(emits).toHaveBeenCalledWith('updated_kyou', kyou)
     })
 
-    // 「このリストの内容を変えないので握りつぶす」は誤り。
+    // 「このリストの内容を変えないので無視する」は誤り。
     // 要素数は変えないが要素の中身は変えるし、タグ名一覧が変わったことは親が知りたい
-    it('タグ/テキスト/通知のCRUDと新規Kyouを握りつぶさずに親へ流す', () => {
+    it('タグ/テキスト/通知のCRUDと新規Kyouを無視せずに親へ渡す', () => {
         const { dialog, emits } = build_dialog()
         const relayed_event_names = [
             'registered_kyou',
@@ -135,7 +135,7 @@ describe('useKyouListViewDialog crudRelayHandlers', () => {
 
 describe('useKyouListViewDialog rykvダイアログのホスト', () => {
     // 親へも emit すると同じダイアログが2つ開く
-    it('requested_open_rykv_dialog は親へ流さず自分で開く', () => {
+    it('requested_open_rykv_dialog は親へ渡さず自分で開く', () => {
         const kyou = make_kyou('kyou-1')
         const { dialog, emits } = build_dialog()
 
@@ -146,11 +146,11 @@ describe('useKyouListViewDialog rykvダイアログのホスト', () => {
         expect(emits).not.toHaveBeenCalledWith('requested_open_rykv_dialog', 'add_tag', kyou, undefined)
     })
 
-    // 引き直しは id キーの「引き直し中」表示を同じ Kyou を出している一覧の行にも点けるので、
-    // 開くたびに引いていたころは親の一覧が読み込み中に見えていた。
+    // 再取得は id キーの「再取得中」表示を、同じ Kyou を出している一覧の行にも出すので、
+    // 開くたびに取得していたころは親の一覧が読み込み中に見えていた。
     // アプリ内の編集は updated_kyou / requested_reload_kyou で行が既に最新化されているので、
     // 開いた時点の Kyou をそのまま出す
-    it('開いた直後には引き直さない', async () => {
+    it('開いた直後には取得し直さない', async () => {
         const kyou = make_kyou('kyou-1')
         const { dialog } = build_dialog()
 
@@ -184,7 +184,7 @@ describe('useKyouListViewDialog rykvダイアログのホスト', () => {
     })
 
     // ダイアログの中で起きたタグ追加が、このダイアログのリストに戻ってくる経路
-    it('ホストしたダイアログからの requested_reload_kyou でリストを引き直す', async () => {
+    it('ホストしたダイアログからの requested_reload_kyou でリストを取得し直す', async () => {
         const kyou = make_kyou('kyou-1')
         const { dialog, emits, model_value } = build_dialog({ kyous: [kyou] })
 

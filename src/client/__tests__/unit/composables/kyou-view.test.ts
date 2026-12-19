@@ -122,7 +122,7 @@ describe('useKyouView 読み込み中の判定', () => {
     })
 })
 
-/** ページ側の引き直し(refresh_kyou)を止めたまま走らせるための最小のKyou */
+/** ページ側の再取得(refresh_kyou)を止めたまま走らせるための最小のKyou */
 function make_reloadable_kyou(id: string, gate: Promise<void>): Kyou {
     const kyou = {
         id: id,
@@ -183,10 +183,10 @@ describe('useKyouView 読み込み中表示', () => {
     })
 })
 
-// 保存後の引き直しはページ側(reload_kyou)が回すので、このKyouViewからは見えない。
-// idで購読して「引き直し中」を出す
-describe('useKyouView 引き直し中表示', () => {
-    test('引き直しの間だけインジケータを出し、中身は消さない', async () => {
+// 保存後の再取得はページ側(reload_kyou)が回すので、このKyouViewからは見えない。
+// idで購読して「再取得中」を出す
+describe('useKyouView 再取得中表示', () => {
+    test('再取得の間だけインジケータを出し、中身は消さない', async () => {
         vi.useFakeTimers()
         try {
             const props = createProps({ loaded: true, is_typed_data_loaded: true })
@@ -213,7 +213,7 @@ describe('useKyouView 引き直し中表示', () => {
         }
     })
 
-    test('別のKyouの引き直しでは出さない', async () => {
+    test('別のKyouの再取得では出さない', async () => {
         vi.useFakeTimers()
         try {
             const props = createProps({ loaded: true, is_typed_data_loaded: true })
@@ -277,8 +277,8 @@ function make_scrolling_kyou(id: string, options?: { reload_failure?: Error }): 
     return make() as unknown as Kyou
 }
 
-// 一覧を速くスクロールすると、飛行中の reload を自分で abort() することになる。
-// async watcher の reject は unhandledrejection ではなく Vue の errorHandler へ落ちるので、
+// 一覧を速くスクロールすると、実行中の reload を自分で abort() することになる。
+// async watcher の reject は unhandledrejection ではなく Vue の errorHandler に届くので、
 // watcher の中で受けないと ERR900101（AbortError）として右上に積み上がる（実際に出た）
 describe('useKyouView 行使い回し中の reload の中断', () => {
     function mount_view(props: KyouViewProps) {
@@ -314,7 +314,7 @@ describe('useKyouView 行使い回し中の reload の中断', () => {
         const { app, captured_errors } = mount_view(props)
         await flush()
 
-        // 1行目: reload が飛行中になる
+        // 1行目: reload が実行中になる
         props.kyou = make_scrolling_kyou('kyou-1')
         await nextTick()
         // 2行目: watcher が 1行目の reload を abort() する
@@ -327,7 +327,7 @@ describe('useKyouView 行使い回し中の reload の中断', () => {
         expect(captured_errors).toEqual([])
     })
 
-    test('中断以外の reload の失敗は黙らせず errorHandler へ届く', async () => {
+    test('中断以外の reload の失敗は無視せず errorHandler へ届く', async () => {
         const props = make_props(make_scrolling_kyou('kyou-0'))
         const { app, captured_errors } = mount_view(props)
         await flush()

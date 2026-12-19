@@ -70,7 +70,7 @@ const router = createRouter({
       component: rudbeckia_page,
     },
     {
-      // 記録ビュー（ADR-0423）。新しいアカウントの既定画面。画面切替メニューには載せない
+      // 記録ビュー（ADR-0423）。新しいアカウントのデフォルト画面。画面切替メニューには載せない
       path: '/simple_record_view',
       name: 'simple_record_view',
       component: simple_record_view_page,
@@ -86,8 +86,8 @@ const router = createRouter({
       component: register_first_account_page
     },
     {
-      // 旧パス。ブックマークや古い資料からの流入を新パスへ寄せる。
-      // reset_token クエリを落とすと初回セットアップが通らないので引き継ぐこと。
+      // 旧パス。ブックマークや古い資料からのアクセスを新パスへ転送する。
+      // reset_token クエリが抜けると初回セットアップが通らないので引き継ぐこと。
       path: '/regist_first_account',
       redirect: (to) => ({ path: '/register_first_account', query: to.query }),
     },
@@ -103,7 +103,7 @@ const router = createRouter({
       // 初回ナビゲーションの解決中にその中から新しいナビゲーションを始めると
       // 遷移が完了しなくなる（page.goto が60秒待っても返らない）。
       // これまでは share_id が無いと `query.share_id!.toString()` が throw して
-      // setup ごと落ちていたため、**redirect 自体が一度も走っておらず**露見しなかった。
+      // setup 全体が失敗していたため、**redirect 自体が一度も実行されず**、この問題に気づけなかった。
       // /regist_first_account と同じく、ルータの redirect で置き換える。
       // query をそのまま引き継ぐので share_id も残る
       path: '/shared_mi',

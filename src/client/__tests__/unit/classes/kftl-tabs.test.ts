@@ -1,8 +1,8 @@
 /**
  * メモ帳のタブの純関数テスト。
  *
- * タブ名の決め方・localStorage の往復・旧形式（単一キー kftl_content）からの移行を固定する。
- * 壊れた JSON で throw すると KFTLView の setup ごと落ちるので、
+ * タブ名の決め方・localStorage への保存と読み込み・旧形式（単一キー kftl_content）からの移行を固定する。
+ * 正しくない JSON で throw すると KFTLView の setup ごと失敗するので、
  * 「絶対に throw しない」ことも合わせて守る。
  */
 import { beforeEach, describe, test, expect } from 'vitest'
@@ -125,7 +125,7 @@ describe('has_kftl_tab_content', () => {
 
 describe('parse_kftl_tabs', () => {
     test.each([
-        ['壊れたJSON', '{'],
+        ['正しくないJSON', '{'],
         ['空文字', ''],
         ['null', 'null'],
         ['配列でない tabs', '{"tabs":"x"}'],
@@ -135,14 +135,14 @@ describe('parse_kftl_tabs', () => {
         expect(parse_kftl_tabs(raw)).toBeNull()
     })
 
-    test('欠けた項目は既定値で埋める', () => {
+    test('欠けた項目はデフォルト値で埋める', () => {
         const state = parse_kftl_tabs('{"tabs":[{"id":"a"}],"active_tab_id":"a"}')
         expect(state).not.toBeNull()
         expect(state!.tabs[0].content).toBe('')
         expect(state!.tabs[0].template_name).toBeNull()
     })
 
-    test('active_tab_id が実在しなければ先頭に倒す', () => {
+    test('active_tab_id が実在しなければ先頭にする', () => {
         const state = parse_kftl_tabs('{"tabs":[{"id":"a"},{"id":"b"}],"active_tab_id":"zzz"}')
         expect(state!.active_tab_id).toBe('a')
     })
@@ -165,7 +165,7 @@ describe('load_kftl_tabs / save_kftl_tabs', () => {
         expect(loaded.active_tab_id).toBe(loaded.tabs[0].id)
     })
 
-    test('壊れたJSONが入っていても空のタブが1枚', () => {
+    test('正しくないJSONが入っていても空のタブが1枚', () => {
         localStorage.setItem(KFTL_TABS_STORAGE_KEY, '{')
         const loaded = load_kftl_tabs(generate_id)
         expect(loaded.tabs.length).toBe(1)

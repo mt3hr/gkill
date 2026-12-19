@@ -1,37 +1,37 @@
 /**
- * rykv / mi / dashboard の初期化まわりの不変条件をソース走査で守る。
+ * rykv / mi / dashboard の初期化まわりで必ず守る条件をソーススキャンで検査する。
  *
- * どれも「戻すと静かに壊れる」たぐいで、型でもレンダリングでも落ちない。
+ * どれも「元に戻すと気づかないうちに不具合になる」ものばかりで、型検査でもレンダリングでも失敗しない。
  *
  * 1. init() の起動条件は application_config.is_loaded の watch であること。
  *    以前はサイドバーの @inited を起動条件にしていたが、あれは子クエリビューの
  *    「その節が描けた」の集約でしかない。設定の到着を表していたのは
  *    「immediate の付いていない application_config watch から emit する子がいる」
- *    という偶然で、mi では実質 CalendarQuery 1つが律速していた(しかもその節は
+ *    という偶然で、mi では実質 CalendarQuery 1つが開始の時期を決めていた(しかもその節は
  *    application_config のフィールドを1つも読まない)。そのため節を1つ画面から
- *    外すだけで画面ごとスピナーで固まっていた。
+ *    外すだけで画面ごとスピナーのまま止まっていた。
  *
  * 2. onSidebarUpdatedQuery に「初期化が終わるまで捨てる」早期returnを置かないこと。
- *    初期検索の飛行中でもユーザの編集は通すのが正しい(同じ query_id を共有するので
- *    abort_controllers が復元を中断し、search_seqs の世代照合が遅れて届いた
- *    復元結果を捨てる)。戻すと初期検索の間の編集が黙って消える。
+ *    初期検索の実行中でもユーザの編集は通すのが正しい(同じ query_id を共有するので
+ *    abort_controllers が復元を中断し、search_seqs の世代番号の比較が遅れて届いた
+ *    復元結果を捨てる)。戻すと初期検索の間の編集が消える。
  *
  * 3. init() で skip_search_this_tick を立てっぱなしにしないこと。
- *    あれは「1tick分の残響を捨てる」短命フラグで、初期化全体の門番に流用すると
+ *    あれは「直後に発生する余分なイベントを1tick分だけ捨てる」短時間用のフラグで、初期化全体の制御に流用すると
  *    機械的なemitが1つ届いただけで onSidebarUpdatedQuery が消費してしまい、
  *    複数列のとき1列目の完了で抑止が途中で解ける。
  *    抑止は run_with_sidebar_search_suppressed だけを使う。
  *
  * 4. ビューのルートが data-gkill-view-ready を出していること。
  *    E2E の準備完了待ち(crud-helpers.ts の waitForColumnViewReady)がこれを見る。
- *    消すと E2E が黙って素通りし、行が出る前に次の操作へ進んでフレークする。
+ *    消すと E2E が待たずに先へ進み、行が出る前に次の操作へ進んでフレークする。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // import.meta.url は vitest の変換後は file スキームにならないので使えない。
-// package.json を目印に上へ辿ってリポジトリルートを決める
+// package.json のある場所まで上へ辿ってリポジトリルートを決める
 function find_repo_root(): string {
     let dir = process.cwd()
     for (let i = 0; i < 10; i++) {
@@ -145,10 +145,10 @@ describe('E2Eの準備完了信号', () => {
             const source = read(path)
             expect(
                 source.includes('data-gkill-view-ready'),
-                'E2E の待ち(waitForColumnViewReady)が黙って素通りする',
+                'E2E の待ち(waitForColumnViewReady)が待たずに先へ進む',
             ).toBe(true)
             // 真偽値をそのまま bind すると Vue は false のとき属性ごと消すので、
-            // 「属性の有無」で判定するセレクタが壊れる
+            // 「属性の有無」で判定するセレクタが正しく働かなくなる
             expect(
                 /:data-gkill-view-ready="is_view_ready \? 'true' : 'false'"/.test(source),
                 "文字列の三項で書いていない(false のとき属性ごと消える)",
@@ -170,7 +170,7 @@ describe('ApplicationConfig 取得の失敗経路', () => {
             const body = source.slice(start, start + 2600)
             expect(
                 body.includes('.catch('),
-                '通信例外を握れていない(unhandled rejection になり画面が固まる)',
+                '通信例外を処理できていない(unhandled rejection になり画面が止まったままになる)',
             ).toBe(true)
         })
     }
@@ -181,7 +181,7 @@ describe('ApplicationConfig 取得の失敗経路', () => {
             // 「rykvでは出るが miでは消えたまま」というズレが残る
             expect(
                 source.includes('useRegisteredTagColumnFilter('),
-                '新規タグを列の条件へ足す配線が無い(タグを付けた記録が追加直後に消える)',
+                '新規タグを列の条件へ足す処理が無い(タグを付けた記録が追加直後に消える)',
             ).toBe(true)
         })
     }
@@ -202,7 +202,7 @@ describe('ApplicationConfig 取得の失敗経路', () => {
             // 「利用者がついさっき作った」ことを二度と知れない
             expect(
                 note_at < emit_at,
-                '既知判定が emit より後にある(判定が常に「既知」になり修正が効かなくなる)',
+                '既知判定が emit より後にある(判定が常に「既知」になり修正の意味がなくなる)',
             ).toBe(true)
         })
     }

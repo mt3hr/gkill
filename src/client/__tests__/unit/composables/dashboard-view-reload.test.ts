@@ -2,17 +2,17 @@
  * useDashboardView の再読込まわりの検証（画面全機能は狙わない）。
  *
  * 1. registered_kyou は取り直さない（ADR-0424）。Mi リストと Dnote の記録へその場で差し込み、
- *    Dnote は手元の記録で集計し直す。KFTLで複数行を一度に投げると registered_kyou が
+ *    Dnote は手元の記録で集計し直す。KFTLで複数行を一度に送ると registered_kyou が
  *    連続発火するので、集計し直しは 300ms まとめて1回にする。
- *    差し込めないとき（判定できない・引き直せない）は取り直さず、再読込を促す知らせを出す。
+ *    差し込めないとき（判定できない・取得し直せない）は取り直さず、再読込を促す通知を出す。
  * 2. アンマウント後にタイマーが残らないこと。残ると画面を離れたあとに集計が走る。
  * 3. reload_kyou は Mi リスト / チェック済み / 開いているダイアログの3箇所を、
- *    同じ requested_at で引き直す。同じ値を渡さないと3系統が別々に往復する。
- * 4. dashboardKyouHandlers の結線。以前は RykvDialogHost に closed と
- *    received_* しか配線しておらず、何を編集しても画面が更新されなかった。
+ *    同じ requested_at で取得し直す。同じ値を渡さないと3系統が別々に通信する。
+ * 4. dashboardKyouHandlers の接続。以前は RykvDialogHost に closed と
+ *    received_* しか接続しておらず、何を編集しても画面が更新されなかった。
  *
- * 5. 「検索条件」で保存した条件が、送る条件に全部入ること。写し忘れと語の分け忘れは、
- *    エラーも出ずに「設定したのに効かない」になる。
+ * 5. 「検索条件」で保存した条件が、送る条件に全部入ること。コピー忘れと語の分け忘れは、
+ *    エラーも出ずに「設定したのに反映されない」になる。
  *
  * ApplicationConfig の取得とメッセージ表示はページ側（dashboard-page-reload.test.ts）。
  */
@@ -40,7 +40,7 @@ vi.mock('@/classes/use-dialog-history-stack', () => ({
 }))
 vi.mock('@/classes/use-scoped-enter-for-kftl', () => ({ useScopedEnterForKFTL: vi.fn() }))
 vi.mock('@/classes/use-scoped-ctrl-v-for-clipboard', () => ({ useScopedCtrlVForClipboard: vi.fn() }))
-// 引き直しの手順そのものは kyou-reload.test.ts が見る。ここでは呼ばれ方だけ見る
+// 再取得の手順そのものは kyou-reload.test.ts が見る。ここでは呼ばれ方だけ見る
 vi.mock('@/classes/kyou-reload', () => ({
     new_reload_batch: vi.fn(),
     refresh_kyou: vi.fn(),
@@ -84,7 +84,7 @@ function make_kyou(id: string, data_type = 'kmemo'): Kyou {
 }
 
 /**
- * 局所挿入の対象になれるMi。ダッシュボードのMiリストは for_mi 検索なので、
+ * その場で差し込む対象になれるMi。ダッシュボードのMiリストは for_mi 検索なので、
  * mi_* の data_type と typed_mi が要る
  */
 function make_insertable_kyou(id: string): Kyou {
@@ -136,7 +136,7 @@ function make_insertable_kmemo(id: string): Kyou {
     return kyou as unknown as Kyou
 }
 
-/** ビューが出した received_messages のうち、再読込を促す知らせの件数 */
+/** ビューが出した received_messages のうち、再読込を促す通知の件数 */
 function count_reload_needed(emitted: Array<{ event: string, args: Array<unknown> }>): number {
     return emitted
         .filter((entry) => entry.event === 'received_messages')
@@ -162,9 +162,9 @@ function make_fake_api() {
  * 設定済みのダッシュボード相当。
  *
  * ビューは ApplicationConfig を **props で** 受け取る（自分では取りに行かない）。
- * 未設定だと mi_kyou_query.tags がコンストラクタ既定の [] (=有効かつ0件) のままになり、
- * Miリストは元から0件 ―― 「局所挿入できたときは全体検索を投げない」がフォールバック側を
- * 通ってしまい、緑のまま何も検証しなくなる
+ * 未設定だと mi_kyou_query.tags がコンストラクタのデフォルト値の [] (=有効かつ0件) のままになり、
+ * Miリストは元から0件 ―― 「その場で差し込めたときは全体検索をしない」がフォールバック側を
+ * 通ってしまい、成功したまま何も検証しなくなる
  */
 function make_view_application_config(): ApplicationConfig {
     const application_config = new ApplicationConfig()
@@ -213,7 +213,7 @@ function mount_view(options?: { reload_all?: () => Promise<void>, reaggregate_dn
 beforeEach(() => {
     vi.useFakeTimers()
     vi.spyOn(GkillAPI, 'get_instance').mockReturnValue(make_fake_api() as unknown as GkillAPI)
-    // 引き直しのバッチ時刻は連番にして、3箇所へ同じ値が渡っていることを見分けられるようにする
+    // 再取得のバッチ時刻は連番にして、3箇所へ同じ値が渡っていることを見分けられるようにする
     let batch_counter = 0
     new_reload_batch_mock.mockReset()
     new_reload_batch_mock.mockImplementation(() => ++batch_counter)
@@ -281,7 +281,7 @@ describe('保存した検索条件', () => {
         expect(sent.timeis_words, '状況のワードを語に分けずに送っている').toEqual(['作業'])
         expect(sent.timeis_not_words).toEqual(['休憩'])
 
-        // 残りは欄の名前を並べずに見る。検索条件の欄を足して写し忘れたら、ここで落ちる
+        // 残りは欄の名前を並べずに見る。検索条件の欄を足してコピー忘れたら、ここで失敗する
         const decided_by_dashboard = new Set([
             'query_id', 'words', 'not_words', 'timeis_words', 'timeis_not_words',
             'calendar_start_time', 'calendar_end_time', 'hide_tags',
@@ -333,7 +333,7 @@ describe('保存した検索条件', () => {
         expect(sent.tags).toEqual(['TagA'])
         expect(sent.reps, 'タスクは記録先で絞らない').toBeNull()
         expect(sent.for_mi).toBe(true)
-        expect(sent.include_limit_mi, '期限のあるタスクを落としている').toBe(true)
+        expect(sent.include_limit_mi, '期限のあるタスクが抜けている').toBe(true)
     })
 })
 
@@ -354,7 +354,7 @@ describe('registered_kyou は取り直さない', () => {
         await vi.advanceTimersByTimeAsync(1)
         expect(reaggregate_dnote, '登録のたびにDnoteの再集計が走っている（まとめられていない）').toHaveBeenCalledTimes(1)
         expect(view.dnote_kyous.value.map(kyou => kyou.id).sort()).toEqual(['kyou-1', 'kyou-2'])
-        expect(api.get_kyous, '記録を足しただけで検索を投げている').not.toHaveBeenCalled()
+        expect(api.get_kyous, '記録を足しただけで検索をしている').not.toHaveBeenCalled()
         expect(count_reload_needed(emitted)).toBe(0)
     })
 
@@ -386,12 +386,12 @@ describe('registered_kyou は取り直さない', () => {
         expect(view.dnote_kyous.value.map(kyou => kyou.data_type), 'Dnote へ Mi の代表の行が入っていない')
             .toEqual(['mi_check'])
         expect(reaggregate_dnote, '差し込んだのに Dnote を集計し直していない').toHaveBeenCalledTimes(1)
-        expect(reload_all, '差し込めたのに全体検索まで投げている').not.toHaveBeenCalled()
+        expect(reload_all, '差し込めたのに全体検索までしている').not.toHaveBeenCalled()
         expect(api.get_kyous).not.toHaveBeenCalled()
         expect(count_reload_needed(emitted), '両方へ差し込めたのに再読込を促している').toBe(0)
     })
 
-    test('引き直せなかったときは取り直さず、再読込を促す', async () => {
+    test('取得し直せなかったときは取り直さず、再読込を促す', async () => {
         const reload_all = vi.fn().mockResolvedValue(undefined)
         refresh_kyou_mock.mockResolvedValue(null)
         const { view, api, emitted } = mount_view({ reload_all: reload_all })
@@ -401,7 +401,7 @@ describe('registered_kyou は取り直さない', () => {
 
         expect(reload_all, '再読込を促すはずが全体を取り直している').not.toHaveBeenCalled()
         expect(api.get_kyous).not.toHaveBeenCalled()
-        expect(count_reload_needed(emitted), 'Miリストと Dnote の両方で差し込めなくても知らせは1件').toBe(1)
+        expect(count_reload_needed(emitted), 'Miリストと Dnote の両方で差し込めなくても通知は1件').toBe(1)
     })
 
     test('アンマウント後はタイマーが残らない', async () => {
@@ -421,7 +421,7 @@ describe('registered_kyou は取り直さない', () => {
 })
 
 describe('reload_kyou', () => {
-    test('Mi リスト / チェック済み / 開いているダイアログを同じ requested_at で引き直す', async () => {
+    test('Mi リスト / チェック済み / 開いているダイアログを同じ requested_at で取得し直す', async () => {
         const { view } = mount_view()
         const kyou = make_kyou('kyou-1', 'mi_create')
         view.mi_kyous.value = [make_kyou('kyou-1', 'mi_create')]
@@ -441,20 +441,20 @@ describe('reload_kyou', () => {
         expect(new_reload_batch_mock, '1回の更新でバッチ時刻を取り直している').toHaveBeenCalledTimes(1)
         const batch = new_reload_batch_mock.mock.results[0].value as number
 
-        expect(refresh_kyou_in_list_mock, 'Mi リストとチェック済みの2箇所を引き直していない').toHaveBeenCalledTimes(2)
+        expect(refresh_kyou_in_list_mock, 'Mi リストとチェック済みの2箇所を取得し直していない').toHaveBeenCalledTimes(2)
         for (let i = 0; i < 2; i++) {
             const options = refresh_kyou_in_list_mock.mock.calls[i][2] as RefreshInListOptions
-            expect(options.requested_at, 'リストの引き直しが別バッチになっている（合流せず往復が増える）').toBe(batch)
+            expect(options.requested_at, 'リストの再取得が別バッチになっている（1回にまとまらず通信が増える）').toBe(batch)
         }
 
-        expect(refresh_kyou_mock, '開いているダイアログを引き直していない').toHaveBeenCalledTimes(1)
+        expect(refresh_kyou_mock, '開いているダイアログを取得し直していない').toHaveBeenCalledTimes(1)
         expect(
             refresh_kyou_mock.mock.calls[0][2],
-            'ダイアログの引き直しが別バッチになっている',
+            'ダイアログの再取得が別バッチになっている',
         ).toBe(batch)
     })
 
-    test('Mi リストの引き直しには Mi 用の検索条件を渡す（並び順が変わらないように）', async () => {
+    test('Mi リストの再取得には Mi 用の検索条件を渡す（並び順が変わらないように）', async () => {
         const { view } = mount_view()
         view.mi_kyous.value = [make_kyou('kyou-1', 'mi_create')]
 
@@ -462,7 +462,7 @@ describe('reload_kyou', () => {
 
         const options = refresh_kyou_in_list_mock.mock.calls[0][2] as RefreshInListOptions
         const query = options.query as FindKyouQuery
-        expect(query, 'Mi リストの引き直しに検索条件を渡していない').toBeTruthy()
+        expect(query, 'Mi リストの再取得に検索条件を渡していない').toBeTruthy()
         expect(query.for_mi).toBe(true)
     })
 
@@ -479,10 +479,10 @@ describe('reload_kyou', () => {
 
         await view.reload_kyou(make_kyou('kyou-1', 'mi_create'))
 
-        expect(view.mi_kyous.value, 'replace が配線されていない（列が再描画されない）').toHaveLength(1)
+        expect(view.mi_kyous.value, 'replace が渡されていない（列が再描画されない）').toHaveLength(1)
     })
 
-    test('開いているダイアログの Kyou を引き直した結果で差し替える', async () => {
+    test('開いているダイアログの Kyou を取得し直した結果で差し替える', async () => {
         const { view } = mount_view()
         view.opened_dialogs.value = [{
             id: 'dialog-1',
@@ -500,7 +500,7 @@ describe('reload_kyou', () => {
         expect(view.opened_dialogs.value[0].id, 'ダイアログ自体を作り直してはいけない').toBe('dialog-1')
     })
 
-    test('id が違うダイアログは引き直さない', async () => {
+    test('id が違うダイアログは取得し直さない', async () => {
         const { view } = mount_view()
         view.opened_dialogs.value = [{
             id: 'dialog-1',
@@ -512,12 +512,12 @@ describe('reload_kyou', () => {
 
         await view.reload_kyou(make_kyou('kyou-1'))
 
-        expect(refresh_kyou_mock, '無関係なダイアログまで引き直している').not.toHaveBeenCalled()
+        expect(refresh_kyou_mock, '無関係なダイアログまで取得し直している').not.toHaveBeenCalled()
     })
 })
 
 describe('dashboardKyouHandlers の結線', () => {
-    test('updated_kyou で該当 Kyou を引き直す', async () => {
+    test('updated_kyou で該当 Kyou を取得し直す', async () => {
         const { view } = mount_view()
         view.mi_kyous.value = [make_kyou('kyou-1')]
 
@@ -529,7 +529,7 @@ describe('dashboardKyouHandlers の結線', () => {
     })
 
     // タグ/テキスト/通知の変更は updated_kyou を出さない。唯一の信号がこれ
-    test('requested_reload_kyou でも引き直す', async () => {
+    test('requested_reload_kyou でも取得し直す', async () => {
         const { view } = mount_view()
         view.mi_kyous.value = [make_kyou('kyou-1')]
 
@@ -553,7 +553,7 @@ describe('dashboardKyouHandlers の結線', () => {
         expect(view.dnote_kyous.value).toHaveLength(0)
     })
 
-    // 追加した記録を引けなかったときの受け皿。取り直さず再読込を促す（ADR-0424）
+    // 追加した記録を取得できなかったときの処理。取り直さず再読込を促す（ADR-0424）
     test('requested_reload_list は取り直さず、再読込を促す', async () => {
         const reload_all = vi.fn().mockResolvedValue(undefined)
         const { view, api, emitted } = mount_view({ reload_all: reload_all })
@@ -566,7 +566,7 @@ describe('dashboardKyouHandlers の結線', () => {
         expect(count_reload_needed(emitted)).toBe(1)
     })
 
-    // 知らせが促す先。Miリストのフッタの再読込ボタンが呼ぶ（dashboard-view.vue の @requested_search）
+    // 通知が促す操作。Miリストのフッタの再読込ボタンが呼ぶ（dashboard-view.vue の @requested_search）
     test('reload_all は .vue から渡された全体の取り直しを呼ぶ', async () => {
         const reload_all = vi.fn().mockResolvedValue(undefined)
         const { view } = mount_view({ reload_all: reload_all })
@@ -614,8 +614,8 @@ describe('dashboardKyouHandlers の結線', () => {
         expect(emitted.filter((entry) => entry.event === 'received_errors')).toHaveLength(1)
     })
 
-    // 板ツリー/タグツリーの追随はページの useConfigStructSync が持っている。
-    // ローカルの反映だけで済ませて上げ忘れると、新しい板やタグがツリーに出てこない
+    // ボードツリー/タグツリーの追随はページの useConfigStructSync が持っている。
+    // ローカルの反映だけで済ませて上げ忘れると、新しいボードやタグがツリーに出てこない
     test('registered_kyou / updated_kyou はローカル反映に加えてページへも上げる', async () => {
         const { view, emitted } = mount_view()
 
@@ -665,10 +665,10 @@ describe('ポートに載せたとき', () => {
     })
 })
 
-// 引き直しは id キーの「引き直し中」表示を同じ Kyou を出している一覧の行にも点けるので、
-// ダイアログを開くたびに引いていたころは Mi リストが読み込み中に見えていた（2026-09-14 修正）
+// 再取得は id キーの「再取得中」表示を、同じ Kyou を出している一覧の行にも出すので、
+// ダイアログを開くたびに取得していたころは Mi リストが読み込み中に見えていた（2026-09-14 修正）
 describe('ダイアログを開いた直後', () => {
-    test('引き直さず、開いた時点の Kyou をそのまま出す', async () => {
+    test('取得し直さず、開いた時点の Kyou をそのまま出す', async () => {
         const { view } = mount_view()
         const kyou = { ...make_kyou('kyou-1'), clone: () => make_kyou('kyou-1') } as unknown as Kyou
 

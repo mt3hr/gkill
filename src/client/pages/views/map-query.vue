@@ -11,11 +11,11 @@
         </v-col>
     </v-row>
     <!-- 出力 HTML では地図そのものを出さない。`v-show` はマウントしたままなので、
-         隠れていても GoogleMap が Maps の JS を取りに行き、「通信をしない」が破れる。
-         この節は検索条件の生成のために v-show で生かしてある（ref が要る）ので、
-         落とすのは地図だけ。公開している getter は useMapQuery が持っていて gmap を見ない。
-         地図検索を使っていないときも同じ理由で落とす（v-show で隠すだけだと、地図を開いていないのに
-         Maps の JS を取りに行き、読み込めないと赤いエラー帯（ERR900101）が出る） -->
+         隠れていても GoogleMap が Maps の JS を取りに行き、「通信をしない」が守れなくなる。
+         この節は検索条件の生成のために v-show で残してある（ref が必要）ので、
+         描画しないのは地図だけ。公開している getter は useMapQuery が持っていて gmap を見ない。
+         地図検索を使っていないときも同じ理由で描画しない（v-show で隠すだけだと、地図を開いていないのに
+         Maps の JS を取りに行き、読み込めないと赤いエラー表示（ERR900101）が出る） -->
     <v-sheet v-if="!application_config.for_export_kyou && use_map">
         <div v-if="is_google_map_load_failed && !gmap?.ready" class="google_map_load_failed pa-3" role="status">
             {{ i18n.global.t('GOOGLE_MAP_LOAD_FAILED_MESSAGE') }}

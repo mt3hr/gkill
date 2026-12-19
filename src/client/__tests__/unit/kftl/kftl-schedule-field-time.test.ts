@@ -38,22 +38,22 @@ describe('parse_schedule_field_time', () => {
     expect(parse_schedule_field_time('   ')).toBeNull()
   })
 
-  // 日時として読めない行を一律に行エラーへ倒すと既存の書き方が広範に壊れるので、
+  // 日時として読めない行を一律に行エラーにすると既存の書き方の多くが使えなくなるので、
   // ここは従来どおり未設定のまま。変えるのは「？」だけ。
-  test('読めない行は未設定のままで投げない', () => {
+  test('読めない行は未設定のままで例外を投げない', () => {
     expect(parse_schedule_field_time('not a time')).toBeNull()
   })
 
-  // 以前は接頭辞として剥がしたうえ、残りのパース失敗を未設定として握り潰していた。
+  // 以前はプレフィックスとして取り除いたうえ、残りのパース失敗を未設定として無視していた。
   // 「？？」(繰り返しブロック)の書き損じが無音で消えるのはこの経路。
-  test('関連時刻の接頭辞は例外にする', () => {
+  test('関連時刻のプレフィックスは例外にする', () => {
     for (const input of ['？18:00', '?18:00', '？', '?', '？？']) {
       expect(() => parse_schedule_field_time(input)).toThrow()
     }
   })
 })
 
-// 予定日時3欄で「？」が不正行になること・接頭辞なしが通ることは、判定を持つ Go 側の
+// 予定日時3欄で「？」が不正行になること・プレフィックスなしが通ることは、判定を持つ Go 側の
 // kftl_schedule_field_time_test.go（TestStatement_MiScheduleFieldsRejectRelatedTimePrefix /
 // TestStatement_MiReKyouScheduleFieldsRejectRelatedTimePrefix / TestStatement_MiScheduleFieldsAcceptPlainDateTime）
 // が固定する。TS 側は行ラベルの「不正な期限」表示に使う parse_schedule_field_time だけを持つ（ADR-0507）。

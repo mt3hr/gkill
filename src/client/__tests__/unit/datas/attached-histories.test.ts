@@ -5,11 +5,11 @@ import { vi } from 'vitest'
  *   1. 自分のIDで履歴取得APIを呼ぶ
  *   2. errors が返ったら attached_histories を触らずにそのまま返す
  *   3. 成功したら attached_histories に詰める
- *   4. abort 由来の例外だけは握りつぶす
+ *   4. abort 由来の例外だけは無視する
  * という共通の形をしている。エンティティごとに呼ぶAPIとレスポンスのキーが違い、
- * ここを取り違えると「履歴だけ常に空」という静かな壊れ方をする。
+ * ここを取り違えると「履歴だけ常に空」という気づきにくい不具合になる。
  *
- * 削除した「既定値が空配列であること」だけを見るテストの代わりに、
+ * 削除した「デフォルト値が空配列であること」だけを見るテストの代わりに、
  * この実際の分岐をエンティティ横断で確認する。
  */
 
@@ -146,17 +146,17 @@ describe('load_attached_histories', () => {
 
   })
 
-  // load_attached_datas は abort 由来の例外だけを握りつぶす。
+  // load_attached_datas は abort 由来の例外だけを無視する。
   //
   // 画面遷移や検索のやり直しで AbortController が発火したときに
   // 呼び出し側へ例外を投げないための処理で、
   // `try { return await this.load_attached_histories() } catch { ... }`
-  // の await が抜けていると catch 節に入らず素通りしてしまう
+  // の await が抜けていると catch 節に入らず、例外がそのまま呼び出し側へ届いてしまう
   // （async 関数で `return promise` は try/catch に捕まらない）。
   describe.each(cases.filter((c) => c.delegatesFromLoadAttachedDatas !== false))(
     '$name load_attached_datas',
     ({ apiMethod, create }) => {
-      test('abort 例外を握りつぶす', async () => {
+      test('abort 例外を無視する', async () => {
         mockApi[apiMethod] = vi.fn().mockRejectedValue(new Error('signal is aborted without reason'))
 
         const entity = await create()

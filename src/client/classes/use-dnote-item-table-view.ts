@@ -26,7 +26,7 @@ export function useDnoteItemTableView(options: {
     // ── Methods ──
     // 列（集計項目を縦に並べる箱）の追加・削除。編集画面のときだけ。
     // model_value は定義の items そのものなので、その場で書き換えれば「適用」でそのまま保存される
-    // （項目の D&D の handle_move_dnote_item と同じ流儀。新しい emit は要らない）
+    // （項目の D&D の handle_move_dnote_item と同じやり方。新しい emit は要らない）
     function add_column(): void {
         if (!props.editable) return
         model_value.value.push([])
@@ -130,8 +130,8 @@ export function useDnoteItemTableView(options: {
 
     // ── Event relay objects ──
     // 手書きで17個並べていた頃は requested_reload_kyou / requested_reload_list /
-    // requested_update_check_kyous を落としていた。
-    // 自分ではフォーカスを発火しない中間層なので dialog 版（focus系込み）を使う
+    // requested_update_check_kyous を渡し忘れていた。
+    // 自分ではフォーカスを発火しない中間層なので dialog 用（focus系を含む）を使う
     const crudRelayHandlers = build_kyou_dialog_relay(emits, {
         // クリックはフォーカス移動も伴う
         'clicked_kyou': (kyou: Kyou) => { emits('focused_kyou', kyou); emits('clicked_kyou', kyou) },

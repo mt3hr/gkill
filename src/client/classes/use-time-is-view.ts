@@ -12,7 +12,7 @@ import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
  * 一覧の行が打刻の区間のどちらの端かを表す文言のキー。出さないときは null。
  *
  * 終了した打刻は、サーバが開始時刻の行（`timeis_start`）と終了時刻の行（`timeis_end`）の
- * 2行で返す（`time_is_repository_sqlite3_impl.go`）。中身が同じなので、印が無いと
+ * 2行で返す（`time_is_repository_sqlite3_impl.go`）。中身が同じなので、ラベルが無いと
  * 「同じ記録が2件に増えた」ように見える。実行中の打刻は開始の1行しか無いので出さない。
  * data_type が `timeis` の画面（詳細ダイアログなど、端を選ばずに Kyou を開いたもの）にも出さない
  */

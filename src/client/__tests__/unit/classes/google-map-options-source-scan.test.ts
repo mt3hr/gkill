@@ -1,22 +1,22 @@
 /**
- * 地図を描いている .vue が、表示言語と地域をローダへ渡しているかを走査する。
+ * 地図を描いている .vue が、表示言語と地域をローダへ渡しているかをスキャンする。
  *
  * 渡さないと読み込み URL に `region=undefined&language=undefined` が乗り、
  * 言語が無効なので**地図のラベルがアプリの表示言語に従わなくなる**。
  * ローダは渡されたオブジェクトのキーを `for...in` で回して `URLSearchParams.set` するので、
- * 値が `undefined` のキーも文字列 `"undefined"` になる。`GoogleMap` の props に既定値は無い。
+ * 値が `undefined` のキーも文字列 `"undefined"` になる。`GoogleMap` の props にデフォルト値は無い。
  *
  * **さらに、ローダは `setOptions` の最初の1回だけを採る**（2回目以降は警告して無視）。
  * つまり「最初にマウントされた地図の props がプロセス全体の URL を決める」ので、
  * 片方だけ直すと、どちらが先に描かれたかで結果が変わる。
- * 3枚目の地図が増えたときに黙って戻るのを止める網はここだけ。
+ * 3枚目の地図が増えたときに元に戻るのを防ぐ検査はここだけ。
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // import.meta.url は vitest の変換後は file スキームにならないので使えない。
-// package.json を目印に上へ辿ってリポジトリルートを決める
+// package.json のある場所まで上へ辿ってリポジトリルートを決める
 function find_repo_root(): string {
     let dir = process.cwd()
     for (let i = 0; i < 10; i++) {
@@ -66,10 +66,10 @@ function collect_map_views(): Array<{ repo_path: string, source: string }> {
     return found
 }
 
-describe('地図のローダへ渡す表示言語と地域の走査', () => {
+describe('地図のローダへ渡す表示言語と地域のスキャン', () => {
     const map_views = collect_map_views()
 
-    // 走査が「何も見つけられないだけ」で緑になっていないことを確かめる
+    // スキャンが「何も見つけられないだけ」で成功していないことを確かめる
     it('地図を描いているビューを見つけられている', () => {
         expect(map_views.map(view => view.repo_path).sort()).toEqual([
             'src/client/pages/views/gps-log-map.vue',

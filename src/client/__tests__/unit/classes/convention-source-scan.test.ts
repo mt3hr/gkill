@@ -1,15 +1,15 @@
 /**
  * 規約スキル（.claude/skills/gkill-client-foundation/SKILL.md）に明文化してある規約のうち、
- * 「外れても型チェックも lint も通り、実行時にエラーも出ない」ものをソース走査で見張る。
+ * 「外れても型チェックも lint も通り、実行時にエラーも出ない」ものをソーススキャンで検査する。
  *
  * ここで見ているのはどれも過去に実際に取り残しが出たもの:
- *   - `autofocus` を view 側に書く（1本だけ剥がして18本を取り残した）
- *   - `:draggable` を `is_pc` でゲートし忘れる（タッチパネル付きPCで D&D が死ぬ / 逆も）
- *   - Kyou の引き直しを手書きする（`load_all(force_attached)` を落として添付タグを引き直さない）
- *   - 中継束を `@evt="xxxHandlers['evt']"` と展開して並べる（畳み忘れが増殖する）
+ *   - `autofocus` を view 側に書く（1本だけ取り除いて18本を取り残した）
+ *   - `:draggable` を `is_pc` でゲートし忘れる（タッチパネル付きPCで D&D が使えなくなる / 逆も）
+ *   - Kyou の再取得を手書きする（`load_all(force_attached)` を付け忘れて添付タグを取得し直さない）
+ *   - 中継ハンドラ一式を `@evt="xxxHandlers['evt']"` と展開して並べる（まとめ忘れが増えていく）
  *   - 表示文字列に HTML タグのリテラルを埋める（`format_duration` の `<br>` が
- *     剥がしていない画面でタグのまま見えていた）
- *   - ダイアログのヘッダのタイトル欄に中身を入れる（全ダイアログ空にそろえる約束。1本だけ名前を出していた）
+ *     取り除いていない画面でタグのまま見えていた）
+ *   - ダイアログのヘッダのタイトル欄に中身を入れる（全ダイアログ空にそろえる決まり。1本だけ名前を出していた）
  *   - 一覧の行のクリックを文字（v-list-item-title）にだけ付ける（画面切替メニュー8画面ぶんが全部この形で、
  *     行の余白を押すとメニューが閉じるだけで遷移しなかった）
  *   - 参照先を埋め込むビュー（ReKyou / MiReKyou）が参照先へ「一覧ではない」を固定で渡す
@@ -61,7 +61,7 @@ function to_repo_path(path: string): string {
     return relative(repo_root, path).split(sep).join('/')
 }
 
-/** `//` 行コメントと `<!-- -->` を落とす。規約違反かどうかは「実際に書いた属性/呼び出し」で見るため */
+/** `//` 行コメントと `<!-- -->` を取り除く。規約違反かどうかは「実際に書いた属性/呼び出し」で見るため */
 function strip_comments(source: string): string {
     return source
         .replace(/<!--[\s\S]*?-->/g, '')
@@ -73,8 +73,8 @@ function strip_comments(source: string): string {
 const vue_files = list_files_recursive(join(client_root, 'pages'), path => path.endsWith('.vue'))
 const ts_files = list_files_recursive(join(client_root, 'classes'), path => path.endsWith('.ts'))
 
-describe('クライアントの規約のソース走査', () => {
-    it('走査対象のファイルが見つかる（パスがずれたら気づけるように）', () => {
+describe('クライアントの規約のソーススキャン', () => {
+    it('スキャン対象のファイルが見つかる（パスがずれたら気づけるように）', () => {
         expect(vue_files.length).toBeGreaterThan(100)
         expect(ts_files.length).toBeGreaterThan(100)
     })
@@ -97,9 +97,9 @@ describe('クライアントの規約のソース走査', () => {
     })
 
     // D&Dの可否は「タッチできるか」ではなく「PCか」で決める（タッチパネル付きWindowsノートでも使えるように）。
-    // 生の props をそのまま `:draggable` に流すのは、親から降ってきた値を子が中継するときだけ許す。
+    // 加工していない props をそのまま `:draggable` に渡すのは、親から降ってきた値を子が中継するときだけ許す。
     //
-    // 見張るのは **DOM要素**（小文字タグ）に付いた `:draggable` だけ。
+    // 検査するのは **DOM要素**（小文字タグ）に付いた `:draggable` だけ。
     // 子コンポーネント（大文字タグ）へ渡すのは「この一覧では D&D を使う」という機能スイッチで、
     // 実際のゲートは受け取った側の `effective_draggable` が掛ける
     // （例: `mi-columns-view.vue` の `<KyouListView :draggable="…">` → `use-mi-kyou-view.ts`）。
@@ -153,21 +153,21 @@ describe('クライアントの規約のソース走査', () => {
                 }
             }
         }
-        // 定義が1つも見つからないと「違反なし」で緑になるので、拾えていることを確かめる
+        // 定義が1つも見つからないと「違反なし」で成功してしまうので、検出できていることを確かめる
         expect(definitions.length).toBeGreaterThan(3)
         expect(violations).toEqual([])
     })
 
-    // 引き直しの手順は4つあり（SWキャッシュ削除 → reload(true) → is_typed_data_loaded=false →
-    // load_all(query, true)）、1つでも欠けると引き直しに失敗する。
-    // とくに load_all の force_attached を落とすと添付タグを一度も引き直さない。
+    // 再取得の手順は4つあり（SWキャッシュ削除 → reload(true) → is_typed_data_loaded=false →
+    // load_all(query, true)）、1つでも欠けると再取得に失敗する。
+    // とくに load_all の force_attached を付け忘れると添付タグを一度も取得し直さない。
     const hand_written_reload_allowlist = new Set([
-        // 引き直しの実装そのもの
+        // 再取得の実装そのもの
         'src/client/classes/kyou-reload.ts',
         // reload / reload_with_typed_datas の定義側
         'src/client/classes/datas/kyou.ts',
     ])
-    it('Kyou の引き直しを手書きしていない', () => {
+    it('Kyou の再取得を手書きしていない', () => {
         const violations = new Array<string>()
         for (const path of [...ts_files, ...vue_files]) {
             const repo_path = to_repo_path(path)
@@ -176,20 +176,20 @@ describe('クライアントの規約のソース走査', () => {
             }
             const source = strip_comments(readFileSync(path, 'utf8'))
             if (/\.reload\(\s*true/.test(source)) {
-                violations.push(`${repo_path}: 引き直しを手書きしている（classes/kyou-reload.ts の refresh_kyou / refresh_kyou_in_list を使うこと）`)
+                violations.push(`${repo_path}: 再取得を手書きしている（classes/kyou-reload.ts の refresh_kyou / refresh_kyou_in_list を使うこと）`)
             }
         }
         expect(violations).toEqual([])
     })
 
-    // 束を作ったのにテンプレートで1イベントずつ添字で取り出すと、
+    // ハンドラ一式を作ったのにテンプレートで1イベントずつ添字で取り出すと、
     // v-on 1行で済むものが属性18行に戻り、足したイベントの書き忘れが起きる。
-    it('中継束を @evt="xxxHandlers[\'evt\']" と展開していない', () => {
+    it('中継ハンドラ一式を @evt="xxxHandlers[\'evt\']" と展開していない', () => {
         const violations = new Array<string>()
         for (const path of vue_files) {
             const source = strip_comments(readFileSync(path, 'utf8'))
             for (const match of source.matchAll(/@([\w.]+)="(\w*Handlers)\['/g)) {
-                violations.push(`${to_repo_path(path)}: @${match[1]}="${match[2]}['...']"（v-on="${match[2]}" 1行に畳むこと）`)
+                violations.push(`${to_repo_path(path)}: @${match[1]}="${match[2]}['...']"（v-on="${match[2]}" 1行にまとめること）`)
             }
         }
         expect(violations).toEqual([])
@@ -197,7 +197,7 @@ describe('クライアントの規約のソース走査', () => {
 
     // ダイアログのロジックは classes/use-*.ts に置く。
     // .vue の <script setup> に残してよいのは import と define* とコンポーザブルの分割代入だけ。
-    // 116本中89本が .vue にロジックを抱えていて、同じ処理が孤児コンポーザブルと二重管理になっていた。
+    // 116本中89本が .vue にロジックを抱えていて、同じ処理が使われていないコンポーザブルと二重管理になっていた。
     it('ダイアログの <script setup> にロジックを残していない', () => {
         const violations = new Array<string>()
         const dialog_files = vue_files.filter(path => path.includes(`${sep}dialogs${sep}`))
@@ -241,7 +241,7 @@ describe('クライアントの規約のソース走査', () => {
     })
 
     // フローティングダイアログのヘッダのタイトル欄は全ダイアログで空にそろえる（利用者の指定）。
-    // 新しいダイアログは既存のものを書き写して作るので、1本に中身を入れると以後の写しに広がる
+    // 新しいダイアログは既存のものをコピーして作るので、1本に中身を入れると以後のコピーに広がる
     // （スキル閲覧ダイアログだけがスキル名を出していた）。見せたい名前は本文の先頭に置くこと。
     const floating_dialog_title = /class="gkill-floating-dialog__title"[^>]*>([\s\S]*?)<\/div>/g
     it('ダイアログのヘッダのタイトル欄を空にしている', () => {
@@ -256,7 +256,7 @@ describe('クライアントの規約のソース走査', () => {
                 }
             }
         }
-        // 1本も拾えないと「違反なし」で緑になるので、拾えていることを確かめる
+        // 1本も検出できないと「違反なし」で成功してしまうので、検出できていることを確かめる
         expect(titles.length).toBeGreaterThan(100)
         expect(violations).toEqual([])
     })
@@ -288,7 +288,7 @@ describe('クライアントの規約のソース走査', () => {
     })
 
     // 中断（AbortController）の判定は classes/abort-error.ts に1つだけ。
-    // 20箇所へ手書きで複製されていて、片方のブラウザの文言しか見ていない写しも混ざっていた。
+    // 20箇所へ手書きで複製されていて、片方のブラウザの文言しか見ていないコピーも混ざっていた。
     it('中断の判定を手書きしていない', () => {
         const violations = new Array<string>()
         for (const path of [...ts_files, ...vue_files]) {
@@ -305,7 +305,7 @@ describe('クライアントの規約のソース走査', () => {
     })
 
     // 表示用の文字列に HTML タグのリテラルを埋めない。
-    // 表示側は {{ }} 補間なので Vue がエスケープし、剥がし忘れた画面では
+    // 表示側は {{ }} 補間なので Vue がエスケープし、取り除き忘れた画面では
     // タグが文字として見える（format_duration の "<br>" が Dnote の集計リストと
     // 相関グラフで実際に出ていた）。区切りが要るなら本物の改行を使い、
     // 改行として見せたい場所だけが white-space: pre-line で opt-in する。
@@ -322,8 +322,8 @@ describe('クライアントの規約のソース走査', () => {
         expect(violations).toEqual([])
     })
 
-    // 上の規約の受け皿。ここを外すと Dnote の集計リストが
-    // "23時間 6分\n（23.1時間）" を1行に畳んで表示してしまう
+    // 上の規約を受けた表示側の指定。ここを外すと Dnote の集計リストが
+    // "23時間 6分\n（23.1時間）" を1行にまとめて表示してしまう
     it('集計リストの値が pre-line で改行を見せている', () => {
         const source = readFileSync(join(client_root, 'pages', 'views', 'aggregated-list-item.vue'), 'utf8')
         expect(source).toContain('aggregated_list_item_value')
@@ -429,11 +429,11 @@ describe('クライアントの規約のソース走査', () => {
                 continue
             }
             if (/\sv-model=/.test(field.element)) {
-                violations.push(`${field.key}: v-model で結んでいる（日付欄は読み取り専用 computed なので × が黙って効かず、時刻欄には null が入って保存側の === "" 判定をすり抜ける）`)
+                violations.push(`${field.key}: v-model で指定している（日付欄は読み取り専用 computed なので × を押しても消えず、時刻欄には null が入って保存側の === "" 判定で検出できない）`)
             }
             const clear = /@click:clear="([^"]*)"/.exec(field.element)
             if (!clear) {
-                violations.push(`${field.key}: @click:clear が無い（× を押しても本物の状態が落ちない）`)
+                violations.push(`${field.key}: @click:clear が無い（× を押しても本物の状態が消えない）`)
                 continue
             }
             const expected = field.key.endsWith('_time_string') ? "= ''" : '= null'
@@ -445,7 +445,7 @@ describe('クライアントの規約のソース走査', () => {
     })
 
     // 日付欄は × の有無によらず min-width="160"、追加/編集ダイアログの時刻欄は 140。
-    // 120 のままだと末尾が切れる（× を付けた欄は × のぶん、付けない欄も既定の左右余白のぶん
+    // 120 のままだと末尾が切れる（× を付けた欄は × のぶん、付けない欄もデフォルトの左右余白のぶん
     // 内側が足りない）。とくに「現在日時」が入れるのは HH:mm:ss で、ピッカーの HH:mm より長い。
     // サイドバーの検索条件（*-query.vue）の時刻欄は HH:mm しか入らず、横幅も無いので 120 のまま
     it('日付欄は min-width="160"、ダイアログの時刻欄は 140 で揃っている', () => {
@@ -476,7 +476,7 @@ describe('クライアントの規約のソース走査', () => {
         expect(violations).toEqual([])
     })
 
-    // 走査が「何も見つけられないだけ」で緑になっていないことを確かめる
+    // スキャンが「何も見つけられないだけ」で成功していないことを確かめる
     it('検出ロジックが違反を見つけられる（自己検査）', () => {
         expect(html_tag_literal.test('diff_str += "<br>（"')).toBe(true)
         expect(html_tag_literal.test('const s = "改行なし"')).toBe(false)
@@ -503,21 +503,21 @@ describe('クライアントの規約のソース走査', () => {
         expect(/\.reload\(\s*true/.test('await kyou.reload(true)')).toBe(true)
         expect([...'@received_errors="fooHandlers[\'received_errors\']"'.matchAll(/@([\w.]+)="(\w*Handlers)\['/g)].length).toBe(1)
 
-        // 日付・時刻欄の × の走査
+        // 日付・時刻欄の × のスキャン
         expect(has_clearable.test('<v-text-field :clearable="!is_busy" />')).toBe(true)
         expect(has_clearable.test('<v-text-field clearable />')).toBe(true)
         expect(has_clearable.test('<v-text-field hide-details />')).toBe(false)
-        // clearable を含む別の属性名を拾わない
+        // clearable を含む別の属性名を検出しない
         expect(has_clearable.test('<v-text-field :not-clearable="true" />')).toBe(false)
         expect(date_time_bound_ref.exec('<v-text-field :model-value="mi_limit_time_string"')?.[1]).toBe('mi_limit_time_string')
         expect(date_time_bound_ref.exec('<v-text-field v-model="related_date_string"')?.[1]).toBe('related_date_string')
         expect(date_time_bound_ref.exec('<v-text-field v-model="mi_title"')).toBe(null)
-        // 時刻へ null を入れる形（保存側の === "" をすり抜ける）を見つけられる
+        // 時刻へ null を入れる形（保存側の === "" で判定できない）を見つけられる
         expect(/@click:clear="([^"]*)"/.exec('@click:clear="mi_limit_time_string = null"')?.[1]?.includes("= ''")).toBe(false)
         expect(/@click:clear="([^"]*)"/.exec('@click:clear="mi_limit_time_string = \'\'"')?.[1]?.includes("= ''")).toBe(true)
     })
 
-    it('rykv-view / mi-view のラッパ配線（ホスト時のショートカット抑止と mi の打刻フォーカス中継）が欠けていない', () => {
+    it('rykv-view / mi-view のラッパの指定（ホスト時のショートカット抑止と mi の打刻フォーカス中継）が欠けていない', () => {
         const client_root = join(find_repo_root(), 'src', 'client')
         const rykv_view = readFileSync(join(client_root, 'pages', 'views', 'rykv-view.vue'), 'utf8')
         const mi_view = readFileSync(join(client_root, 'pages', 'views', 'mi-view.vue'), 'utf8')

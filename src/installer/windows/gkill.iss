@@ -4,18 +4,18 @@
 ; すべて `gkill_server setup` / `autostart` 側にあり、テストで固めてある。ここに分岐や処理が増えていたら ADR-1004 に反している。
 ; documents/adr/1004-windows-installer-is-inno-setup-over-subcommands.md
 ;
-; ビルドは `npm run build_windows_installer`（src/tools/build_windows_installer.mjs）。手で ISCC を叩くときは
-;   ISCC.exe /DAppVersion=<版> /DBuildDir=<build/installer の絶対パス> src\installer\windows\gkill.iss
+; ビルドは `npm run build_windows_installer`（src/tools/build_windows_installer.mjs）。手動で ISCC を実行するときは
+;   ISCC.exe /DAppVersion=<バージョン> /DBuildDir=<build/installer の絶対パス> src\installer\windows\gkill.iss
 ;
 ; 試験用の隠し引数（この PC の本番と衝突させずに試すため。利用者向けの画面には出さない）:
 ;   /GKILLHOME=<ホーム>  /GKILLADDRESS=<127.0.0.1:ポート>  /GKILLTASK=<タスク名>  /GKILLACCOUNTFILE=<無人でカスタムを試す入力>
-;   /GKILLMAINT=plugins|ai（2回目以降の無人実行で「プラグインを足す・外す」「AI 連携の設定を変える」を選ぶ）
-;   /GKILLAI=<AI アプリのカンマ区切り>（無人実行で AI 連携を選ぶ。画面を出さないときだけ効く）
-;   /GKILLTOOLS=ffmpeg|semantic|all|none（無人実行で追加ツールを入れる・外す。書かなければ追加ツールに触らない。画面を出さないときだけ効く）
-;   /GKILLSEMANTICTASK=on|off（無人実行で、意味検索用のデータを毎日作るタスクを登録する・消す。書かなければ触らない。画面を出さないときだけ効く）
+;   /GKILLMAINT=plugins|ai（2回目以降の無人実行で「プラグインを追加・削除する」「AI 連携の設定を変える」を選ぶ）
+;   /GKILLAI=<AI アプリのカンマ区切り>（無人実行で AI 連携を選ぶ。画面を出さないときだけ有効）
+;   /GKILLTOOLS=ffmpeg|semantic|all|none（無人実行で追加ツールをインストール・削除する。書かなければ追加ツールに触らない。画面を出さないときだけ有効）
+;   /GKILLSEMANTICTASK=on|off（無人実行で、意味検索用のデータを毎日作るタスクを登録する・消す。書かなければ触らない。画面を出さないときだけ有効）
 ;
 ; AI 連携（MCP）のページは、`gkill_server ai_clients detect` の結果（入っている AI アプリ）を並べるだけ。登録と解除は setup が行う（ADR-1005）。
-; 追加ツールのページは、`gkill_server install_tools --list` の結果を並べるだけ。入れる・外すは setup が終わった後の install_tools が行う（ADR-1006）。
+; 追加ツールのページは、`gkill_server install_tools --list` の結果を並べるだけ。インストールと削除は setup が終わった後の install_tools が行う（ADR-1006）。
 ; 意味検索用のデータを毎日作るタスクも同じページに出し、登録と解除は `gkill_server autostart` が行う（ADR-1007）。
 ; ほかに Inno 標準の /DIR= /TYPE=quick|custom /COMPONENTS= /VERYSILENT /SUPPRESSMSGBOXES /LOG=
 
@@ -50,7 +50,7 @@ WizardStyle=modern
 WizardSizePercent=120
 CloseApplications=no
 RestartApplications=no
-; 言語の選択の既定は Windows の表示言語（完全一致が無ければ主言語で合わせる。zh-TW なら zh）。7言語のどれにも
+; 言語の選択のデフォルトは Windows の表示言語（完全一致が無ければ主言語で合わせる。zh-TW なら zh）。7言語のどれにも
 ; 当たらないときは [Languages] の先頭が選ばれるので、先頭は英語にしておく（画面の choose-ui-locale.ts と同じ決め方）
 LanguageDetectionMethod=uilanguage
 
@@ -191,28 +191,28 @@ ko.MaintTitle=gkill이 이미 설치되어 있습니다
 es.MaintTitle=gkill ya está instalado
 fr.MaintTitle=gkill est déjà installé
 de.MaintTitle=gkill ist bereits installiert
-ja.MaintDescription=入っている版: %1%nこのインストーラーの版: %2%n%n何をしますか？
+ja.MaintDescription=インストール済みのバージョン: %1%nこのインストーラーのバージョン: %2%n%n何をしますか？
 en.MaintDescription=Installed version: %1%nThis installer: %2%n%nWhat do you want to do?
 zh.MaintDescription=已安装的版本：%1%n此安装程序的版本：%2%n%n要做什么？
 ko.MaintDescription=설치된 버전: %1%n이 설치 프로그램의 버전: %2%n%n무엇을 하시겠습니까?
 es.MaintDescription=Versión instalada: %1%nVersión de este instalador: %2%n%n¿Qué desea hacer?
 fr.MaintDescription=Version installée : %1%nVersion de ce programme d'installation : %2%n%nQue voulez-vous faire ?
 de.MaintDescription=Installierte Version: %1%nVersion dieses Installationsprogramms: %2%n%nWas möchten Sie tun?
-ja.MaintRepair=修復する（同じ版を入れ直す。記録とアカウントはそのまま）
+ja.MaintRepair=修復する（同じバージョンを再インストールする。記録とアカウントはそのまま）
 en.MaintRepair=Repair (reinstall the same version; records and accounts are kept)
 zh.MaintRepair=修复（重新安装同一版本；记录和账户保持不变）
 ko.MaintRepair=복구(같은 버전을 다시 설치. 기록과 계정은 그대로)
 es.MaintRepair=Reparar (reinstalar la misma versión; se conservan los registros y las cuentas)
 fr.MaintRepair=Réparer (réinstaller la même version ; les enregistrements et les comptes sont conservés)
 de.MaintRepair=Reparieren (dieselbe Version neu installieren; Einträge und Konten bleiben erhalten)
-ja.MaintUpdate=版 %1 へ更新する（記録とアカウントはそのまま。データの形は自動で移行する）
+ja.MaintUpdate=バージョン %1 に更新する（記録とアカウントはそのまま。データの形式は自動で移行する）
 en.MaintUpdate=Update to version %1 (records and accounts are kept; data is migrated)
 zh.MaintUpdate=更新到版本 %1（记录和账户保持不变；数据格式会自动迁移）
 ko.MaintUpdate=버전 %1(으)로 업데이트(기록과 계정은 그대로. 데이터 형식은 자동으로 이전)
 es.MaintUpdate=Actualizar a la versión %1 (se conservan los registros y las cuentas; los datos se migran)
 fr.MaintUpdate=Mettre à jour vers la version %1 (les enregistrements et les comptes sont conservés ; les données sont migrées)
 de.MaintUpdate=Auf Version %1 aktualisieren (Einträge und Konten bleiben erhalten; die Daten werden migriert)
-ja.MaintPlugins=プラグインを足す・外す
+ja.MaintPlugins=プラグインを追加・削除する
 en.MaintPlugins=Add or remove plugins
 zh.MaintPlugins=添加或移除插件
 ko.MaintPlugins=플러그인 추가·제거
@@ -226,7 +226,7 @@ ko.MaintAI=AI 연결 설정 변경
 es.MaintAI=Cambiar la conexión con IA
 fr.MaintAI=Modifier la connexion à l'IA
 de.MaintAI=KI-Verbindung ändern
-ja.MaintTools=追加ツールを入れる・外す（動画に使う ffmpeg、意味検索のモデル）
+ja.MaintTools=追加ツールをインストール・削除する（動画に使う ffmpeg、意味検索のモデル）
 en.MaintTools=Add or remove extra tools (ffmpeg for videos, the meaning search model)
 zh.MaintTools=添加或移除附加工具（用于视频的 ffmpeg、语义搜索模型）
 ko.MaintTools=추가 도구 설치·제거(동영상에 쓰는 ffmpeg, 의미 검색 모델)
@@ -247,14 +247,14 @@ ko.AIDescription=AI 앱에서 gkill의 기록을 찾아 읽을 수 있게 합니
 es.AIDescription=Permite que las aplicaciones de IA busquen y lean sus registros de gkill. Puede cambiarlo más tarde con este instalador.
 fr.AIDescription=Permet aux applications d'IA de rechercher et de lire vos enregistrements gkill. Vous pourrez le modifier plus tard avec ce programme d'installation.
 de.AIDescription=KI-Apps können Ihre gkill-Einträge durchsuchen und lesen. Sie können das später mit diesem Installationsprogramm ändern.
-ja.AISubCaption=つなぐ AI アプリを選んでください（この PC に入っているものだけ並んでいます）。何も選ばなければ、つながずに進みます。Claude Desktop を選ぶときは、Claude Desktop を終了してから進んでください。つないだ後は、AI アプリを開き直してください。
+ja.AISubCaption=連携する AI アプリを選んでください（この PC にインストール済みのものだけ表示しています）。何も選ばなければ、連携せずに進みます。Claude Desktop を選ぶときは、Claude Desktop を終了してから進んでください。つないだ後は、AI アプリを開き直してください。
 en.AISubCaption=Choose the AI apps to connect (only apps installed on this PC are listed). If you choose none, nothing is connected. If you choose Claude Desktop, quit Claude Desktop before you continue. After connecting, restart the AI apps.
 zh.AISubCaption=请选择要连接的 AI 应用（只列出这台电脑上已安装的应用）。如果都不选，则不连接。选择 Claude Desktop 时，请先退出 Claude Desktop 再继续。连接后请重新打开 AI 应用。
 ko.AISubCaption=연결할 AI 앱을 선택하세요(이 PC에 설치된 앱만 표시됩니다). 아무것도 선택하지 않으면 연결하지 않습니다. Claude Desktop을 선택할 때는 Claude Desktop을 종료한 뒤 진행하세요. 연결한 뒤에는 AI 앱을 다시 여세요.
 es.AISubCaption=Elija las aplicaciones de IA que desea conectar (solo aparecen las instaladas en este PC). Si no elige ninguna, no se conecta nada. Si elige Claude Desktop, ciérrelo antes de continuar. Después de conectar, vuelva a abrir las aplicaciones de IA.
 fr.AISubCaption=Choisissez les applications d'IA à connecter (seules celles installées sur ce PC sont listées). Si vous n'en choisissez aucune, rien n'est connecté. Si vous choisissez Claude Desktop, quittez-le avant de continuer. Après la connexion, relancez les applications d'IA.
 de.AISubCaption=Wählen Sie die KI-Apps aus, die verbunden werden sollen (nur auf diesem PC installierte Apps werden angezeigt). Wenn Sie keine auswählen, wird nichts verbunden. Wenn Sie Claude Desktop auswählen, beenden Sie Claude Desktop, bevor Sie fortfahren. Starten Sie die KI-Apps nach dem Verbinden neu.
-ja.AIClientCodex=ChatGPT・Codex（同じ設定ファイルを読むので、まとめてつなぎます）
+ja.AIClientCodex=ChatGPT・Codex（同じ設定ファイルを読むので、まとめて連携します）
 en.AIClientCodex=ChatGPT / Codex (both read the same settings file, so they are connected together)
 zh.AIClientCodex=ChatGPT / Codex（两者读取同一个设置文件，因此一起连接）
 ko.AIClientCodex=ChatGPT / Codex(같은 설정 파일을 읽으므로 함께 연결합니다)
@@ -289,7 +289,7 @@ ko.AIMemoTitle=AI 연결:
 es.AIMemoTitle=Conexión con IA:
 fr.AIMemoTitle=Connexion à l'IA :
 de.AIMemoTitle=KI-Verbindung:
-ja.AIMemoNone=どの AI アプリともつながない
+ja.AIMemoNone=どの AI アプリとも連携しない
 en.AIMemoNone=Do not connect any AI app
 zh.AIMemoNone=不连接任何 AI 应用
 ko.AIMemoNone=어떤 AI 앱과도 연결하지 않음
@@ -303,14 +303,14 @@ ko.ToolsTitle=추가 도구
 es.ToolsTitle=Herramientas adicionales
 fr.ToolsTitle=Outils supplémentaires
 de.ToolsTitle=Zusätzliche Werkzeuge
-ja.ToolsDescription=gkill が使うほかのプログラムやデータを、いっしょに入れられます。あとからこのインストーラーで入れたり外したりできます。
+ja.ToolsDescription=gkill が使うほかのプログラムやデータを、いっしょにインストールできます。あとからこのインストーラーで追加・削除できます。
 en.ToolsDescription=You can also install other programs and data that gkill uses. You can add or remove them later with this installer.
 zh.ToolsDescription=可以一并安装 gkill 使用的其他程序和数据。之后可以用此安装程序添加或移除。
 ko.ToolsDescription=gkill이 사용하는 다른 프로그램과 데이터를 함께 설치할 수 있습니다. 나중에 이 설치 프로그램으로 추가하거나 제거할 수 있습니다.
 es.ToolsDescription=También puede instalar otros programas y datos que usa gkill. Puede añadirlos o quitarlos más tarde con este instalador.
 fr.ToolsDescription=Vous pouvez aussi installer d'autres programmes et données utilisés par gkill. Vous pourrez les ajouter ou les retirer plus tard avec ce programme d'installation.
 de.ToolsDescription=Sie können auch andere Programme und Daten installieren, die gkill verwendet. Sie können sie später mit diesem Installationsprogramm hinzufügen oder entfernen.
-ja.ToolsSubCaption=入れるものを選んでください。選んだものは、インストールのときに配布元のサイトからダウンロードします。選ばなくても gkill は使えます。
+ja.ToolsSubCaption=インストールするものを選んでください。選んだものは、インストールのときに配布元のサイトからダウンロードします。選ばなくても gkill は使えます。
 en.ToolsSubCaption=Choose what to install. Anything you choose is downloaded from its distributor's site during installation. gkill also works without it.
 zh.ToolsSubCaption=请选择要安装的内容。所选内容会在安装时从其发布网站下载。不选择也可以使用 gkill。
 ko.ToolsSubCaption=설치할 항목을 선택하세요. 선택한 항목은 설치할 때 배포처 사이트에서 다운로드합니다. 선택하지 않아도 gkill을 사용할 수 있습니다.
@@ -324,14 +324,14 @@ ko.ToolFFmpeg=ffmpeg(동영상의 썸네일을 표시하고, 브라우저에서 
 es.ToolFFmpeg=ffmpeg (muestra miniaturas de los vídeos y permite ver los que el navegador no puede reproducir; descarga de unos %1 MB desde GyanD/codexffmpeg en GitHub)
 fr.ToolFFmpeg=ffmpeg (affiche les miniatures des vidéos et permet de voir celles que le navigateur ne peut pas lire ; environ %1 Mo à télécharger depuis GyanD/codexffmpeg sur GitHub)
 de.ToolFFmpeg=ffmpeg (zeigt Vorschaubilder von Videos und macht Videos sichtbar, die der Browser nicht abspielen kann; etwa %1 MB Download von GyanD/codexffmpeg auf GitHub)
-ja.ToolFFmpegInstalled=ffmpeg %1（入っています。チェックを外すと消します）
+ja.ToolFFmpegInstalled=ffmpeg %1（インストール済みです。チェックを外すと削除します）
 en.ToolFFmpegInstalled=ffmpeg %1 (installed; uncheck to remove it)
 zh.ToolFFmpegInstalled=ffmpeg %1（已安装；取消勾选即移除）
 ko.ToolFFmpegInstalled=ffmpeg %1(설치되어 있습니다. 선택을 해제하면 제거합니다)
 es.ToolFFmpegInstalled=ffmpeg %1 (instalado; desmárquelo para quitarlo)
 fr.ToolFFmpegInstalled=ffmpeg %1 (installé ; décochez pour le retirer)
 de.ToolFFmpegInstalled=ffmpeg %1 (installiert; zum Entfernen abwählen)
-ja.ToolFFmpegSystem=ffmpeg（この PC に入っているものを使っています。選ぶと gkill 専用のものを別に入れます。ダウンロードは約 %1 MB）
+ja.ToolFFmpegSystem=ffmpeg（この PC にインストール済みのものを使っています。選ぶと gkill 専用のものを別にインストールします。ダウンロードは約 %1 MB）
 en.ToolFFmpegSystem=ffmpeg (gkill is using the one already on this PC; check to install a separate copy for gkill, about %1 MB to download)
 zh.ToolFFmpegSystem=ffmpeg（正在使用这台电脑上已有的版本；勾选后会另外安装 gkill 专用的版本，下载约 %1 MB）
 ko.ToolFFmpegSystem=ffmpeg(이 PC에 있는 것을 사용하고 있습니다. 선택하면 gkill 전용으로 따로 설치합니다. 다운로드 약 %1 MB)
@@ -345,7 +345,7 @@ ko.ToolSemantic=의미 검색 모델(단어가 일치하지 않아도 의미가 
 es.ToolSemantic=Modelo de búsqueda por significado (encuentra registros de significado parecido aunque no coincidan las palabras; pensado para registros en japonés; todo se calcula en este PC y no se envía ningún registro; descarga de unos %1 MB desde cl-nagoya/ruri-v3-70m en Hugging Face)
 fr.ToolSemantic=Modèle de recherche par le sens (trouve les enregistrements de sens proche même si les mots diffèrent ; conçu pour les enregistrements en japonais ; tout est calculé sur ce PC et aucun enregistrement n'est envoyé ; environ %1 Mo à télécharger depuis cl-nagoya/ruri-v3-70m sur Hugging Face)
 de.ToolSemantic=Modell für die Bedeutungssuche (findet Einträge mit ähnlicher Bedeutung, auch wenn die Wörter nicht übereinstimmen; für japanische Einträge gedacht; alles wird auf diesem PC berechnet, es werden keine Einträge verschickt; etwa %1 MB Download von cl-nagoya/ruri-v3-70m auf Hugging Face)
-ja.ToolSemanticInstalled=意味検索のモデル %1（入っています。チェックを外すと消します）
+ja.ToolSemanticInstalled=意味検索のモデル %1（インストール済みです。チェックを外すと削除します）
 en.ToolSemanticInstalled=Meaning search model %1 (installed; uncheck to remove it)
 zh.ToolSemanticInstalled=语义搜索模型 %1（已安装；取消勾选即移除）
 ko.ToolSemanticInstalled=의미 검색 모델 %1(설치되어 있습니다. 선택을 해제하면 제거합니다)
@@ -394,21 +394,21 @@ ko.ToolsMemoNone=없음
 es.ToolsMemoNone=Ninguna
 fr.ToolsMemoNone=Aucun
 de.ToolsMemoNone=Keine
-ja.InstallingTool=%1 を入れています（ダウンロードに時間がかかることがあります）...
+ja.InstallingTool=%1 をインストールしています（ダウンロードに時間がかかることがあります）...
 en.InstallingTool=Installing %1 (the download may take a while)...
 zh.InstallingTool=正在安装 %1（下载可能需要一些时间）...
 ko.InstallingTool=%1 설치 중(다운로드에 시간이 걸릴 수 있습니다)...
 es.InstallingTool=Instalando %1 (la descarga puede tardar)...
 fr.InstallingTool=Installation de %1 (le téléchargement peut prendre un certain temps)...
 de.InstallingTool=%1 wird installiert (der Download kann eine Weile dauern)...
-ja.RemovingTool=%1 を外しています...
+ja.RemovingTool=%1 を削除しています...
 en.RemovingTool=Removing %1...
 zh.RemovingTool=正在移除 %1...
 ko.RemovingTool=%1 제거 중...
 es.RemovingTool=Quitando %1...
 fr.RemovingTool=Suppression de %1...
 de.RemovingTool=%1 wird entfernt...
-ja.ToolsFailed=gkill は使えます。追加ツールだけが失敗しました。やり直すには、このインストーラーをもう一度開いて「追加ツールを入れる・外す」を選んでください。%n%n%1
+ja.ToolsFailed=gkill は使えますが、追加ツールのインストールまたは削除に失敗しました。やり直すには、このインストーラーをもう一度開いて「追加ツールをインストール・削除する」を選んでください。%n%n%1
 en.ToolsFailed=gkill is ready to use. Only the extra tools failed. To try again, open this installer again and choose "Add or remove extra tools".%n%n%1
 zh.ToolsFailed=gkill 可以使用，只有附加工具失败了。要重试，请再次打开此安装程序并选择“添加或移除附加工具”。%n%n%1
 ko.ToolsFailed=gkill은 사용할 수 있습니다. 추가 도구만 실패했습니다. 다시 시도하려면 이 설치 프로그램을 다시 열고 「추가 도구 설치·제거」를 선택하세요.%n%n%1
@@ -429,14 +429,14 @@ ko.StopFailed=실행 중인 gkill을 멈출 수 없었습니다. gkill을 닫은
 es.StopFailed=No se pudo detener gkill en ejecución. Cierre gkill y vuelva a ejecutar el instalador.
 fr.StopFailed=Impossible d'arrêter gkill en cours d'exécution. Fermez gkill et relancez le programme d'installation.
 de.StopFailed=Das laufende gkill konnte nicht beendet werden. Schließen Sie gkill und starten Sie das Installationsprogramm erneut.
-ja.AIStopFailed=AI アプリが動かしている gkill を止められませんでした。AI アプリ（Claude Desktop・ChatGPT・Antigravity など）を閉じてから、もう一度実行してください。
+ja.AIStopFailed=AI アプリが起動した gkill を止められませんでした。AI アプリ（Claude Desktop・ChatGPT・Antigravity など）を閉じてから、もう一度実行してください。
 en.AIStopFailed=Could not stop the gkill started by your AI apps. Close the AI apps (Claude Desktop, ChatGPT, Antigravity, etc.) and run the installer again.
 zh.AIStopFailed=无法停止 AI 应用启动的 gkill。请关闭 AI 应用（Claude Desktop、ChatGPT、Antigravity 等）后再次运行安装程序。
 ko.AIStopFailed=AI 앱이 실행한 gkill을 멈출 수 없었습니다. AI 앱(Claude Desktop, ChatGPT, Antigravity 등)을 닫은 뒤 다시 실행하세요.
 es.AIStopFailed=No se pudo detener el gkill iniciado por sus aplicaciones de IA. Cierre las aplicaciones de IA (Claude Desktop, ChatGPT, Antigravity, etc.) y vuelva a ejecutar el instalador.
 fr.AIStopFailed=Impossible d'arrêter le gkill lancé par vos applications d'IA. Fermez les applications d'IA (Claude Desktop, ChatGPT, Antigravity, etc.) et relancez le programme d'installation.
 de.AIStopFailed=Das von Ihren KI-Apps gestartete gkill konnte nicht beendet werden. Schließen Sie die KI-Apps (Claude Desktop, ChatGPT, Antigravity usw.) und starten Sie das Installationsprogramm erneut.
-ja.AIAppsRestart=AI アプリが動かしていた gkill を、更新のためにいったん止めました。gkill のツールを使うには、AI アプリを開き直してください。
+ja.AIAppsRestart=AI アプリが起動した gkill を、更新のためにいったん止めました。gkill のツールを使うには、AI アプリを開き直してください。
 en.AIAppsRestart=The gkill used by your AI apps was stopped for the update. Restart your AI apps to use the gkill tools again.
 zh.AIAppsRestart=为了更新，已暂时停止 AI 应用使用的 gkill。要继续使用 gkill 的工具，请重新打开 AI 应用。
 ko.AIAppsRestart=업데이트를 위해 AI 앱이 사용하던 gkill을 잠시 멈췄습니다. gkill 도구를 다시 쓰려면 AI 앱을 다시 여세요.
@@ -497,9 +497,9 @@ Root: HKCU; Subkey: "Software\gkill\installer"; ValueType: string; ValueName: "G
 Filename: "{code:GetGkillURL}"; Description: "{cm:OpenGkill}"; Flags: postinstall shellexec nowait skipifsilent
 
 [UninstallRun]
-; AI アプリが動かしている gkill（MCP サーバ）を止める。開いたままだと exe を掴まれていて消せない
+; AI アプリが起動した gkill（MCP サーバ）を止める。開いたままだと exe が使用中で消せない
 Filename: "{app}\gkill_server.exe"; Parameters: "ai_clients stop{code:GetHomeArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "StopAIClients"
-; gkill が書いたままの AI 連携の項だけを外す（書き換えられた項は残す。ADR-1005）
+; gkill が書いたままの AI 連携の設定項目だけを削除する（書き換えられた項目は残す。ADR-1005）
 Filename: "{app}\gkill_server.exe"; Parameters: "ai_clients remove --managed{code:GetHomeArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAIClients"
 Filename: "{app}\gkill_server.exe"; Parameters: "autostart unregister{code:GetServerArgs}"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAutostart"
 ; install_tools が置いたもの（ffmpeg など）は、記録を残すときも消す。サーバを止めた後に行う（動いている間は変換の途中の ffmpeg を消せない）
@@ -555,7 +555,7 @@ begin
 end;
 
 // gkill_server へ渡す、試験用の引数（無ければ空）。本番のインストールでは何も付かない。
-// ai_clients と install_tools にはこちらを渡す（--task_name を知らないので、GetServerArgs を渡すと失敗する）
+// ai_clients と install_tools にはこちらを渡す（--task_name に対応していないので、GetServerArgs を渡すと失敗する）
 function GetHomeArgs(Param: String): String;
 begin
   Result := '';
@@ -610,7 +610,7 @@ begin
     MaintenancePage.Add(CustomMessage('MaintTools'));
     MaintenancePage.Add(CustomMessage('MaintUninstall'));
     MaintenancePage.SelectedValueIndex := 0;
-    // 無人の試験で「プラグインを足す・外す」「AI 連携の設定を変える」を選ぶため（/GKILLMAINT=plugins|ai）
+    // 無人の試験で「プラグインを追加・削除する」「AI 連携の設定を変える」を選ぶため（/GKILLMAINT=plugins|ai）
     if TestParam('GKILLMAINT') = 'plugins' then
       MaintenancePage.SelectedValueIndex := MaintIndexPlugins
     else if TestParam('GKILLMAINT') = 'ai' then
@@ -667,7 +667,7 @@ begin
     Result := ID;
 end;
 
-// これから入れる版の gkill_server.exe を {tmp} に出す（調べるためだけに使う）
+// これから入れるバージョンの gkill_server.exe を {tmp} に出す（調べるためだけに使う）
 function ExtractServer(): Boolean;
 begin
   Result := FileExists(ExpandConstant('{tmp}\gkill_server.exe'));
@@ -681,7 +681,7 @@ begin
   end;
 end;
 
-// 入っている AI アプリを、これから入れる版の gkill_server（{tmp} に出す）の detect で調べ、AIPage に並べる。
+// 入っている AI アプリを、これから入れるバージョンの gkill_server（{tmp} に出す）の detect で調べ、AIPage に並べる。
 // 判定（入っているか・gkill が書いたままか）は detect が持ち、ここは並べるだけ。1回だけ行う
 procedure DetectAIClients();
 var
@@ -729,7 +729,7 @@ begin
   AIReadWriteIndex := AIPage.CheckListBox.AddRadioButton(CustomMessage('AIKindReadWrite'), '', 1, Kind = 'readwrite', True, nil);
 end;
 
-// 追加ツールのチェックの文言。大きさと版は install_tools --list の値を出す
+// 追加ツールのチェックの文言。大きさとバージョンは install_tools --list の値を出す
 function ToolLabel(ID, Line: String): String;
 var
   Megabytes: String;
@@ -783,7 +783,7 @@ begin
   end;
 end;
 
-// 追加ツールの状態を、これから入れる版の gkill_server（{tmp} に出す）の install_tools --list で調べ、ToolsPage に並べる。
+// 追加ツールの状態を、これから入れるバージョンの gkill_server（{tmp} に出す）の install_tools --list で調べ、ToolsPage に並べる。
 // 判定（入っているか・入れられるか）は install_tools が持ち、ここは並べるだけ。1回だけ行う
 procedure DetectTools();
 var
@@ -855,7 +855,7 @@ begin
   end
   else if PageID = ToolsPage.ID then
   begin
-    // 保守では「追加ツールを入れる・外す」を選んだときだけ。更新・修復と無人実行では触らない。出すものが無ければ出さない
+    // 保守では「追加ツールをインストール・削除する」を選んだときだけ。更新・修復と無人実行では触らない。出すものが無ければ出さない
     if WizardSilent or (IsMaintenance and (MaintenancePage.SelectedValueIndex <> MaintIndexTools)) then
       Result := True
     else
@@ -866,7 +866,7 @@ begin
   end
   else if IsMaintenance then
   begin
-    // 保守では「プラグインを足す・外す」を選んだときだけ、プラグインの選択と「ログを保管する」のチェックを出す
+    // 保守では「プラグインを追加・削除する」を選んだときだけ、プラグインの選択と「ログを保管する」のチェックを出す
     // （更新・修復のたびに出すと、利用者がプラグインの設定画面で変えた値を、前回のチェックで上書きしてしまう）
     if (PageID = wpSelectComponents) or (PageID = wpSelectTasks) then
       Result := MaintenancePage.SelectedValueIndex <> MaintIndexPlugins
@@ -900,7 +900,7 @@ begin
       SuppressibleMsgBox(CustomMessage('AccountErrorUserID'), mbError, MB_OK, IDOK);
       Result := False;
     end
-    // パスワードなしの印を付けるなら空欄でよい（setup がクイックと同じく乱数のパスワードを設定して捨てる。ADR-1004）
+    // パスワードなしのチェックを入れるなら空欄でよい（setup がクイックと同じく乱数のパスワードを設定して捨てる。ADR-1004）
     else if (AccountPage.Values[1] = '') and (not PasswordlessCheck.Checked) then
     begin
       SuppressibleMsgBox(CustomMessage('AccountErrorPassword'), mbError, MB_OK, IDOK);
@@ -925,10 +925,10 @@ begin
     Confirm := False;
 end;
 
-// ファイルを写す前に、動いている gkill を止める（動いたままだと exe を上書きできない）。
-// ログオン時タスクのサーバに加えて、AI アプリが起こした gkill（MCP サーバ）も止める。AI アプリを開いたままだと、
-// それが exe を掴んでいて、上書きが「使用中」で止まる（無人実行なら中止で終わる）。
-// 止めるのは、これから入れる版（{tmp} に出す）の ai_clients stop に {app} の exe を渡して行う（前の版には stop が無い）
+// ファイルをコピーする前に、動いている gkill を止める（動いたままだと exe を上書きできない）。
+// ログオン時タスクのサーバに加えて、AI アプリが起動した gkill（MCP サーバ）も止める。AI アプリを開いたままだと、
+// それが exe を使用中にしていて、上書きが「使用中」で止まる（無人実行なら中止で終わる）。
+// 止めるのは、これから入れるバージョン（{tmp} に出す）の ai_clients stop に {app} の exe を渡して行う（前のバージョンには stop が無い）
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
@@ -967,7 +967,7 @@ begin
     AIPageShown := True;
   if CurPageID = ToolsPage.ID then
     ToolsPageShown := True;
-  // 無人実行（/VERYSILENT）でもページは通るので、画面を出したときだけ印を立てる（無人では config.json に触らない）
+  // 無人実行（/VERYSILENT）でもページは通るので、画面を出したときだけフラグを立てる（無人では config.json に触らない）
   if (CurPageID = wpSelectTasks) and (not WizardSilent) then
     ArchiveTaskShown := True;
   if (CurPageID = wpFinished) and AIProcessesStopped then
@@ -995,7 +995,7 @@ begin
           List := List + ',';
         List := List + AIClientIDs[I];
       end;
-    // 空でも引用符で渡す（空のまま並べると、次の --ai_kind が値として食われる）。空は「全部外す」
+    // 空でも引用符で渡す（空のまま並べると、次の --ai_kind が値として扱われてしまう）。空は「全部解除する」
     Result := ' --ai_clients "' + List + '"';
     if AIPage.CheckListBox.Checked[AIReadWriteIndex] then
       Result := Result + ' --ai_kind readwrite'
@@ -1050,7 +1050,7 @@ begin
   Result := CustomMessage('ToolsMemoTitle') + NewLine + ToolsInfo;
 end;
 
-// 「インストール準備完了」の一覧。既定の段に、AI 連携と追加ツールで選んだものを足す
+// 「インストール準備完了」の一覧。デフォルトの内容に、AI 連携と追加ツールで選んだものを足す
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
   MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
@@ -1071,7 +1071,7 @@ begin
 end;
 
 // 「ログを保管する」のチェックを setup の引数にする（ADR-0324）。チェックを見せなかったら何も渡さない
-// （setup はプラグインの config.json の archive_sources に触らない。雛形の既定はオン）
+// （setup はプラグインの config.json の archive_sources に触らない。雛形のデフォルトはオン）
 function ArchiveSourcesParams(): String;
 begin
   Result := '';
@@ -1153,8 +1153,8 @@ begin
   Result := ResultCode = 0;
 end;
 
-// install_tools・autostart の出力を1行ずつ受け取り、画面に流す（ダウンロードが長いので、止まって見えないようにする）。
-// 標準エラーの行も同じように届く（Error は、出力を読めなくなったときの印）。失敗の理由は「install_tools …」「autostart …」で始まる1行に出る
+// install_tools・autostart の出力を1行ずつ受け取り、画面に表示する（ダウンロードが長いので、止まって見えないようにする）。
+// 標準エラーの行も同じように届く（Error は、出力を読めなくなったことを示すフラグ）。失敗の理由は「install_tools …」「autostart …」で始まる1行に出る
 procedure ShowToolOutput(const S: String; const Error, FirstLine: Boolean);
 begin
   Log(S);
@@ -1201,9 +1201,9 @@ begin
   RunToolCommand('autostart ' + Action + '_semantic_cache' + GetServerArgs(''), CustomMessage('SettingSemanticTask'));
 end;
 
-// 追加ツールのページで選ばれたとおりに入れる・外す。ページを出さなかったら何もしない。
+// 追加ツールのページで選ばれたとおりにインストール・削除する。ページを出さなかったら何もしない。
 // 選んだときは --ignore_path を付ける（PATH のものを使っている PC で選んだら、gkill 専用のものを入れるという意味なので）。
-// 毎日作るタスクは、消すならモデルを消す前に（動いている間はモデルのファイルを掴んでいる）、登録するならモデルが入った後に行う
+// 毎日作るタスクは、消すならモデルを消す前に（動いている間はモデルのファイルを使用中にしている）、登録するならモデルが入った後に行う
 procedure ApplyTools();
 var
   I: Integer;
@@ -1247,7 +1247,7 @@ begin
       ApplyTools();
 end;
 
-// 記録データを消すかは利用者に聞く（既定は残す。無人のアンインストールでも残す）
+// 記録データを消すかは利用者に聞く（デフォルトは残す。無人のアンインストールでも残す）
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then

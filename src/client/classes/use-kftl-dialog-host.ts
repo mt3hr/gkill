@@ -26,7 +26,7 @@ export interface OpenedKFTLDialog {
  * slot_index は `kftl-dialog` / `kftl-dialog-2` … という useFloatingDialog の
  * 保存キーそのものなので、2つのホストがそれぞれ 0 を配ると
  * 位置とサイズを奪い合う。ポート(rudbeckia)ではポート自身とホストした各画面が
- * 同時に KFTLDialogHost を持つので、ホスト内だけの採番では必ず衝突する。
+ * 同時に KFTLDialogHost を持つので、ホスト内だけで番号を割り当てると必ず衝突する。
  */
 const used_kftl_slot_indexes = new Set<number>()
 
@@ -66,7 +66,7 @@ export function useKftlDialogHost(options: {
     }
 
     // ホストごと消えるとき（ポートのウィンドウを閉じたときなど）に
-    // 掴んだままの番号を返す。返さないと二度と使えない番号が増えていく
+    // 使用中のままの番号を解放する。解放しないと二度と使えない番号が増えていく
     onUnmounted(() => {
         for (const dialog of opened_dialogs.value) {
             used_kftl_slot_indexes.delete(dialog.slot_index)

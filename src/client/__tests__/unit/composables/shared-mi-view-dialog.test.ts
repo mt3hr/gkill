@@ -1,8 +1,8 @@
 /**
  * useSharedMiView のダイアログまわり。
  *
- * 共有ページも rykv / mi / dashboard と同じ RykvDialogHost を持つ。開いた直後の引き直しは
- * id キーの「引き直し中」表示を一覧の行にも点けるので、開くたびに親の一覧が読み込み中に
+ * 共有ページも rykv / mi / dashboard と同じ RykvDialogHost を持つ。開いた直後の再取得は
+ * id キーの「再取得中」表示を一覧の行にも出すので、開くたびに親の一覧が読み込み中に
  * 見えていた（2026-09-14 修正）。4画面のうちここだけテストが無かったので固定する。
  */
 import { describe, expect, test, vi } from 'vitest'
@@ -45,7 +45,7 @@ function build() {
 }
 
 describe('useSharedMiView ダイアログ', () => {
-  test('開いた直後には引き直さず、開いた時点の Kyou をそのまま出す', async () => {
+  test('開いた直後には取得し直さず、開いた時点の Kyou をそのまま出す', async () => {
     const { view } = build()
     await flush()
     vi.mocked(refresh_kyou).mockClear()

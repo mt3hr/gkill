@@ -20,7 +20,7 @@ export function useUploadFileDialog(options: {
         centerMode: "always",
         onEscape: () => hide(),
     })
-    // 中身の UploadFileView は KyouViewEmits を全部上げてくる。
+    // 中身の UploadFileView は KyouViewEmits を全部 emit する。
     // 手書きで並べていたころは5件しか中継しておらず、
     // タグ・テキスト・通知の追加/削除が呼び出し元へ一切届いていなかった
     const crudRelayHandlers = build_kyou_dialog_relay(emits, {

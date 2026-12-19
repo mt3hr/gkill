@@ -42,11 +42,11 @@ func scanRecordRow(scan func(...any) error) (recordRow, error) {
 type kyouQuery struct {
 	start, end *time.Time
 	limit      int
-	// hasWordFilter が真なら search_text を読み、LIMIT は SQL に押し込まない
-	// （単語で絞る前に切ると、後段のフィルタで落ちたぶん取りこぼす）。
+	// hasWordFilter が true なら search_text を読み、LIMIT は SQL に付けない
+	// （単語で絞る前に切ると、後の絞り込みで除外されたぶん件数が足りなくなる）。
 	hasWordFilter bool
-	// includeEndTimeIs が真なら、終了時刻が期間に入る TimeIs の行も拾う（終了の Kyou の材料）。
-	// 1行から Kyou が2つできうるので、LIMIT は SQL に押し込まない。
+	// includeEndTimeIs が true なら、終了時刻が期間に入る TimeIs の行も取得する（終了の Kyou の材料）。
+	// 1行から Kyou が2つできうるので、LIMIT は SQL に付けない。
 	includeEndTimeIs bool
 	// ids は Kyou の ID の指定。nil は指定なし、[] は0件。
 	ids []string
@@ -54,7 +54,7 @@ type kyouQuery struct {
 
 // QueryKyous は期間で絞った記録を新しい順（related_unix）に返す。
 //
-// LIMIT を SQL に押し込むのは、単語でも終了の Kyou でも絞り直さないときだけ。
+// LIMIT を SQL に付けるのは、単語でも終了の Kyou でも絞り直さないときだけ。
 // そのときは search_text も読まない。
 func (c *cache) QueryKyous(pluginDir string, q kyouQuery) ([]recordRow, error) {
 	if q.ids != nil && len(q.ids) == 0 {
@@ -179,8 +179,8 @@ type cacheStats struct {
 
 // Stats はキャッシュの状態を返す。
 //
-// GetConfigHTML から呼ぶので、ここで走査してはいけない。
-// 5秒の IsAlive を超えるとプロセスが殺される。
+// GetConfigHTML から呼ぶので、ここでスキャンしてはいけない。
+// 5秒の IsAlive を超えるとプロセスが強制終了される。
 func (c *cache) Stats(pluginDir string) cacheStats {
 	stats := cacheStats{CacheDBPath: sdk.CacheDBPath(pluginDir)}
 	if err := c.openDB(pluginDir); err != nil {

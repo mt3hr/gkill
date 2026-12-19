@@ -13,7 +13,7 @@ const sniffBytes = 64 * 1024
 // maxInMemoryEntryBytes は丸ごとメモリに載せるパーサが受け入れる上限。
 //
 // 実データの Timeline Edits.json は展開後 数十MB。
-// 桁違いに大きいものはZIP爆弾か別物なので、読まずに落とす。
+// 桁違いに大きいものはZIP爆弾か別物なので、読まずに除外する。
 const maxInMemoryEntryBytes = 1 << 30
 
 // gpsFormat は1つの入力フォーマットの認識と読み取り。
@@ -25,7 +25,7 @@ type gpsFormat struct {
 	// LabelKey は設定画面に出す表示名の訳のキー（locales/*.json）。
 	LabelKey string
 	// Sniff は先頭 sniffBytes バイトを見て、この形式かを判定する。
-	// 判定の主体を中身にしているので、ファイル名が変わっていても拾える。
+	// 判定の主体を中身にしているので、ファイル名が変わっていても取り込める。
 	Sniff func(head []byte) bool
 	// Parse はエントリを読んで点を返す。
 	// nil なら「認識するが未対応」。設定画面にその旨を出して読み飛ばす。
@@ -77,10 +77,10 @@ var gpsFormats = []gpsFormat{
 		// 未対応。
 		//
 		// 座標の密度があるのは activitySegment の waypointPath / simplifiedRawPath だが、
-		// 書き出し時期によって座標の入れ方が違い、手元に検証できる実データが無い。
+		// 書き出し時期によって座標の入れ方が違い、手元に確かめられる実データが無い。
 		// placeVisit.location だけを読むと1日2点程度しか出ず、
 		// 「読めているのに中身が薄い」状態になって気づけない。
-		// 認識だけして「未対応」と出すほうが正直なので、あえて Parse を nil にしてある。
+		// 認識だけして「未対応」と出すほうが実態に合うので、あえて Parse を nil にしてある。
 		Parse: nil,
 	},
 }
@@ -111,7 +111,7 @@ func buildFormatByID() map[string]gpsFormat {
 // 伸長は先頭 sniffBytes バイトで打ち切られるので、
 // 展開後1GBのエントリでも64KBぶんしか解凍しない。
 func detectFormat(entry sdk.SourceEntry) string {
-	// 明らかに違うものは開かずに落とす
+	// 明らかに違うものは開かずに除外する
 	lowerName := strings.ToLower(entry.Name)
 	if strings.HasSuffix(lowerName, ".csv") && !strings.HasPrefix(lowerName, "gps_location") {
 		return ""

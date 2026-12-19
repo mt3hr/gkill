@@ -60,7 +60,7 @@ export function useRyuuItemView(options: {
     type DropTypeRyuu = 'up' | 'down'
 
     // ドラッグ&ドロップでの並べ替えはPCでのみ有効にする。
-    // タッチ端末では draggable を立てても掴めないうえ、
+    // タッチ端末では draggable を付けてもドラッグできないうえ、
     // 立てたままだとスクロールやロングプレスと競合する。
     // 判定は useDeviceKind の is_pc（"タッチできるか"ではない）。
     // 同じ形が use-foldable-struct.ts / use-mi-kyou-view.ts / use-mi-re-kyou-view.ts にある
@@ -84,7 +84,7 @@ export function useRyuuItemView(options: {
         if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
         e.preventDefault()      // dropを許可する
         e.stopPropagation()
-        // 挿入位置の線（drop と同じ判定。掴んでいる項目そのものには出さない）
+        // 挿入位置の線（drop と同じ判定。ドラッグ中の項目そのものには出さない）
         const el = e.currentTarget
         if (!(el instanceof HTMLElement) || !has_drag_type(e, 'gkill_ryuu_query_id') || is_inside_drag_source(el)) return
         show_drop_indicator(el, decide_drop_position(el.getBoundingClientRect(), e.clientY, false))
@@ -108,7 +108,7 @@ export function useRyuuItemView(options: {
         if (!src_id || !target_id) return
         if (src_id === target_id) return
 
-        // currentTarget基準で上/下を判定（子要素に落ちても安定）
+        // currentTarget基準で上/下を判定（子要素の上にドロップしても正しく判定できる）
         const el = e.currentTarget as HTMLElement | null
         if (!el) return
         const drop_type: DropTypeRyuu = decide_drop_position(el.getBoundingClientRect(), e.clientY, false) === 'before' ? 'up' : 'down'
@@ -176,7 +176,7 @@ export function useRyuuItemView(options: {
                         if (kyou.data_type.startsWith("nlog")) return kyou.typed_nlog ? kyou.typed_nlog.title : null
                         if (kyou.data_type.startsWith("timeis")) return kyou.typed_timeis ? kyou.typed_timeis.title : null
                         // "mirekyou" は "mi" に前方一致するので、MiReKyou を先に判定すること。
-                        // MiReKyou は自身のタイトルを持たない(ターゲットの内容が実体)ため対象外にする
+                        // MiReKyou は自身のタイトルを持たない(中身はターゲットの内容)ため対象外にする
                         if (kyou.data_type.startsWith("mirekyou")) return null
                         if (kyou.data_type.startsWith("mi")) return kyou.typed_mi ? kyou.typed_mi.title : null
                         if (kyou.data_type.startsWith("lantana")) return null
@@ -338,9 +338,9 @@ export function useRyuuItemView(options: {
     }
 
     // ── Event relay objects ──
-    // Ryuuのクリックでは Focused を変更しないので、focused_kyou/clicked_kyou を張らない
-    // view版を使う（dialog版だとフォーカス2件も中継してしまう）。
-    // 手書きで3件だけ並べていた頃は残り15件を全部落としており、
+    // Ryuuのクリックでは Focused を変更しないので、focused_kyou/clicked_kyou を登録しない
+    // view用を使う（dialog用だとフォーカス2件も中継してしまう）。
+    // 手書きで3件だけ並べていた頃は残り15件を全部渡し忘れており、
     // Ryuuに出ているKyouは編集してもタグを足しても永久に古いままだった
     const kyouViewRelayHandlers = build_kyou_view_relay(emits, {
         'requested_reload_kyou': (kyou: Kyou) => { refresh_match_kyou(kyou); emits('requested_reload_kyou', kyou) },

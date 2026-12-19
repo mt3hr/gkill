@@ -36,7 +36,7 @@
                         <tbody>
                             <tr>
                                 <td>
-                                    <!-- 空に戻すのは欄の中の ×（clearable）。日付は null、時刻は "" に落とす
+                                    <!-- 空に戻すのは欄の中の ×（clearable）。日付は null、時刻は "" にする
                                          ―― 保存側が === "" で未指定を判定するので、時刻へ null を入れてはいけない（ADR-0419） -->
                                     <v-menu :disabled="is_busy" v-model="show_start_date_menu" :close-on-content-click="false"
                                         transition="scale-transition" offset-y min-width="auto">
@@ -206,7 +206,7 @@
                 v-on="crudRelayHandlers"
                 @setted_new_board_name="(board_name: string) => update_board_name(board_name)"
                 ref="new_board_name_dialog" />
-            <!-- 確認はタグ→板名の順に1つずつ出す（KFTLと同じ） -->
+            <!-- 確認はタグ→ボード名の順に1つずつ出す（KFTLと同じ） -->
             <ConfirmUnknownTagDialog :unknown_tags="unknown_tags" :is_requested_submit="is_busy"
                 @requested_confirm="confirm_tag_save()" @requested_cancel="cancel_tag_save()"
                 ref="confirm_unknown_tag_dialog" />

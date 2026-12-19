@@ -74,7 +74,7 @@ export function useMKFLDialog(options: {
     }
 
     // ── Event relay objects ──
-    // 中身は MKFLView そのものなので、CRUD系はまとめて素通しする
+    // 中身は MKFLView そのものなので、CRUD系はまとめてそのまま渡す
     const crudRelayHandlers = build_kyou_view_relay(emits)
 
     return {

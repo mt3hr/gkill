@@ -65,7 +65,7 @@ func main() {
 			// ワード判定はプラグインの責任。自前のループは書かず、SDK の q.Matcher() / q.MatchText を通す。
 			// 判定に掛ける文字列は「検索対象にしたいもの」を連結する（ここでは本文テキスト）。
 			//
-			// gkill が受けた検索条件の全体は q.FindQuery にある（古い gkill からは nil）。よく使うものは写してある:
+			// gkill が受けた検索条件の全体は q.FindQuery にある（古い gkill からは nil）。よく使うものはコピーしてある:
 			//   - q.IDs: ID の指定（nil は指定なし、[] は0件）。q.IDMatcher() で判定すると読む量を減らせる
 			//   - q.Reps: rep 名の指定。複数の rep 名を返すプラグインが使う（q.MatchRep）
 			//   - q.IncludeEndTimeIs: TimeIs を返すプラグインは、true のとき終了の Kyou（data_type "timeis_end"）も返す

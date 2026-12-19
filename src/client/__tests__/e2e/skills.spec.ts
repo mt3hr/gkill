@@ -14,7 +14,7 @@ test.beforeAll(async () => {
   apiReachable = await checkGkillApiViaVite()
 })
 
-// CRC-32（zip の各項目に必要）。Node の zlib.crc32 は版によって無いので自前で計算する
+// CRC-32（zip の各項目に必要）。Node の zlib.crc32 はバージョンによって無いので自前で計算する
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n
   for (let k = 0; k < 8; k++) {
@@ -100,7 +100,7 @@ test.describe('Skills (settings)', () => {
     const skillList = topDialog(page)
     await expect(skillList.getByText('zip・mdをアップロード'), 'スキル管理ダイアログが開かない').toBeVisible({ timeout: 30000 })
 
-    // 1段目: dry_run の結果が確認に出る（まだ一覧には無い）
+    // 1回目: dry_run の結果が確認に出る（まだ一覧には無い）
     await uploadZip(page, skillList, makeStoredZip({
       [`${name}/SKILL.md`]: manifest(name, 'E2E で作るスキル', '# 手順\nreferences/tags.md を読む'),
       [`${name}/references/tags.md`]: '# タグの意味\n',
@@ -110,13 +110,13 @@ test.describe('Skills (settings)', () => {
     await expect(confirmNew.getByText('references/tags.md')).toBeVisible()
     await expect(skillList.locator('.manage-skill-row', { hasText: name }), '確認の前に書き込まれている').toHaveCount(0)
 
-    // 2段目: 適用で一覧に出る
+    // 2回目: 適用で一覧に出る
     await confirmNew.getByRole('button', { name: '適用', exact: true }).click()
     const row = skillList.locator('.manage-skill-row', { hasText: name })
     await expect(row, 'アップロードしたスキルが一覧に出ない').toBeVisible({ timeout: 30000 })
     await expect(row).toContainText('E2E で作るスキル')
 
-    // 表示: SKILL.md の本文が素の文字で出て、付属ファイルも読める
+    // 表示: SKILL.md の本文が加工せずに文字のまま出て、付属ファイルも読める
     await row.getByRole('button', { name: '表示', exact: true }).click()
     const browse = topDialog(page)
     await expect(browse.locator('.browse-skill-text'), 'SKILL.md の本文が出ない').toContainText('references/tags.md を読む', { timeout: 30000 })
@@ -125,7 +125,7 @@ test.describe('Skills (settings)', () => {
     await browse.locator('.gkill-floating-dialog__header button:has(.mdi-close)').click()
     await expect(browse.locator('.browse-skill-text')).toHaveCount(0)
 
-    // ダウンロード: スキル名の zip が落ちてくる
+    // ダウンロード: スキル名の zip がダウンロードされる
     const downloadPromise = page.waitForEvent('download')
     await row.getByRole('button', { name: 'ダウンロード', exact: true }).click()
     const download = await downloadPromise

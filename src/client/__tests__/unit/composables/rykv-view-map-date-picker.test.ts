@@ -1,16 +1,16 @@
 /**
- * useRykvColumns の地図の日付ピッカー（requested_change_map_date の受け口）の検証。
+ * useRykvColumns の地図の日付ピッカー（requested_change_map_date のハンドラ）の検証。
  *
  * 地図の日付表示をクリックして開くピッカーで選んだ日は、ライフログビューでは
  * 「地図に映す日」だけを切り替える。検索条件と一覧は動かさない
  * （ダッシュボードが表示日ごと移すのと対照的。dashboard-view-date-navigation.test.ts）。
  *
- * 受け口 onGpsLogMapRequestedChangeDate は地図の 3 つの ref だけを書く。同じ地図から出る
- * requested_focus_time の受け口 onGpsLogMapRequestedFocusTime と取り違えて focused_time を書くと、
+ * ハンドラ onGpsLogMapRequestedChangeDate は地図の 3 つの ref だけを書く。同じ地図から出る
+ * requested_focus_time のハンドラ onGpsLogMapRequestedFocusTime と取り違えて focused_time を書くと、
  * 型検査は通ったまま「地図で別の日を選んだだけでフォーカス列がその時刻へスクロールし、
- * 地図に映す日は変わらない」がエラーも警告も出ずに起きる。2つの受け口の違いをここで固定する。
+ * 地図に映す日は変わらない」がエラーも警告も出ずに起きる。2つのハンドラの違いをここで固定する。
  *
- * focused_time はコンポーザブルの外へ出ていないので、その watch がフォーカス列へ撃つ
+ * focused_time はコンポーザブルの外へ出ていないので、その watch がフォーカス列に対して呼ぶ
  * scroll_to_time（引数が focused_time）を観測点にする。
  */
 import { describe, test, expect, vi } from 'vitest'
@@ -85,9 +85,9 @@ async function createViewWithColumn() {
 }
 
 describe('useRykvColumns 地図の日付ピッカー（onGpsLogMapRequestedChangeDate）', () => {
-  // **窓はその日の丸ごとにする。開始と終了を同じ時刻にしてはいけない。**
+  // **範囲はその日の丸ごとにする。開始と終了を同じ時刻にしてはいけない。**
   // GPSLog の取得は両端を含む厳密な範囲比較なので（GPX 実装も、出力 HTML の
-  // 焼き込みを読む側も）、幅0の窓ではその瞬間ちょうどの点しか当たらず軌跡が出ない。
+  // 埋め込みを読む側も）、幅0の範囲ではその瞬間ちょうどの点しか当たらず軌跡が出ない。
   // 例外もエラーも出ないので、ここでしか気づけない
   test('地図に映す日をその日の丸ごとにし、マーカーを選んだ時刻へ立てる', async () => {
     const { view } = await createViewWithColumn()
@@ -98,27 +98,27 @@ describe('useRykvColumns 地図の日付ピッカー（onGpsLogMapRequestedChang
     view.onGpsLogMapRequestedChangeDate(picked)
     await flushAsync()
 
-    expect(view.gps_log_map_start_time.value.getTime(), '地図の開始がその日の頭になっていない')
+    expect(view.gps_log_map_start_time.value.getTime(), '地図の開始がその日の先頭になっていない')
       .toBe(day_start.getTime())
     expect(view.gps_log_map_end_time.value.getTime(), '地図の終了がその日の末尾になっていない')
       .toBe(day_end.getTime())
     expect(view.gps_log_map_marker_time.value.getTime(), '地図のマーカー時刻が移っていない')
       .toBe(picked.getTime())
-    expect(view.gps_log_map_end_time.value.getTime(), '窓の幅が0のままでは軌跡が1本も出ない')
+    expect(view.gps_log_map_end_time.value.getTime(), '範囲の幅が0のままでは軌跡が1本も出ない')
       .toBeGreaterThan(view.gps_log_map_start_time.value.getTime())
   })
 
   // 記録をクリックしたときも同じ。その日の軌跡が出て、クリックした記録の時刻にマーカーが立つ
-  test('記録をクリックしたら、その日の窓とその時刻のマーカーになる', async () => {
+  test('記録をクリックしたら、その日の範囲とその時刻のマーカーになる', async () => {
     const { view } = await createViewWithColumn()
     const related_time = new Date(2016, 4, 15, 13, 45, 30)
 
     view.onColumnClickedKyou(0, { id: 'k1', related_time } as unknown as never)
     await flushAsync()
 
-    expect(view.gps_log_map_start_time.value.getTime(), '窓がその日の頭になっていない')
+    expect(view.gps_log_map_start_time.value.getTime(), '範囲の開始がその日の先頭になっていない')
       .toBe(new Date(2016, 4, 15, 0, 0, 0, 0).getTime())
-    expect(view.gps_log_map_end_time.value.getTime(), '窓がその日の末尾になっていない')
+    expect(view.gps_log_map_end_time.value.getTime(), '範囲の終了がその日の末尾になっていない')
       .toBe(new Date(2016, 4, 15, 23, 59, 59, 999).getTime())
     expect(view.gps_log_map_marker_time.value.getTime(), 'マーカーがクリックした記録の時刻にない')
       .toBe(related_time.getTime())
@@ -126,7 +126,7 @@ describe('useRykvColumns 地図の日付ピッカー（onGpsLogMapRequestedChang
 
   test('focused_time は触らず、フォーカス列をスクロールさせない', async () => {
     // onGpsLogMapRequestedFocusTime と取り違えて focused_time を書くと、
-    // その watch がフォーカス列へ scroll_to_time(選んだ日) を撃つので、ここが赤くなる
+    // その watch がフォーカス列へ scroll_to_time(選んだ日) を呼ぶので、ここが失敗する
     const { view, fakes } = await createViewWithColumn()
 
     view.onGpsLogMapRequestedChangeDate(new Date(2016, 4, 15))
@@ -148,8 +148,8 @@ describe('useRykvColumns 地図の日付ピッカー（onGpsLogMapRequestedChang
     expect(pending_get_kyous.length, '地図の日を変えただけで検索が飛んだ').toBe(searches_before)
   })
 
-  test('対照: requested_focus_time の受け口は focused_time を移して列をスクロールし、地図の日は動かさない', async () => {
-    // 2つの受け口が同じ振る舞いなら、上の3本は取り違えを見つけられない。違いをここで固定する
+  test('対照: requested_focus_time のハンドラは focused_time を移して列をスクロールし、地図の日は動かさない', async () => {
+    // 2つのハンドラが同じ振る舞いなら、上の3本は取り違えを見つけられない。違いをここで固定する
     const { view, fakes, initial_map_time } = await createViewWithColumn()
     const time = new Date(2026, 8, 20, 15, 45, 0)
 
@@ -165,7 +165,7 @@ describe('useRykvColumns 地図の日付ピッカー（onGpsLogMapRequestedChang
 })
 
 // import.meta.url は vitest の変換後は file スキームにならないので使えない。
-// package.json を目印に上へ辿ってリポジトリルートを決める（column-view-init-source-scan.test.ts と同じ）
+// package.json のある場所まで上へ辿ってリポジトリルートを決める（column-view-init-source-scan.test.ts と同じ）
 function find_repo_root(): string {
   let dir = process.cwd()
   for (let i = 0; i < 10; i++) {
@@ -181,9 +181,9 @@ function find_repo_root(): string {
   throw new Error(`リポジトリルートが見つからない: cwd=${process.cwd()}`)
 }
 
-describe('rykv-columns-view.vue の地図の配線', () => {
-  // テンプレートの配線を取り違えても型検査は通る（どちらの受け口も Date を1つ取る）。
-  // 2つのイベントがそれぞれ自分の受け口へ届いていることをソースで固定する
+describe('rykv-columns-view.vue の地図のイベントの接続', () => {
+  // テンプレートのイベントの指定を取り違えても型検査は通る（どちらのハンドラも Date を1つ取る）。
+  // 2つのイベントがそれぞれ自分のハンドラへ届いていることをソースで固定する
   function read_gps_log_map_tag(): string {
     const source = readFileSync(join(find_repo_root(), 'src/client/pages/views/rykv-columns-view.vue'), 'utf8')
     const start = source.indexOf('<GPSLogMap')
@@ -193,19 +193,19 @@ describe('rykv-columns-view.vue の地図の配線', () => {
     return source.slice(start, end)
   }
 
-  test('requested_change_map_date は onGpsLogMapRequestedChangeDate へ配線されている', () => {
+  test('requested_change_map_date は onGpsLogMapRequestedChangeDate へ接続されている', () => {
     const tag = read_gps_log_map_tag()
     const attr = /@requested_change_map_date="([^"]*)"/.exec(tag)
     expect(attr, '地図の日付ピッカーのイベントが受けられていない').not.toBeNull()
     expect(attr![1]).toMatch(/\bonGpsLogMapRequestedChangeDate\(/)
-    expect(attr![1], '日付ピッカーがフォーカス時刻の受け口へ配線されている').not.toMatch(/\bonGpsLogMapRequestedFocusTime\b/)
+    expect(attr![1], '日付ピッカーがフォーカス時刻のハンドラへ接続されている').not.toMatch(/\bonGpsLogMapRequestedFocusTime\b/)
   })
 
-  test('requested_focus_time は onGpsLogMapRequestedFocusTime へ配線されている', () => {
+  test('requested_focus_time は onGpsLogMapRequestedFocusTime へ接続されている', () => {
     const tag = read_gps_log_map_tag()
     const attr = /@requested_focus_time="([^"]*)"/.exec(tag)
     expect(attr, '地図のスライダーのイベントが受けられていない').not.toBeNull()
     expect(attr![1]).toMatch(/\bonGpsLogMapRequestedFocusTime\(/)
-    expect(attr![1], 'スライダーが地図の日付変更の受け口へ配線されている').not.toMatch(/\bonGpsLogMapRequestedChangeDate\b/)
+    expect(attr![1], 'スライダーが地図の日付変更のハンドラへ接続されている').not.toMatch(/\bonGpsLogMapRequestedChangeDate\b/)
   })
 })

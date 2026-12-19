@@ -102,15 +102,15 @@ func TestArchivedLogsKeepConversationsAfterAntigravityDeletesThem(t *testing.T) 
 			t.Fatalf("rebuild=%v: 消えた会話のタイトル = %q, want 保管したタイトル", rebuild, got)
 		}
 		if got := titleOfConversation(t, c, conversationB); got != "改めたタイトルB" {
-			t.Fatalf("rebuild=%v: 元で変わったタイトルが写しに勝っていない: %q", rebuild, got)
+			t.Fatalf("rebuild=%v: 元で変わったタイトルがコピーより優先されていない: %q", rebuild, got)
 		}
 	}
 	if got := c.getMeta(sdk.ArchiveMetaSubstituted); got != "1" {
-		t.Fatalf("写しから読んだ数 = %s, want 1（会話 A の本文）", got)
+		t.Fatalf("コピーから読んだ数 = %s, want 1（会話 A の本文）", got)
 	}
 }
 
-// 会話タイトルの写しは読む3列だけの DB で、変わった行だけを書く。元から消えた行は残す
+// 会話タイトルのコピーは読む3列だけの DB で、変わった行だけを書く。元から消えた行は残す
 func TestMergeConversationSummaries(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, summariesFileName)
@@ -138,7 +138,7 @@ func TestMergeConversationSummaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	if metas[conversationA].Title != "A" || metas[conversationB].Title != "B2" {
-		t.Fatalf("写しのタイトル = %+v", metas)
+		t.Fatalf("コピーのタイトル = %+v", metas)
 	}
 }
 

@@ -1,11 +1,11 @@
 /**
- * tx で束ねる保存経路のうち、どのテストからも呼ばれていなかった5画面の直接テスト。
+ * tx でまとめる保存経路のうち、どのテストからも呼ばれていなかった5画面の直接テスト。
  *
  * 追加/編集画面は本体とタグを1つの tx_id で temp rep に積み、commit_tx で確定する（ADR-0410）。
- * tx 中の add_* / update_* は応答に Kyou を載せられないので、実体は commit 後に引き直して
+ * tx 中の add_* / update_* は応答に Kyou を載せられないので、実体は commit 後に取得し直して
  * registered_kyou / updated_kyou を emit する。1本でも失敗したら discard_tx して何も残さない。
  * 順序（書き込み → commit → emit）と失敗時の後始末を、URLog / Kmemo と同じ形で固定する。
- * 網羅（18画面が tx を通ること）は tx-bundle-source-scan.test.ts が機械検査する。
+ * 網羅（18画面が tx を通ること）は tx-bundle-source-scan.test.ts が自動で検査する。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -288,7 +288,7 @@ describe('useEditMiReKyouView（リポストタスク編集）', () => {
     return { api, emits, view }
   }
 
-  test('板名を変えて保存すると update_mirekyou → commit_tx → updated_kyou の順', async () => {
+  test('ボード名を変えて保存すると update_mirekyou → commit_tx → updated_kyou の順', async () => {
     const order: string[] = []
     const { api, view } = build(order)
     await flush()

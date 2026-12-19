@@ -51,11 +51,11 @@ func TestManifestMatchesCode(t *testing.T) {
 		t.Errorf("provides = %v, want 空（このプラグインは型別データを返さない）", manifest.Provides)
 	}
 	if !strings.HasPrefix(manifest.Name, "gkill_plugin_") {
-		t.Errorf("name = %q, want gkill_plugin_ 接頭辞（更新時にプロセスをまとめて止められなくなる）", manifest.Name)
+		t.Errorf("name = %q, want gkill_plugin_ プレフィックス（更新時にプロセスをまとめて止められなくなる）", manifest.Name)
 	}
 }
 
-// 既定の config.json は Takeout を読む他の2本（fitbit / 位置情報）と同じ置き場を指す。
+// デフォルトの config.json は Takeout を読む他の2本（fitbit / 位置情報）と同じ場所を指す。
 func TestDefaultConfigPointsAtTakeoutFolder(t *testing.T) {
 	cfg := defaultConfig()
 	dirs, ok := cfg[configKeySourceDirs].([]string)
@@ -64,6 +64,6 @@ func TestDefaultConfigPointsAtTakeoutFolder(t *testing.T) {
 	}
 	// --gkill-print-config がそのまま JSON にできること。
 	if _, err := json.MarshalIndent(cfg, "", "  "); err != nil {
-		t.Errorf("既定の config.json が JSON にできない: %v", err)
+		t.Errorf("デフォルトの config.json が JSON にできない: %v", err)
 	}
 }

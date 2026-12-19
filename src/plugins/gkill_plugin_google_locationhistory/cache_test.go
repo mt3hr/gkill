@@ -11,17 +11,17 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// テスト用のZIPはここで組み立てる。testdata には生のJSON/CSVを置いたままにして、
+// テスト用のZIPはここで組み立てる。testdata には加工前のJSON/CSVを置いたままにして、
 // gitで差分が読めるようにするため（バイナリはコミットしない）。
 const (
 	// testEntryDir はZIP内でデータを置く場所。実データと同じ形にしてある。
 	testEntryDir = "Takeout/タイムライン/"
 
-	// testZipName は既定のZIP名。
+	// testZipName はデフォルトのZIP名。
 	testZipName = "takeout-20240501T000000Z-1-001.zip"
 )
 
-// testExportTime は既定の書き出し時刻。
+// testExportTime はデフォルトの書き出し時刻。
 var testExportTime = time.Date(2024, 5, 1, 0, 0, 0, 0, time.UTC)
 
 // writeTestZip は取り込み元のZIPを作る（既にあれば作り直す）。
@@ -100,9 +100,9 @@ func newTestCache(t *testing.T, pluginDir string) *cache {
 	if err := c.openDB(pluginDir); err != nil {
 		t.Fatalf("openDB: %v", err)
 	}
-	// GetGPSLogs が毎回バックグラウンド走査を蹴るので、素の db.Close() だと
-	// 走査goroutineが生き残り、TempDir の削除と競合してCIだけで落ちる。
-	// close() は走査の完了を待ってから閉じる。
+	// GetGPSLogs が毎回バックグラウンドスキャンを起動するので、単に db.Close() すると
+	// スキャンgoroutineが残り続け、TempDir の削除と競合してCIだけで失敗する。
+	// close() はスキャンの完了を待ってから閉じる。
 	t.Cleanup(func() { _ = c.close() })
 	return c
 }
@@ -115,8 +115,8 @@ func copyTestData(t *testing.T, names ...string) string {
 	return dir
 }
 
-// readGPSLogs は同期で走査してから点を読む。
-// GetGPSLogs はバックグラウンドで走査するので、テストでは先に refresh を回す。
+// readGPSLogs は同期でスキャンしてから点を読む。
+// GetGPSLogs はバックグラウンドでスキャンするので、テストでは先に refresh を回す。
 func readGPSLogs(t *testing.T, c *cache, pluginDir string, config pluginConfig, q sdk.GPSLogQuery) sdk.GPSLogPage {
 	t.Helper()
 	if err := c.refresh(pluginDir, config); err != nil {
@@ -165,12 +165,12 @@ func TestCache_AccuracyFilter(t *testing.T) {
 	pluginDir := t.TempDir()
 	c := newTestCache(t, pluginDir)
 
-	// 既定 100m: 100,000mm(=100m) は残り、2,599,999mm(=2.6km) は落ちる
+	// デフォルト 100m: 100,000mm(=100m) は残り、2,599,999mm(=2.6km) は除外される
 	config := testConfig(sourceDir)
 	page := readGPSLogs(t, c, pluginDir, config, sdk.GPSLogQuery{})
-	// WIFI(100m) 1点 + Fitbit(精度不明) 2点 = 3点。CELL(2.6km) は落ちる
+	// WIFI(100m) 1点 + Fitbit(精度不明) 2点 = 3点。CELL(2.6km) は除外される
 	if len(page.GPSLogs) != 3 {
-		t.Errorf("既定の精度フィルタ = %d点, want 3", len(page.GPSLogs))
+		t.Errorf("デフォルトの精度フィルタ = %d点, want 3", len(page.GPSLogs))
 	}
 
 	// フィルタ無効なら CELL も残る
@@ -180,7 +180,7 @@ func TestCache_AccuracyFilter(t *testing.T) {
 		t.Errorf("フィルタ無効 = %d点, want 4", len(page.GPSLogs))
 	}
 
-	// 50m にすると WIFI(100m) も落ちる
+	// 50m にすると WIFI(100m) も除外される
 	config.AccuracyMaxMeters = 50
 	page = readGPSLogs(t, c, pluginDir, config, sdk.GPSLogQuery{})
 	if len(page.GPSLogs) != 2 {
@@ -188,7 +188,7 @@ func TestCache_AccuracyFilter(t *testing.T) {
 	}
 }
 
-// TestCache_VisitPointsAreOptOut は、滞在地の点が既定で出ないことを確認する。
+// TestCache_VisitPointsAreOptOut は、滞在地の点がデフォルトで出ないことを確認する。
 func TestCache_VisitPointsAreOptOut(t *testing.T) {
 	sourceDir := copyTestData(t, "timeline_edits_small.json")
 	pluginDir := t.TempDir()
@@ -283,7 +283,7 @@ func TestCache_PeriodFilterIncludesBothEnds(t *testing.T) {
 }
 
 // TestCache_IncrementalRefresh は、変化が無ければ読み直さないことと、
-// ファイルが消えたらその点が落ちることを確認する。
+// ファイルが消えたらその点が無くなることを確認する。
 func TestCache_IncrementalRefresh(t *testing.T) {
 	sourceDir := copyTestData(t, "timeline_edits_small.json", "gps_location_2024-01-15.csv")
 	pluginDir := t.TempDir()
@@ -306,7 +306,7 @@ func TestCache_IncrementalRefresh(t *testing.T) {
 		t.Errorf("変化が無いのに点数が %d → %d に変わった", before, after)
 	}
 
-	// 片方のエントリを落としたZIPに差し替える
+	// 片方のエントリを除いたZIPに差し替える
 	writeTestZipFromTestData(t, sourceDir, testZipName, testExportTime, "timeline_edits_small.json")
 	if err := c.refresh(pluginDir, config); err != nil {
 		t.Fatalf("refresh(削除後): %v", err)
@@ -321,7 +321,7 @@ func TestCache_IncrementalRefresh(t *testing.T) {
 }
 
 // TestCache_ReportsUnsupportedFormat は、未対応形式が統計に出ることを確認する。
-// 黙って無視すると「入れたのに出てこない」理由が分からなくなる。
+// エラーを出さずに無視すると「入れたのに出てこない」理由が分からなくなる。
 func TestCache_ReportsUnsupportedFormat(t *testing.T) {
 	sourceDir := copyTestData(t, "semantic_2024_JANUARY.json")
 	pluginDir := t.TempDir()
@@ -337,7 +337,7 @@ func TestCache_ReportsUnsupportedFormat(t *testing.T) {
 	}
 }
 
-// TestCache_MaxPointsCaps は、上限が効くことを確認する。
+// TestCache_MaxPointsCaps は、上限が守られることを確認する。
 func TestCache_MaxPointsCaps(t *testing.T) {
 	sourceDir := copyTestData(t, "timeline_edits_small.json", "gps_location_2024-01-15.csv", "records.json")
 	pluginDir := t.TempDir()

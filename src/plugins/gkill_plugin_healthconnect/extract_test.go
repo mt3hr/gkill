@@ -64,12 +64,12 @@ func TestExtractSnapshotRejectsNonSQLite(t *testing.T) {
 	}
 }
 
-// ZIP の CRC32 が合わない（中身が壊れた）ときはエラーにし、途中のファイルを消す。
+// ZIP の CRC32 が合わない（中身が破損した）ときはエラーにし、途中のファイルを消す。
 func TestExtractSnapshotRemovesPartialFileOnChecksumError(t *testing.T) {
 	f := newHCFixture(t)
 	body := f.bytes()
 	// 無圧縮（Store）で書き、中身の後ろのほうを1バイト書き換える。先頭のヘッダは正しいままなので、
-	// 読み終わりの CRC32 の照合で初めて食い違いに気づく
+	// 読み終わりの CRC32 の確認で初めて食い違いに気づく
 	buffer := &bytes.Buffer{}
 	writer := zip.NewWriter(buffer)
 	entry, err := writer.CreateHeader(&zip.FileHeader{Name: exportDBName, Method: zip.Store, Modified: testExportTime})

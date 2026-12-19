@@ -22,8 +22,8 @@ plugins/
 │   ├── cache.go
 │   ├── builder.go              # 常駐バックグラウンドビルダ
 │   ├── types.go
-│   ├── render.go               # 本文 HTML（SDK の chatview へ写す）
-│   ├── html.go                 # 設定画面（SDK の configview へ写す）
+│   ├── render.go               # 本文 HTML（SDK の chatview へ変換する）
+│   ├── html.go                 # 設定画面（SDK の configview へ変換する）
 │   ├── *_test.go               # テストのたびに archive/zip で ZIP を組む
 │   ├── go.mod / go.sum
 │   ├── manifest.json
@@ -35,8 +35,8 @@ plugins/
 │   ├── cache.go
 │   ├── builder.go              # 常駐バックグラウンドビルダ
 │   ├── types.go
-│   ├── render.go               # 本文 HTML（SDK の chatview へ写す）
-│   ├── html.go                 # 設定画面（SDK の configview へ写す）
+│   ├── render.go               # 本文 HTML（SDK の chatview へ変換する）
+│   ├── html.go                 # 設定画面（SDK の configview へ変換する）
 │   ├── *_test.go               # テストのたびに archive/zip で ZIP を組む
 │   ├── go.mod / go.sum
 │   ├── manifest.json
@@ -63,14 +63,14 @@ plugins/
 ├── gkill_plugin_gemini/         # Gemini 会話履歴プラグイン（Google Takeout のマイ アクティビティ）
 │   ├── main.go
 │   ├── source.go               # 読むエントリの判定（名前ではなく位置で選ぶ）・差分の署名
-│   ├── loader.go               # 要素ごとの流し読み・1往復への変換・世代をまたぐ畳み込み
-│   ├── htmltext.go             # 返答の HTML を markdown 風の平文へ写す
+│   ├── loader.go               # 要素ごとの逐次読み込み・1回のやり取りへの変換・世代をまたぐまとめ
+│   ├── htmltext.go             # 返答の HTML を markdown 風の平文へ変換する
 │   ├── cache.go
 │   ├── builder.go              # 常駐バックグラウンドビルダ
 │   ├── uuid.go                 # Kyou ID の導出（書き出しにメッセージ ID が無い）
 │   ├── types.go
-│   ├── render.go               # 本文 HTML（SDK の chatview へ写す）
-│   ├── html.go                 # 設定画面（SDK の configview へ写す）
+│   ├── render.go               # 本文 HTML（SDK の chatview へ変換する）
+│   ├── html.go                 # 設定画面（SDK の configview へ変換する）
 │   ├── *_test.go               # テストのたびに archive/zip で ZIP を組む
 │   ├── go.mod / go.sum
 │   ├── manifest.json
@@ -89,14 +89,14 @@ plugins/
 │   ├── manifest.json
 │   └── README.md
 ├── gkill_plugin_healthconnect/  # Android ヘルスコネクトの書き出し（ZIP の中の SQLite）
-│   ├── main.go                 # sdk.Handler の配線、行 → Kyou と型別データ（KC / TimeIs）
+│   ├── main.go                 # sdk.Handler の登録、行 → Kyou と型別データ（KC / TimeIs）
 │   ├── source.go               # ZIP の中の health_connect_export.db を探し、中身（CRC32:Size）ごとに書き出しをまとめる
 │   ├── extract.go              # DB を一時ファイルへ展開して読み、すぐ消す
 │   ├── hcdb.go                 # 書き出しの DB を読む（表と列の有無・アプリ名・優先順位・記録）
-│   ├── priority.go             # 累積値を優先順位で時間区間ごとに畳む
+│   ├── priority.go             # 累積値を優先順位で時間区間ごとにまとめる
 │   ├── vitals.go / sessions.go / measurements.go
 │   ├── ingest.go               # 書き出し1つ → 日別の値・測定・セッション
-│   ├── cache.go                # 書き出しの同期・畳み直し・剪定
+│   ├── cache.go                # 書き出しの同期・再集計・不要な行の削除
 │   ├── builder.go              # 常駐バックグラウンドビルダ
 │   ├── series.go / hcconst.go  # 記録の名前・単位・桁、ヘルスコネクトの定数
 │   ├── query.go / html.go / config.go / types.go / uuid.go
@@ -109,8 +109,8 @@ plugins/
 │   ├── loader.go
 │   ├── cache.go
 │   ├── types.go
-│   ├── render.go               # 本文 HTML（SDK の chatview へ写す）
-│   ├── html.go                 # 設定画面（SDK の configview へ写す）
+│   ├── render.go               # 本文 HTML（SDK の chatview へ変換する）
+│   ├── html.go                 # 設定画面（SDK の configview へ変換する）
 │   ├── loader_test.go
 │   ├── render_test.go
 │   ├── testdata/
@@ -123,7 +123,7 @@ plugins/
 │   ├── reader.go               # 巨大行(実データで数十MB級)に耐えるレコードリーダ
 │   ├── scan.go
 │   ├── loader.go               # ファイル → 正規化した要素列
-│   ├── fold.go                 # 要素列 → Kyou、サブエージェントの畳み込み
+│   ├── fold.go                 # 要素列 → Kyou、サブエージェントの集約
 │   ├── cache.go
 │   ├── query.go                # 読み取り(ロックを取らない)
 │   ├── builder.go              # 常駐バックグラウンドビルダ
@@ -146,8 +146,8 @@ plugins/
 │   ├── cache.go
 │   ├── query.go                # 読み取り(ロックを取らない)
 │   ├── builder.go              # 常駐バックグラウンドビルダ
-│   ├── render.go               # 本文 HTML（SDK の chatview へ写す）
-│   ├── html.go                 # 設定画面（SDK の configview へ写す）
+│   ├── render.go               # 本文 HTML（SDK の chatview へ変換する）
+│   ├── html.go                 # 設定画面（SDK の configview へ変換する）
 │   ├── uuid.go
 │   ├── *_test.go
 │   ├── testdata/               # 合成の会話2件
@@ -157,8 +157,8 @@ plugins/
 ├── gkill_plugin_archived_git_commit_log/  # zip に固めた Git リポジトリのコミットログ
 │   ├── main.go
 │   ├── types.go
-│   ├── scan.go                 # zip 内のパスから .git の場所と rep 名を決める・束の指紋
-│   ├── gitread.go              # .git のエントリを memfs へ流し込み go-git で読む
+│   ├── scan.go                 # zip 内のパスから .git の場所と rep 名を決める・リポジトリごとのハッシュ値
+│   ├── gitread.go              # .git のエントリを memfs へ書き込み go-git で読む
 │   ├── cache.go
 │   ├── query.go                # 読み取り(ロックを取らない)
 │   ├── builder.go              # 常駐バックグラウンドビルダ
@@ -170,7 +170,7 @@ plugins/
 │   ├── manifest.json
 │   └── README.md
 └── gkill_plugin_vrchat/         # VRChat の出力ログ（TimeIs・URLog・Kmemo を1本で返す）
-    ├── main.go                 # sdk.Handler の配線、行 → Kyou と型別データ
+    ├── main.go                 # sdk.Handler の登録、行 → Kyou と型別データ
     ├── types.go
     ├── parse.go                # 出力ログ1つ → 出来事の列
     ├── records.go              # 出来事の列 → 記録（滞在・同部屋・出来事、ID の導出）
@@ -197,11 +197,11 @@ plugins/
 | [`gkill_plugin_claudeai`](gkill_plugin_claudeai/README.md) | `claude_conversation` | Claude.ai のチャット履歴をタイムライン表示 |
 | [`gkill_plugin_chatgpt`](gkill_plugin_chatgpt/README.md) | `chatgpt_conversation` | ChatGPT のチャット履歴をタイムライン表示 |
 | [`gkill_plugin_claudecode`](gkill_plugin_claudecode/README.md) | `claude_code_turn` | Claude Code のチャットログを、自分の発言と一連の応答に分けてタイムライン表示 |
-| [`gkill_plugin_codex`](gkill_plugin_codex/README.md) | `codex_turn` | Codex CLI のセッションログを、自分の発言と一連の応答に分けてタイムライン表示（サブエージェントは親に畳み込む） |
+| [`gkill_plugin_codex`](gkill_plugin_codex/README.md) | `codex_turn` | Codex CLI のセッションログを、自分の発言と一連の応答に分けてタイムライン表示（サブエージェントは親にまとめる） |
 | [`gkill_plugin_fitbit`](gkill_plugin_fitbit/README.md) | `kc` | Google Takeout の Fitbit / Google Health を日別集計し、数値記録として返す（推移グラフで集計できる） |
-| [`gkill_plugin_gemini`](gkill_plugin_gemini/README.md) | `gemini_conversation` | Gemini の会話履歴（Google Takeout の「マイ アクティビティ」→「Gemini アプリ」）をタイムライン表示。1往復が自分のプロンプトと返答の2件になる |
+| [`gkill_plugin_gemini`](gkill_plugin_gemini/README.md) | `gemini_conversation` | Gemini の会話履歴（Google Takeout の「マイ アクティビティ」→「Gemini アプリ」）をタイムライン表示。1回のやり取りが自分のプロンプトと返答の2件になる |
 | [`gkill_plugin_google_locationhistory`](gkill_plugin_google_locationhistory/README.md) | `google_location_visit` | Google Takeout のロケーション履歴を位置情報ログとして読み込む（記録は作らない） |
-| [`gkill_plugin_healthconnect`](gkill_plugin_healthconnect/README.md) | `kc`（代表。各記録は `kc` / `timeis_start`） | Android ヘルスコネクトの書き出しから、歩数・睡眠・心拍などの日別の数値・体重や血圧の測定ごとの数値・睡眠と運動の時間帯を返す。複数のアプリの重なりはヘルスコネクトの優先順位で畳む |
+| [`gkill_plugin_healthconnect`](gkill_plugin_healthconnect/README.md) | `kc`（代表。各記録は `kc` / `timeis_start`） | Android ヘルスコネクトの書き出しから、歩数・睡眠・心拍などの日別の数値・体重や血圧の測定ごとの数値・睡眠と運動の時間帯を返す。複数のアプリの重なりはヘルスコネクトの優先順位でまとめる |
 | [`gkill_plugin_archived_git_commit_log`](gkill_plugin_archived_git_commit_log/README.md) | `git_commit_log` | zip に固めて保管した Git リポジトリのコミットログを、稼働中の Git リポジトリと同じ形（rep 名はリポジトリ名・ID はコミットハッシュ）で返す。zip は展開しない |
 | [`gkill_plugin_vrchat`](gkill_plugin_vrchat/README.md) | `timeis_start`（代表。各記録は `timeis_start` / `urlog` / `kmemo`） | VRChat の出力ログから、ワールドの滞在（TimeIs と URLog）・同じ部屋にいた人（TimeIs）・自分のアバターの切り替え（Kmemo）・動画の URL（URLog）を返す。1本で複数の型別の種類を返す最初のプラグイン（gkill 1.1.12 以降） |
 
@@ -218,7 +218,7 @@ $GKILL_HOME/plugins/{userID}/{プラグイン名}/
                           # Windows:      gkill_plugin_xxx.exe
   config.json             # データソース設定（初回起動時に自動生成される）
   <エクスポート>.zip       # データファイル（プラグインフォルダに直接置く場合のみ。ZIP は解凍しない）
-  source_archive/         # ログを読む4本が写した取り込み元のログ（archive_sources。プラグインを外しても残る）
+  source_archive/         # ログを読む4本がコピーした取り込み元のログ（archive_sources。プラグインを外しても残る）
 ```
 
 ### gkill_plugin_claudeai
@@ -245,7 +245,7 @@ $GKILL_HOME/plugins/{userID}/{プラグイン名}/
 データファイルの配置は不要。読み込むフォルダは `config.json` で指定する。
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-2. 自動生成される `config.json` の `source_dirs` は既定で `~/.claude/projects`。
+2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/.claude/projects`。
    他の場所を読ませたい場合は書き換える
 
 ### gkill_plugin_codex
@@ -253,7 +253,7 @@ $GKILL_HOME/plugins/{userID}/{プラグイン名}/
 データファイルの配置は不要。読み込むフォルダは `config.json` で指定する。
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-2. 自動生成される `config.json` の `source_dirs` は既定で `~/.codex/sessions` と
+2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/.codex/sessions` と
    `~/.codex/session_index.jsonl`。他の場所を読ませたい場合は書き換える
 3. 取り込みはバックグラウンドで進むので、**置いた直後の1回目の検索は空が返る**。
    進捗は設定画面に出る（実測でフル構築 数秒 / 数百MB / 数十ファイル）
@@ -266,12 +266,12 @@ $GKILL_HOME/plugins/{userID}/{プラグイン名}/
 データファイルの配置は不要。読み込むフォルダは `config.json` で指定する。
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-2. 自動生成される `config.json` の `source_dirs` は既定で `~/.gemini/antigravity/brain` と
+2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/.gemini/antigravity/brain` と
    `~/.gemini/antigravity/conversation_summaries.db`。他の場所を読ませたい場合は書き換える
 3. 取り込みはバックグラウンドで進むので、**置いた直後の1回目の検索は空が返る**。進捗は設定画面に出る
 
 読むのは `transcript_full.jsonl` だけで、**会話IDはファイル名ではなくフォルダ名に入っている**。
-別の場所へ写して読ませるときは `<会話ID>/transcript_full.jsonl` の形を保つこと
+別の場所へコピーして読ませるときは `<会話ID>/transcript_full.jsonl` の形を保つこと
 （保っていないファイルは読まず、設定画面に警告が出る）。
 `conversation_summaries.db` は会話タイトルとプロジェクト名の対応表で、指定すると一覧と詳細に出る。無くても取り込みはできる。
 
@@ -288,20 +288,20 @@ Google Takeout を読む3つ。**ZIP を解凍せず、そのままフォルダ�
 1. Google Takeout から Fitbit / Google Health / タイムライン を書き出す。**Gemini の会話も要るなら、同じ書き出しで「マイ アクティビティ」にもチェックを入れ、その中で「Gemini アプリ」だけに絞り、「複数の形式」で「アクティビティの記録」を JSON にする**（トップレベルの「Gemini」には会話が入らない。Gem と予定アクションの設定だけ）
 2. ダウンロードした ZIP を上のようなフォルダに置く（解凍しない）
 3. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-4. 自動生成される `config.json` の `source_dirs` は既定で `~/Kyou/GoogleTakeout_*`
+4. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/Kyou/GoogleTakeout_*`
 
 **展開済みのフォルダは読まない**（どの書き出しのものか判別できないため）。
-走査は `plugin/sdk/source.go` の `sdk.OpenSources` で、3つのプラグインで共通。3つとも別のキャッシュ DB・`config.json`・ログを持つので、同じ ZIP を別々に走査しても干渉しない。
+スキャンは `plugin/sdk/source.go` の `sdk.OpenSources` で、3つのプラグインで共通。3つとも別のキャッシュ DB・`config.json`・ログを持つので、同じ ZIP を別々にスキャンしても干渉しない。
 
 新しい書き出しは**別のフォルダ**に置く。fitbit は日が重なったところで新しい書き出しだけを
 採用するので、古い書き出しを消さなくても歩数などが二重にならない。
 同じ CSV の中で時計とスマホ（`Phone Health Connect`）の行が同じ日に並ぶぶんも合算しない
 （時計の行があればそれだけ。無い日だけ `secondary_data_sources` の順で1つ）。
-位置情報のほうは読み出し時に同じ点を1つに畳むので、そもそも重ならない
+位置情報のほうは読み出し時に同じ点を1つにまとめるので、そもそも重ならない
 （むしろ Google は古いデータを間引くので、古い書き出しを残すと消えた期間が保たれる）。
 
-Gemini は会話の取り込みなので世代の順位付けは要らない（同じ往復は新しい書き出しのほうを1件だけ採る）。
-HTML 形式で書き出していると読まないが、設定画面の「走査で見つかった問題」に理由が出る。
+Gemini は会話の取り込みなので世代の順位付けは要らない（同じやり取りは新しい書き出しのほうを1件だけ採る）。
+HTML 形式で書き出していると読まないが、設定画面の「スキャンで見つかった問題」に理由が出る。
 詳しくは [gkill_plugin_gemini/README.md](gkill_plugin_gemini/README.md) と
 [ADR-0321](../../documents/adr/0321-gemini-activity-from-my-activity.md)。
 
@@ -315,7 +315,7 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 ```
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-2. 自動生成される `config.json` の `source_dirs` は既定で `~/Kyou/HealthConnect_*`。設定画面からも書ける
+2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/Kyou/HealthConnect_*`。設定画面からも書ける
 3. 書き出しは毎回データ全体を含む。週ごとの書き出しを別のフォルダへ並べて置いてよい（日ごとに一番新しい書き出しの値だけを使うので二重にならない）
 
 歩数・距離・消費カロリーは複数のアプリが同じ時間帯に重ねて書いているので、ヘルスコネクト自身の集計と同じく
@@ -331,9 +331,9 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
 2. 初回起動で作られる `config.json` の `source_dirs` に、zip の実パス（1行1つ）か zip を置いたフォルダを書く
-   （フォルダは配下の `*.zip` を再帰で拾う。`.git` の無い zip は読み飛ばす）。設定画面からも書ける
+   （フォルダは配下の `*.zip` を再帰的に探す。`.git` の無い zip は読み飛ばす）。設定画面からも書ける
 3. コミットは稼働中の Git リポジトリと同じ形（`data_type: git_commit_log`・ID はコミットハッシュ・rep 名は
-   `.git` を含むディレクトリ名・時刻はコミッタ日時）で出るので、同じコミットが稼働中のリポジトリにもあれば1件に畳まれる。
+   `.git` を含むディレクトリ名・時刻はコミッタ日時）で出るので、同じコミットが稼働中のリポジトリにもあれば1件にまとめられる。
    同じリポジトリを別の時期に固めた zip が複数あっても、コミットは1件ずつ
 
 1つの zip に複数のリポジトリ（入れ子を含む）が入っていてもよく、それぞれ別の rep 名になる。
@@ -345,11 +345,11 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 データファイルの配置は不要。読み込むフォルダは `config.json` で指定する。
 
 1. 配置先ディレクトリに `manifest.json`・実行ファイルを置き、gkill_server を再起動する
-2. 自動生成される `config.json` の `source_dirs` は既定で `~/AppData/LocalLow/VRChat/VRChat`（VRChat の書き出し先）。
-   フォルダを指定すると配下の `output_log_*.txt` を再帰で拾う。設定画面からも書ける
+2. 自動生成される `config.json` の `source_dirs` はデフォルトで `~/AppData/LocalLow/VRChat/VRChat`（VRChat の書き出し先）。
+   フォルダを指定すると配下の `output_log_*.txt` を再帰的に探す。設定画面からも書ける
 3. 取り込みはバックグラウンドで進むので、**置いた直後の1回目の検索は空が返る**。進捗は設定画面に出る
 
-**VRChat は古いログを数日で消す。** 消える前に同期スクリプトなどで別の場所へ運び、その場所も `source_dirs` に書いておく。
+**VRChat は古いログを数日で消す。** 消える前に同期スクリプトなどで別の場所へコピーし、その場所も `source_dirs` に書いておく。
 同じ起動のログが複数の場所にあっても1回の起動として数える（起動キーはファイルの最初の時刻付きの行の時刻）。
 返す記録は TimeIs（ワールドの滞在・同じ部屋にいた人）・URLog（滞在ごとのワールドの起動用ページ・動画の URL）・Kmemo（アバターの切り替え）で、
 本文 HTML は持たず native と同じ型別ビューで描かれる。gkill 1.1.12 より前ではプラグインの TimeIs が「その時刻に実行中か」で絞られず、
@@ -359,8 +359,8 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 
 ## config.json（データソース設定）
 
-`manifest.json` と同じフォルダに置く設定ファイル。プラグインの初回起動時に既定値で
-**自動生成される**ので、生成されたファイルを手で編集して使う。既存ファイルは上書きされない。
+`manifest.json` と同じフォルダに置く設定ファイル。プラグインの初回起動時にデフォルト値で
+**自動生成される**ので、生成されたファイルを手動で編集して使う。既存ファイルは上書きされない。
 
 ```json
 {
@@ -373,25 +373,25 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 | キー | 説明 |
 |---|---|
 | `source_dirs` | データソースの指定。配列で複数指定できる（1つなら文字列でも可） |
-| `language` | 表示の言語（`ja` / `en` / `zh` / `ko` / `es` / `fr` / `de`）。設定画面・本文・**記録の値（タイトル・説明）**に効く。無い・対応外なら OS の言語、それも7言語の外なら英語。設定画面の選択欄でも変えられる。インストーラーは、無いときだけインストーラーの言語を書く（ADR-0323） |
-| `archive_sources` | ログを読む4本（antigravity / claudecode / codex / vrchat）だけ。`true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へ写す（元のパスをそのまま階層にする）。元のアプリが古いログを消しても、写しから記録が残る。新しく作る雛形は `true`、キーの無い既存の config.json はオフ。**オフにしても、写し済みの分は読み続ける**（要らなければ `source_archive/` を消す）。設定画面のチェックと、インストーラーのチェックでも変えられる（ADR-0324） |
+| `language` | 表示の言語（`ja` / `en` / `zh` / `ko` / `es` / `fr` / `de`）。設定画面・本文・**記録の値（タイトル・説明）**に使う。無い・対応外なら OS の言語、それも7言語の外なら英語。設定画面の選択欄でも変えられる。インストーラーは、無いときだけインストーラーの言語を書く（ADR-0323） |
+| `archive_sources` | ログを読む4本（antigravity / claudecode / codex / vrchat）だけ。`true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へコピーする（元のパスをそのまま階層にする）。元のアプリが古いログを消しても、コピーから記録が残る。新しく作る雛形は `true`、キーの無い既存の config.json はオフ。**オフにしても、コピー済みの分は読み続ける**（要らなければ `source_archive/` を消す）。設定画面のチェックと、インストーラーのチェックでも変えられる（ADR-0324） |
 | `_` 始まりのキー | 書式の説明用。プラグインは読まないので消してよい |
 
 `source_dirs` の書式:
 
-- **フォルダ** を指定すると再帰的に走査し、そのプラグインが読むファイル名（claudecode の
+- **フォルダ** を指定すると再帰的にスキャンし、そのプラグインが読むファイル名（claudecode の
   `*.jsonl`、ZIP を読むプラグインなら `*.zip`）を探す
 - **ファイル** を直接指定すると、名前が規則に合わなくてもそのまま読む（ZIP を読むプラグインでは ZIP に限る）
 - ワイルドカード `*` `**` `?` `[]` が使える（[go-zglob](https://github.com/mattn/go-zglob)）。
   `[` `]` を含む名前のフォルダやファイルが実在すれば、ワイルドカードとは見なさずそれを使う
 - 先頭の `~` と環境変数（`$HOME` など）を展開する。ただし gkill を Windows サービスで動かして
   いる場合は**実行アカウントのホーム**になるため、絶対パスのほうが確実
-- 空にすると各プラグインの既定（claudeai / chatgpt はプラグインフォルダ自身、
+- 空にすると各プラグインのデフォルト（claudeai / chatgpt はプラグインフォルダ自身、
   claudecode は `~/.claude/projects`、codex は `~/.codex/sessions` と
   `~/.codex/session_index.jsonl`、antigravity は `~/.gemini/antigravity`、fitbit / 位置情報 / Gemini は `~/Kyou/GoogleTakeout_*`、ヘルスコネクトは `~/Kyou/HealthConnect_*`、vrchat は `~/AppData/LocalLow/VRChat/VRChat`）を使う
 - 編集は**次の検索から反映される**（gkill_server の再起動は不要）
 - **antigravity / claudecode / codex / vrchat 以外の7本（chatgpt / claudeai / fitbit / 位置情報 / gemini / ヘルスコネクト / archived_git_commit_log）は ZIP しか読まない。** フォルダを指定するとその下の `*.zip` を
-  再帰的に探し、ZIP の中を走査する。ZIP を直接指定してもよい
+  再帰的に探し、ZIP の中をスキャンする。ZIP を直接指定してもよい
 
 ---
 
@@ -425,10 +425,10 @@ Android のヘルスコネクトの設定の「データの書き出し」で作
 配置先のフォルダ名がすべて同じ文字列である必要がある（1つの名前からソース・ビルド出力・配置先を
 機械的に組み立てられるようにするため）。
 
-接頭辞まで規約なのは、運用でプロセス名からプラグインをまとめて見分けられるようにするため
-（更新前に起動中のプラグインをまとめて止める、など）。この接頭辞を持たない名前だと更新時にプロセスが落ちず、
-古いバイナリを掴んだまま生き残る。かつて `gkill_google_locationhistory_plugin` という
-名前で作ってしまい、あとから改名した。
+プレフィックスまで規約なのは、運用でプロセス名からプラグインをまとめて見分けられるようにするため
+（更新前に起動中のプラグインをまとめて止める、など）。このプレフィックスを持たない名前だと更新時にプロセスが終了せず、
+古いバイナリのままプロセスが残り続ける。かつて `gkill_google_locationhistory_plugin` という
+名前で作ってしまい、あとからリネームした。
 
 ---
 
@@ -445,7 +445,7 @@ gkill_server はプラグインをサブプロセスとして起動し、stdin/s
 ### manifest.json の出力
 
 提供プラグインは `manifest.json` を `//go:embed` でバイナリに埋め込んでおり、
-`--gkill-print-manifest` で標準出力に吐いて終了する（stdio ループには入らない）。
+`--gkill-print-manifest` で標準出力に出力して終了する（stdio ループには入らない）。
 配布スクリプトがバイナリだけを配り、配置先で `manifest.json` を作れるようにするため。
 バイナリと manifest が必ず一致する。
 
@@ -455,7 +455,7 @@ gkill_server はプラグインをサブプロセスとして起動し、stdin/s
 
 ### config.json の出力
 
-同様に `--gkill-print-config` で既定の `config.json` を標準出力に吐いて終了する。
+同様に `--gkill-print-config` でデフォルトの `config.json` を標準出力に出力して終了する。
 通常はプラグインの起動時に自動生成されるので、配置スクリプトで先に用意したいとき以外は不要。
 
 ```bash
@@ -467,7 +467,7 @@ gkill_server はプラグインをサブプロセスとして起動し、stdin/s
 SDK 共通のフラグ。通常の起動引数に足すと `sdk.Run` は stdio ループに入らず、`Handler.BuildCache` を同期で1回呼んで終了する。
 `gkill_server generate_plugin_cache <plugin_name|all> <user_id...>` がこれを使い、稼働中サーバ無しでキャッシュを作る。
 結果は stdout に1行だけ（`built`、`BuildCache` が nil なら `no_cache`）、診断は stderr とログファイル（下の「ログ」）、失敗は exit 1。
-`BuildCache` の中では常駐ビルダを起こさず、ビルダが呼ぶのと同じ構築関数をそのまま呼ぶ。
+`BuildCache` の中では常駐ビルダを起動せず、ビルダが呼ぶのと同じ構築関数をそのまま呼ぶ。
 
 ```bash
 ./gkill_plugin_xxx --gkill-plugin-dir {pluginDir} --gkill-user-id {userID} --gkill-protocol-version 1 --gkill-build-cache
@@ -475,11 +475,11 @@ SDK 共通のフラグ。通常の起動引数に足すと `sdk.Run` は stdio �
 
 ### config.json の雛形だけを置く（`--gkill-init-config`）
 
-SDK 共通のフラグ。`sdk.Run` は stdio ループに入らず、config.json が無ければ既定値で作り（`EnsureConfig`）、stdout に `config_ready` を1行出して終了する。
+SDK 共通のフラグ。`sdk.Run` は stdio ループに入らず、config.json が無ければデフォルト値で作り（`EnsureConfig`）、stdout に `config_ready` を1行出して終了する。
 `gkill_server setup --plugin_language <言語>`（インストーラー）が、雛形を置かせてから `language` を書き足すのに使う（ADR-0323）。
-`--gkill-language <言語>` を添えると、雛形の説明（`_comment` など）をその言語で書く。プラグインは雛形を `NewDefaultConfig`（フラグを読んだ後に呼ばれる関数。値の `DefaultConfig` では効かない）で渡し、説明を
+`--gkill-language <言語>` を添えると、雛形の説明（`_comment` など）をその言語で書く。プラグインは雛形を `NewDefaultConfig`（フラグを読んだ後に呼ばれる関数。値の `DefaultConfig` では言語が反映されない）で渡し、説明を
 `sdk.TemplateLanguage()`（`--gkill-language`、無ければ OS の言語）で書くこと（設定画面は config.json をそのまま見せるので、
-OS の言語で書くと、日本語の Windows に英語で入れたとき英語の画面に日本語の説明が混ざる）。設定画面の見本（`configview.SampleJSON`）も、画面の言語で作った既定設定から出すこと（`defaultConfigIn(lang)`）。
+OS の言語で書くと、日本語の Windows に英語で入れたとき英語の画面に日本語の説明が混ざる）。設定画面の見本（`configview.SampleJSON`）も、画面の言語で作ったデフォルト設定から出すこと（`defaultConfigIn(lang)`）。
 
 ```bash
 ./gkill_plugin_xxx --gkill-plugin-dir {pluginDir} --gkill-user-id {userID} --gkill-init-config --gkill-language en
@@ -489,18 +489,18 @@ OS の言語で書くと、日本語の Windows に英語で入れたとき英�
 
 プラグインのログは `sdk.LogWarn` / `sdk.LogError` / `sdk.LogInfo` / `sdk.LogDebug` を通す（`log` / `slog` / `os.Stderr` を直接使わない）。
 `sdk.Run` が起動時に `$GKILL_HOME/logs/gkill_plugin_<name>.log`（統合）と `gkill_plugin_<name>_{error,warn,info,access,debug,trace,trace_sql}.log` を開く
-（`<name>` は `--gkill-plugin-dir` の末尾＝manifest の `name`。gkill 本体の `gkill*.log`、MCP の `gkill_mcp_*.log` と同じ置き場・同じ JSON 形式・同じ回転。
+（`<name>` は `--gkill-plugin-dir` の末尾＝manifest の `name`。gkill 本体の `gkill*.log`、MCP の `gkill_mcp_*.log` と同じフォルダ・同じ JSON 形式・同じ回転。
 静的フィールドは `app=gkill_plugin` / `plugin` / `user_id` / `pid`）。
 
 | 関数 | stderr（`last_error`） | ログファイル | 用途 |
 |---|---|---|---|
 | `LogError` | `ERROR: …` | Error | その処理が失敗した（取り込み全体の失敗など） |
-| `LogWarn` | `WARN: …` | Warn | 続行できるが結果が痩せる（1ファイルのスキップなど） |
+| `LogWarn` | `WARN: …` | Warn | 続行できるが結果の一部が欠ける（1ファイルのスキップなど） |
 | `LogInfo` | 出ない | Info | 節目（構築完了など。1事象1行で流れ続けないもの） |
-| `LogDebug` | 出ない | Debug | 開発時の詳細。エラーの置き場ではない |
+| `LogDebug` | 出ない | Debug | 開発時の詳細。エラーの出力先ではない |
 
 レベルと回転は gkill 本体の `--log` / `--log_rotate_max_bytes` / `--log_rotate_keep` が環境変数
-`GKILL_LOG_LEVEL` / `GKILL_LOG_ROTATE_MAX_BYTES` / `GKILL_LOG_ROTATE_KEEP` で子プロセスへ継がれる（既定 `error` / 32MiB / 5世代）。
+`GKILL_LOG_LEVEL` / `GKILL_LOG_ROTATE_MAX_BYTES` / `GKILL_LOG_ROTATE_KEEP` で子プロセスへ継がれる（デフォルト `error` / 32MiB / 5世代）。
 SDK 自身は `plugin start` / `plugin stop` / `build cache` を Info で、1コマンド1行（command / id / duration_ms / count / error）を Access で残す。
 `GKILL_HOME` が無く手起動したときはファイルを開かず stderr だけで続行する（ログの都合でプラグインは止まらない）。
 **stdout はプロトコルのチャネルなので、何があっても書かない。** 経緯は [ADR-0313](../../documents/adr/0313-plugin-logs-through-gkill-log.md)。
@@ -509,9 +509,9 @@ SDK 自身は `plugin start` / `plugin stop` / `build cache` を Info で、1コ
 
 | コマンド | 方向 | 説明 |
 |---|---|---|
-| `ping` | gkill → plugin | 死活確認。`pong: true` を返す |
+| `ping` | gkill → plugin | 動作確認。`pong: true` を返す |
 | `close` | gkill → plugin | プロセス終了 |
-| `get_rep_name` | gkill → plugin | `rep_name` を返す。`rep_names[]` を添えると、1本のプラグインが複数の rep 名（リポジトリごとの名前など）を名乗れる（SDK は `Handler.RepNames`）。null と `[]` は別で、null は「未対応 → manifest の1つ」。gkill は rep 名の列挙のたび（TTL 60 秒）に送る |
+| `get_rep_name` | gkill → plugin | `rep_name` を返す。`rep_names[]` を添えると、1本のプラグインが複数の rep 名（リポジトリごとの名前など）を返せる（SDK は `Handler.RepNames`）。null と `[]` は別で、null は「未対応 → manifest の1つ」。gkill は rep 名の列挙のたび（TTL 60 秒）に送る |
 | `find_kyous` | gkill → plugin | 検索条件付きで Kyou 一覧を返す |
 | `get_kyou` | gkill → plugin | ID 指定で 1 件返す |
 | `get_content_html` | gkill → plugin | Kyou 詳細表示用 HTML を返す |
@@ -604,7 +604,7 @@ func main() {
 
 | フィールド | 型 | 説明 |
 |---|---|---|
-| `Words` | `[]string` | 含むワード。**判定は `q.MatchText(text, kyouID)`（または `q.Matcher()`）で行う。** gkill 本体はプラグインが返した Kyou のワードを再判定しないので、ここが唯一の判定。規則は本体と同じ（大小無視の部分一致、ID は前方一致で7文字以上の語だけ（`find_word.MinIDPrefixMatchLength`。git の短縮ハッシュの既定長と同じ）、除外語は ID を見ない、空語は無視）。自前のループを書かない |
+| `Words` | `[]string` | 含むワード。**判定は `q.MatchText(text, kyouID)`（または `q.Matcher()`）で行う。** gkill 本体はプラグインが返した Kyou のワードを再判定しないので、ここが唯一の判定。規則は本体と同じ（大小無視の部分一致、ID は前方一致で7文字以上の語だけ（`find_word.MinIDPrefixMatchLength`。git の短縮ハッシュのデフォルト長と同じ）、除外語は ID を見ない、空語は無視）。自前のループを書かない |
 | `NotWords` | `[]string` | 除外ワード（同上） |
 | `WordsAnd` | `bool` | `true` = AND 検索（同上） |
 | `Tags` | `[]string` | 含むタグ |
@@ -615,10 +615,10 @@ func main() {
 | `IsDeleted` | `bool` | 削除済みのみ取得。**gkill 本体からは常に `false` が渡る**（`FindQuery` 側に対応するフィールドが無いため） |
 | `OnlyLatestData` | `bool` | 最新データのみ |
 | `Limit` | `int` | 最大件数（0 = 無制限） |
-| `WordsSkipIDMatch` | `bool` | 肯定語で ID の前方一致を見ない（gkill が除外語を肯定語として引き直すとき）。`q.MatchText` / `q.Matcher()` が自動で効かせる |
-| `IDs` | `[]string` | ID の指定（`FindQuery.IDs` の写し）。nil = 指定なし、`[]` = 0件。判定は `q.MatchID(id)`、一覧には `q.IDMatcher()`。見れば読む量が減る（gkill も絞り直す） |
-| `Reps` | `[]string` | rep 名の指定（`FindQuery.Reps` の写し）。nil = 指定なし、`[]` = 0件。複数の rep 名を返すプラグインが `q.MatchRep(name)` で使う |
-| `IncludeEndTimeIs` | `bool` | TimeIs を返すプラグインは、`true` のとき終了した TimeIs の終了の Kyou（`data_type` `timeis_end`、`RelatedTime` は終了時刻、ID・型別データ・版は開始と同じ）も返す（native と同じ） |
+| `WordsSkipIDMatch` | `bool` | 肯定語で ID の前方一致を見ない（gkill が除外語を肯定語として引き直すとき）。`q.MatchText` / `q.Matcher()` が自動で反映する |
+| `IDs` | `[]string` | ID の指定（`FindQuery.IDs` のコピー）。nil = 指定なし、`[]` = 0件。判定は `q.MatchID(id)`、一覧には `q.IDMatcher()`。見れば読む量が減る（gkill も絞り直す） |
+| `Reps` | `[]string` | rep 名の指定（`FindQuery.Reps` のコピー）。nil = 指定なし、`[]` = 0件。複数の rep 名を返すプラグインが `q.MatchRep(name)` で使う |
+| `IncludeEndTimeIs` | `bool` | TimeIs を返すプラグインは、`true` のとき終了した TimeIs の終了の Kyou（`data_type` `timeis_end`、`RelatedTime` は終了時刻、ID・型別データ・バージョンは開始と同じ）も返す（native と同じ） |
 | `FindQuery` | `*find.FindQuery` | gkill が受けた検索条件の全体。読むだけ。古い gkill からは nil（[ADR-0318](../../documents/adr/0318-pass-find-query-to-plugins.md)） |
 
 ### `sdk.Kyou` フィールド
@@ -643,7 +643,7 @@ func main() {
 
 ### `sdk.Config`
 
-`map[string]any` のエイリアス。プラグインディレクトリの `config.json` に永続化される。
+`map[string]any` のエイリアス。プラグインディレクトリの `config.json` に保存される。
 
 ```go
 // 設定値取得（デフォルト値付き）
@@ -662,7 +662,7 @@ sdk.Run(sdk.Handler{
 
 ### 本文 HTML（`gkill/plugin/sdk/chatview`）
 
-会話形式の記録（AI チャットのログなど）の `GetContentHTML` は、HTML を自分で組まずに `chatview` へ写す。
+会話形式の記録（AI チャットのログなど）の `GetContentHTML` は、HTML を自分で組まずに `chatview` へ変換する。
 head（CSS 変数・テーマ追従・iframe のサイズ通知）・吹き出し・チップ・折りたたみ・「見つかりません」ページ・
 コードフェンスの描画・4MiB の打ち切りが1か所に揃う。同梱の antigravity / chatgpt / claudeai / claudecode / codex / gemini の6本が使う
 （[ADR-0315](../../documents/adr/0315-chat-plugins-render-through-sdk-chatview.md)）。
@@ -682,7 +682,7 @@ GetContentHTML: func(ctx context.Context, kyouID string, cfg sdk.Config) (string
         Sender: "MyBot",                      // 人間側は「あなた」
         Text:   m.Text,                       // コードフェンスとインラインコードだけ描き、他はエスケープ
         Body:   []chatview.Block{{Kind: chatview.KindText, Text: m.FinalAnswer}},
-        Process: []chatview.Block{            // 「🛠 作業の経過」1つに時系列で畳む
+        Process: []chatview.Block{            // 「🛠 作業の経過」1つに時系列でまとめる
             {Kind: chatview.KindThinking, Thinking: m.Thoughts},
             {Kind: chatview.KindTools, Tools: []chatview.ToolCall{{Name: "exec", Summary: "go test"}}},
         },

@@ -35,7 +35,7 @@ export function useShareKyouListDialog(options: {
     }
     /**
      * 「HTML エクスポート」を選んだ。このダイアログを閉じ、出力ダイアログを開くよう上げる
-     * （出力ダイアログはラッパが持っているので、ここからは開けない）
+     * （出力ダイアログは外側のビューが持っているので、ここからは開けない）
      */
     function request_export_kyou_html(): void {
         void hide()

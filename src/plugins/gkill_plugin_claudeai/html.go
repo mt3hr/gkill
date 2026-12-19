@@ -11,10 +11,10 @@ import (
 // renderConfigHTML は設定画面のHTMLを返す。
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは Claude.ai 固有の文言と統計を
-// configview.Page へ写すだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
+// configview.Page へ変換するだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
 // 文言は config.Language で訳す（locales/<言語>.json）。
 //
-// 走査・読み込みはバックグラウンドのビルダが行う。ここでは絶対にファイルを読まない
+// スキャン・読み込みはバックグラウンドのビルダが行う。ここでは絶対にファイルを読まない
 // (GetConfigHTML は IsAlive 5秒のスロットに並ぶため)。統計はキャッシュから即答する。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, src sdk.ExpandedSource) string {
 	lang := config.Language
@@ -82,7 +82,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, s
 	return configview.Render(page)
 }
 
-// sourceProblemsNotice は走査で見つかった問題（ZIP ではないものの指定など）を警告にする。0件なら空。
+// sourceProblemsNotice はスキャンで見つかった問題（ZIP ではないものの指定など）を警告にする。0件なら空。
 // 問題の文（Message）は構築のときにその時の言語で書いてある（言語を変えると次の構築で書き直る）。
 func sourceProblemsNotice(lang string, problems []sourceProblemRow) configview.Notice {
 	if len(problems) == 0 {

@@ -4,8 +4,8 @@
             {{ i18n.global.t("EDIT_MI_BOARD_STRUCT_TITLE") }}
         </v-card-title>
         <div class="mi_board_struct_root">
-            <!-- 板はフォルダ分けしないのでフラットな一覧になる。
-                 is_editable はドラッグ&ドロップ並べ替えと、モバイルの長押しメニューの門番なので外さないこと
+            <!-- ボードはフォルダ分けしないのでフラットな一覧になる。
+                 is_editable はドラッグ&ドロップ並べ替えと、モバイルの長押しメニューを有効にするかの判定に使うので外さないこと
                  (デスクトップの右クリックは is_editable に依存しない) -->
             <FoldableStruct :application_config="application_config" :gkill_api="gkill_api"
                 :folder_name="i18n.global.t('BOARD_TITLE')" :is_open="true"

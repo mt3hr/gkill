@@ -17,7 +17,7 @@ export class GkillAPIRequest {
         try {
             this.session_id = GkillAPI.get_instance().get_session_id()
         } catch (_e: unknown) {
-            // Shareからだとdocumentがなくて例外が飛ぶ。ブランクセット、リクエスト生成後に明示的に入れてもらうようにする
+            // Shareからだとdocumentがなくて例外が出る。ブランクセット、リクエスト生成後に明示的に入れてもらうようにする
             this.session_id = ""
         }
         this.abort_controller = new AbortController()

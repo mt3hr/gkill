@@ -76,7 +76,7 @@ test.describe('Settings Page CRUD', () => {
 
   // 検索条件にかかわる設定は「検索条件」ダイアログ1つに集めた（検索ショートカット・実行中・ダッシュボードの3セクション）。
   // 設定画面の「検索条件」ボタンと、実行中セクションの「検索条件」ボタンは同じ名前なので、
-  // どちらのダイアログかを中身（設定画面は版数の表示、検索条件ダイアログは実行中セクション）で固定して掴む
+  // どちらのダイアログかを中身（設定画面はバージョン番号の表示、検索条件ダイアログは実行中セクション）で見分けて取得する
   test('playing timeis search condition section is in the search condition dialog', async ({ page }) => {
     // 設定画面は独立ページではなく、各ページのアプリバー歯車から開くダイアログ
     await navigateToRykv(page)
@@ -112,7 +112,7 @@ test.describe('Settings Page CRUD', () => {
   /**
    * 設定は「適用」を押して初めて確定する。
    * ダークテーマは選ばせるために入力の都度プレビューするので、
-   * キャンセルで開く前の状態へ戻さないと、押していない設定が効いたままになる。
+   * キャンセルで開く前の状態へ戻さないと、押していない設定が適用されたままになる。
    */
   test('ダークテーマはキャンセルで開く前に戻る', async ({ page }) => {
     await navigateToRykv(page)
@@ -133,7 +133,7 @@ test.describe('Settings Page CRUD', () => {
       .toHaveClass(/v-theme--gkill_dark_theme/, { timeout: 15000 })
 
     await settings.getByRole('button', { name: 'キャンセル', exact: true }).click()
-    await expect(application, 'キャンセルしてもダークテーマが効いたまま')
+    await expect(application, 'キャンセルしてもダークテーマが適用されたまま')
       .toHaveClass(/v-theme--gkill_theme/, { timeout: 15000 })
 
     // 開き直してもチェックが残っていないこと

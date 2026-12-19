@@ -10,7 +10,7 @@ type chatGPTConversation struct {
 	// (Claude.ai の書き出しはメッセージ単位で updated_at を持つので、あちらはそれを使う)
 	UpdateTime float64                 `json:"update_time"`
 	Mapping    map[string]*chatGPTNode `json:"mapping"`
-	// DefaultModelSlug は会話の既定モデル。メッセージ側に model_slug が無い返事の予備。
+	// DefaultModelSlug は会話のデフォルトモデル。メッセージ側に model_slug が無い返事の予備。
 	DefaultModelSlug string `json:"default_model_slug"`
 }
 

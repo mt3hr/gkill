@@ -56,7 +56,7 @@ describe('router', () => {
     // 初回ナビゲーションの解決中に新しいナビゲーションを始めると遷移が完了しない。
     expect(typeof legacy!.redirect, 'redirect が関数でない（コンポーネントに戻っている）').toBe('function')
     const redirect = legacy!.redirect as (to: { query: Record<string, string> }) => { path: string, query: Record<string, string> }
-    // 共有URLは配布済みで再発行できないので、share_id を落としてはいけない
+    // 共有URLは配布済みで再発行できないので、share_id を消してはいけない
     expect(redirect({ query: { share_id: 'abc123' } }))
       .toEqual({ path: '/shared_page', query: { share_id: 'abc123' } })
     // share_id が無いリンクでも throw しないこと
@@ -67,7 +67,7 @@ describe('router', () => {
     const legacy = redirect_routes.find(r => r.path === '/regist_first_account')
     expect(legacy).toBeDefined()
     expect(typeof legacy!.redirect).toBe('function')
-    // reset_token クエリを落とすと初回セットアップが通らない
+    // reset_token クエリが消えると初回セットアップが通らない
     const redirect = legacy!.redirect as (to: { query: Record<string, string> }) => { path: string, query: Record<string, string> }
     const target = redirect({ query: { reset_token: 'tkn' } })
     expect(target.path).toBe('/register_first_account')

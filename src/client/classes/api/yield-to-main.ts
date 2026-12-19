@@ -10,7 +10,7 @@ interface SchedulerLike {
  * `scheduler.yield` があればそれを使う(継続が優先スケジュールされ、
  * setTimeoutのネストクランプも受けない)。無い環境
  * (デスクトップ版のElectron 22 = Chromium 108、vitestのjsdom)では
- * `setTimeout(0)` に落とす。
+ * `setTimeout(0)` を代わりに使う。
  * 判定を呼び出しごとに行うのはテストでschedulerを差し替えられるようにするため
  * (チャンク単位でしか呼ばれないので実行コストは誤差)。
  */

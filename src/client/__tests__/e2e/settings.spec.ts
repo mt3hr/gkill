@@ -35,7 +35,7 @@ test.describe('Settings', () => {
     page.on('pageerror', (err) => errors.push(err.message))
     await page.goto('/saihate', { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('#app', { timeout: 15000 })
-    // 画面が立ち上がりきってから拾う（固定sleepだと遅い環境で取りこぼす）
+    // 画面が表示し終わってから取得する（固定sleepだと遅い環境で取りこぼす）
     await expect(page.locator('.v-toolbar-title'), 'アプリバーのタイトルが出ない')
       .toBeVisible({ timeout: 30000 })
     // Filter out known benign errors

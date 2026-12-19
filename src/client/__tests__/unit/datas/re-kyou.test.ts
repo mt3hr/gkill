@@ -65,7 +65,7 @@ describe('ReKyou.clone', () => {
 
   test('clone は参照先を引き継がない', () => {
     // MiReKyou と同じ扱い。clone した ReKyou は UpdateReKyouRequest にそのまま入り
-    // JSON.stringify されるので、参照先一式と全履歴を写すと更新リクエストが太る。
+    // JSON.stringify されるので、参照先一式と全履歴をコピーすると更新リクエストが大きくなる。
     const rekyou = new ReKyou()
     rekyou.attached_kyou = makeKyou() as unknown as Kyou
     rekyou.attached_histories = [new ReKyou()]

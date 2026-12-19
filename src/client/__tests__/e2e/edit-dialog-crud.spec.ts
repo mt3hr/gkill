@@ -18,7 +18,7 @@ import {
  *   if (await record.count() > 0) { ... if (await editMenuItem.count() > 0) { ... } }
  * という3重の条件ガードで包まれており、レコードやメニューが見つからないと
  * 何も検証しないまま成功していた。最後の `expect(app).toBeVisible()` は常に真なので、
- * 実質「ページが落ちていない」以上のことを確認できていなかった。
+ * 実質「ページが表示されている」以上のことを確認できていなかった。
  *
  * ここでは対象が見つかることを前提（見つからなければ失敗）にし、
  * 「編集した値が実際に一覧へ反映されること」まで確認する。
@@ -139,7 +139,7 @@ test.describe('GUI Edit Dialog Flows', () => {
   //
   // 注意: ここで再読み込みして一覧を見に行くことはできない。
   // rykv のタグ絞り込みはチェック状態を `application_config.tag_struct` に
-  // 保存しており、改名で現れた「見たことのない名前」は未チェックで入る。
+  // 保存しており、リネームで初めて現れた「見たことのない名前」は未チェックで入る。
   // その結果、絞り込みが有効になってその記録が一覧から消える
   // （新規追加したタグは自動でチェックされるので、この非対称は不具合の疑い。
   //   詳細ペインは絞り込みの影響を受けないのでここで確認する）。
@@ -153,7 +153,7 @@ test.describe('GUI Edit Dialog Flows', () => {
 
     const pane = await openKyouDetailPane(page, await waitForKyouByText(page, recordLabel))
 
-    // タグ名はサイドバーの絞り込みツリーにも出るので、詳細ペインの中のタグを掴む
+    // タグ名はサイドバーの絞り込みツリーにも出るので、詳細ペインの中のタグを取得する
     const tagElement = pane.locator('.tag_wrap').filter({ hasText: originalTag }).first()
     await expect(tagElement, '詳細ペインに編集前のタグが出ない').toBeVisible({ timeout: 30000 })
 
@@ -181,7 +181,7 @@ test.describe('GUI Edit Dialog Flows', () => {
     await submitKftlText(page, recordLabel)
     await navigateToRykv(page)
     // 一覧は仮想スクロールなので、並列に走る他のテストの記録に押し出されると
-    // 対象の記録が描画範囲から外れる（2026-09-28 のフルランで2回とも落ちた）。本文で絞ってから見る
+    // 対象の記録が描画範囲から外れる（2026-09-28 のフルランで2回とも失敗した）。本文で絞ってから見る
     await searchByKeyword(page, recordLabel)
 
     const record = await waitForKyouByText(page, recordLabel)
@@ -255,7 +255,7 @@ test.describe('GUI Edit Dialog Flows', () => {
 
     // 元の記録とリポストで同じ本文が2件以上出る。
     // 一覧は仮想スクロールなので、他のテストの記録に押し出されると元の記録が描画されず
-    // 「1件」に見える（2026-09-15 のフルランで2回とも落ちた）。re-kyou.spec.ts と同じく本文で絞ってから数える
+    // 「1件」に見える（2026-09-15 のフルランで2回とも失敗した）。re-kyou.spec.ts と同じく本文で絞ってから数える
     await navigateToRykv(page)
     await searchByKeyword(page, label)
     await waitForKyouRowByRepName(page, 'ReKyou')
@@ -292,7 +292,7 @@ test.describe('GUI Edit Dialog Flows', () => {
 
     await page.locator(DIALOG).first().locator('button').filter({ hasText: SAVE_BUTTON }).first().click()
 
-    // ダイアログが閉じても閉じなくても、アプリが壊れていないこと
+    // ダイアログが閉じても閉じなくても、アプリが表示され続けること
     await navigateToRykv(page)
     await expect(page.locator('#app')).toBeVisible()
   })

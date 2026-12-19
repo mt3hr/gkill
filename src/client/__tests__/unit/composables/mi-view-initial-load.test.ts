@@ -1,12 +1,12 @@
 /**
  * useMiColumns の初期化（画面を見せるまで）の検証。
  * rykv-view-initial-load.test.ts と対になる（実装がコピー由来の対称実装のため、
- * 修正が片側にしか入っていないとここで落ちる）。
+ * 修正が片側にしか入っていないとここで失敗する）。
  *
  * 以前は「保存済み列の初期検索が全部終わるまで画面全体を隠す」実装だった。
- * mi はとくに事故りやすく、サイドバーの inited 集約を律速していたのは
- * CalendarQuery ただ1つで、その節を画面から外すと画面ごと固まっていた。
- * いまは「列の骨組みを確定 → 可視化 → 検索」の順で、初期検索の完了は待たない。
+ * mi はとくに不具合が起きやすく、サイドバーの inited をまとめた結果の時期を決めていたのは
+ * CalendarQuery ただ1つで、その節を画面から外すと画面全体が止まったままになっていた。
+ * いまは「列の構成を確定 → 可視化 → 検索」の順で、初期検索の完了は待たない。
  */
 import { describe, test, expect, vi } from 'vitest'
 
@@ -81,7 +81,7 @@ describe('useMiColumns 初期化', () => {
     start_init()
     await flushAsync()
 
-    expect(view.inited.value, '初期検索の飛行中なのに画面が見えていない').toBe(true)
+    expect(view.inited.value, '初期検索の実行中なのに画面が見えていない').toBe(true)
     expect(view.is_loading.value, 'オーバーレイが残っている').toBe(false)
     expect(pending_get_kyous.length, '初期検索が飛んでいない').toBe(2)
   })
@@ -98,7 +98,7 @@ describe('useMiColumns 初期化', () => {
     expect(view.drawer_mode_is_mobile.value, 'drawerの判定が未確定のまま見えている').toBe(false)
   })
 
-  test('列の骨組みは検索を投げる前に確定している', async () => {
+  test('列の構成は検索を始める前に確定している', async () => {
     const { view, start_init } = createView(['col-a', 'col-b'])
 
     start_init()
@@ -110,7 +110,7 @@ describe('useMiColumns 初期化', () => {
     expect(view.focused_query.value.query_id).toBe('col-a')
   })
 
-  test('初期検索の飛行中でもサイドバーの編集が勝つ', async () => {
+  test('初期検索の実行中でもサイドバーの編集が優先される', async () => {
     const { pending_get_kyous, view, start_init } = createView(['col-a'])
     start_init()
     await flushAsync()
@@ -134,7 +134,7 @@ describe('useMiColumns 初期化', () => {
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['fresh'])
   })
 
-  test('初期検索の飛行中に検索し直しても、新しい検索のスピナーを消さない', async () => {
+  test('初期検索の実行中に検索し直しても、新しい検索のスピナーを消さない', async () => {
     // rykv-view-initial-load.test.ts の同名テストと対
     const { api, pending_get_kyous, view, start_init } = createView(['col-a'])
     api.get_saved_mi_scroll_indexs.mockReturnValue([120])
@@ -172,10 +172,10 @@ describe('useMiColumns 初期化', () => {
     view.onSidebarUpdatedQuery(saved_querys[1].clone())
     await flushAsync()
 
-    expect(pending_get_kyous.length, '無変更の残響が検索になった').toBe(2)
+    expect(pending_get_kyous.length, '変更の無い余分なイベントが検索になった').toBe(2)
   })
 
-  test('初期検索中の列スクロール通知は保存スクロール位置を壊さない', async () => {
+  test('初期検索中の列スクロール通知は保存スクロール位置を変えない', async () => {
     const { api, pending_get_kyous, view, start_init } = createView(['col-a'])
     api.get_saved_mi_scroll_indexs.mockReturnValue([120])
     start_init()
@@ -229,9 +229,9 @@ describe('useMiColumns 初期化', () => {
     expect(view.is_view_ready.value).toBe(true)
   })
 
-  test('init は is_loaded が真になったときに走る', async () => {
+  test('init は is_loaded が true になったときに走る', async () => {
     // 起動条件をサイドバーの @inited から application_config.is_loaded へ移した。
-    // mi の @inited を律速していたのは CalendarQuery ただ1つで、しかもその節は
+    // mi の @inited の時期を決めていたのは CalendarQuery ただ1つで、しかもその節は
     // application_config のフィールドを1つも読まない偶然の依存だった
     const { pending_get_kyous, view, start_init } = createView(['col-a'])
 
@@ -272,7 +272,7 @@ describe('useMiColumns 初期化', () => {
   /**
    * ポート(rudbeckia)は同じ画面を複数枚開ける。
    * 列の検索条件は localStorage の単一キーに入っていたので、2枚目が1枚目を上書きしていた。
-   * 枝番(column_state_instance_key)で分ける約束をここで固定する。
+   * 枝番(column_state_instance_key)で分けることをここで固定する。
    */
   describe('タスクを2枚開く', () => {
     function createViewWithInstanceKey(instance_key: string, api: ReturnType<typeof createColumnViewMockApi>['api']) {
@@ -295,7 +295,7 @@ describe('useMiColumns 初期化', () => {
       expect(api.get_saved_mi_find_kyou_querys, '1枚目が自分の枝番で読んでいない').toHaveBeenCalledWith('')
       expect(api.get_saved_mi_find_kyou_querys, '2枚目が自分の枝番で読んでいない').toHaveBeenCalledWith('2')
       for (const call of api.set_saved_mi_find_kyou_querys.mock.calls) {
-        expect(['', '2'], '知らない枝番へ保存している').toContain(call[1])
+        expect(['', '2'], '関係のない枝番へ保存している').toContain(call[1])
       }
     })
 
@@ -313,7 +313,7 @@ describe('useMiColumns 初期化', () => {
       expect(query_ids, '2枚目が1枚目の列条件を引き継いでいる').not.toContain('col-a')
     })
 
-    test('2枚目の保存は1枚目を壊さない', async () => {
+    test('2枚目の保存は1枚目を上書きしない', async () => {
       const { api } = createColumnViewMockApi()
       api.set_saved_mi_find_kyou_querys([makeColumnQuery('col-a')], '')
 
@@ -327,11 +327,11 @@ describe('useMiColumns 初期化', () => {
   })
 })
 
-// 引き直しは id キーの「引き直し中」表示を同じ Kyou を出している一覧の行にも点けるので、
-// ダイアログを開くたびに引いていたころは親の一覧が読み込み中に見えていた（2026-09-14 修正）。
-// use-kyou-list-view-dialog.test.ts と同じ約束を列画面側でも固定する（rykv / mi は対称実装）
+// 再取得は id キーの「再取得中」表示を、同じ Kyou を出している一覧の行にも出すので、
+// ダイアログを開くたびに取得していたころは親の一覧が読み込み中に見えていた（2026-09-14 修正）。
+// use-kyou-list-view-dialog.test.ts と同じ決まりを列画面側でも固定する（rykv / mi は対称実装）
 describe('useMiColumns ダイアログ', () => {
-  test('開いた直後には引き直さない', async () => {
+  test('開いた直後には取得し直さない', async () => {
     const { view, start_init } = createView(['col-a'])
     start_init()
     await flushAsync()
@@ -348,14 +348,14 @@ describe('useMiColumns ダイアログ', () => {
 })
 
 // 保存した後に増えたタグを列の条件へ足す（saved-column-tag-reconcile.ts。use-rykv-columns.ts と対）。
-// タグが無い時期に作った列は ["no tags"] で凍り、タグの付いた記録が1件も出なかった
+// タグが無い時期に作った列は ["no tags"] で固定され、タグの付いた記録が1件も出なかった
 describe('useMiColumns 保存済みの列のタグの補正', () => {
   function tag(tag_name: string, check_when_inited = true) {
     return { key: tag_name, name: tag_name, tag_name, is_dir: false, check_when_inited, children: null }
   }
   const tag_struct = { key: '__root__', name: '', tag_name: '', is_dir: true, children: [tag('no tags'), tag('TagA'), tag('TagB')] }
 
-  test('凍った ["no tags"] の列に今のタグを足し、足した条件と保存時のタグ一覧を保存する', async () => {
+  test('["no tags"] で固定された列に今のタグを足し、足した条件と保存時のタグ一覧を保存する', async () => {
     const { api, view, saved_querys, start_init } = createView(['col-a'], { tag_struct })
     saved_querys[0].tags = ['no tags']
 

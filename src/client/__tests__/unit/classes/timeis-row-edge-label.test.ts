@@ -1,9 +1,9 @@
 /**
- * 終了した打刻の行に出す「開始」「終了」の印（use-time-is-view.ts の timeis_row_edge_label_key）。
+ * 終了した打刻の行に出す「開始」「終了」のラベル（use-time-is-view.ts の timeis_row_edge_label_key）。
  *
  * 終了した打刻は、サーバが開始時刻の行（timeis_start）と終了時刻の行（timeis_end）の2行で返す
- * （time_is_repository_sqlite3_impl.go）。中身が同じなので、印が無いと「同じ記録が2件に増えた」ように見える。
- * 実行中の打刻は開始の1行しか無いので、印を出さない。
+ * （time_is_repository_sqlite3_impl.go）。中身が同じなので、ラベルが無いと「同じ記録が2件に増えた」ように見える。
+ * 実行中の打刻は開始の1行しか無いので、ラベルを出さない。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -34,8 +34,8 @@ describe('timeis_row_edge_label_key', () => {
     })
 })
 
-// 見た目の小さな約束をソース走査で固定する（同じフィードバックで足したもの）
-describe('一覧の見た目の約束', () => {
+// 見た目の小さな決まりをソーススキャンで固定する（同じフィードバックで足したもの）
+describe('一覧の見た目の決まり', () => {
     const read = (path: string) => readFileSync(resolve(__dirname, '../../../', path), 'utf-8')
 
     test('完了したタスクの題名に打ち消し線を付ける（Mi と MiReKyou の両方）', () => {
@@ -51,7 +51,7 @@ describe('一覧の見た目の約束', () => {
         expect(source).toContain('KFTL_TEMPLATE_EMPTY_MESSAGE')
     })
 
-    test('打刻の部品は行の端の印を出す', () => {
+    test('打刻の部品は行の端のラベルを出す', () => {
         const source = read('pages/views/time-is-view.vue')
         expect(source).toContain('timeis_row_edge_label_key')
     })

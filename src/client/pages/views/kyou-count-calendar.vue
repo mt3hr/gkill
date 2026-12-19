@@ -1,7 +1,7 @@
 <template>
     <v-sheet class="kyou_count_calendar">
         <!-- 「件数表示 / カレンダー表示」の切替は rykv の列と記録ビューだけ（enable_calendar_view）。
-             切替を出す画面の既定はカレンダー表示。共有ページは件数表示のまま -->
+             切替を出す画面のデフォルトはカレンダー表示。共有ページは件数表示のまま -->
         <div v-if="enable_calendar_view" class="kyou_count_calendar_mode_row d-flex justify-center">
             <v-btn-toggle v-model="display_mode" mandatory density="compact" variant="outlined" divided
                 color="primary">
@@ -92,7 +92,7 @@ const {
 
 <style lang="css">
 /* scoped にしないのは Vuetify が描く内側（.v-calendar-weekly など）へ届かせるため。
-   代わりに件数表示の器（.kyou_count_calendar_counts）の中へ閉じ込める。
+   代わりに件数表示の外枠（.kyou_count_calendar_counts）の中だけに適用する。
    閉じ込めないと同じページのカレンダー表示（kyou-calendar-view.vue）の月表示まで
    高さ 430px・見出し 300px に固定される */
 .kyou_count_calendar_counts .v-calendar .v-event {
@@ -115,7 +115,7 @@ const {
     font-size: 26px;
 }
 
-/* 年月表示は日付ピッカーを開くボタン。v-btn の既定の文字サイズ・高さに負けないよう2クラスで指定する */
+/* 年月表示は日付ピッカーを開くボタン。v-btn のデフォルトの文字サイズ・高さに負けないよう2クラスで指定する */
 .v-btn.calendar_date_button {
     font-size: 26px;
     height: auto;

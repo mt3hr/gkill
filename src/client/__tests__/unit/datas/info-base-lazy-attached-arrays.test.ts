@@ -2,12 +2,12 @@
  * InfoBase / Kyou の attached_* 配列の遅延確保の検証。
  *
  * 検索応答(get_kyous)には attached_* が1つも含まれないので、
- * 数十万件の実体化ではこれらの配列は一度も書かれない。
+ * 数十万件をインスタンスにしてもこれらの配列は一度も書かれない。
  * それでもコンストラクタで確保すると1件につき5本、数十万件ではその5倍（百万個規模）の使い捨てになる。
  *
  * `_abort_controller` と同じく underscore 公開フィールド + ゲッターにしてある。
- * TS private は Vue の UnwrapRef が落として `Ref<Array<Kyou>>` への代入が型エラーになり、
- * ES private(#) は reactive Proxy 越しの this で壊れるので、どちらも使えない。
+ * TS private は Vue の UnwrapRef が取り除いて `Ref<Array<Kyou>>` への代入が型エラーになり、
+ * ES private(#) は reactive Proxy 越しの this ではアクセスできず例外になるので、どちらも使えない。
  */
 import { describe, test, expect } from 'vitest'
 import { reactive } from 'vue'
@@ -71,7 +71,7 @@ describe('InfoBase / Kyou の attached_* 遅延確保', () => {
         }
     })
 
-    test('cloneは確保済みの配列を別インスタンスとして写す', () => {
+    test('cloneは確保済みの配列を別インスタンスとしてコピーする', () => {
         const kyou = new Kyou()
         const tag = new Tag()
         kyou.attached_tags = [tag]

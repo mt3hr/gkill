@@ -2,13 +2,13 @@
  * 「初期チェックあり」タグ名の収集の検証。
  *
  * この集合は2箇所で共用されている:
- *   - FindKyouQuery の既定クエリ生成（起動直後に何が検索されるか）
+ *   - FindKyouQuery のデフォルトクエリ生成（起動直後に何が検索されるか）
  *   - TimeIsタグツリーの null フォールバック（use-time-is-query.ts の timeis_tags_for_tree）
  * どちらも「集合が空になっても画面はエラーを出さず、結果だけ変わる」ため、
  * 取りこぼしても気付けない。ここで集合そのものを固定する。
  *
  * 後半では use-time-is-query.ts の null フォールバック経路
- * （timeis_tags=null＝グループ未使用のときだけこの集合へ落ちる）を検証する。
+ * （timeis_tags=null＝グループ未使用のときだけこの集合を代わりに使う）を検証する。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -93,7 +93,7 @@ describe('collect_inited_tag_names', () => {
     })
 
     // フォルダは並べ替えのための入れ物で、tag_name にはフォルダ名がそのまま入っているだけ。
-    // 実在するタグではないので既定の検索条件へ混ぜてはいけない（AND検索が必ず0件になる）。
+    // 実在するタグではないのでデフォルトの検索条件へ混ぜてはいけない（AND検索が必ず0件になる）。
     // check_when_inited=true のフォルダは実運用の設定にも保存されている
     test('フォルダ自身に初期チェックが立っていてもフォルダ名は入らない', () => {
         const struct = tag_node('__root__', {
@@ -128,7 +128,7 @@ describe('collect_inited_tag_names', () => {
         expect(collect_inited_tag_names(struct)).toEqual(['タグA', 'フォルダ'])
     })
 
-    test('ルート自身の check_when_inited は集めない（走査は子から始まる）', () => {
+    test('ルート自身の check_when_inited は集めない（スキャンは子から始まる）', () => {
         const struct = tag_node('__root__', {
             is_dir: true,
             check_when_inited: true,
@@ -205,7 +205,7 @@ async function flush_watchers(times = 4): Promise<void> {
     }
 }
 
-// ツリーへ実際にチェックが入ったキーを拾う
+// ツリーへ実際にチェックが入ったキーを集める
 function collect_checked_keys(struct: unknown): Array<string> {
     const checked = new Array<string>()
     const walk = (node: TagStructElementData): void => {
@@ -241,7 +241,7 @@ describe('useTimeIsQuery: timeis_tags=null のときの初期チェック集合�
         expect(view.get_use_timeis_tags(), 'timeis_tags=null はチェックオフ（グループ未使用）').toBe(false)
         expect(
             collect_checked_keys(view.cloned_application_config.value.tag_struct),
-            'null フォールバックが効いていないとツリーが全部オフになる',
+            'null フォールバックが働いていないとツリーが全部オフになる',
         ).toEqual(['タグA', 'タグC'])
     })
 
@@ -258,7 +258,7 @@ describe('useTimeIsQuery: timeis_tags=null のときの初期チェック集合�
         expect(view.get_use_timeis_tags()).toBe(true)
         expect(
             collect_checked_keys(view.cloned_application_config.value.tag_struct),
-            '明示指定があるのに初期チェック集合へ落ちている',
+            '明示指定があるのに初期チェック集合が使われている',
         ).toEqual(['タグB'])
     })
 

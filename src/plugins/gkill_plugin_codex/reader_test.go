@@ -74,7 +74,7 @@ func TestClassifyHeadSurvivesKeyReorder(t *testing.T) {
 		t.Fatalf("got %+v", head)
 	}
 
-	// payload が先に来ると外側は確定できない。そのときは空にして「拾う」側へ倒す
+	// payload が先に来ると外側は確定できない。そのときは空にして「取り込む」として扱う
 	head = classifyHead([]byte(`{"payload":{"type":"user_message"},"type":"event_msg"}`))
 	if head.Outer != "" {
 		t.Errorf("Outer = %q, want empty (payloadより後ろのtypeは外側と断定できない)", head.Outer)
@@ -82,19 +82,19 @@ func TestClassifyHeadSurvivesKeyReorder(t *testing.T) {
 }
 
 func TestClassifyHeadUnknownPayloadIsKept(t *testing.T) {
-	// 分からなかったものを捨てると、キー順や種別名が変わった日に会話が静かに消える。
-	// 判定不能は必ず拾うこと。
+	// 分からなかったものを捨てると、キー順や種別名が変わった日に、会話が気づかないうちに消える。
+	// 判定不能は必ず取り込むこと。
 	if !keepForBuild(recordHead{Outer: outerResponseItem, Payload: ""}) {
-		t.Error("payload.typeが分からない response_item は拾うべき")
+		t.Error("payload.typeが分からない response_item は取り込むべき")
 	}
 	if !keepForBuild(recordHead{Outer: outerEventMsg, Payload: ""}) {
-		t.Error("payload.typeが分からない event_msg は拾うべき")
+		t.Error("payload.typeが分からない event_msg は取り込むべき")
 	}
 	if !keepForBuild(recordHead{Outer: "", Payload: ""}) {
-		t.Error("外側すら分からない行は拾うべき")
+		t.Error("外側すら分からない行は取り込むべき")
 	}
 	if !keepForBuild(recordHead{Outer: "brand_new_kind"}) {
-		t.Error("知らない外側の種別は拾うべき(Codexが増やしたものかもしれない)")
+		t.Error("未対応の外側の種別は取り込むべき(Codexが増やしたものかもしれない)")
 	}
 
 	// 明示的に捨ててよいものだけ捨てる
@@ -154,7 +154,7 @@ func TestKeepForBuildSelectsCompletedItems(t *testing.T) {
 	completed := func(item, kind string) recordHead {
 		return recordHead{Outer: outerEventMsg, Payload: "item_completed", Item: item, ItemKind: kind}
 	}
-	// ツールの実行結果(ツールの呼び出しは response_item から拾っている)と、Web 検索以外の Extension は捨てる
+	// ツールの実行結果(ツールの呼び出しは response_item から取り込んでいる)と、Web 検索以外の Extension は捨てる
 	for _, head := range []recordHead{
 		completed("CommandExecution", ""),
 		completed("McpToolCall", ""),
@@ -165,7 +165,7 @@ func TestKeepForBuildSelectsCompletedItems(t *testing.T) {
 			t.Errorf("%s/%s は捨てるべき", head.Item, head.ItemKind)
 		}
 	}
-	// 会話・変更ファイル・計画、それに判定できなかったものは拾う
+	// 会話・変更ファイル・計画、それに判定できなかったものは取り込む
 	for _, head := range []recordHead{
 		completed(completedUserMessage, ""),
 		completed(completedAgentMessage, ""),
@@ -180,7 +180,7 @@ func TestKeepForBuildSelectsCompletedItems(t *testing.T) {
 		{Outer: outerEventMsg, Payload: "task_started"},
 	} {
 		if !keepForBuild(head) {
-			t.Errorf("%s/%s/%s は拾うべき", head.Payload, head.Item, head.ItemKind)
+			t.Errorf("%s/%s/%s は取り込むべき", head.Payload, head.Item, head.ItemKind)
 		}
 	}
 }
@@ -283,7 +283,7 @@ func TestLineReaderDropsOversizeKeptLine(t *testing.T) {
 		t.Errorf("Kind = %q (捨てた行でも head は有効であるべき)", head.Kind())
 	}
 
-	// 次の行が壊れずに読めること(読み飛ばしが行の途中で止まっていない)
+	// 次の行が正しく読めること(読み飛ばしが行の途中で止まっていない)
 	_, data, _, err := reader.next(keepForBuild)
 	if err != nil {
 		t.Fatalf("次の行 err = %v", err)
@@ -317,7 +317,7 @@ func TestLineReaderHandlesTerminators(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 		if strings.HasSuffix(string(data), "\r") {
-			t.Error("末尾の CR が落ちていない")
+			t.Error("末尾の CR が取り除かれていない")
 		}
 		if !strings.HasSuffix(string(data), "}") {
 			t.Errorf("data = %q", string(data))

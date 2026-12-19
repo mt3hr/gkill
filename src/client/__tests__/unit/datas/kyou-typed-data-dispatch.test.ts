@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
  *
  * 以前は11本の `if (data_type.startsWith(...))` を並べたうえで、
  * 末尾のプラグイン判定で同じ11個の startsWith をもう一度評価していた。
- * 単一ディスパッチへ寄せたので、次の2つを固定しておく。
+ * 1か所での振り分けにまとめたので、次の2つを固定しておく。
  *   - data_type ごとに **1つだけ** 型別データを読むこと
  *   - `mirekyou_*` は `mi` で始まるので、**Mi ではなく MiReKyou** を読むこと
  *     (AGENTS.md の「mirekyou を mi より先に判定する」)。
@@ -35,7 +35,7 @@ const typed_api_methods = [
   'get_mirekyou',
 ] as const
 
-// data_type は実際に FindKyous が返す文字列（射影の接尾辞つきを含む）
+// data_type は実際に FindKyous が返す文字列（_start などのサフィックスつきを含む）
 const dispatch_cases: Array<[string, string]> = [
   ['kmemo', 'get_kmemo'],
   ['kc', 'get_kc'],

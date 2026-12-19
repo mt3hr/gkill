@@ -93,18 +93,18 @@ export enum GkillErrorCodes {
     mi_rekyou_is_no_update = "ERR900092",
     // ERR900093（cascade_delete_depth_exceeded）は欠番。連鎖削除をサーバへ移し、深さ超過はサーバの ERR000451 になった（ADR-0636）
     cascade_delete_failed = "ERR900094",
-    // 確認ダイアログの処理が想定外の例外で落ちたとき用。
-    // 文言は既存の FAILED_UPDATE_*_MESSAGE を流用する（論理削除は実際にはupdateなので嘘にならない）
+    // 確認ダイアログの処理が想定外の例外で失敗したとき用。
+    // 文言は既存の FAILED_UPDATE_*_MESSAGE を流用する（論理削除は実際にはupdateなので実際と食い違わない）
     failed_delete_tag = "ERR900095",
     failed_delete_text = "ERR900096",
     failed_delete_notification = "ERR900097",
     failed_add_rekyou = "ERR900098",
-    // Android共有の保存に失敗したとき。黙って閉じると共有が失われたことに気づけない
+    // Android共有の保存に失敗したとき。何も表示せずに閉じると共有が失われたことに気づけない
     failed_save_shared_data = "ERR900099",
     // サーバ（かプロキシ）が JSON 以外を返したとき（gkill_fetch が合成する）。
-    // ステータスを見ずに res.json() する設計なので、ここで受けないと SyntaxError が握られて画面に何も出ない
+    // ステータスを見ずに res.json() する設計なので、ここで受けないと SyntaxError が捨てられて画面に何も出ない
     bad_response = "ERR900100",
-    // 画面の処理で握られなかった例外（main.ts の unhandledrejection / errorHandler が拾う）
+    // 画面の処理で処理されなかった例外（main.ts の unhandledrejection / errorHandler が受け取る）
     unexpected_client_error = "ERR900101",
     // 支出の金額が整数でないとき。サーバの書き込みは金額を整数でしか受け付けない（メモ帳の支出と同じ）
     nlog_amount_is_not_integer = "ERR900102"

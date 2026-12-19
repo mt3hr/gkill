@@ -226,7 +226,7 @@ export function useDnoteView(options: {
             query.aggregate_target = build_dnote_aggregate_target_from_json(query_json.aggregate_target as Record<string, unknown>)
             query.predicate = build_dnote_predicate_from_json(query_json.predicate as Record<string, unknown>)
             query.key_getter = build_dnote_key_getter_from_json(query_json.key_getter as Record<string, unknown>)
-            // 欄が無い（並べ替えを足す前に保存した）・知らない値は既定（集計値の降順 = 以前の並び）に倒す
+            // 欄が無い（並べ替えを足す前に保存した）・未定義の値はデフォルト（集計値の降順 = 以前の並び）として扱う
             query.sort_target = parse_dnote_list_sort_target(query_json.sort_target)
             query.sort_order = parse_dnote_list_sort_order(query_json.sort_order)
             return query
@@ -325,7 +325,7 @@ export function useDnoteView(options: {
         } else {
             definitions_json = []
         }
-        // 定義は必ずオブジェクト。以前の既定値 [[], []] が保存されていることがあり、
+        // 定義は必ずオブジェクト。以前のデフォルト値 [[], []] が保存されていることがあり、
         // そのまま読むと空の定義が2つになるので、オブジェクトでないものは捨てる
         definitions_json = definitions_json.filter(def_json => def_json !== null && typeof def_json === 'object' && !Array.isArray(def_json))
         if (definitions_json.length === 0) {
@@ -375,7 +375,7 @@ export function useDnoteView(options: {
 
     // ── Business logic ──
     async function reload(kyous: Array<Kyou>, query: FindKyouQuery): Promise<void> {
-        // 編集画面（ApplicationConfig）には集計対象が無い。呼び出し元が増えても集計を走らせない
+        // 編集画面（ApplicationConfig）には集計対象が無い。呼び出し元が増えても集計を実行しない
         if (props.editable) {
             is_loading.value = false
             return
@@ -489,7 +489,7 @@ export function useDnoteView(options: {
 
     // 進捗表示のためかか共通からコピー。
     // 呼び出し元はここ1箇所で「複製して関連データを読む」用途しかないため、
-    // 元実装にあった get_latest_data / clone の分岐は落としてある
+    // 元実装にあった get_latest_data / clone の分岐は取り除いてある
     async function load_kyous(ac: AbortController, kyous: Array<Kyou>): Promise<Array<Kyou>> {
         // 1件ずつ待つと件数×RTTかかる(1,000件 × RTT20ms で約20秒)ので
         // 一定数ずつ並列で読む。件数はサーバのgoroutineプールを
@@ -612,17 +612,17 @@ export function useDnoteView(options: {
     }
 
     // ── Event relay objects ──
-    // 以前は crud / focusClick / rykvDialog の3束に分かれていて、
-    // どの束にも requested_reload_kyou / requested_reload_list /
+    // 以前は crud / focusClick / rykvDialog の3グループに分かれていて、
+    // どのグループにも requested_reload_kyou / requested_reload_list /
     // requested_update_check_kyous が入っていなかった。
     // rykv-view.vue は allColumnsRequestHandlers を渡してくれているのに、
-    // Dnote側がこれらをemitしないので死んでいた
+    // Dnote側がこれらをemitしないので使われていなかった
     const crudRelayHandlers = build_kyou_dialog_relay(emits, {
         // クリックはフォーカス移動も伴う
         'clicked_kyou': (kyou: Kyou) => { emits('focused_kyou', kyou); emits('clicked_kyou', kyou) },
     })
 
-    // errors/messagesしかemitしない子（AddDnote*Dialog等）には20件束を渡す意味がない
+    // errors/messagesしかemitしない子（AddDnote*Dialog等）には20件のハンドラ一式を渡す意味がない
     const errorMessageRelayHandlers = build_error_message_relay(emits)
 
     // ── Return ──

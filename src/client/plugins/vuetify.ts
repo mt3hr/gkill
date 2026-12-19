@@ -74,7 +74,7 @@ const vuetify = createVuetify({
 	},
 })
 
-// アプリの言語（vue-i18n）を Vuetify へ写す。言語を切り替える入口は i18n.ts / export-i18n.ts の
+// アプリの言語（vue-i18n）を Vuetify にも反映する。言語を切り替える入口は i18n.ts / export-i18n.ts の
 // set_locale と、出力 HTML の apply_baked_locale の3つあるので、入口ではなく値を見る
 watch(() => i18n.global.locale, (locale) => {
 	vuetify.locale.current.value = locale

@@ -108,7 +108,7 @@ func TestLanguageChangeRebuildsCacheWithSameIDs(t *testing.T) {
 }
 
 // language を記録していない古いキャッシュは日本語で作られているので、日本語のままなら作り直さない
-// （多言語対応の版へ上げただけで既存の利用者のキャッシュを全部作り直させない）。
+// （多言語対応のバージョンへ上げただけで既存の利用者のキャッシュを全部作り直させない）。
 func TestLegacyCacheIsNotRebuiltForJapanese(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageDesktopSession(t)

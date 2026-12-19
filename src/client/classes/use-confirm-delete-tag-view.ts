@@ -31,7 +31,7 @@ export function useConfirmDeleteTagView(options: {
         }
         is_requested_submit.value = true
         try {
-            // 削除は is_deleted=true の版を足す。手順は classes/kyou-tags.ts に集約してある
+            // 削除は is_deleted=true のバージョンを足す。手順は classes/kyou-tags.ts に集約してある
             const result = await remove_attached_tags(props.gkill_api, props.application_config, [props.tag])
             if (result.errors.length !== 0) {
                 emits('received_errors', result.errors)

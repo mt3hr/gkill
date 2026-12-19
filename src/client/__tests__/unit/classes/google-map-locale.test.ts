@@ -4,7 +4,7 @@
  * 渡さないと地図の読み込み URL に `region=undefined&language=undefined` が乗る。
  * ローダは渡されたオブジェクトのキーを `for...in` で回して `URLSearchParams.set` するので、
  * 値が `undefined` のキーも文字列 `"undefined"` になる。しかも `GoogleMap` の props には
- * 既定値が無く、ローダへ渡すオブジェクトには両方のキーが必ず置かれるので、
+ * デフォルト値が無く、ローダへ渡すオブジェクトには両方のキーが必ず置かれるので、
  * **こちらから値を渡す以外に消す方法が無い**。
  * 言語が無効だと地図のラベルがアプリの表示言語に従わない。
  *
@@ -62,7 +62,7 @@ describe('地図の表示言語', () => {
     })
 
     test('ロケールが Ref で来ても読める', () => {
-        // legacy では素の文字列、composer では Ref になりうる。
+        // legacy ではただの文字列、composer では Ref になりうる。
         // format-date-time.ts の format_number と同じ読み方をしている
         const original = i18n.global.locale
         ;(i18n.global as unknown as { locale: unknown }).locale = { value: 'ko' }
@@ -70,7 +70,7 @@ describe('地図の表示言語', () => {
         i18n.global.locale = original
     })
 
-    test('読めないときは ja へ落ちる（undefined を返さない）', () => {
+    test('読めないときは ja を使う（undefined を返さない）', () => {
         const original = i18n.global.locale
         ;(i18n.global as unknown as { locale: unknown }).locale = ''
         expect(get_google_map_language()).toBe('ja')

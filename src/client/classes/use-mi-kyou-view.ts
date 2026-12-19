@@ -103,7 +103,7 @@ export function useMiKyouView(options: {
         updated_mi.update_time = new Date(Date.now())
         updated_mi.update_user = props.application_config.user_id
 
-        // 更新リクエストを飛ばす
+        // 更新リクエストを送る
         await delete_gkill_kyou_cache(updated_mi.id)
         const req = new UpdateMiRequest()
         req.mi = updated_mi

@@ -38,7 +38,7 @@ test.describe('User Config CRUD', () => {
     await expect(app).toBeVisible()
   })
 
-  // 項番114: miデフォルト板名設定
+  // 項番114: miデフォルトボード名設定
   test('mi default board name setting', async ({ page }) => {
     await navigateToSettings(page)
     const app = page.locator('#app')
@@ -47,7 +47,7 @@ test.describe('User Config CRUD', () => {
     await expect(app).toBeVisible()
   })
 
-  // 項番115: miデフォルト板名追加
+  // 項番115: miデフォルトボード名追加
   test('add mi default board name', async ({ page }) => {
     await navigateToSettings(page)
     const app = page.locator('#app')

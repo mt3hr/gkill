@@ -12,7 +12,7 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// defaultSourcePattern は設定が空のときに使う既定のデータソース。
+// defaultSourcePattern は設定が空のときに使うデフォルトのデータソース。
 const defaultSourcePattern = "~/Kyou/GoogleTakeout_*"
 
 // parseSourcePatterns は設定値をパターンのリストにする。
@@ -28,7 +28,7 @@ func parseSourcePatterns(value any) []string {
 //
 // 返した *sdk.SourceSet は必ず Close すること。
 //
-// lang は走査の警告（SourceProblem.Message）の言語。
+// lang はスキャンの警告（SourceProblem.Message）の言語。
 func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
 	return sdk.OpenSources(lang, patterns, func(entryName string) bool {
 		_, ok := metricPrefixOf(pathBase(entryName))
@@ -44,7 +44,7 @@ func pathBase(entryName string) string {
 	return entryName
 }
 
-// scannedFileOf は取り込み元のエントリを差分判定用の形に写す。
+// scannedFileOf は取り込み元のエントリを差分判定用の形に変換する。
 func scannedFileOf(entry sdk.SourceEntry) scannedFile {
 	prefix, _ := metricPrefixOf(entry.Name)
 	return scannedFile{
@@ -66,11 +66,11 @@ type columnPlan struct {
 
 // ingestEntry はCSVを1回読んで、そのエントリが各日に寄与する部分集計を返す。
 //
-// 同じ接頭辞を持つ定義（心拍の平均/最大/最小など）をまとめて処理するので、
+// 同じプレフィックスを持つ定義（心拍の平均/最大/最小など）をまとめて処理するので、
 // 1エントリにつき1回しか読まない。
 //
 // ZIPのエントリを丸ごとメモリに載せないこと。csv.Reader を伸長ストリームに
-// 直接かぶせて流し読みする（心拍だけで展開後に数百MBある）。
+// 直接つないで先頭から順に少しずつ読む（心拍だけで展開後に数百MBある）。
 func ingestEntry(entry sdk.SourceEntry, defs []metricDef, loc *time.Location) ([]partialDaily, error) {
 	source, err := entry.Open()
 	if err != nil {
@@ -90,7 +90,7 @@ func ingestEntry(entry sdk.SourceEntry, defs []metricDef, loc *time.Location) ([
 		}
 		return nil, err
 	}
-	// ReuseRecordなので、ヘッダは自分のスライスに写してから使う
+	// ReuseRecordなので、ヘッダは自分のスライスにコピーしてから使う
 	headerCopy := append([]string{}, headers...)
 
 	timeIndex := -1
@@ -103,7 +103,7 @@ func ingestEntry(entry sdk.SourceEntry, defs []metricDef, loc *time.Location) ([
 		if def.Agg != aggCount {
 			valueIndex = findCol(headerCopy, def.ValueCol)
 			if valueIndex < 0 {
-				// この定義が求める列が無い＝別のファイル。この定義だけ諦める
+				// この定義が求める列が無い＝別のファイル。この定義だけ読まない
 				continue
 			}
 		}
@@ -124,7 +124,7 @@ func ingestEntry(entry sdk.SourceEntry, defs []metricDef, loc *time.Location) ([
 	deviceIndex := findCol(headerCopy, "datasource")
 	bucket := newLocalDayBucket(loc)
 	// (metricKey, dateLocal, dataSource) → 部分集計。
-	// データソースを混ぜないのは、畳み直しで「時計とスマホのどちらを採るか」を選ぶため。
+	// データソースを混ぜないのは、再集計で「時計とスマホのどちらを採るか」を選ぶため。
 	partials := map[string]*partialDaily{}
 
 	for {
@@ -133,7 +133,7 @@ func ingestEntry(entry sdk.SourceEntry, defs []metricDef, loc *time.Location) ([
 			if errors.Is(err, io.EOF) {
 				break
 			}
-			// 壊れた行は飛ばして続ける
+			// 正しくない行は飛ばして続ける
 			var parseErr *csv.ParseError
 			if errors.As(err, &parseErr) {
 				continue

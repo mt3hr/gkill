@@ -124,7 +124,7 @@ export function usePlayingTimeIsPage() {
         application_config_dialog.value?.show()
     }
 
-    // ── 板ツリー/タグツリーの追随 ──
+    // ── ボードツリー/タグツリーの更新 ──
     const { check_tag_update, check_mi_board_update, resync_structs } = useConfigStructSync({
         application_config,
         gkill_api: () => gkill_api.value,
@@ -181,7 +181,7 @@ export function usePlayingTimeIsPage() {
         check_mi_board_update(updated_kyou)
     }
 
-    // KFTL/MKFL はタグを registered_tag で上げてこないので、保存完了で両方取り直す
+    // KFTL/MKFL はタグを registered_tag で emit しないので、保存完了で両方取り直す
     function onPlayingViewSavedKyouByKftl(): void {
         resync_structs()
     }

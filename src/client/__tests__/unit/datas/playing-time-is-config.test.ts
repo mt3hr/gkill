@@ -108,7 +108,7 @@ describe('PlayingTimeIsConfig', () => {
         }),
       })
       const query = config.playing_timeis_find_kyou_query!
-      // use_* キーはインスタンスに生えない
+      // use_* キーはインスタンスに追加されない
       expect(Object.keys(query).filter((key) => key.startsWith('use_'))).toEqual([])
       // use_X=false の値は null 化される
       expect(query.tags).toBeNull()

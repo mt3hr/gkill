@@ -37,7 +37,7 @@ func TestKyousOfMetrics_WordFilter(t *testing.T) {
 	}
 	// 空文字の語は無視する（以前は Words=[""] + OR で全件が消えていた）
 	if got := kyousOfMetrics(metrics, sdk.Query{Words: []string{""}}); len(got) != 3 {
-		t.Errorf("空文字の語は素通し: got %d件", len(got))
+		t.Errorf("空文字の語はそのまま通す: got %d件", len(got))
 	}
 	// LIMIT は絞った後に掛かる: 歩数の2件のうち1件
 	if got := ids(kyousOfMetrics(metrics, sdk.Query{Words: []string{"歩数"}, Limit: 1})); len(got) != 1 || got["day-0002"] {
@@ -45,12 +45,12 @@ func TestKyousOfMetrics_WordFilter(t *testing.T) {
 	}
 }
 
-// 単語で絞るときは SDK の Matcher.HasWords が真になり、SQL の LIMIT を押し込まない判断に使う。
+// 単語で絞るときは SDK の Matcher.HasWords が true になり、SQL の LIMIT を付けない判断に使う。
 func TestFindKyousLimitIsNotPushedDownWithWords(t *testing.T) {
 	if !(sdk.Query{Words: []string{"歩数"}, Limit: 1}).Matcher().HasWords() {
-		t.Errorf("語があれば HasWords は真（LIMIT を SQL へ押し込まない）")
+		t.Errorf("語があれば HasWords は true（LIMIT を SQL に付けない）")
 	}
 	if (sdk.Query{Words: []string{""}, Limit: 1}).Matcher().HasWords() {
-		t.Errorf("空文字の語だけなら HasWords は偽（LIMIT を SQL へ押し込んでよい）")
+		t.Errorf("空文字の語だけなら HasWords は false（LIMIT を SQL に付けてよい）")
 	}
 }

@@ -78,7 +78,7 @@ describe('編集ビューは関連日時だけ変えても保存できる', () =
     vi.spyOn(console, 'error').mockImplementation(() => { })
   })
 
-  /** 編集は本体とタグを tx で束ねて commit_tx で確定する（ADR-0410）。そのぶんのモック */
+  /** 編集は本体とタグを tx でまとめて commit_tx で確定する（ADR-0410）。そのぶんのモック */
   function make_tx_api<T extends Record<string, unknown>>(update: T) {
     return {
       ...update,

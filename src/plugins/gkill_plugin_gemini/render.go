@@ -8,7 +8,7 @@ import (
 
 // renderMessageHTML は1発言のHTMLを生成する。
 //
-// 描画は SDK の chatview に任せ、ここではマイアクティビティの形を共通モデルへ写すだけにする（ADR-0315）。
+// 描画は SDK の chatview に任せ、ここではマイアクティビティの形を共通モデルへ変換するだけにする（ADR-0315）。
 // 1件は人間のプロンプト1つか Gemini の返答1つの吹き出し。書き出しにはツール実行や思考が無いので
 // 本文だけになり、チップも無い（書き出しにモデル名が入らない）。
 // 添付ファイルがあるときだけ、名前を折りたたみに並べる。
@@ -17,7 +17,7 @@ func renderMessageHTML(lang, convTitle string, msg cachedMessage) string {
 	return chatview.Render(toChatView(lang, convTitle, msg))
 }
 
-// toChatView は cachedMessage を chatview の共通モデルへ写す。
+// toChatView は cachedMessage を chatview の共通モデルへ変換する。
 func toChatView(lang, convTitle string, msg cachedMessage) chatview.Message {
 	lang = languageOrOS(lang)
 	out := chatview.Message{

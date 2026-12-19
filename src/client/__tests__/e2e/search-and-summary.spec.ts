@@ -29,7 +29,7 @@ test.describe('Search and Summary Flows', () => {
     await navigateToRykv(page)
 
     // サイドバーを開く・キーワードを有効にする・入力するまでを searchByKeyword が引き受ける。
-    // 見つからなければそこで落ちるので、条件で包まない
+    // 見つからなければそこで失敗するので、条件で包まない
     await searchByKeyword(page, label)
     // rykv_hot_reload の設定に依らず、検索ボタンで確実に走らせる
     await clickSidebarSearchButton(page)
@@ -70,7 +70,7 @@ test.describe('Search and Summary Flows', () => {
     await searchByKeyword(page, label)
     await clickSidebarSearchButton(page)
 
-    await expect(findKyouByText(page, label).first(), '検索したタスクが板に出ない')
+    await expect(findKyouByText(page, label).first(), '検索したタスクがボードに出ない')
       .toBeVisible({ timeout: 30000 })
   })
 })

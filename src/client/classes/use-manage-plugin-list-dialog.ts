@@ -12,7 +12,7 @@ import { close_dialog_via_history, useDialogHistoryStack } from '@/classes/use-d
 import { useFloatingDialog } from "@/classes/use-floating-dialog"
 
 // 対象アカウントのプラグイン一覧。管理者がアカウント管理画面の行から開く（ADR-0714）。
-// プラグインは利用者ごとの実体（$GKILL_HOME/plugins/<利用者>/）なので、
+// プラグインは利用者ごとに別々（$GKILL_HOME/plugins/<利用者>/）なので、
 // 一覧も設定も target_user_id で対象を決める。
 // 設定の「適用」とは独立したエンティティなので、ServerConfigDialog やスキル一覧と同じく
 // 自分で API を呼ぶ。

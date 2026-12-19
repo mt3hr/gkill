@@ -36,9 +36,9 @@ export function useFindTimeIsQueryEditorDialog(options: {
     async function show(find_kyou_query: FindKyouQuery): Promise<void> {
         return nextTick(async () => {
             cloned_find_kyou_query.value = find_kyou_query.clone()
-            // query_idが空=「値が未セット」の印で、エディタ側がApplicationConfig既定を
-            // 適用する判定に使う。ここで無条件に採番すると空の印が潰れて既定が効かない。
-            // セット済みのクエリだけ、呼び出し元のIDと衝突しないよう新IDへ振り直す
+            // query_idが空=「値が未セット」を表し、エディタ側がApplicationConfigデフォルトを
+            // 適用する判定に使う。ここで無条件に ID を発行すると空だったことが分からなくなり、デフォルトが適用されない。
+            // セット済みのクエリだけ、呼び出し元のIDと衝突しないよう新しいIDを付け直す
             if (cloned_find_kyou_query.value.query_id !== "") {
                 cloned_find_kyou_query.value.query_id = props.gkill_api.generate_uuid()
             }

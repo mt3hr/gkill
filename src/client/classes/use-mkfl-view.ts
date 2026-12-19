@@ -20,7 +20,7 @@ export function useMkflView(options: {
     // requested_reload_kyou / requested_update_check_kyous / requested_open_rykv_dialog の
     // 3件が両方の子で抜けていた（タグ・テキスト・通知の変更が親へ届かない）
     const kftlRelayHandlers = build_kyou_view_relay(emits, {
-        // KFTLからの削除は実行中の一覧にも効くので引き直す
+        // KFTLからの削除は実行中の一覧にも影響するので取り直す
         deleted_kyou: (deleted_kyou: Kyou) => {
             reload_playing_timeis_view()
             emits('deleted_kyou', deleted_kyou)

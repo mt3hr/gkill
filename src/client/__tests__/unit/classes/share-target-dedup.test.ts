@@ -1,5 +1,5 @@
 /**
- * Web Share Target の二重保存を防ぐ台帳のテスト。
+ * Web Share Target の二重保存を防ぐ保存履歴のテスト。
  * serviceWorker.ts は import しただけで副作用が走るので、判定は全部 share-target-dedup.ts 側にある。
  */
 import {
@@ -44,7 +44,7 @@ describe('decide_share_save_target', () => {
             .toEqual({ kind: 'urlog', url: 'https://example.com/c', title: 'ページ名' })
     })
 
-    test('AndroidのGoogleアプリのように末尾にURLが付いた text は末尾のURLを拾う', () => {
+    test('AndroidのGoogleアプリのように末尾にURLが付いた text は末尾のURLを取り出す', () => {
         expect(decide_share_save_target(payload({ text: '記事の見出し\nhttps://example.com/d' })))
             .toEqual({ kind: 'urlog', url: 'https://example.com/d', title: '' })
     })
@@ -120,7 +120,7 @@ describe('find_duplicated_share_entry', () => {
         expect(find_duplicated_share_entry(entries, shared, now)).toBeNull()
     })
 
-    test('空の台帳では見つからない', () => {
+    test('空の履歴では見つからない', () => {
         expect(find_duplicated_share_entry([], shared, now)).toBeNull()
     })
 })
@@ -128,7 +128,7 @@ describe('find_duplicated_share_entry', () => {
 // ========== prune_share_ledger ==========
 
 describe('prune_share_ledger', () => {
-    test('期限切れを落とす', () => {
+    test('期限切れを取り除く', () => {
         const entries = [
             entry('new', now - 1000, payload({ url: 'https://example.com/1' })),
             entry('old', now - SHARE_DEDUP_WINDOW_MILLI_SECONDS - 1, payload({ url: 'https://example.com/2' })),
@@ -166,7 +166,7 @@ describe('prune_share_ledger', () => {
 // ========== append_share_ledger ==========
 
 describe('append_share_ledger', () => {
-    test('先頭に積む', () => {
+    test('先頭に追加する', () => {
         const entries = [entry('old', now - 1000, payload({ url: 'https://example.com/old' }))]
         const added = entry('new', now, payload({ url: 'https://example.com/new' }))
         expect(append_share_ledger(entries, added, now).map((e) => e.id)).toEqual(['new', 'old'])
@@ -180,7 +180,7 @@ describe('append_share_ledger', () => {
         expect(result[0].saved_at).toBe(now)
     })
 
-    test('積むついでに期限切れも落とす', () => {
+    test('追加のついでに期限切れも取り除く', () => {
         const entries = [entry('old', now - SHARE_DEDUP_WINDOW_MILLI_SECONDS - 1, payload({ url: 'https://example.com/old' }))]
         const added = entry('new', now, payload({ url: 'https://example.com/new' }))
         expect(append_share_ledger(entries, added, now).map((e) => e.id)).toEqual(['new'])
@@ -190,7 +190,7 @@ describe('append_share_ledger', () => {
 // ========== Cache Storage が無い環境 ==========
 
 describe('read_share_ledger', () => {
-    test('Cache Storage が無ければ空で返す（落とさない）', async () => {
+    test('Cache Storage が無ければ空で返す（例外にしない）', async () => {
         expect(await read_share_ledger()).toEqual([])
     })
 })

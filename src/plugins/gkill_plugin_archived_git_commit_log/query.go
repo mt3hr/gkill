@@ -24,8 +24,8 @@ func scanCommitRow(scanner interface{ Scan(dest ...any) error }) (commitRow, err
 
 // QueryCommits は期間で絞ったコミットをコミッタ日時の降順で返す。
 //
-// hasWordFilter が要点。偽なら LIMIT を SQL に押し込む。
-// 真なら押し込まない —— 単語で絞る前に切ると、後段のフィルタで落ちたぶん取りこぼす。
+// hasWordFilter が要点。false なら LIMIT を SQL に付ける。
+// true なら付けない —— 単語で絞る前に切ると、後の絞り込みで除外されたぶん件数が足りなくなる。
 //
 // ids（コミットのハッシュ）と reps（リポジトリ名）は gkill の FindQuery.IDs / Reps（ADR-0318）。
 // nil は指定なし、[] は0件。
@@ -137,7 +137,7 @@ func (c *cache) QueryBody(pluginDir string, hash string) (commitBody, error) {
 	return body, sources.Err()
 }
 
-// RepNames は取り込んだコミットが名乗る rep 名（リポジトリ名）の一覧を名前順で返す。
+// RepNames は取り込んだコミットに付ける rep 名（リポジトリ名）の一覧を名前順で返す。
 // get_rep_name の rep_names に載る。まだ1件も無ければ空スライス（nil ではない）。
 func (c *cache) RepNames(pluginDir string) ([]string, error) {
 	if err := c.openDB(pluginDir); err != nil {
@@ -186,7 +186,7 @@ type cacheStats struct {
 	BuildTotal      int
 	BuildDone       int
 	SourceProblems  []sourceProblemRow
-	// SourceProblemsLanguage は SourceProblems の Message の言語（走査したときの設定の言語）。
+	// SourceProblemsLanguage は SourceProblems の Message の言語（スキャンしたときの設定の言語）。
 	SourceProblemsLanguage string
 	Repos                  []repoRow
 	LastScan               time.Time
@@ -195,8 +195,8 @@ type cacheStats struct {
 
 // Stats はキャッシュの状態を返す。
 //
-// GetConfigHTML から呼ぶので、ここで走査してはいけない。
-// 5秒の IsAlive を超えるとプロセスが殺される。
+// GetConfigHTML から呼ぶので、ここでスキャンしてはいけない。
+// 5秒の IsAlive を超えるとプロセスが強制終了される。
 func (c *cache) Stats(pluginDir string) cacheStats {
 	stats := cacheStats{CacheDBPath: sdk.CacheDBPath(pluginDir)}
 	if err := c.openDB(pluginDir); err != nil {

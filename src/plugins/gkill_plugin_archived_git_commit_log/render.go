@@ -10,7 +10,7 @@ import (
 // 画面ではこのプラグインの記録は data_type が git_commit_log なので native の GitCommitLogView が描く。
 // ここの HTML は get_content_html（MCP の include_plugin_content や、型別データが引けなかったときの
 // 予備の表示）用で、native と同じ「+追加行 / -削除行 / メッセージ」を先頭に置き、
-// ハッシュ・author・日時・出どころ・ファイル別の行数を折り畳みで足す。
+// ハッシュ・author・日時・出どころ・ファイル別の行数を折りたたみで足す。
 
 // commitHTMLHead はテーマ追従とiframe自動リサイズのための共通ヘッダ。
 // 同梱プラグインで実績のある仕組みをそのまま使っている。

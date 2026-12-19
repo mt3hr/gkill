@@ -11,7 +11,7 @@ import type { GkillPropsBase } from "./gkill-props-base"
  * 何ができるかはそこへリテラルで渡す。
  *
  * 出力時に「含めるもの」で選ばれなかった区画だけが下のフラグで決まる。
- * これは**モードではなく、焼き込んだ内容そのもの**（含めていない区画のデータは
+ * これは**モードではなく、埋め込んだ内容そのもの**（含めていない区画のデータは
  * ファイルの中に無い）。rykv と違って集計・マップのフラグが無いのは、
  * mi にその区画が無いため。
  */
@@ -21,6 +21,6 @@ export interface ExportedMiViewProps extends GkillPropsBase {
     app_content_width: number
     // アプリバーに出す題名。出力時に利用者が付けた名前
     share_title: string
-    // 検索条件サイドバーを含めたか。含めた場合は焼いた記録の中での絞り込み専用
+    // 検索条件サイドバーを含めたか。含めた場合は埋め込んだ記録の中での絞り込み専用
     is_exported_with_sidebar: boolean
 }

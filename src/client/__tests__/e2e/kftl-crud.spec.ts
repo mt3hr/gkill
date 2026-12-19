@@ -50,8 +50,8 @@ test.describe('KFTL CRUD Flows', () => {
   })
 
   test('submit mirekyou via KFTL and verify the memo is tasked', async ({ page }) => {
-    // 「～～」で開いて閉じるブロック。板名は空にして既定の板へ落とすので、
-    // 新しい板名の確認ダイアログを踏まない（submitKftlText はタグの確認しか通さない）
+    // 「～～」で開いて閉じるブロック。ボード名は空にしてデフォルトのボードへ入れるので、
+    // 新しいボード名の確認ダイアログは出ない（submitKftlText はタグの確認しか通さない）
     const label = makeUniqueLabel('mirekyou_kftl')
     await submitKftlText(page, `${label}\n～～\n～～`)
     await navigateToRykv(page)

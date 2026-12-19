@@ -4,23 +4,23 @@
  * 検索ショートカット（保存済みの検索条件）・実行中・ダッシュボードの3セクションを1つのダイアログに集めた。
  * 以前は3つの別々のダイアログで、そのうち実行中の検証（edit-playing-time-is-dialog.test.ts）をここへ移した。
  *
- * 1. 「検索条件をカスタマイズする」チェックの意味論は3状態で決まる:
- *   - OFF にしたら null（未設定＝従来どおりの既定動作）へ戻す
- *   - null から ON にしたら ApplicationConfig 由来の既定条件を生成する
- *   - 既に条件があるのに ON を押し直しても、その条件を潰さない
- *   3つ目を落とすと、チェックを触っただけで編集中の条件が消える。
+ * 1. 「検索条件をカスタマイズする」チェックの動作は3状態で決まる:
+ *   - OFF にしたら null（未設定＝従来どおりのデフォルト動作）へ戻す
+ *   - null から ON にしたら ApplicationConfig 由来のデフォルト条件を生成する
+ *   - 既に条件があるのに ON を押し直しても、その条件を上書きしない
+ *   3つ目を守らないと、チェックを触っただけで編集中の条件が消える。
  * 2. 適用で渡すのは触ったセクションだけ。全部を渡すと、ショートカットだけ直したときにも
- *    ダッシュボードの未設定（null）の条件が空の条件で書き潰され、既定の条件が効かなくなる
+ *    ダッシュボードの未設定（null）の条件が空の条件で上書きされ、デフォルトの条件が使われなくなる
  *    （旧ダッシュボードダイアログは開いて適用しただけでそうなっていた）。
- * 3. 子ダイアログ（一覧・エディタ）の適用を受ける onApplied* は、値の取り込みと「触った」印の
- *    両方を行う。印を落とすと、エディタで「適用」を押したのに保存が黙って渡らない
+ * 3. 子ダイアログ（一覧・エディタ）の適用を受ける onApplied* は、値の取り込みと「触った」フラグの
+ *    両方を行う。フラグの更新を忘れると、エディタで「適用」を押したのに保存する内容が渡らない
  *    （利用者にはエラーも警告も出ず、設定画面の「適用」のあとで開き直すと元のまま）。
- *    取り込みを落とすと、印だけ立って開いたときの値が渡る。
+ *    取り込みを忘れると、フラグだけが立って開いたときの値が渡る。
  * 4. show() は受け取った SavedFindQueryConfig を書き換えない（clone してから編集する）。
  *    今の呼び出し元（use-application-config-view.ts の show_edit_saved_find_query_dialog）は
  *    開くたびに parse した新しい実体を渡すので、clone を外しても書き換わるのはその使い捨ての
  *    実体だけで、今は実害が出ない。呼び出し元が設定画面の clone の実体をそのまま渡す形に
- *    変わると、このダイアログのキャンセルが効かなくなるので、約束として固定しておく。
+ *    変わると、このダイアログのキャンセルしても元に戻らなくなるので、決まりとして固定しておく。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -43,7 +43,7 @@ import { useEditSavedFindQueryDialog, type EditSavedFindQueryDialogInitialValues
 import type { EditSavedFindQueryDialogProps } from '@/pages/dialogs/edit-saved-find-query-dialog-props'
 import type { EditSavedFindQueryDialogEmits } from '@/pages/dialogs/edit-saved-find-query-dialog-emits'
 
-// ApplicationConfig の実物は循環importを引き込むので、既定条件生成が触る枝だけの構造フェイクを使う
+// ApplicationConfig の実物は循環importを引き込むので、デフォルト条件の生成で使う部分だけの構造を持つモックを使う
 function make_fake_application_config(): Record<string, unknown> {
     return {
         rep_struct: {
@@ -142,7 +142,7 @@ describe('show()', () => {
 })
 
 describe('is_use_custom_find_kyou_query の3状態', () => {
-    test('OFF にすると null（既定動作）へ戻る', async () => {
+    test('OFF にすると null（デフォルト動作）へ戻る', async () => {
         const { view } = create_dialog()
         await view.show(initial_values({ playing_timeis_find_kyou_query: query_with_keywords('保存済みの条件') }))
 
@@ -152,7 +152,7 @@ describe('is_use_custom_find_kyou_query の3状態', () => {
         expect(view.is_use_custom_find_kyou_query.value).toBe(false)
     })
 
-    test('null から ON にすると既定条件を生成する', async () => {
+    test('null から ON にするとデフォルト条件を生成する', async () => {
         const { view } = create_dialog()
         await view.show()
 
@@ -161,24 +161,24 @@ describe('is_use_custom_find_kyou_query の3状態', () => {
         const generated = view.current_playing_timeis_query.value
         expect(generated, 'ONにしても条件が生成されない（エディタが空になる）').not.toBeNull()
         expect(generated?.tags, '未設定時のplaying検索と同じくタグフィルタ未使用').toBeNull()
-        expect(generated?.reps, '既定は全rep').toEqual(['timeis_dev_202601'])
+        expect(generated?.reps, 'デフォルトは全rep').toEqual(['timeis_dev_202601'])
         expect(view.is_use_custom_find_kyou_query.value).toBe(true)
     })
 
-    test('既に条件があるのに ON を押し直しても既存を潰さない', async () => {
+    test('既に条件があるのに ON を押し直しても既存を上書きしない', async () => {
         const { view } = create_dialog()
         const stored = query_with_keywords('保存済みの条件')
         await view.show(initial_values({ playing_timeis_find_kyou_query: stored }))
 
         view.is_use_custom_find_kyou_query.value = true
 
-        expect(toRaw(view.current_playing_timeis_query.value), 'ONを押し直しただけで編集中の条件が既定へ差し替わっている').toBe(stored)
+        expect(toRaw(view.current_playing_timeis_query.value), 'ONを押し直しただけで編集中の条件がデフォルトへ差し替わっている').toBe(stored)
         expect(view.current_playing_timeis_query.value?.keywords).toBe('保存済みの条件')
     })
 })
 
 describe('適用で渡すのは触ったセクションだけ', () => {
-    test('何も触らずに適用しても何も渡さない（未設定の条件を空の条件で書き潰さない）', async () => {
+    test('何も触らずに適用しても何も渡さない（未設定の条件を空の条件で上書きしない）', async () => {
         const { view, emitted } = create_dialog()
         await view.show()
 
@@ -210,7 +210,7 @@ describe('適用で渡すのは触ったセクションだけ', () => {
 
     test('実行中のエディタで適用した条件は、チェックを触らなくても実行中の設定として渡る', async () => {
         const { view, emitted } = create_dialog()
-        // チェックは開いた時点で ON（保存済みの条件がある）。ここでは触らず、エディタの適用だけで印が立つことを見る
+        // チェックは開いた時点で ON（保存済みの条件がある）。ここでは触らず、エディタの適用だけでフラグが立つことを見る
         await view.show(initial_values({ playing_timeis_find_kyou_query: query_with_keywords('保存済みの条件') }))
 
         view.onAppliedPlayingTimeIsQuery(query_with_keywords('エディタで直した条件'))
@@ -244,7 +244,7 @@ describe('適用で渡すのは触ったセクションだけ', () => {
         expect(emitted.map(e => e.event)).toEqual(['requested_apply_dashboard_struct'])
         const dashboard = emitted[0].args[0] as Record<string, Record<string, unknown> | null>
         expect(dashboard.dashboard_dnote_find_kyou_query?.keywords).toBe('集計')
-        expect(dashboard.dashboard_mi_find_kyou_query, '触っていないタスク検索条件を空の条件で書き潰している').toBeNull()
+        expect(dashboard.dashboard_mi_find_kyou_query, '触っていないタスク検索条件を空の条件で上書きしている').toBeNull()
     })
 
     test('ダッシュボードのタスク側だけ触ったら、集計側は初期値（未設定なら null）のまま渡す', async () => {
@@ -257,7 +257,7 @@ describe('適用で渡すのは触ったセクションだけ', () => {
         expect(emitted.map(e => e.event), 'タスク側のエディタで適用したのにダッシュボードの設定が渡らない').toEqual(['requested_apply_dashboard_struct'])
         const dashboard = emitted[0].args[0] as Record<string, Record<string, unknown> | null>
         expect(dashboard.dashboard_mi_find_kyou_query?.keywords, 'エディタで適用した条件ではなく開いたときの条件が渡っている').toBe('タスク')
-        expect(dashboard.dashboard_dnote_find_kyou_query, '触っていない集計検索条件を空の条件で書き潰している').toBeNull()
+        expect(dashboard.dashboard_dnote_find_kyou_query, '触っていない集計検索条件を空の条件で上書きしている').toBeNull()
     })
 
     test('ダッシュボードのタスク側だけ触ったら、集計側に保存済みの条件があればそれをそのまま渡す', async () => {
@@ -284,7 +284,7 @@ describe('適用で渡すのは触ったセクションだけ', () => {
         expect(emitted).toEqual([])
     })
 
-    test('開き直すと「触った」印も戻る', async () => {
+    test('開き直すと「触った」フラグも戻る', async () => {
         const { view, emitted } = create_dialog()
         await view.show()
         view.onAppliedRykvItems([])

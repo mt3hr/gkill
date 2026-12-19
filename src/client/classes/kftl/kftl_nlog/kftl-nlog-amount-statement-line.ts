@@ -34,7 +34,7 @@ export class KFTLNlogAmountStatementLine extends KFTLStatementLine {
 
     private parse_amount(): number {
         try {
-            // 小数を落とさないこと。parseInt だと 1.5 が黙って 1 になり、
+            // 小数を切り捨てないこと。parseInt だと 1.5 がエラーも出ずに 1 になり、
             // サーバ側パーサ(json.Number)とも食い違う
             const amount = Number.parseFloat(this.get_context().get_this_statement_line_text().trim())
             if (Number.isNaN(amount)) {

@@ -6,7 +6,7 @@ ChatGPT / Claude.ai / Claude Code / Codex プラグインと同じく、タイ�
 
 応答はツール呼び出しを挟んで何度も分かれるが、**次に自分が発言するまでをまとめて1件**にする。
 応答は**最後のテキストを本文**にし、それより前のテキスト・thinking・ツール呼び出し・システム発の注記は
-「作業の経過」1つに畳む（Codex / Claude Code と同じ組み方。1会話で数百回に及ぶツール呼び出しを並べると会話が読めないため）。
+「作業の経過」1つにまとめる（Codex / Claude Code と同じ組み方。1会話で数百回に及ぶツール呼び出しを並べると会話が読めないため）。
 描画は SDK の `chatview` が担い、ほかの AI チャット系プラグインと見た目を揃えている
 （[ADR-0315](../../../documents/adr/0315-chat-plugins-render-through-sdk-chatview.md)）。
 
@@ -38,9 +38,9 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_antigravity/
 $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_antigravity/cache.db
 ```
 
-`manifest.json` はバイナリに埋め込まれているので、配置先で吐かせることもできる。
+`manifest.json` はバイナリに埋め込まれているので、配置先で出力させることもできる。
 配布スクリプトはバイナリだけを配り、`manifest.json` が無ければこれで生成する。バイナリと必ず一致する。
-既定の `config.json` も同様に吐ける（通常は起動時に自動生成されるので不要）。
+デフォルトの `config.json` も同様に出力できる（通常は起動時に自動生成されるので不要）。
 
 ```bash
 ./gkill_plugin_antigravity --gkill-print-manifest > manifest.json
@@ -51,7 +51,7 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_antigravity/cache.db
 
 プラグインの初回起動時に、`manifest.json` と同じフォルダに `config.json` が
 **自動生成される**。これを編集してデータソースを指定する。既存ファイルは上書きされない。
-既定値は `~/.gemini/antigravity` なので、Antigravity を入れた端末で gkill を動かすなら触らなくてよい。
+デフォルト値は `~/.gemini/antigravity` なので、Antigravity を入れた端末で gkill を動かすなら触らなくてよい。
 
 ```json
 {
@@ -64,9 +64,9 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_antigravity/cache.db
 
 | キー | 意味 |
 |---|---|
-| `source_dirs` | 走査対象。配列でも改行区切りの文字列でもよい。`*` `**` `?` `[]` のワイルドカード、先頭の `~`、環境変数（`$HOME` など）が使える。空にすると `~/.gemini/antigravity` を見る |
+| `source_dirs` | スキャン対象。配列でも改行区切りの文字列でもよい。`*` `**` `?` `[]` のワイルドカード、先頭の `~`、環境変数（`$HOME` など）が使える。空にすると `~/.gemini/antigravity` を見る |
 
-- フォルダを指定すると再帰的に走査して `transcript_full.jsonl` と `conversation_summaries.db` を探す
+- フォルダを指定すると再帰的にスキャンして `transcript_full.jsonl` と `conversation_summaries.db` を探す
 - `conversation_summaries.db` も指定しておくと、会話タイトルとプロジェクト名が出る（無くても動く）
 - 変更は**次の検索から反映される**（gkill の再起動は不要）
 - `$HOME` は**リテラルで書いてよい**。プラグイン側が `os.ExpandEnv` する。
@@ -78,12 +78,12 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_antigravity/cache.db
 
 ### 4. 取り込み元のログを保管する（`archive_sources`）
 
-`config.json` の `archive_sources` が `true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へ写す（元の絶対パスをそのまま階層にする。例: `C:\a\b.jsonl` → `source_archive\C\a\b.jsonl`）。Antigravityがログを消しても、写しから記録が残る（記録の ID は変わらない）。写しは**元が消えたものだけ**読み、元と並べては読まない。
+`config.json` の `archive_sources` が `true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へコピーする（元の絶対パスをそのまま階層にする。例: `C:\a\b.jsonl` → `source_archive\C\a\b.jsonl`）。Antigravityがログを消しても、コピーから記録が残る（記録の ID は変わらない）。コピーは**元が消えたものだけ**読み、元と並べては読まない。
 
-- `transcript_full.jsonl` は追記だけのログとして、元が大きくなったときだけ写し直し、写しを縮めない。会話 ID の UUID フォルダも同じ階層で写るので、写しからも同じ会話 ID になる
-- `conversation_summaries.db`（会話タイトルの DB）は、元の行を写しの DB へ合わせ込む（`INSERT OR REPLACE`）。Antigravity が古い会話の行を消しても写しには残り、キャッシュを作り直してもタイトルが最初の発言の冒頭に戻らない。この DB だけは元があっても写しを先に読み、元を後に読む（元が勝つ）
+- `transcript_full.jsonl` は追記だけのログとして、元が大きくなったときだけコピーし直し、コピーを縮めない。会話 ID の UUID フォルダも同じ階層でコピーされるので、コピーからも同じ会話 ID になる
+- `conversation_summaries.db`（会話タイトルの DB）は、元の行をコピーの DB へ反映する（`INSERT OR REPLACE`）。Antigravity が古い会話の行を消してもコピーには残り、キャッシュを作り直してもタイトルが最初の発言の冒頭に戻らない。この DB だけは元があってもコピーを先に読み、元を後に読む（元のほうを優先する）
 
-新しく作る雛形は `true`、キーの無い既存の `config.json` はオフとして扱う。設定画面のチェックとインストーラーのチェックでも変えられる。**オフにしても、写し済みの分は読み続ける**（要らなければ `source_archive/` を消す）。プラグインを外しても `source_archive/` は残る。設定画面に保管先・写したファイルの数・写しから読んでいるファイルの数が出る。設計は [ADR-0324](../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)。
+新しく作る雛形は `true`、キーの無い既存の `config.json` はオフとして扱う。設定画面のチェックとインストーラーのチェックでも変えられる。**オフにしても、コピー済みの分は読み続ける**（要らなければ `source_archive/` を消す）。プラグインを外しても `source_archive/` は残る。設定画面に保管先・コピーしたファイルの数・コピーから読んでいるファイルの数が出る。設計は [ADR-0324](../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)。
 
 ## 取り込む内容
 
@@ -94,8 +94,8 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_antigravity/cache.db
 |---|---|
 | `USER_INPUT` | 人間の発言 = 1 Kyou（`source` は `USER_EXPLICIT`）。本文は `<USER_REQUEST>` の中身だけにする（下記） |
 | `PLANNER_RESPONSE` | 応答。`content` が空でない最後のものが本文、それより前は作業の経過。`thinking` は思考、`tool_calls` はツール呼び出し（`toolSummary` があればそれを、無ければパスやコマンドを200文字に要約）、`model` はチップ |
-| `SYSTEM_MESSAGE` / `CHECKPOINT` / `CONVERSATION_HISTORY` / `EPHEMERAL_MESSAGE` / `ERROR_MESSAGE` | 1行の注記（200文字で切る）。同じ本文の注記は1件に畳む |
-| 上記以外（知らない種別） | 種別の名前を見出しにした注記。**捨てない**（捨てるとログの形が変わった日に会話が静かに消える） |
+| `SYSTEM_MESSAGE` / `CHECKPOINT` / `CONVERSATION_HISTORY` / `EPHEMERAL_MESSAGE` / `ERROR_MESSAGE` | 1行の注記（200文字で切る）。同じ本文の注記は1件にまとめる |
+| 上記以外（未対応の種別） | 種別の名前を見出しにした注記。**捨てない**（捨てるとログの形が変わった日に、会話が気づかないうちに消える） |
 
 **保持しないもの**: ツールの実行結果（`GENERIC` / `VIEW_FILE` / `LIST_DIRECTORY` / `GREP_SEARCH` /
 `RUN_COMMAND` / `SEARCH_WEB` / `CODE_ACTION` / `GENERATE_IMAGE` の `content`）。
@@ -103,7 +103,7 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_antigravity/cache.db
 ファイル閲覧1件で KB 級から数十 KB になる（Codex プラグインと同じ方針）。`error` があるときだけ1行の注記にする。
 添付（`media` の `uri`）も端末のパスなので持たない。
 
-**読まないもの**: 省略版の `transcript.jsonl` と `logs/chunks/` 配下の写し。
+**読まないもの**: 省略版の `transcript.jsonl` と `logs/chunks/` 配下のコピー。
 どちらも同じ会話の別の形なので、読むと会話が二重になる。種別はファイル名だけで決めているので自動的に外れる。
 
 ### 人間の発言は `<USER_REQUEST>` の中身だけを本文にする
@@ -116,10 +116,10 @@ Antigravity は利用者の入力をブロックで包んで記録する。実�
 <USER_SETTINGS_CHANGE>…自動で付く定型文…</USER_SETTINGS_CHANGE>   ← 付かない発言もある
 ```
 
-包みごと本文にすると、一覧のどの行も `<USER_REQUEST>` の行から始まり、
+囲みのタグごと本文にすると、一覧のどの行も `<USER_REQUEST>` の行から始まり、
 `conversation_summaries.db` にタイトルが無い会話の代用タイトルもその文字列になり、
 検索も定型文の語でほぼ全発言に当たる。そこで依頼だけを本文にする
-（Codex プラグインが IDE の前置きを剥がすのと同じ型）。
+（Codex プラグインが IDE の前置きを取り除くのと同じ型）。
 
 | ブロック | どうするか |
 |---|---|
@@ -127,26 +127,26 @@ Antigravity は利用者の入力をブロックで包んで記録する。実�
 | `<ADDITIONAL_METADATA>` | **捨てる**。中身は現在時刻の1行で、同じ時刻は `created_at` に入っている |
 | `<USER_SETTINGS_CHANGE>` | 本文の後ろの折りたたみ「⚙ 設定の変更」へ。自動の定型文なので**検索テキストには入れない** |
 
-**知らない形は何も剥がさずそのまま本文にする。** `<USER_REQUEST>` が無い・閉じていない・
+**想定外の形は何も取り除かずそのまま本文にする。** `<USER_REQUEST>` が無い・閉じていない・
 ブロックの外に文字がある・中身が空、のどれか。形が変わった日に発言が空になるのを防ぐ。
 
-応答側（`PLANNER_RESPONSE`）にはこの包みが無いので、何も剥がさない。
+応答側（`PLANNER_RESPONSE`）にはこの囲みのタグが無いので、何も取り除かない。
 
 ### 会話IDは「直近の UUID フォルダ名」から採る
 
 `transcript_full.jsonl` のレコードには**会話IDがどのキーにも入っていない**。ファイル名も全会話で同じなので、
 会話IDはフォルダ名から採るしかない。そこで「そのファイルから見て直近の、UUID の形をした祖先フォルダ名」を会話IDにする。
-1つの規則で2つの置き方の両方に効く。
+1つの規則で2つの置き方の両方に対応できる。
 
 ```
-<ホーム>/.gemini/antigravity/brain/<会話ID>/.system_generated/logs/transcript_full.jsonl   生の置き場
+<ホーム>/.gemini/antigravity/brain/<会話ID>/.system_generated/logs/transcript_full.jsonl   元の保存先
 <ホーム>/Kyou/Antigravity_<端末>_<日付>/<会話ID>/transcript_full.jsonl                      同期先
 ```
 
 UUID の祖先フォルダが無いファイルは**読まずに設定画面の警告へ出す**。
 パスから作った代用IDを振ると、フォルダ名が変わっただけで別の会話として二重に出てしまう。
 
-同じ会話IDのファイルが複数見つかったら（生の置き場と同期先の両方を指定したとき）、
+同じ会話IDのファイルが複数見つかったら（元の保存先と同期先の両方を指定したとき）、
 **一番大きいファイルだけ**を読む。ログは追記のみなので一番大きいものが最新
 （`gkill_plugin_vrchat` の「同じ起動のログが2か所」と同じ規則）。
 
@@ -156,11 +156,11 @@ UUID の祖先フォルダが無いファイルは**読まずに設定画面の�
 `conversation_summaries` テーブルから `title` と `workspace_uris` を読む。
 
 - `workspace_uris` は `["file:///c:/path/to/repo"]` の形。開いているフォルダの名前だけをチップに出す（絶対パスは出さない）
-- 本家は WAL を使っているので、**同期で写したファイルには直近の数件が載っていないことがある**。
+- 本家は WAL を使っているので、**同期でコピーしたファイルには直近の数件が載っていないことがある**。
   タイトルが取れない会話は**最初の人間の発言の冒頭**で代用する
 - 読めなくても取り込みは続ける（Codex の `session_index.jsonl` と同じ「あれば使う任意の索引」扱い）
-- タイトルとプロジェクト名は `search_text` に焼き込まず `kyou_cache` の別カラムで持つので、
-  あとからタイトルが付いても会話を読み直さない。ワード検索では照合のときに連結する
+- タイトルとプロジェクト名は `search_text` に埋め込まず `kyou_cache` の別カラムで持つので、
+  あとからタイトルが付いても会話を読み直さない。ワード検索では検索のときに連結する
 
 ## 動作の要点
 
@@ -170,7 +170,7 @@ UUID の祖先フォルダが無いファイルは**読まずに設定画面の�
 
 - `step_index` は Antigravity が振る追記のみの通番なので、会話が伸びても**既存の Kyou の ID が動かない**
 - 発言者を種に混ぜているので、人間の発言と応答の ID が衝突しない
-- ファイルの置き場所を材料にしていないので、生の置き場と同期先のどちらから読んでも同じ ID になる
+- ファイルの場所を材料にしていないので、元の保存先と同期先のどちらから読んでも同じ ID になる
 
 **名前空間（`uuid.go` の `antigravityNamespace`）は永久に変えないこと。**
 変えると全 Kyou の ID が作り直され、gkill 側で付けたタグやテキストの紐付けが全部切れる。
@@ -184,7 +184,7 @@ UUID の祖先フォルダが無いファイルは**読まずに設定画面の�
 ### 取り込みは常駐ビルダで進める
 
 重い構築は常駐ビルダ + WAL + バッチ commit で行う（[ADR-0305](../../../documents/adr/0305-plugin-background-builder-wal.md)）。
-ハンドラは全部「ビルダを起こして、今キャッシュにあるぶんを即返す」ので、**初回の検索が0件なのは仕様**。
+ハンドラは全部「ビルダを起動して、今キャッシュにあるぶんを即返す」ので、**初回の検索が0件なのは仕様**。
 
 - 差分は transcript 単位の `(mtime, size)`。変わった会話だけ Kyou を作り直す
 - `conversation_summaries.db` は差分を見ずに毎回読む。SQLite はページ単位で書くので、
@@ -205,7 +205,7 @@ UUID の祖先フォルダが無いファイルは**読まずに設定画面の�
 cd src/plugins/gkill_plugin_antigravity && go test ./...
 ```
 
-`testdata/` は合成の会話2件。落としてはいけないテストは
+`testdata/` は合成の会話2件。無くしてはいけないテストは
 [../ABOUT_TEST.md](../ABOUT_TEST.md) にまとめてある。
 
 ## 関連ドキュメント

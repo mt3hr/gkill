@@ -162,7 +162,7 @@ export function useSaihatePage() {
             return false
         }
 
-        // 共有由来のクエリは真っ先に落とす。
+        // 共有由来のクエリは最初に消す。
         // 残したままアプリ履歴から開き直されると「保存しました」がもう一度出て、
         // 保存されていないのに二重保存されたように見える
         await reset_dialog_history()
@@ -171,7 +171,7 @@ export function useSaihatePage() {
         if (share_result === 'duplicate') {
             const entry = share_entry_id ? await find_share_ledger_entry_by_id(share_entry_id) : null
             if (!entry) {
-                // 台帳が消えていると保存し直す中身が無い。訊いても選べないので閉じる
+                // 受信履歴が消えていると保存し直す中身が無い。尋ねても選べないので閉じる
                 await skip_duplicated_shared_data()
                 return true
             }
@@ -185,12 +185,12 @@ export function useSaihatePage() {
             return true
         }
 
-        // 保存できていない。黙って閉じると共有が失われたことに気づけないので閉じずに残す
+        // 保存できていない。何も知らせずに閉じると共有が失われたことに気づけないので閉じずに残す
         notify_failed_save_shared_data()
         return true
     }
 
-    /** URLを手で書き換えられても投げないようにする。判定できない値は保存失敗として扱う */
+    /** URLを手動で書き換えられても例外を投げないようにする。判定できない値は保存失敗として扱う */
     function parse_bool_loose_or_false(value: string): boolean {
         try {
             return parse_bool_loose(value)
@@ -280,7 +280,7 @@ export function useSaihatePage() {
         app_content_width.value = window.innerWidth
     }
 
-    // ── 板ツリー/タグツリーの追随 ──
+    // ── ボードツリー/タグツリーの更新 ──
     const { check_tag_update, check_mi_board_update, resync_structs } = useConfigStructSync({
         application_config,
         gkill_api: () => gkill_api.value,
@@ -288,7 +288,7 @@ export function useSaihatePage() {
     })
 
     // ── Event relay object ──
-    // 各追加ダイアログに同じ束を渡す。
+    // 各追加ダイアログに同じハンドラ一式を渡す。
     // saihate は一覧も RykvDialogHost も持たない「追加するだけ」のページなので、
     // 必須5件のうち画面更新に関わるものは no-op でよい（消すものも開くものも無い）
     const saihateKyouHandlers = build_kyou_dialog_host_handlers({
@@ -305,7 +305,7 @@ export function useSaihatePage() {
         'updated_tag': (tag: Tag) => check_tag_update(tag),
     })
 
-    // KFTL/MKFL はタグを registered_tag で上げてこないので、保存完了で両方取り直す
+    // KFTL/MKFL はタグを registered_tag で emit しないので、保存完了で両方取り直す
     function onSavedKyouByKftl(): void {
         resync_structs()
     }
@@ -410,7 +410,7 @@ export function useSaihatePage() {
         }
         await sleep(1500)
         await gkill_api.value.clear_browser_datas()
-        // 自動ログインでログアウトが効かなくならないよう、ログアウトした印を書く（ADR-0715）
+        // 自動ログインのせいでログアウトできなくならないよう、ログアウトしたことを示すフラグを書く（ADR-0715）
         mark_explicit_logout()
         await reset_dialog_history()
         router.replace("/")

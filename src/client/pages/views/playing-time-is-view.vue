@@ -52,7 +52,7 @@
             @closed="(id: string) => close_rykv_dialog(id)"
             v-on="{ ...crudRelayHandlers, ...reloadListRequestHandlers, ...rykvDialogRelayHandlers }" />
         <!-- 打刻メモ帳ダイアログやポート(rudbeckia)の中ではFABを出さない。
-             .position-fixed は position: fixed なのでダイアログを抜けて画面右下に居座り、
+             .position-fixed は position: fixed なのでダイアログを抜けて画面右下に残り、
              呼び出し元のページのFABと重なる -->
         <v-avatar v-if="!is_hosted_in_dialog" :style="floating_action_button_style()" color="primary" class="position-fixed">
             <v-menu transition="slide-x-transition">

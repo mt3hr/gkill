@@ -2,7 +2,7 @@
  * ポート（開発コード rudbeckia）の画面ウィンドウの一覧を持つホスト。
  *
  * 同じ種類のウィンドウが上限に達したら、新しく開かずに「その種類で最後に開いた1枚」を前へ出す。
- * 以前は v-for の ref 配列を opened_dialogs の添字で引き、show() を呼んでいた。
+ * 以前は v-for の ref 配列を opened_dialogs の添字で取り出し、show() を呼んでいた。
  * ref 配列は元の配列と同じ順に並ぶ保証が無く、show() は既に開いているウィンドウに何もしない
  * （前へも出ない）ので、上限に達してから＋メニューを押しても何も起きなかった。
  */
@@ -25,7 +25,7 @@ function make_host() {
 }
 
 describe('useRudbeckiaPageDialogHost', () => {
-    test('上限に達したら、その種類で最後に開いた1枚を id で引いて前へ出す', () => {
+    test('上限に達したら、その種類で最後に開いた1枚を id で探して前へ出す', () => {
         const host = make_host()
         for (let i = 0; i < RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND; i++) {
             host.show('rykv')
@@ -50,7 +50,7 @@ describe('useRudbeckiaPageDialogHost', () => {
         }
     })
 
-    test('外れた ref（null）は引かない', () => {
+    test('外れた ref（null）は取り出さない', () => {
         const host = make_host()
         for (let i = 0; i < RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND; i++) {
             host.show('dashboard')

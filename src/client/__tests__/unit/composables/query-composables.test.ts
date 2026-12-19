@@ -2,7 +2,7 @@
  * Query Composable tests.
  * Tests query builders that manage search/filter state.
  *
- * FindKyouQuery は use_* フラグ全廃後の null 判定意味論で動く:
+ * FindKyouQuery は use_* フラグ全廃後の null かどうかの判定で動く:
  *   - null = フィルタ未使用 / 非nullの空配列 [] = フィルタ有効だが空指定
  *   - チェックボックスのUI状態は各コンポーザブルのローカルref
  *     （クエリ上の null 判定から導出。query_id が同じ間はオフ(null)着信でも
@@ -49,8 +49,8 @@ import { usePeriodOfTimeQuery } from '@/classes/use-period-of-time-query'
 import { useTagQuery } from '@/classes/use-tag-query'
 import { useRepQuery } from '@/classes/use-rep-query'
 
-// 生成テストの対象。以前は動的 import を try/catch で包んで失敗を黙ってスキップしていた
-// （import が壊れても「1本でも通れば緑」）ので、静的 import に置き換えて全本を固定する
+// 生成テストの対象。以前は動的 import を try/catch で包んで失敗してもエラーを出さずにスキップしていた
+// （import に失敗しても「1本でも通れば成功」）ので、静的 import に置き換えて全本を固定する
 const query_composables: Array<[string, unknown]> = [
   ['useCalendarQuery', useCalendarQuery],
   ['useTagQuery', useTagQuery],
@@ -89,7 +89,7 @@ describe('Query Composables', () => {
   })
 })
 
-// ── 挙動テスト用の小道具 ──
+// ── 挙動テスト用の補助関数 ──
 
 // ApplicationConfig の実物は req_res との循環importを引き込むため、
 // コンポーザブルが触るフィールドだけ持つ fake を使う
@@ -116,9 +116,9 @@ describe('useKeywordQuery: words の null 判定', () => {
     return { props, view }
   }
 
-  test('チェックオン(words非null)着信で立ち、オフ(null)着信で倒れる。keywords文字列は失われない', async () => {
+  test('チェックオン(words非null)の条件が渡ると true になり、オフ(null)が渡ると false になる。keywords文字列は失われない', async () => {
     const { props, view } = create_view(new FindKyouQuery())
-    expect(view.get_use_words(), '既定クエリは words=null(未使用)').toBe(false)
+    expect(view.get_use_words(), 'デフォルトクエリは words=null(未使用)').toBe(false)
 
     const q_on = new FindKyouQuery()
     q_on.query_id = 'q1'
@@ -278,7 +278,7 @@ describe('useTimeIsQuery: timeis_words / timeis_tags の null 判定とローカ
     return { props, view }
   }
 
-  test('null判定からチェック状態が導出される（グループ・タグ絞りの2段）', async () => {
+  test('null判定からチェック状態が導出される（グループ・タグの絞り込みの2階層）', async () => {
     const { props, view } = create_view(new FindKyouQuery())
     expect(view.get_use_timeis()).toBe(false)
     expect(view.get_use_timeis_tags()).toBe(false)
@@ -414,7 +414,7 @@ describe('useCalendarQuery: calendar日付の null 判定とローカル保持',
 
   test('日付非null着信で立ち、日付レンジが構築される', async () => {
     const { props, view } = create_view(new FindKyouQuery())
-    expect(view.get_use_calendar(), '既定クエリは両方null(未使用)').toBe(false)
+    expect(view.get_use_calendar(), 'デフォルトクエリは両方null(未使用)').toBe(false)
 
     props.find_kyou_query = make_dated_query('q1')
     await flush_watchers()
@@ -480,7 +480,7 @@ describe('useCalendarQuery: calendar日付の null 判定とローカル保持',
     await flush_watchers()
 
     view.clicked_clear_calendar_button()
-    expect(view.get_start_time(), '既定期間が未設定だと着信はnull/nullなので、ここで落とさないと古い選択が残る').toBeNull()
+    expect(view.get_start_time(), 'デフォルト期間が未設定だと渡ってくる値はnull/nullなので、ここで消さないと古い選択が残る').toBeNull()
     expect(view.get_end_time()).toBeNull()
   })
 })
@@ -505,7 +505,7 @@ describe('useCalendarQuery: 期間の開始時刻・終了時刻', () => {
     return query
   }
 
-  // ここが後方互換の正本。既定が変わると、保存済みの全列の検索結果が黙ってずれる
+  // ここが後方互換の基準。デフォルトが変わると、保存済みの全列の検索結果が、エラーも出ずに変わってしまう
   test('時刻を指定しなければ従来どおり 00:00:00.000 / 23:59:59.999', async () => {
     const { props, view } = create_view(new FindKyouQuery())
     props.find_kyou_query = make_dated_query('q1')
@@ -575,7 +575,7 @@ describe('useCalendarQuery: 期間の開始時刻・終了時刻', () => {
     expect(emits.mock.calls.filter((args) => args[0] === 'request_update_dates')).toHaveLength(0)
   })
 
-  test('props からの逆同期では emit しない（往復が終わらなくなる）', async () => {
+  test('props からの逆同期では emit しない（やり取りが終わらなくなる）', async () => {
     const { props, view, emits } = create_view(new FindKyouQuery())
     props.find_kyou_query = make_dated_query('q1')
     await flush_watchers()
@@ -592,7 +592,7 @@ describe('useCalendarQuery: 期間の開始時刻・終了時刻', () => {
     expect(emits.mock.calls.filter((args) => args[0] === 'request_update_dates')).toHaveLength(0)
   })
 
-  test('クリアは時刻欄も落とす', async () => {
+  test('クリアは時刻欄も空にする', async () => {
     const { props, view } = create_view(new FindKyouQuery())
     props.find_kyou_query = make_dated_query('q1')
     await flush_watchers()
@@ -638,7 +638,7 @@ describe('useCalendarQuery: 期間の開始日・終了日の欄', () => {
     return emits.mock.calls.filter((args) => args[0] === 'request_update_dates')
   }
 
-  test('カレンダーの選択が日付欄へ写る', async () => {
+  test('カレンダーの選択が日付欄へ反映される', async () => {
     const { view } = await create_dated_view()
     expect(view.start_date_string.value).toBe('2026-07-01')
     expect(view.end_date_string.value).toBe('2026-07-03')
@@ -683,7 +683,7 @@ describe('useCalendarQuery: 期間の開始日・終了日の欄', () => {
     expect(view.calendar_month.value, 'VDatePicker の month は0始まり').toBe(2)
   })
 
-  test('時刻を入れてあれば日付欄からの指定にも効く', async () => {
+  test('時刻を入れてあれば日付欄からの指定にも使われる', async () => {
     const { view, emits } = await create_dated_view()
     view.start_time_string.value = '09:00'
     await flush_watchers()
@@ -695,17 +695,17 @@ describe('useCalendarQuery: 期間の開始日・終了日の欄', () => {
     expect(moment(calls[0][1]).format('YYYY-MM-DD HH:mm:ss.SSS')).toBe('2026-06-20 09:00:00.000')
   })
 
-  test('開始日が終了日より後なら、打った側の1日へ畳む', async () => {
+  test('開始日が終了日より後なら、入力した側の1日にそろえる', async () => {
     const { view } = await create_dated_view()
 
     view.updated_start_date('2026-07-10')
 
     expect(view.dates.value, '同じ日は1要素。2要素だとVDatePickerがレンジ完了と判断する').toHaveLength(1)
     expect(view.start_date_string.value).toBe('2026-07-10')
-    expect(view.end_date_string.value, '畳んだことが欄にも出る').toBe('2026-07-10')
+    expect(view.end_date_string.value, 'そろえた結果が欄にも出る').toBe('2026-07-10')
   })
 
-  test('日付欄を空にすると範囲ごと落ちる', async () => {
+  test('日付欄を空にすると範囲ごと消える', async () => {
     const { view, emits } = await create_dated_view()
 
     view.updated_start_date(null)
@@ -738,7 +738,7 @@ describe('useCalendarQuery: 期間の開始日・終了日の欄', () => {
     expect(find_update_dates(emits)).toHaveLength(0)
   })
 
-  test('props からの逆同期では emit しない（往復が終わらなくなる）', async () => {
+  test('props からの逆同期では emit しない（やり取りが終わらなくなる）', async () => {
     const { props, view, emits } = await create_dated_view()
 
     const query = new FindKyouQuery()
@@ -753,7 +753,7 @@ describe('useCalendarQuery: 期間の開始日・終了日の欄', () => {
     expect(find_update_dates(emits)).toHaveLength(0)
   })
 
-  test('クリアは日付欄も落とす', async () => {
+  test('クリアは日付欄も空にする', async () => {
     const { view } = await create_dated_view()
 
     view.clicked_clear_calendar_button()
@@ -799,7 +799,7 @@ describe('useTagQuery / useRepQuery: 見出しのチェック（tags / reps の 
     return { props, view, emits }
   }
 
-  test('外せるタグの見出しは、tags が null の着信で倒れ、非null で立つ。付け外しを上げる', async () => {
+  test('外せるタグの見出しは、tags に null が渡ると外れ、非null で付く。付け外しを上げる', async () => {
     const off = new FindKyouQuery()
     off.tags = null
     const { props, view, emits } = create_tag_view(off, true)
@@ -825,9 +825,9 @@ describe('useTagQuery / useRepQuery: 見出しのチェック（tags / reps の 
     expect(emits).not.toHaveBeenCalledWith('request_update_use_tag', expect.anything())
   })
 
-  test('外せる記録保存場所の見出しは、reps が null の着信で倒れ、非null で立つ。付け外しを上げる', async () => {
+  test('外せる記録保存場所の見出しは、reps に null が渡ると外れ、非null で付く。付け外しを上げる', async () => {
     const { props, view, emits } = create_rep_view(new FindKyouQuery(), true)
-    expect(view.get_use_rep(), 'コンストラクタ既定の reps は [] なので立っている').toBe(true)
+    expect(view.get_use_rep(), 'コンストラクタのデフォルト値の reps は [] なので立っている').toBe(true)
 
     const off = new FindKyouQuery()
     off.reps = null
@@ -859,7 +859,7 @@ describe('useMapQuery: 地図3値の null 判定とローカル保持', () => {
     return { props, view }
   }
 
-  test('非null着信で立って座標が同期され、null着信では座標を保持してチェックだけ倒れる', async () => {
+  test('非nullが渡るとチェックが付いて座標が同期され、nullが渡ると座標を保持してチェックだけ外れる', async () => {
     const { props, view } = create_view(new FindKyouQuery())
     expect(view.get_use_map()).toBe(false)
 
@@ -917,7 +917,7 @@ describe('usePeriodOfTimeQuery: week_of_days の null 判定', () => {
     return { props, view }
   }
 
-  test('week_of_days 非null着信で立ち、null着信で倒れる', async () => {
+  test('week_of_days に非nullが渡ると true になり、nullが渡ると false になる', async () => {
     const { props, view } = create_view(new FindKyouQuery())
     expect(view.get_use_period_of_time()).toBe(false)
 
@@ -960,7 +960,7 @@ describe('usePeriodOfTimeQuery: week_of_days の null 判定', () => {
 
   // 時刻欄を空に戻す手段は欄の中の ×（clearable）だけ（ADR-0419）。
   // × が入れるのは "" で、null ではない ―― null を入れると
-  // get_period_of_time_*_time_second の === "" 判定をすり抜け、NaN の秒が条件に乗る
+  // get_period_of_time_*_time_second の === "" 判定で検出できず、NaN の秒が条件に入る
   test('時刻の × で未指定（null）へ戻る', async () => {
     const emits = vi.fn()
     const props = reactive({ application_config: make_fake_application_config(), find_kyou_query: new FindKyouQuery() })
@@ -984,7 +984,7 @@ describe('usePeriodOfTimeQuery: week_of_days の null 判定', () => {
     const props = reactive({ application_config: make_fake_application_config(), find_kyou_query: new FindKyouQuery() })
     const view = usePeriodOfTimeQuery({ props: props as never, emits: vi.fn() as never })
 
-    // 時間帯チェック直後の往復: 全曜日で検索した結果が props に戻る
+    // 時間帯チェック直後のやり取り: 全曜日で検索した結果が props に戻る
     const q_all = new FindKyouQuery()
     q_all.query_id = 'q1'
     q_all.period_of_time_week_of_days = [0, 1, 2, 3, 4, 5, 6]
@@ -994,7 +994,7 @@ describe('usePeriodOfTimeQuery: week_of_days の null 判定', () => {
     expect(view.week_of_days.value, '全点灯へ書き換えない').toEqual([])
     expect(view.get_period_of_time_week_of_days()).toEqual([0, 1, 2, 3, 4, 5, 6])
 
-    // 利用者が明示的に全部押した状態も、全曜日の往復で崩さない
+    // 利用者が明示的に全部押した状態も、全曜日の条件が戻ってきても変えない
     view.week_of_days.value = [6, 5, 4, 3, 2, 1, 0]
     await flush_watchers()
     const q_all2 = new FindKyouQuery()
@@ -1024,9 +1024,9 @@ describe('usePeriodOfTimeQuery: week_of_days の null 判定', () => {
   })
 })
 
-// FindKyouQuery 本体の null 判定意味論（全クエリコンポーザブルの前提）
-describe('FindKyouQuery null判定の意味論', () => {
-  test('コンストラクタ既定: nullable群はnull、tags/repsは[](有効・チェック0個=0件)', () => {
+// FindKyouQuery 本体の null 判定の意味（全クエリコンポーザブルの前提）
+describe('FindKyouQuery null判定の意味', () => {
+  test('コンストラクタのデフォルト値: nullable群はnull、tags/repsは[](有効・チェック0個=0件)', () => {
     const query = new FindKyouQuery()
     expect(query.words).toBeNull()
     expect(query.not_words).toBeNull()
@@ -1045,7 +1045,7 @@ describe('FindKyouQuery null判定の意味論', () => {
     expect(query.period_of_time_week_of_days).toBeNull()
     expect(query.mi_board_name, 'null=「すべて」').toBeNull()
     // 旧 use_tags=true+tags=[] / use_reps=true+reps=[] の厳密等価
-    // （ダッシュボード等がコンストラクタ既定のままwireへ乗せるため）
+    // （ダッシュボード等がコンストラクタのデフォルト値のままサーバへ送るため）
     expect(query.tags).toEqual([])
     expect(query.reps).toEqual([])
   })
@@ -1073,11 +1073,11 @@ describe('FindKyouQuery null判定の意味論', () => {
       use_calendar: false, calendar_start_time: '2026-07-01T00:00:00.000Z',
       use_map: false, map_latitude: 35, map_longitude: 139, map_radius: 500,
       use_timeis: false, timeis_words: ['作業'],
-      use_mi_board_name: false, mi_board_name: '板',
+      use_mi_board_name: false, mi_board_name: 'ボード',
       use_update_time: false, update_time: '2020-01-01T00:00:00.000Z',
     }
     const parsed = FindKyouQuery.parse_find_kyou_query(legacy)
-    expect(parsed.words, 'use=trueで値がnullなら[]を物質化(空指定の旧挙動保存)').toEqual([])
+    expect(parsed.words, 'use=trueで値がnullなら[]にする(空指定という旧挙動を保つ)').toEqual([])
     expect(parsed.not_words).toEqual([])
     expect(parsed.reps).toEqual([])
     expect(parsed.tags, 'use=falseならnull(未使用)').toBeNull()
@@ -1086,11 +1086,11 @@ describe('FindKyouQuery null判定の意味論', () => {
     expect(parsed.timeis_words).toBeNull()
     expect(parsed.mi_board_name).toBeNull()
     const keys = Object.keys(parsed)
-    expect(keys.filter((key) => key.startsWith('use_')), '旧キーがインスタンスへ混入するとdeep_equalsのキー数比較が崩れる').toEqual([])
+    expect(keys.filter((key) => key.startsWith('use_')), '旧キーがインスタンスへ混入するとdeep_equalsのキー数比較が合わなくなる').toEqual([])
     expect(keys).not.toContain('update_time')
   })
 
-  test('parse_find_kyou_query は新形式JSONを恒等で復元する(localStorage往復)', () => {
+  test('parse_find_kyou_query は新形式JSONを変えずに復元する(localStorageへの保存と読み込み)', () => {
     const query = new FindKyouQuery()
     query.query_id = 'q-roundtrip'
     query.keywords = '写真'
@@ -1107,9 +1107,9 @@ describe('FindKyouQuery null判定の意味論', () => {
     query.map_radius = 500
     query.playing_time = new Date(2026, 6, 2, 12, 0)
     query.period_of_time_week_of_days = []
-    query.mi_board_name = '板A'
+    query.mi_board_name = 'ボードA'
 
     const restored = FindKyouQuery.parse_find_kyou_query(JSON.parse(JSON.stringify(query)))
-    expect(deep_equals(restored, query), 'JSON往復で null/[]/日付が変質してはいけない').toBe(true)
+    expect(deep_equals(restored, query), 'JSONにして戻したときに null/[]/日付が変わってはいけない').toBe(true)
   })
 })

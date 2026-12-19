@@ -102,7 +102,7 @@ function createBaseProps(kyouData = {}) {
       mi_default_board: 'Inbox',
       // タグの実在確認(use-confirm-unknown-tag)が参照するタグツリー
       tag_struct: { children: [{ tag_name: '既知タグ', children: [] }] },
-      // 板の実在確認(use-confirm-unknown-mi-board)が参照する板ツリー
+      // ボードの実在確認(use-confirm-unknown-mi-board)が参照するボードツリー
       mi_board_struct: {
         board_name: '',
         children: [
@@ -176,7 +176,7 @@ describe('useEditKmemoView', () => {
   // ── タグ欄 ──
   //
   // タグを足しただけで「更新されていません」で弾かれると保存できない。
-  // かといって update_kmemo を呼ぶと、中身の同じ新しい版が1つ増えてしまう
+  // かといって update_kmemo を呼ぶと、中身の同じ新しいバージョンが1つ増えてしまう
 
   test('本文を変えずタグだけ足しても KMEMO_IS_NO_UPDATE で弾かれない', async () => {
     props.gkill_api.add_tag.mockImplementation((req: { tag: { tag: string } }) => Promise.resolve({

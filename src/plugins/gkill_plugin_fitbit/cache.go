@@ -15,7 +15,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// cacheSchemaVersion はDDLの版。変えると下の表を作り直す。
+// cacheSchemaVersion はDDLのバージョン。変えると下の表を作り直す。
 // "3": sample_daily をデータソース単位に分けた（2026-09-20。時計とスマホの歩数が合算されていた）。
 const cacheSchemaVersion = "3"
 
@@ -25,18 +25,18 @@ const cacheSchemaVersion = "3"
 // 1日が多数のファイル（心拍は1日1ファイルなので現地1日がUTC2ファイルにまたがる）から来る。
 // そこで sample_daily に「ファイル1つが1日に寄与する部分集計」を持ち、
 // 変化したファイルはその source_path の行だけ差し替えて、
-// 日次の値は source_path 方向に畳み直す。
+// 日次の値は source_path 方向に再集計する。
 type cache struct {
-	// mu は db の遅延初期化だけを守る。**長い処理の間は握らない。**
+	// mu は db の遅延初期化だけを守る。**長い処理の間は保持しない。**
 	//
-	// かつては構築も読み取りもこれ1本で直列化していたが、それだと
-	// 初回構築(実データで数十秒)のあいだ find_kyous が全部詰まり、
-	// gkillのデッドラインでプロセスが殺され続ける。
+	// かつては構築も読み取りもこれ1つで順番待ちにしていたが、それだと
+	// 初回構築(実データで数十秒)のあいだ find_kyous が全部待たされ、
+	// gkillのデッドラインでプロセスが強制終了され続ける。
 	// SQLiteはWALで開いてあり *sql.DB 自体も並行安全なので、
 	// 構築中の読み取りは「そこまで取り込めたぶん」を返せばよい。
 	mu sync.Mutex
 
-	// buildMu は構築を1本に直列化する。読み取りはこれを待たない。
+	// buildMu は構築を同時に1つだけにする。読み取りはこれを待たない。
 	buildMu sync.Mutex
 
 	db *sql.DB
@@ -123,9 +123,9 @@ CREATE TABLE IF NOT EXISTS export (
   export_id         TEXT PRIMARY KEY,
   export_dir        TEXT    NOT NULL,
   newest_mtime_unix INTEGER NOT NULL,
-  -- 前回の走査での newest_mtime_unix。
-  -- どの日を畳み直すかはこれとの差で決める。rank の変化では決めない
-  -- （新しい世代が1つ増えると rank は全部ずれるが、勝敗は変わらないため）。
+  -- 前回のスキャンでの newest_mtime_unix。
+  -- どの日を再集計するかはこれとの差で決める。rank の変化では決めない
+  -- （新しい世代が1つ増えると rank は全部ずれるが、採用する書き出しは変わらないため）。
   prev_mtime_unix   INTEGER NOT NULL,
   rank              INTEGER NOT NULL,  -- 0 が最新
   present           INTEGER NOT NULL,
@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS sample_daily (
   export_id      TEXT    NOT NULL,
   source_path    TEXT    NOT NULL,
   -- CSV の data source 列。同じファイルの同じ日に時計とスマホの行が並ぶので、
-  -- ここで分けておかないと畳み直しで「どちらを採るか」を選べない。
+  -- ここで分けておかないと再集計で「どちらを採るか」を選べない。
   data_source    TEXT    NOT NULL,
   sum_value      REAL    NOT NULL,
   count_value    INTEGER NOT NULL,
@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS sample_daily (
   hour_sums      TEXT    NOT NULL,
   hour_counts    TEXT    NOT NULL,
   -- export_id を source_path の前に置く。1日ぶんの行が世代ごとに固まるので、
-  -- 畳み直しが範囲走査だけで済む。一意性には寄与しない（source_pathが世代を決めるため）。
+  -- 再集計が範囲スキャンだけで済む。一意性には寄与しない（source_pathが世代を決めるため）。
   PRIMARY KEY (metric_key, date_local, export_id, source_path, data_source)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS idx_sample_daily_src    ON sample_daily(source_path);
@@ -220,8 +220,8 @@ func (c *cache) resetIfGenerationChanged(timezone string) error {
 	return nil
 }
 
-// refoldAllIfFoldRuleChanged は畳み直しの規則（secondary_data_sources）が前回と違えば
-// 全日を dirty に積む。部分集計はデータソース単位で持っているので、取り込み直しは要らない
+// refoldAllIfFoldRuleChanged は再集計の規則（secondary_data_sources）が前回と違えば
+// 全日を dirty_day に入れる。部分集計はデータソース単位で持っているので、取り込み直しは要らない
 // （実データの数万件で数秒）。
 func (c *cache) refoldAllIfFoldRuleChanged(rule string) error {
 	if c.meta("fold_rule") == rule {
@@ -256,7 +256,7 @@ func (c *cache) loadFileCache() (map[string]scannedFile, error) {
 
 // ingestFileIntoCache は1ファイルぶんの部分集計を差し替える。
 //
-// そのファイルが前回寄与していた日も再計算対象に積んでから消すのが要点。
+// そのファイルが前回寄与していた日も再計算の対象に入れてから消すのが要点。
 // これをしないと、ファイルから消えたサンプルの寄与が残り続ける。
 func (c *cache) ingestFileIntoCache(tx *sql.Tx, file scannedFile, partials []partialDaily) error {
 	if _, err := tx.Exec(`
@@ -300,17 +300,17 @@ VALUES(?,?,?,?,?,?,?,?)`,
 	return nil
 }
 
-// syncExports は走査で見つかった取り込み世代を export 表に反映する。
+// syncExports はスキャンで見つかった取り込み世代を export 表に反映する。
 //
 // exports は新しい順（SDKが NewestMtimeUnix の降順で返す）。その並びをそのまま rank にする。
 //
-// 勝敗が変わりうる日を dirty_day に積むのがもう1つの役目。
+// 採用する書き出しが変わりうる日を dirty_day に入れるのがもう1つの役目。
 // 判定は rank の変化ではなく newest_mtime_unix の変化で行う。
-// 世代が1つ増えると rank は全部ずれるが、相対順序は保たれるので勝敗は変わらないため、
-// rank を見ると毎回全件を畳み直すことになる。
+// 世代が1つ増えると rank は全部ずれるが、相対順序は保たれるので採用する書き出しは変わらないため、
+// rank を見ると毎回全件を再集計することになる。
 //
 // 中身が変わった世代のエントリは (CRC32, Size) の差分で取り込み直されるので、
-// そちら経由でも dirty は積まれる。ここが効くのは
+// そちら経由でも dirty_day に入る。ここが必要になるのは
 // 「中身は同じだが ZIP を作り直して更新時刻だけ新しくなった」場合。
 func (c *cache) syncExports(exports []sdk.ExportInfo) error {
 	tx, err := c.db.Begin()
@@ -340,9 +340,9 @@ VALUES(?,?,?,?,?,1,?)`,
 		}
 	}
 
-	// 消えた世代。寄与していた日を畳み直させてから行を落とす。
-	// エントリ単位の removeFileFromCache でも同じ日が積まれるが、
-	// 取り込み元が丸ごと見えなくなった場合に取りこぼさないようここでも積む。
+	// 消えた世代。寄与していた日を再集計させてから行を削除する。
+	// エントリ単位の removeFileFromCache でも同じ日が入るが、
+	// 取り込み元が丸ごと見えなくなった場合に取りこぼさないようここでも入れる。
 	if _, err := tx.Exec(`
 INSERT OR IGNORE INTO dirty_day(metric_key, date_local)
   SELECT DISTINCT s.metric_key, s.date_local FROM sample_daily s
@@ -368,10 +368,10 @@ INSERT OR IGNORE INTO dirty_day(metric_key, date_local)
 	return nil
 }
 
-// storeSourceProblems は走査で見つかった問題を設定画面へ渡すために書き残す。
+// storeSourceProblems はスキャンで見つかった問題を設定画面へ渡すために書き残す。
 //
 // 設定画面のハンドラでZIPを開き直すわけにはいかない（数十ミリ秒で返す必要がある）ので、
-// バックグラウンドで走査したときの結果をここに置いておく。
+// バックグラウンドでスキャンしたときの結果をここに置いておく。
 //
 // 文（Message）は構築したときの言語（OpenSources に渡した言語）。毎回の構築で丸ごと書き直すので、
 // 設定画面で言語を変えると次の構築（保存で Kick される）で新しい言語になる。取り込み直しは要らない。
@@ -426,7 +426,7 @@ FROM export e ORDER BY e.rank`)
 	return exports
 }
 
-// removeFileFromCache は消えたファイルの寄与を落とす。
+// removeFileFromCache は消えたファイルの寄与を削除する。
 func (c *cache) removeFileFromCache(tx *sql.Tx, path string) error {
 	if _, err := tx.Exec(`
 INSERT OR IGNORE INTO dirty_day(metric_key, date_local)
@@ -442,7 +442,7 @@ INSERT OR IGNORE INTO dirty_day(metric_key, date_local)
 	return nil
 }
 
-// foldBatchCTE は畳み直す日を切り出す共通部分。
+// foldBatchCTE は再集計する日を切り出す共通部分。
 //
 // 処理する日の確定と集計とで**同じ式**を使うのが要点。
 // 別々の LIMIT 付きクエリで取ると、両者が同じ集合を選ぶ保証がSQLには無く、
@@ -453,14 +453,14 @@ WITH batch AS (
   SELECT metric_key, date_local FROM dirty_day ORDER BY metric_key, date_local LIMIT ?
 )`
 
-// foldSelectSQL は畳み直す日ぶんの集計を、採用した世代の中でデータソース別に取る。
+// foldSelectSQL は再集計する日ぶんの集計を、採用した世代の中でデータソース別に取る。
 //
-// 世代（export）をまたいで足さないのが肝。同じ (指標, 日) に複数の世代の寄与があるときは
+// 世代（export）をまたいで足さないのが要点。同じ (指標, 日) に複数の世代の寄与があるときは
 // rank が最小＝いちばん新しい世代の行だけを使う。
 // 分割された ZIP は同じ世代なので合算され、別の日に書き出したぶんは合算されない。
 //
 // データソース（時計 / スマホ / アプリ）はここでは足さない。どれを採るかは設定
-// （secondary_data_sources）で決まるので、SQL で束ねずに Go 側の chooseDataSources へ渡す。
+// （secondary_data_sources）で決まるので、SQL でまとめずに Go 側の chooseDataSources へ渡す。
 const foldSelectSQL = foldBatchCTE + `,
 winner AS (
   SELECT s.metric_key, s.date_local, MIN(e.rank) AS rank
@@ -490,7 +490,7 @@ JOIN export e ON e.export_id  = s.export_id  AND e.rank      = w.rank
 GROUP BY s.metric_key, s.date_local, s.data_source
 ORDER BY s.metric_key, s.date_local, s.data_source`
 
-// foldDirtyDays は再計算対象の日を畳み直して daily_metric を更新する。
+// foldDirtyDays は再計算対象の日を再集計して daily_metric を更新する。
 // 一度に処理する件数を limit で区切る（1トランザクションが長くならないように）。
 // secondary は「時計の行が無い日にだけ使う」データソース名（chooseDataSources）。
 // 返り値は処理した件数。
@@ -566,7 +566,7 @@ func (c *cache) foldDirtyDays(loc *time.Location, limit int, secondary []string)
 		processed[f.metricKey+"\x00"+f.dateLocal] = struct{}{}
 		def, exist := metricByKey[f.metricKey]
 		if !exist {
-			// レジストリから消えた指標。集計結果も落とす
+			// レジストリから消えた指標。集計結果も削除する
 			if _, err := tx.Exec(`DELETE FROM daily_metric WHERE metric_key = ? AND date_local = ?`, f.metricKey, f.dateLocal); err != nil {
 				return 0, fmt.Errorf("error at delete unknown metric: %w", err)
 			}
@@ -600,7 +600,7 @@ func (c *cache) foldDirtyDays(loc *time.Location, limit int, secondary []string)
 
 		kyouID := kyouIDOf(def.Key, f.dateLocal)
 
-		// title / unit / search_text の列には何も焼き込まない（空文字）。表示名・単位・照合テキストは
+		// title / unit / search_text の列には何も埋め込まない（空文字）。表示名・単位・検索対象のテキストは
 		// 言語に依るので、読み出し時に metric_key から訳して作る（dailyMetric.localize）。
 		// 列を残すのは DDL を変えないため（cacheSchemaVersion を上げると全ファイルの取り込み直しで数分かかる）。
 		// 多言語対応より前に作ったキャッシュには日本語の値が残っているが、読まないので害は無い。
@@ -620,7 +620,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		}
 	}
 
-	// 部分集計が1つも残っていない（寄与ファイルが全部消えた）日は集計結果ごと落とす。
+	// 部分集計が1つも残っていない（寄与ファイルが全部消えた）日は集計結果ごと削除する。
 	// batch に現れなかった dirtyKeys がそれにあたる。
 	for _, key := range dirtyKeys {
 		if _, done := processed[key.metricKey+"\x00"+key.dateLocal]; !done {
@@ -639,7 +639,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 	return len(dirtyKeys), nil
 }
 
-// kyouIDOf は (指標キー, 現地日付) から決定的なKyou IDを作る。
+// kyouIDOf は (指標キー, 現地日付) から毎回同じKyou IDを作る。
 // 値やタイムゾーンには依存させない。作り直しても同じIDになり、
 // タイムゾーンを変えても新しいKyouが増えるのではなく既存が更新される。
 func kyouIDOf(metricKey string, dateLocal string) string {

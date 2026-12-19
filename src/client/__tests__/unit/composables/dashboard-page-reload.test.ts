@@ -1,7 +1,7 @@
 /**
  * useDashboardPage は ApplicationConfig の取得・テーマ・メッセージ表示・
- * 板ツリー/タグツリーの追随・ログアウトだけを持つ薄いページ。
- * 一覧の更新や引き直しは useDashboardView 側（dashboard-view-reload.test.ts）。
+ * ボードツリー/タグツリーの追随・ログアウトだけを持つ薄いページ。
+ * 一覧の更新や再取得は useDashboardView 側（dashboard-view-reload.test.ts）。
  */
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 
@@ -87,7 +87,7 @@ afterEach(() => {
 
 /**
  * 設定が取れないと application_config.is_loaded が立たず、画面の初期化が
- * 一度も走らない。黙って戻ると読み込み中オーバーレイのまま永久に固まるので、
+ * 一度も走らない。エラーを出さずに戻ると、ずっと読み込み中のオーバーレイのままになるので、
  * 失敗を画面へ伝えて再試行できるようにする。
  */
 describe('ApplicationConfig 取得の失敗', () => {
@@ -123,9 +123,9 @@ describe('ApplicationConfig 取得の失敗', () => {
     })
 
     // 再試行ボタンはコンポーネントインスタンスの外から load_application_config を呼ぶ。
-    // useRoute() を関数の中で呼んでいると、そこで inject が undefined を返して落ちる
-    // （＝「永久スピナーにしない」導線がそこで壊れる）ので、setup の中で1回だけ呼ぶこと
-    test('再試行が成功したら失敗フラグは倒れる', async () => {
+    // useRoute() を関数の中で呼んでいると、そこで inject が undefined を返して失敗する
+    // （＝「スピナーが出続けないようにする」処理がそこで動かなくなる）ので、setup の中で1回だけ呼ぶこと
+    test('再試行が成功したら失敗フラグは false に戻る', async () => {
         const api = make_fake_api()
         const loaded_config = new ApplicationConfig()
         loaded_config.is_loaded = true
@@ -152,8 +152,8 @@ describe('ApplicationConfig 取得の失敗', () => {
 
 describe('DashboardView からのイベント中継', () => {
     // ビューは一覧の更新を自分で済ませたうえで registered_kyou / updated_kyou を上げてくる。
-    // ページの仕事は板ツリー/タグツリーの追随とメッセージ表示だけ。
-    // メッセージの置き場はページ固有の配列ではなく use-gkill-message-feed のシングルトン（2026-09-15）
+    // ページの仕事はボードツリー/タグツリーの追随とメッセージ表示だけ。
+    // メッセージの保存先はページ固有の配列ではなく use-gkill-message-feed のシングルトン（2026-09-15）
     test('received_errors はメッセージフィードへ積む', async () => {
         reset_feed_items()
         const { page } = mount_page()

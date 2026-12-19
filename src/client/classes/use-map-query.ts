@@ -55,7 +55,7 @@ export function useMapQuery(options: {
         // ここでemitすると、フォーカス切替のたびにサイドバーが実検索を発火してループする
         query.value = props.find_kyou_query.clone()
         use_map.value = is_map_filter_enabled(props.find_kyou_query)
-        // null着信（フィルタ未使用）ではローカルの座標・半径を既定値のまま保持し、
+        // null着信（フィルタ未使用）ではローカルの座標・半径をデフォルト値のまま保持し、
         // 非null着信のときだけ上書きする
         if (props.find_kyou_query.map_latitude !== null) {
             latitude.value = props.find_kyou_query.map_latitude

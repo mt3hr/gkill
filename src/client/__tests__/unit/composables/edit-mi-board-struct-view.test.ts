@@ -1,10 +1,10 @@
 /**
- * Mi の板構造の編集（use-edit-mi-board-struct-view）の検証。
+ * Mi のボード構造の編集（use-edit-mi-board-struct-view）の検証。
  *
  * delete_mi_board_struct の walk は「子で true が返ったら親が splice して false を返す」
  * という独特な形をしている。true を返すのは対象ノード自身、splice するのはその親、
  * という役割分担なので、返り値と添字のどちらを間違えても
- * 「隣の板が消える」「深い板が消えない」という形で壊れる。
+ * 「隣のボードが消える」「深いボードが消えない」という不具合になる。
  *
  * reload_cloned_application_config は append_all_mi_board を呼んではいけない。
  * 呼ぶと「すべて」が unshift で先頭に戻り、ダイアログを開き直すたびに並び順が巻き戻る。
@@ -116,7 +116,7 @@ describe('delete_mi_board_struct', () => {
         view.delete_mi_board_struct('top_target')
 
         const root = view.cloned_application_config.value.mi_board_struct
-        expect(ids_of(root), 'ルート直下の削除で隣の板まで消えている').toEqual(['folder', 'top_x', 'top_y'])
+        expect(ids_of(root), 'ルート直下の削除で隣のボードまで消えている').toEqual(['folder', 'top_x', 'top_y'])
         expect(ids_of(child_at(root, 0)), '無関係な子孫が消えている').toEqual(['deep_x', 'deep_target', 'deep_y'])
     })
 
@@ -130,20 +130,20 @@ describe('delete_mi_board_struct', () => {
         expect(ids_of(child_at(root, 0))).toEqual(['deep_x', 'deep_target', 'deep_y'])
     })
 
-    test('編集はクローンの中だけで起き、props の板構造は書き換わらない', () => {
+    test('編集はクローンの中だけで起き、props のボード構造は書き換わらない', () => {
         const root = make_tree()
         const { view } = create_view(root)
 
         view.delete_mi_board_struct('top_target')
 
-        expect(ids_of(root), '適用前なのに元の板構造が書き換わっている').toEqual(['folder', 'top_x', 'top_target', 'top_y'])
+        expect(ids_of(root), '適用前なのに元のボード構造が書き換わっている').toEqual(['folder', 'top_x', 'top_target', 'top_y'])
     })
 })
 
 // find_mi_board_struct はコンポーザブルの返り値に含まれていない（内部関数）ので、
 // 唯一の呼び出し元である show_confirm_delete_mi_board_struct_dialog 越しに検査する。
 // 削除確認ダイアログへ渡す「対象ノード」がそのまま検索結果
-describe('板の検索（show_confirm_delete_mi_board_struct_dialog 経由）', () => {
+describe('ボードの検索（show_confirm_delete_mi_board_struct_dialog 経由）', () => {
     function attach_confirm_dialog_stub(view: ReturnType<typeof useEditMiBoardStructView>) {
         const show = vi.fn()
         const dialog_ref = view.confirm_delete_mi_board_struct_dialog as unknown as Ref<unknown>
@@ -151,7 +151,7 @@ describe('板の検索（show_confirm_delete_mi_board_struct_dialog 経由）', 
         return show
     }
 
-    test('深い子をクローン上の実体で引く', () => {
+    test('深い子をクローン側のインスタンスで探す', () => {
         const { view } = create_view(make_tree())
         const show = attach_confirm_dialog_stub(view)
 
@@ -182,21 +182,21 @@ describe('板の検索（show_confirm_delete_mi_board_struct_dialog 経由）', 
 })
 
 describe('reload_cloned_application_config', () => {
-    test('実在する板の補完はするが、「すべて」の付け直しはしない', async () => {
+    test('実在するボードの補完はするが、「すべて」の付け直しはしない', async () => {
         const { view, spies } = create_view(make_tree())
         spies.append_not_found_mi_boards.mockClear()
         spies.append_all_mi_board.mockClear()
 
         await view.reload_cloned_application_config()
 
-        expect(spies.append_not_found_mi_boards, '実在する板の補完が呼ばれていない').toHaveBeenCalledTimes(1)
+        expect(spies.append_not_found_mi_boards, '実在するボードの補完が呼ばれていない').toHaveBeenCalledTimes(1)
         expect(
             spies.append_all_mi_board,
             '「すべて」を付け直している（unshiftされて並び順が先頭へ巻き戻る）',
         ).not.toHaveBeenCalled()
     })
 
-    test('開き直すと未適用の編集は捨てられ、元の板構造から取り直す', async () => {
+    test('開き直すと未適用の編集は捨てられ、元のボード構造から取り直す', async () => {
         const { view, spies } = create_view(make_tree())
         view.delete_mi_board_struct('top_target')
         expect(ids_of(view.cloned_application_config.value.mi_board_struct)).toEqual(['folder', 'top_x', 'top_y'])
@@ -226,7 +226,7 @@ describe('show_edit_mi_board_struct_dialog / onDblclickedItem', () => {
         expect((show.mock.calls[0][0] as MiBoardStructElementData).id).toBe('deep_target')
     })
 
-    test('ツリーに無い id では開かない（ダイアログの参照が無くても落ちない）', () => {
+    test('ツリーに無い id では開かない（ダイアログの参照が無くても例外にならない）', () => {
         const { view } = create_view(make_tree())
         const show = vi.fn()
         view.edit_mi_board_struct_element_dialog.value = { show } as never

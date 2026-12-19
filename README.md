@@ -42,7 +42,7 @@ LAUNCH_GKILL_SAMPLE_DATA.bat を起動すると、
 ### Android（Termux）で1行セットアップ
 
 [Termux](https://f-droid.org/packages/com.termux/)（F-Droid 版）に次の1行を貼ると、最新版を入れて起動し、ブラウザで開きます。
-**更新も同じ1行です**（入っていなければ入れ、入っていれば新しい版へ入れ替えます）。
+**更新も同じ1行です**（入っていなければ入れ、入っていれば新しいバージョンへ入れ替えます）。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mt3hr/gkill/main/src/installer/termux/gkill_termux_setup.sh | bash
@@ -164,15 +164,15 @@ APK の代わりに、[Termux](https://f-droid.org/packages/com.termux/)（F-Dro
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mt3hr/gkill/main/src/installer/termux/gkill_termux_setup.sh | bash
 ```
-①最新版を取得し、配布しているハッシュ（SHA256SUMS）と照合します
+①最新版を取得し、配布しているハッシュ（SHA256SUMS）と一致するか確かめます
 ②記録を共有ストレージ（`/storage/emulated/0/gkill`）に置くため、ストレージへのアクセスの許可を求めます
 ③起動してブラウザで開きます。初回はアカウント登録の画面が出ます。Chrome の「ホーム画面に追加」でアプリのように使えます
 
 - 起動は `gkill-start`、停止は `gkill-stop`
-- 更新は同じ1行をもう一度流すだけです（動いている gkill を止めて入れ替え、次の起動でデータを移行します。最新が入っていれば起動するだけ）。新しい版が出ると `gkill-start` が知らせます
-- スマホの起動時に自動で起動します（F-Droid から [Termux:Boot](https://f-droid.org/packages/com.termux.boot/) を入れて一度開いてください）。要らなければ `| bash -s -- --no-boot` を付けて流します
-- データの置き場は APK 版と同じなので、APK 版と同じ記録を使えます。**APK 版と同時に起動しないでください**
-- データの置き場を変えるときは `| bash -s -- --home <絶対パス>`。`--no-boot` と `--home` は次の更新でも引き継ぎます
+- 更新は同じ1行をもう一度実行するだけです（動いている gkill を止めて入れ替え、次の起動でデータを移行します。最新が入っていれば起動するだけ）。新しいバージョンが出ると `gkill-start` で通知します
+- スマホの起動時に自動で起動します（F-Droid から [Termux:Boot](https://f-droid.org/packages/com.termux.boot/) を入れて一度開いてください）。要らなければ `| bash -s -- --no-boot` を付けて実行します
+- データの保存先は APK 版と同じなので、APK 版と同じ記録を使えます。**APK 版と同時に起動しないでください**
+- データの保存先を変えるときは `| bash -s -- --home <絶対パス>`。`--no-boot` と `--home` は次の更新でも引き継ぎます
 
 ### ⌚Wear OS（Pixel Watch等）ユーザ向け
 腕時計からメモ帳構文で記録できます。スマホ側とウォッチ側の2つをインストールしてください。
@@ -197,7 +197,7 @@ gkill_server install_tools ffmpeg
 ```
 Windows のインストーラーで入れるときは、途中の「追加ツール」のページで選ぶだけです。あとからは、インストーラーをもう一度実行して「追加ツールを入れる・外す」を選びます。
 
-配布元（Windows は [GyanD/codexffmpeg](https://github.com/GyanD/codexffmpeg)、Linux は [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de)）から取り、ハッシュを照合して、ホームフォルダの `gkill/tools` に置きます。Termux では `pkg install ffmpeg` を代わりに実行します。すでに入っていれば、それを使います。Ubuntu 22.04・Debian 12 より古い Linux では動かないので、`sudo apt install ffmpeg` で入れてください。
+配布元（Windows は [GyanD/codexffmpeg](https://github.com/GyanD/codexffmpeg)、Linux は [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de)）から取り、ハッシュが一致するか確かめて、ホームフォルダの `gkill/tools` に置きます。Termux では `pkg install ffmpeg` を代わりに実行します。すでに入っていれば、それを使います。Ubuntu 22.04・Debian 12 より古い Linux では動かないので、`sudo apt install ffmpeg` で入れてください。
 
 #### 💡意味の近い記録を探す（意味検索）
 同じ言葉が入っていなくても、内容の近い記録を探せます。計算はすべて gkill を動かしている端末の中で行い、記録を外へ送りません。GPU は要りません。日本語で書いた記録に向いています。
@@ -237,12 +237,12 @@ gkill以外に残った記録を取り込んで、同じ一覧に並べるため
 <details>
 <summary>更新するとき</summary>
 
-新しい版は、記録データの形をその版に合わせてから（移行してから）起動します。移行の前に、設定のデータをホームフォルダの `gkill/backups` へ写します。移行したデータは古い版では開けなくなります。
+新しいバージョンは、記録データの形をそのバージョンに合わせてから（移行してから）起動します。移行の前に、設定のデータをホームフォルダの `gkill/backups` へコピーします。移行したデータは古いバージョンでは開けなくなります。
 
 - **インストーラー**: 新しい「gkill_setup_&lt;バージョン&gt;.exe」を実行して「更新」を選ぶ（移行も自動）
 - **gkill.exe（zip）**: 新しい gkill.exe に置き換えて起動する（起動時に自動で移行）
 - **Android**: 新しい APK をインストールして起動する（起動時に自動で移行）
-- **Termux**: セットアップと同じ1行をもう一度流す（止める → 入れ替え → 移行 → 起動まで自動。古い版へは戻しません）
+- **Termux**: セットアップと同じ1行をもう一度実行する（止める → 入れ替え → 移行 → 起動まで自動。古いバージョンへは戻しません）
 - **gkill_server**: サーバを止めて `gkill_server migrate` を実行してから起動する。移行しないまま起動すると、打つコマンドを表示して起動しません
 
 くわしくは [運用ガイド](documents/reverse/operations-guide.md) の「データの移行」を見てください。

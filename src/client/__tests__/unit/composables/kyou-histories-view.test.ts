@@ -4,8 +4,8 @@
  * 1. 履歴の related_time 付け替えループは、新しく読み直した cloned_kyou_value を見ること。
  *    古い ref (cloned_kyou.value) を見ていたときは初期値が new Kyou()（履歴0件）なので
  *    ループが1度も回らず、一覧の並び順の元になる related_time が更新時刻に揃わなかった。
- * 2. requested_reload_kyou では引き直さない。タグ/テキスト/通知を足しても履歴は増えないので、
- *    引くと無駄な get_kyou が1往復増えるだけになる。
+ * 2. requested_reload_kyou では取得し直さない。タグ/テキスト/通知を足しても履歴は増えないので、
+ *    取得し直すと無駄な get_kyou が1回増えるだけになる。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -131,7 +131,7 @@ describe('props.kyou の差し替え', () => {
     })
 })
 
-describe('中継束の再読込条件', () => {
+describe('中継ハンドラ一式の再読込条件', () => {
     test('同じ Kyou の updated_kyou では読み直す', async () => {
         const { kyou, load_counter } = make_kyou('kyou-1', make_histories())
         const { view, emitted } = create_view(kyou)
@@ -158,7 +158,7 @@ describe('中継束の再読込条件', () => {
         expect(emitted).toContain('deleted_kyou')
     })
 
-    // タグ/テキスト/通知の追加では履歴が増えないので、引くと get_kyou が1往復増えるだけ
+    // タグ/テキスト/通知の追加では履歴が増えないので、取得し直すと get_kyou が1回増えるだけ
     test('requested_reload_kyou では読み直さない', async () => {
         const { kyou, load_counter } = make_kyou('kyou-1', make_histories())
         const { view, emitted } = create_view(kyou)
@@ -168,7 +168,7 @@ describe('中継束の再読込条件', () => {
         view.crudRelayHandlers.requested_reload_kyou(kyou)
         await flush()
 
-        expect(load_counter.count - before, '履歴が増えないイベントで無駄に引き直している').toBe(0)
+        expect(load_counter.count - before, '履歴が増えないイベントで無駄に取得し直している').toBe(0)
         expect(emitted, '中継自体は行うこと').toContain('requested_reload_kyou')
     })
 
@@ -182,6 +182,6 @@ describe('中継束の再読込条件', () => {
         view.crudRelayHandlers.updated_kyou(other.kyou)
         await flush()
 
-        expect(load_counter.count - before, '無関係な Kyou の更新で引き直している').toBe(0)
+        expect(load_counter.count - before, '無関係な Kyou の更新で取得し直している').toBe(0)
     })
 })

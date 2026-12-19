@@ -32,7 +32,7 @@
             <!--
                 出力先では隠す節（Kyou 単体では判定できない条件）。
                 **v-if ではなく v-show で隠すこと。** generate_query() が各節の
-                template ref から値を集めるので、v-if で落とすと null 参照になる。
+                template ref から値を集めるので、v-if で消すと null 参照になる。
                 線引きは kyou-local-insert.ts の can_decide_query_locally と同じ
             -->
             <div v-show="!application_config.for_export_kyou">
@@ -186,7 +186,7 @@ defineExpose({ generate_query, get_default_query })
     border-top: solid 2px #2672ed;
     z-index: 10000;
     border-radius: 0;
-    /* 保存済み検索条件FABをバーの上へはみ出させるため(v-cardの既定はhidden) */
+    /* 保存済み検索条件FABをバーの上へはみ出させるため(v-cardのデフォルトはhidden) */
     overflow: visible;
 }
 

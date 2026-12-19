@@ -12,8 +12,8 @@ import (
 // renderConfigHTML は設定画面のHTMLを返す。
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは fitbit 固有の文言と統計を
-// configview.Page へ写すだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
-// 設定の保存は gkill 本体の設定ダイアログが postMessage で肩代わりする（欄のキーは PostConfig が読むキーと同じ）。
+// configview.Page へ変換するだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
+// 設定の保存は gkill 本体の設定ダイアログが postMessage で代わりに行う（欄のキーは PostConfig が読むキーと同じ）。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) string {
 	lang := config.Language
 	page := configview.Page{
@@ -64,7 +64,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) s
 	return configview.Render(page)
 }
 
-// sourceProblemsNotice は走査で見つかった問題を警告にする。0件なら空。
+// sourceProblemsNotice はスキャンで見つかった問題を警告にする。0件なら空。
 // 問題の文は構築したときの言語（storeSourceProblems）。見出しだけ画面の言語で出す。
 func sourceProblemsNotice(lang string, problems []sourceProblemRow) configview.Notice {
 	if len(problems) == 0 {

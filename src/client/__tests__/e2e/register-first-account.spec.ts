@@ -14,7 +14,7 @@ test.describe('Register First Account Page', () => {
   })
 
   test('legacy /regist_first_account redirects to /register_first_account', async ({ page }) => {
-    // 旧パスはブックマークや古い資料から来る。reset_token を落とすと初回セットアップが通らない
+    // 旧パスはブックマークや古い資料から来る。reset_token が消えると初回セットアップが通らない
     await page.goto('/regist_first_account?reset_token=dummy_token', { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('#app', { timeout: 15000 })
     await expect(page).toHaveURL(/register_first_account/)

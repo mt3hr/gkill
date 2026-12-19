@@ -7,7 +7,7 @@
 // 読むのを止めた位置は文字の境目とは限らず、末尾に切れた多バイト文字が残る。
 // そのまま厳密デコードすると UTF-8 の判定が末尾の切れ端だけで失敗し、Shift_JIS / EUC-JP として
 // 読まれて全体が文字化けする（どれも外れれば置換文字が付く）。stream: true で渡すと
-// TextDecoder は末尾の未完の並びを次の入力待ちとして保留するので、切れ端だけが落ちる。
+// TextDecoder は末尾の途中で切れた文字を次の入力待ちとして保留するので、その切れ端だけが除かれる。
 export function detect_and_decode_text(bytes: Uint8Array, options: { truncated?: boolean } = {}): string {
     const decode_options = { stream: options.truncated === true }
     // BOM検出: UTF-8 / UTF-16LE / UTF-16BE

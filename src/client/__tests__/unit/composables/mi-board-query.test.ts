@@ -1,8 +1,8 @@
 /**
  * useMiBoardQuery のテスト。
- * サイドバーの板選択がフォーカス列の検索条件(find_kyou_query)に追随することを固定する。
- * 追随しないと最後にクリックした板名がサイドバーに残り続け、generate_query経由で
- * 別列の検索条件に混入する(板クリック後に「すべて」列で検索すると板名が化けるバグ)。
+ * サイドバーのボード選択がフォーカス列の検索条件(find_kyou_query)に追随することを固定する。
+ * 追随しないと最後にクリックしたボード名がサイドバーに残り続け、generate_query経由で
+ * 別列の検索条件に混入する(ボードクリック後に「すべて」列で検索するとボード名が変わってしまうバグ)。
  */
 import { vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
@@ -20,7 +20,7 @@ import type { MiBoardQueryProps } from '@/pages/views/mi-board-query-props'
 import type { MiBoardQueryEmits } from '@/pages/views/mi-board-query-emits'
 import type { MiBoardStructElementData } from '@/classes/datas/config/mi-board-struct-element-data'
 
-// 「すべて」の番兵キー。番兵はサイドバー（このコンポーザブル）だけが使い、
+// 「すべて」を表す特別なキー。この値はサイドバー（このコンポーザブル）だけが使い、
 // クエリ上は mi_board_name === null が「すべて」。use-mi-query-editor-sidebar.ts の
 // generate_query がこの値との比較で null へ戻すので、ここからずれてはいけない。
 // **ロケール非依存**であることが要件で、i18n の訳語にすると
@@ -30,7 +30,7 @@ const ALL_BOARD_SENTINEL = MI_ALL_BOARD_KEY
 function makeBoardQuery(board_name: string): FindKyouQuery {
   const query = new FindKyouQuery()
   query.query_id = 'query-'.concat(board_name)
-  // 非null=板絞り込みあり（use_mi_board_name フラグは全廃済み）
+  // 非null=ボード絞り込みあり（use_mi_board_name フラグは全廃済み）
   query.mi_board_name = board_name
   return query
 }
@@ -38,7 +38,7 @@ function makeBoardQuery(board_name: string): FindKyouQuery {
 function makeAllBoardQuery(): FindKyouQuery {
   const query = new FindKyouQuery()
   query.query_id = 'query-all'
-  // null=「すべて」（コンストラクタ既定のまま。明示は意図の表明）
+  // null=「すべて」（コンストラクタのデフォルト値のまま。明示は意図の表明）
   query.mi_board_name = null
   return query
 }
@@ -58,7 +58,7 @@ function makeBoardNode(board_name: string, children: Array<MiBoardStructElementD
 }
 
 // 保存済みの MI_BOARD_STRUCT と同じ形。
-// ルートは board_name が空・key が __root__ で、子は板のリーフだけ
+// ルートは board_name が空・key が __root__ で、子はボードのリーフだけ
 function makeBoardStruct(board_names: Array<string>): MiBoardStructElementData {
   const root = makeBoardNode('', board_names.map(board_name => makeBoardNode(board_name)))
   root.name = '__root__'
@@ -82,35 +82,35 @@ function createHarness(initial_query: FindKyouQuery, board_names: Array<string> 
 }
 
 describe('useMiBoardQuery', () => {
-  test('初期状態: 板絞り込みなしのクエリなら「すべて」の番兵になる', async () => {
+  test('初期状態: ボード絞り込みなしのクエリなら「すべて」を表す特別な値になる', async () => {
     const { composable } = createHarness(makeAllBoardQuery())
     await nextTick()
     expect(composable.get_board_name()).toBe(ALL_BOARD_SENTINEL)
   })
 
-  test('初期状態: 板絞り込みありのクエリなら板名になる', async () => {
+  test('初期状態: ボード絞り込みありのクエリならボード名になる', async () => {
     const { composable } = createHarness(makeBoardQuery('board-a'))
     await nextTick()
     expect(composable.get_board_name()).toBe('board-a')
   })
 
-  test('フォーカス列の切り替え(クエリ差し替え)に板名が追随する', async () => {
+  test('フォーカス列の切り替え(クエリ差し替え)にボード名が追随する', async () => {
     const { props, composable } = createHarness(makeBoardQuery('board-a'))
     await nextTick()
     expect(composable.get_board_name()).toBe('board-a')
 
-    // 板Aの列 → 「すべて」列にフォーカスが移った状況
+    // ボードAの列 → 「すべて」列にフォーカスが移った状況
     ;(props as { find_kyou_query: FindKyouQuery }).find_kyou_query = makeAllBoardQuery()
     await nextTick()
     expect(composable.get_board_name()).toBe(ALL_BOARD_SENTINEL)
 
-    // 「すべて」列 → 板Bの列
+    // 「すべて」列 → ボードBの列
     ;(props as { find_kyou_query: FindKyouQuery }).find_kyou_query = makeBoardQuery('board-b')
     await nextTick()
     expect(composable.get_board_name()).toBe('board-b')
   })
 
-  test('ユーザの板クリック(board_name直接代入)は次のフォーカス切り替えで上書きされる', async () => {
+  test('ユーザのボードクリック(board_name直接代入)は次のフォーカス切り替えで上書きされる', async () => {
     const { props, composable } = createHarness(makeAllBoardQuery())
     await nextTick()
 
@@ -123,7 +123,7 @@ describe('useMiBoardQuery', () => {
     await nextTick()
     expect(composable.get_board_name()).toBe('board-clicked')
 
-    // 別の列(すべて)へフォーカスすると板名は残らない
+    // 別の列(すべて)へフォーカスするとボード名は残らない
     ;(props as { find_kyou_query: FindKyouQuery }).find_kyou_query = makeAllBoardQuery()
     await nextTick()
     expect(composable.get_board_name()).toBe(ALL_BOARD_SENTINEL)
@@ -137,16 +137,16 @@ describe('useMiBoardQuery', () => {
 })
 
 /**
- * 板ツリーのクリック。
+ * ボードツリーのクリック。
  *
  * ルート行は folder_name='' で描いているので見た目は空白だが、
  * .tree_item の min-width:200px ぶんのクリック領域が残っていて、そこを押すと
  * use-foldable-struct.ts の click_group_by_user() が**自分自身の key(__root__)を含めて**
- * サブツリー全部の key を上げてくる。素通しすると `__root__` という名前の列と
- * 全板ぶんの列が一度に開いていた。
+ * サブツリー全部の key を上げてくる。そのまま通すと `__root__` という名前の列と
+ * 全ボードぶんの列が一度に開いていた。
  */
 describe('useMiBoardQuery onClickedItems', () => {
-  const BOARDS = ['すべて', 'Inbox', '板A', '板B']
+  const BOARDS = ['すべて', 'Inbox', 'ボードA', 'ボードB']
 
   function openedBoards(emits: MiBoardQueryEmits): Array<string> {
     return (emits as unknown as ReturnType<typeof vi.fn>).mock.calls
@@ -154,7 +154,7 @@ describe('useMiBoardQuery onClickedItems', () => {
       .map(call => call[1] as string)
   }
 
-  test('ルート行のクリックでは板を1つも開かない', async () => {
+  test('ルート行のクリックではボードを1つも開かない', async () => {
     const { emits, composable } = createHarness(makeAllBoardQuery(), BOARDS)
     await nextTick()
     ;(emits as unknown as ReturnType<typeof vi.fn>).mockClear()
@@ -170,7 +170,7 @@ describe('useMiBoardQuery onClickedItems', () => {
     expect(openedBoards(emits)).toStrictEqual([])
   })
 
-  test('__root__ は板として開かない', async () => {
+  test('__root__ はボードとして開かない', async () => {
     const { emits, composable } = createHarness(makeAllBoardQuery(), BOARDS)
     await nextTick()
     ;(emits as unknown as ReturnType<typeof vi.fn>).mockClear()
@@ -180,7 +180,7 @@ describe('useMiBoardQuery onClickedItems', () => {
     expect(openedBoards(emits)).toStrictEqual([])
   })
 
-  test('板のリーフをクリックするとその板だけ開く', async () => {
+  test('ボードのリーフをクリックするとそのボードだけ開く', async () => {
     const { emits, composable } = createHarness(makeAllBoardQuery(), BOARDS)
     await nextTick()
     ;(emits as unknown as ReturnType<typeof vi.fn>).mockClear()
@@ -191,19 +191,19 @@ describe('useMiBoardQuery onClickedItems', () => {
     expect(composable.get_board_name()).toBe('Inbox')
   })
 
-  // 板ツリーはいま平坦なのでフォルダはルートだけだが、
-  // フォルダを持てるようになってもフォルダ行のクリックで列が生えないこと
+  // ボードツリーはいま階層が無いのでフォルダはルートだけだが、
+  // フォルダを持てるようになってもフォルダ行のクリックで列が増えないこと
   test('フォルダ行のクリックでも何も開かない', async () => {
     const { props, emits, composable } = createHarness(makeAllBoardQuery(), ['Inbox'])
     const struct = (props as unknown as { application_config: { mi_board_struct: MiBoardStructElementData } })
       .application_config.mi_board_struct
-    struct.children?.push(makeBoardNode('フォルダ', [makeBoardNode('板C'), makeBoardNode('板D')]))
+    struct.children?.push(makeBoardNode('フォルダ', [makeBoardNode('ボードC'), makeBoardNode('ボードD')]))
     await nextTick()
     ;(emits as unknown as ReturnType<typeof vi.fn>).mockClear()
 
     composable.onClickedItems(
       new MouseEvent('click'),
-      ['フォルダ', '板C', '板D'],
+      ['フォルダ', 'ボードC', 'ボードD'],
       CheckState.checked,
       true,
     )
@@ -211,16 +211,16 @@ describe('useMiBoardQuery onClickedItems', () => {
     expect(openedBoards(emits)).toStrictEqual([])
   })
 
-  // 板を作った直後は append_not_found_mi_boards() がまだ拾えていないことがある。
-  // ここで落とすと「板をクリックしても何も起きない」(エラーも出ない)になる
-  test('ツリーにまだ無い板でもリーフのクリックなら開く', async () => {
+  // ボードを作った直後は append_not_found_mi_boards() がまだ取り込めていないことがある。
+  // ここで無視すると「ボードをクリックしても何も起きない」(エラーも出ない)になる
+  test('ツリーにまだ無いボードでもリーフのクリックなら開く', async () => {
     const { emits, composable } = createHarness(makeAllBoardQuery(), BOARDS)
     await nextTick()
     ;(emits as unknown as ReturnType<typeof vi.fn>).mockClear()
 
-    composable.onClickedItems(new MouseEvent('click'), ['作ったばかりの板'], CheckState.checked, true)
+    composable.onClickedItems(new MouseEvent('click'), ['作ったばかりのボード'], CheckState.checked, true)
 
-    expect(openedBoards(emits)).toStrictEqual(['作ったばかりの板'])
+    expect(openedBoards(emits)).toStrictEqual(['作ったばかりのボード'])
   })
 
   test('is_by_user が false なら何も開かない', async () => {

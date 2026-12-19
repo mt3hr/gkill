@@ -14,7 +14,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// cacheSchemaVersion はDDLの版。変えると下の表を作り直す。
+// cacheSchemaVersion はDDLのバージョン。変えると下の表を作り直す。
 const cacheSchemaVersion = "2"
 
 // cache はSQLite3のキャッシュ。
@@ -25,23 +25,23 @@ const cacheSchemaVersion = "2"
 // ファイル単位（path, mtime, size）の差分更新にしておけば、
 // 新しい月のファイルが増えてもその1本しか読まない。
 type cache struct {
-	// mu は db の遅延初期化だけを守る。**長い処理の間は握らない。**
+	// mu は db の遅延初期化だけを守る。**長い処理の間は保持しない。**
 	//
-	// かつては走査も読み取りもこれ1本で直列化していたが、それだと
-	// 走査(実データで数秒)のあいだ get_gps_logs が詰まる。
+	// かつてはスキャンも読み取りもこれ1つで順番待ちにしていたが、それだと
+	// スキャン(実データで数秒)のあいだ get_gps_logs が待たされる。
 	// SQLiteはWALで開いてあり *sql.DB 自体も並行安全なので、
-	// 走査中の読み取りは「そこまで取り込めたぶん」を返せばよい。
+	// スキャン中の読み取りは「そこまで取り込めたぶん」を返せばよい。
 	mu sync.Mutex
 
-	// scanMu は走査を1本に直列化する。読み取りはこれを待たない。
+	// scanMu はスキャンを同時に1つだけにする。読み取りはこれを待たない。
 	scanMu sync.Mutex
 
 	db *sql.DB
 
-	// refreshing はバックグラウンドの走査が走行中かを表す。二重起動を防ぐ。
+	// refreshing はバックグラウンドのスキャンが実行中かを表す。二重起動を防ぐ。
 	refreshing atomic.Bool
 
-	// refreshWG は走行中のバックグラウンド走査を数える。close が完了を待つためのもの。
+	// refreshWG は実行中のバックグラウンドスキャンを数える。close が完了を待つためのもの。
 	refreshWG sync.WaitGroup
 }
 
@@ -145,18 +145,18 @@ func (c *cache) setMeta(key string, value string) {
 	_, _ = c.db.Exec(`INSERT OR REPLACE INTO cache_meta(key,value) VALUES(?,?)`, key, value)
 }
 
-// refresh はソースを走査して、変化したファイルだけを読み直す。
+// refresh はソースをスキャンして、変化したファイルだけを読み直す。
 func (c *cache) refresh(pluginDir string, config pluginConfig) error {
-	// 走査どうしだけを直列化する。読み取りは待たせない
+	// スキャンどうしだけを1つずつ順に実行する。読み取りは待たせない
 	c.scanMu.Lock()
 	defer c.scanMu.Unlock()
 	return c.refreshLocked(pluginDir, config)
 }
 
-// kickRefresh はバックグラウンドの走査を1本だけ起こす。待たない。
+// kickRefresh はバックグラウンドのスキャンを1つだけ起動する。待たない。
 //
 // 呼び出し元はハンドラなので、ここでブロックしてはいけない。
-// 走査が終わるまでは「いまキャッシュにあるぶん」が返る。
+// スキャンが終わるまでは「いまキャッシュにあるぶん」が返る。
 func (c *cache) kickRefresh(pluginDir string, config pluginConfig) {
 	if !c.refreshing.CompareAndSwap(false, true) {
 		return
@@ -169,11 +169,11 @@ func (c *cache) kickRefresh(pluginDir string, config pluginConfig) {
 	})
 }
 
-// close はバックグラウンドの走査が終わるのを待ってからDBを閉じる。
+// close はバックグラウンドのスキャンが終わるのを待ってからDBを閉じる。
 //
-// 待たずに閉じると、走査goroutineが閉じたDBへ触って「database is closed」を
-// 吐き続けるうえ、SQLiteのWAL/SHMファイルの再作成がテストの TempDir 削除と競合して
-// 「directory not empty」で落ちる（CI の TestCache_DedupesAcrossDuplicatedRows で実測）。
+// 待たずに閉じると、スキャンgoroutineが閉じたDBへ触って「database is closed」を
+// 出し続けるうえ、SQLiteのWAL/SHMファイルの再作成がテストの TempDir 削除と競合して
+// 「directory not empty」で失敗する（CI の TestCache_DedupesAcrossDuplicatedRows で実測）。
 // 本番のプラグインプロセスは終了時にOSへ返すだけなので通っていないが、
 // 停止手順としてはこちらが正しい形。
 func (c *cache) close() error {
@@ -208,7 +208,7 @@ func (c *cache) refreshLocked(pluginDir string, config pluginConfig) error {
 	// Takeout は書き出し時刻を全エントリに同じ値で入れるので、
 	// 中身が変わってもエントリの更新時刻は動かない。
 	//
-	// 変化していないエントリは形式を判定し直さない。これが無いと走査のたびに
+	// 変化していないエントリは形式を判定し直さない。これが無いとスキャンのたびに
 	// 全エントリの先頭64KBを伸長することになり、実データでは1分以上かかる。
 	changed := []sdk.SourceEntry{}
 	formats := map[string]string{}
@@ -220,7 +220,7 @@ func (c *cache) refreshLocked(pluginDir string, config pluginConfig) error {
 			continue
 		}
 		// 位置情報ではないと分かったエントリも formats に空で入れる。
-		// file_cache に覚えておけば次の走査で先頭を読み直さずに済む
+		// file_cache に覚えておけば次のスキャンで先頭を読み直さずに済む
 		// （Takeout には位置情報ではない .json が数千ある）。
 		formats[entry.Path] = detectFormat(entry)
 		changed = append(changed, entry)
@@ -261,7 +261,7 @@ func (c *cache) refreshLocked(pluginDir string, config pluginConfig) error {
 		parseError := ""
 		points := []rawPoint{}
 		// Format が空のファイルは「位置情報ではない」と分かったもの。
-		// 点は無いが file_cache には残して、次の走査で先頭を読み直さないようにする。
+		// 点は無いが file_cache には残して、次のスキャンで先頭を読み直さないようにする。
 		if isSupportedFormat(file.Format) {
 			parsed, err := parseByFormat(file.Format, entry)
 			if err != nil {
@@ -271,7 +271,7 @@ func (c *cache) refreshLocked(pluginDir string, config pluginConfig) error {
 			}
 		}
 
-		// フィルタは読み出し時に効かせるので、ここでは全部入れる。
+		// フィルタは読み出し時に掛けるので、ここでは全部入れる。
 		// こうしておくと設定を変えても再パースが要らない。
 		for _, point := range points {
 			if _, err := tx.Exec(`
@@ -299,14 +299,14 @@ VALUES(?,?,?,?,?,?,?)`,
 	return scanErr
 }
 
-// storeSourceInfo は走査で見つかった書き出しと問題を設定画面へ渡すために書き残す。
+// storeSourceInfo はスキャンで見つかった書き出しと問題を設定画面へ渡すために書き残す。
 //
 // 設定画面のハンドラでZIPを開き直すわけにはいかない（数十ミリ秒で返す必要がある）ので、
-// バックグラウンドで走査したときの結果をここに置いておく。
+// バックグラウンドでスキャンしたときの結果をここに置いておく。
 //
-// 問題の文（Message）は走査したときの言語なので、その言語も source_problems_language に置く。
-// 設定画面の言語と違えば文を出さない（renderConfigHTML）。走査のたびに書き直すので、
-// 言語を変えた次の走査で新しい言語の文に揃う。点には言葉が無いので、ほかに作り直すものは無い。
+// 問題の文（Message）はスキャンしたときの言語なので、その言語も source_problems_language に置く。
+// 設定画面の言語と違えば文を出さない（renderConfigHTML）。スキャンのたびに書き直すので、
+// 言語を変えた次のスキャンで新しい言語の文に揃う。点には言葉が無いので、ほかに作り直すものは無い。
 func (c *cache) storeSourceInfo(lang string, exports []sdk.ExportInfo, problems []sdk.SourceProblem) {
 	exportRows := make([]exportRow, 0, len(exports))
 	for _, export := range exports {
@@ -377,14 +377,14 @@ func (c *cache) loadFileCache() (map[string]scannedFile, error) {
 // 実データでは、ワークアウトのトラックが Fitbit App と Pixel Watch 2 の
 // 2重に書き出されており、行数の約半分の点数になる。
 func (c *cache) GetGPSLogs(pluginDir string, config pluginConfig, q sdk.GPSLogQuery) (sdk.GPSLogPage, error) {
-	// 走査はバックグラウンドに投げて、ここでは待たない。
+	// スキャンはバックグラウンドに投げて、ここでは待たない。
 	//
-	// Takeout 全体の初回走査は実測1分を超える（数千ファイルの先頭を読むため）。
-	// gkill のハンドラは1呼び出し30秒・死活確認は5秒で打ち切られ、
-	// 超えるとプロセスごと殺されるので、同期でやると必ず殺される。
+	// Takeout 全体の初回スキャンは実測1分を超える（数千ファイルの先頭を読むため）。
+	// gkill のハンドラは1呼び出し30秒・動作確認は5秒で打ち切られ、
+	// 超えるとプロセスごと強制終了されるので、同期でやると必ず強制終了される。
 	c.kickRefresh(pluginDir, config)
 
-	// 走査を待たない。取り込めたぶんだけを返す
+	// スキャンを待たない。取り込めたぶんだけを返す
 	if err := c.openDB(pluginDir); err != nil {
 		return sdk.GPSLogPage{GPSLogs: []sdk.GPSLog{}}, nil
 	}
@@ -471,7 +471,7 @@ func (c *cache) GetGPSLogs(pluginDir string, config pluginConfig, q sdk.GPSLogQu
 
 // Stats は設定画面に出す統計を返す。
 func (c *cache) Stats(pluginDir string, config pluginConfig) cacheStats {
-	// 走査を待たない。進捗を出すのが仕事なので、むしろ走査中こそ返る必要がある
+	// スキャンを待たない。進捗を出すのが仕事なので、むしろスキャン中こそ返る必要がある
 
 	stats := cacheStats{
 		FileCountByFormat: map[string]int{},

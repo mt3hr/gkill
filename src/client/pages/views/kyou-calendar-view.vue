@@ -22,7 +22,7 @@
                 {{ i18n.global.t('KYOU_CALENDAR_TODAY_TITLE') }}
             </v-btn>
             <v-spacer />
-            <!-- メニューの z-index は日付ピッカーと同じく上げる。既定の 2000 のままだと
+            <!-- メニューの z-index は日付ピッカーと同じく上げる。デフォルトの 2000 のままだと
                  rykv の列の中では開いても表の下に隠れて見えない -->
             <v-select v-model="view_type" :items="view_type_items" density="compact" variant="outlined"
                 hide-details class="kyou_calendar_view_type_select" :menu-props="{ zIndex: 3000 }" />
@@ -63,7 +63,7 @@
                     </div>
                 </template>
 
-                <!-- 週・日表示: 期間を持たない記録はその時刻にチップで置く。ブロックとは別の右の帯に積む -->
+                <!-- 週・日表示: 期間を持たない記録はその時刻にチップで置く。ブロックとは別の右側の列に縦に並べる -->
                 <template v-slot:day-body="{ date }">
                     <div class="kyou_calendar_points">
                         <template v-for="point_slot in point_slots_of(date)" :key="point_slot.key">
@@ -180,9 +180,9 @@ const {
 }
 
 /* 件数表示（kyou-count-calendar.vue / mi-kyou-count-calendar.vue）は非スコープの CSS で
-   .v-calendar-weekly の高さを 430px・見出しを 300px に固定している。どちらも件数表示の器
-   （.kyou_count_calendar_counts）の中へ閉じ込めてあるが、ほかの画面が同じ形の全体向けの規則を
-   足したときに巻き込まれないよう、こちらでも詳細度を1つ上げて打ち消しておく */
+   .v-calendar-weekly の高さを 430px・見出しを 300px に固定している。どちらも件数表示の外枠
+   （.kyou_count_calendar_counts）の中だけに適用してあるが、ほかの画面が同じ形の全体向けの規則を
+   足したときに影響を受けないよう、こちらでも詳細度を1つ上げて打ち消しておく */
 .kyou_calendar_body :deep(.v-calendar) {
     height: 100%;
 }
@@ -203,7 +203,7 @@ const {
     text-align: left;
 }
 
-/* 週・日表示のブロック（TimeIs・Mi）は左の帯、点の記録のチップは右の帯に分ける */
+/* 週・日表示のブロック（TimeIs・Mi）は左側の列、点の記録のチップは右側の列に分ける */
 .kyou_calendar_body :deep(.v-event-timed-container) {
     margin-right: 36%;
 }

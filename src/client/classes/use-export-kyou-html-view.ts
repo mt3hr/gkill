@@ -17,7 +17,7 @@ import { save_as } from '@/classes/save-as'
  * 画面を HTML へ出力するダイアログの中身。
  *
  * 出力した HTML は通信をしない（地図だけ例外）。
- * 何を焼き込むかはここで選び、組み立てはサーバ（/api/export_kyou_html）が行う。
+ * 何を埋め込むかはここで選び、組み立てはサーバ（/api/export_kyou_html）が行う。
  */
 export function useExportKyouHTMLView(options: {
     props: ExportKyouHTMLViewProps,
@@ -39,7 +39,7 @@ export function useExportKyouHTMLView(options: {
 
     // 「画面」の節の集計（Dnote）とマップは rykv にしか無い。選べるかは screen から決め、
     // 別のフラグで渡さない（screen と食い違う組み合わせを作れてしまう。ADR-0418）。
-    // **選べないときは false 固定で送る** —— 選べないものを要求に載せると、焼き込みの印と中身が食い違う
+    // **選べないときは false 固定で送る** —— 選べないものを要求に入れると、埋め込みデータのフラグと中身が食い違う
     const can_choose_dnote: ComputedRef<boolean> = computed(() => props.screen === 'rykv')
     const can_choose_map: ComputedRef<boolean> = computed(() => props.screen === 'rykv')
 
@@ -50,20 +50,20 @@ export function useExportKyouHTMLView(options: {
     const include_sidebar: Ref<boolean> = ref(false)
 
     const media_mode: Ref<ExportMediaMode> = ref('thumbnail')
-    // 予算は MB で持つ（入力欄がそのまま使う）。送るときにバイトへ直す
+    // サイズの上限は MB で持つ（入力欄がそのまま使う）。送るときにバイトへ直す
     const media_budget_mb: Ref<number> = ref(EXPORT_DEFAULT_MEDIA_BUDGET_BYTES / 1024 / 1024)
     const media_item_limit_mb: Ref<number> = ref(EXPORT_DEFAULT_MEDIA_ITEM_LIMIT_BYTES / 1024 / 1024)
     const output_format: Ref<ExportOutputFormat> = ref('single')
 
     const is_exporting: Ref<boolean> = ref(false)
-    // 出力中の要求。キャンセルで中断するために握っておく
+    // 出力中の要求。キャンセルで中断するために保持しておく
     let abort_controller: AbortController | null = null
 
     // ── Computed ──
     const has_focused_column: ComputedRef<boolean> = computed(() =>
         props.focused_column_index >= 0 && props.focused_column_index < props.columns.length)
 
-    // 「対象」の文言は画面で変わる（rykv は列、mi は板）。
+    // 「対象」の文言は画面で変わる（rykv は列、mi はボード）。
     // i18n キーを返すだけにして、テンプレート側で t() を通す
     const target_all_label_key: ComputedRef<string> = computed(() =>
         props.screen === 'mi' ? 'EXPORT_TARGET_ALL_BOARDS' : 'EXPORT_TARGET_ALL_COLUMNS')
@@ -83,7 +83,7 @@ export function useExportKyouHTMLView(options: {
     // ── Watchers ──
     // **disabled にするだけでは足りない。** 先に同名フォルダを選んでから
     // 「埋め込まない」へ変えると、選択済みの 'sidecar' が送信まで残り、
-    // 中身の無いフォルダを作ろうとしてサーバに弾かれる。ref も戻す
+    // 中身の無いフォルダを作ろうとしてサーバに拒否される。ref も戻す
     watch(media_mode, () => {
         if (media_mode.value === 'none' && output_format.value === 'sidecar') {
             output_format.value = 'single'
@@ -91,13 +91,13 @@ export function useExportKyouHTMLView(options: {
     })
 
     // 出力中かをダイアログへ伝える。ダイアログはこれが立っている間、閉じない。
-    // **同期で伝えること。** 既定の遅延 flush だと、倒してから実際に伝わるまでの
+    // **同期で伝えること。** デフォルトの遅延 flush だと、値を false にしてから実際に伝わるまでの
     // 1tick のあいだダイアログ側が「まだ出力中」のままで、その隙に来た
-    // × ・ Esc ・ ブラウザバックが弾かれる（出力はもう終わっているのに閉じられない）
+    // × ・ Esc ・ ブラウザバックが効かない（出力はもう終わっているのに閉じられない）
     watch(is_exporting, () => emits('changed_is_exporting', is_exporting.value), { flush: 'sync' })
 
     // ── Methods ──
-    /** MB の入力をバイトへ。空・NaN・0 以下は既定へ倒す */
+    /** MB の入力をバイトへ。空・NaN・0 以下はデフォルトとして扱う */
     function to_budget_bytes(mb: number, fallback_bytes: number): number {
         if (!Number.isFinite(mb) || mb <= 0) {
             return fallback_bytes
@@ -116,7 +116,7 @@ export function useExportKyouHTMLView(options: {
         req.include_attached_timeiss = include_timeiss.value
         req.include_gps_log = include_gps_log.value
         req.include_plugin_content = include_plugin_content.value
-        // 焼き込みの印。出力先のページがこれを見てマウント先を選ぶ
+        // 埋め込みデータのフラグ。出力先のページがこれを見てマウント先を選ぶ
         req.screen = props.screen
         // 選べない画面は false 固定で送る。ref をそのまま送ると、
         // props が後から変わったときに「選べないのに true」が漏れる
@@ -124,7 +124,7 @@ export function useExportKyouHTMLView(options: {
         req.include_map = can_choose_map.value && include_map.value
         req.include_sidebar = include_sidebar.value
         req.media_mode = media_mode.value
-        // 入力が空や 0 以下なら既定に任せる（サーバ側も 0 以下を既定へ倒す）
+        // 入力が空や 0 以下ならデフォルトに任せる（サーバ側も 0 以下をデフォルトとして扱う）
         req.media_budget_bytes = to_budget_bytes(media_budget_mb.value, EXPORT_DEFAULT_MEDIA_BUDGET_BYTES)
         req.media_item_limit_bytes = to_budget_bytes(media_item_limit_mb.value, EXPORT_DEFAULT_MEDIA_ITEM_LIMIT_BYTES)
         req.output_format = output_format.value
@@ -138,7 +138,7 @@ export function useExportKyouHTMLView(options: {
         is_exporting.value = true
         const req = build_request()
         abort_controller = req.abort_controller
-        // 保存まで済んだか。**閉じるよう頼むのは出力中を倒したあと**にするために持つ
+        // 保存まで済んだか。**閉じるよう頼むのは出力中のフラグを false にしたあと**にするために持つ
         let exported = false
         try {
             const res = await props.gkill_api.export_kyou_html(req)
@@ -150,10 +150,10 @@ export function useExportKyouHTMLView(options: {
                 emits('received_errors', res.errors)
                 return
             }
-            // **警告は必ず出す。** 予算に収まらなかったメディアや読めなかったファイルは
-            // ここでしか伝わらず、黙っていると「画像が出ない」としか見えない。
-            // サーバが成功の知らせと並べて warning のメッセージ（MSG000096）で返すので、
-            // そのまま流せばフィードが閉じるまで残す
+            // **警告は必ず出す。** サイズの上限に収まらなかったメディアや読めなかったファイルは
+            // ここでしか伝わらず、何も表示しないと「画像が出ない」としか見えない。
+            // サーバが成功の通知と並べて warning のメッセージ（MSG000096）で返すので、
+            // そのまま渡せばフィードが閉じるまで残す
             const messages = res.messages ?? []
             if (messages.length !== 0) {
                 emits('received_messages', messages)
@@ -170,8 +170,8 @@ export function useExportKyouHTMLView(options: {
             abort_controller = null
             is_exporting.value = false
         }
-        // **閉じるよう頼むのは出力中を倒してから。** 倒す前に頼むと、
-        // ダイアログ自身の「出力中は閉じない」ガードに弾かれて、
+        // **閉じるよう頼むのは出力中のフラグを false にしてから。** その前に頼むと、
+        // ダイアログ自身の「出力中は閉じない」判定で止められて、
         // 保存は済んでいるのにダイアログだけ開いたまま残る
         if (exported) {
             emits('requested_close_dialog')

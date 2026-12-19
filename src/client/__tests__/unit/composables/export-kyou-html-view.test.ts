@@ -1,7 +1,7 @@
 /**
  * 「HTML で出力」ダイアログの中身。
  *
- * ここで選んだものがそのまま出力 HTML の中身になる。既定値と、
+ * ここで選んだものがそのまま出力 HTML の中身になる。デフォルト値と、
  * 「メディアを埋め込まない」と「同名フォルダ」の組み合わせを止めるところを固定する。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -56,7 +56,7 @@ function make_props(customize?: (props: ExportKyouHTMLViewProps) => void): {
         gkill_api: { export_kyou_html } as unknown as GkillAPI,
         columns: [make_query('q1'), make_query('q2'), make_query('q3')],
         focused_column_index: 1,
-        // rykv の既定（集計とマップを選べる）。mi のケースは customize で上書きする
+        // rykv のデフォルト（集計とマップを選べる）。mi のケースは customize で上書きする
         screen: 'rykv',
     } as ExportKyouHTMLViewProps
     if (customize) {
@@ -77,8 +77,8 @@ beforeEach(() => {
     saved_files.length = 0
 })
 
-describe('useExportKyouHTMLView の既定値', () => {
-    it('計画どおりの既定で開く', () => {
+describe('useExportKyouHTMLView のデフォルト値', () => {
+    it('計画どおりのデフォルトで開く', () => {
         const { props } = make_props()
         const { emits } = make_emits()
         const view = useExportKyouHTMLView({ props, emits })
@@ -88,10 +88,10 @@ describe('useExportKyouHTMLView の既定値', () => {
         expect(view.include_notifications.value).toBe(true)
         expect(view.include_timeiss.value).toBe(true)
         expect(view.include_gps_log.value).toBe(true)
-        expect(view.include_plugin_content.value, 'プラグインの本文は既定で入れない').toBe(false)
+        expect(view.include_plugin_content.value, 'プラグインの本文はデフォルトで入れない').toBe(false)
         expect(view.include_dnote.value).toBe(true)
         expect(view.include_map.value).toBe(true)
-        expect(view.include_sidebar.value, 'サイドバーは既定で出さない').toBe(false)
+        expect(view.include_sidebar.value, 'サイドバーはデフォルトで出さない').toBe(false)
         expect(view.media_mode.value).toBe('thumbnail')
         expect(view.output_format.value).toBe('single')
     })
@@ -124,7 +124,7 @@ describe('メディアを埋め込まないと同名フォルダは選べない'
 })
 
 describe('出力する列', () => {
-    it('既定では表示中のすべての列', () => {
+    it('デフォルトでは表示中のすべての列', () => {
         const { props } = make_props()
         const { emits } = make_emits()
         const view = useExportKyouHTMLView({ props, emits })
@@ -174,10 +174,10 @@ describe('出力の受け取り', () => {
         expect(view.is_exporting.value, '出力中のままになっている').toBe(false)
     })
 
-    it('出力中を倒してから閉じるよう頼む', async () => {
+    it('出力中のフラグを false にしてから閉じるよう頼む', async () => {
         // ダイアログは「出力中は閉じない」ガードを持っている（× も Escape も戻るも止める）。
-        // 倒す前に閉じるよう頼むと自分のガードに弾かれ、保存は済んでいるのに
-        // ダイアログだけ開いたまま残る。順序は型でもレンダリングでも落ちないので、ここで固定する
+        // false にする前に閉じるよう頼むと自分のガードに弾かれ、保存は済んでいるのに
+        // ダイアログだけ開いたまま残る。順序は型検査でもレンダリングでも失敗しないので、ここで固定する
         const { props } = make_props()
         const { emits, calls } = make_emits()
         const view = useExportKyouHTMLView({ props, emits })
@@ -190,7 +190,7 @@ describe('出力の受け取り', () => {
         expect(close_at, '閉じるよう頼んでいない').toBeGreaterThanOrEqual(0)
         expect(
             exporting_false_at,
-            '出力中を倒す前に閉じるよう頼んでいる（ダイアログ自身のガードに弾かれて開いたまま残る）',
+            '出力中のフラグを false にする前に閉じるよう頼んでいる（ダイアログ自身のガードに弾かれて開いたまま残る）',
         ).toBeLessThan(close_at)
     })
 
@@ -226,7 +226,7 @@ describe('出力の受け取り', () => {
         expect(view.is_exporting.value).toBe(false)
     })
 
-    it('出力中は二重に投げない', async () => {
+    it('出力中は二重に送らない', async () => {
         const { props, export_kyou_html } = make_props()
         let resolve_response: (() => void) | null = null
         export_kyou_html.mockImplementation(() => new Promise(resolve => {
@@ -237,7 +237,7 @@ describe('出力の受け取り', () => {
 
         const first = view.export_html()
         await view.export_html()
-        expect(export_kyou_html, '出力中にもう1本投げている').toHaveBeenCalledTimes(1)
+        expect(export_kyou_html, '出力中にもう1本送っている').toHaveBeenCalledTimes(1)
 
         resolve_response!()
         await first
@@ -245,15 +245,15 @@ describe('出力の受け取り', () => {
 })
 
 // 画面ごとに選べるものが違う。**ビューの中で画面を判定せず、
-// ホストするラッパがリテラルで渡す**（ADR-0420）ので、ここでは props を直接組んで検す。
+// ホストするラッパがリテラルで渡す**（ADR-0420）ので、ここでは props を直接組んで確かめる。
 // 選べない区画を「欄を disabled にする」だけで済ませると、選択済みの値が
-// 送信まで残って「焼き込みの印と中身が食い違う」になるので、要求の値まで見る。
+// 送信まで残って「埋め込みデータのフラグと中身が食い違う」になるので、要求の値まで見る。
 describe('出力する画面', () => {
     it('rykv は screen を rykv として送り、集計とマップを選べる', async () => {
         const { props, export_kyou_html } = make_props()
         const view = useExportKyouHTMLView({ props, emits: make_emits().emits })
-        expect(view.include_dnote.value, 'rykv は集計を既定で入れる').toBe(true)
-        expect(view.include_map.value, 'rykv はマップを既定で入れる').toBe(true)
+        expect(view.include_dnote.value, 'rykv は集計をデフォルトで入れる').toBe(true)
+        expect(view.include_map.value, 'rykv はマップをデフォルトで入れる').toBe(true)
 
         await view.export_html()
         const req = export_kyou_html.mock.calls[0][0] as ExportKyouHTMLRequest
@@ -292,7 +292,7 @@ describe('出力する画面', () => {
         expect(req.include_map, '選べないマップが要求に漏れている').toBe(false)
     })
 
-    it('「対象」の文言は画面で変わる（rykv は列、mi は板）', () => {
+    it('「対象」の文言は画面で変わる（rykv は列、mi はボード）', () => {
         const rykv = useExportKyouHTMLView({ props: make_props().props, emits: make_emits().emits })
         expect(rykv.target_all_label_key.value).toBe('EXPORT_TARGET_ALL_COLUMNS')
         expect(rykv.target_focused_label_key.value).toBe('EXPORT_TARGET_FOCUSED_COLUMN')
@@ -310,7 +310,7 @@ describe('出力する画面', () => {
         export_kyou_html.mockResolvedValueOnce(make_response(r => {
             const warning = new GkillMessage()
             warning.message_code = 'MSG000096'
-            warning.message = '予算に収まらないため 1 件のメディア・添付ファイルを含めませんでした'
+            warning.message = '合計サイズの上限を超えるため 1 件のメディア・添付ファイルを含めませんでした'
             warning.level = 'warning'
             r.partial = true
             r.messages = [warning]
@@ -324,7 +324,7 @@ describe('出力する画面', () => {
             .flatMap(c => c.args[0] as Array<{ level?: string, message: string }>)
         const warnings = messages.filter(m => m.level === 'warning')
         expect(warnings).toHaveLength(1)
-        expect(warnings[0].message).toContain('予算に収まらないため')
+        expect(warnings[0].message).toContain('合計サイズの上限を超えるため')
         expect((warnings[0] as { message_code?: string }).message_code).toBe('MSG000096')
     })
 
@@ -352,7 +352,7 @@ describe('出力する画面', () => {
         await running
     })
 
-    it('予算に 0 や NaN が入ったときはクライアント既定値へフォールバックして送る', async () => {
+    it('サイズの上限に 0 や NaN が入ったときはクライアントのデフォルト値へフォールバックして送る', async () => {
         const { props, export_kyou_html } = make_props()
         const view = useExportKyouHTMLView({ props, emits: make_emits().emits })
         view.media_budget_mb.value = Number.NaN

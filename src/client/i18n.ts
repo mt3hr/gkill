@@ -12,7 +12,7 @@ export function is_supported_locale(locale: string): locale is SupportedLocale {
 // ja のみ静的に持ち、他言語は使うときに動的importする。
 // 7言語すべて同梱すると352KB分がmain chunkにインライン展開されてしまうため。
 // fallbackLocale が ja なので、未ロードのキーは日本語で表示される。
-// 型は全ロケール分を宣言しておく (実体は set_locale が後から流し込む)
+// 型は全ロケール分を宣言しておく (中身は set_locale が後から読み込む)
 const messages: Partial<Record<SupportedLocale, typeof ja>> = { ja }
 
 export const i18n = createI18n({
@@ -24,8 +24,8 @@ export const i18n = createI18n({
 })
 
 // Vite が JS チャンク (/assets/<locale>-<hash>.js) に変換する。
-// サーバ側の静的アセット判定 (utils.go) が /assets/ prefix で拾えるよう、
-// 素の .json を fetch する形にはしないこと。
+// サーバ側の静的アセット判定 (utils.go) が /assets/ prefix で見分けられるよう、
+// .json をそのまま fetch する形にはしないこと。
 // import(`../locales/${locale}.json`) のようなテンプレート形式にすると
 // 静的importしている ja の分までチャンクが二重に生成されるため、明示的に列挙する
 const locale_loaders: Record<Exclude<SupportedLocale, 'ja'>, () => Promise<{ default: typeof ja }>> = {

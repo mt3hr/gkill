@@ -26,7 +26,7 @@ export function useLoginView(options: {
     const user_id: Ref<string> = ref(read_user_id_from_query())
     const password: Ref<string> = ref("")
     // ログインの問い合わせ中（自動ログインを含む）。成功したら画面を移るまで立てたままにする（移る前に欄が使える状態へ戻ると、
-    // 入ったのか入れなかったのかが分からない）。失敗したら倒して、手で入れるようにする
+    // 入ったのか入れなかったのかが分からない）。失敗したら false に戻して、手動で入れるようにする
     const is_logging_in: Ref<boolean> = ref(false)
 
     const app_content_height_px = computed(() => props.app_content_height + 'px')
@@ -62,7 +62,7 @@ export function useLoginView(options: {
     }
 
     // try_local_auto_login は、同じ PC から開いたログイン画面で自動ログインを問い合わせる（ADR-0715）。
-    // サーバが「印のある一般の利用者がちょうど1人」と答えたときだけ入る。明示的にログアウトしたブラウザでは問い合わせない
+    // サーバが「この設定が有効な一般の利用者がちょうど1人」と答えたときだけ入る。明示的にログアウトしたブラウザでは問い合わせない
     // （しないとログアウトした直後にまた入ってしまい、別の利用者へ切り替えられない）。失敗しても画面は出したままにする。
     async function try_local_auto_login(): Promise<void> {
         if (has_explicit_logout_mark()) {
@@ -111,8 +111,8 @@ export function useLoginView(options: {
                 emits('received_errors', errors)
                 return false
             }
-            // パスワード欄は空でも送る。「同じ PC ならパスワード不要」の印のある利用者は、同じ PC からなら空で入れる（ADR-0715）。
-            // 印が無い・同じ PC でないときは、サーバが「ユーザIDかパスワードが違う」と答える
+            // パスワード欄は空でも送る。「同じ PC ならパスワード不要」の設定が有効な利用者は、同じ PC からなら空で入れる（ADR-0715）。
+            // 設定が無効・同じ PC でないときは、サーバが「ユーザIDかパスワードが違う」と答える
 
             is_logging_in.value = true
 
@@ -135,13 +135,13 @@ export function useLoginView(options: {
                 emits('received_messages', res.messages)
             }
 
-            // 手でログインできたので「明示的にログアウトした」印を消す（次からまた自動ログインを試す）
+            // 手動でログインできたので「明示的にログアウトした」フラグを消す（次からまた自動ログインを試す）
             clear_explicit_logout_mark()
             emits('successed_login', res.session_id)
             return true
         } catch (e) {
             // TLSの場合、サーバ証明書が入っていないとログインできない。
-            // 実体は設定条件であって不具合ではないので warn。
+            // 実際は設定の条件によるもので不具合ではないので warn。
             console.warn('[login] request failed (certificate may be missing):', e)
             const error = new GkillError()
             error.error_code = GkillErrorCodes.required_certificate

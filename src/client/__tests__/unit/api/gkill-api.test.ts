@@ -41,10 +41,10 @@ describe('GkillAPI', () => {
   // エンドポイントのURLとHTTPメソッドは TypeScript 側(gkill-api.ts)と Go 側
   // (gkill_server_api_address.go の apiRoutes 表)で独立に書かれている。
   // 片方だけリネームするとビルドも type-check も通り、実行して 404 になって初めて気付く。
-  // Go 側の表を正本として、両者の集合を突き合わせて防ぐ（ADR-0709）。
+  // Go 側の表を基準にして、両者の集合を比較して防ぐ（ADR-0709）。
   //
   // かつては Go 側もアドレス定義と serve.go の登録が別々で、「定義はあるが未登録」の
-  // 残骸（get_kftl_template / get_gkill_info）が TS 側にも揃って残り、この突き合わせを
+  // 使われない定義（get_kftl_template / get_gkill_info）が TS 側にも揃って残り、この比較を
   // 通り抜けていた。表は登録そのものなので、表に載っている = 実行時に応答する。
   //
   // 「login_address は /api/login である」といった個別テストは定数の言い換えでしかなく、
@@ -53,7 +53,7 @@ describe('GkillAPI', () => {
     const GO_ROUTES_FILE = 'src/server/gkill/api/gkill_server_api/gkill_server_api_address.go'
     const TS_API_FILE = 'src/client/classes/api/gkill-api.ts'
 
-    // Webクライアント以外から叩かれるため gkill-api.ts に無いのが正しいアドレス。
+    // Webクライアント以外から呼び出されるため gkill-api.ts に無いのが正しいアドレス。
     const NON_WEB_CLIENT_ADDRESSES = [
       '/api/get_kyous_mcp', // MCPサーバ専用
       '/api/get_rep_infos_mcp', // MCPサーバ専用
@@ -64,7 +64,7 @@ describe('GkillAPI', () => {
     ]
 
     // Go の表の1行 `{Path: "/api/login", Method: "POST", Auth: ..., Body: ..., Handler: g.HandleLogin},`
-    // からパスとメソッドを読む。書式は gkill_server_api_address.go の冒頭コメントで契約している。
+    // からパスとメソッドを読む。書式は gkill_server_api_address.go の冒頭コメントで決めている。
     function goRoutes(): Map<string, string> {
       const source = readFileSync(GO_ROUTES_FILE, 'utf8')
       const routes = new Map<string, string>()
@@ -106,7 +106,7 @@ describe('GkillAPI', () => {
       const go = goRoutes()
       const missingInGo = [...clientRoutes().keys()].filter((address) => !go.has(address))
 
-      expect(missingInGo, 'クライアントが叩くのにサーバが登録していないアドレス（404になる）').toEqual([])
+      expect(missingInGo, 'クライアントが呼び出すのにサーバが登録していないアドレス（404になる）').toEqual([])
     })
 
     test('Goの表のアドレスがすべてクライアントにも存在する', () => {
@@ -118,7 +118,7 @@ describe('GkillAPI', () => {
       expect(missingInClient, 'サーバが登録しているのにクライアントが持っていないアドレス').toEqual([])
     })
 
-    // 許容リストの腐り防止。サーバ側のルートが消えたら、リストも更新する必要がある。
+    // 許容リストが古いまま残るのを防ぐ。サーバ側のルートが消えたら、リストも更新する必要がある。
     test('Webクライアント以外向けの許容リストが実在するアドレスだけを指している', () => {
       const go = goRoutes()
       const stale = NON_WEB_CLIENT_ADDRESSES.filter((address) => !go.has(address))
@@ -153,11 +153,11 @@ describe('GkillAPI', () => {
     })
 
     // gkill_fetch(this.X_address, { 'method': this.Y_method ... }) の X と Y が同じであること。
-    // 別のメソッドをコピーして address だけ直した、を拾う（型は両方 string なので TS は通る）。
-    test('gkill_fetch の address と method の配線が同じエンドポイントを指す', () => {
+    // 別のメソッドをコピーして address だけ直した、を検出する（型は両方 string なので TS は通る）。
+    test('gkill_fetch の address と method の指定が同じエンドポイントを指す', () => {
       const source = readFileSync(TS_API_FILE, 'utf8')
       const wired = [...source.matchAll(/gkill_fetch\(this\.(\w+)_address,\s*\{\s*'method':\s*this\.(\w+)_method/g)]
-      expect(wired.length, '配線の抽出が0件（正規表現が実装の書き方とズレている）').toBeGreaterThan(80)
+      expect(wired.length, '指定の抽出が0件（正規表現が実装の書き方とズレている）').toBeGreaterThan(80)
 
       const crossed = wired.filter((m) => m[1] !== m[2]).map((m) => `${m[1]}_address × ${m[2]}_method`)
       expect(crossed, 'address と method が別のエンドポイントを指している').toEqual([])
@@ -220,13 +220,13 @@ describe('GkillAPI', () => {
     })
   })
 
-  // fetch が返すのはメソッドを持たない生のオブジェクト。
+  // fetch が返すのはメソッドを持たないただのオブジェクト。
   // 受け取り側(useServerConfigView)は clone() を呼ぶので、ここで詰め直しておかないと
-  // TypeError が nextTick の中で握り潰され、設定画面が既定値の空フォームになる。
+  // TypeError が nextTick の中で無視され、設定画面がデフォルト値の空フォームになる。
   describe('get_server_configs response hydration', () => {
     const originalFetch = globalThis.fetch
 
-    // Go の server_config.go が実際に吐く形
+    // Go の server_config.go が実際に出力する形式
     const GO_JSON = {
       enable_this_device: true,
       device: 'desktop',
@@ -280,7 +280,7 @@ describe('GkillAPI', () => {
       const res = await api.get_server_configs({} as never)
       const config = res.server_configs[0]
 
-      // コンストラクタ既定値で上書きされていないこと
+      // コンストラクタのデフォルト値で上書きされていないこと
       expect(config.device).toBe('desktop')
       expect(config.is_local_only_access).toBe(false)
       expect(config.address).toBe(':9999')
@@ -291,7 +291,7 @@ describe('GkillAPI', () => {
       expect(config.gkill_notification_public_key).toBe('public-key')
       expect(
         config.gkill_notification_private_key,
-        '空だと保存のたびサーバがVAPID鍵を作り直し、既存の購読が全部切れる',
+        '空だと保存のたびサーバがVAPID鍵を作り直し、既存の購読が全部無効になる',
       ).toBe('private-key')
     })
 
@@ -302,7 +302,7 @@ describe('GkillAPI', () => {
 
       expect(cloned).not.toBe(res.server_configs[0])
       for (const key of Object.keys(GO_JSON) as Array<keyof typeof GO_JSON>) {
-        expect(cloned[key], `clone() が ${key} を落としている`).toEqual(GO_JSON[key])
+        expect(cloned[key], `clone() が ${key} をコピーしていない`).toEqual(GO_JSON[key])
       }
     })
   })
@@ -482,7 +482,7 @@ describe('GkillAPI', () => {
     })
 
     // タグを付けたKyouのタグ一覧キャッシュを捨てないと、
-    // 改名前のタグ名が付いたまま表示され続ける
+    // リネーム前のタグ名が付いたまま表示され続ける
     test('add_tag drops the cached tag list of the tagged kyou', async () => {
       const mockResponse = { messages: [], errors: [] }
       ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -506,7 +506,7 @@ describe('GkillAPI', () => {
     })
 
     // メモ帳の「。タグ」はサーバ側で付き、add_tag を通らない。タグ名一覧のキャッシュを捨てないと
-    // 作ったタグがタグツリーに出ず、列の既定の条件からも漏れる
+    // 作ったタグがタグツリーに出ず、列のデフォルトの条件からも漏れる
     test('submit_kftl_text は成功したらタグ名一覧のキャッシュを捨てる', async () => {
       ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
         json: () => Promise.resolve({ messages: [], errors: [] }),
@@ -567,7 +567,7 @@ describe('GkillAPI', () => {
       )
     })
 
-    // 大量応答の実体化はチャンク分割される。応答全件がKyouクラスになり日付が変換されること
+    // 大量の応答をクラスのインスタンスにする処理はチャンクに分割される。応答全件がKyouクラスになり日付が変換されること
     test('get_kyous materializes every kyou across multiple chunks', async () => {
       const kyou_count = 12000 // chunk_size 5000 の3チャンク分
       const raw_kyous = Array.from({ length: kyou_count }, (_, i) => ({
@@ -595,8 +595,8 @@ describe('GkillAPI', () => {
       expect(typeof res.kyous[kyou_count - 1].load_all).toBe('function')
     })
 
-    // 検索やり直しで中断されたら実体化を続けない。
-    // 例外はfetch中断と同型(name === "AbortError")で、main.tsのunhandledrejection網が握れること
+    // 検索やり直しで中断されたらインスタンスへの変換を続けない。
+    // 例外はfetch中断と同型(name === "AbortError")で、main.tsのunhandledrejectionの処理で無視できること
     test('get_kyous rejects with AbortError when the request is already aborted', async () => {
       const raw_kyous = Array.from({ length: 12000 }, (_, i) => ({ id: `kyou-${i}` }))
       ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -1321,7 +1321,7 @@ describe('GkillAPI', () => {
       )
     })
 
-    // タグ改名後にKyouのタグ一覧キャッシュを捨てないと、改名前の名前が残り続ける
+    // タグリネーム後にKyouのタグ一覧キャッシュを捨てないと、リネーム前の名前が残り続ける
     test('update_tag drops the cached tag list of the tagged kyou', async () => {
       const mockResponse = { messages: [], errors: [] }
       ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -2301,8 +2301,8 @@ describe('GkillAPI', () => {
     })
   })
 
-  // query_idは列の恒久ID。過去の不具合で重複・空のまま localStorage に永続化されている
-  // 場合があり、放置すると query_id→列の逆引きが別の列へ誤配送する。
+  // query_idは列の変わらないID。過去の不具合で重複・空のまま localStorage に保存されている
+  // 場合があり、放置すると query_id→列の逆引きが別の列へ間違って届ける。
   // 読み込み時に修復されることを固定する。
   describe('saved find kyou querys の query_id 修復', () => {
     function makeSavedQuery(query_id: string): FindKyouQuery {
@@ -2319,7 +2319,7 @@ describe('GkillAPI', () => {
     test.each([
       { key: 'rykv_find_kyou_querys', load: () => GkillAPI.get_instance().get_saved_rykv_find_kyou_querys('') },
       { key: 'mi_find_kyou_querys', load: () => GkillAPI.get_instance().get_saved_mi_find_kyou_querys('') },
-    ])('$key: 重複query_idは読み込み時に振り直され、永続化も直る', ({ key, load }) => {
+    ])('$key: 重複query_idは読み込み時に振り直され、保存内容も直る', ({ key, load }) => {
       window.localStorage.setItem(key, JSON.stringify([makeSavedQuery('dup'), makeSavedQuery('dup'), makeSavedQuery('unique')]))
 
       const loaded = load()
@@ -2360,8 +2360,8 @@ describe('GkillAPI', () => {
     })
 
     // 保存クエリは parse_find_kyou_query 経由で読まれ、旧形式(use_*入り)は
-    // 正規化のうえ新形式で書き戻される。旧キーがインスタンスへ生えると
-    // deep_equals のキー数比較が崩れ、サイドバーの機械的emitガードが効かなくなる
+    // 正規化のうえ新形式で書き戻される。旧キーがインスタンスに追加されると
+    // deep_equals のキー数比較が合わなくなり、サイドバーの機械的なemitを捨てるガードが働かなくなる
     test.each([
       { key: 'rykv_find_kyou_querys', load: () => GkillAPI.get_instance().get_saved_rykv_find_kyou_querys('') },
       { key: 'mi_find_kyou_querys', load: () => GkillAPI.get_instance().get_saved_mi_find_kyou_querys('') },
@@ -2383,10 +2383,10 @@ describe('GkillAPI', () => {
       const loaded = load()
 
       expect(loaded).toHaveLength(1)
-      // インスタンスに旧キーが生えない
+      // インスタンスに旧キーが追加されない
       expect(Object.keys(loaded[0]).filter((field) => field.startsWith('use_'))).toEqual([])
       expect(Object.keys(loaded[0])).not.toContain('update_time')
-      // use_X=false の値は null 化、use_X=true の null は [] に物質化
+      // use_X=false の値は null 化、use_X=true の null は [] にする
       expect(loaded[0].query_id).toBe('legacy-col')
       expect(loaded[0].keywords).toBe('old')
       expect(loaded[0].words).toBeNull()
@@ -2407,7 +2407,7 @@ describe('GkillAPI', () => {
   /**
    * ポート(rudbeckia)は同じ画面を複数枚開ける。列の検索条件とスクロール位置は
    * 単一の localStorage キーに入っていたので、2枚目が1枚目を上書きしていた。
-   * 枝番で分ける約束をここで固定する。
+   * 枝番で分けることをここで固定する。
    */
   describe('列状態の保存キーのインスタンス分離', () => {
     const base_keys = [
@@ -2468,7 +2468,7 @@ describe('GkillAPI', () => {
       expect(api.get_saved_column_known_tag_names('mi', '')).toEqual({ kind: 'snapshot', tag_names: ['TagC'] })
     })
 
-    test('保存時のタグ一覧が壊れていたら旧データ扱いにする', () => {
+    test('保存時のタグ一覧が正しく読めなければ旧データ扱いにする', () => {
       window.localStorage.setItem('rykv_find_kyou_querys_known_tag_names', '{not json')
       expect(GkillAPI.get_instance().get_saved_column_known_tag_names('rykv', '')).toEqual({ kind: 'legacy' })
       window.localStorage.setItem('rykv_find_kyou_querys_known_tag_names', '[1, 2]')
@@ -2489,7 +2489,7 @@ describe('GkillAPI', () => {
     })
 
     // 旧形式JSONの移行は「読んだキーへ」書き戻すこと。従来キーへ書き戻すと
-    // 2枚目を開くたびに1枚目の保存内容が壊れる
+    // 2枚目を開くたびに1枚目の保存内容が上書きされる
     test('枝番つきでも修復結果は同じ枝番のキーへ書き戻る', () => {
       window.localStorage.setItem('rykv_find_kyou_querys_2', JSON.stringify([make_query('dup'), make_query('dup')]))
 

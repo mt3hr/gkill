@@ -1,10 +1,10 @@
 /**
- * カレンダー表示が型付きデータをまとめて引く `get_typed_kyou_dtos` のテスト。
+ * カレンダー表示が型付きデータをまとめて取得する `get_typed_kyou_dtos` のテスト。
  *
- * - 本体（GkillAPI）: ID を 1000 件ずつに刻んで `/api/get_kyous_mcp` を最大3本並べる。
- *   刻まないと `FindQuery.IDs` が 6553 件（コード由来: SQLite のプレースホルダ上限）を超えた時点で
- *   **エラーも立てずに0件**になり、カレンダーから予定が黙って消える。
- *   1頁が max_size_mb を超えたときは next_cursor で続きを取る（取らないと後ろの記録が黙って欠ける）
+ * - 本体（GkillAPI）: ID を 1000 件ずつに分けて `/api/get_kyous_mcp` を最大3本並べる。
+ *   分けないと `FindQuery.IDs` が 6553 件（コード由来: SQLite のプレースホルダ上限）を超えた時点で
+ *   **エラーも立てずに0件**になり、カレンダーから予定が消える。
+ *   1頁が max_size_mb を超えたときは next_cursor で続きを取る（取らないと後ろの記録が、エラーも出ずに欠ける）
  * - 通信しない派生（共有・HTML 出力）: `/api/get_kyous_mcp` を呼ばず、手元の型付きデータから組み立てる
  */
 import { describe, it, expect, vi } from 'vitest'
@@ -36,10 +36,10 @@ function make_response(ids: Array<string>, has_more = false, next_cursor = ''): 
 }
 
 describe('GkillAPI.get_typed_kyou_dtos', () => {
-    it('ID を1回あたり上限件数ずつに刻み、同時に投げる本数を上限で抑える', async () => {
+    it('ID を1回あたり上限件数ずつに分け、同時に送る本数を上限で抑える', async () => {
         const api = GkillAPI.get_instance()
         const kyous = Array.from({ length: 2500 }, (_, i) => make_kyou(`k${i}`))
-        // 射影ごとに来る重複（TimeIs の開始・終了）は ID で1回だけ問い合わせる
+        // 行の種類ごとに来る重複（TimeIs の開始・終了）は ID で1回だけ問い合わせる
         kyous.push(make_kyou('k0'))
         let in_flight = 0
         let max_in_flight = 0
@@ -81,7 +81,7 @@ describe('GkillAPI.get_typed_kyou_dtos', () => {
         }
     })
 
-    it('エラーが返ったら残りのチャンクを投げずにエラーを返す', async () => {
+    it('エラーが返ったら残りのチャンクを送らずにエラーを返す', async () => {
         const api = GkillAPI.get_instance()
         const error = { error_code: 'ERR_TEST', error_message: 'failed' } as unknown as GkillError
         const spy = vi.spyOn(api, 'get_kyous_mcp').mockImplementation(async () => {
@@ -100,8 +100,8 @@ describe('GkillAPI.get_typed_kyou_dtos', () => {
     })
 })
 
-describe('通信しない派生の get_typed_kyou_dtos', () => {
-    it('get_kyous_mcp を呼ばず、焼き込んだ型付きデータから組み立てる。一覧の行は書き換えない', async () => {
+describe('通信しない派生クラスの get_typed_kyou_dtos', () => {
+    it('get_kyous_mcp を呼ばず、埋め込んだ型付きデータから組み立てる。一覧の行は書き換えない', async () => {
         const api = GkillAPIForExportedKyou.get_instance_for_exported_kyou()
         const timeis = new TimeIs()
         timeis.id = 't1'

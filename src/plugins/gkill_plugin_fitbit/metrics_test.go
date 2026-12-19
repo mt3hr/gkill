@@ -8,8 +8,8 @@ import (
 
 // TestMetricPrefixOf_HeartRateVariabilityIsNotHeartRate は最重要の回帰テスト。
 //
-// 接頭辞を strings.HasPrefix で判定すると
-// heart_rate_variability_2024-04-01.csv が "heart_rate" に食われ、
+// プレフィックスを strings.HasPrefix で判定すると
+// heart_rate_variability_2024-04-01.csv が "heart_rate" に誤って一致し、
 // 心拍数の日平均に心拍変動の値（数十ms）が混ざる。
 // 旧バッチはこれを「HRVを含むパスなら除外」という場当たりの正規表現で避けていた。
 func TestMetricPrefixOf_HeartRateVariabilityIsNotHeartRate(t *testing.T) {
@@ -34,7 +34,7 @@ func TestMetricPrefixOf(t *testing.T) {
 		{"daily_readiness.csv", "daily_readiness", true},
 		{"daily_resting_heart_rate.csv", "daily_resting_heart_rate", true},
 		{"active_zone_minutes_2024-04-01.csv", "active_zone_minutes", true},
-		// readme は拾わない
+		// readme は取り込まない
 		{"steps_readme.txt", "", false},
 		// レジストリに無い
 		{"not_a_metric.csv", "", false},

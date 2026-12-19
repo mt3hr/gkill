@@ -27,10 +27,10 @@ const (
 )
 
 const (
-	// defaultAccuracyMaxMeters は既定の精度フィルタ。
+	// defaultAccuracyMaxMeters はデフォルトの精度フィルタ。
 	//
-	// 実データの accuracyMm は km 級まである（CELL測位）。
-	// 100mで97%が残り、街を跨ぐような粗い測位だけが落ちる。
+	// 実データの accuracyMm は km 級まである（携帯電話の基地局による位置情報）。
+	// 100mで97%が残り、街をまたぐほど精度の低い位置情報だけが除外される。
 	// これを緩めると、地図フィルタが別の街のKyouに当たるようになる。
 	defaultAccuracyMaxMeters = 100
 
@@ -38,7 +38,7 @@ const (
 	defaultMaxPoints = 1000000
 )
 
-// 測位の出所。
+// 位置情報の取得元。
 const (
 	sourceFitbit   = "FITBIT"
 	sourceVisit    = "VISIT"
@@ -50,7 +50,7 @@ const (
 // フィルタは「測れないものを消さない」ので、この値は常に残す。
 const accuracyUnknown = -1
 
-// rawPoint はパース直後の1点。フィルタ・重複除去の前の生の値。
+// rawPoint はパース直後の1点。フィルタ・重複除去の前の元の値。
 type rawPoint struct {
 	UnixMilli  int64
 	LatE7      int32
@@ -60,7 +60,7 @@ type rawPoint struct {
 	DeviceID   string // 分かるときだけ（表示用。キーには使わない）
 }
 
-// scannedFile は走査で見つかった取り込み対象エントリ。
+// scannedFile はスキャンで見つかった取り込み対象エントリ。
 type scannedFile struct {
 	// Path は "<ZIPの絶対パス>!/<ZIP内のパス>"。
 	Path string
@@ -91,7 +91,7 @@ type cacheStats struct {
 	LastScanUnix      int64
 	Exports           []exportRow
 	Problems          []sourceProblemRow
-	// ProblemsLanguage は Problems の Message の言語（走査したときの設定の言語）。
+	// ProblemsLanguage は Problems の Message の言語（スキャンしたときの設定の言語）。
 	ProblemsLanguage string
 }
 
@@ -106,7 +106,7 @@ type exportRow struct {
 	EntryCount   int
 }
 
-// sourceProblemRow は設定画面に出す走査の問題。
+// sourceProblemRow は設定画面に出すスキャンの問題。
 type sourceProblemRow struct {
 	Kind    string
 	Path    string

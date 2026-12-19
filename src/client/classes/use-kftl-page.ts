@@ -44,7 +44,7 @@ export function useKftlPage() {
         push_messages(messages_)
     }
 
-    // ── 板ツリー/タグツリーの追随 ──
+    // ── ボードツリー/タグツリーの更新 ──
     const { check_mi_board_update, resync_structs } = useConfigStructSync({
         application_config,
         gkill_api: () => gkill_api.value,
@@ -173,7 +173,7 @@ export function useKftlPage() {
         check_mi_board_update(kyou)
     }
 
-    // KFTL はタグを registered_tag で上げてこないので、保存完了で板・タグの両方を取り直す
+    // KFTL はタグを registered_tag で emit してこないので、保存完了でボード・タグの両方を取り直す
     function onSavedKyouByKftl(): void {
         resync_structs()
     }

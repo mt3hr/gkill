@@ -42,7 +42,7 @@ export function useRykvDialogHostItem(options: {
                 emits('clicked_kyou', kyou)
             },
         }),
-        // closed はダイアログ固有なので共通束には含まれない
+        // closed はダイアログ固有なので共通のハンドラ一式には含まれない
         closed: () => emits('closed', props.item.id),
     }
 

@@ -118,7 +118,7 @@ export function useReKyouContextMenu(options: {
     }
 
     async function execute_add_tag_from_history(tag_value: string): Promise<void> {
-        // 追加の手順（id採番・キャッシュ破棄・履歴への積み直し）は classes/kyou-tags.ts に集約してある
+        // 追加の手順（IDの発行・キャッシュの削除・履歴への追加し直し）は classes/kyou-tags.ts に集約してある
         const result = await add_tags_to_target(props.gkill_api, props.application_config, props.kyou.id, parse_tag_names(tag_value))
         if (result.messages.length !== 0) {
             emits('received_messages', result.messages)

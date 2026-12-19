@@ -64,7 +64,7 @@
                 </v-col>
             </v-row>
         </v-card-action>
-        <!-- 子の requested_reload_application_config は意図的に握り潰す（詳細の設定画面と同じ理由。
+        <!-- 子の requested_reload_application_config は意図的に無視する（詳細の設定画面と同じ理由。
              未適用の編集が消えるため。送信は「適用」1箇所に閉じている） -->
         <EditKFTLTemplateDialog :app_content_height="app_content_height" :app_content_width="app_content_width"
             :application_config="cloned_application_config" :gkill_api="gkill_api"

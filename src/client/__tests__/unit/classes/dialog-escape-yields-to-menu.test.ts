@@ -42,7 +42,7 @@ describe('has_open_vuetify_menu', () => {
         expect(has_open_vuetify_menu()).toBe(false)
     })
 
-    test('メニューが無ければ偽', () => {
+    test('メニューが無ければ false', () => {
         expect(has_open_vuetify_menu()).toBe(false)
     })
 })

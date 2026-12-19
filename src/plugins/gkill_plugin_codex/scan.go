@@ -25,7 +25,7 @@ const sessionIndexFileName = "session_index.jsonl"
 // 末尾のuuidがスレッドID。全体を通して一意で、実データ数十ファイルで重複が無いことを確認済み。
 var rolloutFileNamePattern = regexp.MustCompile(`^rollout-.*-([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\.jsonl$`)
 
-// scannedFile は走査で見つけた1ファイル。
+// scannedFile はスキャンで見つけた1ファイル。
 type scannedFile struct {
 	Path      string
 	MtimeUnix int64
@@ -33,7 +33,7 @@ type scannedFile struct {
 	Kind      string
 	Meta      rolloutMeta // kindRollout のときだけ意味がある
 
-	// 「追記のみ」の前提が破れていないかを見るための控え。file_cache から読んだときだけ入る。
+	// 「追記のみ」の前提が崩れていないかを見るための記録。file_cache から読んだときだけ入る。
 	userCount     int64
 	firstUserUnix int64
 }
@@ -58,7 +58,7 @@ func defaultSourcePatterns() []string {
 // classifyFileName はファイル名だけで種別を決める。
 //
 // 中身を読んで判定しないのは、ロールアウトが数十MBに達することがあり、
-// 変わっていないファイルまで開くと走査だけで時間を使い切るため。
+// 変わっていないファイルまで開くとスキャンだけで時間を使い切るため。
 // ロールアウトの実体判定(session_meta があるか)は取り込み時に行う。
 //
 // ~/.codex には session_index.jsonl・transcription-history.jsonl・
@@ -76,7 +76,7 @@ func classifyFileName(filePath string) string {
 
 // threadIDFromFileName はロールアウトのファイル名からスレッドIDを取り出す。
 //
-// これがKyouIDの土台になる。session_meta.session_id は使えない ――
+// これがKyouIDの元になる。session_meta.session_id は使えない ――
 // 実データでは半数近くのファイルに存在せず、存在してもサブエージェントでは
 // 親のIDが入っているため、親子のKyouIDが衝突する。
 // session_meta.id とファイル名のuuidは52/52で一致することを確認済み。
@@ -115,11 +115,11 @@ func scanSources(src sdk.ExpandedSource) ([]scannedFile, error) {
 	for _, dir := range src.Dirs {
 		err := filepath.WalkDir(dir, func(walkPath string, entry fs.DirEntry, err error) error {
 			if err != nil {
-				// 途中の1ディレクトリが読めなくても走査は続ける
+				// 途中の1ディレクトリが読めなくてもスキャンは続ける
 				return nil
 			}
 			if entry.IsDir() {
-				// ログの保管先は辿らない（写しは元が消えたものだけを src.Files で受け取る。ADR-0324）
+				// ログの保管先は辿らない（コピーは元が消えたものだけを src.Files で受け取る。ADR-0324）
 				if src.ShouldSkipDir(walkPath) {
 					return filepath.SkipDir
 				}
@@ -161,11 +161,11 @@ type sessionIndexEntry struct {
 	ThreadName string `json:"thread_name"`
 }
 
-// mergeSessionIndex は session_index.jsonl を保管先の写しへ合わせ込む（sdk.ArchiveMerge）。
+// mergeSessionIndex は session_index.jsonl を保管先のコピーへ反映する（sdk.ArchiveMerge）。
 //
-// スレッドごとに、元の最後の行が写しの最後の行と違えば、その行を写しの末尾へ足す。
-// readSessionIndex は後の行を勝たせるので、写しを読めば元と同じ名前になり、元から消えたスレッドの名前も残る。
-// 追記だけなので、2つのプロセスが同時に足しても同じ行が2回入るだけで壊れない。
+// スレッドごとに、元の最後の行がコピーの最後の行と違えば、その行をコピーの末尾へ足す。
+// readSessionIndex は後の行を優先するので、コピーを読めば元と同じ名前になり、元から消えたスレッドの名前も残る。
+// 追記だけなので、2つのプロセスが同時に足しても同じ行が2回入るだけで、ファイルは破損しない。
 func mergeSessionIndex(src string, archived string) (bool, error) {
 	data, err := os.ReadFile(src)
 	if err != nil {

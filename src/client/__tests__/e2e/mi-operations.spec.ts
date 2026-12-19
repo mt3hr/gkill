@@ -13,8 +13,8 @@ import {
  * Mi（タスク）の操作。
  *
  * 以前はレコード・メニュー項目・ダイアログのそれぞれを
- * `if (await x.count() > 0)` で包んでいたため、UIが変わって掴めなくなっても
- * テストは緑のままだった。ここでは各入口が存在することを前提にする。
+ * `if (await x.count() > 0)` で包んでいたため、UIが変わって取得できなくなっても
+ * テストは成功したままだった。ここでは各入口が存在することを前提にする。
  */
 
 let apiReachable = false
@@ -29,7 +29,7 @@ const DIALOG = '.gkill-floating-dialog, .v-dialog'
 /**
  * 設定画面で「共有フッターを表示」を有効にする。
  *
- * `application_config.is_show_share_footer` は既定 false で、
+ * `application_config.is_show_share_footer` はデフォルト false で、
  * off のままだと mi-query-editor-sidebar.vue の ShareKyouFooter が描画されない。
  */
 async function enableShareFooter(page: Page): Promise<void> {
@@ -68,12 +68,12 @@ test.describe('Mi (Task) Operations', () => {
     await loginAsAdmin(page)
   })
 
-  // 項番73: タスク板間移動
+  // 項番73: タスクボード間移動
   //
-  // 板名は `<v-select :items="mi_board_names">` で自由入力できない。
-  // 新しい板は隣の ＋ ボタンが開く「板名追加」ダイアログで作る
+  // ボード名は `<v-select :items="mi_board_names">` で自由入力できない。
+  // 新しいボードは隣の ＋ ボタンが開く「ボード名追加」ダイアログで作る
   // （edit-mi-view.vue → new-board-name-dialog.vue）。
-  test('タスクの板を編集ダイアログから変更するとMi画面に新しい板が出る', async ({ page }) => {
+  test('タスクのボードを編集ダイアログから変更するとMi画面に新しいボードが出る', async ({ page }) => {
     const label = makeUniqueLabel('mi_board_move')
     const newBoard = makeUniqueLabel('board')
 
@@ -110,7 +110,7 @@ test.describe('Mi (Task) Operations', () => {
     await searchByKeyword(page, label)
     await waitForKyouByText(page, label)
 
-    // 対象タスクのカードを掴む。mi-kyou-view.vue のルートが v-card で、
+    // 対象タスクのカードを取得する。mi-kyou-view.vue のルートが v-card で、
     // その中にチェックボックスとタイトルがある。
     // .first() だと外側のコンテナ v-card に当たって別のタスクの
     // チェックボックスを触ってしまうので、最も内側の .last() を使う。
@@ -128,8 +128,8 @@ test.describe('Mi (Task) Operations', () => {
     await card.locator('.v-selection-control, .v-checkbox').first().click()
     await response
 
-    // 完了にすると既定の検索条件（未チェック）から外れて一覧から消える
-    // （use-mi-extract-check-state-query.ts の既定は MiCheckState.uncheck）
+    // 完了にするとデフォルトの検索条件（未チェック）から外れて一覧から消える
+    // （use-mi-extract-check-state-query.ts のデフォルトは MiCheckState.uncheck）
     await navigateToMi(page)
     await expect(page.locator('#app'), 'チェックしても未チェック一覧から消えない')
       .not.toContainText(label, { timeout: 30000 })
@@ -137,11 +137,11 @@ test.describe('Mi (Task) Operations', () => {
 
   /**
    * v-checkbox のルート（.v-input--horizontal）は grid の中身が minmax(0,1fr) で、
-   * min-content 幅が 0 まで潰れる。タイトルが長いほど flex の縮小量を持っていかれ、
+   * min-content 幅が 0 まで縮む。タイトルが長いほど flex の縮小量を持っていかれ、
    * チェックボックスが幅0になってタイトルの下に隠れていた。
    * 幅は toBeAttached では見えないので、実寸で確認する。
    */
-  test('タイトルが長くてもチェックボックスが潰れない', async ({ page }) => {
+  test('タイトルが長くてもチェックボックスの幅がなくならない', async ({ page }) => {
     const label = makeUniqueLabel('mi_long_title').concat('あ'.repeat(120))
     await submitKftlText(page, `ーみ\n${label}`)
     await navigateToMi(page)
@@ -159,7 +159,7 @@ test.describe('Mi (Task) Operations', () => {
     await expect(card.locator('.mi_check'), 'チェックボックスが見つからない')
       .toBeVisible({ timeout: 15000 })
 
-    // 潰れるのは v-checkbox のルート。内側の .v-selection-control__wrapper は
+    // 縮むのは v-checkbox のルート。内側の .v-selection-control__wrapper は
     // width 固定で縮まず枠外へはみ出すので、そちらの幅を見ても検出できない
     const layout = await card.evaluate((el) => {
       const root = el.querySelector('.mi_check') as HTMLElement
@@ -172,7 +172,7 @@ test.describe('Mi (Task) Operations', () => {
       }
     })
 
-    expect(layout.root_width, `チェックボックスが潰れている (width=${layout.root_width})`)
+    expect(layout.root_width, `チェックボックスの幅が狭すぎる (width=${layout.root_width})`)
       .toBeGreaterThanOrEqual(24)
     expect(layout.overlap, `チェックボックスがタイトルに重なっている (overlap=${layout.overlap})`)
       .toBeLessThanOrEqual(1)
@@ -195,7 +195,7 @@ test.describe('Mi (Task) Operations', () => {
     const label = makeUniqueLabel('mi_share_view')
     await submitKftlText(page, `ーみ\n${label}`)
 
-    // 共有フッタは既定で非表示（application-config.ts の is_show_share_footer = false）。
+    // 共有フッタはデフォルトで非表示（application-config.ts の is_show_share_footer = false）。
     // 設定画面で有効にしてからでないとサイドバーにボタンが出ない。
     await enableShareFooter(page)
 
@@ -272,6 +272,6 @@ test.describe('Mi (Task) Operations', () => {
     await expect(limit_date.locator('input'), '日付の × で空に戻らない').toHaveValue('')
     await expect(page.locator('.v-overlay--active .v-date-picker'), '× でピッカーが開いた').toHaveCount(0)
     // ここで「保存」は押さない。× で開いたときと同じ（期限なし）へ戻っているので
-    // is_body_changed が偽になり、update_mi が1本も飛ばない
+    // is_body_changed が false になり、update_mi が1本も飛ばない
   })
 })

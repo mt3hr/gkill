@@ -60,9 +60,9 @@ describe('useKftlTabs', () => {
         expect(saved_tabs()!.tabs[0].content).toBe('メモ')
     })
 
-    // setup の中で素に watch を張ると、そのコンポーネントの unmount で永続化ごと止まる。
-    // ストアは独立した effectScope で作ってあるので、ここが壊れたら回帰
-    test('最初にストアを取ったコンポーネントが unmount しても永続化が続く', async () => {
+    // setup の中でそのまま watch を付けると、そのコンポーネントの unmount で保存も止まる。
+    // ストアは独立した effectScope で作ってあるので、ここが動かなくなったら回帰
+    test('最初にストアを取ったコンポーネントが unmount しても保存が続く', async () => {
         const { app, store } = mount_store_host()
         app.unmount()
 
@@ -111,8 +111,8 @@ describe('useKftlTabs', () => {
         expect(store.last_active_tab_id.value).toBe(first_tab_id)
     })
 
-    // 送信の往復中にそのタブが消えても落ちないようにする保険
-    test('存在しないタブへの読み書きは落ちない', () => {
+    // 送信中にそのタブが消えても例外にならないようにする保険
+    test('存在しないタブへの読み書きは例外にならない', () => {
         const store = useKftlTabs()
         expect(store.get_tab_content('no-such-tab')).toBe('')
         expect(() => store.set_tab_content('no-such-tab', 'x')).not.toThrow()
@@ -130,16 +130,16 @@ describe('useKftlTabs', () => {
     })
 
     // is_requested_submit はビューごとなので、同じタブを映している別ウィンドウの保存は
-    // 止められない。KFTLはtxで束ねて送るため、二重送信するとKyouが丸ごと重複登録される
-    test('送信中のタブは1つのウィンドウしか掴めない', () => {
+    // 止められない。KFTLはtxでまとめて送るため、二重送信するとKyouが丸ごと重複登録される
+    test('送信中のタブは1つのウィンドウしか送信を始められない', () => {
         const store = useKftlTabs()
         const tab_id = store.last_active_tab_id.value
 
         expect(store.try_begin_submit(tab_id)).toBe(true)
-        expect(store.try_begin_submit(tab_id), '2枚目も掴めてしまった').toBe(false)
+        expect(store.try_begin_submit(tab_id), '2枚目も送信を始められてしまった').toBe(false)
     })
 
-    test('別のタブなら同時に掴める', () => {
+    test('別のタブなら同時に送信を始められる', () => {
         const store = useKftlTabs()
         const first_tab_id = store.last_active_tab_id.value
         const second_tab_id = store.add_tab('別のタブ')
@@ -148,9 +148,9 @@ describe('useKftlTabs', () => {
         expect(store.try_begin_submit(second_tab_id)).toBe(true)
     })
 
-    // 確認ダイアログで抜けるときも finally で手放し、確認からの再入で取り直す。
+    // 確認ダイアログで抜けるときも finally で解放し、確認からの再入で取り直す。
     // 持ち越すと再入で自己デッドロックする
-    test('end_submit で解放され、掴み直せる（冪等）', () => {
+    test('end_submit で解放され、もう一度始められる（何度実行しても同じ結果になる）', () => {
         const store = useKftlTabs()
         const tab_id = store.last_active_tab_id.value
 
@@ -159,12 +159,12 @@ describe('useKftlTabs', () => {
         expect(store.try_begin_submit(tab_id)).toBe(true)
 
         store.end_submit(tab_id)
-        expect(() => store.end_submit(tab_id), '二重解放で落ちた').not.toThrow()
+        expect(() => store.end_submit(tab_id), '二重解放で例外になった').not.toThrow()
         expect(() => store.end_submit('no-such-tab')).not.toThrow()
     })
 
-    // 永続化すると、リロードで掴んだままのタブが二度と保存できなくなる
-    test('送信中の印は localStorage に出ない', async () => {
+    // 保存すると、リロードで送信中のままのタブが二度と保存できなくなる
+    test('送信中のフラグは localStorage に出ない', async () => {
         const store = useKftlTabs()
         const tab_id = store.last_active_tab_id.value
         store.set_tab_content(tab_id, 'メモ')
@@ -178,8 +178,8 @@ describe('useKftlTabs', () => {
         expect(JSON.stringify(saved_tabs())).not.toContain('submitting')
     })
 
-    // プライベートモード等では localStorage が throw する。setup 中に落ちると KFTLView ごと死ぬ
-    test('localStorage が使えない環境でも落ちない', async () => {
+    // プライベートモード等では localStorage が throw する。setup 中に失敗すると KFTLView ごと動かなくなる
+    test('localStorage が使えない環境でも例外にならない', async () => {
         vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied') })
         vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied') })
 

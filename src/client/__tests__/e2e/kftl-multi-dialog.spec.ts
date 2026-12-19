@@ -35,15 +35,15 @@ async function openKftlWindow(page: Page): Promise<void> {
 
   // **押して、開くまで押し直す。**
   // Vuetify の useActivator は「閉じた直後 50ms のあいだアクティベータのクリックを
-  // 黙って捨てる」(reopenLock)。2枚目を開くクリックがその窓に入ると
+  // エラーを出さずに捨てる」(reopenLock)。2枚目を開くクリックがその時間内に入ると
   // メニューは開かず、以降なにも起きないまま待ち続けることになる。
   //
-  // 「前のメニューが閉じきるのを待ってから押す」では塞げない ――
+  // 「前のメニューが閉じきるのを待ってから押す」では防げない ――
   // reopenLock を立てるのは isActive が false になった瞬間の watch なので、
   // **aria-expanded が "false" になる時刻はその 50ms の始まりそのもの**。
-  // 閉じたことを確かめてから押すほど、むしろ確実に窓の中へ入る。
-  // 開いたか(aria-expanded="true")だけを見て、開くまで押し直すのが唯一の塞ぎ方。
-  // aria-expanded は VMenu が必ずアクティベータへ出しているので、製品側に印は要らない
+  // 閉じたことを確かめてから押すほど、むしろ確実にその時間内に入る。
+  // 開いたか(aria-expanded="true")だけを見て、開くまで押し直すのが唯一の防ぎ方。
+  // aria-expanded は VMenu が必ずアクティベータへ出しているので、製品側に目印の属性は要らない
   await expect(async () => {
     await fab.click({ force: true })
     await expect(fab, 'FABメニューが開かない').toHaveAttribute('aria-expanded', 'true', { timeout: 2000 })
@@ -63,7 +63,7 @@ async function zIndexOf(page: Page, index: number): Promise<number> {
   return Number(value)
 }
 
-/** ヘッダを掴んで前面へ出す */
+/** ヘッダをつかんで前面へ出す */
 async function bringToFront(page: Page, index: number): Promise<void> {
   await page.locator(KFTL_DIALOG).nth(index).locator('.gkill-floating-dialog__header').click()
 }
@@ -120,9 +120,9 @@ test.describe('KFTL Multi Dialog', () => {
     await openKftlWindow(page)
     await openKftlWindow(page)
 
-    // 一発読みにしないこと。z-index は enter_z_order が
+    // 1回だけ読んで判定しないこと。z-index は enter_z_order が
     // watch(container_ref, …, { flush: "post" }) の中で走るので、
-    // **最初の描画では indexOf が -1 で 1100**（＝2枚とも同じ値）に見える窓がある
+    // **最初の描画では indexOf が -1 で 1100**（＝2枚とも同じ値）に見える時間がある
     await expect.poll(async () => await zIndexOf(page, 1) > await zIndexOf(page, 0)).toBe(true)
 
     await bringToFront(page, 0)

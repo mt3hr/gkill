@@ -37,7 +37,7 @@ const {
 /* 形は ◀[本文]▶ (本文が空ならひし形)。左右の三角は擬似要素のborderで作る。
    従来は「親全体をlightgrayで塗り、三角の切り欠きをテーマ背景色で上塗りする」
    作りだったため、切り欠きがダークテーマでは黒く、ハイライト(緑)の上でも
-   黒く浮いていた。親は透過にして本文(.playing_label)だけを塗ることで、
+   そこだけ黒く見えていた。親は透過にして本文(.playing_label)だけを塗ることで、
    切り欠きを本当に透明にする。三角の寸法は従来のまま。 */
 .playing,
 .highlighted_playing {
@@ -74,9 +74,9 @@ const {
     border-right: 10px solid lightgray;
 }
 
-/* 選択時は塗りがハイライト色になり親(緑)と同化して形が見えなくなるので、
+/* 選択時は塗りがハイライト色になり親(緑)と同じ色になって形が見えなくなるので、
    通常時の塗り色で輪郭を描く。ひし形は矩形のborderではなぞれないため、
-   レイアウトに影響しないfilterでシルエットそのものを縁取る(サイズ不変) */
+   レイアウトに影響しないfilterで形に沿って縁取る(サイズ不変) */
 .highlighted_playing {
     filter: drop-shadow(1px 0 0 lightgray) drop-shadow(-1px 0 0 lightgray) drop-shadow(0 1px 0 lightgray) drop-shadow(0 -1px 0 lightgray);
 }

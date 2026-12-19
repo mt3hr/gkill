@@ -16,17 +16,17 @@ type pluginConfig struct {
 	ScanWorkers int
 
 	// SecondaryDataSources は「時計の行が無い日にだけ使う」データソース名（大小無視）。
-	// 空なら全データソースを合算する（2026-09-20 以前の挙動）。既定は defaultSecondaryDataSources。
+	// 空なら全データソースを合算する（2026-09-20 以前の挙動）。デフォルトは defaultSecondaryDataSources。
 	SecondaryDataSources []string
 
 	// Language は記録の値（表示名・単位）と設定画面の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
-	// 訳はキャッシュに焼き込まず読み出し時に当てるので、変えても取り込み直しは要らない。
+	// 訳はキャッシュに埋め込まず読み出し時に訳すので、変えても取り込み直しは要らない。
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
 	ConfiguredLanguage string
 }
 
-// defaultSecondaryDataSources は既定の補助データソース。
+// defaultSecondaryDataSources はデフォルトの補助データソース。
 //
 // Takeout の CSV ではある日からスマホの歩数計（Phone Health Connect）の行が時計の行と
 // 同じ日に並ぶ。Fitbit アプリ自身の日計は時計の値だけを採り、スマホの行は足さない
@@ -36,8 +36,8 @@ func defaultSecondaryDataSources() []string {
 	return []string{"Phone Health Connect", "Google Health App"}
 }
 
-// foldRule は畳み直しの規則を1つの文字列にしたもの。cache_meta に控えて、
-// 変わったら全日を畳み直させる（取り込み直しは要らない）。
+// foldRule は再集計の規則を1つの文字列にしたもの。cache_meta に保存して、
+// 変わったら全日を再集計させる（取り込み直しは要らない）。
 func (c pluginConfig) foldRule() string {
 	normalized := make([]string, 0, len(c.SecondaryDataSources))
 	for _, source := range c.SecondaryDataSources {
@@ -58,14 +58,14 @@ func (c pluginConfig) enabledMetrics() map[string]struct{} {
 	return enabled
 }
 
-// defaultConfig は config.json が無いときに書き出す既定設定。
+// defaultConfig は config.json が無いときに書き出すデフォルト設定。
 //
 // 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
 	return defaultConfigIn(sdk.TemplateLanguage())
 }
 
-// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+// defaultConfigIn は lang で説明を書いたデフォルト設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
 func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
@@ -102,7 +102,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 		timezone = strings.TrimSpace(value)
 	}
 
-	// キーが無い（この設定を知らない古い config.json）なら既定、空配列なら「全部合算」。
+	// キーが無い（この設定がまだ無かったころの古い config.json）ならデフォルト、空配列なら「全部合算」。
 	// nil と [] を区別するのは、既存の config.json を自動生成し直さないため。
 	secondary := defaultSecondaryDataSources()
 	if value, present := latest[configKeySecondaryDataSources]; present {

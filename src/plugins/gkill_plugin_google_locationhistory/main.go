@@ -24,7 +24,7 @@ type pluginConfig struct {
 	IncludeFitbitGPS  bool
 	VisitPoints       bool
 	MaxPoints         int
-	// Language は設定画面と走査の警告の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
+	// Language は設定画面とスキャンの警告の言語（sdk.LanguageOf。config.json の language、無ければ OS の言語）。
 	// 位置情報の点には言葉が無いので、キャッシュ（点）は言語に依らない。
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
@@ -32,7 +32,7 @@ type pluginConfig struct {
 }
 
 func main() {
-	// sdk.Run の flag.Parse は知らないフラグを受け取るとエラー終了するため先に処理する
+	// sdk.Run の flag.Parse は未定義のフラグを受け取るとエラー終了するため先に処理する
 	if slices.Contains(os.Args[1:], "--gkill-print-manifest") {
 		if _, err := os.Stdout.Write(manifestJSON); err != nil {
 			sdk.LogError("error at write manifest.json to stdout: %v", err)
@@ -53,14 +53,14 @@ func main() {
 	sdk.Run(newHandler(pluginDir))
 }
 
-// newHandler はハンドラ束を組む。main と、単独モード（BuildCache）や PostConfig を直接呼ぶテストが共有する。
+// newHandler はハンドラ一式を組む。main と、単独モード（BuildCache）や PostConfig を直接呼ぶテストが共有する。
 func newHandler(pluginDir string) sdk.Handler {
 	return sdk.Handler{
 		RepName:          repName,
 		NewDefaultConfig: defaultConfig,
 
-		// 単独モード（gkill_server generate_plugin_cache）。バックグラウンドの走査（kickRefresh）は
-		// 起こさず、同期で1周する。
+		// 単独モード（gkill_server generate_plugin_cache）。バックグラウンドのスキャン（kickRefresh）は
+		// 起動せず、同期で1周する。
 		BuildCache: func(_ context.Context, cfg sdk.Config) error {
 			return globalCache.refresh(pluginDir, configOf(pluginDir, cfg))
 		},
@@ -68,7 +68,7 @@ func newHandler(pluginDir string) sdk.Handler {
 		// 位置情報だけを提供するプラグインなので Kyou は出さない。
 		//
 		// FindKyous を nil にすると find_kyous が「未実装」エラーになり、
-		// gkill側が検索のたびに警告を積む。空を返す実装を必ず置く。
+		// gkill側が検索のたびに警告を足す。空を返す実装を必ず置く。
 		FindKyous: func(context.Context, sdk.Query, sdk.Config) ([]sdk.Kyou, error) {
 			return []sdk.Kyou{}, nil
 		},
@@ -79,8 +79,8 @@ func newHandler(pluginDir string) sdk.Handler {
 
 		GetConfigHTML: func(_ context.Context, cfg sdk.Config) (string, error) {
 			config := configOf(pluginDir, cfg)
-			// ここで走査を待たない。ハンドラは数十ミリ秒で返す必要があり、
-			// 数GBぶんの中央ディレクトリを読むと死活確認の期限(5秒)を割る。
+			// ここでスキャンを待たない。ハンドラは数十ミリ秒で返す必要があり、
+			// 数GBぶんの中央ディレクトリを読むと動作確認の期限(5秒)に間に合わない。
 			globalCache.kickRefresh(pluginDir, config)
 			return renderConfigHTML(pluginDir, config, globalCache.Stats(pluginDir, config)), nil
 		},
@@ -119,8 +119,8 @@ func newHandler(pluginDir string) sdk.Handler {
 				}
 			}
 			// 言語の欄。点には言葉が無いのでキャッシュの作り直しは要らない
-			// （走査の警告の文だけは言語つきで保存し、次の走査で新しい言語に書き直される）。
-			// ここで走査を起こさないのは、保存前の config.json（古い指定）で走ってしまい、
+			// （スキャンの警告の文だけは言語つきで保存し、次のスキャンで新しい言語に書き直される）。
+			// ここでスキャンを起動しないのは、保存前の config.json（古い指定）で走ってしまい、
 			// 直後の設定画面の kickRefresh が二重起動の防止で無視されるため。
 			if lang, ok := sdk.LanguageFromForm(form); ok {
 				cfg = sdk.ApplyLanguage(cfg, lang)
@@ -130,14 +130,14 @@ func newHandler(pluginDir string) sdk.Handler {
 	}
 }
 
-// defaultConfig は config.json が無いときに書き出す既定設定。
+// defaultConfig は config.json が無いときに書き出すデフォルト設定。
 //
 // 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
 	return defaultConfigIn(sdk.TemplateLanguage())
 }
 
-// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+// defaultConfigIn は lang で説明を書いたデフォルト設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
 func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
@@ -254,7 +254,7 @@ func extractPluginDir(args []string) string {
 	return ""
 }
 
-// printDefaultConfig は既定の config.json を標準出力に書く。
+// printDefaultConfig はデフォルトの config.json を標準出力に書く。
 func printDefaultConfig() error {
 	encoded, err := json.MarshalIndent(defaultConfig(), "", "    ")
 	if err != nil {

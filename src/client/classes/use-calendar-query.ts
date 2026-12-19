@@ -33,13 +33,13 @@ export function useCalendarQuery(options: {
     const show_start_time_menu: Ref<boolean> = ref(false)
     const show_end_time_menu: Ref<boolean> = ref(false)
     // 開始日・終了日の入力欄。"YYYY-MM-DD" か null（= 未選択）。
-    // **正本は dates（カレンダーの選択）で、ここはその写し。**
-    // 欄を正本にすると、props 着信・カレンダークリック・クリアの3経路それぞれで
-    // 欄と選択がずれる。欄を直したときは dates へ書き戻してから写し直す
+    // **元データは dates（カレンダーの選択）で、ここはそのコピー。**
+    // 欄を元データにすると、props 着信・カレンダークリック・クリアの3経路それぞれで
+    // 欄と選択がずれる。欄を直したときは dates へ書き戻してからコピーし直す
     const start_date_string: Ref<string | null> = ref(null)
     const end_date_string: Ref<string | null> = ref(null)
     // 時刻欄の watch から出る emit を、props 着信の逆同期中だけ止める。
-    // 止めないと「着信 → 時刻欄を書き換え → emit → 再検索」で往復が終わらない
+    // 止めないと「着信 → 時刻欄を書き換え → emit → 再検索」でやり取りが終わらない
     const is_syncing_from_props: Ref<boolean> = ref(false)
 
     // "HH:mm" を時・分へ。読めない値は未指定として扱う
@@ -62,7 +62,7 @@ export function useCalendarQuery(options: {
         return { hour, minute }
     }
 
-    // 日付 + 開始時刻。時刻が未指定ならその日の 00:00:00.000（改名前と同じ既定）
+    // 日付 + 開始時刻。時刻が未指定ならその日の 00:00:00.000（リネーム前と同じデフォルト）
     function to_start_moment(date: Date): moment.Moment {
         const day = moment(moment(date).format("YYYY-MM-DD"))
         const parsed = parse_time_string(start_time_string.value)
@@ -72,7 +72,7 @@ export function useCalendarQuery(options: {
         return day.hour(parsed.hour).minute(parsed.minute).second(0).millisecond(0)
     }
 
-    // 日付 + 終了時刻。時刻が未指定ならその日の 23:59:59.999（改名前と同じ既定）。
+    // 日付 + 終了時刻。時刻が未指定ならその日の 23:59:59.999（リネーム前と同じデフォルト）。
     // 指定されていれば「その分の末尾まで」（VTimePicker に秒の UI が無いので
     // 18:30 は 18:30:59.999 と読む。18:30:00.000 にすると、ちょうど 18:30 の記録1件しか入らない）
     function to_end_moment(date: Date): moment.Moment {
@@ -86,7 +86,7 @@ export function useCalendarQuery(options: {
     }
 
     // 着信した日時から時刻欄を復元する。日の境界ちょうどは「未指定」なので空のまま
-    // （埋めてしまうと、既定期間で開いただけの列に 00:00 / 23:59 が表示される）
+    // （埋めてしまうと、デフォルト期間で開いただけの列に 00:00 / 23:59 が表示される）
     function start_time_string_from(date: Date | null): string | null {
         if (!date) {
             return null
@@ -146,7 +146,7 @@ export function useCalendarQuery(options: {
      *
      * **同じ日なら1要素にすること。** 2要素にすると VDatePicker が「レンジ完了」と判断し、
      * 次のクリックで新しいレンジが始まってしまう（props 着信側と同じ規則。
-     * 片方だけ直すと、欄から選んだ範囲とカレンダーから選んだ範囲でその後の挙動が食い違う）
+     * 片方だけ直すと、欄から選んだ範囲とカレンダーから選んだ範囲でその後の動作が食い違う）
      */
     function to_range_dates(start: Date, end: Date): Array<Date> {
         if (moment(start).isSame(moment(end), 'day')) {
@@ -155,11 +155,11 @@ export function useCalendarQuery(options: {
         return [start, end]
     }
 
-    // カレンダーの選択を日付欄へ写す。props 着信・カレンダークリック・クリアの
-    // 3経路すべてが dates を差し替えるので、写すのはここ1箇所で足りる。
+    // カレンダーの選択を日付欄へコピーする。props 着信・カレンダークリック・クリアの
+    // 3経路すべてが dates を差し替えるので、コピーするのはここ1箇所で足りる。
     // **ここから emit しないこと。** 欄 → dates は updated_start_date / updated_end_date
-    // だけが通る経路で、そこでも dates を差し替えるため、ここで emit すると往復が終わらない。
-    // **同期で写すこと。** 遅延 flush だと、欄を直した直後に「もう片方の欄」を読む
+    // だけが通る経路で、そこでも dates を差し替えるため、ここで emit するとやり取りが終わらない。
+    // **同期でコピーすること。** 遅延 flush だと、欄を直した直後に「もう片方の欄」を読む
     // updated_*_date が1tick 前の値を見て、直していない側の日付を巻き戻す
     watch(dates, () => {
         const has_dates = dates.value.length >= 1
@@ -271,7 +271,7 @@ export function useCalendarQuery(options: {
         }
         const edited_date = parse_date_string(edited_string)
         if (!edited_date) {
-            // 欄を空にしたら範囲ごと落とす。dates は [開始] か [開始, 終了] の形しか持てず
+            // 欄を空にしたら範囲ごと消す。dates は [開始] か [開始, 終了] の形しか持てず
             // 「終了だけ」を表せないので、片方が無くなったら範囲も無いものとして扱う
             clicked_date([])
             return
@@ -282,7 +282,7 @@ export function useCalendarQuery(options: {
         let start = edited === 'start' ? edited_date : (other_date ?? edited_date)
         let end = edited === 'end' ? edited_date : (other_date ?? edited_date)
         if (moment(end).isBefore(moment(start), 'day')) {
-            // 逆向きになったら直した側の1日へ畳む。黙って入れ替えると、
+            // 逆向きになったら直した側の1日だけの範囲にする。何も知らせずに入れ替えると、
             // 直していない側の日付が動いて驚く
             start = edited_date
             end = edited_date
@@ -314,9 +314,9 @@ export function useCalendarQuery(options: {
     }
 
     function clicked_clear_calendar_button(): void {
-        // クリアは選択そのものを捨てる。既定期間が設定されていれば直後に既定の範囲が
+        // クリアは選択そのものを捨てる。デフォルト期間が設定されていれば直後にデフォルトの範囲が
         // 着信して選び直されるが、未設定(rykv_default_period === -1)だと返ってくるのが
-        // null/nullで再構築の条件に入らないため、ここで落とさないと古い選択が残って
+        // null/nullで再構築の条件に入らないため、ここで消さないと古い選択が残って
         // 次の編集で復活してしまう
         dates.value = []
         start_time_string.value = null
@@ -347,7 +347,7 @@ export function useCalendarQuery(options: {
     }
 
     // 時刻だけ動かしたときも検索をやり直す。
-    // 日付が1つも選ばれていなければ時刻に意味が無いので黙っている
+    // 日付が1つも選ばれていなければ時刻に意味が無いので何も表示しない
     watch([start_time_string, end_time_string], () => {
         if (is_syncing_from_props.value) {
             return

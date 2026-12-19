@@ -15,7 +15,7 @@ const (
 	conversationB = "00000000-0000-7000-8000-000000000002"
 )
 
-// fixtureTranscript は testdata の生の置き場にある transcript のパスを返す。
+// fixtureTranscript は testdata の元の保存先にある transcript のパスを返す。
 func fixtureTranscript(conversationID string) string {
 	return filepath.Join("testdata", "brain", conversationID,
 		".system_generated", "logs", transcriptFileName)
@@ -117,7 +117,7 @@ func countRows(t *testing.T, c *cache, query string, args ...any) int {
 	return count
 }
 
-// zeroIngestedAt は「このあと取り込み直されたか」を見るための印を付ける。
+// zeroIngestedAt は「このあと取り込み直されたか」を見るための目印の値を入れる。
 // ingested_unix は秒精度なので、同じ秒に2回走ると差が出ない。
 func zeroIngestedAt(t *testing.T, c *cache) {
 	t.Helper()
@@ -173,7 +173,7 @@ func TestBuildIsIncrementalPerFile(t *testing.T) {
 }
 
 // conversation_summaries.db だけ変わったときは、タイトルを差し替えるだけで
-// transcript を1バイトも読み直さない（タイトルは search_text に焼いていない）。
+// transcript を1バイトも読み直さない（タイトルは search_text に埋め込んでいない）。
 func TestSummariesChangeRefreshesTitleWithoutReingest(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageConversations(t, conversationA)
@@ -234,7 +234,7 @@ func TestRemovedFileDropsKyou(t *testing.T) {
 	}
 }
 
-// スキーマ版を上げたらキャッシュを作り直す。
+// スキーマのバージョンを上げたらキャッシュを作り直す。
 func TestSchemaVersionChangeRebuilds(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageConversations(t, conversationA)
@@ -264,7 +264,7 @@ func TestSchemaVersionChangeRebuilds(t *testing.T) {
 	}
 }
 
-// 構築中でも読み取りは詰まらない（読み取りは mu も buildMu も取らない）。
+// 構築中でも読み取りは待たされない（読み取りは mu も buildMu も取らない）。
 func TestConcurrentReadDuringBuild(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
@@ -304,7 +304,7 @@ func TestConcurrentReadDuringBuild(t *testing.T) {
 	}
 }
 
-// 単語で絞るときは SQL の LIMIT を押し込まない（絞る前に切ると取りこぼす）。
+// 単語で絞るときは SQL の LIMIT を付けない（絞る前に切ると取りこぼす）。
 func TestQueryKyousDoesNotPushLimitWhenWordFilter(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageConversations(t, conversationA, conversationB)

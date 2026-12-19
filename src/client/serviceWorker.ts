@@ -1,4 +1,4 @@
-// 編集前に読む: .claude/skills/gkill-client-foundation/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-client-foundation/SKILL.md（この領域で必ず守る条件の定義元）
 /// <reference lib="webworker" />
 import delete_gkill_kyou_cache from './classes/delete-gkill-cache';
 import { clientsClaim } from 'workbox-core'
@@ -24,7 +24,7 @@ declare let self: ServiceWorkerGlobalScope
 export default null
 
 // M-9: 現在のセッションIDを cookieStore から取る（無い環境では undefined）。
-// アカウント切替後に旧セッションの飛行中応答が別利用者へキャッシュされるのを防ぐ判定に使う。
+// アカウント切替後に旧セッションで応答待ちだったリクエストの結果が別利用者へキャッシュされるのを防ぐ判定に使う。
 async function get_current_session_id_for_cache(): Promise<string | undefined> {
   try {
     if (typeof cookieStore !== 'undefined') {
@@ -40,10 +40,10 @@ clientsClaim()
 
 cleanupOutdatedCaches()
 
-// 版が変わったらKyou系の派生キャッシュは丸ごと捨てる。
+// バージョンが変わったらKyou系の派生キャッシュは丸ごと捨てる。
 // このキャッシュの個別削除は「検索直前に get_updated_datas_by_time で更新IDを引く」
 // 経路に頼っているが、あの表のUpdatedTimeは前進しないので、一度取りこぼした更新は
-// 二度と通知されず古い応答が焼き付いたまま残る。
+// 二度と通知されず古い応答が残り続ける。
 // cleanupOutdatedCaches() はWorkboxのprecacheしか掃除しないのでここで消す。
 self.addEventListener('activate', event => {
   event.waitUntil(caches.delete(KYOU_CACHE_NAME))
@@ -64,11 +64,11 @@ self.addEventListener('activate', event => {
 // なお **これだけでは即座には反映されない**。Chrome はインストール済みアプリの
 // manifest を保持していて起動のたびには読み直さず、独自の間隔（おおむね1日）で
 // 確認しに来る（新しいビルドを配って4回起動し直しても色は変わらなかった）。
-// ここで効くのは「Chrome が確認しに来たときに必ず現在の内容が返る」ことで、
+// ここで意味があるのは「Chrome が確認しに来たときに必ず現在の内容が返る」ことで、
 // 入れておかないと確認が来ても古いコピーが返るので永久に変わらない。
 //
 // NetworkFirst なのはオフライン時の取りこぼしを避けるため（取れなければ
-// Chrome は手元の写しを使い続けるだけで実害は無いが、素直に前回値を返しておく）。
+// Chrome は手元のコピーを使い続けるだけで実害は無いが、前回の値を返しておく）。
 registerRoute(
   ({ url }) => url.pathname === '/manifest.webmanifest',
   new NetworkFirst({ cacheName: 'gkill-webmanifest-cache' }),
@@ -79,7 +79,7 @@ precacheAndRoute(self.__WB_MANIFEST, {
 })
 
 // precache から外した遅延チャンク (mermaid系など) のランタイムキャッシュ。
-// vite.config.ts の precacheGlobIgnores で precache 対象外にしているぶんをここで拾う。
+// vite.config.ts の precacheGlobIgnores で precache 対象外にしているぶんをここでキャッシュする。
 // ファイル名に content hash が付いていて中身が変わることは無いので CacheFirst でよい。
 // precache 済みのアセットは上の precacheAndRoute が先にルートを持つのでここには来ない。
 registerRoute(
@@ -180,7 +180,7 @@ self.addEventListener('fetch', (event: FetchEvent) => {
           if (err instanceof Error && (err.message.includes("signal is aborted without reason") || err.message.includes("user aborted a request"))) {
             return Response.error()
           } else {
-            // abort以外はログに残す。直後に素通しで取り直すので、成功すれば
+            // abort以外はログに残す。直後にキャッシュを通さず取り直すので、成功すれば
             // 利用者から見ると正常。だから error ではなく warn。
             console.warn('[SW] fetch handler error', err)
             try { return await fetch(request.clone()) } catch { return Response.error() }
@@ -220,7 +220,7 @@ self.addEventListener('fetch', (event: FetchEvent) => {
           if (err instanceof Error && (err.message.includes("signal is aborted without reason") || err.message.includes("user aborted a request"))) {
             return Response.error()
           } else {
-            // abort以外はログに残す。直後に素通しで取り直すので、成功すれば
+            // abort以外はログに残す。直後にキャッシュを通さず取り直すので、成功すれば
             // 利用者から見ると正常。だから error ではなく warn。
             console.warn('[SW] fetch handler error', err)
             try { return await fetch(request.clone()) } catch { return Response.error() }
@@ -263,7 +263,7 @@ self.addEventListener('fetch', (event: FetchEvent) => {
           if (err instanceof Error && (err.message.includes("signal is aborted without reason") || err.message.includes("user aborted a request"))) {
             return Response.error()
           } else {
-            // abort以外はログに残す。直後に素通しで取り直すので、成功すれば
+            // abort以外はログに残す。直後にキャッシュを通さず取り直すので、成功すれば
             // 利用者から見ると正常。だから error ではなく warn。
             console.warn('[SW] fetch handler error', err)
             try { return await fetch(request.clone()) } catch { return Response.error() }
@@ -274,7 +274,7 @@ self.addEventListener('fetch', (event: FetchEvent) => {
   }
 })
 
-/** 共有された内容を保存する。保存できたときだけ true を返す（台帳へ載せてよいかの判断に使う）。 */
+/** 共有された内容を保存する。保存できたときだけ true を返す（受信履歴へ追加してよいかの判断に使う）。 */
 async function save_shared_payload(payload: SharedPayload): Promise<boolean> {
   try {
     const target = decide_share_save_target(payload)
@@ -385,7 +385,7 @@ self.addEventListener('fetch', event => {
         text: (form?.get('text') as string | null) ?? "",
         url: (form?.get('url') as string | null) ?? "",
       }
-      // 重複確認のうえで「それでも保存する」を押された経路。台帳の照会を飛ばす
+      // 重複確認のうえで「それでも保存する」を押された経路。受信履歴の確認を省く
       const is_force = form?.get(SHARE_FORCE_SAVE_FORM_KEY) != null
 
       const now = Date.now()
@@ -400,8 +400,8 @@ self.addEventListener('fetch', event => {
 
       const is_saved = await save_shared_payload(payload)
       if (is_saved) {
-        // 保存できたときだけ載せる。失敗を載せると、保存できていないのに次の共有が弾かれる。
-        // 強制保存では既存の行の時刻を進める（次の再配送もそこから期間ぶん弾く）
+        // 保存できたときだけ載せる。失敗を載せると、保存できていないのに次の共有が無視される。
+        // 強制保存では既存の行の時刻を進める（次の再配送もそこから期間ぶん無視する）
         const existing = find_duplicated_share_entry(ledger, payload, now)
         const entry: ShareLedgerEntry = {
           id: existing ? existing.id : crypto.randomUUID(),

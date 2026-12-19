@@ -13,10 +13,10 @@ import { collect_inited_tag_names } from "./collect-inited-tag-names"
 import { normalize_legacy_find_kyou_query_json } from "./normalize-legacy-find-kyou-query-json"
 
 // 古いビルドが保存した検索条件JSON(フィールド欠落・型不正がありうる)から安全に読むヘルパ。
-// 値がセットされていればそれを優先し、無ければ呼び出し元の既定値(コンストラクタ値)を残す。
-// かつては欠落フィールドへundefinedを代入していたため、JSON.stringifyがキーごと落とし
+// 値がセットされていればそれを優先し、無ければ呼び出し元のデフォルト値(コンストラクタ値)を残す。
+// かつては欠落フィールドへundefinedを代入していたため、JSON.stringifyがキーごと省き
 // 「一度欠けたフィールドは再保存しても永久に戻らない」固定化が起きていた。
-// 既定値へフォールバックすることで、次回保存時にスキーマが自己治癒する
+// デフォルト値へフォールバックすることで、次回保存時に欠けたキーが自動で補われる
 function array_from_json<T>(value: unknown, fallback: Array<T>): Array<T> {
     return Array.isArray(value) ? (value as Array<T>).concat() : fallback
 }
@@ -48,13 +48,13 @@ function nullable_number_from_json(value: unknown, fallback: number | null): num
 //   - null = フィルタ未使用
 //   - 非nullの空配列 [] = フィルタ有効だが空指定
 //     （tags/reps/rep_types は0件、timeis_words は「任意のTimeIsに覆われたKyou」）
-// undefined は禁止（JSON.stringifyでキーが落ち、localStorage往復とdeep_equalsが壊れる）。
+// undefined は禁止（JSON.stringifyでキーが消え、localStorage からの読み戻しと deep_equals の結果が正しくなくなる）。
 // keywords / timeis_keywords / *_in_sidebar はUI専用フィールド（サーバは読まない）で常に非null。
 export class FindKyouQuery {
     query_id: string
     update_cache: boolean
 
-    // キーワード検索（活性の担い手は words / not_words の非null。keywords はUI上の生文字列）
+    // キーワード検索（words / not_words が null でなければ有効。keywords は画面で入力されたままの文字列）
     keywords: string
     words_and: boolean
     words: Array<string> | null
@@ -74,7 +74,7 @@ export class FindKyouQuery {
     timeis_tags: Array<string> | null
     timeis_tags_and: boolean
 
-    // タグ（既定は []（有効・チェック0個=0件）。null にすると既定のwire挙動が変わる）
+    // タグ（デフォルトは []（有効・チェック0個=0件）。null にするとデフォルトのサーバへ送ったときの動作が変わる）
     tags: Array<string> | null
     hide_tags: Array<string>
     tags_and: boolean
@@ -108,7 +108,7 @@ export class FindKyouQuery {
     is_focus_kyou_in_list_view: boolean
 
     // Mi
-    mi_board_name: string | null // null=「すべて」。番兵文字列は表示層だけが使う
+    mi_board_name: string | null // null=「すべて」。判定用の特別な文字列は表示層だけが使う
     mi_sort_type: MiSortType // 常時有効（サーバが値を無条件に読む）
     mi_check_state: MiCheckState // 同上
     for_mi: boolean
@@ -122,9 +122,9 @@ export class FindKyouQuery {
     // 検索条件JSONからFindKyouQueryを復元する。
     // 保存元は世代がまばら(ryuu/dashboard/dnote等の設定には数世代前のビルドが書いた
     // JSONが残っている)ため、まず旧形式(use_*フラグ入り)を正規化してから、
-    // 全フィールドを「値がセットされていればそれを優先、無ければコンストラクタ既定を維持」で読む。
+    // 全フィールドを「値がセットされていればそれを優先、無ければコンストラクタデフォルトを維持」で読む。
     // 旧キーがインスタンスへ混入すると deep_equals のキー数比較が崩れ、
-    // サイドバーの機械的emitガードが永久に効かなくなるため、正規化は省略できない
+    // サイドバーの「自動で起きた emit を無視する」判定がずっと働かなくなるため、正規化は省略できない
     // 保存済みJSONの断片。呼び出し側は「あるかどうか」しか確かめていないので unknown で受ける
     static parse_find_kyou_query(json: unknown): FindKyouQuery {
         const { json: n } = normalize_legacy_find_kyou_query_json(
@@ -159,7 +159,7 @@ export class FindKyouQuery {
         // 日付フィールドはJSON化でISO文字列になっているのでDateへ復元する。
         // 文字列のまま持つと、サイドバーのgenerate_query(Dateを返す)との
         // deep_equals比較が恒久的に不一致になり、機械的なupdated_queryを
-        // 値比較で吸収する安全網が復元列に対して一度も効かなくなる
+        // 値比較で吸収する保険の処理が、復元した列に対して一度も働かなくなる
         cloned.calendar_start_time = date_from_json(n.calendar_start_time, cloned.calendar_start_time)
         cloned.calendar_end_time = date_from_json(n.calendar_end_time, cloned.calendar_end_time)
         cloned.playing_time = date_from_json(n.playing_time, cloned.playing_time)
@@ -245,9 +245,9 @@ export class FindKyouQuery {
         this.timeis_not_words = null
         this.timeis_tags = null
         this.timeis_tags_and = false
-        // tags/reps の既定は []（有効・チェック0個=0件）。
+        // tags/reps のデフォルトは []（有効・チェック0個=0件）。
         // 旧 use_tags=true+tags=[] / use_reps=true+reps=[] の厳密等価
-        // （ダッシュボード等がコンストラクタ既定のままwireへ乗せるため、null にすると挙動が変わる）
+        // （ダッシュボード等がコンストラクタデフォルトのままサーバへ送るため、null にすると動作が変わる）
         this.tags = []
         this.hide_tags = []
         this.tags_and = false
@@ -364,7 +364,7 @@ export class FindKyouQuery {
             const device_children = device.children
             if (device_children) {
                 device_children.forEach(child_device => {
-                    // フォルダ（入れ物）は除く。collect_inited_tag_names と同じ理由
+                    // フォルダ（まとめ用の項目）は除く。collect_inited_tag_names と同じ理由
                     if (child_device.check_when_inited && !is_struct_container_node(child_device)) {
                         device_names.push(child_device.device_name)
                     }
@@ -383,7 +383,7 @@ export class FindKyouQuery {
             const rep_type_children = rep_type.children
             if (rep_type_children) {
                 rep_type_children.forEach(child_rep_type => {
-                    // フォルダ（入れ物）は除く。collect_inited_tag_names と同じ理由
+                    // フォルダ（まとめ用の項目）は除く。collect_inited_tag_names と同じ理由
                     if (child_rep_type.check_when_inited && !is_struct_container_node(child_rep_type)) {
                         rep_type_names.push(child_rep_type.rep_type_name)
                     }
@@ -455,10 +455,10 @@ export class FindKyouQuery {
     }
 
     // ApplicationConfigから、デフォルトの検索条件を生成する。（playing検索用）
-    // カスタム検索条件（playing_timeis_json_data）が未設定のときの既定動作と、
+    // カスタム検索条件（playing_timeis_json_data）が未設定のときのデフォルト動作と、
     // 検索条件エディタの初期表示・クリアの両方がこれを使う。
     // rykv/mi用と違い apply_hide_tags は呼ばない
-    // （従来のplaying検索は非表示タグを適用していなかったため、既定動作を変えない）。
+    // （従来のplaying検索は非表示タグを適用していなかったため、デフォルト動作を変えない）。
     static generate_default_query_for_playing_timeis(application_config: ApplicationConfig): FindKyouQuery {
         const query = new FindKyouQuery()
         // タグフィルタは未使用（null）。旧 use_tags=false と等価
@@ -498,14 +498,14 @@ export class FindKyouQuery {
             return
         }
 
-        // チェック済みキーを先に1回の走査で集める。以前はrepノード1つごとに
-        // rep_type/deviceツリーを丸ごと再走査する O(reps×(types+devices)) で、
+        // チェック済みキーを先に1回のスキャンで集める。以前はrepノード1つごとに
+        // rep_type/deviceツリーを丸ごと再スキャンする O(reps×(types+devices)) で、
         // repが数百ある環境ではサイドバー同期のフリーズ要因になっていた。
         // indeterminate=false の書き込み先は従来と同じ（書く回数が1回になるだけ）。
         const collect_checked_keys = (structs: Array<FoldableStructModel>): Set<string> => {
             const checked_keys = new Set<string>()
             const walk = (struct: FoldableStructModel): void => {
-                // indeterminate のクリアは入れ物にも要るので、walk 自体は打ち切らない。
+                // indeterminate のクリアはフォルダにも必要なので、walk 自体は打ち切らない。
                 // 集合へ入れないだけ（フォルダ名は実在する記録種別 / 端末名ではない）
                 struct.indeterminate = false
                 if (struct.is_checked && !is_struct_container_node(struct)) {
@@ -524,7 +524,7 @@ export class FindKyouQuery {
     // サマリ(チェック済みのrep_type/deviceキー集合)からrepsを算出して自身へ設定する共通部。
     // サイドバーの対話操作はツリーのis_checked由来のセットを、デフォルト検索条件の生成は
     // 自身のrep_types_in_sidebar/devices_in_sidebar(=check_when_inited由来)のセットを渡す。
-    // デフォルト生成でツリーのis_checkedを見ると、永続化された古いチェック状態が
+    // デフォルト生成でツリーのis_checkedを見ると、保存された古いチェック状態が
     // check_when_initedと食い違っている実環境でrepsが空になる
     /* private */ apply_rep_summary_sets_to_detaul(application_config: ApplicationConfig, checked_type_keys: Set<string>, checked_device_keys: Set<string>): void {
         const reps = application_config.rep_struct.children
@@ -556,8 +556,8 @@ export class FindKyouQuery {
     // 引数のrep.nameから{type: "", device: "", time: ""}なオブジェクトを作ります。
     // rep.nameがdvnf形式ではない場合は、{type: rep.name, device: 'なし', time: ''}が作成されます。
     // 実DBには rep_name を持たないノードが混入した実例がある(REP_TYPE_STRUCT の内容が
-    // REP_STRUCT キーへ保存されていた)。ここで throw すると既定検索条件の生成と
-    // サマリ→記録先詳細の算出が丸ごと死ぬため、dvnf非形式の空名として扱う
+    // REP_STRUCT キーへ保存されていた)。ここで throw するとデフォルト検索条件の生成と
+    // サマリ→記録先詳細の算出が両方とも失敗するため、dvnf非形式の空名として扱う
     /* private */ rep_to_struct(rep: RepStructElementData): { type: string, device: string, time: string } {
         const rep_name = typeof rep.rep_name === 'string' ? rep.rep_name : ''
         const spl = rep_name.split('_')

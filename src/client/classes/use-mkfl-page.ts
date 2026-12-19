@@ -124,8 +124,8 @@ export function useMkflPage() {
         application_config_dialog.value?.show()
     }
 
-    // ── 板ツリー/タグツリーの追随 ──
-    // MKFL 自体は板名を扱わないが、載っている KyouView からタスクを追加できるので板も見る
+    // ── ボードツリー/タグツリーの更新 ──
+    // MKFL 自体はボード名を扱わないが、載っている KyouView からタスクを追加できるのでボードも見る
     const { check_tag_update, check_mi_board_update, resync_structs } = useConfigStructSync({
         application_config,
         gkill_api: () => gkill_api.value,
@@ -182,8 +182,8 @@ export function useMkflPage() {
         check_mi_board_update(updated_kyou)
     }
 
-    // MKFL は KFTL と同じくタグを registered_tag で上げてこない経路があるので、
-    // 保存完了の合図で板・タグの両方を取り直す
+    // MKFL は KFTL と同じくタグを registered_tag で emit しない経路があるので、
+    // 保存完了の通知でボード・タグの両方を取り直す
     function onMkflViewSavedKyouByKftl(): void {
         resync_structs()
     }

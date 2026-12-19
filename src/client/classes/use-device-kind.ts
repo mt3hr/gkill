@@ -5,7 +5,7 @@ import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 /**
  * 端末種別。
  *
- * enum ではなく文字列リテラル union にしているのは、ランタイム実体が不要で
+ * enum ではなく文字列リテラル union にしているのは、実行時の値が不要で
  * テーブル駆動テストが `expect(...).toBe('tablet')` で書けるため。
  */
 export type DeviceKind = 'pc' | 'tablet' | 'smart_phone'
@@ -15,7 +15,7 @@ export type DeviceKind = 'pc' | 'tablet' | 'smart_phone'
  *
  * `classify_device_kind` を純粋関数に保つための境界。実環境の読み取りは
  * `read_env()` に閉じ込めてあるので、テストはグローバルを差し替えずに済む
- * （`foldable-struct-move.ts` と同じ流儀）。
+ * （`foldable-struct-move.ts` と同じやり方）。
  */
 export interface DeviceKindEnv {
     /** matchMedia が使えるか。false なら jsdom / SSR とみなす */
@@ -52,15 +52,15 @@ const tablet_short_side_threshold = 600
  *
  * 逆に Step 2 を Step 3 より前に置いているのは、
  * 「iPad にトラックパッド / キーボードを繋いだらマウス操作ができるので pc 扱いにする」
- * という方針を採ったため。素の iPad は `any-pointer: coarse` / `any-hover: none`
- * なので Step 3 に落ちて tablet になる。Android タブレット + マウスも同じ規則で
+ * という方針を採ったため。トラックパッドなしの iPad は `any-pointer: coarse` / `any-hover: none`
+ * なので Step 3 まで進んで tablet になる。Android タブレット + マウスも同じ規則で
  * pc になるが、同一ルールの帰結として許容している。
  */
 export function classify_device_kind(env: DeviceKindEnv): DeviceKind {
     // Step 0: ブラウザ実行環境ではない（jsdom / SSR）。
-    // jsdom は ontouchstart を生やす一方で screen が 0x0 なので、ここで打ち切らないと
+    // jsdom は ontouchstart を持つ一方で screen が 0x0 なので、ここで打ち切らないと
     // 「タッチできる短辺0pxの端末」＝スマートフォン判定になってしまう。
-    // 実機の情報が何も無いときはデスクトップとみなすのが既定として妥当。
+    // 実機の情報が何も無いときはデスクトップとみなすのがデフォルトとして妥当。
     // 特定の端末種別を前提にするテストは matchMedia をスタブすること。
     if (!env.has_media_query) {
         return 'pc'
@@ -76,7 +76,7 @@ export function classify_device_kind(env: DeviceKindEnv): DeviceKind {
     if (/iPhone|iPod/.test(ua)) {
         return 'smart_phone'
     }
-    // Chrome はスマートフォンのとき UA に Mobile を含め、タブレットでは落とす。
+    // Chrome はスマートフォンのとき UA に Mobile を含め、タブレットでは含めない。
     // これが Android のスマホ/タブレット判別の唯一実用的な信号。
     // gkill 公式 Android アプリの WebView は UA に "; wv" が挿入されるだけで
     // このルールは変わらないため、WebView の特別扱いは要らない。
@@ -88,7 +88,7 @@ export function classify_device_kind(env: DeviceKindEnv): DeviceKind {
     // primary の pointer / hover ではなく any-pointer / any-hover を見ているのは、
     // タッチパネル搭載Windowsノートは OS 設定次第で primary が coarse に振れる一方、
     // any-pointer: fine はマウス / トラックパッド / アクティブペンのいずれかがあれば
-    // 必ず true になるため。fine と hover の AND を取るのは保守側に倒すため。
+    // 必ず true になるため。fine と hover の AND を取るのはPC と誤って判定しない側にするため。
     if (env.any_pointer_fine && env.any_hover_hover) {
         return 'pc'
     }
@@ -97,7 +97,7 @@ export function classify_device_kind(env: DeviceKindEnv): DeviceKind {
     if (/iPad/.test(ua)) {
         return 'tablet'
     }
-    // iPadOS 13以降は UA が Macintosh を名乗る。タッチスクリーン搭載Macは存在せず
+    // iPadOS 13以降は UA が Macintosh になる。タッチスクリーン搭載Macは存在せず
     // 実機Macの maxTouchPoints は 0 なので、これで判別できる
     // （将来Appleがタッチ対応Macを出すと崩れる）。
     if (/Macintosh/.test(ua) && env.max_touch_points > 1) {
@@ -133,7 +133,7 @@ function read_env(): DeviceKindEnv {
     }
 
     // 短辺は screen 基準で取る。innerWidth と違ってウィンドウリサイズでも
-    // 画面回転でも min() が変わらないので、resize を購読しなくてよくなる。
+    // 画面回転でも min() が変わらないので、resize を監視しなくてよくなる。
     // screen が 0 を返す環境（jsdom など）ではウィンドウサイズに退避する。
     const screen_short_side = window.screen && window.screen.width > 0 && window.screen.height > 0
         ? Math.min(window.screen.width, window.screen.height)
@@ -183,9 +183,9 @@ function create_device_kind_state(): DeviceKindState {
             // 旧Safariの addListener フォールバックは対象ブラウザ的に不要。
             // 使えない環境では初期値のまま固定される。
             if (typeof media_query_list.addEventListener === 'function') {
-                // ここで登録したリスナは意図的に解除しない。この状態はページ寿命と
+                // ここで登録したリスナは意図的に解除しない。この状態はページが開いている期間と
                 // 同じシングルトンで、リスナも常にこの2本だけ。コンポーネントの破棄に
-                // 合わせて onScopeDispose で外すと、生き残っている他のコンポーネントの
+                // 合わせて onScopeDispose で外すと、まだ表示されている他のコンポーネントの
                 // 判定が更新されなくなる。
                 media_query_list.addEventListener('change', update)
             }
@@ -205,7 +205,7 @@ function create_device_kind_state(): DeviceKindState {
  * 端末種別（PC / タブレット / スマートフォン）とタッチの有無。
  *
  * 状態はモジュールレベルのシングルトンで、初回呼び出し時に一度だけ生成する
- * （モジュール評価時に window を触ると SSR / vitest の module graph で落ちるため遅延）。
+ * （モジュール評価時に window を触ると SSR / vitest の module graph でエラーになるため遅延）。
  * `foldable-struct.vue` はツリーのノード数ぶん再帰インスタンス化されるので、
  * 呼び出しごとに ref や matchMedia リスナを作ってはいけない。この関数は
  * 毎回同一のオブジェクト参照を返すだけで、追加のアロケーションをしない。

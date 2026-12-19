@@ -12,8 +12,8 @@ import { useFloatingDialog } from "@/classes/use-floating-dialog"
 const SKILL_MANIFEST_PATH = "SKILL.md"
 
 // スキルの中身を見るだけのダイアログ（編集はしない。直すなら zip をダウンロードして上げ直す）。
-// テキストは素の文字として <pre> に出す。Markdown や HTML として描かない —— AI が書いた
-// HTML の中のスクリプトがログイン中のセッションで動く穴になるため（ADR-0634）。
+// テキストはただの文字として <pre> に出す。Markdown や HTML として描かない —— AI が書いた
+// HTML の中のスクリプトがログイン中のセッションで動く脆弱性になるため（ADR-0634）。
 export function useBrowseSkillFilesDialog(options: {
     props: BrowseSkillFilesDialogProps
     emits: BrowseSkillFilesDialogEmits
@@ -32,7 +32,7 @@ export function useBrowseSkillFilesDialog(options: {
     const text: Ref<string> = ref("")
     const is_binary: Ref<boolean> = ref(false)
     const is_loading: Ref<boolean> = ref(false)
-    // 応答の追い越し対策。ファイルを続けて押すと、先に投げた要求の応答が後から来て表示を上書きしうる
+    // 応答の順序が入れ替わったときの対策。ファイルを続けて押すと、先に送った要求の応答が後から来て表示を上書きしうる
     let load_seq = 0
 
     async function show(name: string): Promise<void> {

@@ -44,7 +44,7 @@ function createBaseProps() {
       user_id: 'admin',
       mi_default_board: 'Inbox',
       tag_struct: { children: [] },
-      // 板の実在確認(use-confirm-unknown-mi-board)が参照する板ツリー
+      // ボードの実在確認(use-confirm-unknown-mi-board)が参照するボードツリー
       mi_board_struct: {
         board_name: '',
         children: [
@@ -116,8 +116,8 @@ describe('useAddMiView', () => {
     expect(props.gkill_api.get_mi_board_list).toHaveBeenCalled()
   })
 
-  // サーバの板一覧はマップ反復順で返るので、並び順は ApplicationConfig の板ツリーが正
-  test('板名は ApplicationConfig の設定順に並ぶ', async () => {
+  // サーバのボード一覧はマップ反復順で返るので、並び順は ApplicationConfig のボードツリーに従う
+  test('ボード名は ApplicationConfig の設定順に並ぶ', async () => {
     props.gkill_api.get_mi_board_list.mockResolvedValue({
       boards: ['Work', 'Inbox'],
       messages: [],
@@ -128,24 +128,24 @@ describe('useAddMiView', () => {
     expect(view.mi_board_names.value).toStrictEqual(['Inbox', 'Work'])
   })
 
-  test('設定に無い板はAPIの順のまま末尾へ', async () => {
+  test('設定に無いボードはAPIの順のまま末尾へ', async () => {
     props.gkill_api.get_mi_board_list.mockResolvedValue({
-      boards: ['新板B', 'Work', '新板A', 'Inbox'],
+      boards: ['新ボードB', 'Work', '新ボードA', 'Inbox'],
       messages: [],
       errors: [],
     })
     const view = useAddMiView({ props, emits })
     await view.load_mi_board_names()
-    expect(view.mi_board_names.value).toStrictEqual(['Inbox', 'Work', '新板B', '新板A'])
+    expect(view.mi_board_names.value).toStrictEqual(['Inbox', 'Work', '新ボードB', '新ボードA'])
   })
 
-  // ＋ボタンで作った板はまだ板ツリーに無いので末尾に出るが、候補には必ず入る
-  test('update_board_name() で足した板が候補に入り選択される', async () => {
+  // ＋ボタンで作ったボードはまだボードツリーに無いので末尾に出るが、候補には必ず入る
+  test('update_board_name() で足したボードが候補に入り選択される', async () => {
     const view = useAddMiView({ props, emits })
     await view.load_mi_board_names()
-    view.update_board_name('新しい板')
-    expect(view.mi_board_names.value).toStrictEqual(['Inbox', 'Work', '新しい板'])
-    expect(view.mi_board_name.value).toBe('新しい板')
+    view.update_board_name('新しいボード')
+    expect(view.mi_board_names.value).toStrictEqual(['Inbox', 'Work', '新しいボード'])
+    expect(view.mi_board_name.value).toBe('新しいボード')
   })
 
   test('returns expected interface', () => {
@@ -226,7 +226,7 @@ describe('useAddNlogView', () => {
     emits = vi.fn()
   })
 
-  // 連番の uuid（tx_id と行ごとの id を見分けるため。mock-api の既定は固定値）と、
+  // 連番の uuid（tx_id と行ごとの id を見分けるため。mock-api のデフォルトは固定値）と、
   // 受け取った id をそのまま返す get_kyou にする
   function use_distinct_ids(): void {
     let n = 0
@@ -489,8 +489,8 @@ describe('useAddNlogView', () => {
     expect(events).not.toContain('registered_kyou')
   })
 
-  // commit 後の引き直しは行ごと。引けた行は局所挿入へ、引けなかった行は黙って落とし、
-  // 一覧全体の引き直し（requested_reload_list）は1件も引けなかったときだけの受け皿
+  // commit 後の再取得は行ごと。取得できた行はその場で差し込み、取得できなかった行はエラーを出さずに飛ばし、
+  // 一覧全体の再取得（requested_reload_list）は1件も取得できなかったときだけ行う
   test('一部の行だけ Kyou が引けなくても requested_reload_list は出さず、引けた行だけ registered_kyou を出す', async () => {
     use_distinct_ids()
     props.gkill_api.get_kyou.mockImplementation((req: { id: string }) => {
@@ -520,8 +520,8 @@ describe('useAddNlogView', () => {
     expect(events).toContain('requested_close_dialog')
   })
 
-  test('全行の Kyou が引けなければ registered_kyou を出さず requested_reload_list に落とす', async () => {
-    // mock-api の get_kyou は既定で kyou_histories が空（= 引けない）
+  test('全行の Kyou が取得できなければ registered_kyou を出さず requested_reload_list を代わりに出す', async () => {
+    // mock-api の get_kyou はデフォルトで kyou_histories が空（= 取得できない）
     const view = useAddNlogView({ props, emits })
     view.nlog_shop_value.value = 'コンビニ'
     view.nlog_rows.value[0].title = 'おにぎり'
@@ -578,13 +578,13 @@ describe('useAddURLogView', () => {
     expect(typeof view.reset).toBe('function')
   })
 
-  // 局所挿入(use-registered-kyou-local-insert.ts)は渡されたKyouをそのまま使わず
-  // refresh_kyou で引き直すので、その時点でサーバにタグが入っていれば
+  // その場で差し込む処理(use-registered-kyou-local-insert.ts)は渡されたKyouをそのまま使わず
+  // refresh_kyou で取得し直すので、その時点でサーバにタグが入っていれば
   // attached_tags 込みで差し込まれる。逆に registered_kyou を先に emit すると、
   // タグで絞り込んだ列が空のタグ列を見て「一致しない」と判定し、
-  // エラーも出ないまま行が現れない。順序が唯一の防御線
-  // 2026-09-15 からは本体とタグを1つの tx に積み、commit_tx が通ってから引き直して emit する。
-  // 「タグが付いてから」の約束は「commit が終わってから」に読み替わった（ADR-0410）
+  // エラーも出ないまま行が現れない。順序が唯一の対策
+  // 2026-09-15 からは本体とタグを1つの tx に積み、commit_tx が通ってから取得し直して emit する。
+  // 「タグが付いてから」という決まりは「commit が終わってから」に変わった（ADR-0410）
   test('registered_kyou は add_tag と commit_tx が終わってから emit される', async () => {
     const call_order: string[] = []
     props.gkill_api.add_urlog.mockImplementation((req: { tx_id: string | null }) => {

@@ -10,7 +10,7 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// 既定の config.json は往復できて、既定の取り込み元を指す。
+// デフォルトの config.json は書き出して読み直せて、デフォルトの取り込み元を指す。
 func TestDefaultConfigRoundTrip(t *testing.T) {
 	encoded, err := json.Marshal(defaultConfig())
 	if err != nil {
@@ -22,12 +22,12 @@ func TestDefaultConfigRoundTrip(t *testing.T) {
 	}
 	patterns := sdk.ParseSourcePatterns(decoded[configKeySourceDirs], "")
 	if len(patterns) == 0 {
-		t.Fatal("既定の source_dirs が空")
+		t.Fatal("デフォルトの source_dirs が空")
 	}
 	joined := strings.Join(patterns, "\n")
 	if !strings.Contains(joined, filepath.Join(".gemini", "antigravity")) &&
 		!strings.Contains(joined, ".gemini/antigravity") {
-		t.Errorf("既定が ~/.gemini/antigravity を指していない: %v", patterns)
+		t.Errorf("デフォルトが ~/.gemini/antigravity を指していない: %v", patterns)
 	}
 	if _, ok := decoded[configKeyComment]; !ok {
 		t.Error("書式の説明が無い")
@@ -37,7 +37,7 @@ func TestDefaultConfigRoundTrip(t *testing.T) {
 	}
 }
 
-// configOf はハンドラのたびに config.json を読み直す（手で編集しても次の検索から効く）。
+// configOf はハンドラのたびに config.json を読み直す（手動で編集しても次の検索から反映される）。
 func TestConfigOfRereadsFile(t *testing.T) {
 	pluginDir := t.TempDir()
 	write := func(dirs []string) {
@@ -61,7 +61,7 @@ func TestConfigOfRereadsFile(t *testing.T) {
 	}
 }
 
-// source_dirs が空なら既定の場所へ倒す。
+// source_dirs が空ならデフォルトの場所を使う。
 func TestConfigOfFallsBackToDefault(t *testing.T) {
 	pluginDir := t.TempDir()
 	data, err := json.Marshal(sdk.Config{configKeySourceDirs: []string{}})
@@ -72,7 +72,7 @@ func TestConfigOfFallsBackToDefault(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 	if got := configOf(pluginDir, nil).Patterns; len(got) != len(defaultSourcePatterns()) {
-		t.Errorf("既定へ倒れていない = %v", got)
+		t.Errorf("デフォルトになっていない = %v", got)
 	}
 }
 
@@ -89,7 +89,7 @@ func TestSplitSourceDirsForm(t *testing.T) {
 
 func TestManifestMatchesConstants(t *testing.T) {
 	// ディレクトリ名 / name / executable は全部同じでなければならない。
-	// Termux 側が pkill -KILL -f gkill_plugin_ で落とすので接頭辞も必須。
+	// Termux 側が pkill -KILL -f gkill_plugin_ で終了させるのでプレフィックスも必須。
 	var manifest struct {
 		ProtocolVersion string   `json:"protocol_version"`
 		Name            string   `json:"name"`
@@ -100,7 +100,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 		Provides        []string `json:"provides"`
 	}
 	if err := json.Unmarshal(manifestJSON, &manifest); err != nil {
-		t.Fatalf("manifest.json が壊れている: %v", err)
+		t.Fatalf("manifest.json を読めない: %v", err)
 	}
 	if manifest.ProtocolVersion != "1" {
 		t.Errorf("protocol_version = %q", manifest.ProtocolVersion)
@@ -109,7 +109,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 		t.Errorf("name=%q executable=%q, want %q", manifest.Name, manifest.Executable, appName)
 	}
 	if !strings.HasPrefix(manifest.Name, "gkill_plugin_") {
-		t.Errorf("name に gkill_plugin_ の接頭辞が無い: %q", manifest.Name)
+		t.Errorf("name に gkill_plugin_ のプレフィックスが無い: %q", manifest.Name)
 	}
 	if manifest.RepName != repName {
 		t.Errorf("rep_name = %q, want %q", manifest.RepName, repName)
@@ -121,7 +121,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 		t.Error("min_gkill_version が空")
 	}
 	// タグも型別データも出さないので provides は書かない
-	// (タグを付けると rykv の既定の絞り込み「タグ無し」から漏れて何も表示されなくなる)
+	// (タグを付けると rykv のデフォルトの絞り込み「タグ無し」から漏れて何も表示されなくなる)
 	if len(manifest.Provides) != 0 {
 		t.Errorf("provides = %v, want 無し", manifest.Provides)
 	}

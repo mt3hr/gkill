@@ -12,7 +12,7 @@ export function useEditKFTLTemplateStructElementView(options: {
     // ── State refs ──
     const title: Ref<string> = ref(props.struct_obj.title)
     const template: Ref<string | null> = ref(props.struct_obj.template)
-    // 説明（運用メモ）。古い保存データには欄が無いので undefined を空文字に倒す
+    // 説明（運用メモ）。古い保存データには欄が無いので undefined は空文字として扱う
     const description: Ref<string> = ref(props.struct_obj.description ?? "")
 
     // ── Methods ──

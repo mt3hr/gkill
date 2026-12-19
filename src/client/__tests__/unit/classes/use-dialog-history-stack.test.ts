@@ -217,7 +217,7 @@ describe('use-dialog-history-stack concepts', () => {
     const stack = [{ dialog: dA }, { dialog: dX }, { dialog: dY }]
     const pendingCloseTargets: object[] = [dX]
 
-    // go(-1) 着弾: newDepth = 2, count = 1
+    // go(-1) の発火: newDepth = 2, count = 1
     const newDepth = 2
     let count = stack.length - newDepth
     expect(count).toBe(1)
@@ -242,11 +242,11 @@ describe('use-dialog-history-stack concepts', () => {
 
   test('reset accounting: one popstate per traversal, not per entry', () => {
     // history.go(-N) は N エントリ戻っても popstate は1回しか発火しない。
-    // pendingNav (握りつぶし予約) はトラバーサル単位で数えること。
+    // pendingNav (無視予約) はトラバーサル単位で数えること。
     // エントリ数で数えると N>=2 で詰まり、reset_dialog_history が resolve しない
     // (→ navigate_to_page の await が完了せず画面遷移しなくなる)
     const depth = 3
-    const inFlight = 1 // 飛行中の close_dialog_via_history 由来 go(-1) — 各1回発火する
+    const inFlight = 1 // 発火待ちの close_dialog_via_history 由来 go(-1) — 各1回発火する
     const goDelta = Math.max(0, depth - inFlight)
     const pendingNav = inFlight + (goDelta > 0 ? 1 : 0)
 

@@ -18,14 +18,14 @@ import { log_unless_aborted } from '@/classes/abort-error'
 /**
  * 共有された rykv 画面。**通常の rykv（use-rykv-view）とは別実装。**
  *
- * 共有は「渡された検索結果を1列で見せるだけ」なので、列の機構（query_id での同一性・
+ * 共有は「渡された検索結果を1列で見せるだけ」なので、列の処理（query_id で列を見分けること・
  * 列状態の localStorage・サイドバーとの同期・再検索）を一切使わない。
- * 以前は use-rykv-view に相乗りしていたが、その機構は共有では
- * **一度も動かない死にコード**だった（`init()` を早期 return で止め、専用の初期化を別に持ち、
- * 列は既定の1本のまま query_id が空文字で居座っていた）。
+ * 以前は use-rykv-view を一緒に使っていたが、その処理は共有では
+ * **一度も動かないコード**だった（`init()` を早期 return で止め、専用の初期化を別に持ち、
+ * 列はデフォルトの1本のまま query_id が空文字で残っていた）。
  * 読む人は「共有のときはここを通らない」を常に考えなければならなかった。
  *
- * 先例は shared-mi-view（共有された mi 画面）。作法もそちらに倣う ——
+ * お手本は shared-mi-view（共有された mi 画面）。書き方もそちらに合わせる ——
  * **モードのフラグを持たず、読み取り専用であることは子へ渡すリテラルで表す。**
  */
 export function useSharedRykvView(options: {
@@ -51,9 +51,9 @@ export function useSharedRykvView(options: {
     const opened_dialogs: Ref<Array<OpenedRykvDialog>> = ref([])
 
     /**
-     * 関連する記録（Ryuu）が「どの条件を土台にするか」。
+     * 関連する記録（Ryuu）が「どの条件を元にするか」。
      *
-     * 共有では検索条件を持たないので、既定の条件のまま渡す。
+     * 共有では検索条件を持たないので、デフォルトの条件のまま渡す。
      * 絞り込みは共有 API 側（共有リンクに紐づく検索結果）が済ませている。
      */
     const default_query: Ref<FindKyouQuery> = ref(new FindKyouQuery())
@@ -67,7 +67,7 @@ export function useSharedRykvView(options: {
      * 何を共有するかはサーバ側（共有リンクに紐づく検索条件）が決めていて、
      * ここで条件を足すと共有した本人の意図より狭くなる。
      *
-     * スピナーは **finally で必ず倒す**。例外のときに立てっぱなしにすると
+     * スピナーは **finally で必ず消す**。例外のときに立てっぱなしにすると
      * 「読み込み中のまま固まる」画面になり、原因が画面からは何も分からない。
      */
     async function load_content(): Promise<void> {
@@ -86,8 +86,8 @@ export function useSharedRykvView(options: {
     }
 
     async function reload_kyou(kyou: Kyou): Promise<void> {
-        // 一覧・詳細・開いているダイアログは同じ更新から派生しているので、
-        // 同じ値を渡して1往復に合流させる
+        // 一覧・詳細・開いているダイアログは同じ更新から発生しているので、
+        // 同じ値を渡して1回の通信にまとめる
         const requested_at = new_reload_batch()
         await refresh_kyou_in_list(match_kyous.value, kyou, {
             requested_at: requested_at,
@@ -118,10 +118,10 @@ export function useSharedRykvView(options: {
     }
 
     /**
-     * 地図の時間窓を「その時刻の属する日」にし、マーカーをその時刻へ立てる。
+     * 地図の時間の範囲を「その時刻の属する日」にし、マーカーをその時刻へ立てる。
      *
      * **開始と終了を同じ時刻にしてはいけない。** GPSLog の取得は両端を含む
-     * 厳密な範囲比較なので、幅0の窓では軌跡が1本も出ない（use-rykv-view と同じ規則）。
+     * 厳密な範囲比較なので、幅0の範囲では軌跡が1本も出ない（use-rykv-view と同じ規則）。
      */
     function focus_gps_log_map_on(time: Date): void {
         gps_log_map_start_time.value = moment(time).startOf('day').toDate()
@@ -140,7 +140,7 @@ export function useSharedRykvView(options: {
         focus_gps_log_map_on(time)
     }
 
-    /** 地図の軌跡をクリックした。地図の窓は動かさず、一覧だけその時刻へ送る */
+    /** 地図の軌跡をクリックした。地図の時間の範囲は変えず、一覧だけその時刻へスクロールする */
     function onGpsLogMapRequestedFocusTime(time: Date): void {
         focused_time.value = time
     }
@@ -171,14 +171,14 @@ export function useSharedRykvView(options: {
     })
 
     // ── Event relay objects ──
-    // 束は必ず build_kyou_view_relay で作る。手書きのオブジェクトリテラルにすると
-    // relay-bundle-source-scan.test.ts が束として認識できず、
-    // 「v-on と @ で同じイベントを二重に配線する」のを検出できない
+    // ハンドラ一式は必ず build_kyou_view_relay で作る。手書きのオブジェクトリテラルにすると
+    // relay-bundle-source-scan.test.ts がハンドラ一式として認識できず、
+    // 「v-on と @ で同じイベントを二重に登録する」のを検出できない
     const crudRelayHandlers = build_kyou_view_relay(emits, {
         deleted_kyou: (kyou: Kyou) => onDeletedKyou(kyou),
         requested_reload_kyou: (kyou: Kyou) => reload_kyou(kyou),
         requested_open_rykv_dialog: (kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload) => open_rykv_dialog(kind, kyou, payload),
-        // 共有ページは検索条件を持たないので一覧の引き直しはしない
+        // 共有ページは検索条件を持たないので一覧の再取得はしない
         requested_reload_list: () => { },
     })
 
@@ -194,7 +194,7 @@ export function useSharedRykvView(options: {
     }
 
     // ── Init ──
-    // 例外は握りつぶさず console へ出す。スピナーは load_content の finally で倒れるので、
+    // 例外は無視せず console へ出す。スピナーは load_content の finally で消えるので、
     // 画面は「空の一覧」になり、原因は console に残る
     nextTick(() => { void load_content().catch(log_unless_aborted) })
 

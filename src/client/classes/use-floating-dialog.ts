@@ -1,9 +1,9 @@
-// 編集前に読む: .claude/skills/gkill-client-rudbeckia/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-client-rudbeckia/SKILL.md（この領域で必ず守る条件の定義元）
 // src/classes/use-floating-dialog.ts
-// Teleport 前提の「壊れにくい」フローティングダイアログ
+// Teleport を前提にした、DOM の変化に強いフローティングダイアログ
 // - v-overlay 配下の transform の影響を避けるため、Teleport to="body" を想定
 // - 位置は transform ではなく left/top を更新（ズレが起きにくい）
-// - containerRef が v-if で後から生える前提で ResizeObserver を attach
+// - containerRef が v-if で後から表示される前提で ResizeObserver を attach
 // - 初回/毎回の中央寄せをオプションで制御
 // - ヘッダー内の操作要素（checkbox / btn 等）タップ時はドラッグを開始しない（モバイル対策）
 // - 右下コーナーのリサイズハンドルでユーザがダイアログサイズを変更可能
@@ -31,7 +31,7 @@ export type UseFloatingDialogResult = {
   // 「中央へ戻す」ボタンなどから呼ぶ
   resetToCenter: () => void
 
-  // ユーザ設定サイズをリセットしてCSS既定サイズに戻す
+  // ユーザ設定サイズをリセットしてCSSデフォルトサイズに戻す
   resetSize: () => void
 
   // ユーザがリサイズしたサイズ（null = 未リサイズ）
@@ -57,7 +57,7 @@ function is_interactive_target(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
   if (!el) return false
 
-  // v-checkbox/v-switch/v-btn などの Vuetify 構造も拾う
+  // v-checkbox/v-switch/v-btn などの Vuetify 構造も対象にする
   const selector = [
     "button",
     "a",
@@ -81,7 +81,7 @@ function is_interactive_target(target: EventTarget | null): boolean {
   return !!el.closest(selector)
 }
 
-// localStorage が使えない環境でも落ちないようにする
+// localStorage が使えない環境でもエラーにならないようにする
 function safe_get(key: string): string | null {
   try {
     return localStorage.getItem(key)
@@ -147,20 +147,20 @@ function save_size(key: string, s: Size): void {
 //
 // z-index は「開いているダイアログの並び順」から出す。
 // **単調増加のカウンタにしてはいけない** —— Vuetify の overlay（メニュー / ツールチップ）が
-// 2400 なので、上へ伸ばし続けるとダイアログの中のメニューがダイアログの下へ潜る。
+// 2400 なので、上へ伸ばし続けるとダイアログの中のメニューがダイアログの背面に隠れる。
 // 並び順から出せば、伸びるのは同時に開いている枚数ぶんだけで済む。
 const FLOATING_DIALOG_BASE_Z_INDEX = 1100
 
 /** 開いているダイアログ。末尾が最前面 */
 const z_order: Array<object> = []
 
-/** z_order は生の配列なので、変更を computed へ伝えるためのカウンタ */
+/** z_order はリアクティブでない配列なので、変更を computed へ伝えるためのカウンタ */
 const z_order_version = ref(0)
 
 /**
  * 入れ子のダイアログの親。
  *
- * 確認ダイアログは `Teleport to="body"` で親ダイアログの**兄弟**になるので、DOM からは
+ * 確認ダイアログは `Teleport to="body"` で親ダイアログの**隣の要素**になるので、DOM からは
  * 親子が分からない。コンポーネント木は Teleport をまたいでも保たれるので provide/inject で持つ
  */
 const floating_dialog_parents = new WeakMap<object, object>()
@@ -170,7 +170,7 @@ const floating_dialog_parents = new WeakMap<object, object>()
  *
  * バックと Escape が閉じる対象（履歴スタックの末尾）を、見た目の最前面に合わせるために使う。
  * `useDialogHistoryStack` も同じコンポーネントの setup で呼ばれるので、
- * インスタンスを鍵にすれば両者が結べる
+ * インスタンスをキーにすれば両者を結び付けられる
  */
 const floating_dialog_owners = new WeakMap<object, object>()
 
@@ -276,7 +276,7 @@ export function useFloatingDialog(
 
   const z_index = computed<number>(() => {
     if (opts?.zIndex !== undefined) return opts.zIndex
-    // z_order は生の配列なので、この参照で変更を購読する
+    // z_order はリアクティブでない配列なので、この参照で変更を監視する
     void z_order_version.value
     return FLOATING_DIALOG_BASE_Z_INDEX + Math.max(0, z_order.indexOf(z_token))
   })
@@ -307,7 +307,7 @@ export function useFloatingDialog(
     load_point(pos_key, opts?.defaultPos ?? { x: 16, y: 72 }),
   )
 
-  // ユーザ設定サイズ（null = 未リサイズ、CSS既定サイズを使用）
+  // ユーザ設定サイズ（null = 未リサイズ、CSSデフォルトサイズを使用）
   const saved_size = resizable ? load_size(size_key) : null
   const user_size = ref<Size | null>(
     saved_size && !persist_height ? { w: saved_size.w, h: 0 } : saved_size,
@@ -338,8 +338,8 @@ export function useFloatingDialog(
     detach_escape_handler()
     escape_handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        // ダイアログの中で開いたメニュー（日付・時刻ピッカー、板名の候補など）はダイアログの要素の中に描かれるので、
-        // そこで押した Escape もここへ上がってくる。メニューが開いていればメニューへ譲る（止めずに window まで流し、
+        // ダイアログの中で開いたメニュー（日付・時刻ピッカー、ボード名の候補など）はダイアログの要素の中に描かれるので、
+        // そこで押した Escape もここへ上がってくる。メニューが開いていればメニューだけを閉じる（止めずに window まで伝え、
         // Vuetify に閉じさせる）。use-dialog-history-stack.ts の window の capture のリスナと同じ判定
         if (has_open_vuetify_menu()) return
         e.stopPropagation()
@@ -358,7 +358,7 @@ export function useFloatingDialog(
 
   // --- Autofocus ---
   // 入力欄はさらに内側の v-if でデータ待ちのことが多い（編集ダイアログは
-  // typed data を取ってから本体を描く）ので、生えてくるのを見張って一度だけ当てる
+  // typed data を取ってから本体を描く）ので、表示されるのを監視して一度だけフォーカスする
   const autofocus_deadline_ms = 2000
   let autofocus_observer: MutationObserver | null = null
   let autofocus_timer: ReturnType<typeof setTimeout> | null = null
@@ -386,7 +386,7 @@ export function useFloatingDialog(
     }
     // focus は Vuetify のクラス付け替えを誘発するので、先に監視を止める
     detach_autofocus()
-    // ダイアログ本文は overflow:auto なので、素の focus だと中身がスクロールする
+    // ダイアログ本文は overflow:auto なので、オプションなしの focus だと中身がスクロールする
     target.focus({ preventScroll: true })
     return true
   }
@@ -518,7 +518,7 @@ export function useFloatingDialog(
     // ✅ ヘッダー内の操作要素タップではドラッグ開始しない
     if (is_interactive_target(e.target)) return
 
-    // 掴んだ瞬間に rect 更新・clamp（画面外スタート防止）
+    // ドラッグを始めた瞬間に rect 更新・clamp（画面外スタート防止）
     read_rect()
     clamp_to_viewport()
 
@@ -526,7 +526,7 @@ export function useFloatingDialog(
     start_pointer = get_pointer_xy(e)
     start_pos = { ...pos.value }
 
-    // touchstart を抑制しないと「タップ→スクロール」判定が混ざって変な挙動になりがち
+    // touchstart を抑制しないと「タップ→スクロール」判定が混ざっておかしな動作になりがち
     if ("touches" in e) e.preventDefault()
   }
 
@@ -640,7 +640,7 @@ export function useFloatingDialog(
     resize_handle = null
   }
 
-  // 触ったダイアログを最前面へ。capture で拾うのは、中の要素が
+  // クリックしたダイアログを最前面へ。capture で受け取るのは、中の要素が
   // stopPropagation していても取りこぼさないため
   let bring_to_front_target: HTMLElement | null = null
 
@@ -658,7 +658,7 @@ export function useFloatingDialog(
 
   // iframe の中で起きた pointerdown / focusin は**親のDOMへ一切伝わらない**ので、
   // 本文が iframe のダイアログ（マニュアル・チュートリアル・プラグイン本文）は
-  // 上の2つだけだと「本文をクリックしても前面に来ない」。ヘッダを掴んだときしか上がらない。
+  // 上の2つだけだと「本文をクリックしても前面に来ない」。ヘッダをドラッグしたときしか前面に来ない。
   //
   // iframe をクリックするとフォーカスが入れ子の閲覧文脈へ移り、
   // 親では window の blur が起きて `document.activeElement` がその iframe になる。
@@ -726,7 +726,7 @@ export function useFloatingDialog(
     window.removeEventListener("touchend", onUp as EventListener)
   })
 
-  // ✅ Teleport の v-if で DOM が生えた瞬間に observer attach & 中央寄せ & リサイズハンドル注入
+  // ✅ Teleport の v-if で DOM が表示された瞬間に observer attach & 中央寄せ & リサイズハンドルの追加
   watch(
     container_ref,
     (el) => {
@@ -746,7 +746,7 @@ export function useFloatingDialog(
 
       if (ro) attach_observer(el)
 
-      // リサイズハンドルを注入
+      // リサイズハンドルを追加
       create_resize_handle(el)
 
       // is-user-resized クラスを反映

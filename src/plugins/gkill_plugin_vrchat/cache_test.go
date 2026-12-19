@@ -60,7 +60,7 @@ func countRows(t *testing.T, c *cache, query string, args ...any) int {
 }
 
 // recordCountOf は2つのフィクスチャから作られる記録の数（テストデータ由来の期待値）。
-// 正常終了: ワールド2・URLog2・人4・アバター1・動画1 = 10 / 落ちた: ワールド1・URLog1・人1 = 3
+// 正常終了: ワールド2・URLog2・人4・アバター1・動画1 = 10 / 異常終了: ワールド1・URLog1・人1 = 3
 const recordCountOfFixtures = 13
 
 func TestBuildFromScratch(t *testing.T) {
@@ -87,7 +87,7 @@ func TestBuildFromScratch(t *testing.T) {
 	}
 }
 
-// 同じ起動のログが2か所にある（元のファイルと、プレイ中に運んだ短いコピー）とき、
+// 同じ起動のログが2か所にある（元のファイルと、プレイ中にコピーした短いコピー）とき、
 // 大きいほうから1回ぶんだけ記録を作る。
 func TestDuplicateSessionUsesLargestFile(t *testing.T) {
 	c, pluginDir := newTestCache(t)
@@ -110,21 +110,21 @@ func TestDuplicateSessionUsesLargestFile(t *testing.T) {
 		t.Errorf("file_cache = %d, want 2", got)
 	}
 	if got := countRows(t, c, `SELECT COUNT(*) FROM record`); got != 10 {
-		t.Errorf("record = %d, want 完全な版の10件だけ", got)
+		t.Errorf("record = %d, want 完全なログの10件だけ", got)
 	}
 	if got := countRows(t, c, `SELECT COUNT(*) FROM record WHERE kind = ? AND end_unix = ?`,
 		kindWorldTimeIs, testTime(t, "2024.01.01 11:00:00").Unix()); got != 1 {
-		t.Errorf("完全な版の終了時刻の滞在 = %d件, want 1件", got)
+		t.Errorf("完全なログの終了時刻の滞在 = %d件, want 1件", got)
 	}
 
-	// 大きいほうを消すと、残った短い版から作り直す
+	// 大きいほうを消すと、残った途中までのログから作り直す
 	if err := os.Remove(filepath.Join(original, filepath.Base(normalFixture()))); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	mustBuild(t, c, pluginDir, original, copied)
 	short := buildRecords(mustParse(t, shortPath), "ja")
 	if got := countRows(t, c, `SELECT COUNT(*) FROM record`); got != len(short) {
-		t.Errorf("record = %d, want 短い版の %d件", got, len(short))
+		t.Errorf("record = %d, want 途中までのログの %d件", got, len(short))
 	}
 }
 
@@ -281,7 +281,7 @@ func TestQueryKyousLimitAndPeriod(t *testing.T) {
 	start := testTime(t, "2024.01.02 00:00:00")
 	rows, err = c.QueryKyous(pluginDir, kyouQuery{start: &start, hasWordFilter: true})
 	if err != nil || len(rows) != 3 {
-		t.Fatalf("2日目以降 = %d件, %v, want 落ちた起動の3件", len(rows), err)
+		t.Fatalf("2日目以降 = %d件, %v, want 異常終了した起動の3件", len(rows), err)
 	}
 	if rows[0].SearchText == "" {
 		t.Error("単語があるのに search_text を読んでいない")
@@ -312,7 +312,7 @@ func TestConcurrentReadDuringBuild(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		t.Error("構築の lock を持っている間に読み取りが詰まった")
+		t.Error("構築の lock を持っている間に読み取りが待たされた")
 	}
 	c.buildMu.Unlock()
 	wg.Wait()

@@ -8,10 +8,10 @@ import (
 
 // renderMessageHTML は1Kyouの詳細HTMLを組み立てる。
 //
-// 描画は SDK の chatview に任せ、ここでは Antigravity のログの形を共通モデルへ写すだけにする
+// 描画は SDK の chatview に任せ、ここでは Antigravity のログの形を共通モデルへ変換するだけにする
 // （ADR-0315）。返事は最後のテキストを本文にし、それより前のテキスト・thinking・
-// ツール呼び出し・システム発の注記は「作業の経過」1つに時系列で畳む
-// （Codex / Claude Code と同じ組み方。Antigravity のログには最終回答の印が無いので、
+// ツール呼び出し・システム発の注記は「作業の経過」1つに時系列でまとめる
+// （Codex / Claude Code と同じ組み方。Antigravity のログには最終回答を示す項目が無いので、
 // ADR-0314 の「最終回答が無い区切りでは最後の発言を本文にする」規則をそのまま使う）。
 // rykv は一覧の行にこのHTMLをそのまま描くので、途中のテキストを全部並べると会話が読めなくなる。
 // lang は表示の言語（ラベル・折りたたみの見出し・所要時間）。製品名の「Antigravity」は訳さない。
@@ -19,7 +19,7 @@ func renderMessageHTML(lang string, t message) string {
 	return chatview.Render(toChatView(lang, t))
 }
 
-// toChatView は message を chatview の共通モデルへ写す。
+// toChatView は message を chatview の共通モデルへ変換する。
 func toChatView(lang string, t message) chatview.Message {
 	lang = languageOrOS(lang)
 	out := chatview.Message{
@@ -44,7 +44,7 @@ func toChatView(lang string, t message) chatview.Message {
 		out.Process = toBlocks(process)
 	}
 
-	// 前置きは本文の「後ろ」に畳んで置く（chatview が Context をそう描く）。
+	// 前置きは本文の「後ろ」にまとめて置く（chatview が Context をそう描く）。
 	// 前に出すと、一覧の行がどれも自動で付く定型文で埋まって会話が読めなくなる。
 	if fold, ok := preambleFold(lang, t.Preamble); ok {
 		out.Context = append(out.Context, fold)
@@ -52,7 +52,7 @@ func toChatView(lang string, t message) chatview.Message {
 	return out
 }
 
-// preambleFold は人間の発言から剥がした前置きを折りたたみ1つにする。無ければ偽。
+// preambleFold は人間の発言から取り除いた前置きを折りたたみ1つにする。無ければ false。
 func preambleFold(lang string, preamble []string) (chatview.Block, bool) {
 	text := strings.TrimSpace(strings.Join(preamble, "\n\n"))
 	if text == "" {
@@ -82,7 +82,7 @@ func splitReply(items []turnItem) (body []turnItem, process []turnItem) {
 	return body, process
 }
 
-// toBlocks は応答の要素列を chatview のブロックへ写す。
+// toBlocks は応答の要素列を chatview のブロックへ変換する。
 func toBlocks(items []turnItem) []chatview.Block {
 	blocks := make([]chatview.Block, 0, len(items))
 	for _, item := range items {

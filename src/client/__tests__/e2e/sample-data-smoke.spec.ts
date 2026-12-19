@@ -6,13 +6,13 @@ import http from 'node:http'
  *
  * run-e2e.mjs がサンプルデータのコピーを home にした gkill_server を別ポートで起動し、
  * URL を GKILL_E2E_SAMPLE_URL で渡してくる。このspecは Vite を経由せず、
- * サンプルサーバの embed 配信フロントエンドを直接踏む
+ * サンプルサーバの embed 配信フロントエンドを直接開く
  * （= 利用者が LAUNCH_GKILL_SAMPLE_DATA.bat で体験するのと同じ経路）。
  *
  * 開いただけで（入力なしで）ログインされ、rykv に記録が出ることまでを1本で確認する。
- * サンプルの gkill_sample_data にはパスワードなしの印が付いていて、同じ PC（127.0.0.1）から
- * 開いたログイン画面は自動でログインする（ADR-0715）。印が外れると、bat で開いたブラウザが
- * ログイン画面で止まり、ID とパスワードを口で伝えることになる。印そのものは
+ * サンプルの gkill_sample_data にはパスワードなしのフラグが付いていて、同じ PC（127.0.0.1）から
+ * 開いたログイン画面は自動でログインする（ADR-0715）。フラグが外れると、bat で開いたブラウザが
+ * ログイン画面で止まり、ID とパスワードを口で伝えることになる。フラグそのものは
  * gkill_sample_data_test.go（Go）も見ている。ここは配布物と同じ経路で本当に入れるかを見る。
  */
 
@@ -48,7 +48,7 @@ test('サンプルデータは開いただけでログインされ、rykv に記
   await page.goto(`${sampleUrl}/`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('#app', { timeout: 15000 })
   const autoLoginBody = await (await autoLoginResponse).json() as { session_id?: string, user_id?: string }
-  expect(autoLoginBody.user_id, '自動ログインの対象が gkill_sample_data でない（印が外れているか、対象が1人でない）')
+  expect(autoLoginBody.user_id, '自動ログインの対象が gkill_sample_data でない（フラグが外れているか、対象が1人でない）')
     .toBe('gkill_sample_data')
   await page.waitForURL((url) => url.pathname !== '/', { timeout: 60000 })
   // サンプルは記録ビューから始まる（ADR-0423。紹介した相手が最初に見る画面）

@@ -36,7 +36,7 @@ type MockApi = GkillAPI & {
 function makeApi(html = '', target_kyou: unknown = null): MockApi {
     const api = {
         get_plugin_content_html: vi.fn().mockResolvedValue({ errors: [], html: html }),
-        // 参照先の遅延解決で使う。既定は「見つからない」
+        // 参照先の遅延解決で使う。デフォルトは「見つからない」
         get_kyou: vi.fn().mockResolvedValue({
             errors: [],
             kyou_histories: target_kyou === null ? [] : [target_kyou],
@@ -70,8 +70,8 @@ describe('get_kyou_content_text 種別ごとの本文', () => {
         expect(text).toBe(expected)
     })
 
-    test('prefer_title なら urlog はタイトル。空なら URL へ落ちる', async () => {
-        // 本文のコピーは URL でなければ使えないので既定は URL のまま。
+    test('prefer_title なら urlog はタイトル。空なら URL を使う', async () => {
+        // 本文のコピーは URL でなければ使えないのでデフォルトは URL のまま。
         // 行の見出し（リポストタスクの参照先の要約）だけがタイトルを優先する
         const titled = makeKyouWithURLog('記事のタイトル', 'https://example.com')
         const titled_result = await get_kyou_content_text(asKyou(titled), makeApi(), 0, { prefer_title: true })
@@ -79,10 +79,10 @@ describe('get_kyou_content_text 種別ごとの本文', () => {
 
         const untitled = makeKyouWithURLog('', 'https://example.com')
         const untitled_result = await get_kyou_content_text(asKyou(untitled), makeApi(), 0, { prefer_title: true })
-        expect(untitled_result.text, 'タイトルが空なのに URL へ落ちていない').toBe('https://example.com')
+        expect(untitled_result.text, 'タイトルが空なのに URL を使っていない').toBe('https://example.com')
     })
 
-    test('kmemo の前後の空白と余分な改行は落とす', async () => {
+    test('kmemo の前後の空白と余分な改行は取り除く', async () => {
         const kyou = makeKyouWithKmemo('  1行目  \r\n\n\n\n  2行目  \n')
         const { text } = await get_kyou_content_text(asKyou(kyou), makeApi())
         expect(text).toBe('1行目\n\n2行目')
@@ -122,7 +122,7 @@ describe('get_kyou_content_text 参照先をたどる種別', () => {
         expect(text).toBe('あとから取ってきたメモ')
     })
 
-    test('解決した参照先は attached_kyou に載せて2回目は引き直さない', async () => {
+    test('解決した参照先は attached_kyou に載せて2回目は取得し直さない', async () => {
         const api = makeApi('', makeKyouWithKmemo('一度だけ取る'))
         const mirekyou = makeMiReKyou({ attached_kyou: null })
         const kyou = makeKyou({ data_type: 'mirekyou_create', typed_mirekyou: mirekyou })
@@ -161,7 +161,7 @@ describe('get_kyou_content_text 参照先をたどる種別', () => {
         expect(errors).toEqual([])
     })
 
-    test('max_lazy_depth:1 なら1段だけ取りに行く', async () => {
+    test('max_lazy_depth:1 なら1階層だけ取りに行く', async () => {
         // 一覧の行から呼ぶときの設定。直列リクエストが深さぶん伸びないことを担保する
         const api = makeApi('', makeKyou({
             data_type: 'rekyou',
@@ -204,7 +204,7 @@ describe('get_kyou_content_text 参照先をたどる種別', () => {
 describe('get_kyou_content_text プラグイン', () => {
     const plugin_kyou = () => makeKyou({ data_type: 'my_plugin', typed_plugin: { rep_name: 'my_plugin_rep' } })
 
-    test('既定ではContent HTMLを取りに行き、テキストを抜き出す', async () => {
+    test('デフォルトではContent HTMLを取りに行き、テキストを抜き出す', async () => {
         const api = makeApi('<style>p{color:red}</style><p>プラグインの本文</p><script>alert(1)</script>')
         const { text } = await get_kyou_content_text(asKyou(plugin_kyou()), api)
 
@@ -221,7 +221,7 @@ describe('get_kyou_content_text プラグイン', () => {
         expect(text).toBe('my_plugin_rep')
     })
 
-    test('allow_remote:false は参照先をたどった先のプラグインにも効く', async () => {
+    test('allow_remote:false は参照先をたどった先のプラグインにも適用される', async () => {
         const api = makeApi('<p>取りに行ってはいけない</p>')
         const kyou = makeKyou({
             data_type: 'mirekyou_create',

@@ -1,8 +1,8 @@
 <template>
     <!-- 普段使う mi（タスク画面）。**列の中身は持たない**（mi-columns-view）。
          ここが持つのは「編集できる mi にだけあるもの」—— 画面切替メニュー、
-         編集系のダイアログ群、FAB、ヘルプ。HTML 出力のラッパ（exported-mi-view）は
-         これらを1つも持たないので、同じ列の子を別のラッパがホストする形にしてある。
+         編集系のダイアログ群、FAB、ヘルプ。HTML 出力の外側のビュー（exported-mi-view）は
+         これらを1つも持たないので、同じ列の子を別の外側のビューがホストする形にしてある。
          **モードのフラグは渡さない。** 何ができるかはリテラルで書く -->
     <MiColumnsView :application_config="application_config" :gkill_api="gkill_api"
         :app_title_bar_height="app_title_bar_height" :app_content_height="app_content_height"
@@ -46,11 +46,11 @@
                 </template>
             </v-tooltip>
         </template>
-        <!-- 編集系のダイアログ群。**中継束は列から受け取る** ――
-             保存した記録は再検索せず列へ差し込むので、ここの emit が
-             列の中継束へ流れていなければ「追加した記録が一覧に出ない」になる。
+        <!-- 編集系のダイアログ群。**中継ハンドラ一式は列から受け取る** ――
+             保存した記録は再検索せず列へ挿入するので、ここの emit が
+             列の中継ハンドラへ渡っていなければ「追加した記録が一覧に出ない」になる。
              打刻追加だけは sub_view_focus_relay も受ける（ダイアログの中で
-             フォーカスが動いたときに列を追随させる。rykv には無い mi 側だけの配線） -->
+             フォーカスが動いたときに列も切り替える。rykv には無い mi 側だけの処理） -->
         <template
             v-slot:dialogs="{ crud_relay, all_columns_request_relay, sub_view_focus_relay, querys, focused_column_index }">
             <AddKCDialog :application_config="application_config" :gkill_api="gkill_api" :highlight_targets="[]"
@@ -106,8 +106,8 @@
                 v-on="{ ...crud_relay, ...all_columns_request_relay }"
                 ref="save_clipboard_to_file_dialog" />
             <!--
-                「HTML で出力」。列（板）の条件はサイドバーが生成したまま渡す —— 削ると
-                出力先のサイドバーが初めに生成した条件と食い違い、その板が空になる。
+                「HTML で出力」。列（ボード）の条件はサイドバーが生成したまま渡す —— 項目を減らすと
+                出力先のサイドバーが初めに生成した条件と食い違い、そのボードが空になる。
                 mi には集計とマップが無いので、その選択肢を出さない
             -->
             <ExportKyouHTMLDialog :application_config="application_config" :gkill_api="gkill_api"
@@ -119,7 +119,7 @@
             <HelpDialog screen_name="mi" ref="help_dialog" />
         </template>
         <!-- ポート(rudbeckia)の中ではFABを出さない。.position-fixed は position: fixed なので
-             ダイアログを抜けて画面右下に居座り、ポート自身のFABと重なる。
+             ダイアログを抜けて画面右下に残り、ポート自身のFABと重なる。
              記録の追加はポートのFABから行う（同じダイアログを開く） -->
         <template v-slot:fab>
             <v-avatar v-if="!is_hosted_in_dialog" :style="floating_action_button_style()" color="primary"

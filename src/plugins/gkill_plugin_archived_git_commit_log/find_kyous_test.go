@@ -53,9 +53,9 @@ func TestKyousOfRows_WordFilter(t *testing.T) {
 
 	// HasWords は「単語で絞るか」の判定。LIMIT を SQL へ押し込むかを決める
 	if (sdk.Query{Words: []string{""}}).Matcher().HasWords() {
-		t.Error("空語だけなら HasWords は偽")
+		t.Error("空語だけなら HasWords は false")
 	}
 	if !(sdk.Query{NotWords: []string{"x"}}).Matcher().HasWords() {
-		t.Error("除外語だけでも HasWords は真")
+		t.Error("除外語だけでも HasWords は true")
 	}
 }

@@ -1,22 +1,22 @@
 /**
  * サイドバーの機械的な updated_query 発火の遮断の検証（rykv側・mi側）。
  *
- * 列クリック等で find_kyou_query を差し替えると、子ビューのprops同期の残響が
+ * 列クリック等で find_kyou_query を差し替えると、子ビューのprops同期の直後に発生する余分なイベントが
  * emits_current_query へ機械的に届く（1tickより遅れて来るのでタイミングでは抑止できない）。
- * これがそのまま updated_query になると、ホットリロード既定ONの環境では
- * 「検索中の列をクリック→飛行中の検索がabortされ最初からやり直し」となり、
- * 重いデータでは実質ハングになる（実測で確定）。
+ * これがそのまま updated_query になると、ホットリロードデフォルトONの環境では
+ * 「検索中の列をクリック→実行中の検索がabortされ最初からやり直し」となり、
+ * 重いデータではほとんど反応しなくなる（実測で確定）。
  *
- * 固定する不変条件:
+ * 固定する条件:
  * - 再生成結果が同期済みクエリと同値なら emits_current_query は emit しない（値比較ガード）
- * - generate_query は同期済みクエリに対して恒等（とくに include_*_mi をtrue固定で
- *   ドリフトさせない。ドリフトすると値比較ガードも search() 側の deep_equals 安全網も破れる）
- * - 旧形式JSON（use_*フラグ入り）を parse_find_kyou_query で読んだ列でも恒等が成り立ち、
- *   use_* キーがインスタンスへ復活しない（復活すると deep_equals のキー数比較が永久に破れる）
+ * - generate_query は同期済みクエリと同じ結果を返す（とくに include_*_mi をtrue固定で
+ *   ずらさない。ずれると、値の比較によるガードも search() 側の deep_equals の比較も働かなくなる）
+ * - 旧形式JSON（use_*フラグ入り）を parse_find_kyou_query で読んだ列でも同じ結果になり、
+ *   use_* キーがインスタンスへ復活しない（復活すると deep_equals のキー数の比較がずっと一致しなくなる）
  * - ユーザーの実編集（ウィジェット値の変化）は従来どおり emit される
  *
  * 子ビューはテンプレートrefがnullのままなので、generate_query の子由来ブロックはスキップされる。
- * 実編集の再現はrefへfakeを差して行う。
+ * 実編集の再現はrefへモックを入れて行う。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -79,7 +79,7 @@ function updated_query_events(emitted: Array<{ event: string, payload: unknown }
 }
 
 describe('rykvサイドバーの機械的updated_query遮断', () => {
-    test('既定列クエリを同期した直後の emits_current_query は emit しない', async () => {
+    test('デフォルト列クエリを同期した直後の emits_current_query は emit しない', async () => {
         const { view, props, emitted } = createRykvView()
         const column_query = new FindKyouQuery()
         column_query.query_id = 'column-1'
@@ -88,10 +88,10 @@ describe('rykvサイドバーの機械的updated_query遮断', () => {
 
         view.emits_current_query()
 
-        expect(updated_query_events(emitted), '機械的な発火が検索(updated_query)に化けてはいけない').toHaveLength(0)
+        expect(updated_query_events(emitted), '機械的な発火が検索(updated_query)になってはいけない').toHaveLength(0)
     })
 
-    test('generate_query は自身の出力を同期しても恒等（固定点）', async () => {
+    test('generate_query は自身の出力を同期しても同じ結果を返す', async () => {
         const { view, props, emitted } = createRykvView()
         const generated = view.generate_query('column-fixpoint')
         props.find_kyou_query = generated
@@ -103,11 +103,11 @@ describe('rykvサイドバーの機械的updated_query遮断', () => {
         expect(updated_query_events(emitted)).toHaveLength(0)
     })
 
-    test('include_*_mi はtrue固定せず列クエリから引き継ぐ（ドリフト恒等性）', async () => {
+    test('include_*_mi はtrue固定せず列クエリから引き継ぐ（条件がずれないこと）', async () => {
         const { view, props } = createRykvView()
         const column_query = new FindKyouQuery()
         column_query.query_id = 'column-1'
-        // FindKyouQueryコンストラクタ既定: create=true, 他4つ=false
+        // FindKyouQueryコンストラクタのデフォルト値: create=true, 他4つ=false
         expect(column_query.include_create_mi).toBe(true)
         expect(column_query.include_check_mi).toBe(false)
         props.find_kyou_query = column_query
@@ -122,7 +122,7 @@ describe('rykvサイドバーの機械的updated_query遮断', () => {
         expect(deep_equals(regenerated, column_query), '無編集の再生成は列クエリと同値でなければならない').toBe(true)
     })
 
-    test('旧形式JSON(use_*入り)を読み込んだ列でも恒等が成り立ち、use_*キーは復活しない', async () => {
+    test('旧形式JSON(use_*入り)を読み込んだ列でも同じ結果になり、use_*キーは復活しない', async () => {
         const { view, props, emitted } = createRykvView()
 
         // 列のchildless再生成と同値になる旧形式JSONを作る:
@@ -158,7 +158,7 @@ describe('rykvサイドバーの機械的updated_query遮断', () => {
         props.find_kyou_query = parsed
         await nextTick()
 
-        // 同期済みクエリに対して generate_query は恒等（use_* が復活すればここで破れる）
+        // 同期済みクエリに対して generate_query は同じ結果を返す（use_* が復活すればここで一致しなくなる）
         const regenerated = view.generate_query('legacy-col')
         expect(Object.keys(regenerated).filter((key) => key.startsWith('use_'))).toEqual([])
         expect(deep_equals(regenerated, parsed), '旧形式由来の列で再生成がドリフトしている').toBe(true)
@@ -204,7 +204,7 @@ describe('miサイドバーの機械的updated_query遮断', () => {
         expect(deep_equals(view.generate_query('mi-column-1'), generated), '再生成が同期済みクエリからドリフトしている').toBe(true)
 
         view.emits_current_query()
-        expect(updated_query_events(emitted), '機械的な発火が検索(updated_query)に化けてはいけない').toHaveLength(0)
+        expect(updated_query_events(emitted), '機械的な発火が検索(updated_query)になってはいけない').toHaveLength(0)
     })
 
     test('ユーザーの実編集は従来どおり emit される', async () => {
@@ -265,7 +265,7 @@ describe.each([
         expect(updated_query_events(emitted)).toHaveLength(0)
     })
 
-    // 出力した画面の設定は「モデルが無い」で焼かれる。読み替えると焼いた条件と食い違い、焼いた記録が条件で絞り直されて欠ける
+    // 出力した画面の設定は「モデルが無い」で埋め込まれる。読み替えると埋め込んだ条件と食い違い、埋め込んだ記録が条件で絞り直されて欠ける
     test('HTML 出力では、モデルが無くても「意味」の列の条件を読み替えない', async () => {
         const application_config = new ApplicationConfig()
         application_config.for_export_kyou = true

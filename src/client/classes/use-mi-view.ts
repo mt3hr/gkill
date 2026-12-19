@@ -10,12 +10,12 @@ import type { ComponentRef } from '@/classes/component-ref'
 import { build_mi_columns_forward_relay } from '@/pages/views/mi-columns-view-emits'
 
 /**
- * 普段使う mi（タスク画面）のラッパ。
+ * 普段使う mi（タスク画面）の外側のビュー。
  *
- * **列の機構は持たない**（`use-mi-columns.ts`）。ここが持つのは
+ * **列の処理は持たない**（`use-mi-columns.ts`）。ここが持つのは
  * 「編集できる mi にだけあるもの」—— アプリバーの画面切替メニュー、
- * 編集系のダイアログ群、FAB、ヘルプ。HTML 出力のラッパ（`exported-mi-view.vue`）は
- * これらを1つも持たないので、同じ列の子を別のラッパがホストする形にしてある。
+ * 編集系のダイアログ群、FAB、ヘルプ。HTML 出力の外側のビュー（`exported-mi-view.vue`）は
+ * これらを1つも持たないので、同じ列の子を別の外側のビューがホストする形にしてある。
  *
  * rykv の対になる実装は `use-rykv-view.ts`（**修正は必ず両方へ**）。
  * 経緯と却下案は documents/adr/0420-split-mi-views-by-mode.md。
@@ -115,9 +115,9 @@ export function useMiView(options: {
     }
 
     // ── Event relay objects ──
-    // 列が上げてくる CRUD をページへ素通しする束。**名前の網羅は型で縛られている**
-    // （`mi-columns-view-emits.ts`）。手書きで並べると1件落ちても型では落ちず、
-    // 「編集したのにタグツリーが更新されない」のような形で静かに壊れる
+    // 列が emit する CRUD をページへそのまま渡すハンドラ一式。**名前に漏れが無いことは型で確かめている**
+    // （`mi-columns-view-emits.ts`）。手書きで並べると1件抜けても型エラーにならず、
+    // 「編集したのにタグツリーが更新されない」のような、エラーの出ない不具合になる
     const columnsForwardHandlers = build_mi_columns_forward_relay(emits)
 
     // ── Return ──

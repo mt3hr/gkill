@@ -18,7 +18,7 @@ func TestParseTimestamp(t *testing.T) {
 		{"2024-04-04T00:00:00", time.Date(2024, 4, 4, 0, 0, 0, 0, time.UTC).Unix(), true, true},
 		// 日付のみ
 		{"2024-11-13", time.Date(2024, 11, 13, 0, 0, 0, 0, time.UTC).Unix(), true, true},
-		// 壊れているもの
+		// 正しくないもの
 		{"", 0, false, false},
 		{"not-a-time", 0, false, false},
 	}
@@ -39,7 +39,7 @@ func TestParseTimestamp(t *testing.T) {
 
 // TestParseTimestamp_MatchesTimeParse は、速い経路と time.Parse が
 // 同じ結果になることを確認する。
-// 数千万レコードのために手で桁を読んでいるので、ここがずれると全部ずれる。
+// 数千万レコードのために自前の処理で桁を読んでいるので、ここがずれると全部ずれる。
 func TestParseTimestamp_MatchesTimeParse(t *testing.T) {
 	base := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 	for i := range 5000 {
@@ -97,7 +97,7 @@ func TestLocalDayBucket_JSTBoundary(t *testing.T) {
 	}
 }
 
-// TestLocalDayBucket_DST は、夏時間の切り替え日でも日付が壊れないことを確認する。
+// TestLocalDayBucket_DST は、夏時間の切り替え日でも日付がずれないことを確認する。
 // 1日が24時間ちょうどではないので、単純な加算で境界を求めるとずれる。
 func TestLocalDayBucket_DST(t *testing.T) {
 	loc, err := time.LoadLocation("America/New_York")

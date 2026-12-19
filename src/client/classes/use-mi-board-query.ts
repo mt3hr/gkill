@@ -12,13 +12,13 @@ export function useMiBoardQuery(options: {
 
     // ── State refs ──
     const mi_board_struct = computed(() => props.application_config.mi_board_struct)
-    // 番兵はロケール非依存の MI_ALL_BOARD_KEY。ツリーが emit するのは key なので、
-    // i18n の訳語と比較すると日本語以外のロケールで「すべて」が効かなくなる
+    // 判定用の特別な値はロケール非依存の MI_ALL_BOARD_KEY。ツリーが emit するのは key なので、
+    // i18n の訳語と比較すると日本語以外のロケールで「すべて」が選べなくなる
     const board_name: Ref<string> = ref(MI_ALL_BOARD_KEY)
     const use_board = ref(true)
 
     // ── Watchers ──
-    // 板選択はフォーカス列の検索条件に追随させる。追随しないと最後にクリックした板名が
+    // ボード選択はフォーカス列の検索条件に合わせて変える。合わせないと最後にクリックしたボード名が
     // サイドバーに残り続け、generate_query経由で別列の検索条件に混入する
     watch(() => props.find_kyou_query, () => {
         load_board_name()
@@ -36,7 +36,7 @@ export function useMiBoardQuery(options: {
             return
         }
         // クエリ上 mi_board_name=null は「すべて」。
-        // 番兵MI_ALL_BOARD_KEYはサイドバー（ここ）だけが使う
+        // 判定用の特別な値MI_ALL_BOARD_KEYはサイドバー（ここ）だけが使う
         board_name.value = props.find_kyou_query.mi_board_name
             ?? MI_ALL_BOARD_KEY
     }
@@ -46,7 +46,7 @@ export function useMiBoardQuery(options: {
     }
 
     // ── Template event handlers ──
-    // ツリーの行がクリックされたとき。開く板の決定は
+    // ツリーの行がクリックされたとき。開くボードの決定は
     // resolve_clicked_mi_board_names() に閉じている（ルート行のクリックでは何も開かない）
     function onClickedItems(_e: MouseEvent, items: Array<string>, check_state: CheckState, is_by_user: boolean): void {
         if (!is_by_user || check_state !== CheckState.checked) {

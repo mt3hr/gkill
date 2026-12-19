@@ -7,9 +7,9 @@ import {
 } from './crud-helpers'
 
 /**
- * ダイアログ履歴の不変条件テスト (案C: history 駆動クローズ)
+ * ダイアログ履歴が必ず守る条件のテスト (案C: history 駆動クローズ)
  *
- * 検証する不変条件:
+ * 検証する条件:
  * - ×ボタン/Escape で閉じても、ブラウザバックのスタックに使用済み
  *   エントリが残らない (全ダイアログを閉じた後、戻る1回でページを離れる)
  * - ブラウザバック(①)と×ボタン(②)を混ぜて閉じても同様
@@ -141,7 +141,7 @@ test.describe('Dialog History Invariants', () => {
   // (reset_dialog_history の popstate 会計バグ回帰テスト: go(-N) は popstate 1回)
   test('app bar pulldown navigates away while multiple dialogs are open', async ({ page }) => {
     // 2件に共通の一意な語で絞ってから開く。一覧は仮想スクロールなので、並列に走る他のテストの記録に
-    // 押し出されると、先に作った記録が描画範囲から外れる（2026-09-28 のフルランで1回落ちた）
+    // 押し出されると、先に作った記録が描画範囲から外れる（2026-09-28 のフルランで1回失敗した）
     const token = makeUniqueLabel('dlg_nav')
     const label1 = `${token}_1`
     const label2 = `${token}_2`
@@ -171,7 +171,7 @@ test.describe('Dialog History Invariants', () => {
   /**
    * マニュアル（ヘルプ）は本文が丸ごと iframe なので、
    * 本文で起きた pointerdown / focusin は**親のDOMへ一切伝わらない**。
-   * ヘッダを掴んだときしか前面化しないと、他のウィンドウの下に潜ったまま
+   * ヘッダをつかんだときしか前面化しないと、他のウィンドウの下に潜ったまま
    * マニュアルを読み進められなくなる。
    */
   test('マニュアルは本文をクリックしても前面に来る', async ({ page }) => {

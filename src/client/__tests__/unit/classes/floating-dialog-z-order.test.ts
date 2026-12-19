@@ -15,7 +15,7 @@ const BASE_Z_INDEX = 1100
 
 beforeEach(() => {
     // jsdom に ResizeObserver は無い。useFloatingDialog は onMounted で必ず作る
-    // jsdom には ResizeObserver が無いので最小の実装を差し込む
+    // jsdom には ResizeObserver が無いので最小の実装を用意する
     (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
         observe(): void { }
         unobserve(): void { }
@@ -104,7 +104,7 @@ describe('フローティングダイアログの重なり順', () => {
         expect(second.z_index()).toBeGreaterThan(first.z_index())
     })
 
-    test('z-index は開いている枚数ぶんしか伸びない（Vuetify の overlay を追い越さない）', async () => {
+    test('z-index は開いている枚数ぶんしか増えない（Vuetify の overlay を追い越さない）', async () => {
         const dialogs: Array<MountedDialog> = []
         for (let i = 0; i < 5; i++) {
             dialogs.push(await mount_dialog())
@@ -132,7 +132,7 @@ describe('フローティングダイアログの重なり順', () => {
     })
 
     // ポートで同じ種類のウィンドウが上限に達したとき、ホストは新しく開かずに既存の1枚を前へ出す。
-    // is_show_dialog を立て直すだけでは z-order は動かないので、触らずに前へ出す口が要る
+    // is_show_dialog を立て直すだけでは z-order は動かないので、クリックせずに前面へ出す関数が要る
     test('bringToFront で触らずに最前面へ出せる', async () => {
         const first = await mount_dialog()
         const second = await mount_dialog()
@@ -144,7 +144,7 @@ describe('フローティングダイアログの重なり順', () => {
         expect(first.z_index()).toBeGreaterThan(second.z_index())
     })
 
-    // 確認ダイアログは Teleport で親の兄弟になるので、素朴に前面化すると
+    // 確認ダイアログは Teleport で親の兄弟になるので、単純に前面化すると
     // 「親をクリックしただけで確認が後ろへ隠れる」
     test('親を前面へ出しても、その親から開いた確認ダイアログは前に残る', async () => {
         const parent = await mount_dialog()

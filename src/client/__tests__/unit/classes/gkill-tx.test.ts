@@ -1,7 +1,7 @@
 /**
  * gkill-tx.ts のテスト。
  *
- * 追加/編集/削除画面は複数の書き込みを tx_id で束ねて commit_tx で確定する（ADR-0410）。
+ * 追加/編集/削除画面は複数の書き込みを tx_id でまとめて commit_tx で確定する（ADR-0410）。
  * 「1本でも失敗したら discard して何も残さない」「commit が失敗しても discard する」を固定する。
  */
 import { describe, expect, it, vi } from 'vitest'
@@ -104,7 +104,7 @@ describe('discard_tx', () => {
 })
 
 describe('fetch_committed_kyou', () => {
-  it('SW キャッシュを捨ててから get_kyou で引く', async () => {
+  it('SW キャッシュを捨ててから get_kyou で取得する', async () => {
     const api = create_api()
     vi.mocked(delete_gkill_kyou_cache).mockClear()
 
@@ -115,7 +115,7 @@ describe('fetch_committed_kyou', () => {
     expect(api.get_kyou.mock.calls[0][0].id).toBe('kyou-1')
   })
 
-  it('引けなければ null（呼び出し元は一覧全体の引き直しへ落とす）', async () => {
+  it('取得できなければ null（呼び出し元は一覧全体の再取得に切り替える）', async () => {
     const api = create_api()
     api.get_kyou.mockResolvedValueOnce({ kyou_histories: [], messages: [], errors: [] })
     expect(await fetch_committed_kyou(api as never, 'kyou-1')).toBeNull()

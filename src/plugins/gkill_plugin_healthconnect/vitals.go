@@ -8,7 +8,7 @@ import (
 
 // 生体の値（心拍・安静時心拍・心拍変動・皮膚温）の日別集計。
 //
-// これらは累積値ではないので優先順位で畳まない。全アプリの測定値から日平均・最小・最大を出す
+// これらは累積値ではないので優先順位でまとめない。全アプリの測定値から日平均・最小・最大を出す
 // （同じ時刻の値を2つのアプリが書いていても、平均・最小・最大はほとんど動かない）。
 
 // statAccumulator は1日ぶんの平均・最小・最大。
@@ -56,7 +56,7 @@ func (d dayStats) add(day int64, value float64, app int64, lastModified int64) {
 	accumulator.add(value, app, lastModified)
 }
 
-// readHeartRateDays は心拍の系列（1つの記録に多数の測定値）を流し読みして日別に集計する。
+// readHeartRateDays は心拍の系列（1つの記録に多数の測定値）を先頭から順に少しずつ読んで日別に集計する。
 //
 // 測定値は数百万件になりうるので、メモリに並べずに1行ずつ足す。
 // 測定値の日は、親の記録の開始時のオフセットで決める（測定値自身はオフセットを持たない）。
@@ -101,7 +101,7 @@ func instantDays(records []instantRecord) dayStats {
 
 // readSkinTemperatureDays は皮膚温の変化を日別に集計する。
 //
-// 記録1件（多くは一晩）に変化量の系列がぶら下がっている。記録ごとに系列の平均を取り、
+// 記録1件（多くは一晩）に変化量の系列が付いている。記録ごとに系列の平均を取り、
 // 測定の終わった日（終了時刻の現地の日）に振る。日に複数あれば、その平均。
 func readSkinTemperatureDays(db *sql.DB, schema hcSchema, defaultOffset int32, notes *[]string, stats *ingestStats) (dayStats, error) {
 	days := dayStats{}
@@ -133,7 +133,7 @@ func readSkinTemperatureDays(db *sql.DB, schema hcSchema, defaultOffset int32, n
 
 // ingestStats は書き出し1つを読みながら集める付随の情報。
 type ingestStats struct {
-	// newestModified は last_modified_time の最大（ミリ秒）。書き出しの新旧を決める2番目の鍵。
+	// newestModified は last_modified_time の最大（ミリ秒）。書き出しの新旧を決める2番目の基準。
 	newestModified int64
 	// offsets は 現地の日 → オフセット → 記録数。日別の記録の時刻（その日の現地の正午）に使う。
 	offsets map[int64]map[int32]int

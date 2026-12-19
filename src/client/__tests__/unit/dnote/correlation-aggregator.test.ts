@@ -1,8 +1,8 @@
 /**
- * 相関グラフの統計計算・ペア対応付け・設定のJSON往復を確かめる。
+ * 相関グラフの統計計算・ペア対応付け・設定のJSONへの保存と読み込みを確かめる。
  *
  * 統計量は自前実装（外部ライブラリを使わない）なので、値が合っていることを
- * 手計算できる小さな標本で固定する。p値の期待値は t分布表と一致する桁まで見る。
+ * 手計算できる小さなサンプルで固定する。p値の期待値は t分布表と一致する桁まで見る。
  * ペア対応付けは「lagの向き」と「観測が無いバケットを混ぜないこと」が本質なので、
  * Kyou の中身には依存させず、集計済みの DnoteTrendPoint を直接組み立てて渡す。
  */
@@ -77,7 +77,7 @@ describe("correlation pair alignment", () => {
     expect(cell.points.map(value => value.x)).toEqual([1, 4, 5])
   })
 
-  // 購入や打刻のような疎なイベントは、既定の除外だと「あった日どうし」しか比べられない。
+  // 購入や打刻のような疎なイベントは、デフォルトの除外だと「あった日どうし」しか比べられない。
   // missing_as_zero を選んだ側だけ、記録の無いバケットを 0 の観測として残す
   test("missing_as_zero keeps unobserved buckets of that metric as zero observations", () => {
     const row = [point(0, 1), point(1, 0, false), point(2, 3), point(3, 0, false)]
@@ -149,7 +149,7 @@ test("metric options survive JSON round-trip and fall back to defaults when abse
   expect(restored.metrics[0].missing_as_zero).toBe(true)
   expect(restored.metrics[0].timeis_span_policy).toBe("end")
 
-  // 追加前に保存された定義（キー無し）と、手で壊された値は既定へ倒す
+  // 追加前に保存された定義（キー無し）と、手動で不正な値に書き換えられたものはデフォルトとして扱う
   const legacy = parse_dnote_correlation_graph({ metrics: [{ id: "m", title: "t" }, { id: "n", title: "u", missing_as_zero: "yes", timeis_span_policy: "middle" }] })
   expect(legacy.metrics[0].missing_as_zero).toBe(false)
   expect(legacy.metrics[0].timeis_span_policy).toBe("split")

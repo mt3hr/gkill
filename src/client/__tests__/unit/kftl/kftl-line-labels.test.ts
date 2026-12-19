@@ -8,10 +8,10 @@ import { i18n } from '@/i18n'
  * 直線的な型（数値記録・気分・打刻6種・ブックマーク・テキスト・区切り・関連時刻）の行ラベル。
  *
  * TS 側の分類器は行ラベルを出すためだけにある（ADR-0507）。Mi / リポストタスク / 支出 / 繰り返しは
- * kftl-statement.test.ts が並びと先読みを固定しているが、残りの型は「接頭辞の判定」
+ * kftl-statement.test.ts が並びと先読みを固定しているが、残りの型は「プレフィックスの判定」
  * （kftl-type-detection.test.ts）しか見ておらず、開始行から次の行へ辿るコンストラクタの連鎖と
- * 値の行の「変な○○」判定はどこにも無かった。接頭辞を Go 側と揃えて足したときに
- * ラベルの連鎖だけが古いまま残る（＝ラベルが嘘になる）のをここで止める。
+ * 値の行の「○○が不正」の判定はどこにも無かった。プレフィックスを Go 側と揃えて足したときに
+ * ラベルの連鎖だけが古いまま残る（＝ラベルが実際と食い違う）のをここで防ぐ。
  */
 describe('直線的な型の行ラベル', () => {
   const t = (key: string): string => i18n.global.t(key)
@@ -28,7 +28,7 @@ describe('直線的な型の行ラベル', () => {
       labels: ['KFTL_KC_LABEL_TITLE', 'KFTL_KC_TITLE_TITLE', 'KFTL_KC_NUM_VALUE_TITLE'],
     },
     {
-      name: '数値記録: 数値でない行は「変な数値」',
+      name: '数値記録: 数値でない行は「数値が不正」',
       text: 'ーか\n体重\nabc',
       labels: ['KFTL_KC_LABEL_TITLE', 'KFTL_KC_TITLE_TITLE', 'KFTL_KC_INVALID_NUM_VALUE_TITLE'],
     },
@@ -38,12 +38,12 @@ describe('直線的な型の行ラベル', () => {
       labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_MOOD_VALUE_TITLE'],
     },
     {
-      name: '気分: 0〜10 の外は「変な気分値」',
+      name: '気分: 0〜10 の外は「気分値が不正」',
       text: 'ーら\n11',
       labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_INVALID_MOOD_VALUE_TITLE'],
     },
     {
-      name: '気分: 0 は「変な気分値」にしない（星なし。サーバも 0〜10 を通す）',
+      name: '気分: 0 は「気分値が不正」にしない（星なし。サーバも 0〜10 を通す）',
       text: 'ーら\n0',
       labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_MOOD_VALUE_TITLE'],
     },
@@ -53,12 +53,12 @@ describe('直線的な型の行ラベル', () => {
       labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_MOOD_VALUE_TITLE'],
     },
     {
-      name: '気分: 負の数は「変な気分値」',
+      name: '気分: 負の数は「気分値が不正」',
       text: 'ーら\n-1',
       labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_INVALID_MOOD_VALUE_TITLE'],
     },
     {
-      name: '気分: 数でない行は「変な気分値」',
+      name: '気分: 数でない行は「気分値が不正」',
       text: 'ーら\nabc',
       labels: ['KFTL_LANTANA_LABEL_TITLE', 'KFTL_LANTANA_INVALID_MOOD_VALUE_TITLE'],
     },
@@ -108,14 +108,14 @@ describe('直線的な型の行ラベル', () => {
       labels: ['KFTL_KMEMO_LABEL_TITLE', 'KFTL_SPLIT_LABEL_TITLE', 'KFTL_KMEMO_LABEL_TITLE', 'KFTL_SPLIT_APPEND_TIME_LABEL_TITLE', 'KFTL_KMEMO_LABEL_TITLE'],
     },
     {
-      name: '関連時刻: 読める日時は「日時」、読めなければ「変な日時」',
+      name: '関連時刻: 読める日時は「日時」、読めなければ「日時が不正」',
       text: '？2025-03-15 14:30\nメモ\n？あした',
       labels: ['KFTL_RELATED_TIME_TITLE', 'KFTL_KMEMO_LABEL_TITLE', 'KFTL_INVALID_RELATED_TIME_TITLE'],
     },
     {
       // Go 側も同じ行を「none-state の非空行」として入力エラーにする（ピンクになる）。
       // 続きを書くには「、」で区切る
-      name: 'タグ: メモに付けたタグ行のあとに続けて書いた行は受け皿（「**********」）',
+      name: 'タグ: メモに付けたタグ行のあとに続けて書いた行は「**********」の行',
       text: 'メモ\n。日記\nつづき',
       labels: ['KFTL_KMEMO_LABEL_TITLE', 'KFTL_TAG_LABEL_TITLE', 'KFTL_NONE_LABEL_TITLE'],
     },
@@ -133,7 +133,7 @@ describe('直線的な型の行ラベル', () => {
     expect(written_labels(text)).toStrictEqual(labels.map(key => (key === '' ? '' : t(key))))
   })
 
-  // ASCII 接頭辞は日本語と同じ連鎖になる（非日本語ロケール向け。対応表は kftl-prefixes.ts）
+  // ASCII プレフィックスは日本語と同じ連鎖になる（非日本語ロケール向け。対応表は kftl-prefixes.ts）
   test.each([
     { ja: 'ーか\n体重\n65.5', ascii: '/num\n体重\n65.5' },
     { ja: 'ーら\n7', ascii: '/mood\n7' },
@@ -147,7 +147,7 @@ describe('直線的な型の行ラベル', () => {
     { ja: 'ーー\n本文\nーー', ascii: '--\n本文\n--' },
     { ja: 'メモ\n、\nメモ\n、、\nメモ', ascii: 'メモ\n,\nメモ\n,,\nメモ' },
     { ja: '？2025-03-15\nメモ\n。日記', ascii: '?2025-03-15\nメモ\n#日記' },
-  ])('ASCII 接頭辞 $ascii は日本語と同じラベル列', ({ ja, ascii }) => {
+  ])('ASCII プレフィックス $ascii は日本語と同じラベル列', ({ ja, ascii }) => {
     expect(written_labels(ascii)).toStrictEqual(written_labels(ja))
   })
 })

@@ -5,9 +5,9 @@
  * 片側を直したら mi-sidebar-saved-query-apply.test.ts も見ること。
  * ただし節の構成はもう対称ではない ―― mi 側からは状況(TimeIs)・時間帯・場所を外してある。
  *
- * 検証する不変条件:
+ * 検証する条件:
  * - 適用しても query_id は列側を維持する（保存条件由来の query_id を列へ持ち込むと
- *   「列×検索」の不変条件が崩れ、検索結果の誤配送が再発する）
+ *   「列×検索」の条件が守られなくなり、検索結果が別の列に届く不具合が再発する）
  * - 適用は updated_query の emit 1回だけ（手編集と同じ扱い。検索を実行するかは
  *   ホットリロード設定に従って親が決める）
  * - emit されるのは保存側の clone（emit 先で書き換えても保存アイテムが汚れない）
@@ -93,9 +93,9 @@ describe('rykvサイドバーの保存済み検索条件適用', () => {
         await view.apply_saved_query(item)
 
         const applied = emitted[0].payload as FindKyouQuery
-        expect(applied, '同一インスタンスだと列側の編集が保存条件へ逆流する').not.toBe(item.find_kyou_query)
-        applied.words?.push('汚染')
-        applied.tags?.push('汚染')
+        expect(applied, '同一インスタンスだと列側の編集が保存条件まで変えてしまう').not.toBe(item.find_kyou_query)
+        applied.words?.push('書き換え')
+        applied.tags?.push('書き換え')
         expect(item.find_kyou_query.words).toEqual(['写真'])
         expect(item.find_kyou_query.tags).toEqual(['旅行'])
     })

@@ -6,10 +6,10 @@
  * すべて上位への中継頼み。ここが1つでも欠けると
  * 「Ryuu からはダイアログが開かない」「Ryuu で編集しても一覧が古いまま」になる。
  *
- * 束を手書きで並べていた頃は kyou_view_relay_event_names の網羅チェック(Exclude<>)の
- * 外にあり、KyouViewRelayArgs へイベントを足しても Ryuu からだけ黙って落ちていた。
- * composable 単体では「束に全イベントが入っているか」までしか見えず、
- * テンプレートで v-on を張り忘れていないかはマウントしないと分からない。
+ * ハンドラ一式を手書きで並べていた頃は kyou_view_relay_event_names の網羅チェック(Exclude<>)の
+ * 外にあり、KyouViewRelayArgs へイベントを足しても Ryuu からだけエラーも出ずに抜けていた。
+ * composable 単体では「ハンドラ一式に全イベントが入っているか」までしか見えず、
+ * テンプレートで v-on を付け忘れていないかはマウントしないと分からない。
  */
 import { describe, expect, test, vi } from 'vitest'
 import { shallowMount } from '@vue/test-utils'
@@ -23,8 +23,8 @@ vi.mock('@/i18n', () => ({
 }))
 
 // 末端の子は Vuetify を引き込む（vitest は node_modules の .css を解決できない）。
-// shallowMount のスタブは描画時にしか効かず import は走ってしまうので、モジュールごと差し替える。
-// テンプレート ref 経由で load_related_kyou() が呼ばれるので、そこだけ生やしておく
+// shallowMount のスタブは描画時にしか働かず import は実行されてしまうので、モジュールごと差し替える。
+// テンプレート ref 経由で load_related_kyou() が呼ばれるので、そこだけ用意しておく
 vi.mock('@/pages/views/ryuu-item-view.vue', () => ({
     default: {
         name: 'ryuu-item-view',
@@ -45,7 +45,7 @@ import type { Kyou } from '@/classes/datas/kyou'
 
 function make_ryuu_json_data(): Array<Record<string, unknown>> {
     return [{
-        name: '既定',
+        name: 'デフォルト',
         queries: [{
             id: 'related-query-1',
             title: '前後',
@@ -92,7 +92,7 @@ describe('Ryuu の中継チェーン', () => {
     })
 
     // ダブルクリックで開く KyouDialog は rykv 画面の DialogHost が持つ。
-    // Ryuu 側で握りつぶすとどこにも開かない
+    // Ryuu 側で無視するとどこにも開かない
     test('requested_open_rykv_dialog は kind と payload ごと通す', async () => {
         const { wrapper, child } = await mount_ryuu_view()
 
@@ -119,7 +119,7 @@ describe('Ryuu の中継チェーン', () => {
     })
 
     // v-on と @ を同じ要素に併記すると両方登録されて2回発火する。
-    // 手書きの @ を v-on に畳む改修で消し忘れると起きる
+    // 手書きの @ を v-on にまとめる改修で消し忘れると起きる
     test('二重に発火しない', async () => {
         const { wrapper, child } = await mount_ryuu_view()
 

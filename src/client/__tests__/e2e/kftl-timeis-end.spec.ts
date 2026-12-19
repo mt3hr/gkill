@@ -16,7 +16,7 @@ test.beforeAll(async () => {
 // 終了系（ーえ / ーいえ / ーたえ / ーいたえ）は「エラーが出ない」だけでなく、
 // 終了したあと実行中画面からその打刻が**消えている**ことまで見る。
 // 2026-09-16 まではエラーの有無しか見ておらず、終了対象の選び方が不定順で
-// いま走っている打刻が終わらない不具合（ADR-0509）を素通ししていた。
+// いま走っている打刻が終わらない不具合（ADR-0509）を見逃していた。
 test.describe('KFTL TimeIs End Flows', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!apiReachable, 'gkill API not reachable via Vite dev server')

@@ -83,7 +83,7 @@ test.describe('GUI Delete Flows', () => {
     await navigateToRykv(page)
 
     // タグ名は rykv サイドバーの絞り込みツリーにも出るので、
-    // 一覧に描画されたタグ（.tag_wrap）を掴む
+    // 一覧に描画されたタグ（.tag_wrap）を取得する
     const tag = await waitForAttachedTag(page, tagName)
     await tag.click({ button: 'right', force: true })
     await clickContextMenuItem(page, MENU.deleteTag)
@@ -139,8 +139,8 @@ test.describe('GUI Delete Flows', () => {
   })
 
   // リポストは元の記録と同じ本文で表示されるため、本文だけでは元記録と区別できない。
-  // 本文で掴んで削除すると元記録のほうを消してしまい、ターゲットを失った
-  // リポストも一覧から落ちて件数が 0 になる。
+  // 本文で行を選んで削除すると元記録のほうを消してしまい、ターゲットを失った
+  // リポストも一覧から消えて件数が 0 になる。
   // リポジトリ名（ReKyou）と本文の両方で行を特定する。
   test('リポストを作って削除しても元の記録は残る', async ({ page }) => {
     const label = makeUniqueLabel('rekyou_test')
@@ -203,7 +203,7 @@ test.describe('GUI Delete Flows', () => {
     // 元の記録（Kmemo）を削除する。リポストは新しいので一覧の上に出て、中に元の記録を入れ子で描画する。
     // 入れ子の側のメニューはリポストのものなので、そこを右クリックするとリポストだけが消える。
     // 本文でもリポジトリ名でも、先頭一致は入れ子を読み終えたかどうかで入れ子の側に当たったり当たらなかったりする。
-    // そこで一覧の行（kyou-list-view.vue の .kyou_in_list）のうち、Kmemo を持ち ReKyou を持たない行で掴む。
+    // そこで一覧の行（kyou-list-view.vue の .kyou_in_list）のうち、Kmemo を持ち ReKyou を持たない行を選ぶ。
     // リポストの行は入れ子を読む前は ReKyou だけ、読んだ後は両方を持つので、どちらの時点でも外れる
     const originalRow = page.locator('.kyou_in_list')
       .filter({ has: page.locator('.kyou_rep_name', { hasText: /^\s*Kmemo\s*$/ }) })

@@ -2,17 +2,17 @@
  * PluginHtmlView が iframe へ本文を渡せているかの検証。
  *
  * プラグイン本文は iframe の中にあるので、親と iframe の間は postMessage しか通らない。
- * ここが片道でも切れると「枠だけ出て中身が真っ白」「ダブルクリックしても何も起きない」になり、
+ * どちらか一方向でも届かなくなると「枠だけ出て中身が真っ白」「ダブルクリックしても何も起きない」になり、
  * どちらもタイミング次第で出たり出なかったりするので手動では捕まえにくい。
  *
- * 1. 本文の注入は「ローダーが名乗ってから」。iframe.contentWindow はローダーが
- *    読み込まれる前(about:blank の時点)から真なので、それを見て先に送ると
- *    リスナー未登録の iframe にメッセージが届いて黙って消える。
+ * 1. 本文の送信は「ローダーが準備完了を知らせてから」。iframe.contentWindow はローダーが
+ *    読み込まれる前(about:blank の時点)から true と判定されるので、それを見て先に送ると
+ *    リスナー未登録の iframe にメッセージが届いてエラーも出ずに消える。
  *    親は同じ HTML を送り直さないため、そうなると本文が二度と入らない。
- * 2. iframe 内のダブルクリックを親の DOM イベントとして撃ち直す。
+ * 2. iframe 内のダブルクリックを親の DOM イベントとして発火し直す。
  *    これが無いと Ryuu / 詳細ペイン / KyouDialog のどこでも
  *    プラグイン本文のダブルクリックだけ KyouDialog が開かない。
- * 3. 一覧(height が数値)は従来どおり srcdoc 直書きで、注入経路を使わない。
+ * 3. 一覧(height が数値)は従来どおり srcdoc に直接書き、postMessage での送信を使わない。
  */
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -22,7 +22,7 @@ vi.mock('@/i18n', () => ({
 }))
 
 // 末端の子は Vuetify を引き込む（vitest は node_modules の .css を解決できない）。
-// スタブは描画時にしか効かず import は走ってしまうので、モジュールごと差し替える
+// スタブは描画時にしか働かず import は実行されてしまうので、モジュールごと差し替える
 vi.mock('@/pages/views/plugin-html-context-menu.vue', () => ({
     default: { name: 'plugin-html-context-menu', template: '<div />' },
 }))
@@ -52,7 +52,7 @@ function make_props(overrides: Partial<PluginHtmlViewProps> = {}): PluginHtmlVie
         highlight_targets: [],
         enable_context_menu: true,
         enable_dialog: true,
-        // Ryuu / rykv詳細ペイン / KyouDialog はどれも文字列を渡す = ローダー + 注入経路
+        // Ryuu / rykv詳細ペイン / KyouDialog はどれも文字列を渡す = ローダー + postMessage での送信
         height: 'auto',
         width: 'auto',
         ...overrides,
@@ -81,7 +81,7 @@ function post_from_iframe(iframe: HTMLIFrameElement, data: Record<string, unknow
     window.dispatchEvent(new MessageEvent('message', { data: data, source: iframe.contentWindow }))
 }
 
-/** iframe へ送られた本文注入メッセージの回数 */
+/** iframe へ送られた本文のメッセージの回数 */
 function injected_count(post_message: ReturnType<typeof vi.fn>): number {
     return post_message.mock.calls.filter(
         (call) => typeof (call[0] as Record<string, unknown>)?.gkill_plugin_html === 'string',
@@ -95,7 +95,7 @@ function theme_count(post_message: ReturnType<typeof vi.fn>): number {
     ).length
 }
 
-/** contentWindow.postMessage を差し替える。attachTo しないと contentWindow が生えない */
+/** contentWindow.postMessage を差し替える。attachTo しないと contentWindow が作られない */
 function spy_post_message(iframe: HTMLIFrameElement): ReturnType<typeof vi.fn> {
     const content_window = iframe.contentWindow
     expect(content_window, 'iframe に browsing context が無い').toBeTruthy()
@@ -129,10 +129,10 @@ afterEach(() => {
     document.body.innerHTML = ''
 })
 
-describe('本文の注入はローダーの合図を待つ', () => {
-    // 修正前は html が届いた時点で無条件に送り、送信済み印を立てていた。
-    // ローダーがまだリスナーを張っていないとメッセージは消え、
-    // その後の @load でも送信済み印に阻まれて送り直さないため空箱のままだった
+describe('本文の送信はローダーの合図を待つ', () => {
+    // 修正前は html が届いた時点で無条件に送り、送信済みフラグを立てていた。
+    // ローダーがまだリスナーを登録していないとメッセージは消え、
+    // その後の @load でも送信済みフラグのせいで送り直さないため空箱のままだった
     test('ready を受けてから本文が送られる', async () => {
         const { wrapper, iframe, post_message } = await mount_view()
 
@@ -142,14 +142,14 @@ describe('本文の注入はローダーの合図を待つ', () => {
 
         expect(
             injected_count(post_message),
-            'ローダーが名乗ったのに本文を送っていない（空箱のまま）',
+            'ローダーが準備完了を知らせたのに本文を送っていない（中身が空のまま）',
         ).toBeGreaterThan(before)
         const last = post_message.mock.calls[post_message.mock.calls.length - 1][0] as Record<string, string>
         expect(last.gkill_plugin_html).toContain('プラグイン本文')
     })
 
     // ローダーが読み込み直されたら、前に送ったぶんは document ごと失われている。
-    // 送信済み印を落として送り直せないと、ここで永久に空になる
+    // 送信済みフラグを false に戻して送り直せないと、ここで永久に空になる
     test('ready が来るたびに送り直す', async () => {
         const { wrapper, iframe, post_message } = await mount_view()
 
@@ -192,11 +192,11 @@ describe('本文の注入はローダーの合図を待つ', () => {
         await wrapper.vm.$nextTick()
         const after_ready = injected_count(post_message)
 
-        // 本文が書き込まれたあとの load 相当。ここで送り直すと注入ループになる
+        // 本文が書き込まれたあとの load 相当。ここで送り直すと送信が無限に繰り返される
         await iframe.dispatchEvent(new Event('load'))
         await wrapper.vm.$nextTick()
 
-        expect(injected_count(post_message), 'load のたびに送り直すと注入ループになる').toBe(after_ready)
+        expect(injected_count(post_message), 'load のたびに送り直すと送信が無限に繰り返される').toBe(after_ready)
     })
 })
 
@@ -232,7 +232,7 @@ describe('テーマ通知', () => {
     })
 })
 
-describe('iframe 内のダブルクリックを親へ流す', () => {
+describe('iframe 内のダブルクリックを親へ渡す', () => {
     test('gkill_iframe_dblclick で本物の dblclick が親へ伝播する', async () => {
         const { wrapper, iframe } = await mount_view()
 
@@ -253,7 +253,7 @@ describe('iframe 内のダブルクリックを親へ流す', () => {
         await wrapper.vm.$nextTick()
 
         const last = post_message.mock.calls[post_message.mock.calls.length - 1][0] as Record<string, string>
-        expect(last.gkill_plugin_html, 'プラグイン側に手を入れずに転送するための注入が無い')
+        expect(last.gkill_plugin_html, 'プラグイン側に手を入れずに転送するためのスクリプトが埋め込まれていない')
             .toContain('gkill_iframe_dblclick')
     })
 
@@ -269,13 +269,13 @@ describe('iframe 内のダブルクリックを親へ流す', () => {
 })
 
 describe('一覧（height が数値）は srcdoc 直書きのまま', () => {
-    test('注入経路を使わない', async () => {
+    test('postMessage での送信を使わない', async () => {
         const { wrapper, iframe, post_message } = await mount_view({ height: 120 })
 
         post_from_iframe(iframe, { gkill_plugin_loader_ready: true })
         await wrapper.vm.$nextTick()
 
-        expect(injected_count(post_message), '一覧で postMessage 注入に切り替わっている').toBe(0)
+        expect(injected_count(post_message), '一覧で postMessage での送信に切り替わっている').toBe(0)
         expect(iframe.getAttribute('srcdoc'), 'srcdoc に本文が入っていない').toContain('プラグイン本文')
     })
 })

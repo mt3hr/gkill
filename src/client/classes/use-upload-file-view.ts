@@ -71,8 +71,8 @@ export function useUploadFileView(options: {
         })
     }
 
-    // アップロードはbase64化に時間がかかるぶん、待っている間に次を落とされやすい。
-    // 二重に走らせると同じファイルが2つ登録されるので直列化する
+    // アップロードはbase64化に時間がかかるぶん、待っている間に次のファイルをドロップされやすい。
+    // 二重に実行すると同じファイルが2つ登録されるので1件ずつ順に処理する
     async function upload_files(): Promise<void> {
         if (is_requested_submit.value) {
             return
@@ -116,15 +116,15 @@ export function useUploadFileView(options: {
         }
 
         uploaded_kyous.value.splice(0)
-        // 引き直しの手順は refresh_kyou に閉じている（手書きすると
-        // load_all(force_attached) を落として添付タグを一度も引き直さない形になりやすい）
+        // 再取得の手順は refresh_kyou に閉じている（手書きすると
+        // load_all(force_attached) を付け忘れて添付タグを一度も取り直さない形になりやすい）
         const reload_batch = new_reload_batch()
         for (let i = 0; i < res.uploaded_kyous.length; i++) {
             const uploaded_kyou = res.uploaded_kyous[i]
             const refreshed = await refresh_kyou(uploaded_kyou, undefined, reload_batch)
             uploaded_kyous.value.push(refreshed ?? uploaded_kyou)
         }
-        // 開いている一覧へ差し込ませる(局所挿入。ADR-0402)。出さないと、アップロードした記録も
+        // 開いている一覧へ挿入させる(1件だけの挿入。ADR-0402)。出さないと、アップロードした記録も
         // 件数も再読込するまで一覧に出なかった。関連日時をこのあと決め直すと updated_kyou で行が直る
         for (const uploaded_kyou of uploaded_kyous.value) {
             emits('registered_kyou', uploaded_kyou)
@@ -268,7 +268,7 @@ export function useUploadFileView(options: {
 
     async function reload_kyou(kyou: Kyou): Promise<void> {
         // 以前はここでキャッシュ削除も is_typed_data_loaded のリセットも
-        // load_all の force_attached も無く、添付タグを引き直せていなかった
+        // load_all の force_attached も無く、添付タグを取り直せていなかった
         await refresh_kyou_in_list(uploaded_kyous.value, kyou)
     }
 
@@ -283,7 +283,7 @@ export function useUploadFileView(options: {
 
     // ── CRUD relay handlers ──
     const crudRelayHandlers = build_kyou_view_relay(emits, {
-        // アップロード直後のKyouはこの画面が抱えているので、再読込・削除は自前で処理する
+        // アップロード直後のKyouはこの画面が保持しているので、再読込・削除はこの画面で処理する
         'requested_reload_kyou': (kyou: Kyou) => reload_kyou(kyou),
         'deleted_kyou': (kyou: Kyou) => remove_uploaded_kyou(kyou),
     })

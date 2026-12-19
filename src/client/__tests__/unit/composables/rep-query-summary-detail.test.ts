@@ -3,9 +3,9 @@
  *
  * 再計算は update_check_devices / update_check_rep_types の
  * `if (!loading.value)` ガードの内側にあり、loading は props 同期 watcher が
- * 立てて finally で必ず倒す。壊れたクエリインスタンス(古い世代のビルドが保存した
+ * true にして finally で必ず false に戻す。正しくないクエリインスタンス(古い世代のビルドが保存した
  * JSON由来でフィールドが欠落)で clone() が throw しても loading が復帰しないと、
- * 算出機構だけが無言で死ぬ(2026-08-10 の回帰)。
+ * 算出の処理だけが警告も出ずに動かなくなる(2026-08-10 の回帰)。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -29,7 +29,7 @@ import {
 
 interface StructNode { key: string, is_checked: boolean, is_dir: boolean, children: Array<StructNode> | null }
 
-// FoldableStruct.get_selected_items() の写し。
+// FoldableStruct.get_selected_items() のコピー。
 // 本番と同じく入れ物(ルート / フォルダ)は返さない。ここがずれると、
 // 本番では起きえないキー集合でコンポーザブルを検証してしまう
 function collect_checked_keys(root: StructNode): Array<string> {
@@ -80,7 +80,7 @@ function createView() {
     }) as unknown as RepQueryProps & { find_kyou_query: FindKyouQuery }
 
     // ミニアプリにマウントして watcher 例外を errorHandler で受ける。
-    // 素で composable を呼ぶと、意図的に投げさせた例外が Vue の再throwで
+    // そのまま composable を呼ぶと、意図的に投げさせた例外が Vue の再throwで
     // unhandled rejection になり vitest がエラー扱いする
     let view!: ReturnType<typeof useRepQuery>
     const app = createApp(defineComponent({
@@ -150,22 +150,22 @@ describe('useRepQuery サマリ→記録先詳細の算出', () => {
         app.unmount()
     })
 
-    test('壊れたクエリの同期で例外が出ても、loadingが復帰して次の算出は動く', async () => {
+    test('正しくないクエリの同期で例外が出ても、loadingが復帰して次の算出は動く', async () => {
         const { view, props, struct_of, app, captured_errors } = createView()
         props.find_kyou_query = make_column_query()
         await flush()
 
-        // 古い世代のJSON由来を模した壊れたインスタンス(clone()がthrowする)
+        // 古い世代のJSON由来を再現した正しくないインスタンス(clone()がthrowする)
         const broken = make_column_query();
         (broken as unknown as { period_of_time_week_of_days: unknown }).period_of_time_week_of_days = undefined
         props.find_kyou_query = broken
         await flush()
         expect(captured_errors.length, '前提: cloneの例外がwatcherで発生していること').toBeGreaterThan(0)
 
-        // 例外後もloadingがfinallyで倒れているので、算出は生きている。
+        // 例外後もloadingがfinallyでfalseに戻っているので、算出は動き続ける。
         // try/finallyが無いとloadingが立ちっぱなしになり、ここが再計算されない
         await view.update_check_rep_types(['URLog'], CheckState.checked, true)
-        expect(collect_checked_keys(struct_of.reps()), '例外後に算出機構が死んでいる').toEqual(['URLog'])
+        expect(collect_checked_keys(struct_of.reps()), '例外後に算出の処理が動いていない').toEqual(['URLog'])
         app.unmount()
     })
 })

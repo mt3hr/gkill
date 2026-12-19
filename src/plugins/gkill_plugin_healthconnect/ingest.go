@@ -11,7 +11,7 @@ import (
 )
 
 // 書き出し1つを読んで、日別の値・測定・セッション・日ごとのオフセットにする。
-// 値はヘルスコネクトの単位のまま持つ（表示の単位への換算は畳むときに series.go の表で行う）。
+// 値はヘルスコネクトの単位のまま持つ（表示の単位への換算はまとめるときに series.go の表で行う）。
 
 // dayValue は書き出し1つの中での (系列, 現地の日) の値。
 type dayValue struct {
@@ -32,7 +32,7 @@ type itemRow struct {
 	EndUnix   int64
 	Value     float64
 	Value2    float64
-	// Title はセッションの TimeIs の日本語の名前（言語に依らない鍵。i18n.go）。測定では空（名前は measureDef から付ける）。
+	// Title はセッションの TimeIs の日本語の名前（言語に依らないキー。i18n.go）。測定では空（名前は measureDef から付ける）。
 	Title       string
 	AppName     string
 	SearchExtra string
@@ -50,7 +50,7 @@ type ingestResult struct {
 	Notes []string
 }
 
-// prioritySources は優先順位で畳む累積値の表と列。
+// prioritySources は優先順位でまとめる累積値の表と列。
 var prioritySources = []struct {
 	Table     string
 	Column    string
@@ -80,7 +80,7 @@ func ingestSnapshot(entry sdk.SourceEntry, dir string) (*ingestResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 消す前に閉じる（defer は後に積んだものから走る）
+	// 消す前に閉じる（defer は後に登録したものから実行される）
 	defer func() { _ = db.Close() }()
 	return ingestDB(db)
 }
@@ -106,7 +106,7 @@ func ingestDB(db *sql.DB) (*ingestResult, error) {
 	result := &ingestResult{DefaultOffset: defaultOffset}
 	namesOf := func(apps map[int64]struct{}) []string { return appNamesOf(apps, appNames) }
 
-	// 累積値（優先順位で畳む）
+	// 累積値（優先順位でまとめる）
 	for _, source := range prioritySources {
 		records, err := readIntervals(db, schema, source.Table, source.Column, "", defaultOffset, &notes, stats)
 		if err != nil {
@@ -120,7 +120,7 @@ func ingestDB(db *sql.DB) (*ingestResult, error) {
 		}
 	}
 
-	// 活動の強さ（優先順位で畳む。種類ごとに分を足す）
+	// 活動の強さ（優先順位でまとめる。種類ごとに分を足す）
 	intensities, err := readIntervals(db, schema, "activity_intensity_record_table", "", "type", defaultOffset, &notes, stats)
 	if err != nil {
 		return nil, err

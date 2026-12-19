@@ -7,7 +7,7 @@
  * rykv では auto table layout の td ごとその幅になって他の列を画面外へ押し出していた。
  *
  * jsdom はレイアウトを行わないので実寸は測れない。
- * 生成される grid-template-columns の文字列と、CSS のソースを機械検査する。
+ * 生成される grid-template-columns の文字列と、CSS のソースを自動で検査する。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -75,7 +75,7 @@ describe('相関グラフの行列の寸法', () => {
         }
     })
 
-    // 本命。定数を緩めた瞬間に落ちる
+    // 一番大事な検査。定数を緩めるとすぐに失敗する
     it('指標7個が rykv の400px列に横スクロールなしで収まる', () => {
         expect(
             correlation_matrix_min_width(7),
@@ -88,7 +88,7 @@ describe('相関グラフの行列の寸法', () => {
         expect(matrix_columns_of(7)).toContain('1fr')
     })
 
-    it('指標0個でも repeat(0, ...) を出さない（不正CSSで宣言ごと落ちる）', () => {
+    it('指標0個でも repeat(0, ...) を出さない（不正CSSで宣言ごと無視される）', () => {
         expect(build_correlation_matrix_columns(0)).toContain('repeat(1,')
         expect(matrix_columns_of(0)).toContain('repeat(1,')
     })
@@ -103,7 +103,7 @@ describe('相関グラフの行列の寸法', () => {
 /**
  * 相関グラフのCSSが、定数の前提と食い違っていないか。
  *
- * 「max-content を付けてはいけない」のような注意書き自体を拾わないよう、
+ * 「max-content を付けてはいけない」のような注意書き自体を検出しないよう、
  * コメントを外してから宣言だけを見る。
  */
 function find_css_violations(raw_source: string): Array<string> {
@@ -131,7 +131,7 @@ function find_css_violations(raw_source: string): Array<string> {
         violations.push('見出しは横書きのまま折り返す方針。writing-mode / rotate は使わない')
     }
     if (/\.column_header\s*\{[^}]*\btop\s*:/.test(source)) {
-        violations.push('.column_header の top は効かない（縦スクローラは祖先の .dnote-scroll-wrap）')
+        violations.push('.column_header の top は働かない（縦スクローラは祖先の .dnote-scroll-wrap）')
     }
     return violations
 }

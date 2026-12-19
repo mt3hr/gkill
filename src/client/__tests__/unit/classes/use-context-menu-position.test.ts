@@ -2,10 +2,10 @@
  * コンテキストメニュー共通の位置composableのテスト。
  *
  * 以前は各composableが innerWidth / innerHeight から位置を見積もっていたが、
- * 実寸を測っていないので項目数を足すたびに静かにずれていた。
+ * 実寸を測っていないので項目数を足すたびにずれていた。
  * 今はクリック座標をそのまま Vuetify の :target に渡し、はみ出しの回避は
  * Vuetify の connected location strategy（実測 + flip/shift）に任せる。
- * ここで検証するのは「クリック座標が素通しで target になること」だけでよい。
+ * ここで検証するのは「クリック座標がそのまま target になること」だけでよい。
  */
 import { describe, expect, it } from 'vitest'
 

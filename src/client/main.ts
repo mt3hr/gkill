@@ -11,8 +11,8 @@ import { onUnhandledRejection, onVueError, onWindowError } from "./classes/globa
 
 registerSW()
 
-// 握られなかった例外は画面右上のフィードにも出す（コンソールには従来どおり出る）。
-// 判定と配線は classes/global-exception-feed.ts（テストから import できる形）にある
+// 処理されなかった例外は画面右上のフィードにも出す（コンソールには従来どおり出る）。
+// 判定と登録処理は classes/global-exception-feed.ts（テストから import できる形）にある
 window.addEventListener("unhandledrejection", onUnhandledRejection)
 window.addEventListener("error", onWindowError)
 

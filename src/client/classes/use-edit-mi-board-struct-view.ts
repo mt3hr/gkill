@@ -8,11 +8,11 @@ import { move_struct_up, move_struct_down } from '@/classes/foldable-struct-move
 import { build_error_message_relay } from '@/classes/kyou-view-relay'
 
 /**
- * Mi の板構造の編集。
+ * Mi のボード構造の編集。
  *
- * 板はフォルダ分けも表示名の変更もしない ―― フラットな一覧を並べ替えて、
- * 使わなくなった板を消すだけ。板名は実データ(Mi/MiReKyou のレコード)由来なので
- * ここでは触らない。編集できるのは板の説明（MCP へ渡す運用メモ）だけ。
+ * ボードはフォルダ分けも表示名の変更もしない ―― フラットな一覧を並べ替えて、
+ * 使わなくなったボードを消すだけ。ボード名は実データ(Mi/MiReKyou のレコード)由来なので
+ * ここでは変更しない。編集できるのはボードの説明（MCP へ渡す運用メモ）だけ。
  */
 export function useEditMiBoardStructView(options: {
     props: EditMiBoardStructViewProps,
@@ -35,7 +35,7 @@ export function useEditMiBoardStructView(options: {
     // ── Business logic ──
     async function reload_cloned_application_config(): Promise<void> {
         cloned_application_config.value = props.application_config.clone()
-        // 実在する板でノードが無いものを補う。
+        // 実在するボードでノードが無いものを補う。
         // append_all_mi_board は呼ばない ―― load_all で実行済みだし、
         // ダイアログを開くたびに「すべて」を unshift すると並び順が戻ってしまう
         await cloned_application_config.value.append_not_found_mi_boards()

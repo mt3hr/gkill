@@ -79,7 +79,7 @@ dnote/
 | `dnote-trend-aggregator.ts` | トレンドグラフの時系列バケット集計（詳細は「トレンドグラフ」節） |
 | `dnote-correlation.ts` | 相関グラフの設定・結果・シリアライズ型 |
 | `dnote-correlation-aggregator.ts` | 指標系列の対応付け（統計計算は `dnote-correlation/` に委譲） |
-| `predicate-struct-json.ts` | 条件エディタの素の構造 ⇔ DnotePredicate の JSON の相互変換（トレンド／相関の両編集画面が使う） |
+| `predicate-struct-json.ts` | 条件エディタの構造（メソッドを持たないオブジェクト） ⇔ DnotePredicate の JSON の相互変換（トレンド／相関の両編集画面が使う） |
 
 ## `dnote-aggregate-target/`（22ファイル）— 集計対象
 
@@ -286,30 +286,30 @@ DNote 設定の JSON シリアライズ/デシリアライズ用辞書。
 | `dnote-predicate-dictionary.ts` | 述語の型辞書 |
 | `register-dictionary.ts` | 辞書登録ユーティリティ |
 
-### 型判別文字列は永続データ
+### 型判別文字列は保存されるデータ
 
 集計対象の型判別文字列（`{ "type": "AggregateCountKyou" }` など19種）は
-**ユーザの集計定義として永続化される**（`user_config` の `APPLICATION_CONFIG` /
+**ユーザの集計定義として保存される**（`user_config` の `APPLICATION_CONFIG` /
 `KEY='DNOTE_JSON_DATA'` に JSON で入り、`/api/get_application_config` と
-`/api/update_application_config` で往復する）。
+`/api/update_application_config` で送受信する）。
 
 辞書に無い `type` を読むと `build_dnote_aggregate_target_from_json` が
 `Unknown aggregate type` を投げ、`use-dnote-view.ts` の `from_json()` は
 これを捕捉しないため **Dnote 画面全体が描画不能になる**。
 したがって型判別文字列のリネームは、辞書のキーを差し替えるだけでは済まず、
 保存済みデータ（サンプルデータ `resources/gkill_sample_data/configs/user_config.db` を含む）の
-移行が必須。かつての `Agregate*` → `Aggregate*` の改名は移行済み。
+移行が必須。かつての `Agregate*` → `Aggregate*` のリネームは移行済み。
 
 かつて `TextContentContainsPredicate` → `KmemoContentContainsPredicate` の旧名エイリアスを
-述語辞書へ登録して互換を取っていたが、使っている保存データが0件だったので撤去した
+述語辞書へ登録して互換を取っていたが、使っている保存データが0件だったので削除した
 （互換を残さず、旧綴りのデータは一度きりの変換で直す方針。[ADR-0806](../../../../documents/adr/0806-fix-spellings-instead-of-freezing.md)）。
 
 ## 集計リストの並べ替え（`dnote-list-sort.ts`）
 
-集計リスト（`DnoteListQuery`）は2つの欄で並びを決める。どちらも JSON にキーが無い・知らない値なら既定へ倒す
+集計リスト（`DnoteListQuery`）は2つの欄で並びを決める。どちらも JSON にキーが無い・未定義の値ならデフォルトとして扱う
 （並べ替えを足す前に保存した定義は、以前と同じ「集計値の降順」で読める）。
 
-| キー | 既定 | 値 |
+| キー | デフォルト | 値 |
 |---|---|---|
 | `sort_target` | `"value"` | `value` = 集計値、`key` = 集計キー（グループの見出し） |
 | `sort_order` | `"desc"` | `desc` = 降順、`asc` = 昇順 |
@@ -321,7 +321,7 @@ DNote 設定の JSON シリアライズ/デシリアライズ用辞書。
 - 同じ集計値どうしはキーの昇順で並べ、読み込みのたびに順番が揺れないようにする
 - 並べ替えは `result_to_string` の前に行う（文字列にした後では平均も時間も比べられない）
 
-`__tests__/unit/dnote/dnote-list-sort.test.ts` が4通りの並びと、平均・気分・曜日、旧 JSON の既定と往復を固定している。
+`__tests__/unit/dnote/dnote-list-sort.test.ts` が4通りの並びと、平均・気分・曜日、旧 JSON のデフォルト、保存と読み戻しを確かめている。
 
 ## トレンドグラフ（`dnote-trend/` + `dnote-trend-aggregator.ts`）
 
@@ -336,7 +336,7 @@ Predicate と AggregateTarget を流用して `related_time` を日/週/月単�
 | `dnote-trend/dnote-trend-types.ts` | 粒度（day/week/month）とグラフ種別（line/bar）の型 |
 | `dnote-trend/dnote-trend-point.ts` | バケット1点分の集計結果 |
 | `dnote-trend/aggregated-value-to-number.ts` | 累積値（number / AverageInfo）の数値化 |
-| `dnote-trend/time-of-day-deviation.ts` | 時刻平均（開始時刻・終了時刻）を系列全体の平均時刻からのずれ（−12h〜+12h）に直す純関数。0 時からのミリ秒のままだと 23:30 と 00:30 が両端に割れて折れ線が崖になり相関も壊れるので、集計の最後にバケット全体を見て一括で直す。表示文字列は時刻のまま |
+| `dnote-trend/time-of-day-deviation.ts` | 時刻平均（開始時刻・終了時刻）を系列全体の平均時刻からのずれ（−12h〜+12h）に直す純関数。0 時からのミリ秒のままだと 23:30 と 00:30 が両端に割れて折れ線が急に上下し相関も正しく出ないので、集計の最後にバケット全体を見て一括で直す。表示文字列は時刻のまま |
 
 定義は `dnote_json_data` の各定義オブジェクト内 `dnote_trend_graph_view_data` に保存される（キー欠落時は空扱い＝後方互換）。
 
@@ -348,7 +348,7 @@ PearsonとSpearmanに対応し、係数、比較期間数、p値、Fisher変換�
 
 | ファイル | 役割 |
 |---------|------|
-| `dnote-correlation.ts` | 設定・結果の型とJSON往復（`parse` / `serialize` / `clone`） |
+| `dnote-correlation.ts` | 設定・結果の型とJSON との相互変換（`parse` / `serialize` / `clone`） |
 | `dnote-correlation-aggregator.ts` | 指標ごとの時系列集計とバケット対応付け（`build_correlation_cell`） |
 | `dnote-correlation/correlation-statistics.ts` | 相関係数・p値・信頼区間の純粋関数。Kyou にも Vue にも依存しない |
 
@@ -356,7 +356,7 @@ PearsonとSpearmanに対応し、係数、比較期間数、p値、Fisher変換�
 定数として置いてある。グリッドの `gap` とセルの `padding` / `border` が同じ計算に乗っているので、
 どれかを変えるときは定数側のコメントと `dnote-correlation-graph-view.vue` の CSS を必ず同時に直すこと。
 `__tests__/unit/classes/dnote-correlation-matrix-layout.test.ts` が
-「7指標が400px列に収まる」ことと CSS の実値を機械検査している。
+「7指標が400px列に収まる」ことと CSS の実値を自動チェックしている。
 
 統計関数を別ファイルに分けてあるのは、`dnote-trend/aggregated-value-to-number.ts` と同じ理由で、
 Kyou の絡まない計算だけを単体で読めて単体で試せるようにするため。
@@ -364,12 +364,12 @@ Kyou の絡まない計算だけを単体で読めて単体で試せるように
 
 ### 指標ごとのオプション（2026-09 追加）
 
-`DnoteCorrelationMetric` は条件・集計対象に加えて2つのオプションを持つ。どちらも JSON にキーが無ければ既定へ倒す。
+`DnoteCorrelationMetric` は条件・集計対象に加えて2つのオプションを持つ。どちらも JSON にキーが無ければデフォルトとして扱う。
 
-| キー | 既定 | 意味 |
+| キー | デフォルト | 意味 |
 |---|---|---|
-| `missing_as_zero` | `false` | 記録が無いバケットを「0 の観測」として相関へ含める。既定ではペアごとに除外されるため、購入や打刻のような疎なイベントは「あった日どうし」しか比べられず、「無かった日」との対比が消える（実データでは、疎なイベントと翌日の指標の相関が、除外と 0 埋めで倍近く変わる）。件数・合計の集計対象でだけ効き（`is_zero_based_aggregate_type`）、平均・時刻では保存時に落とす。今日より後のバケットは 0 にしない（未来の日が両側とも 0 の観測になって相関を薄める） |
-| `timeis_span_policy` | `"split"` | 日をまたぐ TimeIs の計上先。`split` は 0:00 で区切って両側へ（トレンドグラフと同じ）。`start` / `end` は分割せず開始した／終了した側のバケットへ丸ごと入れ、経過時間もバケット境界で切り詰めない。睡眠を「起床した朝の指標」と突き合わせるときは `end` にする（実データでは、split だと相関がほぼ消え、end にすると出てくる） |
+| `missing_as_zero` | `false` | 記録が無いバケットを「0 の観測」として相関へ含める。デフォルトではペアごとに除外されるため、購入や打刻のような疎なイベントは「あった日どうし」しか比べられず、「無かった日」との対比が消える（実データでは、疎なイベントと翌日の指標の相関が、除外と 0 埋めで倍近く変わる）。件数・合計の集計対象でだけ有効で（`is_zero_based_aggregate_type`）、平均・時刻では保存時に外す。今日より後のバケットは 0 にしない（未来の日が両側とも 0 の観測になって相関を薄める） |
+| `timeis_span_policy` | `"split"` | 日をまたぐ TimeIs の計上先。`split` は 0:00 で区切って両側へ（トレンドグラフと同じ）。`start` / `end` は分割せず開始した／終了した側のバケットへ丸ごと入れ、経過時間もバケット境界で切り詰めない。睡眠を「起床した朝の指標」と比べるときは `end` にする（実データでは、split だと相関がほぼ消え、end にすると出てくる） |
 
 **TimeIs の分割について**: トレンドグラフと `split` の相関指標では、複数バケットをまたぐ TimeIs は期間が重なる全バケットへ振り分けられ、
 各バケット内の経過時間はバケット境界（0:00）で切り詰められる。`dnote-trend-aggregator.ts` の TimeIs 分岐がその実装で、

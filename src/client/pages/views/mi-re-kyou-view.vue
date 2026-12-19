@@ -9,7 +9,7 @@
         :height="is_compact ? undefined : height" :draggable="effective_draggable"
         @dragstart="(e: DragEvent) => onDragStart(e)">
         <div class="mirekyou_head">
-            <!-- 既定のdensityだと56pxあり、板名と日時と合わせると行に収まらない -->
+            <!-- デフォルトのdensityだと56pxあり、ボード名と日時と合わせると行に収まらない -->
             <v-checkbox class="mirekyou_check" v-model="is_checked_mi" hide-details density="compact"
                 @click="clicked_mi_check()" :readonly="is_requested_submit" />
             <!-- 既存の記録をタスクにしたものであることをMiと区別できるようにする -->
@@ -96,7 +96,7 @@ defineExpose({ show_context_menu })
 </script>
 <style lang="css" scoped>
 /*
- * 一覧の行は高さが固定でoverflow:hiddenなので、はみ出した分は切り落とされる。
+ * 一覧の行は高さが固定でoverflow:hiddenなので、はみ出した分は表示されない。
  * headと日時の高さを先に確定させ、余りを参照先に配ることで日時が切れないようにする。
  */
 .mirekyou_card {
@@ -118,7 +118,7 @@ defineExpose({ show_context_menu })
     opacity: 0.6;
 }
 
-/* 参照先の本文は1行に収め、溢れたら三点リーダにする。全文はtitle属性で読める */
+/* 参照先の本文は1行に収め、はみ出したら三点リーダにする。全文はtitle属性で読める */
 .mirekyou_summary {
     flex: 1 1 auto;
     min-width: 0;
@@ -129,8 +129,8 @@ defineExpose({ show_context_menu })
 
 /*
  * v-checkboxのルートは.v-input--horizontalのgridで、中身のトラックがminmax(0,1fr)。
- * min-content幅が0になるのでflexの縮小がそのまま効き、参照先の要約が長いほど
- * 取り分を持っていかれて幅0まで潰れ、チェックボックスが要約の下に隠れる。
+ * min-content幅が0になるのでflexの縮小がそのままかかり、参照先の要約が長いほど
+ * 幅を取られて幅0まで縮み、チェックボックスが要約の下に隠れる。
  * 他の固定要素と同じく縮ませない
  */
 .mirekyou_check {
@@ -141,13 +141,13 @@ defineExpose({ show_context_menu })
     flex: 0 0 auto;
 }
 
-/* 字面はMi行に合わせてv-card-titleのままにし、行に収めるためpaddingだけ落とす */
+/* 文字の見た目はMi行に合わせてv-card-titleのままにし、行に収めるためpaddingだけ無くす */
 .mirekyou_board {
     flex: 0 0 auto;
     padding: 0;
 }
 
-/* margin-top:autoで下端に寄せる。related_timeが出ても出なくても切れない */
+/* margin-top:autoで下端にそろえる。related_timeが出ても出なくても切れない */
 .mirekyou_times {
     flex: 0 0 auto;
     margin-top: auto;

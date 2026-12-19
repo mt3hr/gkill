@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// 累積する値（歩数・距離・消費カロリー・階数・標高・活動の強さ）の畳み方。
+// 累積する値（歩数・距離・消費カロリー・階数・標高・活動の強さ）のまとめ方。
 //
 // 同じ時間帯に、スマホ本体の歩数計・Fitbit・Google Fit などの複数のアプリが同じ値を書いている。
 // 単純に足すと2〜3倍になる。かといって「1日1アプリだけ採る」と、アプリが書いていない時間帯のぶんが
@@ -109,10 +109,10 @@ func betterRecord(x, y *intervalRecord) bool {
 	return x.UUID > y.UUID
 }
 
-// foldByPriority は区間の記録を優先順位で畳み、(種類, 現地の日) ごとの合計を返す。
+// foldByPriority は区間の記録を優先順位でまとめ、(種類, 現地の日) ごとの合計を返す。
 //
 // 区間は、採った記録の開始時のオフセットで見た現地の0時でさらに切り、日に振る。
-// 長さ0の記録（開始＝終了）は、その時点で開いている記録のどれにも負けなければ、値をそのまま足す。
+// 長さ0の記録（開始＝終了）は、その時点で開いている記録のどれよりも優先順位が低くなければ、値をそのまま足す。
 func foldByPriority(records []intervalRecord, order priorityOrder) map[dayKey]*dayAccumulator {
 	result := map[dayKey]*dayAccumulator{}
 	credit := func(record *intervalRecord, from, to int64) {

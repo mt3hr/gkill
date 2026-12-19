@@ -97,6 +97,6 @@ func TestIngestExerciseTitleAndMinutes(t *testing.T) {
 		t.Errorf("検索の対象 = %q", walk.SearchExtra)
 	}
 	if result.Items[1].Title != "運動(種類999)(ヘルスコネクト)" {
-		t.Errorf("知らない種類 = %q", result.Items[1].Title)
+		t.Errorf("未対応の種類 = %q", result.Items[1].Title)
 	}
 }

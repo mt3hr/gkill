@@ -26,11 +26,11 @@ const cacheSchemaVersion = "2"
 //
 // ロックを3つに分けているのが要点。
 //   - mu は db の遅延初期化だけを守る
-//   - buildMu は構築どうしだけを直列化する
+//   - buildMu は構築どうしだけを1つずつ順に実行する
 //   - 読み取り(query.go)はどちらも取らない
 //
-// 兼用すると初回構築のあいだ find_kyous が全部詰まり、
-// gkill のデッドライン(IsAlive 5秒 / 呼び出し30秒)でプロセスが殺され続ける。
+// 兼用すると初回構築のあいだ find_kyous が全部待たされ、
+// gkill のデッドライン(IsAlive 5秒 / 呼び出し30秒)でプロセスが強制終了され続ける。
 // SQLite は WAL で開いてあり *sql.DB 自体も並行安全なので、
 // 構築中の読み取りは「そこまで取り込めたぶん」を返せばよい。
 type cache struct {
@@ -190,9 +190,9 @@ func initSchema(db *sql.DB) error {
 const legacyCacheLanguage = "ja"
 
 // resetIfLanguageChanged は、キャッシュを作ったときの言語（cache_meta の language）が lang と違えば、
-// 取り込んだ要素・畳んだ Kyou・file_cache を消して、次の走査で全部を読み直させる。
-// 要素（通知・省略の印・質問の選択肢の印・パッチの件数）と、それを畳んだ本文・search_text に
-// 訳した文言を焼き込んでいるため。スレッド名（thread_title）は訳さないので残す。
+// 取り込んだ要素・まとめた Kyou・file_cache を消して、次のスキャンで全部を読み直させる。
+// 要素（通知・省略記号・質問の選択肢の記号・パッチの件数）と、それをまとめた本文・search_text に
+// 訳した文言を埋め込んでいるため。スレッド名（thread_title）は訳さないので残す。
 // 構築（buildMu の中）から呼ぶこと。
 func (c *cache) resetIfLanguageChanged(lang string) error {
 	stored := c.getMeta("language")
@@ -248,7 +248,7 @@ func (c *cache) getMeta(key string) string {
 	return value
 }
 
-// loadFileCache は前回の走査結果を返す。
+// loadFileCache は前回のスキャン結果を返す。
 func (c *cache) loadFileCache() (map[string]scannedFile, error) {
 	db := c.conn()
 	if db == nil {
@@ -285,7 +285,7 @@ FROM file_cache`)
 
 // build はキャッシュを最新にする。ビルダ以外から呼ばないこと。
 func (c *cache) build(pluginDir string, config pluginConfig) error {
-	// 構築どうしだけを直列化する。読み取りは待たせない
+	// 構築どうしだけを1つずつ順に実行する。読み取りは待たせない
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
@@ -293,7 +293,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 		return err
 	}
 
-	// 要素と本文の文言は言語で訳して焼き込んでいるので、言語が変わったら全部作り直す。
+	// 要素と本文の文言は言語で訳して埋め込んでいるので、言語が変わったら全部作り直す。
 	// 設定画面で言語を変えた次の構築でここを通る。
 	if err := c.resetIfLanguageChanged(config.Language); err != nil {
 		return err
@@ -322,7 +322,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 			indexes = append(indexes, file)
 		}
 	}
-	// 同じスレッドのロールアウトが2か所にあれば（生の置き場と同期先を両方指定したときなど）、大きいほうだけを読む
+	// 同じスレッドのロールアウトが2か所にあれば（元の保存先と同期先を両方指定したときなど）、大きいほうだけを読む
 	rollouts = pickLargestPerThread(rollouts)
 	current := map[string]struct{}{}
 	for _, file := range rollouts {
@@ -336,14 +336,14 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	changedIndexes := changedOnly(indexes, known)
 	changed := changedOnly(rollouts, known)
 	removed := removedPaths(known, current)
-	// 消えた（または負けた）ファイルのスレッドをほかのファイルがまだ持っていれば、スレッドは消さずにそちらで読み直す
+	// 消えた（または読まなくなった）ファイルのスレッドをほかのファイルがまだ持っていれば、スレッドは消さずにそちらで読み直す
 	changed, keptThreads := keepThreadsOfRemoved(removed, known, rollouts, changed)
 
 	c.setMeta("build_total_files", strconv.Itoa(len(changed)))
 	c.setMeta("build_done_files", "0")
 
 	// スレッド名を先に反映する。ロールアウトは1バイトも読み直さない。
-	// 保管先の写し（元から消えた行も残す）を先に、元を後に読む（後に読んだほうが勝つ）
+	// 保管先のコピー（元から消えた行も残す）を先に、元を後に読む（後に読んだほうを優先する）
 	slices.SortStableFunc(changedIndexes, func(a, b scannedFile) int {
 		return cmp.Compare(archiveOrder(source, a.Path), archiveOrder(source, b.Path))
 	})
@@ -390,7 +390,7 @@ func changedOnly(files []scannedFile, known map[string]scannedFile) []scannedFil
 }
 
 // pickLargestPerThread は同じスレッド（ファイル名の uuid）のロールアウトが複数あれば一番大きいものだけを残す。
-// ロールアウトは追記だけなので一番大きいものが最新。同じ大きさならパスの小さいほう（走査順に依らない）。
+// ロールアウトは追記だけなので一番大きいものが最新。同じ大きさならパスの小さいほう（スキャン順に依らない）。
 // 並びは元のまま（新しい順）にする。
 func pickLargestPerThread(files []scannedFile) []scannedFile {
 	best := map[string]scannedFile{}
@@ -411,11 +411,11 @@ func pickLargestPerThread(files []scannedFile) []scannedFile {
 }
 
 // keepThreadsOfRemoved は、消えたパスのうち同じスレッドをほかのファイル（今回読むもの）がまだ持っているものを探し、
-// そのスレッドを「消さない」印にして、持っているファイルを読み直しの対象に足す。
+// そのスレッドを「消さない」対象として記録して、持っているファイルを読み直しの対象に足す。
 //
 // 取り込みはスレッド ID で thread_item を差し替えるので、同じスレッドのファイルが2つあった時期の中身は
 // 後から読んだほうになっている。消えたほうの中身が残っていることがあるので、残ったほうで読み直す。
-// 印を付けないと、消えたほうの削除がスレッドごと消し、残ったほうは「変わっていない」ので読み直されない。
+// 記録しないと、消えたほうの削除がスレッドごと消し、残ったほうは「変わっていない」ので読み直されない。
 func keepThreadsOfRemoved(removed []string, known map[string]scannedFile, rollouts []scannedFile, changed []scannedFile) ([]scannedFile, map[string]bool) {
 	if len(removed) == 0 {
 		return changed, nil
@@ -460,7 +460,7 @@ func removedPaths(known map[string]scannedFile, current map[string]struct{}) []s
 // refreshTitles は session_index.jsonl を読み直してスレッド名を更新する。
 //
 // 値が実際に変わったスレッドだけ kyou_cache を1文で更新する。
-// title を search_text に焼き込んでいないので、畳み直しは要らない。
+// title を search_text に埋め込んでいないので、再集計は要らない。
 func (c *cache) refreshTitles(indexes []scannedFile) error {
 	db := c.conn()
 	titles := map[string]string{}
@@ -517,7 +517,7 @@ func (c *cache) refreshTitles(indexes []scannedFile) error {
 	return nil
 }
 
-// removeFiles は消えたファイルをキャッシュから落とす。
+// removeFiles は消えたファイルをキャッシュから削除する。
 // keptThreads のスレッドは、ほかのファイルが持っているので要素を消さない（keepThreadsOfRemoved）。
 func (c *cache) removeFiles(paths []string, known map[string]scannedFile, keptThreads map[string]bool) error {
 	db := c.conn()
@@ -538,7 +538,7 @@ func (c *cache) removeFiles(paths []string, known map[string]scannedFile, keptTh
 			if _, err := tx.Exec(`DELETE FROM thread_item WHERE thread_id = ?`, previous.Meta.ThreadID); err != nil {
 				return fmt.Errorf("error at delete thread_item: %w", err)
 			}
-			// 自分と、居なくなったことで畳み直しが要る親の両方を積む
+			// 自分と、居なくなったことで再集計が要る親の両方を再集計待ちに入れる
 			if err := markDirty(tx, previous.Meta.ThreadID, previous.Meta.ParentThreadID); err != nil {
 				return err
 			}
@@ -556,10 +556,10 @@ func (c *cache) removeFiles(paths []string, known map[string]scannedFile, keptTh
 }
 
 // buildBatchFiles は1トランザクションで取り込むファイル数。
-// 途中で殺されても、このぶんだけやり直せばよい。
+// 途中で強制終了されても、このぶんだけやり直せばよい。
 const buildBatchFiles = 16
 
-// foldBatchRoots は1トランザクションで畳み直すスレッド木の数。
+// foldBatchRoots は1トランザクションで再集計するスレッド木の数。
 const foldBatchRoots = 32
 
 // ingest は変わったロールアウトを読み直して thread_item を差し替える。
@@ -607,7 +607,7 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, conf
 		committed := false
 		for i, file := range batch {
 			parsed := results[i]
-			// ファイル名のuuidを正とする。session_meta.id は突き合わせにだけ使う
+			// ファイル名のuuidを基準にする。session_meta.id は確認の比較にだけ使う
 			threadID := threadIDFromFileName(file.Path)
 			if threadID == "" {
 				threadID = strings.ToLower(parsed.Meta.ThreadID)
@@ -639,7 +639,7 @@ func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, conf
 				_ = tx.Rollback()
 				return err
 			}
-			// 新しい親と、前回の親(親が付け替わったとき)の両方を畳み直し対象にする
+			// 新しい親と、前回の親(親が付け替わったとき)の両方を再集計対象にする
 			previousParent := ""
 			if previous, exist := known[file.Path]; exist {
 				previousParent = previous.Meta.ParentThreadID
@@ -696,10 +696,10 @@ func userStatsOf(items []threadItem) (int64, int64) {
 	return count, first
 }
 
-// rewriteReason は「追記のみ」の前提が破れた疑いを説明する。空なら疑い無し。
+// rewriteReason は「追記のみ」の前提が崩れた疑いを説明する。空なら疑い無し。
 //
-// 破れると ordinal がずれて KyouID が変わり、ユーザが付けたタグやテキストが
-// 迷子になる。自動修復はせず、設定画面に出して気づけるようにするだけ。
+// 崩れると ordinal がずれて KyouID が変わり、ユーザが付けたタグやテキストと元の記録との
+// 関連付けが失われる。自動修復はせず、設定画面に出して気づけるようにするだけ。
 // 説明は lang で書き、cache_meta の rewrite_warning に残る。
 func rewriteReason(previous scannedFile, size, userCount, firstUserUnix int64, lang string) string {
 	switch {
@@ -758,8 +758,8 @@ func upsertFileCache(tx *sql.Tx, file scannedFile, itemCount, userCount, firstUs
 	return nil
 }
 
-// markDirty は畳み直しが要るスレッドを積む。
-// ルートの解決は畳み直しのときに行う(取り込み中はまだ親が揃っていないことがある)。
+// markDirty は再集計が要るスレッドを dirty_thread に入れる。
+// ルートの解決は再集計のときに行う(取り込み中はまだ親が揃っていないことがある)。
 func markDirty(tx *sql.Tx, threadIDs ...string) error {
 	for _, threadID := range threadIDs {
 		if threadID == "" {
@@ -774,7 +774,7 @@ func markDirty(tx *sql.Tx, threadIDs ...string) error {
 	return nil
 }
 
-// foldDirty は積まれたスレッドが属する木を畳み直す。
+// foldDirty は再集計待ちのスレッドが属する木を再集計する。
 func (c *cache) foldDirty(mode string) error {
 	db := c.conn()
 
@@ -913,7 +913,7 @@ func (c *cache) loadTitles() (map[string]string, error) {
 	return titles, rows.Err()
 }
 
-// buildGroup は畳み直しに必要な要素をDBから集める。
+// buildGroup は再集計に必要な要素をDBから集める。
 func (c *cache) buildGroup(tx *sql.Tx, root string, byThread map[string]scannedFile, children []string, titles map[string]string) (threadGroup, error) {
 	group := threadGroup{
 		RootID:   root,
@@ -987,8 +987,8 @@ func insertKyou(tx *sql.Tx, built message) error {
 	return nil
 }
 
-// prepareSources は取り込み元のログを保管先へ写し、元が消えたファイルは写しを読ませる（ADR-0324）。
-// 写せなかったことは警告に出すが、同じ理由を周回ごとに出し直さない（構築は検索のたびに走る）。
+// prepareSources は取り込み元のログを保管先へコピーし、元が消えたファイルはコピーを読ませる（ADR-0324）。
+// コピーできなかったことは警告に出すが、同じ理由を周回ごとに繰り返し出さない（構築は検索のたびに走る）。
 func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enabled bool) sdk.ExpandedSource {
 	prepared, report := sdk.PrepareSources(pluginDir, source, enabled, archiveRuleOf)
 	previousError := c.getMeta(sdk.ArchiveMetaError)
@@ -1001,8 +1001,8 @@ func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enab
 	return prepared
 }
 
-// archiveRuleOf はファイルの写し方。ロールアウトは追記だけ。スレッド名の表は書き換わり、
-// スレッドを消すと行も消えうるので、行を写しへ合わせ込む（mergeSessionIndex）。
+// archiveRuleOf はファイルのコピーのしかた。ロールアウトは追記だけ。スレッド名の表は書き換わり、
+// スレッドを消すと行も消えうるので、行をコピーへ反映する（mergeSessionIndex）。
 func archiveRuleOf(filePath string) sdk.ArchiveRule {
 	switch classifyFileName(filePath) {
 	case kindRollout:
@@ -1013,7 +1013,7 @@ func archiveRuleOf(filePath string) sdk.ArchiveRule {
 	return sdk.ArchiveRule{}
 }
 
-// archiveOrder は読む順。保管先の写しが先（0）、元が後（1）。
+// archiveOrder は読む順。保管先のコピーが先（0）、元が後（1）。
 func archiveOrder(source sdk.ExpandedSource, filePath string) int {
 	if source.InArchive(filePath) {
 		return 0

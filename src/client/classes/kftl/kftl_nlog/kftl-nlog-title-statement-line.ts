@@ -10,7 +10,7 @@ import type { KFTLNlogBlock } from './kftl-nlog-block'
 /**
  * 支出ブロックの品名行。ここが1件の支払いの始まりになる。
  *
- * 支払いごとに target_id を採番し直すので、金額行のあとに書いたタグ・テキストは
+ * 支払いごとに target_id を新しく発行するので、金額行のあとに書いたタグ・テキストは
  * 汎用のタグ行・テキスト行のまま「その支払い」に付く
  */
 export class KFTLNlogTitleStatementLine extends KFTLStatementLine {

@@ -30,7 +30,7 @@ function make_application_config(overrides: Record<string, unknown> = {}): Appli
     } as unknown as ApplicationConfig
 }
 
-// PlayingTimeIsConfig.parse が受け取る形のJSONを実クラスの直列化で作る。
+// PlayingTimeIsConfig.parse が受け取る形のJSONを実クラスのシリアライズで作る。
 // グループの有効/無効は値の null 判定で表す（words=[] でキーワードグループ有効化など）
 function make_saved_query_json(setup: (query: FindKyouQuery) => void): Record<string, unknown> {
     const query = new FindKyouQuery()
@@ -47,7 +47,7 @@ describe('generate_playing_timeis_query', () => {
         expect(query.playing_time).toBe(playing_time)
         // タグフィルタは未使用（null。旧 use_tags=false と等価）
         expect(query.tags).toBeNull()
-        // reps はコンストラクタ既定の []（有効・チェック0個=0件）のまま
+        // reps はコンストラクタのデフォルト値の []（有効・チェック0個=0件）のまま
         expect(query.reps).toEqual([])
     })
 
@@ -78,7 +78,7 @@ describe('generate_playing_timeis_query', () => {
         expect(query.keywords).toBe('')
     })
 
-    test('未設定なら従来の既定動作(全rep + タグフィルタ未使用、非表示タグなし)', () => {
+    test('未設定なら従来のデフォルト動作(全rep + タグフィルタ未使用、非表示タグなし)', () => {
         const query = generate_playing_timeis_query(make_application_config(), playing_time)
         expect(query.playing_time).toBe(playing_time)
         expect(query.tags).toBeNull()
@@ -86,7 +86,7 @@ describe('generate_playing_timeis_query', () => {
         expect(query.hide_tags).toEqual([])
     })
 
-    test('保存クエリが明示的にnullでも既定動作', () => {
+    test('保存クエリが明示的にnullでもデフォルト動作', () => {
         const config = make_application_config({
             playing_timeis_json_data: { playing_timeis_find_kyou_query: null },
         })
@@ -117,7 +117,7 @@ describe('generate_playing_timeis_query', () => {
         expect(query.hide_tags).toEqual(['tag_hidden'])
     })
 
-    test('保存クエリの対象外フィールドは既定値のまま', () => {
+    test('保存クエリの対象外フィールドはデフォルト値のまま', () => {
         const config = make_application_config({
             playing_timeis_json_data: make_saved_query_json(saved => {
                 saved.calendar_start_time = new Date('2026-01-01T00:00:00Z')
@@ -162,10 +162,10 @@ describe('generate_playing_timeis_query', () => {
 
     /**
      * 記録保管場所はエディタから消えたので、保存JSONに残っていても使わない。
-     * サーバの意味論は「reps=null は絞らない / reps=[] は0件」で、
-     * new FindKyouQuery() の既定は reps=[]（有効・チェック0個=0件）。
+     * サーバでの意味は「reps=null は絞らない / reps=[] は0件」で、
+     * new FindKyouQuery() のデフォルトは reps=[]（有効・チェック0個=0件）。
      * カスタム条件適用時に放置するとrep名絞り込みで常に0件になるため、
-     * 必ず null（絞らない）へ倒す。
+     * 必ず null（絞らない）にする。
      */
     test('保存クエリのrep指定は無視され、rep名絞り込みは未使用(null=絞らない)になる', () => {
         const config = make_application_config({

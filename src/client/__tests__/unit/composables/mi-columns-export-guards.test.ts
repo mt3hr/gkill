@@ -1,8 +1,8 @@
 /**
  * useMiColumns の HTML 出力向けガード（enable_open_board_column / enable_board_drag_drop）のテスト。
  *
- * 出力 Mi では焼いていない板を新しく開くと空の列が出現し、
- * D&D を通すと書き込み API を呼んでしまうため、それぞれの門が確実に閉じることを固定する。
+ * 出力 Mi では埋め込んでいないボードを新しく開くと空の列が出現し、
+ * D&D を通すと書き込み API を呼んでしまうため、それぞれが確実に禁止されることを固定する。
  */
 import { describe, test, expect, vi } from 'vitest'
 
@@ -65,7 +65,7 @@ function createExportedMiColumns() {
 }
 
 describe('useMiColumns HTML出力向けガード', () => {
-    test('enable_open_board_column=false では既に開いている板へフォーカス移動でき、未開の板は増やさない', () => {
+    test('enable_open_board_column=false では既に開いているボードへフォーカス移動でき、未開のボードは増やさない', () => {
         const { view } = createExportedMiColumns()
         const q1 = makeColumnQuery('col-1')
         q1.mi_board_name = 'BoardA'
@@ -74,19 +74,19 @@ describe('useMiColumns HTML出力向けガード', () => {
         setupColumns(view, [q1, q2], [[], []])
         view.focused_column_index.value = 0
 
-        // 開いている板にはフォーカスを移せる
+        // 開いているボードにはフォーカスを移せる
         view.open_or_focus_board('BoardB')
         expect(view.focused_column_index.value).toBe(1)
         expect(view.querys.value).toHaveLength(2)
 
-        // 未開の板を指定しても空列を増やさない
+        // 未開のボードを指定しても空列を増やさない
         view.open_or_focus_board('BoardNotExported')
         expect(view.querys.value).toHaveLength(2)
         expect(view.focused_column_index.value).toBe(1)
     })
 
-    // 門は onDropBoardTask と内側の move_board_task の2枚あるが、外から呼べるのは onDropBoardTask だけ
-    // （内側の門はテンプレートの配線を1つ落としたときの保険）。ここでは外側の門を固定する
+    // 禁止の判定は onDropBoardTask と内側の move_board_task の2か所にあるが、外から呼べるのは onDropBoardTask だけ
+    // （内側の判定はテンプレートの指定を1つ忘れたときの保険）。ここでは外側の判定を固定する
     test('enable_board_drag_drop=false では onDropBoardTask が書き込み API を呼ばず、ドロップの中身も読まない', async () => {
         const { view, update_mi, update_mirekyou } = createExportedMiColumns()
         const target_query = makeColumnQuery('col-2')

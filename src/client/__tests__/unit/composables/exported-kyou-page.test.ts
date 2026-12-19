@@ -1,11 +1,11 @@
 /**
- * useExportedKyouPage の焼き込み読み取り。
+ * useExportedKyouPage の埋め込み読み取り。
  *
- * 「HTML で出力」したファイルは通信をしないので、データは HTML 自身へ焼き込まれた
+ * 「HTML で出力」したファイルは通信をしないので、データは HTML 自身へ埋め込まれた
  * <script type="application/json"> から読む。読めなければ「記録が含まれていません」を
  * 出して終わる（サーバへ取りに行くフォールバックを足してはいけない）。
  *
- * ガワだけの template.html を直接開いた場合もここに来る（差し込み前は中身が {}）。
+ * 外枠だけの template.html を直接開いた場合もここに来る（差し込み前は中身が {}）。
  */
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import '@/classes/api/gkill-api'
@@ -13,7 +13,7 @@ import { useExportedKyouPage } from '@/classes/use-exported-kyou-page'
 import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
 import type { Ref } from 'vue'
 
-// テーマの切り替えはコンポーネントの外では呼べない（inject）。値だけ受ける器にする
+// テーマの切り替えはコンポーネントの外では呼べない（inject）。値だけ受け取るダミーにする
 vi.mock('vuetify', () => ({
     useTheme: () => ({ global: { name: { value: 'gkill_theme' } } }),
 }))
@@ -29,7 +29,7 @@ function put_json_element(element_id: string, text: string): void {
 /**
  * `is_ready` が立つまで待つ。
  *
- * 焼き込みを流し込んだあとサイドバーのチェックツリーを組み終えてから立つので、
+ * 埋め込みデータを読み込んだあとサイドバーのチェックツリーを組み終えてから立つので、
  * 読み取りだけなら同期でも、`is_ready` は数マイクロタスク後になる
  */
 async function wait_ready(is_ready: Ref<boolean>): Promise<void> {
@@ -42,20 +42,20 @@ afterEach(() => {
     document.body.innerHTML = ''
 })
 
-describe('useExportedKyouPage の焼き込み読み取り', () => {
+describe('useExportedKyouPage の埋め込み読み取り', () => {
     it('差し込みが無ければ is_ready は false', () => {
         const { is_ready, share_title } = useExportedKyouPage()
         expect(is_ready.value).toBe(false)
         expect(share_title.value).toBe('')
     })
 
-    it('ガワだけの {} でも is_ready は false（template.html を直接開いた場合）', () => {
+    it('外枠だけの {} でも is_ready は false（template.html を直接開いた場合）', () => {
         put_json_element('gkill-export-data', '{}')
         const { is_ready } = useExportedKyouPage()
         expect(is_ready.value, 'schema_version が無い差し込みを受け入れている').toBe(false)
     })
 
-    it('壊れた JSON でも例外を投げず is_ready は false', () => {
+    it('正しくない JSON でも例外を投げず is_ready は false', () => {
         put_json_element('gkill-export-data', '{ こわれている')
         const { is_ready } = useExportedKyouPage()
         expect(is_ready.value).toBe(false)
@@ -81,9 +81,9 @@ describe('useExportedKyouPage の焼き込み読み取り', () => {
         expect(share_title.value).toBe('')
     })
 
-    // ja 以外で出力したときは、サーバがメッセージも別の script タグへ差し込む。
-    // 差し込みが無い（ja で出力した）ときに落ちないこと
-    it('ロケールの差し込みが無くても落ちない', () => {
+    // ja 以外で出力したときは、サーバがメッセージも別の script タグへ書き込む。
+    // 差し込みが無い（ja で出力した）ときに例外にならないこと
+    it('ロケールの差し込みが無くても例外にならない', () => {
         put_json_element('gkill-export-data', JSON.stringify({
             schema_version: 1,
             title: 't',
@@ -92,7 +92,7 @@ describe('useExportedKyouPage の焼き込み読み取り', () => {
         expect(() => useExportedKyouPage()).not.toThrow()
     })
 
-    it('ロケールの差し込みが壊れていても落ちない', () => {
+    it('ロケールの差し込みが正しくない JSON でも例外にならない', () => {
         put_json_element('gkill-export-data', JSON.stringify({
             schema_version: 1,
             title: 't',
@@ -103,10 +103,10 @@ describe('useExportedKyouPage の焼き込み読み取り', () => {
     })
 })
 
-// サイドバーのチェックツリーは application_config の木から描かれる。
-// 利用者の設定した木をそのまま焼くと、**出力に含めなかったタグ名・rep 名まで共有先に見える**。
-// ここでは焼いたデータから組み直すので、木に出るのは焼いたものだけになる。
-describe('サイドバーのチェックツリーは焼いたデータから組む', () => {
+// サイドバーのチェックツリーは application_config のツリーから描かれる。
+// 利用者の設定したツリーをそのまま埋め込むと、**出力に含めなかったタグ名・rep 名まで共有先に見える**。
+// ここでは埋め込んだデータから組み直すので、ツリーに出るのは埋め込んだものだけになる。
+describe('サイドバーのチェックツリーは埋め込んだデータから組む', () => {
     function put_payload(): void {
         put_json_element('gkill-export-data', JSON.stringify({
             schema_version: 1,
@@ -130,28 +130,28 @@ describe('サイドバーのチェックツリーは焼いたデータから組�
         return (config.tag_struct.children ?? []).map(child => child.tag_name)
     }
 
-    it('木が組み終わるまで is_ready は立たない', async () => {
+    it('ツリーを組み終わるまで is_ready は true にならない', async () => {
         put_payload()
         const { is_ready, application_config } = useExportedKyouPage()
-        // 立った瞬間には木がもう組まれていること。
+        // true になった瞬間にはツリーがもう組まれていること。
         // 先に画面を描くと、サイドバーの各節が「チェック0個」を生成して emit し、
         // tags = [] / reps = []（非 null の空配列 = 0件指定）で**列が全部空になる**
-        expect(is_ready.value, '木を組む前に画面を描こうとしている').toBe(false)
+        expect(is_ready.value, 'ツリーを組む前に画面を描こうとしている').toBe(false)
         await wait_ready(is_ready)
-        expect(tag_names(application_config.value).length, '立ったのに木が空').not.toBe(0)
+        expect(tag_names(application_config.value).length, 'true になったのにツリーが空').not.toBe(0)
     })
 
-    it('焼いたタグと「タグ無し」が木に出る', async () => {
+    it('埋め込んだタグと「タグ無し」がツリーに出る', async () => {
         put_payload()
         const { is_ready, application_config } = useExportedKyouPage()
         await wait_ready(is_ready)
         const names = tag_names(application_config.value)
         expect(names).toContain('タグA')
         expect(names, '「タグ無し」が無いと、タグの付いていない記録が一覧から消える').toContain('no tags')
-        expect(names, '焼いていないタグが木に出ている').not.toContain('タグB')
+        expect(names, '埋め込んでいないタグがツリーに出ている').not.toContain('タグB')
     })
 
-    it('木のルートは入れ物にする（葉のままだと子が描かれない）', async () => {
+    it('ツリーのルートはフォルダにする（末端の項目のままだと子が描かれない）', async () => {
         put_payload()
         const { is_ready, application_config } = useExportedKyouPage()
         await wait_ready(is_ready)
@@ -161,15 +161,15 @@ describe('サイドバーのチェックツリーは焼いたデータから組�
             application_config.value.device_struct,
             application_config.value.rep_type_struct,
         ]) {
-            expect(root.is_dir, 'ルートが葉のまま').toBe(true)
+            expect(root.is_dir, 'ルートが末端の項目のまま').toBe(true)
         }
     })
 
-    // 木は利用者が設定画面で並べて初めて作られる。一度も触っていない利用者の設定には
-    // 入っておらず、サーバは null を返す。焼き込みの JSON にも null で乗り、
-    // `hydrate` は source の全キーを写すので `new ApplicationConfig()` の既定ごと潰れる。
-    // 直前まで実機では再現しなかった（設定を触っている利用者では木があるため）
-    it('木が null で焼かれていても組み直す（設定を一度も触っていない利用者）', async () => {
+    // ツリーは利用者が設定画面で並べて初めて作られる。一度も触っていない利用者の設定には
+    // 入っておらず、サーバは null を返す。埋め込みの JSON にも null で入り、
+    // `hydrate` は source の全キーをコピーするので `new ApplicationConfig()` のデフォルト値も上書きされる。
+    // 直前まで実機では再現しなかった（設定を触っている利用者ではツリーがあるため）
+    it('ツリーが null で埋め込まれていても組み直す（設定を一度も触っていない利用者）', async () => {
         put_json_element('gkill-export-data', JSON.stringify({
             schema_version: 1,
             title: 'サンプル',
@@ -194,12 +194,12 @@ describe('サイドバーのチェックツリーは焼いたデータから組�
         }))
         const { is_ready, application_config } = useExportedKyouPage()
         await wait_ready(is_ready)
-        expect(is_ready.value, '木を組む途中で例外になっている').toBe(true)
+        expect(is_ready.value, 'ツリーを組む途中で例外になっている').toBe(true)
         expect(tag_names(application_config.value)).toContain('タグA')
         expect((application_config.value.rep_struct.children ?? []).map(child => child.rep_name)).toEqual(['RepA'])
     })
 
-    // 焼いた記録には、チェックしていないタグも付いている（タグAで引っかかった記録が
+    // 埋め込んだ記録には、チェックしていないタグも付いている（タグAで引っかかった記録が
     // タグBも持っている、など）。そのまま選択肢に出すと、**出力に含めていないタグ名が
     // 渡した相手に見える**
     it('チェックされていなかったタグ・記録保管場所は選択肢に出さない', async () => {
@@ -231,7 +231,7 @@ describe('サイドバーのチェックツリーは焼いたデータから組�
         expect(rep_names, 'チェックされていない記録保管場所が選択肢に出ている').toEqual(['RepA'])
     })
 
-    it('ルートの id は木ごとに別（空のままだと4本が同じ id になる）', async () => {
+    it('ルートの id はツリーごとに別（空のままだと4本が同じ id になる）', async () => {
         put_payload()
         const { is_ready, application_config } = useExportedKyouPage()
         await wait_ready(is_ready)
@@ -244,7 +244,7 @@ describe('サイドバーのチェックツリーは焼いたデータから組�
         expect(new Set(ids).size, 'ルートの id が重なっている').toBe(ids.length)
     })
 
-    it('記録保管場所の木は、焼いた記録に現れる rep だけになる', async () => {
+    it('記録保管場所のツリーは、埋め込んだ記録に現れる rep だけになる', async () => {
         put_payload()
         const { is_ready, application_config } = useExportedKyouPage()
         await wait_ready(is_ready)
@@ -253,10 +253,10 @@ describe('サイドバーのチェックツリーは焼いたデータから組�
     })
 })
 
-// 焼き込みの印で組む木が変わる。mi のサイドバーはタグと板だけを持ち、
-// 板ツリーを組み忘れると空のまま描かれて板を1つも選べなくなる。
-// マウント先を選ぶのはページのこの印だけ（ADR-0420）
-describe('画面の印で組む木を選ぶ', () => {
+// 埋め込みデータのフラグで、組むツリーが変わる。mi のサイドバーはタグとボードだけを持ち、
+// ボードツリーを組み忘れると空のまま描かれてボードを1つも選べなくなる。
+// マウント先を選ぶのはページのこのフラグだけ（ADR-0420）
+describe('画面のフラグで組むツリーを選ぶ', () => {
     function put_mi_payload(screen?: string): void {
         put_json_element('gkill-export-data', JSON.stringify({
             schema_version: 1,
@@ -288,33 +288,33 @@ describe('画面の印で組む木を選ぶ', () => {
         return (config.mi_board_struct.children ?? []).map(child => child.board_name)
     }
 
-    it('印が mi なら板ツリーを組む（「すべて」の番兵ごと）', async () => {
+    it('フラグが mi ならボードツリーを組む（「すべて」を表す特別な値も含めて）', async () => {
         put_mi_payload('mi')
         const { is_ready, exported_screen, application_config } = useExportedKyouPage()
         await wait_ready(is_ready)
         expect(exported_screen.value).toBe('mi')
         const names = board_names(application_config.value)
-        expect(names, '焼いた板が木に出ていない').toContain('BoardA')
-        // 「すべて」はロケール非依存の番兵。無いと mi_board_name が null の列を選べない
-        expect(names, '「すべて」の番兵が木に無い').toContain(MI_ALL_BOARD_KEY)
+        expect(names, '埋め込んだボードがツリーに出ていない').toContain('BoardA')
+        // 「すべて」はロケールに依存しない特別な値。無いと mi_board_name が null の列を選べない
+        expect(names, '「すべて」を表す特別な値がツリーに無い').toContain(MI_ALL_BOARD_KEY)
     })
 
-    it('印が mi でもタグの木は組む（mi のサイドバーはタグを持つ）', async () => {
+    it('フラグが mi でもタグのツリーは組む（mi のサイドバーはタグを持つ）', async () => {
         put_mi_payload('mi')
         const { is_ready, application_config } = useExportedKyouPage()
         await wait_ready(is_ready)
         const names = (application_config.value.tag_struct.children ?? []).map(child => child.tag_name)
-        expect(names, '焼いたタグが木に出ていない').toContain('タグA')
+        expect(names, '埋め込んだタグがツリーに出ていない').toContain('タグA')
     })
 
-    // 印を足す前の出力を開いたときの経路。rykv として読み、
-    // mi の分岐（板ツリー）を通らないことを見る
-    it('印が無ければ rykv として読み、板ツリーを組まない', async () => {
+    // フラグを足す前の出力を開いたときの経路。rykv として読み、
+    // mi の分岐（ボードツリー）を通らないことを見る
+    it('フラグが無ければ rykv として読み、ボードツリーを組まない', async () => {
         put_mi_payload(undefined)
         const { is_ready, exported_screen, application_config } = useExportedKyouPage()
         await wait_ready(is_ready)
-        expect(exported_screen.value, '印が無い出力が rykv にならない').toBe('rykv')
+        expect(exported_screen.value, 'フラグが無い出力が rykv にならない').toBe('rykv')
         expect(board_names(application_config.value),
-            'rykv として読んだのに板ツリーを組んでいる').toEqual([])
+            'rykv として読んだのにボードツリーを組んでいる').toEqual([])
     })
 })

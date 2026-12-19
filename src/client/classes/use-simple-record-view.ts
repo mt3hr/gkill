@@ -1,11 +1,11 @@
-// 編集前に読む: .claude/skills/gkill-client-columns/SKILL.md（この領域の不変条件の正本。記録ビューの節）
+// 編集前に読む: .claude/skills/gkill-client-columns/SKILL.md（この領域で必ず守る条件の定義元。記録ビューの節）
 // 設計と却下案: documents/adr/0423-simple-record-view-is-a-separate-implementation.md
 'use strict'
 
 import { computed, nextTick, onUnmounted, ref, watch, type Ref } from 'vue'
 import type { Kyou } from '@/classes/datas/kyou'
 import type { Tag } from '@/classes/datas/tag'
-// 中継束が扱うのは gkill のデータクラス。import し忘れると DOM のグローバルを指す
+// 中継ハンドラ一式が扱うのは gkill のデータクラス。import し忘れると DOM のグローバルを指す
 import type { Text } from '@/classes/datas/text'
 import type { Notification } from '@/classes/datas/notification'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
@@ -30,22 +30,22 @@ import { build_simple_record_view_query, new_simple_record_view_condition, type 
 /**
  * 記録ビュー（simple_record_view）の本体。
  *
- * **rykv の列の機構（`use-rykv-columns.ts`）を使わない別実装**（ADR-0423）。列は1本だけで、
+ * **rykv の列の処理（`use-rykv-columns.ts`）を使わない別実装**（ADR-0423）。列は1本だけで、
  * 検索条件はサイドバー（ワード・記録分類・タグ）から毎回組み立てて保存しない。共有ページと同じく、
- * 列の採番・列状態の localStorage・サイドバーとの props 同期を持たない。
+ * 列の ID の発行・列状態の localStorage・サイドバーとの props 同期を持たない。
  *
- * 列の機構が守っている約束のうち、ここに要るものは自前で守り直している:
+ * 列の処理が守っている決まりのうち、ここに必要なものは自分で守っている:
  * - **新しい検索を始めたら古い検索を捨てる。** 世代番号（`search_seq`）が合わない結果は書き戻さず、
- *   飛行中の取得は中断する。捨てないと、後から押した条件の結果を先に押した条件の結果が上書きする
- * - **ApplicationConfig を読み終えてから検索する。** 土台の条件（保管場所・強制的に隠すタグ）を設定から
- *   作るので、読む前に検索すると黙ってそれらが落ちる（ADR-0407 と同じ理由）
- * - **追加した記録は再検索せずに差し込む。** `useRegisteredKyouLocalInsert` を「列1本の配列」で使う。
- *   判定の意味論（`kyou-local-insert.ts`）は rykv と共有。ワードで絞っているときなど判定できないときも
- *   引き直さず、再読込を促す知らせを出す（ADR-0424。rykv と同じ）
- * - **一覧の配列は差し替えず in-place で直す**（`refresh_kyou_in_list` の既定）。KyouListView が
- *   `match_kyous_list[0]` を見ているので、差し替えると開いている行の更新が追随しない
+ *   実行中の取得は中断する。捨てないと、後から押した条件の結果を先に押した条件の結果が上書きする
+ * - **ApplicationConfig を読み終えてから検索する。** 元になる条件（保管場所・強制的に隠すタグ）を設定から
+ *   作るので、読む前に検索するとエラーも出ずにそれらが抜ける（ADR-0407 と同じ理由）
+ * - **追加した記録は再検索せずに挿入する。** `useRegisteredKyouLocalInsert` を「列1本の配列」で使う。
+ *   判定の規則（`kyou-local-insert.ts`）は rykv と共有。ワードで絞っているときなど判定できないときも
+ *   取り直さず、再読込を促す通知を出す（ADR-0424。rykv と同じ）
+ * - **一覧の配列は差し替えず in-place で直す**（`refresh_kyou_in_list` のデフォルト）。KyouListView が
+ *   `match_kyous_list[0]` を見ているので、差し替えると開いている行の更新が反映されない
  *
- * rykv の列の機構に入った修正は、ここへは自動では届かない。列の側を直したら、ここに同じ穴が無いかを見ること。
+ * rykv の列の処理に入った修正は、ここへは自動では届かない。列の側を直したら、ここに同じ不具合が無いかを確かめること。
  */
 export function useSimpleRecordView(options: {
     props: SimpleRecordViewProps,
@@ -70,7 +70,7 @@ export function useSimpleRecordView(options: {
     const kyou_count_calendar_area = ref<HTMLElement | null>(null)
 
     // ── State refs ──
-    // 列1本の同一性。誕生時に1回だけ採番し、以後変えない（検索のたびに作り直すと局所挿入の宛先が切れる）
+    // この1列を見分けるための ID。作るときに1回だけ発行し、以後変えない（検索のたびに作り直すと1件だけの挿入の対象の列が分からなくなる）
     const query_id = props.gkill_api.generate_uuid()
     const initial_query = new FindKyouQuery()
     initial_query.query_id = query_id
@@ -84,7 +84,7 @@ export function useSimpleRecordView(options: {
     const inited: Ref<boolean> = ref(false)
     // null = まだ決めていない。設定を読んだ時点の幅で、PC なら開き・スマホなら閉じる
     const drawer: Ref<boolean | null> = ref(null)
-    // アプリバーのカレンダー（rykv と同じ件数カレンダー部品。既定はカレンダー表示）
+    // アプリバーのカレンダー（rykv と同じ件数カレンダー部品。デフォルトはカレンダー表示）
     const is_show_kyou_count_calendar: Ref<boolean> = ref(false)
 
     let search_seq = 0
@@ -92,7 +92,7 @@ export function useSimpleRecordView(options: {
     let is_unmounted = false
 
     // ── Computed ──
-    // rykv と同じしきい値（use-rykv-columns.ts）。幅の変化に追随させるため computed
+    // rykv と同じしきい値（use-rykv-columns.ts）。幅が変わったら計算し直すよう computed
     const drawer_mode_is_mobile = computed<boolean>(() => !(props.app_content_width.valueOf() >= 760))
     const sidebar_width = 318
     const list_width = computed<number>(() => {
@@ -158,7 +158,7 @@ export function useSimpleRecordView(options: {
             // 中断（後発の検索に差し替わった・画面を離れた）は正常なので出さない
             log_unless_aborted(err)
         } finally {
-            // 追い越された検索は自分では倒さない。最新の検索だけが終わりを宣言する
+            // 後から別の検索が始まっていたら、自分では検索中の表示を消さない。最新の検索だけが消す
             if (my_seq === search_seq) {
                 is_searching.value = false
                 kyou_list_view.value?.set_loading(false)
@@ -171,7 +171,7 @@ export function useSimpleRecordView(options: {
         void search(update_cache)
     }
 
-    // 追加した記録をその場で差し込めなかったとき、再読込を促す。**再検索しない**（ADR-0424）
+    // 追加した記録をその場で挿入できなかったとき、再読込を促す。**再検索しない**（ADR-0424）
     function notify_reload_needed(): void {
         const messages = take_reload_needed_messages()
         if (messages.length !== 0) {
@@ -182,12 +182,12 @@ export function useSimpleRecordView(options: {
     const { onRegisteredKyou } = useRegisteredKyouLocalInsert({
         querys,
         match_kyous_list,
-        // 判定できない条件（ワード）のときも引き直さない。列は1本なので query_id は見なくてよい
+        // 判定できない条件（ワード）のときも取り直さない。列は1本なので query_id は見なくてよい
         onReloadNeeded: () => notify_reload_needed(),
     })
 
     async function reload_kyou(kyou: Kyou): Promise<void> {
-        // 一覧と開いているダイアログは同じ更新から派生しているので、同じ値を渡して1往復に合流させる
+        // 一覧と開いているダイアログは同じ更新から発生しているので、同じ値を渡して1回の通信にまとめる
         const requested_at = new_reload_batch()
         const list = match_kyous_list.value[0]
         if (list) {
@@ -218,7 +218,7 @@ export function useSimpleRecordView(options: {
             payload: payload ?? null,
             opened_at: Date.now(),
         })
-        // 開いた直後には引き直さない（gkill-client-foundation スキル「Kyou の再読込」）
+        // 開いた直後には取り直さない（gkill-client-foundation スキル「Kyou の再読込」）
     }
 
     function close_rykv_dialog(dialog_id: string): void {
@@ -310,8 +310,8 @@ export function useSimpleRecordView(options: {
     }
 
     // ── Event relay objects ──
-    // 一覧・追加ダイアログ・詳細ダイアログのホストに同じ束を渡す。
-    // 板ツリー/タグツリーの追随はページが持っているので、ローカルの反映に加えて上へも emit する
+    // 一覧・追加ダイアログ・詳細ダイアログのホストに同じハンドラ一式を渡す。
+    // ボードツリー/タグツリーの更新はページが持っているので、ローカルの反映に加えて親へも emit する
     const simpleRecordViewHandlers = build_kyou_dialog_host_handlers({
         'closed': (dialog_id: string) => close_rykv_dialog(dialog_id),
         'updated_kyou': (kyou: Kyou) => {
@@ -328,7 +328,7 @@ export function useSimpleRecordView(options: {
     }, {
         'received_errors': (errors: Array<GkillError>) => emits('received_errors', errors),
         'received_messages': (received_messages: Array<GkillMessage>) => emits('received_messages', received_messages),
-        // 追加した記録を引けなかったとき（追加系の受け皿）。再検索せず再読込を促す
+        // 追加した記録を取得できなかったとき（追加の処理で失敗したときに来る所）。再検索せず再読込を促す
         'requested_reload_list': () => notify_reload_needed(),
         'registered_kyou': (kyou: Kyou) => {
             onRegisteredKyou(kyou)
@@ -345,7 +345,7 @@ export function useSimpleRecordView(options: {
         'deleted_notification': (notification: Notification) => emits('deleted_notification', notification),
     })
 
-    // KFTL/MKFL ダイアログはタグを registered_tag で上げてこないので、保存完了で両方取り直す。
+    // KFTL/MKFL ダイアログはタグを registered_tag で emit しないので、保存完了で両方取り直す。
     // 取り直しはページの useConfigStructSync が持っているので上げるだけ
     function onSavedKyouByKftl(last_added_request_time: Date): void {
         emits('saved_kyou_by_kftl', last_added_request_time)
@@ -372,7 +372,7 @@ export function useSimpleRecordView(options: {
     })
 
     // ── Keyboard shortcuts ──
-    // ポートに載せないので、常に有効（載せるなら dashboard と同じく門を付けること）
+    // ポートに載せないので、常に有効（載せるなら dashboard と同じく有効かどうかの判定を付けること）
     const enable_shortcuts = computed(() => true)
     useScopedEnterForKFTL(simple_record_view_root, show_kftl_dialog, enable_shortcuts)
     useScopedCtrlVForClipboard(simple_record_view_root, show_save_clipboard_to_file_dialog, enable_shortcuts)

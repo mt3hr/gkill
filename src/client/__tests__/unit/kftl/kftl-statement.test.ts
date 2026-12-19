@@ -65,9 +65,9 @@ describe('KFTLStatement', () => {
     expect(KFTLStatement.lookahead_line_count).toBeGreaterThan(0)
   })
 
-  // Mi の入力順は AddMi 画面(add-mi-view.vue)と揃える約束になっている。
+  // Mi の入力順は AddMi 画面(add-mi-view.vue)と揃える決まりになっている。
   // Go 側(kftl_mi.go)も同じ並びなので、崩したら両方直すこと
-  test('Mi の行順が AddMi と同じ タイトル→板名→開始→終了→期限 になっている', () => {
+  test('Mi の行順が AddMi と同じ タイトル→ボード名→開始→終了→期限 になっている', () => {
     const lines = build_statement_lines(['ーみ', 'テストタスク', '仕事', '2025-03-20', '2025-03-21', '2025-03-22'])
     expect(lines[0]).toBeInstanceOf(KFTLStartMiStatementLine)
     expect(lines[1]).toBeInstanceOf(KFTLMiTitleStatementLine)
@@ -78,11 +78,11 @@ describe('KFTLStatement', () => {
   })
 
   // ブロックの途中に書いたタグ行・テキスト開始行は**項目の位置を消費しない**。
-  // 以前は5行が無条件に位置で消費されており、`#tag` と書くと丸ごと板名になっていた
+  // 以前は5行が無条件に位置で消費されており、`#tag` と書くと丸ごとボード名になっていた
   // （タグは付かない。エラーも警告も出ないので読み返して初めて気付く）。
   // Go 側(kftl_mi.go の generateMiBlockNextConstructor)と同じ入力で固定すること
   test('Mi ブロックの中のタグ行は項目の位置を消費しない', () => {
-    const lines = build_statement_lines(['ーみ', '。仕事', 'レポートを書く', '。急ぎ', '開発板'])
+    const lines = build_statement_lines(['ーみ', '。仕事', 'レポートを書く', '。急ぎ', '開発ボード'])
     expect(lines[0]).toBeInstanceOf(KFTLStartMiStatementLine)
     expect(lines[1]).toBeInstanceOf(KFTLTagStatementLine)
     expect(lines[2]).toBeInstanceOf(KFTLMiTitleStatementLine)
@@ -91,12 +91,12 @@ describe('KFTLStatement', () => {
   })
 
   test('Mi ブロックの中のテキストブロックも項目の位置を消費しない', () => {
-    const lines = build_statement_lines(['ーみ', 'タスク', 'ーー', '詳細のメモ', 'ーー', '開発板'])
+    const lines = build_statement_lines(['ーみ', 'タスク', 'ーー', '詳細のメモ', 'ーー', '開発ボード'])
     expect(lines[1]).toBeInstanceOf(KFTLMiTitleStatementLine)
     expect(lines[5]).toBeInstanceOf(KFTLMiBoardNameStatementLine)
   })
 
-  // 空行で項目を送る書き方は既存の仕様。ブロックの先読みが空行を拾うと壊れる
+  // 空行で項目を送る書き方は既存の仕様。ブロックの先読みが空行を読むとうまく動かなくなる
   test('Mi の空行は今までどおり項目の位置を消費する', () => {
     const lines = build_statement_lines(['ーみ', 'タスク', '', '', '', '2025-03-22'])
     expect(lines[2]).toBeInstanceOf(KFTLMiBoardNameStatementLine)
@@ -115,11 +115,11 @@ describe('KFTLStatement', () => {
 
 /**
  * リポストタスク(「～～」)のブロック。
- * Mi と違ってタイトル行が無く、タグ行を板名の前にも後にも書ける。
+ * Mi と違ってタイトル行が無く、タグ行をボード名の前にも後にも書ける。
  * Go 側(kftl_mirekyou.go)も同じ並びなので、崩したら両方直すこと
  */
 describe('リポストタスクのブロック', () => {
-  test('行順が 板名→見積開始→見積終了→期日→タグ→終了 になっている', () => {
+  test('行順が ボード名→見積開始→見積終了→期日→タグ→終了 になっている', () => {
     const lines = build_mi_re_kyou_lines(['～～', '仕事', '2025-03-20', '2025-03-21', '2025-03-22', '。今日中', '～～'])
     expect(lines[0]).toBeInstanceOf(KFTLStartMiReKyouStatementLine)
     expect(lines[1]).toBeInstanceOf(KFTLMiReKyouBoardNameStatementLine)
@@ -131,14 +131,14 @@ describe('リポストタスクのブロック', () => {
   })
 
   // MiReKyou はタイトルを持たない(対象の記録をそのまま表示する)ので、
-  // 板名の前にタイトル行を挟んではいけない
-  test('タイトル行が無く、最初の非タグ行が板名になる', () => {
+  // ボード名の前にタイトル行を挟んではいけない
+  test('タイトル行が無く、最初の非タグ行がボード名になる', () => {
     const lines = build_mi_re_kyou_lines(['～～', '仕事', '～～'])
     expect(lines[1]).toBeInstanceOf(KFTLMiReKyouBoardNameStatementLine)
     expect(lines[1]).not.toBeInstanceOf(KFTLMiTitleStatementLine)
   })
 
-  test('タグ行は項目の位置を消費しないので、板名の前に書いても次の非タグ行が板名になる', () => {
+  test('タグ行は項目の位置を消費しないので、ボード名の前に書いても次の非タグ行がボード名になる', () => {
     const lines = build_mi_re_kyou_lines(['～～', '。今日中', '。重要', '仕事', '2025-03-20', '～～'])
     expect(lines[1]).toBeInstanceOf(KFTLMiReKyouTagStatementLine)
     expect(lines[2]).toBeInstanceOf(KFTLMiReKyouTagStatementLine)
@@ -159,21 +159,21 @@ describe('リポストタスクのブロック', () => {
     expect(lines[1]).toBeInstanceOf(KFTLEndMiReKyouStatementLine)
   })
 
-  test('板名だけ書いて途中で閉じられる', () => {
+  test('ボード名だけ書いて途中で閉じられる', () => {
     const lines = build_mi_re_kyou_lines(['～～', '仕事', '～～'])
     expect(lines[2]).toBeInstanceOf(KFTLEndMiReKyouStatementLine)
   })
 
-  // 項目行のあとの受け皿をタグ行にすると、その行が「次もタグ行」を指し続けるので、
+  // 項目行のあとの行をタグ行にすると、その行が「次もタグ行」を指し続けるので、
   // 行ラベルの先読み(generate_line_label_data)が「タグ」を上限ぶん並べてしまう。
-  // 受け皿はMiの期日行のあとと同じく「**********」の行にする
+  // ここはMiの期日行のあとと同じく「**********」の行にする
   test('項目を書き終えたあとの空行はタグ行ではなく「**********」の行になる', () => {
     const lines = build_mi_re_kyou_lines(['～～', '仕事', '2025-03-20', '2025-03-21', '2025-03-22', '', ''])
     expect(lines[5]).toBeInstanceOf(KFTLMiReKyouNoneStatementLine)
     expect(lines[6]).toBeInstanceOf(KFTLMiReKyouNoneStatementLine)
   })
 
-  // 素の KFTLNoneStatementLine を受け皿にすると「～～」が閉じる行ではなく
+  //  KFTLNoneStatementLine をそのまま使うと「～～」が閉じる行ではなく
   // 新しいブロックの開始行として解釈され、ブロックを閉じられなくなる
   test('空行を挟んでも「～～」で閉じられる', () => {
     const lines = build_mi_re_kyou_lines(['～～', '仕事', '2025-03-20', '2025-03-21', '2025-03-22', '', '～～'])
@@ -195,7 +195,7 @@ describe('リポストタスクのブロック', () => {
   })
 
   // 「～」はWindowsのIMEがU+FF5E、macOS/iOSのIMEがU+301Cを出す。
-  // 正規化を落とすと iOS からだけ記法が効かなくなる
+  // 正規化をやめると iOS からだけ記法が使えなくなる
   test('波ダッシュ(U+301C)で書いても開始行・終了行として扱う', () => {
     const lines = build_mi_re_kyou_lines(['〜〜', '仕事', '〜〜'])
     expect(lines[0]).toBeInstanceOf(KFTLStartMiReKyouStatementLine)
@@ -280,7 +280,7 @@ describe('支出の行ラベルの先読み', () => {
 
 /**
  * 繰り返しの行ラベルの先読み。
- * 4行(条件・回数・既存時・起点)を書き終えたあとの位置は受け皿なので、
+ * 4行(条件・回数・既存時・起点)を書き終えたあとの位置には書く項目が無いので、
  * 「繰り返し↓」ではなくMiの期日行のあとと同じ「**********」で埋まるのが正しい。
  * ここが「繰り返し↓」だと、書いてもいない行のラベルが上限(50行)ぶん並ぶ。
  */
@@ -306,7 +306,7 @@ describe('繰り返しの行ラベルの先読み', () => {
     expect(labels.filter(label => label === repeat_label)).toHaveLength(1)
   })
 
-  // 受け皿はブロックの中に留まるので、空行を挟んだあとの「？？」も閉じる行として読まれる
+  // 項目を書き終えたあとの行もブロックの中に留まるので、空行を挟んだあとの「？？」も閉じる行として読まれる
   test('空行を挟んだあとの「？？」は終了行のラベルになる', () => {
     const labels = label_names('今日の日記\n？？\n毎日\n3\nno\n2026-09-10\n\n？？\n')
     expect(labels[6]).toBe(none_label)

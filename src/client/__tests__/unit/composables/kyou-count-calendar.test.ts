@@ -1,7 +1,7 @@
 /**
- * カレンダーの日付セルに張るクリックハンドラの回帰テスト。
+ * カレンダーの日付セルに付けるクリックハンドラの回帰テスト。
  *
- * 以前は張り直すたびに新しい無名クロージャを addEventListener していたため、
+ * 以前は付け直すたびに新しい無名クロージャを addEventListener していたため、
  * リスナーが積み上がって1クリックで requested_focus_time が多重発火していた。
  * 発火回数は表示に出ないので、数えないと気づけない。
  */
@@ -13,7 +13,7 @@ import type { KyouCountCalendarProps } from '@/pages/views/kyou-count-calendar-p
 import type { KyouCountCalendarEmits } from '@/pages/views/kyou-count-calendar-emits'
 
 // Vuetifyのカレンダーが描く日付セルを模したDOMを用意する。
-// jsdom は innerText を実装していないので、ハンドラが読む分を自前で生やす。
+// jsdom は innerText を実装していないので、ハンドラが読む分を自前で用意する。
 function makeCalendarDom(): HTMLElement {
     const root = document.createElement('div')
     for (let i = 1; i <= 3; i++) {
@@ -61,13 +61,13 @@ describe('useKyouCountCalendar の日付セルハンドラ', () => {
         document.body.innerHTML = ''
     })
 
-    it('何度張り直しても1クリックにつき1回しか発火しない', async () => {
+    it('何度付け直しても1クリックにつき1回しか発火しない', async () => {
         const emitted: unknown[] = []
         const emits = ((event: string) => { emitted.push(event) }) as unknown as KyouCountCalendarEmits
         const root = makeCalendarDom()
         const { app, api } = mountCalendar(emits, root)
 
-        // 月移動や日付クリックのたびに張り直される状況を模す
+        // 月移動や日付クリックのたびに付け直される状況を模す
         for (let i = 0; i < 5; i++) {
             api.date.value = new Date(2026, i, 1)
             await nextTick()
@@ -119,7 +119,7 @@ describe('useKyouCountCalendar の日付セルハンドラ', () => {
     })
 
     // 親はv-showで隠すだけなのでwatcherは生きている。非表示中に数十万件の集計を
-    // 走らせない(is_active=false中はスキップし、表示時に追いつく)ことの回帰テスト
+    // 実行しない(is_active=false中はスキップし、表示時に追いつく)ことの回帰テスト
     it('is_active=false中はkyousが変わっても集計せず、trueになったら追いつく', async () => {
         const emits = (() => { }) as unknown as KyouCountCalendarEmits
         const root = makeCalendarDom()
@@ -140,14 +140,14 @@ describe('useKyouCountCalendar の日付セルハンドラ', () => {
     })
 
     // 「件数表示 / カレンダー表示」の切替。カレンダー表示の間は件数の格子が隠れているので、
-    // 数十万件の件数集計を走らせない（is_active=false と同じ扱い）。件数表示へ戻したら追いつく
+    // 数十万件の件数集計を実行しない（is_active=false と同じ扱い）。件数表示へ戻したら追いつく
     it('カレンダー表示の間は件数を集計せず、件数表示へ戻したら追いつく', async () => {
         const emits = (() => { }) as unknown as KyouCountCalendarEmits
         const root = makeCalendarDom()
         const { app, api, props } = mountCalendar(emits, root, { enable_calendar_view: true })
         await nextTick()
 
-        expect(api.display_mode.value, '切替を出す画面の既定はカレンダー表示').toBe('calendar')
+        expect(api.display_mode.value, '切替を出す画面のデフォルトはカレンダー表示').toBe('calendar')
         expect(api.has_opened_calendar_view.value, '見えているカレンダー表示はマウントする').toBe(true)
 
         props.kyous.push({ related_time: new Date(2026, 7, 10), id: 'a' } as never)
@@ -161,7 +161,7 @@ describe('useKyouCountCalendar の日付セルハンドラ', () => {
     })
 
     // 切替を出さない画面（共有ページ）はカレンダー表示を持たないので、件数表示のまま
-    it('カレンダー表示を使わない画面の既定は件数表示', async () => {
+    it('カレンダー表示を使わない画面のデフォルトは件数表示', async () => {
         const emits = (() => { }) as unknown as KyouCountCalendarEmits
         const root = makeCalendarDom()
         const { app, api } = mountCalendar(emits, root, { enable_calendar_view: false })
@@ -171,8 +171,8 @@ describe('useKyouCountCalendar の日付セルハンドラ', () => {
         app.unmount()
     })
 
-    // 既定がカレンダー表示でも、カレンダーの欄を閉じている間はマウントしない（開かない人に取得も描画もさせない）
-    it('既定がカレンダー表示でも、欄が見えるまではカレンダー表示をマウントしない', async () => {
+    // デフォルトがカレンダー表示でも、カレンダーの欄を閉じている間はマウントしない（開かない人に取得や描画の負荷をかけない）
+    it('デフォルトがカレンダー表示でも、欄が見えるまではカレンダー表示をマウントしない', async () => {
         const emits = (() => { }) as unknown as KyouCountCalendarEmits
         const root = makeCalendarDom()
         const { app, api, props } = mountCalendar(emits, root, { enable_calendar_view: true, is_active: false })
@@ -270,7 +270,7 @@ describe('useKyouCountCalendar の日付ピッカー', () => {
         app.unmount()
     })
 
-    it('requested_focus_time はスライダーの時刻付きで1回だけ出る（既定は 23:59:59）', async () => {
+    it('requested_focus_time はスライダーの時刻付きで1回だけ出る（デフォルトは 23:59:59）', async () => {
         const { emitted, emits } = collect_emits()
         const root = makeCalendarDom()
         const { app, api } = mountCalendar(emits, root)
@@ -284,7 +284,7 @@ describe('useKyouCountCalendar の日付ピッカー', () => {
         await nextTick()
 
         expect(emitted.map((e) => e.event), '一覧を動かす requested_focus_time が1回ちょうどではない').toEqual(['requested_focus_time'])
-        // for_mi=false の既定スライダーは 86399 秒 = 23:59:59（一覧はその日の末尾へ寄る）
+        // for_mi=false のデフォルトスライダーは 86399 秒 = 23:59:59（一覧はその日の末尾に合わせる）
         const time = emitted[0].args[0] as Date
         expect(time.getTime()).toBe(new Date(2016, 4, 15, 23, 59, 59).getTime())
         app.unmount()

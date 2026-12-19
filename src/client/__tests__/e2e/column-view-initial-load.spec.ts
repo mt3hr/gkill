@@ -9,10 +9,10 @@ import { waitForColumnViewReady } from './crud-helpers'
  *
  * 以前は「保存済み列の初期検索が全部終わるまで画面全体を隠す」実装で、
  * サイドバーもテーブルも v-show で消え、全画面オーバーレイが被さっていた。
- * 検索が1本でも解決しないだけで画面全体が固まるうえ、初期化中は
+ * 検索が1本でも解決しないだけで画面全体が動かなくなるうえ、初期化中は
  * サイドバーの編集を丸ごと捨てていた。
  *
- * get_kyous の応答を遅らせて「初期検索の飛行中」を決定論的に作る。
+ * get_kyous の応答を遅らせて「初期検索の実行中」を毎回確実に作る。
  * 固定の待ち時間は使わない（no-wait-for-timeout に触れない）。
  */
 
@@ -24,7 +24,7 @@ test.beforeAll(async () => {
   test.skip(!apiReachable, 'gkill server is not running')
 })
 
-/** goto の前に仕込む。初期検索を人工的に伸ばして「飛行中」を観測できるようにする */
+/** goto の前に仕込む。初期検索を人工的に伸ばして「実行中」を観測できるようにする */
 async function delayGetKyous(page: Page): Promise<void> {
   await page.route('**/api/get_kyous', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, SEARCH_DELAY_MS))
@@ -39,7 +39,7 @@ test.describe('列ビューの初期表示', () => {
     await loginAsAdmin(page)
   })
 
-  test('rykv: 初期検索の飛行中でもサイドバーと列が見えて操作できる', async ({ page }) => {
+  test('rykv: 初期検索の実行中でもサイドバーと列が見えて操作できる', async ({ page }) => {
     await delayGetKyous(page)
     await page.goto('/rykv', { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('#app', { timeout: 15000 })
@@ -65,7 +65,7 @@ test.describe('列ビューの初期表示', () => {
     await expect(root).toHaveAttribute('data-gkill-view-ready', 'true')
   })
 
-  test('mi: 初期検索の飛行中でもサイドバーと列が見えて操作できる', async ({ page }) => {
+  test('mi: 初期検索の実行中でもサイドバーと列が見えて操作できる', async ({ page }) => {
     await delayGetKyous(page)
     await page.goto('/mi', { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('#app', { timeout: 15000 })

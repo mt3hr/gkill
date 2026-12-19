@@ -3,13 +3,13 @@
  *
  * 別のブラウザが付けたタグを反映する唯一の経路。検索直前にサーバへ
  * 「前回以降に更新されたID」を問い合わせ、そのIDのSWキャッシュを捨てる。
- * ウォーターマーク(last_cache_update_time)を空振り時にも進めてしまうと、
- * その時間帯の更新は二度と通知されず古い応答が恒久的に焼き付く。
+ * ウォーターマーク(last_cache_update_time)を更新が無かったときにも進めてしまうと、
+ * その時間帯の更新は二度と通知されず古い応答がずっと残る。
  *
- * これは**検索のたび**に走るので、往復回数と削除の待ち方もここで固定する。
- * 以前は (1) 空判定のためにKyouキャッシュの全キーを実体化し、
+ * これは**検索のたび**に走るので、通信の回数と削除の待ち方もここで固定する。
+ * 以前は (1) 空判定のためにKyouキャッシュの全キーを読み出し、
  * (2) cache_clear_count_limit を読むためだけに ApplicationConfig を
- *     not_load_all 無しで取って合計4往復し、
+ *     not_load_all 無しで取って合計4回通信し、
  * (3) 更新IDごとに逐次 await で削除していた。
  */
 import { describe, test, expect, vi, beforeEach } from 'vitest'
@@ -77,7 +77,7 @@ describe('delete_updated_gkill_caches', () => {
   })
 
   // 他の端末・MCP・メモ帳で増えたタグは add_tag を通らない。タグ名一覧のキャッシュを捨てないと
-  // タグツリーが古いまま残り、既定の検索条件（クリアで作り直すもの）から新しいタグが漏れる
+  // タグツリーが古いまま残り、デフォルトの検索条件（クリアで作り直すもの）から新しいタグが漏れる
   test('何かが更新されていたらタグ名一覧のキャッシュも捨てる', async () => {
     const { api } = stub_api({ updated_ids: ['id-a'], errors: no_errors })
 
@@ -95,7 +95,7 @@ describe('delete_updated_gkill_caches', () => {
   })
 
   // 1件ずつ await していたのを1回にまとめた。
-  // 既定の上限は3000件で、1IDにつき16回のcache.deleteが走るため、
+  // デフォルトの上限は3000件で、1IDにつき16回のcache.deleteが実行されるため、
   // 逐次だと検索の前に最大48,000回の待ちが並ぶ
   test('更新されたIDのキャッシュを1回でまとめて捨て、ウォーターマークを進める', async () => {
     const { api, set_last_cache_update_time } = stub_api({ updated_ids: ['id-a', 'id-b'], errors: no_errors })
@@ -144,7 +144,7 @@ describe('delete_updated_gkill_caches', () => {
     expect(set_last_cache_update_time).not.toHaveBeenCalled()
   })
 
-  // 初回はまだ「前回以降の更新」が定義できない。往復しても消すものが無い
+  // 初回はまだ「前回以降の更新」が定義できない。通信しても消すものが無い
   test('ウォーターマークが無ければ問い合わせずに基準時刻だけ置く', async () => {
     const { api, set_last_cache_update_time, get_updated_datas_by_time } =
       stub_api({ updated_ids: ['id-a'], errors: no_errors }, { last_cache_update_time: null })
@@ -159,8 +159,8 @@ describe('delete_updated_gkill_caches', () => {
 
   // ApplicationConfigは cache_clear_count_limit を読むためだけに要る。
   // 保存済みがあるのに取りに行くと、内部の load_all() が
-  // get_all_rep_names / get_all_tag_names / get_mi_board_list まで引いて
-  // 検索の前に毎回4往復する
+  // get_all_rep_names / get_all_tag_names / get_mi_board_list まで取得して
+  // 検索の前に毎回4回通信する
   test('保存済みApplicationConfigがあればサーバへ取りに行かない', async () => {
     const { api, get_application_config } =
       stub_api({ updated_ids: ['id-a'], errors: no_errors }, { saved_application_config: true })

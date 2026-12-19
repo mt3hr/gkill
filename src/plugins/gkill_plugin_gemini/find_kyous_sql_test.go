@@ -119,7 +119,7 @@ func TestFindKyousSQLMatchesGoFilter(t *testing.T) {
 	}
 }
 
-// 絞り込みが本当に SQL で効いていること（読む量が減ること）。結果が同じなだけでは、全件読みに戻っても気づけない。
+// 絞り込みが本当に SQL で行われていること（読む量が減ること）。結果が同じなだけでは、全件読みに戻っても気づけない。
 func TestGetMessagesReadsLess(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	insertSQLTestMessages(t, c, pluginDir)

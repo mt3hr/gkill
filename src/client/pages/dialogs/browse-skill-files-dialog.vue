@@ -33,7 +33,7 @@
                         </v-list>
                         <div class="browse-skill-content">
                             <div v-if="is_binary" class="pa-2">{{ i18n.global.t("SKILL_BINARY_FILE_MESSAGE") }}</div>
-                            <!-- 素の文字として出す（Markdown / HTML として描かない。v-html を使わない） -->
+                            <!-- ただの文字として出す（Markdown / HTML として描かない。v-html を使わない） -->
                             <pre v-else class="browse-skill-text">{{ text }}</pre>
                         </div>
                     </div>

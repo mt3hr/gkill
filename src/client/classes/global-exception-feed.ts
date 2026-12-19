@@ -1,26 +1,26 @@
 'use strict'
 
-// 握られなかった例外を画面右上のフィード（use-gkill-message-feed.ts）へ流す配線。
+// 処理されなかった例外を画面右上のフィード（use-gkill-message-feed.ts）へ出す処理。
 // main.ts が window / Vue アプリに登録する。以前はコンソールにしか出ず、
 // 利用者には「押しても何も起きない」にしか見えなかった。
 //
 // main.ts はアプリを mount する副作用を持つのでテストから import できない。
-// 判定と配線をここへ切り出し、単体テスト（global-exception-feed.test.ts）で固定する。
+// 判定と登録処理をここへ切り出し、単体テスト（global-exception-feed.test.ts）で確かめる。
 // 中断（AbortController）の判定は classes/abort-error.ts の1実装だけを使う（手書きしない）。
 //
-// 中断は3つの入口すべてで出さない。unhandledrejection だけで握っていたころ、KyouListView を
+// 中断は3つの入口すべてで出さない。unhandledrejection だけで無視していたころ、KyouListView を
 // 速くスクロールすると ERR900101（本文は AbortError）が右上に積み上がった。
-// v-virtual-scroll が KyouView を再利用して props.kyou が差し替わるたびに、飛行中の reload を
+// v-virtual-scroll が KyouView を再利用して props.kyou が差し替わるたびに、実行中の reload を
 // 自分で abort() している。その async watcher の reject は unhandledrejection ではなく
-// Vue の errorHandler（callWithAsyncErrorHandling）へ落ちるので、そこで見ていないと画面に出る。
-// 中断は「利用者が画面を離れた・後発に差し替えられた」の正常な流れなので、どの入口から来ても出さない。
+// Vue の errorHandler（callWithAsyncErrorHandling）へ渡るので、そこで見ていないと画面に出る。
+// 中断は「利用者が画面を離れた・後の要求に置き換えられた」の正常な流れなので、どの入口から来ても出さない。
 
 import { is_abort_error } from '@/classes/abort-error'
 import { is_google_map_load_error, mark_google_map_load_failed } from '@/classes/google-map-load-failure'
 import { push_client_exception } from '@/classes/use-gkill-message-feed'
 
-// 地図の読み込みの失敗は、帯ではなく地図の場所に案内を出す（google-map-load-failure.ts）。
-// ブラウザのコンソールには既定どおり残す
+// 地図の読み込みの失敗は、エラー表示ではなく地図の場所に案内を出す（google-map-load-failure.ts）。
+// ブラウザのコンソールにはデフォルトどおり残す
 function take_google_map_load_error(reason: unknown): boolean {
     if (!is_google_map_load_error(reason)) {
         return false
@@ -34,7 +34,7 @@ export function is_resize_observer_loop_notice(message: unknown): boolean {
     return typeof message === "string" && message.includes("ResizeObserver loop")
 }
 
-// unhandledrejection: 検索の打ち切り（abort）は利用者の操作なので既定の console 出力ごと握りつぶし、
+// unhandledrejection: 検索の打ち切り（abort）は利用者の操作なのでデフォルトの console 出力ごと無視、
 // それ以外はフィードへ
 export function onUnhandledRejection(event: { reason: unknown, preventDefault: () => void }): void {
     if (is_abort_error(event.reason)) {

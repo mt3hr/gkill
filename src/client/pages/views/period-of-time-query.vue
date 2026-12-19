@@ -13,7 +13,7 @@
         </v-row>
         <v-row class="pa-0 ma-0" v-if="use_period_of_time">
             <v-col cols="auto" class="pa-0 ma-0">
-                <!-- 空に戻すのは欄の中の ×（clearable）。時刻は null ではなく "" に落とす
+                <!-- 空に戻すのは欄の中の ×（clearable）。時刻は null ではなく "" にする
                      ―― get_period_of_time_*_time_second が === "" で未指定を判定する（ADR-0419） -->
                 <v-menu v-model="show_period_of_time_start_time_menu" :close-on-content-click="false"
                     transition="scale-transition" offset-y min-width="auto">
@@ -43,7 +43,7 @@
                 </v-menu>
             </v-col>
             <v-col cols="auto" class="pt-2 pa-0 ma-0">
-                <!-- 選択=塗り潰し / 未選択=枠線。:active だけだと塗り潰し済みの primary に薄い
+                <!-- 選択=塗りつぶし / 未選択=枠線。:active だけだと塗りつぶし済みの primary に薄い
                      オーバーレイが乗るだけで、選んだ曜日のほうが薄く見えて反転して読める -->
                 <v-item-group v-model="week_of_days" multiple class="pa-0 ma-0">
                     <v-item v-for="w in [0, 1, 2, 3, 4, 5, 6]" :key="w" :value="w" v-slot="{ isSelected, toggle }">

@@ -8,20 +8,20 @@
 // parse 境界（parse_find_kyou_query / localStorage 読み出し）で必ずこれを通す。
 //
 // 旧キーが1つでもインスタンスへ混入すると、deep_equals のキー数比較が崩れて
-// サイドバーの「機械的な再emitを同値比較で捨てる」ガードが永久に効かなくなる
-// （検索中の列をクリックすると飛行中の検索がabortされる不具合が再発する）。
+// サイドバーの「自動で起きた再 emit を、値が同じなら無視する」判定がずっと働かなくなる
+// （検索中の列をクリックすると実行中の検索が中断される不具合が再発する）。
 //
 // 変換規則:
 //   - use_X=false → 対応する値フィールドを null にする（未使用）
-//   - use_X=true  → 値を維持する。値が null/undefined の配列系は [] を物質化して
+//   - use_X=true  → 値を維持する。値が null/undefined の配列系は [] を実際に入れて
 //     旧挙動（空指定=0件、TimeIs覆い判定等）を保存する
 //   - use_timeis=false のときは timeis_tags も null にする
 //     （旧ゲートは use_timeis && use_timeis_tags の複合だったため）
 //   - use_include_id / use_mi_sort_type / use_mi_check_state はキー削除のみ
 //   - update_time / use_update_time はクライアント未使用のため両方削除
 //   - 最後に use_* キー自体を削除する
-// undefined は絶対に残さない（JSON.stringifyでキーが落ち、localStorage往復で
-// コンストラクタ既定値が復活してしまうため、未使用は必ず null で表現する）。
+// undefined は絶対に残さない（JSON.stringifyでキーが消え、localStorage から読み戻したときに
+// コンストラクタデフォルト値が復活してしまうため、未使用は必ず null で表現する）。
 
 const legacy_use_flag_keys = [
     'use_tags',
@@ -84,7 +84,7 @@ function apply_nullable_group(json: Record<string, unknown>, flag_key: string, v
 
 // 旧キー名から新キー名への対応。
 // calendar_start_date / calendar_end_date は実体が時刻（Date）で、
-// 日単位に丸めていたのは UI だけだったため calendar_start_time / calendar_end_time へ改名した。
+// 日単位に丸めていたのは UI だけだったため calendar_start_time / calendar_end_time へリネームした。
 // 互換は残さない方針なので、localStorage と SW キャッシュに残った旧キーを parse 境界で書き換える。
 const legacy_renamed_keys: Array<{ old_key: string, new_key: string }> = [
     { old_key: 'calendar_start_date', new_key: 'calendar_start_time' },
@@ -92,7 +92,7 @@ const legacy_renamed_keys: Array<{ old_key: string, new_key: string }> = [
 ]
 
 // オブジェクト1つぶんの旧キーを新キーへ移す。
-// 新キーが既にあれば旧キーを捨てる（冪等。両方並ぶのは二重移行の途中だけ）。
+// 新キーが既にあれば旧キーを捨てる（何度実行しても同じ結果になる。両方あるのは移行が重なった途中だけ）。
 function rename_legacy_keys(json: Record<string, unknown>): void {
     for (const { old_key, new_key } of legacy_renamed_keys) {
         if (!Object.prototype.hasOwnProperty.call(json, old_key)) {
@@ -113,7 +113,7 @@ export function is_legacy_find_kyou_query_json(json: Record<string, unknown>): b
         }
     }
     // use_* 移行を済ませたあとに保存された JSON は use_* を1つも持たないので、
-    // 改名だけが必要な JSON もここで旧形式として拾う。
+    // リネームだけが必要な JSON もここで旧形式として扱う。
     for (const { old_key } of legacy_renamed_keys) {
         if (Object.prototype.hasOwnProperty.call(json, old_key)) {
             return true
@@ -124,16 +124,16 @@ export function is_legacy_find_kyou_query_json(json: Record<string, unknown>): b
 
  
 export function normalize_legacy_find_kyou_query_json(json: Record<string, unknown>): { json: Record<string, unknown>, was_legacy: boolean } {
-    // fast path: 旧キーが無ければそのまま返す（冪等）
+    // fast path: 旧キーが無ければそのまま返す（何度実行しても同じ結果になる）
     if (!is_legacy_find_kyou_query_json(json)) {
         return { json, was_legacy: false }
     }
 
     const normalized: Record<string, unknown> = { ...json }
 
-    // 改名が先。use_* 変換は新キー名で値を探すため、順序を入れ替えると
+    // リネームが先。use_* 変換は新キー名で値を探すため、順序を入れ替えると
     // use_calendar=false が旧キー名の値を見つけられず、
-    // 「フィルタ未使用だったはずの期間が有効なまま復活する」形で静かに壊れる。
+    // 「フィルタ未使用だったはずの期間が有効なまま復活する」という、気づきにくい不具合になる。
     rename_legacy_keys(normalized)
 
     apply_array_group(normalized, 'use_words', ['words', 'not_words'])
@@ -166,8 +166,8 @@ export function normalize_legacy_find_kyou_query_json(json: Record<string, unkno
     apply_nullable_group(normalized, 'use_map', ['map_latitude', 'map_longitude', 'map_radius'])
     apply_nullable_group(normalized, 'use_playing', ['playing_time'])
 
-    // Mi板名: use=true で値が null/undefined なら ""（旧「空板名比較」の保存）。
-    // 番兵文字列や "" の null 化はここではしない（挙動保存優先。UI変換は表示層が担う）
+    // Miボード名: use=true で値が null/undefined なら ""（旧「空ボード名比較」の保存）。
+    // 判定用の特別な文字列や "" の null 化はここではしない（以前の動作を保つことを優先。UI変換は表示層が担う）
     const use_mi_board_name = flag_value(normalized, 'use_mi_board_name')
     if (use_mi_board_name.has) {
         if (use_mi_board_name.enabled) {
@@ -179,7 +179,7 @@ export function normalize_legacy_find_kyou_query_json(json: Record<string, unkno
         }
     }
 
-    // 時間帯: use=true では week_of_days のみ [] を物質化（旧 nil→0件挙動の保存）
+    // 時間帯: use=true では week_of_days だけ [] を実際に入れる（旧形式の「nil なら0件」という動作を保つ）
     const use_period_of_time = flag_value(normalized, 'use_period_of_time')
     if (use_period_of_time.has) {
         if (use_period_of_time.enabled) {
@@ -191,7 +191,7 @@ export function normalize_legacy_find_kyou_query_json(json: Record<string, unkno
         }
     }
 
-    // クライアント未使用フィールドの掃除（hydrate 経由でインスタンスに生えるのを防ぐ）
+    // クライアント未使用フィールドの削除（hydrate 経由でインスタンスに追加されるのを防ぐ）
     delete normalized.update_time
 
     for (const key of legacy_use_flag_keys) {

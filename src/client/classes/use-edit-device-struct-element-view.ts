@@ -11,7 +11,7 @@ export function useEditDeviceStructElementView(options: {
 
     // ── State refs ──
     const check_when_inited: Ref<boolean> = ref(props.struct_obj.check_when_inited)
-    // 説明（運用メモ）。古い保存データには欄が無いので undefined を空文字に倒す
+    // 説明（運用メモ）。古い保存データには欄が無いので undefined は空文字として扱う
     const description: Ref<string> = ref(props.struct_obj.description ?? "")
 
     // ── Methods ──

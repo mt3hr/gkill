@@ -4,15 +4,15 @@ import { computed, onBeforeUnmount, type Ref, ref, watch } from 'vue'
 import type { ApplicationConfig } from '@/classes/datas/config/application-config'
 
 /**
- * Kyou 詳細ペイン（と、その下にぶら下がる Ryuu ペイン）の寸法。
+ * Kyou 詳細ペイン（と、その下に付く Ryuu ペイン）の寸法。
  *
  * **ビューポート単位（100vh / 100vw）とメディアクエリを使わない。**
  * 詳細ペインを持つビューはポート（rudbeckia）のフローティングダイアログの中でも描かれ、
  * そこでは基準が画面ではなくダイアログの箱になる。ダイアログの幅はメディアクエリからは
- * 見えないので、すべて渡された寸法から作る（`gkill-client-rudbeckia` の不変条件）。
+ * 見えないので、すべて渡された寸法から作る（`gkill-client-rudbeckia` の必ず守る条件）。
  *
  * 通常の rykv（rykv-view）と共有された rykv（shared-rykv-view）の2箇所で同じ計算を使う。
- * 片方だけ直すと「ポートの中でだけ詳細ペインの高さがずれる」が静かに起きるので、
+ * 片方だけ直すと「ポートの中でだけ詳細ペインの高さがずれる」が気づかないうちに起きるので、
  * 計算はここ1箇所に置く。
  */
 export function useRykvDetailPaneMetrics(options: {

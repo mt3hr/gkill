@@ -1,10 +1,10 @@
 /**
- * Kyou 引き直しの共通手順のテスト。
+ * Kyou 再取得の共通手順のテスト。
  *
  * 以前は6箇所に手書きでコピーされていて、手順が完全に一致していたのは rykv の列ループだけだった。
- * とくに `load_all` の第2引数(force_attached)を落としている実装では、
+ * とくに `load_all` の第2引数(force_attached)を渡していない実装では、
  * `Kyou.clone()` が `is_attached_tags_loaded` を引き継ぐせいで
- * `InfoBase.load_attached_tags(false)` が早期returnし、添付タグを一度も引き直さない。
+ * `InfoBase.load_attached_tags(false)` が早期returnし、添付タグを一度も取得し直さない。
  * 「タグを足しても表示が変わらない」というバグの正体がこれなので、
  * 手順と引数をここで固定する。
  */
@@ -26,24 +26,24 @@ interface FakeKyouOptions {
     reload_throws?: boolean
     /** 発生元が実行中TimeIsを読み込み済みか（詳細ペイン・ダイアログの KyouView 由来） */
     timeis_loaded?: boolean
-    /** 引き直しを飛行中のまま止めておくための関門。resolve するまで reload が返らない */
+    /** 再取得を実行中のまま止めておくための Promise。resolve するまで reload が返らない */
     reload_gate?: Promise<void>
 }
 
 /**
- * 本物の Kyou の「clone が is_typed_data_loaded を引き継ぐ」性質を再現した偽物。
+ * 本物の Kyou の「clone が is_typed_data_loaded を引き継ぐ」性質を再現したテスト用の実装。
  * 呼び出し順は共有の calls 配列に積むので、clone をまたいで観測できる。
  *
- * abort_controller は本物の clone() と違って写す。引き直しが呼び出し元の
+ * abort_controller は本物の clone() と違ってコピーする。再取得が呼び出し元の
  * controller を引き継いでいたら reload が失敗するようにしてあるので、
- * kyou-reload 側で切り離すのをやめたらテストが落ちる。
+ * kyou-reload 側で切り離すのをやめたらテストが失敗する。
  */
 function make_kyou(id: string, calls: Array<string>, options?: FakeKyouOptions) {
     const kyou = {
         id: id,
         is_typed_data_loaded: true,
         is_attached_tags_loaded: true,
-        // 一覧の行は実行中TimeIsを読まない（show_attached_timeis=false）のが既定
+        // 一覧の行は実行中TimeIsを読まない（show_attached_timeis=false）のがデフォルト
         is_attached_timeis_loaded: options?.timeis_loaded ?? false,
         abort_controller: new AbortController(),
         async reload(is_updated_info: boolean, _query?: FindKyouQuery): Promise<Array<never>> {
@@ -61,7 +61,7 @@ function make_kyou(id: string, calls: Array<string>, options?: FakeKyouOptions) 
         },
         async load_all(_query?: FindKyouQuery, force_attached = false, load_options?: LoadAttachedDatasOptions): Promise<Array<never>> {
             // force_attached と、その時点の is_typed_data_loaded と、実行中TimeIsを読むかを一緒に記録する。
-            // 「フラグを倒してから load_all する」順序が崩れたらここで落ちる
+            // 「フラグを false にしてから load_all する」順序が変わったらここで失敗する
             calls.push(`load_all:${force_attached}:typed_loaded=${kyou.is_typed_data_loaded}:timeis=${load_options?.include_timeis !== false}`)
             return []
         },
@@ -81,7 +81,7 @@ function as_kyou(fake: ReturnType<typeof make_kyou>): Kyou {
     return fake as unknown as Kyou
 }
 
-/** resolve を外から呼べる関門 */
+/** resolve を外から呼べる Promise */
 function make_gate(): { gate: Promise<void>, open: () => void } {
     let open = (): void => { }
     const gate = new Promise<void>((resolve) => { open = () => resolve() })
@@ -99,7 +99,7 @@ beforeEach(() => {
 })
 
 describe('refresh_kyou', () => {
-    it('キャッシュ削除 → reload(true) → フラグを倒す → load_all(force_attached=true) の順で引き直す', async () => {
+    it('キャッシュ削除 → reload(true) → フラグを false にする → load_all(force_attached=true) の順で取得し直す', async () => {
         const calls = new Array<string>()
         const kyou = make_kyou('kyou-1', calls)
 
@@ -113,18 +113,18 @@ describe('refresh_kyou', () => {
         expect(refreshed).not.toBeNull()
     })
 
-    it('発生元が実行中TimeIsを読んでいなければ（一覧の行）、引き直しでも実行中TimeIs検索を撃たない', async () => {
+    it('発生元が実行中TimeIsを読んでいなければ（一覧の行）、再取得でも実行中TimeIs検索を送らない', async () => {
         const calls = new Array<string>()
         const kyou = make_kyou('kyou-1', calls, { timeis_loaded: false })
 
         const refreshed = await refresh_kyou(as_kyou(kyou))
 
         expect(calls).toContain('load_all:true:typed_loaded=false:timeis=false')
-        // 読んでいない印はそのまま。表示する側の遅延読み込みが必要になったときに取る
+        // 読んでいないことを示すフラグはそのまま。表示する側の遅延読み込みが必要になったときに取る
         expect(refreshed?.is_attached_timeis_loaded).toBe(false)
     })
 
-    it('発生元が実行中TimeIsを読み込み済みなら（詳細ペイン・ダイアログ）、引き直しでも読み直す', async () => {
+    it('発生元が実行中TimeIsを読み込み済みなら（詳細ペイン・ダイアログ）、再取得でも読み直す', async () => {
         const calls = new Array<string>()
         const kyou = make_kyou('kyou-1', calls, { timeis_loaded: true })
 
@@ -142,7 +142,7 @@ describe('refresh_kyou', () => {
         expect(kyou.is_typed_data_loaded).toBe(true)
     })
 
-    it('Cache APIが使えなくても引き直しは続ける', async () => {
+    it('Cache APIが使えなくても再取得は続ける', async () => {
         cache_delete_mock.mockImplementation(() => Promise.reject(new Error('no caches')))
         const calls = new Array<string>()
         const kyou = make_kyou('kyou-1', calls)
@@ -162,8 +162,8 @@ describe('refresh_kyou', () => {
         expect(refreshed).toBeNull()
     })
 
-    // 1回のタグ追加でリスト・focused・開いているダイアログが独立に引き直すため、
-    // 合流しないと同じKyouに対して何往復もリクエストが飛ぶ
+    // 1回のタグ追加でリスト・focused・開いているダイアログが独立に取得し直すため、
+    // 1回にまとめないと同じKyouに対して何度もリクエストが飛ぶ
     it('同じ更新から派生した呼び出し(requested_atが同じ)は1回にまとめる', async () => {
         const calls = new Array<string>()
         const requested_at = new_reload_batch()
@@ -175,20 +175,20 @@ describe('refresh_kyou', () => {
 
         expect(calls.filter(call => call.startsWith('reload:'))).toHaveLength(1)
         expect(cache_delete_mock).toHaveBeenCalledTimes(1)
-        // 同一インスタンスを配り回すと後段の読み込みで副作用が出るので、別インスタンスを返す
+        // 同一インスタンスを配り回すとあとの読み込みで副作用が出るので、別インスタンスを返す
         expect(a).not.toBe(b)
     })
 
-    // ダイアログを開いたときの引き直しがまだ飛行中のうちに保存すると、そこへ相乗りして
+    // ダイアログを開いたときの再取得がまだ実行中に保存すると、その結果を使って
     // 更新前のKyouを配り、列・focused・ダイアログを一斉に古い内容へ戻していた
-    it('自分より前に始まった引き直しには相乗りしない', async () => {
+    it('自分より前に始まった再取得の結果は使わない', async () => {
         const calls = new Array<string>()
         const { gate, open } = make_gate()
 
-        // ダイアログを開いたときの引き直し(まだ飛行中)
+        // ダイアログを開いたときの再取得(まだ実行中)
         const in_flight = refresh_kyou(as_kyou(make_kyou('kyou-1', calls, { reload_gate: gate })))
         await tick()
-        // そのあとの保存で要求された引き直し
+        // そのあとの保存で要求された再取得
         const after_write = refresh_kyou(as_kyou(make_kyou('kyou-1', calls)))
 
         open()
@@ -198,8 +198,8 @@ describe('refresh_kyou', () => {
     })
 
     // 保存してダイアログを閉じると、そのダイアログのKyouViewがunmountされてabortする。
-    // 引き直しがそれに巻き込まれると「閉じたら更新されない」になる
-    it('呼び出し元のKyouをabortしても引き直しは完走する', async () => {
+    // 再取得がそれと一緒に中断されると「閉じたら更新されない」になる
+    it('呼び出し元のKyouをabortしても再取得は完走する', async () => {
         const calls = new Array<string>()
         const { gate, open } = make_gate()
         const kyou = make_kyou('kyou-1', calls, { reload_gate: gate })
@@ -211,7 +211,7 @@ describe('refresh_kyou', () => {
         expect(await promise).not.toBeNull()
     })
 
-    it('決着後は合流しない（次の呼び出しは引き直す）', async () => {
+    it('終わった後はまとめない（次の呼び出しは取得し直す）', async () => {
         const calls = new Array<string>()
         await refresh_kyou(as_kyou(make_kyou('kyou-1', calls)))
         await refresh_kyou(as_kyou(make_kyou('kyou-1', calls)))
@@ -219,7 +219,7 @@ describe('refresh_kyou', () => {
         expect(calls.filter(call => call.startsWith('reload:'))).toHaveLength(2)
     })
 
-    it('idが違えば合流しない', async () => {
+    it('idが違えばまとめない', async () => {
         const calls = new Array<string>()
 
         await Promise.all([
@@ -234,7 +234,7 @@ describe('refresh_kyou', () => {
 // Kyou単位のぐるぐるはこのフラグで出す。KyouViewはidが同じなら再マウントされないので、
 // 状態はコンポーネントではなくid単位で持つ必要がある
 describe('is_kyou_reloading', () => {
-    it('引き直しの間だけ true になる', async () => {
+    it('再取得の間だけ true になる', async () => {
         const calls = new Array<string>()
         const { gate, open } = make_gate()
         const kyou = make_kyou('kyou-1', calls, { reload_gate: gate })
@@ -249,7 +249,7 @@ describe('is_kyou_reloading', () => {
         expect(is_kyou_reloading('kyou-1')).toBe(false)
     })
 
-    it('相乗りした側も数えるので、1本終わっただけでは倒れない', async () => {
+    it('結果を共有した側も数えるので、1本終わっただけでは false にならない', async () => {
         const calls = new Array<string>()
         const { gate, open } = make_gate()
         const requested_at = new_reload_batch()
@@ -263,13 +263,13 @@ describe('is_kyou_reloading', () => {
         expect(is_kyou_reloading('kyou-1')).toBe(false)
     })
 
-    it('引き直していないidでは false', () => {
+    it('取得し直していないidでは false', () => {
         expect(is_kyou_reloading('kyou-not-reloading')).toBe(false)
     })
 })
 
 describe('refresh_kyou_in_list', () => {
-    it('既定では配列をin-placeで差し替える（親の配列と縁を切らない）', async () => {
+    it('デフォルトでは配列をin-placeで差し替える（親の配列との参照を保つ）', async () => {
         const calls = new Array<string>()
         const target = make_kyou('kyou-1', calls)
         const other = make_kyou('kyou-2', calls)
@@ -310,7 +310,7 @@ describe('refresh_kyou_in_list', () => {
         expect(cache_delete_mock).not.toHaveBeenCalled()
     })
 
-    it('引き直しに失敗したらリストを変更しない', async () => {
+    it('再取得に失敗したらリストを変更しない', async () => {
         const calls = new Array<string>()
         const target = make_kyou('kyou-1', calls, { reload_throws: true })
         const list = [as_kyou(target)]
@@ -357,7 +357,7 @@ describe('build_mi_reload_query', () => {
         expect(build_mi_reload_query(make_query(), 'mi_create')?.mi_sort_type).toBe(MiSortType.create_time)
     })
 
-    // mirekyou を mi より先に判定しないと "rekyou_start" が接頭辞として残る
+    // mirekyou を mi より先に判定しないと "rekyou_start" がプレフィックスとして残る
     it('mirekyou_* も mi_* と同じ並び順になる', () => {
         expect(build_mi_reload_query(make_query(), 'mirekyou_limit')?.mi_sort_type).toBe(MiSortType.limit_time)
         expect(build_mi_reload_query(make_query(), 'mirekyou_end')?.mi_sort_type).toBe(MiSortType.estimate_end_time)

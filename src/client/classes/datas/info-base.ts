@@ -15,10 +15,10 @@ import type { Text } from "./text"
 
 export abstract class InfoBase {
     // AbortControllerは初アクセスまで生成しない。
-    // 数十万件の検索応答を実体化するとき、1件ごとの生成コスト(WebIDLラッパ)が
+    // 数十万件の検索応答をインスタンス化するとき、1件ごとの生成コスト(WebIDLラッパ)が
     // 合計で数百msを占めていたため。ほとんどのインスタンスは一度も使わない。
-    // ES private(#)はVueのreactive Proxy越しのthisで壊れる。
-    // TS privateはVueのUnwrapRefがprivateメンバーを落とすため
+    // ES private(#)はVueのreactive Proxy越しのthis では動かない。
+    // TS privateはVueのUnwrapRefがprivate メンバーを取り除くため
     // `Ref<Array<Kyou>> = ref(new Array<Kyou>())` が全部型エラーになる。
     // どちらも使えないのでunderscore公開フィールド。直接触らずゲッターを使うこと。
     _abort_controller: AbortController | null
@@ -47,13 +47,13 @@ export abstract class InfoBase {
     update_app: string
     update_user: string
     update_device: string
-    // 検索応答(get_kyous)には attached_* が1つも含まれないので、数十万件の実体化では
+    // 検索応答(get_kyous)には attached_* が1つも含まれないので、数十万件のインスタンス化では
     // これらの配列は一度も書かれない。それでもコンストラクタで確保すると1件につき4本、
     // 数十万件ではその4倍（百万個規模）の使い捨てになる。`_abort_controller` と同じく
     // underscore 公開フィールド + ゲッターで遅延確保する。
     //
-    // TS private は Vue の UnwrapRef が落として `Ref<Array<Kyou>>` への代入が型エラーになり、
-    // ES private(#) は reactive Proxy 越しの this で壊れるので、どちらも使えない。
+    // TS private は Vue の UnwrapRef が取り除いて `Ref<Array<Kyou>>` への代入が型エラーになり、
+    // ES private(#) は reactive Proxy 越しの this では動かないので、どちらも使えない。
     // 直接 `_` 付きを触らず、必ずゲッター/セッター越しに読み書きすること。
     _attached_tags: Array<Tag> | null
     get attached_tags(): Array<Tag> {
@@ -170,7 +170,7 @@ export abstract class InfoBase {
         // アプリ設定はKyou 1件ごとに取り直すものではない。
         // get_application_config() は毎回ネットワークに出たうえ、
         // 内部の load_all() で get_all_rep_names / get_all_tag_names /
-        // get_mi_board_list を引くので、1件につき5〜6往復増えてしまう。
+        // get_mi_board_list を引くので、1件につき5〜6回の通信が増えてしまう。
         // 各ページが読み込み後に set_saved_application_config しているので、
         // それがあればそれを使う（共有ページは null を返すので従来どおり取りに行く）。
         const gkill_api = GkillAPI.get_gkill_api()

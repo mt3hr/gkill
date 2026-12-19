@@ -6,7 +6,7 @@ ChatGPT / Claude.ai プラグインと同じく、タイムラインに「あな
 
 Claude の応答はツール実行を挟んで何度も分かれるが、**次に自分が発言するまでをまとめて1件**にする。
 応答は**最後のテキストを本文**にし、それより前のテキスト・ツール実行・thinking・システム通知は
-「作業の経過」1つに畳む（Codex プラグインと同じ組み方。1セッションで数百回に及ぶツール実行を並べると会話が読めないため）。
+「作業の経過」1つにまとめる（Codex プラグインと同じ組み方。1セッションで数百回に及ぶツール実行を並べると会話が読めないため）。
 描画は SDK の `chatview` が担い、ChatGPT / Claude.ai / Codex と見た目を揃えている
 （[ADR-0315](../../../documents/adr/0315-chat-plugins-render-through-sdk-chatview.md)）。
 
@@ -36,10 +36,10 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_claudecode/
 $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_claudecode/cache.db
 ```
 
-`manifest.json` はバイナリに埋め込まれているので、配置先で吐かせることもできる。
+`manifest.json` はバイナリに埋め込まれているので、配置先で出力させることもできる。
 配布スクリプトは
 バイナリだけを配り、`manifest.json` が無ければこれで生成する。バイナリと必ず一致する。
-既定の `config.json` も同様に吐ける（通常は起動時に自動生成されるので不要）。
+デフォルトの `config.json` も同様に出力できる（通常は起動時に自動生成されるので不要）。
 
 ```bash
 ./gkill_plugin_claudecode --gkill-print-manifest > manifest.json
@@ -50,7 +50,7 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_claudecode/cache.db
 
 プラグインの初回起動時に、`manifest.json` と同じフォルダに `config.json` が
 **自動生成される**。これを編集してデータソースを指定する。既存ファイルは上書きされない。
-既定値は `~/.claude/projects` なので、既定の場所で足りるなら触らなくてよい。
+デフォルト値は `~/.claude/projects` なので、デフォルトの場所で足りるなら触らなくてよい。
 
 ```json
 {
@@ -67,32 +67,32 @@ $GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_claudecode/cache.db
 
 **複数指定**は配列で書く（1つなら文字列でも可。文字列を改行 `\n` で区切ってもよい）。
 
-**ワイルドカード**が使える。マッチしたフォルダは再帰的に走査し、マッチしたファイルはそのまま
+**ワイルドカード**が使える。マッチしたフォルダは再帰的にスキャンし、マッチしたファイルはそのまま
 対象にする。
 
 | 書き方 | 意味 |
 |---|---|
-| `C:\Users\user\.claude\projects` | そのフォルダを再帰的に走査 |
+| `C:\Users\user\.claude\projects` | そのフォルダを再帰的にスキャン |
 | `~/.claude/projects/C--Users-user-Git-*` | 特定のプロジェクトだけを選ぶ |
-| `~/PC/ClaudeCode_*` | dvnf の日付付きフォルダをパターンで拾う |
-| `C:\logs\**\*.jsonl` | `**` で階層をまたいで jsonl だけ拾う |
+| `~/PC/ClaudeCode_*` | dvnf の日付付きフォルダをパターンで取り込む |
+| `C:\logs\**\*.jsonl` | `**` で階層をまたいで jsonl だけ取り込む |
 
 先頭の `~` と環境変数（`$HOME` など）も展開される。同じセッションが複数の指定に含まれても、
 Kyou の ID が UUID なので重複は自然に統合される。
 
 > **Windows サービスで動かしている場合の注意**
 > `GkillServer` は LocalSystem で動くことがある。Go の `os.UserHomeDir()` は Windows では
-> `%USERPROFILE%` を見るため、`~` や既定値は実行アカウントのホーム
+> `%USERPROFILE%` を見るため、`~` やデフォルト値は実行アカウントのホーム
 > （LocalSystem なら `C:\Windows\system32\config\systemprofile`）を指してしまう。
 > サービス配下では**絶対パスで書くのが確実**。
 
 **編集は次の検索から反映される**（gkill の再起動は不要）。SDK は `config.json` をプロセス起動時に
-一度しか読まない（無ければそこで既定値を書き出す）ため、このプラグインは毎回 `sdk.LoadConfig` で
+一度しか読まない（無ければそこでデフォルト値を書き出す）ため、このプラグインは毎回 `sdk.LoadConfig` で
 読み直している。
 
 現在の設定・パターンの展開結果・読み込み状況（対象ファイル数・Kyou数・最終スキャン時刻）は、
 gkill のプラグイン設定画面（`get_config_html`）で確認できる。何にもマッチしなかった指定もそこに出る。
-設定画面の保存ボタンは `postMessage` 経由で gkill 本体の設定ダイアログが肩代わりし、`post_plugin_config` として保存される（`config.json` の直接編集も可）。
+設定画面の保存ボタンは `postMessage` 経由で gkill 本体の設定ダイアログが代わりに行い、`post_plugin_config` として保存される（`config.json` の直接編集も可）。
 
 ファイル種別はパスではなく中身で判定する。そのため次のどちらの配置でも読める。
 
@@ -101,12 +101,12 @@ gkill のプラグイン設定画面（`get_config_html`）で確認できる。
 
 ### 4. 取り込み元のログを保管する（`archive_sources`）
 
-`config.json` の `archive_sources` が `true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へ写す（元の絶対パスをそのまま階層にする。例: `C:\a\b.jsonl` → `source_archive\C\a\b.jsonl`）。Claude Codeがログを消しても、写しから記録が残る（記録の ID は変わらない）。写しは**元が消えたものだけ**読み、元と並べては読まない。
+`config.json` の `archive_sources` が `true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へコピーする（元の絶対パスをそのまま階層にする。例: `C:\a\b.jsonl` → `source_archive\C\a\b.jsonl`）。Claude Codeがログを消しても、コピーから記録が残る（記録の ID は変わらない）。コピーは**元が消えたものだけ**読み、元と並べては読まない。
 
-- `*.jsonl`（会話ログ）は追記だけのログとして、元が大きくなったときだけ写し直し、写しを縮めない
-- `*.meta.json`（サブエージェントの説明）は、更新時刻か大きさが違えば写し直す
+- `*.jsonl`（会話ログ）は追記だけのログとして、元が大きくなったときだけコピーし直し、コピーを縮めない
+- `*.meta.json`（サブエージェントの説明）は、更新時刻か大きさが違えばコピーし直す
 
-新しく作る雛形は `true`、キーの無い既存の `config.json` はオフとして扱う。設定画面のチェックとインストーラーのチェックでも変えられる。**オフにしても、写し済みの分は読み続ける**（要らなければ `source_archive/` を消す）。プラグインを外しても `source_archive/` は残る。設定画面に保管先・写したファイルの数・写しから読んでいるファイルの数が出る。設計は [ADR-0324](../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)。
+新しく作る雛形は `true`、キーの無い既存の `config.json` はオフとして扱う。設定画面のチェックとインストーラーのチェックでも変えられる。**オフにしても、コピー済みの分は読み続ける**（要らなければ `source_archive/` を消す）。プラグインを外しても `source_archive/` は残る。設定画面に保管先・コピーしたファイルの数・コピーから読んでいるファイルの数が出る。設計は [ADR-0324](../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)。
 
 ## 取り込む内容
 
@@ -129,7 +129,7 @@ Kyou になるのは次の2種類。
 - それより前のテキスト応答（途中報告）
 - ツール実行（ツール名と**入力の1行要約**のみ。実行結果は保持しない）
 - thinking
-- サブエージェントの会話（起こしたツール実行の中にさらに折りたたむ）
+- サブエージェントの会話（起動したツール実行の中にさらに折りたたむ）
 - `task-notification` などシステム発の入力（1行の注記）
 - `AskUserQuestion` への回答（「あなたの回答: 質問: 回答」の1行の注記。回答は JSONL では人間の発言レコードではなく
   `tool_result` の `toolUseResult.answers` に入るので、「あなた」の Kyou には分けない）
@@ -147,7 +147,7 @@ Kyou になるのは次の2種類。
 - **人間の発言の判定**は `promptSource` で行う。CLI は `typed`（打った）/ `queued`（待ち行列から配送）。
   デスクトップアプリと Agent SDK 経由（`entrypoint` が `claude-desktop` / `sdk-cli`）は人間の発言も自動入力も
   `sdk` で届くので、`origin.kind` が `human` のものだけを「あなた」にする。`origin` の無い `sdk`
-  （他セッションからのメッセージ、定型文の自動実行）と `system`（`task-notification`）は応答の注記に畳む。
+  （他セッションからのメッセージ、定型文の自動実行）と `system`（`task-notification`）は応答の注記にまとめる。
   `sdk` を見ていなかった間、デスクトップのセッションは人間の発言が1件も出ず、セッション全体が「Claude」1件に
   まとまっていた。判定規則を変えたときは `cacheSchemaVersion` を上げて全セッションを作り直させる
   （差分更新はファイルの mtime/サイズしか見ないので、触っていないセッションが旧規則のまま残る）
@@ -156,16 +156,16 @@ Kyou になるのは次の2種類。
 - **作業中に送ってターン途中で吸収された発言**（`queue-operation` の `remove`、`reason: absorbed_mid_turn`）は
   新形式では user レコードにならず `queue-operation` の `content` にしか残らないため、Kyou にしていない（旧形式でも同様）
 - **タグは付けない**。gkill のタグ一覧（`get_all_tag_names`）にはプラグインが返したタグが載らず、
-  タグを付けると rykv の既定の絞り込み「no tags」から漏れて何も表示されなくなるため。
+  タグを付けると rykv のデフォルトの絞り込み「no tags」から漏れて何も表示されなくなるため。
   プロジェクト名・ブランチ名・モデル名は詳細HTMLのチップで表示し、ワード検索の対象にも含めている
 - **キャッシュ** は `cache.db`（SQLite3）。ファイル単位で mtime とサイズを見て、
   変化のあったセッションだけ作り直す。百MB 超のソース（数百セッション）で初回十数秒、以降は1秒未満。
   スキーマを変えたときは `cache_meta` の `schema_version` を見て自動で作り直す
-- **キャッシュの置き場所** は gkill のキャッシュディレクトリ配下
+- **キャッシュの保存場所** は gkill のキャッシュディレクトリ配下
   `$GKILL_HOME/caches/plugin_cache/{userID}/gkill_plugin_claudecode/cache.db`。
   `gkill_server clear_cache plugin <all|user_id...>` で削除でき、次回起動時に作り直される。
   以前のバージョンはプラグインフォルダ直下に `cache.db` を作っていた。移行はしないので、
-  残っている古い `cache.db` `cache.db-wal` `cache.db-shm` は手で消してよい
+  残っている古い `cache.db` `cache.db-wal` `cache.db-shm` は手動で消してよい
 - **長い行**への対応: トランスクリプトには100万文字を超える行が実在するため、
   `bufio.Scanner` ではなく `bufio.Reader.ReadString` で読む
 
@@ -183,14 +183,14 @@ Kyou になるのは次の2種類。
 | ファイル | 内容 |
 |---|---|
 | `main.go` | エントリポイント、SDK ハンドラ登録、検索フィルタ |
-| `loader.go` | 指定のパターン展開・フォルダ走査・JSONL パース・Kyou の切り出し・サブエージェント紐付け |
-| `cache.go` | SQLite3 キャッシュ（ファイル単位の差分更新。解析規則やモデル名の拾い方を変えたら `cacheSchemaVersion` を上げる） |
-| `render.go` | 詳細 HTML（最後のテキストを本文、残りを作業の経過に分けて SDK の `chatview` へ写す） |
+| `loader.go` | 指定のパターン展開・フォルダスキャン・JSONL パース・Kyou の切り出し・サブエージェント紐付け |
+| `cache.go` | SQLite3 キャッシュ（ファイル単位の差分更新。解析規則やモデル名の取り出し方を変えたら `cacheSchemaVersion` を上げる） |
+| `render.go` | 詳細 HTML（最後のテキストを本文、残りを作業の経過に分けて SDK の `chatview` へ変換する） |
 | `html.go` | 設定画面の HTML 生成 |
 | `types.go` | JSONL レコードと Kyou の型定義 |
 | `loader_test.go` | Kyou の切り出し・種別判定・要約・モデル名のユニットテスト |
 | `render_test.go` | 詳細 HTML（ラベル・本文と経過の分け方・チップ・エスケープ）のユニットテスト |
-| `source_archive_test.go` | 取り込み元のログの保管（元が消えても写しから記録が残る・保管しないと消える・既定値）のテスト |
+| `source_archive_test.go` | 取り込み元のログの保管（元が消えてもコピーから記録が残る・保管しないと消える・デフォルト値）のテスト |
 | `testdata/` | テスト用の合成トランスクリプト（`session-main.jsonl` が CLI 形式、`session-desktop.jsonl` がデスクトップアプリ形式） |
 | `manifest.json` | プラグインメタ情報 |
 | `go.mod` | 独立 Go モジュール |

@@ -11,7 +11,7 @@ import (
 // ハンドラは kick を投げて、即座に「今キャッシュにあるもの」を返す。
 //
 // gkillのハンドラ期限は「30秒以内なら良い」ではなく「数十ミリ秒で返れ」を意味する。
-//   - IsAlive の期限は5秒で、超えるとプロセスが殺される
+//   - IsAlive の期限は5秒で、超えるとプロセスが強制終了される
 //   - 一覧は find_kyous 1回のあとに行数ぶんの get_content_html が
 //     1本のスロットに並ぶので、3秒かかるハンドラでも4件目から順番待ちが破綻する
 //
@@ -61,10 +61,10 @@ func (b *builder) loop(pluginDir string, configOf func() pluginConfig) {
 	}
 }
 
-// runOnce は走査→取り込みを1周する。
+// runOnce はスキャン→取り込みを1周する。
 //
 // os.Stdout には絶対に書かない。あれはプロトコルのチャネルで、
-// 1行でも混ざるとJSONストリームが壊れる。
+// 1行でも混ざるとJSONストリームが正しく読めなくなる。
 // ログは sdk.LogXxx（stderr + $GKILL_HOME/logs の gkill_log）に出す。
 func (b *builder) runOnce(pluginDir string, config pluginConfig) {
 	_ = buildOnce(pluginDir, config)
@@ -76,7 +76,7 @@ var buildCacheFn = func(pluginDir string, config pluginConfig) error {
 	return globalCache.build(pluginDir, config)
 }
 
-// buildOnce は走査→取り込みを1周し、失敗を cache_meta に残してから返す。
+// buildOnce はスキャン→取り込みを1周し、失敗を cache_meta に残してから返す。
 // 常駐ビルダ（runOnce）と単独モード（Handler.BuildCache。gkill_server generate_plugin_cache）の
 // 両方がここを通るので、どちらで失敗しても設定画面の build_state は同じ見え方になる。
 func buildOnce(pluginDir string, config pluginConfig) error {
@@ -92,7 +92,7 @@ func buildOnce(pluginDir string, config pluginConfig) error {
 	return nil
 }
 
-// startBuilder はハンドラの先頭から呼ぶ。起動していなければ起こし、
+// startBuilder はハンドラの先頭から呼ぶ。起動していなければ起動し、
 // 起動済みなら作り直しを促すだけで、待たずに戻る。
 func startBuilder(pluginDir string, configOf func() pluginConfig) {
 	globalBuilder.EnsureStarted(pluginDir, configOf)

@@ -23,7 +23,7 @@ export interface OpenedRudbeckiaPageDialog {
     /**
      * 中央からずらす量を決める番号。**種類をまたいで**空いている最小の番号を取る。
      *
-     * slot_index で代用してはいけない ―― 種類ごとの採番なので4種類とも 0 になり、
+     * slot_index で代用してはいけない ―― 種類ごとの番号なので4種類とも 0 になり、
      * 4枚が完全に重なって1枚にしか見えなくなる
      */
     cascade_index: number
@@ -33,7 +33,7 @@ export interface OpenedRudbeckiaPageDialog {
  * 同時に開ける画面ウィンドウの上限（種類ごと）。
  *
  * 列の検索条件とスクロール位置は `gkill-api.ts` の保存キーを
- * `slot_index` 由来の枝番で分けてあるので、複数枚でも互いを壊さない
+ * `slot_index` 由来の枝番で分けてあるので、複数枚でも互いに上書きしない
  * （slot 0 は従来キーそのまま＝単独ページと同じ列を引き継ぐ）。
  *
  * ライフログビュー1枚で数十万件の配列を持ちうるので、無制限にはしない。
@@ -41,5 +41,5 @@ export interface OpenedRudbeckiaPageDialog {
  */
 export const RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND = 3
 
-/** ずらす段数の上限。これを超えたら先頭へ戻して、画面外まで流れないようにする */
+/** ずらす番号の上限。これを超えたら先頭へ戻して、画面外まで出ないようにする */
 export const RUDBECKIA_PAGE_DIALOG_CASCADE_SLOT_COUNT = 6

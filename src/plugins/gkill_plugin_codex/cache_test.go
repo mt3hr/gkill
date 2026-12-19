@@ -24,7 +24,7 @@ func stageSources(t *testing.T, names ...string) string {
 		case "index":
 			src = filepath.Join("testdata", "session_index.jsonl")
 		default:
-			t.Fatalf("知らないフィクスチャ: %s", name)
+			t.Fatalf("未定義のフィクスチャ: %s", name)
 		}
 		data, err := os.ReadFile(src)
 		if err != nil {
@@ -74,7 +74,7 @@ func countRows(t *testing.T, c *cache, query string, args ...any) int {
 	return count
 }
 
-// zeroIngestedAt は「このあと取り込み直されたか」を見るための印を付ける。
+// zeroIngestedAt は「このあと取り込み直されたか」を見るための目印の値を入れる。
 // ingested_unix は秒精度なので、同じ秒に2回走ると差が出ない。
 func zeroIngestedAt(t *testing.T, c *cache) {
 	t.Helper()
@@ -113,7 +113,7 @@ func TestBuildFromScratch(t *testing.T) {
 	if got := countRows(t, c, `SELECT COUNT(*) FROM file_cache WHERE is_subagent = 1`); got != 1 {
 		t.Errorf("subagent = %d, want 1", got)
 	}
-	// 親スレッド4件 + 古い版2件。サブエージェントは親へ畳み込まれるのでKyouにならない
+	// 親スレッド4件 + 古いバージョン2件。サブエージェントは親へまとめられるのでKyouにならない
 	if got := countRows(t, c, `SELECT COUNT(*) FROM kyou_cache`); got != 6 {
 		t.Errorf("kyou = %d, want 6", got)
 	}
@@ -138,7 +138,7 @@ func TestBuildIsIncrementalPerFile(t *testing.T) {
 	mustBuild(t, c, pluginDir, sourceDir)
 	zeroIngestedAt(t, c)
 
-	// 古い版のログにだけ追記する
+	// 古いバージョンのログにだけ追記する
 	target := filepath.Join(sourceDir, filepath.Base(oldFormatFixture()))
 	appended := `{"timestamp":"2026-01-01T00:00:03.000Z","type":"event_msg","payload":{"type":"user_message","message":"追記した発言","images":[],"local_images":[],"text_elements":[]}}` + "\n"
 	file, err := os.OpenFile(target, os.O_APPEND|os.O_WRONLY, 0o600)
@@ -194,13 +194,13 @@ func TestSessionIndexChangeDoesNotReparseRollouts(t *testing.T) {
 }
 
 func TestBuildDirtiesParentWhenSubAgentAppears(t *testing.T) {
-	// 子が後から現れたとき、親を畳み直さないとサブエージェントが出ない。
+	// 子が後から現れたとき、親を再集計しないとサブエージェントが出ない。
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageSources(t, "parent", "index")
 	mustBuild(t, c, pluginDir, sourceDir)
 
 	if got := countRows(t, c, `SELECT COUNT(*) FROM kyou_cache WHERE body_json LIKE '%Singer%'`); got != 0 {
-		t.Fatalf("まだ子が居ないのに畳み込まれている: %d", got)
+		t.Fatalf("まだ子が居ないのにまとめられている: %d", got)
 	}
 
 	data, err := os.ReadFile(subAgentFixture())
@@ -213,7 +213,7 @@ func TestBuildDirtiesParentWhenSubAgentAppears(t *testing.T) {
 	mustBuild(t, c, pluginDir, sourceDir)
 
 	if got := countRows(t, c, `SELECT COUNT(*) FROM kyou_cache WHERE body_json LIKE '%Singer%'`); got != 1 {
-		t.Errorf("子が現れたのに親が畳み直されていない: %d", got)
+		t.Errorf("子が現れたのに親が再集計されていない: %d", got)
 	}
 	if got := countRows(t, c, `SELECT COUNT(*) FROM kyou_cache WHERE thread_id = ?`, subThreadID); got != 0 {
 		t.Errorf("子が独立したKyouになっている: %d", got)
@@ -225,7 +225,7 @@ func TestRemovedFileRemovesKyousAndRefoldsParent(t *testing.T) {
 	sourceDir := stageSources(t, "parent", "sub", "old", "index")
 	mustBuild(t, c, pluginDir, sourceDir)
 
-	// 子を消すと、親から畳み込みが消える
+	// 子を消すと、親から、まとめた会話が消える
 	if err := os.Remove(filepath.Join(sourceDir, filepath.Base(subAgentFixture()))); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
@@ -246,7 +246,7 @@ func TestRemovedFileRemovesKyousAndRefoldsParent(t *testing.T) {
 		t.Errorf("消えた親のKyouが残っている: %d", got)
 	}
 	if got := countRows(t, c, `SELECT COUNT(*) FROM kyou_cache`); got != 2 {
-		t.Errorf("残るのは古い版の2件だけのはず: %d", got)
+		t.Errorf("残るのは古いバージョンの2件だけのはず: %d", got)
 	}
 }
 
@@ -282,8 +282,8 @@ func TestSchemaVersionBumpRebuilds(t *testing.T) {
 }
 
 func TestRewriteWarningOnShrink(t *testing.T) {
-	// 追記のみの前提が破れると ordinal がずれて KyouID が変わる。
-	// 自動修復はしないが、気づけるように印を残す。
+	// 追記のみの前提が崩れると ordinal がずれて KyouID が変わる。
+	// 自動修復はしないが、気づけるように警告を残す。
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageSources(t, "parent", "index")
 	mustBuild(t, c, pluginDir, sourceDir)
@@ -308,8 +308,8 @@ func TestQueryKyousLimitWithWordFilter(t *testing.T) {
 	sourceDir := stageSources(t, "parent", "sub", "old", "index")
 	mustBuild(t, c, pluginDir, sourceDir)
 
-	// 単語で絞るときは LIMIT を SQL に押し込まない。
-	// 絞る前に切ると、後段のフィルタで落ちたぶん取りこぼす。
+	// 単語で絞るときは LIMIT を SQL に付けない。
+	// 絞る前に切ると、後の絞り込みで除外されたぶん件数が足りなくなる。
 	rows, err := c.QueryKyous(pluginDir, nil, nil, 1, true, nil)
 	if err != nil {
 		t.Fatalf("QueryKyous: %v", err)
@@ -328,7 +328,7 @@ func TestQueryKyousLimitWithWordFilter(t *testing.T) {
 		t.Fatalf("QueryKyous: %v", err)
 	}
 	if len(rows) != 2 {
-		t.Errorf("単語指定なしで %d 件。LIMIT が効いていない", len(rows))
+		t.Errorf("単語指定なしで %d 件。LIMIT が働いていない", len(rows))
 	}
 	for _, row := range rows {
 		if row.SearchText != "" {
@@ -366,7 +366,7 @@ func TestQueryBodyAndKyou(t *testing.T) {
 		t.Fatalf("QueryBody: %v", err)
 	}
 	if built.Title != "バグ修正スレッド" {
-		t.Errorf("Title = %q (body_json に焼かず別カラムから載せる)", built.Title)
+		t.Errorf("Title = %q (body_json に埋め込まず別カラムから載せる)", built.Title)
 	}
 	if len(built.Items) == 0 {
 		t.Error("Items が空")
@@ -378,8 +378,8 @@ func TestQueryBodyAndKyou(t *testing.T) {
 }
 
 func TestConcurrentReadDuringBuild(t *testing.T) {
-	// 構築と読み取りを同じロックで直列化すると、初回構築のあいだ
-	// find_kyous が全部詰まって gkill のデッドラインで殺される。
+	// 構築と読み取りを同じロックで順番待ちにすると、初回構築のあいだ
+	// find_kyous が全部待たされて gkill のデッドラインで強制終了される。
 	// WAL + ロック分割の回帰テスト。
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageSources(t, "parent", "sub", "old", "index")

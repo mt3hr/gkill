@@ -38,7 +38,7 @@
                 </v-virtual-scroll>
                 <!-- 末尾の余白。右下の＋ボタン（下から60px・高さ50px）が最後の1件に重なって読めず押せないので、
                      最後まで送ったときにボタンの上まで持ち上がるようにする。renderless の v-virtual-scroll は
-                     この div を入れ物として使うので、行の後ろに置けばスクロールの量にだけ足される -->
+                     この div を外枠として使うので、行の後ろに置けばスクロールの量にだけ足される -->
                 <div class="kyou_list_view_bottom_spacer"></div>
             </div>
             <v-virtual-scroll v-if="query.is_image_only" :id="query.query_id.concat('_kyou_image_list_view')"
@@ -230,7 +230,7 @@ defineExpose({ scroll_to, scroll_to_kyou, scroll_to_time, set_loading, get_is_lo
 
 /* リスト内ではタグも折り返さず1行ellipsis表示にする。
    行は高さ固定でoverflow:hiddenなので、タグが2行になるとその分だけ本文が下へ押し出されて
-   切り落とされ、内容が読めなくなる。全文はKyou詳細ペイン / Kyouダイアログで読める */
+   表示されず、内容が読めなくなる。全文はKyou詳細ペイン / Kyouダイアログで読める */
 :deep(.kyou_attached_tags) {
     white-space: nowrap;
     overflow: hidden;

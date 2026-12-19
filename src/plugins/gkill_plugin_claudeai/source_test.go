@@ -7,10 +7,10 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// relevantProblems は設定画面に出す走査の問題を絞る:
+// relevantProblems は設定画面に出すスキャンの問題を絞る:
 //   - ZIP の中の ZIP・混在した書き出し・マッチしない指定は出さない（この形式では意味が無い）
 //   - 展開済みフォルダは、プラグイン自身のフォルダなら出さず、それ以外は文言を「ZIP ではない」に差し替える
-//   - それ以外（壊れた ZIP など）はそのまま
+//   - それ以外（破損した ZIP など）はそのまま
 func TestRelevantProblemsDropsNoiseAndRewritesExtractedFolder(t *testing.T) {
 	own := t.TempDir()
 	problems := []sdk.SourceProblem{
@@ -29,7 +29,7 @@ func TestRelevantProblemsDropsNoiseAndRewritesExtractedFolder(t *testing.T) {
 		t.Errorf("展開済みフォルダ = %+v, want 文言を差し替えたもの", kept[0])
 	}
 	if kept[1].Kind != sdk.ProblemBrokenArchive || kept[1].Message != "broken" {
-		t.Errorf("壊れた ZIP = %+v, want そのまま", kept[1])
+		t.Errorf("破損した ZIP = %+v, want そのまま", kept[1])
 	}
 	// pluginDir が空なら展開済みフォルダは全部残す（自分のフォルダを判定できない）
 	if got := relevantProblems("ja", problems, ""); len(got) != 3 {

@@ -52,7 +52,7 @@ const (
 	itemNotice    = "notice"    // 中断・コンテキスト圧縮などの短い通知
 	itemSpawn     = "spawn"     // サブエージェントの起動
 	itemQuestion  = "question"  // Codex から人間への質問(request_user_input)
-	itemTurn      = "turn"      // モデルが切り替わった印(描画はしない)
+	itemTurn      = "turn"      // モデルが切り替わったことを示す要素(描画はしない)
 	itemTaskDone  = "task_done" // ターンの所要時間(描画はしない)
 
 	// itemTurnStart はターンの始まり(task_started)。保存しない。
@@ -99,7 +99,7 @@ const (
 	completedPlan              = "plan" // 大小を無視して比べる
 )
 
-// extensionKindWebSearch は Extension のうち、ツール呼び出しとして拾う kind。
+// extensionKindWebSearch は Extension のうち、ツール呼び出しとして取り込む kind。
 // 0.151 以降は response_item/web_search_call が出ず、Web 検索はここにしか無い。
 const extensionKindWebSearch = "web.search"
 
@@ -194,7 +194,7 @@ type functionCallPayload struct {
 
 type customToolCallPayload struct {
 	Name   string `json:"name"`
-	Input  string `json:"input"` // 生の文字列(コードやパッチ)
+	Input  string `json:"input"` // 加工前の文字列(コードやパッチ)
 	CallID string `json:"call_id"`
 	ID     string `json:"id"`
 }
@@ -292,7 +292,7 @@ type threadItem struct {
 	lane string
 }
 
-// ideContext は人間の発言に付く前置き。本文から剥がして詳細ビューの折りたたみへ入れる。
+// ideContext は人間の発言に付く前置き。本文から取り除いて詳細ビューの折りたたみへ入れる。
 //
 // VSCode 拡張は開いているタブの一覧を、アプリ内ブラウザは表示中のページの情報を前置きにする。
 type ideContext struct {
@@ -323,7 +323,7 @@ type toolCall struct {
 	Agent   *subAgent `json:"agent,omitempty"`
 }
 
-// subAgent は親の応答に畳み込むサブエージェントの会話。
+// subAgent は親の応答にまとめるサブエージェントの会話。
 type subAgent struct {
 	ThreadID  string     `json:"thread_id"`
 	AgentPath string     `json:"agent_path"`

@@ -28,8 +28,8 @@ func isSingleConversationFile(name string) bool {
 //
 // **アーカイブ単位**で分割形式（conversations-NNN.json）を優先し、その ZIP に無ければ
 // 旧形式（conversations.json）を採る。全体で優先すると、旧形式の ZIP と分割形式の ZIP が
-// 同じフォルダに並んだとき旧形式の会話が丸ごと落ちる。
-// 返す順は Path 順（決定的。同じ会話 ID の同着は後勝ちになる）。
+// 同じフォルダに並んだとき旧形式の会話が丸ごと抜ける。
+// 返す順は Path 順（毎回同じ順。同じ会話 ID で新しさも同じなら後のほうを使う）。
 func findConversationEntries(set *sdk.SourceSet) []sdk.SourceEntry {
 	if set == nil {
 		return nil
@@ -119,11 +119,11 @@ func expectDelim(decoder *json.Decoder, want json.Delim) error {
 }
 
 // dedupeConversations は同じ会話 ID が複数のエントリ・ZIP にあるとき、update_time が
-// 新しい版を1つ残す。同じなら後（Path 順で後ろの ZIP）が勝つ。
-// メッセージは残した版のものだけになる（古い書き出しにしか無いメッセージは持ち越さない）。
+// 新しいバージョンを1つ残す。同じなら後（Path 順で後ろの ZIP）を使う。
+// メッセージは残したバージョンのものだけになる（古い書き出しにしか無いメッセージは持ち越さない）。
 // 一方にしか無い会話はそのまま残る（ID の和集合）。初出順を保ち、空 ID は触らない。
 //
-// これが「同じフォルダに新旧の書き出しが並んだとき、どう畳むか」の決定（ADR-0303 が要求）。
+// これが「同じフォルダに新旧の書き出しが並んだとき、どうまとめるか」の決定（ADR-0303 が要求）。
 func dedupeConversations(convs []chatGPTConversation) []chatGPTConversation {
 	indexByID := make(map[string]int, len(convs))
 	result := convs[:0]
@@ -145,7 +145,7 @@ func dedupeConversations(convs []chatGPTConversation) []chatGPTConversation {
 }
 
 // getMessages はMapping から create_time 昇順でメッセージを取り出す。
-// 実エクスポートには children フィールドが含まれないため、ツリー走査は行わず
+// 実エクスポートには children フィールドが含まれないため、ツリースキャンは行わず
 // タイムスタンプでソートする。
 func getMessages(conv *chatGPTConversation) []chatGPTMessage {
 	if conv.Mapping == nil {

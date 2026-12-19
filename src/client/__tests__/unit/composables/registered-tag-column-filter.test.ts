@@ -2,9 +2,9 @@
  * 「利用者がその場で作った新しいタグを、開いている列の検索条件へ足す」経路のテスト。
  *
  * 直している不具合は「タグを付けて追加した記録が、追加した直後に一覧から消える」。
- * 既定クエリが「絞らない」を tags の列挙として物質化するため、
- * タグが1つも無い時期に作られた列は tags = ["no tags"] で凍り、
- * タグの付いた記録が1件も通らなくなる（エラーも警告も出ない）。
+ * デフォルトクエリが「絞らない」を tags の具体的な一覧にして保存するため、
+ * タグが1つも無い時期に作られた列は tags = ["no tags"] に固定され、
+ * タグの付いた記録が1件も条件に一致しなくなる（エラーも警告も出ない）。
  *
  * 使ってよい情報は「そのタグがタグツリーに無かった」という決定可能な事実だけ。
  * 既知のタグは「利用者が意図的に外した」可能性があるので触らない。
@@ -46,10 +46,10 @@ describe('decide_new_tag_column_patch', () => {
         expect(decision).toEqual({ kind: 'skip', reason: 'tags_unused' })
     })
 
-    test('tags_and の列は触らない（"no tags" との積が空になり列が丸ごと消える）', () => {
+    test('tags_and の列は触らない（"no tags" との積が空になり列の記録がすべて消える）', () => {
         // AND は query.tags.every(...)。["no tags","新タグ"] は
-        //   新タグ付きの記録 → has_no_tags === false で落ちる
-        //   タグ無しの記録   → has_tag_name(新タグ) で落ちる
+        //   新タグ付きの記録 → has_no_tags === false で除外される
+        //   タグ無しの記録   → has_tag_name(新タグ) で除外される
         // となり必ず空になる
         const decision = decide_new_tag_column_patch(
             make_query({ query_id: 'a', tags: ['no tags'], tags_and: true }), ['新タグ'])
@@ -62,7 +62,7 @@ describe('decide_new_tag_column_patch', () => {
         expect(decision).toEqual({ kind: 'patch', tags: ['no tags', '新タグ'] })
     })
 
-    test('既に含まれていれば触らない（差分ゼロで空検索を投げない）', () => {
+    test('既に含まれていれば触らない（差分ゼロで無駄な検索をしない）', () => {
         const decision = decide_new_tag_column_patch(
             make_query({ query_id: 'a', tags: ['no tags', '新タグ'] }), ['新タグ'])
         expect(decision).toEqual({ kind: 'skip', reason: 'already_included' })
@@ -133,7 +133,7 @@ describe('useRegisteredTagColumnFilter', () => {
         patched_inside_suppression = []
     })
 
-    test('既知のタグでは列も backup も動かず、ビューへの知らせも無い', async () => {
+    test('既知のタグでは列も backup も動かず、ビューへの通知も無い', async () => {
         known_tag_names.add('既知タグ')
         const { onRegisteredTag } = build()
 
@@ -165,7 +165,7 @@ describe('useRegisteredTagColumnFilter', () => {
         expect(querys_backup.value[0].query_id).toBe('col1')
     })
 
-    test('1tickに3件来てもビューへの知らせは1回で、3タグとも入る', async () => {
+    test('1tickに3件来てもビューへの通知は1回で、3タグとも入る', async () => {
         const { onRegisteredTag } = build()
 
         onRegisteredTag(make_tag('A'))
@@ -181,7 +181,7 @@ describe('useRegisteredTagColumnFilter', () => {
         const { onRegisteredTag } = build()
 
         onRegisteredTag(make_tag('新タグ'))
-        // check_tag_update が先に着地してツリーへ足した状況を模す
+        // check_tag_update が先に終わってツリーへ足した状況を再現する
         known_tag_names.add('新タグ')
         await nextTick()
 
@@ -196,14 +196,14 @@ describe('useRegisteredTagColumnFilter', () => {
         expect(suppressed_depth).toBe(0)
     })
 
-    test('ビューへの知らせも同じ抑止の中で呼ぶ（focused_query の差し替えがサイドバー検索を誘発しないように）', async () => {
+    test('ビューへの通知も同じ抑止の中で呼ぶ（focused_query の差し替えがサイドバー検索を誘発しないように）', async () => {
         const { onRegisteredTag } = build()
         onRegisteredTag(make_tag('新タグ'))
         await nextTick()
         expect(patched_inside_suppression).toEqual([true])
     })
 
-    test('tags が null の列と tags_and の列は書き換えず、知らせにも含めない', async () => {
+    test('tags が null の列と tags_and の列は書き換えず、通知にも含めない', async () => {
         querys.value = [
             make_query({ query_id: 'null列', tags: null }),
             make_query({ query_id: 'and列', tags: ['no tags'], tags_and: true }),

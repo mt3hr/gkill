@@ -84,7 +84,7 @@ describe('useReKyouView 参照先の取得', () => {
         expect(target_kyou.value).not.toBeUndefined()
     })
 
-    test('参照先が同じなら引き直さない (仮想スクロールの行使い回し)', async () => {
+    test('参照先が同じなら取得し直さない (仮想スクロールの行使い回し)', async () => {
         const props = createProps()
         const { get_target_kyou } = useReKyouView({ props, emits: noop_emits })
 
@@ -96,8 +96,8 @@ describe('useReKyouView 参照先の取得', () => {
     })
 
     // 参照先にタグが付いても、ReKyou側のupdate_timeも参照先のupdate_timeも動かない。
-    // ローカルには「古くなった」を判定する材料が無いので、通知を受けて明示的に引き直すしかない
-    test('参照先の requested_reload_kyou を受けたら使い回しガードを越えて引き直す', async () => {
+    // ローカルには「古くなった」を判定する材料が無いので、通知を受けて明示的に取得し直すしかない
+    test('参照先の requested_reload_kyou を受けたら使い回しガードを越えて取得し直す', async () => {
         const props = createProps()
         const { crudRelayHandlers } = useReKyouView({ props, emits: noop_emits })
 
@@ -110,7 +110,7 @@ describe('useReKyouView 参照先の取得', () => {
         expect(props.gkill_api.get_kyou).toHaveBeenCalledTimes(2)
     })
 
-    test('別のKyouの requested_reload_kyou では引き直さない', async () => {
+    test('別のKyouの requested_reload_kyou では取得し直さない', async () => {
         const props = createProps()
         const { crudRelayHandlers } = useReKyouView({ props, emits: noop_emits })
 
@@ -121,7 +121,7 @@ describe('useReKyouView 参照先の取得', () => {
         expect(props.gkill_api.get_kyou).toHaveBeenCalledTimes(1)
     })
 
-    test('参照先の updated_kyou でも引き直す', async () => {
+    test('参照先の updated_kyou でも取得し直す', async () => {
         const props = createProps()
         const { crudRelayHandlers } = useReKyouView({ props, emits: noop_emits })
 
@@ -152,7 +152,7 @@ describe('useReKyouView 参照先が見つからないときのエラー', () =>
         expect(emits).toHaveBeenCalledWith('received_errors', expect.anything())
     })
 
-    test('APIがエラーを返したときも行では黙る', async () => {
+    test('APIがエラーを返したときも行ではエラーを表示しない', async () => {
         const emits = vi.fn() as unknown as KyouViewEmits
         useReKyouView({ props: createProps({ height: 91, errors: [{ error_message: 'ng' }] }), emits })
 

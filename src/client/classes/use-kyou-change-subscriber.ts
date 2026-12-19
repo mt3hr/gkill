@@ -5,16 +5,16 @@ import type { Kyou } from '@/classes/datas/kyou'
 import type { KyouChange, KyouChangeChannel, KyouChangeNotice } from '@/classes/kyou-change-bus'
 
 /**
- * 画面ごとの受け口。
+ * 画面ごとに通知を受け取る処理。
  *
  * **ここへ渡してよいのは emit を含まない適用関数だけ。**
- * 中継束（`crudRelayHandlers` 等）を渡すと、適用のたびに `emits(...)` が走って
- * ホストが再 publish し、通知が無限に往復する。
+ * 中継ハンドラ一式（`crudRelayHandlers` 等）を渡すと、適用のたびに `emits(...)` が走って
+ * ホストがもう一度通知を送り、通知のやり取りが無限に続く。
  */
 export interface KyouChangeSink {
-    /** 追加された Kyou を差し込む（局所挿入を持たない画面は再検索でよい） */
+    /** 追加された Kyou を挿入する（1件だけ挿入する処理を持たない画面は再検索でよい） */
     apply_registered: (kyou: Kyou, requested_at: number) => void
-    /** 1件を引き直す */
+    /** 1件を取り直す */
     apply_reload: (kyou: Kyou, requested_at: number) => void
     /** 一覧から取り除く */
     apply_deleted: (kyou: Kyou) => void
@@ -34,11 +34,11 @@ export interface KyouChangeSink {
 /**
  * 他のウィンドウで起きた変更を、この画面へ反映する。
  *
- * チャネルが `null`（＝単独ページ）なら購読も何も起きない。
+ * チャネルが `null`（＝単独ページ）なら監視は始まらず、何も起きない。
  * 単独ページの実行時挙動はこれを足しても1バイトも変わらない。
  */
 export function useKyouChangeSubscriber(channel: () => KyouChangeChannel | null, sink: KyouChangeSink): void {
-    // 自分のカーソル。**購読開始時点の最大 seq から始める**。
+    // 自分のカーソル。**監視を始めた時点の最大 seq から始める**。
     // 0 から始めると、後から開いたウィンドウが過去の変更を全部再生してしまう
     let consumed_seq = channel()?.bus.last_seq() ?? 0
 
@@ -59,7 +59,7 @@ export function useKyouChangeSubscriber(channel: () => KyouChangeChannel | null,
 /**
  * 1回ぶんのドレインを適用する。
  *
- * `reload_list` は**1回に畳む**。畳まないと、KFTL のフォールバック1回で
+ * `reload_list` は**1回にまとめる**。まとめないと、KFTL のフォールバック1回で
  * 開いている画面ぶんの全件検索が走る。
  */
 export function apply_notices(origin_id: string, sink: KyouChangeSink, notices: Array<KyouChangeNotice>): void {
@@ -68,7 +68,7 @@ export function apply_notices(origin_id: string, sink: KyouChangeSink, notices: 
     let needs_reload_list = false
     for (const notice of notices) {
         // 自分が出したものは受けない。受けると発生元が二重適用する
-        // （追加は insert_kyou_sorted の id 重複判定で救われるが、削除と引き直しは救われない）
+        // （追加は insert_kyou_sorted の id 重複判定で救われるが、削除と再取得は救われない）
         if (notice.origin_id === origin_id) {
             continue
         }
@@ -82,7 +82,7 @@ export function apply_notices(origin_id: string, sink: KyouChangeSink, notices: 
         }
         mine.push(notice)
     }
-    // **タグは reload_list の畳み込みより先に適用する。**
+    // **タグは reload_list をまとめて処理するより先に適用する。**
     // 条件を直す前に全件取り直しが走ると、旧条件のままなので記録が出ない
     if (new_tag_names.length !== 0) {
         sink.apply_registered_tag?.(new_tag_names)

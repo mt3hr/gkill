@@ -86,7 +86,7 @@ export function useConfirmReKyouView(options: {
             new_rekyou.update_user = props.application_config.user_id
 
             // 本体・タグを1つの tx に積んで commit_tx で確定する（全部書くか、何も書かないか）。
-            // tx 中の add_* は応答に Kyou もタグも載せられないので、実体は commit 後に引き直す
+            // tx 中の add_* は応答に Kyou もタグも載せられないので、実体は commit 後に取り直す
             await delete_gkill_kyou_cache(new_rekyou.id)
             const messages = new Array<GkillMessage>()
             let added_tags = new Array<Tag>()
@@ -115,13 +115,13 @@ export function useConfirmReKyouView(options: {
             }
             record_added_tag_history(props.gkill_api, tag_names)
 
-            // タグは registered_kyou より必ず先に上げる（commit 済みなので順序が崩れることはない）。
+            // タグは registered_kyou より必ず先に emit する（commit 済みなので順序が崩れることはない）。
             // 先に registered_kyou を emit すると、タグで絞り込んだ列が空のタグ列を見て「一致しない」と判定し、
             // エラーも出ないまま行が現れない
             added_tags.forEach(added_tag => emits('registered_tag', added_tag))
 
             // 他のadd系と同じく、作ったものを一覧へ反映させる。
-            // 列へは局所挿入されるので、Kyouが引けなかったときだけ引き直しへ落とす
+            // 列へは1件だけ挿入されるので、Kyouを取得できなかったときだけ一覧を取り直す
             const added_kyou = await fetch_committed_kyou(props.gkill_api, new_rekyou.id)
             if (added_kyou) {
                 emits('registered_kyou', added_kyou)

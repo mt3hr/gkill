@@ -59,8 +59,8 @@ export function useEditKCView(options: {
     /**
      * KCの中身か関連日時が変わっているか。
      *
-     * タグだけを足したときにこれが偽なら update_kc は呼ばない。
-     * 呼ぶと中身の同じ新しい版が1つ増えてしまう
+     * タグだけを足したときにこれが false なら update_kc は呼ばない。
+     * 呼ぶと中身の同じ新しいバージョンが1つ増えてしまう
      */
     function is_body_changed(): boolean {
         const kc = cloned_kyou.value.typed_kc
@@ -124,7 +124,7 @@ export function useEditKCView(options: {
 
             // 更新がなかったらエラーメッセージを出力する。
             // 関連日時もこの画面で編集できるので比較に含める（含めないと日時だけ変えても保存できない）。
-            // タグだけを足した/外したときもここで弾かれないよう、タグの変更も更新とみなす
+            // タグだけを足した/外したときもここで止められないよう、タグの変更も更新とみなす
             const has_tag_changes = kyou_tags_view.value?.has_pending_changes() ?? false
             if (!is_body_changed() && !has_tag_changes) {
                 const error = new GkillError()
@@ -173,13 +173,13 @@ export function useEditKCView(options: {
             }
 
             // 本体の更新とタグの変更を1つの tx に積んで commit_tx で確定する（全部書くか、何も書かないか）。
-            // tx 中の update_* は応答に Kyou もタグも載せられないので、実体は commit 後に引き直す
+            // tx 中の update_* は応答に Kyou もタグも載せられないので、実体は commit 後に取り直す
             const body_changed = is_body_changed()
             const messages = new Array<GkillMessage>()
-            // クロージャの中で代入するので、TS の制御フロー解析に潰されないよう入れ物に持つ
+            // クロージャの中で代入するので、TS の制御フロー解析で型を狭められないよう、オブジェクトに入れて持つ
             const staged: { tag_changes: ApplyTagChangesResult | null } = { tag_changes: null }
             const tx = await run_in_tx(props.gkill_api, async (tx_id) => {
-                // 中身が変わったときだけ更新リクエストを積む（変わっていないのに積むと中身の同じ新しい版が1つ増える）
+                // 中身が変わったときだけ更新リクエストを追加する（変わっていないのに追加すると中身の同じ新しいバージョンが1つ増える）
                 if (body_changed) {
                     const updated_kc = kc.clone()
                     updated_kc.title = title.value

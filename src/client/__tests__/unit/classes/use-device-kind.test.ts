@@ -43,11 +43,11 @@ describe('classify_device_kind', () => {
         ['非タッチのWindows Chrome', make_env({ ...with_fine_pointer, user_agent: ua.windows_chrome, max_touch_points: 0, screen_short_side: 1080 }), 'pc'],
         ['タッチ搭載Windowsノート', make_env({ ...with_fine_pointer, user_agent: ua.windows_chrome, max_touch_points: 10, screen_short_side: 1080 }), 'pc'],
         ['macOS Safari', make_env({ ...with_fine_pointer, user_agent: ua.mac_safari, max_touch_points: 0, screen_short_side: 1080 }), 'pc'],
-        ['Electron(デスクトップ版gkill)', make_env({ ...with_fine_pointer, user_agent: ua.electron, max_touch_points: 0, screen_short_side: 1080 }), 'pc'],
+        ['Electron(デスクトップ版 gkill)', make_env({ ...with_fine_pointer, user_agent: ua.electron, max_touch_points: 0, screen_short_side: 1080 }), 'pc'],
         ['iPad + トラックパッド', make_env({ ...with_fine_pointer, user_agent: ua.ipad_os17, max_touch_points: 5, screen_short_side: 820 }), 'pc'],
 
         // Step 3: タブレット
-        ['素のiPad(iPadOS 17のデスクトップUA)', make_env({ ...touch_only, user_agent: ua.ipad_os17, max_touch_points: 5, screen_short_side: 820 }), 'tablet'],
+        ['通常のiPad(iPadOS 17のデスクトップUA)', make_env({ ...touch_only, user_agent: ua.ipad_os17, max_touch_points: 5, screen_short_side: 820 }), 'tablet'],
         ['iPad(iOS 12のモバイルUA)', make_env({ ...touch_only, user_agent: ua.ipad_ios12, max_touch_points: 5, screen_short_side: 768 }), 'tablet'],
         ['Androidタブレット', make_env({ ...touch_only, user_agent: ua.android_tablet, max_touch_points: 10, screen_short_side: 800 }), 'tablet'],
         ['Androidタブレット(gkillアプリのWebView)', make_env({ ...touch_only, user_agent: ua.android_webview_tablet, max_touch_points: 10, screen_short_side: 800 }), 'tablet'],
@@ -153,7 +153,7 @@ describe('useDeviceKind', () => {
         const { useDeviceKind } = await import_fresh()
 
         const { device_kind, is_pc, is_tablet } = useDeviceKind()
-        // UAはjsdomの既定(Mozilla/5.0 ... jsdom/xx)なのでStep 4に落ちる
+        // UAはjsdomのデフォルト(Mozilla/5.0 ... jsdom/xx)なのでStep 4で判定される
         expect(is_pc.value).toBe(false)
 
         set_matches('(any-pointer: fine)', true)
@@ -174,7 +174,7 @@ describe('useDeviceKind', () => {
         expect(is_tablet.value).toBe(false)
         expect(is_smart_phone.value).toBe(false)
         // has_touch は device_kind とは独立した信号なので、matchMedia が無くても
-        // ontouchstart を見て答える（jsdom は ontouchstart を生やすので true）
+        // ontouchstart を見て答える（jsdom には ontouchstart があるので true）
         expect(has_touch.value).toBe('ontouchstart' in window)
     })
 })

@@ -17,7 +17,7 @@ import type { KFTLMiReKyouNextLineConstructor } from './kftl-mi-re-kyou-tag-stat
  * KFTLMiReKyouTagStatementLine が組み立てられるので、今までどおりMiReKyou自身にタグが付く。
  *
  * 次の行の決め方はブロックの中のままにする(呼び出し元から渡された generate_next を使う)。
- * 素の KFTLNoneStatementLine にすると「～～」が閉じる行ではなく
+ * 汎用の KFTLNoneStatementLine にすると「～～」が閉じる行ではなく
  * 新しいブロックの開始行として解釈され、ブロックを閉じられなくなる。
  */
 export class KFTLMiReKyouNoneStatementLine extends KFTLStatementLine {

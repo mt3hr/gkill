@@ -1,4 +1,4 @@
-// 編集前に読む: .claude/skills/gkill-client-kftl/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-client-kftl/SKILL.md（この領域で必ず守る条件の定義元）
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch, type Ref } from 'vue'
 import { i18n } from '@/i18n'
 import { GkillError } from '@/classes/api/gkill-error'
@@ -25,17 +25,17 @@ import { derive_kftl_tab_label, type KFTLEditorViewState, type KFTLTabState } fr
 import { build_error_message_relay } from '@/classes/kyou-view-relay'
 
 /**
- * textarea の id の接頭辞。
+ * textarea の id のプレフィックス。
  *
  * メモ帳ダイアログは複数枚開けるので、id を固定すると document 内で重複する。
  * 内部のロジックはもう id を引かない（テンプレート ref を使う）が、
  * 重複した id は Playwright の strict mode に引っかかる。
- * E2E は class の `.kftl_text_area` で掴むこと
+ * E2E は class の `.kftl_text_area` で要素を探すこと
  */
 export const KFTL_TEXT_AREA_ELEMENT_ID_PREFIX = "kftl_text_area"
 
 /**
- * サーバの KFTL が書いた1件（submit_kftl_text の created[] の写し）。
+ * サーバの KFTL が書いた1件（submit_kftl_text の created[] と同じ形）。
  * `updated` は新規作成ではなく既存レコードの更新（打刻の終了）。
  */
 export interface KFTLSavedRecord {
@@ -45,22 +45,22 @@ export interface KFTLSavedRecord {
 }
 
 /**
- * 打鍵が止まってから「おかしな行」の判定をサーバへ投げるまでの待ち時間。
+ * キー入力が止まってから「誤りのある行」の判定をサーバへ送るまでの待ち時間。
  *
- * 判定は Go の1実装だけが持つ（ADR-0507）ので、打鍵のたびに投げると1文字ごとに往復する。
+ * 判定は Go の1実装だけが持つ（ADR-0507）ので、キー入力のたびに送ると1文字ごとに通信が起きる。
  * 行ラベルは TS で即時に出るので、ピンクだけがこの分だけ遅れる。
  */
 export const KFTL_INVALID_LINE_DEBOUNCE_MS = 300
 
 /**
- * 「おかしな行」の行ラベルの文字色。背景は変えず、文字色だけを下地に合わせて選ぶ。
+ * 「誤りのある行」の行ラベルの文字色。背景は変えず、文字色だけを背景色に合わせて選ぶ。
  *
- * 下地は4通り: ライトテーマの白 / 帯の #f0f0f0、ダークテーマの暗い下地 / 帯の #C0C0C0。
- * 以前はどこでも `pink` で、ダークテーマの帯（明るい灰色）の上とライトテーマ全体では
+ * 背景色は4通り: ライトテーマの白 / 縞の #f0f0f0、ダークテーマの暗い背景 / 縞の #C0C0C0。
+ * 以前はどこでも `pink` で、ダークテーマの縞（明るい灰色）の上とライトテーマ全体では
  * コントラスト比が 1.2〜1.5 しかなく読めなかった。選んだ色の比（WCAG の式で計算）:
- * ライト #B00020 は白 7.3・帯 6.4、ダークの帯 #8B0000 は 5.5、ダークの暗い下地の pink（#FFC0CB）は 10.5。
- * 帯の色は下の `line_label_styles` の watch が決めている。そちらを変えたらこの表も見直すこと
- * （`kftl-submit-emits.test.ts`「おかしな行の文字色」が4通りの比を検査する）。
+ * ライト #B00020 は白 7.3・縞 6.4、ダークの縞 #8B0000 は 5.5、ダークの暗い背景の pink（#FFC0CB）は 10.5。
+ * 縞の色は下の `line_label_styles` の watch が決めている。そちらを変えたらこの表も見直すこと
+ * （`kftl-submit-emits.test.ts`「誤りのある行の文字色」が4通りの比を検査する）。
  */
 export function invalid_line_label_color(use_dark_theme: boolean, is_on_gray_band: boolean): string {
     if (!use_dark_theme) {
@@ -81,7 +81,7 @@ export function useKftlView(options: {
     const kftl_text_area = ref<HTMLTextAreaElement | null>(null)
     const kftl_line_label_wrap = ref<HTMLElement | null>(null)
 
-    // 複数枚のメモ帳ウィンドウで重複しないよう、インスタンスごとに採番する
+    // 複数枚のメモ帳ウィンドウで重複しないよう、インスタンスごとに ID を発行する
     const text_area_element_id = `${KFTL_TEXT_AREA_ELEMENT_ID_PREFIX}-${useId()}`
 
     // ── Confirm unknown mi board ──
@@ -107,7 +107,7 @@ export function useKftlView(options: {
     /**
      * 確認ダイアログをまたいで持ち越す送信対象タブ。
      *
-     * 送信は未知タグ確認・未知板名確認でいったん `do_submit` を抜けて応答を待つ。
+     * 送信は未知タグ確認・未知ボード名確認でいったん `do_submit` を抜けて応答を待つ。
      * gkill のフローティングダイアログは非モーダル（App.vue の `.gkill-float-scrim` が
      * `pointer-events: none`）なので、確認中でも背後のタブバーは押せてしまう。
      *
@@ -118,7 +118,7 @@ export function useKftlView(options: {
     const submit_target_tab_id: Ref<string | null> = ref(null)
 
     /**
-     * 送信が飛んでいる間だけ真。
+     * 送信中の間だけ真。
      *
      * タブ操作のロックに `is_requested_submit` は使えない ―― あれは
      * `application_config` の読み込みが終わるまで真なので、起動直後にタブを足せなくなる
@@ -134,12 +134,12 @@ export function useKftlView(options: {
     const line_label_width: Ref<number> = ref(0)
     const line_label_height: Ref<number> = ref(0)
 
-    // v-tabs の既定高さは48px。テンプレート側で :height に渡して、タイトル行に収める。
+    // v-tabs のデフォルト高さは48px。テンプレート側で :height に渡して、タイトル行に収める。
     // 測った値をフィードバックすると kftl-dialog.vue の ResizeObserver が縮小ループに入る
     const tab_bar_height = 40
     // タブ列はタイトル行に同居しているので、引くのはタイトル行のぶんだけ。
     // タブバー＋上下2pxずつの余白ちょうどにする ―― 大きくすると
-    // タイトルとテキストエリアのあいだに何も無い帯ができる。
+    // タイトルとテキストエリアのあいだに何も無い隙間ができる。
     // 実寸は kftl-view.vue の .kftl_title に CSS で固定してある（v-card-title に height prop は無い）
     const title_height = tab_bar_height + 4
     const action_height = 10
@@ -156,7 +156,7 @@ export function useKftlView(options: {
      * タグ確認が開いているか。
      *
      * 共有ダイアログ(ConfirmUnknownTagDialog)は自分で表示状態を持つので、
-     * こちらは「開いた」で立て、`closed` イベントで倒すだけの写し。
+     * こちらは「開いた」で true にし、`closed` イベントで false にするだけの値。
      * `unknown_tags` の空判定で代用してはいけない ―― ブラウザバックで閉じても
      * 空にならないので、タブ操作が永久にロックされる
      */
@@ -175,8 +175,8 @@ export function useKftlView(options: {
      * タブの切替・追加・クローズを止める条件。
      *
      * タグ確認が開いている間も止めるが、これは `is_confirm_unknown_tag_open` が
-     * ダイアログの `closed`（どの閉じ方でも1回だけ来る）で倒れるので固まらない。
-     * 板名確認はブラウザバックで閉じても `unknown_mi_boards` が空にならないため、
+     * ダイアログの `closed`（どの閉じ方でも1回だけ来る）で false に戻るので、操作できないままにはならない。
+     * ボード名確認はブラウザバックで閉じても `unknown_mi_boards` が空にならないため、
      * ロック条件に入れていない（入れると永久ロックになる）
      */
     const is_tab_locked = computed(() => is_submitting.value || is_confirm_unknown_tag_open.value)
@@ -222,11 +222,11 @@ export function useKftlView(options: {
     /**
      * 保存マーカーの増分を測る基準＝**本文が変わる直前**の本文。
      *
-     * `beforeinput` で控えて `input` で比べる。この2つの間には何も割り込めないので、
+     * `beforeinput` で覚えて `input` で比べる。この2つの間には何も割り込めないので、
      * 「利用者が打ったことで確定したマーカー行が増えたか」を順序に依存せず判定できる。
      *
      * **watch（本文の変化）で判定してはいけない。** 理由が2つある。
-     *   - `flush: 'post'` なので、1回のフラッシュ窓で本文が2回変わると中間の値を観測できない
+     *   - `flush: 'post'` なので、1回のフラッシュの間に本文が2回変わると中間の値を観測できない
      *   - DOMの仕様上、**同じ input イベントのリスナーとリスナーの間でマイクロタスクが走る**ので、
      *     Vue の post flush（＝この watch）が `@input` ハンドラより**先**に新しい本文を観測しうる。
      *     IMEで「変換の確定」と「改行」を続けて打つと必ずこの順序になり、
@@ -253,7 +253,7 @@ export function useKftlView(options: {
     }, { flush: 'post' })
 
     /**
-     * 消えたタブへの追随。
+     * 消えたタブへの対応。
      *
      * タブは共有なので、**別のウィンドウが閉じたり、保存でタブが閉じたり**すると、
      * このウィンドウが映していたタブが無くなる。放っておくと `text_area_content` が
@@ -272,10 +272,10 @@ export function useKftlView(options: {
         active_tab_id.value = new_tab_ids[Math.max(0, next_index)]
     })
 
-    // 不正行はサーバの判定が打鍵の後から着地するので、ラベルだけでなく不正行の変化でも塗り直す
+    // 不正行はサーバの判定がキー入力の後から届くので、ラベルだけでなく不正行の変化でも塗り直す
     // （ラベルだけを見ていると、ピンクは次にラベルが変わるまで出ない）。
-    // テーマも見る: 再読込の直後は設定が届く前（既定のライト）で塗られるので、見ないと
-    // ダークテーマでも帯と不正行がライト用の色のまま、次に打鍵するまで残る
+    // テーマも監視する: 再読込の直後は設定が届く前（デフォルトのライト）で塗られるので、監視しないと
+    // ダークテーマでも縞と不正行がライト用の色のまま、次にキーを入力するまで残る
     watch([line_label_datas, invalid_line_numbers, () => props.application_config.use_dark_theme], async () => {
         line_label_styles.value.splice(0)
         let prev_target_id = ""
@@ -353,7 +353,7 @@ export function useKftlView(options: {
      * 行ラベルの再生成。textarea の実寸を測るので DOM が要る。
      *
      * 世代トークンを持つのは、await を挟むあいだにタブが切り替わると
-     * 前のタブぶんのラベルが後から着地するため
+     * 前のタブぶんのラベルが後から届くため
      */
     let line_label_generation = 0
     async function update_line_labels(): Promise<void> {
@@ -403,12 +403,12 @@ export function useKftlView(options: {
     /**
      * 不正な行の洗い出し。DOM に依存しないので、textarea がまだ無くても動く。
      *
-     * 判定はサーバ（parse_kftl_text）なので、打鍵が止まってから
-     * `KFTL_INVALID_LINE_DEBOUNCE_MS` だけ待って1回だけ投げ、飛行中の前回は中断する。
+     * 判定はサーバ（parse_kftl_text）なので、キー入力が止まってから
+     * `KFTL_INVALID_LINE_DEBOUNCE_MS` だけ待って1回だけ送り、応答待ちの前回の要求は中断する。
      * 表示用の結果なので、通信に失敗したら前回の値をそのまま残す（オフラインで消えない）。
      *
      * 世代トークンを持つのは、await を挟むあいだにタブが切り替わると
-     * 前のタブぶんの結果が後から着地するため。送信の可否はこれを見ずに
+     * 前のタブぶんの結果が後から届くため。送信の可否はこれを見ずに
      * `do_submit` が送信対象タブの本文で改めて解析する
      */
     let invalid_line_generation = 0
@@ -452,7 +452,7 @@ export function useKftlView(options: {
         invalid_line_numbers.value = invalid_line_indexes_of(res)
     }
 
-    /** サーバの1始まりの行番号を、行ラベルの添字（0始まり）へ。行が分からない（0）ものは塗れないので落とす */
+    /** サーバの1始まりの行番号を、行ラベルの添字（0始まり）へ。行が分からない（0）ものは色を付けられないので除外する */
     function invalid_line_indexes_of(res: ParseKFTLTextResponse): Array<number> {
         const indexes = new Array<number>()
         for (const invalid_line of res.invalid_lines ?? []) {
@@ -485,7 +485,7 @@ export function useKftlView(options: {
         kftl_input_height.value = content_height
     }
 
-    // ── Editor view state（キャレットとスクロール。永続化はしない） ──
+    // ── Editor view state（キャレットとスクロール。保存はしない） ──
     function capture_editor_view_state(): void {
         const text_area_element = kftl_text_area.value
         if (text_area_element === null) {
@@ -543,7 +543,7 @@ export function useKftlView(options: {
         focus_active_tab_editor()
     }
 
-    /** 中身が残っているタブだけ確認を挟む。空のタブは黙って閉じる */
+    /** 中身が残っているタブだけ確認を出す。空のタブは確認なしで閉じる */
     function request_close_tab(tab_id: string): void {
         if (is_tab_locked.value) {
             return
@@ -572,7 +572,7 @@ export function useKftlView(options: {
     function close_tab(tab_id: string): void {
         capture_editor_view_state()
         editor_view_states.delete(tab_id)
-        // アクティブなタブを閉じたときの行き先は、下の「消えたタブへの追随」が決める
+        // アクティブなタブを閉じたときの行き先は、下の「消えたタブへの対応」が決める
         tabs_store.close_tab(tab_id)
         focus_active_tab_editor()
     }
@@ -608,7 +608,7 @@ export function useKftlView(options: {
         return text.replace("\n" + KFTL_ASCII_SAVE_CHARACTOR + "\n", "\n")
     }
 
-    /** textarea の `beforeinput`。本文が変わる**前**の値を控える */
+    /** textarea の `beforeinput`。本文が変わる**前**の値を覚える */
     function onTextAreaBeforeInput(): void {
         content_before_input = text_area_content.value
     }
@@ -626,16 +626,16 @@ export function useKftlView(options: {
      * 判定そのものはここ1箇所に閉じている。
      *
      * **「末尾がマーカーか」で見てはいけない。** watch は flush:'post' なので、
-     * 1回のフラッシュ窓の中で本文が2回変わると **1回しか呼ばれず、中間の値
+     * 1回のフラッシュの間に本文が2回変わると **1回しか呼ばれず、中間の値
      * (マーカーで終わっている本文)は一度も観測されない**。行数の多いタブでは
-     * 解析(`get_invalid_line_indexs` は行ごとに await)がメインスレッドを掴むので、
-     * その間に打たれたキーがまとめて着地して現実に起きる ―― これが
+     * 解析(`get_invalid_line_indexs` は行ごとに await)がメインスレッドを占有するので、
+     * その間に打たれたキーがまとめて届き、実際に起きる ―― これが
      * 「素早く入力すると \n！\n が反応しない」の正体。
-     * 末尾で見ていると、その窓では既に末尾がマーカーではないので黙って落ちる。
+     * 末尾で見ていると、そのときには既に末尾がマーカーではないので、エラーも出ずに検出できない。
      *
      * 代わりに「確定したマーカー行の数が前より増えたか」で見る。こうすると
-     *   - 1回のフラッシュ窓でマーカーの後ろまで打たれても拾える
-     *   - マーカーが1行目にあっても拾える(前後の改行を要求しないので)
+     *   - 1回のフラッシュの間にマーカーの後ろまで打たれても検出できる
+     *   - マーカーが1行目にあっても検出できる(前後の改行を要求しないので)
      *   - 既にマーカーが残っている本文を編集しただけでは増えないので再送信しない
      * が同時に成り立つ。
      *
@@ -676,14 +676,14 @@ export function useKftlView(options: {
         confirm_unknown_tag.close_confirm()
         is_confirm_unknown_tag_open.value = false
         submit_target_tab_id.value = null
-        // タグの確認を通しただけ。板名の確認はこの後の do_submit で改めて出る
+        // タグの確認を通しただけ。ボード名の確認はこの後の do_submit で改めて出る
         await do_submit(target_tab_id, true, false)
     }
 
     /**
      * 確認ダイアログが閉じた。保存・キャンセル・×・Escape・ブラウザバックのどれでも来る。
      *
-     * `cancel_submit` / `confirm_submit` も自分でロックを倒すので、これは
+     * `cancel_submit` / `confirm_submit` も自分でロックを解除するので、これは
      * **ブラウザバックのような明示の経路を通らない閉じ方**のための保険。
      * これが無いと `unknown_tags` の空判定と同じで、タブが二度と切り替えられなくなる。
      *
@@ -721,11 +721,11 @@ export function useKftlView(options: {
         // 同じタブを映しているもう1枚のウィンドウが送信中なら見送る。
         // フラグはビューごとなので、ウィンドウをまたいだ排他は共有ストアにしか置けない。
         //
-        // 掴む位置を間違えると壊れる:
-        //   - `is_requested_submit` のガードより前に掴むと、上の return が finally を通らず
-        //     掴んだままになり、そのタブが全ウィンドウで永久に保存できなくなる
-        //   - try の中で掴むと、掴めなかった側も finally を通るので
-        //     **勝ったウィンドウの分を解放**してしまい、排他が無意味になる
+        // 使用中にする位置を間違えると正しく動かない:
+        //   - `is_requested_submit` のガードより前で使用中にすると、上の return が finally を通らず
+        //     使用中のままになり、そのタブが全ウィンドウで永久に保存できなくなる
+        //   - try の中で使用中にすると、使用中にできなかった側も finally を通るので
+        //     **使用中にできたウィンドウの分を解放**してしまい、排他が無意味になる
         if (!tabs_store.try_begin_submit(target_tab_id)) {
             return
         }
@@ -737,19 +737,19 @@ export function useKftlView(options: {
         try {
             // 確認ダイアログが開いている隙に別のウィンドウが同じタブを保存して閉じていると、
             // ここへ来た時点でタブが無い。get_tab_content は "" を返すので、サーバへ送ると
-            // 「内容がないメモ」のエラー（ADR-0508）が出てしまう。閉じたタブは黙って見送る。
+            // 「内容がないメモ」のエラー（ADR-0508）が出てしまう。閉じたタブはエラーを出さずに処理をやめる。
             // **claim（try_begin_submit）の後・try の中**に置く —— 前に置くと return が finally を通らず永久ロック
             if (!tabs_store.has_tab(target_tab_id)) {
                 return
             }
             // 表示用の invalid_line_numbers はアクティブなタブのもので、しかも await をまたいで
-            // 遅れて着地する。送信の可否は送信対象タブの本文をサーバに改めて解析させて判定する。
-            // 解析は送信と同じ prepareRequests を通るので、ここで通れば送信で弾かれない
+            // 遅れて届く。送信の可否は送信対象タブの本文をサーバに改めて解析させて判定する。
+            // 解析は送信と同じ prepareRequests を通るので、ここで通れば送信でも拒否されない
             let parsed: ParseKFTLTextResponse
             try {
                 parsed = await parse_kftl_text(get_submitting_content())
             } catch (e: unknown) {
-                // 通信失敗（オフライン等）。握り潰すと1件も保存されないまま成功に見えるので、本文を残してエラーにする
+                // 通信失敗（オフライン等）。何も出さないと1件も保存されないまま成功に見えるので、本文を残してエラーにする
                 const error = new GkillError()
                 error.error_code = GkillErrorCodes.kftl_has_invalid_line
                 error.error_message = e instanceof Error ? e.message : i18n.global.t("KFTL_FOUND_INVALID_LINE_MESSAGE")
@@ -791,8 +791,8 @@ export function useKftlView(options: {
                 }
             }
 
-            // まだ実在しない板名を検出したら、送信前に確認を取る。
-            // 板名行は自由入力なので、打ち間違いがそのまま新しい板になってしまう。
+            // まだ実在しないボード名を検出したら、送信前に確認を取る。
+            // ボード名行は自由入力なので、打ち間違いがそのまま新しいボードになってしまう。
             // タグの確認を通した後に改めてここへ来る（確認は1つずつ順に出す）
             if (!skip_unknown_mi_board_check) {
                 const not_found_boards = confirm_unknown_mi_board.collect_unknown_mi_boards([...(parsed.mi_board_names ?? [])])
@@ -832,28 +832,28 @@ export function useKftlView(options: {
             message.message_code = GkillMessageCodes.saved_kftls
             message.message = i18n.global.t("SAVED_MESSAGE")
             emits('received_messages', [message])
-            // 「、、」でずれた関連時刻を実行中画面へ渡す。板・タグツリーの取り直しもこの合図で走るので、
-            // 引き直し（下）を待たずに出す。値は応答の created[].related_time から取る
+            // 「、、」でずれた関連時刻を実行中画面へ渡す。ボード・タグツリーの取り直しもこの通知で実行されるので、
+            // 再取得（下）を待たずに出す。値は応答の created[].related_time から取る
             emits('saved_kyou_by_kftl', last_added_request_time_of(saved_records))
             // 付けたタグを記録ごとにタグ履歴（追加画面のタグ欄の候補）へ積む。追加画面と同じく
             // 保存が確定してから（積んでから失敗すると履歴だけが動く）。組は記録の登録順なので、
-            // 最後に書いた記録の組が履歴の先頭になる
+            // 最後に書いた記録のまとまりが履歴の先頭になる
             for (const tag_group of parsed.tag_groups ?? []) {
                 record_added_tag_history(props.gkill_api, tag_group)
             }
-            // 保存はサーバで完了している。この先は一覧へ知らせるための引き直しだけなので、
+            // 保存はサーバで完了している。この先は一覧へ知らせるための再取得だけなので、
             // 入力欄と各ボタンをreadonly/disabledのまま待たせない
-            // （引き直しはKyouの件数ぶん往復するので、待たせると体感で数秒固まる）
+            // （再取得はKyouの件数ぶん通信するので、待つと数秒止まったように感じる）
             is_requested_submit.value = false
             is_submitting.value = false
             await emit_saved_kyous(saved_records)
         } finally {
-            // 解放点はここ1箇所だけ。タグ確認・板名確認で抜ける return もここを通るので
-            // 確認待ちの間は手放され、confirm_submit / confirm_mi_board_submit からの
+            // 解放するのはここ1箇所だけ。タグ確認・ボード名確認で抜ける return もここを通るので
+            // 確認待ちの間は解放され、confirm_submit / confirm_mi_board_submit からの
             // 再入で取り直す（**持ち越すと再入で自己デッドロックする**）。
             // 確認が開いている隙に別ウィンドウが同じタブを送れるが、そのときは本文から
             // 保存マーカーが除去済みで、後続の確認は消えたタブを対象にするため
-            // try の先頭の has_tab で見送る（消えたタブの "" を送ると空メモのエラーになる）
+            // try の先頭の has_tab で処理をやめる（消えたタブの "" を送ると空メモのエラーになる）
             tabs_store.end_submit(target_tab_id)
             is_requested_submit.value = false
             is_submitting.value = false
@@ -862,7 +862,7 @@ export function useKftlView(options: {
 
     /**
      * 「、、」でずれた分を PlayingTimeIs にわたすための時刻。
-     * 書いた記録の関連時刻の最大値と「今」の大きい方（リロード時刻より大きければその値で TimeIs を引き直す）
+     * 書いた記録の関連時刻の最大値と「今」の大きい方（リロード時刻より大きければその値で TimeIs を取り直す）
      */
     function last_added_request_time_of(results: ReadonlyArray<KFTLSavedRecord>): Date {
         let last_added_request_time = new Date(Date.now())
@@ -875,10 +875,10 @@ export function useKftlView(options: {
     }
 
     /**
-     * 保存後に、作った / 更新した Kyou を引き直して上げる。
+     * 保存後に、作った / 更新した Kyou を取り直して上げる。
      *
-     * サーバの submit_kftl_text は created[] に id と関連時刻しか返さない（実体は引き直す）。
-     * ServiceWorkerのPOSTキャッシュが古い応答を掴んでいることがあるので、引く前にそのidのキャッシュを捨てる。
+     * サーバの submit_kftl_text は created[] に id と関連時刻しか返さない（記録の中身は取り直す）。
+     * ServiceWorkerのPOSTキャッシュが古い応答を保持していることがあるので、引く前にそのidのキャッシュを捨てる。
      *
      * 他のAdd系ダイアログと同じく registered_kyou で上げるので、
      * rykv / mi / dashboard 側は KFTL 専用の分岐を持たなくてよい。
@@ -902,7 +902,7 @@ export function useKftlView(options: {
                 emits('registered_kyou', kyou)
             }
         }
-        // 1件も引けなかったときだけ、従来どおりリスト全体の引き直しへ落とす
+        // 1件も取得できなかったときだけ、従来どおりリスト全体を取り直す
         if (!is_emitted) {
             emits('requested_reload_list')
         }
@@ -930,10 +930,10 @@ export function useKftlView(options: {
         //
         // `user_input_tab_id` を立てて watch に任せてはいけない ―― watch は
         // `new_value === old_value` で早期returnするので、貼る前のタブの本文が
-        // テンプレートと同一文字列だと黙って発火しない（タブ化する前も同じ理由で取りこぼしていた）。
+        // テンプレートと同一文字列だと発火しない（タブ化する前も同じ理由で取りこぼしていた）。
         // また watch は flush: 'post' かつ await を挟むので、判定までにタブを切り替えられると
-        // 「印のタブ == アクティブタブ」が偽になって、これも黙って発火しない。
-        // ここは add_tab / active_tab_id 代入が同期で済んでいるので、直接呼べば窓が開かない
+        // 「記録しておいたタブ == アクティブタブ」が false になって、これも発火しない。
+        // ここは add_tab / active_tab_id 代入が同期で済んでいるので、直接呼べばこの間の変化が入り込まない
         return maybe_submit_by_save_marker(text_area_content.value, content_before_paste)
     }
 

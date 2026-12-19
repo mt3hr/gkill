@@ -5,7 +5,7 @@ import { loginAsAdmin } from './helpers'
 import { makeUniqueLabel, navigateToRykv, searchByKeyword, searchFromSidebar, submitKftlText } from './crud-helpers'
 
 /**
- * 保存した検索条件のワードが効くこと。
+ * 保存した検索条件のワードが検索に使われること。
  *
  * 入力した語は、保存した条件では keywords（入力した文字のまま）にだけ入っている。語へ分けるのを忘れると、
  * エラーも出ずに「ワードの条件なし」で検索される（共有では、見えていなかった記録まで公開される）。

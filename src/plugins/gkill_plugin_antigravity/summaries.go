@@ -17,7 +17,7 @@ import (
 // 読めなくても取り込みは続ける(呼び出し側が警告だけ出す)。
 //
 // 読み取り専用で開き、fts5 の仮想テーブル(conversations_fts)には触らない。
-// 本家は WAL を使っているので、同期で写したファイルには直近の数件が載っていないことがある
+// 本家は WAL を使っているので、同期でコピーしたファイルには直近の数件が載っていないことがある
 // —— そのときタイトルは最初の発言の冒頭で代用する(loader.go)。
 func readConversationSummaries(filePath string) (map[string]conversationMeta, error) {
 	rows, err := readConversationSummaryRows(filePath)
@@ -39,7 +39,7 @@ type summaryRow struct {
 	WorkspaceURIs  string
 }
 
-// readConversationSummaryRows は conversation_summaries の行を読む（会話 ID が空の行は落とす）。
+// readConversationSummaryRows は conversation_summaries の行を読む（会話 ID が空の行は除外する）。
 func readConversationSummaryRows(filePath string) ([]summaryRow, error) {
 	// immutable=1 は使わない(WAL の残りを読めなくなる)。mode=ro で開く。
 	db, err := sql.Open("sqlite", sdk.SQLiteFileURI(filepath2uri(filePath))+"?mode=ro&_pragma=busy_timeout(3000)")
@@ -69,11 +69,11 @@ FROM conversation_summaries`)
 	return result, rows.Err()
 }
 
-// mergeConversationSummaries は conversation_summaries.db の行を保管先の写しへ合わせ込む（sdk.ArchiveMerge）。
+// mergeConversationSummaries は conversation_summaries.db の行を保管先のコピーへ反映する（sdk.ArchiveMerge）。
 //
-// 写しは読む3列だけの小さな DB（全文検索の仮想テーブルなどは写さない）。値が変わった行だけを書き、
-// 元から消えた行は写しに残す。readConversationSummaries はこの写しもそのまま読める。
-// 1つのトランザクションで書くので、常駐ビルダと generate_plugin_cache が同時に合わせ込んでも壊れない。
+// コピーは読む3列だけの小さな DB（全文検索の仮想テーブルなどはコピーしない）。値が変わった行だけを書き、
+// 元から消えた行はコピーに残す。readConversationSummaries はこのコピーもそのまま読める。
+// 1つのトランザクションで書くので、常駐ビルダと generate_plugin_cache が同時に反映してもファイルは破損しない。
 func mergeConversationSummaries(src string, archived string) (bool, error) {
 	rows, err := readConversationSummaryRows(src)
 	if err != nil {
@@ -130,7 +130,7 @@ func filepath2uri(filePath string) string {
 
 // projectNameOf は workspace_uris(JSON配列の文字列)からプロジェクト名を作る。
 //
-// 中身は ["file:///c:/path/to/repo"] で、パーセントエンコードされている版もある。
+// 中身は ["file:///c:/path/to/repo"] で、パーセントエンコードされているバージョンもある。
 // 開いているフォルダの名前だけをチップに出す(絶対パスは端末固有なので出さない)。
 // プロジェクトに属さない会話では空文字や空配列になる。
 func projectNameOf(workspaceURIs string) string {

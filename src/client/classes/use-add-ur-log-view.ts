@@ -140,7 +140,7 @@ export function useAddURLogView(options: {
 
             // 本体・タグ（・通知）を1つの tx に積んで commit_tx で確定する。commit は1つの SQLite
             // トランザクションなので「全部書くか、何も書かないか」になる。tx 中の add_* は応答に
-            // Kyou もタグも載せられない（一時リポジトリにしか無い）ので、実体は commit 後に引き直す
+            // Kyou もタグも載せられない（一時リポジトリにしか無い）ので、実体は commit 後に取り直す
             await delete_gkill_kyou_cache(new_urlog.id)
             const messages = new Array<GkillMessage>()
             let added_tags = new Array<Tag>()
@@ -169,13 +169,13 @@ export function useAddURLogView(options: {
             }
             record_added_tag_history(props.gkill_api, tag_names)
 
-            // タグは registered_kyou より必ず先に上げる（commit 済みなので順序が崩れることはない）。
+            // タグは registered_kyou より必ず先に emit する（commit 済みなので順序が崩れることはない）。
             // 先に registered_kyou を emit すると、タグで絞り込んだ列が空のタグ列を見て「一致しない」と判定し、
             // エラーも出ないまま行が現れない
             added_tags.forEach(added_tag => emits('registered_tag', added_tag))
 
-            // 追加した記録は列へ局所挿入されるので、リスト全体の引き直しは要求しない。
-            // Kyouが引けなかったときだけ、従来どおり引き直しへ落とす
+            // 追加した記録は列へ1件だけ挿入されるので、リスト全体の再取得は要求しない。
+            // Kyouを取得できなかったときだけ、従来どおり一覧を取り直す
             const added_kyou = await fetch_committed_kyou(props.gkill_api, new_urlog.id)
             if (added_kyou) {
                 emits('registered_kyou', added_kyou)

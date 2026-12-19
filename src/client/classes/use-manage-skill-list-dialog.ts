@@ -89,7 +89,7 @@ export function useManageSkillListDialog(options: {
         save_as(base64_to_blob(res.zip_base64, "application/zip"), res.file_name || skill.name + ".zip")
     }
 
-    // アップロードの1段目。選んだファイルを読んで dry_run で送り、何が起きるかを確認ダイアログに出す。
+    // アップロードの1回目の要求。選んだファイルを読んで dry_run で送り、何が起きるかを確認ダイアログに出す。
     async function onSelectedUploadFile(event: Event): Promise<void> {
         const input = event.target as HTMLInputElement | null
         const file = input?.files?.[0] ?? null
@@ -121,7 +121,7 @@ export function useManageSkillListDialog(options: {
         }
     }
 
-    // アップロードの2段目。確認で「適用」が押されたら、同じ中身で置き換える。
+    // アップロードの2回目の要求。確認で「適用」が押されたら、同じ中身で置き換える。
     async function apply_upload_skill(): Promise<void> {
         const zip_base64 = pending_zip_base64.value
         pending_zip_base64.value = ""

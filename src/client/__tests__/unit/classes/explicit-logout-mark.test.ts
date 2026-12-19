@@ -1,8 +1,8 @@
 /**
- * 「明示的にログアウトした」印と、同じ PC の自動ログイン（ADR-0715）。
+ * 「明示的にログアウトした」ことを示すフラグと、同じ PC の自動ログイン（ADR-0715）。
  *
- * 印が無いと、ログアウトした直後にログイン画面がまた自動でログインし、ログアウトが効かない
- * （管理者など別の利用者へ切り替えられない）。印は clear_browser_datas でも消えてはいけない ——
+ * フラグが無いと、ログアウトした直後にログイン画面がまた自動でログインし、ログアウトした状態にならない
+ * （管理者など別の利用者へ切り替えられない）。フラグは clear_browser_datas でも消えてはいけない ——
  * ログアウト後にブックマークから開くと check_auth が clear_browser_datas を呼ぶので、消えると自動ログインしてしまう。
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -45,7 +45,7 @@ import { useLoginView } from '@/classes/use-login-view'
 
 const flush = () => new Promise<void>((r) => setTimeout(r, 0))
 
-describe('明示的にログアウトした印', () => {
+describe('明示的にログアウトしたことを示すフラグ', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => localStorage.clear())
 
@@ -58,7 +58,7 @@ describe('明示的にログアウトした印', () => {
     expect(has_explicit_logout_mark()).toBe(false)
   })
 
-  test('clear_browser_datas はほかの localStorage を消しても、印だけは残す', async () => {
+  test('clear_browser_datas はほかの localStorage を消しても、フラグだけは残す', async () => {
     mark_explicit_logout()
     localStorage.setItem('some_other_key', 'x')
     await GkillAPI.get_instance().clear_browser_datas()
@@ -66,15 +66,15 @@ describe('明示的にログアウトした印', () => {
     expect(has_explicit_logout_mark()).toBe(true)
   })
 
-  test('印が無ければ clear_browser_datas は印を作らない', async () => {
+  test('フラグが無ければ clear_browser_datas はフラグを作らない', async () => {
     await GkillAPI.get_instance().clear_browser_datas()
     expect(has_explicit_logout_mark()).toBe(false)
   })
 })
 
-// ログアウトを呼ぶ製品コードはすべて、後片付けのあとに印を書くこと（ソース走査）。
+// ログアウトを呼ぶ製品コードはすべて、後片付けのあとにフラグを書くこと（ソーススキャン）。
 // ログアウトの経路を足して書き忘れると、その画面からのログアウトだけ自動ログインで打ち消される。
-describe('ログアウトの経路はすべて印を書く', () => {
+describe('ログアウトの経路はすべてフラグを書く', () => {
   const clientRoot = resolve(__dirname, '../../..')
   const files: Array<string> = []
   const walk = (dir: string) => {
@@ -89,7 +89,7 @@ describe('ログアウトの経路はすべて印を書く', () => {
   walk(join(clientRoot, 'pages'))
   const callers = files.filter((file) => /\.logout\(/.test(readFileSync(file, 'utf-8')))
 
-  test('ログアウトを呼ぶ経路が見つかる（走査の起点がずれていない）', () => {
+  test('ログアウトを呼ぶ経路が見つかる（スキャンの起点がずれていない）', () => {
     expect(callers.length).toBeGreaterThanOrEqual(3)
   })
   test.each(callers.map((file) => [file.slice(clientRoot.length + 1)]))('%s', (file) => {
@@ -119,7 +119,7 @@ describe('同じ PC の自動ログイン', () => {
     return emits
   }
 
-  test('印が無ければ問い合わせ、セッションが返れば成功として渡す', async () => {
+  test('フラグが無ければ問い合わせ、セッションが返れば成功として渡す', async () => {
     const api = makeApi('session-from-server')
     const emits = mount(api)
     await flush()
@@ -146,7 +146,7 @@ describe('同じ PC の自動ログイン', () => {
 })
 
 // 問い合わせ中は入力欄とボタンを止めて「ログインしています…」を出す（login-view.vue が is_logging_in を見る）。
-// 自動ログインの問い合わせの間に入力欄が使える状態で出ると、手で打ち始めた途端に画面が移る
+// 自動ログインの問い合わせの間に入力欄が使える状態で出ると、手動で打ち始めた途端に画面が移る
 describe('ログインの問い合わせ中の表示', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => localStorage.clear())
@@ -194,14 +194,14 @@ describe('ログインの問い合わせ中の表示', () => {
     expect(view.user_id.value).toBe('')
   })
 
-  test('自動ログインの対象がいなければ倒す（手で入れるようにする）', async () => {
+  test('自動ログインの対象がいなければ自動ログイン中の表示をやめる（手動で入れるようにする）', async () => {
     const api = makeApi(Promise.resolve({ messages: [], errors: [], session_id: '', user_id: '' }))
     const { view } = mountView(api)
     await flush()
     expect(view.is_logging_in.value).toBe(false)
   })
 
-  test('自動ログインが断られたり通信に失敗したりしても倒す', async () => {
+  test('自動ログインが断られたり通信に失敗したりしても自動ログイン中の表示をやめる', async () => {
     const refused = mountView(makeApi(Promise.resolve({ messages: [], errors: [{ error_code: 'ERR000001' }], session_id: '', user_id: '' })))
     const failed = mountView(makeApi(Promise.reject(new Error('network'))))
     await flush()
@@ -217,7 +217,7 @@ describe('ログインの問い合わせ中の表示', () => {
     expect(view.is_logging_in.value).toBe(false)
   })
 
-  test('問い合わせ中は手のログインを重ねて送らない', async () => {
+  test('問い合わせ中は手動のログインを重ねて送らない', async () => {
     const api = makeApi(new Promise(() => {}))
     const { view } = mountView(api)
     expect(view.is_logging_in.value).toBe(true)

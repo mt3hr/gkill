@@ -1,5 +1,5 @@
 /**
- * export-i18n（出力 HTML の中のロケール）。出力 HTML は通信をしないので、ja 以外のメッセージは焼き込みから読む。
+ * export-i18n（出力 HTML の中のロケール）。出力 HTML は通信をしないので、ja 以外のメッセージは埋め込みから読む。
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import { i18n, apply_baked_locale, set_locale, is_supported_locale } from '@/export-i18n'

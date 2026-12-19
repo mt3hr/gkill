@@ -139,11 +139,11 @@ defineExpose({ get_selected_items, handle_move_struct_obj, get_foldable_struct, 
      * touch-action: none にしてはいけない。gkillはネイティブHTML5 D&Dしか使っておらず
      * （タッチからはdragstartが発火しない）、none にすると
      * ①タッチPCでツリーを指で縦スクロールできなくなり、
-     * ②スクロール時にpointercancelが飛ばなくなるので、スクロールしようとしただけで
+     * ②スクロール時にpointercancelが発生しなくなるので、スクロールしようとしただけで
      * v-long-pressが確定してコンテキストメニューが開く（long-press.tsはpointercancelで
      * タイマーをクリアする設計）。
      * manipulation ならスクロールとピンチズームを残しつつ、
-     * ダブルタップズーム待ちだけを落とせる。
+     * ダブルタップズーム待ちだけを無くせる。
      */
     touch-action: manipulation;
 }

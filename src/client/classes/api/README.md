@@ -16,7 +16,7 @@ api/
 ├── gkill-error.ts                        # エラー型
 ├── gkill-message.ts                      # メッセージ型
 ├── hydrate.ts                            # 生JSON→クラスインスタンスの詰め替え
-├── drop-type-foldable-struct.ts          # ドロップ型折り畳み構造体
+├── drop-type-foldable-struct.ts          # ドロップ型折りたたみ構造体
 ├── file-data.ts                          # ファイルデータ型
 ├── generate-get-playing-timeis-kyous-query.ts  # Playing TimeIs クエリ生成
 ├── yield-to-main.ts                      # 大きな応答の詰め替え中にメインスレッドへ制御を返す
@@ -35,7 +35,7 @@ api/
 | `gkill-error.ts` | `GkillError` 型定義 |
 | `gkill-message.ts` | `GkillMessage` 型定義 |
 | `hydrate.ts` | `hydrate()` / `hydrate_all()` — API から返る生 JSON をクラスインスタンスへ詰め替えるヘルパー |
-| `drop-type-foldable-struct.ts` | ドラッグ&ドロップ時のデータ型折り畳み構造体 |
+| `drop-type-foldable-struct.ts` | ドラッグ&ドロップ時のデータ型折りたたみ構造体 |
 | `file-data.ts` | `FileData` 型（アップロードファイル情報） |
 | `generate-get-playing-timeis-kyous-query.ts` | 稼働中 TimeIs の Kyou 取得クエリ生成ユーティリティ（実体は `find_query/generate-playing-timeis-query.ts` へ委譲） |
 | `yield-to-main.ts` | 大きな応答の詰め替え中にメインスレッドへ制御を返す（数十万件応答の描画ブロック対策） |
@@ -49,11 +49,11 @@ api/
 | ファイル | 説明 |
 |---------|------|
 | `find-kyou-query.ts` | `FindKyouQuery` — 検索条件（キーワード、日付範囲、タグ等） |
-| `generate-playing-timeis-query.ts` | `generate_playing_timeis_query()` — playing検索クエリの共通生成（カスタム検索条件の適用と未設定時の既定動作。GkillAPI 非依存の純関数） |
+| `generate-playing-timeis-query.ts` | `generate_playing_timeis_query()` — playing検索クエリの共通の生成処理（カスタム検索条件の適用と未設定時のデフォルト動作。GkillAPI 非依存の純関数） |
 | `mi-check-state.ts` | Mi チェック状態 enum |
 | `mi-sort-type.ts` | Mi ソート順 enum |
 | `week-of-days.ts` | 曜日フィルタ enum |
-| `collect-inited-tag-names.ts` | `collect_inited_tag_names()` — タグツリーから「初期チェックあり」のタグ名を集める（フォルダは除く。フォルダ名は実在するタグではなく、混ぜると AND 検索が必ず0件になる）。既定クエリの生成と TimeIs タグツリーの null フォールバックが共用 |
+| `collect-inited-tag-names.ts` | `collect_inited_tag_names()` — タグツリーから「初期チェックあり」のタグ名を集める（フォルダは除く。フォルダ名は実在するタグではなく、混ぜると AND 検索が必ず0件になる）。デフォルトクエリの生成と TimeIs タグツリーの null フォールバックが共用 |
 | `normalize-legacy-find-kyou-query-json.ts` | 旧形式（`use_*` フラグ入り）の `FindKyouQuery` JSON を null 判定の新形式へ正規化。localStorage の保存クエリと Service Worker に残った古い `application_config` 応答はクライアント側にしか無いので、parse 境界で必ず通す。Go の `find_query_legacy_json.go`・MCP の `constants.go` と3実装で揃える（gkill-find-query スキル） |
 
 ### `message/`（3ファイル）— エラー/メッセージ型
@@ -62,7 +62,7 @@ api/
 |---------|------|
 | `gkill_error.ts` | エラーコード定義 |
 | `gkill_message.ts` | メッセージコード定義 |
-| `error-hints.ts` | サーバの `error_kind` / `reason`（機械語トークン）→ ヒント文（何をすれば直るか）の i18n キー。reason 優先。語彙は Go 側 `error_kind.go` / `error_reason.go` が正本 |
+| `error-hints.ts` | サーバの `error_kind` / `reason`（プログラム用の識別文字列）→ ヒント文（何をすれば直るか）の i18n キー。reason 優先。語彙は Go 側 `error_kind.go` / `error_reason.go` が定義元 |
 
 ### `req_res/`（194ファイル）— Request/Response 型
 
@@ -149,7 +149,7 @@ api/
 - `commit-tx-request.ts` / `commit-tx-response.ts`
 - `discard-tx-request.ts` / `discard-tx-response.ts`
 - `submit-kftl-text-request.ts` / `submit-kftl-text-response.ts`（メモ帳の送信。解釈と書き込みはサーバ。ADR-0507）
-- `parse-kftl-text-request.ts` / `parse-kftl-text-response.ts`（メモ帳の解析だけ。おかしな行・付くタグ・板名）
+- `parse-kftl-text-request.ts` / `parse-kftl-text-response.ts`（メモ帳の解析だけ。誤りのある行・付くタグ・ボード名）
 - `delete-share-kyou-list-infos-request.ts` / `delete-share-kyou-list-infos-response.ts`
 - `generate-tls-file-request.ts` / `generate-tls-file-response.ts`
 - `open-directory-request.ts` / `open-directory-response.ts`
@@ -164,7 +164,7 @@ api/
 - `get-skill-list-request.ts` / `get-skill-list-response.ts`（`SkillInfo`）
 - `get-skill-request.ts` / `get-skill-response.ts`（`SkillDetail` / `SkillFileInfo` / `SkillFileContent`）
 - `download-skill-request.ts` / `download-skill-response.ts`
-- `upload-skill-request.ts` / `upload-skill-response.ts`（`SkillReplacePlan`。`dry_run` で確認の1段目。`zip_base64` には md 単体も入り、そのときは `manifest_only` が立つ）
+- `upload-skill-request.ts` / `upload-skill-response.ts`（`SkillReplacePlan`。`dry_run` なら確認のための1回目の要求。`zip_base64` には md 単体も入り、そのときは `manifest_only` が true になる）
 - `delete-skill-request.ts` / `delete-skill-response.ts`
 - `/api/write_skill_file` は MCP 専用なので TS 側の型を持たない
 - `GkillAPI` 側のメソッドは `get_skill_list` / `get_skill` / `download_skill` / `upload_skill` / `delete_skill` の5つ。呼び出し元は `classes/use-manage-skill-list-dialog.ts`（一覧・ダウンロード・アップロード・削除）と `classes/use-browse-skill-files-dialog.ts`（中身の表示）。zip は `classes/file-base64.ts` で data URI にして JSON に載せ、ダウンロードは `zip_base64` を Blob に戻して保存する

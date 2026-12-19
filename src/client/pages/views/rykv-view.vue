@@ -1,8 +1,8 @@
 <template>
     <!-- 普段使う rykv 画面。**列の中身は持たない**（rykv-columns-view）。
          ここが持つのは「編集できる rykv にだけあるもの」—— 画面切替メニュー、
-         編集系のダイアログ群、FAB、ヘルプ。HTML 出力のラッパ（exported-rykv-view）は
-         これらを1つも持たないので、同じ列の子を別のラッパがホストする形にしてある。
+         編集系のダイアログ群、FAB、ヘルプ。HTML 出力の外側のビュー（exported-rykv-view）は
+         これらを1つも持たないので、同じ列の子を別の外側のビューがホストする形にしてある。
          **モードのフラグは渡さない。** 何ができるかはリテラルで書く -->
     <RykvColumnsView :application_config="application_config" :gkill_api="gkill_api"
         :app_title_bar_height="app_title_bar_height" :app_content_height="app_content_height"
@@ -44,9 +44,9 @@
                 </template>
             </v-tooltip>
         </template>
-        <!-- 編集系のダイアログ群。**中継束は列から受け取る** ――
-             保存した記録は再検索せず列へ差し込むので、ここの emit が
-             列の中継束へ流れていなければ「追加した記録が一覧に出ない」になる -->
+        <!-- 編集系のダイアログ群。**中継ハンドラ一式は列から受け取る** ――
+             保存した記録は再検索せず列へ挿入するので、ここの emit が
+             列の中継ハンドラへ渡っていなければ「追加した記録が一覧に出ない」になる -->
         <template v-slot:dialogs="{ crud_relay, all_columns_request_relay, querys, focused_column_index }">
             <AddKCDialog :application_config="application_config" :gkill_api="gkill_api"
                 :highlight_targets="[]" :kyou="new Kyou()"
@@ -113,7 +113,7 @@
             <HelpDialog screen_name="rykv" ref="help_dialog" />
         </template>
         <!-- ポート(rudbeckia)の中ではFABを出さない。.position-fixed は position: fixed なので
-             ダイアログを抜けて画面右下に居座り、ポート自身のFABと重なる。
+             ダイアログを抜けて画面右下に残り、ポート自身のFABと重なる。
              記録の追加はポートのFABから行う（同じダイアログを開く） -->
         <template v-slot:fab>
             <v-avatar v-if="!is_hosted_in_dialog" :style="floating_action_button_style()" color="primary"

@@ -25,7 +25,7 @@ function fake_rendered_svg(id: string, inner: string = '<g></g>'): string {
     return `<svg id="${id}" width="100%"><style>#${id} .node rect{fill:#eee}</style>${inner}</svg>`
 }
 
-// ノードのラベルはforeignObject内のHTML (mermaidのhtmlLabelsは既定でtrue)
+// ノードのラベルはforeignObject内のHTML (mermaidのhtmlLabelsはデフォルトでtrue)
 const FOREIGN_OBJECT_LABEL =
     '<g><foreignObject width="100" height="20">'
     + '<div xmlns="http://www.w3.org/1999/xhtml" class="nodeLabel">ラベル</div>'

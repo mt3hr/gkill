@@ -29,7 +29,7 @@ func TestDefaultConfigRoundTrips(t *testing.T) {
 		t.Errorf("~ が展開されていない: %q", config.Patterns[0])
 	}
 	if !strings.Contains(strings.ReplaceAll(config.Patterns[0], `\`, "/"), "VRChat/VRChat") {
-		t.Errorf("既定が VRChat の書き出し先を指していない: %q", config.Patterns[0])
+		t.Errorf("デフォルトが VRChat の書き出し先を指していない: %q", config.Patterns[0])
 	}
 }
 
@@ -59,7 +59,7 @@ func TestConfigOfFallsBackToDefaultPatterns(t *testing.T) {
 	}
 	config := configOf(pluginDir, nil)
 	if len(config.Patterns) == 0 {
-		t.Error("空指定のときに既定の場所へ倒れていない")
+		t.Error("空指定のときにデフォルトの場所になっていない")
 	}
 }
 
@@ -77,7 +77,7 @@ func TestSplitSourceDirsForm(t *testing.T) {
 
 func TestManifestMatchesConstants(t *testing.T) {
 	// ディレクトリ名 / name / executable は全部同じでなければならない。
-	// Termux 側が pkill -KILL -f gkill_plugin_ で落とすので接頭辞も必須。
+	// Termux 側が pkill -KILL -f gkill_plugin_ で終了させるのでプレフィックスも必須。
 	var manifest struct {
 		ProtocolVersion string   `json:"protocol_version"`
 		Name            string   `json:"name"`
@@ -88,7 +88,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 		Provides        []string `json:"provides"`
 	}
 	if err := json.Unmarshal(manifestJSON, &manifest); err != nil {
-		t.Fatalf("manifest.json が壊れている: %v", err)
+		t.Fatalf("manifest.json を読めない: %v", err)
 	}
 	if manifest.ProtocolVersion != "1" {
 		t.Errorf("protocol_version = %q", manifest.ProtocolVersion)
@@ -97,7 +97,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 		t.Errorf("name=%q executable=%q, want %q", manifest.Name, manifest.Executable, appName)
 	}
 	if !strings.HasPrefix(manifest.Name, "gkill_plugin_") {
-		t.Errorf("name に gkill_plugin_ の接頭辞が無い: %q", manifest.Name)
+		t.Errorf("name に gkill_plugin_ のプレフィックスが無い: %q", manifest.Name)
 	}
 	if manifest.RepName != repName {
 		t.Errorf("rep_name = %q, want %q", manifest.RepName, repName)

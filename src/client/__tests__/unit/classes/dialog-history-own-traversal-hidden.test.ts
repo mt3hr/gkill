@@ -3,20 +3,20 @@
  * （vue-router・Vuetify のオーバーレイ）に見せないこと。
  *
  * 見せていた頃は、打刻メモ帳ダイアログの中で打刻を終了すると打刻メモ帳ごと閉じた。
- * 終了ダイアログは閉じる途中（go(-1) の着弾前）に一覧の引き直しで unmount され、
- * 着弾した popstate は「自前の巻き戻し」として握りつぶされるが後続には流れていた。
+ * 終了ダイアログは閉じる途中（go(-1) の発火前）に一覧の再取得で unmount され、
+ * 発火した popstate は「自前の巻き戻し」として無視されるが後続のリスナーには届いていた。
  * vue-router は同じルートへの戻るとして遷移し、読み込み中のオーバーレイの
  * closeOnBack がそれを中止し、vue-router が取り消しの go(-1) を出して
  * 残っていた打刻メモ帳を閉じていた。
  *
- * ここでは history を決定的な偽物に差し替え、vue-router の代わりに
- * 後から張った（＝キャプチャでない）popstate リスナーが呼ばれないことを見る。
+ * ここでは history を毎回同じ動作をするテスト用の実装に差し替え、vue-router の代わりに
+ * 後から登録した（＝キャプチャでない）popstate リスナーが呼ばれないことを見る。
  */
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { createApp, defineComponent, nextTick, ref, type App, type Ref } from 'vue'
 import { close_dialog_via_history, useDialogHistoryStack } from '@/classes/use-dialog-history-stack'
 
-// ── history の偽物（URL を変えない pushState と、非同期に popstate を出す go だけ） ──
+// ── history のテスト用の実装（URL を変えない pushState と、非同期に popstate を出す go だけ） ──
 let entries: Array<unknown> = [null]
 let index = 0
 const go_calls: Array<number> = []
@@ -44,7 +44,7 @@ afterAll(() => {
   vi.restoreAllMocks()
 })
 
-/** setTimeout(0) で積む pushState と、go の popstate と、post flush の watcher を流し切る */
+/** setTimeout(0) で積む pushState と、go の popstate と、post flush の watcher を最後まで実行する */
 async function settle(): Promise<void> {
   for (let i = 0; i < 4; i++) {
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -74,12 +74,12 @@ describe('ダイアログ履歴の自前の巻き戻しは後続のリスナー�
     await settle()
     expect(index).toBe(2)
 
-    // vue-router の代わり。キャプチャで張っているダイアログ履歴より後に呼ばれる
+    // vue-router の代わり。キャプチャで登録しているダイアログ履歴より後に呼ばれる
     const router_listener = vi.fn()
     window.addEventListener('popstate', router_listener)
     try {
       go_calls.length = 0
-      // 保存の成功で閉じる → 同じ tick のうちに一覧の引き直しで unmount される
+      // 保存の成功で閉じる → 同じ tick のうちに一覧の再取得で unmount される
       void close_dialog_via_history(inner.open)
       inner.app.unmount()
       await settle()

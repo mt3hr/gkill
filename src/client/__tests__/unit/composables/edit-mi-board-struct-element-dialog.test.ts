@@ -1,5 +1,5 @@
 /**
- * 板の要素編集ダイアログ（use-edit-mi-board-struct-element-dialog）の検証。
+ * ボードの要素編集ダイアログ（use-edit-mi-board-struct-element-dialog）の検証。
  *
  * 8cafc11c で新設。show(struct) が編集対象を載せて開き、hide() と Escape が
  * closeDialogViaHistory 一本（history 駆動の閉じ方）に流れることを固定する。
@@ -48,7 +48,7 @@ function create_dialog() {
     return useEditMiBoardStructElementDialog({ props: props, emits: emits })
 }
 
-describe('板の要素編集ダイアログ', () => {
+describe('ボードの要素編集ダイアログ', () => {
     test('show(struct) は編集対象を載せて開き、履歴スタックに登録している', async () => {
         const dialog = create_dialog()
         expect(dialog.is_show_dialog.value).toBe(false)

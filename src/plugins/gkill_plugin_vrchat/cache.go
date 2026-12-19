@@ -23,7 +23,7 @@ const cacheSchemaVersion = "3"
 //
 // ロックの分け方は gkill_plugin_codex と同じ（ADR-0305）。
 //   - mu は db の遅延初期化だけを守る
-//   - buildMu は構築どうしだけを直列化する
+//   - buildMu は構築どうしだけを1つずつ順に実行する
 //   - 読み取り(query.go)はどちらも取らない
 type cache struct {
 	mu      sync.Mutex
@@ -82,7 +82,7 @@ func initSchema(db *sql.DB) error {
 	version, location := "", ""
 	_ = db.QueryRow(`SELECT value FROM cache_meta WHERE key = 'schema_version'`).Scan(&version)
 	_ = db.QueryRow(`SELECT value FROM cache_meta WHERE key = 'log_location'`).Scan(&location)
-	// 版が違うか、前回と違うゾーンでログを読んだキャッシュなら作り直す（ADR-0319）。
+	// バージョンが違うか、前回と違うゾーンでログを読んだキャッシュなら作り直す（ADR-0319）。
 	if version != cacheSchemaVersion || location != logLocationKey() {
 		for _, statement := range []string{
 			`DROP TABLE IF EXISTS record`,
@@ -196,7 +196,7 @@ func (c *cache) getMeta(key string) string {
 	return value
 }
 
-// loadFileCache は前回の走査結果を返す。
+// loadFileCache は前回のスキャン結果を返す。
 func (c *cache) loadFileCache() (map[string]scannedFile, error) {
 	db := c.conn()
 	if db == nil {
@@ -220,7 +220,7 @@ func (c *cache) loadFileCache() (map[string]scannedFile, error) {
 }
 
 // buildBatchFiles は1トランザクションで取り込むファイル数。
-// 途中で殺されても、このぶんだけやり直せばよい。
+// 途中で強制終了されても、このぶんだけやり直せばよい。
 const buildBatchFiles = 16
 
 // buildBatchSessions は1トランザクションで記録を作り直す起動の数。
@@ -229,15 +229,15 @@ const buildBatchSessions = 32
 // build はキャッシュを最新にする。ビルダ以外から呼ばないこと。
 //
 // 流れ:
-//  1. 走査して (mtime, size) が変わったファイルと消えたファイルを出す
-//  2. 変わったファイルを読み、起動キー（最初の時刻付きの行）を file_cache に控える
+//  1. スキャンして (mtime, size) が変わったファイルと消えたファイルを出す
+//  2. 変わったファイルを読み、起動キー（最初の時刻付きの行）を file_cache に記録する
 //  3. 変わった・消えたファイルが属する起動ごとに、記録を作り直す
 //
-// 同じ起動のログが複数の場所にある（VRChat の書き出し先と同期で運んだコピー、
-// プレイ中に運んだ短い版と後の完全な版）ので、記録は起動キーごとに
+// 同じ起動のログが複数の場所にある（VRChat の書き出し先と同期したコピー、
+// プレイ中にコピーした途中までのログと後の完全なログ）ので、記録は起動キーごとに
 // **一番大きいファイル**から作る。追記しかされないログなので、大きいほうが新しい。
 func (c *cache) build(pluginDir string, config pluginConfig) error {
-	// 構築どうしだけを直列化する。読み取りは待たせない
+	// 構築どうしだけを1つずつ順に実行する。読み取りは待たせない
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
@@ -245,7 +245,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 		return err
 	}
 
-	// 記録の値（タイトルなど）は言語で訳して焼き込んでいるので、言語が変わったら全部作り直す。
+	// 記録の値（タイトルなど）は言語で訳して埋め込んでいるので、言語が変わったら全部作り直す。
 	// 設定画面で言語を変えた次の構築でここを通る。
 	if err := c.resetIfLanguageChanged(config.Language); err != nil {
 		return err
@@ -328,7 +328,7 @@ func removedPaths(known map[string]scannedFile, current map[string]struct{}) []s
 	return removed
 }
 
-// removeFiles は消えたファイルを file_cache から落とす。記録は rebuildSessions が作り直す。
+// removeFiles は消えたファイルを file_cache から削除する。記録は rebuildSessions が作り直す。
 func (c *cache) removeFiles(paths []string) error {
 	db := c.conn()
 	tx, err := db.Begin()
@@ -347,7 +347,7 @@ func (c *cache) removeFiles(paths []string) error {
 	return nil
 }
 
-// ingest は変わったファイルを読み、起動キーを file_cache に控える。
+// ingest は変わったファイルを読み、起動キーを file_cache に記録する。
 // 読んだ結果は parsedByPath に残し、記録の作り直しで同じファイルを2回読まない。
 func (c *cache) ingest(changed []scannedFile, known map[string]scannedFile, affected map[string]struct{}, parsedByPath map[string]parsedLog) error {
 	db := c.conn()
@@ -434,7 +434,7 @@ func (c *cache) rebuildSessions(affected map[string]struct{}, parsedByPath map[s
 				parsed = read
 			}
 			if parsed.SessionKey != key {
-				// 走査と読み直しの間に中身が変わった。次の構築に任せる
+				// スキャンと読み直しの間に中身が変わった。次の構築に任せる
 				continue
 			}
 			recordsByKey[key] = buildRecords(parsed, lang)
@@ -484,8 +484,8 @@ func insertRecord(tx *sql.Tx, r record) error {
 	return nil
 }
 
-// prepareSources は取り込み元のログを保管先へ写し、元が消えたファイルは写しを読ませる（ADR-0324）。
-// VRChat は古いログを数日で消す。写せなかったことは警告に出すが、同じ理由を周回ごとに出し直さない。
+// prepareSources は取り込み元のログを保管先へコピーし、元が消えたファイルはコピーを読ませる（ADR-0324）。
+// VRChat は古いログを数日で消す。コピーできなかったことは警告に出すが、同じ理由を周回ごとに繰り返し出さない。
 func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enabled bool) sdk.ExpandedSource {
 	prepared, report := sdk.PrepareSources(pluginDir, source, enabled, archiveRuleOf)
 	previousError := c.getMeta(sdk.ArchiveMetaError)
@@ -498,7 +498,7 @@ func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enab
 	return prepared
 }
 
-// archiveRuleOf はファイルの写し方。出力ログ（output_log_*.txt）は追記だけ。同じフォルダの Player.log などは写さない。
+// archiveRuleOf はファイルのコピーのしかた。出力ログ（output_log_*.txt）は追記だけ。同じフォルダの Player.log などはコピーしない。
 func archiveRuleOf(filePath string) sdk.ArchiveRule {
 	if isLogFileName(filePath) {
 		return sdk.ArchiveRule{Mode: sdk.ArchiveAppendOnly}

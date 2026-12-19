@@ -18,7 +18,7 @@ import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 /** 「検索条件」ダイアログを開くときに渡す、3つのセクションの今の値（設定画面の clone から取る） */
 export interface EditSavedFindQueryDialogInitialValues {
     saved_find_query_config: SavedFindQueryConfig
-    // null = 未設定（実行中は標準の条件、ダッシュボードは画面側の既定の条件）
+    // null = 未設定（実行中は標準の条件、ダッシュボードは画面側のデフォルトの条件）
     playing_timeis_find_kyou_query: FindKyouQuery | null
     dashboard_dnote_find_kyou_query: FindKyouQuery | null
     dashboard_mi_find_kyou_query: FindKyouQuery | null
@@ -31,7 +31,7 @@ export interface EditSavedFindQueryDialogInitialValues {
  *
  * 適用はどのセクションも「設定画面の clone へ組み立てるだけ」で API を呼ばない（送信は設定画面の「適用」）。
  * **適用で渡すのは、このダイアログで触ったセクションだけ。** 旧ダッシュボードダイアログは開いて適用しただけで
- * 未設定（null）の条件を空の FindKyouQuery で書き潰し、ダッシュボードの既定の条件が効かなくなっていた。
+ * 未設定（null）の条件を空の FindKyouQuery で上書きし、ダッシュボードのデフォルトの条件が使われなくなっていた。
  * 3つを1つにまとめたので、全部を渡すと「ショートカットだけ直した」でも同じことが起きる。
  */
 export function useEditSavedFindQueryDialog(options: {
@@ -52,13 +52,13 @@ export function useEditSavedFindQueryDialog(options: {
     const is_saved_find_query_edited = ref(false)
 
     // ── 実行中 ──
-    // null = 未設定（デフォルト動作）。チェックボックスのOFFを表現するため null を第一級の状態として持つ
+    // null = 未設定（デフォルト動作）。チェックボックスのOFFを表現するため null も正式な状態の1つとして持つ
     const current_playing_timeis_query = ref<FindKyouQuery | null>(null)
     // エディタダイアログの v-model 用。null だとエディタが描画されないので別持ちにする
     const playing_timeis_editor_model = ref<FindKyouQuery>(new FindKyouQuery())
     const is_playing_timeis_edited = ref(false)
 
-    // Ryuu の「検索条件をカスタマイズする」と同じ意味論。
+    // Ryuu の「検索条件をカスタマイズする」と同じ扱い。
     // OFFにすると null に戻る＝デフォルト動作（旧「デフォルトに戻す」ボタン相当）
     const is_use_custom_find_kyou_query = computed<boolean>({
         get: () => current_playing_timeis_query.value !== null,
@@ -115,7 +115,7 @@ export function useEditSavedFindQueryDialog(options: {
     function open_mi_list_dialog(): void {
         mi_list_dialog.value?.show(current_saved_find_query_config.value.saved_mi_find_kyou_querys)
     }
-    // 一覧ダイアログの適用はローカル反映のみ。永続化はこのダイアログの保存で親の clone へ渡し、
+    // 一覧ダイアログの適用はローカル反映のみ。保存はこのダイアログの保存で親の clone へ渡し、
     // 設定画面全体の「適用」で確定する
     // (一覧側で適用した時点で親に伝えてしまうと、ここでキャンセルしても戻らなくなる)
     function onAppliedRykvItems(items: Array<SavedFindQueryItem>): void {
@@ -134,7 +134,7 @@ export function useEditSavedFindQueryDialog(options: {
         playing_timeis_editor_model.value = initial_query
         find_time_is_query_editor_dialog.value?.show(initial_query)
     }
-    // エディタのSaveはローカル反映のみ。永続化はこのダイアログのSaveで確定する
+    // エディタのSaveはローカル反映のみ。保存はこのダイアログのSaveで確定する
     function onAppliedPlayingTimeIsQuery(query: FindKyouQuery): void {
         current_playing_timeis_query.value = query
         is_playing_timeis_edited.value = true
@@ -147,7 +147,7 @@ export function useEditSavedFindQueryDialog(options: {
     function open_mi_query_editor(): void {
         mi_query_editor_dialog.value?.show(current_mi_query.value)
     }
-    // クエリエディタの適用はローカル反映のみ。永続化はこのダイアログの保存で確定する
+    // クエリエディタの適用はローカル反映のみ。保存はこのダイアログの保存で確定する
     // （エディタで適用した時点で親に伝えてしまうと、ここでキャンセルしても戻らなくなる）
     function onAppliedDnoteQuery(query: FindKyouQuery): void {
         current_dnote_query.value = query

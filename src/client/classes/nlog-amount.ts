@@ -29,7 +29,7 @@ export function parse_nlog_amount(input: number | string | null | undefined): Nl
     if (Number.isNaN(amount)) {
         return { ok: false, error_code: GkillErrorCodes.nlog_amount_is_blank, message_key: "NLOG_AMOUNT_IS_BLANK_MESSAGE" }
     }
-    // サーバは 64 ビット整数で読むが、JS の数値が正しく運べる整数は安全な整数の範囲まで
+    // サーバは 64 ビット整数で読むが、JS の数値が正しく表せる整数は安全な整数の範囲まで
     if (!Number.isSafeInteger(amount)) {
         return { ok: false, error_code: GkillErrorCodes.nlog_amount_is_not_integer, message_key: "NLOG_AMOUNT_IS_NOT_INTEGER_MESSAGE" }
     }

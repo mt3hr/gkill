@@ -45,13 +45,13 @@ export function useRegisterFirstAccountView(options: {
     const register_state = ref(RegisterStatus.none)
     const is_submiting = ref(false)
 
-    // 「同じPCならパスワード不要」の印（ADR-0715）。印は同じ PC のブラウザからしか効かないので、
-    // 別の端末から開いたときは欄を出さない。既定は付けない（パスワードを入れて登録する人の挙動を変えない）
+    // 「同じPCならパスワード不要」のチェック（ADR-0715）。この設定は同じ PC のブラウザからしか使えないので、
+    // 別の端末から開いたときは欄を出さない。デフォルトはチェックなし（パスワードを入れて登録する人の動作を変えない）
     const can_allow_passwordless_local_login = is_loopback_hostname(window.location.hostname)
     const allow_passwordless_local_login: Ref<boolean> = ref(false)
 
-    // 空欄で進めたときに設定して捨てるパスワード。登録は途中の段から再開することがあるので、
-    // 一度作ったら同じものを使い続ける（管理者のパスワードは後の段のログインにも使う）
+    // 空欄で進めたときに設定して捨てるパスワード。登録は途中のステップから再開することがあるので、
+    // 一度作ったら同じものを使い続ける（管理者のパスワードは後のステップのログインにも使う）
     let discarded_password = ""
     let discarded_admin_password = ""
 
@@ -208,9 +208,9 @@ export function useRegisterFirstAccountView(options: {
                 const server_config = get_server_configs_res.server_configs.find((server_config) => server_config.enable_this_device)
                 const account = server_config?.accounts.find((account) => account.user_id === user_id.value)
 
-                // 「同じPCならパスワード不要」の印を付ける。パスワードの設定（リセットトークンを使い切る）より前に置く。
-                // 後に置くと、印を付け損ねてこの段からやり直したとき、使い切ったトークンでパスワードの設定が失敗する。
-                // 印は付け直しても結果が同じなので、前に置けばやり直しても困らない
+                // 「同じPCならパスワード不要」の設定を保存する。パスワードの設定（リセットトークンを使い切る）より前に置く。
+                // 後に置くと、設定の保存に失敗してこのステップからやり直したとき、使い切ったトークンでパスワードの設定が失敗する。
+                // 設定は保存し直しても結果が同じなので、前に置けばやり直しても困らない
                 if (is_passwordless()) {
                     const passwordless_req = new UpdateAccountPasswordlessLocalLoginRequest()
                     passwordless_req.session_id = login_admin_account_res.session_id

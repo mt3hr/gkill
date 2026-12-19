@@ -10,9 +10,9 @@ import { RUDBECKIA_PAGE_DIALOG_MAX_COUNT_PER_KIND } from '@/pages/views/rudbecki
  * 背景とFABだけの1画面で、ライフログビュー / タスク / 実行中 / ダッシュボードを
  * フローティングウィンドウとして開ける。
  *
- * ここで一番効く検証は「ホストしたビューのアプリバーとサイドバーが
+ * ここで一番重要な検証は「ホストしたビューのアプリバーとサイドバーが
  * ウィンドウの中に収まっているか」。Vuetify の入れ子レイアウト
- * (vuetify/lib/composables/layout.js:211) が効いていないと position: fixed のまま
+ * (vuetify/lib/composables/layout.js:211) が働いていないと position: fixed のまま
  * 画面最上部へ飛ぶので、ダイアログの矩形からはみ出す。
  */
 
@@ -55,7 +55,7 @@ async function addRecordFromFab(page: Page, label: string): Promise<void> {
   await expect(textarea, '保存が完了しない').toHaveValue('', { timeout: 60000 })
 }
 
-/** 列の初期検索が決着するまで待つ。飛行中に足すと結果の書き戻しで消える */
+/** 列の初期検索が終わるまで待つ。実行中に足すと結果の書き戻しで消える */
 async function waitForWindowReady(dialog: Locator): Promise<void> {
   await expect(
     dialog.locator('[data-gkill-view-ready="true"]'),
@@ -135,11 +135,11 @@ test.describe('ポート', () => {
     expect(dialog_box, 'ウィンドウの矩形が取れない').not.toBeNull()
     expect(app_bar_box, 'アプリバーの矩形が取れない').not.toBeNull()
 
-    // 入れ子レイアウトが効いていないと position: fixed のまま画面最上部(y≈0)へ飛ぶ。
+    // 入れ子レイアウトが働いていないと position: fixed のまま画面最上部(y≈0)へ飛ぶ。
     // 収まっていれば必ずウィンドウの上端より下に居る
     expect(
       app_bar_box!.y,
-      'アプリバーがウィンドウの外（画面最上部）に描かれている＝入れ子レイアウトが効いていない',
+      'アプリバーがウィンドウの外（画面最上部）に描かれている＝入れ子レイアウトが働いていない',
     ).toBeGreaterThanOrEqual(dialog_box!.y - 1)
     expect(
       app_bar_box!.x,
@@ -245,9 +245,9 @@ test.describe('ポート', () => {
   /**
    * ダイアログの中身は「カード1枚」を前提にした App.vue の子孫セレクタ
    * `.gkill-floating-dialog__body .v-card { display:flex; overflow:auto }` が、
-   * 一覧の各行が描く v-card（kmemo-view.vue など）まで巻き込むと、
-   * 行が1つずつ独立したスクロール箱になって単独ページと形が変わる。
-   * ここに載っているのは画面まるごとなので、中の v-card は Vuetify の既定へ戻す。
+   * 一覧の各行が描く v-card（kmemo-view.vue など）にまで適用されると、
+   * 行が1つずつ独立したスクロール領域になって単独ページと形が変わる。
+   * ここに載っているのは画面まるごとなので、中の v-card は Vuetify のデフォルトへ戻す。
    */
   test('一覧の記録は行ごとにスクロールしない（単独ページと同じ）', async ({ page }) => {
     await openScreenWindow(page, SCREEN_MENU.rykv)
@@ -271,14 +271,14 @@ test.describe('ポート', () => {
   })
 
   /**
-   * 上の一括リセットは集計ビュー(Dnote)のルートも巻き込む（あれも v-card）。
-   * Dnote は fill_height のとき「自分が flex column の器になって残り高さを
+   * 上の一括リセットは集計ビュー(Dnote)のルートにも適用される（あれも v-card）。
+   * Dnote は fill_height のとき「自分が flex column の入れ物になって残り高さを
    * 集計リストへ配る」作りなので、display:block へ戻されると
-   * `.dnote-scroll-wrap` までの height:100% の鎖が auto に落ち、
-   * flex-basis:0 の集計リスト区画が高さ0に潰れる。
+   * `.dnote-scroll-wrap` までの height:100% の連なりが途中で auto になり、
+   * flex-basis:0 の集計リスト区画が高さ0になる。
    * 集計項目とグラフは自然高さのまま残るので気付きにくい。
    */
-  test('集計ビューの集計リスト区画が高さ0に潰れない', async ({ page }) => {
+  test('集計ビューの集計リスト区画が高さ0にならない', async ({ page }) => {
     await openScreenWindow(page, SCREEN_MENU.rykv)
 
     const dialog = page.locator(PAGE_DIALOG).first()
@@ -297,7 +297,7 @@ test.describe('ポート', () => {
     expect(
       await dialog.locator('.dnote_list_table_root').first()
         .evaluate((el) => el.getBoundingClientRect().height),
-      '集計リストの区画が高さ0に潰れている',
+      '集計リストの区画が高さ0になっている',
     ).toBeGreaterThan(0)
   })
 

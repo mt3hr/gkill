@@ -8,11 +8,11 @@ import type { Text } from "@/classes/datas/text"
 import type { Notification } from "@/classes/datas/notification"
 
 /**
- * mi の列（`mi-columns-view.vue`）がラッパへ上げるもの。
+ * mi の列（`mi-columns-view.vue`）が外側のビューへ emit するもの。
  *
- * 前半は記録・タグ・テキスト・通知の CRUD の中継で、ラッパがさらにページへ上げる。
- * 後半は「ラッパが持っているものを開いてほしい」という依頼 ——
- * 列は編集系のダイアログも FAB も持たないので、開く相手を知らない。
+ * 前半は記録・タグ・テキスト・通知の CRUD の中継で、外側のビューがさらにページへ emit する。
+ * 後半は「外側のビューが持っているものを開いてほしい」という依頼 ——
+ * 列は編集系のダイアログも FAB も持たないので、自分では開けない。
  *
  * rykv の対になる実装は `rykv-columns-view-emits.ts`（**修正は必ず両方へ**）。
  */
@@ -34,24 +34,24 @@ export interface MiColumnsViewEmits {
     // 読み込み中オーバーレイの「再読み込み」。設定が取れないと初期化が一度も走らないので、
     // スピナーのままにせず再試行の導線を出している
     (e: 'requested_reload_application_config'): void
-    // サイドバーの「HTML で出力」。ダイアログはラッパが持つ
+    // サイドバーの「HTML で出力」。ダイアログは外側のビューが持つ
     (e: 'requested_export_kyou_html'): void
-    // Enter / Ctrl+V のショートカット。ダイアログはラッパが持つ
+    // Enter / Ctrl+V のショートカット。ダイアログは外側のビューが持つ
     (e: 'requested_show_kftl_dialog'): void
     (e: 'requested_show_save_clipboard_to_file_dialog'): void
 }
 
 /**
- * ラッパがページへ**そのまま**中継するイベントと、その引数。
+ * 外側のビューがページへ**そのまま**中継するイベントと、その引数。
  *
- * 依頼系（`requested_*`）はラッパが自分で処理するので入らない。
- * 1件でも落とすと「編集したのにタグツリーが更新されない」のような形で静かに壊れるため、
- * 束は下の `build_mi_columns_forward_relay` で作り、名前の網羅を型で縛る
- * （`kyou-view-relay.ts` / `rykv-columns-view-emits.ts` と同じ作法）。
+ * 依頼系（`requested_*`）は外側のビューが自分で処理するので入らない。
+ * 1件でも抜けると「編集したのにタグツリーが更新されない」のような、エラーの出ない不具合になるため、
+ * ハンドラ一式は下の `build_mi_columns_forward_relay` で作り、名前に漏れが無いことを型で確かめる
+ * （`kyou-view-relay.ts` / `rykv-columns-view-emits.ts` と同じ書き方）。
  *
- * rykv の束と**共用しない**。共用すると、片方にイベントを足したときに
- * もう片方が宣言していないイベントを emit しても型で落ちず、
- * ネイティブリスナへ落ちて無言になる（この4段の型機構の存在理由そのもの）。
+ * rykv のハンドラ一式と**共用しない**。共用すると、片方にイベントを足したときに
+ * もう片方が宣言していないイベントを emit しても型エラーにならず、
+ * ネイティブリスナとして扱われ、何も起きず警告も出ない（この4段階の型の仕組みは、まさにこれを防ぐためにある）。
  */
 export interface MiColumnsForwardArgs {
     received_messages: [Array<GkillMessage>]
@@ -90,7 +90,7 @@ export const mi_columns_forward_event_names = [
 ] as const satisfies ReadonlyArray<MiColumnsForwardEventName>
 
 // 型に足して配列に足し忘れる（＝実行時に中継されない）のを防ぐ。
-// 名前を落とすと never にならず、ここでコンパイルエラーになる
+// 名前が抜けると never にならず、ここでコンパイルエラーになる
 type MissingForwardEventName = Exclude<MiColumnsForwardEventName, typeof mi_columns_forward_event_names[number]>
 const _assert_all_forward_events_listed: MissingForwardEventName[] = []
 void _assert_all_forward_events_listed
@@ -102,7 +102,7 @@ export type MiColumnsForwardRelay = {
 /** emits を可変長で呼ぶための形。呼び出しシグネチャの重ね書きはそのままでは spread できない */
 type LooseEmits = (event: MiColumnsForwardEventName, ...args: Array<unknown>) => void
 
-/** 列からページへ素通しする束を作る。`v-on="…"` にそのまま渡せる */
+/** 列からページへそのまま渡すハンドラ一式を作る。`v-on="…"` にそのまま渡せる */
 export function build_mi_columns_forward_relay(emits: MiColumnsForwardRelay | unknown): MiColumnsForwardRelay {
     const emit = emits as LooseEmits
     const relay: Record<string, (...args: Array<unknown>) => void> = {}

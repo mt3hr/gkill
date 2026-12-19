@@ -89,8 +89,8 @@ function is_relative_markdown_file_link(href: string, base: URL): boolean {
 // MarkdownをHTMLに変換し、サニタイズしたうえで相対URLを解決して返す。
 // marked と dompurify は動的importする (初期バンドルに含めないため)。
 //
-// resolve_asset は解決後のURLをさらに差し替える口。省略時は恒等で、本体の挙動は変わらない。
-// 「HTML で出力」したファイルだけが、焼き込んだ data: URI やサイドカーの相対パスへ差し替える
+// resolve_asset は解決後のURLをさらに差し替える関数。省略時は何も変えず、本体の動作は変わらない。
+// 「HTML で出力」したファイルだけが、埋め込んだ data: URI やサイドカーの相対パスへ差し替える
 // （出力 HTML は通信をしないので、/files/ のまま残すと画像が1枚も出ない）。
 export async function markdown_to_safe_html(
     markdown: string,
@@ -109,7 +109,7 @@ export async function markdown_to_safe_html(
 
     // サニタイズ済みHTMLをinertなtemplateに載せてURLを解決する。
     // detachedなdivだと innerHTML 代入時点で画像の読み込みが走り、
-    // 書き換え前の相対URLに対して404リクエストが飛んでしまう。
+    // 書き換え前の相対URLに対して404リクエストが送られてしまう。
     // template の中身はブラウジングコンテキストを持たないため読み込みが走らない。
     const template = document.createElement('template')
     template.innerHTML = clean_html

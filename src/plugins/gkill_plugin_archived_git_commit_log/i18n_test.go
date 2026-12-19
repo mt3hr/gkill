@@ -11,7 +11,7 @@ import (
 )
 
 // TestMain は OS の言語を日本語に固定してから走らせる。
-// CI（Linux の LANG=C.UTF-8）では英語になり、既定の言語の出力（config.json の説明など）が変わるため。
+// CI（Linux の LANG=C.UTF-8）では英語になり、デフォルトの言語の出力（config.json の説明など）が変わるため。
 func TestMain(m *testing.M) {
 	sdk.SetOSLanguageForTesting("ja")
 	os.Exit(m.Run())
@@ -24,7 +24,7 @@ func TestCatalogIsComplete(t *testing.T) {
 	}
 }
 
-// trKeyPattern はソースの tr(lang, "KEY" …) からキーを拾う。
+// trKeyPattern はソースの tr(lang, "KEY" …) からキーを集める。
 var trKeyPattern = regexp.MustCompile(`\btr\([^,()]+,\s*"([A-Z0-9_]+)"`)
 
 // コードが使うキーが訳にあること。無いキーは画面にキーそのものが出る。
@@ -51,13 +51,13 @@ func TestUsedKeysExist(t *testing.T) {
 		}
 	}
 	if used == 0 {
-		t.Fatal("tr の呼び出しを1つも拾えていない（検査の正規表現が古い）")
+		t.Fatal("tr の呼び出しを1つも見つけられていない（検査の正規表現が古い）")
 	}
 }
 
 // 言語を変えても、記録（Kyou）の ID・rep 名・型別データは変わらない。
 // 本文 HTML と設定画面の文言だけがその言語になる。
-// ID や rep 名が変わると、記録に付けたタグやテキストが外れ、rep の絞り込みも効かなくなる。
+// ID や rep 名が変わると、記録に付けたタグやテキストが外れ、rep の絞り込みも働かなくなる。
 func TestLanguageChangeKeepsKyouAndTranslatesHTML(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	zipPath, hashes := makeRepoZip(t, t.TempDir(), "repo-beta", twoCommits())
@@ -119,7 +119,7 @@ func TestLanguageChangeKeepsKyouAndTranslatesHTML(t *testing.T) {
 }
 
 // 設定画面は設定の言語で出し、言語の選択欄を持つ。
-// 走査の警告の文は走査したときの言語なので、画面の言語と違えば文を出さずパスだけを出す（言語が混ざらない）。
+// スキャンの警告の文はスキャンしたときの言語なので、画面の言語と違えば文を出さずパスだけを出す（言語が混ざらない）。
 func TestRenderConfigHTMLFollowsLanguage(t *testing.T) {
 	stats := cacheStats{
 		CommitCount: 3, RepNameCount: 2, RepoCount: 2, TargetRepoCount: 2, BuildState: "idle",
@@ -142,7 +142,7 @@ func TestRenderConfigHTMLFollowsLanguage(t *testing.T) {
 	}
 }
 
-// 既定の config.json の説明は OS の言語で書き、language の書き方も説明する。language キー自体は書かない。
+// デフォルトの config.json の説明は OS の言語で書き、language の書き方も説明する。language キー自体は書かない。
 func TestDefaultConfigCommentFollowsOSLanguage(t *testing.T) {
 	if comment, _ := defaultConfig()[configKeyComment].(string); !strings.Contains(comment, "language には表示の言語") {
 		t.Errorf("日本語の説明に language の説明が無い: %q", comment)
@@ -155,6 +155,6 @@ func TestDefaultConfigCommentFollowsOSLanguage(t *testing.T) {
 		t.Errorf("OS が英語なのに説明が英語でない: %q", comment)
 	}
 	if _, exists := cfg[sdk.ConfigKeyLanguage]; exists {
-		t.Error("既定の config.json に language が書かれている（OS に合わせる設定を固定してしまう）")
+		t.Error("デフォルトの config.json に language が書かれている（OS に合わせる設定を固定してしまう）")
 	}
 }

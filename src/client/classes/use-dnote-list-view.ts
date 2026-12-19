@@ -66,7 +66,7 @@ export function useDnoteListView(options: {
 
     // ── DnD ──
     // ドラッグ&ドロップでの並べ替えはPCでのみ有効にする。
-    // タッチ端末では draggable を立てても掴めないうえ、
+    // タッチ端末では draggable を付けてもドラッグできないうえ、
     // 立てたままだとスクロールやロングプレスと競合する。
     // 判定は useDeviceKind の is_pc（"タッチできるか"ではない）。
     // 同じ形が use-foldable-struct.ts / use-mi-kyou-view.ts / use-mi-re-kyou-view.ts にある
@@ -134,14 +134,14 @@ export function useDnoteListView(options: {
     }
 
     // 手書きで並べていた頃は requested_reload_kyou / requested_reload_list /
-    // requested_update_check_kyous の3つを落としていた。
+    // requested_update_check_kyous の3つを渡し忘れていた。
     // AggregatedListItem 側は全20件を出しているのに、ここで捨てられていた
     const aggregatedListItemHandlers = {
         ...build_kyou_dialog_relay(emits, {
             // クリックはフォーカス移動も伴う
             'clicked_kyou': (kyou: Kyou) => { emits('focused_kyou', kyou); emits('clicked_kyou', kyou) },
         }),
-        // Dnote固有のイベントは共通束に含まれない
+        // Dnote固有のイベントは共通のハンドラ一式に含まれない
         'requested_delete_dnote_list_query': (value: string) => emits('requested_delete_dnote_list_query', value),
         'requested_update_dnote_list_query': (query: DnoteListQuery) => emits('requested_update_dnote_list_query', query),
     }

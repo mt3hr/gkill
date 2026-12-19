@@ -6,9 +6,9 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// defaultSourcePattern は設定が空のときに使う既定の取り込み元。
+// defaultSourcePattern は設定が空のときに使うデフォルトの取り込み元。
 //
-// 書き出しの置き場は「<Kyou>/HealthConnect_<端末>_<日付>/ヘルスコネクト.zip」の慣習に合わせる
+// 書き出しの保存先は「<Kyou>/HealthConnect_<端末>_<日付>/ヘルスコネクト.zip」の慣習に合わせる
 // （fitbit の ~/Kyou/GoogleTakeout_* と同じ形）。
 const defaultSourcePattern = "~/Kyou/HealthConnect_*"
 
@@ -22,14 +22,14 @@ type pluginConfig struct {
 	ConfiguredLanguage string
 }
 
-// defaultConfig は config.json が無いときに書き出す既定設定。
+// defaultConfig は config.json が無いときに書き出すデフォルト設定。
 //
 // 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
 	return defaultConfigIn(sdk.TemplateLanguage())
 }
 
-// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す）。
+// defaultConfigIn は lang で説明を書いたデフォルト設定（設定画面の見本は画面の言語で出す）。
 func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),

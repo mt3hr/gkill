@@ -41,12 +41,12 @@ export function useEditMiView(options: {
 
     const cloned_kyou: Ref<Kyou> = ref(props.kyou.clone())
     const show_kyou: Ref<boolean> = ref(false)
-    // APIが返した生の板名一覧。表示順は mi_board_names（設定順に並べ替えたcomputed）を使う
+    // APIが返したままのボード名一覧。表示順は mi_board_names（設定順に並べ替えたcomputed）を使う
     const mi_board_names_source: Ref<Array<string>> = ref(props.application_config.mi_default_board !== "" ? [props.application_config.mi_default_board] : [])
-    // 板の並び順は ApplicationConfig（設定の板構成の「上へ / 下へ」）が正。
-    // get_mi_board_list はマップ反復順で返すので、素で渡すと呼ぶたびに並びが変わる。
+    // ボードの並び順は ApplicationConfig（設定のボード構成の「上へ / 下へ」）に従う。
+    // get_mi_board_list はマップ反復順で返すので、そのまま渡すと呼ぶたびに並びが変わる。
     // このコンポーザブルには application_config の watch が無いが、computed なので
-    // 板ツリーが差し替わればそのまま追随する
+    // ボードツリーが差し替われば並びもそのまま変わる
     const mi_board_names = computed(() => sort_mi_board_names_by_config_order(mi_board_names_source.value, props.application_config.mi_board_struct))
 
     const mi_title: Ref<string> = ref(cloned_kyou.value.typed_mi ? cloned_kyou.value.typed_mi.title : "")
@@ -166,8 +166,8 @@ export function useEditMiView(options: {
     /**
      * Miの中身が変わっているか。
      *
-     * タグだけを足したときにこれが偽なら update_mi は呼ばない。
-     * 呼ぶと中身の同じ新しい版が1つ増えてしまう
+     * タグだけを足したときにこれが false なら update_mi は呼ばない。
+     * 呼ぶと中身の同じ新しいバージョンが1つ増えてしまう
      */
     function is_body_changed(): boolean {
         const mi = cloned_kyou.value.typed_mi
@@ -188,7 +188,7 @@ export function useEditMiView(options: {
     /**
      * 保存の本体。確認を挟むたびにここへ戻ってくる。
      *
-     * 確認は「タグ → 板名」の順に1つずつ出す（KFTLの do_submit と同じ）
+     * 確認は「タグ → ボード名」の順に1つずつ出す（KFTLの do_submit と同じ）
      */
     async function do_save(skip_unknown_tag_check: boolean, skip_unknown_mi_board_check: boolean): Promise<void> {
         try {
@@ -262,7 +262,7 @@ export function useEditMiView(options: {
             }
 
             // 更新がなかったらエラーメッセージを出力する。
-            // タグだけを足した/外したときもここで弾かれないよう、タグの変更も更新とみなす
+            // タグだけを足した/外したときもここで止められないよう、タグの変更も更新とみなす
             const has_tag_changes = kyou_tags_view.value?.has_pending_changes() ?? false
             if (!is_body_changed() && !has_tag_changes) {
                 const error = new GkillError()
@@ -283,9 +283,9 @@ export function useEditMiView(options: {
                 }
             }
 
-            // 実在しない板名なら、保存する前に確認を取る。
-            // 板はサーバ側で検証されず「その名前のタスクが1件でもあること」で実体化するので、
-            // 打ち間違いがそのまま新しい板になってしまう。
+            // 実在しないボード名なら、保存する前に確認を取る。
+            // ボードはサーバ側で検証されず「その名前のタスクが1件でもあること」で存在することになるので、
+            // 打ち間違いがそのまま新しいボードになってしまう。
             // タグの確認を通した後に改めてここへ来る（確認は1つずつ順に出す）
             if (!skip_unknown_mi_board_check) {
                 const unknown_boards = confirm_unknown_mi_board.collect_unknown_mi_boards([mi_board_name.value])
@@ -305,7 +305,7 @@ export function useEditMiView(options: {
         confirm_unknown_tag.close_confirm()
     }
 
-    /** タグの確認を通した。次は板名の確認へ進む */
+    /** タグの確認を通した。次はボード名の確認へ進む */
     async function confirm_tag_save(): Promise<void> {
         confirm_unknown_tag.close_confirm()
         await do_save(true, false)
@@ -330,13 +330,13 @@ export function useEditMiView(options: {
             }
 
             // 本体の更新とタグの変更を1つの tx に積んで commit_tx で確定する（全部書くか、何も書かないか）。
-            // tx 中の update_* は応答に Kyou もタグも載せられないので、実体は commit 後に引き直す
+            // tx 中の update_* は応答に Kyou もタグも載せられないので、実体は commit 後に取り直す
             const body_changed = is_body_changed()
             const messages = new Array<GkillMessage>()
-            // クロージャの中で代入するので、TS の制御フロー解析に潰されないよう入れ物に持つ
+            // クロージャの中で代入するので、TS の制御フロー解析で型を狭められないよう、オブジェクトに入れて持つ
             const staged: { tag_changes: ApplyTagChangesResult | null } = { tag_changes: null }
             const tx = await run_in_tx(props.gkill_api, async (tx_id) => {
-                // 中身が変わったときだけ更新リクエストを積む（変わっていないのに積むと中身の同じ新しい版が1つ増える）
+                // 中身が変わったときだけ更新リクエストを追加する（変わっていないのに追加すると中身の同じ新しいバージョンが1つ増える）
                 if (body_changed) {
                     let estimate_start_time: Date | null = null
                     let estimate_end_time: Date | null = null

@@ -41,7 +41,7 @@
           {{ format_interval(selected_cell.confidence_low, selected_cell.confidence_high) }}
         </p>
 
-        <!-- viewBoxは固定座標系。実データはuseDnoteCorrelationGraphView側でこの座標へ写像済み -->
+        <!-- viewBoxは固定座標系。実データはuseDnoteCorrelationGraphView側でこの座標へ変換済み -->
         <svg v-if="scatter_points.length > 0" class="correlation_scatter" viewBox="0 0 600 320"
           role="img" :aria-label="i18n.global.t('DNOTE_CORRELATION_SCATTER_TITLE')">
           <line x1="52" y1="272" x2="576" y2="272" class="scatter_axis" />
@@ -134,7 +134,7 @@ const {
     effective_draggable,
 } = useDnoteCorrelationGraphView({ props, emits, model_value })
 
-// p値は0付近で有効数字が飛ぶので、極小のときだけ指数表記に切り替える
+// p値は0付近で有効数字が失われるので、極小のときだけ指数表記に切り替える
 function format_stat(value: number | null): string {
   if (value === null) return "—"
   if (value === 0) return "<0.0001"
@@ -146,7 +146,7 @@ function format_interval(low: number | null, high: number | null): string {
 }
 
 // 時間の集計は format_duration が改行入りの文字列を返す。
-// ここは SVG の <title>（ネイティブのツールチップ）と1行の <p> なので畳んでから並べる
+// ここは SVG の <title>（ネイティブのツールチップ）と1行の <p> なので1行にまとめてから並べる
 function point_description(point: DnoteCorrelationPairPoint): string {
   const x = to_single_line(point.x_value_string || point.x.toString())
   const y = to_single_line(point.y_value_string || point.y.toString())
@@ -182,7 +182,7 @@ defineExpose({
 }
 
 /* 行列は折れ線・棒グラフと同じく列の幅いっぱいに広がる（セルのトラックが 1fr）。
-   contain: inline-size が要点で、「中身は横幅の計算に関与しない」ことにして、
+   contain: inline-size が重要で、「中身は横幅の計算に関与しない」ことにして、
    行列の max-content が祖先へ伝わるのを止めている。これが無いと rykv の
    width:fit-content な Dnote 列が最長の指標名ぶん広がる（指標7個で約1400px）。
    幅が足りないときだけ行列を横スクロールさせる */
@@ -239,10 +239,10 @@ defineExpose({
   text-align: left;
 }
 
-/* 横スクロールしても指標名が読めるよう、行見出しを左に貼り付ける。
+/* 横スクロールしても指標名が読めるよう、行見出しを左に固定する。
    交点(corner)は行見出しの上に重なるので z-index を上にする。
-   縦方向には貼り付けない: sticky の基準になるスクロールコンテナは
-   .correlation_matrix_scroll で、これは横にしかスクロールしないため top を書いても効かない
+   縦方向には固定しない: sticky の基準になるスクロールコンテナは
+   .correlation_matrix_scroll で、これは横にしかスクロールしないため top を書いても動かない
    （縦のスクローラは祖先の .dnote-scroll-wrap 側にある） */
 .matrix_corner {
   position: sticky;
@@ -298,7 +298,7 @@ defineExpose({
 }
 
 /* 選択セルの詳細。App.vue が余白を消しているのは h1,h2 だけなので、
-   p はUA既定の上下1emマージンを持つ。4段落で約48px空費していたため潰す */
+   p はUAデフォルトの上下1emマージンを持つ。4段落で約48px無駄になっていたため 0 にする */
 .correlation_detail :deep(h3) {
   font-size: 0.85rem;
   line-height: 1.3;
@@ -316,7 +316,7 @@ defineExpose({
 .correlation_scatter {
   display: block;
   width: 100%;
-  /* viewBox 600x320 の比率だと、幅450px未満で min-height:240px が上下に死に余白を作っていた。
+  /* viewBox 600x320 の比率だと、幅450px未満で min-height:240px が上下に無駄な余白を作っていた。
      160pxなら幅300px以上でレターボックスにならない。
      preserveAspectRatio="none" は点と文字が歪むので使わない */
   min-height: 160px;

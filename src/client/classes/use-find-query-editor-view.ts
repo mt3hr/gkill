@@ -60,8 +60,8 @@ export function useFindQueryEditorView(options: {
         if (old_value !== new_value && new_value) {
             // 初期値の規則: 値がセットされていれば(query_idが空でなければ)それを優先し、
             // 無ければApplicationConfigのデフォルト検索条件を適用する。
-            // 以前はgenerate_query()(=まだ空の子UIの写し)を既定にしていたため、
-            // 新規作成時にApplicationConfig既定が一切効かなかった
+            // 以前はgenerate_query()(=まだ空の子UIのコピー)をデフォルトにしていたため、
+            // 新規作成時にApplicationConfigデフォルトが一切適用されなかった
             default_query.value = get_default_query()
             nextTick(() => {
                 if (props.find_kyou_query.query_id === "") {

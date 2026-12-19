@@ -82,20 +82,20 @@ test.describe('Mi Board', () => {
   })
 
   /**
-   * 列は「板名の見出し + KyouListView」でコンテンツ領域を分け合う。
+   * 列は「ボード名の見出し + KyouListView」でコンテンツ領域を分け合う。
    * KyouListView に渡す list_height は app_content_height から見出しのぶんを
    * 引いた値なので、見出しの実高さが定数（MI_BOARD_TITLE_HEIGHT = 44）と
    * ずれるとその差がそのまま列の下の空白になる。
-   * 以前は 44px の見出しに対して 48 を引いており 4px の空白が出ていた。
+   * 以前は 44px の見出しに対して 48 を差し引いており 4px の空白が出ていた。
    */
-  test('板の列がコンテンツ領域をぴったり埋める', async ({ page }) => {
+  test('ボードの列がコンテンツ領域をぴったり埋める', async ({ page }) => {
     await navigateToMi(page)
 
     const column = page.locator('.mi_view_table td > .v-card').first()
-    await expect(column, '板の列が出ない').toBeVisible({ timeout: 30000 })
+    await expect(column, 'ボードの列が出ない').toBeVisible({ timeout: 30000 })
 
     const title = column.locator('.mi_board_column_title').first()
-    await expect(title, '板名の見出しが出ない').toBeVisible({ timeout: 15000 })
+    await expect(title, 'ボード名の見出しが出ない').toBeVisible({ timeout: 15000 })
 
     const measured = await column.evaluate((el) => {
       const app_bar = document.querySelector('.app_bar') as HTMLElement | null

@@ -14,23 +14,23 @@ import type { Tag } from '@/classes/datas/tag'
  *
  * 直している不具合: **タグを付けて追加した記録が、追加した直後に一覧から消える。**
  *
- * 既定クエリは「絞らない」を `tags = null` ではなく
- * 「そのときの check_when_inited タグ名の列挙」として物質化する
+ * デフォルトクエリは「絞らない」を `tags = null` ではなく
+ * 「そのときの check_when_inited タグ名の列挙」という具体的な一覧にして保存する
  * (`find-kyou-query.ts` の generate_default_query_for_rykv)。
- * それが localStorage の列状態へ丸ごと落ちる一方、タグ宇宙(tag_struct)は
- * 毎回サーバから引き直して育つので、**列の条件だけが保存時点で凍る**。
+ * それが localStorage の列状態へ丸ごと保存される一方、全タグの一覧(tag_struct)は
+ * 毎回サーバから取り直して増えるので、**列の条件だけが保存時点のまま止まる**。
  * タグが1つも無い時期に作られた列は `tags = ["no tags"]` の1件だけになり、
  * `tags` は非nullなのでフィルタは有効 → タグの付いた記録は1件も通らない。
- * 落ちるのはサーバ検索(find_filter.go)と局所挿入(kyou-local-insert.ts の matches_tags)の両方で、
+ * 除外されるのはサーバ検索(find_filter.go)と1件だけの挿入(kyou-local-insert.ts の matches_tags)の両方で、
  * **エラーも警告も出ない**。
  *
- * ここで使ってよい情報は「そのタグがタグツリーに無かった」という**決定可能な事実だけ**。
+ * ここで使ってよい情報は「そのタグがタグツリーに無かった」という**確実に判定できる事実だけ**。
  * 未知だった＝利用者がついさっき作った＝「意図的にチェックを外した」ことは原理的にありえない。
- * 逆に既知のタグは、外れているなら利用者が外したのかもしれないので**触らない**
+ * 逆に既知のタグは、外れているなら利用者が外したのかもしれないので**変更しない**
  * (「保存後に増えたタグ」と「利用者が外したタグ」は現状の保存データでは区別できない)。
  *
  * **条件を足した列を再検索しない**（ADR-0424）。目当ての記録は、このあと届く `registered_kyou` の
- * 局所挿入が拾う（`add_tag` が終わってから `registered_kyou` を出す順序で、条件を足すほうが先に済む）。
+ * 1件だけの挿入で一覧に入る（`add_tag` が終わってから `registered_kyou` を出す順序で、条件を足すほうが先に済む）。
  * 再検索が副作用として担っていた2つ ―― フォーカス列ならサイドバーの `focused_query` を差し替えること、
  * 列の条件を localStorage へ保存すること ―― は `onColumnsPatched` でビューが行う。
  *
@@ -52,7 +52,7 @@ export interface RegisteredTagColumnFilterOptions {
      * 条件を書き換えた列があったとき、書き換えと**同じ抑止の中で**1回だけ呼ぶ。
      * ビューは、書き換えた列がフォーカス列なら `focused_query` をその列の条件へ差し替え、
      * 列の条件を保存する（`set_saved_*_find_kyou_querys`）。**再検索はしない。**
-     * 保存を落とすと次回起動時だけ列の条件が古く戻り、`focused_query` を落とすと次の検索で
+     * 保存を忘れると次回起動時だけ列の条件が古く戻り、`focused_query` の差し替えを忘れると次の検索で
      * サイドバーの古い条件が列を上書きして、足したタグが消える
      */
     onColumnsPatched: (patched_query_ids: Array<string>) => void
@@ -68,10 +68,10 @@ export interface RegisteredTagColumnFilterOptions {
  * **`tags_and === true` の列には足してはいけない。** AND は
  * `query.tags.every(...)`（kyou-local-insert.ts の matches_tags、find_filter.go と一致）なので、
  * `["no tags", "新タグ"]` の積は
- *   - 新タグ付きの記録 … has_no_tags === false で落ちる
- *   - タグ無しの記録   … has_tag_name(新タグ) で落ちる
+ *   - 新タグ付きの記録 … has_no_tags === false で除外される
+ *   - タグ無しの記録   … has_tag_name(新タグ) で除外される
  * となり**必ず空**になる。AND 列では足しても目当ての記録は救えず、
- * ほかの記録を巻き込んで列を丸ごと消すだけ。
+ * ほかの記録を含めて列が丸ごと空になるだけ。
  */
 export function decide_new_tag_column_patch(
     query: FindKyouQuery,
@@ -87,7 +87,7 @@ export function decide_new_tag_column_patch(
     const current = query.tags
     const missing = new_tag_names.filter(tag_name => tag_name !== '' && !current.includes(tag_name))
     if (missing.length === 0) {
-        // 差分ゼロで引き直すと、意味の無い検索が列の数だけ飛ぶ
+        // 差分ゼロで取り直すと、意味の無い検索が列の数だけ送られる
         return { kind: 'skip', reason: 'already_included' }
     }
     return { kind: 'patch', tags: current.concat(missing) }
@@ -104,7 +104,7 @@ export function useRegisteredTagColumnFilter(options: RegisteredTagColumnFilterO
         run_with_sidebar_search_suppressed,
     } = options
 
-    // 1tick ぶんを溜めてから流す。add_tags_to_target はタグを1件ずつ登録して
+    // 1tick ぶんをためてからまとめて処理する。add_tags_to_target はタグを1件ずつ登録して
     // 1件ずつ emit する(kyou-tags.ts)ので、まとめないと新タグ3つで
     // 列あたり3本 search() が走り、2本が abort されるだけになる
     const pending_new_tag_names = new Set<string>()
@@ -133,11 +133,11 @@ export function useRegisteredTagColumnFilter(options: RegisteredTagColumnFilterO
                 const next = query.clone()
                 next.tags = decision.tags
                 // querys と querys_backup は同じ tick で揃える。
-                // backup がずれると、サイドバーの機械的な残響が search() の
-                // deep_equals 早期returnで落ちなくなる
+                // backup がずれると、サイドバーの自動で起きる余分なイベントが search() の
+                // deep_equals 早期returnで無視されなくなる
                 querys.value.splice(i, 1, next)
-                // 並びがずれている控えは触らない。埋めに行くと splice が末尾へ足して
-                // 並びを壊し、以後どの列でも早期returnが効かなくなる
+                // 並びがずれているバックアップは変更しない。埋めに行くと splice が末尾へ足して
+                // 並びが狂い、以後どの列でも早期returnが働かなくなる
                 const backup = querys_backup.value[i]
                 if (backup && backup.query_id === next.query_id) {
                     querys_backup.value.splice(i, 1, next.clone())
@@ -180,7 +180,7 @@ export function useRegisteredTagColumnFilter(options: RegisteredTagColumnFilterO
     /**
      * 他画面からの通知用。**既知判定をやり直さない入口。**
      *
-     * 受け手が判定し直すと必ず取りこぼす ―― 窓A/Bは同じ application_config を共有していて、
+     * 受け取る側が判定し直すと必ず取りこぼす ―― ウィンドウA/Bは同じ application_config を共有していて、
      * 通知が届く頃には発生元の check_tag_update がツリーへ足し終えている可能性が高いため。
      */
     function apply_new_tag_names(tag_names: ReadonlyArray<string>): void {

@@ -3,12 +3,12 @@
  *
  * このコンポーザブルは365行あってテストが1本も無く、しかも
  * `src/client/ABOUT_TEST.md` が「ZIPファイルブラウズダイアログをE2Eでカバー」と
- * 書いていたのに **E2Eに zip という語が1つも無かった**（虚偽のカバレッジ申告）。
+ * 書いていたのに **E2Eに zip という語が1つも無かった**（カバレッジの記述が実際と違っていた）。
  *
  * 中身のうちサーバに触らない部分——フォルダ階層の導出とビューワーの巡回——は
- * 全部ここで固定できる。壊れたときの出方が「フォルダが1つ多い/少ない」
+ * 全部ここで固定できる。不具合があるときの症状が「フォルダが1つ多い/少ない」
  * 「隣の画像へ進めない」のように、エラーを出さず表示だけおかしくなる種類なので、
- * 機械で見張る価値が高い。
+ * 自動で検査する価値が高い。
  */
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
@@ -22,13 +22,13 @@ vi.mock('@/i18n', () => ({
 // application-config.ts 経由で各 Request クラスへ戻ってくる循環がある。
 // アプリでは gkill-api.ts が入口なので解けるが、テストが Request 側から入ると
 // 基底クラスが undefined のまま extends され
-// `Class extends value undefined is not a constructor` で テストファイルごと落ちる。
+// `Class extends value undefined is not a constructor` で テストファイルごと失敗する。
 import '@/classes/api/gkill-api'
 import { useBrowseZipContentsDialog } from '@/classes/use-browse-zip-contents-dialog'
 import type { ZipEntry } from '@/classes/api/req_res/browse-zip-contents-response'
 
 // ダイアログの UI（useFloatingDialog）はコンポーザブル側に入っている。
-// jsdom には ResizeObserver が無いので最小の実装を差し込む
+// jsdom には ResizeObserver が無いので最小の実装を用意する
 (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
     observe(): void { }
     unobserve(): void { }
@@ -152,8 +152,8 @@ describe('フォルダ階層の導出', () => {
     // 圧縮ソフトによっては、フォルダのエントリが**末尾スラッシュ無し**で入る。
     // そのときは「配下のファイルから導出する」経路にも「自分自身のエントリ」にも
     // 引っかからないので、is_dir を見る枝が要る。
-    // SAMPLE の 'doc/' は末尾スラッシュがあり最初の枝で拾えてしまうため、
-    // この枝は別のフィクスチャでしか固定できない
+    // SAMPLE の 'doc/' は末尾スラッシュがあり最初の分岐で検出できてしまうため、
+    // この分岐は別のフィクスチャでしか固定できない
     test('末尾スラッシュの無い空フォルダのエントリも一覧に出す', () => {
         const dialog = mount_dialog([
             entry('empty_dir', { is_dir: true }),
@@ -247,7 +247,7 @@ describe('メディアビューワー', () => {
         expect(dialog.media_error.value).toBe(false)
     })
 
-    test('閉じると対象もエラー表示も落ちる', () => {
+    test('閉じると対象もエラー表示も消える', () => {
         const media = [entry('a.mp4', { is_video: true })]
         const dialog = mount_dialog(media)
         dialog.open_media_viewer(media[0])
@@ -277,7 +277,7 @@ describe('サイズ表示', () => {
 // テキストビューワーは 512KiB（use-browse-zip-contents-dialog.ts の TEXT_VIEWER_MAX_BYTES）で読むのを止める。
 // 止めた位置は文字の境目とは限らないので、末尾に切れた多バイト文字が残る。
 // これをそのまま文字コード判定に渡すと、UTF-8 の厳密デコードが末尾の切れ端で失敗して
-// Shift_JIS / EUC-JP の試行へ落ち、全体が文字化けする（または置換文字だらけになる）。
+// Shift_JIS / EUC-JP の試行に進み、全体が文字化けする（または置換文字だらけになる）。
 // 応答に Content-Length があると読む前に「大きすぎる」で止めるので、ここを通るのは Content-Length が無いときだけ。
 describe('テキストビューワーの切り詰め', () => {
     const TEXT_VIEWER_MAX_BYTES = 512 * 1024

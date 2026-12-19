@@ -99,7 +99,7 @@
                             </v-row>
                         </td>
                     </tr>
-                    <!-- シンプル表示の既定の画面は記録ビューで決まっているので、詳細表示のときだけ選ばせる -->
+                    <!-- シンプル表示のデフォルトの画面は記録ビューで決まっているので、詳細表示のときだけ選ばせる -->
                     <tr v-show="display_mode === 'detail'">
                         <td>
                             {{ i18n.global.t("DEFAULT_VIEW_TITLE") }}
@@ -217,7 +217,7 @@
                 </v-col>
             </v-row>
         </v-card-action>
-        <!-- 子の requested_reload_application_config は意図的に握り潰す。
+        <!-- 子の requested_reload_application_config は意図的に無視する。
              設定画面は cloned_application_config を編集していて、途中で props から
              読み直すと未適用の編集が消えるため。送信は「適用」1箇所に閉じている -->
         <EditDeviceStructDialog :application_config="cloned_application_config" :folder_name="''" :gkill_api="gkill_api"

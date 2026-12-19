@@ -51,7 +51,7 @@ func extractPluginDir(args []string) string {
 
 func main() {
 	// manifest.json の出力だけして終わる。sdk.Run より前に処理する
-	// (sdk.Run の flag.Parse は知らないフラグを受け取るとエラー終了するため)
+	// (sdk.Run の flag.Parse は未定義のフラグを受け取るとエラー終了するため)
 	if slices.Contains(os.Args[1:], "--gkill-print-manifest") {
 		if _, err := os.Stdout.Write(manifestJSON); err != nil {
 			sdk.LogError("error at write manifest.json to stdout: %v", err)
@@ -60,7 +60,7 @@ func main() {
 		return
 	}
 
-	// 既定の config.json の出力だけして終わる。通常はプラグイン起動時に自動生成される。
+	// デフォルトの config.json の出力だけして終わる。通常はプラグイン起動時に自動生成される。
 	if slices.Contains(os.Args[1:], "--gkill-print-config") {
 		if err := printDefaultConfig(); err != nil {
 			sdk.LogError("error at write default config.json to stdout: %v", err)
@@ -76,19 +76,19 @@ func main() {
 		RepName:          repName,
 		NewDefaultConfig: defaultConfig,
 
-		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
+		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起動せず、同期で1周する。
 		BuildCache: func(_ context.Context, cfg sdk.Config) error {
 			return buildOnce(pluginDir, configOf(pluginDir, cfg))
 		},
 
-		// ハンドラは全部「ビルダを起こして、今キャッシュにあるぶんを即返す」。
+		// ハンドラは全部「ビルダを起動して、今キャッシュにあるぶんを即返す」。
 		// 初回が空なのは仕様。取り込みはバックグラウンドで進む。
 		FindKyous: func(_ context.Context, q sdk.Query, cfg sdk.Config) ([]sdk.Kyou, error) {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
 
-			// 単語で絞るときと終了の Kyou を作るときは LIMIT を SQL へ押し込まない。
-			// 絞る前に切ると、後段のフィルタで落ちたぶん取りこぼす。
+			// 単語で絞るときと終了の Kyou を作るときは LIMIT を SQL に付けない。
+			// 絞る前に切ると、後の絞り込みで除外されたぶん件数が足りなくなる。
 			matcher := q.Matcher()
 			rows, err := globalCache.QueryKyous(pluginDir, kyouQuery{
 				start:            q.CalendarStartTime,
@@ -105,7 +105,7 @@ func main() {
 			return kyousOfRows(rows, q), nil
 		},
 
-		// SDKの既定実装は FindKyous を全件やり直して線形探索するので必ず自前で持つ。
+		// SDKのデフォルト実装は FindKyous を全件やり直して線形探索するので必ず自前で持つ。
 		// Kyou ごとの data_type（timeis_start / urlog / kmemo）をそのまま返す。
 		// manifest の data_type で上書きするとクライアントの型別ビューが入れ替わる（ADR-0317）。
 		GetKyou: func(_ context.Context, id string, cfg sdk.Config) (*sdk.Kyou, error) {
@@ -123,7 +123,7 @@ func main() {
 		// 本文 HTML（GetContentHTML）は持たない。記録はどれも TimeIs / URLog / Kmemo で、
 		// クライアントは native と同じ型別ビューで描く。
 
-		// ここでファイルを走査してはいけない。IsAlive(5秒)と同じスロットに並ぶ。
+		// ここでファイルをスキャンしてはいけない。IsAlive(5秒)と同じスロットに並ぶ。
 		GetConfigHTML: func(_ context.Context, cfg sdk.Config) (string, error) {
 			rememberConfig(cfg)
 			startBuilder(pluginDir, provider)
@@ -149,7 +149,7 @@ func main() {
 				cfg[sdk.ConfigKeyArchiveSources] = enabled
 			}
 			rememberConfig(cfg)
-			// 対象から外れたファイルは、次の走査で「消えたファイル」として
+			// 対象から外れたファイルは、次のスキャンで「消えたファイル」として
 			// 自動的にキャッシュから削除される
 			globalBuilder.Kick()
 			return cfg, nil
@@ -164,7 +164,7 @@ func main() {
 //
 // q.IncludeEndTimeIs のときは、TimeIs の行から終了の Kyou（timeis_end、時刻は終了時刻）も作る。
 // native の TimeIs と同じく、開始の Kyou は開始時刻、終了の Kyou は終了時刻で期間を判定する
-// （SQL は「どちらかが期間に入る行」を拾っているので、ここで Kyou ごとに判定し直す）。
+// （SQL は「どちらかが期間に入る行」を取り込んでいるので、ここで Kyou ごとに判定し直す）。
 // 1行から2つできうるので、時刻の新しい順に並べ直してから LIMIT を掛ける。
 func kyousOfRows(rows []recordRow, q sdk.Query) []sdk.Kyou {
 	matcher := q.Matcher()
@@ -214,8 +214,8 @@ func isTimeIsKind(kind string) bool {
 }
 
 // endKyouOf は TimeIs の行から終了の Kyou を作る。
-// ID・型別データ・タグ・版（UpdateTime）は開始の Kyou と同じで、data_type と時刻だけが違う。
-// 版を揃えるのは、gkill の索引が同じ ID の Kyou を「同じ版の射影」として1件にまとめるため。
+// ID・型別データ・タグ・バージョン（UpdateTime）は開始の Kyou と同じで、data_type と時刻だけが違う。
+// バージョンを揃えるのは、gkill の索引が同じ ID の Kyou を「同じバージョンの別の見え方」として1件にまとめるため。
 func endKyouOf(row recordRow) sdk.Kyou {
 	kyou := kyouOf(row)
 	kyou.DataType = dataTypeTimeIsEnd
@@ -226,7 +226,7 @@ func endKyouOf(row recordRow) sdk.Kyou {
 // kyouOf はキャッシュの1行を gkill へ返す Kyou にする。
 //
 // 時刻は秒で持っている（ログの時刻が秒まで）。クライアントは型別データを
-// Kyou の UpdateTime と秒精度で突き合わせるので、端数を作らないこと。
+// Kyou の UpdateTime と秒単位の精度で対応付けるので、端数を作らないこと。
 func kyouOf(row recordRow) sdk.Kyou {
 	relatedTime := unixToTime(row.RelatedUnix)
 	updateTime := unixToTime(row.UpdateUnix)
@@ -254,7 +254,7 @@ func kyouOf(row recordRow) sdk.Kyou {
 		kyou.Typed = &sdk.TypedData{Kmemo: &sdk.Kmemo{Content: row.Content}}
 	default:
 		// 終了時刻は必ず埋める（実行中の TimeIs は出さない）。終了なしにすると、
-		// 画面の「終了」ボタンで native の版が書かれてしまう（ADR-0317）。
+		// 画面の「終了」ボタンで native の記録の新しいバージョンが書かれてしまう（ADR-0317）。
 		end := unixToTime(row.EndUnix)
 		if end.IsZero() {
 			end = unixToTime(row.StartUnix)

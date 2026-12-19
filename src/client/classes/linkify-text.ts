@@ -8,10 +8,10 @@ export interface TextSegment {
 // URL候補: https?:// から始まる連続文字。
 // 日本語文は URL の直後に空白を挟まず本文が続くことが多いため、
 // 空白に加えて和文の文字（ひらがな・カタカナ・漢字・全角記号）も区切りとして扱う。
-// ブラウザからコピーした URL はパーセントエンコード済みなので、生の和文パスを持つ URL は対象外とする。
+// ブラウザからコピーした URL はパーセントエンコード済みなので、エンコードされていない和文パスを持つ URL は対象外とする。
 const url_candidate_pattern = /https?:\/\/[^\s"'<>、-ヿ一-鿿！-ﾟ]+/g
 
-// URL 末尾から取り除く約物。「)」だけは括弧の対応が取れている場合に残す（Wikipedia 等の URL 対策）。
+// URL 末尾から取り除く句読点や括弧。「)」だけは括弧の対応が取れている場合に残す（Wikipedia 等の URL 対策）。
 const trailing_punctuation = new Set(['.', ',', ';', ':', '!', '?', ')', ']', '}'])
 
 function count_char(text: string, target: string): number {

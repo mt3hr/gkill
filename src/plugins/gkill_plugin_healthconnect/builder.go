@@ -14,11 +14,11 @@ import (
 // ビルダはプロセス内に1本だけ常駐する goroutine（fitbit と同じ作り）。
 // ハンドラは kick を投げて、即座に「今キャッシュにあるもの」を返す。
 //
-// gkill のハンドラ期限は「数十ミリ秒で返れ」を意味する（IsAlive の期限は5秒で、超えるとプロセスが殺される）。
-// 書き出し1つは数百 MB あり、展開と読み取りに環境によって数十秒〜数分かかる。同期でやると必ず殺される。
+// gkill のハンドラ期限は「数十ミリ秒で返れ」を意味する（IsAlive の期限は5秒で、超えるとプロセスが強制終了される）。
+// 書き出し1つは数百 MB あり、展開と読み取りに環境によって数十秒〜数分かかる。同期でやると必ず強制終了される。
 
 const (
-	// foldBatchKeys は1回の畳み直しで処理する (系列, 日) の数。
+	// foldBatchKeys は1回の再集計で処理する (系列, 日) の数。
 	foldBatchKeys = 2000
 
 	// builderIdleInterval は何も無くても様子を見に行く間隔。
@@ -35,7 +35,7 @@ type builder struct {
 
 var globalBuilder = &builder{kick: make(chan struct{}, 1)}
 
-// retryErrorsRequested が真なら、次の構築で読めなかった書き出しをもう一度読む。設定の保存で立てる。
+// retryErrorsRequested が true なら、次の構築で読めなかった書き出しをもう一度読む。設定の保存で立てる。
 var retryErrorsRequested atomic.Bool
 
 // EnsureStarted はビルダを起動する。何度呼んでも1本しか起きない。
@@ -77,9 +77,9 @@ var buildCacheFn = func(pluginDir string, config pluginConfig) error {
 	return globalCache.build(pluginDir, config, retryErrorsRequested.Swap(false))
 }
 
-// runOnce は走査→取り込み→畳み直し→剪定を1周する。
+// runOnce はスキャン→取り込み→再集計→不要な行の削除を1周する。
 //
-// os.Stdout には絶対に書かない。あれはプロトコルのチャネルで、1行でも混ざると JSON ストリームが壊れる。
+// os.Stdout には絶対に書かない。あれはプロトコルのチャネルで、1行でも混ざると JSON ストリームが正しく読めなくなる。
 // ログは sdk.LogXxx（stderr + $GKILL_HOME/logs の gkill_log）に出す。
 func (b *builder) runOnce(pluginDir string, config pluginConfig) {
 	started := time.Now()
@@ -93,17 +93,17 @@ func (b *builder) runOnce(pluginDir string, config pluginConfig) {
 
 // build はキャッシュを最新にする。
 //
-// 読めなかった書き出しがあれば、ほかの書き出しを全部取り込んで畳み直したあとでエラーを返す
+// 読めなかった書き出しがあれば、ほかの書き出しを全部取り込んで再集計したあとでエラーを返す
 // （generate_plugin_cache を exit 1 にして気づけるようにする。キャッシュ自体は使える）。
 func (c *cache) build(pluginDir string, config pluginConfig, retryErrors bool) (buildErr error) {
-	// 構築どうしだけを直列化する。読み取りは待たせない。
+	// 構築どうしだけを1つずつ順に実行する。読み取りは待たせない。
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
 	if err := c.openDB(pluginDir); err != nil {
 		return err
 	}
-	// 失敗は設定画面に出す。途中で止まったときは状態も error にする（進捗の帯が「取り込み中」のまま残らないように）
+	// 失敗は設定画面に出す。途中で止まったときは状態も error にする（進捗の表示が「取り込み中」のまま残らないように）
 	defer func() {
 		if buildErr == nil {
 			return
@@ -125,7 +125,7 @@ func (c *cache) build(pluginDir string, config pluginConfig, retryErrors bool) (
 	c.setMeta("build_error", "")
 
 	// ZIP は読み終わるまで開いたままにする必要がある。
-	// 走査の警告は設定の言語の文で返るので、言語と一緒に控える（設定画面は言語が違えば構築を促す。cache.Stats）。
+	// スキャンの警告は設定の言語の文で返るので、言語と一緒に保存する（設定画面は言語が違えば構築を促す。cache.Stats）。
 	// 記録の名前はキャッシュに日本語で入れ、読み出し時に訳す（i18n.go）ので、言語が変わっても作り直さない。
 	lang := config.Language
 	if lang == "" {
@@ -199,7 +199,7 @@ func (c *cache) build(pluginDir string, config pluginConfig, retryErrors bool) (
 	return errors.Join(scanErr, errors.Join(ingestErrors...))
 }
 
-// foldAll は畳み直しの待ちが無くなるまで畳む。
+// foldAll は再集計の待ちが無くなるまで再集計する。
 func (c *cache) foldAll() error {
 	for {
 		processed, err := c.foldDirty(foldBatchKeys)

@@ -31,11 +31,11 @@ func scanRecordRow(scan func(...any) error) (recordRow, error) {
 
 // QueryKyous は条件に合う行を、関連時刻の新しい順に返す。
 //
-// 期間の絞り込みは SQL に押し込む（Go でやると、期間指定なしの検索で全件を毎回メモリに載せる）。
-// 構築を待たない。取り込めたぶんだけを返す（待つと初回構築のあいだ検索が全部詰まり、プロセスが殺される）。
+// 期間の絞り込みは SQL に付ける（Go でやると、期間指定なしの検索で全件を毎回メモリに載せる）。
+// 構築を待たない。取り込めたぶんだけを返す（待つと初回構築のあいだ検索が全部待たされ、プロセスが強制終了される）。
 //
 // ids は gkill の FindQuery.IDs（ADR-0318）。nil は指定なし、[] は0件。
-// 語で絞るときと、TimeIs の終了の Kyou も返すときは LIMIT を SQL へ押し込まない
+// 語で絞るときと、TimeIs の終了の Kyou も返すときは LIMIT を SQL に付けない
 // （絞る前に切ると取りこぼす。終了の Kyou は開始と別の時刻で並ぶ）。
 func (c *cache) QueryKyous(pluginDir string, q kyouQuery) ([]recordRow, error) {
 	if q.ids != nil && len(q.ids) == 0 {

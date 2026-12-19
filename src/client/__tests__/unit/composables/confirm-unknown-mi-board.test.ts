@@ -1,13 +1,13 @@
 /**
- * 「新しい板です」確認ゲートの検証。
+ * 「新しいボードです」確認処理の検証。
  *
- * 板はサーバ側に実体が無く、板名の打ち間違いは無言で新しい板を生やす
+ * ボードはサーバ側に実体が無く、ボード名の打ち間違いは警告を出さずに新しいボードを作ってしまう
  * （`usecase/mi.go` の GetMiBoardList が Mi と MiReKyou の board_name を集めるだけ）。
  * 唯一の防波堤がこのクライアント側の確認なので、
- * 「既存板なのに聞かれる」「未知の板なのに聞かれない」のどちらも致命的になる。
+ * 「既存ボードなのに聞かれる」「未知のボードなのに聞かれない」のどちらも致命的になる。
  *
- * 確認を通した板をその場で板ツリーへ足す remember_confirmed_mi_boards() も、
- * 落ちると同じ板へ2件目を入れるたびに確認が出続ける（体感では不具合そのもの）。
+ * 確認を通したボードをその場でボードツリーへ足す remember_confirmed_mi_boards() も、
+ * 働かないと同じボードへ2件目を入れるたびに確認が出続ける（体感では不具合そのもの）。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -47,7 +47,7 @@ function make_node(board_name: string, children: Array<MiBoardStructElementData>
 }
 
 // ApplicationConfig の実物は req_res との循環importを引き込むため、
-// コンポーザブルが触るフィールド（板ツリー）だけ持つ fake を使う
+// コンポーザブルが触るフィールド（ボードツリー）だけ持つ fake を使う
 function create_view(mi_default_board = 'Inbox') {
     const mi_board_struct = make_node('__root__', [
         make_node('すべて'),
@@ -65,38 +65,38 @@ function create_view(mi_default_board = 'Inbox') {
 }
 
 describe('collect_unknown_mi_boards', () => {
-    test('未知の板だけを入力順のまま返す', () => {
+    test('未知のボードだけを入力順のまま返す', () => {
         const { view } = create_view()
-        expect(view.collect_unknown_mi_boards(['板Z', '板A'])).toEqual(['板Z', '板A'])
+        expect(view.collect_unknown_mi_boards(['ボードZ', 'ボードA'])).toEqual(['ボードZ', 'ボードA'])
     })
 
-    test('同じ板名が何度出てきても1回だけ返す（確認を2回出さない）', () => {
+    test('同じボード名が何度出てきても1回だけ返す（確認を2回出さない）', () => {
         const { view } = create_view()
-        expect(view.collect_unknown_mi_boards(['板A', '板A', '板B', '板A'])).toEqual(['板A', '板B'])
+        expect(view.collect_unknown_mi_boards(['ボードA', 'ボードA', 'ボードB', 'ボードA'])).toEqual(['ボードA', 'ボードB'])
     })
 
-    test('空文字は未知の板として数えない（既定の板へのフォールバックなので）', () => {
+    test('空文字は未知のボードとして数えない（デフォルトのボードへのフォールバックなので）', () => {
         const { view } = create_view()
-        expect(view.collect_unknown_mi_boards(['', '板A', ''])).toEqual(['板A'])
+        expect(view.collect_unknown_mi_boards(['', 'ボードA', ''])).toEqual(['ボードA'])
     })
 
-    test('板ツリーにある板は深い階層にあってもスキップする', () => {
+    test('ボードツリーにあるボードは深い階層にあってもスキップする', () => {
         const { view } = create_view()
-        expect(view.collect_unknown_mi_boards(['すべて', '仕事', '板A']), '既存板を未知扱いすると毎回確認が出る').toEqual(['板A'])
+        expect(view.collect_unknown_mi_boards(['すべて', '仕事', 'ボードA']), '既存ボードを未知扱いすると毎回確認が出る').toEqual(['ボードA'])
     })
 
-    test('既定の板は板ツリーに無くても聞かない（タスクが0件の初回はツリーに無い）', () => {
-        const { view } = create_view('板D')
-        expect(view.collect_unknown_mi_boards(['板D', '板A'])).toEqual(['板A'])
+    test('デフォルトのボードはボードツリーに無くても聞かない（タスクが0件の初回はツリーに無い）', () => {
+        const { view } = create_view('ボードD')
+        expect(view.collect_unknown_mi_boards(['ボードD', 'ボードA'])).toEqual(['ボードA'])
     })
 
-    test('既定の板の設定が空なら、追加画面の初期値と同じ Inbox を既定の板とみなす', () => {
+    test('デフォルトのボードの設定が空なら、追加画面の初期値と同じ Inbox をデフォルトのボードとみなす', () => {
         const { view } = create_view('')
-        expect(view.collect_unknown_mi_boards(['Inbox', '板A'])).toEqual(['板A'])
+        expect(view.collect_unknown_mi_boards(['Inbox', 'ボードA'])).toEqual(['ボードA'])
     })
 
-    test('既定の板を設定しているときの Inbox は、ツリーに無ければ新しい板として聞く', () => {
-        const { view } = create_view('板D')
+    test('デフォルトのボードを設定しているときの Inbox は、ツリーに無ければ新しいボードとして聞く', () => {
+        const { view } = create_view('ボードD')
         expect(view.collect_unknown_mi_boards(['Inbox'])).toEqual(['Inbox'])
     })
 
@@ -111,15 +111,15 @@ describe('確認ダイアログの開閉', () => {
         const { view, show } = create_view()
         expect(view.unknown_mi_boards.value).toEqual([])
 
-        view.open_confirm(['板A', '板B'])
+        view.open_confirm(['ボードA', 'ボードB'])
 
-        expect(view.unknown_mi_boards.value).toEqual(['板A', '板B'])
+        expect(view.unknown_mi_boards.value).toEqual(['ボードA', 'ボードB'])
         expect(show, 'show() を呼んでいないと確認が画面に出ない').toHaveBeenCalledTimes(1)
     })
 
     test('close_confirm で対象が空に戻る', () => {
         const { view } = create_view()
-        view.open_confirm(['板A'])
+        view.open_confirm(['ボードA'])
         view.close_confirm()
         expect(view.unknown_mi_boards.value).toEqual([])
     })
@@ -127,42 +127,42 @@ describe('確認ダイアログの開閉', () => {
     test('ダイアログrefが未設定でも open_confirm は例外を投げない', () => {
         const { view } = create_view()
         view.confirm_unknown_mi_board_dialog.value = null
-        expect(() => view.open_confirm(['板A'])).not.toThrow()
-        expect(view.unknown_mi_boards.value).toEqual(['板A'])
+        expect(() => view.open_confirm(['ボードA'])).not.toThrow()
+        expect(view.unknown_mi_boards.value).toEqual(['ボードA'])
     })
 })
 
 describe('remember_confirmed_mi_boards', () => {
-    test('確認を通した板は板ツリーへ入り、2件目では確認が出ない', () => {
+    test('確認を通したボードはボードツリーへ入り、2件目では確認が出ない', () => {
         const { view, mi_board_struct } = create_view()
-        const unknown = view.collect_unknown_mi_boards(['板A', '板B'])
+        const unknown = view.collect_unknown_mi_boards(['ボードA', 'ボードB'])
         view.open_confirm(unknown)
 
         view.remember_confirmed_mi_boards()
         view.close_confirm()
 
         expect(mi_board_struct.children).toHaveLength(4)
-        expect(view.collect_unknown_mi_boards(['板A', '板B']), '確認済みの板でまた確認が出る').toEqual([])
+        expect(view.collect_unknown_mi_boards(['ボードA', 'ボードB']), '確認済みのボードでまた確認が出る').toEqual([])
     })
 
     test('close_confirm より後に呼ぶと何も覚えない（呼ぶ順序が仕様）', () => {
         const { view, mi_board_struct } = create_view()
-        view.open_confirm(view.collect_unknown_mi_boards(['板A']))
+        view.open_confirm(view.collect_unknown_mi_boards(['ボードA']))
 
         view.close_confirm()
         view.remember_confirmed_mi_boards()
 
         expect(mi_board_struct.children).toHaveLength(2)
-        expect(view.collect_unknown_mi_boards(['板A'])).toEqual(['板A'])
+        expect(view.collect_unknown_mi_boards(['ボードA'])).toEqual(['ボードA'])
     })
 
-    test('既存板が混じっていてもツリーは増えない（冪等）', () => {
+    test('既存ボードが混じっていてもツリーは増えない（何度実行しても同じ結果になる）', () => {
         const { view, mi_board_struct } = create_view()
-        view.unknown_mi_boards.value = ['すべて', '仕事', '板A', '板A']
+        view.unknown_mi_boards.value = ['すべて', '仕事', 'ボードA', 'ボードA']
 
         view.remember_confirmed_mi_boards()
 
         expect(mi_board_struct.children).toHaveLength(3)
-        expect(mi_board_struct.children?.[2].board_name).toBe('板A')
+        expect(mi_board_struct.children?.[2].board_name).toBe('ボードA')
     })
 })

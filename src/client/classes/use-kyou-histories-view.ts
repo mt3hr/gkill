@@ -26,7 +26,7 @@ export function useKyouHistoriesView(options: {
         // ループ条件は新しく読み直した cloned_kyou_value を見ること。
         // 古い ref (cloned_kyou.value) を見ていたときは初期値が new Kyou()
         // (attached_histories が空) なのでループが1度も回らず、related_time の
-        // 付け替えが効いていなかった
+        // 付け替えが反映されていなかった
         for (let i = 0; i < cloned_kyou_value.attached_histories.length; i++) {
             cloned_kyou_value.attached_histories[i].related_time = cloned_kyou_value.attached_histories[i].update_time
         }
@@ -34,9 +34,9 @@ export function useKyouHistoriesView(options: {
     }
 
     // ── Event relay objects ──
-    // このダイアログの中からKyouを編集できるので、編集したら履歴一覧を引き直す。
-    // requested_reload_kyou では引き直さない ―― タグ/テキスト/通知の追加では
-    // 履歴が増えないので、毎回引くと無駄な get_kyou が1往復増えるだけになる
+    // このダイアログの中からKyouを編集できるので、編集したら履歴一覧を取り直す。
+    // requested_reload_kyou では取り直さない ―― タグ/テキスト/通知の追加では
+    // 履歴が増えないので、毎回引くと無駄な get_kyou が1回増えるだけになる
     const crudRelayHandlers = build_kyou_view_relay(emits, {
         'updated_kyou': (kyou: Kyou) => {
             if (kyou.id === props.kyou.id) {

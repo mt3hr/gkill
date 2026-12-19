@@ -22,11 +22,11 @@ import (
 //
 // ロックを2つに分けているのが要点。
 //   - mu は db の遅延初期化だけを守る
-//   - buildMu は構築どうしだけを直列化する
+//   - buildMu は構築どうしだけを1つずつ順に実行する
 //   - 読み取り(GetMessages/GetMessage/GetStats)はどちらも取らない
 //
-// 兼用すると初回構築のあいだ find_kyous が全部詰まり、
-// gkill のデッドライン(IsAlive 5秒 / 呼び出し30秒)でプロセスが殺され続ける。
+// 兼用すると初回構築のあいだ find_kyous が全部待たされ、
+// gkill のデッドライン(IsAlive 5秒 / 呼び出し30秒)でプロセスが強制終了され続ける。
 // SQLite は WAL で開いてあり *sql.DB 自体も並行安全なので、
 // 構築中の読み取りは「そこまで取り込めたぶん」を返せばよい。
 type pluginCache struct {
@@ -104,17 +104,17 @@ func (c *pluginCache) conn() *sql.DB {
 	return c.db
 }
 
-// cacheSchemaVersion はキャッシュのスキーマ版。
+// cacheSchemaVersion はキャッシュのスキーマのバージョン。
 // 構造やジャーナルモードを変えたら上げること。古いDBは作り直される(キャッシュなので捨ててよい)。
 // 解析規則(Kyou の切り出し方)を変えたときも上げる。差分更新はファイルの mtime/サイズしか見ないので、
-// 版を上げないと触っていないセッションが旧規則の結果のまま残る。
+// バージョンを上げないと触っていないセッションが旧規則の結果のまま残る。
 //
 //	4: デスクトップ / SDK 経由のセッション(promptSource=sdk)の人間の発言を分けるようにした
-//	5: assistant レコードの message.model を拾い、返事の Kyou のチップと検索テキストに載せるようにした
+//	5: assistant レコードの message.model を取り込み、返事の Kyou のチップと検索テキストに載せるようにした
 const cacheSchemaVersion = "5"
 
 // initSchema はテーブルを作成する。
-// 記録している版が違えば、作り直しのため既存のテーブルを落とす。
+// 記録しているバージョンが違えば、作り直しのため既存のテーブルを削除する。
 func initSchema(db *sql.DB) error {
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS cache_meta (
   key   TEXT PRIMARY KEY,
@@ -183,8 +183,8 @@ func initSchema(db *sql.DB) error {
 const legacyCacheLanguage = "ja"
 
 // resetIfLanguageChanged は、キャッシュを作ったときの言語（cache_meta の language）が lang と違えば、
-// 取り込んだ発言と file_cache を消して、次の走査で全部を作り直させる。
-// 発言の注記（AskUserQuestion への回答の見出し）と search_text に訳した文言を焼き込んでいるため。
+// 取り込んだ発言と file_cache を消して、次のスキャンで全部を作り直させる。
+// 発言の注記（AskUserQuestion への回答の見出し）と search_text に訳した文言を埋め込んでいるため。
 // 構築（buildMu の中）から呼ぶこと。
 func (c *pluginCache) resetIfLanguageChanged(lang string) error {
 	stored := c.getMeta("language")
@@ -303,8 +303,8 @@ func (c *pluginCache) GetMessage(pluginDir string, messageID string) (message, e
 
 // GetStats は設定画面用の統計を返す。
 //
-// GetConfigHTML から呼ぶので、ここで走査してはいけない。
-// 5秒の IsAlive を超えるとプロセスが殺される。
+// GetConfigHTML から呼ぶので、ここでスキャンしてはいけない。
+// 5秒の IsAlive を超えるとプロセスが強制終了される。
 func (c *pluginCache) GetStats(pluginDir string) cacheStats {
 	stats := cacheStats{}
 	if err := c.openDB(pluginDir); err != nil {
@@ -338,12 +338,12 @@ func (c *pluginCache) GetStats(pluginDir string) cacheStats {
 }
 
 // buildBatchSessions は1トランザクションで取り込むセッション数。
-// 途中で殺されても、このぶんだけやり直せばよい。テストが小さくできるよう var。
+// 途中で強制終了されても、このぶんだけやり直せばよい。テストが小さくできるよう var。
 var buildBatchSessions = 16
 
-// prepareSources は取り込み元のログを保管先へ写し、元が消えたファイルは写しを読ませる（ADR-0324）。
-// 写せなかったことは警告に出すが、同じ理由を周回ごとに出し直さない（構築は検索のたびに走る）。
-// キャッシュ DB を開けなければ写すだけ写して結果は残さない（構築のほうが同じエラーを返す）。
+// prepareSources は取り込み元のログを保管先へコピーし、元が消えたファイルはコピーを読ませる（ADR-0324）。
+// コピーできなかったことは警告に出すが、同じ理由を周回ごとに繰り返し出さない（構築は検索のたびに走る）。
+// キャッシュ DB を開けなければコピーするだけコピーして結果は残さない（構築のほうが同じエラーを返す）。
 func (c *pluginCache) prepareSources(pluginDir string, src expandedSource, enabled bool) expandedSource {
 	prepared, report := sdk.PrepareSources(pluginDir, src, enabled, archiveRuleOf)
 	if c.openDB(pluginDir) != nil {
@@ -359,7 +359,7 @@ func (c *pluginCache) prepareSources(pluginDir string, src expandedSource, enabl
 	return prepared
 }
 
-// archiveRuleOf はファイルの写し方。会話のログ（.jsonl）は追記だけ、サブエージェントの .meta.json は小さいので書き換えに追う。
+// archiveRuleOf はファイルのコピーのしかた。会話のログ（.jsonl）は追記だけ、サブエージェントの .meta.json は小さいので書き換えに追う。
 func archiveRuleOf(filePath string) sdk.ArchiveRule {
 	name := strings.ToLower(filepath.Base(filePath))
 	switch {
@@ -375,10 +375,10 @@ func archiveRuleOf(filePath string) sdk.ArchiveRule {
 // エラーを返すとそのバッチが失敗し、先行してコミット済みのバッチはそのまま残る。
 var ingestSessionHook func(sessionID string) error
 
-// build はソースを走査し、変化のあったセッションだけキャッシュを作り直す。
+// build はソースをスキャンし、変化のあったセッションだけキャッシュを作り直す。
 // lang は記録の値（注記の文言）の言語。ビルダ以外から呼ばないこと。
 func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) error {
-	// 構築どうしだけを直列化する。読み取りは待たせない
+	// 構築どうしだけを1つずつ順に実行する。読み取りは待たせない
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
@@ -386,7 +386,7 @@ func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) e
 		return err
 	}
 
-	// 注記の文言は言語で訳して焼き込んでいるので、言語が変わったら全部作り直す。
+	// 注記の文言は言語で訳して埋め込んでいるので、言語が変わったら全部作り直す。
 	// 設定画面で言語を変えた次の構築でここを通る。
 	if err := c.resetIfLanguageChanged(lang); err != nil {
 		return err
@@ -468,7 +468,7 @@ func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) e
 		}
 	}
 
-	// 消えたファイルを先に落とす
+	// 消えたファイルを先に削除する
 	if len(removedPaths) != 0 {
 		if err := c.removeFiles(removedPaths); err != nil {
 			return err
@@ -503,7 +503,7 @@ func (c *pluginCache) build(pluginDir string, src expandedSource, lang string) e
 	}
 
 	// どのセッションにも属さない変化ファイル(kind=other など)の file_cache を進める。
-	// 次の走査で「変わっていない」と判定させ、中身を読み直さないようにするため。
+	// 次のスキャンで「変わっていない」と判定させ、中身を読み直さないようにするため。
 	if err := c.trackOrphanFiles(changedFiles, sessionIDOfFile); err != nil {
 		return err
 	}
@@ -608,7 +608,7 @@ func (c *pluginCache) trackOrphanFiles(changedFiles []scannedFile, sessionIDOfFi
 	return nil
 }
 
-// removeFiles は消えたファイルの発言と file_cache を落とす。
+// removeFiles は消えたファイルの発言と file_cache を削除する。
 func (c *pluginCache) removeFiles(paths []string) error {
 	db := c.conn()
 	tx, err := db.Begin()
@@ -688,7 +688,7 @@ func insertMessage(tx *sql.Tx, sourcePath string, t message) error {
 	return nil
 }
 
-// upsertFileCache は走査結果の1ファイルを file_cache に書き込む。
+// upsertFileCache はスキャン結果の1ファイルを file_cache に書き込む。
 func upsertFileCache(tx *sql.Tx, f scannedFile, sessionID string) error {
 	if _, err := tx.Exec(
 		`INSERT OR REPLACE INTO file_cache(path, mtime_unix, size, kind, session_id) VALUES(?,?,?,?,?)`,

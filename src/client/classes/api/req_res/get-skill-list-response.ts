@@ -9,7 +9,7 @@ export class SkillInfo {
     // updated_time は RFC 3339 の文字列のまま持つ（表示するときだけ Date にする）
     updated_time: string
     file_count: number
-    // invalid_reason は SKILL.md が無い・frontmatter が壊れている等の理由。正常なら空文字
+    // invalid_reason は SKILL.md が無い・frontmatter を解釈できない等の理由。正常なら空文字
     invalid_reason: string
 
     constructor() {

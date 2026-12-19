@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "source_dirs に Google Takeout の ZIP を置いたフォルダを書きます。ZIP は展開せずそのまま置いてください(展開したフォルダは読みません)。フォルダを指定すると、その下の *.zip を再帰的に探し、ZIP の中の タイムライン/ や Google Health/ を自動で見つけます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。分割された takeout-....-001.zip / -002.zip はそのまま並べて置けます。書き出しが複数あっても、同じ時刻・同じ座標の点は1つにまとめるので二重になりません。accuracy_max_meters より精度の粗い測位は捨てます(既定100m。0以下で無効)。精度が分からない点は残します。sources を空にすると測位の出所で絞りません。include_fitbit_gps はワークアウトのトラックを含めるかどうかです。visit_points は滞在地と移動区間の端点も点として出すかどうかで、既定は false です(生の測位より桁違いに粗いため)。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の取得から反映されます(gkill の再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
+    "CONFIG_COMMENT": "source_dirs に Google Takeout の ZIP を置いたフォルダを書きます。ZIP は展開せずそのまま置いてください(展開したフォルダは読みません)。フォルダを指定すると、その下の *.zip を再帰的に探し、ZIP の中の タイムライン/ や Google Health/ を自動で見つけます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。分割された takeout-....-001.zip / -002.zip はそのまま並べて置けます。書き出しが複数あっても、同じ時刻・同じ座標の点は1つにまとめるので二重になりません。accuracy_max_meters より精度の粗い位置情報は除外します(デフォルト100m。0以下で無効)。精度が分からない点は残します。sources を空にすると位置情報の取得元で絞り込みません。include_fitbit_gps はワークアウトのトラックを含めるかどうかです。visit_points は滞在地と移動区間の始点・終点も位置の点として出力するかどうかで、デフォルトは false です(元の位置情報よりずっと精度が低いため)。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の取得から反映されます(gkill の再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
     "CONFIG_TITLE": "Google ロケーション履歴 プラグイン",
     "CONFIG_INTRO": "読み込んだ位置情報は gkill の位置情報ログとして扱われ、地図と地図の絞り込みで使えます。記録（Kyou）は作りません。",
     "STAT_TOTAL_POINTS": "取り込んだ点",
@@ -11,11 +11,11 @@
     "STAT_CACHE_DB": "キャッシュDB",
     "NOTICE_UNSUPPORTED_FILES": "この形式は検出しましたが、まだ読めません",
     "NOTICE_SCAN_ERRORS": "読み込みに失敗したファイル",
-    "NOTICE_SOURCE_PROBLEMS": "走査で見つかった問題:",
+    "NOTICE_SOURCE_PROBLEMS": "スキャンで見つかった問題:",
     "SECTION_FORMATS": "形式別のファイル数",
     "HEADER_FORMAT": "形式",
     "HEADER_FILES": "ファイル",
-    "SECTION_SOURCES": "測位の出所",
+    "SECTION_SOURCES": "位置情報の取得元",
     "HEADER_SOURCE": "出所",
     "HEADER_POINTS": "点",
     "SECTION_EXPORTS": "取り込み元の書き出し",
@@ -33,9 +33,9 @@
     "FORMAT_SEMANTIC_LOCATION_HISTORY": "セマンティックロケーション履歴 (YYYY_MONTH.json)",
     "FORMAT_UNSUPPORTED": "{label}（未対応）",
     "FORM_SOURCE_DIRS_LABEL": "取り込み元（1行に1つ。ZIPを置いたフォルダ、またはZIPそのもの。ワイルドカードも可）",
-    "FORM_ACCURACY_LABEL": "精度の上限（メートル。これより粗い測位は捨てる。0以下で無効）",
-    "FORM_SOURCES_LABEL": "測位の出所（カンマ区切り。空なら絞らない。GPS / WIFI / WIFI_ONLY / CELL / UNKNOWN / FITBIT）",
+    "FORM_ACCURACY_LABEL": "許容する誤差（メートル。誤差がこれより大きい位置情報は除外する。0以下で無効）",
+    "FORM_SOURCES_LABEL": "位置情報の取得元（カンマ区切り。空なら絞らない。GPS / WIFI / WIFI_ONLY / CELL / UNKNOWN / FITBIT）",
     "FORM_MAX_POINTS_LABEL": "返す点数の上限",
     "FORM_INCLUDE_FITBIT_GPS_LABEL": "ワークアウトのトラックを含める",
-    "FORM_VISIT_POINTS_LABEL": "滞在地・移動区間の端点も点として出す（生の測位より粗い）"
+    "FORM_VISIT_POINTS_LABEL": "滞在地・移動区間の始点・終点も位置の点として出力する（元の位置情報より精度が低い）"
 }

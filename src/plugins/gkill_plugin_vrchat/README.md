@@ -12,10 +12,10 @@ VRChat の出力ログ（`output_log_*.txt`）から、**どのワールドに�
 | 自分のアバターの切り替え | Kmemo。`アバター変更: …` | `VRChat_event` |
 | 動画プレイヤーが再生した URL（続けて同じ URL は1件） | URLog。URL は動画の URL、タイトルは `動画（ワールド名）`、説明に再生したワールド（ログに動画の題名は無い） | `VRChat_event` |
 
-VRChat が終了したら（落ちたときはログの最後の行で）、その時点で開いている TimeIs を全部閉じる。
+VRChat が終了したら（異常終了したときはログの最後の行で）、その時点で開いている TimeIs を全部閉じる。
 
 TimeIs は native と同じく、開始の Kyou（`timeis_start`、時刻は開始）を返し、検索条件の `include_end_timeis` が
-true のときは終了の Kyou（`timeis_end`、時刻は終了）も返す。gkill の画面は既定で true なので、
+true のときは終了の Kyou（`timeis_end`、時刻は終了）も返す。gkill の画面はデフォルトで true なので、
 滞在や同じ部屋の人はタイムラインの開始と終了の2か所に出る（gkill 1.1.12 以降。[ADR-0318](../../../documents/adr/0318-pass-find-query-to-plugins.md)）。
 
 1本のプラグインが複数の型別の種類を返すのはこのプラグインが最初で、gkill 1.1.12 以降が要る
@@ -43,17 +43,17 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_vrchat/
 ```
 
 ディレクトリ名・`manifest.json` の `name`・`executable` は**すべて `gkill_plugin_vrchat`** で一致させること。
-`manifest.json` と既定の `config.json` は `--gkill-print-manifest` / `--gkill-print-config` でバイナリ自身から出せる。
+`manifest.json` とデフォルトの `config.json` は `--gkill-print-manifest` / `--gkill-print-config` でバイナリ自身から出せる。
 
-> **PowerShell 5.1 では `>` を使わないこと。** UTF-16LE で書かれ、壊れた `manifest.json` は
-> `plugin_manager.go` が**無言で読み飛ばす**（詳しくは `gkill_plugin_codex` の README）。
+> **PowerShell 5.1 では `>` を使わないこと。** UTF-16LE で書かれ、正しく読めない `manifest.json` は
+> `plugin_manager.go` が**警告を出さずに読み飛ばす**（詳しくは `gkill_plugin_codex` の README）。
 
 置いたら gkill を再起動する。
 
 ### 3. データソースのフォルダを指定する
 
 `config.json` の `source_dirs` に、出力ログが入ったフォルダかファイルを書く。設定画面からも編集できる。
-既定は VRChat の書き出し先（`~/AppData/LocalLow/VRChat/VRChat`）。
+デフォルトは VRChat の書き出し先（`~/AppData/LocalLow/VRChat/VRChat`）。
 
 ```json
 {
@@ -64,21 +64,21 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_vrchat/
 }
 ```
 
-**VRChat は古いログを数日で消す。** 消える前に同期スクリプトなどで別の場所へ運び、その場所も書いておくこと。
-同じ起動のログが複数の場所にあっても（元のファイルと運んだコピー、プレイ中に運んだ短い版とあとの完全な版）、
+**VRChat は古いログを数日で消す。** 消える前に同期スクリプトなどで別の場所へコピーし、その場所も書いておくこと。
+同じ起動のログが複数の場所にあっても（元のファイルとコピー、プレイ中にコピーした途中までのログとあとの完全なログ）、
 1回の起動は1回ぶんとして数える（下の「同じ起動のログが複数あるとき」）。
 
 ### 4. 取り込み元のログを保管する（`archive_sources`）
 
-`config.json` の `archive_sources` が `true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へ写す（元の絶対パスをそのまま階層にする。例: `C:\a\b.jsonl` → `source_archive\C\a\b.jsonl`）。VRChatがログを消しても、写しから記録が残る（記録の ID は変わらない）。写しは**元が消えたものだけ**読み、元と並べては読まない。
+`config.json` の `archive_sources` が `true` なら、キャッシュを作るたびに取り込み元のログをプラグインフォルダの `source_archive/` へコピーする（元の絶対パスをそのまま階層にする。例: `C:\a\b.jsonl` → `source_archive\C\a\b.jsonl`）。VRChatがログを消しても、コピーから記録が残る（記録の ID は変わらない）。コピーは**元が消えたものだけ**読み、元と並べては読まない。
 
-- 出力ログ（`output_log_*.txt`）だけを写す。追記だけのログとして、元が大きくなったときだけ写し直し、写しを縮めない
+- 出力ログ（`output_log_*.txt`）だけをコピーする。追記だけのログとして、元が大きくなったときだけコピーし直し、コピーを縮めない
 
-新しく作る雛形は `true`、キーの無い既存の `config.json` はオフとして扱う。設定画面のチェックとインストーラーのチェックでも変えられる。**オフにしても、写し済みの分は読み続ける**（要らなければ `source_archive/` を消す）。プラグインを外しても `source_archive/` は残る。設定画面に保管先・写したファイルの数・写しから読んでいるファイルの数が出る。設計は [ADR-0324](../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)。
+新しく作る雛形は `true`、キーの無い既存の `config.json` はオフとして扱う。設定画面のチェックとインストーラーのチェックでも変えられる。**オフにしても、コピー済みの分は読み続ける**（要らなければ `source_archive/` を消す）。プラグインを外しても `source_archive/` は残る。設定画面に保管先・コピーしたファイルの数・コピーから読んでいるファイルの数が出る。設計は [ADR-0324](../../../documents/adr/0324-plugins-keep-source-logs-in-plugin-folder.md)。
 
 ## 動作の要点
 
-### 拾う行
+### 取り込む行
 
 各行は `yyyy.MM.dd HH:mm:ss <レベル> - <本文>`。時刻の無い行（例外のスタックトレースなどの継続行）は読まない。
 時刻はタイムゾーンを持たないので、プラグインが動く PC のローカル時刻として読む。
@@ -95,27 +95,27 @@ $GKILL_HOME/plugins/{userID}/gkill_plugin_vrchat/
 | `VRCApplication: HandleApplicationQuit` | 終了 |
 
 今の VRChat は `Entering Room`（ワールド名）を先に、`Joining wrld_`（ID）を後に書く。古い書式は逆順なので、
-開いている滞在にまだ ID が無ければそこへ付け、あれば次の部屋の ID として控える。
+開いている滞在にまだ ID が無ければそこへ付け、あれば次の部屋の ID として保存しておく。
 自分の名前の行は自分の `OnPlayerJoined` より後に出るので、ファイルを読み終えてから記録を作る。
 
 ### 記録はログの中身だけで決まる
 
 1ファイル = 1回の起動で、記録はそのファイルの中で閉じる。終了の行が無いときは最後の時刻付きの行で閉じるので、
-プレイ中に運んだログは最後の行で仮に閉じ、次の同期で伸びる。TimeIs の更新時刻は終了時刻にしてある（伸びると更新時刻も動く）。
-実行中（終了なし）の TimeIs は出さない。画面の「終了」ボタンで native の版が書かれてしまうため。
+プレイ中にコピーしたログは最後の行で仮に閉じ、次の同期で伸びる。TimeIs の更新時刻は終了時刻にしてある（伸びると更新時刻も動く）。
+実行中（終了なし）の TimeIs は出さない。画面の「終了」ボタンで native の記録の新しいバージョンが書かれてしまうため。
 
 ### 検索条件
 
 期間とワードのほか、gkill から届く検索条件の全体（`sdk.Query.FindQuery`。ADR-0318）のうち次を見る。
 
 - `include_end_timeis`: true なら TimeIs の終了の Kyou も返す。開始の Kyou は開始時刻、終了の Kyou は終了時刻で期間を判定する。
-  1件の TimeIs から Kyou が2つできうるので、LIMIT は新しい順に並べてから掛ける。終了の Kyou は ID・型別データ・タグ・版が開始と同じ。
+  1件の TimeIs から Kyou が2つできうるので、LIMIT は新しい順に並べてから掛ける。終了の Kyou は ID・型別データ・タグ・バージョンが開始と同じ。
 - `ids`: 指定の ID の行だけを読む（キャッシュの SQL に `IN` を足す）。
 
 ### 時刻のタイムゾーン
 
 ログの時刻はゾーンの無いローカル時刻なので、このプラグインが動く端末のゾーン（`time.Local`）で読む。
-VRChat を遊ぶ PC と、運んだログを読む端末（Termux など）は同じゾーンにある前提。
+VRChat を遊ぶ PC と、コピーしたログを読む端末（Termux など）は同じゾーンにある前提。
 Android では Go の `time.Local` が UTC のままなので、SDK が起動時に端末のゾーンへ直す（gkill 1.1.12 の SDK から。
 それより前は Termux で端末のゾーンの分だけ時刻がずれた）。キャッシュは読んだゾーンを覚えていて、ゾーンが変わったら作り直す
 （[ADR-0319](../../../documents/adr/0319-plugin-sdk-fixes-android-local-timezone.md)）。
@@ -123,10 +123,10 @@ Android では Go の `time.Local` が UTC のままなので、SDK が起動時
 ### Kyou の ID
 
 `uuidV5(固定の名前空間, gkill_plugin_vrchat|<起動キー>|<種類>|<…>)`。起動キーはファイルの最初の時刻付きの行の時刻で、
-ファイル名や置き場所が変わっても同じ起動なら同じ値になる。種類（world_timeis / world_urlog / player / event / video）を材料に入れるので、
+ファイル名や保存場所が変わっても同じ起動なら同じ値になる。種類（world_timeis / world_urlog / player / event / video）を材料に入れるので、
 種類をまたいで ID が重ならない（gkill の索引は同じ ID の Kyou を1件にまとめてしまう）。
 残りの材料は追記で変わらないもの（滞在の通し番号・人ごとの入室の回数・出来事の通し番号。出来事の通し番号はアバターの切り替えと動画で分け合う）にしてあり、
-プレイ中に運んだ短い版とあとの完全な版とで、両方にある記録の ID は同じになる。
+プレイ中にコピーした途中までのログとあとの完全なログとで、両方にある記録の ID は同じになる。
 
 ### 同じ起動のログが複数あるとき
 
@@ -153,16 +153,16 @@ Android では Go の `time.Local` が UTC のままなので、SDK が起動時
 
 | ファイル | 役割 |
 | --- | --- |
-| `main.go` | `sdk.Handler` の配線、`kyouOf`（行 → Kyou と型別データ）、ワード検索 |
+| `main.go` | `sdk.Handler` の登録、`kyouOf`（行 → Kyou と型別データ）、ワード検索 |
 | `types.go` | 定数（rep 名・data_type・タグ・記録の種類）、`record`、URLog の URL の組み立て |
 | `parse.go` | 出力ログ1つ → 出来事の列（長すぎる行は読み捨てて数える） |
 | `records.go` | 出来事の列 → 記録（滞在・同部屋・出来事、ID の導出） |
-| `scan.go` | 指定の展開と走査（stat だけ） |
+| `scan.go` | 指定の展開とスキャン（stat だけ） |
 | `cache.go` | SQLite キャッシュ、差分の取り込み、起動キーごとの作り直し |
 | `query.go` | 一覧・1件・設定画面の統計（ファイルを開かない） |
 | `builder.go` | 常駐ビルダ |
 | `html.go` | 設定画面（`sdk/configview`） |
-| `config.go` | `config.json` の既定と解釈 |
+| `config.go` | `config.json` のデフォルトと解釈 |
 | `uuid.go` | UUIDv5 |
 
 ## テスト
@@ -172,8 +172,8 @@ cd src/plugins/gkill_plugin_vrchat
 go test ./...
 ```
 
-`testdata/fixtures/` のログはすべて合成値（ワールド名・人の名前・usr / wrld ID・時刻は作った値）。実際のログから行を写さないこと。
-フォルダ名を `logs` にしたり拡張子を `.log` にしたりしないこと（gkill の `.gitignore` に当たってコミットされず、きれいな作業ツリーでテストが落ちる）。
+`testdata/fixtures/` のログはすべて合成値（ワールド名・人の名前・usr / wrld ID・時刻は作った値）。実際のログから行をコピーしないこと。
+フォルダ名を `logs` にしたり拡張子を `.log` にしたりしないこと（gkill の `.gitignore` に当たってコミットされず、新しく取得した作業ツリーでテストが失敗する）。
 
 ## 関連資料
 

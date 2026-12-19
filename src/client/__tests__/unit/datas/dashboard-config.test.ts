@@ -122,9 +122,9 @@ describe('DashboardConfig', () => {
         }),
       })
       const query = config.dashboard_mi_find_kyou_query!
-      // use_* キーはインスタンスに生えない
+      // use_* キーはインスタンスに追加されない
       expect(Object.keys(query).filter((key) => key.startsWith('use_'))).toEqual([])
-      // use_words=false の値は null 化、use_reps=true の null は [] に物質化
+      // use_words=false の値は null 化、use_reps=true の null は [] にする
       expect(query.words).toBeNull()
       expect(query.reps).toEqual([])
     })

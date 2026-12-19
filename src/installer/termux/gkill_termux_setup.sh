@@ -1,30 +1,30 @@
 #!/usr/bin/env bash
 # gkill を Termux（Android）に入れて起動するセットアップスクリプト。
 #
-# インストールも更新も、Termux で次の同じ1行を流す（入っていなければ入れ、入っていれば新しい版へ入れ替える）:
+# インストールも更新も、Termux で次の同じ1行を実行する（入っていなければ入れ、入っていれば新しいバージョンへ入れ替える）:
 #
 #   curl -fsSL https://raw.githubusercontent.com/mt3hr/gkill/main/src/installer/termux/gkill_termux_setup.sh | bash
 #
 # 更新のときは前回の --home と自動起動の設定を引き継ぐ。最新が入っていれば取得せず、起動するだけ。
 # オプションは `| bash -s -- --no-boot` の形で渡す:
-#   --no-boot / --boot  Termux:Boot での自動起動を外す / 付ける（既定は付ける。一度決めると次の更新でも引き継ぐ）
-#   --home <dir>        データの置き場（既定 /storage/emulated/0/gkill。APK 版と同じ場所。次の更新でも引き継ぐ）
-#   --version <版>      入れる版を固定する（既定は最新リリース。環境変数 GKILL_VERSION でも可。古い版へは戻せない）
-#   --force             入っている版が同じでも入れ直す
+#   --no-boot / --boot  Termux:Boot での自動起動を外す / 付ける（デフォルトは付ける。一度決めると次の更新でも引き継ぐ）
+#   --home <dir>        データの保存先（デフォルト /storage/emulated/0/gkill。APK 版と同じ場所。次の更新でも引き継ぐ）
+#   --version <バージョン>      入れるバージョンを固定する（デフォルトは最新リリース。環境変数 GKILL_VERSION でも可。古いバージョンへは戻せない）
+#   --force             入っているバージョンが同じでも入れ直す
 #   --no-start          入れるだけで起動しない
 #   --no-open           起動してもブラウザを開かない
 #
-# やること: 最新リリースの android_<アーキ>_gkill_server_<版>.zip と SHA256SUMS_<版>.txt を取得して照合
-# → 共有ストレージの許可 → 新しい gkill_server が動くことを確かめる → 動いている gkill を止めて差し替え
+# やること: 最新リリースの android_<アーキ>_gkill_server_<バージョン>.zip と SHA256SUMS_<バージョン>.txt を取得してハッシュを確かめる
+# → 共有ストレージの許可 → 新しい gkill_server が動くことを確かめる → 動いている gkill を止めて入れ替え
 # → gkill-start / gkill-stop を置く → Termux:Boot の起動スクリプトを置く → 起動してブラウザで開く。
-# 起動（gkill-start）は毎回 migrate を通すので、版を上げたあとのデータの移行も自動（移行の前にバックアップを取る）。
+# 起動（gkill-start）は毎回 migrate を通すので、バージョンを上げたあとのデータの移行も自動（移行の前にバックアップを取る）。
 #
-# 配布名は src/tools/package_release.mjs の binaryZipPlan が正本（src/tools/__tests__/termux_setup.test.mjs が突き合わせる）。
-# 全体を main() に包んで最後の行で呼ぶ: `curl | bash` では bash が標準入力からスクリプトを読むので、
-# 途中のコマンドが標準入力を読むとスクリプトの続きを食べてしまう。包めば main を呼ぶ時点で読み終わっている。
+# 配布名は src/tools/package_release.mjs の binaryZipPlan が基準（src/tools/__tests__/termux_setup.test.mjs が突き合わせる）。
+# 全体を main() に入れて最後の行で呼ぶ: `curl | bash` では bash が標準入力からスクリプトを読むので、
+# 途中のコマンドが標準入力を読むとスクリプトの続きまで読み取ってしまう。main() に入れておけば main を呼ぶ時点で読み終わっている。
 #
 # GKILL_TERMUX_ARCH（android_arm64 / android_arm）は CPU の判定を上書きする（x86_64 のエミュレータで確かめるとき）。
-# GKILL_TERMUX_TEST_ROOT はテスト専用（Termux 以外で流すとき、$PREFIX・$HOME・共有ストレージをその下へ差し替え、
+# GKILL_TERMUX_TEST_ROOT はテスト専用（Termux 以外で実行するとき、$PREFIX・$HOME・共有ストレージをその下へ差し替え、
 # Android 用の gkill_server を実行する手順を飛ばす）。
 
 set -euo pipefail
@@ -62,7 +62,7 @@ parse_args() {
         [ $# -ge 2 ] || die "--home にはディレクトリを指定してください" "--home needs a directory"
         OPT_HOME="$2"; shift ;;
       --version)
-        [ $# -ge 2 ] || die "--version には版を指定してください（例 1.1.14）" "--version needs a version (e.g. 1.1.14)"
+        [ $# -ge 2 ] || die "--version にはバージョンを指定してください（例 1.1.14）" "--version needs a version (e.g. 1.1.14)"
         OPT_VERSION="$2"; shift ;;
       --force) OPT_FORCE=1 ;;
       --no-start) OPT_START=0 ;;
@@ -70,7 +70,7 @@ parse_args() {
       -h|--help)
         say "使い方は $GKILL_SETUP_URL の先頭のコメントを見てください" "See the comment at the top of $GKILL_SETUP_URL"
         exit 0 ;;
-      *) die "知らないオプションです: $1" "Unknown option: $1" ;;
+      *) die "未対応のオプションです: $1" "Unknown option: $1" ;;
     esac
     shift
   done
@@ -83,7 +83,7 @@ setup_environment() {
     PREFIX="$GKILL_TERMUX_TEST_ROOT/usr"
     HOME="$GKILL_TERMUX_TEST_ROOT/home"
     SHARED_DIR="$GKILL_TERMUX_TEST_ROOT/shared"
-    # テストを流す PC の 9999 で動いている gkill（本番のことがある）へ問い合わせない
+    # テストを実行する PC の 9999 で動いている gkill（本番のことがある）へ問い合わせない
     GKILL_DEFAULT_URL="http://127.0.0.1:1"
     mkdir -p "$PREFIX/bin" "$PREFIX/tmp" "$HOME" "$SHARED_DIR"
   else
@@ -113,7 +113,7 @@ load_settings() {
   BOOT="${OPT_BOOT:-${saved_boot:-1}}"
   INSTALLED_VERSION="$(cat "$VERSION_FILE" 2>/dev/null || true)"
   if [ -n "$saved_home" ] && [ "$saved_home" != "$GKILL_HOME_DIR" ]; then
-    say "データの置き場を変えます: $saved_home → $GKILL_HOME_DIR（前の場所のデータは動かしません）" \
+    say "データの保存先を変えます: $saved_home → $GKILL_HOME_DIR（前の場所のデータは動かしません）" \
         "Changing the data folder: $saved_home -> $GKILL_HOME_DIR (existing data is not moved)"
   fi
 }
@@ -132,7 +132,7 @@ install_packages() {
   if [ "$TEST_MODE" = 1 ] || ! have pkg; then
     die "次のコマンドが必要です: ${missing[*]}" "Required commands are missing: ${missing[*]}"
   fi
-  say "必要なパッケージを入れます: ${missing[*]}" "Installing packages: ${missing[*]}"
+  say "必要なパッケージをインストールします: ${missing[*]}" "Installing packages: ${missing[*]}"
   pkg install -y "${missing[@]}" </dev/null
 }
 
@@ -167,23 +167,23 @@ resolve_version() {
     || die "最新リリースを調べられませんでした（ネットワークを確かめてください）" "Could not look up the latest release (check the network)"
   VERSION="${url##*/tag/v}"
   case "$VERSION" in
-    ''|*/*) die "最新リリースの版を読み取れませんでした: $url" "Could not read the latest version from: $url" ;;
+    ''|*/*) die "最新リリースのバージョンを読み取れませんでした: $url" "Could not read the latest version from: $url" ;;
   esac
 }
 
-# 入っている版と同じなら取得しない（--force で入れ直す）
+# 入っているバージョンと同じなら取得しない（--force で入れ直す）
 already_installed() {
   [ "$OPT_FORCE" = 0 ] && [ "$INSTALLED_VERSION" = "$VERSION" ] && [ -x "$INSTALL_DIR/gkill_server" ]
 }
 
-# 古い版へは戻さない: 新しい版で移行したデータは古い版では開けず、起動を拒否される（README「更新するとき」）
+# 古いバージョンへは戻さない: 新しいバージョンで移行したデータは古いバージョンでは開けず、起動を拒否される（README「更新するとき」）
 refuse_downgrade() {
   [ "$OPT_FORCE" = 0 ] || return 0
   [ -n "$INSTALLED_VERSION" ] && [ "$INSTALLED_VERSION" != "$VERSION" ] || return 0
   local newest
   newest="$(printf '%s\n%s\n' "$VERSION" "$INSTALLED_VERSION" | sort -V | tail -n 1)"
   if [ "$newest" = "$INSTALLED_VERSION" ]; then
-    die "入っている ${INSTALLED_VERSION} より古い ${VERSION} は入れません（移行したデータを古い版では開けません。承知の上なら --force）" \
+    die "インストール済みの ${INSTALLED_VERSION} より古い ${VERSION} は入れません（移行したデータを古いバージョンでは開けません。承知の上なら --force）" \
         "Refusing to install ${VERSION}, which is older than the installed ${INSTALLED_VERSION} (migrated data cannot be opened by older versions; use --force if you are sure)"
   fi
 }
@@ -195,7 +195,7 @@ download_and_verify() {
   SUMS_NAME="SHA256SUMS_${VERSION}.txt"
   local base="https://github.com/$GKILL_REPO/releases/download/v${VERSION}"
   say "gkill ${VERSION}（${ARCH}）を取得しています…" "Downloading gkill ${VERSION} (${ARCH})..."
-  # curl | bash では curl が端末の幅を取れず、進捗の棒が折り返して何十行も流れる。幅を端末から聞いて渡す
+  # curl | bash では curl が端末の幅を取れず、プログレスバーが折り返して何十行も表示される。幅を端末から聞いて渡す
   local cols progress=(-s)
   cols="$(stty size </dev/tty 2>/dev/null | awk '{ print $2 }' || true)"
   case "$cols" in
@@ -214,7 +214,7 @@ download_and_verify() {
   [ "$expected" = "$actual" ] \
     || die "ダウンロードしたファイルのハッシュが一致しません。中止します（入っている gkill はそのままです）" \
            "Checksum mismatch for the downloaded file; aborting (the installed gkill is unchanged)"
-  say "ハッシュを照合しました" "Checksum verified"
+  say "ハッシュが一致しました" "Checksum verified"
 
   unzip -o -q "$WORK_DIR/$ZIP_NAME" -d "$WORK_DIR/extract" </dev/null
   [ -f "$WORK_DIR/extract/gkill_server" ] || die "zip に gkill_server が入っていません" "gkill_server is not in the zip"
@@ -264,7 +264,7 @@ check_new_binary() {
 # 下の2本（gkill-start / gkill-stop）の先頭に埋め込む定数
 launcher_header() {
   printf '#!%s\n' "$PREFIX/bin/bash"
-  printf '# gkill_termux_setup.sh が書き出したファイル。手で直さず、セットアップの1行をもう一度流すこと。\n'
+  printf '# gkill_termux_setup.sh が書き出したファイル。手動で直さず、セットアップの1行をもう一度実行すること。\n'
   printf 'set -u\n'
   printf 'GKILL_BIN=%q\n' "$INSTALL_DIR/gkill_server"
   printf 'GKILL_HOME_DIR=%q\n' "$GKILL_HOME_DIR"
@@ -304,7 +304,7 @@ EOF
   { launcher_header; cat <<'EOF'
 # gkill_termux_setup.sh が入れた gkill_server を起動し、ブラウザで開く。
 #   gkill-start            起動してブラウザで開く
-#   gkill-start --no-open  起動だけ（Termux:Boot から呼ぶとき。新しい版の確認もしない）
+#   gkill-start --no-open  起動だけ（Termux:Boot から呼ぶとき。新しいバージョンの確認もしない）
 OPEN=1
 [ "${1:-}" = "--no-open" ] && OPEN=0
 PID_FILE="$GKILL_STATE_DIR/gkill.pid"
@@ -322,7 +322,7 @@ open_url() {
 
 responds() { curl -fsk -o /dev/null --max-time 3 "$1" 2>/dev/null; }
 
-# 新しい版が出ていれば知らせるだけ（入れ替えはセットアップの1行。通信できなければ黙って飛ばす）
+# 新しいバージョンが出ていれば通知するだけ（入れ替えはセットアップの1行。通信できなければエラーを出さずに飛ばす）
 notify_update() {
   [ "$OPEN" = 1 ] || return 0
   local installed latest
@@ -331,7 +331,7 @@ notify_update() {
   latest="${latest##*/tag/v}"
   case "$latest" in ''|*/*) return 0 ;; esac
   if [ -n "$installed" ] && [ "$latest" != "$installed" ]; then
-    echo "新しい版 $latest があります（いまは $installed）。次の1行で更新できます"
+    echo "新しいバージョン $latest があります（いまは $installed）。次の1行で更新できます"
     echo "  gkill $latest is available (installed: $installed). Update with:"
     echo "  curl -fsSL $GKILL_SETUP_URL | bash"
   fi
@@ -345,7 +345,7 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 if [ ! -w "$GKILL_HOME_DIR" ]; then
-  echo "データの置き場に書き込めません / cannot write to: $GKILL_HOME_DIR" >&2
+  echo "データの保存先に書き込めません / cannot write to: $GKILL_HOME_DIR" >&2
   exit 1
 fi
 
@@ -384,8 +384,8 @@ if [ -n "$running_pid" ] && kill -0 "$running_pid" 2>/dev/null \
   rm -f "$PID_FILE"
 fi
 
-# 新しい版はデータの形を合わせてから（移行してから）でないと起動しない。
-# 移行の前に設定のデータを <データの置き場>/backups へ写す。やることが無ければ何もしない
+# 新しいバージョンはデータの形を合わせてから（移行してから）でないと起動しない。
+# 移行の前に設定のデータを <データの保存先>/backups へコピーする。やることが無ければ何もしない
 if ! "$GKILL_BIN" --gkill_home_dir "$GKILL_HOME_DIR" migrate </dev/null; then
   echo "データの移行に失敗しました（上の表示を見てください） / data migration failed (see above)" >&2
   exit 1
@@ -449,7 +449,7 @@ install_binary() {
     say "gkill を更新しました: ${INSTALLED_VERSION} → ${VERSION}（データの移行は次の起動で自動で行います）" \
         "Updated gkill: ${INSTALLED_VERSION} -> ${VERSION} (data is migrated automatically on the next start)"
   else
-    say "gkill ${VERSION} を入れました: $INSTALL_DIR/gkill_server" "Installed gkill ${VERSION}: $INSTALL_DIR/gkill_server"
+    say "gkill ${VERSION} をインストールしました: $INSTALL_DIR/gkill_server" "Installed gkill ${VERSION}: $INSTALL_DIR/gkill_server"
   fi
 }
 
@@ -461,7 +461,7 @@ write_boot_script() {
   mkdir -p "$(dirname "$BOOT_SCRIPT")"
   {
     printf '#!%s\n' "$PREFIX/bin/sh"
-    printf '# gkill_termux_setup.sh が書き出した Termux:Boot の起動スクリプト（セットアップの1行に --no-boot を付けて流すと外れる）\n'
+    printf '# gkill_termux_setup.sh が書き出した Termux:Boot の起動スクリプト（セットアップの1行に --no-boot を付けて実行すると削除される）\n'
     printf 'termux-wake-lock\n'
     printf 'exec %q --no-open\n' "$BIN_DIR/gkill-start"
   } > "$BOOT_SCRIPT.tmp"
@@ -469,10 +469,10 @@ write_boot_script() {
   mv -f "$BOOT_SCRIPT.tmp" "$BOOT_SCRIPT"
 }
 
-# 後から足せるもの（動画のサムネイルと変換に使う ffmpeg・意味検索のモデル）の案内。もう入っているものと、
-# 入れた版の install_tools が知らないものは出さない（このスクリプトは main から配られるので、
+# 後から追加できるもの（動画のサムネイルと変換に使う ffmpeg・意味検索のモデル）の案内。もう入っているものと、
+# インストールしたバージョンの install_tools が対応していないものは出さない（このスクリプトは main から配られるので、
 # 最新リリースの gkill_server がまだ持たないことがある）。
-# データの置き場が gkill_server の既定と違うので --gkill_home_dir を付ける
+# データの保存先が gkill_server のデフォルトと違うので --gkill_home_dir を付ける
 print_tools_hint() {
   local tools="tool=ffmpeg installed=0
 tool=semantic installed=0"
@@ -481,15 +481,15 @@ tool=semantic installed=0"
   fi
   case "$tools" in
     *"tool=ffmpeg installed=0"*)
-      say "・動画のサムネイルを出すには、次の1行で ffmpeg を入れてください" "To show video thumbnails, install ffmpeg with:"
+      say "・動画のサムネイルを出すには、次の1行で ffmpeg をインストールしてください" "To show video thumbnails, install ffmpeg with:"
       say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools ffmpeg" "" ;;
   esac
   case "$tools" in
     *"tool=semantic installed=0"*)
-      say "・言葉が一致しなくても意味の近い記録を探すには、次の1行でモデル（約 280 MB。日本語向け）を入れてください" \
+      say "・言葉が一致しなくても意味の近い記録を探すには、次の1行でモデル（約 280 MB。日本語向け）をインストールしてください" \
           "To find records by meaning, install the model (about 280 MB, made for Japanese) with:"
       say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools semantic" ""
-      say "  入れた後、gkill を動かしたまま次の1行を実行します（記録が多いと数時間かかります。途中で止めても続きから作れます）" \
+      say "  インストールした後、gkill を動かしたまま次の1行を実行します（記録が多いと数時間かかります。途中で止めても続きから作れます）" \
           "  Then run this while gkill is running (it can take hours; you can stop it and continue later):"
       say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" generate_semantic_cache all" "" ;;
   esac
@@ -504,10 +504,10 @@ print_summary() {
     say "・Chrome のメニュー「ホーム画面に追加」で、アプリのように使えます" \
         "Use Chrome's \"Add to Home screen\" to use it like an app."
   fi
-  say "・起動: gkill-start / 停止: gkill-stop / 更新: セットアップと同じ次の1行をもう一度流す" \
+  say "・起動: gkill-start / 停止: gkill-stop / 更新: セットアップと同じ次の1行をもう一度実行する" \
       "Start: gkill-start / Stop: gkill-stop / Update: run the same setup line again:"
   say "  curl -fsSL $GKILL_SETUP_URL | bash" ""
-  say "・データの置き場: $GKILL_HOME_DIR" "Data folder: $GKILL_HOME_DIR"
+  say "・データの保存先: $GKILL_HOME_DIR" "Data folder: $GKILL_HOME_DIR"
   case "$GKILL_HOME_DIR" in
     "$SHARED_DIR/gkill")
       say "  APK 版の gkill と同じデータを使います。APK 版と同時に起動しないでください" \
@@ -539,7 +539,7 @@ main() {
   resolve_version
   prepare_home
   if already_installed; then
-    say "gkill ${VERSION} は最新です（入れ直すときは --force）" "gkill ${VERSION} is up to date (use --force to reinstall)"
+    say "gkill ${VERSION} は最新です（再インストールするときは --force）" "gkill ${VERSION} is up to date (use --force to reinstall)"
     write_launchers
     write_boot_script
     save_settings

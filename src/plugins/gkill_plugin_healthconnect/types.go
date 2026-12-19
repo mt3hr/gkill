@@ -6,7 +6,7 @@ const (
 
 	// dataTypeKC は日別・測定ごとの数値記録の data_type。
 	//
-	// "kc" ちょうどにしてあるのは意図的。クライアントは data_type の接頭辞で型別ビューを出し分けるので、
+	// "kc" ちょうどにしてあるのは意図的。クライアントは data_type のプレフィックスで型別ビューを出し分けるので、
 	// 独自の値にすると KC の値を取りに行く経路が一度も走らず、推移グラフで集計できなくなる。
 	dataTypeKC = "kc"
 	// dataTypeTimeIs は睡眠・運動の時間帯の記録。
@@ -48,12 +48,12 @@ type recordRow struct {
 	Kind        string // recordKindKC / recordKindTimeIs
 	GroupKey    string
 	DateLocal   string
-	Title       string // 日本語の名前（言語に依らない鍵。表示の言語へは kyouOf で訳す）
+	Title       string // 日本語の名前（言語に依らないキー。表示の言語へは kyouOf で訳す）
 	NumValue    string // json.Number に入れる文字列表現（KC だけ）
 	StartUnix   int64  // TimeIs だけ
 	EndUnix     int64  // TimeIs だけ
 	RelatedUnix int64
 	UpdateUnix  int64
 	Devices     string // 寄与したアプリ名。"\n" 区切り
-	SearchText  string // 日本語の名前で作った照合テキスト（表示の言語へは localizedSearchText で直す）
+	SearchText  string // 日本語の名前で作った検索対象のテキスト（表示の言語へは localizedSearchText で直す）
 }

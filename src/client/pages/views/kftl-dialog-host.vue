@@ -13,9 +13,9 @@ import type { KFTLDialogHostProps } from './kftl-dialog-host-props'
 import type { KFTLDialogHostEmits } from './kftl-dialog-host-emits'
 import { useKftlDialogHost } from '@/classes/use-kftl-dialog-host'
 
-// v-for なのでルートが複数ある。呼び出し側は Kyou 系の中継束（crudRelayHandlers）を
+// v-for なのでルートが複数ある。呼び出し側は Kyou 系の中継ハンドラ一式（crudRelayHandlers）を
 // まるごと渡してくるが、メモ帳ダイアログが出すのは KFTLDialogEmits の6つだけ。
-// 残りは行き場が無いので、素通しせず黙って捨てる（従来と同じ挙動）
+// 残りは渡す先が無いので、そのまま通さず、エラーも出さずに捨てる（従来と同じ動作）
 defineOptions({ inheritAttrs: false })
 
 defineProps<KFTLDialogHostProps>()

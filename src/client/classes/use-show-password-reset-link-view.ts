@@ -19,7 +19,7 @@ export function useShowPasswordResetLinkView(options: {
     const is_reissuing: Ref<boolean> = ref(false)
 
     // 期限切れの判定は今の時刻に依存するので、ダイアログを開いている間だけ
-    // 定期的に進める。開きっぱなしのまま期限を跨いでも表示が追随する
+    // 定期的に進める。開きっぱなしのまま期限を過ぎても表示が正しく変わる
     const now: Ref<number> = ref(Date.now())
     const now_timer = setInterval(() => { now.value = Date.now() }, 30 * 1000)
     onUnmounted(() => clearInterval(now_timer))
@@ -85,7 +85,7 @@ export function useShowPasswordResetLinkView(options: {
             }
 
             emits('requested_reload_server_config')
-            // 新しいトークンは親がサーバから引き直してこのダイアログに渡しなおす。
+            // 新しいトークンは親がサーバから取り直してこのダイアログに渡しなおす。
             // レスポンスのトークンを自分で持つと、有効期限だけ古いままになる
             emits('requested_show_show_password_reset_dialog', props.account)
         } finally {

@@ -28,7 +28,7 @@ const {
 </script>
 <style lang="css" scoped>
 /* 枠はタグ同士の間隔を空けるためだけのもの。
-   テーマ背景色で塗るとハイライト(緑)やカード面の上で黒く浮くので透明にする */
+   テーマ背景色で塗るとハイライト(緑)やカード面の上でそこだけ黒く見えるので透明にする */
 .tag,
 .highlighted_tag {
     border: solid transparent 2px;
@@ -45,9 +45,9 @@ const {
     background: lightgray;
 }
 
-/* 選択時は塗りがハイライト色になり親(緑)と同化して形が見えなくなるので、
+/* 選択時は塗りがハイライト色になり親(緑)と同じ色になって形が見えなくなるので、
    通常時の塗り色で輪郭を描く。左端はborder-left:0で枠が無いため、
-   レイアウトに影響しないfilterでシルエットそのものを縁取る(サイズ不変) */
+   レイアウトに影響しないfilterで形に沿って縁取る(サイズ不変) */
 .highlighted_tag {
     background: rgb(var(--v-theme-highlight));
     filter: drop-shadow(1px 0 0 lightgray) drop-shadow(-1px 0 0 lightgray) drop-shadow(0 1px 0 lightgray) drop-shadow(0 -1px 0 lightgray);

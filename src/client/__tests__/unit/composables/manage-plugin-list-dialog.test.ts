@@ -71,7 +71,7 @@ describe('useManagePluginListDialog', () => {
         expect(dialog.is_loading.value).toBe(false)
     })
 
-    test('エラーはフィードへ流し、一覧を埋めない', async () => {
+    test('エラーはフィードへ出し、一覧を埋めない', async () => {
         const { dialog, emitted } = create_dialog({
             get_plugin_list: vi.fn(async () => ({
                 messages: [], plugins: null,
@@ -83,7 +83,7 @@ describe('useManagePluginListDialog', () => {
 
         expect(emitted.filter((e) => e.event === 'received_errors').length).toBe(1)
         expect(dialog.plugins.value.length).toBe(0)
-        // 読み込み表示を立てたまま終わらない（finally で必ず倒す）
+        // 読み込み表示を出したまま終わらない（finally で必ず消す）
         expect(dialog.is_loading.value).toBe(false)
     })
 

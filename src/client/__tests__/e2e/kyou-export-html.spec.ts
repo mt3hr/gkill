@@ -8,12 +8,12 @@ import { checkGkillServer } from './check-server'
 import { loginAsAdmin } from './helpers'
 
 /**
- * 「HTML で出力」したファイル。焼き込む側の画面に依らない。
+ * 「HTML で出力」したファイル。埋め込む側の画面に依らない。
  *
- * 出力した HTML の約束は1つだけ: **通信をしない**（地図だけ例外）。
- * これが破れても画面は普通に出るので、気づけるのはここだけになる。
+ * 出力した HTML が守ることは1つだけ: **通信をしない**（地図だけ例外）。
+ * これが守られなくても画面は普通に出るので、気づけるのはここだけになる。
  *
- * 組み立ての中身（API キーを焼き込まないこと・`</script>` で割れないこと等）は
+ * 組み立ての中身（API キーを埋め込まないこと・`</script>` で割れないこと等）は
  * Go 側の handle_export_kyou_html_test.go / export_html_render_test.go が見ている。
  * ここでは**出来上がった HTML そのもの**を検査する。
  *
@@ -51,7 +51,7 @@ function export_request(customize?: (body: Record<string, unknown>) => void): Re
 }
 
 /**
- * 出力を1回投げる。古いバイナリや出力用テンプレートの欠落も失敗として検出する。
+ * 出力を1回リクエストする。古いバイナリや出力用テンプレートの欠落も失敗として検出する。
  */
 async function post_export(page: Page, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   // /api は Cookie ではなく本文の session_id で認証する（auth_middleware.go の sessionPeek）
@@ -59,7 +59,7 @@ async function post_export(page: Page, body: Record<string, unknown>): Promise<R
   expect(session, 'gkill_session_id クッキーが無い（ログインできていない）').toBeDefined()
 
   // 出力はもともと重い（記録を集め、メディアと添付ファイルの本体を読んで base64 にする）。
-  // Playwright の既定は 10 秒で、添付ファイルを焼くようになってから超えるようになった
+  // Playwright のデフォルトは 10 秒で、添付ファイルを埋め込むようになってから超えるようになった
   const response = await page.context().request.post('/api/export_kyou_html', {
     data: { ...body, session_id: session.value },
     timeout: 120000,
@@ -87,7 +87,7 @@ test.describe('HTML export', () => {
     const html = (body.html ?? '') as string
     expect(html.length, 'HTML が空').toBeGreaterThan(1000)
 
-    // 焼き込みの JSON の中には /api/ も /files/ も現れうる（記録の file_url など）。
+    // 埋め込みの JSON の中には /api/ も /files/ も現れうる（記録の file_url など）。
     // 見るのは「読み込み時に取りに行く形」だけ
     const fetching = [
       /<script[^>]+src=["'](?!data:)/i,
@@ -99,21 +99,21 @@ test.describe('HTML export', () => {
       expect(html, `外部を取りに行く形が残っている: ${pattern}`).not.toMatch(pattern)
     }
 
-    // **setContent では駄目。** about:blank へ流し込むと file:// の URL 解決を通らないので、
-    // 「読み込み直後に history を触って file:///C:/C:/… へ化け、画面が出る前に
-    // ブラウザの『ファイルにアクセスできませんでした』になる」形を取りこぼす
-    // （vue-router を持ち込むとこれが起きる。vite.export.config.ts の alias が唯一の防御）。
-    // 利用者の手元に落ちるのと同じファイルを、同じ開き方で開く
+    // **setContent では駄目。** about:blank へ書き込むと file:// の URL 解決を通らないので、
+    // 「読み込み直後に history を触って file:///C:/C:/… に変わり、画面が出る前に
+    // ブラウザの『ファイルにアクセスできませんでした』になる」不具合を検出できない
+    // （vue-router を持ち込むとこれが起きる。vite.export.config.ts の alias が唯一の対策）。
+    // 利用者の手元にダウンロードされるのと同じファイルを、同じ開き方で開く
     // **リポジトリの中へ書かないこと。** Playwright の出力先（build/playwright/results/）へ置くと、
-    // Vite の依存スキャナが *.html をエントリとして拾い、次回以降の E2E で
-    // 「Cannot resolve entry module build/playwright/results/…」とビルドが落ちる。
+    // Vite の依存スキャナが *.html をエントリとして取り込み、次回以降の E2E で
+    // 「Cannot resolve entry module build/playwright/results/…」とビルドが失敗する。
     // OS の一時領域へ出して、終わったら消す
     const saved_dir = mkdtempSync(join(tmpdir(), 'gkill-export-e2e-'))
     const saved = join(saved_dir, 'gkill_export.html')
     writeFileSync(saved, html, 'utf-8')
     const saved_url = pathToFileURL(saved).href
 
-    // ネットワークへ出たら記録して落とす。約束は「通信をしない」で、
+    // ネットワークへ出たら記録して失敗させる。守ることは「通信をしない」で、
     // 例外は地図だけ。この要求は include_map: false なので出てよい先は**1つも無い**
     const network_attempts: Array<string> = []
     await page.route(/^https?:\/\//, (route) => {
@@ -128,7 +128,7 @@ test.describe('HTML export', () => {
     // #app は静的な HTML にも在るので、中身が描かれたことを待つ
     await page.waitForSelector('#app > *', { timeout: 30000 })
 
-    // 読み込み中のまま止まらないこと（焼き込みの is_loaded / rykv_hot_reload の取り違えで固まる）
+    // 読み込み中のまま止まらないこと（埋め込みの is_loaded / rykv_hot_reload の取り違えで止まったままになる）
     const spinner = page.locator('.v-overlay .v-progress-circular').first()
     await expect(spinner, '読み込み中のまま止まっている').toBeHidden({ timeout: 30000 })
 
@@ -138,13 +138,13 @@ test.describe('HTML export', () => {
 
     // **読み込めなかった <img> が1つも無いこと。**
     // ビルド時アセット（lantana_icon.webp など）が /assets/… の文字列のまま残ると、
-    // file:// ではドライブ直下を指して読めない。焼き込みの鍵が食い違ったときも同じ形になる。
+    // file:// ではドライブ直下を指して読めない。埋め込みのキーが食い違ったときも同じ形になる。
     // どちらも**例外も警告も出さず、画像が出ないだけ**なので、ここでしか気づけない
     const broken_images = await page.evaluate(() => Array.from(document.images)
       .filter((image) => image.currentSrc !== '' && image.naturalWidth === 0)
       .map((image) => image.currentSrc.slice(0, 120)))
 
-    // 開いたままだとファイルを掴んだままになるので、先に離してから消す
+    // 開いたままだとファイルを使用中のままになるので、先に解放してから消す
     await page.goto('about:blank')
     rmSync(saved_dir, { recursive: true, force: true })
 

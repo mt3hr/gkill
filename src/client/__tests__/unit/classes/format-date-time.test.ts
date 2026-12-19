@@ -123,9 +123,9 @@ describe('format_duration', () => {
   })
 
   // 表示文字列に HTML タグを埋めてはいけない。
-  // 表示側は {{ }} 補間なので Vue がエスケープし、剥がし忘れた画面では
+  // 表示側は {{ }} 補間なので Vue がエスケープし、取り除き忘れた画面では
   // <br> がそのまま文字として見える（Dnoteの集計リストと相関グラフで実際に出ていた）。
-  // 区切りは本物の改行にしてあるので、剥がし忘れても white-space 既定なら空白1個へ畳まれる。
+  // 区切りは本物の改行にしてあるので、取り除き忘れても white-space デフォルトなら空白1個にまとめられる。
   test('does not embed an HTML tag', () => {
     const result = format_duration(83160000)
     expect(result).not.toContain('<')
@@ -153,7 +153,7 @@ describe('to_single_line', () => {
     expect(to_single_line('1000')).toBe('1000')
   })
 
-  // .replace(文字列, …) は最初の1個しか置換しないので、区切りが増えたときに黙って壊れる
+  // .replace(文字列, …) は最初の1個しか置換しないので、区切りが増えたときにエラーも出ずに改行が残る
   test('folds every separator, not just the first', () => {
     expect(to_single_line(`a${DURATION_LINE_SEPARATOR}b${DURATION_LINE_SEPARATOR}c`)).toBe('a b c')
   })

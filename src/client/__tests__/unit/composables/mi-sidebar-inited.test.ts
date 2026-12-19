@@ -8,9 +8,9 @@
  * かつてはこれらの AND を親への '@inited' イベントにして画面の初期化を起動
  * していたが、その集約は「設定が来た」を表していたわけではなく、
  * 「immediateの付いていない application_config watch から emit する子がいる」
- * という偶然に乗っていただけだった（miでは実質 CalendarQuery 1つが律速し、
+ * という偶然に頼っていただけだった（miでは実質 CalendarQuery 1つが開始の時期を決めていて、
  * しかもその節は application_config のフィールドを1つも読まない）。
- * そのため節を1つ画面から外すだけで画面ごとスピナーで固まっていた。
+ * そのため節を1つ画面から外すだけで画面全体がスピナーのまま止まっていた。
  * いまは use-mi-columns.ts が application_config.is_loaded を直接 watch して
  * 初期化するので、集約が復活していないこともここで固定する。
  *
@@ -93,8 +93,8 @@ describe('miサイドバーの節ごとの inited フラグ', () => {
         // watch して起こす。以前はこのサイドバーの集約 inited を @inited として
         // 上げて起動していたが、「設定が来た」を表していたのは
         // 「immediateの付いていない application_config watch から emit する子がいる」
-        // という偶然で、実質 CalendarQuery 1つが律速していた。
-        // 集約が復活すると、その節を画面から外したときに画面ごと固まる形へ戻る
+        // という偶然で、実質 CalendarQuery 1つが開始の時期を決めていた。
+        // 集約が復活すると、その節を画面から外したときに画面全体が止まったままになる不具合が再発する
         const emitted: Array<string> = []
         const props = reactive(make_props()) as unknown as MiQueryEditorSidebarProps
         const view = useMiQueryEditorSidebar({
@@ -144,7 +144,7 @@ describe('mi検索条件エディタの inited 集約', () => {
         await nextTick()
         expect(view.inited.value, '画面に残る節が揃っても inited が立たない').toBe(true)
 
-        // loading の解除は inited の watcher → nextTick 2段で走る
+        // loading の解除は inited の watcher → nextTick 2回の順に実行される
         await nextTick()
         await nextTick()
         await nextTick()

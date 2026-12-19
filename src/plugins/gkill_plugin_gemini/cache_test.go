@@ -27,7 +27,7 @@ type testRecord struct {
 	conv string
 	// at は RFC 3339 の時刻。
 	at string
-	// title は書き出しのままの title（接頭辞込み）。
+	// title は書き出しのままの title（プレフィックス込み）。
 	title string
 	// replies は safeHtmlItem[].html。実物は1つのことが多いが2つ以上のこともある。
 	replies []string
@@ -35,12 +35,12 @@ type testRecord struct {
 	attached []string
 	// subtitle は subtitles[0].name。空なら出さない。
 	subtitle string
-	// header は製品名。空なら日本語の既定にする。
+	// header は製品名。空なら日本語のデフォルトにする。
 	header string
 }
 
 const (
-	// 合成の会話 ID と時刻。実物の書き出しから写した値は置かない。
+	// 合成の会話 ID と時刻。実物の書き出しからコピーした値は置かない。
 	testConvA = "0123456789abcdef"
 	testConvB = "fedcba9876543210"
 	testTimeA = "2024-01-01T00:00:00.000Z"
@@ -53,7 +53,7 @@ const (
 	enActivityDir = "Takeout/My Activity/Gemini Apps/"
 	enActivityCSV = "MyActivity.json"
 
-	// 日本語の title の接頭辞。英語は "Prompted " のようにコロンを使わない。
+	// 日本語の title のプレフィックス。英語は "Prompted " のようにコロンを使わない。
 	jaPromptPrefix = "送信したメッセージ: "
 
 	testZipName    = "takeout-20240101T000000Z-1-001.zip"
@@ -163,7 +163,7 @@ func writeActivityZipAt(t *testing.T, dir, zipName, activityDir, activityName st
 	return writeZip(t, dir, zipName, entries, modified)
 }
 
-// writeActivityZip は日本語アカウントの配置で既定の ZIP を書く。
+// writeActivityZip は日本語アカウントの配置でデフォルトの ZIP を書く。
 func writeActivityZip(t *testing.T, dir string, records []testRecord) string {
 	t.Helper()
 	return writeActivityZipAt(t, dir, testZipName, jaActivityDir, jaActivityCSV, records, testZipModified)
@@ -222,7 +222,7 @@ func problemMessages(c *pluginCache) []string {
 }
 
 // 日本語アカウント（フォルダ名もファイル名も訳される）でも英語アカウントでも読める。
-// **ファイル名で選ぶと日本語環境で黙って0件になる**ので、ここが最初の防御線。
+// **ファイル名で選ぶと日本語環境でエラーを出さずに0件になる**ので、ここで最初に確かめる。
 func TestGeminiReadsLocalizedAndEnglishLayouts(t *testing.T) {
 	for _, layout := range []struct {
 		name string
@@ -248,10 +248,10 @@ func TestGeminiReadsLocalizedAndEnglishLayouts(t *testing.T) {
 				t.Fatalf("発言数 = %d, want 2（プロンプトと返答）", got)
 			}
 			if got := textsBySender(t, c, pluginDir, senderUser); len(got) != 1 || got[0] != "これは何ですか" {
-				t.Errorf("プロンプト = %q, want 接頭辞を落としたもの", got)
+				t.Errorf("プロンプト = %q, want プレフィックスを取り除いたもの", got)
 			}
 			if got := textsBySender(t, c, pluginDir, senderModel); len(got) != 1 || got[0] != "これは**テスト**です。" {
-				t.Errorf("返答 = %q, want HTML を平文に写したもの", got)
+				t.Errorf("返答 = %q, want HTML を平文に変換したもの", got)
 			}
 		})
 	}
@@ -305,7 +305,7 @@ func TestGeminiNestedZipAttachmentsDoNotFloodProblems(t *testing.T) {
 }
 
 // HTML 形式で書き出してしまったときは、読まないことを設定画面に出す。
-// 黙って0件にすると「プラグインが壊れている」と読まれる（ADR-0310 と同じ考え方）。
+// エラーを出さずに0件にすると「プラグインが正しく動いていない」と読まれる（ADR-0310 と同じ考え方）。
 func TestGeminiHTMLFormatIsReported(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dataDir := t.TempDir()
@@ -343,7 +343,7 @@ func TestGeminiRecordWithoutPromptAndReplyIsSkipped(t *testing.T) {
 		t.Fatalf("build: %v", err)
 	}
 	if got := countMessages(t, c); got != 2 {
-		t.Fatalf("発言数 = %d, want 2（残る往復のぶんだけ）", got)
+		t.Fatalf("発言数 = %d, want 2（残るやり取りのぶんだけ）", got)
 	}
 	for _, text := range textsBySender(t, c, pluginDir, senderUser) {
 		if strings.Contains(text, "アシスタント") {
@@ -395,9 +395,9 @@ func TestGeminiConversationTitleIsOldestPrompt(t *testing.T) {
 	}
 }
 
-// 同じ往復が新旧2つの書き出しに入っていても1件。新しい書き出しのほうを採る。
+// 同じやり取りが新旧2つの書き出しに入っていても1件。新しい書き出しのほうを採る。
 // Takeout は同じフォルダに世代が並ぶのが普通で、Gemini のアクティビティは
-// 毎回「その時点までの全履歴」が入るので、畳まないと世代のぶんだけ並ぶ。
+// 毎回「その時点までの全履歴」が入るので、まとめないと世代のぶんだけ並ぶ。
 func TestGeminiSameExchangeAcrossExportsIsSingle(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dataDir := t.TempDir()
@@ -406,7 +406,7 @@ func TestGeminiSameExchangeAcrossExportsIsSingle(t *testing.T) {
 		conv: testConvA, at: testTimeA, title: jaPromptPrefix + "おなじ質問",
 		replies: []string{"<p>ふるい返答</p>"},
 	}}, testZipModified.AddDate(-1, 0, 0))
-	// 新しい書き出し。同じ往復の返答だけが違う。
+	// 新しい書き出し。同じやり取りの返答だけが違う。
 	writeActivityZipAt(t, dataDir, testZipName, jaActivityDir, jaActivityCSV, []testRecord{{
 		conv: testConvA, at: testTimeA, title: jaPromptPrefix + "おなじ質問",
 		replies: []string{"<p>あたらしい返答</p>"},
@@ -416,7 +416,7 @@ func TestGeminiSameExchangeAcrossExportsIsSingle(t *testing.T) {
 		t.Fatalf("build: %v", err)
 	}
 	if got := countMessages(t, c); got != 2 {
-		t.Fatalf("発言数 = %d, want 2（往復1つぶん）", got)
+		t.Fatalf("発言数 = %d, want 2（やり取り1回ぶん）", got)
 	}
 	replies := textsBySender(t, c, pluginDir, senderModel)
 	if len(replies) != 1 || replies[0] != "あたらしい返答" {
@@ -483,8 +483,8 @@ func TestGeminiSameContentDifferentMtimeDoesNotRebuild(t *testing.T) {
 	}
 }
 
-// バッチ永続性: 1バッチ目 commit 後に2つ目を故意に失敗させても、1つ目の行は残る。
-// 途中で殺されても進捗ゼロに戻らないための性質（ADR-0305）。
+// バッチごとの保存: 1バッチ目 commit 後に2つ目を故意に失敗させても、1つ目の行は残る。
+// 途中で強制終了されても進捗ゼロに戻らないための性質（ADR-0305）。
 func TestGeminiBatchCommitPersistsEarlierBatches(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dataDir := t.TempDir()
@@ -533,7 +533,7 @@ func TestGeminiReadsDoNotTakeBuildMu(t *testing.T) {
 	}
 }
 
-// 展開済みのフォルダ（ZIP ではないもの）を指したら設定画面に出す。黙って0件にしない。
+// 展開済みのフォルダ（ZIP ではないもの）を指したら設定画面に出す。エラーを出さずに0件にしない。
 func TestGeminiExtractedFolderIsReported(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dataDir := t.TempDir()
@@ -564,7 +564,7 @@ func TestGeminiExtractedFolderIsReported(t *testing.T) {
 	}
 }
 
-// source_dirs が空のときの既定（プラグインフォルダ自身）では警告を出さない。
+// source_dirs が空のときのデフォルト（プラグインフォルダ自身）では警告を出さない。
 // そこには manifest.json / config.json が必ずあるので、SDK は毎回 extracted_folder を立てる。
 func TestGeminiPluginDirDefaultDoesNotWarn(t *testing.T) {
 	c, pluginDir := newTestCache(t)
@@ -603,7 +603,7 @@ func TestGeminiGetMsgByIDHitAndMiss(t *testing.T) {
 	}
 }
 
-// 1回の書き出し内で同じ (convID, 時刻) が複数並んでも、ordinal 採番により ID が衝突せず全件残る。
+// 1回の書き出し内で同じ (convID, 時刻) が複数並んでも、ordinal の割り当てにより ID が衝突せず全件残る。
 func TestGeminiSameTimestampRecordsGetDistinctIDs(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dataDir := t.TempDir()
@@ -615,13 +615,13 @@ func TestGeminiSameTimestampRecordsGetDistinctIDs(t *testing.T) {
 		t.Fatalf("build: %v", err)
 	}
 	if got := countMessages(t, c); got != 4 {
-		t.Errorf("同一時刻2往復の発言数 = %d, want 4", got)
+		t.Errorf("同一時刻の2回のやり取りの発言数 = %d, want 4", got)
 	}
 }
 
-// マイアクティビティは1往復に時刻が1つしかない。返答をプロンプトの1秒後に置くので、
-// gkill 本体と同じ規則（関連時刻の秒の降順 → ID）で並べると、往復ごとに必ず「返答 → プロンプト」の順になる。
-// 同じ秒のままだと上下が UUIDv5 のハッシュ次第で、往復ごとにばらばらに入れ替わる。
+// マイアクティビティは1回のやり取りに時刻が1つしかない。返答をプロンプトの1秒後に置くので、
+// gkill 本体と同じ規則（関連時刻の秒の降順 → ID）で並べると、やり取りごとに必ず「返答 → プロンプト」の順になる。
+// 同じ秒のままだと上下が UUIDv5 のハッシュ次第で、やり取りごとにばらばらに入れ替わる。
 // ずらすのは時刻だけで、Kyou ID は元の時刻から作る（利用者のタグが外れない）。
 func TestGeminiReplyIsOrderedAfterPrompt(t *testing.T) {
 	c, pluginDir := newTestCache(t)

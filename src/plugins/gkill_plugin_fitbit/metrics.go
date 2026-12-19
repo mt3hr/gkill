@@ -16,18 +16,18 @@ const (
 	aggCount                // 条件に合う行数。1行1分のファイルでは「分」になる
 )
 
-// metricDef は「ファイル名の接頭辞 → 1つのKyou系列」の定義。
+// metricDef は「ファイル名のプレフィックス → 1つのKyou系列」の定義。
 //
 // 1つのファイルから複数の系列を作ることがある（心拍の平均/最大/最小、
 // active_minutes の light/moderate/very など）ので、同じ FilePrefix を持つ
-// 定義が複数あってよい。取り込みは接頭辞ごとに1回しかファイルを読まない。
+// 定義が複数あってよい。取り込みはプレフィックスごとに1回しかファイルを読まない。
 //
 // Key は KyouID の材料なので絶対に変えないこと。変えると同じ日のKyouが
 // 別IDで二重に出る。表示名（locales の METRIC_<KEY>。title(lang)）は推移グラフのグループキー
 // （Dnote の集計キー）になるので、ja.json の値も実質変えられない。
 // Key を変えるときは registryVersion を上げてキャッシュを作り直させること。
 //
-// 表示名と単位は言語に依るので、キャッシュには焼き込まず読み出し時に訳す（localize）。
+// 表示名と単位は言語に依るので、キャッシュには埋め込まず読み出し時に訳す（localize）。
 // 言語を変えても取り込み直しは要らない。
 type metricDef struct {
 	Key  string // 内部キー。KyouIDの材料。変更禁止
@@ -68,7 +68,7 @@ func (d metricDef) titleKey() string {
 	return "METRIC_" + strings.ToUpper(d.Key)
 }
 
-// title は lang での表示名。KC のタイトル（Dnote の集計キー）と照合テキストに使う。
+// title は lang での表示名。KC のタイトル（Dnote の集計キー）と検索対象のテキストに使う。
 func (d metricDef) title(lang string) string {
 	return tr(lang, d.titleKey())
 }
@@ -174,7 +174,7 @@ var metricRegistry = []metricDef{
 	// ---- 既に日次のもの: タイムスタンプの日付部分をそのまま使う ----
 	//
 	// これらの時刻は「現地の暦日に見せかけの時刻を付けたもの」であって、
-	// UTCの瞬間ではない（daily_readiness.csv は裸の 2024-11-13 と書く）。
+	// UTCの瞬間ではない（daily_readiness.csv は日付だけの 2024-11-13 と書く）。
 	// タイムゾーン変換すると全部1日ずれるので Daily で分けている。
 	{Key: "resting_heart_rate", Unit: unitBpm, Daily: true,
 		FilePrefix: "daily_resting_heart_rate", TimeCol: "timestamp", ValueCol: "beatsperminute",
@@ -204,7 +204,7 @@ var metricRegistry = []metricDef{
 		ValueCol: "nightlytemperaturecelsius", Agg: aggLast, Round: 2},
 }
 
-// metricsByPrefix は接頭辞から定義を引くための索引。
+// metricsByPrefix はプレフィックスから定義を引くための索引。
 var metricsByPrefix = buildMetricsByPrefix()
 
 func buildMetricsByPrefix() map[string][]metricDef {
@@ -226,17 +226,17 @@ func buildMetricByKey() map[string]metricDef {
 	return byKey
 }
 
-// metricPrefixOf は "steps_2024-04-01.csv" / "weight.csv" から接頭辞を取り出す。
+// metricPrefixOf は "steps_2024-04-01.csv" / "weight.csv" からプレフィックスを取り出す。
 //
 // strings.HasPrefix ではいけない。
-// heart_rate_variability_2024-04-01.csv が接頭辞 "heart_rate" に食われる。
-// 日付サフィックスを構造として剥がしてから完全一致で引く。
+// heart_rate_variability_2024-04-01.csv がプレフィックス "heart_rate" に誤って一致する。
+// 日付サフィックスを構造として取り除いてから完全一致で引く。
 func metricPrefixOf(baseName string) (string, bool) {
 	name, found := strings.CutSuffix(strings.ToLower(baseName), ".csv")
 	if !found {
 		return "", false
 	}
-	// _YYYY-MM-DD（11文字）が付いていれば剥がす
+	// _YYYY-MM-DD（11文字）が付いていれば取り除く
 	const dateSuffixLen = len("_2024-04-01")
 	if len(name) > dateSuffixLen {
 		tail := name[len(name)-dateSuffixLen:]
@@ -270,7 +270,7 @@ func isDateShape(s string) bool {
 }
 
 // normHeader はヘッダ名を比較用に正規化する。
-// 空白と _ を落として小文字にする（"Beats per minute" → "beatsperminute"）。
+// 空白と _ を取り除いて小文字にする（"Beats per minute" → "beatsperminute"）。
 func normHeader(header string) string {
 	normalized := strings.ToLower(strings.TrimSpace(header))
 	normalized = strings.ReplaceAll(normalized, " ", "")

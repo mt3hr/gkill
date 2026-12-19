@@ -295,7 +295,7 @@ const {
     reaggregate_dnote: () => reaggregate_dnote_for_date(),
 })
 
-// 追加した記録を差し込んだあと、手元の記録で Dnote を集計し直す。サーバへは取りに行かない（ADR-0424）
+// 追加した記録を挿入したあと、手元の記録で Dnote を集計し直す。サーバへは取りに行かない（ADR-0424）
 async function reaggregate_dnote_for_date(): Promise<void> {
     await dnote_view.value?.reload(dnote_kyous.value, dnote_query.value)
 }
@@ -320,7 +320,7 @@ async function fetch_for_date(): Promise<void> {
             }),
         ])
     } finally {
-        // 追い越された取得は自分では倒さない。最新の取得だけが準備完了を宣言する
+        // 後から別の取得が始まっていたら、自分では取得中のフラグを消さない。最新の取得だけが準備完了にする
         if (my_id === fetch_id) {
             is_fetching.value = false
         }
@@ -346,7 +346,7 @@ watch(() => application_config.value.is_loaded, async (is_loaded) => {
     await fetch_for_date()
 }, { immediate: true })
 
-// パネル高さは panel_height で決定的に決まる（DnoteView・GPSLogMapとも fill 高さ = panel_height）
+// パネル高さは panel_height だけで決まる（DnoteView・GPSLogMapとも fill 高さ = panel_height）
 const mi_list_height_px = computed((): string => {
     return `${Math.max(200, props.app_content_height.valueOf() - panel_height.value - 44 - 48)}px` // 44px is the height of the MI list title
 })
@@ -401,7 +401,7 @@ const dashboard_view_max_width_px = computed(() => `${props.app_content_width.va
     height: v-bind(mi_list_height_px);
 }
 
-/* DnoteViewのテーブルが横はみ出しを引き起こす場合にクリップ */
+/* DnoteViewのテーブルが横はみ出しを起こす場合にクリップ */
 :deep(.dnote_view) {
     max-width: 100%;
     overflow-x: hidden;

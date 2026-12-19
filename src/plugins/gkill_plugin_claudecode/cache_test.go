@@ -26,7 +26,7 @@ func stageSources(t *testing.T, names ...string) string {
 		case "history":
 			src = histFixture
 		default:
-			t.Fatalf("知らないフィクスチャ: %s", name)
+			t.Fatalf("未定義のフィクスチャ: %s", name)
 		}
 		data, err := os.ReadFile(src)
 		if err != nil {
@@ -99,16 +99,16 @@ func TestBuildFromScratch(t *testing.T) {
 	if got := countRows(t, c, `SELECT COUNT(*) FROM file_cache WHERE kind != ?`, kindOther); got != 3 {
 		t.Errorf("対象ファイル = %d, want 3", got)
 	}
-	// S1: A0 / U1 / A1(応答まとめ) / U4 / A6 の5件。サブエージェントは畳み込まれる
+	// S1: A0 / U1 / A1(応答まとめ) / U4 / A6 の5件。サブエージェントはまとめられる
 	if got := countRows(t, c, `SELECT COUNT(*) FROM message_cache`); got != 5 {
 		t.Errorf("message = %d, want 5", got)
 	}
 	if got := countRows(t, c, `SELECT COUNT(*) FROM message_cache WHERE message_text = '最初の質問'`); got != 1 {
 		t.Errorf("人間の発言が入っていない: %d", got)
 	}
-	// サブエージェントの本文は親の応答に畳み込まれている
+	// サブエージェントの本文は親の応答にまとめられている
 	if got := countRows(t, c, `SELECT COUNT(*) FROM message_cache WHERE body_json LIKE '%調べました%'`); got != 1 {
-		t.Errorf("サブエージェントが畳み込まれていない: %d", got)
+		t.Errorf("サブエージェントがまとめられていない: %d", got)
 	}
 	if state := c.getMeta("build_state"); state != "idle" {
 		t.Errorf("build_state = %q", state)
@@ -134,7 +134,7 @@ func TestBatchCommitPersistsEarlierBatches(t *testing.T) {
 	}
 	t.Cleanup(func() { ingestSessionHook = nil })
 
-	// セッションはソートしてから流すので、S1 が1バッチ目(commit)、S2 が2バッチ目(失敗)
+	// セッションはソートしてから取り込むので、S1 が1バッチ目(commit)、S2 が2バッチ目(失敗)
 	if err := c.build(pluginDir, testSource(sourceDir), "ja"); err == nil {
 		t.Fatal("2バッチ目を失敗させたのにエラーにならない")
 	}
@@ -149,7 +149,7 @@ func TestBatchCommitPersistsEarlierBatches(t *testing.T) {
 
 func TestReadDoesNotBlockOnBuildLock(t *testing.T) {
 	// 構築ロックを保持したまま読めることを確かめる。
-	// 兼用ロックだと GetMessages がここで詰まり、IsAlive(5秒)の期限でプロセスが殺される。
+	// 兼用ロックだと GetMessages がここで待たされ、IsAlive(5秒)の期限でプロセスが強制終了される。
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageSources(t, "main", "agent", "meta")
 	mustBuild(t, c, pluginDir, sourceDir)
@@ -173,8 +173,8 @@ func TestReadDoesNotBlockOnBuildLock(t *testing.T) {
 }
 
 func TestConcurrentReadDuringBuild(t *testing.T) {
-	// 構築と読み取りを同じロックで直列化すると、初回構築のあいだ
-	// find_kyous が全部詰まって gkill のデッドラインで殺される。
+	// 構築と読み取りを同じロックで順番待ちにすると、初回構築のあいだ
+	// find_kyous が全部待たされて gkill のデッドラインで強制終了される。
 	// WAL + ロック分割の回帰テスト。
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageSources(t, "main", "agent", "meta", "history")
@@ -234,7 +234,7 @@ func TestDifferentialUpdatePerSession(t *testing.T) {
 		t.Fatal("S1 の発言が入っていない")
 	}
 
-	// S2 の行に印を付ける。再取り込みされたら消える。
+	// S2 の行に目印の値を入れる。再取り込みされたら消える。
 	if _, err := c.conn().Exec(`UPDATE message_cache SET message_text = 'SENTINEL' WHERE session_id = 'S2'`); err != nil {
 		t.Fatalf("mark: %v", err)
 	}
@@ -260,9 +260,9 @@ func TestDifferentialUpdatePerSession(t *testing.T) {
 	if got := countRows(t, c, `SELECT COUNT(*) FROM message_cache WHERE session_id = 'S1'`); got != s1Before+1 {
 		t.Errorf("S1 の件数 = %d, want %d", got, s1Before+1)
 	}
-	// S2 は触られていない(印が残る)
+	// S2 は触られていない(目印が残る)
 	if got := countRows(t, c, `SELECT COUNT(*) FROM message_cache WHERE session_id = 'S2' AND message_text = 'SENTINEL'`); got == 0 {
-		t.Error("変わっていない S2 が再取り込みされている(印が消えた)")
+		t.Error("変わっていない S2 が再取り込みされている(目印が消えた)")
 	}
 }
 
@@ -271,7 +271,7 @@ func TestRemovedFileRemovesKyous(t *testing.T) {
 	sourceDir := stageSources(t, "main", "agent", "meta")
 	mustBuild(t, c, pluginDir, sourceDir)
 
-	// サブエージェントを消すと、親の応答から畳み込みが消える
+	// サブエージェントを消すと、親の応答から、まとめた会話が消える
 	if err := os.Remove(filepath.Join(sourceDir, filepath.Base(agentFixture))); err != nil {
 		t.Fatalf("remove agent: %v", err)
 	}

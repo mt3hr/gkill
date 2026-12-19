@@ -14,7 +14,7 @@ import (
 // ハンドラは kick を投げて、即座に「今キャッシュにあるもの」を返す。
 //
 // gkillのハンドラ期限は「数十ミリ秒で返れ」を意味する。
-//   - IsAlive の期限は5秒で、超えるとプロセスが殺される
+//   - IsAlive の期限は5秒で、超えるとプロセスが強制終了される
 //   - 一覧は find_kyous のあとに行数ぶんの呼び出しが1本のスロットに並ぶ
 
 // builderIdleInterval は何も無くても様子を見に行く間隔。
@@ -62,12 +62,12 @@ func (b *builder) loop(pluginDir string, configOf func() pluginConfig) {
 // buildCacheFn は buildOnce が呼ぶ本体。テストが差し替えて失敗経路（cache_meta への記録と ERROR 行）を見る。
 var buildCacheFn = func(pluginDir string, config pluginConfig) error { return globalCache.build(pluginDir, config) }
 
-// buildOnce は走査→取り込み→記録の作り直しを1周し、失敗を cache_meta に残してから返す。
+// buildOnce はスキャン→取り込み→記録の作り直しを1周し、失敗を cache_meta に残してから返す。
 // 常駐ビルダと単独モード（Handler.BuildCache。gkill_server generate_plugin_cache）の
 // 両方がここを通るので、どちらで失敗しても設定画面の build_state は同じ見え方になる。
 //
 // os.Stdout には絶対に書かない。あれはプロトコルのチャネルで、
-// 1行でも混ざるとJSONストリームが壊れる。ログは sdk.LogXxx に出す。
+// 1行でも混ざるとJSONストリームが正しく読めなくなる。ログは sdk.LogXxx に出す。
 func buildOnce(pluginDir string, config pluginConfig) error {
 	started := time.Now()
 	if err := buildCacheFn(pluginDir, config); err != nil {
@@ -80,7 +80,7 @@ func buildOnce(pluginDir string, config pluginConfig) error {
 	return nil
 }
 
-// startBuilder はハンドラの先頭から呼ぶ。起動していなければ起こし、
+// startBuilder はハンドラの先頭から呼ぶ。起動していなければ起動し、
 // 起動済みなら作り直しを促すだけで、待たずに戻る。
 func startBuilder(pluginDir string, configOf func() pluginConfig) {
 	globalBuilder.EnsureStarted(pluginDir, configOf)

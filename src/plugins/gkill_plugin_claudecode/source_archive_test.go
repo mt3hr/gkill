@@ -36,7 +36,7 @@ func buildWithArchive(t *testing.T, c *pluginCache, pluginDir, sourceDir string,
 	}
 }
 
-// 保管しておけば、元の会話ログが消えても同じ ID の記録が残る（保管をやめても写しは読む）
+// 保管しておけば、元の会話ログが消えても同じ ID の記録が残る（保管をやめてもコピーは読む）
 func TestArchivedLogsKeepMessagesAfterOriginalsAreDeleted(t *testing.T) {
 	for _, offAfterArchive := range []bool{false, true} {
 		c, pluginDir := newTestCache(t)
@@ -46,7 +46,7 @@ func TestArchivedLogsKeepMessagesAfterOriginalsAreDeleted(t *testing.T) {
 		if len(before) == 0 {
 			t.Fatal("取り込めていない")
 		}
-		// 会話ログ（main・agent・history の .jsonl）と .meta.json を写す
+		// 会話ログ（main・agent・history の .jsonl）と .meta.json をコピーする
 		if got := c.getMeta(sdk.ArchiveMetaFiles); got != "4" {
 			t.Fatalf("保管した数 = %s, want 4", got)
 		}
@@ -59,7 +59,7 @@ func TestArchivedLogsKeepMessagesAfterOriginalsAreDeleted(t *testing.T) {
 			t.Fatalf("off=%v: 元を消したら記録が変わった\nbefore=%v\nafter =%v", offAfterArchive, before, after)
 		}
 		if got := c.getMeta(sdk.ArchiveMetaSubstituted); got != "4" {
-			t.Fatalf("off=%v: 写しから読んだ数 = %s, want 4", offAfterArchive, got)
+			t.Fatalf("off=%v: コピーから読んだ数 = %s, want 4", offAfterArchive, got)
 		}
 	}
 }

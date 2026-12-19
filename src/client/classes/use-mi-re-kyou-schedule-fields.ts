@@ -10,7 +10,7 @@ import { sort_mi_board_names_by_config_order } from '@/classes/mi-board-names'
 import { resolve_default_mi_board_name } from '@/classes/use-confirm-unknown-mi-board'
 
 /**
- * MiReKyouの板名・開始/終了/期限のフォーム状態をまとめたもの。
+ * MiReKyouのボード名・開始/終了/期限のフォーム状態をまとめたもの。
  * 追加ダイアログと編集ダイアログで同じ入力欄を使うため共通化している。
  * MiReKyouはタイトルを持たないため、タイトル欄は扱わない。
  */
@@ -19,7 +19,7 @@ export function useMiReKyouScheduleFields(options: {
     emits: {
         (e: 'received_errors', errors: Array<GkillError>): void
     },
-    /** 板名の初期値。編集時は既存のMiReKyouの板名を渡す */
+    /** ボード名の初期値。編集時は既存のMiReKyouのボード名を渡す */
     default_board_name?: string,
 }) {
     const { props, emits } = options
@@ -28,12 +28,12 @@ export function useMiReKyouScheduleFields(options: {
     const new_board_name_dialog = ref<ComponentRef | null>(null)
 
     // ── State refs ──
-    // APIが返した生の板名一覧。表示順は mi_board_names（設定順に並べ替えたcomputed）を使う
+    // APIが返したままのボード名一覧。表示順は mi_board_names（設定順に並べ替えたcomputed）を使う
     const mi_board_names_source: Ref<Array<string>> = ref(props.application_config.mi_default_board !== "" ? [props.application_config.mi_default_board] : [])
-    // 板の並び順は ApplicationConfig（設定の板構成の「上へ / 下へ」）が正。
-    // get_mi_board_list はマップ反復順で返すので、素で渡すと呼ぶたびに並びが変わる。
+    // ボードの並び順は ApplicationConfig（設定のボード構成の「上へ / 下へ」）に従う。
+    // get_mi_board_list はマップ反復順で返すので、そのまま渡すと呼ぶたびに並びが変わる。
     // 編集ダイアログ側には application_config の watch が無いが、computed なので
-    // 板ツリーが差し替わればそのまま追随する
+    // ボードツリーが差し替われば並びもそのまま変わる
     const mi_board_names = computed(() => sort_mi_board_names_by_config_order(mi_board_names_source.value, props.application_config.mi_board_struct))
     const mi_board_name: Ref<string> = ref(options.default_board_name ?? resolve_default_mi_board_name(props.application_config))
 
@@ -87,7 +87,7 @@ export function useMiReKyouScheduleFields(options: {
     }
 
     // 以下3つは追加ダイアログの reset() 専用（保存後にフォームを初期状態へ戻す）。
-    // 画面上で欄を空にするのは欄の中の ×（clearable）で、日付と時刻を別々に落とす（ADR-0419）
+    // 画面上で欄を空にするのは欄の中の ×（clearable）で、日付と時刻を別々に消す（ADR-0419）
     function clear_estimate_start_date_time(): void {
         mi_estimate_start_date_typed.value = null
         mi_estimate_start_time_string.value = ""

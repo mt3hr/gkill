@@ -15,7 +15,7 @@ import {
 
 /**
  * FindKyouQuery は rykv / mi の検索条件そのもの。
- * ここが壊れると「検索条件が黙って落ちる」形の不具合になり、
+ * ここに誤りがあると「検索条件がエラーを出さずに消える」不具合になり、
  * 画面上は正常に見えたまま結果だけが変わるため気付きにくい。
  */
 
@@ -25,7 +25,7 @@ function asConfig(overrides: Record<string, unknown> = {}): ApplicationConfig {
 
 describe('FindKyouQuery', () => {
   describe('semantic_text', () => {
-    test('既定は null で、保存・複製しても消えない', () => {
+    test('デフォルトは null で、保存・複製しても消えない', () => {
       expect(new FindKyouQuery().semantic_text).toBeNull()
       const query = new FindKyouQuery()
       query.semantic_text = '旅行の計画'
@@ -155,7 +155,7 @@ describe('FindKyouQuery', () => {
 
     // 実装は word.replace("-", "") で先頭1個しか消さないため、
     // "--foo" は "-foo" として除外語に入る。意図的かは不明だが現状の挙動を固定する。
-    test('-- 前置は先頭1個だけ剥がされる', () => {
+    test('-- 前置は先頭1個だけ取り除かれる', () => {
       const query = makeKeywordEnabledQuery()
       query.keywords = '--alpha'
       query.parse_words_and_not_words()
@@ -184,7 +184,7 @@ describe('FindKyouQuery', () => {
     })
 
     // 共有ページ・HTML 出力・メモ帳の終了では、サーバ（Go の find.ParseClientFindQueryJSON）が語へ分ける。
-    // 同じ表を Go のテストも読むので、片方だけ変えるとどちらかが落ちる
+    // 同じ表を Go のテストも読むので、片方だけ変えるとどちらかが失敗する
     interface KeywordsCase { name: string, keywords: string, words: Array<string>, not_words: Array<string> }
     const keywords_cases = JSON.parse(readFileSync(
       join(process.cwd(), 'src/server/gkill/api/find/testdata/keywords.json'), 'utf8')) as Array<KeywordsCase>
@@ -231,7 +231,7 @@ describe('FindKyouQuery', () => {
 
     test('rep_name を持たないノードでも throw せず空名として扱う', () => {
       // 実DBで REP_TYPE_STRUCT の内容が REP_STRUCT キーへ保存されていた実例がある。
-      // ここで throw すると既定検索条件の生成とサマリ→記録先詳細の算出が丸ごと死ぬ
+      // ここで throw するとデフォルト検索条件の生成とサマリ→記録先詳細の算出が全部動かなくなる
       const query = new FindKyouQuery()
       const rep = makeRepStructElement({ rep_name: undefined, name: 'Box' })
 
@@ -294,7 +294,7 @@ describe('FindKyouQuery', () => {
     })
 
     test('rep_name を持たない混入ノードがあっても算出は生き残る', () => {
-      // 実環境の「プロファイル×記録分類→記録先詳細の算出が死ぬ」の正体。
+      // 実環境の「プロファイル×記録分類→記録先詳細の算出が動かなくなる」の原因。
       // 混入ノードで throw すると reps が二度と計算されなくなる
       const query = new FindKyouQuery()
       const config = configWithReps(
@@ -589,7 +589,7 @@ describe('FindKyouQuery', () => {
       expect(query.tags).toBeNull()
     })
 
-    test('apply_hide_tags は呼ばれない（従来のplaying検索の既定動作を変えない）', () => {
+    test('apply_hide_tags は呼ばれない（従来の playing検索のデフォルト動作を変えない）', () => {
       const config = asConfig({
         tag_struct: makeTagStructElement({
           name: 'root',
@@ -610,10 +610,10 @@ describe('FindKyouQuery', () => {
   })
 
   describe('clone / parse_find_kyou_query のフィールド網羅', () => {
-    // 全42フィールドに既定値と違う値を入れた個体を作る
+    // 全42フィールドにデフォルト値と違う値を入れた個体を作る
     // （nullable フィールドには非null のプローブ値を入れる）。
     // 新しいフィールドを FindKyouQuery に足したらここにも足すこと
-    // （足し忘れは下の「未設定フィールドが無いこと」テストで落ちる）。
+    // （足し忘れは下の「未設定フィールドが無いこと」テストで失敗する）。
     function makeFullyPopulatedQuery(): FindKyouQuery {
       const query = new FindKyouQuery()
       query.query_id = 'query-1'
@@ -622,7 +622,7 @@ describe('FindKyouQuery', () => {
       query.words_and = true
       query.words = ['alpha']
       query.not_words = ['beta']
-      // 意味検索の文は欄の文字列（keywords）とそろっているのが正しい形
+      // 意味検索の文は入力欄の文字列（keywords）とそろっているのが正しい形
       query.semantic_text = 'alpha -beta'
       query.timeis_keywords = '作業'
       query.timeis_words_and = true
@@ -678,7 +678,7 @@ describe('FindKyouQuery', () => {
     })
 
     test('テスト側の個体が全フィールドを埋めている', () => {
-      // このテストが落ちたら makeFullyPopulatedQuery に新フィールドを足す
+      // このテストが失敗したら makeFullyPopulatedQuery に新フィールドを足す
       const populated = makeFullyPopulatedQuery()
       const fresh = new FindKyouQuery()
 
@@ -747,7 +747,7 @@ describe('FindKyouQuery', () => {
     test('parse_find_kyou_query は日付フィールドをDateへ復元し、元クエリとdeep_equalsになる', () => {
       // JSON化された日付はISO文字列になる。文字列のまま持つと、サイドバーの
       // generate_query(Dateを返す)とのdeep_equals比較が恒久的に不一致になり、
-      // 機械的なupdated_queryを値比較で吸収する安全網が復元列に対して一度も効かない
+      // 機械的なupdated_queryを値の比較で無視する仕組みが、復元した列に対して一度も働かない
       // (JSON.stringify同士の比較ではDateと文字列の差が見えないので、ここで固定する)
       const query = new FindKyouQuery()
       query.query_id = 'saved-col'
@@ -781,10 +781,10 @@ describe('FindKyouQuery', () => {
       expect(deep_equals(restored, empty)).toBe(true)
     })
 
-    test('旧形式JSON(use_*入り)を読ませても旧キーがインスタンスへ生えず、キー集合は新形式と一致する', () => {
-      // 旧キーが1つでも混入すると deep_equals のキー数比較が崩れ、
-      // サイドバーの「機械的な再emitを同値比較で捨てる」ガードが永久に効かなくなる
-      // （検索中の列をクリックすると飛行中の検索がabortされる不具合が再発する）
+    test('旧形式JSON(use_*入り)を読ませても旧キーがインスタンスに追加されず、キー集合は新形式と一致する', () => {
+      // 旧キーが1つでも混入すると deep_equals のキー数比較が合わなくなり、
+      // サイドバーの「機械的な再emitを値の比較で捨てる」ガードがずっと働かなくなる
+      // （検索中の列をクリックすると実行中の検索がabortされる不具合が再発する）
       const legacy_json = {
         query_id: 'legacy-col',
         keywords: 'foo',
@@ -807,27 +807,27 @@ describe('FindKyouQuery', () => {
 
       const restored = FindKyouQuery.parse_find_kyou_query(legacy_json)
 
-      // キー集合は新形式のインスタンスと完全一致（旧キーは生えない）
+      // キー集合は新形式のインスタンスと完全一致（旧キーは追加されない）
       expect(fieldNames(restored).sort()).toEqual(fieldNames(new FindKyouQuery()).sort())
 
-      // use_X=false の値は null 化、use_X=true の null 値は物質化される
+      // use_X=false の値は null 化、use_X=true の null 値は [] になる
       expect(restored.words).toBeNull()
       expect(restored.not_words).toBeNull()
       expect(restored.tags).toEqual([])
       expect(restored.reps).toBeNull()
-      expect(restored.timeis_tags).toBeNull() // use_timeis=false が道連れにする
+      expect(restored.timeis_tags).toBeNull() // use_timeis=false が一緒に null にする
       expect(restored.mi_board_name).toBeNull()
       // クライアント専用フィールドは保全される
       expect(restored.keywords).toBe('foo')
       expect(restored.query_id).toBe('legacy-col')
     })
 
-    test('古い世代のJSON(フィールド欠落)でもthrowせず、セット済みの値を優先し欠落は既定値になる', () => {
+    test('古い世代のJSON(フィールド欠落)でもthrowせず、セット済みの値を優先し欠落はデフォルト値になる', () => {
       // 実環境のryuu/dashboard/dnote等の設定には数世代前のビルドが保存したJSONが残っている。
-      // かつては欠落フィールドへのundefined代入がJSON.stringifyでキーごと落ち、
+      // かつては欠落フィールドへのundefined代入がJSON.stringifyでキーごと消え、
       // 「一度欠けたフィールドは再保存しても戻らない」固定化が起きていた(欠落JSONの出所)。
       // 欠落フィールドの直接参照(.concat等)はTypeErrorになり、computedや初期化経路で
-      // 投げられると検索条件まわりの機構が丸ごと無言で死ぬ
+      // 投げられると検索条件まわりの仕組みが、警告も出ずに全部動かなくなる
       const old_generation_json = {
         query_id: 'old-gen',
         use_words: true,
@@ -840,7 +840,7 @@ describe('FindKyouQuery', () => {
       const restored = FindKyouQuery.parse_find_kyou_query(old_generation_json)
 
       // セット済みの値を優先。use_words=true は「キーワードグループ有効」として
-      // words / not_words の非null化（[] 物質化）に変換される
+      // words / not_words の非null化（[] にすること）に変換される
       expect(restored.query_id).toBe('old-gen')
       expect(restored.keywords).toBe('古いキーワード')
       expect(restored.words).toEqual([])
@@ -848,7 +848,7 @@ describe('FindKyouQuery', () => {
       expect(restored.tags).toEqual(['tagA'])
       expect(restored.reps).toEqual(['Kmemo'])
 
-      // 欠落フィールドはコンストラクタ既定へフォールバック
+      // 欠落フィールドはコンストラクタのデフォルト値へフォールバック
       const fresh = new FindKyouQuery()
       expect(restored.period_of_time_week_of_days).toEqual(fresh.period_of_time_week_of_days)
       expect(restored.hide_tags).toEqual(fresh.hide_tags)
@@ -867,8 +867,8 @@ describe('FindKyouQuery', () => {
   describe('generate_default_query_for_rykv の記録先詳細算出', () => {
     test('ツリーのis_checkedが古くても check_when_inited から reps を算出する', () => {
       // devices_in_sidebar / rep_types_in_sidebar は check_when_inited から作るのに、
-      // repsだけツリーの永続化されたis_checkedから作ると、実環境(is_checkedが古い)で
-      // 既定のrepsが空になり「列追加で条件が全部空」の一因になる
+      // repsだけツリーの保存済みのis_checkedから作ると、実環境(is_checkedが古い)で
+      // デフォルトのrepsが空になり「列追加で条件が全部空」の一因になる
       const config = asConfig({
         device_struct: makeDeviceStructElement({
           name: 'root', key: '__root__',
@@ -897,7 +897,7 @@ describe('FindKyouQuery', () => {
       expect(query.reps, 'ツリーのis_checked(全false)ではなくcheck_when_initedから算出すること').toEqual(['Kmemo'])
     })
 
-    test('ignore_check_rep_rykv の rep は既定の reps から除外される', () => {
+    test('ignore_check_rep_rykv の rep はデフォルトの reps から除外される', () => {
       const config = asConfig({
         device_struct: makeDeviceStructElement({
           name: 'root', key: '__root__',
@@ -921,9 +921,9 @@ describe('FindKyouQuery', () => {
       expect(query.reps).toEqual([])
     })
 
-    test('rep_name を持たない混入ノードがあっても既定条件の生成は生き残る', () => {
+    test('rep_name を持たない混入ノードがあってもデフォルト条件の生成は失敗しない', () => {
       // 実環境の「列追加でデフォルト検索条件が入らない・行追加ができない」の正体。
-      // REP_TYPE_STRUCT の内容が REP_STRUCT キーへ保存されていた実DBを模す
+      // REP_TYPE_STRUCT の内容が REP_STRUCT キーへ保存されていた実DBを再現する
       const config = asConfig({
         device_struct: makeDeviceStructElement({
           name: 'root', key: '__root__',

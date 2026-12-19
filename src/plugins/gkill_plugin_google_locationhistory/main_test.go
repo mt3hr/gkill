@@ -10,7 +10,7 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// 単独モード（gkill_server generate_plugin_cache）の BuildCache は、バックグラウンドの走査を起こさず
+// 単独モード（gkill_server generate_plugin_cache）の BuildCache は、バックグラウンドのスキャンを起動せず
 // 同期で1周し、戻った時点で点が引けること。
 func TestBuildCacheRefreshesSynchronously(t *testing.T) {
 	sourceDir := copyTestData(t, "timeline_edits_small.json", "gps_location_2024-01-15.csv")
@@ -31,14 +31,14 @@ func TestBuildCacheRefreshesSynchronously(t *testing.T) {
 		t.Error("BuildCache から戻った時点で1点も引けない")
 	}
 	if c.refreshing.Load() {
-		t.Error("同期の構築なのにバックグラウンドの走査が起きている")
+		t.Error("同期の構築なのにバックグラウンドのスキャンが起動している")
 	}
 	if bytes.Contains(logs.Bytes(), []byte("ERROR:")) {
 		t.Errorf("同期構築で ERROR 行が出ている: %q", logs.String())
 	}
 }
 
-// kickRefresh は走査の失敗を ERROR 行（gkill 本体の last_error が読む stderr）へ残す。
+// kickRefresh はスキャンの失敗を ERROR 行（gkill 本体の last_error が読む stderr）へ残す。
 // 待たずに戻るので、refreshWG で終わりを待ってから見る。
 func TestKickRefreshLogsRefreshFailure(t *testing.T) {
 	var logs bytes.Buffer
@@ -54,9 +54,9 @@ func TestKickRefreshLogsRefreshFailure(t *testing.T) {
 	c.kickRefresh(filepath.Join(blocker, "plugin"), testConfig(t.TempDir()))
 	c.refreshWG.Wait()
 	if !bytes.Contains(logs.Bytes(), []byte("ERROR: "+appName+": refresh:")) {
-		t.Errorf("走査の失敗が ERROR 行に残っていない: %q", logs.String())
+		t.Errorf("スキャンの失敗が ERROR 行に残っていない: %q", logs.String())
 	}
 	if c.refreshing.Load() {
-		t.Error("走査が終わったのに refreshing が立ったまま（次の kick が永久に無視される）")
+		t.Error("スキャンが終わったのに refreshing が立ったまま（次の kick が永久に無視される）")
 	}
 }

@@ -1,5 +1,5 @@
 <template>
-    <!-- 記録ビュー。**rykv の列の機構（rykv-columns-view）を使わない別実装**（ADR-0423）。
+    <!-- 記録ビュー。**rykv の列の処理（rykv-columns-view）を使わない別実装**（ADR-0423）。
          1列の一覧・ワードと記録分類とタグだけのサイドバー・カレンダー・記録を足すボタンだけを持つ。
          画面切替メニューは持たない（詳細表示との行き来は設定画面だけ）。ポートにも載せない。
          data-gkill-view-ready は E2E の準備完了待ちが見る。真偽値をそのまま bind すると
@@ -139,8 +139,8 @@
                     </v-list>
                 </v-menu>
             </v-avatar>
-            <!-- 追加系のダイアログ。保存した記録は再検索せず一覧へ差し込むので、
-                 emit は必ず simpleRecordViewHandlers へ流す（流さないと追加した記録が一覧に出ない） -->
+            <!-- 追加系のダイアログ。保存した記録は再検索せず一覧へ挿入するので、
+                 emit は必ず simpleRecordViewHandlers へ渡す（渡さないと追加した記録が一覧に出ない） -->
             <AddKCDialog :application_config="application_config" :gkill_api="gkill_api" :highlight_targets="[]"
                 :kyou="new Kyou()" :enable_context_menu="true" :enable_dialog="true"
                 v-on="simpleRecordViewHandlers" ref="add_kc_dialog" />

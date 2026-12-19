@@ -16,17 +16,17 @@ import (
 )
 
 // 書き出しの DB は ZIP の中にある SQLite で、SQLite は ZIP の中を直接は開けない。
-// そこでキャッシュフォルダの下へ流し込みで展開し、読み終えたらすぐ消す。
+// そこでキャッシュフォルダの下へ少しずつ書き出しながら展開し、読み終えたらすぐ消す。
 //
 // メモリに載せて開く（sqlite3_deserialize）方式は採らない。DB は数百 MB あり、
 // 端末（Termux）のメモリに載せたうえ、ドライバの中でさらに複製が作られる。
-// 恒久的に展開しておく方式も採らない。週ごとの書き出しの数だけ数百 MB が溜まり続ける。
+// 展開したまま残す方式も採らない。週ごとの書き出しの数だけ数百 MB が溜まり続ける。
 
 const (
 	// sqliteHeader は SQLite のファイルの先頭16バイト。
 	sqliteHeader = "SQLite format 3\x00"
 
-	// staleExtractAge を過ぎた他のプロセスの展開フォルダは、落ちたプロセスの残骸とみなして消す。
+	// staleExtractAge を過ぎた他のプロセスの展開フォルダは、異常終了したプロセスの残りとみなして消す。
 	// 常駐ビルダ（gkill_server の中）と generate_plugin_cache（別プロセス）が同時に動きうるので、
 	// 他のプロセスのフォルダは、明らかに古いものしか消さない。
 	staleExtractAge = 6 * time.Hour
@@ -72,7 +72,7 @@ func cleanupExtractDirs(pluginDir string, now time.Time) {
 // extractSnapshot は書き出しの DB を dir の下の一時ファイルへ展開し、そのパスを返す。
 //
 // 先に先頭16バイトで SQLite かを確かめる（中身が違えば展開しない）。
-// ZIP の CRC32 は archive/zip が読み終わりに確かめるので、壊れていれば io.Copy がエラーを返す。
+// ZIP の CRC32 は archive/zip が読み終わりに確かめるので、破損していれば io.Copy がエラーを返す。
 // 失敗したときは途中のファイルを消してから返す（ディスクが足りないときも同じ）。
 func extractSnapshot(entry sdk.SourceEntry, dir string) (string, error) {
 	head, err := entry.ReadHead(len(sqliteHeader))
@@ -109,7 +109,7 @@ func extractSnapshot(entry sdk.SourceEntry, dir string) (string, error) {
 
 // openExtracted は展開した DB を読み取り専用で開く。
 //
-// immutable=1 なので -journal / -wal / -shm は作られず、ロックも取らない（展開した写しは誰も書かない）。
+// immutable=1 なので -journal / -wal / -shm は作られず、ロックも取らない（展開したコピーは誰も書かない）。
 func openExtracted(path string) (*sql.DB, error) {
 	dsn := sdk.SQLiteFileURI(strings.ReplaceAll(path, `\`, "/")) +
 		"?mode=ro&immutable=1&_pragma=query_only(1)&_pragma=temp_store(MEMORY)"

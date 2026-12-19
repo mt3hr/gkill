@@ -28,7 +28,7 @@ func TestBuildFromScratch(t *testing.T) {
 		t.Errorf("RepName = %q, want repo-beta（.git を含むディレクトリ名）", first.RepName)
 	}
 	if first.Message != "Initial commit" || first.AuthorName != "Test Author" || first.AuthorEmail != "author@example.com" {
-		t.Errorf("列が写っていない: %+v", first)
+		t.Errorf("列がコピーされていない: %+v", first)
 	}
 	if !first.committedAt().Equal(testTimeUTC) {
 		t.Errorf("committedAt = %v, want %v", first.committedAt(), testTimeUTC)
@@ -102,7 +102,7 @@ func TestSameRepositoryInTwoArchivesIsDeduplicated(t *testing.T) {
 	olderZip := filepath.Join(dir, "old", "repo-theta.zip")
 	zipDir(t, olderZip, work, "repo-theta")
 
-	// もう1件積んでから固め直す
+	// もう1件足してから zip にまとめ直す
 	extra := initTestRepoAppend(t, work, testCommit{Message: "remove go.mod", When: testTimeJST.Add(time.Hour), Files: map[string]*string{"main.go": nil}})
 	newerZip := filepath.Join(dir, "new", "repo-theta.zip")
 	zipDir(t, newerZip, work, "repo-theta")
@@ -143,7 +143,7 @@ func TestSameRepositoryInTwoArchivesIsDeduplicated(t *testing.T) {
 	}
 }
 
-// initTestRepoAppend は既存のリポジトリにコミットを1件積む。
+// initTestRepoAppend は既存のリポジトリにコミットを1件足す。
 func initTestRepoAppend(t *testing.T, dir string, commit testCommit) string {
 	t.Helper()
 	return commitTestRepo(t, dir, []testCommit{commit})[0]
@@ -167,7 +167,7 @@ func TestEmptyRepositoryYieldsNothing(t *testing.T) {
 		t.Errorf("空のリポジトリが「読めなかった」扱いになっている")
 	}
 	if got := countRows(t, c, `SELECT COUNT(*) FROM repo`); got != 1 {
-		t.Errorf("repo 行 = %d, want 1（走査済みとして記録する）", got)
+		t.Errorf("repo 行 = %d, want 1（スキャン済みとして記録する）", got)
 	}
 	if state := c.getMeta("build_state"); state != "idle" {
 		t.Errorf("build_state = %q, want idle", state)
@@ -262,7 +262,7 @@ func TestPackedRepositoryIsReadable(t *testing.T) {
 	}
 }
 
-// 2回目の構築は指紋が同じなので読み直さない（repo.scanned_unix が動かない）。
+// 2回目の構築はハッシュ値が同じなので読み直さない（repo.scanned_unix が動かない）。
 func TestBuildIsIncrementalByFingerprint(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	zipPath, _ := makeRepoZip(t, t.TempDir(), "repo-beta", twoCommits())
@@ -273,7 +273,7 @@ func TestBuildIsIncrementalByFingerprint(t *testing.T) {
 	}
 	mustBuild(t, c, pluginDir, zipPath)
 	if got := countRows(t, c, `SELECT COUNT(*) FROM repo WHERE scanned_unix = 0`); got != 1 {
-		t.Errorf("指紋が同じなのに読み直した")
+		t.Errorf("ハッシュ値が同じなのに読み直した")
 	}
 	if got := c.getMeta("build_total_repos"); got != "0" {
 		t.Errorf("build_total_repos = %q, want 0", got)
@@ -303,11 +303,11 @@ func TestOversizedGitDirIsSkippedWithNote(t *testing.T) {
 		t.Errorf("設定画面に理由が出ない: %+v", stats.Repos)
 	}
 
-	// 上限を戻すと指紋は同じでも note 付きの repo は読み直される？ —— 指紋が同じなら読み直さない仕様なので、
+	// 上限を戻すとハッシュ値は同じでも note 付きの repo は読み直される？ —— ハッシュ値が同じなら読み直さない仕様なので、
 	// 上限を変えたときは schema_version と同じく利用者がキャッシュを消す。ここでは仕様どおり動くことだけ見る。
 	mustBuild(t, c, pluginDir, dir)
 	if got := countRows(t, c, `SELECT COUNT(*) FROM commit_log`); got != 0 {
-		t.Errorf("指紋が同じなのに読み直した: %d", got)
+		t.Errorf("ハッシュ値が同じなのに読み直した: %d", got)
 	}
 }
 
@@ -339,7 +339,7 @@ func TestConcurrentReadDuringBuild(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dir := t.TempDir()
 	for _, name := range []string{"a", "b", "c", "d"} {
-		// 中身が同じだとハッシュも同じになり1件に畳まれるので、リポジトリごとに内容を変える
+		// 中身が同じだとハッシュも同じになり1件にまとめられるので、リポジトリごとに内容を変える
 		commits := twoCommits()
 		commits[0].Files["README.md"] = str("hello " + name + "\n")
 		makeRepoZip(t, dir, name, commits)
@@ -385,7 +385,7 @@ func TestMissingPatternIsReported(t *testing.T) {
 }
 
 // 複数の zip に入っているコミットの rep 名は「最新のコミットを持つリポジトリ」のものになること。
-// 改名したプロジェクト（古い名前の zip と、続きを含む新しい名前の zip）の共通の履歴は新しい名前に付き、
+// リネームしたプロジェクト（古い名前の zip と、続きを含む新しい名前の zip）の共通の履歴は新しい名前に付き、
 // 新しい zip を外せば古い名前に戻る。zip のパス順（取り込み順）には依らない。
 func TestSharedCommitsTakeTheNameOfTheNewestRepository(t *testing.T) {
 	c, pluginDir := newTestCache(t)
@@ -397,7 +397,7 @@ func TestSharedCommitsTakeTheNameOfTheNewestRepository(t *testing.T) {
 	oldZip := filepath.Join(dir, "zzz_old", "repo-epsilon.zip")
 	zipDir(t, oldZip, work, "repo-epsilon")
 
-	// 続きを積んで新しい名前 "repo-eta" で固める（パス順では前）
+	// 続きのコミットを足して新しい名前 "repo-eta" で zip にまとめる（パス順では前）
 	extra := initTestRepoAppend(t, work, testCommit{Message: "renamed", When: testTimeJST.Add(24 * time.Hour), Files: map[string]*string{"x.txt": str("x")}})
 	newZip := filepath.Join(dir, "aaa_new", "repo-eta.zip")
 	zipDir(t, newZip, work, "repo-eta")

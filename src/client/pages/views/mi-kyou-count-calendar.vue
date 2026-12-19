@@ -90,7 +90,7 @@ const {
 
 <style lang="css">
 /* scoped にしないのは Vuetify が描く内側（.v-calendar-weekly など）へ届かせるため。
-   代わりに件数表示の器（.kyou_count_calendar_counts）の中へ閉じ込める。
+   代わりに件数表示の外枠（.kyou_count_calendar_counts）の中だけに適用する。
    閉じ込めないと同じページのカレンダー表示（kyou-calendar-view.vue）の月表示まで
    高さ 430px・見出し 300px に固定される（rykv の kyou-count-calendar.vue と同じ） */
 .kyou_count_calendar_counts .v-calendar .v-event {
@@ -113,7 +113,7 @@ const {
     font-size: 26px;
 }
 
-/* 年月表示は日付ピッカーを開くボタン。v-btn の既定の文字サイズ・高さに負けないよう2クラスで指定する */
+/* 年月表示は日付ピッカーを開くボタン。v-btn のデフォルトの文字サイズ・高さに負けないよう2クラスで指定する */
 .v-btn.calendar_date_button {
     font-size: 26px;
     height: auto;

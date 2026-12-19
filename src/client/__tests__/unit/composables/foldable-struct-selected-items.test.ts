@@ -2,10 +2,10 @@
  * FoldableStruct.get_selected_items() が「入れ物」を返さないことの検証。
  *
  * ここが返す key は、そのまま検索条件（tags / reps / devices_in_sidebar /
- * rep_types_in_sidebar / timeis_tags）として流れる。ルートは folder_name='' の
- * 空白帯としてクリックでき（`.tree_item { min-width: 200px }`）、踏むと
+ * rep_types_in_sidebar / timeis_tags）として使われる。ルートは folder_name='' の
+ * 空白の行としてクリックでき（`.tree_item { min-width: 200px }`）、クリックすると
  * click_group_by_user が **自分自身の key（`__root__`）を含めて** 全部の key を
- * 上げてくるので、素通しすると実在しない名前が条件に紛れ込む。
+ * 上げてくるので、そのまま通すと実在しない名前が条件に紛れ込む。
  * OR検索では無害だが、AND検索（tags_and 等）では必ず0件になる。
  *
  * フォルダも同じで、実運用の TAG_STRUCT ではフォルダの大半が同名のタグを持たない
@@ -73,26 +73,26 @@ describe('is_struct_container_node', () => {
         expect(is_struct_container_node(make_folder('フォルダ', []))).toBe(true)
     })
 
-    test('葉は入れ物ではない', () => {
+    test('末端の項目は入れ物ではない', () => {
         expect(is_struct_container_node(make_leaf('タグA'))).toBe(false)
     })
 
     test('is_dir が付いていなくてもルートキーなら入れ物', () => {
         // 保存済みJSONのルートに is_dir が無い実例があり、そのときルートは
-        // 葉として描かれて name/key の __root__ がそのまま条件に入る
+        // 末端の項目として描かれて name/key の __root__ がそのまま条件に入る
         const legacy_root = make_leaf(FOLDABLE_STRUCT_ROOT_KEY)
         expect(is_struct_container_node(legacy_root)).toBe(true)
     })
 })
 
 describe('useFoldableStruct get_selected_items', () => {
-    test('チェックの入った葉だけを返す', () => {
+    test('チェックの入った末端の項目だけを返す', () => {
         const view = create_view(make_root([make_leaf('a', true), make_leaf('b'), make_leaf('c', true)]))
         expect(view.get_selected_items()).toStrictEqual(['a', 'c'])
     })
 
     test('ルートがチェックされていても __root__ は返さない', () => {
-        // ルート行の空白帯をクリックした状態
+        // ルート行の空白部分をクリックした状態
         const view = create_view(make_root([make_leaf('a', true)], true))
         const items = view.get_selected_items()
         expect(items).not.toContain(FOLDABLE_STRUCT_ROOT_KEY)
@@ -115,8 +115,8 @@ describe('useFoldableStruct get_selected_items', () => {
     })
 
     // フォルダ行のチェックは click/change_group_by_user が自分の key も載せてくるが、
-    // apply_check_state_to_struct は key 一致でツリー全体を走査するので、
-    // 同名の葉が別の場所にあってもそちらにチェックが入る。条件は落ちない
+    // apply_check_state_to_struct は key 一致でツリー全体をスキャンするので、
+    // 同名の末端の項目が別の場所にあってもそちらにチェックが入る。条件は消えない
     test('フォルダ名と同名のタグが実在する場合、そのタグは条件に残る', () => {
         const root = make_root([
             make_folder('フォルダ', [make_leaf('タグA')]),
@@ -128,11 +128,11 @@ describe('useFoldableStruct get_selected_items', () => {
         apply_check_state_to_struct(root, ['フォルダ', 'タグA'], CheckState.checked, true)
 
         const items = view.get_selected_items()
-        // 入れ物としての「フォルダ」は落ちるが、葉の「フォルダ」は残る（重複もしない）
+        // 入れ物としての「フォルダ」は除外されるが、末端の項目の「フォルダ」は残る（重複もしない）
         expect(items).toStrictEqual(['タグA', 'フォルダ'])
     })
 
-    test('入れ子のフォルダでも葉だけを拾う', () => {
+    test('入れ子のフォルダでも末端の項目だけを集める', () => {
         const view = create_view(make_root([
             make_folder('フォルダ', [
                 make_folder('入れ子フォルダ', [make_leaf('タグA', true)], true),

@@ -20,7 +20,7 @@ export function useSimpleApplicationConfigView(options: {
 }) {
     const view = useApplicationConfigView(options)
 
-    // 詳細表示（rykv など）へ切り替える。既定の画面を書き換えて保存し、その画面へ移る
+    // 詳細表示（rykv など）へ切り替える。デフォルトの画面を書き換えて保存し、その画面へ移る
     async function onClickedSwitchToDetailView(): Promise<void> {
         await view.switch_display_mode_and_apply('detail')
     }

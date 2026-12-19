@@ -14,8 +14,8 @@ import { error_hint_message_id } from '@/classes/api/message/error-hints'
 //
 // ここに1つだけ置く理由:
 //   - エラーは閉じるまで残す・コピーできる・ヒント（何をすれば直るか）を出す、を1箇所で守る
-//   - main.ts の unhandledrejection / errorHandler（コンポーネントの外）からも同じ表示へ流せる
-// モジュール単位のシングルトンで、GkillAPI と同じ流儀（Pinia は入れない = ADR-0408）。
+//   - main.ts の unhandledrejection / errorHandler（コンポーネントの外）からも同じ表示に出せる
+// モジュール単位のシングルトンで、GkillAPI と同じ作り方（Pinia は入れない = ADR-0408）。
 // 経緯と却下案は documents/adr/0411-error-feed-stays-until-closed.md。
 
 export type GkillFeedLevel = 'info' | 'warning' | 'error'
@@ -38,7 +38,7 @@ export interface GkillFeedItem {
     received_at: Date
 }
 
-// info（成功・完了の知らせ）だけ自動で消す。エラーと warning は閉じるまで残す
+// info（成功・完了の通知）だけ自動で消す。エラーと warning は閉じるまで残す
 export const info_auto_close_milli_seconds = 2500
 
 const feed_items: Ref<Array<GkillFeedItem>> = ref([])
@@ -73,7 +73,7 @@ function push_item(item: Omit<GkillFeedItem, 'id' | 'count' | 'received_at'>): G
         if (same) {
             same.count++
             same.received_at = new Date()
-            // ヒントや reason は新しいほうで上書き（同じコードでも reason が付いた版が後から来ることがある）
+            // ヒントや reason は新しいほうで上書き（同じコードでも reason が付いたものが後から来ることがある）
             if (item.hint !== '') {
                 same.hint = item.hint
                 same.reason = item.reason
@@ -132,7 +132,7 @@ export function push_messages(messages: Array<GkillMessage> | null | undefined):
 }
 
 /**
- * 握られなかった例外（unhandledrejection / window.onerror / app.config.errorHandler）を表示する。
+ * 処理されなかった例外（unhandledrejection / window.onerror / app.config.errorHandler）を表示する。
  * 以前はコンソールに出るだけで、利用者には「押しても何も起きない」にしか見えなかった。
  */
 export function push_client_exception(err: unknown): void {

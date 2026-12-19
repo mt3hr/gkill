@@ -1,31 +1,31 @@
 /**
- * 並べ替えの D&D（classes/drag-drop-indicator.ts）が前提にしているテンプレートの形を、ソース走査で固定する。
+ * 並べ替えの D&D（classes/drag-drop-indicator.ts）が前提にしているテンプレートの形を、ソーススキャンで固定する。
  *
  * 1. `dnote-item-table-view.vue` の列を並べる 2 つの v-for は `:key="listIndex"`（添字）のまま。
  *    `use-dnote-item-list-view.ts` は `const dnd_list_index = props.dnd_list_index` と setup 時に
  *    一度だけ取り込み（非リアクティブ）、ドロップ時にその値を `requested_move_dnote_item` の
  *    移動先の列として emit する。key が添字なら、列を消しても位置 i のコンポーネントは位置 i の
  *    まま使い回されるので、取り込んだ値と実際の位置が一致し続ける。安定 id を key にすると、
- *    消した列より後ろのコンポーネントが古い添字を抱えたまま 1 つ前へ詰められ、その列へ落とした
+ *    消した列より後ろのコンポーネントが古い添字を持ったまま 1 つ前へ詰められ、その列へドロップした
  *    項目が隣の列へ入る（例外もエラーも出ない）。
  * 2. `foldable-struct.vue` のドラッグを受ける 2 つの tr（項目・フォルダ）は、見出しの table に
- *    `foldable_struct_header` クラスを持ち、`@dragleave` と `@dragend` を配線している。
+ *    `foldable_struct_header` クラスを持ち、`@dragleave` と `@dragend` を指定している。
  *    `use-foldable-struct.ts` の `resolve_drop_position` は `.foldable_struct_header` の矩形で
  *    入る位置を測る（開いたフォルダの tr は子孫の行まで含んだ高さなので、tr 全体で測ると
- *    3 分割の境界が下へずれる）。クラスが無いと `?? el` で tr 全体に落ちて黙ってずれる。
- *    `@dragleave` が無いと行の外へ出ても線が残る。`@dragend` は、掴んだ時点で
- *    `drag-drop-indicator.ts` の `install_cleanup` が window の capture に張る dragend の受け口と
+ *    3 分割の境界が下へずれる）。クラスが無いと `?? el` で tr 全体が使われ、エラーも出ずにずれる。
+ *    `@dragleave` が無いと行の外へ出ても線が残る。`@dragend` は、ドラッグを始めた時点で
+ *    `drag-drop-indicator.ts` の `install_cleanup` が window の capture に登録する dragend の処理と
  *    同じ後始末（`end_drag()`）の二重化で、外しても今は見た目が変わらない。後始末の経路を
  *    window の 1 本だけに頼らないために残すので、ここで一緒に固定する。
  *
- * `@dragend` 以外はどれも型でもビルドでも落ちず、実際に触ってはじめて分かるので機械検査する。
+ * `@dragend` 以外はどれも型検査でもビルドでも失敗せず、実際に触ってはじめて分かるので自動で検査する。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // import.meta.url は vitest の変換後は file スキームにならないので使えない。
-// package.json を目印に上へ辿ってリポジトリルートを決める
+// package.json のある場所まで上へ辿ってリポジトリルートを決める
 function find_repo_root(): string {
     let dir = process.cwd()
     for (let i = 0; i < 10; i++) {
@@ -152,7 +152,7 @@ describe('dnote-item-table-view の列の key', () => {
         expect(composable).toMatch(/^\s*const dnd_list_index = props\.dnd_list_index\s*$/m)
     })
 
-    // 走査が「何も見つけられないだけ」で緑になっていないことを確かめる
+    // スキャンが「何も見つけられないだけ」で成功していないことを確かめる
     it('検出ロジックが違反を見つけられる（自己検査）', () => {
         const fixture = [
             '<template>',
@@ -194,7 +194,7 @@ function list_drag_rows(source: string): Array<OpeningTag> {
 }
 
 /**
- * ドラッグを受ける各行について、後始末の配線と見出しの table を確かめる。
+ * ドラッグを受ける各行について、後始末の指定と見出しの table を確かめる。
  * 見出しは「その行の開始から次のドラッグ行（無ければテンプレートの末尾）まで」に
  * `class="<header_class>"` の table が 1 つ、という形で見る
  */
@@ -232,14 +232,14 @@ describe('foldable-struct のドラッグを受ける行', () => {
         expect(list_drag_rows(source).map((tr) => tr.line)).toHaveLength(2)
     })
 
-    it('各行が見出しの table を持ち、@dragleave / @dragend を配線している', () => {
+    it('各行が見出しの table を持ち、@dragleave / @dragend を指定している', () => {
         expect(
             find_drag_row_violations(source, FOLDABLE_STRUCT_VIEW, header_class),
             'resolve_drop_position は見出しの矩形で測り、dragleave で線を消し、dragend でも（window の capture と二重に）後始末する前提',
         ).toEqual([])
     })
 
-    // 走査が「何も見つけられないだけ」で緑になっていないことを確かめる
+    // スキャンが「何も見つけられないだけ」で成功していないことを確かめる
     it('検出ロジックが違反を見つけられる（自己検査）', () => {
         const fixture = [
             '<template>',

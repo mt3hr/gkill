@@ -26,10 +26,10 @@ type kyouRow struct {
 // QueryKyous は期間で絞ったKyouを返す。
 //
 // hasWordFilter が要点。
-//   - 偽なら LIMIT を SQL に押し込み、search_text は読まない
+//   - false なら LIMIT を SQL に付け、search_text は読まない
 //     (検索用テキストは1件で最大512KBあるので、要らないときに読むと丸損)
-//   - 真なら LIMIT を押し込まない。単語で絞る前に切ると、
-//     後段のフィルタで落ちたぶん取りこぼす
+//   - true なら LIMIT を付けない。単語で絞る前に切ると、
+//     後の絞り込みで除外されたぶん件数が足りなくなる
 //
 // ids は gkill の FindQuery.IDs（ADR-0318）。nil は指定なし、[] は0件。
 func (c *cache) QueryKyous(pluginDir string, start, end *time.Time, limit int, hasWordFilter bool, ids []string) ([]kyouRow, error) {
@@ -130,7 +130,7 @@ func (c *cache) QueryBody(pluginDir, kyouID string) (message, error) {
 	if err := json.Unmarshal([]byte(body), &built); err != nil {
 		return message{}, fmt.Errorf("error at unmarshal body %s: %w", kyouID, err)
 	}
-	// スレッド名は body_json に焼かず別カラムで更新しているので、ここで載せる
+	// スレッド名は body_json に埋め込まず別カラムで更新しているので、ここで載せる
 	built.Title = title
 	return built, nil
 }
@@ -162,8 +162,8 @@ type cacheStats struct {
 
 // Stats はキャッシュの状態を返す。
 //
-// GetConfigHTML から呼ぶので、ここで走査してはいけない。
-// 5秒の IsAlive を超えるとプロセスが殺される。
+// GetConfigHTML から呼ぶので、ここでスキャンしてはいけない。
+// 5秒の IsAlive を超えるとプロセスが強制終了される。
 func (c *cache) Stats(pluginDir string) cacheStats {
 	stats := cacheStats{CacheDBPath: sdk.CacheDBPath(pluginDir)}
 	if err := c.openDB(pluginDir); err != nil {

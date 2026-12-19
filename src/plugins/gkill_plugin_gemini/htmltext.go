@@ -11,18 +11,18 @@ import (
 
 // Gemini の返答は safeHtmlItem[].html に HTML で入っている。
 // chatview は本文を RenderText（コードフェンスとインラインコードだけ描き、他はエスケープ）に
-// 通すので、HTML をそのまま渡すとタグが文字として並ぶ。ここで markdown 風の平文へ写す。
+// 通すので、HTML をそのまま渡すとタグが文字として並ぶ。ここで markdown 風の平文へ変換する。
 // 同梱の会話系プラグインはどれも本文が markdown の平文なので、見た目も揃う。
 //
 // 実物の書き出しに出てくるタグは p / strong / li / code / ul / ol / h2-h4 / table /
 // thead / tbody / tr / th / td / pre / a / em / br / hr / blockquote だけで、
-// 属性は href と align だけだった。知らないタグは中身のテキストだけを拾う。
+// 属性は href と align だけだった。未対応のタグは中身のテキストだけを取り込む。
 //
-// 写し方を変えたら cacheSchemaVersion を上げること（取り込み時に写すので、
-// 上げないと古いキャッシュが古い写し方のまま残る）。
+// 変換のしかたを変えたら cacheSchemaVersion を上げること（取り込み時に変換するので、
+// 上げないと古いキャッシュが古い変換結果のまま残る）。
 
 // maxHTMLTextBytes は1つの返答から取り出す本文の上限。
-// 壊れた入力で無限に伸びないようにするための歯止め（実物は数千文字どまり）。
+// 不正な入力で無限に伸びないようにするための上限（実物は数千文字どまり）。
 const maxHTMLTextBytes = 1 << 20
 
 // htmlToText は返答の HTML を markdown 風の平文にする。
@@ -30,7 +30,7 @@ func htmlToText(source string) string {
 	writer := &textWriter{}
 	tokenizer := html.NewTokenizer(strings.NewReader(source))
 
-	// listStack は入れ子のリスト。ol なら採番する。
+	// listStack は入れ子のリスト。ol なら番号を付ける。
 	type listState struct {
 		ordered bool
 		index   int
@@ -43,7 +43,7 @@ func htmlToText(source string) string {
 	for !writer.full() {
 		switch tokenizer.Next() {
 		case html.ErrorToken:
-			// io.EOF でも壊れた断片でも、そこまでに拾えたぶんを返す。
+			// io.EOF でも途中で切れた HTML でも、そこまでに取り込めたぶんを返す。
 			if tokenizer.Err() != io.EOF {
 				return writer.result()
 			}
@@ -179,11 +179,11 @@ func attrValue(tokenizer *html.Tokenizer, hasAttr bool, want string) string {
 }
 
 // textWriter は markdown 風の平文を組み立てる。
-// pre の外では連続した空白を1つに畳み、行頭の空白と3行以上の空行は作らない。
+// pre の外では連続した空白を1つにまとめ、行頭の空白と3行以上の空行は作らない。
 type textWriter struct {
 	builder strings.Builder
 	// afterOpen は直前に書いたのが開き記号（`**` や `- ` など）かどうか。
-	// 開き記号の直後の空白は落とす（`** 太字**` にしないため）が、
+	// 開き記号の直後の空白は取り除く（`** 太字**` にしないため）が、
 	// 閉じ記号の直後の空白は残す（`**太字** のあと` が詰まらないため）。
 	afterOpen bool
 }
@@ -215,7 +215,7 @@ func (w *textWriter) writeRaw(s string) {
 	w.afterOpen = false
 }
 
-// writeOpen は開き記号を足す。直後の空白は落とされる。
+// writeOpen は開き記号を足す。直後の空白は取り除かれる。
 func (w *textWriter) writeOpen(s string) {
 	w.builder.WriteString(s)
 	w.afterOpen = true
@@ -244,7 +244,7 @@ func (w *textWriter) blankLine() {
 	w.afterOpen = false
 }
 
-// writeText は本文を足す。pre の中では原文のまま、外では空白を畳む。
+// writeText は本文を足す。pre の中では原文のまま、外では空白をまとめる。
 func (w *textWriter) writeText(text string, inPre bool) {
 	if text == "" {
 		return
@@ -259,7 +259,7 @@ func (w *textWriter) writeText(text string, inPre bool) {
 	if collapsed == "" {
 		return
 	}
-	// 開き記号の直後・行頭・すでに空白のあとでは、先頭の空白を落とす。
+	// 開き記号の直後・行頭・すでに空白のあとでは、先頭の空白を取り除く。
 	if strings.HasPrefix(collapsed, " ") {
 		last := w.lastByte()
 		if w.afterOpen || w.builder.Len() == 0 || last == '\n' || last == ' ' {
@@ -289,7 +289,7 @@ func (w *textWriter) fit(s string) string {
 	return cut
 }
 
-// collapseSpaces は連続した空白を1つに畳む。先頭と末尾の空白は1つだけ残す。
+// collapseSpaces は連続した空白を1つにまとめる。先頭と末尾の空白は1つだけ残す。
 func collapseSpaces(s string) string {
 	var out strings.Builder
 	out.Grow(len(s))
@@ -314,7 +314,7 @@ func collapseSpaces(s string) string {
 // result は組み立てた平文を整えて返す。
 func (w *textWriter) result() string {
 	out := w.builder.String()
-	// 行末の空白を落とし、3行以上の空行を2行に畳む。
+	// 行末の空白を取り除き、3行以上の空行を2行にまとめる。
 	lines := strings.Split(out, "\n")
 	cleaned := make([]string, 0, len(lines))
 	blanks := 0

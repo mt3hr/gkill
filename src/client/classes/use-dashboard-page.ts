@@ -22,16 +22,16 @@ import { mark_explicit_logout } from '@/classes/explicit-logout-mark'
 /**
  * ダッシュボードのページ側。
  *
- * rykv / mi と同じく「ページは薄いラッパ」。中身は use-dashboard-view.ts にある。
- * ここが持つのは ApplicationConfig の取得とテーマ、ウィンドウのリサイズ購読、
- * メッセージ表示、板ツリー/タグツリーの追随、ログアウトだけ。
+ * rykv / mi と同じく「ページは外側だけの薄い部品」。中身は use-dashboard-view.ts にある。
+ * ここが持つのは ApplicationConfig の取得とテーマ、ウィンドウのリサイズの監視、
+ * メッセージ表示、ボードツリー/タグツリーの更新、ログアウトだけ。
  */
 export function useDashboardPage() {
     const theme = useTheme()
     // useRoute() は setup の中で1回だけ呼ぶ。
     // load_application_config の中で呼ぶと、再試行ボタンから呼ばれたときには
-    // コンポーネントインスタンスが無く inject が undefined を返して落ちる
-    // （＝「永久スピナーにしない」導線がそこで壊れる）
+    // コンポーネントインスタンスが無く inject が undefined を返してエラーになる
+    // （＝「読み込み中の表示を出し続けない」ための処理がそこで動かなくなる）
     const route = useRoute()
 
     // ── Template refs ──
@@ -61,7 +61,7 @@ export function useDashboardPage() {
         push_messages(messages_)
     }
 
-    // ── 板ツリー/タグツリーの追随 ──
+    // ── ボードツリー/タグツリーの更新 ──
     const { check_tag_update, check_mi_board_update, resync_structs } = useConfigStructSync({
         application_config,
         gkill_api: () => gkill_api.value,
@@ -91,7 +91,7 @@ export function useDashboardPage() {
                 if (res.errors && res.errors.length != 0) {
                     write_errors(res.errors)
                     // 設定が来ないと画面の初期化(is_loadedのwatch)が一度も走らない。
-                    // 黙って戻ると読み込み中オーバーレイのまま永久に固まるので、
+                    // 何も知らせずに戻ると読み込み中オーバーレイが消えないままになるので、
                     // 失敗を画面へ伝えて再試行できるようにする
                     application_config_load_failed.value = true
                     return
@@ -140,14 +140,14 @@ export function useDashboardPage() {
         }
         await sleep(1500)
         await gkill_api.value.clear_browser_datas()
-        // 自動ログインでログアウトが効かなくならないよう、ログアウトした印を書く（ADR-0715）
+        // 自動ログインのせいでログアウトできなくならないよう、ログアウトしたことを示すフラグを書く（ADR-0715）
         mark_explicit_logout()
         await reset_dialog_history()
         router.replace("/")
     }
 
     // ── DashboardView event handlers ──
-    // rykv / mi のページと同じく、ページ側の仕事は板ツリー/タグツリーの追随と
+    // rykv / mi のページと同じく、ページ側の仕事はボードツリー/タグツリーの更新と
     // メッセージ表示と設定ダイアログだけ。一覧の更新はビューが自分で済ませている
     const dashboardViewHandlers = {
         'deleted_kyou': () => { /* no-op in page */ },
@@ -166,7 +166,7 @@ export function useDashboardPage() {
         'received_errors': (errors: Array<GkillError>) => write_errors(errors),
         'received_messages': (received_messages: Array<GkillMessage>) => write_messages(received_messages),
         'requested_reload_application_config': () => load_application_config(),
-        // KFTL/MKFL はタグを registered_tag で上げてこないので、保存完了で両方取り直す
+        // KFTL/MKFL はタグを registered_tag で emit しないので、保存完了で両方取り直す
         'saved_kyou_by_kftl': () => resync_structs(),
         // 単独ページではビューが自分で router.replace するので、ここへは上がってこない
         'requested_navigate_page': () => { /* ポートでのみ使う */ },

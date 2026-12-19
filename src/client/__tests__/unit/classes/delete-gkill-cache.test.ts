@@ -65,7 +65,7 @@ describe('delete_gkill_kyou_cache', () => {
     expect(mockCacheDelete).not.toHaveBeenCalled()
   })
 
-  // 待たずに返すと、呼び出し元が始めた引き直しが消し終わる前にキャッシュへ
+  // 待たずに返すと、呼び出し元が始めた再取得が消し終わる前にキャッシュへ
   // 書き戻し、その新しい応答ごと消える
   test('awaits the whole-cache deletion before resolving', async () => {
     let finish_delete: (value: boolean) => void = () => { }

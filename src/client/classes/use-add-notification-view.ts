@@ -74,7 +74,7 @@ export function useAddNotificationView(options: {
             new_notification.update_user = props.application_config.user_id
             new_notification.related_time = new Date(Date.now())
 
-            // 追加リクエストを飛ばす
+            // 追加リクエストを送る
             await delete_gkill_kyou_cache(new_notification.id)
             await delete_gkill_kyou_cache(new_notification.target_id)
             const req = new AddNotificationRequest()

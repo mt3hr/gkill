@@ -19,7 +19,7 @@ import (
 var manifestJSON []byte
 
 func main() {
-	// sdk.Run の flag.Parse は知らないフラグを受け取るとエラー終了するため先に処理する
+	// sdk.Run の flag.Parse は未定義のフラグを受け取るとエラー終了するため先に処理する
 	if slices.Contains(os.Args[1:], "--gkill-print-manifest") {
 		if _, err := os.Stdout.Write(manifestJSON); err != nil {
 			sdk.LogError("error at write manifest.json to stdout: %v", err)
@@ -40,15 +40,15 @@ func main() {
 	sdk.Run(newHandler(pluginDir))
 }
 
-// newHandler はハンドラ束を組む。main と、単独モード（BuildCache）や PostConfig を直接呼ぶテストが共有する。
+// newHandler はハンドラ一式を組む。main と、単独モード（BuildCache）や PostConfig を直接呼ぶテストが共有する。
 func newHandler(pluginDir string) sdk.Handler {
 	return sdk.Handler{
 		RepName:          repName,
 		NewDefaultConfig: defaultConfig,
 
-		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起こさず同期で1周する。
-		// build は取り込みを完走したあと走査時の問題（読めない ZIP 等）を返すので、それもそのまま
-		// 返して exit 1 にする（静かに成功にすると壊れた ZIP に気づけない。キャッシュ自体は使える）。
+		// 単独モード（gkill_server generate_plugin_cache）。常駐ビルダは起動せず、同期で1周する。
+		// build は取り込みを完走したあとスキャン時の問題（読めない ZIP 等）を返すので、それもそのまま
+		// 返して exit 1 にする（気づかないうちに成功にすると破損した ZIP に気づけない。キャッシュ自体は使える）。
 		BuildCache: func(_ context.Context, cfg sdk.Config) error {
 			return globalCache.build(pluginDir, configOf(pluginDir, cfg))
 		},
@@ -68,7 +68,7 @@ func newHandler(pluginDir string) sdk.Handler {
 			}
 
 			// ワード判定は SDK に任せる（gkill 本体は再判定しないので、ここが唯一の判定）。
-			// 単語で絞るなら LIMIT を SQL へ押し込まない。絞る前に切ると、後段のフィルタで落ちたぶん取りこぼす。
+			// 単語で絞るなら LIMIT を SQL に付けない。絞る前に切ると、後の絞り込みで除外されたぶん件数が足りなくなる。
 			matcher := q.Matcher()
 			sqlLimit := q.Limit
 			if matcher.HasWords() {
@@ -76,7 +76,7 @@ func newHandler(pluginDir string) sdk.Handler {
 			}
 			metrics, err := globalCache.QueryDailyMetrics(pluginDir, config, startUnix, endUnix, sqlLimit, q.IDs)
 			if err != nil {
-				// 構築中や読めないときは空を返す。検索全体を落とさない
+				// 構築中や読めないときは空を返す。検索全体を失敗させない
 				sdk.LogError("gkill_plugin_fitbit: find_kyous: %v", err)
 				return []sdk.Kyou{}, nil
 			}
@@ -85,7 +85,7 @@ func newHandler(pluginDir string) sdk.Handler {
 		},
 
 		// GetKyou は必ず実装する。
-		// SDKの既定実装は FindKyous を全件やり直して線形探索するので、
+		// SDKのデフォルト実装は FindKyous を全件やり直して線形探索するので、
 		// 一覧の行数ぶん呼ばれると毎回数MBのJSONを組み立てることになる。
 		GetKyou: func(_ context.Context, id string, cfg sdk.Config) (*sdk.Kyou, error) {
 			startBuilder(pluginDir, cfg)
@@ -111,8 +111,8 @@ func newHandler(pluginDir string) sdk.Handler {
 			config := configOf(pluginDir, cfg)
 			startBuilder(pluginDir, cfg)
 			// ここでZIPを開き直さない。ハンドラは数十ミリ秒で返す必要があり、
-			// 数GBぶんの中央ディレクトリを読むと死活確認の期限(5秒)を割る。
-			// 走査結果はビルダが cache_meta に書き残したものを読む。
+			// 数GBぶんの中央ディレクトリを読むと動作確認の期限(5秒)に間に合わない。
+			// スキャン結果はビルダが cache_meta に書き残したものを読む。
 			return renderConfigHTML(pluginDir, config, globalCache.Stats(pluginDir, config)), nil
 		},
 
@@ -153,7 +153,7 @@ func newHandler(pluginDir string) sdk.Handler {
 				cfg[configKeyMetrics] = keys
 			}
 			if value, ok := form[configKeySecondaryDataSources]; ok {
-				// 空欄は「全部合算する」の明示。既定に戻すのではない
+				// 空欄は「全部合算する」の明示。デフォルトに戻すのではない
 				cfg[configKeySecondaryDataSources] = splitSourceDirsForm(value)
 			}
 			if value, ok := form[configKeyScanWorkers]; ok {
@@ -163,7 +163,7 @@ func newHandler(pluginDir string) sdk.Handler {
 				}
 			}
 			// 言語は記録の値（表示名・単位）を読み出し時に訳すので、変えても取り込み直しは要らない。
-			// 走査の警告（cache_meta に残る文）は保存で Kick した次の構築で新しい言語に書き直される
+			// スキャンの警告（cache_meta に残る文）は保存で Kick した次の構築で新しい言語に書き直される
 			if langInForm {
 				cfg = sdk.ApplyLanguage(cfg, formLang)
 			}
@@ -181,7 +181,7 @@ func startBuilder(pluginDir string, cfg sdk.Config) {
 
 // kyouOf は集計結果を Kyou に変換する。
 func kyouOf(metric dailyMetric) sdk.Kyou {
-	// 秒に切り捨てる。クライアントは型別データを秒精度で突き合わせるので、
+	// 秒に切り捨てる。クライアントは型別データを秒単位の精度で対応付けるので、
 	// ここに端数があるとKCが読み込まれなくなる。
 	relatedTime := time.Unix(metric.RelatedUnix, 0).UTC()
 	updateTime := time.Unix(metric.UpdateUnix, 0).UTC()
@@ -246,7 +246,7 @@ func extractPluginDir(args []string) string {
 	return ""
 }
 
-// printDefaultConfig は既定の config.json を標準出力に書く。
+// printDefaultConfig はデフォルトの config.json を標準出力に書く。
 func printDefaultConfig() error {
 	encoded, err := json.MarshalIndent(defaultConfig(), "", "    ")
 	if err != nil {

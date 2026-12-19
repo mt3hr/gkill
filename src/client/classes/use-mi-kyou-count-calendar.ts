@@ -39,7 +39,7 @@ export function useMiKyouCountCalendar(options: {
         is_calendar_view_enabled: () => true,
         app_content_height: () => props.app_content_height,
         app_content_width: () => props.app_content_width,
-        // v-show で隠していた間に Vuetify が日付セルを作り直していることがあるので張り直す
+        // v-show で隠していた間に Vuetify が日付セルを作り直していることがあるので登録し直す
         on_show_count: () => nextTick(() => set_handler_on_calendar_date_texts()),
     })
     // 非表示中にkyousが変わったら立てて、表示時にupdate_eventsで追いつくためのフラグ
@@ -54,7 +54,7 @@ export function useMiKyouCountCalendar(options: {
 
     // 参照の入れ替えだけでなく件数の増減でも更新する
     // （削除は splice で行われるため、参照だけ見ていると件数バッジが更新されない）
-    // 非表示中(is_active=false)は集計しない。親はv-showで隠すだけなのでwatcherは生きており、
+    // 非表示中(is_active=false)は集計しない。親はv-showで隠すだけなのでwatcherは動き続けており、
     // 数十万件の検索のたびに見えないカレンダーへ全件集計していた
     watch([() => props.kyous, () => props.kyous.length], () => {
         if (!is_count_active.value) {
@@ -82,7 +82,7 @@ export function useMiKyouCountCalendar(options: {
 
     // ── Business logic ──
     function get_kyou_date(kyou: Kyou): Date | null {
-        // MiReKyouはmirekyou_*、Miはmi_*で来るのでどちらも同じ射影として扱う
+        // MiReKyouはmirekyou_*、Miはmi_*で来るのでどちらも同じ種類の行として扱う
         const is_projection = (suffix: string): boolean =>
             kyou.data_type === "mi_" + suffix || kyou.data_type === "mirekyou_" + suffix
 
@@ -146,7 +146,7 @@ export function useMiKyouCountCalendar(options: {
         emits('requested_focus_time', moment(moment(clicked).format("yyyy-MM-DD") + " 00:00:00").toDate())
     }
 
-    // 張り直すたびに前回ぶんを外す。理由は use-kyou-count-calendar.ts のコメント参照。
+    // 登録し直すたびに前回ぶんを外す。理由は use-kyou-count-calendar.ts のコメント参照。
     function set_handler_on_calendar_date_texts(): void {
         calendar_listener_abort?.abort()
         calendar_listener_abort = new AbortController()
@@ -177,7 +177,7 @@ export function useMiKyouCountCalendar(options: {
     // ── Computed ──
     // 年月表示をクリックして開く日付ピッカー。‹ › とホイールは1回で1か月しか動かないので、
     // 10年前へ行くのに120回押す必要があった。v-date-picker は年・月の一覧へ切り替えられる。
-    // 選んだ日は日付セルをクリックしたのと同じ扱いにする（その月へ移り、requested_focus_time を出す。rykv 版と対称）
+    // 選んだ日は日付セルをクリックしたのと同じ扱いにする（その月へ移り、requested_focus_time を出す。rykv と同じ動き）
     const date_picker_model = computed<Date>({
         get: () => date.value,
         set: (picked: Date) => {

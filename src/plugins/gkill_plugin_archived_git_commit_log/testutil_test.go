@@ -23,7 +23,7 @@ var (
 	testTimeUTC = time.Date(2023, 6, 1, 12, 34, 56, 0, time.UTC)
 )
 
-// testCommit はテストリポジトリに積むコミット1件。
+// testCommit はテストリポジトリに作るコミット1件。
 type testCommit struct {
 	Message string
 	When    time.Time
@@ -33,7 +33,7 @@ type testCommit struct {
 
 func str(s string) *string { return &s }
 
-// initTestRepo は dir に git リポジトリを作り、commits を順に積む。返り値はハッシュ（積んだ順）。
+// initTestRepo は dir に git リポジトリを作り、commits を順に作る。返り値はハッシュ（作った順）。
 func initTestRepo(t *testing.T, dir string, commits []testCommit) []string {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -45,7 +45,7 @@ func initTestRepo(t *testing.T, dir string, commits []testCommit) []string {
 	return commitTestRepo(t, dir, commits)
 }
 
-// commitTestRepo は既存のリポジトリ dir に commits を順に積む。返り値はハッシュ（積んだ順）。
+// commitTestRepo は既存のリポジトリ dir に commits を順に作る。返り値はハッシュ（作った順）。
 func commitTestRepo(t *testing.T, dir string, commits []testCommit) []string {
 	t.Helper()
 	repo, err := git.PlainOpen(dir)

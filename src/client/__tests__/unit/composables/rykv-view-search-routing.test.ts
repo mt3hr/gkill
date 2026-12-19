@@ -128,8 +128,8 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     const query_a = makeColumnQuery('col-a')
     const fakes = setupColumns(view, [query_a], [[]])
 
-    // 1発目がリクエストを出しきってから2発目を投げる。
-    // 同じtickで2回投げると、1発目は SW キャッシュの掃除を待っている間に
+    // 1回目がリクエストを出しきってから2回目を送る。
+    // 同じtickで2回送ると、1回目は SW キャッシュの掃除を待っている間に
     // 世代が進むので**リクエストを出さずに降りる**(通信が1回節約される)。
     // ここで見たいのは「応答が逆順に届いたときにどちらが勝つか」なので、
     // 2本を実際に飛ばした状態を作る
@@ -153,13 +153,13 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     expect(fakes.get('col-a')!.get_is_loading()).toBe(false)
   })
 
-  // 検索は期間がどれだけ広くても **1回** で引く。
+  // 検索は期間がどれだけ広くても **1回** で取得する。
   //
-  // 2026-08-18 に期間を窓へ刻んで複数回引く実装を入れたが、08-19 に撤去した。
-  // 1リクエストぶんの固定費(getAllTags は rykv の既定クエリでは毎回走る／
-  // repのファンアウト／最新版アドレスのスナップショット)が窓数ぶん掛かって
-  // 総時間が伸びるうえ、1窓目の結果を表示してからスピナーが回り続けるように見えた。
-  test('検索は期間が広くても1回で引く', async () => {
+  // 2026-08-18 に期間を細かく区切って複数回取得する実装を入れたが、08-19 に撤去した。
+  // 1リクエストぶんの固定費(getAllTags は rykv のデフォルトクエリでは毎回実行される／
+  // repのファンアウト／最新版アドレスのスナップショット)が区切りの数だけ掛かって
+  // 総時間が伸びるうえ、1区切り目の結果を表示してからスピナーが回り続けるように見えた。
+  test('検索は期間が広くても1回で取得する', async () => {
     const { pending_get_kyous, view } = createView()
     const query_a = makeColumnQuery('col-a')
     // 以前は分割対象だった期間(数年)
@@ -179,8 +179,8 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     expect(pending_get_kyous.length, '2回目の検索が飛んでいる').toBe(1)
   })
 
-  // mi板も同じ。分割の判定そのものが無いことを対で固定しておく
-  test('mi板の列も期間が広くても1回で引く', async () => {
+  // miボードも同じ。分割の判定そのものが無いことを対で固定しておく
+  test('miボードの列も期間が広くても1回で取得する', async () => {
     const { pending_get_kyous, view } = createView()
     const query_a = makeColumnQuery('col-a')
     query_a.for_mi = true
@@ -193,7 +193,7 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     pending_get_kyous[0].resolve({ kyous: kyous(['m1']), messages: [], errors: [] })
     await flushAsync()
 
-    expect(pending_get_kyous.length, 'mi板を分割してしまっている').toBe(1)
+    expect(pending_get_kyous.length, 'miボードを分割してしまっている').toBe(1)
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['m1'])
   })
 
@@ -207,7 +207,7 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     view.reload_list(0)
     await flushAsync()
 
-    // 引いている間は列が空。古い行も途中の行も見せない
+    // 取得している間は列が空。古い行も途中の行も見せない
     expect(view.match_kyous_list.value[0].length, '検索中に行が残っている').toBe(0)
     expect(fakes.get('col-a')!.get_is_loading(), '検索中なのにスピナーが出ていない').toBe(true)
 
@@ -360,7 +360,7 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     }
   })
 
-  test('reload_kyouは列の再検索と交錯しても新しい結果を古いリストで潰さない', async () => {
+  test('reload_kyouは列の再検索と交錯しても新しい結果を古いリストで上書きしない', async () => {
     const { view } = createView()
     const query_a = makeColumnQuery('col-a')
     const query_b = makeColumnQuery('col-b')
@@ -368,11 +368,11 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     const list_b = kyous(['b1'])
     setupColumns(view, [query_a, query_b], [list_a, list_b])
 
-    // reload_kyou は replace を渡さず、refresh_kyou_in_list の既定の in-place splice に任せる。
-    // 「遅れて届いたreload結果が新しい検索結果を潰さない」という保証は、
-    // 書き戻し先が**dispatch時点で掴んだ配列**であることから来る:
+    // reload_kyou は replace を渡さず、refresh_kyou_in_list のデフォルトの in-place splice に任せる。
+    // 「遅れて届いたreload結果が新しい検索結果を上書きしない」という保証は、
+    // 書き戻し先が**dispatch時点で保持した配列**であることから来る:
     // 列が再検索されると match_kyous_list[i] は別の配列に差し替わるので、
-    // 掴んでいた配列はもう誰も見ておらず、そこへ書いても表示は変わらない。
+    // 保持していた配列はもう誰も見ておらず、そこへ書いても表示は変わらない。
     type RefreshCall = { list: Array<{ id: string }>; resolve: () => void }
     const pending_refreshes: Array<RefreshCall> = []
     vi.mocked(refresh_kyou_in_list).mockImplementation(((
@@ -384,20 +384,20 @@ describe('useRykvColumns 列×検索ルーティング', () => {
         pending_refreshes.push({ list, resolve })
       })) as never)
 
-    // リアクティブなrefに入れた配列はProxy越しに見えるので、素の list_a ではなく
+    // リアクティブなrefに入れた配列はProxy越しに見えるので、元の list_a ではなく
     // 列から取り直したものと比べる
     const dispatched_list_a = view.match_kyous_list.value[0]
     view.reload_kyou({ id: 'a1' } as unknown as Kyou)
     await flushAsync()
     // 全列ぶんが同じtickで dispatch される(a1を含まない列1は実実装ではno-op)
     expect(pending_refreshes.length).toBe(2)
-    // dispatch時点の配列を掴んでいること(ここが保証の根拠)
+    // dispatch時点の配列を保持していること(ここが保証の根拠)
     expect(pending_refreshes[0].list).toBe(dispatched_list_a)
 
     // 列0の検索が完了してリストが差し替わった状況
     view.match_kyous_list.value[0] = kyous(['fresh'])
 
-    // 遅れて届いたreload結果は、掴んでいた古い配列へ書き戻される(＝表示は変わらない)
+    // 遅れて届いたreload結果は、保持していた古い配列へ書き戻される(＝表示は変わらない)
     pending_refreshes[0].list.splice(0, 1, { id: 'a1', refreshed: true } as never)
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['fresh'])
     pending_refreshes[0].resolve()
@@ -410,7 +410,7 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     expect(pending_refreshes.length).toBe(4)
     pending_refreshes[2].resolve()
     await flushAsync()
-    // 交錯していない列は、掴んだ配列がそのまま現在の列なので反映される
+    // 交錯していない列は、保持した配列がそのまま現在の列なので反映される
     expect(pending_refreshes[3].list).toBe(view.match_kyous_list.value[1])
     pending_refreshes[3].list.splice(0, 1, { id: 'b1', refreshed: true } as never)
     expect(kyouIds(view.match_kyous_list.value[1])).toEqual(['b1'])
@@ -419,7 +419,7 @@ describe('useRykvColumns 列×検索ルーティング', () => {
   })
 
   // reload_kyou が列の配列を作り直すと、focused_kyous_list
-  // (= match_kyous_list[focused_column_index] へのエイリアス)が黙って切れ、
+  // (= match_kyous_list[focused_column_index] へのエイリアス)が、エラーも出ずに切れ、
   // 件数カレンダーとDnoteが以後フォーカス列に追随しなくなる。
   // 以前は replace で `current_list.map(...)` を代入していたので実際に切れていた。
   test('reload_kyouは列の配列を作り直さない(focused_kyous_listのエイリアスが切れない)', async () => {
@@ -440,16 +440,16 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     expect(view.focused_kyous_list.value).toBe(view.match_kyous_list.value[0])
   })
 
-  // refresh_kyou は最初の await より前に飛行中の表へ登録するので、列ごとの引き直しを
-  // 同じ tick で呼び出せば2列目以降が同じ往復に合流する。1本ずつ await すると先発が
-  // 決着して表から消えたあとに次が始まり、対象が載っている列の数だけフルの引き直しが走る
-  test('reload_kyouは列ごとの引き直しを同じtickで全部呼び出す(1本ずつawaitして合流を取りこぼさない)', async () => {
+  // refresh_kyou は最初の await より前に実行中の一覧へ登録するので、列ごとの再取得を
+  // 同じ tick で呼び出せば2列目以降が同じ通信にまとまる。1本ずつ await すると先に始めたものが
+  // 終わって一覧から消えたあとに次が始まり、対象が載っている列の数だけフルの再取得が走る
+  test('reload_kyouは列ごとの再取得を同じtickで全部呼び出す(1本ずつawaitしてまとめ損ねない)', async () => {
     const { view } = createView()
     const query_a = makeColumnQuery('col-a')
     const query_b = makeColumnQuery('col-b')
     setupColumns(view, [query_a, query_b], [kyous(['a1']), kyous(['a1', 'b1'])])
 
-    // 1列目の引き直しを永久に飛行中にしておく。直列 await だと2列目が呼ばれない
+    // 1列目の再取得をずっと実行中にしておく。直列 await だと2列目が呼ばれない
     vi.mocked(refresh_kyou_in_list).mockImplementation((() => new Promise<void>(() => { })) as never)
     vi.mocked(refresh_kyou_in_list).mockClear()
     view.reload_kyou({ id: 'a1' } as unknown as Kyou)
@@ -477,7 +477,7 @@ describe('useRykvColumns 列×検索ルーティング', () => {
   })
 
   test('init(hot reload OFF)後、focused_queryが列0の保存済み条件に同期される', async () => {
-    // 同期しないと検索ボタンがサイドバーの既定値から条件を組み、保存済み条件を上書きする
+    // 同期しないと検索ボタンがサイドバーのデフォルト値から条件を組み、保存済み条件を上書きする
     const { api, view, start_init } = createView({ rykv_hot_reload: false })
     const saved = makeColumnQuery('saved-col')
     saved.keywords = 'saved-keyword'
@@ -532,14 +532,14 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     // 機械的な updated_query を発火する。同期呼び出しでの再現はこのタイミングを
     // 通らないため、以前のテストは「抑止解除がflushより先に走る」回帰を見逃した。
     // (抑止はリアクティブ書き込みでflushが予約された後に解除を登録しないと、
-    //  マイクロタスクFIFOで解除が先行し一度も効かない)
+    //  マイクロタスクFIFOで解除が先行し一度も働かない)
     const { pending_get_kyous, view } = createView()
     const query_a = makeColumnQuery('col-a')
     const query_b = makeColumnQuery('col-b')
     setupColumns(view, [query_a, query_b], [[], []])
 
     const stop = watch(() => view.focused_query.value, (new_query) => {
-      // 最悪ケース(残響がドリフトしていて deep_equals の安全網も破れている)を模す
+      // 最悪ケース(余分なイベントの条件が元とずれていて、deep_equals の比較でも防げない)を再現する
       const echo = makeColumnQuery(new_query.query_id)
       echo.keywords = 'mechanical-echo-drift'
       view.onSidebarUpdatedQuery(echo)
@@ -547,9 +547,9 @@ describe('useRykvColumns 列×検索ルーティング', () => {
 
     view.onColumnClickedListView(1)
     await flushAsync()
-    expect(pending_get_kyous.length, '列クリックの残響が検索になってはいけない').toBe(0)
+    expect(pending_get_kyous.length, '列クリックの直後に発生する余分なイベントが検索になってはいけない').toBe(0)
 
-    // 次のユーザ編集は1回だけ検索になり、search()内のfocused_query差し替えの残響も検索にならない
+    // 次のユーザ編集は1回だけ検索になり、search()内のfocused_query差し替えで発生する余分なイベントも検索にならない
     const edited = makeColumnQuery('col-b')
     edited.keywords = 'user-edit'
     view.onSidebarUpdatedQuery(edited)

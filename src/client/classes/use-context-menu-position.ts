@@ -15,8 +15,8 @@ import { computed, ref, type Ref } from 'vue'
  * 以前は各composableが
  * `left: min(innerWidth - 130, x); top: min(max(50, innerHeight - (8 + 48 * N)), y)`
  * という見積り式を25箇所にコピペしていた。幅130pxは実際のリスト幅と無関係で、
- * 高さの `N` はテンプレートの項目数と手で同期する不文律だったため、
- * 項目を足すたびに静かにずれていた（struct系は実項目5個に対し `N=2` のままだった）。
+ * 高さの `N` はテンプレートの項目数と手動で同期する暗黙の決まりだったため、
+ * 項目を足すたびに気づかないうちにずれていた（struct系は実項目5個に対し `N=2` のままだった）。
  */
 export function useContextMenuPosition() {
     const is_show: Ref<boolean> = ref(false)
@@ -30,7 +30,7 @@ export function useContextMenuPosition() {
      * 右クリック / 長押しの座標でメニューを開く。
      *
      * 座標はビューポート相対（`clientX` / `clientY`）でよい。Vuetify 側も
-     * `getBoundingClientRect` ベースのビューポート座標で突き合わせている。
+     * `getBoundingClientRect` ベースのビューポート座標で比べている。
      */
     function open_at(e: MouseEvent): void {
         position_x.value = e.clientX

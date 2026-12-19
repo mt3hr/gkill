@@ -66,7 +66,7 @@ describe('useGkillMessageFeed', () => {
     expect(feed_items.value).toHaveLength(0)
   })
 
-  test('info は既定時間で自動的に消える', () => {
+  test('info はデフォルト時間で自動的に消える', () => {
     push_messages([make_message('MSG000007', 'メモを追加しました')])
     expect(feed_items.value).toHaveLength(1)
     expect(feed_items.value[0].closable).toBe(false)
@@ -121,7 +121,7 @@ describe('useGkillMessageFeed', () => {
     expect(feed_items.value).toHaveLength(0)
   })
 
-  test('握られなかった例外はコード付きのエラーとして出て、ヒントは再読込の案内', () => {
+  test('処理されなかった例外はコード付きのエラーとして出て、ヒントは再読込の案内', () => {
     push_client_exception(new TypeError('Cannot read properties of null'))
     expect(feed_items.value).toHaveLength(1)
     expect(feed_items.value[0].code).toBe(GkillErrorCodes.unexpected_client_error)

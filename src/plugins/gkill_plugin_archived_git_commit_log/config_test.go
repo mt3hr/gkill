@@ -11,7 +11,7 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// 既定設定が JSON を往復しても読めること（配置スクリプトが --gkill-print-config の出力をそのまま置く）。
+// デフォルト設定を JSON に書き出して読み直せること（配置スクリプトが --gkill-print-config の出力をそのまま置く）。
 func TestDefaultConfigRoundTrips(t *testing.T) {
 	data, err := json.Marshal(defaultConfig())
 	if err != nil {
@@ -24,7 +24,7 @@ func TestDefaultConfigRoundTrips(t *testing.T) {
 	pluginDir := t.TempDir()
 	config := configOf(pluginDir, cfg)
 	if len(config.Patterns) != 0 {
-		t.Errorf("既定の source_dirs は空のはず: %v", config.Patterns)
+		t.Errorf("デフォルトの source_dirs は空のはず: %v", config.Patterns)
 	}
 	if config.MaxGitDirBytes != defaultMaxGitDirMB<<20 {
 		t.Errorf("MaxGitDirBytes = %d, want %d MB", config.MaxGitDirBytes, defaultMaxGitDirMB)
@@ -63,7 +63,7 @@ func TestParsePositiveInt(t *testing.T) {
 		t.Error("数値が読めない")
 	}
 	if parsePositiveInt(float64(0)) != 0 || parsePositiveInt(-1) != 0 || parsePositiveInt("x") != 0 || parsePositiveInt(nil) != 0 {
-		t.Error("0以下・非数値は 0 に倒す")
+		t.Error("0以下・非数値は 0 として扱う")
 	}
 }
 
@@ -80,7 +80,7 @@ func TestSplitSourceDirsForm(t *testing.T) {
 
 func TestManifestMatchesConstants(t *testing.T) {
 	// ディレクトリ名 / name / executable は全部同じでなければならない。
-	// Termux 側が pkill -KILL -f gkill_plugin_ で落とすので接頭辞も必須。
+	// Termux 側が pkill -KILL -f gkill_plugin_ で終了させるのでプレフィックスも必須。
 	var manifest struct {
 		ProtocolVersion string   `json:"protocol_version"`
 		Name            string   `json:"name"`
@@ -91,7 +91,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 		Provides        []string `json:"provides"`
 	}
 	if err := json.Unmarshal(manifestJSON, &manifest); err != nil {
-		t.Fatalf("manifest.json が壊れている: %v", err)
+		t.Fatalf("manifest.json を読めない: %v", err)
 	}
 	if manifest.ProtocolVersion != "1" {
 		t.Errorf("protocol_version = %q", manifest.ProtocolVersion)
@@ -100,7 +100,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 		t.Errorf("name=%q executable=%q, want %q", manifest.Name, manifest.Executable, appName)
 	}
 	if !strings.HasPrefix(manifest.Name, "gkill_plugin_") {
-		t.Errorf("name に gkill_plugin_ の接頭辞が無い: %q", manifest.Name)
+		t.Errorf("name に gkill_plugin_ のプレフィックスが無い: %q", manifest.Name)
 	}
 	if manifest.RepName != repName {
 		t.Errorf("rep_name = %q, want %q", manifest.RepName, repName)

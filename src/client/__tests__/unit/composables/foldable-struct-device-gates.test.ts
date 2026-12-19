@@ -4,11 +4,11 @@
  * ドラッグ&ドロップの可否は `is_pc`、ロングプレスでのコンテキストメニュー補完は
  * `has_touch && !is_pc` と、見る値が違う。以前は「タッチできるか」の2値を
  * 両方に兼用していたため、タッチパネル搭載の Windows ノート（is_pc かつ has_touch）で
- * D&D が丸ごと死んでいた。その回帰をマトリクスで固定する。
+ * D&D がまったく使えなかった。その回帰をマトリクスで固定する。
  *
  * `useDeviceKind` はモジュールレベルのシングルトンなので、resetModules で作り直すより
- * mock で ref を注入するほうが決定論的（jsdom は matchMedia 未定義なので、
- * 実物を使うと必ず 'pc' + has_touch=false に倒れて2ケースしか書けない）。
+ * mock で ref を注入するほうが毎回同じ結果になる（jsdom は matchMedia 未定義なので、
+ * 実物を使うと必ず 'pc' + has_touch=false になって2ケースしか書けない）。
  */
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import type { Ref } from 'vue'
@@ -102,7 +102,7 @@ describe('端末種別ごとのドラッグ可否', () => {
         { name: 'PC + 編集可', is_pc: true, has_touch: false, is_editable: true, expected: true },
         { name: 'PC + 編集不可', is_pc: true, has_touch: false, is_editable: false, expected: false },
         { name: 'タブレット(タッチのみ) + 編集可', is_pc: false, has_touch: true, is_editable: true, expected: false },
-        // タッチパネル搭載Windowsノート。ここが false に倒れていたのが直した回帰
+        // タッチパネル搭載Windowsノート。ここが false になっていたのが直した回帰
         { name: 'タッチPC + 編集可', is_pc: true, has_touch: true, is_editable: true, expected: true },
     ])('$name → effective_draggable=$expected', ({ is_pc, has_touch, is_editable, expected }) => {
         set_device({ is_pc: is_pc, has_touch: has_touch })
@@ -120,14 +120,14 @@ describe('端末種別ごとのドラッグ可否', () => {
         expect(data_transfer.setData, 'ドラッグ不可なのにドラッグを開始している').not.toHaveBeenCalled()
     })
 
-    test('タッチPCでは drag_start が struct_obj を積む', () => {
+    test('タッチPCでは drag_start が struct_obj を設定する', () => {
         set_device({ is_pc: true, has_touch: true })
         const { view } = create_view({ is_editable: true })
         const { event, data_transfer } = make_drag_event()
 
         view.drag_start(event)
 
-        expect(data_transfer.setData, 'タッチPCでD&Dが死んでいる').toHaveBeenCalledTimes(1)
+        expect(data_transfer.setData, 'タッチPCでD&Dが動いていない').toHaveBeenCalledTimes(1)
         expect(data_transfer.setData.mock.calls[0][0]).toBe('gkill_struct_obj_json')
     })
 })
@@ -150,7 +150,7 @@ describe('ロングプレスでのコンテキストメニュー補完', () => {
 
         view.onLongPressItem({} as unknown as PointerEvent)
 
-        expect(emitted, 'タッチPCでロングプレスまで拾うとメニューが二重に開く').toHaveLength(0)
+        expect(emitted, 'タッチPCでロングプレスにも反応するとメニューが二重に開く').toHaveLength(0)
     })
 
     test('編集不可なら端末を問わず無効', () => {

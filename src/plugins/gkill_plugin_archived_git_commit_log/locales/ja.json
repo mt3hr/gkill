@@ -1,5 +1,5 @@
 {
-    "CONFIG_COMMENT": "source_dirs に、Git リポジトリを固めた zip の実パスか、zip を置いたフォルダを書きます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。フォルダを指定すると配下の *.zip を再帰的に走査します。zip は展開せず、中の .git だけを読みます（.git の無い zip は読み飛ばします）。1つの zip に複数のリポジトリが入っていてもかまいません。max_git_dir_mb は1リポジトリの .git の合計サイズの上限(MB)で、超えるものは読みません。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
+    "CONFIG_COMMENT": "source_dirs に、Git リポジトリを固めた zip の実パスか、zip を置いたフォルダを書きます。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。フォルダを指定すると配下の *.zip を再帰的にスキャンします。zip は展開せず、中の .git だけを読みます（.git の無い zip は読み飛ばします）。1つの zip に複数のリポジトリが入っていてもかまいません。max_git_dir_mb は1リポジトリの .git の合計サイズの上限(MB)で、超えるものは読みません。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkillの再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
     "CONFIG_TITLE": "アーカイブ Git コミットログプラグイン",
     "PROGRESS_UNIT_REPOS": "リポジトリ",
     "STAT_TARGET_REPOS": "対象リポジトリ数",
@@ -14,7 +14,7 @@
     "NOTE_SAME_REPO": "同じリポジトリが複数の zip に入っていても、コミットは1件ずつです。",
     "NOTE_MAX_GIT_DIR": "`max_git_dir_mb` は1リポジトリの `.git` の合計サイズの上限(MB)です。",
     "NOTICE_STATS_ERROR": "行数を集計できなかったコミットが **{count} 件**あります（コミット自体は表示されます）。",
-    "NOTICE_SOURCE_PROBLEMS": "走査で見つかった問題:",
+    "NOTICE_SOURCE_PROBLEMS": "スキャンで見つかった問題:",
     "NOTICE_UNREADABLE_REPOS": "読めなかったリポジトリ:",
     "NOTICE_BUILD_ERROR": "取り込み時のエラー:",
     "NOTICE_CACHE_OPEN_ERROR": "キャッシュを開けませんでした:",

@@ -64,7 +64,7 @@
     "METRIC_HTML_BY_HOUR": "時刻別",
     "METRIC_HTML_HOUR": "{hour}時",
     "METRIC_HTML_NOT_FOUND": "この記録は取り込み済みのデータに見つかりませんでした。設定画面で取り込み状況を確認してください。",
-    "CONFIG_COMMENT": "source_dirs に Google Takeout の ZIP を置いたフォルダを書きます。ZIP は展開せずそのまま置いてください(展開したフォルダは読みません)。フォルダを指定すると、その下の *.zip を再帰的に探します。ZIP を直接指定しても構いません。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。1つのフォルダに置いた ZIP は同じ書き出しとして合算するので、分割された takeout-....-001.zip / -002.zip はそのまま並べて置けます。新しい書き出しは別のフォルダに置いてください。日付が重なったときは新しい書き出しの値だけを使います(合算しません)。timezone は「この日はどの日か」を決めるタイムゾーンです(既定 Asia/Tokyo)。変えると集計をやり直します。metrics を空にすると全指標を取り込みます。secondary_data_sources は「時計の行が無い日にだけ使う」データソース名です(CSV の data source 列の値。大小無視)。Takeout の歩数 CSV にはスマホ(Phone Health Connect)と時計(Pixel Watch 2 など)の行が同じ日に並ぶことがあり、両方を足すと歩数が2倍になります。ここに書いたソースは時計の行がある日には使わず、無い日にだけ書いた順で採ります。空にすると全部を合算します。scan_workers は同時に読むファイル数で、0 なら自動。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkill の再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
+    "CONFIG_COMMENT": "source_dirs に Google Takeout の ZIP を置いたフォルダを書きます。ZIP は展開せずそのまま置いてください(展開したフォルダは読みません)。フォルダを指定すると、その下の *.zip を再帰的に探します。ZIP を直接指定しても構いません。* ** ? [] のワイルドカード、先頭の ~ と環境変数($HOME など)が使えます。1つのフォルダに置いた ZIP は同じ書き出しとして合算するので、分割された takeout-....-001.zip / -002.zip はそのまま並べて置けます。新しい書き出しは別のフォルダに置いてください。日付が重なったときは新しい書き出しの値だけを使います(合算しません)。timezone は「この日はどの日か」を決めるタイムゾーンです(デフォルト Asia/Tokyo)。変えると集計をやり直します。metrics を空にすると全指標を取り込みます。secondary_data_sources は「時計の行が無い日にだけ使う」データソース名です(CSV の data source 列の値。大小無視)。Takeout の歩数 CSV にはスマホ(Phone Health Connect)と時計(Pixel Watch 2 など)の行が同じ日に並ぶことがあり、両方を足すと歩数が2倍になります。ここに書いたソースは時計の行がある日には使わず、無い日にだけ書いた順で採ります。空にすると全部を合算します。scan_workers は同時に読むファイル数で、0 なら自動。language には表示の言語(ja / en / zh / ko / es / fr / de)を書きます。無ければ OS の言語に合わせます。編集は次の検索から反映されます(gkill の再起動は不要)。_ で始まるキーは説明用なので消して構いません。",
     "CONFIG_TITLE": "Fitbit (Google Takeout) プラグイン",
     "PROGRESS_UNIT_FILES": "ファイル",
     "PROGRESS_NOTE": "初回は1〜2分かかることがあります。取り込みが終わった日から順に表示されます。",
@@ -77,7 +77,7 @@
     "STAT_TIMEZONE": "タイムゾーン",
     "STAT_CACHE_DB": "キャッシュDB",
     "NOTICE_BUILD_ERROR": "取り込み時のエラー:",
-    "NOTICE_SOURCE_PROBLEMS": "走査で見つかった問題:",
+    "NOTICE_SOURCE_PROBLEMS": "スキャンで見つかった問題:",
     "FORM_SOURCE_DIRS_LABEL": "取り込み元（1行に1つ。ZIPを置いたフォルダ、またはZIPそのもの。ワイルドカードも可）",
     "FORM_TIMEZONE_LABEL": "タイムゾーン（「この日はどの日か」の判定に使います）",
     "FORM_METRICS_LABEL": "取り込む指標（1行に1つ。空欄なら全部。キーは上の「指標一覧」を参照）",
@@ -100,5 +100,5 @@
     "REGISTRY_HEADER_AGG": "集計",
     "BUILD_ERROR_TIMEZONE": "タイムゾーン {timezone} を読めませんでした",
     "POST_ERROR_TIMEZONE": "タイムゾーン {timezone} を読めません",
-    "POST_ERROR_UNKNOWN_METRICS": "知らない指標キーです: {keys}"
+    "POST_ERROR_UNKNOWN_METRICS": "未対応の指標キーです: {keys}"
 }

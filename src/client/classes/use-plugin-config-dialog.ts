@@ -78,7 +78,7 @@ export function usePluginConfigDialog(options: {
     }
     // iframe から設定の保存を依頼される。
     // sandbox に allow-same-origin を付けていない以上、iframe 内のフォームは
-    // 自力で gkill の API を叩けない。保存だけは親（ここ）が肩代わりする。
+    // 自力で gkill の API を呼び出せない。保存だけは親（ここ）が代わりに行う。
     //   iframe → 親 : { gkill_plugin_config: { <key>: <value>, ... } }
     //   親 → iframe : { gkill_plugin_config_result: { ok: boolean, error?: string } }
     async function onWindowMessage(e: MessageEvent): Promise<void> {
@@ -86,7 +86,7 @@ export function usePluginConfigDialog(options: {
         const form = e.data?.gkill_plugin_config
         if (!form || typeof form !== 'object') return
 
-        // 値は文字列だけ受け付ける（プラグインが何を送ってきても API の型を壊さない）
+        // 値は文字列だけ受け付ける（プラグインが何を送ってきても API の型と合わなくならない）
         const form_data: Record<string, string> = {}
         for (const [k, v] of Object.entries(form as Record<string, unknown>)) {
             form_data[String(k)] = typeof v === 'string' ? v : String(v)

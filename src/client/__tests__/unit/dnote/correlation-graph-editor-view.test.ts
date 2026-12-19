@@ -4,7 +4,7 @@
  * 「記録が無い期間を 0 とみなす」（missing_as_zero）は件数・合計の集計対象でだけ意味がある
  * （平均・時刻の 0 は観測値ではない）。集計対象を平均へ切り替えたあともチェックだけ残ると、
  * 集計側の is_missing_as_zero_effective が無視するので画面上の設定と挙動がずれたまま保存される。
- * 集計側は correlation-aggregator.test.ts が守る。ここは保存時に落とすこと・入力検査を固定する。
+ * 集計側は correlation-aggregator.test.ts で確かめる。ここは保存時にチェックを外すこと・入力検査を固定する。
  */
 import { describe, expect, test, vi } from 'vitest'
 import '../../helpers/setup-i18n'
@@ -57,7 +57,7 @@ describe('useDnoteCorrelationGraphEditorView', () => {
         expect(view.supports_missing_as_zero(view.metrics.value[1])).toBe(true)
     })
 
-    test('集計対象が平均のまま残っていたチェックは保存時に落とす', () => {
+    test('集計対象が平均のまま残っていたチェックは保存時に外す', () => {
         const { view, emits } = build()
         expect(view.metrics.value[0].missing_as_zero).toBe(true)
         // 画面上はチェックが残った状態で平均のまま保存する

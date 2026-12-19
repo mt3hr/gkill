@@ -46,7 +46,7 @@ export function useKyouPage() {
 
     const is_loading = ref(true)
 
-    // ── 板ツリー/タグツリーの追随 ──
+    // ── ボードツリー/タグツリーの更新 ──
     const { check_tag_update, check_mi_board_update } = useConfigStructSync({
         application_config,
         gkill_api: () => gkill_api.value,

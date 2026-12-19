@@ -5,9 +5,9 @@ import en from '../../../../locales/en.json'
 import { error_hint_message_id, reason_tokens, error_kind_tokens } from '@/classes/api/message/error-hints'
 import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 
-// ヒント文（何をすれば直るか）は error_kind / reason の機械語トークンから引く。
-// トークンの語彙は Go 側（error_kind.go / error_reason.go）が正本で、TS 側の表と食い違うと
-// 「サーバは reason を返しているのにヒントが出ない」が静かに起きる。ソースを突き合わせて固定する。
+// ヒント文（何をすれば直るか）は error_kind / reason の機械語トークンから探す。
+// トークンの一覧は Go 側（error_kind.go / error_reason.go）が基準で、TS 側の表と食い違うと
+// 「サーバは reason を返しているのにヒントが出ない」が気づかないうちに起きる。ソースどうしを比較して固定する。
 
 const GO_REASON_FILE = 'src/server/gkill/api/message/error_reason.go'
 const GO_KIND_FILE = 'src/server/gkill/api/message/error_kind.go'
@@ -56,7 +56,7 @@ describe('error-hints', () => {
     }
   })
 
-  test('reason が kind より優先され、未知の reason は kind へ落ちる', () => {
+  test('reason が kind より優先され、未知の reason では kind を代わりに使う', () => {
     expect(error_hint_message_id({ error_kind: 'server', reason: 'db_busy' })).toBe('ERROR_HINT_REASON_DB_BUSY')
     expect(error_hint_message_id({ error_kind: 'server', reason: 'unknown_future_token' })).toBe('ERROR_HINT_KIND_SERVER')
     expect(error_hint_message_id({ error_kind: 'server' })).toBe('ERROR_HINT_KIND_SERVER')

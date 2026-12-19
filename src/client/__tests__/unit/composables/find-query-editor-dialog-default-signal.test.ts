@@ -3,8 +3,8 @@
  *
  * 規則:「値がセットされていれば(query_idが空でなければ)それを優先し、
  * 無ければエディタが ApplicationConfig のデフォルト検索条件を適用する」。
- * query_id の空文字は「値が未セット」の印としてエディタ側の判定に使われるため、
- * ダイアログの show() が無条件に採番すると印が潰れて既定が一切効かなくなる
+ * query_id の空文字は「値が未セット」を表す値としてエディタ側の判定に使われるため、
+ * ダイアログの show() が無条件に ID を発行すると、未セットだと分からなくなり、デフォルトがまったく適用されなくなる
  * (2026-08-10 の「検索条件ダイアログにデフォルトが適用されない」回帰)。
  */
 import { describe, expect, test, vi } from 'vitest'
@@ -52,7 +52,7 @@ const dialogs = [
 ] as const
 
 describe.each(dialogs)('$name の show()', ({ use }) => {
-    test('query_idが空(値が未セット)ならそのまま渡し、エディタの既定適用判定を潰さない', async () => {
+    test('query_idが空(値が未セット)ならそのまま渡し、エディタのデフォルト適用の判定を妨げない', async () => {
         const view = use(make_options() as unknown as Parameters<typeof use>[0])
         await view.show(new FindKyouQuery())
         await flush()

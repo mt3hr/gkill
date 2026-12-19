@@ -27,7 +27,7 @@ describe('yield_to_main', () => {
         expect(yield_spy).toHaveBeenCalledTimes(1)
     })
 
-    test('scheduler が無い環境(Electron 22 / jsdom)では setTimeout に落ちる', async () => {
+    test('scheduler が無い環境(Electron 22 / jsdom)では setTimeout を代わりに使う', async () => {
         const set_timeout_spy = vi.spyOn(globalThis, 'setTimeout')
         try {
             await yield_to_main()

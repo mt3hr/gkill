@@ -259,8 +259,8 @@ describe('AggregateAverageTimeIsEndTime', () => {
 //
 // この2つの result_to_string は format_duration をそのまま返す。
 // 以前は format_duration が文字列に HTML の <br> を埋めていて、
-// 剥がしていない画面（Dnoteの集計リスト・相関グラフ）でタグが文字として見えていた。
-// 区切りは本物の改行でなければならない ―― タグに戻すとここが落ちる。
+// 取り除いていない画面（Dnoteの集計リスト・相関グラフ）でタグが文字として見えていた。
+// 区切りは本物の改行でなければならない ―― タグに戻すとここが失敗する。
 
 /** 2025-03-15 00:00 から 23時間6分。format_duration の出力は "23時間 6分\n（23.1時間）" */
 const timeisOf23h6m = () =>
@@ -306,7 +306,7 @@ describe('AggregateAverageTimeIsTime', () => {
 
 describe('format_aggregated_number', () => {
   test('rounds to 2 decimals', () => {
-    // 素の toString() だと 71.28604651162791 になっていた
+    // そのままの toString() だと 71.28604651162791 になっていた
     expect(format_aggregated_number(71.28604651162791)).toBe('71.29')
   })
 
@@ -339,7 +339,7 @@ describe('KC の集計結果は丸めて返す', () => {
 
   test('AggregateSumKCNumValue removes float noise', async () => {
     const target = new AggregateSumKCNumValue()
-    // 0.1 + 0.2 は素の合計だと 0.30000000000000004 になる
+    // 0.1 + 0.2 は単純な合計だと 0.30000000000000004 になる
     let val = await target.append_aggregate_element_value(null, asKyou(makeKyouWithKc('消費カロリー(日計)', 0.1)), emptyQuery)
     val = await target.append_aggregate_element_value(val, asKyou(makeKyouWithKc('消費カロリー(日計)', 0.2)), emptyQuery)
     expect(await target.result_to_string(val)).toBe('0.3')
@@ -364,7 +364,7 @@ describe('気分と出費の集計結果も丸めて返す', () => {
 
   test('AggregateSumNlogAmount removes float noise', async () => {
     const target = new AggregateSumNlogAmount()
-    // 金額に小数が入ると素の合計は 12345.700000000001 になる
+    // 金額に小数が入ると単純な合計は 12345.700000000001 になる
     let val = await target.append_aggregate_element_value(null, asKyou(makeKyouWithNlog('店A', '品A', 12345.6)), emptyQuery)
     val = await target.append_aggregate_element_value(val, asKyou(makeKyouWithNlog('店B', '品B', 0.1)), emptyQuery)
     expect(await target.result_to_string(val)).toBe('12345.7')

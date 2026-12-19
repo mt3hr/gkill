@@ -18,14 +18,14 @@ import { useGkillMessageFeed } from '@/classes/use-gkill-message-feed'
 /**
  * 記録ビューのページ側（ADR-0423）。
  *
- * rykv / mi / ダッシュボードと同じく「ページは薄いラッパ、ビューが本体」。ここが持つのは
- * ApplicationConfig の取得とテーマ、ウィンドウのリサイズ購読、メッセージ表示、板ツリー/タグツリーの追随、
+ * rykv / mi / ダッシュボードと同じく「ページは外側だけの薄い部品、ビューが本体」。ここが持つのは
+ * ApplicationConfig の取得とテーマ、ウィンドウのリサイズの監視、メッセージ表示、ボードツリー/タグツリーの更新、
  * 設定ダイアログだけ。一覧の更新はビュー（use-simple-record-view.ts）が自分で済ませている。
  */
 export function useSimpleRecordViewPage() {
     const theme = useTheme()
     // useRoute() は setup の中で1回だけ呼ぶ。load_application_config の中で呼ぶと、
-    // 再試行ボタンから呼ばれたときにはコンポーネントインスタンスが無く inject が undefined を返して落ちる
+    // 再試行ボタンから呼ばれたときにはコンポーネントインスタンスが無く inject が undefined を返してエラーになる
     const route = useRoute()
 
     // ── Template refs ──
@@ -54,7 +54,7 @@ export function useSimpleRecordViewPage() {
         push_messages(messages_)
     }
 
-    // ── 板ツリー/タグツリーの追随 ──
+    // ── ボードツリー/タグツリーの更新 ──
     const { check_tag_update, check_mi_board_update, resync_structs } = useConfigStructSync({
         application_config,
         gkill_api: () => gkill_api.value,
@@ -81,7 +81,7 @@ export function useSimpleRecordViewPage() {
             .then(res => {
                 if (res.errors && res.errors.length !== 0) {
                     write_errors(res.errors)
-                    // 黙って戻ると読み込み中オーバーレイのまま永久に固まるので、失敗を画面へ伝えて再試行できるようにする
+                    // 何も知らせずに戻ると読み込み中オーバーレイが消えないままになるので、失敗を画面へ伝えて再試行できるようにする
                     application_config_load_failed.value = true
                     return
                 }
@@ -114,7 +114,7 @@ export function useSimpleRecordViewPage() {
     }
 
     // ── SimpleRecordView event handlers ──
-    // ページ側の仕事は板ツリー/タグツリーの追随とメッセージ表示と設定ダイアログだけ
+    // ページ側の仕事はボードツリー/タグツリーの更新とメッセージ表示と設定ダイアログだけ
     const simpleRecordViewPageHandlers = {
         'deleted_kyou': () => { /* no-op in page */ },
         'deleted_tag': () => { /* no-op in page */ },
@@ -132,7 +132,7 @@ export function useSimpleRecordViewPage() {
         'received_errors': (errors: Array<GkillError>) => write_errors(errors),
         'received_messages': (received_messages: Array<GkillMessage>) => write_messages(received_messages),
         'requested_reload_application_config': () => load_application_config(),
-        // KFTL/MKFL はタグを registered_tag で上げてこないので、保存完了で両方取り直す
+        // KFTL/MKFL はタグを registered_tag で emit しないので、保存完了で両方取り直す
         'saved_kyou_by_kftl': () => resync_structs(),
     }
 

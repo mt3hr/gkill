@@ -19,9 +19,9 @@ var logLocationOverride *time.Location
 
 // logLocation はログの時刻を読むときのタイムゾーン。
 // VRChat はゾーンの付かないローカル時刻で書くので、このプラグインが動く端末のゾーン（time.Local）で読む。
-// VRChat を遊ぶ PC と、運んだログを読む端末（Termux など）は同じゾーンにある前提。
+// VRChat を遊ぶ PC と、コピーしたログを読む端末（Termux など）は同じゾーンにある前提。
 //
-// time.Local は**呼ぶたびに**読む。パッケージ変数に写すと、Android では SDK が端末のゾーンへ直す前の
+// time.Local は**呼ぶたびに**読む。パッケージ変数にコピーすると、Android では SDK が端末のゾーンへ直す前の
 // UTC のまま残り、Termux で読んだ時刻が9時間（日本の場合）ずれる（ADR-0319）。
 func logLocation() *time.Location {
 	if logLocationOverride != nil {
@@ -40,14 +40,14 @@ func logLocationKey() string {
 }
 
 // maxLineBytes は1行として読む上限。VRChat のログには JSON を丸ごと出す長い行があるが、
-// 拾う行はどれも短いので、超えたぶんは読み捨てる（読み捨てた行の数は数えて設定画面に出す）。
+// 取り込む行はどれも短いので、超えたぶんは読み捨てる（読み捨てた行の数は数えて設定画面に出す）。
 const maxLineBytes = 64 * 1024
 
 // logLinePattern は時刻付きの行。`2006.01.02 15:04:05 Debug      -  本文`
-// 時刻の無い行（例外のスタックトレースなどの継続行）は拾わない。
+// 時刻の無い行（例外のスタックトレースなどの継続行）は取り込まない。
 var logLinePattern = regexp.MustCompile(`^(\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}:\d{2}) +\S+ +- +(.*)$`)
 
-// 拾う行の本文。どれも行頭の時刻とレベルを外したあとの本文に当てる。
+// 取り込む行の本文。どれも行頭の時刻とレベルを外したあとの本文に適用する。
 var (
 	joiningPattern       = regexp.MustCompile(`^\[Behaviour\] Joining (wrld_[0-9A-Za-z-]+)(?::(\S+))?\s*$`)
 	enteringRoomPattern  = regexp.MustCompile(`^\[Behaviour\] Entering Room: (.*?)\s*$`)
@@ -73,7 +73,7 @@ const (
 	evQuit
 )
 
-// logEvent はログから拾った出来事1つ。
+// logEvent はログから取り込んだ出来事1つ。
 type logEvent struct {
 	Kind int
 	Time time.Time
@@ -88,7 +88,7 @@ type logEvent struct {
 // parsedLog は1ファイル（1回の起動）の解析結果。
 type parsedLog struct {
 	// SessionKey は最初の時刻付きの行の時刻（書いてあるとおりの文字列）。
-	// ファイル名や置き場所が変わっても同じ起動なら同じ値になるので、Kyou ID の土台にする。
+	// ファイル名や保存場所が変わっても同じ起動なら同じ値になるので、Kyou ID の元にする。
 	// 時刻付きの行が1つも無ければ空。
 	SessionKey string
 	Events     []logEvent
@@ -96,7 +96,7 @@ type parsedLog struct {
 	// 同じ部屋にいた人から本人を外し、アバターの切り替えを本人のものだけにするのに使う。
 	SelfNames map[string]struct{}
 	SelfIDs   map[string]struct{}
-	// LastTime は最後の時刻付きの行の時刻。終了の行が無い（落ちた・プレイ中）ときはここで全部閉じる。
+	// LastTime は最後の時刻付きの行の時刻。終了の行が無い（異常終了した・プレイ中）ときはここで全部閉じる。
 	LastTime time.Time
 	// Dropped は長すぎて読み捨てた行の数。
 	Dropped int

@@ -10,7 +10,7 @@ import (
 )
 
 // 設定画面の枠（見出し・フォーム・CSS）は SDK の configview が組み、そちらのテストが見る。
-// ここで見るのは、このプラグインの統計と問題がどの文言で画面へ写るかだけ。
+// ここで見るのは、このプラグインの統計と問題がどの文言で画面に出るかだけ。
 func TestRenderConfigHTML(t *testing.T) {
 	t.Run("未読み込み・folding・警告あり", func(t *testing.T) {
 		html := renderConfigHTMLInJapanese("/example/plugin", cacheStats{

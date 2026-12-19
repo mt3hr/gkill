@@ -8,8 +8,8 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// 走査は transcript_full.jsonl と conversation_summaries.db だけを拾う。
-// 省略版 transcript.jsonl と chunks/ の写しを拾うと、同じ会話が二重になる。
+// スキャンは transcript_full.jsonl と conversation_summaries.db だけを取り込む。
+// 省略版 transcript.jsonl と chunks/ のコピーを取り込むと、同じ会話が二重になる。
 func TestScanSourcesPicksOnlyTranscriptFull(t *testing.T) {
 	files, problems, err := scanSources(sdk.ExpandSourcePatterns([]string{filepath.Join("testdata", "brain")}))
 	if err != nil {
@@ -22,11 +22,11 @@ func TestScanSourcesPicksOnlyTranscriptFull(t *testing.T) {
 	ids := map[string]string{}
 	for _, file := range files {
 		if file.Kind != kindTranscript {
-			t.Errorf("transcript 以外を拾っている: %+v", file)
+			t.Errorf("transcript 以外を取り込んでいる: %+v", file)
 			continue
 		}
 		if filepath.Base(file.Path) != transcriptFileName {
-			t.Errorf("読まないはずのファイルを拾っている: %s", file.Path)
+			t.Errorf("読まないはずのファイルを取り込んでいる: %s", file.Path)
 		}
 		ids[file.ConversationID] = file.Path
 	}
@@ -41,7 +41,7 @@ func TestScanSourcesPicksOnlyTranscriptFull(t *testing.T) {
 	}
 }
 
-// 会話IDは生の置き場でも同期先でも「直近の UUID フォルダ名」から採れる。
+// 会話IDは元の保存先でも同期先でも「直近の UUID フォルダ名」から採れる。
 func TestConversationIDOfBothLayouts(t *testing.T) {
 	cases := map[string]string{
 		filepath.Join("home", ".gemini", "antigravity", "brain", conversationA,
@@ -71,7 +71,7 @@ func TestScanSourcesReportsMissingConversationID(t *testing.T) {
 		t.Fatalf("scanSources: %v", err)
 	}
 	if len(files) != 0 {
-		t.Errorf("読まないはずのファイルを拾っている: %+v", files)
+		t.Errorf("読まないはずのファイルを取り込んでいる: %+v", files)
 	}
 	if len(problems.MissingID) != 1 {
 		t.Fatalf("MissingID = %v, want 1件", problems.MissingID)
@@ -122,11 +122,11 @@ func TestClassifyFileName(t *testing.T) {
 	}
 }
 
-// 既定の取り込み元は ~/.gemini/antigravity の下を指す。
+// デフォルトの取り込み元は ~/.gemini/antigravity の下を指す。
 func TestDefaultSourcePatterns(t *testing.T) {
 	for _, pattern := range defaultSourcePatternsForConfig() {
 		if filepath.IsAbs(pattern) {
-			t.Errorf("config.json に書く既定が絶対パスになっている: %q", pattern)
+			t.Errorf("config.json に書くデフォルトが絶対パスになっている: %q", pattern)
 		}
 	}
 	patterns := defaultSourcePatterns()
@@ -135,7 +135,7 @@ func TestDefaultSourcePatterns(t *testing.T) {
 	}
 	for _, pattern := range patterns {
 		if !filepath.IsAbs(pattern) {
-			t.Errorf("既定が絶対パスでない: %q", pattern)
+			t.Errorf("デフォルトが絶対パスでない: %q", pattern)
 		}
 	}
 }
@@ -149,7 +149,7 @@ func TestProjectNameOf(t *testing.T) {
 		`["file:///home/testuser/repo-alpha"]`: "repo-alpha",
 		`[]`:                                   "",
 		``:                                     "",
-		`壊れたJSON`:                              "壊れたJSON",
+		`不正なJSON`:                              "不正なJSON",
 	}
 	for input, want := range cases {
 		if got := projectNameOf(input); got != want {

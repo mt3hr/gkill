@@ -9,11 +9,11 @@ import (
 // 出ないことを確認する。
 //
 // このプラグインは位置情報だけを提供し、Kyou を1件も返さない。
-// emits_kyou を落とすと rykv の絞り込みツリーに GoogleLocation が並び、
+// emits_kyou を消すと rykv の絞り込みツリーに GoogleLocation が並び、
 // 選んでも0件しか出ない項目になる。
 //
-// GPSログの受け渡しは rep の選択状態と無関係に常に効く
-// （gkill側の消費者は GPSLogReps を素通しで舐めており、FindQuery.Reps を見ない）。
+// GPSログの受け渡しは rep の選択状態と無関係に常に行われる
+// （gkill側で使う処理は GPSLogReps を絞り込まずに全部読んでおり、FindQuery.Reps を見ない）。
 func TestManifest_DoesNotEmitKyou(t *testing.T) {
 	var manifest struct {
 		RepName   string   `json:"rep_name"`

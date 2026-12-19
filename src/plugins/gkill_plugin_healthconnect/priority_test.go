@@ -64,7 +64,7 @@ func TestFoldByPrioritySplitsAtLocalMidnight(t *testing.T) {
 	}
 }
 
-// 長さ0の記録は、その時点で開いている上位の記録に負けていれば数えず、開いている記録が無ければそのまま数える。
+// 長さ0の記録は、その時点で開いている上位の記録があれば数えず、開いている記録が無ければそのまま数える。
 func TestFoldByPriorityZeroLengthRecords(t *testing.T) {
 	order := newPriorityOrder([]int64{appPhone, appWatch})
 	records := []intervalRecord{

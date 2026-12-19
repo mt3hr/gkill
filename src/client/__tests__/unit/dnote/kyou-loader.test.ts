@@ -8,7 +8,7 @@ import type DnotePredicate from '@/classes/dnote/dnote-predicate'
  *
  * 1件ずつ await していたころは 1,000件 × RTT20ms で約20秒かかっていた。
  * 並列化しても結果の中身は同じなので、同時実行数を数えないと
- * 直列に戻ったことに気づけない。
+ * 1件ずつの読み込みに戻ったことに気づけない。
  *
  * 一方、limit付き(ryuuの前後1件探し)は「先頭から順に見て条件に合う件数が
  * limitに達したら止める」意味なので、先回りして読んではいけない。
@@ -48,7 +48,7 @@ describe('load_kyous', () => {
 
         expect(result).toHaveLength(24)
         if (tracker.max_inflight <= 3) {
-            throw new Error(`直列に戻っている (同時実行の最大 = ${tracker.max_inflight})。件数×RTTかかる`)
+            throw new Error(`1件ずつの読み込みに戻っている (同時実行の最大 = ${tracker.max_inflight})。件数×RTTかかる`)
         }
     })
 

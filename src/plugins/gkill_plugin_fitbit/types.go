@@ -6,7 +6,7 @@ const (
 
 	// dataType は返すKyouのdata_type。
 	//
-	// "kc" ちょうどにしてあるのは意図的。クライアントは data_type の接頭辞で
+	// "kc" ちょうどにしてあるのは意図的。クライアントは data_type のプレフィックスで
 	// 型別ビューを出し分けるので、"fitbit_daily" のような独自の値にすると
 	// KCの値を取りに行く経路が一度も走らず、推移グラフで集計できなくなる。
 	dataType = "kc"
@@ -28,7 +28,7 @@ const (
 	configKeyExampleSourceDirs = "_example_source_dirs"
 )
 
-// defaultTimezone は「この日はどの日か」を決める既定のタイムゾーン。
+// defaultTimezone は「この日はどの日か」を決めるデフォルトのタイムゾーン。
 const defaultTimezone = "Asia/Tokyo"
 
 // dailyMetric は1日1指標ぶんの集計結果。
@@ -49,7 +49,7 @@ type dailyMetric struct {
 	SourcePaths string // "\n" 区切り
 	HourSums    string // 24個のカンマ区切り
 	HourCounts  string // 24個のカンマ区切り
-	SearchText  string // ワード検索の照合テキスト（その言語の表示名と単位を含む）
+	SearchText  string // ワード検索の検索対象のテキスト（その言語の表示名と単位を含む）
 	RelatedUnix int64
 	UpdateUnix  int64
 }
@@ -57,11 +57,11 @@ type dailyMetric struct {
 // partialDaily はファイル1つの中の1つのデータソースが1日に寄与する部分集計。
 //
 // ファイル単位で持つのが要点。心拍のように現地1日がUTC2ファイルにまたがる場合でも、
-// 変化したファイルの寄与だけを差し替えて、日次の値は畳み直せる。
+// 変化したファイルの寄与だけを差し替えて、日次の値は再集計できる。
 //
 // データソース（CSV の `data source` 列）単位でも分けて持つ。同じファイルの同じ日に
 // 時計（Pixel Watch 2）とスマホ（Phone Health Connect）の行が並ぶことがあり、
-// ここで混ぜて足すと畳み直しのときに「どちらを採るか」を選べなくなる（歩数が2倍になる）。
+// ここで混ぜて足すと再集計のときに「どちらを採るか」を選べなくなる（歩数が2倍になる）。
 type partialDaily struct {
 	MetricKey  string
 	DateLocal  string
@@ -77,7 +77,7 @@ type partialDaily struct {
 	HourCounts [24]int64
 }
 
-// scannedFile は走査で見つかった取り込み対象エントリ。
+// scannedFile はスキャンで見つかった取り込み対象エントリ。
 type scannedFile struct {
 	// Path は "<ZIPの絶対パス>!/<ZIP内のパス>"。
 	Path string
@@ -94,7 +94,7 @@ type scannedFile struct {
 	// ExportID は取り込み世代。同じ世代の寄与は足し、別の世代は新しいほうを採る。
 	ExportID string
 
-	// Prefix は一致したメトリクスの接頭辞。対象外なら空。
+	// Prefix は一致したメトリクスのプレフィックス。対象外なら空。
 	Prefix string
 }
 
@@ -125,7 +125,7 @@ type exportRow struct {
 	DayCount     int
 }
 
-// sourceProblemRow は設定画面に出す走査の問題。
+// sourceProblemRow は設定画面に出すスキャンの問題。
 type sourceProblemRow struct {
 	Kind    string
 	Path    string

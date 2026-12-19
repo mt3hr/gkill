@@ -1,10 +1,10 @@
 <template>
     <div>
         <!--
-            骨格は App.vue と同じにしておくこと。
+            全体の構造は App.vue と同じにしておくこと。
             - #control-height … 画面の高さの基準（resize_content が querySelector で引く）
             - v-app … v-app-bar / v-navigation-drawer / v-main はレイアウトの中でしか描けない。
-              包まないと「[Vuetify] Could not find injected layout」で画面ごと落ちる
+              包まないと「[Vuetify] Could not find injected layout」で画面全体が表示されなくなる
             - VLocaleProvider … Vuetify 自身の文言のロケール
             出力 HTML は router を持たないので、RouterView の代わりにビューを直接置く。
         -->
@@ -19,9 +19,9 @@
                             <VLocaleProvider :locale="locale">
                                 <!--
                                     どの画面としてマウントするかは**ここで1回だけ**決める。
-                                    焼き込みの印（payload.screen）を見るのはこのページだけで、
+                                    埋め込みデータのフラグ（payload.screen）を見るのはこのページだけで、
                                     ビューの中へモードのフラグを戻さない（ADR-0418 / ADR-0420）。
-                                    先例は shared-page.vue の view_type の出し分け
+                                    お手本は shared-page.vue の view_type の出し分け
                                 -->
                                 <ExportedMiView v-if="is_ready && exported_screen === 'mi'"
                                     :app_content_height="app_content_height"
@@ -43,7 +43,7 @@
                                     @received_errors="write_errors"
                                     @received_messages="write_messages" />
                                 <!--
-                                    焼き込みが読めないとき。ガワだけの template.html を直接開いた場合もここ。
+                                    埋め込みが読めないとき。データの入っていない template.html を直接開いた場合もここ。
                                     出力 HTML は通信をしないので、サーバへ取りに行くフォールバックは置かない
                                 -->
                                 <v-container v-else class="exported_kyou_page_empty">

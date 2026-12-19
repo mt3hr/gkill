@@ -13,7 +13,7 @@ import (
 //   - 時刻の差が measurementWindowMillis 以内
 //   - 値の差が許容幅（表示桁の半分）以内。血圧は上と下の組で比べる
 //
-// 同じアプリの記録どうしは除かない。手で直した版を書き足している可能性があり、どちらが正しいかは
+// 同じアプリの記録どうしは除かない。手動で直した記録を書き足している可能性があり、どちらが正しいかは
 // 決められないため。
 
 // measurementWindowMillis は同じ測定とみなす時刻の差。
@@ -23,7 +23,7 @@ const measurementWindowMillis = 60 * 1000
 type measurementTolerance struct {
 	Value  float64
 	Value2 float64
-	// Pair が真なら Value2 も比べる（血圧の上と下）。
+	// Pair が true なら Value2 も比べる（血圧の上と下）。
 	Pair bool
 }
 

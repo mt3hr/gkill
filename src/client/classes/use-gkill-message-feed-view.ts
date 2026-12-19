@@ -23,7 +23,7 @@ export function useGkillMessageFeedView() {
         }
     }
 
-    // エラーだけ role="alert"（支援技術へ即時通知。E2E もこの形で掴んでいる）
+    // エラーだけ role="alert"（支援技術へ即時通知。E2E もこの形で要素を探している）
     function alert_role(level: GkillFeedLevel): string | undefined {
         return level === 'error' ? 'alert' : undefined
     }
@@ -42,7 +42,7 @@ export function useGkillMessageFeedView() {
         try {
             await navigator.clipboard.writeText(text)
         } catch (_e) {
-            // クリップボードが使えない環境（http の LAN アクセス等）。何もしないより控えられる形で出す
+            // クリップボードが使えない環境（http の LAN アクセス等）。何もしないより手動でコピーできる形で出す
             window.prompt(i18n.global.t('ERROR_ALERT_COPY_TITLE'), text)
             return
         }

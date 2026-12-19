@@ -3,7 +3,7 @@
         <!-- タブ列はタイトル行に同居させる。別の行にするとテキストエリアの縦が
              タブバーのぶんだけ削られる。
              タブは v-window を使わない ―― 非表示の textarea は clientWidth が 0 になり、
-             行ラベルの行数計算が NaN に落ちる（kftl-statement-line.ts）ので、
+             行ラベルの行数計算が NaN になる（kftl-statement-line.ts）ので、
              アクティブなタブ1枚だけを描画する -->
         <v-card-title class="kftl_title">
             <v-row class="flex-nowrap align-center pa-0 ma-0">
@@ -28,7 +28,7 @@
                     </v-tabs>
                 </v-col>
                 <v-col cols="auto" class="pa-0 ma-0 ml-2">
-                    <!-- テンプレートは新しいタブを作るので、送信の確認往復中は押せないようにする -->
+                    <!-- テンプレートは新しいタブを作るので、送信前の確認ダイアログを出している間は押せないようにする -->
                     <v-btn dark color="primary" @click="show_kftl_template_dialog"
                         :disabled="is_requested_submit || is_tab_locked">{{
                             i18n.global.t("KFTL_TEMPLATE_TITLE") }}</v-btn>
@@ -71,7 +71,7 @@
         @requested_confirm="confirm_submit()" @requested_cancel="cancel_submit()"
         @closed="onConfirmUnknownTagClosed()"
         ref="confirm_unknown_tag_dialog" />
-    <!-- タグの確認を通した後に出る。両方新規なら「タグ確認 → 板名確認」の順になる -->
+    <!-- タグの確認を通した後に出る。両方新規なら「タグ確認 → ボード名確認」の順になる -->
     <ConfirmUnknownMiBoardDialog :unknown_mi_boards="unknown_mi_boards" :is_requested_submit="is_requested_submit"
         @requested_confirm="confirm_mi_board_submit()" @requested_cancel="cancel_mi_board_submit()"
         ref="confirm_unknown_mi_board_dialog" />
@@ -200,7 +200,7 @@ textarea {
 
 /* title_height はテキストエリアの高さ計算に使う定数。
    v-card-title に height prop は無いので、ここで実寸を定数へ固定しておく。
-   既定の縦パディングと line-height を潰さないと、タブ列より背が高くなって
+   デフォルトの縦パディングと line-height を小さくしないと、タブ列より背が高くなって
    タイトルとテキストエリアのあいだに余白ができる */
 .kftl_title {
     height: calc(v-bind(title_height_px));
@@ -223,7 +223,7 @@ textarea {
     overflow: hidden;
 }
 
-/* v-tabs の既定は大文字化。半角英数のタブ名が化けるので戻す */
+/* v-tabs のデフォルトは大文字化。半角英数のタブ名が変わってしまうので戻す */
 .kftl_tab {
     min-width: 88px;
     max-width: 180px;

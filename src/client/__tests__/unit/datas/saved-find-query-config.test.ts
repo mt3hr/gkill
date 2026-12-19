@@ -103,10 +103,10 @@ describe('SavedFindQueryConfig', () => {
         ],
       })
       const query = config.saved_rykv_find_kyou_querys[0].find_kyou_query
-      // use_* キーはインスタンスに生えない（deep_equals のキー数比較の前提）
+      // use_* キーはインスタンスに追加されない（deep_equals のキー数比較の前提）
       expect(Object.keys(query).filter((key) => key.startsWith('use_'))).toEqual([])
       expect(Object.keys(query)).not.toContain('update_time')
-      // use_words=false の値は null 化、use_tags=true の null は [] に物質化
+      // use_words=false の値は null 化、use_tags=true の null は [] にする
       expect(query.words).toBeNull()
       expect(query.tags).toEqual([])
     })
@@ -162,7 +162,7 @@ describe('SavedFindQueryConfig', () => {
   })
 
   describe('parse/to_json round-trip', () => {
-    test('id/title/クエリ内容が往復で保存される', () => {
+    test('id/title/クエリ内容が保存して読み込んでも変わらない', () => {
       const src = {
         saved_rykv_find_kyou_querys: [makeItemJson('r1', '旅行の写真', { words: ['写真'] })],
         saved_mi_find_kyou_querys: [makeItemJson('m1', '今週', { mi_board_name: '仕事' })],

@@ -24,22 +24,22 @@ type pluginConfig struct {
 	Language string
 	// ConfiguredLanguage は config.json に書かれた言語（"" は OS に合わせる）。設定画面の選択欄に出す。
 	ConfiguredLanguage string
-	// ArchiveSources は取り込み元のログをプラグインのフォルダへ写して残すか（sdk.PrepareSources。ADR-0324）。
+	// ArchiveSources は取り込み元のログをプラグインのフォルダへコピーして残すか（sdk.PrepareSources。ADR-0324）。
 	// キーが無い config.json はオフ。
 	ArchiveSources bool
 }
 
-// defaultConfig は config.json が無いときに書き出す既定設定。
+// defaultConfig は config.json が無いときに書き出すデフォルト設定。
 //
-// 既定は VRChat が書き出す場所を指す。VRChat は古いログを数日で消すので、
-// 消える前に同期スクリプトで別の場所へ運んでいるなら、その場所も足す（下の例）。
+// デフォルトは VRChat が書き出す場所を指す。VRChat は古いログを数日で消すので、
+// 消える前に同期スクリプトで別の場所へコピーしているなら、その場所も足す（下の例）。
 //
 // 説明（_comment）は OS の言語で書く。language は書かない（無ければ OS の言語。インストーラーが入れるときは書き足す）。
 func defaultConfig() sdk.Config {
 	return defaultConfigIn(sdk.TemplateLanguage())
 }
 
-// defaultConfigIn は lang で説明を書いた既定設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
+// defaultConfigIn は lang で説明を書いたデフォルト設定（設定画面の見本は画面の言語で出す。OS の言語で出すと英語の画面に日本語が混ざる）。
 func defaultConfigIn(lang string) sdk.Config {
 	return sdk.Config{
 		configKeyComment: tr(lang, "CONFIG_COMMENT"),
@@ -54,7 +54,7 @@ func defaultConfigIn(lang string) sdk.Config {
 	}
 }
 
-// printDefaultConfig は既定の config.json を標準出力に書く。--gkill-print-config 用。
+// printDefaultConfig はデフォルトの config.json を標準出力に書く。--gkill-print-config 用。
 func printDefaultConfig() error {
 	data, err := json.MarshalIndent(defaultConfig(), "", "  ")
 	if err != nil {
@@ -67,7 +67,7 @@ func printDefaultConfig() error {
 // configOf は設定を読み直して解釈する。
 //
 // SDKはconfig.jsonをプロセス起動時に一度だけ読むが、この設定はプラグインフォルダの
-// config.jsonを手で編集したり設定画面から保存したりして変えるものなので、
+// config.jsonを手動で編集したり設定画面から保存したりして変えるものなので、
 // 毎回読み直して即座に反映されるようにする。
 // 読めなかったときは起動時に読んだ設定にフォールバックする。
 func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
@@ -91,7 +91,7 @@ func configOf(pluginDir string, cfg sdk.Config) pluginConfig {
 }
 
 // splitSourceDirsForm は設定画面のテキストエリア(1行1指定)を config.json 用の配列にする。
-// 空行は落とす。展開(~ や環境変数)はしない —— 書いたとおりを保存し、
+// 空行は取り除く。展開(~ や環境変数)はしない —— 書いたとおりを保存し、
 // 読み出し時に ParseSourcePatterns が展開する。
 func splitSourceDirsForm(v string) []string {
 	dirs := make([]string, 0)

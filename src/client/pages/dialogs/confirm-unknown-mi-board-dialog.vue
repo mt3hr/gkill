@@ -1,6 +1,6 @@
 <template>
-    <!-- タグ版(add-tag-view.vue / kftl-view.vue)は同じマークアップを各Viewに手書きで複製しているが、
-         板名は5経路(Mi追加/Mi編集/MiReKyou追加/MiReKyou編集/KFTL)から使うので共有部品にする -->
+    <!-- タグ用(add-tag-view.vue / kftl-view.vue)は同じマークアップを各Viewにコピーして書いているが、
+         ボード名は5経路(Mi追加/Mi編集/MiReKyou追加/MiReKyou編集/KFTL)から使うので共有部品にする -->
     <Teleport to="body" v-if="is_show_dialog">
         <div class="gkill-float-scrim" :class="ui.isTransparent.value ? 'is-transparent' : ''" />
         <div :ref="ui.containerRef" :style="ui.fixedStyle.value" class="gkill-floating-dialog"

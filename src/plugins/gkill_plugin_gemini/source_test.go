@@ -8,7 +8,7 @@ import (
 )
 
 // エントリは**名前ではなく位置**で選ぶ。Takeout はフォルダ名もファイル名もアカウントの
-// 言語で訳すので、"MyActivity.json" を探すと日本語環境で黙って0件になる。
+// 言語で訳すので、"MyActivity.json" を探すと日本語環境でエラーを出さずに0件になる。
 // 訳されないのは製品名の "Gemini" だけ。
 func TestIsGeminiActivityEntry(t *testing.T) {
 	for _, c := range []struct {
@@ -18,8 +18,8 @@ func TestIsGeminiActivityEntry(t *testing.T) {
 	}{
 		{"日本語の配置", jaActivityDir + jaActivityCSV, true},
 		{"英語の配置", enActivityDir + enActivityCSV, true},
-		{"英語フォルダに日本語ファイル名が来ても拾う", enActivityDir + jaActivityCSV, true},
-		{"HTML も拾う（形式の警告を出すため）", jaActivityDir + "マイアクティビティ.html", true},
+		{"英語フォルダに日本語ファイル名が来ても取り込む", enActivityDir + jaActivityCSV, true},
+		{"HTML も取り込む（形式の警告を出すため）", jaActivityDir + "マイアクティビティ.html", true},
 		{"トップレベルの Gemini フォルダ", "Takeout/Gemini/gemini_gems_data.html", true},
 		{"別製品のアクティビティ", "Takeout/マイ アクティビティ/Chrome/マイアクティビティ.json", false},
 		{"Gemini フォルダの添付（音声）", jaActivityDir + "00000000-0000-0000-0000-000000000001.wav", false},
@@ -36,12 +36,12 @@ func TestIsGeminiActivityEntry(t *testing.T) {
 	}
 }
 
-// relevantProblems は設定画面に出す走査の問題を絞る:
+// relevantProblems は設定画面に出すスキャンの問題を絞る:
 //   - ZIP の中の ZIP は出さない（Gemini の添付が ZIP で入っていて、実物では百件規模になる）
 //   - マッチしない指定は出さない（設定画面が展開結果から直接出すので二重になる）
 //   - 展開済みフォルダは、プラグイン自身のフォルダなら出さず、それ以外は文言を差し替える
 //   - **混在した書き出しは残す**（Takeout では世代が並ぶのが普通で、利用者が知りたい情報）
-//   - それ以外（壊れた ZIP など）はそのまま
+//   - それ以外（破損した ZIP など）はそのまま
 func TestRelevantProblemsKeepsMixedExportsAndDropsNestedZip(t *testing.T) {
 	own := t.TempDir()
 	problems := []sdk.SourceProblem{
@@ -63,7 +63,7 @@ func TestRelevantProblemsKeepsMixedExportsAndDropsNestedZip(t *testing.T) {
 		t.Errorf("展開済みフォルダ = %+v, want 文言を差し替えたもの", kept[1])
 	}
 	if kept[2].Kind != sdk.ProblemBrokenArchive || kept[2].Message != "broken" {
-		t.Errorf("壊れた ZIP = %+v, want そのまま", kept[2])
+		t.Errorf("破損した ZIP = %+v, want そのまま", kept[2])
 	}
 	// pluginDir が空なら展開済みフォルダは全部残す（自分のフォルダを判定できない）
 	if got := relevantProblems("ja", problems, ""); len(got) != 4 {
@@ -94,7 +94,7 @@ func TestSourceSignatureIsOrderIndependentAndContentSensitive(t *testing.T) {
 	}
 }
 
-// Kyou ID は (会話 ID, 時刻, 役割, 連番) から決定的に作る。
+// Kyou ID は (会話 ID, 時刻, 役割, 連番) から作る（同じ材料なら必ず同じ ID）。
 // 書き出しにメッセージ ID が無いので、ここが同じなら何度取り込んでも同じ ID になる。
 // **この導出を変えると全 Kyou の ID が変わり、利用者が付けたタグが全部外れる。**
 func TestKyouIDOfIsStableAndDistinct(t *testing.T) {

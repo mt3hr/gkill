@@ -76,7 +76,7 @@
                     <tbody>
                         <tr>
                             <td>
-                                <!-- 空に戻すのは欄の中の ×（clearable）。日付は null、時刻は "" に落とす
+                                <!-- 空に戻すのは欄の中の ×（clearable）。日付は null、時刻は "" にする
                                      ―― 保存側が === "" で未指定を判定するので、時刻へ null を入れてはいけない（ADR-0419） -->
                                 <v-menu :disabled="is_busy" v-model="show_end_date_menu" :close-on-content-click="false"
                                     transition="scale-transition" offset-y min-width="auto">

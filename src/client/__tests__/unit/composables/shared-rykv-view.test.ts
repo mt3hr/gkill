@@ -3,16 +3,16 @@
  *
  * 共有は通常の rykv（use-rykv-view）から**別実装として切り出した**ので、
  * 以前 use-rykv-view の早期 return が守っていたことをここで固定する。
- * どれも「例外もエラーも出ないまま静かに壊れる」たぐい。
+ * どれも、例外もエラーも出ないので不具合になっても気づきにくい。
  *
  * 1. 取得は1回だけで、**検索条件を渡さない**。何を共有するかはサーバ側（共有リンクに
  *    紐づく検索条件）が決めている。ここで条件を足すと共有した本人の意図より狭くなる。
- * 2. 取得が失敗してもスピナーを倒す。立てっぱなしは「読み込み中のまま固まる」画面になり、
+ * 2. 取得が失敗してもスピナーを消す。出しっぱなしだと「読み込み中のまま止まる」画面になり、
  *    画面からは原因が何も分からない。
- * 3. 地図の時間窓は**幅0にしない**。GPSLog の取得は両端を含む厳密な範囲比較なので、
+ * 3. 地図の時間の範囲は**幅0にしない**。GPSLog の取得は両端を含む厳密な範囲比較なので、
  *    開始と終了が同じ時刻だと軌跡が1本も出ない。
  * 4. 件数カレンダーの日付選択は一覧と地図の両方を動かし、地図の軌跡クリックは
- *    地図の窓を動かさない（地図だけ別の日を見ている状態を壊さない）。
+ *    地図の時間の範囲を動かさない（地図だけ別の日を見ている状態を保つ）。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -78,7 +78,7 @@ describe('useSharedRykvView の初期化', () => {
 
     expect(api.get_kyous).toHaveBeenCalledTimes(1)
     // 共有リンクに紐づく検索結果をそのまま見せるので、条件は1つも足さない
-    // （GetKyousRequest は既定の条件を必ず持つので、「既定のまま」であることを見る）
+    // （GetKyousRequest はデフォルトの条件を必ず持つので、「デフォルトのまま」であることを見る）
     const request = api.get_kyous.mock.calls[0][0] as GetKyousRequest
     expect(
       JSON.stringify(request.query),
@@ -89,7 +89,7 @@ describe('useSharedRykvView の初期化', () => {
     expect(view.is_loading.value).toBe(false)
   })
 
-  test('取得の間はスピナーを立て、失敗しても倒す', async () => {
+  test('取得の間はスピナーを出し、失敗しても消す', async () => {
     const { api, view } = build()
     // build() の直後はまだ初期化の nextTick が走っていない（マイクロタスク）ので、
     // ここで差し替えると初期化そのものがこの保留中の取得を使う
@@ -104,13 +104,13 @@ describe('useSharedRykvView の初期化', () => {
     await flush()
 
     expect(view.is_loading.value, 'スピナーが立ったままになっている').toBe(false)
-    expect(logged, '失敗が握りつぶされて console にも出ていない').toHaveBeenCalled()
+    expect(logged, '失敗が無視されて console にも出ていない').toHaveBeenCalled()
     logged.mockRestore()
   })
 })
 
-describe('useSharedRykvView の地図の時間窓', () => {
-  test('記録をクリックすると窓はその日の丸ごとになる（幅0にしない）', async () => {
+describe('useSharedRykvView の地図の時間の範囲', () => {
+  test('記録をクリックすると範囲はその日の丸ごとになる（幅0にしない）', async () => {
     const related_time = new Date('2024-01-15T10:30:00Z')
     const { view } = build()
     await flush()
@@ -121,7 +121,7 @@ describe('useSharedRykvView の地図の時間窓', () => {
     const end = view.gps_log_map_end_time.value
     expect(
       end.getTime() - start.getTime(),
-      '窓の幅が0。GPSLog の範囲比較は両端を含むので軌跡が1本も出ない',
+      '範囲の幅が0。GPSLog の範囲比較は両端を含むので軌跡が1本も出ない',
     ).toBeGreaterThan(0)
     expect(start.getTime()).toBeLessThanOrEqual(related_time.getTime())
     expect(end.getTime()).toBeGreaterThanOrEqual(related_time.getTime())
@@ -140,7 +140,7 @@ describe('useSharedRykvView の地図の時間窓', () => {
     expect(view.gps_log_map_marker_time.value.getTime()).toBe(picked.getTime())
   })
 
-  test('地図の軌跡クリックは地図の窓を動かさない', async () => {
+  test('地図の軌跡クリックは地図の時間の範囲を動かさない', async () => {
     const { view } = build()
     await flush()
     const before_start = view.gps_log_map_start_time.value

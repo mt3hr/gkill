@@ -11,9 +11,9 @@ import (
 
 // openSources は取り込み元の ZIP を開き、health_connect_export.db のエントリだけを列挙する。
 //
-// ZIP の名前（「ヘルスコネクト.zip」）は端末の言語で変わるので見ない。中のファイル名で拾う。
+// ZIP の名前（「ヘルスコネクト.zip」）は端末の言語で変わるので見ない。中のファイル名で取り込む。
 // 返した *sdk.SourceSet は必ず Close すること（エントリを読み終わるまで ZIP を開いたままにする必要がある）。
-// lang は走査の警告（SourceProblem.Message）の言語。
+// lang はスキャンの警告（SourceProblem.Message）の言語。
 func openSources(lang string, patterns []string) (*sdk.SourceSet, error) {
 	return sdk.OpenSources(lang, patterns, func(entryName string) bool {
 		return strings.EqualFold(pathBase(entryName), exportDBName)

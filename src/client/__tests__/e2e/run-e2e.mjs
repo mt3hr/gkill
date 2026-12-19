@@ -2,13 +2,13 @@
  * E2E test runner: starts gkill_server and Vite dev server on free ports,
  * runs Playwright, then cleans up.
  *
- * ポートは毎回空きポートを採番する。開発機では本番のgkill_serverが常駐して
- * :9999 を掴んでいることがあり、固定ポートだと起動できない・本番に向けて
+ * ポートは毎回空きポートを割り当てる。開発機では本番のgkill_serverが常駐して
+ * :9999 を使用していることがあり、固定ポートだと起動できない・本番に向けて
  * テストが走ってしまうため。
  *
  * 起動する gkill_server は build/test_bin/ の exe だけ（npm run build_test_server が作る）。
  * PATH の gkill_server は探さない。開発機では PATH の gkill_server が本番サービスの実体
- * （go install の置き場）であることがあり、それを E2E が起動していた。
+ * （go install の出力先）であることがあり、それを E2E が起動していた。
  */
 import { execFileSync, execSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -34,7 +34,7 @@ const sampleTestHome = path.join(home, 'gkill_test_sample')
 const sampleDataDir = path.join(process.cwd(), 'resources', 'gkill_sample_data')
 
 // 0. Kill leftover gkill_server from previous E2E runs.
-//    テストhome配下を指しているプロセスだけを対象にする (常駐している本番サーバは落とさない)
+//    テストhome配下を指しているプロセスだけを対象にする (常駐している本番サーバは終了させない)
 if (process.platform === 'win32') {
   // PowerShell側はシングルクォートだけで書く (cmd.exe経由の二重引用符エスケープを避けるため)
   const psCommand =
@@ -62,7 +62,7 @@ fs.mkdirSync(testHome, { recursive: true })
 
 // 1.5. Prepare sample-data home (サンプルデータ起動スモーク用)。
 //      コミット済みの resources/ を gkill_server に直接触らせてはいけない
-//      (DAOは開くだけでスキーマ移行やIDF走査でDBを書き換え、リポジトリが汚れる)
+//      (DAOは開くだけでスキーマ移行やIDFスキャンでDBを書き換え、リポジトリが汚れる)
 //      ので、必ずコピーへ差し替える。
 try {
   if (fs.existsSync(sampleTestHome)) {
@@ -73,7 +73,7 @@ try {
 }
 fs.cpSync(sampleDataDir, sampleTestHome, { recursive: true })
 // 意味検索のモデル（試験用の小さなもの）は、サンプル用のホームにだけ置く。
-// 本体のホームには置かない —— モデルが無い環境の画面（「意味」を出さない）で他の spec を流すため。
+// 本体のホームには置かない —— モデルが無い環境の画面（「意味」を出さない）で他の spec を実行するため。
 const semanticModelVersion = 'e2e-tiny'
 const semanticDir = path.join(sampleTestHome, 'tools', 'semantic')
 fs.cpSync(
@@ -107,10 +107,10 @@ server.stdout.on('data', (d) => process.stdout.write(`[gkill_server] ${d}`))
 server.stderr.on('data', (d) => process.stderr.write(`[gkill_server] ${d}`))
 
 // gkill_server の起動失敗を即座に捕まえる監視。
-// waitForServer は接続できないあいだ待ち続けるだけなので、次の2つを別に見張る:
+// waitForServer は接続できないあいだ待ち続けるだけなので、次の2つを別に監視する:
 //   - spawn 自体の失敗 ('error'。exe を起動できない)
 //   - waitForServer 成功前のプロセス終了 ('exit'。起動直後のクラッシュ)
-// どちらも「30秒待って失敗」より早く、原因の分かるメッセージで落とせる。
+// どちらも「30秒待って失敗」より早く、原因の分かるメッセージで失敗させられる。
 // waitForServer が成功したらこの監視は外す (テスト後の stopServers の kill を
 // 起動失敗と誤検知しないため)。
 let onServerError = null
@@ -131,8 +131,8 @@ const serverStartupFailed = new Promise((_resolve, reject) => {
   server.on('error', onServerError)
   server.on('exit', onServerEarlyExit)
 })
-// race で拾うが、リスナー登録から race までのわずかな間に reject しても
-// unhandledRejection にならないよう、ここでも握っておく (実処理は race 側)。
+// race で受け取るが、リスナー登録から race までのわずかな間に reject しても
+// unhandledRejection にならないよう、ここでも処理しておく (実処理は race 側)。
 serverStartupFailed.catch(() => { /* handled by Promise.race below */ })
 
 function detachServerStartupWatchers() {
@@ -143,7 +143,7 @@ function detachServerStartupWatchers() {
 // サンプルデータ入りの2台目。--address がDB内の ADDRESS(127.0.0.1:8888) より優先されるので
 // ポート衝突しない (gkill_options.ResolveServerAddress)
 //
-// 起動の前に migrate を同期で流す（ADR-0224）。コミット済みのサンプルが古い版のまま残っていると
+// 起動の前に migrate を同期で実行する（ADR-0224）。コミット済みのサンプルが古いバージョンのまま残っていると
 // サーバは起動を拒否し、下の待ち合わせは「30秒で起動せず」としか言えない。ここなら理由が出る。
 // やることが無ければ何もせずに成功する。--address を付けるのは、稼働確認が DB 内の 127.0.0.1:8888 を見ないようにするため。
 console.log(`[E2E] Migrating sample-data home ${sampleTestHome}`)
@@ -215,7 +215,7 @@ async function waitForServer(url, timeoutMs = 30000) {
 let exitCode = 0
 try {
   // 起動確認とプロセスの起動失敗を競わせる。失敗すれば serverStartupFailed が
-  // 原因つきで reject し、この try の catch へ落ちる。
+  // 原因つきで reject し、この try の catch で処理される。
   const started = await Promise.race([
     waitForServer(`${gkillBaseUrl}/`),
     serverStartupFailed,
@@ -254,7 +254,7 @@ try {
   // 5. Run Playwright tests (追加引数はそのままplaywrightに渡す: npm run test_client_e2e -- foo.spec.ts --workers=1)
   const playwrightArgs = process.argv.slice(2)
   try {
-    // シェルを経由させないため、Vite起動と同じくnodeでCLIを直接叩く。
+    // シェルを経由させないため、Vite起動と同じくnodeでCLIを直接呼び出す。
     // npx経由だと追加引数がそのままシェルに解釈される
     const playwrightBin = path.join(process.cwd(), 'node_modules', '@playwright', 'test', 'cli.js')
     execFileSync(process.execPath, [playwrightBin, 'test', ...playwrightArgs], {

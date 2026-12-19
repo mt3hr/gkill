@@ -72,7 +72,7 @@ export function useGpsLogMap(options: {
         })
     })
 
-    // 期間そのもの（時刻込み）で引き直す。日付文字列に張っていたころは、
+    // 期間そのもの（時刻込み）で取り直す。日付文字列を監視していたころは、
     // 同じ日の中で開始・終了の時刻だけ動かしても再取得が走らなかった
     watch(() => [props.start_time?.getTime(), props.end_time?.getTime()], async () => {
         update_time_slider_max_value()
@@ -99,7 +99,7 @@ export function useGpsLogMap(options: {
         //   - 継続条件の !end_date_str.value … 成立したら永久に回る（意図と真逆）
         // 期間の秒数から直接求める。日数差から (日数差 + 1) * 86400 - 1 としていたころは、
         // 09:00〜18:00 のような指定でもスライダーが1日ぶんを刻み、右半分が無効域になって
-        // 「動かしても最後の点に貼り付く」形で静かに壊れていた。
+        // 「動かしても最後の点から動かない」という、エラーの出ない不具合になっていた。
         const start = moment(props.start_time)
         const end = moment(props.end_time)
         if (!start.isValid() || !end.isValid() || end.isBefore(start)) {
@@ -112,7 +112,7 @@ export function useGpsLogMap(options: {
 
     async function update_gps_log_lines(): Promise<void> {
         const req = new GetGPSLogRequest()
-        // props の時刻をそのまま渡す。/api/get_gps_log は秒精度の時刻範囲で効く
+        // props の時刻をそのまま渡す。/api/get_gps_log は秒単位の時刻範囲で絞り込む
         // （リクエストの欄名は StartDate / EndDate だが、日単位ではない）。
         // かつてここで日付文字列へ丸めていたため、同じ日の中で時刻だけ動かしても
         // 1日ぶんの GPS が返り、記録一覧は時刻で絞られているのに地図だけ丸一日になっていた。
@@ -175,7 +175,7 @@ export function useGpsLogMap(options: {
      *
      * 出力 HTML だけの経路。持ち先は GkillAPIForExportedKyou のメモリ（保存しない）で、
      * ここを変えると GoogleMap の :key が変わって地図が作り直される
-     * （apiKey は作り直さないと効かない）。
+     * （apiKey は作り直さないと反映されない）。
      */
     function apply_google_map_api_key(): void {
         const key = api_key_input.value.trim()

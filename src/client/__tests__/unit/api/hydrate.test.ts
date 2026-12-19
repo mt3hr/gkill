@@ -39,13 +39,13 @@ describe('hydrate', () => {
         expect(result.related_time).not.toBeInstanceOf(Date)
     })
 
-    test('date_suffixes を増やすとその接尾辞も変換する', () => {
+    test('date_suffixes を増やすとそのサフィックスも変換する', () => {
         const result = hydrate(new Sample(), { some_date: '2026-08-05T10:00:00.000Z' } as never,
             { date_suffixes: ['time', 'date'] })
         expect((result as unknown as Record<string, unknown>).some_date).toBeInstanceOf(Date)
     })
 
-    test('型に無いキーも写す(サーバが増やしたフィールドを捨てない)', () => {
+    test('型に無いキーもコピーする(サーバが増やしたフィールドを捨てない)', () => {
         const result = hydrate(new Sample(), { unknown_field: 'x' })
         expect((result as unknown as Record<string, unknown>).unknown_field).toBe('x')
     })
@@ -108,7 +108,7 @@ describe('hydrate_all_chunked', () => {
         }
     })
 
-    test('中断済みsignalではsignal.reason(AbortError)がthrowされ、何も実体化しない', async () => {
+    test('中断済みsignalではsignal.reason(AbortError)がthrowされ、何もインスタンスに変換しない', async () => {
         const abort_controller = new AbortController()
         abort_controller.abort()
         const list: Array<unknown> = [{ id: 'a' }]

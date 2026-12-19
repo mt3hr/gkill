@@ -22,9 +22,9 @@ export function useKyouListViewDialog(options: {
     useDialogHistoryStack(is_show_dialog)
 
     // このダイアログの中から開いたrykvダイアログ。
-    // ページ最上位のRykvDialogHostへ持ち上げてしまうと、そこから出る
+    // ページ最上位のRykvDialogHostに任せてしまうと、そこから出る
     // requested_reload_kyou がページの reload_kyou にしか届かず、
-    // このダイアログが抱えているリストには戻ってこない（Vueのイベントは上方向にしか流れない）。
+    // このダイアログが保持しているリストには戻ってこない（Vueのイベントは上方向にしか流れない）。
     // だからここで自分でホストする。
     const opened_dialogs: Ref<Array<OpenedRykvDialog>> = ref([])
 
@@ -41,8 +41,8 @@ export function useKyouListViewDialog(options: {
         // model_value は親（dnote-item-view の related_kyous /
         // aggregated-list-item の aggregated_item.match_kyous）の配列そのものなので、
         // in-placeで差し替える。新しい配列に差し替えると親と縁が切れる
-        // リストと開いているダイアログは同じ更新から派生しているので、
-        // 同じ値を渡して1往復に合流させる
+        // リストと開いているダイアログは同じ更新から発生しているので、
+        // 同じ値を渡して1回の通信にまとめる
         const requested_at = new_reload_batch()
         if (model_value.value) {
             await refresh_kyou_in_list(model_value.value, kyou, { requested_at: requested_at })
@@ -57,8 +57,8 @@ export function useKyouListViewDialog(options: {
         if (target_dialog_ids.length === 0) {
             return
         }
-        // 同じKyouに対する引き直しは kyou-reload 側で合流するので、
-        // ここで並列に呼んでもリクエストは1本しか飛ばない
+        // 同じKyouに対する再取得は kyou-reload 側で1回にまとまるので、
+        // ここで並列に呼んでもリクエストは1本しか送られない
         await Promise.all(target_dialog_ids.map(async (dialog_id) => {
             const refreshed = await refresh_kyou(kyou, undefined, requested_at)
             if (!refreshed) {
@@ -86,11 +86,11 @@ export function useKyouListViewDialog(options: {
             payload: payload ?? null,
             opened_at: Date.now(),
         })
-        // 開いた直後の引き直しはしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
-        // 行が既に最新化されているので、ここで引き直しても同じ内容を取り直すだけになる。
-        // 引き直しは id キーの「引き直し中」表示を同じ Kyou を出している一覧の行にも点けるので、
+        // 開いた直後の再取得はしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
+        // 行が既に最新化されているので、ここで取り直しても同じ内容を取り直すだけになる。
+        // 再取得は id キーの「再取得中」表示を同じ Kyou を出している一覧の行にも出すので、
         // ダイアログを開くたびに親の一覧が読み込み中に見えていた。
-        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で拾う
+        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で取り込む
     }
 
     function close_rykv_dialog(dialog_id: string): void {
@@ -117,11 +117,11 @@ export function useKyouListViewDialog(options: {
     // ── Event relay objects ──
     //
     // 付随データ(Tag/Text/Notification)のCRUDと新規Kyouは、かつて
-    // 「このリストの内容を変えないので」という理由で握りつぶされていたが、これは誤り。
+    // 「このリストの内容を変えないので」という理由で無視されていたが、これは誤り。
     // 要素数は変えないが、要素の中身（表示される添付タグ等）は変える。
     // 中身の更新を担うのは requested_reload_kyou のほうで、registered_tag 等は
     // 「タグ名一覧が変わった」ことを親（rykvのタグサイドバー等）へ知らせる情報なので、
-    // このダイアログ自身は何もしないが親には必ず流す。
+    // このダイアログ自身は何もしないが親には必ず渡す。
     const kyou_relay_overrides = {
         // クリックはフォーカス移動も伴う
         'clicked_kyou': (kyou: Kyou) => { emits('focused_kyou', kyou); emits('clicked_kyou', kyou) },
@@ -142,7 +142,7 @@ export function useKyouListViewDialog(options: {
 
     const dialogHostHandlers = {
         ...build_kyou_dialog_relay(emits, kyou_relay_overrides),
-        // closed はダイアログホスト固有なので共通束には含まれない
+        // closed はダイアログホスト固有なので共通のハンドラ一式には含まれない
         'closed': (dialog_id: string) => close_rykv_dialog(dialog_id),
     }
 

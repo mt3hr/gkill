@@ -29,7 +29,7 @@ func kyouIDs(t *testing.T, c *cache) []string {
 	return ids
 }
 
-// 保管しておけば、元のロールアウトとスレッド名の表が消えても、同じ ID の記録が残る（保管をやめても写しは読む）
+// 保管しておけば、元のロールアウトとスレッド名の表が消えても、同じ ID の記録が残る（保管をやめてもコピーは読む）
 func TestArchivedLogsKeepKyousAfterOriginalsAreDeleted(t *testing.T) {
 	for _, offAfterArchive := range []bool{false, true} {
 		c, pluginDir := newTestCache(t)
@@ -64,10 +64,10 @@ func TestArchivedLogsKeepKyousAfterOriginalsAreDeleted(t *testing.T) {
 			t.Fatalf("off=%v: 元を消したら記録が変わった\nbefore=%v\nafter =%v", offAfterArchive, before, after)
 		}
 		if got := c.getMeta(sdk.ArchiveMetaSubstituted); got != "4" {
-			t.Fatalf("off=%v: 写しから読んだ数 = %s, want 4", offAfterArchive, got)
+			t.Fatalf("off=%v: コピーから読んだ数 = %s, want 4", offAfterArchive, got)
 		}
 		if got := countRows(t, c, `SELECT COUNT(*) FROM kyou_cache WHERE title != ''`); got == 0 {
-			t.Fatalf("off=%v: スレッド名の表の写しを読んでいない", offAfterArchive)
+			t.Fatalf("off=%v: スレッド名の表のコピーを読んでいない", offAfterArchive)
 		}
 	}
 }
@@ -139,7 +139,7 @@ func TestArchiveSourcesDefaultAndMissingKey(t *testing.T) {
 	}
 }
 
-// 前の版は同じスレッドのファイルを2つとも読んでいた。その状態から片方を外しても（大きいほうだけを読むようになっても）、
+// 前のバージョンは同じスレッドのファイルを2つとも読んでいた。その状態から片方を外しても（大きいほうだけを読むようになっても）、
 // スレッドは消えず、残ったほうで読み直す
 func TestThreadSurvivesWhenOldCacheHadBothCopies(t *testing.T) {
 	c, pluginDir := newTestCache(t)
@@ -152,7 +152,7 @@ func TestThreadSurvivesWhenOldCacheHadBothCopies(t *testing.T) {
 	}
 	before := countRows(t, c, `SELECT COUNT(*) FROM kyou_cache WHERE thread_id = ?`, parentThreadID)
 
-	// 読んでいないほうの行を、読んだほうの写しとして足す（前の版のキャッシュの形）
+	// 読んでいないほうの行を、読んだほうのコピーとして足す（前のバージョンのキャッシュの形）
 	ingested := ""
 	if err := c.conn().QueryRow(`SELECT path FROM file_cache WHERE thread_id = ?`, parentThreadID).Scan(&ingested); err != nil {
 		t.Fatal(err)
@@ -186,7 +186,7 @@ func TestThreadSurvivesWhenOldCacheHadBothCopies(t *testing.T) {
 	}
 }
 
-// スレッド名の表は行を写しへ合わせ込む。元から行が消えても、キャッシュを作り直したあとも名前が残る
+// スレッド名の表は行をコピーへ反映する。元から行が消えても、キャッシュを作り直したあとも名前が残る
 func TestArchivedSessionIndexKeepsTitlesOfRemovedRows(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	sourceDir := stageSources(t, "parent", "sub", "old", "index")
@@ -206,7 +206,7 @@ func TestArchivedSessionIndexKeepsTitlesOfRemovedRows(t *testing.T) {
 
 	// Codex が表を書き直し、親スレッドの行が消えて、別のスレッドの名前が変わった
 	indexPath := filepath.Join(sourceDir, "session_index.jsonl")
-	rewritten := `{"id":"00000000-0000-7000-8000-000000000003","thread_name":"改名した古い版","updated_at":"2026-01-03T00:00:00.0000000Z"}` + "\n"
+	rewritten := `{"id":"00000000-0000-7000-8000-000000000003","thread_name":"リネームした古いバージョン","updated_at":"2026-01-03T00:00:00.0000000Z"}` + "\n"
 	if err := os.WriteFile(indexPath, []byte(rewritten), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -228,12 +228,12 @@ func TestArchivedSessionIndexKeepsTitlesOfRemovedRows(t *testing.T) {
 	}
 	renamed := ""
 	_ = c.conn().QueryRow(`SELECT title FROM thread_title WHERE thread_id = ?`, "00000000-0000-7000-8000-000000000003").Scan(&renamed)
-	if renamed != "改名した古い版" {
-		t.Fatalf("元で変わった名前が写しに勝っていない: %q", renamed)
+	if renamed != "リネームした古いバージョン" {
+		t.Fatalf("元で変わった名前がコピーより優先されていない: %q", renamed)
 	}
 }
 
-// 写しに足すのは、スレッドごとの元の最後の行が写しと違うときだけ（名前を戻したときも足す）
+// コピーに足すのは、スレッドごとの元の最後の行がコピーと違うときだけ（名前を戻したときも足す）
 func TestMergeSessionIndexAppendsOnlyChangedLatestLines(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "session_index.jsonl")
@@ -270,7 +270,7 @@ func TestMergeSessionIndexAppendsOnlyChangedLatestLines(t *testing.T) {
 		}
 		for id, want := range step.wantTitles {
 			if titles[id] != want {
-				t.Fatalf("step %d: 写しの %s の名前 = %q, want %q", i, id, titles[id], want)
+				t.Fatalf("step %d: コピーの %s の名前 = %q, want %q", i, id, titles[id], want)
 			}
 		}
 	}

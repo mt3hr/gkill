@@ -46,7 +46,7 @@ export function useKyouView(options: {
     // 種別データ(typed_*)をこのKyouViewが読んでいる最中か。
     // Kyou側のis_typed_data_loadedを直接見てはいけない。TimeIsViewが再生中TimeIsの
     // 最新化でreload_with_typed_datas()を呼び、親から渡したcloned_kyouのフラグを
-    // 途中で倒すことがある。それを読み込み中とみなすとTimeIsView自身がunmount→remountされ、
+    // 途中で false にすることがある。それを読み込み中とみなすとTimeIsView自身がunmount→remountされ、
     // onMountedの再取得が無限に走る。自分が始めた読み込みだけを追う
     const is_typed_datas_loading: Ref<boolean> = ref(!props.kyou.is_typed_data_loaded)
 
@@ -66,14 +66,14 @@ export function useKyouView(options: {
     const rep_name = computed(() => props.kyou.rep_name)
 
     // 参照先を取りに行っている最中(idが空)か、種別データがまだ入っていない間は読み込み中。
-    // 種別データはどの型でも必ずAPIを1回叩くので、どのKyouにも待ち時間がある
+    // 種別データはどの型でも必ずAPIを1回呼び出すので、どのKyouにも待ち時間がある
     const is_kyou_loading = computed(() => !is_kyou_loaded.value || is_typed_datas_loading.value)
     // 速く終わる読み込みでスピナーが明滅しないよう、一定時間かかったときだけ出す
     const show_loading_indicator = useDelayedLoading(is_kyou_loading)
 
-    // 保存後の引き直し中。上のis_kyou_loadingと違い、こちらは中身が既にあるので
-    // 差し替えずに重ねて出す。引き直しはページ側(reload_kyou)が回していて、
-    // 完了時にこのKyouViewのpropsごと差し替わるため、状態はidで購読する
+    // 保存後の再取得中。上のis_kyou_loadingと違い、こちらは中身が既にあるので
+    // 差し替えずに重ねて出す。再取得はページ側(reload_kyou)が回していて、
+    // 完了時にこのKyouViewのpropsごと差し替わるため、状態はidで監視する
     const is_reloading = computed(() => is_kyou_reloading(props.kyou.id))
     const show_reloading_indicator = useDelayedLoading(is_reloading)
 
@@ -110,7 +110,7 @@ export function useKyouView(options: {
                 // この reload を打ち切る。中断は正常な流れなので、ここで受けて何もせず抜ける
                 // （打ち切られた時点で cloned_kyou は後発に差し替わっていて、付随データの読み込みも
                 // 後発の watcher が始める）。中断以外は投げ直し、Vue の errorHandler 経由で
-                // ERR900101 としてフィードに出す（黙らせるのは中断だけ）
+                // ERR900101 としてフィードに出す（出さないのは中断だけ）
                 if (!is_abort_error(err)) {
                     throw err
                 }

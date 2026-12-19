@@ -5,16 +5,16 @@ import { E2E_USER, E2E_PASSWORD } from './e2e-credentials'
  * 認証済みの状態で開始する。
  *
  * setup プロジェクトが作ったセッション Cookie（storageState）を使うので、ここでは
- * 「認証が生きていること」を確かめるだけ。**戻り値ではなく expect で落とす。**
+ * 「認証が生きていること」を確かめるだけ。**戻り値ではなく expect で失敗させる。**
  * 以前は boolean を返していたが、79ある呼び出し元のどれも戻り値を見ておらず、
- * セッションが死んでいても各テストが「要素が出ない」で個別にタイムアウトするだけで、
+ * セッションが無効でも各テストが「要素が出ない」で個別にタイムアウトするだけで、
  * 本当の原因（セッション切れ）が大量のタイムアウトに埋もれていた。
  */
 export async function loginAsAdmin(page: Page): Promise<void> {
   await page.goto('/kftl', { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('#app', { timeout: 15000 })
   await expect(page, 'セッションが無効（ログイン画面へ戻された）。'
-    + 'storageState は全テストで共有しているので、ログアウト等でセッションを壊すテストは'
+    + 'storageState は全テストで共有しているので、ログアウト等でセッションを無効にするテストは'
     + 'test.use({ storageState: { cookies: [], origins: [] } }) で自前のセッションを持つこと')
     .toHaveURL(/\/(kftl|rykv|mi|saihate|dashboard|playing|mkfl|rudbeckia)/, { timeout: 30000 })
 }

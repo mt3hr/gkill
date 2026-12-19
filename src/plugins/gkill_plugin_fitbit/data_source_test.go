@@ -49,7 +49,7 @@ func TestChooseDataSources(t *testing.T) {
 	}
 }
 
-// TestMergeFoldedSources は採用したデータソースの束ね方を確認する。
+// TestMergeFoldedSources は採用したデータソースのまとめ方を確認する。
 func TestMergeFoldedSources(t *testing.T) {
 	if _, ok := mergeFoldedSources(nil); ok {
 		t.Error("0件で ok=true")
@@ -78,11 +78,11 @@ func TestMergeFoldedSources(t *testing.T) {
 	}
 }
 
-// secondary に同じ名前を重ねて書いても、先に書いたほうの順位が効く（後ろの重複で順位が下がらない）。
+// secondary に同じ名前を重ねて書いても、先に書いたほうの順位が使われる（後ろの重複で順位が下がらない）。
 func TestChooseDataSourcesDuplicateSecondaryKeepsFirstRank(t *testing.T) {
 	secondary := []string{"Phone Health Connect", "Google Health App", "phone health connect"}
 	got := sourceNames(chooseDataSources(namedSources("Google Health App", "Phone Health Connect"), secondary))
 	if !reflect.DeepEqual(got, []string{"Phone Health Connect"}) {
-		t.Errorf("chooseDataSources = %v, want [Phone Health Connect]（先頭の順位が効く）", got)
+		t.Errorf("chooseDataSources = %v, want [Phone Health Connect]（先頭の順位が使われる）", got)
 	}
 }

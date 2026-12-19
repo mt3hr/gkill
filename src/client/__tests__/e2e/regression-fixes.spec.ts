@@ -29,7 +29,7 @@ test.describe('Regression Tests for Previously Fixed Bugs', () => {
     await submitKftlText(page, label)
     await navigateToRykv(page)
 
-    // 見つからなければ落とす。条件で包んでいたころは何も検証せずに緑になっていた
+    // 見つからなければ失敗させる。条件で包んでいたころは何も検証せずに成功していた
     const record = findKyouByText(page, label).first()
     await expect(record, '作った記録の行が一覧に出ない').toBeVisible({ timeout: 30000 })
     await record.click({ button: 'right', force: true })
@@ -48,7 +48,7 @@ test.describe('Regression Tests for Previously Fixed Bugs', () => {
     await dialog.getByRole('button', { name: '保存', exact: true }).click()
 
     // `[role="alert"]` だけだと Vuetify が入力欄ごとに置く `v-input__details`
-    // （常に存在して不可視）を掴む。実際のエラー表示は右上のフィード（gkill-message-feed-view.vue）の `.v-alert` なのでそこまで絞る
+    // （常に存在して不可視）を選ぶ。実際のエラー表示は右上のフィード（gkill-message-feed-view.vue）の `.v-alert` なのでそこまで絞る
     await expect(page.locator('.v-alert[role="alert"]').first(), '本文が空でも保存できてしまっている')
       .toBeVisible({ timeout: 30000 })
     await expect(dialog, '弾かれたのに編集ダイアログが閉じている').toBeVisible()
@@ -119,8 +119,8 @@ test.describe('Regression Tests for Previously Fixed Bugs', () => {
     await expect(applyButton, '設定に「適用」ボタンが無い').toBeVisible({ timeout: 15000 })
     await applyButton.click()
 
-    // 適用しても画面が壊れないこと
-    await expect(page.locator('.v-application'), '適用で画面が壊れた')
+    // 適用しても画面が表示されなくならないこと
+    await expect(page.locator('.v-application'), '適用で画面が表示されなくなった')
       .toBeVisible({ timeout: 30000 })
   })
 
@@ -146,13 +146,13 @@ test.describe('Regression Tests for Previously Fixed Bugs', () => {
 
   // 「タグを付けて追加した記録が、追加した直後に一覧から消える」の回帰。
   //
-  // 既定クエリは「絞らない」を tags = null ではなく、そのときの
-  // check_when_inited タグ名の**列挙**として物質化する(find-kyou-query.ts)。
-  // それが localStorage の列状態へ凍る一方でタグ宇宙は育つので、
-  // 保存後に作られたタグが付いた記録は、サーバ検索でも局所挿入でも1件も通らなくなる。
+  // デフォルトクエリは「絞らない」を tags = null ではなく、そのときの
+  // check_when_inited タグ名の**列挙**という具体的な一覧にして保存する(find-kyou-query.ts)。
+  // それが localStorage の列状態に固定される一方で、タグは後から追加されるので、
+  // 保存後に作られたタグが付いた記録は、サーバ検索でもその場での差し込みでも1件も条件に一致しなくなる。
   //
   // **画面遷移しないことがこのテストの本質。** 遷移すると localStorage を読み直して
-  // 既定クエリを作り直すので、この不具合をすり抜ける
+  // デフォルトクエリを作り直すので、この不具合を検出できない
   // （add-dialog-crud.spec.ts の同種のテストが遷移するのはそのため）。
   test('新規タグを付けて追加した記録が、画面遷移せずに一覧へ残る', async ({ page }) => {
     const label = makeUniqueLabel('new_tag_stays')

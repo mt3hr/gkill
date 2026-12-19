@@ -1,8 +1,8 @@
 /**
  * 初回登録画面のパスワード欄の判定（register-first-account-password.ts）。
  *
- * 「同じPCならパスワード不要」に印を付けたなら、パスワード欄は空欄で進めてよい（インストーラーのカスタムと同じ。ADR-0715）。
- * 空欄のときは乱数のパスワードを設定して捨てる。印が無いのに空欄で通すと、誰も入れないアカウントができる。
+ * 「同じPCならパスワード不要」にチェックを入れたなら、パスワード欄は空欄で進めてよい（インストーラーのカスタムと同じ。ADR-0715）。
+ * 空欄のときは乱数のパスワードを設定して捨てる。チェックが無いのに空欄で通すと、誰もログインできないアカウントができる。
  */
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
@@ -15,15 +15,15 @@ import {
 } from '@/classes/register-first-account-password'
 
 describe('check_register_password', () => {
-    it('両方空欄でも、印があれば空欄のまま進める', () => {
+    it('両方空欄でも、チェックがあれば空欄のまま進める', () => {
         expect(check_register_password('', '', true)).toBe('leave_blank')
     })
 
-    it('両方空欄で印が無ければ止める', () => {
+    it('両方空欄でチェックが無ければ止める', () => {
         expect(check_register_password('', '', false)).toBe('blank')
     })
 
-    it('片方だけ空欄なら、印があっても止める（打ちかけの見落としを空欄扱いにしない）', () => {
+    it('片方だけ空欄なら、チェックがあっても止める（打ちかけの見落としを空欄扱いにしない）', () => {
         expect(check_register_password('secret', '', true)).toBe('blank')
         expect(check_register_password('', 'secret', true)).toBe('blank')
     })
@@ -33,7 +33,7 @@ describe('check_register_password', () => {
         expect(check_register_password('secret', 'secret2', true)).toBe('mismatch')
     })
 
-    it('入力どおりなら、印の有無によらずそのパスワードを使う', () => {
+    it('入力どおりなら、チェックの有無によらずそのパスワードを使う', () => {
         expect(check_register_password('secret', 'secret', false)).toBe('ok')
         expect(check_register_password('secret', 'secret', true)).toBe('ok')
     })
@@ -65,10 +65,10 @@ describe('sha256_hex', () => {
     })
 })
 
-describe('初回登録画面の配線（ソース走査）', () => {
+describe('初回登録画面の呼び出し順と指定（ソーススキャン）', () => {
     const view = fs.readFileSync(path.resolve(__dirname, '../../../classes/use-register-first-account-view.ts'), 'utf-8')
 
-    it('印を付ける要求は、パスワードの設定（リセットトークンを使い切る）より前にある', () => {
+    it('パスワード不要に設定する要求は、パスワードの設定（リセットトークンを使い切る）より前にある', () => {
         const mark = view.indexOf('update_account_passwordless_local_login(')
         const set_password = view.indexOf('set_new_password(set_new_password_req)')
         expect(mark).toBeGreaterThan(-1)
@@ -76,7 +76,7 @@ describe('初回登録画面の配線（ソース走査）', () => {
         expect(mark).toBeLessThan(set_password)
     })
 
-    it('印の欄は同じ PC から開いたときだけ効く', () => {
+    it('チェック欄は同じ PC から開いたときだけ有効になる', () => {
         expect(view).toContain('can_allow_passwordless_local_login && allow_passwordless_local_login.value')
     })
 })

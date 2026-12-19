@@ -7,7 +7,7 @@
  *
  * go_date の中身を消しても型検査は通り、「ピッカーで日を選んでも何も起きない」がエラー無しで起きる。
  * 表示日の変化で取り直す watch(selected_date) は dashboard-view.vue 側にあるので、
- * ここではコンポーザブルの表示日と、テンプレートの配線（ソース走査）を見る。
+ * ここではコンポーザブルの表示日と、テンプレートのイベントの接続（ソーススキャン）を見る。
  *
  * 再読込まわりは dashboard-view-reload.test.ts、ApplicationConfig の取得はページ側。
  */
@@ -143,7 +143,7 @@ describe('go_date（地図の日付ピッカーで選んだ日）', () => {
 })
 
 // import.meta.url は vitest の変換後は file スキームにならないので使えない。
-// package.json を目印に上へ辿ってリポジトリルートを決める（column-view-init-source-scan.test.ts と同じ）
+// package.json のある場所まで上へ辿ってリポジトリルートを決める（column-view-init-source-scan.test.ts と同じ）
 function find_repo_root(): string {
     let dir = process.cwd()
     for (let i = 0; i < 10; i++) {
@@ -159,10 +159,10 @@ function find_repo_root(): string {
     throw new Error(`リポジトリルートが見つからない: cwd=${process.cwd()}`)
 }
 
-describe('dashboard-view.vue の地図の配線', () => {
-    // テンプレートの配線を1行消しても型検査は通り、ピッカーで日を選んでも表示日が動かなくなる。
-    // 地図は selected_date に従うので、requested_change_map_date は go_date へ配線されていなければならない
-    it('GPSLogMap の requested_change_map_date は go_date へ配線されている', () => {
+describe('dashboard-view.vue の地図のイベントの接続', () => {
+    // テンプレートのイベントの指定を1行消しても型検査は通り、ピッカーで日を選んでも表示日が動かなくなる。
+    // 地図は selected_date に従うので、requested_change_map_date は go_date へ接続されていなければならない
+    it('GPSLogMap の requested_change_map_date は go_date へ接続されている', () => {
         const source = readFileSync(join(find_repo_root(), 'src/client/pages/views/dashboard-view.vue'), 'utf8')
         const start = source.indexOf('<GPSLogMap')
         expect(start, 'GPSLogMap が見つからない').toBeGreaterThan(-1)
@@ -171,7 +171,7 @@ describe('dashboard-view.vue の地図の配線', () => {
         const tag = source.slice(start, end)
         expect(
             /@requested_change_map_date="[^"]*\bgo_date\(/.test(tag),
-            '地図の日付ピッカーが表示日（go_date）へ配線されていない',
+            '地図の日付ピッカーが表示日（go_date）へ接続されていない',
         ).toBe(true)
     })
 })

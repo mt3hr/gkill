@@ -47,7 +47,7 @@ export function useMiReKyouView(options: {
     // 参照先が見つからなかったか。終端状態として持たないと、
     // 中身の入らないKyouViewが読み込み中表示のまま止まってしまう
     const is_target_not_found: Ref<boolean> = ref(false)
-    // 取得済みのtarget_id。仮想スクロールで行を使い回すときに同じ参照先を引き直さないために持つ
+    // 取得済みのtarget_id。仮想スクロールで行を使い回すときに同じ参照先を取り直さないために持つ
     let loaded_target_id = ''
 
     // ── Computed ──
@@ -72,7 +72,7 @@ export function useMiReKyouView(options: {
     // ── Business logic ──
     // force: 参照先が更新された通知(requested_reload_kyou / updated_kyou)を受けたときだけ true。
     // 参照先にタグが付いてもMiReKyou側のupdate_timeも参照先のupdate_timeも動かないので、
-    // 「古くなった」をローカルに判定する材料が無い。明示的に引き直すしかない
+    // 「古くなった」をローカルに判定する材料が無い。明示的に取り直すしかない
     async function get_target_kyou(force = false) {
         // target_idが空だと下の使い回しガード(初期値'')に引っかかってリクエストすら飛ばず、
         // 中身の入らないKyouViewが読み込み中表示のまま止まる。見つからなかった扱いにして終端させる
@@ -81,8 +81,8 @@ export function useMiReKyouView(options: {
             fallback_summary()
             return
         }
-        // 仮想スクロールの行使い回しでpropsだけ差し替わることがある。参照先が同じなら引き直さない。
-        // ここを外すとスクロール中に行数ぶんget_kyouが飛ぶので、forceのときだけ通す
+        // 仮想スクロールの行使い回しでpropsだけ差し替わることがある。参照先が同じなら取り直さない。
+        // ここを外すとスクロール中に行数ぶんget_kyouが送られるので、forceのときだけ通す
         if (!force && loaded_target_id === props.mirekyou.target_id) {
             return
         }
@@ -102,7 +102,7 @@ export function useMiReKyouView(options: {
         if (res.errors && res.errors.length !== 0) {
             is_target_not_found.value = true
             fallback_summary()
-            // 一覧では行数ぶんスナックバーが出てしまうので、行では黙って諦める
+            // 一覧では行数ぶんスナックバーが出てしまうので、行ではエラーを出さずにあきらめる
             if (!is_compact.value) {
                 emits('received_errors', res.errors)
             }
@@ -125,7 +125,7 @@ export function useMiReKyouView(options: {
     }
 
     /**
-     * 参照先の種別データまで読んでから本文を1行に落とす。
+     * 参照先の種別データまで読んでから本文を1行にまとめる。
      * 書き込みの前に毎回requested_target_idを見るのは、ここでもawaitを2回挟むため。
      * 遅い要約が、行の使い回しで別の参照先になった後のtarget_summaryを上書きしてしまう
      */
@@ -139,12 +139,12 @@ export function useMiReKyouView(options: {
             return
         }
         // 行から呼ぶときは、プラグインのContent HTMLを取りに行かせず、
-        // 参照先のさらに参照先も1段までしかたどらせない。件数ぶんリクエストが走るため
+        // 参照先のさらに参照先も1階層までしかたどらせない。件数ぶんリクエストが送られるため
         const { text } = await get_kyou_content_text(target_kyou.value, props.gkill_api, 0, {
             allow_remote: !is_compact.value,
             max_lazy_depth: is_compact.value ? 1 : undefined,
             // 見出しなので、ブックマークは URL ではなくタイトルで出す（タイトルが空なら URL）。
-            // 本文のコピーは URL でなければ使えないので、そちらは既定のまま
+            // 本文のコピーは URL でなければ使えないので、そちらはデフォルトのまま
             prefer_title: true,
         })
         if (loaded_target_id !== requested_target_id) {
@@ -204,7 +204,7 @@ export function useMiReKyouView(options: {
         updated_mirekyou.update_time = new Date(Date.now())
         updated_mirekyou.update_user = props.application_config.user_id
 
-        // 更新リクエストを飛ばす
+        // 更新リクエストを送る
         await delete_gkill_kyou_cache(updated_mirekyou.id)
         const req = new UpdateMiReKyouRequest()
         req.mirekyou = updated_mirekyou
@@ -230,8 +230,8 @@ export function useMiReKyouView(options: {
     get_target_kyou()
 
     // ── Event relay objects ──
-    // 参照先のタグ等が変わっても、このMiReKyou行が抱えている target_kyou は
-    // 使い回しガードのせいで引き直されない。対象idが一致したときだけ強制的に引き直す
+    // 参照先のタグ等が変わっても、このMiReKyou行が保持している target_kyou は
+    // 使い回しガードのせいで取り直されない。対象idが一致したときだけ強制的に取り直す
     const crudRelayHandlers = build_kyou_view_relay(emits, {
         'requested_reload_kyou': (kyou: Kyou) => {
             if (kyou.id === props.mirekyou.target_id) {

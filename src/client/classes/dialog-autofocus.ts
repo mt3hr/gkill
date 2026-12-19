@@ -4,11 +4,11 @@
  * ダイアログを開いたときに最初のテキスト入力欄へフォーカスを当てるための探索。
  *
  * 入力欄の大半は `pages/views/*.vue` 側にあり、その view はサイドバーやページ直下でも
- * 使われる。view に `autofocus` を撒くとダイアログ以外でもページ読込時にフォーカスを
+ * 使われる。view に `autofocus` を付けて回るとダイアログ以外でもページ読込時にフォーカスを
  * 奪ってしまうので、判定はダイアログの共通基盤 (`use-floating-dialog.ts`) 側に置く。
  *
  * 探索は `.gkill-floating-dialog__body` の中に限定する。ヘッダには透過トグルの
- * v-checkbox と×ボタンが必ず先頭にあり、ルートから素直に探すと必ずそれを掴む。
+ * v-checkbox と×ボタンが必ず先頭にあり、ルートから単純に探すと必ずそれを選んでしまう。
  */
 
 /** ダイアログ本文。ここより外（ヘッダ）は探索しない */
@@ -16,7 +16,7 @@ export const DIALOG_BODY_SELECTOR = '.gkill-floating-dialog__body'
 
 /**
  * 文字を打ち込める input の type。
- * v-select の内部 input は readonly なので type では弾かず readonly で弾く。
+ * v-select の内部 input は readonly なので type では除外せず readonly で除外する。
  */
 const TEXT_INPUT_TYPES = new Set([
     '',
@@ -61,7 +61,7 @@ function is_text_entry(element: HTMLElement): boolean {
     if (!(element instanceof HTMLInputElement)) {
         return false
     }
-    // v-checkbox / v-switch / v-radio の内部 input を掴まない
+    // v-checkbox / v-switch / v-radio の内部 input を対象にしない
     if (element.closest('.v-selection-control')) {
         return false
     }
@@ -114,7 +114,7 @@ export function find_autofocus_target(root: HTMLElement | null): HTMLElement | n
 
 /**
  * 既にダイアログ内の入力欄にフォーカスが入っているか。
- * 入力欄が遅れて生えるダイアログでは後追いでフォーカスするので、
+ * 入力欄が遅れて表示されるダイアログでは後追いでフォーカスするので、
  * その間にユーザーが自分で入力欄を選んでいたら手を出さない。
  */
 export function has_focus_inside(root: HTMLElement | null): boolean {

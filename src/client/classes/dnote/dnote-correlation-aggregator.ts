@@ -22,7 +22,7 @@ export interface BuildCorrelationCellOptions {
 }
 
 /**
- * 2つの指標の時系列を突き合わせて、行列の1セル分（散布図の点列＋統計量）を組み立てる。
+ * 2つの指標の時系列を組み合わせて、行列の1セル分（散布図の点列＋統計量）を組み立てる。
  * 統計量そのものの計算は dnote-correlation/correlation-statistics.ts が持つ。
  */
 export function build_correlation_cell(row_metric_id: string, column_metric_id: string, row_series: Array<DnoteTrendPoint>, column_series: Array<DnoteTrendPoint>, lag: number, method: DnoteCorrelationMethod, options: BuildCorrelationCellOptions = {}): DnoteCorrelationCell {

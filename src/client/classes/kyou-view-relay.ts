@@ -1,4 +1,4 @@
-// 編集前に読む: .claude/skills/gkill-client-foundation/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-client-foundation/SKILL.md（この領域で必ず守る条件の定義元）
 'use strict'
 
 // Pinia/Vuex を入れない理由（中継の網羅性を型で保証している）:
@@ -17,7 +17,7 @@ import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
  * 子から親へそのまま中継するイベントと、その引数。
  *
  * `KyouViewEmits` の全21イベントのうち、次の3つを除いた18件。
- * - `requested_close_dialog` … 子は上げてこない。ダイアログが自分で `hide()` に繋ぐ設計
+ * - `requested_close_dialog` … 子は emit しない。ダイアログが自分で `hide()` に繋ぐ設計
  *   （`*-dialog.vue` の `@requested_close_dialog="hide()"`）
  * - `focused_kyou` / `clicked_kyou` … ビュー層は**自分が発火源**なので中継しない。
  *   入れ子のKyouViewのフォーカスまで持ち上げると、外側と内側で二重に発火する
@@ -60,11 +60,11 @@ export type KyouViewRelayEventName = keyof KyouViewRelayArgs
 export type KyouDialogRelayEventName = keyof KyouDialogRelayArgs
 
 /**
- * 中継するイベント名の実体。
+ * 中継するイベント名の一覧。
  *
- * これがリレー束の網羅性の唯一の情報源。`KyouViewRelay` が
- * `KyouViewRelayArgs` の全キーを持つマップ型なので、1つでも実装を落とすと
- * コンパイルエラーになる。手書きの束を並べていた頃は63箇所で取りこぼしが発生していた
+ * これがリレーハンドラ一式に漏れがないかを確かめる唯一の定義元。`KyouViewRelay` が
+ * `KyouViewRelayArgs` の全キーを持つマップ型なので、1つでも実装が抜けると
+ * コンパイルエラーになる。手書きのハンドラ一式を並べていた頃は63箇所で取りこぼしが発生していた
  * （大半が `requested_open_rykv_dialog`）ので、増やすときは
  * `KyouViewRelayArgs` とこの配列の両方に足す。
  */
@@ -100,7 +100,7 @@ export const kyou_dialog_relay_event_names = [
 ] as const satisfies ReadonlyArray<KyouDialogRelayEventName>
 
 // 型に足して配列に足し忘れる（＝実行時に中継されない）のを防ぐ。
-// 名前を落とすと never にならず、ここでコンパイルエラーになる
+// 名前が抜けると never にならず、ここでコンパイルエラーになる
 type MissingViewEventName = Exclude<KyouViewRelayEventName, typeof kyou_view_relay_event_names[number]>
 type MissingDialogEventName = Exclude<KyouDialogRelayEventName, typeof kyou_dialog_relay_event_names[number]>
 const _assert_all_view_events_listed: MissingViewEventName[] = []
@@ -108,7 +108,7 @@ const _assert_all_dialog_events_listed: MissingDialogEventName[] = []
 void _assert_all_view_events_listed
 void _assert_all_dialog_events_listed
 
-/** `v-on="…"` にそのまま渡せるハンドラ束。キーは必ず全件揃う */
+/** `v-on="…"` にそのまま渡せるハンドラ一式。キーは必ず全件揃う */
 export type KyouViewRelay = { [K in KyouViewRelayEventName]: (...args: KyouViewRelayArgs[K]) => void }
 export type KyouDialogRelay = { [K in KyouDialogRelayEventName]: (...args: KyouDialogRelayArgs[K]) => void }
 
@@ -130,7 +130,7 @@ function build_relay(
 }
 
 /**
- * ビュー層のリレー束を作る。
+ * ビュー層のリレーハンドラ一式を作る。
  *
  * ```ts
  * const crudRelayHandlers = build_kyou_view_relay(emits)
@@ -146,11 +146,11 @@ export function build_kyou_view_relay(
 }
 
 /**
- * ダイアログ層のリレー束を作る。ビュー層の18件にフォーカス系2件を足したもの。
+ * ダイアログ層のリレーハンドラ一式を作る。ビュー層の18件にフォーカス系2件を足したもの。
  *
  * どちらを使うかの基準は「ダイアログかどうか」ではなく
  * **「自分がフォーカスの発火源かどうか」**。
- * 子が上げてきた `focused_kyou` / `clicked_kyou` を素通しするだけの中間層
+ * 子が emit した `focused_kyou` / `clicked_kyou` をそのまま渡すだけの中間層
  * （`dnote-item-list-view` 等）は、自分では発火しないのでこちらを使う。
  * 関数名に `dialog` と付いているせいで誤読されやすいので注意。
  */
@@ -162,16 +162,16 @@ export function build_kyou_dialog_relay(
 }
 
 /**
- * ページ最上位の `RykvDialogHost` に渡すハンドラ束。
+ * ページ最上位の `RykvDialogHost` に渡すハンドラ一式。
  *
  * ページには emit 先の親がいないので、`build_kyou_*_relay` と違って
  * **未指定のイベントは no-op で埋める**。
  *
  * ただし次の5つだけは省略できない。
- * 「Kyou を抱えているページが自分で決めなければならないこと」であり、
- * `dashboard-page.vue` はここを全部落としていて
+ * 「Kyou を持つページが自分で決めなければならないこと」であり、
+ * `dashboard-page.vue` はここを全部付け忘れていて
  * 「ダッシュボードでは何を編集しても画面が更新されない」状態になっていた。
- * 束を n 個スプレッドする書き方だと1つ欠けても型エラーにならないので、
+ * ハンドラ一式を n 個スプレッドする書き方だと1つ欠けても型エラーにならないので、
  * 型で必須にして取りこぼしをコンパイルエラーにする。
  */
 export type KyouDialogHostRequiredHandlers =
@@ -189,16 +189,16 @@ export function build_kyou_dialog_host_handlers(
 ): KyouDialogHostHandlers {
     const handlers: LooseRelay = {}
     for (const event_name of kyou_dialog_relay_event_names) {
-        handlers[event_name] = () => { /* ページ側で処理しないイベントは握りつぶす */ }
+        handlers[event_name] = () => { /* ページ側で処理しないイベントは無視する */ }
     }
     return Object.assign(handlers, overrides, required) as unknown as KyouDialogHostHandlers
 }
 
 /**
- * `received_errors` / `received_messages` だけを上げてくる子のための最小の emits。
+ * `received_errors` / `received_messages` だけを emit する子のための最小の emits。
  *
  * 設定の struct 編集ビューや Add*Dialog のように、CRUD を一切上げない子は多い。
- * そこへ18件/20件の束を渡しても意味が無いので、この2件だけの束を使う。
+ * そこへ18件/20件のハンドラ一式を渡しても意味が無いので、この2件だけのハンドラを使う。
  */
 export interface ErrorMessageEmits {
     (e: 'received_errors', errors: Array<GkillError>): void
@@ -211,7 +211,7 @@ export interface ErrorMessageRelay {
 }
 
 /**
- * エラー/メッセージだけを素通しする束を作る。
+ * エラー/メッセージだけをそのまま渡すハンドラを作る。
  *
  * ```ts
  * const errorMessageRelayHandlers = build_error_message_relay(emits)

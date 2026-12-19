@@ -12,7 +12,7 @@ import { i18n } from '@/i18n'
  * **渡さないと `undefined` が URL に乗る。** ローダは渡されたオブジェクトのキーを
  * `for...in` で回して `URLSearchParams.set` するので、値が `undefined` のキーも
  * 文字列 `"undefined"` になって `?...&region=undefined&language=undefined` が出来上がる。
- * `GoogleMap` の props には既定値が無く、`setOptions` へ渡すオブジェクトには
+ * `GoogleMap` の props にはデフォルト値が無く、`setOptions` へ渡すオブジェクトには
  * `region` / `language` のキーが必ず置かれるので、**こちらから値を渡す以外に消す方法が無い**。
  * 言語が無効だと地図のラベルがアプリの表示言語に従わない（見た目に出る）。
  */
@@ -23,7 +23,7 @@ const REGION_SUBTAG_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z]{4})?-([A-Za-z]{2})(?:-
 /**
  * 地図の表示言語。アプリの表示言語をそのまま使う。
  *
- * `i18n.global.locale` は legacy では素の文字列、composer では `Ref` になりうるので、
+ * `i18n.global.locale` は legacy ではただの文字列、composer では `Ref` になりうるので、
  * `format-date-time.ts` の `format_number` と同じ読み方をする。
  */
 export function get_google_map_language(): string {

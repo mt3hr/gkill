@@ -1,5 +1,5 @@
 
-// 列の同一性を query_id に固定する理由と、再採番が誤配送を招く経緯:
+// 列を query_id で見分ける理由と、ID を発行し直すと検索結果が別の列に届く経緯:
 // documents/adr/0405-column-identity-query-id.md
 import { log_unless_aborted } from '@/classes/abort-error'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
@@ -37,7 +37,7 @@ import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback
 import type { Text } from '@/classes/datas/text'
 import type { Notification } from '@/classes/datas/notification'
 
-// ドラッグ&ドロップで受け取ったJSONからMiに写してよいフィールド。
+// ドラッグ&ドロップで受け取ったJSONからMiにコピーしてよいフィールド。
 // 内容は Mi.clone() が複製しているフィールドと同じ
 const MI_DROP_ALLOWED_KEYS = new Set([
     "is_deleted", "id", "rep_name", "related_time", "data_type",
@@ -47,7 +47,7 @@ const MI_DROP_ALLOWED_KEYS = new Set([
     "limit_time", "estimate_start_time", "estimate_end_time",
 ])
 
-// MiReKyou版。MiReKyouはtitleを持たず、代わりにtarget_idを持つ
+// MiReKyou用。MiReKyouはtitleを持たず、代わりにtarget_idを持つ
 const MI_REKYOU_DROP_ALLOWED_KEYS = new Set([
     "is_deleted", "id", "rep_name", "related_time", "data_type",
     "create_time", "create_app", "create_device", "create_user",
@@ -61,8 +61,8 @@ function parse_dropped_task<T extends object>(json: unknown, instance: T, allowe
     if (json === null || typeof json !== 'object') {
         return instance
     }
-    // 許可キーだけを写す。値の型までは分からないので、
-    // 書き込み口だけを Record<string, unknown> として扱う（any は使わない）
+    // 許可キーだけをコピーする。値の型までは分からないので、
+    // 書き込む所だけを Record<string, unknown> として扱う（any は使わない）
     const source = json as Record<string, unknown>
     const target = instance as unknown as Record<string, unknown>
     for (const key of Object.keys(source)) {
@@ -81,14 +81,14 @@ function parse_dropped_task<T extends object>(json: unknown, instance: T, allowe
 }
 
 /**
- * mi（タスク画面）の列の機構。
+ * mi（タスク画面）の列の処理。
  *
- * **モードを知らない。** 普段使う mi（`mi-view.vue` + `use-mi-view.ts`）と
- * HTML 出力（`exported-mi-view.vue`）の2つのラッパが同じ列の子をホストし、
+ * **どのモードで使われているかを判定しない。** 普段使う mi（`mi-view.vue` + `use-mi-view.ts`）と
+ * HTML 出力（`exported-mi-view.vue`）の2つの外側のビューが同じ列の子をホストし、
  * 「何ができるか」を props のリテラルで渡す（`mi-columns-view-props.ts`）。
  * **この中で「出力かどうか」を判定してはいけない。**
  *
- * 共有ページは列の機構を一切使わないので、別実装（`shared-mi-view.vue` +
+ * 共有ページは列の処理を一切使わないので、別実装（`shared-mi-view.vue` +
  * `use-shared-mi-view.ts`）になっている。
  *
  * rykv の対になる実装は `use-rykv-columns.ts`（コピー由来の対称実装。
@@ -110,7 +110,7 @@ export function useMiColumns(options: {
 
     // ── State refs ──
     const opened_dialogs: Ref<Array<OpenedRykvDialog>> = ref([])
-    // 板のドラッグ&ドロップ移動が進行中か
+    // ボードのドラッグ&ドロップ移動が進行中か
     const is_moving_board_task = ref(false)
 
     const querys: Ref<Array<FindKyouQuery>> = ref([new FindKyouQuery()])
@@ -135,7 +135,7 @@ export function useMiColumns(options: {
     const overlay_target_min_width_px = computed(() => is_loading.value ? `${props.app_content_width.valueOf()}px` : '0px')
     const inited = ref(false)
     const is_restoring_columns = ref(false) // 保存済み列の初期検索がまだ走っている。表示制御には使わない
-    const running_search_count = ref(0) // 飛行中の検索の本数。準備完了信号にだけ使う
+    const running_search_count = ref(0) // 実行中の検索の本数。準備完了の判定にだけ使う
     const received_init_request = ref(false)
     const skip_search_this_tick = ref(false)
     const abort_controllers = new Map<string, AbortController>() // 列ごとの検索中断用。キーは列のquery_id
@@ -160,7 +160,7 @@ export function useMiColumns(options: {
     // 以前はサイドバーの @inited を起動条件にしていたが、あれは子ビューの
     // 「その節が描けた」の集約でしかない。設定の到着を表していたのは
     // 「immediateの付いていない application_config watch から emit する子がいる」
-    // という偶然で、mi では実質 CalendarQuery 1つが律速していた(しかもその節は
+    // という偶然で、mi では実質 CalendarQuery 1つの完了待ちになっていた(しかもその節は
     // application_config のフィールドを1つも読まない)。
     // immediate は「setup時点で既にロード済み」の将来ケースへの保険
     watch(() => props.application_config.is_loaded, (is_loaded: boolean) => {
@@ -176,7 +176,7 @@ export function useMiColumns(options: {
 
     // ── Lifecycle ──
     onBeforeUnmount(() => {
-        // 飛行中の検索を止める。ポート(rudbeckia)ではこのビューごと閉じられるので、
+        // 実行中の検索を止める。ポート(rudbeckia)ではこのビューごと閉じられるので、
         // 放っておくと閉じたウィンドウぶんの数十万件の取得が最後まで走る
         for (const abort_controller of abort_controllers.values()) {
             abort_controller.abort()
@@ -233,9 +233,9 @@ export function useMiColumns(options: {
     // updated_queryを発火しうるので、差し替えを行うfnをこれで包んで1回分だけ検索を抑止する。
     // 抑止解除のnextTickは「fnのリアクティブ書き込みでflushが予約された後」に登録すること。
     // 書き込みより先に登録すると、VueのnextTickはresolvedPromiseへ直結し、
-    // 解除がウォッチャflushより先に走って抑止が一度も効かない(マイクロタスクはFIFO)。
+    // 解除がウォッチャflushより先に走って抑止が一度も働かない(マイクロタスクはFIFO)。
     // コールバック式はこの登録順を構造的に保証する。
-    // 立てっぱなしにするとユーザの次の編集を黙殺するため、必ずnextTickで倒す
+    // true のままにするとユーザの次の編集を無視してしまうため、必ずnextTickで false に戻す
     function run_with_sidebar_search_suppressed(fn: () => void): void {
         skip_search_this_tick.value = true
         fn()
@@ -278,9 +278,9 @@ export function useMiColumns(options: {
         }
     }
 
-    // 移動先の列へ、その列の並び替え規則で差し込む。
+    // 移動先の列へ、その列の並び替え規則に従って挿入する。
     // 移動元の行の related_time / data_type は「移動元の列の mi_sort_type」で計算されており、
-    // 移動先と一致するとは限らないので、射影を計算し直してから入れる
+    // 移動先と一致するとは限らないので、行の種類を計算し直してから入れる
     function insert_kyou_into_column_if_absent(column_index: number, kyou: Kyou): void {
         const column = match_kyous_list.value[column_index]
         const column_query = querys.value[column_index]
@@ -339,7 +339,7 @@ export function useMiColumns(options: {
     /**
      * 一覧から取り除くだけ。**emit を含めないこと** ―― ポート(rudbeckia)の
      * 変更通知はこの関数を直接呼ぶので、ここで emit するとホストが再 publish して
-     * 通知が無限に往復する
+     * 通知のやり取りが無限に続く
      */
     function apply_deleted_kyou(deleted_kyou: Kyou): void {
         remove_kyou_from_multi_column_lists(match_kyous_list.value, deleted_kyou.id)
@@ -363,9 +363,9 @@ export function useMiColumns(options: {
     // `build_mi_reload_query` で for_mi / mi_sort_type を足してから返す。
     // mi の列のクエリは最初から Mi 用なので、ここは列のクエリをそのまま返す。
     //
-    // 走査は生の配列に対して行う。match_kyous_list は deep なリアクティブ ref なので、
-    // 素で `.some()` すると1要素ごとに track と Proxy 生成が走る
-    // （ダイアログを開くたび・引き直すたびに列を総当たりするので効く）。
+    // スキャンは元の配列に対して行う。match_kyous_list は deep なリアクティブ ref なので、
+    // そのまま `.some()` すると1要素ごとに track と Proxy 生成が走る
+    // （ダイアログを開くたび・取り直すたびにすべての列を調べるので影響が大きい）。
     function find_column_query_for(kyou_id: string): FindKyouQuery | undefined {
         for (let i = 0; i < match_kyous_list.value.length; i++) {
             const raw_list = toRaw(match_kyous_list.value[i])
@@ -379,18 +379,18 @@ export function useMiColumns(options: {
     }
 
     /**
-     * @param requested_at_arg 引き直しの合流キー。ポートの変更通知から呼ぶときは
-     *   **発生元が採番した値**を渡す。渡さないとここで採番され、
-     *   kyou-reload.ts の合流が成立せず画面の枚数ぶん往復する
+     * @param requested_at_arg 再取得を1回にまとめるためのキー。ポートの変更通知から呼ぶときは
+     *   **発生元が作った値**を渡す。渡さないとここで新しい値になり、
+     *   kyou-reload.ts で1回にまとめられず画面の枚数ぶん通信する
      */
     async function reload_kyou(kyou: Kyou, requested_at_arg?: number): Promise<void> {
-        // 列・focused・開いているダイアログは同じ更新を受けて独立に引き直す。
-        // 同じ値を渡して1往復に合流させる(渡さないと系統ごとに往復が増える)
+        // 列・focused・開いているダイアログは同じ更新を受けて独立に取り直す。
+        // 同じ値を渡して1回の通信にまとめる(渡さないと系統ごとに通信が増える)
         const requested_at = requested_at_arg ?? new_reload_batch();
         // 列・ダイアログは**同期のループで全部呼び出してから**まとめて待つ。
-        // refresh_kyou は最初の await より前に飛行中の表へ登録するので、同じ tick で呼べば
-        // 2本目以降が同じ往復に合流する。1本ずつ await すると先発が決着して表から消えたあとに
-        // 次が始まり、対象が載っている列の数だけ（ダイアログの枚数だけ）フルの引き直しが走る
+        // refresh_kyou は最初の await より前に実行中の一覧へ登録するので、同じ tick で呼べば
+        // 2本目以降が同じ通信にまとまる。1本ずつ await すると最初の1本が終わって一覧から消えたあとに
+        // 次が始まり、対象が載っている列の数だけ（ダイアログの枚数だけ）フルの再取得が走る
         (async (): Promise<void> => {
             const column_reloads = new Array<Promise<void>>()
             for (let i = 0; i < match_kyous_list.value.length; i++) {
@@ -399,21 +399,21 @@ export function useMiColumns(options: {
                 if (!column_query || !target_list) {
                     continue
                 }
-                // replace は渡さない = refresh_kyou_in_list の既定の in-place splice に任せる。
+                // replace は渡さない = refresh_kyou_in_list のデフォルトの in-place splice に任せる。
                 //
                 // 以前は replace で `current_list.map(...)` の結果を
                 // match_kyous_list.value[index] へ代入していた。これは
                 //  (1) 1行の更新のために数十万件の配列を2回作り直し
                 //      (refresh_kyou_in_list 側の `[...list]` と、このmapの分)、
                 //  (2) focused_kyous_list(= match_kyous_list[focused_column_index] への
-                //      エイリアス)を黙って切る。切れると件数カレンダーとDnoteが
-                //      フォーカス列に追随しなくなる。
+                //      エイリアス)をエラーも出ずに切れた状態にする。切れると件数カレンダーとDnoteが
+                //      フォーカス列の内容に合わなくなる。
                 // in-place なら参照が保たれるので、規約スキル（.claude/skills/gkill-client-columns/SKILL.md）の
-                // 局所挿入節と同じ約束を守れる。
+                // 「記録の追加は再検索せず」の項目と同じ決まりを守れる。
                 //
-                // 「await中に列が差し替わる」ケースも in-place のほうが素直に正しい。
+                // 「await中に列が差し替わる」ケースも in-place のほうが自然に正しく動く。
                 // 列が再検索されていれば match_kyous_list[i] は別の配列になっており、
-                // ここで掴んでいる target_list は誰も見ていないので書いても無害。
+                // ここで保持している target_list は誰も見ていないので書いても無害。
                 // 書き戻す位置は refresh_kyou_in_list が await のあとにidで取り直す。
                 column_reloads.push(refresh_kyou_in_list(target_list, kyou, {
                     requested_at: requested_at,
@@ -437,7 +437,7 @@ export function useMiColumns(options: {
                 if (!refreshed) {
                     return
                 }
-                // await中にダイアログの開閉で並びが変わりうるので、書き戻し先はIDで引き直す。
+                // await中にダイアログの開閉で並びが変わりうるので、書き戻し先はIDで取り直す。
                 // 位置のまま書くと別のダイアログのkyouを差し替えてしまう
                 const current_index = opened_dialogs.value.findIndex(dialog => dialog.id === target_dialog.id)
                 if (current_index === -1) {
@@ -457,7 +457,7 @@ export function useMiColumns(options: {
         return search(column_index, querys.value[column_index], true, false, true)
     }
 
-    // 追加した記録をその場で差し込めなかった列があるとき、再読込を促す（ADR-0424）。
+    // 追加した記録をその場で挿入できなかった列があるとき、再読込を促す（ADR-0424）。
     // **列を再検索しない** ―― 記録を1件足すたびに列ぶんのフル検索が走り、一覧が空になって待たされる。
     // 再読込は利用者が列の再読込ボタン・検索ボタンで行う
     function notify_reload_needed(): void {
@@ -467,10 +467,10 @@ export function useMiColumns(options: {
         }
     }
 
-    // 追加されたKyouは再検索せず、各列の正しい位置へ差し込む。
+    // 追加されたKyouは再検索せず、各列の正しい位置へ挿入する。
     // 再検索するとヒット集合もスクロール位置も変わるし、KyouListViewは
     // 配列参照の差し替えでフル再描画する(reload_kyou と同じ理由)
-    // onRegisteredKyou は使わない。中継ハンドラ側で requested_at を採番して
+    // onRegisteredKyou は使わない。中継ハンドラ側で requested_at の値を作って
     // insert_registered_kyou を直接呼び、同じ値を変更通知にも載せる
     const { insert_registered_kyou } = useRegisteredKyouLocalInsert({
         querys: querys,
@@ -488,7 +488,7 @@ export function useMiColumns(options: {
     })
 
     // 利用者がその場で作った新しいタグを、開いている列の検索条件へ足す。
-    // 既定クエリは「絞らない」を tags の列挙として物質化するので、
+    // デフォルトクエリは「絞らない」を tags の具体的な一覧にして保存するので、
     // タグが1つも無い時期に作られた列は tags = ["no tags"] で凍り、
     // **タグを付けて追加した記録が追加直後に一覧から消える**（エラーも警告も出ない）
     const { onRegisteredTag: note_registered_tag, apply_new_tag_names } = useRegisteredTagColumnFilter({
@@ -524,9 +524,9 @@ export function useMiColumns(options: {
         is_restoring_columns.value = true
         return nextTick(async () => {
             // 起動条件がサイドバー自身の @inited ではなくなったので、テンプレートrefが
-            // 埋まっていることを型の上では当てにできない。既定クエリはApplicationConfig
-            // 由来なので、空のFindKyouQueryへフォールバックすると既定期間も強制非表示
-            // タグも落ちた列ができる(しかもエラーは出ない)。列を作らずに戻し、
+            // 埋まっていることを型の上では当てにできない。デフォルトクエリはApplicationConfig
+            // 由来なので、空のFindKyouQueryへフォールバックするとデフォルト期間も強制非表示
+            // タグも抜けた列ができる(しかもエラーは出ない)。列を作らずに戻し、
             // 次のApplicationConfig再取得でやり直せるようにする
             const sidebar = query_editor_sidebar.value
             if (!sidebar) {
@@ -555,11 +555,11 @@ export function useMiColumns(options: {
                     saved_querys.push(default_query)
                 }
 
-                // 列の骨組みを先に確定させる。hot reloadのON/OFFで分けずここで作る。
+                // 空の列を先に確定させる。hot reloadのON/OFFで分けずここで作る。
                 // 検索を投げながら1本ずつ足すと「列が確定した瞬間」が定義できず、
                 // 復元中にユーザが列を足したとき search(i, ...) の固定indexと衝突する。
-                // querys_backup も先に埋める(サイドバーの機械的な残響が
-                // search() の deep_equals 早期returnで落ちる)
+                // querys_backup も先に埋める(サイドバーから自動で起きる余分なイベントが
+                // search() の deep_equals 早期returnで無視される)
                 querys.value = saved_querys.concat()
                 querys_backup.value = saved_querys.map(query => query.clone())
                 match_kyous_list.value = saved_querys.map(() => new Array<Kyou>())
@@ -583,8 +583,8 @@ export function useMiColumns(options: {
                 // 待つと検索が1本でも解決しないだけで画面全体が固まる。
                 // 進行は列ごとのスピナーとフッタの「取得中」で見せる
                 // (drawer_mode_is_mobile は app_content_width の computed。ここでは触らない)
-                // サイドバーを出さない顔(HTML出力で含めなかったとき)では閉じたままにする。
-                // **入れ物の v-navigation-drawer を消してはいけない** ―― init() は
+                // サイドバーを出さない画面(HTML出力で含めなかったとき)では閉じたままにする。
+                // **外枠の v-navigation-drawer を消してはいけない** ―― init() は
                 // サイドバーの template ref が無いと列を1本も作らずに戻る(ADR-0415)
                 drawer.value = props.is_sidebar_available && props.app_content_width.valueOf() >= 760
                 inited.value = true
@@ -593,10 +593,10 @@ export function useMiColumns(options: {
                 if (props.application_config.rykv_hot_reload) {
                     for (let i = 0; i < saved_querys.length; i++) {
                         await nextTick(() => {
-                            // 復元は「位置を保つ再検索」。preserve_scrollを落とすと
-                            // search()がscroll_to(0)を撃って保存済みの復元先を潰す
-                            // 列のスピナーとスクロールは search() の世代照合が持つ（成功・エラー・例外の
-                            // どれでも search() が自分で倒す）。ここで後始末を足してはいけない ——
+                            // 復元は「位置を保つ再検索」。preserve_scrollを渡し忘れると
+                            // search()がscroll_to(0)を呼んで保存済みの復元先を上書きする
+                            // 列のスピナーとスクロールは search() の世代番号の比較で管理する（成功・エラー・例外の
+                            // どれでも search() が自分で元に戻す）。ここで後始末を足してはいけない ——
                             // 初期検索の途中で検索し直すと、中断されてすぐ戻った初期検索の後始末が
                             // 新しい検索のスピナーを消してしまう（use-rykv-columns.ts と対）
                             wait_promises.push(search(i, saved_querys[i], true, false, true))
@@ -628,16 +628,16 @@ export function useMiColumns(options: {
 
             seq = (search_seqs.get(query_id) ?? 0) + 1
             search_seqs.set(query_id, seq)
-            // 採番できた回だけ数える。deep_equalsの早期returnはseq=-1のままなので数えない
+            // 番号を割り当てた回だけ数える。deep_equalsの早期returnはseq=-1のままなので数えない
             running_search_count.value++
 
             querys.value[column_index] = query
-            // バックアップは複製で持つ。同一参照だと後からの変更が両方に映って差分検知が壊れる
+            // バックアップは複製で持つ。同じ参照だと後からの変更が両方に反映されて差分を検知できなくなる
             querys_backup.value[column_index] = query.clone()
             // フォーカス列の検索だけがサイドバーの表示対象(focused_query)を更新する。
-            // 無条件に更新すると全列リロード等でサイドバーが別列の条件に乗っ取られ、
+            // 無条件に更新すると全列リロード等でサイドバーが別列の条件に書き換わり、
             // そのquery_idを引き継いだ編集が列間のquery_id重複(結果の誤配送)を生む。
-            // 差し替えはサイドバーのprops同期を誘発するので、機械的な残響を1回分抑止する
+            // 差し替えはサイドバーのprops同期を誘発するので、自動で起きる余分なイベントを1回分抑止する
             if (column_index === focused_column_index.value) {
                 run_with_sidebar_search_suppressed(() => {
                     focused_query.value = query
@@ -717,7 +717,7 @@ export function useMiColumns(options: {
 
             match_kyous_list.value[column_index] = res.kyous
             semantic_pending_counts.value.set(query_id, res.semantic_pending_count ?? 0)
-            // フォーカス列以外の検索完了でfocused_kyous_list(カレンダー)を汚染しない
+            // フォーカス列以外の検索完了でfocused_kyous_list(カレンダー)を書き換えない
             if (column_index === focused_column_index.value && is_show_kyou_count_calendar.value) {
                 update_focused_kyous_list(column_index)
             }
@@ -737,8 +737,8 @@ export function useMiColumns(options: {
                         }
                     }
                 }
-                // 抑止を倒すのは run_with_sidebar_search_suppressed の1tickが本筋。
-                // ここは「検索が終わったのに抑止が残っている」を掃除する保険
+                // 抑止を解除するのは本来 run_with_sidebar_search_suppressed の1tick。
+                // ここは「検索が終わったのに抑止が残っている」場合に解除するための保険
                 skip_search_this_tick.value = false
             })
         } catch (err: unknown) {
@@ -749,7 +749,7 @@ export function useMiColumns(options: {
                 nextTick(() => get_kyou_list_view(query_id)?.set_loading(false))
             }
         } finally {
-            // 採番できた回だけ減らす。増やしたのと同じ条件にする
+            // 番号を割り当てた回だけ減らす。増やしたのと同じ条件にする
             if (seq !== -1) {
                 running_search_count.value--
             }
@@ -769,7 +769,7 @@ export function useMiColumns(options: {
             querys_backup.value.splice(column_index, 1)
 
             if (closed_query) {
-                // 飛行中の検索は中断し、世代表からも消す。遅れて届いた結果は世代照合で破棄される
+                // 実行中の検索は中断し、世代番号の表からも消す。遅れて届いた結果は世代番号の比較で破棄される
                 abort_controllers.get(closed_query.query_id)?.abort()
                 abort_controllers.delete(closed_query.query_id)
                 search_seqs.delete(closed_query.query_id)
@@ -825,7 +825,7 @@ export function useMiColumns(options: {
     }
 
     function open_or_focus_board(board_name: string): void {
-        // 「すべて」の番兵はサイドバーのgenerate_queryが比較に使うキーと揃える。
+        // 「すべて」の判定用の特別な値はサイドバーのgenerate_queryが比較に使うキーと揃える。
         // ロケール非依存の MI_ALL_BOARD_KEY（＝ツリーのノードが持つkey）であること
         const all_board_sentinel = MI_ALL_BOARD_KEY
         if (board_name === "") {
@@ -837,7 +837,7 @@ export function useMiColumns(options: {
         for (let i = 0; i < querys.value.length; i++) {
             const query = querys.value[i]
             // 「すべて」列は mi_board_name === null で表す。
-            // 板名の文字列一致だけだと null(すべて)列を拾えないので null 判定で分ける
+            // ボード名の文字列一致だけだと null(すべて)列を見つけられないので null 判定で分ける
             const is_match = is_all_board
                 ? query.mi_board_name === null
                 : (query.mi_board_name !== null && query.mi_board_name === board_name)
@@ -855,9 +855,9 @@ export function useMiColumns(options: {
         if (opened) {
             return
         }
-        // 列を増やせない顔（HTML出力）では、開いている板へフォーカスを移すだけで終わる。
-        // 増やすと焼いていない query_id の列ができ、get_kyous が空を返して
-        // **空の板が開く**（エラーも警告も出ない）
+        // 列を増やせない画面（HTML出力）では、開いているボードへフォーカスを移すだけで終わる。
+        // 増やすと埋め込んでいない query_id の列ができ、get_kyous が空を返して
+        // **空のボードが開く**（エラーも警告も出ない）
         if (!props.enable_open_board_column) {
             return
         }
@@ -875,8 +875,8 @@ export function useMiColumns(options: {
         }
     }
 
-    // ダイアログの中でフォーカスが動いたときに列を追随させる。
-    // rykv の同名の束（use-rykv-view.ts の subViewFocusHandlers）と対。
+    // ダイアログの中でフォーカスが動いたときに列も合わせる。
+    // rykv の同名のハンドラ一式（use-rykv-view.ts の subViewFocusHandlers）と対。
     // 列のクリック（clicked_kyou_in_list_view）と違って列番号が無いので、
     // フォーカス列の付け替えはしない
     function onFocusedKyouFromSubView(kyou: Kyou): void {
@@ -896,7 +896,7 @@ export function useMiColumns(options: {
         'clicked_kyou': (kyou: Kyou) => onFocusedKyouFromSubView(kyou),
     }
 
-    // 列の中のダイアログで追加した記録を引けなかったとき（追加系の受け皿）。
+    // 列の中のダイアログで追加した記録を取得できなかったとき（追加の処理で失敗したときに来る所）。
     // 再検索せず再読込を促す（ADR-0424）。列の再読込ボタンは requested_search で別の経路。
     // rykv の同名の関数と対
     function onColumnRequestedReloadList(_index: number): void {
@@ -922,8 +922,8 @@ export function useMiColumns(options: {
         }
     }
 
-    // ドロップは板の移動をそのままサーバへ書き込む。前の移動が終わる前に
-    // 次をドロップされると、同じタスクに対する更新が重なるので直列化する
+    // ドロップはボードの移動をそのままサーバへ書き込む。前の移動が終わる前に
+    // 次をドロップされると、同じタスクに対する更新が重なるので1件ずつ順に処理する
     async function onDropBoardTask(e: DragEvent, find_kyou_query: FindKyouQuery) {
         if (!props.enable_board_drag_drop) {
             return
@@ -940,8 +940,8 @@ export function useMiColumns(options: {
     }
 
     async function move_board_task(e: DragEvent, find_kyou_query: FindKyouQuery) {
-        // 書き込みの門は2枚にする。テンプレートの @drop / @dragover / :draggable を
-        // 1つ落とすだけで書き込みが通ってしまうので、関数側でも止める
+        // 書き込みを止める判定は2か所に置く。テンプレートの @drop / @dragover / :draggable を
+        // 1つ付け忘れるだけで書き込みが通ってしまうので、関数側でも止める
         if (!props.enable_board_drag_drop) {
             return
         }
@@ -958,7 +958,7 @@ export function useMiColumns(options: {
                 return
             }
         } catch (e: unknown) {
-            // 他アプリからの D&D では日常的に起きる（Mi の JSON ではないものが落ちてくる）。
+            // 他アプリからの D&D では日常的に起きる（Mi の JSON ではないものがドロップされる）。
             console.warn('[mi] dropped data is not a task', e)
             return
         }
@@ -972,13 +972,13 @@ export function useMiColumns(options: {
 
         const before_board_name = task.board_name
         const after_board_name = find_kyou_query.mi_board_name
-        // 「すべて」列(mi_board_name === null)へのドロップは移動先の板が定まらないので何もしない
+        // 「すべて」列(mi_board_name === null)へのドロップは移動先のボードが定まらないので何もしない
         if (after_board_name === null || before_board_name === after_board_name) {
             return
         }
 
-        // 新しい板名の確認はここでは行わない。移動先の列は板ツリー由来なので、
-        // ツリーを正とする判定では必ず既存扱いになり、確認が発火しないため
+        // 新しいボード名の確認はここでは行わない。移動先の列はボードツリー由来なので、
+        // ツリーを基準にする判定では必ず既存扱いになり、確認が発火しないため
         task.board_name = after_board_name
         task.update_app = "gkill"
         task.update_device = props.application_config.device
@@ -1043,11 +1043,11 @@ export function useMiColumns(options: {
             payload: payload ?? null,
             opened_at: Date.now(),
         })
-        // 開いた直後の引き直しはしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
-        // 行が既に最新化されているので、ここで引き直しても同じ内容を取り直すだけになる。
-        // 引き直しは id キーの「引き直し中」表示を同じ Kyou を出している一覧の行にも点けるので、
+        // 開いた直後の再取得はしない。アプリ内の編集は updated_kyou / requested_reload_kyou で
+        // 行が既に最新化されているので、ここで取り直しても同じ内容を取り直すだけになる。
+        // 再取得は id キーの「再取得中」表示を同じ Kyou を出している一覧の行にも出すので、
         // ダイアログを開くたびに親の一覧が読み込み中に見えていた。
-        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で拾う
+        // 別経路（同期スクリプト・他端末）の書き込みは次の検索で取り込む
     }
 
     function close_rykv_dialog(dialog_id: string): void {
@@ -1079,17 +1079,17 @@ export function useMiColumns(options: {
     }
 
     function onSidebarUpdatedQuery(new_query: FindKyouQuery): void {
-        // 「初期化が終わるまで捨てる」ガードは置かない。初期検索の飛行中でも
+        // 「初期化が終わるまで捨てる」ガードは置かない。初期検索の実行中でも
         // ユーザの編集は通してよく、むしろ通すのが正しい。復元検索とユーザ検索は
         // 同じ query_id を共有するので、search() の abort_controllers が復元を中断し、
-        // search_seqs の世代照合が遅れて届いた復元結果を捨てる(=ユーザが勝つ)。
-        // サイドバーの機械的な残響は emits_current_query の値比較ガードと
-        // search() の deep_equals 早期returnで落ちる
+        // search_seqs の世代番号の比較が遅れて届いた復元結果を捨てる(=ユーザが勝つ)。
+        // サイドバーから自動で起きる余分なイベントは emits_current_query の値比較ガードと
+        // search() の deep_equals 早期returnで無視される
         if (skip_search_this_tick.value || !props.application_config.rykv_hot_reload) {
             nextTick(() => skip_search_this_tick.value = false)
             return
         }
-        // どの列宛ての編集かはquery_idで解決する。focused_column_indexを盲信すると、
+        // どの列宛ての編集かはquery_idで解決する。focused_column_indexだけを信用すると、
         // フォーカス切り替えと編集が交錯したときに別列へ書き込んでしまう
         const column_index = querys.value.findIndex(q => q.query_id === new_query.query_id)
         if (column_index === -1) {
@@ -1100,7 +1100,7 @@ export function useMiColumns(options: {
 
     function onColumnScrollList(index: number, scroll_top: number): void {
         // 検索中の列のスクロール通知は、リストを空にした副作用で届く機械的なもの。
-        // 取り込むと preserve_scroll の復元先が0で潰れ、そのまま保存位置にも焼き付く
+        // 取り込むと preserve_scroll の復元先が0で上書きされ、そのまま保存位置にも残る
         const column_query = querys.value[index]
         if (column_query && get_kyou_list_view(column_query.query_id)?.get_is_loading()) {
             return
@@ -1178,7 +1178,7 @@ export function useMiColumns(options: {
     }
 
     // ── Dialog requests ──
-    // 編集系のダイアログはラッパが持っている。列は開く相手を知らないので依頼だけ上げる
+    // 編集系のダイアログは外側のビューが持っている。列からは直接開けないので依頼だけ emit する
     function request_kftl_dialog(): void {
         emits('requested_show_kftl_dialog')
     }
@@ -1194,8 +1194,8 @@ export function useMiColumns(options: {
         'deleted_text': (text: Text) => emits('deleted_text', text),
         'deleted_notification': (notification: Notification) => emits('deleted_notification', notification),
         'registered_kyou': (kyou: Kyou) => {
-            // 引き直しの合流キーはここで採番する。ホスト側で採番すると
-            // kyou-reload.ts の合流条件に間に合わず、画面の枚数ぶん往復する
+            // 再取得を1回にまとめるためのキーはここで作る。ホスト側で作ると
+            // kyou-reload.ts のまとめる条件に間に合わず、画面の枚数ぶん通信する
             const requested_at = new_reload_batch()
             void insert_registered_kyou(kyou, requested_at)
             emits('registered_kyou', kyou)
@@ -1232,7 +1232,7 @@ export function useMiColumns(options: {
             void reload_kyou(kyou, requested_at)
             publish_kyou_change({ kind: 'reload', kyou: kyou }, requested_at)
         },
-        // 追加した記録を引けなかったとき（追加系の受け皿）。列は再検索せず再読込を促す（ADR-0424）。
+        // 追加した記録を取得できなかったとき（追加の処理で失敗したときに来る所）。列は再検索せず再読込を促す（ADR-0424）。
         // 通知は配る ―― 実行中（playing）と打刻メモ帳は今までどおり自分で取り直す
         'requested_reload_list': () => {
             notify_reload_needed()
@@ -1257,12 +1257,12 @@ export function useMiColumns(options: {
         channel.bus.publish(channel.origin_id, change, requested_at)
     }
     // 他の画面で起きた変更を反映する。**適用関数だけを渡すこと** ――
-    // 中継束を渡すと emit が走ってホストが再 publish し、通知が無限に往復する
+    // 中継ハンドラ一式を渡すと emit が起きてホストがもう一度通知を送り、通知のやり取りが無限に続く
     useKyouChangeSubscriber(() => props.kyou_change_channel, {
         apply_registered: (kyou, requested_at) => { void insert_registered_kyou(kyou, requested_at) },
         apply_reload: (kyou, requested_at) => { void reload_kyou(kyou, requested_at) },
         apply_deleted: (kyou) => apply_deleted_kyou(kyou),
-        // 他の画面で、追加した記録を引けなかった。再検索せず再読込を促す（同じ知らせは表示中1枚に間引かれる）
+        // 他の画面で、追加した記録を取得できなかった。再検索せず再読込を促す（同じ通知は表示中1枚だけに抑えられる）
         apply_reload_list: () => notify_reload_needed(),
         // 他の画面で新しく作られたタグ。**既知判定はやり直さない**
         // （届く頃には発生元の check_tag_update がツリーへ足し終えている）
@@ -1270,7 +1270,7 @@ export function useMiColumns(options: {
     })
 
     // ── Keyboard shortcut ──
-    // useScopedEnterForKFTL / useScopedCtrlVForClipboard は window にキャプチャで張るので、
+    // useScopedEnterForKFTL / useScopedCtrlVForClipboard は window にキャプチャで登録するので、
     // ポート(rudbeckia)で4画面ぶん登録すると1回の Enter でメモ帳が4枚開く。
     // ホストされているとき（と HTML 出力）は false を渡してもらう
     const enable_enter_shortcut = computed(() => props.enable_keyboard_shortcuts)

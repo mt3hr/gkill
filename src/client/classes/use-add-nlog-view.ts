@@ -53,7 +53,7 @@ export function useAddNlogView(options: {
     function new_row(): AddNlogRowInput {
         return { row_key: next_row_key++, title: "", amount: 0 }
     }
-    // 既定は1行。「追加」で行を増やして、同じ店で買った物を一度に複数件書ける
+    // デフォルトは1行。「追加」で行を増やして、同じ店で買った物を一度に複数件書ける
     const nlog_rows: Ref<Array<AddNlogRowInput>> = ref([new_row()])
     const nlog_shop_value: Ref<string> = ref("")
 
@@ -200,14 +200,14 @@ export function useAddNlogView(options: {
 
             // 全行の本体とタグを1つの tx に積んで commit_tx で確定する。commit は1つの SQLite
             // トランザクションなので「全部書くか、何も書かないか」になる（2行目が失敗したら1行目も残らない）。
-            // tx 中の add_* は応答に Kyou もタグも載せられない（一時リポジトリにしか無い）ので、実体は commit 後に引き直す
+            // tx 中の add_* は応答に Kyou もタグも載せられない（一時リポジトリにしか無い）ので、実体は commit 後に取り直す
             for (const new_nlog of new_nlogs) {
                 await delete_gkill_kyou_cache(new_nlog.id)
             }
             const messages = new Array<GkillMessage>()
             const added_tags = new Array<Tag>()
             const tx = await run_in_tx(props.gkill_api, async (tx_id) => {
-                // 直列に積む。並列にすると失敗したときにどこまで積んだかが決まらない
+                // 1件ずつ順に追加する。並列にすると失敗したときにどこまで追加したかが決まらない
                 for (const new_nlog of new_nlogs) {
                     const req = new AddNlogRequest()
                     req.nlog = new_nlog
@@ -238,11 +238,11 @@ export function useAddNlogView(options: {
             }
             record_added_tag_history(props.gkill_api, tag_names)
 
-            // タグは registered_kyou より必ず先に上げる（commit 済みなので順序が崩れることはない）。
+            // タグは registered_kyou より必ず先に emit する（commit 済みなので順序が崩れることはない）。
             // 先に registered_kyou を emit すると、タグで絞り込んだ列が空のタグ列を見て「一致しない」と判定し、
             // エラーも出ないまま行が現れない。
             // 同じ名前のタグは行数ぶん付くが、受け手（タグツリーの取り直し・列条件への追加）はタグ名しか
-            // 見ないので、名前ごとに1回だけ上げる（行数×タグ数の取り直しを起こさない）
+            // 見ないので、名前ごとに1回だけ emit する（行数×タグ数の取り直しを起こさない）
             const emitted_tag_names = new Set<string>()
             added_tags.forEach(added_tag => {
                 if (emitted_tag_names.has(added_tag.tag)) {
@@ -252,8 +252,8 @@ export function useAddNlogView(options: {
                 emits('registered_tag', added_tag)
             })
 
-            // 追加した記録は列へ局所挿入されるので、リスト全体の引き直しは要求しない。
-            // Kyouが1件も引けなかったときだけ、従来どおり引き直しへ落とす
+            // 追加した記録は列へ1件だけ挿入されるので、リスト全体の再取得は要求しない。
+            // Kyouが1件も取得できなかったときだけ、従来どおり一覧を取り直す
             const added_kyous = await Promise.all(new_nlogs.map(new_nlog => fetch_committed_kyou(props.gkill_api, new_nlog.id)))
             let is_emitted = false
             added_kyous.forEach((added_kyou: Kyou | null) => {

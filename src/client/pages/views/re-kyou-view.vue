@@ -1,8 +1,8 @@
 <template>
     <v-card elevation="0" @contextmenu.prevent.stop="show_context_menu" :width="width" :height="height">
         <!--
-            内側のコンテキストメニューは殺す。
-            生かすと参照先Kyou（Kmemo等）のメニューが先に出てしまい、
+            内側のコンテキストメニューは出さない。
+            出すと参照先Kyou（Kmemo等）のメニューが先に出てしまい、
             ReKyou自身の編集・削除にどの経路からも到達できなくなる。MiReKyouと同じ扱い。
         -->
         <!-- 参照先が消えているときの終端表示。出さないと読み込み中表示のまま止まってしまう -->

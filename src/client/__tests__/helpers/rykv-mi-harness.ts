@@ -33,7 +33,7 @@ export function createColumnViewMockApi() {
   }
   const api = {
     ...createMockGkillAPI(),
-    // 既定モックは固定UUIDを返すため、query_idの一意性を試験できるよう連番にする
+    // デフォルトモックは固定UUIDを返すため、query_idの一意性を試験できるよう連番にする
     generate_uuid: vi.fn(() => `generated-uuid-${++uuid_count}`),
     delete_updated_gkill_caches: vi.fn().mockResolvedValue(undefined),
     get_kyous: vi.fn(
@@ -105,7 +105,7 @@ export function makeColumnQuery(query_id: string): FindKyouQuery {
 /**
  * 列ビュー用の ApplicationConfig もどき。
  *
- * `is_loaded` は既定 false。列ビューの init() は
+ * `is_loaded` はデフォルト false。列ビューの init() は
  * `watch(() => props.application_config.is_loaded)` で起動するので、
  * 初期化を起こすテストは props を reactive で組んでこれを true にすること
  * (`makeColumnViewProps` + `finish_application_config_load` を使う)。
@@ -119,7 +119,7 @@ export function makeViewApplicationConfig(overrides: Record<string, unknown> = {
     user_id: 'testuser',
     is_show_share_footer: false,
     // 本物の ApplicationConfig は tag_struct を必ず持つ（コンストラクタで作る）。
-    // 落とすと、これを読む配線（新規タグの既知判定など）がテストでだけ例外になる
+    // 消すと、これを読む処理（新規タグの既知判定など）がテストでだけ例外になる
     tag_struct: { key: '__root__', name: '', tag_name: '', is_dir: true, children: [] },
     ...overrides,
   }
@@ -140,16 +140,16 @@ export function makeColumnViewProps(
     app_title_bar_height: 50,
     app_content_height: 600,
     app_content_width: 800,
-    // 単独ページとしての挙動が既定。ポート(rudbeckia)に載せたケースは extra で上書きする。
+    // 単独ページとしての挙動がデフォルト。ポート(rudbeckia)に載せたケースは extra で上書きする。
     // いまはラッパ（use-rykv-view / use-mi-view）側の prop なので列は読まないが、
     // ポートのケースを書くテストが同じ表で props を組めるように残してある
     is_hosted_in_dialog: false,
     // 空文字＝従来キー（単独ページと1枚目）。2枚目以降のケースは extra で '2' などを渡す
     column_state_instance_key: '',
     // 列（use-rykv-columns / use-mi-columns）は「何ができるか」を props で受け取る。
-    // 普段使う画面と同じ値を既定にする（HTML 出力のケースは extra で上書きする）。
+    // 普段使う画面と同じ値をデフォルトにする（HTML 出力の場合は extra で上書きする）。
     // rykv と mi で props の集合が違う（mi に集計・マップ・列の「＋」が無く、
-    // 代わりに板の D&D と板の列を開く可否がある）ので、両方の和集合を入れてある。
+    // 代わりにボードの D&D とボードの列を開く可否がある）ので、両方の和集合を入れてある。
     // 相手が宣言していない prop は余剰プロパティとして無害
     application_config_load_failed: false,
     enable_context_menu: true,
@@ -211,7 +211,7 @@ export function setupColumns(
 }
 
 /**
- * init() 経由の試験用。列は init() が作るので、テンプレートrefだけを後から生やす。
+ * init() 経由の試験用。列は init() が作るので、テンプレートrefだけを後から設定する。
  * setupColumns と違い querys / match_kyous_list には触らない。
  */
 export function attachFakeKyouListViews(

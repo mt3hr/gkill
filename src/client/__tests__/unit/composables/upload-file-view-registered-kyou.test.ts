@@ -2,7 +2,7 @@
  * ファイルをアップロードしたら、開いている一覧へ差し込ませる（registered_kyou を出す）。
  *
  * 出していなかったころは、アップロードした画像の記録も一覧の件数も、再読込するまで変わらなかった。
- * メモやブックマークは保存した直後に一覧へ出る（局所挿入。ADR-0402）ので、画像だけ食い違っていた。
+ * メモやブックマークは保存した直後に一覧へ出る（その場で差し込む。ADR-0402）ので、画像だけ食い違っていた。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -18,7 +18,7 @@ vi.mock('@/classes/api/gkill-api', () => ({
     },
 }))
 
-// 引き直しは往復を伴うので、受け取ったものをそのまま返す
+// 再取得は通信を伴うので、受け取ったものをそのまま返す
 vi.mock('@/classes/kyou-reload', () => ({
     new_reload_batch: vi.fn(() => 1),
     refresh_kyou: vi.fn(async (kyou: unknown) => kyou),

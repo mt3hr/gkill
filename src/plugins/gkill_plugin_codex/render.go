@@ -10,9 +10,9 @@ import (
 
 // renderMessageHTML は1Kyouの詳細HTMLを組み立てる。
 //
-// 描画は SDK の chatview に任せ、ここでは Codex のログの形を共通モデルへ写すだけにする（ADR-0315）。
+// 描画は SDK の chatview に任せ、ここでは Codex のログの形を共通モデルへ変換するだけにする（ADR-0315）。
 // 1件は人間の発言1つか Codex の返事1つの吹き出し。返事は最終回答と質問を本文にし、
-// 途中報告・思考・ツール・変更ファイルなどは「作業の経過」1つに畳む（ADR-0314）。
+// 途中報告・思考・ツール・変更ファイルなどは「作業の経過」1つにまとめる（ADR-0314）。
 // rykv は一覧の行にこのHTMLをそのまま描くので、経過を開いたまま並べると会話が読めなくなる。
 //
 // lang は表示の言語（人間側のラベル・前置きの見出し・SDK の固定文言）。キャッシュの値はそのまま描く。
@@ -20,7 +20,7 @@ func renderMessageHTML(m message, lang string) string {
 	return chatview.Render(toChatView(m, lang))
 }
 
-// toChatView は message を chatview の共通モデルへ写す。
+// toChatView は message を chatview の共通モデルへ変換する。
 func toChatView(m message, lang string) chatview.Message {
 	out := chatview.Message{
 		Lang:        lang,
@@ -39,7 +39,7 @@ func toChatView(m message, lang string) chatview.Message {
 		}
 	}
 
-	// 前置きは本文の「後ろ」に畳んで置く。
+	// 前置きは本文の「後ろ」にまとめて置く。
 	// rykv は一覧の行にこのHTMLをそのまま描くので、
 	// 前に出すとどの行も「開いているタブ一覧」で埋まって読めなくなる。
 	if fold, ok := ideContextFold(m.IDEContext, lang); ok {
@@ -55,7 +55,7 @@ func toChatView(m message, lang string) chatview.Message {
 	return out
 }
 
-// toBlocks は返事のブロック列を chatview のブロックへ写す。サブエージェントの中も同じ写し方で畳む。
+// toBlocks は返事のブロック列を chatview のブロックへ変換する。サブエージェントの中も同じ方法で変換する。
 func toBlocks(items []turnItem, lang string) []chatview.Block {
 	blocks := make([]chatview.Block, 0, len(items))
 	for _, item := range items {
@@ -103,7 +103,7 @@ func toFiles(files []patchFile) []chatview.File {
 	return out
 }
 
-// toSubAgent はサブエージェントを写す。見出しは「ニックネーム エージェントのパス」。
+// toSubAgent はサブエージェントを変換する。見出しは「ニックネーム エージェントのパス」。
 func toSubAgent(agent *subAgent, lang string) *chatview.SubAgent {
 	label := agent.Nickname
 	if label == "" {
@@ -115,7 +115,7 @@ func toSubAgent(agent *subAgent, lang string) *chatview.SubAgent {
 	return &chatview.SubAgent{Label: label, Prompt: agent.Prompt, Items: toBlocks(agent.Items, lang)}
 }
 
-// ideContextFold はIDEの前置き（アクティブなファイルと開いているタブ）を折りたたみにする。無ければ偽。
+// ideContextFold はIDEの前置き（アクティブなファイルと開いているタブ）を折りたたみにする。無ければ false。
 func ideContextFold(ideCtx *ideContext, lang string) (chatview.Block, bool) {
 	if ideCtx == nil || ideCtx.ActiveFile == "" && len(ideCtx.OpenTabs) == 0 {
 		return chatview.Block{}, false
@@ -140,7 +140,7 @@ func ideContextFold(ideCtx *ideContext, lang string) (chatview.Block, bool) {
 	return chatview.Block{Kind: chatview.KindFold, Summary: label, Items: items}, true
 }
 
-// browserContextFold はアプリ内ブラウザの前置きを折りたたみにする。無ければ偽。
+// browserContextFold はアプリ内ブラウザの前置きを折りたたみにする。無ければ false。
 func browserContextFold(preamble *ideContext, lang string) (chatview.Block, bool) {
 	if preamble == nil || preamble.BrowserContext == "" {
 		return chatview.Block{}, false
@@ -151,7 +151,7 @@ func browserContextFold(preamble *ideContext, lang string) (chatview.Block, bool
 // splitRunBlocks は返事のブロックを「本文」と「作業の経過」に分ける。
 //
 // 本文は最終回答(phase=final_answer)と Codex からの質問。どちらも無い区切り
-// (作業中に人間が割り込んだ、phase を持たない古い版)では、最後の発言を本文にする。
+// (作業中に人間が割り込んだ、phase を持たない古いバージョン)では、最後の発言を本文にする。
 // 残りは時系列のまま作業の経過へ入れる。人間の発言は Items を持たないので両方空になる。
 //
 // Codex は質問ツールを呼ぶとき、たいてい同じ文面を最終回答にも書く。

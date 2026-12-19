@@ -1,12 +1,12 @@
 'use strict'
 
-// /api/get_kyous_mcp の応答 DTO（Go の req_res/kyou_mcp_dto.go の写し）。
+// /api/get_kyous_mcp の応答 DTO（Go の req_res/kyou_mcp_dto.go と同じ形）。
 // Web クライアントで使うのはカレンダー表示だけで、表示に要る欄だけを型に載せている
 // （サーバはこれ以外の欄も返すが、読まないので書かない）。
 //
 // **このファイルは型と純関数だけにする。** gkill-api.ts から import されるので、
-// データクラスや i18n を実体 import すると gkill-api.ts との循環 import になり、
-// 単一チャンクへ畳む出力ビルドで評価順が崩れる（ADR-0903）。Kyou は `import type` で受ける。
+// データクラスや i18n を（型だけでなく）値として import すると gkill-api.ts との循環 import になり、
+// 単一チャンクへまとめる出力ビルドで評価順が変わる（ADR-0903）。Kyou は `import type` で受ける。
 
 import type { Kyou } from '@/classes/datas/kyou'
 
@@ -55,8 +55,8 @@ function to_iso(date: Date | null | undefined): string | null {
 /**
  * 型付きデータを読み込み済みの Kyou から DTO を組み立てる。
  *
- * 通信しない派生（共有・HTML 出力）の `get_typed_kyou_dtos` が使う。手元に焼き込まれた
- * 型付きデータを1件ずつ読んでから、サーバと同じ形へ寄せる。読み込めなかった Kyou は payload を持たない
+ * 通信しない派生（共有・HTML 出力）の `get_typed_kyou_dtos` が使う。手元に埋め込まれた
+ * 型付きデータを1件ずつ読んでから、サーバと同じ形に変換する。読み込めなかった Kyou は payload を持たない
  */
 export function kyou_mcp_dto_from_typed_kyou(kyou: Kyou): KyouMCPDTO {
     const dto: KyouMCPDTO = {

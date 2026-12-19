@@ -15,7 +15,7 @@ const (
 	appName = "gkill_plugin_vrchat"
 )
 
-// Kyou ごとの data_type。MCP は kmemo と urlog を完全一致で見るので、接頭辞ではなく正確な値にする。
+// Kyou ごとの data_type。MCP は kmemo と urlog を完全一致で見るので、プレフィックスではなく正確な値にする。
 const (
 	dataTypeTimeIs = "timeis_start"
 	// dataTypeTimeIsEnd は TimeIs の終了の Kyou。Query.IncludeEndTimeIs のときだけ返す（native と同じ。ADR-0318）。
@@ -89,7 +89,7 @@ type record struct {
 
 // updateTime は Kyou の UpdateTime。
 //
-// TimeIs は終了時刻にする。プレイ中に運んだログは最後の行で仮に閉じてあり、
+// TimeIs は終了時刻にする。プレイ中にコピーしたログは最後の行で仮に閉じてあり、
 // 次の同期で終了が伸びると記録の中身が変わるので、更新時刻も動かしておく。
 func (r record) updateTime() time.Time {
 	if kindDataType(r.Kind) == dataTypeTimeIs && !r.End.IsZero() {

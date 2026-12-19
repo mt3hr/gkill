@@ -17,7 +17,7 @@
 
             <div class="gkill-floating-dialog__body">
 
-                <!-- 件数表示以外の残り全部を占める。basis 0 + grow 1 で body の高さから素直に決まる -->
+                <!-- 件数表示以外の残り全部を占める。basis 0 + grow 1 で body の高さからそのまま決まる -->
                 <v-card v-if="is_show_dialog" class="kyou_list_view_dialog_view pa-2" style="flex: 1 1 0; min-height: 0; width: 100%;"
                     ref="list_card_ref">
                     <KyouListView :kyou_height="180" :width="view_width" :list_height="view_height"
@@ -31,7 +31,7 @@
                         ref="kyou_list_views" v-on="crudRelayHandlers" />
                 </v-card>
                 <!-- App.vue の .gkill-floating-dialog__body .v-card が flex: 1 1 auto を与えるので、
-                     flex-shrink だけ潰すと grow が残り、件数表示がKyouListViewと領域を半分ずつ分け合ってしまう。
+                     flex-shrink だけ 0 にすると grow が残り、件数表示がKyouListViewと領域を半分ずつ分け合ってしまう。
                      件数表示は必要な高さだけ取り、残りは全部KyouListViewに渡す -->
                 <v-card variant="text" :ripple="false" :link="false" class="px-2" style="flex: 0 0 auto;">
                     <v-row no-gutters>
@@ -101,7 +101,7 @@ defineExpose({ show, hide })
 }
 
 /* 各Kyouは v-card の width 属性で px 指定されるが、スクロールバーの有無で
-   スクロールコンテナの内寸は変わる。CSSで100%に倒して常に幅いっぱいにする */
+   スクロールコンテナの内寸は変わる。CSSで100%にして常に幅いっぱいにする */
 .kyou_list_view_dialog_view :deep(.kyou_in_list),
 .kyou_list_view_dialog_view :deep(.kyou_in_list > *),
 .kyou_list_view_dialog_view :deep(.kyou_in_list .v-card) {

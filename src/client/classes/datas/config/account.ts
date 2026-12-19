@@ -11,11 +11,11 @@ export class Account {
     password_reset_token: string | null
 
     // password_reset_token_expiration はリセットトークンの有効期限。
-    // get_server_configs のレスポンスは素のJSONをそのままキャストしているので
+    // get_server_configs のレスポンスはただの JSON をそのままキャストしているので
     // Date ではなくサーバが返すRFC3339文字列のまま入る
     password_reset_token_expiration: string | null
 
-    // allow_passwordless_local_login は「同じ PC からならパスワードなしでログインできる」印。
+    // allow_passwordless_local_login は「同じ PC からならパスワードなしでログインできる」設定。
     // 付け外しは管理者だけ（update_account_passwordless_local_login。ADR-0715）
     allow_passwordless_local_login: boolean
 

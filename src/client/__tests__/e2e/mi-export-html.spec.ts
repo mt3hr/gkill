@@ -10,13 +10,13 @@ import { loginAsAdmin } from './helpers'
 /**
  * タスク画面（mi）の「HTML で出力」。
  *
- * 画面に依らない約束（通信をしない・外部を取りに行く形が残っていない）は
+ * どの画面でも守ること（通信をしない・外部を取りに行く形が残っていない）は
  * kyou-export-html.spec.ts が見ている。ここで見るのは **mi として出したときに
- * mi として開けるか** ―― 焼き込みの印でマウント先が選ばれ、板の見出しが出て、
+ * mi として開けるか** ―― 埋め込みデータのフラグでマウント先が選ばれ、ボードの見出しが出て、
  * 読み込み中のまま止まらないこと。
  *
- * 印が落ちると「mi を出力したのに rykv として開く」になり、例外もエラーも出ない。
- * 板ツリーを組み忘れると板を1つも選べない。どちらもここでしか気づけない。
+ * フラグが欠けると「mi を出力したのに rykv として開く」になり、例外もエラーも出ない。
+ * ボードツリーを組み忘れるとボードを1つも選べない。どちらもここでしか気づけない。
  *
  * ダイアログの操作は通らない（共有フッタの表示は利用者の設定で、E2E から変えると
  * 他の spec に影響する）。導線はユニット（export-kyou-html-view.test.ts）が見ている。
@@ -31,8 +31,8 @@ test.beforeAll(async () => {
  * mi の出力の要求。
  *
  * **サイドバーが生成するのと同じ形で送ること**（`for_mi` と `include_*_mi`）。
- * 欠けた条件を焼くと、出力先のサイドバーが初めに生成した条件と食い違った瞬間に
- * その板が空になる。板名は null（「すべて」）にして、作った記録が必ず入るようにする。
+ * 欠けた条件を埋め込むと、出力先のサイドバーが初めに生成した条件と食い違った瞬間に
+ * そのボードが空になる。ボード名は null（「すべて」）にして、作った記録が必ず入るようにする。
  */
 function mi_export_request(customize?: (body: Record<string, unknown>) => void): Record<string, unknown> {
   const body: Record<string, unknown> = {
@@ -69,7 +69,7 @@ function mi_export_request(customize?: (body: Record<string, unknown>) => void):
 }
 
 /**
- * 出力を1回投げる。古いバイナリや出力用テンプレートの欠落も失敗として検出する。
+ * 出力を1回リクエストする。古いバイナリや出力用テンプレートの欠落も失敗として検出する。
  */
 async function post_export(
   page: Page,
@@ -97,31 +97,31 @@ test.describe('mi HTML export', () => {
   // 出力 1 回で数十秒かかることがある
   test.setTimeout(180000)
 
-  test('焼き込みに mi の印が乗り、file:// で板として通信0本のまま読める', async ({ page }) => {
+  test('埋め込みデータに mi のフラグが入り、file:// でボードとして通信0本のまま読める', async ({ page }) => {
     await loginAsAdmin(page)
 
     // **ここで記録を作らない。** E2E は共有のホームを使うので、mi のタスクを1件増やすと
-    // 他の spec の一覧が仮想スクロールの窓から溢れる（`waitForKyouByText` は
-    // 描かれている行だけを掴むので、末尾に並んだ新しいタスクが見えなくなる）。
-    // この spec が見るのは「焼き込みの印で mi として開けるか」だけで、板の中身には依らない
-    // （板の見出しは列の条件から出るので、空の板でも出る）
+    // 他の spec の一覧が仮想スクロールの表示範囲からあふれる（`waitForKyouByText` は
+    // 描かれている行だけを対象にするので、末尾に並んだ新しいタスクが見えなくなる）。
+    // この spec が見るのは「埋め込みデータのフラグで mi として開けるか」だけで、ボードの中身には依らない
+    // （ボードの見出しは列の条件から出るので、空のボードでも出る）
     const body = await post_export(page, mi_export_request())
     const errors = (body.errors ?? []) as Array<{ error_code?: string }>
     expect(errors, `出力に失敗した: ${JSON.stringify(errors)}`).toEqual([])
 
     const html = (body.html ?? '') as string
     expect(html.length, 'HTML が空').toBeGreaterThan(1000)
-    // 焼き込みの JSON の先頭近くに印が入る。出力先のページはこれだけを見てマウント先を選ぶ
-    expect(html, '画面の印が焼き込みに無い').toContain('"screen":"mi"')
+    // 埋め込みの JSON の先頭近くにフラグが入る。出力先のページはこれだけを見てマウント先を選ぶ
+    expect(html, '画面のフラグが埋め込みデータに無い').toContain('"screen":"mi"')
 
     // **リポジトリの中へ書かないこと。** Vite の依存スキャナが *.html をエントリとして
-    // 拾い、次回以降の E2E でビルドが落ちる。OS の一時領域へ出して、終わったら消す
+    // 取り込み、次回以降の E2E でビルドが失敗する。OS の一時領域へ出して、終わったら消す
     const saved_dir = mkdtempSync(join(tmpdir(), 'gkill-mi-export-e2e-'))
     const saved = join(saved_dir, 'gkill_mi_export.html')
     writeFileSync(saved, html, 'utf-8')
     const saved_url = pathToFileURL(saved).href
 
-    // 約束は「通信をしない」。この要求は include_map: false なので出てよい先は1つも無い
+    // 守ることは「通信をしない」。この要求は include_map: false なので出てよい先は1つも無い
     const network_attempts: Array<string> = []
     await page.route(/^https?:\/\//, (route) => {
       network_attempts.push(route.request().url())
@@ -135,22 +135,22 @@ test.describe('mi HTML export', () => {
     await page.waitForSelector('#app > *', { timeout: 30000 })
 
     // 読み込み中のまま止まらないこと。
-    // 板ツリーを組む前に画面を描くと、サイドバーの各節が「チェック0個」を生成して
-    // 列が空になる。サイドバーの入れ物を v-if で消すと列が1本も作られず、ここが回り続ける
+    // ボードツリーを組む前に画面を描くと、サイドバーの各節が「チェック0個」を生成して
+    // 列が空になる。サイドバーの入れ物を v-if で消すと列が1本も作られず、ここの読み込み表示が終わらない
     const spinner = page.locator('.v-overlay .v-progress-circular').first()
     await expect(spinner, '読み込み中のまま止まっている').toBeHidden({ timeout: 30000 })
 
-    // mi として開けていること。板の見出しは mi の列にしか無いので、
-    // 印が落ちて rykv として開いたらここで落ちる
+    // mi として開けていること。ボードの見出しは mi の列にしか無いので、
+    // フラグが欠けて rykv として開いたらここで失敗する
     await expect(page.locator('.mi_view_wrap'), 'mi として開いていない').toBeAttached({ timeout: 30000 })
-    await expect(page.locator('.mi_board_column_title').first(), '板の見出しが出ていない')
+    await expect(page.locator('.mi_board_column_title').first(), 'ボードの見出しが出ていない')
       .toBeVisible({ timeout: 30000 })
 
     expect(page.url(), '出力 HTML が自分以外の URL へ移っている').toBe(saved_url)
     expect(page_errors, `出力 HTML で例外が出ている: ${page_errors.join(' / ')}`).toEqual([])
     expect(network_attempts, `出力 HTML が通信している: ${network_attempts.join(' / ')}`).toEqual([])
 
-    // 開いたままだとファイルを掴んだままになるので、先に離してから消す
+    // 開いたままだとファイルを使用中のままになるので、先に解放してから消す
     await page.goto('about:blank')
     rmSync(saved_dir, { recursive: true, force: true })
   })

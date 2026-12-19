@@ -8,11 +8,11 @@ import {
  * 旧形式（use_*フラグ入り）FindKyouQuery JSON の正規化。
  * localStorage の保存クエリと SW にキャッシュされた古い application_config 応答は
  * クライアント側にしか残らないため、parse 境界のこの変換が唯一の防波堤。
- * 旧キーが1つでもインスタンスへ混入すると deep_equals のキー数比較が崩れて
- * サイドバーの「機械的な再emitを同値比較で捨てる」ガードが永久に効かなくなる。
+ * 旧キーが1つでもインスタンスへ混入すると deep_equals のキー数比較が合わなくなって
+ * サイドバーの「機械的な再emitを値の比較で捨てる」ガードがずっと働かなくなる。
  */
 
-// 「キーごと消えていること」を表す番兵
+// 「キーごと消えていること」を表す判定用の特別な値
 const DELETED = Symbol('deleted')
 
 type ConversionCase = {
@@ -198,7 +198,7 @@ describe('normalize_legacy_find_kyou_query_json', () => {
         })
     })
 
-    describe('use_X=true の null/欠落値の物質化', () => {
+    describe('use_X=true の null/欠落値を [] などの値にする変換', () => {
         test('use_words=true で words / not_words が欠落していれば [] になる', () => {
             const { json } = normalize_legacy_find_kyou_query_json({ use_words: true, keywords: 'a' })
             expect(json.words).toEqual([])
@@ -231,7 +231,7 @@ describe('normalize_legacy_find_kyou_query_json', () => {
             expect(json.timeis_tags).toEqual([])
         })
 
-        test('use_period_of_time=true は week_of_days のみ [] を物質化し、start/end 秒には触らない', () => {
+        test('use_period_of_time=true は week_of_days だけ [] にし、start/end 秒には触らない', () => {
             const { json } = normalize_legacy_find_kyou_query_json({ use_period_of_time: true })
             expect(json.period_of_time_week_of_days).toEqual([])
             expect(json).not.toHaveProperty('period_of_time_start_time_second')
@@ -241,12 +241,12 @@ describe('normalize_legacy_find_kyou_query_json', () => {
         test.each([
             { name: 'null', overrides: { mi_board_name: null } },
             { name: '欠落', overrides: {} },
-        ])('use_mi_board_name=true で mi_board_name が $name なら "" になる（旧「空板名比較」の保存）', ({ overrides }) => {
+        ])('use_mi_board_name=true で mi_board_name が $name なら "" になる（旧「空ボード名比較」の保存）', ({ overrides }) => {
             const { json } = normalize_legacy_find_kyou_query_json({ use_mi_board_name: true, ...overrides })
             expect(json.mi_board_name).toBe('')
         })
 
-        test('nullable系グループ（use_map=true 等）は欠落値を物質化しない', () => {
+        test('nullable系グループ（use_map=true 等）は欠落値を埋めない', () => {
             const { json } = normalize_legacy_find_kyou_query_json({ use_map: true, use_calendar: true, use_playing: true })
             expect(json).not.toHaveProperty('map_latitude')
             expect(json).not.toHaveProperty('calendar_start_time')
@@ -254,8 +254,8 @@ describe('normalize_legacy_find_kyou_query_json', () => {
         })
     })
 
-    describe('旧キー名の改名（calendar_start_date → calendar_start_time）', () => {
-        test('use_* を持たない JSON でも改名される（use_* 移行済みの保存クエリ）', () => {
+    describe('旧キー名のリネーム（calendar_start_date → calendar_start_time）', () => {
+        test('use_* を持たない JSON でもリネームされる（use_* 移行済みの保存クエリ）', () => {
             const { json, was_legacy } = normalize_legacy_find_kyou_query_json({
                 calendar_start_date: '2026-01-01T00:00:00.000Z',
                 calendar_end_date: '2026-01-31T00:00:00.000Z',
@@ -270,8 +270,8 @@ describe('normalize_legacy_find_kyou_query_json', () => {
         })
 
         // 逆順にすると use_calendar=false が旧キー名の値を見つけられず、
-        // 「フィルタ未使用だったはずの期間が有効なまま復活する」形で静かに壊れる
-        test('改名は use_* 変換より先に走る', () => {
+        // 「フィルタ未使用だったはずの期間が有効なまま復活する」不具合が気づかないうちに起きる
+        test('リネームは use_* 変換より先に走る', () => {
             const { json } = normalize_legacy_find_kyou_query_json({
                 use_calendar: false,
                 calendar_start_date: '2026-01-01T00:00:00.000Z',
@@ -283,7 +283,7 @@ describe('normalize_legacy_find_kyou_query_json', () => {
             expect(json.calendar_end_time).toBeNull()
         })
 
-        test('新キーだけの JSON は旧形式として扱わない（冪等）', () => {
+        test('新キーだけの JSON は旧形式として扱わない（何度実行しても同じ結果になる）', () => {
             const already = { calendar_start_time: '2026-01-01T00:00:00.000Z', calendar_end_time: null }
             const { json, was_legacy } = normalize_legacy_find_kyou_query_json({ ...already })
             expect(was_legacy).toBe(false)
@@ -348,7 +348,7 @@ describe('normalize_legacy_find_kyou_query_json', () => {
         })
     })
 
-    describe('冪等性', () => {
+    describe('何度実行しても同じ結果になること', () => {
         test('2回通してもキー集合と値が同一になる', () => {
             const legacy = {
                 query_id: 'q1',
@@ -376,7 +376,7 @@ describe('normalize_legacy_find_kyou_query_json', () => {
         })
     })
 
-    describe('非レガシー入力の素通し', () => {
+    describe('非レガシー入力はそのまま通す', () => {
         test('was_legacy=false で同一参照が返る', () => {
             const modern = { query_id: 'q1', words: null, tags: [], reps: [], mi_board_name: null }
 
@@ -393,7 +393,7 @@ describe('normalize_legacy_find_kyou_query_json', () => {
         })
     })
 
-    test('入力オブジェクト自体は破壊しない', () => {
+    test('入力オブジェクト自体は書き換えない', () => {
         const legacy: Record<string, unknown> = { use_words: false, words: ['a'] }
 
         const { json } = normalize_legacy_find_kyou_query_json(legacy)

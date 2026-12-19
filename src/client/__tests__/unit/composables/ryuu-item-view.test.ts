@@ -1,13 +1,13 @@
 /**
  * useRyuuItemView（流の1項目）の検証。
  *
- * 1. 中継束の override。手書きで3件だけ並べていた頃は残り15件を落としていて、
+ * 1. 中継ハンドラ一式の override。手書きで3件だけ並べていた頃は残り15件が抜けていて、
  *    流に出ている Kyou は編集してもタグを足しても永久に古いままだった。
  * 2. タイトル一致条件の data_type 判定順。"mirekyou" は "mi" に前方一致するので
  *    MiReKyou を先に判定しないと、自分のタイトルを持たない MiReKyou のときに
  *    参照先の Mi のタイトルで検索してしまう。
- * 3. キーワードグループは words / not_words の非nullが有効の印。
- *    片側だけ非nullにすると parse_words_and_not_words の扱いが崩れるので、
+ * 3. キーワードグループは words / not_words が null でなければ有効。
+ *    片側だけ非nullにすると parse_words_and_not_words が正しく動かなくなるので、
  *    words を入れるときは not_words = [] も必ず入れる。
  * 4. 項目ごとに設定した検索条件のワードと状況。保存した条件の語は keywords にだけ入っているので、
  *    送る前に分けないと、エラーも出ずに条件なしで検索される。
@@ -22,7 +22,7 @@ vi.mock('@/i18n', () => ({
     i18n: { global: { t: (key: string) => key, locale: 'ja' } },
 }))
 
-// 引き直しの手順そのものは kyou-reload.test.ts が見る。ここでは呼ばれ方と結果の反映だけ見る
+// 再取得の手順そのものは kyou-reload.test.ts が見る。ここでは呼ばれ方と結果の反映だけ見る
 vi.mock('@/classes/kyou-reload', () => ({
     refresh_kyou: vi.fn(),
     refresh_kyou_in_list: vi.fn().mockResolvedValue(undefined),
@@ -102,7 +102,7 @@ function create_view(options: { target_kyou?: Kyou | null, editable?: boolean, f
     return { view: view, props: props, emitted: emitted, get_kyous: get_kyous, model_value: model_value }
 }
 
-/** ref に入れた Kyou はプロキシ越しに返るので、同一性は生の参照で見る */
+/** ref に入れた Kyou はプロキシ越しに返るので、同一性は元の参照で見る */
 function shown_kyou(view: ReturnType<typeof useRyuuItemView>): Kyou | null {
     return view.match_kyou.value ? toRaw(view.match_kyou.value) : null
 }
@@ -119,7 +119,7 @@ beforeEach(() => {
     refresh_kyou_mock.mockResolvedValue(null)
 })
 
-describe('中継束の override', () => {
+describe('中継ハンドラ一式の override', () => {
     test('同じ id の updated_kyou で表示中の Kyou が差し替わる', async () => {
         const { view, emitted } = create_view()
         view.match_kyou.value = make_kyou({ id: 'kyou-1' })
@@ -129,8 +129,8 @@ describe('中継束の override', () => {
         view.kyouViewRelayHandlers.updated_kyou(make_kyou({ id: 'kyou-1' }))
         await flush()
 
-        expect(refresh_kyou_mock, '引き直しが呼ばれていない').toHaveBeenCalledTimes(1)
-        expect(shown_kyou(view), '引き直した結果で差し替えていない（古いまま残る）').toBe(refreshed)
+        expect(refresh_kyou_mock, '再取得が呼ばれていない').toHaveBeenCalledTimes(1)
+        expect(shown_kyou(view), '取得し直した結果で差し替えていない（古いまま残る）').toBe(refreshed)
         expect(emitted.map((entry) => entry.event)).toContain('updated_kyou')
     })
 
@@ -142,11 +142,11 @@ describe('中継束の override', () => {
         view.kyouViewRelayHandlers.updated_kyou(make_kyou({ id: 'kyou-other' }))
         await flush()
 
-        expect(refresh_kyou_mock, '無関係な Kyou の更新で引き直している').not.toHaveBeenCalled()
+        expect(refresh_kyou_mock, '無関係な Kyou の更新で取得し直している').not.toHaveBeenCalled()
         expect(shown_kyou(view)).toBe(shown)
     })
 
-    test('requested_reload_kyou でも同じ id なら引き直す', async () => {
+    test('requested_reload_kyou でも同じ id なら取得し直す', async () => {
         const { view, emitted } = create_view()
         view.match_kyou.value = make_kyou({ id: 'kyou-1' })
         const refreshed = make_kyou({ id: 'kyou-1' })
@@ -159,7 +159,7 @@ describe('中継束の override', () => {
         expect(emitted.map((entry) => entry.event)).toContain('requested_reload_kyou')
     })
 
-    test('引き直しに失敗したら古い表示を残す', async () => {
+    test('再取得に失敗したら古い表示を残す', async () => {
         const { view } = create_view()
         const shown = make_kyou({ id: 'kyou-1' })
         view.match_kyou.value = shown
@@ -168,7 +168,7 @@ describe('中継束の override', () => {
         view.kyouViewRelayHandlers.updated_kyou(make_kyou({ id: 'kyou-1' }))
         await flush()
 
-        expect(shown_kyou(view), '半分だけ読めた状態や null で潰してはいけない').toBe(shown)
+        expect(shown_kyou(view), '半分だけ読めた状態や null で上書きしてはいけない').toBe(shown)
     })
 
     test('同じ id の deleted_kyou で表示が消えて「データなし」になる', async () => {
@@ -209,7 +209,7 @@ describe('タイトル一致条件の data_type 判定順', () => {
     })
 
     // "mirekyou_*" は "mi" にも前方一致する。mi を先に判定していると、
-    // 自分のタイトルを持たない MiReKyou で参照先 Mi のタイトルを拾ってしまう
+    // 自分のタイトルを持たない MiReKyou で参照先 Mi のタイトルを取ってしまう
     test.each([
         'mirekyou_create',
         'mirekyou_check',
@@ -255,9 +255,9 @@ describe('タイトル一致条件の data_type 判定順', () => {
 })
 
 describe('キーワードグループの null 規約', () => {
-    // words だけ非nullにすると片肺になり、parse_words_and_not_words の扱いが崩れる。
+    // words だけ非nullにすると片方だけが設定された状態になり、parse_words_and_not_words が正しく動かなくなる。
     // 「非nullの空配列 = 有効だが空指定」なので、not_words も明示的に [] を入れる
-    test('words を積むときは not_words = [] も一緒に入れる', async () => {
+    test('words を追加するときは not_words = [] も一緒に入れる', async () => {
         const target = make_kyou({ id: 'kmemo-1', data_type: 'kmemo', typed_kmemo: { content: 'メモ本文' } })
         const { view, get_kyous } = create_view({ target_kyou: target })
 
@@ -265,7 +265,7 @@ describe('キーワードグループの null 規約', () => {
 
         const query = get_kyous.mock.calls[0][0].query as FindKyouQuery
         expect(query.words).toEqual(['メモ本文'])
-        expect(query.not_words, 'not_words が null のままだとキーワードグループが片肺になる').toEqual([])
+        expect(query.not_words, 'not_words が null のままだとキーワードグループが片方だけが設定された状態になる').toEqual([])
     })
 
     test('条件を積まないときは両方 null のまま（フィルタ未使用）', async () => {

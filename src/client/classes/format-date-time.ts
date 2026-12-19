@@ -44,13 +44,13 @@ export function format_time_of_day(milli_second_of_day: number | null): string {
 /**
  * format_duration が「N日 N時間 N分」と「（N.NN時間）」の間に入れる区切り。
  * 以前はここに HTML の <br> をそのまま埋めていたが、表示側は {{ }} 補間なので
- * 剥がし忘れた画面ではタグが文字として見えていた（Dnoteの集計リスト・相関グラフ）。
- * 本物の改行にしてあるので、剥がし忘れても white-space が既定のままなら空白1個へ畳まれる。
+ * タグを取り除き忘れた画面ではタグが文字として見えていた（Dnoteの集計リスト・相関グラフ）。
+ * 本物の改行にしてあるので、取り除き忘れても white-space がデフォルトのままなら空白1個にまとめられる。
  * 改行として見せたい場所だけが white-space: pre-line で opt-in する。
  */
 export const DURATION_LINE_SEPARATOR = "\n"
 
-/** 集計値の文字列を1行に畳む。グラフのツールチップなど、改行が意味を持たない場所で使う */
+/** 集計値の文字列を1行にまとめる。グラフのツールチップなど、改行が意味を持たない場所で使う */
 export function to_single_line(text: string): string {
     return text.replaceAll(DURATION_LINE_SEPARATOR, " ")
 }

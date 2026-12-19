@@ -1,8 +1,8 @@
 /**
  * ページ用コンポーザブルの生成テスト。
  *
- * 以前は動的 import を try/catch で包み、import に失敗したコンポーザブルを黙ってスキップしていた
- * （「1本でも import できれば緑」）。依存の循環や壊れた import が起きても検出できない形だったので、
+ * 以前は動的 import を try/catch で包み、import に失敗したコンポーザブルをエラーを出さずにスキップしていた
+ * （「1本でも import できれば成功」）。依存の循環や失敗する import が起きても検出できない形だったので、
  * 4本を静的に import して、生成できることと返り値の形をそれぞれ固定する。
  * ページの実挙動は dashboard-page-reload.test.ts などの専用テストが見る。
  * useDashboardPage は vuetify の useTheme と router を引き込む（router は全ページ→CSS まで辿る）ので、
@@ -99,10 +99,10 @@ describe('Page Composables', () => {
 })
 
 describe('useLoginPage のログイン成功後の遷移', () => {
-  // 既定画面の Cookie は設定を取得したときにしか書かれない。そのブラウザで初めてログインしたときに
+  // デフォルト画面の Cookie は設定を取得したときにしか書かれない。そのブラウザで初めてログインしたときに
   // 設定を取らずに Cookie を読むと、設定に関係なく rykv へ飛ぶ（新しいアカウントとサンプルが
   // 記録ビューから始まらない。ADR-0423）。設定を取得してから Cookie を読むことを固定する
-  test('設定を取得して既定画面の Cookie を書いてから、その画面へ遷移する', async () => {
+  test('設定を取得してデフォルト画面の Cookie を書いてから、その画面へ遷移する', async () => {
     vi.useFakeTimers()
     try {
       let cookie_default_page = ''

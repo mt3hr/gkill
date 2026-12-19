@@ -6,9 +6,9 @@
  * ただし節の構成はもう対称ではない ―― mi 側からは状況(TimeIs)・時間帯・場所を外してあり、
  * それらのフィールドは保存も復元もされない（rykv 側には残っている）。
  *
- * rykv側と同じ不変条件に加えて、mi固有の仕様を固定する:
- * - 板名は全クリア（emits_default_query）と違って現在の列の板を保持せず、
- *   保存された条件の板名（mi_board_name。null=「すべて」）がそのまま勝つ
+ * rykv側と同じ条件に加えて、mi固有の仕様を固定する:
+ * - ボード名は全クリア（emits_default_query）と違って現在の列のボードを保持せず、
+ *   保存された条件のボード名（mi_board_name。null=「すべて」）がそのまま使われる
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -32,11 +32,11 @@ function make_saved_config_json(): Record<string, unknown> {
     const saved_query = new FindKyouQuery()
     saved_query.query_id = 'saved-query-id'
     saved_query.for_mi = true
-    // words 非null = キーワードフィルタ有効、mi_board_name 非null = 板絞り込みあり
+    // words 非null = キーワードフィルタ有効、mi_board_name 非null = ボード絞り込みあり
     saved_query.keywords = '買い物'
     saved_query.words = ['買い物']
     saved_query.not_words = []
-    saved_query.mi_board_name = '保存された板'
+    saved_query.mi_board_name = '保存されたボード'
     const config = new SavedFindQueryConfig()
     config.saved_mi_find_kyou_querys = [{ id: 'item-1', title: '今週のタスク', find_kyou_query: saved_query }]
     return config.to_json()
@@ -82,32 +82,32 @@ describe('miサイドバーの保存済み検索条件適用', () => {
         expect(applied.words, '非null=キーワードフィルタ有効').toEqual(['買い物'])
     })
 
-    test('板名は保存された条件が勝つ（全クリアの板名保持とは違う）', async () => {
+    test('ボード名は保存された条件を優先する（全クリアのボード名保持とは違う）', async () => {
         const { view, props, emitted } = createView(make_saved_config_json())
         const column_query = new FindKyouQuery()
         column_query.query_id = 'mi-column-1'
-        column_query.mi_board_name = '現在の板'
+        column_query.mi_board_name = '現在のボード'
         props.find_kyou_query = column_query
         await nextTick()
 
         await view.apply_saved_query(view.saved_find_querys.value[0])
 
         const applied = emitted[0].payload as FindKyouQuery
-        expect(applied.mi_board_name, '現在の列の板を保持してはいけない').toBe('保存された板')
+        expect(applied.mi_board_name, '現在の列のボードを保持してはいけない').toBe('保存されたボード')
     })
 
-    test('保存条件が「すべて」(mi_board_name=null)でも板列に適用でき、nullが勝つ', async () => {
+    test('保存条件が「すべて」(mi_board_name=null)でもボード列に適用でき、nullを優先する', async () => {
         const saved_query = new FindKyouQuery()
         saved_query.query_id = 'saved-all'
         saved_query.for_mi = true
-        // mi_board_name はコンストラクタ既定の null（=「すべて」）のまま
+        // mi_board_name はコンストラクタのデフォルト値の null（=「すべて」）のまま
         const config = new SavedFindQueryConfig()
-        config.saved_mi_find_kyou_querys = [{ id: 'item-all', title: 'すべての板', find_kyou_query: saved_query }]
+        config.saved_mi_find_kyou_querys = [{ id: 'item-all', title: 'すべてのボード', find_kyou_query: saved_query }]
 
         const { view, props, emitted } = createView(config.to_json())
         const column_query = new FindKyouQuery()
         column_query.query_id = 'mi-column-1'
-        column_query.mi_board_name = '現在の板'
+        column_query.mi_board_name = '現在のボード'
         props.find_kyou_query = column_query
         await nextTick()
 
@@ -129,7 +129,7 @@ describe('miサイドバーの保存済み検索条件適用', () => {
 
         const applied = emitted[0].payload as FindKyouQuery
         expect(applied).not.toBe(item.find_kyou_query)
-        applied.words?.push('汚染')
+        applied.words?.push('書き換え')
         expect(item.find_kyou_query.words).toEqual(['買い物'])
     })
 

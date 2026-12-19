@@ -23,7 +23,7 @@ import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
  * 直下の children しか見ておらず、ユーザーがそのノードをフォルダへ移動すると
  * 読み込みのたびにルート直下へ再生成されて重複していた。
  * mi_board_struct には編集UIが無かったので到達不能だったが、
- * 板構造の編集UIを足した時点で踏めるようになる
+ * ボード構造の編集UIを足した時点で、この問題が起きるようになる
  */
 function has_struct_node(root: FoldableStructModel | null | undefined, matches: (node: FoldableStructModel) => boolean): boolean {
     if (!root) {
@@ -85,7 +85,7 @@ export class ApplicationConfig {
 
     for_share_kyou: boolean
     // 「HTML で出力」したファイルの中で動いている。深い子（gps-log-map.vue など）には
-    // 出力モードの props が届かないので、for_share_kyou と同じ流儀で設定へ載せる
+    // 出力モードの props が届かないので、for_share_kyou と同じやり方で設定に入れる
     for_export_kyou: boolean
 
     clone(): ApplicationConfig {
@@ -104,7 +104,7 @@ export class ApplicationConfig {
         application_config.rep_type_struct = (JSON.parse(JSON.stringify(this.rep_type_struct)) as RepTypeStructElementData)
         // 編集ダイアログは cloned_application_config の構造を in-place で書き換える
         // (children.push / splice / move_struct_*)。参照コピーのままだと
-        // 実体まで到達してしまい、キャンセルしても編集が取り消せない
+        // 元のデータまで変更してしまい、キャンセルしても編集が取り消せない
         application_config.kftl_template_struct = (JSON.parse(JSON.stringify(this.kftl_template_struct)) as KFTLTemplateElementData)
         application_config.mi_board_struct = (JSON.parse(JSON.stringify(this.mi_board_struct)) as MiBoardStructElementData)
         application_config.dnote_json_data = this.dnote_json_data
@@ -244,7 +244,7 @@ export class ApplicationConfig {
 
         let not_found = collect_not_found(res.tag_names)
 
-        // TagStructは永続化されるので、ServiceWorkerがキャッシュした古い一覧に含まれる
+        // TagStructは保存されるので、ServiceWorkerがキャッシュした古い一覧に含まれる
         // 編集前のタグ名を書き込まないよう、追加するものがあるときだけサーバに問い直す
         if (not_found.size !== 0) {
             const reget_req = new GetAllTagNamesRequest()
@@ -310,10 +310,10 @@ export class ApplicationConfig {
 
         let not_found = collect_not_found(res.boards)
 
-        // MiBoardStructは永続化されるので、ServiceWorkerがキャッシュした古い一覧に含まれる
-        // 改名前の板名を書き込まないよう、追加するものがあるときだけサーバに問い直す。
-        // これが無いと「板名を直す前の名前」が毎回ツリーに足し直され、
-        // 削除しても復活する板になる（タグ版と同じ対策）
+        // MiBoardStructは保存されるので、ServiceWorkerがキャッシュした古い一覧に含まれる
+        // リネーム前のボード名を書き込まないよう、追加するものがあるときだけサーバに問い直す。
+        // これが無いと「ボード名を直す前の名前」が毎回ツリーに足し直され、
+        // 削除しても復活するボードになる（タグと同じ対策）
         if (not_found.size !== 0) {
             const reget_req = new GetMiBoardRequest()
             reget_req.force_reget = true
@@ -476,12 +476,12 @@ export class ApplicationConfig {
     }
 
     async append_no_tags(): Promise<Array<GkillError>> {
-        // key / tag_name はロケール非依存の番兵（Go 側 find_filter.go の NoTags と同値）。
+        // key / tag_name はロケール非依存の判定用の特別な値（Go 側 find_filter.go の NoTags と同値）。
         // ツリーがクリックで emit するのは key なので、表示名(name)だけを訳語にする（append_all_mi_board と同じ形）
         const no_tags_name = i18n.global.t('NO_TAGS_NAME')
         // 直下だけでなくツリー全体を探す。フォルダへ移動されていても重複生成しない。
-        // 設定画面で保存したツリーには、表示名が番兵のまま（"no tags"）残っている。
-        // 利用者が改名していないものだけ訳語へ置き換える
+        // 設定画面で保存したツリーには、表示名が判定用の特別な値のまま（"no tags"）残っている。
+        // 利用者がリネームしていないものだけ訳語へ置き換える
         const exist = has_struct_node(this.tag_struct, node => {
             const tag_node = node as TagStructElementData
             if (tag_node.tag_name !== "no tags") {
@@ -515,7 +515,7 @@ export class ApplicationConfig {
 
         if (!exist) {
             const board_struct = new MiBoardStructElementData()
-            // key/board_name はロケール非依存の番兵。ツリーがクリックで emit するのは key で、
+            // key/board_name はロケール非依存の判定用の特別な値。ツリーがクリックで emit するのは key で、
             // サイドバーはそれを MI_ALL_BOARD_KEY と比べて mi_board_name=null(=全件)へ戻す。
             // 表示名(name)だけが訳語
             board_struct.key = MI_ALL_BOARD_KEY
@@ -596,7 +596,7 @@ export class ApplicationConfig {
 // rep名の一覧を返します。呼び出し元が既に持っていればそれをそのまま使います。
 //
 // append_not_found_reps / _devices / _rep_types はどれも同じ一覧が要るので、
-// 個別に取ると get_all_rep_names が3回飛ぶ。
+// 個別に取ると get_all_rep_names が3回送られる。
 // append_not_found_infos がまとめて1回だけ取って各メソッドへ渡す。
 //
 // ApplicationConfig のメソッドにしないのは、この型と構造的に同じオブジェクト

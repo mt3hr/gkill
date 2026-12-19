@@ -10,7 +10,7 @@ import { KFTL_ASCII_MI_REKYOU_SPLITTER_TITLE, matches_exact, normalize_wave_dash
  * リポストタスクのブロックを閉じる行(「～～」)。
  *
  * ここから先は再びタスク化する対象のKyou側に戻るので、閉じたあとに書いたタグは対象に付く。
- * 兄弟のクラスをひとつもimportしない(ブロック内の行が先読みでこのクラスを使うため、
+ * 同じフォルダのほかのクラスをひとつもimportしない(ブロック内の行が先読みでこのクラスを使うため、
  * ここから逆にimportすると循環する)。
  */
 export class KFTLEndMiReKyouStatementLine extends KFTLStatementLine {

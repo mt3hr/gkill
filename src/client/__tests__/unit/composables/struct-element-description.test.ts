@@ -1,13 +1,13 @@
 /**
- * 設定ツリー（タグ / 記録保管場所 / 記録種別 / プロファイル / 板 / メモ帳テンプレート）の要素に
- * 利用者が書く「説明」（description。MCP へ渡す運用メモ）が、ダイアログの往復で落ちないことの検証。
+ * 設定ツリー（タグ / 記録保管場所 / 記録種別 / プロファイル / ボード / メモ帳テンプレート）の要素に
+ * 利用者が書く「説明」（description。MCP へ渡す運用メモ）が、ダイアログで編集して保存しても消えないことの検証。
  *
  * 要素編集ダイアログの apply() は既存ノードを in-place で直さず、`new XxxStructElementData()` に
- * 既知のフィールドだけを詰め直して id 一致で splice 差し替えする。ここに description を写し忘れると、
+ * 既知のフィールドだけを詰め直して id 一致で splice 差し替えする。ここに description をコピー忘れると、
  * 「適用」のたびに説明がエラーも警告も出ずに消える（ADR-0632）。読み込み・clone・D&D・保存は
- * JSON を丸ごと往復させるので落とさない ―― 落ちる唯一の箇所がこの詰め直しで、型では検出できない。
+ * JSON を丸ごと書き出して読み戻すので消えない ―― 消える可能性がある唯一の箇所がこの詰め直しで、型では検出できない。
  *
- * 板（MiBoard）は要素編集ダイアログ自体が新設で、update_mi_board_struct の splice と
+ * ボード（MiBoard）は要素編集ダイアログ自体が新設で、update_mi_board_struct の splice と
  * 「ルートは開かない」（walk は子しか差し替えないので、開けても適用が消える）をここで固定する。
  */
 import { describe, expect, test, vi } from 'vitest'
@@ -58,7 +58,7 @@ function emitted_payload(emitted: Emitted, event: string): Record<string, unknow
     return found.payload as Record<string, unknown>
 }
 
-// ── 要素編集: apply() が description を写すこと ──
+// ── 要素編集: apply() が description をコピーすること ──
 
 interface EditCase {
     name: string
@@ -98,7 +98,7 @@ const edit_cases: Array<EditCase> = [
         event: 'requested_update_device_struct',
     },
     {
-        name: '板',
+        name: 'ボード',
         identity_key: 'board_name',
         make: () => Object.assign(new MiBoardStructElementData(), { id: 'id-board', board_name: 'Inbox', name: 'Inbox', check_when_inited: true, description: '古い説明' }),
         use: (struct_obj, emits) => useEditMiBoardStructElementView({ props: { struct_obj } as never, emits: emits as never }),
@@ -124,7 +124,7 @@ describe.each(edit_cases)('要素編集 $name: apply() は description を詰め
         await view.apply()
 
         const updated = emitted_payload(emitted, event)
-        expect(updated.description, 'apply() が description を写していない').toBe('新しい説明')
+        expect(updated.description, 'apply() が description をコピーしていない').toBe('新しい説明')
         expect(updated.id).toBe(struct_obj.id)
         expect(updated[identity_key], '識別欄が失われている').toBe(struct_obj[identity_key])
     })
@@ -210,7 +210,7 @@ describe.each(add_cases)('要素追加 $name: description を載せ、reset で�
     })
 })
 
-// ── 板構造の編集: update_mi_board_struct の差し替えと、ルートは開かないこと ──
+// ── ボード構造の編集: update_mi_board_struct の差し替えと、ルートは開かないこと ──
 
 function make_board(id: string, children?: Array<MiBoardStructElementData>): MiBoardStructElementData {
     const board = new MiBoardStructElementData()
@@ -247,8 +247,8 @@ function create_mi_board_view(root: MiBoardStructElementData) {
     return { view, emitted }
 }
 
-describe('板構造の編集ダイアログ', () => {
-    test('update_mi_board_struct は id 一致の板だけを差し替え、並びは動かない', () => {
+describe('ボード構造の編集ダイアログ', () => {
+    test('update_mi_board_struct は id 一致のボードだけを差し替え、並びは動かない', () => {
         const { view } = create_mi_board_view(make_board('root', [make_board('Inbox'), make_board('Work'), make_board('Home')]))
         const updated = make_board('Work')
         updated.description = '仕事のタスク'
@@ -258,10 +258,10 @@ describe('板構造の編集ダイアログ', () => {
         const children = view.cloned_application_config.value.mi_board_struct.children ?? []
         expect(children.map(c => c.id)).toEqual(['Inbox', 'Work', 'Home'])
         expect(children[1].description).toBe('仕事のタスク')
-        expect(children[0].description, '無関係な板の説明が書き換わっている').toBe('')
+        expect(children[0].description, '無関係なボードの説明が書き換わっている').toBe('')
     })
 
-    test('show_edit_mi_board_struct_dialog は子の板ではダイアログを開き、ルートでは開かない', () => {
+    test('show_edit_mi_board_struct_dialog は子のボードではダイアログを開き、ルートでは開かない', () => {
         const { view } = create_mi_board_view(make_board('root', [make_board('Inbox')]))
         const show = vi.fn()
         view.edit_mi_board_struct_element_dialog.value = { show } as never
@@ -275,10 +275,10 @@ describe('板構造の編集ダイアログ', () => {
     })
 })
 
-// 板の要素編集は説明だけを変え、他の欄（識別子・子・フォルダ判定・初期化時チェック）は元のまま写す。
-// key と name は board_name から詰め直す（落とすとツリーの行ラベルと選択キーが壊れるが、
-// 説明の往復だけ見ていると緑のまま）。
-describe('板の要素編集: apply() は説明以外の欄を保つ', () => {
+// ボードの要素編集は説明だけを変え、他の欄（識別子・子・フォルダ判定・初期化時チェック）は元のままコピーする。
+// key と name は board_name から詰め直す（忘れるとツリーの行ラベルと選択キーが空になるが、
+// 説明が保たれることだけ見ているとテストは成功したまま）。
+describe('ボードの要素編集: apply() は説明以外の欄を保つ', () => {
     test('key / name は board_name、children / is_dir / check_when_inited は元の値、indeterminate は false', async () => {
         const child = Object.assign(new MiBoardStructElementData(), { id: 'id-child', board_name: 'Sub', name: 'Sub' })
         const struct_obj = Object.assign(new MiBoardStructElementData(), {
@@ -287,7 +287,7 @@ describe('板の要素編集: apply() は説明以外の欄を保つ', () => {
         })
         const emitted: Emitted = []
         const view = useEditMiBoardStructElementView({ props: { struct_obj } as never, emits: make_emits(emitted) as never })
-        expect(view.description.value, '古い保存データの undefined は空文字に倒す').toBe('')
+        expect(view.description.value, '古い保存データの undefined は空文字にする').toBe('')
 
         view.description.value = '仕事のタスク'
         await view.apply()
@@ -296,7 +296,7 @@ describe('板の要素編集: apply() は説明以外の欄を保つ', () => {
         expect(updated.key).toBe('Work')
         expect(updated.name).toBe('Work')
         expect(updated.board_name).toBe('Work')
-        expect(updated.children, '子を落としている').toEqual([child])
+        expect(updated.children, '子が消えている').toEqual([child])
         expect(updated.is_dir).toBe(true)
         expect(updated.check_when_inited).toBe(true)
         expect(updated.indeterminate).toBe(false)

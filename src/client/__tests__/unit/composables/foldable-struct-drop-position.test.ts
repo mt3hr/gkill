@@ -60,7 +60,7 @@ function create_view(struct_obj: FoldableStructModel, is_root: boolean = false) 
     return { view: useFoldableStruct({ props, emits }), emitted }
 }
 
-/** 見出し（top=100, 高さ30）と、その下に子孫の行を抱えた高い tr を作る */
+/** 見出し（top=100, 高さ30）と、その下に子孫の行を含んだ高い tr を作る */
 function make_row(): HTMLElement {
     const tr = document.createElement('tr')
     const td = document.createElement('td')
@@ -134,7 +134,7 @@ describe('線を出さない場所', () => {
         expect(tr.className).toBe('')
     })
 
-    test('掴んでいる行そのもの', () => {
+    test('ドラッグしている行そのもの', () => {
         const struct_obj = make_struct_obj('self', true)
         const { view } = create_view(struct_obj)
         const tr = make_row()

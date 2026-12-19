@@ -7,7 +7,7 @@
  * ここが gkill のオリジンのまま動くとセッションIDが読めてしまう。
  *
  * ヘッダの値そのものは Go のテスト（handle_file_serve_test.go / handle_zip_cache_file_serve_test.go）が拡張子ごとに固定している。
- * ここでは「実際のブラウザでその値がそう効くこと」を見る。
+ * ここでは「実際のブラウザでその値が意図どおりに働くこと」を見る。
  */
 import { test, expect } from '@playwright/test'
 import { checkGkillServer } from './check-server'

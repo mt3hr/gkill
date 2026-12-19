@@ -12,7 +12,7 @@ const dataType = "antigravity_turn"
 // appName はstderrログとKyouのCreateApp/UpdateAppに使うプラグイン名。
 const appName = "gkill_plugin_antigravity"
 
-// 走査で拾うファイルの種別。ファイル名だけで決める(scan.go の classifyFileName)。
+// スキャンで取り込むファイルの種別。ファイル名だけで決める(scan.go の classifyFileName)。
 const (
 	kindTranscript = "transcript" // brain/<会話ID>/.system_generated/logs/transcript_full.jsonl
 	kindSummaries  = "summaries"  // conversation_summaries.db
@@ -27,14 +27,14 @@ const (
 
 // transcript_full.jsonl のレコード種別。
 //
-// 実測した15種を役割で3つに分ける。知らない種別が増えても捨てないこと
-// (捨てるとログの形が変わった日に会話が静かに消える)。既定は「システム発の注記」扱いにする。
+// 実測した15種を役割で3つに分ける。未対応の種別が増えても捨てないこと
+// (捨てるとログの形が変わった日に、会話が気づかないうちに消える)。デフォルトは「システム発の注記」扱いにする。
 const (
 	stepUserInput       = "USER_INPUT"       // 人間の発言。source は USER_EXPLICIT
 	stepPlannerResponse = "PLANNER_RESPONSE" // モデルの発言。content / thinking / tool_calls
 )
 
-// Antigravity が人間の入力を包むブロックの名前（splitUserRequest が剥がす）。
+// Antigravity が人間の入力を囲むブロックの名前（splitUserRequest が取り除く）。
 const (
 	tagUserRequest        = "USER_REQUEST"
 	tagAdditionalMetadata = "ADDITIONAL_METADATA"
@@ -79,13 +79,13 @@ type stepRecord struct {
 	ToolCalls []toolCallRecord `json:"tool_calls"`
 	Model     string           `json:"model"`
 	Error     string           `json:"error"`
-	// ErrorCode は数値でも文字列でも来うるので生のまま受ける(型を決め打つと行ごと読めなくなる)。
+	// ErrorCode は数値でも文字列でも来うるので未加工のまま受ける(型を固定すると行ごと読めなくなる)。
 	ErrorCode json.RawMessage `json:"error_code"`
 	Media     []mediaRecord   `json:"media"`
 }
 
 // toolCallRecord は PLANNER_RESPONSE.tool_calls の1要素。
-// args は道具ごとに形が違うので生のまま受け、要約だけを作る。
+// args はツールごとに形が違うので未加工のまま受け、要約だけを作る。
 type toolCallRecord struct {
 	Name string          `json:"name"`
 	Args json.RawMessage `json:"args"`
@@ -115,14 +115,14 @@ type message struct {
 	ID             string `json:"id"`
 	Role           string `json:"role"`
 	ConversationID string `json:"conversation_id"`
-	// Title / Project は body_json に焼かない(conversation_summaries.db の更新で
+	// Title / Project は body_json に埋め込まない(conversation_summaries.db の更新で
 	// 全会話を読み直さずに済ませるため、kyou_cache の別カラムで持つ)。
 	Title   string `json:"-"`
 	Project string `json:"-"`
 	// StepIndex はこの単位の先頭レコードの step_index。Kyou ID の材料。
 	StepIndex int    `json:"step_index"`
 	Text      string `json:"text"`
-	// Preamble は人間の発言から剥がした前置き（設定の変更の通知）。
+	// Preamble は人間の発言から取り除いた前置き（設定の変更の通知）。
 	// 詳細画面では本文の後ろの折りたたみに出し、検索テキストには入れない
 	// （自動で付く定型文なので、入れると定型文の語で全発言に当たる）。
 	Preamble []string `json:"preamble,omitempty"`

@@ -15,7 +15,7 @@ export interface SubmitKFTLTextCreated {
 export class SubmitKFTLTextResponse extends GkillAPIResponse {
 
     // 実際に書いた記録。失敗したときは何も残らず空（commit は1つの SQLite トランザクション。ADR-0219）。
-    // 冪等キーで再送を畳んだときも実行していないので空
+    // 再送の重複を防ぐキーで再送をまとめたときも実行していないので空
     created: Array<SubmitKFTLTextCreated> | null = null
 
     constructor() {

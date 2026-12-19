@@ -15,19 +15,19 @@ import (
 // ハンドラは kick を投げて、即座に「今キャッシュにあるもの」を返す。
 //
 // gkillのハンドラ期限は「30秒以内なら良い」ではなく「数十ミリ秒で返れ」を意味する。
-//   - IsAlive の期限は5秒で、超えるとプロセスが殺される
+//   - IsAlive の期限は5秒で、超えるとプロセスが強制終了される
 //   - 一覧は find_kyous 1回のあとに行数ぶんの get_content_html が
 //     1本のスロットに並ぶので、3秒かかるハンドラでも4件目から順番待ちが破綻する
 //
 // 実データ（GB級・数千ファイル・数千万行）の初回構築は
-// 環境によって10秒〜2分かかる。同期でやると必ず殺される。
+// 環境によって10秒〜2分かかる。同期でやると必ず強制終了される。
 
 const (
 	// buildBatchFiles は1トランザクションで取り込むファイル数。
-	// 途中で殺されても、このぶんだけやり直せばよい。
+	// 途中で強制終了されても、このぶんだけやり直せばよい。
 	buildBatchFiles = 64
 
-	// foldBatchDays は1回の畳み直しで処理する日数。
+	// foldBatchDays は1回の再集計で処理する日数。
 	foldBatchDays = 2000
 
 	// builderIdleInterval は何も無くても様子を見に行く間隔。
@@ -75,10 +75,10 @@ func (b *builder) loop(pluginDir string, configOf func() pluginConfig) {
 	}
 }
 
-// runOnce は走査→取り込み→畳み直しを1周する。
+// runOnce はスキャン→取り込み→再集計を1周する。
 //
 // os.Stdout には絶対に書かない。あれはプロトコルのチャネルで、
-// 1行でも混ざるとJSONストリームが壊れる。ログは sdk.LogXxx（stderr + $GKILL_HOME/logs の gkill_log）に出す。
+// 1行でも混ざるとJSONストリームが正しく読めなくなる。ログは sdk.LogXxx（stderr + $GKILL_HOME/logs の gkill_log）に出す。
 // buildCacheFn は runOnce が呼ぶ本体。テストが差し替えて失敗経路（ERROR 行・完了の Info を出さない）を見る。
 var buildCacheFn = func(pluginDir string, config pluginConfig) error { return globalCache.build(pluginDir, config) }
 
@@ -94,8 +94,8 @@ func (b *builder) runOnce(pluginDir string, config pluginConfig) {
 
 // build はキャッシュを最新にする。
 func (c *cache) build(pluginDir string, config pluginConfig) error {
-	// 構築どうしだけを直列化する。読み取りは待たせない
-	// （初回構築は実データで数十秒かかるので、待たせるとハンドラが全部詰まる）。
+	// 構築どうしだけを1つずつ順に実行する。読み取りは待たせない
+	// （初回構築は実データで数十秒かかるので、待たせるとハンドラが全部待たされる）。
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
@@ -105,7 +105,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	if err := c.resetIfGenerationChanged(config.Timezone); err != nil {
 		return err
 	}
-	// データソースの採り方が変わったら全日を畳み直す（取り込み直しはしない）
+	// データソースの採り方が変わったら全日を再集計する（取り込み直しはしない）
 	if err := c.refoldAllIfFoldRuleChanged(config.foldRule()); err != nil {
 		return err
 	}
@@ -129,7 +129,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 		return err
 	}
 
-	// 取り込む指標が絞られていれば、対象外の接頭辞のエントリは読まない
+	// 取り込む指標が絞られていれば、対象外のプレフィックスのエントリは読まない
 	enabled := config.enabledMetrics()
 	targets := []sdk.SourceEntry{}
 	for _, entry := range sources.Entries() {
@@ -146,7 +146,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	c.setMeta("target_file_count", strconv.Itoa(len(targets)))
 	c.storeSourceProblems(sources.Problems())
 
-	// 世代の反映は取り込みより先。ここで積まれた dirty_day も同じ周回で畳み直す。
+	// 世代の反映は取り込みより先。ここで入れた dirty_day も同じ周回で再集計する。
 	if err := c.syncExports(sources.Exports()); err != nil {
 		return err
 	}
@@ -259,7 +259,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	return scanErr
 }
 
-// defsForPrefix は接頭辞に対応する定義のうち、有効なものだけを返す。
+// defsForPrefix はプレフィックスに対応する定義のうち、有効なものだけを返す。
 // enabled が空なら全部有効。
 func defsForPrefix(prefix string, enabled map[string]struct{}) []metricDef {
 	defs := metricsByPrefix[prefix]

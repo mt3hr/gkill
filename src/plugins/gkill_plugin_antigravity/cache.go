@@ -23,18 +23,18 @@ import (
 const cacheSchemaVersion = "2"
 
 // buildBatchFiles は1トランザクションで取り込むファイル数。
-// 途中で殺されても、このぶんだけやり直せばよい。
+// 途中で強制終了されても、このぶんだけやり直せばよい。
 const buildBatchFiles = 16
 
 // cache はキャッシュDBを持つ。プロセス内に1つ。
 //
 // ロックを3つに分けているのが要点。
 //   - mu は db の遅延初期化だけを守る
-//   - buildMu は構築どうしだけを直列化する
+//   - buildMu は構築どうしだけを1つずつ順に実行する
 //   - 読み取り(query.go)はどちらも取らない
 //
-// 兼用すると初回構築のあいだ find_kyous が全部詰まり、
-// gkill のデッドライン(IsAlive 5秒 / 呼び出し30秒)でプロセスが殺され続ける。
+// 兼用すると初回構築のあいだ find_kyous が全部待たされ、
+// gkill のデッドライン(IsAlive 5秒 / 呼び出し30秒)でプロセスが強制終了され続ける。
 // SQLite は WAL で開いてあり *sql.DB 自体も並行安全なので、
 // 構築中の読み取りは「そこまで取り込めたぶん」を返せばよい。
 type cache struct {
@@ -215,7 +215,7 @@ func (c *cache) getMeta(key string) string {
 	return value
 }
 
-// loadFileCache は前回の走査結果を返す。
+// loadFileCache は前回のスキャン結果を返す。
 func (c *cache) loadFileCache() (map[string]scannedFile, error) {
 	db := c.conn()
 	if db == nil {
@@ -240,7 +240,7 @@ func (c *cache) loadFileCache() (map[string]scannedFile, error) {
 
 // build はキャッシュを最新にする。ビルダ以外から呼ばないこと。
 func (c *cache) build(pluginDir string, config pluginConfig) error {
-	// 構築どうしだけを直列化する。読み取りは待たせない
+	// 構築どうしだけを1つずつ順に実行する。読み取りは待たせない
 	c.buildMu.Lock()
 	defer c.buildMu.Unlock()
 
@@ -249,7 +249,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 	}
 
 	// 応答の注記の見出し（「システム」「エラー」など）は言語で訳して body_json と search_text に
-	// 焼き込んでいるので、言語が変わったら全部作り直す。設定画面で言語を変えた次の構築でここを通る。
+	// 埋め込んでいるので、言語が変わったら全部作り直す。設定画面で言語を変えた次の構築でここを通る。
 	// Kyou ID は (会話ID, 役割, step_index) から作るので、作り直しても変わらない。
 	lang := languageOrOS(config.Language)
 	if err := c.resetIfLanguageChanged(lang); err != nil {
@@ -285,7 +285,7 @@ func (c *cache) build(pluginDir string, config pluginConfig) error {
 		}
 	}
 	c.setMeta("target_file_count", strconv.Itoa(len(transcripts)))
-	// 会話タイトルは、保管先の写し（元から消えた会話の行も残す）を先に、元を後に読む（後に読んだほうが勝つ）
+	// 会話タイトルは、保管先のコピー（元から消えた会話の行も残す）を先に、元を後に読む（後に読んだほうを優先する）
 	slices.SortStableFunc(summaries, func(a, b scannedFile) int {
 		return cmp.Compare(archiveOrder(source, a.Path), archiveOrder(source, b.Path))
 	})
@@ -354,10 +354,10 @@ func removedPaths(known map[string]scannedFile, current map[string]struct{}) []s
 // refreshConversationMeta は conversation_summaries.db を読み直して会話タイトルを更新する。
 //
 // 値が実際に変わった会話だけ kyou_cache を1文で更新する。
-// タイトルとプロジェクト名は search_text に焼き込んでいないので、取り込み直しは要らない。
+// タイトルとプロジェクト名は search_text に埋め込んでいないので、取り込み直しは要らない。
 // 読めなくても取り込みは続ける(Codex の session_index.jsonl と同じ任意扱い)。
-// prepareSources は取り込み元のログを保管先へ写し、元が消えたファイルは写しを読ませる（ADR-0324）。
-// 写せなかったことは警告に出すが、同じ理由を周回ごとに出し直さない（構築は検索のたびに走る）。
+// prepareSources は取り込み元のログを保管先へコピーし、元が消えたファイルはコピーを読ませる（ADR-0324）。
+// コピーできなかったことは警告に出すが、同じ理由を周回ごとに繰り返し出さない（構築は検索のたびに走る）。
 func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enabled bool) sdk.ExpandedSource {
 	prepared, report := sdk.PrepareSources(pluginDir, source, enabled, archiveRuleOf)
 	previousError := c.getMeta(sdk.ArchiveMetaError)
@@ -370,8 +370,8 @@ func (c *cache) prepareSources(pluginDir string, source sdk.ExpandedSource, enab
 	return prepared
 }
 
-// archiveRuleOf はファイルの写し方。会話の本文は追記だけ。会話タイトルの DB は稼働中の SQLite で、
-// 古い会話を消すと行も消えるので、行を写しへ合わせ込む（mergeConversationSummaries）。
+// archiveRuleOf はファイルのコピーのしかた。会話の本文は追記だけ。会話タイトルの DB は稼働中の SQLite で、
+// 古い会話を消すと行も消えるので、行をコピーへ反映する（mergeConversationSummaries）。
 func archiveRuleOf(filePath string) sdk.ArchiveRule {
 	switch classifyFileName(filePath) {
 	case kindTranscript:
@@ -382,7 +382,7 @@ func archiveRuleOf(filePath string) sdk.ArchiveRule {
 	return sdk.ArchiveRule{}
 }
 
-// archiveOrder は読む順。保管先の写しが先（0）、元が後（1）。
+// archiveOrder は読む順。保管先のコピーが先（0）、元が後（1）。
 func archiveOrder(source sdk.ExpandedSource, filePath string) int {
 	if source.InArchive(filePath) {
 		return 0
@@ -447,10 +447,10 @@ func (c *cache) refreshConversationMeta(summaries []scannedFile) error {
 	return nil
 }
 
-// removeFiles は消えたファイルをキャッシュから落とす。
+// removeFiles は消えたファイルをキャッシュから削除する。
 //
 // transcript が消えた会話の Kyou は、その会話を指す transcript が
-// ほかに1つも無くなったときだけ消す(同じ会話が2か所にあって勝ち負けが入れ替わったときに、
+// ほかに1つも無くなったときだけ消す(同じ会話が2か所にあって読む側が入れ替わったときに、
 // 入れ替えのあいだだけ記録が消えないようにするため)。
 func (c *cache) removeFiles(paths []string) error {
 	db := c.conn()
@@ -616,7 +616,7 @@ func insertKyou(tx *sql.Tx, built message) error {
 	return nil
 }
 
-// upsertFileCache は走査結果を控える。次回の差分判定に使う。
+// upsertFileCache はスキャン結果を保存する。次回の差分判定に使う。
 func upsertFileCache(tx *sql.Tx, file scannedFile, stepCount, kyouCount, dropped int64) error {
 	_, err := tx.Exec(`INSERT OR REPLACE INTO file_cache
   (path, mtime_unix, size, kind, conversation_id, step_count, kyou_count, dropped_lines, ingested_unix)
@@ -629,7 +629,7 @@ func upsertFileCache(tx *sql.Tx, file scannedFile, stepCount, kyouCount, dropped
 	return nil
 }
 
-// storeStrings は設定画面に出す文字列の一覧を cache_meta へ控える。
+// storeStrings は設定画面に出す文字列の一覧を cache_meta へ保存する。
 func (c *cache) storeStrings(key string, values []string) {
 	if len(values) == 0 {
 		c.setMeta(key, "")

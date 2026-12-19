@@ -17,7 +17,7 @@ import type { RudbeckiaPageDialogHostEmits } from './rudbeckia-page-dialog-host-
 import { useRudbeckiaPageDialogHost } from '@/classes/use-rudbeckia-page-dialog-host'
 
 // v-for なのでルートが複数ある。呼び出し側が渡してくる属性のうち
-// このホストが受け取らないものは行き場が無いので、素通しせず黙って捨てる
+// このホストが受け取らないものは渡す先が無いので、そのまま通さず、エラーも出さずに捨てる
 // （kftl-dialog-host.vue と同じ）
 defineOptions({ inheritAttrs: false })
 

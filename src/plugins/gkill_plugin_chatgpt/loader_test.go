@@ -6,7 +6,7 @@ import (
 )
 
 // decodeConversationArray はトップレベルの配列を要素ごとに読む。配列でない JSON・途中で切れた JSON・
-// 配列の後ろに続きがある JSON はエラーにする（黙って 0 件や途中までにしない）。
+// 配列の後ろに続きがある JSON はエラーにする（エラーを出さずに 0 件や途中までにしない）。
 func TestDecodeConversationArrayRejectsNonArrayAndTruncatedJSON(t *testing.T) {
 	cases := map[string]string{
 		"object instead of array": `{"not":"array"}`,

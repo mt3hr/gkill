@@ -16,7 +16,7 @@ export function useKyouCountCalendar(options: {
     const kyou_counter_calendar = ref<ComponentRef | null>(null)
 
     // 日付セルのクリックハンドラをまとめて外すためのもの。
-    // 張り直すたびに前回ぶんを abort する。
+    // 登録し直すたびに前回ぶんを abort する。
     let calendar_listener_abort: AbortController | null = null
 
     // ── State refs ──
@@ -38,7 +38,7 @@ export function useKyouCountCalendar(options: {
         is_calendar_view_enabled: () => props.enable_calendar_view,
         app_content_height: () => props.app_content_height,
         app_content_width: () => props.app_content_width,
-        // v-show で隠していた間に Vuetify が日付セルを作り直していることがあるので張り直す
+        // v-show で隠していた間に Vuetify が日付セルを作り直していることがあるので登録し直す
         on_show_count: () => nextTick(() => set_handler_on_calendar_date_texts()),
     })
     // 非表示中にkyousが変わったら立てて、表示時にupdate_eventsで追いつくためのフラグ
@@ -73,7 +73,7 @@ export function useKyouCountCalendar(options: {
     // 参照の入れ替えだけでなく件数の増減でも更新する。
     // 削除は use-rykv-view.ts の remove_kyou_from_list_by_id が splice で行うため、
     // 参照だけ見ていると Kyou を消してもカレンダーの件数バッジが更新されなかった。
-    // 非表示中(is_active=false)は集計しない。親はv-showで隠すだけなのでwatcherは生きており、
+    // 非表示中(is_active=false)は集計しない。親はv-showで隠すだけなのでwatcherは動き続けており、
     // 数十万件の検索のたびに見えないカレンダーへ全件集計していた
     watch([() => props.kyous, () => props.kyous.length], () => {
         if (!is_count_active.value) {
@@ -104,9 +104,9 @@ export function useKyouCountCalendar(options: {
         if (!props.kyous) {
             return
         }
-        // 走査は生の配列に対して行う。deepなref配下のリアクティブProxy越しに読むと
-        // 1要素ごとに track と toReactive が走り、要素ぶんのProxyを確保する(数十万件では効く)。
-        // これは watch のコールバック内で、読んだ値に依存を張る必要が無いので意味論も変わらない。
+        // スキャンは元の配列に対して行う。deepなref配下のリアクティブProxy越しに読むと
+        // 1要素ごとに track と toReactive が走り、要素ぶんのProxyを確保する(数十万件では影響が大きい)。
+        // これは watch のコールバック内で、読んだ値に依存を登録する必要が無いので結果も変わらない。
         const raw_kyous = toRaw(props.kyous)
         const date_event_map: Map<string, number> = new Map<string, number>()
         for (let i = 0; i < raw_kyous.length; i++) {
@@ -145,16 +145,16 @@ export function useKyouCountCalendar(options: {
         emits('requested_focus_time', moment(moment(date).format("yyyy-MM-DD") + " " + time.value).toDate())
     }
 
-    // カレンダーの日付セルにクリックハンドラを張り直す。
+    // カレンダーの日付セルにクリックハンドラを登録し直す。
     //
-    // 毎回新しい無名クロージャを渡すので addEventListener の重複排除が効かず、
-    // 張り直すたびにリスナーが積み上がっていた。Vuetify の .v-calendar-weekly__day は
+    // 毎回新しい無名クロージャを渡すので addEventListener の重複排除が働かず、
+    // 登録し直すたびにリスナーが増えていた。Vuetify の .v-calendar-weekly__day は
     // 6週×7日の固定グリッドで月移動してもDOMノードが再利用されるため確実に累積する。
     // しかも date が変わるのは月移動だけでなく、日付クリックでも変わる
     // (kyou-count-calendar.vue の @update:model-value) ので、
     // クリックのたびに1本増えて requested_focus_time が多重発火していた。
     //
-    // AbortController でまとめて外してから張り直す。
+    // AbortController でまとめて外してから登録し直す。
     function set_handler_on_calendar_date_texts(): void {
         calendar_listener_abort?.abort()
         calendar_listener_abort = new AbortController()

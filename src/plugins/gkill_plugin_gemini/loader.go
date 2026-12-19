@@ -17,17 +17,17 @@ import (
 // geminiProductMark は製品の判定に使う語。Takeout は製品名の中でここだけ訳さない。
 const geminiProductMark = "gemini"
 
-// geminiAppURLMark は会話 URL の目印。HTML 形式の判定にも使う。
+// geminiAppURLMark は会話 URL の判定に使う文字列。HTML 形式の判定にも使う。
 const geminiAppURLMark = "gemini.google.com/app/"
 
 // htmlSniffBytes は HTML 形式かどうかを見るために先頭から読む量。
 const htmlSniffBytes = 64 << 10
 
-// classifyEntries は走査で見つかったエントリを、読む JSON と設定画面に出す問題に分ける。
+// classifyEntries はスキャンで見つかったエントリを、読む JSON と設定画面に出す問題に分ける。
 //
 // JSON が Gemini のものかは中身で確かめるので（readActivityEntry）、ここでは拡張子で分けるだけ。
 // HTML は読まないが、**Gemini のアクティビティらしい HTML を見つけたら問題として出す**。
-// 黙って0件にすると「プラグインが壊れている」と読まれてしまう（ADR-0310 と同じ考え方）。
+// エラーを出さずに0件にすると「プラグインが正しく動いていない」と読まれてしまう（ADR-0310 と同じ考え方）。
 // 中身を見るのは、Takeout の "Gemini" フォルダに Gems と予定アクションの空 HTML が
 // 必ず入っていて（実物は中身が <div></div> だけ）、それで警告を出したくないため。
 // lang は問題の文言の言語。
@@ -63,11 +63,11 @@ func looksLikeGeminiActivityHTML(entry sdk.SourceEntry) bool {
 	return strings.Contains(string(head), geminiAppURLMark)
 }
 
-// loadExchanges はエントリのアクティビティを全部読み、1往復ずつに直して返す。
+// loadExchanges はエントリのアクティビティを全部読み、1回のやり取りずつに直して返す。
 //
-// 同じ往復が複数の書き出しに入っていたら、新しい書き出し（exportRanks の値が小さいほう）を残す。
+// 同じやり取りが複数の書き出しに入っていたら、新しい書き出し（exportRanks の値が小さいほう）を残す。
 // Takeout は同じフォルダに世代が並ぶのが普通で、Gemini のアクティビティは
-// 「その時点までの全履歴」が毎回まるごと入るため、放っておくと同じ往復が世代のぶんだけ並ぶ。
+// 「その時点までの全履歴」が毎回まるごと入るため、放っておくと同じやり取りが世代のぶんだけ並ぶ。
 //
 // lang は読めなかったときのエラー文の言語（設定画面に出る）。
 func loadExchanges(lang string, entries []sdk.SourceEntry, exportRanks map[string]int) ([]geminiExchange, error) {
@@ -76,11 +76,11 @@ func loadExchanges(lang string, entries []sdk.SourceEntry, exportRanks map[strin
 		rank     int
 	}
 	byKey := map[string]ranked{}
-	// ordinals は「同じ会話 ID・同じ時刻」の往復に書き出しの中で振る連番。
+	// ordinals は「同じ会話 ID・同じ時刻」のやり取りに書き出しの中で振る連番。
 	// 書き出しにはメッセージ ID が無いので、Kyou ID は (会話 ID, 時刻, 役割, 連番) から作る。
 	// 実物の書き出しでは (会話 ID, 時刻) は一意なので、ふつうは全部 0 になる。
 	// **連番は世代ごとに数える。** 全体で数えると、2つ目の書き出しを足しただけで
-	// 同じ往復に別の番号が付き、ID が総入れ替えになる。
+	// 同じやり取りに別の番号が付き、ID が総入れ替えになる。
 	ordinals := map[string]int{}
 	read := 0
 
@@ -90,7 +90,7 @@ func loadExchanges(lang string, entries []sdk.SourceEntry, exportRanks map[strin
 			return nil, err
 		}
 		if !isGemini {
-			// 別の製品のマイアクティビティ。問題ではないので黙って飛ばす。
+			// 別の製品のマイアクティビティ。問題ではないのでエラーを出さずに飛ばす。
 			continue
 		}
 		read++
@@ -109,7 +109,7 @@ func loadExchanges(lang string, entries []sdk.SourceEntry, exportRanks map[strin
 
 			key := exchange.ConvID + "\u0000" + exchange.TimeKey + "\u0000" + strconv.Itoa(exchange.Ordinal)
 			if previous, exist := byKey[key]; exist && previous.rank <= rank {
-				// 同じ往復が古い書き出しにもある。新しいほうを残す。
+				// 同じやり取りが古い書き出しにもある。新しいほうを残す。
 				continue
 			}
 			byKey[key] = ranked{exchange: exchange, rank: rank}
@@ -220,7 +220,7 @@ func containsGeminiMark(s string) bool {
 	return strings.Contains(strings.ToLower(s), geminiProductMark)
 }
 
-// exchangeOf は1レコードを1往復に直す。
+// exchangeOf は1レコードを1回のやり取りに直す。
 // プロンプトも返答も無いレコード（「アシスタント機能を使用」など）は捨てる。
 func exchangeOf(record *geminiActivity) (geminiExchange, bool) {
 	at, err := time.Parse(time.RFC3339Nano, record.Time)
@@ -246,7 +246,7 @@ func exchangeOf(record *geminiActivity) (geminiExchange, bool) {
 
 // promptOf は title からプロンプト本文を取り出す。
 //
-// title は "<接頭辞>: <プロンプト>" で、接頭辞はロケールで変わる（日本語は "送信したメッセージ: "）。
+// title は "<プレフィックス>: <プロンプト>" で、プレフィックスはロケールで変わる（日本語は "送信したメッセージ: "）。
 // 英語は "Prompted <プロンプト>" のようにコロンを使わない形もある。
 // どちらにも当たらない title（「アシスタント機能を使用」/ "Used Gemini Apps" など）は
 // プロンプトではないので空を返す —— ここを「title をそのままプロンプトにする」と、
@@ -256,7 +256,7 @@ func promptOf(title string) string {
 	if title == "" {
 		return ""
 	}
-	// "<接頭辞>: <本文>"。接頭辞が長すぎるものは、コロンを含む本文そのものとみなして採らない。
+	// "<プレフィックス>: <本文>"。プレフィックスが長すぎるものは、コロンを含む本文そのものとみなして採らない。
 	if index := strings.Index(title, ": "); index > 0 && len([]rune(title[:index])) <= maxTitlePrefixRunes {
 		return strings.TrimSpace(title[index+2:])
 	}
@@ -266,11 +266,11 @@ func promptOf(title string) string {
 	return ""
 }
 
-// maxTitlePrefixRunes は title の接頭辞として認める長さ。
+// maxTitlePrefixRunes は title のプレフィックスとして認める長さ。
 // これを超える位置のコロンは本文の一部とみなす。
 const maxTitlePrefixRunes = 24
 
-// cutPrefixFold は大小を無視した接頭辞の切り落とし。
+// cutPrefixFold は大小を無視したプレフィックスの切り落とし。
 func cutPrefixFold(s string, prefix string) (string, bool) {
 	if len(s) < len(prefix) {
 		return s, false

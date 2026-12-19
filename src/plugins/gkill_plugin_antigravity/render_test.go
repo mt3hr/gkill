@@ -42,7 +42,7 @@ func TestRenderMessageHTMLLabelsAndChips(t *testing.T) {
 	}
 }
 
-// 返事は最後のテキストが本文で、それより前は「作業の経過」へ畳む。
+// 返事は最後のテキストが本文で、それより前は「作業の経過」へまとめる。
 func TestSplitReplyTakesLastText(t *testing.T) {
 	items := []turnItem{
 		{Kind: itemNotice, Text: "注記"},
@@ -85,7 +85,7 @@ func TestRenderMessageHTMLEscapesAndFolds(t *testing.T) {
 	}
 }
 
-// 人間の吹き出しには依頼だけが出る。剥がした前置きは本文の後ろの折りたたみへ。
+// 人間の吹き出しには依頼だけが出る。取り除いた前置きは本文の後ろの折りたたみへ。
 func TestRenderMessageHTMLHumanShowsRequestOnly(t *testing.T) {
 	related := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	html := renderMessageHTML("ja", message{
@@ -102,14 +102,14 @@ func TestRenderMessageHTMLHumanShowsRequestOnly(t *testing.T) {
 	}
 	for _, unwanted := range []string{tagUserRequest, tagAdditionalMetadata, "current local time"} {
 		if strings.Contains(html, unwanted) {
-			t.Errorf("包みの跡が出ている: %q", unwanted)
+			t.Errorf("囲みのタグが出ている: %q", unwanted)
 		}
 	}
 	if !strings.Contains(html, "設定の変更") {
 		t.Errorf("前置きの折りたたみの見出しが無い: %s", html)
 	}
 	if !strings.Contains(html, "自動で付く定型文") {
-		t.Error("前置きの中身が落ちている")
+		t.Error("前置きの中身が抜けている")
 	}
 	// 折りたたみ（details）の中に入っていること。本文より後ろに出る
 	if strings.Index(html, "依頼の本文") > strings.Index(html, "自動で付く定型文") {

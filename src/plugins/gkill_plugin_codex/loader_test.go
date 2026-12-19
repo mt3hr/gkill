@@ -99,7 +99,7 @@ func TestThreadIDFromFileName(t *testing.T) {
 }
 
 func TestParseRolloutTakesIdentityFromFirstMetaOnly(t *testing.T) {
-	// これが最大の罠の回帰テスト。
+	// いちばん間違えやすい点の回帰テスト。
 	// サブエージェントのファイルには2つ目に「親の」session_meta が入っている。
 	// identity をマージすると自分が親にすり替わり、親子のKyouIDが衝突する。
 	parsed := mustParse(t, subAgentFixture())
@@ -116,7 +116,7 @@ func TestParseRolloutTakesIdentityFromFirstMetaOnly(t *testing.T) {
 	if parsed.Meta.AgentNickname != "Singer" || parsed.Meta.AgentPath != "/root/explore" {
 		t.Errorf("エージェント情報が取れていない: %+v", parsed.Meta)
 	}
-	// environment は逆に、1つ目が空で2つ目に入っているのでマージして拾う
+	// environment は逆に、1つ目が空で2つ目に入っているのでマージして取り込む
 	if parsed.Meta.Branch != "main" {
 		t.Errorf("Branch = %q, want main (2つ目の session_meta からマージするべき)", parsed.Meta.Branch)
 	}
@@ -138,7 +138,7 @@ func TestParseRolloutOldFormatWithoutSessionID(t *testing.T) {
 		t.Errorf("ParentThreadID = %q, want empty", parsed.Meta.ParentThreadID)
 	}
 	if len(itemsOfKind(parsed.Items, itemUser)) != 1 {
-		t.Error("古い版でも発言が読めるべき")
+		t.Error("古いバージョンでも発言が読めるべき")
 	}
 }
 
@@ -164,7 +164,7 @@ func TestParseRolloutSkipsToolResults(t *testing.T) {
 
 func TestParseRolloutUsesEventMsgLane(t *testing.T) {
 	// 会話は event_msg レーンだけを使う。
-	// response_item/message role=user には環境プリアンブルの注入が混ざる。
+	// response_item/message role=user には環境プリアンブルの自動挿入が混ざる。
 	parsed := mustParse(t, parentFixture())
 	users := itemsOfKind(parsed.Items, itemUser)
 	if len(users) != 2 {
@@ -208,7 +208,7 @@ func TestParseRolloutItemKinds(t *testing.T) {
 	}
 	for kind, count := range got {
 		if _, ok := want[kind]; !ok {
-			t.Errorf("知らない種別 %s が %d 件出ている", kind, count)
+			t.Errorf("未対応の種別 %s が %d 件出ている", kind, count)
 		}
 	}
 	if len(parsed.UnknownKinds) != 0 {
@@ -217,7 +217,7 @@ func TestParseRolloutItemKinds(t *testing.T) {
 }
 
 func TestParseRolloutSeqIsLineIndex(t *testing.T) {
-	// Seq は行番号。追記のみのログでは安定していて、ここが KyouID の土台になる。
+	// Seq は行番号。追記のみのログでは安定していて、ここが KyouID の元になる。
 	parsed := mustParse(t, parentFixture())
 	previous := int64(-1)
 	for _, item := range parsed.Items {
@@ -279,7 +279,7 @@ func TestStripIDEContext(t *testing.T) {
 			wantBody: "## My request for Codex: と書いてあるログの話をしています",
 		},
 		{
-			name:     "前置きの形が知らないもの(マーカーが無い)",
+			name:     "前置きの形が想定外のもの(マーカーが無い)",
 			input:    "# Context from my IDE setup:\n\n## Open tabs:\n- a.ts: src/a.ts\n",
 			wantBody: "# Context from my IDE setup:\n\n## Open tabs:\n- a.ts: src/a.ts\n",
 		},
@@ -322,7 +322,7 @@ func TestSummarizeFunctionCall(t *testing.T) {
 		{"agent_path", "spawn_agent", `{"agent_path":"/root/explore","prompt":"調べて"}`, "/root/explore"},
 		{"message", "send_message", `{"message":"終わりました"}`, "終わりました"},
 		{"JSONでない", "wait", `not json`, "not json"},
-		{"知らないキーだけ", "mystery", `{"zzz":1}`, `{"zzz":1}`},
+		{"未対応のキーだけ", "mystery", `{"zzz":1}`, `{"zzz":1}`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -334,14 +334,14 @@ func TestSummarizeFunctionCall(t *testing.T) {
 }
 
 func TestSummarizeApplyPatch(t *testing.T) {
-	// 生のまま切ると "*** Begin Patch" しか見えないので、対象ファイルを拾う
+	// そのまま切ると "*** Begin Patch" しか見えないので、対象ファイルを取り込む
 	input := "*** Begin Patch\n*** Update File: src/a.go\n@@\n-x\n+y\n*** Add File: src/b.ts\n+z\n*** End Patch"
 	got := summarizeCustomToolCall("apply_patch", input, "ja")
 	if got != "2ファイル: a.go, b.ts" {
 		t.Errorf("got %q", got)
 	}
 
-	// apply_patch でない custom_tool_call はそのまま1行に潰す
+	// apply_patch でない custom_tool_call はそのまま1行にまとめる
 	got = summarizeCustomToolCall("exec", "const r = await tools.shell_command({});\ntext(r)", "ja")
 	if !strings.HasPrefix(got, "const r = await") {
 		t.Errorf("got %q", got)
@@ -449,7 +449,7 @@ func TestScanSources(t *testing.T) {
 		t.Errorf("index = %d, want 1", byKind[kindIndex])
 	}
 	if byKind[kindOther] != 0 {
-		t.Errorf("対象外のファイルを拾っている: %d", byKind[kindOther])
+		t.Errorf("対象外のファイルを取り込んでいる: %d", byKind[kindOther])
 	}
 
 	// 新しい順(パス降順)に並ぶ。直近のデータが数秒で見えるようにするため
@@ -464,7 +464,7 @@ func TestScanSources(t *testing.T) {
 func TestParseRolloutReadsItemCompletedLane(t *testing.T) {
 	// 0.151 以降の Codex は会話を item_completed(UserMessage / AgentMessage / Reasoning)にしか書かず、
 	// 旧レーンの user_message は1行も出ない。ここを読まないと人間の発言が見つからず、
-	// セッション全体がツール呼び出しだけの1件の応答に溜まる。
+	// セッション全体がツール呼び出しだけの1件の応答にまとまってしまう。
 	parsed := mustParse(t, itemLaneFixture())
 
 	want := map[string]int{
@@ -489,7 +489,7 @@ func TestParseRolloutReadsItemCompletedLane(t *testing.T) {
 	}
 	for kind, count := range got {
 		if _, ok := want[kind]; !ok {
-			t.Errorf("知らない種別 %s が %d 件出ている(task_started の印は保存しない)", kind, count)
+			t.Errorf("未対応の種別 %s が %d 件出ている(task_started の区切りは保存しない)", kind, count)
 		}
 	}
 	if parsed.Dropped != 0 || len(parsed.UnknownKinds) != 0 {
@@ -498,16 +498,16 @@ func TestParseRolloutReadsItemCompletedLane(t *testing.T) {
 
 	users := itemsOfKind(parsed.Items, itemUser)
 	if users[0].Text != "画面を直してください。" {
-		t.Errorf("1つ目 = %q (IDEの前置きは剥がす)", users[0].Text)
+		t.Errorf("1つ目 = %q (IDEの前置きは取り除く)", users[0].Text)
 	}
 	if ide := decodeIDEContext(users[0].Extra); ide == nil || ide.ActiveFile != "app.go" {
 		t.Errorf("IDEの前置きが取れていない: %+v", ide)
 	}
 	if users[1].Text != "暗い配色でお願いします。" || users[1].Name != userKindQuestionReply {
-		t.Errorf("質問への回答 = %q / %q (包みと JSON を外して回答だけにし、印を付ける)", users[1].Text, users[1].Name)
+		t.Errorf("質問への回答 = %q / %q (囲みのタグと JSON を外して回答だけにし、回答だと分かる名前を付ける)", users[1].Text, users[1].Name)
 	}
 	if users[2].Text != "この画面を見てください。\n"+imageMarker("ja") {
-		t.Errorf("3つ目 = %q (ブラウザの前置きを剥がし、画像は印だけ残す)", users[2].Text)
+		t.Errorf("3つ目 = %q (ブラウザの前置きを取り除き、画像は「(画像)」の表示だけ残す)", users[2].Text)
 	}
 	if preamble := decodeIDEContext(users[2].Extra); preamble == nil || !strings.Contains(preamble.BrowserContext, "URL:") {
 		t.Errorf("ブラウザの前置きが取れていない: %+v", preamble)
@@ -554,7 +554,7 @@ func TestParseRolloutReadsItemCompletedLane(t *testing.T) {
 
 func TestParseRolloutDropsItemLaneInLegacyTurns(t *testing.T) {
 	// 旧レーンと新レーンが同じターンに並ぶと会話が二重になる。旧レーンが出たターンでは新レーンを捨てる。
-	// ファイル単位で選ぶと、旧版のセッションを新版で resume した後半(新レーンだけ)が消えるので、ターン単位で選ぶ。
+	// ファイル単位で選ぶと、旧バージョンのセッションを新バージョンで resume した後半(新レーンだけ)が消えるので、ターン単位で選ぶ。
 	const threadID = "00000000-0000-7000-8000-000000000005"
 	item := func(turn, body string) string {
 		return `{"timestamp":"2026-01-04T01:00:00.000Z","type":"event_msg","payload":{"type":"item_completed","thread_id":"` +
@@ -584,14 +584,14 @@ func TestParseRolloutDropsItemLaneInLegacyTurns(t *testing.T) {
 	if got := len(itemsOfKind(parsed.Items, itemAssistant)); got != 2 {
 		t.Errorf("返事が %d 件, want 2", got)
 	}
-	// 計画は旧版のころから新レーンにしか無いので、重複判定で捨てない
+	// 計画は旧バージョンのころから新レーンにしか無いので、重複判定で捨てない
 	if got := len(itemsOfKind(parsed.Items, itemPlan)); got != 1 {
 		t.Errorf("計画が %d 件, want 1", got)
 	}
 }
 
 func TestParseRolloutKeepsPlaceOfOversizeItemUserMessage(t *testing.T) {
-	// 上限を超えて落とした人間の発言は、新レーンでも場所だけは残す。
+	// 上限を超えて捨てた人間の発言は、新レーンでも場所だけは残す。
 	// 抜けると応答の境目がずれて ordinal が動き、KyouIDが変わってしまう。
 	const threadID = "00000000-0000-7000-8000-000000000006"
 	path := writeRollout(t, threadID,
@@ -606,12 +606,12 @@ func TestParseRolloutKeepsPlaceOfOversizeItemUserMessage(t *testing.T) {
 	}
 	users := itemsOfKind(parsed.Items, itemUser)
 	if len(users) != 1 || !strings.Contains(users[0].Text, "大きすぎる") {
-		t.Errorf("落とした発言の置き場所が無い: %+v", users)
+		t.Errorf("捨てた発言があったことを示す項目が無い: %+v", users)
 	}
 }
 
 func TestNormalizeUserTextLeavesUnknownShapes(t *testing.T) {
-	// 閉じタグが無い・似た名前の別タグは剥がさない(知らない形で本文を消さない)
+	// 閉じタグが無い・似た名前の別タグは取り除かない(想定外の形で本文を消さない)
 	for _, input := range []string{
 		"<send_user_message_question_reply>\n閉じていない回答",
 		"<in-app-browser-context-extra>\n別のタグ\n</in-app-browser-context-extra>\n本文",
@@ -664,9 +664,9 @@ func TestReadSessionIndex(t *testing.T) {
 		t.Errorf("親のスレッド名 = %q", titles[parentThreadID])
 	}
 	if titles[oldThreadID] != "古い版のスレッド" {
-		t.Errorf("古い版のスレッド名 = %q", titles[oldThreadID])
+		t.Errorf("古いバージョンのスレッド名 = %q", titles[oldThreadID])
 	}
-	// 実データでも6割ほどのセッションしか載っていない。存在しないIDが混ざっても落ちないこと
+	// 実データでも6割ほどのセッションしか載っていない。存在しないIDが混ざっても失敗しないこと
 	if len(titles) != 3 {
 		t.Errorf("件数 = %d, want 3", len(titles))
 	}

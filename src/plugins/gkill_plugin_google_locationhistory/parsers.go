@@ -66,8 +66,8 @@ type semanticSegmentEntry struct {
 
 // parseTimelineEdits は Timeline Edits.json を読む。
 //
-// 滞在地・移動区間の端点は既定では出さない（visit_points で有効にできる）。
-// 生の測位より桁違いに粗く、地図に混ぜると軌跡が読めなくなるため。
+// 滞在地・移動区間の端点はデフォルトでは出さない（visit_points で有効にできる）。
+// 元の位置情報より桁違いに精度が低く、地図に混ぜると軌跡が読めなくなるため。
 func parseTimelineEdits(entry sdk.SourceEntry) ([]rawPoint, error) {
 	body, err := readEntryAll(entry)
 	if err != nil {
@@ -160,7 +160,7 @@ func parseAndroidTimeline(entry sdk.SourceEntry) ([]rawPoint, error) {
 	if err != nil {
 		return nil, err
 	}
-	// トップレベルが配列の版と、オブジェクトで包んである版の両方がある
+	// トップレベルが配列の形式と、オブジェクトで包んである形式の両方がある
 	var entries []androidTimelineEntry
 	if err := json.Unmarshal(body, &entries); err != nil {
 		var wrapper struct {
@@ -219,7 +219,7 @@ func parseDegreePoint(value string) (int32, int32, bool) {
 // parseRecordsJSON は Records.json を読む。
 //
 // 数百MB〜1GBになることがあるので、全体を Unmarshal せず
-// locations 配列をトークンとして流し読みする。
+// locations 配列をトークンとして先頭から順に少しずつ読む。
 func parseRecordsJSON(entry sdk.SourceEntry) ([]rawPoint, error) {
 	file, err := entry.Open()
 	if err != nil {
@@ -249,7 +249,7 @@ func parseRecordsJSON(entry sdk.SourceEntry) ([]rawPoint, error) {
 	for decoder.More() {
 		var location recordsLocation
 		if err := decoder.Decode(&location); err != nil {
-			// 壊れた要素は飛ばす
+			// 正しくない要素は飛ばす
 			if errors.Is(err, io.EOF) {
 				break
 			}
@@ -294,7 +294,7 @@ func parseRecordsJSON(entry sdk.SourceEntry) ([]rawPoint, error) {
 			DeviceID:   deviceID,
 		})
 	}
-	// 1件ずつは出さない（Takeout の巨大な Records.json で行数ぶん積む）。要約だけ残す。
+	// 1件ずつは出さない（Takeout の巨大な Records.json で行数ぶんたまる）。要約だけ残す。
 	if skipped != 0 {
 		sdk.LogWarn("gkill_plugin_google_locationhistory: skipped %d broken records in %s", skipped, entry.Path)
 	}

@@ -11,7 +11,7 @@ export interface KFTLViewEmits {
     // 「終了」系は既存のTimeIsの更新なので updated_kyou
     (e: 'registered_kyou', kyou: Kyou): void
     (e: 'updated_kyou', kyou: Kyou): void
-    // 作ったKyouを1件も引き直せなかったときのフォールバック
+    // 作ったKyouを1件も取り直せなかったときのフォールバック
     (e: 'requested_reload_list'): void
     (e: 'saved_kyou_by_kftl', last_added_request_time: Date): void
 }

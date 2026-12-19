@@ -1,13 +1,13 @@
 'use strict'
 
-// 「HTML で出力」したファイルへ焼き込まれた JSON を、通信をしない GkillAPI へ流し込む。
+// 「HTML で出力」したファイルへ埋め込まれた JSON を、通信をしない GkillAPI に読み込ませる。
 //
-// 焼き込みは `<script type="application/json" id="gkill-export-data">` に入っていて、
+// 埋め込みは `<script type="application/json" id="gkill-export-data">` に入っていて、
 // サーバ（export_html_render.go）が1行を丸ごと置き換えて作る。
-// JSON.parse の結果はただのオブジェクトでメソッドが生えていないので、
+// JSON.parse の結果はただのオブジェクトでメソッドを持たないので、
 // hydrate_all でデータクラスへ詰め替える（日時のキーは Date に戻る）。
 //
-// **サーバへ取りに行くフォールバックを足してはいけない。** 読めないものは落として、
+// **サーバへ取りに行くフォールバックを足してはいけない。** 読めないものは除外して、
 // 画面側は「記録が含まれていません」を出して終わる。
 
 import { GkillAPIForExportedKyou } from '@/classes/api/gkill-api'
@@ -34,24 +34,24 @@ import { Tag } from '@/classes/datas/tag'
 import { Text } from '@/classes/datas/text'
 import { Notification } from '@/classes/datas/notification'
 
-/** 出力できる画面。焼き込みの印と、出力の要求に載せる値 */
+/** 出力できる画面。埋め込みデータのフラグと、出力の要求に載せる値 */
 export type ExportedScreen = 'rykv' | 'mi'
 
-/** 既定の画面。印が無い古い出力はこれとして読む */
+/** デフォルトの画面。フラグが無い古い出力はこれとして読む */
 export const exported_screen_default: ExportedScreen = 'rykv'
 
 function as_screen(value: unknown): ExportedScreen {
     return value === 'mi' ? 'mi' : exported_screen_default
 }
 
-/** 焼き込み JSON の形。欠けているキーは空として扱う（古い出力でも落ちない） */
+/** 埋め込み JSON の形。欠けているキーは空として扱う（古い出力でもエラーにならない） */
 export interface ExportedKyouPayload {
     schema_version: number
     /**
      * どの画面として出力したか。**出力ページがマウント先を選ぶのはこれ1つだけ**で、
      * ビューの中へモードのフラグを戻さない（ADR-0418 / ADR-0420）。
      *
-     * 知らない値と欠損は `rykv` へ寄せる。印を足す前の出力はこのキーを持たないので、
+     * 未定義の値と欠損は `rykv` として扱う。フラグを足す前の出力はこのキーを持たないので、
      * **これだけのために schema_version を上げる必要は無い**。
      */
     screen: ExportedScreen
@@ -62,7 +62,7 @@ export interface ExportedKyouPayload {
     with_sidebar: boolean
 }
 
-/** いま読める焼き込みの世代。サーバ側（export_html_render.go）と対 */
+/** いま読める埋め込みの形式のバージョン。サーバ側（export_html_render.go）と対 */
 export const exported_payload_schema_version = 1
 
 function as_record(value: unknown): Record<string, unknown> {
@@ -81,10 +81,10 @@ function as_string(value: unknown, fallback: string): string {
 }
 
 /**
- * 焼き込み JSON から「出力の説明」だけを読む。
+ * 埋め込み JSON から「出力の説明」だけを読む。
  *
- * `schema_version` が数値でなければ null を返す。ガワだけの template.html を直接開くと
- * 中身が `{}` なのでここに落ちる。
+ * `schema_version` が数値でなければ null を返す。データの入っていない template.html を直接開くと
+ * 中身が `{}` なのでここに来る。
  */
 export function parse_exported_payload(raw: unknown): ExportedKyouPayload | null {
     if (!raw || typeof raw !== 'object') {
@@ -106,10 +106,10 @@ export function parse_exported_payload(raw: unknown): ExportedKyouPayload | null
 }
 
 /**
- * 焼き込み JSON を GkillAPIForExportedKyou へ流し込み、そのインスタンスを返す。
+ * 埋め込み JSON を GkillAPIForExportedKyou に読み込ませ、そのインスタンスを返す。
  *
  * 列は `kyou_ids` の参照で持つ（列をまたいで同じ記録が出るのは普通で、
- * 列ごとに本体を持つと素直に膨らむ）。ここで ID から本体へ解決する。
+ * 列ごとに本体を持つとそのぶん大きくなる）。ここで ID から本体へ解決する。
  */
 export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
     const source = as_record(raw)
@@ -135,19 +135,19 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
     api.attached_timeis_kyous = hydrate_all(source.attached_timeis_kyous, () => new Kyou())
 
     // 設定（集計 Dnote の定義 dnote_json_data もここ）。
-    // google_map_api_key は焼き込まれていない（サーバが空へ潰す）
+    // google_map_api_key は埋め込まれていない（サーバが空にする）
     api.exported_application_config = hydrate(new ApplicationConfig(), source.application_config)
-    // 焼き込んだ設定は定義上「読み込み済み」。rykv の init() は
+    // 埋め込んだ設定は定義上「読み込み済み」。rykv の init() は
     // application_config.is_loaded の watch で起動するので、false のままだと
-    // 列が1本も作られず**読み込み中オーバーレイが消えない**（焼き込み側の値には頼らない）
+    // 列が1本も作られず**読み込み中オーバーレイが消えない**（埋め込み側の値には頼らない）
     api.exported_application_config.is_loaded = true
     api.exported_application_config.for_export_kyou = true
-    // 出力では列の「検索」は焼いた配列を読むだけなので、必ず初期検索を走らせる。
-    // 利用者の設定が false のまま焼かれると、init() が検索を1本も投げず
+    // 出力では列の「検索」は埋め込んだ配列を読むだけなので、必ず初期検索を実行する。
+    // 利用者の設定が false のまま埋め込まれると、init() が検索を1回も実行せず
     // **列の枠だけが出て中身が空のまま**になる（検索ボタンを押すまで気づけない）
     api.exported_application_config.rykv_hot_reload = true
 
-    // プラグインの本文。鍵は rep 名と Kyou の ID の対
+    // プラグインの本文。キーは rep 名と Kyou の ID の対
     api.plugin_html = new Map()
     const plugin_html = as_record(source.plugin_html)
     for (const key in plugin_html) {
@@ -157,13 +157,13 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
         }
     }
 
-    // メディア。鍵は build_media_url が組み立てた URL（クエリ込み）
+    // メディア。キーは build_media_url が組み立てた URL（クエリ込み）
     api.media = new Map()
     api.dropped_media = new Set()
     const media = as_record(source.media)
     for (const key in media) {
         const entry = as_record(media[key])
-        // 予算に収まらなかったもの。中身は無いが、鍵は残っている
+        // サイズの上限に収まらなかったもの。中身は無いが、キーは残っている
         if (entry.kind === 'dropped') {
             api.dropped_media.add(key)
             continue
@@ -185,12 +185,12 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
         try {
             api.idf_text_bytes.set(key, base64_to_bytes(entry.bytes_base64))
         } catch {
-            // 壊れた base64 は飛ばす。その記録の本文が出ないだけで、画面は出す
+            // 不正な base64 は読み飛ばす。その記録の本文が出ないだけで、画面は出す
         }
     }
 
-    // タグは焼き込みから**先に埋める**。遅延ロード（load_attached_tags）待ちのまま
-    // 絞り込むと、「まだ読んでいないので持っていない」と判定してタグ条件が全部落ちる
+    // タグは埋め込みから**先に埋める**。遅延ロード（load_attached_tags）待ちのまま
+    // 絞り込むと、「まだ読んでいないので持っていない」と判定してタグ条件で全部除外される
     const tags_by_target = new Map<string, Array<Tag>>()
     for (const tag of api.attached_tags) {
         const list = tags_by_target.get(tag.target_id)
@@ -207,17 +207,17 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
 
     // 出力先サイドバーの絞り込み。
     //
-    // **焼いた配列を起点に減らすことしかしない。** どんな条件を入れても、
-    // 焼かれていない記録が現れることはない（これが共有の境界線）。
+    // **埋め込んだ配列から減らすことしかしない。** どんな条件を入れても、
+    // 埋め込まれていない記録が現れることはない（これが共有する範囲の境界）。
     //
     // 判定は kyou-local-insert.ts の does_kyou_match_query をそのまま使う。
-    // これは find_filter.go の意味論の写しとして既にあるもので、
+    // これは find_filter.go と同じ判定をする処理として既にあるもので、
     // 出力のためにもう1つ書くと3実装目になってドリフトする。
     // ワード・TimeIs・地図・playing は見ない（Kyou 単体では判定できない条件。
     // can_decide_query_locally が同じ線引きを持っている）ので、
-    // それらを理由に記録が落ちることはない。
+    // それらを理由に記録が除外されることはない。
     api.narrow_column_kyous = (kyous, query, baked_query) => {
-        // 出力した時点の条件そのままなら、焼いた配列をそのまま返す。
+        // 出力した時点の条件そのままなら、埋め込んだ配列をそのまま返す。
         // 絞り込まないと、サーバが本文一致で入れた記録を
         // 「この条件では一致しない」と判定して**出力直後の画面が欠ける**
         if (deep_equals(query, baked_query)) {

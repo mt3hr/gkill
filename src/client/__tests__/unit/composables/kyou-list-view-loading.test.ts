@@ -1,7 +1,7 @@
 /**
  * useKyouListView のローディング表示状態のテスト。
  * 列のkeyはquery_idで安定化されており、再検索でコンポーネントがremountされない。
- * そのため set_loading(true) が has_loaded を倒さないと、検索開始時に空にされた
+ * そのため set_loading(true) が has_loaded を false にしないと、検索開始時に空にされた
  * リストが「読み込み中」ではなく「該当なし」と誤表示される。
  */
 import { describe, test, expect, vi } from 'vitest'
@@ -46,7 +46,7 @@ function createProps(): KyouListViewProps {
 }
 
 describe('useKyouListView loading state', () => {
-  test('set_loading(true)でhas_loadedが倒れ、set_loading(false)で立つ', () => {
+  test('set_loading(true)でhas_loadedがfalseになり、set_loading(false)でtrueになる', () => {
     const view = useKyouListView({ props: createProps(), emits: noop_emits })
 
     expect(view.has_loaded.value).toBe(false)

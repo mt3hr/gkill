@@ -32,8 +32,8 @@ import { useEditSavedFindQueryListDialog } from '@/classes/use-edit-saved-find-q
 import type { EditSavedFindQueryListDialogProps } from '@/pages/dialogs/edit-saved-find-query-list-dialog-props'
 import type { EditSavedFindQueryListDialogEmits } from '@/pages/dialogs/edit-saved-find-query-list-dialog-emits'
 
-// ApplicationConfig の実物は循環importを引き込むので、既定条件生成が触る枝だけの構造フェイクを使う。
-// rykv既定はカレンダー期間を持ち、mi既定は持たない（この差が query_type の分岐の目印になる）
+// ApplicationConfig の実物は循環importを引き込むので、デフォルト条件の生成で使う部分だけの構造を持つモックを使う。
+// rykvデフォルトはカレンダー期間を持ち、miデフォルトは持たない（この差が query_type の分岐を見分ける手がかりになる）
 function make_fake_application_config(): Record<string, unknown> {
     return {
         rep_struct: {
@@ -89,7 +89,7 @@ function item_ids(items: Array<SavedFindQueryItem>): Array<string> {
 }
 
 describe('add_item', () => {
-    test('rykv用の既定条件はMi向けではなく、期間（カレンダー）を持つ', async () => {
+    test('rykv用のデフォルト条件はMi向けではなく、期間（カレンダー）を持つ', async () => {
         const { view } = create_dialog('rykv')
         await view.show([])
 
@@ -99,21 +99,21 @@ describe('add_item', () => {
         const added = view.editing_items.value[0]
         expect(added.id).toBe('generated-uuid-1')
         expect(added.title).toBe('SAVED_FIND_QUERY_DEFAULT_NAME')
-        expect(added.find_kyou_query.for_mi, 'rykv用なのにMi向けの既定条件になっている').toBe(false)
-        expect(added.find_kyou_query.calendar_start_time, 'rykv既定期間がカレンダーへ反映されていない').not.toBeNull()
+        expect(added.find_kyou_query.for_mi, 'rykv用なのにMi向けのデフォルト条件になっている').toBe(false)
+        expect(added.find_kyou_query.calendar_start_time, 'rykvデフォルト期間がカレンダーへ反映されていない').not.toBeNull()
         expect(added.find_kyou_query.tags).toEqual(['旅行'])
     })
 
-    test('mi用の既定条件はMi向けで、期間を持たない', async () => {
+    test('mi用のデフォルト条件はMi向けで、期間を持たない', async () => {
         const { view } = create_dialog('mi')
         await view.show([])
 
         view.add_item()
 
         const added = view.editing_items.value[0]
-        expect(added.find_kyou_query.for_mi, 'mi用なのにMi向けの既定条件になっていない').toBe(true)
-        expect(added.find_kyou_query.calendar_start_time, 'mi既定にカレンダー期間は無い').toBeNull()
-        expect(added.find_kyou_query.reps, 'Mi既定は全repを対象にする').toEqual(['kmemo_dev_202601'])
+        expect(added.find_kyou_query.for_mi, 'mi用なのにMi向けのデフォルト条件になっていない').toBe(true)
+        expect(added.find_kyou_query.calendar_start_time, 'miデフォルトにカレンダー期間は無い').toBeNull()
+        expect(added.find_kyou_query.reps, 'Miデフォルトは全repを対象にする').toEqual(['kmemo_dev_202601'])
     })
 })
 
@@ -123,10 +123,10 @@ describe('move_item', () => {
         await view.show([make_item('a', 'A'), make_item('b', 'B'), make_item('c', 'C')])
 
         view.move_item(0, 'up')
-        expect(item_ids(view.editing_items.value), '先頭を上へで並びが壊れている').toEqual(['a', 'b', 'c'])
+        expect(item_ids(view.editing_items.value), '先頭を上へで並びが変わっている').toEqual(['a', 'b', 'c'])
 
         view.move_item(2, 'down')
-        expect(item_ids(view.editing_items.value), '末尾を下へで並びが壊れている').toEqual(['a', 'b', 'c'])
+        expect(item_ids(view.editing_items.value), '末尾を下へで並びが変わっている').toEqual(['a', 'b', 'c'])
     })
 
     test('隣と入れ替える', async () => {
@@ -177,7 +177,7 @@ describe('apply_edited_query', () => {
         expect(view.editing_items.value[0].find_kyou_query.query_id, '編集対象が無いのに書き込んでいる').toBe('query-a')
     })
 
-    test('範囲外の添字なら何もしない（落ちない）', async () => {
+    test('範囲外の添字なら何もしない（例外にならない）', async () => {
         const { view } = create_dialog('rykv')
         await view.show([make_item('a', 'A')])
 

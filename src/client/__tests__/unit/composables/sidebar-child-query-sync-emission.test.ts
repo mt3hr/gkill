@@ -2,11 +2,11 @@
  * サイドバー子クエリビューの「props同期ではemitしない」原則の検証。
  *
  * 列フォーカス切替でサイドバーが find_kyou_query を子へ同期したとき、
- * 子がそれを「ユーザーの条件変更」として emit すると、hot reload 既定ONの環境では
- * フォーカス切替のたびに実検索が発火し、飛行中の検索を abort して最初からやり直す
+ * 子がそれを「ユーザーの条件変更」として emit すると、hot reload デフォルトONの環境では
+ * フォーカス切替のたびに実検索が発火し、実行中の検索を abort して最初からやり直す
  * ループになる（2026-08-10 の rykv タブフリーズの発火源）。
  *
- * 固定する不変条件:
+ * 固定する条件:
  * - TimeIsQuery: props同期は is_by_user=true の request_update_checked_timeis_tags を出さない。
  *   同期は pre_uncheck_all=true の「置き換え」で、列をまたいでチェックが累積しない
  * - MapQuery: props同期は request_update_area を出さない（radiusウォッチャ経由の間接発火も含む）
@@ -118,7 +118,7 @@ describe('TimeIsQuery の props同期', () => {
 
         expect(find_tag_node(view.cloned_application_config.value, 'tagB').is_checked).toBe(true)
         expect(find_tag_node(view.cloned_application_config.value, 'tagA').is_checked,
-            '累積すると生成クエリが列クエリと一致せず、機械emitを値比較で吸収する安全網が破れる').toBe(false)
+            '累積すると生成クエリが列クエリと一致せず、機械的なemitを値の比較で無視できなくなる').toBe(false)
     })
 
     test('ユーザーのツリー操作(update_check_state)は is_by_user=true で emit される', async () => {
@@ -130,7 +130,7 @@ describe('TimeIsQuery の props同期', () => {
 
         await view.update_check_state(['tagA'], CheckState.checked)
 
-        expect(by_user_emissions(emitted), 'ユーザー操作の emit まで殺してはいけない').toHaveLength(1)
+        expect(by_user_emissions(emitted), 'ユーザー操作の emit まで止めてはいけない').toHaveLength(1)
     })
 })
 

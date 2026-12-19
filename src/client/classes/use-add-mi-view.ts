@@ -53,10 +53,10 @@ export function useAddMiView(options: {
         m.id = id.value
         return m
     })())
-    // APIが返した生の板名一覧。表示順は mi_board_names（設定順に並べ替えたcomputed）を使う
+    // APIが返したままのボード名一覧。表示順は mi_board_names（設定順に並べ替えたcomputed）を使う
     const mi_board_names_source: Ref<Array<string>> = ref(props.application_config.mi_default_board !== "" ? [props.application_config.mi_default_board] : [])
-    // 板の並び順は ApplicationConfig（設定の板構成の「上へ / 下へ」）が正。
-    // get_mi_board_list はマップ反復順で返すので、素で渡すと呼ぶたびに並びが変わる。
+    // ボードの並び順は ApplicationConfig（設定のボード構成の「上へ / 下へ」）に従う。
+    // get_mi_board_list はマップ反復順で返すので、そのまま渡すと呼ぶたびに並びが変わる。
     // watchではなくcomputedにしているのは、設定ダイアログでの並べ替えのような
     // deepな変更では watch(() => props.application_config, ...) が発火しないため
     const mi_board_names = computed(() => sort_mi_board_names_by_config_order(mi_board_names_source.value, props.application_config.mi_board_struct))
@@ -157,7 +157,7 @@ export function useAddMiView(options: {
     /**
      * 保存の本体。確認を挟むたびにここへ戻ってくる。
      *
-     * 確認は「タグ → 板名」の順に1つずつ出す（KFTLの do_submit と同じ）。
+     * 確認は「タグ → ボード名」の順に1つずつ出す（KFTLの do_submit と同じ）。
      * 確認ダイアログは非モーダルなので、確認中に入力を変えられる。
      * 再入のたびに Notification もタグ名も取り直すこと
      */
@@ -267,9 +267,9 @@ export function useAddMiView(options: {
                 }
             }
 
-            // 実在しない板名なら、保存する前に確認を取る。
-            // 板はサーバ側で検証されず「その名前のタスクが1件でもあること」で実体化するので、
-            // 打ち間違いがそのまま新しい板になってしまう。
+            // 実在しないボード名なら、保存する前に確認を取る。
+            // ボードはサーバ側で検証されず「その名前のタスクが1件でもあること」で存在することになるので、
+            // 打ち間違いがそのまま新しいボードになってしまう。
             // タグの確認を通した後に改めてここへ来る（確認は1つずつ順に出す）
             if (!skip_unknown_mi_board_check) {
                 const unknown_boards = confirm_unknown_mi_board.collect_unknown_mi_boards([mi_board_name.value])
@@ -289,7 +289,7 @@ export function useAddMiView(options: {
         confirm_unknown_tag.close_confirm()
     }
 
-    /** タグの確認を通した。次は板名の確認へ進む */
+    /** タグの確認を通した。次はボード名の確認へ進む */
     async function confirm_tag_save(): Promise<void> {
         confirm_unknown_tag.close_confirm()
         await do_save(true, false)
@@ -345,7 +345,7 @@ export function useAddMiView(options: {
 
             // 本体・タグ（・通知）を1つの tx に積んで commit_tx で確定する。commit は1つの SQLite
             // トランザクションなので「全部書くか、何も書かないか」になる。tx 中の add_* は応答に
-            // Kyou もタグも載せられない（一時リポジトリにしか無い）ので、実体は commit 後に引き直す
+            // Kyou もタグも載せられない（一時リポジトリにしか無い）ので、実体は commit 後に取り直す
             await delete_gkill_kyou_cache(new_mi.id)
             const messages = new Array<GkillMessage>()
             let added_tags = new Array<Tag>()
@@ -389,13 +389,13 @@ export function useAddMiView(options: {
             }
             record_added_tag_history(props.gkill_api, tag_names)
 
-            // タグは registered_kyou より必ず先に上げる（commit 済みなので順序が崩れることはない）。
+            // タグは registered_kyou より必ず先に emit する（commit 済みなので順序が崩れることはない）。
             // 先に registered_kyou を emit すると、タグで絞り込んだ列が空のタグ列を見て「一致しない」と判定し、
             // エラーも出ないまま行が現れない
             added_tags.forEach(added_tag => emits('registered_tag', added_tag))
 
-            // 追加した記録は列へ局所挿入されるので、リスト全体の引き直しは要求しない。
-            // Kyouが引けなかったときだけ、従来どおり引き直しへ落とす
+            // 追加した記録は列へ1件だけ挿入されるので、リスト全体の再取得は要求しない。
+            // Kyouを取得できなかったときだけ、従来どおり一覧を取り直す
             const added_kyou = await fetch_committed_kyou(props.gkill_api, new_mi.id)
             if (added_kyou) {
                 emits('registered_kyou', added_kyou)

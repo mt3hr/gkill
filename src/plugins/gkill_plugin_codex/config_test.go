@@ -43,7 +43,7 @@ func TestDefaultConfigRoundTrips(t *testing.T) {
 		}
 	}
 	if !strings.Contains(config.Patterns[1], sessionIndexFileName) {
-		t.Errorf("スレッド名の索引が既定に入っていない: %v", config.Patterns)
+		t.Errorf("スレッド名の索引がデフォルトに入っていない: %v", config.Patterns)
 	}
 }
 
@@ -84,11 +84,11 @@ func TestConfigOfFallsBackToDefaultPatterns(t *testing.T) {
 	}
 	config := configOf(pluginDir, nil)
 	if len(config.Patterns) == 0 {
-		t.Error("空指定のときに既定の場所へ倒れていない")
+		t.Error("空指定のときにデフォルトの場所になっていない")
 	}
 	for _, pattern := range config.Patterns {
 		if !strings.Contains(strings.ReplaceAll(pattern, `\`, "/"), ".codex") {
-			t.Errorf("既定が ~/.codex を指していない: %q", pattern)
+			t.Errorf("デフォルトが ~/.codex を指していない: %q", pattern)
 		}
 	}
 }
@@ -97,7 +97,7 @@ func TestParseSubagentMode(t *testing.T) {
 	if got := parseSubagentMode("own_kyou"); got != subagentModeOwnKyou {
 		t.Errorf("got %q", got)
 	}
-	// 知らない値は既定へ倒す
+	// 未対応の値はデフォルトとして扱う
 	for _, input := range []any{"", "fold", "しらない値", nil, 42} {
 		if got := parseSubagentMode(input); got != subagentModeFold {
 			t.Errorf("parseSubagentMode(%v) = %q, want %q", input, got, subagentModeFold)
@@ -134,7 +134,7 @@ func TestSplitSourceDirsForm(t *testing.T) {
 
 func TestManifestMatchesConstants(t *testing.T) {
 	// ディレクトリ名 / name / executable は全部同じでなければならない。
-	// Termux 側が pkill -KILL -f gkill_plugin_ で落とすので接頭辞も必須。
+	// Termux 側が pkill -KILL -f gkill_plugin_ で終了させるのでプレフィックスも必須。
 	var manifest struct {
 		ProtocolVersion string `json:"protocol_version"`
 		Name            string `json:"name"`
@@ -144,7 +144,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 		MinGkillVersion string `json:"min_gkill_version"`
 	}
 	if err := json.Unmarshal(manifestJSON, &manifest); err != nil {
-		t.Fatalf("manifest.json が壊れている: %v", err)
+		t.Fatalf("manifest.json を読めない: %v", err)
 	}
 	if manifest.ProtocolVersion != "1" {
 		t.Errorf("protocol_version = %q", manifest.ProtocolVersion)
@@ -153,7 +153,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 		t.Errorf("name=%q executable=%q, want %q", manifest.Name, manifest.Executable, appName)
 	}
 	if !strings.HasPrefix(manifest.Name, "gkill_plugin_") {
-		t.Errorf("name に gkill_plugin_ の接頭辞が無い: %q", manifest.Name)
+		t.Errorf("name に gkill_plugin_ のプレフィックスが無い: %q", manifest.Name)
 	}
 	if manifest.RepName != repName {
 		t.Errorf("rep_name = %q, want %q", manifest.RepName, repName)

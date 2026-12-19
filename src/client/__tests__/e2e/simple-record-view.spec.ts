@@ -25,8 +25,8 @@ async function openSimpleRecordView(page: Page): Promise<void> {
 }
 
 /**
- * サイドバーの節の見出し（キーワード・記録分類・タグ）のチェックを付ける。見出しは既定で3つとも外れていて、
- * 外れている節は入力欄・ツリーが隠れ、絞り込みにも効かない。check() は付いていれば何もしない
+ * サイドバーの節の見出し（キーワード・記録分類・タグ）のチェックを付ける。見出しはデフォルトで3つとも外れていて、
+ * 外れている節は入力欄・ツリーが隠れ、絞り込みにも使われない。check() は付いていれば何もしない
  */
 async function enableSection(page: Page, section: 'keywords' | 'rep_types' | 'tags'): Promise<void> {
   const checkbox = page.locator(`.simple_record_view_use_${section} input`)
@@ -46,7 +46,7 @@ async function searchByKeywords(page: Page, keywords: string): Promise<void> {
   await waitForColumnViewReady(page)
 }
 
-/** 詳細の設定画面の「表示」を選んで適用し、適用後の読み込み（再読み込みか既定の画面への移動）が終わるまで待つ */
+/** 詳細の設定画面の「表示」を選んで適用し、適用後の読み込み（再読み込みかデフォルトの画面への移動）が終わるまで待つ */
 async function applyDisplayMode(page: Page, dialog: Locator, label: 'シンプル表示' | '詳細表示'): Promise<void> {
   await dialog.locator('.application_config_display_mode').click()
   await page.locator('.v-overlay--active .v-list-item').filter({ hasText: label }).first().click()
@@ -70,8 +70,8 @@ test.describe('記録ビュー', () => {
     await openSimpleRecordView(page)
     await waitForKyouByText(page, label)
 
-    // 一覧の下の矢印（クリックされた時期までスクロール）は出さない。一覧が1本だけの記録ビューでは働く先が無い
-    await expect(page.locator('.v-main .mdi-reload').first(), '一覧の下の帯が出ていない').toBeVisible()
+    // 一覧の下の矢印（クリックされた時期までスクロール）は出さない。一覧が1本だけの記録ビューではスクロールさせる相手が無い
+    await expect(page.locator('.v-main .mdi-reload').first(), '一覧の下のバーが出ていない').toBeVisible()
     await expect(page.locator('.v-main').locator('.mdi-arrow-down, .mdi-arrow-right'), '一覧の下に矢印が出ている').toHaveCount(0)
 
     // 当たらない語で絞ると消え、空に戻すとまた出る
@@ -114,11 +114,11 @@ test.describe('記録ビュー', () => {
     await expect(calendarArea, 'カレンダーの欄が開かない').toBeVisible({ timeout: 30000 })
     // 「件数 / カレンダー」の切替はカレンダーが選ばれた状態で始まる（kyou-count-calendar.vue）
     const selected = calendarArea.locator('.kyou_count_calendar_mode_row .v-btn--active')
-    await expect(selected, '既定がカレンダー表示になっていない').toHaveText(/カレンダー/, { timeout: 15000 })
+    await expect(selected, 'デフォルトがカレンダー表示になっていない').toHaveText(/カレンダー/, { timeout: 15000 })
     await expect(calendarArea.locator('.kyou_count_calendar_counts'), 'カレンダー表示なのに件数の格子が見えている').toBeHidden()
   })
 
-  // 既定の画面は利用者ごとの設定で、ほかの spec と共有している。最後に rykv（詳細表示）へ戻して終える
+  // デフォルトの画面は利用者ごとの設定で、ほかの spec と共有している。最後に rykv（詳細表示）へ戻して終える
   test('設定画面で、シンプル表示と詳細表示を行き来できる', async ({ page }) => {
     // 新しいアカウント（E2E の利用者も）はシンプル表示で始まり、表示を変えずに「適用」すると今の画面を読み直すだけ。
     // 始まりの表示を揃えるため、先に詳細表示にしておく（ここでは移り先を見ない。前の試行で詳細表示のこともある）

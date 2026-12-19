@@ -37,7 +37,7 @@ var keepPayloadKinds = map[string]struct{}{
 
 // 中身を見るまでもなく捨ててよい外側の種別。
 //
-// compacted は圧縮前の履歴をまるごと抱えていて、拾うと会話が二重になる。
+// compacted は圧縮前の履歴をまるごと含んでいて、取り込むと会話が二重になる。
 // world_state は環境のスナップショット、inter_agent_communication_metadata は
 // フラグ1つしかない。token_usage_record はトークン数(event_msg/token_count と同じく要らない)。
 var skipOuterKinds = map[string]struct{}{
@@ -49,9 +49,9 @@ var skipOuterKinds = map[string]struct{}{
 
 // keepForBuild は行を保持するかどうかを先頭だけを見て決める。
 //
-// 判定できなかったものは「捨てる」ではなく「拾う」。
-// キー順や種別名が変わった日に会話が静かに消えるのを防ぐためで、
-// 劣化しても maxRecordBytes までしか持たないので上限は効いている。
+// 判定できなかったものは「捨てる」ではなく「取り込む」。
+// キー順や種別名が変わった日に、会話が気づかないうちに消えるのを防ぐためで、
+// 劣化しても maxRecordBytes までしか持たないので上限は守られる。
 func keepForBuild(h recordHead) bool {
 	switch h.Outer {
 	case "":
@@ -73,15 +73,15 @@ func keepForBuild(h recordHead) bool {
 	if _, skip := skipOuterKinds[h.Outer]; skip {
 		return false
 	}
-	// 知らない外側の種別。将来 Codex が増やしたものかもしれないので拾い、
-	// 何が来たかは UnknownKinds に控えて設定画面に出す。
+	// 未対応の外側の種別。将来 Codex が増やしたものかもしれないので取り込み、
+	// 何が来たかは UnknownKinds に記録して設定画面に出す。
 	return true
 }
 
 // skipCompletedItems は item_completed のうち、中身を見るまでもなく捨ててよい項目。
 //
 // 0.151 以降はツールの実行結果もここに載り、item_completed のバイトの大半を占める。
-// ツールの「呼び出し」は response_item 側(custom_tool_call / function_call)から拾っているので、
+// ツールの「呼び出し」は response_item 側(custom_tool_call / function_call)から取り込んでいるので、
 // これらは1バイトも要らない。
 var skipCompletedItems = map[string]struct{}{
 	"CommandExecution": {}, // aggregated_output にコマンドの出力を丸ごと持つ
@@ -89,10 +89,10 @@ var skipCompletedItems = map[string]struct{}{
 	"ImageView":        {},
 }
 
-// keepCompletedItem は item_completed の行を項目の種類で選ぶ。item_completed 以外は常に拾う。
+// keepCompletedItem は item_completed の行を項目の種類で選ぶ。item_completed 以外は常に取り込む。
 //
-// 判定できなかったもの(item.type や kind が先頭に無い、知らない種類)は拾う。
-// Extension は Web 検索だけを拾う。画像生成は1行に画像そのものを抱えていて 2MiB を超える。
+// 判定できなかったもの(item.type や kind が先頭に無い、未対応の種類)は取り込む。
+// Extension は Web 検索だけを取り込む。画像生成は1行に画像そのものが入っていて 2MiB を超える。
 func keepCompletedItem(h recordHead) bool {
 	if h.Kind() != outerEventMsg+"/item_completed" {
 		return true
@@ -106,7 +106,7 @@ func keepCompletedItem(h recordHead) bool {
 	return true
 }
 
-// rolloutMeta は1つのロールアウトファイルから分かるスレッドの素性。
+// rolloutMeta は1つのロールアウトファイルから分かるスレッドの情報。
 type rolloutMeta struct {
 	ThreadID       string
 	ParentThreadID string
@@ -129,11 +129,11 @@ type parsedRollout struct {
 }
 
 // parseRollout はロールアウトJSONLを1回のストリームで読み、
-// スレッドの素性と正規化した要素列を返す。
+// スレッドの情報と正規化した要素列を返す。
 //
 // session_meta が1つも無いファイルは Meta.ThreadID が空で返る(＝対象外)。
 //
-// lang は要素に焼き込む文言（通知・省略の印・質問の選択肢の印など）の言語。
+// lang は要素に埋め込む文言（通知・省略記号・質問の選択肢の記号など）の言語。
 // 要素の並び（seq・ordinal）と ID の材料は lang に依らない。
 func parseRollout(filePath string, lang string) (parsedRollout, error) {
 	result := parsedRollout{}
@@ -166,7 +166,7 @@ func parseRollout(filePath string, lang string) (parsedRollout, error) {
 
 		if dropped {
 			result.Dropped++
-			// 落としたのが人間の発言なら、必ず場所だけは残す。
+			// 捨てたのが人間の発言なら、必ず場所だけは残す。
 			// 抜けると応答の境目がずれて ordinal が動き、KyouIDが変わってしまう。
 			// 新レーンでは item.type まで見ないと人間の発言か分からない。
 			legacyUser := head.Kind() == outerEventMsg+"/user_message"
@@ -189,7 +189,7 @@ func parseRollout(filePath string, lang string) (parsedRollout, error) {
 
 		var envelope recordEnvelope
 		if err := json.Unmarshal(data, &envelope); err != nil {
-			// 壊れた行1つでファイルを諦めない
+			// 読めない行1つでファイルを諦めない
 			continue
 		}
 
@@ -209,7 +209,7 @@ func parseRollout(filePath string, lang string) (parsedRollout, error) {
 			if payload.TurnID != "" {
 				currentTurn = payload.TurnID
 			}
-			// モデルが変わったときだけ印を置く。fold が現在のモデルを追える
+			// モデルが変わったときだけ要素を1つ入れる。fold が現在のモデルを追える
 			if payload.Model != "" && payload.Model != currentModel {
 				currentModel = payload.Model
 				result.Items = append(result.Items, threadItem{
@@ -258,8 +258,8 @@ func parseRollout(filePath string, lang string) (parsedRollout, error) {
 
 // dropItemLaneInLegacyTurns は、旧レーンの会話が出たターンから新レーンの会話を除く。
 //
-// 0.151 以降は新レーンにしか書かれないので、ふだんは何も落とさない。
-// 両方を書く版が挟まっていたときや、旧版のセッションを新版で resume したファイルでも、
+// 0.151 以降は新レーンにしか書かれないので、ふだんは何も捨てない。
+// 両方を書くバージョンが挟まっていたときや、旧バージョンのセッションを新バージョンで resume したファイルでも、
 // ターンごとに片方だけを使えば会話が二重にならない。ファイル単位で選ぶと resume した後半が消える。
 // 新レーンの項目の RefID には item_completed の turn_id が入っている。
 func dropItemLaneInLegacyTurns(items []threadItem, legacyTurns map[string]struct{}) []threadItem {
@@ -278,7 +278,7 @@ func dropItemLaneInLegacyTurns(items []threadItem, legacyTurns map[string]struct
 	return kept
 }
 
-// applySessionMeta は session_meta を素性へ反映する。
+// applySessionMeta は session_meta をスレッドの情報へ反映する。
 //
 // identity(ID・出自・親)は1回目のものだけを使う。
 // サブエージェントのファイルは2つ目に「親の」session_meta を持っているので、
@@ -313,7 +313,7 @@ func applySessionMeta(meta *rolloutMeta, raw json.RawMessage, isFirst bool) {
 				meta.AgentNickname = spawn.AgentNickname
 			}
 		}
-		// 古い版には thread_source も parent_thread_id も無い。
+		// 古いバージョンには thread_source も parent_thread_id も無い。
 		// session_id が自分と違うならそれが親を指している
 		if meta.ParentThreadID == "" && payload.SessionID != "" && payload.SessionID != payload.ID {
 			meta.ParentThreadID = payload.SessionID
@@ -555,7 +555,7 @@ func itemFromPayload(envelope recordEnvelope, seq int64, cwd string, lang string
 // itemFromCompleted は item_completed の項目を正規化した1要素にする。
 //
 // 0.151 以降の Codex は会話をここにしか書かない(旧レーンの user_message などは出ない)。
-// 計画(Plan)だけは旧版のころからここに載っていたので、旧レーンとの重複判定の対象にしない。
+// 計画(Plan)だけは旧バージョンのころからここに載っていたので、旧レーンとの重複判定の対象にしない。
 // 新レーンの項目の RefID には turn_id を入れる(重複判定に使う)。
 // コンテキスト圧縮の通知文（RECORD_CONTEXT_COMPACTED）は旧レーンと新レーンで揃える。
 func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string, lang string) (threadItem, bool) {
@@ -654,7 +654,7 @@ func itemFromCompleted(base threadItem, payload itemCompletedPayload, cwd string
 	return base, false
 }
 
-// imageMarker は発言に添付された画像の置き場所の印。画像そのものは持たない。
+// imageMarker は発言に添付された画像があったことを示す文字列。画像そのものは持たない。
 func imageMarker(lang string) string { return tr(lang, "RECORD_IMAGE") }
 
 // joinContentText は UserMessage / AgentMessage の本文の片を1つの文字列にする。
@@ -697,10 +697,10 @@ const (
 	browserContextTag = "in-app-browser-context"
 )
 
-// normalizeUserText は発言から前置きと包みを剥がす。
+// normalizeUserText は発言から前置きと囲みのタグを取り除く。
 //
 // rykv は一覧の行に詳細HTMLをそのまま描くので、前置きを本文に残すとどの行も定型文で埋まる。
-// 剥がした前置きは詳細ビューの折りたたみへ入れる。
+// 取り除いた前置きは詳細ビューの折りたたみへ入れる。
 func normalizeUserText(raw string, lang string) (body string, preamble *ideContext, isReply bool) {
 	body = raw
 	if inner, rest, ok := stripWrapperTag(body, questionReplyTag); ok {
@@ -727,11 +727,11 @@ func normalizeUserText(raw string, lang string) (body string, preamble *ideConte
 	return body, preamble, isReply
 }
 
-// answersOfQuestionReply は質問への回答の包みの中身を、人が読む回答文にする。
+// answersOfQuestionReply は質問への回答を囲むタグの中身を、人が読む回答文にする。
 //
 // 中身は [{"questionItemId", "question", "answer"}] の JSON 配列。設問は直前の返事に出ているので、
 // 設問が1つなら回答だけを本文にする。複数なら「設問 → 回答」を並べる。
-// JSON でない・回答が1つも無いときは、中身をそのまま返す(知らない形で本文を消さない)。
+// JSON でない・回答が1つも無いときは、中身をそのまま返す(想定外の形で本文を消さない)。
 func answersOfQuestionReply(inner string, lang string) string {
 	var replies []struct {
 		Question string          `json:"question"`
@@ -775,7 +775,7 @@ func answerTextOf(raw json.RawMessage, lang string) string {
 }
 
 // stripWrapperTag は <name>…</name> で始まる発言から、タグの中身と後ろの残りを取り出す。
-// 閉じタグが無いなど知らない形なら ok=false で、何も剥がさない。
+// 閉じタグが無いなど想定外の形なら ok=false で、何も取り除かない。
 func stripWrapperTag(msg, name string) (inner string, rest string, ok bool) {
 	trimmed := strings.TrimLeft(msg, " \t\r\n")
 	open := "<" + name
@@ -799,7 +799,7 @@ func stripWrapperTag(msg, name string) (inner string, rest string, ok bool) {
 
 // formatQuestions は request_user_input の引数を、人が読む質問文にする。
 // 形が分からなければ空を返す(呼び出し側はふつうのツール呼び出しとして扱う)。
-// 選択肢の印（日本語は「・」）は lang で書く。
+// 選択肢の記号（日本語は「・」）は lang で書く。
 func formatQuestions(arguments string, lang string) string {
 	var args struct {
 		Questions []struct {
@@ -879,7 +879,7 @@ const (
 	ideTabsMarker    = "## Open tabs:"
 )
 
-// stripIDEContext は VSCode拡張が付ける前置きを本文から剥がす。
+// stripIDEContext は VSCode拡張が付ける前置きを本文から取り除く。
 //
 // 実データでは6割ほどにこれが付いている。
 // rykv は一覧の行に詳細HTMLをそのまま描くので、前置きを本文の先頭に残すと
@@ -893,7 +893,7 @@ func stripIDEContext(msg string) (string, *ideContext) {
 	}
 	markerAt := strings.Index(msg, ideRequestMarker)
 	if markerAt < 0 {
-		// 知らない形。捨てずにそのまま返す
+		// 想定外の形。捨てずにそのまま返す
 		return msg, nil
 	}
 
@@ -933,8 +933,8 @@ var toolSummaryFields = []string{
 	"plan", "text", "chars", "name", "skill", "args",
 }
 
-// summarizeFunctionCall は function_call の引数を1行に潰す。
-// arguments は JSON を文字列にしたものなので、もう一段デコードが要る。
+// summarizeFunctionCall は function_call の引数を1行にまとめる。
+// arguments は JSON を文字列にしたものなので、もう1回デコードが要る。
 // ツール名は呼び出し側が別に表示するので、ここでは要約に含めない。
 func summarizeFunctionCall(_ string, arguments string) string {
 	var object map[string]any
@@ -947,8 +947,8 @@ func summarizeFunctionCall(_ string, arguments string) string {
 	return truncateRunes(oneLine(arguments), maxToolSummaryRunes)
 }
 
-// summarizeCustomToolCall は custom_tool_call の入力を1行に潰す。
-// input は JSON ではなく生の文字列(スクリプトやパッチ)。
+// summarizeCustomToolCall は custom_tool_call の入力を1行にまとめる。
+// input は JSON ではなく加工前の文字列(スクリプトやパッチ)。
 func summarizeCustomToolCall(name, input string, lang string) string {
 	if name == "apply_patch" {
 		if summary := summarizeApplyPatch(input, lang); summary != "" {
@@ -959,10 +959,10 @@ func summarizeCustomToolCall(name, input string, lang string) string {
 }
 
 // summarizeApplyPatch は apply_patch の本文からファイル一覧を作る。
-// 生のまま切ると "*** Begin Patch" しか見えないので、対象ファイルを拾う。
+// そのまま切ると "*** Begin Patch" しか見えないので、対象ファイルを取り込む。
 // 件数の書き方は lang で訳す。
 func summarizeApplyPatch(input string, lang string) string {
-	// 対象ファイルの行の印（更新・追加・削除）。互いに前方一致しないので、どれに当たるかは順に依らない
+	// 対象ファイルの行の先頭の文字列（更新・追加・削除）。互いに前方一致しないので、どれに当たるかは順に依らない
 	markers := []string{"*** Update File: ", "*** Add File: ", "*** Delete File: "}
 	var files []string
 	for line := range strings.SplitSeq(input, "\n") {
@@ -1007,7 +1007,7 @@ func pickSummaryField(object map[string]any) string {
 }
 
 // patchFilesOf は changes(旧レーンの patch_apply_end、新レーンの FileChange)を
-// 「変更したファイル一覧」に潰す。
+// 「変更したファイル一覧」にまとめる。
 //
 // unified diff も新しいファイルの本文も保存しない。実データでは changes のJSONが中央値で十数KB・最大で数十KBあり、
 // 日記として要るのは「どのファイルを触ったか」だけ。
@@ -1098,7 +1098,7 @@ func relativizePath(absolute, cwd string) string {
 	return normalized
 }
 
-// oneLine は改行とタブを空白に潰し、連続する空白を1つにする。
+// oneLine は改行とタブを空白に変え、連続する空白を1つにする。
 func oneLine(s string) string {
 	replaced := strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ", "\t", " ").Replace(s)
 	return strings.Join(strings.Fields(replaced), " ")
@@ -1131,7 +1131,7 @@ func lastPathElement(p string) string {
 	return trimmed
 }
 
-// dedupeStrings は空文字を除いて重複を落とす。順序は保つ。
+// dedupeStrings は空文字を除いて重複を取り除く。順序は保つ。
 func dedupeStrings(values []string) []string {
 	seen := map[string]struct{}{}
 	result := make([]string, 0, len(values))

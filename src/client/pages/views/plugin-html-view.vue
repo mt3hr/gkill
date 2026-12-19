@@ -17,7 +17,7 @@
              原因になるため、表示切り替えは display:none で行う。
              tabindex="-1" でフォーカス可能要素として扱われることも防ぐ。
              ダイアログ表示時: srcdocには定数ローダーを使用し、コンテンツはpostMessage経由で
-             document.open()+document.write()で注入する（replacementナビゲーション）。
+             document.open()+document.write()で書き込む（replacementナビゲーション）。
              これによりiframeナビゲーションがdialogのpushStateより前に完了し、
              ブラウザバック1回でダイアログが閉じるようになる。
              リスト表示時: 従来通りsrcdocを直接更新する。 -->
@@ -71,19 +71,19 @@ const {
 } = usePluginHtmlView({ props, emits })
 
 // ダイアログ表示時にiframeのsrcdocナビゲーションがpushStateより後にならないよう、
-// srcdocには定数ローダーを使い、コンテンツはpostMessageで注入する。
+// srcdocには定数ローダーを使い、コンテンツはpostMessageで渡す。
 // ローダーはgkill_plugin_htmlメッセージを受け取るとdocument.open()+write()+close()で
 // コンテンツを差し替える（replacementナビゲーション = joint historyエントリを増やさない）。
 //
 // リスナーを登録したらすぐgkill_plugin_loader_readyを親へ送る。この合図が要る:
 // iframe.contentWindowはローダーが読み込まれる前(about:blankの時点)から真なので、
-// 親がそれを見て先に本文を送ると、リスナー未登録のiframeにメッセージが届いて黙って消える。
+// 親がそれを見て先に本文を送ると、リスナー未登録のiframeにメッセージが届いても、エラーも出ずに失われる。
 // 親は「一度送ったHTMLは送り直さない」ので、そうなると本文が二度と入らず空箱のままになる。
 const PLUGIN_IFRAME_LOADER = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body><script>(function(){window.addEventListener("message",function(e){if(!e.data||typeof e.data.gkill_plugin_html!=="string")return;document.open();document.write(e.data.gkill_plugin_html);document.close();});window.parent.postMessage({gkill_plugin_loader_ready:true},"*");})();<\/script></body></html>'
 
 // プラグイン本文はiframeの中にあるので、中で起きたダブルクリックは親のDOMへ伝播しない。
 // gkillのKyouはどこでもダブルクリックでKyouDialogが開くので、本文HTMLの末尾にこれを足して
-// postMessageで親へ知らせ、親側で本物のdblclickを撃ち直す。
+// postMessageで親へ知らせ、親側で本物のdblclickを発火し直す。
 // プラグインは各自でHTMLを組み立てる(サードパーティ製もありうる)ため、
 // プラグイン側ではなくクライアント側で包む。
 const PLUGIN_IFRAME_DBLCLICK_FORWARDER = '<script>(function(){document.addEventListener("dblclick",function(){window.parent.postMessage({gkill_iframe_dblclick:true},"*");});})();<\/script>'
@@ -92,7 +92,7 @@ const html = ref<string>('')
 const is_loading = ref<boolean>(true)
 const error_message = ref<string>('')
 const iframe_ref = ref<HTMLIFrameElement | null>(null)
-// 最後にiframeに注入したHTML。重複注入・無限ループを防ぐ。
+// 最後にiframeに渡したHTML。重複して渡すことと無限ループを防ぐ。
 const sent_html = ref<string>('')
 // ローダーがgkill_plugin_loader_readyを送ってきたか。立つまで本文を送らない。
 const loader_ready = ref<boolean>(false)
@@ -132,7 +132,7 @@ const allow_pointer_events = computed<boolean>(() => typeof props.height !== 'nu
 
 // リストコンテキスト判定（height が数値 = KyouListView内）
 // リスト表示時は従来通りsrcdocを直接使用し、
-// ダイアログ表示時は定数ローダー + postMessage注入方式を使用する。
+// ダイアログ表示時は定数ローダー + postMessageで渡す方式を使用する。
 const is_list_view = computed<boolean>(() => typeof props.height === 'number')
 
 // ダイアログ表示: 定数ローダー（変更されないのでiframeの再ナビゲーションが発生しない）
@@ -145,7 +145,7 @@ const effective_srcdoc = computed<string | undefined>(() => {
 })
 
 // ローダー経路では表示するKyouが変わったらiframeごと作り直す。
-// 一度document.write()するとローダーがwindowに張ったリスナーはdocument.open()で捨てられるので、
+// 一度document.write()するとローダーがwindowに登録したリスナーはdocument.open()で捨てられるので、
 // 同じiframeを使い回すと2件目の本文が永久に入らない。
 // srcdoc直書き経路はhtmlの差し替えだけで足りるので固定キーにする。
 const iframe_key = computed<string>(() => is_list_view.value ? 'srcdoc' : props.kyou.id)
@@ -156,8 +156,8 @@ function send_theme_to_iframe(): void {
     iframe_ref.value?.contentWindow?.postMessage({ gkill_theme: theme }, '*')
 }
 
-// ダイアログ表示時: htmlが用意できたらpostMessageでiframeローダーに注入する。
-// ローダーがreadyを名乗るまで送らない(先に送ると届かずに消え、二度と送り直さないため)。
+// ダイアログ表示時: htmlが用意できたらpostMessageでiframeローダーに渡す。
+// ローダーがreadyを知らせるまで送らない(先に送ると届かずに消え、二度と送り直さないため)。
 // sent_htmlで重複チェックし、@loadが繰り返し発火しても無限ループにならないようにする。
 function try_inject_html(): void {
     if (is_list_view.value) return
@@ -169,8 +169,8 @@ function try_inject_html(): void {
     iframe_ref.value.contentWindow.postMessage({ gkill_plugin_html: html.value }, '*')
 }
 
-// sent_htmlはここで戻さない。注入後のdocument.close()でもiframeのloadは発火しうるので、
-// ここで戻すと注入→load→注入…の無限ループになる。送り直しはreadyの受信側が受け持つ。
+// sent_htmlはここで戻さない。HTMLを渡したあとのdocument.close()でもiframeのloadは発火しうるので、
+// ここで戻すとHTMLを渡す→load→HTMLを渡す…の無限ループになる。送り直しはreadyの受信側が受け持つ。
 function onIframeLoad(): void {
     try_inject_html()
     send_theme_to_iframe()
@@ -192,8 +192,8 @@ function onWindowMessage(e: MessageEvent): void {
         return
     }
 
-    // iframe内のダブルクリック。本物のDOMイベントを撃ち直して親へ流す。
-    // 新しいemit経路を作らずに済み、KyouView/RyuuItemViewの既存の@dblclickがそのまま拾う
+    // iframe内のダブルクリック。本物のDOMイベントを発火し直して親へ渡す。
+    // 新しいemit経路を作らずに済み、KyouView/RyuuItemViewの既存の@dblclickがそのまま受け取る
     if (e.data.gkill_iframe_dblclick) {
         iframe_ref.value.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
         return
@@ -219,7 +219,7 @@ watch(() => props.application_config.use_dark_theme, () => {
     send_theme_to_iframe()
 })
 
-// ダイアログ表示時: htmlが変化したらiframeに注入を試みる
+// ダイアログ表示時: htmlが変化したらiframeに渡してみる
 // （ローダーがすでにロード済みの場合に即座に反映させるため）
 watch(html, () => {
     try_inject_html()
@@ -234,7 +234,7 @@ async function load_html(): Promise<void> {
     html.value = ''
     sent_html.value = ''
     // Kyouが変わるとiframe_keyが変わってiframeが作り直されるので、
-    // 新しいローダーが名乗り直すまでreadyを倒しておく
+    // 新しいローダーがもう一度readyを知らせるまでreadyをfalseにしておく
     loader_ready.value = false
     theme_notified_to_content.value = false
     iframe_content_height.value = 0
@@ -265,7 +265,7 @@ async function load_html(): Promise<void> {
             error_message.value = res.errors.map(e => e.error_message).join(', ')
             return
         }
-        // 空のときは足さない。足すと中身が無いのに v-show が真になり、空のiframeが出る
+        // 空のときは足さない。足すと中身が無いのに v-show が true になり、空のiframeが出る
         html.value = res.html ? res.html + PLUGIN_IFRAME_DBLCLICK_FORWARDER : ''
     } catch (e: unknown) {
         // kyouが変わっていたら別のload_html()に委ねる
@@ -284,7 +284,7 @@ watch(() => props.kyou.id, async () => {
 }, { immediate: true })
 
 // messageリスナー登録のみ。HTMLロードはwatchのimmediate:trueに委ねる。
-// onMountedではなくセットアップ時に張る。ローダーが名乗るgkill_plugin_loader_readyを
+// onMountedではなくセットアップ時に登録する。ローダーが送るgkill_plugin_loader_readyを
 // 取りこぼすと本文を一度も送れなくなるので、iframeがDOMに入る前から待ち受けておく。
 window.addEventListener('message', onWindowMessage)
 

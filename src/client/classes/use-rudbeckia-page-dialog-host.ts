@@ -28,7 +28,7 @@ export function useRudbeckiaPageDialogHost(options: {
 
     // 上限に達したときに前へ出す先。**ダイアログの id で引く。**
     // v-for に文字列の ref を付けた配列は、元の配列と同じ順に並ぶ保証が無い（Vue の仕様）ので、
-    // opened_dialogs の添字で引くと別のウィンドウを掴みうる
+    // opened_dialogs の添字で引くと別のウィンドウを取ることがある
     const dialog_refs_by_id = new Map<string, { focus?: () => unknown }>()
 
     /** テンプレートの関数 ref から呼ぶ。外れたとき（null）は消す */
@@ -55,8 +55,8 @@ export function useRudbeckiaPageDialogHost(options: {
     }
 
     /**
-     * ずらす段数。**種類をまたいで**空いている最小の番号を取る。
-     * slot_index は種類ごとの採番なので、そのまま使うと4種類とも 0 になって
+     * ずらす量を決める番号。**種類をまたいで**空いている最小の番号を取る。
+     * slot_index は種類ごとの番号なので、そのまま使うと4種類とも 0 になって
      * ウィンドウが完全に重なる
      */
     function next_cascade_index(): number {
@@ -102,7 +102,7 @@ export function useRudbeckiaPageDialogHost(options: {
             if (dialog.kind !== kind) {
                 continue
             }
-            // show() は既に開いているウィンドウには何もしない（前へも出ない）。focus() が z-order を上げる
+            // show() は既に開いているウィンドウには何もしない（前へも出ない）。focus() で前面に出す
             dialog_refs_by_id.get(dialog.id)?.focus?.()
             return
         }

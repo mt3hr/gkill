@@ -30,14 +30,14 @@ export function useDecideRelatedTimeUploadedFileView(options: {
     const kyou_height_px = computed(() => kyou_height.value ? kyou_height.value.toString().concat("px") : "0px")
 
     // ── Business logic ──
-    // 引き直しは classes/kyou-reload.ts の手順を必ず通す。
+    // 再取得は classes/kyou-reload.ts の手順を必ず通す。
     // 「SWキャッシュ削除 → reload(true) → is_typed_data_loaded=false → load_all(query, true)」の
-    // 4手順のうち1つでも欠けると引き直しに失敗する。とくに load_all の force_attached を落とすと、
+    // 4手順のうち1つでも欠けると再取得に失敗する。とくに load_all の force_attached を付け忘れると、
     // clone() が is_attached_tags_loaded を引き継ぐせいで load_attached_tags(false) が早期returnし、
-    // 添付タグを一度も引き直さない（「タグを足しても表示が変わらない」の正体）。
-    // requested_reload_kyou はタグ/テキスト/通知の変更の唯一の信号なので、ここが効かないと何も反映されない
+    // 添付タグを一度も取り直さない（「タグを足しても表示が変わらない」の正体）。
+    // requested_reload_kyou はタグ/テキスト/通知の変更の唯一の通知なので、ここが動かないと何も反映されない
     async function reload_kyou(kyou: Kyou): Promise<void> {
-        // 1回の更新から派生する引き直しに同じ値を渡して1往復に畳む
+        // 1回の更新から発生する再取得に同じ値を渡して1回の通信にまとめる
         const requested_at = new_reload_batch()
         const refresh_focused = async (): Promise<void> => {
             if (!focused_kyou.value || focused_kyou.value.id !== kyou.id) {

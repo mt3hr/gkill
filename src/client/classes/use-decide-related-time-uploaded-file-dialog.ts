@@ -15,7 +15,7 @@ export function useDecideRelatedTimeUploadedFileDialog(options: {
 
     const is_show_dialog: Ref<boolean> = ref(false)
     useDialogHistoryStack(is_show_dialog)
-    // 中身のビューは KyouViewEmits を全部上げてくる。
+    // 中身のビューは KyouViewEmits を全部 emit する。
     // 手書きで並べていたころはタグ・テキスト・通知のCRUD 9件が抜けていた
     const crudRelayHandlers = build_kyou_dialog_relay(emits)
     const ui = useFloatingDialog("decide-related-time-uploaded-file-dialog", {

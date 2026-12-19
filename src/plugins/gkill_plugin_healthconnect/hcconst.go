@@ -1,7 +1,7 @@
 package main
 
 // ヘルスコネクトの定数。書き出しの DB には platform（android.health.connect）の値が入る。
-// Jetpack（androidx.health.connect.client）の定数とは値が違うものがあるので、こちらを正とする。
+// Jetpack（androidx.health.connect.client）の定数とは値が違うものがあるので、こちらを基準にする。
 
 // データのカテゴリ（health_data_category_priority_table の health_data_category）。
 // 優先順位はカテゴリごとに1列ある。

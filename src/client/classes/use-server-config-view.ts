@@ -40,7 +40,7 @@ export function useServerConfigView(options: {
      * 有効な端末のプロファイルを選択中にする。
      * 見つからない場合はここでは何もしない。
      * 通知は load_current_server_config() の not_found_enable_device に任せる
-     * （両方で出すとエラーが二重に飛ぶ）
+     * （両方で出すとエラーが二重に表示される）
      */
     function select_enable_device(): void {
         const enable_server_config = props.server_configs.find((server_config) => server_config.enable_this_device)

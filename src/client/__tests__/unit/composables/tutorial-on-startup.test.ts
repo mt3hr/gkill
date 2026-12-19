@@ -5,8 +5,8 @@
  * 端末を見つけるたびに `clone()` を代入して **ref ごと差し替える**（深い変更だけでは
  * `watch(() => props.application_config, ...)` が発火しないため意図的）。
  * `clone()` は `is_loaded` も `show_tutorial_on_startup` も引き継ぐので、
- * 素朴な watch のままだと**タグを1つ足すたびにチュートリアルが開き直す**。
- * 追加/編集ダイアログからタグを打てるようになって以降、日常的に踏む経路。
+ * 単純な watch のままだと**タグを1つ足すたびにチュートリアルが開き直す**。
+ * 追加/編集ダイアログからタグを打てるようになって以降、普段の操作で起きる。
  */
 import { describe, expect, test, vi } from 'vitest'
 import { nextTick, ref } from 'vue'

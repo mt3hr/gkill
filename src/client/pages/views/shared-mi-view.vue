@@ -112,7 +112,7 @@ const {
 </script>
 <style lang="css" scoped>
 /* 列の高さ計算 (list_height = app_content_height - MI_BOARD_TITLE_HEIGHT) が
-   Vuetify の既定サイズに依存しないよう、見出しの高さをここで固定する。
+   Vuetify のデフォルトサイズに依存しないよう、見出しの高さをここで固定する。
    mi-board-column-layout.ts の MI_BOARD_TITLE_HEIGHT と必ず同じ値にすること */
 .mi_board_column_title {
     height: 44px;

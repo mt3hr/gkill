@@ -85,7 +85,7 @@ describe('線の付け外し', () => {
         expect(child.className).toBe('')
     })
 
-    test('掴んだ元は次のタスクで半透明になり、end_drag で線ごと戻る', () => {
+    test('ドラッグ元は次のタスクで半透明になり、end_drag で線ごと戻る', () => {
         vi.useFakeTimers()
         const source = make_element()
         const target = make_element()
@@ -104,7 +104,7 @@ describe('線の付け外し', () => {
 
     // 半透明にするのは次のタスクなので、その前にドラッグが終わっていたら付けてはいけない。
     // 付けると、素早いドロップのあとに元の行が薄いまま残る（end_drag は既に走ったあとなので誰も外さない）
-    test('掴んですぐ end_drag すると、タイマーが走っても半透明にならない（素早いドロップ）', () => {
+    test('ドラッグを始めてすぐ end_drag すると、タイマーが走っても半透明にならない（素早いドロップ）', () => {
         vi.useFakeTimers()
         const source = make_element()
         begin_drag_source(source)
@@ -113,7 +113,7 @@ describe('線の付け外し', () => {
         expect(source.classList.contains(DRAG_SOURCE_CLASS)).toBe(false)
     })
 
-    test('タイマーが走る前に別の要素を掴み直すと、前の要素は半透明にならない', () => {
+    test('タイマーが走る前に別の要素をドラッグし直すと、前の要素は半透明にならない', () => {
         vi.useFakeTimers()
         const first = make_element()
         const second = make_element()
@@ -124,7 +124,7 @@ describe('線の付け外し', () => {
         expect(second.classList.contains(DRAG_SOURCE_CLASS)).toBe(true)
     })
 
-    test('掴んだ元とその中には線を出さない判定', () => {
+    test('ドラッグ元とその中には線を出さない判定', () => {
         const source = make_element()
         const inner = document.createElement('div')
         source.appendChild(inner)
@@ -150,7 +150,7 @@ describe('線の付け外し', () => {
 })
 
 describe('イベントの判定', () => {
-    test('is_leaving_element は子へ移っただけなら偽', () => {
+    test('is_leaving_element は子へ移っただけなら false', () => {
         const parent = make_element()
         const child = document.createElement('span')
         parent.appendChild(child)

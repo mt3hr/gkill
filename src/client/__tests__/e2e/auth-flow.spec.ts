@@ -21,7 +21,7 @@ test.describe('Auth Flow Tests', () => {
     await loginAsAdmin(page)
     await navigateToRykv(page)
 
-    // サイドバーのリポジトリ一覧。初期状態では既定クエリで全て入っている
+    // サイドバーのリポジトリ一覧。初期状態ではデフォルトクエリで全て入っている
     const drawer = page.locator('.v-navigation-drawer').first()
     await expect(drawer, 'サイドバーが出ない').toBeVisible({ timeout: 30000 })
 
@@ -29,7 +29,7 @@ test.describe('Auth Flow Tests', () => {
     await expect(checkboxes.first(), 'サイドバーにチェックボックスが1つも無い')
       .toBeAttached({ timeout: 30000 })
 
-    // 1つでもチェックが入っていること（全部外れていたら既定クエリが壊れている）
+    // 1つでもチェックが入っていること（全部外れていたらデフォルトクエリの作り方が間違っている）
     const checked = await checkboxes.evaluateAll(
       (nodes) => nodes.filter((n) => (n as HTMLInputElement).checked).length)
     expect(checked, 'ログイン直後なのにチェックが1つも入っていない').toBeGreaterThan(0)
@@ -39,7 +39,7 @@ test.describe('Auth Flow Tests', () => {
 // **自前のセッションで動かすテスト。**
 // default プロジェクトは setup が作った storageState（セッションCookie 1本）を全テストで共有する。
 // ログアウトはサーバ側のセッション行を消す（handle_logout.go の DeleteLoginSession）ので、
-// 共有セッションのまま実行すると**以降の全テストがログイン画面へ落ちる**。
+// 共有セッションのまま実行すると**以降の全テストがログイン画面へ戻されて失敗する**。
 // 空の storageState を指定して、このブロックのテストだけ自分でログインする。
 test.describe('Auth Flow Tests (自前のセッション)', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
@@ -52,11 +52,11 @@ test.describe('Auth Flow Tests (自前のセッション)', () => {
   test('logout redirects to login page', async ({ page }) => {
     test.setTimeout(120000)
     // **共有セッションを使わない。** ここでログアウトすると storageState で全テストが
-    // 共有しているサーバ側セッションが消え、以降の全テストがログイン画面へ落ちる
+    // 共有しているサーバ側セッションが消え、以降の全テストがログイン画面へ戻されて失敗する
     await loginAsE2EUser(page)
 
     // ログアウトは最果て(saihate)のアプリバーにある。
-    // 以前は「見つかったら押す」形で、見つからなければ何も検証せず緑になっていた
+    // 以前は「見つかったら押す」形で、見つからなければ何も検証せず成功していた
     await navigateToSettings(page)
     const logoutButton = page.locator('.v-app-bar button').filter({ hasText: /ログアウト|logout/i }).first()
     await expect(logoutButton, 'ログアウトボタンが見つからない').toBeVisible({ timeout: 30000 })

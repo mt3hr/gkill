@@ -22,7 +22,7 @@ func TestCatalogIsComplete(t *testing.T) {
 var trKeyPattern = regexp.MustCompile(`\btr\([^"\n]*?"([A-Z][A-Z0-9_]+)"`)
 
 // コードが使うキーが訳にあること。無いキーは画面や記録にキーそのものが出る。
-// 指標の表示名（METRIC_<KEY>）と単位（unitXxx）は指標の一覧から、それ以外はソースの tr 呼び出しから拾う。
+// 指標の表示名（METRIC_<KEY>）と単位（unitXxx）は指標の一覧から、それ以外はソースの tr 呼び出しから集める。
 func TestUsedKeysExist(t *testing.T) {
 	keys := []string{}
 	for _, def := range metricRegistry {
@@ -50,7 +50,7 @@ func TestUsedKeysExist(t *testing.T) {
 		}
 	}
 	if len(keys) < len(metricRegistry)+20 {
-		t.Fatalf("拾えたキーが少なすぎる（%d 個）。trKeyPattern がソースと合っていない", len(keys))
+		t.Fatalf("見つかったキーが少なすぎる（%d 個）。trKeyPattern がソースと合っていない", len(keys))
 	}
 	for _, key := range keys {
 		if !catalog.Has(key) {
@@ -77,7 +77,7 @@ func buildStepsForLanguageTest(t *testing.T) (*cache, string, pluginConfig) {
 
 // 言語を変えると記録の値（KC のタイトル・単位）がその言語になり、Kyou の ID とタグは変わらない
 // （ID が変わると付けたタグやテキストが外れ、タグが変わると rykv の絞り込みが外れる）。
-// 訳は読み出し時に当てるので、言語を変えても取り込み直しは起きない。
+// 訳は読み出し時に訳すので、言語を変えても取り込み直しは起きない。
 func TestLanguageChangeKeepsIDsAndTranslatesValues(t *testing.T) {
 	c, pluginDir, config := buildStepsForLanguageTest(t)
 
@@ -231,12 +231,12 @@ func TestPostConfigLanguage(t *testing.T) {
 		t.Errorf("英語を選んだときの誤りの文 = %v", err)
 	}
 	_, err = h.PostConfig(context.Background(), map[string]string{configKeyMetrics: "unknown_metric"}, sdk.Config{})
-	if err == nil || !strings.Contains(err.Error(), "知らない指標キーです: unknown_metric") {
-		t.Errorf("既定（OS=日本語）の誤りの文 = %v", err)
+	if err == nil || !strings.Contains(err.Error(), "未対応の指標キーです: unknown_metric") {
+		t.Errorf("デフォルト（OS=日本語）の誤りの文 = %v", err)
 	}
 }
 
-// 既定の config.json の説明は OS の言語で書き、language の項目は入れない（無ければ OS の言語に合わせる）。
+// デフォルトの config.json の説明は OS の言語で書き、language の項目は入れない（無ければ OS の言語に合わせる）。
 func TestDefaultConfigCommentFollowsOSLanguage(t *testing.T) {
 	restore := sdk.SetOSLanguageForTesting("de")
 	t.Cleanup(restore)
@@ -245,6 +245,6 @@ func TestDefaultConfigCommentFollowsOSLanguage(t *testing.T) {
 		t.Errorf("_comment = %v, want ドイツ語の説明", got)
 	}
 	if _, present := cfg[sdk.ConfigKeyLanguage]; present {
-		t.Error("既定の config.json に language が入っている")
+		t.Error("デフォルトの config.json に language が入っている")
 	}
 }

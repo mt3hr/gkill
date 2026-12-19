@@ -5,7 +5,7 @@ import (
 
 	// Windowsにはシステムのタイムゾーンデータベースが無く、
 	// time.LoadLocation("Asia/Tokyo") がGoをインストールしていない環境で失敗する。
-	// 埋め込んでおかないと「なぜか日付が9時間ずれる」形で静かに壊れる。
+	// 埋め込んでおかないと「なぜか日付が9時間ずれる」ことに気づかないまま使い続けてしまう。
 	_ "time/tzdata"
 )
 
@@ -16,7 +16,7 @@ import (
 //   - 2024-04-04T00:00:00      （オフセット無し。現地の暦日に見せかけの時刻を付けたもの）
 //   - 2024-11-13               （日付のみ。同上）
 //
-// 数千万レコードを舐めるので time.Parse は使わない（1回あたり150〜250ns で、
+// 数千万レコードを読むので time.Parse は使わない（1回あたり150〜250ns で、
 // それだけで数コア秒になる）。桁を直接読んで civil days から計算する。
 // 想定外の形のときだけ time.Parse にフォールバックする。
 //
@@ -179,7 +179,7 @@ func dateOnlyPrefix(value string) string {
 	return value[:len("2024-04-01")]
 }
 
-// loadLocation は設定のタイムゾーンを読む。空なら既定値。
+// loadLocation は設定のタイムゾーンを読む。空ならデフォルト値。
 func loadLocation(name string) (*time.Location, error) {
 	if name == "" {
 		name = defaultTimezone

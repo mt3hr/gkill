@@ -11,7 +11,7 @@
     <RykvColumnsView :application_config="application_config" :gkill_api="gkill_api"
         :app_title_bar_height="app_title_bar_height" :app_content_height="app_content_height"
         :app_content_width="app_content_width"
-        :application_config_load_failed="false /* 設定も焼き込み済みなので待たない */"
+        :application_config_load_failed="false /* 設定も埋め込み済みなので待たない */"
         :column_state_instance_key="''" :kyou_change_channel="null /* 単独ファイル。画面間の伝播は無い */"
         :enable_context_menu="false" :enable_add_column="false" :is_readonly_mi_check="true"
         :show_column_footer="false" :show_rep_name="false" :show_timeis_playing_end_button="false"

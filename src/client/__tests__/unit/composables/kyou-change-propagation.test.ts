@@ -1,13 +1,13 @@
 /**
  * ポート(rudbeckia)で並べた画面のあいだの変更伝播。
  *
- * ここで固定するのは、設計上いちばん壊れやすい2点:
+ * ここで固定するのは、設計上いちばん間違えやすい2点:
  *
  * 1. **ループしない。** ビューの中継ハンドラ（`crudRelayHandlers`）は適用したあと
- *    `emits(...)` する。購読側がそれを呼ぶとホストが再 publish して往復が止まらない。
+ *    `emits(...)` する。購読側がそれを呼ぶとホストが再 publish してやり取りが止まらない。
  *    購読側へ渡してよいのは **emit を含まない適用関数だけ**。
  * 2. **発生元は自分の通知を受けない。** 受けると二重適用する。
- *    追加は `insert_kyou_sorted` の id 重複判定で救われるが、削除と引き直しは救われない。
+ *    追加は `insert_kyou_sorted` の id 重複判定で防げるが、削除と再取得は防げない。
  */
 import { describe, test, expect, vi } from 'vitest'
 
@@ -81,14 +81,14 @@ async function setup_two_windows() {
   const bus = create_kyou_change_bus()
   const a = createHostedView('window-a', bus)
   const b = createHostedView('window-b', bus)
-  // init() は通さない。購読は useRykvColumns() の中で張られるので、列だけ用意すれば足りる
+  // init() は通さない。購読は useRykvColumns() の中で始まるので、列だけ用意すれば足りる
   setupColumns(a.view, [makeColumnQuery('col-a')], [kyous(['k1', 'k2'])])
   setupColumns(b.view, [makeColumnQuery('col-b')], [kyous(['k1', 'k2'])])
   await nextTick()
   return { bus, a, b }
 }
 
-describe('画面間の変更伝播', () => {
+describe('ほかの画面への変更の反映', () => {
   test('片方の削除がもう片方の一覧へ届く', async () => {
     const { a, b } = await setup_two_windows()
 
@@ -102,7 +102,7 @@ describe('画面間の変更伝播', () => {
   })
 
   /**
-   * 購読側が中継束（emit する側）を呼ぶとホストが再 publish して往復が止まらない。
+   * 購読側が中継ハンドラ一式（emit する側）を呼ぶとホストが再 publish してやり取りが止まらない。
    * 通知が1件のまま増えないことで「適用関数だけを呼んでいる」ことを見る
    */
   test('伝播はループしない（通知は1件のまま）', async () => {
@@ -122,13 +122,13 @@ describe('画面間の変更伝播', () => {
     await flushAsync()
 
     // 自分のぶんは中継ハンドラの中で1回適用済み。通知でもう一度適用されると
-    // 別の Kyou まで巻き添えで消える
+    // 別の Kyou まで一緒に消える
     expect(a.view.match_kyous_list.value[0].map((kyou) => kyou.id)).toEqual(['k2'])
   })
 
-  // requested_at を運ばないと kyou-reload.ts の合流が成立せず、
+  // requested_at を渡さないと kyou-reload.ts で1回にまとめられず、
   // 同じ Kyou を画面の枚数ぶん取りに行く
-  test('引き直しの合流キーは発生元が採番して通知に載る', async () => {
+  test('再取得をまとめるためのキーは発生元が発行して通知に入る', async () => {
     const { bus, a } = await setup_two_windows()
 
     a.view.crudRelayHandlers.updated_kyou(kyous(['k1'])[0])
@@ -136,7 +136,7 @@ describe('画面間の変更伝播', () => {
 
     const notice = bus.log[bus.log.length - 1]
     expect(notice.change.kind).toBe('reload')
-    expect(notice.requested_at, '発生元が採番した合流キーが載っていない').toBe(42)
+    expect(notice.requested_at, '発生元が発行した、再取得をまとめるためのキーが入っていない').toBe(42)
   })
 
   // タグ/テキスト/通知の変更は updated_kyou を出さない。唯一の信号がこれ
@@ -166,6 +166,6 @@ describe('画面間の変更伝播', () => {
     view.crudRelayHandlers.deleted_kyou(kyous(['k1'])[0])
     await flushAsync()
 
-    expect(bus.log.length, '単独ページなのにバスへ流している').toBe(0)
+    expect(bus.log.length, '単独ページなのにバスへ送っている').toBe(0)
   })
 })

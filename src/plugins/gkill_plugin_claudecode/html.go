@@ -11,8 +11,8 @@ import (
 // renderConfigHTML は設定画面のHTMLを返す。
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは Claude Code 固有の文言と統計を
-// configview.Page へ写すだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
-// 設定の保存は gkill 本体の設定ダイアログが postMessage で肩代わりし、config.json を直接編集する経路も残る。
+// configview.Page へ変換するだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
+// 設定の保存は gkill 本体の設定ダイアログが postMessage で代わりに行い、config.json を直接編集する経路も残る。
 // 文言は config.Language で訳す（locales/）。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, src expandedSource) string {
 	lang := config.Language

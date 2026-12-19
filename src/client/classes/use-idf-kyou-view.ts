@@ -69,7 +69,7 @@ export function useIDFKyouView(options: {
         text_content.value = null
         markdown_html.value = ''
         try {
-            // 焼き込みがあればそれを使う（「HTML で出力」したファイルは通信をしない）。
+            // 埋め込みがあればそれを使う（「HTML で出力」したファイルは通信をしない）。
             // 基底は null を返すので、本体では従来どおり fetch する
             const baked = props.gkill_api.get_exported_idf_text_bytes(props.kyou.id)
             let bytes: Uint8Array
@@ -129,12 +129,12 @@ export function useIDFKyouView(options: {
         if (!url) {
             return
         }
-        // 焼き込みを通す。出力 HTML では /files/ が存在しないローカルパスになる
+        // 埋め込みを通す。出力 HTML では /files/ が存在しないローカルパスになる
         const resolved = props.gkill_api.resolve_media_url(url)
         // **data: URI は window.open してはいけない。**
-        // ブラウザはトップレベルの data: への遷移を禁じているので、黙って弾かれる
+        // ブラウザはトップレベルの data: への遷移を禁じているので、エラーも出ずに拒否される
         // （利用者からは「押しても開かない」「重い」としか見えない）。
-        // 単一 HTML へ焼き込んだファイルは、<a download> で保存させる。
+        // 単一 HTML へ埋め込んだファイルは、<a download> で保存させる。
         // 同名フォルダ方式では相対パスなので、ここは通って普通に開く
         if (resolved.startsWith('data:')) {
             return
@@ -153,7 +153,7 @@ export function useIDFKyouView(options: {
     function onMarkdownContentClick(e: MouseEvent): void {
         const anchor = find_md_link_anchor(e)
         if (!anchor) return
-        // 修飾キー付きクリックはブラウザ既定の動作 (新規タブで開く等) に任せる
+        // 修飾キー付きクリックはブラウザデフォルトの動作 (新規タブで開く等) に任せる
         if (e.ctrlKey || e.metaKey || e.shiftKey) return
         // ダブルクリック1回目のクリックで新規タブが開かないよう、シングルクリックの遷移は無効化する
         e.preventDefault()
@@ -211,8 +211,8 @@ export function useIDFKyouView(options: {
         }
     }
 
-    // 組み立てた URL は resolve_media_url を通す。基底は恒等関数なので本体の挙動は変わらず、
-    // 「HTML で出力」したファイルだけが焼き込んだ data: URI / サイドカーの相対パスへ差し替える
+    // 組み立てた URL は resolve_media_url を通す。本体では受け取った URL をそのまま返すので本体の動作は変わらず、
+    // 「HTML で出力」したファイルだけが埋め込んだ data: URI / サイドカーの相対パスへ差し替える
     function build_media_url(file_url: string, is_video_thumb: boolean): string {
         if (is_video_thumb) {
             return props.gkill_api.resolve_media_url(file_url + "?is_video=true&thumb=400x400")
@@ -226,24 +226,24 @@ export function useIDFKyouView(options: {
     /**
      * ファイル本体の URL。リンク・動画・音声が使う。
      *
-     * **生の file_url を使ってはいけない。** 基底は恒等関数なので本体の挙動は変わらないが、
+     * **file_url をそのまま使ってはいけない。** 本体では受け取った URL をそのまま返すので本体の動作は変わらないが、
      * 「HTML で出力」したファイルでは `/files/...` は存在しないローカルパスを指すので、
-     * リンクを踏むとブラウザの「ファイルが見つかりません」になり、
-     * 動画と音声は黙って再生できなくなる。
+     * リンクをクリックするとブラウザの「ファイルが見つかりません」になり、
+     * 動画と音声はエラーも出ずに再生できなくなる。
      */
     function build_file_url(file_url: string): string {
         return props.gkill_api.resolve_media_url(file_url)
     }
 
     /**
-     * ダウンロードさせるときのファイル名。焼き込み（data: URI）のときだけ付ける。
+     * ダウンロードさせるときのファイル名。埋め込み（data: URI）のときだけ付ける。
      *
      * data: URI は download 属性が無いとブラウザが中身をそのまま開こうとするので、
      * 添付ファイルを持ち帰れない。本体（/files/ のまま）では付けない —— 付けると
-     * 「新しいタブで開く」が「ダウンロード」に変わって従来の操作感が壊れる。
+     * 「新しいタブで開く」が「ダウンロード」に変わって従来の操作と変わってしまう。
      * モードのフラグではなく**解決後の URL の形**で決めているので、分岐が増えない。
      */
-    /** 予算に収まらず中身が入らなかったか。基底は常に false なので本体の挙動は変わらない */
+    /** サイズの上限に収まらず中身が入らなかったか。本体では常に false なので動作は変わらない */
     function is_media_dropped(file_url: string): boolean {
         return props.gkill_api.is_exported_media_dropped(file_url)
     }
@@ -251,9 +251,9 @@ export function useIDFKyouView(options: {
     /**
      * ファイルを開く・保存する先があるか。
      *
-     * 出力 HTML で焼き込みに本体が入っていないと `about:blank` になり、
+     * 出力 HTML で埋め込みに本体が入っていないと `about:blank` になり、
      * リンクのまま出すと**押しても何も起きない**（理由も出ない）。
-     * 本体では resolve_media_url が恒等関数なので常に true になる。
+     * 本体では resolve_media_url が受け取った URL をそのまま返すので常に true になる。
      */
     function is_file_available(file_url: string): boolean {
         return props.gkill_api.resolve_media_url(file_url) !== 'about:blank'

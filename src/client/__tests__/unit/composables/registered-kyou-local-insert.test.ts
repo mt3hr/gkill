@@ -1,10 +1,10 @@
 /**
  * 追加されたKyouを、列を再検索せずに差し込む経路のテスト。
- * 差し込めない列があっても再検索はせず、再読込を促す知らせ（MSG9000029）を1件だけ出す（ADR-0424）。
+ * 差し込めない列があっても再検索はせず、再読込を促す通知（MSG9000029）を1件だけ出す（ADR-0424）。
  *
- * rykv と mi はコピー由来の対称実装なので、同じ表を両方に流す。
+ * rykv と mi はコピー由来の対称実装なので、同じ表を両方で実行する。
  * 片方だけ直すと「rykvでは差し込まれるがmiでは再検索のまま」のようなズレが残る。
- * 列の同一性は query_id で、await をまたいで index を持たないことが不変条件。
+ * 列の同一性は query_id で、await をまたいで index を持たないことを必ず守る。
  */
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
@@ -55,7 +55,7 @@ const refresh_kyou_mock = vi.mocked(refresh_kyou)
 function make_open_query(query_id: string): FindKyouQuery {
   const query = new FindKyouQuery()
   query.query_id = query_id
-  // 既定は tags/reps とも [] = 「有効かつ0件」なので、絞り込み無しにするには null にする
+  // デフォルトは tags/reps とも [] = 「有効かつ0件」なので、絞り込み無しにするには null にする
   query.tags = null
   query.reps = null
   return query
@@ -95,7 +95,7 @@ function kyouIds(list: unknown): string[] {
   return (list as Array<{ id: string }>).map((kyou) => kyou.id)
 }
 
-/** ビューが出した received_messages のうち、再読込を促す知らせの件数 */
+/** ビューが出した received_messages のうち、再読込を促す通知の件数 */
 function count_reload_needed(emitted: Array<Array<unknown>>): number {
   return emitted
     .filter((args) => args[0] === 'received_messages')
@@ -106,7 +106,7 @@ function count_reload_needed(emitted: Array<Array<unknown>>): number {
 
 /**
  * このテストが rykv / mi の両方に対して触る部分だけを書いた形。
- * コンポーザブルの返り値はもっと大きいが、ここでは必要な口だけを見る。
+ * コンポーザブルの返り値はもっと大きいが、ここでは必要な関数だけを見る。
  */
 interface ColumnViewUnderTest {
   querys: { value: Array<unknown> }
@@ -123,7 +123,7 @@ interface ViewCase {
     pending_get_kyous: ReturnType<typeof createColumnViewMockApi>['pending_get_kyous']
     /** emits に渡された引数の列（[イベント名, ...引数]） */
     emitted: Array<Array<unknown>>
-    // rykv / mi のコンポーザブルは返す形が違うので、共通の呼び口だけを書く
+    // rykv / mi のコンポーザブルは返す形が違うので、共通で呼ぶ関数だけを書く
     view: ColumnViewUnderTest
   }
 }
@@ -170,7 +170,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     reset_reload_needed_notice_for_test()
   })
 
-  test('一致する列へ並び順を保って差し込み、検索は1回も投げない', async () => {
+  test('一致する列へ並び順を保って差し込み、検索は1回も行わない', async () => {
     const { pending_get_kyous, emitted, view } = create()
     const query_a = make_open_query('col-a')
     const list_a = [make_row('old-新', '2026-08-03T00:00:00.000Z'), make_row('old-古', '2026-08-01T00:00:00.000Z')]
@@ -209,7 +209,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     expect(pending_get_kyous.length).toBe(0)
   })
 
-  test('判定できない条件の列があっても再検索せず、再読込を促す知らせを1件出す。他の列は差し込みで済ませる', async () => {
+  test('判定できない条件の列があっても再検索せず、再読込を促す通知を1件出す。他の列は差し込みで済ませる', async () => {
     const { pending_get_kyous, emitted, view } = create()
     const query_a = make_open_query('col-a')
     const query_b = make_open_query('col-b')
@@ -229,7 +229,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     expect(count_reload_needed(emitted)).toBe(1)
   })
 
-  test('判定できない列が2本あっても、知らせは1回の追加につき1件', async () => {
+  test('判定できない列が2本あっても、通知は1回の追加につき1件', async () => {
     const { pending_get_kyous, emitted, view } = create()
     const query_a = make_open_query('col-a')
     query_a.words = ['会議']
@@ -245,7 +245,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     expect(count_reload_needed(emitted)).toBe(1)
   })
 
-  test('引き直せなかった列も再検索せず、再読込を促す', async () => {
+  test('取得し直せなかった列も再検索せず、再読込を促す', async () => {
     const { pending_get_kyous, emitted, view } = create()
     setupColumns(view, [make_open_query('col-a')], [[]])
     refresh_kyou_mock.mockResolvedValue(null)
@@ -284,7 +284,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['new-1'])
   })
 
-  test('引き直しの最中に列を閉じても、残った列を壊さない', async () => {
+  test('再取得の最中に列を閉じても、残った列に影響しない', async () => {
     const { view } = create()
     const query_a = make_open_query('col-a')
     const query_b = make_open_query('col-b')
@@ -299,7 +299,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
 
     const inserting = view.insert_registered_kyou(added)
     await flushAsync(2)
-    // 飛行中に先頭列を閉じる(querys と match_kyous_list が同時に詰められる)
+    // 実行中に先頭列を閉じる(querys と match_kyous_list が同時に詰められる)
     view.querys.value.splice(0, 1)
     view.match_kyous_list.value.splice(0, 1)
     release_refresh?.()
@@ -310,7 +310,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual(['new-1'])
   })
 
-  test('引き直しの最中に列の条件が差し替わったら書き戻さない', async () => {
+  test('再取得の最中に列の条件が差し替わったら書き戻さない', async () => {
     const { view } = create()
     const query_a = make_open_query('col-a')
     setupColumns(view, [query_a], [[]])
@@ -333,7 +333,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     expect(kyouIds(view.match_kyous_list.value[0])).toEqual([])
   })
 
-  test('全列に同じ requested_at を渡して1往復に合流させる', async () => {
+  test('全列に同じ requested_at を渡して1回の通信にまとめる', async () => {
     const { view } = create()
     const query_a = make_open_query('col-a')
     const query_b = make_open_query('col-b')
@@ -343,7 +343,7 @@ describe.each(view_cases)('$name 追加Kyouのローカル挿入', ({ create }) 
     await view.insert_registered_kyou(make_kyou())
     await flushAsync()
 
-    // 同じ引き直しキーの列はまとめられるので往復は1回
+    // 同じ再取得キーの列はまとめられるので通信は1回
     expect(refresh_kyou_mock).toHaveBeenCalledTimes(1)
     expect(refresh_kyou_mock.mock.calls[0][2]).toBe(12345)
   })

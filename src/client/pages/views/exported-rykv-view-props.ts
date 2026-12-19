@@ -11,7 +11,7 @@ import type { GkillPropsBase } from "./gkill-props-base"
  * 何ができるかはそこへリテラルで渡す。
  *
  * 出力時に「含めるもの」で選ばれなかった区画だけが下のフラグで決まる。
- * これは**モードではなく、焼き込んだ内容そのもの**（含めていない区画のデータは
+ * これは**モードではなく、埋め込んだ内容そのもの**（含めていない区画のデータは
  * ファイルの中に無い）。
  */
 export interface ExportedRykvViewProps extends GkillPropsBase {
@@ -24,6 +24,6 @@ export interface ExportedRykvViewProps extends GkillPropsBase {
     is_exported_with_dnote: boolean
     // マップを含めたか
     is_exported_with_map: boolean
-    // 検索条件サイドバーを含めたか。含めた場合は焼いた記録の中での絞り込み専用
+    // 検索条件サイドバーを含めたか。含めた場合は埋め込んだ記録の中での絞り込み専用
     is_exported_with_sidebar: boolean
 }

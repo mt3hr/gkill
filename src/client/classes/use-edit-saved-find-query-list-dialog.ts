@@ -71,7 +71,7 @@ export function useEditSavedFindQueryListDialog(options: {
 
     // FAB は中身の上に重なる（position: absolute）。一覧の最後の行（削除ボタンの列）と、
     // 行が少ないときの見出しが FAB の下に潜って押せなかった（「めり込む」）。
-    // アクション行の直前に FAB の上端までの逃げを置く。FAB の位置と同じ定数から出すので、片方だけ直してずれることがない
+    // アクション行の直前に FAB の上端までの余白を置く。FAB の位置と同じ定数から出すので、片方だけ直してずれることがない
     function fab_clearance_style() {
         return {
             height: `${fab_bottom_px + fab_size_px - actions_row_height_px + 8}px`,
@@ -94,7 +94,7 @@ export function useEditSavedFindQueryListDialog(options: {
     }
 
     // クエリエディタの適用は編集中の行に書き戻すだけ。
-    // 永続化はこのダイアログ→ハブダイアログ→設定画面の「適用」で確定する
+    // 保存はこのダイアログ→ハブダイアログ→設定画面の「適用」で確定する
     function apply_edited_query(query: FindKyouQuery): void {
         if (current_editing_index.value < 0 || current_editing_index.value >= editing_items.value.length) {
             return
@@ -115,7 +115,7 @@ export function useEditSavedFindQueryListDialog(options: {
     const find_query_editor_dialog = ref<InstanceType<typeof FindQueryEditorDialog> | null>(null)
     const mi_find_query_editor_dialog = ref<InstanceType<typeof MiFindQueryEditorDialog> | null>(null)
     // クエリ編集は種別に応じたエディタダイアログを開き、適用は編集中の行にだけ反映する
-    // (ここで親へ流すとこのダイアログのキャンセルが効かなくなる)
+    // (ここで親へ渡すとこのダイアログのキャンセルができなくなる)
     function open_query_editor(index: number): void {
             current_editing_index.value = index
             current_editing_query.value = editing_items.value[index].find_kyou_query

@@ -14,11 +14,11 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// キャッシュの版は3段ある。
+// キャッシュのバージョンは3種類ある。
 //
 //	cacheSchemaVersion: 表の形。変えると表を作り直す
 //	ingestVersion:      書き出しの読み方。変えると全部の書き出しを読み直す
-//	registryVersion:    名前・換算・桁（series.go）。変えると畳み直すだけ
+//	registryVersion:    名前・換算・桁（series.go）。変えると再集計するだけ
 const (
 	cacheSchemaVersion = "1"
 	ingestVersion      = "1"
@@ -35,14 +35,14 @@ const (
 //
 // 書き出しは毎回データ全体を含むので、同じ日が何週ぶんも重なって並ぶ。
 // day_value / item / day_offset に「書き出し1つの中での値」を書き出しごとに持ち、
-// (系列, 日) ごとに一番新しい書き出しの値だけを record（検索用の表）へ畳む。書き出しをまたいで足さない。
-// 負けた行は畳み直しのあとで消す（剪定）。消さないと行数が書き出しの数の2乗で増える。
+// (系列, 日) ごとに一番新しい書き出しの値だけを record（検索用の表）へまとめる。書き出しをまたいで足さない。
+// 採用しなかった行は再集計のあとで消す。消さないと行数が書き出しの数の2乗で増える。
 type cache struct {
-	// mu は db の遅延初期化だけを守る。**長い処理の間は握らない。**
+	// mu は db の遅延初期化だけを守る。**長い処理の間は保持しない。**
 	// 読み取りは WAL で構築と並行に走り、取り込めたぶんだけを返す。
 	mu sync.Mutex
 
-	// buildMu は構築を1本に直列化する。読み取りはこれを待たない。
+	// buildMu は構築を同時に1つだけにする。読み取りはこれを待たない。
 	buildMu sync.Mutex
 
 	db *sql.DB
@@ -111,11 +111,11 @@ DELETE FROM cache_meta;
 -- 書き出し1つにつき1行。snapshot_id は DB エントリの "CRC32:Size"。
 CREATE TABLE IF NOT EXISTS snapshot (
   snapshot_id      TEXT PRIMARY KEY,
-  entry_mtime_unix INTEGER NOT NULL,           -- 新しさの1番目の鍵
-  data_newest_unix INTEGER NOT NULL DEFAULT 0, -- 新しさの2番目の鍵（last_modified_time の最大）
+  entry_mtime_unix INTEGER NOT NULL,           -- 新しさの1番目の基準
+  data_newest_unix INTEGER NOT NULL DEFAULT 0, -- 新しさの2番目の基準（last_modified_time の最大）
   size             INTEGER NOT NULL,
   state            TEXT    NOT NULL DEFAULT 'pending',
-  pruned           INTEGER NOT NULL DEFAULT 0, -- 負けた行を消した。勝っていた書き出しが消えたら読み直す
+  pruned           INTEGER NOT NULL DEFAULT 0, -- 使わない行を消した。採用していた書き出しが消えたら読み直す
   error            TEXT    NOT NULL DEFAULT '',
   notes            TEXT    NOT NULL DEFAULT '',
   day_count        INTEGER NOT NULL DEFAULT 0,
@@ -167,7 +167,7 @@ CREATE TABLE IF NOT EXISTS day_offset (
   PRIMARY KEY (date_local, snapshot_id)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS idx_day_offset_snapshot ON day_offset(snapshot_id);
--- 畳み直しの待ち。group_key は系列のキーか、測定・セッションの種類。
+-- 再集計の待ち。group_key は系列のキーか、測定・セッションの種類。
 CREATE TABLE IF NOT EXISTS dirty_key (
   group_key  TEXT NOT NULL,
   date_local TEXT NOT NULL,
@@ -238,7 +238,7 @@ func (c *cache) resetIfIngestVersionChanged() error {
 	return nil
 }
 
-// refoldIfRegistryChanged は名前・換算・桁が変わっていたら全部を畳み直させる（読み直しはしない）。
+// refoldIfRegistryChanged は名前・換算・桁が変わっていたら全部を再集計させる（読み直しはしない）。
 func (c *cache) refoldIfRegistryChanged() error {
 	if c.meta("registry_version") == registryVersion {
 		return nil
@@ -261,7 +261,7 @@ func (c *cache) refoldIfRegistryChanged() error {
 	return nil
 }
 
-// inTx は tx の中で fn を走らせる。fn がエラーを返したら巻き戻す。
+// inTx は tx の中で fn を走らせる。fn がエラーを返したらロールバックする。
 func (c *cache) inTx(fn func(tx *sql.Tx) error) error {
 	db := c.conn()
 	if db == nil {
@@ -281,7 +281,7 @@ func (c *cache) inTx(fn func(tx *sql.Tx) error) error {
 	return nil
 }
 
-// markDirtyOfSnapshot は書き出しの持つ (系列, 日) と (種類, 日) を畳み直しの待ちに積む。
+// markDirtyOfSnapshot は書き出しの持つ (系列, 日) と (種類, 日) を再集計の待ちに入れる。
 func markDirtyOfSnapshot(tx *sql.Tx, snapshotID string) error {
 	if _, err := tx.Exec(`INSERT OR IGNORE INTO dirty_key(group_key, date_local)
  SELECT series_key, date_local FROM day_value WHERE snapshot_id = ?`, snapshotID); err != nil {
@@ -307,10 +307,10 @@ func deleteRowsOfSnapshot(tx *sql.Tx, snapshotID string) error {
 // syncSnapshots は見つかった書き出しを snapshot に反映する。
 //
 //   - 新しい書き出しは pending で足す
-//   - 見つからなくなった書き出しは値ごと消し、その (系列, 日) を畳み直させる
-//   - 1つでも消えたら、剪定した書き出し（pruned）を読み直させる。消えた書き出しに負けて消した行が要りうるため
+//   - 見つからなくなった書き出しは値ごと消し、その (系列, 日) を再集計させる
+//   - 1つでも消えたら、不要な行を削除した書き出し（pruned）を読み直させる。消えた書き出しのほうを優先したために消した行が要りうるため
 //   - retryErrors なら、読めなかった書き出しをもう一度読ませる（設定の保存と generate_plugin_cache のとき）
-//   - allowRemoval が偽なら、見つからなくなった書き出しを消さない（走査に失敗した回・外付けのドライブが
+//   - allowRemoval が false なら、見つからなくなった書き出しを消さない（スキャンに失敗した回・外付けのドライブが
 //     外れていて何も見つからない回）。消すと、戻ってきたときに全部の書き出しを読み直すことになる
 func (c *cache) syncSnapshots(snapshots []snapshotSource, retryErrors bool, allowRemoval bool) error {
 	return c.inTx(func(tx *sql.Tx) error {
@@ -440,7 +440,7 @@ func (c *cache) pendingSnapshotIDs() ([]string, error) {
 	return ids, err
 }
 
-// storeIngest は書き出し1つを読んだ結果を書き込み、その (系列, 日) を畳み直させる。
+// storeIngest は書き出し1つを読んだ結果を書き込み、その (系列, 日) を再集計させる。
 func (c *cache) storeIngest(snapshotID string, result *ingestResult) error {
 	return c.inTx(func(tx *sql.Tx) error {
 		if err := markDirtyOfSnapshot(tx, snapshotID); err != nil {
@@ -509,7 +509,7 @@ func (c *cache) storeIngest(snapshotID string, result *ingestResult) error {
 	})
 }
 
-// markSnapshotError は読めなかった書き出しに印を付ける。5分ごとの見回りでは読み直さない
+// markSnapshotError は読めなかった書き出しにエラーの状態を記録する。5分ごとの定期確認では読み直さない
 // （数百 MB の展開を5分ごとに繰り返さないため）。設定を保存したときと generate_plugin_cache のときだけ読み直す。
 func (c *cache) markSnapshotError(snapshotID string, cause error) {
 	db := c.conn()
@@ -519,7 +519,7 @@ func (c *cache) markSnapshotError(snapshotID string, cause error) {
 	_, _ = db.Exec(`UPDATE snapshot SET state = 'error', error = ? WHERE snapshot_id = ?`, cause.Error(), snapshotID)
 }
 
-// foldDirty は畳み直しの待ちを limit 件まで処理し、処理した件数を返す。
+// foldDirty は再集計の待ちを limit 件まで処理し、処理した件数を返す。
 func (c *cache) foldDirty(limit int) (int, error) {
 	processed := 0
 	err := c.inTx(func(tx *sql.Tx) error {
@@ -690,8 +690,8 @@ func insertRecord(tx *sql.Tx, row recordRow) error {
 	return nil
 }
 
-// prune は負けた行を消す。上位（rank の小さい）の書き出しに同じ (系列, 日)・(種類, 日) があれば、
-// 下位の行は二度と使われないので消し、その書き出しに pruned の印を付ける。
+// prune は使わない行を消す。上位（rank の小さい）の書き出しに同じ (系列, 日)・(種類, 日) があれば、
+// 下位の行は二度と使われないので消し、その書き出しに pruned のフラグを立てる。
 func (c *cache) prune() error {
 	return c.inTx(func(tx *sql.Tx) error {
 		const dayLoses = `EXISTS (SELECT 1 FROM day_value d2
@@ -722,7 +722,7 @@ func (c *cache) prune() error {
 	})
 }
 
-// storeSourceProblems は走査で見つかった問題を設定画面のために控える。lang は問題の文（Message）の言語。
+// storeSourceProblems はスキャンで見つかった問題を設定画面のために保存する。lang は問題の文（Message）の言語。
 func (c *cache) storeSourceProblems(lang string, problems []sdk.SourceProblem) {
 	rows := make([]sourceProblemRow, 0, len(problems))
 	for _, problem := range problems {
@@ -736,7 +736,7 @@ func (c *cache) storeSourceProblems(lang string, problems []sdk.SourceProblem) {
 	c.setMeta("source_problems_language", lang)
 }
 
-// sourceProblemRow は走査で見つかった問題1件（設定画面用）。
+// sourceProblemRow はスキャンで見つかった問題1件（設定画面用）。
 type sourceProblemRow struct {
 	Path    string `json:"path"`
 	Message string `json:"message"`

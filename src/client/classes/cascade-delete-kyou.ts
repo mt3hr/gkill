@@ -55,7 +55,7 @@ export async function cascade_delete_kyou(options: CascadeDeleteKyouOptions): Pr
     }
 
     const deleted = res.deleted ?? []
-    // 消した全idのService Workerキャッシュを落とす（付随データの target_id 単位のキャッシュも含めて引き直させる）
+    // 消した全idのService Workerキャッシュを消す（付随データの target_id 単位のキャッシュも含めて取り直させる）
     await Promise.all(deleted.map(record => delete_gkill_kyou_cache(record.id)))
     return {
         deleted_ids: deleted.filter(record => deleted_row_data_types.has(record.data_type)).map(record => record.id),

@@ -4,8 +4,8 @@
  * Kyou削除時に、付随するTag/Text/Notificationと、それを参照しているReKyou/MiReKyouも
  * 連鎖して論理削除する。探索と1つのトランザクションでの確定はサーバ（/api/delete_kyou_cascade →
  * usecase.DeleteKyouCascade）の1実装が持ち、その挙動は Go 側の handle_delete_kyou_cascade_test.go が固定する（ADR-0636）。
- * ここで守るのは画面側の約束: API を1回だけ呼ぶ・画面から取り除く行の id を返す・消した全 id の
- * Service Worker キャッシュを落とす・失敗したら何も取り除かない・共有画面では何もしない・errors: null で落ちない。
+ * ここで確かめるのは画面側の決まり: API を1回だけ呼ぶ・画面から取り除く行の id を返す・消した全 id の
+ * Service Worker キャッシュを消す・失敗したら何も取り除かない・共有画面では何もしない・errors: null で例外にならない。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -70,7 +70,7 @@ describe('cascade_delete_kyou', () => {
     vi.mocked(delete_gkill_kyou_cache).mockClear()
   })
 
-  it('サーバの連鎖削除を1回だけ呼び、起点の id と data_type（射影名のまま）を渡す', async () => {
+  it('サーバの連鎖削除を1回だけ呼び、起点の id と data_type（行の種類が付いた名前のまま）を渡す', async () => {
     const api = create_api({ deleted: [{ id: 'mi-1', data_type: 'mi' }] })
 
     await run({ id: 'mi-1', data_type: 'mi_create' }, api)
@@ -100,7 +100,7 @@ describe('cascade_delete_kyou', () => {
     expect(result.deleted_ids.sort()).toEqual(['kmemo-1', 'mirekyou-1', 'rekyou-1'])
   })
 
-  it('消した全idのキャッシュを落とす（付随データも含む）', async () => {
+  it('消した全idのキャッシュを消す（付随データも含む）', async () => {
     const api = create_api({
       deleted: [
         { id: 'kmemo-1', data_type: 'kmemo' },
@@ -115,7 +115,7 @@ describe('cascade_delete_kyou', () => {
     expect(cleared).toEqual(['kmemo-1', 'rekyou-B', 'tag-1'])
   })
 
-  it('サーバがエラーを返したら何も取り除かず、キャッシュも落とさない（1つのトランザクションなので何も消えていない）', async () => {
+  it('サーバがエラーを返したら何も取り除かず、キャッシュも消さない（1つのトランザクションなので何も消えていない）', async () => {
     const api = create_api({ deleted: [], errors: [{ error_code: 'ERR000451' }] })
 
     const result = await run({ id: 'kmemo-1', data_type: 'kmemo' }, api)
@@ -127,7 +127,7 @@ describe('cascade_delete_kyou', () => {
   })
 
   // SW キャッシュに残った古い応答や古いサーバとの組み合わせでは errors / deleted が null で来うる。
-  // spread や map で展開すると TypeError になり、呼び出し元のダイアログのクローズまで巻き込んで落ちる
+  // spread や map で展開すると TypeError になり、呼び出し元のダイアログのクローズまで行われなくなる
   it('errors / deleted が null でも throw しない', async () => {
     const api = create_api({ deleted: null, errors: null, messages: null })
 

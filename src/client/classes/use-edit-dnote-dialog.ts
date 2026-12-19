@@ -16,7 +16,7 @@ export function useEditDnoteDialog(_options: {
         centerMode: "always",
     })
 
-    // 編集画面（ApplicationConfig）には集計する Kyou が無いので、集計（DnoteView の reload）は走らせない。
+    // 編集画面（ApplicationConfig）には集計する Kyou が無いので、集計（DnoteView の reload）は実行しない。
     // 定義の読み込みは DnoteView 自身が application_config から行う
     async function show(): Promise<void> {
         is_show_dialog.value = true

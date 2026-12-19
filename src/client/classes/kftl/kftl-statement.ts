@@ -44,7 +44,7 @@ export class KFTLStatement {
             prev_context = line.get_context()
         }
         // 先読み: まだ書いていない行のラベルも、次の行のコンストラクタがある限り上限まで組み立てる
-        // （`/mi` と打った時点で「タイトル↓」「板名↓」… が見える）
+        // （`/mi` と打った時点で「タイトル↓」「ボード名↓」… が見える）
         for (let cnt = 0, line = lines[lines.length - 1]; cnt < KFTLStatement.lookahead_line_count && line.get_context().get_next_statement_line_constructor() != null; cnt++) {
             const line_text = ""
             const next_line_text = ""
@@ -79,7 +79,7 @@ export class KFTLStatement {
     }
 
     /**
-     * 本文を行に分類する。行の種別はサーバの Go 実装と同じ接頭辞規則で決める
+     * 本文を行に分類する。行の種別はサーバの Go 実装と同じプレフィックス規則で決める
      * （`kftl-prefixes.ts`）。ラベル用なので保存マーカーで止めない呼び方もできる
      */
     generate_kftl_lines(break_on_submit_marker: boolean = true): Array<KFTLStatementLine> {

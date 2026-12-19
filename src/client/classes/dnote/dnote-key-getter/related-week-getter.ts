@@ -9,7 +9,7 @@ export default class RelatedWeekGetter implements DnoteKeyGetter {
     }
 
     get_keys(loaded_kyou: Kyou): Array<string> {
-        // 週番号だけだと年が落ちるため、去年の第33週と今年の第33週が同じキーになって合算されていた。
+        // 週番号だけだと年の情報が抜けるため、去年の第33週と今年の第33週が同じキーになって合算されていた。
         // ISO週の月曜〜日曜の日付範囲を見出しにして、年が違えば別グループになるようにする
         const monday = this.get_start_of_iso_week(loaded_kyou.related_time)
         const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6)

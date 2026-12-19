@@ -3,7 +3,7 @@
  *
  * アプリは日本語で起動してから利用者の言語へ切り替える（i18n.ts の set_locale）。選択肢を読み込んだ時点で訳した配列にしていたころは、
  * どの言語でも「集計対象」「条件」「集計キー」などの選択肢が日本語のまま出ていた（マニュアルを英語で撮って見つかった）。
- * 画面切替メニュー（gkill-page-list.ts）と同じく computed にして、いまの言語で引き直す。
+ * 画面切替メニュー（gkill-page-list.ts）と同じく computed にして、いまの言語で取得し直す。
  */
 import { afterEach, describe, expect, test } from 'vitest'
 import type { ComputedRef } from 'vue'

@@ -1,7 +1,7 @@
 /**
  * ドラッグ＆ドロップの並べ替えで「どこに入るか」を見せる線（挿入位置の表示）。
  *
- * 構造ツリー（タグ・記録保管場所・プロファイル・記録タイプ・板・テンプレート）と
+ * 構造ツリー（タグ・記録保管場所・プロファイル・記録タイプ・ボード・テンプレート）と
  * 集計ビュー・関連情報の編集画面の並べ替えで共有する。以前はドラッグ中の見た目の変化が
  * ブラウザ標準の半透明の像しか無く、どこに入るのか分からなかった（利用者報告）。
  *
@@ -24,13 +24,13 @@ export const DROP_INDICATOR_CLASS: Readonly<Record<DropPosition, string>> = {
     after: 'gkill-drop-after',
 }
 
-/** 掴んでいる元の要素に付けるクラス（半透明にする） */
+/** ドラッグ中の元の要素に付けるクラス（半透明にする） */
 export const DRAG_SOURCE_CLASS = 'gkill-drag-source'
 
 /**
  * 対象の矩形とポインタの縦位置から入る位置を決める。
  * 中へ入れられる対象（フォルダ）は上1/3=直前・中1/3=中・下1/3=直後、そうでなければ上半分=直前・下半分=直後。
- * 境界は「以下」を上側に含める（以前の判定と同じ）。矩形の外は近いほうへ寄せる。
+ * 境界は「以下」を上側に含める（以前の判定と同じ）。矩形の外は近いほうとして扱う。
  */
 export function decide_drop_position(rect: { top: number, height: number }, client_y: number, accepts_inside: boolean): DropPosition {
     const y = client_y - rect.top
@@ -88,7 +88,7 @@ export function hide_drop_indicator(el?: HTMLElement | null): void {
     indicator_position = null
 }
 
-/** ドラッグの開始。掴んだ元を覚えて半透明にする */
+/** ドラッグの開始。ドラッグした元の要素を覚えて半透明にする */
 export function begin_drag_source(el: HTMLElement | null): void {
     install_cleanup()
     end_drag()
@@ -104,7 +104,7 @@ export function begin_drag_source(el: HTMLElement | null): void {
     }, 0)
 }
 
-/** ドラッグの終わり（ドロップ・取り消し）。線と掴んでいる元の表示を両方消す */
+/** ドラッグの終わり（ドロップ・取り消し）。線とドラッグ中の元の要素の表示を両方消す */
 export function end_drag(): void {
     hide_drop_indicator()
     if (drag_source_element !== null) {
@@ -114,14 +114,14 @@ export function end_drag(): void {
 }
 
 /**
- * el が掴んでいる元そのもの、またはその中にあるか。
- * 自分自身や、フォルダを自分の子孫へ落とす位置には入れられないので線を出さない
+ * el がドラッグ中の元の要素そのもの、またはその中にあるか。
+ * 自分自身や、フォルダを自分の子孫へドロップする位置には入れられないので線を出さない
  */
 export function is_inside_drag_source(el: HTMLElement): boolean {
     return drag_source_element !== null && drag_source_element.contains(el)
 }
 
-/** dragleave が要素の外へ出たものか（子の要素へ移っただけなら偽） */
+/** dragleave が要素の外へ出たものか（子の要素へ移っただけなら false） */
 export function is_leaving_element(e: DragEvent): boolean {
     const current = e.currentTarget
     const related = e.relatedTarget

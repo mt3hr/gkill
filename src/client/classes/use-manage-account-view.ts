@@ -34,7 +34,7 @@ export function useManageAccountView(options: {
     // is_own_account は「今この画面を見ているセッションのアカウント」かを返す。
     // 自分を無効化すると管理画面に入れなくなり、復帰手段がサーバと同じマシンでの
     // CLI操作だけになるので、有効・無効のチェックボックスを触らせない。
-    // サーバ側 (handle_update_account_status.go) でも同じ条件で弾いている
+    // サーバ側 (handle_update_account_status.go) でも同じ条件で拒否している
     function is_own_account(account: Account): boolean {
         return account.user_id === props.application_config.user_id
     }
@@ -59,8 +59,8 @@ export function useManageAccountView(options: {
         emits('requested_reload_server_config')
     }
 
-    // update_allow_passwordless_local_login は「同じ PC ならパスワード不要」の印を付け外しする（管理者だけ。ADR-0715）。
-    // 印のある一般の利用者がちょうど1人なら、同じ PC から開いただけでその人で入る（自動ログイン）
+    // update_allow_passwordless_local_login は「同じ PC ならパスワード不要」の設定を切り替える（管理者だけ。ADR-0715）。
+    // この設定が有効な一般の利用者がちょうど1人なら、同じ PC から開いただけでその人で入る（自動ログイン）
     async function update_allow_passwordless_local_login(account: Account, allow: boolean): Promise<void> {
         const req = new UpdateAccountPasswordlessLocalLoginRequest()
         req.allow = allow
@@ -81,7 +81,7 @@ export function useManageAccountView(options: {
         allocate_rep_dialog.value?.show(account)
     }
 
-    // プラグインは利用者ごとの実体なので、どのアカウントのプラグインを見るかは行で決まる（ADR-0714）
+    // プラグインは利用者ごとに別々なので、どのアカウントのプラグインを見るかは行で決まる（ADR-0714）
     function show_manage_plugin_list_dialog(account: Account): void {
         manage_plugin_list_dialog.value?.show(account)
     }

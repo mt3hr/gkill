@@ -11,7 +11,7 @@ import (
 // renderConfigHTML は設定画面の HTML を返す。
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここではこのプラグイン固有の文言と統計を
-// configview.Page へ写すだけ。設定の保存は gkill 本体の設定ダイアログが postMessage で肩代わりする
+// configview.Page へ変換するだけ。設定の保存は gkill 本体の設定ダイアログが postMessage で代わりに行う
 // （欄のキーは PostConfig が読むキーと同じ）。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) string {
 	lang := config.Language
@@ -57,7 +57,7 @@ func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats) s
 	return configview.Render(page)
 }
 
-// sourceProblemsNotice は走査で見つかった問題を警告にする。0件なら空。
+// sourceProblemsNotice はスキャンで見つかった問題を警告にする。0件なら空。
 // 問題の文は SDK が構築のときの言語で作ったもの（言語が変わっていれば GetConfigHTML が作り直しを促す）。
 func sourceProblemsNotice(lang string, problems []sourceProblemRow) configview.Notice {
 	if len(problems) == 0 {

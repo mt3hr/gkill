@@ -275,13 +275,13 @@ export function useRyuuView(options: {
     }
 
     // ── Event relay objects ──
-    // RyuuItemViewから上がってくる18件をそのまま上位へ流す。
+    // RyuuItemViewから上がってくる18件をそのまま親へ渡す。
     // 手書きで並べるとkyou_view_relay_event_namesの網羅チェック(Exclude<>)の外に出てしまい、
-    // KyouViewRelayArgsにイベントを足したときRyuuからだけ黙って落ちる。
-    // requested_open_rykv_dialogもこの束に含まれる(Ryuu内ではDialogHostを持たないので、
+    // KyouViewRelayArgsにイベントを足したときRyuuからだけエラーも出ずに届かなくなる。
+    // requested_open_rykv_dialogもこのハンドラ一式に含まれる(Ryuu内ではDialogHostを持たないので、
     // rykv画面のDialogHostで開くように上位へ伝播する)。
     //
-    // focused_kyou / clicked_kyou は含まない(view版を使う)。Ryuuの行クリックで
+    // focused_kyou / clicked_kyou は含まない(view用を使う)。Ryuuの行クリックで
     // rykvのフォーカスKyouが変わるとRyuu自身のtarget_kyouが変わって再検索し続けるため、
     // RyuuItemView側も意図的に発火していない。
     const ryuuItemRelayHandlers = build_kyou_view_relay(emits)

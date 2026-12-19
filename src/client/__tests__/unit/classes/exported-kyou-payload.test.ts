@@ -1,7 +1,7 @@
 /**
- * 焼き込み JSON の実体化。
+ * 埋め込み JSON をクラスのインスタンスにする処理。
  *
- * JSON.parse の結果はただのオブジェクトでメソッドが生えていないので、hydrate で
+ * JSON.parse の結果はただのオブジェクトでメソッドを持たないので、hydrate で
  * データクラスへ詰め替える（日時のキーは Date に戻る）。列は kyou_ids の参照で
  * 持っているので、ここで ID から本体へ解決する —— 列ごとに本体を持つと、
  * 列をまたいで同じ記録が出るぶんだけ出力が膨らむ。
@@ -32,31 +32,31 @@ beforeEach(() => {
 })
 
 describe('parse_exported_payload', () => {
-    it('schema_version が数値でなければ null（ガワだけの template.html は {}）', () => {
+    it('schema_version が数値でなければ null（外枠だけの template.html は {}）', () => {
         expect(parse_exported_payload({})).toBeNull()
         expect(parse_exported_payload(null)).toBeNull()
         expect(parse_exported_payload('文字列')).toBeNull()
         expect(parse_exported_payload({ schema_version: '1' })).toBeNull()
     })
 
-    // 出力ページがマウント先を選ぶのはこの印だけ。
-    // 知らない値と欠損を rykv へ寄せるので、**印を足す前の出力も読める**。
+    // 出力ページがマウント先を選ぶのはこのフラグだけ。
+    // 未定義の値と欠損は rykv として扱うので、**フラグを足す前の出力も読める**。
     // これのために schema_version を上げないという判断がここに依存する
-    it('画面の印は mi だけを読み、欠損と未知の値は rykv へ寄せる', () => {
+    it('画面のフラグは mi だけを読み、欠損と未知の値は rykv として扱う', () => {
         const base = { schema_version: exported_payload_schema_version }
-        expect(parse_exported_payload(base)?.screen, '印が無い出力が rykv にならない').toBe('rykv')
+        expect(parse_exported_payload(base)?.screen, 'フラグが無い出力が rykv にならない').toBe('rykv')
         expect(parse_exported_payload({ ...base, screen: 'rykv' })?.screen).toBe('rykv')
         expect(parse_exported_payload({ ...base, screen: 'mi' })?.screen).toBe('mi')
         expect(parse_exported_payload({ ...base, screen: 'dashboard' })?.screen,
-            '知らない画面をそのまま返している').toBe('rykv')
+            '未定義の画面をそのまま返している').toBe('rykv')
         expect(parse_exported_payload({ ...base, screen: 42 })?.screen).toBe('rykv')
     })
 
-    it('説明の欄が欠けていても既定で埋める', () => {
+    it('説明の欄が欠けていてもデフォルトで埋める', () => {
         const payload = parse_exported_payload({ schema_version: exported_payload_schema_version })
         expect(payload).not.toBeNull()
         expect(payload?.title).toBe('')
-        expect(payload?.locale_name, 'ロケールの既定が ja でない').toBe('ja')
+        expect(payload?.locale_name, 'ロケールのデフォルトが ja でない').toBe('ja')
         expect(payload?.with_dnote).toBe(false)
         expect(payload?.with_map).toBe(false)
         expect(payload?.with_sidebar).toBe(false)
@@ -76,7 +76,7 @@ describe('parse_exported_payload', () => {
 })
 
 describe('build_exported_api', () => {
-    it('Kyou を実体化し、日時のキーを Date へ戻す', () => {
+    it('Kyou をインスタンスにし、日時のキーを Date へ戻す', () => {
         const api = build_exported_api({
             schema_version: 1,
             kyous: [{ id: 'a', related_time: '2026-07-01T09:00:00.000Z', data_type: 'kmemo' }],
@@ -84,7 +84,7 @@ describe('build_exported_api', () => {
         expect(api.kyous).toHaveLength(1)
         expect(api.kyous[0].related_time, '日時が文字列のまま入っている').toBeInstanceOf(Date)
         expect(api.kyous[0].related_time.getTime()).toBe(new Date('2026-07-01T09:00:00.000Z').getTime())
-        // メソッドが生えていること（素のオブジェクトをキャストしただけでは生えない）
+        // メソッドがあること（ただのオブジェクトをキャストしただけではメソッドは付かない）
         expect(typeof api.kyous[0].clone).toBe('function')
     })
 
@@ -118,7 +118,7 @@ describe('build_exported_api', () => {
         expect(api.columns[0].kyous[0]).toBe(api.columns[1].kyous[0])
     })
 
-    it('kyou_ids に実体の無い ID が混ざっていても落ちない（取りこぼすだけ）', () => {
+    it('kyou_ids に実体の無い ID が混ざっていても例外にならない（取りこぼすだけ）', () => {
         const api = build_exported_api({
             schema_version: 1,
             kyous: [{ id: 'a' }],
@@ -127,7 +127,7 @@ describe('build_exported_api', () => {
         expect(api.columns[0].kyous.map(k => k.id)).toEqual(['a'])
     })
 
-    it('設定を実体化する（集計の定義も入る）', () => {
+    it('設定をインスタンスにする（集計の定義も入る）', () => {
         const api = build_exported_api({
             schema_version: 1,
             application_config: { dnote_json_data: '[{"title":"定義A"}]', rykv_image_list_column_number: 4 },
@@ -136,13 +136,13 @@ describe('build_exported_api', () => {
         expect(api.exported_application_config.rykv_image_list_column_number).toBe(4)
     })
 
-    // 出力用の印はここ1か所で立てる（API の get_application_config と出力ページは立て直さない）
-    it('出力用の印を立てる（焼き込み側の値には頼らない）', () => {
+    // 出力用のフラグはここ1か所で設定する（API の get_application_config と出力ページは設定し直さない）
+    it('出力用のフラグを立てる（埋め込み側の値には頼らない）', () => {
         const api = build_exported_api({
             schema_version: 1,
             application_config: { is_loaded: false, for_export_kyou: false, rykv_hot_reload: false },
         })
-        expect(api.exported_application_config.for_export_kyou, '出力の印が立っていない').toBe(true)
+        expect(api.exported_application_config.for_export_kyou, '出力のフラグが立っていない').toBe(true)
         expect(api.exported_application_config.is_loaded, '読み込み済みでないと列が作られない').toBe(true)
         expect(api.exported_application_config.rykv_hot_reload, '初期検索が走らず列が空のまま').toBe(true)
     })
@@ -157,7 +157,7 @@ describe('build_exported_api', () => {
         expect(api.plugin_html.has('bad\u0000key')).toBe(false)
     })
 
-    it('付随データと GPSLog を実体化する', () => {
+    it('付随データと GPSLog をインスタンスにする', () => {
         const api = build_exported_api({
             schema_version: 1,
             attached_tags: [{ id: 't1', target_id: 'a', tag: 'タグA' }],
@@ -186,7 +186,7 @@ describe('build_exported_api', () => {
     })
 
     // 文字コードの判定は detect_and_decode_text が唯一の判定者。
-    // サーバ側でデコードして文字列を焼くと2実装になって必ずずれるので、バイト列のまま持つ
+    // サーバ側でデコードして文字列を埋め込むと実装が2つになって必ずずれるので、バイト列のまま持つ
     it('IDF の本文はバイト列のまま持つ', () => {
         // "abc" の base64
         const api = build_exported_api({
@@ -198,7 +198,7 @@ describe('build_exported_api', () => {
         expect(Array.from(bytes ?? [])).toEqual([0x61, 0x62, 0x63])
     })
 
-    it('壊れた base64 は飛ばす（その記録の本文が出ないだけで画面は出す）', () => {
+    it('正しくない base64 は飛ばす（その記録の本文が出ないだけで画面は出す）', () => {
         const api = build_exported_api({
             schema_version: 1,
             idf_text_contents: {
@@ -211,7 +211,7 @@ describe('build_exported_api', () => {
         expect(api.idf_text_bytes.has('broken')).toBe(false)
         expect(api.idf_text_bytes.has('wrong_type')).toBe(false)
     })
-    it('配列の欄が欠けていても空で埋める（古い出力でも落ちない）', () => {
+    it('配列の欄が欠けていても空で埋める（古い出力でも例外にならない）', () => {
         const api = build_exported_api({ schema_version: 1 })
         expect(api.kyous).toEqual([])
         expect(api.columns).toEqual([])
@@ -223,13 +223,13 @@ describe('build_exported_api', () => {
     })
 })
 
-// 出力先のサイドバーは「焼いた記録を絞ることしかできない」。
-// どんな条件を入れても、焼かれていない記録が現れることは無い（これが共有の境界線）。
-describe('build_exported_api が注入する絞り込み', () => {
-    // tags / reps の既定は [] = 0件指定（null = 絞り込み未使用ではない）。
-    // サイドバーは全チェック状態を配列で載せてくるので、素の {query_id} ではなく
+// 出力先のサイドバーは「埋め込んだ記録を絞ることしかできない」。
+// どんな条件を入れても、埋め込まれていない記録が現れることは無い（これが共有の境界線）。
+describe('build_exported_api が設定する絞り込みの関数', () => {
+    // tags / reps のデフォルトは [] = 0件指定（null = 絞り込み未使用ではない）。
+    // サイドバーは全チェック状態を配列で載せてくるので、 {query_id} だけではなく
     // 「全部チェック済み」をこのテストの起点にする。ここを {query_id} だけにすると
-    // 本体と同じ理由で全件落ちる
+    // 本体と同じ理由で全件除外される
     const all_checked = { query_id: 'q1', tags: ['タグA', 'no tags'], reps: ['RepA', 'RepB'] }
 
     function make_api() {
@@ -252,7 +252,7 @@ describe('build_exported_api が注入する絞り込み', () => {
         return (api.narrow_column_kyous?.(baked.kyous, query, baked.query) ?? []).map(k => k.id)
     }
 
-    it('タグは焼き込みから先に埋める（遅延ロード待ちだとタグ条件が全部落ちる）', () => {
+    it('タグは埋め込みから先に埋める（遅延ロード待ちだとタグ条件ですべて除外される）', () => {
         const api = make_api()
         const a = api.kyous.find(k => k.id === 'a')
         expect(a?.is_attached_tags_loaded, 'タグが未ロード扱いのまま').toBe(true)
@@ -260,11 +260,11 @@ describe('build_exported_api が注入する絞り込み', () => {
         expect(api.kyous.find(k => k.id === 'b')?.attached_tags).toEqual([])
     })
 
-    it('出力した時点の条件そのままなら、焼いた配列をそのまま返す', () => {
+    it('出力した時点の条件そのままなら、埋め込んだ配列をそのまま返す', () => {
         const api = make_api()
         const baked = api.columns[0]
         const same = FindKyouQuery.parse_find_kyou_query(all_checked)
-        // サーバが本文一致で入れた記録を「この条件では一致しない」と落とさないための経路
+        // サーバが本文一致で入れた記録を「この条件では一致しない」と除外しないための経路
         expect(api.narrow_column_kyous?.(baked.kyous, same, baked.query)).toBe(baked.kyous)
     })
 
@@ -284,15 +284,15 @@ describe('build_exported_api が注入する絞り込み', () => {
         })).toEqual(['a'])
     })
 
-    // ワードは Kyou 単体では判定できない。見ないので、ワードを理由に記録が落ちることは無い
-    it('ワード条件は見ない（ワードを理由に記録を落とさない）', () => {
+    // ワードは Kyou 単体では判定できない。見ないので、ワードを理由に記録が除外されることは無い
+    it('ワード条件は見ない（ワードを理由に記録を除外しない）', () => {
         expect(narrow(make_api(), {
             ...all_checked, words: ['どこにも無い語'], not_words: ['タグA'],
         }), 'ワードで絞ってしまっている').toEqual(['a', 'b'])
     })
 
-    // ここが共有の境界線。どんな条件でも焼いた配列の部分集合しか返さない
-    it('どんな条件でも焼いた配列の部分集合しか返さない', () => {
+    // ここが共有の境界線。どんな条件でも埋め込んだ配列の部分集合しか返さない
+    it('どんな条件でも埋め込んだ配列の部分集合しか返さない', () => {
         const api = make_api()
         const baked = api.columns[0]
         const queries: Array<object> = [
@@ -311,7 +311,7 @@ describe('build_exported_api が注入する絞り込み', () => {
             const query = FindKyouQuery.parse_find_kyou_query(raw)
             const result = api.narrow_column_kyous?.(baked.kyous, query, baked.query) ?? []
             for (const kyou of result) {
-                expect(baked.kyous, `焼いた配列に無い記録が出た: ${JSON.stringify(raw)}`).toContain(kyou)
+                expect(baked.kyous, `埋め込んだ配列に無い記録が出た: ${JSON.stringify(raw)}`).toContain(kyou)
             }
         }
     })

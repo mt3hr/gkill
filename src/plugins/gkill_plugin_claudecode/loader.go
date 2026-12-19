@@ -31,7 +31,7 @@ const (
 	maxSubAgentItems    = 200
 )
 
-// scannedFile はソースフォルダ走査で見つかった1ファイル。
+// scannedFile はソースフォルダスキャンで見つかった1ファイル。
 type scannedFile struct {
 	Path      string
 	MtimeUnix int64
@@ -40,7 +40,7 @@ type scannedFile struct {
 	SessionID string
 }
 
-// defaultSourceDir は設定が空のときに使う既定のデータソース。
+// defaultSourceDir は設定が空のときに使うデフォルトのデータソース。
 func defaultSourceDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -55,7 +55,7 @@ func defaultSourceDir() string {
 //	"source_dirs": "C:\\a\nC:\\b"
 //	"source_dirs": ["C:\\a", "C:\\b"]
 //
-// 空なら既定のフォルダにフォールバックする。
+// 空ならデフォルトのフォルダにフォールバックする。
 func parseSourcePatterns(value any) []string {
 	var patterns []string
 	add := func(s string) {
@@ -113,7 +113,7 @@ func expandHome(path string) string {
 	return filepath.Join(home, path[2:])
 }
 
-// expandedSource はパターンを展開した結果（Dirs は再帰的に走査するディレクトリ、Files は直接対象にするファイル、
+// expandedSource はパターンを展開した結果（Dirs は再帰的にスキャンするディレクトリ、Files は直接対象にするファイル、
 // Missing は実在しなかった、あるいは何にもマッチしなかったパターン）。
 // SDK の型そのもの。ログの保管（sdk.PrepareSources。ADR-0324）へそのまま渡すため。
 type expandedSource = sdk.ExpandedSource
@@ -121,8 +121,8 @@ type expandedSource = sdk.ExpandedSource
 // expandSourcePatterns はパターンを実在するパスへ展開する（規則は sdk.ExpandSourcePatterns）。
 // 例:
 //
-//	C:\Users\user\.claude\projects        → そのディレクトリを再帰走査
-//	C:\Users\user\PC\ClaudeCode_*     → マッチした各ディレクトリを再帰走査
+//	C:\Users\user\.claude\projects        → そのディレクトリを再帰スキャン
+//	C:\Users\user\PC\ClaudeCode_*     → マッチした各ディレクトリを再帰スキャン
 //	C:\logs\**\*.jsonl                     → マッチした各ファイルを対象
 func expandSourcePatterns(patterns []string) expandedSource {
 	return sdk.ExpandSourcePatterns(patterns)
@@ -172,12 +172,12 @@ func scanSources(src expandedSource, known map[string]scannedFile) ([]scannedFil
 		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				// 読めないディレクトリ/ファイルはスキップして続行するが、
-				// 取りこぼしに気づけるよう errs に載せる(scanErr→LastScanError へ流れる)。
+				// 取りこぼしに気づけるよう errs に載せる(scanErr→LastScanError に入る)。
 				errs = append(errs, fmt.Errorf("error at walk %s: %w", path, walkErr))
 				return nil
 			}
 			if d.IsDir() {
-				// ログの保管先は辿らない（写しは元が消えたものだけを src.Files で受け取る。ADR-0324）
+				// ログの保管先は辿らない（コピーは元が消えたものだけを src.Files で受け取る。ADR-0324）
 				if src.ShouldSkipDir(path) {
 					return filepath.SkipDir
 				}
@@ -306,8 +306,8 @@ func agentIDFromFileName(path string) string {
 // デスクトップアプリと Agent SDK 経由のセッション(entrypoint が claude-desktop / sdk-cli)では
 // 人間の発言も自動入力も promptSource が "sdk" で届くので、origin.kind が "human" のものだけを
 // 人間の発言とする。origin の無い "sdk"(他セッションからのメッセージ、定型文の自動実行など)は
-// isSystemPrompt 側で注記として応答に畳む。ここに "sdk" が無かった間、デスクトップのセッションは
-// 人間の発言が1件も認識されず、セッション全体が最初の応答1件に畳み込まれていた。
+// isSystemPrompt 側で注記として応答にまとめる。ここに "sdk" が無かった間、デスクトップのセッションは
+// 人間の発言が1件も認識されず、セッション全体が最初の応答1件にまとめられていた。
 func isHumanPrompt(rec logRecord) bool {
 	if rec.Type != "user" {
 		return false
@@ -438,7 +438,7 @@ func summarizeToolInput(name string, input json.RawMessage) string {
 	return truncateRunes(oneLine(string(input)), maxToolSummaryRunes)
 }
 
-// oneLine は改行と連続空白を潰して1行にする。
+// oneLine は改行と連続空白を1つにまとめて1行にする。
 func oneLine(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", " ")
 	s = strings.ReplaceAll(s, "\n", " ")
@@ -765,7 +765,7 @@ func (m *logMessage) contentOrEmpty() json.RawMessage {
 // 発言本文・ツール名・サブエージェントの説明のほか、
 // セッションタイトル・プロジェクト名・ブランチ名も含める。
 // これらはKyouのタグにはしない(gkillのタグ一覧にはプラグインのタグが載らないため、
-// rykvの既定のタグ絞り込み「no tags」から漏れて何も表示されなくなる)。
+// rykvのデフォルトのタグ絞り込み「no tags」から漏れて何も表示されなくなる)。
 // 代わりにワード検索で引けるようにし、表示は詳細HTMLのチップで行う。
 func searchTextOf(t message) string {
 	var sb strings.Builder

@@ -24,7 +24,7 @@ let load_promise: Promise<void> | null = null
 async function load_plugin_rep_names(): Promise<void> {
     const req = new GetPluginListRequest()
     const res = await GkillAPI.get_gkill_api().get_plugin_list(req)
-    // 成功時 errors は null で返ってくるので、素のスプレッドはしない
+    // 成功時 errors は null で返ってくるので、そのままスプレッドしない
     const errors = res.errors ?? []
     if (errors.length !== 0) {
         return
@@ -44,7 +44,7 @@ async function load_plugin_rep_names(): Promise<void> {
  * 初回呼び出しで1度だけ `/api/get_plugin_list` を引き、以降は使い回す。
  * 取得が終わるまで `is_plugin_rep` は false を返すので、
  * 一瞬だけ編集メニューが出ることはありうる。編集されても破綻はしない
- * （追記式なので、gkill側に同一IDの新しい版が積まれて上書きされるだけ）ので、
+ * （追記式なので、gkill側に同一IDの新しいバージョンが追加されて上書きされるだけ）ので、
  * 取得を待ってメニューの表示自体を遅らせることはしない。
  */
 export function usePluginRepNames(): {
@@ -53,7 +53,7 @@ export function usePluginRepNames(): {
 } {
     if (load_promise === null) {
         load_promise = load_plugin_rep_names().catch(() => {
-            // 取れなくても致命的ではない。次のマウントで引き直せるように戻す
+            // 取れなくても致命的ではない。次のマウントで取り直せるように戻す
             load_promise = null
         })
     }

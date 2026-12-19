@@ -123,7 +123,7 @@ describe('props の複製', () => {
 
     // 画面に出ていない項目も複製に載っていないと、「適用」が全レコード
     // DELETE→再INSERTなので保存時に消える。とくに通知の秘密鍵が空になると
-    // サーバがVAPID鍵を作り直し、既存のプッシュ通知購読が全部切れる
+    // サーバがVAPID鍵を作り直し、既存のプッシュ通知購読が全部無効になる
     test('画面に出ていない項目も複製に引き継がれる', async () => {
         const { view } = create_view()
         await flush()
@@ -133,9 +133,9 @@ describe('props の複製', () => {
     })
 })
 
-// 有効な端末が1つも無いDBでも、初期化で落ちずにエラーを通知して止まること。
+// 有効な端末が1つも無いDBでも、初期化が例外にならずエラーを通知して止まること。
 // 以前は filter(...)[0].device と書いていたので TypeError になり、
-// nextTick の中で握り潰されて画面が空のまま無言で固まっていた
+// nextTick の中で無視されて警告も出ずに画面が空のまま止まっていた
 describe('有効な端末が見つからない場合', () => {
     test('例外にならず not_found_enable_device を通知する', async () => {
         const { view, emitted } = create_view([
@@ -144,7 +144,7 @@ describe('有効な端末が見つからない場合', () => {
         ])
         await flush()
 
-        expect(view.devices.value, '端末一覧の読み込みまで巻き添えで止まっている').toEqual(['desktop', 'laptop'])
+        expect(view.devices.value, '端末一覧の読み込みまで一緒に止まっている').toEqual(['desktop', 'laptop'])
         const errors = errors_of(emitted)
         expect(errors).toHaveLength(1)
         expect(errors[0].error_code).toBe(GkillErrorCodes.not_found_enable_device)
@@ -228,7 +228,7 @@ describe('add_device', () => {
         expect(view.devices.value).toEqual(['desktop', 'laptop', 'tablet'])
         expect(view.device.value, '追加したデバイスへ切り替わっていない').toBe('tablet')
         expect(view.server_config.value.device).toBe('tablet')
-        // 現在値のコピーであること（既定値の新規 ServerConfig ではない）
+        // 現在値のコピーであること（デフォルト値の新規 ServerConfig ではない）
         expect(view.server_config.value.address).toBe('19999')
         expect(view.server_config.value.use_gkill_notification).toBe(true)
         expect(errors_of(emitted)).toHaveLength(0)

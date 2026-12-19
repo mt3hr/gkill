@@ -1,11 +1,11 @@
 /**
  * useFindQueryEditorView（Dnote/Ryuu などが使う検索条件エディタ）のテスト。
  *
- * ここで固定したいのは「TimeIsのタグツリーへ流し込むチェック集合は timeis_tags であって
+ * ここで固定したいのは「TimeIsのタグツリーへ渡すチェック集合は timeis_tags であって
  * tags ではない」こと。両者は別のフィルタなのに、rykvサイドバー
  * （use-rykv-query-editor-side-bar.ts）と同型のコードをコピーした際に
  * timeis 側だけ find_query.tags を渡す取り違えが起きていた。
- * 取り違えると「TimeIsのタグ絞り込みを開くと通常タグの選択が写る」ことになる。
+ * 取り違えると「TimeIsのタグ絞り込みを開くと通常タグの選択がそのまま出る」ことになる。
  */
 import { vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
@@ -37,7 +37,7 @@ function make_fake_application_config(): Record<string, unknown> {
     key: '', check_when_inited: false, is_checked: false, indeterminate: false, is_force_hide: false, children: [], ...extra,
   })
   const config: Record<string, unknown> = {
-    // check_when_inited のタグが既定クエリの tags に入る。timeis_tags には入らない
+    // check_when_inited のタグがデフォルトクエリの tags に入る。timeis_tags には入らない
     tag_struct: empty_struct({
       tag_name: '',
       children: [empty_struct({ tag_name: 'inited-tag', check_when_inited: true })],
@@ -63,7 +63,7 @@ function create_view() {
   const timeis_update_check = vi.fn()
   const tag_update_check = vi.fn()
 
-  // 子コンポーネントの代わり。generate_query が呼ぶ getter だけ生やす
+  // 子コンポーネントの代わり。generate_query が呼ぶ getter だけ用意する
   view.timeis_query.value = {
     get_use_timeis: () => true,
     get_use_timeis_tags: () => true,
@@ -83,7 +83,7 @@ function create_view() {
 }
 
 describe('useFindQueryEditorView: TimeIsタグツリーへ渡すチェック集合', () => {
-  test('TimeIs検索条件のクリアでは timeis_tags を流し込む（通常タグではない）', async () => {
+  test('TimeIs検索条件のクリアでは timeis_tags を渡す（通常タグではない）', async () => {
     const { view, timeis_update_check } = create_view()
     await nextTick()
 
@@ -91,17 +91,17 @@ describe('useFindQueryEditorView: TimeIsタグツリーへ渡すチェック集�
 
     expect(timeis_update_check).toHaveBeenCalledTimes(1)
     const passed_items = timeis_update_check.mock.calls[0][0]
-    expect(passed_items, 'rykv既定クエリの timeis_tags は null なので空集合になる').toEqual([])
-    expect(passed_items, '通常タグの選択がTimeIsのタグツリーへ写ってはいけない').not.toContain('regular-tag')
+    expect(passed_items, 'rykvデフォルトクエリの timeis_tags は null なので空集合になる').toEqual([])
+    expect(passed_items, '通常タグの選択がTimeIsのタグツリーへ反映されてはいけない').not.toContain('regular-tag')
   })
 
-  test('既定条件へ戻すときも、通常タグとTimeIsタグをそれぞれのツリーへ渡す', async () => {
+  test('デフォルト条件へ戻すときも、通常タグとTimeIsタグをそれぞれのツリーへ渡す', async () => {
     const { view, timeis_update_check, tag_update_check } = create_view()
     await nextTick()
 
     await view.emits_default_query()
 
     expect(tag_update_check.mock.calls[0][0], '通常タグツリーには初期チェックタグが入る').toEqual(['inited-tag'])
-    expect(timeis_update_check.mock.calls[0][0], 'TimeIsタグツリーは timeis_tags 由来（既定はnull=空集合）').toEqual([])
+    expect(timeis_update_check.mock.calls[0][0], 'TimeIsタグツリーは timeis_tags 由来（デフォルトはnull=空集合）').toEqual([])
   })
 })

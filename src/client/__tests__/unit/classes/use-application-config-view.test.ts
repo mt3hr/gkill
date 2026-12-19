@@ -1,5 +1,5 @@
 /**
- * 設定画面の「適用を押すまで確定しない」不変条件の検証。
+ * 設定画面の「適用を押すまで確定しない」という条件の検証。
  *
  * 子ダイアログの適用ハンドラは clone にだけ書く。props.application_config を
  * 直接書き換えると、設定画面でキャンセルしても子ダイアログでの編集が残ってしまう
@@ -53,7 +53,7 @@ function createProps(customize?: (config: ApplicationConfig) => void) {
         set_default_page_to_cookie: vi.fn(),
         update_application_config: vi.fn().mockResolvedValue({ messages: [], errors: [] }),
     }
-    // props.application_config の差し替えを watch に拾わせるため reactive にする
+    // props.application_config の差し替えを watch に検知させるため reactive にする
     return reactive({
         application_config: application_config,
         gkill_api: gkill_api,
@@ -117,7 +117,7 @@ describe('子ダイアログの適用ハンドラ', () => {
         expect(view.cloned_application_config.value[field], 'cloneに反映されていない').toStrictEqual(applied)
         expect(
             props_fields[field],
-            'props を直接書き換えている（設定画面のキャンセルが効かなくなる）',
+            'props を直接書き換えている（設定画面でキャンセルしても元に戻らなくなる）',
         ).toBe(before)
     })
 
@@ -161,8 +161,8 @@ describe('子ダイアログの適用ハンドラ', () => {
 })
 
 describe('未適用の編集の保持', () => {
-    // 子の「適用」で保存し終えたと思われないように、画面はこの印を見て「まだ保存されていません」を出す
-    test('子ダイアログで適用したら未保存の印が立ち、設定を読み直したら倒れる', async () => {
+    // 子の「適用」で保存し終えたと思われないように、画面はこのフラグを見て「まだ保存されていません」を出す
+    test('子ダイアログで適用したら未保存のフラグが立ち、設定を読み直したら false に戻る', async () => {
         const props = createProps()
         const view = useApplicationConfigView({ props, emits: noop_emits })
         expect(view.has_pending_child_edits.value).toBe(false)
@@ -181,7 +181,7 @@ describe('未適用の編集の保持', () => {
         const applied = { edited: true }
         view.onRequestedApplyDnote(applied)
 
-        // 板ツリー/タグツリーの追随などで props の identity が変わる
+        // ボードツリー/タグツリーの追随などで props の identity が変わる
         props.application_config = new ApplicationConfig()
         await nextTick()
 
@@ -244,7 +244,7 @@ describe('cancel_pending_changes', () => {
 })
 
 describe('reload_cloned_application_config', () => {
-    test('保存済みの日数を既定値で潰さない', async () => {
+    test('保存済みの日数をデフォルト値で上書きしない', async () => {
         // 期間を使う設定で保存されている状態
         const props = createProps((config) => {
             config.rykv_default_period = 60
@@ -255,7 +255,7 @@ describe('reload_cloned_application_config', () => {
         await view.reload_cloned_application_config()
 
         expect(view.is_checked_use_rykv_period.value, 'チェックが復元されていない').toBe(true)
-        expect(view.rykv_default_period.value, 'チェックのwatcherが保存済みの日数を31で潰している').toBe(60)
+        expect(view.rykv_default_period.value, 'チェックのwatcherが保存済みの日数を31で上書きしている').toBe(60)
         expect(view.is_checked_use_mi_period.value).toBe(true)
         expect(view.mi_default_period.value).toBe(90)
     })
@@ -277,7 +277,7 @@ describe('reload_cloned_application_config', () => {
         const props = createProps()
         const view = useApplicationConfigView({ props, emits: noop_emits })
 
-        // 1回目: ダークテーマにして開き直す（開き直しは適用ではないので、テーマは効いたまま）
+        // 1回目: ダークテーマにして開き直す（開き直しは適用ではないので、テーマは適用されたまま）
         view.use_dark_theme.value = true
         await nextTick()
         await view.reload_cloned_application_config()
@@ -345,15 +345,15 @@ describe('表示（シンプル / 詳細）の切り替え', () => {
         vi.mocked(router.resolve).mockClear()
     })
 
-    test('既定の画面が記録ビューならシンプル表示。「既定の画面」プルダウンには rykv を出しておく', () => {
+    test('デフォルトの画面が記録ビューならシンプル表示。「デフォルトの画面」プルダウンには rykv を出しておく', () => {
         const props = createProps(config => { config.default_page = 'simple_record_view' })
         const view = useApplicationConfigView({ props, emits: noop_emits })
         expect(view.display_mode.value).toBe('simple')
         expect(view.default_page.value).toBe('rykv')
-        expect(view.pages.value.map(page => page.page_name), '記録ビューは「既定の画面」に載せない').not.toContain('simple_record_view')
+        expect(view.pages.value.map(page => page.page_name), '記録ビューは「デフォルトの画面」に載せない').not.toContain('simple_record_view')
     })
 
-    test('シンプル表示にして適用すると、既定の画面を記録ビューにして保存し、そこへ移る', async () => {
+    test('シンプル表示にして適用すると、デフォルトの画面を記録ビューにして保存し、そこへ移る', async () => {
         const props = createProps(config => { config.default_page = 'mi' })
         const view = useApplicationConfigView({ props, emits: noop_emits })
         expect(view.display_mode.value).toBe('detail')
@@ -366,7 +366,7 @@ describe('表示（シンプル / 詳細）の切り替え', () => {
         expect(router.resolve).toHaveBeenCalledWith('/simple_record_view')
     })
 
-    test('表示を変えずに適用したら、既定の画面はプルダウンの値のままで、移らずに読み直す', async () => {
+    test('表示を変えずに適用したら、デフォルトの画面はプルダウンの値のままで、移らずに読み直す', async () => {
         const props = createProps(config => { config.default_page = 'mi' })
         const view = useApplicationConfigView({ props, emits: noop_emits })
         view.default_page.value = 'kftl'
@@ -387,7 +387,7 @@ describe('表示（シンプル / 詳細）の切り替え', () => {
         expect(router.resolve).toHaveBeenCalledWith('/rykv')
     })
 
-    test('すでに詳細表示でも「詳細表示に切り替える」は既定の画面へ移る（記録ビューを直接開いていたとき）', async () => {
+    test('すでに詳細表示でも「詳細表示に切り替える」はデフォルトの画面へ移る（記録ビューを直接開いていたとき）', async () => {
         const props = createProps(config => { config.default_page = 'mi' })
         const view = useApplicationConfigView({ props, emits: noop_emits })
         await apply_and_wait(() => view.switch_display_mode_and_apply('detail'))

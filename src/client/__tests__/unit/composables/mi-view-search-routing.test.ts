@@ -1,8 +1,8 @@
 /**
- * useMiColumns の「列(板)×検索」ルーティングのテスト。
+ * useMiColumns の「列(ボード)×検索」ルーティングのテスト。
  * rykv-view-search-routing.test.ts と対になる(実装がコピー由来の対称実装のため、
- * 修正が片側にしか入っていないとここで落ちる)。
- * mi固有: カレンダー(focused_kyous_list)の汚染防止と open_or_focus_board の一致判定。
+ * 修正が片側にしか入っていないとここで失敗する)。
+ * mi固有: カレンダー(focused_kyous_list)に別の列の結果が混ざらないことと open_or_focus_board の一致判定。
  */
 import { describe, test, expect, vi } from 'vitest'
 import { watch } from 'vue'
@@ -60,7 +60,7 @@ function kyouIds(list: unknown): string[] {
 
 function makeBoardColumnQuery(query_id: string, board_name: string): FindKyouQuery {
   const query = makeColumnQuery(query_id)
-  // 非null=板絞り込みあり（null=「すべて」。use_mi_board_name フラグは全廃済み）
+  // 非null=ボード絞り込みあり（null=「すべて」。use_mi_board_name フラグは全廃済み）
   query.mi_board_name = board_name
   return query
 }
@@ -75,7 +75,7 @@ function createView(config_overrides: Record<string, unknown> = {}) {
   return { api, pending_get_kyous, view, start_init }
 }
 
-describe('useMiColumns 列(板)×検索ルーティング', () => {
+describe('useMiColumns 列(ボード)×検索ルーティング', () => {
   test('別列の検索は自列にだけ書き、focused_queryを乗っ取らない', async () => {
     const { pending_get_kyous, view } = createView()
     const query_a = makeColumnQuery('col-a')
@@ -195,7 +195,7 @@ describe('useMiColumns 列(板)×検索ルーティング', () => {
     pending_get_kyous[0].resolve({ kyous: kyous(['b-edited']), messages: [], errors: [] })
     await flushAsync()
     expect(kyouIds(view.match_kyous_list.value[1])).toEqual(['b-edited'])
-    // 列0の板名表示の元になるクエリが列1の条件で汚染されていない（null=「すべて」のまま）
+    // 列0のボード名表示の元になるクエリが列1の条件で書き換えられていない（null=「すべて」のまま）
     expect(view.querys.value[0].mi_board_name).toBeNull()
   })
 
@@ -233,8 +233,8 @@ describe('useMiColumns 列(板)×検索ルーティング', () => {
   })
 
   test('init(hot reload OFF)後、focused_queryが列0の保存済み条件に同期される', async () => {
-    // 同期しないと検索ボタンがサイドバーの既定値から条件を組み、保存済み条件を上書きする
-    // (miでは板絞り込みの列が「すべて」列へ化ける)
+    // 同期しないと検索ボタンがサイドバーのデフォルト値から条件を組み、保存済み条件を上書きする
+    // (miではボード絞り込みの列が「すべて」列に変わる)
     const { api, view, start_init } = createView({ rykv_hot_reload: false })
     const saved = makeBoardColumnQuery('saved-col', 'saved-board')
     api.get_saved_mi_find_kyou_querys.mockReturnValue([saved])
@@ -286,16 +286,16 @@ describe('useMiColumns 列(板)×検索ルーティング', () => {
     expect(view.querys.value[0].query_id).toBe('col-a')
   })
 
-  // refresh_kyou は最初の await より前に飛行中の表へ登録するので、列ごとの引き直しを
-  // 同じ tick で呼び出せば2列目以降が同じ往復に合流する。1本ずつ await すると先発が
-  // 決着して表から消えたあとに次が始まり、対象が載っている列の数だけフルの引き直しが走る
-  test('reload_kyouは列ごとの引き直しを同じtickで全部呼び出す(1本ずつawaitして合流を取りこぼさない)', async () => {
+  // refresh_kyou は最初の await より前に実行中の一覧へ登録するので、列ごとの再取得を
+  // 同じ tick で呼び出せば2列目以降が同じ通信にまとまる。1本ずつ await すると先に始めたものが
+  // 終わって一覧から消えたあとに次が始まり、対象が載っている列の数だけフルの再取得が走る
+  test('reload_kyouは列ごとの再取得を同じtickで全部呼び出す(1本ずつawaitしてまとめ損ねない)', async () => {
     const { view } = createView()
     const query_a = makeColumnQuery('col-a')
     const query_b = makeBoardColumnQuery('col-b', 'board-b')
     setupColumns(view, [query_a, query_b], [kyous(['a1']), kyous(['a1', 'b1'])])
 
-    // 1列目の引き直しを永久に飛行中にしておく。直列 await だと2列目が呼ばれない
+    // 1列目の再取得をずっと実行中にしておく。直列 await だと2列目が呼ばれない
     vi.mocked(refresh_kyou_in_list).mockImplementation((() => new Promise<void>(() => { })) as never)
     vi.mocked(refresh_kyou_in_list).mockClear()
     view.reload_kyou({ id: 'a1' } as unknown as Kyou)
@@ -321,10 +321,10 @@ describe('useMiColumns 列(板)×検索ルーティング', () => {
     expect(view.focused_query.value.query_id).toBe('col-c')
   })
 
-  test('open_or_focus_board: 板列は mi_board_name の null 判定で一致する', async () => {
+  test('open_or_focus_board: ボード列は mi_board_name の null 判定で一致する', async () => {
     const { view } = createView()
-    // 「すべて」列は mi_board_name === null で表す（板名の文字列一致だけだと
-    // null(すべて)列を拾えないので、null判定と板名一致の2段で判定される）
+    // 「すべて」列は mi_board_name === null で表す（ボード名の文字列一致だけだと
+    // null(すべて)列を見つけられないので、null判定とボード名一致の2段階で判定される）
     const query_all = makeColumnQuery('col-all')
     const query_board = makeBoardColumnQuery('col-x', 'board-x')
     const list_x = kyous(['x1'])
@@ -339,13 +339,13 @@ describe('useMiColumns 列(板)×検索ルーティング', () => {
     view.open_or_focus_board('board-x')
     expect(kyouIds(view.focused_kyous_list.value)).toEqual(['x1'])
 
-    // 「すべて」の番兵はロケール非依存のハードコード値(ツリーのノードが持つkeyと同じ)。
-    // これは板絞り込みのない列へ寄せる
+    // 「すべて」を表す特別な値はロケールに依存しないハードコード値(ツリーのノードが持つkeyと同じ)。
+    // これはボード絞り込みのない列として扱う
     view.open_or_focus_board('すべて')
     expect(view.focused_column_index.value).toBe(0)
   })
 
-  test('open_or_focus_board: 未知の板は新しい列として末尾に追加される', async () => {
+  test('open_or_focus_board: 未知のボードは新しい列として末尾に追加される', async () => {
     const { view } = createView({ rykv_hot_reload: false })
     const query_a = makeColumnQuery('col-a')
     setupColumns(view, [query_a], [[]])
@@ -358,8 +358,8 @@ describe('useMiColumns 列(板)×検索ルーティング', () => {
 
     expect(view.querys.value.length).toBe(2)
     const added = view.querys.value[1]
-    expect(added.mi_board_name, '新列は板絞り込みあり(非null)').toBe('board-new')
-    // 新列のquery_idは新規採番され、既存列と重複しない
+    expect(added.mi_board_name, '新列はボード絞り込みあり(非null)').toBe('board-new')
+    // 新列のquery_idは新しく発行され、既存列と重複しない
     const ids = view.querys.value.map((query) => query.query_id)
     expect(new Set(ids).size).toBe(ids.length)
     expect(view.focused_column_index.value).toBe(1)
@@ -375,7 +375,7 @@ describe('useMiColumns 列(板)×検索ルーティング', () => {
     setupColumns(view, [query_a, query_b], [[], []])
 
     const stop = watch(() => view.focused_query.value, (new_query) => {
-      // 最悪ケース(残響がドリフトしていて deep_equals の安全網も破れている)を模す
+      // 最悪ケース(余分なイベントの条件が元とずれていて、deep_equals の比較でも防げない)を再現する
       const echo = makeColumnQuery(new_query.query_id)
       echo.keywords = 'mechanical-echo-drift'
       view.onSidebarUpdatedQuery(echo)
@@ -383,9 +383,9 @@ describe('useMiColumns 列(板)×検索ルーティング', () => {
 
     view.onColumnClickedListView(1)
     await flushAsync()
-    expect(pending_get_kyous.length, '列クリックの残響が検索になってはいけない').toBe(0)
+    expect(pending_get_kyous.length, '列クリックの直後に発生する余分なイベントが検索になってはいけない').toBe(0)
 
-    // 次のユーザ編集は1回だけ検索になり、search()内のfocused_query差し替えの残響も検索にならない
+    // 次のユーザ編集は1回だけ検索になり、search()内のfocused_query差し替えで発生する余分なイベントも検索にならない
     const edited = makeColumnQuery('col-b')
     edited.keywords = 'user-edit'
     view.onSidebarUpdatedQuery(edited)

@@ -19,8 +19,8 @@ test.beforeAll(async () => {
  * 本文で行を特定して「履歴」を開く。
  *
  * 以前は boolean を返し、呼び出し側が `if (opened)` で包んでいたため、
- * 行やメニューが見つからないと**何も検証せずに緑**になっていた。
- * 見つからなければここで落ちるようにしてある。
+ * 行やメニューが見つからないと**何も検証せずに成功**していた。
+ * 見つからなければここで失敗するようにしてある。
  */
 async function openHistoryFor(page: Page, text: string): Promise<void> {
   const record = findKyouByText(page, text).first()
@@ -147,7 +147,7 @@ test.describe('View/Browse History Flows', () => {
     // もとは `、、` を使っていたが、あれは splitterSplitNextSecond ＝
     // 「記録を分けて時刻を1秒進める」で、テキストは1つも作られず**メモが2件できるだけ**だった。
     // 以前のテストは `if (count > 0)` で包んで最後に `expect(app).toBeVisible()` を見ていたので、
-    // テキストが存在しなくても緑になっていた。
+    // テキストが存在しなくても成功していた。
     // 書式は kftl_statement_test.go:527 の "メモ内容 / ーー / テキスト本文 / ーー" と同じ
     await submitKftlText(page, `${label}\nーー\n${text_body}\nーー`)
     await navigateToRykv(page)
@@ -155,9 +155,9 @@ test.describe('View/Browse History Flows', () => {
     // **付随テキストは一覧の行には出ない。** kyou-list-view.vue は
     // `:show_attached_texts="false"` で KyouView へ渡すので、テキストが描かれるのは
     // 詳細ペイン（rykv-view.vue の `:show_attached_texts="true"`）だけ。
-    // 詳細ペインは既定で閉じている（use-rykv-view.ts の is_show_kyou_detail_view = false）ので、
+    // 詳細ペインはデフォルトで閉じている（use-rykv-view.ts の is_show_kyou_detail_view = false）ので、
     // アプリバーの mdi-file-document で開いてから、行をクリックしてフォーカスを当てる。
-    // （付随タグのほうが一覧に出るのは show_tags_in_list が既定 true だから）
+    // （付随タグのほうが一覧に出るのは show_tags_in_list がデフォルト true だから）
     const record = findKyouByText(page, label).first()
     await expect(record, '作った記録の行が一覧に出ない').toBeVisible({ timeout: 30000 })
 
@@ -168,7 +168,7 @@ test.describe('View/Browse History Flows', () => {
     const detailPane = page.locator('.rykv_kyou_detail_view_wrap')
     await expect(detailPane, '詳細ペインが開かない').toBeVisible({ timeout: 30000 })
 
-    // 一覧側の要素を掴まないよう詳細ペインの中だけを見る
+    // 一覧側の要素を選ばないよう詳細ペインの中だけを見る
     const textElement = detailPane.locator('.text, .highlighted_text').filter({ hasText: text_body }).first()
     await expect(textElement, '詳細ペインに付随テキストが表示されない').toBeVisible({ timeout: 30000 })
 

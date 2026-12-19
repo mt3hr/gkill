@@ -6,7 +6,7 @@ import (
 )
 
 // 返答は HTML で届くが、chatview は本文を RenderText（コードフェンスとインラインコードだけ）に
-// 通すので、markdown 風の平文へ写してから渡す。
+// 通すので、markdown 風の平文へ変換してから渡す。
 // 実物の書き出しに出てくるタグ（p / strong / li / code / ul / ol / h2-h4 / table /
 // pre / a / em / br / hr / blockquote）を網羅する。
 func TestHTMLToText(t *testing.T) {
@@ -64,27 +64,27 @@ func TestHTMLToTextLinks(t *testing.T) {
 	}
 }
 
-// 知らないタグは中身のテキストだけ拾う。壊れた断片でも落ちない。
+// 未対応のタグは中身のテキストだけ取り込む。途中で切れた HTML でも失敗しない。
 func TestHTMLToTextUnknownTagsAndBrokenInput(t *testing.T) {
 	if got := htmlToText("<span>なかみ</span>"); got != "なかみ" {
-		t.Errorf("知らないタグ: %q", got)
+		t.Errorf("未対応のタグ: %q", got)
 	}
 	if got := htmlToText("<p>切れて"); got != "切れて" {
 		t.Errorf("閉じていない: %q", got)
 	}
 	if got := htmlToText("<<<>>>"); strings.Contains(got, "panic") {
-		t.Errorf("壊れた入力: %q", got)
+		t.Errorf("不正な入力: %q", got)
 	}
 }
 
-// 単語の間の空白は落とさない（タグをまたぐと詰まりやすい）。
+// 単語の間の空白は取り除かない（タグをまたぐと詰まりやすい）。
 func TestHTMLToTextKeepsSpacesAcrossTags(t *testing.T) {
 	if got := htmlToText("<p>a <strong>b</strong> c</p>"); got != "a **b** c" {
 		t.Errorf("got %q, want %q", got, "a **b** c")
 	}
 }
 
-// 極端に長い入力でも上限で止まる（壊れた入力で無限に伸びないため）。
+// 極端に長い入力でも上限で止まる（不正な入力で無限に伸びないため）。
 func TestHTMLToTextStopsAtLimit(t *testing.T) {
 	long := "<p>" + strings.Repeat("あ", maxHTMLTextBytes) + "</p>"
 	if got := len(htmlToText(long)); got > maxHTMLTextBytes+1024 {

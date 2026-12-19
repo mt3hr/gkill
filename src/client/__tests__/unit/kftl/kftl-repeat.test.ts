@@ -82,7 +82,7 @@ describe('parse_repeat_count_or_until', () => {
 })
 
 describe('parse_repeat_add_if_exists', () => {
-    test('既定は追加しない', () => {
+    test('デフォルトは追加しない', () => {
         for (const input of ['', '  ', 'no', 'NO', 'いいえ']) {
             expect(parse_repeat_add_if_exists(input), input).toBe(false)
         }

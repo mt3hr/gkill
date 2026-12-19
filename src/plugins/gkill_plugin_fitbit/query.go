@@ -9,7 +9,7 @@ import (
 
 // dailyMetricColumns は daily_metric から読む列。Scan の順序と一致させること。
 //
-// title / unit / search_text の列は読まない。表示名・単位・照合テキストは言語に依るので、
+// title / unit / search_text の列は読まない。表示名・単位・検索対象のテキストは言語に依るので、
 // 読み出し時に metric_key から訳して作る（localize）。
 const dailyMetricColumns = `kyou_id, metric_key, date_local, num_value,
  sample_count, min_value, max_value, devices, source_paths, hour_sums, hour_counts,
@@ -17,7 +17,7 @@ const dailyMetricColumns = `kyou_id, metric_key, date_local, num_value,
 
 // QueryDailyMetrics は期間に含まれる集計結果を返す。
 //
-// 期間の絞り込みはSQLに押し込む。ここをGoでやると、
+// 期間の絞り込みはSQLに付ける。ここをGoでやると、
 // 期間指定なしの検索で全件（数万件）を毎回メモリに載せることになる。
 //
 // ids は gkill の FindQuery.IDs（ADR-0318）。nil は指定なし、[] は0件。
@@ -26,7 +26,7 @@ func (c *cache) QueryDailyMetrics(pluginDir string, config pluginConfig, startUn
 		return []dailyMetric{}, nil
 	}
 	// 構築を待たない。取り込めたぶんだけを返す
-	// （待つと初回構築のあいだ検索が全部詰まり、プロセスが殺される）。
+	// （待つと初回構築のあいだ検索が全部待たされ、プロセスが強制終了される）。
 	if err := c.openDB(pluginDir); err != nil {
 		return nil, err
 	}
@@ -120,10 +120,10 @@ func scanDailyMetric(rows *sql.Rows) (dailyMetric, error) {
 	return metric, nil
 }
 
-// localize は表示名・単位・タグ・照合テキストを lang で埋める。
+// localize は表示名・単位・タグ・検索対象のテキストを lang で埋める。
 //
-// 照合テキストは「表示名 キー 単位 数値 デバイス 日付 rep名」を空白でつないだもの
-// （多言語対応の前にキャッシュへ焼き込んでいたものと同じ並び）。表示名と単位はその言語のものなので、
+// 検索対象のテキストは「表示名 キー 単位 数値 デバイス 日付 rep名」を空白でつないだもの
+// （多言語対応の前にキャッシュへ埋め込んでいたものと同じ並び）。表示名と単位はその言語のものなので、
 // 日本語では今までどおり日本語の名前で、英語なら英語の名前で当たる。キーは言語に依らず当たる。
 func (m dailyMetric) localize(lang string) dailyMetric {
 	def, known := metricByKey[m.MetricKey]
@@ -132,10 +132,10 @@ func (m dailyMetric) localize(lang string) dailyMetric {
 		m.Unit = def.unit(lang)
 		m.Tag = def.tag()
 	} else {
-		// レジストリから消えた指標（次の畳み直しで消える）。キーをそのまま名前にする
+		// レジストリから消えた指標（次の再集計で消える）。キーをそのまま名前にする
 		m.Title, m.Unit, m.Tag = m.MetricKey, "", m.MetricKey
 	}
-	// devices は改行区切りで持っている。焼き込んでいたときは空白でつないでいた
+	// devices は改行区切りで持っている。埋め込んでいたときは空白でつないでいた
 	devices := strings.ReplaceAll(m.Devices, "\n", " ")
 	m.SearchText = strings.Join([]string{
 		m.Title, m.MetricKey, m.Unit, m.NumValue, devices, m.DateLocal, repName,

@@ -47,10 +47,10 @@ func uuidV5(namespace [16]byte, name string) string {
 // kyouIDOf は1発言の Kyou ID を導出する。
 //
 // マイアクティビティの書き出しには**メッセージ ID が無い**ので、
-// 会話 ID・時刻・役割・同じ3つ組の中での連番から決定的に作る。
-// 同じ往復が複数の書き出しに入っていても同じ ID になるので、1件に畳まれる。
+// 会話 ID・時刻・役割・同じ3つ組の中での連番から作る（同じ材料なら必ず同じ ID）。
+// 同じやり取りが複数の書き出しに入っていても同じ ID になるので、1件にまとめられる。
 //
-// 連番は「会話 ID と時刻が同じ往復」が複数あるときだけ 0 以外になる（実物ではまず無い）。
+// 連番は「会話 ID と時刻が同じやり取り」が複数あるときだけ 0 以外になる（実物ではまず無い）。
 // 並べ替えの基準は中身のハッシュなので、書き出しの順に左右されない。
 func kyouIDOf(convID string, timeKey string, role string, ordinal int) string {
 	return uuidV5(geminiNamespace, convID+"\n"+timeKey+"\n"+role+"\n"+strconv.Itoa(ordinal))

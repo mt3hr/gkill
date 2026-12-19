@@ -22,7 +22,7 @@ func setPluginLogWriterForTest(t *testing.T, w io.Writer) {
 	t.Cleanup(func() { sdk.SetLogWriter(nil) })
 }
 
-// 単独モード（gkill_server generate_plugin_cache）の BuildCache は、常駐ビルダを起こさず同期で1周し、
+// 単独モード（gkill_server generate_plugin_cache）の BuildCache は、常駐ビルダを起動せず同期で1周し、
 // 戻った時点でキャッシュが引けること。
 func TestBuildCacheBuildsSynchronously(t *testing.T) {
 	root := t.TempDir()
@@ -80,7 +80,7 @@ func TestManifestMatchesConstants(t *testing.T) {
 	}
 }
 
-// 記録の名前は全部「(ヘルスコネクト)」で終わり、重複しない（推移グラフのまとまりの鍵）。
+// 記録の名前は全部「(ヘルスコネクト)」で終わり、重複しない（推移グラフで同じ系列にまとめるキー）。
 func TestTitlesEndWithSuffixAndAreUnique(t *testing.T) {
 	titles := []string{}
 	for _, def := range seriesRegistry {
@@ -114,7 +114,7 @@ func TestTitlesEndWithSuffixAndAreUnique(t *testing.T) {
 	}
 }
 
-// 既定の config.json は ~/Kyou/HealthConnect_* を読む。
+// デフォルトの config.json は ~/Kyou/HealthConnect_* を読む。
 func TestDefaultConfigSourceDirs(t *testing.T) {
 	if got := defaultConfig()[configKeySourceDirs]; !reflect.DeepEqual(got, []string{"~/Kyou/HealthConnect_*"}) {
 		t.Errorf("source_dirs = %#v", got)

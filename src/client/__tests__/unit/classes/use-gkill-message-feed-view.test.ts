@@ -10,9 +10,9 @@ import { GkillMessageCodes } from '@/classes/api/message/gkill_message'
 
 // 画面右上のエラー一覧（gkill-message-feed-view.vue）の表示ロジック。
 // 一覧の中身は use-gkill-message-feed.test.ts が守る。ここで守るのは
-//   - role="alert" はエラーだけ（E2E と支援技術がこの形で掴む）。warning / info に付けると
+//   - role="alert" はエラーだけ（E2E と支援技術がこの属性で要素を探す）。warning / info に付けると
 //     「検索完了」のたびに読み上げが割り込む
-//   - コピーはクリップボードが使えない環境（http の LAN アクセス等）で prompt へ落ち、
+//   - コピーはクリップボードが使えない環境（http の LAN アクセス等）で prompt を代わりに使い、
 //     「コピーしました」を出さない
 
 function make_error(message: string): GkillError {

@@ -9,21 +9,21 @@ import type { ComponentRef } from '@/classes/component-ref'
 import { CheckState } from '@/pages/views/check-state'
 import { apply_check_state_to_struct } from '@/classes/foldable-struct-check'
 
-/** 下端の「検索 / クリア」の帯の高さ（px）。rykv のサイドバー（use-rykv-query-editor-side-bar.ts）と同じ値 */
+/** 下端の「検索 / クリア」のバーの高さ（px）。rykv のサイドバー（use-rykv-query-editor-side-bar.ts）と同じ値 */
 const SIDEBAR_FOOTER_MARGIN = 6
 const SIDEBAR_FOOTER_HEIGHT = 36 + SIDEBAR_FOOTER_MARGIN
 
 /**
  * 記録ビューの検索条件サイドバー（ワード・記録分類・タグだけ）。見た目は rykv のサイドバーの同じ節に揃える。
  *
- * rykv のサイドバー（`use-rykv-query-editor-side-bar.ts`）とは別物で、列の機構とのやり取り
- * （query_id の引き継ぎ・props 同期の残響の抑止）を一切持たない。条件は自分で持ち、
+ * rykv のサイドバー（`use-rykv-query-editor-side-bar.ts`）とは別物で、列の処理とのやり取り
+ * （query_id の引き継ぎ・props 同期の直後に発生する余分なイベントの抑止）を一切持たない。条件は自分で持ち、
  * 変わるたびに `requested_search` で丸ごと上げる。親はそれを条件に検索し直すだけ。
  *
  * ツリーは設定のツリー（`tag_struct` / `rep_type_struct`）を複製して描く。
- * - **見出しの「キーワード」「記録分類」「タグ」は、既定では3つとも外れている**（開いたときも「クリア」したときも）。
+ * - **見出しの「キーワード」「記録分類」「タグ」は、デフォルトでは3つとも外れている**（開いたときも「クリア」したときも）。
  *   外れている節では絞らず、入力欄・ツリーを隠す（rykv の見出しと同じ）。中身は残り、付けるとそれで絞る
- * - **記録分類とタグのツリーは、設定の「初期チェック」から始める**（記録分類構造・タグ構造。rykv / mi の既定と同じ）。「クリア」もそこへ戻す
+ * - **記録分類とタグのツリーは、設定の「初期チェック」から始める**（記録分類構造・タグ構造。rykv / mi のデフォルトと同じ）。「クリア」もそこへ戻す
  */
 export function useSimpleRecordViewQuerySidebar(options: {
     props: SimpleRecordViewQuerySidebarProps,
@@ -60,7 +60,7 @@ export function useSimpleRecordViewQuerySidebar(options: {
     }
 
     function collect_selected(foldable_struct: Ref<ComponentRef | null>): Array<string> {
-        // 入れ物（ルート・フォルダ）は get_selected_items が除く。key をそのまま条件に流してよい
+        // まとめ用の項目（ルート・フォルダ）は get_selected_items が除く。key をそのまま条件に使ってよい
         const items = foldable_struct.value?.get_selected_items() as Array<string> | undefined
         return items ? items.concat() : []
     }
@@ -133,7 +133,7 @@ export function useSimpleRecordViewQuerySidebar(options: {
         apply_rep_type_check(items, is_checked, false)
     }
 
-    // ワード欄の確定（Enter・欄を離れた）。rykv のワード欄と同じく change で拾う
+    // ワード欄の確定（Enter・欄を離れた）。rykv のワード欄と同じく change で受け取る
     function onChangedKeywords(): void {
         emit_search()
     }

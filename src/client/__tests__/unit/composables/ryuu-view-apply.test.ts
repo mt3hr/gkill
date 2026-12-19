@@ -4,7 +4,7 @@
  * 1. apply() は編集結果を親へ渡すだけにする。以前は v-model で受け取った
  *    ApplicationConfig のプロパティを直接書き換えていたが、それは設定画面の clone そのもので、
  *    設定画面でキャンセルしても流の編集だけ戻らなくなっていた。
- * 2. from_json はレガシーな「素のクエリ配列」を1定義に包む。ここを落とすと
+ * 2. from_json は旧形式の「クエリだけの配列」を1定義に包む。ここを忘れると
  *    旧ビルドが保存した流の定義が全部消える。
  * 3. 並べ替えは remove 後の index 補正が要る。補正を忘れると from < target のときだけ
  *    1つずれた位置に入る（ドラッグの上下判定と食い違う）。
@@ -99,9 +99,9 @@ describe('apply', () => {
         // 定義を1つ足したのに props 側が2件になっていたら直接書き換えている
         expect(
             application_config.ryuu_json_data,
-            'props を直接書き換えている（設定画面のキャンセルが効かなくなる）',
+            'props を直接書き換えている（設定画面でキャンセルしても元に戻らなくなる）',
         ).toStrictEqual([{ name: 'def-1', queries: [] }])
-        expect(original, 'props 側の生の配列まで書き換えている').toHaveLength(1)
+        expect(original, 'props 側の元の配列まで書き換えている').toHaveLength(1)
         app.unmount()
     })
 
@@ -134,7 +134,7 @@ describe('apply', () => {
 })
 
 describe('from_json', () => {
-    test('レガシーな素のクエリ配列は1定義に包まれる', async () => {
+    test('旧形式のクエリだけの配列は1定義に包まれる', async () => {
         const legacy = [
             { id: 'a', title: 'A', prefix: '', suffix: '', predicate: { logic: 'AND', type: 'AndPredicate', predicates: [] }, related_time_match_type: RelatedTimeMatchType.near_related_time, find_kyou_query: null, find_duration_hour: 1 },
             { id: 'b', title: 'B', prefix: '', suffix: '', predicate: { logic: 'AND', type: 'AndPredicate', predicates: [] }, related_time_match_type: RelatedTimeMatchType.near_related_time, find_kyou_query: null, find_duration_hour: 1 },
@@ -252,7 +252,7 @@ describe('handle_move_related_kyou_query の index 補正', () => {
         view.onRequestedMoveRelatedKyouQuery('a', 'b', 'down')
         await flush()
 
-        expect(ids_of(view.ryuu_definitions.value, 0), '閲覧中に並べ替えが効いている').toEqual(['a', 'b'])
+        expect(ids_of(view.ryuu_definitions.value, 0), '閲覧中に並べ替えができてしまっている').toEqual(['a', 'b'])
         app.unmount()
     })
 })

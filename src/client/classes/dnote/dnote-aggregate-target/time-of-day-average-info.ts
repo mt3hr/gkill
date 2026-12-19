@@ -54,7 +54,7 @@ export function average_milli_second_of_day(sin_total: number, cos_total: number
     const sin_average = sin_total / total_count
     const cos_average = cos_total / total_count
 
-    // ベクトルの長さがほぼ0＝時刻が真逆に散っていて平均に意味がない
+    // ベクトルの長さがほぼ0＝時刻が反対方向に散らばっていて平均に意味がない
     if (Math.sqrt(sin_average * sin_average + cos_average * cos_average) < 1e-9) {
         return null
     }

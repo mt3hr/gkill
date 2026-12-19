@@ -29,7 +29,7 @@ export const KFTL_ASCII_TIMEIS_TIME_PREFIX = "?"
  *
  * 「～」はWindowsのIMEがU+FF5E、macOS/iOSのIMEがU+301Cを出す。見た目が同じで
  * 打った端末によって別の文字になるので、揃えずに比較すると
- * iOSのPWAからだけリポストタスクの記法が効かない。i18nに入れている値はU+FF5E。
+ * iOSのPWAからだけリポストタスクの記法が使えない。i18nに入れている値はU+FF5E。
  * Go側 src/server/gkill/api/kftl/kftl_factory.go の normalizeWaveDash と対応
  */
 export function normalize_wave_dash(line_text: string): string {
@@ -59,7 +59,7 @@ export function strip_prefix(line_text: string, i18n_key: string, ascii_prefix: 
 }
 
 // 繰り返しブロックの開始/終了の行か。**完全一致でしか受けない** ――
-// 「？？ 金 3」のように同じ行へ引数を書いたものは別に弾く
+// 「？？ 金 3」のように同じ行へ引数を書いたものは別にエラーにする
 export function is_repeat_splitter(line_text: string): boolean {
     return matches_exact(line_text, "KFTL_REPEAT_PREFIX", KFTL_ASCII_REPEAT_PREFIX)
 }

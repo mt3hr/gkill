@@ -11,10 +11,10 @@ import (
 // renderConfigHTML は設定画面のHTMLを返す。
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは VRChat 固有の文言と統計を
-// configview.Page へ写すだけ。
+// configview.Page へ変換するだけ。
 //
-// キャッシュの状態(cache_meta)しか読まない。ここでファイルを走査してはいけない ――
-// この画面は IsAlive(5秒)と同じスロットに並ぶので、走査すると殺される。
+// キャッシュの状態(cache_meta)しか読まない。ここでファイルをスキャンしてはいけない ――
+// この画面は IsAlive(5秒)と同じスロットに並ぶので、スキャンすると強制終了される。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, src sdk.ExpandedSource) string {
 	lang := config.Language
 	patterns := config.Patterns

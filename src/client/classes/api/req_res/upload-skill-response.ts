@@ -11,7 +11,7 @@ export class SkillReplacePlan {
     removed: Array<string>
     changed: Array<string>
     ignored: Array<string>
-    // manifest_only は SKILL.md 単体のアップロードだった印。既存の付属ファイルは残る（removed は常に空）
+    // manifest_only は SKILL.md 単体のアップロードだったことを示すフラグ。既存の付属ファイルは残る（removed は常に空）
     manifest_only: boolean
 
     constructor() {

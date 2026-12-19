@@ -54,7 +54,7 @@ export function useDnoteTrendGraphView(options: {
     const is_zero_based = computed(() => is_zero_based_aggregate_type(model_value.value?.aggregate_target.to_json().type))
 
     // 0起点でも、出費のように値が負になりうる系列では0を下限にすると
-    // VSparkline内部のスケールが反転・発散して描画座標が領域外に飛ぶ。
+    // VSparkline内部のスケールが反転・発散して描画座標が領域外に出てしまう。
     // 0は「必ず含める」だけにとどめ、実データの範囲は常に包含させる
     const sparkline_min = computed(() => {
         if (!is_zero_based.value) return undefined
@@ -125,7 +125,7 @@ export function useDnoteTrendGraphView(options: {
 
     // ── DnD ──
     // ドラッグ&ドロップでの並べ替えはPCでのみ有効にする。
-    // タッチ端末では draggable を立てても掴めないうえ、
+    // タッチ端末では draggable を付けてもドラッグできないうえ、
     // 立てたままだとスクロールやロングプレスと競合する。
     // 判定は useDeviceKind の is_pc（"タッチできるか"ではない）。
     // 同じ形が use-foldable-struct.ts / use-mi-kyou-view.ts / use-mi-re-kyou-view.ts にある

@@ -2,7 +2,7 @@
 
 import { GkillAPIResponse } from '../gkill-api-response'
 
-// 「おかしな行」1つ（Go 側 req_res.ParseKFTLTextInvalidLine）。
+// 「誤りのある行」1つ（Go 側 req_res.ParseKFTLTextInvalidLine）。
 export interface ParseKFTLTextInvalidLine {
     // 1始まりの行番号。0 は「行が分からない」
     line_number: number
@@ -23,7 +23,7 @@ export class ParseKFTLTextResponse extends GkillAPIResponse {
     // 保存に成功したら組ごとにタグ履歴へ積む
     tag_groups: Array<Array<string>> = []
 
-    // Mi / MiReKyou に書かれた板名（空欄は含めない・既定板へは解決しない）
+    // Mi / MiReKyou に書かれたボード名（空欄は含めない・デフォルトボードへは置き換えない）
     mi_board_names: Array<string> = []
 
     // 繰り返しを展開したあとの、書き込みの候補になる件数

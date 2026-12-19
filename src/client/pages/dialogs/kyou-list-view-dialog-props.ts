@@ -11,12 +11,12 @@ export interface KyouListViewDialogProps extends GkillPropsBase {
     force_show_latest_kyou_info: boolean
     show_rep_name: boolean
     /**
-     * このダイアログが自分でrykvダイアログをホストするか（既定: true）。
+     * このダイアログが自分でrykvダイアログをホストするか（デフォルト: true）。
      *
      * 自分でホストすると、中で起きたタグ追加等の requested_reload_kyou が
-     * このダイアログのサブツリー内で完結するので、抱えているリストに反映できる。
+     * このダイアログのサブツリー内で完結するので、保持しているリストに反映できる。
      * false にすると従来どおり requested_open_rykv_dialog を親へ中継する
-     * （v-virtual-scroll の行使い回しでこのダイアログごとunmountされる場合の逃げ道）。
+     * （v-virtual-scroll の行使い回しでこのダイアログごとunmountされる場合の代わりの方法）。
      */
     host_rykv_dialogs?: boolean
 }

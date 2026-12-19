@@ -19,17 +19,17 @@ import {
 } from '@/classes/exported-kyou-payload'
 import { MiBoardStructElementData } from '@/classes/datas/config/mi-board-struct-element-data'
 
-/** HTML へ焼き込まれたデータの差し込み先の id（export.html と export_html_render.go で対） */
+/** HTML へ埋め込まれたデータの挿入先の id（export.html と export_html_render.go で対） */
 const export_data_element_id = 'gkill-export-data'
-/** 焼き込まれたロケールのメッセージの差し込み先の id（ja で出力したときは置かれない） */
+/** 埋め込まれたロケールのメッセージの挿入先の id（ja で出力したときは置かれない） */
 const export_i18n_element_id = 'gkill-export-i18n'
 
 /**
- * 焼き込まれた JSON を読む。
+ * 埋め込まれた JSON を読む。
  *
  * `<script type="application/json">` の textContent を JSON.parse する。
  * `<script>` の中に JS リテラルとして書く形にはしないこと —— 記録の本文に `</script>` が
- * 1つあるだけで、ブラウザがそこから先を HTML として解釈して静かに壊れる。
+ * 1つあるだけで、ブラウザがそこから先を HTML として解釈して、エラーも出ずに正しく読めなくなる。
  */
 function read_json_element(element_id: string): unknown {
     const element = document.getElementById(element_id)
@@ -39,7 +39,7 @@ function read_json_element(element_id: string): unknown {
     try {
         return JSON.parse(element.textContent)
     } catch {
-        // 壊れた出力でも画面は出す（is_ready が false になり、その旨を表示する）
+        // データが不正な出力でも画面は出す（is_ready が false になり、その旨を表示する）
         return null
     }
 }
@@ -48,9 +48,9 @@ function read_json_element(element_id: string): unknown {
  * 「HTML で出力」した画面の入口。
  *
  * 画面の寸法の取り方は use-shared-rykv-page.ts と同じ（共有ページと同じく単独ページ）。
- * 違うのは、データをサーバへ取りに行かず HTML 自身へ焼き込まれた JSON から読むこと。
+ * 違うのは、データをサーバへ取りに行かず HTML 自身へ埋め込まれた JSON から読むこと。
  *
- * **出力 HTML は通信をしない。** 焼き込みが読めなければ、その旨を出して終わる
+ * **出力 HTML は通信をしない。** 埋め込みが読めなければ、その旨を出して終わる
  * （サーバへ取りに行くフォールバックを足してはいけない）。
  */
 export function useExportedKyouPage() {
@@ -64,7 +64,7 @@ export function useExportedKyouPage() {
 
     const raw_payload = read_json_element(export_data_element_id)
     const payload: Ref<ExportedKyouPayload | null> = ref(parse_exported_payload(raw_payload))
-    // 焼き込みを流し込み、サイドバーのチェックツリーを組み終えてから立てる。
+    // 埋め込みを読み込ませ、サイドバーのチェックツリーを組み終えてから true にする。
     // 木が空のまま画面を描くと、サイドバーの各節が「チェック0個」を生成して emit し、
     // tags = [] / reps = []（非 null の空配列 = 0件指定）の条件で**列が全部空になる**
     const is_ready: Ref<boolean> = ref(false)
@@ -77,7 +77,7 @@ export function useExportedKyouPage() {
     const is_exported_with_sidebar: Ref<boolean> = ref(payload.value ? payload.value.with_sidebar : false)
     const application_config: Ref<ApplicationConfig> = ref(new ApplicationConfig())
     // GkillAPI は private / protected メンバを持つので ref() には入れられない
-    // （Vue の UnwrapRef が非 public メンバを落とし、unwrap 後の型をクラスへ戻せなくなる）。
+    // （Vue の UnwrapRef が非 public メンバを取り除き、unwrap 後の型をクラスへ戻せなくなる）。
     // 差し替えを検知できれば十分で、深い reactive は要らない
     const gkill_api: ShallowRef<GkillAPI> = shallowRef(GkillAPI.get_gkill_api())
 
@@ -102,7 +102,7 @@ export function useExportedKyouPage() {
         app_content_width.value = window.innerWidth
     }
 
-    /** 焼き込まれたロケールを当てる。ja で出力したときは差し込みが無いので何もしない */
+    /** 埋め込まれたロケールを適用する。ja で出力したときは埋め込みが無いので何もしない */
     function apply_locale(): void {
         if (!payload.value) {
             return
@@ -111,11 +111,11 @@ export function useExportedKyouPage() {
     }
 
     /**
-     * 焼き込みを通信をしない API へ流し込み、画面が使う API を差し替える。
+     * 埋め込みを通信をしない API に読み込ませ、画面が使う API を差し替える。
      *
      * `GkillAPI.set_gkill_api()` までやるのは共有ページと同じ（データクラスの
      * `load_*` は `GkillAPI.get_gkill_api()` を自分で引くので、差し替えないと
-     * 本体の fetch に落ちる＝通信する）。
+     * 本体の fetch が呼ばれる＝通信する）。
      */
     async function apply_payload(): Promise<void> {
         if (!payload.value) {
@@ -124,20 +124,20 @@ export function useExportedKyouPage() {
         const exported_api = build_exported_api(raw_payload)
         GkillAPI.set_gkill_api(exported_api)
         gkill_api.value = exported_api
-        // for_export_kyou は build_exported_api が立て済み（出力用の印はそこ1か所）
+        // for_export_kyou は build_exported_api が設定済み（出力用のフラグを設定するのはそこ1か所）
         application_config.value = exported_api.exported_application_config
         await build_sidebar_structs(application_config.value)
         is_ready.value = true
     }
 
-    /** チェックツリーのルート1本を「入れ物」に整える（4本に同じことをする） */
+    /** チェックツリーのルート1本を「まとめ用の項目」に整える（4本に同じことをする） */
     function prepare_struct_root(
         root: { id: string | null, name: string, key: string, is_dir: boolean, children: Array<unknown> | null },
         root_name: string,
     ): void {
-        // ルートは「入れ物」にしておく。`new ApplicationConfig()` の既定は
+        // ルートは「まとめ用の項目」にしておく。`new ApplicationConfig()` のデフォルトは
         // is_dir = false で、そのままだと append_* が子を足しても
-        // 木が**葉として描かれて子が出ない**（名前の無いチェックボックスが1つ出るだけ）
+        // 木が**末端の項目として描かれて子が出ない**（名前の無いチェックボックスが1つ出るだけ）
         root.is_dir = true
         if (!root.children) {
             root.children = []
@@ -147,7 +147,7 @@ export function useExportedKyouPage() {
         if (!root.name) root.name = FOLDABLE_STRUCT_ROOT_KEY
         if (!root.key) root.key = FOLDABLE_STRUCT_ROOT_KEY
         // id は木ごとに別にしておく。空のままだと4本のルートが同じ id になり、
-        // id で突き合わせる経路（本体では編集系だけ）がどれを指すか決まらない
+        // id で比べる経路（本体では編集系だけ）がどれを指すか決まらない
         if (!root.id) root.id = FOLDABLE_STRUCT_ROOT_KEY + '-' + root_name
     }
 
@@ -155,29 +155,29 @@ export function useExportedKyouPage() {
      * サイドバーのチェックツリー（タグ・記録先・端末・記録種別）を組む。
      *
      * 木は本来、利用者が設定画面で並べたもので `application_config` に入っている。
-     * **それをそのまま焼いてはいけない。** 出力に含めなかった記録のタグ名・rep 名まで
+     * **それをそのまま埋め込んではいけない。** 出力に含めなかった記録のタグ名・rep 名まで
      * 木に残り、共有先に「ほかにこういうタグがある」と伝わってしまう。
      *
      * ここでは `append_not_found_*` に組ませる。これらが引く `get_all_tag_names` /
-     * `get_all_rep_names` は出力用 API が**焼いたデータから**返すので、
-     * 木に出るのは焼いたものだけになる（階層は落ちてフラットになる）。
+     * `get_all_rep_names` は出力用 API が**埋め込んだデータから**返すので、
+     * ツリーに出るのは埋め込んだものだけになる（階層の無い一覧になる）。
      *
      * **組む木は画面によって違う。** rykv のサイドバーはタグ・記録先・端末・記録種別を
-     * 持ち、mi のサイドバーはタグと板だけを持つ。mi で板ツリー（`mi_board_struct`）を
-     * 組み忘れると、板ツリーが空のまま描かれて板を1つも選べなくなる。
+     * 持ち、mi のサイドバーはタグとボードだけを持つ。mi でボードツリー（`mi_board_struct`）を
+     * 組み忘れると、ボードツリーが空のまま描かれてボードを1つも選べなくなる。
      */
     async function build_sidebar_structs(config: ApplicationConfig): Promise<void> {
         // ルートが無いことがある。木は利用者が設定画面で並べて初めて作られるもので、
         // 一度も触っていない利用者の設定には**入っていない**（サーバは null を返す）。
-        // 焼き込みの JSON にも null で乗り、`hydrate` は source の全キーを写すので
-        // `new ApplicationConfig()` の既定ごと null で潰れる。本体の
+        // 埋め込みの JSON にも null で入り、`hydrate` は source の全キーをコピーするので
+        // `new ApplicationConfig()` のデフォルトまで null で上書きされる。本体の
         // `get_application_config` が同じ修復をしているのと同じ理由で、ここでも組み直す。
         if (!config.tag_struct) config.tag_struct = new TagStructElementData()
         prepare_struct_root(config.tag_struct, 'tag')
         await config.append_not_found_tags()
         // 「タグ無し」の仮想タグ。これが木に無いと、タグの付いていない記録が
         // 「チェックされていないタグ」扱いで**一覧から消える**。
-        // ただし出力した本人が外していたなら出さない（焼いていないものは選べない）
+        // ただし出力した本人が外していたなら出さない（埋め込んでいないものは選べない）
         if (gkill_api.value.is_exported_no_tags_allowed()) {
             await config.append_no_tags()
         }
@@ -187,8 +187,8 @@ export function useExportedKyouPage() {
             prepare_struct_root(config.mi_board_struct, 'mi_board')
             await config.append_not_found_mi_boards()
             // 「すべて」の仮想ノード。無いと mi_board_name が null の列
-            // （板をまたいで全部を出す列）をツリーから選べない。
-            // key/board_name はロケール非依存の番兵で、表示名だけが訳語
+            // （ボードをまたいで全部を出す列）をツリーから選べない。
+            // key/board_name はロケール非依存の判定用の特別な値で、表示名だけが訳語
             await config.append_all_mi_board()
             return
         }
@@ -223,11 +223,11 @@ export function useExportedKyouPage() {
     void apply_payload()
     resize_content()
 
-    // テーマは焼き込んだ設定から決める（App.vue は Cookie から取るが、出力 HTML に Cookie は無い）。
+    // テーマは埋め込んだ設定から決める（App.vue は Cookie から取るが、出力 HTML に Cookie は無い）。
     // apply_payload は最初の await より前に application_config を差し替えるので、ここで読める
     const theme = useTheme()
     theme.global.name.value = application_config.value.use_dark_theme ? 'gkill_dark_theme' : 'gkill_theme'
-    // VLocaleProvider へ渡すロケール。apply_locale が焼き込んだロケールへ切り替えたあとの値
+    // VLocaleProvider へ渡すロケール。apply_locale が埋め込んだロケールへ切り替えたあとの値
     const locale: Ref<string> = ref(i18n.global.locale)
 
     return {

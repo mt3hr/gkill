@@ -14,7 +14,7 @@ import { navigateToMi, navigateToRykv, searchFromSidebar } from './crud-helpers'
  * - モデルが無い環境では「意味」を出さず、And / Or の2択だけ（切り替えそのものは search-logic-toggle.spec.ts）。
  *   モデルを外した後に「意味」の列が残っていても同じで、同じ文のワード検索になる
  * - データを作る前は「未作成」の件数が出て、generate_semantic_cache の後は消えて記録が出る
- * - 期間の絞り込みは「意味」でも効く
+ * - 期間の絞り込みは「意味」でも使える
  *
  * ADR: documents/adr/0118-semantic-search-runs-in-process.md
  */
@@ -33,7 +33,7 @@ async function enableKeyword(page: Page): Promise<void> {
   await checkbox.check()
 }
 
-/** サンプル用のサーバへ、同じ exe のサブコマンドを流す。 */
+/** サンプル用のサーバへ、同じ exe のサブコマンドを実行する。 */
 function runSampleServerCommand(...args: string[]): void {
   const url = new URL(sampleUrl)
   execFileSync(requireTestServerBin(), [
@@ -100,7 +100,7 @@ test.describe('モデルを置いた環境', () => {
     await page.waitForURL((url) => url.pathname !== '/', { timeout: 60000 })
   })
 
-  test('rykv: 作る前は未作成の件数が出て、作った後は記録が出る。期間の絞り込みも効く', async ({ page }) => {
+  test('rykv: 作る前は未作成の件数が出て、作った後は記録が出る。期間の絞り込みも使える', async ({ page }) => {
     // 前の試行で作ったデータが残っていると「作る前」を確かめられない。サーバは動いたままで消せる
     runSampleServerCommand('clear_cache', 'semantic', SAMPLE_USER_ID)
 
@@ -135,13 +135,13 @@ test.describe('モデルを置いた環境', () => {
     expect(times, '一覧が日時順でない').toEqual([...times].sort((a, b) => b - a))
     await expect(page.locator('.kyou_in_list').first(), '記録が一覧に出ない').toBeVisible({ timeout: 30000 })
 
-    // 今月の期間を掛ける。サンプルの記録は過去のものなので、期間が先に効いていれば1件も残らない
+    // 今月の期間を指定する。サンプルの記録は過去のものなので、期間で先に絞られていれば1件も残らない
     const period = sidebar.locator('.v-checkbox').filter({ hasText: '期間' }).first().locator('input')
     await period.scrollIntoViewIfNeeded()
     await period.check()
     await sidebar.locator('.calendar_query_date_picker .v-date-picker-month__day button:not([disabled])').nth(15).click()
     const in_period = await searchFromSidebar(page)
-    expect(in_period.query.semantic_text, '期間を掛けたら「意味」の条件が落ちた').toBe('旅行の -計画')
+    expect(in_period.query.semantic_text, '期間を指定したら「意味」の条件が消えた').toBe('旅行の -計画')
     expect(in_period.query.calendar_start_time, '期間の条件が送られていない').not.toBeNull()
     expect(in_period.kyous, '期間の外の記録が出た').toHaveLength(0)
   })

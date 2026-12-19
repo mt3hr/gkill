@@ -3,16 +3,16 @@
 // rykv の件数カレンダーの「カレンダー表示」（Google カレンダー風の月・週・日）の描き分け。
 // 画面に依存しない純関数だけを置く（テストはここを突く）。
 //
-// 入力は列の検索結果（focused_kyous_list）と、/api/get_kyous_mcp から引いた型別ペイロード。
+// 入力は列の検索結果（focused_kyous_list）と、/api/get_kyous_mcp から取得した型別ペイロード。
 // **検索結果の Kyou は型付きデータを持たない**（TimeIs の開始・終了、Mi の予定）ので、
 // 期間を描くものにはペイロードが要る。どれを引くかは select_payload_targets が決める。
 // 画像の idf も他の記録と同じく描く（外さない）。
 //
 // 検索結果の形（dev 環境で実測。rykv = for_mi:false）:
-//   - TimeIs は timeis_start（開始時刻）と timeis_end（終了時刻）の2射影で来る。実行中は timeis_start だけ
-//   - Mi / MiReKyou は代表の1行だけ（mi_start / mi_check など。related_time は射影ごとに意味が違う）
+//   - TimeIs は timeis_start（開始時刻）と timeis_end（終了時刻）の2行で来る。実行中は timeis_start だけ
+//   - Mi / MiReKyou は代表の1行だけ（mi_start / mi_check など。related_time は行の種類ごとに意味が違う）
 //   - それ以外は1件1行
-// どの形で来ても ID で畳んでから扱う（fold_kyous_by_id）。
+// どの形で来ても ID でまとめてから扱う（fold_kyous_by_id）。
 
 import type { Kyou } from '@/classes/datas/kyou'
 import type { KyouMCPDTO } from '@/classes/api/req_res/kyou-mcp-dto'
@@ -39,7 +39,7 @@ const kind_prefixes: ReadonlyArray<[string, KyouCalendarKind]> = ([
     ['urlog', 'urlog'],
 ] as Array<[string, KyouCalendarKind]>).sort((a, b) => b[0].length - a[0].length)
 
-/** data_type から種類を決める。既知の接頭辞に当たらなければプラグインの記録 */
+/** data_type から種類を決める。既知のプレフィックスに当たらなければプラグインの記録 */
 export function kind_of_data_type(data_type: string): KyouCalendarKind {
     for (const [prefix, kind] of kind_prefixes) {
         if (data_type.startsWith(prefix)) {
@@ -49,7 +49,7 @@ export function kind_of_data_type(data_type: string): KyouCalendarKind {
     return 'plugin'
 }
 
-/** 期間を持つ（ブロック・帯で描く）種類か */
+/** 期間を持つ（ブロック・バーで描く）種類か */
 export function is_period_kind(kind: KyouCalendarKind): boolean {
     return kind === 'timeis' || kind === 'mi' || kind === 'mirekyou'
 }
@@ -161,7 +161,7 @@ function kind_of_payload(payload_kind: string, data_type: string): KyouCalendarK
     }
 }
 
-/** DTO 群を ID で畳んでペイロードの表にする（射影ごとに同じ中身が複数来る） */
+/** DTO 群を ID でまとめてペイロードの表にする（行の種類ごとに同じ中身が複数来る） */
 export function payloads_from_mcp_dtos(dtos: Array<KyouMCPDTO>): Map<string, KyouCalendarPayload> {
     const payloads = new Map<string, KyouCalendarPayload>()
     for (const dto of dtos) {
@@ -176,20 +176,20 @@ export function payloads_from_mcp_dtos(dtos: Array<KyouMCPDTO>): Map<string, Kyo
     return payloads
 }
 
-/** ペイロードのキャッシュの鍵。更新されたら引き直すので更新時刻まで含める */
+/** ペイロードのキャッシュのキー。更新されたら取り直すので更新時刻まで含める */
 export function payload_cache_key(kyou: Kyou): string {
     const update_time = kyou.update_time ? new Date(kyou.update_time).getTime() : 0
     return `${kyou.id}\u0000${update_time}`
 }
 
-// ── 列の検索結果を ID で畳む ──
+// ── 列の検索結果を ID でまとめる ──
 
 export interface KyouCalendarSource {
-    /** ダイアログで開く Kyou（射影のどれか1つ。TimeIs は開始の射影を選ぶ） */
+    /** ダイアログで開く Kyou（記録の行のどれか1つ。TimeIs は開始の行を選ぶ） */
     kyou: Kyou
     kind: KyouCalendarKind
     kind_key: string
-    /** 全射影の related_time（ミリ秒） */
+    /** すべての行の related_time（ミリ秒） */
     times: Array<number>
 }
 
@@ -241,7 +241,7 @@ function start_of_week(date: Date, first_day_of_week: number): Date {
 
 /**
  * 表示範囲。月表示は VCalendar と同じく前後の月の日で週を埋めた6週ぶんまでを含む
- * （月初の週の頭から、月末の週の終わりまで）
+ * （月初の週の初めから、月末の週の終わりまで）
  */
 export function calendar_range_of(view_type: KyouCalendarViewType, focus: Date, first_day_of_week = 0): KyouCalendarRange {
     switch (view_type) {
@@ -282,8 +282,8 @@ export function day_key_of(date: Date): string {
 // ── ペイロードを引く対象 ──
 
 /**
- * 実行中や日をまたぐ TimeIs は、開始の射影が表示範囲より前にある。
- * 範囲の頭からこれだけ遡って開始した TimeIs も引く（これより前に始まって今も続いている打刻は出ない）
+ * 実行中や日をまたぐ TimeIs は、開始の行が表示範囲より前にある。
+ * 範囲の初めからこれだけさかのぼって開始した TimeIs も引く（これより前に始まって今も続いている打刻は出ない）
  */
 export const TIMEIS_LOOKBACK_MS = 31 * DAY_MS
 
@@ -298,8 +298,8 @@ function has_time_in(source: KyouCalendarSource, start: number, end: number): bo
 
 /**
  * 表示範囲を描くのにペイロードが要る Kyou を選ぶ。
- * - Mi / MiReKyou: 全部。代表の1行の related_time からは予定の期間が分からない（作成日時の射影が代表のこともある）
- * - TimeIs: 範囲の頭から TIMEIS_LOOKBACK_MS 遡った時刻から範囲の終わりまでに射影があるもの
+ * - Mi / MiReKyou: 全部。代表の1行の related_time からは予定の期間が分からない（作成日時の行が代表のこともある）
+ * - TimeIs: 範囲の初めから TIMEIS_LOOKBACK_MS さかのぼった時刻から範囲の終わりまでに行があるもの
  * - それ以外: 週・日表示で範囲内のもの（チップの本文に使う）。月表示は件数だけなので引かない
  */
 export function select_payload_targets(sources: ReadonlyArray<KyouCalendarSource>, range: KyouCalendarRange, view_type: KyouCalendarViewType): Array<KyouCalendarSource> {
@@ -338,7 +338,7 @@ export interface KyouCalendarEvent {
     color: string
     kyou: Kyou
     kind: KyouCalendarKind
-    /** Mi の期限の印（長さ0の点） */
+    /** Mi の期限のマーク（長さ0の点） */
     is_limit: boolean
     /** 実行中の TimeIs（終わりを今の時刻まで伸ばしている） */
     is_running: boolean
@@ -507,7 +507,7 @@ function push_timeis_event(events: Array<KyouCalendarEvent>, source: KyouCalenda
     }
     const start = payload.start_time.getTime()
     const is_running = payload.end_time === null
-    // 実行中は今の時刻まで伸ばす。終了が開始より前に入っている壊れたデータは開始の点にする
+    // 実行中は今の時刻まで伸ばす。終了が開始より前に入っている不正なデータは開始の点にする
     const end = Math.max(start, is_running ? now.getTime() : payload.end_time!.getTime())
     if (!overlaps(start, end, range_start, range_end)) {
         return

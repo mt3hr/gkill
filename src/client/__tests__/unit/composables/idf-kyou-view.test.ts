@@ -13,14 +13,14 @@ import type { IDFKyouProps } from '@/pages/views/idf-kyou-props'
 import type { KyouViewEmits } from '@/pages/views/kyou-view-emits'
 
 // コンテキストメニューは Vuetify を引き込む（vitest は node_modules の .css を解決できない）。
-// スタブは描画時にしか効かず import は走ってしまうので、モジュールごと差し替える
+// スタブは描画時にしか働かず import は実行されてしまうので、モジュールごと差し替える
 vi.mock('@/pages/views/idf-kyou-context-menu.vue', () => ({
     default: { name: 'idf-kyou-context-menu', template: '<div />' },
 }))
 
 import IDFKyouView from '@/pages/views/idf-kyou-view.vue'
 
-// 本体の GkillAPI の既定と同じ口。resolve_media_url は恒等、焼き込みは無し。
+// 本体の GkillAPI のデフォルトと同じ関数。resolve_media_url は変換なし、埋め込みは無し。
 // 「HTML で出力」したファイルだけがこの2つを差し替える
 function default_api_stub(): Record<string, unknown> {
     return {
@@ -171,7 +171,7 @@ describe('useIDFKyouView 動画の preload', () => {
         expect(video_preload.value).toBe('none')
     })
 
-    // テンプレートに preload を直書きし直すと上の値は効かなくなるので、描画された属性で見る
+    // テンプレートに preload を直書きし直すと上の値は使われなくなるので、描画された属性で見る
     it.each([
         [false, 'metadata'],
         [true, 'none'],
@@ -219,7 +219,7 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
 
     function createPropsWithAPI(api: unknown, enable_dialog = true, enable_md_link_dialog?: boolean): IDFKyouProps {
         const props = createProps('note.md', '/files/rep1/note.md')
-        // 既定の口を残したまま、テストが見たい API だけを差し替える
+        // デフォルトの関数を残したまま、テストが見たい API だけを差し替える
         ;(props as unknown as { gkill_api: unknown }).gkill_api = { ...default_api_stub(), ...(api as object) }
         ;(props as unknown as { enable_dialog: boolean }).enable_dialog = enable_dialog
         ;(props as unknown as { enable_md_link_dialog?: boolean }).enable_md_link_dialog = enable_md_link_dialog
@@ -236,7 +236,7 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
         expect(e.preventDefault).toHaveBeenCalled()
     })
 
-    it('修飾キー付きシングルクリックはブラウザ既定の動作に任せる', () => {
+    it('修飾キー付きシングルクリックはブラウザデフォルトの動作に任せる', () => {
         const anchor = createMdLinkAnchor('index.md', '/files/rep1/index.md')
         const props = createPropsWithAPI({})
         const { onMarkdownContentClick } = useIDFKyouView({ props, emits: noop_emits })
@@ -399,12 +399,12 @@ describe('useIDFKyouView Markdown相対リンク → KyouDialog', () => {
     })
 })
 
-// 「HTML で出力」したファイルは通信をしない。本文は HTML へ焼き込まれたものを使う。
+// 「HTML で出力」したファイルは通信をしない。本文は HTML へ埋め込まれたものを使う。
 //
-// ここが落ちると**テキスト記録だけが空で出る**。load_text_content は
+// ここが動かないと**テキスト記録だけが空で出る**。load_text_content は
 // watch(..., { immediate: true }) で自動的に走り、res.ok を見ているので
 // 例外も警告も出ない（「画像は出るのにテキストの中身だけ空」という形になる）。
-describe('useIDFKyouView の本文の焼き込み', () => {
+describe('useIDFKyouView の本文の埋め込み', () => {
     beforeEach(() => {
         vi.unstubAllGlobals()
     })
@@ -413,23 +413,23 @@ describe('useIDFKyouView の本文の焼き込み', () => {
         vi.unstubAllGlobals()
     })
 
-    it('焼き込みがあれば fetch を呼ばずにそれを使う', async () => {
+    it('埋め込みがあれば fetch を呼ばずにそれを使う', async () => {
         const fetch_spy = vi.fn()
         vi.stubGlobal('fetch', fetch_spy)
 
         const props = createProps('note.txt', '/files/rep1/note.txt')
         ;(props as unknown as { gkill_api: Record<string, unknown> }).gkill_api = {
             ...default_api_stub(),
-            get_exported_idf_text_bytes: () => new TextEncoder().encode('焼き込んだ本文'),
+            get_exported_idf_text_bytes: () => new TextEncoder().encode('埋め込んだ本文'),
         }
         const { text_content } = useIDFKyouView({ props, emits: noop_emits })
         await flush()
 
-        expect(fetch_spy, '焼き込みがあるのに通信している').not.toHaveBeenCalled()
-        expect(text_content.value).toBe('焼き込んだ本文')
+        expect(fetch_spy, '埋め込みがあるのに通信している').not.toHaveBeenCalled()
+        expect(text_content.value).toBe('埋め込んだ本文')
     })
 
-    it('焼き込みが無ければ従来どおり fetch する（本体の挙動は変わらない）', async () => {
+    it('埋め込みが無ければ従来どおり fetch する（本体の挙動は変わらない）', async () => {
         mockFetchBytes(new TextEncoder().encode('サーバから取った本文'))
 
         const props = createProps('note.txt', '/files/rep1/note.txt')

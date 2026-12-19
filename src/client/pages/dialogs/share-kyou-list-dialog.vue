@@ -21,7 +21,7 @@
         <!--
             入口。渡し方が2つあるので、どちらをするのかを先に選ばせる。
             「HTML エクスポート」は gkill の要らない1ファイルを作る渡し方で、
-            「画面を共有」はこのサーバが生きている前提のリンクを作る渡し方
+            「画面を共有」はこのサーバが動いている前提のリンクを作る渡し方
         -->
         <template v-if="mode === 'menu'">
           <v-btn block color="primary" variant="flat" class="mb-2 export_kyou_html_button"

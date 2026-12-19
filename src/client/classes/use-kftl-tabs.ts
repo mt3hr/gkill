@@ -26,7 +26,7 @@ import {
 export interface KFTLTabsStore {
     tabs: Ref<Array<KFTLTabState>>
 
-    /** 直近にどこかのウィンドウで選ばれたタブ。新しいウィンドウの初期表示と永続化に使う */
+    /** 直近にどこかのウィンドウで選ばれたタブ。新しいウィンドウの初期表示と保存に使う */
     last_active_tab_id: Ref<string>
 
     has_tab(tab_id: string): boolean
@@ -42,15 +42,15 @@ export interface KFTLTabsStore {
     has_content(): boolean
 
     /**
-     * 送信中のタブを掴む。掴めたら true、false なら別のウィンドウが送信中。
+     * 送信中のタブを使用中にする。使用中にできたら true、false なら別のウィンドウが送信中。
      *
      * `is_requested_submit` / `is_submitting` は**ビューごと**なので、同じタブを映している
-     * 別ウィンドウの保存は止められない。KFTLは複数リクエストをtxで束ねて送るため、
+     * 別ウィンドウの保存は止められない。KFTLは複数リクエストをtxでまとめて送るため、
      * 二重送信するとKyouが丸ごと重複登録される。ウィンドウをまたいだ排他はここにしか置けない
      */
     try_begin_submit(tab_id: string): boolean
 
-    /** 送信中のタブを手放す。冪等（掴んでいないタブの解放は no-op） */
+    /** 送信中のタブを解放する。何度呼んでもよい（使用中にしていないタブの解放は何もしない） */
     end_submit(tab_id: string): void
 }
 
@@ -59,9 +59,9 @@ let shared_scope: EffectScope | null = null
 
 export function useKftlTabs(): KFTLTabsStore {
     if (shared_store === null) {
-        // 独立した effectScope で作る。setup の中で素に watch を張ると、
+        // 独立した effectScope で作る。setup の中でそのまま watch を登録すると、
         // 最初に呼んだコンポーネントのスコープに属してしまい、そのコンポーネントが
-        // unmount された時点で**永続化の watch ごと止まる**（メモ帳ダイアログを閉じる、
+        // unmount された時点で**保存用の watch まで止まる**（メモ帳ダイアログを閉じる、
         // 画面を移る、で再現する）
         shared_scope = effectScope(true)
         shared_store = shared_scope.run(() => create_kftl_tabs_store())!
@@ -86,7 +86,7 @@ function create_kftl_tabs_store(): KFTLTabsStore {
     const tabs: Ref<Array<KFTLTabState>> = ref(loaded.tabs)
     const last_active_tab_id: Ref<string> = ref(loaded.active_tab_id)
 
-    // ストアはコンポーネントのスコープ外に生きるので、この watch は止めない（止めると永続化が死ぬ）
+    // ストアはコンポーネントのスコープの外で動き続けるので、この watch は止めない（止めると保存されなくなる）
     watch([tabs, last_active_tab_id], () => {
         save_kftl_tabs({ tabs: tabs.value, active_tab_id: last_active_tab_id.value })
     }, { deep: true })
@@ -103,7 +103,7 @@ function create_kftl_tabs_store(): KFTLTabsStore {
         return find_tab(tab_id)?.content ?? ""
     }
 
-    // 存在しないタブへの書き込みは no-op。送信の往復中にそのタブが消えても落ちないようにする
+    // 存在しないタブへの書き込みは何もしない。送信の応答待ちの間にそのタブが消えてもエラーにならないようにする
     function set_tab_content(tab_id: string, content: string): void {
         const tab = find_tab(tab_id)
         if (tab === null) {
@@ -140,11 +140,11 @@ function create_kftl_tabs_store(): KFTLTabsStore {
     /**
      * 送信中のタブ。
      *
-     * 素の Set で持つ（リアクティブにしない）。UIからは読まないので ref にする必要が無く、
+     * 普通の Set で持つ（リアクティブにしない）。UIからは読まないので ref にする必要が無く、
      * `is_tab_locked` に混ぜるのは**禁止** ―― 「送信中のタブから他のタブへ切り替えられない」
      * という別の不具合になる。
-     * localStorage にも出さない（永続化 watch は [tabs, last_active_tab_id] だけを見ている）。
-     * リロードで掴んだままのタブが二度と保存できなくなるため、出してはいけない
+     * localStorage にも保存しない（保存用の watch は [tabs, last_active_tab_id] だけを見ている）。
+     * リロードで使用中のまま残ったタブが二度と保存できなくなるため、保存してはいけない
      */
     const submitting_tab_ids = new Set<string>()
 

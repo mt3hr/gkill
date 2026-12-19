@@ -11,7 +11,7 @@ import (
 )
 
 // TestMain は OS の言語を日本語に固定してから走らせる。
-// CI（Linux の LANG=C.UTF-8）では英語になり、既定の言語の出力（config.json の説明・言語未指定の構築）が変わるため。
+// CI（Linux の LANG=C.UTF-8）では英語になり、デフォルトの言語の出力（config.json の説明・言語未指定の構築）が変わるため。
 func TestMain(m *testing.M) {
 	sdk.SetOSLanguageForTesting("ja")
 	os.Exit(m.Run())
@@ -38,7 +38,7 @@ func TestUsedKeysExist(t *testing.T) {
 }
 
 // 注記の見出しはどの言語でも種別ごとに違うこと。注記の重複判定は見出し込みの行で行うので、
-// 2つの種別が同じ見出しになると、本文が同じ別種の注記が1件に畳まれてしまう。
+// 2つの種別が同じ見出しになると、本文が同じ別種の注記が1件にまとめられてしまう。
 func TestNoticeLabelsAreDistinctPerLanguage(t *testing.T) {
 	stepTypes := []string{"SYSTEM_MESSAGE", "CHECKPOINT", "CONVERSATION_HISTORY", "EPHEMERAL_MESSAGE", "ERROR_MESSAGE", "GENERIC"}
 	for _, lang := range sdk.SupportedLanguages {
@@ -133,7 +133,7 @@ func TestRenderMessageHTMLInEnglish(t *testing.T) {
 	}
 }
 
-// 英語の設定画面には日本語が1文字も残らない（プラグインの文言の訳し漏れを拾う）。
+// 英語の設定画面には日本語が1文字も残らない（プラグインの文言の訳し漏れを見つける）。
 // config.json の見本は OS の言語で書くので、この間だけ OS の言語も英語にする。
 func TestRenderConfigHTMLInEnglishHasNoJapanese(t *testing.T) {
 	restore := sdk.SetOSLanguageForTesting("en")

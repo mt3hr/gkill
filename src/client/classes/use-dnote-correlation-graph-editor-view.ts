@@ -21,7 +21,7 @@ import type DnoteCorrelationGraphEditorViewEmits from "@/pages/views/dnote-corre
 import type DnoteCorrelationGraphEditorViewProps from "@/pages/views/dnote-correlation-graph-editor-view-props"
 
 // 編集中の指標。集計対象と条件は保存時に初めてクラスへ組み直すので、
-// 画面上は v-select / PredicateGroup がそのまま扱える素の値で持つ
+// 画面上は v-select / PredicateGroup がそのまま扱えるただの値で持つ
 interface MetricDraft {
     id: string
     title: string
@@ -128,7 +128,7 @@ export function useDnoteCorrelationGraphEditorView(options: {
             metric.title = draft.title.trim()
             metric.aggregate_target = build_dnote_aggregate_target_from_json({ type: draft.aggregate_target })
             metric.predicate = build_dnote_predicate_from_json(predicate_struct_to_json(draft.root_predicate))
-            // 集計対象を平均へ切り替えた後にチェックだけ残らないよう、保存時に落とす
+            // 集計対象を平均へ切り替えた後にチェックだけ残らないよう、保存時に外す
             metric.missing_as_zero = draft.missing_as_zero && supports_missing_as_zero(draft)
             metric.timeis_span_policy = draft.timeis_span_policy
             return metric

@@ -225,7 +225,7 @@ func renderNotFoundHTML(lang string) string {
 	return metricHTMLHead + `<div class="stats">` + html.EscapeString(tr(lang, "METRIC_HTML_NOT_FOUND")) + `</div></body></html>`
 }
 
-// trimFloat は末尾の余分な0を落とした表示用の数値にする。
+// trimFloat は末尾の余分な0を取り除いた表示用の数値にする。
 func trimFloat(value float64) string {
 	return strconv.FormatFloat(value, 'f', -1, 64)
 }

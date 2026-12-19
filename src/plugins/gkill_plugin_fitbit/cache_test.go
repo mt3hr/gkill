@@ -12,13 +12,13 @@ import (
 	sdk "github.com/mt3hr/gkill/src/server/gkill/plugin/sdk"
 )
 
-// テスト用のZIPはここで組み立てる。testdata には生のCSVを置いたままにして、
+// テスト用のZIPはここで組み立てる。testdata には加工前のCSVを置いたままにして、
 // gitで差分が読めるようにするため（バイナリはコミットしない）。
 const (
 	// testEntryDir はZIP内でCSVを置く場所。実データと同じ形にしてある。
 	testEntryDir = "Takeout/Fit/Physical Activity_GoogleData/"
 
-	// testZipName は既定のZIP名。Takeout の命名に合わせてあるので、
+	// testZipName はデフォルトのZIP名。Takeout の命名に合わせてあるので、
 	// 世代の識別子に書き出し時刻が混ざる経路も通る。
 	testZipName = "takeout-20240501T000000Z-1-001.zip"
 )
@@ -95,7 +95,7 @@ func newTestCache(t *testing.T, pluginDir string) *cache {
 	return c
 }
 
-// testExportTime は既定の書き出し時刻。
+// testExportTime はデフォルトの書き出し時刻。
 var testExportTime = time.Date(2024, 5, 1, 0, 0, 0, 0, time.UTC)
 
 // copyTestData はテストデータを詰めたZIPを作り、それを置いたフォルダを返す。
@@ -157,7 +157,7 @@ func buildAndRead(t *testing.T, c *cache, pluginDir string, config pluginConfig)
 // TestCache_FoldsAcrossFilesForOneLocalDay は差分キャッシュの中核を確認する。
 //
 // 心拍は1日1ファイルなので、JSTの1日はUTCの2ファイルにまたがる。
-// 部分集計をファイル単位で持ち、日次の値は畳み直して出す仕組みが効いているか。
+// 部分集計をファイル単位で持ち、日次の値は再集計して出す仕組みが働いているか。
 func TestCache_FoldsAcrossFilesForOneLocalDay(t *testing.T) {
 	sourceDir := copyTestData(t, "heart_rate_2024-04-03.csv", "heart_rate_2024-04-04.csv")
 	pluginDir := t.TempDir()
@@ -172,7 +172,7 @@ func TestCache_FoldsAcrossFilesForOneLocalDay(t *testing.T) {
 		t.Fatalf("04-04 の心拍平均が無い: %v", metrics)
 	}
 	if avg.SampleCount != 3 {
-		t.Errorf("件数 = %d, want 3（2ファイルの寄与が畳めていない）", avg.SampleCount)
+		t.Errorf("件数 = %d, want 3（2ファイルの寄与がまとめられていない）", avg.SampleCount)
 	}
 	if avg.NumValue != "100.0" {
 		t.Errorf("平均 = %s, want 100.0", avg.NumValue)
@@ -183,7 +183,7 @@ func TestCache_FoldsAcrossFilesForOneLocalDay(t *testing.T) {
 }
 
 // TestCache_IncrementalUpdate は、変化したファイルだけを読み直すことと、
-// 読み直した結果が正しく畳み直されることを確認する。
+// 読み直した結果が正しく再集計されることを確認する。
 func TestCache_IncrementalUpdate(t *testing.T) {
 	sourceDir := copyTestData(t, "heart_rate_2024-04-03.csv", "heart_rate_2024-04-04.csv")
 	pluginDir := t.TempDir()
@@ -203,7 +203,7 @@ func TestCache_IncrementalUpdate(t *testing.T) {
 
 	// 片方のファイルだけを書き換えたZIPに差し替える。
 	//
-	// エントリの更新時刻は据え置く。Takeout は全エントリに書き出し時刻を入れるので
+	// エントリの更新時刻は変えない。Takeout は全エントリに書き出し時刻を入れるので
 	// 中身が変わっても更新時刻は動かない ―― 差分判定が CRC32 を見ていなければ
 	// ここで変更を取りこぼす。
 	writeTestZip(t, sourceDir, testZipName, map[string][]byte{
@@ -229,7 +229,7 @@ func TestCache_IncrementalUpdate(t *testing.T) {
 }
 
 // TestCache_RemovedFileDropsItsContribution は、ファイルが消えたら
-// その寄与だけが落ち、他のファイルの寄与が残ることを確認する。
+// その寄与だけが消え、他のファイルの寄与が残ることを確認する。
 func TestCache_RemovedFileDropsItsContribution(t *testing.T) {
 	sourceDir := copyTestData(t, "heart_rate_2024-04-03.csv", "heart_rate_2024-04-04.csv")
 	pluginDir := t.TempDir()
@@ -238,7 +238,7 @@ func TestCache_RemovedFileDropsItsContribution(t *testing.T) {
 
 	buildAndRead(t, c, pluginDir, config)
 
-	// 片方のエントリを落としたZIPに差し替える
+	// 片方のエントリを除いたZIPに差し替える
 	writeTestZipFromTestData(t, sourceDir, testZipName, testExportTime, "heart_rate_2024-04-03.csv")
 	metrics := buildAndRead(t, c, pluginDir, config)
 
@@ -316,7 +316,7 @@ func TestCache_SplitArchivesAreSummed(t *testing.T) {
 // TestCache_NewerExportWinsInsteadOfSumming は、書き出しをまたぐ同じ日が
 // 合算されず、新しい書き出しの値だけが使われることを確認する。
 //
-// ここが壊れると、古い書き出しを消さずに新しいのを置いたときに
+// ここが正しく動かないと、古い書き出しを消さずに新しいのを置いたときに
 // 歩数やカロリーが2倍になる。
 func TestCache_NewerExportWinsInsteadOfSumming(t *testing.T) {
 	root := t.TempDir()
@@ -478,7 +478,7 @@ func TestCache_TimezoneChangeRebuilds(t *testing.T) {
 	}
 }
 
-// TestCache_QueryFiltersByPeriod は、期間の絞り込みがSQL側で効くことを確認する。
+// TestCache_QueryFiltersByPeriod は、期間の絞り込みがSQL側で行われることを確認する。
 func TestCache_QueryFiltersByPeriod(t *testing.T) {
 	sourceDir := copyTestData(t, "heart_rate_2024-04-03.csv", "heart_rate_2024-04-04.csv")
 	pluginDir := t.TempDir()
@@ -554,7 +554,7 @@ func TestCache_TrackerWinsOverPhoneWithinADay(t *testing.T) {
 }
 
 // TestCache_SecondaryDataSourcesChangeRefolds は、secondary_data_sources を変えると
-// 取り込み直さずに全日が畳み直されることを確認する。
+// 取り込み直さずに全日が再集計されることを確認する。
 func TestCache_SecondaryDataSourcesChangeRefolds(t *testing.T) {
 	sourceDir := stepsSourceDir(t, stepsCSV(
 		[3]string{"2024-03-10T02:00:00Z", "100", "Pixel Watch 2"},
@@ -567,7 +567,7 @@ func TestCache_SecondaryDataSourcesChangeRefolds(t *testing.T) {
 
 	byDefault := buildAndRead(t, c, pluginDir, testConfig(t, sourceDir))["steps_daily|2024-03-10"]
 	if byDefault.NumValue != "300" {
-		t.Fatalf("既定 = %s, want 300", byDefault.NumValue)
+		t.Fatalf("デフォルト = %s, want 300", byDefault.NumValue)
 	}
 
 	// 空 = 全部合算（2026-09-20 以前の挙動）
@@ -581,7 +581,7 @@ func TestCache_SecondaryDataSourcesChangeRefolds(t *testing.T) {
 		t.Errorf("規則の変更で取り込み直している（変更ファイル数 = %s, want 0）", c.meta("build_total_files"))
 	}
 
-	// 時計のほうを補助にすればスマホが勝つ
+	// 時計のほうを補助にすればスマホが優先される
 	preferPhone := testConfig(t, sourceDir)
 	preferPhone.SecondaryDataSources = []string{"Pixel Watch 2"}
 	phone := buildAndRead(t, c, pluginDir, preferPhone)["steps_daily|2024-03-10"]
@@ -590,8 +590,8 @@ func TestCache_SecondaryDataSourcesChangeRefolds(t *testing.T) {
 	}
 }
 
-// 畳み直しの規則が前回と同じなら dirty_day を積まない（設定画面を保存し直すたびに全日を畳み直さない）。
-// 違えば sample_daily にある全 (指標, 日) を積む。
+// 再集計の規則が前回と同じなら dirty_day に入れない（設定画面を保存し直すたびに全日を再集計しない）。
+// 違えば sample_daily にある全 (指標, 日) を dirty_day に入れる。
 func TestCache_RefoldOnlyWhenFoldRuleChanges(t *testing.T) {
 	sourceDir := stepsSourceDir(t, stepsCSV(
 		[3]string{"2024-03-10T02:00:00Z", "100", "Pixel Watch 2"},
@@ -614,7 +614,7 @@ func TestCache_RefoldOnlyWhenFoldRuleChanges(t *testing.T) {
 		t.Fatalf("構築直後の dirty_day = %d, want 0", got)
 	}
 
-	// 同じ規則（大小・空白違いも同じ）なら積まない
+	// 同じ規則（大小・空白違いも同じ）なら入れない
 	same := config
 	same.SecondaryDataSources = []string{" phone health connect ", "GOOGLE HEALTH APP"}
 	if err := c.refoldAllIfFoldRuleChanged(same.foldRule()); err != nil {
@@ -624,7 +624,7 @@ func TestCache_RefoldOnlyWhenFoldRuleChanges(t *testing.T) {
 		t.Errorf("同じ規則なのに dirty_day = %d, want 0", got)
 	}
 
-	// 違う規則なら sample_daily の全 (指標, 日) を積む（ここでは歩数の2日）
+	// 違う規則なら sample_daily の全 (指標, 日) を dirty_day に入れる（ここでは歩数の2日）
 	changed := config
 	changed.SecondaryDataSources = []string{}
 	if err := c.refoldAllIfFoldRuleChanged(changed.foldRule()); err != nil {
@@ -638,12 +638,12 @@ func TestCache_RefoldOnlyWhenFoldRuleChanges(t *testing.T) {
 	}
 }
 
-// スキーマ版が上がったら（旧版の sample_daily は data_source 列が無い）表を作り直す。
-// 旧キャッシュのまま読むと data_source 列が無くて畳み直しが落ち、記録が全部消えたように見える。
+// スキーマのバージョンが上がったら（旧バージョンの sample_daily は data_source 列が無い）表を作り直す。
+// 旧キャッシュのまま読むと data_source 列が無くて再集計が失敗し、記録が全部消えたように見える。
 func TestCache_OldSchemaVersionIsRebuilt(t *testing.T) {
 	pluginDir := t.TempDir()
 
-	// 旧版（"2"）のキャッシュを手で作る: data_source の無い sample_daily と、残っているべきでない行
+	// 旧バージョン（"2"）のキャッシュを手動で作る: data_source の無い sample_daily と、残っているべきでない行
 	{
 		old := newTestCache(t, pluginDir)
 		if _, err := old.db.Exec(`DROP TABLE sample_daily;
@@ -656,7 +656,7 @@ INSERT OR REPLACE INTO cache_meta(key, value) VALUES ('schema_version', '2');`);
 		old.db = nil
 	}
 
-	c := newTestCache(t, pluginDir) // openDB → initSchema が版の違いを見て作り直す
+	c := newTestCache(t, pluginDir) // openDB → initSchema がバージョンの違いを見て作り直す
 	if got := c.meta("schema_version"); got != cacheSchemaVersion {
 		t.Fatalf("schema_version = %q, want %q", got, cacheSchemaVersion)
 	}
@@ -681,6 +681,6 @@ INSERT OR REPLACE INTO cache_meta(key, value) VALUES ('schema_version', '2');`);
 	}
 	n := 0
 	if err := c.db.QueryRow(`SELECT COUNT(*) FROM sample_daily`).Scan(&n); err != nil || n != 0 {
-		t.Errorf("旧版の行が残っている: %d 件, err=%v", n, err)
+		t.Errorf("旧バージョンの行が残っている: %d 件, err=%v", n, err)
 	}
 }

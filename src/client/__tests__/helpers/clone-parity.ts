@@ -3,13 +3,13 @@ import { expect } from 'vitest'
 /**
  * clone() のフィールド網羅チェック。
  *
- * データモデルの clone() は「全フィールドを1行ずつ手で写す」実装になっている。
- * フィールドを増やしたときに clone() への追記を忘れるのが典型的な壊れ方で、
- * その場合コピー元では値が入っているのにコピー先だけ既定値になる。
+ * データモデルの clone() は「全フィールドを1行ずつ手書きでコピーする」実装になっている。
+ * フィールドを増やしたときに clone() への追記を忘れるのが典型的な不具合で、
+ * その場合コピー元では値が入っているのにコピー先だけデフォルト値になる。
  * 画面上はエラーにならず、編集ダイアログで値が消える等の形で表面化する。
  *
  * 各エンティティの clone テストが「代表的な4フィールドだけ確認する」形だと
- * この壊れ方を検出できないので、全フィールドに既定値と異なる値を入れてから
+ * この不具合を検出できないので、全フィールドにデフォルト値と異なる値を入れてから
  * clone し、値が変わっていないことを機械的に確認する。
  */
 
@@ -21,9 +21,9 @@ import { expect } from 'vitest'
  * 読み直すのが正しいので、コピーされていなくても不具合ではない。
  * is_checked_kyou は一覧の選択状態を持つ画面側の値で、これも引き継がない。
  *
- * ただしこれは「多くのクラスでコピーされない」既定であって、
- * クラスによってはコピーする（例: Kyou.clone は attached_* を slice() で写す）。
- * そのため既定リストは「コピーされていなくても許す」だけで、
+ * ただしこれは「多くのクラスでコピーされない」デフォルトであって、
+ * クラスによってはコピーする（例: Kyou.clone は attached_* を slice() でコピーする）。
+ * そのためデフォルトリストは「コピーされていなくても許す」だけで、
  * 「コピーされていたら怒る」ことはしない。
  */
 const DEFAULT_EXCLUDED_FIELDS = [
@@ -46,7 +46,7 @@ function serialize(value: unknown): string {
 }
 
 /**
- * インスタンスの各フィールドに、既定値と異なる値を型に応じて詰める。
+ * インスタンスの各フィールドに、デフォルト値と異なる値を型に応じて詰める。
  * 型を推測できないフィールド（null / オブジェクト）は触らず、名前を返す。
  */
 function populateAllFields(target: Record<string, unknown>): { populated: string[], skipped: string[] } {
@@ -65,11 +65,11 @@ function populateAllFields(target: Record<string, unknown>): { populated: string
     } else if (current instanceof Date) {
       target[key] = new Date('2026-03-04T05:06:07.000Z')
     } else if (Array.isArray(current)) {
-      // 中身の型までは合わせない。clone() が slice()/concat() で写しているか、
-      // そもそも写していないかだけを見たいので番兵で足りる。
+      // 中身の型までは合わせない。clone() が slice()/concat() でコピーしているか、
+      // そもそもコピーしていないかだけを見たいので判定用の特別な値で足りる。
       target[key] = [`clone-probe-${key}`]
     } else {
-      // null や入れ子オブジェクトは既定値から動かせないので対象外。
+      // null や入れ子オブジェクトはデフォルト値から動かせないので対象外。
       skipped.push(key)
       continue
     }
@@ -95,7 +95,7 @@ export function expectCloneCopiesAllFields<T extends object>(
   const source = fresh as unknown as Record<string, unknown>
   const { populated } = populateAllFields(source)
 
-  // 何も詰められていないと、以降の比較が素通りしてしまう
+  // 何も詰められていないと、以降の比較が何も検証せずに成功してしまう
   expect(populated.length, 'clone を検証できるフィールドが1つも無い').toBeGreaterThan(0)
 
   const cloned = fresh.clone() as unknown as Record<string, unknown>
@@ -107,9 +107,9 @@ export function expectCloneCopiesAllFields<T extends object>(
   )
   expect(dropped, 'clone() でコピーされていないフィールドがある').toEqual([])
 
-  // 呼び出し側が明示した除外指定の腐り防止。
+  // 呼び出し側が明示した除外指定が古いまま残るのを防ぐ。
   // 「このクラスではコピーされない」と書いたフィールドが実はコピーされていたら、
-  // 除外指定のほうを消す必要がある（既定リストはクラスによって挙動が違うので対象外）。
+  // 除外指定のほうを消す必要がある（デフォルトリストはクラスによって挙動が違うので対象外）。
   const unnecessarilyExcluded = callerExcluded.filter(
     (key) => populated.includes(key) && serialize(cloned[key]) === serialize(source[key]),
   )

@@ -13,18 +13,18 @@ import { board_exists_in_mi_board_struct } from '@/classes/mi-board-struct'
 import { tag_exists_in_tag_struct } from '@/classes/tag-struct'
 
 /**
- * 板ツリー・タグツリーをセッション中に最新へ追随させる。
+ * ボードツリー・タグツリーをセッション中に最新の状態に合わせる。
  *
- * 板もタグもサーバに実体が無く、一覧API(`get_mi_board_list` / `get_all_tag_names`)から
- * `ApplicationConfig.load_all()` が起動時にツリーへ流し込んでいる導出概念。
+ * ボードもタグもサーバに独立したデータとして存在せず、一覧API(`get_mi_board_list` / `get_all_tag_names`)から
+ * `ApplicationConfig.load_all()` が起動時にツリーへ追加しているもの。
  * つまり再読込すれば必ず最新になるので、ここでやることは
  * 「一覧のキャッシュを force_reget で更新 → ツリーへ足す → clone() で反映」
  * という純粋なフロント処理だけ。サーバへは何も書かない。
  *
- * 以前は use-mi-page.ts だけが板とタグの両方を持ち、タグだけが rykv / playing / mkfl に
+ * 以前は use-mi-page.ts だけがボードとタグの両方を持ち、タグだけが rykv / playing / mkfl に
  * コピーされていて、dashboard / kyou / saihate / kftl には何も無かった。
- * 追随処理を持たないページで板やタグを増やすと、その画面のツリーと
- * 板名ドロップダウンが再読込まで古いままになる。
+ * 更新処理を持たないページでボードやタグを増やすと、その画面のツリーと
+ * ボード名ドロップダウンが再読込まで古いままになる。
  */
 export function useConfigStructSync(options: {
     application_config: Ref<ApplicationConfig>,
@@ -39,7 +39,7 @@ export function useConfigStructSync(options: {
 
     // ── Internal helpers ──
     /**
-     * タグツリーへ未登録のタグを流し込む。
+     * タグツリーへ未登録のタグを追加する。
      * `append_not_found_tags()` はルート直下へ push するので、増減はルートの children 数で判る。
      * 増えていないときに clone() すると、identity 変化を見ている watch が無駄に走るので避ける。
      */
@@ -63,7 +63,7 @@ export function useConfigStructSync(options: {
             }
 
             // 深い変更だけでは `watch(() => props.application_config, ...)` が発火しないので、
-            // identity を変えて配下のフォームに引き直させる
+            // identity を変えて配下のフォームに取り直させる
             application_config.value = application_config.value.clone()
 
             gkill_api().set_saved_application_config(application_config.value)
@@ -76,7 +76,7 @@ export function useConfigStructSync(options: {
         }
     }
 
-    /** 板ツリー版。手順は refresh_tag_struct と同じ */
+    /** ボードツリー用。手順は refresh_tag_struct と同じ */
     async function refresh_mi_board_struct(): Promise<void> {
         if (mi_board_struct_refresh_promise) {
             await mi_board_struct_refresh_promise
@@ -122,9 +122,9 @@ export function useConfigStructSync(options: {
         await refresh_tag_struct()
     }
 
-    /** 登録・更新されたKyouが持つ板名がツリーに無ければ足す */
+    /** 登録・更新されたKyouが持つボード名がツリーに無ければ足す */
     async function check_mi_board_update(kyou: Kyou): Promise<void> {
-        // 板を持つのは Mi と MiReKyou だけ。それ以外は get_kyou を投げる前に弾く
+        // ボードを持つのは Mi と MiReKyou だけ。それ以外は get_kyou を送る前に除外する
         // （data_type が空のときは判断できないので通す）
         const data_type = kyou.data_type ?? ""
         if (data_type !== "" && !data_type.startsWith("mi")) return
@@ -138,7 +138,7 @@ export function useConfigStructSync(options: {
         const latest_kyou = get_kyou_res.kyou_histories[0]
 
         // "mirekyou" は "mi" に前方一致するので、MiReKyou を先に判定すること。
-        // 以前は typed_mi しか見ておらず、MiReKyou で入力した板名を取りこぼしていた
+        // 以前は typed_mi しか見ておらず、MiReKyou で入力したボード名を取りこぼしていた
         let name = ""
         if ((latest_kyou.data_type ?? "").startsWith("mirekyou")) {
             await latest_kyou.load_typed_mirekyou()
@@ -159,8 +159,8 @@ export function useConfigStructSync(options: {
     }
 
     /**
-     * 板・タグの両方を取り直して足す。
-     * KFTL は保存したタグを `registered_tag` で上げてこない（KFTLViewEmits に無い）ので、
+     * ボード・タグの両方を取り直して足す。
+     * KFTL は保存したタグを `registered_tag` で emit しない（KFTLViewEmits に無い）ので、
      * 保存完了の合図 `saved_kyou_by_kftl` を受けたページはこちらを使う。
      */
     async function resync_structs(): Promise<void> {

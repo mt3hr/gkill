@@ -33,7 +33,7 @@ func countIngests(t *testing.T) *int {
 }
 
 // 同じ日は一番新しい書き出しの値だけを使う（足さない）。新しい書き出しに無い日だけ古い書き出しの値を使う。
-// 負けた行は剪定し、新しい書き出しを消したら古い書き出しを読み直して値が戻る。
+// 使わなくなった行は削除し、新しい書き出しを消したら古い書き出しを読み直して値が戻る。
 func TestSnapshotsNewestWinsPruneAndRestore(t *testing.T) {
 	root := t.TempDir()
 	pluginDir := t.TempDir()
@@ -64,7 +64,7 @@ func TestSnapshotsNewestWinsPruneAndRestore(t *testing.T) {
 	var dayValues int
 	_ = c.conn().QueryRow(`SELECT COUNT(*) FROM day_value WHERE series_key = 'steps'`).Scan(&dayValues)
 	if dayValues != 3 {
-		t.Errorf("剪定後の day_value = %d 行, want 3（負けた 2024-01-02 の古い行は消える）", dayValues)
+		t.Errorf("不要な行の削除後の day_value = %d 行, want 3（採用しなかった 2024-01-02 の古い行は消える）", dayValues)
 	}
 
 	// 2回目は何も読まない（中身が変わっていない書き出しは展開し直さない）
@@ -89,7 +89,7 @@ func TestSnapshotsNewestWinsPruneAndRestore(t *testing.T) {
 		}
 	}
 	if *ingests != 3 {
-		t.Errorf("読んだ回数 = %d, want 3（剪定した古い書き出しを読み直す）", *ingests)
+		t.Errorf("読んだ回数 = %d, want 3（不要な行を削除した古い書き出しを読み直す）", *ingests)
 	}
 }
 
@@ -117,7 +117,7 @@ func TestSameExportInTwoPlacesIsReadOnce(t *testing.T) {
 	}
 }
 
-// 読めなかった書き出しは error にし、5分ごとの見回りでは読み直さない。retryErrors（設定の保存）で読み直す。
+// 読めなかった書き出しは error にし、5分ごとの定期確認では読み直さない。retryErrors（設定の保存）で読み直す。
 func TestErrorSnapshotIsRetriedOnlyOnRequest(t *testing.T) {
 	root := t.TempDir()
 	pluginDir := t.TempDir()
@@ -129,7 +129,7 @@ func TestErrorSnapshotIsRetriedOnlyOnRequest(t *testing.T) {
 		t.Fatal("読めない書き出しがあるのにエラーにならない")
 	}
 	if err := buildFrom(t, c, pluginDir, root, false); err != nil {
-		t.Fatalf("見回りで読み直してエラーになった: %v", err)
+		t.Fatalf("定期確認で読み直してエラーになった: %v", err)
 	}
 	if *ingests != 1 {
 		t.Errorf("読んだ回数 = %d, want 1", *ingests)

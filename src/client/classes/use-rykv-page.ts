@@ -46,7 +46,7 @@ export function useRykvPage() {
         push_messages(messages_)
     }
 
-    // ── 板ツリー/タグツリーの追随 ──
+    // ── ボードツリー/タグツリーの更新 ──
     const { check_tag_update, check_mi_board_update, resync_structs } = useConfigStructSync({
         application_config,
         gkill_api: () => gkill_api.value,
@@ -75,7 +75,7 @@ export function useRykvPage() {
                 if (res.errors && res.errors.length !== 0) {
                     write_errors(res.errors)
                     // 設定が来ないと画面の初期化(is_loadedのwatch)が一度も走らない。
-                    // 黙って戻ると読み込み中オーバーレイのまま永久に固まるので、
+                    // 何も知らせずに戻ると読み込み中オーバーレイが消えないままになるので、
                     // 失敗を画面へ伝えて再試行できるようにする
                     application_config_load_failed.value = true
                     return
@@ -243,7 +243,7 @@ export function useRykvPage() {
         'received_errors': (errors: Array<GkillError>) => onReceivedErrors(errors),
         'received_messages': (messages: Array<GkillMessage>) => onReceivedMessages(messages),
         'requested_reload_application_config': () => onRequestedReloadApplicationConfig(),
-        // KFTL/MKFL はタグを registered_tag で上げてこないので、保存完了で両方取り直す
+        // KFTL/MKFL はタグを registered_tag で emit しないので、保存完了で両方取り直す
         'saved_kyou_by_kftl': () => resync_structs(),
     }
 

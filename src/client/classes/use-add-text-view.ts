@@ -51,7 +51,7 @@ export function useAddTextView(options: {
             new_text.update_time = new Date(Date.now())
             new_text.update_user = props.application_config.user_id
 
-            // 追加リクエストを飛ばす
+            // 追加リクエストを送る
             await delete_gkill_kyou_cache(new_text.id)
             await delete_gkill_kyou_cache(new_text.target_id)
             const req = new AddTextRequest()

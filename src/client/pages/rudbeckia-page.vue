@@ -95,7 +95,7 @@
             </v-avatar>
             <!-- 画面ウィンドウ。ページ直下にフラットに置く。
                  ホストしたビューの中へ入れ子にすると createLayout が連鎖して
-                 rootZIndex が段ごとに100下がる -->
+                 rootZIndex が入れ子1つごとに100下がる -->
             <RudbeckiaPageDialogHost :application_config="application_config" :gkill_api="gkill_api"
                 :app_content_height="app_content_height" :app_content_width="app_content_width"
                 :application_config_load_failed="application_config_load_failed"

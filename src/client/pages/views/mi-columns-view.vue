@@ -1,8 +1,8 @@
 <template>
-    <!-- mi（タスク画面）の「列」。**モードを知らない。**
-         普段使う mi（mi-view）と HTML 出力（exported-mi-view）の2つのラッパがこれをホストし、
-         何ができるかを props へリテラルで渡す。ラッパの持ち物（アプリバーの題名と画面切替メニュー・
-         編集系のダイアログ群・FAB・ヘルプ・設定）はスロットで差し込まれる。
+    <!-- mi（タスク画面）の「列」。**どのモードで使われているかを判定しない。**
+         普段使う mi（mi-view）と HTML 出力（exported-mi-view）の2つの外側のビューがこれをホストし、
+         何ができるかを props へリテラルで渡す。外側のビューの持ち物（アプリバーの題名と画面切替メニュー・
+         編集系のダイアログ群・FAB・ヘルプ・設定）はスロットで渡される。
          data-gkill-view-ready は E2E の準備完了待ちが見る。真偽値をそのまま bind すると
          false で属性ごと消えるので、文字列にして渡す -->
     <div class="mi_view_wrap" ref="mi_root" :data-gkill-view-ready="is_view_ready ? 'true' : 'false'">
@@ -38,7 +38,7 @@
         <!-- サイドバーを含めない出力でも **mount したままにする**。
              init() はサイドバーの template ref が埋まっていないと列を作らずに戻るので、
              v-if で消すと列が1本も作られず読み込み中オーバーレイが消えない（ADR-0415）。
-             落とすのは開く導線（アプリバーのアイコン）だけ -->
+             出さないのは開くためのボタン（アプリバーのアイコン）だけ -->
         <v-navigation-drawer v-model="drawer" app :height="app_content_height" :mobile="drawer_mode_is_mobile"
             :touchless="!inited" :width="318">
             <MiQueryEditorSidebar v-show="inited" class="mi_query_editor_sidebar"
@@ -142,12 +142,12 @@
                     </tr>
                 </tbody>
             </table>
-            <!-- 編集系のダイアログ群はラッパが差し込む。**中継束をスロット props で渡すこと** ――
-                 保存した記録は列へ差し込む（再検索しない）ので、ダイアログの emit は
-                 列の中継束へ流れていなければならない。
+            <!-- 編集系のダイアログ群は外側のビューが渡す。**中継ハンドラ一式をスロット props で渡すこと** ――
+                 保存した記録は列へ挿入する（再検索しない）ので、ダイアログの emit は
+                 列の中継ハンドラへ渡っていなければならない。
                  **sub_view_focus_relay も渡す** —— mi の打刻追加ダイアログだけが
-                 ダイアログの中のフォーカス移動を上げてくる（rykv の同じダイアログは上げない）。
-                 出力したファイルのラッパはこのスロットへ何も入れない -->
+                 ダイアログの中のフォーカス移動を emit する（rykv の同じダイアログは上げない）。
+                 出力したファイルの外側のビューはこのスロットへ何も入れない -->
             <slot name="dialogs" :crud_relay="crudRelayHandlers"
                 :all_columns_request_relay="allColumnsRequestHandlers"
                 :sub_view_focus_relay="subViewFocusHandlers" :querys="querys"
@@ -240,7 +240,7 @@ const {
 </script>
 <style lang="css" scoped>
 /* 列の高さ計算 (list_height = app_content_height - MI_BOARD_TITLE_HEIGHT) が
-   Vuetify の既定サイズに依存しないよう、見出しの高さをここで固定する。
+   Vuetify のデフォルトサイズに依存しないよう、見出しの高さをここで固定する。
    mi-board-column-layout.ts の MI_BOARD_TITLE_HEIGHT と必ず同じ値にすること */
 .mi_board_column_title {
     height: 44px;

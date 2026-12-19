@@ -70,14 +70,14 @@ export type RudbeckiaHostedViewRelay =
 
 // emits を可変長で呼ぶための形。kyou-view-relay.ts の同名の型と同じ意味
 type LooseEmits = (event: string, ...args: Array<unknown>) => void
-// 値の型は never[]。パラメータは反変なので、具体的な型を取るハンドラも代入できる。
+// 値の型は never[]。関数の引数の型は代入の向きが逆に検査される（反変）ので、具体的な型を取るハンドラも代入できる。
 // 最後に as unknown as で本来の型へ戻すのは kyou-view-relay.ts と同じ
 type LooseRelay = Record<string, (...args: never[]) => void>
 
 /**
- * ポートの画面ウィンドウが、中のビューのイベントを親へ中継する束。
+ * ポートの画面ウィンドウが、中のビューのイベントを親へ中継するハンドラ一式。
  *
- * 17件はそのまま素通し。画面切替（`requested_navigate_page`）だけは読み替える:
+ * 17件はそのまま渡す。画面切替（`requested_navigate_page`）だけは読み替える:
  * ポートがダイアログとして開ける画面なら `requested_open_page`（＝ウィンドウを増やす）、
  * それ以外（メモ帳・打刻メモ帳・さいはて・ポート自身）は `requested_navigate_page` のまま
  * 上げてページ遷移させる。
@@ -98,7 +98,7 @@ export function build_rudbeckia_hosted_view_relay(emits: RudbeckiaPageDialogEmit
     return relay as unknown as RudbeckiaHostedViewRelay
 }
 
-/** ホスト（画面ウィンドウの一覧）がポートのページへ中継する束。名前の一覧は上と共有する */
+/** ホスト（画面ウィンドウの一覧）がポートのページへ中継するハンドラ一式。名前の一覧は上と共有する */
 export type RudbeckiaPageDialogHostRelay =
     RudbeckiaHostedViewRelay
     & { requested_open_page: (kind: RudbeckiaPageKind) => void }

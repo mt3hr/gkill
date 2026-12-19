@@ -181,8 +181,8 @@ describe('truncate_markdown', () => {
 })
 
 // 「HTML で出力」したファイルは通信をしないので、本文中の相対参照を
-// 焼き込んだ data: URI やサイドカーの相対パスへ差し替える口が要る。
-// 省略時は恒等で、本体の挙動は変わらない。
+// 埋め込んだ data: URI やサイドカーの相対パスへ差し替える関数が要る。
+// 省略時は何も変換せず、本体の挙動は変わらない。
 describe('markdown_to_safe_html の resolve_asset', () => {
     it('省略時は従来どおり base_url で解決するだけ', async () => {
         const html = await markdown_to_safe_html('![x](img.png)', '/files/rep/dir/doc.md')
@@ -198,7 +198,7 @@ describe('markdown_to_safe_html の resolve_asset', () => {
         expect(html).toContain('src="data:image/png;base64,AAAA"')
     })
 
-    it('リンクの href も同じ口を通る', async () => {
+    it('リンクの href も同じ関数を通る', async () => {
         const html = await markdown_to_safe_html(
             '[link](other.md)', '/files/rep/dir/doc.md',
             () => 'about:blank',
@@ -213,7 +213,7 @@ describe('markdown_to_safe_html の resolve_asset', () => {
             (resolved) => { seen.push(resolved); return resolved },
         )
         // 渡ってくるのは base_url で解決した**絶対 URL**（オリジン付き）。
-        // 解決側が「/files/ で始まるか」だけで判定すると、ここを素通りして通信する
+        // 解決側が「/files/ で始まるか」だけで判定すると、ここで見逃して通信する
         expect(seen).toContain(new URL('/files/rep/dir/sub/img.png', document.baseURI).toString())
         expect(seen).toContain(new URL('/files/rep/up.md', document.baseURI).toString())
     })

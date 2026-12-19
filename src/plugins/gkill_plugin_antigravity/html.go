@@ -11,8 +11,8 @@ import (
 // renderConfigHTML は設定画面のHTMLを返す。
 //
 // 描画は SDK の configview が1か所で行う（ADR-0316）。ここでは Antigravity 固有の文言と統計を
-// configview.Page へ写すだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
-// 統計はキャッシュから即答した値だけを渡す（ここでファイルを走査すると IsAlive の5秒を超える）。
+// configview.Page へ変換するだけで、head・保存スクリプト・進捗・一覧の体裁は持たない。
+// 統計はキャッシュから即答した値だけを渡す（ここでファイルをスキャンすると IsAlive の5秒を超える）。
 // 文言は config.Language（config.json の language、無ければ OS の言語）で出す。
 func renderConfigHTML(pluginDir string, config pluginConfig, stats cacheStats, src sdk.ExpandedSource) string {
 	lang := languageOrOS(config.Language)

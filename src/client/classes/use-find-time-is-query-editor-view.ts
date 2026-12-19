@@ -13,7 +13,7 @@ import type TagQuery from '@/pages/views/tag-query.vue'
 // 編集面はキーワード・タグ絞り込みトグル・タグの3ブロックだけ。
 // 記録保管場所と記録タイプは選ばせない（playing検索は常にTimeIsのrepに固定されるため）。
 // ここで書き込むフィールドは generate_playing_timeis_query のコピーリストと
-// 1:1で対応させること（片方だけ増やすと「設定したのに効かない」になる）。
+// 1:1で対応させること（片方だけ増やすと「設定したのに反映されない」になる）。
 export function useFindTimeIsQueryEditorView(options: {
     props: FindTimeIsQueryEditorViewProps,
     emits: FindTimeIsQueryEditorViewEmits,
@@ -28,8 +28,8 @@ export function useFindTimeIsQueryEditorView(options: {
     const default_query: Ref<FindKyouQuery> = ref(new FindKyouQuery())
     const query: Ref<FindKyouQuery> = ref(new FindKyouQuery())
     // タグ絞り込みトグル（UI状態）。クエリ上は tags の null 判定が担う。
-    // 従来のplaying検索はタグ絞り込みなし（tags=null）なので既定OFF。
-    // これを置かないと FindKyouQuery コンストラクタ既定の tags=[]（有効・0件）が保存され、
+    // 従来のplaying検索はタグ絞り込みなし（tags=null）なのでデフォルトOFF。
+    // これを置かないと FindKyouQuery コンストラクタデフォルトの tags=[]（有効・0件）が保存され、
     // 「保存しただけでタグ絞り込みが勝手にONになる」事故が起きる
     const use_tag_filter = ref(false)
     const is_mounted = ref(false)
@@ -54,8 +54,8 @@ export function useFindTimeIsQueryEditorView(options: {
     watch(() => inited.value, (new_value: boolean, old_value: boolean) => {
         if (old_value !== new_value && new_value) {
             // 初期値の規則: 値がセットされていれば(query_idが空でなければ)それを優先し、
-            // 無ければApplicationConfig既定(未設定時のplaying検索と同じ条件)を適用する。
-            // 以前はgenerate_query()(=まだ空の子UIの写し)を既定にしていた
+            // 無ければApplicationConfigデフォルト(未設定時のplaying検索と同じ条件)を適用する。
+            // 以前はgenerate_query()(=まだ空の子UIのコピー)をデフォルトにしていた
             default_query.value = get_default_query()
             nextTick(() => {
                 if (props.find_kyou_query.query_id === "") {

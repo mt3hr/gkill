@@ -67,7 +67,7 @@ export function usePeriodOfTimeQuery(options: {
 
     watch(() => props.find_kyou_query.period_of_time_week_of_days, () => {
         // 古い世代のビルドが保存したクエリではフィールドが欠落しうる
-        // (spread of undefined は TypeError で同期が死ぬ)
+        // (spread of undefined は TypeError になり同期が止まる)
         const incoming = props.find_kyou_query.period_of_time_week_of_days ?? []
         // 画面の「未選択」は全曜日として送る(get_period_of_time_week_of_days)ので、
         // 全7曜日が戻ってきたときにローカルを全点灯へ書き換えると、次に1つ押した瞬間に

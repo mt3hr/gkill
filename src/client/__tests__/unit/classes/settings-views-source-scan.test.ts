@@ -1,19 +1,19 @@
 /**
- * 設定画面の .vue テンプレートの配線を、ソース走査で固定する。
+ * 設定画面の .vue テンプレートのイベントと属性の指定を、ソーススキャンで固定する。
  *
  * mount で検査しないのは、Vuetify の v-item-group / v-list を実描画するとテストが
- * コンポーネントツリー全体を引き込むため。ここで見るのは「emit 名と受け口の名前が一致している」
- * 「ラベルのキーが正しい」という、壊れても型検査も lint も通ってしまう配線だけ。
+ * コンポーネントツリー全体を引き込むため。ここで見るのは「emit 名とハンドラの名前が一致している」
+ * 「ラベルのキーが正しい」という、間違っていても型検査も lint も通ってしまう指定だけ。
  *
- * - 板のコンテキストメニューの「編集」（8cafc11c）: emit と受け口の名前が食い違うと、
+ * - ボードのコンテキストメニューの「編集」（8cafc11c）: emit とハンドラの名前が食い違うと、
  *   メニューは出るのに何も起きない
- * - 時間帯の曜日ボタン（7a324e95）: 選択＝塗り潰し・未選択＝枠線・aria-pressed
+ * - 時間帯の曜日ボタン（7a324e95）: 選択＝塗りつぶし・未選択＝枠線・aria-pressed
  * - 記録保管場所の追加画面（8cafc11c で直した取り違え）: 「初期化時チェック」のラベルは
- *   CHECK_WHEN_INITED_TITLE（IS_FORCE_HIDE_TITLE だと i18n のキーは実在するので緑のまま）
+ *   CHECK_WHEN_INITED_TITLE（IS_FORCE_HIDE_TITLE だと i18n のキーは実在するので成功したまま）
  * - 設定の「検索条件」ダイアログ（04fdc2aa で3ダイアログを統合）: 適用 emit 3本が設定画面の
- *   対応する受け口へ繋がり、受け口が clone の対応する欄へ書くこと。子ダイアログ5つは一覧2つが
+ *   対応するハンドラへ繋がり、ハンドラが clone の対応する欄へ書くこと。子ダイアログ5つは一覧2つが
  *   同じコンポーネント、エディタ3つが同じ emit 名なので、取り違えても型検査は通る。
- *   取り違えると「適用」を押したのに黙って保存されない・別のセクションに保存される
+ *   取り違えると「適用」を押したのに、エラーも出ずに保存されない・別のセクションに保存される
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -42,7 +42,7 @@ function find_function_body(source: string, name: string): string | null {
     return source.match(pattern)?.[1] ?? null
 }
 
-describe('板のコンテキストメニューの「編集」', () => {
+describe('ボードのコンテキストメニューの「編集」', () => {
     test('メニューは requested_edit_mi_board を emit し、編集ビューがそれを編集ダイアログへ繋ぐ', () => {
         const menu = read_view('mi-board-struct-context-menu.vue')
         expect(menu).toContain("emits('requested_edit_mi_board', id)")
@@ -52,13 +52,13 @@ describe('板のコンテキストメニューの「編集」', () => {
         expect(emits).toMatch(/\(e: 'requested_edit_mi_board', id: string\): void/)
 
         const view = read_view('edit-mi-board-struct-view.vue')
-        expect(view, 'メニューの emit を受ける口が無い').toMatch(/@requested_edit_mi_board="\(id: string\) => show_edit_mi_board_struct_dialog\(id\)"/)
-        expect(view, 'ダブルクリックで編集を開く配線が無い').toContain('@dblclicked_item="onDblclickedItem"')
+        expect(view, 'メニューの emit を受けるハンドラが無い').toMatch(/@requested_edit_mi_board="\(id: string\) => show_edit_mi_board_struct_dialog\(id\)"/)
+        expect(view, 'ダブルクリックで編集を開く指定が無い').toContain('@dblclicked_item="onDblclickedItem"')
     })
 })
 
 describe('時間帯の曜日ボタン', () => {
-    test('選択は塗り潰し、未選択は枠線で、aria-pressed を持つ', () => {
+    test('選択は塗りつぶし、未選択は枠線で、aria-pressed を持つ', () => {
         const source = read_view('period-of-time-query.vue')
         expect(source).toContain('class="pa-0 ma-0 period_of_time_week_of_day_button"')
         expect(source, '選択/未選択の見た目が variant で分かれていない').toContain(`:variant="isSelected ? 'flat' : 'outlined'"`)
@@ -78,21 +78,21 @@ describe('記録保管場所の追加・編集画面', () => {
 })
 
 describe('設定の「検索条件」ダイアログ（検索ショートカット・実行中・ダッシュボード）', () => {
-    // ダイアログの適用 emit（触ったセクションだけ出る）と、設定画面の受け口・受け口が書く clone の欄の対。
-    // 3本とも引数は Record<string, unknown> なので、受け口を取り違えても型検査は通る
+    // ダイアログの適用 emit（触ったセクションだけ出る）と、設定画面のハンドラ・ハンドラが書く clone の欄の対。
+    // 3本とも引数は Record<string, unknown> なので、ハンドラを取り違えても型検査は通る
     const apply_wirings = [
         { emit: 'requested_apply_saved_find_query_struct', handler: 'onRequestedApplySavedFindQueryStruct', field: 'saved_find_query_json_data' },
         { emit: 'requested_apply_playing_timeis', handler: 'onRequestedApplyPlayingTimeIs', field: 'playing_timeis_json_data' },
         { emit: 'requested_apply_dashboard_struct', handler: 'onRequestedApplyDashboardStruct', field: 'dashboard_json_data' },
     ]
 
-    test('ダイアログが宣言する requested_apply_* は表の3本と一致する（走査の自己テスト）', () => {
+    test('ダイアログが宣言する requested_apply_* は表の3本と一致する（スキャンの自己テスト）', () => {
         const emits = read_dialog('edit-saved-find-query-dialog-emits.ts')
         const declared = [...emits.matchAll(/\(e: '(requested_apply_\w+)', \w+: Record<string, unknown>\): void/g)].map(m => m[1])
-        expect(declared.sort(), 'セクションを足したら設定画面の配線の表にも足すこと').toEqual(apply_wirings.map(w => w.emit).sort())
+        expect(declared.sort(), 'セクションを足したら設定画面の対応表にも足すこと').toEqual(apply_wirings.map(w => w.emit).sort())
     })
 
-    test('設定画面のタグが3本の適用 emit をそれぞれの受け口へ繋ぎ、受け口は clone の対応する欄へ書く', () => {
+    test('設定画面のタグが3本の適用 emit をそれぞれのハンドラへ繋ぎ、ハンドラは clone の対応する欄へ書く', () => {
         const tag = find_component_tag_by_ref(read_view('application-config-view.vue'), 'edit_saved_find_query_dialog')
         expect(tag, '<EditSavedFindQueryDialog … ref="edit_saved_find_query_dialog" /> が見つからない').not.toBeNull()
         expect(tag).toMatch(/^<EditSavedFindQueryDialog\b/)
@@ -103,14 +103,14 @@ describe('設定の「検索条件」ダイアログ（検索ショートカッ�
             const body = find_function_body(composable, handler)
             expect(body, `${handler} が use-application-config-view.ts に無い`).not.toBeNull()
             expect(body, `${handler} が ${field} 以外へ書いている（別のセクションに保存される）`).toMatch(new RegExp(`cloned_application_config\\.value\\.${field} = \\w+`))
-            expect(body, `${handler} が props の設定を直接書いている（設定画面のキャンセルが効かなくなる）`).not.toContain('props.application_config')
-            expect(body, `${handler} が未適用の編集の印を立てていない（props の差し替えで消える）`).toContain('has_pending_child_edits.value = true')
+            expect(body, `${handler} が props の設定を直接書いている（設定画面でキャンセルしても元に戻らなくなる）`).not.toContain('props.application_config')
+            expect(body, `${handler} が未適用の編集のフラグを立てていない（props の差し替えで消える）`).toContain('has_pending_child_edits.value = true')
         }
     })
 
-    // 子ダイアログの ref 名・コンポーネント・見分け（query_type / v-model）・開く関数と渡す値・適用の受け口の対。
+    // 子ダイアログの ref 名・コンポーネント・見分け（query_type / v-model）・開く関数と渡す値・適用のハンドラの対。
     // 一覧2つは同じコンポーネント、エディタ3つは同じ emit 名 requested_apply なので、
-    // 受け口や v-model を入れ替えても型検査は通り、「タスクの一覧で適用したら記録側に保存される」になる
+    // ハンドラや v-model を入れ替えても型検査は通り、「タスクの一覧で適用したら記録側に保存される」になる
     const child_dialogs = [
         {
             ref: 'rykv_list_dialog', tag: 'EditSavedFindQueryListDialog', discriminator: `:query_type="'rykv'"`,
@@ -139,11 +139,11 @@ describe('設定の「検索条件」ダイアログ（検索ショートカッ�
         },
     ]
 
-    test('ダイアログの子ダイアログは help_dialog を除いて表の5つと一致する（走査の自己テスト）', () => {
+    test('ダイアログの子ダイアログは help_dialog を除いて表の5つと一致する（スキャンの自己テスト）', () => {
         const dialog = read_dialog('edit-saved-find-query-dialog.vue')
         const template = dialog.slice(0, dialog.indexOf('<script'))
         const refs = [...template.matchAll(/\sref="(\w+)"/g)].map(m => m[1]).filter(name => name !== 'help_dialog')
-        expect(refs.sort(), '子ダイアログを足したら配線の表にも足すこと').toEqual(child_dialogs.map(d => d.ref).sort())
+        expect(refs.sort(), '子ダイアログを足したら対応表にも足すこと').toEqual(child_dialogs.map(d => d.ref).sort())
     })
 
     test.each(child_dialogs)('$ref は $tag で、開く関数が $shown_with を渡し、適用が $handler へ届く', ({ ref, tag, discriminator, emit, handler, opener, shown_with }) => {

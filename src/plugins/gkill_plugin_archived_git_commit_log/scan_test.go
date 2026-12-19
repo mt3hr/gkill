@@ -67,7 +67,7 @@ func TestAcceptGitEntry(t *testing.T) {
 	}
 }
 
-// 束の指紋はエントリの (名前, CRC32, サイズ) だけで決まり、並び順に依らないこと。
+// リポジトリのハッシュ値はエントリの (名前, CRC32, サイズ) だけで決まり、並び順に依らないこと。
 func TestGroupRepoBundlesFingerprint(t *testing.T) {
 	entries := []sdk.SourceEntry{
 		{ArchivePath: "D:/a.zip", EntryName: "x/.git/objects/ab/cd", CRC32: 1, Size: 10},
@@ -77,22 +77,22 @@ func TestGroupRepoBundlesFingerprint(t *testing.T) {
 	}
 	bundles := groupRepoBundles(entries)
 	if len(bundles) != 2 {
-		t.Fatalf("束の数 = %d, want 2（HEAD の無い y は捨てる）: %+v", len(bundles), bundles)
+		t.Fatalf("リポジトリの数 = %d, want 2（HEAD の無い y は捨てる）: %+v", len(bundles), bundles)
 	}
 	if bundles[0].ArchivePath != "D:/a.zip" || bundles[0].GitDir != "x/.git" || bundles[0].RepName != "x" || bundles[0].TotalSize != 30 {
-		t.Errorf("束[0] = %+v", bundles[0])
+		t.Errorf("リポジトリ[0] = %+v", bundles[0])
 	}
 	if bundles[1].ArchivePath != "D:/b.zip" || bundles[1].GitDir != ".git" || bundles[1].RepName != "b" {
-		t.Errorf("束[1] = %+v", bundles[1])
+		t.Errorf("リポジトリ[1] = %+v", bundles[1])
 	}
 
 	reversed := []sdk.SourceEntry{entries[1], entries[0]}
 	if got := groupRepoBundles(reversed)[0].Fingerprint; got != bundles[0].Fingerprint {
-		t.Error("並び順で指紋が変わる")
+		t.Error("並び順でハッシュ値が変わる")
 	}
 	changed := []sdk.SourceEntry{entries[0], {ArchivePath: "D:/a.zip", EntryName: "x/.git/HEAD", CRC32: 99, Size: 20}}
 	if got := groupRepoBundles(changed)[0].Fingerprint; got == bundles[0].Fingerprint {
-		t.Error("CRC32 が変わっても指紋が同じ")
+		t.Error("CRC32 が変わってもハッシュ値が同じ")
 	}
 }
 

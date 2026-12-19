@@ -14,7 +14,7 @@
     <tr><td>GPS・ファイルの取得</td><td>「今日の移動経路を教えて」</td></tr>
     <tr><td>ファイルのアップロード</td><td>「この画像を gkill に保存して」。アップロード画面と同じく、保存先・同じ名前のファイルがあるときの扱い（名前を変える／上書き）・日時を指定できます</td></tr>
     <tr><td>設定の確認</td><td>「テンプレート一覧を見せて」</td></tr>
-    <tr><td>運用メモの参照</td><td>設定画面でタグ・記録保管場所・板・テンプレートに書いた「説明」を先に読み、あなたの使い方に沿って記録を探します</td></tr>
+    <tr><td>運用メモの参照</td><td>設定画面でタグ・記録保管場所・ボード・テンプレートに書いた「説明」を先に読み、あなたの使い方に沿って記録を探します</td></tr>
     <tr><td>使い方の自習</td><td>検索条件やページ送りの決まりを、AIが「ヘルプ」機能で自分で調べます。うまく探せないときは「gkillのヘルプで調べて」と頼めます</td></tr>
     <tr><td>スキルの利用</td><td>設定画面で登録した手順書（スキル）を AI が読み、書かれた手順どおりに作業します。AI にスキルを作らせたり直させたりもできます</td></tr>
   </table>
@@ -23,16 +23,16 @@
   <table>
     <tr><th>種類</th><th>できること</th><th>起動コマンド</th></tr>
     <tr><td>読み取り専用</td><td>記録の閲覧・検索のみ。追加・変更はできない。スキルは読める</td><td><code>gkill_server mcp --kind read</code></td></tr>
-    <tr><td>書き込み専用</td><td>記録の追加・更新・削除。あわせて記録保管場所名・タグ名・板名の取得もできる。スキルは読めるほか、作成と書き換えもできる</td><td><code>gkill_server mcp --kind write</code></td></tr>
+    <tr><td>書き込み専用</td><td>記録の追加・更新・削除。あわせて記録保管場所名・タグ名・ボード名の取得もできる。スキルは読めるほか、作成と書き換えもできる</td><td><code>gkill_server mcp --kind write</code></td></tr>
     <tr><td>読み書き両用</td><td>閲覧・追加・更新・削除のすべて。スキルは読めるほか、作成と書き換えもできる</td><td><code>gkill_server mcp --kind readwrite</code></td></tr>
   </table>
   <p>迷ったら読み取り専用から始めます。AI が記録を書き換えたり消したりする心配がありません。</p>
-  <p>MCP サーバは gkill_server の一部で、<code>gkill_server mcp --kind &lt;種類&gt;</code> で起動します（gkill_server 本体が起動している必要があります）。接続先や資格情報は環境変数のほか、初回起動時に自動生成される設定ファイル <code>configs/gkill_mcp.json</code> でも指定できます。ログは <code>logs/gkill_mcp_&lt;種類&gt;.log</code>（レベル別ファイルも同じ接頭辞）に出ます。</p>
+  <p>MCP サーバは gkill_server の一部で、<code>gkill_server mcp --kind &lt;種類&gt;</code> で起動します（gkill_server 本体が起動している必要があります）。接続先や資格情報は環境変数のほか、初回起動時に自動生成される設定ファイル <code>configs/gkill_mcp.json</code> でも指定できます。ログは <code>logs/gkill_mcp_&lt;種類&gt;.log</code>（レベル別ファイルも同じプレフィックス）に出ます。</p>
   <p>どの種類でも、AI は入っているプラグインの一覧を見られ、プラグインで取り込んだ記録の本文も検索結果と一緒に受け取れます（<a href="plugin.html">プラグイン</a>）。</p>
 
   <h2>スキル</h2>
   <p>スキルは、AI に渡しておく手順書です（例: 週次のまとめの作り方、ある種類の記録に付けるタグ）。利用者ごとに保存され、どの AI アシスタントから接続しても同じスキルを使えます。AI は作業の前にスキルの一覧を確認し、内容の合うスキルを読んでから作業します。</p>
-  <p>スキルの配信に対応した AI アプリ（Claude・Claude Code・VS Code の新しい版など）では、gkill のスキルがアプリのスキルとして自動で並びます。対応していないアプリ（ChatGPT など）でも、AI が gkill に尋ねて同じスキルを読めます。どちらも gkill の側の設定は要りません。</p>
+  <p>スキルの配信に対応した AI アプリ（Claude・Claude Code・VS Code の新しいバージョンなど）では、gkill のスキルがアプリのスキルとして自動で並びます。対応していないアプリ（ChatGPT など）でも、AI が gkill に尋ねて同じスキルを読めます。どちらも gkill の側の設定は要りません。</p>
   <p>スキルは1つのフォルダで、先頭に <code>SKILL.md</code> を置きます。<code>SKILL.md</code> の最初に次の形で名前と説明を書き、その後ろに手順を書きます。参考資料・スクリプト・素材などのファイルを同じフォルダに入れることもできます。</p>
   <pre><code>---
 name: weekly-summary
@@ -43,21 +43,21 @@ description: 週次のまとめを作るときの手順
   <table>
     <tr><th>操作</th><th>方法</th></tr>
     <tr><td>追加・置き換え</td><td>設定画面の「スキル」で「zip・mdをアップロード」を押し、フォルダを zip にしたもの、または <code>SKILL.md</code> のファイルをそのまま選びます。「追加されるファイル」「変わるファイル」「消えるファイル」を確認してから「適用」を押します。同じ名前のスキルがあるとき、zip なら丸ごと置き換わり、md なら <code>SKILL.md</code> だけが差し替わってほかのファイルは残ります。</td></tr>
-    <tr><td>中身の確認・持ち出し</td><td>「表示」で各ファイルの中身を見られます。「ダウンロード」で zip として保存でき、手元で直してそのままアップロードし直せます。</td></tr>
+    <tr><td>内容の確認・ダウンロード</td><td>「表示」で各ファイルの内容を見られます。「ダウンロード」で zip として保存でき、手元で直してそのままアップロードし直せます。</td></tr>
     <tr><td>削除</td><td>設定画面の「スキル」の「削除」で、スキルを丸ごと消します。</td></tr>
     <tr><td>AI による作成・修正</td><td>書き込みできる連携では、AI がスキルを作ったり、ファイルを書き換えたりできます。AI はスキルを削除できません。</td></tr>
   </table>
   <p>アップロードしたものは次の決まりで取り込まれます。</p>
   <ul>
     <li>スキルの名前は、<code>SKILL.md</code> に書いた <code>name</code> で決まります（zip や md のファイル名、フォルダ名ではありません）。</li>
-    <li>フォルダに入れずに中身を直接 zip にしたものも取り込めます。フォルダ1段で包まれていれば（「ダウンロード」した zip をそのまま上げ直したときなど）、その1段は剥がして取り込みます。</li>
+    <li>フォルダに入れずにファイルを直接 zip にしたものも取り込めます。zip の中身が1つのフォルダに入っていれば（「ダウンロード」した zip をそのまま上げ直したときなど）、そのフォルダは取り除いて取り込みます。</li>
     <li>zip に <code>SKILL.md</code> が無くても、いちばん上の階層に名前と説明を書いた md が1つだけあれば、それを <code>SKILL.md</code> として取り込みます。md だけをアップロードするときも、ファイル名は何でもかまいません。どちらも、最初に名前と説明が無い md は取り込めません。</li>
     <li>ドットで始まるファイルやフォルダ、<code>__MACOSX</code>、<code>Thumbs.db</code>、<code>desktop.ini</code> は取り込みません（アップロード前の確認に「取り込まないファイル」として出ます）。</li>
     <li>名前に使えるのは英小文字・数字・ハイフン（64文字まで）で、先頭と末尾は英数字にします。</li>
     <li>ファイル名（フォルダ名も同じ）に使えるのは英数字と <code>._-</code> で、先頭は英数字にします。末尾をドットにはできません。<code>CON</code>・<code>PRN</code>・<code>AUX</code>・<code>NUL</code>・<code>COM1</code>〜<code>COM9</code>・<code>LPT1</code>〜<code>LPT9</code>（Windows の予約名）は、大文字小文字や拡張子の有無を問わず使えません（<code>con.txt</code> も使えません）。大文字小文字だけが違う名前や、同じ名前のファイルとフォルダ（例: ファイル <code>a</code> と、フォルダ <code>a</code> の中の <code>a/b</code>）は同時に置けません。決まりに合わないファイルがあると、アップロードは「アップロードしたファイルをスキルとして読み込めません」で止まります。</li>
   </ul>
   <div class="tip">
-    <strong>ヒント:</strong> スキルの変更はすぐに反映され、変更の履歴は残りません（設定画面の「適用」は要りません）。AI に直させる前に、必要なら「ダウンロード」で控えを取ってください。スクリプトは gkill では実行されません。
+    <strong>ヒント:</strong> スキルの変更はすぐに反映され、変更の履歴は残りません（設定画面の「適用」は要りません）。AI に直させる前に、必要なら「ダウンロード」でバックアップを取ってください。スクリプトは gkill では実行されません。
   </div>
   <p>スキルの一覧で、説明の欄に「読み込めません:」と理由が出ているスキルは、<code>SKILL.md</code> が無い、先頭の名前と説明の書き方が崩れている、などの理由で読めていません。「ダウンロード」した zip を手元で直し、アップロードし直します。</p>
 
@@ -69,11 +69,11 @@ description: 週次のまとめを作るときの手順
     <tr><td>リモート接続（インターネット経由のAI）</td><td>有効期限付きの専用URLが発行され、AIはそのURLからファイルを取得します。画像はサムネイルと原寸の両方が渡されます。gkill本体を公開する必要はありません。</td></tr>
   </table>
   <div class="tip">
-    <strong>ヒント:</strong> 埋め込み転送のサイズ上限（既定8MB）は環境変数 <code>GKILL_MCP_MAX_FILE_BYTES</code>、URLの有効期限（既定1時間）は <code>GKILL_MCP_FILE_LINK_TTL_MS</code> で調整できます。埋め込み転送のサイズ上限は AI がスキルのファイルを読むときにも効き、<code>SKILL.md</code> 以外のファイルで上限を超えるものは、一覧には出ますが中身は渡されません（必要なら「ダウンロード」の zip で手元に取り出してください）。<code>SKILL.md</code> は、AI がファイルを指定せずにスキルを読んだとき（通常の読み方）は大きさに関係なく全文が渡されます（<code>SKILL.md</code> をファイルとして指定して読んだときは、ほかのファイルと同じ上限が効きます）。
+    <strong>ヒント:</strong> 埋め込み転送のサイズ上限（デフォルト8MB）は環境変数 <code>GKILL_MCP_MAX_FILE_BYTES</code>、URLの有効期限（デフォルト1時間）は <code>GKILL_MCP_FILE_LINK_TTL_MS</code> で調整できます。埋め込み転送のサイズ上限は AI がスキルのファイルを読むときにも適用され、<code>SKILL.md</code> 以外のファイルで上限を超えるものは、一覧には出ますが内容は渡されません（必要なら「ダウンロード」の zip で手元に取り出してください）。<code>SKILL.md</code> は、AI がファイルを指定せずにスキルを読んだとき（通常の読み方）は大きさに関係なく全文が渡されます（<code>SKILL.md</code> をファイルとして指定して読んだときは、ほかのファイルと同じ上限が適用されます）。
   </div>
 
   <h2>かんたんな設定（インストーラー）</h2>
-  <p>Windows のインストーラーで gkill を入れると、この PC に入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT・Codex・Antigravity）へ gkill を登録できます。設定ファイルを手で書く必要はありません。</p>
+  <p>Windows のインストーラーで gkill を入れると、この PC に入っている AI アプリ（Claude Desktop・Claude Code・ChatGPT・Codex・Antigravity）へ gkill を登録できます。設定ファイルを手動で書く必要はありません。</p>
   <ol>
     <li>インストーラーの「AI 連携（MCP）」のページで、つなぐ AI アプリにチェックを入れます（この PC に入っているアプリだけが並びます）。</li>
     <li>AI に許す操作を選びます。「読み取りだけ」（おすすめ）は記録を探して読むだけ、「読み書き」は記録の追加・編集・削除もできます。</li>
@@ -97,10 +97,10 @@ description: 週次のまとめを作るときの手順
   </ol>
 
   <h2>設定ファイルの場所</h2>
-  <p>手で設定するときは、次のファイルに書きます。書いた後は AI アプリを開き直してください。</p>
+  <p>手動で設定するときは、次のファイルに書きます。書いた後は AI アプリを開き直してください。</p>
   <table>
     <tr><th>AI アプリ</th><th>設定ファイル</th><th>書き方</th></tr>
-    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（新しい版は <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>、それより前の Microsoft Store 版は <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code> にあることもあります）</td><td>JSON の <code>mcpServers</code>（下の例）</td></tr>
+    <tr><td>Claude Desktop</td><td><code>%APPDATA%\Claude\claude_desktop_config.json</code>（新しいバージョンは <code>%LOCALAPPDATA%\Claude-Data\claude_…\</code>、それより前の Microsoft Store 版は <code>%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude\</code> にあることもあります）</td><td>JSON の <code>mcpServers</code>（下の例）</td></tr>
     <tr><td>Claude Code</td><td><code>claude mcp add</code> コマンドで登録します</td><td>下の「設定方法（Claude Code）」</td></tr>
     <tr><td>ChatGPT（デスクトップ）・Codex</td><td><code>%USERPROFILE%\.codex\config.toml</code></td><td>TOML の <code>[mcp_servers.gkill]</code> に <code>command</code> と <code>args</code> を書きます。Windows のパスは <code>'…'</code>（単一引用符）で囲みます</td></tr>
     <tr><td>Antigravity</td><td><code>%USERPROFILE%\.gemini\config\mcp_config.json</code></td><td>JSON の <code>mcpServers</code>（Claude Desktop と同じ形）</td></tr>

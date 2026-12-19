@@ -26,7 +26,7 @@ export function useDnoteCorrelationGraphView(options: {
     // ── State refs ──
     const result = ref<DnoteCorrelationResult | null>(null)
     const is_loading = ref(false)
-    // 行列のどのセルを散布図に出すか。既定は「1つ目の指標 × 2つ目の指標」
+    // 行列のどのセルを散布図に出すか。デフォルトは「1つ目の指標 × 2つ目の指標」
     const selected_row_index = ref(0)
     const selected_column_index = ref(1)
     const selected_point = ref<DnoteCorrelationPairPoint | null>(null)
@@ -41,7 +41,7 @@ export function useDnoteCorrelationGraphView(options: {
     // 幅の根拠は classes/dnote-correlation-matrix-layout.ts のコメント参照
     const matrix_style = computed(() => ({ gridTemplateColumns: build_correlation_matrix_columns(metrics.value.length) }))
 
-    // 散布図はviewBox 600x320の固定座標系。実データの範囲を軸の描画域へ線形写像する。
+    // 散布図はviewBox 600x320の固定座標系。実データの範囲を軸の描画域へ比例させて対応付ける。
     // 全点が同値だと範囲0で除算が発散するので、±1に広げてから余白5%を足す
     const scatter_points = computed(() => {
         const points = selected_cell.value?.points ?? []
@@ -115,7 +115,7 @@ export function useDnoteCorrelationGraphView(options: {
 
     // ── DnD ──
     // ドラッグ&ドロップでの並べ替えはPCでのみ有効にする。
-    // タッチ端末では draggable を立てても掴めないうえ、
+    // タッチ端末では draggable を付けてもドラッグできないうえ、
     // 立てたままだとスクロールやロングプレスと競合する。
     // 判定は useDeviceKind の is_pc（"タッチできるか"ではない）。
     // 同じ形が use-foldable-struct.ts / use-mi-kyou-view.ts / use-mi-re-kyou-view.ts にある

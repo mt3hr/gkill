@@ -11,11 +11,11 @@ import (
 // ハンドラは kick を投げて、即座に「今キャッシュにあるもの」を返す。
 //
 // gkillのハンドラ期限は「30秒以内なら良い」ではなく「数十ミリ秒で返れ」を意味する。
-//   - IsAlive の期限は5秒で、超えるとプロセスが殺される
+//   - IsAlive の期限は5秒で、超えるとプロセスが強制終了される
 //   - 一覧は find_kyous 1回のあとに行数ぶんの get_content_html が
 //     1本のスロットに並ぶので、3秒かかるハンドラでも4件目から順番待ちが破綻する
 //
-// 実データ(百MB超)の初回構築は数十秒かかる。同期でやると必ず殺される。
+// 実データ(百MB超)の初回構築は数十秒かかる。同期でやると必ず強制終了される。
 // 以前の cache.go は GetMessages が単一 mutex 下で refresh を同期実行しており、
 // デッドラインで kill→ロールバック→進捗ゼロ→次の find_kyous でまた最初から、の
 // 無限ループに陥っていた。同梱の gkill_plugin_codex の常駐ビルダ方式へ揃える。
@@ -62,15 +62,15 @@ func (b *builder) loop(pluginDir string, configOf func() pluginConfig) {
 	}
 }
 
-// runOnce は走査→取り込み→畳み直しを1周する。
+// runOnce はスキャン→取り込み→再集計を1周する。
 //
 // os.Stdout には絶対に書かない。あれはプロトコルのチャネルで、
-// 1行でも混ざるとJSONストリームが壊れる。ログは sdk.LogXxx（stderr + $GKILL_HOME/logs の gkill_log）に出す。
+// 1行でも混ざるとJSONストリームが正しく読めなくなる。ログは sdk.LogXxx（stderr + $GKILL_HOME/logs の gkill_log）に出す。
 func (b *builder) runOnce(pluginDir string, config pluginConfig) {
 	_ = buildOnce(pluginDir, config)
 }
 
-// buildOnce は走査→取り込み→畳み直しを1周し、失敗を cache_meta に残してから返す。
+// buildOnce はスキャン→取り込み→再集計を1周し、失敗を cache_meta に残してから返す。
 // 常駐ビルダ（runOnce）と単独モード（Handler.BuildCache。gkill_server generate_plugin_cache）の
 // 両方がここを通るので、どちらで失敗しても設定画面の build_state は同じ見え方になる。
 // buildCacheFn は buildOnce が呼ぶ本体。テストが差し替えて失敗経路（cache_meta への記録と ERROR 行）を見る。
@@ -94,7 +94,7 @@ func buildOnce(pluginDir string, config pluginConfig) error {
 	return nil
 }
 
-// startBuilder はハンドラの先頭から呼ぶ。起動していなければ起こし、
+// startBuilder はハンドラの先頭から呼ぶ。起動していなければ起動し、
 // 起動済みなら作り直しを促すだけで、待たずに戻る。
 func startBuilder(pluginDir string, configOf func() pluginConfig) {
 	globalBuilder.EnsureStarted(pluginDir, configOf)

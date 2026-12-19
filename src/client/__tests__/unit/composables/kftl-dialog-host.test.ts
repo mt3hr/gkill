@@ -60,7 +60,7 @@ describe('useKftlDialogHost', () => {
         expect(host.opened_dialogs.value.length).toBe(1)
     })
 
-    test('知らないidを閉じようとしても何も起きない', () => {
+    test('存在しないidを閉じようとしても何も起きない', () => {
         const host = make_host()
         host.show()
 
@@ -110,7 +110,7 @@ describe('useKftlDialogHost', () => {
 
     /**
      * slot_index は `kftl-dialog` / `kftl-dialog-2` … という useFloatingDialog の
-     * 保存キーそのもの。ホスト単位で採番すると、2つのホストがそれぞれ 0 を配って
+     * 保存キーそのもの。ホスト単位で番号を割り当てると、2つのホストがそれぞれ 0 を配って
      * 位置とサイズを奪い合う。ポート(rudbeckia)ではポート自身とホストした各画面が
      * 同時に KFTLDialogHost を持つので、必ず衝突する
      */
@@ -129,7 +129,7 @@ describe('useKftlDialogHost', () => {
         expect(new Set(all_slots).size, 'ホストをまたいでスロット番号が重複している').toBe(all_slots.length)
     })
 
-    test('上限はホストをまたいで効く', () => {
+    test('上限はホストをまたいで適用される', () => {
         const host_a = make_host()
         const host_b = make_host()
 
@@ -140,7 +140,7 @@ describe('useKftlDialogHost', () => {
 
         expect(
             host_a.opened_dialogs.value.length + host_b.opened_dialogs.value.length,
-            'ホストごとに上限が効いていて合計が上限を超えている',
+            'ホストごとに上限が適用されていて合計が上限を超えている',
         ).toBe(KFTL_DIALOG_MAX_COUNT)
     })
 
@@ -157,8 +157,8 @@ describe('useKftlDialogHost', () => {
         expect(host_b.opened_dialogs.value[0].slot_index).toBe(0)
     })
 
-    // どのウィンドウから来たかに依らないので、同じハンドラ束を全枚数へ配れる
-    test('ウィンドウのイベントはそのまま上へ流す', () => {
+    // どのウィンドウから来たかに依らないので、同じハンドラ一式を全枚数へ配れる
+    test('ウィンドウのイベントはそのまま上へ渡す', () => {
         const emits = vi.fn()
         const host = useKftlDialogHost({ emits: emits as unknown as Parameters<typeof useKftlDialogHost>[0]['emits'] })
 

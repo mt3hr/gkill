@@ -12,7 +12,7 @@ import (
 )
 
 // TestMain は OS の言語を日本語に固定してから走らせる。
-// CI（Linux の LANG=C.UTF-8）では英語になり、既定の言語の出力（config.json の説明・言語未指定の構築と表示）が変わるため。
+// CI（Linux の LANG=C.UTF-8）では英語になり、デフォルトの言語の出力（config.json の説明・言語未指定の構築と表示）が変わるため。
 func TestMain(m *testing.M) {
 	sdk.SetOSLanguageForTesting("ja")
 	os.Exit(m.Run())
@@ -38,9 +38,9 @@ func TestUsedKeysExist(t *testing.T) {
 	}
 }
 
-// 言語を変えても記録（msg_cache）は変わらない。訳した値を焼き込まず、ラベルは表示のときに訳すため。
+// 言語を変えても記録（msg_cache）は変わらない。訳した値を埋め込まず、ラベルは表示のときに訳すため。
 // Kyou の ID も変わらない（ID が変わると、記録に付けたタグやテキストが外れる）。
-// 表示は設定の言語に従い、設定画面に出す走査の問題は次の構築でその言語に書き直される。
+// 表示は設定の言語に従い、設定画面に出すスキャンの問題は次の構築でその言語に書き直される。
 func TestLanguageChangeKeepsRecordsAndIDs(t *testing.T) {
 	c, pluginDir := newTestCache(t)
 	dataDir := t.TempDir()
@@ -48,7 +48,7 @@ func TestLanguageChangeKeepsRecordsAndIDs(t *testing.T) {
 		conv: testConvA, at: testTimeA, title: jaPromptPrefix + "これは何ですか",
 		replies: []string{"<p>テストです。</p>"}, attached: []string{"sample.png"},
 	}})
-	// 展開済みのフォルダも指して、走査の問題（言語で書く文）を立てる
+	// 展開済みのフォルダも指して、スキャンの問題（言語で書く文）を立てる
 	loose := filepath.Join(t.TempDir(), "Takeout", "My Activity", "Gemini Apps")
 	if err := os.MkdirAll(loose, os.ModePerm); err != nil {
 		t.Fatalf("mkdir: %v", err)
@@ -63,7 +63,7 @@ func TestLanguageChangeKeepsRecordsAndIDs(t *testing.T) {
 	}
 	ja := messagesByID(t, c, pluginDir)
 	if !slices.Contains(problemMessages(c), extractedFolderMessage("ja")) {
-		t.Fatalf("日本語の走査の問題が出ていない: %v", problemMessages(c))
+		t.Fatalf("日本語のスキャンの問題が出ていない: %v", problemMessages(c))
 	}
 
 	if err := c.build(pluginDir, pluginConfig{Patterns: patterns, Language: "en"}); err != nil {
@@ -85,7 +85,7 @@ func TestLanguageChangeKeepsRecordsAndIDs(t *testing.T) {
 		}
 	}
 	if !slices.Contains(problemMessages(c), extractedFolderMessage("en")) {
-		t.Errorf("言語を変えた次の構築で走査の問題が英語になっていない: %v", problemMessages(c))
+		t.Errorf("言語を変えた次の構築でスキャンの問題が英語になっていない: %v", problemMessages(c))
 	}
 
 	// 表示は設定の言語で訳す
@@ -105,7 +105,7 @@ func TestLanguageChangeKeepsRecordsAndIDs(t *testing.T) {
 	}
 }
 
-// 英語の設定画面には日本語が1文字も残らない（プラグインの文言の訳し漏れを拾う）。
+// 英語の設定画面には日本語が1文字も残らない（プラグインの文言の訳し漏れを見つける）。
 // config.json の見本は OS の言語で書くので、この間だけ OS の言語も英語にする。
 func TestRenderConfigHTMLInEnglishHasNoJapanese(t *testing.T) {
 	restore := sdk.SetOSLanguageForTesting("en")

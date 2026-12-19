@@ -23,7 +23,7 @@ const RUDBECKIA_PAGE_DIALOG_CASCADE_STEP = 28
  * 枠の作り方は use-mkfl-dialog.ts と同じ。違うのは寸法の決め方で、
  * 未リサイズ時の幅と高さを **非スコープCSSで固定してある**（rudbeckia-page-dialog.vue の
  * `<style>`）ので、ResizeObserver の実測値をそのまま子へ渡してよい。
- * kftl-dialog.vue の「userSize が無いときは既定値」ガードは、高さがコンテンツ依存で
+ * kftl-dialog.vue の「userSize が無いときはデフォルト値」ガードは、高さがコンテンツ依存で
  * 子の高さ減算によって毎フレーム縮む場合の回避策であって、ここでは要らない。
  * **CSSで固定するのとガードを残すのは、どちらか片方だけ**にすること
  * （両方やると固定した高さが無視される）。
@@ -38,13 +38,13 @@ export function useRudbeckiaPageDialog(options: {
     // ×・Escape・ブラウザバックのどれで閉じてもここが1回だけ呼ばれる
     useDialogHistoryStack(is_show_dialog, { onClosed: () => emits('closed') })
 
-    // slot 0 は素の名前、以降は枝番。同じキーで2枚出すと位置とサイズを奪い合う
+    // slot 0 は番号なしの名前、以降は枝番。同じキーで2枚出すと位置とサイズを奪い合う
     const floating_dialog_key = computed(() => props.slot_index === 0
         ? `rudbeckia-${props.kind}-dialog`
         : `rudbeckia-${props.kind}-dialog-${props.slot_index + 1}`)
     const ui = useFloatingDialog(floating_dialog_key.value, {
         centerMode: 'always',
-        // ずらすのは cascade_index。slot_index は種類ごとの採番なので、
+        // ずらすのは cascade_index。slot_index は種類ごとの番号なので、
         // それで決めると4種類とも 0 になり、全部が同じ位置に重なる
         centerOffset: {
             x: props.cascade_index * RUDBECKIA_PAGE_DIALOG_CASCADE_STEP,
@@ -62,7 +62,7 @@ export function useRudbeckiaPageDialog(options: {
 
     /**
      * このウィンドウがバスへ繋がる口。computed なので依存が変わらない限り同じオブジェクトが返る。
-     * 毎回作り直すと、それを見ている購読側のウォッチャが無意味に発火する
+     * 毎回作り直すと、それを見ている監視側のウォッチャが無意味に発火する
      */
     const kyou_change_channel = computed<KyouChangeChannel | null>(() => props.kyou_change_bus
         ? { bus: props.kyou_change_bus, origin_id: props.origin_id }
@@ -73,7 +73,7 @@ export function useRudbeckiaPageDialog(options: {
     const observed_body_width = ref(0)
     const observed_body_height = ref(0)
 
-    // 実測が入るまでの繋ぎ。CSS の既定サイズ（min(1200px, 92vw) × 88vh）と揃えておく
+    // 実測が入るまでの仮の値。CSS のデフォルトサイズ（min(1200px, 92vw) × 88vh）と揃えておく
     const default_view_width = computed(() => Math.min(props.app_content_width.valueOf() * 0.92, 1200))
     const default_view_height = computed(() => (props.app_content_height.valueOf() + HOSTED_APP_BAR_HEIGHT) * 0.88)
 

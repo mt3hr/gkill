@@ -2,14 +2,14 @@
  * プラグイン設定ダイアログ（`usePluginConfigDialog`）の保存経路。
  *
  * プラグインの設定フォームは iframe の中にあり、sandbox に `allow-same-origin` を
- * 付けていないので **iframe から gkill の API を直接叩けない**。
+ * 付けていないので **iframe から gkill の API を直接呼び出せない**。
  * 保存だけは親がこのコンポーザブルで肩代わりする、という取り決めになっている:
  *
  *   iframe → 親 : `{ gkill_plugin_config: { <key>: <value>, ... } }`
  *   親 → iframe : `{ gkill_plugin_config_result: { ok: boolean, error?: string } }`
  *
  * 経路を間違えても例外は出ない。**プラグイン側は結果メッセージを待つだけなので、
- * 「保存ボタンを押しても何も起こらない」形で静かに壊れる**。
+ * 「保存ボタンを押しても何も起こらない」不具合になっても気づきにくい**。
  * 一方で `e.source` の判定を緩めると、無関係なウィンドウからの postMessage で
  * プラグインの設定が書き換えられてしまう。どちらもここで固定する。
  *
@@ -20,8 +20,8 @@
 import { describe, expect, test, vi, beforeEach, afterEach } from 'vitest'
 import { createApp, defineComponent, h, markRaw, nextTick } from 'vue'
 
-// ガワ（位置・大きさ・Escape）はここの関心ではない。
-// 実物は onMounted で ResizeObserver を作り、jsdom には無いのでマウントが落ちる
+// 外枠（位置・大きさ・Escape）はここの関心ではない。
+// 実物は onMounted で ResizeObserver を作り、jsdom には無いのでマウントが失敗する
 vi.mock('@/classes/use-floating-dialog', () => ({
     useFloatingDialog: vi.fn(() => ({})),
 }))
@@ -62,7 +62,7 @@ function mount_dialog(options: { use_dark_theme?: boolean } = {}) {
     app.mount(document.createElement('div'))
     mounted_apps.push(app)
 
-    // **markRaw を外さないこと。** ref() に素のオブジェクトを入れると reactive Proxy に包まれ、
+    // **markRaw を外さないこと。** ref() にただのオブジェクトを入れると reactive Proxy に包まれ、
     // `iframe_ref.value.contentWindow` が別物になって `e.source` の一致判定が必ず外れる。
     // 本番は本物の HTMLIFrameElement で、Vue は DOM ノードを包まないのでこの差は出ない
     const content_window = new FakeContentWindow()
@@ -70,7 +70,7 @@ function mount_dialog(options: { use_dark_theme?: boolean } = {}) {
     return { dialog: dialog!, content_window }
 }
 
-/** 設定画面を開く。既定は自分自身（target_user_id が空） */
+/** 設定画面を開く。デフォルトは自分自身（target_user_id が空） */
 async function open_dialog(dialog: ReturnType<typeof usePluginConfigDialog>, target_user_id = ''): Promise<void> {
     await dialog.show(target_user_id, 'gkill_plugin_example')
     await nextTick()
@@ -116,7 +116,7 @@ describe('設定HTMLの読み込み', () => {
     })
 
     // 管理者が他人の行から開いたときは、その利用者のプラグイン設定を読む。
-    // 載せ忘れるとサーバは自分自身を対象にするので、黙って自分の設定が出る
+    // 載せ忘れるとサーバは自分自身を対象にするので、エラーを出さずに自分の設定が出る
     test('対象利用者をリクエストへ載せる', async () => {
         const { dialog } = mount_dialog()
 
@@ -171,7 +171,7 @@ describe('iframe からの保存依頼', () => {
     })
 
     // 保存後は「読み込み件数」などプラグインが出す状態が変わるので取り直す。
-    // ここを飛ばすと、保存できているのに画面が古いままで「効いていない」ように見える
+    // ここを飛ばすと、保存できているのに画面が古いままで「反映されていない」ように見える
     test('保存に成功したら設定HTMLを取り直す', async () => {
         const { dialog, content_window } = mount_dialog()
         await open_dialog(dialog)
@@ -198,7 +198,7 @@ describe('iframe からの保存依頼', () => {
     })
 
     // プラグインは第三者が書いた HTML なので、何を送ってくるか分からない。
-    // 文字列以外をそのまま通すと API のワイヤ型（Record<string, string>）が壊れる
+    // 文字列以外をそのまま通すと API のワイヤ型（Record<string, string>）に合わなくなる
     test('文字列でない値は文字列にしてから渡す', async () => {
         const { dialog, content_window } = mount_dialog()
         await open_dialog(dialog)

@@ -67,7 +67,7 @@ func TestBuildMessagesSplitsPerUserInput(t *testing.T) {
 	}
 }
 
-// 最初の USER_INPUT より前のステップは、最初の応答の経過の先頭へ入れる。黙って捨てない。
+// 最初の USER_INPUT より前のステップは、最初の応答の経過の先頭へ入れる。エラーを出さずに捨てない。
 func TestBuildMessagesKeepsRecordsBeforeFirstUserInput(t *testing.T) {
 	parsed := mustParseFixture(t, conversationA)
 	first := parsed.Messages[1]
@@ -75,7 +75,7 @@ func TestBuildMessagesKeepsRecordsBeforeFirstUserInput(t *testing.T) {
 		t.Fatalf("先頭が注記でない: %v", itemKinds(first.Items))
 	}
 	if !strings.Contains(first.Items[0].Text, "前の会話からの引き継ぎ") {
-		t.Errorf("引き継ぎが落ちている: %q", first.Items[0].Text)
+		t.Errorf("引き継ぎが抜けている: %q", first.Items[0].Text)
 	}
 	if !strings.HasPrefix(first.Items[0].Text, "会話履歴の引き継ぎ: ") {
 		t.Errorf("注記の見出しが無い: %q", first.Items[0].Text)
@@ -97,7 +97,7 @@ func TestBuildMessagesWithoutUserInput(t *testing.T) {
 	}
 	// error_code が数値で入っていても行ごと読めなくならない
 	if !strings.Contains(built.Items[2].Text, "エラーの詳細") {
-		t.Errorf("ERROR_MESSAGE の内容が落ちている: %q", built.Items[2].Text)
+		t.Errorf("ERROR_MESSAGE の内容が抜けている: %q", built.Items[2].Text)
 	}
 }
 
@@ -120,11 +120,11 @@ func TestBuildMessagesDropsToolResultContent(t *testing.T) {
 		t.Fatalf("ツールのエラーが注記になっていない: %v", itemKinds(second.Items))
 	}
 	if !strings.Contains(second.Items[0].Text, "ツールが失敗しました") {
-		t.Errorf("ツールのエラーが落ちている: %q", second.Items[0].Text)
+		t.Errorf("ツールのエラーが抜けている: %q", second.Items[0].Text)
 	}
 }
 
-// 同じ本文の注記は1件に畳む（Antigravity は同じ定型文を1会話で何度も書く）。
+// 同じ本文の注記は1件にまとめる（Antigravity は同じ定型文を1会話で何度も書く）。
 func TestBuildMessagesFoldsDuplicatedNotices(t *testing.T) {
 	parsed := mustParseFixture(t, conversationA)
 	count := 0
@@ -160,7 +160,7 @@ func TestBuildMessagesCarriesThinkingAndTools(t *testing.T) {
 	}
 }
 
-// Kyou ID は会話が伸びても動かない（動くと利用者が付けたタグやテキストが迷子になる）。
+// Kyou ID は会話が伸びても動かない（動くと利用者が付けたタグやテキストと元の記録との関連付けが失われる）。
 func TestKyouIDIsStableAcrossAppend(t *testing.T) {
 	parsed := mustParseFixture(t, conversationA)
 
@@ -197,18 +197,18 @@ func TestKyouIDIsStableAcrossAppend(t *testing.T) {
 	if kyouIDOf(conversationA, roleHuman, 1) == kyouIDOf(conversationA, roleAssistant, 1) {
 		t.Error("人間と応答の ID が衝突している")
 	}
-	// ファイルの置き場所に依らない
+	// ファイルの場所に依らない
 	if kyouIDOf(conversationA, roleHuman, 1) != parsed.Messages[0].ID {
-		t.Error("ID が置き場所で変わっている")
+		t.Error("ID が保存場所で変わっている")
 	}
 }
 
 // 検索テキストは本文・経過・thinking・ツール名・モデル名を含む。
-// 会話タイトルとプロジェクト名は焼き込まない（別カラムで更新するため）。
+// 会話タイトルとプロジェクト名は埋め込まない（別カラムで更新するため）。
 func TestSearchTextOfCoversItems(t *testing.T) {
 	parsed := mustParseFixture(t, conversationA)
 	built := parsed.Messages[1]
-	built.Title = "焼き込まないタイトル"
+	built.Title = "埋め込まないタイトル"
 	built.Project = "repo-alpha"
 
 	text := searchTextOf(built)
@@ -217,9 +217,9 @@ func TestSearchTextOfCoversItems(t *testing.T) {
 			t.Errorf("検索テキストに %q が無い", want)
 		}
 	}
-	for _, unwanted := range []string{"焼き込まないタイトル", "repo-alpha"} {
+	for _, unwanted := range []string{"埋め込まないタイトル", "repo-alpha"} {
 		if strings.Contains(text, unwanted) {
-			t.Errorf("検索テキストに %q が焼き込まれている", unwanted)
+			t.Errorf("検索テキストに %q が埋め込まれている", unwanted)
 		}
 	}
 }
@@ -260,10 +260,10 @@ func TestSummarizeToolArgsAvoidsFileContent(t *testing.T) {
 	if got := summarizeToolArgs([]byte(`{"Path":"/example/a.txt","toolSummary":"例の要約"}`)); got != "例の要約" {
 		t.Errorf("toolSummary を使っていない: %q", got)
 	}
-	// 知らない形でも1行に収める
+	// 想定外の形でも1行に収める
 	long := summarizeToolArgs([]byte(`{"unknown":` + strings.Repeat(`"あ",`, 1) + `"x"}`))
 	if long == "" {
-		t.Error("知らない形で要約が空になっている")
+		t.Error("想定外の形で要約が空になっている")
 	}
 	if got := summarizeToolArgs(nil); got != "" {
 		t.Errorf("args が無いのに要約が出ている: %q", got)
@@ -275,13 +275,13 @@ func TestTruncateRunes(t *testing.T) {
 		t.Errorf("truncateRunes = %q", got)
 	}
 	if got := truncateRunes("あいう", 3); got != "あいう" {
-		t.Errorf("ちょうどのとき印が付いている: %q", got)
+		t.Errorf("上限ちょうどなのに省略記号が付いている: %q", got)
 	}
 }
 
 // 人間の発言は <USER_REQUEST> の中身だけを本文にする。
 // ADDITIONAL_METADATA（現在時刻の1行）は捨て、USER_SETTINGS_CHANGE は前置きへ回す。
-// 知らない形は何も剥がさずそのまま本文にする —— 形が変わった日に発言が空になるのを防ぐ。
+// 想定外の形は何も取り除かずそのまま本文にする —— 形が変わった日に発言が空になるのを防ぐ。
 func TestSplitUserRequest(t *testing.T) {
 	cases := []struct {
 		name         string
@@ -290,7 +290,7 @@ func TestSplitUserRequest(t *testing.T) {
 		wantPreamble []string
 	}{
 		{
-			name:     "包みと現在時刻",
+			name:     "囲みのタグと現在時刻",
 			content:  "<USER_REQUEST>\n依頼の本文\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2024-01-01 00:00:00\n</ADDITIONAL_METADATA>",
 			wantText: "依頼の本文",
 		},
@@ -301,7 +301,7 @@ func TestSplitUserRequest(t *testing.T) {
 			wantPreamble: []string{"設定が変わった"},
 		},
 		{
-			name:     "包みが無い（古い形・手で入れたデータ）",
+			name:     "囲みのタグが無い（古い形・手動で入れたデータ）",
 			content:  "そのままの発言",
 			wantText: "そのままの発言",
 		},
@@ -316,7 +316,7 @@ func TestSplitUserRequest(t *testing.T) {
 			wantText: "前に付いた文字\n<USER_REQUEST>\n依頼の本文\n</USER_REQUEST>",
 		},
 		{
-			name:     "知らないブロックが混ざる",
+			name:     "未対応のブロックが混ざる",
 			content:  "<USER_REQUEST>\n依頼の本文\n</USER_REQUEST>\n<UNKNOWN_BLOCK>\n何か\n</UNKNOWN_BLOCK>",
 			wantText: "<USER_REQUEST>\n依頼の本文\n</USER_REQUEST>\n<UNKNOWN_BLOCK>\n何か\n</UNKNOWN_BLOCK>",
 		},
@@ -339,7 +339,7 @@ func TestSplitUserRequest(t *testing.T) {
 	}
 }
 
-// フィクスチャ（実データと同じ包みの形）から、包みが剥がれていること。
+// フィクスチャ（実データと同じ形）から、囲みのタグが外れていること。
 func TestBuildMessagesStripsUserRequestWrapper(t *testing.T) {
 	parsed := mustParseFixture(t, conversationA)
 
@@ -360,14 +360,14 @@ func TestBuildMessagesStripsUserRequestWrapper(t *testing.T) {
 		t.Errorf("設定の変更が前置きへ入っていない: %q", second.Preamble)
 	}
 
-	// 包みの跡がどこにも残っていないこと（タイトルの代用もここから作られる）
+	// 囲みのタグがどこにも残っていないこと（タイトルの代用もここから作られる）
 	for _, built := range parsed.Messages {
 		for _, unwanted := range []string{tagUserRequest, tagAdditionalMetadata, "current local time"} {
 			if strings.Contains(built.Text, unwanted) {
-				t.Errorf("本文に包みが残っている: %q に %q", built.Text, unwanted)
+				t.Errorf("本文に囲みのタグが残っている: %q に %q", built.Text, unwanted)
 			}
 			if strings.Contains(searchTextOf(built), unwanted) {
-				t.Errorf("検索テキストに包みが残っている: %q", unwanted)
+				t.Errorf("検索テキストに囲みのタグが残っている: %q", unwanted)
 			}
 		}
 	}

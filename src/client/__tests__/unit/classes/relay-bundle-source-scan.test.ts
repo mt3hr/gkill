@@ -1,17 +1,17 @@
 /**
- * `v-on` で渡した中継束と、同じ要素に手書きした `@イベント` の二重配線を検出する。
+ * `v-on` で渡した中継ハンドラ一式と、同じ要素に手書きした `@イベント` の二重登録を検出する。
  *
  * Vue は同名イベントに複数のハンドラが登録されると**全部呼ぶ**ので、
- * 束に含まれるイベントを `@` でも書くと二重に発火する。
- * 手書きの `@` を17個並べていた箇所を `v-on="crudRelayHandlers"` に畳む改修で
+ * 一式に含まれるイベントを `@` でも書くと二重に発火する。
+ * 手書きの `@` を17個並べていた箇所を `v-on="crudRelayHandlers"` にまとめる改修で
  * 消し忘れが起きやすく、しかも型では検出できない（どちらも正しい記法なので通る）。
- * 実行時にフォーカスが飛ぶ・同じ更新が2回走る、という形でしか気づけないため機械検査する。
+ * 実行時にフォーカスが飛ぶ・同じ更新が2回走る、という形でしか気づけないため自動で検査する。
  *
- * 「手書きの束が全イベントを網羅しているか」を機械検査することも試したが、
+ * 「手書きのハンドラ一式が全イベントを網羅しているか」を自動で検査することも試したが、
  * このコードベースではページが `crudRelayHandlers` / `allColumnsRequestHandlers` /
- * `rykvDialogHandlers` のように束を**意図的に分割してスプレッドする**のが正規の書き方で、
- * 束単位で網羅を求めると正しいコードが大量に違反になる。
- * 束の分割は要素単位で合流するので、束だけを見て判定できない。
+ * `rykvDialogHandlers` のようにハンドラ一式を**意図的に分割してスプレッドする**のが正規の書き方で、
+ * 一式ごとに網羅を求めると正しいコードが大量に違反になる。
+ * 分割したものは要素ごとに1つに合わさるので、一式だけを見て判定できない。
  * 網羅性のほうは `kyou-view-relay.ts` の `Exclude` 網羅チェック（型）と
  * `build_kyou_dialog_host_handlers` の必須フィールド（型）、
  * および Dnote チェーンのマウントテストで担保する。
@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest'
 import { kyou_dialog_relay_event_names, kyou_view_relay_event_names } from '@/classes/kyou-view-relay'
 
 // import.meta.url は vitest の変換後は file スキームにならないので使えない。
-// package.json を目印に上へ辿ってリポジトリルートを決める
+// package.json のある場所まで上へ辿ってリポジトリルートを決める
 function find_repo_root(): string {
     let dir = process.cwd()
     for (let i = 0; i < 10; i++) {
@@ -42,7 +42,7 @@ function find_repo_root(): string {
 const repo_root = find_repo_root()
 const client_root = join(repo_root, 'src', 'client')
 
-/** 束の生成関数と、それが張るイベント */
+/** ハンドラ一式の生成関数と、それが登録するイベント */
 const BUILDER_COVERAGE: Record<string, ReadonlyArray<string>> = {
     'build_kyou_view_relay': kyou_view_relay_event_names,
     'build_kyou_dialog_relay': kyou_dialog_relay_event_names,
@@ -103,9 +103,9 @@ function split_elements(source: string): Array<Array<string>> {
 }
 
 /**
- * その `.vue` から見える「生成関数で作られた束」の名前 → 張るイベント。
+ * その `.vue` から見える「生成関数で作られたハンドラ一式」の名前 → 登録するイベント。
  * 自分の `<script>` と、import している `use-*.ts` の両方を見る。
- * 束名は同名でもファイルごとに中身が違うので、必ずこの2箇所に閉じて解決する。
+ * ハンドラ一式の名前が同じでもファイルごとに中身が違うので、必ずこの2箇所に閉じて解決する。
  */
 function collect_builder_bundles(vue_path: string, vue_source: string): Map<string, ReadonlyArray<string>> {
     const bundles = new Map<string, ReadonlyArray<string>>()
@@ -141,7 +141,7 @@ function collect_builder_bundles(vue_path: string, vue_source: string): Map<stri
     return bundles
 }
 
-/** `v-on="foo"` / `v-on="{ ...foo, ...bar }"` から束の名前を取り出す */
+/** `v-on="foo"` / `v-on="{ ...foo, ...bar }"` からハンドラ一式の名前を取り出す */
 function bundle_names_in_v_on(element_text: string): Array<string> {
     const names = new Array<string>()
     const pattern = /v-on="([^"]*)"/g
@@ -154,15 +154,15 @@ function bundle_names_in_v_on(element_text: string): Array<string> {
     return names
 }
 
-describe('中継束の二重配線の走査', () => {
+describe('中継ハンドラ一式の二重登録のスキャン', () => {
     const vue_files = list_files_recursive(join(client_root, 'pages'), path => path.endsWith('.vue'))
 
-    it('走査対象のファイルが見つかる（パスがずれたら気づけるように）', () => {
+    it('スキャン対象のファイルが見つかる（パスがずれたら気づけるように）', () => {
         expect(vue_files.length).toBeGreaterThan(100)
     })
 
-    // 300近い .vue と composable を読むので、遅いファイルシステムでは既定の5秒に収まらない
-    it('生成関数で作った束を v-on で渡した要素に、同じイベントの @ を書いていない', () => {
+    // 300近い .vue と composable を読むので、遅いファイルシステムではデフォルトの5秒に収まらない
+    it('生成関数で作ったハンドラ一式を v-on で渡した要素に、同じイベントの @ を書いていない', () => {
         const violations = new Array<string>()
         for (const path of vue_files) {
             const source = read_source(path)
@@ -190,8 +190,8 @@ describe('中継束の二重配線の走査', () => {
         expect(violations).toEqual([])
     }, 30000)
 
-    // 走査が「何も見つけられないだけ」で緑になっていないことを確かめる
-    it('検出ロジックが二重配線を見つけられる（自己検査）', () => {
+    // スキャンが「何も見つけられないだけ」で成功していないことを確かめる
+    it('検出ロジックが二重登録を見つけられる（自己検査）', () => {
         const fixture = [
             '<template>',
             '    <Child v-on="crudRelayHandlers"',

@@ -24,8 +24,8 @@ export interface RykvViewEmits {
     (e: 'deleted_notification', deleted_notification: Notification): void
     (e: 'requested_show_application_config_dialog'): void
     (e: 'requested_reload_application_config'): void
-    // KFTL/MKFL はタグを registered_tag で上げてこないので、保存完了のこの合図で
-    // ページ側が板ツリー/タグツリーを取り直す（useConfigStructSync の resync_structs）
+    // KFTL/MKFL はタグを registered_tag で emit しないので、保存完了のこの合図で
+    // ページ側がボードツリー/タグツリーを取り直す（useConfigStructSync の resync_structs）
     (e: 'saved_kyou_by_kftl', last_added_request_time: Date): void
     // ツールバーの画面切替メニューが選ばれた。is_hosted_in_dialog のときだけ上がる。
     // 単独ページでは今までどおりビューの中で router.replace する ―― ポート(rudbeckia)では

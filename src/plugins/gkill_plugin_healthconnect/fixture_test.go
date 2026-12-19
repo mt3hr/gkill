@@ -75,7 +75,7 @@ func instantTableDDL(table string, extra string) string {
 }
 
 // newHCFixture は空の書き出し DB を作る。アプリ4つと、優先順位（スマホ → 時計 → Fit）を入れておく。
-// skipTables に書いた表は作らない（表が無い版の書き出しを作るため）。
+// skipTables に書いた表は作らない（表が無いバージョンの書き出しを作るため）。
 func newHCFixture(t *testing.T, skipTables ...string) *hcFixture {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "fixture.db")
@@ -279,7 +279,7 @@ func millisAt(t *testing.T, utc string) int64 {
 	return localMillis(t, utc, 0)
 }
 
-// testExportTime は既定の書き出しの時刻（ZIP のエントリ時刻）。
+// testExportTime はデフォルトの書き出しの時刻（ZIP のエントリ時刻）。
 var testExportTime = time.Date(2024, 1, 8, 0, 0, 0, 0, time.UTC)
 
 // ingestFixture は書き出し DB を ZIP に包まずにそのまま読む。

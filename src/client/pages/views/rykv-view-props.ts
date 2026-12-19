@@ -16,16 +16,16 @@ export interface RykvViewProps extends GkillPropsBase {
     app_content_height: number
     app_content_width: number
     // ポート(rudbeckia)のフローティングダイアログの中で描かれている。
-    // このビューは単独ページとしても使われるので、既定は false。
+    // このビューは単独ページとしても使われるので、デフォルトは false。
     // true のとき: 自前のFABを出さない(ポートのFABが唯一)、Enter/Ctrl+Vの
     // ショートカットを登録しない(windowレベルなので枚数ぶん多重登録される)、
-    // 画面切替メニューはページ遷移せず requested_navigate_page を上げる
+    // 画面切替メニューはページ遷移せず requested_navigate_page を emit する
     is_hosted_in_dialog: boolean
     // 列の検索条件とスクロール位置の保存キーの枝番。単独ページと1枚目は空文字
     // （＝従来キーそのまま）。ポートで2枚目以降を開くときだけ '2' / '3' … が入る。
     // 分けないと2枚目が1枚目の列条件を上書きする
     column_state_instance_key: string
-    // 画面をまたいだ変更通知の口。null が「単独ページとして動く」＝ publish も購読もしない。
+    // 画面をまたいだ変更通知の送受信に使うもの。null は「単独ページとして動く」＝通知の送信も受信もしない。
     // ポート(rudbeckia)で開いたときだけ非 null が入る
     kyou_change_channel: KyouChangeChannel | null
     // ApplicationConfigの取得に失敗した。読み込み中オーバーレイを

@@ -9,7 +9,7 @@ import (
 )
 
 // buildGroupFromFiles はファイルを読んでスレッド木を組み立てる。
-// cache.go の畳み直しと同じ手順(ファイル名のuuidをスレッドID、親を辿ってルートを決める)。
+// cache.go の再集計と同じ手順(ファイル名のuuidをスレッドID、親を辿ってルートを決める)。
 func buildGroupFromFiles(t *testing.T, titles map[string]string, paths ...string) threadGroup {
 	t.Helper()
 
@@ -47,7 +47,7 @@ func TestRootOf(t *testing.T) {
 	if got := rootOf("c", map[string]string{"c": "b", "b": "a"}, known); got != "a" {
 		t.Errorf("親をたどれていない: %q", got)
 	}
-	// 親のファイルが手元に無い子は自分自身がルート。
+	// 親のファイルが見つからない子は自分自身がルート。
 	// そうしないと「親を消したせいでサブエージェントの記録が丸ごと消える」ことになる。
 	if got := rootOf("b", map[string]string{"b": "missing"}, known); got != "b" {
 		t.Errorf("親が居ないときは自分がルートであるべき: %q", got)
@@ -161,20 +161,20 @@ func TestFoldFoldsSubAgentIntoParent(t *testing.T) {
 		for _, tool := range block.Tools {
 			if tool.Agent != nil {
 				if tool.Name != "spawn_agent" {
-					t.Errorf("サブエージェントが %q にぶら下がっている", tool.Name)
+					t.Errorf("サブエージェントが %q に関連付けられている", tool.Name)
 				}
 				if tool.CallID != "call_spawn_1" {
-					t.Errorf("突き合わせた call_id = %q", tool.CallID)
+					t.Errorf("対応付けた call_id = %q", tool.CallID)
 				}
 				found = tool.Agent
 			}
 		}
 		if block.Kind == blockSpawn {
-			t.Error("call_id で突き合わせられるのに独立ブロックになっている")
+			t.Error("call_id で対応付けられるのに独立ブロックになっている")
 		}
 	}
 	if found == nil {
-		t.Fatal("サブエージェントが親に畳み込まれていない")
+		t.Fatal("サブエージェントが親にまとめられていない")
 	}
 	if found.Nickname != "Singer" || found.AgentPath != "/root/explore" {
 		t.Errorf("エージェント情報 = %+v", found)
@@ -196,7 +196,7 @@ func TestFoldFoldsSubAgentIntoParent(t *testing.T) {
 
 func TestFoldSubAgentWithoutMatchingCallID(t *testing.T) {
 	// 実データでは sub_agent_activity(started) の数に対しロールアウトファイルは
-	// その2割ほどしかない。突き合わせに失敗しても記録を落とさないこと。
+	// その2割ほどしかない。対応付けに失敗しても記録を捨てないこと。
 	group := buildGroupFromFiles(t, nil, parentFixture(), subAgentFixture())
 	for threadID, items := range group.Items {
 		if threadID != parentThreadID {
@@ -219,7 +219,7 @@ func TestFoldSubAgentWithoutMatchingCallID(t *testing.T) {
 		}
 	}
 	if !standalone {
-		t.Error("突き合わせに失敗したサブエージェントは独立ブロックとして残すべき")
+		t.Error("対応付けに失敗したサブエージェントは独立ブロックとして残すべき")
 	}
 }
 
@@ -247,14 +247,14 @@ func TestFoldSubagentModeOwnKyou(t *testing.T) {
 		if m.ThreadID == subThreadID {
 			sub++
 		}
-		// own_kyou では親に畳み込まない(同じ内容が2箇所に出ると検索が二重になる)
+		// own_kyou では親にまとめない(同じ内容が2箇所に出ると検索が二重になる)
 		for _, block := range m.Items {
 			if block.Agent != nil {
-				t.Error("own_kyou なのに親へ畳み込まれている")
+				t.Error("own_kyou なのに親へまとめられている")
 			}
 			for _, tool := range block.Tools {
 				if tool.Agent != nil {
-					t.Error("own_kyou なのにツールへ畳み込まれている")
+					t.Error("own_kyou なのにツールへまとめられている")
 				}
 			}
 		}
@@ -266,7 +266,7 @@ func TestFoldSubagentModeOwnKyou(t *testing.T) {
 
 func TestFoldItemLaneSplitsEachMessage(t *testing.T) {
 	// 0.151 以降の形でも、人間の発言1つと次の発言までの返事一式をそれぞれ1件にする
-	// (Claude.ai プラグインと同じ1メッセージ1件)。新レーンを読めないと全体が返事1件に溜まる。
+	// (Claude.ai プラグインと同じ1メッセージ1件)。新レーンを読めないと全体が返事1件にまとまってしまう。
 	group := buildGroupFromFiles(t, map[string]string{itemLaneThreadID: "画面の修正"}, itemLaneFixture())
 	messages := foldGroup(group, subagentModeFold)
 
@@ -333,7 +333,7 @@ func TestFoldItemLaneSplitsEachMessage(t *testing.T) {
 
 func TestKyouIDIsDeterministic(t *testing.T) {
 	// 名前空間を固定する。値を変えると全KyouのIDが変わり、
-	// ユーザが付けたタグやテキストが全部迷子になる。
+	// ユーザが付けたタグやテキストと元の記録との関連付けが全部失われる。
 	cases := map[string]string{
 		kyouIDOf(parentThreadID, roleHuman, 0):     "09cce2fe-9f90-5e59-8474-da7e2630c341",
 		kyouIDOf(parentThreadID, roleAssistant, 1): "d5d34551-5834-562e-b1d5-a22d71bee042",
@@ -363,7 +363,7 @@ func TestKyouIDIsDeterministic(t *testing.T) {
 
 func TestKyouIDIsStableAcrossAppend(t *testing.T) {
 	// ロールアウトは追記のみ。追記しても既存のKyouIDが動かないことを確かめる。
-	// ここが崩れると、ユーザが付けたタグやテキストが更新のたびに迷子になる。
+	// ここが崩れると、ユーザが付けたタグやテキストと元の記録との関連付けが、更新のたびに失われる。
 	dir := t.TempDir()
 	name := "rollout-2026-01-02T10-00-00-" + parentThreadID + ".jsonl"
 	target := filepath.Join(dir, name)
@@ -439,14 +439,14 @@ func TestSearchTextIncludesEverything(t *testing.T) {
 		t.Error("ツールの実行結果が検索テキストに入っている")
 	}
 	// スレッド名は入れない(session_index.jsonl は名前が付くたび書き換わるので、
-	// 焼き込むと畳み直しが要る。照合時に別カラムと連結する)
+	// 埋め込むと再集計が要る。検索時に別カラムと連結する)
 	if strings.Contains(assistant, "バグ修正スレッド") {
-		t.Error("スレッド名が検索テキストに焼き込まれている")
+		t.Error("スレッド名が検索テキストに埋め込まれている")
 	}
 }
 
 func TestSearchTextIsBounded(t *testing.T) {
-	// 実データではまれに数MBに達するKyouがある(サブエージェントを何本も畳み込んだ回)。
+	// 実データではまれに数MBに達するKyouがある(サブエージェントを何本もまとめた回)。
 	// 上限が無いと単語検索のたびにその1行を読むことになる。
 	huge := message{Role: roleAssistant}
 	for range 5000 {

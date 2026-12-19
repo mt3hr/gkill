@@ -13,9 +13,9 @@ import {
  *   (記録先/プロファイル/記録分類/タグ)が適用された検索が飛ぶ
  * - サマリ(記録分類)のチェック変更で記録先詳細が再計算され、検索条件にも反映される
  *
- * フリーズ修正後、実環境でこの2つが死ぬ回帰があった
+ * フリーズ修正後、実環境でこの2つが動かなくなる回帰があった
  * (古い世代の検索条件JSONによる parse/clone の例外と、デフォルト算出が
- *  永続化ツリーの古い is_checked を見ていたことが原因)。
+ *  保存済みツリーの古い is_checked を見ていたことが原因)。
  */
 
 let apiReachable = false
@@ -56,9 +56,9 @@ test.describe('rykv sidebar defaults', () => {
     const query = parseGetKyousQuery((await added_search).request().postData())
     // 「条件が全部空の列」ではなく、初期チェック設定から算出された条件で検索される
     expect((query.reps as string[]).length, '記録先詳細が算出されていない').toBeGreaterThan(0)
-    expect((query.devices_in_sidebar as string[]).length, 'プロファイルの既定が適用されていない').toBeGreaterThan(0)
-    expect((query.rep_types_in_sidebar as string[]).length, '記録分類の既定が適用されていない').toBeGreaterThan(0)
-    expect((query.tags as string[]).length, 'タグの既定が適用されていない').toBeGreaterThan(0)
+    expect((query.devices_in_sidebar as string[]).length, 'プロファイルのデフォルトが適用されていない').toBeGreaterThan(0)
+    expect((query.rep_types_in_sidebar as string[]).length, '記録分類のデフォルトが適用されていない').toBeGreaterThan(0)
+    expect((query.tags as string[]).length, 'タグのデフォルトが適用されていない').toBeGreaterThan(0)
     // 新しい列にも検索結果が表示される
     await expect(column(page, 1), '追加した列に結果が出ない').toContainText(label, { timeout: 30000 })
   })

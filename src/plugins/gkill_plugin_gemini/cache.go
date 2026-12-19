@@ -19,7 +19,7 @@ import (
 //
 // ロックを2つに分けているのが要点。
 //   - mu は db の遅延初期化だけを守る
-//   - buildMu は構築どうしだけを直列化する
+//   - buildMu は構築どうしだけを1つずつ順に実行する
 //   - 読み取り(GetMessages/GetMsgByID/GetStats)はどちらも取らない
 //
 // 同期構築（デッドラインで kill → ロールバック → 進捗ゼロ → またはじめから）に戻さないこと。
@@ -63,17 +63,17 @@ type cacheStats struct {
 	BuildError    string
 	BuildTotal    int
 	BuildDone     int
-	// SourceProblems は前回の走査で見つかった問題（ZIP ではないものの指定・HTML 形式など）。
+	// SourceProblems は前回のスキャンで見つかった問題（ZIP ではないものの指定・HTML 形式など）。
 	SourceProblems []sourceProblemRow
 }
 
-// cacheSchemaVersion はキャッシュのスキーマ版。
-// 構造を変えたときだけでなく、**取り込み時の写し方（HTML → 平文、接頭辞の落とし方、
+// cacheSchemaVersion はキャッシュのスキーマのバージョン。
+// 構造を変えたときだけでなく、**取り込み時の変換のしかた（HTML → 平文、プレフィックスの取り除き方、
 // Kyou ID の作り方）を変えたときも上げること。** 取り込み時に確定させているので、
-// 上げないと古いキャッシュが古い写し方のまま残る。
+// 上げないと古いキャッシュが古い変換結果のまま残る。
 // 古いDBは作り直される(キャッシュなので捨ててよい)。
 //
-// 版2: 返答の関連時刻をプロンプトの1秒後にした（replyTimeOffsetSeconds）。
+// バージョン2: 返答の関連時刻をプロンプトの1秒後にした（replyTimeOffsetSeconds）。
 const cacheSchemaVersion = "2"
 
 // openDB はキャッシュDBを開く。何度呼んでも1回しか開かない。
@@ -115,7 +115,7 @@ func (c *pluginCache) conn() *sql.DB {
 }
 
 // initSchema はテーブルを作成する。
-// 記録している版が違えば、作り直しのため既存のテーブルを落とす。
+// 記録しているバージョンが違えば、作り直しのため既存のテーブルを削除する。
 func initSchema(db *sql.DB) error {
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS cache_meta (
   key   TEXT PRIMARY KEY,
@@ -190,16 +190,16 @@ func (c *pluginCache) getMeta(key string) string {
 	return value
 }
 
-// sourceProblemRow は設定画面に出す走査の問題。cache_meta に JSON で置く。
+// sourceProblemRow は設定画面に出すスキャンの問題。cache_meta に JSON で置く。
 // 「展開済みのフォルダを指している」「HTML 形式で書き出している」のような指定の誤りは
-// ここに出るのが唯一の手がかり（黙って0件にはしない）。
+// ここに出るのが唯一の手がかり（エラーを出さずに0件にはしない）。
 type sourceProblemRow struct {
 	Kind    string `json:"kind"`
 	Path    string `json:"path"`
 	Message string `json:"message"`
 }
 
-// storeSourceProblems は走査の問題を保存する。0件でも書いて前回の問題を消す。
+// storeSourceProblems はスキャンの問題を保存する。0件でも書いて前回の問題を消す。
 func (c *pluginCache) storeSourceProblems(problems []sdk.SourceProblem) {
 	rows := make([]sourceProblemRow, 0, len(problems))
 	for _, problem := range problems {
@@ -298,8 +298,8 @@ func (c *pluginCache) GetMsgByID(pluginDir string, msgID string) (convTitle stri
 
 // GetStats は設定画面用の統計を返す。
 //
-// GetConfigHTML から呼ぶので、ここで走査してはいけない。
-// 5秒の IsAlive を超えるとプロセスが殺される。
+// GetConfigHTML から呼ぶので、ここでスキャンしてはいけない。
+// 5秒の IsAlive を超えるとプロセスが強制終了される。
 func (c *pluginCache) GetStats(pluginDir string) cacheStats {
 	stats := cacheStats{}
 	if err := c.openDB(pluginDir); err != nil {
@@ -330,25 +330,25 @@ func (c *pluginCache) GetStats(pluginDir string) cacheStats {
 	return stats
 }
 
-// buildBatchExchanges は1トランザクションで取り込む往復数。
-// 途中で殺されても、このぶんだけやり直せばよい。テストが小さくできるよう var。
+// buildBatchExchanges は1トランザクションで取り込むやり取りの数。
+// 途中で強制終了されても、このぶんだけやり直せばよい。テストが小さくできるよう var。
 var buildBatchExchanges = 256
 
 // ingestExchangeHook はテストが取り込みに割り込むためのフック。本番では nil。
 // エラーを返すとそのバッチが失敗し、先行してコミット済みのバッチはそのまま残る。
 var ingestExchangeHook func(timeKey string) error
 
-// build はソースを走査し、変化があれば全部を作り直す。
+// build はソースをスキャンし、変化があれば全部を作り直す。
 // ビルダ以外から呼ばないこと。
 //
 // Takeout のマイアクティビティは「その時点までの全履歴」が毎回まるごと入る形なので、
 // 差分は「署名(Path:CRC32:Size)が変わったら全部読み直す」。ただし取り込みは
-// 往復をバッチに分けて1バッチ=1トランザクションでコミットするので、途中で殺されても
-// 先行バッチの行は残り、進捗ゼロには戻らない。世代(gen)で古い版を印し、最後にまとめて掃除する。
+// やり取りをバッチに分けて1バッチ=1トランザクションでコミットするので、途中で強制終了されても
+// 先行バッチの行は残り、進捗ゼロには戻らない。世代(gen)で古い行を見分け、最後にまとめて掃除する。
 //
 // ZIP を展開はしない。中央ディレクトリを読んでアクティビティのエントリだけを伸長ストリームで読む。
 //
-// config.Language は設定画面に出す警告（走査の問題・構築のエラー）の言語。どちらも構築のたびに書き直すので、
+// config.Language は設定画面に出す警告（スキャンの問題・構築のエラー）の言語。どちらも構築のたびに書き直すので、
 // 言語を変えても次の構築で入れ替わる。記録（msg_cache）には訳した値を入れない（ラベルは表示のときに訳す）。
 func (c *pluginCache) build(pluginDir string, config pluginConfig) error {
 	c.buildMu.Lock()
@@ -365,7 +365,7 @@ func (c *pluginCache) build(pluginDir string, config pluginConfig) error {
 	sources, scanErr := openSources(lang, config.Patterns)
 	defer func() { _ = sources.Close() }()
 	if scanErr != nil {
-		// 読めないフォルダがあっても走査は続いている。可観測性のため stderr に残す（stdout はプロトコルチャネル）。
+		// 読めないフォルダがあってもスキャンは続いている。後から調べられるよう stderr に残す（stdout はプロトコルチャネル）。
 		sdk.LogWarn("%s: source scan: %v", appName, scanErr)
 	}
 
@@ -405,7 +405,7 @@ func (c *pluginCache) build(pluginDir string, config pluginConfig) error {
 	}
 
 	// 新しい世代番号。finalize が成功するまで build_gen メタは書かないので、
-	// 途中で殺されても次回は同じ gen を再利用する(再 upsert は冪等)。
+	// 途中で強制終了されても次回は同じ gen を再利用する(もう一度 upsert しても結果は同じ)。
 	gen := atoiOrZero(c.getMeta("build_gen")) + 1
 
 	c.setMeta("build_total_exchanges", strconv.Itoa(len(exchanges)))
@@ -467,7 +467,7 @@ func conversationsOf(exchanges []geminiExchange) map[string]conversationRow {
 	return rows
 }
 
-// titleOf は往復から会話の見出しを作る。プロンプトの1行目を切り詰める。
+// titleOf はやり取りから会話の見出しを作る。プロンプトの1行目を切り詰める。
 func titleOf(exchange *geminiExchange) string {
 	source := exchange.Prompt
 	if source == "" {
@@ -485,10 +485,10 @@ func titleOf(exchange *geminiExchange) string {
 	return line
 }
 
-// ingestExchanges は指定した往復を1トランザクションで upsert する。gen で今回の版を印す。
+// ingestExchanges は指定したやり取りを1トランザクションで upsert する。gen で今回のバージョンを記録する。
 //
-// 1往復から Kyou は最大2件（人間のプロンプトと Gemini の返答）。
-// 片方しか無い往復（返答が記録されていない・操作の記録）はそのぶんだけ入れる。
+// 1回のやり取りから Kyou は最大2件（人間のプロンプトと Gemini の返答）。
+// 片方しか無いやり取り（返答が記録されていない・操作の記録）はそのぶんだけ入れる。
 func (c *pluginCache) ingestExchanges(exchanges []geminiExchange, conversations map[string]conversationRow, gen int) error {
 	db := c.conn()
 	tx, err := db.Begin()
@@ -541,11 +541,11 @@ func (c *pluginCache) ingestExchanges(exchanges []geminiExchange, conversations 
 
 // replyTimeOffsetSeconds は Gemini の返答の時刻をプロンプトからずらす秒数。
 //
-// マイアクティビティは1レコード=1往復で、時刻が1つしかない。そのままプロンプトと返答に
+// マイアクティビティは1レコード=1回のやり取りで、時刻が1つしかない。そのままプロンプトと返答に
 // 同じ時刻を付けると、gkill 本体は一覧を「関連時刻の秒（降順）→ ID」で並べるので
 // （find_filter.go の sortResultKyousByKey）、2件の上下が UUIDv5 のハッシュ次第になり、
-// 往復ごとにばらばらに入れ替わる。返答はプロンプトより後に来るので、返答を1秒後に置いて順序を確定させる。
-// 本体の並べ替えは秒単位なので、1秒未満のずらしでは効かない。
+// やり取りごとにばらばらに入れ替わる。返答はプロンプトより後に来るので、返答を1秒後に置いて順序を確定させる。
+// 本体の並べ替えは秒単位なので、1秒未満のずらしでは効果が無い。
 // **Kyou ID は TimeKey（元の時刻）から作るので、この値を変えても ID は動かない。**
 const replyTimeOffsetSeconds = 1
 
@@ -566,7 +566,7 @@ func insertMessage(tx *sql.Tx, exchange *geminiExchange, sender string, text str
 	return nil
 }
 
-// finalizeBuild は今回の gen で更新されなかった古い行を落とし、署名と gen を確定する。
+// finalizeBuild は今回の gen で更新されなかった古い行を削除し、署名と gen を確定する。
 // この最終トランザクションが成功して初めて「作り直し完了」になる。
 func (c *pluginCache) finalizeBuild(gen int, signature string) error {
 	db := c.conn()

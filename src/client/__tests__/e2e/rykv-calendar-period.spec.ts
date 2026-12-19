@@ -9,9 +9,9 @@ import { navigateToRykv, navigateToMi } from './crud-helpers'
  *
  * - メニュー名は「期間」。日付だけでなく時刻も指定できる
  * - 時刻を入れなければ従来どおり日の境界（00:00:00.000 / 23:59:59.999）。
- *   ここが変わると、保存済みの全列の検索結果が黙ってずれる
+ *   ここが変わると、保存済みの全列の検索結果が、エラーも出ずに変わってしまう
  * - 空の時刻欄が「未指定」を表す唯一の手段なので、clearable を外してはいけない
- * - 送るキーは calendar_start_time / calendar_end_time（旧 calendar_start_date / _end_date から改名。retired-spelling-ok（改名前のキー名を検査するため名指しする））
+ * - 送るキーは calendar_start_time / calendar_end_time（旧 calendar_start_date / _end_date からリネーム。retired-spelling-ok（リネーム前のキー名を検査するため名指しする））
  *
  * calendar-query.vue は rykv と mi の共有なので、両方で確かめる。
  */
@@ -42,9 +42,9 @@ function periodCheckbox(sidebar: Locator): Locator {
 /**
  * 期間の時刻欄。
  *
- * ラベルは「開始時刻」「終了時刻」だが、ラベルでは引かない。
+ * ラベルは「開始時刻」「終了時刻」だが、ラベルでは探さない。
  * 時間帯フィルタにも似たラベルの時刻欄があり、DOM 順ではそちらが先に来るので、
- * 期間節だけに付けたクラスで引く。
+ * 期間節だけに付けたクラスで探す。
  */
 function startTimeField(sidebar: Locator): Locator {
   return sidebar.locator('.calendar_query_start_time_field input[readonly]')
@@ -74,25 +74,25 @@ test.describe('サイドバーの「期間」', () => {
     await checkbox.scrollIntoViewIfNeeded()
     await checkbox.check()
 
-    // 時刻欄は既定で空（= 未指定）。clearable が無いと未指定へ戻せなくなる
+    // 時刻欄はデフォルトで空（= 未指定）。clearable が無いと未指定へ戻せなくなる
     const start_field = startTimeField(sidebar)
     const end_field = endTimeField(sidebar)
     await expect(start_field, '開始時刻の欄が出ていない').toBeVisible()
     await expect(end_field, '終了時刻の欄が出ていない').toBeVisible()
-    await expect(start_field, '時刻は未指定（空）が既定').toHaveValue('')
+    await expect(start_field, '時刻は未指定（空）がデフォルト').toHaveValue('')
 
     // 日付を1日選ぶ。選んだ直後の条件は日の境界ちょうど
     const day_buttons = sidebar.locator('.calendar_query_date_picker .v-date-picker-month__day button:not([disabled])')
     const dated_query = await nextGetKyousQuery(page, async () => {
       await day_buttons.nth(15).click()
     })
-    // retired-spelling-ok（改名前のキーを送っていないことの検査なので、旧キー名を書く必要がある）
-    expect(dated_query, '改名前のキーを送っている').not.toHaveProperty('calendar_start_date') // retired-spelling-ok
-    expect(dated_query, '改名前のキーを送っている').not.toHaveProperty('calendar_end_date') // retired-spelling-ok
+    // retired-spelling-ok（リネーム前のキーを送っていないことの検査なので、旧キー名を書く必要がある）
+    expect(dated_query, 'リネーム前のキーを送っている').not.toHaveProperty('calendar_start_date') // retired-spelling-ok
+    expect(dated_query, 'リネーム前のキーを送っている').not.toHaveProperty('calendar_end_date') // retired-spelling-ok
     const start_default = new Date(dated_query.calendar_start_time as string)
     const end_default = new Date(dated_query.calendar_end_time as string)
     expect([start_default.getHours(), start_default.getMinutes(), start_default.getSeconds(), start_default.getMilliseconds()],
-      '時刻未指定の開始が日の始まりでない（保存済みの全列の結果が黙ってずれる）').toEqual([0, 0, 0, 0])
+      '時刻未指定の開始が日の始まりでない（保存済みの全列の結果が変わってしまう）').toEqual([0, 0, 0, 0])
     expect([end_default.getHours(), end_default.getMinutes(), end_default.getSeconds(), end_default.getMilliseconds()],
       '時刻未指定の終了が日の終わりでない').toEqual([23, 59, 59, 999])
 

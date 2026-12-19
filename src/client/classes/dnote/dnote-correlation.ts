@@ -24,7 +24,7 @@ export class DnoteCorrelationMetric {
     aggregate_target: DnoteAggregateTarget = new AggregateCountKyou()
     /**
      * 記録が無いバケットを「0 の観測」として相関へ含める。
-     * 既定ではペアごとに除外されるため、購入や打刻のような疎なイベントは
+     * デフォルトではペアごとに除外されるため、購入や打刻のような疎なイベントは
      * 「あった日どうし」しか比べられず、「無かった日」との対比が消える。
      * 件数・合計の集計対象でだけ意味を持つ（平均の 0 は観測ではない）
      */
@@ -34,13 +34,13 @@ export class DnoteCorrelationMetric {
 
 /**
  * 0 起点で描く（=記録が無ければ 0 と読める）集計対象かどうか。
- * missing_as_zero が効くのはこの種類だけで、平均・時刻の 0 は観測値ではない
+ * missing_as_zero が有効なのはこの種類だけで、平均・時刻の 0 は観測値ではない
  */
 export function is_zero_based_aggregate_type(type: unknown): boolean {
     return typeof type === "string" && (type.startsWith("AggregateCount") || type.startsWith("AggregateSum"))
 }
 
-/** 設定は手で書き換えられるので、集計対象と噛み合わない missing_as_zero はここで無視する */
+/** 設定は手動で書き換えられるので、集計対象と合わない missing_as_zero はここで無視する */
 export function is_missing_as_zero_effective(metric: DnoteCorrelationMetric): boolean {
     return metric.missing_as_zero && is_zero_based_aggregate_type(metric.aggregate_target.to_json().type)
 }
@@ -55,7 +55,7 @@ export class DnoteCorrelationGraphQuery {
     metrics = new Array<DnoteCorrelationMetric>()
 }
 
-/** 散布図の1点。対応付けたバケットの両側を保持し、点から元のKyouへ辿れるようにする */
+/** 散布図の1点。対応付けたバケットの両側を保持し、点から元のKyouへたどれるようにする */
 export interface DnoteCorrelationPairPoint {
     row_bucket_key: string
     row_label: string
@@ -89,7 +89,7 @@ export interface DnoteCorrelationResult {
 
 /**
  * ApplicationConfig に入っている JSON から設定を復元する。
- * 設定は手で書き換えられるうえ版も混在するので、型が合わない値はすべて既定値へ倒す。
+ * 設定は手動で書き換えられるうえ、古いバージョンの設定も混ざるので、型が合わない値はすべてデフォルト値として扱う。
  */
 export function parse_dnote_correlation_graph(json: Record<string, unknown>): DnoteCorrelationGraphQuery {
     const query = new DnoteCorrelationGraphQuery()
@@ -135,7 +135,7 @@ export function serialize_dnote_correlation_graph(query: DnoteCorrelationGraphQu
 }
 
 /**
- * JSON往復で複製する。条件・集計対象はクラスなので浅いコピーでは共有されてしまい、
+ * JSON に変換して読み戻すことで複製する。条件・集計対象はクラスなので浅いコピーでは共有されてしまい、
  * 編集ダイアログでの変更が、キャンセルしても元の定義へ漏れる。
  */
 export function clone_dnote_correlation_graph(query: DnoteCorrelationGraphQuery): DnoteCorrelationGraphQuery {

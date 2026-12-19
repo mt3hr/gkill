@@ -55,9 +55,9 @@ export function useKyouCalendarView(options: {
     const opened_point_menu_key: Ref<string | null> = ref(null)
     // 実行中の TimeIs を今の時刻まで伸ばすための「今」。表示中だけ1分ごとに進める
     const now: Ref<Date> = ref(new Date(Date.now()))
-    // 列の検索結果を ID で畳んだもの。数十万件を深い reactive に載せないよう shallowRef で持つ
+    // 列の検索結果を ID でまとめたもの。数十万件を深い reactive にしないよう shallowRef で持つ
     const sources = shallowRef<Array<KyouCalendarSource>>([])
-    // ペイロードのキャッシュ（鍵は id + 更新時刻）。null は「引いたが返らなかった」。
+    // ペイロードのキャッシュ（キーは id + 更新時刻）。null は「問い合わせたが返らなかった」。
     // Map 自体はリアクティブにせず、書き足したら payload_version を進めて描き直す
     const payload_cache = new Map<string, KyouCalendarPayload | null>()
     const payload_version = ref(0)
@@ -124,7 +124,7 @@ export function useKyouCalendarView(options: {
     })
 
     // ── Watchers ──
-    // 件数表示と同じく、参照の入れ替えだけでなく件数の増減でも畳み直す（削除は in-place splice）
+    // 件数表示と同じく、参照の入れ替えだけでなく件数の増減でもまとめ直す（削除は in-place splice）
     watch([() => props.kyous, () => props.kyous.length], () => {
         if (!props.is_active) {
             is_sources_stale = true
@@ -178,7 +178,7 @@ export function useKyouCalendarView(options: {
 
     function refresh_sources(): void {
         is_sources_stale = false
-        // 生の配列を走査する（件数表示の update_events と同じ理由。Proxy 越しの読みを数十万回しない）
+        // 元の配列をスキャンする（件数表示の update_events と同じ理由。Proxy 経由の読み取りを数十万回しない）
         sources.value = fold_kyous_by_id(toRaw(props.kyous ?? []))
         void fetch_missing_payloads()
     }
@@ -212,7 +212,7 @@ export function useKyouCalendarView(options: {
                 if (payload) {
                     payload_cache.set(payload_cache_key(kyou), payload)
                 } else if (errors.length === 0) {
-                    // エラー無しで返らなかったもの（削除済みなど）は引き直さない
+                    // エラー無しで返らなかったもの（削除済みなど）は取り直さない
                     payload_cache.set(payload_cache_key(kyou), null)
                 }
             }
@@ -366,7 +366,7 @@ export function useKyouCalendarView(options: {
     }
 
     // チップの縦位置。VCalendar には 0 時始まり・1時間刻み・1時間 KYOU_CALENDAR_INTERVAL_HEIGHT px を渡しているので
-    // 時間帯の頭はその掛け算で決まる（day-body スロットの minutesToPixels は実行時にはあるが型に無い）
+    // 時間帯の先頭の位置はその掛け算で決まる（day-body スロットの minutesToPixels は実行時にはあるが型に無い）
     function point_slot_top(slot: KyouCalendarPointSlot): number {
         return slot.hour * KYOU_CALENDAR_INTERVAL_HEIGHT + 1 + slot.slot_index * KYOU_CALENDAR_POINT_SLOT_HEIGHT
     }

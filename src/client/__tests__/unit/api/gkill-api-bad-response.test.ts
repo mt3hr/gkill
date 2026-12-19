@@ -15,7 +15,7 @@ import { GetKmemoRequest } from '@/classes/api/req_res/get-kmemo-request'
 
 // gkill-api.ts はステータスを見ずに res.json() する設計。プロキシの HTML エラーページや、
 // 止まっているサーバの代わりに何かが返す本文は JSON ではないので、以前は SyntaxError が
-// unhandledrejection に落ちて画面に何も出なかった。gkill_fetch が JSON 以外を
+// unhandledrejection になって画面に何も出なかった。gkill_fetch が JSON 以外を
 // bad_response のエラー応答に置き換えることを固定する。
 describe('gkill_fetch の JSON 以外の応答', () => {
   const originalFetch = globalThis.fetch
@@ -55,7 +55,7 @@ describe('gkill_fetch の JSON 以外の応答', () => {
     expect(res.errors[0].error_code).toBe('ERR000024')
   })
 
-  test('Content-Type の無いモック応答は従来どおり素通しする', async () => {
+  test('Content-Type の無いモック応答は従来どおりそのまま通す', async () => {
     ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
       json: () => Promise.resolve({ messages: null, errors: null, kmemo: null }),
     })

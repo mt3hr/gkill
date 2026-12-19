@@ -2,7 +2,7 @@
     <v-card elevation="0" @contextmenu.prevent="show_context_menu" :width="width" :height="height">
         <!-- Markdownファイル: HTMLに変換してリッチテキスト表示 -->
         <div v-if="kyou.typed_idf_kyou && is_markdown" class="idf_text_wrap">
-            <!-- 焼き込みに本体が入っていないと about:blank になる。リンクのまま出すと
+            <!-- 埋め込みに本体が入っていないと about:blank になる。リンクのまま出すと
                  押しても何も起きないので、そのときはただの文字にする（本文は下に出ている） -->
             <span v-if="!is_file_available(kyou.typed_idf_kyou.file_url)" class="idf_text_filename">
                 {{ kyou.typed_idf_kyou.file_name }}
@@ -19,7 +19,7 @@
         </div>
         <!-- テキストファイル: 内容をインライン表示 -->
         <div v-else-if="kyou.typed_idf_kyou && is_text" class="idf_text_wrap">
-            <!-- 焼き込みに本体が入っていないと about:blank になる。リンクのまま出すと
+            <!-- 埋め込みに本体が入っていないと about:blank になる。リンクのまま出すと
                  押しても何も起きないので、そのときはただの文字にする（本文は下に出ている） -->
             <span v-if="!is_file_available(kyou.typed_idf_kyou.file_url)" class="idf_text_filename">
                 {{ kyou.typed_idf_kyou.file_name }}
@@ -35,8 +35,8 @@
         <!-- その他のファイル: リンクのみ -->
         <template
             v-if="kyou.typed_idf_kyou && !is_text && !is_markdown && !kyou.typed_idf_kyou.is_image && !kyou.typed_idf_kyou.is_video && !kyou.typed_idf_kyou.is_audio">
-            <!-- 予算に収まらず中身が入らなかったものは、行き先の無いリンクにしない
-                 （踏んでも「ファイルが見つかりません」になるだけで、理由が分からない） -->
+            <!-- サイズの上限に収まらず中身が入らなかったものは、開けないリンクにしない
+                 （クリックしても「ファイルが見つかりません」になるだけで、理由が分からない） -->
             <span v-if="is_media_dropped(kyou.typed_idf_kyou.file_url)" class="idf_dropped_file">
                 {{ kyou.typed_idf_kyou.file_name }}（{{ i18n.global.t('EXPORT_MEDIA_NOT_INCLUDED_TITLE') }}）
             </span>
@@ -213,7 +213,7 @@ defineExpose({ show_context_menu })
     padding: 0.1em 0.3em;
 }
 
-/* UA既定の white-space: pre のままだと最長コード行が min-content になり、親の幅を突き破る。
+/* UAデフォルトの white-space: pre のままだと最長コード行が min-content になり、親の幅をはみ出す。
    横スクロールは出さず、プレーンテキスト表示 (.idf_text_content) と同じく折り返す。 */
 .idf_markdown_content :deep(pre) {
     background: rgba(var(--v-theme-on-surface), 0.06);
@@ -257,7 +257,7 @@ defineExpose({ show_context_menu })
     max-height: 120px;
 }
 
-/* Mermaid: 描画済みのSVGラッパ。描画前・失敗時はプレースホルダの pre のまま表示される。 */
+/* Mermaid: 描画済みのSVGを包む要素。描画前・失敗時はプレースホルダの pre のまま表示される。 */
 .idf_markdown_content :deep(.gkill_mermaid) {
     margin: 0.5em 0;
     max-width: 100%;

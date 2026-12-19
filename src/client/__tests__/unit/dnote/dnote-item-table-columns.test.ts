@@ -44,7 +44,7 @@ describe('集計ビューの列の追加・削除', () => {
         view.add_column()
         expect(model_value.value.length).toBe(2)
         expect(model_value.value[1]).toEqual([])
-        // 定義の items そのものを書き換える（「適用」がそのまま拾う）
+        // 定義の items そのものを書き換える（「適用」がそのまま使う）
         expect(toRaw(model_value.value)).toBe(columns)
     })
 
@@ -177,7 +177,7 @@ describe('集計項目の並べ替えの挿入位置', () => {
         el.remove()
     })
 
-    test('列の空き（td）に落とすと上半分は先頭・下半分は末尾へ入る', () => {
+    test('列の空き（td）にドロップすると上半分は先頭・下半分は末尾へ入る', () => {
         const { view, model_value } = make_table(true, [[item('b')], [item('x'), item('y')]])
         const el = make_element()
 

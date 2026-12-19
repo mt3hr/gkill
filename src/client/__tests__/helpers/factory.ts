@@ -447,7 +447,7 @@ export function makeShareKyousInfo(overrides: Record<string, unknown> = {}) {
 //
 // FindKyouQuery は ApplicationConfig を `import type` でしか参照しないので、
 // 実クラスを import せずに必要なフィールドだけ持つプレーンオブジェクトを渡せる。
-// 実クラスは GkillAPI を巻き込んで循環 import になるため、こちらを使う。
+// 実クラスは GkillAPI まで読み込んで循環 import になるため、こちらを使う。
 
 export function makeRepStructElement(overrides: Record<string, unknown> = {}) {
   return {

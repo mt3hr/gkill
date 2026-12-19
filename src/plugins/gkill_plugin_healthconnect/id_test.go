@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// KyouID は名前空間と種から決まる固定値。変わると利用者が付けたタグやテキストが全部外れるので、値を固定して見張る。
+// KyouID は名前空間と種から決まる固定値。変わると利用者が付けたタグやテキストとの関連付けが全部失われるので、値を固定して確かめる。
 // （下の値はこのテストの入力から計算したもの。実データ由来ではない）
 func TestKyouIDsAreStable(t *testing.T) {
 	for name, tc := range map[string]struct{ got, want string }{
@@ -27,7 +27,7 @@ func TestKyouIDsAreStable(t *testing.T) {
 	}
 }
 
-// TimeIs の終了の Kyou は、ID・版・型別データ・タグが開始と同じで、data_type と関連時刻だけが違う。
+// TimeIs の終了の Kyou は、ID・バージョン・型別データ・タグが開始と同じで、data_type と関連時刻だけが違う。
 func TestEndKyouSharesIDAndVersionWithStart(t *testing.T) {
 	row := recordRow{
 		KyouID: "id-1", Kind: recordKindTimeIs, Title: sleepTimeIsTitle,
@@ -46,7 +46,7 @@ func TestEndKyouSharesIDAndVersionWithStart(t *testing.T) {
 		t.Errorf("関連時刻 = %v / %v", start.RelatedTime, end.RelatedTime)
 	}
 	if start.Typed.TimeIs.EndTime == nil || !start.Typed.TimeIs.EndTime.Equal(time.Unix(row.EndUnix, 0)) {
-		t.Error("終了時刻が埋まっていない（画面の「終了」ボタンで native の版が書かれてしまう）")
+		t.Error("終了時刻が埋まっていない（画面の「終了」ボタンで native の記録の新しいバージョンが書かれてしまう）")
 	}
 	if len(end.Tags) != 2 || end.Tags[0] != tagHealthConnect || end.Tags[1] != "睡眠" {
 		t.Errorf("タグ = %v", end.Tags)
@@ -55,7 +55,7 @@ func TestEndKyouSharesIDAndVersionWithStart(t *testing.T) {
 
 // タグは「HealthConnect」と指標のタグ。指標のタグは Fitbit プラグインと同じ書き方（単位なし・日計は「(日計)」・
 // 日平均は「(日平均)」・測定値はかっこなし）で、Fitbit に同じ指標があればその名前そのもの。時間帯は名前から
-// 「(ヘルスコネクト)」を外したもの。名前（Title）には接尾辞を残す（推移グラフで Fitbit と混ざらないため）。
+// 「(ヘルスコネクト)」を外したもの。名前（Title）にはサフィックスを残す（推移グラフで Fitbit と混ざらないため）。
 func TestTagsFollowFitbit(t *testing.T) {
 	for _, tc := range []struct {
 		row     recordRow
@@ -85,7 +85,7 @@ func TestTagsFollowFitbit(t *testing.T) {
 		}
 	}
 
-	// 日別・測定の全指標がタグを持ち、単位の [ ] も接尾辞も付けず、重ならない
+	// 日別・測定の全指標がタグを持ち、単位の [ ] もサフィックスも付けず、重ならない
 	seen := map[string]string{}
 	check := func(title, tag string) {
 		if tag == "" || strings.ContainsAny(tag, "[]") || strings.HasSuffix(tag, titleSuffix) {
@@ -105,7 +105,7 @@ func TestTagsFollowFitbit(t *testing.T) {
 }
 
 // SameAsFitbit のタグ名は、Fitbit プラグインの指標のタグ（日本語の指標の名前）に実在する。立っていないタグは実在しない。
-// Fitbit 側だけ名前が変わると、エラーも出ずにタグが重ならなくなるので、ソースを読んで見張る。
+// Fitbit 側だけ名前が変わると、エラーも出ずにタグが重ならなくなるので、ソースを読んで確かめる。
 // Fitbit の指標の日本語の名前は locales/ja.json の METRIC_* にある（多言語対応の前は metrics.go の Title だった）。
 func TestFitbitTagsExistInFitbitPlugin(t *testing.T) {
 	fitbitNames := fitbitMetricNames(t)

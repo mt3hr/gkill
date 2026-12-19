@@ -8,7 +8,7 @@ import (
 )
 
 // TestMain は OS の言語を日本語に固定してから走らせる。
-// CI の LANG=C.UTF-8 では英語になり、既定の言語（config.json の language が無いとき）の出力が変わるため。
+// CI の LANG=C.UTF-8 では英語になり、デフォルトの言語（config.json の language が無いとき）の出力が変わるため。
 func TestMain(m *testing.M) {
 	sdk.SetOSLanguageForTesting("ja")
 	os.Exit(m.Run())

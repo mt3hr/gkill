@@ -11,7 +11,7 @@ import type { RepStructElementData } from '@/classes/datas/config/rep-struct-ele
 import { GkillAPI } from '@/classes/api/gkill-api'
 
 // rep_name を持たない異常ノード(REP_TYPE_STRUCT の内容が REP_STRUCT キーへ
-// 保存されていた実DBの実例)。ここで throw すると設定読み込みが丸ごと死ぬ
+// 保存されていた実DBの実例)。ここで throw すると設定の読み込み全体が失敗する
 function foreign_rep_type_node(name: string): RepStructElementData {
     return {
         name,
@@ -79,7 +79,7 @@ describe('append_not_found_reps', () => {
         expect(rep_names_in(config)).toEqual(['kmemo_laptop_2024', 'urlog_laptop_2024'])
     })
 
-    test('rep_name を持たない異常ノードが混ざっていても追加処理は落ちない', async () => {
+    test('rep_name を持たない異常ノードが混ざっていても追加処理は例外にならない', async () => {
         const config = new ApplicationConfig()
         config.rep_struct.children = [
             foreign_rep_type_node('Box'),

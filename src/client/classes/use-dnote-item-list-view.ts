@@ -96,8 +96,8 @@ export function useDnoteItemListView(options: {
 
     // ── Event relay objects ──
     // 手書きで17個並べていた頃は requested_reload_kyou / requested_reload_list /
-    // requested_update_check_kyous を落としていた。
-    // 自分ではフォーカスを発火しない中間層なので dialog 版（focus系込み）を使う
+    // requested_update_check_kyous を渡し忘れていた。
+    // 自分ではフォーカスを発火しない中間層なので dialog 用（focus系を含む）を使う
     const crudRelayHandlers = build_kyou_dialog_relay(emits, {
         // クリックはフォーカス移動も伴う
         'clicked_kyou': (kyou: Kyou) => { emits('focused_kyou', kyou); emits('clicked_kyou', kyou) },

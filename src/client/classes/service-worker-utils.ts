@@ -35,7 +35,7 @@ export async function is_successful_gkill_response(response: Response): Promise<
  * 本文のパースは1回だけにすること。以前は is_successful_gkill_response を呼んだうえで
  * もう一度 clone().json() していたため、SWでキャッシュする1行ごとの応答
  * (get_kyou / get_kmemo / get_tags_by_id ...) が SW内で2回 + ページで1回の計3回パースされていた。
- * 一覧のスクロールでは行数ぶん飛ぶので、SWスレッドの占有としてそのまま体感に出る。
+ * 一覧のスクロールでは行数ぶん送られるので、SWスレッドの占有としてそのまま体感に出る。
  */
 export async function should_cache_response(response: Response, check_histories: boolean): Promise<boolean> {
   if (!response.ok) return false
@@ -60,7 +60,7 @@ export async function should_cache_response(response: Response, check_histories:
 
 /**
  * M-9: リクエストのセッションと現在のセッションが一致するときだけキャッシュしてよいか。
- * アカウント切替後に、旧セッションで発行された飛行中の応答が put で入り直して
+ * アカウント切替後に、旧セッションで発行された応答待ちだったリクエストの結果が put で入り直して
  * 新しい利用者へ配られるのを防ぐ。
  * 現在のセッションが判定できない環境（cookieStore 非対応 = Firefox 等）や、
  * ボディにセッションが無いときは判定できないので従来どおりキャッシュする（フォールバック）。

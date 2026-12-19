@@ -17,7 +17,7 @@ export function useRykvDialogHost(options: {
             // クリックはフォーカス移動も伴う
             'clicked_kyou': (kyou: Kyou) => { emits('focused_kyou', kyou); emits('clicked_kyou', kyou) },
         }),
-        // closed はダイアログ固有なので共通束には含まれない
+        // closed はダイアログ固有なので共通のハンドラ一式には含まれない
         'closed': (value: string) => emits('closed', value),
     }
 

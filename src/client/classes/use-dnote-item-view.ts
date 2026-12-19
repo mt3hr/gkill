@@ -80,7 +80,7 @@ export function useDnoteItemView(options: {
 
     // ── DnD ──
     // ドラッグ&ドロップでの並べ替えはPCでのみ有効にする。
-    // タッチ端末では draggable を立てても掴めないうえ、
+    // タッチ端末では draggable を付けてもドラッグできないうえ、
     // 立てたままだとスクロールやロングプレスと競合する。
     // 判定は useDeviceKind の is_pc（"タッチできるか"ではない）。
     // 同じ形が use-foldable-struct.ts / use-mi-kyou-view.ts / use-mi-re-kyou-view.ts にある
@@ -106,7 +106,7 @@ export function useDnoteItemView(options: {
         if (e.dataTransfer) e.dataTransfer.dropEffect = "move"
         e.preventDefault()
         e.stopPropagation()
-        // 挿入位置の線（drop と同じ判定。掴んでいる項目そのものには出さない）
+        // 挿入位置の線（drop と同じ判定。ドラッグ中の項目そのものには出さない）
         const el = e.currentTarget
         if (!(el instanceof HTMLElement) || !has_drag_type(e, "gkill_dnote_item_id") || is_inside_drag_source(el)) return
         show_drop_indicator(el, decide_drop_position(el.getBoundingClientRect(), e.clientY, false))
@@ -171,9 +171,9 @@ export function useDnoteItemView(options: {
 
     // ── CRUD relay handlers ──
     // 手書きで並べていた頃は requested_reload_kyou / requested_reload_list /
-    // requested_update_check_kyous の3つを落としており、
+    // requested_update_check_kyous の3つを渡し忘れており、
     // KyouListViewDialogの中でタグを足してもDnoteにも上のページにも伝わらなかった。
-    // 自分ではフォーカスを発火しない中間層なので dialog 版（focus系込み）を使う
+    // 自分ではフォーカスを発火しない中間層なので dialog 用（focus系を含む）を使う
     const kyouListViewDialogHandlers = build_kyou_dialog_relay(emits, {
         // クリックはフォーカス移動も伴う
         'clicked_kyou': (kyou: Kyou) => { emits('focused_kyou', kyou); emits('clicked_kyou', kyou) },

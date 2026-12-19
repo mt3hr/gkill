@@ -1,9 +1,9 @@
-// 編集前に読む: .claude/skills/gkill-client-tags/SKILL.md（この領域の不変条件の正本）
+// 編集前に読む: .claude/skills/gkill-client-tags/SKILL.md（この領域で必ず守る条件の定義元）
 'use strict'
 
 // add_tag（tx なら commit_tx）の完了前に registered_kyou を emit してはいけない理由:
 // documents/adr/0403-add-tag-before-registered-kyou.md
-// 複数書き込みの操作を tx_id で束ねて commit_tx で確定する理由と却下案:
+// 複数書き込みの操作を tx_id でまとめて commit_tx で確定する理由と却下案:
 // documents/adr/0410-bundle-multi-write-operations-in-tx.md
 
 import type { GkillAPI } from '@/classes/api/gkill-api'
@@ -20,13 +20,13 @@ import { i18n } from '@/i18n'
  * Kyouに紐づくタグの追加・論理削除。
  *
  * 同じ処理が add-tag-view / KFTL / 12本のコンテキストメニュー / 削除確認ビューへ
- * 手書きで複製されていたので、ここ1つに寄せる。
+ * 同じ処理がコピーされていたので、ここ1つにまとめる。
  *
  * **Kyou 本体と一緒に保存する画面（追加7・編集10・ReKyou 作成）は `tx_id` を渡す。**
- * tx 中のタグは一時リポジトリにしか無いので `add_tag` / `update_tag` は応答に実体を
+ * tx 中のタグは一時リポジトリにしか無いので `add_tag` / `update_tag` は応答にタグの中身を
  * 載せられない（`handle_add_tag.go` の doc コメント）。サーバは渡した内容をそのまま書くので、
  * ここではクライアントで組み立てた Tag を `added_tags` / `removed_tags` に積み、
- * 呼び出し元は commit_tx が通ってから `registered_tag` / `deleted_tag` を上げる。
+ * 呼び出し元は commit_tx が通ってから `registered_tag` / `deleted_tag` を emit する。
  * commit_tx は1つの SQLite トランザクション（`dao/reps/commit_tx.go`）なので、
  * 本体とタグは「全部書くか、何も書かないか」になる。
  * タグだけを足す単発の操作（コンテキストメニュー等）は `tx_id` 無しで従来どおり直接書く。
@@ -35,7 +35,7 @@ import { i18n } from '@/i18n'
 /**
  * タグ名の区切りとして受け付ける文字。読点「、」・半角「,」・全角「，」。
  * サーバのメモ帳のタグ行（`kftl_tag_statement_line.go`）も「、」と「,」で区切るので、
- * 英語などの利用者が「,」で書いても同じに分かれる。KFTLのタグ接頭辞「。」(句点)とは別物。
+ * 英語などの利用者が「,」で書いても同じに分かれる。KFTLのタグプレフィックス「。」(句点)とは別物。
  * 中国語の「、」は日本語と同じ文字（U+3001）。
  */
 export const tag_name_separators: ReadonlyArray<string> = ["、", ",", "，"]
@@ -75,7 +75,7 @@ export interface ApplyTagChangesResult {
  *
  * trim・空除去・重複除去（大小無視）まで行う。
  * サーバの重複チェックはタグIDだけを見る（`usecase/tag.go`）ので、
- * 同じ名前を2回書けば2件できてしまう。落とすのはクライアントの責任。
+ * 同じ名前を2回書けば2件できてしまう。重複を取り除くのはクライアントの責任。
  */
 export function parse_tag_names(text: string): Array<string> {
     const parsed = new Array<string>()
@@ -166,7 +166,7 @@ export async function add_tags_to_target(
 
 /**
  * 付けたタグ名をタグ履歴（前回のタグ・履歴チップ）へ積む。
- * tx で束ねた画面は commit_tx が通ってから呼ぶこと（積んでから失敗すると履歴だけが動く）。
+ * tx でまとめた画面は commit_tx が通ってから呼ぶこと（先に履歴へ追加してから失敗すると履歴だけが動く）。
  */
 export function record_added_tag_history(gkill_api: GkillAPI, tag_names: Array<string>): void {
     if (tag_names.length === 0) {
@@ -180,7 +180,7 @@ export function record_added_tag_history(gkill_api: GkillAPI, tag_names: Array<s
 /**
  * 付いているタグを論理削除する。
  *
- * gkillのリポジトリは追記のみなので、削除は `is_deleted = true` の版を足すこと
+ * gkillのリポジトリは追記のみなので、削除は `is_deleted = true` のバージョンを足すこと
  * （`use-confirm-delete-tag-view.ts` と同じ）。
  * 呼び出し元は返った `removed_tags` を `deleted_tag` として emit すること。
  */
@@ -220,7 +220,7 @@ export async function remove_attached_tags(
         if (res.messages && res.messages.length !== 0) {
             result.messages.push(...res.messages)
         }
-        // tx 中の updated_tag は実リポジトリを読み直した**古い版**なので、送った Tag をそのまま積む
+        // tx 中の updated_tag は実リポジトリを読み直した**古いバージョン**なので、送った Tag をそのまま履歴へ追加する
         result.removed_tags.push(tx_id ? updated_tag : res.updated_tag)
     }
     return result

@@ -55,9 +55,9 @@ export function useMiFindQueryEditorView(options: {
     watch(() => inited.value, (new_value: boolean, old_value: boolean) => {
         if (old_value !== new_value && new_value) {
             // 初期値の規則: 値がセットされていれば(query_idが空でなければ)それを優先し、
-            // 無ければApplicationConfig既定(mi用)を適用する。
-            // 以前はgenerate_query()(=まだ空の子UIの写し)を既定にしていたため、
-            // 新規作成時にApplicationConfig既定がrepsしか効かなかった
+            // 無ければApplicationConfigデフォルト(mi用)を適用する。
+            // 以前はgenerate_query()(=まだ空の子UIのコピー)をデフォルトにしていたため、
+            // 新規作成時にApplicationConfigデフォルトがrepsしか適用されなかった
             default_query.value = get_default_query()
             nextTick(() => {
                 if (props.find_kyou_query.query_id === "") {
@@ -82,7 +82,7 @@ export function useMiFindQueryEditorView(options: {
     function get_default_query(): FindKyouQuery {
         const q = FindKyouQuery.generate_default_query_for_mi(props.application_config)
         q.query_id = props.gkill_api.generate_uuid()
-        // mi_board_name はコンストラクタ既定の null（=「すべて」）のまま。番兵文字列は表示層専用
+        // mi_board_name はコンストラクタデフォルトの null（=「すべて」）のまま。判定用の特別な文字列は表示層専用
         q.rep_types = ["mi"]
         return q
     }
@@ -93,7 +93,7 @@ export function useMiFindQueryEditorView(options: {
             find_query.query_id = query_id
         }
         find_query.for_mi = true
-        // このエディタに板選択UIは無いので常に「すべて」（=null）
+        // このエディタにボード選択UIは無いので常に「すべて」（=null）
         find_query.mi_board_name = null
         find_query.reps = get_default_query().reps
         find_query.rep_types = ["mi"]
@@ -143,7 +143,7 @@ export function useMiFindQueryEditorView(options: {
         }
 
         // 状況(TimeIs)・時間帯・場所はこのエディタから外したので、
-        // それらのフィールドは FindKyouQuery の既定値（すべてOFF）のままにする
+        // それらのフィールドは FindKyouQuery のデフォルト値（すべてOFF）のままにする
 
         find_query.apply_hide_tags(props.application_config)
 

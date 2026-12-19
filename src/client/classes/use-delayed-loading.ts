@@ -5,7 +5,7 @@ import { getCurrentScope, onScopeDispose, ref, watch, type ComputedRef, type Ref
 /**
  * 読み込み中表示を出すまでの待ち時間(ms)。
  *
- * Kyouはどの種別でも表示のたびにAPIを1回叩くので、一覧では数十行が同時に読み込み中になる。
+ * Kyouはどの種別でも表示のたびにAPIを1回呼び出すので、一覧では数十行が同時に読み込み中になる。
  * ローカルサーバだと数十msで返るため、待たずに出すとスクロールのたびにスピナーが一斉に明滅する。
  * この時間を超えたときだけ出すことで、速く終わる読み込みは従来どおり何も出さずに済ませる。
  */
@@ -31,7 +31,7 @@ export function useDelayedLoading(
         }
     }
 
-    // immediate: trueで初期状態も拾う
+    // immediate: trueで初期状態も対象にする
     watch(is_loading, (loading) => {
         clear_timer()
         if (!loading) {

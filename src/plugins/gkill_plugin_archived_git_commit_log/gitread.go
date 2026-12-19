@@ -19,11 +19,11 @@ import (
 
 // zip の中の .git は go-git で直接は開けない。
 // packfile の読み取りに ReadAt / Seek が要り、archive/zip のエントリはストリームでしか読めないため。
-// そこで .git 配下のエントリを go-billy の memfs へ流し込み、それを go-git のストレージにする。
+// そこで .git 配下のエントリを go-billy の memfs へ書き込み、それを go-git のストレージにする。
 // ディスクには何も書かない。実データの .git は大きくても数MBなので、メモリで足りる。
 //
-// 一時ディレクトリへ展開して git.PlainOpen する案は、派生キャッシュが zip と二重にディスクを
-// 食う（本体の zip_cache と同じ問題）ので採らない。
+// 一時ディレクトリへ展開して git.PlainOpen する案は、派生キャッシュが zip と二重にディスク容量を
+// 使う（本体の zip_cache と同じ問題）ので採らない。
 
 // errGitDirTooLarge は .git の合計サイズが上限を超えたことを表す。
 var errGitDirTooLarge = errors.New("git directory is too large")
@@ -103,7 +103,7 @@ func copyEntryToFS(fs billy.Filesystem, rel string, entry sdk.SourceEntry) error
 // 列の取り方は native の git rep（git_commit_log_repository_local_dir_impl.go）と同じ:
 // 時刻はコミッタ日時、利用者名は author 名、メッセージは trim しない、
 // 行数は StatsContext の合計（root commit は空ツリーとの差、merge は親1との差）。
-// native は行数集計の失敗で検索全体を落とすが、ここは常駐ビルダなので
+// native は行数集計の失敗で検索全体を失敗させるが、ここは常駐ビルダなので
 // そのコミットだけ行数 0 で記録し、理由を残す。
 func recordOf(ctx context.Context, commit *object.Commit) commitRecord {
 	_, offset := commit.Committer.When.Zone()

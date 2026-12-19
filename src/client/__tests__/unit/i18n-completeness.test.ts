@@ -28,7 +28,7 @@ describe('i18n locale completeness', () => {
   })
 
   // 逆方向。ja から消したキーが他の言語に残ると、verify_docs のキー数一致でしか気付けない
-  // （47f0a921 のヒント文削除のように、7言語から1つずつ消す作業で1言語だけ抜け落ちる）。
+  // （47f0a921 のヒント文削除のように、7言語から1つずつ消す作業で1言語だけ消し忘れる）。
   test.each(['en', 'zh', 'ko', 'es', 'fr', 'de'])('%s has no extra keys beyond ja', (locale) => {
     const jaKeySet = new Set(jaKeys)
     const extra = Object.keys(locales[locale]).filter(k => !jaKeySet.has(k))

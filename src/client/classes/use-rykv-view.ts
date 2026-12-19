@@ -10,14 +10,14 @@ import type { ComponentRef } from '@/classes/component-ref'
 import { build_rykv_columns_forward_relay } from '@/pages/views/rykv-columns-view-emits'
 
 /**
- * 普段使う rykv 画面のラッパ。
+ * 普段使う rykv 画面の外側のビュー。
  *
- * **列の機構は持たない**（`use-rykv-columns.ts`）。ここが持つのは
+ * **列の処理は持たない**（`use-rykv-columns.ts`）。ここが持つのは
  * 「編集できる rykv にだけあるもの」—— アプリバーの画面切替メニュー、
- * 編集系のダイアログ群、FAB、ヘルプ。HTML 出力のラッパ（`exported-rykv-view.vue`）は
- * これらを1つも持たないので、同じ列の子を別のラッパがホストする形にしてある。
+ * 編集系のダイアログ群、FAB、ヘルプ。HTML 出力の外側のビュー（`exported-rykv-view.vue`）は
+ * これらを1つも持たないので、同じ列の子を別の外側のビューがホストする形にしてある。
  *
- * 以前は列の機構とこれらが1つのビューに同居し、`is_readonly` の分岐が
+ * 以前は列の処理とこれらが1つのビューに同居し、`is_readonly` の分岐が
  * テンプレートに散っていた（約26箇所）。分岐ではなくホストする側を変えることで、
  * 「出力では出ないもの」はそもそも描かれない。
  */
@@ -116,9 +116,9 @@ export function useRykvView(options: {
     }
 
     // ── Event relay objects ──
-    // 列が上げてくる CRUD をページへ素通しする束。**名前の網羅は型で縛られている**
-    // （`rykv-columns-view-emits.ts`）。手書きで並べると1件落ちても型では落ちず、
-    // 「編集したのにタグツリーが更新されない」のような形で静かに壊れる
+    // 列が emit する CRUD をページへそのまま渡すハンドラ一式。**名前に漏れが無いことは型で確かめている**
+    // （`rykv-columns-view-emits.ts`）。手書きで並べると1件抜けても型エラーにならず、
+    // 「編集したのにタグツリーが更新されない」のような、エラーの出ない不具合になる
     const columnsForwardHandlers = build_rykv_columns_forward_relay(emits)
 
     // ── Return ──

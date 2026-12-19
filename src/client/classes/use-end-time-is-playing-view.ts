@@ -121,7 +121,7 @@ export function useEndTimeIsPlayingView(options: {
             }
 
             // 更新がなかったらエラーメッセージを出力する
-            // 終了日時の条件は || をまとめて括る。括らないと (title && start) || (終了未入力) になり、
+            // 終了日時の条件は || をまとめて括弧で囲む。囲まないと (title && start) || (終了未入力) になり、
             // 終了日時を消しただけで「更新なし」になってしまう（use-edit-time-is-view.ts と同じ形にする）
             if (timeis.title === timeis_title.value &&
                 (moment(timeis.start_time).toDate().getTime() === moment(timeis_start_date_string.value + " " + timeis_start_time_string.value).toDate().getTime()) &&
@@ -149,7 +149,7 @@ export function useEndTimeIsPlayingView(options: {
             updated_timeis.update_time = new Date(Date.now())
             updated_timeis.update_user = props.application_config.user_id
 
-            // 更新リクエストを飛ばす
+            // 更新リクエストを送る
             await delete_gkill_kyou_cache(updated_timeis.id)
             const req = new UpdateTimeisRequest()
             req.timeis = updated_timeis

@@ -3,7 +3,7 @@
 import type { GkillError } from "@/classes/api/gkill-error"
 import type { GkillMessage } from "@/classes/api/gkill-message"
 
-// 板はフォルダ分けも表示名編集もしないので、説明の編集と並べ替えと削除の4項目だけ
+// ボードはフォルダ分けも表示名編集もしないので、説明の編集と並べ替えと削除の4項目だけ
 export interface MiBoardStructContextMenuEmits {
     (e: 'received_messages', message: Array<GkillMessage>): void
     (e: 'received_errors', errors: Array<GkillError>): void

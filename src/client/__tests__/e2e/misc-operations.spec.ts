@@ -63,7 +63,7 @@ test.describe('Misc Operations', () => {
   // 項番153: 無効Mi共有リンクでエラーメッセージ表示
   test('invalid shared mi link shows error message', async ({ page }) => {
     // クエリの名前は **share_id**。`id` だと /shared_mi のリダイレクト元
-    // (old-shared-mi-page.vue) が share_id を読めず、以前は setup ごと落ちて真っ白になっていた
+    // (old-shared-mi-page.vue) が share_id を読めず、以前は setup ごと失敗して真っ白になっていた
     await page.goto('/shared_mi?share_id=invalid_nonexistent_id', { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('#app', { timeout: 15000 })
 
@@ -72,9 +72,9 @@ test.describe('Misc Operations', () => {
 
     // 存在しない共有IDなので handle_get_shared_kyous がエラーを返し、
     // 画面右上のフィード（gkill-message-feed-view.vue）が role="alert" の v-alert で見せる。
-    // 「画面が描けた」だけの確認だと、黙って空のページが出ていても緑になる
+    // 「画面が描けた」だけの確認だと、エラーを出さずに空のページが出ていても成功してしまう
     // `[role="alert"]` だけだと Vuetify が入力欄ごとに置く `v-input__details`
-    // （常に存在して不可視）を掴んでしまう。`.v-alert` まで絞る
+    // （常に存在して不可視）を選んでしまう。`.v-alert` まで絞る
     await expect(page.locator('.v-alert[role="alert"]').first(), '無効な共有リンクでエラーが出ない')
       .toBeVisible({ timeout: 30000 })
   })

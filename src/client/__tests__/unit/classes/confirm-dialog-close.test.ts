@@ -99,7 +99,7 @@ function build(spec: CaseSpec, api_impl: () => Promise<unknown>) {
   const api = {
     [spec.api_name]: vi.fn(api_impl),
     generate_uuid: vi.fn(() => 'mock-uuid'),
-    // リポスト作成は本体とタグを tx で束ねて commit_tx で確定し、commit 後に get_kyou で引き直す（ADR-0410）
+    // リポスト作成は本体とタグを tx でまとめて commit_tx で確定し、commit 後に get_kyou で取得し直す（ADR-0410）
     commit_tx: vi.fn(async () => ok_response),
     discard_tx: vi.fn(async () => ok_response),
     get_kyou: vi.fn(async () => ({ ...ok_response, kyou_histories: [make_kyou_stub()] })),
@@ -132,7 +132,7 @@ describe('確認ダイアログは操作が終わったら必ず閉じる', () =
       expect(emitted(emits, 'requested_close_dialog')).toHaveLength(1)
     })
 
-    // サーバ側の処理は既に走っているので、閉じずに残るとユーザからは操作が効かなく見える
+    // サーバ側の処理は既に実行されているので、閉じずに残るとユーザからは操作が効かなく見える
     it(`${spec.name}: 例外が飛んでもエラーを出したうえで閉じる`, async () => {
       const { view, emits } = build(spec, async () => { throw new Error('boom') })
 
@@ -162,7 +162,7 @@ describe('確認ダイアログは操作が終わったら必ず閉じる', () =
   }
 
   // 他のadd系と同じく、作ったリポストが一覧に出るようにする。
-  // 一覧へは registered_kyou 由来の局所挿入で載るので、全体の引き直しは要求しない
+  // 一覧へは registered_kyou を使ってその場で差し込まれるので、全体の再取得は要求しない
   it('リポスト作成は registered_kyou だけを上げる', async () => {
     const spec = cases[3]
     const { view, emits } = build(spec, async () => ({ ...ok_response, ...spec.response_extra }))
@@ -170,11 +170,11 @@ describe('確認ダイアログは操作が終わったら必ず閉じる', () =
     await (view.rekyou as () => Promise<void>)()
 
     expect(emitted(emits, 'registered_kyou')).toHaveLength(1)
-    expect(emitted(emits, 'requested_reload_list'), '局所挿入できるのに全列の引き直しまで要求している').toHaveLength(0)
+    expect(emitted(emits, 'requested_reload_list'), 'その場で差し込めるのに全列の再取得まで要求している').toHaveLength(0)
   })
 
-  // Kyouが引けないと局所挿入できないので、そのときだけ従来の引き直しへ落とす
-  it('リポスト作成でKyouが返らなかったら requested_reload_list へ落とす', async () => {
+  // Kyouが取得できないとその場で差し込めないので、そのときだけ従来の再取得に切り替える
+  it('リポスト作成でKyouが返らなかったら requested_reload_list を代わりに出す', async () => {
     const spec = cases[3]
     const { view, emits, api } = build(spec, async () => ({ ...ok_response }))
     api.get_kyou.mockResolvedValue({ ...ok_response, kyou_histories: [] })

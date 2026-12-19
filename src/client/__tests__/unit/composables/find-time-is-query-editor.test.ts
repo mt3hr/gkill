@@ -2,11 +2,11 @@
  * playing検索（実行中TimeIs）のカスタム検索条件エディタの検証。
  *
  * このエディタ（use-find-time-is-query-editor-view）が書き込むフィールドと、
- * 適用側（generate-playing-timeis-query）がカスタム条件から拾うフィールドは
+ * 適用側（generate-playing-timeis-query）がカスタム条件から取り込むフィールドは
  * 1:1でなければならない。
- *   - エディタ側だけ増える → 「設定したのに検索に効かない」フィールドが生まれる
- *   - 適用側だけ増える     → 保存JSONに残った古い値が黙って復活する
- * 期待集合をこのファイルで宣言し、両側から突き合わせて固定する。
+ *   - エディタ側だけ増える → 「設定したのに検索に反映されない」フィールドができる
+ *   - 適用側だけ増える     → 保存JSONに残った古い値が知らないうちに復活する
+ * 期待集合をこのファイルで宣言し、両側と比較して固定する。
  */
 import { describe, expect, test, vi } from 'vitest'
 
@@ -29,7 +29,7 @@ import type { FindTimeIsQueryEditorViewEmits } from '@/pages/views/find-time-is-
 
 // ── 両側で共有する期待集合 ──
 
-// generate-playing-timeis-query.ts がカスタム条件から拾う（コピーする）フィールド。
+// generate-playing-timeis-query.ts がカスタム条件から取り込む（コピーする）フィールド。
 // エディタが書けるのはこの6つだけ
 const copied_fields = ['keywords', 'not_words', 'tags', 'tags_and', 'words', 'words_and']
 
@@ -40,7 +40,7 @@ const editor_fixed_fields = ['hide_tags', 'rep_types']
 // reps は「エディタから記録保管場所が消えた」ため明示的に切られる（null）
 const applier_owned_fields = ['hide_tags', 'playing_time', 'rep_types', 'reps']
 
-// ── 小道具 ──
+// ── 補助関数 ──
 
 // ApplicationConfig の実物は循環importを引き込むので、触るフィールドだけの構造フェイクを使う
 function make_fake_application_config(): Record<string, unknown> {
@@ -83,8 +83,8 @@ function create_view(application_config?: Record<string, unknown>) {
     return { config, props, view, emitted }
 }
 
-// 子コンポーネント（keyword-query / tag-query）の defineExpose 相当を差し込む。
-// エディタが「子から読んで書く」経路を全部通すため、既定と違う値にしておく
+// 子コンポーネント（keyword-query / tag-query）の defineExpose 相当を用意する。
+// エディタが「子から読んで書く」経路を全部通すため、デフォルトと違う値にしておく
 function attach_child_stubs(view: ReturnType<typeof useFindTimeIsQueryEditorView>): void {
     const keyword_ref = view.keyword_query as unknown as Ref<unknown>
     keyword_ref.value = {
@@ -128,21 +128,21 @@ describe('エディタが書き込むフィールド集合', () => {
 
     test('記録タイプは子UIの有無によらず timeis 固定', () => {
         const { view } = create_view()
-        // 子がまだ生えていない（loading中の）状態でも記録タイプは立つ
+        // 子がまだ作られていない（loading中の）状態でも記録タイプは立つ
         expect(view.generate_query().rep_types).toEqual(['timeis'])
 
         attach_child_stubs(view)
         expect(view.generate_query().rep_types).toEqual(['timeis'])
     })
 
-    test('query_id を渡したときだけ採番し、渡さなければ空のまま', () => {
+    test('query_id を渡したときだけ ID を発行し、渡さなければ空のまま', () => {
         const { view } = create_view()
         expect(view.generate_query().query_id).toBe('')
         expect(view.generate_query('q-1').query_id).toBe('q-1')
     })
 })
 
-describe('適用側が拾うフィールド集合', () => {
+describe('適用側が取り込むフィールド集合', () => {
     test('generate_playing_timeis_query はコピー対象6フィールドしか保存条件から採らない', () => {
         const config = make_fake_application_config()
 
@@ -167,7 +167,7 @@ describe('適用側が拾うフィールド集合', () => {
         saved.map_longitude = 139.74
         saved.map_radius = 500
         saved.period_of_time_week_of_days = [1, 2]
-        saved.mi_board_name = '板A'
+        saved.mi_board_name = 'ボードA'
         saved.is_image_only = true
         config.playing_timeis_json_data = { playing_timeis_find_kyou_query: JSON.parse(JSON.stringify(saved)) }
 
@@ -178,7 +178,7 @@ describe('適用側が拾うフィールド集合', () => {
             'コピー対象が増減している。use-find-time-is-query-editor-view の編集面と必ず両方そろえること',
         ).toEqual([...copied_fields, ...applier_owned_fields].sort())
 
-        // 拾ったものは中身も保存値どおり（words/not_words は keywords からの導出）
+        // 取り込んだものは中身も保存値どおり（words/not_words は keywords からの導出）
         expect(applied.keywords).toBe('写真 -除外')
         expect(applied.words).toEqual(['写真'])
         expect(applied.not_words).toEqual(['除外'])
@@ -186,14 +186,14 @@ describe('適用側が拾うフィールド集合', () => {
         expect(applied.tags).toEqual(['旅行'])
         expect(applied.tags_and).toBe(true)
 
-        // 適用側が握るもの
+        // 適用側が決めるもの
         expect(applied.rep_types).toEqual(['timeis'])
         expect(applied.reps, 'rep名絞り込みを切らないとサーバ側で常に0件になる').toBeNull()
         expect(applied.hide_tags, '非表示タグは保存時のスナップショットではなく現在の設定から').toEqual(['非表示タグ'])
     })
 })
 
-describe('エディタ→保存→適用の往復', () => {
+describe('エディタ→保存→適用の一連の流れ', () => {
     test('エディタで設定した6フィールドが実行中検索まで生き残る', () => {
         const { config, view } = create_view()
         attach_child_stubs(view)
@@ -204,16 +204,16 @@ describe('エディタ→保存→適用の往復', () => {
 
         const applied = generate_playing_timeis_query(config as unknown as ApplicationConfig, new Date(2026, 6, 2, 12, 0))
 
-        expect(applied.keywords, 'キーワードが効いていない').toBe('写真 -除外')
+        expect(applied.keywords, 'キーワードが反映されていない').toBe('写真 -除外')
         expect(applied.words).toEqual(['写真'])
         expect(applied.not_words).toEqual(['除外'])
-        expect(applied.words_and, 'AND検索の指定が効いていない').toBe(true)
-        expect(applied.tags, 'タグ絞り込みが効いていない').toEqual(['旅行'])
+        expect(applied.words_and, 'AND検索の指定が反映されていない').toBe(true)
+        expect(applied.tags, 'タグ絞り込みが反映されていない').toEqual(['旅行'])
         expect(applied.tags_and).toBe(true)
         expect(applied.rep_types).toEqual(['timeis'])
     })
 
-    test('タグ絞り込みOFF（tags=null）も往復で保たれる', () => {
+    test('タグ絞り込みOFF（tags=null）も保存して適用した後まで保たれる', () => {
         const { config, view } = create_view()
         attach_child_stubs(view)
         view.use_tag_filter.value = false
@@ -223,12 +223,12 @@ describe('エディタ→保存→適用の往復', () => {
         config.playing_timeis_json_data = { playing_timeis_find_kyou_query: JSON.parse(JSON.stringify(edited)) }
 
         const applied = generate_playing_timeis_query(config as unknown as ApplicationConfig, new Date(2026, 6, 2, 12, 0))
-        expect(applied.tags, '往復でタグ絞り込みが勝手にONになっている').toBeNull()
+        expect(applied.tags, '保存して適用したらタグ絞り込みが勝手にONになっている').toBeNull()
     })
 })
 
 describe('タグ絞り込みトグル', () => {
-    test('既定はOFF（コンストラクタ既定の tags=[] を保存してしまわない）', () => {
+    test('デフォルトはOFF（コンストラクタのデフォルト値の tags=[] を保存してしまわない）', () => {
         const { view } = create_view()
         expect(view.use_tag_filter.value).toBe(false)
     })
@@ -247,7 +247,7 @@ describe('タグ絞り込みトグル', () => {
         q_off.tags = null
         props.find_kyou_query = q_off
         await flush()
-        expect(view.use_tag_filter.value, 'tags=null（未使用）なのにトグルが倒れない').toBe(false)
+        expect(view.use_tag_filter.value, 'tags=null（未使用）なのにトグルが false にならない').toBe(false)
     })
 })
 
@@ -267,22 +267,22 @@ describe('inited の集約', () => {
         await nextTick()
         expect(view.inited.value, '子が揃っても inited が立たない').toBe(true)
 
-        // loading 解除と '@inited' は inited の watcher → nextTick 2段で走る
+        // loading 解除と '@inited' は inited の watcher → nextTick 2回の順に実行される
         await flush()
         expect(view.loading.value, 'inited が立ったのに loading が晴れない（保存ボタンが出ない）').toBe(false)
         expect(emitted, "inited が立ったのに '@inited' を emit していない").toContain('inited')
     })
 
-    test('未セット（query_idが空）なら既定条件を適用し、タグ絞り込みはOFFになる', async () => {
+    test('未セット（query_idが空）ならデフォルト条件を適用し、タグ絞り込みはOFFになる', async () => {
         const { view } = create_view()
         await nextTick()
 
         view.onInitedTag()
         await flush()
 
-        expect(view.query.value.query_id, '既定条件にはIDを採番する').toBe('generated-uuid')
+        expect(view.query.value.query_id, 'デフォルト条件にはIDを発行する').toBe('generated-uuid')
         expect(view.query.value.tags, '未設定時のplaying検索と同じくタグフィルタ未使用').toBeNull()
-        expect(view.query.value.reps, '既定は全rep').toEqual(['timeis_dev_202601'])
+        expect(view.query.value.reps, 'デフォルトは全rep').toEqual(['timeis_dev_202601'])
         expect(view.use_tag_filter.value).toBe(false)
     })
 
@@ -299,7 +299,7 @@ describe('inited の集約', () => {
         await flush()
 
         expect(view.query.value.query_id).toBe('stored-id')
-        expect(view.query.value.keywords, '保存済みの条件が既定で潰されている').toBe('保存済みの条件')
+        expect(view.query.value.keywords, '保存済みの条件がデフォルトで上書きされている').toBe('保存済みの条件')
         expect(view.use_tag_filter.value).toBe(true)
     })
 })

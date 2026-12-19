@@ -7,7 +7,7 @@ import (
 )
 
 func TestRenderMessageHTMLEscapes(t *testing.T) {
-	// ツールの要約には生のシェルとJS、変更ファイルのパスには記号が普通に入る。
+	// ツールの要約には加工していないシェルとJS、変更ファイルのパスには記号が普通に入る。
 	// 補間する文字列は全部エスケープすること。
 	built := message{
 		Role:    roleHuman,
@@ -147,7 +147,7 @@ func TestRenderAssistantFoldsToolsAndSubAgent(t *testing.T) {
 }
 
 func TestRenderAssistantShowsFinalAnswerAndFoldsProcess(t *testing.T) {
-	// 返事は最終回答と質問を本文にし、途中報告・思考・ツールは「作業の経過」1つに畳む。
+	// 返事は最終回答と質問を本文にし、途中報告・思考・ツールは「作業の経過」1つにまとめる。
 	// rykv は一覧の行にこのHTMLをそのまま描くので、経過を開いたままだと会話が読めない。
 	built := message{
 		Role: roleAssistant,
@@ -204,7 +204,7 @@ func TestRenderQuestionRestatedByFinalAnswerIsShownOnce(t *testing.T) {
 }
 
 func TestRenderAssistantWithoutFinalAnswerUsesLastMessage(t *testing.T) {
-	// 作業中に人間が割り込んだ区切りや、phase を持たない古い版には最終回答が無い。最後の発言を本文にする
+	// 作業中に人間が割り込んだ区切りや、phase を持たない古いバージョンには最終回答が無い。最後の発言を本文にする
 	built := message{
 		Role: roleAssistant,
 		Items: []turnItem{
@@ -237,7 +237,7 @@ func TestRenderHumanQuestionReplyAndBrowserContext(t *testing.T) {
 	bodyAt := strings.Index(html, "暗い配色で")
 	browserAt := strings.Index(html, "🌐 ブラウザのコンテキスト")
 	if browserAt < 0 || browserAt < bodyAt {
-		t.Error("ブラウザの前置きが本文の後ろに畳まれていない")
+		t.Error("ブラウザの前置きが本文の後ろにまとめられていない")
 	}
 	if strings.Contains(html, "IDEのコンテキスト") {
 		t.Error("IDEの前置きが無いのに IDE の折りたたみを出している")

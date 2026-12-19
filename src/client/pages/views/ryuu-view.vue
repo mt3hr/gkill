@@ -126,15 +126,15 @@ const {
 }
 
 /* 編集時(ダイアログ表示)は横スクロールを外側1本に集約する。
-   App.vue の .gkill-floating-dialog__body .v-card { overflow: auto } が入れ子のv-card全部に効くので、
+   App.vue の .gkill-floating-dialog__body .v-card { overflow: auto } が入れ子のv-card全部に適用されるので、
    400pxの下限(外側)と各アイテム行のカード(内側)で横スクロールバーが二重に出ていた。
    ダイアログ外の経路には rykv-view.vue の .ryuu_view.dummy :deep(.ryuu_views) に同じ手当てがある */
 .ryuu_views.ryuu_editable_mode {
     min-width: 0;
 }
 
-/* hidden で潰すと fit-content 幅の KyouView がクリップされて読めなくなるので visible にし、
-   溢れは1つ外の箱(ryuu-view のv-card)に受けさせる */
+/* hidden にすると fit-content 幅の KyouView がクリップされて読めなくなるので visible にし、
+   はみ出した分は1つ外の要素(ryuu-view のv-card)に受けさせる */
 .ryuu_editable_mode :deep(.related_kyou_list_item) {
     overflow: visible;
     flex: 0 0 auto;
@@ -146,7 +146,7 @@ const {
     min-height: 80px;
 }
 
-/* 編集時(ダイアログ表示)はボタン行をダイアログ下端に張り付ける */
+/* 編集時(ダイアログ表示)はボタン行をダイアログ下端に固定する */
 .ryuu_actions {
     display: block;
     flex: 0 0 auto;

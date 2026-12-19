@@ -12,13 +12,13 @@ const DIALOG_BUTTON = '.gkill-floating-dialog button, .v-dialog button, .v-overl
  *
  * `.v-list-item` だけで探すと rykv サイドバーの記録分類ツリー
  * （「気分」「支出」「タスク」など）に当たってしまう。FABメニューの項目名と
- * 同じ文字列が並んでいるため、`.first()` が常にサイドバー側を掴んでいた。
+ * 同じ文字列が並んでいるため、`.first()` が常にサイドバー側を選んでいた。
  * v-menu は `.v-menu > .v-overlay__content` へ teleport されるので、
  * その配下に限定することでメニューだけを対象にする。
  *
  * **`.v-overlay--active` まで絞ること。** VOverlay は閉じるときコンテンツを
  * v-show + transition で持つので、**leave アニメーション中のメニューが DOM に残る**。
- * 絞らないと `.first()` がその「閉じかけの前のメニュー」を掴み、
+ * 絞らないと `.first()` がその「閉じかけの前のメニュー」を選び、
  * `element is not stable` で待たされたあと detach され、
  * 新しいメニューを二度と見に行かない（実際にこれで多重ダイアログのテストが
  * リトライ頼みになっていた）。`.v-overlay--active` は isActive===true の間だけ付く。
@@ -30,7 +30,7 @@ const CONTEXT_MENU_ITEM = '.v-menu.v-overlay--active .v-list-item, .v-menu.v-ove
  *
  * ダイアログの保存/削除が「実際にサーバへ届いて応答が返った」ことを待つのに使う。
  * `/api/` を丸ごと対象にすると、画面表示のために飛んでいる get_kyous 等の
- * 応答を拾ってしまい、保存が完了する前に次の操作へ進んでリクエストが
+ * 応答を対象にしてしまい、保存が完了する前に次の操作へ進んでリクエストが
  * 中断される（画面遷移でabortされる）。
  */
 function isWriteApiResponse(url: string): boolean {
@@ -66,16 +66,16 @@ async function confirmUnknownTagIfShown(page: Page): Promise<void> {
 }
 
 /**
- * 板ツリーに無い板名を指定して保存しようとすると、保存の前に確認ダイアログが出る
- * （CONFIRM_UNKNOWN_MI_BOARD_MESSAGE =「新しい板です。追加しますか？」）。
- * タグ版（confirmUnknownTagIfShown）と同じで、確定しないと保存リクエストが飛ばない。
+ * ボードツリーに無いボード名を指定して保存しようとすると、保存の前に確認ダイアログが出る
+ * （CONFIRM_UNKNOWN_MI_BOARD_MESSAGE =「新しいボードです。追加しますか？」）。
+ * タグの場合（confirmUnknownTagIfShown）と同じで、確定しないと保存リクエストが飛ばない。
  *
- * createAndSelectMiBoard は毎回新しい板を作るので、Mi / MiReKyou の保存は必ずここを通る。
+ * createAndSelectMiBoard は毎回新しいボードを作るので、Mi / MiReKyou の保存は必ずここを通る。
  */
 async function confirmUnknownMiBoardIfShown(page: Page): Promise<void> {
-  const dialog = page.locator(DIALOG_ROOT).filter({ hasText: '新しい板です' }).first()
+  const dialog = page.locator(DIALOG_ROOT).filter({ hasText: '新しいボードです' }).first()
   await dialog.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {
-    // 既知の板だけなら確認ダイアログは出ない
+    // 既知のボードだけなら確認ダイアログは出ない
   })
   if (await dialog.count() > 0) {
     await dialog.locator('button').filter({ hasText: SAVE_BUTTON }).first().click()
@@ -104,7 +104,7 @@ export async function submitKftlText(
   const { expectSuccess = true } = options
   await page.goto('/kftl', { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('#app', { timeout: 15000 })
-  // メモ帳ダイアログは複数枚開けるので id は一意採番。掴む口は class
+  // メモ帳ダイアログは複数枚開けるので id は1枚ごとに別の値になる。要素の指定には class を使う
   const textarea = page.locator('textarea.kftl_text_area')
   await expect(textarea).toBeVisible({ timeout: 90000 })
   // Wait for the save button to become enabled (application_config loaded)
@@ -151,11 +151,11 @@ async function waitForLoadingOverlayToFinish(page: Page): Promise<void> {
  * 列ビュー(rykv / mi / dashboard)の準備完了を待つ。
  *
  * ページ全体のオーバーレイは初期検索の完了を待たないので、
- * `.v-overlay .v-progress-circular` の `.first()` は列ごとのスピナーを掴む。
- * 列スピナーは1tick遅れて出るため「出る前に toBeHidden が通る」窓があり、
+ * `.v-overlay .v-progress-circular` の `.first()` は列ごとのスピナーを選ぶ。
+ * 列スピナーは1tick遅れて出るため「出る前に toBeHidden が通る」時間があり、
  * オーバーレイだけでは行が出る前に次の操作へ進んでしまう。
  * ビューのルートが出す data-gkill-view-ready なら
- * 「inited かつ 復元中でない かつ 飛行中の検索が0本」を決定論的に待てる。
+ * 「inited かつ 復元中でない かつ 実行中の検索が0本」を確実に待てる。
  */
 export async function waitForColumnViewReady(page: Page): Promise<void> {
   await expect(
@@ -170,7 +170,7 @@ export async function waitForColumnViewReady(page: Page): Promise<void> {
  * **ダイアログは履歴で閉じる**（`closeDialogViaHistory` が `history.back()` を呼ぶ）。
  * 保存ボタンの処理は API の応答を見た時点で返るので、そのあと履歴遷移がまだ飛んでいる。
  * そこへ `page.goto` を重ねるとブラウザが先の遷移を打ち切り、
- * `net::ERR_ABORTED` になる（再試行しても同じ順序をたどるので決定的に落ちる）。
+ * `net::ERR_ABORTED` になる（再試行しても同じ順序をたどるので毎回失敗する）。
  *
  * ここは「閉じていること」を要求するアサーションではない。閉じないまま遷移する使い方も
  * あるので、待ちは時間で打ち切って先へ進む。
@@ -312,7 +312,7 @@ export async function waitForPageText(page: Page, text: string, timeout = 15000)
 /**
  * コンテキストメニュー / FABメニューの項目ラベル。
  *
- * 部分一致にすると別の項目を掴んでしまう組み合わせがあるため、
+ * 部分一致にすると別の項目を選んでしまう組み合わせがあるため、
  * 前後の空白だけ許した完全一致にしてある。
  * 例: 「タグ追加」を `/タグ.*追加/` で探すと、先に並んでいる
  * 「タグ履歴から追加」に当たってしまう。
@@ -370,8 +370,8 @@ export async function openContextMenu(page: Page, selector: string): Promise<voi
 export async function clickContextMenuItem(page: Page, label: RegExp | string): Promise<void> {
   const menuItem = page.locator(CONTEXT_MENU_ITEM).filter({ hasText: label }).first()
   await expect(menuItem).toBeVisible({ timeout: 15000 })
-  // 待ち時間は既定のまま。CONTEXT_MENU_ITEM が `.v-overlay--active` まで絞っているので、
-  // 閉じかけのメニューを掴んで「動いているから押せない」状態にはならない
+  // 待ち時間はデフォルトのまま。CONTEXT_MENU_ITEM が `.v-overlay--active` まで絞っているので、
+  // 閉じかけのメニューを選んで「動いているから押せない」状態にはならない
   await menuItem.click()
 }
 
@@ -382,7 +382,7 @@ export async function clickContextMenuItem(page: Page, label: RegExp | string): 
  * 右クリックを受けてメニューを開くのは種類別の子ビュー（re-kyou-view.vue など）で、
  * 子ビューは読み込みが終わってから描画される（kyou-view.vue の `v-if="cloned_kyou.typed_*"`）。
  * 読み込み中の右クリックはエラーも出さずに捨てられ、メニューは開かない
- * （2026-09-28 のフルランで、検索で絞った直後のリポストの行でそうなって落ちた）。
+ * （2026-09-28 のフルランで、検索で絞った直後のリポストの行でそうなって失敗した）。
  * 読み込み中の表示（.kyou_loading）は遅れて出るので、それが消えるのを待っても確実ではない。
  */
 export async function clickContextMenuItemOn(page: Page, target: Locator, label: RegExp | string): Promise<void> {
@@ -402,25 +402,25 @@ export async function clickContextMenuItemOn(page: Page, target: Locator, label:
  * （タグ追加のように、保存しても開いたままのダイアログがある）。
  * そこで「書き込みAPIの応答が返ってきたこと」を完了の合図にする。
  *
- * **追加/編集画面は本体とタグを tx_id で束ねて commit_tx で確定する**（ADR-0410）。
+ * **追加/編集画面は本体とタグを tx_id でまとめて commit_tx で確定する**（ADR-0410）。
  * 最初の書き込み応答（add_* / update_*）は一時リポジトリに積んだだけで、実 rep へは
  * commit_tx で書かれる。そこで、最初の書き込みリクエストに tx_id が付いていたら
  * commit_tx の応答まで待つ。待たずに画面遷移すると commit が中断され、記録は1件も
- * 書かれない（2026-09-15 に Mi 画面系の E2E がそれで落ちた）。
- * commit_tx の待ち受けはクリックの前に張る —— 応答が先に返ってから張ると永久に待つ。
+ * 書かれない（2026-09-15 に Mi 画面系の E2E がそれで失敗した）。
+ * commit_tx の待ち受けはクリックの前に始める —— 応答が先に返ってから始めると永久に待つ。
  */
 export async function clickDialogButton(page: Page, label: RegExp | string): Promise<void> {
-  // ダイアログは重なって開くことがある。閉じたはずの前のダイアログを掴まないよう、
+  // ダイアログは重なって開くことがある。閉じたはずの前のダイアログを選ばないよう、
   // 表示中のもののうち最前面（DOM上で最後）を対象にする。
   const button = page.locator(DIALOG_BUTTON).filter({ hasText: label }).filter({ visible: true }).last()
   await expect(button).toBeVisible({ timeout: 15000 })
 
   const responsePromise = page.waitForResponse((res) => isWriteApiResponse(res.url()), { timeout: 30000 })
   // tx を使わない保存（テキスト・通知の単独追加など）では commit_tx は飛ばない。
-  // その場合この promise は使わずに捨てるので、タイムアウトの reject を握り潰しておく
+  // その場合この promise は使わずに捨てるので、タイムアウトの reject を無視しておく
   const commitPromise = page.waitForResponse((res) => res.url().includes('/api/commit_tx'), { timeout: 30000 }).catch(() => null)
   await button.click()
-  // 新しいタグ・新しい板を伴う保存では、確定しないとリクエストが飛ばない
+  // 新しいタグ・新しいボードを伴う保存では、確定しないとリクエストが飛ばない
   await confirmUnknownTagIfShown(page)
   await confirmUnknownMiBoardIfShown(page)
   const response = await responsePromise
@@ -430,7 +430,7 @@ export async function clickDialogButton(page: Page, label: RegExp | string): Pro
   //
   // **本文だけを見るのでは足りない。** json() が失敗すると errors が [] になり、
   // 「エラー0件＝成功」と読めてしまう。ステータスを先に確かめておけば、
-  // 本文が読めない失敗が静かに通り抜けることはない。
+  // 本文が読めない失敗を見逃すことはない。
   expect(response.ok(), `${response.url()} が HTTP ${response.status()} を返した`).toBe(true)
   const body = await response.json().catch(() => null)
   const errors = (body as { errors?: unknown[] } | null)?.errors ?? []
@@ -452,9 +452,9 @@ export async function clickDialogButton(page: Page, label: RegExp | string): Pro
  * Confirm a delete dialog by clicking the delete/confirm button.
  *
  * 削除を確定したら確認ダイアログは自動で閉じる。押しただけで先へ進むと、
- * 「サーバ側は消えているのに画面が閉じない」不具合を素通ししてしまう
+ * 「サーバ側は消えているのに画面が閉じない」不具合を見逃してしまう
  * （このあと再読み込みしてから消えたことを見るテストは、閉じなくても通ってしまう）。
- * 重なって開いている他のダイアログを巻き込まないよう、枚数が1枚減ることで見る。
+ * 重なって開いている他のダイアログの影響を受けないよう、枚数が1枚減ることで見る。
  */
 export async function confirmDelete(page: Page): Promise<void> {
   const dialogs = page.locator('.gkill-floating-dialog')
@@ -481,7 +481,7 @@ export async function confirmDelete(page: Page): Promise<void> {
 export async function searchByKeyword(page: Page, keyword: string): Promise<void> {
   const drawer = page.locator('.v-navigation-drawer').first()
   if (!(await drawer.isVisible())) {
-    // モバイル幅などで畳まれている場合はハンバーガーで開く
+    // モバイル幅などで閉じている場合はハンバーガーで開く
     await page.locator('.v-app-bar button, .v-toolbar button').first().click()
     await expect(drawer, 'サイドバーが開かない').toBeVisible({ timeout: 15000 })
   }
@@ -510,8 +510,8 @@ export async function searchByKeyword(page: Page, keyword: string): Promise<void
 /**
  * サイドバーの「検索」ボタンを押して、get_kyous の応答が返るまで待つ。
  *
- * `rykv_hot_reload` は既定 false のため、サイドバーで条件を編集しただけでは
- * 検索は走らない（searchByKeyword の Enter は hot reload ON のときだけ効く）。
+ * `rykv_hot_reload` はデフォルト false のため、サイドバーで条件を編集しただけでは
+ * 検索は走らない（searchByKeyword の Enter は hot reload ON のときだけ有効になる）。
  * フォーカス中の列に条件を確実に適用するテストは、編集後にこれを呼ぶこと。
  */
 export async function clickSidebarSearchButton(page: Page): Promise<void> {
@@ -572,7 +572,7 @@ export async function searchFromSidebar(page: Page): Promise<SidebarSearchResult
  * リポストは元の記録と同じ本文で表示されるので、本文だけでは区別できない。
  * さらにリポストは元の記録を**入れ子で**描画する（re-kyou-view.vue が
  * `<KyouView :show_rep_name="true">` で元Kyouを中に出す）ため、
- * 行そのものを掴んで `click()` すると中心が入れ子側に当たり、
+ * 行そのものを指定して `click()` すると中心が入れ子側に当たり、
  * 元の記録のコンテキストメニューが開いてしまう。
  * （この形でリポストを消したつもりが元記録を消していた。）
  *
@@ -590,31 +590,31 @@ export async function waitForKyouRowByRepName(page: Page, repName: string, timeo
 }
 
 /**
- * Mi の追加/編集ダイアログで、新しい板名を作って選択する。
+ * Mi の追加/編集ダイアログで、新しいボード名を作って選択する。
  *
- * 板名は `<v-select :items="mi_board_names">` で自由入力できない
- * （add-mi-view.vue / edit-mi-view.vue）。新しい板は隣の mdi-plus ボタンが開く
- * 「板名追加」ダイアログ（new-board-name-dialog.vue）で作る。
+ * ボード名は `<v-select :items="mi_board_names">` で自由入力できない
+ * （add-mi-view.vue / edit-mi-view.vue）。新しいボードは隣の mdi-plus ボタンが開く
+ * 「ボード名追加」ダイアログ（new-board-name-dialog.vue）で作る。
  */
 export async function createAndSelectMiBoard(page: Page, dialog: Locator, boardName: string): Promise<void> {
   const addBoardButton = dialog.locator('button:has(.mdi-plus)').first()
-  await expect(addBoardButton, '板名追加ボタン(＋)が見つからない').toBeVisible({ timeout: 15000 })
+  await expect(addBoardButton, 'ボード名追加ボタン(＋)が見つからない').toBeVisible({ timeout: 15000 })
   await addBoardButton.click()
 
-  const boardDialog = page.locator(DIALOG_ROOT).filter({ hasText: '板名追加' }).first()
-  await expect(boardDialog, '板名追加ダイアログが開かない').toBeVisible({ timeout: 15000 })
+  const boardDialog = page.locator(DIALOG_ROOT).filter({ hasText: 'ボード名追加' }).first()
+  await expect(boardDialog, 'ボード名追加ダイアログが開かない').toBeVisible({ timeout: 15000 })
 
   const boardField = boardDialog.locator('input[type="text"]').first()
-  await expect(boardField, '板名の入力欄が無い').toBeVisible({ timeout: 15000 })
+  await expect(boardField, 'ボード名の入力欄が無い').toBeVisible({ timeout: 15000 })
   await boardField.fill(boardName)
   await expect(boardField).toHaveValue(boardName)
 
-  await boardDialog.locator('button').filter({ hasText: /^\s*板名追加\s*$/ }).first().click()
-  await expect(boardDialog, '板名追加ダイアログが閉じない').toBeHidden({ timeout: 15000 })
+  await boardDialog.locator('button').filter({ hasText: /^\s*ボード名追加\s*$/ }).first().click()
+  await expect(boardDialog, 'ボード名追加ダイアログが閉じない').toBeHidden({ timeout: 15000 })
 
-  // 作った板が v-select に選ばれた状態になること
+  // 作ったボードが v-select に選ばれた状態になること
   const boardSelect = dialog.locator('.v-select input').first()
-  await expect(boardSelect, '作った板名が選択されていない').toHaveValue(boardName, { timeout: 15000 })
+  await expect(boardSelect, '作ったボード名が選択されていない').toHaveValue(boardName, { timeout: 15000 })
 }
 
 /**
@@ -668,8 +668,8 @@ export async function clickFabButton(page: Page): Promise<void> {
 export async function dismissFloatingDialogs(page: Page): Promise<void> {
   const floatingDialogs = page.locator('.gkill-floating-dialog')
   // チュートリアルダイアログの閉じるボタンはアイコンのみ (mdi-close) でテキストを持たないため、
-  // hasText だけでは掴めない。掴み損ねると iframe やチェックボックスが
-  // 後続クリックのポインタイベントを奪ってテストが落ちる。
+  // hasText だけでは指定できない。閉じ損ねると iframe やチェックボックスが
+  // 後続クリックのポインタイベントを奪ってテストが失敗する。
   // 閉じたことを確認するまでリトライする。
   for (let attempt = 0; attempt < 5; attempt++) {
     if (await floatingDialogs.count() === 0) {
@@ -700,16 +700,16 @@ export function findKyouByText(page: Page, text: string) {
 }
 
 /**
- * findKyouByText の待機つき版。
+ * findKyouByText の待機つきバージョン。
  * リストの描画が終わるまで待ってから locator を返す。
  * 並列実行時は描画が間に合わずに count 0 になることがあるため、
  * 「対象が見つかっていること」を前提にするテストはこちらを使う。
  *
- * **一覧は `v-virtual-scroll` なので、窓の外の行は DOM に無い。**
+ * **一覧は `v-virtual-scroll` なので、表示範囲の外の行は DOM に無い。**
  * 検索に当たっていても描かれていなければ `visible` にならないので、
  * 待っても出てこないときは一覧を終端まで送ってから探し直す。
  * mi は「ソート基準の時刻が未設定のものを末尾へ」並べるので、作ったばかりの
- * タスクは末尾に来る —— 共有ホームに他の spec のタスクが溜まるほど窓から出る。
+ * タスクは末尾に来る —— 共有ホームに他の spec のタスクが溜まるほど表示範囲から外れる。
  */
 export async function waitForKyouByText(page: Page, text: string, timeout = 30000) {
   const record = findKyouByText(page, text)
@@ -722,7 +722,7 @@ export async function waitForKyouByText(page: Page, text: string, timeout = 3000
     if (await list.count() === 0) {
       throw first_error
     }
-    // 終端まで何回か送る。1回では足りないことがある（窓の高さぶんずつ動く）
+    // 終端まで何回か送る。1回では足りないことがある（表示範囲の高さぶんずつ動く）
     for (let i = 0; i < 20; i++) {
       await list.evaluate((element) => { element.scrollTop = element.scrollHeight })
       if (await record.isVisible()) {
@@ -735,7 +735,7 @@ export async function waitForKyouByText(page: Page, text: string, timeout = 3000
 }
 
 /**
- * 記録に付いたタグ / テキスト / 通知を掴む。
+ * 記録に付いたタグ / テキスト / 通知を取得する。
  *
  * これらは rykv のサイドバー（タグ絞り込みツリー）にも同じ文字列で現れるため、
  * `findKyouByText` だと先にサイドバー側に当たってしまい、

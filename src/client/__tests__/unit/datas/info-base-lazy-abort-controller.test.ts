@@ -1,7 +1,7 @@
 /**
  * InfoBase の AbortController 遅延生成の検証。
  *
- * 数十万件の検索応答を実体化するとき、1件ごとの AbortController 生成が
+ * 数十万件の検索応答をインスタンスにするとき、1件ごとの AbortController 生成が
  * 合計で数百msを占めていたため、初アクセスまで作らない構造にした。
  * ほとんどのインスタンスは一度も abort_controller を使わない。
  */
@@ -30,7 +30,7 @@ describe('InfoBase の AbortController 遅延生成', () => {
         expect(kyou.abort_controller).toBe(replacement)
     })
 
-    // KyouはVueのreactive経由で使われる。ES private(#)だとproxyのthisで壊れるため
+    // KyouはVueのreactive経由で使われる。ES private(#)だとproxyのthisではアクセスできず例外になるため
     // TS privateにしてある。この性質が保たれていることの回帰テスト
     test('Vueのreactive proxy越しでもgetter/setterが動く', () => {
         const kyou = reactive(new Kyou())

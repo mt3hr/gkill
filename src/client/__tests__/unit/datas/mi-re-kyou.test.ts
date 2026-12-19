@@ -87,7 +87,7 @@ describe('MiReKyou.clone', () => {
 
   test('clone は参照先を引き継がない', () => {
     // clone した MiReKyou は UpdateMiReKyouRequest にそのまま入り JSON.stringify される。
-    // attached_kyou / attached_histories を写すと更新リクエストに参照先一式と全履歴が載る。
+    // attached_kyou / attached_histories をコピーすると更新リクエストに参照先一式と全履歴が載る。
     // 必要になったら load_attached_kyou / load_attached_histories で読み直す。
     const mirekyou = new MiReKyou()
     mirekyou.attached_kyou = makeKyou() as unknown as Kyou

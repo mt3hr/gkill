@@ -18,12 +18,12 @@ function is_ui_locale(value: string): value is UiLocale {
  * 3. どれにも当たらなければ英語（7言語に無い言語の利用者には、日本語より英語のほうが読める）
  *
  * 繁体字の中国語（`zh-TW`・`zh-Hant`）も簡体字の zh で開く。日本語や英語より読めるため。
- * Wear OS は端末の言語に無いものを既定の日本語へ落とす（ADR-1102）ので、ここだけ扱いが違う
+ * Wear OS は端末の言語に無いものはデフォルトの日本語で表示する（ADR-1102）ので、ここだけ扱いが違う
  *
  * **ブラウザの言語は `en-US` のように地域付きで来る。** 以前は `'en'` との完全一致で見ていたうえ、
  * Cookie が無いと `ja` を書き込んでから返していたので、ブラウザの言語は一度も使われず、
  * 英語の PC でも初めて開いた画面は必ず日本語だった。ブラウザ由来で決めた言語は Cookie へ書かない
- * （書くと、ブラウザの言語を変えても追随しなくなる。書くのは設定画面で選んだときだけ）。
+ * （書くと、ブラウザの言語を変えても表示が変わらなくなる。書くのは設定画面で選んだときだけ）。
  */
 export function choose_ui_locale(cookie_locale: string | null | undefined, browser_languages: readonly string[]): UiLocale {
     if (cookie_locale && is_ui_locale(cookie_locale)) {

@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-// registryVersion は下の表（名前・単位の換算・桁）の版。変えると全日を畳み直す（取り込み直しはしない）。
+// registryVersion は下の表（名前・単位の換算・桁）のバージョン。変えると全日を再集計する（取り込み直しはしない）。
 // キャッシュにはヘルスコネクトの単位のまま値を持っているので、換算や桁を変えても書き出しを読み直す必要は無い。
 const registryVersion = "1"
 
@@ -18,7 +18,7 @@ const registryVersion = "1"
 // 表示の言語の名前は Kyou を作るときに titleIn で訳す（キャッシュには日本語の名前を入れる。i18n.go）。
 type seriesDef struct {
 	Key string
-	// NameKey は名前（単位込み、接尾辞なし）の訳のキー。
+	// NameKey は名前（単位込み、サフィックスなし）の訳のキー。
 	NameKey string
 	// Title はキャッシュに入れる日本語の名前（newSeriesDefs が NameKey から作る）。
 	Title string
@@ -31,9 +31,9 @@ type seriesDef struct {
 	// Tag は rykv のタグ名（必須。訳さない）。Fitbit プラグインのタグと同じ書き方にする: 単位は付けず、日ごとに足すものは
 	// 「(日計)」、日平均は「(日平均)」を末尾に付ける。Fitbit に同じ指標があればその名前（gkill_plugin_fitbit/metrics.go の
 	// Title）そのものにして SameAsFitbit を立て、タグツリーで両方の記録をまとめて選べるようにする。
-	// Title と違って推移グラフの鍵ではないので後から変えてよい（タグは検索のたびに作るので、キャッシュも作り直さない）。
+	// Title と違って推移グラフのキーではないので後から変えてよい（タグは検索のたびに作るので、キャッシュも作り直さない）。
 	Tag string
-	// SameAsFitbit は Tag が Fitbit プラグインの指標の名前と同じか（テストが Fitbit のソースと突き合わせる）。
+	// SameAsFitbit は Tag が Fitbit プラグインの指標の名前と同じか（テストが Fitbit のソースと比べる）。
 	SameAsFitbit bool
 }
 
@@ -167,7 +167,7 @@ var (
 	}
 )
 
-// tagByTitle は日別・測定の記録の名前（キャッシュに入る日本語の名前）からタグ名を引く。名前は全部違う（main_test.go が見張る）。
+// tagByTitle は日別・測定の記録の名前（キャッシュに入る日本語の名前）からタグ名を引く。名前は全部違う（main_test.go が確かめる）。
 // 時間帯（睡眠・運動）はここに無く、tagOfTitle が名前から「(ヘルスコネクト)」を外す。
 // 表示の言語が何であってもタグは日本語の名前から作る（タグは訳さない）。
 var tagByTitle = func() map[string]string {

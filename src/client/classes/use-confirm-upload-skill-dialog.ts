@@ -7,7 +7,7 @@ import { SkillReplacePlan } from '@/classes/api/req_res/upload-skill-response'
 import { close_dialog_via_history, useDialogHistoryStack } from '@/classes/use-dialog-history-stack'
 import { useFloatingDialog } from "@/classes/use-floating-dialog"
 
-// スキルの zip アップロードの確認（2段階の2段目）。1段目の dry_run が返した計画
+// スキルの zip アップロードの確認（2段階のうち2つ目）。1つ目の dry_run が返した計画
 // （新規か置き換えか、追加・削除・変更・無視のファイル）を見せ、「適用」で親へ依頼を返す。
 // 置き換えの API は親（use-manage-skill-list-dialog.ts）が呼ぶ。zip の中身も親が持つ。
 export function useConfirmUploadSkillDialog(options: {

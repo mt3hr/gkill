@@ -59,7 +59,7 @@ export class KFTLRepeatFieldStatementLine extends KFTLStatementLine {
     }
 }
 
-/** apply と同じパーサでラベルを決める。片方だけ直すと「保存はできるのに変な表示」になる。 */
+/** apply と同じパーサでラベルを決める。片方だけ直すと「保存はできるのに「不正」の表示」になる。 */
 function label_of(valid_key: string, invalid_key: string, parse: () => void): string {
     try {
         parse()

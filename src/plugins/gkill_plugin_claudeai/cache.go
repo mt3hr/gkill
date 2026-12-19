@@ -19,7 +19,7 @@ import (
 //
 // ロックを2つに分けているのが要点。
 //   - mu は db の遅延初期化だけを守る
-//   - buildMu は構築どうしだけを直列化する
+//   - buildMu は構築どうしだけを1つずつ順に実行する
 //   - 読み取り(GetMessages/GetMsgByID/GetConvForMsg/GetStats)はどちらも取らない
 //
 // 以前は GetMessages が単一ロック下で rebuild を同期実行しており、エクスポートが
@@ -58,13 +58,13 @@ type cacheStats struct {
 	BuildError    string
 	BuildTotal    int
 	BuildDone     int
-	// SourceProblems は前回の走査で見つかった問題（ZIP ではないものの指定など）。
+	// SourceProblems は前回のスキャンで見つかった問題（ZIP ではないものの指定など）。
 	SourceProblems []sourceProblemRow
 }
 
-// cacheSchemaVersion はキャッシュのスキーマ版。
+// cacheSchemaVersion はキャッシュのスキーマのバージョン。
 // 構造やジャーナルモードを変えたら上げること。古いDBは作り直される(キャッシュなので捨ててよい)。
-// v2: 自前WAL化 + gen 列導入(バッチcommitの世代管理)で作り直し。
+// v2: 自前WAL化 + gen 列の追加(バッチcommitの世代管理)で作り直し。
 const cacheSchemaVersion = "2"
 
 // openDB はキャッシュDBを開く。何度呼んでも1回しか開かない。
@@ -106,7 +106,7 @@ func (c *pluginCache) conn() *sql.DB {
 }
 
 // initSchema はテーブルを作成する。
-// 記録している版が違えば、作り直しのため既存のテーブルを落とす。
+// 記録しているバージョンが違えば、作り直しのため既存のテーブルを削除する。
 func initSchema(db *sql.DB) error {
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS cache_meta (
   key   TEXT PRIMARY KEY,
@@ -181,16 +181,16 @@ func (c *pluginCache) getMeta(key string) string {
 	return value
 }
 
-// sourceProblemRow は設定画面に出す走査の問題。cache_meta に JSON で置く。
+// sourceProblemRow は設定画面に出すスキャンの問題。cache_meta に JSON で置く。
 // 「展開済みの JSON を指している」「conversations*.json を直接指定している」のような
-// 旧配置の指定はここに出るのが唯一の手がかり（黙って0件にはしない）。
+// 旧配置の指定はここに出るのが唯一の手がかり（エラーを出さずに0件にはしない）。
 type sourceProblemRow struct {
 	Kind    string `json:"kind"`
 	Path    string `json:"path"`
 	Message string `json:"message"`
 }
 
-// storeSourceProblems は走査の問題を保存する。0件でも書いて前回の問題を消す。
+// storeSourceProblems はスキャンの問題を保存する。0件でも書いて前回の問題を消す。
 func (c *pluginCache) storeSourceProblems(problems []sdk.SourceProblem) {
 	rows := make([]sourceProblemRow, 0, len(problems))
 	for _, problem := range problems {
@@ -232,8 +232,8 @@ func (c *pluginCache) GetMessages(pluginDir string, mq messageQuery) ([]cachedMe
 		return nil, fmt.Errorf("cache db is not opened")
 	}
 	where, args := mq.where("m.related_time_unix", "m.msg_id")
-	// 会話タイトルはワード検索の対象にするので LEFT JOIN で一緒に取る（msg_cache には焼かない。
-	// 焼くと既存キャッシュの作り直しが要る）。語が無ければ本文もタイトルも要らないので結合しない
+	// 会話タイトルはワード検索の対象にするので LEFT JOIN で一緒に取る（msg_cache には埋め込まない。
+	// 埋め込むと既存キャッシュの作り直しが要る）。語が無ければ本文もタイトルも要らないので結合しない
 	// （conv_id は conv_cache の主キーなので、結合してもしなくても行の数は変わらない）。
 	query := `SELECT m.msg_id, m.conv_id, m.sender, m.text, m.related_time_unix, m.create_time_unix, m.update_time_unix,
 		       COALESCE(c.title, '')
@@ -323,8 +323,8 @@ func (c *pluginCache) GetConvForMsg(pluginDir string, msgID string) (convTitle s
 
 // GetStats は設定画面用の統計を返す。
 //
-// GetConfigHTML から呼ぶので、ここで走査してはいけない。
-// 5秒の IsAlive を超えるとプロセスが殺される。
+// GetConfigHTML から呼ぶので、ここでスキャンしてはいけない。
+// 5秒の IsAlive を超えるとプロセスが強制終了される。
 func (c *pluginCache) GetStats(pluginDir string) cacheStats {
 	stats := cacheStats{}
 	if err := c.openDB(pluginDir); err != nil {
@@ -356,26 +356,26 @@ func (c *pluginCache) GetStats(pluginDir string) cacheStats {
 }
 
 // buildBatchConvs は1トランザクションで取り込む会話数。
-// 途中で殺されても、このぶんだけやり直せばよい。テストが小さくできるよう var。
+// 途中で強制終了されても、このぶんだけやり直せばよい。テストが小さくできるよう var。
 var buildBatchConvs = 64
 
 // ingestConvHook はテストが取り込みに割り込むためのフック。本番では nil。
 // エラーを返すとそのバッチが失敗し、先行してコミット済みのバッチはそのまま残る。
 var ingestConvHook func(convID string) error
 
-// build はソースを走査し、変化があれば全会話をバッチで作り直す。
+// build はソースをスキャンし、変化があれば全会話をバッチで作り直す。
 // ビルダ以外から呼ばないこと。
 //
 // Claude.ai のエクスポートは ZIP の中の conversations.json が丸ごと入れ替わる形なので、
 // 差分は「署名(Path:CRC32:Size)が変わったら全会話を読み直す」。ただし取り込みは
-// 会話をバッチに分けて1バッチ=1トランザクションでコミットするので、途中で殺されても
-// 先行バッチの行は残り、進捗ゼロには戻らない。世代(gen)で古い版を印し、最後にまとめて掃除する。
+// 会話をバッチに分けて1バッチ=1トランザクションでコミットするので、途中で強制終了されても
+// 先行バッチの行は残り、進捗ゼロには戻らない。世代(gen)で古い行を見分け、最後にまとめて掃除する。
 //
 // ZIP を展開はしない。中央ディレクトリを読んで会話ファイルのエントリだけを伸長ストリームで読む。
 //
-// config.Language は走査の問題・構築のエラーの文（設定画面に出す）にだけ使う。記録（本文・会話タイトル）は
+// config.Language はスキャンの問題・構築のエラーの文（設定画面に出す）にだけ使う。記録（本文・会話タイトル）は
 // 書き出しのまま入れ、訳は表示のときに当てるので、言語が変わってもキャッシュは作り直さない。
-// 走査の問題と構築のエラーは毎回の構築で書き直すので、言語を変えた次の構築でその言語になる。
+// スキャンの問題と構築のエラーは毎回の構築で書き直すので、言語を変えた次の構築でその言語になる。
 func (c *pluginCache) build(pluginDir string, config pluginConfig) error {
 	lang := config.Language
 	patterns := config.Patterns
@@ -392,7 +392,7 @@ func (c *pluginCache) build(pluginDir string, config pluginConfig) error {
 	sources, scanErr := openSources(lang, patterns)
 	defer func() { _ = sources.Close() }()
 	if scanErr != nil {
-		// 読めないフォルダがあっても走査は続いている。可観測性のため stderr に残す（stdout はプロトコルチャネル）。
+		// 読めないフォルダがあってもスキャンは続いている。後から調べられるよう stderr に残す（stdout はプロトコルチャネル）。
 		sdk.LogWarn("%s: source scan: %v", appName, scanErr)
 	}
 	// 0件でも書く。前回の問題を消すため。
@@ -425,7 +425,7 @@ func (c *pluginCache) build(pluginDir string, config pluginConfig) error {
 	convs = dedupeConversations(convs)
 
 	// 新しい世代番号。finalize が成功するまで build_gen メタは書かないので、
-	// 途中で殺されても次回は同じ gen を再利用する(再 upsert は冪等)。
+	// 途中で強制終了されても次回は同じ gen を再利用する(もう一度 upsert しても結果は同じ)。
 	gen := atoiOrZero(c.getMeta("build_gen")) + 1
 
 	c.setMeta("build_total_convs", strconv.Itoa(len(convs)))
@@ -456,7 +456,7 @@ func (c *pluginCache) build(pluginDir string, config pluginConfig) error {
 	return nil
 }
 
-// ingestConvs は指定した会話群を1トランザクションで upsert する。gen で今回の版を印す。
+// ingestConvs は指定した会話群を1トランザクションで upsert する。gen で今回のバージョンを記録する。
 func (c *pluginCache) ingestConvs(convs []claudeConversation, gen int) error {
 	db := c.conn()
 	tx, err := db.Begin()
@@ -506,7 +506,7 @@ func (c *pluginCache) ingestConvs(convs []claudeConversation, gen int) error {
 	return nil
 }
 
-// finalizeBuild は今回の gen で更新されなかった古い行を落とし、署名と gen を確定する。
+// finalizeBuild は今回の gen で更新されなかった古い行を削除し、署名と gen を確定する。
 // この最終トランザクションが成功して初めて「作り直し完了」になる。
 func (c *pluginCache) finalizeBuild(gen int, signature string) error {
 	db := c.conn()

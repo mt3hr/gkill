@@ -29,7 +29,7 @@ func dataTypesByID(kyous []sdk.Kyou) map[string][]string {
 }
 
 // IncludeEndTimeIs のときだけ、TimeIs の行から終了の Kyou（timeis_end）も返す（native の TimeIs と同じ）。
-// 終了の Kyou は時刻が終了時刻で、ID・型別データ・タグ・版は開始の Kyou と同じ。
+// 終了の Kyou は時刻が終了時刻で、ID・型別データ・タグ・バージョンは開始の Kyou と同じ。
 func TestKyousOfRows_EndTimeIsOnlyWhenAsked(t *testing.T) {
 	rows := endTimeIsRows()
 
@@ -51,7 +51,7 @@ func TestKyousOfRows_EndTimeIsOnlyWhenAsked(t *testing.T) {
 			t.Errorf("%s: 終了の Kyou の時刻 = %v, want 終了時刻", kyou.ID, kyou.RelatedTime)
 		}
 		if !kyou.UpdateTime.Equal(start.UpdateTime) || kyou.Typed.TimeIs.Title != start.Typed.TimeIs.Title || kyou.Tags[0] != start.Tags[0] {
-			t.Errorf("%s: 終了の Kyou = %+v, want 版・型別データ・タグは開始と同じ", kyou.ID, kyou)
+			t.Errorf("%s: 終了の Kyou = %+v, want バージョン・型別データ・タグは開始と同じ", kyou.ID, kyou)
 		}
 	}
 	// 時刻の新しい順に並ぶ（終了の Kyou も自分の時刻の位置に入る）。
@@ -72,7 +72,7 @@ func TestKyousOfRows_EndTimeIsUsesEndTimeForCalendar(t *testing.T) {
 	}
 }
 
-// LIMIT は開始と終了を合わせた数で、新しい順に並べてから効く。
+// LIMIT は開始と終了を合わせた数で、新しい順に並べてから適用される。
 func TestKyousOfRows_EndTimeIsLimit(t *testing.T) {
 	kyous := kyousOfRows(endTimeIsRows(), sdk.Query{IncludeEndTimeIs: true, Limit: 2})
 	if len(kyous) != 2 {
@@ -95,7 +95,7 @@ func rowByID(t *testing.T, rows []recordRow, id string) recordRow {
 	return recordRow{}
 }
 
-// キャッシュの問い合わせ: IncludeEndTimeIs のときは「終了時刻だけが期間に入る TimeIs」の行も拾い、
+// キャッシュの問い合わせ: IncludeEndTimeIs のときは「終了時刻だけが期間に入る TimeIs」の行も取得し、
 // IDs を指定したらその行だけを読む（nil は指定なし、[] は0件）。
 func TestQueryKyousEndTimeAndIDs(t *testing.T) {
 	c, pluginDir := newTestCache(t)
@@ -118,7 +118,7 @@ func TestQueryKyousEndTimeAndIDs(t *testing.T) {
 		t.Fatal("ワールドの滞在の行が無い")
 	}
 
-	// 期間を終了時刻のちょうど1点にすると、開始時刻では拾われず、終了時刻でだけ拾われる。
+	// 期間を終了時刻のちょうど1点にすると、開始時刻では取得されず、終了時刻でだけ取得される。
 	at := time.Unix(timeis.EndUnix, 0).UTC()
 	hasRow := func(rows []recordRow) bool {
 		for _, row := range rows {
@@ -129,10 +129,10 @@ func TestQueryKyousEndTimeAndIDs(t *testing.T) {
 		return false
 	}
 	if rows, _ := c.QueryKyous(pluginDir, kyouQuery{start: &at, end: &at}); hasRow(rows) && timeis.StartUnix != timeis.EndUnix {
-		t.Errorf("IncludeEndTimeIs=false で終了時刻だけの行を拾った")
+		t.Errorf("IncludeEndTimeIs=false で終了時刻だけの行を取得した")
 	}
 	if rows, _ := c.QueryKyous(pluginDir, kyouQuery{start: &at, end: &at, includeEndTimeIs: true}); !hasRow(rows) {
-		t.Errorf("IncludeEndTimeIs=true で終了時刻が期間に入る行を拾わない")
+		t.Errorf("IncludeEndTimeIs=true で終了時刻が期間に入る行を取得しない")
 	}
 
 	if rows, err := c.QueryKyous(pluginDir, kyouQuery{ids: []string{timeis.ID}}); err != nil || len(rows) != 1 || rows[0].ID != timeis.ID {

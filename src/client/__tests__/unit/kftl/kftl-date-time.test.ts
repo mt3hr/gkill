@@ -29,7 +29,7 @@ describe('parse_kftl_date_time', () => {
     expect(d!.getSeconds()).toBe(5)
   })
 
-  test('年省略 M/D HH:mm は月日を尊重し年だけ今年で補完（Chromiumの2001年問題を踏まない）', () => {
+  test('年省略 M/D HH:mm は月日を尊重し年だけ今年で補完（Chromiumの2001年問題が起きない）', () => {
     const d = parse_kftl_date_time('1/2 15:04')
     expect(d).not.toBeNull()
     expect(d!.getFullYear()).toBe(2026)

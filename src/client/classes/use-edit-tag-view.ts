@@ -71,7 +71,7 @@ export function useEditTagView(options: {
             updated_tag.update_time = new Date(Date.now())
             updated_tag.update_user = props.application_config.user_id
 
-            // 更新リクエストを飛ばす。
+            // 更新リクエストを送る。
             // target_id側のキャッシュ破棄はGkillAPI.update_tagが応答受領後に行う
             await delete_gkill_kyou_cache(updated_tag.id)
             const req = new UpdateTagRequest()

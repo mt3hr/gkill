@@ -10,7 +10,7 @@ import { getCurrentInstance, onBeforeUnmount, onMounted, type Ref, watch } from 
  *   ref を false にする。ブラウザバックと完全に同じ経路になるため、
  *   バックスタックに使用済みエントリが残らない。
  * - onClosed オプション: 閉じた原因を問わず(バック/×/Escape/リセット)ちょうど1回
- *   呼ばれる。'closed' emit はここに一本化する(hide() 内での emit は撤去)。
+ *   呼ばれる。'closed' emit はここに一本化する(hide() 内での emit は削除)。
  *   これにより「emit → 親が unmount → post-flush watcher が破棄され巻き戻し漏れ」
  *   の競合も構造的に消える。
  * - 注意: iframe 内ナビゲーションで joint history entry を作るダイアログ
@@ -60,7 +60,7 @@ export type UseDialogHistoryStackOptions = {
    *
    * 「HTML で出力」のように、閉じられると返ってきた応答の行き先が無くなるものに使う。
    * × ボタンは各ダイアログの hide() が自分で見るが、バックと Escape は
-   * この仕組みが閉じるので、ここで止めないとすり抜ける。
+   * この仕組みが閉じるので、ここで止めないと閉じてしまう。
    */
   canClose?: () => boolean
 }
@@ -131,7 +131,7 @@ const watched_refs = new WeakSet<object>()
 // 「見た目の最前面」がずれる。ずれたままだと、奥のダイアログをバックで閉じてしまう。
 //
 // `useDialogHistoryStack` と `useFloatingDialog` は同じコンポーネントの setup で
-// 呼ばれるので、コンポーネントインスタンスを鍵にして両者を結ぶ。
+// 呼ばれるので、コンポーネントインスタンスをキーにして両者を結ぶ。
 const ref_owner_map = new WeakMap<object, object>()
 
 /**
@@ -173,11 +173,11 @@ const closing_from_pop = new WeakSet<object>()
 const closing_from_reset = new WeakSet<object>()
 
 // --- Race protection: queue opens while a history navigation is pending ---
-let pending_nav = 0 // 自前の巻き戻し。着弾する popstate を握りつぶす数
+let pending_nav = 0 // 自分で履歴を戻した分。受信した popstate イベントを無視する回数
 const queued_opens: Array<{ id: string; dialog: Ref<boolean> }> = []
 
 // --- 案C: history 駆動クローズの管理 ---
-// close_dialog_via_history() が発行した go(-1) の飛行数。着弾 popstate は
+// close_dialog_via_history() が発行した go(-1) のうち完了待ちの数。届いた popstate は
 // (pending_nav と違い)通常の back と同じように処理される。
 let pending_close_nav = 0
 // 閉じる対象として指定されたダイアログ (FIFO)。popstate 側で最優先で閉じる。
@@ -286,12 +286,12 @@ export function reset_dialog_history(): Promise<void> {
       entries[i].dialog.value = false
     }
 
-    // 飛行中の history 駆動クローズ traversal は既に1エントリずつ消費する。
-    // その分を差し引いて巻き戻し、着弾する popstate はすべて握りつぶす。
+    // 実行中の「履歴を戻して閉じる処理」は既に1エントリずつ消費する。
+    // その分を差し引いて履歴を戻し、届く popstate はすべて無視する。
     // 注意: popstate は「エントリ数」ではなく「トラバーサル数」だけ発火する。
-    // go(-N) は N エントリ戻っても popstate 1回なので、握りつぶし予約も
-    // トラバーサル単位で数える (エントリ数で数えると N>=2 で pending_nav が
-    // 詰まり、reset_dialog_history の Promise が永遠に resolve しなくなる)。
+    // go(-N) は N エントリ戻っても popstate 1回なので、無視する回数も
+    // トラバーサル単位で数える (エントリ数で数えると N>=2 で pending_nav が余って
+    // 0 に戻らず、reset_dialog_history の Promise が永遠に resolve しなくなる)。
     const in_flight = pending_close_nav
     pending_close_nav = 0
     pending_close_targets.length = 0
@@ -371,11 +371,11 @@ function ensure_pop_listener_installed() {
     (e) => {
       // A) If this popstate was caused by our own history.go(+/-), swallow it.
       //    D と同じく後続のリスナー（vue-router・Vuetify のオーバーレイ）にも見せない。
-      //    見せると vue-router が同じルートへの「戻る」として遷移を走らせ、そのとき
+      //    見せると vue-router が同じルートへの「戻る」として遷移を始め、そのとき
       //    開いているオーバーレイ（一覧の読み込み中表示など）の closeOnBack が遷移を
       //    中止し、中止された戻るを取り消すために vue-router が go(-1) を発行して
       //    残っているダイアログを1枚閉じてしまう（打刻メモ帳で打刻を終了すると、
-      //    一覧の引き直しで終了ダイアログが閉じる途中に unmount され、ここを通って
+      //    一覧の再取得で終了ダイアログが閉じる途中に unmount され、ここを通って
       //    打刻メモ帳ごと閉じていた）。ダイアログの履歴エントリは URL を持たない
       //    pushState なので、ルーターが知るべきことは何も無い
       if (pending_nav > 0) {
@@ -385,7 +385,7 @@ function ensure_pop_listener_installed() {
         return
       }
 
-      // 案C: close_dialog_via_history の traversal が着弾。
+      // 案C: close_dialog_via_history による履歴の移動が完了。
       // 以降は通常のブラウザバックと同じ扱いで処理する。
       if (pending_close_nav > 0) pending_close_nav--
 
@@ -511,7 +511,7 @@ function ensure_esc_listener_installed() {
       // popstate の処理中にさらに閉じるとややこしいので避ける
       if (pending_nav > 0) return
 
-      // 閉じてはいけないダイアログが積まれている間は Escape も効かせない
+      // 閉じてはいけないダイアログが積まれている間は Escape も働かせない
       if (has_blocked_dialog()) return
 
       // 手前のメニューを先に閉じさせる(Vuetify 側が受けて閉じる)
@@ -535,7 +535,7 @@ export function useDialogHistoryStack(
   const ref_obj = dialog as unknown as object
   const id = get_ref_id(ref_obj)
 
-  // 同じコンポーネントの useFloatingDialog と結ぶための鍵。
+  // 同じコンポーネントの useFloatingDialog と結び付けるためのキー。
   // これで「クリックで前面へ出したダイアログ」をバック/Escape の対象にできる
   const owner = getCurrentInstance() as unknown as object | null
   if (owner !== null) ref_owner_map.set(ref_obj, owner)
@@ -588,8 +588,8 @@ export function useDialogHistoryStack(
 
           const target_idx = pending_close_targets.indexOf(ref_obj)
           if (target_idx >= 0) {
-            // close_dialog_via_history の traversal が飛行中に直接 false にされた:
-            // 二重に戻らず、着弾する popstate を握りつぶしに変換する
+            // close_dialog_via_history による履歴の移動中に直接 false にされた:
+            // 二重に戻らず、届く popstate を無視する扱いに変える
             pending_close_targets.splice(target_idx, 1)
             pending_close_nav = Math.max(0, pending_close_nav - 1)
             pending_nav += 1
@@ -621,7 +621,7 @@ export function useDialogHistoryStack(
     const idx = stack.findIndex((en) => en.id === id)
     if (idx >= 0) stack.splice(idx, 1)
 
-    // 飛行中の close traversal は unmount 後に着弾するため握りつぶしに変換
+    // 実行中の「閉じるための履歴の移動」は unmount 後に完了するため、無視する扱いに変える
     const target_idx = pending_close_targets.indexOf(ref_obj)
     if (target_idx >= 0) {
       pending_close_targets.splice(target_idx, 1)

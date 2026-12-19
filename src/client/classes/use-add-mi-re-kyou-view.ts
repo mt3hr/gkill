@@ -36,7 +36,7 @@ export function useAddMiReKyouView(options: {
     const id: Ref<string> = ref(props.gkill_api.generate_uuid())
     const notifications: Ref<Array<Notification>> = ref(new Array<Notification>())
 
-    // ── 板名・日時のフォーム ──
+    // ── ボード名・日時のフォーム ──
     const schedule = useMiReKyouScheduleFields({ props, emits })
 
     // ── Confirm unknown mi board ──
@@ -68,7 +68,7 @@ export function useAddMiReKyouView(options: {
     /**
      * 保存の本体。確認を挟むたびにここへ戻ってくる。
      *
-     * 確認は「タグ → 板名」の順に1つずつ出す（KFTLの do_submit と同じ）。
+     * 確認は「タグ → ボード名」の順に1つずつ出す（KFTLの do_submit と同じ）。
      * 確認ダイアログは非モーダルなので、確認中に入力を変えられる。
      * 再入のたびに Notification もタグ名も取り直すこと
      */
@@ -113,9 +113,9 @@ export function useAddMiReKyouView(options: {
                 }
             }
 
-            // 実在しない板名なら、保存する前に確認を取る。
-            // 板はサーバ側で検証されず「その名前のタスクが1件でもあること」で実体化するので、
-            // 打ち間違いがそのまま新しい板になってしまう。
+            // 実在しないボード名なら、保存する前に確認を取る。
+            // ボードはサーバ側で検証されず「その名前のタスクが1件でもあること」で存在することになるので、
+            // 打ち間違いがそのまま新しいボードになってしまう。
             // タグの確認を通した後に改めてここへ来る（確認は1つずつ順に出す）
             if (!skip_unknown_mi_board_check) {
                 const unknown_boards = confirm_unknown_mi_board.collect_unknown_mi_boards([schedule.mi_board_name.value])
@@ -135,7 +135,7 @@ export function useAddMiReKyouView(options: {
         confirm_unknown_tag.close_confirm()
     }
 
-    /** タグの確認を通した。次は板名の確認へ進む */
+    /** タグの確認を通した。次はボード名の確認へ進む */
     async function confirm_tag_save(): Promise<void> {
         confirm_unknown_tag.close_confirm()
         await do_save(true, false)
@@ -181,7 +181,7 @@ export function useAddMiReKyouView(options: {
 
             // 本体・タグ（・通知）を1つの tx に積んで commit_tx で確定する。commit は1つの SQLite
             // トランザクションなので「全部書くか、何も書かないか」になる。tx 中の add_* は応答に
-            // Kyou もタグも載せられない（一時リポジトリにしか無い）ので、実体は commit 後に引き直す
+            // Kyou もタグも載せられない（一時リポジトリにしか無い）ので、実体は commit 後に取り直す
             await delete_gkill_kyou_cache(new_mirekyou.id)
             const messages = new Array<GkillMessage>()
             let added_tags = new Array<Tag>()
@@ -225,13 +225,13 @@ export function useAddMiReKyouView(options: {
             }
             record_added_tag_history(props.gkill_api, tag_names)
 
-            // タグは registered_kyou より必ず先に上げる（commit 済みなので順序が崩れることはない）。
+            // タグは registered_kyou より必ず先に emit する（commit 済みなので順序が崩れることはない）。
             // 先に registered_kyou を emit すると、タグで絞り込んだ列が空のタグ列を見て「一致しない」と判定し、
             // エラーも出ないまま行が現れない
             added_tags.forEach(added_tag => emits('registered_tag', added_tag))
 
-            // 追加した記録は列へ局所挿入されるので、リスト全体の引き直しは要求しない。
-            // Kyouが引けなかったときだけ、従来どおり引き直しへ落とす
+            // 追加した記録は列へ1件だけ挿入されるので、リスト全体の再取得は要求しない。
+            // Kyouを取得できなかったときだけ、従来どおり一覧を取り直す
             const added_kyou = await fetch_committed_kyou(props.gkill_api, new_mirekyou.id)
             if (added_kyou) {
                 emits('registered_kyou', added_kyou)

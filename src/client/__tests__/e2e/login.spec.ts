@@ -29,7 +29,7 @@ test.describe('Login page', () => {
     await submitLogin(page, 'nonexistent_user', 'wrong_password')
 
     // ログイン失敗のエラーは画面右上のフィード（gkill-message-feed-view.vue）が role="alert" の v-alert で出す。
-    // 「#app が見えている」だけの確認だと、何が起きても緑になってしまう
+    // 「#app が見えている」だけの確認だと、何が起きても成功してしまう
     await expect(page.locator('.v-alert[role="alert"]').first(), 'ログイン失敗のエラーが出ない')
       .toBeVisible({ timeout: 30000 })
     // 失敗したのだからログイン画面から動いていないこと
@@ -39,7 +39,7 @@ test.describe('Login page', () => {
   test('successful login redirects away from login', async ({ page }) => {
     await submitLogin(page, E2E_USER, E2E_PASSWORD)
 
-    // 成功すると既定ページ（/kftl など）へ置き換わる
+    // 成功するとデフォルトページ（/kftl など）へ置き換わる
     await expect(page, 'ログインしても画面が変わらない')
       .not.toHaveURL(/\/(\?.*)?$/, { timeout: 30000 })
   })

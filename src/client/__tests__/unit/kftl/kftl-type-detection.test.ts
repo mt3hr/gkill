@@ -127,7 +127,7 @@ describe('KFTL Statement Line Type Detection', () => {
       expect(KFTLStartMiReKyouStatementLine.is_this_type('～～タスク')).toBe(false)
     })
     // 「～」はWindowsのIMEがU+FF5E、macOS/iOSのIMEがU+301Cを出す。
-    // 正規化を落とすとiOSからだけ記法が効かなくなる
+    // 正規化をやめるとiOSからだけ記法が使えなくなる
     test('matches wave dash (U+301C) written by the macOS/iOS IME', () => {
       expect(KFTLStartMiReKyouStatementLine.is_this_type('〜〜')).toBe(true)
       expect(KFTLEndMiReKyouStatementLine.is_this_type('〜〜')).toBe(true)
@@ -183,7 +183,7 @@ describe('KFTL Statement Line Type Detection', () => {
     test('Mi splitter is not KC', () => {
       expect(KFTLStartKCStatementLine.is_this_type('ーみ')).toBe(false)
     })
-    // リポストタスクの「～～」とテキストの「ーー」は形が似ているので取り違えを見張る
+    // リポストタスクの「～～」とテキストの「ーー」は形が似ているので取り違えないか確かめる
     test('MiReKyou splitter is not Text', () => {
       expect(KFTLStartTextStatementLine.is_this_type('～～')).toBe(false)
     })

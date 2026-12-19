@@ -12,7 +12,7 @@ import (
 )
 
 // TestMain は OS の言語を日本語に固定してから走らせる
-// （CI の LANG=C.UTF-8 では英語になり、既定の言語の出力が変わるため）。
+// （CI の LANG=C.UTF-8 では英語になり、デフォルトの言語の出力が変わるため）。
 func TestMain(m *testing.M) {
 	sdk.SetOSLanguageForTesting("ja")
 	os.Exit(m.Run())
@@ -26,7 +26,7 @@ func setPluginLogWriterForTest(t *testing.T, w io.Writer) {
 }
 
 // PostConfig の secondary_data_sources は、空欄を「全部合算する」の明示として空配列で保存する
-// （既定へ戻すのではない。既定へ戻したければキーごと消す）。
+// （デフォルトへ戻すのではない。デフォルトへ戻したければキーごと消す）。
 func TestPostConfigSecondaryDataSourcesEmptyMeansSumAll(t *testing.T) {
 	h := newHandler(t.TempDir())
 
@@ -36,7 +36,7 @@ func TestPostConfigSecondaryDataSourcesEmptyMeansSumAll(t *testing.T) {
 	}
 	saved, present := cfg[configKeySecondaryDataSources]
 	if !present {
-		t.Fatal("空欄なのにキーが保存されていない（既定へ戻ってしまう）")
+		t.Fatal("空欄なのにキーが保存されていない（デフォルトへ戻ってしまう）")
 	}
 	if list, ok := saved.([]string); !ok || len(list) != 0 {
 		t.Errorf("空欄 = %#v, want 空配列", saved)
@@ -60,7 +60,7 @@ func TestPostConfigSecondaryDataSourcesEmptyMeansSumAll(t *testing.T) {
 	}
 }
 
-// 単独モード（gkill_server generate_plugin_cache）の BuildCache は、常駐ビルダを起こさず同期で1周し、
+// 単独モード（gkill_server generate_plugin_cache）の BuildCache は、常駐ビルダを起動せず同期で1周し、
 // 戻った時点でキャッシュが引けること。
 func TestBuildCacheBuildsSynchronously(t *testing.T) {
 	sourceDir := stepsSourceDir(t, stepsCSV(

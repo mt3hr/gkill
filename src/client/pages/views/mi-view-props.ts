@@ -16,7 +16,7 @@ export interface MiViewProps extends GkillPropsBase {
     // 列の検索条件とスクロール位置の保存キーの枝番。
     // 意味は rykv-view-props.ts の同名 prop と同じ（対称実装）
     column_state_instance_key: string
-    // 画面をまたいだ変更通知の口。null が「単独ページとして動く」＝ publish も購読もしない。
+    // 画面をまたいだ変更通知の送受信に使うもの。null は「単独ページとして動く」＝通知の送信も受信もしない。
     // ポート(rudbeckia)で開いたときだけ非 null が入る
     kyou_change_channel: KyouChangeChannel | null
 }

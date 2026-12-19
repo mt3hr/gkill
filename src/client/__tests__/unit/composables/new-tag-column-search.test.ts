@@ -1,13 +1,13 @@
 /**
- * 「利用者がその場で作ったタグを、開いている列の検索条件へ足す」配線を
+ * 「利用者がその場で作ったタグを、開いている列の検索条件へ足す」処理の接続を
  * rykv / mi の**両方のビューに対して**確かめる。
  *
  * コンポーザブル単体の試験は registered-tag-column-filter.test.ts が持っているので、
- * ここが見るのは配線そのもの ―― 判定が emit より前で走ること、
- * 条件を足した列を再検索しないこと（ADR-0424）、条件が localStorage へ落ちること、
+ * ここが見るのは接続そのもの ―― 判定が emit より前に行われること、
+ * 条件を足した列を再検索しないこと（ADR-0424）、条件が localStorage へ保存されること、
  * フォーカス列ならサイドバーの focused_query も新しい条件へ揃うこと。
  *
- * rykv と mi はコピー由来の対称実装なので、片方だけ配線が抜けても
+ * rykv と mi はコピー由来の対称実装なので、片方だけ接続が抜けても
  * 「rykvでは残るが mi では消える」という気付きにくいズレになる。
  */
 import { describe, test, expect, vi, beforeEach } from 'vitest'
@@ -69,7 +69,7 @@ function make_tag(tag_name: string): Tag {
   return tag
 }
 
-/** タグで絞っている列。既定クエリが「絞らない」を列挙で物質化した状態を模す */
+/** タグで絞っている列。デフォルトクエリが「絞らない」を具体的なタグの一覧にした状態を再現する */
 function make_tag_filtered_query(query_id: string, tags: Array<string> | null, tags_and = false): FindKyouQuery {
   const query = new FindKyouQuery()
   query.query_id = query_id
@@ -148,7 +148,7 @@ describe.each(view_cases)('$name 新規タグの列条件への反映', ({ creat
     await flushAsync()
 
     expect(view.querys.value[0].tags).toEqual(['no tags', '新タグ'])
-    // 目当ての記録は、このあと届く registered_kyou の局所挿入が拾う
+    // 目当ての記録は、このあと届く registered_kyou を使ってその場で差し込まれる
     expect(pending_get_kyous.length, '条件を足しただけで列を再検索している').toBe(0)
   })
 
@@ -200,7 +200,7 @@ describe.each(view_cases)('$name 新規タグの列条件への反映', ({ creat
     await nextTick()
     await flushAsync()
 
-    // 保存を落とすと、次回起動時だけ列の条件が古く戻り、足したタグの記録が消える
+    // 保存を忘れると、次回起動時だけ列の条件が古く戻り、足したタグの記録が消える
     const saved = api[saved_querys_key] as ReturnType<typeof vi.fn>
     expect(saved, '条件だけ書き換えて保存していない').toHaveBeenCalled()
     const last_saved = saved.mock.calls[saved.mock.calls.length - 1][0] as Array<FindKyouQuery>

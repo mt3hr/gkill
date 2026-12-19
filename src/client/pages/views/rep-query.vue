@@ -11,7 +11,7 @@
                     i18n.global.t("CLEAR_TITLE") }}</v-btn>
             </v-col>
         </v-row>
-        <!-- 見出しを外したらタブごと隠す。v-tabs は根が1要素でないので v-show が効かない。div で包んで隠す -->
+        <!-- 見出しを外したらタブごと隠す。v-tabs は根が1要素でないので v-show が働かない。div で包んで隠す -->
         <div v-show="use_rep" class="rep_query_body">
             <v-tabs v-model="tab">
                 <v-tab key="summary">{{ i18n.global.t('REP_QUERY_SUMMARY_TITLE') }}</v-tab>

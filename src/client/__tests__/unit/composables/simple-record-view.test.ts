@@ -1,15 +1,15 @@
 /**
  * 記録ビュー（simple_record_view。ADR-0423）の検証。
  *
- * 記録ビューは rykv の列の機構を使わない別実装なので、列の機構が守っている約束のうち
- * 要るものを自前で守り直している。ここではその「守り直し」が効いていることを見る:
+ * 記録ビューは rykv の列の仕組みを使わない別実装なので、列の仕組みが守っている決まりのうち
+ * 必要なものを自前で実装し直している。ここではそれが正しく動いていることを見る:
  *
  * 1. 検索条件の組み立て（`build_simple_record_view_query`）。タグを選んでいなければ絞らない（null）・
- *    期間は外す・強制的に隠すタグは効く・ワードは全部を含む
+ *    期間は外す・強制的に隠すタグは適用する・ワードは全部を含む
  * 2. ApplicationConfig を読み終えるまで検索しない
  * 3. 後から始めた検索の結果を、先に始めた検索の結果が上書きしない
- * 4. 追加した記録は差し込む。ワードで絞っているときなど判定できないときも引き直さず、
- *    再読込を促す知らせを出す（ADR-0424）
+ * 4. 追加した記録は差し込む。ワードで絞っているときなど判定できないときも取得し直さず、
+ *    再読込を促す通知を出す（ADR-0424）
  * 5. 削除は一覧から in-place で除く
  * 6. 「詳細表示」は rykv を開くだけ（条件は引き継がない）
  * 7. サイドバーはタグを初期チェックせず、選んだタグを条件として上げる
@@ -40,7 +40,7 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
 }))
 vi.mock('@/classes/use-scoped-enter-for-kftl', () => ({ useScopedEnterForKFTL: vi.fn() }))
 vi.mock('@/classes/use-scoped-ctrl-v-for-clipboard', () => ({ useScopedCtrlVForClipboard: vi.fn() }))
-// 引き直しの手順そのものは kyou-reload.test.ts が見る。ここでは呼ばれ方だけ見る
+// 再取得の手順そのものは kyou-reload.test.ts が見る。ここでは呼ばれ方だけ見る
 vi.mock('@/classes/kyou-reload', () => ({
     new_reload_batch: vi.fn(() => 1),
     refresh_kyou: vi.fn(),
@@ -73,13 +73,13 @@ const refresh_kyou_mock = vi.mocked(refresh_kyou)
 
 /**
  * 条件組み立ての検査用: 見出しは3つとも付けた状態（ワードなし・タグなし・記録分類は設定の初期チェックのまま）に、
- * 見たいところだけ上書きする。サイドバーの既定（見出しは3つとも外れている）は sidebar_condition() で書く
+ * 見たいところだけ上書きする。サイドバーのデフォルト（見出しは3つとも外れている）は sidebar_condition() で書く
  */
 function cond(overrides: Partial<SimpleRecordViewCondition> = {}): SimpleRecordViewCondition {
     return { tags: [], keywords: '', rep_types: null, use_keywords: true, use_rep_types: true, use_tags: true, ...overrides }
 }
 
-/** サイドバーが上げる条件の既定（見出しは3つとも外れ、ツリーは設定の初期チェック）に、見たいところだけ上書きする */
+/** サイドバーが上げる条件のデフォルト（見出しは3つとも外れ、ツリーは設定の初期チェック）に、見たいところだけ上書きする */
 function sidebar_condition(overrides: Partial<SimpleRecordViewCondition> = {}): SimpleRecordViewCondition {
     return { tags: ['TagA'], keywords: '', rep_types: ['Kmemo'], use_keywords: false, use_rep_types: false, use_tags: false, ...overrides }
 }
@@ -104,13 +104,13 @@ function make_application_config(options?: { rykv_default_period?: number }): Ap
     // TagA は初期チェックのタグ。記録ビューのタグのツリーもここから始まる（見出しを付けるまでは絞らない）
     root.children = [tag_node('TagA', { check_when_inited: true }), tag_node('TagB'), tag_node('TagHidden', { is_force_hide: true })]
     application_config.tag_struct = root
-    // 保管場所は rykv の既定と同じく設定のツリーから選ぶ（種類 × 端末）。ツリーが無いと reps が
-    // コンストラクタ既定の []（=0件指定）のままになり、局所挿入の検査が「差し込まない」側を素通りする
+    // 保管場所は rykv のデフォルトと同じく設定のツリーから選ぶ（種類 × 端末）。ツリーが無いと reps が
+    // コンストラクタのデフォルト値の []（=0件指定）のままになり、その場で差し込む処理の検査が「差し込まない」側だけを通って成功してしまう
     application_config.rep_type_struct = {
         key: '__root__', is_dir: true,
         children: [
             { key: 'Kmemo', rep_type_name: 'Kmemo', check_when_inited: true, is_dir: false, children: null },
-            // 初期チェックしない記録分類。記録分類を選び直したときだけ引く
+            // 初期チェックしない記録分類。記録分類を選び直したときだけ取得する
             { key: 'Mi', rep_type_name: 'Mi', check_when_inited: false, is_dir: false, children: null },
         ],
     } as unknown as ApplicationConfig['rep_type_struct']
@@ -215,7 +215,7 @@ beforeEach(() => {
     reset_reload_needed_notice_for_test()
 })
 
-/** ビューが出した received_messages のうち、再読込を促す知らせの件数 */
+/** ビューが出した received_messages のうち、再読込を促す通知の件数 */
 function count_reload_needed(emitted: Array<{ event: string, args: Array<unknown> }>): number {
     return emitted
         .filter((entry) => entry.event === 'received_messages')
@@ -237,7 +237,7 @@ describe('build_simple_record_view_query', () => {
         const query = build_simple_record_view_query(make_application_config(), cond(), 'query-1')
         expect(query.tags).toBeNull()
         expect(query.query_id).toBe('query-1')
-        // 保管場所は rykv の既定と同じく設定から選ぶ（隠した保管場所は記録ビューでも出さない）
+        // 保管場所は rykv のデフォルトと同じく設定から選ぶ（隠した保管場所は記録ビューでも出さない）
         expect(query.reps).toEqual([TEST_REP_NAME])
     })
 
@@ -247,13 +247,13 @@ describe('build_simple_record_view_query', () => {
         expect(query.tags_and).toBe(false)
     })
 
-    test('既定の期間の設定があっても期間は外す（全期間）', () => {
+    test('デフォルトの期間の設定があっても期間は外す（全期間）', () => {
         const query = build_simple_record_view_query(make_application_config({ rykv_default_period: 7 }), cond(), 'query-1')
         expect(query.calendar_start_time).toBeNull()
         expect(query.calendar_end_time).toBeNull()
     })
 
-    test('強制的に隠すタグは効かせる', () => {
+    test('強制的に隠すタグは適用する', () => {
         const query = build_simple_record_view_query(make_application_config(), cond(), 'query-1')
         expect(query.hide_tags).toEqual(['TagHidden'])
     })
@@ -305,7 +305,7 @@ describe('build_simple_record_view_query', () => {
         expect(query.not_words).toBeNull()
     })
 
-    test('見出しの「タグ」を外すと、タグを選んでいても絞らない（null）。強制的に隠すタグは効いたまま', () => {
+    test('見出しの「タグ」を外すと、タグを選んでいても絞らない（null）。強制的に隠すタグは適用されたまま', () => {
         const query = build_simple_record_view_query(make_application_config(), cond({ tags: ['TagB'], use_tags: false }), 'query-1')
         expect(query.tags).toBeNull()
         expect(query.hide_tags).toEqual(['TagHidden'])
@@ -358,7 +358,7 @@ describe('useSimpleRecordView', () => {
         expect(view.querys.value[0].query_id).toBe(query_id)
     })
 
-    test('ワードで絞っているときに記録を足すと、判定できないが引き直さず、再読込を促す', async () => {
+    test('ワードで絞っているときに記録を足すと、判定できないが取得し直さず、再読込を促す', async () => {
         const { view, api, emitted } = mount_view()
         await flush()
         view.onRequestedSearch(cond({ keywords: '散歩' }), false)
@@ -368,13 +368,13 @@ describe('useSimpleRecordView', () => {
         view.simpleRecordViewHandlers.registered_kyou(make_kyou('added'))
         await flush()
 
-        expect(api.get_kyous.mock.calls.length, '記録を足しただけで検索を投げている').toBe(calls_before)
+        expect(api.get_kyous.mock.calls.length, '記録を足しただけで検索をしている').toBe(calls_before)
         expect(count_reload_needed(emitted)).toBe(1)
-        // ページ側の板ツリー/タグツリーの追随のために上へも上げる
+        // ページ側のボードツリー/タグツリーの追随のために上へも上げる
         expect(emitted.some(e => e.event === 'registered_kyou')).toBe(true)
     })
 
-    test('絞っていないときに記録を足すと、再検索せずに一覧へ差し込む（知らせは出さない）', async () => {
+    test('絞っていないときに記録を足すと、再検索せずに一覧へ差し込む（通知は出さない）', async () => {
         const { view, api, emitted } = mount_view()
         await flush()
         const calls_before = api.get_kyous.mock.calls.length

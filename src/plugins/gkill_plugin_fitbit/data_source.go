@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// foldedSource は畳み直しの入力。採用した世代の中で、1つのデータソースが1日に寄与した集計。
+// foldedSource は再集計の入力。採用した世代の中で、1つのデータソースが1日に寄与した集計。
 // 同じ (指標, 日) に複数ある（時計とスマホなど）ので、chooseDataSources で採るものを決める。
 type foldedSource struct {
 	metricKey   string
@@ -24,7 +24,7 @@ type foldedSource struct {
 	lastUnix    int64
 }
 
-// normalizeDataSource はデータソース名を比較用に正規化する（前後の空白を落として小文字）。
+// normalizeDataSource はデータソース名を比較用に正規化する（前後の空白を取り除いて小文字）。
 func normalizeDataSource(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }
@@ -79,7 +79,7 @@ func chooseDataSources(sources []foldedSource, secondary []string) []foldedSourc
 	return chosen
 }
 
-// mergeFoldedSources は採用したデータソースの集計を1日ぶんに束ねる。
+// mergeFoldedSources は採用したデータソースの集計を1日ぶんにまとめる。
 // 1つも無ければ ok=false（呼び出し側で「寄与が消えた日」として扱う）。
 func mergeFoldedSources(sources []foldedSource) (foldedSource, bool) {
 	if len(sources) == 0 {
