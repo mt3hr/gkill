@@ -12,7 +12,9 @@
                                 @change="update_check_item_by_user" :indeterminate.prop="(struct_obj).indeterminate" />
                         </td>
                         <td class="tree_item ml-1" @dblclick="dblclick_item_by_user"
-                            @click.prevent.stop="click_item_by_user">{{ struct_obj.name }}</td>
+                            @click.prevent.stop="click_item_by_user">{{ struct_obj.label ?? struct_obj.name }}<span
+                                v-if="struct_obj.record_count !== undefined" class="foldable_struct_record_count">{{
+                                    struct_obj.record_count }}</span></td>
                     </tr>
                 </tbody>
             </table>
@@ -36,7 +38,8 @@
                             <span v-if="!open_group" style="cursor: default" @click="onToggleOpenGroup">▷</span>
                         </td>
                         <td @click="click_group_by_user">
-                            <div class="tree_item">{{ folder_name }}</div>
+                            <div class="tree_item">{{ folder_name }}<span v-if="struct_obj.record_count !== undefined"
+                                    class="foldable_struct_record_count">{{ struct_obj.record_count }}</span></div>
                         </td>
                     </tr>
                 </tbody>
@@ -123,6 +126,13 @@ defineExpose({ get_selected_items, handle_move_struct_obj, get_foldable_struct, 
     min-width: 200px;
     cursor: default;
     font-size: v-bind(font_size_px);
+}
+
+.foldable_struct_record_count {
+    margin-left: 6px;
+    font-size: 0.75em;
+    white-space: nowrap;
+    opacity: 0.7;
 }
 
 .checkbox_in_foldable_struct {

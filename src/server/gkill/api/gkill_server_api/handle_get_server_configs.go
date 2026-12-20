@@ -11,6 +11,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/message"
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 )
 
@@ -120,6 +121,7 @@ func (g *GkillServerAPI) HandleGetServerConfigs(w http.ResponseWriter, r *http.R
 			return
 		}
 		serverConfig.Repositories = repositories
+		serverConfig.IsSemanticDisabledByOption = gkill_options.DisableSemantic
 	}
 
 	response.ServerConfigs = serverConfigs

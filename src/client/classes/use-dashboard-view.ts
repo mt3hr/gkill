@@ -127,6 +127,9 @@ export function useDashboardView(options: {
         base_query.semantic_min_score = null
         base_query.semantic_top_k = null
         base_query.semantic_max_per_text = null
+        base_query.semantic_image_min_score = null
+        base_query.semantic_cluster_ids = null
+        base_query.semantic_clusters_and = false
         base_query.sort_type = KyouSortType.related_time_desc
         base_query.rep_types = null
         base_query.playing_time = null

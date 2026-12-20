@@ -935,6 +935,9 @@ func dispatchWriteToolCall(ctx *CallContext, name string, args any) (*jsonobj.Ob
 	case "gkill_upload_files":
 		return handleUploadFiles(ctx, args)
 
+	case "gkill_rename_semantic_cluster":
+		return handleRenameSemanticCluster(ctx, args)
+
 	case "gkill_add_skill":
 		return handleAddSkill(ctx, args)
 
@@ -1047,6 +1050,8 @@ func summarizeWriteToolPayloadBody(name string, payload *jsonobj.Object) (string
 			}
 		}
 		return "KFTL submitted: wrote " + itoa(len(created)) + " record(s) — " + strings.Join(parts, ", ") + ".", true
+	case "gkill_rename_semantic_cluster":
+		return summarizeRenameSemanticCluster(payload), true
 	case "gkill_restore_kyou":
 		if _, isArray := jsonobj.AsArray(payload.Value("results")); isArray {
 			return batchSoftDeleteSummary("Restored", payload), true

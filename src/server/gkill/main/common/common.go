@@ -428,6 +428,10 @@ type LocalServerEndpoint struct {
 
 	// Client は自己署名証明書を許容するHTTPクライアント
 	Client *http.Client
+
+	// IsSemanticDisabled はサーバ設定で意味検索を使わないことになっているか。
+	// サーバだけに付けた --disable_semantic は分からない（API が ERR000476 を返す）
+	IsSemanticDisabled bool
 }
 
 // ResolveLocalServerEndpoint は設定DBを読んで、このマシンで動いているサーバの宛先を組み立てる。
@@ -487,6 +491,8 @@ func localServerEndpointFromServerConfigs(ctx context.Context, serverConfigDAO s
 		BaseURL: fmt.Sprintf("%s://localhost%s", scheme, portSuffix),
 		Device:  currentServerConfig.Device,
 		Client:  httpClient,
+
+		IsSemanticDisabled: currentServerConfig.DisableSemantic,
 	}, nil
 }
 

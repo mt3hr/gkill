@@ -114,7 +114,7 @@ gkill を友人に試してもらうとき、今の配布物は exe を zip に�
 **意味検索のモデルと、そのデータを毎日作るタスクも同じページで選ぶ（2026-12-16 追記、[ADR-1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md)・[ADR-1007](1007-daily-task-prepares-semantic-cache.md)）。** 呼び出しが2つ増えた。
 - ページを出す直前の `autostart status`（毎日のタスクが登録済みかを見る）と、モデルを入れた後の `autostart register_semantic_cache`（外すときは、モデルを外す前に `unregister_semantic_cache`）
 - 「毎日作る」はモデルの下の子のチェック。モデルを選ぶと一緒にオンになり、子だけを外せる。モデルを外すと子も外れる（Inno のチェックの親子関係だけで、Pascal に条件を書かない）
-- 無人実行は `/GKILLTOOLS=ffmpeg|semantic|all|none` と `/GKILLSEMANTICTASK=on|off`。どちらも渡さなければ触らない
+- 無人実行は `/GKILLTOOLS=ffmpeg|semantic|semantic_image|all|none` と `/GKILLSEMANTICTASK=on|off`。どちらも渡さなければ触らない
 - 止める・消すのは増やしていない。`autostart stop` と `autostart unregister` が両方のタスクに効く
 
 **AI アプリへの MCP 登録で、呼び出しが3つ増えた（[ADR-1005](1005-installer-registers-gkill-to-ai-clients.md)）。** AI 連携のページを出す直前の `ai_clients detect`、上書きとアンインストールの前の `ai_clients stop`（AI アプリが起こした gkill を止める。2026-12-10 追記）、アンインストール時の `ai_clients remove --managed`。判定は Go 側に置き、この ADR の形を守っている。

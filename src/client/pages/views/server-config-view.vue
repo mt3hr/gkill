@@ -55,6 +55,22 @@
                     </tr>
                     <tr>
                         <td>
+                            <v-checkbox v-model="server_config.disable_semantic" class="disable_semantic_checkbox"
+                                :disabled="server_config.is_semantic_disabled_by_option"
+                                :hint="i18n.global.t('SEMANTIC_DISABLED_BY_OPTION_MESSAGE')"
+                                :persistent-hint="server_config.is_semantic_disabled_by_option"
+                                :hide-details="!server_config.is_semantic_disabled_by_option"
+                                :label="i18n.global.t('DISABLE_SEMANTIC_TITLE')" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <SemanticStatusView :application_config="application_config" :gkill_api="gkill_api"
+                                @received_errors="(errors: Array<GkillError>) => emits('received_errors', errors)" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
                             <v-checkbox v-model="server_config.enable_tls" hide-detail
                                 :label="i18n.global.t('ENABLE_TLS_TITLE')" />
                         </td>
@@ -184,6 +200,7 @@ import { i18n } from '@/i18n'
 import ConfirmGenerateTLSFilesDialog from '../dialogs/confirm-generate-tls-files-dialog.vue'
 import CreateAccountDialog from '../dialogs/create-account-dialog.vue'
 import ManageAccountDialog from '../dialogs/manage-account-dialog.vue'
+import SemanticStatusView from './semantic-status-view.vue'
 import type { ServerConfigViewEmits } from './server-config-view-emits'
 import type { ServerConfigViewProps } from './server-config-view-props'
 import type { GkillError } from '@/classes/api/gkill-error'

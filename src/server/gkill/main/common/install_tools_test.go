@@ -57,6 +57,7 @@ func TestInstallToolsListDoesNotTouchHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	// インストーラーはこの結果をそのまま並べるので、all に入らないものも出す
 	if len(lines) != len(external_tools.PackageNames) || !strings.HasPrefix(lines[0], "tool=ffmpeg installed=0 source=none ") {
 		t.Errorf("--list の出力がおかしい:\n%s", out)
 	}

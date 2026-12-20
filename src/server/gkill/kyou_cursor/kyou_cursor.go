@@ -28,7 +28,7 @@ type Cursor struct {
 	Conditions string `json:"c,omitempty"`
 	// Time は作成日時順・更新日時順・関連日時の古い順のときの値
 	Time time.Time `json:"t"`
-	// Score は近い順のときの値
+	// Score は近い順・概念の中心に近い順と遠い順のときの値
 	Score       float64   `json:"n"`
 	RelatedTime time.Time `json:"r"`
 	ID          string    `json:"i"`
@@ -70,10 +70,16 @@ type SemanticConditions struct {
 	MinScore   float64
 	TopK       int
 	MaxPerText int
+	// Others は、足した順に並べたほかの条件（対象・画像のモデルとしきい値・多様性・概念）。どれも使っていなければ空
+	Others []string
 }
 
 // ConditionsOf は条件の見分けを返す。頁の途中で条件が変わったことに気付くためのもので、条件そのものは読み出せない。
 func ConditionsOf(conditions SemanticConditions) string {
-	sum := sha256.Sum256(fmt.Appendf(nil, "%q %q %v %d %d", conditions.Text, conditions.Model, conditions.MinScore, conditions.TopK, conditions.MaxPerText))
+	b := fmt.Appendf(nil, "%q %q %v %d %d", conditions.Text, conditions.Model, conditions.MinScore, conditions.TopK, conditions.MaxPerText)
+	if len(conditions.Others) != 0 {
+		b = fmt.Appendf(b, " %q", conditions.Others)
+	}
+	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:6])
 }

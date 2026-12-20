@@ -20,6 +20,8 @@ type GetKyousMCPResponse struct {
 	RemainingCount int    `json:"remaining_count"`
 	HasMore        bool   `json:"has_more"`
 	NextCursor     string `json:"next_cursor,omitempty"`
+	// EntryCursors は、kyous[] の同じ位置の記録まで返したことを表すカーソル。include_entry_cursors のときだけ載る
+	EntryCursors []string `json:"entry_cursors,omitempty"`
 	// Buckets は group_by 指定時のバケット集計結果。
 	Buckets []KyouCountBucketMCPDTO `json:"buckets,omitempty"`
 	// SemanticSearch は意味検索の様子（0件の理由・使ったしきい値・件数）。query.semantic_text を指定したときだけ載る
@@ -41,7 +43,7 @@ type GetKyousMCPResponse struct {
 
 // SemanticSearchMCPDTO は意味検索の様子。数は、ほかの条件を全部掛けた後の「記録の ID」の数（頁ではなく検索全体）。
 type SemanticSearchMCPDTO struct {
-	// Status は ok / no_candidates / no_searchable_text / not_indexed / below_min_score / model_unavailable
+	// Status は ok / no_candidates / no_searchable_text / not_indexed / below_min_score / model_unavailable / disabled
 	// （semantic_search.Status）
 	Status string `json:"status"`
 	// Model は近さを計算したモデル。違うモデルの近さは比べられない
@@ -58,6 +60,24 @@ type SemanticSearchMCPDTO struct {
 	// TopK / MaxPerText は指定したときだけ載る
 	TopK       int `json:"top_k,omitempty"`
 	MaxPerText int `json:"max_per_text,omitempty"`
+	// Diversity は似たものを避けて選んだ強さ。指定したときだけ載る
+	Diversity float64 `json:"diversity,omitempty"`
+	// IsFused は、違う対象（文・ファイル・画像）の順位を合わせて並べたか
+	IsFused bool `json:"is_fused,omitempty"`
+	// Targets は対象ごとの様子。文のほかに探すものがあったときだけ載る
+	Targets []SemanticTargetMCPDTO `json:"targets,omitempty"`
+}
+
+// SemanticTargetMCPDTO は、意味検索の対象1つの様子。
+type SemanticTargetMCPDTO struct {
+	Target          string   `json:"target"`
+	Status          string   `json:"status"`
+	Model           string   `json:"model,omitempty"`
+	MinScore        float64  `json:"min_score"`
+	PreparedRecords int      `json:"prepared_records"`
+	PendingRecords  int      `json:"pending_records"`
+	MatchedRecords  int      `json:"matched_records"`
+	BestScore       *float64 `json:"best_score,omitempty"`
 }
 
 // KyouCountBucketMCPDTO は group_by 集計の1バケット。

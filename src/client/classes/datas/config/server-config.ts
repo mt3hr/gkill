@@ -50,6 +50,12 @@ export class ServerConfig {
 
     global_hostname: string
 
+    /** 意味検索を使わない */
+    disable_semantic: boolean
+
+    /** 起動オプション --disable_semantic で無効になっているか。サーバが返すだけで保存はしない */
+    is_semantic_disabled_by_option: boolean
+
     async clone(): Promise<ServerConfig> {
         const server_config = new ServerConfig()
         server_config.is_loaded = this.is_loaded
@@ -74,6 +80,8 @@ export class ServerConfig {
         server_config.google_map_api_key = this.google_map_api_key
         server_config.lan_hostname = this.lan_hostname
         server_config.global_hostname = this.global_hostname
+        server_config.disable_semantic = this.disable_semantic
+        server_config.is_semantic_disabled_by_option = this.is_semantic_disabled_by_option
         return server_config
     }
 
@@ -100,6 +108,8 @@ export class ServerConfig {
         this.google_map_api_key = ""
         this.lan_hostname = ""
         this.global_hostname = ""
+        this.disable_semantic = false
+        this.is_semantic_disabled_by_option = false
     }
 
 }

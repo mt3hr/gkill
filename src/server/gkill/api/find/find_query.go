@@ -32,6 +32,11 @@ type FindQuery struct {
 	SemanticMinScore            *float64     `json:"semantic_min_score"`
 	SemanticTopK                *int         `json:"semantic_top_k"`
 	SemanticMaxPerText          *int         `json:"semantic_max_per_text"`
+	SemanticTargets             []string     `json:"semantic_targets"`
+	SemanticImageMinScore       *float64     `json:"semantic_image_min_score"`
+	SemanticDiversity           *float64     `json:"semantic_diversity"`
+	SemanticClusterIDs          []string     `json:"semantic_cluster_ids"`
+	SemanticClustersAnd         bool         `json:"semantic_clusters_and"`
 	SortType                    KyouSortType `json:"sort_type"`
 	Reps                        []string     `json:"reps"`
 	Tags                        []string     `json:"tags"`
@@ -119,22 +124,30 @@ func (q *FindQuery) WithNormalizedWords() *FindQuery {
 	copied.TimeIsWords = find_word.NormalizeWords(q.TimeIsWords)
 	copied.TimeIsNotWords = find_word.NormalizeWords(q.TimeIsNotWords)
 	copied.SemanticText = nil
-	if q.HasSemanticFilter() {
+	if q.HasSemanticText() {
 		semanticText := strings.TrimSpace(*q.SemanticText)
 		copied.SemanticText = &semanticText
 	}
 	return &copied
 }
 
-// HasSemanticFilter は意味検索が有効かを返す。空白だけの検索文は「まだ何も書いていない」で、未使用と同じ
+// HasSemanticText は検索文による意味検索が有効かを返す。空白だけの検索文は「まだ何も書いていない」で、未使用と同じ
 // （画面は「意味」を選んだだけの列を "" で保存する）。
+func (q *FindQuery) HasSemanticText() bool {
+	return q.SemanticText != nil && strings.TrimSpace(*q.SemanticText) != ""
+}
+
+// HasSemanticFilter は、意味で絞る条件（検索文か、概念の指定）が有効かを返す。
 //
-// 意味検索は、ほかの条件で残った記録のうち検索文に近いものだけを残す（api/semantic_search）。rep の検索には掛からない。
-// 近さがしきい値（SemanticMinScore。nil なら利用者の設定）以上なら全部残り、SemanticTopK（違う文の数）と
-// SemanticMaxPerText（同じ文の記録の数）は、指定したときだけ件数を絞る。
+// どちらも、ほかの条件で残った記録に最後に掛かる（api/semantic_search）。rep の検索には掛からない。
+//   - 検索文: 近さがしきい値（SemanticMinScore・画像は SemanticImageMinScore。nil なら利用者の設定か既定）以上なら残る。
+//     SemanticTopK（違う文の数）・SemanticMaxPerText（同じ文の記録の数）・SemanticDiversity（似たものを避ける強さ）は、
+//     指定したときだけ件数を絞る。SemanticTargets は探す対象で、nil は使えるもの全部、空は0件
+//   - 概念: SemanticClusterIDs のどれかに属する記録だけを残す（SemanticClustersAnd なら、どれかに属し、残りの全部にも近いもの）。nil は未使用、空は0件
+//
 // **検索条件を内部で使い回すところでは ClearResultOptions を呼ぶこと。**
 func (q *FindQuery) HasSemanticFilter() bool {
-	return q.SemanticText != nil && strings.TrimSpace(*q.SemanticText) != ""
+	return q.HasSemanticText() || q.SemanticClusterIDs != nil
 }
 
 // HasWordFilter はキーワード検索グループが有効かを返す。

@@ -48,6 +48,9 @@ description: "rykv / mi / dashboard の列と検索の不変条件。列の同�
 `rykv-view-search-routing.test.ts` の「検索は期間が広くても1回で引く」「検索中の列に部分的な結果を出さない」。
 
 **意味検索の「未作成の件数」は列ごとに持つ。** 応答の `semantic_pending_count` を `use-rykv-columns.ts` / `use-mi-columns.ts` の `semantic_pending_counts`（query_id → 件数）へ入れ、フォーカス中の列の分だけをサイドバーへ渡す。検索を始めたとき・列を閉じたときに消す。1つの変数で持つと、並んで走る別の列の応答で、見ている列と違う件数が出る。rykv と mi は同じ作り。
+見つかったファイルの中の場所（`semantic_locations`。query_id → 記録の ID → 場所）も同じ3か所で入れ・消す。行に渡すのは `KyouListView` の prop だけで、`Kyou` に書き込まない（同じ記録が別の検索で別の場所になる）。
+
+**概念の絞り込みは rykv と mi のサイドバーだけ**（`use-semantic-cluster-query.ts`。[ADR-0124](../../../documents/adr/0124-concept-clusters.md)）。木は、絞り込みを全部外した条件（隠すタグだけは残す）で引き、件数だけを列の条件で引き直す。木まで列の条件で引くと、期間を変えただけで選んだ概念が木から消える。`tags` / `reps` は `null` にする（`[]` は「0件」の意味になり、木が空になる）。見出しのチェックを付けただけでは条件を送らず、概念を選んだときに初めて検索する。見出しのチェックは条件に入っていない（最初は外れている）ので、サイドバーの条件を丸ごと入れ替える処理（全体のクリア・保存した条件の適用）は、先に `turn_off()` を呼ぶ。呼ばないと、条件は消えたのに見出しのチェックだけが残る。`is_semantic_cluster_available` が false のあいだは項目ごと出さず、列に残った概念の条件も外す（`semantic-text-fallback.ts`）。出さない画面で条件だけが残ると、外しようのない0件の列になる。概念・意味・多様性のある列には、追加した記録をその場で差し込まない（`kyou-local-insert.ts`。画面では条件に合うか判定できない）。
 
 **一覧の下の並び順アイコンは、再検索せずに手元の配列を並べ替える**（rykv の列だけ。`is_show_sort_button` を渡した `KyouListView` に出る。[ADR-0121](../../../documents/adr/0121-kyou-sort-type-in-find-query.md)）。守ること:
 - 並べ替えは `kyou-sort.ts` の `sort_kyous_in_place` で**配列を差し替えずに**行う（`focused_kyous_list` と、飛行中の `refresh_kyou_in_list` が同じ配列を持っている）

@@ -25,10 +25,16 @@ type fakeSemanticServer struct {
 	texts    []string // 全部の文
 	limit    int      // 1回に渡す数
 	stored   map[string][]float32
-	posts    int
-	queries  []*find.FindQuery
-	removals int
-	isBroken bool // 受け取ったことにして保存しない
+	versions map[string]string // ベクトルを計算したモデルの版
+	// bridgeTexts は、画像を文の概念へ入れるための文
+	bridgeTexts []string
+	posts       int
+	queries     []*find.FindQuery
+	removals    int
+	isBroken    bool // 受け取ったことにして保存しない
+	// disabledAfterPosts 回ベクトルを受け取ったら、意味検索を使わない設定になる（負なら変わらない）
+	disabledAfterPosts int
+	fakeSemanticFiles
 }
 
 func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -46,10 +52,16 @@ func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.removals++
 		}
 		pending := &req_res.GetSemanticPendingTextsResponse{}
-		if request.ModelVersion != "v1" {
+		texts := f.texts
+		if request.ModelVersion == semantic_search.BridgeModelVersion("v1") {
+			texts = f.bridgeTexts
+		} else if request.ModelVersion != "v1" {
 			pending.Errors = message.GkillErrors{{ErrorCode: message.SemanticModelMismatchError, ErrorMessage: "mismatch"}}
 		}
-		for _, text := range f.texts {
+		if f.disabledAfterPosts >= 0 && f.posts >= f.disabledAfterPosts {
+			pending.Errors = message.GkillErrors{{ErrorCode: message.SemanticSearchDisabledError, ErrorMessage: "disabled"}}
+		}
+		for _, text := range texts {
 			if _, exist := f.stored[text]; exist {
 				continue
 			}
@@ -71,10 +83,13 @@ func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				panic(err)
 			}
 			if !f.isBroken {
+				f.versions[vector.Key] = request.ModelVersion
 				f.stored[vector.Key] = decoded
 			}
 		}
 		response = &req_res.AddSemanticVectorsResponse{}
+	case "/api/get_semantic_pending_files", "/api/add_semantic_files", "/api/build_semantic_clusters":
+		response = f.serveFiles(r)
 	case "/api/get_all_rep_names":
 		response = &req_res.GetAllRepNamesResponse{RepNames: []string{"Memo_TestPC_20240101"}}
 	default:
@@ -88,7 +103,7 @@ func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func newFakeSemanticServer(t *testing.T, textCount int, limit int) (*fakeSemanticServer, *semanticCacheGenerator, *bytes.Buffer) {
 	t.Helper()
-	fake := &fakeSemanticServer{limit: limit, stored: map[string][]float32{}}
+	fake := &fakeSemanticServer{limit: limit, stored: map[string][]float32{}, versions: map[string]string{}, disabledAfterPosts: -1}
 	for i := range textCount {
 		fake.texts = append(fake.texts, fmt.Sprintf("%03d", i))
 	}
@@ -231,6 +246,20 @@ func TestGenerateSemanticCacheReportsServerErrors(t *testing.T) {
 	generator.modelVersion = "v2"
 	if err := generator.run(t.Context(), nil); err == nil || !strings.Contains(err.Error(), message.SemanticModelMismatchError) {
 		t.Errorf("err = %v, want %s", err, message.SemanticModelMismatchError)
+	}
+}
+
+// サーバが意味検索を使わない設定のとき（途中で変わったときも）、毎日のタスクが失敗にならないこと。
+func TestGenerateSemanticCacheEndsNormallyWhenDisabled(t *testing.T) {
+	for _, postsBeforeDisabled := range []int{0, 1} {
+		fake, generator, out := newFakeSemanticServer(t, 5, 2)
+		fake.disabledAfterPosts = postsBeforeDisabled
+		if err := generator.run(t.Context(), nil); err != nil {
+			t.Errorf("%d 回送った後に無効: err = %v, want nil", postsBeforeDisabled, err)
+		}
+		if len(fake.stored) != postsBeforeDisabled*2 || strings.Count(out.String(), "\n") == 0 {
+			t.Errorf("%d 回送った後に無効: 保存 %d 件 出力 %q", postsBeforeDisabled, len(fake.stored), out.String())
+		}
 	}
 }
 

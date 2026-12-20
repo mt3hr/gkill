@@ -24,6 +24,8 @@ description: "検索条件 FindQuery の null 判定セマンティクスとワ�
 
 **意味検索は `semantic_text`（null = 使わない。空文字・空白だけは「条件なし」）。** ほかの条件で残った記録を、近さが下限以上のものへ絞る最後の条件（[ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)・[ADR-0120](../../../documents/adr/0120-semantic-search-threshold-and-visibility.md)）。
 - 絞り方は `semantic_min_score`（-1〜1。null = 利用者の設定、それも無ければ標準の値）・`semantic_top_k`・`semantic_max_per_text`（null = 無制限）。**件数の上限を省略時に付けない**（下限以上なら全件、が利用者の決定）
+- 対象は `semantic_targets`（`text` / `file` / `image`。null = 使えるもの全部。`[]` = 0件）、似た記録を減らす強さは `semantic_diversity`（0〜1。null = 使わない）、画像の下限は `semantic_image_min_score`（文の下限とは目盛りが違うので兼ねない。[ADR-0123](../../../documents/adr/0123-image-search-with-a-second-model.md)）
+- **概念での絞り込みは `semantic_cluster_ids`**（null = 使わない。`[]` = 0件。`semantic_text` とは別の条件で、両方あれば両方効く）。`semantic_clusters_and` は、どれか1つに入り、残りの全部にも近い記録だけにする（全部に入ることまで求めると、ほとんど0件になる）。共有・`add_tag` では `semantic_text` と同じく拒否する（[ADR-0124](../../../documents/adr/0124-concept-clusters.md)）
 - `words` / `not_words` とは別の条件で、同時に指定すると両方が効く。画面は片方しか送らない（「意味」のとき `words` は null）。検索文は**入力のまま**送り、`-` を除外語として分けない
 - 検索条件を写して別の範囲を引き直す処理では `ClearResultOptions()` を呼び、`SemanticText` と一緒に絞り方と並び順も外す（[gkill-go-backend](../gkill-go-backend/SKILL.md)「意味検索は」）
 - クライアントの `semantic_text` には、入力欄の文字列（`keywords`）と同じ値を入れる。`words` のような仮の値（`[]`）を置くと、保存した条件を読み戻したときに機械的な再検索が起きる

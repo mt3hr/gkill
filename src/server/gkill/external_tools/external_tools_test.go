@@ -747,7 +747,9 @@ func TestLookupSkipsRelativePathEntries(t *testing.T) {
 func TestParsePackageNames(t *testing.T) {
 	all := []string{"ffmpeg", "semantic"}
 	for _, tt := range []struct{ args, want []string }{
-		{nil, all}, {[]string{"all"}, all}, {[]string{"semantic", "all"}, all},
+		{nil, all}, {[]string{"all"}, all}, {[]string{"semantic", "all"}, []string{"semantic", "ffmpeg"}},
+		// 画像用のモデルは大きいので、名前を書いたときだけ入れる
+		{[]string{"semantic_image"}, []string{"semantic_image"}}, {[]string{"all", "semantic_image"}, []string{"ffmpeg", "semantic", "semantic_image"}},
 		{[]string{"ffmpeg"}, []string{"ffmpeg"}}, {[]string{"ffmpeg", "ffmpeg"}, []string{"ffmpeg"}}, {[]string{"semantic"}, []string{"semantic"}},
 	} {
 		if names, err := ParsePackageNames(tt.args); err != nil || !slices.Equal(names, tt.want) {

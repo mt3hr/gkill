@@ -103,8 +103,31 @@
     <li>Neue Einträge findet „Bedeutung“ erst, wenn ihre Daten vorbereitet sind. Gibt es Einträge ohne Daten, steht ihre Anzahl unter dem Eingabefeld.</li>
     <li>Wenn Sie auf der Seite „Zusätzliche Werkzeuge“ des Windows-Installationsprogramms „Die Daten für die Bedeutungssuche täglich vorbereiten“ ankreuzen, geschieht das jeden Tag um 3 Uhr von selbst. War der Computer aus, geschieht es bei der nächsten Nutzung.</li>
     <li>Das funktioniert auch, wenn Sie gkill von einem anderen Gerät aus öffnen, z. B. vom Smartphone. Läuft gkill_server unter Android in Termux, bereiten Sie es mit denselben Befehlen vor. Wenn Sie nur die Smartphone-App (Android) verwenden, lässt es sich nicht nutzen.</li>
-    <li>Bedingungen mit „Bedeutung“ können nicht geteilt werden. Stellen Sie vor dem Teilen auf „And“ oder „Or“ um.</li>
+    <li>Bedingungen mit „Bedeutung“ oder „Konzepte“ können nicht geteilt werden. Stellen Sie vor dem Teilen auf „And“ oder „Or“ um und wählen Sie die Konzepte ab.</li>
     <li>Wenn Sie gkill mit einem anderen Basisordner betreiben, geben Sie ihn bei beiden Befehlen an, wie in <code>gkill_server --gkill_home_dir "〈Basisordner〉" install_tools semantic</code>. Zum Entfernen des Modells führen Sie <code>gkill_server install_tools semantic --remove</code> aus. Danach wird „Bedeutung“ nicht mehr angeboten, und gespeicherte Bedingungen, die es verwendet haben, werden zu einer Stichwortsuche mit demselben Text.</li>
+  </ul>
+
+  <h3 id="meaning-files">In Dateien, Bildern, Videos und Aufnahmen suchen</h3>
+  <p>„Bedeutung“ sucht nicht nur im Text der Einträge, sondern auch in Folgendem.</p>
+  <ul>
+    <li><strong>In Dateien</strong> — sucht in dem, was in angehängten PDF-, Word-, Excel-, PowerPoint-, Text- und ZIP-Dateien steht. Beim gefundenen Eintrag steht die Stelle, zum Beispiel „Seite 3“.</li>
+    <li><strong>Bilder, Videos, Aufnahmen</strong> — sucht mit einem Satz nach dem, was zu sehen oder zu hören ist. Am besten beschreiben Sie das Sichtbare, etwa „Sonnenuntergang am Meer“. Führen Sie dazu auf dem Computer, auf dem gkill läuft, <code>gkill_server install_tools semantic_image</code> (etwa 890 MB) und danach noch einmal <code>gkill_server generate_semantic_cache all</code> aus. Das Vorbereiten braucht etwa 1 GB Arbeitsspeicher und einige Sekunden je Bild; bei vielen Fotos kann es Tage dauern. Mit <code>--max_minutes 60</code> hört es nach 60 Minuten auf und macht beim nächsten Mal dort weiter. Es beginnt mit dem Neuesten, deshalb sind neuere Fotos schon vorher zu finden.</li>
+  </ul>
+
+  <h3 id="concepts">Themen entdecken, an die Sie nicht gedacht haben</h3>
+  <p>Unter „Konzepte“ in der Seitenleiste sehen Sie Gruppen von Einträgen mit ähnlichem Inhalt als Baum, in derselben Form wie die Tags. Auch wenn Ihnen kein Suchwort einfällt, können Sie sich die vorhandenen Themen ansehen und öffnen, was Sie interessiert. Die Gruppen werden beim Vorbereiten der Daten für die Bedeutungssuche automatisch gebildet und haben nichts mit Ihren Tags zu tun.</p>
+  <ol>
+    <li>Haken Sie in der Seitenleiste „Konzepte“ an. Breite Themen erscheinen mit der Anzahl der Einträge, die zu den Bedingungen der Spalte passen.</li>
+    <li>Mit „▷“ links vom Namen öffnen Sie ein Thema und sehen die genaueren Themen darin.</li>
+    <li>Haken Sie ein Konzept an, um die Spalte auf seine Einträge einzugrenzen. Die Konzepte darin werden mit ausgewählt. Texte, Fotos und Dateien desselben Konzepts erscheinen zusammen.</li>
+  </ol>
+  <ul>
+    <li>Bei mehreren wählen Sie mit den Schaltflächen darüber „Or“ (Einträge, die zu einem davon gehören) oder „And“ (Einträge, deren Inhalt allen gewählten Konzepten nahe ist).</li>
+    <li>Wenn Sie andere Bedingungen wie Zeitraum oder Tags ändern, bleibt der Baum gleich und nur die Zahlen ändern sich. So können Sie vergleichen, welche Themen wann häufig waren.</li>
+    <li>„Nicht zugeordnete Einträge“ sind Einträge, deren Inhalt keinem Konzept nahe ist.</li>
+    <li>Drücken Sie mehrmals das Symbol für die Reihenfolge unten in der Spalte, um die typischsten Einträge der gewählten Konzepte oder die am weitesten entfernten zuerst zu sehen.</li>
+    <li>Wenn mehr Einträge hinzukommen, werden die Gruppen neu gebildet; die gewählten Konzepte bleiben aber nutzbar. Neu wählen müssen Sie nur, wenn es ein Konzept nicht mehr gibt.</li>
+    <li>Die Namen werden automatisch vergeben und passen nicht immer zum Inhalt; prüfen Sie ihn an den Einträgen. Wenn Sie <a href="mcp.html">eine KI verbunden</a> haben, können Sie sie bitten, Konzepte zu benennen.</li>
   </ul>
 
   <h3>Gespeicherte Suchbedingungen aufrufen</h3>
@@ -220,6 +243,10 @@
       <td>Geben Sie ein Wort ein und drücken Sie die Enter-Taste. Mehrere Wörter trennen Sie mit Leerzeichen. Einträge mit einem Wort, vor das Sie „-“ setzen, erscheinen nicht mehr. Mit den Schaltflächen über dem Eingabefeld wählen Sie „And“ (enthält alle Wörter) oder „Or“ (enthält eines der Wörter). Die Schaltfläche „Bedeutung“ erscheint nach der Vorbereitung („<a href="#meaning">Einträge mit ähnlicher Bedeutung suchen</a>“ oben).</td>
     </tr>
     <tr>
+      <td>Konzepte</td>
+      <td>Zeigt Gruppen von Einträgen mit ähnlichem Inhalt und grenzt auf die gewählten ein. Erscheint nach der Vorbereitung (siehe oben „<a href="#concepts">Themen entdecken, an die Sie nicht gedacht haben</a>“).</td>
+    </tr>
+    <tr>
       <td>Ablage</td>
       <td>Im Tab „Speicherort“ wählen Sie nach „Profil“ und „Datensatztypen“ (Arten wie Notiz, Zeiteintrag, Aufgabe), im Tab „Speicherortdetails“ nach den einzelnen Ablageorten der Einträge. Wenn Sie das Häkchen der Überschrift entfernen, werden alle Ablageorte berücksichtigt.</td>
     </tr>
@@ -265,7 +292,7 @@
     </tr>
     <tr>
       <td>Reihenfolge (Symbol)</td>
-      <td>Wechselt bei jedem Drücken zwischen neuestem zugehörigen Zeitpunkt, zuletzt erstellt und zuletzt aktualisiert. In einer Spalte, die nach Bedeutung sucht, folgt danach die ähnlichste Bedeutung. Die aktuelle Reihenfolge sehen Sie, wenn Sie den Mauszeiger auf das Symbol bewegen. Bei den Reihenfolgen nach Erstellung und Aktualisierung steht dieser Zeitpunkt auch am Eintrag.</td>
+      <td>Wechselt bei jedem Drücken zwischen neuestem zugehörigen Zeitpunkt, zuletzt erstellt und zuletzt aktualisiert. In einer Spalte, die nach Bedeutung sucht, folgt danach die ähnlichste Bedeutung. In einer Spalte, die nach „Konzepte“ filtert, folgen danach die typischsten und die untypischsten Einträge des Konzepts. Die aktuelle Reihenfolge sehen Sie, wenn Sie den Mauszeiger auf das Symbol bewegen. Bei den Reihenfolgen nach Erstellung und Aktualisierung steht dieser Zeitpunkt auch am Eintrag.</td>
     </tr>
     <tr>
       <td>Bildansicht umschalten</td>

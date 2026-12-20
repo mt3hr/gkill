@@ -3,7 +3,8 @@
 // documents/adr/0405-column-identity-query-id.md
 import { log_unless_aborted } from '@/classes/abort-error'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
-import { computed, nextTick, onBeforeUnmount, type Ref, ref, toRaw, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, type Ref, ref, type ShallowReactive, shallowReactive, toRaw, watch } from 'vue'
+import type { SemanticLocation } from '@/classes/semantic-location'
 import { Kyou } from '@/classes/datas/kyou'
 import type { MiColumnsViewEmits } from '@/pages/views/mi-columns-view-emits'
 import type { MiColumnsViewProps } from '@/pages/views/mi-columns-view-props'
@@ -142,6 +143,8 @@ export function useMiColumns(options: {
     const search_seqs = new Map<string, number>() // 列ごとの検索の世代番号。キーは列のquery_id。最後の検索だけが結果を書き戻せるようにする
     // 意味検索用のデータが未作成で探せなかった記録の数。キーは列のquery_id。検索し直すたびに入れ替える
     const semantic_pending_counts: Ref<Map<string, number>> = ref(new Map<string, number>())
+    // 意味検索で見つかったファイルの中の場所（列の query_id → 記録の ID → 場所）。中身は変わらないので、深くは見張らない
+    const semantic_locations: ShallowReactive<Map<string, Record<string, SemanticLocation>>> = shallowReactive(new Map<string, Record<string, SemanticLocation>>())
 
     // ── Computed ──
     const kyou_list_view_height = computed(() => props.app_content_height)
@@ -649,6 +652,7 @@ export function useMiColumns(options: {
             // 前の検索処理を中断する
             abort_controllers.get(query_id)?.abort()
             semantic_pending_counts.value.delete(query_id)
+            semantic_locations.delete(query_id)
 
             if (match_kyous_list.value[column_index]) {
                 match_kyous_list.value[column_index] = []
@@ -717,6 +721,7 @@ export function useMiColumns(options: {
 
             match_kyous_list.value[column_index] = res.kyous
             semantic_pending_counts.value.set(query_id, res.semantic_pending_count ?? 0)
+            semantic_locations.set(query_id, res.semantic_locations ?? {})
             // フォーカス列以外の検索完了でfocused_kyous_list(カレンダー)を汚染しない
             if (column_index === focused_column_index.value && is_show_kyou_count_calendar.value) {
                 update_focused_kyous_list(column_index)
@@ -774,6 +779,7 @@ export function useMiColumns(options: {
                 abort_controllers.delete(closed_query.query_id)
                 search_seqs.delete(closed_query.query_id)
                 semantic_pending_counts.value.delete(closed_query.query_id)
+                semantic_locations.delete(closed_query.query_id)
             }
 
             match_kyous_list.value.splice(column_index, 1)
@@ -1288,6 +1294,7 @@ export function useMiColumns(options: {
         opened_dialogs,
         querys,
         match_kyous_list,
+        semantic_locations,
         focused_query,
         focused_column_index,
         focused_kyous_list,

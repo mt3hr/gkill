@@ -159,6 +159,10 @@ func (i *installer) usesTermuxPkg(name string) bool {
 // distribution は、この環境で使える配布物を返す。無ければ、その理由を返す。
 func (i *installer) distribution(name string) (dist distribution, unsupported error) {
 	dist, ok := i.distributions[name][anyPlatform]
+	if !ok && i.termuxPkg != "" && !strings.HasSuffix(i.platform, "/arm") && !strings.HasSuffix(i.platform, "/386") {
+		// 32ビットの Termux には、画像用のモデルを動かすプログラムのパッケージが無い
+		dist, ok = i.distributions[name][termuxPlatform]
+	}
 	if !ok {
 		dist, ok = i.distributions[name][i.platform]
 	}
@@ -178,20 +182,25 @@ func (i *installer) printf(format string, args ...any) {
 // ParsePackageNames はコマンドの引数（all か、ものの名前）を並びにする。空なら all と同じ。
 func ParsePackageNames(args []string) ([]string, error) {
 	names := []string{}
+	add := func(packageNames ...string) {
+		for _, name := range packageNames {
+			if !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	if len(args) == 0 {
+		add(defaultPackageNames...)
+	}
 	for _, arg := range args {
 		switch {
 		case arg == "all":
-			return slices.Clone(PackageNames), nil
+			add(defaultPackageNames...)
 		case slices.Contains(PackageNames, arg):
-			if !slices.Contains(names, arg) {
-				names = append(names, arg)
-			}
+			add(arg)
 		default:
 			return nil, fmt.Errorf(cli_lang.Text("入れられるものの名前ではありません: %q（all・%s のどれか）", "not something that can be installed: %q (one of all, %s)"), arg, strings.Join(PackageNames, ", "))
 		}
-	}
-	if len(names) == 0 {
-		return slices.Clone(PackageNames), nil
 	}
 	return names, nil
 }
@@ -233,6 +242,10 @@ func (i *installer) each(names []string, do func(name string) error) error {
 func (i *installer) findAll(name string) ([]Tool, bool) {
 	if name == PackageSemantic {
 		model, ok := findSemanticModel(i.toolsDir)
+		return []Tool{{Name: name, Path: model.Dir, Source: SourceGkill}}, ok
+	}
+	if name == PackageSemanticImage {
+		model, ok := findSemanticImageModel(i.toolsDir)
 		return []Tool{{Name: name, Path: model.Dir, Source: SourceGkill}}, ok
 	}
 	tools := []Tool{}
@@ -324,6 +337,11 @@ func (i *installer) install(ctx context.Context, name string, options InstallOpt
 // 途中で失敗したら新しいフォルダーを消すだけでよく、今まで使っていた版はそのまま残る。
 // 今までの版のフォルダーは、動いている ffmpeg が掴んでいることがあるので、ここでは消さない（次の実行で消える）。
 func (i *installer) installDistribution(ctx context.Context, name string, dist distribution) (err error) {
+	if name == PackageSemanticImage && i.termuxPkg != "" {
+		if err := i.installLlamaServerByTermuxPkg(ctx); err != nil {
+			return err
+		}
+	}
 	i.printf(cli_lang.Text("%s: %s を入れます（ダウンロード %s、配布元 %s）\n", "%s: installing %s (download %s, from %s)\n"), name, dist.Version, megabytes(dist.downloadBytes()), dist.Origin)
 
 	packageDir := i.packageDir(name)
@@ -364,14 +382,19 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 			}
 			continue
 		}
-		zipPath := filepath.Join(versionDir, "download.zip")
-		if err := i.download(ctx, a, zipPath); err != nil {
+		archivePath := filepath.Join(versionDir, "download.tmp")
+		if err := i.download(ctx, a, archivePath); err != nil {
 			return err
 		}
-		if err := extract(zipPath, a.Files, versionDir); err != nil {
+		if a.Folder != nil {
+			if err := extractFolder(archivePath, a.Folder, versionDir); err != nil {
+				return err
+			}
+			record.Files[a.Folder.Tool] = a.Folder.ToolFile
+		} else if err := extract(archivePath, a.Files, versionDir); err != nil {
 			return err
 		}
-		if err := os.Remove(zipPath); err != nil {
+		if err := os.Remove(archivePath); err != nil {
 			return err
 		}
 		for _, file := range a.Files {
@@ -381,8 +404,8 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 			}
 		}
 	}
-	if name == PackageSemantic {
-		tools = append(tools, Tool{Name: name, Path: versionDir})
+	if name == PackageSemantic || name == PackageSemanticImage {
+		tools = []Tool{{Name: name, Path: versionDir}}
 	}
 	if err := i.verifyAll(ctx, tools); err != nil {
 		return err
@@ -396,6 +419,12 @@ func (i *installer) installDistribution(ctx context.Context, name string, dist d
 		i.printf("%s", cli_lang.Text(
 			"  意味で探すには、記録を調べたデータも要ります。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（記録が多いと数時間かかります。途中で止めても続きから作れます）\n",
 			"  Searching by meaning also needs data prepared from your records. While gkill is running, run: gkill_server generate_semantic_cache all (this can take hours if you have many records; you can stop it and continue later)\n"))
+		return nil
+	}
+	if name == PackageSemanticImage {
+		i.printf("%s", cli_lang.Text(
+			"  画像を意味で探すには、画像を調べたデータも要ります。gkill を動かしたまま gkill_server generate_semantic_cache all を実行してください（1枚に数秒かかります。新しい画像から作り、途中で止めても続きから作れます）\n",
+			"  Searching images by meaning also needs data prepared from your images. While gkill is running, run: gkill_server generate_semantic_cache all (this takes a few seconds per image, starting with the newest; you can stop it and continue later)\n"))
 		return nil
 	}
 	i.printf("%s", cli_lang.Text(
@@ -429,6 +458,22 @@ func (i *installer) installByTermuxPkg(ctx context.Context, name string) error {
 	return nil
 }
 
+// installLlamaServerByTermuxPkg は、画像用のモデルを動かすプログラムを Termux のパッケージで入れる。
+func (i *installer) installLlamaServerByTermuxPkg(ctx context.Context) error {
+	if _, ok := findInPath(LlamaServer); ok {
+		return nil
+	}
+	const packageName = "llama-cpp"
+	i.printf(cli_lang.Text("%s: Termux のパッケージを入れます（pkg install -y %s）\n", "%s: installing the Termux package (pkg install -y %s)\n"), PackageSemanticImage, packageName)
+	if err := i.runCommand(ctx, i.out, i.termuxPkg, "install", "-y", packageName); err != nil {
+		return fmt.Errorf(cli_lang.Text("pkg install -y %s に失敗しました: %w", "pkg install -y %s failed: %w"), packageName, err)
+	}
+	if _, ok := findInPath(LlamaServer); !ok {
+		return fmt.Errorf(cli_lang.Text("pkg install -y %s は終わりましたが、%s が見つかりません", "pkg install -y %s finished, but %s was not found"), packageName, LlamaServer)
+	}
+	return nil
+}
+
 func (i *installer) remove(name string) error {
 	defer forgetLookups()
 	packageDir := i.packageDir(name)
@@ -446,7 +491,7 @@ func (i *installer) remove(name string) error {
 		return err
 	}
 	if err := retryForWindows(func() error { return os.RemoveAll(packageDir) }); err != nil {
-		if name == PackageSemantic {
+		if name == PackageSemantic || name == PackageSemanticImage {
 			return fmt.Errorf(cli_lang.Text("使うのはやめましたが、ファイルを消せません（動いている gkill が開いています。10 分ほど後にもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (the running gkill still has them open; try again in about 10 minutes): %w"), err)
 		}
 		return fmt.Errorf(cli_lang.Text("使うのはやめましたが、ファイルを消せません（変換の途中なら、終わってからもう一度実行してください）: %w", "it is no longer used, but its files cannot be removed (if a conversion is running, try again after it finishes): %w"), err)
@@ -492,7 +537,10 @@ func (i *installer) verifyAll(ctx context.Context, tools []Tool) error {
 
 // manualGuide は、手で入れるときの案内。
 func (i *installer) manualGuide(name string) string {
-	if name == PackageSemantic {
+	if name == PackageSemanticImage && i.platform == "linux/amd64" || name == PackageSemanticImage && i.platform == "linux/arm64" {
+		return cli_lang.Text("libgomp1 が無いと動きません（sudo apt install libgomp1）。通信できる状態で、もう一度実行してください", "It needs libgomp1 (sudo apt install libgomp1). Try again when the network is available")
+	}
+	if name == PackageSemantic || name == PackageSemanticImage {
 		return cli_lang.Text("通信できる状態で、もう一度実行してください", "Try again when the network is available")
 	}
 	goos, _, _ := strings.Cut(i.platform, "/")
@@ -514,6 +562,9 @@ func (i *installer) manualGuide(name string) string {
 func verifyTool(ctx context.Context, tool string, path string) error {
 	if tool == PackageSemantic {
 		return verifySemanticModel(ctx, path)
+	}
+	if tool == PackageSemanticImage {
+		return verifySemanticImageModel(ctx, path)
 	}
 	verifyCtx, cancel := context.WithTimeout(ctx, verifyTimeout)
 	defer cancel()

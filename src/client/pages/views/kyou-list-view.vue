@@ -29,6 +29,7 @@
                                 :force_show_latest_kyou_info="force_show_latest_kyou_info" :show_update_time="false"
                                 :is_image_request_to_thumb_size="true"
                                 :show_related_time="should_show_related_time(item)" :sort_time_type="sort_time_type"
+                                :semantic_location="semantic_locations?.[item.id]"
                                 :enable_dialog="enable_dialog" :height="kyou_height.valueOf()"
                                 :show_attached_tags="application_config.show_tags_in_list" :show_attached_texts="false"
                                 :show_attached_notifications="false" @focused_kyou="onFocusedKyou"

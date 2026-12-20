@@ -2,12 +2,15 @@
 
 import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { Kyou } from '@/classes/datas/kyou'
+import type { SemanticLocation } from '@/classes/semantic-location'
 import type { GkillPropsBase } from './gkill-props-base'
 
 export interface KyouListViewProps extends GkillPropsBase {
     is_focused_list: boolean
     query: FindKyouQuery
     matched_kyous: Array<Kyou>
+    // 意味検索で見つかったファイルの中の場所（記録の ID → 場所）。行に添えて、開く前に何ページかが分かるようにする
+    semantic_locations?: Record<string, SemanticLocation>
     list_height: number
     kyou_height: number
     width: number

@@ -13,6 +13,8 @@ const sort_button_displays: Record<KyouSortType, { icon: string, title_key: stri
     [KyouSortType.create_time_desc]: { icon: 'mdi-sort-calendar-descending', title_key: 'KYOU_SORT_CREATE_TIME_TITLE' },
     [KyouSortType.update_time_desc]: { icon: 'mdi-update', title_key: 'KYOU_SORT_UPDATE_TIME_TITLE' },
     [KyouSortType.semantic_score]: { icon: 'mdi-approximately-equal', title_key: 'KYOU_SORT_SEMANTIC_SCORE_TITLE' },
+    [KyouSortType.cluster_center_near]: { icon: 'mdi-image-filter-center-focus', title_key: 'KYOU_SORT_CLUSTER_CENTER_NEAR_TITLE' },
+    [KyouSortType.cluster_center_far]: { icon: 'mdi-arrow-expand-all', title_key: 'KYOU_SORT_CLUSTER_CENTER_FAR_TITLE' },
 }
 
 export function useKyouListView(options: {

@@ -153,6 +153,7 @@ func GetDefaultServerConfig(device string) *ServerConfig {
 		GoogleMapAPIKey:             serverConfigDefaultValue["GOOGLE_MAP_API_KEY"].(string),
 		LanHostname:                 serverConfigDefaultValue["LAN_HOSTNAME"].(string),
 		GlobalHostname:              serverConfigDefaultValue["GLOBAL_HOSTNAME"].(string),
+		DisableSemantic:             serverConfigDefaultValue["DISABLE_SEMANTIC"].(bool),
 	}
 }
 
@@ -176,6 +177,7 @@ var serverConfigDefaultValue = map[string]any{
 	"GOOGLE_MAP_API_KEY":             "",
 	"LAN_HOSTNAME":                   "",
 	"GLOBAL_HOSTNAME":                "",
+	"DISABLE_SEMANTIC":               false,
 }
 
 func (s *serverConfigDAOSQLite3Impl) GetAllServerConfigs(ctx context.Context) ([]*ServerConfig, error) {
@@ -382,7 +384,18 @@ SELECT
 	FROM SERVER_CONFIG
 	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
 	AND KEY = 'GLOBAL_HOSTNAME'
-  ) AS GLOBAL_HOSTNAME
+  ) AS GLOBAL_HOSTNAME,
+  /* DISABLE_SEMANTIC */ (
+      SELECT
+	  CASE
+	    WHEN VALUE IS NOT NULL AND COUNT(VALUE) = 1
+		THEN VALUE
+		ELSE %v
+	  END
+	FROM SERVER_CONFIG
+	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
+	AND KEY = 'DISABLE_SEMANTIC'
+  ) AS DISABLE_SEMANTIC
 FROM SERVER_CONFIG AS GROUPED_SERVER_CONFIG
 GROUP BY DEVICE
 `,
@@ -404,6 +417,7 @@ GROUP BY DEVICE
 		serverConfigDefaultValue["GOOGLE_MAP_API_KEY"],
 		serverConfigDefaultValue["LAN_HOSTNAME"],
 		serverConfigDefaultValue["GLOBAL_HOSTNAME"],
+		serverConfigDefaultValue["DISABLE_SEMANTIC"],
 	)
 	gkill_log.LogSQL(ctx, sql)
 	stmt, err := s.db.PrepareContext(ctx, sql)
@@ -458,6 +472,7 @@ GROUP BY DEVICE
 				&serverConfig.GoogleMapAPIKey,
 				&serverConfig.LanHostname,
 				&serverConfig.GlobalHostname,
+				&serverConfig.DisableSemantic,
 			)
 			if err != nil {
 				return nil, err
@@ -676,7 +691,18 @@ SELECT
 	FROM SERVER_CONFIG
 	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
 	AND KEY = 'GLOBAL_HOSTNAME'
-  ) AS GLOBAL_HOSTNAME
+  ) AS GLOBAL_HOSTNAME,
+  /* DISABLE_SEMANTIC */ (
+      SELECT
+	  CASE
+	    WHEN VALUE IS NOT NULL AND COUNT(VALUE) = 1
+		THEN VALUE
+		ELSE %v
+	  END
+	FROM SERVER_CONFIG
+	WHERE DEVICE = GROUPED_SERVER_CONFIG.DEVICE
+	AND KEY = 'DISABLE_SEMANTIC'
+  ) AS DISABLE_SEMANTIC
 FROM SERVER_CONFIG AS GROUPED_SERVER_CONFIG
 GROUP BY DEVICE
 HAVING DEVICE = ?
@@ -699,6 +725,7 @@ HAVING DEVICE = ?
 		serverConfigDefaultValue["GOOGLE_MAP_API_KEY"],
 		serverConfigDefaultValue["LAN_HOSTNAME"],
 		serverConfigDefaultValue["GLOBAL_HOSTNAME"],
+		serverConfigDefaultValue["DISABLE_SEMANTIC"],
 	)
 	gkill_log.LogSQL(ctx, sql)
 	stmt, err := s.db.PrepareContext(ctx, sql)
@@ -757,6 +784,7 @@ HAVING DEVICE = ?
 				&serverConfig.GoogleMapAPIKey,
 				&serverConfig.LanHostname,
 				&serverConfig.GlobalHostname,
+				&serverConfig.DisableSemantic,
 			)
 			serverConfigs = append(serverConfigs, serverConfig)
 		}
@@ -823,6 +851,7 @@ INSERT INTO SERVER_CONFIG (
 		"GOOGLE_MAP_API_KEY":             serverConfig.GoogleMapAPIKey,
 		"LAN_HOSTNAME":                   serverConfig.LanHostname,
 		"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
+		"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
 	}
 
 	stmt, err := tx.PrepareContext(ctx, sql)
@@ -967,6 +996,7 @@ INSERT INTO SERVER_CONFIG (
 			"GOOGLE_MAP_API_KEY":             serverConfig.GoogleMapAPIKey,
 			"LAN_HOSTNAME":                   serverConfig.LanHostname,
 			"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
+			"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
 		}
 		// レコード自体が存在しなかったらいれる
 		for key, value := range updateValuesMap {
@@ -1166,6 +1196,7 @@ INSERT INTO SERVER_CONFIG (
 		"GOOGLE_MAP_API_KEY":             serverConfig.GoogleMapAPIKey,
 		"LAN_HOSTNAME":                   serverConfig.LanHostname,
 		"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
+		"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
 	}
 
 	stmt, err := tx.PrepareContext(ctx, checkExistSQL)
@@ -1463,6 +1494,7 @@ INSERT INTO SERVER_CONFIG (
 			"GOOGLE_MAP_API_KEY":             serverConfig.GoogleMapAPIKey,
 			"LAN_HOSTNAME":                   serverConfig.LanHostname,
 			"GLOBAL_HOSTNAME":                serverConfig.GlobalHostname,
+			"DISABLE_SEMANTIC":               serverConfig.DisableSemantic,
 		}
 
 		for key, value := range insertValuesMap {

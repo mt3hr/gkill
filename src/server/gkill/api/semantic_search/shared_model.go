@@ -29,7 +29,7 @@ type modelHolder struct {
 	queries map[string][]float32
 }
 
-// embedQuery は検索文のベクトルと、計算したモデルの版を返す。モデルが無ければ errNoModel。
+// embedQuery は検索文のベクトルと、計算したモデルの版を返す。モデルが無ければ errNoModel、使わない設定なら ErrDisabled。
 func (h *modelHolder) embedQuery(ctx context.Context, text string) ([]float32, string, error) {
 	installed, ok := external_tools.LookupSemanticModel()
 	if !ok {
@@ -37,6 +37,10 @@ func (h *modelHolder) embedQuery(ctx context.Context, text string) ([]float32, s
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	// 動いている間に「使わない」に変わったとき、手放した直後に読み込み直さない
+	if !IsEnabled() {
+		return nil, "", ErrDisabled
+	}
 	if h.model == nil || h.version != installed.Version || h.dir != installed.Dir {
 		if err := h.releaseLocked(); err != nil {
 			return nil, "", err

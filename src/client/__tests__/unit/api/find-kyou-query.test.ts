@@ -46,6 +46,23 @@ describe('FindKyouQuery', () => {
       expect(FindKyouQuery.parse_find_kyou_query({ keywords: 'a', semantic_text: 1 }).semantic_text).toBeNull()
     })
 
+    test('概念・対象・多様性も、保存して読み直すと同じ条件になる', () => {
+      const query = new FindKyouQuery()
+      expect(query).toMatchObject({ semantic_image_min_score: null, semantic_cluster_ids: null })
+      query.semantic_text = '旅行'
+      query.keywords = '旅行'
+      query.semantic_image_min_score = 0.6
+      query.semantic_cluster_ids = ['c00000000001', 'c00000000002']
+      query.semantic_clusters_and = true
+      query.sort_type = KyouSortType.cluster_center_near
+      const restored = FindKyouQuery.parse_find_kyou_query(JSON.parse(JSON.stringify(query)))
+      expect(restored).toEqual(query)
+      const cloned = query.clone()
+      expect(cloned).toEqual(query)
+      cloned.semantic_cluster_ids?.push('c00000000003')
+      expect(query.semantic_cluster_ids).toHaveLength(2)
+    })
+
     test('欄に出す keywords とずれていたら、semantic_text にそろえる', () => {
       const restored = FindKyouQuery.parse_find_kyou_query({ semantic_text: '旅行の計画', keywords: '' })
       expect(restored.keywords).toBe('旅行の計画')
@@ -628,6 +645,9 @@ describe('FindKyouQuery', () => {
       query.semantic_min_score = 0.5
       query.semantic_top_k = 10
       query.semantic_max_per_text = 1
+      query.semantic_image_min_score = 0.6
+      query.semantic_cluster_ids = ['c00000000001']
+      query.semantic_clusters_and = true
       query.sort_type = KyouSortType.semantic_score
       query.timeis_keywords = '作業'
       query.timeis_words_and = true
@@ -674,10 +694,10 @@ describe('FindKyouQuery', () => {
       return Object.keys(query)
     }
 
-    test('フィールド集合は新形式の46個で、use_* / update_time が存在しない', () => {
+    test('フィールド集合は新形式の49個で、use_* / update_time が存在しない', () => {
       const keys = fieldNames(new FindKyouQuery())
 
-      expect(keys).toHaveLength(46)
+      expect(keys).toHaveLength(49)
       expect(keys.filter((key) => key.startsWith('use_'))).toEqual([])
       expect(keys).not.toContain('update_time')
     })

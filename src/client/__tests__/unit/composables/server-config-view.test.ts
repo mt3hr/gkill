@@ -131,6 +131,22 @@ describe('props の複製', () => {
         expect(view.server_config.value.gkill_notification_private_key).toBe('private-key')
         expect(view.server_config.value.urlog_timeout).toBe(60_000_000_000)
     })
+
+    // 意味検索の設定を落とすと、ほかの項目を変えて適用しただけで、使わない設定が使う設定に戻る
+    test('意味検索の設定が複製と適用の要求に引き継がれる', async () => {
+        const server_configs = make_server_configs()
+        expect(server_configs[0].disable_semantic, '項目の無い古いサーバの応答では、使う設定として扱う').toBe(false)
+        Object.assign(server_configs[0], { disable_semantic: true, is_semantic_disabled_by_option: true })
+        const { view, props } = create_view(server_configs)
+        await flush()
+
+        expect(view.server_config.value.disable_semantic).toBe(true)
+        expect(view.server_config.value.is_semantic_disabled_by_option).toBe(true)
+
+        await view.update_server_config()
+        const request = vi.mocked(props.gkill_api.update_server_config).mock.calls[0][0]
+        expect(request.server_configs.map((config) => config.disable_semantic)).toEqual([true, false])
+    })
 })
 
 // 有効な端末が1つも無いDBでも、初期化で落ちずにエラーを通知して止まること。
@@ -220,6 +236,7 @@ describe('add_device', () => {
         await flush()
         view.server_config.value.address = '19999'
         view.server_config.value.use_gkill_notification = true
+        view.server_config.value.disable_semantic = true
 
         view.onSettedNewDeviceName('tablet')
         await flush()
@@ -231,6 +248,7 @@ describe('add_device', () => {
         // 現在値のコピーであること（既定値の新規 ServerConfig ではない）
         expect(view.server_config.value.address).toBe('19999')
         expect(view.server_config.value.use_gkill_notification).toBe(true)
+        expect(view.server_config.value.disable_semantic).toBe(true)
         expect(errors_of(emitted)).toHaveLength(0)
         // 追加もまた「適用」までは props に触らない
         expect(server_configs).toHaveLength(2)

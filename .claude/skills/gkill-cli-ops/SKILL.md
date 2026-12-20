@@ -29,10 +29,12 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 
 **`generate_plugin_cache <plugin_name|all> <user_id...>` はプラグインを単独モードで直接起動して同期構築する。稼働中サーバには頼らず、stdio プロトコルにもコマンドを足さない。**（`main/common/generate_plugin_cache.go`、2026-09-16）プラグインのキャッシュ（`caches/plugin_cache/{user}/{plugin}/cache.db`）は常駐ビルダが stdio の初回呼び出しの後に非同期で作るので、同期で新しいデータを置いても誰かが画面を開くまで取り込まれず、`update_cache` が作る型別索引も古い cache.db を読む。そこで各プラグインバイナリを `--gkill-plugin-dir <dir> --gkill-user-id <user> --gkill-protocol-version <v> --gkill-build-cache` で起動し（`--gkill-print-manifest` と同じ「stdio ループに入らない起動」の型。SDK 側は `sdk.Run` が `Handler.BuildCache` を同期で1回呼んで終わる）、終わるまで待つ。`plugin_name` は manifest.json の `name`（＝フォルダ名）の完全一致で、無い名前は何も起動せず利用可能な名前を stderr に列挙して exit 1。**利用者の実在確認（account.db）はプラグインの走査より前に置く** —— 走査（`PluginManager.DiscoverPlugins`）は `plugins/{user}/` を MkdirAll するので、打ち間違えた user_id のたびにディレクトリが増える。実行ファイルの解決は `reps.PluginExecutablePath`（Windows の `.exe` 付与）を常駐起動と共有し、CLI 側で再実装しない。**成否は子プロセスの stdout 全体（前後の空白を除く）が `built` か `no_cache` に完全一致するときだけ成功**: exit 0 で stdout が空なのは「フラグを無視して stdio ループに入り stdin EOF で終わった」旧 SDK・古い独自実装のバイナリ、exit 2 は Go の `flag` が未知フラグで落ちた旧 SDK のバイナリで、どちらも失敗として報告する（静かに成功にしない）。SDK を使わないプラグインは自前で結果行を返す必要がある（`gkill_plugin_uguisu` は 2026-09-16 から `no_cache` を返す。配布前の古いバイナリが混ざっている間はその1本だけ失敗行が出る）。子の stdin は繋がない（nil。旧バイナリが EOF で自然に終わりハングしない）、stderr は素通し、stdout だけ捕捉、タイムアウト無し（fitbit の初回構築は実測で数分かかり環境により数倍ぶれる）、プラグインは**逐次**（並列は stderr が混ざり、fitbit の並列パーサが数 GB の ZIP を同時に開く）、1本失敗しても残りを続けて `errors.Join`。`BuildCache` が nil のプラグイン（雛形の `gkill_example`）は `no_cache` で成功扱い（`all` で毎回赤くしない）。**承知の上の制約**: サーバ稼働中に同じプラグインの常駐ビルダが走っていれば同じ WAL の cache.db に2プロセスが書く（`busy_timeout` 6秒で破損はしないが、衝突した側はその周回だけ失敗して次回やり直す。CLI なら exit 1 → 再実行）。サーバ側の型別索引は次の `update_cache`（か TTL 5分）まで新しい cache.db を読まないので、同期スクリプトでは `generate_plugin_cache all <user>` を `update_cache` の**前**に置く。経緯と却下案（HTTP API 追加／stdio に build_cache コマンド／ポーリング／並列／タイムアウト）は [ADR-1003](../../../documents/adr/1003-generate-plugin-cache-runs-plugin-standalone.md)。守るテストは `main/common/generate_plugin_cache_test.go`（偽プラグインをテストバイナリ自身で起動）、`plugin/sdk/build_cache_test.go`（同梱11本の `BuildCache` 配線をソース走査で固定）。
 
-**`generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>]` は、起動中サーバの HTTP クライアントで、計算だけをこのプロセスで行う。**（`main/common/generate_semantic_cache.go`。[ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)）`/api/get_semantic_pending_texts` で「まだベクトルの無い文」を新しい順に受け取り、CPU の半分で計算して `/api/add_semantic_vectors` へ小分けに返す。
+**`generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--rebuild_concepts]` は、起動中サーバの HTTP クライアントで、計算だけをこのプロセスで行う。**（`main/common/generate_semantic_cache.go`。[ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)）`/api/get_semantic_pending_texts` で「まだベクトルの無い文」を新しい順に受け取り、CPU の半分で計算して `/api/add_semantic_vectors` へ小分けに返す。
 - **キャッシュのファイルに自分で書かない。** 書き手がサーバと2つになると、書いている途中の読み取りを防ぐ仕組みが要る
 - セッションは `add_tag` と同じく**対象の利用者本人**のもの（`issueLocalSession`）。数時間かかるので、動いている間は期限を延ばす
 - **途中で止めても、計算し終えた分は送ってから終わる**（Ctrl+C・時間切れ・途中の失敗）。次は残りから始まる。時間切れは失敗ではなく exit 0
+- **ファイルの中・画像・録音も同じコマンドで作る**（`generate_semantic_files.go`。[ADR-0123](../../../documents/adr/0123-image-search-with-a-second-model.md)・[ADR-0125](../../../documents/adr/0125-search-inside-files.md)）。ファイルを開くのも、画像の部品を読むのもこのプロセスだけで、サーバには読ませない（壊れたファイルでサーバを止めない・メモリを二重に使わない）。順番は、最近のものが先に探せる並び（文 → 最近30日の文書 → 最近30日の画像 → 古いもの → 録音）を崩さない
+- 1つのファイルの失敗は理由を送って次へ進む。`semantic_engine.ErrRejected`（渡したものが悪い）とエンジンの停止を混ぜない —— 混ぜると、エンジンが止まっただけで残りの全部が「読めないファイル」として記録される
 - `--rules_file` の復号と検証は `add_tag` と共有する（`loadQueryRules`）。違うのは、`tag` が要らないことと、絞り込みの無い条件（全部の記録）を許すことだけ。片方だけに検証を足さない
 - 送ったのに未作成のままの文があれば、同じものを計算し続けずに止まる
 - モデルが無ければ、サーバに触る前に exit 1
@@ -83,12 +85,13 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
   - Claude Code は公式 CLI（`claude mcp add <名前> --scope user -e … -- …`。名前を `-e` より前に置く）。ほかはバックアップ → 一時ファイルから差し替え → 読み直し。JSON はキーの並びを保ち、TOML は目印で囲んだ塊を足すだけで、書く前に全体を解析して壊すなら書かない
   - `detect` はホームに何も作らない（親の `PersistentPreRun` のログ初期化を通さない）。インストーラーはインストールの前に呼ぶ
 
-**`install_tools [all|ffmpeg|semantic] [--list|--remove|--ignore_path]` は ffmpeg / ffprobe を `$GKILL_HOME/tools/ffmpeg/` へ、意味検索のモデルを `tools/semantic/` へ入れる。**（ADR-1006、2026-12-16。`main/common/install_tools.go` は引数だけで、中身はパッケージ `external_tools`）サーバには触らず、DB もログも開かない。
+**`install_tools [all|ffmpeg|semantic|semantic_image] [--list|--remove|--ignore_path]` は ffmpeg / ffprobe を `$GKILL_HOME/tools/ffmpeg/` へ、意味検索のモデルを `tools/semantic/` へ入れる。**（ADR-1006、2026-12-16。`main/common/install_tools.go` は引数だけで、中身はパッケージ `external_tools`）サーバには触らず、DB もログも開かない。
 - **探す・入れるは `external_tools` の1か所だけ。** 探す順は「install_tools が入れたもの → PATH」で、使うたびに探す（2秒だけ使い回す）。`exec.Command("ffmpeg", …)` のように名前で起動したり、起動時に1回だけ探して覚えたりしないこと —— 入れたのに使われない、がエラーも警告も出ずに起きる（`dao/reps/idf_ffmpeg_input_formats_test.go` がソースを走査して落とす）
 - **配布物の表（`catalog.go`）は版を固定した https の URL・大きさ・SHA-256 の組。** 「最新版」の URL にしない（照合できない）。版を上げるときは3つ（Linux は要る glibc の版 `MinGlibc` も）を揃えて直し、実際に入れて**サムネイルと動画の変換の両方**を確かめる（ffmpeg 9 で `-vsync` が無くなり、変換だけが全部失敗した。手元の古い ffmpeg で回すテストでは気付けない）。GPL の ffmpeg なので gkill の配布物には入れない
 - **意味検索のモデルは、どの環境でも同じもの**（Hugging Face のコミットを固定した URL。zip ではなくファイル3つ）。ffmpeg と違うのは、Termux でも `pkg` を使わないこと、`-version` の代わりに読み込んで1文を計算して確かめること、`--ignore_path` が関係しないこと
   - **`SemanticModelVersion` を変えない。** 作ったデータと一緒に保存していて、変えると利用者のデータが全部作り直しになる。モデルを本当に替えるときだけ変える
-  - 引数なし（`all`）はモデルの約 280 MB も取る。ffmpeg だけを案内する文では `install_tools ffmpeg` と書く
+  - **画像検索のモデル（`semantic_image`。約 890 MB。`catalog.go` の値）は `all` に入れない。** 使わない人に取らせない。Termux だけは `pkg` の `llama-cpp` を使い、先に `pkg upgrade` が要る（古い部品が混ざると起動しない）。入れた後に、違う2枚の画像から違うベクトルができることを確かめる
+  - 引数なし（`all`）は文のモデルの約 280 MB も取る。ffmpeg だけを案内する文では `install_tools ffmpeg` と書く
 - **新しい版のフォルダーへ置く → `-version` が動くことを確かめる → `installed.json` を差し替える**の順を崩さない。逆にすると、途中で失敗したときに今まで使えていた ffmpeg まで失う。前の版のフォルダーはその場で消さない（動いている ffmpeg が掴んでいる。次の実行で24時間より古ければ消す）
 - **何度呼んでも成功する**（入っていれば通信しない）。配布スクリプトが毎回呼ぶので、冪等を崩さない。`--list` はホームに何も作らない（1行1件。空白を含みうる `path=` は必ず最後）
 - **インストーラーが出力を読んでいる。** `--list` の項目の名前、進み具合が改行つきの1行であること、失敗の理由が `install_tools` で始まる1行であることを変えない（`windows_installer.test.mjs` が両側を突き合わせる）。`setup` の中からは呼ばない（ダウンロードの間 gkill が止まったままになる）
@@ -104,6 +107,8 @@ Both use cobra for CLI with shared subcommands: `version`, `dvnf`, `generate_thu
 | `--gkill_home_dir` | `$HOME/gkill` | Home directory for all data/config/logs |
 | `--address` | (none) | Override listen address (e.g. `:19999`, `127.0.0.1:19999`). Runtime-only override — the config DB `ADDRESS` value is left untouched, so the settings UI may show a different address than the one actually bound. Resolved via `gkill_options.ResolveServerAddress` / `ServerAddressPortSuffix` |
 | `--disable_tls` | `false` | Disable TLS enforcement |
+| `--disable_semantic` | `false` | Do not search by meaning. Takes precedence over `disable_semantic` in the server config (ADR-0122) |
+| `--semantic_gpu_layers` | `0` | Layers of the image search model to run on a GPU, using `llama-server` on PATH. Falls back to the CPU (ADR-0123) |
 | `--cache_in_memory` | `true` | Cache repository data in memory |
 | `--cache_reps_local` | `false` | Cache repositories locally |
 | `--goroutine_pool` | `runtime.NumCPU()` | Goroutine pool size |

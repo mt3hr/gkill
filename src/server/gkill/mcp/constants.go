@@ -188,6 +188,7 @@ var KyousQueryBooleanFields = NewStringSet(
 	"tags_and",
 	"timeis_words_and",
 	"timeis_tags_and",
+	"semantic_clusters_and",
 	"include_create_mi",
 	"include_check_mi",
 	"include_limit_mi",
@@ -234,6 +235,8 @@ var KyousQueryStringArrayFields = NewStringSet(
 	"timeis_words",
 	"timeis_not_words",
 	"timeis_tags",
+	"semantic_targets",
+	"semantic_cluster_ids",
 )
 
 var KyousQueryNumberFields = NewStringSet("map_radius", "map_latitude", "map_longitude")
@@ -251,6 +254,25 @@ var KyousQueryIntegerFields = []IntegerFieldSpec{
 	{Name: "semantic_top_k", Min: 1, Max: 1_000_000},
 	{Name: "semantic_max_per_text", Min: 1, Max: 1_000_000},
 }
+
+// ScoreFieldSpec は、範囲の決まった小数の検索条件。
+type ScoreFieldSpec struct {
+	Name string
+	Min  float64
+	Max  float64
+}
+
+var KyousQueryScoreFields = []ScoreFieldSpec{
+	{Name: "semantic_min_score", Min: -1, Max: 1},
+	{Name: "semantic_image_min_score", Min: -1, Max: 1},
+	{Name: "semantic_diversity", Min: 0, Max: 1},
+}
+
+// SemanticTargets は query.semantic_targets に書ける対象。本体の find.SemanticTargetNames と同じ値
+var SemanticTargets = NewStringSet("text", "file", "image")
+
+// SemanticClusterSorts は gkill_get_semantic_clusters の sort。本体の semantic_search.ClusterSorts と同じ値
+var SemanticClusterSorts = NewStringSet("size", "count_desc", "count_asc", "newest", "faded", "distinctive", "related")
 
 // DateTimeFieldSpec は日時の検索条件の展開規則。
 type DateTimeFieldSpec struct {
@@ -308,7 +330,9 @@ func buildKyousQueryAllFields() *StringSet {
 	// 上の集合に属さない、個別に検証しているキー
 	s.Add("period_of_time_week_of_days")
 	s.Add("semantic_text")
-	s.Add("semantic_min_score")
+	for _, spec := range KyousQueryScoreFields {
+		s.Add(spec.Name)
+	}
 	s.Add("sort_type")
 	s.Add("mi_board_name")
 	s.Add("mi_check_state")
@@ -358,7 +382,7 @@ var MiCheckStates = NewStringSet("all", "checked", "uncheck")
 
 // KyouSortTypes は query.sort_type に書ける並び順。本体の find.KyouSortTypes と同じ値
 // （本体の api は import できないので、揃っていることは main/common/mcp_test.go が見る）。
-var KyouSortTypes = NewStringSet("related_time_desc", "related_time_asc", "create_time_desc", "create_time_asc", "update_time_desc", "update_time_asc", "semantic_score")
+var KyouSortTypes = NewStringSet("related_time_desc", "related_time_asc", "create_time_desc", "create_time_asc", "update_time_desc", "update_time_asc", "semantic_score", "cluster_center_near", "cluster_center_far")
 
 // DefaultKyouSortType は sort_type を省いたときの並び順。このときだけカーソルが {関連日時}::{ID} の形になる。
 const DefaultKyouSortType = "related_time_desc"

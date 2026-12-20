@@ -63,13 +63,20 @@ func (g *GkillServerAPI) HandleGetSemanticPendingTexts(w http.ResponseWriter, r 
 	}
 
 	auth := AuthFromContext(r.Context())
-	if current, ok := semantic_search.ModelVersion(); !ok || current != request.ModelVersion {
+	if !semantic_search.IsEnabled() {
+		addError(message.SemanticSearchDisabledError, semantic_search.ErrDisabled)
+		return
+	}
+	isBridge := semantic_search.IsBridgeModelVersion(request.ModelVersion)
+	if current, ok := semantic_search.ModelVersion(); !isBridge && (!ok || current != request.ModelVersion) {
 		addError(message.SemanticModelMismatchError, semantic_search.ErrModelVersionMismatch)
 		return
 	}
 
 	var kyous []reps.Kyou
-	if request.Query != nil {
+	if isBridge {
+		// 概念の代表の文は、利用者の全部の記録から選ぶ。片付けも PendingBridgeTexts がする
+	} else if request.Query != nil {
 		query := *request.Query
 		query.OnlyLatestData = true
 		query.UpdateCache = false
@@ -86,7 +93,7 @@ func (g *GkillServerAPI) HandleGetSemanticPendingTexts(w http.ResponseWriter, r 
 		// nil は「全部の記録」の意味なので、0件でも nil にしない
 		kyous = append([]reps.Kyou{}, found...)
 	} else if request.RemoveUnused {
-		removed, err := semantic_search.RemoveUnusedVectors(r.Context(), auth.UserID, auth.Repositories, request.ModelVersion)
+		removed, err := semantic_search.RemoveUnused(r.Context(), auth.UserID, auth.Repositories)
 		if err != nil {
 			addError(message.GetSemanticPendingTextsError, err)
 			return
@@ -98,7 +105,14 @@ func (g *GkillServerAPI) HandleGetSemanticPendingTexts(w http.ResponseWriter, r 
 	if limit <= 0 {
 		limit = defaultSemanticPendingTexts
 	}
-	pending, total, err := semantic_search.PendingTexts(r.Context(), auth.UserID, auth.Repositories, request.ModelVersion, kyous, limit)
+	var pending []semantic_search.PendingText
+	var total int
+	var err error
+	if isBridge {
+		pending, total, err = semantic_search.PendingBridgeTexts(r.Context(), auth.UserID, auth.Repositories, request.ModelVersion, limit)
+	} else {
+		pending, total, err = semantic_search.PendingTexts(r.Context(), auth.UserID, auth.Repositories, request.ModelVersion, kyous, limit)
+	}
 	if err != nil {
 		addError(message.GetSemanticPendingTextsError, err)
 		return

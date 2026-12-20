@@ -350,6 +350,12 @@ func TestNormalizeKyouQuery(t *testing.T) {
 			obj("semantic_top_k", 1),
 			obj("semantic_max_per_text", 1),
 			obj("semantic_text", nil, "semantic_top_k", 1),
+			obj("semantic_targets", strs("text")),
+			obj("semantic_diversity", 0.3, "semantic_top_k", 5),
+			obj("semantic_text", "sea", "semantic_diversity", 0.3),
+			obj("semantic_text", "sea", "semantic_targets", strs("sound")),
+			obj("semantic_text", "sea", "semantic_image_min_score", 2),
+			obj("semantic_text", "sea", "sort_type", "cluster_center_near"),
 		} {
 			if _, err := NormalizeKyouQuery(invalid); err == nil {
 				t.Errorf("accepted: %s", jsonobj.MarshalString(invalid))

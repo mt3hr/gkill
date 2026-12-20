@@ -302,7 +302,11 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 			return nil, bundleError(ctx, request.LocaleName, message.ExportKyouHTMLRenderError,
 				"FAILED_EXPORT_KYOU_HTML_MESSAGE", "error at bake export column query", err)
 		}
-		payload.Columns = append(payload.Columns, exportedColumn{Query: bakedQuery, KyouIDs: kyouIDs, SemanticScores: semantic_search.ReportOf(columnCtx).Scores()})
+		semanticResult := semantic_search.ReportOf(columnCtx)
+		payload.Columns = append(payload.Columns, exportedColumn{
+			Query: bakedQuery, KyouIDs: kyouIDs,
+			SemanticScores: semanticResult.Scores(), SemanticCenterDistances: semanticResult.CenterDistances(),
+		})
 		merged.add(bundle)
 	}
 	merged.writeTo(payload)

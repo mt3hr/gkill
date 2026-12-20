@@ -62,6 +62,9 @@ type ApplicationConfig struct {
 	// IsSemanticSearchAvailable は意味検索のモデルが置いてあるか。応答のたびに調べて入れる（保存しない）
 	IsSemanticSearchAvailable bool `json:"is_semantic_search_available"`
 
+	// IsSemanticClusterAvailable は「概念」で探せるか（意味検索が使えて、概念の分類が作ってあるか）。保存しない
+	IsSemanticClusterAvailable bool `json:"is_semantic_cluster_available"`
+
 	// SemanticMinScore は意味検索のしきい値（近さの下限）。nil は「決めていない」で、gkill の既定値を使う
 	SemanticMinScore *float64 `json:"semantic_min_score"`
 

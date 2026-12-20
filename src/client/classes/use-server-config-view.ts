@@ -115,6 +115,8 @@ export function useServerConfigView(options: {
         new_server_config.google_map_api_key = server_config.value.google_map_api_key
         new_server_config.lan_hostname = server_config.value.lan_hostname
         new_server_config.global_hostname = server_config.value.global_hostname
+        new_server_config.disable_semantic = server_config.value.disable_semantic
+        new_server_config.is_semantic_disabled_by_option = server_config.value.is_semantic_disabled_by_option
         new_server_config.device = device_name
         cloned_server_configs.value.push(new_server_config)
         device.value = device_name

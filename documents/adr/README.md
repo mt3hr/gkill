@@ -162,6 +162,10 @@ git に食わせる経路への逆戻りになる。同種の罠が gkill には
 | [0119](0119-split-keywords-when-reading-client-query.md) | 画面が作った検索条件は、サーバが読むときに入力した文字を語へ分ける（発行済みの共有リンクにも効かせる） | Accepted |
 | [0120](0120-semantic-search-threshold-and-visibility.md) | 意味検索は件数で切らず、近さの下限で切る（下限は検索条件 → 利用者の設定 → 標準の値。MCP ではほかの絞り込みの後に選び、近さと検索の状態を返す） | Accepted |
 | [0121](0121-kyou-sort-type-in-find-query.md) | 記録の並び順は検索条件（`sort_type`）に持ち、画面のアイコンは検索し直さずに手元で並べ替える | Accepted |
+| [0122](0122-semantic-search-can-be-turned-off.md) | 意味検索は、サーバ設定と起動オプションで使わないようにできる（「使わない」で持つ・データは消さない・状態は `disabled`） | Accepted |
+| [0123](0123-image-search-with-a-second-model.md) | 画像・動画・録音は2つめのモデル（llama.cpp の子プロセス）で探す。文のモデルは置き換えず、近さも混ぜない | Accepted |
+| [0124](0124-concept-clusters.md) | 内容の近い記録を「概念」の1本の木に自動で分ける（文も画像も同じ木。名前は言葉の表から選び、件数と例は、いつも今の検索条件に合う記録だけから作る） | Accepted |
+| [0125](0125-search-inside-files.md) | ファイルの中身は、ページ・行・セルなど場所の分かる部分に分けて探し、結果は1ファイル1件にする | Accepted |
 | [0201](0201-append-only-dao.md) | Append-Only DAO — ID 列に主キー制約を置かず、更新も削除も INSERT で表現する | Accepted |
 | [0202](0202-rebuild-cache-only-on-db-change.md) | キャッシュのフルリビルドは実DBが変わったときだけ | Accepted |
 | [0203](0203-write-through-cache-not-reps-count.md) | 書き込み後のキャッシュ反映は要素数ではなく構築時に控えた CachedReps で判定する | Accepted |

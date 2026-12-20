@@ -563,6 +563,13 @@ var WriteTools = []*jsonobj.Object{
 			"locale_name", jsonobj.Obj("type", "string", "description", localeNameDesc),
 		), []string{"id"}),
 	),
+	// 概念の名前は記録ではない（意味検索のキャッシュに置く）ので、update_* とは分ける。
+	tool(
+		"gkill_rename_semantic_cluster",
+		"Name a concept (a group of records found by meaning) in the tree the user sees. No record or tag changes. Only when the user "+
+			"asked for names, and after reading its examples. Details: gkill_get_mcp_help topic:concepts.",
+		schema(renameSemanticClusterArgs.properties(), []string{"id", "name"}),
+	),
 	// スキル（ADR-0634）。反映はすぐで履歴は残らない。削除ツールは実装だけして公開していない
 	// （skill_delete_tool.go の冒頭に理由。登録行は下のコメントアウト）。
 	tool(

@@ -17,7 +17,7 @@ api/
 ├── gkill_version_data.go        # バージョンデータ構造体
 ├── version.go                   # バージョン情報
 ├── *_test.go                    # 検索フィルタ・rep名絞り込みなどのテスト（20ファイル）
-├── gkill_server_api/            # HTTP ハンドラ（203ファイル）
+├── gkill_server_api/            # HTTP ハンドラ（212ファイル）
 │   ├── gkill_server_api.go      # GkillServerAPI 構造体定義
 │   ├── gkill_server_api_address.go # エンドポイントアドレス定義
 │   ├── serve.go                 # gorilla/mux ルーター設定・ルート表 apiRoutes() の全99ルートを登録
@@ -30,7 +30,7 @@ api/
 │   ├── web_push.go              # Web Push 通知
 │   ├── gkill_server_api_access_log.go # アクセスログ
 │   ├── gkill_server_api_rate_limit.go # レートリミット
-│   └── handle_*.go              # 各エンドポイントのハンドラ（132ファイル。うちテスト28）
+│   └── handle_*.go              # 各エンドポイントのハンドラ（139ファイル。うちテスト28）
 ├── find/                        # 検索クエリ型定義
 ├── find_word/                   # ワード検索の Go 側判定（本体とプラグイン SDK が共用。標準ライブラリのみ）
 ├── gkill_plugin/                # プラグイン通信プロトコル型
@@ -60,12 +60,12 @@ api/
 
 ## サブディレクトリ
 
-### `gkill_server_api/`（203ファイル）— HTTP ハンドラ
+### `gkill_server_api/`（212ファイル）— HTTP ハンドラ
 
 詳細は [gkill_server_api/README.md](gkill_server_api/README.md) を参照。
 
-`GkillServerAPI` 構造体に全ハンドラメソッドを集約。gorilla/mux で全103エンドポイントを登録する。
-handle_*.go は132ファイル（実装104 + テスト28）で、1ハンドラ1ファイルとして分割されている。
+`GkillServerAPI` 構造体に全ハンドラメソッドを集約。gorilla/mux で全110エンドポイントを登録する。
+handle_*.go は139ファイル（実装111 + テスト28）で、1ハンドラ1ファイルとして分割されている。
 ビジネスロジックは `usecase/` 層に委譲し、ハンドラは HTTP リクエスト/レスポンスの変換に専念する。
 
 ### `find/`（14ファイル）— 検索クエリ型定義
@@ -74,7 +74,7 @@ handle_*.go は132ファイル（実装104 + テスト28）で、1ハンドラ1�
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 検索条件（46フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
+| `find_query.go` | `FindQuery` 構造体 — 検索条件（51フィールド: キーワード、日付範囲、タグ、データ型等。値がnullなら未使用）と、検索語の正規化 `WithNormalizedWords` |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化ヘルパー |
 | `rep_types.go` | `KyouRepTypes` — `RepTypes` が受理する正準値の一覧 |
@@ -118,8 +118,8 @@ handle_*.go は132ファイル（実装104 + テスト28）で、1ハンドラ1�
 | `gkill_error.go` | `GkillError` 構造体 — API エラーレスポンス用。`EnsureNotEmpty`（エラー無し失敗の受け皿）もここ |
 | `gkill_error_test.go` | `EnsureNotEmpty` のテスト |
 | `gkill_message.go` | `GkillMessage` 構造体 — API メッセージレスポンス用 |
-| `error_codes.go` | エラーコード定数（434定数、ERR000001〜ERR000475・欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの。ADR-0709） |
-| `message_codes.go` | メッセージコード定数（93定数、MSG000001〜MSG000100・欠番7） |
+| `error_codes.go` | エラーコード定数（440定数、ERR000001〜ERR000481・欠番41。うち37は存在しないエンドポイントのコードを 2026-09-14 に削除したもの。ADR-0709） |
+| `message_codes.go` | メッセージコード定数（96定数、MSG000001〜MSG000101・欠番7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることのソース走査テスト |
 | `message_test.go` | コード形式テスト |
@@ -134,7 +134,7 @@ handle_*.go は132ファイル（実装104 + テスト28）で、1ハンドラ1�
 
 詳細は [kftl/README.md](kftl/README.md) を参照。
 
-### `req_res/`（214ファイル）— Request/Response 構造体
+### `req_res/`（228ファイル）— Request/Response 構造体
 
 詳細は [req_res/README.md](req_res/README.md) を参照。
 
@@ -159,7 +159,7 @@ handle_*.go は132ファイル（実装104 + テスト28）で、1ハンドラ1�
 
 モデルの計算は [`gkill/semantic/`](../semantic/)、モデルの場所は `gkill/external_tools`。設計は [ADR-0118](../../../../documents/adr/0118-semantic-search-runs-in-process.md)。
 
-## 全エンドポイント一覧（103エンドポイント）
+## 全エンドポイント一覧（110エンドポイント）
 
 全エンドポイントは `/api/` 配下に配置（POST 中心、一部 GET）。正本は `gkill_server_api/gkill_server_api_address.go` のルート表 `apiRoutes()` で、`serve.go` の `registerAPIRoutes` が gorilla/mux へそのまま登録する（テストハーネスも同じ表を使う。ADR-0709）。Service Worker（`/serviceWorker.js`、GET）だけは API ではなく、`router.PathPrefix` で別途配信している。
 

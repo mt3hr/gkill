@@ -319,6 +319,8 @@ go run .
 | `--gkill_home_dir` | `$HOME/gkill` | ホームディレクトリ |
 | `--address` | （なし） | リッスンアドレスを上書き（例: `:19999`, `127.0.0.1:19999`）。未指定なら設定DBの値 |
 | `--disable_tls` | `false` | TLSを無効化 |
+| `--disable_semantic` | `false` | 意味検索を使わない（サーバ設定より優先。ADR-0122） |
+| `--semantic_gpu_layers` | `0` | 画像検索のモデルを GPU で動かす層の数（PATH にある `llama-server` を使う。ADR-0123） |
 | `--cache_in_memory` | `true` | インメモリキャッシュ有効化 |
 | `--cache_reps_local` | `false` | ローカルキャッシュ有効化 |
 | `--goroutine_pool` | `runtime.NumCPU()` | ゴルーチンプール数 |

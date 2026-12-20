@@ -14,7 +14,7 @@ import { sort_kyous_in_place, to_sorted_kyous } from '@/classes/kyou-sort'
 import type { Kyou } from '@/classes/datas/kyou'
 
 interface SharedTable {
-    kyous: Array<{ id: string, related_time: string, create_time: string, update_time: string, score: number, data_type: string }>
+    kyous: Array<{ id: string, related_time: string, create_time: string, update_time: string, score: number, center_distance: number, data_type: string }>
     orders: Record<string, Array<string>>
 }
 
@@ -27,7 +27,10 @@ const table_kyous = table.kyous.map(row => ({
     create_time: new Date(row.create_time),
     update_time: new Date(row.update_time),
 })) as unknown as Array<Kyou>
-const table_scores = Object.fromEntries(table.kyous.map(row => [row.id, row.score]))
+const table_values = {
+    semantic_scores: Object.fromEntries(table.kyous.map(row => [row.id, row.score])),
+    semantic_center_distances: Object.fromEntries(table.kyous.map(row => [row.id, row.center_distance])),
+}
 
 function labels(kyous: Array<Kyou>): Array<string> {
     return kyous.map(kyou => `${kyou.id}/${kyou.data_type}`)
@@ -43,7 +46,7 @@ function make_query(sort_type: KyouSortType, semantic_text: string | null = null
 describe('to_sorted_kyous / sort_kyous_in_place', () => {
     it.each(Object.values(KyouSortType))('%s はサーバと同じ並びになる', (sort_type) => {
         for (const source of [table_kyous, table_kyous.slice().reverse()]) {
-            expect(labels(to_sorted_kyous(source, sort_type, table_scores))).toEqual(table.orders[sort_type])
+            expect(labels(to_sorted_kyous(source, sort_type, table_values))).toEqual(table.orders[sort_type])
         }
     })
 
@@ -91,6 +94,23 @@ describe('並び順の切り替え', () => {
             .toEqual([create_time_desc, update_time_desc, semantic_score, related_time_desc, create_time_desc])
     })
 
+    it('概念で絞った列は、中心に近い順と遠い順が入る。検索文もあれば近さの後に並ぶ', () => {
+        const { related_time_desc, create_time_desc, update_time_desc, semantic_score, cluster_center_near, cluster_center_far } = KyouSortType
+        const query = make_query(related_time_desc)
+        query.semantic_cluster_ids = ['c00000000001']
+        expect(cycle(query)).toEqual([create_time_desc, update_time_desc, cluster_center_near, cluster_center_far, related_time_desc])
+        const both = make_query(update_time_desc, '旅行')
+        both.semantic_cluster_ids = ['c00000000001']
+        expect(cycle(both)).toEqual([semantic_score, cluster_center_near, cluster_center_far, related_time_desc, create_time_desc])
+    })
+
+    it('概念の絞り込みをやめたら、中心からの順は関連日時順に戻る', () => {
+        const query = make_query(KyouSortType.cluster_center_far, '旅行')
+        expect(effective_kyou_sort_type(query)).toBe(KyouSortType.related_time_desc)
+        clear_result_options_without_semantic_text(query)
+        expect(query.sort_type).toBe(KyouSortType.related_time_desc)
+    })
+
     it('検索文が無ければ、近さ順は関連日時順として扱う', () => {
         expect(effective_kyou_sort_type(make_query(KyouSortType.semantic_score))).toBe(KyouSortType.related_time_desc)
         expect(effective_kyou_sort_type(make_query(KyouSortType.semantic_score, '旅行'))).toBe(KyouSortType.semantic_score)
@@ -109,9 +129,10 @@ describe('並び順と意味検索の絞り方の引き継ぎ', () => {
         source.semantic_min_score = 0.5
         source.semantic_top_k = 10
         source.semantic_max_per_text = 1
+        source.semantic_image_min_score = 0.6
         const target = make_query(KyouSortType.related_time_desc, '海')
         inherit_result_options(target, source)
-        expect(target).toMatchObject({ sort_type: KyouSortType.semantic_score, semantic_min_score: 0.5, semantic_top_k: 10, semantic_max_per_text: 1 })
+        expect(target).toMatchObject({ semantic_image_min_score: 0.6, sort_type: KyouSortType.semantic_score, semantic_min_score: 0.5, semantic_top_k: 10, semantic_max_per_text: 1 })
     })
 
     it('意味検索をやめたら、近さ順は関連日時順に戻り、絞り方も消える。日時の順は残る', () => {
@@ -119,8 +140,9 @@ describe('並び順と意味検索の絞り方の引き継ぎ', () => {
         query.semantic_min_score = 0.5
         query.semantic_top_k = 10
         query.semantic_max_per_text = 1
+        query.semantic_image_min_score = 0.6
         clear_result_options_without_semantic_text(query)
-        expect(query).toMatchObject({ sort_type: KyouSortType.related_time_desc, semantic_min_score: null, semantic_top_k: null, semantic_max_per_text: null })
+        expect(query).toMatchObject({ semantic_image_min_score: null, sort_type: KyouSortType.related_time_desc, semantic_min_score: null, semantic_top_k: null, semantic_max_per_text: null })
 
         const created = make_query(KyouSortType.create_time_desc)
         clear_result_options_without_semantic_text(created)

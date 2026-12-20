@@ -126,5 +126,22 @@ func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeNa
 		})
 	}
 
+	if result := semantic_search.ReportOf(ctx); result != nil && result.Status == semantic_search.StatusDisabled {
+		warningMessages = append(warningMessages, &message.GkillMessage{
+			MessageCode: message.FindKyousSemanticDisabledWarningMessage,
+			Level:       message.MessageLevelWarning,
+			Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "SEMANTIC_SEARCH_DISABLED_MESSAGE"}),
+		})
+	}
+
+	if result := semantic_search.ReportOf(ctx); result != nil &&
+		(len(result.MissingClusterIDs) != 0 || result.Status == semantic_search.StatusClustersNotBuilt) {
+		warningMessages = append(warningMessages, &message.GkillMessage{
+			MessageCode: message.FindKyousSemanticClusterUnavailableWarningMessage,
+			Level:       message.MessageLevelWarning,
+			Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FIND_KYOUS_SEMANTIC_CLUSTER_UNAVAILABLE_MESSAGE"}),
+		})
+	}
+
 	return kyous, warningMessages, nil, nil
 }

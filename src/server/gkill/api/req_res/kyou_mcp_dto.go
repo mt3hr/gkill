@@ -34,14 +34,21 @@ type KyouMCPDTO struct {
 	// CreateTime は作成日時順（query.sort_type = create_time_*）のときだけ載る。並びの理由を見せるためのもの
 	CreateTime *time.Time `json:"create_time,omitempty"`
 	// SemanticXxx は意味検索（query.semantic_text）のときだけ載る。意味は semantic_search.Match のコメントを参照
-	SemanticScore        *float64             `json:"semantic_score,omitempty"`
-	SemanticRank         int                  `json:"semantic_rank,omitempty"`
-	SemanticMatchedField string               `json:"semantic_matched_field,omitempty"`
-	SemanticMatchedText  string               `json:"semantic_matched_text,omitempty"`
-	Tags                 []string             `json:"tags,omitempty"`
-	Texts                []string             `json:"texts,omitempty"`
-	Notifications        []NotificationMCPDTO `json:"notifications,omitempty"`
-	TimeIs               []TimeIsMCPDTO       `json:"timeis,omitempty"`
+	SemanticScore        *float64 `json:"semantic_score,omitempty"`
+	SemanticRank         int      `json:"semantic_rank,omitempty"`
+	SemanticMatchedField string   `json:"semantic_matched_field,omitempty"`
+	SemanticMatchedText  string   `json:"semantic_matched_text,omitempty"`
+	// SemanticLocator はファイルの中の場所（page:3 など）、SemanticTarget は文以外で当たったときの対象（file / image）
+	SemanticLocator string `json:"semantic_locator,omitempty"`
+	SemanticTarget  string `json:"semantic_target,omitempty"`
+	// SemanticFusedRank は、違う対象の順位を合わせた後の順位。合わせていなければ載らない
+	SemanticFusedRank int `json:"semantic_fused_rank,omitempty"`
+	// SemanticCenterDistance は、指定した概念の中心からの遠さ
+	SemanticCenterDistance *float64             `json:"semantic_center_distance,omitempty"`
+	Tags                   []string             `json:"tags,omitempty"`
+	Texts                  []string             `json:"texts,omitempty"`
+	Notifications          []NotificationMCPDTO `json:"notifications,omitempty"`
+	TimeIs                 []TimeIsMCPDTO       `json:"timeis,omitempty"`
 	// TagEntities / TextEntities は Tags / Texts と同じ内容を ID 付きで返す枠。順序も同じ。
 	// 既存の Tags / Texts を置き換えないのは、Web の列と Wear OS が []string を前提に
 	// しているため（ワイヤ互換）。**リクエストの include_attached_ids:true のときだけ組む**

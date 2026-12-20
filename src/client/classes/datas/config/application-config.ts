@@ -81,6 +81,8 @@ export class ApplicationConfig {
     session_is_local: boolean
     // 意味検索のモデルがサーバに置いてあるか（サーバが応答のたびに調べる。保存しない）
     is_semantic_search_available: boolean
+    // 「概念」で探せるか（意味検索が使えて、概念の分類が作ってあるか）。同じく保存しない
+    is_semantic_cluster_available: boolean
     // 意味検索で表示する近さの下限。null は「決めていない」で、gkill の標準の値（default_semantic_min_score。保存しない）を使う
     semantic_min_score: number | null
     default_semantic_min_score: number
@@ -119,6 +121,7 @@ export class ApplicationConfig {
         application_config.account_is_admin = this.account_is_admin
         application_config.session_is_local = this.session_is_local
         application_config.is_semantic_search_available = this.is_semantic_search_available
+        application_config.is_semantic_cluster_available = this.is_semantic_cluster_available
         application_config.semantic_min_score = this.semantic_min_score
         application_config.default_semantic_min_score = this.default_semantic_min_score
         application_config.urlog_bookmarklet_session = this.urlog_bookmarklet_session
@@ -555,6 +558,7 @@ export class ApplicationConfig {
         this.mi_board_struct = new MiBoardStructElementData()
         this.session_is_local = false
         this.is_semantic_search_available = false
+        this.is_semantic_cluster_available = false
         this.semantic_min_score = null
         this.default_semantic_min_score = 0
         this.urlog_bookmarklet_session = ""

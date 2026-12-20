@@ -19,6 +19,10 @@ export const FOLDABLE_STRUCT_ROOT_KEY = "__root__"
  */
 export interface FoldableStructModel {
     name: string
+    /** 画面に出す名前。無ければ、葉は name、入れ物は key を出す（key が名前ではなく ID の木で使う） */
+    label?: string
+    /** 名前の後ろに出す件数。無ければ出さない */
+    record_count?: number
     id: string | null
     children: Array<FoldableStructModel> | null
     key: string

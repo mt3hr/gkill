@@ -69,6 +69,7 @@ func semanticCursorConditions(result *semantic_search.Result) string {
 	return kyou_cursor.ConditionsOf(kyou_cursor.SemanticConditions{
 		Text: result.Options.Text, Model: result.ModelVersion,
 		MinScore: result.Options.MinScore, TopK: result.Options.TopK, MaxPerText: result.Options.MaxPerText,
+		Others: result.ConditionsForCursor(),
 	})
 }
 
@@ -870,25 +871,47 @@ func semanticSearchWarnings(result *semantic_search.Result) []string {
 	if result == nil {
 		return nil
 	}
-	if result.Status == semantic_search.StatusModelUnavailable {
-		return []string{"query.semantic_text: nothing was searched because the model for searching by meaning is not installed " +
+	condition := "query.semantic_text"
+	if result.Options.Text == "" {
+		condition = "query.semantic_cluster_ids"
+	}
+	switch result.Status {
+	case semantic_search.StatusDisabled:
+		return []string{condition + ": nothing was searched because searching by meaning is turned off on this gkill server " +
+			"(the server config or the --disable_semantic option). Use query.words instead"}
+	case semantic_search.StatusModelUnavailable:
+		return []string{condition + ": nothing was searched because the model for searching by meaning is not installed " +
 			"on this gkill server or could not be loaded. Use query.words instead"}
+	case semantic_search.StatusClustersNotBuilt:
+		return []string{"query.semantic_cluster_ids: nothing was searched because the concepts are not built yet. " +
+			"The user can build them with the gkill_server generate_semantic_cache command"}
+	case semantic_search.StatusClusterNotFound:
+		return []string{"query.semantic_cluster_ids: nothing was searched because these concepts no longer exist (they were split, merged or dissolved when the concepts were rebuilt). " +
+			"Call gkill_get_semantic_clusters with the same cluster_ids: replaced lists where their records went"}
 	}
 	warnings := []string{}
-	if result.PendingRecords != 0 {
-		warnings = append(warnings, fmt.Sprintf("query.semantic_text: %d record(s) that match the other conditions are not prepared for searching by meaning yet, "+
-			"so part or all of their text was not searched. The user can prepare them with the gkill_server generate_semantic_cache command", result.PendingRecords))
+	if len(result.MissingClusterIDs) != 0 {
+		warnings = append(warnings, "query.semantic_cluster_ids: ignored "+strings.Join(result.MissingClusterIDs, ", ")+" because they no longer exist; the rest were searched")
 	}
-	if result.Status == semantic_search.StatusBelowMinScore {
+	if result.PendingRecords != 0 {
+		warnings = append(warnings, fmt.Sprintf("%s: %d record(s) that match the other conditions are not prepared for searching by meaning yet, "+
+			"so part or all of their text was not searched. The user can prepare them with the gkill_server generate_semantic_cache command", condition, result.PendingRecords))
+	}
+	if result.Status == semantic_search.StatusBelowMinScore && result.BestScore != nil {
 		warnings = append(warnings, fmt.Sprintf("query.semantic_text: no record reached the score threshold %v; the closest one scored %v. "+
 			"Nothing close enough was found - pass a lower query.semantic_min_score only to look at what was nearest", result.Options.MinScore, *result.BestScore))
+	}
+	for _, target := range result.Targets {
+		if target.Status == semantic_search.StatusModelUnavailable && slices.Contains(result.Options.Targets, target.Target) {
+			warnings = append(warnings, fmt.Sprintf("query.semantic_targets: %q was not searched because its model is not installed on this gkill server", target.Target))
+		}
 	}
 	return warnings
 }
 
 // semanticSearchMCPDTO は応答の semantic_search を作る。
 func semanticSearchMCPDTO(result *semantic_search.Result) *req_res.SemanticSearchMCPDTO {
-	return &req_res.SemanticSearchMCPDTO{
+	dto := &req_res.SemanticSearchMCPDTO{
 		Status:           string(result.Status),
 		Model:            result.ModelVersion,
 		CandidateRecords: result.CandidateRecords,
@@ -901,22 +924,54 @@ func semanticSearchMCPDTO(result *semantic_search.Result) *req_res.SemanticSearc
 		MinScore:         result.Options.MinScore,
 		TopK:             result.Options.TopK,
 		MaxPerText:       result.Options.MaxPerText,
+		Diversity:        result.Options.Diversity,
+		IsFused:          result.IsFused,
 	}
+	// 文しか探していないときは、上の数と同じなので載せない
+	hasOthers := slices.ContainsFunc(result.Targets, func(t semantic_search.TargetResult) bool {
+		return t.Target != semantic_search.TargetText && (result.Options.Targets != nil || t.PreparedRecords+t.PendingRecords != 0)
+	})
+	if hasOthers {
+		for _, t := range result.Targets {
+			dto.Targets = append(dto.Targets, req_res.SemanticTargetMCPDTO{
+				Target: string(t.Target), Status: string(t.Status), Model: t.ModelVersion, MinScore: t.MinScore,
+				PreparedRecords: t.PreparedRecords, PendingRecords: t.PendingRecords, MatchedRecords: t.MatchedRecords, BestScore: t.BestScore,
+			})
+		}
+	}
+	return dto
 }
 
 // maxSemanticMatchedTextRunes は semantic_matched_text に載せる文字数。全文は payload / texts にあるので、
 // どの部分で当たったかが分かる長さでよい（応答を大きくしない）。
 const maxSemanticMatchedTextRunes = 120
 
+// clipSemanticText は、応答に載せる長さまで文を切る。
+func clipSemanticText(text string) string {
+	if runes := []rune(text); len(runes) > maxSemanticMatchedTextRunes {
+		return string(runes[:maxSemanticMatchedTextRunes]) + "…"
+	}
+	return text
+}
+
 // setSemanticMatch は1件の近さ・順位・当たった文を DTO に入れる。
-func setSemanticMatch(dto *req_res.KyouMCPDTO, match semantic_search.Match, matchedText semantic_search.MatchedText) {
+func setSemanticMatch(dto *req_res.KyouMCPDTO, result *semantic_search.Result, matchedText semantic_search.MatchedText) {
+	match := result.Matches[dto.ID]
+	dto.SemanticCenterDistance = match.CenterDistance
+	if result.Options.Text == "" {
+		return
+	}
 	score := match.Score
 	dto.SemanticScore = &score
 	dto.SemanticRank = match.Rank
 	dto.SemanticMatchedField = matchedText.Field
-	dto.SemanticMatchedText = matchedText.Text
-	if runes := []rune(matchedText.Text); len(runes) > maxSemanticMatchedTextRunes {
-		dto.SemanticMatchedText = string(runes[:maxSemanticMatchedTextRunes]) + "…"
+	dto.SemanticMatchedText = clipSemanticText(matchedText.Text)
+	dto.SemanticLocator = matchedText.Locator
+	if match.Target != semantic_search.TargetText {
+		dto.SemanticTarget = string(match.Target)
+	}
+	if result.IsFused {
+		dto.SemanticFusedRank = match.FusedRank
 	}
 }
 

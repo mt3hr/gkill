@@ -7,6 +7,7 @@ import type { RykvQueryEditorSidebarEmits } from '@/pages/views/rykv-query-edito
 import type { RykvQueryEditorSidebarProps } from '@/pages/views/rykv-query-editor-sidebar-props'
 import type SidebarHeader from '@/pages/views/sidebar-header.vue'
 import type KeywordQuery from '@/pages/views/keyword-query.vue'
+import type SemanticClusterQuery from '@/pages/views/semantic-cluster-query.vue'
 import type TimeIsQuery from '@/pages/views/time-is-query.vue'
 import type RepQuery from '@/pages/views/rep-query.vue'
 import type TagQuery from '@/pages/views/tag-query.vue'
@@ -26,6 +27,7 @@ export function useRykvQueryEditorSideBar(options: {
     // ── Template refs ──
     const sidebar_header = ref<InstanceType<typeof SidebarHeader> | null>(null)
     const keyword_query = ref<InstanceType<typeof KeywordQuery> | null>(null)
+    const semantic_cluster_query = ref<InstanceType<typeof SemanticClusterQuery> | null>(null)
     const timeis_query = ref<InstanceType<typeof TimeIsQuery> | null>(null)
     const rep_query = ref<InstanceType<typeof RepQuery> | null>(null)
     const tag_query = ref<InstanceType<typeof TagQuery> | null>(null)
@@ -136,6 +138,10 @@ export function useRykvQueryEditorSideBar(options: {
             // 「意味」のときだけ非null（そのとき words / not_words は null）
             find_query.semantic_text = keyword_query.value.get_semantic_text()
         }
+        if (semantic_cluster_query.value) {
+            find_query.semantic_cluster_ids = semantic_cluster_query.value.get_semantic_cluster_ids()
+            find_query.semantic_clusters_and = semantic_cluster_query.value.get_is_and_search()
+        }
         inherit_result_options(find_query, query.value)
 
         if (timeis_query.value) {
@@ -222,6 +228,17 @@ export function useRykvQueryEditorSideBar(options: {
         emits('updated_query', find_query)
     }
 
+    function emits_cleard_semantic_cluster_query(): void {
+        const find_query = generate_query()
+        find_query.query_id = query.value.query_id
+        const d = get_default_query()
+        find_query.semantic_cluster_ids = d.semantic_cluster_ids
+        find_query.semantic_clusters_and = d.semantic_clusters_and
+        clear_result_options_without_semantic_text(find_query)
+        query.value = find_query
+        emits('updated_query', find_query)
+    }
+
     function emits_cleard_timeis_query(): void {
         const find_query = generate_query()
         find_query.query_id = query.value.query_id
@@ -298,6 +315,7 @@ export function useRykvQueryEditorSideBar(options: {
     async function emits_default_query(): Promise<void> {
         const find_query = get_default_query().clone()
         find_query.query_id = query.value.query_id
+        semantic_cluster_query.value?.turn_off()
         query.value = find_query
         timeis_query.value?.update_check(find_query.timeis_tags ?? [], CheckState.checked, true, true)
         rep_query.value?.update_check_devices(find_query.devices_in_sidebar, CheckState.checked, true, true)
@@ -314,6 +332,7 @@ export function useRykvQueryEditorSideBar(options: {
         const find_query = item.find_kyou_query.clone()
         replace_unusable_semantic_text(find_query, props.application_config)
         find_query.query_id = query.value.query_id
+        semantic_cluster_query.value?.turn_off()
         query.value = find_query
         timeis_query.value?.update_check(find_query.timeis_tags ?? [], CheckState.checked, true, true)
         rep_query.value?.update_check_devices(find_query.devices_in_sidebar, CheckState.checked, true, true)
@@ -400,6 +419,7 @@ export function useRykvQueryEditorSideBar(options: {
         // Template refs
         sidebar_header,
         keyword_query,
+        semantic_cluster_query,
         timeis_query,
         rep_query,
         tag_query,
@@ -435,6 +455,7 @@ export function useRykvQueryEditorSideBar(options: {
         // Template event handlers
         emits_current_query,
         emits_cleard_keyword_query,
+        emits_cleard_semantic_cluster_query,
         emits_cleard_timeis_query,
         emits_cleard_rep_query,
         emits_cleard_tag_query,

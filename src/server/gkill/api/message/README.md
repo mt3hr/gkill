@@ -19,8 +19,8 @@ gkill API のエラーコードとメッセージコードの定数定義、お�
 | `redact.go` | `RedactEnvironmentSpecific` — レスポンスへ載る自由文からホームのユーザー名・メールアドレスを伏せる（[ADR-0707](../../../../../documents/adr/0707-redact-environment-specific-strings.md)） |
 | `redact_test.go` | 伏せ方の表駆動テスト（形は残す・二重適用しない・`@example.` は残す） |
 | `gkill_message.go` | `GkillMessage` 構造体 — `MessageCode` + `Message` + `Level`（`info` 既定 / `warning`）。`GkillMessages`（nil を `[]` で出す） |
-| `error_codes.go` | エラーコード定数（434 定数: `ERR000001` 〜 `ERR000475`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
-| `message_codes.go` | メッセージコード定数（93 定数: `MSG000001` 〜 `MSG000100`、欠番 7） |
+| `error_codes.go` | エラーコード定数（440 定数: `ERR000001` 〜 `ERR000481`、欠番 41。うち 37 は存在しないエンドポイント（`get_gkill_info` / `get_kftl_template` / `update_*_struct` 等）のコードを 2026-09-14 に削除した跡。ADR-0709） |
+| `message_codes.go` | メッセージコード定数（96 定数: `MSG000001` 〜 `MSG000103`、欠番 7） |
 | `http_status.go` | エラーコード → HTTP ステータス対応表（`errorCodeHTTPStatus`、`HTTPStatusOf` / `HTTPStatusForErrors`） |
 | `http_status_test.go` | 全エラーコードが対応表に載っていることを `error_codes.go` のソース走査で固定するテスト |
 | `message_test.go` | コード形式・空文字チェックのテスト |
@@ -80,7 +80,7 @@ type GkillMessage struct {
 
 語彙の一覧は `reasonTokens` / `errorKinds` の1スライスに固定してあり、Web 側の表（`src/client/classes/api/message/error-hints.ts`）と `error-hints.test.ts` が突き合わせる。
 
-## エラーコード体系（434 コード）
+## エラーコード体系（440 コード）
 
 | コード範囲 | カテゴリ |
 |-----------|---------|
@@ -107,6 +107,10 @@ type GkillMessage struct {
 | `ERR000466` 〜 `ERR000473` | 意味検索用のデータ（ADR-0118）。未作成の文の問い合わせ・ベクトルの登録の、リクエスト不正（466・469。400）・応答の JSON 化の失敗（467・470。500）・処理の失敗（468・471。500）、モデルの版が違う・モデルが無い（472。409）、意味検索の条件を共有しようとした（473。400） |
 | `ERR000474` | 並び順・意味検索の絞り方（`sort_type` / `semantic_min_score` / `semantic_top_k` / `semantic_max_per_text`）の値が範囲外（400。ADR-0120・0121） |
 | `ERR000475` | 違う条件・違う並び順で作った cursor を渡した（400。ADR-0121） |
+| `ERR000476` | 意味検索を使わない設定のサーバに、意味検索用のデータを作る API を呼んだ（409。ADR-0122） |
+| `ERR000477` 〜 `ERR000479` | ファイルの中と概念の API のリクエスト不正（477。400）・応答の JSON 化の失敗（478。500）・処理の失敗（479。500）（ADR-0124・0125） |
+| `ERR000480` | 周辺を調べる記録が見つからない（404。ADR-0124） |
+| `ERR000481` | 名前を付ける概念が、今の分類に無い（404。ADR-0124） |
 
 `ERR9000xx` 帯はフロントエンドだけで採番するコードで、Go 側の `error_codes.go` には存在しない（定義元は `src/client/classes/api/message/gkill_error.ts`、現在103定数）。番号が衝突しないよう帯を分けてあるので、Go 側でこの帯を使ってはならない。
 
@@ -125,6 +129,9 @@ type GkillMessage struct {
 | `MSG000097` | 「同じ PC ならパスワード不要」の印を付け外しした（ADR-0715） |
 | `MSG000098` 〜 `MSG000099` | 意味検索用のデータの、未作成の文の取得・ベクトルの登録の成功（CLI だけが使う） |
 | `MSG000100` | 意味検索のモデルが無い・読めないので探せなかった。Level は warning（ADR-0118） |
+| `MSG000101` | 意味検索を使わない設定なので探さなかった。Level は warning（ADR-0122） |
+| `MSG000102` | ファイルの中と概念の API の成功（ADR-0124・0125） |
+| `MSG000103` | 選んだ概念が無くなったか、分類がまだ無い。無いものを除いて検索し、1つも残らなければ 0 件（And では1つでも無ければ 0 件）。Level は warning（ADR-0124） |
 
 `MSG000088`（プラグイン検索失敗）と `MSG000090`（rep 読み込み失敗）は `Level: warning` で返す。成功はしたが対処が要る知らせで、Web は閉じるまで残す（info は 2.5 秒で消える）。
 

@@ -103,8 +103,31 @@
     <li>Los registros nuevos no se encuentran con «Significado» hasta que se preparan sus datos. Si hay registros sin datos, su número aparece debajo del campo.</li>
     <li>Si marca «Preparar cada día los datos para la búsqueda por significado» en la página «Herramientas adicionales» del instalador de Windows, se preparan solos cada día a las 3:00. Si el ordenador estaba apagado, se preparan la próxima vez que lo use.</li>
     <li>También funciona al abrir gkill desde otro dispositivo, como un teléfono. Si gkill_server funciona en Termux, en Android, se prepara con las mismas órdenes. No se puede usar si solo utiliza la aplicación del teléfono (Android).</li>
-    <li>Las condiciones que usan «Significado» no se pueden compartir. Cambie a «And» u «Or» antes de compartir.</li>
+    <li>Las condiciones que usan «Significado» o «Conceptos» no se pueden compartir. Cambie a «And» u «Or» y quite los conceptos seleccionados antes de compartir.</li>
     <li>Si gkill funciona con otra carpeta de inicio, indíquela en las dos órdenes, así: <code>gkill_server --gkill_home_dir "〈carpeta de inicio〉" install_tools semantic</code>. Para quitar el modelo, ejecute <code>gkill_server install_tools semantic --remove</code>. Una vez quitado, «Significado» deja de aparecer y las condiciones guardadas que lo usaban pasan a ser una búsqueda por palabras clave con el mismo texto.</li>
+  </ul>
+
+  <h3 id="meaning-files">Buscar dentro de archivos, imágenes, vídeos y grabaciones</h3>
+  <p>«Significado» busca no solo en el texto escrito en los registros, sino también en lo siguiente.</p>
+  <ul>
+    <li><strong>Dentro de archivos</strong> — busca en lo que está escrito en los archivos PDF, Word, Excel, PowerPoint, de texto, ZIP, etc. adjuntos. El registro encontrado indica dónde estaba, por ejemplo «Página 3».</li>
+    <li><strong>Imágenes, vídeos, grabaciones</strong> — busca con una frase lo que se ve o se oye. Funciona mejor si describe lo que se ve, como «puesta de sol en la playa». Para usarlo, ejecute <code>gkill_server install_tools semantic_image</code> (unos 890 MB) en el ordenador donde funciona gkill y vuelva a ejecutar <code>gkill_server generate_semantic_cache all</code>. Preparar los datos usa cerca de 1 GB de memoria y tarda unos segundos por imagen, así que con muchas fotos puede llevar días. Con <code>--max_minutes 60</code> se detiene a los 60 minutos y la próxima vez continúa desde ahí. Empieza por lo más reciente, de modo que las fotos recientes se pueden buscar antes de que termine.</li>
+  </ul>
+
+  <h3 id="concepts">Descubrir temas en los que no había pensado</h3>
+  <p>En «Conceptos», en la barra lateral, se ven grupos de registros de contenido parecido en forma de árbol, igual que las etiquetas. Aunque no se le ocurra qué buscar, puede ver qué temas hay y abrir los que le interesen. Los grupos se forman automáticamente al preparar los datos de la búsqueda por significado y no tienen relación con sus etiquetas.</p>
+  <ol>
+    <li>Marque «Conceptos» en la barra lateral. Aparecen los temas generales con el número de registros que cumplen las condiciones de la columna.</li>
+    <li>Pulse «▷», a la izquierda del nombre, para abrir un tema y ver los temas más concretos que contiene.</li>
+    <li>Marque un concepto para limitar la columna a sus registros. Al marcarlo se seleccionan también los conceptos que contiene. Los textos, las fotos y los archivos del mismo concepto aparecen juntos.</li>
+  </ol>
+  <ul>
+    <li>Si elige varios, use los botones de encima para elegir «Or» (registros de cualquiera de ellos) o «And» (registros cuyo contenido se parece a todos los conceptos elegidos).</li>
+    <li>Al cambiar otras condiciones, como el período o las etiquetas, el árbol no cambia; solo cambian los números. Así puede comparar qué temas abundaban en cada época.</li>
+    <li>«Registros sin clasificar» son los registros cuyo contenido no se parece a ningún concepto.</li>
+    <li>Pulse varias veces el icono de orden, al pie de la columna, para ordenar por los más típicos de los conceptos elegidos o por los más alejados.</li>
+    <li>Los grupos se vuelven a formar al aumentar los registros, pero los conceptos elegidos siguen funcionando. Solo hay que elegir de nuevo si un concepto ya no existe.</li>
+    <li>Los nombres se ponen automáticamente y pueden no coincidir con el contenido; compruébelo en los registros. Si ha <a href="mcp.html">conectado una IA</a>, puede pedirle que ponga nombre a los conceptos.</li>
   </ul>
 
   <h3>Quiero usar unas condiciones de búsqueda guardadas</h3>
@@ -220,6 +243,10 @@
       <td>Escriba palabras y pulse la tecla Enter. Puede escribir varias palabras separadas por espacios. Los registros que contienen una palabra precedida de «-» dejan de aparecer. Con los botones de encima del campo, elija «And» (contiene todas las palabras) u «Or» (contiene alguna de las palabras). El botón «Significado» aparece cuando lo haya preparado («<a href="#meaning">Quiero buscar registros de significado parecido</a>», más arriba).</td>
     </tr>
     <tr>
+      <td>Conceptos</td>
+      <td>Muestra grupos de registros de contenido parecido y filtra por los que elija. Aparece tras la preparación (véase «<a href="#concepts">Descubrir temas en los que no había pensado</a>» más arriba).</td>
+    </tr>
+    <tr>
       <td>Repositorio</td>
       <td>En la pestaña «Almacenamiento» se elige por «Perfil» y «Tipos de registro» (tipos como Nota, Entrada de tiempo o Tarea), y en la pestaña «Detalles de almacenamiento», por cada lugar donde se guardan los registros. Si desmarca el encabezado, se usan todos los lugares.</td>
     </tr>
@@ -265,7 +292,7 @@
     </tr>
     <tr>
       <td>Orden (icono)</td>
-      <td>Cada vez que lo pulsa, cambia entre la fecha relacionada, la de creación y la de actualización, siempre con lo más reciente primero. En una columna buscada por significado, después viene lo más cercano en significado. Al pasar el puntero por el icono se ve el orden actual. Si se ordena por creación o actualización, esa fecha también aparece en cada registro.</td>
+      <td>Cada vez que lo pulsa, cambia entre la fecha relacionada, la de creación y la de actualización, siempre con lo más reciente primero. En una columna buscada por significado, después viene lo más cercano en significado. En una columna filtrada por «Conceptos», siguen lo más típico y lo menos típico del concepto. Al pasar el puntero por el icono se ve el orden actual. Si se ordena por creación o actualización, esa fecha también aparece en cada registro.</td>
     </tr>
     <tr>
       <td>Alternar Vista de Imágenes</td>

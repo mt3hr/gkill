@@ -166,6 +166,10 @@ export function useFoldableStruct(options: {
 
     // 子アイテムのグループ名を取得するためにv-for内から使われます。
     function get_group_name(index: number) {
+        const label = struct_list.value[index].label
+        if (label !== undefined) {
+            return label
+        }
         let group_name = struct_list.value[index].key
         if (group_name.endsWith(',close') || group_name.endsWith(', close')) {
             group_name = group_name.split(',').slice(0, -1).join(',')

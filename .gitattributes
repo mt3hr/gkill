@@ -11,3 +11,7 @@ src/tools/*.mjs text eol=lf
 
 # Termux 用のセットアップなど、Linux / Android の bash で流すスクリプトは LF 固定（CRLF だと bash が壊れる）。
 *.sh text eol=lf
+
+# 概念の名前に使う言葉の表と、前もって計算した値。改行や中身が変わると、表と値が合わなくなる。
+src/server/gkill/api/semantic_search/cluster_vocabulary/*.tsv text eol=lf
+src/server/gkill/api/semantic_search/cluster_vocabulary/*.bin binary

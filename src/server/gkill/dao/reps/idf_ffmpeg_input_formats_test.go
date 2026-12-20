@@ -20,8 +20,10 @@ func TestFFmpegInputRestrictionsAreAlwaysPaired(t *testing.T) {
 	// どこかが名前のまま起動していたり、ほかの書き方で起動していたりすると、下の数え方から漏れる
 	anyCall := regexp.MustCompile(`exec\.Command(?:Context)?\([^\n]*`)
 	knownCall := regexp.MustCompile(`^exec\.CommandContext\(\w+, (?:ffmpeg|ffprobe|vips)\.Path, ?`)
+	// formats は、音声のときだけ ffmpegAudioInputFormats になる変数（ffprobeDurationSeconds）
+	formatLimit := regexp.MustCompile(`"-format_whitelist", (?:ffmpegInputFormats|ffmpegAudioInputFormats|formats),`)
 	foundProbeCalls := 0
-	for _, name := range []string{"idf_thumb_file_server.go", "idf_video_file_server.go"} {
+	for _, name := range []string{"idf_thumb_file_server.go", "idf_video_file_server.go", "idf_media_frames.go"} {
 		source, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatalf("ReadFile failed: %v", err)
@@ -33,8 +35,8 @@ func TestFFmpegInputRestrictionsAreAlwaysPaired(t *testing.T) {
 		}
 		foundProbeCalls += len(ffprobeCall.FindAllString(string(source), -1))
 		protocols := strings.Count(string(source), `"-protocol_whitelist", ffmpegInputProtocols,`)
-		formats := strings.Count(string(source), `"-format_whitelist", ffmpegInputFormats,`)
-		inputs := strings.Count(string(source), `"-i", srcPath`) + len(ffprobeCall.FindAllString(string(source), -1))
+		formats := len(formatLimit.FindAllString(string(source), -1))
+		inputs := strings.Count(string(source), `"-i", src`) + len(ffprobeCall.FindAllString(string(source), -1))
 		if protocols != inputs || formats != inputs {
 			t.Errorf("%s: 入力 %d 箇所に対して、プロトコルの制限 %d・形式の制限 %d", name, inputs, protocols, formats)
 		}
@@ -43,7 +45,8 @@ func TestFFmpegInputRestrictionsAreAlwaysPaired(t *testing.T) {
 		t.Error("ffprobe の呼び出しが1つも見つからず、何も数えられていない（書き方が変わった）")
 	}
 	for _, format := range []string{"hls", "dash", "concat", "concatf", "imf", "avisynth", "vapoursynth", "vobsub", "lavfi", "rtsp", "sdp", "dvdvideo", "webm_dash_manifest", "image2pipe"} {
-		if slices.Contains(strings.Split(ffmpegInputFormats, ","), format) {
+		// 音声の一覧は、ふつうの一覧に足したもの
+		if slices.Contains(strings.Split(ffmpegAudioInputFormats, ","), format) {
 			t.Errorf("別の場所を指す形式 %s を開くことになっている", format)
 		}
 	}

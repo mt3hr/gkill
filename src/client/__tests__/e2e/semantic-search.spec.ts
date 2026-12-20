@@ -15,6 +15,7 @@ import { navigateToMi, navigateToRykv, openApplicationConfigDialog, searchFromSi
  *   モデルを外した後に「意味」の列が残っていても同じで、同じ文のワード検索になる
  * - データを作る前は「未作成」の件数が出て、generate_semantic_cache の後は消えて記録が出る
  * - 期間の絞り込みは「意味」でも効く
+ * - 「概念」の木から1つ選ぶと、検索文なしでその記録だけに絞れ、件数が木の数と合う。2つ選んで And / Or を切り替えられる。期間を変えても木は同じで件数だけ変わる
  * - 設定画面の「近さの下限」が検索に効き、並び順のアイコンで近い順に並べ替わる
  *
  * ADR: documents/adr/0118-semantic-search-runs-in-process.md
@@ -102,6 +103,8 @@ test.describe('モデルが無い環境', () => {
 })
 
 test.describe('モデルを置いた環境', () => {
+  // 同じ利用者のデータを消したり作ったりするので、同時には動かさない
+  test.describe.configure({ mode: 'default' })
   // サンプルのアカウントは、同じ PC から開くと自動でログインされる（ADR-0715）。setup の storageState は別のサーバのもの
   test.use({ baseURL: sampleUrl, storageState: { cookies: [], origins: [] } })
 
@@ -123,6 +126,7 @@ test.describe('モデルを置いた環境', () => {
     const sidebar = page.locator('.rykv_query_editor_sidebar')
     const modes = sidebar.locator(SEARCH_LOGIC)
     await expect(modes.locator('button'), 'And / Or / 意味 の3択になっていない').toHaveText([/And/, /Or/, /意味/])
+    await expect(sidebar.locator('.semantic_cluster_query'), '分類を作る前なのに「概念」の項目がある').toHaveCount(0)
 
     await modes.locator('button').filter({ hasText: '意味' }).click()
     await expect(modes.locator('button').filter({ hasText: '意味' })).toHaveAttribute('aria-pressed', 'true')
@@ -199,6 +203,70 @@ test.describe('モデルを置いた環境', () => {
     expect(words.query.words_and).toBe(true)
   })
 
+  test('rykv: 概念の木を開いて選ぶと、検索文なしでその記録だけに絞れる。期間を掛けても木は同じで、件数だけが変わる', async ({ page }) => {
+    runSampleServerCommand('generate_semantic_cache', SAMPLE_USER_ID)
+    await navigateToRykv(page)
+    const sidebar = page.locator('.rykv_query_editor_sidebar')
+    const section = sidebar.locator('.semantic_cluster_query')
+    const heading = section.locator('.v-checkbox').first().locator('input')
+    // 木そのものを引く要求（絞り込みなし）と、件数を引く要求（列の条件つき）が出る。並びは木のほうで決まる
+    const listed = page.waitForResponse((res) => res.url().includes('/api/get_semantic_clusters')
+      && (res.request().postDataJSON() as { query: { tags: unknown } }).query.tags === null, { timeout: 60000 })
+    await heading.check()
+    const list = await (await listed).json() as { errors: unknown[]; clusters: { id: string }[] }
+    expect(list.errors).toEqual([])
+    expect(list.clusters.length, '概念が1つも無い').toBeGreaterThan(0)
+
+    // 出るのは名前と件数の木だけ。1段目は閉じたままで、名前のところに ID は出ない
+    const top = section.locator('.semantic_cluster_tree > tr > td > table').last().locator(':scope > tr')
+    await expect(top.first()).toBeVisible({ timeout: 30000 })
+    expect(await top.count()).toBeGreaterThanOrEqual(list.clusters.length)
+    const names = await section.locator('.tree_item').allInnerTexts()
+    expect(names.join(' '), '名前の代わりに ID が出ている').not.toMatch(/c[0-9a-f]{12}|unassigned/)
+    const overflow = await sidebar.evaluate((element) => element.scrollWidth - element.clientWidth)
+    expect(overflow, 'サイドバーの横にはみ出している').toBeLessThanOrEqual(0)
+
+    // チェックを付けると、親なら中の概念も全部入る
+    const shown_count = top.first().locator('.foldable_struct_record_count').first()
+    await expect(shown_count, '件数が出ない').toHaveText(/^\d+$/, { timeout: 30000 })
+    await top.first().locator('input[type="checkbox"]').first().check()
+    const result = await searchFromSidebar(page)
+    expect(result.query.semantic_cluster_ids).toEqual([list.clusters[0].id])
+    expect(result.query.semantic_text).toBeNull()
+    expect(new Set(result.kyous.map((kyou) => kyou.id)).size, '木に出した件数と、絞り込んだ件数が違う').toBe(Number(await shown_count.innerText()))
+
+    // もう1つ選ぶと、Or ではどちらかに入る記録、And ではそのうち両方に当てはまる記録だけになる
+    await top.nth(1).locator('input[type="checkbox"]').first().check()
+    const ids_of = (kyous: { id: string }[]) => new Set(kyous.map((kyou) => kyou.id))
+    const either = ids_of((await searchFromSidebar(page)).kyous)
+    const logic = section.locator('.semantic_cluster_query_search_logic button')
+    await expect(logic).toHaveText([/And/, /Or/])
+    await logic.filter({ hasText: 'And' }).click()
+    const both = await searchFromSidebar(page)
+    expect(both.query.semantic_clusters_and).toBe(true)
+    expect([...ids_of(both.kyous)].filter((id) => !either.has(id)), 'And なのに、どちらにも入らない記録がある').toEqual([])
+    const second_count = Number(await top.nth(1).locator('.foldable_struct_record_count').first().innerText())
+    expect(either.size, 'Or の件数が、2つの概念の件数の合計より多い').toBeLessThanOrEqual(ids_of(result.kyous).size + second_count)
+    expect(either.size, '2つ目を選んでも記録が増えない').toBeGreaterThan(ids_of(result.kyous).size)
+    await logic.filter({ hasText: 'Or' }).click()
+
+    // サンプルの記録が無い今月にすると、全部0件になる
+    const period = sidebar.locator('.v-checkbox').filter({ hasText: '期間' }).first().locator('input')
+    await period.scrollIntoViewIfNeeded()
+    await period.check()
+    await sidebar.locator('.calendar_query_date_picker .v-date-picker-month__day button:not([disabled])').nth(15).click()
+    await expect(shown_count, '件数が変わらない').toHaveText('0', { timeout: 30000 })
+    const after = await section.locator('.tree_item').allInnerTexts()
+    const without_count = (texts: string[]) => texts.map((text) => text.replace(/\d+$/, ''))
+    expect(without_count(after), '期間を変えたら木の形が変わった').toEqual(without_count(names))
+    await period.uncheck()
+
+    // クリアでチェックが全部外れ、見出しを外すと概念の条件も外れる
+    await section.locator('button').filter({ hasText: /クリア/ }).click()
+    expect((await searchFromSidebar(page)).query.semantic_cluster_ids).toBeNull()
+    await expect(top.first().locator('input[type="checkbox"]').first()).not.toBeChecked()
+  })
+
   test('mi: 同じ3択が出て、「意味」で検索できる', async ({ page }) => {
     await navigateToMi(page)
     await enableKeyword(page)
@@ -210,5 +278,6 @@ test.describe('モデルを置いた環境', () => {
     const result = await searchFromSidebar(page)
     expect(result.query.semantic_text).toBe('予算')
     expect(result.query.for_mi).toBe(true)
+    await expect(sidebar.locator('.semantic_cluster_query'), '「概念」の節が無い').toBeVisible()
   })
 })

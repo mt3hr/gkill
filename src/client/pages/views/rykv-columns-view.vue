@@ -90,6 +90,7 @@
                             <KyouListView :kyou_height="180" :width="400" :list_height="kyou_list_view_height"
                                 :application_config="application_config" :gkill_api="gkill_api"
                                 :matched_kyous="match_kyous_list[index]" :query="query"
+                                :semantic_locations="semantic_locations.get(query.query_id)"
                                 :is_focused_list="focused_column_index === index" :closable="querys.length !== 1"
                                 :enable_context_menu="enable_context_menu" :enable_dialog="true"
                                 :is_readonly_mi_check="is_readonly_mi_check" :show_checkbox="true"
@@ -236,6 +237,7 @@ const {
     opened_dialogs,
     querys,
     match_kyous_list,
+    semantic_locations,
     focused_query,
     focused_column_index,
     focused_kyous_list,

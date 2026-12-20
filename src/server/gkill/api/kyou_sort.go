@@ -20,7 +20,7 @@ import (
 type KyouSortKey struct {
 	// Time は作成日時順・更新日時順・関連日時の古い順のときの値
 	Time time.Time
-	// Score は近い順のときの値
+	// Score は、検索で決まる値で並べるとき（KyouSortType.IsByScore）の値。どれも大きいほうが先
 	Score       float64
 	RelatedTime time.Time
 	ID          string
@@ -37,9 +37,9 @@ func KyouSortKeyOf(kyou *reps.Kyou, sortType find.KyouSortType, result *semantic
 		key.Time = kyou.UpdateTime
 	case find.KyouSortRelatedTimeAsc:
 		key.Time = kyou.RelatedTime
-	case find.KyouSortSemanticScore:
+	case find.KyouSortSemanticScore, find.KyouSortClusterCenterNear, find.KyouSortClusterCenterFar:
 		if result != nil {
-			key.Score = result.Matches[kyou.ID].Score
+			key.Score = result.Matches[kyou.ID].SortValue(sortType)
 		}
 	}
 	return key
@@ -55,7 +55,7 @@ func CompareKyouSortKeys(a, b KyouSortKey, sortType find.KyouSortType) int {
 		primary = b.Time.Compare(a.Time)
 	case find.KyouSortCreateTimeAsc, find.KyouSortUpdateTimeAsc, find.KyouSortRelatedTimeAsc:
 		primary = a.Time.Compare(b.Time)
-	case find.KyouSortSemanticScore:
+	case find.KyouSortSemanticScore, find.KyouSortClusterCenterNear, find.KyouSortClusterCenterFar:
 		primary = cmp.Compare(b.Score, a.Score)
 	}
 	return cmp.Or(primary, b.RelatedTime.Compare(a.RelatedTime), strings.Compare(a.ID, b.ID), strings.Compare(a.DataType, b.DataType))
@@ -105,12 +105,53 @@ func permuteKyous(kyous []reps.Kyou, sourceOf func(i int32) *int32) {
 	}
 }
 
+// compareSemanticRows は、1つの記録の行（打刻の開始と終了・タスクの作成と期限など）のうち、意味検索の結果に残す行を先にする。
+// 検索条件に合う行の中で、いちばん早い時刻のもの（打刻なら開始。開始が期間の外なら終了）。
+func compareSemanticRows(a, b reps.Kyou) int {
+	return cmp.Or(a.RelatedTime.Compare(b.RelatedTime), strings.Compare(a.DataType, b.DataType))
+}
+
+// SelectSemanticMatches は、意味検索の結果に残った記録だけを、1つの記録につき1行にして返す。
+func SelectSemanticMatches(kyous []reps.Kyou, result *semantic_search.Result) []reps.Kyou {
+	selected := make([]reps.Kyou, 0, len(result.Matches))
+	rowOf := make(map[string]int, len(result.Matches))
+	for i := range kyous {
+		if _, isMatch := result.Matches[kyous[i].ID]; !isMatch {
+			continue
+		}
+		if row, exist := rowOf[kyous[i].ID]; !exist {
+			rowOf[kyous[i].ID] = len(selected)
+			selected = append(selected, kyous[i])
+		} else if compareSemanticRows(kyous[i], selected[row]) < 0 {
+			selected[row] = kyous[i]
+		}
+	}
+	return selected
+}
+
 // SearchBySemantic は query の意味検索の条件で kyous から近いものを選び、結果を semantic_search.ReportOf で読めるようにする。
 // しきい値は query.SemanticMinScore、無ければ利用者の設定、それも無ければ semantic_search.DefaultMinScore。
 //
 // Web の検索（FindKyous の最後）と MCP の検索（create_apps などで絞った後）が、どちらもこれを使う。
 func SearchBySemantic(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, repositories *reps.GkillRepositories, query *find.FindQuery, kyous iter.Seq[*reps.Kyou]) (*semantic_search.Result, error) {
-	options := semantic_search.Options{Text: strings.TrimSpace(*query.SemanticText), MinScore: semantic_search.DefaultMinScore}
+	options := semantic_search.Options{
+		MinScore: semantic_search.DefaultMinScore, ImageMinScore: semantic_search.DefaultImageMinScore, ClusterIDs: query.SemanticClusterIDs, ClustersAnd: query.SemanticClustersAnd,
+	}
+	if query.HasSemanticText() {
+		options.Text = strings.TrimSpace(*query.SemanticText)
+	}
+	if query.SemanticTargets != nil {
+		options.Targets = []semantic_search.Target{}
+		for _, target := range query.SemanticTargets {
+			options.Targets = append(options.Targets, semantic_search.Target(target))
+		}
+	}
+	if query.SemanticImageMinScore != nil {
+		options.ImageMinScore = *query.SemanticImageMinScore
+	}
+	if query.SemanticDiversity != nil {
+		options.Diversity = *query.SemanticDiversity
+	}
 	if query.SemanticMinScore != nil {
 		options.MinScore = *query.SemanticMinScore
 	} else {

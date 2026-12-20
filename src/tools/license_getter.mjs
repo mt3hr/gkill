@@ -2,7 +2,8 @@
 // 依存パッケージのライセンス一覧 LICENSES_DEPENDENCE をリポジトリルートに生成する。
 //
 // カバー範囲（4セクション）:
-//   1. Go Modules       — src/server + src/plugins 配下の全モジュール（推移依存含む、本文全文）
+//   1. Go Modules       — src/server + src/plugins 配下の全モジュール（推移依存含む、本文全文）。
+//                         モジュールの中に入っている別のソフトは EMBEDDED_IN_GO_MODULES に足す
 //   2. Node.js Modules  — ルート package-lock.json の dependencies（devDependencies は配布物に
 //                         含まれないため対象外。本文全文）
 //   3. Android (Gradle) — src/android の releaseRuntimeClasspath（推移依存、ライセンス名+URL）
@@ -107,6 +108,13 @@ function readGoLicenseFiles(dir) {
   return found
 }
 
+// Go モジュールの中に入っていて、gkill のバイナリにも入る別のソフト。モジュールの LICENSE には書かれていない。
+const EMBEDDED_IN_GO_MODULES = {
+  'github.com/klippa-app/go-pdfium':
+    'このモジュールは PDFium（WebAssembly 版の pdfium.wasm）を含み、gkill のバイナリにも入る。\n' +
+    'PDFium のライセンス: Apache License 2.0（中で使うライブラリの分も含めた本文: https://pdfium.googlesource.com/pdfium/+/main/LICENSE ）',
+}
+
 function collectGoLicenses() {
   const serverDir = path.join(ROOT, 'src', 'server')
   const moduleDirs = [serverDir, ...findGoModuleDirs(path.join(ROOT, 'src', 'plugins')).sort()]
@@ -161,6 +169,8 @@ function collectGoLicenses() {
     }
     const header = dep.version ? `${dep.modPath} ${dep.version}` : dep.modPath
     lines.push('', `=== [${header}] ===`)
+    const embedded = EMBEDDED_IN_GO_MODULES[dep.modPath]
+    if (embedded) lines.push(embedded)
     const files = readGoLicenseFiles(dep.dir)
     if (files.length === 0) {
       lines.push('No license or notice file found.')

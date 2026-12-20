@@ -39,6 +39,12 @@ var (
 
 	DisableTLSForce = false
 
+	// DisableSemantic は意味検索を使わない。サーバ設定の値より優先する（semantic_search.IsEnabled）。
+	DisableSemantic = false
+	// SemanticGPULayers は、画像を意味で探すモデルのうち GPU に載せる層の数（--semantic_gpu_layers）。0 なら CPU だけ。
+	// 使うのは PATH にある GPU 対応の llama-server で、起動できなければ CPU だけでやり直す。
+	SemanticGPULayers = 0
+
 	Optimize = false
 
 	LoadIDFRepOnly = false

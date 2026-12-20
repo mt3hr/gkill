@@ -8,6 +8,7 @@ package mcp
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -251,8 +252,8 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 			normalized.Set(key, sortType)
 			continue
 		}
-		if key == "semantic_min_score" {
-			f, err := AssertNumber(value, field, NumberRange{Min: F(-1), Max: F(1)})
+		if i := slices.IndexFunc(KyousQueryScoreFields, func(spec ScoreFieldSpec) bool { return spec.Name == key }); i >= 0 {
+			f, err := AssertNumber(value, field, NumberRange{Min: F(KyousQueryScoreFields[i].Min), Max: F(KyousQueryScoreFields[i].Max)})
 			if err != nil {
 				return nil, err
 			}
@@ -321,10 +322,24 @@ func int64sToAny(items []int64) []any {
 // assertSemanticOptionsHaveText は、意味検索の指定が semantic_text 無しで届いたら断る。
 // そのまま通すと、指定が無視されたふつうの検索の結果を、近いものだけが返ったと読まれる。
 func assertSemanticOptionsHaveText(normalized *jsonobj.Object) error {
+	sortType := jsString(normalized.Value("sort_type"))
+	if strings.HasPrefix(sortType, "cluster_center_") && !normalized.Has("semantic_cluster_ids") {
+		return InvalidArgument("query.sort_type", sortType+" requires query.semantic_cluster_ids: without it there is no center to measure from", sortType)
+	}
+	if targets, ok := normalized.Array("semantic_targets"); ok {
+		for _, target := range targets {
+			if !SemanticTargets.Has(jsString(target)) {
+				return InvalidArgument("query.semantic_targets", "must be one of: "+SemanticTargets.Join(", "), target)
+			}
+		}
+	}
 	if normalized.Has("semantic_text") {
+		if normalized.Has("semantic_diversity") && !normalized.Has("semantic_top_k") {
+			return InvalidArgument("query.semantic_diversity", "requires query.semantic_top_k: without a limit every record is returned and there is nothing to choose between", normalized.Value("semantic_diversity"))
+		}
 		return nil
 	}
-	for _, key := range []string{"semantic_min_score", "semantic_top_k", "semantic_max_per_text"} {
+	for _, key := range []string{"semantic_min_score", "semantic_image_min_score", "semantic_top_k", "semantic_max_per_text", "semantic_diversity", "semantic_targets"} {
 		if normalized.Has(key) {
 			return InvalidArgument("query."+key, "requires query.semantic_text: it only applies to a search by meaning", normalized.Value(key))
 		}
@@ -527,6 +542,8 @@ var StaleSchemaArgKindsByTool = []StaleSchemaToolKinds{
 	{Tool: "gkill_get_all_tag_names", Kinds: tagNamesStaleSchemaArgKinds},
 	{Tool: "gkill_get_rep_infos", Kinds: repInfosStaleSchemaArgKinds},
 	{Tool: "gkill_get_kyou_history", Kinds: kyouHistoryStaleSchemaArgKinds},
+	{Tool: "gkill_get_semantic_clusters", Kinds: semanticClustersArgs.staleSchemaKinds()},
+	{Tool: "gkill_get_related_kyous", Kinds: relatedKyousArgs.staleSchemaKinds()},
 	{Tool: "gkill_delete_kyou", Kinds: deleteKyouStaleSchemaArgKinds},
 	{Tool: "gkill_restore_kyou", Kinds: deleteTargetsStaleSchemaArgKinds},
 	{Tool: "gkill_add_urlog", Kinds: addUrlogStaleSchemaArgKinds},

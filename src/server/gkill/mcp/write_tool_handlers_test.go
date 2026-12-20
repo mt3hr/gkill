@@ -23,8 +23,8 @@ import (
 // Tool definitions
 // ---------------------------------------------------------------------------
 func TestWriteToolDefinitions(t *testing.T) {
-	t.Run("write server exposes 31 write tools", func(t *testing.T) {
-		expectEqual(t, len(WriteTools), 31)
+	t.Run("write server exposes 32 write tools", func(t *testing.T) {
+		expectEqual(t, len(WriteTools), 32)
 	})
 
 	t.Run("write tool names are the current set", func(t *testing.T) {
@@ -60,6 +60,8 @@ func TestWriteToolDefinitions(t *testing.T) {
 			"gkill_add_notification",
 			"gkill_update_notification",
 			"gkill_update_idf",
+			// 概念の名前
+			"gkill_rename_semantic_cluster",
 			// スキル（ADR-0634）。gkill_delete_skill は実装だけで公開しない（skill_delete_tool.go）
 			"gkill_add_skill",
 			"gkill_update_skill",

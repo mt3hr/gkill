@@ -21,6 +21,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/share_kyou_info"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/mt3hr/gkill/src/server/gkill/semantic"
@@ -820,6 +821,7 @@ func TestKyouSortTypes(t *testing.T) {
 		q.SortType = sortType
 		web := s.find(q)
 		value := func(kyou reps.Kyou) int64 {
+			// 概念で絞っていないので、cluster_center_* は関連日時の新しい順になる
 			switch sortType {
 			case find.KyouSortRelatedTimeDesc:
 				return -kyou.RelatedTime.Unix()
@@ -834,7 +836,10 @@ func TestKyouSortTypes(t *testing.T) {
 			case find.KyouSortUpdateTimeAsc:
 				return kyou.UpdateTime.Unix()
 			}
-			return -int64(math.Round(web.SemanticScores[kyou.ID] * 10000))
+			if sortType == find.KyouSortSemanticScore {
+				return -int64(math.Round(web.SemanticScores[kyou.ID] * 10000))
+			}
+			return -kyou.RelatedTime.Unix()
 		}
 		if len(web.Kyous) != 11 || !slices.IsSortedFunc(web.Kyous, func(a, b reps.Kyou) int { return cmp.Compare(value(a), value(b)) }) {
 			t.Errorf("%s: %d 件、指定した順になっていない", sortType, len(web.Kyous))
@@ -935,18 +940,131 @@ func TestGetKyousMCPWithoutSemanticModel(t *testing.T) {
 	}
 }
 
-// TestShareRejectsSemanticQuery は、意味検索の入った検索条件を共有できないことを見る。
+// TestSemanticSearchDisabled は、意味検索を使わない設定のとき、モデルとデータがあっても探さず、理由を返すこと、
+// 作ったデータを消さず、使う設定に戻せばそのまま探せることを見る。
+func TestSemanticSearchDisabled(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	t.Cleanup(func() {
+		gkill_options.DisableSemantic = false
+		semantic_search.SetDisabledByConfig(false)
+	})
+	addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "メモ", semanticTestNow)
+	s.addVectors("検索文", map[string]float64{"メモ": 0.9})
+
+	isAvailable := func() bool {
+		t.Helper()
+		response := req_res.GetApplicationConfigResponse{}
+		s.post("/api/get_application_config", &req_res.GetApplicationConfigRequest{SessionID: s.sessionID, LocaleName: "en"}, &response)
+		if response.ApplicationConfig == nil {
+			t.Fatalf("get application config errors: %+v", response.Errors)
+		}
+		return response.ApplicationConfig.IsSemanticSearchAvailable
+	}
+	assertEnabled := func(step string) {
+		t.Helper()
+		if got := s.find(semanticQuery("検索文")); !isAvailable() || len(got.Kyous) != 1 {
+			t.Errorf("%s: 使う設定なのに探せない: kyous = %d 件 messages = %+v", step, len(got.Kyous), got.Messages)
+		}
+	}
+	assertEnabled("最初")
+
+	for name, setDisabled := range map[string]func(bool){
+		"サーバ設定":   semantic_search.SetDisabledByConfig,
+		"起動オプション": func(isDisabled bool) { gkill_options.DisableSemantic = isDisabled },
+	} {
+		setDisabled(true)
+		if isAvailable() {
+			t.Errorf("%s: 使わない設定なのに is_semantic_search_available = true", name)
+		}
+		web := s.find(semanticQuery("検索文"))
+		isWarned := false
+		for _, m := range web.Messages {
+			isWarned = isWarned || (m.MessageCode == message.FindKyousSemanticDisabledWarningMessage && m.Level == message.MessageLevelWarning)
+		}
+		if len(web.Kyous) != 0 || !isWarned {
+			t.Errorf("%s: Web: kyous = %d 件 messages = %+v", name, len(web.Kyous), web.Messages)
+		}
+		got := getKyousMCP(t, s.tsURL, s.sessionID, map[string]any{"semantic_text": "検索文"}, nil)
+		if got.SemanticSearch == nil || got.SemanticSearch.Status != "disabled" || len(got.Kyous) != 0 ||
+			len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], "turned off") {
+			t.Errorf("%s: MCP: semantic_search = %+v kyous = %d 件 warnings = %v", name, got.SemanticSearch, len(got.Kyous), got.Warnings)
+		}
+		if plain := s.find(semanticQuery("")); len(plain.Kyous) != 1 {
+			t.Errorf("%s: 意味を使わない検索は今までどおりのはず: kyous = %d 件", name, len(plain.Kyous))
+		}
+		for path, request := range map[string]any{
+			"/api/get_semantic_pending_texts": &req_res.GetSemanticPendingTextsRequest{SessionID: s.sessionID, LocaleName: "en", ModelVersion: tinySemanticModelVersion},
+			"/api/add_semantic_vectors":       &req_res.AddSemanticVectorsRequest{SessionID: s.sessionID, LocaleName: "en", ModelVersion: tinySemanticModelVersion},
+		} {
+			if status, codes := postForErrorCodes(t, s.tsURL+path, request, nil); status != http.StatusConflict || len(codes) != 1 || codes[0] != message.SemanticSearchDisabledError {
+				t.Errorf("%s: %s: status = %d codes = %v, want 409 %s", name, path, status, codes, message.SemanticSearchDisabledError)
+			}
+		}
+		setDisabled(false)
+		assertEnabled(name + "を戻した後")
+	}
+}
+
+// TestDisableSemanticServerConfig は、サーバ設定の「意味検索を使わない」がサーバの作り直しで効くことと、
+// 起動オプションで無効なことが設定画面に伝わることを見る。
+func TestDisableSemanticServerConfig(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	t.Cleanup(func() {
+		gkill_options.DisableSemantic = false
+		semantic_search.SetDisabledByConfig(false)
+	})
+	getConfig := func() *server_config.ServerConfig {
+		t.Helper()
+		response := req_res.GetServerConfigsResponse{}
+		s.post("/api/get_server_configs", &req_res.GetServerConfigsRequest{SessionID: s.sessionID, LocaleName: "en"}, &response)
+		if len(response.ServerConfigs) != 1 {
+			t.Fatalf("server configs = %d 件 errors = %+v", len(response.ServerConfigs), response.Errors)
+		}
+		return response.ServerConfigs[0]
+	}
+	config := getConfig()
+	if config.DisableSemantic || config.IsSemanticDisabledByOption {
+		t.Errorf("最初は使う設定のはず: %+v", config)
+	}
+
+	for _, isDisabled := range []bool{true, false} {
+		config.DisableSemantic = isDisabled
+		if _, err := s.gkillAPI.GkillDAOManager.ConfigDAOs.ServerConfigDAO.UpdateServerConfig(t.Context(), config); err != nil {
+			t.Fatal(err)
+		}
+		// サーバ設定を変えると GkillServerAPI ごと作り直される
+		recreated, err := NewGkillServerAPI()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := recreated.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if semantic_search.IsEnabled() == isDisabled || semantic_search.IsAvailable() == isDisabled || getConfig().DisableSemantic != isDisabled {
+			t.Errorf("disable_semantic = %v が効いていない", isDisabled)
+		}
+	}
+
+	gkill_options.DisableSemantic = true
+	if got := getConfig(); !got.IsSemanticDisabledByOption || got.DisableSemantic {
+		t.Errorf("起動オプションの無効が設定画面に伝わっていない: disable_semantic = %v by_option = %v", got.DisableSemantic, got.IsSemanticDisabledByOption)
+	}
+}
+
+// TestShareRejectsSemanticQuery は、意味検索や概念の入った検索条件を共有できないことを見る。
 func TestShareRejectsSemanticQuery(t *testing.T) {
 	s := newSemanticTestServer(t, true)
 	info := addSharedKyouList(t, s.tsURL, s.sessionID, "test_device", `{"semantic_text": ""}`)
-	info.FindQueryJSON = share_kyou_info.JSONString(`{"semantic_text": "検索文"}`)
-	for path, request := range map[string]any{
-		"/api/add_share_kyou_list_info":    &req_res.AddShareKyouListInfoRequest{SessionID: s.sessionID, LocaleName: "en", ShareKyouListInfo: info},
-		"/api/update_share_kyou_list_info": &req_res.UpdateShareKyouListInfoRequest{SessionID: s.sessionID, LocaleName: "en", ShareKyouListInfo: info},
-	} {
-		status, codes := postForErrorCodes(t, s.tsURL+path, request, nil)
-		if status != http.StatusBadRequest || len(codes) != 1 || codes[0] != message.ShareSemanticQueryNotSupportedError {
-			t.Errorf("%s: status = %d codes = %v, want 400 %s", path, status, codes, message.ShareSemanticQueryNotSupportedError)
+	for _, query := range []string{`{"semantic_text": "検索文"}`, `{"semantic_cluster_ids": ["t-1-1"]}`, `{"semantic_cluster_ids": []}`} {
+		info.FindQueryJSON = share_kyou_info.JSONString(query)
+		for path, request := range map[string]any{
+			"/api/add_share_kyou_list_info":    &req_res.AddShareKyouListInfoRequest{SessionID: s.sessionID, LocaleName: "en", ShareKyouListInfo: info},
+			"/api/update_share_kyou_list_info": &req_res.UpdateShareKyouListInfoRequest{SessionID: s.sessionID, LocaleName: "en", ShareKyouListInfo: info},
+		} {
+			status, codes := postForErrorCodes(t, s.tsURL+path, request, nil)
+			if status != http.StatusBadRequest || len(codes) != 1 || codes[0] != message.ShareSemanticQueryNotSupportedError {
+				t.Errorf("%s %s: status = %d codes = %v, want 400 %s", path, query, status, codes, message.ShareSemanticQueryNotSupportedError)
+			}
 		}
 	}
 }

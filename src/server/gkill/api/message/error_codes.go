@@ -561,4 +561,16 @@ const (
 	// KyousCursorMismatchError は、cursor が今の検索と違う並び順・意味検索の条件で作られたものだったときのものです。
 	// 1頁目に戻したり続きを推測したりすると、記録の重複や抜けに気付けないので断ります。400 です（ADR-0121）。
 	KyousCursorMismatchError = "ERR000475"
+	// SemanticSearchDisabledError は、意味検索を使わない設定のサーバに、意味検索用のデータを作る API を呼んだときのものです。409 です。
+	SemanticSearchDisabledError = "ERR000476"
+	// InvalidSemanticRequestDataError は、意味検索の概念・関連する記録・ファイルの API の要求が読めない・値が使えないときのものです。400 です。
+	InvalidSemanticRequestDataError = "ERR000477"
+	// InvalidSemanticResponseDataError は、それらの応答を JSON にできなかったときのものです。500 です。
+	InvalidSemanticResponseDataError = "ERR000478"
+	// SemanticOperationError は、それらの処理に失敗したときのものです。500 です。
+	SemanticOperationError = "ERR000479"
+	// RelatedKyouTargetNotFoundError は、関連する記録を探す元の記録が見つからないときのものです。404 です。
+	RelatedKyouTargetNotFoundError = "ERR000480"
+	// SemanticClusterNotFoundError は、名前を付ける概念が今の分類に無いときのものです。404 です。
+	SemanticClusterNotFoundError = "ERR000481"
 )

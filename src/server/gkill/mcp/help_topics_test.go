@@ -88,7 +88,7 @@ func TestHelpTopics(t *testing.T) {
 		}
 		semantic := mustHelpTopic(t, "semantic").Text
 		for _, phrase := range []string{"semantic_min_score", "semantic_top_k", "semantic_max_per_text", "semantic_rank", "semantic_matched_text", "cosine",
-			"NOT a probability", "no_candidates", "no_searchable_text", "not_indexed", "below_min_score", "model_unavailable", "never falls back", "not its author"} {
+			"NOT a probability", "no_candidates", "no_searchable_text", "not_indexed", "below_min_score", "model_unavailable", "disabled (", "never falls back", "not its author"} {
 			mustContain(t, semantic, phrase)
 		}
 		pagination := mustHelpTopic(t, "pagination").Text

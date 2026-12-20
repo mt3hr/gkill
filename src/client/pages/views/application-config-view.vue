@@ -96,6 +96,12 @@
                                 :placeholder="cloned_application_config.default_semantic_min_score.toString()" />
                         </td>
                     </tr>
+                    <tr v-if="cloned_application_config.is_semantic_search_available">
+                        <td colspan="2">
+                            <SemanticStatusView :application_config="application_config" :gkill_api="gkill_api"
+                                @received_errors="(errors: Array<GkillError>) => emits('received_errors', errors)" />
+                        </td>
+                    </tr>
                     <tr>
                         <td>
                             {{ i18n.global.t("DISPLAY_MODE_TITLE") }}
@@ -294,6 +300,8 @@
 <script setup lang="ts">
 import { i18n } from '@/i18n'
 
+import type { GkillError } from '@/classes/api/gkill-error'
+import SemanticStatusView from './semantic-status-view.vue'
 import EditDeviceStructDialog from '../dialogs/edit-device-struct-dialog.vue'
 import EditKFTLTemplateDialog from '../dialogs/edit-kftl-template-struct-dialog.vue'
 import EditRepStructDialog from '../dialogs/edit-rep-struct-dialog.vue'

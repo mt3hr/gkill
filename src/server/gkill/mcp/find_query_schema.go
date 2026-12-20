@@ -66,23 +66,43 @@ func buildFindQuerySchema() *jsonobj.Object {
 		"type", "string",
 		"description",
 		"Find records by MEANING instead of by keyword: a short phrase or sentence in the user's language. Every other condition applies first; then every record whose semantic_score reaches semantic_min_score is returned. "+
-			"Order them with sort_type:\"semantic_score\". A high score is not proof of a match, so read semantic_matched_text. Use words when you know the exact wording. Details: gkill_get_mcp_help topic:semantic.",
+			"Order them with sort_type:\"semantic_score\". A high score is not proof of a match, so read semantic_matched_text. Use words when you know the exact wording. "+
+			"To find themes you do not know yet, start from gkill_get_semantic_clusters. Details: gkill_get_mcp_help topic:semantic.",
+	))
+	props.Set("semantic_targets", jsonobj.Obj(
+		"type", "array",
+		"description", "What semantic_text is compared with: text (what is written in records), file (the contents of documents), image (pictures and videos). Omit for everything prepared. Needs semantic_text.",
+		"items", jsonobj.Obj("type", "string", "enum", jsonobj.Strings(SemanticTargets.Values()...)),
 	))
 	props.Set("semantic_min_score", jsonobj.Obj(
 		"type", "number", "minimum", -1, "maximum", 1,
 		"description", "Lowest semantic_score to return (cosine similarity, inclusive). Omit to use the user's setting; -1 = no limit. Needs semantic_text.",
 	))
+	props.Set("semantic_image_min_score", jsonobj.Obj(
+		"type", "number", "minimum", -1, "maximum", 1,
+		"description", "The same for images, which use another model with another range of scores. Needs semantic_text.",
+	))
+	props.Set("semantic_diversity", jsonobj.Obj(
+		"type", "number", "minimum", 0, "maximum", 1,
+		"description", "Avoid near-duplicates when picking semantic_top_k: 0 = closest only, about 0.3 = mild, 0.7 = strong. Needs semantic_text and semantic_top_k.",
+	))
+	props.Set("semantic_cluster_ids", jsonobj.Obj(
+		"type", "array",
+		"description", "Only records belonging to any of these concepts (id from gkill_get_semantic_clusters, \"unassigned\" included). Works with or without semantic_text. [] matches nothing.",
+		"items", jsonobj.Obj("type", "string"),
+	))
+	props.Set("semantic_clusters_and", jsonobj.Obj("type", "boolean", "description", "AND logic for semantic_cluster_ids (true=in one of them and close to all the others, false=any)."))
 	props.Set("semantic_top_k", jsonobj.Obj(
 		"type", "integer", "minimum", 1,
 		"description", "Keep only this many closest DIFFERENT texts. Omit for no limit. Needs semantic_text.",
 	))
 	props.Set("semantic_max_per_text", jsonobj.Obj(
 		"type", "integer", "minimum", 1,
-		"description", "Keep only the newest N records that share the same text (1 hides repeated automatic notices). Omit for no limit. Needs semantic_text.",
+		"description", "Keep only the newest N records that share the same text (1 hides repeated automatic notices). Omit for no limit, or 1 with semantic_diversity. Needs semantic_text.",
 	))
 	props.Set("sort_type", jsonobj.Obj(
 		"type", "string",
-		"description", "Order of kyous[]; desc = newest first. Default: "+DefaultKyouSortType+". semantic_score = closest first (needs semantic_text). Changes the order only, never which records match. Use the same value on every cursor page.",
+		"description", "Order of kyous[]; desc = newest first. Default: "+DefaultKyouSortType+". semantic_score = closest first (needs semantic_text); cluster_center_near / _far = most / least typical of semantic_cluster_ids. Changes the order only, never which records match. Use the same value on every cursor page.",
 		"enum", jsonobj.Strings(KyouSortTypes.Values()...),
 	))
 	props.Set("reps", jsonobj.Obj(

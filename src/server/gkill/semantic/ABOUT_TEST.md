@@ -16,6 +16,15 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 |---------|-----------|
 | `model_test.go` | 下の表 |
 | `../api/semantic_search/vector_store_test.go` | データのファイル `vectors.bin`。追記して開き直せること、途中で切れた・目印が違う・モデルの版が違うファイルから作り直せること、30 日使わなかった分だけを片付けること |
+| `../api/semantic_search/cluster_tree_test.go` | 概念の分け方。大きさの違う話題が別々になること、同じ入力から同じ結果になること、どの話題とも違うものを未分類にすること、似たものを避けて選ぶこと |
+| `../api/semantic_search/cluster_build_test.go` | 概念の木の作り方。広い概念へのまとめ方と名前、作り直しても ID・場所・名前が変わらないこと、画像を文の概念へ入れること、2つの概念に入ること、And で「残りにも近い」とみなす差 |
+| `../api/semantic_search/cluster_vocabulary_test.go` | 名前に使う言葉の表と、前もって計算した値（`text.bin`・`image.bin`）が合っていること（表だけを直すと失敗する）。計算し直すのは同じファイルの `TestWriteClusterVocabulary` で、環境変数を付けたときだけ動く |
+| `../api/semantic_search/select_matches_test.go` | 文と画像を一緒に探したときの並べ方。対象の中の順位で合わせ、1つの対象で上位が埋まらないこと |
+| `../api/semantic_search/semantic_scale_bench_test.go` | 1千・1万・10万件の合成ベクトルで、読み込み・検索・概念の作成・追加の時間とメモリを測るベンチ（`go test -bench Scale`） |
+| `../api/gkill_server_api/semantic_clusters_test.go` | 概念・ファイルの中・画像・多様性・周辺の記録の API。隠した記録が件数・言葉・例に出ないこと、And / Or、名前を付けること、無くなった ID が 0 件と理由になること |
+| `../semantic_engine/semantic_engine_test.go` | 画像検索のモデルを動かす子プロセス。テストの exe 自身を llama-server の代わりに起動する |
+| `../content_extractor/content_extractor_test.go` | ファイルの中身の取り出し。形式ごとの場所の形、上限、壊れたファイル |
+| `../main/common/generate_semantic_files_test.go` | ファイルの中・画像・録音を作る順、中断と再開、失敗の記録 |
 
 | 見張っていること（`model_test.go`） | 外れるとどうなるか |
 |---|---|
@@ -34,7 +43,7 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 ## 実行方法
 
 ```bash
-cd src/server && go test ./gkill/semantic/ ./gkill/api/semantic_search/
+cd src/server && go test ./gkill/semantic/ ./gkill/semantic_engine/ ./gkill/content_extractor/ ./gkill/api/semantic_search/
 ```
 
 または:

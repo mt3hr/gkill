@@ -66,6 +66,9 @@ func (g *GkillServerAPI) HandleAddSemanticVectors(w http.ResponseWriter, r *http
 
 	err := semantic_search.AddVectors(AuthFromContext(r.Context()).UserID, request.ModelVersion, vectors)
 	switch {
+	case errors.Is(err, semantic_search.ErrDisabled):
+		addError(message.SemanticSearchDisabledError, err)
+		return
 	case errors.Is(err, semantic_search.ErrModelVersionMismatch):
 		addError(message.SemanticModelMismatchError, err)
 		return

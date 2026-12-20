@@ -331,18 +331,15 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 			reportRequestFilterError("semantic search", err)
 			return
 		}
-		matchedKyous := []reps.Kyou{}
-		for i := range allKyous {
-			if _, isMatch := semanticResult.Matches[allKyous[i].ID]; isMatch {
-				matchedKyous = append(matchedKyous, allKyous[i])
-			}
-		}
-		allKyous = matchedKyous
+		allKyous = api.SelectSemanticMatches(allKyous, semanticResult)
 		response.SemanticSearch = semanticSearchMCPDTO(semanticResult)
 		phaseTimer.Mark("semantic")
 		if cursor.sorted != nil && semanticResult.Status != semantic_search.StatusModelUnavailable &&
+			semanticResult.Status != semantic_search.StatusDisabled &&
+			semanticResult.Status != semantic_search.StatusClustersNotBuilt &&
+			semanticResult.Status != semantic_search.StatusClusterNotFound &&
 			cursor.sorted.Conditions != semanticCursorConditions(semanticResult) {
-			response.Errors = append(response.Errors, cursorMismatchError("semantic_text, the score threshold, semantic_top_k, semantic_max_per_text or the model has changed since the first page"))
+			response.Errors = append(response.Errors, cursorMismatchError("a semantic_* condition or the model has changed since the first page"))
 			return
 		}
 	}
@@ -960,7 +957,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 			dto.CreateTime = localTimePtr(&kyou.CreateTime)
 		}
 		if semanticResult != nil {
-			setSemanticMatch(&dto, semanticResult.Matches[kyou.ID], matchedTexts[kyou.ID])
+			setSemanticMatch(&dto, semanticResult, matchedTexts[kyou.ID])
 		}
 
 		dtoJSON, marshalErr := json.Marshal(dto)
@@ -997,15 +994,27 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	remainingCount := len(batch) - consumedCount
 	hasMore := remainingCount > 0
 	nextCursor := ""
+	cursorAfter := func(last *reps.Kyou) string {
+		if isDefaultSort {
+			return encodeMCPCursor(last.RelatedTime, last.ID)
+		}
+		return encodeSortedMCPCursor(last, sortType, semanticResult)
+	}
 	if hasMore && consumedCount > 0 {
 		// 複合カーソル {RFC3339Nano}::{ID}。
 		// 時刻がRFC3339Nanoなのは、秒へ切り捨てると同じ秒の内側が漏れるため。
 		// IDを併記することで、同一時刻のかたまりの途中でページを割っても
 		// 次ページが正確な位置から再開できる（これがLimit厳密化の前提。ADR-0604）。
-		last := batch[consumedCount-1]
-		nextCursor = encodeMCPCursor(last.RelatedTime, last.ID)
-		if !isDefaultSort {
-			nextCursor = encodeSortedMCPCursor(&last, sortType, semanticResult)
+		nextCursor = cursorAfter(&batch[consumedCount-1])
+	}
+	if request.IncludeEntryCursors {
+		for _, dto := range resultDTOs {
+			i := slices.IndexFunc(batch[:consumedCount], func(kyou reps.Kyou) bool { return kyou.ID == dto.ID && kyou.DataType == dto.DataType })
+			if i < 0 {
+				response.EntryCursors = nil
+				break
+			}
+			response.EntryCursors = append(response.EntryCursors, cursorAfter(&batch[i]))
 		}
 	}
 

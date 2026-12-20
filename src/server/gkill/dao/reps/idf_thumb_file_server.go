@@ -823,6 +823,10 @@ func ffprobeDurationSeconds(ctx context.Context, srcPath string) (float64, error
 	if !ok {
 		return 0, errFFToolsNotAvailable
 	}
+	formats := ffmpegInputFormats
+	if isAudio(srcPath) {
+		formats = ffmpegAudioInputFormats
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
@@ -831,7 +835,7 @@ func ffprobeDurationSeconds(ctx context.Context, srcPath string) (float64, error
 		"-show_entries", "format=duration",
 		"-of", "default=noprint_wrappers=1:nokey=1",
 		"-protocol_whitelist", ffmpegInputProtocols,
-		"-format_whitelist", ffmpegInputFormats,
+		"-format_whitelist", formats,
 		srcPath,
 	)
 	var out bytes.Buffer

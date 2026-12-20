@@ -69,6 +69,13 @@ export class FindKyouQuery {
     semantic_min_score: number | null
     semantic_top_k: number | null
     semantic_max_per_text: number | null
+    // 画像の近さの下限（null=標準の値）。画面に欄は無い
+    semantic_image_min_score: number | null
+    // 概念（意味の近い記録のまとまり）の ID。null=使わない、[]=0件。検索文とは別に使える。
+    // ID は分類を作り直しても変わらない。無くなった概念は条件から外れて検索され、画面が選び直しを促す
+    semantic_cluster_ids: Array<string> | null
+    // true なら、選んだ概念の全部に当てはまる記録だけ（どれかに入り、残りにも近いもの）。false ならどれか
+    semantic_clusters_and: boolean
 
     // 並び順。実際に使う値は effective_kyou_sort_type で読む
     sort_type: KyouSortType
@@ -153,6 +160,9 @@ export class FindKyouQuery {
         cloned.semantic_min_score = nullable_number_from_json(n.semantic_min_score, cloned.semantic_min_score)
         cloned.semantic_top_k = nullable_number_from_json(n.semantic_top_k, cloned.semantic_top_k)
         cloned.semantic_max_per_text = nullable_number_from_json(n.semantic_max_per_text, cloned.semantic_max_per_text)
+        cloned.semantic_image_min_score = nullable_number_from_json(n.semantic_image_min_score, cloned.semantic_image_min_score)
+        cloned.semantic_cluster_ids = nullable_array_from_json(n.semantic_cluster_ids, cloned.semantic_cluster_ids)
+        cloned.semantic_clusters_and = n.semantic_clusters_and as boolean ?? cloned.semantic_clusters_and
         cloned.sort_type = parse_kyou_sort_type(n.sort_type)
         // サイドバーが作り直す条件とそろえる（ずれると、触っていないのに検索し直す）
         clear_result_options_without_semantic_text(cloned)
@@ -210,6 +220,9 @@ export class FindKyouQuery {
         cloned.semantic_min_score = this.semantic_min_score
         cloned.semantic_top_k = this.semantic_top_k
         cloned.semantic_max_per_text = this.semantic_max_per_text
+        cloned.semantic_image_min_score = this.semantic_image_min_score
+        cloned.semantic_cluster_ids = this.semantic_cluster_ids === null ? null : this.semantic_cluster_ids.concat()
+        cloned.semantic_clusters_and = this.semantic_clusters_and
         cloned.sort_type = this.sort_type
         cloned.timeis_keywords = this.timeis_keywords
         cloned.timeis_words_and = this.timeis_words_and
@@ -260,6 +273,9 @@ export class FindKyouQuery {
         this.semantic_min_score = null
         this.semantic_top_k = null
         this.semantic_max_per_text = null
+        this.semantic_image_min_score = null
+        this.semantic_cluster_ids = null
+        this.semantic_clusters_and = false
         this.sort_type = KyouSortType.related_time_desc
         this.timeis_keywords = ""
         this.timeis_words_and = false

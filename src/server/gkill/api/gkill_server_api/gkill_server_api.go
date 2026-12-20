@@ -11,6 +11,7 @@ import (
 
 	"github.com/SherClockHolmes/webpush-go"
 	"github.com/mt3hr/gkill/src/server/gkill/api"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/account"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
@@ -107,6 +108,8 @@ func NewGkillServerAPI() (*GkillServerAPI, error) {
 				return nil, err
 			}
 			device = &serverConfig.Device
+			// サーバ設定を変えると GkillServerAPI ごと作り直されるので、ここで読めば変更も反映される
+			semantic_search.SetDisabledByConfig(serverConfig.DisableSemantic)
 		}
 	}
 	if device == nil {

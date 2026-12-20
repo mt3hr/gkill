@@ -58,6 +58,13 @@
                 @request_clear_tag_query="emits_cleard_tag_query()" ref="tag_query"
                 :inited="inited_tag_query_for_query_sidebar" @inited="onTagQueryInited" />
             <div> <v-divider /> </div>
+            <!-- 使えない環境では中身が出ない。区切り線は SemanticClusterQuery の中に持つ（外に置くと、線だけが残る） -->
+            <div v-show="!application_config.for_export_kyou">
+                <SemanticClusterQuery :application_config="application_config" :gkill_api="gkill_api"
+                    :find_kyou_query="query" :inited="true" @request_update_semantic_clusters="emits_current_query()"
+                    @request_clear_semantic_cluster_query="emits_cleard_semantic_cluster_query()"
+                    @received_errors="(errors: GkillError[]) => emits('received_errors', errors)" ref="semantic_cluster_query" />
+            </div>
             <div v-show="!application_config.for_export_kyou">
                 <TimeIsQuery :application_config="application_config" :gkill_api="gkill_api" :find_kyou_query="query"
                     @request_update_and_search_timeis_tags="emits_current_query()"
@@ -98,6 +105,7 @@
 import { i18n } from '@/i18n'
 import CalendarQuery from './calendar-query.vue'
 import KeywordQuery from './keyword-query.vue'
+import SemanticClusterQuery from './semantic-cluster-query.vue'
 import MapQuery from './map-query.vue'
 import RepQuery from './rep-query.vue'
 import SidebarHeader from './sidebar-header.vue'
@@ -118,6 +126,7 @@ const {
     // Template refs
     sidebar_header,
     keyword_query,
+    semantic_cluster_query,
     timeis_query,
     rep_query,
     tag_query,
@@ -153,6 +162,7 @@ const {
     // Template event handlers
     emits_current_query,
     emits_cleard_keyword_query,
+    emits_cleard_semantic_cluster_query,
     emits_cleard_timeis_query,
     emits_cleard_rep_query,
     emits_cleard_tag_query,

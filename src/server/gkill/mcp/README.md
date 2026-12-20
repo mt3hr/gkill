@@ -8,9 +8,9 @@ gkill の API を MCP サーバとして公開します。MCP サーバは **`gk
 
 | サーバー | 起動コマンド | ツール数 | デフォルトポート | 用途 |
 |---|---|---|---|---|
-| **Read専用** | `gkill_server mcp --kind read` | 14 (13 read + 1 plugin) | 8808 | 読み取りのみ |
-| **Write専用** | `gkill_server mcp --kind write` | 41 (31 write + 9 read convenience + 1 plugin) | 8809 | 書き込み中心 |
-| **Read/Write統合** | `gkill_server mcp --kind readwrite` | 45 (13 read + 31 write + 1 plugin) | 8810 | 全機能 |
+| **Read専用** | `gkill_server mcp --kind read` | 16 (15 read + 1 plugin) | 8808 | 読み取りのみ |
+| **Write専用** | `gkill_server mcp --kind write` | 42 (32 write + 9 read convenience + 1 plugin) | 8809 | 書き込み中心 |
+| **Read/Write統合** | `gkill_server mcp --kind readwrite` | 48 (15 read + 32 write + 1 plugin) | 8810 | 全機能 |
 
 プラグインツール `gkill_get_plugin_list` は3サーバ共通で提供します（読み取り専用）。プラグインKyouの本文は `gkill_get_kyous` の `include_plugin_content` でレスポンスに埋め込みます。
 
@@ -60,7 +60,7 @@ package `mcp`（`src/server/gkill/mcp/`）は旧実装の `lib/*.mjs` と 1:1 �
 | `internal/fakegkill/` | — | ゴールデンの採取・再生に使う偽 gkill（固定応答と受信要求の記録）。`fakegkillcmd/` は単独プロセスで立てる入口 |
 | `testdata/golden/` | — | ゴールデン（要求コーパス・tools/list・応答・gkill へ送った要求）。`golden_test.go` がバイト単位で照合する |
 
-> ツール数（上の表の 14 / 41 / 45）は `verify_docs` が `*_tools.go` の定義を辿って
+> ツール数（上の表の 16 / 42 / 48）は `verify_docs` が `*_tools.go` の定義を辿って
 > 実測と突き合わせます。サーバ本体だけを見ても数えられないので、ツールを増やすときは
 > 必ず `read_tools.go` / `write_tools.go` / `plugin_tools.go` の配列へ足してください。
 
@@ -225,13 +225,15 @@ gkill_log を使い、`$GKILL_HOME/logs/` に `gkill_mcp_<kind>.log`（全レベ
 
 ### 提供ツール
 
-#### Readツール（13 — Read専用/ReadWrite統合サーバで使用可能）
+#### Readツール（15 — Read専用/ReadWrite統合サーバで使用可能）
 | ツール名 | 説明 |
 |---|---|
 | `gkill_status` | このサーバが何者かを返す（引数なし。3サーバ共通）: `server_kind`（read / write / readwrite）、接続先の `account.user_id` / `account.device`、gkill のビルド（`gkill.version` / `commit_hash` / `build_time`）、`transport`、`started_at` / `uptime_seconds`、`tool_count`、`schema_revision`。**`schema_revision` はツール一覧の世代**で、同じ値が `gkill_status` の説明文末尾にも焼き込まれている。応答と説明文の値が違えば、クライアントが握っている一覧が古い（一覧は接続時に1回しか取られない。サーバを再起動しても直らず、接続し直しが要る）。gkill へ届かないときも失敗にせず `gkill_reachable:false` + `gkill_error`（HTTP ステータスのみ）で返す。利用者が AI 向けに書いたスキルの `skills[]`（`name` / `description` だけ）も載せ、一覧が取れなかったときは status を失敗にせず `skills[]` の代わりに `skills_error` を載せる。`gkill_reachable:false` のときは一覧を取りに行かないので `skills[]` も `skills_error` も無い（スキルが無いのではなく不明。ADR-0634） |
-| `gkill_get_mcp_help` | ツール説明の本文を topic ごとに返す（引数 `topic`: `search` / `pagination` / `mi` / `data_types` / `plugin` / `idf` / `deleted` / `reference_types` / `rep` / `kftl` / `config` / `skills`。省略で index。3サーバ共通、gkill へは往復しない）。**ツール一覧の説明文は要約**で、応答フィールドの一覧・Mi の射影・KFTL の文法全文などはここにある（正本は `help_topics.go`。ADR-0622） |
+| `gkill_get_mcp_help` | ツール説明の本文を topic ごとに返す（引数 `topic`: `search` / `semantic` / `concepts` / `pagination` / `mi` / `data_types` / `plugin` / `idf` / `deleted` / `reference_types` / `rep` / `kftl` / `config` / `skills`。省略で index。3サーバ共通、gkill へは往復しない）。**ツール一覧の説明文は要約**で、応答フィールドの一覧・Mi の射影・KFTL の文法全文などはここにある（正本は `help_topics.go`。ADR-0622） |
 | `gkill_get_kyous` | Kyou一覧を取得（タグ・テキスト・型データをインライン返却）。`data_types` はエンティティ名 `timeis` / `mi` / `mirekyou` も受理して全射影へ展開する（ADR-0623）。`count_only` と `group_by` は cursor と同じく併用不可（エラー）。`query.ids` の不一致・`num_min` / `num_max` の種別混在は `warnings[]` に出る |
 | `gkill_get_mi_board_list` | Miボード名一覧を取得 |
+| `gkill_get_semantic_clusters` | 内容の近い記録のまとまり（概念）の木。画面の「概念」と同じもの。探す言葉を思いつかなくても、どんな話題があるかが分かる。引数なしで広い概念の名前と件数、`parent_id` で中の概念、`detail` と `cluster_ids` で特徴的な語・タグ・期間・代表・周辺。件数も例も `query` に合う記録だけから作る。`sort` で少ない順・最近出てきた順・昔だけの順・その期間に多い順・ある概念と関わりの深い順（ADR-0124） |
+| `gkill_get_related_kyous` | 1つの記録の周辺。意味の近い記録・属する概念・前後の時間・同じタグ・近い場所・参照を、根拠ごとに分けて返す（ADR-0124） |
 | `gkill_get_all_tag_names` | 全タグ名を取得。`contains`（大小無視の部分一致）と `limit`（既定200）で絞れ、`total_count` / `truncated` が付く |
 | `gkill_get_all_rep_names` | Kyouを供給するリポジトリ名を取得。`contains`（大小無視の部分一致）と `limit`（既定200）で絞れ、`total_count` / `truncated` が付く。rep が数百ある環境で「その名前があるか」を確かめるために全件を読まずに済む |
 | `gkill_get_gps_log` | 期間指定でGPSログを取得。`limit` / `cursor`（不透明トークン。`next_cursor` をそのまま返す）でページングし、`count_only` / `group_by:"day"` で件数・日別カバレッジだけ取れる。**カーソルは `gkill_get_kyous` のものと別方式**（MCP 製 base64url。コーデックの正本は `gps_cursor.go` 1本で、発行側と受理側の両方がそこを使う） |
@@ -286,7 +288,7 @@ MCPサーバはHTTPモードでもgkillと同居しうるため、gkill側のloc
 
 実測: ChatGPTで「キーワード検索 → ヒットしたイラスト数枚を参照して新規イラストを生成」を実行したところ、`gkill_get_kyous` に続いて `gkill_get_idf_file` が枚数ぶん呼ばれ、`/files/` へのアクセスは無かった。経緯と却下案は [ADR-0606](../../../../documents/adr/0606-idf-file-reaches-ai-through-payload.md)。
 
-#### Writeツール（31 — Write専用/ReadWrite統合サーバで使用可能）
+#### Writeツール（32 — Write専用/ReadWrite統合サーバで使用可能）
 | ツール名 | 説明 |
 |---|---|
 | `gkill_add_kmemo` | テキストメモ作成 |
@@ -317,6 +319,7 @@ MCPサーバはHTTPモードでもgkillと同居しうるため、gkill側のloc
 | `gkill_update_idf` | ファイルの記録の関連時刻の変更（画面のアップロード後の「関連時刻を決める」と同じ）。ファイルそのものは触らない |
 | `gkill_add_skill` | スキルを新規作成（`name` / `description` / `body` から gkill が SKILL.md を書く。同じ名前の SKILL.md が既にあれば 409 `ERR000436`。SKILL.md の無いフォルダなら、そこへ SKILL.md を書いて作成される）。反映はすぐで履歴は残らないので、内容を利用者と合意してから呼ぶ |
 | `gkill_update_skill` | スキルのテキストファイルを1つ書く（`path` 省略で SKILL.md をヘッダごと丸ごと）。上書きは `gkill_get_skill` が返した `revision` が必須で、食い違えば 409 `ERR000437` に今の revision が載る。`revision` を省くと新規ファイルの作成だけ。削除・バイナリの追加は利用者が設定画面から行う（AI の削除ツールは公開していない。ADR-0634） |
+| `gkill_rename_semantic_cluster` | 概念に名前を付ける（30字まで。`"-"` で外す）。意味検索のキャッシュだけに置き、記録にもタグにも書かない（ADR-0124） |
 
 Write専用サーバにはRead便利ツール9つ（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_application_config`, `gkill_get_all_rep_names`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_kyou_history`, `gkill_get_skill_list`, `gkill_get_skill`）も含まれます。`gkill_get_skill_list` / `gkill_get_skill` を載せているのは、`gkill_update_skill` が書き換える前に読んで `revision` を得る手段だからです。`gkill_status` / `gkill_get_application_config` は「どのアカウントへ書くのか」を書く前に確かめるためのものです。`gkill_get_kyou_history` を載せているのは、`gkill_delete_kyou` / `gkill_restore_kyou` と同じサーバから「いま何を消したのか」を確かめられないと、取り消しが当てずっぽうになるためです。
 
