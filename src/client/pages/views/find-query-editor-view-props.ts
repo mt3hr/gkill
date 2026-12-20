@@ -9,6 +9,6 @@ export interface FindQueryEditorViewProps {
     gkill_api: GkillAPI
     inited: boolean
     find_kyou_query: FindKyouQuery
-    // キーワード欄で「意味」を選べるか（keyword-query-props.ts）
+    // キーワード欄で「意味」と「類似」を選べるか（keyword-query-props.ts）
     is_semantic_selectable?: boolean
 }

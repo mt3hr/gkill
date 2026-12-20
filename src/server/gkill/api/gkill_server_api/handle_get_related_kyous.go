@@ -82,13 +82,6 @@ func (g *GkillServerAPI) HandleGetRelatedKyous(w http.ResponseWriter, r *http.Re
 			}
 			response.SimilarInMeaning.Kyous = append(response.SimilarInMeaning.Kyous, dto)
 		}
-		response.Clusters = []req_res.RelatedSemanticCluster{}
-		for _, cluster := range related.Clusters {
-			response.Clusters = append(response.Clusters, req_res.RelatedSemanticCluster{
-				ID: cluster.ID, ParentID: cluster.ParentID, Name: cluster.Name, Path: cluster.Path,
-				CenterDistance: cluster.CenterDistance, IsUnassigned: cluster.IsUnassigned,
-			})
-		}
 		response.Kyou = &req_res.RelatedKyou{ID: target.ID, DataType: target.DataType, RelatedTime: localTime(target.RelatedTime)}
 		if err := finder.readTexts(r.Context(), auth, response); err != nil {
 			return err

@@ -99,11 +99,11 @@
     <li>Reload the screen and choose “Meaning” in “Keyword” in the sidebar. Type what you are looking for as a sentence and press Enter.</li>
   </ol>
   <ul>
-    <li>From the records that match your other conditions, such as tags and period, all those close in content are listed. Some may have little to do with what you typed. Press the order icon at the bottom of the column until it shows “closest in meaning first” to see the closest ones first. If too many or too few records appear, change “Lowest closeness shown when searching by meaning” in the settings (<a href="application-config.html">Settings</a>).</li>
+    <li>From the records that match your other conditions, such as tags and period, all those close in content are listed. Some may have little to do with what you typed. The closest ones come first. To see them in another order, use the order icon at the bottom of the column. If too many or too few records appear, change “Lowest closeness shown when searching by meaning” in the settings (<a href="application-config.html">Settings</a>).</li>
     <li>“Meaning” does not find newly added records until their data is prepared. If some records have no data yet, their number is shown below the field.</li>
     <li>If you select “Prepare the data for meaning search every day” on the Windows installer's “Extra tools” page, it is done automatically at 3 a.m. every day. If the computer was off, it is done the next time you use it.</li>
     <li>It also works when you open gkill from another device, such as a smartphone. If you run gkill_server in Termux on Android, the same commands prepare it. It cannot be used if you only use the smartphone (Android) app.</li>
-    <li>Conditions that use “Meaning” or “Concepts” cannot be shared. Switch to “And” or “Or” and clear the selected concepts before sharing.</li>
+    <li>Conditions that use “Meaning” or “Similar” cannot be shared. Switch to “And” or “Or” before sharing.</li>
     <li>If you run gkill with its home folder changed, specify it in both commands, as in <code>gkill_server --gkill_home_dir "〈home folder〉" install_tools semantic</code>. To remove the model, run <code>gkill_server install_tools semantic --remove</code>. Once it is removed, “Meaning” is no longer offered, and saved conditions that used it become a keyword search with the same text.</li>
   </ul>
 
@@ -114,20 +114,18 @@
     <li><strong>Images, videos, recordings</strong> — searches what can be seen or heard, using a sentence. Describing what is visible, such as “sunset by the sea”, works best. To use it, run <code>gkill_server install_tools semantic_image</code> (about 890 MB) on the computer running gkill, then run <code>gkill_server generate_semantic_cache all</code> again. Preparing the data uses about 1 GB of memory and takes a few seconds per image, so it can take days if you have many photos. With <code>--max_minutes 60</code> it stops after 60 minutes and continues from there next time. It starts with the newest, so recent photos can be found before it finishes.</li>
   </ul>
 
-  <h3 id="concepts">Discover topics you had not thought of</h3>
-  <p>“Concepts” in the sidebar shows groups of records with similar content as a tree, in the same form as tags. Even if no search words come to mind, you can look over the topics you have and open the ones that interest you. The groups are made automatically when the data for meaning search is prepared, and are separate from your tags.</p>
+  <h3 id="similar">Find records similar to one you have</h3>
+  <p>Once you have prepared meaning search, you can start from any record and find others with similar content: the same kind of thought you wrote years ago, or a similar photo. All records are searched, whatever the date range or the conditions of the column, and the most similar come first.</p>
   <ol>
-    <li>Select “Concepts” in the sidebar. Broad topics are listed with the number of records that match the current column's conditions.</li>
-    <li>Press “▷” to the left of a topic to open it and see the more specific topics inside.</li>
-    <li>Check a concept to narrow the column to its records. Checking a concept also selects the concepts inside it. Text, photos and files in the same concept are shown together.</li>
+    <li>In the Life Log View, right-click a record (long-press on a smartphone) and choose “Similarity search”. A column is added at the right end, with the most similar records first.</li>
+    <li>Right-click a record in that column and choose “Similarity search” again to add another column of records similar to that one. The earlier columns stay open, so you can compare as you go.</li>
+    <li>Close columns you no longer need with “×” at the bottom of the column, like any other column.</li>
   </ol>
   <ul>
-    <li>If you choose several, use the buttons above to choose “Or” (records in any of them) or “And” (records whose content is close to all of the chosen concepts).</li>
-    <li>When you change other conditions such as the period or tags, the tree stays the same and only the numbers change, so you can compare which topics were common at different times.</li>
-    <li>“Uncategorized records” are records whose content is not close to any concept.</li>
-    <li>Press the order icon at the bottom of the column several times to list the most typical records of the chosen concepts first, or the farthest first.</li>
-    <li>The groups are made again as your records increase, but the concepts you chose keep working. You only need to choose again if a concept no longer exists.</li>
-    <li>The names are given automatically and may not match the content, so check the records themselves. If you have <a href="mcp.html">connected an AI</a>, you can ask it to name concepts.</li>
+    <li>Text is compared with text (including what is written inside files), and images with images and videos. You cannot find photos from text, or text from photos. If you add text to a photo, that text can be compared too.</li>
+    <li>On other screens, such as Tasks or the dashboard, a small window with the list of similar records opens instead of a column. Right-click a record in the list and choose “Similarity search” to keep going in the same window; the arrow at the top left takes you back to the previous list. All kinds of records are listed, not only tasks.</li>
+    <li>To combine it with tags or a date range, choose “Similar” under “Keyword” in the sidebar, paste the record's ID (copy it with “Copy ID” in the right-click menu) and press Enter. You can also paste the address of the page that shows the record.</li>
+    <li>You cannot start from a mood, or from a new record whose search data has not been created yet. In that case the reason is shown.</li>
   </ul>
 
   <h3>Bring up saved search conditions</h3>
@@ -240,11 +238,7 @@
     </tr>
     <tr>
       <td>Keyword</td>
-      <td>Type words and press Enter. You can enter several words separated by spaces. Records containing a word that starts with “-” are no longer shown. With the buttons above the field, choose “And” (contains all the words) or “Or” (contains any of the words). The “Meaning” button appears once you have prepared it (“<a href="#meaning">Find records that are close in meaning</a>” above).</td>
-    </tr>
-    <tr>
-      <td>Concepts</td>
-      <td>Lists groups of records with similar content and narrows to the ones you choose. Appears once prepared (see “<a href="#concepts">Discover topics you had not thought of</a>” above).</td>
+      <td>Type words and press Enter. You can enter several words separated by spaces. Records containing a word that starts with “-” are no longer shown. With the buttons above the field, choose “And” (contains all the words) or “Or” (contains any of the words). The “Meaning” button appears once you have prepared it (“<a href="#meaning">Find records that are close in meaning</a>” above). The “Similar” button appears once the search data has been created (“<a href="#similar">Find records similar to one you have</a>” above).</td>
     </tr>
     <tr>
       <td>Repository</td>
@@ -292,7 +286,7 @@
     </tr>
     <tr>
       <td>Order (icon)</td>
-      <td>Each press switches between newest related time, newest created and newest updated first. In a column searched with “Meaning”, closest in meaning comes next. In a column narrowed by “Concepts”, most typical and least typical of the concept follow. Hover over the icon to see the current order. When ordered by creation or update time, that time is also shown on each record.</td>
+      <td>Each press switches between newest related time, newest created and newest updated first. In a column searched with “Meaning” or “Similar”, closest in meaning comes next. At first, those columns are ordered by closest in meaning, and other columns by newest related time. Once you change the order with the icon, it stays even if you change the conditions. Hover over the icon to see the current order. When ordered by creation or update time, that time is also shown on each record.</td>
     </tr>
     <tr>
       <td>Toggle Image View</td>

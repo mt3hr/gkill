@@ -184,11 +184,8 @@ func (g *GkillServerAPI) apiRoutes() []apiRoute {
 		{Path: "/api/add_semantic_vectors", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleAddSemanticVectors},
 		{Path: "/api/get_semantic_pending_files", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetSemanticPendingFiles},
 		{Path: "/api/add_semantic_files", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleAddSemanticFiles},
-		{Path: "/api/build_semantic_clusters", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleBuildSemanticClusters},
-		// 意味検索の様子・概念の一覧・1つの記録と関わりのある記録（画面と MCP が使う。ADR-0124）
+		// 意味検索の様子と、1つの記録と関わりのある記録（画面と MCP が使う。ADR-0124）
 		{Path: "/api/get_semantic_status", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetSemanticStatus},
-		{Path: "/api/get_semantic_clusters", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetSemanticClusters},
-		{Path: "/api/rename_semantic_cluster", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleRenameSemanticCluster},
 		{Path: "/api/get_related_kyous", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetRelatedKyous},
 		// 共有
 		{Path: "/api/add_share_kyou_list_info", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleAddShareKyouListInfo},

@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -22,12 +21,11 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/semantic_engine"
 )
 
-// fakeSemanticFiles は fakeSemanticServer のうち、ファイルと概念の部分。
+// fakeSemanticFiles は fakeSemanticServer のうち、ファイルの部分。
 type fakeSemanticFiles struct {
 	files      []fakeFile
 	registered map[string]req_res.SemanticFile
 	asked      []string // 一覧を求められた順（種類と「最近だけか」）
-	builds     []bool   // 概念の作成を求められた順（force か）
 }
 
 type fakeFile struct {
@@ -73,12 +71,8 @@ func (f *fakeSemanticServer) serveFiles(r *http.Request) any {
 			}
 		}
 		return response
-	default:
-		request := &req_res.BuildSemanticClustersRequest{}
-		decode(request)
-		f.builds = append(f.builds, request.Force)
-		return &req_res.BuildSemanticClustersResponse{IsBuilt: true, TextCount: 4, ClusterCount: 2, TopCount: 2}
 	}
+	panic(r.URL.Path)
 }
 
 // newFakeFileServer は、文書2つ（1つは最近）・画像2枚（1枚は最近）・壊れた画像1枚を持つサーバを作る。
@@ -125,9 +119,6 @@ func TestGenerateSemanticFiles(t *testing.T) {
 	// 最近の文書 → 最近の画像 → 昔の文書 → 昔の画像 → 録音
 	if order := slices.Compact(slices.Clone(fake.asked)); !slices.Equal(order, []string{"document true", "image true", "document false", "image false", "audio true", "audio false"}) {
 		t.Errorf("order = %v", order)
-	}
-	if !slices.Equal(fake.builds, []bool{false}) {
-		t.Errorf("builds = %v", fake.builds)
 	}
 	if file := fake.registered["new.txt"]; file.Status != "ok" || file.Segments[0].Locator != "line:1" || file.Segments[0].Excerpt != "最近の文書の中身です" {
 		t.Errorf("new.txt = %+v", file)
@@ -248,7 +239,8 @@ func TestGenerateSemanticFilesSendsImagesLittleByLittle(t *testing.T) {
 	}
 }
 
-func TestGenerateSemanticFilesBuildsConceptsAtTimeLimit(t *testing.T) {
+// 時間切れになっても失敗にせず、そこまでに作った分を残して終わる。
+func TestGenerateSemanticFilesStopsAtTimeLimit(t *testing.T) {
 	fake, generator, _, _ := newFakeFileServer(t)
 	generator.files.embedImage = func(context.Context, []byte, bool) ([]float32, error) {
 		generator.deadline = time.Now().Add(-time.Second)
@@ -257,47 +249,7 @@ func TestGenerateSemanticFilesBuildsConceptsAtTimeLimit(t *testing.T) {
 	if err := generator.run(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(fake.builds) != 1 || len(fake.registered) != 2 {
-		t.Errorf("builds = %v, %d files", fake.builds, len(fake.registered))
-	}
-}
-
-// 文の概念と画像の概念は違うモデルで作るので、代表の文だけを画像用のモデルでも計算する。時間切れの後でも行う。
-func TestGenerateSemanticBridge(t *testing.T) {
-	fake, generator, out, _ := newFakeFileServer(t)
-	fake.bridgeTexts = []string{"代表1", "代表2"}
-	embedded := 0
-	generator.files.embedText = func(context.Context, string) ([]float32, error) { embedded++; return []float32{1}, nil }
-	generator.deadline = time.Now().Add(-time.Second)
-	for range 2 {
-		if err := generator.run(t.Context(), nil); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if embedded != 2 || fake.versions["代表1"] != semantic_search.BridgeModelVersion("v1") || generator.computedCount != 0 {
-		t.Errorf("計算した代表の文 = %d 件 %v", embedded, fake.versions)
-	}
-	// 計算できない文は飛ばし、ほかの文は作る
-	fake.bridgeTexts = []string{"計算できない", "代表4"}
-	generator.files.embedText = func(_ context.Context, text string) ([]float32, error) {
-		if text == "計算できない" {
-			return nil, semantic_engine.ErrRejected
-		}
-		return []float32{1}, nil
-	}
-	if err := generator.run(t.Context(), nil); err != nil || fake.versions["代表4"] == "" {
-		t.Errorf("計算できない文のせいで、ほかの文ができていない（%v）", err)
-	}
-	// モデルが動かなくても、そこまでに作ったものは成功として終わる
-	fake.bridgeTexts = []string{"代表5"}
-	generator.files.embedText = func(context.Context, string) ([]float32, error) { return nil, errors.New("起動しない") }
-	out.Reset()
-	if err := generator.run(t.Context(), nil); err != nil || !strings.Contains(out.String(), "起動しない") {
-		t.Errorf("比べられないだけで失敗になった、または知らせていない: %v\n%s", err, out.String())
-	}
-	// 画像用のモデルが無ければ、比べる相手も無いので計算しない
-	generator.files.imageModelVersion, fake.bridgeTexts = "", []string{"代表3"}
-	if err := generator.run(t.Context(), nil); err != nil || embedded != 2 {
-		t.Errorf("画像用のモデルが無いのに計算した（%d 件 %v）", embedded, err)
+	if len(fake.registered) != 2 {
+		t.Errorf("registered %d files", len(fake.registered))
 	}
 }

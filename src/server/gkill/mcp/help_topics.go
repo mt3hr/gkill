@@ -28,7 +28,7 @@ const searchTopic = "gkill_get_kyous searches life-log entries (kyou) and return
 	"require — the plain tags[] / texts[] strings carry no id and cannot be edited or deleted); they are off by default " +
 	"because they duplicate tags[] / texts[] on every entry.\n\n" +
 	"Response fields: kyous[], total_count (only on cursor-less responses), returned_count, remaining_count, has_more, " +
-	"next_cursor, buckets (group_by only), semantic_search (query.semantic_text only), partial, warnings, plugins, plugin_content.\n\n" +
+	"next_cursor, buckets (group_by only), semantic_search (searches by meaning only), partial, warnings, plugins, plugin_content.\n\n" +
 	"ALWAYS inspect warnings[], even when partial is false. partial only says that some attached data (tags / texts / " +
 	"notifications / TimeIs) could not be fetched. A repository that failed to load is reported in warnings[] instead, " +
 	"and its records are simply absent — do not put a repository named by that warning back into query.reps, it would " +
@@ -46,10 +46,10 @@ const searchTopic = "gkill_get_kyous searches life-log entries (kyou) and return
 	"because gkill would otherwise silently drop the location condition), playing_time, period_of_time_*, update_time. " +
 	"The server always applies only_latest_data=true.\n\n" +
 	"Order: query.sort_type is related_time_desc (default), related_time_asc, create_time_desc / _asc, update_time_desc / " +
-	"_asc, or semantic_score (closest first, only with query.semantic_text). Ties are broken by related_time descending, " +
+	"_asc, or semantic_score (closest first, only with query.semantic_text or query.similar_kyou_id). Ties are broken by related_time descending, " +
 	"then id, then data_type, so pages never overlap. It changes the order only, not which records match (mi_sort_type is " +
 	"different: it does change which tasks match). create_time_* also adds create_time to each entry.\n\n" +
-	"Searching by meaning instead of by keyword: query.semantic_text. See topic semantic.\n\n" +
+	"Searching by meaning instead of by keyword: query.semantic_text, or query.similar_kyou_id to start from a record. See topic semantic.\n\n" +
 	"Common query patterns: date range {calendar_start_time:\"2026-03-01\", calendar_end_time:\"2026-03-07\"}; " +
 	"keyword {words:[\"keyword\"]}; tag {tags:[\"tagname\"]}; tasks {for_mi:true, mi_check_state:\"uncheck\", " +
 	"include_create_mi:true} (for_mi needs at least one include_*_mi flag or it returns nothing — see topic mi).\n\n" +
@@ -100,7 +100,7 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"the same text share a rank and it does not restart on the next page); semantic_matched_field (content, title, " +
 	"\"title,shop\", \"title,description\", commit_message, or texts = an attached text; prefixed with target. when it is the " +
 	"reposted record's); semantic_matched_text (the first 120 characters of the text that matched). These fields are absent " +
-	"when semantic_text is not used.\n\n" +
+	"when neither semantic_text nor similar_kyou_id is used.\n\n" +
 	"semantic_search (also returned with count_only and group_by) describes the whole search, not the page: status, model, " +
 	"candidate_records (after step 1), prepared_records, pending_records (some text not prepared yet, so not fully searched), " +
 	"no_text_records, matched_texts, matched_records, best_score (the highest score even when it missed the threshold), " +
@@ -111,8 +111,19 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"mix them, records are ordered by rank within each target (semantic_search.is_fused, semantic_fused_rank), and each entry says where it was found " +
 	"(semantic_target; semantic_locator = page, sheet, slide, time or the name inside a ZIP). semantic_search.targets[] gives the status of " +
 	"each target: image can be unavailable while text works. To survey one kind, pass semantic_targets with one value.\n\n" +
-	"Near-duplicates: semantic_diversity with semantic_top_k picks results that differ from each other. semantic_cluster_ids " +
-	"limits the search to concepts (topic concepts).\n\n" +
+	"Starting from a record instead of a phrase: query.similar_kyou_id finds records similar to one you already have, however old. All the " +
+	"other conditions, semantic_* settings and fields above work the same way, and they apply to the records found, not to the starting one. " +
+	"Text is compared with text and documents, pictures with pictures; a text does not find a picture (use semantic_text for that). " +
+	"semantic_min_score has its own default here because records score differently from phrases. The starting record is excluded, but another record with the " +
+	"very same text is returned (semantic_max_per_text limits those). When nothing was searched, status says why: similar_kyou_not_found, " +
+	"similar_kyou_not_indexed (not prepared yet) or similar_kyou_not_searchable (nothing to compare, for example a mood value); only below_min_score means that nothing is similar.\n\n" +
+	"Which one to use: semantic_text for a subject you can put into words; similar_kyou_id for more records like one at hand; " +
+	"gkill_get_related_kyous for what surrounds one record in other ways too (time, place, tags, links).\n\n" +
+	"Reading gkill_get_related_kyous: it separates the kinds of evidence. Only explicit links (tasks made from a record, reposts, a " +
+	"TimeIs covering it) are facts. Being close in time, close in place or similar in meaning is a hint — say so when you report it. " +
+	"nearby_in_place comes from the GPS log, so has_position:false means unknown, not elsewhere. Only records that match query are " +
+	"returned and counted, so pass the same tags / hide_tags you would pass to gkill_get_kyous.\n\n" +
+	"Near-duplicates: semantic_diversity with semantic_top_k picks results that differ from each other.\n\n" +
 	"Reading results: a high score does not prove a match. Read semantic_matched_text, then the record. For \"find the best " +
 	"matches\" use sort_type:\"semantic_score\" with a small limit; to summarize a period, page through everything in date order. " +
 	"If there are too many, narrow the period or data_types, or raise semantic_min_score a little (0.01 - 0.03 already matters).\n\n" +
@@ -124,40 +135,6 @@ const semanticTopic = "query.semantic_text finds records by MEANING: give it a s
 	"say that it is unknown instead of guessing.\n\n" +
 	"Example: {\"query\": {\"semantic_text\": \"a day I felt good after exercise\", \"calendar_start_time\": \"2026-01-01\", " +
 	"\"sort_type\": \"semantic_score\", \"semantic_max_per_text\": 1}, \"data_types\": [\"kmemo\"], \"limit\": 20}"
-
-const conceptsTopic = "Finding themes without knowing the words: gkill groups the texts of records, the contents of documents and pictures " +
-	"by meaning into one tree of concepts, broad to specific. It is the same tree the user sees. No AI writes into it and nothing is stored " +
-	"in the life log.\n\n" +
-	"A cheap way to explore: (1) gkill_get_semantic_clusters without arguments: names and counts of the broad concepts; (2) open an " +
-	"interesting one with parent_id, or look for small topics that big ones hide with flat:true and sort:count_asc; (3) detail:true with " +
-	"cluster_ids for a closer look: terms, tags, period, typical examples (representatives) and unusual ones (peripherals); (4) read " +
-	"records with gkill_get_kyous query.semantic_cluster_ids (a broad concept includes everything inside it; semantic_clusters_and:true keeps only records in one of them that are also " +
-	"close to all the others; sort_type " +
-	"cluster_center_near = typical, cluster_center_far = unusual); (5) related_to for neighboring concepts; (6) gkill_get_related_kyous " +
-	"on one record to see what surrounds it. Compare periods by calling again with another calendar range, or with sort:distinctive. " +
-	"unassigned collects records that fit no concept — often one-off events, worth a look.\n\n" +
-	"Reading a concept: name is chosen automatically (or given by the user or an AI) and may be off; an empty name means none fit. " +
-	"terms are words frequent in it and rare elsewhere. path lists the names above it. " +
-	"record_count counts records, each once; children can share records, so they may add up to more. distinct_count counts different " +
-	"contents — when it is far smaller, the concept is mostly a repeated (often automatic) notice. image_record_count is how many are " +
-	"pictures, videos or recordings; pictures join a concept by comparing them with a few of its typical texts, so some do not belong. " +
-	"main_from / main_to is the period without the outer 10% on each side. lift and nearby_lift compare with the rest; 1 means no " +
-	"difference, and few records make them unreliable.\n\n" +
-	"sort: count_desc; count_asc; size (the same order whatever the query); newest (first records are recent); faded (last records are " +
-	"old); distinctive (needs a calendar range in query: what this period had more of than usual); related (needs related_to).\n\n" +
-	"relation and gkill_get_related_kyous separate the kinds of evidence. Only explicit links (tasks made from a record, reposts, a " +
-	"TimeIs covering it) and shared_records are facts. Being close in time, close in place or similar in meaning is a hint — say so " +
-	"when you report it. similarity_from_samples:true marks a comparison made through a few sample " +
-	"texts: use it to order candidates, not against other similarities. nearby_in_place comes from the GPS log, so has_position:false means unknown, not elsewhere.\n\n" +
-	"Ids stay the same when the concepts are rebuilt, as long as most of the contents do. A concept that was split, merged or dissolved is " +
-	"gone: asking for it gives status cluster_not_found, and replaced maps the old id to the concepts its records went to. They are not the " +
-	"same concept, so check before using one. Counts, names, terms and examples are made only from the " +
-	"records that match query, so pass the same tags / hide_tags you would pass to gkill_get_kyous. candidate_records - " +
-	"assigned_records are records without text or not prepared yet (pending_records).\n\n" +
-	"Naming (servers with write tools): gkill_rename_semantic_cluster sets the name shown to the user. Only when asked. Read the examples " +
-	"first; prefer an everyday word for what they share over a list of terms; keep it different from the parent and the neighbors. The name " +
-	"follows the concept through rebuilds and is dropped when the contents change a lot.\n\n" +
-	"status: ok; clusters_not_built; cluster_not_found; no_cluster_member; model_unavailable; disabled. hint says what to do."
 
 const paginationTopic = "Pagination: pass next_cursor from the previous response verbatim as cursor — do not construct or edit it " +
 	"(they are opaque tokens). Send the same query on every page: a cursor is rejected when sort_type has changed, and with " +
@@ -572,8 +549,7 @@ const skillsTopic = "A skill is a procedure the user wrote for AI assistants —
 // HelpTopics は topic の順序つき一覧（index は BuildHelpIndexText が組み立てる）。
 var HelpTopics = []HelpTopic{
 	{Name: "search", Title: "gkill_get_kyous: query semantics, response fields, warnings, payload shapes", Text: searchTopic},
-	{Name: "semantic", Title: "Search by meaning: query.semantic_text, scores and threshold, status, repeated and automatic records", Text: semanticTopic},
-	{Name: "concepts", Title: "Concepts (clusters by meaning) and related records: exploring without a search word, reading terms and relation, generations", Text: conceptsTopic},
+	{Name: "semantic", Title: "Search by meaning: query.semantic_text and query.similar_kyou_id, scores and threshold, status, repeated and automatic records, records related to one record", Text: semanticTopic},
 	{Name: "pagination", Title: "Paging (cursor / remaining_count), limit is not speed, count_only and group_by", Text: paginationTopic},
 	{Name: "mi", Title: "Mi tasks: the five projections, for_mi, include_*_mi, mi_sort_type", Text: miTopic},
 	{Name: "data_types", Title: "data_type vocabularies, the data_types filter, num_min / num_max, idf_kinds, create_apps", Text: dataTypesTopic},

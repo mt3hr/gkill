@@ -65,6 +65,9 @@ Vitest
 | `src/client/__tests__/unit/classes/kyou-local-insert.test.ts` | 追加した記録を再検索せず列へ差し込む判定と整列（判定できる/できないフィルタの切り分け、打刻が開始の1行で済むときだけ判定できること、射影を判定できなくても rep・タグで外れる記録は対象外にすること、タグ・rep・カレンダー・時間帯・mi の一致判定、並び順、冪等な差し込み） |
 | `src/client/__tests__/unit/classes/kyou-sort.test.ts` | 並び順ごとの並べ替えがサーバと共通の表（`testdata/kyou_sort.json`）と一致すること、配列を差し替えずに並べ替えること（ADR-0121） |
 | `src/client/__tests__/unit/classes/semantic-location.test.ts` | 意味検索で見つかったファイルの中の場所（`page:3`・`entry:a.txt/line:12`・`time:12.5`）を、画面に出す文にする（ADR-0125） |
+| `src/client/__tests__/unit/classes/dialog-history-on-back.test.ts` | ダイアログの中で1つ戻る操作（`onBack`）。中で戻ったときはダイアログも画面もそのままで履歴が元の位置に戻ること、戻る先が無いときは閉じること、× は途中でも1回で閉じること、手前に開いたダイアログを先に閉じること（ADR-0126） |
+| `src/client/__tests__/unit/classes/similar-kyous-query.test.ts` | 「類似検索」の列とダイアログの条件（期間・保管場所・タグで絞らず、非表示のタグだけ守る。件数の上限を付けない）、貼り付けた URL から ID を取り出すこと、使える環境の判定（ADR-0126） |
+| `src/client/__tests__/unit/classes/similar-kyous-menu-source-scan.test.ts` | 記録の種類ごとのメニューの全部に「類似検索」があること（ソース走査） |
 | `src/client/__tests__/unit/classes/reload-needed-notice.test.ts` | 追加した記録を差し込めなかったときの再読込を促す知らせ（ADR-0424）。info の知らせを1件作ること、表示中（2.5 秒）は同じ知らせを積まないこと |
 | `src/client/__tests__/unit/classes/kyou-calendar-model.test.ts` | rykv の件数カレンダーの「カレンダー表示」の描き分け（`kyou-calendar-model.ts`）。種類の判定（`mirekyou_*` を mi と取り違えない）、TimeIs の2射影を1件に畳む、表示範囲と画面送り、型付きデータを引く対象（Mi は全部・TimeIs は遡りの窓まで・月表示は点の記録の本文を引かない）、TimeIs のブロック（実行中は今まで伸ばす・日またぎ・重なり・壊れたデータ）、Mi の予定ブロックと期限の印と作成日の終日欄、点の記録の時間帯×種類のまとめと月表示の件数バッジ、画像の idf も描くこと、チップの積み方（「+N」へのまとめ）、DTO の読み方（Go のゼロ値の時刻は値なし） |
 | `src/client/__tests__/unit/classes/exported-kyou-payload.test.ts` | 「HTML で出力」したファイルへ焼き込まれた JSON の実体化。データクラスへ詰め替えて日時を `Date` へ戻すこと、列が `kyou_ids` の参照から本体へ解決されること（列をまたいで同じ記録を指すこと）、欄が欠けていても空で埋めること |

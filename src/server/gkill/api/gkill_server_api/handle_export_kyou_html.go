@@ -305,7 +305,7 @@ func (g *GkillServerAPI) buildExportPayload(ctx context.Context, request *req_re
 		semanticResult := semantic_search.ReportOf(columnCtx)
 		payload.Columns = append(payload.Columns, exportedColumn{
 			Query: bakedQuery, KyouIDs: kyouIDs,
-			SemanticScores: semanticResult.Scores(), SemanticCenterDistances: semanticResult.CenterDistances(),
+			SemanticScores: semanticResult.Scores(),
 		})
 		merged.add(bundle)
 	}

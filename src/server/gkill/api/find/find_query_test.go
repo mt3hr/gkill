@@ -806,6 +806,36 @@ func TestFindQuery_SemanticText(t *testing.T) {
 	}
 }
 
+// 起点の記録の ID は前後の空白を落とす。空文字でも「条件なし」にはせず、0件になる条件のまま残す。
+func TestFindQuery_SimilarKyouID(t *testing.T) {
+	for _, c := range []struct{ id, want string }{{"", ""}, {" \n", ""}, {" kyou-a\n", "kyou-a"}} {
+		normalized := (&FindQuery{SimilarKyouID: &c.id, SortType: KyouSortSemanticScore}).WithNormalizedWords()
+		if normalized.SimilarKyouID == nil || *normalized.SimilarKyouID != c.want {
+			t.Errorf("%q: SimilarKyouID = %v, want %q", c.id, normalized.SimilarKyouID, c.want)
+		}
+		if !normalized.HasSemanticFilter() {
+			t.Errorf("%q: 絞り込みなしとして扱っている（全件が返る）", c.id)
+		}
+		if sortType := normalized.EffectiveSortType(); sortType != KyouSortSemanticScore {
+			t.Errorf("%q: EffectiveSortType = %q", c.id, sortType)
+		}
+	}
+
+	id, text := "kyou-a", "海を見に行った"
+	query := &FindQuery{SimilarKyouID: &id, SemanticText: &text}
+	if query.ValidateResultOptions() == nil {
+		t.Error("検索文と起点の記録を同時に指定できてしまう")
+	}
+	query.SemanticText = nil
+	if err := query.ValidateResultOptions(); err != nil {
+		t.Error(err)
+	}
+	query.ClearResultOptions()
+	if query.SimilarKyouID != nil || query.HasSemanticFilter() {
+		t.Error("内部で使い回す検索条件に、起点の記録が残っている")
+	}
+}
+
 // 語がすべて空になっても、フィルタ有効（非nil）のまま「語なし=素通し」になる。
 func TestFindQuery_WithNormalizedWords_AllEmptyStaysEnabled(t *testing.T) {
 	q := &FindQuery{Words: []string{"", " "}, NotWords: []string{"　"}}

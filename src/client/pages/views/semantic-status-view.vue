@@ -14,7 +14,7 @@
     </div>
 </template>
 <script lang="ts" setup>
-// 意味検索の様子（モデル・作ったデータの数・残り・概念）。管理者の設定と、利用者ごとの設定の両方から開く
+// 意味検索の様子（モデル・作ったデータの数・残り）。管理者の設定と、利用者ごとの設定の両方から開く
 import { i18n } from '@/i18n'
 import type { SemanticStatusViewEmits } from './semantic-status-view-emits'
 import type { SemanticStatusViewProps } from './semantic-status-view-props'

@@ -37,9 +37,9 @@ func KyouSortKeyOf(kyou *reps.Kyou, sortType find.KyouSortType, result *semantic
 		key.Time = kyou.UpdateTime
 	case find.KyouSortRelatedTimeAsc:
 		key.Time = kyou.RelatedTime
-	case find.KyouSortSemanticScore, find.KyouSortClusterCenterNear, find.KyouSortClusterCenterFar:
+	case find.KyouSortSemanticScore:
 		if result != nil {
-			key.Score = result.Matches[kyou.ID].SortValue(sortType)
+			key.Score = result.Matches[kyou.ID].SortScore
 		}
 	}
 	return key
@@ -55,7 +55,7 @@ func CompareKyouSortKeys(a, b KyouSortKey, sortType find.KyouSortType) int {
 		primary = b.Time.Compare(a.Time)
 	case find.KyouSortCreateTimeAsc, find.KyouSortUpdateTimeAsc, find.KyouSortRelatedTimeAsc:
 		primary = a.Time.Compare(b.Time)
-	case find.KyouSortSemanticScore, find.KyouSortClusterCenterNear, find.KyouSortClusterCenterFar:
+	case find.KyouSortSemanticScore:
 		primary = cmp.Compare(b.Score, a.Score)
 	}
 	return cmp.Or(primary, b.RelatedTime.Compare(a.RelatedTime), strings.Compare(a.ID, b.ID), strings.Compare(a.DataType, b.DataType))
@@ -131,14 +131,24 @@ func SelectSemanticMatches(kyous []reps.Kyou, result *semantic_search.Result) []
 
 // SearchBySemantic は query の意味検索の条件で kyous から近いものを選び、結果を semantic_search.ReportOf で読めるようにする。
 // しきい値は query.SemanticMinScore、無ければ利用者の設定、それも無ければ semantic_search.DefaultMinScore。
+// 起点の記録に似たものを探すときは、近さの出方が違うので利用者の設定を使わず、DefaultSimilarMinScore にする。
 //
 // Web の検索（FindKyous の最後）と MCP の検索（create_apps などで絞った後）が、どちらもこれを使う。
 func SearchBySemantic(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, repositories *reps.GkillRepositories, query *find.FindQuery, kyous iter.Seq[*reps.Kyou]) (*semantic_search.Result, error) {
 	options := semantic_search.Options{
-		MinScore: semantic_search.DefaultMinScore, ImageMinScore: semantic_search.DefaultImageMinScore, ClusterIDs: query.SemanticClusterIDs, ClustersAnd: query.SemanticClustersAnd,
+		MinScore: semantic_search.DefaultMinScore, ImageMinScore: semantic_search.DefaultImageMinScore,
 	}
 	if query.HasSemanticText() {
 		options.Text = strings.TrimSpace(*query.SemanticText)
+	}
+	if query.SimilarKyouID != nil {
+		options.SimilarKyouID = query.SimilarKyouID
+		options.MinScore, options.ImageMinScore = semantic_search.DefaultSimilarMinScore, semantic_search.DefaultSimilarImageMinScore
+		origin, err := findSimilarOrigin(ctx, userID, device, gkillDAOManager, *query.SimilarKyouID)
+		if err != nil {
+			return nil, err
+		}
+		options.SimilarKyou = origin
 	}
 	if query.SemanticTargets != nil {
 		options.Targets = []semantic_search.Target{}
@@ -154,7 +164,7 @@ func SearchBySemantic(ctx context.Context, userID string, device string, gkillDA
 	}
 	if query.SemanticMinScore != nil {
 		options.MinScore = *query.SemanticMinScore
-	} else {
+	} else if options.SimilarKyouID == nil {
 		config, err := gkillDAOManager.ConfigDAOs.ApplicationConfigDAO.GetApplicationConfig(ctx, userID, device)
 		if err != nil {
 			return nil, fmt.Errorf("error at get application config for semantic search: %w", err)
@@ -175,4 +185,29 @@ func SearchBySemantic(ctx context.Context, userID string, device string, gkillDA
 	}
 	semantic_search.Report(ctx, result)
 	return result, nil
+}
+
+// findSimilarOrigin は、似た記録を探すときの起点の記録を返す。見つからなければ nil。
+//
+// 期間やタグなど、探す側の条件は掛けない（今年の記録を起点に、10年前の記録を探せるように）。
+// 探すのは利用者自身の保管場所だけなので、ほかの利用者の記録は「見つからない」になる。
+func findSimilarOrigin(ctx context.Context, userID string, device string, gkillDAOManager *dao.GkillDAOManager, id string) (*reps.Kyou, error) {
+	if id == "" || !semantic_search.IsEnabled() {
+		return nil, nil
+	}
+	query := &find.FindQuery{IDs: []string{id}, OnlyLatestData: true, IncludeCreateMi: true}
+	// 警告は本体の検索が出すので、ここでは集めない（同じ警告が2回出る）
+	kyous, gkillErrors, err := (&FindFilter{}).FindKyous(reps.WithFindWarnings(ctx), userID, device, gkillDAOManager, query)
+	if err != nil {
+		return nil, fmt.Errorf("error at find the record to search similar records of: %w", err)
+	}
+	if len(gkillErrors) != 0 {
+		return nil, fmt.Errorf("error at find the record to search similar records of: %s", gkillErrors[0].ErrorMessage)
+	}
+	for i := range kyous {
+		if kyous[i].ID == id {
+			return &kyous[i], nil
+		}
+	}
+	return nil, nil
 }

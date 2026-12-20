@@ -1,10 +1,11 @@
-import { nextTick, ref, type Ref } from 'vue'
+import { computed, nextTick, ref, type Ref } from 'vue'
 import { i18n } from '@/i18n'
 import type PredicateGroupType from '@/classes/dnote/predicate-group-type'
 import type Predicate from '@/classes/dnote/predicate'
 import type AddRyuuItemViewEmits from '@/pages/views/add-ryuu-item-view-emits'
 import type AddRyuuItemViewProps from '@/pages/views/add-ryuu-item-view-props'
 import RelatedKyouQuery from '@/classes/dnote/related-kyou-query'
+import { is_similar_search_usable } from '@/classes/semantic-text-fallback'
 import { RelatedTimeMatchType } from '@/classes/dnote/related-time-match-type'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { build_dnote_predicate_from_json } from '@/classes/dnote/serialize/register-dictionary'
@@ -28,11 +29,18 @@ export function useAddRyuuItemView(options: {
     const find_duration_hour = ref(1)
     const is_use_custom_find_kyou_query = ref(false)
 
-    const related_time_match_types = ref([
+    const related_time_match_types = computed(() => [
         { label: i18n.global.t('RYUU_RELATED_NEAR'), value: RelatedTimeMatchType.near_related_time },
         { label: i18n.global.t('RYUU_RELATED_NEAR_BEFORE'), value: RelatedTimeMatchType.near_related_time_before },
         { label: i18n.global.t('RYUU_RELATED_NEAR_AFTER'), value: RelatedTimeMatchType.near_related_time_after },
+        // 探せない環境でも、選んであるときは出す（出さないと、保存した値がそのまま見えてしまう）
+        ...(is_similar_search_usable(props.application_config) || related_time_match_type.value === RelatedTimeMatchType.similar_to_target
+            ? [{ label: i18n.global.t('RYUU_RELATED_SIMILAR'), value: RelatedTimeMatchType.similar_to_target }]
+            : []),
     ])
+    // 似た記録は時刻で絞らないので、時間の幅を聞かない（期間を絞りたいときは、検索条件のほうで指定する）
+    const is_show_find_duration_hour = computed(() =>
+        is_use_custom_find_kyou_query.value && related_time_match_type.value !== RelatedTimeMatchType.similar_to_target)
 
     const root_predicate = ref<PredicateGroupType>({
         logic: 'AND',
@@ -113,6 +121,7 @@ export function useAddRyuuItemView(options: {
         find_duration_hour,
         is_use_custom_find_kyou_query,
         related_time_match_types,
+        is_show_find_duration_hour,
         root_predicate,
 
         // Methods used in template

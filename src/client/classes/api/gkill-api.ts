@@ -49,8 +49,6 @@ import type { GetKyouRequest } from "./req_res/get-kyou-request"
 import { GetKyouResponse } from "./req_res/get-kyou-response"
 import type { GetKyousRequest } from "./req_res/get-kyous-request"
 import { GetKyousResponse } from "./req_res/get-kyous-response"
-import type { GetSemanticClustersRequest } from './req_res/get-semantic-clusters-request'
-import { GetSemanticClustersResponse } from './req_res/get-semantic-clusters-response'
 import type { GetSemanticStatusRequest } from './req_res/get-semantic-status-request'
 import { GetSemanticStatusResponse } from './req_res/get-semantic-status-response'
 import { GetKyousMCPRequest } from "./req_res/get-kyous-mcp-request"
@@ -304,7 +302,6 @@ export class GkillAPI {
         update_mirekyou_address: string
         get_kyous_address: string
         get_kyous_mcp_address: string
-        get_semantic_clusters_address: string
         get_semantic_status_address: string
         get_kyou_address: string
         get_kmemo_address: string
@@ -407,7 +404,6 @@ export class GkillAPI {
         update_mirekyou_method: string
         get_kyous_method: string
         get_kyous_mcp_method: string
-        get_semantic_clusters_method: string
         get_semantic_status_method: string
         get_kyou_method: string
         get_kmemo_method: string
@@ -511,7 +507,6 @@ export class GkillAPI {
                 this.update_mirekyou_address = "/api/update_mirekyou"
                 this.get_kyous_address = "/api/get_kyous"
                 this.get_kyous_mcp_address = "/api/get_kyous_mcp"
-                this.get_semantic_clusters_address = "/api/get_semantic_clusters"
                 this.get_semantic_status_address = "/api/get_semantic_status"
                 this.get_kyou_address = "/api/get_kyou"
                 this.get_kmemo_address = "/api/get_kmemo"
@@ -612,7 +607,6 @@ export class GkillAPI {
                 this.update_mirekyou_method = "POST"
                 this.get_kyous_method = "POST"
                 this.get_kyous_mcp_method = "POST"
-                this.get_semantic_clusters_method = "POST"
                 this.get_semantic_status_method = "POST"
                 this.get_kyou_method = "POST"
                 this.get_kmemo_method = "POST"
@@ -1195,25 +1189,6 @@ export class GkillAPI {
                 // 数十万件を1タスクで実体化するとメインスレッドが数秒止まるので、
                 // チャンクごとにyieldしながら変換する。検索が中断されたらチャンク境界で抜ける
                 await hydrate_all_chunked(response.kyous, () => new Kyou(), { signal: req.abort_controller?.signal })
-                return response
-        }
-
-        /** 意味の近い記録のまとまり（概念）の一覧。件数・語・例は req.query に合う記録だけから作られる */
-        async get_semantic_clusters(req: GetSemanticClustersRequest): Promise<GetSemanticClustersResponse> {
-                const res = await this.gkill_fetch(this.get_semantic_clusters_address, {
-                        'method': this.get_semantic_clusters_method,
-                        headers: {
-                                'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify(req),
-                        signal: req.abort_controller?.signal,
-                })
-                const json = await res.json()
-                const response = Object.assign(new GetSemanticClustersResponse(), json) as GetSemanticClustersResponse
-                response.messages = json.messages ?? []
-                response.errors = json.errors ?? []
-                response.clusters = json.clusters ?? []
-                this.check_auth(response)
                 return response
         }
 
@@ -3944,7 +3919,6 @@ export interface ExportedKyouColumn {
         query: FindKyouQuery
         kyous: Array<Kyou>
         semantic_scores: Record<string, number>
-        semantic_center_distances?: Record<string, number>
 }
 
 /**
@@ -4058,7 +4032,6 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                         ? this.narrow_column_kyous(column, req.query)
                         : column.kyous
                 res.semantic_scores = column.semantic_scores
-                res.semantic_center_distances = column.semantic_center_distances
                 return res
         }
 

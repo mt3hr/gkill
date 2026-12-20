@@ -6,6 +6,11 @@
             :class="ui.isTransparent.value ? 'is-transparent' : ''">
             <div class="gkill-floating-dialog__header pa-0 ma-0" @mousedown="ui.onHeaderPointerDown"
                 @touchstart="ui.onHeaderPointerDown">
+                <v-btn v-if="can_go_back" size="small" class="rounded-sm mx-auto kyou_list_view_dialog_back" icon
+                    :aria-label="i18n.global.t('BACK_TITLE')" @click.prevent="go_back?.()" hide-details :color="'primary'"
+                    variant="flat">
+                    <v-icon>mdi-arrow-left</v-icon>
+                </v-btn>
                 <div class="gkill-floating-dialog__title"></div>
                 <div class="gkill-floating-dialog__spacer"></div>
                 <v-checkbox v-model="ui.isTransparent.value" color="white" size="small" variant="flat"
@@ -22,13 +27,13 @@
                     ref="list_card_ref">
                     <KyouListView :kyou_height="180" :width="view_width" :list_height="view_height"
                         :application_config="application_config" :gkill_api="gkill_api" :matched_kyous="model_value!"
-                        :query="new FindKyouQuery()" :is_focused_list="true"
+                        :query="list_query" :semantic_locations="semantic_locations" :is_focused_list="true"
                         :closable="false" :enable_context_menu="enable_context_menu" :enable_dialog="enable_dialog"
                         :is_readonly_mi_check="true" :show_checkbox="true" :show_footer="false"
                         :is_show_doc_image_toggle_button="true" :is_show_arrow_button="true" :show_content_only="false"
                         :show_timeis_playing_end_button="false" :show_rep_name="show_rep_name"
                         :force_show_latest_kyou_info="force_show_latest_kyou_info"
-                        ref="kyou_list_views" v-on="crudRelayHandlers" />
+                        ref="kyou_list_view" @scroll_list="(top: number) => emits('scroll_list', top)" v-on="crudRelayHandlers" />
                 </v-card>
                 <!-- App.vue の .gkill-floating-dialog__body .v-card が flex: 1 1 auto を与えるので、
                      flex-shrink だけ潰すと grow が残り、件数表示がKyouListViewと領域を半分ずつ分け合ってしまう。
@@ -37,6 +42,9 @@
                     <v-row no-gutters>
                         <v-col v-if="model_value && model_value.length" cols="auto" class="py-3">
                             {{ model_value.length }}{{ i18n.global.t("N_COUNT_ITEMS_TITLE") }}
+                        </v-col>
+                        <v-col v-else-if="empty_message" cols="auto" class="py-3 text-grey">
+                            {{ empty_message }}
                         </v-col>
                         <v-spacer />
                     </v-row>
@@ -57,10 +65,9 @@
 <script setup lang="ts">
 import KyouListView from '../views/kyou-list-view.vue';
 import RykvDialogHost from '../views/rykv-dialog-host.vue';
-import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query';
 import type { Kyou } from '@/classes/datas/kyou';
 import type { KyouListViewDialogProps } from './kyou-list-view-dialog-props';
-import type { KyouListViewEmits } from '../views/kyou-list-view-emits';
+import type { KyouListViewDialogEmits } from './kyou-list-view-dialog-emits';
 import { useKyouListViewDialog } from '@/classes/use-kyou-list-view-dialog';
 import { i18n } from '@/i18n'
 
@@ -70,10 +77,10 @@ import { i18n } from '@/i18n'
 defineOptions({ inheritAttrs: false })
 const props = defineProps<KyouListViewDialogProps>()
 const model_value = defineModel<Array<Kyou>>()
-const emits = defineEmits<KyouListViewEmits>()
-const { is_show_dialog, opened_dialogs, show, hide, crudRelayHandlers, dialogHostHandlers, ui, list_card_ref, view_width, view_height } = useKyouListViewDialog({ props, emits, model_value })
+const emits = defineEmits<KyouListViewDialogEmits>()
+const { is_show_dialog, list_query, opened_dialogs, show, hide, crudRelayHandlers, dialogHostHandlers, ui, list_card_ref, kyou_list_view, view_width, view_height } = useKyouListViewDialog({ props, emits, model_value })
 
-defineExpose({ show, hide })
+defineExpose({ show, hide, kyou_list_view })
 </script>
 
 <style scoped lang="css">

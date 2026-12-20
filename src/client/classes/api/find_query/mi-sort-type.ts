@@ -12,4 +12,5 @@ export enum MiSortType {
 
 }
 
-
+/** 並び順の欄を触っていないときの値 */
+export const default_mi_sort_type = MiSortType.estimate_start_time

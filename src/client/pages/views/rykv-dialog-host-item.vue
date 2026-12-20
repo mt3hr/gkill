@@ -136,6 +136,9 @@
     :enable_dialog="enable_dialog"
     v-on="dialog_events"
   />
+  <SimilarKyousDialog v-else-if="item.kind === 'similar_kyous'" ref="dialog" :application_config="application_config"
+    :gkill_api="gkill_api" :highlight_targets="[]" :kyou="item.kyou"
+    :enable_context_menu="enable_context_menu" :enable_dialog="enable_dialog" v-on="dialog_events" />
 </template>
 
 <script setup lang="ts">
@@ -165,6 +168,7 @@ import EditURLogDialog from '../dialogs/edit-ur-log-dialog.vue'
 import KyouDialog from '../dialogs/kyou-dialog.vue'
 import KyouHistoriesDialog from '../dialogs/kyou-histories-dialog.vue'
 import NotificationHistoriesDialog from '../dialogs/notification-histories-dialog.vue'
+import SimilarKyousDialog from '../dialogs/similar-kyous-dialog.vue'
 import TagHistoriesDialog from '../dialogs/tag-histories-dialog.vue'
 import TextHistoriesDialog from '../dialogs/text-histories-dialog.vue'
 import type { OpenedRykvDialog } from './rykv-dialog-kind'

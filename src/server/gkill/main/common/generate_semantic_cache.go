@@ -4,7 +4,7 @@ package common
 //
 // gkill_server generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes N] [--kinds ...]
 //
-// 意味検索用のデータ（記録の文・ファイルの中身・画像のベクトルと、概念）を作る。
+// 意味検索用のデータ（記録の文・ファイルの中身・画像のベクトル）を作る。
 //   - 起動中のサーバの HTTP クライアント。まだ作っていない文を受け取り、このプロセスで計算して返す。
 //     キャッシュに書くのはサーバだけ（書き手が2つになると、壊さずに書く仕組みが要る）
 //   - 計算は重いので、サーバの中ではしない。途中で止めても、次は続きから作る
@@ -51,7 +51,6 @@ var (
 	semanticCacheMaxMinutes    int
 	semanticCacheKinds         []string
 	semanticCacheRetryFailed   bool
-	semanticCacheRebuild       bool
 )
 
 // semanticCacheKindText は、--kinds で記録の文を表す語。残りは semantic_search.FileKind の値。
@@ -62,17 +61,16 @@ var semanticCacheKindNames = []string{semanticCacheKindText, string(semantic_sea
 // GenerateSemanticCacheCmd は `gkill_server generate_semantic_cache`。
 var GenerateSemanticCacheCmd = &cobra.Command{
 	Use:   "generate_semantic_cache",
-	Short: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--rebuild_concepts]`,
-	Long: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed] [--rebuild_concepts]
+	Short: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed]`,
+	Long: `generate_semantic_cache <all|user_id...> [--rules_file <path>] [--max_minutes <n>] [--kinds <text,document,image,audio>] [--retry_failed]
 
 意味検索用のデータ（記録の文・ファイルの中身・画像）を作る。起動中の gkill に接続し、まだ作っていないものだけを計算する。
-途中で止めても、次に動かしたときに続きから作る。最後に、意味の近い記録をまとめた「概念」を作る。
+途中で止めても、次に動かしたときに続きから作る。
 
 作る順は、記録の文 → 最近30日の文書 → 最近30日の画像 → それより前の文書 → それより前の画像 → 録音（1つの種類が多ければ、15分ごとに次の種類へ移る）。
 画像と録音は、画像用のモデル（gkill_server install_tools semantic_image）が入っているときだけ作る。
 --kinds で作る種類を選べる（text = 記録の文、document = PDF・Office・ZIP などの中身、image = 画像と動画、audio = 録音）。
 --retry_failed は、前に開けなかったファイルをもう一度調べる。
---rebuild_concepts は、あまり変わっていなくても概念を作り直す。
 
 --rules_file には add_tag と同じ形のルール（{"query": {<FindKyouQuery JSON>}} かその配列。tag は書いても使わない）を渡すと、
 その検索条件に一致する記録についてだけ作る。省略すると全部の記録が対象になる。
@@ -95,7 +93,6 @@ func init() {
 	GenerateSemanticCacheCmd.Flags().StringArrayVar(&semanticCacheRulesFileArgs, "rules_file", nil, "path to a JSON file holding search conditions (same form as add_tag); only matching records are prepared (repeatable)")
 	GenerateSemanticCacheCmd.Flags().StringSliceVar(&semanticCacheKinds, "kinds", nil, "what to prepare: text, document, image, audio (comma separated; default: all)")
 	GenerateSemanticCacheCmd.Flags().BoolVar(&semanticCacheRetryFailed, "retry_failed", false, "look again into files that could not be read before")
-	GenerateSemanticCacheCmd.Flags().BoolVar(&semanticCacheRebuild, "rebuild_concepts", false, "rebuild the concepts even when little has changed")
 	GenerateSemanticCacheCmd.Flags().IntVar(&semanticCacheMaxMinutes, "max_minutes", 0, "stop after this many minutes; the next run continues from there (0 = no limit)")
 }
 
@@ -182,10 +179,9 @@ func runGenerateSemanticCache(ctx context.Context, out io.Writer, args []string)
 			userID:         userID,
 			kinds:          semanticCacheKinds,
 			files: &semanticFileGenerator{
-				imageModelVersion: imageModel.Version, embedImage: images.embed, embedText: images.embedText, limits: content_extractor.DefaultLimits(),
+				imageModelVersion: imageModel.Version, embedImage: images.embed, limits: content_extractor.DefaultLimits(),
 				retryFailed: semanticCacheRetryFailed, stageTime: semanticFileStageTime, done: map[string]struct{}{},
 			},
-			rebuildClusters: semanticCacheRebuild,
 		}
 		err = generator.run(ctx, rules)
 		cleanupSession()
@@ -258,11 +254,8 @@ type semanticCacheGenerator struct {
 	userID         string
 	// kinds は作る種類（semanticCacheKindNames）。空なら全部
 	kinds []string
-	// files が nil なら、ファイルと概念は作らない
-	files           *semanticFileGenerator
-	rebuildClusters bool
-	// isBridge は、記録の文ではなく、画像を文の概念へ入れるための文を作っているか
-	isBridge bool
+	// files が nil なら、ファイルは作らない
+	files *semanticFileGenerator
 
 	startedAt     time.Time
 	lastProgress  time.Time
@@ -297,10 +290,6 @@ func (g *semanticCacheGenerator) run(ctx context.Context, rules []addTagRule) er
 	for _, query := range queries {
 		remaining, err := g.runAll(ctx, query)
 		if errors.Is(err, errSemanticTimeLimit) {
-			// 毎日のタスクは時間を区切って動かすので、途中でも、できたところまでの概念を作っておく
-			if err := g.buildClustersIfNeeded(ctx); err != nil {
-				return err
-			}
 			fmt.Fprintf(g.out, cli_lang.Text("%s: 時間になったので止めました。作った文 %d 件、残り %d 件（次は続きから作ります）\n", "%s: stopped at the time limit. prepared %d texts, %d left (the next run continues from here)\n"),
 				g.userID, g.computedCount, remaining)
 			g.printFileSummary()
@@ -314,36 +303,9 @@ func (g *semanticCacheGenerator) run(ctx context.Context, rules []addTagRule) er
 			return err
 		}
 	}
-	if err := g.buildClustersIfNeeded(ctx); err != nil {
-		return err
-	}
 	fmt.Fprintf(g.out, cli_lang.Text("%s: 終わりました。作った文 %d 件、かかった時間 %s\n", "%s: done. prepared %d texts in %s\n"),
 		g.userID, g.computedCount, time.Since(g.startedAt).Round(time.Second))
 	g.printFileSummary()
-	return nil
-}
-
-func (g *semanticCacheGenerator) buildClustersIfNeeded(ctx context.Context) error {
-	if g.files == nil {
-		return nil
-	}
-	// 画像は、文の概念ごとの代表の文と比べて入れる。代表の文は概念を作るまで決まらないので、作った後で計算して、もう一度頼む
-	build := func() error {
-		if err := g.buildClusters(ctx); err != nil && !errors.Is(err, errSemanticDisabled) {
-			return fmt.Errorf("error at build concepts: %w", err)
-		}
-		return nil
-	}
-	if err := build(); err != nil {
-		return err
-	}
-	isComputed, err := g.bridgeClusters(ctx)
-	if err != nil && !errors.Is(err, errSemanticDisabled) {
-		return fmt.Errorf("error at put images into text concepts: %w", err)
-	}
-	if isComputed {
-		return build()
-	}
 	return nil
 }
 
@@ -356,7 +318,7 @@ func (g *semanticCacheGenerator) printFileSummary() {
 
 // runAll は1つの検索条件（nil は全部の記録）について、文とファイルの中身を作る。時間切れなら、残りの文の件数と errSemanticTimeLimit を返す。
 func (g *semanticCacheGenerator) runAll(ctx context.Context, query *find.FindQuery) (int, error) {
-	for isFirst := true; ; isFirst = false {
+	for {
 		if len(g.kinds) == 0 || slices.Contains(g.kinds, semanticCacheKindText) {
 			if remaining, err := g.runQuery(ctx, query); err != nil {
 				return remaining, err
@@ -365,12 +327,6 @@ func (g *semanticCacheGenerator) runAll(ctx context.Context, query *find.FindQue
 		isMore, err := g.runFiles(ctx, query)
 		if err != nil || !isMore {
 			return 0, err
-		}
-		if isFirst {
-			// 画像が終わるまでには何日もかかりうるので、概念は文ができたところで一度作っておく
-			if err := g.buildClustersIfNeeded(ctx); err != nil {
-				return 0, err
-			}
 		}
 	}
 }
@@ -409,10 +365,7 @@ func (g *semanticCacheGenerator) runQuery(ctx context.Context, query *find.FindQ
 			}
 			return 0, nil
 		}
-		switch {
-		case isFirst && g.isBridge:
-			fmt.Fprintf(g.out, cli_lang.Text("%s: 画像を概念へ入れるために計算する文 %d 件\n", "%s: %d texts to compute for putting images into the concepts\n"), g.userID, response.TotalCount)
-		case isFirst:
+		if isFirst {
 			fmt.Fprintf(g.out, cli_lang.Text("%s: 未作成の文 %d 件\n", "%s: %d texts to prepare\n"), g.userID, response.TotalCount)
 		}
 		computed, err := g.computeAndSend(ctx, texts, response.TotalCount, sent)

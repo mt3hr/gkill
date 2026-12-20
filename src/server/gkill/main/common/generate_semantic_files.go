@@ -1,6 +1,6 @@
 package common
 
-// generate_semantic_cache のうち、ファイルの中身（PDF・Office・ZIP など）と、画像・動画、概念（意味の近い記録のまとまり）を
+// generate_semantic_cache のうち、ファイルの中身（PDF・Office・ZIP など）と、画像・動画を
 // 作る部分。文だけの部分は generate_semantic_cache.go。
 //
 // 作る順は「記録の文 → 最近の文書 → 最近の画像 → 昔の文書 → 昔の画像 → 録音」。画像は1枚に数秒かかり、全部が終わるまで
@@ -59,16 +59,9 @@ type imageEmbedder struct {
 	model   external_tools.SemanticImageModel
 	threads int
 	engine  *semantic_engine.Engine
-	// isTextOnly は、画像の部品を読まずに起動したか
-	isTextOnly bool
 }
 
 func (e *imageEmbedder) embed(ctx context.Context, content []byte, isAudio bool) ([]float32, error) {
-	if e.isTextOnly {
-		if err := e.Close(); err != nil {
-			return nil, err
-		}
-	}
 	if e.engine == nil {
 		engine, err := semantic_engine.Start(ctx, e.model.EngineConfig(e.threads, true))
 		if err != nil {
@@ -88,24 +81,12 @@ func (e *imageEmbedder) embed(ctx context.Context, content []byte, isAudio bool)
 	return vector, err
 }
 
-// embedText は、画像を文の概念へ入れるための、文のベクトルを計算する。画像の部品は要らないので、まだ起動していなければ読まない。
-func (e *imageEmbedder) embedText(ctx context.Context, text string) ([]float32, error) {
-	if e.engine == nil {
-		engine, err := semantic_engine.Start(ctx, e.model.EngineConfig(e.threads, false))
-		if err != nil {
-			return nil, err
-		}
-		e.engine, e.isTextOnly = engine, true
-	}
-	return e.engine.EmbedDocument(ctx, text)
-}
-
 func (e *imageEmbedder) Close() error {
 	if e.engine == nil {
 		return nil
 	}
 	engine := e.engine
-	e.engine, e.isTextOnly = nil, false
+	e.engine = nil
 	return engine.Close()
 }
 
@@ -114,10 +95,8 @@ type semanticFileGenerator struct {
 	// imageModelVersion が空なら、画像と音声は作らない
 	imageModelVersion string
 	embedImage        func(ctx context.Context, content []byte, isAudio bool) ([]float32, error)
-	// embedText は、文の概念の代表を画像用のモデルで計算する。nil なら計算しない
-	embedText   func(ctx context.Context, text string) ([]float32, error)
-	limits      content_extractor.Limits
-	retryFailed bool
+	limits            content_extractor.Limits
+	retryFailed       bool
 	// stageTime は semanticFileStageTime。nextStage は、次に作る種類（semanticFileStages の番号）
 	stageTime time.Duration
 	nextStage int
@@ -391,52 +370,4 @@ func (g *semanticCacheGenerator) sendFiles(ctx context.Context, files []req_res.
 		return nil, err
 	}
 	return response.MissingKeys, semanticResponseError(path, response.Errors)
-}
-
-// buildClusters は、概念を作る（前に作ってからあまり変わっていなければ、サーバは何もしない）。
-func (g *semanticCacheGenerator) buildClusters(ctx context.Context) error {
-	const path = "/api/build_semantic_clusters"
-	g.extendSession(ctx)
-	response := &req_res.BuildSemanticClustersResponse{}
-	if err := g.client.post(ctx, path, &req_res.BuildSemanticClustersRequest{SessionID: g.client.SessionID, LocaleName: addTagLocaleName, Force: g.rebuildClusters}, response); err != nil {
-		return err
-	}
-	if err := semanticResponseError(path, response.Errors); err != nil {
-		return err
-	}
-	g.rebuildClusters = false // 1回の実行で作り直すのは1回だけ
-	if response.IsBuilt {
-		fmt.Fprintf(g.out, cli_lang.Text("%s: 概念を作りました。文 %d 件と画像 %d 件を、大きく %d 個（細かいものも入れて %d 個）に分けました\n", "%s: concepts built: %d texts and %d images in %d main concepts (%d including the smaller ones)\n"),
-			g.userID, response.TextCount, response.ImageCount, response.TopCount, response.ClusterCount)
-	}
-	return nil
-}
-
-// bridgeTime は、--max_minutes に達した後でも、画像を文の概念へ入れるための計算に使ってよい時間。
-// 画像は何日もかかりうるので、残り時間を待つと、いつまでもつながらない。
-const bridgeTime = 5 * time.Minute
-
-// bridgeClusters は、文の概念の代表の文を画像用のモデルで計算して、画像を文の概念へ入れられるようにする。新しく計算したかを返す。
-func (g *semanticCacheGenerator) bridgeClusters(ctx context.Context) (bool, error) {
-	if g.files.imageModelVersion == "" || g.files.embedText == nil {
-		return false, nil
-	}
-	bridge := *g
-	bridge.modelVersion = semantic_search.BridgeModelVersion(g.files.imageModelVersion)
-	bridge.embed, bridge.workers, bridge.files = g.files.embedText, 1, nil
-	bridge.startedAt, bridge.computedCount, bridge.isBridge = time.Now(), 0, true
-	if until := time.Now().Add(bridgeTime); !g.deadline.IsZero() && g.deadline.Before(until) {
-		bridge.deadline = until
-	}
-	_, err := bridge.runQuery(ctx, nil)
-	if err == nil || errors.Is(err, errSemanticTimeLimit) {
-		return bridge.computedCount != 0, nil // 残りは次に作る
-	}
-	if ctx.Err() != nil || errors.Is(err, errSemanticDisabled) {
-		return false, err
-	}
-	// 画像を文の概念へ入れられないだけで、検索も概念の一覧も使える。ここまでに作ったものを失敗にしない
-	slog.Log(ctx, gkill_log.Warn, "error at put images into text concepts", "error", fmt.Sprintf("%q", err))
-	fmt.Fprintf(g.out, cli_lang.Text("%s: 画像を文の概念へ入れられませんでした（次に作るときにもう一度試します）: %v\n", "%s: could not put images into the concepts (the next run tries again): %v\n"), g.userID, err)
-	return bridge.computedCount != 0, nil
 }

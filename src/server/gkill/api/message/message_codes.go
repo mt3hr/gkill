@@ -110,8 +110,12 @@ const (
 	FindKyousSemanticUnavailableWarningMessage = "MSG000100"
 	// FindKyousSemanticDisabledWarningMessage は、意味検索を使わない設定なので探さなかったことの警告です。
 	FindKyousSemanticDisabledWarningMessage = "MSG000101"
-	// SemanticOperationSuccessMessage は、意味検索の概念・関連する記録・ファイルの API が成功したときのものです。
+	// SemanticOperationSuccessMessage は、意味検索の様子・関連する記録・ファイルの API が成功したときのものです。
 	SemanticOperationSuccessMessage = "MSG000102"
-	// FindKyousSemanticClusterUnavailableWarningMessage は、選んだ概念が作り直されて無くなった（か、まだ作られていない）ので探せなかったことの警告です。
-	FindKyousSemanticClusterUnavailableWarningMessage = "MSG000103"
+	// FindKyousSimilarKyouNotFoundWarningMessage は、似た記録を探す元の記録が見つからないので探せなかったことの警告です。
+	FindKyousSimilarKyouNotFoundWarningMessage = "MSG000103"
+	// FindKyousSimilarKyouNotIndexedWarningMessage は、元の記録の意味検索用のデータがまだ無いので探せなかったことの警告です。
+	FindKyousSimilarKyouNotIndexedWarningMessage = "MSG000104"
+	// FindKyousSimilarKyouNotSearchableWarningMessage は、元の記録に比べられる文や画像が無いので探せなかったことの警告です。
+	FindKyousSimilarKyouNotSearchableWarningMessage = "MSG000105"
 )

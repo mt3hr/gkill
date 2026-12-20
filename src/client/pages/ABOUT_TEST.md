@@ -2,7 +2,7 @@
 
 ## 概要
 
-ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル281テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
+ページ・ビュー・ダイアログのテスト。Playwright による E2E テスト（14ルート全網羅 + CRUD/設定/回帰テスト、56 specファイル285テスト宣言）、Vue Composable のユニットテスト、ルーターのテストで構成される。
 
 ## E2E の書き方の規約
 
@@ -75,7 +75,7 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 
 ## テストファイル一覧
 
-### E2E テスト（56 specファイル, 281テスト宣言）
+### E2E テスト（56 specファイル, 285テスト宣言）
 
 #### ページ表示・ナビゲーション系（16ファイル）
 
@@ -141,14 +141,14 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/e2e/kftl-multi-dialog.spec.ts` | メモ帳ウィンドウを複数枚開く。タブの一覧と中身は共有シングルトン、「いま映しているタブ」だけがウィンドウごと |
 | `src/client/__tests__/e2e/dialog-autofocus.spec.ts` | ダイアログを開いたら最初のテキスト入力欄にカーソルが載ること（選び方の判定そのものは `unit/classes/dialog-autofocus.test.ts`） |
 | `src/client/__tests__/e2e/sample-data-smoke.spec.ts` | 配布サンプルデータの起動スモーク。run-e2e.mjs がサンプルデータのコピーを home にした gkill_server を別ポートで起動し（URL は `GKILL_E2E_SAMPLE_URL`）、embed 配信のフロントエンドを開いただけで（入力なしで）`gkill_sample_data` として自動ログインされ（同じ PC からの自動ログイン。ADR-0715）、rykv に記録が出ること |
-| `src/client/__tests__/e2e/semantic-search.spec.ts` | 意味検索（ADR-0118）の画面から作成コマンドまでのつながり。モデルの無い本体の環境では「意味」が出ず And / Or の2択だけなこと（「意味」の列が残っていても同じで、同じ文のワード検索になる）、サンプル用のサーバ（run-e2e.mjs が `GKILL_E2E_SAMPLE_HOME` に試験用の小さなモデルを置く）では3択になり、作る前は未作成の件数が出て0件、`generate_semantic_cache` の後は記録が日時順で出て、期間の条件が先に効くこと、And へ戻すとワード検索に戻ること、mi でも同じこと。「概念」は、分類を作る前は項目ごと出ず、作った後は木から選ぶとその記録だけになり、期間を変えても木の形は変わらず、And / Or を切り替えられること（ADR-0124）。**モデルの重みは乱数なので「近い記録が出ること」は見ない** |
+| `src/client/__tests__/e2e/semantic-search.spec.ts` | 意味検索（ADR-0118）の画面から作成コマンドまでのつながり。モデルの無い本体の環境では「意味」が出ず And / Or の2択だけなこと（「意味」の列が残っていても同じで、同じ文のワード検索になる）、サンプル用のサーバ（run-e2e.mjs が `GKILL_E2E_SAMPLE_HOME` に試験用の小さなモデルを置く）では3択になり、作る前は未作成の件数が出て0件、`generate_semantic_cache` の後は記録が出て、期間の条件が先に効くこと、And へ戻すとワード検索に戻ること、mi でも同じこと。「類似」に URL を貼って探せ、無い ID では0件になること、右クリックの「類似検索」が、ライフログビューでは右端の列、タスクと単独の記録の画面ではダイアログで開き、見つかった記録からもう一度探せること（PC とスマートフォンの幅）、意味・類似の列が自動で近い順になること（ADR-0128）、関連情報の「内容が似ている」が選んだ記録を起点にすること（ADR-0126）。**モデルの重みは乱数なので「近い記録が出ること」は見ない** |
 | `src/client/__tests__/e2e/search-logic-toggle.spec.ts` | And / Or の切り替え（rykv のキーワード・タグ・状況のワード・状況タグ、mi のキーワード・タグ）。選んだほうが検索条件に入って送られること、同じほうをもう一度押しても外れないこと |
 | `src/client/__tests__/e2e/stored-query-keywords.spec.ts` | 保存した検索条件のワードが効くこと（ADR-0119）。ダッシュボードのタスクと集計の両方に入ること、ワードで絞った一覧を共有すると、ログインしていない相手にも同じ範囲だけが出ること |
 | `src/client/__tests__/e2e/skills.spec.ts` | スキル（ADR-0634）の画面の一巡: 設定 → スキル → zip をアップロード（確認 → 適用）→ 一覧 → 表示 → ダウンロード → 同じ名前で上げ直すと「変わる・消える」が確認に出る → md 単体を上げると `SKILL.md` だけ差し替わり付属ファイルが残る → 削除。zip はテストの中で組み立てる（バイナリのフィクスチャをコミットしない） |
 | `src/client/__tests__/e2e/plugin-config.spec.ts` | プラグイン設定の導線（ADR-0714）: 管理者は設定 → サーバ設定 → アカウント管理 → 行の「プラグイン設定」で5枚目のダイアログまで開いて「プラグインはまだありません」が出ること、一般利用者には設定画面に「サーバ設定」ボタンが出ないこと |
 | `src/client/__tests__/e2e/user-content-sandbox.spec.ts` | 取り込んだ HTML ファイルを `/files/` で開くと、中のスクリプトは動くが `document.cookie` と `localStorage` は例外になること（ADR-0711。CSP は `sandbox allow-scripts allow-downloads allow-modals` で `allow-same-origin` 無し）。合成の HTML を `/api/upload_files` で `Files` rep へ上げて開く。拡張子ごとのヘッダの値は Go の `handle_file_serve_test.go` / `handle_zip_cache_file_serve_test.go` が固定する |
 
-### Composable ユニットテスト（85ファイル）
+### Composable ユニットテスト（86ファイル）
 
 | ファイル | テスト内容 |
 |---------|-----------|
@@ -230,9 +230,10 @@ CI も `npx eslint --max-warnings 0` で回すので、警告のまま溜める�
 | `src/client/__tests__/unit/composables/ryuu-item-view.test.ts` | 流の1項目（中継束の override。手書きで3件だけ並べていた頃は残り15件を落としていた）。項目に設定したワードと状況を語へ分けて送り、「Titleが同じ」の条件を上書きしないこと（ADR-0119） |
 | `src/client/__tests__/unit/composables/ryuu-view-apply.test.ts` | 流の定義編集（`apply()` は編集結果を親へ渡すだけにする） |
 | `src/client/__tests__/unit/composables/server-config-view.test.ts` | サーバ設定画面（props の ServerConfig を複製してから編集する） |
-| `src/client/__tests__/unit/composables/semantic-cluster-query.test.ts` | サイドバーの「概念」（ADR-0124）。木は絞り込みを外した条件で、件数は列の条件で引くこと、木を先に出して件数を後から入れること、チェックと条件の変換、And / Or、使えない環境で項目ごと出さないこと |
 | `src/client/__tests__/unit/composables/semantic-status-view.test.ts` | 「意味検索の状態」。ボタンを押したときだけ取得すること、表示する値 |
 | `src/client/__tests__/unit/composables/sidebar-child-query-sync-emission.test.ts` | サイドバー子クエリビューの「props同期では emit しない」原則（TimeIs / Map / Calendar） |
+| `src/client/__tests__/unit/composables/similar-kyous-dialog.test.ts` | 「類似検索」のダイアログ（ADR-0126）。たどる・戻る・見ていた位置、途中で替えたときの中断、変わった記録を含む一覧の探し直し、持っておく一覧の数、「似た記録が無い」と「探せなかった」の区別、件数で絞らず近い順に探すこと、一覧のダイアログへの渡し方 |
+| `src/client/__tests__/unit/composables/similar-kyous-open-route.test.ts` | 「類似検索」を、ライフログビューの中の一覧・記録のダイアログ・打刻メモ帳では上へ渡して列で開き、ほかの画面ではその場のダイアログで開くこと（ADR-0126） |
 | `src/client/__tests__/unit/composables/tutorial-on-startup.test.ts` | 起動時チュートリアルは起動時に1回だけ（`application_config` の ref 差し替えで再発火しないこと） |
 | `src/client/__tests__/unit/composables/manage-skill-list-dialog.test.ts` | スキル管理ダイアログ（`use-manage-skill-list-dialog` / `use-browse-skill-files-dialog`。ADR-0634）。アップロードは1段目が `dry_run` だけを送って計画を確認ダイアログへ出し、2段目の「適用」は**同じ zip** を `dry_run=false` で送って一覧を読み直す（二度目は何もしない）。サーバが断った zip は確認に進まない、削除はスキル丸ごと（path を空）、ダウンロードは base64 の zip を Blob にして保存、ファイル閲覧は SKILL.md から始めバイナリは読みに行かず、応答が追い越しても最後に選んだファイルを出す |
 | `src/client/__tests__/unit/composables/dashboard-view-date-navigation.test.ts` | useDashboardView の表示日の移動。地図の日付ピッカー（`requested_change_map_date`）で選んだ日を `go_date` が表示日ごとその日の 0 時へ移し、Dnote・Mi リスト・地図が従う両端と日付表示がそろうこと、`go_today` で今日へ戻れること、`dashboard-view.vue` の配線（ソース走査）。`go_date` の中身を消しても型検査は通り「ピッカーで日を選んでも何も起きない」がエラー無しで起きる |

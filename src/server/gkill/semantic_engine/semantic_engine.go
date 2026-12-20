@@ -199,11 +199,6 @@ func (e *Engine) EmbedQuery(ctx context.Context, text string) ([]float32, error)
 	return e.embed(ctx, "task: search result | query: "+clip(text))
 }
 
-// EmbedDocument は文のベクトルを返す（画像を、文の概念へ入れるため）。
-func (e *Engine) EmbedDocument(ctx context.Context, text string) ([]float32, error) {
-	return e.embed(ctx, "title: none | text: "+clip(text))
-}
-
 // EmbedImage は JPEG の画像のベクトルを返す。Config.Projector を渡して起動したときだけ使える。
 func (e *Engine) EmbedImage(ctx context.Context, jpeg []byte) ([]float32, error) {
 	// この形（content の配列）でしか画像は渡せない。/embedding の image_data は、画像を無視したベクトルが成功として返る

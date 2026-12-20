@@ -371,11 +371,6 @@
 {"name":"update notification: content","requests":[]}
 {"name":"update idf: related_time","requests":[]}
 {"name":"help: reference_types","requests":[]}
-{"name":"concepts: list","requests":[{"method":"POST","path":"/api/get_semantic_clusters","body":"{\"query\":{\"tags\":[\"TagA\"],\"only_latest_data\":true},\"sort\":\"newest\",\"limit\":3,\"locale_name\":\"ja\",\"session_id\":\"sess-http\"}"}]}
-{"name":"concepts: sort related needs related_to","requests":[]}
 {"name":"related kyous","requests":[{"method":"POST","path":"/api/get_related_kyous","body":"{\"id\":\"k1\",\"window_minutes\":30,\"locale_name\":\"ja\",\"session_id\":\"sess-http\"}"}]}
 {"name":"related kyous: not found","requests":[{"method":"POST","path":"/api/get_related_kyous","body":"{\"id\":\"no-such-record\",\"locale_name\":\"ja\",\"session_id\":\"sess-http\"}"}]}
-{"name":"kyous: concepts and targets","requests":[{"method":"POST","path":"/api/get_kyous_mcp","body":"{\"query\":{\"semantic_text\":\"sea\",\"semantic_targets\":[\"text\",\"image\"],\"semantic_top_k\":5,\"semantic_diversity\":0.3,\"semantic_cluster_ids\":[\"c0123456789ab\"],\"sort_type\":\"semantic_score\",\"only_latest_data\":true},\"locale_name\":\"ja\",\"limit\":20,\"max_size_mb\":0.25,\"is_include_timeis\":false,\"count_only\":false,\"include_file_size\":false,\"include_attached_ids\":false,\"session_id\":\"sess-http\"}"}]}
-{"name":"kyous: center order needs concepts","requests":[]}
-{"name":"help: concepts","requests":[]}
-{"name":"rename concept","requests":[]}
+{"name":"kyous: targets and diversity","requests":[{"method":"POST","path":"/api/get_kyous_mcp","body":"{\"query\":{\"semantic_text\":\"sea\",\"semantic_targets\":[\"text\",\"image\"],\"semantic_top_k\":5,\"semantic_diversity\":0.3,\"sort_type\":\"semantic_score\",\"only_latest_data\":true},\"locale_name\":\"ja\",\"limit\":20,\"max_size_mb\":0.25,\"is_include_timeis\":false,\"count_only\":false,\"include_file_size\":false,\"include_attached_ids\":false,\"session_id\":\"sess-http\"}"}]}

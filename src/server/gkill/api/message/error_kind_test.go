@@ -98,7 +98,7 @@ func TestErrorKinds_Distribution(t *testing.T) {
 		ErrorKindInput:      121,
 		ErrorKindAuth:       4,
 		ErrorKindPermission: 6,
-		ErrorKindNotFound:   23,
+		ErrorKindNotFound:   22,
 		ErrorKindConflict:   23,
 		ErrorKindTooLarge:   1,
 		ErrorKindRateLimit:  1,

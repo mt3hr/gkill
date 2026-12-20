@@ -63,7 +63,16 @@ export type UseDialogHistoryStackOptions = {
    * この仕組みが閉じるので、ここで止めないとすり抜ける。
    */
   canClose?: () => boolean
+  /**
+   * ブラウザバックを、閉じる代わりにダイアログの中で使うか。true を返したらダイアログは閉じない。
+   *
+   * 中で画面を進めていくダイアログ（似た記録をたどる一覧）が、1つ前の画面へ戻すのに使う。
+   * 進むたびに履歴を足す方式にすると、× で閉じるときに足した数だけ巻き戻すことになる。
+   * × と Escape は閉じる操作なので、ここは通らない。
+   */
+  onBack?: () => boolean
 }
+const back_handler_map = new WeakMap<object, () => boolean>()
 const onClosedMap = new WeakMap<object, () => void>()
 const can_close_map = new WeakMap<object, () => boolean>()
 
@@ -350,6 +359,15 @@ export function close_top_dialog(): boolean {
   return false
 }
 
+/** このダイアログより手前にあるダイアログを、手前から順に全部閉じる（閉じられないものが残っていれば何もしない） */
+export async function close_dialogs_above(dialog: Ref<boolean>): Promise<void> {
+  while (!has_blocked_dialog()) {
+    const top = stack[stack.length - 1]
+    if (!top || top.dialog === dialog || !stack.some((e) => e.dialog === dialog)) return
+    await close_dialog_via_history(top.dialog)
+  }
+}
+
 // --- Back handling ---
 // When no dialogs are open, do not consume back navigation.
 // This allows normal browser/PWA behavior (including app close in standalone mode).
@@ -430,6 +448,17 @@ function ensure_pop_listener_installed() {
           back_only_bounce_pending = 1
           history.go(1)
           return
+        }
+
+        // 1つだけ戻ったとき（× や Escape ではない）は、最前面のダイアログの中で戻れるかを先に見る。
+        // 中で戻ったら、消費した履歴を go(1) で元に戻す
+        if (stack.length - new_depth === 1 && pending_close_targets.length === 0) {
+          const back_handler = back_handler_map.get(stack[stack.length - 1].dialog as unknown as object)
+          if (back_handler?.()) {
+            back_only_bounce_pending = 1
+            history.go(1)
+            return
+          }
         }
 
         let count = stack.length - new_depth
@@ -542,6 +571,7 @@ export function useDialogHistoryStack(
 
   if (options?.onClosed) onClosedMap.set(ref_obj, options.onClosed)
   if (options?.canClose) can_close_map.set(ref_obj, options.canClose)
+  if (options?.onBack) back_handler_map.set(ref_obj, options.onBack)
 
   if (watched_refs.has(ref_obj)) {
     ensure_pop_listener_installed()

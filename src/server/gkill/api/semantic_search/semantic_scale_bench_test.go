@@ -1,13 +1,11 @@
 package semantic_search
 
 import (
-	"context"
 	"encoding/binary"
 	"fmt"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 )
 
@@ -108,38 +106,6 @@ func BenchmarkScaleScore(b *testing.B) {
 			})
 		})
 	}
-}
-
-// BenchmarkScaleBuildClusters は、概念を分けて、全部を割り当てる時間。
-func BenchmarkScaleBuildClusters(b *testing.B) {
-	benchSizesOf(b, func(b *testing.B, store *vectorStore) {
-		weights, indexes := make([]float32, store.count()), make([]int32, store.count())
-		for i := range weights {
-			weights[i], indexes[i] = 1, int32(i)
-		}
-		leafCount := 0
-		for range b.N {
-			sampled, sampledWeights := sampleForClusters(weights)
-			sample := clusterInput{dim: store.dim, weights: sampledWeights, vectors: make([]float32, len(sampled)*store.dim)}
-			for n, i := range sampled {
-				decodeRecord(sample.vector(n), store.record(int32(i)))
-			}
-			leaves, err := buildClusterLeaves(context.Background(), sample, store.count(), maxLeafClusters, nil, nil)
-			if err != nil {
-				b.Fatal(err)
-			}
-			set := &clusterSet{
-				mean: leaves.mean, leaves: leaves.centers, assigned: map[textKey]assignment{},
-				meta: clusterMeta{Dim: store.dim, TextLeafCount: leaves.count(), MinSimilarity: leaves.minSimilarity},
-			}
-			if err := set.assign(context.Background(), spaceText, store, indexes, false); err != nil {
-				b.Fatal(err)
-			}
-			groupClusters(leaves.centers, slices.Repeat([]float32{1}, leaves.count()), store.dim, nil)
-			leafCount = leaves.count()
-		}
-		b.ReportMetric(float64(leafCount), "concepts")
-	})
 }
 
 // BenchmarkScaleAdd は、64件（1回に送る数）を足す時間。件数が増えても変わらないはず（末尾に足すだけ）。

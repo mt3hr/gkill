@@ -334,10 +334,7 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		allKyous = api.SelectSemanticMatches(allKyous, semanticResult)
 		response.SemanticSearch = semanticSearchMCPDTO(semanticResult)
 		phaseTimer.Mark("semantic")
-		if cursor.sorted != nil && semanticResult.Status != semantic_search.StatusModelUnavailable &&
-			semanticResult.Status != semantic_search.StatusDisabled &&
-			semanticResult.Status != semantic_search.StatusClustersNotBuilt &&
-			semanticResult.Status != semantic_search.StatusClusterNotFound &&
+		if cursor.sorted != nil && !semanticResult.Status.IsNotSearched() &&
 			cursor.sorted.Conditions != semanticCursorConditions(semanticResult) {
 			response.Errors = append(response.Errors, cursorMismatchError("a semantic_* condition or the model has changed since the first page"))
 			return

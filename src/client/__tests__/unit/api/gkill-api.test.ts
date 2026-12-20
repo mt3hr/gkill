@@ -62,9 +62,7 @@ describe('GkillAPI', () => {
       '/api/add_semantic_vectors', // 同上
       '/api/get_semantic_pending_files', // 同上（ファイルの中身。main/common/generate_semantic_files.go）
       '/api/add_semantic_files', // 同上
-      '/api/build_semantic_clusters', // 同上
       '/api/get_related_kyous', // MCPサーバ専用
-      '/api/rename_semantic_cluster', // MCPサーバ専用（画面は概念の名前を変えない）
       '/api/write_skill_file', // MCPサーバ専用（画面は upload_skill の丸ごと置き換えだけ。ADR-0634）
     ]
 

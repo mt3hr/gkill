@@ -80,7 +80,7 @@ const (
 
 // vectorsFileNames は空間 → ベクトルのファイル。文のほうは、画像を探せるようにする前からの名前と形のまま
 // （作るのに時間のかかったデータを、そのまま使い続けるため）。
-var vectorsFileNames = map[space]string{spaceText: "vectors.bin", spaceImage: "image_vectors.bin", spaceBridge: "bridge_vectors.bin"}
+var vectorsFileNames = map[space]string{spaceText: "vectors.bin", spaceImage: "image_vectors.bin"}
 
 // vectorStore は1利用者ぶんのベクトル。ファイルの記録の部分をそのままメモリに持つ。
 type vectorStore struct {

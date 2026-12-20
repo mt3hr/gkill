@@ -64,7 +64,7 @@ type ServerConfig struct {
 
 	GlobalHostname string `json:"global_hostname"`
 
-	// DisableSemantic は意味検索（文・画像・ファイルの中身・概念）を使わない。
+	// DisableSemantic は意味検索（文・画像・ファイルの中身）を使わない。
 	// 「使う」ではなく「使わない」で持つのは、この項目を知らない既存の DB・古い画面からの保存・
 	// 初回起動のどれでも、値が無ければ false（使う）になるようにするため。
 	// 起動オプション --disable_semantic があれば、この値に関わらず使わない（semantic_search.IsEnabled）。

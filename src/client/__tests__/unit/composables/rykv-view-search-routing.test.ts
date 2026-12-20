@@ -559,3 +559,47 @@ describe('useRykvColumns 列×検索ルーティング', () => {
     stop()
   })
 })
+
+describe('「類似検索」を列で開く（mi 側と対）', () => {
+  function createViewWithColumns() {
+    const created = createView({ rykv_hot_reload: false })
+    setupColumns(created.view, [makeColumnQuery('col-a'), makeColumnQuery('col-b')], [kyous(['a1']), kyous(['b1'])])
+    created.view.query_editor_sidebar.value = { get_default_query: () => {
+      const query = new FindKyouQuery()
+      return query
+    } } as never
+    return created
+  }
+  const kyou = { id: 'origin-a', clone: () => kyou } as unknown as Kyou
+
+  test('右端に列を足してそこだけを検索し、ダイアログは開かない。条件を変えても検索しない設定でも検索する', async () => {
+    const { view, pending_get_kyous } = createViewWithColumns()
+    view.open_rykv_dialog('similar_kyous', kyou)
+    await flushAsync()
+
+    expect(view.opened_dialogs.value).toHaveLength(0)
+    expect(view.querys.value.map(query => query.similar_kyou_id)).toEqual([null, null, 'origin-a'])
+    expect(view.focused_column_index.value).toBe(2)
+    expect(pending_get_kyous).toHaveLength(1)
+    expect(pending_get_kyous[0].req.query).toMatchObject({ similar_kyou_id: 'origin-a', sort_type: 'semantic_score', semantic_top_k: null, for_mi: false })
+
+    pending_get_kyous[0].resolve({ kyous: kyous(['s1', 's2']), messages: [], errors: [] })
+    await flushAsync()
+    expect(view.match_kyous_list.value.map(kyouIds)).toEqual([['a1'], ['b1'], ['s1', 's2']])
+  })
+
+  test('同じ記録の列がもうあれば、足さずにそこへ移る。検索し直さない', async () => {
+    const { view, pending_get_kyous } = createViewWithColumns()
+    view.open_rykv_dialog('similar_kyous', kyou)
+    await flushAsync()
+    view.onColumnClickedListView(0)
+    await flushAsync()
+    expect(view.focused_column_index.value).toBe(0)
+
+    view.open_rykv_dialog('similar_kyous', kyou)
+    await flushAsync()
+    expect(view.querys.value).toHaveLength(3)
+    expect(view.focused_column_index.value).toBe(2)
+    expect(pending_get_kyous).toHaveLength(1)
+  })
+})

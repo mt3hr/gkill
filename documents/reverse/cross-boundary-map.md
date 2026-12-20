@@ -48,7 +48,7 @@ flowchart LR
   API -- "§10 子プロセス" --> FF["ffmpeg / ffprobe / vips"]
 ```
 
-## 2. Web クライアント → Go（HTTP /api、全110ルート）
+## 2. Web クライアント → Go（HTTP /api、全107ルート）
 
 ### 2.1 対応表
 
@@ -150,14 +150,11 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/get_text_histories_by_text_id` | POST | authSessionRepos | `get_text_history_by_text_id()` ※ `get_text_histories_by_text_id_address` | MCP | `HandleGetTextHistoriesByTextID` | handle_get_text_histories_by_text_id.go | `UsecaseCtx.GetTextHistoriesByTextID` | GetTextHistoryByTextIDRequest / GetTextHistoryByTextIDResponse ※ | = |
 | `/api/get_gkill_notification_histories_by_notification_id` | POST | authSessionRepos | `get_notification_history_by_notification_id()` ※ `get_notification_histories_by_notification_id_address` | MCP | `HandleGetNotificationHistoriesByNotificationID` | handle_get_notification_histories_by_notification_id.go ※ | `UsecaseCtx.GetNotificationHistoriesByNotificationID` | GetNotificationHistoryByNotificationIDRequest / GetNotificationHistoryByNotificationIDResponse ※ | = |
 | `/api/get_gps_log` | POST | authSessionRepos | `get_gps_log()` | MCP | `HandleGetGPSLog` | handle_get_gps_log.go | 直接: `repositories.GPSLogReps` | GetGPSLogRequest / GetGPSLogResponse | = |
-| `/api/get_semantic_pending_texts` | POST | authSessionRepos | — 非Web | CLI | `HandleGetSemanticPendingTexts` | handle_get_semantic_pending_texts.go | 直接: `semantic_search.PendingTexts`・`PendingBridgeTexts` | GetSemanticPendingTextsRequest / GetSemanticPendingTextsResponse | — |
+| `/api/get_semantic_pending_texts` | POST | authSessionRepos | — 非Web | CLI | `HandleGetSemanticPendingTexts` | handle_get_semantic_pending_texts.go | 直接: `semantic_search.PendingTexts` | GetSemanticPendingTextsRequest / GetSemanticPendingTextsResponse | — |
 | `/api/add_semantic_vectors` | POST | authSessionRepos | — 非Web | CLI | `HandleAddSemanticVectors` | handle_add_semantic_vectors.go | 直接: `semantic_search.AddVectors` | AddSemanticVectorsRequest / AddSemanticVectorsResponse | — |
 | `/api/get_semantic_pending_files` | POST | authSessionRepos | — 非Web | CLI | `HandleGetSemanticPendingFiles` | handle_get_semantic_pending_files.go | 直接: `semantic_search.PendingFiles` | GetSemanticPendingFilesRequest / GetSemanticPendingFilesResponse | — |
 | `/api/add_semantic_files` | POST | authSessionRepos | — 非Web | CLI | `HandleAddSemanticFiles` | handle_add_semantic_files.go | 直接: `semantic_search.AddFiles` | AddSemanticFilesRequest / AddSemanticFilesResponse | — |
-| `/api/build_semantic_clusters` | POST | authSessionRepos | — 非Web | CLI | `HandleBuildSemanticClusters` | handle_build_semantic_clusters.go | 直接: `semantic_search.BuildClusters` | BuildSemanticClustersRequest / BuildSemanticClustersResponse | — |
 | `/api/get_semantic_status` | POST | authSessionRepos | `get_semantic_status()` | — | `HandleGetSemanticStatus` | handle_get_semantic_status.go | 直接: `semantic_search.StatusOfUser` | GetSemanticStatusRequest / GetSemanticStatusResponse | = |
-| `/api/get_semantic_clusters` | POST | authSessionRepos | `get_semantic_clusters()` | MCP | `HandleGetSemanticClusters` | handle_get_semantic_clusters.go | 直接: `semantic_search.ListClusters` | GetSemanticClustersRequest / GetSemanticClustersResponse | = |
-| `/api/rename_semantic_cluster` | POST | authSessionRepos | — 非Web | MCP | `HandleRenameSemanticCluster` | handle_rename_semantic_cluster.go | 直接: `semantic_search.RenameCluster` | RenameSemanticClusterRequest / RenameSemanticClusterResponse | — |
 | `/api/get_related_kyous` | POST | authSessionRepos | — 非Web | MCP | `HandleGetRelatedKyous` | handle_get_related_kyous.go | 直接: `semantic_search.FindRelated` と周辺の記録の検索 | GetRelatedKyousRequest / GetRelatedKyousResponse | — |
 | `/api/add_share_kyou_list_info` | POST | authSessionRepos | `add_share_kyou_list_info()` | — | `HandleAddShareKyouListInfo` | handle_add_share_kyou_list_info.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | AddShareKyouListInfoRequest / AddShareKyouListInfoResponse | = |
 | `/api/update_share_kyou_list_info` | POST | authSessionRepos | `update_share_kyou_list_info()` | — | `HandleUpdateShareKyouListInfo` | handle_update_share_kyou_list_info.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | UpdateShareKyouListInfoRequest / UpdateShareKyouListInfoResponse | = |
@@ -255,7 +252,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 
 ### 4.1 ツール
 
-公開ツール48本。「載るサーバ」は `server_read.go` / `server_write.go` / `server_readwrite.go` の `composeTools(...)` から決まる。
+公開ツール46本。「載るサーバ」は `server_read.go` / `server_write.go` / `server_readwrite.go` の `composeTools(...)` から決まる。
 
 <!-- BOUNDARY-TABLE:mcp-tools:BEGIN -->
 | ツール | 載るサーバ | 叩く /api | 入口 |
@@ -263,7 +260,6 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `gkill_status` | read write readwrite | `/api/get_application_config` `/api/get_skill_list` | read_handlers.go の `buildStatusPayload` |
 | `gkill_get_mcp_help` | read write readwrite | —（help_topics.go の固定の文面を返す） | read_handlers.go |
 | `gkill_get_kyous` | read readwrite | `/api/get_kyous_mcp`（`include_plugin_content` なら `/api/get_plugin_content_html` も） | read_handlers.go の `handleGetKyous` |
-| `gkill_get_semantic_clusters` | read readwrite | `/api/get_semantic_clusters` | semantic_tools.go |
 | `gkill_get_related_kyous` | read readwrite | `/api/get_related_kyous` | semantic_tools.go |
 | `gkill_get_mi_board_list` | read write readwrite | `/api/get_mi_board_list` | read_handlers.go |
 | `gkill_get_all_tag_names` | read write readwrite | `/api/get_all_tag_names` | read_handlers.go |
@@ -307,7 +303,6 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `gkill_update_idf` | write readwrite | §4.2 の取得 → 更新 | write_handlers.go の `runUpdate` |
 | `gkill_add_skill` | write readwrite | `/api/write_skill_file` | skill_handlers.go |
 | `gkill_update_skill` | write readwrite | `/api/write_skill_file` | skill_handlers.go |
-| `gkill_rename_semantic_cluster` | write readwrite | `/api/rename_semantic_cluster` | semantic_tools.go |
 非公開の `gkill_delete_skill`（skill_delete_tool.go）は `/api/delete_skill` を叩く実装があるが、どのサーバにも載っていない（write_handlers.go でコメントアウト）。
 <!-- BOUNDARY-TABLE:mcp-tools:END -->
 
@@ -424,7 +419,6 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | `/api/add_semantic_vectors` | `generate_semantic_cache` | generate_semantic_cache.go |
 | `/api/get_semantic_pending_files` | `generate_semantic_cache` | generate_semantic_files.go |
 | `/api/add_semantic_files` | `generate_semantic_cache` | generate_semantic_files.go |
-| `/api/build_semantic_clusters` | `generate_semantic_cache` | generate_semantic_cache.go |
 | `/api/get_all_rep_names` | `add_tag` | add_tag.go |
 | `/api/get_kyous` | `add_tag`（ルールの検索条件で2回） | add_tag.go |
 | `/api/add_tag` | `add_tag` | add_tag.go |
@@ -587,8 +581,6 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | `add_share_kyou_list_info_request.go` | Go だけ | TS は add-share-kyou-list-infos-request.ts（複数形） |
 | `add_time_is_request.go` | Go だけ | TS は add-timeis-request.ts（型名も `AddTimeis` と `AddTimeIs` で違う） |
 | `add_time_is_response.go` | Go だけ | TS は add-timeis-response.ts |
-| `build_semantic_clusters_request.go` | Go だけ | CLI 専用 |
-| `build_semantic_clusters_response.go` | Go だけ | CLI 専用 |
 | `delete_share_kyou_list_info_request.go` | Go だけ | TS は delete-share-kyou-list-infos-request.ts（複数形） |
 | `file_data.go` | Go だけ | アップロードの要求に埋め込む構造体 |
 | `get_notification_history_by_text_id_response.go` | Go だけ | 中の型は `GetTextHistoryByTextIDResponse`。get_text_history_by_text_id_response.go と中身が入れ替わっている |
@@ -602,8 +594,6 @@ KFTL 送信にはメッセージ1件ごとに冪等キー（UUID）が付く。
 | `get_semantic_pending_texts_request.go` | Go だけ | CLI 専用 |
 | `get_semantic_pending_texts_response.go` | Go だけ | CLI 専用 |
 | `reload_repositoriers_request.go` | Go だけ | ファイル名の綴り誤り。TS は reload-repositories-request.ts |
-| `rename_semantic_cluster_request.go` | Go だけ | MCP 専用 |
-| `rename_semantic_cluster_response.go` | Go だけ | MCP 専用 |
 | `share_kyou_list_info.go` | Go だけ | 共有リストの要求に埋め込む構造体 |
 | `skill_types.go` | Go だけ | スキルの部品の型をまとめたもの（TS は各応答のファイルに持つ） |
 | `update_cache_request.go` | Go だけ | CLI 専用 |

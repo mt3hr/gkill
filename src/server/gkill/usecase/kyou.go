@@ -134,14 +134,35 @@ func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeNa
 		})
 	}
 
-	if result := semantic_search.ReportOf(ctx); result != nil &&
-		(len(result.MissingClusterIDs) != 0 || result.Status == semantic_search.StatusClustersNotBuilt) {
-		warningMessages = append(warningMessages, &message.GkillMessage{
-			MessageCode: message.FindKyousSemanticClusterUnavailableWarningMessage,
-			Level:       message.MessageLevelWarning,
-			Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "FIND_KYOUS_SEMANTIC_CLUSTER_UNAVAILABLE_MESSAGE"}),
-		})
+	if result := semantic_search.ReportOf(ctx); result != nil {
+		if warning := similarKyouWarning(result, localeName); warning != nil {
+			warningMessages = append(warningMessages, warning)
+		}
 	}
 
 	return kyous, warningMessages, nil, nil
+}
+
+// similarKyouWarning は、似た記録を探す元の記録が使えず、探せなかったことの警告を返す。探せたときは nil。
+// 0件だけを返すと「似た記録が無い」と区別が付かない。
+func similarKyouWarning(result *semantic_search.Result, localeName string) *message.GkillMessage {
+	code, id := "", ""
+	switch result.Status {
+	case semantic_search.StatusSimilarKyouNotFound:
+		if *result.Options.SimilarKyouID == "" {
+			return nil // 「類似」を選んで、まだ何も書いていない
+		}
+		code, id = message.FindKyousSimilarKyouNotFoundWarningMessage, "FIND_KYOUS_SIMILAR_KYOU_NOT_FOUND_MESSAGE"
+	case semantic_search.StatusSimilarKyouNotIndexed:
+		code, id = message.FindKyousSimilarKyouNotIndexedWarningMessage, "FIND_KYOUS_SIMILAR_KYOU_NOT_INDEXED_MESSAGE"
+	case semantic_search.StatusSimilarKyouNotSearchable:
+		code, id = message.FindKyousSimilarKyouNotSearchableWarningMessage, "FIND_KYOUS_SIMILAR_KYOU_NOT_SEARCHABLE_MESSAGE"
+	default:
+		return nil
+	}
+	return &message.GkillMessage{
+		MessageCode: code,
+		Level:       message.MessageLevelWarning,
+		Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: id}),
+	}
 }

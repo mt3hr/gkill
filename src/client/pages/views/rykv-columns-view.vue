@@ -187,7 +187,7 @@
                  列の中継束へ流れていなければならない。
                  出力したファイルのラッパはこのスロットへ何も入れない -->
             <slot name="dialogs" :crud_relay="crudRelayHandlers"
-                :all_columns_request_relay="allColumnsRequestHandlers" :querys="querys"
+                :all_columns_request_relay="allColumnsRequestHandlers" :rykv_dialog_relay="rykvDialogRelayHandlers" :querys="querys"
                 :focused_column_index="focused_column_index" />
             <!-- 詳細（ダブルクリックで開く KyouDialog）は**出力 HTML でも使える**。
                  出力は「読むために渡すファイル」なので、記録を開けないと用途を果たさない。
@@ -220,6 +220,7 @@ import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { RykvColumnsViewEmits } from './rykv-columns-view-emits'
 import type { RykvColumnsViewProps } from './rykv-columns-view-props'
+import { provide_similar_kyous_column } from '@/classes/similar-kyous-column'
 import { useRykvColumns } from '@/classes/use-rykv-columns'
 
 const props = defineProps<RykvColumnsViewProps>()
@@ -296,6 +297,8 @@ const {
     subViewFocusHandlers,
     rykvDialogRelayHandlers,
 } = useRykvColumns({ props, emits })
+
+provide_similar_kyous_column()
 
 </script>
 <style lang="css" scoped>

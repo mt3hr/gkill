@@ -821,7 +821,6 @@ func TestKyouSortTypes(t *testing.T) {
 		q.SortType = sortType
 		web := s.find(q)
 		value := func(kyou reps.Kyou) int64 {
-			// 概念で絞っていないので、cluster_center_* は関連日時の新しい順になる
 			switch sortType {
 			case find.KyouSortRelatedTimeDesc:
 				return -kyou.RelatedTime.Unix()
@@ -1051,11 +1050,11 @@ func TestDisableSemanticServerConfig(t *testing.T) {
 	}
 }
 
-// TestShareRejectsSemanticQuery は、意味検索や概念の入った検索条件を共有できないことを見る。
+// TestShareRejectsSemanticQuery は、意味検索の入った検索条件を共有できないことを見る。
 func TestShareRejectsSemanticQuery(t *testing.T) {
 	s := newSemanticTestServer(t, true)
 	info := addSharedKyouList(t, s.tsURL, s.sessionID, "test_device", `{"semantic_text": ""}`)
-	for _, query := range []string{`{"semantic_text": "検索文"}`, `{"semantic_cluster_ids": ["t-1-1"]}`, `{"semantic_cluster_ids": []}`} {
+	for _, query := range []string{`{"semantic_text": "検索文"}`, `{"similar_kyou_id": "kyou-a"}`} {
 		info.FindQueryJSON = share_kyou_info.JSONString(query)
 		for path, request := range map[string]any{
 			"/api/add_share_kyou_list_info":    &req_res.AddShareKyouListInfoRequest{SessionID: s.sessionID, LocaleName: "en", ShareKyouListInfo: info},

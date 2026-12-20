@@ -1,6 +1,9 @@
 'use strict'
 
 import type { InfoIdentifier } from "@/classes/datas/info-identifier"
+import type { Kyou } from "@/classes/datas/kyou"
+import type { FindKyouQuery } from "@/classes/api/find_query/find-kyou-query"
+import type { SemanticLocation } from "@/classes/semantic-location"
 import type { GkillPropsBase } from "../views/gkill-props-base"
 
 export interface KyouListViewDialogProps extends GkillPropsBase {
@@ -19,4 +22,17 @@ export interface KyouListViewDialogProps extends GkillPropsBase {
      * （v-virtual-scroll の行使い回しでこのダイアログごとunmountされる場合の逃げ道）。
      */
     host_rykv_dialogs?: boolean
+    /** 一覧の元になった検索条件（省略すると条件なし）。並び順と、行に出す日時を決めるのに使う */
+    query?: FindKyouQuery
+    semantic_locations?: Record<string, SemanticLocation>
+    /** 一覧が空のときに出す文 */
+    empty_message?: string
+    /**
+     * 似た記録をたどる一覧（use-similar-kyous-dialog.ts）が渡す。
+     * navigate_similar を渡すと、中で選んだ「類似検索」は新しいダイアログを開かずにこれを呼ぶ。
+     * go_back は1つ前の一覧へ戻して true を返す。戻る先が無ければ false（ダイアログが閉じる）
+     */
+    navigate_similar?: (kyou: Kyou) => void
+    can_go_back?: boolean
+    go_back?: () => boolean
 }

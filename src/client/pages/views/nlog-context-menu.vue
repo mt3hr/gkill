@@ -33,6 +33,10 @@
             <v-list-item @click="show_kyou_histories_dialog()">
                 <v-list-item-title>{{ i18n.global.t("KYOU_HISTORIES_TITLE") }}</v-list-item-title>
             </v-list-item>
+            <v-list-item v-if="is_similar_search_usable(application_config)"
+                @click="emits('requested_open_rykv_dialog', 'similar_kyous', kyou)">
+                <v-list-item-title>{{ i18n.global.t("FIND_SIMILAR_KYOUS_TITLE") }}</v-list-item-title>
+            </v-list-item>
             <v-list-item @click="copy_content()">
                 <v-list-item-title>{{ i18n.global.t("COPY_CONTENT_TITLE") }}</v-list-item-title>
             </v-list-item>
@@ -53,6 +57,7 @@
 </template>
 <script lang="ts" setup>
 import { i18n } from '@/i18n'
+import { is_similar_search_usable } from '@/classes/semantic-text-fallback'
 import { usePluginRepNames } from '@/classes/use-plugin-rep-names'
 import type { NlogContextMenuProps } from './nlog-context-menu-props'
 import type { KyouViewEmits } from './kyou-view-emits'

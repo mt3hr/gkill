@@ -24,7 +24,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mt3hr/gkill/src/server/gkill/api/find"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
 	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
@@ -97,8 +96,12 @@ func modelVersionOf(sp space) (string, bool) {
 
 // Options は探し方。
 type Options struct {
-	// Text は検索文（前後の空白は除いてから渡す）。空なら ClusterIDs だけで選ぶ
+	// Text は検索文（前後の空白は除いてから渡す）。空なら SimilarKyouID で選ぶ
 	Text string
+	// SimilarKyouID は、この記録に似た記録だけにする（Text とは同時に使えない）。nil なら使わない
+	SimilarKyouID *string
+	// SimilarKyou は SimilarKyouID の記録。見つからなければ nil
+	SimilarKyou *reps.Kyou
 	// MinScore は近さの下限（文とファイルの中の文）。この値を含む
 	MinScore float64
 	// ImageMinScore は画像の近さの下限
@@ -111,10 +114,6 @@ type Options struct {
 	MaxPerText int
 	// Diversity は、似たものを避けて選ぶ強さ（0〜1）。0 なら近い順のまま
 	Diversity float64
-	// ClusterIDs は、この概念に属する記録だけにする。nil なら絞らない、空なら0件
-	ClusterIDs []string
-	// ClustersAnd は、ClusterIDs の全部に当てはまる記録だけにするか（false ならどれか。keepClusterMembers）
-	ClustersAnd bool
 }
 
 const (
@@ -135,6 +134,13 @@ func (o Options) diverseCount() int {
 		return o.TopK
 	}
 	return defaultDiverseCount
+}
+
+func (o Options) minScoreOf(target Target) float64 {
+	if target == TargetImage {
+		return o.ImageMinScore
+	}
+	return o.MinScore
 }
 
 // maxPerText は、同じ文（同じ画像）の記録を残す数。0 なら全部。
@@ -164,13 +170,6 @@ const (
 	StatusModelUnavailable Status = "model_unavailable"
 	// StatusDisabled は、意味検索を使わない設定なので探さなかった（サーバ設定か --disable_semantic）
 	StatusDisabled Status = "disabled"
-	// StatusClustersNotBuilt は、概念の分類がまだ作られていない
-	StatusClustersNotBuilt Status = "clusters_not_built"
-	// StatusClusterNotFound は、指定された概念が今の分類に無い（作り直したときに、分かれたり無くなったりした）。
-	// 似た概念への読み替えも、条件を外した検索もしない
-	StatusClusterNotFound Status = "cluster_not_found"
-	// StatusNoClusterMember は、ほかの条件に合う記録に、その概念に属するものが無かった
-	StatusNoClusterMember Status = "no_cluster_member"
 )
 
 // TargetResult は対象（文・ファイル・画像）ごとの様子。
@@ -209,16 +208,16 @@ type Result struct {
 	BestScore *float64
 	// Targets は対象ごとの様子（探した対象だけ）
 	Targets []TargetResult
-	// MissingClusterIDs は、指定された概念のうち、今の分類に無かったもの
-	MissingClusterIDs []string
 	// IsFused は、違う対象の順位を合わせて並べたか（そのときの SortScore は近さではない）
 	IsFused bool
+	// similarFingerprint は、起点の記録の中身の見分け
+	similarFingerprint string
 }
 
-// Scores は記録の ID → 検索文との近さ（対象ごとの順位を合わせたときは、合わせた値）。画面が手元で同じ順に並べ替えるために返す。
-// 検索文で探していなければ nil。
+// Scores は記録の ID → 検索文か起点の記録との近さ（対象ごとの順位を合わせたときは、合わせた値）。画面が手元で同じ順に並べ替えるために返す。
+// 意味検索をしていなければ nil。
 func (r *Result) Scores() map[string]float64 {
-	if r == nil || r.Options.Text == "" {
+	if r == nil {
 		return nil
 	}
 	scores := make(map[string]float64, len(r.Matches))
@@ -228,24 +227,10 @@ func (r *Result) Scores() map[string]float64 {
 	return scores
 }
 
-// CenterDistances は記録の ID → 指定した概念の中心からの遠さ。概念を指定していなければ nil。
-func (r *Result) CenterDistances() map[string]float64 {
-	if r == nil || r.Options.ClusterIDs == nil {
-		return nil
-	}
-	distances := make(map[string]float64, len(r.Matches))
-	for id, match := range r.Matches {
-		if match.CenterDistance != nil {
-			distances[id] = *match.CenterDistance
-		}
-	}
-	return distances
-}
-
 // maxLocationTextLength は、Location.Text の文字数の上限。一覧の行に添えるだけなので、短くてよい
 const maxLocationTextLength = 120
 
-// Location は、検索文にいちばん近かった、ファイルの中の場所。
+// Location は、検索文か起点の記録にいちばん近かった、ファイルの中の場所。
 type Location struct {
 	// Locator は場所（FileSegment.Locator）、Text はそこに書いてある文の始めのほう（画像なら空）
 	Locator string
@@ -253,9 +238,9 @@ type Location struct {
 }
 
 // Locations は記録の ID → ファイルの中の見つかった場所。ファイル全体やファイル名で見つかった記録は入らない。
-// 検索文で探していなければ nil。
+// 意味検索をしていなければ nil。
 func (r *Result) Locations() map[string]Location {
-	if r == nil || r.Options.Text == "" {
+	if r == nil {
 		return nil
 	}
 	locations := map[string]Location{}
@@ -269,20 +254,6 @@ func (r *Result) Locations() map[string]Location {
 	return locations
 }
 
-// SortValue は sortType で並べるときの値。大きいほうが先。
-func (m Match) SortValue(sortType find.KyouSortType) float64 {
-	if sortType == find.KyouSortSemanticScore {
-		return m.SortScore
-	}
-	if m.CenterDistance == nil {
-		return 0
-	}
-	if sortType == find.KyouSortClusterCenterNear {
-		return -*m.CenterDistance
-	}
-	return *m.CenterDistance
-}
-
 // ConditionsForCursor は、変わると残る記録や並びが変わる条件のうち、後から足したもの。どれも使っていなければ nil。
 func (r *Result) ConditionsForCursor() []string {
 	o := r.Options
@@ -292,10 +263,14 @@ func (r *Result) ConditionsForCursor() []string {
 			imageModel = target.ModelVersion
 		}
 	}
-	if o.Targets == nil && imageModel == "" && o.Diversity == 0 && o.ClusterIDs == nil {
+	if o.Targets == nil && imageModel == "" && o.Diversity == 0 && o.SimilarKyouID == nil {
 		return nil
 	}
-	return []string{fmt.Sprint(o.Targets), imageModel, fmt.Sprint(o.ImageMinScore), fmt.Sprint(o.Diversity), fmt.Sprintf("%q", o.ClusterIDs), fmt.Sprint(o.ClustersAnd)}
+	conditions := []string{fmt.Sprint(o.Targets), imageModel, fmt.Sprint(o.ImageMinScore), fmt.Sprint(o.Diversity)}
+	if o.SimilarKyouID != nil {
+		conditions = append(conditions, *o.SimilarKyouID, r.similarFingerprint)
+	}
+	return conditions
 }
 
 // Match は残った1つの記録の近さ。
@@ -310,9 +285,7 @@ type Match struct {
 	SortScore float64
 	// FusedRank は SortScore の順の位置（1から。同じ文の記録は同じ）
 	FusedRank int
-	// CenterDistance は、指定した概念の中心からの遠さ。概念を指定していなければ nil
-	CenterDistance *float64
-	key            textKey
+	key       textKey
 	// segment はファイルの中のどこか（ファイルでなければ nil）
 	segment *indexedSegment
 }
@@ -342,28 +315,37 @@ func candidatesOf(kyous iter.Seq[*reps.Kyou]) map[string]candidate {
 	return candidates
 }
 
-// Search は、ほかの条件で残った記録 kyous のうち、検索文に意味の近いもの（と、指定した概念に属するもの）を選ぶ。
-// 記録はコピーしない。
+// Search は、ほかの条件で残った記録 kyous のうち、検索文に意味の近いもの（起点の記録に似たもの）を選ぶ。
+// 記録はコピーしない。起点の記録そのものは、kyous にあっても選ばない。
+//
+// 起点の記録に似たものを探すときは、作成済みのデータだけを使い、モデルを読み込まない。
 //
 // モデルが無い・読めないときは StatusModelUnavailable、使わない設定のときは StatusDisabled で、どちらも0件を返す
 // （検索全体は失敗にしない）。画像用のモデルだけが無いときは、文とファイルだけを探し、Targets でそれを伝える。
 func Search(ctx context.Context, userID string, repositories *reps.GkillRepositories, options Options, kyous iter.Seq[*reps.Kyou]) (*Result, error) {
 	result := &Result{Options: options, Matches: map[string]Match{}}
 	candidates := candidatesOf(kyous)
+	if options.SimilarKyou != nil {
+		delete(candidates, options.SimilarKyou.ID)
+	}
 	result.CandidateRecords = len(candidates)
 	if !IsEnabled() {
 		result.Status = StatusDisabled
+		return result, nil
+	}
+	if options.SimilarKyouID != nil && options.SimilarKyou == nil {
+		result.Status = StatusSimilarKyouNotFound
 		return result, nil
 	}
 	targets := options.Targets
 	if targets == nil {
 		targets = Targets
 	}
-	if len(candidates) == 0 || len(targets) == 0 || (options.ClusterIDs != nil && len(options.ClusterIDs) == 0) {
+	if len(candidates) == 0 || len(targets) == 0 {
 		// 検索文の計算を省く。モデルが無いことだけは伝える
 		result.Status = StatusNoCandidates
 		modelVersion, isAvailable := ModelVersion()
-		if !isAvailable {
+		if !isAvailable && options.SimilarKyouID == nil {
 			result.Status = StatusModelUnavailable
 		}
 		result.ModelVersion = modelVersion
@@ -374,31 +356,26 @@ func Search(ctx context.Context, userID string, repositories *reps.GkillReposito
 	if err != nil {
 		return nil, err
 	}
+	// 起点の記録は候補に残さないが、文はほかの候補と一緒に読む
+	var origin candidate
+	if options.SimilarKyou != nil {
+		origin = candidatesOf(slices.Values([]*reps.Kyou{options.SimilarKyou}))[options.SimilarKyou.ID]
+		candidates[options.SimilarKyou.ID] = origin
+	}
 	sources, err := state.resolveTexts(ctx, repositories, candidates)
 	if err != nil {
 		return nil, err
 	}
-	centerDistances := map[string]float64{}
-	if options.ClusterIDs != nil {
-		status, missing, err := state.keepClusterMembers(ctx, options.ClusterIDs, options.ClustersAnd, candidates, sources, centerDistances)
-		if err != nil {
-			return nil, err
-		}
-		result.MissingClusterIDs = missing
-		if status != StatusOK {
-			result.Status = status
-			return result, nil
-		}
-		if options.Text == "" {
-			for id, distance := range centerDistances {
-				result.Matches[id] = Match{CenterDistance: &distance}
-			}
-			result.Status = StatusOK
-			return result, nil
-		}
+	if options.SimilarKyou != nil {
+		delete(candidates, options.SimilarKyou.ID)
 	}
 
-	queries, err := state.embedQueries(ctx, options, targets, candidates, sources, result)
+	var queries map[Target]targetQuery
+	if options.SimilarKyouID != nil {
+		queries, err = state.querySimilar(ctx, options, targets, origin, candidates, sources, result)
+	} else {
+		queries, err = state.embedQueries(ctx, options, targets, candidates, sources, result)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -411,12 +388,6 @@ func Search(ctx context.Context, userID string, repositories *reps.GkillReposito
 	}
 	if err := state.selectMatches(hits, candidates, result); err != nil {
 		return nil, err
-	}
-	for id, match := range result.Matches {
-		if distance, exist := centerDistances[id]; exist {
-			match.CenterDistance = &distance
-			result.Matches[id] = match
-		}
 	}
 	switch {
 	case len(result.Matches) != 0:
@@ -433,7 +404,10 @@ func Search(ctx context.Context, userID string, repositories *reps.GkillReposito
 
 // targetQuery は1つの対象の探し方。
 type targetQuery struct {
+	// vector は検索文のベクトル。scoreOfKey があれば使わない
 	vector []float32
+	// scoreOfKey は計算済みの近さ（起点の記録に似たものを探すとき）。無いものは、データが未作成
+	scoreOfKey map[textKey]float64
 	// result は Result.Targets の番号
 	result int
 }
@@ -536,6 +510,7 @@ func (s *userState) eachUnit(id string, c candidate, sources textSources, visit 
 // hit は、ある対象でしきい値に届いた1つの記録と、その中でいちばん近かったところ。
 type hit struct {
 	id      string
+	target  Target
 	key     textKey
 	segment *indexedSegment
 	score   float64
@@ -578,7 +553,14 @@ func (s *userState) score(ctx context.Context, queries map[Target]targetQuery, c
 			}
 			hasUnit = true
 			score, isKnown := scoreOfKey[u.target.space()][u.key]
-			if !isKnown {
+			switch {
+			case isKnown:
+			case query.scoreOfKey != nil:
+				if score, isKnown = query.scoreOfKey[u.key]; !isKnown {
+					pending[u.target] = true
+					return
+				}
+			default:
 				similarity, exist := stores[u.target].similarity(query.vector, u.key)
 				if !exist {
 					pending[u.target] = true
@@ -591,7 +573,7 @@ func (s *userState) score(ctx context.Context, queries map[Target]targetQuery, c
 				fileParts++
 			}
 			if current, exist := best[u.target]; !exist || score > current.score {
-				best[u.target] = hit{id: id, key: u.key, segment: u.segment, score: score}
+				best[u.target] = hit{id: id, target: u.target, key: u.key, segment: u.segment, score: score}
 			}
 		})
 		if isFilePending {
@@ -682,6 +664,9 @@ func rankHits(hits []hit, candidates map[string]candidate) {
 // 違うモデルの近さは比べられないので、対象が2つ以上あるときは順位だけを使って合わせる（Reciprocal Rank Fusion）。
 // 各対象の1位どうしが並ぶので、1種類の記録だけで上位が埋まらない。
 func (s *userState) selectMatches(hits map[Target][]hit, candidates map[string]candidate, result *Result) error {
+	if result.Options.SimilarKyouID != nil {
+		hits = bestOfSameModel(hits)
+	}
 	result.IsFused = len(hits) > 1
 	matches := map[string]Match{}
 	for _, target := range Targets {
@@ -693,7 +678,7 @@ func (s *userState) selectMatches(hits map[Target][]hit, candidates map[string]c
 			}
 			match, exist := matches[h.id]
 			if !exist || h.rank < match.Rank {
-				match.Target, match.Score, match.Rank, match.key, match.segment = target, h.score, h.rank, h.key, h.segment
+				match.Target, match.Score, match.Rank, match.key, match.segment = h.target, h.score, h.rank, h.key, h.segment
 			}
 			match.SortScore += sortScore
 			matches[h.id] = match
@@ -910,7 +895,7 @@ func readAllTexts(ctx context.Context, repositories *reps.GkillRepositories, kyo
 
 // AddVectors は計算されたベクトルを保存する。鍵は PendingText.Key。
 //
-// modelVersion が画像用のモデルの版なら画像のベクトル、BridgeModelVersion なら画像を文の概念へ入れるためのベクトルとして保存する。
+// modelVersion が画像用のモデルの版なら画像のベクトルとして保存する。
 func AddVectors(userID string, modelVersion string, vectors map[string][]float32) error {
 	if !IsEnabled() {
 		return ErrDisabled
@@ -918,8 +903,6 @@ func AddVectors(userID string, modelVersion string, vectors map[string][]float32
 	sp := spaceText
 	if current, ok := ImageModelVersion(); ok && current == modelVersion {
 		sp = spaceImage
-	} else if IsBridgeModelVersion(modelVersion) {
-		sp = spaceBridge
 	} else if current, ok := ModelVersion(); !ok || current != modelVersion {
 		return ErrModelVersionMismatch
 	}
@@ -945,7 +928,7 @@ func AddVectors(userID string, modelVersion string, vectors map[string][]float32
 	if err := store.add(byKey); err != nil {
 		return err
 	}
-	if state.isTextWork && sp != spaceBridge {
+	if state.isTextWork {
 		state.addWork(WorkText, store.count()-before)
 	} else if sp == spaceImage && state.fileWork != "" {
 		state.work(state.fileWork).LastActiveAt = time.Now()
@@ -1014,16 +997,10 @@ func CacheDir(userID string) (string, error) {
 
 // userState は1利用者ぶんの、メモリに持っているもの。どれも作り直せるので、使わなくなったら捨てる。
 type userState struct {
-	mu sync.Mutex
-	// buildMu は、概念の分類を同時に2つ作らないためのもの（作るあいだも検索できるように、mu とは分ける）
-	buildMu sync.Mutex
+	mu      sync.Mutex
 	dir     string
 	vectors map[space]*vectorStore
 	files   *fileIndex
-	// clusters は概念の分類。clustersStamp は読んだときのファイルの様子
-	clusters      *clusterSet
-	clustersStamp fileStamp
-	customNames   customNameFile
 	// texts は記録の ID → その記録の文。更新時刻が変わっていなければ読み直さない
 	texts map[string]cachedText
 	// works は、データを作る仕事の進み具合。nil なら、まだ status.json を読んでいない

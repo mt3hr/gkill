@@ -72,10 +72,7 @@ func serveSemantic(w http.ResponseWriter, r *http.Request, request any, response
 		addError(message.SemanticModelMismatchError, err)
 	case errors.Is(err, errRelatedTargetNotFound):
 		addError(message.RelatedKyouTargetNotFoundError, err)
-	case errors.Is(err, semantic_search.ErrClusterNotFound):
-		addError(message.SemanticClusterNotFoundError, err)
-	case errors.Is(err, errInvalidSemanticRequest), errors.Is(err, semantic_search.ErrInvalidClusterID), errors.Is(err, semantic_search.ErrInvalidClusterName),
-		errors.Is(err, semantic_search.ErrInvalidFile), errors.Is(err, semantic_search.ErrInvalidVector):
+	case errors.Is(err, errInvalidSemanticRequest), errors.Is(err, semantic_search.ErrInvalidFile), errors.Is(err, semantic_search.ErrInvalidVector):
 		addError(message.InvalidSemanticRequestDataError, err)
 	default:
 		addError(message.SemanticOperationError, err)

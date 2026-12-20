@@ -16,14 +16,6 @@ export interface SemanticWork {
     remaining_seconds: number
 }
 
-/** 今の概念の分類 */
-export interface SemanticClusterStatus {
-    generation: string
-    /** ISO 8601 の文字列 */
-    built_at: string
-    cluster_count: number
-}
-
 /** 意味検索の様子。件数は、最後に数えたときのもの（記録を数え直さない） */
 export class GetSemanticStatusResponse extends GkillAPIResponse {
 
@@ -41,8 +33,6 @@ export class GetSemanticStatusResponse extends GkillAPIResponse {
     failed_files: Array<{ id: string, status: string }>
 
     works: Array<SemanticWork>
-    /** まだ分類を作っていなければ null */
-    clusters: SemanticClusterStatus | null
     cache_bytes: number
 
     constructor() {
@@ -55,7 +45,6 @@ export class GetSemanticStatusResponse extends GkillAPIResponse {
         this.files = {}
         this.failed_files = []
         this.works = []
-        this.clusters = null
         this.cache_bytes = 0
     }
 

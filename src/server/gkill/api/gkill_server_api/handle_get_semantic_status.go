@@ -8,7 +8,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 )
 
-// HandleGetSemanticStatus は、意味検索の様子（モデル・作ったデータの数・残り・失敗したファイル・概念）を返します。
+// HandleGetSemanticStatus は、意味検索の様子（モデル・作ったデータの数・残り・失敗したファイル）を返します。
 //
 // POST /api/get_semantic_status（wrapAuthRepos）
 // req_res.GetSemanticStatusRequest / req_res.GetSemanticStatusResponse
@@ -45,11 +45,6 @@ func (g *GkillServerAPI) HandleGetSemanticStatus(w http.ResponseWriter, r *http.
 				Kind: string(kind), RemainingCount: work.Remaining(), CountedAt: work.CountedAt, IsRunning: work.IsRunning(now),
 				RemainingSeconds: int64(work.SecondsPerItem * float64(work.Remaining())),
 			})
-		}
-		if clusters := status.Clusters; clusters != nil {
-			response.Clusters = &req_res.SemanticClusterStatus{
-				Generation: clusters.Generation, BuiltAt: clusters.BuiltAt, ClusterCount: clusters.ClusterCount, TopCount: clusters.TopCount,
-			}
 		}
 		return nil
 	})

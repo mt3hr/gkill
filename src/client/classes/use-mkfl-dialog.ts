@@ -6,6 +6,8 @@ import type { MKFLDialogEmits } from '@/pages/dialogs/mkfl-dialog-emits'
 import { close_dialog_via_history, useDialogHistoryStack } from '@/classes/use-dialog-history-stack'
 import { useFloatingDialog } from '@/classes/use-floating-dialog'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
+import type { Kyou } from '@/classes/datas/kyou'
+import type { RykvDialogKind } from '@/pages/views/rykv-dialog-kind'
 
 export function useMKFLDialog(options: {
     props: MKFLDialogProps
@@ -75,7 +77,13 @@ export function useMKFLDialog(options: {
 
     // ── Event relay objects ──
     // 中身は MKFLView そのものなので、CRUD系はまとめて素通しする
-    const crudRelayHandlers = build_kyou_view_relay(emits)
+    const crudRelayHandlers = build_kyou_view_relay(emits, {
+        // 中の一覧が上げてくるのは、ライフログビューの中で選んだ「類似検索」だけ。このダイアログが列の手前に残るので、先に閉じる
+        'requested_open_rykv_dialog': (kind: RykvDialogKind, kyou: Kyou) => {
+            void hide()
+            emits('requested_open_rykv_dialog', kind, kyou)
+        },
+    })
 
     return {
         is_show_dialog,

@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-12-20 |
-| Sources | [ADR-0118](0118-semantic-search-runs-in-process.md) / [ADR-0123](0123-image-search-with-a-second-model.md) / [ADR-0124](0124-concept-clusters.md) / `.claude/skills/gkill-go-backend/SKILL.md` / `.claude/skills/gkill-cli-ops/SKILL.md` |
+| Sources | [ADR-0118](0118-semantic-search-runs-in-process.md) / [ADR-0123](0123-image-search-with-a-second-model.md) / `.claude/skills/gkill-go-backend/SKILL.md` / `.claude/skills/gkill-cli-ops/SKILL.md` |
 | Supersedes | なし |
 | Superseded-by | なし |
 | Anchors | `src/server/gkill/content_extractor/content_extractor.go`（取り出し）/ `src/server/gkill/api/semantic_search/files.go`・`file_index.go`（覚え方）/ `src/server/gkill/main/common/generate_semantic_files.go`（作る順）/ `src/server/gkill/api/semantic_search/semantic_search.go`（1ファイル1件へのまとめ方） |

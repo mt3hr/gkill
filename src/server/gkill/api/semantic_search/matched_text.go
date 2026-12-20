@@ -43,9 +43,6 @@ type locatedText struct {
 // 検索では文の見分けしか持ち回らないので、応答に載せる頁の分だけをここで読む。
 // 検索した後に記録が直されて文が無くなっていたら、その記録は載らない。
 func (r *Result) ReadMatchedTexts(ctx context.Context, repositories *reps.GkillRepositories, kyous []reps.Kyou) (map[string]MatchedText, error) {
-	if r.Options.Text == "" {
-		return map[string]MatchedText{}, nil
-	}
 	wanted, dataTypes := map[string]locatedText{}, map[string]string{}
 	for i := range kyous {
 		if match, isMatch := r.Matches[kyous[i].ID]; isMatch {

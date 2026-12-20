@@ -28,7 +28,7 @@ type Cursor struct {
 	Conditions string `json:"c,omitempty"`
 	// Time は作成日時順・更新日時順・関連日時の古い順のときの値
 	Time time.Time `json:"t"`
-	// Score は近い順・概念の中心に近い順と遠い順のときの値
+	// Score は近い順のときの値
 	Score       float64   `json:"n"`
 	RelatedTime time.Time `json:"r"`
 	ID          string    `json:"i"`
@@ -70,7 +70,7 @@ type SemanticConditions struct {
 	MinScore   float64
 	TopK       int
 	MaxPerText int
-	// Others は、足した順に並べたほかの条件（対象・画像のモデルとしきい値・多様性・概念）。どれも使っていなければ空
+	// Others は、足した順に並べたほかの条件（対象・画像のモデルとしきい値・多様性・似た記録の起点）。どれも使っていなければ空
 	Others []string
 }
 

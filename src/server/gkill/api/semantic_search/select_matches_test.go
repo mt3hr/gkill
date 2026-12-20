@@ -7,11 +7,11 @@ import (
 	"testing"
 )
 
-func hitsOf(prefix string, count int, score float64) []hit {
+func hitsOf(target Target, prefix string, count int, score float64) []hit {
 	hits := []hit{}
 	for i := range count {
 		id := fmt.Sprintf("%s%02d", prefix, i)
-		hits = append(hits, hit{id: id, key: keyOfText(id), score: roundScore(float32(score - 0.001*float64(i)))})
+		hits = append(hits, hit{id: id, target: target, key: keyOfText(id), score: roundScore(float32(score - 0.001*float64(i)))})
 	}
 	return hits
 }
@@ -20,7 +20,7 @@ func hitsOf(prefix string, count int, score float64) []hit {
 func TestSelectMatchesFusesTargetsByRank(t *testing.T) {
 	state := &userState{}
 	result := &Result{Matches: map[string]Match{}}
-	hits := map[Target][]hit{TargetText: hitsOf("text", 30, 0.95), TargetImage: hitsOf("image", 30, 0.70)}
+	hits := map[Target][]hit{TargetText: hitsOf(TargetText, "text", 30, 0.95), TargetImage: hitsOf(TargetImage, "image", 30, 0.70)}
 	// 文でも画像でも上のほうにある記録は、いちばん上になる
 	hits[TargetText][1].id, hits[TargetImage][1].id = "both", "both"
 	if err := state.selectMatches(hits, map[string]candidate{}, result); err != nil {
@@ -50,7 +50,7 @@ func TestSelectMatchesFusesTargetsByRank(t *testing.T) {
 func TestSelectMatchesKeepsScoreForSingleTarget(t *testing.T) {
 	state := &userState{}
 	result := &Result{Matches: map[string]Match{}, Options: Options{TopK: 3}}
-	if err := state.selectMatches(map[Target][]hit{TargetText: hitsOf("text", 5, 0.9)}, map[string]candidate{}, result); err != nil {
+	if err := state.selectMatches(map[Target][]hit{TargetText: hitsOf(TargetText, "text", 5, 0.9)}, map[string]candidate{}, result); err != nil {
 		t.Fatal(err)
 	}
 	if m := result.Matches["text00"]; result.IsFused || len(result.Matches) != 3 || m.SortScore != m.Score {

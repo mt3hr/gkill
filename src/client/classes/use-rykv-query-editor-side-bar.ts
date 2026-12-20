@@ -7,7 +7,6 @@ import type { RykvQueryEditorSidebarEmits } from '@/pages/views/rykv-query-edito
 import type { RykvQueryEditorSidebarProps } from '@/pages/views/rykv-query-editor-sidebar-props'
 import type SidebarHeader from '@/pages/views/sidebar-header.vue'
 import type KeywordQuery from '@/pages/views/keyword-query.vue'
-import type SemanticClusterQuery from '@/pages/views/semantic-cluster-query.vue'
 import type TimeIsQuery from '@/pages/views/time-is-query.vue'
 import type RepQuery from '@/pages/views/rep-query.vue'
 import type TagQuery from '@/pages/views/tag-query.vue'
@@ -15,7 +14,7 @@ import type CalendarQuery from '@/pages/views/calendar-query.vue'
 import type MapQuery from '@/pages/views/map-query.vue'
 import type PeriodOfTimeQuery from '@/pages/views/period-of-time-query.vue'
 import { SavedFindQueryConfig, type SavedFindQueryItem } from '@/classes/datas/config/saved-find-query-config'
-import { clear_result_options_without_semantic_text, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
+import { normalize_result_options, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 
 export function useRykvQueryEditorSideBar(options: {
@@ -27,7 +26,6 @@ export function useRykvQueryEditorSideBar(options: {
     // ── Template refs ──
     const sidebar_header = ref<InstanceType<typeof SidebarHeader> | null>(null)
     const keyword_query = ref<InstanceType<typeof KeywordQuery> | null>(null)
-    const semantic_cluster_query = ref<InstanceType<typeof SemanticClusterQuery> | null>(null)
     const timeis_query = ref<InstanceType<typeof TimeIsQuery> | null>(null)
     const rep_query = ref<InstanceType<typeof RepQuery> | null>(null)
     const tag_query = ref<InstanceType<typeof TagQuery> | null>(null)
@@ -137,10 +135,9 @@ export function useRykvQueryEditorSideBar(options: {
             find_query.keywords = keyword_query.value.get_keywords().concat()
             // 「意味」のときだけ非null（そのとき words / not_words は null）
             find_query.semantic_text = keyword_query.value.get_semantic_text()
-        }
-        if (semantic_cluster_query.value) {
-            find_query.semantic_cluster_ids = semantic_cluster_query.value.get_semantic_cluster_ids()
-            find_query.semantic_clusters_and = semantic_cluster_query.value.get_is_and_search()
+            find_query.similar_kyou_id = keyword_query.value.get_similar_kyou_id()
+            // 類似検索では、打刻の開始と終了は1件になる（similar-kyous-query.ts とそろえる）
+            find_query.include_end_timeis = find_query.similar_kyou_id === null
         }
         inherit_result_options(find_query, query.value)
 
@@ -221,20 +218,10 @@ export function useRykvQueryEditorSideBar(options: {
         find_query.words = d.words === null ? null : d.words.concat()
         find_query.not_words = d.not_words === null ? null : d.not_words.concat()
         find_query.semantic_text = d.semantic_text
-        clear_result_options_without_semantic_text(find_query)
+        find_query.similar_kyou_id = d.similar_kyou_id
+        normalize_result_options(find_query)
         find_query.keywords = d.keywords.concat()
         find_query.words_and = d.words_and
-        query.value = find_query
-        emits('updated_query', find_query)
-    }
-
-    function emits_cleard_semantic_cluster_query(): void {
-        const find_query = generate_query()
-        find_query.query_id = query.value.query_id
-        const d = get_default_query()
-        find_query.semantic_cluster_ids = d.semantic_cluster_ids
-        find_query.semantic_clusters_and = d.semantic_clusters_and
-        clear_result_options_without_semantic_text(find_query)
         query.value = find_query
         emits('updated_query', find_query)
     }
@@ -315,7 +302,6 @@ export function useRykvQueryEditorSideBar(options: {
     async function emits_default_query(): Promise<void> {
         const find_query = get_default_query().clone()
         find_query.query_id = query.value.query_id
-        semantic_cluster_query.value?.turn_off()
         query.value = find_query
         timeis_query.value?.update_check(find_query.timeis_tags ?? [], CheckState.checked, true, true)
         rep_query.value?.update_check_devices(find_query.devices_in_sidebar, CheckState.checked, true, true)
@@ -332,7 +318,6 @@ export function useRykvQueryEditorSideBar(options: {
         const find_query = item.find_kyou_query.clone()
         replace_unusable_semantic_text(find_query, props.application_config)
         find_query.query_id = query.value.query_id
-        semantic_cluster_query.value?.turn_off()
         query.value = find_query
         timeis_query.value?.update_check(find_query.timeis_tags ?? [], CheckState.checked, true, true)
         rep_query.value?.update_check_devices(find_query.devices_in_sidebar, CheckState.checked, true, true)
@@ -419,7 +404,6 @@ export function useRykvQueryEditorSideBar(options: {
         // Template refs
         sidebar_header,
         keyword_query,
-        semantic_cluster_query,
         timeis_query,
         rep_query,
         tag_query,
@@ -455,7 +439,6 @@ export function useRykvQueryEditorSideBar(options: {
         // Template event handlers
         emits_current_query,
         emits_cleard_keyword_query,
-        emits_cleard_semantic_cluster_query,
         emits_cleard_timeis_query,
         emits_cleard_rep_query,
         emits_cleard_tag_query,

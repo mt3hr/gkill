@@ -605,9 +605,9 @@ gkillは3種類のMCPサーバーを提供しています。用途に応じて�
 
 | サーバー | 起動コマンド | ツール数 | npm スクリプト（別名） | 用途 |
 |---|---|---|---|---|
-| **Read専用** | `gkill_server mcp --kind read` | 16 | `mcp_read` / `mcp_read_http` | 閲覧のみ。データを変更したくない場合 |
-| **Write専用** | `gkill_server mcp --kind write` | 42 | `mcp_write` / `mcp_write_http` | 書き込み中心。Read便利ツール9つ付属 |
-| **Read/Write統合** | `gkill_server mcp --kind readwrite` | 48 | `mcp_readwrite` / `mcp_readwrite_http` | 全機能。迷ったらこれ |
+| **Read専用** | `gkill_server mcp --kind read` | 15 | `mcp_read` / `mcp_read_http` | 閲覧のみ。データを変更したくない場合 |
+| **Write専用** | `gkill_server mcp --kind write` | 41 | `mcp_write` / `mcp_write_http` | 書き込み中心。Read便利ツール9つ付属 |
+| **Read/Write統合** | `gkill_server mcp --kind readwrite` | 46 | `mcp_readwrite` / `mcp_readwrite_http` | 全機能。迷ったらこれ |
 
 使い方の詳細（検索条件の意味・ページング・タスクの射影・ファイルの読み方・設定ツリーの説明欄・スキルの書式と書き方など）は
 どのサーバーにもある `gkill_get_mcp_help` が topic ごとに返します（スキルは `skills` topic）。ツール一覧の説明文は要約なので、

@@ -67,9 +67,7 @@ type CacheStatus struct {
 	// FailedFiles は、開けなかったファイルの記録の ID と理由（新しく調べたものとは限らない。FailedFilesLimit 件まで）
 	FailedFiles []FailedFile
 	Works       map[WorkKind]Work
-	// Clusters は今の概念の分類。まだ作っていなければ nil
-	Clusters   *ClusterStatus
-	CacheBytes int64
+	CacheBytes  int64
 }
 
 // FailedFile は中身を調べられなかったファイル。
@@ -80,18 +78,6 @@ type FailedFile struct {
 
 // FailedFilesLimit は CacheStatus.FailedFiles の数の上限。
 const FailedFilesLimit = 100
-
-// ClusterStatus は、今の概念の分類。
-type ClusterStatus struct {
-	Generation string
-	BuiltAt    time.Time
-	// ClusterCount は概念の数（広い概念も含む）、TopCount はそのうちいちばん上の数
-	ClusterCount int
-	TopCount     int
-	// TextCount と ImageCount は、作ったときに使った文と画像の数
-	TextCount  int
-	ImageCount int
-}
 
 const statusFileName = "status.json"
 
@@ -132,16 +118,6 @@ func StatusOfUser(ctx context.Context, userID string) (*CacheStatus, error) {
 			status.ImageVectors = vectors.count()
 		} else {
 			status.TextVectors = vectors.count()
-		}
-	}
-	set, err := state.openClusters(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if set != nil {
-		status.Clusters = &ClusterStatus{
-			Generation: set.meta.Generation, BuiltAt: set.meta.BuiltAt, ClusterCount: len(set.meta.Nodes), TopCount: len(set.roots),
-			TextCount: set.meta.VectorCount, ImageCount: set.meta.ImageVectorCount,
 		}
 	}
 	state.loadWorks()

@@ -90,7 +90,6 @@ func (g *GkillServerAPI) HandleGetKyous(w http.ResponseWriter, r *http.Request) 
 	if result := semantic_search.ReportOf(ctx); result != nil {
 		response.SemanticPendingCount = result.PendingRecords
 		response.SemanticScores = result.Scores()
-		response.SemanticCenterDistances = result.CenterDistances()
 		if locations := result.Locations(); locations != nil {
 			response.SemanticLocations = make(map[string]req_res.SemanticLocation, len(locations))
 			for id, location := range locations {

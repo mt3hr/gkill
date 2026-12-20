@@ -134,9 +134,8 @@ func TestParseAddTagRulesJSON_RejectsSemanticText(t *testing.T) {
 	if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "semantic_text": "検索文"}}`); err == nil || !strings.Contains(err.Error(), "semantic_text") {
 		t.Errorf("semantic_text should fail: %v", err)
 	}
-	// 概念の番号は、分け直すたびに変わる
-	if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "semantic_cluster_ids": ["t-1-1"]}}`); err == nil || !strings.Contains(err.Error(), "semantic_cluster_ids") {
-		t.Errorf("semantic_cluster_ids should fail: %v", err)
+	if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "similar_kyou_id": "kyou-a"}}`); err == nil || !strings.Contains(err.Error(), "similar_kyou_id") {
+		t.Errorf("similar_kyou_id should fail: %v", err)
 	}
 	if _, err := parseRuleJSON(t, `{"tag": "a", "query": {"reps": ["x"], "semantic_text": ""}}`); err != nil {
 		t.Errorf("empty semantic_text: %v", err)

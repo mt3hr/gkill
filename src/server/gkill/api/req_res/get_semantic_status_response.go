@@ -29,18 +29,6 @@ type SemanticFailedFile struct {
 	Status string `json:"status"`
 }
 
-// SemanticClusterStatus は今の概念の分類。
-type SemanticClusterStatus struct {
-	Generation string `json:"generation"`
-
-	BuiltAt time.Time `json:"built_at"`
-
-	// ClusterCount は概念の数（広い概念も含む）、TopCount はそのうちいちばん上の数
-	ClusterCount int `json:"cluster_count"`
-
-	TopCount int `json:"top_count"`
-}
-
 type GetSemanticStatusResponse struct {
 	Messages message.GkillMessages `json:"messages"`
 
@@ -65,9 +53,6 @@ type GetSemanticStatusResponse struct {
 	FailedFiles []SemanticFailedFile `json:"failed_files"`
 
 	Works []SemanticWork `json:"works"`
-
-	// Clusters は今の概念の分類。まだ作っていなければ null
-	Clusters *SemanticClusterStatus `json:"clusters"`
 
 	CacheBytes int64 `json:"cache_bytes"`
 }

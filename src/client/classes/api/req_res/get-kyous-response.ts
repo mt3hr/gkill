@@ -15,9 +15,6 @@ export class GetKyousResponse extends GkillAPIResponse {
     // 意味検索のときの、記録の ID → 検索文との近さ。手元で近い順に並べ替えるために使う。意味検索でなければ返らない
     semantic_scores?: Record<string, number>
 
-    // 概念で絞ったときの、記録の ID → その概念の中心からの遠さ。手元で中心に近い順・遠い順に並べ替えるために使う
-    semantic_center_distances?: Record<string, number>
-
     // 意味検索のときの、記録の ID → 見つかったファイルの中の場所（何ページか、など）。一覧の行に添える
     semantic_locations?: Record<string, SemanticLocation>
 

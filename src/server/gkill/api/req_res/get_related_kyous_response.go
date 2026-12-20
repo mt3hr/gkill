@@ -42,22 +42,6 @@ type RelatedKyouGroup struct {
 	Kyous []RelatedKyou `json:"kyous"`
 }
 
-// RelatedSemanticCluster は、元の記録の属する概念。
-type RelatedSemanticCluster struct {
-	ID string `json:"id"`
-
-	ParentID string `json:"parent_id,omitempty"`
-
-	Name string `json:"name"`
-
-	// Path は、いちばん上の概念から親までの名前
-	Path []string `json:"path,omitempty"`
-
-	CenterDistance float64 `json:"center_distance"`
-
-	IsUnassigned bool `json:"is_unassigned,omitempty"`
-}
-
 type GetRelatedKyousResponse struct {
 	Messages message.GkillMessages `json:"messages"`
 
@@ -84,7 +68,4 @@ type GetRelatedKyousResponse struct {
 
 	// SemanticStatus は意味の近さを比べられたか（semantic_search.Status）
 	SemanticStatus string `json:"semantic_status"`
-
-	// Clusters は元の記録の属する概念。gkill_get_semantic_clusters や query.semantic_cluster_ids に使える
-	Clusters []RelatedSemanticCluster `json:"clusters"`
 }

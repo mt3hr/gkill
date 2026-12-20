@@ -45,8 +45,6 @@ type exportedColumn struct {
 	KyouIDs []string        `json:"kyou_ids"`
 	// SemanticScores は記録の ID → 検索文との近さ（意味検索の列だけ）。出力先で近い順に並べ替えるために使う
 	SemanticScores map[string]float64 `json:"semantic_scores,omitempty"`
-	// SemanticCenterDistances は記録の ID → 指定した概念の中心からの遠さ（概念で絞った列だけ）
-	SemanticCenterDistances map[string]float64 `json:"semantic_center_distances,omitempty"`
 }
 
 // exportedMediaEntry の Kind が "dropped" のとき、Src は空で中身は入っていない。

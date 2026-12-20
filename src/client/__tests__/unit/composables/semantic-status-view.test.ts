@@ -32,17 +32,16 @@ describe('useSemanticStatusView', () => {
         expect(get_semantic_status).toHaveBeenCalledTimes(2)
     })
 
-    it('仕事・ファイル・概念を、あるものだけ1行ずつ出す', async () => {
+    it('仕事とファイルの数を、あるものだけ1行ずつ出す', async () => {
         const base = create_view(make_status())
         await base.view.onClickedToggle()
         const { view } = create_view(make_status({
             works: [{ kind: 'image', remaining_count: 5, counted_at: '2024-01-01T00:00:00Z', is_running: true, remaining_seconds: 61 }],
             files: { ok: 3, broken: 1 },
             failed_files: [{ id: 'a', status: 'broken' }],
-            clusters: { generation: '1a', built_at: '2024-01-01T00:00:00Z', cluster_count: 7 },
         }))
         await view.onClickedToggle()
-        expect(view.rows.value).toHaveLength(base.view.rows.value.length + 3)
+        expect(view.rows.value).toHaveLength(base.view.rows.value.length + 2)
     })
 
     it('使わない設定なら、そのことだけを出す。エラーは親へ渡す', async () => {

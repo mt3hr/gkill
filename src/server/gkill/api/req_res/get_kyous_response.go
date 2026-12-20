@@ -28,10 +28,6 @@ type GetKyousResponse struct {
 	// 意味検索でなければ null
 	SemanticScores map[string]float64 `json:"semantic_scores"`
 
-	// SemanticCenterDistances は記録の ID → 指定した概念の中心からの遠さ。画面が中心に近い順・遠い順に並べ替えるために使う。
-	// 概念を指定していなければ null
-	SemanticCenterDistances map[string]float64 `json:"semantic_center_distances"`
-
 	// SemanticLocations は記録の ID → 検索文にいちばん近かった、ファイルの中の場所（何ページか、など）。意味検索をしていなければ null
 	SemanticLocations map[string]SemanticLocation `json:"semantic_locations"`
 }

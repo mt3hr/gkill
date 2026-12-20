@@ -1,5 +1,4 @@
 import { computed, ref, type Ref } from 'vue'
-import moment from 'moment'
 import { i18n } from '@/i18n'
 import { GetSemanticStatusRequest } from '@/classes/api/req_res/get-semantic-status-request'
 import type { GetSemanticStatusResponse, SemanticWorkKind } from '@/classes/api/req_res/get-semantic-status-response'
@@ -63,14 +62,6 @@ export function useSemanticStatusView(options: {
                 text: failed === 0
                     ? t('SEMANTIC_STATUS_FILES_MESSAGE', { count: file_count })
                     : t('SEMANTIC_STATUS_FAILED_FILES_MESSAGE', { count: file_count, failed }),
-            })
-        }
-        if (current.clusters) {
-            result.push({
-                title: t('SEMANTIC_CLUSTER_QUERY_TITLE'),
-                text: t('SEMANTIC_STATUS_CLUSTERS_MESSAGE', {
-                    count: current.clusters.cluster_count, time: moment(current.clusters.built_at).format('YYYY-MM-DD HH:mm'),
-                }),
             })
         }
         result.push({ title: t('SEMANTIC_STATUS_CACHE_SIZE_TITLE'), text: `${(current.cache_bytes / 1024 / 1024).toFixed(1)} MB` })

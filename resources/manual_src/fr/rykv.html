@@ -99,11 +99,11 @@
     <li>Rechargez l'écran et choisissez « Sens » dans « Mot-clé », dans la barre latérale. Écrivez ce que vous cherchez sous forme de phrase et appuyez sur la touche Enter.</li>
   </ol>
   <ul>
-    <li>Parmi les enregistrements qui répondent aux autres critères, comme les tags et la période, tous ceux dont le contenu est proche s'affichent. Certains peuvent n'avoir que peu de rapport. Appuyez plusieurs fois sur l'icône d'ordre en bas de la colonne, jusqu'à « le plus proche par le sens d'abord », pour voir d'abord les plus proches. S'il y en a trop ou trop peu, modifiez « Proximité minimale affichée pour la recherche par le sens » dans les paramètres (<a href="application-config.html">Paramètres</a>).</li>
+    <li>Parmi les enregistrements qui répondent aux autres critères, comme les tags et la période, tous ceux dont le contenu est proche s'affichent. Certains peuvent n'avoir que peu de rapport. Les plus proches viennent d'abord. Pour les voir dans un autre ordre, utilisez l'icône d'ordre en bas de la colonne. S'il y en a trop ou trop peu, modifiez « Proximité minimale affichée pour la recherche par le sens » dans les paramètres (<a href="application-config.html">Paramètres</a>).</li>
     <li>« Sens » ne trouve pas les nouveaux enregistrements tant que leurs données ne sont pas préparées. S'il y a des enregistrements sans données, leur nombre s'affiche sous le champ.</li>
     <li>Si vous cochez « Préparer chaque jour les données pour la recherche par le sens » sur la page « Outils supplémentaires » du programme d'installation Windows, la préparation se fait toute seule chaque jour à 3 h. Si l'ordinateur était éteint, elle se fait à sa prochaine utilisation.</li>
     <li>Cela fonctionne aussi quand vous ouvrez gkill depuis un autre appareil, comme un smartphone. Quand gkill_server tourne dans Termux, sous Android, les mêmes commandes suffisent. Ce n'est pas utilisable si vous n'utilisez que l'application pour smartphone (Android).</li>
-    <li>Les critères qui utilisent « Sens » ou « Concepts » ne peuvent pas être partagés. Passez sur « And » ou « Or » et désélectionnez les concepts avant de partager.</li>
+    <li>Les critères qui utilisent « Sens » ou « Similaire » ne peuvent pas être partagés. Passez sur « And » ou « Or » avant de partager.</li>
     <li>Si gkill tourne avec un autre dossier de base, indiquez-le dans les deux commandes, ainsi : <code>gkill_server --gkill_home_dir "〈dossier de base〉" install_tools semantic</code>. Pour supprimer le modèle, exécutez <code>gkill_server install_tools semantic --remove</code>. Une fois le modèle supprimé, « Sens » n'est plus proposé, et les critères enregistrés qui l'utilisaient deviennent une recherche par mots-clés avec le même texte.</li>
   </ul>
 
@@ -114,20 +114,18 @@
     <li><strong>Images, vidéos, enregistrements</strong> — cherche avec une phrase ce que l'on voit ou entend. Décrire ce qui est visible, comme « coucher de soleil au bord de la mer », donne les meilleurs résultats. Pour l'utiliser, exécutez <code>gkill_server install_tools semantic_image</code> (environ 890 Mo) sur l'ordinateur qui fait tourner gkill, puis de nouveau <code>gkill_server generate_semantic_cache all</code>. La préparation utilise environ 1 Go de mémoire et prend quelques secondes par image ; avec beaucoup de photos, elle peut durer plusieurs jours. Avec <code>--max_minutes 60</code>, elle s'arrête au bout de 60 minutes et reprend là où elle en était la fois suivante. Elle commence par le plus récent : les photos récentes peuvent être trouvées avant la fin.</li>
   </ul>
 
-  <h3 id="concepts">Découvrir des sujets auxquels vous n'aviez pas pensé</h3>
-  <p>« Concepts », dans la barre latérale, présente des groupes d'enregistrements au contenu proche sous forme d'arborescence, comme les tags. Même sans idée de mot à chercher, vous pouvez parcourir les sujets présents et ouvrir ceux qui vous intéressent. Les groupes sont formés automatiquement lors de la préparation des données de la recherche par sens et sont distincts de vos tags.</p>
+  <h3 id="similar">Trouver des enregistrements similaires à un autre</h3>
+  <p>Une fois la recherche par le sens préparée, vous pouvez partir de n'importe quel enregistrement et en trouver d'autres au contenu similaire : une idée proche notée il y a des années ou une photo semblable. Tous les enregistrements sont parcourus, quels que soient la période et les critères de la colonne, et les plus similaires apparaissent en premier.</p>
   <ol>
-    <li>Cochez « Concepts » dans la barre latérale. Les grands sujets s'affichent avec le nombre d'enregistrements qui répondent aux conditions de la colonne.</li>
-    <li>Appuyez sur « ▷ », à gauche du nom, pour ouvrir un sujet et voir les sujets plus précis qu'il contient.</li>
-    <li>Cochez un concept pour limiter la colonne à ses enregistrements. Les concepts qu'il contient sont sélectionnés en même temps. Les textes, les photos et les fichiers d'un même concept s'affichent ensemble.</li>
+    <li>Dans la « Vue du journal de vie », faites un clic droit sur un enregistrement (appui long sur un smartphone) et choisissez « Recherche par similarité ». Une colonne s'ajoute à l'extrémité droite, avec les enregistrements les plus similaires d'abord.</li>
+    <li>Faites un clic droit sur un enregistrement de cette colonne et choisissez de nouveau « Recherche par similarité » pour ajouter une autre colonne, avec ceux qui lui ressemblent. Les colonnes précédentes restent ouvertes : vous pouvez comparer au fur et à mesure.</li>
+    <li>Fermez les colonnes dont vous n'avez plus besoin avec « × » en bas de la colonne, comme toute autre colonne.</li>
   </ol>
   <ul>
-    <li>Si vous en choisissez plusieurs, les boutons au-dessus permettent de choisir « Or » (les enregistrements de l'un ou l'autre) ou « And » (les enregistrements dont le contenu est proche de tous les concepts choisis).</li>
-    <li>Quand vous changez d'autres conditions, comme la période ou les tags, l'arborescence reste la même et seuls les nombres changent. Vous pouvez ainsi comparer les sujets fréquents selon les époques.</li>
-    <li>« Enregistrements non classés » réunit ceux dont le contenu n'est proche d'aucun concept.</li>
-    <li>Appuyez plusieurs fois sur l'icône d'ordre en bas de la colonne pour trier du plus typique au moins typique des concepts choisis, ou l'inverse.</li>
-    <li>Les groupes sont refaits quand vos enregistrements augmentent, mais les concepts choisis restent utilisables. Vous ne devez choisir de nouveau que si un concept n'existe plus.</li>
-    <li>Les noms sont donnés automatiquement et peuvent ne pas correspondre au contenu : vérifiez dans les enregistrements. Si vous avez <a href="mcp.html">connecté une IA</a>, vous pouvez lui demander de nommer les concepts.</li>
+    <li>Les textes sont comparés aux textes (y compris ceux contenus dans les fichiers) et les images aux images et aux vidéos. On ne peut pas trouver des photos à partir d'un texte, ni un texte à partir d'une photo. Si vous ajoutez un texte à une photo, ce texte est aussi comparé.</li>
+    <li>Sur les autres écrans, comme « Tâches » ou le tableau de bord, une petite fenêtre avec la liste des enregistrements similaires s'ouvre à la place d'une colonne. Faites un clic droit sur un enregistrement de la liste et choisissez « Recherche par similarité » pour continuer dans la même fenêtre ; la flèche en haut à gauche revient à la liste précédente. Tous les types d'enregistrements s'affichent, pas seulement les tâches.</li>
+    <li>Pour combiner avec des tags ou une période, choisissez « Similaire » sous « Mot-clé » dans la barre latérale, collez l'ID de l'enregistrement (copiez-le avec « Copier l'ID » du menu du clic droit) et appuyez sur Enter. Vous pouvez aussi coller l'adresse de la page qui affiche l'enregistrement.</li>
+    <li>On ne peut pas partir d'une humeur, ni d'un nouvel enregistrement dont les données de recherche n'ont pas encore été créées. La raison s'affiche alors.</li>
   </ul>
 
   <h3>Je veux rappeler des critères de recherche enregistrés</h3>
@@ -240,11 +238,7 @@
     </tr>
     <tr>
       <td>Mot-clé</td>
-      <td>Saisissez des mots et appuyez sur la touche Enter. Vous pouvez saisir plusieurs mots séparés par des espaces. Les enregistrements qui contiennent un mot précédé de « - » ne s'affichent plus. Avec les boutons au-dessus du champ, choisissez « And » (contient tous les mots) ou « Or » (contient l'un des mots). Le bouton « Sens » apparaît une fois la préparation faite (« <a href="#meaning">Je veux chercher des enregistrements de sens proche</a> » plus haut).</td>
-    </tr>
-    <tr>
-      <td>Concepts</td>
-      <td>Présente des groupes d'enregistrements au contenu proche et filtre selon ceux que vous choisissez. Apparaît une fois la préparation faite (voir « <a href="#concepts">Découvrir des sujets auxquels vous n'aviez pas pensé</a> » ci-dessus).</td>
+      <td>Saisissez des mots et appuyez sur la touche Enter. Vous pouvez saisir plusieurs mots séparés par des espaces. Les enregistrements qui contiennent un mot précédé de « - » ne s'affichent plus. Avec les boutons au-dessus du champ, choisissez « And » (contient tous les mots) ou « Or » (contient l'un des mots). Le bouton « Sens » apparaît une fois la préparation faite (« <a href="#meaning">Je veux chercher des enregistrements de sens proche</a> » plus haut). Le bouton « Similaire » apparaît une fois les données de recherche créées (« <a href="#similar">Trouver des enregistrements similaires à un autre</a> » plus haut).</td>
     </tr>
     <tr>
       <td>Dépôt</td>
@@ -292,7 +286,7 @@
     </tr>
     <tr>
       <td>Ordre (icône)</td>
-      <td>À chaque appui, passe de la date associée à la date de création, puis à la date de mise à jour, toujours la plus récente d'abord. Dans une colonne cherchée par le sens, vient ensuite le plus proche par le sens. Dans une colonne filtrée par « Concepts », suivent le plus typique et le moins typique du concept. Passez le pointeur sur l'icône pour voir l'ordre actuel. Dans l'ordre de création ou de mise à jour, cette date s'affiche aussi sur chaque enregistrement.</td>
+      <td>À chaque appui, passe de la date associée à la date de création, puis à la date de mise à jour, toujours la plus récente d'abord. Dans une colonne cherchée avec « Sens » ou « Similaire », vient ensuite le plus proche par le sens. Au départ, ces colonnes sont classées par le plus proche par le sens, et les autres par la date associée la plus récente. Si vous changez l'ordre avec l'icône, il est conservé même si vous changez les critères. Passez le pointeur sur l'icône pour voir l'ordre actuel. Dans l'ordre de création ou de mise à jour, cette date s'affiche aussi sur chaque enregistrement.</td>
     </tr>
     <tr>
       <td>Basculer la vue image</td>

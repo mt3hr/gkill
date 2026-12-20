@@ -1,8 +1,8 @@
 package find
 
 import (
+	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -20,12 +20,8 @@ const (
 	KyouSortCreateTimeAsc   KyouSortType = "create_time_asc"
 	KyouSortUpdateTimeDesc  KyouSortType = "update_time_desc"
 	KyouSortUpdateTimeAsc   KyouSortType = "update_time_asc"
-	// KyouSortSemanticScore は検索文に近い順。意味検索をしていなければ既定の順になる
+	// KyouSortSemanticScore は検索文か起点の記録に近い順。どちらも指定していなければ既定の順になる
 	KyouSortSemanticScore KyouSortType = "semantic_score"
-	// KyouSortClusterCenterNear と KyouSortClusterCenterFar は、指定した概念の中心に近い順と遠い順。
-	// 概念を指定していなければ既定の順になる
-	KyouSortClusterCenterNear KyouSortType = "cluster_center_near"
-	KyouSortClusterCenterFar  KyouSortType = "cluster_center_far"
 )
 
 // KyouSortTypes は指定できる並び順の全部。MCP のスキーマもここから作る。
@@ -34,33 +30,19 @@ var KyouSortTypes = []KyouSortType{
 	KyouSortCreateTimeDesc, KyouSortCreateTimeAsc,
 	KyouSortUpdateTimeDesc, KyouSortUpdateTimeAsc,
 	KyouSortSemanticScore,
-	KyouSortClusterCenterNear, KyouSortClusterCenterFar,
 }
 
-// IsByScore は、記録そのものの値ではなく、検索で決まる値（近さや中心からの遠さ）で並べるか。
+// IsByScore は、記録そのものの値ではなく、検索で決まる値（近さ）で並べるか。
 func (t KyouSortType) IsByScore() bool {
-	return t == KyouSortSemanticScore || t == KyouSortClusterCenterNear || t == KyouSortClusterCenterFar
+	return t == KyouSortSemanticScore
 }
 
 // EffectiveSortType は実際に使う並び順を返す。
 func (q *FindQuery) EffectiveSortType() KyouSortType {
-	switch {
-	case q.SortType == "",
-		q.SortType == KyouSortSemanticScore && !q.HasSemanticText(),
-		(q.SortType == KyouSortClusterCenterNear || q.SortType == KyouSortClusterCenterFar) && q.SemanticClusterIDs == nil:
+	if q.SortType == "" || q.SortType == KyouSortSemanticScore && !q.HasSemanticFilter() {
 		return KyouSortRelatedTimeDesc
 	}
 	return q.SortType
-}
-
-// UnassignedSemanticClusterID は、どの概念にも入らなかった記録を選ぶときの ID。
-const UnassignedSemanticClusterID = "unassigned"
-
-var semanticClusterIDPattern = regexp.MustCompile(`^c[0-9a-f]{12}$`)
-
-// IsSemanticClusterID は、概念の ID の形をしているか。
-func IsSemanticClusterID(id string) bool {
-	return id == UnassignedSemanticClusterID || semanticClusterIDPattern.MatchString(id)
 }
 
 // SemanticTargetNames は SemanticTargets に使える値（semantic_search.Targets と同じ）。
@@ -76,6 +58,9 @@ func (q *FindQuery) ValidateResultOptions() error {
 		}
 		return fmt.Errorf("sort_type %q is not one of %s", q.SortType, strings.Join(names, ", "))
 	}
+	if q.HasSemanticText() && q.SimilarKyouID != nil {
+		return errors.New("semantic_text and similar_kyou_id cannot be used together")
+	}
 	if q.SemanticMinScore != nil && !IsSemanticScore(*q.SemanticMinScore) {
 		return fmt.Errorf("semantic_min_score must be between -1 and 1: %v", *q.SemanticMinScore)
 	}
@@ -88,11 +73,6 @@ func (q *FindQuery) ValidateResultOptions() error {
 	for _, target := range q.SemanticTargets {
 		if !slices.Contains(SemanticTargetNames, target) {
 			return fmt.Errorf("semantic_targets %q is not one of %s", target, strings.Join(SemanticTargetNames, ", "))
-		}
-	}
-	for _, id := range q.SemanticClusterIDs {
-		if !IsSemanticClusterID(id) {
-			return fmt.Errorf("semantic_cluster_ids: %q is not an id of a concept", id)
 		}
 	}
 	if q.SemanticTopK != nil && *q.SemanticTopK < 1 {
@@ -115,13 +95,12 @@ func IsSemanticScore(score float64) bool {
 // 意味検索の上位何件かは一緒に検索した範囲で変わるので、別の範囲で掛け直すと、残るはずの記録が落ちる。
 func (q *FindQuery) ClearResultOptions() {
 	q.SemanticText = nil
+	q.SimilarKyouID = nil
 	q.SemanticMinScore = nil
 	q.SemanticTopK = nil
 	q.SemanticMaxPerText = nil
 	q.SemanticTargets = nil
 	q.SemanticImageMinScore = nil
 	q.SemanticDiversity = nil
-	q.SemanticClusterIDs = nil
-	q.SemanticClustersAnd = false
 	q.SortType = ""
 }

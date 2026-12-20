@@ -543,5 +543,4 @@ var errorCodeHTTPStatus = map[string]int{
 	InvalidSemanticResponseDataError:                                 http.StatusInternalServerError, // ERR000478
 	SemanticOperationError:                                           http.StatusInternalServerError, // ERR000479
 	RelatedKyouTargetNotFoundError:                                   http.StatusNotFound,            // ERR000480
-	SemanticClusterNotFoundError:                                     http.StatusNotFound,            // ERR000481
 }

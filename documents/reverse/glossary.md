@@ -69,7 +69,7 @@ gkill で使われる独自用語・略称・概念の定義集。コードベ�
 | 用語 | UI表示名 | 説明 | 由来 |
 |------|---------|------|------|
 | **Dnote** | 集計ビュー | データ集計・分析機能。Predicate（条件）でフィルタし、KeyGetter（集計キー）でグルーピングし、AggregateTarget（集計対象）で集計する | Daily Record summary Notebook |
-| **Ryuu** | 関連情報 | 表示中の Kyou と時刻が近い関連 Kyou を表示する機能。検索範囲（n時間）と抽出条件を指定可能 | 流、龍 |
+| **Ryuu** | 関連情報 | 表示中の Kyou と時刻が近い関連 Kyou を表示する機能。検索範囲（n時間）と抽出条件を指定可能。時刻でなく、内容の似た Kyou を出す行も作れる（[ADR-0126](../adr/0126-similar-records-are-a-search-condition.md)） | 流、龍 |
 | **HTML 出力** | HTML エクスポート | いまの列（Rykv / Mi）の検索結果・メディア・設定を焼き込んだ単一 HTML（または HTML ＋ 同名フォルダ）を作る機能。共有リンクと違い gkill が動いていなくても開け、通信もしない（地図だけ例外）。入口は共有ダイアログ | — |
 
 ### 認証不要ページ
@@ -135,7 +135,7 @@ KFTL（Key Fairy Textbase Lifelogger）は、テキストで複数のデータ�
 | **Repository 4層パターン** | 各データ型のデータアクセスを4層で実装するパターン: (1) `*_repository.go`（インタフェース定義） → (2) `*_repository_sqlite3_impl.go`（SQLite3 直接アクセス） → (3) `*_repository_cached_sqlite3_impl.go`（キャッシュ付きラッパー） → (4) `*_repository_temp_sqlite3_impl.go`（トランザクション用一時リポジトリ） |
 | **GkillRepositories** | ユーザ別の全リポジトリ集約構造体。読み取り用（`XxxReps` = 複数リポジトリの集約）と書き込み用（`WriteXxxRep` = 単一リポジトリ）を保持する |
 | **GkillDAOManager** | 全 DAO の中央管理。`GetRepositories()` でユーザ別リポジトリを取得し、`GetTempReps()` でトランザクション用一時リポジトリを管理する |
-| **GkillServerAPI** | HTTP API ハンドラ。gorilla/mux で全エンドポイント（110件）を提供する。`gkill_server_api/` パッケージ（handle_*.go 139ファイル）に分割実装 |
+| **GkillServerAPI** | HTTP API ハンドラ。gorilla/mux で全エンドポイント（107件）を提供する。`gkill_server_api/` パッケージ（handle_*.go 136ファイル）に分割実装 |
 | **TempReps** | KFTL パース時のトランザクション用一時リポジトリ。`CommitTX` で本リポジトリに反映、`DiscardTX` で破棄する |
 | **Rep / 記録保管場所** | データ保存先の SQLite3 ファイル。ユーザ・デバイス・データ型ごとに割り当てられる |
 | **RepType / 記録タイプ** | リポジトリの分類。メモ帳、打刻帳、支出、数値記録、タスク、気分、ブックマーク、リポスト等 |
@@ -217,7 +217,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | **ホットリロード** | データの自動再読み込み機能 |
 | **FindQuery** | 検索クエリ。キーワード・日時範囲・タグ・データ型・デバイス等の複合条件で Kyou を検索する |
 | **意味検索** | キーワード欄の「意味」（`FindQuery.SemanticText`）。言葉が一致しなくても、意味の近い記録を探す。文を数の並び（ベクトル）に変えるモデルを端末の中で動かし、ほかの条件で残った記録を、近さが下限以上のものへ絞る（下限は設定画面で変えられる。[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)）。モデルは `$GKILL_HOME/tools/semantic/`（`install_tools semantic` で入れる）、ベクトルは `$GKILL_HOME/caches/semantic_cache/{user_id}/` に置き、`generate_semantic_cache` だけが作る（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
-| **概念** | 内容の近い記録を自動で分けたまとまり（`FindQuery.SemanticClusterIDs`）。文・文書・画像を、広い話題から具体的な話題へ最大3階層の1本の木にする。名前は用意した言葉の表から選び、特徴的な語とは分けて持つ。ID（`c` と16進12桁）は作り直しても変わらない。どれにも合わない記録は `unassigned`。利用者の付けるタグとは別のもの（[ADR-0124](../adr/0124-concept-clusters.md)） |
+| **似た記録（類似検索）** | 1つの記録を起点に、内容の近い記録を探す（`FindQuery.SimilarKyouID`）。キーワード欄の「類似」、記録の右クリックの「類似検索」（ライフログビューでは右端の新しい列、ほかの画面ではダイアログで開く）、関連情報の「内容が似ている」の3か所で使う。作成済みのベクトルどうしを比べるので、モデルを読み込まない。文は文と、画像は画像とだけ比べる（[ADR-0126](../adr/0126-similar-records-are-a-search-condition.md)） |
 | **サムネイルキャッシュ / 互換動画キャッシュ** | IDFリポジトリ配下の画像・動画から作る派生ファイル。`$HOME/gkill/caches/{thumb,video}_cache/{user_id}/{rep_name}/` に `{sha1(相対パス)}_{ファイルサイズ}_{W}x{H}.jpg`（縦横比を保つ `thumb_mode=fit` のときは `_fit.jpg` で終わる。動画は `_compat_720p.mp4`）の名前で保存される。専用の配信ルートは無く、`/files/{rep_name}/...?thumb=` 経由でのみ生成・配信される。rep名は利用者間で一意でないため、利用者IDを1階層挟んで混ざらないようにしている |
 | **ZIPキャッシュ** | IDFKyouのZIPファイルを展開したキャッシュ。`$HOME/gkill/caches/zip_cache/{user_id}/{rep_name}/{sha1}/` に保存される。利用者ID・リポジトリ名・**ZIPファイルの絶対パス文字列**のSHA1をキーとし、同一ファイルの再展開を回避する。配信時は利用者のディレクトリを起点に固定するので、他人のキャッシュは読めない |
 | **ZipEntry** | ZIP内のファイルエントリ情報。ファイル名・サイズ・パス等を含む。`/api/browse_zip_contents` のレスポンスとして返却される |
@@ -227,7 +227,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | **Argon2id** | パスワードの保存に使うメモリハードな鍵導出関数。gkill は `m=65536 KiB, t=3, p=4`、ソルト16バイト、鍵長32バイトで用いる。総当たりに必要な計算資源を引き上げ、`account.db` が流出しても資格情報にならないようにするのが目的 |
 | **PHC文字列** | Argon2id の保存形式。`$argon2id$v=19$m=65536,t=3,p=4$<ソルト>$<ハッシュ>` のようにアルゴリズム・パラメータ・ソルトを値自身に含む。パラメータが保存値側にあるので、後からコストを変えても既存の値をそのまま照合できる |
 | **パスワードリセットトークン** | パスワードを設定しなおすための単回使用の秘密（UUIDv4）。有効期限は72時間で `ACCOUNT.PASSWORD_RESET_TOKEN_EXPIRATION` に持つ。照合は constant-time。管理者の `/api/reset_password` か CLI の `reset_password` で発行する |
-| **MCP サーバ** | AI 統合用 MCP サーバ。3バリアントが存在する。**Read専用**（`gkill_server mcp --kind read`、16ツール）・**Write専用**（`gkill_server mcp --kind write`、42ツール）・**ReadWrite統合**（`gkill_server mcp --kind readwrite`、48ツール）。いずれも共通のプラグインツール1つ（`plugin_tools.go` の `PLUGIN_TOOLS`）を含む。各バリアントは stdio（ローカル）/ HTTP（OAuth 2.1付きリモート）の2モードをサポート |
+| **MCP サーバ** | AI 統合用 MCP サーバ。3バリアントが存在する。**Read専用**（`gkill_server mcp --kind read`、15ツール）・**Write専用**（`gkill_server mcp --kind write`、41ツール）・**ReadWrite統合**（`gkill_server mcp --kind readwrite`、46ツール）。いずれも共通のプラグインツール1つ（`plugin_tools.go` の `PLUGIN_TOOLS`）を含む。各バリアントは stdio（ローカル）/ HTTP（OAuth 2.1付きリモート）の2モードをサポート |
 | **スキル（Skill）** | 利用者ごとに AI へ渡す手順書。Agent Skills と同じ形（フォルダ1つ = スキル1つ。frontmatter に `name` / `description` を持つ `SKILL.md` と、参考資料・スクリプト等の付属ファイル）で、`$GKILL_HOME/skills/<user_id>/<name>/` に置かれる。読み書きするのは gkill_server だけ（`dao/skills/`。API 6本）で、MCP は `gkill_get_skill_list` / `gkill_get_skill`（3サーバ）と `gkill_add_skill` / `gkill_update_skill`（write / readwrite）から、設定画面は一覧・表示・zip のダウンロード / zip か md のアップロード・スキル丸ごとの削除から使う。MCP の Skills 拡張に対応したクライアントへは、ツールを呼ばなくてもアプリのスキルとして並ぶ形でも配る（ADR-0640）。履歴は持たず、スクリプトはサーバで実行しない（ADR-0634） |
 | **revision** | スキル内ファイルの版。中身の SHA-256 の先頭16桁で、`gkill_get_skill` がファイルごとに返す。`gkill_update_skill`（`/api/write_skill_file`）で既存のファイルを書き換えるときに必須で、省くと新規作成の意味になり、既にあるファイルなら 409（`ERR000436`）で断られる。渡した revision が今の中身と食い違う（読んだ後に誰かが書き換えた）ときも 409（`ERR000437`）で、応答に今の revision を添える。読み直して差分を取り込んでから出し直す楽観ロック |
 
@@ -252,11 +252,11 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 
 | 概念 | ファイルパス | 説明 |
 |------|-----------|------|
-| APIエンドポイント定義 | `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` | 全110エンドポイントのパス・メソッド・認証区分・ハンドラを1行1ルートで持つルート表（109 POST + 1 GET）。`serve.go` とテストハーネスがそのまま登録する正本 |
-| APIハンドラ（個別） | `src/server/gkill/api/gkill_server_api/handle_*.go` | 個別エンドポイントのハンドラ（handle_*.go 139ファイル、実装102 + テスト28） |
+| APIエンドポイント定義 | `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` | 全107エンドポイントのパス・メソッド・認証区分・ハンドラを1行1ルートで持つルート表（106 POST + 1 GET）。`serve.go` とテストハーネスがそのまま登録する正本 |
+| APIハンドラ（個別） | `src/server/gkill/api/gkill_server_api/handle_*.go` | 個別エンドポイントのハンドラ（handle_*.go 136ファイル、実装108 + テスト28） |
 | アクセスログミドルウェア | `src/server/gkill/api/gkill_server_api/gkill_server_api_access_log.go` | gorilla/mux ミドルウェア。全HTTPリクエストのアクセスログを `ACCESS` レベルで記録 |
-| リクエスト/レスポンス型 | `src/server/gkill/api/req_res/` | 全エンドポイントの入出力構造体（228ファイル） |
-| エラーコード定義 | `src/server/gkill/api/message/error_codes.go` | ERR000001〜ERR000481 の定数定義（計440件。欠番41、うち37は存在しないエンドポイントのコードを削除した跡） |
+| リクエスト/レスポンス型 | `src/server/gkill/api/req_res/` | 全エンドポイントの入出力構造体（222ファイル） |
+| エラーコード定義 | `src/server/gkill/api/message/error_codes.go` | ERR000001〜ERR000480 の定数定義（計439件。欠番41、うち37は存在しないエンドポイントのコードを削除した跡） |
 | GkillError / GkillMessage | `src/server/gkill/api/message/` | エラー・メッセージ構造体 |
 | KFTLパーサー | `src/server/gkill/api/kftl/` | KFTL テキストパース・リクエスト生成 |
 | Embed（SPA埋め込み） | `src/server/gkill/api/embed.go` | `//go:embed embed` ディレクティブ |
@@ -283,7 +283,7 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 | HTML 出力のエントリポイント | `src/client/export-main.ts` | 出力したファイルの中で動く第2のエントリ。ルータは持たない（`export-router-stub.ts`）。i18n も1言語だけの版（`export-i18n.ts`）へ差し替わる |
 | HTML 出力の画面 | `src/client/pages/exported-kyou-page.vue` | 焼き込んだ JSON の `screen` 印に応じて `exported-rykv-view` / `exported-mi-view` を描く。列の中身は通常と同じ `rykv-columns-view.vue` / `mi-columns-view.vue` |
 | GkillAPI シングルトン | `src/client/classes/api/gkill-api.ts` | バックエンド通信クライアント（約4,400行） |
-| リクエスト/レスポンス型 | `src/client/classes/api/req_res/` | TypeScript 版入出力型（198ファイル） |
+| リクエスト/レスポンス型 | `src/client/classes/api/req_res/` | TypeScript 版入出力型（196ファイル） |
 | データモデル | `src/client/classes/datas/` | Go構造体のTypeScriptミラー |
 | DashboardConfig | `src/client/classes/datas/config/dashboard-config.ts` | ダッシュボード設定クラス（MI検索条件・Dnote検索条件） |
 | PlayingTimeIsConfig | `src/client/classes/datas/config/playing-time-is-config.ts` | 実行中検索条件クラス（playing検索のカスタム条件） |
@@ -305,9 +305,9 @@ Dnote はデータ集計・分析機能。Predicate → KeyGetter → AggregateT
 
 | 概念 | ファイルパス | 説明 |
 |------|-----------|------|
-| MCP サーバー（Read） | `src/server/gkill/mcp/server_read.go` | 読み取り専用MCPサーバー（16ツール = 固有15 + プラグイン1、stdio/HTTP） |
-| MCP サーバー（Write） | `src/server/gkill/mcp/server_write.go` | 書き込み専用MCPサーバー（42ツール = 書き込み32 + Read便利9 + プラグイン1、stdio/HTTP） |
-| MCP サーバー（ReadWrite） | `src/server/gkill/mcp/server_readwrite.go` | 読み書き統合MCPサーバー（48ツール = 固有47 + プラグイン1、stdio/HTTP） |
+| MCP サーバー（Read） | `src/server/gkill/mcp/server_read.go` | 読み取り専用MCPサーバー（15ツール = 固有14 + プラグイン1、stdio/HTTP） |
+| MCP サーバー（Write） | `src/server/gkill/mcp/server_write.go` | 書き込み専用MCPサーバー（41ツール = 書き込み31 + Read便利9 + プラグイン1、stdio/HTTP） |
+| MCP サーバー（ReadWrite） | `src/server/gkill/mcp/server_readwrite.go` | 読み書き統合MCPサーバー（46ツール = 固有45 + プラグイン1、stdio/HTTP） |
 | MCP プラグインツール | `src/server/gkill/mcp/plugin_tools.go` | 3サーバ共通の `gkill_get_plugin_list` と、`gkill_get_kyous` へプラグイン本文を埋める `inlinePluginContents`（読み取りのみ。`post_plugin_config` は公開しない） |
 | MCP ログ | `src/server/gkill/mcp/access_log.go` | gkill_log 上の MCP のロガー。`logs/gkill_mcp_<kind>*.log` へ出し、レベルは `MCP_LOG` / 設定 / `--log` で制御 |
 | MCP ヘルプ | `src/server/gkill/mcp/help_topics.go` | `gkill_get_mcp_help` の topic 本文（12件）。ツール説明は要約にとどめ、詳細はここから取り出す（ADR-0622 / 0632） |

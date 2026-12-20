@@ -872,8 +872,8 @@ func semanticSearchWarnings(result *semantic_search.Result) []string {
 		return nil
 	}
 	condition := "query.semantic_text"
-	if result.Options.Text == "" {
-		condition = "query.semantic_cluster_ids"
+	if result.Options.SimilarKyouID != nil {
+		condition = "query.similar_kyou_id"
 	}
 	switch result.Status {
 	case semantic_search.StatusDisabled:
@@ -882,24 +882,22 @@ func semanticSearchWarnings(result *semantic_search.Result) []string {
 	case semantic_search.StatusModelUnavailable:
 		return []string{condition + ": nothing was searched because the model for searching by meaning is not installed " +
 			"on this gkill server or could not be loaded. Use query.words instead"}
-	case semantic_search.StatusClustersNotBuilt:
-		return []string{"query.semantic_cluster_ids: nothing was searched because the concepts are not built yet. " +
-			"The user can build them with the gkill_server generate_semantic_cache command"}
-	case semantic_search.StatusClusterNotFound:
-		return []string{"query.semantic_cluster_ids: nothing was searched because these concepts no longer exist (they were split, merged or dissolved when the concepts were rebuilt). " +
-			"Call gkill_get_semantic_clusters with the same cluster_ids: replaced lists where their records went"}
+	case semantic_search.StatusSimilarKyouNotFound:
+		return []string{condition + ": nothing was searched because no such record was found (it does not exist or was deleted). This does not mean that nothing is similar"}
+	case semantic_search.StatusSimilarKyouNotIndexed:
+		return []string{condition + ": nothing was searched because that record is not prepared for searching by meaning yet. " +
+			"The user can prepare it with the gkill_server generate_semantic_cache command"}
+	case semantic_search.StatusSimilarKyouNotSearchable:
+		return []string{condition + ": nothing was searched because that record has no text, file or image to compare (for example a mood value), or not for query.semantic_targets"}
 	}
 	warnings := []string{}
-	if len(result.MissingClusterIDs) != 0 {
-		warnings = append(warnings, "query.semantic_cluster_ids: ignored "+strings.Join(result.MissingClusterIDs, ", ")+" because they no longer exist; the rest were searched")
-	}
 	if result.PendingRecords != 0 {
 		warnings = append(warnings, fmt.Sprintf("%s: %d record(s) that match the other conditions are not prepared for searching by meaning yet, "+
 			"so part or all of their text was not searched. The user can prepare them with the gkill_server generate_semantic_cache command", condition, result.PendingRecords))
 	}
 	if result.Status == semantic_search.StatusBelowMinScore && result.BestScore != nil {
-		warnings = append(warnings, fmt.Sprintf("query.semantic_text: no record reached the score threshold %v; the closest one scored %v. "+
-			"Nothing close enough was found - pass a lower query.semantic_min_score only to look at what was nearest", result.Options.MinScore, *result.BestScore))
+		warnings = append(warnings, fmt.Sprintf("%s: no record reached the score threshold %v; the closest one scored %v. "+
+			"Nothing close enough was found - pass a lower query.semantic_min_score only to look at what was nearest", condition, result.Options.MinScore, *result.BestScore))
 	}
 	for _, target := range result.Targets {
 		if target.Status == semantic_search.StatusModelUnavailable && slices.Contains(result.Options.Targets, target.Target) {
@@ -957,10 +955,6 @@ func clipSemanticText(text string) string {
 // setSemanticMatch は1件の近さ・順位・当たった文を DTO に入れる。
 func setSemanticMatch(dto *req_res.KyouMCPDTO, result *semantic_search.Result, matchedText semantic_search.MatchedText) {
 	match := result.Matches[dto.ID]
-	dto.SemanticCenterDistance = match.CenterDistance
-	if result.Options.Text == "" {
-		return
-	}
 	score := match.Score
 	dto.SemanticScore = &score
 	dto.SemanticRank = match.Rank

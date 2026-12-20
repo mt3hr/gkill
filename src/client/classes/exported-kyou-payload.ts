@@ -225,6 +225,7 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
         // 並び順だけを変えたときも絞り込まない（アイコンで並べ替えただけで記録が欠ける）
         const comparable_query = query.clone()
         comparable_query.sort_type = column.query.sort_type
+        comparable_query.is_sort_type_selected = column.query.is_sort_type_selected
         const kyous = deep_equals(comparable_query, column.query)
             ? column.kyous
             : column.kyous.filter(kyou => does_kyou_match_query(kyou, query))
@@ -232,7 +233,7 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
         const sort_type = effective_kyou_sort_type(query)
         return sort_type === effective_kyou_sort_type(column.query)
             ? kyous.slice()
-            : to_sorted_kyous(kyous, sort_type, column)
+            : to_sorted_kyous(kyous, sort_type, column.semantic_scores)
     }
 
     // 列。kyou_ids から本体へ解決する
@@ -253,11 +254,7 @@ export function build_exported_api(raw: unknown): GkillAPIForExportedKyou {
                 kyous.push(kyou)
             }
         }
-        return {
-            query, kyous,
-            semantic_scores: as_record(column.semantic_scores) as Record<string, number>,
-            semantic_center_distances: as_record(column.semantic_center_distances) as Record<string, number>,
-        }
+        return { query, kyous, semantic_scores: as_record(column.semantic_scores) as Record<string, number> }
     })
 
     return api

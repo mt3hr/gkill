@@ -89,8 +89,8 @@ src/client/
 │   ├── shared-mi-page.vue
 │   ├── shared-rykv-page.vue
 │   ├── exported-kyou-page.vue   # HTML 出力したファイルの中で開く画面
-│   ├── views/              # ビューコンポーネント（221ファイル）
-│   └── dialogs/            # ダイアログコンポーネント（122ファイル、browse-zip-contents-dialog.vue 含む）
+│   ├── views/              # ビューコンポーネント（220ファイル）
+│   └── dialogs/            # ダイアログコンポーネント（123ファイル、browse-zip-contents-dialog.vue 含む）
 ├── i18n.ts                 # i18n設定（ja のみ静的、他6言語は動的import）
 ├── assets/                 # 画像等の静的アセット
 ├── classes/
@@ -98,7 +98,7 @@ src/client/
 │   │   ├── gkill-api.ts    # GkillAPI シングルトン（~4,400行、全API呼び出しを集約）
 │   │   ├── hydrate.ts      # JSON→クラスインスタンスの詰め替え（any を使わない共通ヘルパー）
 │   │   ├── find_query/     # 検索クエリビルダー
-│   │   └── req_res/        # リクエスト/レスポンス型（198ファイル）
+│   │   └── req_res/        # リクエスト/レスポンス型（196ファイル）
 │   ├── datas/              # TypeScriptデータモデル（Go構造体のミラー）
 │   ├── dnote/              # Dnote集計ユーティリティ（dnote-trend-aggregator.ts, dnote-predicate/ 等）
 │   ├── dto/                # データ転送オブジェクト
@@ -138,19 +138,19 @@ src/server/
     │   ├── find_filter_helpers.go  # 検索フィルタヘルパー
     │   ├── find_kyou_context.go    # 検索コンテキスト
     │   ├── find/                   # 検索クエリ構造体
-    │   ├── semantic_search/        # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存・概念の分類。ADR-0118・0123・0124・0125）
+    │   ├── semantic_search/        # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存・似た記録・関わりのある記録。ADR-0118・0123・0125・0126・0127）
     │   ├── message/                # メッセージ/エラー構造体
-    │   ├── req_res/                # リクエスト/レスポンス構造体（228ファイル）
+    │   ├── req_res/                # リクエスト/レスポンス構造体（222ファイル）
     │   ├── kftl/                   # KFTLパーサー（バックエンド側、50ステートメント型）
     │   │   ├── kftl_factory.go     # ファクトリ（ステートメント生成、日本語/ASCII両プレフィックス）
     │   │   └── *.go                # 各ステートメント型実装
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（212ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（210ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
-    │       ├── gkill_server_api_address.go  # ルート表（110エンドポイント: 109 POST + 1 GET。パス・メソッド・認証区分・ハンドラの正本）
+    │       ├── gkill_server_api_address.go  # ルート表（107エンドポイント: 106 POST + 1 GET。パス・メソッド・認証区分・ハンドラの正本）
     │       ├── auth.go             # セッション認証ヘルパー
     │       ├── auth_context.go     # AuthContext構造体（認証済みコンテキスト）
     │       ├── auth_middleware.go  # authMiddleware / authWithReposMiddleware
@@ -158,7 +158,7 @@ src/server/
     │       ├── utils.go            # ユーティリティ関数
     │       ├── web_push.go         # WebPush通知
     │       ├── gkill_server_api_access_log.go  # アクセスログミドルウェア
-    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、139ファイル）
+    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、136ファイル）
     ├── plugin/                     # プラグイン作者向けSDK
     │   └── sdk/                    # sdk.Run / sdk.Handler / sdk.EnsureConfig
     │       ├── chatview/           # AI チャット系プラグインの本文 HTML（chatview.Message → HTML。head・チップ・折りたたみを1か所に。ADR-0315）
@@ -277,9 +277,9 @@ AI連携用のMCP（Model Context Protocol）サーバーです。`gkill_server 
 
 ```
 src/server/gkill/mcp/
-├── server_read.go             # Read専用MCPサーバー（16ツール = 固有15 + プラグイン1、port 8808）
-├── server_write.go            # Write専用MCPサーバー（42ツール = 固有41 + プラグイン1、port 8809）
-├── server_readwrite.go        # Read/Write統合MCPサーバー（48ツール = 固有47 + プラグイン1、port 8810）
+├── server_read.go             # Read専用MCPサーバー（15ツール = 固有14 + プラグイン1、port 8808）
+├── server_write.go            # Write専用MCPサーバー（41ツール = 固有40 + プラグイン1、port 8809）
+├── server_readwrite.go        # Read/Write統合MCPサーバー（46ツール = 固有45 + プラグイン1、port 8810）
 ├── bootstrap.go               # 起動ブロック（Start。stdio / http の選択、server_start ログ）
 ├── config.go                  # 設定ファイル gkill_mcp.json の生成・読み込み・優先順位
 ├── jsonobj/                   # 順序つき JSON（JSON.stringify 互換の直列化。応答のバイト一致のため）
@@ -304,7 +304,7 @@ src/server/gkill/mcp/
     ├── find_query_schema.go  # gkill_get_kyous の検索条件スキーマ
     ├── access_log.go         # gkill_log 上のロガー（レベルは MCP_LOG / 設定 / --log で制御）
     ├── plugin_tools.go       # 3サーバ共通のプラグインツール（gkill_get_plugin_list）とプラグイン本文のインライン埋め込み
-    ├── help_topics.go        # gkill_get_mcp_help の topic 本文（search / semantic / concepts / pagination / mi / data_types / plugin / idf / deleted / reference_types / rep / kftl / config / skills の14件）
+    ├── help_topics.go        # gkill_get_mcp_help の topic 本文（search / semantic / pagination / mi / data_types / plugin / idf / deleted / reference_types / rep / kftl / config / skills の13件）
     ├── status_tool.go        # gkill_status とツール一覧の世代 schema_revision
     ├── gps_cursor.go         # GPS ログのページングカーソル（発行側と検証側の唯一の正本）
     ├── js_date.go / js_util.go # JS の Date・文字列変換と同じ結果を出す互換ヘルパ（応答のバイト一致のため）
@@ -431,7 +431,7 @@ documents/
 │   ├── screen-transition.md          # 画面遷移図
 │   ├── screen-specs.md               # 画面仕様（項目定義）
 │   ├── frontend-architecture.md      # フロントエンド設計ガイド
-│   ├── api-endpoints.md              # APIエンドポイント一覧（110件）
+│   ├── api-endpoints.md              # APIエンドポイント一覧（107件）
 │   ├── cross-boundary-map.md         # 言語・プロセス境界の対応表（verify_docs が突き合わせる）
 │   ├── error-handling-and-security.md # エラー処理・セキュリティ
 │   ├── operations-guide.md           # 運用ガイド

@@ -25,10 +25,11 @@ import { tag_exists_in_tag_struct } from '@/classes/tag-struct'
 import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/pages/views/rykv-dialog-kind'
 import type { ComponentRef } from '@/classes/component-ref'
 import { effective_kyou_sort_type, KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
-import { type KyouSortValues, sort_kyous_in_place, to_sort_values, to_sorted_kyous } from '@/classes/kyou-sort'
+import { type SemanticScores, sort_kyous_in_place, to_sorted_kyous } from '@/classes/kyou-sort'
 import { remove_kyou_from_list_by_id } from '@/classes/kyou-local-insert'
 import { collect_all_tag_names, reconcile_saved_column_tags } from '@/classes/saved-column-tag-reconcile'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
+import { build_similar_kyous_column_query } from '@/classes/similar-kyous-query'
 import { useRykvDetailPaneMetrics } from '@/classes/use-rykv-detail-pane-metrics'
 import type { Text } from '@/classes/datas/text'
 import type { Notification } from '@/classes/datas/notification'
@@ -102,7 +103,7 @@ export function useRykvColumns(options: {
     // 意味検索で見つかったファイルの中の場所（列の query_id → 記録の ID → 場所）。中身は変わらないので、深くは見張らない
     const semantic_locations: ShallowReactive<Map<string, Record<string, SemanticLocation>>> = shallowReactive(new Map<string, Record<string, SemanticLocation>>())
     // 意味検索の、記録の ID → 近さ。キーは列のquery_id。再検索せずに近い順へ並べ替えるために持つ
-    const kyou_sort_values = new Map<string, KyouSortValues>()
+    const semantic_scores = new Map<string, SemanticScores>()
     const dnote_reload_seq = ref(0) // Dnote再集計の世代番号。列を連打したとき古い再集計が後勝ちしないようにする
 
     // ── Computed ──
@@ -656,7 +657,7 @@ export function useRykvColumns(options: {
             abort_controllers.get(query_id)?.abort()
             semantic_pending_counts.value.delete(query_id)
             semantic_locations.delete(query_id)
-            kyou_sort_values.delete(query_id)
+            semantic_scores.delete(query_id)
 
             if (match_kyous_list.value[column_index]) {
                 match_kyous_list.value[column_index] = []
@@ -725,13 +726,13 @@ export function useRykvColumns(options: {
                 return
             }
 
-            const sort_values = to_sort_values(res)
+            const scores = res.semantic_scores ?? {}
             // 検索している間にアイコンで並び順を変えていたら、届いた結果（頼んだときの順）を今の順に並べ直す
             const sort_type = effective_kyou_sort_type(querys.value[column_index])
             match_kyous_list.value[column_index] = sort_type === effective_kyou_sort_type(base_query)
                 ? res.kyous
-                : to_sorted_kyous(res.kyous, sort_type, sort_values)
-            kyou_sort_values.set(query_id, sort_values)
+                : to_sorted_kyous(res.kyous, sort_type, scores)
+            semantic_scores.set(query_id, scores)
             semantic_pending_counts.value.set(query_id, res.semantic_pending_count ?? 0)
             semantic_locations.set(query_id, res.semantic_locations ?? {})
 
@@ -796,7 +797,7 @@ export function useRykvColumns(options: {
                 search_seqs.delete(closed_query.query_id)
                 semantic_pending_counts.value.delete(closed_query.query_id)
                 semantic_locations.delete(closed_query.query_id)
-                kyou_sort_values.delete(closed_query.query_id)
+                semantic_scores.delete(closed_query.query_id)
             }
 
             match_kyous_list.value.splice(column_index, 1)
@@ -1008,6 +1009,7 @@ export function useRykvColumns(options: {
     function onColumnRequestedChangeSortType(index: number, sort_type: KyouSortType): void {
         const query = querys.value[index].clone()
         query.sort_type = sort_type
+        query.is_sort_type_selected = true
         run_with_sidebar_search_suppressed(() => {
             querys.value.splice(index, 1, query)
             querys_backup.value.splice(index, 1, query.clone())
@@ -1016,7 +1018,7 @@ export function useRykvColumns(options: {
         save_column_querys()
         // 検索中の列は空なので何も起きない。届いた結果は search() が今の並び順に並べ直す
         if (match_kyous_list.value[index]) {
-            sort_kyous_in_place(match_kyous_list.value[index], sort_type, kyou_sort_values.get(query.query_id))
+            sort_kyous_in_place(match_kyous_list.value[index], sort_type, semantic_scores.get(query.query_id))
         }
         match_kyous_list_top_list.value[index] = 0
         props.gkill_api.set_saved_rykv_scroll_indexs(match_kyous_list_top_list.value, props.column_state_instance_key)
@@ -1066,7 +1068,45 @@ export function useRykvColumns(options: {
         }
     }
 
+    /**
+     * 「類似検索」。選んだ記録に近い順の列を右端に開く。同じ記録の列がもうあれば、そこへ移る。
+     * 列の条件を変えても勝手に検索しない設定でも、ここでは検索する（開いてすぐ結果を見るための列なので）。
+     * 列で開くのはこの画面だけ。タスクの画面を含むほかの画面は、ダイアログで開く
+     */
+    function open_similar_kyous_column(kyou_id: string): void {
+        const opened_index = querys.value.findIndex(query => query.similar_kyou_id === kyou_id)
+        if (opened_index !== -1) {
+            run_with_sidebar_search_suppressed(() => {
+                focus_column(opened_index)
+            })
+            scroll_to_column(querys.value[opened_index].query_id)
+            return
+        }
+        const default_query = query_editor_sidebar.value?.get_default_query()
+        if (!default_query) {
+            return
+        }
+        const query = build_similar_kyous_column_query(kyou_id, default_query, props.application_config)
+        query.query_id = props.gkill_api.generate_uuid()
+        // add_list_viewはfocused_queryを差し替えるので抑止で包む
+        run_with_sidebar_search_suppressed(() => {
+            add_list_view(query)
+        })
+        void search(querys.value.length - 1, query, true)
+        scroll_to_column(query.query_id)
+    }
+
+    /** 列が画面の外にあれば、見えるところまで横に送る */
+    function scroll_to_column(query_id: string): void {
+        nextTick(() => document.getElementById(query_id + '_kyou_list_view')
+            ?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }))
+    }
+
     function open_rykv_dialog(kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload): void {
+        if (kind === 'similar_kyous') {
+            open_similar_kyous_column(kyou.id)
+            return
+        }
         const dialog_id = props.gkill_api.generate_uuid()
         opened_dialogs.value.push({
             id: dialog_id,

@@ -5,9 +5,9 @@
 gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エンドポイントは **POST メソッド**（一部 GET あり）で、`/api/` プレフィックス配下に配置される。
 
 - **エンドポイント定義:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go`（パス・メソッド定義）
-- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、139ファイル。テスト24ファイルを含み、実装は100ファイル）
+- **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル、136ファイル。テスト24ファイルを含み、実装は100ファイル）
 - **認証ミドルウェア:** `src/server/gkill/api/gkill_server_api/auth_middleware.go`（`wrapNoAuth`/`wrapAuth`/`wrapAuthRepos`でハンドラ登録）
-- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/`（228ファイル）
+- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/`（222ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/`（HTTP非依存のユースケース関数、19ファイル）
 
 ## 共通仕様
@@ -20,7 +20,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 |---|---|---|---|
 | `wrapNoAuth` | 15 | `filterLocalOnly` のみ | `login`, `logout`, `reset_password`, `set_new_password`, `get_shared_kyous`, `urlog_bookmarklet`, `urlog_bookmarklet_page`, `get_kyous_mcp`, `get_rep_infos_mcp`, `upload_files`, `upload_gpslog_files`, `upload_skill`, `browse_zip_contents`, `get_idf_kyou_by_relative_path` |
 | `wrapAuth` | 26 | セッション検証 → Account / UserID / Device を `AuthContext` に設定 | `get_application_config`, `update_server_configs`, `add_user`, `generate_tls_file`, `update_cache`, `parse_kftl_text`, プラグイン4本, スキル5本（`upload_skill` 以外） 等 |
-| `wrapAuthRepos` | 69 | 上記に加えて `GkillRepositories` を解決 | データCRUD系（追加12 + 更新13 + 取得24 + 共有4 + 削除1 + 出力1 + リポジトリ/TX 5 + 意味検索8） |
+| `wrapAuthRepos` | 66 | 上記に加えて `GkillRepositories` を解決 | データCRUD系（追加12 + 更新13 + 取得24 + 共有4 + 削除1 + 出力1 + リポジトリ/TX 5 + 意味検索8） |
 
 > **`wrapNoAuth` = 認証なし、ではない。** 上表の `wrapNoAuth` のうち
 > `upload_files` / `upload_gpslog_files` / `upload_skill` / `browse_zip_contents` /
@@ -81,14 +81,13 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 | `not_words` | []string \| null | 除外キーワード（対象列と付随テキストに含む記録を落とす。ID は見ない） |
 | `semantic_text` | string \| null | 意味検索の検索文（null=使わない。空文字は「条件なし」と同じ）。ほかの条件で残った記録を、近さが下限以上のものへ絞る。`words` と同時に指定すると両方が効く。`add_tag` と共有では受け付けない（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)） |
 | `semantic_min_score` | number \| null | 意味検索の近さの下限（-1〜1。この値を含む。`-1` で下限なし。null=利用者の設定、それも無ければ標準の値）（[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)） |
+| `similar_kyou_id` | string \| null | この ID の記録に似た記録を探す（null=使わない）。起点は期間・タグなどの条件に関係なく探し、条件は結果だけに効く。起点の記録は結果に入らない。作成済みのベクトルどうしを比べるので、モデルは読み込まない。空文字・見つからない ID は0件（「条件なし」にはならない）で、理由を `messages` に入れる（`MSG000103`〜`MSG000105`）。`semantic_text` と同時には使えない（400）。絞り方は `semantic_*` と同じで、下限の標準の値だけが違う（[ADR-0126](../adr/0126-similar-records-are-a-search-condition.md)） |
 | `semantic_top_k` | number \| null | 意味検索で残す数の上限（違う文で数える。1以上。null=無制限） |
 | `semantic_max_per_text` | number \| null | 同じ文の記録を残す数の上限（1以上。null=無制限） |
 | `semantic_targets` | []string \| null | 意味検索で探す対象。`text`（記録の文）/ `file`（ファイルの中の文）/ `image`（画像・動画・録音）。null=使えるもの全部（[ADR-0123](../adr/0123-image-search-with-a-second-model.md)・[ADR-0125](../adr/0125-search-inside-files.md)） |
 | `semantic_image_min_score` | number \| null | `image` の近さの下限（文とはモデルが違い、目盛りも違う。null=標準の値） |
 | `semantic_diversity` | number \| null | 似た記録を減らす強さ（0〜1。0=近さだけ、1=違いだけ。null=使わない）。使うときは件数を指定しなければ50件まで |
-| `semantic_cluster_ids` | []string \| null | 概念での絞り込み（どれかに入る記録。`[]` は0件）。ID は `/api/get_semantic_clusters` が返し、分類を作り直しても変わらない。無くなった概念は除いて検索し、1つも残らなければ0件（[ADR-0124](../adr/0124-concept-clusters.md)） |
-| `semantic_clusters_and` | bool | `semantic_cluster_ids` の全部に当てはまる記録だけにする（どれか1つに入り、残りの全部にも近いもの）。無くなった概念が1つでもあれば0件 |
-| `sort_type` | string | 並び順。`cluster_center_near` / `cluster_center_far`（概念の中心に近い順・遠い順。`semantic_cluster_ids` があるときだけ）/ `related_time_desc`（省略時）/ `related_time_asc` / `create_time_desc` / `create_time_asc` / `update_time_desc` / `update_time_asc` / `semantic_score`（近い順。`semantic_text` が無ければ省略時と同じ）。同じ値どうしは関連日時の新しい順 → ID → 種類（[ADR-0121](../adr/0121-kyou-sort-type-in-find-query.md)）。範囲外の値は `ERR000474`（400） |
+| `sort_type` | string | 並び順。`related_time_desc`（省略時）/ `related_time_asc` / `create_time_desc` / `create_time_asc` / `update_time_desc` / `update_time_asc` / `semantic_score`（近い順。`semantic_text` か `similar_kyou_id` が無ければ省略時と同じ）。同じ値どうしは関連日時の新しい順 → ID → 種類（[ADR-0121](../adr/0121-kyou-sort-type-in-find-query.md)）。範囲外の値は `ERR000474`（400） |
 | `tags` | []string \| null | タグ名一覧（非nullでタグフィルタ有効） |
 | `tags_and` | bool | `tags` をAND条件にするか |
 | `reps` | []string \| null | リポジトリ名一覧（非nullでリポジトリフィルタ有効。下記の注を参照） |
@@ -182,7 +181,7 @@ gkill サーバーは gorilla/mux ベースの HTTP API を提供する。全エ
 }
 ```
 
-> `semantic_pending_count` は、`semantic_text` で検索したときに、まだ意味検索用のデータが作られていない文を持つ記録の数（それ以外の検索では 0）。作るのは CLI の `generate_semantic_cache` だけ。`semantic_scores` は、意味検索のときだけ、記録の ID → 検索文との近さ（大きいほど近い。確率ではない）。画面が検索し直さずに近い順へ並べ替えるために使う。2つ以上の対象を同時に探したときは、対象ごとの順位から作った値（RRF）で、そのままの近さではない。`semantic_center_distances` は概念で絞ったときだけの、概念の中心との遠さ。`semantic_locations` は、ファイルの中で見つかった記録だけの、記録の ID → `{locator, text}`（何ページか、と始めのほうの文）。
+> `semantic_pending_count` は、`semantic_text` で検索したときに、まだ意味検索用のデータが作られていない文を持つ記録の数（それ以外の検索では 0）。作るのは CLI の `generate_semantic_cache` だけ。`semantic_scores` は、意味検索のときだけ、記録の ID → 検索文との近さ（大きいほど近い。確率ではない）。画面が検索し直さずに近い順へ並べ替えるために使う。2つ以上の対象を同時に探したときは、対象ごとの順位から作った値（RRF）で、そのままの近さではない。`semantic_locations` は、ファイルの中で見つかった記録だけの、記録の ID → `{locator, text}`（何ページか、と始めのほうの文）。
 >
 > `Kyou` の実体（`typed_kmemo` など `typed_*` フィールド）はサーバーの `get_kyous` レスポンスには含まれない。クライアントが必要に応じて後から個別ロードする値。
 
@@ -521,30 +520,27 @@ Append-Only DAO なので「削除」も INSERT で、`is_deleted` を立てた�
 |---|---|
 | `/api/get_gps_log` | GPSログ取得（日付範囲指定） |
 
-## 意味検索（8件）
+## 意味検索（6件）
 
-初めの5件は CLI の `generate_semantic_cache` だけが使う。ベクトルの計算は CLI の側で行い、サーバは渡すことと保存することだけをする（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。意味検索を使わない設定のサーバでは、この5件は 409（ERR000476。[ADR-0122](../adr/0122-semantic-search-can-be-turned-off.md)）。
+初めの4件は CLI の `generate_semantic_cache` だけが使う。ベクトルの計算は CLI の側で行い、サーバは渡すことと保存することだけをする（[ADR-0118](../adr/0118-semantic-search-runs-in-process.md)）。意味検索を使わない設定のサーバでは、この4件は 409（ERR000476。[ADR-0122](../adr/0122-semantic-search-can-be-turned-off.md)）。
 
 | パス | 説明 |
 |---|---|
-| `/api/get_semantic_pending_texts` | まだベクトルの無い文を、新しい記録のものから返す（1回に既定 2000 件・最大 5000 件。コード由来。`total_count` は全部の数）。`query` を渡すと、その検索条件に一致する記録の文だけ。`model_version` がサーバのモデルの版と違う・サーバにモデルが無いときは 409（ERR000472）。`query` 無しで `remove_unused` を立てると、使われなくなって 30 日過ぎたベクトルを先に消す。`model_version` に `画像用のモデルの版 + "+text1"` を渡すと、画像を文の概念へ入れるために要る、概念ごとの代表の文だけを返す（`query` は使わない。[ADR-0124](../adr/0124-concept-clusters.md)） |
+| `/api/get_semantic_pending_texts` | まだベクトルの無い文を、新しい記録のものから返す（1回に既定 2000 件・最大 5000 件。コード由来。`total_count` は全部の数）。`query` を渡すと、その検索条件に一致する記録の文だけ。`model_version` がサーバのモデルの版と違う・サーバにモデルが無いときは 409（ERR000472）。`query` 無しで `remove_unused` を立てると、使われなくなって 30 日過ぎたベクトルを先に消す。 |
 | `/api/add_semantic_vectors` | 計算したベクトルを保存する（`key` は上の応答のもの、`vector` は float32 のリトルエンディアンを base64 にしたもの）。版が違えば 409（ERR000472）、長さや値がおかしければ 400（ERR000469）で、1件も保存しない |
 | `/api/get_semantic_pending_files` | 中身を調べていない（または変わった）ファイルを、新しい記録のものから返す。`kind` は `document` / `image` / `audio`。ファイルの場所（`path`）は、この PC からの要求にだけ付ける |
 | `/api/add_semantic_files` | 調べた結果（場所ごとの部分と抜粋、読めなかった理由）を保存する。部分のベクトルは `/api/add_semantic_vectors` で別に送る |
-| `/api/build_semantic_clusters` | 概念の分類を作る。前に作ってからあまり変わっていなければ作り直さない（`force` で必ず作る） |
-| `/api/get_semantic_status` | 入っているモデル・作った数・残り・分類の状態・データの大きさ。最後に数えた値を返し、記録を全部は調べない |
-| `/api/get_semantic_clusters` | 概念の木（文と画像で1本）。件数・特徴的な語・例・期間は、`query` に合う記録だけから作る。`parent_id`・`cluster_ids`・`flat`・`depth` で範囲を、`detail` で語や例を付けるかを、`sort` で並びを選ぶ（[ADR-0124](../adr/0124-concept-clusters.md)） |
-| `/api/rename_semantic_cluster` | 概念に名前を付ける（30字まで。`name` が空なら外して、自動の名前に戻す）。名前は意味検索のキャッシュに置き、記録やタグは変えない。今の分類に無い ID は 404（ERR000481） |
-| `/api/get_related_kyous` | 1つの記録の周辺。意味の近い記録・属する概念・前後の時間・同じタグ・近い場所・参照を、根拠ごとに分けて返す |
+| `/api/get_semantic_status` | 入っているモデル・作った数・残り・データの大きさ。最後に数えた値を返し、記録を全部は調べない |
+| `/api/get_related_kyous` | 1つの記録の周辺。意味の近い記録・前後の時間・同じタグ・近い場所・参照を、根拠ごとに分けて返す（[ADR-0127](../adr/0127-drop-concept-clusters.md)） |
 
-## MCP連携（2件 + MCPツール16個）
+## MCP連携（2件 + MCPツール15個）
 
 | パス | 説明 |
 |---|---|
 | `/api/get_kyous_mcp` | MCP経由でのKyouデータ取得（IDFペイロードに`rep_name`/`is_image`等含む）。リクエストの `create_apps` / `update_apps` は「どのアプリが書いたか / 最後に更新したか」の許可リスト（`gkill_kftl` / `gkill_wear` / `gkill_mcp_readwrite` / `urlog_bookmarklet` など。null=フィルタ未使用、非nullの空配列=0件）。応答の各 `kyous[]` には `create_app` / `update_app` が常時載り、絞り込みの結果を応答から検証できる。並び順は `query.sort_type`。省略時以外の並びの `cursor` は、条件が違う検索に渡すと `ERR000475`（400）。`query.semantic_text` があるときは、ほかの絞り込みを済ませた後に意味検索を行い、記録ごとに `semantic_score` / `semantic_rank` / `semantic_matched_field` / `semantic_matched_text`、応答全体に `semantic_search`（状態・モデル・比べた数・未作成の数・実際に使った条件）を付ける（[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)） |
 | `/api/get_rep_infos_mcp` | rep名・rep種別・canonical_rep_types・プラグイン一覧の取得。`rep_infos[].indexed_at` はその rep の索引の最終更新時刻（RFC3339。索引を持つ rep のみ＝現状は IDF）で、**索引が止まっていることを検知できる**（rep に置いただけのファイルは update_cache を通すまで検索に出ず、警告も出ないため）。`attached_data_reps[]`（`{rep_name, data_kind}`。data_kind は tag / text / notification / gpslog）はタグ・テキスト・通知・GPSログの書き込み先 rep の一覧で、「add_tag / add_text がどこへ書かれるか」を書く前に知るためのもの。**`rep_infos` と混ぜてはいけない別リスト** —— `query.reps` へ渡すと Kyou の `rep_name` と一致せず静かに0件になる |
 
-MCPサーバは16個のReadツールを提供する。内訳は固有の15（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_kyous`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_all_rep_names`, `gkill_get_gps_log`, `gkill_get_application_config`, `gkill_get_rep_infos`, `gkill_get_idf_file`, `gkill_get_kyou_history`, `gkill_get_skill_list`, `gkill_get_skill`）と、3サーバ共通のプラグインツール1つ（`gkill_get_plugin_list`。`src/server/gkill/mcp/plugin_tools.go` の `PLUGIN_TOOLS` を各サーバの `TOOLS` 配列に展開している）。`gkill_get_idf_file` はバックエンドの `/files/{repName}/{filePath}` エンドポイントをプロキシしてIDFファイルの実データを返す。`gkill_get_kyou_history` は型別の `/api/get_*`（`/api/get_kmemo` 等）が返す histories をそのまま返す ―― 削除済みの版も含むので、`gkill_get_kyous` からは見えなくなった記録を読み返す唯一の経路になる。`gkill_status` はバックエンドを叩かずに答えられる部分（サーバ種別・ツール一覧の世代 `schema_revision`・起動時刻）と、`/api/get_application_config` から取る接続先アカウントとビルド情報を返す（届かないときは `gkill_reachable:false`）。スキルの2本（と write / readwrite の `gkill_add_skill` / `gkill_update_skill`）は `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶ（ADR-0634。削除ツールは実装だけで公開していない）。
+MCPサーバは15個のReadツールを提供する。内訳は固有の14（`gkill_status`, `gkill_get_mcp_help`, `gkill_get_kyous`, `gkill_get_mi_board_list`, `gkill_get_all_tag_names`, `gkill_get_all_rep_names`, `gkill_get_gps_log`, `gkill_get_application_config`, `gkill_get_rep_infos`, `gkill_get_idf_file`, `gkill_get_kyou_history`, `gkill_get_skill_list`, `gkill_get_skill`）と、3サーバ共通のプラグインツール1つ（`gkill_get_plugin_list`。`src/server/gkill/mcp/plugin_tools.go` の `PLUGIN_TOOLS` を各サーバの `TOOLS` 配列に展開している）。`gkill_get_idf_file` はバックエンドの `/files/{repName}/{filePath}` エンドポイントをプロキシしてIDFファイルの実データを返す。`gkill_get_kyou_history` は型別の `/api/get_*`（`/api/get_kmemo` 等）が返す histories をそのまま返す ―― 削除済みの版も含むので、`gkill_get_kyous` からは見えなくなった記録を読み返す唯一の経路になる。`gkill_status` はバックエンドを叩かずに答えられる部分（サーバ種別・ツール一覧の世代 `schema_revision`・起動時刻）と、`/api/get_application_config` から取る接続先アカウントとビルド情報を返す（届かないときは `gkill_reachable:false`）。スキルの2本（と write / readwrite の `gkill_add_skill` / `gkill_update_skill`）は `/api/get_skill_list`・`/api/get_skill`・`/api/write_skill_file` を呼ぶ（ADR-0634。削除ツールは実装だけで公開していない）。
 
 ## TLS・セキュリティ（1件）
 
@@ -662,9 +658,9 @@ MCPサーバは16個のReadツールを提供する。内訳は固有の15（`gk
 
 ## 補足
 
-- **合計:** `/api/` エンドポイント 110件（109 POST + 1 GET）+ 非APIルート 21件（PathPrefix 20 + Path 1）
+- **合計:** `/api/` エンドポイント 107件（106 POST + 1 GET）+ 非APIルート 21件（PathPrefix 20 + Path 1）
 - **ルート表（正本）:** `src/server/gkill/api/gkill_server_api/gkill_server_api_address.go` の `apiRoutes()`。パス・HTTPメソッド・認証区分・無認証ボディ上限・ハンドラを1行1ルートで持ち、本番（`serve.go`）とテストハーネスがそのまま登録する。表に載っている = 実行時に応答する（「定義はあるが未登録」は構造的に起きない。[ADR-0709](../adr/0709-api-route-table-single-source.md)）
 - **ハンドラ実装:** `src/server/gkill/api/gkill_server_api/handle_*.go`（1ハンドラ1ファイル）
-- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/` 配下に各エンドポイント対応の構造体（228ファイル）
+- **リクエスト/レスポンス型:** `src/server/gkill/api/req_res/` 配下に各エンドポイント対応の構造体（222ファイル）
 - **ビジネスロジック:** `src/server/gkill/usecase/` 配下にHTTP非依存のユースケース関数（19ファイル）
 - かつて `get_kftl_template` と `get_gkill_info` はアドレス定義だけがあり（ハンドラ未登録で実行時404）、Web クライアントにも同じ残骸が揃っていた。2026-09-14 にルート表を正本化した際に削除した。Web クライアント（`gkill-api.ts`）の `xxx_address` / `xxx_method` は `gkill-api.test.ts` が表と突き合わせる

@@ -18,7 +18,7 @@
                         i18n.global.t('FIND_QUERY_TITLE') }} </v-btn>
             </v-col>
         </v-row>
-        <v-text-field v-if="is_use_custom_find_kyou_query" type="number" v-model="find_duration_hour" min="0"
+        <v-text-field v-if="is_show_find_duration_hour" type="number" v-model="find_duration_hour" min="0"
             :label="i18n.global.t('RYUU_FIND_DURATION_HOUR_TITLE')" />
         <v-row class="pa-0 ma-0 flex-row-reverse gkill-dialog-actions">
             <v-col cols="auto" class="pa-0 ma-0">
@@ -61,6 +61,7 @@ const {
     find_duration_hour,
     is_use_custom_find_kyou_query,
     related_time_match_types,
+    is_show_find_duration_hour,
     root_predicate,
 
     // Methods

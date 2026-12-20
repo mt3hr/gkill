@@ -132,9 +132,6 @@ func dispatchReadToolCall(ctx *CallContext, name string, args any) (*jsonobj.Obj
 	case "gkill_get_kyou_history":
 		return handleGetKyouHistory(ctx, args)
 
-	case "gkill_get_semantic_clusters":
-		return handleGetSemanticClusters(ctx, args)
-
 	case "gkill_get_related_kyous":
 		return handleGetRelatedKyous(ctx, args)
 
@@ -245,9 +242,9 @@ func handleGetKyous(ctx *CallContext, args any) (*jsonobj.Object, error) {
 const entryCursorsMark = "entry_cursors"
 
 // needsEntryCursors は、頁を切り直すときのカーソルを、この MCP では作れない検索か。
-// 対象を組み合わせた順位・概念の中心からの遠さは応答の値だけでは決まらないので、本体に作ってもらう。
+// 対象を組み合わせた順位は応答の値だけでは決まらないので、本体に作ってもらう。
 func needsEntryCursors(query *jsonobj.Object) bool {
-	return query != nil && (query.Has("semantic_text") || query.Has("semantic_cluster_ids"))
+	return query != nil && (query.Has("semantic_text") || query.Has("similar_kyou_id"))
 }
 
 // nullish は `value ?? fallback`。
@@ -854,8 +851,6 @@ func summarizeReadToolPayloadBody(name string, payload *jsonobj.Object) (string,
 			more = " (more available: pass offset:" + jsString(payload.Value("next_offset")) + ")"
 		}
 		return "Returned " + shown + " of " + total + " versions" + offset + more + deleted + ".", true
-	case "gkill_get_semantic_clusters":
-		return summarizeSemanticClusters(payload), true
 	case "gkill_get_related_kyous":
 		return summarizeRelatedKyous(payload), true
 	case "gkill_get_rep_infos":

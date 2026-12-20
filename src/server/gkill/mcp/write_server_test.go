@@ -334,9 +334,9 @@ func TestWriteJSONRPCProtocol(t *testing.T) {
 		expectEqual(t, response.Value("result"), obj())
 	})
 
-	t.Run("tools/list returns 42 tools", func(t *testing.T) {
+	t.Run("tools/list returns 41 tools", func(t *testing.T) {
 		response := serverMessage(t, setup(), obj("jsonrpc", "2.0", "id", 3, "method", "tools/list"))
-		expectEqual(t, len(arrAt(t, response, "result", "tools")), 42)
+		expectEqual(t, len(arrAt(t, response, "result", "tools")), 41)
 	})
 
 	t.Run("tools/list includes all expected tool names", func(t *testing.T) {
@@ -360,7 +360,6 @@ func TestWriteJSONRPCProtocol(t *testing.T) {
 			"gkill_add_rekyou", "gkill_update_rekyou", "gkill_add_mirekyou", "gkill_update_mirekyou", "gkill_add_notification", "gkill_update_notification", "gkill_update_idf",
 			// Skill tools
 			"gkill_add_skill", "gkill_update_skill",
-			"gkill_rename_semantic_cluster",
 			// Plugin tools
 			"gkill_get_plugin_list",
 		} {

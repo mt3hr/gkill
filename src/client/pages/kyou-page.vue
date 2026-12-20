@@ -52,7 +52,10 @@
                 @registered_kyou="onRegisteredKyou"
                 @updated_kyou="onUpdatedKyou"
                 @registered_tag="onRegisteredTag"
-                @updated_tag="onUpdatedTag" />
+                @updated_tag="onUpdatedTag"
+                @requested_open_rykv_dialog="open_rykv_dialog" />
+            <RykvDialogHost :application_config="application_config" :gkill_api="gkill_api" :dialogs="opened_dialogs"
+                :enable_context_menu="enable_context_menu" :enable_dialog="enable_dialog" v-on="dialogHostHandlers" />
             <ApplicationConfigDialog :application_config="application_config" :gkill_api="gkill_api"
                 :app_content_height="app_content_height" :app_content_width="app_content_width"
                 :is_show="is_show_application_config_dialog"
@@ -72,6 +75,7 @@ import type { GkillMessage } from '@/classes/api/gkill-message'
 import ApplicationConfigDialog from './dialogs/application-config-dialog.vue'
 import HelpDialog from './dialogs/help-dialog.vue'
 import KyouView from './views/kyou-view.vue'
+import RykvDialogHost from './views/rykv-dialog-host.vue'
 import { useKyouPage } from '@/classes/use-kyou-page'
 import GkillMessageFeedView from './views/gkill-message-feed-view.vue'
 
@@ -95,6 +99,7 @@ const {
     is_image_view,
     kyou,
     is_loading,
+    opened_dialogs,
 
     // Computed
     page_list,
@@ -109,6 +114,10 @@ const {
     onUpdatedTag,
     load_application_config,
     show_application_config_dialog,
+    open_rykv_dialog,
+
+    // Event relay objects
+    dialogHostHandlers,
 } = useKyouPage()
 </script>
 <style lang="css" scoped>

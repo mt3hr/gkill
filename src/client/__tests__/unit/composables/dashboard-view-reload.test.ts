@@ -299,6 +299,7 @@ describe('保存した検索条件', () => {
     test('集計: この画面で選べない条件は、保存に残っていても使わない', async () => {
         const saved = make_saved_query()
         saved.semantic_text = '旅行の計画'
+        saved.similar_kyou_id = 'kyou-a'
         saved.for_mi = true
         saved.mi_board_name = 'board_a'
         saved.rep_types = ['mi']
@@ -307,6 +308,7 @@ describe('保存した検索条件', () => {
         const { view } = mount_view({ application_config: make_config({ dnote: saved }) })
         const query = view.dnote_query.value
         expect(query.semantic_text).toBeNull()
+        expect(query.similar_kyou_id).toBeNull()
         expect(query.for_mi).toBe(false)
         expect(query.mi_board_name).toBeNull()
         expect(query.rep_types).toBeNull()

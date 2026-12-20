@@ -10,14 +10,13 @@ import type { MiQueryEditorSidebarEmits } from '@/pages/views/mi-query-editor-si
 import type { MiQueryEditorSidebarProps } from '@/pages/views/mi-query-editor-sidebar-props'
 import type SidebarHeader from '@/pages/views/sidebar-header.vue'
 import type KeywordQuery from '@/pages/views/keyword-query.vue'
-import type SemanticClusterQuery from '@/pages/views/semantic-cluster-query.vue'
 import type TagQuery from '@/pages/views/tag-query.vue'
 import type CalendarQuery from '@/pages/views/calendar-query.vue'
 import type miExtractCheckStateQuery from '@/pages/views/mi-extract-check-state-query.vue'
 import type miSortTypeQuery from '@/pages/views/mi-sort-type-query.vue'
 import type MiBoardQuery from '@/pages/views/mi-board-query.vue'
 import { SavedFindQueryConfig, type SavedFindQueryItem } from '@/classes/datas/config/saved-find-query-config'
-import { clear_result_options_without_semantic_text, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
+import { normalize_result_options, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
 
@@ -30,7 +29,6 @@ export function useMiQueryEditorSidebar(options: {
     // ── Template refs ──
     const sidebar_header = ref<InstanceType<typeof SidebarHeader> | null>(null)
     const keyword_query = ref<InstanceType<typeof KeywordQuery> | null>(null)
-    const semantic_cluster_query = ref<InstanceType<typeof SemanticClusterQuery> | null>(null)
     const tag_query = ref<InstanceType<typeof TagQuery> | null>(null)
     const calendar_query = ref<InstanceType<typeof CalendarQuery> | null>(null)
     const check_state_query = ref<InstanceType<typeof miExtractCheckStateQuery> | null>(null)
@@ -123,12 +121,8 @@ export function useMiQueryEditorSidebar(options: {
             find_query.keywords = keyword_query.value.get_keywords().concat()
             // 「意味」のときだけ非null（そのとき words / not_words は null）
             find_query.semantic_text = keyword_query.value.get_semantic_text()
+            find_query.similar_kyou_id = keyword_query.value.get_similar_kyou_id()
         }
-        if (semantic_cluster_query.value) {
-            find_query.semantic_cluster_ids = semantic_cluster_query.value.get_semantic_cluster_ids()
-            find_query.semantic_clusters_and = semantic_cluster_query.value.get_is_and_search()
-        }
-        inherit_result_options(find_query, query.value)
 
         if (board_query.value) {
             // 「すべて」の番兵→null変換はここ1点のみ（番兵はサイドバー専用。クエリ上のnull=「すべて」）。
@@ -162,6 +156,7 @@ export function useMiQueryEditorSidebar(options: {
                     break
             }
         }
+        inherit_result_options(find_query, query.value)
 
         if (tag_query.value) {
             // 見出しの「タグ」を外していれば、タグで絞らない（null）
@@ -205,6 +200,7 @@ export function useMiQueryEditorSidebar(options: {
         const find_query = generate_query()
         find_query.query_id = query.value.query_id
         find_query.mi_sort_type = get_default_query().mi_sort_type
+        normalize_result_options(find_query)
         query.value = find_query
         emits('updated_query', find_query)
     }
@@ -224,20 +220,10 @@ export function useMiQueryEditorSidebar(options: {
         find_query.words = d.words === null ? null : d.words.concat()
         find_query.not_words = d.not_words === null ? null : d.not_words.concat()
         find_query.semantic_text = d.semantic_text
-        clear_result_options_without_semantic_text(find_query)
+        find_query.similar_kyou_id = d.similar_kyou_id
+        normalize_result_options(find_query)
         find_query.keywords = d.keywords.concat()
         find_query.words_and = d.words_and
-        query.value = find_query
-        emits('updated_query', find_query)
-    }
-
-    function emits_cleard_semantic_cluster_query(): void {
-        const find_query = generate_query()
-        find_query.query_id = query.value.query_id
-        const d = get_default_query()
-        find_query.semantic_cluster_ids = d.semantic_cluster_ids
-        find_query.semantic_clusters_and = d.semantic_clusters_and
-        clear_result_options_without_semantic_text(find_query)
         query.value = find_query
         emits('updated_query', find_query)
     }
@@ -268,7 +254,6 @@ export function useMiQueryEditorSidebar(options: {
         const find_query = get_default_query().clone()
         find_query.query_id = query.value.query_id
         find_query.mi_board_name = board_name
-        semantic_cluster_query.value?.turn_off()
         query.value = find_query
         tag_query.value?.update_check(find_query.tags ?? [], CheckState.checked, true, true)
         emits('updated_query', find_query)
@@ -282,7 +267,6 @@ export function useMiQueryEditorSidebar(options: {
         const find_query = item.find_kyou_query.clone()
         replace_unusable_semantic_text(find_query, props.application_config)
         find_query.query_id = query.value.query_id
-        semantic_cluster_query.value?.turn_off()
         query.value = find_query
         tag_query.value?.update_check(find_query.tags ?? [], CheckState.checked, true, true)
         emits('updated_query', find_query)
@@ -359,7 +343,6 @@ export function useMiQueryEditorSidebar(options: {
         // Template refs
         sidebar_header,
         keyword_query,
-        semantic_cluster_query,
         tag_query,
         calendar_query,
         check_state_query,
@@ -396,7 +379,6 @@ export function useMiQueryEditorSidebar(options: {
         emits_cleard_sort_type_query,
         emits_cleard_check_state,
         emits_cleard_keyword_query,
-        emits_cleard_semantic_cluster_query,
         emits_cleard_tag_query,
         emits_cleard_calendar_query,
         emits_default_query,

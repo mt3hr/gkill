@@ -19,6 +19,8 @@ import type { Tag } from '@/classes/datas/tag'
 import type { ComponentRef } from '@/classes/component-ref'
 import { url_base64_to_uint8_array } from '@/classes/web-push-key'
 import { useGkillMessageFeed } from '@/classes/use-gkill-message-feed'
+import { build_kyou_dialog_host_handlers } from '@/classes/kyou-view-relay'
+import type { OpenedRykvDialog, RykvDialogKind } from '@/pages/views/rykv-dialog-kind'
 
 export function useKyouPage() {
     const theme = useTheme()
@@ -45,6 +47,7 @@ export function useKyouPage() {
     const kyou: Ref<Kyou> = ref(new Kyou())
 
     const is_loading = ref(true)
+    const opened_dialogs: Ref<Array<OpenedRykvDialog>> = ref([])
 
     // ── 板ツリー/タグツリーの追随 ──
     const { check_tag_update, check_mi_board_update } = useConfigStructSync({
@@ -240,6 +243,46 @@ export function useKyouPage() {
         router.replace('/' + page_name + '?loaded=true')
     }
 
+    // この画面から開くのは「類似検索」だけ。中の一覧から開くダイアログは、一覧が自分で持つ
+    function open_rykv_dialog(kind: RykvDialogKind, target_kyou: Kyou): void {
+        if (kind !== 'similar_kyous') {
+            return
+        }
+        opened_dialogs.value.push({
+            id: gkill_api.value.generate_uuid(),
+            kind: kind,
+            kyou: target_kyou.clone(),
+            payload: null,
+            opened_at: Date.now(),
+        })
+    }
+
+    function reload_kyou(changed_kyou: Kyou): void {
+        if (changed_kyou.id === kyou.value.id) {
+            void load_kyou()
+        }
+    }
+
+    // ── Event relay objects ──
+    const dialogHostHandlers = build_kyou_dialog_host_handlers({
+        'closed': (dialog_id: string) => {
+            opened_dialogs.value = opened_dialogs.value.filter(dialog => dialog.id !== dialog_id)
+        },
+        'deleted_kyou': (deleted_kyou: Kyou) => reload_kyou(deleted_kyou),
+        'requested_reload_kyou': (changed_kyou: Kyou) => reload_kyou(changed_kyou),
+        'requested_open_rykv_dialog': open_rykv_dialog,
+        'updated_kyou': (updated_kyou: Kyou) => {
+            onUpdatedKyou(updated_kyou)
+            reload_kyou(updated_kyou)
+        },
+    }, {
+        'received_errors': (errors: Array<GkillError>) => write_errors(errors),
+        'received_messages': (messages: Array<GkillMessage>) => write_messages(messages),
+        'registered_kyou': onRegisteredKyou,
+        'registered_tag': onRegisteredTag,
+        'updated_tag': onUpdatedTag,
+    })
+
     // ── Initialization ──
     resize_content()
     load_application_config().then(() => {
@@ -267,6 +310,7 @@ export function useKyouPage() {
         is_image_view,
         kyou,
         is_loading,
+        opened_dialogs,
 
         // Computed
         page_list,
@@ -281,5 +325,9 @@ export function useKyouPage() {
         onUpdatedTag,
         load_application_config,
         show_application_config_dialog,
+        open_rykv_dialog,
+
+        // Event relay objects
+        dialogHostHandlers,
     }
 }

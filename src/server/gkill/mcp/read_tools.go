@@ -422,19 +422,10 @@ var ReadTools = []*jsonobj.Object{
 		), []string{"id", "data_type"}),
 	),
 	tool(
-		"gkill_get_semantic_clusters",
-		"Survey what the life log is about WITHOUT a search word: one tree of concepts, broad to specific, grouping records, documents and "+
-			"pictures by meaning. It is the tree the user sees in gkill. Start with no arguments (names and counts), open one with parent_id, "+
-			"then look closer with detail:true. Read a concept with "+
-			"gkill_get_kyous query.semantic_cluster_ids, or an example with gkill_get_related_kyous. Counts, words and examples come only from records matching query. "+
-			"Names are automatic guesses: read the examples before drawing conclusions. Details: gkill_get_mcp_help topic:concepts.",
-		schema(semanticClustersArgs.properties(), nil),
-	),
-	tool(
 		"gkill_get_related_kyous",
 		"From one record, find others that may belong with it, separated by HOW they are related: explicit (tasks made from it, reposts, "+
-			"TimeIs covering it — facts), nearby_in_time, nearby_in_place and similar_in_meaning (hints only: closeness does not prove a connection), "+
-			"plus the concepts it belongs to. Details: gkill_get_mcp_help topic:concepts.",
+			"TimeIs covering it — facts), nearby_in_time, nearby_in_place and similar_in_meaning (hints only: closeness does not prove a connection). "+
+			"Details: gkill_get_mcp_help topic:semantic.",
 		schema(relatedKyousArgs.properties(), []string{"id"}),
 	),
 	// スキル（利用者が AI 向けに書いた手順書。$GKILL_HOME/skills/<user_id>/<name>/。ADR-0634）。

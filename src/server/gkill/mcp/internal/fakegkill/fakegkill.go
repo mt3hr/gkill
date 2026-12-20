@@ -310,10 +310,6 @@ func (s *Server) serveAPI(w http.ResponseWriter, path string, body *jsonobj.Obje
 		writeJSON(w, 200, envelope("application_config", mustObj(applicationConfig)))
 	case "/api/submit_kftl_text":
 		s.serveKftl(w, body)
-	case "/api/get_semantic_clusters":
-		writeJSON(w, 200, envelope().Merge(mustObj(semanticClusters)))
-	case "/api/rename_semantic_cluster":
-		writeJSON(w, 200, envelope())
 	case "/api/get_related_kyous":
 		if stringOf(body, "id") == "no-such-record" {
 			writeJSON(w, 404, errorEnvelope("ERR000480", "記録が見つかりません", "not_found", ""))

@@ -9,12 +9,13 @@ import { reactive } from 'vue'
 
 import '@/classes/api/gkill-api'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
-import { clear_result_options_without_semantic_text, effective_kyou_sort_type, inherit_result_options, KyouSortType, next_kyou_sort_type, parse_kyou_sort_type } from '@/classes/api/find_query/kyou-sort-type'
+import { normalize_result_options, effective_kyou_sort_type, inherit_result_options, KyouSortType, next_kyou_sort_type, parse_kyou_sort_type } from '@/classes/api/find_query/kyou-sort-type'
+import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import { sort_kyous_in_place, to_sorted_kyous } from '@/classes/kyou-sort'
 import type { Kyou } from '@/classes/datas/kyou'
 
 interface SharedTable {
-    kyous: Array<{ id: string, related_time: string, create_time: string, update_time: string, score: number, center_distance: number, data_type: string }>
+    kyous: Array<{ id: string, related_time: string, create_time: string, update_time: string, score: number, data_type: string }>
     orders: Record<string, Array<string>>
 }
 
@@ -27,10 +28,7 @@ const table_kyous = table.kyous.map(row => ({
     create_time: new Date(row.create_time),
     update_time: new Date(row.update_time),
 })) as unknown as Array<Kyou>
-const table_values = {
-    semantic_scores: Object.fromEntries(table.kyous.map(row => [row.id, row.score])),
-    semantic_center_distances: Object.fromEntries(table.kyous.map(row => [row.id, row.center_distance])),
-}
+const table_scores = Object.fromEntries(table.kyous.map(row => [row.id, row.score]))
 
 function labels(kyous: Array<Kyou>): Array<string> {
     return kyous.map(kyou => `${kyou.id}/${kyou.data_type}`)
@@ -39,6 +37,7 @@ function labels(kyous: Array<Kyou>): Array<string> {
 function make_query(sort_type: KyouSortType, semantic_text: string | null = null): FindKyouQuery {
     const query = new FindKyouQuery()
     query.sort_type = sort_type
+    query.is_sort_type_selected = true
     query.semantic_text = semantic_text
     return query
 }
@@ -46,7 +45,7 @@ function make_query(sort_type: KyouSortType, semantic_text: string | null = null
 describe('to_sorted_kyous / sort_kyous_in_place', () => {
     it.each(Object.values(KyouSortType))('%s はサーバと同じ並びになる', (sort_type) => {
         for (const source of [table_kyous, table_kyous.slice().reverse()]) {
-            expect(labels(to_sorted_kyous(source, sort_type, table_values))).toEqual(table.orders[sort_type])
+            expect(labels(to_sorted_kyous(source, sort_type, table_scores))).toEqual(table.orders[sort_type])
         }
     })
 
@@ -94,23 +93,6 @@ describe('並び順の切り替え', () => {
             .toEqual([create_time_desc, update_time_desc, semantic_score, related_time_desc, create_time_desc])
     })
 
-    it('概念で絞った列は、中心に近い順と遠い順が入る。検索文もあれば近さの後に並ぶ', () => {
-        const { related_time_desc, create_time_desc, update_time_desc, semantic_score, cluster_center_near, cluster_center_far } = KyouSortType
-        const query = make_query(related_time_desc)
-        query.semantic_cluster_ids = ['c00000000001']
-        expect(cycle(query)).toEqual([create_time_desc, update_time_desc, cluster_center_near, cluster_center_far, related_time_desc])
-        const both = make_query(update_time_desc, '旅行')
-        both.semantic_cluster_ids = ['c00000000001']
-        expect(cycle(both)).toEqual([semantic_score, cluster_center_near, cluster_center_far, related_time_desc, create_time_desc])
-    })
-
-    it('概念の絞り込みをやめたら、中心からの順は関連日時順に戻る', () => {
-        const query = make_query(KyouSortType.cluster_center_far, '旅行')
-        expect(effective_kyou_sort_type(query)).toBe(KyouSortType.related_time_desc)
-        clear_result_options_without_semantic_text(query)
-        expect(query.sort_type).toBe(KyouSortType.related_time_desc)
-    })
-
     it('検索文が無ければ、近さ順は関連日時順として扱う', () => {
         expect(effective_kyou_sort_type(make_query(KyouSortType.semantic_score))).toBe(KyouSortType.related_time_desc)
         expect(effective_kyou_sort_type(make_query(KyouSortType.semantic_score, '旅行'))).toBe(KyouSortType.semantic_score)
@@ -141,11 +123,57 @@ describe('並び順と意味検索の絞り方の引き継ぎ', () => {
         query.semantic_top_k = 10
         query.semantic_max_per_text = 1
         query.semantic_image_min_score = 0.6
-        clear_result_options_without_semantic_text(query)
+        normalize_result_options(query)
         expect(query).toMatchObject({ semantic_image_min_score: null, sort_type: KyouSortType.related_time_desc, semantic_min_score: null, semantic_top_k: null, semantic_max_per_text: null })
 
         const created = make_query(KyouSortType.create_time_desc)
-        clear_result_options_without_semantic_text(created)
+        normalize_result_options(created)
         expect(created.sort_type).toBe(KyouSortType.create_time_desc)
+    })
+})
+
+describe('並び順を選んでいないときの自動の並び順', () => {
+    function make_automatic(values: Partial<FindKyouQuery>): FindKyouQuery {
+        const query = Object.assign(new FindKyouQuery(), values) as FindKyouQuery
+        normalize_result_options(query)
+        return query
+    }
+
+    it('「意味」「類似」は近い順、ほかと、まだ何も書いていない「意味」は関連日時の新しい順', () => {
+        expect(make_automatic({ semantic_text: '旅行' }).sort_type).toBe(KyouSortType.semantic_score)
+        expect(make_automatic({ similar_kyou_id: 'kyou-a' }).sort_type).toBe(KyouSortType.semantic_score)
+        expect(make_automatic({}).sort_type).toBe(KyouSortType.related_time_desc)
+        expect(make_automatic({ semantic_text: ' ' }).sort_type).toBe(KyouSortType.related_time_desc)
+    })
+
+    it('探し方を変えると、並び順も付いてくる', () => {
+        const query = make_automatic({ semantic_text: '旅行' })
+        const words = new FindKyouQuery()
+        inherit_result_options(words, query)
+        expect(words).toMatchObject({ sort_type: KyouSortType.related_time_desc, is_sort_type_selected: false })
+        const similar = new FindKyouQuery()
+        similar.similar_kyou_id = 'kyou-a'
+        inherit_result_options(similar, words)
+        expect(similar.sort_type).toBe(KyouSortType.semantic_score)
+    })
+
+    it('利用者が選んだ並び順は、探し方や検索文を変えても変えない', () => {
+        for (const selected of [KyouSortType.related_time_desc, KyouSortType.create_time_desc]) {
+            const source = make_query(selected, '旅行')
+            const target = new FindKyouQuery()
+            target.semantic_text = '海'
+            inherit_result_options(target, source)
+            expect(target).toMatchObject({ sort_type: selected, is_sort_type_selected: true })
+        }
+        const source = make_query(KyouSortType.create_time_desc)
+        const target = new FindKyouQuery()
+        target.semantic_text = '旅行'
+        inherit_result_options(target, source)
+        expect(target.sort_type).toBe(KyouSortType.create_time_desc)
+    })
+
+    it('タスクの画面も近い順。並び順の欄を標準から変えていれば、欄の順にする', () => {
+        expect(make_automatic({ for_mi: true, semantic_text: '旅行' }).sort_type).toBe(KyouSortType.semantic_score)
+        expect(make_automatic({ for_mi: true, semantic_text: '旅行', mi_sort_type: MiSortType.limit_time }).sort_type).toBe(KyouSortType.related_time_desc)
     })
 })

@@ -368,7 +368,6 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 			return nil, nil, err
 		}
 		// 意味で選ぶのは記録であって時刻ではないので、打刻の開始と終了のように何行もある記録も1行にする。
-		// 残すと、記録の数で数える概念の件数と、一覧の件数が合わなくなる
 		selected := make(map[string][]reps.Kyou, len(semanticResult.Matches))
 		for id := range semanticResult.Matches {
 			if kyous := findKyouContext.MatchKyousCurrent[id]; len(kyous) != 0 {

@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Superseded |
 | Date | 2026-12-20 |
 | Sources | [ADR-0118](0118-semantic-search-runs-in-process.md) / [ADR-0120](0120-semantic-search-threshold-and-visibility.md) / [ADR-0123](0123-image-search-with-a-second-model.md) / [ADR-0125](0125-search-inside-files.md) / `.claude/skills/gkill-find-query/SKILL.md` / `.claude/skills/gkill-mcp/SKILL.md` |
 | Supersedes | なし |
-| Superseded-by | なし |
-| Anchors | `src/server/gkill/api/semantic_search/cluster_tree.go`（個別の概念の分け方）/ `src/server/gkill/api/semantic_search/cluster_groups.go`（広い概念へのまとめ方）/ `src/server/gkill/api/semantic_search/cluster_build.go`（作り方の全体・ID の引き継ぎ）/ `src/server/gkill/api/semantic_search/cluster_names.go`（名前）/ `src/server/gkill/api/semantic_search/cluster_store.go`（保存と所属）/ `src/server/gkill/api/semantic_search/clusters.go`（一覧・例・関わり）/ `src/server/gkill/api/semantic_search/related.go`（1つの記録に近い記録）/ `src/server/gkill/mcp/semantic_tools.go`（MCP のツール）/ `src/client/classes/use-semantic-cluster-query.ts`（画面） |
+| Superseded-by | [ADR-0127](0127-drop-concept-clusters.md) |
+| Anchors | なし — 実装は消した（[ADR-0127](0127-drop-concept-clusters.md)） |
 
 ## Context
 
@@ -155,11 +155,10 @@
 
 ## Related tests
 
-- `src/server/gkill/api/semantic_search/cluster_tree_test.go` — 個別の概念の分け方、種の固定、未分類
-- `src/server/gkill/api/semantic_search/cluster_build_test.go` — 木の形、ID・場所・名前の引き継ぎ、画像の入れ方、2つの概念に入ること、名前の選び方
-- `src/server/gkill/api/semantic_search/cluster_vocabulary_test.go` — 言葉の表と、あらかじめ計算した値が合っていること
-- `src/server/gkill/api/gkill_server_api/semantic_clusters_test.go` — 一覧・並び順・関わり・And / Or・名前を付けること、隠した記録が漏れないこと、使えない環境
-- `src/server/gkill/main/common/generate_semantic_files_test.go` — 代表の文だけを計算すること、画像用のモデルが無ければ計算しないこと
-- `src/server/gkill/mcp/semantic_tools_test.go` — MCP のツールの引数と返し方
-- `src/client/__tests__/unit/composables/semantic-cluster-query.test.ts` — 木と件数の引き方、チェックと条件の変換、使えない環境で出さないこと
-- `src/client/__tests__/e2e/semantic-search.spec.ts` — 概念を開いて選ぶとその記録だけになること、期間を変えても木の形が変わらないこと、And / Or
+なし（実装と一緒に消した）。
+
+## Removed-tests
+
+- 概念の木の形、ID と名前の引き継ぎ、言葉の表（Go の単体テスト3ファイル）
+- 概念の API の通し（Go）。ファイルの中・画像・関わりのある記録の分は `semantic_files_test.go` へ移した
+- サイドバーの「概念」（画面の単体テスト1ファイル）と、E2E の概念の部分

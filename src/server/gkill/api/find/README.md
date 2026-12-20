@@ -9,7 +9,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 51 フィールドの検索条件とゲート判定ヘルパー |
+| `find_query.go` | `FindQuery` 構造体 — 50 フィールドの検索条件とゲート判定ヘルパー |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面の列や設定に保存された条件を読む。入力した文字（`keywords` / `timeis_keywords`）を語と除外語へ分けて入れる（ADR-0119） |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化（`NormalizeSecondOfDay` で 0..86399 の秒オブデイへ、`SecondOfDayToHHMMSS` 等） |
@@ -26,7 +26,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 
 ## FindQuery 構造体
 
-51 フィールドの検索条件構造体。フィルタグループの有効/無効は **値の null 判定** で表す:
+50 フィールドの検索条件構造体。フィルタグループの有効/無効は **値の null 判定** で表す:
 
 - `nil`（JSON では `null` またはキー欠落）= フィルタ未使用
 - 非nilの空スライス（JSON では `[]`）= フィルタ有効だが空指定
@@ -38,7 +38,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 |---------|-----------|---------------|---------------------|
 | キーワード検索 | `HasWordFilter()` = `Words`≠nil ∨ `NotWords`≠nil | `Words`, `NotWords`, `WordsAnd` | 両方空→SQL条件なし=素通し |
 | 意味検索 | `HasSemanticText()` = `SemanticText`≠nil かつ空白だけでない | `SemanticText`（`*string`）、絞り方の `SemanticMinScore` / `SemanticImageMinScore` / `SemanticTopK` / `SemanticMaxPerText` / `SemanticDiversity`、対象の `SemanticTargets` | —（空文字は「条件なし」。**検索条件を内部で使い回す処理では `ClearResultOptions()` で外す**。ADR-0118・0120） |
-| 概念 | `SemanticClusterIDs != nil`（`HasSemanticFilter()` にも含まれる） | `SemanticClusterIDs`（`SemanticClustersAnd` なら、どれかに属し、残りの全部にも近い記録だけ） | 0件（ADR-0124） |
+| 似た記録 | `SimilarKyouID != nil`（`HasSemanticFilter()` にも含まれる） | `SimilarKyouID`（`*string`。起点の記録の ID）。絞り方は意味検索と同じ欄を使う。`SemanticText` と同時には使えない | 空文字は0件（「条件なし」ではない。ADR-0126） |
 | タグフィルタ | `Tags != nil` | `Tags`, `HideTags`, `TagsAnd` | 0件 |
 | リポジトリフィルタ | `Reps != nil` | `Reps` | 0件 |
 | リポジトリ種別フィルタ | `RepTypes != nil` | `RepTypes` | タイプ候補0件 |

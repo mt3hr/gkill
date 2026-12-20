@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"iter"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -25,23 +26,11 @@ type SimilarRecord struct {
 	located       locatedText
 }
 
-// ClusterOfRecord は、記録の属する概念。
-type ClusterOfRecord struct {
-	ID       string
-	ParentID string
-	Name     string
-	// Path は、いちばん上の概念から親までの名前
-	Path           []string
-	IsUnassigned   bool
-	CenterDistance float64
-}
-
-// Related は、1つの記録に意味の近い記録と、その記録の属する概念。
+// Related は、1つの記録に意味の近い記録。
 type Related struct {
 	// Status は ok / disabled / model_unavailable / not_indexed / no_searchable_text
-	Status   Status
-	Similar  []SimilarRecord
-	Clusters []ClusterOfRecord
+	Status  Status
+	Similar []SimilarRecord
 }
 
 // RelatedOptions は探し方。
@@ -55,7 +44,7 @@ type RelatedOptions struct {
 //
 // target の文や画像のベクトルをそのまま使うので、モデルは動かさない。文と画像は、それぞれ同じ種類のものとだけ比べる。
 func FindRelated(ctx context.Context, userID string, repositories *reps.GkillRepositories, target *reps.Kyou, options RelatedOptions, kyous iter.Seq[*reps.Kyou]) (*Related, error) {
-	related := &Related{Similar: []SimilarRecord{}, Clusters: []ClusterOfRecord{}}
+	related := &Related{Similar: []SimilarRecord{}}
 	if !IsEnabled() {
 		related.Status = StatusDisabled
 		return related, nil
@@ -98,12 +87,24 @@ func FindRelated(ctx context.Context, userID string, repositories *reps.GkillRep
 	return related, nil
 }
 
-// maxOwnParts は、元の記録のうち比べるのに使う部分の数。多い文書は、等間隔に選ぶ。
-const maxOwnParts = 32
-
 func (s *userState) findRelated(ctx context.Context, versions map[space]string, targetID string, options RelatedOptions, candidates map[string]candidate, sources textSources, related *Related) error {
-	own, scoreOfKey, err := s.relatedScores(ctx, versions, targetID, candidates, sources, related)
-	if err != nil || len(own) == 0 {
+	stores, keys := map[space]*vectorStore{}, map[space][]textKey{}
+	var own map[space][][]float32
+	collect := func() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		var err error
+		own, err = s.collectRelatedKeys(versions, targetID, candidates, sources, related, stores, keys)
+		for sp := range own {
+			stores[sp] = stores[sp].snapshot()
+		}
+		return err
+	}
+	if err := collect(); err != nil || len(own) == 0 {
+		return err
+	}
+	scoreOfKey, err := nearestScores(ctx, own, stores, keys)
+	if err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -114,114 +115,30 @@ func (s *userState) findRelated(ctx context.Context, versions map[space]string, 
 	return s.selectRelated(ctx, own, scoreOfKey, targetID, options, candidates, sources, related)
 }
 
-// relatedScores は、元の記録と、candidates の中の文と画像の近さを全部計算する。元の記録の属する概念も調べる。
-//
-// 元が長い文書だと計算に何秒もかかることがあるので、計算の間はロックを持たない。
-func (s *userState) relatedScores(ctx context.Context, versions map[space]string, targetID string, candidates map[string]candidate, sources textSources, related *Related) (map[space][][]float32, map[space]map[textKey]float64, error) {
-	own := map[space][][]float32{}
-	stores, keys := map[space]*vectorStore{}, map[space][]textKey{}
-	collect := func() error {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if err := s.collectRelatedKeys(ctx, versions, targetID, candidates, sources, related, own, stores, keys); err != nil {
-			return err
-		}
-		for sp := range own {
-			stores[sp] = stores[sp].snapshot()
-		}
-		return nil
-	}
-	if err := collect(); err != nil || len(own) == 0 {
-		return nil, nil, err
-	}
-	scoreOfKey := map[space]map[textKey]float64{spaceText: {}, spaceImage: {}}
-	for sp, vectors := range own {
-		if len(vectors) > maxOwnParts {
-			chosen := make([][]float32, maxOwnParts)
-			for i := range chosen {
-				chosen[i] = vectors[i*len(vectors)/maxOwnParts]
-			}
-			vectors = chosen
-		}
-		scores := make([]float64, len(keys[sp]))
-		err := inParallel(ctx, len(scores), 1024, func(from, to int) {
-			for i := from; i < to; i++ {
-				scores[i] = -1
-				for _, vector := range vectors {
-					if similarity, exist := stores[sp].similarity(vector, keys[sp][i]); exist {
-						scores[i] = max(scores[i], roundScore(similarity))
-					}
-				}
-			}
-		})
-		if err != nil {
-			return nil, nil, err
-		}
-		for i, key := range keys[sp] {
-			scoreOfKey[sp][key] = scores[i]
-		}
-	}
-	return own, scoreOfKey, nil
-}
-
-// collectRelatedKeys は、元の記録のベクトル（own）と、比べる相手の文と画像（keys）を集める。mu を持った状態で呼ぶ。
-func (s *userState) collectRelatedKeys(ctx context.Context, versions map[space]string, targetID string, candidates map[string]candidate, sources textSources, related *Related, own map[space][][]float32, stores map[space]*vectorStore, keys map[space][]textKey) error {
+// collectRelatedKeys は、元の記録のベクトルを返し、比べる相手の文と画像（keys）を集める。
+// mu を持った状態で呼ぶ。
+func (s *userState) collectRelatedKeys(versions map[space]string, targetID string, candidates map[string]candidate, sources textSources, related *Related, stores map[space]*vectorStore, keys map[space][]textKey) (map[space][][]float32, error) {
 	if err := s.openFiles(); err != nil {
-		return err
+		return nil, err
 	}
 	for sp, version := range versions {
 		store, err := s.openVectors(sp, version)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		stores[sp] = store
 	}
-
-	// own は target の文や画像のベクトル
-	ownKeys := map[space]map[textKey]struct{}{spaceText: {}, spaceImage: {}}
-	hasUnit := false
-	s.eachUnit(targetID, candidates[targetID], sources, func(u unit) {
-		if u.segment != nil && u.segment.isFileName() {
-			return
-		}
-		hasUnit = true
-		sp := u.target.space()
-		if _, isSeen := ownKeys[sp][u.key]; isSeen || stores[sp] == nil {
-			return
-		}
-		ownKeys[sp][u.key] = struct{}{}
-		if vector := stores[sp].vector(u.key); vector != nil {
-			own[sp] = append(own[sp], vector)
-		}
-	})
-	if len(own) == 0 {
+	own := s.ownVectorsOf(targetID, candidates[targetID], sources, stores)
+	if len(own.vectors) == 0 {
 		related.Status = StatusNotIndexed
-		if !hasUnit {
+		if len(own.keys[spaceText])+len(own.keys[spaceImage]) == 0 {
 			related.Status = StatusNoSearchableText
 		}
-		return nil
+		return nil, nil
 	}
 	related.Status = StatusOK
-	set, err := s.openClusters(ctx)
-	if err != nil {
-		return err
-	}
-	if set != nil {
-		related.Clusters = s.clustersOfRecord(set, ownKeys, candidates, sources)
-	}
-
-	seen := map[space]map[textKey]struct{}{spaceText: {}, spaceImage: {}}
-	for id, c := range candidates {
-		s.eachUnit(id, c, sources, func(u unit) {
-			sp := u.target.space()
-			if _, isSeen := seen[sp][u.key]; isSeen || len(own[sp]) == 0 {
-				return
-			}
-			seen[sp][u.key] = struct{}{}
-			keys[sp] = append(keys[sp], u.key)
-		})
-	}
-	return nil
+	maps.Copy(keys, s.distinctKeys(candidates, sources, own.vectors))
+	return own.vectors, nil
 }
 
 // selectRelated は、計算した近さから、近い記録を選ぶ。mu を持った状態で呼ぶ。
@@ -291,58 +208,6 @@ func (s *userState) selectRelated(ctx context.Context, own map[space][][]float32
 	})
 	return nil
 }
-
-// clustersOfRecord は、keys の文と画像の属する概念を、件数の多い順に返す。記録から取った名前は、candidates にある語だけを使う。
-func (s *userState) clustersOfRecord(set *clusterSet, keys map[space]map[textKey]struct{}, candidates map[string]candidate, sources textSources) []ClusterOfRecord {
-	nearest, counts := map[int32]float32{}, map[int32]int{}
-	for _, ofSpace := range keys {
-		for key := range ofSpace {
-			a, isAssigned := set.assigned[key]
-			if !isAssigned {
-				continue
-			}
-			a.each(func(leaf int32, distance float32) {
-				counts[leaf]++
-				if current, exist := nearest[leaf]; !exist || distance < current {
-					nearest[leaf] = distance
-				}
-			})
-		}
-	}
-	if len(counts) > 1 {
-		delete(counts, noCluster)
-	}
-	clusters := []ClusterOfRecord{}
-	if len(counts) == 0 {
-		return clusters
-	}
-	visible := map[textKey]struct{}{}
-	for id, c := range candidates {
-		s.eachUnit(id, c, sources, func(u unit) { visible[u.key] = struct{}{} })
-	}
-	isVisible := func(key textKey) bool { _, exist := visible[key]; return exist }
-	leaves := sortedKeys(counts)
-	slices.SortStableFunc(leaves, func(a, b int32) int {
-		return cmp.Or(cmp.Compare(counts[b], counts[a]), cmp.Compare(nearest[a], nearest[b]))
-	})
-	for _, leaf := range leaves[:min(len(leaves), maxClustersPerRecord)] {
-		cluster := ClusterOfRecord{ID: set.idOf(leaf), CenterDistance: roundScore(nearest[leaf]), IsUnassigned: leaf == noCluster, Path: []string{}}
-		if leaf != noCluster {
-			cluster.Name = set.nameOf(leaf, isVisible)
-			for _, ancestor := range set.ancestorsOf(leaf) {
-				cluster.ParentID = set.idOf(ancestor)
-				cluster.Path = append(cluster.Path, set.nameOf(ancestor, isVisible))
-			}
-		}
-		clusters = append(clusters, cluster)
-	}
-	return clusters
-}
-
-const (
-	// maxClustersPerRecord は1つの記録について返す概念の数（長い文書は多くの概念にまたがる）
-	maxClustersPerRecord = 5
-)
 
 // TextsOf は、記録ごとに、中身の分かる文を1つずつ読む（自分の文 → 付いているテキスト → ファイルの中の文の順）。
 // 意味検索のモデルが無くても使える。

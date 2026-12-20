@@ -10,6 +10,7 @@ import moment from 'moment'
 import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import { Tag } from '@/classes/datas/tag'
+import { is_in_similar_kyous_column_view } from '@/classes/similar-kyous-column'
 import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/pages/views/rykv-dialog-kind'
 import { useScopedEnterForKFTL } from '@/classes/use-scoped-enter-for-kftl'
 import { useScopedCtrlVForClipboard } from '@/classes/use-scoped-ctrl-v-for-clipboard'
@@ -26,6 +27,7 @@ export function usePlayingTimeIsView(options: {
     emits: PlayingTimeIsViewEmits,
 }) {
     const { props, emits } = options
+    const is_in_column_view = is_in_similar_kyous_column_view()
 
     // ── Template refs ──
     const playing_timeis_root = ref<HTMLElement | null>(null)
@@ -236,6 +238,11 @@ export function usePlayingTimeIsView(options: {
     }
 
     function open_rykv_dialog(kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload): void {
+        if (kind === 'similar_kyous' && is_in_column_view) {
+            // ライフログビューから開いた打刻メモ帳の中。右端の列で開いてもらう
+            emits('requested_open_rykv_dialog', kind, kyou)
+            return
+        }
         opened_dialogs.value.push({
             id: props.gkill_api.generate_uuid(),
             kind,

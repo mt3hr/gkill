@@ -26,12 +26,10 @@ type fakeSemanticServer struct {
 	limit    int      // 1回に渡す数
 	stored   map[string][]float32
 	versions map[string]string // ベクトルを計算したモデルの版
-	// bridgeTexts は、画像を文の概念へ入れるための文
-	bridgeTexts []string
-	posts       int
-	queries     []*find.FindQuery
-	removals    int
-	isBroken    bool // 受け取ったことにして保存しない
+	posts    int
+	queries  []*find.FindQuery
+	removals int
+	isBroken bool // 受け取ったことにして保存しない
 	// disabledAfterPosts 回ベクトルを受け取ったら、意味検索を使わない設定になる（負なら変わらない）
 	disabledAfterPosts int
 	fakeSemanticFiles
@@ -52,16 +50,13 @@ func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.removals++
 		}
 		pending := &req_res.GetSemanticPendingTextsResponse{}
-		texts := f.texts
-		if request.ModelVersion == semantic_search.BridgeModelVersion("v1") {
-			texts = f.bridgeTexts
-		} else if request.ModelVersion != "v1" {
+		if request.ModelVersion != "v1" {
 			pending.Errors = message.GkillErrors{{ErrorCode: message.SemanticModelMismatchError, ErrorMessage: "mismatch"}}
 		}
 		if f.disabledAfterPosts >= 0 && f.posts >= f.disabledAfterPosts {
 			pending.Errors = message.GkillErrors{{ErrorCode: message.SemanticSearchDisabledError, ErrorMessage: "disabled"}}
 		}
-		for _, text := range texts {
+		for _, text := range f.texts {
 			if _, exist := f.stored[text]; exist {
 				continue
 			}
@@ -88,7 +83,7 @@ func (f *fakeSemanticServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		response = &req_res.AddSemanticVectorsResponse{}
-	case "/api/get_semantic_pending_files", "/api/add_semantic_files", "/api/build_semantic_clusters":
+	case "/api/get_semantic_pending_files", "/api/add_semantic_files":
 		response = f.serveFiles(r)
 	case "/api/get_all_rep_names":
 		response = &req_res.GetAllRepNamesResponse{RepNames: []string{"Memo_TestPC_20240101"}}

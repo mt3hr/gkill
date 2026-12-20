@@ -133,25 +133,3 @@ func gelu(x float32) float32 {
 	i := int(p)
 	return geluTable[i] + (geluTable[i+1]-geluTable[i])*(p-float32(i))
 }
-
-// MultiplyVectors は x（rows 本）と w（out 本）の全部の組の内積を y（rows 行 × out 列）へ書く。どちらも長さ dim。
-// モデルの計算と同じ命令を使うので、Dot を並べるより何倍も速い（概念の分類で使う）。
-func MultiplyVectors(y, x, w []float32, rows, dim, out int) {
-	whole := out &^ 3
-	if whole == out {
-		multiply(y, x, w, rows, dim, out)
-		return
-	}
-	if whole != 0 {
-		part := make([]float32, rows*whole)
-		multiply(part, x, w[:whole*dim], rows, dim, whole)
-		for row := range rows {
-			copy(y[row*out:], part[row*whole:(row+1)*whole])
-		}
-	}
-	for row := range rows {
-		for o := whole; o < out; o++ {
-			y[row*out+o] = Dot(x[row*dim:(row+1)*dim], w[o*dim:(o+1)*dim])
-		}
-	}
-}

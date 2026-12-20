@@ -20,12 +20,12 @@
 
 | 対象 | モデル | 動かし方 |
 |---|---|---|
-| 記録の文・ファイルの中の文・概念の木 | ruri-v3-70m（今のまま） | gkill の中（Go） |
-| 画像・動画のコマ・録音、それを探す検索文、概念ごとの代表の文（画像を概念へ入れるため。ADR-0124） | EmbeddingGemma 2（Q8_0） | `llama-server`（llama.cpp、MIT）を子プロセスで |
+| 記録の文・ファイルの中の文 | ruri-v3-70m（今のまま） | gkill の中（Go） |
+| 画像・動画のコマ・録音、それを探す検索文 | EmbeddingGemma 2（Q8_0） | `llama-server`（llama.cpp、MIT）を子プロセスで |
 
 - 文のデータは作り直さない。画像のデータは別のファイル（`image_vectors.bin`）に分け、版も別に持つ
 - 画像のモデルは `install_tools semantic_image` で別に入れる。`install_tools all` とインストーラーの標準では入れない（取得が約 890 MB、動かすのに約 1 GB のメモリが要るため。どちらもモデルの配布ファイルの大きさとベンチ）
-- モデルが入っていない環境では、画像は探さず、概念の木は文だけで作る。文の検索は今までどおり動く
+- モデルが入っていない環境では、画像は探さない。文の検索は今までどおり動く
 
 ### ベクトルは 512 次元に縮めて int8 で持つ
 
@@ -137,6 +137,6 @@ OCR は Tesseract 5 の日本語で1枚 約0.9秒（ベンチ）。
 
 - `src/server/gkill/semantic_engine/semantic_engine_test.go` — 起動・GPU から CPU への切り替え・やり取りの形・止まったときの区別
 - `src/server/gkill/api/semantic_search/select_matches_test.go` — 複数の対象を並べたときに、1つの対象で上位が埋まらないこと・元の近さと順位が残ること
-- `src/server/gkill/api/gkill_server_api/semantic_clusters_test.go` — 画像のデータの作成と、画像を概念へ入れること・似た画像
+- `src/server/gkill/api/gkill_server_api/semantic_files_test.go` — 画像のデータの作成と、似た画像
 - `src/server/gkill/external_tools/external_tools_test.go` — `all` に画像のモデルが入らないこと
 - `src/tools/__tests__/windows_installer.test.mjs` — インストーラーの追加ツールに文言があること
