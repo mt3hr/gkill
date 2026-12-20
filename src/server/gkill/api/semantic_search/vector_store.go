@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io/fs"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -68,7 +69,6 @@ func parseTextKey(s string) (textKey, error) {
 // SQLite にしないのは、検索のたびに全部のベクトルと比べるので、1回の読み込みで配列になるほうが速く、
 // 書くのも「末尾に足す」だけだから。開きっぱなしにもしない（clear_cache が別のプロセスで消せるように）。
 const (
-	vectorsFileName    = "vectors.bin"
 	vectorsMagic       = "GKSVEC01"
 	vectorsHeaderBytes = len(vectorsMagic) + 8
 	maxVectorDim       = 4096
@@ -77,6 +77,10 @@ const (
 	recordScaleOffset  = len(textKey{})
 	recordValuesOffset = recordScaleOffset + 4
 )
+
+// vectorsFileNames は空間 → ベクトルのファイル。文のほうは、画像を探せるようにする前からの名前と形のまま
+// （作るのに時間のかかったデータを、そのまま使い続けるため）。
+var vectorsFileNames = map[space]string{spaceText: "vectors.bin", spaceImage: "image_vectors.bin"}
 
 // vectorStore は1利用者ぶんのベクトル。ファイルの記録の部分をそのままメモリに持つ。
 type vectorStore struct {
@@ -153,6 +157,12 @@ func (s *vectorStore) isStale() bool {
 	return stamp.size != s.stamp.size || !stamp.modTime.Equal(s.stamp.modTime)
 }
 
+// snapshot は、ロックを放した後も読める今の形を返す。
+// 記録の部分は後ろに足されるか丸ごと差し替わるだけなので共有できるが、index は add が書き換えるのでコピーする。
+func (s *vectorStore) snapshot() *vectorStore {
+	return &vectorStore{modelVersion: s.modelVersion, dim: s.dim, records: s.records[:len(s.records):len(s.records)], index: maps.Clone(s.index)}
+}
+
 func (s *vectorStore) has(key textKey) bool {
 	_, exist := s.index[key]
 	return exist
@@ -176,6 +186,26 @@ func (s *vectorStore) similarity(query []float32, key textKey) (float32, bool) {
 		sum0 += query[j] * float32(int8(values[j]))
 	}
 	return (sum0 + sum1) * math.Float32frombits(binary.LittleEndian.Uint32(record[recordScaleOffset:])), true
+}
+
+// decodeRecord は1件のベクトルを、長さ1に揃えて dst へ書く。
+func decodeRecord(dst []float32, record []byte) {
+	values := record[recordValuesOffset : recordValuesOffset+len(dst)]
+	for i, v := range values {
+		dst[i] = float32(int8(v))
+	}
+	normalize(dst)
+}
+
+// vector は文のベクトルを返す。まだ無ければ nil。
+func (s *vectorStore) vector(key textKey) []float32 {
+	i, exist := s.index[key]
+	if !exist {
+		return nil
+	}
+	vector := make([]float32, s.dim)
+	decodeRecord(vector, s.record(i))
+	return vector
 }
 
 // add はベクトルを足す。すでにある文は飛ばす。
@@ -265,30 +295,16 @@ func (s *vectorStore) rewrite(records []byte) error {
 	content = binary.LittleEndian.AppendUint32(content, uint32(len(s.modelVersion)))
 	content = append(content, s.modelVersion...)
 	content = append(content, records...)
-	temporaryPath := s.path + ".tmp"
-	if err := os.WriteFile(temporaryPath, content, 0o600); err != nil {
-		return errors.Join(fmt.Errorf("error at write semantic vectors: %w", err), os.Remove(temporaryPath))
-	}
-	if err := os.Rename(temporaryPath, s.path); err != nil {
-		return errors.Join(fmt.Errorf("error at replace semantic vectors: %w", err), os.Remove(temporaryPath))
+	if err := replaceFile(s.path, content); err != nil {
+		return err
 	}
 	s.stamp = stampOf(s.path)
 	return nil
 }
 
 func (s *vectorStore) appendToFile(records []byte) error {
-	file, err := os.OpenFile(s.path, os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("error at open semantic vectors: %w", err)
-	}
-	// 前回の書き込みが途中で切れていたら、その切れ端を取り除いてから足す
-	end := int64(s.headerBytes() + len(s.records))
-	err = file.Truncate(end)
-	if err == nil {
-		_, err = file.WriteAt(records, end)
-	}
-	if err := errors.Join(err, file.Close()); err != nil {
-		return fmt.Errorf("error at write semantic vectors: %w", err)
+	if err := appendAt(s.path, int64(s.headerBytes()+len(s.records)), records); err != nil {
+		return err
 	}
 	s.stamp = stampOf(s.path)
 	return nil

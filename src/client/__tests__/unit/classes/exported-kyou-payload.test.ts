@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { GkillAPIForExportedKyou } from '@/classes/api/gkill-api'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import {
     build_exported_api, parse_exported_payload, exported_payload_schema_version,
 } from '@/classes/exported-kyou-payload'
@@ -249,7 +250,7 @@ describe('build_exported_api が設定する絞り込みの関数', () => {
     function narrow(api: ReturnType<typeof build_exported_api>, raw: object): Array<string> {
         const baked = api.columns[0]
         const query = FindKyouQuery.parse_find_kyou_query(raw)
-        return (api.narrow_column_kyous?.(baked.kyous, query, baked.query) ?? []).map(k => k.id)
+        return (api.narrow_column_kyous?.(baked, query) ?? []).map(k => k.id)
     }
 
     it('タグは埋め込みから先に埋める（遅延ロード待ちだとタグ条件ですべて除外される）', () => {
@@ -260,12 +261,37 @@ describe('build_exported_api が設定する絞り込みの関数', () => {
         expect(api.kyous.find(k => k.id === 'b')?.attached_tags).toEqual([])
     })
 
-    it('出力した時点の条件そのままなら、埋め込んだ配列をそのまま返す', () => {
+    it('出力した時点の条件そのままなら、埋め込んだ記録を全部返す', () => {
         const api = make_api()
         const baked = api.columns[0]
         const same = FindKyouQuery.parse_find_kyou_query(all_checked)
         // サーバが本文一致で入れた記録を「この条件では一致しない」と除外しないための経路
-        expect(api.narrow_column_kyous?.(baked.kyous, same, baked.query)).toBe(baked.kyous)
+        const result = api.narrow_column_kyous?.(baked, same)
+        expect(result).toEqual(baked.kyous)
+        expect(result, '画面がその場で並べ替えるので、埋め込んだ配列そのものを渡さない').not.toBe(baked.kyous)
+    })
+
+    it('並び順だけを変えたときは絞り込まずに並べ替え、元の順にも戻せる', () => {
+        const api = make_api()
+        const baked = api.columns[0]
+        const kyous = baked.kyous as Array<{ id: string, create_time: Date }>
+        kyous.forEach((kyou, i) => { kyou.create_time = new Date(i * 1000) })
+        // この条件に手元の判定では一致しない記録（サーバが本文で当てたもの）でも欠けないこと
+        baked.query.tags = ['どこにも無いタグ']
+        const sorted = baked.query.clone()
+        sorted.sort_type = KyouSortType.create_time_desc
+        expect(api.narrow_column_kyous?.(baked, sorted).map(k => k.id)).toEqual(['b', 'a'])
+        expect(api.narrow_column_kyous?.(baked, baked.query.clone()).map(k => k.id)).toEqual(['a', 'b'])
+    })
+
+    it('意味検索の列は、埋め込んだ近さで近い順に並べ替えられる', () => {
+        const api = make_api()
+        const baked = api.columns[0]
+        baked.query.semantic_text = '旅行'
+        baked.semantic_scores = { a: 0.81, b: 0.92 }
+        const sorted = baked.query.clone()
+        sorted.sort_type = KyouSortType.semantic_score
+        expect(api.narrow_column_kyous?.(baked, sorted).map(k => k.id)).toEqual(['b', 'a'])
     })
 
     it('タグで絞ると減る', () => {
@@ -309,7 +335,7 @@ describe('build_exported_api が設定する絞り込みの関数', () => {
         ]
         for (const raw of queries) {
             const query = FindKyouQuery.parse_find_kyou_query(raw)
-            const result = api.narrow_column_kyous?.(baked.kyous, query, baked.query) ?? []
+            const result = api.narrow_column_kyous?.(baked, query) ?? []
             for (const kyou of result) {
                 expect(baked.kyous, `埋め込んだ配列に無い記録が出た: ${JSON.stringify(raw)}`).toContain(kyou)
             }

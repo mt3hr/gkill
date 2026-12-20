@@ -34,7 +34,7 @@ func schema(properties *jsonobj.Object, required []string) *jsonobj.Object {
 
 const localeNameDesc = "Locale for server messages, e.g. ja/en. Defaults to server default (ja)."
 
-// ReadTools は読み取りツール 13 本（順序は固定。gkill_status が先頭、gkill_get_mcp_help がその次）。
+// ReadTools は読み取りツール 15 本（順序は固定。gkill_status が先頭、gkill_get_mcp_help がその次）。
 var ReadTools = []*jsonobj.Object{
 	// gkill_status は3サーバ全部に載る（write 専用サーバは WriteServerReadToolNames で選ぶ）。
 	// description の末尾には Server が起動時に「そのサーバの」schema_revision を
@@ -82,13 +82,13 @@ var ReadTools = []*jsonobj.Object{
 		// 説明文は要約にとどめる。応答フィールドの一覧・クエリの動作・検索結果の種別・ペイロードの形などの
 		// 本文は help_topics.go（gkill_get_mcp_help）へ移した（ADR-0622）。
 		// tool_handlers_test.go が固定する3句（partial と独立に warnings を見る）はここに残す。
-		"Search life-log entries (kyou) and return them newest first with tags, texts, notifications and the type-specific payload inline. "+
+		"Search life-log entries (kyou) and return them newest first (query.sort_type changes the order) with tags, texts, notifications and the type-specific payload inline. "+
 			"Start with query.calendar_start_time / calendar_end_time, query.words, query.tags, limit and data_types; tasks need query.for_mi plus include_create_mi (see gkill_get_mcp_help topic:mi). "+
 			"ALWAYS inspect warnings[] even when partial is false: a repository may have failed to load, so its records are absent — do not put a repository named by that warning back into query.reps. Unknown filter values and ids that match nothing are reported there too. "+
 			"limit / max_size_mb cap what is RETURNED, not what is SEARCHED — narrow the calendar range, data_types or reps to make a query faster. "+
 			"Page by passing next_cursor back as cursor; cursor pages omit total_count, so read remaining_count. count_only / group_by give counts and histograms without payloads. "+
 			"Every entry carries id and rep_name; pass include_attached_ids:true when you need tag_entities[] / text_entities[] (the annotation ids that gkill_update_text / gkill_delete_kyou need). "+
-			"Details: gkill_get_mcp_help topics search (response fields, query semantics, payload shapes), pagination, mi, data_types, plugin, idf, deleted.",
+			"Details: gkill_get_mcp_help topics search (response fields, query semantics, payload shapes), semantic (search by meaning), pagination, mi, data_types, plugin, idf, deleted.",
 		schema(buildKyousProperties(), nil),
 	),
 	tool(
@@ -421,6 +421,13 @@ var ReadTools = []*jsonobj.Object{
 			"locale_name", jsonobj.Obj("type", "string", "description", "Locale, e.g. ja/en."),
 		), []string{"id", "data_type"}),
 	),
+	tool(
+		"gkill_get_related_kyous",
+		"From one record, find others that may belong with it, separated by HOW they are related: explicit (tasks made from it, reposts, "+
+			"TimeIs covering it — facts), nearby_in_time, nearby_in_place and similar_in_meaning (hints only: closeness does not prove a connection). "+
+			"Details: gkill_get_mcp_help topic:semantic.",
+		schema(relatedKyousArgs.properties(), []string{"id"}),
+	),
 	// スキル（利用者が AI 向けに書いた手順書。$GKILL_HOME/skills/<user_id>/<name>/。ADR-0634）。
 	// 3サーバ全部に載る（write 専用サーバは WriteServerReadToolNames で選ぶ）。
 	// 書き込み側のツール名はここに書かない（read サーバに無いツールを案内しない。tool_handlers_test）。
@@ -466,7 +473,7 @@ func buildKyousProperties() *jsonobj.Object {
 		"type", "string",
 		"description",
 		"Opaque pagination cursor. Pass next_cursor from the previous response verbatim — do not construct or edit it "+
-			"(v2 cursors are composite time+ID tokens; plain ISO-8601 datetimes from older clients are still accepted). "+
+			"(it only continues the same query and sort_type; plain ISO-8601 datetimes from older clients are still accepted). "+
 			"Responses with a cursor omit total_count (use remaining_count); the first page carries total_count.",
 	))
 	props.Set("max_size_mb", jsonobj.Obj(

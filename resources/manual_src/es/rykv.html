@@ -99,12 +99,33 @@
     <li>Recargue la pantalla y elija «Significado» en «Palabra clave», en la barra lateral. Escriba lo que busca como una frase y pulse la tecla Enter.</li>
   </ol>
   <ul>
-    <li>De los registros que cumplen las demás condiciones, como las etiquetas y el periodo, se muestran por fecha y hora los 30 de contenido más parecido. Siempre se eligen 30, así que pueden mezclarse registros con poca relación.</li>
+    <li>De los registros que cumplen las demás condiciones, como las etiquetas y el periodo, se muestran todos los de contenido parecido. Pueden mezclarse registros con poca relación. Primero aparecen los más parecidos. Para verlos en otro orden, use el icono de orden del pie de la columna. Si aparecen demasiados o muy pocos, cambie «Cercanía mínima que se muestra al buscar por significado» en la configuración (<a href="application-config.html">Configuración</a>).</li>
     <li>Los registros nuevos no se encuentran con «Significado» hasta que se preparan sus datos. Si hay registros sin datos, su número aparece debajo del campo.</li>
     <li>Si marca «Preparar cada día los datos para la búsqueda por significado» en la página «Herramientas adicionales» del instalador de Windows, se preparan solos cada día a las 3:00. Si el ordenador estaba apagado, se preparan la próxima vez que lo use.</li>
     <li>También funciona al abrir gkill desde otro dispositivo, como un teléfono. Si gkill_server funciona en Termux, en Android, se prepara con las mismas órdenes. No se puede usar si solo utiliza la aplicación del teléfono (Android).</li>
-    <li>Las condiciones que usan «Significado» no se pueden compartir. Cambie a «And» u «Or» antes de compartir.</li>
+    <li>Las condiciones que usan «Significado» o «Similar» no se pueden compartir. Cambie a «And» u «Or» antes de compartir.</li>
     <li>Si gkill funciona con otra carpeta de inicio, indíquela en las dos órdenes, así: <code>gkill_server --gkill_home_dir "〈carpeta de inicio〉" install_tools semantic</code>. Para quitar el modelo, ejecute <code>gkill_server install_tools semantic --remove</code>. Una vez quitado, «Significado» deja de aparecer y las condiciones guardadas que lo usaban pasan a ser una búsqueda por palabras clave con el mismo texto.</li>
+  </ul>
+
+  <h3 id="meaning-files">Buscar dentro de archivos, imágenes, vídeos y grabaciones</h3>
+  <p>«Significado» busca no solo en el texto escrito en los registros, sino también en lo siguiente.</p>
+  <ul>
+    <li><strong>Dentro de archivos</strong> — busca en lo que está escrito en los archivos PDF, Word, Excel, PowerPoint, de texto, ZIP, etc. adjuntos. El registro encontrado indica dónde estaba, por ejemplo «Página 3».</li>
+    <li><strong>Imágenes, vídeos, grabaciones</strong> — busca con una frase lo que se ve o se oye. Funciona mejor si describe lo que se ve, como «puesta de sol en la playa». Para usarlo, ejecute <code>gkill_server install_tools semantic_image</code> (unos 890 MB) en el ordenador donde funciona gkill y vuelva a ejecutar <code>gkill_server generate_semantic_cache all</code>. Preparar los datos usa cerca de 1 GB de memoria y tarda unos segundos por imagen, así que con muchas fotos puede llevar días. Con <code>--max_minutes 60</code> se detiene a los 60 minutos y la próxima vez continúa desde ahí. Empieza por lo más reciente, de modo que las fotos recientes se pueden buscar antes de que termine.</li>
+  </ul>
+
+  <h3 id="similar">Buscar registros similares a uno que ya tengo</h3>
+  <p>Una vez preparada la búsqueda por significado, puede partir de cualquier registro y encontrar otros de contenido similar: una idea parecida que escribió hace años o una foto similar. Se buscan todos los registros, sea cual sea el período o las condiciones de la columna, y los más similares aparecen primero.</p>
+  <ol>
+    <li>En la «Vista del registro de vida», haga clic derecho en un registro (en el teléfono, manténgalo pulsado) y elija «Búsqueda por similitud». Se añade una columna en el extremo derecho, con los registros más similares primero.</li>
+    <li>Haga clic derecho en un registro de esa columna y elija otra vez «Búsqueda por similitud» para añadir otra columna con los registros similares a ese. Las columnas anteriores siguen abiertas, así que puede ir comparando.</li>
+    <li>Cierre las columnas que ya no necesite con «×» al pie de la columna, como cualquier otra.</li>
+  </ol>
+  <ul>
+    <li>El texto se compara con texto (incluido el que está dentro de los archivos) y las imágenes con imágenes y vídeos. No se pueden encontrar fotos a partir de texto ni texto a partir de fotos. Si agrega un texto a una foto, también se compara ese texto.</li>
+    <li>En otras pantallas, como «Tareas» o el panel, en lugar de una columna se abre una ventana pequeña con la lista de registros similares. Haga clic derecho en un registro de la lista y elija «Búsqueda por similitud» para continuar en la misma ventana; la flecha de arriba a la izquierda vuelve a la lista anterior. Aparecen registros de todos los tipos, no solo tareas.</li>
+    <li>Para combinarlo con etiquetas o un período, elija «Similar» en «Palabra clave» de la barra lateral, pegue el ID del registro (cópielo con «Copiar ID» del menú del clic derecho) y pulse Enter. También puede pegar la dirección de la página que muestra el registro.</li>
+    <li>No se puede partir de un estado de ánimo ni de un registro nuevo cuyos datos de búsqueda aún no se han creado. En ese caso se muestra el motivo.</li>
   </ul>
 
   <h3>Quiero usar unas condiciones de búsqueda guardadas</h3>
@@ -217,7 +238,7 @@
     </tr>
     <tr>
       <td>Palabra clave</td>
-      <td>Escriba palabras y pulse la tecla Enter. Puede escribir varias palabras separadas por espacios. Los registros que contienen una palabra precedida de «-» dejan de aparecer. Con los botones de encima del campo, elija «And» (contiene todas las palabras) u «Or» (contiene alguna de las palabras). El botón «Significado» aparece cuando lo haya preparado («<a href="#meaning">Quiero buscar registros de significado parecido</a>», más arriba).</td>
+      <td>Escriba palabras y pulse la tecla Enter. Puede escribir varias palabras separadas por espacios. Los registros que contienen una palabra precedida de «-» dejan de aparecer. Con los botones de encima del campo, elija «And» (contiene todas las palabras) u «Or» (contiene alguna de las palabras). El botón «Significado» aparece cuando lo haya preparado («<a href="#meaning">Quiero buscar registros de significado parecido</a>», más arriba). El botón «Similar» aparece cuando se han creado los datos de búsqueda («<a href="#similar">Buscar registros similares a uno que ya tengo</a>», más arriba).</td>
     </tr>
     <tr>
       <td>Repositorio</td>
@@ -262,6 +283,10 @@
     <tr>
       <td>Recargar (flecha circular)</td>
       <td>Vuelve a buscar con las mismas condiciones de esa columna.</td>
+    </tr>
+    <tr>
+      <td>Orden (icono)</td>
+      <td>Cada vez que lo pulsa, cambia entre la fecha relacionada, la de creación y la de actualización, siempre con lo más reciente primero. En una columna buscada con «Significado» o «Similar», después viene lo más cercano en significado. Al principio, esas columnas se ordenan por lo más cercano en significado y las demás por la fecha relacionada más reciente. Si cambia el orden con el icono, se mantiene aunque cambie las condiciones. Al pasar el puntero por el icono se ve el orden actual. Si se ordena por creación o actualización, esa fecha también aparece en cada registro.</td>
     </tr>
     <tr>
       <td>Alternar Vista de Imágenes</td>

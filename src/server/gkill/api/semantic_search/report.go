@@ -5,52 +5,37 @@ import (
 	"sync"
 )
 
-// Report は、検索結果と一緒に利用者へ伝えること。
-type Report struct {
-	// IsUnavailable は、モデルが無い・読めないので探せなかった
-	IsUnavailable bool
-	// PendingRecords は、まだベクトルが無くて比べられなかった文を持つ記録の数
-	PendingRecords int
-}
-
 type reportHolder struct {
 	mu     sync.Mutex
-	report Report
+	result *Result
 }
 
 type reportContextKey struct{}
 
-// WithReport は、意味検索の様子を記録する ctx を作る。検索の後に ReportOf で読む。
+// WithReport は、意味検索の結果（近さ・件数・探せなかった理由）を記録する ctx を作る。検索の後に ReportOf で読む。
 // 検索は何段階も下の関数で起きるので、戻り値を増やさず ctx で渡す（reps.WithFindWarnings と同じ）。
 func WithReport(ctx context.Context) context.Context {
 	return context.WithValue(ctx, reportContextKey{}, &reportHolder{})
 }
 
-// ReportOf は記録を返す。WithReport していない ctx では空。
-func ReportOf(ctx context.Context) Report {
+// ReportOf は記録した結果を返す。意味検索をしていない・WithReport していない ctx では nil。
+func ReportOf(ctx context.Context) *Result {
 	holder, ok := ctx.Value(reportContextKey{}).(*reportHolder)
 	if !ok {
-		return Report{}
+		return nil
 	}
 	holder.mu.Lock()
 	defer holder.mu.Unlock()
-	return holder.report
+	return holder.result
 }
 
-func updateReport(ctx context.Context, update func(*Report)) {
+// Report は検索の結果を ctx に記録する。
+func Report(ctx context.Context, result *Result) {
 	holder, ok := ctx.Value(reportContextKey{}).(*reportHolder)
 	if !ok {
 		return
 	}
 	holder.mu.Lock()
 	defer holder.mu.Unlock()
-	update(&holder.report)
-}
-
-func reportUnavailable(ctx context.Context) {
-	updateReport(ctx, func(r *Report) { r.IsUnavailable = true })
-}
-
-func reportPendingRecords(ctx context.Context, count int) {
-	updateReport(ctx, func(r *Report) { r.PendingRecords = count })
+	holder.result = result
 }

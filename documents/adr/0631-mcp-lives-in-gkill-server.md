@@ -51,7 +51,7 @@ Node のバージョン・`undici` の依存・vitest の設定が本体のリ�
    「未知レベルは info として扱う」は「起動を止める」へ、`Object.isFrozen(TTL)` は Go の const なので不成立）。
 6. **新旧の結果一致はゴールデンで自動で確かめる。** Node 実装が消える前に、テスト用の gkill（`internal/fakegkill`。
    固定応答 + 受信リクエストの記録）を別プロセスで立て、時刻と乱数を固定したプリロード付きで 3 つの stdio サーバへ
-   要求の一覧（`testdata/golden/requests.json`、373 件: プロトコル・33 ツール・未知キー・古いスキーマ文字列・
+   要求の一覧（`testdata/golden/requests.json`、376 件: プロトコル・33 ツール・未知キー・古いスキーマ文字列・
    廃止済み引数・enum 違反・地図 3 値欠け・集計と cursor の併用・IDF base64・`include_plugin_content`・
    履歴 offset・更新 no-op・delete→restore・KFTL replayed など）を実行し、応答とテスト用の gkill が受けたリクエストを保存した。
    http モードはサーバモジュールを直接 import して `handlePayload(message, requestContext)` を呼んだ。

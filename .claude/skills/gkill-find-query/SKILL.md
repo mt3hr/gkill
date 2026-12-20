@@ -22,11 +22,20 @@ description: "検索条件 FindQuery の null の判定の決まりとワード�
 - 旧形式JSONの移行は3実装が**同じ16キー**を扱う: Go `api/find/find_query_legacy_json.go`、client `classes/api/find_query/normalize-legacy-find-kyou-query-json.ts`、MCP `mcp/constants.go` の `LEGACY_USE_FLAG_KEYS`。どれかが欠けると、そのフラグを送る古いクライアントの保存クエリが移行されない（MCP では未定義のキーとして throw する）。共有URL用の `share_kyou_info.db` は起動時にスキーマ 1.0.0→1.1.0 で**保存済みJSONそのものを書き換える**（共有URLは配布済みで再発行できないため） 却下案（フラグを残す／値が空ならフラグを無視する）は [ADR-0106](../../../documents/adr/0106-find-query-null-semantics.md)。
 - **期間フィルタのフィールドは `CalendarStartTime` / `CalendarEndTime`（JSON `calendar_start_time` / `calendar_end_time`）。`*time.Time` / `Date` で秒以下まで持ち、SQL も `find_filter.go` も秒〜ナノ秒精度で両端 INCLUSIVE に比較する。**日付だけの値を 00:00:00 / 23:59:59 へ広げているのは UI（`use-calendar-query.ts`。時刻を入れなかったとき）と MCP の入力正規化（`NormalizeDateOnlyToRfc3339`）だけ。時刻を扱いたくなっても**別フィールドを足さない**（`PeriodOfTimeStartTimeSecond` は1日の中の時間帯を指定する別のフィルタ）。旧名 `calendar_start_date` / `calendar_end_date` からのリネームで、互換は残していない。保存済みの JSON は移行の3実装が読み込み時に一度だけ書き換えるが、**リネームは `use_*` 変換より先に実行すること**（逆にすると `use_calendar: false` が旧キー名の値を見つけられず、フィルタ未使用だったはずの期間が有効なまま復活する）。旧キーの再出現は `verify_docs` の `RETIRED_SPELLINGS` が止める。経緯と却下案は [ADR-0413](../../../documents/adr/0413-rename-calendar-date-to-time.md)。**時刻は UI から指定できる**（サイドバーの「期間」の開始・終了。丸めは `use-calendar-query.ts` の `to_start_moment` / `to_end_moment` の2つだけに集約してあり、`clicked_date` と getter の両方がそこを通る —— かつて同じ式が3箇所に手書きされており、片方だけ直すと「クリック直後は時刻が反映されるが再検索すると消える」という不具合が、気づかないうちに起きた）。**時刻未指定のデフォルトは 00:00:00.000 / 23:59:59.999。ここが変わると保存済みの全列の結果が、エラーも出ずに変わってしまう**（守るテストは `query-composables.test.ts` の「時刻を指定しなければ従来どおり」）。空欄が「未指定」を表す唯一の手段なので入力欄の `clearable` を外さないこと。却下案（別フィールドを足す・時間帯フィルタで代用する）は [ADR-0414](../../../documents/adr/0414-period-filter-time-of-day-in-sidebar.md)
 
-**意味検索は `semantic_text`（null = 使わない。空文字・空白だけは「条件なし」）。** ほかの条件で残った記録を、意味の近い 30 件へ絞る最後の条件（[ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)）。
+**意味検索は `semantic_text`（null = 使わない。空文字・空白だけは「条件なし」）。** ほかの条件で残った記録を、近さが下限以上のものへ絞る最後の条件（[ADR-0118](../../../documents/adr/0118-semantic-search-runs-in-process.md)・[ADR-0120](../../../documents/adr/0120-semantic-search-threshold-and-visibility.md)）。
+- 絞り方は `semantic_min_score`（-1〜1。null = 利用者の設定、それも無ければ標準の値）・`semantic_top_k`・`semantic_max_per_text`（null = 無制限）。**件数の上限を省略時に付けない**（下限以上なら全件、が利用者の決定）
+- 対象は `semantic_targets`（`text` / `file` / `image`。null = 使えるもの全部。`[]` = 0件）、似た記録を減らす強さは `semantic_diversity`（0〜1。null = 使わない）、画像の下限は `semantic_image_min_score`（文の下限とは目盛りが違うので兼ねない。[ADR-0123](../../../documents/adr/0123-image-search-with-a-second-model.md)）
+- 画面だけの項目 `is_sort_type_selected`（利用者が並び順を選んだか）は、サーバの `FindQuery` に無い。`add_tag` のルールの読み取り（`main/common/add_tag.go`）は未対応のキーを断るので、画面の条件に項目を足したら、そこにも足す（[ADR-0128](../../../documents/adr/0128-choose-sort-type-automatically.md)）
+- **似た記録は `similar_kyou_id`**（起点の記録の ID。null = 使わない。[ADR-0126](../../../documents/adr/0126-similar-records-are-a-search-condition.md)）。**空文字は「条件なし」ではなく0件**（`semantic_text` と逆）—— 起点を決められないまま「条件なし」にすると、全部の記録が返る。`semantic_text` と同時には使えない。絞り方（`semantic_min_score` など）は共通で、省略したときの下限だけが違う（利用者の設定は使わない）。画面の ID の欄を `keywords` と兼ねない（切り替えたときに ID を文として探す）。共有・`add_tag` では拒否する
 - `words` / `not_words` とは別の条件で、同時に指定すると両方が条件になる。画面は片方しか送らない（「意味」のとき `words` は null）。検索文は**入力のまま**送り、`-` を除外語として分けない
-- 検索条件をコピーして別の範囲を検索し直す処理では `SemanticText` を nil にする（[gkill-go-backend](../gkill-go-backend/SKILL.md)「意味検索」）
+- 検索条件をコピーして別の範囲を検索し直す処理では `ClearResultOptions()` を呼び、`SemanticText` と一緒に絞り方と並び順も外す（[gkill-go-backend](../gkill-go-backend/SKILL.md)「意味検索」）
 - クライアントの `semantic_text` には、入力欄の文字列（`keywords`）と同じ値を入れる。`words` のような仮の値（`[]`）を置くと、保存した条件を読み戻したときに操作していないのに再検索が起きる
 - モデルが無い環境（`is_semantic_search_available` が false）では、画面は「意味」を出さず、残っている「意味」の条件をワード検索に読み替える。**保存した条件を画面の列へ入れる所では `replace_unusable_semantic_text()` を通す**（`semantic-text-fallback.ts`）。通さないと、条件を外せない0件の列になる。HTML 出力では読み替えない
+
+**並び順は `sort_type`（省略 = 関連日時の新しい順。[ADR-0121](../../../documents/adr/0121-kyou-sort-type-in-find-query.md)）。** 値の一覧は Go が `api/find/kyou_sort_type.go`、TS が `find_query/kyou-sort-type.ts`（古い順は画面に無い）、MCP は `constants.go`。
+- **実際の並び順は `EffectiveSortType()` / `effective_kyou_sort_type()` で読む。** 検索文が無いのに `semantic_score` が残っている条件は、関連日時順として扱う
+- 比べ方は Go（`api/kyou_sort.go`）と TS（`classes/kyou-sort.ts`）の2か所。片方だけ変えると、アイコンで並べ替えた一覧と開き直した一覧の並びが変わる。`api/testdata/kyou_sort.json` を両方のテストが読む
+- 画面で検索条件を組み立て直すときは `inherit_result_options()` を通す（サイドバーに欄が無いので、通さないと別の欄を変えただけで並び順が戻る）
 
 **画面が作った検索条件をサーバで読むときは、`json.Unmarshal` ではなく必ず `find.ParseClientFindQueryJSON` を通す。** 画面の条件では、入力した文字は `keywords` / `timeis_keywords` にだけ入っていて、`words` / `timeis_words` は「この条件を使う」ことを示すだけの `[]` である。そのまま読むと、**ワードの条件がエラーも出ずに外れる**（共有ページでは、見えていなかった記録まで公開された。[ADR-0119](../../../documents/adr/0119-split-keywords-when-reading-client-query.md)）。
 - 画面の側で、保存した条件（列・設定・関連情報・ダッシュボード）を使って検索するときも同じ。検索を送る直前に `parse_words_and_not_words()` を呼ぶ
@@ -57,5 +66,7 @@ description: "検索条件 FindQuery の null の判定の決まりとワード�
 - [ADR-0114 ID の前方一致は7文字以上の語だけ](../../../documents/adr/0114-word-filter-id-prefix-needs-seven-chars.md)
 - [ADR-0413 期間フィルタのフィールドは CalendarStartTime / CalendarEndTime へリネーム](../../../documents/adr/0413-rename-calendar-date-to-time.md)
 - [ADR-0414 サイドバーの「期間」で開始時刻・終了時刻を指定する](../../../documents/adr/0414-period-filter-time-of-day-in-sidebar.md)
+- [ADR-0120 意味検索は件数で切らず、近さの下限で切る](../../../documents/adr/0120-semantic-search-threshold-and-visibility.md)
+- [ADR-0121 記録の並び順は検索条件に持つ](../../../documents/adr/0121-kyou-sort-type-in-find-query.md)
 - [ADR-0118 意味検索は gkill の中で計算し、ベクトルは文ごとに持つ](../../../documents/adr/0118-semantic-search-runs-in-process.md)
 - [ADR-0119 画面が作った検索条件は、サーバが読むときに語へ分ける](../../../documents/adr/0119-split-keywords-when-reading-client-query.md)

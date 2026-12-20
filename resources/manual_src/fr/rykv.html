@@ -99,12 +99,33 @@
     <li>Rechargez l'écran et choisissez « Sens » dans « Mot-clé », dans la barre latérale. Écrivez ce que vous cherchez sous forme de phrase et appuyez sur la touche Enter.</li>
   </ol>
   <ul>
-    <li>Parmi les enregistrements qui répondent aux autres critères, comme les tags et la période, les 30 dont le contenu est le plus proche s'affichent par date et heure. Il y en a toujours 30 : certains peuvent donc n'avoir que peu de rapport.</li>
+    <li>Parmi les enregistrements qui répondent aux autres critères, comme les tags et la période, tous ceux dont le contenu est proche s'affichent. Certains peuvent n'avoir que peu de rapport. Les plus proches viennent d'abord. Pour les voir dans un autre ordre, utilisez l'icône d'ordre en bas de la colonne. S'il y en a trop ou trop peu, modifiez « Proximité minimale affichée pour la recherche par le sens » dans les paramètres (<a href="application-config.html">Paramètres</a>).</li>
     <li>« Sens » ne trouve pas les nouveaux enregistrements tant que leurs données ne sont pas préparées. S'il y a des enregistrements sans données, leur nombre s'affiche sous le champ.</li>
     <li>Si vous cochez « Préparer chaque jour les données pour la recherche par le sens » sur la page « Outils supplémentaires » du programme d'installation Windows, la préparation se fait toute seule chaque jour à 3 h. Si l'ordinateur était éteint, elle se fait à sa prochaine utilisation.</li>
     <li>Cela fonctionne aussi quand vous ouvrez gkill depuis un autre appareil, comme un smartphone. Quand gkill_server tourne dans Termux, sous Android, les mêmes commandes suffisent. Ce n'est pas utilisable si vous n'utilisez que l'application pour smartphone (Android).</li>
-    <li>Les critères qui utilisent « Sens » ne peuvent pas être partagés. Passez sur « And » ou « Or » avant de partager.</li>
+    <li>Les critères qui utilisent « Sens » ou « Similaire » ne peuvent pas être partagés. Passez sur « And » ou « Or » avant de partager.</li>
     <li>Si gkill tourne avec un autre dossier de base, indiquez-le dans les deux commandes, ainsi : <code>gkill_server --gkill_home_dir "〈dossier de base〉" install_tools semantic</code>. Pour supprimer le modèle, exécutez <code>gkill_server install_tools semantic --remove</code>. Une fois le modèle supprimé, « Sens » n'est plus proposé, et les critères enregistrés qui l'utilisaient deviennent une recherche par mots-clés avec le même texte.</li>
+  </ul>
+
+  <h3 id="meaning-files">Chercher dans les fichiers, les images, les vidéos et les enregistrements audio</h3>
+  <p>« Sens » cherche non seulement dans le texte écrit dans les enregistrements, mais aussi dans ce qui suit.</p>
+  <ul>
+    <li><strong>Dans les fichiers</strong> — cherche dans ce qui est écrit dans les fichiers joints : PDF, Word, Excel, PowerPoint, texte, ZIP, etc. L'endroit trouvé est indiqué, par exemple « Page 3 ».</li>
+    <li><strong>Images, vidéos, enregistrements</strong> — cherche avec une phrase ce que l'on voit ou entend. Décrire ce qui est visible, comme « coucher de soleil au bord de la mer », donne les meilleurs résultats. Pour l'utiliser, exécutez <code>gkill_server install_tools semantic_image</code> (environ 890 Mo) sur l'ordinateur qui fait tourner gkill, puis de nouveau <code>gkill_server generate_semantic_cache all</code>. La préparation utilise environ 1 Go de mémoire et prend quelques secondes par image ; avec beaucoup de photos, elle peut durer plusieurs jours. Avec <code>--max_minutes 60</code>, elle s'arrête au bout de 60 minutes et reprend là où elle en était la fois suivante. Elle commence par le plus récent : les photos récentes peuvent être trouvées avant la fin.</li>
+  </ul>
+
+  <h3 id="similar">Trouver des enregistrements similaires à un autre</h3>
+  <p>Une fois la recherche par le sens préparée, vous pouvez partir de n'importe quel enregistrement et en trouver d'autres au contenu similaire : une idée proche notée il y a des années ou une photo semblable. Tous les enregistrements sont parcourus, quels que soient la période et les critères de la colonne, et les plus similaires apparaissent en premier.</p>
+  <ol>
+    <li>Dans la « Vue du journal de vie », faites un clic droit sur un enregistrement (appui long sur un smartphone) et choisissez « Recherche par similarité ». Une colonne s'ajoute à l'extrémité droite, avec les enregistrements les plus similaires d'abord.</li>
+    <li>Faites un clic droit sur un enregistrement de cette colonne et choisissez de nouveau « Recherche par similarité » pour ajouter une autre colonne, avec ceux qui lui ressemblent. Les colonnes précédentes restent ouvertes : vous pouvez comparer au fur et à mesure.</li>
+    <li>Fermez les colonnes dont vous n'avez plus besoin avec « × » en bas de la colonne, comme toute autre colonne.</li>
+  </ol>
+  <ul>
+    <li>Les textes sont comparés aux textes (y compris ceux contenus dans les fichiers) et les images aux images et aux vidéos. On ne peut pas trouver des photos à partir d'un texte, ni un texte à partir d'une photo. Si vous ajoutez un texte à une photo, ce texte est aussi comparé.</li>
+    <li>Sur les autres écrans, comme « Tâches » ou le tableau de bord, une petite fenêtre avec la liste des enregistrements similaires s'ouvre à la place d'une colonne. Faites un clic droit sur un enregistrement de la liste et choisissez « Recherche par similarité » pour continuer dans la même fenêtre ; la flèche en haut à gauche revient à la liste précédente. Tous les types d'enregistrements s'affichent, pas seulement les tâches.</li>
+    <li>Pour combiner avec des tags ou une période, choisissez « Similaire » sous « Mot-clé » dans la barre latérale, collez l'ID de l'enregistrement (copiez-le avec « Copier l'ID » du menu du clic droit) et appuyez sur Enter. Vous pouvez aussi coller l'adresse de la page qui affiche l'enregistrement.</li>
+    <li>On ne peut pas partir d'une humeur, ni d'un nouvel enregistrement dont les données de recherche n'ont pas encore été créées. La raison s'affiche alors.</li>
   </ul>
 
   <h3>Je veux rappeler des critères de recherche enregistrés</h3>
@@ -217,7 +238,7 @@
     </tr>
     <tr>
       <td>Mot-clé</td>
-      <td>Saisissez des mots et appuyez sur la touche Enter. Vous pouvez saisir plusieurs mots séparés par des espaces. Les enregistrements qui contiennent un mot précédé de « - » ne s'affichent plus. Avec les boutons au-dessus du champ, choisissez « And » (contient tous les mots) ou « Or » (contient l'un des mots). Le bouton « Sens » apparaît une fois la préparation faite (« <a href="#meaning">Je veux chercher des enregistrements de sens proche</a> » plus haut).</td>
+      <td>Saisissez des mots et appuyez sur la touche Enter. Vous pouvez saisir plusieurs mots séparés par des espaces. Les enregistrements qui contiennent un mot précédé de « - » ne s'affichent plus. Avec les boutons au-dessus du champ, choisissez « And » (contient tous les mots) ou « Or » (contient l'un des mots). Le bouton « Sens » apparaît une fois la préparation faite (« <a href="#meaning">Je veux chercher des enregistrements de sens proche</a> » plus haut). Le bouton « Similaire » apparaît une fois les données de recherche créées (« <a href="#similar">Trouver des enregistrements similaires à un autre</a> » plus haut).</td>
     </tr>
     <tr>
       <td>Dépôt</td>
@@ -262,6 +283,10 @@
     <tr>
       <td>Rechargement (flèche circulaire)</td>
       <td>Relance la recherche avec les mêmes critères pour cette colonne.</td>
+    </tr>
+    <tr>
+      <td>Ordre (icône)</td>
+      <td>À chaque appui, passe de la date associée à la date de création, puis à la date de mise à jour, toujours la plus récente d'abord. Dans une colonne cherchée avec « Sens » ou « Similaire », vient ensuite le plus proche par le sens. Au départ, ces colonnes sont classées par le plus proche par le sens, et les autres par la date associée la plus récente. Si vous changez l'ordre avec l'icône, il est conservé même si vous changez les critères. Passez le pointeur sur l'icône pour voir l'ordre actuel. Dans l'ordre de création ou de mise à jour, cette date s'affiche aussi sur chaque enregistrement.</td>
     </tr>
     <tr>
       <td>Basculer la vue image</td>

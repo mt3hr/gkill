@@ -2,24 +2,32 @@
 
 import { useFloatingDialog } from "@/classes/use-floating-dialog"
 import { ref, type Ref, type ComponentPublicInstance, computed, onBeforeUnmount, watch } from 'vue'
+import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import type { Kyou } from '@/classes/datas/kyou'
 import type { KyouListViewDialogProps } from '@/pages/dialogs/kyou-list-view-dialog-props'
-import type { KyouListViewEmits } from '@/pages/views/kyou-list-view-emits'
+import type { KyouListViewDialogEmits } from '@/pages/dialogs/kyou-list-view-dialog-emits'
+import type KyouListView from '@/pages/views/kyou-list-view.vue'
 import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/pages/views/rykv-dialog-kind'
+import { is_in_similar_kyous_column_view } from '@/classes/similar-kyous-column'
 import { build_kyou_dialog_relay } from '@/classes/kyou-view-relay'
 import { new_reload_batch, refresh_kyou, refresh_kyou_in_list } from '@/classes/kyou-reload'
-import { close_dialog_via_history, useDialogHistoryStack } from '@/classes/use-dialog-history-stack'
+import { close_dialog_via_history, close_dialogs_above, useDialogHistoryStack } from '@/classes/use-dialog-history-stack'
 
 export function useKyouListViewDialog(options: {
     props: KyouListViewDialogProps,
-    emits: KyouListViewEmits,
+    emits: KyouListViewDialogEmits,
     model_value: Ref<Array<Kyou> | undefined>,
 }) {
     const { props, emits, model_value } = options
+    const is_in_column_view = is_in_similar_kyous_column_view()
 
     // ── State refs ──
     const is_show_dialog: Ref<boolean> = ref(false)
-    useDialogHistoryStack(is_show_dialog)
+    useDialogHistoryStack(is_show_dialog, {
+        onClosed: () => emits('closed'),
+        onBack: () => props.go_back?.() ?? false,
+    })
+    const kyou_list_view = ref<InstanceType<typeof KyouListView> | null>(null)
 
     // このダイアログの中から開いたrykvダイアログ。
     // ページ最上位のRykvDialogHostに任せてしまうと、そこから出る
@@ -28,6 +36,10 @@ export function useKyouListViewDialog(options: {
     // だからここで自分でホストする。
     const opened_dialogs: Ref<Array<OpenedRykvDialog>> = ref([])
 
+    // 条件を渡されないとき（集計の一覧など）に使う。描画のたびに作ると、条件が変わったことになって一覧が作り直される
+    const empty_query = new FindKyouQuery()
+    const list_query = computed(() => props.query ?? empty_query)
+
     // ── Business logic ──
     async function show(): Promise<void> {
         is_show_dialog.value = true
@@ -35,6 +47,12 @@ export function useKyouListViewDialog(options: {
 
     async function hide(): Promise<void> {
         close_dialog_via_history(is_show_dialog)
+    }
+
+    async function navigate_similar(kyou: Kyou): Promise<void> {
+        // 記録のダイアログから選んだときは、それが一覧の手前に残るので先に閉じる
+        await close_dialogs_above(is_show_dialog)
+        props.navigate_similar?.(kyou)
     }
 
     async function reload_kyou(kyou: Kyou): Promise<void> {
@@ -130,6 +148,16 @@ export function useKyouListViewDialog(options: {
         // タグ/テキスト/通知の変更は updated_kyou を出さない。唯一の信号がこれ
         'requested_reload_kyou': (kyou: Kyou) => { reload_kyou(kyou); emits('requested_reload_kyou', kyou) },
         'requested_open_rykv_dialog': (kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload) => {
+            if (kind === 'similar_kyous' && props.navigate_similar) {
+                navigate_similar(kyou)
+                return
+            }
+            if (kind === 'similar_kyous' && is_in_column_view) {
+                // 一覧が列の手前に残るので、先に閉じる
+                void hide()
+                emits('requested_open_rykv_dialog', kind, kyou)
+                return
+            }
             if (props.host_rykv_dialogs === false) {
                 emits('requested_open_rykv_dialog', kind, kyou, payload)
                 return
@@ -188,10 +216,12 @@ export function useKyouListViewDialog(options: {
     return {
         ui,
         list_card_ref,
+        kyou_list_view,
         view_width,
         view_height,
         // State
         is_show_dialog,
+        list_query,
         opened_dialogs,
 
         // Business logic

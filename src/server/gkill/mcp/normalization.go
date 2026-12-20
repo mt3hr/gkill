@@ -8,9 +8,11 @@ package mcp
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/kyou_cursor"
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
@@ -220,7 +222,7 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 			normalized.Set(key, int64sToAny(items))
 			continue
 		}
-		if key == "mi_board_name" || key == "semantic_text" {
+		if key == "mi_board_name" || key == "semantic_text" || key == "similar_kyou_id" {
 			s, err := AssertTrimmedString(value, field)
 			if err != nil {
 				return nil, err
@@ -246,6 +248,25 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 			}
 			if !MiSortTypes.Has(sortType) {
 				return nil, InvalidArgument(field, "must be one of: "+MiSortTypes.Join(", "), value)
+			}
+			normalized.Set(key, sortType)
+			continue
+		}
+		if i := slices.IndexFunc(KyousQueryScoreFields, func(spec ScoreFieldSpec) bool { return spec.Name == key }); i >= 0 {
+			f, err := AssertNumber(value, field, NumberRange{Min: F(KyousQueryScoreFields[i].Min), Max: F(KyousQueryScoreFields[i].Max)})
+			if err != nil {
+				return nil, err
+			}
+			normalized.Set(key, f)
+			continue
+		}
+		if key == "sort_type" {
+			sortType, err := AssertTrimmedString(value, field)
+			if err != nil {
+				return nil, err
+			}
+			if !KyouSortTypes.Has(sortType) {
+				return nil, InvalidArgument(field, "must be one of: "+KyouSortTypes.Join(", "), value)
 			}
 			normalized.Set(key, sortType)
 			continue
@@ -282,6 +303,9 @@ func NormalizeKyouQuery(query any) (*jsonobj.Object, error) {
 	if err := assertMapFilterComplete(normalized); err != nil {
 		return nil, err
 	}
+	if err := assertSemanticOptionsHaveText(normalized); err != nil {
+		return nil, err
+	}
 
 	normalized.Set("only_latest_data", true)
 	return normalized, nil
@@ -293,6 +317,36 @@ func int64sToAny(items []int64) []any {
 		out[i] = n
 	}
 	return out
+}
+
+// assertSemanticOptionsHaveText は、意味検索の指定が semantic_text も similar_kyou_id も無しで届いたら断る。
+// そのまま通すと、指定が無視されたふつうの検索の結果を、近いものだけが返ったと読まれる。
+func assertSemanticOptionsHaveText(normalized *jsonobj.Object) error {
+	if targets, ok := normalized.Array("semantic_targets"); ok {
+		for _, target := range targets {
+			if !SemanticTargets.Has(jsString(target)) {
+				return InvalidArgument("query.semantic_targets", "must be one of: "+SemanticTargets.Join(", "), target)
+			}
+		}
+	}
+	if normalized.Has("semantic_text") && normalized.Has("similar_kyou_id") {
+		return InvalidArgument("query.similar_kyou_id", "cannot be combined with query.semantic_text: pass one of them", normalized.Value("similar_kyou_id"))
+	}
+	if normalized.Has("semantic_text") || normalized.Has("similar_kyou_id") {
+		if normalized.Has("semantic_diversity") && !normalized.Has("semantic_top_k") {
+			return InvalidArgument("query.semantic_diversity", "requires query.semantic_top_k: without a limit every record is returned and there is nothing to choose between", normalized.Value("semantic_diversity"))
+		}
+		return nil
+	}
+	for _, key := range []string{"semantic_min_score", "semantic_image_min_score", "semantic_top_k", "semantic_max_per_text", "semantic_diversity", "semantic_targets"} {
+		if normalized.Has(key) {
+			return InvalidArgument("query."+key, "requires query.semantic_text or query.similar_kyou_id: it only applies to a search by meaning", normalized.Value(key))
+		}
+	}
+	if normalized.Value("sort_type") == "semantic_score" {
+		return InvalidArgument("query.sort_type", "semantic_score requires query.semantic_text or query.similar_kyou_id: without one of them there is no score to sort by", "semantic_score")
+	}
+	return nil
 }
 
 // assertMapFilterComplete は地図条件の3値が揃っていることと値の範囲を検査する（ADR-0625）。
@@ -487,6 +541,7 @@ var StaleSchemaArgKindsByTool = []StaleSchemaToolKinds{
 	{Tool: "gkill_get_all_tag_names", Kinds: tagNamesStaleSchemaArgKinds},
 	{Tool: "gkill_get_rep_infos", Kinds: repInfosStaleSchemaArgKinds},
 	{Tool: "gkill_get_kyou_history", Kinds: kyouHistoryStaleSchemaArgKinds},
+	{Tool: "gkill_get_related_kyous", Kinds: relatedKyousArgs.staleSchemaKinds()},
 	{Tool: "gkill_delete_kyou", Kinds: deleteKyouStaleSchemaArgKinds},
 	{Tool: "gkill_restore_kyou", Kinds: deleteTargetsStaleSchemaArgKinds},
 	{Tool: "gkill_add_urlog", Kinds: addUrlogStaleSchemaArgKinds},
@@ -672,7 +727,12 @@ func NormalizeKyouArgs(args any) (*jsonobj.Object, error) {
 		if idx := strings.Index(cursor, "::"); idx >= 0 {
 			cursorTime = cursor[:idx]
 		}
-		if _, ok := jsDateParse(cursorTime); !ok {
+		_, isValid := jsDateParse(cursorTime)
+		if kyou_cursor.IsSortCursor(cursor) {
+			_, err := kyou_cursor.Parse(cursor)
+			isValid = err == nil
+		}
+		if !isValid {
 			return nil, InvalidArgument(
 				"cursor",
 				"must be the next_cursor value from a previous response, passed back verbatim "+

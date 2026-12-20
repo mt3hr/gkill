@@ -475,7 +475,8 @@ write_boot_script() {
 # データの保存先が gkill_server のデフォルトと違うので --gkill_home_dir を付ける
 print_tools_hint() {
   local tools="tool=ffmpeg installed=0
-tool=semantic installed=0"
+tool=semantic installed=0
+tool=semantic_image installed=0"
   if [ "$TEST_MODE" = 0 ]; then
     tools="$("$INSTALL_DIR/gkill_server" --gkill_home_dir "$GKILL_HOME_DIR" install_tools --list 2>/dev/null </dev/null)" || return 0
   fi
@@ -492,6 +493,15 @@ tool=semantic installed=0"
       say "  インストールした後、gkill を動かしたまま次の1行を実行します（記録が多いと数時間かかります。途中で止めても続きから作れます）" \
           "  Then run this while gkill is running (it can take hours; you can stop it and continue later):"
       say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" generate_semantic_cache all" "" ;;
+  esac
+  case "$tools" in
+    *"tool=semantic_image installed=0"*)
+      say "・写真や動画も、写っているものの文で探すには、次の2行で画像検索のモデル（約 870 MB。データを作る間はメモリを約 1 GB 使います）を入れてください" \
+          "To search photos and videos by a description, install the image search model (about 870 MB; preparing data uses about 1 GB of memory) with:"
+      say "  pkg upgrade" ""
+      say "  gkill_server --gkill_home_dir \"$GKILL_HOME_DIR\" install_tools semantic_image" ""
+      say "  入れた後、上と同じ generate_semantic_cache を実行します（1枚に数十秒かかることがあります）" \
+          "  Then run generate_semantic_cache as above (it can take tens of seconds per image)." ;;
   esac
 }
 

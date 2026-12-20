@@ -14,6 +14,7 @@ import type CalendarQuery from '@/pages/views/calendar-query.vue'
 import type MapQuery from '@/pages/views/map-query.vue'
 import type PeriodOfTimeQuery from '@/pages/views/period-of-time-query.vue'
 import { SavedFindQueryConfig, type SavedFindQueryItem } from '@/classes/datas/config/saved-find-query-config'
+import { normalize_result_options, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 
 export function useRykvQueryEditorSideBar(options: {
@@ -134,7 +135,11 @@ export function useRykvQueryEditorSideBar(options: {
             find_query.keywords = keyword_query.value.get_keywords().concat()
             // 「意味」のときだけ非null（そのとき words / not_words は null）
             find_query.semantic_text = keyword_query.value.get_semantic_text()
+            find_query.similar_kyou_id = keyword_query.value.get_similar_kyou_id()
+            // 類似検索では、打刻の開始と終了は1件になる（similar-kyous-query.ts とそろえる）
+            find_query.include_end_timeis = find_query.similar_kyou_id === null
         }
+        inherit_result_options(find_query, query.value)
 
         if (timeis_query.value) {
             // グループ有効時は未パースプレースホルダの[]、無効時はnull。
@@ -213,6 +218,8 @@ export function useRykvQueryEditorSideBar(options: {
         find_query.words = d.words === null ? null : d.words.concat()
         find_query.not_words = d.not_words === null ? null : d.not_words.concat()
         find_query.semantic_text = d.semantic_text
+        find_query.similar_kyou_id = d.similar_kyou_id
+        normalize_result_options(find_query)
         find_query.keywords = d.keywords.concat()
         find_query.words_and = d.words_and
         query.value = find_query

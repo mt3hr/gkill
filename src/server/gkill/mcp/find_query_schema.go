@@ -65,8 +65,45 @@ func buildFindQuerySchema() *jsonobj.Object {
 	props.Set("semantic_text", jsonobj.Obj(
 		"type", "string",
 		"description",
-		"Find records by MEANING instead of by keyword: a short phrase or sentence in the user's language. Every other condition applies first, then only the closest records are kept (about 30 different texts). "+
-			"There is always a closest record, so judge each result yourself. Returned in date order, not by closeness. Use words when you know the exact wording. Details: gkill_get_mcp_help topic:search.",
+		"Find records by MEANING instead of by keyword: a short phrase or sentence in the user's language. Every other condition applies first; then every record whose semantic_score reaches semantic_min_score is returned. "+
+			"Order them with sort_type:\"semantic_score\". A high score is not proof of a match, so read semantic_matched_text. Use words when you know the exact wording. "+
+			"Details: gkill_get_mcp_help topic:semantic.",
+	))
+	props.Set("similar_kyou_id", jsonobj.Obj(
+		"type", "string",
+		"description",
+		"Find records SIMILAR to this record (an id from kyous[]), by what is already stored for it: text with text and documents, pictures with pictures. The record itself is never returned and need not match the other conditions, "+
+			"so you can look for its counterparts in another period. Cannot be combined with semantic_text. Details: gkill_get_mcp_help topic:semantic.",
+	))
+	props.Set("semantic_targets", jsonobj.Obj(
+		"type", "array",
+		"description", "What to compare with: text (what is written in records), file (the contents of documents), image (pictures and videos). Omit for everything prepared. Needs semantic_text or similar_kyou_id.",
+		"items", jsonobj.Obj("type", "string", "enum", jsonobj.Strings(SemanticTargets.Values()...)),
+	))
+	props.Set("semantic_min_score", jsonobj.Obj(
+		"type", "number", "minimum", -1, "maximum", 1,
+		"description", "Lowest semantic_score to return (cosine similarity, inclusive). Omit to use the user's setting (similar_kyou_id: a fixed default); -1 = no limit. Needs semantic_text or similar_kyou_id.",
+	))
+	props.Set("semantic_image_min_score", jsonobj.Obj(
+		"type", "number", "minimum", -1, "maximum", 1,
+		"description", "The same for images, which use another model with another range of scores. Needs semantic_text or similar_kyou_id.",
+	))
+	props.Set("semantic_diversity", jsonobj.Obj(
+		"type", "number", "minimum", 0, "maximum", 1,
+		"description", "Avoid near-duplicates when picking semantic_top_k: 0 = closest only, about 0.3 = mild, 0.7 = strong. Needs semantic_top_k.",
+	))
+	props.Set("semantic_top_k", jsonobj.Obj(
+		"type", "integer", "minimum", 1,
+		"description", "Keep only this many closest DIFFERENT texts. Omit for no limit. Needs semantic_text or similar_kyou_id.",
+	))
+	props.Set("semantic_max_per_text", jsonobj.Obj(
+		"type", "integer", "minimum", 1,
+		"description", "Keep only the newest N records that share the same text (1 hides repeated automatic notices). Omit for no limit, or 1 with semantic_diversity. Needs semantic_text or similar_kyou_id.",
+	))
+	props.Set("sort_type", jsonobj.Obj(
+		"type", "string",
+		"description", "Order of kyous[]; desc = newest first. Default: "+DefaultKyouSortType+". semantic_score = closest first (needs semantic_text or similar_kyou_id). Changes the order only, never which records match. Use the same value on every cursor page.",
+		"enum", jsonobj.Strings(KyouSortTypes.Values()...),
 	))
 	props.Set("reps", jsonobj.Obj(
 		"type", "array",

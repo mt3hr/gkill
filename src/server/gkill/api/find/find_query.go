@@ -29,6 +29,14 @@ type FindQuery struct {
 	WordsAnd                    bool         `json:"words_and"`
 	NotWords                    []string     `json:"not_words"`
 	SemanticText                *string      `json:"semantic_text"`
+	SimilarKyouID               *string      `json:"similar_kyou_id"`
+	SemanticMinScore            *float64     `json:"semantic_min_score"`
+	SemanticTopK                *int         `json:"semantic_top_k"`
+	SemanticMaxPerText          *int         `json:"semantic_max_per_text"`
+	SemanticTargets             []string     `json:"semantic_targets"`
+	SemanticImageMinScore       *float64     `json:"semantic_image_min_score"`
+	SemanticDiversity           *float64     `json:"semantic_diversity"`
+	SortType                    KyouSortType `json:"sort_type"`
 	Reps                        []string     `json:"reps"`
 	Tags                        []string     `json:"tags"`
 	HideTags                    []string     `json:"hide_tags"`
@@ -115,21 +123,35 @@ func (q *FindQuery) WithNormalizedWords() *FindQuery {
 	copied.TimeIsWords = find_word.NormalizeWords(q.TimeIsWords)
 	copied.TimeIsNotWords = find_word.NormalizeWords(q.TimeIsNotWords)
 	copied.SemanticText = nil
-	if q.HasSemanticFilter() {
+	if q.HasSemanticText() {
 		semanticText := strings.TrimSpace(*q.SemanticText)
 		copied.SemanticText = &semanticText
+	}
+	if q.SimilarKyouID != nil {
+		similarKyouID := strings.TrimSpace(*q.SimilarKyouID)
+		copied.SimilarKyouID = &similarKyouID
 	}
 	return &copied
 }
 
-// HasSemanticFilter は意味検索が有効かを返す。空白だけの検索文は「まだ何も書いていない」で、未使用と同じ
+// HasSemanticText は検索文による意味検索が有効かを返す。空白だけの検索文は「まだ何も書いていない」で、未使用と同じ
 // （画面は「意味」を選んだだけの列を "" で保存する）。
-//
-// 意味検索は、ほかの条件で残った記録を近い順に上位だけへ絞る（api/semantic_search）。rep の検索には掛からない。
-// **検索条件を内部で使い回すところでは SemanticText を nil にすること。** 上位何件かは一緒に検索した範囲で
-// 変わるので、別の範囲で掛け直すと、残るはずの記録が除外される。
-func (q *FindQuery) HasSemanticFilter() bool {
+func (q *FindQuery) HasSemanticText() bool {
 	return q.SemanticText != nil && strings.TrimSpace(*q.SemanticText) != ""
+}
+
+// HasSemanticFilter は、意味で絞る条件（検索文か、起点の記録）が有効かを返す。
+//
+// どちらも、ほかの条件で残った記録に最後に掛かる（api/semantic_search）。rep の検索には掛からない。
+//   - 検索文: 近さがしきい値（SemanticMinScore・画像は SemanticImageMinScore。nil なら利用者の設定かデフォルト）以上なら残る。
+//     SemanticTopK（違う文の数）・SemanticMaxPerText（同じ文の記録の数）・SemanticDiversity（似たものを避ける強さ）は、
+//     指定したときだけ件数を絞る。SemanticTargets は探す対象で、nil は使えるもの全部、空は0件
+//   - 起点の記録: SimilarKyouID の記録に似た記録だけを残す（起点そのものは除く）。しきい値や件数の絞り方は検索文と同じで、
+//     検索文とは同時に使えない。起点はほかの条件に合わなくてもよい。見つからない起点（空文字も）は0件で、未使用とは扱わない
+//
+// **検索条件を内部で使い回すところでは ClearResultOptions を呼ぶこと。**
+func (q *FindQuery) HasSemanticFilter() bool {
+	return q.HasSemanticText() || q.SimilarKyouID != nil
 }
 
 // HasWordFilter はキーワード検索グループが有効かを返す。

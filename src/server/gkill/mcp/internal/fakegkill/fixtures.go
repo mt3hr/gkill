@@ -195,3 +195,5 @@ const skillDetail = `{
 {"path":"references/tags.md","size":22,"is_text":true,"revision":"1234567890abcdef","updated_time":"2026-09-20T10:00:00+09:00"}
 ]
 }`
+
+const relatedKyous = `{"kyou":{"id":"k1","data_type":"kmemo","related_time":"2026-01-01T00:00:00+09:00","text":"went to the sea"},"explicit":{"total_count":0,"kyous":[]},"nearby_in_time":{"total_count":1,"kyous":[{"id":"k2","data_type":"kmemo","related_time":"2026-01-01T00:10:00+09:00","seconds_apart":600}]},"nearby_in_place":{"total_count":0,"kyous":[]},"has_position":false,"similar_in_meaning":{"total_count":0,"kyous":[]},"semantic_status":"ok"}`

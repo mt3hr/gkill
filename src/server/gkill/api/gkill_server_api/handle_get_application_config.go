@@ -160,6 +160,8 @@ func (g *GkillServerAPI) HandleGetApplicationConfig(w http.ResponseWriter, r *ht
 	applicationConfig.AccountIsAdmin = auth.Account.IsAdmin
 	applicationConfig.SessionIsLocal = isLocalAppRequest(session, r)
 	applicationConfig.IsSemanticSearchAvailable = semantic_search.IsAvailable()
+	applicationConfig.IsSimilarSearchAvailable = semantic_search.IsSimilarAvailable(auth.UserID)
+	applicationConfig.DefaultSemanticMinScore = semantic_search.DefaultMinScore
 	response.ApplicationConfig = applicationConfig
 
 	response.ApplicationConfig.UserID = userID

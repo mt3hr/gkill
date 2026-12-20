@@ -330,6 +330,38 @@ func TestNormalizeKyouQuery(t *testing.T) {
 		mustFail(t)(NormalizeKyouQuery(obj("period_of_time_week_of_days", arr(7))))
 	})
 
+	t.Run("validates sort_type and the semantic_* options", func(t *testing.T) {
+		result := mustNormalize(t)(NormalizeKyouQuery(obj("semantic_text", "sea", "semantic_min_score", -1, "semantic_top_k", 1, "semantic_max_per_text", 2, "sort_type", " semantic_score ")))
+		for key, want := range map[string]any{"semantic_min_score": -1, "semantic_top_k": 1, "semantic_max_per_text": 2, "sort_type": "semantic_score"} {
+			expectEqual(t, result.Value(key), want)
+		}
+		expectEqual(t, mustNormalize(t)(NormalizeKyouQuery(obj("sort_type", "update_time_asc"))).Value("sort_type"), "update_time_asc")
+		for _, invalid := range []*jsonobj.Object{
+			obj("sort_type", "newest"),
+			obj("sort_type", 1),
+			obj("semantic_text", "sea", "semantic_min_score", 1.01),
+			obj("semantic_text", "sea", "semantic_min_score", "0.8"),
+			obj("semantic_text", "sea", "semantic_top_k", 0),
+			obj("semantic_text", "sea", "semantic_top_k", 1.5),
+			obj("semantic_text", "sea", "semantic_max_per_text", 0),
+			// semantic_text が無いと意味の無い指定は、無視せずに断る
+			obj("sort_type", "semantic_score"),
+			obj("semantic_min_score", 0.8),
+			obj("semantic_top_k", 1),
+			obj("semantic_max_per_text", 1),
+			obj("semantic_text", nil, "semantic_top_k", 1),
+			obj("semantic_targets", strs("text")),
+			obj("semantic_diversity", 0.3, "semantic_top_k", 5),
+			obj("semantic_text", "sea", "semantic_diversity", 0.3),
+			obj("semantic_text", "sea", "semantic_targets", strs("sound")),
+			obj("semantic_text", "sea", "semantic_image_min_score", 2),
+		} {
+			if _, err := NormalizeKyouQuery(invalid); err == nil {
+				t.Errorf("accepted: %s", jsonobj.MarshalString(invalid))
+			}
+		}
+	})
+
 	t.Run("validates semantic_text", func(t *testing.T) {
 		result := mustNormalize(t)(NormalizeKyouQuery(obj("semantic_text", " going to see the sea ")))
 		expectEqual(t, result.Value("semantic_text"), "going to see the sea")

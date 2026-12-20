@@ -8,9 +8,9 @@ gkill の API を MCP サーバとして公開します。MCP サーバは **`gk
 
 | サーバー | 起動コマンド | ツール数 | デフォルトのポート | 用途 |
 |---|---|---|---|---|
-| **Read専用** | `gkill_server mcp --kind read` | 14 (13 read + 1 plugin) | 8808 | 読み取りのみ |
+| **Read専用** | `gkill_server mcp --kind read` | 15 (14 read + 1 plugin) | 8808 | 読み取りのみ |
 | **Write専用** | `gkill_server mcp --kind write` | 41 (31 write + 9 read convenience + 1 plugin) | 8809 | 書き込み中心 |
-| **Read/Write統合** | `gkill_server mcp --kind readwrite` | 45 (13 read + 31 write + 1 plugin) | 8810 | 全機能 |
+| **Read/Write統合** | `gkill_server mcp --kind readwrite` | 46 (14 read + 31 write + 1 plugin) | 8810 | 全機能 |
 
 プラグインツール `gkill_get_plugin_list` は3サーバ共通で提供します（読み取り専用）。プラグインKyouの本文は `gkill_get_kyous` の `include_plugin_content` でレスポンスに埋め込みます。
 
@@ -60,7 +60,7 @@ package `mcp`（`src/server/gkill/mcp/`）は旧実装の `lib/*.mjs` と 1:1 �
 | `internal/fakegkill/` | — | ゴールデンの記録・再生に使うモックの gkill（固定応答と受信要求の記録）。`fakegkillcmd/` は単独プロセスで起動するコマンド |
 | `testdata/golden/` | — | ゴールデン（要求の一覧・tools/list・応答・gkill へ送った要求）。`golden_test.go` がバイト単位で比較する |
 
-> ツール数（上の表の 14 / 41 / 45）は `verify_docs` が `*_tools.go` の定義をたどって
+> ツール数（上の表の 15 / 41 / 46）は `verify_docs` が `*_tools.go` の定義をたどって
 > 実際の数と比べます。サーバ本体だけを見ても数えられないので、ツールを増やすときは
 > 必ず `read_tools.go` / `write_tools.go` / `plugin_tools.go` の配列へ足してください。
 
@@ -225,13 +225,14 @@ gkill_log を使い、`$GKILL_HOME/logs/` に `gkill_mcp_<kind>.log`（全レベ
 
 ### 提供ツール
 
-#### Readツール（13 — Read専用/ReadWrite統合サーバで使用可能）
+#### Readツール（14 — Read専用/ReadWrite統合サーバで使用可能）
 | ツール名 | 説明 |
 |---|---|
 | `gkill_status` | このサーバの情報を返す（引数なし。3サーバ共通）: `server_kind`（read / write / readwrite）、接続先の `account.user_id` / `account.device`、gkill のビルド（`gkill.version` / `commit_hash` / `build_time`）、`transport`、`started_at` / `uptime_seconds`、`tool_count`、`schema_revision`。**`schema_revision` はツール一覧の世代**で、同じ値が `gkill_status` の説明文末尾にも埋め込まれている。応答と説明文の値が違えば、クライアントが持っている一覧が古い（一覧は接続時に1回しか取られない。サーバを再起動しても直らず、接続し直しが要る）。gkill へ届かないときも失敗にせず `gkill_reachable:false` + `gkill_error`（HTTP ステータスのみ）で返す。利用者が AI 向けに書いたスキルの `skills[]`（`name` / `description` だけ）も載せ、一覧が取れなかったときは status を失敗にせず `skills[]` の代わりに `skills_error` を載せる。`gkill_reachable:false` のときは一覧を取りに行かないので `skills[]` も `skills_error` も無い（スキルが無いのではなく不明。ADR-0634） |
-| `gkill_get_mcp_help` | ツール説明の本文を topic ごとに返す（引数 `topic`: `search` / `pagination` / `mi` / `data_types` / `plugin` / `idf` / `deleted` / `reference_types` / `rep` / `kftl` / `config` / `skills`。省略で index。3サーバ共通、gkill へは問い合わせない）。**ツール一覧の説明文は要約**で、応答フィールドの一覧・Mi の検索結果の種別・KFTL の文法全文などはここにある（本文は `help_topics.go` にある。ADR-0622） |
+| `gkill_get_mcp_help` | ツール説明の本文を topic ごとに返す（引数 `topic`: `search` / `semantic` / `concepts` / `pagination` / `mi` / `data_types` / `plugin` / `idf` / `deleted` / `reference_types` / `rep` / `kftl` / `config` / `skills`。省略で index。3サーバ共通、gkill へは問い合わせない）。**ツール一覧の説明文は要約**で、応答フィールドの一覧・Mi の検索結果の種別・KFTL の文法全文などはここにある（本文は `help_topics.go` にある。ADR-0622） |
 | `gkill_get_kyous` | Kyou一覧を取得（タグ・テキスト・型データをインライン返却）。`data_types` はエンティティ名 `timeis` / `mi` / `mirekyou` も受け付け、検索結果の種別すべてへ展開する（ADR-0623）。`count_only` と `group_by` は cursor と同じく併用不可（エラー）。`query.ids` の不一致・`num_min` / `num_max` の種別の混在は `warnings[]` に出る |
 | `gkill_get_mi_board_list` | Miボード名一覧を取得 |
+| `gkill_get_related_kyous` | 1つの記録の周辺。意味の近い記録・前後の時間・同じタグ・近い場所・参照を、根拠ごとに分けて返す（ADR-0127） |
 | `gkill_get_all_tag_names` | 全タグ名を取得。`contains`（大小無視の部分一致）と `limit`（デフォルト200）で絞り込め、`total_count` / `truncated` が付く |
 | `gkill_get_all_rep_names` | Kyouを供給するリポジトリ名を取得。`contains`（大小無視の部分一致）と `limit`（デフォルト200）で絞り込め、`total_count` / `truncated` が付く。rep が数百ある環境で「その名前があるか」を確かめるために全件を読まずに済む |
 | `gkill_get_gps_log` | 期間指定でGPSログを取得。`limit` / `cursor`（中身を解釈しない文字列。`next_cursor` をそのまま返す）でページングし、`count_only` / `group_by:"day"` で件数・日別カバレッジだけ取れる。**カーソルは `gkill_get_kyous` のものと別方式**（MCP 製 base64url。エンコードとデコードの実装は `gps_cursor.go` だけで、発行する側と受け付ける側の両方がそこを使う） |

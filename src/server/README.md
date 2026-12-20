@@ -19,7 +19,7 @@ server/
 ├── go.sum                     # 依存関係チェックサム
 └── gkill/
     ├── api/                   # HTTP API 共通基盤 → api/README.md
-    │   ├── gkill_server_api/  # HTTP ハンドラ（132 handle_*.go + 認証・ルーティング）
+    │   ├── gkill_server_api/  # HTTP ハンドラ（136 handle_*.go + 認証・ルーティング）
     │   ├── embed/             # ビルド生成物（Vue SPA 埋め込み）
     │   ├── find/              # 検索クエリ型
     │   ├── find_word/         # ワード検索の Go 側判定（プラグイン SDK と共用）
@@ -44,6 +44,7 @@ server/
     ├── plugin/                # プラグイン作者向け SDK → plugin/README.md
     │   └── sdk/               # sdk.Run() の stdio ループ・Handler・Config
     ├── dvnf/                  # データバージョニング → dvnf/README.md
+    ├── kyou_cursor/           # MCP のページの続きの位置（cursor）の読み書き。本体と mcp/ の両方が使う
     ├── semantic/              # 意味検索のモデルの計算（標準ライブラリだけ）
     └── main/                  # CLI エントリポイント → main/README.md
         ├── common/            # 共有初期化・ログ・オプション
@@ -137,8 +138,8 @@ go build ./...
 
 ## 関連ドキュメント
 
-- [api/README.md](gkill/api/README.md) — HTTP API 共通基盤・ハンドラ層（全103エンドポイント一覧）
-- [api/gkill_server_api/README.md](gkill/api/gkill_server_api/README.md) — HTTP ハンドラ（203ファイル）
+- [api/README.md](gkill/api/README.md) — HTTP API 共通基盤・ハンドラ層（全107エンドポイント一覧）
+- [api/gkill_server_api/README.md](gkill/api/gkill_server_api/README.md) — HTTP ハンドラ（210ファイル）
 - [api/kftl/README.md](gkill/api/kftl/README.md) — KFTL パーサ
 - [api/req_res/README.md](gkill/api/req_res/README.md) — Request/Response 構造体
 - [api/message/README.md](gkill/api/message/README.md) — エラーコード・メッセージコード

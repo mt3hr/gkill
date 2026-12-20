@@ -4,7 +4,7 @@ import "github.com/mt3hr/gkill/src/server/gkill/api/message"
 
 // SemanticPendingText は意味検索用のデータが未作成の文。
 type SemanticPendingText struct {
-	// Key は文の見分け。計算した結果を add_semantic_vectors へ返すときに添える
+	// Key は文から作るキー。計算した結果を add_semantic_vectors へ返すときに添える
 	Key string `json:"key"`
 
 	Text string `json:"text"`

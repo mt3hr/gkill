@@ -555,4 +555,20 @@ const (
 	// ShareSemanticQueryNotSupportedError は意味検索の入った検索条件を共有しようとしたときのものです。
 	// 何が出るかが記録の増減で変わるので、意図しない記録を公開しないよう断ります。400 です（ADR-0118）。
 	ShareSemanticQueryNotSupportedError = "ERR000473"
+	// InvalidKyouResultOptionsError は、検索条件の並び順（sort_type）・意味検索の絞り方（semantic_min_score など）に
+	// 使えない値が入っているときのものです。400 です（ADR-0120・ADR-0121）。
+	InvalidKyouResultOptionsError = "ERR000474"
+	// KyousCursorMismatchError は、cursor が今の検索と違う並び順・意味検索の条件で作られたものだったときのものです。
+	// 1ページ目に戻したり続きを推測したりすると、記録の重複や抜けに気付けないので断ります。400 です（ADR-0121）。
+	KyousCursorMismatchError = "ERR000475"
+	// SemanticSearchDisabledError は、意味検索を使わない設定のサーバに、意味検索用のデータを作る API を呼んだときのものです。409 です。
+	SemanticSearchDisabledError = "ERR000476"
+	// InvalidSemanticRequestDataError は、意味検索の様子・関連する記録・ファイルの API の要求が読めない・値が使えないときのものです。400 です。
+	InvalidSemanticRequestDataError = "ERR000477"
+	// InvalidSemanticResponseDataError は、それらの応答を JSON にできなかったときのものです。500 です。
+	InvalidSemanticResponseDataError = "ERR000478"
+	// SemanticOperationError は、それらの処理に失敗したときのものです。500 です。
+	SemanticOperationError = "ERR000479"
+	// RelatedKyouTargetNotFoundError は、関連する記録を探す元の記録が見つからないときのものです。404 です。
+	RelatedKyouTargetNotFoundError = "ERR000480"
 )

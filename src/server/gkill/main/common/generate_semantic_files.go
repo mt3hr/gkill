@@ -1,0 +1,373 @@
+package common
+
+// generate_semantic_cache のうち、ファイルの中身（PDF・Office・ZIP など）と、画像・動画を
+// 作る部分。文だけの部分は generate_semantic_cache.go。
+//
+// 作る順は「記録の文 → 最近の文書 → 最近の画像 → 昔の文書 → 昔の画像 → 録音」。画像は1枚に数秒かかり、全部が終わるまで
+// 何日もかかることがあるので、最近のものから探せるようにし、ときどき新しい記録の文を見直しながら、種類を順番に回す。
+//
+// documents/adr/0123-image-search-with-a-second-model.md / documents/adr/0125-search-inside-files.md
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/mt3hr/gkill/src/server/gkill/api/find"
+	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
+	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
+	"github.com/mt3hr/gkill/src/server/gkill/cli_lang"
+	"github.com/mt3hr/gkill/src/server/gkill/content_extractor"
+	"github.com/mt3hr/gkill/src/server/gkill/external_tools"
+	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_log"
+	"github.com/mt3hr/gkill/src/server/gkill/semantic_engine"
+)
+
+const (
+	// semanticRecentDays は「最近」のファイルとして先に作る日数
+	semanticRecentDays = 30
+	// semanticFilesPerBatch は、調べた結果をまとめてサーバへ送るファイルの数
+	semanticFilesPerBatch = 16
+	// semanticImagesPerSend は、計算した画像をまとめてサーバへ送る数。ページの多い PDF が続くと1つのまとまりに
+	// 1時間近くかかるので、まとまりの終わりまで待つと、途中で終わったときに全部失う
+	semanticImagesPerSend = 8
+	// semanticFileStageTime は、同じ種類のファイルを続けて作る時間。過ぎたら、新しい記録の文を見直してから、次の種類へ移る
+	semanticFileStageTime = 15 * time.Minute
+	// semanticMaxEngineFailures 回続けて画像を計算できなければ、画像はそこでやめる（1枚ずつの失敗ではなく、動いていない）
+	semanticMaxEngineFailures = 3
+)
+
+// semanticFileStages は、ファイルを作る順。1つの種類が多くて時間内に終わらなければ、次の種類へ移り、最後まで行ったら最初へ戻る
+// （画像が何万枚もあっても、録音や昔の文書に順番が回るように）。
+var semanticFileStages = []struct {
+	kind       semantic_search.FileKind
+	recentDays int
+}{
+	{semantic_search.FileKindDocument, semanticRecentDays},
+	{semantic_search.FileKindImage, semanticRecentDays},
+	{semantic_search.FileKindDocument, 0},
+	{semantic_search.FileKindImage, 0},
+	{semantic_search.FileKindAudio, semanticRecentDays},
+	{semantic_search.FileKindAudio, 0},
+}
+
+// imageEmbedder は画像と音声のベクトルを計算する。画像用のモデルは大きいので、最初の1枚が来てから読み込む。
+type imageEmbedder struct {
+	model   external_tools.SemanticImageModel
+	threads int
+	engine  *semantic_engine.Engine
+}
+
+func (e *imageEmbedder) embed(ctx context.Context, content []byte, isAudio bool) ([]float32, error) {
+	if e.engine == nil {
+		engine, err := semantic_engine.Start(ctx, e.model.EngineConfig(e.threads, true))
+		if err != nil {
+			return nil, err
+		}
+		e.engine = engine
+	}
+	embed := e.engine.EmbedImage
+	if isAudio {
+		embed = e.engine.EmbedAudio
+	}
+	vector, err := embed(ctx, content)
+	if err != nil && !errors.Is(err, semantic_engine.ErrRejected) {
+		// 止まっているかもしれないので、次の1枚で起動し直す
+		return nil, errors.Join(err, e.Close())
+	}
+	return vector, err
+}
+
+func (e *imageEmbedder) Close() error {
+	if e.engine == nil {
+		return nil
+	}
+	engine := e.engine
+	e.engine = nil
+	return engine.Close()
+}
+
+// semanticFileGenerator は、ファイルの中身から作るための道具と、作った数。
+type semanticFileGenerator struct {
+	// imageModelVersion が空なら、画像と音声は作らない
+	imageModelVersion string
+	embedImage        func(ctx context.Context, content []byte, isAudio bool) ([]float32, error)
+	limits            content_extractor.Limits
+	retryFailed       bool
+	// stageTime は semanticFileStageTime。nextStage は、次に作る種類（semanticFileStages の番号）
+	stageTime time.Duration
+	nextStage int
+
+	// done は、この実行で調べ終えた記録（計算に失敗して残ったものを、何度もやり直さない）
+	done           map[string]struct{}
+	fileCount      int
+	imageCount     int
+	failedCount    int
+	engineFailures int
+}
+
+// runFiles は、どの種類も残りが無くなるまで作る。文の見直しが要るころになったら isMore = true で戻る。
+func (g *semanticCacheGenerator) runFiles(ctx context.Context, query *find.FindQuery) (isMore bool, err error) {
+	if g.files == nil {
+		return false, nil
+	}
+	first := g.files.nextStage
+	for n := range semanticFileStages {
+		i := (first + n) % len(semanticFileStages)
+		stage := semanticFileStages[i]
+		if !g.wants(stage.kind) {
+			continue
+		}
+		startedAt := time.Now()
+		for {
+			remaining, err := g.runFileStage(ctx, stage.kind, stage.recentDays, query, startedAt.Add(g.files.stageTime))
+			if err != nil {
+				return false, err
+			}
+			if remaining == 0 {
+				break
+			}
+			if time.Since(startedAt) >= g.files.stageTime {
+				g.files.nextStage = (i + 1) % len(semanticFileStages)
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+func (g *semanticCacheGenerator) wants(kind semantic_search.FileKind) bool {
+	if kind != semantic_search.FileKindDocument && (g.files.imageModelVersion == "" || g.files.engineFailures >= semanticMaxEngineFailures) {
+		return false
+	}
+	return len(g.kinds) == 0 || slices.Contains(g.kinds, string(kind))
+}
+
+// runFileStage は、サーバから受け取った一覧のファイルを作り、残っている数を返す。
+func (g *semanticCacheGenerator) runFileStage(ctx context.Context, kind semantic_search.FileKind, recentDays int, query *find.FindQuery, until time.Time) (int, error) {
+	g.extendSession(ctx)
+	const path = "/api/get_semantic_pending_files"
+	response := &req_res.GetSemanticPendingFilesResponse{}
+	if err := g.client.post(ctx, path, &req_res.GetSemanticPendingFilesRequest{
+		SessionID: g.client.SessionID, LocaleName: addTagLocaleName,
+		Kind: string(kind), RecentDays: recentDays, RetryFailed: g.files.retryFailed, Query: query, Limit: len(g.files.done) + 500,
+	}, response); err != nil {
+		return 0, err
+	}
+	if err := semanticResponseError(path, response.Errors); err != nil {
+		return 0, err
+	}
+	files := slices.DeleteFunc(response.Files, func(file req_res.SemanticPendingFile) bool {
+		_, isDone := g.files.done[file.ID]
+		return isDone
+	})
+	if len(files) == 0 {
+		return 0, nil
+	}
+	label := map[semantic_search.FileKind]string{
+		semantic_search.FileKindDocument: cli_lang.Text("文書", "documents"),
+		semantic_search.FileKindImage:    cli_lang.Text("画像と動画", "images and videos"),
+		semantic_search.FileKindAudio:    cli_lang.Text("録音", "recordings"),
+	}[kind]
+	total := max(len(files), response.TotalCount-(len(response.Files)-len(files)))
+	fmt.Fprintf(g.out, cli_lang.Text("%s: 調べていない%s %d 件\n", "%s: %s to look into: %d\n"), g.userID, label, total)
+
+	// PDF を読む部品は数百 MB のメモリーを使うので、この一覧が終わったら片付ける
+	extractor := content_extractor.New(g.files.limits)
+	defer func() {
+		if err := extractor.Close(); err != nil {
+			slog.Log(ctx, gkill_log.Warn, "error at close content extractor", "error", fmt.Sprintf("%q", err))
+		}
+	}()
+	startedAt, processed := time.Now(), 0
+	for batch := range slices.Chunk(files, semanticFilesPerBatch) {
+		if err := g.processFiles(ctx, extractor, kind, batch); err != nil {
+			return total - processed, err
+		}
+		processed += len(batch)
+		if time.Since(g.lastProgress) >= semanticProgressInterval {
+			g.lastProgress = time.Now()
+			remaining := (time.Since(startedAt) / time.Duration(processed) * time.Duration(total-processed)).Round(time.Minute)
+			fmt.Fprintf(g.out, cli_lang.Text("%s: %s 残り %d 件（およそ %s）\n", "%s: %s: %d left (about %s)\n"), g.userID, label, total-processed, remaining)
+		}
+		if g.isTimeUp() {
+			return total - processed, errSemanticTimeLimit
+		}
+		if !g.wants(kind) {
+			return 0, nil
+		}
+		if time.Now().After(until) {
+			break
+		}
+	}
+	return total - processed, nil
+}
+
+// processFiles は、ファイルを調べて結果を登録し、まだベクトルの無い文と画像だけを計算して送る。
+//
+// 先に結果を登録するので、同じ中身のファイルや、前に途中まで作ったファイルは、足りない分だけの計算で済む。
+func (g *semanticCacheGenerator) processFiles(ctx context.Context, extractor *content_extractor.Extractor, kind semantic_search.FileKind, batch []req_res.SemanticPendingFile) (err error) {
+	entries := []req_res.SemanticFile{}
+	texts := map[string]string{}
+	type imageUse struct {
+		image content_extractor.Image
+		// files は、その画像の入っているファイル（entries の番号）
+		files []int
+	}
+	images := map[string]*imageUse{}
+	for _, file := range batch {
+		if g.isTimeUp() {
+			break
+		}
+		result, err := extractor.Extract(ctx, file.Path, kind)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		g.files.done[file.ID] = struct{}{}
+		if err != nil {
+			// 読めないだけかもしれない（使用中・外したディスク）ので、結果は残さず次の実行で試す
+			g.files.failedCount++
+			slog.Log(ctx, gkill_log.Warn, "error at extract file for semantic search", "id", fmt.Sprintf("%q", file.ID), "error", fmt.Sprintf("%q", err))
+			continue
+		}
+		defer func() { err = errors.Join(err, result.Close()) }()
+		if result.Status.IsFailure() {
+			g.files.failedCount++
+			slog.Log(ctx, gkill_log.Info, "file could not be read for semantic search", "id", fmt.Sprintf("%q", file.ID), "status", string(result.Status), "reason", fmt.Sprintf("%q", result.Reason))
+		}
+		entry := req_res.SemanticFile{ID: file.ID, Kind: string(kind), Size: file.Size, ModTime: file.ModTime, Status: string(result.Status), Segments: []req_res.SemanticFileSegment{}}
+		for _, text := range result.Texts {
+			key := semantic_search.KeyOfText(text.Content)
+			texts[key] = text.Content
+			entry.Segments = append(entry.Segments, req_res.SemanticFileSegment{Target: string(semantic_search.TargetFile), Key: key, Locator: text.Locator, Excerpt: text.Content})
+		}
+		for _, image := range result.Images {
+			entry.Segments = append(entry.Segments, req_res.SemanticFileSegment{Target: string(semantic_search.TargetImage), Key: image.Key, Locator: image.Locator})
+			if images[image.Key] == nil {
+				images[image.Key] = &imageUse{image: image}
+			}
+			images[image.Key].files = append(images[image.Key].files, len(entries))
+		}
+		entries = append(entries, entry)
+	}
+	missing, err := g.sendFiles(ctx, entries)
+	if err != nil {
+		return err
+	}
+	g.files.fileCount += len(entries)
+
+	pendingTexts := []req_res.SemanticPendingText{}
+	pendingImages := []string{}
+	for _, key := range missing {
+		if text, exist := texts[key]; exist {
+			pendingTexts = append(pendingTexts, req_res.SemanticPendingText{Key: key, Text: text})
+		} else if images[key] != nil && g.files.imageModelVersion != "" {
+			pendingImages = append(pendingImages, key)
+		}
+	}
+	if len(pendingTexts) != 0 {
+		if _, err := g.computeAndSend(ctx, pendingTexts, len(pendingTexts), map[string]struct{}{}); err != nil {
+			return err
+		}
+	}
+
+	vectors := []req_res.SemanticVector{}
+	sendImages := func() error {
+		if len(vectors) == 0 {
+			return nil
+		}
+		defer func() { vectors = vectors[:0] }()
+		return g.sendVectors(ctx, g.files.imageModelVersion, vectors)
+	}
+	broken := map[int]map[string]struct{}{}
+	for _, key := range pendingImages {
+		if g.isTimeUp() || g.files.engineFailures >= semanticMaxEngineFailures {
+			break
+		}
+		use := images[key]
+		content, err := use.image.Load(ctx)
+		if err == nil {
+			var vector []float32
+			if vector, err = g.files.embedImage(ctx, content, use.image.IsAudio); err == nil {
+				g.files.engineFailures = 0
+				g.files.imageCount++
+				vectors = append(vectors, req_res.SemanticVector{Key: key, Vector: semantic_search.EncodeVector(vector)})
+				if len(vectors) >= semanticImagesPerSend {
+					if err := sendImages(); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			if ctx.Err() == nil && !errors.Is(err, semantic_engine.ErrRejected) {
+				// モデルの側の失敗。ファイルのせいにしない（次の実行でもう一度試す）
+				g.files.engineFailures++
+				g.files.failedCount++
+				slog.Log(ctx, gkill_log.Warn, "error at embed image", "error", fmt.Sprintf("%q", err))
+				if g.files.engineFailures >= semanticMaxEngineFailures {
+					fmt.Fprintf(g.out, cli_lang.Text("%s: 画像用のモデルが動かないので、画像は作らずに続けます: %v\n", "%s: the image model does not work, so images are skipped: %v\n"), g.userID, err)
+				}
+				continue
+			}
+		}
+		if ctx.Err() != nil {
+			break
+		}
+		if errors.Is(err, content_extractor.ErrTemporary) {
+			g.files.failedCount++
+			slog.Log(ctx, gkill_log.Warn, "error at load image for semantic search", "error", fmt.Sprintf("%q", err))
+			continue
+		}
+		g.files.failedCount++
+		slog.Log(ctx, gkill_log.Info, "image could not be read for semantic search", "error", fmt.Sprintf("%q", err))
+		for _, i := range use.files {
+			if broken[i] == nil {
+				broken[i] = map[string]struct{}{}
+			}
+			broken[i][key] = struct{}{}
+		}
+	}
+	if err := sendImages(); err != nil {
+		return err
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	// 開けなかった画像を外して登録し直す。外さないと、次からも毎回「まだ作っていない」と数えられる
+	corrected := []req_res.SemanticFile{}
+	for i, keys := range broken {
+		entry := entries[i]
+		entry.Segments = slices.DeleteFunc(slices.Clone(entry.Segments), func(segment req_res.SemanticFileSegment) bool {
+			_, isBroken := keys[segment.Key]
+			return isBroken && segment.Target == string(semantic_search.TargetImage)
+		})
+		entry.Status = string(semantic_search.FileStatusPartial)
+		if !slices.ContainsFunc(entry.Segments, func(segment req_res.SemanticFileSegment) bool {
+			return segment.Locator != semantic_search.LocatorFileName
+		}) {
+			entry.Status = string(semantic_search.FileStatusBroken)
+		}
+		corrected = append(corrected, entry)
+	}
+	_, err = g.sendFiles(ctx, corrected)
+	return err
+}
+
+func (g *semanticCacheGenerator) sendFiles(ctx context.Context, files []req_res.SemanticFile) ([]string, error) {
+	if len(files) == 0 {
+		return nil, nil
+	}
+	const path = "/api/add_semantic_files"
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer cancel()
+	g.extendSession(ctx)
+	response := &req_res.AddSemanticFilesResponse{}
+	if err := g.client.post(ctx, path, &req_res.AddSemanticFilesRequest{SessionID: g.client.SessionID, LocaleName: addTagLocaleName, Files: files}, response); err != nil {
+		return nil, err
+	}
+	return response.MissingKeys, semanticResponseError(path, response.Errors)
+}

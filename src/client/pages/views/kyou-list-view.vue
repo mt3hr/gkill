@@ -28,7 +28,8 @@
                                 :enable_context_menu="enable_context_menu" :show_rep_name="show_rep_name"
                                 :force_show_latest_kyou_info="force_show_latest_kyou_info" :show_update_time="false"
                                 :is_image_request_to_thumb_size="true"
-                                :show_related_time="should_show_related_time(item)"
+                                :show_related_time="should_show_related_time(item)" :sort_time_type="sort_time_type"
+                                :semantic_location="semantic_locations?.[item.id]"
                                 :enable_dialog="enable_dialog" :height="kyou_height.valueOf()"
                                 :show_attached_tags="application_config.show_tags_in_list" :show_attached_texts="false"
                                 :show_attached_notifications="false" @focused_kyou="onFocusedKyou"
@@ -106,6 +107,19 @@
                     </v-tooltip>
                 </v-col>
 
+                <!-- 押すたびに並び順が切り替わる。アイコンとツールチップは今の並び順 -->
+                <v-col cols="auto" class="pa-0" v-if="is_show_sort_button">
+                    <v-tooltip :text="i18n.global.t(sort_button_display.title_key)">
+                        <template v-slot:activator="{ props }">
+                            <v-btn v-bind="props" class="rounded-sm mx-auto kyou_list_view_sort_button" icon
+                                :aria-label="i18n.global.t(sort_button_display.title_key)"
+                                @click.prevent="onRequestedChangeSortType" variant="text">
+                                <v-icon>{{ sort_button_display.icon }}</v-icon>
+                            </v-btn>
+                        </template>
+                    </v-tooltip>
+                </v-col>
+
                 <v-col cols="auto" class="pa-0" v-if="is_show_doc_image_toggle_button">
                     <v-tooltip :text="i18n.global.t('TOOLTIP_TOGGLE_IMAGE_VIEW')">
                         <template v-slot:activator="{ props }">
@@ -168,6 +182,8 @@ const {
     kyou_height_px,
     footer_height,
     footer_class,
+    sort_button_display,
+    sort_time_type,
 
     // Business logic
     should_show_related_time,
@@ -188,6 +204,7 @@ const {
     onRequestedSearch,
     onRequestedChangeImageOnly,
     onRequestedChangeFocusKyou,
+    onRequestedChangeSortType,
     onRequestedCloseColumn,
 
     // Event relay objects

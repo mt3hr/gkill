@@ -5,6 +5,15 @@ import type { KyouListViewProps } from '@/pages/views/kyou-list-view-props'
 import type { KyouListViewEmits } from '@/pages/views/kyou-list-view-emits'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { has_mi_sort_key } from '@/classes/kyou-local-insert'
+import { effective_kyou_sort_type, KyouSortType, next_kyou_sort_type } from '@/classes/api/find_query/kyou-sort-type'
+
+/** 並び順ごとのアイコンとツールチップ */
+const sort_button_displays: Record<KyouSortType, { icon: string, title_key: string }> = {
+    [KyouSortType.related_time_desc]: { icon: 'mdi-sort-clock-descending-outline', title_key: 'KYOU_SORT_RELATED_TIME_TITLE' },
+    [KyouSortType.create_time_desc]: { icon: 'mdi-sort-calendar-descending', title_key: 'KYOU_SORT_CREATE_TIME_TITLE' },
+    [KyouSortType.update_time_desc]: { icon: 'mdi-update', title_key: 'KYOU_SORT_UPDATE_TIME_TITLE' },
+    [KyouSortType.semantic_score]: { icon: 'mdi-approximately-equal', title_key: 'KYOU_SORT_SEMANTIC_SCORE_TITLE' },
+}
 
 export function useKyouListView(options: {
     props: KyouListViewProps,
@@ -25,6 +34,18 @@ export function useKyouListView(options: {
     const kyou_height_px = computed(() => props.kyou_height ? props.kyou_height.toString().concat("px") : "0px")
     const footer_height = computed(() => props.show_footer ? 48 : 0)
     const footer_class = computed(() => props.is_focused_list ? 'focused_list' : '')
+    const sort_button_display = computed(() => sort_button_displays[effective_kyou_sort_type(props.query)])
+    // 作成日時・更新日時で並べているときは、その日時を行にも出す（関連日時だけだと、並びの理由が分からない）
+    const sort_time_type = computed<'create_time' | 'update_time' | null>(() => {
+        switch (effective_kyou_sort_type(props.query)) {
+            case KyouSortType.create_time_desc:
+                return 'create_time'
+            case KyouSortType.update_time_desc:
+                return 'update_time'
+            default:
+                return null
+        }
+    })
 
     // ── Business logic ──
     /**
@@ -179,11 +200,11 @@ export function useKyouListView(options: {
 
     async function scroll_to_time(time: Date): Promise<boolean> {
         // scroll_to_kyou と同じ理由で元の配列を読む(こちらはフォーカス時刻が変わるたびに実行される)。
-        // 二分探索にしないのも scroll_to_kyou と同じ ―― mi列は単調でないので
-        // 分岐を間違えるとエラーも出ずに違う場所へ移動する。
+        // 二分探索にしないのも scroll_to_kyou と同じ ―― 日時順に並んでいない列があるので
+        // 分岐を間違えると、エラーも出ずに違う場所へ移動する。
         const raw_matched_kyous = toRaw(props.matched_kyous)
         let index = -1;
-        if (props.query.for_mi) {
+        if (props.query.for_mi && effective_kyou_sort_type(props.query) === KyouSortType.related_time_desc) {
             // mi列はソート基準時刻の昇順＋未設定(末尾)。
             // 「ソート基準時刻を持つ行のうち最初に related_time >= time を満たす行」の位置に合わせる。
             // 未設定セグメントの行は related_time が作成日時なので飛ばす。
@@ -200,13 +221,14 @@ export function useKyouListView(options: {
                 }
             }
         } else {
-            // rykvは related_time 降順。上から見て最初に time 以下になった行が
-            // 「time 以降で最も近い行」
+            // time 以前でいちばん近い行。関連日時以外の順に並べている列もあるので、最後まで見る
+            // （関連日時の新しい順なら、上から見て最初に time 以下になった行と同じ）
+            let nearest_time = -Infinity
             for (let i = 0; i < raw_matched_kyous.length; i++) {
-                const kyou = raw_matched_kyous[i]
-                if (kyou.related_time.getTime() <= time.getTime()) {
+                const related_time = raw_matched_kyous[i].related_time.getTime()
+                if (related_time <= time.getTime() && related_time > nearest_time) {
                     index = i
-                    break
+                    nearest_time = related_time
                 }
             }
         }
@@ -269,6 +291,10 @@ export function useKyouListView(options: {
         emits('requested_change_focus_kyou', !props.query.is_focus_kyou_in_list_view)
     }
 
+    function onRequestedChangeSortType(): void {
+        emits('requested_change_sort_type', next_kyou_sort_type(props.query))
+    }
+
     function onRequestedCloseColumn(): void {
         if (props.closable) {
             emits('requested_close_column')
@@ -290,6 +316,8 @@ export function useKyouListView(options: {
         kyou_height_px,
         footer_height,
         footer_class,
+        sort_button_display,
+        sort_time_type,
 
         // Business logic
         should_show_related_time,
@@ -310,6 +338,7 @@ export function useKyouListView(options: {
         onRequestedSearch,
         onRequestedChangeImageOnly,
         onRequestedChangeFocusKyou,
+        onRequestedChangeSortType,
         onRequestedCloseColumn,
 
         // Event relay objects

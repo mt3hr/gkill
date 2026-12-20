@@ -60,6 +60,9 @@ describe('GkillAPI', () => {
       '/api/update_cache', // CLI の update_cache サブコマンド専用（main/common/common.go）
       '/api/get_semantic_pending_texts', // CLI の generate_semantic_cache サブコマンド専用（main/common/generate_semantic_cache.go）
       '/api/add_semantic_vectors', // 同上
+      '/api/get_semantic_pending_files', // 同上（ファイルの中身。main/common/generate_semantic_files.go）
+      '/api/add_semantic_files', // 同上
+      '/api/get_related_kyous', // MCPサーバ専用
       '/api/write_skill_file', // MCPサーバ専用（画面は upload_skill の丸ごと置き換えだけ。ADR-0634）
     ]
 

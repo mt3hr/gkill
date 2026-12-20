@@ -12,7 +12,7 @@
  * 4. 項目ごとに設定した検索条件のワードと状況。保存した条件の語は keywords にだけ入っているので、
  *    送る前に分けないと、エラーも出ずに条件なしで検索される。
  */
-import { describe, expect, test, vi, beforeEach } from 'vitest'
+import { afterEach, describe, expect, test, vi, beforeEach } from 'vitest'
 
 // req_res は GkillAPIRequest を継承する。GkillAPIRequest→GkillAPI→ApplicationConfig→req_res の
 // 循環importがあるため、本番同様に gkill-api を先に評価させる
@@ -193,6 +193,123 @@ describe('中継ハンドラ一式の override', () => {
 
         expect(shown_kyou(view)).toBe(shown)
         expect(view.is_no_data.value).toBe(false)
+    })
+})
+
+describe('内容が似ている記録', () => {
+    function create_similar_view(options: { find_kyou_query?: FindKyouQuery, has_title_predicate?: boolean } = {}) {
+        vi.useFakeTimers()
+        const target_kyou = make_kyou({ id: 'target-a', update_time: new Date('2026-03-15T09:00:00+09:00') })
+        const created = create_view({ target_kyou: target_kyou, find_kyou_query: options.find_kyou_query })
+        created.props.application_config.is_similar_search_available = true
+        const related_kyou_query = created.model_value.value!
+        related_kyou_query.related_time_match_type = RelatedTimeMatchType.similar_to_target
+        if (!options.has_title_predicate) {
+            related_kyou_query.predicate = new AndPredicate([])
+        }
+        const near = make_kyou({ id: 'near-a' })
+        Object.assign(near, {
+            clone: () => near, load_typed_datas: vi.fn(), load_attached_tags: vi.fn(), load_attached_texts: vi.fn(),
+        })
+        created.get_kyous.mockResolvedValue({ kyous: [near], messages: [], errors: [] })
+        return { ...created, near }
+    }
+    async function load(view: ReturnType<typeof useRyuuItemView>): Promise<void> {
+        const loading = view.load_related_kyou()
+        await vi.advanceTimersByTimeAsync(1000)
+        await loading
+    }
+    afterEach(() => { vi.useRealTimers() })
+
+    test('表示している記録を起点に、期間で絞らず、いちばん近い1件だけを探す', async () => {
+        const { view, get_kyous, near } = create_similar_view()
+        await load(view)
+        expect(get_kyous).toHaveBeenCalledTimes(1)
+        expect(get_kyous.mock.calls[0][0].query).toMatchObject({
+            similar_kyou_id: 'target-a', calendar_start_time: null, calendar_end_time: null, semantic_top_k: 1, tags: null, reps: null,
+        })
+        expect(shown_kyou(view)).toBe(near)
+    })
+
+    test('抽出条件があるときは、件数で絞らずに近い順で探す', async () => {
+        const { view, get_kyous } = create_similar_view({ has_title_predicate: true })
+        await load(view)
+        expect(get_kyous.mock.calls[0][0].query).toMatchObject({ similar_kyou_id: 'target-a', semantic_top_k: null, semantic_max_per_text: null, sort_type: 'semantic_score' })
+    })
+
+    test('検索条件をカスタマイズしていれば、その期間で絞る。保存した条件そのものは書き換えない', async () => {
+        const custom = new FindKyouQuery()
+        custom.calendar_end_time = new Date('2020-01-01T00:00:00+09:00')
+        custom.semantic_text = '旅行'
+        const { view, get_kyous } = create_similar_view({ find_kyou_query: custom })
+        await load(view)
+        expect(get_kyous.mock.calls[0][0].query).toMatchObject({
+            similar_kyou_id: 'target-a', semantic_text: null, calendar_start_time: null, calendar_end_time: custom.calendar_end_time,
+        })
+        expect(custom.similar_kyou_id).toBeNull()
+    })
+
+    test('同じ記録を表示し直しても探し直さない。記録が変わったら探し直す', async () => {
+        const { view, props, get_kyous, near } = create_similar_view()
+        await load(view)
+        await load(view)
+        expect(get_kyous).toHaveBeenCalledTimes(1)
+        expect(shown_kyou(view)).toBe(near)
+        ;(props as { target_kyou: Kyou }).target_kyou = make_kyou({ id: 'target-b' })
+        await load(view)
+        expect(get_kyous.mock.calls.map(call => call[0].query.similar_kyou_id)).toEqual(['target-a', 'target-b'])
+    })
+
+    test('探し始める前に対象が変わったら、前の対象では探さない。古い応答で上書きもしない', async () => {
+        const { view, props, get_kyous, near } = create_similar_view()
+        const stale = view.load_related_kyou()
+        props.abort_controller.abort()
+        ;(props as { abort_controller: AbortController }).abort_controller = new AbortController()
+        ;(props as { target_kyou: Kyou }).target_kyou = make_kyou({ id: 'target-b' })
+        await load(view)
+        await stale
+        expect(get_kyous.mock.calls.map(call => call[0].query.similar_kyou_id)).toEqual(['target-b'])
+        expect(shown_kyou(view)).toBe(near)
+    })
+
+    test('いくつ並べても、同時には1つしか探さない', async () => {
+        const views = [create_similar_view(), create_similar_view(), create_similar_view()]
+        let running = 0
+        let max_running = 0
+        for (const { get_kyous } of views) {
+            get_kyous.mockImplementation(async () => {
+                max_running = Math.max(max_running, ++running)
+                await new Promise(resolve => setTimeout(resolve, 100))
+                running--
+                return { kyous: [], messages: [], errors: [] }
+            })
+        }
+        await Promise.all(views.map(({ view }) => load(view)))
+        expect(max_running).toBe(1)
+        expect(views.map(({ view }) => view.is_no_data.value)).toEqual([true, true, true])
+    })
+
+    test('探せない環境では、通信しないで「データなし」にする', async () => {
+        const { view, props, get_kyous } = create_similar_view()
+        props.application_config.is_similar_search_available = false
+        await load(view)
+        expect(get_kyous).not.toHaveBeenCalled()
+        expect(view.is_no_data.value).toBe(true)
+    })
+})
+
+describe('直前・直後の記録', () => {
+    test('列が日時順に並んでいなくても、いちばん近い記録を選ぶ', async () => {
+        const at = (id: string, time: string): Kyou => {
+            const kyou = make_kyou({ id, related_time: new Date(`2026-03-15T${time}:00+09:00`) })
+            return Object.assign(kyou, { clone: () => kyou, reload: async () => [], load_typed_datas: async () => [], load_attached_tags: async () => [], load_attached_texts: async () => [], load_attached_datas: async () => [], abort_controller: new AbortController() })
+        }
+        const { view, props, model_value } = create_view({ target_kyou: at('target', '09:00') })
+        model_value.value!.predicate = new AndPredicate([])
+        model_value.value!.related_time_match_type = RelatedTimeMatchType.near_related_time_before
+        props.matched_kyous = [at('far', '08:10'), at('near', '08:50'), at('middle', '08:30')]
+        await view.load_related_kyou()
+        expect(shown_kyou(view)?.id).toBe('near')
     })
 })
 

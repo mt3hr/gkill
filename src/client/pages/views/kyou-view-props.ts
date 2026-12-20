@@ -2,6 +2,7 @@
 
 import type { Kyou } from "@/classes/datas/kyou"
 import type { KyouViewPropsBase } from "./kyou-view-props-base"
+import type { SemanticLocation } from '@/classes/semantic-location'
 import type { InfoIdentifier } from "@/classes/datas/info-identifier"
 
 export interface KyouViewProps extends KyouViewPropsBase {
@@ -10,6 +11,10 @@ export interface KyouViewProps extends KyouViewPropsBase {
     show_content_only: boolean
     show_related_time: boolean
     show_update_time: boolean
+    // 一覧を作成日時・更新日時で並べているとき、その日時をアイコン付きで出す
+    sort_time_type?: 'create_time' | 'update_time' | null
+    // 意味検索で見つかったファイルの中の場所。あれば見出しの下に出す
+    semantic_location?: SemanticLocation
     show_checkbox: boolean
     show_mi_create_time: boolean
     show_mi_limit_time: boolean

@@ -370,9 +370,9 @@ func TestReadWriteJSONRPCProtocol(t *testing.T) {
 		expectEqual(t, response.Value("result"), obj())
 	})
 
-	t.Run("tools/list returns 45 tools", func(t *testing.T) {
+	t.Run("tools/list returns 46 tools", func(t *testing.T) {
 		response := serverMessage(t, setup(), obj("jsonrpc", "2.0", "id", 3, "method", "tools/list"))
-		expectEqual(t, len(arrAt(t, response, "result", "tools")), 45)
+		expectEqual(t, len(arrAt(t, response, "result", "tools")), 46)
 	})
 
 	t.Run("tools/list includes all expected tool names", func(t *testing.T) {

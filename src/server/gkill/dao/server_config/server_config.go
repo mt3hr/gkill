@@ -64,6 +64,16 @@ type ServerConfig struct {
 
 	GlobalHostname string `json:"global_hostname"`
 
+	// DisableSemantic は意味検索（文・画像・ファイルの中身）を使わない。
+	// 「使う」ではなく「使わない」で持つのは、この項目を知らない既存の DB・古い画面からの保存・
+	// 初回起動のどれでも、値が無ければ false（使う）になるようにするため。
+	// 起動オプション --disable_semantic があれば、この値に関わらず使わない（semantic_search.IsEnabled）。
+	DisableSemantic bool `json:"disable_semantic"`
+
+	// IsSemanticDisabledByOption は、起動オプション --disable_semantic で無効になっているか。
+	// 設定画面へ返すだけで、保存しない（/api/get_server_configs が入れる）。
+	IsSemanticDisabledByOption bool `json:"is_semantic_disabled_by_option"`
+
 	Repositories []*user_config.Repository `json:"repositories"`
 
 	Accounts []*account.Account `json:"accounts"`

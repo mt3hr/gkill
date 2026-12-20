@@ -19,6 +19,7 @@ import {
     insert_kyou_sorted,
 } from '@/classes/kyou-local-insert'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import { MiCheckState } from '@/classes/api/find_query/mi-check-state'
 import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
 import type { Kyou } from '@/classes/datas/kyou'
@@ -95,6 +96,7 @@ describe('can_decide_query_locally', () => {
         expect(can_decide_query_locally(make_query({ not_words: ['x'] })).ok).toBe(false)
         // 意味検索は「近いほうから何件」で区切る。1件だけを見て差し込むと、無関係な記録が列に出る
         expect(can_decide_query_locally(make_query({ semantic_text: '旅行の計画' })).ok).toBe(false)
+        expect(can_decide_query_locally(make_query({ similar_kyou_id: 'kyou-a' })).ok).toBe(false)
     })
 
     it('timeis_words は空配列でも判定できない(「任意のTimeIsに覆われたKyou」という有効な指定)', () => {
@@ -477,6 +479,20 @@ describe('compare_kyou_for_query', () => {
         const a = make_kyou({ id: 'mi-a', data_type: 'mi_create', related_time: same_time })
         const b = make_kyou({ id: 'mi-b', data_type: 'mi_create', related_time: same_time })
         expect(compare_kyou_for_query(a, b, query)).toBeLessThan(0)
+    })
+})
+
+describe('並び順を選んだ列への挿入', () => {
+    // 関連日時と作成日時の順が逆の2件の間に、作成日時が真ん中の記録を足す
+    const old_created = make_kyou({ id: 'a', create_time: new Date('2026-08-01T00:00:00.000Z'), related_time: new Date('2026-08-09T00:00:00.000Z') })
+    const new_created = make_kyou({ id: 'b', create_time: new Date('2026-08-05T00:00:00.000Z'), related_time: new Date('2026-08-01T00:00:00.000Z') })
+    const added = make_kyou({ id: 'c', create_time: new Date('2026-08-03T00:00:00.000Z'), related_time: new Date('2026-07-01T00:00:00.000Z') })
+
+    it.each([false, true])('作成日時順の列（for_mi=%s）では作成日時の位置に入る', (for_mi) => {
+        const query = make_query({ for_mi, sort_type: KyouSortType.create_time_desc })
+        const list = [new_created, old_created]
+        insert_kyou_sorted(list, added, query)
+        expect(list.map(kyou => kyou.id)).toEqual(['b', 'c', 'a'])
     })
 })
 

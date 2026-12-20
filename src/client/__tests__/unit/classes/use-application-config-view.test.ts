@@ -37,6 +37,7 @@ vi.mock('@/classes/delete-gkill-cache', () => ({
 
 import { nextTick, reactive } from 'vue'
 import router from '@/router'
+import { GkillErrorCodes } from '@/classes/api/message/gkill_error'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { useApplicationConfigView } from '@/classes/use-application-config-view'
 import type { ApplicationConfigViewProps } from '@/pages/views/application-config-view-props'
@@ -71,6 +72,33 @@ function createProps(customize?: (config: ApplicationConfig) => void) {
 beforeEach(() => {
     theme_stub.global.name.value = 'gkill_theme'
     set_locale_mock.mockClear()
+})
+
+describe('意味検索で表示する近さの下限', () => {
+    test.each([
+        { label: '空欄は「標準の値を使う」', input: '', saved: null },
+        { label: '0 も値として保存する', input: '0', saved: 0 },
+        { label: '範囲の端', input: '-1', saved: -1 },
+        { label: '小数', input: '0.85', saved: 0.85 },
+    ])('$label', async ({ input, saved }) => {
+        const props = createProps(config => { config.semantic_min_score = 0.7 })
+        const view = useApplicationConfigView({ props, emits: noop_emits })
+        expect(view.semantic_min_score_text.value).toBe(0.7)
+        view.semantic_min_score_text.value = input
+        void view.update_application_config()
+        await vi.waitFor(() => expect(props.gkill_api.update_application_config).toHaveBeenCalled())
+        expect(props.gkill_api.update_application_config.mock.calls[0][0].application_config.semantic_min_score).toBe(saved)
+    })
+
+    test.each(['1.01', '-2', 'abc'])('範囲外や数でない値（%s）は保存せずにエラーを出す', async (input) => {
+        const props = createProps()
+        const emits = vi.fn()
+        const view = useApplicationConfigView({ props, emits: emits as unknown as ApplicationConfigViewEmits })
+        view.semantic_min_score_text.value = input
+        await view.update_application_config()
+        expect(props.gkill_api.update_application_config).not.toHaveBeenCalled()
+        expect(emits).toHaveBeenCalledWith('received_errors', [expect.objectContaining({ error_code: GkillErrorCodes.semantic_min_score_is_invalid })])
+    })
 })
 
 describe('子ダイアログの適用ハンドラ', () => {

@@ -27,6 +27,8 @@ import '@/classes/api/gkill-api'
 import { nextTick, reactive } from 'vue'
 import { ApplicationConfig } from '@/classes/datas/config/application-config'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
+import { build_similar_kyous_column_query } from '@/classes/similar-kyous-query'
+import { KyouSortType, normalize_result_options } from '@/classes/api/find_query/kyou-sort-type'
 import { deep_equals } from '@/classes/deep-equals'
 import { useKeywordQuery } from '@/classes/use-keyword-query'
 import { useRykvQueryEditorSideBar } from '@/classes/use-rykv-query-editor-side-bar'
@@ -79,6 +81,19 @@ function updated_query_events(emitted: Array<{ event: string, payload: unknown }
 }
 
 describe('rykvサイドバーの機械的updated_query遮断', () => {
+    test('並び順と意味検索の絞り方は、サイドバーに欄が無くても引き継ぐ', async () => {
+        const { view, props, emitted } = createRykvView()
+        const column_query = view.generate_query('column-1')
+        column_query.sort_type = KyouSortType.create_time_desc
+        column_query.is_sort_type_selected = true
+        props.find_kyou_query = column_query
+        await nextTick()
+
+        expect(deep_equals(view.generate_query('column-1'), column_query), '並び順が引き継がれていない').toBe(true)
+        view.emits_current_query()
+        expect(updated_query_events(emitted), '並び順を変えただけで検索し直している').toHaveLength(0)
+    })
+
     test('デフォルト列クエリを同期した直後の emits_current_query は emit しない', async () => {
         const { view, props, emitted } = createRykvView()
         const column_query = new FindKyouQuery()
@@ -180,6 +195,7 @@ describe('rykvサイドバーの機械的updated_query遮断', () => {
             get_use_word_and_search: () => false,
             get_keywords: () => '写真',
             get_semantic_text: () => null,
+            get_similar_kyou_id: () => null,
         } as unknown as typeof view.keyword_query.value
 
         view.emits_current_query()
@@ -195,6 +211,19 @@ describe('rykvサイドバーの機械的updated_query遮断', () => {
 })
 
 describe('miサイドバーの機械的updated_query遮断', () => {
+    test('並び順と意味検索の絞り方は、サイドバーに欄が無くても引き継ぐ', async () => {
+        const { view, props, emitted } = createMiView()
+        const column_query = view.generate_query('column-1')
+        column_query.sort_type = KyouSortType.create_time_desc
+        column_query.is_sort_type_selected = true
+        props.find_kyou_query = column_query
+        await nextTick()
+
+        expect(deep_equals(view.generate_query('column-1'), column_query), '並び順が引き継がれていない').toBe(true)
+        view.emits_current_query()
+        expect(updated_query_events(emitted), '並び順を変えただけで検索し直している').toHaveLength(0)
+    })
+
     test('generate_query の出力を同期した直後の emits_current_query は emit しない（固定点）', async () => {
         const { view, props, emitted } = createMiView()
         const generated = view.generate_query('mi-column-1')
@@ -218,6 +247,7 @@ describe('miサイドバーの機械的updated_query遮断', () => {
             get_use_word_and_search: () => true,
             get_keywords: () => '牛乳',
             get_semantic_text: () => null,
+            get_similar_kyou_id: () => null,
         } as unknown as typeof view.keyword_query.value
 
         view.emits_current_query()
@@ -249,6 +279,7 @@ describe.each([
         const base = view.generate_query('column-1')
         base.semantic_text = '旅行に行きたかった頃'
         base.keywords = '旅行に行きたかった頃'
+        normalize_result_options(base)
         const keyword_props = reactive({ find_kyou_query: base, application_config, inited: true })
         const keyword_view = useKeywordQuery({ props: keyword_props as never, emits: vi.fn() as never })
         view.keyword_query.value = keyword_view as unknown as typeof view.keyword_query.value
@@ -256,7 +287,7 @@ describe.each([
         keyword_props.find_kyou_query = base.clone()
         await nextTick()
         await nextTick()
-        return { view, emitted, keyword_view }
+        return { view, props, emitted, keyword_props, keyword_view }
     }
 
     test('「意味」の列の条件を同期した直後は emit しない', async () => {
@@ -293,6 +324,71 @@ describe.each([
         expect(to_semantic.semantic_text).toBe('別の文')
         expect(to_semantic.words, 'ワード検索と同時に掛けない').toBeNull()
         expect(to_semantic.not_words).toBeNull()
+    })
+
+    test('「類似」に切り替えると similar_kyou_id だけになり、読み直しても検索し直さない。クリアで外れる', async () => {
+        const { view, props, emitted, keyword_view } = await create_connected_view()
+        keyword_view.onChangedSearchLogic('similar')
+        keyword_view.similar_kyou_id.value = 'kyou-a'
+        view.emits_current_query()
+        const to_similar = updated_query_events(emitted)[0].payload as FindKyouQuery
+        expect(to_similar).toMatchObject({ similar_kyou_id: 'kyou-a', semantic_text: null, words: null, not_words: null })
+
+        props.find_kyou_query = to_similar
+        await nextTick()
+        view.emits_current_query()
+        expect(updated_query_events(emitted)).toHaveLength(1)
+
+        view.emits_cleard_keyword_query()
+        const cleared = updated_query_events(emitted)[1].payload as FindKyouQuery
+        expect(cleared).toMatchObject({ similar_kyou_id: null, semantic_text: null, words: null, keywords: '' })
+    })
+
+    test('「類似検索」で開いた列は、サイドバーが作り直しても同じ条件になる（触っていないのに検索し直さない）', async () => {
+        const { view, props, emitted, keyword_props } = await create_connected_view()
+        const default_query = view.get_default_query()
+        if (default_query.for_mi) {
+            return // タスクの画面では、列ではなくダイアログで開く
+        }
+        view.rep_query.value = {
+            get_use_rep: () => props.find_kyou_query.reps !== null, get_checked_reps: () => [],
+            get_checked_devices: () => props.find_kyou_query.devices_in_sidebar, get_checked_rep_types: () => props.find_kyou_query.rep_types_in_sidebar,
+        } as never
+        view.tag_query.value = { get_use_tag: () => props.find_kyou_query.tags !== null, get_tags: () => [], get_is_and_search: () => false } as never
+        const query = build_similar_kyous_column_query('kyou-a', default_query, props.application_config)
+        query.query_id = 'col-similar'
+        props.find_kyou_query = query
+        keyword_props.find_kyou_query = query.clone()
+        await nextTick()
+        await nextTick()
+        expect(view.generate_query(query.query_id)).toEqual(query)
+        view.emits_current_query()
+        expect(updated_query_events(emitted)).toHaveLength(0)
+    })
+
+    test('「意味」に切り替えると近い順になり、戻すと関連日時の新しい順に戻る。選んだ並び順は変えない', async () => {
+        const { view, props, emitted, keyword_props, keyword_view } = await create_connected_view()
+        const switch_to = async (logic: 'semantic' | 'or') => {
+            keyword_view.onChangedSearchLogic(logic)
+            view.emits_current_query()
+            const query = updated_query_events(emitted).at(-1)!.payload as FindKyouQuery
+            props.find_kyou_query = query
+            keyword_props.find_kyou_query = query.clone()
+            await nextTick()
+            return query
+        }
+        await switch_to('or')
+        expect((await switch_to('semantic')).sort_type).toBe(KyouSortType.semantic_score)
+        const words = await switch_to('or')
+        expect(words.sort_type).toBe(KyouSortType.related_time_desc)
+
+        const selected = words.clone()
+        selected.sort_type = KyouSortType.update_time_desc
+        selected.is_sort_type_selected = true
+        props.find_kyou_query = selected
+        await nextTick()
+        expect((await switch_to('semantic')).sort_type).toBe(KyouSortType.update_time_desc)
+        expect((await switch_to('or')).sort_type).toBe(KyouSortType.update_time_desc)
     })
 
     test('クリアで意味検索も外れる', async () => {

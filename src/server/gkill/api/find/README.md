@@ -9,7 +9,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 
 | ファイル | 説明 |
 |---------|------|
-| `find_query.go` | `FindQuery` 構造体 — 42 フィールドの検索条件とゲート判定ヘルパー |
+| `find_query.go` | `FindQuery` 構造体 — 50 フィールドの検索条件とゲート判定ヘルパー |
 | `find_query_legacy_json.go` | 旧形式（`use_*` フラグ入り）JSON を新形式へ書き換える移行ウォーカー |
 | `client_find_query_json.go` | `ParseClientFindQueryJSON` — 画面の列や設定に保存された条件を読む。入力した文字（`keywords` / `timeis_keywords`）を語と除外語へ分けて入れる（ADR-0119） |
 | `period_of_time.go` | 時間帯フィルタの秒値正規化（`NormalizeSecondOfDay` で 0..86399 のその日の何秒目かへ、`SecondOfDayToHHMMSS` 等） |
@@ -17,6 +17,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 | `data_types.go` | `EntityDataTypeProjections` — エンティティ名（timeis / mi / mirekyou）→ 検索結果での data_type 名の対応表（定義はここだけ）と `DataTypesOfEntity`（MCP の data_types と 検索する rep の絞り込みが参照する） |
 | `mi_check_state.go` | `MiCheckState` 列挙型 — Mi タスクのチェック状態フィルタ |
 | `mi_sort_type.go` | `MiSortType` 列挙型 — Mi タスクのソート順 |
+| `kyou_sort_type.go` | 記録の並び順 enum と、実際に使う並び順を決める `EffectiveSortType()`、値の検査、検索文・絞り方・並び順をまとめて外す `ClearResultOptions()`（ADR-0121） |
 | `week_of_days.go` | `WeekOfDays` 列挙型 — 曜日フィルタ |
 | `find_query_test.go` | JSON シリアライズ・デシリアライズテスト |
 | `find_query_legacy_json_test.go` | 旧形式 JSON 移行（`MigrateLegacyFindQueryJSON`）のテスト |
@@ -25,7 +26,7 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 
 ## FindQuery 構造体
 
-42 フィールドの検索条件構造体。フィルタグループの有効/無効は **値の null 判定** で表す:
+50 フィールドの検索条件構造体。フィルタグループの有効/無効は **値の null 判定** で表す:
 
 - `nil`（JSON では `null` またはキー欠落）= フィルタ未使用
 - 非nilの空スライス（JSON では `[]`）= フィルタ有効だが空指定
@@ -36,7 +37,8 @@ Kyou 検索に使用するクエリ構造体と列挙型を定義する。
 | グループ | ゲート判定 | 関連フィールド | `[]`（非nil空）の意味 |
 |---------|-----------|---------------|---------------------|
 | キーワード検索 | `HasWordFilter()` = `Words`≠nil ∨ `NotWords`≠nil | `Words`, `NotWords`, `WordsAnd` | 両方空→SQL条件なし=絞り込まない |
-| 意味検索 | `HasSemanticFilter()` = `SemanticText`≠nil かつ空白だけでない | `SemanticText`（`*string`） | —（空文字は「条件なし」。**検索条件を内部で使い回す処理では nil にする**。ADR-0118） |
+| 意味検索 | `HasSemanticText()` = `SemanticText`≠nil かつ空白だけでない | `SemanticText`（`*string`）、絞り方の `SemanticMinScore` / `SemanticImageMinScore` / `SemanticTopK` / `SemanticMaxPerText` / `SemanticDiversity`、対象の `SemanticTargets` | —（空文字は「条件なし」。**検索条件を内部で使い回す処理では `ClearResultOptions()` で外す**。ADR-0118・0120） |
+| 似た記録 | `SimilarKyouID != nil`（`HasSemanticFilter()` にも含まれる） | `SimilarKyouID`（`*string`。起点の記録の ID）。絞り方は意味検索と同じ欄を使う。`SemanticText` と同時には使えない | 空文字は0件（「条件なし」ではない。ADR-0126） |
 | タグフィルタ | `Tags != nil` | `Tags`, `HideTags`, `TagsAnd` | 0件 |
 | リポジトリフィルタ | `Reps != nil` | `Reps` | 0件 |
 | リポジトリ種別フィルタ | `RepTypes != nil` | `RepTypes` | タイプ候補0件 |

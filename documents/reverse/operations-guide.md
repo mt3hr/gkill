@@ -22,7 +22,7 @@ $HOME/gkill/
 │   ├── local_rep_cache/            # ローカルリポジトリキャッシュDB
 │   ├── git_commit_log_cache/       # Gitコミットログキャッシュ DB
 │   ├── plugin_cache/{userID}/{pluginName}/ # プラグインのキャッシュDB（ユーザー＋プラグイン単位）
-│   ├── semantic_cache/{user_id}/   # 意味検索用のデータ（vectors.bin。generate_semantic_cache が作る。ADR-0118）
+│   ├── semantic_cache/{user_id}/   # 意味検索用のデータ（vectors.bin = 文・文書、image_vectors.bin = 画像・動画・録音、files.bin = ファイルを調べた結果。generate_semantic_cache が作る。ADR-0118）
 │   ├── temp_cache/                 # 一時キャッシュDB（非メモリモード時のみ）
 │   └── latest_data_repository_address_cache/ # 最新データリポジトリアドレスキャッシュDB（非メモリモード時のみ）
 ├── logs/                            # ログファイル（JSON形式）
@@ -787,17 +787,26 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
   - 途中で止めても（`Ctrl+C` でもよい）、次は続きから作る。`--max_minutes 120` のように時間を区切れる
   - `--rules_file` に `add_tag` と同じ形の検索条件（`tag` は無くてよい）を渡すと、一致する記録だけを対象にする
   - ホームを変えて動かしているときは、サーバと同じ `--gkill_home_dir` と `--address` を付ける
+- **ファイルの中と、画像・動画・録音も同じコマンドで作る。** 順番は、記録の文 → 最近30日の文書 → 最近30日の画像 → 古い文書 → 古い画像 → 録音（コードの定数）。1つの種類が15分で終わらなければ次の種類へ移り、一回りしたら最初へ戻る（コードの定数）
+  - 画像・動画・録音には、別のモデルが要る（`gkill_server install_tools semantic_image`。約 890 MB。`catalog.go` の値。引数なしの `install_tools` では入らない）。作る間は約 1 GB のメモリを使い、1枚に数秒かかる（ベンチ）
+  - 一部だけ作るには `--kinds text,document` のように書く（`text` / `document` / `image` / `audio`）。読めなかったファイルをもう一度調べるには `--retry_failed`
+  - Termux では、先に `pkg upgrade` をする。古い部品が混ざっていると、画像のモデルを動かすプログラムが起動しない
+  - Linux では `libgomp.so.1` が要る（Ubuntu / Debian では `sudo apt install libgomp1`）
+  - GPU 対応の `llama-server` を自分で入れてあれば、`--semantic_gpu_layers 99` で使う。起動できなければ CPU で動く
+- **進み具合は、サーバ設定と設定画面の「意味検索の状態」で見る。** 作った数・残り・読めなかったファイル・データの大きさが出る
 - **毎日作るには、Windows では `gkill_server autostart register_semantic_cache` でタスクを登録する**（インストーラーの「追加ツール」のページでも選べる。[ADR-1007](../adr/1007-daily-task-prepares-semantic-cache.md)）
-  - 毎日午前3時に、最大2時間だけ作る。PC が動いていなかった日は、次に使い始めたときに動く。電池では動かない。残りは次の日に続きから作る
+  - 毎日午前3時に作り始め、未作成の分が無くなるまで続ける（時間の上限は無い）。PC が動いていなかった日は、次に使い始めたときに動く。電池では動かず、電池に切り替わると止まる。止まったら、次の日に続きから作る
   - gkill が動いていない日は何もせず終わる（ウィンドウは出ない）。結果と理由は `logs/gkill_semantic_cache_console.log`（前回の分は `.prev.log`）
   - やめるのは `autostart unregister_semantic_cache`。`autostart stop` と `unregister` は、ログオン時のタスクと一緒にこれも止める・消す
   - gkill の更新・修復では、登録したかどうかは変わらない
-  - Linux・Termux では、cron などから `generate_semantic_cache all --max_minutes 120` を呼ぶ（gkill には登録のしくみが無い）
+  - Linux・Termux では、cron などから `generate_semantic_cache all` を呼ぶ（gkill には登録のしくみが無い）
 - **記録を足したら、もう一度動かす。** 作っていない文のある記録の数は、「意味」で検索したときにキーワード欄の下に出る
 - データは端末ごとに `caches/semantic_cache/` に持つ。端末の間では同期しない。モデルのバージョンが変わると全部作り直しになる
+- **近さの下限は、利用者ごとに設定画面の「意味検索で表示する近さの下限」で変えられる。** 出る記録が多すぎるときは上げ、出てほしいものが出ないときは下げる。空欄なら標準の値（0.80。コードの定数）。モデルがある環境でだけ出る（[ADR-0120](../adr/0120-semantic-search-threshold-and-visibility.md)）
 - モデルとデータは使ったときにメモリへ読み、10 分使わなければ解放する（合わせて数百 MB）
+- **使わないようにするには、サーバ設定の「意味検索を使わない」を付ける**か、`--disable_semantic` を付けて起動する（起動オプションが優先）。画面から「意味」が消え、モデルもデータも読まない。作ったデータは残るので、戻せばそのまま使える。毎日のタスクは何も作らずに終わる（[ADR-0122](../adr/0122-semantic-search-can-be-turned-off.md)）
 
-**「意味」が出ない:** モデルが入っていない（`install_tools --list` の `tool=semantic` の行で分かる）。サービスなど別の利用者で動かしているなら、同じホームへ入れたかを確かめる。このとき、前に「意味」で保存した列や検索条件は、同じ文のワード検索として開く。**「意味検索のモデルを読み込めないため、意味で探せませんでした」と出る:** 画面を開いたままモデルを消した（再読込すれば直る）か、モデルのファイルを読めない（理由は `gkill_error.log` の `error at load or run semantic model`）。**0件になる:** データをまだ作っていない（未作成の件数が出る）か、ほかの条件で記録が残っていない。
+**「意味」が出ない:** モデルが入っていない（`install_tools --list` の `tool=semantic` の行で分かる）。サービスなど別の利用者で動かしているなら、同じホームへ入れたかを確かめる。このとき、前に「意味」で保存した列や検索条件は、同じ文のワード検索として開く。**「意味検索のモデルを読み込めないため、意味で探せませんでした」と出る:** 画面を開いたままモデルを消した（再読込すれば直る）か、モデルのファイルを読めない（理由は `gkill_error.log` の `error at load or run semantic model`）。**0件になる:** データをまだ作っていない（未作成の件数が出る）か、近さが下限に届く記録が無いか、ほかの条件で記録が残っていない。MCP では応答の `semantic_search.status` で見分けられる。
 
 ---
 
@@ -825,12 +834,12 @@ gkillは複数層のキャッシュを組み合わせてパフォーマンスを
 | `gkill_server update_cache ユーザーID...` | HTTP API経由でキャッシュ更新（対象ユーザーIDの文字列配列。認証情報の指定は不要。管理者名義の短命セッションをローカルDBへ自己発行して使う） |
 | `gkill_server clear_cache <thumb\|video\|zip\|plugin\|semantic\|all> <all\|user_id...>` | ディスク上の派生キャッシュを削除。対象は必須で、`all`で全体、user_id指定で該当ユーザーのリポジトリ分のみ |
 | `gkill_server generate_plugin_cache <plugin_name\|all> ユーザーID...` | プラグインのキャッシュ（`caches/plugin_cache/`）を同期構築する。稼働中サーバは不要で、各プラグインバイナリを `--gkill-build-cache` 付きで単独起動して終わるまで待つ（逐次・タイムアウト無し）。`plugin_name` は manifest.json の `name`（＝フォルダ名）。同期スクリプトでは新しいデータを置いた直後・`update_cache` の前に置く |
-| `gkill_server generate_semantic_cache <all\|ユーザーID...> [--rules_file <path>] [--max_minutes <分>]` | 意味検索用のデータ（`caches/semantic_cache/`）を作る（稼働中サーバの HTTP クライアント。`main/common/generate_semantic_cache.go`）。詳細は §9.5 |
+| `gkill_server generate_semantic_cache <all\|ユーザーID...> [--rules_file <path>] [--max_minutes <分>] [--kinds <種類,...>] [--retry_failed] [--rebuild_concepts]` | 意味検索用のデータ（`caches/semantic_cache/`）を作る（稼働中サーバの HTTP クライアント。`main/common/generate_semantic_cache.go`）。詳細は §9.5 |
 | `gkill_server add_tag ユーザーID... --rules_file <path>` | 検索条件 JSON に一致する記録へタグを付ける（稼働中サーバの HTTP クライアント。`main/common/add_tag.go`） |
 | `gkill_server reset_password ユーザーID...` | 指定アカウントのパスワードを無効化し、リセットトークンを再発行してURLを表示する。account.db を直接開くのでサーバー稼働中でも実行できる。パスワードはArgon2idで保存されておりDBから復元できないため、**管理者がパスワードを忘れたときやトークンが期限切れになったときの唯一の復帰経路**（`main/common/password_admin.go`） |
 | `gkill_server mcp --kind <read\|write\|readwrite> [--transport stdio\|http] [--config <path>]` | MCP サーバを起動する（起動中の gkill_server への HTTP クライアント。**`gkill_server` にのみ登録**）。設定は `$HOME/gkill/configs/gkill_mcp.json`、ログは `logs/gkill_mcp_<kind>*.log`。詳細は §11 |
 | `gkill_server mcp schema-budget [--update]` | tools/list のバイト量を上限のファイル `src/server/gkill/mcp/tool_schema_budget.json` と比べる。`--update` で上限を書き直す（ソースツリー上でだけ意味を持つ） |
-| `gkill_server install_tools [all\|ffmpeg\|semantic] [--list\|--remove\|--ignore_path]` | ffmpeg / ffprobe と意味検索のモデルを `$HOME/gkill/tools/` へ入れる（`main/common/install_tools.go`。引数なしは両方）。何度実行してもよく、入っていれば通信しない。サーバは動いていてもよい。`--list` は1行1件で状態を出す（`tool=ffmpeg installed=1 source=gkill version=… path=…`）。失敗したら今までの状態のまま exit 1。詳細は §9.3・§9.5 |
+| `gkill_server install_tools [all\|ffmpeg\|semantic\|semantic_image] [--list\|--remove\|--ignore_path]` | ffmpeg / ffprobe と意味検索のモデルを `$HOME/gkill/tools/` へ入れる（`main/common/install_tools.go`。引数なしは両方）。何度実行してもよく、入っていれば通信しない。サーバは動いていてもよい。`--list` は1行1件で状態を出す（`tool=ffmpeg installed=1 source=gkill version=… path=…`）。失敗したら今までの状態のまま exit 1。詳細は §9.3・§9.5 |
 | `gkill_server autostart <register\|unregister\|start\|stop\|register_semantic_cache\|unregister_semantic_cache\|status>` | Windows のタスク（ログオン時に gkill を起動する・意味検索用のデータを毎日作る）を扱う（`main/common/autostart.go`。**`gkill_server` にのみ登録**）。`stop` と `unregister` は両方のタスクに働く。`status` は何も変えない。詳細は §3.1a・§9.5 |
 
 ## 11. MCP HTTPサーバーのデプロイ
@@ -839,9 +848,9 @@ gkill MCP サーバーは3種類提供されている。いずれもOAuth 2.1認
 
 | サーバー | ファイル | ツール数 | デフォルトポート | 用途 |
 |---|---|---|---|---|
-| Read専用 | `gkill_server mcp --kind read` | 14 (13 read + 1 plugin) | 8808 | 読み取りのみ |
+| Read専用 | `gkill_server mcp --kind read` | 15 (14 read + 1 plugin) | 8808 | 読み取りのみ |
 | Write専用 | `gkill_server mcp --kind write` | 41 (31 write + 9 read convenience + 1 plugin) | 8809 | 書き込み中心 |
-| Read/Write統合 | `gkill_server mcp --kind readwrite` | 45 (13 read + 31 write + 1 plugin) | 8810 | 全機能 |
+| Read/Write統合 | `gkill_server mcp --kind readwrite` | 46 (14 read + 31 write + 1 plugin) | 8810 | 全機能 |
 
 プラグインツール `gkill_get_plugin_list` は `src/server/gkill/mcp/plugin_tools.go` の `PluginTools` を
 各サーバの `composeTools(...)` に連結したもので、3サーバ共通・読み取り専用（`post_plugin_config` は公開しない）。

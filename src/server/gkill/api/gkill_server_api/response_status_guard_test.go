@@ -24,6 +24,11 @@ const canonicalEncode = "err := json.NewEncoder(w).Encode(response)"
 // writeErrorStatusCall は直前に来ていなければならない呼び出し。
 const writeErrorStatusCall = "writeErrorStatus(r.Context(), w, response.Errors)"
 
+// sharedServeCall は、意味検索の API の共通処理（semantic_handler_helper.go）を使う呼び出し。
+// エンコードもステータスも共通処理が書くので、ハンドラのファイルには canonicalEncode が無い。
+// 共通処理そのものは TestSharedServeWritesErrorStatus が見る。
+const sharedServeCall = "serveSemantic(w, r, request, response, "
+
 // statusExemptHandlers はこの検査の対象外にするファイル。
 //
 // いずれも「GkillErrorを載せるレスポンス構造体を持たない」経路で、
@@ -64,7 +69,7 @@ func TestAllJSONHandlersWriteErrorStatus(t *testing.T) {
 		}
 
 		lines := strings.Split(string(body), "\n")
-		found := false
+		found := strings.Contains(string(body), sharedServeCall)
 		for i, line := range lines {
 			if !strings.Contains(line, canonicalEncode) {
 				continue
@@ -87,6 +92,19 @@ func TestAllJSONHandlersWriteErrorStatus(t *testing.T) {
 	// スキャンの対象が0件になっていないことを確かめる（グロブやファイル名の規約が変わったとき用）。
 	if checked < 80 {
 		t.Errorf("検査できたハンドラが %d 本しか無い。ハンドラの命名か場所が変わった可能性がある", checked)
+	}
+}
+
+// TestSharedServeWritesErrorStatus は、共通処理もエンコード行の直前でステータスを書くことを確認する。
+// ここから抜けると、共通処理を使うハンドラの全部が、異常時も200を返すようになる。
+func TestSharedServeWritesErrorStatus(t *testing.T) {
+	body, err := os.ReadFile("semantic_handler_helper.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encodes := regexp.MustCompile(`(?m)^.*\n.*json\.NewEncoder\(w\)\.Encode\(.*$`).FindAllString(string(body), -1)
+	if len(encodes) != 1 || !strings.Contains(encodes[0], "writeErrorStatus(r.Context(), w, *common.errors)") {
+		t.Errorf("共通処理のエンコード行が1つでないか、直前に writeErrorStatus が無い: %q", encodes)
 	}
 }
 

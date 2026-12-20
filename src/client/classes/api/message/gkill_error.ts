@@ -107,6 +107,8 @@ export enum GkillErrorCodes {
     // 画面の処理で処理されなかった例外（main.ts の unhandledrejection / errorHandler が受け取る）
     unexpected_client_error = "ERR900101",
     // 支出の金額が整数でないとき。サーバの書き込みは金額を整数でしか受け付けない（メモ帳の支出と同じ）
-    nlog_amount_is_not_integer = "ERR900102"
+    nlog_amount_is_not_integer = "ERR900102",
+    // 設定画面の「意味検索で表示する近さの下限」が -1〜1 の数でないとき
+    semantic_min_score_is_invalid = "ERR900103"
 }
 

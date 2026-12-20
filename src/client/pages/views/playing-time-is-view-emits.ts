@@ -6,6 +6,7 @@ import type { Kyou } from "@/classes/datas/kyou"
 import type { Tag } from "@/classes/datas/tag"
 import type { Text } from "@/classes/datas/text"
 import type { Notification } from "@/classes/datas/notification"
+import type { RykvDialogKind } from "@/pages/views/rykv-dialog-kind"
 
 export interface PlayingTimeIsViewEmits {
     (e: 'received_messages', message: Array<GkillMessage>): void
@@ -27,4 +28,6 @@ export interface PlayingTimeIsViewEmits {
     // KFTL/MKFL はタグを registered_tag で emit しないので、保存完了のこの合図で
     // ページ側がボードツリー/タグツリーを取り直す（useConfigStructSync の resync_structs）
     (e: 'saved_kyou_by_kftl', last_added_request_time: Date): void
+    // ライフログビューの中で「類似検索」を選んだときだけ上げる（右端の列で開く）。ほかはビューの中のダイアログで開く
+    (e: 'requested_open_rykv_dialog', kind: RykvDialogKind, kyou: Kyou): void
 }

@@ -1,6 +1,7 @@
 'use strict'
 
 import { Kyou } from '@/classes/datas/kyou'
+import type { SemanticLocation } from '@/classes/semantic-location'
 import { GkillAPIResponse } from '../gkill-api-response'
 
 export class GetKyousResponse extends GkillAPIResponse {
@@ -10,6 +11,12 @@ export class GetKyousResponse extends GkillAPIResponse {
     // 意味検索用のデータが未作成で、探す対象に入らなかった記録の数。意味検索でなければ 0。
     // 応答は JSON をそのまま使うので、この欄を返さない古いサーバでは undefined になる（読む側で ?? 0）
     semantic_pending_count: number
+
+    // 意味検索のときの、記録の ID → 検索文との近さ。手元で近い順に並べ替えるために使う。意味検索でなければ返らない
+    semantic_scores?: Record<string, number>
+
+    // 意味検索のときの、記録の ID → 見つかったファイルの中の場所（何ページか、など）。一覧の行に添える
+    semantic_locations?: Record<string, SemanticLocation>
 
     constructor() {
         super()

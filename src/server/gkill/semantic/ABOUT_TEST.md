@@ -16,6 +16,13 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 |---------|-----------|
 | `model_test.go` | 下の表 |
 | `../api/semantic_search/vector_store_test.go` | データのファイル `vectors.bin`。追記して開き直せること、途中で切れた・先頭の識別用の文字列が違う・モデルのバージョンが違うファイルから作り直せること、30 日使わなかった分だけを片付けること |
+| `../api/semantic_search/select_matches_test.go` | 文と画像を一緒に探したときの並べ方。対象の中の順位で合わせ、1つの対象で上位が埋まらないこと |
+| `../api/semantic_search/semantic_scale_bench_test.go` | 1千・1万・10万件の合成ベクトルで、読み込み・検索・追加の時間とメモリを測るベンチ（`go test -bench Scale`） |
+| `../api/gkill_server_api/semantic_files_test.go` | ファイルの中・画像・多様性・関わりのある記録・意味検索の状態の API。隠した記録が返らないこと |
+| `../api/gkill_server_api/semantic_similar_test.go` | 似た記録を探す条件（`similar_kyou_id`。ADR-0126） |
+| `../semantic_engine/semantic_engine_test.go` | 画像検索のモデルを動かす子プロセス。テストの exe 自身を llama-server の代わりに起動する |
+| `../content_extractor/content_extractor_test.go` | ファイルの中身の取り出し。形式ごとの場所の形、上限、破損したファイル |
+| `../main/common/generate_semantic_files_test.go` | ファイルの中・画像・録音を作る順、中断と再開、失敗の記録 |
 
 | 確かめていること（`model_test.go`） | 守られないとどうなるか |
 |---|---|
@@ -28,13 +35,13 @@ Go `testing` パッケージ。本物のモデル（数百 MB）は使わず、`
 | 行列の掛け算（CPU のまとめ計算の命令・分けて掛ける順番・余りの列）と GELU の近似が、高速化していない計算と合う | 計算を速くする変更で、値がずれたことに気づけない |
 | まとめ計算の命令が無い CPU 用の計算も、同じ結果になる | 命令のある PC では、無い側の間違いに気付けない |
 
-検索としての動き（ほかの条件が先に適用される・30 件・編集が反映されること・利用者ごとの分離・モデルが無いとき）は、
+検索としての動き（ほかの条件が先に適用される・近さの下限・編集が反映されること・利用者ごとの分離・モデルが無いとき）は、
 [`gkill_server_api/semantic_search_test.go`](../api/gkill_server_api/semantic_search_test.go) が HTTP で見る。
 
 ## 実行方法
 
 ```bash
-cd src/server && go test ./gkill/semantic/ ./gkill/api/semantic_search/
+cd src/server && go test ./gkill/semantic/ ./gkill/semantic_engine/ ./gkill/content_extractor/ ./gkill/api/semantic_search/
 ```
 
 または:

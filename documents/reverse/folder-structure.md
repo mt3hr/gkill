@@ -89,16 +89,16 @@ src/client/
 │   ├── shared-mi-page.vue
 │   ├── shared-rykv-page.vue
 │   ├── exported-kyou-page.vue   # HTML 出力したファイルの中で開く画面
-│   ├── views/              # ビューコンポーネント（219ファイル）
-│   └── dialogs/            # ダイアログコンポーネント（122ファイル、browse-zip-contents-dialog.vue 含む）
+│   ├── views/              # ビューコンポーネント（220ファイル）
+│   └── dialogs/            # ダイアログコンポーネント（123ファイル、browse-zip-contents-dialog.vue 含む）
 ├── i18n.ts                 # i18n設定（ja のみ静的、他6言語は動的import）
 ├── assets/                 # 画像等の静的アセット
 ├── classes/
 │   ├── api/
-│   │   ├── gkill-api.ts    # GkillAPI シングルトン（~4,300行、全API呼び出しを集約）
+│   │   ├── gkill-api.ts    # GkillAPI シングルトン（~4,400行、全API呼び出しを集約）
 │   │   ├── hydrate.ts      # JSON→クラスインスタンスへの変換（any を使わない共通ヘルパー）
 │   │   ├── find_query/     # 検索クエリビルダー
-│   │   └── req_res/        # リクエスト/レスポンス型（194ファイル）
+│   │   └── req_res/        # リクエスト/レスポンス型（196ファイル）
 │   ├── datas/              # TypeScriptデータモデル（Go構造体のミラー）
 │   ├── dnote/              # Dnote集計ユーティリティ（dnote-trend-aggregator.ts, dnote-predicate/ 等）
 │   ├── dto/                # データ転送オブジェクト
@@ -106,7 +106,7 @@ src/client/
 │   ├── kftl/               # KFTLパーサー（53ステートメント型）。行ラベル専用の分類器、解釈と書き込みはサーバ（ADR-0507）
 │   ├── component-ref.ts    # ComponentRef 型（any を使うのはここだけにする）
 │   ├── kyou-content-text.ts # Kyou の内容/IDのクリップボードコピー
-│   └── use-*.ts            # Composition関数群（350ファイル）
+│   └── use-*.ts            # Composition関数群（352ファイル）
 ├── __tests__/              # テスト
 │   ├── e2e/                # Playwright E2E（run-e2e.mjs, free-port.mjs, auth.setup.ts 等）
 │   ├── helpers/            # テストヘルパー
@@ -138,19 +138,19 @@ src/server/
     │   ├── find_filter_helpers.go  # 検索フィルタヘルパー
     │   ├── find_kyou_context.go    # 検索コンテキスト
     │   ├── find/                   # 検索クエリ構造体
-    │   ├── semantic_search/        # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存。ADR-0118）
+    │   ├── semantic_search/        # 意味検索（対象の文の取り出し・近い記録への絞り込み・ベクトルの保存・似た記録・関わりのある記録。ADR-0118・0123・0125・0126・0127）
     │   ├── message/                # メッセージ/エラー構造体
-    │   ├── req_res/                # リクエスト/レスポンス構造体（214ファイル）
+    │   ├── req_res/                # リクエスト/レスポンス構造体（222ファイル）
     │   ├── kftl/                   # KFTLパーサー（バックエンド側、50ステートメント型）
     │   │   ├── kftl_factory.go     # ファクトリ（ステートメント生成、日本語/ASCII両プレフィックス）
     │   │   └── *.go                # 各ステートメント型実装
     │   ├── gkill_plugin/           # プラグインプロトコル型
     │   │   ├── plugin_manifest.go  # PluginManifest（10フィールド）
     │   │   └── plugin_protocol.go  # PluginRequest / PluginResponse / PluginKyou
-    │   └── gkill_server_api/       # HTTPハンドラ層（203ファイル）
+    │   └── gkill_server_api/       # HTTPハンドラ層（210ファイル）
     │       ├── serve.go            # HTTPサーバー起動・停止
     │       ├── close.go            # サーバー終了処理
-    │       ├── gkill_server_api_address.go  # ルート表（103エンドポイント: 102 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
+    │       ├── gkill_server_api_address.go  # ルート表（107エンドポイント: 106 POST + 1 GET。パス・メソッド・認証区分・ハンドラの定義元）
     │       ├── auth.go             # セッション認証ヘルパー
     │       ├── auth_context.go     # AuthContext構造体（認証済みコンテキスト）
     │       ├── auth_middleware.go  # authMiddleware / authWithReposMiddleware
@@ -158,7 +158,7 @@ src/server/
     │       ├── utils.go            # ユーティリティ関数
     │       ├── web_push.go         # WebPush通知
     │       ├── gkill_server_api_access_log.go  # アクセスログミドルウェア
-    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、132ファイル）
+    │       └── handle_*.go         # 個別ハンドラ（1ファイル1ハンドラ、136ファイル）
     ├── plugin/                     # プラグイン作者向けSDK
     │   └── sdk/                    # sdk.Run / sdk.Handler / sdk.EnsureConfig
     │       ├── chatview/           # AI チャット系プラグインの本文 HTML（chatview.Message → HTML。head・チップ・折りたたみを1か所に。ADR-0315）
@@ -204,13 +204,19 @@ src/server/
     │   ├── download.go             # 取得・検証・展開
     │   ├── install.go              # 入れる・外す・状態
     │   └── semantic_model.go       # 意味検索のモデルを探す・読めるかを確かめる（$HOME/gkill/tools/semantic/）
+    │   ├── semantic_image_model.go # 画像検索のモデルと llama-server を探す・入れる（$HOME/gkill/tools/semantic_image/。ADR-0123）
+    ├── kyou_cursor/                # MCP のページの続きの位置（cursor）の読み書き。本体と mcp/ の両方が使う（ADR-0121）
     ├── semantic/                   # 意味検索のモデルを動かす（重みの読み込み・文の分割・計算。matrix_{amd64,arm64}.s は CPU のまとめ計算の命令。ADR-0118）
+    ├── semantic_engine/            # 画像検索のモデルを動かす llama-server の起動・停止・呼び出し（ADR-0123）
+    ├── content_extractor/          # ファイルの中身を、場所の分かる部分に分けて取り出す（PDF・Office・ZIP・動画・録音。ADR-0125）
+    ├── child_process/              # gkill が終わったら一緒に終わる子プロセスの起動（OS ごとに仕組みが違う）
     └── main/                       # エントリーポイント
         ├── common/                 # 共通初期化・CLIコマンド
         │   ├── common.go           # 初期化フロー、サブコマンド定義
         │   ├── add_tag.go          # add_tag サブコマンド（稼働中サーバの HTTP クライアント）
         │   ├── generate_plugin_cache.go # generate_plugin_cache サブコマンド（プラグインを単独起動して同期構築）
         │   ├── generate_semantic_cache.go # generate_semantic_cache サブコマンド（意味検索用のデータを計算してサーバへ送る）
+        │   ├── generate_semantic_files.go # 同上のうち、ファイルの中・画像・動画・録音の分（作る順と中断・再開）
         │   ├── password_admin.go   # reset_password サブコマンド、ローカル管理者セッションの発行
         │   ├── setup.go            # setup サブコマンド（Windows インストーラーが呼ぶ。移行・自動起動・プラグイン・アカウント）
         │   ├── autostart.go        # autostart サブコマンド（ログオン時タスクと、意味検索用のデータを毎日作るタスク。Windows 専用）
@@ -271,9 +277,9 @@ AI連携用のMCP（Model Context Protocol）サーバーです。`gkill_server 
 
 ```
 src/server/gkill/mcp/
-├── server_read.go             # Read専用MCPサーバー（14ツール = 固有13 + プラグイン1、port 8808）
+├── server_read.go             # Read専用MCPサーバー（15ツール = 固有14 + プラグイン1、port 8808）
 ├── server_write.go            # Write専用MCPサーバー（41ツール = 固有40 + プラグイン1、port 8809）
-├── server_readwrite.go        # Read/Write統合MCPサーバー（45ツール = 固有44 + プラグイン1、port 8810）
+├── server_readwrite.go        # Read/Write統合MCPサーバー（46ツール = 固有45 + プラグイン1、port 8810）
 ├── bootstrap.go               # 起動ブロック（Start。stdio / http の選択、server_start ログ）
 ├── config.go                  # 設定ファイル gkill_mcp.json の生成・読み込み・優先順位
 ├── jsonobj/                   # 順序つき JSON（JSON.stringify 互換のシリアライズ。応答のバイト一致のため）
@@ -298,7 +304,7 @@ src/server/gkill/mcp/
     ├── find_query_schema.go  # gkill_get_kyous の検索条件スキーマ
     ├── access_log.go         # gkill_log 上のロガー（レベルは MCP_LOG / 設定 / --log で制御）
     ├── plugin_tools.go       # 3サーバ共通のプラグインツール（gkill_get_plugin_list）とプラグイン本文のインライン埋め込み
-    ├── help_topics.go        # gkill_get_mcp_help の topic 本文（search / pagination / mi / data_types / plugin / idf / deleted / reference_types / rep / kftl / config / skills の12件）
+    ├── help_topics.go        # gkill_get_mcp_help の topic 本文（search / semantic / pagination / mi / data_types / plugin / idf / deleted / reference_types / rep / kftl / config / skills の13件）
     ├── status_tool.go        # gkill_status とツール一覧の世代 schema_revision
     ├── gps_cursor.go         # GPS ログのページングカーソル（発行と検証の両方が使う唯一の実装）
     ├── js_date.go / js_util.go # JS の Date・文字列変換と同じ結果を出す互換ヘルパ（応答のバイト一致のため）
@@ -369,7 +375,7 @@ src/locales/
 └── de.json    # ドイツ語
 ```
 
-1131キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
+1175キー/言語。フラットなキーバリューJSON形式。フロントエンド（import）とバックエンド（go:embed）で共用されます。
 
 ### src/tools/ — ユーティリティスクリプト
 
@@ -414,7 +420,7 @@ src/tools/
 documents/
 ├── reverse/                          # リバースエンジニアリング設計資料集
 │   ├── README.md                     # 資料集の目次・推奨読み順
-│   ├── glossary.md                   # 用語集（103項目）
+│   ├── glossary.md                   # 用語集（104項目）
 │   ├── design-philosophy.md          # 設計思想
 │   ├── usecase.md                    # ユースケース一覧（95件）
 │   ├── er-diagram.md                 # ER図（Mermaid）
@@ -425,7 +431,7 @@ documents/
 │   ├── screen-transition.md          # 画面遷移図
 │   ├── screen-specs.md               # 画面仕様（項目定義）
 │   ├── frontend-architecture.md      # フロントエンド設計ガイド
-│   ├── api-endpoints.md              # APIエンドポイント一覧（103件）
+│   ├── api-endpoints.md              # APIエンドポイント一覧（107件）
 │   ├── cross-boundary-map.md         # 言語・プロセス境界の対応表（verify_docs がコードと比較する）
 │   ├── error-handling-and-security.md # エラー処理・セキュリティ
 │   ├── operations-guide.md           # 運用ガイド

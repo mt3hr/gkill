@@ -182,6 +182,11 @@ func (g *GkillServerAPI) apiRoutes() []apiRoute {
 		// 意味検索用のデータ（generate_semantic_cache だけが使う。ADR-0118）
 		{Path: "/api/get_semantic_pending_texts", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetSemanticPendingTexts},
 		{Path: "/api/add_semantic_vectors", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleAddSemanticVectors},
+		{Path: "/api/get_semantic_pending_files", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetSemanticPendingFiles},
+		{Path: "/api/add_semantic_files", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleAddSemanticFiles},
+		// 意味検索の様子と、1つの記録と関わりのある記録（画面と MCP が使う。ADR-0124）
+		{Path: "/api/get_semantic_status", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetSemanticStatus},
+		{Path: "/api/get_related_kyous", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleGetRelatedKyous},
 		// 共有
 		{Path: "/api/add_share_kyou_list_info", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleAddShareKyouListInfo},
 		{Path: "/api/update_share_kyou_list_info", Method: "POST", Auth: authSessionRepos, Body: bodyNone, Handler: g.HandleUpdateShareKyouListInfo},

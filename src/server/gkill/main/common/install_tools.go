@@ -2,7 +2,7 @@ package common
 
 // 編集前に読む: .claude/skills/gkill-cli-ops/SKILL.md
 //
-// gkill_server install_tools [all|ffmpeg|semantic] [--list] [--remove] [--ignore_path]
+// gkill_server install_tools [all|ffmpeg|semantic|semantic_image] [--list] [--remove] [--ignore_path]
 //
 // gkill が別プロセスとして起動する外部ツール（ffmpeg / ffprobe）と、意味検索のモデルを $GKILL_HOME/tools へ入れる。
 //   - 何度実行してもよい。入っていれば通信せずに成功する（配布スクリプトやインストーラーから毎回呼べるように）
@@ -33,7 +33,7 @@ var (
 
 // InstallToolsCmd は `gkill_server install_tools`。
 var InstallToolsCmd = &cobra.Command{
-	Use: "install_tools [all|ffmpeg|semantic]",
+	Use: "install_tools [all|ffmpeg|semantic|semantic_image]",
 	// 親の PersistentPreRun は logs/gkill.log を開き、ホームにフォルダーを作る。インストーラーは状態を見るだけのために --list を
 	// 呼ぶので、ホームを決めるだけにする（ai_clients.go と同じ形）。
 	// ai_clients と違って環境変数 GKILL_HOME は採らない。サーバが採らないので、サーバの見ない場所へ入れてしまう
@@ -45,6 +45,7 @@ var InstallToolsCmd = &cobra.Command{
   gkill_server install_tools --list
   gkill_server install_tools ffmpeg --ignore_path
   gkill_server install_tools semantic
+  gkill_server install_tools semantic_image
   gkill_server install_tools ffmpeg --remove`,
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -70,6 +71,10 @@ func runInstallTools(ctx context.Context, out io.Writer, args []string) error {
 	names, err := external_tools.ParsePackageNames(args)
 	if err != nil {
 		return err
+	}
+	if installToolsList && len(args) == 0 {
+		// 名前を省いた一覧には、all に入らないもの（画像の意味検索）も出す。インストーラーがこの結果を並べる
+		names = external_tools.PackageNames
 	}
 	switch {
 	case installToolsList:

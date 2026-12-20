@@ -66,7 +66,7 @@ func assertStore(t *testing.T, store *vectorStore, count int) {
 }
 
 func TestVectorStoreAppendsAndReopens(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "testuser", vectorsFileName)
+	path := filepath.Join(t.TempDir(), "testuser", vectorsFileNames[spaceText])
 	store := openTestStore(t, path, "v1")
 	addTestVectors(t, store, 0, 3)
 	addTestVectors(t, store, 2, 7) // 2 は前と同じもの。飛ばす
@@ -97,8 +97,35 @@ func TestVectorStoreAppendsAndReopens(t *testing.T) {
 }
 
 // 書いている途中で電源が落ちると末尾が切れる。残った分を使い、次に足すときに続きから書く。
+// snapshot は、ロックを放した後に読むためのもの。足している最中に読んでも止まらず、中身も変わらない
+// （対応表を共有していたころは、Go がプログラムごと終了させていた）。
+func TestVectorStoreSnapshotIsReadableWhileAdding(t *testing.T) {
+	store := openTestStore(t, filepath.Join(t.TempDir(), "vectors.bin"), "v1")
+	addTestVectors(t, store, 0, 100)
+	snapshot := store.snapshot()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for n := range 200 {
+			for i := range 100 {
+				if snapshot.vector(keyOfText(fmt.Sprint(i))) == nil {
+					t.Errorf("%d 回目: %d 件目が読めない", n, i)
+					return
+				}
+			}
+		}
+	}()
+	for i := 100; i < 400; i++ {
+		addTestVectors(t, store, i, i+1)
+	}
+	<-done
+	if snapshot.count() != 100 || snapshot.has(keyOfText("100")) {
+		t.Errorf("後から足したものが見えている（%d 件）", snapshot.count())
+	}
+}
+
 func TestVectorStoreRecoversFromBrokenFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), vectorsFileName)
+	path := filepath.Join(t.TempDir(), vectorsFileNames[spaceText])
 	store := openTestStore(t, path, "v1")
 	addTestVectors(t, store, 0, 5)
 	content, err := os.ReadFile(path)
@@ -131,7 +158,7 @@ func TestVectorStoreRecoversFromBrokenFile(t *testing.T) {
 }
 
 func TestVectorStoreSweepsOnlyLongUnused(t *testing.T) {
-	path := filepath.Join(t.TempDir(), vectorsFileName)
+	path := filepath.Join(t.TempDir(), vectorsFileNames[spaceText])
 	store := openTestStore(t, path, "v1")
 	addTestVectors(t, store, 0, 4)
 	used := func(indexes ...int) map[textKey]struct{} {

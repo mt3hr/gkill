@@ -180,6 +180,20 @@ describe('gkill.iss', () => {
     expect(failure[2].startsWith('install_tools ')).toBe(true)
   })
 
+  test('install_tools --list が出す追加ツールには、どれも画面の文言がある（無いと、内部の名前がそのまま出る）', () => {
+    const code = codeSection(ISS)
+    const catalogGo = fs.readFileSync(path.join(ROOT, 'src/server/gkill/external_tools/catalog.go'), 'utf8')
+    const constants = catalogGo.match(/var PackageNames = \[\]string\{([^}]*)\}/)[1].split(',').map((name) => name.trim())
+    const names = constants.map((name) => catalogGo.match(new RegExp(`const ${name} = "([^"]+)"`))?.[1] ?? catalogGo.match(new RegExp(`${name}\\s*= "([^"]+)"`))[1])
+    expect(names).toContain('semantic_image')
+    const label = code.slice(code.indexOf('function ToolLabel('), code.indexOf('function ToolName('))
+    for (const name of names) {
+      expect(label).toMatch(new RegExp(`ID (=|<>) '${name}'`))
+    }
+    // all は画像のモデルを含まない（約 890 MB を、頼まれていないのに取らない）ので、全部外すときは名指しで足す
+    expect(code).toContain("RunInstallTools('all semantic_image', ' --remove', 'RemovingTool')")
+  })
+
   test('意味検索用のデータを毎日作るタスクは、モデルが入ったときだけ登録し、モデルを消す前に消す', () => {
     const code = codeSection(ISS)
     const autostartGo = fs.readFileSync(path.join(COMMON_DIR, 'autostart.go'), 'utf8')

@@ -43,6 +43,10 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	// 画面のパーサは空語を作らないが、MCP や API を直接呼び出すと届く。
 	// 呼び出し元の query は書き換えず、浅いコピーを以後の全処理で使う。
 	findQuery = findQuery.WithNormalizedWords()
+	if err := findQuery.ValidateResultOptions(); err != nil {
+		// 利用者へ理由を返すのは、言語の分かる呼び出し側（usecase.GetKyous・HandleGetKyousMCP）が先に行う
+		return nil, nil, fmt.Errorf("error at validate find query: %w", err)
+	}
 
 	// ReKyou/MiReKyouのターゲット解決を1検索の中で使い回すためのメモ。
 	// 委譲が入れ子になっていて、同じqueryでの解決が何度も走る。
@@ -346,14 +350,31 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish refilterOverriddenKyousForMi", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
 
-	// 意味検索は最後に掛ける。「近いほうから何件」で切るので、先に掛けると、後の絞り込み（タグ・非表示タグ・
-	// 地図など）で除外される記録が件数の枠を使ってしまう。
+	// 意味検索は最後に掛ける。「近いほうから何件」で切る指定（SemanticTopK）があるので、先に掛けると、
+	// 後の絞り込み（タグ・非表示タグ・地図など）で除外される記録が件数の枠を使ってしまう。
+	var semanticResult *semantic_search.Result
 	if findQuery.HasSemanticFilter() {
 		phaseTimer.Mark("post_filters")
-		findKyouContext.MatchKyousCurrent, err = semantic_search.Filter(ctx, userID, findKyouContext.Repositories, *findQuery.SemanticText, findKyouContext.MatchKyousCurrent)
+		semanticResult, err = SearchBySemantic(ctx, userID, device, gkillDAOManager, findKyouContext.Repositories, findQuery, func(yield func(*reps.Kyou) bool) {
+			for _, kyous := range findKyouContext.MatchKyousCurrent {
+				for i := range kyous {
+					if !yield(&kyous[i]) {
+						return
+					}
+				}
+			}
+		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("error at filter kyous by semantic text: %w", err)
+			return nil, nil, err
 		}
+		// 意味で選ぶのは記録であって時刻ではないので、打刻の開始と終了のように何行もある記録も1行にする。
+		selected := make(map[string][]reps.Kyou, len(semanticResult.Matches))
+		for id := range semanticResult.Matches {
+			if kyous := findKyouContext.MatchKyousCurrent[id]; len(kyous) != 0 {
+				selected[id] = []reps.Kyou{slices.MinFunc(kyous, compareSemanticRows)}
+			}
+		}
+		findKyouContext.MatchKyousCurrent = selected
 		phaseTimer.Mark("semantic")
 	}
 
@@ -376,6 +397,9 @@ func (f *FindFilter) FindKyous(ctx context.Context, userID string, device string
 		return nil, gkillErr, err
 	}
 	slog.Log(ctx, gkill_log.Trace, "finish sortResultKyous", "CurrentMatchKyous", findKyouContext.MatchKyousCurrent)
+	if sortType := findQuery.EffectiveSortType(); sortType != find.KyouSortRelatedTimeDesc {
+		SortKyous(findKyouContext.ResultKyous, sortType, semanticResult)
+	}
 	phaseTimer.Mark("sort")
 
 	// 検索語やタグ名は載せない（利用者の入力。件数だけ）
@@ -2115,30 +2139,8 @@ func sortResultKyousByKey(kyous []reps.Kyou) {
 		return strings.Compare(a.id, b.id)
 	})
 
-	// 巡回置換で本体を並べ替える。keys[i].index は「位置 i に来るべき元の位置」。
-	//
-	// **単純な swap ループにしてはいけない** ―― `swap(kyous[i], kyous[keys[i].index])` を
-	// 回す書き方は逆順列を適用してしまい、エラーも出ずに並びが変わる
-	// (sort_result_kyous_test.go の参照実装との比較で失敗する)。
-	// 巡回をたどって「次に来るべき要素」を持ってくる形にすると、
-	// 各要素はちょうど1回だけ動き、一時領域も1件ぶんで済む。
-	for i := range keys {
-		if keys[i].index == int32(i) {
-			continue
-		}
-		current := int32(i)
-		carried := kyous[i]
-		for {
-			next := keys[current].index
-			keys[current].index = current
-			if next == int32(i) {
-				kyous[current] = carried
-				break
-			}
-			kyous[current] = kyous[next]
-			current = next
-		}
-	}
+	// 本体は巡回置換で動かす。keys[i].index は「位置 i に来るべき元の位置」。
+	permuteKyous(kyous, func(i int32) *int32 { return &keys[i].index })
 }
 
 // dedupAdjacentResultKyous は並べ替え済み(RelatedTime秒降順・同着ID昇順)の結果から、

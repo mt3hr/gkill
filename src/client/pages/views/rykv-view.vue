@@ -47,7 +47,7 @@
         <!-- 編集系のダイアログ群。**中継ハンドラ一式は列から受け取る** ――
              保存した記録は再検索せず列へ挿入するので、ここの emit が
              列の中継ハンドラへ渡っていなければ「追加した記録が一覧に出ない」になる -->
-        <template v-slot:dialogs="{ crud_relay, all_columns_request_relay, querys, focused_column_index }">
+        <template v-slot:dialogs="{ crud_relay, all_columns_request_relay, rykv_dialog_relay, querys, focused_column_index }">
             <AddKCDialog :application_config="application_config" :gkill_api="gkill_api"
                 :highlight_targets="[]" :kyou="new Kyou()"
                 :enable_context_menu="true" :enable_dialog="true"
@@ -89,7 +89,7 @@
                 :highlight_targets="[]" :kyou="new Kyou()"
                 :app_content_height="app_content_height" :enable_context_menu="true"
                 :enable_dialog="true" :app_content_width="app_content_width"
-                v-on="{ ...crud_relay, ...all_columns_request_relay }"
+                v-on="{ ...crud_relay, ...all_columns_request_relay, ...rykv_dialog_relay }"
                 @saved_kyou_by_kftl="(last_added_request_time: Date) => emits('saved_kyou_by_kftl', last_added_request_time)"
                 ref="mkfl_dialog" />
             <UploadFileDialog :app_content_height="app_content_height"

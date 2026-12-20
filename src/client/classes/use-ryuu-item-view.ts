@@ -1,5 +1,11 @@
 import { computed, ref, type Ref } from 'vue'
 import type { Kyou } from '@/classes/datas/kyou'
+import { to_sorted_kyous } from '@/classes/kyou-sort'
+import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
+import { build_similar_kyous_query } from '@/classes/similar-kyous-query'
+import { is_similar_search_usable } from '@/classes/semantic-text-fallback'
+import { is_abort_error } from '@/classes/abort-error'
+import type { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { build_kyou_view_relay } from '@/classes/kyou-view-relay'
 import { refresh_kyou } from '@/classes/kyou-reload'
 import { build_dnote_predicate_from_json } from '@/classes/dnote/serialize/register-dictionary'
@@ -35,6 +41,17 @@ import {
     show_drop_indicator,
 } from '@/classes/drag-drop-indicator'
 
+/** 似た記録を探し始めるまでの待ち時間。一覧の記録を次々に選んでいるあいだは、探さずに済む */
+const similar_search_delay_ms = 400
+
+/** 似た記録を探すのを、前のものが終わってから始める。1つの画面にいくつ並べても、サーバで CPU を取り合わない */
+let similar_search_queue: Promise<unknown> = Promise.resolve()
+function run_similar_search_in_order<T>(search: () => Promise<T>): Promise<T> {
+    const result = similar_search_queue.then(search)
+    similar_search_queue = result.catch(() => undefined)
+    return result
+}
+
 export function useRyuuItemView(options: {
     props: RyuuItemViewProps,
     emits: RyuuItemViewEmits,
@@ -49,6 +66,8 @@ export function useRyuuItemView(options: {
     // ── State refs ──
     const match_kyou: Ref<Kyou | null> = ref(null)
     const is_no_data = ref(false)
+    // 直前に探した似た記録
+    let last_similar: { key: string, kyou: Kyou | null } | null = null
 
     // ── Constants ──
     const _enable_context_menu = props.enable_context_menu
@@ -119,9 +138,134 @@ export function useRyuuItemView(options: {
         e.stopPropagation()
     }
 
+    /** 「Titleが同じ」「タグが同じ」を、サーバへ渡す検索条件にする（読み込む記録を減らすため。判定は読み込んだ後にもう一度する） */
+    function apply_target_predicates_to_query(ryuu_predicate: DnotePredicate, find_kyou_query: FindKyouQuery): void {
+        // Titleが同じ であれば検索条件に入れる
+        if (ryuu_predicate && ryuu_predicate instanceof AndPredicate) {
+            ryuu_predicate.get_predicates().forEach((predicate: DnotePredicate) => {
+                if (predicate && predicate instanceof EqualTitleTargetKyouPredicate) {
+                    const get_title_func = (kyou: Kyou | null): string | null => {
+                        if (kyou === null) return null
+                        if (kyou.data_type.startsWith("kmemo")) return kyou.typed_kmemo ? kyou.typed_kmemo.content : null
+                        if (kyou.data_type.startsWith("kc")) return kyou.typed_kc ? kyou.typed_kc.title : null
+                        if (kyou.data_type.startsWith("urlog")) return kyou.typed_urlog ? kyou.typed_urlog.url : null
+                        if (kyou.data_type.startsWith("nlog")) return kyou.typed_nlog ? kyou.typed_nlog.title : null
+                        if (kyou.data_type.startsWith("timeis")) return kyou.typed_timeis ? kyou.typed_timeis.title : null
+                        // "mirekyou" は "mi" に前方一致するので、MiReKyou を先に判定すること。
+                        // MiReKyou は自身のタイトルを持たない(ターゲットの内容が実体)ため対象外にする
+                        if (kyou.data_type.startsWith("mirekyou")) return null
+                        if (kyou.data_type.startsWith("mi")) return kyou.typed_mi ? kyou.typed_mi.title : null
+                        if (kyou.data_type.startsWith("lantana")) return null
+                        if (kyou.data_type.startsWith("idf")) return kyou.typed_idf_kyou ? kyou.typed_idf_kyou.file_name : null
+                        if (kyou.data_type.startsWith("git")) return kyou.typed_git_commit_log ? kyou.typed_git_commit_log.commit_message : null
+                        if (kyou.data_type.startsWith("rekyou")) return null
+                        return null
+                    }
+                    const title = get_title_func(props.target_kyou)
+                    if (title && title !== "") {
+                        // 非nullの words / not_words 代入がキーワードグループ有効を表す
+                        find_kyou_query.words = [title]
+                        find_kyou_query.not_words = []
+                    }
+                }
+            })
+            if (ryuu_predicate && ryuu_predicate instanceof AndPredicate) {
+                ryuu_predicate.get_predicates().forEach((predicate: DnotePredicate) => {
+                    if (predicate && (predicate instanceof EqualTagsAndTargetKyouPredicate || predicate instanceof EqualTagsOrTargetKyouPredicate)) {
+                        find_kyou_query.tags_and = predicate instanceof EqualTagsAndTargetKyouPredicate
+                        // 非nullのtags代入がタグフィルタ有効を表す
+                        find_kyou_query.tags = props.target_kyou ? props.target_kyou.attached_tags.map(tag => tag.tag) : []
+                    }
+                })
+            }
+        }
+    }
+
+    /**
+     * 対象の記録にいちばん似た記録を1件出す。
+     *
+     * 対象は保存せず、表示している記録をそのつど使う。期間は絞らない（検索条件をカスタマイズしていれば、その期間で絞る）。
+     * 全部の記録から探すので時間がかかる。対象を次々に切り替えるあいだは探さず、探すのも1つずつにする。
+     */
+    async function load_similar_kyou(): Promise<void> {
+        const target_kyou = props.target_kyou
+        const related_kyou_query = model_value.value
+        // 待っているあいだに対象が変わると、親が新しいものに差し替える。途中で読み直さない
+        const abort_controller = props.abort_controller
+        if (!target_kyou || !related_kyou_query || !is_similar_search_usable(props.application_config)) {
+            is_no_data.value = true
+            return
+        }
+        const predicate = build_dnote_predicate_from_json(related_kyou_query.predicate.predicate_struct_to_json())
+        const has_predicate = !(predicate instanceof AndPredicate) || predicate.get_predicates().length !== 0
+
+        let query = build_similar_kyous_query(target_kyou.id, props.application_config)
+        if (related_kyou_query.find_kyou_query) {
+            query = related_kyou_query.find_kyou_query.clone()
+            query.parse_words_and_not_words()
+            query.apply_rep_summary_to_detaul(props.application_config)
+            query.semantic_text = null
+            query.similar_kyou_id = target_kyou.id
+            query.sort_type = KyouSortType.semantic_score
+        }
+        apply_target_predicates_to_query(predicate, query)
+        // 抽出条件があるときは、合う記録が何件目にあるか分からないので、件数では絞らない
+        query.semantic_top_k = has_predicate ? null : 1
+
+        // 同じ対象を表示し直しただけなら、探し直さない
+        const key = JSON.stringify([query, target_kyou.update_time])
+        if (last_similar?.key === key) {
+            match_kyou.value = last_similar.kyou
+            is_no_data.value = last_similar.kyou === null
+            return
+        }
+
+        try {
+            await new Promise<void>(resolve => setTimeout(resolve, similar_search_delay_ms))
+            const res = await run_similar_search_in_order(async () => {
+                if (abort_controller.signal.aborted) {
+                    return undefined
+                }
+                const req = new GetKyousRequest()
+                req.abort_controller = abort_controller
+                req.query = query
+                await props.gkill_api.delete_updated_gkill_caches()
+                return props.gkill_api.get_kyous(req)
+            })
+            if (!res) {
+                return
+            }
+            if (res.errors && res.errors.length !== 0) {
+                emits('received_errors', res.errors)
+                is_no_data.value = true
+                return
+            }
+            // 近い順に読み、条件に合う1件目で止める。合う記録が無いと全部読むので、ほかの項目が探すのは待たせない
+            const loaded = await load_kyous(abort_controller, res.kyous, false, true, predicate, target_kyou, 1)
+            const last_kyou = loaded[loaded.length - 1]
+            const kyou = last_kyou && await predicate.is_match(last_kyou, target_kyou) ? last_kyou : null
+            await kyou?.load_all()
+            if (abort_controller.signal.aborted) {
+                return
+            }
+            last_similar = { key: key, kyou: kyou }
+            match_kyou.value = kyou
+            is_no_data.value = kyou === null
+        } catch (error) {
+            if (!is_abort_error(error)) {
+                throw error
+            }
+        }
+    }
+
     async function load_related_kyou(): Promise<void> {
         match_kyou.value = null
         is_no_data.value = false
+
+        if (model_value.value!.related_time_match_type === RelatedTimeMatchType.similar_to_target) {
+            await load_similar_kyou()
+            return
+        }
 
         let related_time = new Date(Date.now())
         if (props.target_kyou) {
@@ -164,45 +308,7 @@ export function useRyuuItemView(options: {
             }
         }
 
-        // Titleが同じ であれば検索条件に入れる
-        if (ryuu_predicate && ryuu_predicate instanceof AndPredicate) {
-            ryuu_predicate.get_predicates().forEach((predicate: DnotePredicate) => {
-                if (predicate && predicate instanceof EqualTitleTargetKyouPredicate) {
-                    const get_title_func = (kyou: Kyou | null): string | null => {
-                        if (kyou === null) return null
-                        if (kyou.data_type.startsWith("kmemo")) return kyou.typed_kmemo ? kyou.typed_kmemo.content : null
-                        if (kyou.data_type.startsWith("kc")) return kyou.typed_kc ? kyou.typed_kc.title : null
-                        if (kyou.data_type.startsWith("urlog")) return kyou.typed_urlog ? kyou.typed_urlog.url : null
-                        if (kyou.data_type.startsWith("nlog")) return kyou.typed_nlog ? kyou.typed_nlog.title : null
-                        if (kyou.data_type.startsWith("timeis")) return kyou.typed_timeis ? kyou.typed_timeis.title : null
-                        // "mirekyou" は "mi" に前方一致するので、MiReKyou を先に判定すること。
-                        // MiReKyou は自身のタイトルを持たない(中身はターゲットの内容)ため対象外にする
-                        if (kyou.data_type.startsWith("mirekyou")) return null
-                        if (kyou.data_type.startsWith("mi")) return kyou.typed_mi ? kyou.typed_mi.title : null
-                        if (kyou.data_type.startsWith("lantana")) return null
-                        if (kyou.data_type.startsWith("idf")) return kyou.typed_idf_kyou ? kyou.typed_idf_kyou.file_name : null
-                        if (kyou.data_type.startsWith("git")) return kyou.typed_git_commit_log ? kyou.typed_git_commit_log.commit_message : null
-                        if (kyou.data_type.startsWith("rekyou")) return null
-                        return null
-                    }
-                    const title = get_title_func(props.target_kyou)
-                    if (title && title !== "") {
-                        // 非nullの words / not_words 代入がキーワードグループ有効を表す
-                        find_kyou_query.words = [title]
-                        find_kyou_query.not_words = []
-                    }
-                }
-            })
-            if (ryuu_predicate && ryuu_predicate instanceof AndPredicate) {
-                ryuu_predicate.get_predicates().forEach((predicate: DnotePredicate) => {
-                    if (predicate && (predicate instanceof EqualTagsAndTargetKyouPredicate || predicate instanceof EqualTagsOrTargetKyouPredicate)) {
-                        find_kyou_query.tags_and = predicate instanceof EqualTagsAndTargetKyouPredicate
-                        // 非nullのtags代入がタグフィルタ有効を表す
-                        find_kyou_query.tags = props.target_kyou ? props.target_kyou.attached_tags.map(tag => tag.tag) : []
-                    }
-                })
-            }
-        }
+        apply_target_predicates_to_query(ryuu_predicate, find_kyou_query)
 
         // 検索条件カスタマイズOFF（find_kyou_query === null）かつ親からKyou配列が渡されている場合は、
         // KyouListViewが取得済みの検索結果を再利用してサーバ検索（get_kyous）を省略する。
@@ -232,6 +338,8 @@ export function useRyuuItemView(options: {
             }
             source_kyous = res.kyous
         }
+        // 下の「直前・直後の1件」は関連日時の新しい順が前提。列や保存した条件は、別の順に並べていることがある
+        source_kyous = to_sorted_kyous(source_kyous, KyouSortType.related_time_desc)
 
         const trimed_kyous_map = new Map<string, Kyou>()
         for (let i = 0; i < source_kyous.length; i++) {
@@ -346,6 +454,7 @@ export function useRyuuItemView(options: {
         'requested_reload_kyou': (kyou: Kyou) => { refresh_match_kyou(kyou); emits('requested_reload_kyou', kyou) },
         'updated_kyou': (kyou: Kyou) => { refresh_match_kyou(kyou); emits('updated_kyou', kyou) },
         'deleted_kyou': (kyou: Kyou) => {
+            last_similar = null
             if (match_kyou.value?.id === kyou.id) {
                 match_kyou.value = null
                 is_no_data.value = true
@@ -363,6 +472,7 @@ export function useRyuuItemView(options: {
             return
         }
         match_kyou.value = refreshed
+        last_similar = null
     }
 
     const contextMenuRelayHandlers = {

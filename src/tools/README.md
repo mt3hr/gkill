@@ -164,7 +164,7 @@ npm run dev -- --api=19999 --port 5180
 
 | セクション | ソース | 内容 |
 |---|---|---|
-| Go Modules | `src/server` + `src/plugins` 配下の全 go.mod（13モジュール自動発見） | 推移依存含む本文全文。`path@version` でモジュール横断の重複排除。リポジトリ内 replace（自プロジェクト）は除外 |
+| Go Modules | `src/server` + `src/plugins` 配下の全 go.mod（13モジュール自動発見） | 推移依存含む本文全文。`path@version` でモジュール横断の重複排除。リポジトリ内 replace（自プロジェクト）は除外。モジュールの中に入っている別のソフト（go-pdfium の PDFium）は、LICENSE に書かれていないので `EMBEDDED_IN_GO_MODULES` に手動で足す |
 | Node.js Modules | ルート `package-lock.json` (v3) | ルート package.json の dependencies から到達可能な本番依存のみ（devDependencies はビルドツールチェーンであり配布物に含まれないため対象外）。本文全文 |
 | Android (Gradle) | `src/android` の `releaseRuntimeClasspath` | 推移依存のライセンス名+URL（POM から抽出、無ければ親 POM を追跡）。テスト専用依存は配布物に入らないため対象外 |
 | Wear OS (Gradle) | `src/wear_os` の phone_companion + watch_app（同上） | 同上（2プロジェクトを GAV で重複排除して統合） |

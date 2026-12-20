@@ -94,6 +94,8 @@ func newRecordText(id string, relatedTime time.Time, text string, isDeleted bool
 const (
 	kindReKyou   = "rekyou"
 	kindMiReKyou = "mirekyou"
+	// kindFile はファイルの記録（中身は files.go が扱う）
+	kindFile = "idf"
 )
 
 // kindOfProjection は検索結果での data_type 名（mi_create / timeis_start など）→ 記録の種類。

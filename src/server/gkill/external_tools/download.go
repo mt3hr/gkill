@@ -1,7 +1,9 @@
 package external_tools
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -238,6 +240,10 @@ func extractFile(entry *zip.File, destPath string, perm fs.FileMode) (err error)
 	}
 	defer func() { err = errors.Join(err, source.Close()) }()
 
+	return writeExtracted(source, destPath, perm)
+}
+
+func writeExtracted(source io.Reader, destPath string, perm fs.FileMode) (err error) {
 	dest, err := os.OpenFile(destPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
 	if err != nil {
 		return err
@@ -252,4 +258,99 @@ func extractFile(entry *zip.File, destPath string, perm fs.FileMode) (err error)
 		return fmt.Errorf("larger than %d bytes", int64(maxExtractedFileBytes))
 	}
 	return nil
+}
+
+// extractFolder は、zip か tar.gz の中のフォルダー1つから、名前が合うファイルを destDir へ取り出す。
+// 区切りを含まない名前だけを置くので、中身で置き場所の外へは書けない。
+func extractFolder(archivePath string, folder *archiveFolder, destDir string) error {
+	names := map[string]struct{}{}
+	wantedName := func(entry string) (string, bool) {
+		name := entry
+		if folder.Path != "" {
+			var isInFolder bool
+			if name, isInFolder = strings.CutPrefix(entry, folder.Path+"/"); !isInFolder {
+				return "", false
+			}
+		}
+		return name, isPlainFileName(name) && folder.Wanted.MatchString(name)
+	}
+	perm := func(name string) fs.FileMode {
+		if name == folder.ToolFile {
+			return 0o755
+		}
+		return 0o644
+	}
+	extractAll := extractFolderOfZip
+	if folder.IsTar {
+		extractAll = extractFolderOfTar
+	}
+	if err := extractAll(archivePath, destDir, wantedName, perm, names); err != nil {
+		return err
+	}
+	if _, exists := names[folder.ToolFile]; !exists {
+		return fmt.Errorf(cli_lang.Text("配布物の中に %s がありません", "%s is not in the downloaded archive"), folder.ToolFile)
+	}
+	return nil
+}
+
+func extractFolderOfZip(archivePath string, destDir string, wantedName func(string) (string, bool), perm func(string) fs.FileMode, names map[string]struct{}) (err error) {
+	reader, err := zip.OpenReader(archivePath)
+	if err != nil {
+		return fmt.Errorf("error at open zip %s: %w", archivePath, err)
+	}
+	defer func() { err = errors.Join(err, reader.Close()) }()
+	for _, entry := range reader.File {
+		name, isWanted := wantedName(entry.Name)
+		if !isWanted {
+			continue
+		}
+		if err := extractFile(entry, filepath.Join(destDir, name), perm(name)); err != nil {
+			return fmt.Errorf("error at extract %s: %w", entry.Name, err)
+		}
+		names[name] = struct{}{}
+	}
+	return nil
+}
+
+func extractFolderOfTar(archivePath string, destDir string, wantedName func(string) (string, bool), perm func(string) fs.FileMode, names map[string]struct{}) (err error) {
+	file, err := os.Open(archivePath)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, file.Close()) }()
+	unzipped, err := gzip.NewReader(file)
+	if err != nil {
+		return fmt.Errorf("error at open tar.gz %s: %w", archivePath, err)
+	}
+	reader := tar.NewReader(unzipped)
+	for {
+		entry, err := reader.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("error at read tar.gz %s: %w", archivePath, err)
+		}
+		name, isWanted := wantedName(entry.Name)
+		if !isWanted {
+			continue
+		}
+		destPath := filepath.Join(destDir, name)
+		switch entry.Typeflag {
+		case tar.TypeReg:
+			err = writeExtracted(reader, destPath, perm(name))
+		case tar.TypeSymlink:
+			// 共有ライブラリの別名（libllama.so.1 → libllama.so.1.2.0）。同じフォルダーの中を指すものだけを作る
+			if !isPlainFileName(entry.Linkname) {
+				return fmt.Errorf("unexpected link in tar.gz: %s -> %s", entry.Name, entry.Linkname)
+			}
+			err = os.Symlink(entry.Linkname, destPath)
+		default:
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("error at extract %s: %w", entry.Name, err)
+		}
+		names[name] = struct{}{}
+	}
 }

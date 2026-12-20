@@ -48,6 +48,9 @@ type GetKyousMCPRequest struct {
 	// デフォルト false。タグ4つで約500字が tags[] と二重に毎件並び、読むだけの呼び出しでは注釈 ID の
 	// 使い道がほぼ無い（実利用報告）。注釈を直す・消すときだけ true にする（ADR-0629）。
 	IncludeAttachedIDs bool `json:"include_attached_ids"`
+	// IncludeEntryCursors は entry_cursors（1件ごとの「ここまで返した」カーソル）を載せる。
+	// MCP が、プラグインの本文を足してページがあふれたときに、途中で切り直すのに使う
+	IncludeEntryCursors bool `json:"include_entry_cursors"`
 }
 
 func (r *GetKyousMCPRequest) ShouldIncludeTimeIs() bool {

@@ -50,7 +50,7 @@ func TestBuildAutostartTaskXML(t *testing.T) {
 }
 
 // TestSemanticCacheTaskDefinition は、毎日のタスクの要点を固定する。電池では動かさない・PC が動いていなかった日の分を
-// 後で動かす・登録した直後に動き出さない（最初の日時が先にある）・サーバと別のログに書く（--background_job）。
+// 後で動かす・時間で区切らない・登録した直後に動き出さない（最初の日時が先にある）・サーバと別のログに書く（--background_job）。
 func TestSemanticCacheTaskDefinition(t *testing.T) {
 	for now, want := range map[time.Time]string{
 		time.Date(2026, 1, 31, 2, 59, 0, 0, time.Local): "2026-01-31T03:00:00",
@@ -67,19 +67,14 @@ func TestSemanticCacheTaskDefinition(t *testing.T) {
 			"<DisallowStartIfOnBatteries>true</DisallowStartIfOnBatteries>",
 			"<StopIfGoingOnBatteries>true</StopIfGoingOnBatteries>",
 			"<StartWhenAvailable>true</StartWhenAvailable>",
-			"<ExecutionTimeLimit>PT3H</ExecutionTimeLimit>",
-			"<Arguments>--background_job semantic_cache generate_semantic_cache all --max_minutes 120 --address 127.0.0.1:19997</Arguments>",
+			"<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>",
+			"<Arguments>--background_job semantic_cache generate_semantic_cache all --address 127.0.0.1:19997</Arguments>",
 		} {
 			if !strings.Contains(xmlText, want) {
 				t.Errorf("%s: タスクの XML に %s が無い:\n%s", now, want, xmlText)
 			}
 		}
 	}
-	// タスクに書く引数を、コマンドが実際に受け取れる
-	if err := GenerateSemanticCacheCmd.Flags().Lookup("max_minutes").Value.Set(semanticCacheTaskMaxMinutes); err != nil {
-		t.Error(err)
-	}
-	semanticCacheMaxMinutes = 0
 }
 
 func TestIsSemanticCacheCommandLine(t *testing.T) {

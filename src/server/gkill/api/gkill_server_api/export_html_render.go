@@ -43,6 +43,8 @@ const (
 type exportedColumn struct {
 	Query   json.RawMessage `json:"query"`
 	KyouIDs []string        `json:"kyou_ids"`
+	// SemanticScores は記録の ID → 検索文との近さ（意味検索の列だけ）。出力先で近い順に並べ替えるために使う
+	SemanticScores map[string]float64 `json:"semantic_scores,omitempty"`
 }
 
 // exportedMediaEntry の Kind が "dropped" のとき、Src は空で中身は入っていない。

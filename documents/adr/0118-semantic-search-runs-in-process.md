@@ -4,7 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Date | 2026-12-16 |
-| Sources | [ADR-0106](0106-find-query-null-semantics.md) / [ADR-0113](0113-word-filter-columns-and-id-prefix.md) / [ADR-1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md) / [ADR-1007](1007-daily-task-prepares-semantic-cache.md) / `.claude/skills/gkill-find-query/SKILL.md` / `.claude/skills/gkill-go-backend/SKILL.md` / `.claude/skills/gkill-cli-ops/SKILL.md` / `.claude/skills/gkill-client-columns/SKILL.md` / `.claude/skills/gkill-mcp/SKILL.md` |
+| Sources | [ADR-0106](0106-find-query-null-semantics.md) / [ADR-0113](0113-word-filter-columns-and-id-prefix.md) / [ADR-0120](0120-semantic-search-threshold-and-visibility.md) / [ADR-0121](0121-kyou-sort-type-in-find-query.md) / [ADR-1006](1006-install-tools-puts-ffmpeg-under-gkill-home.md) / [ADR-1007](1007-daily-task-prepares-semantic-cache.md) / `.claude/skills/gkill-find-query/SKILL.md` / `.claude/skills/gkill-go-backend/SKILL.md` / `.claude/skills/gkill-cli-ops/SKILL.md` / `.claude/skills/gkill-client-columns/SKILL.md` / `.claude/skills/gkill-mcp/SKILL.md` |
 | Supersedes | なし |
 | Superseded-by | なし |
 | Anchors | `src/server/gkill/semantic/`（文 → ベクトル）/ `src/server/gkill/api/semantic_search/`（絞り込み・作成・保存）/ `src/server/gkill/api/find_filter.go`（差し込む場所）/ `src/server/gkill/main/common/generate_semantic_cache.go`（作成コマンド）/ `src/server/gkill/external_tools/semantic_model.go`（モデルを探す）/ `src/client/classes/use-keyword-query.ts`（And / Or / 意味） |
@@ -46,9 +46,8 @@
 ### 検索条件は `semantic_text`（null = 使わない）
 
 - 期間・タグ・非表示タグ・場所・rep・Mi の条件で残った記録を、**最後に**近い順で絞る（`find_filter.go`）。ほかの条件は今までどおり適用される
-- 残すのは**違う文で数えて 30 件**。同じ文の記録は新しいほうから 5 件まで
-- **並びは日時順のまま。** 近い順には並べない。列への記録の追加と、日付でのスクロールが、日時順を前提にしている
-- 近さの値の下限は設けない。関係の薄い記録しか無くても、いちばん近いものが出る
+- 残すのは、近さが下限以上の記録の全部（[ADR-0120](0120-semantic-search-threshold-and-visibility.md)。2026-12-19 までは、違う文で数えて 30 件・同じ文の記録は 5 件までで、下限は無かった）
+- 並びは、選ばなければ日時順。近い順にもできる（[ADR-0121](0121-kyou-sort-type-in-find-query.md)）
 - 検索条件を中で使い回す処理では外す（Mi の代表の選び直し・付随記録・KFTL の終了・プラグインへ渡すもの）。タイトルの一致で探す処理に「近いもの」が混ざると、違う記録を終わらせるため
 - **`add_tag` のルールと共有ページでは拒否する。** あいまいな結果で、タグが付いたり公開されたりするのを防ぐ
 - モデルが無い・読めないときは、検索を失敗にせず 0 件と警告を返す。まだ作っていない文のある記録の数は `semantic_pending_count` で返し、画面はキーワード欄の下に小さく出す
@@ -57,8 +56,8 @@
 
 - キーワード欄を And / Or / 意味 の3択にする。出すのは記録の一覧とタスクのサイドバー、保存する検索条件の編集だけ。集計・関連情報・実行中の打刻には出さない
 - モデルが無い環境では「意味」を出さない。モデルを外した後に残った「意味」の条件（開いていた列・保存した検索条件）は、同じ文のワード検索（And / Or）に読み替える（`src/client/classes/semantic-text-fallback.ts`）。HTML 出力の列だけは読み替えない。埋め込んだ条件と食い違うと、埋め込んだ記録を条件で絞り直して一覧が欠ける
-- 「意味」の列には、画面で追加した記録をその場で追加しない（近い 30 件に入るかは、画面だけでは分からない）
-- MCP の `gkill_get_kyous` にも `semantic_text` を足す。続きを取るときは `cursor` を期間に変えない。変えると、続きの頁で「古い側だけの近い 30 件」を選び直してしまう
+- 「意味」の列には、画面で追加した記録をその場で追加しない（近さはサーバでしか計算できない）
+- MCP の `gkill_get_kyous` にも `semantic_text` を足す。続きを取るときは `cursor` を期間に変えない。変えると、件数を指定した検索の続きのページで、「古い側だけの近い何件か」を選び直してしまう
 
 ## Rejected alternatives
 
@@ -82,11 +81,7 @@
 
 - **SQLite に入れる** — 検索のたびに全部のベクトルと比べるので、1回の読み込みで配列になるほうが速い。書くのも末尾に足すだけ。開きっぱなしにすると、`clear_cache` が別のプロセスから消せない
 
-- **近い記録を探す索引（HNSW など）を使う** — 数万件なら、全部と比べても検索文の計算より短い。索引は「上位 30 件を取ってから期間で絞る」形になりやすく、期間を絞ると0件になる
-
-- **近さの値に下限を設けて、関係の薄いものを出さない** — 値の散らばりは検索文によって違う。当たりを残せる1つの下限は見つからなかった
-
-- **上位 100 件を残す** — 計画ではこうしていた。目当ての記録が 31 位より後ろにあることは少なく、日時順に並べると、関係の薄い記録に埋もれて見つけにくくなる
+- **近い記録を探す索引（HNSW など）を使う** — 数万件なら、全部と比べても検索文の計算より短い。索引は「近い何件かを取ってから期間で絞る」形になりやすく、期間を絞ると0件になる
 
 - **「意味」の列が残っている間は、モデルが無くても「意味」を出しておく** — 最初の形。外せるようにするためだったが、使えないものが選ばれて見える。隠すだけにすると、外しようのない0件の列が残る
 
@@ -96,14 +91,10 @@
 
 - **並べ直し専用のモデルを足す・言葉の一致を足す・タグを文に添える** — どれも試作で上位 10 件の割合を上げなかった。並べ直しは検索の時間も数倍にする
 
-- **近い順に並べる** — 探すだけなら見やすい。ただし列への記録の追加・日付でのスクロール・複数の列の日時合わせが全部日時順を前提にしていて、「意味」の列だけの例外が増える
-
 ## Consequences
 
 **必ず見つかるわけではない。** 試作では、その記録の言葉を避けて作った質問で、目当ての記録が上位 10 件に入ったのは約7割だった（目安にしていた8割には届かず、利用者が受け入れて進めた）。
 外れやすいのは、短い固有名詞だけの記録と、作品名・製品名の知識が要る質問。言葉を覚えているならワード検索のほうが確実。
-
-**30 件は、ほかの条件で絞った後の 30 件。** 期間を狭めると、広い期間では出なかった記録が出てくる。MCP の `num_min` や `create_apps` などは、30 件を選んだ**後**に掛かるので、その分だけ減る（`data_types` は、ほかの種類のリポジトリを先に外すので、指定した種類の中の 30 件になる）。
 
 **「意味」の列では、追加した記録がすぐには出ない。** 検索し直しても、その記録の文のデータを作るまでは「未作成」に数えられる。
 
@@ -128,7 +119,7 @@
 
 - `src/server/gkill/semantic/model_test.go` — 分割と計算が PyTorch と一致すること、破損した重みのファイルを受け付けないこと
 - `src/server/gkill/api/semantic_search/vector_store_test.go` — 書いて読み直せること、バージョンが違うもの・途中で切れたもの・別のプロセスが消したものの扱い、使われなくなったベクトルの後始末
-- `src/server/gkill/api/gkill_server_api/semantic_search_test.go` — 期間・タグ・付随テキスト・リポストとの組み合わせ、上位 30 件と同じ文 5 件、未作成の件数、モデルが無いときの警告、共有での拒否
+- `src/server/gkill/api/gkill_server_api/semantic_search_test.go` — 期間・タグ・付随テキスト・リポストとの組み合わせ、近さの下限、未作成の件数、モデルが無いときの警告、共有での拒否
 - `src/server/gkill/main/common/generate_semantic_cache_test.go` — 続きから作ること、時間切れ・中止・失敗でもそこまでの分を送ること
 - `src/client/__tests__/unit/composables/query-composables.test.ts` — And / Or / 意味 の切り替えと、モデルが無いときの読み替え（列は `rykv-view-initial-load.test.ts`・`mi-view-initial-load.test.ts`、保存した条件は `rykv-sidebar-saved-query-apply.test.ts`・`mi-sidebar-saved-query-apply.test.ts`）
 - `src/client/__tests__/e2e/semantic-search.spec.ts` — 作る前 → 作成コマンド → 検索の通し、モデルが無い環境では出さないこと

@@ -54,6 +54,13 @@ func (uc *UsecaseContext) GetKyouHistories(ctx context.Context, repositories *re
 // 第2戻り値は致命的ではない警告メッセージ(プラグイン検索の失敗など)で、
 // 検索自体は成功として結果と一緒に返す。
 func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeName string, query *find.FindQuery) ([]reps.Kyou, []*message.GkillMessage, []*message.GkillError, error) {
+	if err := query.ValidateResultOptions(); err != nil {
+		return nil, nil, []*message.GkillError{{
+			ErrorCode:    message.InvalidKyouResultOptionsError,
+			ErrorMessage: api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "INVALID_KYOU_RESULT_OPTIONS_MESSAGE"}) + " (" + err.Error() + ")",
+			Cause:        err,
+		}}, nil
+	}
 	query.OnlyLatestData = true
 
 	// プラグイン検索の失敗は警告として回収する。
@@ -111,7 +118,7 @@ func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeNa
 		})
 	}
 
-	if semantic_search.ReportOf(ctx).IsUnavailable {
+	if result := semantic_search.ReportOf(ctx); result != nil && result.Status == semantic_search.StatusModelUnavailable {
 		warningMessages = append(warningMessages, &message.GkillMessage{
 			MessageCode: message.FindKyousSemanticUnavailableWarningMessage,
 			Level:       message.MessageLevelWarning,
@@ -119,5 +126,43 @@ func (uc *UsecaseContext) GetKyous(ctx context.Context, userID, device, localeNa
 		})
 	}
 
+	if result := semantic_search.ReportOf(ctx); result != nil && result.Status == semantic_search.StatusDisabled {
+		warningMessages = append(warningMessages, &message.GkillMessage{
+			MessageCode: message.FindKyousSemanticDisabledWarningMessage,
+			Level:       message.MessageLevelWarning,
+			Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: "SEMANTIC_SEARCH_DISABLED_MESSAGE"}),
+		})
+	}
+
+	if result := semantic_search.ReportOf(ctx); result != nil {
+		if warning := similarKyouWarning(result, localeName); warning != nil {
+			warningMessages = append(warningMessages, warning)
+		}
+	}
+
 	return kyous, warningMessages, nil, nil
+}
+
+// similarKyouWarning は、似た記録を探す元の記録が使えず、探せなかったことの警告を返す。探せたときは nil。
+// 0件だけを返すと「似た記録が無い」と区別が付かない。
+func similarKyouWarning(result *semantic_search.Result, localeName string) *message.GkillMessage {
+	code, id := "", ""
+	switch result.Status {
+	case semantic_search.StatusSimilarKyouNotFound:
+		if *result.Options.SimilarKyouID == "" {
+			return nil // 「類似」を選んで、まだ何も書いていない
+		}
+		code, id = message.FindKyousSimilarKyouNotFoundWarningMessage, "FIND_KYOUS_SIMILAR_KYOU_NOT_FOUND_MESSAGE"
+	case semantic_search.StatusSimilarKyouNotIndexed:
+		code, id = message.FindKyousSimilarKyouNotIndexedWarningMessage, "FIND_KYOUS_SIMILAR_KYOU_NOT_INDEXED_MESSAGE"
+	case semantic_search.StatusSimilarKyouNotSearchable:
+		code, id = message.FindKyousSimilarKyouNotSearchableWarningMessage, "FIND_KYOUS_SIMILAR_KYOU_NOT_SEARCHABLE_MESSAGE"
+	default:
+		return nil
+	}
+	return &message.GkillMessage{
+		MessageCode: code,
+		Level:       message.MessageLevelWarning,
+		Message:     api.GetLocalizer(localeName).MustLocalizeMessage(&i18n.Message{ID: id}),
+	}
 }

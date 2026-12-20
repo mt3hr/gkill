@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/kyou_cursor"
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
@@ -131,6 +132,9 @@ func dispatchReadToolCall(ctx *CallContext, name string, args any) (*jsonobj.Obj
 	case "gkill_get_kyou_history":
 		return handleGetKyouHistory(ctx, args)
 
+	case "gkill_get_related_kyous":
+		return handleGetRelatedKyous(ctx, args)
+
 	case "gkill_get_skill_list":
 		return handleGetSkillList(ctx, args)
 
@@ -148,7 +152,7 @@ func handleGetKyous(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	boolOrFalse := func(key string) bool {
 		return jsTruthy(normalized.Value(key))
 	}
-	response, err := ctx.callApi("/api/get_kyous_mcp", jsonobj.Obj(
+	body := jsonobj.Obj(
 		"query", normalized.Value("query"),
 		"locale_name", normalized.Value("locale_name"),
 		"limit", normalized.Value("limit"),
@@ -167,7 +171,12 @@ func handleGetKyous(ctx *CallContext, args any) (*jsonobj.Object, error) {
 		"include_file_size", boolOrFalse("include_file_size"),
 		// tag_entities / text_entities は頼まれたときだけ組ませる（ADR-0629）
 		"include_attached_ids", boolOrFalse("include_attached_ids"),
-	))
+	)
+	query, _ := normalized.Object("query")
+	if boolOrFalse("include_plugin_content") && needsEntryCursors(query) {
+		body.Set("include_entry_cursors", true)
+	}
+	response, err := ctx.callApi("/api/get_kyous_mcp", body)
 	if err != nil {
 		return nil, err
 	}
@@ -186,6 +195,10 @@ func handleGetKyous(ctx *CallContext, args any) (*jsonobj.Object, error) {
 	payload.Set("has_more", jsTruthy(response.Value("has_more")))
 	if jsTruthy(response.Value("next_cursor")) {
 		payload.Set("next_cursor", response.Value("next_cursor"))
+	}
+	// 意味検索の様子（0件の理由・使ったしきい値・件数）。query.semantic_text があるときだけ返ってくる
+	if semanticSearch, ok := response.Object("semantic_search"); ok && semanticSearch != nil {
+		payload.Set("semantic_search", semanticSearch)
 	}
 	if buckets, ok := jsonobj.AsArray(response.Value("buckets")); ok {
 		payload.Set("buckets", buckets)
@@ -213,13 +226,25 @@ func handleGetKyous(ctx *CallContext, args any) (*jsonobj.Object, error) {
 		payload.Set("plugin_content", inlineStatsObject(stats))
 		// 本文を足した後の実サイズで max_size_mb を守り直す（ADR-0624）
 		maxSizeMb, _ := normalized.Float("max_size_mb")
-		EnforceKyousSizeBudget(payload, maxSizeMb)
+		if cursors, ok := jsonobj.AsArray(response.Value("entry_cursors")); ok {
+			payload.SetMeta(entryCursorsMark, cursors)
+		}
+		EnforceKyousSizeBudget(payload, maxSizeMb, query)
 	}
 	if jsTruthy(normalized.Value("include_file_urls")) {
 		// HTTP のときだけ BuildToolResult が公開 URL を発行するフラグ（JSON には出ない。ADR-0630）
 		payload.SetMeta(MintFileLinksMark, true)
 	}
 	return payload, nil
+}
+
+// entryCursorsMark は、本体が作った1件ごとのカーソルを payload に持たせるときの名前（JSON には出ない）。
+const entryCursorsMark = "entry_cursors"
+
+// needsEntryCursors は、ページを切り直すときのカーソルを、この MCP では作れない検索か。
+// 対象を組み合わせた順位は応答の値だけでは決まらないので、本体に作ってもらう。
+func needsEntryCursors(query *jsonobj.Object) bool {
+	return query != nil && (query.Has("semantic_text") || query.Has("similar_kyou_id"))
 }
 
 // nullish は `value ?? fallback`。
@@ -826,6 +851,8 @@ func summarizeReadToolPayloadBody(name string, payload *jsonobj.Object) (string,
 			more = " (more available: pass offset:" + jsString(payload.Value("next_offset")) + ")"
 		}
 		return "Returned " + shown + " of " + total + " versions" + offset + more + deleted + ".", true
+	case "gkill_get_related_kyous":
+		return summarizeRelatedKyous(payload), true
 	case "gkill_get_rep_infos":
 		// fields で rep_infos を外した呼び出しに「Fetched 0 repositories」と言わない。
 		parts := []string{}
@@ -1166,7 +1193,8 @@ func CapAppConfigSize(projected *jsonobj.Object, maxSizeMb float64) *jsonobj.Obj
 
 // EnforceKyousSizeBudget は include_plugin_content で本文を足した後の kyous[] を max_size_mb に収め直す（ADR-0624）。
 // 規則は Go 本体と同じ: 2件目以降は足す前に判定、先頭1件は超えても返して警告。押し出した分は次頁へ。
-func EnforceKyousSizeBudget(payload *jsonobj.Object, maxSizeMb float64) {
+// query は送った検索条件（並び順でカーソルの形が変わる）。
+func EnforceKyousSizeBudget(payload *jsonobj.Object, maxSizeMb float64, query *jsonobj.Object) {
 	if payload == nil {
 		return
 	}
@@ -1203,7 +1231,12 @@ func EnforceKyousSizeBudget(payload *jsonobj.Object, maxSizeMb float64) {
 		remaining, _ := jsonobj.ToFloat(nullish(payload.Value("remaining_count"), int64(0)))
 		payload.Set("remaining_count", int64(remaining)+int64(heldBack))
 		payload.Set("has_more", true)
-		payload.Set("next_cursor", jsString(last.Value("related_time"))+"::"+jsString(last.Value("id")))
+		nextCursor := cursorAfterKyou(last, payload, query)
+		mark, _ := payload.Meta(entryCursorsMark)
+		if cursors, ok := jsonobj.AsArray(mark); ok && len(cursors) == len(kyous) {
+			nextCursor = jsString(cursors[len(kept)-1])
+		}
+		payload.Set("next_cursor", nextCursor)
 		warnings = append(warnings,
 			"plugin content pushed the page over max_size_mb ("+itoa(maxBytes)+" bytes): "+itoa(heldBack)+" of "+itoa(len(kept)+heldBack)+" entries were held back and will be returned on the next cursor page (next_cursor is set)")
 		if previous, ok := payload.Object("plugin_content"); ok && previous != nil {
@@ -1213,6 +1246,43 @@ func EnforceKyousSizeBudget(payload *jsonobj.Object, maxSizeMb float64) {
 	if len(warnings) > 0 {
 		payload.Set("warnings", warnings)
 	}
+}
+
+// cursorAfterKyou は last まで返したことを表すカーソルを作る。Go 本体（handle_get_kyous_mcp.go）が作るものと同じ値になる。
+func cursorAfterKyou(last *jsonobj.Object, payload *jsonobj.Object, query *jsonobj.Object) string {
+	sortType := DefaultKyouSortType
+	if query != nil && query.Defined("sort_type") {
+		sortType = jsString(query.Value("sort_type"))
+	}
+	if sortType == DefaultKyouSortType {
+		return jsString(last.Value("related_time")) + "::" + jsString(last.Value("id"))
+	}
+	timeOf := func(key string) time.Time {
+		// 本体が JSON にした日時をそのまま戻すだけなので、読めないことは無い（読めなければゼロ値で、次のページが先頭に戻る）
+		parsed, _ := time.Parse(time.RFC3339Nano, jsString(last.Value(key)))
+		return parsed
+	}
+	cursor := kyou_cursor.Cursor{SortType: sortType, RelatedTime: timeOf("related_time"), ID: jsString(last.Value("id")), DataType: jsString(last.Value("data_type"))}
+	switch sortType {
+	case "create_time_desc", "create_time_asc":
+		cursor.Time = timeOf("create_time")
+	case "update_time_desc", "update_time_asc":
+		cursor.Time = timeOf("update_time")
+	case "related_time_asc":
+		cursor.Time = cursor.RelatedTime
+	case "semantic_score":
+		cursor.Score, _ = last.Float("semantic_score")
+	}
+	if search, ok := payload.Object("semantic_search"); ok && search != nil {
+		minScore, _ := search.Float("min_score")
+		topK, _ := search.Int("top_k")
+		maxPerText, _ := search.Int("max_per_text")
+		cursor.Conditions = kyou_cursor.ConditionsOf(kyou_cursor.SemanticConditions{
+			Text: jsString(query.Value("semantic_text")), Model: definedString(search, "model"),
+			MinScore: minScore, TopK: int(topK), MaxPerText: int(maxPerText),
+		})
+	}
+	return cursor.Encode()
 }
 
 // recountInlinePluginContent は残した kyous[] から plugin_content の件数を数え直す。

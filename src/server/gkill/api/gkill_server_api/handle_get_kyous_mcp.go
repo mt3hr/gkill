@@ -122,7 +122,6 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	request.Query.OnlyLatestData = true
 	// data_types を1件も出しえない rep を、検索の前に外させる（api/find_filter_data_types.go。ADR-0116）。
 	// 返る記録を決めるのはあとの applyMCPDataTypesFilter のままなので、結果は変わらない。
-	// 例外は意味検索で、外した rep の記録が近い30件の枠を使わなくなる（指定した種類の中で近いものが残るので、このほうがよい）。
 	// 下の originalQuery（cursor 頁の再検証）にも同じ指定が引き継がれる。
 	//
 	// query.ids があるときは外さない。collectMCPUnmatchedIDWarnings は data_types で絞る**前**の結果と
@@ -136,6 +135,25 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	// 「1ページ目と同じ期間」で選び直すために使う（revalidateMiEntriesAgainstOriginalWindow）。
 	// 浅いコピーでよい —— 押し下げは CalendarEndTime のポインタを差し替えるだけで、指す先は書き換えない。
 	originalQuery := *request.Query
+
+	if err := request.Query.ValidateResultOptions(); err != nil {
+		slog.Log(r.Context(), gkill_log.Debug, "error at validate get kyous mcp query", "error", fmt.Sprintf("%q", err))
+		response.Errors = append(response.Errors, &message.GkillError{
+			ErrorCode:    message.InvalidKyouResultOptionsError,
+			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "INVALID_KYOU_RESULT_OPTIONS_MESSAGE"}) + " (" + err.Error() + ")",
+			Cause:        err,
+		})
+		return
+	}
+	sortType := request.Query.EffectiveSortType()
+	isDefaultSort := sortType == find.KyouSortRelatedTimeDesc
+	cursorMismatchError := func(reason string) *message.GkillError {
+		slog.Log(r.Context(), gkill_log.Debug, "cursor does not match the search of get kyous mcp", "reason", reason)
+		return &message.GkillError{
+			ErrorCode:    message.KyousCursorMismatchError,
+			ErrorMessage: api.GetLocalizer(request.LocaleName).MustLocalizeMessage(&i18n.Message{ID: "KYOUS_CURSOR_MISMATCH_MESSAGE"}) + " (" + reason + ")",
+		}
+	}
 
 	// カーソルをクエリの期間上限へ押し下げる。
 	//
@@ -169,10 +187,19 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		}
 		cursor = parsedCursor
 		hasCursor = true
+		cursorSortType := find.KyouSortRelatedTimeDesc
+		if cursor.sorted != nil {
+			cursorSortType = find.KyouSortType(cursor.sorted.SortType)
+		}
+		if cursorSortType != sortType {
+			response.Errors = append(response.Errors, cursorMismatchError(fmt.Sprintf("the cursor was made with sort_type %q, this search uses %q", cursorSortType, sortType)))
+			return
+		}
 	}
-	// 意味検索は、検索した範囲の中で近い順に上位だけを残すので、範囲を狭めると選ばれる記録が変わる。
-	// 1頁目と同じ集合の続きを返せるよう、押し下げない（結果は多くて百数十件なので、頁も数枚で終わる）
-	isPushedDown := hasCursor && !request.Query.HasSemanticFilter()
+	// デフォルトの並び順のときだけ押し下げる。ほかの並び順では、カーソルより後ろに新しい記録も出る。
+	// 意味検索でも押し下げない。上位何件か（semantic_top_k・semantic_max_per_text）は検索した範囲で決まるので、
+	// 範囲を狭めると、1ページ目と別の集合の続きを返してしまう
+	isPushedDown := hasCursor && isDefaultSort && !request.Query.HasSemanticFilter()
 	if isPushedDown {
 		if request.Query.CalendarEndTime == nil || request.Query.CalendarEndTime.After(cursor.time) {
 			request.Query.CalendarEndTime = &cursor.time
@@ -232,8 +259,11 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	// errors へ載せると呼び出し側が検索全体を失敗扱いにして結果を捨てるため。
 	findCtx := semantic_search.WithReport(reps.WithFindWarnings(r.Context()))
 
-	// Kyou一覧を取得
-	allKyous, gkillErrors, err := g.FindFilter.FindKyous(findCtx, userID, device, g.GkillDAOManager, request.Query)
+	// Kyou一覧を取得。意味検索と並べ替えは、create_apps などのリクエスト側の絞り込みが済んでから自分で行う
+	// （先に意味検索を掛けると、後の絞り込みで除外される記録が semantic_top_k の枠を使ってしまう）
+	searchQuery := *request.Query
+	searchQuery.ClearResultOptions()
+	allKyous, gkillErrors, err := g.FindFilter.FindKyous(findCtx, userID, device, g.GkillDAOManager, &searchQuery)
 	if len(gkillErrors) != 0 || err != nil {
 		if err != nil {
 			err = fmt.Errorf("error at find kyous mcp: %w", err)
@@ -286,6 +316,31 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		allKyous = filtered
 	}
 
+	phaseTimer.Mark("request_filters")
+
+	var semanticResult *semantic_search.Result
+	if request.Query.HasSemanticFilter() {
+		semanticResult, err = api.SearchBySemantic(findCtx, userID, device, g.GkillDAOManager, repositories, request.Query, func(yield func(*reps.Kyou) bool) {
+			for i := range allKyous {
+				if !yield(&allKyous[i]) {
+					return
+				}
+			}
+		})
+		if err != nil {
+			reportRequestFilterError("semantic search", err)
+			return
+		}
+		allKyous = api.SelectSemanticMatches(allKyous, semanticResult)
+		response.SemanticSearch = semanticSearchMCPDTO(semanticResult)
+		phaseTimer.Mark("semantic")
+		if cursor.sorted != nil && !semanticResult.Status.IsNotSearched() &&
+			cursor.sorted.Conditions != semanticCursorConditions(semanticResult) {
+			response.Errors = append(response.Errors, cursorMismatchError("a semantic_* condition or the model has changed since the first page"))
+			return
+		}
+	}
+
 	// 未知のフィルタ値の警告（綴り違いが、エラーも出ずに0件になるのを防ぐ。指摘 S7）。
 	// count_only でも実施する — 件数確認こそタイポ検索の入口のため。
 	for _, pluginName := range reps.PluginFindWarnings(findCtx) {
@@ -301,20 +356,24 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 			fmt.Sprintf("repository %q could not be loaded, so its records are missing from the result. "+
 				"Do not pass this name in query.reps; it would silently match nothing", repName))
 	}
-	response.Warnings = append(response.Warnings, semanticSearchWarnings(semantic_search.ReportOf(findCtx))...)
+	response.Warnings = append(response.Warnings, semanticSearchWarnings(semanticResult)...)
 	response.Warnings = append(response.Warnings, collectMCPUnknownValueWarnings(r.Context(), repositories, request.Query, request.DataTypes)...)
 
 	// (RelatedTime降順, ID昇順) の全順序ソート。
 	// IDのタイブレークは複合カーソルの前提（同一時刻のかたまりの中で位置を特定できる）。
-	slices.SortFunc(allKyous, func(a, b reps.Kyou) int {
-		if c := b.RelatedTime.Compare(a.RelatedTime); c != 0 {
-			return c
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
+	if isDefaultSort {
+		slices.SortFunc(allKyous, func(a, b reps.Kyou) int {
+			if c := b.RelatedTime.Compare(a.RelatedTime); c != 0 {
+				return c
+			}
+			return strings.Compare(a.ID, b.ID)
+		})
+	} else {
+		api.SortKyous(allKyous, sortType, semanticResult)
+	}
 
 	totalCount := len(allKyous)
-	phaseTimer.Mark("request_filters")
+	phaseTimer.Mark("sort")
 	// 件数だけを載せる（検索条件は利用者の入力なので載せない）
 	logPhases := func(mode string, returned int) {
 		phaseTimer.Log(r.Context(), "get_kyous_mcp done",
@@ -353,7 +412,18 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	// 複合カーソル（時刻+ID）なら同一時刻のかたまりの内側でも「IDがカーソルより後」から
 	// 正確に再開できる。旧形式（時刻のみ）は従来どおり「厳密に前」から。
 	startIdx := 0
-	if hasCursor {
+	if cursor.sorted != nil {
+		position := api.KyouSortKey{
+			Time: cursor.sorted.Time, Score: cursor.sorted.Score,
+			RelatedTime: cursor.sorted.RelatedTime, ID: cursor.sorted.ID, DataType: cursor.sorted.DataType,
+		}
+		startIdx = slices.IndexFunc(allKyous, func(kyou reps.Kyou) bool {
+			return api.CompareKyouSortKeys(api.KyouSortKeyOf(&kyou, sortType, semanticResult), position, sortType) > 0
+		})
+		if startIdx < 0 {
+			startIdx = len(allKyous)
+		}
+	} else if hasCursor {
 		found := false
 		for i, kyou := range allKyous {
 			if kyou.RelatedTime.Before(cursor.time) {
@@ -622,6 +692,14 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 		allTimeIs = livePlayingTimeIsCandidates(foundTimeIs)
 	}
 
+	// 検索文にいちばん近かった文。検索では文を持ち回らないので、このページの分だけ読む
+	var matchedTexts map[string]semantic_search.MatchedText
+	if semanticResult != nil {
+		var matchedTextsErr error
+		matchedTexts, matchedTextsErr = semanticResult.ReadMatchedTexts(r.Context(), repositories, batch[:candidateCount])
+		noteDetailFailure("semantic_matched_text", matchedTextsErr)
+	}
+
 	// 付随 TimeIs のタグは打刻IDでメモ化する。同じ打刻が N 件の Kyou に付いても引くのは1回。
 	// メモ化しないと GetTagsByTargetID の呼び出しが Σ(Kyouごとの一致件数) になる
 	// (1ページ20件・1件10打刻で200回)。リクエスト単位のメモ化は ADR-0107 と同じ考え方。
@@ -872,6 +950,12 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 			TextEntities:  textEntities,
 			Payload:       payload,
 		}
+		if sortType == find.KyouSortCreateTimeDesc || sortType == find.KyouSortCreateTimeAsc {
+			dto.CreateTime = localTimePtr(&kyou.CreateTime)
+		}
+		if semanticResult != nil {
+			setSemanticMatch(&dto, semanticResult, matchedTexts[kyou.ID])
+		}
 
 		dtoJSON, marshalErr := json.Marshal(dto)
 		if marshalErr != nil {
@@ -907,13 +991,28 @@ func (g *GkillServerAPI) HandleGetKyousMCP(w http.ResponseWriter, r *http.Reques
 	remainingCount := len(batch) - consumedCount
 	hasMore := remainingCount > 0
 	nextCursor := ""
+	cursorAfter := func(last *reps.Kyou) string {
+		if isDefaultSort {
+			return encodeMCPCursor(last.RelatedTime, last.ID)
+		}
+		return encodeSortedMCPCursor(last, sortType, semanticResult)
+	}
 	if hasMore && consumedCount > 0 {
 		// 複合カーソル {RFC3339Nano}::{ID}。
 		// 時刻がRFC3339Nanoなのは、秒へ切り捨てると同じ秒の内側が漏れるため。
 		// IDを併記することで、同一時刻のかたまりの途中でページを割っても
 		// 次ページが正確な位置から再開できる（これがLimit厳密化の前提。ADR-0604）。
-		last := batch[consumedCount-1]
-		nextCursor = encodeMCPCursor(last.RelatedTime, last.ID)
+		nextCursor = cursorAfter(&batch[consumedCount-1])
+	}
+	if request.IncludeEntryCursors {
+		for _, dto := range resultDTOs {
+			i := slices.IndexFunc(batch[:consumedCount], func(kyou reps.Kyou) bool { return kyou.ID == dto.ID && kyou.DataType == dto.DataType })
+			if i < 0 {
+				response.EntryCursors = nil
+				break
+			}
+			response.EntryCursors = append(response.EntryCursors, cursorAfter(&batch[i]))
+		}
 	}
 
 	response.Kyous = resultDTOs

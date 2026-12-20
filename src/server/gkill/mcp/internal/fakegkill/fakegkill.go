@@ -310,6 +310,12 @@ func (s *Server) serveAPI(w http.ResponseWriter, path string, body *jsonobj.Obje
 		writeJSON(w, 200, envelope("application_config", mustObj(applicationConfig)))
 	case "/api/submit_kftl_text":
 		s.serveKftl(w, body)
+	case "/api/get_related_kyous":
+		if stringOf(body, "id") == "no-such-record" {
+			writeJSON(w, 404, errorEnvelope("ERR000480", "記録が見つかりません", "not_found", ""))
+			return
+		}
+		writeJSON(w, 200, envelope().Merge(mustObj(relatedKyous)))
 	case "/api/get_skill_list":
 		writeJSON(w, 200, envelope("skills", mustArr(skillList)))
 	case "/api/get_skill":

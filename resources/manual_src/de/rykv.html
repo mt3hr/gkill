@@ -99,12 +99,33 @@
     <li>Laden Sie die Seite neu und wählen Sie in der Seitenleiste bei „Stichwort“ die Schaltfläche „Bedeutung“. Schreiben Sie als Satz, was Sie suchen, und drücken Sie die Enter-Taste.</li>
   </ol>
   <ul>
-    <li>Aus den Einträgen, die zu den übrigen Bedingungen wie Tags und Zeitraum passen, erscheinen die 30 mit dem ähnlichsten Inhalt nach Datum und Uhrzeit. Es werden immer 30 ausgewählt, daher können auch Einträge dabei sein, die wenig damit zu tun haben.</li>
+    <li>Aus den Einträgen, die zu den übrigen Bedingungen wie Tags und Zeitraum passen, erscheinen alle mit ähnlichem Inhalt. Es können auch Einträge dabei sein, die wenig damit zu tun haben. Die ähnlichsten stehen oben. Eine andere Reihenfolge wählen Sie mit dem Symbol für die Reihenfolge am unteren Rand der Spalte. Erscheinen zu viele oder zu wenige Einträge, ändern Sie in den Einstellungen „Kleinste angezeigte Nähe bei der Suche nach Bedeutung“ (<a href="application-config.html">Einstellungen</a>).</li>
     <li>Neue Einträge findet „Bedeutung“ erst, wenn ihre Daten vorbereitet sind. Gibt es Einträge ohne Daten, steht ihre Anzahl unter dem Eingabefeld.</li>
     <li>Wenn Sie auf der Seite „Zusätzliche Werkzeuge“ des Windows-Installationsprogramms „Die Daten für die Bedeutungssuche täglich vorbereiten“ ankreuzen, geschieht das jeden Tag um 3 Uhr von selbst. War der Computer aus, geschieht es bei der nächsten Nutzung.</li>
     <li>Das funktioniert auch, wenn Sie gkill von einem anderen Gerät aus öffnen, z. B. vom Smartphone. Läuft gkill_server unter Android in Termux, bereiten Sie es mit denselben Befehlen vor. Wenn Sie nur die Smartphone-App (Android) verwenden, lässt es sich nicht nutzen.</li>
-    <li>Bedingungen mit „Bedeutung“ können nicht geteilt werden. Stellen Sie vor dem Teilen auf „And“ oder „Or“ um.</li>
+    <li>Bedingungen mit „Bedeutung“ oder „Ähnlich“ können nicht geteilt werden. Stellen Sie vor dem Teilen auf „And“ oder „Or“ um.</li>
     <li>Wenn Sie gkill mit einem anderen Basisordner betreiben, geben Sie ihn bei beiden Befehlen an, wie in <code>gkill_server --gkill_home_dir "〈Basisordner〉" install_tools semantic</code>. Zum Entfernen des Modells führen Sie <code>gkill_server install_tools semantic --remove</code> aus. Danach wird „Bedeutung“ nicht mehr angeboten, und gespeicherte Bedingungen, die es verwendet haben, werden zu einer Stichwortsuche mit demselben Text.</li>
+  </ul>
+
+  <h3 id="meaning-files">In Dateien, Bildern, Videos und Aufnahmen suchen</h3>
+  <p>„Bedeutung“ sucht nicht nur im Text der Einträge, sondern auch in Folgendem.</p>
+  <ul>
+    <li><strong>In Dateien</strong> — sucht in dem, was in angehängten PDF-, Word-, Excel-, PowerPoint-, Text- und ZIP-Dateien steht. Beim gefundenen Eintrag steht die Stelle, zum Beispiel „Seite 3“.</li>
+    <li><strong>Bilder, Videos, Aufnahmen</strong> — sucht mit einem Satz nach dem, was zu sehen oder zu hören ist. Am besten beschreiben Sie das Sichtbare, etwa „Sonnenuntergang am Meer“. Führen Sie dazu auf dem Computer, auf dem gkill läuft, <code>gkill_server install_tools semantic_image</code> (etwa 890 MB) und danach noch einmal <code>gkill_server generate_semantic_cache all</code> aus. Das Vorbereiten braucht etwa 1 GB Arbeitsspeicher und einige Sekunden je Bild; bei vielen Fotos kann es Tage dauern. Mit <code>--max_minutes 60</code> hört es nach 60 Minuten auf und macht beim nächsten Mal dort weiter. Es beginnt mit dem Neuesten, deshalb sind neuere Fotos schon vorher zu finden.</li>
+  </ul>
+
+  <h3 id="similar">Einträge finden, die einem anderen ähneln</h3>
+  <p>Wenn Sie die Suche nach Bedeutung vorbereitet haben, können Sie von jedem Eintrag aus andere mit ähnlichem Inhalt finden: einen ähnlichen Gedanken von vor Jahren oder ein ähnliches Foto. Durchsucht werden alle Einträge, unabhängig vom Zeitraum und von den Bedingungen der Spalte; die ähnlichsten stehen oben.</p>
+  <ol>
+    <li>Klicken Sie in der „Lebenslog-Ansicht“ mit der rechten Maustaste auf einen Eintrag (auf dem Smartphone lange drücken) und wählen Sie „Ähnlichkeitssuche“. Ganz rechts kommt eine Spalte hinzu, in der die ähnlichsten Einträge oben stehen.</li>
+    <li>Klicken Sie in dieser Spalte mit der rechten Maustaste auf einen Eintrag und wählen Sie wieder „Ähnlichkeitssuche“, um eine weitere Spalte mit den Einträgen hinzuzufügen, die diesem ähneln. Die früheren Spalten bleiben offen, sodass Sie vergleichen können.</li>
+    <li>Nicht mehr benötigte Spalten schließen Sie wie jede andere mit „×“ am unteren Rand der Spalte.</li>
+  </ol>
+  <ul>
+    <li>Text wird mit Text verglichen (auch mit dem Text in Dateien), Bilder mit Bildern und Videos. Von einem Text aus lassen sich keine Fotos finden und von einem Foto aus kein Text. Wenn Sie einem Foto einen Text hinzufügen, wird auch dieser Text verglichen.</li>
+    <li>Auf anderen Bildschirmen, etwa „Aufgaben“ oder dem Dashboard, öffnet sich statt einer Spalte ein kleines Fenster mit der Liste ähnlicher Einträge. Klicken Sie dort mit der rechten Maustaste auf einen Eintrag und wählen Sie „Ähnlichkeitssuche“, um im selben Fenster weiterzusuchen; der Pfeil oben links führt zur vorherigen Liste zurück. Es erscheinen alle Arten von Einträgen, nicht nur Aufgaben.</li>
+    <li>Um zusätzlich nach Tags oder Zeitraum einzugrenzen, wählen Sie in der Seitenleiste unter „Stichwort“ die Schaltfläche „Ähnlich“, fügen die ID des Eintrags ein (kopieren Sie sie mit „ID kopieren“ im Rechtsklickmenü) und drücken Enter. Sie können auch die Adresse der Seite einfügen, die den Eintrag zeigt.</li>
+    <li>Von einer Stimmung oder einem neuen Eintrag, dessen Suchdaten noch nicht erstellt sind, kann nicht gesucht werden. Dann wird der Grund angezeigt.</li>
   </ul>
 
   <h3>Gespeicherte Suchbedingungen aufrufen</h3>
@@ -217,7 +238,7 @@
     </tr>
     <tr>
       <td>Stichwort</td>
-      <td>Geben Sie ein Wort ein und drücken Sie die Enter-Taste. Mehrere Wörter trennen Sie mit Leerzeichen. Einträge mit einem Wort, vor das Sie „-“ setzen, erscheinen nicht mehr. Mit den Schaltflächen über dem Eingabefeld wählen Sie „And“ (enthält alle Wörter) oder „Or“ (enthält eines der Wörter). Die Schaltfläche „Bedeutung“ erscheint nach der Vorbereitung („<a href="#meaning">Einträge mit ähnlicher Bedeutung suchen</a>“ oben).</td>
+      <td>Geben Sie ein Wort ein und drücken Sie die Enter-Taste. Mehrere Wörter trennen Sie mit Leerzeichen. Einträge mit einem Wort, vor das Sie „-“ setzen, erscheinen nicht mehr. Mit den Schaltflächen über dem Eingabefeld wählen Sie „And“ (enthält alle Wörter) oder „Or“ (enthält eines der Wörter). Die Schaltfläche „Bedeutung“ erscheint nach der Vorbereitung („<a href="#meaning">Einträge mit ähnlicher Bedeutung suchen</a>“ oben). Die Schaltfläche „Ähnlich“ erscheint, sobald die Suchdaten erstellt sind („<a href="#similar">Einträge finden, die einem anderen ähneln</a>“ oben).</td>
     </tr>
     <tr>
       <td>Ablage</td>
@@ -262,6 +283,10 @@
     <tr>
       <td>Neu laden (runder Pfeil)</td>
       <td>Sucht mit den Bedingungen dieser Spalte erneut.</td>
+    </tr>
+    <tr>
+      <td>Reihenfolge (Symbol)</td>
+      <td>Wechselt bei jedem Drücken zwischen neuestem zugehörigen Zeitpunkt, zuletzt erstellt und zuletzt aktualisiert. In einer Spalte, die mit „Bedeutung“ oder „Ähnlich“ sucht, folgt danach die ähnlichste Bedeutung. Anfangs sind diese Spalten nach der ähnlichsten Bedeutung geordnet, andere nach dem neuesten zugehörigen Zeitpunkt. Wenn Sie die Reihenfolge mit dem Symbol ändern, bleibt sie auch bei geänderten Bedingungen erhalten. Die aktuelle Reihenfolge sehen Sie, wenn Sie den Mauszeiger auf das Symbol bewegen. Bei den Reihenfolgen nach Erstellung und Aktualisierung steht dieser Zeitpunkt auch am Eintrag.</td>
     </tr>
     <tr>
       <td>Bildansicht umschalten</td>

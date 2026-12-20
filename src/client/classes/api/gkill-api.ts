@@ -49,6 +49,8 @@ import type { GetKyouRequest } from "./req_res/get-kyou-request"
 import { GetKyouResponse } from "./req_res/get-kyou-response"
 import type { GetKyousRequest } from "./req_res/get-kyous-request"
 import { GetKyousResponse } from "./req_res/get-kyous-response"
+import type { GetSemanticStatusRequest } from './req_res/get-semantic-status-request'
+import { GetSemanticStatusResponse } from './req_res/get-semantic-status-response'
 import { GetKyousMCPRequest } from "./req_res/get-kyous-mcp-request"
 import { GetKyousMCPResponse } from "./req_res/get-kyous-mcp-response"
 import { kyou_mcp_dto_from_typed_kyou, type KyouMCPDTO } from "./req_res/kyou-mcp-dto"
@@ -300,6 +302,7 @@ export class GkillAPI {
         update_mirekyou_address: string
         get_kyous_address: string
         get_kyous_mcp_address: string
+        get_semantic_status_address: string
         get_kyou_address: string
         get_kmemo_address: string
         get_kc_address: string
@@ -401,6 +404,7 @@ export class GkillAPI {
         update_mirekyou_method: string
         get_kyous_method: string
         get_kyous_mcp_method: string
+        get_semantic_status_method: string
         get_kyou_method: string
         get_kmemo_method: string
         get_kc_method: string
@@ -503,6 +507,7 @@ export class GkillAPI {
                 this.update_mirekyou_address = "/api/update_mirekyou"
                 this.get_kyous_address = "/api/get_kyous"
                 this.get_kyous_mcp_address = "/api/get_kyous_mcp"
+                this.get_semantic_status_address = "/api/get_semantic_status"
                 this.get_kyou_address = "/api/get_kyou"
                 this.get_kmemo_address = "/api/get_kmemo"
                 this.get_kc_address = "/api/get_kc"
@@ -602,6 +607,7 @@ export class GkillAPI {
                 this.update_mirekyou_method = "POST"
                 this.get_kyous_method = "POST"
                 this.get_kyous_mcp_method = "POST"
+                this.get_semantic_status_method = "POST"
                 this.get_kyou_method = "POST"
                 this.get_kmemo_method = "POST"
                 this.get_kc_method = "POST"
@@ -1183,6 +1189,24 @@ export class GkillAPI {
                 // 数十万件を1回の処理でインスタンス化するとメインスレッドが数秒止まるので、
                 // チャンクごとにyieldしながら変換する。検索が中断されたらチャンク境界で抜ける
                 await hydrate_all_chunked(response.kyous, () => new Kyou(), { signal: req.abort_controller?.signal })
+                return response
+        }
+
+        /** 意味検索の様子を引く。記録は調べないので重くない */
+        async get_semantic_status(req: GetSemanticStatusRequest): Promise<GetSemanticStatusResponse> {
+                const res = await this.gkill_fetch(this.get_semantic_status_address, {
+                        'method': this.get_semantic_status_method,
+                        headers: {
+                                'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(req),
+                        signal: req.abort_controller?.signal,
+                })
+                const json = await res.json()
+                const response = Object.assign(new GetSemanticStatusResponse(), json) as GetSemanticStatusResponse
+                response.messages = json.messages ?? []
+                response.errors = json.errors ?? []
+                this.check_auth(response)
                 return response
         }
 
@@ -3890,6 +3914,13 @@ export class GkillAPIForSharedKyou extends GkillAPI {
 }
 
 
+/** 列ごとの検索条件と、その列に埋め込まれた記録。semantic_* は手元で並べ替えるための値 */
+export interface ExportedKyouColumn {
+        query: FindKyouQuery
+        kyous: Array<Kyou>
+        semantic_scores: Record<string, number>
+}
+
 /**
  * 「HTML で出力」したファイルの中で使う、通信をしない GkillAPI。
  *
@@ -3931,7 +3962,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         }
 
         /** 列ごとの検索条件と、その列に埋め込まれた記録 */
-        public columns: Array<{ query: FindKyouQuery, kyous: Array<Kyou> }> = []
+        public columns: Array<ExportedKyouColumn> = []
         /** 埋め込んだ設定。集計（Dnote）の定義 dnote_json_data もここに入っている */
         public exported_application_config: ApplicationConfig = new ApplicationConfig()
         /** 埋め込んだ通知。共有用の API は空を返すだけなので、ここは自分で持つ */
@@ -3952,7 +3983,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
         /** IDF の ID → 埋め込んだテキスト / Markdown 本文のバイト列 */
         public idf_text_bytes: Map<string, Uint8Array> = new Map()
         /**
-         * 出力先サイドバーの絞り込み。build_exported_api が設定する。
+         * 出力先での絞り込みと並べ替え。build_exported_api が設定する。
          *
          * **ここから kyou-local-insert.ts を import しない。** データクラスと
          * req_res がこのファイルと循環 import になっており、単一チャンクへまとめる
@@ -3960,7 +3991,7 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
          * `class extends value undefined` になる（ADR-0903）。ここには入れる場所だけを用意する。
          */
         public narrow_column_kyous:
-                ((kyous: Array<Kyou>, query: FindKyouQuery, baked_query: FindKyouQuery) => Array<Kyou>) | null = null
+                ((column: ExportedKyouColumn, query: FindKyouQuery) => Array<Kyou>) | null = null
 
         // 閲覧者が入れた Google Maps の API キー。**このページのメモリにだけ持ち、どこにも保存しない。**
         // 出力 HTML は file:// で開かれ、file:// の localStorage は同じブラウザで開いた
@@ -3998,8 +4029,9 @@ export class GkillAPIForExportedKyou extends GkillAPIForSharedKyou {
                 // 絞り込みは「埋め込んだ配列から減らす」だけ。
                 // 設定が無ければ埋め込んだまま返す（= 出力した時点の内容）
                 res.kyous = this.narrow_column_kyous
-                        ? this.narrow_column_kyous(column.kyous, req.query, column.query)
+                        ? this.narrow_column_kyous(column, req.query)
                         : column.kyous
+                res.semantic_scores = column.semantic_scores
                 return res
         }
 

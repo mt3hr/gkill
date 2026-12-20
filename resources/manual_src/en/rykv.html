@@ -99,12 +99,33 @@
     <li>Reload the screen and choose “Meaning” in “Keyword” in the sidebar. Type what you are looking for as a sentence and press Enter.</li>
   </ol>
   <ul>
-    <li>From the records that match your other conditions, such as tags and period, the 30 closest in content are listed in order of date and time. It always picks 30, so some records may have little to do with what you typed.</li>
+    <li>From the records that match your other conditions, such as tags and period, all those close in content are listed. Some may have little to do with what you typed. The closest ones come first. To see them in another order, use the order icon at the bottom of the column. If too many or too few records appear, change “Lowest closeness shown when searching by meaning” in the settings (<a href="application-config.html">Settings</a>).</li>
     <li>“Meaning” does not find newly added records until their data is prepared. If some records have no data yet, their number is shown below the field.</li>
     <li>If you select “Prepare the data for meaning search every day” on the Windows installer's “Extra tools” page, it is done automatically at 3 a.m. every day. If the computer was off, it is done the next time you use it.</li>
     <li>It also works when you open gkill from another device, such as a smartphone. If you run gkill_server in Termux on Android, the same commands prepare it. It cannot be used if you only use the smartphone (Android) app.</li>
-    <li>Conditions that use “Meaning” cannot be shared. Switch to “And” or “Or” before sharing.</li>
+    <li>Conditions that use “Meaning” or “Similar” cannot be shared. Switch to “And” or “Or” before sharing.</li>
     <li>If you run gkill with its home folder changed, specify it in both commands, as in <code>gkill_server --gkill_home_dir "〈home folder〉" install_tools semantic</code>. To remove the model, run <code>gkill_server install_tools semantic --remove</code>. Once it is removed, “Meaning” is no longer offered, and saved conditions that used it become a keyword search with the same text.</li>
+  </ul>
+
+  <h3 id="meaning-files">Search inside files, images, videos and recordings</h3>
+  <p>“Meaning” searches not only the text you wrote in records but also the following.</p>
+  <ul>
+    <li><strong>Inside files</strong> — searches what is written in attached PDF, Word, Excel, PowerPoint, text and ZIP files. A record found this way shows where it was found, such as “Page 3”.</li>
+    <li><strong>Images, videos, recordings</strong> — searches what can be seen or heard, using a sentence. Describing what is visible, such as “sunset by the sea”, works best. To use it, run <code>gkill_server install_tools semantic_image</code> (about 890 MB) on the computer running gkill, then run <code>gkill_server generate_semantic_cache all</code> again. Preparing the data uses about 1 GB of memory and takes a few seconds per image, so it can take days if you have many photos. With <code>--max_minutes 60</code> it stops after 60 minutes and continues from there next time. It starts with the newest, so recent photos can be found before it finishes.</li>
+  </ul>
+
+  <h3 id="similar">Find records similar to one you have</h3>
+  <p>Once you have prepared meaning search, you can start from any record and find others with similar content: the same kind of thought you wrote years ago, or a similar photo. All records are searched, whatever the date range or the conditions of the column, and the most similar come first.</p>
+  <ol>
+    <li>In the Life Log View, right-click a record (long-press on a smartphone) and choose “Similarity search”. A column is added at the right end, with the most similar records first.</li>
+    <li>Right-click a record in that column and choose “Similarity search” again to add another column of records similar to that one. The earlier columns stay open, so you can compare as you go.</li>
+    <li>Close columns you no longer need with “×” at the bottom of the column, like any other column.</li>
+  </ol>
+  <ul>
+    <li>Text is compared with text (including what is written inside files), and images with images and videos. You cannot find photos from text, or text from photos. If you add text to a photo, that text can be compared too.</li>
+    <li>On other screens, such as Tasks or the dashboard, a small window with the list of similar records opens instead of a column. Right-click a record in the list and choose “Similarity search” to keep going in the same window; the arrow at the top left takes you back to the previous list. All kinds of records are listed, not only tasks.</li>
+    <li>To combine it with tags or a date range, choose “Similar” under “Keyword” in the sidebar, paste the record's ID (copy it with “Copy ID” in the right-click menu) and press Enter. You can also paste the address of the page that shows the record.</li>
+    <li>You cannot start from a mood, or from a new record whose search data has not been created yet. In that case the reason is shown.</li>
   </ul>
 
   <h3>Bring up saved search conditions</h3>
@@ -217,7 +238,7 @@
     </tr>
     <tr>
       <td>Keyword</td>
-      <td>Type words and press Enter. You can enter several words separated by spaces. Records containing a word that starts with “-” are no longer shown. With the buttons above the field, choose “And” (contains all the words) or “Or” (contains any of the words). The “Meaning” button appears once you have prepared it (“<a href="#meaning">Find records that are close in meaning</a>” above).</td>
+      <td>Type words and press Enter. You can enter several words separated by spaces. Records containing a word that starts with “-” are no longer shown. With the buttons above the field, choose “And” (contains all the words) or “Or” (contains any of the words). The “Meaning” button appears once you have prepared it (“<a href="#meaning">Find records that are close in meaning</a>” above). The “Similar” button appears once the search data has been created (“<a href="#similar">Find records similar to one you have</a>” above).</td>
     </tr>
     <tr>
       <td>Repository</td>
@@ -262,6 +283,10 @@
     <tr>
       <td>Reload (circular arrow)</td>
       <td>Searches again with that column's conditions.</td>
+    </tr>
+    <tr>
+      <td>Order (icon)</td>
+      <td>Each press switches between newest related time, newest created and newest updated first. In a column searched with “Meaning” or “Similar”, closest in meaning comes next. At first, those columns are ordered by closest in meaning, and other columns by newest related time. Once you change the order with the icon, it stays even if you change the conditions. Hover over the icon to see the current order. When ordered by creation or update time, that time is also shown on each record.</td>
     </tr>
     <tr>
       <td>Toggle Image View</td>

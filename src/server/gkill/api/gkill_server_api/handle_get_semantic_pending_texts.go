@@ -63,6 +63,10 @@ func (g *GkillServerAPI) HandleGetSemanticPendingTexts(w http.ResponseWriter, r 
 	}
 
 	auth := AuthFromContext(r.Context())
+	if !semantic_search.IsEnabled() {
+		addError(message.SemanticSearchDisabledError, semantic_search.ErrDisabled)
+		return
+	}
 	if current, ok := semantic_search.ModelVersion(); !ok || current != request.ModelVersion {
 		addError(message.SemanticModelMismatchError, semantic_search.ErrModelVersionMismatch)
 		return
@@ -73,7 +77,7 @@ func (g *GkillServerAPI) HandleGetSemanticPendingTexts(w http.ResponseWriter, r 
 		query := *request.Query
 		query.OnlyLatestData = true
 		query.UpdateCache = false
-		query.SemanticText = nil
+		query.ClearResultOptions()
 		found, gkillErrors, err := g.FindFilter.FindKyous(r.Context(), auth.UserID, auth.Device, g.GkillDAOManager, &query)
 		if len(gkillErrors) != 0 && err == nil {
 			err = errors.New("error at find kyous for semantic pending texts")
@@ -86,7 +90,7 @@ func (g *GkillServerAPI) HandleGetSemanticPendingTexts(w http.ResponseWriter, r 
 		// nil は「全部の記録」の意味なので、0件でも nil にしない
 		kyous = append([]reps.Kyou{}, found...)
 	} else if request.RemoveUnused {
-		removed, err := semantic_search.RemoveUnusedVectors(r.Context(), auth.UserID, auth.Repositories, request.ModelVersion)
+		removed, err := semantic_search.RemoveUnused(r.Context(), auth.UserID, auth.Repositories)
 		if err != nil {
 			addError(message.GetSemanticPendingTextsError, err)
 			return

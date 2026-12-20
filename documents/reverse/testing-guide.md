@@ -12,14 +12,14 @@ gkill プロジェクトには Go バックエンド、Vue 3 フロントエン�
 
 | コンポーネント | テスト宣言数 | テストファイル数 | フレームワーク |
 |--------------|---------|----------------|---------------|
-| Go バックエンド | 1901 | 296 | Go `testing` |
-| フロントエンド ユニット | 2563 | 224 | Vitest |
-| フロントエンド E2E | 279 | 56（+auth.setup.ts） | Playwright |
-| MCP サーバ | 1220 | 49 | Go `testing` |
-| ツール | 284 | 9 | Vitest |
+| Go バックエンド | 1957 | 305 | Go `testing` |
+| フロントエンド ユニット | 2639 | 233 | Vitest |
+| フロントエンド E2E | 285 | 56（+auth.setup.ts） | Playwright |
+| MCP サーバ | 1222 | 50 | Go `testing` |
+| ツール | 285 | 9 | Vitest |
 | Android | 57 | 4 | JUnit 4 |
 | Wear OS | 248 | 20 | JUnit 4 + MockK |
-| **合計** | **6,552** | **658** | |
+| **合計** | **6,693** | **677** | （テスト由来の件数） |
 
 数え直すコマンド:
 
@@ -226,7 +226,7 @@ src/server/gkill/
 │   ├── req_res/                       ← 通信データの形式（JSONタグ名 / omitempty）と応答型の Errors / Messages の型（ソーススキャン）
 │   ├── find_kyou_rep_name_filter_test.go ← rep名での結果側の絞り込み
 │   ├── select_match_reps_cache_test.go   ← 検索対象repの選定（キャッシュを取り除かないこと）
-│   └── gkill_server_api/              ← ハンドラ層（69ファイル）
+│   └── gkill_server_api/              ← ハンドラ層（71ファイル）
 │       ├── gkill_server_api_test.go              ← 統合テスト（全エンドポイント）
 │       ├── gkill_server_api_rate_limit_test.go   ← ログインレート制限
 │       ├── response_status_guard_test.go         ← 全ハンドラが writeErrorStatus を呼ぶこと（ソーススキャン）
@@ -275,7 +275,7 @@ src/server/gkill/
 ├── dvnf/                              ← DVNF ファイル管理（3ファイル。copyFile の実ファイル操作を含む）
 ├── external_tools/external_tools_test.go ← ffmpeg を入れる・探す（モックの https の配布サーバ。ADR-1006。意味検索のモデルは semantic_model_test.go）
 ├── semantic/model_test.go             ← 意味検索のモデルの計算（PyTorch の出力と一致すること。保存は api/semantic_search/vector_store_test.go。ADR-0118）
-└── main/                              ← CLI・エントリポイント（30ファイル）
+└── main/                              ← CLI・エントリポイント（31ファイル）
     ├── common/print_started_message_test.go ← 起動行 `Access your record space at : <URL>` が1行だけ・実際の待受と同じプロトコルで出ること（Android が標準出力から読み取る。食い違っても Go 側にエラーは出ない）
     └── common/skills_dir_test.go      ← SkillsDir が --gkill_home_dir / GKILL_HOME から派生すること（付け替えの1行を消しても build も vet も通る）
 ```
@@ -319,7 +319,7 @@ src/client/__tests__/
 │   │   ├── gkill-api.test.ts         ← GkillAPI シングルトン（全メソッド）
 │   │   ├── find-kyou-query.test.ts   ← 検索クエリビルダー
 │   │   └── hydrate.test.ts           ← hydrate() / hydrate_all()（JSON→クラスへの変換）
-│   ├── classes/                       ← ユーティリティ（71ファイル）
+│   ├── classes/                       ← ユーティリティ（76ファイル）
 │   │   ├── deep-equals.test.ts
 │   │   ├── format-date-time.test.ts
 │   │   ├── looks-like-url.test.ts
@@ -350,7 +350,7 @@ src/client/__tests__/
 │   ├── datas/                         ← データモデル（35ファイル）
 │   ├── dnote/                         ← D-note モジュール（13ファイル、trend-aggregator / correlation-graph-editor-view / dnote-item-table-columns（列の追加・削除、ダブルクリックの閲覧 / 編集の分岐、並べ替えの挿入位置）含む）
 │   ├── kftl/                          ← KFTL 行分類器（8ファイル。kftl-line-labels 含む）
-│   ├── composables/                   ← Vue Composable（82ファイル。add-views / edit-views /
+│   ├── composables/                   ← Vue Composable（86ファイル。add-views / edit-views /
 │   │                                     tx-bundle-views / shared-mi-view-dialog / context-menus / page-composables /
 │   │                                     query-composables / idf-kyou-view / re-kyou-view /
 │   │                                     mi-re-kyou-view / kyou-view / kyou-count-calendar /
@@ -386,7 +386,7 @@ src/client/__tests__/
 ### 3.3 フロントエンド E2E（`src/client/__tests__/e2e/`）
 
 コンポーネントを持つ13ルートすべてを Playwright で検証し、CRUD 操作フローもカバーします
-（56 specファイル + auth.setup.ts、279テスト宣言）。各テストでは以下を共通チェックします：
+（56 specファイル + auth.setup.ts、285テスト宣言）。各テストでは以下を共通チェックします：
 
 - **JS エラー検出**: ページ遷移時にコンソールエラーがないことを検証
 - **インタラクティブ操作**: ボタンクリック、フォーム入力、ダイアログ開閉
@@ -427,7 +427,7 @@ MCP テストは全てモック/スタブベース（`mock_client_test.go` と�
 | `validation_test.go` | Read入力パラメータ検証（必須/型/範囲） |
 | `normalization_test.go` | 日付・文字列・デフォルト値の正規化 |
 | `constants_test.go` | ツール名、エラーコード、デフォルト設定値 |
-| `tool_handlers_test.go` | Read 13ツール分のハンドラ実行ロジック（`read_tools.go` を実物 import したツール名一覧・エンドポイント対応表・summarize） |
+| `tool_handlers_test.go` | Read 14ツール分のハンドラ実行ロジック（`read_tools.go` を実物 import したツール名一覧・エンドポイント対応表・summarize） |
 | `file_link_test.go` | FileLinkStore（HTTPモード用の期限付きファイルリンクトークンの発行・解決・失効、`GET /files/{token}` 配信） |
 | `client_test.go` | GkillReadClient（fetch モック、認証、レスポンスパース） |
 | `server_test.go` | McpServer ライフサイクル、トランスポート管理、gkill_get_idf_file ツール |
@@ -439,7 +439,7 @@ MCP テストは全てモック/スタブベース（`mock_client_test.go` と�
 | `help_topics_test.go` | `gkill_get_mcp_help` の topic 本文（全 topic に本文・index の列挙・説明文から移した知識の実在・本文に書いてあるツール名の実在・3サーバ搭載・gkill と通信しない） |
 | `schema_contract_test.go` | tools/list どおりに呼べること（スキーマのキー集合 = 受け付けるキーの集合 − 廃止済み、全プロパティ指定スモーク、3サーバの同名ツール同一、世代の一致） |
 | `tool_schema_budget_test.go` | tools/list のバイト量が上限のファイル `src/server/gkill/mcp/tool_schema_budget.json` 内であること（超過・過小の両方で失敗）。説明文を意図して変えたときは `gkill_server mcp schema-budget --update` で上限を書き直す |
-| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。採取時は旧 Node 実装の出力、以後は前回コミットした Go の出力。要求の一覧 373 件）との**バイト一致**（tools/list・`schema_revision`・tools/call の応答（stdio / http × 3サーバ）・gkill へ送った要求）。`GKILL_MCP_UPDATE_GOLDEN=1` の更新経路が「書き直したものと比較が通り、コミット済みと同じバイト列」であることの自己検査を含む |
+| `golden_test.go` | コミット済みのゴールデン（`testdata/golden/`。最初に記録したのは旧 Node 実装の出力、以後は前回コミットした Go の出力。要求の一覧 376 件）との**バイト一致**（tools/list・`schema_revision`・tools/call の応答（stdio / http × 3サーバ）・gkill へ送った要求）。`GKILL_MCP_UPDATE_GOLDEN=1` の更新経路が「書き直したものと比較が通り、コミット済みと同じバイト列」であることの自己検査を含む |
 | `modern_protocol_test.go` | 新しいバージョン（2026-07-28）の受信処理（`modern_protocol.go`。ADR-0640）: バージョンの判定、ツールの結果が旧バージョンと同じであること、リクエストの外枠・ヘッダ・バージョンの誤りの番号と HTTP ステータス、切れたセッションの 401、並行要求で利用者が混ざらないこと |
 | `skill_resources_test.go` | Skills 拡張（`skill_resources.go`。ADR-0640）: 一覧・単体・中身の形、配らないスキルと理由、「無い」と「gkill の障害」の区別、mimeType の表 |
 | `config_test.go` | 設定ファイル `gkill_mcp.json` の生成と、フラグ > 環境変数 > ファイル > デフォルト値の優先順位、数値として読めない環境変数（`GKILL_FETCH_TIMEOUT_MS` / `MCP_PORT`）で起動を止めること |
@@ -475,7 +475,7 @@ MCP テストは全てモック/スタブベース（`mock_client_test.go` と�
 | テストファイル | テスト内容 |
 |-------------|-----------|
 | `readwrite_client_test.go` | GkillClient（callApi統合メソッド、fetchFile、認証リトライ） |
-| `readwrite_server_test.go` | McpServer統合（全45ツールディスパッチ、プラグインツール振り分け、IDF画像ブロック） |
+| `readwrite_server_test.go` | McpServer統合（全46ツールディスパッチ、プラグインツール振り分け、IDF画像ブロック） |
 
 ### 3.5 Android / Wear OS
 

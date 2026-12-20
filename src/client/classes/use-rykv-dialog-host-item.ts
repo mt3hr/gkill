@@ -3,10 +3,11 @@ import type { Notification } from '@/classes/datas/notification'
 import type { Tag } from '@/classes/datas/tag'
 import type { Text } from '@/classes/datas/text'
 import type { Kyou } from '@/classes/datas/kyou'
-import type { OpenedRykvDialog } from '@/pages/views/rykv-dialog-kind'
+import type { OpenedRykvDialog, RykvDialogKind, RykvDialogPayload } from '@/pages/views/rykv-dialog-kind'
 import type { GkillPropsBase } from '@/pages/views/gkill-props-base'
 import type { KyouDialogEmits } from '@/pages/views/kyou-dialog-emits'
 import type { ComponentRef } from '@/classes/component-ref'
+import { is_in_similar_kyous_column_view } from '@/classes/similar-kyous-column'
 import { build_kyou_dialog_relay } from '@/classes/kyou-view-relay'
 
 interface RykvDialogHostItemProps extends GkillPropsBase {
@@ -24,6 +25,7 @@ export function useRykvDialogHostItem(options: {
     emits: RykvDialogHostItemEmits,
 }) {
     const { props, emits } = options
+    const is_in_column_view = is_in_similar_kyous_column_view()
 
     // ── Template refs ──
     const dialog = ref<ComponentRef | null>(null)
@@ -40,6 +42,13 @@ export function useRykvDialogHostItem(options: {
             'clicked_kyou': (kyou: Kyou) => {
                 emits('focused_kyou', kyou)
                 emits('clicked_kyou', kyou)
+            },
+            'requested_open_rykv_dialog': (kind: RykvDialogKind, kyou: Kyou, payload?: RykvDialogPayload) => {
+                if (kind === 'similar_kyous' && is_in_column_view) {
+                    // このダイアログが列の手前に残るので、先に閉じる
+                    dialog.value?.hide?.()
+                }
+                emits('requested_open_rykv_dialog', kind, kyou, payload)
             },
         }),
         // closed はダイアログ固有なので共通のハンドラ一式には含まれない

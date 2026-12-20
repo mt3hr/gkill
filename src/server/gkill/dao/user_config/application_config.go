@@ -62,6 +62,15 @@ type ApplicationConfig struct {
 	// IsSemanticSearchAvailable は意味検索のモデルが置いてあるか。応答のたびに調べて入れる（保存しない）
 	IsSemanticSearchAvailable bool `json:"is_semantic_search_available"`
 
+	// IsSimilarSearchAvailable は「似た記録」を探せるか（意味検索を使う設定で、意味検索用のデータが1件以上ある）。保存しない
+	IsSimilarSearchAvailable bool `json:"is_similar_search_available"`
+
+	// SemanticMinScore は意味検索のしきい値（近さの下限）。nil は「決めていない」で、gkill のデフォルト値を使う
+	SemanticMinScore *float64 `json:"semantic_min_score"`
+
+	// DefaultSemanticMinScore は gkill のデフォルトのしきい値。画面に見せるために応答のたびに入れる（保存しない）
+	DefaultSemanticMinScore float64 `json:"default_semantic_min_score"`
+
 	URLogBookmarkletSession string `json:"urlog_bookmarklet_session"`
 
 	UserIsAdmin bool `json:"user_is_admin"`

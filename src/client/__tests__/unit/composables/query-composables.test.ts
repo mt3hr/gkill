@@ -256,6 +256,81 @@ describe('useKeywordQuery: And / Or / 意味 の3択', () => {
     expect(view.search_logic.value, '別の列へ「意味」を持ち越している').toBe('or')
   })
 
+  function make_similar_query(id: string): FindKyouQuery {
+    const query = new FindKyouQuery()
+    query.query_id = 'q1'
+    query.similar_kyou_id = id
+    return query
+  }
+
+  test('「類似」は、データがあるときだけ選べる。「意味」のモデルの有無とは別に決める', () => {
+    const only_similar = new ApplicationConfig()
+    only_similar.is_similar_search_available = true
+    const { view } = create_view(new FindKyouQuery(), { application_config: only_similar })
+    expect(view.is_show_similar.value).toBe(true)
+    expect(view.is_show_semantic.value).toBe(false)
+    expect(create_view(new FindKyouQuery()).view.is_show_similar.value).toBe(false)
+    expect(create_view(new FindKyouQuery(), { application_config: only_similar, is_semantic_selectable: undefined }).view.is_show_similar.value).toBe(false)
+  })
+
+  test('「類似」の条件が来たら「類似」を選ぶ。使えない環境でも隠さず、外せるようにする', async () => {
+    const { props, view } = create_view(new FindKyouQuery())
+    props.find_kyou_query = make_similar_query('kyou-a')
+    await flush_watchers()
+    expect(view.search_logic.value).toBe('similar')
+    expect(view.is_show_similar.value).toBe(true)
+    expect(view.use_words.value).toBe(true)
+    expect(view.get_similar_kyou_id()).toBe('kyou-a')
+    expect(view.get_use_words()).toBe(false)
+    expect(view.get_semantic_text()).toBeNull()
+  })
+
+  test('切り替えても、ID を文として探さない。文を ID として使わない', async () => {
+    const { props, view } = create_view(new FindKyouQuery())
+    props.find_kyou_query = make_semantic_query('旅行の計画')
+    await flush_watchers()
+    view.onChangedSearchLogic('similar')
+    expect(view.get_similar_kyou_id(), 'まだ ID を書いていない。"" は0件で、null（絞り込みなし）ではない').toBe('')
+    expect(view.get_semantic_text()).toBeNull()
+    view.similar_kyou_id.value = ' http://localhost:9999/kyou?kyou_id=kyou-a '
+    view.onChangedSimilarKyouId()
+    expect(view.get_similar_kyou_id()).toBe('kyou-a')
+    expect(view.get_keywords()).toBe('旅行の計画')
+    for (const logic of ['semantic', 'and', 'or'] as const) {
+      view.onChangedSearchLogic(logic)
+      expect(view.get_similar_kyou_id()).toBeNull()
+      expect(view.get_keywords()).toBe('旅行の計画')
+    }
+  })
+
+  test('クリアすると ID も消える。見出しのチェックを外しただけなら残る', async () => {
+    const { props, view, emits } = create_view(new FindKyouQuery())
+    props.find_kyou_query = make_similar_query('kyou-a')
+    await flush_watchers()
+    const unused = make_similar_query('')
+    unused.similar_kyou_id = null
+
+    view.use_words.value = false
+    props.find_kyou_query = unused
+    await flush_watchers()
+    expect(view.get_similar_kyou_id(), '外しているあいだは送らない').toBeNull()
+    view.use_words.value = true
+    expect(view.get_similar_kyou_id()).toBe('kyou-a')
+
+    // 親が条件を全部消したとき。欄のチェックは付いたまま、条件だけが変わる
+    props.find_kyou_query = unused.clone()
+    await flush_watchers()
+    expect(view.search_logic.value).toBe('or')
+    expect(view.similar_kyou_id.value).toBe('')
+
+    props.find_kyou_query = make_similar_query('kyou-b')
+    await flush_watchers()
+    view.onClickedClear()
+    expect(emits).toHaveBeenCalledWith('request_clear_keyword_query')
+    expect(view.similar_kyou_id.value).toBe('')
+    expect(view.search_logic.value).toBe('or')
+  })
+
   test('未作成の件数は「意味」を選んでいて1件以上のときだけ出す', async () => {
     const { props, view } = create_view(new FindKyouQuery(), { semantic_pending_count: 3 })
     expect(view.is_show_semantic_pending_count.value, 'ワード検索では出さない').toBe(false)

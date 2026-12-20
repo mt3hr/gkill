@@ -1,6 +1,7 @@
 'use strict'
 
 import { computed, nextTick, type Ref, ref, watch } from 'vue'
+import { normalize_result_options, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { deep_equals } from '@/classes/deep-equals'
 import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
@@ -110,6 +111,7 @@ export function useMiFindQueryEditorView(options: {
             find_query.keywords = keyword_query.value.get_keywords().concat()
             // 「意味」のときだけ非null（そのとき words / not_words は null）
             find_query.semantic_text = keyword_query.value.get_semantic_text()
+            find_query.similar_kyou_id = keyword_query.value.get_similar_kyou_id()
         }
 
         if (check_state_query.value) {
@@ -133,6 +135,7 @@ export function useMiFindQueryEditorView(options: {
                     break
             }
         }
+        inherit_result_options(find_query, query.value)
 
         if (tag_query.value) {
             const tags = tag_query.value.get_tags()?.concat()
@@ -166,6 +169,7 @@ export function useMiFindQueryEditorView(options: {
         const find_query = generate_query()
         find_query.query_id = props.gkill_api.generate_uuid()
         find_query.mi_sort_type = get_default_query().mi_sort_type
+        normalize_result_options(find_query)
         query.value = find_query
     }
 
@@ -176,6 +180,8 @@ export function useMiFindQueryEditorView(options: {
         find_query.words = d.words === null ? null : d.words.concat()
         find_query.not_words = d.not_words === null ? null : d.not_words.concat()
         find_query.semantic_text = d.semantic_text
+        find_query.similar_kyou_id = d.similar_kyou_id
+        normalize_result_options(find_query)
         find_query.keywords = d.keywords.concat()
         find_query.words_and = d.words_and
         query.value = find_query

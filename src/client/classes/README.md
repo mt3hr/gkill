@@ -9,7 +9,7 @@ Vue コンポーネント（`pages/`）から使用されるロジック層。
 
 ```
 classes/
-├── (ルートファイル 404個)        # use-*.ts Composable + ユーティリティ
+├── (ルートファイル 411個)        # use-*.ts Composable + ユーティリティ
 ├── api/                        # GkillAPI クライアント → api/README.md
 ├── datas/                      # データモデル → datas/README.md
 ├── dnote/                      # Dynamic Note システム → dnote/README.md
@@ -214,6 +214,9 @@ Vue 3 の Composable パターン（`use-*.ts`）でコンポーネントのロ�
 | `decode-text.ts` | テキストファイルの文字コード判定・デコード |
 | `kftl-tabs.ts` | KFTL のタブの純関数（`derive_kftl_tab_label` / `add_kftl_tab` / `close_kftl_tab` / `load_kftl_tabs` / `save_kftl_tabs`）。タブは常に1枚以上。旧形式の単一キー `kftl_content` からの移行もここ。`parse_kftl_tabs` は不正な JSONでも throw しない |
 | `kyou-view-relay.ts` | Kyou 系イベントの中継ハンドラ一式（`build_kyou_view_relay` / `build_kyou_dialog_relay` / ページ最上位の `RykvDialogHost` 用 `build_kyou_dialog_host_handlers`）。`v-on="crudRelayHandlers"` にそのまま渡す |
+| `kyou-sort.ts` | 記録の並べ替え（`compare_kyous` / `to_sorted_kyous` / `sort_kyous_in_place`）。比べ方はサーバの `api/kyou_sort.go` と同じ（ADR-0121） |
+| `similar-kyous-query.ts` | 「類似検索」の列とダイアログの条件を作る、貼り付けた URL から ID を取り出す（ADR-0126） |
+| `similar-kyous-column.ts` | ライフログビューの中かどうかを伝える。中なら「類似検索」を右端の列で、ほかの画面ならダイアログで開く |
 | `kyou-reload.ts` | Kyou を最新化する唯一の関数群（`refresh_kyou` / `refresh_kyou_in_list` / `build_mi_reload_query`）。同じ更新から発生した再取得は `new_reload_batch()` の値を共有して1回にまとめる。再取得中は `is_kyou_reloading(id)` が true |
 | `cascade-delete-kyou.ts` | Kyou 削除時の連鎖削除。付随する Tag / Text / Notification と、その Kyou を参照している ReKyou / MiReKyou も論理削除する。処理はサーバの `/api/delete_kyou_cascade`（MCP と同じ1実装）で、ここは呼んで結果を画面へ反映するだけ |
 | `drag-drop-indicator.ts` | ドラッグ&ドロップの並べ替えで「どこに入るか」を見せる挿入線。**dragover の線と drop の挿入先を同じ `decide_drop_position()` で決める**（横断規約。drop だけに別の判定を書くと「線は下なのに上に入る」）。線の状態は「いま出している要素1つ」をモジュールで持ってクラスを直接付け外しする（数百ノードの構造ツリーに reactive 状態を配らない）。構造ツリー（`use-foldable-struct.ts`）・集計ビュー（`use-dnote-item-view.ts` / `use-dnote-item-list-view.ts` / `use-dnote-item-table-view.ts`）・関連情報の編集（`use-ryuu-item-view.ts`）が共用。守るテスト: `drag-drop-indicator.test.ts` / `drag-drop-source-scan.test.ts` |

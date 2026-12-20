@@ -25,6 +25,8 @@ func init() {
 	ServerCmd.PersistentFlags().StringVar(&gkill_options.GkillHomeDir, "gkill_home_dir", gkill_options.GkillHomeDir, "")
 	ServerCmd.PersistentFlags().StringVar(&gkill_options.ServerAddress, "address", gkill_options.ServerAddress, "")
 	ServerCmd.PersistentFlags().BoolVar(&gkill_options.DisableTLSForce, "disable_tls", gkill_options.DisableTLSForce, "")
+	ServerCmd.PersistentFlags().BoolVar(&gkill_options.DisableSemantic, "disable_semantic", gkill_options.DisableSemantic, "do not search by meaning, regardless of the server config")
+	ServerCmd.PersistentFlags().IntVar(&gkill_options.SemanticGPULayers, "semantic_gpu_layers", gkill_options.SemanticGPULayers, "number of layers of the image search model to run on the GPU (needs a GPU build of llama-server on PATH; 0 = CPU only)")
 	ServerCmd.PersistentFlags().BoolVar(&gkill_options.IsCacheInMemory, "cache_in_memory", gkill_options.IsCacheInMemory, "")
 	ServerCmd.PersistentFlags().BoolVar(&gkill_options.CacheRepsLocalStorage, "cache_reps_local", gkill_options.CacheRepsLocalStorage, "")
 	ServerCmd.PersistentFlags().IntVar(&gkill_options.GoroutinePool, "goroutine_pool", gkill_options.GoroutinePool, "")

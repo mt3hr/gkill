@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"sync"
 
 	"github.com/mt3hr/gkill/src/server/gkill/dao/sqlite3impl"
@@ -172,6 +173,23 @@ var applicationConfigDefaultValue = map[string]any{
 	"DASHBOARD_JSON_DATA":           &nullJSONStr,
 	"PLAYING_TIMEIS_JSON_DATA":      &nullJSONStr,
 	"SAVED_FIND_QUERY_JSON_DATA":    &nullJSONStr,
+	// 空文字は「利用者が決めていない」。値を入れておくと、gkill のデフォルト値を見直しても反映されなくなる
+	"SEMANTIC_MIN_SCORE": "",
+}
+
+func formatSemanticMinScore(score *float64) string {
+	if score == nil {
+		return ""
+	}
+	return strconv.FormatFloat(*score, 'f', -1, 64)
+}
+
+func parseSemanticMinScore(value string) (*float64, error) {
+	score, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return nil, fmt.Errorf("error at parse SEMANTIC_MIN_SCORE %q: %w", value, err)
+	}
+	return &score, nil
 }
 
 // NewAccountDefaultPage は、新しく作ったアカウントが最初に開く画面（記録ビュー。ADR-0423）。
@@ -192,6 +210,7 @@ var ignoreDeviceNameConfigKey = []string{
 	"DASHBOARD_JSON_DATA",
 	"PLAYING_TIMEIS_JSON_DATA",
 	"SAVED_FIND_QUERY_JSON_DATA",
+	"SEMANTIC_MIN_SCORE",
 }
 
 func (a *applicationConfigDAOSQLite3Impl) GetAllApplicationConfigs(ctx context.Context) ([]*ApplicationConfig, error) {
@@ -466,7 +485,19 @@ SELECT
 	WHERE USER_ID = GROUPED_APPLICATION_CONFIG.USER_ID
 	AND DEVICE = 'ALL'
 	AND KEY = 'SAVED_FIND_QUERY_JSON_DATA'
-  ) AS SAVED_FIND_QUERY_JSON_DATA
+  ) AS SAVED_FIND_QUERY_JSON_DATA,
+  /* SEMANTIC_MIN_SCORE */ (
+    SELECT
+	  CASE
+	    WHEN VALUE IS NOT NULL AND COUNT(VALUE) = 1
+		THEN VALUE
+		ELSE ?
+	  END
+	FROM APPLICATION_CONFIG
+	WHERE USER_ID = GROUPED_APPLICATION_CONFIG.USER_ID
+	AND DEVICE = 'ALL'
+	AND KEY = 'SEMANTIC_MIN_SCORE'
+  ) AS SEMANTIC_MIN_SCORE
 FROM APPLICATION_CONFIG AS GROUPED_APPLICATION_CONFIG
 GROUP BY USER_ID, DEVICE
 `
@@ -508,6 +539,7 @@ GROUP BY USER_ID, DEVICE
 		applicationConfigDefaultValue["DASHBOARD_JSON_DATA"],
 		applicationConfigDefaultValue["PLAYING_TIMEIS_JSON_DATA"],
 		applicationConfigDefaultValue["SAVED_FIND_QUERY_JSON_DATA"],
+		applicationConfigDefaultValue["SEMANTIC_MIN_SCORE"],
 	)
 	if err != nil {
 		err = fmt.Errorf("error at query :%w", err)
@@ -538,6 +570,7 @@ GROUP BY USER_ID, DEVICE
 			dashboardJsonData := ""
 			playingTimeisJsonData := ""
 			savedFindQueryJsonData := ""
+			semanticMinScore := ""
 
 			err = rows.Scan(
 				&applicationConfig.UserID,
@@ -564,6 +597,7 @@ GROUP BY USER_ID, DEVICE
 				&dashboardJsonData,
 				&playingTimeisJsonData,
 				&savedFindQueryJsonData,
+				&semanticMinScore,
 			)
 			if err != nil {
 				return nil, err
@@ -612,6 +646,12 @@ GROUP BY USER_ID, DEVICE
 			if savedFindQueryJsonData != "" {
 				s := json.RawMessage(savedFindQueryJsonData)
 				applicationConfig.SavedFindQueryJSONData = &s
+			}
+			if semanticMinScore != "" {
+				applicationConfig.SemanticMinScore, err = parseSemanticMinScore(semanticMinScore)
+				if err != nil {
+					return nil, err
+				}
 			}
 
 			applicationConfigs = append(applicationConfigs, applicationConfig)
@@ -896,7 +936,19 @@ SELECT
 	WHERE USER_ID = GROUPED_APPLICATION_CONFIG.USER_ID
 	AND DEVICE = 'ALL'
 	AND KEY = 'SAVED_FIND_QUERY_JSON_DATA'
-  ) AS SAVED_FIND_QUERY_JSON_DATA
+  ) AS SAVED_FIND_QUERY_JSON_DATA,
+  /* SEMANTIC_MIN_SCORE */ (
+    SELECT
+	  CASE
+	    WHEN VALUE IS NOT NULL AND COUNT(VALUE) = 1
+		THEN VALUE
+		ELSE ?
+	  END
+	FROM APPLICATION_CONFIG
+	WHERE USER_ID = GROUPED_APPLICATION_CONFIG.USER_ID
+	AND DEVICE = 'ALL'
+	AND KEY = 'SEMANTIC_MIN_SCORE'
+  ) AS SEMANTIC_MIN_SCORE
 FROM APPLICATION_CONFIG AS GROUPED_APPLICATION_CONFIG
 GROUP BY USER_ID, DEVICE
 HAVING USER_ID = ? AND DEVICE = ?
@@ -937,6 +989,7 @@ HAVING USER_ID = ? AND DEVICE = ?
 		applicationConfigDefaultValue["DASHBOARD_JSON_DATA"],
 		applicationConfigDefaultValue["PLAYING_TIMEIS_JSON_DATA"],
 		applicationConfigDefaultValue["SAVED_FIND_QUERY_JSON_DATA"],
+		applicationConfigDefaultValue["SEMANTIC_MIN_SCORE"],
 
 		userID,
 		device,
@@ -973,6 +1026,7 @@ HAVING USER_ID = ? AND DEVICE = ?
 			dashboardJsonData := ""
 			playingTimeisJsonData := ""
 			savedFindQueryJsonData := ""
+			semanticMinScore := ""
 
 			err = rows.Scan(
 				&applicationConfig.UserID,
@@ -999,6 +1053,7 @@ HAVING USER_ID = ? AND DEVICE = ?
 				&dashboardJsonData,
 				&playingTimeisJsonData,
 				&savedFindQueryJsonData,
+				&semanticMinScore,
 			)
 
 			if ryuuJSONData != "" {
@@ -1044,6 +1099,12 @@ HAVING USER_ID = ? AND DEVICE = ?
 			if savedFindQueryJsonData != "" {
 				s := json.RawMessage(savedFindQueryJsonData)
 				applicationConfig.SavedFindQueryJSONData = &s
+			}
+			if semanticMinScore != "" {
+				applicationConfig.SemanticMinScore, err = parseSemanticMinScore(semanticMinScore)
+				if err != nil {
+					return nil, err
+				}
 			}
 
 			applicationConfigs = append(applicationConfigs, applicationConfig)
@@ -1156,6 +1217,7 @@ INSERT INTO APPLICATION_CONFIG (
 		"DASHBOARD_JSON_DATA":           applicationConfig.DashboardJSONData,
 		"PLAYING_TIMEIS_JSON_DATA":      applicationConfig.PlayingTimeIsJSONData,
 		"SAVED_FIND_QUERY_JSON_DATA":    applicationConfig.SavedFindQueryJSONData,
+		"SEMANTIC_MIN_SCORE":            formatSemanticMinScore(applicationConfig.SemanticMinScore),
 	}
 	for key, value := range insertValuesMap {
 		gkill_log.LogSQL(ctx, sql)
@@ -1268,6 +1330,7 @@ INSERT INTO APPLICATION_CONFIG (
 		"DASHBOARD_JSON_DATA":           applicationConfigDefaultValue["DASHBOARD_JSON_DATA"],
 		"PLAYING_TIMEIS_JSON_DATA":      applicationConfigDefaultValue["PLAYING_TIMEIS_JSON_DATA"],
 		"SAVED_FIND_QUERY_JSON_DATA":    applicationConfigDefaultValue["SAVED_FIND_QUERY_JSON_DATA"],
+		"SEMANTIC_MIN_SCORE":            applicationConfigDefaultValue["SEMANTIC_MIN_SCORE"],
 	}
 	for key, value := range insertValuesMap {
 		gkill_log.LogSQL(ctx, sql)
@@ -1374,6 +1437,7 @@ INSERT INTO APPLICATION_CONFIG (
 		"DASHBOARD_JSON_DATA":           applicationConfig.DashboardJSONData,
 		"PLAYING_TIMEIS_JSON_DATA":      applicationConfig.PlayingTimeIsJSONData,
 		"SAVED_FIND_QUERY_JSON_DATA":    applicationConfig.SavedFindQueryJSONData,
+		"SEMANTIC_MIN_SCORE":            formatSemanticMinScore(applicationConfig.SemanticMinScore),
 	}
 
 	checkExistStmt, err := tx.PrepareContext(ctx, checkExistSQL)

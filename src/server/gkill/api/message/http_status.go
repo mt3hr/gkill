@@ -536,4 +536,11 @@ var errorCodeHTTPStatus = map[string]int{
 	AddSemanticVectorsError:                                          http.StatusInternalServerError, // ERR000471
 	SemanticModelMismatchError:                                       http.StatusConflict,            // ERR000472
 	ShareSemanticQueryNotSupportedError:                              http.StatusBadRequest,          // ERR000473
+	InvalidKyouResultOptionsError:                                    http.StatusBadRequest,          // ERR000474
+	KyousCursorMismatchError:                                         http.StatusBadRequest,          // ERR000475
+	SemanticSearchDisabledError:                                      http.StatusConflict,            // ERR000476
+	InvalidSemanticRequestDataError:                                  http.StatusBadRequest,          // ERR000477
+	InvalidSemanticResponseDataError:                                 http.StatusInternalServerError, // ERR000478
+	SemanticOperationError:                                           http.StatusInternalServerError, // ERR000479
+	RelatedKyouTargetNotFoundError:                                   http.StatusNotFound,            // ERR000480
 }

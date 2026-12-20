@@ -11,7 +11,7 @@
 ;   /GKILLHOME=<ホーム>  /GKILLADDRESS=<127.0.0.1:ポート>  /GKILLTASK=<タスク名>  /GKILLACCOUNTFILE=<無人でカスタムを試す入力>
 ;   /GKILLMAINT=plugins|ai（2回目以降の無人実行で「プラグインを追加・削除する」「AI 連携の設定を変える」を選ぶ）
 ;   /GKILLAI=<AI アプリのカンマ区切り>（無人実行で AI 連携を選ぶ。画面を出さないときだけ有効）
-;   /GKILLTOOLS=ffmpeg|semantic|all|none（無人実行で追加ツールをインストール・削除する。書かなければ追加ツールに触らない。画面を出さないときだけ有効）
+;   /GKILLTOOLS=ffmpeg|semantic|semantic_image|all|none（all は ffmpeg と文のモデルだけ。none は全部外す）（無人実行で追加ツールをインストール・削除する。書かなければ追加ツールに触らない。画面を出さないときだけ有効）
 ;   /GKILLSEMANTICTASK=on|off（無人実行で、意味検索用のデータを毎日作るタスクを登録する・消す。書かなければ触らない。画面を出さないときだけ有効）
 ;
 ; AI 連携（MCP）のページは、`gkill_server ai_clients detect` の結果（入っている AI アプリ）を並べるだけ。登録と解除は setup が行う（ADR-1005）。
@@ -359,6 +359,27 @@ ko.ToolSemanticName=의미 검색 모델
 es.ToolSemanticName=el modelo de búsqueda por significado
 fr.ToolSemanticName=le modèle de recherche par le sens
 de.ToolSemanticName=Das Modell für die Bedeutungssuche
+ja.ToolSemanticImage=画像検索のモデル（写真・動画・録音を、写っているものや聞こえることの文で探せるようにする。計算はこの PC の中だけで行い、記録を外へ送らない。データを作る間は約 1 GB のメモリを使い、画像1枚に数秒かかる。ダウンロードは約 %1 MB、配布元は Hugging Face の ggml-org/embeddinggemma-2-GGUF と GitHub の ggml-org/llama.cpp）
+en.ToolSemanticImage=Image search model (finds photos, videos and recordings from a sentence describing what is seen or heard; everything is computed on this PC and no records are sent out; preparing the data uses about 1 GB of memory and a few seconds per image; about %1 MB to download, from ggml-org/embeddinggemma-2-GGUF on Hugging Face and ggml-org/llama.cpp on GitHub)
+zh.ToolSemanticImage=图片搜索模型（用描述画面或声音的句子查找照片、视频和录音；计算只在这台电脑上进行，不会向外发送记录；生成数据时约使用 1 GB 内存，每张图片需要几秒；下载约 %1 MB，来自 Hugging Face 上的 ggml-org/embeddinggemma-2-GGUF 和 GitHub 上的 ggml-org/llama.cpp）
+ko.ToolSemanticImage=이미지 검색 모델(보이는 것이나 들리는 것을 문장으로 써서 사진・동영상・녹음을 찾을 수 있게 합니다. 계산은 이 PC 안에서만 하고 기록을 밖으로 보내지 않습니다. 데이터를 만드는 동안 메모리를 약 1 GB 쓰고 이미지 한 장에 몇 초가 걸립니다. 다운로드는 약 %1 MB, 배포처는 Hugging Face의 ggml-org/embeddinggemma-2-GGUF와 GitHub의 ggml-org/llama.cpp)
+es.ToolSemanticImage=Modelo de búsqueda de imágenes (encuentra fotos, vídeos y grabaciones con una frase que describa lo que se ve o se oye; todo se calcula en este PC y no se envía ningún registro; preparar los datos usa cerca de 1 GB de memoria y unos segundos por imagen; descarga de unos %1 MB, desde ggml-org/embeddinggemma-2-GGUF en Hugging Face y ggml-org/llama.cpp en GitHub)
+fr.ToolSemanticImage=Modèle de recherche d'images (trouve photos, vidéos et enregistrements audio à partir d'une phrase décrivant ce que l'on voit ou entend ; tout est calculé sur ce PC et aucun enregistrement n'est envoyé ; la préparation utilise environ 1 Go de mémoire et quelques secondes par image ; environ %1 Mo à télécharger, depuis ggml-org/embeddinggemma-2-GGUF sur Hugging Face et ggml-org/llama.cpp sur GitHub)
+de.ToolSemanticImage=Modell für die Bildersuche (findet Fotos, Videos und Aufnahmen anhand eines Satzes, der beschreibt, was zu sehen oder zu hören ist; alles wird auf diesem PC berechnet, es werden keine Einträge verschickt; das Vorbereiten braucht etwa 1 GB Arbeitsspeicher und einige Sekunden je Bild; etwa %1 MB Download, von ggml-org/embeddinggemma-2-GGUF auf Hugging Face und ggml-org/llama.cpp auf GitHub)
+ja.ToolSemanticImageInstalled=画像検索のモデル（入っています。チェックを外すと消します）
+en.ToolSemanticImageInstalled=Image search model (installed; uncheck to remove it)
+zh.ToolSemanticImageInstalled=图片搜索模型（已安装；取消勾选即移除）
+ko.ToolSemanticImageInstalled=이미지 검색 모델(설치되어 있습니다. 선택을 해제하면 제거합니다)
+es.ToolSemanticImageInstalled=Modelo de búsqueda de imágenes (instalado; desmárquelo para quitarlo)
+fr.ToolSemanticImageInstalled=Modèle de recherche d'images (installé ; décochez pour le retirer)
+de.ToolSemanticImageInstalled=Modell für die Bildersuche (installiert; zum Entfernen abwählen)
+ja.ToolSemanticImageName=画像検索のモデル
+en.ToolSemanticImageName=the image search model
+zh.ToolSemanticImageName=图片搜索模型
+ko.ToolSemanticImageName=이미지 검색 모델
+es.ToolSemanticImageName=el modelo de búsqueda de imágenes
+fr.ToolSemanticImageName=le modèle de recherche d'images
+de.ToolSemanticImageName=Das Modell für die Bildersuche
 ja.SemanticTask=意味検索用のデータを毎日作る（午前3時。PC が動いていなければ、次に使い始めたとき。電池で動いているときは作らない）
 en.SemanticTask=Prepare the data for meaning search every day (at 3 a.m., or the next time you use the PC if it was off; not while running on battery)
 zh.SemanticTask=每天准备语义搜索用的数据（凌晨 3 点；如果当时电脑没有开机，则在下次使用时；使用电池时不进行）
@@ -742,6 +763,13 @@ begin
     else
       Result := FmtMessage(CustomMessage('ToolSemantic'), [Megabytes]);
   end
+  else if ID = 'semantic_image' then
+  begin
+    if (DetectField(Line, 'source') = 'gkill') and (DetectField(Line, 'update') <> '1') then
+      Result := CustomMessage('ToolSemanticImageInstalled')
+    else
+      Result := FmtMessage(CustomMessage('ToolSemanticImage'), [Megabytes]);
+  end
   else if ID <> 'ffmpeg' then
     Result := ID
   else if (DetectField(Line, 'source') = 'gkill') and (DetectField(Line, 'update') <> '1') then
@@ -757,6 +785,8 @@ function ToolName(ID: String): String;
 begin
   if ID = 'semantic' then
     Result := CustomMessage('ToolSemanticName')
+  else if ID = 'semantic_image' then
+    Result := CustomMessage('ToolSemanticImageName')
   else
     Result := ID;
 end;
@@ -1215,7 +1245,7 @@ begin
       RunSemanticTask('unregister');
     ModelReady := True;
     if TestParam('GKILLTOOLS') = 'none' then
-      RunInstallTools('all', ' --remove', 'RemovingTool')
+      RunInstallTools('all semantic_image', ' --remove', 'RemovingTool')
     else if TestParam('GKILLTOOLS') <> '' then
       ModelReady := RunInstallTools(TestParam('GKILLTOOLS'), ' --ignore_path', 'InstallingTool');
     if ModelReady and (TestParam('GKILLSEMANTICTASK') = 'on') then

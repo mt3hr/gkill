@@ -86,6 +86,22 @@
                             <v-text-field type="number" min="-1" v-model="rykv_default_period" />
                         </td>
                     </tr>
+                    <tr v-if="cloned_application_config.is_semantic_search_available">
+                        <td>
+                            {{ i18n.global.t("SEMANTIC_MIN_SCORE_TITLE") }}
+                        </td>
+                        <td>
+                            <v-text-field class="application_config_semantic_min_score" type="number" min="-1" max="1"
+                                step="0.01" v-model="semantic_min_score_text" persistent-placeholder
+                                :placeholder="cloned_application_config.default_semantic_min_score.toString()" />
+                        </td>
+                    </tr>
+                    <tr v-if="cloned_application_config.is_semantic_search_available">
+                        <td colspan="2">
+                            <SemanticStatusView :application_config="application_config" :gkill_api="gkill_api"
+                                @received_errors="(errors: Array<GkillError>) => emits('received_errors', errors)" />
+                        </td>
+                    </tr>
                     <tr>
                         <td>
                             {{ i18n.global.t("DISPLAY_MODE_TITLE") }}
@@ -284,6 +300,8 @@
 <script setup lang="ts">
 import { i18n } from '@/i18n'
 
+import type { GkillError } from '@/classes/api/gkill-error'
+import SemanticStatusView from './semantic-status-view.vue'
 import EditDeviceStructDialog from '../dialogs/edit-device-struct-dialog.vue'
 import EditKFTLTemplateDialog from '../dialogs/edit-kftl-template-struct-dialog.vue'
 import EditRepStructDialog from '../dialogs/edit-rep-struct-dialog.vue'
@@ -342,6 +360,7 @@ const {
     mi_default_board,
     mi_board_names,
     rykv_default_period,
+    semantic_min_score_text,
     is_checked_use_rykv_period,
     use_dark_theme,
     is_show_share_footer,

@@ -65,6 +65,7 @@ const PERSISTED_FIELDS = [
     'mi_default_board',
     'rykv_default_period',
     'mi_default_period',
+    'semantic_min_score',
     'is_show_share_footer',
     'default_page',
     'show_tags_in_list',

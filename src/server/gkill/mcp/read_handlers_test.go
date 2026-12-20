@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mt3hr/gkill/src/server/gkill/kyou_cursor"
 	"github.com/mt3hr/gkill/src/server/gkill/mcp/jsonobj"
 )
 
@@ -1186,7 +1187,7 @@ func TestEnforceKyousSizeBudget(t *testing.T) {
 			"plugin_content", obj("requested", 3, "inlined", 3, "truncated", 0, "skipped", 0, "errors", 0, "total_text_length", 900),
 		)
 		oneEntry := jsonobj.ByteLength(arrAt(t, payload, "kyous")[0])
-		EnforceKyousSizeBudget(payload, float64(oneEntry*2)/(1024*1024))
+		EnforceKyousSizeBudget(payload, float64(oneEntry*2)/(1024*1024), obj())
 
 		ids := []any{}
 		for _, entry := range arrAt(t, payload, "kyous") {
@@ -1203,9 +1204,33 @@ func TestEnforceKyousSizeBudget(t *testing.T) {
 		expectEqual(t, objAt(t, payload, "plugin_content").Value("total_text_length"), 600)
 	})
 
+	t.Run("builds the cursor of the sort_type that was asked for", func(t *testing.T) {
+		at := func(day int) time.Time { return time.Date(2026, 9, day, 0, 0, 0, 0, time.FixedZone("", 9*60*60)) }
+		for sortType, want := range map[string]kyou_cursor.Cursor{
+			"related_time_asc": {Time: at(11)},
+			"create_time_desc": {Time: at(12)},
+			"update_time_asc":  {Time: at(13)},
+			"semantic_score":   {Score: 0.8123},
+		} {
+			entry := func(id int) *jsonobj.Object {
+				return kyou(id, strings.Repeat("a", 300)).Merge(obj("create_time", "2026-09-12T00:00:00+09:00", "update_time", "2026-09-13T00:00:00+09:00", "semantic_score", 0.8123))
+			}
+			payload := obj("kyous", arr(entry(1), entry(2)), "returned_count", 2, "remaining_count", 0, "has_more", false,
+				"semantic_search", obj("status", "ok", "model", "m", "min_score", 0.8, "top_k", 5))
+			EnforceKyousSizeBudget(payload, 600.0/(1024*1024), obj("semantic_text", "sea", "sort_type", sortType))
+			got, err := kyou_cursor.Parse(jsString(payload.Value("next_cursor")))
+			expectNoError(t, err)
+			want.SortType, want.ID, want.DataType = sortType, "1", "t"
+			want.Conditions = kyou_cursor.ConditionsOf(kyou_cursor.SemanticConditions{Text: "sea", Model: "m", MinScore: 0.8, TopK: 5})
+			expectTrue(t, got.RelatedTime.Equal(at(11)) && got.Time.Equal(want.Time), "%s: times = %v %v", sortType, got.RelatedTime, got.Time)
+			got.RelatedTime, got.Time, want.Time = time.Time{}, time.Time{}, time.Time{}
+			expectTrue(t, got == want, "%s: cursor = %+v, want %+v", sortType, got, want)
+		}
+	})
+
 	t.Run("returns a first entry that alone exceeds the budget, with a warning", func(t *testing.T) {
 		payload := obj("kyous", arr(kyou(1, strings.Repeat("a", 3000)), kyou(2, "b")), "returned_count", 2, "remaining_count", 0, "has_more", false)
-		EnforceKyousSizeBudget(payload, 100/(1024*1024))
+		EnforceKyousSizeBudget(payload, 100/(1024*1024), obj())
 
 		expectEqual(t, len(arrAt(t, payload, "kyous")), 1)
 		expectEqual(t, payload.Value("has_more"), true)
@@ -1220,9 +1245,24 @@ func TestEnforceKyousSizeBudget(t *testing.T) {
 
 	t.Run("leaves a page within the budget untouched", func(t *testing.T) {
 		payload := obj("kyous", arr(kyou(1, "a")), "returned_count", 1, "remaining_count", 4, "has_more", true, "next_cursor", "keep")
-		EnforceKyousSizeBudget(payload, 1)
+		EnforceKyousSizeBudget(payload, 1, nil)
 		expectEqual(t, payload, obj("kyous", arr(kyou(1, "a")), "returned_count", 1, "remaining_count", 4, "has_more", true, "next_cursor", "keep"))
 	})
+}
+
+// TestGetKyousPassesSemanticSearchThrough は、意味検索の様子がそのまま返り、意味検索でなければ載らないことを見る。
+func TestGetKyousPassesSemanticSearchThrough(t *testing.T) {
+	page := func() *jsonobj.Object {
+		return obj("kyous", arr(), "returned_count", 0, "remaining_count", 0, "has_more", false)
+	}
+	plain, err := HandleReadToolCall(makeCtx(resolving(page)), "gkill_get_kyous", obj())
+	expectNoError(t, err)
+	expectTrue(t, !plain.Has("semantic_search"), "semantic_search without semantic_text")
+	search := obj("status", "below_min_score", "best_score", 0.7)
+	got, err := HandleReadToolCall(makeCtx(resolving(func() *jsonobj.Object { return page().Merge(obj("semantic_search", search)) })),
+		"gkill_get_kyous", obj("query", obj("semantic_text", "sea")))
+	expectNoError(t, err)
+	expectEqual(t, got.Value("semantic_search"), search)
 }
 
 func TestHandleReadToolCallGetKyous20260919Additions(t *testing.T) {

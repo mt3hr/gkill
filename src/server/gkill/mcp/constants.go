@@ -103,7 +103,8 @@ var KyousIdfKindValues = NewStringSet("image", "video", "audio", "zip", "other")
 
 // MaxCursorLength: カーソルは v2 から、中身を解釈しない文字列（複合形式 {RFC3339Nano}::{ID}）。
 // MCP 側は解釈せずそのまま渡す。長さだけ制限して異常に長い値を防ぐ。
-const MaxCursorLength = 512
+// デフォルト以外の並び順のカーソル（kyou_cursor）は日時3つと ID・種類を入れて base64 にするので、ID の長いプラグインでも収まる長さにする。
+const MaxCursorLength = 2048
 
 // AppConfigFields は gkill_get_application_config の fields による項目の絞り込みの許可値。
 var AppConfigFields = NewStringSet(
@@ -233,6 +234,7 @@ var KyousQueryStringArrayFields = NewStringSet(
 	"timeis_words",
 	"timeis_not_words",
 	"timeis_tags",
+	"semantic_targets",
 )
 
 var KyousQueryNumberFields = NewStringSet("map_radius", "map_latitude", "map_longitude")
@@ -247,7 +249,25 @@ type IntegerFieldSpec struct {
 var KyousQueryIntegerFields = []IntegerFieldSpec{
 	{Name: "period_of_time_start_time_second", Min: 0, Max: 86399},
 	{Name: "period_of_time_end_time_second", Min: 0, Max: 86399},
+	{Name: "semantic_top_k", Min: 1, Max: 1_000_000},
+	{Name: "semantic_max_per_text", Min: 1, Max: 1_000_000},
 }
+
+// ScoreFieldSpec は、範囲の決まった小数の検索条件。
+type ScoreFieldSpec struct {
+	Name string
+	Min  float64
+	Max  float64
+}
+
+var KyousQueryScoreFields = []ScoreFieldSpec{
+	{Name: "semantic_min_score", Min: -1, Max: 1},
+	{Name: "semantic_image_min_score", Min: -1, Max: 1},
+	{Name: "semantic_diversity", Min: 0, Max: 1},
+}
+
+// SemanticTargets は query.semantic_targets に書ける対象。本体の find.SemanticTargetNames と同じ値
+var SemanticTargets = NewStringSet("text", "file", "image")
 
 // DateTimeFieldSpec は日時の検索条件の展開規則。
 type DateTimeFieldSpec struct {
@@ -305,6 +325,11 @@ func buildKyousQueryAllFields() *StringSet {
 	// 上の集合に属さない、個別に検証しているキー
 	s.Add("period_of_time_week_of_days")
 	s.Add("semantic_text")
+	s.Add("similar_kyou_id")
+	for _, spec := range KyousQueryScoreFields {
+		s.Add(spec.Name)
+	}
+	s.Add("sort_type")
 	s.Add("mi_board_name")
 	s.Add("mi_check_state")
 	s.Add("mi_sort_type")
@@ -350,6 +375,14 @@ const InlinePluginContentDeadlineMS = 30000
 const MaxInlinePluginContentHTMLLength = 400000
 
 var MiCheckStates = NewStringSet("all", "checked", "uncheck")
+
+// KyouSortTypes は query.sort_type に書ける並び順。本体の find.KyouSortTypes と同じ値
+// （本体の api は import できないので、揃っていることは main/common/mcp_test.go が見る）。
+var KyouSortTypes = NewStringSet("related_time_desc", "related_time_asc", "create_time_desc", "create_time_asc", "update_time_desc", "update_time_asc", "semantic_score")
+
+// DefaultKyouSortType は sort_type を省いたときの並び順。このときだけカーソルが {関連日時}::{ID} の形になる。
+const DefaultKyouSortType = "related_time_desc"
+
 var MiSortTypes = NewStringSet("create_time", "estimate_start_time", "estimate_end_time", "limit_time")
 
 // ---------------------------------------------------------------------------

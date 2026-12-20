@@ -2,12 +2,16 @@ package gkill_server_api
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +21,7 @@ import (
 	"github.com/mt3hr/gkill/src/server/gkill/api/req_res"
 	"github.com/mt3hr/gkill/src/server/gkill/api/semantic_search"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/reps"
+	"github.com/mt3hr/gkill/src/server/gkill/dao/server_config"
 	"github.com/mt3hr/gkill/src/server/gkill/dao/share_kyou_info"
 	"github.com/mt3hr/gkill/src/server/gkill/main/common/gkill_options"
 	"github.com/mt3hr/gkill/src/server/gkill/semantic"
@@ -165,8 +170,9 @@ func vectorWithSimilarity(query []float32, similarity float64) []float32 {
 	return vector
 }
 
+// semanticQuery は近さの下限を付けない意味検索の条件を返す（しきい値そのものを見るテストだけが、値を決める）。
 func semanticQuery(text string) *find.FindQuery {
-	return &find.FindQuery{SemanticText: &text, OnlyLatestData: true, IncludeCreateMi: true}
+	return &find.FindQuery{SemanticText: &text, SemanticMinScore: new(-1.0), OnlyLatestData: true, IncludeCreateMi: true}
 }
 
 func assertKyouIDs(t *testing.T, kyous []reps.Kyou, want map[string]string) {
@@ -183,43 +189,51 @@ func assertKyouIDs(t *testing.T, kyous []reps.Kyou, want map[string]string) {
 	}
 }
 
-// TestSemanticSearchKeepsNearestTexts は、近いほうから30の文だけが残り、同じ文の記録は新しい5件までになることを見る。
-func TestSemanticSearchKeepsNearestTexts(t *testing.T) {
+// TestSemanticSearchKeepsEveryRecordAboveMinScore は、しきい値に届いた記録が件数の上限なしに全部出て、
+// 届かない記録は出ないことを見る。同じ文の記録も間引かない。
+func TestSemanticSearchKeepsEveryRecordAboveMinScore(t *testing.T) {
 	s := newSemanticTestServer(t, true)
 	const query = "海を見に行った"
-	similarityOf := map[string]float64{}
+	similarityOf := map[string]float64{"同じ文": 0.95, "しきい値に届かない文": 0.7}
 	want := map[string]string{}
 	for i := range 33 {
 		text := fmt.Sprintf("メモ%02d", i)
-		id := addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, text, semanticTestNow.Add(time.Duration(i)*time.Minute))
-		similarityOf[text] = 0.9 - float64(i)*0.02
-		if i < 29 { // いちばん近い「同じ文」と合わせて30
-			want[id] = text
-		}
+		want[addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, text, semanticTestNow.Add(time.Duration(i)*time.Minute))] = text
+		similarityOf[text] = 0.94 - float64(i)*0.003
 	}
 	for i := range 7 {
-		id := addTestTimeIsWithPeriod(t, s.tsURL, s.sessionID, "同じ文", semanticTestNow.Add(time.Duration(i)*time.Hour), nil)
-		if i >= 2 {
-			want[id] = fmt.Sprintf("同じ文 %d", i)
-		}
+		want[addTestTimeIsWithPeriod(t, s.tsURL, s.sessionID, "同じ文", semanticTestNow.Add(time.Duration(i)*time.Hour), nil)] = fmt.Sprintf("同じ文 %d", i)
 	}
-	similarityOf["同じ文"] = 0.95
+	addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "しきい値に届かない文", semanticTestNow)
+	newQuery := func() *find.FindQuery {
+		q := semanticQuery("  " + query + "\n")
+		q.SemanticMinScore = nil
+		return q
+	}
 
-	before := s.find(semanticQuery(query))
-	if len(before.Kyous) != 0 || before.SemanticPendingCount != 40 {
-		t.Errorf("ベクトルを作る前: kyous = %d 件 pending = %d 件、want 0 件 40 件", len(before.Kyous), before.SemanticPendingCount)
+	before := s.find(newQuery())
+	if len(before.Kyous) != 0 || before.SemanticPendingCount != 41 {
+		t.Errorf("ベクトルを作る前: kyous = %d 件 pending = %d 件、want 0 件 41 件", len(before.Kyous), before.SemanticPendingCount)
 	}
 
 	s.addVectors(query, similarityOf)
-	after := s.find(semanticQuery("  " + query + "\n"))
+	after := s.find(newQuery())
 	assertKyouIDs(t, after.Kyous, want)
 	if after.SemanticPendingCount != 0 {
 		t.Errorf("SemanticPendingCount = %d, want 0", after.SemanticPendingCount)
 	}
+	if len(after.SemanticScores) != len(want) {
+		t.Errorf("SemanticScores = %d 件, want %d 件", len(after.SemanticScores), len(want))
+	}
+	for id, score := range after.SemanticScores {
+		if score < semantic_search.DefaultMinScore || score > 1 {
+			t.Errorf("%s の近さ = %v", want[id], score)
+		}
+	}
 	if len(after.Messages) != 1 || after.Messages[0].MessageCode != message.GetKyousSuccessMessage {
 		t.Errorf("messages = %+v", after.Messages)
 	}
-	// 並びは近さでなく今までどおり日時の新しい順
+	// 並び順を指定しなければ、今までどおり日時の新しい順
 	for i := 1; i < len(after.Kyous); i++ {
 		if after.Kyous[i-1].RelatedTime.Before(after.Kyous[i].RelatedTime) {
 			t.Fatalf("日時の新しい順になっていない: %d 件目", i)
@@ -228,14 +242,94 @@ func TestSemanticSearchKeepsNearestTexts(t *testing.T) {
 	if pending := s.pending(nil, 0); pending.TotalCount != 0 || len(pending.Texts) != 0 {
 		t.Errorf("作り終えた後も未作成が残っている: %d 件", pending.TotalCount)
 	}
+	if plain := s.find(&find.FindQuery{OnlyLatestData: true}); plain.SemanticScores != nil {
+		t.Errorf("意味検索でないのに SemanticScores がある: %d 件", len(plain.SemanticScores))
+	}
 }
 
-// TestSemanticSearchAppliesOtherConditionsFirst は、タグや期間で除外される記録が30件の枠を使わないことを見る。
+// TestSemanticSearchMinScore は、しきい値がクエリ → 利用者の設定 → gkill の値 の順に使われ、その値ちょうどを含むことを見る。
+func TestSemanticSearchMinScore(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	const query = "検索文"
+	ids := map[string]string{}
+	similarityOf := map[string]float64{"近い": 0.95, "やや近い": 0.85, "遠い": 0.6}
+	for text := range similarityOf {
+		ids[text] = addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, text, semanticTestNow)
+	}
+	s.addVectors(query, similarityOf)
+	assertFound := func(minScore *float64, texts ...string) {
+		t.Helper()
+		q := semanticQuery(query)
+		q.SemanticMinScore = minScore
+		want := map[string]string{}
+		for _, text := range texts {
+			want[ids[text]] = text
+		}
+		assertKyouIDs(t, s.find(q).Kyous, want)
+	}
+	assertFound(nil, "近い", "やや近い")
+	assertFound(new(-1.0), "近い", "やや近い", "遠い")
+
+	all := semanticQuery(query)
+	score := s.find(all).SemanticScores[ids["やや近い"]]
+	assertFound(&score, "近い", "やや近い")
+	assertFound(new(score+0.0001), "近い")
+
+	device, err := s.gkillAPI.GetDevice()
+	if err != nil {
+		t.Fatal(err)
+	}
+	configDAO := s.gkillAPI.GkillDAOManager.ConfigDAOs.ApplicationConfigDAO
+	for _, tt := range []struct {
+		setting *float64
+		want    []string
+	}{
+		{new(0.9), []string{"近い"}},
+		{new(0.5), []string{"近い", "やや近い", "遠い"}},
+		{nil, []string{"近い", "やや近い"}}, // 設定を空に戻すと gkill の値に戻る
+	} {
+		config, err := configDAO.GetApplicationConfig(t.Context(), "admin", device)
+		if err != nil {
+			t.Fatal(err)
+		}
+		config.SemanticMinScore = tt.setting
+		if _, err := configDAO.UpdateApplicationConfig(t.Context(), config); err != nil {
+			t.Fatal(err)
+		}
+		assertFound(nil, tt.want...)
+		assertFound(new(0.8), "近い", "やや近い") // クエリの指定が優先
+	}
+}
+
+// TestSemanticSearchTopKAndMaxPerText は、指定したときだけ、近いほうの文・同じ文の新しい記録に絞ることを見る。
+func TestSemanticSearchTopKAndMaxPerText(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	const query = "検索文"
+	similarityOf := map[string]float64{"毎日の通知": 0.95, "2番目": 0.9, "3番目": 0.85}
+	notices := []string{}
+	for i := range 4 {
+		notices = append(notices, addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "毎日の通知", semanticTestNow.AddDate(0, 0, -i)))
+	}
+	second := addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "2番目", semanticTestNow)
+	third := addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "3番目", semanticTestNow)
+	s.addVectors(query, similarityOf)
+
+	// 同じ文は1つと数える
+	topK := semanticQuery(query)
+	topK.SemanticTopK = new(2)
+	assertKyouIDs(t, s.find(topK).Kyous, map[string]string{notices[0]: "通知0", notices[1]: "通知1", notices[2]: "通知2", notices[3]: "通知3", second: "2番目"})
+
+	perText := semanticQuery(query)
+	perText.SemanticMaxPerText = new(1)
+	assertKyouIDs(t, s.find(perText).Kyous, map[string]string{notices[0]: "いちばん新しい通知", second: "2番目", third: "3番目"})
+}
+
+// TestSemanticSearchAppliesOtherConditionsFirst は、ほかの条件で除外される記録が semantic_top_k の枠を使わないことを見る。
 func TestSemanticSearchAppliesOtherConditionsFirst(t *testing.T) {
 	s := newSemanticTestServer(t, true)
 	const query = "検索文"
 	similarityOf := map[string]float64{}
-	for i := range 31 {
+	for i := range 3 {
 		text := fmt.Sprintf("タグなし%02d", i)
 		addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, text, semanticTestNow)
 		similarityOf[text] = 0.9
@@ -248,11 +342,13 @@ func TestSemanticSearchAppliesOtherConditionsFirst(t *testing.T) {
 	s.addVectors(query, similarityOf)
 
 	withTag := semanticQuery(query)
+	withTag.SemanticTopK = new(1)
 	withTag.Tags = []string{"TagA"}
 	assertKyouIDs(t, s.find(withTag).Kyous, map[string]string{tagged: "タグの付いたメモ"})
 
 	start, end := semanticTestNow.AddDate(-1, 0, -1), semanticTestNow.AddDate(-1, 0, 1)
 	withPeriod := semanticQuery(query)
+	withPeriod.SemanticTopK = new(1)
 	withPeriod.CalendarStartTime, withPeriod.CalendarEndTime = &start, &end
 	assertKyouIDs(t, s.find(withPeriod).Kyous, map[string]string{old: "前の年のメモ"})
 }
@@ -529,63 +625,304 @@ func TestSemanticTextIsNotUsedForFindingTimeIs(t *testing.T) {
 	assertKyouIDs(t, kyous, map[string]string{timeIs: "実行中の打刻"})
 }
 
-// TestGetKyousMCPWithSemanticText は、MCP の検索でも使え、頁をまたいでも同じ集合の続きが返ることを見る。
+// mcpPages は、カーソルで最後のページまで取り、全部の記録を並びのまま返す。
+func (s semanticTestServer) mcpPages(query map[string]any, extra map[string]any) []req_res.KyouMCPDTO {
+	s.t.Helper()
+	all := []req_res.KyouMCPDTO{}
+	request := maps.Clone(extra)
+	if request == nil {
+		request = map[string]any{}
+	}
+	for range 100 {
+		page := getKyousMCP(s.t, s.tsURL, s.sessionID, query, request)
+		all = append(all, page.Kyous...)
+		if !page.HasMore {
+			return all
+		}
+		request["cursor"] = page.NextCursor
+	}
+	s.t.Fatal("ページが終わらない")
+	return nil
+}
+
+func mcpIDs(kyous []req_res.KyouMCPDTO) []string {
+	ids := make([]string, len(kyous))
+	for i := range kyous {
+		ids[i] = kyous[i].ID
+	}
+	return ids
+}
+
+// TestGetKyousMCPWithSemanticText は、MCP の応答に近さ・順位・当たった文・検索の様子が載り、
+// ページをまたいでも順位を振り直さず、重複も抜けも無いことを見る。
 func TestGetKyousMCPWithSemanticText(t *testing.T) {
 	s := newSemanticTestServer(t, true)
 	const query = "検索文"
 	similarityOf := map[string]float64{}
-	want := map[string]string{}
 	ids := []string{}
 	for i := range 35 {
-		// 新しいものほど近い。カーソルで範囲を狭めて選び直すと、2頁目には30件に入っていなかった古い5件が混ざる
 		text := fmt.Sprintf("メモ%02d", i)
-		id := addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, text, semanticTestNow.Add(-time.Duration(i)*time.Hour))
-		similarityOf[text] = 0.9 - float64(i)*0.02
-		ids = append(ids, id)
-		if i < 30 {
-			want[id] = text
-		}
+		ids = append(ids, addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, text, semanticTestNow.Add(-time.Duration(i)*time.Hour)))
+		similarityOf[text] = 0.95 - float64(i)*0.002
 	}
+	addTestLantana(t, s.tsURL, s.sessionID, 5) // 文の無い記録
 
 	arguments := map[string]any{"semantic_text": query}
 	before := getKyousMCP(t, s.tsURL, s.sessionID, arguments, nil)
-	if len(before.Kyous) != 0 || len(before.Warnings) != 1 || !strings.Contains(before.Warnings[0], "35 record(s)") {
-		t.Errorf("ベクトルを作る前: kyous = %d 件 warnings = %v", len(before.Kyous), before.Warnings)
+	if len(before.Kyous) != 0 || len(before.Warnings) != 1 || !strings.Contains(before.Warnings[0], "35 record(s)") ||
+		before.SemanticSearch == nil || before.SemanticSearch.Status != "not_indexed" || before.SemanticSearch.PendingRecords != 35 {
+		t.Errorf("ベクトルを作る前: kyous = %d 件 warnings = %v semantic_search = %+v", len(before.Kyous), before.Warnings, before.SemanticSearch)
 	}
 	s.addVectors(query, similarityOf)
 
-	got := []reps.Kyou{}
-	cursor := ""
-	for range 10 {
-		page := getKyousMCP(t, s.tsURL, s.sessionID, arguments, map[string]any{"limit": 12, "cursor": cursor})
-		if len(page.Warnings) != 0 {
-			t.Errorf("warnings = %v", page.Warnings)
+	for _, sortType := range []string{"", "semantic_score"} {
+		got := s.mcpPages(map[string]any{"semantic_text": query, "sort_type": sortType}, map[string]any{"limit": 12})
+		if !slices.Equal(mcpIDs(got), ids) { // 新しいものほど近いので、どちらの並び順でも同じ
+			t.Errorf("sort_type = %q: 全部のページで %d 件、並びか中身が違う", sortType, len(got))
 		}
-		for _, kyou := range page.Kyous {
-			got = append(got, reps.Kyou{ID: kyou.ID})
+		for i, kyou := range got {
+			if kyou.SemanticScore == nil || kyou.SemanticRank != i+1 || kyou.SemanticMatchedField != "content" || kyou.SemanticMatchedText != fmt.Sprintf("メモ%02d", i) {
+				t.Fatalf("sort_type = %q %d 件目: %+v", sortType, i, kyou)
+			}
 		}
-		if cursor = page.NextCursor; !page.HasMore {
-			break
-		}
-	}
-	if len(got) != 30 {
-		t.Errorf("全部の頁で %d 件, want 30 件", len(got))
-	}
-	assertKyouIDs(t, got, want)
-
-	// data_types は先に適用される。後から除外するだけだと、近い30件がメモで埋まっていて、数値の記録は1件も残らない
-	const kcTitle = "遠い数値"
-	kcID := addTestKC(t, s.tsURL, s.sessionID, kcTitle, "1")
-	s.addVectors(query, map[string]float64{kcTitle: 0.01})
-	kcs := getKyousMCP(t, s.tsURL, s.sessionID, arguments, map[string]any{"data_types": []string{"kc"}})
-	if len(kcs.Kyous) != 1 || kcs.Kyous[0].ID != kcID {
-		t.Errorf("data_types で絞った意味検索: %d 件, want 数値の1件", len(kcs.Kyous))
 	}
 
-	// 近い30件に入らなかっただけの ID を「一致なし」と言わない
-	withIDs := getKyousMCP(t, s.tsURL, s.sessionID, map[string]any{"semantic_text": query, "ids": ids}, nil)
-	if len(withIDs.Kyous) != 30 || len(withIDs.Warnings) != 0 {
-		t.Errorf("ids と併用: kyous = %d 件 warnings = %v", len(withIDs.Kyous), withIDs.Warnings)
+	page := getKyousMCP(t, s.tsURL, s.sessionID, arguments, map[string]any{"limit": 1})
+	want := req_res.SemanticSearchMCPDTO{
+		Status: "ok", Model: tinySemanticModelVersion, CandidateRecords: 36, PreparedRecords: 35, NoTextRecords: 1,
+		MatchedTexts: 35, MatchedRecords: 35, BestScore: page.Kyous[0].SemanticScore, MinScore: semantic_search.DefaultMinScore,
+	}
+	if !reflect.DeepEqual(page.SemanticSearch, &want) {
+		t.Errorf("semantic_search = %+v, want %+v", page.SemanticSearch, want)
+	}
+	counted := getKyousMCP(t, s.tsURL, s.sessionID, arguments, map[string]any{"count_only": true})
+	if *counted.TotalCount != 35 || counted.SemanticSearch == nil {
+		t.Errorf("count_only: %d 件 semantic_search = %+v", *counted.TotalCount, counted.SemanticSearch)
+	}
+	if plain := getKyousMCP(t, s.tsURL, s.sessionID, map[string]any{}, nil); plain.SemanticSearch != nil || plain.Kyous[0].SemanticScore != nil || plain.Kyous[0].SemanticRank != 0 {
+		t.Errorf("意味検索でないのに近さが載っている: %+v", plain.Kyous[0])
+	}
+
+	// しきい値に届かなかっただけの ID を、警告を出さずに除外しない
+	far := addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "遠いメモ", semanticTestNow)
+	s.addVectors(query, map[string]float64{"遠いメモ": 0.3})
+	none := getKyousMCP(t, s.tsURL, s.sessionID, map[string]any{"semantic_text": query, "ids": []string{far}}, nil)
+	if len(none.Kyous) != 0 || none.SemanticSearch.Status != "below_min_score" || none.SemanticSearch.BestScore == nil ||
+		len(none.Warnings) != 1 || !strings.Contains(none.Warnings[0], "threshold") {
+		t.Errorf("しきい値に届かないとき: kyous = %d 件 warnings = %v semantic_search = %+v", len(none.Kyous), none.Warnings, none.SemanticSearch)
+	}
+	for name, query := range map[string]map[string]any{
+		"no_candidates":      {"semantic_text": query, "tags": []string{"TagB"}},
+		"no_searchable_text": {"semantic_text": query, "rep_types": []string{"lantana"}},
+	} {
+		if got := getKyousMCP(t, s.tsURL, s.sessionID, query, nil); got.SemanticSearch.Status != name {
+			t.Errorf("status = %s, want %s", got.SemanticSearch.Status, name)
+		}
+	}
+}
+
+// TestGetKyousMCPSemanticMatchedText は、近さの理由になった欄と文が載ることを見る。
+func TestGetKyousMCPSemanticMatchedText(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	const query = "検索文"
+	longText := strings.Repeat("長い文。", 60)
+	memo := addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, longText, semanticTestNow)
+	withText := addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "本文", semanticTestNow)
+	addTestTextTo(t, s.tsURL, s.sessionID, withText, "付随テキスト")
+	nlog := addTestNlog(t, s.tsURL, s.sessionID, "昼食", "店の名前", "1000")
+	repost := addTestReKyouTo(t, s.tsURL, s.sessionID, withText, semanticTestNow)
+	s.addVectors(query, map[string]float64{longText: 0.95, "本文": 0.85, "付随テキスト": 0.9, "昼食 店の名前": 0.88})
+
+	got := map[string]req_res.KyouMCPDTO{}
+	for _, kyou := range getKyousMCP(t, s.tsURL, s.sessionID, map[string]any{"semantic_text": query}, nil).Kyous {
+		got[kyou.ID] = kyou
+	}
+	for id, want := range map[string][2]string{
+		memo:     {"content", string([]rune(longText)[:120]) + "…"},
+		withText: {"texts", "付随テキスト"},
+		nlog:     {"title,shop", "昼食 店の名前"},
+		repost:   {"target.content", "本文"},
+	} {
+		if kyou := got[id]; kyou.SemanticMatchedField != want[0] || kyou.SemanticMatchedText != want[1] {
+			t.Errorf("当たった文 = %q %q, want %q", kyou.SemanticMatchedField, kyou.SemanticMatchedText, want)
+		}
+	}
+}
+
+// TestGetKyousMCPAppliesRequestFiltersBeforeSemanticSearch は、create_apps など、リクエスト側の条件も
+// 近いものを選ぶ前に適用されることを見る。後から除外するだけだと、近い記録が枠を使い切って、条件に合う記録が出ない。
+func TestGetKyousMCPAppliesRequestFiltersBeforeSemanticSearch(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	const query = "検索文"
+	similarityOf := map[string]float64{"数値1": 0.85, "支出 店": 0.84}
+	for i := range 5 {
+		text := fmt.Sprintf("近いメモ%d", i)
+		addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, text, semanticTestNow)
+		similarityOf[text] = 0.9
+	}
+	kc := addTestKC(t, s.tsURL, s.sessionID, "数値1", "3")
+	nlog := addTestNlog(t, s.tsURL, s.sessionID, "支出", "店", "1000")
+	response := req_res.AddKmemoResponse{}
+	byOtherApp := GenerateNewID()
+	s.post("/api/add_kmemo", &req_res.AddKmemoRequest{SessionID: s.sessionID, LocaleName: "en", Kmemo: reps.Kmemo{
+		ID: byOtherApp, Content: "別のアプリのメモ", DataType: "kmemo", RelatedTime: semanticTestNow,
+		CreateTime: semanticTestNow, CreateApp: "other_app", CreateUser: "admin",
+		UpdateTime: semanticTestNow, UpdateApp: "other_app", UpdateUser: "admin",
+	}}, &response)
+	if len(response.Errors) != 0 {
+		t.Fatalf("add kmemo errors: %+v", response.Errors)
+	}
+	similarityOf["別のアプリのメモ"] = 0.83
+	s.addVectors(query, similarityOf)
+
+	for name, tt := range map[string]struct {
+		extra map[string]any
+		want  string
+	}{
+		"data_types":        {map[string]any{"data_types": []string{"kc"}}, kc},
+		"create_apps":       {map[string]any{"create_apps": []string{"other_app"}}, byOtherApp},
+		"update_apps":       {map[string]any{"update_apps": []string{"other_app"}}, byOtherApp},
+		"num_min / num_max": {map[string]any{"num_min": 500, "num_max": 2000}, nlog},
+	} {
+		got := getKyousMCP(t, s.tsURL, s.sessionID, map[string]any{"semantic_text": query, "semantic_top_k": 1}, tt.extra)
+		if !slices.Equal(mcpIDs(got.Kyous), []string{tt.want}) || got.SemanticSearch.CandidateRecords != 1 {
+			t.Errorf("%s: %d 件 semantic_search = %+v", name, len(got.Kyous), got.SemanticSearch)
+		}
+	}
+	idfs := getKyousMCP(t, s.tsURL, s.sessionID, map[string]any{"semantic_text": query}, map[string]any{"idf_kinds": []string{"image"}})
+	if len(idfs.Kyous) != 0 || idfs.SemanticSearch.Status != "no_candidates" {
+		t.Errorf("idf_kinds: %d 件 semantic_search = %+v", len(idfs.Kyous), idfs.SemanticSearch)
+	}
+}
+
+// TestKyouSortTypes は、全部の並び順について、Web の検索と MCP の検索（ページをつないだもの）が同じ並びになり、
+// 同じ値の記録があっても重複も抜けも無いことを見る。
+func TestKyouSortTypes(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	const query = "検索文"
+	similarityOf := map[string]float64{}
+	for i := range 11 {
+		text := fmt.Sprintf("メモ%d", i%4) // 近さの同じ記録を作る
+		similarityOf[text] = 0.9 - float64(i%4)*0.01
+		response := req_res.AddKmemoResponse{}
+		s.post("/api/add_kmemo", &req_res.AddKmemoRequest{SessionID: s.sessionID, LocaleName: "en", Kmemo: reps.Kmemo{
+			ID: GenerateNewID(), Content: text, DataType: "kmemo", RelatedTime: semanticTestNow.Add(time.Duration(i/2) * time.Hour),
+			CreateTime: semanticTestNow.Add(time.Duration(i*7%5) * time.Hour), CreateApp: "test", CreateUser: "admin",
+			UpdateTime: semanticTestNow.Add(time.Duration(i*5%3) * time.Hour), UpdateApp: "test", UpdateUser: "admin",
+		}}, &response)
+		if len(response.Errors) != 0 {
+			t.Fatalf("add kmemo errors: %+v", response.Errors)
+		}
+	}
+	s.addVectors(query, similarityOf)
+
+	for _, sortType := range find.KyouSortTypes {
+		q := semanticQuery(query)
+		q.SortType = sortType
+		web := s.find(q)
+		value := func(kyou reps.Kyou) int64 {
+			switch sortType {
+			case find.KyouSortRelatedTimeDesc:
+				return -kyou.RelatedTime.Unix()
+			case find.KyouSortRelatedTimeAsc:
+				return kyou.RelatedTime.Unix()
+			case find.KyouSortCreateTimeDesc:
+				return -kyou.CreateTime.Unix()
+			case find.KyouSortCreateTimeAsc:
+				return kyou.CreateTime.Unix()
+			case find.KyouSortUpdateTimeDesc:
+				return -kyou.UpdateTime.Unix()
+			case find.KyouSortUpdateTimeAsc:
+				return kyou.UpdateTime.Unix()
+			}
+			if sortType == find.KyouSortSemanticScore {
+				return -int64(math.Round(web.SemanticScores[kyou.ID] * 10000))
+			}
+			return -kyou.RelatedTime.Unix()
+		}
+		if len(web.Kyous) != 11 || !slices.IsSortedFunc(web.Kyous, func(a, b reps.Kyou) int { return cmp.Compare(value(a), value(b)) }) {
+			t.Errorf("%s: %d 件、指定した順になっていない", sortType, len(web.Kyous))
+		}
+		webIDs := []string{}
+		for _, kyou := range web.Kyous {
+			webIDs = append(webIDs, kyou.ID)
+		}
+		mcpKyous := s.mcpPages(map[string]any{"semantic_text": query, "semantic_min_score": -1, "sort_type": sortType}, map[string]any{"limit": 3})
+		if !slices.Equal(mcpIDs(mcpKyous), webIDs) {
+			t.Errorf("%s: MCP のページをつないだ並び %d 件が Web と違う", sortType, len(mcpKyous))
+		}
+		if isCreateTimeOrder := strings.HasPrefix(string(sortType), "create_time"); (mcpKyous[0].CreateTime != nil) != isCreateTimeOrder {
+			t.Errorf("%s: create_time = %v", sortType, mcpKyous[0].CreateTime)
+		}
+	}
+	// 意味検索をしていなければ、近い順はデフォルトの順と同じ
+	plain := s.find(&find.FindQuery{OnlyLatestData: true, SortType: find.KyouSortSemanticScore})
+	if !slices.IsSortedFunc(plain.Kyous, func(a, b reps.Kyou) int { return b.RelatedTime.Compare(a.RelatedTime) }) {
+		t.Error("意味検索でないときの semantic_score が日時の新しい順になっていない")
+	}
+}
+
+// TestGetKyousMCPCursorMustMatchSearch は、途中で並び順や条件を変えたカーソルを断ることを見る。
+// 断らずに続けると、抜けや重複のある結果を全部だと思わせてしまう。
+func TestGetKyousMCPCursorMustMatchSearch(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	const query = "検索文"
+	similarityOf := map[string]float64{}
+	for i := range 4 {
+		text := fmt.Sprintf("メモ%d", i)
+		addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, text, semanticTestNow.Add(time.Duration(i)*time.Hour))
+		similarityOf[text] = 0.9 - float64(i)*0.01
+	}
+	s.addVectors(query, similarityOf)
+	cursorOf := func(q map[string]any) string {
+		t.Helper()
+		page := getKyousMCP(t, s.tsURL, s.sessionID, q, map[string]any{"limit": 2})
+		if page.NextCursor == "" {
+			t.Fatal("next_cursor が無い")
+		}
+		return page.NextCursor
+	}
+	nearest := map[string]any{"semantic_text": query, "sort_type": "semantic_score"}
+	changed := func(key string, value any) map[string]any {
+		q := maps.Clone(nearest)
+		q[key] = value
+		return q
+	}
+	for name, tt := range map[string]struct {
+		cursor string
+		query  map[string]any
+	}{
+		"並び順": {cursorOf(nearest), changed("sort_type", "update_time_desc")},
+		"デフォルトの並び順に戻した":  {cursorOf(nearest), map[string]any{"semantic_text": query}},
+		"デフォルトの並び順のカーソル": {cursorOf(map[string]any{"semantic_text": query}), nearest},
+		"検索文":          {cursorOf(nearest), changed("semantic_text", "別の検索文")},
+		"しきい値":         {cursorOf(nearest), changed("semantic_min_score", 0.5)},
+		"top_k":        {cursorOf(nearest), changed("semantic_top_k", 4)},
+		"max_per_text": {cursorOf(nearest), changed("semantic_max_per_text", 1)},
+	} {
+		status, codes := postForErrorCodes(t, s.tsURL+"/api/get_kyous_mcp", map[string]any{
+			"session_id": s.sessionID, "locale_name": "en", "query": tt.query, "cursor": tt.cursor,
+		}, nil)
+		if status != http.StatusBadRequest || len(codes) != 1 || codes[0] != message.KyousCursorMismatchError {
+			t.Errorf("%s を変えたカーソル: status = %d codes = %v, want 400 %s", name, status, codes, message.KyousCursorMismatchError)
+		}
+	}
+}
+
+// TestInvalidKyouResultOptionsAreRejected は、使えない並び順やしきい値を、理由の付いた 400 で断ることを見る。
+func TestInvalidKyouResultOptionsAreRejected(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	for _, path := range []string{"/api/get_kyous", "/api/get_kyous_mcp"} {
+		for key, value := range map[string]any{
+			"sort_type": "newest", "semantic_min_score": 1.1, "semantic_top_k": 0, "semantic_max_per_text": -1,
+		} {
+			status, codes := postForErrorCodes(t, s.tsURL+path, map[string]any{
+				"session_id": s.sessionID, "locale_name": "en", "query": map[string]any{"semantic_text": "検索文", key: value},
+			}, nil)
+			if status != http.StatusBadRequest || len(codes) != 1 || codes[0] != message.InvalidKyouResultOptionsError {
+				t.Errorf("%s %s = %v: status = %d codes = %v, want 400 %s", path, key, value, status, codes, message.InvalidKyouResultOptionsError)
+			}
+		}
 	}
 }
 
@@ -594,8 +931,122 @@ func TestGetKyousMCPWithoutSemanticModel(t *testing.T) {
 	s := newSemanticTestServer(t, false)
 	addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "メモ", semanticTestNow)
 	got := getKyousMCP(t, s.tsURL, s.sessionID, map[string]any{"semantic_text": "検索文"}, map[string]any{"count_only": true})
+	if got.SemanticSearch == nil || got.SemanticSearch.Status != "model_unavailable" {
+		t.Errorf("semantic_search = %+v, want model_unavailable", got.SemanticSearch)
+	}
 	if got.TotalCount == nil || *got.TotalCount != 0 || len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], "not installed") {
 		t.Errorf("total_count = %v warnings = %v", got.TotalCount, got.Warnings)
+	}
+}
+
+// TestSemanticSearchDisabled は、意味検索を使わない設定のとき、モデルとデータがあっても探さず、理由を返すこと、
+// 作ったデータを消さず、使う設定に戻せばそのまま探せることを見る。
+func TestSemanticSearchDisabled(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	t.Cleanup(func() {
+		gkill_options.DisableSemantic = false
+		semantic_search.SetDisabledByConfig(false)
+	})
+	addTestKmemoWithRelatedTime(t, s.tsURL, s.sessionID, "メモ", semanticTestNow)
+	s.addVectors("検索文", map[string]float64{"メモ": 0.9})
+
+	isAvailable := func() bool {
+		t.Helper()
+		response := req_res.GetApplicationConfigResponse{}
+		s.post("/api/get_application_config", &req_res.GetApplicationConfigRequest{SessionID: s.sessionID, LocaleName: "en"}, &response)
+		if response.ApplicationConfig == nil {
+			t.Fatalf("get application config errors: %+v", response.Errors)
+		}
+		return response.ApplicationConfig.IsSemanticSearchAvailable
+	}
+	assertEnabled := func(step string) {
+		t.Helper()
+		if got := s.find(semanticQuery("検索文")); !isAvailable() || len(got.Kyous) != 1 {
+			t.Errorf("%s: 使う設定なのに探せない: kyous = %d 件 messages = %+v", step, len(got.Kyous), got.Messages)
+		}
+	}
+	assertEnabled("最初")
+
+	for name, setDisabled := range map[string]func(bool){
+		"サーバ設定":   semantic_search.SetDisabledByConfig,
+		"起動オプション": func(isDisabled bool) { gkill_options.DisableSemantic = isDisabled },
+	} {
+		setDisabled(true)
+		if isAvailable() {
+			t.Errorf("%s: 使わない設定なのに is_semantic_search_available = true", name)
+		}
+		web := s.find(semanticQuery("検索文"))
+		isWarned := false
+		for _, m := range web.Messages {
+			isWarned = isWarned || (m.MessageCode == message.FindKyousSemanticDisabledWarningMessage && m.Level == message.MessageLevelWarning)
+		}
+		if len(web.Kyous) != 0 || !isWarned {
+			t.Errorf("%s: Web: kyous = %d 件 messages = %+v", name, len(web.Kyous), web.Messages)
+		}
+		got := getKyousMCP(t, s.tsURL, s.sessionID, map[string]any{"semantic_text": "検索文"}, nil)
+		if got.SemanticSearch == nil || got.SemanticSearch.Status != "disabled" || len(got.Kyous) != 0 ||
+			len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], "turned off") {
+			t.Errorf("%s: MCP: semantic_search = %+v kyous = %d 件 warnings = %v", name, got.SemanticSearch, len(got.Kyous), got.Warnings)
+		}
+		if plain := s.find(semanticQuery("")); len(plain.Kyous) != 1 {
+			t.Errorf("%s: 意味を使わない検索は今までどおりのはず: kyous = %d 件", name, len(plain.Kyous))
+		}
+		for path, request := range map[string]any{
+			"/api/get_semantic_pending_texts": &req_res.GetSemanticPendingTextsRequest{SessionID: s.sessionID, LocaleName: "en", ModelVersion: tinySemanticModelVersion},
+			"/api/add_semantic_vectors":       &req_res.AddSemanticVectorsRequest{SessionID: s.sessionID, LocaleName: "en", ModelVersion: tinySemanticModelVersion},
+		} {
+			if status, codes := postForErrorCodes(t, s.tsURL+path, request, nil); status != http.StatusConflict || len(codes) != 1 || codes[0] != message.SemanticSearchDisabledError {
+				t.Errorf("%s: %s: status = %d codes = %v, want 409 %s", name, path, status, codes, message.SemanticSearchDisabledError)
+			}
+		}
+		setDisabled(false)
+		assertEnabled(name + "を戻した後")
+	}
+}
+
+// TestDisableSemanticServerConfig は、サーバ設定の「意味検索を使わない」がサーバの作り直しで反映されることと、
+// 起動オプションで無効なことが設定画面に伝わることを見る。
+func TestDisableSemanticServerConfig(t *testing.T) {
+	s := newSemanticTestServer(t, true)
+	t.Cleanup(func() {
+		gkill_options.DisableSemantic = false
+		semantic_search.SetDisabledByConfig(false)
+	})
+	getConfig := func() *server_config.ServerConfig {
+		t.Helper()
+		response := req_res.GetServerConfigsResponse{}
+		s.post("/api/get_server_configs", &req_res.GetServerConfigsRequest{SessionID: s.sessionID, LocaleName: "en"}, &response)
+		if len(response.ServerConfigs) != 1 {
+			t.Fatalf("server configs = %d 件 errors = %+v", len(response.ServerConfigs), response.Errors)
+		}
+		return response.ServerConfigs[0]
+	}
+	config := getConfig()
+	if config.DisableSemantic || config.IsSemanticDisabledByOption {
+		t.Errorf("最初は使う設定のはず: %+v", config)
+	}
+
+	for _, isDisabled := range []bool{true, false} {
+		config.DisableSemantic = isDisabled
+		if _, err := s.gkillAPI.GkillDAOManager.ConfigDAOs.ServerConfigDAO.UpdateServerConfig(t.Context(), config); err != nil {
+			t.Fatal(err)
+		}
+		// サーバ設定を変えると GkillServerAPI ごと作り直される
+		recreated, err := NewGkillServerAPI()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := recreated.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if semantic_search.IsEnabled() == isDisabled || semantic_search.IsAvailable() == isDisabled || getConfig().DisableSemantic != isDisabled {
+			t.Errorf("disable_semantic = %v が反映されていない", isDisabled)
+		}
+	}
+
+	gkill_options.DisableSemantic = true
+	if got := getConfig(); !got.IsSemanticDisabledByOption || got.DisableSemantic {
+		t.Errorf("起動オプションの無効が設定画面に伝わっていない: disable_semantic = %v by_option = %v", got.DisableSemantic, got.IsSemanticDisabledByOption)
 	}
 }
 
@@ -603,14 +1054,16 @@ func TestGetKyousMCPWithoutSemanticModel(t *testing.T) {
 func TestShareRejectsSemanticQuery(t *testing.T) {
 	s := newSemanticTestServer(t, true)
 	info := addSharedKyouList(t, s.tsURL, s.sessionID, "test_device", `{"semantic_text": ""}`)
-	info.FindQueryJSON = share_kyou_info.JSONString(`{"semantic_text": "検索文"}`)
-	for path, request := range map[string]any{
-		"/api/add_share_kyou_list_info":    &req_res.AddShareKyouListInfoRequest{SessionID: s.sessionID, LocaleName: "en", ShareKyouListInfo: info},
-		"/api/update_share_kyou_list_info": &req_res.UpdateShareKyouListInfoRequest{SessionID: s.sessionID, LocaleName: "en", ShareKyouListInfo: info},
-	} {
-		status, codes := postForErrorCodes(t, s.tsURL+path, request, nil)
-		if status != http.StatusBadRequest || len(codes) != 1 || codes[0] != message.ShareSemanticQueryNotSupportedError {
-			t.Errorf("%s: status = %d codes = %v, want 400 %s", path, status, codes, message.ShareSemanticQueryNotSupportedError)
+	for _, query := range []string{`{"semantic_text": "検索文"}`, `{"similar_kyou_id": "kyou-a"}`} {
+		info.FindQueryJSON = share_kyou_info.JSONString(query)
+		for path, request := range map[string]any{
+			"/api/add_share_kyou_list_info":    &req_res.AddShareKyouListInfoRequest{SessionID: s.sessionID, LocaleName: "en", ShareKyouListInfo: info},
+			"/api/update_share_kyou_list_info": &req_res.UpdateShareKyouListInfoRequest{SessionID: s.sessionID, LocaleName: "en", ShareKyouListInfo: info},
+		} {
+			status, codes := postForErrorCodes(t, s.tsURL+path, request, nil)
+			if status != http.StatusBadRequest || len(codes) != 1 || codes[0] != message.ShareSemanticQueryNotSupportedError {
+				t.Errorf("%s %s: status = %d codes = %v, want 400 %s", path, query, status, codes, message.ShareSemanticQueryNotSupportedError)
+			}
 		}
 	}
 }

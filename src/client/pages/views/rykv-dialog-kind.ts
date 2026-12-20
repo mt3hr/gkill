@@ -34,6 +34,8 @@ export type RykvDialogKind =
   | 'confirm_delete_notification'
   | 'notification_histories'
   | 'browse_zip_contents'
+  // ライフログビューではダイアログにせず、右端の列で開く（similar-kyous-column.ts）
+  | 'similar_kyous'
 
 export type RykvDialogPayload = Tag | Text | Notification | null
 

@@ -16,6 +16,7 @@ import type miExtractCheckStateQuery from '@/pages/views/mi-extract-check-state-
 import type miSortTypeQuery from '@/pages/views/mi-sort-type-query.vue'
 import type MiBoardQuery from '@/pages/views/mi-board-query.vue'
 import { SavedFindQueryConfig, type SavedFindQueryItem } from '@/classes/datas/config/saved-find-query-config'
+import { normalize_result_options, inherit_result_options } from '@/classes/api/find_query/kyou-sort-type'
 import { replace_unusable_semantic_text } from '@/classes/semantic-text-fallback'
 import { MI_ALL_BOARD_KEY } from '@/classes/mi-board-names'
 
@@ -120,6 +121,7 @@ export function useMiQueryEditorSidebar(options: {
             find_query.keywords = keyword_query.value.get_keywords().concat()
             // 「意味」のときだけ非null（そのとき words / not_words は null）
             find_query.semantic_text = keyword_query.value.get_semantic_text()
+            find_query.similar_kyou_id = keyword_query.value.get_similar_kyou_id()
         }
 
         if (board_query.value) {
@@ -154,6 +156,7 @@ export function useMiQueryEditorSidebar(options: {
                     break
             }
         }
+        inherit_result_options(find_query, query.value)
 
         if (tag_query.value) {
             // 見出しの「タグ」を外していれば、タグで絞らない（null）
@@ -197,6 +200,7 @@ export function useMiQueryEditorSidebar(options: {
         const find_query = generate_query()
         find_query.query_id = query.value.query_id
         find_query.mi_sort_type = get_default_query().mi_sort_type
+        normalize_result_options(find_query)
         query.value = find_query
         emits('updated_query', find_query)
     }
@@ -216,6 +220,8 @@ export function useMiQueryEditorSidebar(options: {
         find_query.words = d.words === null ? null : d.words.concat()
         find_query.not_words = d.not_words === null ? null : d.not_words.concat()
         find_query.semantic_text = d.semantic_text
+        find_query.similar_kyou_id = d.similar_kyou_id
+        normalize_result_options(find_query)
         find_query.keywords = d.keywords.concat()
         find_query.words_and = d.words_and
         query.value = find_query

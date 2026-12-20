@@ -81,6 +81,11 @@ export class ApplicationConfig {
     session_is_local: boolean
     // 意味検索のモデルがサーバに置いてあるか（サーバが応答のたびに調べる。保存しない）
     is_semantic_search_available: boolean
+    // 似た記録を探せるか（モデルは無くてもよいが、作ってある検索用データが要る）
+    is_similar_search_available: boolean
+    // 意味検索で表示する近さの下限。null は「決めていない」で、gkill の標準の値（default_semantic_min_score。保存しない）を使う
+    semantic_min_score: number | null
+    default_semantic_min_score: number
     urlog_bookmarklet_session: string
 
     for_share_kyou: boolean
@@ -116,6 +121,9 @@ export class ApplicationConfig {
         application_config.account_is_admin = this.account_is_admin
         application_config.session_is_local = this.session_is_local
         application_config.is_semantic_search_available = this.is_semantic_search_available
+        application_config.is_similar_search_available = this.is_similar_search_available
+        application_config.semantic_min_score = this.semantic_min_score
+        application_config.default_semantic_min_score = this.default_semantic_min_score
         application_config.urlog_bookmarklet_session = this.urlog_bookmarklet_session
         application_config.for_share_kyou = this.for_share_kyou
         application_config.for_export_kyou = this.for_export_kyou
@@ -550,6 +558,9 @@ export class ApplicationConfig {
         this.mi_board_struct = new MiBoardStructElementData()
         this.session_is_local = false
         this.is_semantic_search_available = false
+        this.is_similar_search_available = false
+        this.semantic_min_score = null
+        this.default_semantic_min_score = 0
         this.urlog_bookmarklet_session = ""
         this.for_share_kyou = false
         this.for_export_kyou = false

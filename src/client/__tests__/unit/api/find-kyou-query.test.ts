@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { FindKyouQuery } from '@/classes/api/find_query/find-kyou-query'
 import { MiCheckState } from '@/classes/api/find_query/mi-check-state'
 import { MiSortType } from '@/classes/api/find_query/mi-sort-type'
+import { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import { deep_equals } from '@/classes/deep-equals'
 import type { ApplicationConfig } from '@/classes/datas/config/application-config'
 import {
@@ -30,6 +31,7 @@ describe('FindKyouQuery', () => {
       const query = new FindKyouQuery()
       query.semantic_text = '旅行の計画'
       query.keywords = '旅行の計画'
+      query.sort_type = KyouSortType.semantic_score
       expect(query.clone()).toEqual(query)
       expect(FindKyouQuery.parse_find_kyou_query(JSON.parse(JSON.stringify(query)))).toEqual(query)
     })
@@ -43,6 +45,45 @@ describe('FindKyouQuery', () => {
     test('欄の無い古いJSONと、文字列でない値は null になる', () => {
       expect(FindKyouQuery.parse_find_kyou_query({ keywords: 'a' }).semantic_text).toBeNull()
       expect(FindKyouQuery.parse_find_kyou_query({ keywords: 'a', semantic_text: 1 }).semantic_text).toBeNull()
+    })
+
+    test('画像の近さの下限も、保存して読み直すと同じ条件になる', () => {
+      const query = new FindKyouQuery()
+      expect(query).toMatchObject({ semantic_image_min_score: null })
+      query.semantic_text = '旅行'
+      query.keywords = '旅行'
+      query.semantic_image_min_score = 0.6
+      query.sort_type = KyouSortType.semantic_score
+      const restored = FindKyouQuery.parse_find_kyou_query(JSON.parse(JSON.stringify(query)))
+      expect(restored).toEqual(query)
+      expect(query.clone()).toEqual(query)
+    })
+
+    test('並び順の項目が無い保存データでは、「意味」「類似」は近い順、ほかは関連日時の新しい順になる。標準でない並び順は選んだものとして残す', () => {
+      const parse = (saved: Record<string, unknown>) => FindKyouQuery.parse_find_kyou_query({ keywords: '旅行', ...saved })
+      expect(parse({ semantic_text: '旅行' })).toMatchObject({ sort_type: KyouSortType.semantic_score, is_sort_type_selected: false })
+      expect(parse({ similar_kyou_id: 'kyou-a', sort_type: 'related_time_desc' })).toMatchObject({ sort_type: KyouSortType.semantic_score, is_sort_type_selected: false })
+      expect(parse({})).toMatchObject({ sort_type: KyouSortType.related_time_desc, is_sort_type_selected: false })
+      expect(parse({ semantic_text: '旅行', sort_type: 'update_time_desc' })).toMatchObject({ sort_type: KyouSortType.update_time_desc, is_sort_type_selected: true })
+      // 意味検索なのに関連日時順を選んだ条件は、読み直しても戻さない
+      expect(parse({ semantic_text: '旅行', sort_type: 'related_time_desc', is_sort_type_selected: true }))
+        .toMatchObject({ sort_type: KyouSortType.related_time_desc, is_sort_type_selected: true })
+    })
+
+    test('似た記録の条件は ID だけを持ち、保存・複製しても消えない。検索文と両方あれば ID を使う', () => {
+      expect(new FindKyouQuery().similar_kyou_id).toBeNull()
+      for (const id of ['kyou-a', '']) {
+        const query = new FindKyouQuery()
+        query.similar_kyou_id = id
+        query.sort_type = KyouSortType.semantic_score
+        expect(query.clone()).toEqual(query)
+        expect(FindKyouQuery.parse_find_kyou_query(JSON.parse(JSON.stringify(query)))).toEqual(query)
+      }
+      expect(FindKyouQuery.parse_find_kyou_query({ keywords: 'a' }).similar_kyou_id).toBeNull()
+      expect(FindKyouQuery.parse_find_kyou_query({ similar_kyou_id: 1 }).similar_kyou_id).toBeNull()
+      const both = FindKyouQuery.parse_find_kyou_query({ similar_kyou_id: 'kyou-a', semantic_text: '旅行' })
+      expect(both.semantic_text).toBeNull()
+      expect(both.similar_kyou_id).toBe('kyou-a')
     })
 
     test('欄に出す keywords とずれていたら、semantic_text にそろえる', () => {
@@ -610,7 +651,7 @@ describe('FindKyouQuery', () => {
   })
 
   describe('clone / parse_find_kyou_query のフィールド網羅', () => {
-    // 全42フィールドにデフォルト値と違う値を入れた個体を作る
+    // 全部のフィールドにデフォルト値と違う値を入れた個体を作る
     // （nullable フィールドには非null のプローブ値を入れる）。
     // 新しいフィールドを FindKyouQuery に足したらここにも足すこと
     // （足し忘れは下の「未設定フィールドが無いこと」テストで失敗する）。
@@ -624,6 +665,12 @@ describe('FindKyouQuery', () => {
       query.not_words = ['beta']
       // 意味検索の文は入力欄の文字列（keywords）とそろっているのが正しい形
       query.semantic_text = 'alpha -beta'
+      query.semantic_min_score = 0.5
+      query.semantic_top_k = 10
+      query.semantic_max_per_text = 1
+      query.semantic_image_min_score = 0.6
+      query.sort_type = KyouSortType.semantic_score
+      query.is_sort_type_selected = true
       query.timeis_keywords = '作業'
       query.timeis_words_and = true
       query.timeis_words = ['作業']
@@ -669,10 +716,10 @@ describe('FindKyouQuery', () => {
       return Object.keys(query)
     }
 
-    test('フィールド集合は新形式の42個で、use_* / update_time が存在しない', () => {
+    test('フィールド集合は新形式の49個で、use_* / update_time が存在しない', () => {
       const keys = fieldNames(new FindKyouQuery())
 
-      expect(keys).toHaveLength(42)
+      expect(keys).toHaveLength(49)
       expect(keys.filter((key) => key.startsWith('use_'))).toEqual([])
       expect(keys).not.toContain('update_time')
     })
@@ -688,7 +735,8 @@ describe('FindKyouQuery', () => {
         return JSON.stringify(a) === JSON.stringify(b)
       })
 
-      expect(unchanged).toEqual([])
+      // 検索文と同時には使わない（parse は検索文のほうを外す）ので、上の専用のテストで見る
+      expect(unchanged).toEqual(['similar_kyou_id'])
     })
 
     test('clone が全フィールドをコピーする', () => {

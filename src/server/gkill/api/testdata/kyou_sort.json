@@ -1,0 +1,21 @@
+{
+  "kyous": [
+    {"id": "a", "related_time": "2024-01-01T05:00:00Z", "create_time": "2024-01-01T01:00:00Z", "update_time": "2024-01-01T09:00:00Z", "score": 0.8, "data_type": "kmemo"},
+    {"id": "b", "related_time": "2024-01-01T05:00:00Z", "create_time": "2024-01-01T03:00:00Z", "update_time": "2024-01-01T07:00:00Z", "score": 0.9, "data_type": "kmemo"},
+    {"id": "c", "related_time": "2024-01-01T04:00:00Z", "create_time": "2024-01-01T03:00:00Z", "update_time": "2024-01-01T09:00:00Z", "score": 0.9, "data_type": "nlog"},
+    {"id": "d", "related_time": "2024-01-01T06:00:00Z", "create_time": "2024-01-01T02:00:00Z", "update_time": "2024-01-01T07:00:00Z", "score": 0.8, "data_type": "kmemo"},
+    {"id": "e", "related_time": "2024-01-01T01:00:00Z", "create_time": "2024-01-01T09:00:00Z", "update_time": "2024-01-01T01:00:00Z", "score": 0.8, "data_type": "timeis_end"},
+    {"id": "e", "related_time": "2024-01-01T02:00:00Z", "create_time": "2024-01-01T09:00:00Z", "update_time": "2024-01-01T01:00:00Z", "score": 0.8, "data_type": "timeis_start"},
+    {"id": "f", "related_time": "2024-01-01T02:00:00Z", "create_time": "2024-01-01T01:00:00Z", "update_time": "2024-01-01T01:00:00Z", "score": 0.7, "data_type": "mi_check"},
+    {"id": "f", "related_time": "2024-01-01T02:00:00Z", "create_time": "2024-01-01T01:00:00Z", "update_time": "2024-01-01T01:00:00Z", "score": 0.7, "data_type": "mi_create"}
+  ],
+  "orders": {
+    "related_time_desc": ["d/kmemo", "a/kmemo", "b/kmemo", "c/nlog", "e/timeis_start", "f/mi_check", "f/mi_create", "e/timeis_end"],
+    "related_time_asc": ["e/timeis_end", "e/timeis_start", "f/mi_check", "f/mi_create", "c/nlog", "a/kmemo", "b/kmemo", "d/kmemo"],
+    "create_time_desc": ["e/timeis_start", "e/timeis_end", "b/kmemo", "c/nlog", "d/kmemo", "a/kmemo", "f/mi_check", "f/mi_create"],
+    "create_time_asc": ["a/kmemo", "f/mi_check", "f/mi_create", "d/kmemo", "b/kmemo", "c/nlog", "e/timeis_start", "e/timeis_end"],
+    "update_time_desc": ["a/kmemo", "c/nlog", "d/kmemo", "b/kmemo", "e/timeis_start", "f/mi_check", "f/mi_create", "e/timeis_end"],
+    "update_time_asc": ["e/timeis_start", "f/mi_check", "f/mi_create", "e/timeis_end", "d/kmemo", "b/kmemo", "a/kmemo", "c/nlog"],
+    "semantic_score": ["b/kmemo", "c/nlog", "d/kmemo", "a/kmemo", "e/timeis_start", "e/timeis_end", "f/mi_check", "f/mi_create"]
+  }
+}

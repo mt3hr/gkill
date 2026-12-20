@@ -1,6 +1,10 @@
 package external_tools
 
-import "github.com/mt3hr/gkill/src/server/gkill/semantic"
+import (
+	"regexp"
+
+	"github.com/mt3hr/gkill/src/server/gkill/semantic"
+)
 
 // PackageFFMPEG は install_tools で入れるものの名前。ffmpeg と ffprobe は必ず組で入れる
 // （動画のサムネイルも互換動画も、両方が揃わないと作れない）。
@@ -9,8 +13,16 @@ const PackageFFMPEG = "ffmpeg"
 // PackageSemantic は意味検索のモデルの名前。実行ファイルではなく、gkill が自分で読むファイルの組。
 const PackageSemantic = "semantic"
 
-// PackageNames は install_tools が扱うものの並び（all はこの順に全部）。
-var PackageNames = []string{PackageFFMPEG, PackageSemantic}
+// PackageSemanticImage は、画像を意味で探すためのモデルと、それを動かすプログラム（llama.cpp）の名前。
+// 900MB 近くあり、使うときのメモリも多いので、文の意味検索（PackageSemantic）とは別に入れる。
+const PackageSemanticImage = "semantic_image"
+
+// PackageNames は install_tools が扱うものの並び。
+var PackageNames = []string{PackageFFMPEG, PackageSemantic, PackageSemanticImage}
+
+// defaultPackageNames は all で入れるもの。画像の意味検索は大きいので、名前を指定したときだけ入れる
+// （前から all を使っていた人に、900MB の追加のダウンロードをさせない）。
+var defaultPackageNames = []string{PackageFFMPEG, PackageSemantic}
 
 // packageOfTool はツール名 → それを含むもの。載っていないツール（vips）は PATH だけを見る。
 var packageOfTool = map[string]string{
@@ -32,6 +44,20 @@ type archive struct {
 	Files  []archiveFile
 	// SaveAs は、zip でないファイルを置く名前（zip なら空）
 	SaveAs string
+	// Folder は、Files の代わりに、フォルダーの中のファイルをまとめて取り出す指定（部品の数が多いもの用）
+	Folder *archiveFolder
+}
+
+// archiveFolder は zip か tar.gz の中の1つのフォルダー。その下の階層は取り出さない。
+type archiveFolder struct {
+	// Path はフォルダーの名前（いちばん上なら空）
+	Path string
+	// Wanted に名前が合うものだけを取り出す。名前は、区切りを含まないものに限る
+	Wanted *regexp.Regexp
+	IsTar  bool
+	// Tool と ToolFile は、この中の実行ファイル
+	Tool     string
+	ToolFile string
 }
 
 // archiveFile は zip の中の1ファイルと、置くときの名前。
@@ -68,8 +94,9 @@ const anyPlatform = "any"
 
 // distributionsOfPackages は、ものの名前 → GOOS/GOARCH（か anyPlatform）→ 配布物。
 var distributionsOfPackages = map[string]map[string]distribution{
-	PackageFFMPEG:   ffmpegDistributions,
-	PackageSemantic: {anyPlatform: semanticDistribution},
+	PackageFFMPEG:        ffmpegDistributions,
+	PackageSemantic:      {anyPlatform: semanticDistribution},
+	PackageSemanticImage: semanticImageDistributions,
 }
 
 // SemanticModelVersion は install_tools が入れるモデルのバージョン。作ったベクトルと一緒に保存される（SemanticModel.Version）。
@@ -102,6 +129,77 @@ var semanticDistribution = distribution{
 		},
 	},
 }
+
+// SemanticImageModelVersion は画像用のモデルのバージョン。SemanticModelVersion と同じく、モデルを本当に替えるときだけ変える
+// （エンジンのバージョンは含めない。エンジンだけを新しくしても、作ったデータは使い続けられる）。
+const SemanticImageModelVersion = "embeddinggemma-2-q8_0@6ea3e3a3"
+
+const (
+	// LlamaServer は、画像用のモデルを動かすプログラム
+	LlamaServer = "llama-server"
+
+	semanticImageEngineVersion = "llama.cpp-b13505"
+	semanticImageModelFile     = "model.gguf"
+	semanticImageProjectorFile = "projector.gguf"
+)
+
+// semanticImageModelArchives は画像用のモデル（EmbeddingGemma 2。Apache-2.0）。1つめが文と共通の部分、2つめが画像の部品。
+var semanticImageModelArchives = []archive{
+	{
+		URL:    "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/embeddinggemma-2-Q8_0.gguf",
+		Size:   309855456,
+		SHA256: "2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135",
+		SaveAs: semanticImageModelFile,
+	},
+	{
+		URL:    "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/mmproj-embeddinggemma-2-Q8_0.gguf",
+		Size:   554821056,
+		SHA256: "0531309472a6bc6f4b146c3736eee7795ec9db1903c25490d3c937490cef6dd8",
+		SaveAs: semanticImageProjectorFile,
+	},
+}
+
+// semanticImageDistributions は、画像用のモデルと、環境ごとの llama.cpp（MIT。CPU だけで動くバージョン）の組。
+//
+// llama.cpp は CPU の種類ごとの部品（ggml-cpu-*）を持っていて、動かしたときに合うものを選ぶ。部品が多く、
+// 環境で名前も違うので、使わない実行ファイルを除いたフォルダーごと取り出す。
+// Termux（termuxPlatform）ではモデルだけを取り、プログラムは Termux のパッケージ（llama-cpp）で入れる。
+var semanticImageDistributions = func() map[string]distribution {
+	const release = "https://github.com/ggml-org/llama.cpp/releases/download/b13505/llama-b13505-bin-"
+	windowsFiles := regexp.MustCompile(`^(llama-server(-impl)?\.(exe|dll)|llama(-common)?\.dll|ggml(-base|-cpu-[a-z0-9.]+)?\.dll|mtmd\.dll|libomp.*\.dll|LICENSE.*)$`)
+	linuxFiles := regexp.MustCompile(`^(llama-server|lib(llama(-common|-server-impl)?|ggml(-base|-cpu-[A-Za-z0-9._-]+)?|mtmd)\.so[.0-9]*|libggml-cpu[A-Za-z0-9._-]*\.so|LICENSE.*)$`)
+	engines := map[string]archive{
+		"windows/amd64": {URL: release + "win-cpu-x64.zip", Size: 27716356, SHA256: "266620a727333f72a1c3bc9426bcaf364fbdcfe7bf1446e99459b0c33d13565b",
+			Folder: &archiveFolder{Wanted: windowsFiles, Tool: LlamaServer, ToolFile: "llama-server.exe"}},
+		"windows/arm64": {URL: release + "win-cpu-arm64.zip", Size: 15549844, SHA256: "0809491e1d37ac9c64d05a0da13296b7327fa7c7677b4af0c5e8af27aae01fbc",
+			Folder: &archiveFolder{Wanted: windowsFiles, Tool: LlamaServer, ToolFile: "llama-server.exe"}},
+		"linux/amd64": {URL: release + "ubuntu-x64.tar.gz", Size: 24788531, SHA256: "b10aa7570c53a60570aa23a41a50416738d4984bc8c6b63c0ce3022d94c06e25",
+			Folder: &archiveFolder{Path: "llama-b13505", IsTar: true, Wanted: linuxFiles, Tool: LlamaServer, ToolFile: "llama-server"}},
+		"linux/arm64": {URL: release + "ubuntu-arm64.tar.gz", Size: 20190226, SHA256: "556099b3fff4df14bf0cfd316c30bac98687c06285f2f3f40d6bc8b7a20a94a3",
+			Folder: &archiveFolder{Path: "llama-b13505", IsTar: true, Wanted: linuxFiles, Tool: LlamaServer, ToolFile: "llama-server"}},
+	}
+	distributions := map[string]distribution{
+		termuxPlatform: {Version: SemanticImageModelVersion, Origin: "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF", Archives: semanticImageModelArchives},
+	}
+	for platform, engine := range engines {
+		d := distribution{
+			Version:  SemanticImageModelVersion + engineVersionSeparator + semanticImageEngineVersion,
+			Origin:   "https://huggingface.co/ggml-org/embeddinggemma-2-GGUF, https://github.com/ggml-org/llama.cpp",
+			Archives: append([]archive{engine}, semanticImageModelArchives...),
+		}
+		if engine.Folder.IsTar {
+			d.MinGlibc = "2.34"
+		}
+		distributions[platform] = d
+	}
+	return distributions
+}()
+
+// termuxPlatform は Termux 向けの配布物のキー。
+const termuxPlatform = "termux"
+
+// engineVersionSeparator は、installed.json のバージョンの中で、モデルのバージョンとエンジンのバージョンを分ける文字。
+const engineVersionSeparator = "+"
 
 // ffmpegDistributions は GOOS/GOARCH → ffmpeg の配布物。
 //

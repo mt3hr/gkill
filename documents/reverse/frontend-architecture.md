@@ -34,10 +34,10 @@ src/client/
 ├── env.d.ts                         # TypeScript環境型定義
 ├── classes/
 │   ├── api/
-│   │   ├── gkill-api.ts            # APIクライアント シングルトン (~4,300行)
+│   │   ├── gkill-api.ts            # APIクライアント シングルトン (~4,400行)
 │   │   ├── gkill-api-response.ts   # レスポンス型
 │   │   ├── find_query/             # 検索クエリビルダー
-│   │   └── req_res/                # リクエスト/レスポンス型 (194ファイル、サーバー側は214ファイル)
+│   │   └── req_res/                # リクエスト/レスポンス型 (196ファイル、サーバー側は222ファイル)
 │   ├── datas/                       # TypeScriptデータモデル（Go構造体のミラー）
 │   ├── dto/                         # データ転送オブジェクト
 │   ├── kftl/                        # KFTLパーサー (53 ステートメント型、日本語/ASCII両プレフィックス対応。ASCII定数とヘルパーは kftl-prefixes.ts)。行ラベルの分類器だけで、解釈と書き込みはサーバ（ADR-0507）
@@ -52,7 +52,7 @@ src/client/
 │   ├── tag-struct.ts                # タグ階層構造ユーティリティ
 │   ├── long-press.ts                # v-long-press カスタムディレクティブ
 │   ├── looks-like-url.ts            # URL判定ユーティリティ
-│   └── use-*.ts                     # Composition関数群（コンテキストメニュー等、350ファイル）
+│   └── use-*.ts                     # Composition関数群（コンテキストメニュー等、352ファイル）
 ├── assets/                          # 画像等の静的アセット
 ├── __tests__/                       # Vitest ユニットテスト + Playwright E2E
 │   ├── e2e/                        # E2E spec（run-e2e.mjs / free-port.mjs / auth.setup.ts 等を含む）
@@ -200,7 +200,7 @@ MCP 向けの利用者ごとのスキル（`SKILL.md` と付属ファイル。[A
 
 ### ダイアログ アクセシビリティ
 
-122ダイアログ中122件が `useFloatingDialog()` Composition関数（`src/client/classes/use-floating-dialog.ts`）を共有し、以下のアクセシビリティ機能を提供する（`plugin-config-dialog.vue` も `useFloatingDialog()` へ統一済み）:
+123ダイアログ中122件が `useFloatingDialog()` Composition関数（`src/client/classes/use-floating-dialog.ts`）を共有し、以下のアクセシビリティ機能を提供する（`plugin-config-dialog.vue` も `useFloatingDialog()` へ統一済み）:
 
 | 機能 | 説明 |
 |------|------|
@@ -275,7 +275,7 @@ gkill では **Props/Emit パターンのみ** で状態管理を行う。
 | `GkillAPI` シングルトン | バックエンド通信（`GkillAPI.get_instance()`） |
 | Vuetify `useTheme()` | テーマ状態（ライト/ダーク切替） |
 | vue-i18n | ロケール状態 |
-| `use-*.ts` Composition関数 | コンテキストメニュー等の共有ロジック（350ファイル） |
+| `use-*.ts` Composition関数 | コンテキストメニュー等の共有ロジック（352ファイル） |
 
 ### ComponentRef 型
 
@@ -304,10 +304,10 @@ Props/Emit のみで状態を受け渡すため、Kyou の CRUD イベントは 
 
 ### GkillAPI シングルトン
 
-`src/client/classes/api/gkill-api.ts` に定義。約4,300行。
+`src/client/classes/api/gkill-api.ts` に定義。約4,400行。
 
 - `GkillAPI.get_instance()` / `GkillAPI.get_gkill_api()` でインスタンス取得
-- Web クライアントが呼び出す98エンドポイントのアドレスを持ち、そのうち96本にメソッドがある（`gkill-api.ts` が保持する `/api/` アドレスは98件。MCP / CLI 専用の5件を除いた全ルートで、Go のルート表との比較は `gkill-api.test.ts`。メソッドの無い2本はブックマークレット用で、Go が配る HTML とブックマークレットの URL が使う。`submit_kftl_text` は 2026-09-15 から Web も呼び出す）。どのメソッドがどのパス・Go ハンドラにつながるかは [cross-boundary-map.md](cross-boundary-map.md)
+- Web クライアントが呼び出す99エンドポイントのアドレスを持ち、そのうち97本にメソッドがある（`gkill-api.ts` が保持する `/api/` アドレスは99件。MCP / CLI 専用の8件を除いた全ルートで、Go のルート表との比較は `gkill-api.test.ts`。メソッドの無い2本はブックマークレット用で、Go が配る HTML とブックマークレットの URL が使う。`submit_kftl_text` は 2026-09-15 から Web も呼び出す）。どのメソッドがどのパス・Go ハンドラにつながるかは [cross-boundary-map.md](cross-boundary-map.md)
 - `GkillAPIForSharedKyou` サブクラス（共有データ用）
 - 各メソッドは `fetch()` → JSONパース → エラーチェック → データ返却
 
@@ -667,7 +667,8 @@ playing検索（Kyou付随の実行中表示 `info-base.ts` の `load_attached_t
 
 | 関数 | 用途 |
 |---|---|
-| `useDialogHistoryStack(show)` | ダイアログの `show` ref を履歴スタックに登録する |
+| `useDialogHistoryStack(show, { onClosed, onBack })` | ダイアログの `show` ref を履歴スタックに登録する。`onBack` は、ダイアログの中で1つ前の表示へ戻れるときだけ渡す。true を返すと、ダイアログを閉じずに履歴を元の位置へ戻す（「類似検索」のダイアログ。[ADR-0126](../adr/0126-similar-records-are-a-search-condition.md)） |
+| `close_dialogs_above(show)` | そのダイアログより手前に開いたダイアログを、手前から順に全部閉じる |
 | `close_dialog_via_history()` | **プログラムからダイアログを閉じるときの唯一の正しい手段**。約44のコンポーザブルが使う。`show.value = false` を直接書くと履歴とずれる |
 | `close_top_dialog()` | 最上位のダイアログだけを閉じる |
 | `reset_dialog_history()` | 履歴スタックを初期化する。ページ遷移時に使う（`navigate_to_page`）。**ポートでホストしたビューからは呼ばない** —— モジュール共有なので、並べて開いている他のウィンドウまで一斉に閉じてしまう |

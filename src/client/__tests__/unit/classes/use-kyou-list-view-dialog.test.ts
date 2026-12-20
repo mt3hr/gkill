@@ -37,7 +37,7 @@ function make_kyou(id: string): Kyou {
     return kyou as unknown as Kyou
 }
 
-function build_dialog(options?: { host_rykv_dialogs?: boolean, kyous?: Array<Kyou> }) {
+function build_dialog(options?: { host_rykv_dialogs?: boolean, kyous?: Array<Kyou>, navigate_similar?: (kyou: Kyou) => void }) {
     const emits = vi.fn() as unknown as KyouListViewEmits & ReturnType<typeof vi.fn>
     const model_value: Ref<Array<Kyou> | undefined> = ref(options?.kyous ?? [])
     const props = {
@@ -50,6 +50,7 @@ function build_dialog(options?: { host_rykv_dialogs?: boolean, kyous?: Array<Kyo
         force_show_latest_kyou_info: true,
         show_rep_name: true,
         host_rykv_dialogs: options?.host_rykv_dialogs,
+        navigate_similar: options?.navigate_similar,
     } as unknown as KyouListViewDialogProps
 
     const dialog = useKyouListViewDialog({ props, emits, model_value })
@@ -160,6 +161,26 @@ describe('useKyouListViewDialog rykvダイアログのホスト', () => {
 
         expect(refresh_kyou_mock).not.toHaveBeenCalled()
         expect(dialog.opened_dialogs.value[0].kyou.id).toBe('kyou-1')
+    })
+
+    it('類似検索の一覧の中で「類似検索」を選んだら、ダイアログを足さずに次の一覧へ進む', async () => {
+        const kyou = make_kyou('kyou-1')
+        const navigate_similar = vi.fn()
+        const { dialog, emits } = build_dialog({ navigate_similar: navigate_similar })
+
+        // 一覧の行からも、中で開いた記録のダイアログからも同じ
+        dialog.crudRelayHandlers.requested_open_rykv_dialog('similar_kyous', kyou)
+        dialog.dialogHostHandlers.requested_open_rykv_dialog('similar_kyous', kyou)
+        await Promise.resolve()
+
+        expect(navigate_similar).toHaveBeenCalledTimes(2)
+        expect(dialog.opened_dialogs.value).toHaveLength(0)
+        expect(emits).not.toHaveBeenCalledWith('requested_open_rykv_dialog', 'similar_kyous', kyou, undefined)
+
+        // ほかの一覧（集計の一覧など）では、似た記録のダイアログを開く
+        const other = build_dialog()
+        other.dialog.crudRelayHandlers.requested_open_rykv_dialog('similar_kyous', kyou)
+        expect(other.dialog.opened_dialogs.value.map(opened => opened.kind)).toEqual(['similar_kyous'])
     })
 
     it('host_rykv_dialogs=false なら従来どおり親へ中継する', () => {

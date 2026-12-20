@@ -48,7 +48,7 @@ flowchart LR
   API -- "§10 子プロセス" --> FF["ffmpeg / ffprobe / vips"]
 ```
 
-## 2. Web クライアント → Go（HTTP /api、全103ルート）
+## 2. Web クライアント → Go（HTTP /api、全107ルート）
 
 ### 2.1 対応表
 
@@ -152,6 +152,10 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `/api/get_gps_log` | POST | authSessionRepos | `get_gps_log()` | MCP | `HandleGetGPSLog` | handle_get_gps_log.go | 直接: `repositories.GPSLogReps` | GetGPSLogRequest / GetGPSLogResponse | = |
 | `/api/get_semantic_pending_texts` | POST | authSessionRepos | — 非Web | CLI | `HandleGetSemanticPendingTexts` | handle_get_semantic_pending_texts.go | 直接: `semantic_search.PendingTexts` | GetSemanticPendingTextsRequest / GetSemanticPendingTextsResponse | — |
 | `/api/add_semantic_vectors` | POST | authSessionRepos | — 非Web | CLI | `HandleAddSemanticVectors` | handle_add_semantic_vectors.go | 直接: `semantic_search.AddVectors` | AddSemanticVectorsRequest / AddSemanticVectorsResponse | — |
+| `/api/get_semantic_pending_files` | POST | authSessionRepos | — 非Web | CLI | `HandleGetSemanticPendingFiles` | handle_get_semantic_pending_files.go | 直接: `semantic_search.PendingFiles` | GetSemanticPendingFilesRequest / GetSemanticPendingFilesResponse | — |
+| `/api/add_semantic_files` | POST | authSessionRepos | — 非Web | CLI | `HandleAddSemanticFiles` | handle_add_semantic_files.go | 直接: `semantic_search.AddFiles` | AddSemanticFilesRequest / AddSemanticFilesResponse | — |
+| `/api/get_semantic_status` | POST | authSessionRepos | `get_semantic_status()` | — | `HandleGetSemanticStatus` | handle_get_semantic_status.go | 直接: `semantic_search.StatusOfUser` | GetSemanticStatusRequest / GetSemanticStatusResponse | = |
+| `/api/get_related_kyous` | POST | authSessionRepos | — 非Web | MCP | `HandleGetRelatedKyous` | handle_get_related_kyous.go | 直接: `semantic_search.FindRelated` と周辺の記録の検索 | GetRelatedKyousRequest / GetRelatedKyousResponse | — |
 | `/api/add_share_kyou_list_info` | POST | authSessionRepos | `add_share_kyou_list_info()` | — | `HandleAddShareKyouListInfo` | handle_add_share_kyou_list_info.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | AddShareKyouListInfoRequest / AddShareKyouListInfoResponse | = |
 | `/api/update_share_kyou_list_info` | POST | authSessionRepos | `update_share_kyou_list_info()` | — | `HandleUpdateShareKyouListInfo` | handle_update_share_kyou_list_info.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | UpdateShareKyouListInfoRequest / UpdateShareKyouListInfoResponse | = |
 | `/api/get_share_kyou_list_infos` | POST | authSessionRepos | `get_share_kyou_list_infos()` | — | `HandleGetShareKyouListInfos` | handle_get_share_kyou_list_infos.go | 直接: `ConfigDAOs.ShareKyouInfoDAO` | GetShareKyouListInfosRequest / GetShareKyouListInfosResponse | = |
@@ -248,7 +252,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 
 ### 4.1 ツール
 
-公開ツール45本。「載るサーバ」は `server_read.go` / `server_write.go` / `server_readwrite.go` の `composeTools(...)` から決まる。
+公開ツール46本。「載るサーバ」は `server_read.go` / `server_write.go` / `server_readwrite.go` の `composeTools(...)` から決まる。
 
 <!-- BOUNDARY-TABLE:mcp-tools:BEGIN -->
 | ツール | 載るサーバ | 呼び出す /api | 入口 |
@@ -256,6 +260,7 @@ TS 側はすべて `src/client/classes/api/gkill-api.ts` の `GkillAPI`、Go 側
 | `gkill_status` | read write readwrite | `/api/get_application_config` `/api/get_skill_list` | read_handlers.go の `buildStatusPayload` |
 | `gkill_get_mcp_help` | read write readwrite | —（help_topics.go の固定の文面を返す） | read_handlers.go |
 | `gkill_get_kyous` | read readwrite | `/api/get_kyous_mcp`（`include_plugin_content` なら `/api/get_plugin_content_html` も） | read_handlers.go の `handleGetKyous` |
+| `gkill_get_related_kyous` | read readwrite | `/api/get_related_kyous` | semantic_tools.go |
 | `gkill_get_mi_board_list` | read write readwrite | `/api/get_mi_board_list` | read_handlers.go |
 | `gkill_get_all_tag_names` | read write readwrite | `/api/get_all_tag_names` | read_handlers.go |
 | `gkill_get_all_rep_names` | read write readwrite | `/api/get_all_rep_names` | read_handlers.go |
@@ -412,6 +417,8 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `/api/update_cache` | `update_cache` | common.go |
 | `/api/get_semantic_pending_texts` | `generate_semantic_cache` | generate_semantic_cache.go |
 | `/api/add_semantic_vectors` | `generate_semantic_cache` | generate_semantic_cache.go |
+| `/api/get_semantic_pending_files` | `generate_semantic_cache` | generate_semantic_files.go |
+| `/api/add_semantic_files` | `generate_semantic_cache` | generate_semantic_files.go |
 | `/api/get_all_rep_names` | `add_tag` | add_tag.go |
 | `/api/get_kyous` | `add_tag`（ルールの検索条件で2回） | add_tag.go |
 | `/api/add_tag` | `add_tag` | add_tag.go |
@@ -431,7 +438,7 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | タスク（デフォルトの名前） | いつ | 動かすもの | ログ |
 |---|---|---|---|
 | `gkill` | ログオン時 | `gkill_launcher [--gkill_home_dir …] [--address …]` → gkill_server（待ち受け） | `logs/gkill_server_console.log` |
-| `gkill_semantic_cache` | 毎日午前3時 | `gkill_launcher --background_job semantic_cache generate_semantic_cache all --max_minutes 120 …` → gkill_server（計算して、上の表の2本の API で送る） | `logs/gkill_semantic_cache_console.log` |
+| `gkill_semantic_cache` | 毎日午前3時 | `gkill_launcher --background_job semantic_cache generate_semantic_cache all …` → gkill_server（計算して、上の表の2本の API で送る） | `logs/gkill_semantic_cache_console.log` |
 
 **Windows インストーラー（Inno Setup の Pascal）→ `gkill_server.exe` のサブコマンド**（ADR-1004・ADR-1005・ADR-1006・ADR-1007）。インストーラーは処理を持たず、次を呼ぶだけ。
 呼び出しの形は `src/tools/__tests__/windows_installer.test.mjs` が検査する（サブコマンドをリネームすると、Inno のビルドは通るのにインストールの最中に初めて失敗するため）。
@@ -567,6 +574,8 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `account.go` | Go だけ | 他の要求に埋め込む構造体 |
 | `add_kyou_info_request.go` | Go だけ | どのハンドラも使っていない（エラーコードの定数名にだけ名前が残る） |
 | `add_kyou_info_response.go` | Go だけ | 同上 |
+| `add_semantic_files_request.go` | Go だけ | CLI 専用 |
+| `add_semantic_files_response.go` | Go だけ | CLI 専用 |
 | `add_semantic_vectors_request.go` | Go だけ | CLI 専用 |
 | `add_semantic_vectors_response.go` | Go だけ | CLI 専用 |
 | `add_share_kyou_list_info_request.go` | Go だけ | TS は add-share-kyou-list-infos-request.ts（複数形） |
@@ -576,8 +585,12 @@ KFTL 送信にはメッセージ1件ごとに再送の重複を防ぐキー（UU
 | `file_data.go` | Go だけ | アップロードの要求に埋め込む構造体 |
 | `get_notification_history_by_text_id_response.go` | Go だけ | 中の型は `GetTextHistoryByTextIDResponse`。get_text_history_by_text_id_response.go と中身が入れ替わっている |
 | `get_notifications_history_by_text_id_request.go` | Go だけ | 中の型は `GetNotificationHistoryByNotificationIDRequest`。TS は get-notification-history-by-notification-id-request.ts |
+| `get_related_kyous_request.go` | Go だけ | MCP 専用 |
+| `get_related_kyous_response.go` | Go だけ | MCP 専用 |
 | `get_rep_infos_mcp_request.go` | Go だけ | MCP 専用 |
 | `get_rep_infos_mcp_response.go` | Go だけ | MCP 専用 |
+| `get_semantic_pending_files_request.go` | Go だけ | CLI 専用 |
+| `get_semantic_pending_files_response.go` | Go だけ | CLI 専用 |
 | `get_semantic_pending_texts_request.go` | Go だけ | CLI 専用 |
 | `get_semantic_pending_texts_response.go` | Go だけ | CLI 専用 |
 | `reload_repositoriers_request.go` | Go だけ | ファイル名の綴り誤り。TS は reload-repositories-request.ts |

@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
-	"unsafe"
 
+	"github.com/mt3hr/gkill/src/server/gkill/child_process"
 	"golang.org/x/sys/windows"
 )
 
@@ -58,7 +58,8 @@ func run() int {
 	}
 	defer func() { _ = logFile.Close() }()
 
-	job, err := newKillOnCloseJob()
+	// ランチャが止まる（タスクの停止で強制終了されても）とハンドルが閉じるので、サーバとその子（プラグイン）も止まる
+	job, err := child_process.NewKillOnCloseJob()
 	if err != nil {
 		fmt.Fprintf(logFile, "gkill_launcher: ジョブオブジェクトを作れませんでした（タスクを止めてもサーバが残ることがあります）: %v\n", err)
 	}
@@ -77,7 +78,7 @@ func run() int {
 		return 1
 	}
 	if job != 0 {
-		if err := assignToJob(job, cmd.Process.Pid); err != nil {
+		if err := child_process.AssignToJob(job, cmd.Process.Pid); err != nil {
 			fmt.Fprintf(logFile, "gkill_launcher: サーバをジョブオブジェクトに入れられませんでした: %v\n", err)
 		}
 	}
@@ -97,35 +98,6 @@ func run() int {
 			exitCode, lastLines(string(content), 15), logPath))
 	}
 	return exitCode
-}
-
-// newKillOnCloseJob は、最後のハンドルが閉じたら中のプロセスをまとめて止めるジョブオブジェクトを作る。
-// ランチャが止まる（タスクの停止で強制終了されても）とハンドルが閉じるので、サーバとその子（プラグイン）も止まる。
-func newKillOnCloseJob() (windows.Handle, error) {
-	job, err := windows.CreateJobObject(nil, nil)
-	if err != nil {
-		return 0, err
-	}
-	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{
-		BasicLimitInformation: windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{
-			LimitFlags: windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-		},
-	}
-	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
-		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
-		_ = windows.CloseHandle(job)
-		return 0, err
-	}
-	return job, nil
-}
-
-func assignToJob(job windows.Handle, pid int) error {
-	process, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, uint32(pid))
-	if err != nil {
-		return err
-	}
-	defer func() { _ = windows.CloseHandle(process) }()
-	return windows.AssignProcessToJobObject(job, process)
 }
 
 // showErrorBox はウィンドウを持たないランチャーから、利用者に失敗を知らせる唯一の手段（メッセージボックス）。

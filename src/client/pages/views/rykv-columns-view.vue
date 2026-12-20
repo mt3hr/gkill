@@ -90,11 +90,13 @@
                             <KyouListView :kyou_height="180" :width="400" :list_height="kyou_list_view_height"
                                 :application_config="application_config" :gkill_api="gkill_api"
                                 :matched_kyous="match_kyous_list[index]" :query="query"
+                                :semantic_locations="semantic_locations.get(query.query_id)"
                                 :is_focused_list="focused_column_index === index" :closable="querys.length !== 1"
                                 :enable_context_menu="enable_context_menu" :enable_dialog="true"
                                 :is_readonly_mi_check="is_readonly_mi_check" :show_checkbox="true"
                                 :show_footer="show_column_footer"
                                 :is_show_doc_image_toggle_button="true" :is_show_arrow_button="true"
+                                :is_show_sort_button="true"
                                 :show_rep_name="show_rep_name" :force_show_latest_kyou_info="true"
                                 :show_content_only="false" :show_timeis_playing_end_button="false"
                                 v-on="crudRelayHandlers"
@@ -105,6 +107,7 @@
                                 @requested_change_focus_kyou="(is_focus: boolean) => onColumnRequestedChangeFocusKyou(index, is_focus)"
                                 @requested_search="() => onColumnRequestedSearch(index)"
                                 @requested_change_is_image_only_view="(is_image_only: boolean) => onColumnRequestedChangeImageOnlyView(index, is_image_only)"
+                                @requested_change_sort_type="(sort_type: KyouSortType) => onColumnRequestedChangeSortType(index, sort_type)"
                                 @requested_close_column="close_list_view(index)"
                                 @requested_reload_kyou="(kyou: Kyou) => reload_kyou(kyou)"
                                 @requested_reload_list="() => onColumnRequestedReloadList(index)"
@@ -184,7 +187,7 @@
                  列の中継ハンドラへ渡っていなければならない。
                  出力したファイルの外側のビューはこのスロットへ何も入れない -->
             <slot name="dialogs" :crud_relay="crudRelayHandlers"
-                :all_columns_request_relay="allColumnsRequestHandlers" :querys="querys"
+                :all_columns_request_relay="allColumnsRequestHandlers" :rykv_dialog_relay="rykvDialogRelayHandlers" :querys="querys"
                 :focused_column_index="focused_column_index" />
             <!-- 詳細（ダブルクリックで開く KyouDialog）は**出力 HTML でも使える**。
                  出力は「読むために渡すファイル」なので、記録を開けないと用途を果たさない。
@@ -204,6 +207,7 @@
 import type { RykvDialogKind, RykvDialogPayload } from "./rykv-dialog-kind"
 import { i18n } from '@/i18n'
 import type { Kyou } from '@/classes/datas/kyou'
+import type { KyouSortType } from '@/classes/api/find_query/kyou-sort-type'
 import Dnote from './dnote-view.vue'
 import GPSLogMap from './gps-log-map.vue'
 import KyouCountCalendar from './kyou-count-calendar.vue'
@@ -216,6 +220,7 @@ import type { GkillError } from '@/classes/api/gkill-error'
 import type { GkillMessage } from '@/classes/api/gkill-message'
 import type { RykvColumnsViewEmits } from './rykv-columns-view-emits'
 import type { RykvColumnsViewProps } from './rykv-columns-view-props'
+import { provide_similar_kyous_column } from '@/classes/similar-kyous-column'
 import { useRykvColumns } from '@/classes/use-rykv-columns'
 
 const props = defineProps<RykvColumnsViewProps>()
@@ -233,6 +238,7 @@ const {
     opened_dialogs,
     querys,
     match_kyous_list,
+    semantic_locations,
     focused_query,
     focused_column_index,
     focused_kyous_list,
@@ -273,6 +279,7 @@ const {
     onColumnRequestedChangeFocusKyou,
     onColumnRequestedSearch,
     onColumnRequestedChangeImageOnlyView,
+    onColumnRequestedChangeSortType,
     onColumnRequestedReloadList,
     onRequestedFocusTime,
     onCalendarRequestedScrollToKyou,
@@ -290,6 +297,8 @@ const {
     subViewFocusHandlers,
     rykvDialogRelayHandlers,
 } = useRykvColumns({ props, emits })
+
+provide_similar_kyous_column()
 
 </script>
 <style lang="css" scoped>
