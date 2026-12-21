@@ -374,6 +374,10 @@ type gkillRepositoriesSync struct {
 	// lastUpdatedLatestDataRepositoryAddressCacheFindTimeを保護する。
 	latestDataAddressesMutex sync.RWMutex
 
+	// latestDataAddressesRefreshedGeneration は RefreshLatestDataRepositoryAddresses が最後に反映した
+	// 書き込みの世代 + 1（0 はまだ一度も反映していない）。latest_data_address_generation.go を参照。
+	latestDataAddressesRefreshedGeneration atomic.Uint64
+
 	// loadFailuresMutexはloadFailuresを保護する。
 	// 書くのは構築中(GetRepositories)だけだが、読むのは検索のたびなので、
 	// ロックなしのスライスのまま公開しない。latestDataRepositoryAddressesと同じ理由。
@@ -477,11 +481,28 @@ func (g *GkillRepositories) SetLatestDataRepositoryAddresses(addresses map[strin
 // 未取得なら全件を読み込み、取得済みなら前回時刻以降の差分だけをマージする。
 // 「件数を見て分岐し、読み込んで、書き戻す」までを1つのロックで囲む必要があるため、
 // 呼び出し側にmapを渡さずこのメソッドの中で完結させている。
+//
+// 表への書き込みの世代（latest_data_address_generation.go）が前回反映したときと同じなら、
+// ロックも SQL も省いて返る。世代はロックを取る前に読み、その世代を反映済みとして記録する。
+// 読んだあとに書き込みが終わった場合は世代が進んでいるので、次の呼び出しで読み直す。
 func (g *GkillRepositories) RefreshLatestDataRepositoryAddresses(ctx context.Context) error {
 	sync := g.syncState()
+	generation, generationTracked := g.latestDataAddressWriteGeneration()
+	if generationTracked && sync.latestDataAddressesRefreshedGeneration.Load() == generation+1 {
+		return nil
+	}
+
 	sync.latestDataAddressesMutex.Lock()
 	defer sync.latestDataAddressesMutex.Unlock()
 
+	// ロックを待つあいだに、別の呼び出しが同じ世代を反映し終えていることがある
+	if generationTracked && sync.latestDataAddressesRefreshedGeneration.Load() == generation+1 {
+		return nil
+	}
+
+	// 次回の差分は、この読み取りを始める前の時刻から取る。読み終えた後の時刻にすると、
+	// 読み取りの最中に書かれた行を次回の差分から外してしまう（読み直しが少し増えるだけで害は無い）。
+	findStartTime := time.Now()
 	if len(g.latestDataRepositoryAddresses) == 0 {
 		latestDatas, err := g.LatestDataRepositoryAddressDAO.GetAllLatestDataRepositoryAddresses(ctx)
 		if err != nil {
@@ -497,7 +518,10 @@ func (g *GkillRepositories) RefreshLatestDataRepositoryAddresses(ctx context.Con
 			g.latestDataRepositoryAddresses[latestData.TargetID] = latestData
 		}
 	}
-	g.lastUpdatedLatestDataRepositoryAddressCacheFindTime = time.Now()
+	g.lastUpdatedLatestDataRepositoryAddressCacheFindTime = findStartTime
+	if generationTracked {
+		sync.latestDataAddressesRefreshedGeneration.Store(generation + 1)
+	}
 	return nil
 }
 
@@ -654,6 +678,11 @@ func NewGkillRepositories(userID string) (*GkillRepositories, error) {
 	if err != nil {
 		err = fmt.Errorf("error at get latest data repository address dao. user id = %s: %w", userID, err)
 		return nil, err
+	}
+	if gkill_options.IsCacheInMemory {
+		// メモリ DB はこのプロセスの外から書けないので、書き込みの世代で読み直しを省ける。
+		// ファイルの DB では包まず、検索のたびに読み直す（latest_data_address_generation.go）。
+		latestDataRepositoryAddressDAO = newGenerationCountingLatestDataRepositoryAddressDAO(latestDataRepositoryAddressDAO, latestDataAddressWriteGenerationOf(userID))
 	}
 
 	TempReps, err := NewTempReps(TempMemoryDB, TempMemoryDBMutex)

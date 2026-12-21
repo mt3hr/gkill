@@ -91,6 +91,7 @@ SQLite3 を持たず、ローカルの git リポジトリや GPX ファイル�
 | `git_commit_log_cached_unique_test.go` | git キャッシュの重複行。開き直しでの自己修復と、並行 `UpdateCache`（TOCTOU）で重複が入らないこと |
 | `git_commit_log_cached_miss_test.go` | 構築済みの git キャッシュで見つからない ID を検索しても下層の実リポジトリへ問い合わせないこと（構築前・バックグラウンド構築中だけ問い合わせる。ADR-0221）、同期・バックグラウンドの構築が失敗した回は `cacheBuilt` を true にせず従来のフォールバックを保つこと |
 | `git_commit_log_worktree_config_test.go` | `.git/config` に `extensions.worktreeConfig` が設定された git リポジトリ（worktree ごとの設定を使うツールが足す）を `NewGitRep` が開けてコミットを読めること、他の未知の拡張は今までどおり開けないこと、go-git 単体ではまだ開けないこと（go-git が直ったら回避を外してよいという合図） |
+| `latest_data_address_generation_test.go` | 最新版アドレス表の読み直しを書き込みの世代で省く仕組み。書き込みが無ければ SQL を実行しないこと、書き込み5種のどれでも世代が進むこと、世代を返さない DAO では毎回読み直すこと、書き込みと読み直しが並行しても書き終えた後の読み直しで全行が見えること（`-race` でも回す）。ベンチ `BenchmarkRefreshLatestDataRepositoryAddresses_NoWrite` を含む（ADR-0229） |
 | `gkill_repositories_get_kyou_test.go` | `GkillRepositories.GetKyou` が最新版アドレス表に載っていないID（プラグインKyou・追加直後〜次回UpdateCacheまでのネイティブ記録）を updateTime 付きで取得しても panic せず解決すること |
 | `gps_log_repositories_test.go` | GPSLog 集約の rep 横断の重複排除 |
 | `plugin_diagnostics_test.go` | プラグイン診断情報。stderr リングバッファ（末尾保持・一周時の行境界・過大書き込み）と型別索引の統計。「is_alive=true なのに0件」の理由が診断できなかった件の回帰 |
