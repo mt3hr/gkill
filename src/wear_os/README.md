@@ -30,7 +30,7 @@ wear_os/
     ├── build.gradle.kts
     └── src/main/
         ├── AndroidManifest.xml
-        ├── java/.../wear/watch/        # Kotlin ソース（18ファイル）
+        ├── java/.../wear/watch/        # Kotlin ソース（19ファイル）
         └── res/
             ├── values/strings.xml      # デフォルト（日本語）
             └── values-{en,zh,ko,es,fr,de}/strings.xml
@@ -92,7 +92,7 @@ Compose for Wear OS による画面構成。チップの見た目はタイル（
 | `screens/ResultScreen.kt` | 結果表示 | 送信結果（成功/失敗）の表示 |
 | `screens/PlayingTimeIsListScreen.kt` | 稼働中 TimeIs | 稼働中タイマーの一覧・終了操作 |
 | `screens/PlayingEndConfirmScreen.kt` | TimeIs 終了確認 | タイマー終了の確認画面 |
-| `screens/LantanaScreen.kt` | 気分記録 | 星5個の選択画面と送信確認画面。星の左半分/右半分で気分値 1-10 を選ぶ |
+| `screens/LantanaScreen.kt` | 気分記録 | 星5個の選択画面と送信確認画面。星の左半分/右半分で気分値 1-10 を選ぶ。星は `StarOutline.kt` の輪郭を Canvas で描く |
 | `theme/Theme.kt` | テーマ | Compose テーマ定義 |
 
 #### `tile/` — Wear OS タイル（3ファイル）

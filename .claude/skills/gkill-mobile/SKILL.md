@@ -45,6 +45,9 @@ Web 版 `use-lantana-flowers-view.ts` と同じ式にする。画面状態を足
 同じ文字列から Lantana 1件・mood・related_time が出ること）。却下案は
 [ADR-1101](../../../documents/adr/1101-wear-mood-goes-through-kftl-text.md)。
 
+**気分記録の星は文字の「★」で描かず、`StarOutline.kt` の輪郭を Canvas で描く** ―― 文字の行の高さは端末のフォントで決まり、
+指定した枠より高くなるので、枠の低い確認画面で星の下側が切れる。守るテストは `StarOutlineTest.kt`（輪郭が枠に収まること）。
+
 **ウォッチから書いた記録は `create_app="gkill_wear"` で、Kotlin の `create_app` にデフォルト値を付けない**（2026-09-11）。
 `/api/submit_kftl_text` はサーバが `gkill_kftl` を固定で書いていたが、`SubmitKFTLTextRequest` の任意項目 `create_app`
 で申告できるようにし、companion は `GkillApiClient.APP_NAME`（`gkill_wear`。打刻終了の `update_app` と同じ定数）を送る。

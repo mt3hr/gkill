@@ -1,5 +1,6 @@
 package com.gkill_android.mobile_app.src.gkill.mt3hr.gkill.wear.watch.presentation.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,13 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.MaterialTheme
@@ -29,11 +28,6 @@ import com.gkill_android.mobile_app.src.gkill.mt3hr.gkill.wear.watch.data.LANTAN
 import com.gkill_android.mobile_app.src.gkill.mt3hr.gkill.wear.watch.data.StarFill
 import com.gkill_android.mobile_app.src.gkill.mt3hr.gkill.wear.watch.data.moodForHalf
 import com.gkill_android.mobile_app.src.gkill.mt3hr.gkill.wear.watch.data.starFill
-
-// 星の字形。★ 1文字を「薄い下地」と「クリップした濃い上層」の2層に重ねて半分を表現する。
-// ☆ と ★ を上下に重ねる方式は字形の送り幅がフォント次第でずれるので採らない
-// （Web 版 lantana-flower.vue が下層をグレースケールにしているのと同じ考え方）。
-private const val STAR_GLYPH = "★"
 
 /** 選択画面の星の大きさ。5個で 160dp。丸画面の中央行に収まる幅。 */
 private val SELECT_STAR_SIZE = 32.dp
@@ -56,7 +50,6 @@ fun LantanaStars(
     starSize: Dp,
     onHalfTapped: ((starIndex: Int, rightHalf: Boolean) -> Unit)? = null
 ) {
-    val fontSize = with(LocalDensity.current) { starSize.toSp() }
     val boxHeight = if (onHalfTapped != null) starSize + TAP_AREA_EXTRA_HEIGHT else starSize
     Row(
         horizontalArrangement = Arrangement.Center,
@@ -67,7 +60,7 @@ fun LantanaStars(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(width = starSize, height = boxHeight)
             ) {
-                LantanaStar(fill = starFill(starIndex, mood), fontSize = fontSize)
+                LantanaStar(fill = starFill(starIndex, mood), starSize = starSize)
                 if (onHalfTapped != null) {
                     Row(modifier = Modifier.matchParentSize()) {
                         Box(
@@ -89,34 +82,32 @@ fun LantanaStars(
     }
 }
 
-/** 星1つ。none/half/full を 0f/0.5f/1f の横クリップで描き分ける。 */
+/**
+ * 星1つ。「薄い下地」と「左から切り抜いた濃い上層」の2層を重ね、
+ * none/half/full を 0f/0.5f/1f の横クリップで描き分ける
+ * （Web 版 lantana-flower.vue が下層をグレースケールにしているのと同じ考え方）。
+ */
 @Composable
-private fun LantanaStar(fill: StarFill, fontSize: TextUnit) {
+private fun LantanaStar(fill: StarFill, starSize: Dp) {
     val fraction = when (fill) {
         StarFill.NONE -> 0f
         StarFill.HALF -> 0.5f
         StarFill.FULL -> 1f
     }
-    Box(contentAlignment = Alignment.Center) {
-        Text(
-            text = STAR_GLYPH,
-            fontSize = fontSize,
-            color = MaterialTheme.colors.onSurface.copy(alpha = 0.25f)
-        )
+    val baseColor = MaterialTheme.colors.onSurface.copy(alpha = 0.25f)
+    val fillColor = MaterialTheme.colors.primary
+    Canvas(modifier = Modifier.size(starSize)) {
+        val star = Path().apply {
+            starOutline(size.width).forEachIndexed { i, point ->
+                if (i == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+            }
+            close()
+        }
+        drawPath(star, baseColor)
         if (fraction > 0f) {
-            Text(
-                text = STAR_GLYPH,
-                fontSize = fontSize,
-                color = MaterialTheme.colors.primary,
-                modifier = Modifier.drawWithContent {
-                    // 受け側を名前でまとめる。this@drawWithContent と書くと
-                    // verify_docs の個人情報検査がメールアドレスとして検出する
-                    val contentScope = this
-                    clipRect(right = size.width * fraction) {
-                        contentScope.drawContent()
-                    }
-                }
-            )
+            clipRect(right = size.width * fraction) {
+                drawPath(star, fillColor)
+            }
         }
     }
 }
